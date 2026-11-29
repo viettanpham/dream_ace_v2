@@ -118,6 +118,10 @@ export function ConsumableIcon({
       return <Sparkles className={`${className} text-emerald-300`} aria-hidden="true" />;
     case 'battle_supply':
       return <Sparkles className={className} aria-hidden="true" />;
+    case 'skill_chest_active':
+      return <Gift className={`${className} text-orange-500`} aria-hidden="true" />;
+    case 'skill_chest_passive':
+      return <Gift className={`${className} text-cyan-400`} aria-hidden="true" />;
   }
 }
 

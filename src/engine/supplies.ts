@@ -303,6 +303,8 @@ export function sanitizeConsumables(rawConsumables: unknown): ConsumableItem[] {
   const result: ConsumableItem[] = [];
   const supplyIdxByTemplate = new Map<string, number>();
   let supplyCrateIdx: number | null = null;
+  let skillChestActiveIdx: number | null = null;
+  let skillChestPassiveIdx: number | null = null;
 
   for (const entry of rawConsumables) {
     if (!entry || typeof entry !== 'object') continue;
@@ -350,6 +352,44 @@ export function sanitizeConsumables(rawConsumables: unknown): ConsumableItem[] {
         result.push({
           id: 'supply_crate_stack',
           kind: 'supply_crate',
+          quantity: Math.min(SUPPLY_STACK_CAP, qtyToAdd),
+        });
+      }
+      continue;
+    }
+
+    if (c.kind === 'skill_chest_active') {
+      const qtyToAdd = Math.max(1, Math.floor(c.quantity));
+      if (skillChestActiveIdx !== null) {
+        const existing = result[skillChestActiveIdx];
+        result[skillChestActiveIdx] = {
+          ...existing,
+          quantity: Math.min(SUPPLY_STACK_CAP, existing.quantity + qtyToAdd),
+        };
+      } else {
+        skillChestActiveIdx = result.length;
+        result.push({
+          id: 'skill_chest_active_stack',
+          kind: 'skill_chest_active',
+          quantity: Math.min(SUPPLY_STACK_CAP, qtyToAdd),
+        });
+      }
+      continue;
+    }
+
+    if (c.kind === 'skill_chest_passive') {
+      const qtyToAdd = Math.max(1, Math.floor(c.quantity));
+      if (skillChestPassiveIdx !== null) {
+        const existing = result[skillChestPassiveIdx];
+        result[skillChestPassiveIdx] = {
+          ...existing,
+          quantity: Math.min(SUPPLY_STACK_CAP, existing.quantity + qtyToAdd),
+        };
+      } else {
+        skillChestPassiveIdx = result.length;
+        result.push({
+          id: 'skill_chest_passive_stack',
+          kind: 'skill_chest_passive',
           quantity: Math.min(SUPPLY_STACK_CAP, qtyToAdd),
         });
       }

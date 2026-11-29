@@ -1,10 +1,19 @@
-import { getOpeningCardsList, getSkillById } from '../data/skills';
+import {
+  getOpeningCardsList,
+  getSkillById,
+  getSkillCardPrice,
+} from '../data/skills';
 import type {
   AdminConfig,
+  CardShopChestKind,
+  CardShopChestsConfig,
   CardShopConfig,
   CardShopKindConfig,
+  ConsumableItem,
+  OpeningCardDefinition,
   SkillDefinition,
 } from '../types/game';
+import { SUPPLY_STACK_CAP } from './supplies';
 
 export const DEFAULT_CARD_SHOP_KIND_CONFIG: CardShopKindConfig = {
   baseRatePct: 10,
@@ -13,11 +22,43 @@ export const DEFAULT_CARD_SHOP_KIND_CONFIG: CardShopKindConfig = {
   minRatePct: 1,
 };
 
+export const DEFAULT_CARD_SHOP_CHESTS_CONFIG: CardShopChestsConfig = {
+  enabled: true,
+  factor: 0.5,
+  priceMult: 1,
+};
+
 export const DEFAULT_CARD_SHOP_CONFIG: CardShopConfig = {
   enabled: true,
   active: { ...DEFAULT_CARD_SHOP_KIND_CONFIG },
   passive: { ...DEFAULT_CARD_SHOP_KIND_CONFIG },
+  chests: { ...DEFAULT_CARD_SHOP_CHESTS_CONFIG },
 };
+
+export const SKILL_CHEST_KINDS: readonly CardShopChestKind[] = [
+  'active',
+  'passive',
+];
+
+export function getSkillChestConsumableKind(
+  kind: CardShopChestKind
+): 'skill_chest_active' | 'skill_chest_passive' {
+  return kind === 'active' ? 'skill_chest_active' : 'skill_chest_passive';
+}
+
+export function getSkillChestStackId(kind: CardShopChestKind): string {
+  return kind === 'active'
+    ? 'skill_chest_active_stack'
+    : 'skill_chest_passive_stack';
+}
+
+export function getChestKindFromConsumable(
+  kind: ConsumableItem['kind']
+): CardShopChestKind | null {
+  if (kind === 'skill_chest_active') return 'active';
+  if (kind === 'skill_chest_passive') return 'passive';
+  return null;
+}
 
 function round2(n: number): number {
   return Math.round(n * 100) / 100;
@@ -70,6 +111,42 @@ function sanitizeCardShopKindConfig(
   };
 }
 
+function sanitizeCardShopChestsConfig(
+  raw: unknown,
+  def: CardShopChestsConfig = DEFAULT_CARD_SHOP_CHESTS_CONFIG
+): CardShopChestsConfig {
+  const obj =
+    raw && typeof raw === 'object' && !Array.isArray(raw)
+      ? (raw as Record<string, unknown>)
+      : {};
+
+  const rawFactor =
+    typeof obj.factor === 'number' ? obj.factor : Number(obj.factor);
+  const factor =
+    typeof obj.factor === 'number' ||
+    (typeof obj.factor === 'string' && obj.factor.trim() !== '')
+      ? Number.isFinite(rawFactor)
+        ? Math.max(0, rawFactor)
+        : def.factor
+      : def.factor;
+
+  const rawPriceMult =
+    typeof obj.priceMult === 'number' ? obj.priceMult : Number(obj.priceMult);
+  const priceMult =
+    typeof obj.priceMult === 'number' ||
+    (typeof obj.priceMult === 'string' && obj.priceMult.trim() !== '')
+      ? Number.isFinite(rawPriceMult)
+        ? Math.max(0, rawPriceMult)
+        : def.priceMult
+      : def.priceMult;
+
+  return {
+    enabled: typeof obj.enabled === 'boolean' ? obj.enabled : def.enabled,
+    factor,
+    priceMult,
+  };
+}
+
 export function cloneCardShopConfig(
   cfg: CardShopConfig = DEFAULT_CARD_SHOP_CONFIG
 ): CardShopConfig {
@@ -77,6 +154,9 @@ export function cloneCardShopConfig(
     enabled: Boolean(cfg.enabled),
     active: { ...cfg.active },
     passive: { ...cfg.passive },
+    chests: {
+      ...(cfg.chests ?? DEFAULT_CARD_SHOP_CHESTS_CONFIG),
+    },
   };
 }
 
@@ -90,6 +170,10 @@ export function sanitizeCardShopConfig(raw: unknown): CardShopConfig {
     enabled: typeof obj.enabled === 'boolean' ? obj.enabled : def.enabled,
     active: sanitizeCardShopKindConfig(obj.active, def.active),
     passive: sanitizeCardShopKindConfig(obj.passive, def.passive),
+    chests: sanitizeCardShopChestsConfig(
+      obj.chests,
+      def.chests ?? DEFAULT_CARD_SHOP_CHESTS_CONFIG
+    ),
   };
 }
 
@@ -100,7 +184,12 @@ export function resolveCardShopConfig(
   if ('cardShop' in cfgOrAdmin) {
     return sanitizeCardShopConfig(cfgOrAdmin.cardShop);
   }
-  if ('active' in cfgOrAdmin || 'passive' in cfgOrAdmin || 'enabled' in cfgOrAdmin) {
+  if (
+    'active' in cfgOrAdmin ||
+    'passive' in cfgOrAdmin ||
+    'enabled' in cfgOrAdmin ||
+    'chests' in cfgOrAdmin
+  ) {
     return sanitizeCardShopConfig(cfgOrAdmin);
   }
   return cloneCardShopConfig(DEFAULT_CARD_SHOP_CONFIG);
@@ -125,6 +214,189 @@ export function getCardAppearRate(
     Math.min(safeKind.baseRatePct, raw)
   );
   return Number(clamped.toFixed(4));
+}
+
+export function isOpeningCardOfChestKind(
+  card: OpeningCardDefinition,
+  kind: CardShopChestKind,
+  adminConfig?: Pick<AdminConfig, 'skillTiers' | 'skillMods'> | null
+): boolean {
+  const skill = getSkillById(card.skillId, adminConfig);
+  if (!skill) return false;
+  return kind === 'passive'
+    ? skill.category === 'passive'
+    : skill.category !== 'passive';
+}
+
+export function getSkillCardChestCandidates(
+  kind: CardShopChestKind,
+  ownedCardIds: readonly string[],
+  adminConfig?: Pick<AdminConfig, 'skillTiers' | 'skillMods'> | null
+): OpeningCardDefinition[] {
+  const ownedSet = new Set(ownedCardIds);
+  return getOpeningCardsList(adminConfig).filter(
+    (card) =>
+      !ownedSet.has(card.id) &&
+      isOpeningCardOfChestKind(card, kind, adminConfig)
+  );
+}
+
+/**
+ * Picks one unowned skill card of the requested chest kind weighted by getCardAppearRate.
+ * Returns null if all opening cards of that kind are already owned.
+ */
+export function rollSkillCardFromChest(
+  kind: CardShopChestKind,
+  ownedCardIds: readonly string[],
+  adminConfig?: Pick<AdminConfig, 'skillTiers' | 'skillMods' | 'cardShop'> | null,
+  rng: () => number = Math.random
+): string | null {
+  const candidates = getSkillCardChestCandidates(kind, ownedCardIds, adminConfig);
+  if (candidates.length === 0) return null;
+
+  const cfg = resolveCardShopConfig(adminConfig);
+  const kindCfg = kind === 'passive' ? cfg.passive : cfg.active;
+
+  const weights = candidates.map((card) => {
+    const skill = getSkillById(card.skillId, adminConfig);
+    return skill ? Math.max(0, getCardAppearRate(skill, kindCfg)) : 0;
+  });
+  const totalWeight = weights.reduce((sum, w) => sum + w, 0);
+
+  if (totalWeight <= 0) {
+    const idx = Math.min(
+      candidates.length - 1,
+      Math.max(0, Math.floor(rng() * candidates.length))
+    );
+    return candidates[idx].id;
+  }
+
+  let threshold = Math.max(0, Math.min(totalWeight - Number.EPSILON, rng() * totalWeight));
+  for (let i = 0; i < candidates.length; i += 1) {
+    const w = weights[i];
+    if (w <= 0) continue;
+    if (threshold < w) {
+      return candidates[i].id;
+    }
+    threshold -= w;
+  }
+  return candidates[candidates.length - 1].id;
+}
+
+export function getSkillCardChestOwnedCount(
+  consumables: readonly ConsumableItem[] | undefined | null,
+  kind: CardShopChestKind
+): number {
+  const targetKind = getSkillChestConsumableKind(kind);
+  return (consumables ?? []).reduce(
+    (sum, c) =>
+      c.kind === targetKind
+        ? sum + Math.max(0, Math.floor(c.quantity))
+        : sum,
+    0
+  );
+}
+
+/**
+ * Pure helper to grant skill card chests into PilotAccount.consumables,
+ * stacking one entry per kind up to SUPPLY_STACK_CAP.
+ */
+export function grantSkillCardChest(
+  consumables: readonly ConsumableItem[],
+  kind: CardShopChestKind,
+  qty: number
+): ConsumableItem[] {
+  const safeAdd = Number.isFinite(qty) ? Math.max(0, Math.floor(qty)) : 0;
+  if (safeAdd <= 0) {
+    return [...consumables];
+  }
+  const targetKind = getSkillChestConsumableKind(kind);
+  const stackId = getSkillChestStackId(kind);
+
+  let prevOwned = 0;
+  let firstIdx = -1;
+  consumables.forEach((c, idx) => {
+    if (c.kind === targetKind) {
+      if (firstIdx === -1) firstIdx = idx;
+      prevOwned += Math.max(0, Math.floor(c.quantity));
+    }
+  });
+
+  const nextQty = Math.min(SUPPLY_STACK_CAP, prevOwned + safeAdd);
+  if (nextQty <= 0) {
+    return [...consumables];
+  }
+
+  if (firstIdx >= 0) {
+    return consumables
+      .map((c, idx) =>
+        idx === firstIdx
+          ? { ...c, id: stackId, kind: targetKind, quantity: nextQty }
+          : c
+      )
+      .filter((c, idx) => idx === firstIdx || c.kind !== targetKind);
+  }
+
+  return [
+    ...consumables,
+    {
+      id: stackId,
+      kind: targetKind,
+      quantity: nextQty,
+    },
+  ];
+}
+
+export function getSkillCardChestChancePct(
+  kind: CardShopChestKind,
+  adminConfig?: Pick<AdminConfig, 'cardShop'> | CardShopConfig | null
+): number {
+  const cfg = resolveCardShopConfig(adminConfig);
+  const chestsCfg = cfg.chests ?? DEFAULT_CARD_SHOP_CHESTS_CONFIG;
+  if (!chestsCfg.enabled) return 0;
+  const baseRatePct =
+    kind === 'passive' ? cfg.passive.baseRatePct : cfg.active.baseRatePct;
+  return Number(
+    Math.min(100, Math.max(0, baseRatePct * chestsCfg.factor)).toFixed(4)
+  );
+}
+
+export function getSkillCardChestPriceStats(
+  kind: CardShopChestKind,
+  adminConfig?: Pick<
+    AdminConfig,
+    'skillTiers' | 'skillMods' | 'skillCardPriceMult' | 'priceOverrides' | 'cardShop'
+  > | null
+): { count: number; avgPrice: number; priceWp: number } {
+  const cfg = resolveCardShopConfig(adminConfig);
+  const chestsCfg = cfg.chests ?? DEFAULT_CARD_SHOP_CHESTS_CONFIG;
+  const cardsOfKind = getOpeningCardsList(adminConfig).filter((card) =>
+    isOpeningCardOfChestKind(card, kind, adminConfig)
+  );
+  if (cardsOfKind.length === 0) {
+    return { count: 0, avgPrice: 0, priceWp: 1 };
+  }
+  const sum = cardsOfKind.reduce(
+    (acc, card) => acc + getSkillCardPrice(card, adminConfig),
+    0
+  );
+  const avgPrice = sum / cardsOfKind.length;
+  const priceWp = Math.max(1, Math.round(avgPrice * chestsCfg.priceMult));
+  return {
+    count: cardsOfKind.length,
+    avgPrice,
+    priceWp,
+  };
+}
+
+export function getSkillCardChestPriceWp(
+  kind: CardShopChestKind,
+  adminConfig?: Pick<
+    AdminConfig,
+    'skillTiers' | 'skillMods' | 'skillCardPriceMult' | 'priceOverrides' | 'cardShop'
+  > | null
+): number {
+  return getSkillCardChestPriceStats(kind, adminConfig).priceWp;
 }
 
 export function rollCardShopStock(
@@ -152,6 +424,39 @@ export function rollCardShopStock(
   return picked;
 }
 
+export function rollCardChestStock(
+  ownedCardIds: readonly string[],
+  adminConfig?: Pick<AdminConfig, 'skillTiers' | 'skillMods' | 'cardShop'> | null,
+  rng: () => number = Math.random
+): CardShopChestKind[] {
+  const cfg = resolveCardShopConfig(adminConfig);
+  if (!(cfg.chests?.enabled ?? true)) return [];
+
+  const picked: CardShopChestKind[] = [];
+  for (const kind of SKILL_CHEST_KINDS) {
+    if (getSkillCardChestCandidates(kind, ownedCardIds, adminConfig).length === 0) {
+      continue;
+    }
+    const chancePct = getSkillCardChestChancePct(kind, cfg);
+    if (chancePct <= 0) continue;
+    if (chancePct >= 100 || rng() * 100 < chancePct) {
+      picked.push(kind);
+    }
+  }
+  return picked;
+}
+
+export function rollCardShopStocks(
+  ownedCardIds: readonly string[],
+  adminConfig?: Pick<AdminConfig, 'skillTiers' | 'skillMods' | 'cardShop'> | null,
+  rng: () => number = Math.random
+): { cardShopStockWp: string[]; cardChestStockWp: CardShopChestKind[] } {
+  return {
+    cardShopStockWp: rollCardShopStock(ownedCardIds, adminConfig, rng),
+    cardChestStockWp: rollCardChestStock(ownedCardIds, adminConfig, rng),
+  };
+}
+
 export function sanitizeCardShopStock(
   raw: unknown,
   ownedCardIds: readonly string[],
@@ -171,6 +476,31 @@ export function sanitizeCardShopStock(
     clean.push(entry);
   }
 
+  return clean;
+}
+
+export function sanitizeCardChestStock(
+  raw: unknown,
+  ownedCardIds: readonly string[],
+  adminConfig?: Pick<AdminConfig, 'skillTiers' | 'skillMods' | 'cardShop'> | null
+): CardShopChestKind[] {
+  if (!Array.isArray(raw)) return [];
+  const cfg = resolveCardShopConfig(adminConfig);
+  if (!(cfg.chests?.enabled ?? true)) return [];
+
+  const seen = new Set<CardShopChestKind>();
+  const clean: CardShopChestKind[] = [];
+  for (const entry of raw) {
+    if (entry !== 'active' && entry !== 'passive') continue;
+    if (seen.has(entry)) continue;
+    if (
+      getSkillCardChestCandidates(entry, ownedCardIds, adminConfig).length === 0
+    ) {
+      continue;
+    }
+    seen.add(entry);
+    clean.push(entry);
+  }
   return clean;
 }
 

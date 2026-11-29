@@ -37,6 +37,7 @@ import {
   RARITY_META,
   SHOP_CONFIG,
 } from '../data/items';
+import { getOpeningCardsList, getSkillById } from '../data/skills';
 import {
   getEffectiveItemStats,
   getEnchantMetadata,
@@ -74,6 +75,7 @@ import {
   getItemInstanceDesc,
   getItemInstanceName,
   getRarityLabel,
+  getSkillName,
   getSlotLabel,
   getSlotShort,
   getStatShort,
@@ -700,13 +702,39 @@ export function GearView() {
   const handleUseConsumable = (c: ConsumableItem) => {
     const res = useConsumable(c.id);
     if (!res.ok) {
-      setInventoryNotice(t('inv.consumableUseFailed'));
+      if (res.reason === 'all_owned') {
+        setInventoryNotice(t('inv.consumableSkillChestAllOwned'));
+      } else {
+        setInventoryNotice(t('inv.consumableUseFailed'));
+      }
       return;
     }
     if (res.kind === 'equipment_crate' && res.openedItem) {
       setInventoryNotice(
         t('inv.consumableOpenedFeedback', {
           item: getItemInstanceName(lang, res.openedItem, true),
+        })
+      );
+    } else if (
+      (res.kind === 'skill_chest_active' ||
+        res.kind === 'skill_chest_passive') &&
+      res.openedCardId
+    ) {
+      const openedCard = getOpeningCardsList(adminConfig).find(
+        (card) => card.id === res.openedCardId
+      );
+      const skill = openedCard
+        ? getSkillById(openedCard.skillId, adminConfig)
+        : null;
+      const skillName = skill ? getSkillName(lang, skill.id) : res.openedCardId;
+      const kindLabel =
+        res.kind === 'skill_chest_passive' || skill?.category === 'passive'
+          ? t('inv.consumableSkillChestKindPassive')
+          : t('inv.consumableSkillChestKindActive');
+      setInventoryNotice(
+        t('inv.consumableSkillChestFeedback', {
+          skill: skillName,
+          kind: kindLabel,
         })
       );
     } else if (res.kind === 'supply_crate') {
@@ -2840,12 +2868,19 @@ export function GearView() {
 
                     const { name, desc } = renderConsumableText(c);
                     const isSupplyCrate = c.kind === 'supply_crate';
+                    const isActiveChest = c.kind === 'skill_chest_active';
+                    const isPassiveChest = c.kind === 'skill_chest_passive';
+                    const isSkillChest = isActiveChest || isPassiveChest;
                     return (
                       <div
                         key={c.id}
                         className={`rounded-lg border bg-[#080C14] p-3 flex flex-col justify-between gap-2.5 ${
                           isSupplyCrate
                             ? 'border-amber-500/35'
+                            : isActiveChest
+                            ? 'border-orange-500/40'
+                            : isPassiveChest
+                            ? 'border-cyan-500/40'
                             : 'border-purple-500/35'
                         }`}
                       >
@@ -2854,6 +2889,10 @@ export function GearView() {
                             className={`h-9 w-9 rounded border flex items-center justify-center shrink-0 ${
                               isSupplyCrate
                                 ? 'border-amber-400/40 bg-amber-500/15 text-amber-300'
+                                : isActiveChest
+                                ? 'border-orange-400/40 bg-orange-500/15 text-orange-400'
+                                : isPassiveChest
+                                ? 'border-cyan-400/40 bg-cyan-500/15 text-cyan-300'
                                 : 'border-purple-400/40 bg-purple-500/15 text-purple-300'
                             }`}
                           >
@@ -2866,7 +2905,13 @@ export function GearView() {
                               </span>
                               <span
                                 className={`font-mono-nums text-xs font-bold shrink-0 ${
-                                  isSupplyCrate ? 'text-amber-300' : 'text-purple-300'
+                                  isSupplyCrate
+                                    ? 'text-amber-300'
+                                    : isActiveChest
+                                    ? 'text-orange-400'
+                                    : isPassiveChest
+                                    ? 'text-cyan-300'
+                                    : 'text-purple-300'
                                 }`}
                               >
                                 {t('inv.consumableQty', { qty: c.quantity })}
@@ -2885,10 +2930,16 @@ export function GearView() {
                           className={`min-h-[36px] px-3 rounded text-white text-xs font-semibold cursor-pointer ${
                             isSupplyCrate
                               ? 'bg-amber-600 hover:bg-amber-500'
+                              : isActiveChest
+                              ? 'bg-orange-600 hover:bg-orange-500'
+                              : isPassiveChest
+                              ? 'bg-cyan-600 hover:bg-cyan-500'
                               : 'bg-purple-600 hover:bg-purple-500'
                           }`}
                         >
-                          {c.kind === 'equipment_crate' || c.kind === 'supply_crate'
+                          {isSkillChest
+                            ? t('inv.consumableOpenItemBtn')
+                            : c.kind === 'equipment_crate' || c.kind === 'supply_crate'
                             ? t('inv.consumableOpenBtn')
                             : t('inv.consumableUseBtn')}
                         </button>

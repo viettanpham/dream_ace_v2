@@ -38,9 +38,13 @@ import {
 } from '../engine/equipment';
 import { hasOperationalShipyard } from '../engine/shop';
 import {
+  getSkillCardChestPriceWp,
+  getSkillChestConsumableKind,
   isCardInWpShopStock,
   resolveCardShopConfig,
+  sanitizeCardChestStock,
 } from '../engine/cardShop';
+import { SUPPLY_STACK_CAP } from '../engine/supplies';
 import { getMedalLore, getMedalName, MEDAL_ICON_ID } from '../engine/medals';
 import {
   formatEquipValidationReason,
@@ -62,6 +66,7 @@ import {
 import type { TranslationKey } from '../i18n/en';
 import { useGameStore } from '../store/useGameStore';
 import type {
+  CardShopChestKind,
   EquipmentSlot,
   ItemInstance,
   Language,
@@ -144,6 +149,7 @@ export function ShopScreen() {
   const blackMarketOffer = useGameStore((s) => s.blackMarketOffer);
   const wpMarketOffers = useGameStore((s) => s.wpMarketOffers);
   const cardShopStockWp = useGameStore((s) => s.cardShopStockWp);
+  const cardChestStockWp = useGameStore((s) => s.cardChestStockWp);
   const battlesUntilRestock = useGameStore((s) => s.battlesUntilRestock);
   const shopSubTab = useGameStore((s) => s.shopSubTab);
   const setShopSubTab = useGameStore((s) => s.setShopSubTab);
@@ -158,6 +164,7 @@ export function ShopScreen() {
   );
   const toggleItemLock = useGameStore((s) => s.toggleItemLock);
   const buyOpeningCardAction = useGameStore((s) => s.buyOpeningCardAction);
+  const buySkillChestWp = useGameStore((s) => s.buySkillChestWp);
   const setActiveTab = useGameStore((s) => s.setActiveTab);
   const setInventoryFilterState = useGameStore(
     (s) => s.setInventoryFilterState
@@ -264,6 +271,16 @@ export function ShopScreen() {
     [adminConfig]
   );
 
+  const availableChestKinds = useMemo(
+    () =>
+      sanitizeCardChestStock(
+        cardChestStockWp,
+        pilot.ownedOpeningCards,
+        adminConfig
+      ),
+    [cardChestStockWp, pilot.ownedOpeningCards, adminConfig]
+  );
+
   const filteredOpeningCards = useMemo(() => {
     return openingCardsList.filter((card) => {
       if (cardShopCfg.enabled) {
@@ -350,6 +367,30 @@ export function ShopScreen() {
         })
       );
       setMobileSheet(null);
+    }
+  };
+
+  const handleBuySkillChest = (chestKind: CardShopChestKind) => {
+    const res = buySkillChestWp(chestKind);
+    if (res.ok) {
+      const consumableKind = getSkillChestConsumableKind(chestKind);
+      setNoticeAction('consumables');
+      setNoticeText(
+        t('shop.wpBoughtOfferFeedback', {
+          name: t(`consumable.${consumableKind}.name`),
+        })
+      );
+      return;
+    }
+    setNoticeAction('none');
+    if (res.reason === 'full') {
+      setNoticeText(t('shop.crateFullCap', { cap: SUPPLY_STACK_CAP }));
+    } else if (res.reason === 'locked') {
+      setNoticeText(t('supply.lockedHint'));
+    } else if (res.reason === 'no_funds') {
+      setNoticeText(t('shop.supplyShortWp'));
+    } else {
+      setNoticeText(t('shop.crateBuyFailed'));
     }
   };
 
@@ -1109,6 +1150,79 @@ export function ShopScreen() {
                   </button>
                 ))}
               </div>
+
+              {availableChestKinds.length > 0 && (
+                <div
+                  data-testid="shop-wp-chests-group"
+                  className="rounded-lg border border-purple-500/35 bg-[#0D131D]/95 p-3 space-y-2"
+                >
+                  <div className="text-xs font-display font-bold uppercase tracking-wider text-purple-300">
+                    {t('shop.skillChestsGroup')}
+                  </div>
+                  <div className="divide-y divide-slate-800/80">
+                    {availableChestKinds.map((chestKind) => {
+                      const consumableKind =
+                        getSkillChestConsumableKind(chestKind);
+                      const price = getSkillCardChestPriceWp(
+                        chestKind,
+                        adminConfig
+                      );
+                      const canAfford = (pilot.warPoints ?? 0) >= price;
+                      const isActive = chestKind === 'active';
+                      return (
+                        <div
+                          key={chestKind}
+                          data-testid={`shop-wp-chest-row-${chestKind}`}
+                          className="py-2 first:pt-0 last:pb-0 flex items-center justify-between gap-3"
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <div
+                              className={`w-9 h-9 rounded-md border flex items-center justify-center shrink-0 ${
+                                isActive
+                                  ? 'border-orange-500/50 bg-orange-500/15'
+                                  : 'border-cyan-500/50 bg-cyan-500/15'
+                              }`}
+                            >
+                              <ConsumableIcon
+                                kind={consumableKind}
+                                className="w-4 h-4"
+                              />
+                            </div>
+                            <div className="min-w-0">
+                              <div className="text-sm md:text-xs font-bold text-slate-100 truncate">
+                                {t(`consumable.${consumableKind}.name`)}
+                              </div>
+                              <div className="text-[11px] text-slate-400 truncate">
+                                {t(`consumable.${consumableKind}.desc`)}
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-2.5 shrink-0">
+                            <span
+                              data-testid={`shop-wp-chest-price-${chestKind}`}
+                              className={`font-mono-nums text-xs font-bold ${
+                                canAfford ? 'text-purple-300' : 'text-red-400'
+                              }`}
+                            >
+                              {price.toLocaleString()} WP
+                            </span>
+                            <button
+                              type="button"
+                              data-testid={`shop-wp-chest-buy-${chestKind}`}
+                              disabled={!canAfford}
+                              onClick={() => handleBuySkillChest(chestKind)}
+                              className="min-h-[36px] md:min-h-0 md:h-8 px-3 rounded bg-purple-600 hover:bg-purple-500 disabled:bg-slate-800 disabled:text-slate-500 disabled:cursor-not-allowed text-white font-semibold text-xs transition-colors cursor-pointer whitespace-nowrap"
+                            >
+                              {t('shop.skillChestBuyBtn')}
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
               {filteredOpeningCards.length === 0 ? (
                 <p

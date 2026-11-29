@@ -99,7 +99,10 @@ import { sanitizePriceOverrides } from './itemPrice';
 import {
   cloneCardShopConfig,
   DEFAULT_CARD_SHOP_CONFIG,
+  rollCardChestStock,
   rollCardShopStock,
+  rollCardShopStocks,
+  sanitizeCardChestStock,
   sanitizeCardShopConfig,
   sanitizeCardShopStock,
 } from './cardShop';
@@ -156,6 +159,7 @@ import type {
   BattleSpeed,
   BattleViewMode,
   BlackMarketMedalOffer,
+  CardShopChestKind,
   ConsumableItem,
   CrateShopConfig,
   CrateShopListing,
@@ -457,6 +461,7 @@ export interface PersistedCampaignState {
   supplyShopStockWp?: SupplyShopWpListing[];
   voucherShopStockWp?: import('../types/game').VoucherShopListing[];
   cardShopStockWp?: string[];
+  cardChestStockWp?: CardShopChestKind[];
   crateShopStockWp?: CrateShopListing[];
   crateShopStockCredit?: CrateShopListing[];
   blackMarketOffer?: BlackMarketMedalOffer | null;
@@ -646,6 +651,11 @@ export function createFreshCampaignState(
     SUPPLY_TEMPLATES,
     rng
   );
+  const freshCardStocks = rollCardShopStocks(
+    pilot.ownedOpeningCards,
+    adminConfig,
+    rng
+  );
   return {
     pilot,
     shopStock: generateCategorizedShopStock(
@@ -656,11 +666,8 @@ export function createFreshCampaignState(
     supplyShopStock: freshSupplyShopStock,
     supplyShopStockWp: freshSupplyShopStockWp,
     voucherShopStockWp: rollVoucherShopStockWp(adminConfig.vouchers, rng),
-    cardShopStockWp: rollCardShopStock(
-      pilot.ownedOpeningCards,
-      adminConfig,
-      rng
-    ),
+    cardShopStockWp: freshCardStocks.cardShopStockWp,
+    cardChestStockWp: freshCardStocks.cardChestStockWp,
     crateShopStockWp: rollCrateShopStockWp(adminConfig.crateShop, rng),
     crateShopStockCredit: rollCrateShopStockCredit(adminConfig.crateShop, rng),
     blackMarketOffer: rollBlackMarketMedalOffer(adminConfig, rng),
@@ -1699,6 +1706,18 @@ export function migrateSaveData(
           rng
         );
 
+    const migratedCardChestStockWp = Array.isArray(raw.cardChestStockWp)
+      ? sanitizeCardChestStock(
+          raw.cardChestStockWp,
+          finalMigratedPilot.ownedOpeningCards,
+          adminConfig
+        )
+      : rollCardChestStock(
+          finalMigratedPilot.ownedOpeningCards,
+          adminConfig,
+          rng
+        );
+
     const migratedCrateShopStockWp = Array.isArray(raw.crateShopStockWp)
       ? sanitizeCrateShopStock(raw.crateShopStockWp)
       : [];
@@ -1723,6 +1742,7 @@ export function migrateSaveData(
       supplyShopStockWp: migratedSupplyShopStockWp,
       voucherShopStockWp: migratedVoucherShopStockWp,
       cardShopStockWp: migratedCardShopStockWp,
+      cardChestStockWp: migratedCardChestStockWp,
       crateShopStockWp: migratedCrateShopStockWp,
       crateShopStockCredit: migratedCrateShopStockCredit,
       blackMarketOffer: migratedBlackMarketOffer,
@@ -1924,6 +1944,11 @@ export function migrateSaveData(
     rng
   );
 
+  const legacyCardStocks = rollCardShopStocks(
+    finalLegacyPilot.ownedOpeningCards,
+    adminConfig,
+    rng
+  );
   const legacyV14State: PersistedCampaignState = {
     pilot: finalLegacyPilot,
     shopStock: generateCategorizedShopStock(
@@ -1934,11 +1959,8 @@ export function migrateSaveData(
     supplyShopStock: legacySupplyShopStock,
     supplyShopStockWp: legacySupplyShopStockWp,
     voucherShopStockWp: rollVoucherShopStockWp(adminConfig.vouchers, rng),
-    cardShopStockWp: rollCardShopStock(
-      finalLegacyPilot.ownedOpeningCards,
-      adminConfig,
-      rng
-    ),
+    cardShopStockWp: legacyCardStocks.cardShopStockWp,
+    cardChestStockWp: legacyCardStocks.cardChestStockWp,
     crateShopStockWp: [],
     crateShopStockCredit: [],
     blackMarketOffer: null,

@@ -634,7 +634,9 @@ export type ConsumableKind =
   | 'exp_boost'
   | 'battle_supply'
   | 'supply_crate'
-  | 'buff_card';
+  | 'buff_card'
+  | 'skill_chest_active'
+  | 'skill_chest_passive';
 
 export type BuffCardKind =
   | 'exp'
@@ -1959,6 +1961,14 @@ export interface AdminConfig {
   showRawI18nKeys: boolean;
 }
 
+export type CardShopChestKind = 'active' | 'passive';
+
+export interface CardShopChestsConfig {
+  enabled: boolean;
+  factor: number;
+  priceMult: number;
+}
+
 export interface CardShopKindConfig {
   baseRatePct: number;
   stepPct: number;
@@ -1970,6 +1980,7 @@ export interface CardShopConfig {
   enabled: boolean;
   active: CardShopKindConfig;
   passive: CardShopKindConfig;
+  chests?: CardShopChestsConfig;
 }
 
 export interface MonthlyEconomyConfig {
