@@ -8,9 +8,10 @@ export const DEFAULT_SHIELD_REGEN_CONFIG: ShieldRegenConfig = {
   perPointPct: 0.08,
   capPct: 12,
   notHitMult: 100,
-  hitPenaltyPct: 20,
-  minHitMultPct: 0,
+  hitPenaltyPct: 10,
+  minHitMultPct: 10,
   restartTurns: 1,
+  hitModel: 'multiplicative',
 };
 
 export const DEFAULT_SHIELD_CRACKED_MULT = 1.3;
@@ -71,15 +72,21 @@ export function sanitizeShieldRegenConfig(
     return { ...def };
   }
   const src = raw as Record<string, unknown>;
+  const isMultiplicative = src.hitModel === 'multiplicative';
   return {
     enabled: typeof src.enabled === 'boolean' ? src.enabled : def.enabled,
     basePct: clampFinite(src.basePct, 0, 50, def.basePct),
     perPointPct: clampFinite(src.perPointPct, 0, 50, def.perPointPct),
     capPct: clampFinite(src.capPct, 0, 50, def.capPct),
     notHitMult: clampFinite(src.notHitMult, 0, 200, def.notHitMult),
-    hitPenaltyPct: clampFinite(src.hitPenaltyPct, 0, 100, def.hitPenaltyPct),
-    minHitMultPct: clampFinite(src.minHitMultPct, 0, 100, def.minHitMultPct),
+    hitPenaltyPct: isMultiplicative
+      ? clampFinite(src.hitPenaltyPct, 0, 100, def.hitPenaltyPct)
+      : def.hitPenaltyPct,
+    minHitMultPct: isMultiplicative
+      ? clampFinite(src.minHitMultPct, 0, 100, def.minHitMultPct)
+      : def.minHitMultPct,
     restartTurns: Math.round(clampFinite(src.restartTurns, 1, 3, def.restartTurns)),
+    hitModel: 'multiplicative',
   };
 }
 
@@ -130,9 +137,9 @@ export function computeShieldRegen(
     multPct = 0;
     reason = 'restarting';
   } else if (hits > 0) {
-    multPct = Math.max(
-      resolved.minHitMultPct,
-      resolved.notHitMult - resolved.hitPenaltyPct * hits
+    const decay = Math.pow(1 - resolved.hitPenaltyPct / 100, hits);
+    multPct = Number(
+      Math.max(resolved.minHitMultPct, resolved.notHitMult * decay).toFixed(2)
     );
     reason = 'hit';
   } else {
@@ -151,4 +158,44 @@ export function computeShieldRegen(
   const amount = Math.min(room, Math.max(0, Math.round((base * multPct) / 100)));
 
   return { amount, multPct, hits, reason };
+}
+
+export function computeShieldRegenPreview(cfg: ShieldRegenConfig, shieldStat = 25): {
+  pct: number;
+  m1: number;
+  m3: number;
+  m5: number;
+  m10: number;
+  floor: number;
+  hitsToFloor: number | null;
+} {
+  const pct = Number(computeShieldRegenPct(shieldStat, cfg).toFixed(2));
+  const p = cfg.hitPenaltyPct / 100;
+  const atHits = (n: number) => {
+    const mult = Math.max(cfg.minHitMultPct, cfg.notHitMult * Math.pow(1 - p, n));
+    return Number(((pct * mult) / 100).toFixed(2));
+  };
+  const floor = Number(((pct * cfg.minHitMultPct) / 100).toFixed(2));
+  let hitsToFloor: number | null = null;
+  if (p > 0 && cfg.minHitMultPct < cfg.notHitMult) {
+    if (p >= 1) {
+      hitsToFloor = 1;
+    } else if (cfg.minHitMultPct > 0) {
+      hitsToFloor = Math.max(
+        1,
+        Math.ceil(
+          Math.log(cfg.minHitMultPct / cfg.notHitMult) / Math.log(1 - p) - 1e-12
+        )
+      );
+    }
+  }
+  return {
+    pct,
+    m1: atHits(1),
+    m3: atHits(3),
+    m5: atHits(5),
+    m10: atHits(10),
+    floor,
+    hitsToFloor,
+  };
 }

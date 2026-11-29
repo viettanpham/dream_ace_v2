@@ -300,10 +300,10 @@ describe('TASK MG1a — Support pack 1 (cooldowns, BF21-BF24, 4 buffs, hooks, AI
     });
     expect(computeShieldRegen(cappedUnit, DEFAULT_SHIELD_REGEN_CONFIG).amount).toBe(160);
 
-    // With hit penalty (1 hit -> 80% mult), BF24 still applies before penalty: 160 * 0.8 = 128
+    // With hit penalty (1 hit -> 90% mult), BF24 still applies before penalty: 160 * 0.9 = 144
     expect(
       computeShieldRegen({ ...cappedUnit, hitsSinceOwnTurn: 1 }, DEFAULT_SHIELD_REGEN_CONFIG).amount
-    ).toBe(128);
+    ).toBe(144);
 
     // With Khiên vỡ: shield regen = 0, energize_shield_field = 0, and BF22/BF24 stay & tick down
     const brokenCaster = makeUnit('sup1', 'ally', {

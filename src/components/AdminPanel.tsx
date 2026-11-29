@@ -92,7 +92,7 @@ import {
 } from '../i18n';
 import { ENABLE_ADMIN_CP, useGameStore } from '../store/useGameStore';
 import {
-  computeShieldRegenPct,
+  computeShieldRegenPreview,
   sanitizeShieldCrackedMult,
   sanitizeShieldCrackedTurns,
   sanitizeShieldDamageOverrides,
@@ -2543,14 +2543,15 @@ export function AdminPanel() {
                 >
                   {(() => {
                     const srCfg = sanitizeShieldRegenConfig(adminConfig.shieldRegen);
-                    const examplePct = Number(
-                      computeShieldRegenPct(25, srCfg).toFixed(2)
-                    );
-                    const hit2Mult = Math.max(
-                      srCfg.minHitMultPct,
-                      srCfg.notHitMult - srCfg.hitPenaltyPct * 2
-                    );
-                    const hit2Pct = Number(((examplePct * hit2Mult) / 100).toFixed(2));
+                    const preview = computeShieldRegenPreview(srCfg);
+                    const reachText =
+                      preview.hitsToFloor !== null
+                        ? lang === 'vi'
+                          ? `đạt sau ${preview.hitsToFloor} lần`
+                          : `after ${preview.hitsToFloor} hits`
+                        : lang === 'vi'
+                        ? 'không bao giờ'
+                        : 'never';
                     const updateSr = (patch: Partial<typeof srCfg>) => {
                       adminUpdateConfig({
                         shieldRegen: sanitizeShieldRegenConfig({
@@ -2572,7 +2573,15 @@ export function AdminPanel() {
                             data-testid="admin-shield-regen-example"
                             className="text-[11px] font-mono-nums text-sky-200/90"
                           >
-                            {t('admin.shieldRegenExample', { pct: examplePct, hit2Pct })}
+                            {t('admin.shieldRegenExample', {
+                              pct: preview.pct,
+                              m1: preview.m1,
+                              m3: preview.m3,
+                              m5: preview.m5,
+                              m10: preview.m10,
+                              floor: preview.floor,
+                              reachText,
+                            })}
                           </span>
                         </div>
 

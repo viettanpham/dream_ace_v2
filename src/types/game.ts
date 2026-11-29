@@ -1785,6 +1785,7 @@ export interface ShieldRegenConfig {
   hitPenaltyPct: number;
   minHitMultPct: number;
   restartTurns: number;
+  hitModel?: 'multiplicative';
 }
 
 export type ItemLevelKind = 'equipment' | 'radar' | 'module';
