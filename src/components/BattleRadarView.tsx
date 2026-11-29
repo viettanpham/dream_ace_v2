@@ -10,6 +10,7 @@ import {
 import { HelpCircle, Radio, X } from 'lucide-react';
 import { getCatalogRow } from '../data/iconCatalog';
 import {
+  getCatalogRowForActiveStatus,
   getCatalogRowForStatus,
   getStatusVisualKind,
   sortStatusEffects,
@@ -65,9 +66,12 @@ import {
 import {
   computeDesktopLaneFit,
   computeDesktopSlotPosition,
+  computeMediumSlotHitRect,
   computePhoneFitRadius,
+  computePhoneMediumRadius,
   getBattleSizeClass,
   shouldShowRadarMiniChips,
+  type BattleSizeClass,
 } from '../utils/radarSizeLayout';
 import {
   getCardPopupSymbol,
@@ -413,8 +417,19 @@ export function computeLaneTokenRadius(
   isLandscape: boolean,
   lane: RowLaneRect | undefined,
   countInLane: number,
-  squadSize: number
+  squadSize: number,
+  sizeClass: BattleSizeClass = 'small'
 ): number {
+  if (sizeClass === 'medium') {
+    if (isLandscape) {
+      if (!lane) {
+        return computeDesktopLaneFit(366, countInLane, 'medium').radius;
+      }
+      return computeDesktopLaneFit(lane.h, countInLane, 'medium', lane.w).radius;
+    }
+    return computePhoneMediumRadius(lane?.w ?? 364, countInLane);
+  }
+
   if (isLandscape) {
     if (!lane) {
       return countInLane <= 2
@@ -635,7 +650,8 @@ export function buildRowLanes(
 export function computeUnitPositions(
   units: CombatUnit[],
   lanes: RowLaneRect[],
-  isLandscape: boolean
+  isLandscape: boolean,
+  sizeClass: BattleSizeClass = 'small'
 ): Map<string, TokenPos> {
   const map = new Map<string, TokenPos>();
 
@@ -653,15 +669,34 @@ export function computeUnitPositions(
     if (count === 0) continue;
 
     const desktopFit = isLandscape
-      ? computeDesktopLaneFit(lane.h, count)
+      ? computeDesktopLaneFit(lane.h, count, sizeClass, lane.w)
       : undefined;
 
     rowUnits.forEach((unit, idx) => {
       if (isLandscape) {
         map.set(
           unit.id,
-          computeDesktopSlotPosition(lane, idx, count, desktopFit)
+          computeDesktopSlotPosition(lane, idx, count, desktopFit, sizeClass)
         );
+      } else if (sizeClass === 'medium') {
+        const frac = (idx + 0.5) / count;
+        const r = computePhoneMediumRadius(lane.w, count);
+        const useWideSpan = count > 10;
+        const leftSafe = useWideSpan ? lane.x + r + 2 : lane.x + 36;
+        const rightSafe = useWideSpan
+          ? lane.x + lane.w - r - 2
+          : lane.x + lane.w - 36;
+        const bodyTop = lane.y + PHONE_EMPTY_LANE_HEIGHT_PX;
+        const bodyH = Math.max(24, lane.h - PHONE_EMPTY_LANE_HEIGHT_PX);
+        const x = leftSafe + frac * Math.max(20, rightSafe - leftSafe);
+        const minY = bodyTop + r + 1;
+        const maxY = lane.y + lane.h - r - 1;
+        const preferredY = bodyTop + bodyH * 0.44;
+        const y =
+          maxY >= minY
+            ? Math.max(minY, Math.min(maxY, preferredY))
+            : (minY + maxY) / 2;
+        map.set(unit.id, { x, y });
       } else {
         const frac = (idx + 0.5) / count;
         const leftSafe = lane.x + 36;
@@ -683,12 +718,17 @@ interface RadarUnitMarkerProps {
   lang: Language;
   badgeLayout: StatusBadgeLayout;
   iconMods?: readonly IconCatalogModRow[];
+  sizeClass?: BattleSizeClass;
   x: number;
   y: number;
   tokenRadius: number;
   hitSize: number;
+  hitWidth?: number;
+  hitHeight?: number;
   barW: number;
   showMiniChips?: boolean;
+  showNamePlate?: boolean;
+  laneBottom?: number;
   facingAngle: number;
   isActive: boolean;
   isTargeted: boolean;
@@ -711,12 +751,17 @@ const RadarUnitMarker = memo(function RadarUnitMarker({
   lang,
   badgeLayout,
   iconMods,
+  sizeClass = 'small',
   x,
   y,
   tokenRadius,
   hitSize,
+  hitWidth,
+  hitHeight,
   barW,
   showMiniChips = true,
+  showNamePlate = true,
+  laneBottom,
   facingAngle,
   isActive,
   isTargeted,
@@ -735,6 +780,7 @@ const RadarUnitMarker = memo(function RadarUnitMarker({
 }: RadarUnitMarkerProps) {
   if (!unit.alive) return null;
 
+  const isMedium = sizeClass === 'medium';
   const isEnemy = unit.side === 'enemy';
   const role = getTeamColorRole(unit);
   const teamHex = getTeamHex(role);
@@ -744,7 +790,11 @@ const RadarUnitMarker = memo(function RadarUnitMarker({
   const shortName = formatShortUnitName(unit.name, barW <= 48 ? 7 : 10);
 
   const visualRadius = tokenRadius;
-  const ringResult = computeUnitRingArcs(unit, visualRadius);
+  const ringResult = computeUnitRingArcs(
+    unit,
+    visualRadius,
+    isMedium ? { compactSplitOnly: true } : undefined
+  );
   const shapeRadius = ringResult.innerShapeRadius;
   const ringOuterRadius = ringResult.outerRadius;
   const ringDiameter = Math.round(ringOuterRadius * 2);
@@ -755,6 +805,33 @@ const RadarUnitMarker = memo(function RadarUnitMarker({
     sortedStatuses,
     RADAR_STATUS_MAX_VISIBLE
   );
+  let hasBuff = false;
+  let hasDebuff = false;
+  if (isMedium && unit.statuses.length > 0) {
+    for (const st of unit.statuses) {
+      const row = getCatalogRowForActiveStatus(st, iconMods);
+      const kind = getStatusVisualKind(st, row);
+      if (kind === 'buff') hasBuff = true;
+      else if (kind === 'debuff') hasDebuff = true;
+      if (hasBuff && hasDebuff) break;
+    }
+  }
+
+  const effectiveHitW =
+    isMedium && hitWidth !== undefined ? hitWidth : hitSize;
+  const effectiveHitH =
+    isMedium && hitHeight !== undefined ? hitHeight : hitSize;
+  const effectiveHitRx =
+    isMedium && hitWidth !== undefined && hitHeight !== undefined
+      ? Math.min(6, Math.min(effectiveHitW, effectiveHitH) / 4)
+      : hitSize / 2;
+
+  const effectiveShowNamePlate = !isMedium || showNamePlate;
+  const effectiveShowMiniChips = !isMedium && showMiniChips;
+  const namePlateOffsetY =
+    isMedium && laneBottom !== undefined
+      ? Math.min(ringOuterRadius + 4, Math.max(0, laneBottom - y - 12))
+      : ringOuterRadius + 4;
 
   const markerOpacity = isStealthed ? 0.55 : isBlockedByRow ? 0.56 : 1;
 
@@ -818,15 +895,25 @@ const RadarUnitMarker = memo(function RadarUnitMarker({
     >
       <title>{hoverTooltip}</title>
 
-      {/* Invisible >= 44px hit target area (independent of visual icon radius) */}
+      {/* Invisible hit target area: slot rect in medium (>=28px), >=44px square in small */}
       <rect
         data-testid={`radar-hit-area-${unit.id}`}
-        data-hit-size={hitSize}
-        x={-hitSize / 2}
-        y={-hitSize / 2}
-        width={hitSize}
-        height={hitSize}
-        rx={hitSize / 2}
+        data-hit-size={
+          isMedium && hitWidth !== undefined && hitHeight !== undefined
+            ? Math.min(effectiveHitW, effectiveHitH)
+            : hitSize
+        }
+        data-hit-width={
+          isMedium && hitWidth !== undefined ? effectiveHitW : undefined
+        }
+        data-hit-height={
+          isMedium && hitHeight !== undefined ? effectiveHitH : undefined
+        }
+        x={-effectiveHitW / 2}
+        y={-effectiveHitH / 2}
+        width={effectiveHitW}
+        height={effectiveHitH}
+        rx={effectiveHitRx}
         fill="transparent"
       />
 
@@ -1198,35 +1285,41 @@ const RadarUnitMarker = memo(function RadarUnitMarker({
           )}
         </g>
 
-        {/* Under the marker: 1-line truncated Name Plate + max 3 icon-only 20px mini chips + "+N" (no text tag pills) */}
-        <g transform={`translate(0, ${ringOuterRadius + 4})`}>
-          <title>{unit.name}</title>
-          <rect
-            x={-barW / 2 - 4}
-            y="0"
-            width={barW + 8}
-            height="12"
-            rx="3"
-            fill="rgba(5, 10, 18, 0.9)"
-          />
-          <text
-            data-testid="radar-unit-name"
-            x="0"
-            y="8.8"
-            textAnchor="middle"
-            fontSize="9.5"
-            fontWeight="700"
-            fill={isActive ? '#fef08a' : '#f1f5f9'}
-          >
-            {shortName}
-          </text>
+        {/* Under the marker: 1-line truncated Name Plate + max 3 icon-only 20px mini chips + "+N" (medium: featured units only, no mini chip row) */}
+        {(effectiveShowNamePlate ||
+          (effectiveShowMiniChips && statusLayout.visible.length > 0)) && (
+          <g transform={`translate(0, ${namePlateOffsetY})`}>
+            {effectiveShowNamePlate && (
+              <>
+                <title>{unit.name}</title>
+                <rect
+                  x={-barW / 2 - 4}
+                  y="0"
+                  width={barW + 8}
+                  height="12"
+                  rx="3"
+                  fill="rgba(5, 10, 18, 0.9)"
+                />
+                <text
+                  data-testid="radar-unit-name"
+                  x="0"
+                  y="8.8"
+                  textAnchor="middle"
+                  fontSize="9.5"
+                  fontWeight="700"
+                  fill={isActive ? '#fef08a' : '#f1f5f9'}
+                >
+                  {shortName}
+                </text>
+              </>
+            )}
 
-          {/* Up to 3 icon-only 20px mini chips (+N when more); suppressed in crowded >=4-unit lanes */}
-          {showMiniChips && statusLayout.visible.length > 0 && (
-            <g
-              data-testid={`radar-status-${unit.id}`}
-              transform="translate(0, 23)"
-            >
+            {/* Up to 3 icon-only 20px mini chips (+N when more); suppressed in crowded >=4-unit lanes and medium class */}
+            {effectiveShowMiniChips && statusLayout.visible.length > 0 && (
+              <g
+                data-testid={`radar-status-${unit.id}`}
+                transform="translate(0, 23)"
+              >
               {statusLayout.visible.map((st, sIdx) => {
                 const row = getCatalogRowForStatus(st.type, iconMods);
                 const visualKind = getStatusVisualKind(st, row);
@@ -1305,9 +1398,10 @@ const RadarUnitMarker = memo(function RadarUnitMarker({
                   </text>
                 </g>
               )}
-            </g>
-          )}
-        </g>
+              </g>
+            )}
+          </g>
+        )}
       </g>
 
       {/* 16px Lock Icon on top-right corner of Ring when blocked by front/middle row */}
@@ -1340,6 +1434,46 @@ const RadarUnitMarker = memo(function RadarUnitMarker({
             rx="1"
             fill="#fbbf24"
           />
+        </g>
+      )}
+
+      {/* Medium class: two 6px status dots at ring top-right (green if any buff, red if any debuff) */}
+      {isMedium && (hasBuff || hasDebuff) && (
+        <g data-testid={`radar-status-dots-${unit.id}`}>
+          {hasBuff && (
+            <circle
+              data-testid={`radar-buff-dot-${unit.id}`}
+              data-dot-kind="buff"
+              data-dot-size="6"
+              cx={Number(
+                (ringOuterRadius * (isBlockedByRow ? 0.36 : 0.56)).toFixed(1)
+              )}
+              cy={Number(
+                (-ringOuterRadius * (isBlockedByRow ? 0.94 : 0.83)).toFixed(1)
+              )}
+              r="3"
+              fill="#22c55e"
+              stroke="#052e16"
+              strokeWidth="0.9"
+            />
+          )}
+          {hasDebuff && (
+            <circle
+              data-testid={`radar-debuff-dot-${unit.id}`}
+              data-dot-kind="debuff"
+              data-dot-size="6"
+              cx={Number(
+                (ringOuterRadius * (isBlockedByRow ? 0.94 : 0.86)).toFixed(1)
+              )}
+              cy={Number(
+                (-ringOuterRadius * (isBlockedByRow ? 0.36 : 0.51)).toFixed(1)
+              )}
+              r="3"
+              fill="#ef4444"
+              stroke="#450a0a"
+              strokeWidth="0.9"
+            />
+          )}
         </g>
       )}
     </g>
@@ -1462,6 +1596,47 @@ export function BattleRadarView({
     battle.wingmanChat?.id ?? null
   );
 
+  const sizeClass = useMemo(
+    () => getBattleSizeClass(battle.units),
+    [battle.units]
+  );
+
+  // Units allowed to emit floating labels in medium class: player, selected, current actor, and actor's targets
+  const allowedFloatingUnitIds = useMemo(() => {
+    const set = new Set<string>();
+    for (const u of battle.units) {
+      if (!u.alive) continue;
+      if (u.isPlayer) set.add(u.id);
+      if (u.animState === 'hit' || u.animState === 'shielded') set.add(u.id);
+    }
+    if (activeUnitId) set.add(activeUnitId);
+    if (selectedUnitId) set.add(selectedUnitId);
+    if (battle.selectedTargetId) set.add(battle.selectedTargetId);
+    if (battle.selectedAllyTargetId) set.add(battle.selectedAllyTargetId);
+    for (const fx of battle.fxEvents) {
+      if (fx.fromUnitId) set.add(fx.fromUnitId);
+      if (fx.toUnitIds && fx.toUnitIds.length > 0) {
+        for (const id of fx.toUnitIds) {
+          if (id) set.add(id);
+        }
+      } else {
+        const toSideUnits = battle.units.filter((u) => u.side === fx.toSide);
+        for (const slotIdx of fx.toSlotIndices) {
+          const target = toSideUnits[slotIdx];
+          if (target) set.add(target.id);
+        }
+      }
+    }
+    return set;
+  }, [
+    battle.units,
+    battle.selectedTargetId,
+    battle.selectedAllyTargetId,
+    battle.fxEvents,
+    activeUnitId,
+    selectedUnitId,
+  ]);
+
   // Per-unit floating label FIFO queue (1 active label at a time per unit, ~600ms each, max 3 queued, drop older)
   const seenPopupIdsRef = useRef<Set<string>>(new Set());
   const floatingTimersRef = useRef<Map<string, number>>(new Map());
@@ -1481,6 +1656,9 @@ export function BattleRadarView({
       for (const pop of battle.popups) {
         seenPopupIdsRef.current.add(pop.id);
         if (!aliveIds.has(pop.unitId)) continue;
+        if (sizeClass === 'medium' && !allowedFloatingUnitIds.has(pop.unitId)) {
+          continue;
+        }
         q = enqueueRadarFloatingLabel(q, pop, RADAR_FLOATING_LABEL_MAX_QUEUED);
       }
       return q;
@@ -1571,6 +1749,9 @@ export function BattleRadarView({
         if (seenPopupIdsRef.current.has(pop.id)) continue;
         seenPopupIdsRef.current.add(pop.id);
         if (!aliveIds.has(pop.unitId)) continue;
+        if (sizeClass === 'medium' && !allowedFloatingUnitIds.has(pop.unitId)) {
+          continue;
+        }
         next = enqueueRadarFloatingLabel(
           next,
           pop,
@@ -1579,7 +1760,14 @@ export function BattleRadarView({
       }
       return next;
     });
-  }, [battle.popups, battle.units, battle.turnCounter, skipFloatingLabelsForSpeed]);
+  }, [
+    battle.popups,
+    battle.units,
+    battle.turnCounter,
+    skipFloatingLabelsForSpeed,
+    sizeClass,
+    allowedFloatingUnitIds,
+  ]);
 
   // Schedule 600ms auto-advance per active floating label slot
   useEffect(() => {
@@ -1701,8 +1889,8 @@ export function BattleRadarView({
   }, [lanes]);
 
   const posMap = useMemo(
-    () => computeUnitPositions(battle.units, lanes, isLandscape),
-    [battle.units, lanes, isLandscape]
+    () => computeUnitPositions(battle.units, lanes, isLandscape, sizeClass),
+    [battle.units, lanes, isLandscape, sizeClass]
   );
 
   // Include transient defeat-fade coordinates for BattleVfxOverlay explosion FX only
@@ -1787,6 +1975,9 @@ export function BattleRadarView({
         ringOuterRadius: number;
         barW: number;
         showMiniChips: boolean;
+        hitWidth?: number;
+        hitHeight?: number;
+        laneBottom?: number;
       }
     >();
     for (const u of battle.units) {
@@ -1795,31 +1986,75 @@ export function BattleRadarView({
       const lane = laneByKey.get(laneKey);
       const countInLane = aliveCountByLane.get(laneKey) ?? 1;
       const fit = isLandscape
-        ? computeDesktopLaneFit(lane?.h ?? 366, countInLane)
+        ? computeDesktopLaneFit(
+            lane?.h ?? 366,
+            countInLane,
+            sizeClass,
+            lane?.w
+          )
         : null;
       const tokenRadius = computeLaneTokenRadius(
         isLandscape,
         lane,
         countInLane,
-        battle.squadSize
+        battle.squadSize,
+        sizeClass
       );
-      const ringOuterRadius = computeUnitRingArcs(u, tokenRadius).outerRadius;
+      const ringOuterRadius = computeUnitRingArcs(
+        u,
+        tokenRadius,
+        sizeClass === 'medium' ? { compactSplitOnly: true } : undefined
+      ).outerRadius;
       const showMiniChips = fit
         ? fit.showMiniChips
-        : shouldShowRadarMiniChips(countInLane);
-      const barW = isLandscape
-        ? fit && fit.subColumns === 2 && lane
-          ? Math.min(64, Math.max(28, Math.floor(lane.w * 0.5 - 10)))
-          : 64
-        : tokenRadius >= 28
-        ? 60
-        : tokenRadius >= 22
-        ? 56
-        : 52;
-      map.set(u.id, { tokenRadius, ringOuterRadius, barW, showMiniChips });
+        : shouldShowRadarMiniChips(countInLane, sizeClass);
+      const barW =
+        sizeClass === 'medium'
+          ? isLandscape
+            ? fit && fit.subColumns === 2 && lane
+              ? Math.min(46, Math.max(28, Math.floor(lane.w * 0.5 - 10)))
+              : 64
+            : tokenRadius >= 20
+            ? 56
+            : 48
+          : isLandscape
+          ? fit && fit.subColumns === 2 && lane
+            ? Math.min(64, Math.max(28, Math.floor(lane.w * 0.5 - 10)))
+            : 64
+          : tokenRadius >= 28
+          ? 60
+          : tokenRadius >= 22
+          ? 56
+          : 52;
+      const slotRect =
+        sizeClass === 'medium' && lane
+          ? computeMediumSlotHitRect({
+              isLandscape,
+              lane,
+              countInLane,
+              ringOuterRadius,
+              fit,
+            })
+          : undefined;
+      map.set(u.id, {
+        tokenRadius,
+        ringOuterRadius,
+        barW,
+        showMiniChips,
+        hitWidth: slotRect?.width,
+        hitHeight: slotRect?.height,
+        laneBottom: lane ? lane.y + lane.h : undefined,
+      });
     }
     return map;
-  }, [battle.units, battle.squadSize, laneByKey, aliveCountByLane, isLandscape]);
+  }, [
+    battle.units,
+    battle.squadSize,
+    laneByKey,
+    aliveCountByLane,
+    isLandscape,
+    sizeClass,
+  ]);
 
   const hitSize = getRadarHitAreaSize(isLandscape);
 
@@ -2166,10 +2401,38 @@ export function BattleRadarView({
   );
 
   const autoBadgeText = t('auto.badge');
-  const sizeClass = useMemo(
-    () => getBattleSizeClass(battle.units),
-    [battle.units]
-  );
+
+  const orderedMarkerUnits = useMemo(() => {
+    const aliveUnits = battle.units.filter((u) => u.alive);
+    if (sizeClass !== 'medium') return aliveUnits;
+    const isFeatured = (u: CombatUnit): boolean => {
+      if (u.isPlayer) return true;
+      if (activeUnitId === u.id && !battle.summary) return true;
+      if (selectedUnitId === u.id) return true;
+      const isEnemy = u.side === 'enemy';
+      if (isEnemy && battle.selectedTargetId === u.id) return true;
+      if (!isEnemy && hasSingleAllySkill && battle.selectedAllyTargetId === u.id) {
+        return true;
+      }
+      return false;
+    };
+    const base: CombatUnit[] = [];
+    const featured: CombatUnit[] = [];
+    for (const u of aliveUnits) {
+      if (isFeatured(u)) featured.push(u);
+      else base.push(u);
+    }
+    return [...base, ...featured];
+  }, [
+    battle.units,
+    battle.summary,
+    battle.selectedTargetId,
+    battle.selectedAllyTargetId,
+    sizeClass,
+    activeUnitId,
+    selectedUnitId,
+    hasSingleAllySkill,
+  ]);
 
   return (
     <div
@@ -2343,8 +2606,8 @@ export function BattleRadarView({
           />
         )}
 
-        {/* MEMOIZED UNIT MARKERS (alive units only; no dead ghost markers) */}
-        {battle.units.map((unit) => {
+        {/* MEMOIZED UNIT MARKERS (alive units only; no dead ghost markers; medium featured drawn above neighbours) */}
+        {orderedMarkerUnits.map((unit) => {
           if (!unit.alive) return null;
           const pos = posMap.get(unit.id);
           const ringMeta = unitRingMetaMap.get(unit.id);
@@ -2357,6 +2620,13 @@ export function BattleRadarView({
             (!isEnemy &&
               hasSingleAllySkill &&
               battle.selectedAllyTargetId === unit.id);
+          const isSelectedUnit = selectedUnitId === unit.id;
+          const showNamePlate =
+            sizeClass !== 'medium' ||
+            unit.isPlayer ||
+            isActive ||
+            isSelectedUnit ||
+            isTargeted;
 
           const validity = isEnemy ? enemyValidityMap.get(unit.id) : undefined;
           const isBlockedByRow = Boolean(isEnemy && validity?.blockedByRow);
@@ -2391,16 +2661,21 @@ export function BattleRadarView({
               lang={lang}
               badgeLayout={statusSettings.badgeLayout}
               iconMods={iconMods}
+              sizeClass={sizeClass}
               x={pos.x}
               y={pos.y}
               tokenRadius={ringMeta.tokenRadius}
               hitSize={hitSize}
+              hitWidth={ringMeta.hitWidth}
+              hitHeight={ringMeta.hitHeight}
               barW={ringMeta.barW}
               showMiniChips={ringMeta.showMiniChips}
+              showNamePlate={showNamePlate}
+              laneBottom={ringMeta.laneBottom}
               facingAngle={facingAngle}
               isActive={isActive}
               isTargeted={isTargeted}
-              isSelected={selectedUnitId === unit.id}
+              isSelected={isSelectedUnit}
               isBlockedByRow={isBlockedByRow}
               autoBattleEnabled={autoBattleEnabled}
               animationsSkipped={animationsSkipped}
