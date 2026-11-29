@@ -2704,6 +2704,11 @@ export function BattleScreen() {
                 collapsed={statusBoardCollapsed}
                 onToggleCollapse={handleToggleStatusBoard}
                 selectedUnitId={inspectedUnitId}
+                activeUnitId={activeUnit?.id ?? null}
+                actorTargetIds={[
+                  ...(battle.selectedTargetId ? [battle.selectedTargetId] : []),
+                  ...(battle.selectedAllyTargetId ? [battle.selectedAllyTargetId] : []),
+                ]}
                 onSelectUnit={(unit) => {
                   setInspectedUnitId(unit.id);
                   if (unit.side === 'enemy') {
@@ -3120,6 +3125,11 @@ export function BattleScreen() {
                 collapsed={statusBoardCollapsed}
                 onToggleCollapse={handleToggleStatusBoard}
                 selectedUnitId={inspectedUnitId}
+                activeUnitId={activeUnit?.id ?? null}
+                actorTargetIds={[
+                  ...(battle.selectedTargetId ? [battle.selectedTargetId] : []),
+                  ...(battle.selectedAllyTargetId ? [battle.selectedAllyTargetId] : []),
+                ]}
                 onSelectUnit={(unit) => {
                   setInspectedUnitId(unit.id);
                   if (unit.side === 'enemy') {

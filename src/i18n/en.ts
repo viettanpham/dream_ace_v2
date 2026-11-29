@@ -2201,6 +2201,9 @@ export const EN_TRANSLATIONS = {
   'statusBoard.empty': 'No active effects',
   'statusBoard.collapseLabel': 'Collapse status board',
   'statusBoard.expandLabel': 'Expand status board',
+  'statusBoard.showAll': 'Show all ({count})',
+  'statusBoard.showLess': 'Collapse',
+  'radar.zoomAll': 'All',
 
   // Warehouse (W1b-1)
   'warehouse.title': 'Warehouse & Cargo box',

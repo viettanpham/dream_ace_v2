@@ -1,5 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
+import {
+  getCatalogRowForActiveStatus,
+  getStatusVisualKind,
+} from '../data/statusIconMap';
 import { getTeamColorRole } from '../engine/combat';
 import { useI18n } from '../i18n';
 import type {
@@ -8,6 +12,7 @@ import type {
   IconCatalogModRow,
   StatusBadgeLayout,
 } from '../types/game';
+import { getBattleSizeClass } from '../utils/radarSizeLayout';
 import {
   STATUS_BADGE_SAFE_PX,
   STATUS_CHIP_FRAME_PX,
@@ -23,6 +28,7 @@ export const STATUS_BOARD_HEADER_HEIGHT_PX = 28;
 export const STATUS_BOARD_ROW_HEIGHT_PX =
   STATUS_CHIP_FRAME_PX + 2 * STATUS_BADGE_SAFE_PX + 4;
 export const STATUS_BOARD_MAX_VISIBLE_ROWS = 4;
+export const STATUS_BOARD_COMPACT_MAX_ROWS = 8;
 export const STATUS_BOARD_DESKTOP_HEIGHT_PX =
   STATUS_BOARD_HEADER_HEIGHT_PX +
   STATUS_BOARD_MAX_VISIBLE_ROWS * STATUS_BOARD_ROW_HEIGHT_PX;
@@ -103,12 +109,88 @@ export function filterAndSortStatusBoardSide(
   return sortStatusBoardUnits(eligible);
 }
 
+export function countUnitDebuffs(
+  unit: CombatUnit,
+  iconMods?: readonly IconCatalogModRow[] | null
+): number {
+  let count = 0;
+  for (const st of unit.statuses) {
+    const row = getCatalogRowForActiveStatus(st, iconMods);
+    if (getStatusVisualKind(st, row) === 'debuff') {
+      count += 1;
+    }
+  }
+  return count;
+}
+
+/**
+ * Medium/Large status board priority:
+ * 0: selected unit
+ * 1: player ship
+ * 2: current actor
+ * 3: current actor's targets
+ * 4: remaining units sorted by most debuffs (allies first), then row/col/id.
+ */
+export function prioritizeStatusBoardUnits(
+  units: readonly CombatUnit[],
+  options: {
+    selectedUnitId?: string | null;
+    activeUnitId?: string | null;
+    actorTargetIds?: readonly string[];
+    iconMods?: readonly IconCatalogModRow[] | null;
+  } = {}
+): CombatUnit[] {
+  const targetSet = new Set<string>(options.actorTargetIds ?? []);
+  for (const u of units) {
+    if (u.animState === 'hit' || u.animState === 'shielded') {
+      targetSet.add(u.id);
+    }
+  }
+
+  const eligible = units.filter((u) => u.alive && u.statuses.length > 0);
+  const debuffCounts = new Map<string, number>();
+  const getDebuffs = (u: CombatUnit): number => {
+    let cached = debuffCounts.get(u.id);
+    if (cached === undefined) {
+      cached = countUnitDebuffs(u, options.iconMods);
+      debuffCounts.set(u.id, cached);
+    }
+    return cached;
+  };
+
+  const getPriorityRank = (u: CombatUnit): number => {
+    if (options.selectedUnitId && u.id === options.selectedUnitId) return 0;
+    if (u.isPlayer) return 1;
+    if (options.activeUnitId && u.id === options.activeUnitId) return 2;
+    if (targetSet.has(u.id)) return 3;
+    return 4;
+  };
+
+  return [...eligible].sort((a, b) => {
+    const rankDiff = getPriorityRank(a) - getPriorityRank(b);
+    if (rankDiff !== 0) return rankDiff;
+    const debuffDiff = getDebuffs(b) - getDebuffs(a);
+    if (debuffDiff !== 0) return debuffDiff;
+    if (a.side !== b.side) return a.side === 'ally' ? -1 : 1;
+    const statusDiff = b.statuses.length - a.statuses.length;
+    if (statusDiff !== 0) return statusDiff;
+    const rowDiff =
+      (ROW_ORDER_RANK[a.row] ?? 9) - (ROW_ORDER_RANK[b.row] ?? 9);
+    if (rowDiff !== 0) return rowDiff;
+    const colDiff = (a.formationCol ?? 0) - (b.formationCol ?? 0);
+    if (colDiff !== 0) return colDiff;
+    return a.id.localeCompare(b.id);
+  });
+}
+
 export interface RadarStatusBoardProps {
   units: readonly CombatUnit[];
   variant: 'desktop' | 'phone';
   collapsed: boolean;
   onToggleCollapse: () => void;
   selectedUnitId?: string | null;
+  activeUnitId?: string | null;
+  actorTargetIds?: readonly string[];
   onSelectUnit: (unit: CombatUnit) => void;
   badgeLayout?: StatusBadgeLayout;
   iconMods?: readonly IconCatalogModRow[] | null;
@@ -120,6 +202,8 @@ export function RadarStatusBoard({
   collapsed,
   onToggleCollapse,
   selectedUnitId = null,
+  activeUnitId = null,
+  actorTargetIds,
   onSelectUnit,
   badgeLayout = 'B',
   iconMods,
@@ -132,6 +216,7 @@ export function RadarStatusBoard({
 
   const boardBodyRef = useRef<HTMLDivElement | null>(null);
   const [measuredBodyWidth, setMeasuredBodyWidth] = useState<number>(0);
+  const [showAllRows, setShowAllRows] = useState<boolean>(false);
 
   useEffect(() => {
     if (collapsed) return;
@@ -163,14 +248,63 @@ export function RadarStatusBoard({
     return Math.max(120, colWidth - 134);
   }, [measuredBodyWidth, isPhone, defaultChipWidthPx]);
 
-  const allyUnits = useMemo(
+  const sizeClass = useMemo(() => getBattleSizeClass(units), [units]);
+  const isPriorityLimited = sizeClass === 'medium' || sizeClass === 'large';
+
+  const allAllyUnits = useMemo(
     () => filterAndSortStatusBoardSide(units, 'ally'),
     [units]
   );
-  const enemyUnits = useMemo(
+  const allEnemyUnits = useMemo(
     () => filterAndSortStatusBoardSide(units, 'enemy'),
     [units]
   );
+
+  const prioritizedAll = useMemo(
+    () =>
+      isPriorityLimited
+        ? prioritizeStatusBoardUnits(units, {
+            selectedUnitId,
+            activeUnitId,
+            actorTargetIds,
+            iconMods,
+          })
+        : [],
+    [isPriorityLimited, units, selectedUnitId, activeUnitId, actorTargetIds, iconMods]
+  );
+
+  const totalRows = isPriorityLimited
+    ? prioritizedAll.length
+    : allAllyUnits.length + allEnemyUnits.length;
+  const hasOverflowToggle =
+    isPriorityLimited && totalRows > STATUS_BOARD_COMPACT_MAX_ROWS;
+
+  useEffect(() => {
+    if (!hasOverflowToggle && showAllRows) {
+      setShowAllRows(false);
+    }
+  }, [hasOverflowToggle, showAllRows]);
+
+  const { allyUnits, enemyUnits } = useMemo(() => {
+    if (!isPriorityLimited) {
+      return { allyUnits: allAllyUnits, enemyUnits: allEnemyUnits };
+    }
+    const pool =
+      hasOverflowToggle && !showAllRows
+        ? prioritizedAll.slice(0, STATUS_BOARD_COMPACT_MAX_ROWS)
+        : prioritizedAll;
+    return {
+      allyUnits: pool.filter((u) => u.side === 'ally'),
+      enemyUnits: pool.filter((u) => u.side === 'enemy'),
+    };
+  }, [
+    isPriorityLimited,
+    allAllyUnits,
+    allEnemyUnits,
+    hasOverflowToggle,
+    showAllRows,
+    prioritizedAll,
+  ]);
 
   const allyNeededRows = useMemo(
     () =>
@@ -214,8 +348,6 @@ export function RadarStatusBoard({
     }
     return result;
   }, [allyUnits.length, enemyUnits.length, allyNeededRows, enemyNeededRows]);
-
-  const totalRows = allyUnits.length + enemyUnits.length;
 
   const renderUnitRow = (unit: CombatUnit, areaRows: number) => {
     const isSelected = selectedUnitId === unit.id;
@@ -278,6 +410,7 @@ export function RadarStatusBoard({
     <section
       data-testid="radar-status-board"
       data-variant={variant}
+      data-size-class={sizeClass}
       data-collapsed={collapsed ? 'true' : 'false'}
       style={
         !isPhone && !collapsed
@@ -320,8 +453,8 @@ export function RadarStatusBoard({
           className="text-[12px] font-semibold font-mono-nums text-slate-200 truncate"
         >
           {t('statusBoard.header', {
-            allies: allyUnits.length,
-            enemies: enemyUnits.length,
+            allies: allAllyUnits.length,
+            enemies: allEnemyUnits.length,
           })}
         </span>
         {collapsed ? (
@@ -406,24 +539,52 @@ export function RadarStatusBoard({
               )}
             </div>
           ) : (
-            <div className="grid grid-cols-2 divide-x divide-slate-800/80 min-h-full">
-              <div
-                data-testid="status-board-col-ally"
-                className="min-w-0 flex flex-col divide-y divide-slate-800/40"
-              >
-                {allyUnits.map((unit, idx) =>
-                  renderUnitRow(unit, desktopPairRows[idx] ?? 1)
-                )}
+            <div className="flex flex-col">
+              <div className="grid grid-cols-2 divide-x divide-slate-800/80 min-h-full">
+                <div
+                  data-testid="status-board-col-ally"
+                  className="min-w-0 flex flex-col divide-y divide-slate-800/40"
+                >
+                  {allyUnits.map((unit, idx) =>
+                    renderUnitRow(unit, desktopPairRows[idx] ?? 1)
+                  )}
+                </div>
+                <div
+                  data-testid="status-board-col-enemy"
+                  className="min-w-0 flex flex-col divide-y divide-slate-800/40"
+                >
+                  {enemyUnits.map((unit, idx) =>
+                    renderUnitRow(unit, desktopPairRows[idx] ?? 1)
+                  )}
+                </div>
               </div>
-              <div
-                data-testid="status-board-col-enemy"
-                className="min-w-0 flex flex-col divide-y divide-slate-800/40"
-              >
-                {enemyUnits.map((unit, idx) =>
-                  renderUnitRow(unit, desktopPairRows[idx] ?? 1)
-                )}
-              </div>
+              {hasOverflowToggle && (
+                <button
+                  type="button"
+                  data-testid="status-board-show-all"
+                  aria-expanded={showAllRows}
+                  onClick={() => setShowAllRows((prev) => !prev)}
+                  className="w-full px-2.5 py-1 border-t border-slate-800/80 bg-[#0E1624]/80 hover:bg-slate-800/70 text-[11px] font-semibold text-sky-300 text-center cursor-pointer transition-colors"
+                >
+                  {showAllRows
+                    ? t('statusBoard.showLess')
+                    : t('statusBoard.showAll', { count: totalRows })}
+                </button>
+              )}
             </div>
+          )}
+          {isPhone && totalRows > 0 && hasOverflowToggle && (
+            <button
+              type="button"
+              data-testid="status-board-show-all"
+              aria-expanded={showAllRows}
+              onClick={() => setShowAllRows((prev) => !prev)}
+              className="w-full px-2.5 py-1.5 border-t border-slate-800/80 bg-[#0E1624]/80 hover:bg-slate-800/70 text-[11px] font-semibold text-sky-300 text-center cursor-pointer transition-colors"
+            >
+              {showAllRows
+                ? t('statusBoard.showLess')
+                : t('statusBoard.showAll', { count: totalRows })}
+            </button>
           )}
         </div>
       )}

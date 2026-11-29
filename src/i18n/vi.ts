@@ -2204,6 +2204,9 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'statusBoard.empty': 'Không có hiệu ứng',
   'statusBoard.collapseLabel': 'Thu gọn bảng trạng thái',
   'statusBoard.expandLabel': 'Mở rộng bảng trạng thái',
+  'statusBoard.showAll': 'Xem tất cả ({count})',
+  'statusBoard.showLess': 'Thu gọn',
+  'radar.zoomAll': 'Tất cả',
 
   // Kho đồ (W1b-1)
   'warehouse.title': 'Kho đồ & Hòm đồ',

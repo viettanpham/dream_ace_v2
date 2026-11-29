@@ -51,6 +51,7 @@ export const MEDIUM_MIN_HIT_RECT_PX = 28;
 export const LARGE_DESKTOP_HEADER_HEIGHT_PX = 32;
 export const LARGE_MIN_BLIP_RADIUS = 6;
 export const LARGE_MAX_BLIP_RADIUS = 12;
+export const DESKTOP_ZOOM_STRIP_WIDTH_PX = 24;
 
 export function shouldShowRadarMiniChips(
   countInLane: number,
@@ -467,4 +468,263 @@ export function computePhoneFitRadius(
     r -= 1;
   }
   return r;
+}
+
+export interface ZoomedDesktopLaneFitResult {
+  radius: number;
+  subColumns: 1 | 2 | 3;
+  perColumnCount: number;
+  showMiniChips: false;
+}
+
+export function computeZoomedDesktopLaneFit(
+  laneHeight: number,
+  countInLane: number,
+  laneWidth: number
+): ZoomedDesktopLaneFitResult {
+  const n = Math.max(1, countInLane);
+  const usable = Math.max(40, laneHeight - (LARGE_DESKTOP_HEADER_HEIGHT_PX + 16));
+
+  const singleRaw = Math.floor((usable / n - 10) / 2);
+  if (singleRaw >= MEDIUM_DESKTOP_MIN_RADIUS) {
+    return {
+      radius: clampInt(
+        singleRaw,
+        MEDIUM_DESKTOP_MIN_RADIUS,
+        MEDIUM_DESKTOP_MAX_RADIUS
+      ),
+      subColumns: 1,
+      perColumnCount: n,
+      showMiniChips: false,
+    };
+  }
+
+  const perCol2 = Math.ceil(n / 2);
+  const col2Raw = Math.floor((usable / perCol2 - 10) / 2);
+  const maxCol2Radius = Math.min(
+    MEDIUM_DESKTOP_MAX_RADIUS,
+    Math.max(12, Math.floor(laneWidth * 0.25 - 3))
+  );
+  if (col2Raw >= MEDIUM_DESKTOP_MIN_RADIUS) {
+    return {
+      radius: clampInt(col2Raw, MEDIUM_DESKTOP_MIN_RADIUS, maxCol2Radius),
+      subColumns: 2,
+      perColumnCount: perCol2,
+      showMiniChips: false,
+    };
+  }
+
+  const perCol3 = Math.ceil(n / 3);
+  const col3Raw = Math.floor((usable / perCol3 - 8) / 2);
+  const maxCol3Radius = Math.min(
+    MEDIUM_DESKTOP_MAX_RADIUS,
+    Math.max(11, Math.floor(laneWidth / 6 - 3))
+  );
+  const clampedRadius =
+    col3Raw >= MEDIUM_DESKTOP_MIN_RADIUS
+      ? clampInt(col3Raw, MEDIUM_DESKTOP_MIN_RADIUS, maxCol3Radius)
+      : clampInt(Math.floor((usable / perCol3 - 4) / 2), 11, maxCol3Radius);
+
+  return {
+    radius: clampedRadius,
+    subColumns: 3,
+    perColumnCount: perCol3,
+    showMiniChips: false,
+  };
+}
+
+export function computeZoomedDesktopSlotPosition(
+  lane: { x: number; y: number; w: number; h: number },
+  idx: number,
+  countInLane: number,
+  fit?: ZoomedDesktopLaneFitResult
+): { x: number; y: number } {
+  const resolvedFit =
+    fit ?? computeZoomedDesktopLaneFit(lane.h, countInLane, lane.w);
+  const perCol = resolvedFit.perColumnCount;
+  const colIdx = Math.min(resolvedFit.subColumns - 1, Math.floor(idx / perCol));
+  const rowIdx = idx - colIdx * perCol;
+  const colCount =
+    colIdx < resolvedFit.subColumns - 1
+      ? perCol
+      : Math.max(1, countInLane - colIdx * perCol);
+
+  const x = lane.x + lane.w * ((colIdx + 0.5) / resolvedFit.subColumns);
+  const bodyTop = lane.y + LARGE_DESKTOP_HEADER_HEIGHT_PX + 2;
+  const bodyBottom = lane.y + lane.h - 14;
+  const effectiveUsable = Math.max(20, bodyBottom - bodyTop);
+  const ringOuter = estimateRadarRingOuterRadius(resolvedFit.radius, 'medium');
+  const minCenter = lane.y + LARGE_DESKTOP_HEADER_HEIGHT_PX + ringOuter + 1;
+  const maxCenter = lane.y + lane.h - ringOuter - 12;
+
+  if (colCount <= 1) {
+    return {
+      x,
+      y: Math.max(minCenter, Math.min(maxCenter, bodyTop + effectiveUsable / 2)),
+    };
+  }
+
+  const slotH = effectiveUsable / colCount;
+  const evenY = bodyTop + (rowIdx + 0.5) * slotH;
+  const firstEvenY = bodyTop + 0.5 * slotH;
+  const lastEvenY = bodyTop + (colCount - 0.5) * slotH;
+  if (firstEvenY >= minCenter && lastEvenY <= maxCenter) {
+    return { x, y: evenY };
+  }
+  if (maxCenter <= minCenter) {
+    return { x, y: (minCenter + maxCenter) / 2 };
+  }
+  return {
+    x,
+    y: minCenter + ((rowIdx + 0.5) / colCount) * (maxCenter - minCenter),
+  };
+}
+
+export interface ZoomedPhoneLaneFitResult {
+  radius: number;
+  subRows: 1 | 2 | 3;
+  perRowCount: number;
+}
+
+export function computeZoomedPhoneLaneFit(
+  laneWidth: number,
+  laneHeight: number,
+  countInLane: number
+): ZoomedPhoneLaneFitResult {
+  const n = Math.max(1, countInLane);
+  const usableW = Math.max(40, laneWidth - 16);
+  const bodyH = Math.max(24, laneHeight - DESKTOP_RADAR_HEADER_HEIGHT_PX - 4);
+
+  const raw1 = Math.floor((usableW / n - 8) / 2);
+  const maxH1 = Math.floor((bodyH - 12) / 2);
+  if (Math.min(raw1, maxH1) >= MEDIUM_PHONE_MIN_RADIUS) {
+    return {
+      radius: clampInt(
+        Math.min(raw1, maxH1),
+        MEDIUM_PHONE_MIN_RADIUS,
+        MEDIUM_PHONE_MAX_RADIUS
+      ),
+      subRows: 1,
+      perRowCount: n,
+    };
+  }
+
+  const perRow2 = Math.ceil(n / 2);
+  const raw2 = Math.floor((usableW / perRow2 - 8) / 2);
+  const maxH2 = Math.floor((bodyH / 2 - 10) / 2);
+  if (n <= 14 && Math.min(raw2, maxH2) >= MEDIUM_PHONE_MIN_RADIUS) {
+    return {
+      radius: clampInt(
+        Math.min(raw2, maxH2),
+        MEDIUM_PHONE_MIN_RADIUS,
+        MEDIUM_PHONE_MAX_RADIUS
+      ),
+      subRows: 2,
+      perRowCount: perRow2,
+    };
+  }
+
+  const perRow3 = Math.ceil(n / 3);
+  const raw3 = Math.floor((usableW / perRow3 - 6) / 2);
+  const maxH3 = Math.floor((bodyH / 3 - 8) / 2);
+  const target3 = Math.min(raw3, maxH3);
+  return {
+    radius: clampInt(
+      target3,
+      target3 >= MEDIUM_PHONE_MIN_RADIUS ? MEDIUM_PHONE_MIN_RADIUS : 10,
+      MEDIUM_PHONE_MAX_RADIUS
+    ),
+    subRows: 3,
+    perRowCount: perRow3,
+  };
+}
+
+export function computeZoomedPhoneSlotPosition(
+  lane: { x: number; y: number; w: number; h: number },
+  idx: number,
+  countInLane: number,
+  fit?: ZoomedPhoneLaneFitResult
+): { x: number; y: number } {
+  const resolvedFit =
+    fit ?? computeZoomedPhoneLaneFit(lane.w, lane.h, countInLane);
+  const perRow = Math.max(1, resolvedFit.perRowCount);
+  const rowIdx = Math.min(resolvedFit.subRows - 1, Math.floor(idx / perRow));
+  const colIdx = idx - rowIdx * perRow;
+  const colsInRow =
+    rowIdx < resolvedFit.subRows - 1
+      ? perRow
+      : Math.max(1, countInLane - rowIdx * perRow);
+
+  const usableW = Math.max(20, lane.w - 16);
+  const x = lane.x + 8 + ((colIdx + 0.5) / colsInRow) * usableW;
+
+  const bodyTop = lane.y + DESKTOP_RADAR_HEADER_HEIGHT_PX;
+  const bodyBottom = lane.y + lane.h - 4;
+  const bodyH = Math.max(24, bodyBottom - bodyTop);
+  const minCenter = bodyTop + resolvedFit.radius + 1;
+  const maxCenter = lane.y + lane.h - resolvedFit.radius - 2;
+  const slotH = bodyH / resolvedFit.subRows;
+  const evenY = bodyTop + (rowIdx + 0.5) * slotH;
+  const y =
+    maxCenter >= minCenter
+      ? Math.max(minCenter, Math.min(maxCenter, evenY))
+      : (minCenter + maxCenter) / 2;
+
+  return { x, y };
+}
+
+export function computeZoomedSlotHitRect(params: {
+  isLandscape: boolean;
+  lane: { x: number; y: number; w: number; h: number };
+  countInLane: number;
+  ringOuterRadius: number;
+  desktopFit?: ZoomedDesktopLaneFitResult | null;
+  phoneFit?: ZoomedPhoneLaneFitResult | null;
+}): { width: number; height: number } {
+  const count = Math.max(1, params.countInLane);
+  if (params.isLandscape) {
+    const fit =
+      params.desktopFit ??
+      computeZoomedDesktopLaneFit(params.lane.h, count, params.lane.w);
+    const colW = params.lane.w / fit.subColumns;
+    const width = Math.max(MEDIUM_MIN_HIT_RECT_PX, Math.floor(colW - 2));
+    const perCol = Math.max(1, fit.perColumnCount);
+    const bodyH = Math.max(
+      24,
+      params.lane.h - (LARGE_DESKTOP_HEADER_HEIGHT_PX + 16)
+    );
+    const stepY = bodyH / perCol;
+    const height =
+      perCol <= 1
+        ? Math.max(MEDIUM_MIN_HIT_RECT_PX, Math.floor(bodyH))
+        : stepY >= MEDIUM_MIN_HIT_RECT_PX + 1
+        ? Math.floor(stepY - 1)
+        : Math.max(MEDIUM_MIN_HIT_RECT_PX, Math.floor(stepY));
+    return { width, height };
+  }
+
+  const fit =
+    params.phoneFit ??
+    computeZoomedPhoneLaneFit(params.lane.w, params.lane.h, count);
+  const cols = Math.max(1, fit.perRowCount);
+  const spanW = Math.max(20, params.lane.w - 16);
+  const stepX = spanW / cols;
+  const width =
+    cols === 1
+      ? Math.max(MEDIUM_MIN_HIT_RECT_PX, Math.floor(spanW))
+      : stepX >= MEDIUM_MIN_HIT_RECT_PX + 1
+      ? Math.floor(stepX - 1)
+      : Math.max(MEDIUM_MIN_HIT_RECT_PX, Math.floor(stepX));
+  const bodyH = Math.max(
+    24,
+    params.lane.h - DESKTOP_RADAR_HEADER_HEIGHT_PX - 4
+  );
+  const stepY = bodyH / fit.subRows;
+  const height =
+    fit.subRows <= 1
+      ? Math.max(MEDIUM_MIN_HIT_RECT_PX, Math.floor(bodyH))
+      : stepY >= MEDIUM_MIN_HIT_RECT_PX + 1
+      ? Math.floor(stepY - 1)
+      : Math.max(MEDIUM_MIN_HIT_RECT_PX, Math.floor(stepY));
+  return { width, height };
 }
