@@ -1859,6 +1859,7 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'log.modeLine': 'Dòng',
   'log.modeExpanded': 'Mở rộng',
   'log.loadOlder': 'Tải thêm cũ hơn ({count})',
+  'log.showMoreOlderRounds': 'Hiện thêm {step} vòng cũ hơn ({count})',
   'log.emptyChannel': 'Chưa có mục nào trong kênh này.',
   'log.dockedCapHint': '{shown}/{total} mới nhất',
   'log.orderNewest': 'Mới nhất trước',

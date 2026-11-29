@@ -54,6 +54,7 @@ import {
 } from '../utils/scrollStick';
 
 export const DEFAULT_EXPANDED_RECENT_ROUNDS = 3;
+export const DEFAULT_ROUND_WINDOW_SIZE = 40;
 
 interface CombatLogListProps {
   entries: CombatLogEntry[];
@@ -344,6 +345,9 @@ export function CombatLogList({
     readCombatLogOrder()
   );
   const [popupLimit, setPopupLimit] = useState<number>(POPUP_LOG_PAGE_SIZE);
+  const [roundWindowLimit, setRoundWindowLimit] = useState<number>(
+    DEFAULT_ROUND_WINDOW_SIZE
+  );
   const [roundOverrides, setRoundOverrides] = useState<Record<number, boolean>>(
     {}
   );
@@ -372,21 +376,50 @@ export function CombatLogList({
     [entries, activeChannel]
   );
 
+  const allRoundGroups = useMemo(
+    () => groupCombatLogEntriesByRound(filteredEntries, activeOrder),
+    [filteredEntries, activeOrder]
+  );
+  const isRoundWindowActive =
+    allRoundGroups.length > DEFAULT_ROUND_WINDOW_SIZE;
+
   const visibleLimit =
     mode === 'docked' ? DOCKED_LOG_MAX_ENTRIES : popupLimit;
-  const hiddenOlderCount = Math.max(0, filteredEntries.length - visibleLimit);
-  const visibleEntries = useMemo(
-    () =>
-      hiddenOlderCount > 0
-        ? filteredEntries.slice(filteredEntries.length - visibleLimit)
-        : filteredEntries,
-    [filteredEntries, hiddenOlderCount, visibleLimit]
+  const hiddenOlderCount = isRoundWindowActive
+    ? 0
+    : Math.max(0, filteredEntries.length - visibleLimit);
+  const visibleEntries = useMemo(() => {
+    if (isRoundWindowActive) return filteredEntries;
+    return hiddenOlderCount > 0
+      ? filteredEntries.slice(filteredEntries.length - visibleLimit)
+      : filteredEntries;
+  }, [isRoundWindowActive, filteredEntries, hiddenOlderCount, visibleLimit]);
+
+  const roundGroups = useMemo(() => {
+    if (!isRoundWindowActive) {
+      return groupCombatLogEntriesByRound(visibleEntries, activeOrder);
+    }
+    return activeOrder === 'newest'
+      ? allRoundGroups.slice(0, roundWindowLimit)
+      : allRoundGroups.slice(
+          Math.max(0, allRoundGroups.length - roundWindowLimit)
+        );
+  }, [
+    isRoundWindowActive,
+    visibleEntries,
+    activeOrder,
+    allRoundGroups,
+    roundWindowLimit,
+  ]);
+
+  const hiddenOlderRoundsCount = isRoundWindowActive
+    ? Math.max(0, allRoundGroups.length - roundGroups.length)
+    : 0;
+  const renderedEntryCount = useMemo(
+    () => roundGroups.reduce((sum, grp) => sum + grp.entries.length, 0),
+    [roundGroups]
   );
 
-  const roundGroups = useMemo(
-    () => groupCombatLogEntriesByRound(visibleEntries, activeOrder),
-    [visibleEntries, activeOrder]
-  );
   const defaultExpandedRounds = useMemo(() => {
     const roundsDesc = roundGroups
       .map((grp) => grp.round)
@@ -394,6 +427,7 @@ export function CombatLogList({
     return new Set(roundsDesc.slice(0, DEFAULT_EXPANDED_RECENT_ROUNDS));
   }, [roundGroups]);
 
+  const firstEntryId = entries.length > 0 ? entries[0].id : null;
   const lastEntryId =
     filteredEntries.length > 0
       ? filteredEntries[filteredEntries.length - 1].id
@@ -406,6 +440,7 @@ export function CombatLogList({
   );
   const prevFilteredLenRef = useRef<number>(filteredEntries.length);
   const prevTotalEntriesLenRef = useRef<number>(entries.length);
+  const prevFirstEntryIdRef = useRef<string | null>(firstEntryId);
   const prevScrollHeightRef = useRef<number>(0);
   const prevContextRef = useRef<{
     channel: CombatLogChannel;
@@ -513,7 +548,11 @@ export function CombatLogList({
     const contextChanged =
       prevContextRef.current.channel !== activeChannel ||
       prevContextRef.current.order !== activeOrder;
-    const entriesReset = entries.length < prevTotalEntriesLenRef.current;
+    const entriesReset =
+      entries.length < prevTotalEntriesLenRef.current ||
+      (firstEntryId !== null &&
+        prevFirstEntryIdRef.current !== null &&
+        firstEntryId !== prevFirstEntryIdRef.current);
 
     if (contextChanged || entriesReset) {
       prevContextRef.current = {
@@ -521,6 +560,12 @@ export function CombatLogList({
         order: activeOrder,
       };
       prevTotalEntriesLenRef.current = entries.length;
+      prevFirstEntryIdRef.current = firstEntryId;
+      if (entriesReset) {
+        setRoundWindowLimit((prev) =>
+          prev === DEFAULT_ROUND_WINDOW_SIZE ? prev : DEFAULT_ROUND_WINDOW_SIZE
+        );
+      }
       prevLastFilteredIdRef.current =
         filteredEntries.length > 0
           ? filteredEntries[filteredEntries.length - 1].id
@@ -558,6 +603,7 @@ export function CombatLogList({
     prevLastFilteredIdRef.current = currentLastId;
     prevFilteredLenRef.current = filteredEntries.length;
     prevTotalEntriesLenRef.current = entries.length;
+    prevFirstEntryIdRef.current = firstEntryId;
 
     if (activeOrder === 'newest') {
       if (inlineFlow) {
@@ -619,8 +665,9 @@ export function CombatLogList({
     activeOrder,
     activeChannel,
     entries.length,
+    firstEntryId,
     filteredEntries,
-    visibleEntries.length,
+    renderedEntryCount,
     lastEntryId,
     scrollToBottom,
   ]);
@@ -849,7 +896,27 @@ export function CombatLogList({
               {t('log.emptyChannel')}
             </div>
           ) : (
-            roundGroups.map((grp) => {
+            <>
+              {hiddenOlderRoundsCount > 0 && (
+                <div className="pb-1 flex justify-center">
+                  <button
+                    type="button"
+                    data-testid="combat-log-show-more-rounds"
+                    onClick={() =>
+                      setRoundWindowLimit(
+                        (prev) => prev + DEFAULT_ROUND_WINDOW_SIZE
+                      )
+                    }
+                    className="w-full max-w-full min-h-[32px] px-2.5 py-1 rounded border border-slate-700/80 bg-slate-900/90 hover:bg-slate-800 text-sky-300 text-[11px] font-semibold cursor-pointer transition-colors text-center break-words"
+                  >
+                    {t('log.showMoreOlderRounds', {
+                      step: DEFAULT_ROUND_WINDOW_SIZE,
+                      count: hiddenOlderRoundsCount,
+                    })}
+                  </button>
+                </div>
+              )}
+              {roundGroups.map((grp) => {
               const isOpen =
                 roundOverrides[grp.round] ??
                 (effectiveExpandAll ? true : defaultExpandedRounds.has(grp.round));
@@ -970,7 +1037,8 @@ export function CombatLogList({
                   </div>
                 </div>
               );
-            })
+            })}
+            </>
           )}
           {mode === 'popup' && activeOrder === 'newest' && hiddenOlderCount > 0 && (
             <div className="pt-1 flex justify-center">
