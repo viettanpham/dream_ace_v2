@@ -29,8 +29,11 @@ import {
 } from '../data/skills';
 import { SUPPLY_TEMPLATES } from '../data/consumables';
 import {
+  getCasterHealPowerMult,
+  getCasterShieldPowerMult,
   getStatusKey,
   getStatusStatModifier,
+  getTargetHealReceivedMult,
   processRegistryTickEffects,
   tickStatusDurations,
 } from './statusEngine';
@@ -2346,8 +2349,35 @@ export function resolveUnitAction(
     }
   }
 
+  const usedSkill =
+    action === 'skill' && skillId ? getSkillById(skillId, adminConfig) : undefined;
+  const didCastSkill =
+    action === 'skill' &&
+    Boolean(skillId) &&
+    events.some(
+      (ev) =>
+        ev.type === 'skill_cast' &&
+        ev.actorId === actorId &&
+        ev.skillId === skillId
+    );
+  const castWasBuff = Boolean(
+    didCastSkill && usedSkill && isBuffSkillForHistory(usedSkill)
+  );
+  const finalUnits = result.updatedUnits.map((u) => {
+    if (u.id !== actorId) return u;
+    if (castWasBuff) {
+      return u.lastActionWasBuff ? u : { ...u, lastActionWasBuff: true };
+    }
+    if (u.lastActionWasBuff) {
+      const { lastActionWasBuff: _drop, ...rest } = u;
+      return rest;
+    }
+    return u;
+  });
+
   return {
     ...result,
+    updatedUnits: finalUnits,
     events,
     fxEvent: hydrateFxUnits(result.fxEvent, units, actorId),
   };
@@ -2523,9 +2553,15 @@ function resolveUnitActionCore(
     // Healing Field HoT tick
     const regenSt = getStatus(actor, 'regen_hp');
     if (regenSt) {
+      const healRecvMult = getTargetHealReceivedMult(actor);
       const healAmt = Math.min(
-        actor.derived.maxHp - actor.hp,
-        Math.max(4, Math.round(actor.derived.maxHp * (regenSt.magnitude ?? 0.1)))
+        Math.max(0, actor.derived.maxHp - actor.hp),
+        Math.max(
+          4,
+          Math.round(
+            actor.derived.maxHp * (regenSt.magnitude ?? 0.1) * healRecvMult
+          )
+        )
       );
       if (healAmt > 0) {
         actor = { ...actor, hp: actor.hp + healAmt };
@@ -3174,7 +3210,7 @@ function resolveUnitActionCore(
             });
             const shieldBlocked =
               shieldBreakAtTurnStart || hasStatus(act, 'shield_break');
-            const shieldPowerMult = 1 + (act.derived.shieldPowerPct ?? 0) / 100;
+            const shieldPowerMult = getCasterShieldPowerMult(act);
             const shieldBoost = shieldBlocked
               ? 0
               : Math.round(
@@ -3907,11 +3943,15 @@ function resolveUnitActionCore(
             )[0];
           if (chosenAlly) {
             const aIdx = nextUnits.findIndex((u) => u.id === chosenAlly.id);
-            const healPowerMult = 1 + (act.derived.healPowerPct ?? 0) / 100;
+            const healPowerMult = getCasterHealPowerMult(act);
+            const healRecvMult = getTargetHealReceivedMult(chosenAlly);
             const healAmt = Math.min(
-              chosenAlly.derived.maxHp - chosenAlly.hp,
+              Math.max(0, chosenAlly.derived.maxHp - chosenAlly.hp),
               Math.round(
-                chosenAlly.derived.maxHp * scaled.buffMagnitude * healPowerMult
+                chosenAlly.derived.maxHp *
+                  scaled.buffMagnitude *
+                  healPowerMult *
+                  healRecvMult
               )
             );
             nextUnits[aIdx] = {
@@ -4067,7 +4107,7 @@ function resolveUnitActionCore(
 
         case 'heal_field_hot': {
           const slotIndices: number[] = [];
-          const healPowerMult = 1 + (act.derived.healPowerPct ?? 0) / 100;
+          const healPowerMult = getCasterHealPowerMult(act);
           const effectiveHotMagnitude = Number(
             (scaled.buffMagnitude * healPowerMult).toFixed(4)
           );
@@ -4134,7 +4174,7 @@ function resolveUnitActionCore(
             const shieldBlocked =
               (ally.id === act.id && shieldBreakAtTurnStart) ||
               hasStatus(ally, 'shield_break');
-            const shieldPowerMult = 1 + (act.derived.shieldPowerPct ?? 0) / 100;
+            const shieldPowerMult = getCasterShieldPowerMult(act);
             const shdGain = shieldBlocked
               ? 0
               : Math.min(
@@ -4854,6 +4894,86 @@ const SUPPORT_RESERVE_EFFECT_KINDS = new Set<SkillDefinition['effectKind']>([
   'full_recovery_elite',
 ]);
 
+export const SUPPORT_BUFF_SKILL_IDS = new Set<string>([
+  'sup_overclock_medic',
+  'sup_overclock_shield',
+  'sup_vital_link',
+  'sup_shield_harmonics',
+]);
+
+const BUFF_HISTORY_EFFECT_KINDS = new Set<SkillDefinition['effectKind']>([
+  'buff_def',
+  'buff_eva',
+  'buff_primary_dmg',
+  'buff_skill_dmg',
+  'buff_sure_hit',
+  'buff_speed',
+  'team_atk_up',
+  'team_def_up',
+  'team_eva_up',
+  'invincible_ally',
+  'counter_stance',
+  'evade_all_round',
+  'stealth_turns',
+  'stealth_until_attack',
+]);
+
+function isBuffSkillForHistory(s: SkillDefinition): boolean {
+  if (SUPPORT_BUFF_SKILL_IDS.has(s.id)) return true;
+  if (BUFF_HISTORY_EFFECT_KINDS.has(s.effectKind)) return true;
+  if (s.effectKind === 'spec' && Array.isArray(s.effects) && s.effects.length > 0) {
+    return (
+      s.effects.every((e) => e.kind === 'apply_status') &&
+      !isSpecHpHealSkill(s) &&
+      !isSpecShieldRestoreSkill(s)
+    );
+  }
+  return false;
+}
+
+function hasRegistryStatus(unit: CombatUnit, registryId: string): boolean {
+  return unit.statuses.some(
+    (s) => getStatusKey(s) === registryId && s.turnsRemaining > 0
+  );
+}
+
+export function canSupportCastBuffSkill(
+  skillId: string,
+  actor: CombatUnit,
+  livingAllies: CombatUnit[]
+): boolean {
+  if (actor.lastActionWasBuff) return false;
+  switch (skillId) {
+    case 'sup_overclock_medic':
+      if (hasRegistryStatus(actor, 'BF21')) return false;
+      return livingAllies.some(
+        (a) => a.derived.maxHp > 0 && a.hp < a.derived.maxHp * 0.7
+      );
+    case 'sup_overclock_shield':
+      if (hasRegistryStatus(actor, 'BF22')) return false;
+      return livingAllies.some(
+        (a) => a.derived.maxShield > 0 && a.shield < a.derived.maxShield * 0.7
+      );
+    case 'sup_vital_link':
+      return (
+        livingAllies.filter(
+          (a) => a.derived.maxHp > 0 && a.hp < a.derived.maxHp * 0.6
+        ).length >= 2
+      );
+    case 'sup_shield_harmonics': {
+      const lowShieldCount = livingAllies.filter(
+        (a) => a.derived.maxShield > 0 && a.shield < a.derived.maxShield * 0.5
+      ).length;
+      const brokenCount = livingAllies.filter((a) =>
+        hasStatus(a, 'shield_break')
+      ).length;
+      return lowShieldCount >= 2 && brokenCount < livingAllies.length / 2;
+    }
+    default:
+      return true;
+  }
+}
+
 const isSpecHpHealSkill = (s: SkillDefinition): boolean =>
   s.effectKind === 'spec' &&
   Boolean(s.effects?.some((e) => e.kind === 'heal_hp_pct'));
@@ -5087,6 +5207,24 @@ export function chooseAiDecision(
         canUnitUseSkill(actor, s!.id, adminConfig, turnLockedSkillIds).canUse
     );
 
+  // Support buff skills (Overclocks, Vital Link, Shield Harmonics) — never 2 buffs in a row
+  const supportBuffPriorityOrder = [
+    'sup_overclock_medic',
+    'sup_vital_link',
+    'sup_overclock_shield',
+    'sup_shield_harmonics',
+  ];
+  for (const buffId of supportBuffPriorityOrder) {
+    const buffSkill = usableSkills.find((s) => s.id === buffId);
+    if (buffSkill && canSupportCastBuffSkill(buffSkill.id, actor, allies)) {
+      return {
+        action: 'skill',
+        targetId: null,
+        skillId: buffSkill.id,
+      };
+    }
+  }
+
   // Repair Ship / Support heals injured allies first
   const aoeSpecHealSkill = usableSkills.find(
     (s) => s.targetType === 'all_allies' && isSpecHpHealSkill(s)
@@ -5195,7 +5333,7 @@ export function chooseAiDecision(
     }
   }
 
-  // Offensive or tactical skill roll (sp_transfer & scan_reveal excluded; handled above)
+  // Offensive or tactical skill roll (sp_transfer & scan_reveal & support buffs excluded; handled above)
   const tacticalSkills = usableSkills.filter(
     (s) =>
       !s.isToggle &&
@@ -5203,6 +5341,7 @@ export function chooseAiDecision(
       s.effectKind !== 'heal_field_hot' &&
       s.effectKind !== 'sp_transfer' &&
       s.effectKind !== 'scan_reveal' &&
+      !SUPPORT_BUFF_SKILL_IDS.has(s.id) &&
       !isSpecHpHealSkill(s) &&
       !isSpecShieldRestoreSkill(s)
   );

@@ -96,7 +96,7 @@ describe('TASK S1a — Status effect registry, applyStatus, DoT, control immunit
     const catalogStatusRows = getCatalog().filter((r) =>
       r.group === 'BF' || r.group === 'DB' || r.group === 'DT' || r.group === 'CC'
     );
-    expect(catalogStatusRows).toHaveLength(51);
+    expect(catalogStatusRows).toHaveLength(55);
 
     for (const row of catalogStatusRows) {
       const entry = getStatusEntry(row.id);

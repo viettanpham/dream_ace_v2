@@ -511,6 +511,18 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'skill.sup_system_purge.name': 'Thanh Lọc Hệ Thống',
   'skill.sup_system_purge.desc':
     'Đặc biệt: Giải trừ toàn bộ hiệu ứng bất lợi (Thiêu đốt, Làm chậm, Câm lặng, Vỡ Khiên, Dễ tổn thương) cho cả đội.',
+  'skill.sup_overclock_medic.name': 'Ép xung cứu hộ',
+  'skill.sup_overclock_medic.desc':
+    'Tăng +25% lực hồi HP của bản thân trong 10 lượt.',
+  'skill.sup_overclock_shield.name': 'Ép xung khiên',
+  'skill.sup_overclock_shield.desc':
+    'Tăng +25% lực hồi Khiên của bản thân trong 10 lượt.',
+  'skill.sup_vital_link.name': 'Liên kết sinh học',
+  'skill.sup_vital_link.desc':
+    'Tăng +30% HP nhận được khi được hồi cho toàn bộ đồng minh trong 3 lượt.',
+  'skill.sup_shield_harmonics.name': 'Cộng hưởng khiên',
+  'skill.sup_shield_harmonics.desc':
+    'Tăng +4 điểm tốc hồi Khiên mỗi lượt (vượt trần cơ bản) cho toàn bộ đồng minh trong 3 lượt. Không có tác dụng khi Khiên vỡ.',
   'skill.sup_genesis_wave.name': 'Sóng Tái Tạo Genesis',
   'skill.sup_genesis_wave.desc':
     'Tinh anh (1 lần/trận): Hồi 100% HP & Khiên và xóa sạch mọi hiệu ứng xấu cho toàn bộ phi đội.',

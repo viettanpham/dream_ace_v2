@@ -179,8 +179,8 @@ describe('TASK A2a: skills.json + Admin skillMods engine + ITEM Z popups', () =>
     expect(MOD_EFFECT_KINDS).toEqual(['passive_stat', 'spec']);
 
     expect(rawSkillsJson.schemaVersion).toBe(1);
-    expect(rawSkillsJson.skills).toHaveLength(52);
-    expect(SKILLS_LIST).toHaveLength(52);
+    expect(rawSkillsJson.skills).toHaveLength(56);
+    expect(SKILLS_LIST).toHaveLength(56);
     for (const skill of SKILLS_LIST) {
       expect(skill.registryTag).toBe(BUILTIN_SKILL_REGISTRY_TAG);
       expect(SKILLS_CATALOG[skill.id]).toEqual(skill);

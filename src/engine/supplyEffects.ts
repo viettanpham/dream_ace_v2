@@ -8,7 +8,7 @@ import type {
   StatusEffectType,
   SupplyEffect,
 } from '../types/game';
-import { applyStatus } from './statusEngine';
+import { applyStatus, getTargetHealReceivedMult } from './statusEngine';
 
 export interface SupplyEffectGains {
   hp: number;
@@ -151,6 +151,8 @@ export function applySupplyEffects(
   let statusesChanged = false;
   const rand = opts?.rng ?? Math.random;
 
+  const healRecvMult = getTargetHealReceivedMult(unit);
+
   for (const eff of effects) {
     const rawVal = Number.isFinite(eff.value) && eff.value > 0 ? eff.value : 0;
     if (rawVal <= 0) continue;
@@ -159,8 +161,8 @@ export function applySupplyEffects(
       const maxHp = Math.max(0, unit.derived.maxHp);
       const rawAdd =
         eff.kind === 'heal_hp'
-          ? Math.round(rawVal)
-          : Math.round((maxHp * rawVal) / 100);
+          ? Math.round(rawVal * healRecvMult)
+          : Math.round(((maxHp * rawVal) / 100) * healRecvMult);
       const add = Math.min(Math.max(0, rawAdd), Math.max(0, maxHp - hp));
       gains.hp += add;
       hp += add;

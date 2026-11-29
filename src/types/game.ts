@@ -140,7 +140,11 @@ export type SkillIconKey =
   | 'air'
   | 'health_and_safety'
   | 'add_moderator'
-  | 'shield_moon';
+  | 'shield_moon'
+  | 'healing'
+  | 'verified_user'
+  | 'volunteer_activism'
+  | 'battery_charging_full';
 
 export type PassiveStatKey =
   | 'attackPct'
@@ -1220,6 +1224,7 @@ export interface CombatUnit {
   statuses: ActiveStatusEffect[];
   hitsSinceOwnTurn?: number;
   revealedThisRound?: boolean;
+  lastActionWasBuff?: boolean;
   animState: UnitAnimState;
 }
 

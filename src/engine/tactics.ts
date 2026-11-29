@@ -32,11 +32,13 @@ import {
 } from '../utils/battleDisplay';
 
 import {
+  canSupportCastBuffSkill,
   DEBUFF_TYPES,
   getEffectiveUnitSpeed,
   getValidEnemyTargets,
   hasStatus,
   isUnitStealthed,
+  SUPPORT_BUFF_SKILL_IDS,
 } from './combat';
 import {
   DEFAULT_LIDAR_AUTO_CONFIG,
@@ -1032,12 +1034,35 @@ export function generateTacticsFromSimple(
     );
   }
 
-  // 2. Support-team emergency heal / shield / cleanse if Support preset is active
+  // 2. Support-team buff / emergency heal / shield / cleanse if Support preset is active
   if (simple.presetId === 'support_team') {
+    const supBuffOrder = [
+      'sup_overclock_medic',
+      'sup_vital_link',
+      'sup_overclock_shield',
+      'sup_shield_harmonics',
+    ];
+    for (const buffId of supBuffOrder) {
+      if (rules.length >= BALANCE_CONFIG.maxTacticsRules - 1) break;
+      const buffSk = allowedBarSkills.find((s) => s.id === buffId);
+      if (!buffSk || addedSkillIds.has(buffSk.id)) continue;
+      rules.push(
+        makeRule(
+          createRuleId('sim_supbuff'),
+          simple.skillUsage === 'save_sp_50'
+            ? { kind: 'my_sp_pct_gte', value: 50 }
+            : { kind: 'skill_off_cooldown', skillId: buffSk.id },
+          { type: 'skill', skillId: buffSk.id },
+          getDefaultTargetForSkill(buffSk, enemySelector)
+        )
+      );
+      addedSkillIds.add(buffSk.id);
+    }
+
     const aoeSpecHeal = allowedBarSkills.find(
       (s) => s.targetType === 'all_allies' && isHealSpecSkill(s)
     );
-    if (aoeSpecHeal) {
+    if (aoeSpecHeal && rules.length < BALANCE_CONFIG.maxTacticsRules - 1) {
       rules.push(
         makeRule(
           createRuleId('sim_supheal_aoe'),
@@ -1055,7 +1080,7 @@ export function generateTacticsFromSimple(
           s.effectKind === 'heal_field_hot' ||
           isHealSpecSkill(s))
     );
-    if (allyHeal) {
+    if (allyHeal && rules.length < BALANCE_CONFIG.maxTacticsRules - 1) {
       rules.push(
         makeRule(
           createRuleId('sim_supheal'),
@@ -1069,7 +1094,7 @@ export function generateTacticsFromSimple(
     const shieldRestore = allowedBarSkills.find(
       (s) => !addedSkillIds.has(s.id) && isShieldSpecSkill(s)
     );
-    if (shieldRestore) {
+    if (shieldRestore && rules.length < BALANCE_CONFIG.maxTacticsRules - 1) {
       rules.push(
         makeRule(
           createRuleId('sim_supshd'),
@@ -1087,7 +1112,7 @@ export function generateTacticsFromSimple(
       addedSkillIds.add(shieldRestore.id);
     }
     const purify = allowedBarSkills.find((s) => s.effectKind === 'purify_team');
-    if (purify) {
+    if (purify && rules.length < BALANCE_CONFIG.maxTacticsRules - 1) {
       rules.push(
         makeRule(
           createRuleId('sim_purify'),
@@ -1170,6 +1195,11 @@ export function generateTacticsFromSimple(
       cond = { kind: 'any_ally_has_debuff' };
     } else if (sk.effectKind === 'scan_reveal') {
       cond = { kind: 'any_enemy_stealthed' };
+    } else if (SUPPORT_BUFF_SKILL_IDS.has(sk.id)) {
+      cond =
+        simple.skillUsage === 'save_sp_50'
+          ? { kind: 'my_sp_pct_gte', value: 50 }
+          : { kind: 'skill_off_cooldown', skillId: sk.id };
     } else if (simple.skillUsage === 'save_sp_50') {
       cond = { kind: 'my_sp_pct_gte', value: 50 };
     } else if (simple.skillUsage === 'needed_only') {
@@ -1645,6 +1675,14 @@ export function chooseAction(
           .canUse
       ) {
         continue;
+      }
+      if (tactics.mode !== 'custom' && SUPPORT_BUFF_SKILL_IDS.has(sid)) {
+        const livingAllies = state.units.filter(
+          (u) => u.side === actor.side && u.alive
+        );
+        if (!canSupportCastBuffSkill(sid, actor, livingAllies)) {
+          continue;
+        }
       }
     }
 

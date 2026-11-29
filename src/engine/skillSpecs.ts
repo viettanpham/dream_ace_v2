@@ -11,7 +11,11 @@ import type {
   SkillEffectSpec,
   SkillEffectSpecKind,
 } from '../types/game';
-import { applyStatus } from './statusEngine';
+import {
+  applyStatus,
+  getCasterHealPowerMult,
+  getCasterShieldPowerMult,
+} from './statusEngine';
 import { applySupplyEffects } from './supplyEffects';
 
 export const SKILL_EFFECT_SPEC_KINDS: readonly SkillEffectSpecKind[] = [
@@ -372,7 +376,7 @@ export function resolveSkillSpecs(
       if (eff.kind === 'heal_hp_pct') {
         hadHeal = true;
         recordSlot(currentTarget);
-        const healPowerMult = 1 + (currentActor.derived.healPowerPct ?? 0) / 100;
+        const healPowerMult = getCasterHealPowerMult(currentActor);
         const cappedPct = Math.min(restoreCap, Math.max(0, eff.pct ?? 0));
         const applied = applySupplyEffects(currentTarget, [
           { kind: 'heal_hp_pct', value: cappedPct * healPowerMult * 100 },
@@ -450,8 +454,7 @@ export function resolveSkillSpecs(
           shieldBlockLogged = true;
           lastShieldTarget = workingUnits[tIdx];
         } else {
-          const shieldPowerMult =
-            1 + (currentActor.derived.shieldPowerPct ?? 0) / 100;
+          const shieldPowerMult = getCasterShieldPowerMult(currentActor);
           const cappedPct = Math.min(restoreCap, Math.max(0, eff.pct ?? 0));
           const applied = applySupplyEffects(baseTarget, [
             {
@@ -517,10 +520,15 @@ export function resolveSkillSpecs(
         if (!entry) continue;
         recordSlot(currentTarget);
         const turns = eff.duration ?? entry.durationTurns;
-        const mag = eff.value ?? entry.defaultValue;
+        const baseMag = eff.value ?? entry.defaultValue;
+        const mag =
+          entry.tickTiming && entry.polarity === 'buff' && entry.stat === 'hp'
+            ? Number((baseMag * getCasterHealPowerMult(currentActor)).toFixed(4))
+            : baseMag;
         const nextStatuses = applyStatus(currentTarget.statuses, entry, {
           turns,
           value: mag,
+          sourceId: currentActor.id,
           sourceSkillId: skill.id,
         });
         workingUnits[tIdx] = {

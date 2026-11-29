@@ -632,10 +632,61 @@ function describeEffectAtLevel(
             : eff.statusId;
           const t = eff.duration ?? entry?.durationTurns;
           if (typeof t === 'number' && durationTurns === null) durationTurns = t;
-          fullParts.push(
-            t ? `${stName} (${t} ${lang === 'vi' ? 'lượt' : 't'})` : stName
-          );
-          compactParts.push(stName);
+          const rawVal = eff.value ?? entry?.defaultValue;
+          if (
+            (eff.statusId === 'BF21' ||
+              eff.statusId === 'BF22' ||
+              eff.statusId === 'BF23' ||
+              eff.statusId === 'BF24') &&
+            typeof rawVal === 'number'
+          ) {
+            const valText =
+              eff.statusId === 'BF24'
+                ? `+${Math.round(rawVal * 10) / 10}%`
+                : `+${fmtPct(rawVal)}`;
+            if (eff.statusId === 'BF21') {
+              fullParts.push(
+                lang === 'vi'
+                  ? `Lực hồi HP ${valText} trong ${t} lượt`
+                  : `Heal Power ${valText} for ${t}t`
+              );
+              compactParts.push(
+                lang === 'vi' ? `Hồi HP ${valText}` : `Heal ${valText}`
+              );
+            } else if (eff.statusId === 'BF22') {
+              fullParts.push(
+                lang === 'vi'
+                  ? `Lực hồi Khiên ${valText} trong ${t} lượt`
+                  : `Shield Power ${valText} for ${t}t`
+              );
+              compactParts.push(
+                lang === 'vi' ? `Hồi Khiên ${valText}` : `Shield ${valText}`
+              );
+            } else if (eff.statusId === 'BF23') {
+              fullParts.push(
+                lang === 'vi'
+                  ? `HP nhận khi hồi ${valText} trong ${t} lượt`
+                  : `Healing Received ${valText} for ${t}t`
+              );
+              compactParts.push(
+                lang === 'vi' ? `Nhận hồi ${valText}` : `Heal Rcv ${valText}`
+              );
+            } else {
+              fullParts.push(
+                lang === 'vi'
+                  ? `Tốc hồi Khiên ${valText} trong ${t} lượt · Không có tác dụng khi Khiên vỡ`
+                  : `Shield Regen ${valText} for ${t}t · No effect during Shield Break`
+              );
+              compactParts.push(
+                lang === 'vi' ? `Hồi Khiên ${valText}/l` : `SHD Regen ${valText}/t`
+              );
+            }
+          } else {
+            fullParts.push(
+              t ? `${stName} (${t} ${lang === 'vi' ? 'lượt' : 't'})` : stName
+            );
+            compactParts.push(stName);
+          }
         }
       }
       return {

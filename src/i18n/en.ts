@@ -509,6 +509,18 @@ export const EN_TRANSLATIONS = {
   'skill.sup_system_purge.name': 'Squad System Purge',
   'skill.sup_system_purge.desc':
     'Special: Purges all negative statuses (Burn, Slow, Silence, Shield Break, Vulnerable) from all allies.',
+  'skill.sup_overclock_medic.name': 'Medic Overclock',
+  'skill.sup_overclock_medic.desc':
+    'Increases own Heal Power by +25% for 10 turns.',
+  'skill.sup_overclock_shield.name': 'Shield Overclock',
+  'skill.sup_overclock_shield.desc':
+    'Increases own Shield Power by +25% for 10 turns.',
+  'skill.sup_vital_link.name': 'Vital Link',
+  'skill.sup_vital_link.desc':
+    'Increases Healing Received by +30% for all allies for 3 turns.',
+  'skill.sup_shield_harmonics.name': 'Shield Harmonics',
+  'skill.sup_shield_harmonics.desc':
+    'Grants +4 Shield Regen points per turn (raising regen cap) to all allies for 3 turns. No effect during Shield Break.',
   'skill.sup_genesis_wave.name': 'Genesis Recovery Wave',
   'skill.sup_genesis_wave.desc':
     'Elite (1x/battle): Restores 100% Hull HP & Energy Shields and cleanses all debuffs for the entire squadron.',

@@ -1,5 +1,6 @@
 import { SKILLS_LIST } from '../data/skills';
 import type { CombatUnit, ShieldRegenConfig, StatusEffectType } from '../types/game';
+import { getStatusStatModifier } from './statusEngine';
 
 export const DEFAULT_SHIELD_REGEN_CONFIG: ShieldRegenConfig = {
   enabled: true,
@@ -139,10 +140,11 @@ export function computeShieldRegen(
     reason = 'not_hit';
   }
 
+  const statusRegenAdd = getStatusStatModifier(unit, 'shieldRegenPctAdd').flat;
   const regenPct = computeShieldRegenPct(
     unit.stats?.shield ?? 0,
     resolved,
-    unit.derived?.shieldRegenPctAdd ?? 0
+    (unit.derived?.shieldRegenPctAdd ?? 0) + statusRegenAdd
   );
   const base = Math.round((maxShield * regenPct) / 100);
   const room = Math.max(0, maxShield - Math.max(0, unit.shield));

@@ -206,6 +206,14 @@ function getStatShortLabel(lang: Language, stat?: string): string {
       return isVi ? 'Hút' : 'LS';
     case 'healing':
       return isVi ? 'Hồi' : 'HEAL';
+    case 'healPowerPct':
+      return isVi ? 'Lực hồi' : 'HEAL PWR';
+    case 'shieldPowerPct':
+      return isVi ? 'Lực khiên' : 'SHD PWR';
+    case 'healReceivedPct':
+      return isVi ? 'HP nhận' : 'HEAL RECV';
+    case 'shieldRegenPctAdd':
+      return isVi ? 'Tốc khiên' : 'SHD REG';
     case 'range':
       return isVi ? 'Tầm' : 'RNG';
     default:
