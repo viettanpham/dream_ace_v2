@@ -39,6 +39,7 @@ import { BaseSiegeAdminBlock } from './admin/BaseSiegeAdminBlock';
 import { StarterEventAdminBlock } from './admin/StarterEventAdminBlock';
 import { VoucherAdminBlock } from './admin/VoucherAdminBlock';
 import { SkillTiersAdminBlock } from './admin/SkillTiersAdminBlock';
+import { SkillEditorAdminBlock } from './admin/SkillEditorAdminBlock';
 import { CardShopAdminBlock } from './admin/CardShopAdminBlock';
 import { BuffCardsAdminBlock } from './admin/BuffCardsAdminBlock';
 import { CardTiersMedalsAdminBlock } from './admin/CardTiersMedalsAdminBlock';
@@ -1819,6 +1820,15 @@ export function AdminPanel() {
                     ))}
                   </div>
                 </div>
+
+                {/* 4a-0. Skill Editor (A2b) */}
+                <AdminSection
+                  id="skill-editor"
+                  title={t('admin.skillEditor.title')}
+                  description={t('admin.skillEditor.sectionDesc')}
+                >
+                  <SkillEditorAdminBlock onFlash={flash} />
+                </AdminSection>
 
                 {/* Single block — wrapped for consistency and open by default */}
                 <AdminSection
