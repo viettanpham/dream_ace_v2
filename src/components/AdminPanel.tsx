@@ -527,1103 +527,1352 @@ export function AdminPanel() {
         <div className="flex-1 min-h-0 overflow-y-auto p-4 space-y-4 pb-safe">
           {/* 1. PILOT & GEAR TAB */}
           {tab === 'pilot' && (
-            <div className="space-y-4">
-              {/* Target Gear Selector */}
-              <div className="p-3 rounded-lg border border-slate-800 bg-[#0D1422] space-y-2">
-                <div className="text-xs font-semibold text-slate-300">
-                  {t('admin.targetGear')}
+            <AdminSectionsProvider>
+              <div className="space-y-3 min-w-0">
+                <AdminSectionsToolbar
+                  collapseLabel={t('admin.collapseAll')}
+                  expandLabel={t('admin.expandAll')}
+                />
+
+                {/* Target Gear Selector (always visible outside sections) */}
+                <div
+                  data-testid="admin-pilot-target-gear"
+                  className="p-3 rounded-lg border border-slate-800 bg-[#0D1422] space-y-2 min-w-0"
+                >
+                  <div className="text-xs font-semibold text-slate-300">
+                    {t('admin.targetGear')}
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {MECH_CLASS_LIST.map((cls) => {
+                      const g = pilot.gears[cls.id];
+                      const selected = targetGearId === cls.id;
+                      return (
+                        <button
+                          key={cls.id}
+                          type="button"
+                          onClick={() => {
+                            setTargetGearId(cls.id);
+                            setLevelInput(String(g.level));
+                          }}
+                          className={`min-h-[38px] px-3 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer ${
+                            selected
+                              ? 'border-amber-400 bg-amber-500/15 text-amber-200'
+                              : 'border-slate-700 bg-slate-900 text-slate-300'
+                          }`}
+                        >
+                          <ClassIcon classId={cls.id} className="w-3.5 h-3.5" />
+                          <span>
+                            {getClassName(lang, cls.id)} Lv.{g.level}
+                            {!g.owned ? ' (Locked)' : ''}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {MECH_CLASS_LIST.map((cls) => {
-                    const g = pilot.gears[cls.id];
-                    const selected = targetGearId === cls.id;
-                    return (
+
+                {/* 1. Level & EXP */}
+                <AdminSection
+                  id="pilot-level-exp"
+                  title={t('admin.pilotSection.levelExp.title')}
+                  description={t('admin.pilotSection.levelExp.desc')}
+                  defaultOpen
+                >
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 min-w-0">
+                    <div className="p-3 rounded-lg border border-slate-800 bg-slate-950/60 space-y-2 min-w-0">
+                      <div className="space-y-0.5">
+                        <div className="text-xs font-semibold text-slate-300">
+                          {t('admin.setLevel')} (1–{storedMaxLevel})
+                        </div>
+                        <span className="text-[11px] text-slate-400 leading-snug block">
+                          {t('admin.fieldDesc.setLevel')}
+                        </span>
+                      </div>
+                      <div className="flex gap-2">
+                        <input
+                          type="number"
+                          min={1}
+                          max={storedMaxLevel}
+                          value={levelInput}
+                          onChange={(e) => setLevelInput(e.target.value)}
+                          className="flex-1 min-w-0 h-9 px-2.5 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            adminSetGearLevel(
+                              Number(levelInput) || 1,
+                              targetGearId
+                            );
+                            flash(
+                              `${getClassName(lang, targetGearId)} → Lv.${levelInput}`
+                            );
+                          }}
+                          className="h-9 px-3 rounded bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs cursor-pointer shrink-0"
+                        >
+                          {t('admin.apply')}
+                        </button>
+                      </div>
+                      {(() => {
+                        const trimmed = maxLevelInput.trim();
+                        const isWhole = /^\d+$/.test(trimmed);
+                        const parsed = isWhole ? Number(trimmed) : Number.NaN;
+                        const isValid =
+                          isWhole &&
+                          Number.isSafeInteger(parsed) &&
+                          parsed >= 1;
+                        const canApply = isValid && parsed !== storedMaxLevel;
+                        const handleApplyMaxLevel = () => {
+                          if (!canApply) return;
+                          const nextMax = sanitizeMaxLevel(parsed);
+                          adminUpdateConfig({ maxLevel: nextMax });
+                          setMaxLevelInput(String(nextMax));
+                          flash(`${t('admin.maxLevelLabel')}: ${nextMax}`);
+                        };
+                        return (
+                          <div className="pt-1.5 border-t border-slate-800/80 space-y-1">
+                            <label
+                              htmlFor="admin-max-level-input"
+                              className="text-[11px] font-semibold text-slate-300 block"
+                            >
+                              {t('admin.maxLevelLabel')}
+                            </label>
+                            <div className="flex gap-2">
+                              <input
+                                id="admin-max-level-input"
+                                type="number"
+                                data-testid="admin-max-level-input"
+                                step={1}
+                                value={maxLevelInput}
+                                onChange={(e) =>
+                                  setMaxLevelInput(e.target.value)
+                                }
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') {
+                                    e.preventDefault();
+                                    handleApplyMaxLevel();
+                                  }
+                                }}
+                                className="flex-1 min-w-0 h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
+                              />
+                              <button
+                                type="button"
+                                data-testid="admin-max-level-apply"
+                                disabled={!canApply}
+                                onClick={handleApplyMaxLevel}
+                                className="h-8 px-3 rounded bg-amber-500 hover:bg-amber-400 disabled:opacity-40 disabled:cursor-not-allowed text-slate-950 font-bold text-xs cursor-pointer shrink-0"
+                              >
+                                {t('admin.apply')}
+                              </button>
+                            </div>
+                            <span className="text-[10px] text-slate-400 block leading-snug">
+                              {t('admin.maxLevelHint')}
+                            </span>
+                          </div>
+                        );
+                      })()}
+                    </div>
+
+                    <div className="p-3 rounded-lg border border-slate-800 bg-slate-950/60 space-y-2 min-w-0">
+                      <div className="space-y-0.5">
+                        <div className="text-xs font-semibold text-slate-300">
+                          {t('admin.addExp')}
+                        </div>
+                        <span className="text-[11px] text-slate-400 leading-snug block">
+                          {t('admin.fieldDesc.addExp')}
+                        </span>
+                      </div>
+                      <div className="flex gap-2">
+                        <input
+                          type="number"
+                          min={1}
+                          value={expInput}
+                          onChange={(e) => setExpInput(e.target.value)}
+                          className="flex-1 min-w-0 h-9 px-2.5 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            adminAddGearExp(
+                              Number(expInput) || 0,
+                              targetGearId
+                            );
+                            flash(`+${expInput} EXP`);
+                          }}
+                          className="h-9 px-3 rounded bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs cursor-pointer shrink-0"
+                        >
+                          +{expInput}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </AdminSection>
+
+                {/* 2. Stat Points & Unlock Gears */}
+                <AdminSection
+                  id="pilot-stats-gears"
+                  title={t('admin.pilotSection.statsGears.title')}
+                  description={t('admin.pilotSection.statsGears.desc')}
+                >
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 min-w-0">
+                    {/* Stat Points */}
+                    <div className="p-3 rounded-lg border border-slate-800 bg-slate-950/60 space-y-2 min-w-0">
+                      <div className="space-y-0.5">
+                        <div className="flex items-center justify-between text-xs gap-2">
+                          <span className="font-semibold text-slate-300">
+                            {t('admin.statPoints')}
+                          </span>
+                          <span className="font-mono-nums text-amber-300 shrink-0">
+                            {targetGear.unspentPoints} pts
+                          </span>
+                        </div>
+                        <span className="text-[11px] text-slate-400 leading-snug block">
+                          {t('admin.fieldDesc.statPoints')}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        <input
+                          type="number"
+                          min={0}
+                          value={pointsInput}
+                          onChange={(e) => setPointsInput(e.target.value)}
+                          className="w-20 h-9 px-2.5 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            adminSetGearUnspentPoints(
+                              Number(pointsInput) || 0,
+                              targetGearId
+                            );
+                            flash(`Points = ${pointsInput}`);
+                          }}
+                          className="h-9 px-3 rounded border border-slate-700 bg-slate-800 hover:bg-slate-700 text-xs font-semibold cursor-pointer"
+                        >
+                          Set
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            adminAddGearUnspentPoints(
+                              Number(pointsInput) || 0,
+                              targetGearId
+                            );
+                            flash(`+${pointsInput} pts`);
+                          }}
+                          className="h-9 px-3 rounded bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs cursor-pointer"
+                        >
+                          +{pointsInput}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            adminResetGearAllocation(targetGearId);
+                            flash(t('admin.resetAllocation'));
+                          }}
+                          className="h-9 px-2.5 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-xs text-slate-300 cursor-pointer"
+                        >
+                          <RotateCcw className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Unlock all Gears */}
+                    <div className="p-3 rounded-lg border border-slate-800 bg-slate-950/60 flex flex-col justify-between gap-2 min-w-0">
+                      <div className="text-xs font-semibold text-slate-300">
+                        {t('admin.unlockAllGears')}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          adminUnlockAllGears();
+                          flash(t('admin.unlockAllGears'));
+                        }}
+                        className="h-9 px-3 rounded bg-amber-500/20 border border-amber-500/60 hover:bg-amber-500/30 text-amber-200 font-semibold text-xs cursor-pointer"
+                      >
+                        {t('admin.unlockAllGears')} (4/4)
+                      </button>
+                    </div>
+                  </div>
+                </AdminSection>
+
+                {/* 3. Currencies */}
+                <AdminSection
+                  id="pilot-currency"
+                  title={t('admin.pilotSection.currency.title')}
+                  description={t('admin.pilotSection.currency.desc')}
+                >
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 min-w-0">
+                    {/* Credits */}
+                    <div className="p-3 rounded-lg border border-slate-800 bg-slate-950/60 space-y-2 min-w-0">
+                      <div className="space-y-0.5">
+                        <div className="flex items-center justify-between text-xs gap-2">
+                          <span className="font-semibold text-slate-300">
+                            {t('common.credits')}
+                          </span>
+                          <span className="font-mono-nums text-amber-300 shrink-0">
+                            {pilot.credits.toLocaleString()} CR
+                          </span>
+                        </div>
+                        <span className="text-[11px] text-slate-400 leading-snug block">
+                          {t('admin.fieldDesc.credits')}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        <input
+                          type="number"
+                          min={0}
+                          value={creditsInput}
+                          onChange={(e) => setCreditsInput(e.target.value)}
+                          className="flex-1 min-w-[90px] h-9 px-2.5 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            adminSetCredits(Number(creditsInput) || 0);
+                            flash(`Credits = ${creditsInput}`);
+                          }}
+                          className="h-9 px-3 rounded border border-slate-700 bg-slate-800 hover:bg-slate-700 text-xs font-semibold cursor-pointer shrink-0"
+                        >
+                          Set
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            adminAddCredits(Number(creditsInput) || 0);
+                            flash(`+${creditsInput} CR`);
+                          }}
+                          className="h-9 px-3 rounded bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs cursor-pointer shrink-0"
+                        >
+                          +CR
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* War Points */}
+                    <div className="p-3 rounded-lg border border-slate-800 bg-slate-950/60 space-y-2 min-w-0">
+                      <div className="space-y-0.5">
+                        <div className="flex items-center justify-between text-xs gap-2">
+                          <span className="font-semibold text-slate-300">
+                            {t('common.warPoints')}
+                          </span>
+                          <span className="font-mono-nums text-purple-300 shrink-0">
+                            {pilot.warPoints.toLocaleString()} WP
+                          </span>
+                        </div>
+                        <span className="text-[11px] text-slate-400 leading-snug block">
+                          {t('admin.fieldDesc.warPoints')}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        <input
+                          type="number"
+                          min={0}
+                          value={wpInput}
+                          onChange={(e) => setWpInput(e.target.value)}
+                          className="flex-1 min-w-[90px] h-9 px-2.5 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            adminSetWarPoints(Number(wpInput) || 0);
+                            flash(`WP = ${wpInput}`);
+                          }}
+                          className="h-9 px-3 rounded border border-slate-700 bg-slate-800 hover:bg-slate-700 text-xs font-semibold cursor-pointer shrink-0"
+                        >
+                          Set
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            adminAddWarPoints(Number(wpInput) || 0);
+                            flash(`+${wpInput} WP`);
+                          }}
+                          className="h-9 px-3 rounded bg-purple-500 hover:bg-purple-400 text-white font-bold text-xs cursor-pointer shrink-0"
+                        >
+                          +WP
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </AdminSection>
+              </div>
+            </AdminSectionsProvider>
+          )}
+
+          {/* 2. ITEMS TAB */}
+          {tab === 'items' && (
+            <AdminSectionsProvider>
+              <div className="space-y-3 min-w-0">
+                <AdminSectionsToolbar
+                  collapseLabel={t('admin.collapseAll')}
+                  expandLabel={t('admin.expandAll')}
+                />
+
+                {/* 1. Test Item Generator (6 fields <= 8, open by default) */}
+                <AdminSection
+                  id="items-generator"
+                  title={t('admin.itemsSection.generator.title')}
+                  description={t('admin.itemsSection.generator.desc')}
+                  defaultOpen
+                >
+                  <div className="space-y-3 min-w-0">
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                      <label className="space-y-1 block min-w-0">
+                        <span className="text-[11px] text-slate-300 font-medium block">
+                          Slot
+                        </span>
+                        <select
+                          value={genSlot}
+                          onChange={(e) =>
+                            setGenSlot(e.target.value as EquipmentSlot)
+                          }
+                          className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs"
+                        >
+                          {EQUIPMENT_SLOTS.map((s) => (
+                            <option key={s} value={s}>
+                              {getSlotLabel(lang, s)}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+
+                      <label className="space-y-1 block min-w-0">
+                        <span className="text-[11px] text-slate-300 font-medium block">
+                          Tier
+                        </span>
+                        <select
+                          value={genTier}
+                          onChange={(e) => setGenTier(Number(e.target.value))}
+                          className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs"
+                        >
+                          {[1, 2, 3, 4].map((ti) => (
+                            <option key={ti} value={ti}>
+                              T{ti}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+
+                      <label className="space-y-1 block min-w-0">
+                        <span className="text-[11px] text-slate-300 font-medium block">
+                          {t('inv.filterRarity')}
+                        </span>
+                        <select
+                          value={genRarity}
+                          onChange={(e) =>
+                            setGenRarity(e.target.value as ItemRarity)
+                          }
+                          className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs"
+                        >
+                          {RARITY_LIST.map((r) => (
+                            <option key={r} value={r}>
+                              {getRarityLabel(lang, r)}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+
+                      <label className="space-y-1 block min-w-0">
+                        <span className="text-[11px] text-slate-300 font-medium block">
+                          {t('admin.itemsReqLevel')}
+                        </span>
+                        <span className="text-[11px] text-slate-400 leading-snug block">
+                          {t('admin.fieldDesc.itemsReqLevel')}
+                        </span>
+                        <input
+                          type="number"
+                          min={1}
+                          max={storedMaxLevel}
+                          placeholder="Auto"
+                          value={genReqLevel}
+                          onChange={(e) => setGenReqLevel(e.target.value)}
+                          className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
+                        />
+                      </label>
+
+                      <label className="space-y-1 block min-w-0">
+                        <span className="text-[11px] text-slate-300 font-medium block">
+                          {t('admin.itemsRollQuality')}
+                        </span>
+                        <span className="text-[11px] text-slate-400 leading-snug block">
+                          {t('admin.fieldDesc.itemsRollQuality')}
+                        </span>
+                        <input
+                          type="number"
+                          min={1}
+                          max={100}
+                          placeholder="Random"
+                          value={genQuality}
+                          onChange={(e) => setGenQuality(e.target.value)}
+                          className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
+                        />
+                      </label>
+
+                      <label className="space-y-1 block min-w-0">
+                        <span className="text-[11px] text-slate-300 font-medium block">
+                          Qty
+                        </span>
+                        <input
+                          type="number"
+                          min={1}
+                          max={100}
+                          value={genQty}
+                          onChange={(e) =>
+                            setGenQty(
+                              Math.max(
+                                1,
+                                Math.min(100, Number(e.target.value) || 1)
+                              )
+                            )
+                          }
+                          className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
+                        />
+                      </label>
+                    </div>
+
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const added = adminGenerateItems(
+                            genSlot,
+                            genTier,
+                            genRarity,
+                            genQty,
+                            {
+                              requiredLevel:
+                                genReqLevel !== ''
+                                  ? Math.max(1, Number(genReqLevel) || 1)
+                                  : undefined,
+                              rollQuality:
+                                genQuality !== ''
+                                  ? Math.max(
+                                      1,
+                                      Math.min(100, Number(genQuality) || 50)
+                                    )
+                                  : undefined,
+                            }
+                          );
+                          flash(
+                            `+${added} items (${getSlotLabel(lang, genSlot)})`
+                          );
+                        }}
+                        className="min-h-[40px] px-4 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <SlotIcon slot={genSlot} className="w-3.5 h-3.5" />
+                        <span>{t('admin.generateItems')}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const added = adminFillInventory(50);
+                          flash(
+                            t('admin.itemsFilledFeedback', { count: added })
+                          );
+                        }}
+                        className="min-h-[40px] px-3 rounded-lg border border-sky-500/60 bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 font-semibold text-xs cursor-pointer"
+                      >
+                        {t('admin.itemsFill50')}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const added = adminFillInventory(100);
+                          flash(
+                            t('admin.itemsFilledFeedback', { count: added })
+                          );
+                        }}
+                        className="min-h-[40px] px-3 rounded-lg border border-sky-500/60 bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 font-semibold text-xs cursor-pointer"
+                      >
+                        {t('admin.itemsFill100')}
+                      </button>
+                    </div>
+                  </div>
+                </AdminSection>
+
+                {/* 2. Bulk Delete Tools (2 fields <= 8) */}
+                <AdminSection
+                  id="items-delete"
+                  title={t('admin.itemsSection.delete.title')}
+                  description={t('admin.itemsSection.delete.desc')}
+                >
+                  <div className="space-y-2.5 min-w-0">
+                    <div className="space-y-0.5">
+                      <div className="text-xs font-bold text-rose-300">
+                        Inventory Cleanup ({pilot.inventory.length} items)
+                      </div>
+                      <span className="text-[11px] text-slate-400 leading-snug block">
+                        {t('admin.fieldDesc.itemsCleanupFilter')}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <select
+                        value={delMaxRarity}
+                        onChange={(e) =>
+                          setDelMaxRarity(e.target.value as ItemRarity)
+                        }
+                        className="h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs"
+                      >
+                        {RARITY_LIST.map((r) => (
+                          <option key={r} value={r}>
+                            &lt;= {getRarityLabel(lang, r)}
+                          </option>
+                        ))}
+                      </select>
+                      <select
+                        value={delMaxTier}
+                        onChange={(e) => setDelMaxTier(Number(e.target.value))}
+                        className="h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs"
+                      >
+                        {[1, 2, 3, 4].map((ti) => (
+                          <option key={ti} value={ti}>
+                            &lt;= T{ti}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const n = adminDeleteItems('by_filter', {
+                            maxRarity: delMaxRarity,
+                            maxTier: delMaxTier,
+                          });
+                          flash(t('admin.itemsDeletedFeedback', { count: n }));
+                        }}
+                        className="min-h-[36px] px-3 rounded border border-rose-500/50 bg-rose-500/15 hover:bg-rose-500/25 text-rose-200 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>{t('admin.itemsDeleteFiltered')}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const n = adminDeleteItems('all_unequipped');
+                          flash(t('admin.itemsDeletedFeedback', { count: n }));
+                        }}
+                        className="min-h-[36px] px-3 rounded bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>{t('admin.itemsDeleteAll')}</span>
+                      </button>
+                    </div>
+                  </div>
+                </AdminSection>
+              </div>
+            </AdminSectionsProvider>
+          )}
+
+          {/* 2B. STARTER SET TAB */}
+          {tab === 'starter' && (
+            <AdminSectionsProvider>
+              <div className="space-y-3 min-w-0" data-testid="admin-starter-panel">
+                <AdminSectionsToolbar
+                  collapseLabel={t('admin.collapseAll')}
+                  expandLabel={t('admin.expandAll')}
+                />
+
+                <AdminSection
+                  id="starter-event"
+                  title={t('admin.starterEvent.title')}
+                  description={t('admin.starterEvent.sectionDesc')}
+                  defaultOpen
+                >
+                  <StarterEventAdminBlock
+                    adminConfig={adminConfig}
+                    adminUpdateConfig={adminUpdateConfig}
+                    onFlash={flash}
+                  />
+                </AdminSection>
+
+                {/* Header + Global Enable + Reset (1 field <= 8) */}
+                <AdminSection
+                  id="starter-general"
+                  title={t('admin.starterSection.general.title')}
+                  description={t('admin.starterSection.general.desc')}
+                >
+                  <div className="space-y-3 min-w-0">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <div className="text-xs font-bold uppercase tracking-wider text-amber-300">
+                          {t('admin.starter.title')}
+                        </div>
+                        <p className="text-[11px] text-slate-400 mt-0.5 leading-relaxed">
+                          {t('admin.starter.subtitle')}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        data-testid="admin-starter-reset"
+                        onClick={() => {
+                          adminUpdateConfig({
+                            starterSet: cloneStarterSetConfig(
+                              DEFAULT_STARTER_SET_CONFIG
+                            ),
+                          });
+                          flash(t('admin.starter.resetBtn'));
+                        }}
+                        className="h-8 px-2.5 inline-flex items-center gap-1.5 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-semibold cursor-pointer shrink-0"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        <span>{t('admin.starter.resetBtn')}</span>
+                      </button>
+                    </div>
+
+                    <label className="p-2.5 rounded border border-slate-800/90 bg-[#080C14] flex items-start justify-between gap-2 cursor-pointer min-w-0">
+                      <span className="min-w-0 flex-1">
+                        <span className="text-xs font-semibold text-slate-200 block">
+                          {t('admin.starter.enabledLabel')}
+                        </span>
+                        <span className="text-[11px] text-slate-400 leading-snug block mt-0.5">
+                          {t('admin.fieldDesc.starterEnabled')}
+                        </span>
+                      </span>
+                      <input
+                        type="checkbox"
+                        data-testid="admin-starter-enabled"
+                        checked={starterCfg.enabled}
+                        onChange={(e) => {
+                          const next = cloneStarterSetConfig(starterCfg);
+                          next.enabled = e.target.checked;
+                          adminUpdateConfig({ starterSet: next });
+                        }}
+                        className="w-4 h-4 mt-0.5 accent-amber-400 shrink-0"
+                      />
+                    </label>
+                  </div>
+                </AdminSection>
+
+                {/* Rookie Boost ("Hỗ trợ tân thủ") + Scope (2 fields <= 8) */}
+                <AdminSection
+                  id="starter-boost"
+                  title={t('admin.starterSection.boost.title')}
+                  description={t('admin.starterSection.boost.desc')}
+                >
+                  <div className="space-y-3 min-w-0">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <label className="space-y-1 block min-w-0">
+                        <span className="text-xs font-semibold text-slate-200 block">
+                          {t('admin.starter.rookieBoostLabel')} (+
+                          {starterCfg.rookieBoostPct}%)
+                        </span>
+                        <input
+                          type="number"
+                          data-testid="admin-starter-boost-input"
+                          min={0}
+                          max={300}
+                          step={5}
+                          value={starterCfg.rookieBoostPct}
+                          onChange={(e) => {
+                            const val = Math.max(
+                              0,
+                              Math.min(
+                                300,
+                                Math.round(Number(e.target.value) || 0)
+                              )
+                            );
+                            const next = cloneStarterSetConfig(starterCfg);
+                            next.rookieBoostPct = val;
+                            adminUpdateConfig({ starterSet: next });
+                          }}
+                          className="w-full h-9 px-2.5 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
+                        />
+                        <span className="text-[11px] text-slate-400 block leading-snug">
+                          {t('admin.starter.rookieBoostHint')}
+                        </span>
+                      </label>
+
+                      <div className="space-y-1.5 min-w-0">
+                        <div>
+                          <div className="text-xs font-semibold text-slate-200">
+                            {t('admin.starter.boostScopeLabel')}
+                          </div>
+                          <span className="text-[11px] text-slate-400 leading-snug block">
+                            {t('admin.fieldDesc.starterBoostScope')}
+                          </span>
+                        </div>
+                        <div className="space-y-1.5">
+                          <label className="flex items-center gap-2 p-2 rounded border border-slate-800 bg-[#080C14] text-xs text-slate-200 cursor-pointer">
+                            <input
+                              type="radio"
+                              name="starter-boost-scope"
+                              data-testid="admin-starter-scope-new"
+                              checked={
+                                starterCfg.boostScope === 'new_gears_only'
+                              }
+                              onChange={() => {
+                                const next = cloneStarterSetConfig(starterCfg);
+                                next.boostScope = 'new_gears_only';
+                                adminUpdateConfig({ starterSet: next });
+                              }}
+                              className="accent-amber-400 shrink-0"
+                            />
+                            <span>{t('admin.starter.scopeNewOnly')}</span>
+                          </label>
+                          <label className="flex items-center gap-2 p-2 rounded border border-slate-800 bg-[#080C14] text-xs text-slate-200 cursor-pointer">
+                            <input
+                              type="radio"
+                              name="starter-boost-scope"
+                              data-testid="admin-starter-scope-fill"
+                              checked={
+                                starterCfg.boostScope === 'fill_empty_slots'
+                              }
+                              onChange={() => {
+                                const next = cloneStarterSetConfig(starterCfg);
+                                next.boostScope = 'fill_empty_slots';
+                                adminUpdateConfig({ starterSet: next });
+                              }}
+                              className="accent-amber-400 shrink-0"
+                            />
+                            <span>{t('admin.starter.scopeFillEmpty')}</span>
+                          </label>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {[0, 50, 100].map((pct) => (
+                          <button
+                            key={pct}
+                            type="button"
+                            data-testid={`admin-starter-boost-preset-${pct}`}
+                            onClick={() => {
+                              const next = cloneStarterSetConfig(starterCfg);
+                              next.rookieBoostPct = pct;
+                              adminUpdateConfig({ starterSet: next });
+                            }}
+                            className={`h-8 px-2.5 rounded border text-xs font-mono-nums font-semibold cursor-pointer ${
+                              starterCfg.rookieBoostPct === pct
+                                ? 'border-amber-400 bg-amber-500/20 text-amber-200'
+                                : 'border-slate-700 bg-slate-900 text-slate-300 hover:text-slate-100'
+                            }`}
+                          >
+                            +{pct}%
+                          </button>
+                        ))}
+                      </div>
+
+                      <button
+                        type="button"
+                        data-testid="admin-starter-apply-empty"
+                        disabled={!starterCfg.enabled}
+                        onClick={() => {
+                          const count = adminApplyStarterToEmptySlots();
+                          flash(
+                            count > 0
+                              ? t('admin.starter.appliedEmptyFeedback', {
+                                  count,
+                                })
+                              : t('admin.starter.noneEmptyFeedback')
+                          );
+                        }}
+                        className="h-9 px-3.5 rounded-lg bg-sky-500 hover:bg-sky-400 disabled:opacity-40 text-slate-950 font-bold text-xs cursor-pointer disabled:cursor-not-allowed"
+                      >
+                        {t('admin.starter.applyEmptyBtn')}
+                      </button>
+                    </div>
+                  </div>
+                </AdminSection>
+
+                {/* Per-Slot 6 Fixed Slots Configuration (18 fields > 8) */}
+                <AdminSection
+                  id="starter-slots"
+                  title={t('admin.starterSection.slots.title')}
+                  description={t('admin.starterSection.slots.desc')}
+                >
+                  <div className="space-y-2.5 min-w-0">
+                    <div className="text-xs font-bold text-amber-300">
+                      {t('admin.starter.slotsTitle')}
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                      {EQUIPMENT_SLOTS.map((slot) => {
+                        const slotCfg = starterCfg.slots[slot];
+                        const slotTemplates = ITEM_TEMPLATES.filter(
+                          (tpl) => tpl.slot === slot
+                        );
+                        return (
+                          <div
+                            key={slot}
+                            data-testid={`admin-starter-slot-${slot}`}
+                            className="p-2.5 rounded border border-slate-800 bg-[#080C14] space-y-2 min-w-0"
+                          >
+                            <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-200">
+                              <SlotIcon
+                                slot={slot}
+                                className="w-3.5 h-3.5 text-sky-400 shrink-0"
+                              />
+                              <span>{getSlotLabel(lang, slot)}</span>
+                            </div>
+                            {!slotCfg ? (
+                              <div className="text-xs text-slate-500 py-2">
+                                —
+                              </div>
+                            ) : (
+                              <>
+                                <label className="space-y-1 block">
+                                  <span className="text-[11px] text-slate-400 block">
+                                    {t('admin.starter.templateLabel')}
+                                  </span>
+                                  <select
+                                    data-testid={`admin-starter-slot-${slot}-template`}
+                                    value={slotCfg.templateId}
+                                    onChange={(e) => {
+                                      const next =
+                                        cloneStarterSetConfig(starterCfg);
+                                      const baseSlot =
+                                        next.slots[slot] ?? slotCfg;
+                                      next.slots[slot] = {
+                                        ...baseSlot,
+                                        templateId: e.target.value,
+                                      };
+                                      adminUpdateConfig({ starterSet: next });
+                                    }}
+                                    className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs"
+                                  >
+                                    {slotTemplates.map((tpl) => (
+                                      <option key={tpl.id} value={tpl.id}>
+                                        {lang === 'vi'
+                                          ? tpl.nameVi
+                                          : tpl.nameEn}{' '}
+                                        (T{tpl.tier}
+                                        {tpl.classRestriction
+                                          ? ` · ${getClassName(lang, tpl.classRestriction)}`
+                                          : ''}
+                                        )
+                                      </option>
+                                    ))}
+                                  </select>
+                                </label>
+                                <div className="grid grid-cols-2 gap-2">
+                                  <label className="space-y-1 block">
+                                    <span className="text-[11px] text-slate-400 block">
+                                      {t('admin.starter.levelLabel')}
+                                    </span>
+                                    <input
+                                      type="number"
+                                      data-testid={`admin-starter-slot-${slot}-level`}
+                                      min={1}
+                                      max={getMaxLevel()}
+                                      value={slotCfg.level}
+                                      onChange={(e) => {
+                                        const lv = Math.max(
+                                          1,
+                                          Math.min(
+                                            getMaxLevel(),
+                                            Math.floor(
+                                              Number(e.target.value) || 1
+                                            )
+                                          )
+                                        );
+                                        const next =
+                                          cloneStarterSetConfig(starterCfg);
+                                        const baseSlot =
+                                          next.slots[slot] ?? slotCfg;
+                                        next.slots[slot] = {
+                                          ...baseSlot,
+                                          level: lv,
+                                        };
+                                        adminUpdateConfig({ starterSet: next });
+                                      }}
+                                      className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
+                                    />
+                                  </label>
+                                  <label className="space-y-1 block">
+                                    <span className="text-[11px] text-slate-400 block">
+                                      {t('admin.starter.qualityLabel')}
+                                    </span>
+                                    <input
+                                      type="number"
+                                      data-testid={`admin-starter-slot-${slot}-quality`}
+                                      min={1}
+                                      max={100}
+                                      value={slotCfg.quality}
+                                      onChange={(e) => {
+                                        const q = Math.max(
+                                          1,
+                                          Math.min(
+                                            100,
+                                            Math.round(
+                                              Number(e.target.value) || 1
+                                            )
+                                          )
+                                        );
+                                        const next =
+                                          cloneStarterSetConfig(starterCfg);
+                                        const baseSlot =
+                                          next.slots[slot] ?? slotCfg;
+                                        next.slots[slot] = {
+                                          ...baseSlot,
+                                          quality: q,
+                                        };
+                                        adminUpdateConfig({ starterSet: next });
+                                      }}
+                                      className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
+                                    />
+                                  </label>
+                                </div>
+                              </>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </AdminSection>
+              </div>
+            </AdminSectionsProvider>
+          )}
+
+          {/* 3. SHOP TAB */}
+          {tab === 'shop' && (
+            <AdminSectionsProvider>
+              <div className="space-y-3 min-w-0">
+                <AdminSectionsToolbar
+                  collapseLabel={t('admin.collapseAll')}
+                  expandLabel={t('admin.expandAll')}
+                />
+
+                {/* 1. Stock, Price & Rarity Weights (8 fields <= 8, open by default) */}
+                <AdminSection
+                  id="shop-stock"
+                  title={t('admin.shopSection.stock.title')}
+                  description={t('admin.shopSection.stock.desc')}
+                  defaultOpen
+                >
+                  <div className="space-y-3 min-w-0">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="text-xs text-slate-300 font-mono-nums">
+                        Credits Stock: {shopStock.filter((i) => !i.soldOut).length}
+                        /{shopStock.length} · WP Offers:{' '}
+                        {wpMarketOffers.filter((o) => !o.soldOut).length}/
+                        {wpMarketOffers.length}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          adminRestockShopNow();
+                          flash(t('admin.shopRestockNow'));
+                        }}
+                        className="min-h-[38px] px-3.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <RefreshCw className="w-3.5 h-3.5" />
+                        <span>{t('admin.shopRestockNow')}</span>
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <label className="space-y-1 block min-w-0">
+                        <span className="text-[11px] text-slate-300 font-medium block">
+                          {t('admin.shopMinStock')} (1–10)
+                        </span>
+                        <input
+                          type="number"
+                          min={1}
+                          max={10}
+                          value={adminConfig.shopMinStock}
+                          onChange={(e) => {
+                            const val = Math.max(
+                              1,
+                              Math.min(10, Number(e.target.value) || 1)
+                            );
+                            adminUpdateConfig({
+                              shopMinStock: val,
+                              shopMaxStock: Math.max(
+                                val,
+                                adminConfig.shopMaxStock
+                              ),
+                            });
+                          }}
+                          className="w-full h-9 px-2.5 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
+                        />
+                      </label>
+
+                      <label className="space-y-1 block min-w-0">
+                        <span className="text-[11px] text-slate-300 font-medium block">
+                          {t('admin.shopMaxStock')} (1–10)
+                        </span>
+                        <input
+                          type="number"
+                          min={1}
+                          max={10}
+                          value={adminConfig.shopMaxStock}
+                          onChange={(e) => {
+                            const val = Math.max(
+                              adminConfig.shopMinStock,
+                              Math.min(10, Number(e.target.value) || 10)
+                            );
+                            adminUpdateConfig({ shopMaxStock: val });
+                          }}
+                          className="w-full h-9 px-2.5 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
+                        />
+                      </label>
+
+                      <label className="space-y-1 block min-w-0">
+                        <span className="text-[11px] text-slate-300 font-medium block">
+                          {t('admin.shopPriceMult')} (
+                          {adminConfig.shopPriceMultiplier}x)
+                        </span>
+                        <span className="text-[11px] text-slate-400 leading-snug block">
+                          {t('admin.fieldDesc.shopPriceMultiplier')}
+                        </span>
+                        <input
+                          type="number"
+                          step={0.1}
+                          min={0.1}
+                          max={5}
+                          value={adminConfig.shopPriceMultiplier}
+                          onChange={(e) =>
+                            adminUpdateConfig({
+                              shopPriceMultiplier: Math.max(
+                                0.1,
+                                Math.min(5, Number(e.target.value) || 1)
+                              ),
+                            })
+                          }
+                          className="w-full h-9 px-2.5 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
+                        />
+                      </label>
+                    </div>
+
+                    {/* Rarity Weights */}
+                    <div className="space-y-1.5">
+                      <div>
+                        <div className="text-[11px] text-slate-300 font-medium">
+                          {t('admin.shopRarityWeights')}
+                        </div>
+                        <span className="text-[11px] text-slate-400 leading-snug block">
+                          {t('admin.fieldDesc.shopRarityWeights')}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                        {RARITY_LIST.map((r) => (
+                          <label key={r} className="space-y-1 block">
+                            <span className="text-[10px] uppercase text-slate-400 block">
+                              {getRarityLabel(lang, r)}
+                            </span>
+                            <input
+                              type="number"
+                              min={0}
+                              max={100}
+                              value={adminConfig.shopRarityWeights[r]}
+                              onChange={(e) =>
+                                adminUpdateConfig({
+                                  shopRarityWeights: {
+                                    ...adminConfig.shopRarityWeights,
+                                    [r]: Math.max(
+                                      0,
+                                      Number(e.target.value) || 0
+                                    ),
+                                  },
+                                })
+                              }
+                              className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
+                            />
+                          </label>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                </AdminSection>
+
+                {/* 2. Force-add specific item (4 fields <= 8) */}
+                <AdminSection
+                  id="shop-force-add"
+                  title={t('admin.shopSection.forceAdd.title')}
+                  description={t('admin.shopSection.forceAdd.desc')}
+                >
+                  <div className="space-y-2.5 min-w-0">
+                    <div className="text-xs font-bold text-amber-300">
+                      {t('admin.shopForceAdd')}
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                      <select
+                        value={forceShopSlot}
+                        onChange={(e) => {
+                          setForceShopSlot(e.target.value as EquipmentSlot);
+                          setForceShopTpl('');
+                        }}
+                        className="h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs"
+                      >
+                        {EQUIPMENT_SLOTS.map((s) => (
+                          <option key={s} value={s}>
+                            {getSlotLabel(lang, s)}
+                          </option>
+                        ))}
+                      </select>
+                      <select
+                        value={forceShopTpl}
+                        onChange={(e) => setForceShopTpl(e.target.value)}
+                        className="h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs"
+                      >
+                        <option value="">Any Template</option>
+                        {forceSlotTemplates.map((tpl) => (
+                          <option key={tpl.id} value={tpl.id}>
+                            {lang === 'vi' ? tpl.nameVi : tpl.nameEn}
+                          </option>
+                        ))}
+                      </select>
+                      <select
+                        value={forceShopTier}
+                        onChange={(e) =>
+                          setForceShopTier(Number(e.target.value))
+                        }
+                        className="h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs"
+                      >
+                        {[1, 2, 3, 4].map((ti) => (
+                          <option key={ti} value={ti}>
+                            T{ti}
+                          </option>
+                        ))}
+                      </select>
+                      <select
+                        value={forceShopRarity}
+                        onChange={(e) =>
+                          setForceShopRarity(e.target.value as ItemRarity)
+                        }
+                        className="h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs"
+                      >
+                        {RARITY_LIST.map((r) => (
+                          <option key={r} value={r}>
+                            {getRarityLabel(lang, r)}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        adminForceAddShopItem({
+                          templateId: forceShopTpl || undefined,
+                          slot: forceShopSlot,
+                          tier: forceShopTier,
+                          rarity: forceShopRarity,
+                        });
+                        flash(t('admin.shopForceAddBtn'));
+                      }}
+                      className="min-h-[38px] px-4 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs cursor-pointer"
+                    >
+                      {t('admin.shopForceAddBtn')}
+                    </button>
+                  </div>
+                </AdminSection>
+
+                {/* 3. Module Drop Weights (12 fields > 8) */}
+                <AdminSection
+                  id="shop-module-drop"
+                  title={t('admin.shopSection.moduleDrop.title')}
+                  description={t('admin.shopSection.moduleDrop.desc')}
+                >
+                  <ModuleDropAdminBlock />
+                </AdminSection>
+
+                {/* 4. Vouchers (already wrapped — keep id and texts) */}
+                <AdminSection
+                  id="vouchers"
+                  title={t('admin.voucher.sectionTitle')}
+                  description={t('admin.voucher.sectionDesc')}
+                >
+                  <VoucherAdminBlock
+                    adminConfig={adminConfig}
+                    adminUpdateConfig={adminUpdateConfig}
+                  />
+                </AdminSection>
+              </div>
+            </AdminSectionsProvider>
+          )}
+
+          {/* 4. SKILLS TAB */}
+          {tab === 'skills' && (
+            <AdminSectionsProvider>
+              <div className="space-y-3 min-w-0">
+                <AdminSectionsToolbar
+                  collapseLabel={t('admin.collapseAll')}
+                  expandLabel={t('admin.expandAll')}
+                />
+
+                {/* Target Gear Selector (always visible outside sections) */}
+                <div
+                  data-testid="admin-skills-target-gear"
+                  className="p-3.5 rounded-lg border border-slate-800 bg-[#0D1422] space-y-2.5 min-w-0"
+                >
+                  <div className="text-xs font-semibold text-slate-300">
+                    {t('admin.targetGear')}: {getClassName(lang, targetGearId)}
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {MECH_CLASS_LIST.map((cls) => (
                       <button
                         key={cls.id}
                         type="button"
-                        onClick={() => {
-                          setTargetGearId(cls.id);
-                          setLevelInput(String(g.level));
-                        }}
-                        className={`min-h-[38px] px-3 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer ${
-                          selected
+                        onClick={() => setTargetGearId(cls.id)}
+                        className={`h-9 px-3 rounded border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer ${
+                          targetGearId === cls.id
                             ? 'border-amber-400 bg-amber-500/15 text-amber-200'
                             : 'border-slate-700 bg-slate-900 text-slate-300'
                         }`}
                       >
                         <ClassIcon classId={cls.id} className="w-3.5 h-3.5" />
-                        <span>
-                          {getClassName(lang, cls.id)} Lv.{g.level}
-                          {!g.owned ? ' (Locked)' : ''}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Level & EXP */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="p-3 rounded-lg border border-slate-800 bg-[#0D1422] space-y-2">
-                  <div className="text-xs font-semibold text-slate-300">
-                    {t('admin.setLevel')} (1–{storedMaxLevel})
-                  </div>
-                  <div className="flex gap-2">
-                    <input
-                      type="number"
-                      min={1}
-                      max={storedMaxLevel}
-                      value={levelInput}
-                      onChange={(e) => setLevelInput(e.target.value)}
-                      className="flex-1 h-9 px-2.5 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => {
-                        adminSetGearLevel(Number(levelInput) || 1, targetGearId);
-                        flash(
-                          `${getClassName(lang, targetGearId)} → Lv.${levelInput}`
-                        );
-                      }}
-                      className="h-9 px-3 rounded bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs cursor-pointer"
-                    >
-                      {t('admin.apply')}
-                    </button>
-                  </div>
-                  {(() => {
-                    const trimmed = maxLevelInput.trim();
-                    const isWhole = /^\d+$/.test(trimmed);
-                    const parsed = isWhole ? Number(trimmed) : Number.NaN;
-                    const isValid =
-                      isWhole && Number.isSafeInteger(parsed) && parsed >= 1;
-                    const canApply = isValid && parsed !== storedMaxLevel;
-                    const handleApplyMaxLevel = () => {
-                      if (!canApply) return;
-                      const nextMax = sanitizeMaxLevel(parsed);
-                      adminUpdateConfig({ maxLevel: nextMax });
-                      setMaxLevelInput(String(nextMax));
-                      flash(`${t('admin.maxLevelLabel')}: ${nextMax}`);
-                    };
-                    return (
-                      <div className="pt-1.5 border-t border-slate-800/80 space-y-1">
-                        <label
-                          htmlFor="admin-max-level-input"
-                          className="text-[11px] font-semibold text-slate-300 block"
-                        >
-                          {t('admin.maxLevelLabel')}
-                        </label>
-                        <div className="flex gap-2">
-                          <input
-                            id="admin-max-level-input"
-                            type="number"
-                            data-testid="admin-max-level-input"
-                            step={1}
-                            value={maxLevelInput}
-                            onChange={(e) => setMaxLevelInput(e.target.value)}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter') {
-                                e.preventDefault();
-                                handleApplyMaxLevel();
-                              }
-                            }}
-                            className="flex-1 h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
-                          />
-                          <button
-                            type="button"
-                            data-testid="admin-max-level-apply"
-                            disabled={!canApply}
-                            onClick={handleApplyMaxLevel}
-                            className="h-8 px-3 rounded bg-amber-500 hover:bg-amber-400 disabled:opacity-40 disabled:cursor-not-allowed text-slate-950 font-bold text-xs cursor-pointer shrink-0"
-                          >
-                            {t('admin.apply')}
-                          </button>
-                        </div>
-                        <span className="text-[10px] text-slate-400 block leading-snug">
-                          {t('admin.maxLevelHint')}
-                        </span>
-                      </div>
-                    );
-                  })()}
-                </div>
-
-                <div className="p-3 rounded-lg border border-slate-800 bg-[#0D1422] space-y-2">
-                  <div className="text-xs font-semibold text-slate-300">
-                    {t('admin.addExp')}
-                  </div>
-                  <div className="flex gap-2">
-                    <input
-                      type="number"
-                      min={1}
-                      value={expInput}
-                      onChange={(e) => setExpInput(e.target.value)}
-                      className="flex-1 h-9 px-2.5 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => {
-                        adminAddGearExp(Number(expInput) || 0, targetGearId);
-                        flash(`+${expInput} EXP`);
-                      }}
-                      className="h-9 px-3 rounded bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs cursor-pointer"
-                    >
-                      +{expInput}
-                    </button>
-                  </div>
-                </div>
-
-                {/* Stat Points */}
-                <div className="p-3 rounded-lg border border-slate-800 bg-[#0D1422] space-y-2">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-semibold text-slate-300">
-                      {t('admin.statPoints')}
-                    </span>
-                    <span className="font-mono-nums text-amber-300">
-                      {targetGear.unspentPoints} pts
-                    </span>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    <input
-                      type="number"
-                      min={0}
-                      value={pointsInput}
-                      onChange={(e) => setPointsInput(e.target.value)}
-                      className="w-20 h-9 px-2.5 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => {
-                        adminSetGearUnspentPoints(
-                          Number(pointsInput) || 0,
-                          targetGearId
-                        );
-                        flash(`Points = ${pointsInput}`);
-                      }}
-                      className="h-9 px-3 rounded border border-slate-700 bg-slate-800 hover:bg-slate-700 text-xs font-semibold cursor-pointer"
-                    >
-                      Set
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        adminAddGearUnspentPoints(
-                          Number(pointsInput) || 0,
-                          targetGearId
-                        );
-                        flash(`+${pointsInput} pts`);
-                      }}
-                      className="h-9 px-3 rounded bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs cursor-pointer"
-                    >
-                      +{pointsInput}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        adminResetGearAllocation(targetGearId);
-                        flash(t('admin.resetAllocation'));
-                      }}
-                      className="h-9 px-2.5 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-xs text-slate-300 cursor-pointer"
-                    >
-                      <RotateCcw className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                </div>
-
-                {/* Unlock all Gears */}
-                <div className="p-3 rounded-lg border border-slate-800 bg-[#0D1422] flex flex-col justify-between gap-2">
-                  <div className="text-xs font-semibold text-slate-300">
-                    {t('admin.unlockAllGears')}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      adminUnlockAllGears();
-                      flash(t('admin.unlockAllGears'));
-                    }}
-                    className="h-9 px-3 rounded bg-amber-500/20 border border-amber-500/60 hover:bg-amber-500/30 text-amber-200 font-semibold text-xs cursor-pointer"
-                  >
-                    {t('admin.unlockAllGears')} (4/4)
-                  </button>
-                </div>
-
-                {/* Credits */}
-                <div className="p-3 rounded-lg border border-slate-800 bg-[#0D1422] space-y-2">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-semibold text-slate-300">
-                      {t('common.credits')}
-                    </span>
-                    <span className="font-mono-nums text-amber-300">
-                      {pilot.credits.toLocaleString()} CR
-                    </span>
-                  </div>
-                  <div className="flex gap-2">
-                    <input
-                      type="number"
-                      min={0}
-                      value={creditsInput}
-                      onChange={(e) => setCreditsInput(e.target.value)}
-                      className="flex-1 h-9 px-2.5 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => {
-                        adminSetCredits(Number(creditsInput) || 0);
-                        flash(`Credits = ${creditsInput}`);
-                      }}
-                      className="h-9 px-3 rounded border border-slate-700 bg-slate-800 hover:bg-slate-700 text-xs font-semibold cursor-pointer"
-                    >
-                      Set
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        adminAddCredits(Number(creditsInput) || 0);
-                        flash(`+${creditsInput} CR`);
-                      }}
-                      className="h-9 px-3 rounded bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs cursor-pointer"
-                    >
-                      +CR
-                    </button>
-                  </div>
-                </div>
-
-                {/* War Points */}
-                <div className="p-3 rounded-lg border border-slate-800 bg-[#0D1422] space-y-2">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-semibold text-slate-300">
-                      {t('common.warPoints')}
-                    </span>
-                    <span className="font-mono-nums text-purple-300">
-                      {pilot.warPoints.toLocaleString()} WP
-                    </span>
-                  </div>
-                  <div className="flex gap-2">
-                    <input
-                      type="number"
-                      min={0}
-                      value={wpInput}
-                      onChange={(e) => setWpInput(e.target.value)}
-                      className="flex-1 h-9 px-2.5 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => {
-                        adminSetWarPoints(Number(wpInput) || 0);
-                        flash(`WP = ${wpInput}`);
-                      }}
-                      className="h-9 px-3 rounded border border-slate-700 bg-slate-800 hover:bg-slate-700 text-xs font-semibold cursor-pointer"
-                    >
-                      Set
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        adminAddWarPoints(Number(wpInput) || 0);
-                        flash(`+${wpInput} WP`);
-                      }}
-                      className="h-9 px-3 rounded bg-purple-500 hover:bg-purple-400 text-white font-bold text-xs cursor-pointer"
-                    >
-                      +WP
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* 2. ITEMS TAB */}
-          {tab === 'items' && (
-            <div className="space-y-4">
-              <div className="p-3.5 rounded-lg border border-slate-800 bg-[#0D1422] space-y-3">
-                <div className="text-xs font-bold uppercase tracking-wider text-amber-300">
-                  {t('admin.itemGenerator')}
-                </div>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-                  <label className="space-y-1 block">
-                    <span className="text-[11px] text-slate-400 block">Slot</span>
-                    <select
-                      value={genSlot}
-                      onChange={(e) => setGenSlot(e.target.value as EquipmentSlot)}
-                      className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs"
-                    >
-                      {EQUIPMENT_SLOTS.map((s) => (
-                        <option key={s} value={s}>
-                          {getSlotLabel(lang, s)}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-
-                  <label className="space-y-1 block">
-                    <span className="text-[11px] text-slate-400 block">Tier</span>
-                    <select
-                      value={genTier}
-                      onChange={(e) => setGenTier(Number(e.target.value))}
-                      className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs"
-                    >
-                      {[1, 2, 3, 4].map((ti) => (
-                        <option key={ti} value={ti}>
-                          T{ti}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-
-                  <label className="space-y-1 block">
-                    <span className="text-[11px] text-slate-400 block">
-                      {t('inv.filterRarity')}
-                    </span>
-                    <select
-                      value={genRarity}
-                      onChange={(e) => setGenRarity(e.target.value as ItemRarity)}
-                      className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs"
-                    >
-                      {RARITY_LIST.map((r) => (
-                        <option key={r} value={r}>
-                          {getRarityLabel(lang, r)}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-
-                  <label className="space-y-1 block">
-                    <span className="text-[11px] text-slate-400 block">
-                      {t('admin.itemsReqLevel')}
-                    </span>
-                    <input
-                      type="number"
-                      min={1}
-                      max={storedMaxLevel}
-                      placeholder="Auto"
-                      value={genReqLevel}
-                      onChange={(e) => setGenReqLevel(e.target.value)}
-                      className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
-                    />
-                  </label>
-
-                  <label className="space-y-1 block">
-                    <span className="text-[11px] text-slate-400 block">
-                      {t('admin.itemsRollQuality')}
-                    </span>
-                    <input
-                      type="number"
-                      min={1}
-                      max={100}
-                      placeholder="Random"
-                      value={genQuality}
-                      onChange={(e) => setGenQuality(e.target.value)}
-                      className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
-                    />
-                  </label>
-
-                  <label className="space-y-1 block">
-                    <span className="text-[11px] text-slate-400 block">Qty</span>
-                    <input
-                      type="number"
-                      min={1}
-                      max={100}
-                      value={genQty}
-                      onChange={(e) =>
-                        setGenQty(Math.max(1, Math.min(100, Number(e.target.value) || 1)))
-                      }
-                      className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
-                    />
-                  </label>
-                </div>
-
-                <div className="flex flex-wrap gap-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const added = adminGenerateItems(
-                        genSlot,
-                        genTier,
-                        genRarity,
-                        genQty,
-                        {
-                          requiredLevel:
-                            genReqLevel !== ''
-                              ? Math.max(1, Number(genReqLevel) || 1)
-                              : undefined,
-                          rollQuality:
-                            genQuality !== ''
-                              ? Math.max(1, Math.min(100, Number(genQuality) || 50))
-                              : undefined,
-                        }
-                      );
-                      flash(`+${added} items (${getSlotLabel(lang, genSlot)})`);
-                    }}
-                    className="min-h-[40px] px-4 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <SlotIcon slot={genSlot} className="w-3.5 h-3.5" />
-                    <span>{t('admin.generateItems')}</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const added = adminFillInventory(50);
-                      flash(t('admin.itemsFilledFeedback', { count: added }));
-                    }}
-                    className="min-h-[40px] px-3 rounded-lg border border-sky-500/60 bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 font-semibold text-xs cursor-pointer"
-                  >
-                    {t('admin.itemsFill50')}
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const added = adminFillInventory(100);
-                      flash(t('admin.itemsFilledFeedback', { count: added }));
-                    }}
-                    className="min-h-[40px] px-3 rounded-lg border border-sky-500/60 bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 font-semibold text-xs cursor-pointer"
-                  >
-                    {t('admin.itemsFill100')}
-                  </button>
-                </div>
-              </div>
-
-              {/* Bulk Delete Tools */}
-              <div className="p-3.5 rounded-lg border border-rose-500/30 bg-[#0D1422] space-y-3">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-bold text-rose-300">
-                    Inventory Cleanup ({pilot.inventory.length} items)
-                  </span>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <select
-                    value={delMaxRarity}
-                    onChange={(e) =>
-                      setDelMaxRarity(e.target.value as ItemRarity)
-                    }
-                    className="h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs"
-                  >
-                    {RARITY_LIST.map((r) => (
-                      <option key={r} value={r}>
-                        &lt;= {getRarityLabel(lang, r)}
-                      </option>
-                    ))}
-                  </select>
-                  <select
-                    value={delMaxTier}
-                    onChange={(e) => setDelMaxTier(Number(e.target.value))}
-                    className="h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs"
-                  >
-                    {[1, 2, 3, 4].map((ti) => (
-                      <option key={ti} value={ti}>
-                        &lt;= T{ti}
-                      </option>
-                    ))}
-                  </select>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const n = adminDeleteItems('by_filter', {
-                        maxRarity: delMaxRarity,
-                        maxTier: delMaxTier,
-                      });
-                      flash(t('admin.itemsDeletedFeedback', { count: n }));
-                    }}
-                    className="min-h-[36px] px-3 rounded border border-rose-500/50 bg-rose-500/15 hover:bg-rose-500/25 text-rose-200 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    <span>{t('admin.itemsDeleteFiltered')}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const n = adminDeleteItems('all_unequipped');
-                      flash(t('admin.itemsDeletedFeedback', { count: n }));
-                    }}
-                    className="min-h-[36px] px-3 rounded bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    <span>{t('admin.itemsDeleteAll')}</span>
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* 2B. STARTER SET TAB */}
-          {tab === 'starter' && (
-            <div className="space-y-4" data-testid="admin-starter-panel">
-              <AdminSection
-                id="starter-event"
-                title={t('admin.starterEvent.title')}
-                description={t('admin.starterEvent.sectionDesc')}
-              >
-                <StarterEventAdminBlock
-                  adminConfig={adminConfig}
-                  adminUpdateConfig={adminUpdateConfig}
-                  onFlash={flash}
-                />
-              </AdminSection>
-
-              {/* Header + Global Enable + Reset */}
-              <div className="p-3.5 rounded-lg border border-slate-800 bg-[#0D1422] space-y-3">
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="text-xs font-bold uppercase tracking-wider text-amber-300">
-                      {t('admin.starter.title')}
-                    </div>
-                    <p className="text-[11px] text-slate-400 mt-0.5 leading-relaxed">
-                      {t('admin.starter.subtitle')}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    data-testid="admin-starter-reset"
-                    onClick={() => {
-                      adminUpdateConfig({
-                        starterSet: cloneStarterSetConfig(
-                          DEFAULT_STARTER_SET_CONFIG
-                        ),
-                      });
-                      flash(t('admin.starter.resetBtn'));
-                    }}
-                    className="h-8 px-2.5 inline-flex items-center gap-1.5 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-semibold cursor-pointer shrink-0"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    <span>{t('admin.starter.resetBtn')}</span>
-                  </button>
-                </div>
-
-                <label className="p-2.5 rounded border border-slate-800/90 bg-[#080C14] flex items-center justify-between gap-2 cursor-pointer">
-                  <span className="text-xs font-semibold text-slate-200">
-                    {t('admin.starter.enabledLabel')}
-                  </span>
-                  <input
-                    type="checkbox"
-                    data-testid="admin-starter-enabled"
-                    checked={starterCfg.enabled}
-                    onChange={(e) => {
-                      const next = cloneStarterSetConfig(starterCfg);
-                      next.enabled = e.target.checked;
-                      adminUpdateConfig({ starterSet: next });
-                    }}
-                    className="w-4 h-4 accent-amber-400"
-                  />
-                </label>
-              </div>
-
-              {/* Rookie Boost ("Hỗ trợ tân thủ") + Scope */}
-              <div className="p-3.5 rounded-lg border border-slate-800 bg-[#0D1422] space-y-3">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <label className="space-y-1 block">
-                    <span className="text-xs font-semibold text-slate-200 block">
-                      {t('admin.starter.rookieBoostLabel')} (+
-                      {starterCfg.rookieBoostPct}%)
-                    </span>
-                    <input
-                      type="number"
-                      data-testid="admin-starter-boost-input"
-                      min={0}
-                      max={300}
-                      step={5}
-                      value={starterCfg.rookieBoostPct}
-                      onChange={(e) => {
-                        const val = Math.max(
-                          0,
-                          Math.min(300, Math.round(Number(e.target.value) || 0))
-                        );
-                        const next = cloneStarterSetConfig(starterCfg);
-                        next.rookieBoostPct = val;
-                        adminUpdateConfig({ starterSet: next });
-                      }}
-                      className="w-full h-9 px-2.5 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
-                    />
-                    <span className="text-[11px] text-slate-400 block leading-snug">
-                      {t('admin.starter.rookieBoostHint')}
-                    </span>
-                  </label>
-
-                  <div className="space-y-1.5">
-                    <div className="text-xs font-semibold text-slate-200">
-                      {t('admin.starter.boostScopeLabel')}
-                    </div>
-                    <div className="space-y-1.5">
-                      <label className="flex items-center gap-2 p-2 rounded border border-slate-800 bg-[#080C14] text-xs text-slate-200 cursor-pointer">
-                        <input
-                          type="radio"
-                          name="starter-boost-scope"
-                          data-testid="admin-starter-scope-new"
-                          checked={starterCfg.boostScope === 'new_gears_only'}
-                          onChange={() => {
-                            const next = cloneStarterSetConfig(starterCfg);
-                            next.boostScope = 'new_gears_only';
-                            adminUpdateConfig({ starterSet: next });
-                          }}
-                          className="accent-amber-400"
-                        />
-                        <span>{t('admin.starter.scopeNewOnly')}</span>
-                      </label>
-                      <label className="flex items-center gap-2 p-2 rounded border border-slate-800 bg-[#080C14] text-xs text-slate-200 cursor-pointer">
-                        <input
-                          type="radio"
-                          name="starter-boost-scope"
-                          data-testid="admin-starter-scope-fill"
-                          checked={starterCfg.boostScope === 'fill_empty_slots'}
-                          onChange={() => {
-                            const next = cloneStarterSetConfig(starterCfg);
-                            next.boostScope = 'fill_empty_slots';
-                            adminUpdateConfig({ starterSet: next });
-                          }}
-                          className="accent-amber-400"
-                        />
-                        <span>{t('admin.starter.scopeFillEmpty')}</span>
-                      </label>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                  <div className="flex items-center gap-1.5">
-                    {[0, 50, 100].map((pct) => (
-                      <button
-                        key={pct}
-                        type="button"
-                        data-testid={`admin-starter-boost-preset-${pct}`}
-                        onClick={() => {
-                          const next = cloneStarterSetConfig(starterCfg);
-                          next.rookieBoostPct = pct;
-                          adminUpdateConfig({ starterSet: next });
-                        }}
-                        className={`h-8 px-2.5 rounded border text-xs font-mono-nums font-semibold cursor-pointer ${
-                          starterCfg.rookieBoostPct === pct
-                            ? 'border-amber-400 bg-amber-500/20 text-amber-200'
-                            : 'border-slate-700 bg-slate-900 text-slate-300 hover:text-slate-100'
-                        }`}
-                      >
-                        +{pct}%
+                        <span>{getClassName(lang, cls.id)}</span>
                       </button>
                     ))}
                   </div>
-
-                  <button
-                    type="button"
-                    data-testid="admin-starter-apply-empty"
-                    disabled={!starterCfg.enabled}
-                    onClick={() => {
-                      const count = adminApplyStarterToEmptySlots();
-                      flash(
-                        count > 0
-                          ? t('admin.starter.appliedEmptyFeedback', { count })
-                          : t('admin.starter.noneEmptyFeedback')
-                      );
-                    }}
-                    className="h-9 px-3.5 rounded-lg bg-sky-500 hover:bg-sky-400 disabled:opacity-40 text-slate-950 font-bold text-xs cursor-pointer disabled:cursor-not-allowed"
-                  >
-                    {t('admin.starter.applyEmptyBtn')}
-                  </button>
-                </div>
-              </div>
-
-              {/* Per-Slot 6 Fixed Slots Configuration */}
-              <div className="p-3.5 rounded-lg border border-slate-800 bg-[#0D1422] space-y-2.5">
-                <div className="text-xs font-bold text-amber-300">
-                  {t('admin.starter.slotsTitle')}
-                </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                  {EQUIPMENT_SLOTS.map((slot) => {
-                    const slotCfg = starterCfg.slots[slot];
-                    const slotTemplates = ITEM_TEMPLATES.filter(
-                      (tpl) => tpl.slot === slot
-                    );
-                    return (
-                      <div
-                        key={slot}
-                        data-testid={`admin-starter-slot-${slot}`}
-                        className="p-2.5 rounded border border-slate-800 bg-[#080C14] space-y-2"
-                      >
-                        <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-200">
-                          <SlotIcon slot={slot} className="w-3.5 h-3.5 text-sky-400" />
-                          <span>{getSlotLabel(lang, slot)}</span>
-                        </div>
-                        {!slotCfg ? (
-                          <div className="text-xs text-slate-500 py-2">—</div>
-                        ) : (
-                          <>
-                            <label className="space-y-1 block">
-                              <span className="text-[11px] text-slate-400 block">
-                                {t('admin.starter.templateLabel')}
-                              </span>
-                              <select
-                                data-testid={`admin-starter-slot-${slot}-template`}
-                                value={slotCfg.templateId}
-                                onChange={(e) => {
-                                  const next = cloneStarterSetConfig(starterCfg);
-                                  const baseSlot = next.slots[slot] ?? slotCfg;
-                                  next.slots[slot] = {
-                                    ...baseSlot,
-                                    templateId: e.target.value,
-                                  };
-                                  adminUpdateConfig({ starterSet: next });
-                                }}
-                                className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs"
-                              >
-                                {slotTemplates.map((tpl) => (
-                                  <option key={tpl.id} value={tpl.id}>
-                                    {lang === 'vi' ? tpl.nameVi : tpl.nameEn} (T
-                                    {tpl.tier}
-                                    {tpl.classRestriction
-                                      ? ` · ${getClassName(lang, tpl.classRestriction)}`
-                                      : ''}
-                                    )
-                                  </option>
-                                ))}
-                              </select>
-                            </label>
-                            <div className="grid grid-cols-2 gap-2">
-                              <label className="space-y-1 block">
-                                <span className="text-[11px] text-slate-400 block">
-                                  {t('admin.starter.levelLabel')}
-                                </span>
-                                <input
-                                  type="number"
-                                  data-testid={`admin-starter-slot-${slot}-level`}
-                                  min={1}
-                                  max={getMaxLevel()}
-                                  value={slotCfg.level}
-                                  onChange={(e) => {
-                                    const lv = Math.max(
-                                      1,
-                                      Math.min(
-                                        getMaxLevel(),
-                                        Math.floor(Number(e.target.value) || 1)
-                                      )
-                                    );
-                                    const next = cloneStarterSetConfig(starterCfg);
-                                    const baseSlot = next.slots[slot] ?? slotCfg;
-                                    next.slots[slot] = {
-                                      ...baseSlot,
-                                      level: lv,
-                                    };
-                                    adminUpdateConfig({ starterSet: next });
-                                  }}
-                                  className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
-                                />
-                              </label>
-                              <label className="space-y-1 block">
-                                <span className="text-[11px] text-slate-400 block">
-                                  {t('admin.starter.qualityLabel')}
-                                </span>
-                                <input
-                                  type="number"
-                                  data-testid={`admin-starter-slot-${slot}-quality`}
-                                  min={1}
-                                  max={100}
-                                  value={slotCfg.quality}
-                                  onChange={(e) => {
-                                    const q = Math.max(
-                                      1,
-                                      Math.min(
-                                        100,
-                                        Math.round(Number(e.target.value) || 1)
-                                      )
-                                    );
-                                    const next = cloneStarterSetConfig(starterCfg);
-                                    const baseSlot = next.slots[slot] ?? slotCfg;
-                                    next.slots[slot] = {
-                                      ...baseSlot,
-                                      quality: q,
-                                    };
-                                    adminUpdateConfig({ starterSet: next });
-                                  }}
-                                  className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
-                                />
-                              </label>
-                            </div>
-                          </>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* 3. SHOP TAB */}
-          {tab === 'shop' && (
-            <div className="space-y-4">
-              <div className="p-3.5 rounded-lg border border-slate-800 bg-[#0D1422] space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="text-xs text-slate-300 font-mono-nums">
-                    Credits Stock: {shopStock.filter((i) => !i.soldOut).length}/
-                    {shopStock.length} · WP Offers:{' '}
-                    {wpMarketOffers.filter((o) => !o.soldOut).length}/
-                    {wpMarketOffers.length}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      adminRestockShopNow();
-                      flash(t('admin.shopRestockNow'));
-                    }}
-                    className="min-h-[38px] px-3.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <RefreshCw className="w-3.5 h-3.5" />
-                    <span>{t('admin.shopRestockNow')}</span>
-                  </button>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <label className="space-y-1 block">
-                    <span className="text-[11px] text-slate-400 block">
-                      {t('admin.shopMinStock')} (1–10)
-                    </span>
-                    <input
-                      type="number"
-                      min={1}
-                      max={10}
-                      value={adminConfig.shopMinStock}
-                      onChange={(e) => {
-                        const val = Math.max(
-                          1,
-                          Math.min(10, Number(e.target.value) || 1)
-                        );
-                        adminUpdateConfig({
-                          shopMinStock: val,
-                          shopMaxStock: Math.max(val, adminConfig.shopMaxStock),
-                        });
-                      }}
-                      className="w-full h-9 px-2.5 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
-                    />
-                  </label>
-
-                  <label className="space-y-1 block">
-                    <span className="text-[11px] text-slate-400 block">
-                      {t('admin.shopMaxStock')} (1–10)
-                    </span>
-                    <input
-                      type="number"
-                      min={1}
-                      max={10}
-                      value={adminConfig.shopMaxStock}
-                      onChange={(e) => {
-                        const val = Math.max(
-                          adminConfig.shopMinStock,
-                          Math.min(10, Number(e.target.value) || 10)
-                        );
-                        adminUpdateConfig({ shopMaxStock: val });
-                      }}
-                      className="w-full h-9 px-2.5 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
-                    />
-                  </label>
-
-                  <label className="space-y-1 block">
-                    <span className="text-[11px] text-slate-400 block">
-                      {t('admin.shopPriceMult')} ({adminConfig.shopPriceMultiplier}x)
-                    </span>
-                    <input
-                      type="number"
-                      step={0.1}
-                      min={0.1}
-                      max={5}
-                      value={adminConfig.shopPriceMultiplier}
-                      onChange={(e) =>
-                        adminUpdateConfig({
-                          shopPriceMultiplier: Math.max(
-                            0.1,
-                            Math.min(5, Number(e.target.value) || 1)
-                          ),
-                        })
-                      }
-                      className="w-full h-9 px-2.5 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
-                    />
-                  </label>
-                </div>
-
-                {/* Rarity Weights */}
-                <div className="space-y-1.5">
-                  <div className="text-[11px] text-slate-400">
-                    {t('admin.shopRarityWeights')}
-                  </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-                    {RARITY_LIST.map((r) => (
-                      <label key={r} className="space-y-1 block">
-                        <span className="text-[10px] uppercase text-slate-400 block">
-                          {getRarityLabel(lang, r)}
-                        </span>
-                        <input
-                          type="number"
-                          min={0}
-                          max={100}
-                          value={adminConfig.shopRarityWeights[r]}
-                          onChange={(e) =>
-                            adminUpdateConfig({
-                              shopRarityWeights: {
-                                ...adminConfig.shopRarityWeights,
-                                [r]: Math.max(0, Number(e.target.value) || 0),
-                              },
-                            })
-                          }
-                          className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
-                        />
-                      </label>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              {/* Force-add specific item */}
-              <div className="p-3.5 rounded-lg border border-slate-800 bg-[#0D1422] space-y-2.5">
-                <div className="text-xs font-bold text-amber-300">
-                  {t('admin.shopForceAdd')}
-                </div>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                  <select
-                    value={forceShopSlot}
-                    onChange={(e) => {
-                      setForceShopSlot(e.target.value as EquipmentSlot);
-                      setForceShopTpl('');
-                    }}
-                    className="h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs"
-                  >
-                    {EQUIPMENT_SLOTS.map((s) => (
-                      <option key={s} value={s}>
-                        {getSlotLabel(lang, s)}
-                      </option>
-                    ))}
-                  </select>
-                  <select
-                    value={forceShopTpl}
-                    onChange={(e) => setForceShopTpl(e.target.value)}
-                    className="h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs"
-                  >
-                    <option value="">Any Template</option>
-                    {forceSlotTemplates.map((tpl) => (
-                      <option key={tpl.id} value={tpl.id}>
-                        {lang === 'vi' ? tpl.nameVi : tpl.nameEn}
-                      </option>
-                    ))}
-                  </select>
-                  <select
-                    value={forceShopTier}
-                    onChange={(e) => setForceShopTier(Number(e.target.value))}
-                    className="h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs"
-                  >
-                    {[1, 2, 3, 4].map((ti) => (
-                      <option key={ti} value={ti}>
-                        T{ti}
-                      </option>
-                    ))}
-                  </select>
-                  <select
-                    value={forceShopRarity}
-                    onChange={(e) =>
-                      setForceShopRarity(e.target.value as ItemRarity)
-                    }
-                    className="h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs"
-                  >
-                    {RARITY_LIST.map((r) => (
-                      <option key={r} value={r}>
-                        {getRarityLabel(lang, r)}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    adminForceAddShopItem({
-                      templateId: forceShopTpl || undefined,
-                      slot: forceShopSlot,
-                      tier: forceShopTier,
-                      rarity: forceShopRarity,
-                    });
-                    flash(t('admin.shopForceAddBtn'));
-                  }}
-                  className="min-h-[38px] px-4 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs cursor-pointer"
+                {/* Single block — wrapped for consistency and open by default */}
+                <AdminSection
+                  id="skills-actions"
+                  title={t('admin.skillsSection.actions.title')}
+                  description={t('admin.skillsSection.actions.desc')}
+                  defaultOpen
                 >
-                  {t('admin.shopForceAddBtn')}
-                </button>
-              </div>
-
-              <ModuleDropAdminBlock />
-
-              <AdminSection
-                id="vouchers"
-                title={t('admin.voucher.sectionTitle')}
-                description={t('admin.voucher.sectionDesc')}
-              >
-                <VoucherAdminBlock
-                  adminConfig={adminConfig}
-                  adminUpdateConfig={adminUpdateConfig}
-                />
-              </AdminSection>
-            </div>
-          )}
-
-          {/* 4. SKILLS TAB */}
-          {tab === 'skills' && (
-            <div className="space-y-3">
-              <div className="p-3.5 rounded-lg border border-slate-800 bg-[#0D1422] space-y-3">
-                <div className="text-xs font-semibold text-slate-300">
-                  {t('admin.targetGear')}: {getClassName(lang, targetGearId)}
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {MECH_CLASS_LIST.map((cls) => (
+                  <div className="flex flex-wrap gap-2">
                     <button
-                      key={cls.id}
                       type="button"
-                      onClick={() => setTargetGearId(cls.id)}
-                      className={`h-9 px-3 rounded border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer ${
-                        targetGearId === cls.id
-                          ? 'border-amber-400 bg-amber-500/15 text-amber-200'
-                          : 'border-slate-700 bg-slate-900 text-slate-300'
-                      }`}
+                      onClick={() => {
+                        adminUnlockAllSkillsForGear(targetGearId, true);
+                        flash(t('admin.skillsUnlockAllMax'));
+                      }}
+                      className="min-h-[40px] px-4 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs cursor-pointer"
                     >
-                      <ClassIcon classId={cls.id} className="w-3.5 h-3.5" />
-                      <span>{getClassName(lang, cls.id)}</span>
+                      {t('admin.skillsUnlockAllMax')}
                     </button>
-                  ))}
-                </div>
-                <div className="flex flex-wrap gap-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      adminUnlockAllSkillsForGear(targetGearId, true);
-                      flash(t('admin.skillsUnlockAllMax'));
-                    }}
-                    className="min-h-[40px] px-4 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs cursor-pointer"
-                  >
-                    {t('admin.skillsUnlockAllMax')}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      adminUnlockAllSkillsForGear(targetGearId, false);
-                      flash(t('admin.skillsUnlockAllLv1'));
-                    }}
-                    className="min-h-[40px] px-4 rounded-lg border border-sky-500/50 bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 font-semibold text-xs cursor-pointer"
-                  >
-                    {t('admin.skillsUnlockAllLv1')}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      adminGrantAllOpeningCards();
-                      flash(t('admin.skillsGrantCards'));
-                    }}
-                    className="min-h-[40px] px-4 rounded-lg border border-purple-500/50 bg-purple-500/15 hover:bg-purple-500/25 text-purple-200 font-semibold text-xs cursor-pointer"
-                  >
-                    {t('admin.skillsGrantCards')}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={!battle || Boolean(battle.summary)}
-                    onClick={() => {
-                      adminResetBattleCooldowns();
-                      flash(t('admin.skillsResetCd'));
-                    }}
-                    className="min-h-[40px] px-4 rounded-lg border border-emerald-500/50 bg-emerald-500/15 hover:bg-emerald-500/25 disabled:opacity-40 text-emerald-200 font-semibold text-xs cursor-pointer disabled:cursor-not-allowed"
-                  >
-                    {t('admin.skillsResetCd')}
-                  </button>
-                </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        adminUnlockAllSkillsForGear(targetGearId, false);
+                        flash(t('admin.skillsUnlockAllLv1'));
+                      }}
+                      className="min-h-[40px] px-4 rounded-lg border border-sky-500/50 bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 font-semibold text-xs cursor-pointer"
+                    >
+                      {t('admin.skillsUnlockAllLv1')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        adminGrantAllOpeningCards();
+                        flash(t('admin.skillsGrantCards'));
+                      }}
+                      className="min-h-[40px] px-4 rounded-lg border border-purple-500/50 bg-purple-500/15 hover:bg-purple-500/25 text-purple-200 font-semibold text-xs cursor-pointer"
+                    >
+                      {t('admin.skillsGrantCards')}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!battle || Boolean(battle.summary)}
+                      onClick={() => {
+                        adminResetBattleCooldowns();
+                        flash(t('admin.skillsResetCd'));
+                      }}
+                      className="min-h-[40px] px-4 rounded-lg border border-emerald-500/50 bg-emerald-500/15 hover:bg-emerald-500/25 disabled:opacity-40 text-emerald-200 font-semibold text-xs cursor-pointer disabled:cursor-not-allowed"
+                    >
+                      {t('admin.skillsResetCd')}
+                    </button>
+                  </div>
+                </AdminSection>
               </div>
-            </div>
+            </AdminSectionsProvider>
           )}
 
           {/* 5. BATTLE TAB */}
@@ -3728,491 +3977,612 @@ export function AdminPanel() {
 
           {/* 6. CAMPAIGN TAB */}
           {tab === 'campaign' && (
-            <div className="space-y-4">
-              <AdminSection
-                id="campaign-map-pack"
-                title={t('admin.campaignSection.mapPack.title')}
-                description={t('admin.campaignSection.mapPack.desc')}
-              >
-                <MapPackAdminBlock onFlash={flash} />
-              </AdminSection>
-              <AdminSection
-                id="campaign-world-gen"
-                title={t('admin.campaignSection.worldGen.title')}
-                description={t('admin.campaignSection.worldGen.desc')}
-              >
-                <WorldGenAdminBlock onFlash={flash} />
-              </AdminSection>
-              <AdminSection
-                id="campaign-base-siege"
-                title={t('admin.campaignSection.baseSiege.title')}
-                description={t('admin.campaignSection.baseSiege.desc')}
-              >
-                <BaseSiegeAdminBlock
-                  adminConfig={adminConfig}
-                  adminUpdateConfig={adminUpdateConfig}
-                  onFlash={flash}
+            <AdminSectionsProvider>
+              <div className="space-y-3 min-w-0">
+                <AdminSectionsToolbar
+                  collapseLabel={t('admin.collapseAll')}
+                  expandLabel={t('admin.expandAll')}
                 />
-              </AdminSection>
-              <div className="p-3.5 rounded-lg border border-slate-800 bg-[#0D1422] flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-semibold text-slate-300">
-                    {t('admin.campaignMonth')}
-                  </span>
-                  <input
-                    type="number"
-                    min={1}
-                    max={999}
-                    value={monthInput}
-                    onChange={(e) => setMonthInput(e.target.value)}
-                    className="w-20 h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      adminSetCampaignMonth(Number(monthInput) || 1);
-                      flash(`Month → ${monthInput}`);
-                    }}
-                    className="h-9 px-3 rounded bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs cursor-pointer"
-                  >
-                    {t('admin.campaignSetMonth')}
-                  </button>
-                </div>
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    adminUnlockAllSectors();
-                    flash(t('admin.unlockAllSectors'));
-                  }}
-                  className="h-9 px-3.5 rounded border border-sky-500/50 bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 font-semibold text-xs cursor-pointer"
+                <AdminSection
+                  id="campaign-map-pack"
+                  title={t('admin.campaignSection.mapPack.title')}
+                  description={t('admin.campaignSection.mapPack.desc')}
+                  defaultOpen
                 >
-                  {t('admin.unlockAllSectors')}
-                </button>
-              </div>
+                  <MapPackAdminBlock onFlash={flash} />
+                </AdminSection>
+                <AdminSection
+                  id="campaign-world-gen"
+                  title={t('admin.campaignSection.worldGen.title')}
+                  description={t('admin.campaignSection.worldGen.desc')}
+                >
+                  <WorldGenAdminBlock onFlash={flash} />
+                </AdminSection>
+                <AdminSection
+                  id="campaign-base-siege"
+                  title={t('admin.campaignSection.baseSiege.title')}
+                  description={t('admin.campaignSection.baseSiege.desc')}
+                >
+                  <BaseSiegeAdminBlock
+                    adminConfig={adminConfig}
+                    adminUpdateConfig={adminUpdateConfig}
+                    onFlash={flash}
+                  />
+                </AdminSection>
 
-              <div className="p-3.5 rounded-lg border border-slate-800 bg-[#0D1422] space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="text-xs font-bold text-amber-300">
-                    {t('admin.campaignBasesTitle')}
-                  </div>
-                  <label className="inline-flex items-center gap-2 text-xs text-slate-200 cursor-pointer select-none">
-                    <input
-                      type="checkbox"
-                      data-testid="admin-ignore-frontline"
-                      checked={Boolean(adminConfig.ignoreFrontline)}
-                      onChange={(e) => {
-                        adminUpdateConfig({ ignoreFrontline: e.target.checked });
-                        flash(t('admin.campaignIgnoreFrontline'));
-                      }}
-                      className="w-4 h-4 accent-amber-400"
-                    />
-                    <span>{t('admin.campaignIgnoreFrontline')}</span>
-                  </label>
-                </div>
-                <div className="divide-y divide-slate-800/80">
-                  {SECTORS_CATALOG.map((sec) => {
-                    const bs = pilot.baseStates[sec.id];
-                    return (
-                      <div
-                        key={sec.id}
-                        className="py-2 flex flex-wrap items-center justify-between gap-2 text-xs"
-                      >
-                        <div className="min-w-0">
-                          <div className="font-semibold text-slate-100 truncate">
-                            {getSectorName(lang, sec.id)}
-                          </div>
-                          <div className="text-[11px] text-slate-400">
-                            {bs?.faction ?? 'hostile'} · {bs?.status ?? 'operational'}
-                            {bs?.underAttack ? ' · UNDER ATTACK' : ''}
-                          </div>
-                        </div>
-                        <div className="flex flex-wrap gap-1">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              adminSetBaseFaction(sec.id, 'allied');
-                              flash(`${getSectorName(lang, sec.id)} → Allied`);
-                            }}
-                            className="h-8 px-2.5 rounded border border-emerald-500/40 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 text-[11px] font-semibold cursor-pointer"
-                          >
-                            {t('admin.campaignCapture')}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              adminSetBaseFaction(sec.id, 'neutral');
-                              flash(`${getSectorName(lang, sec.id)} → Neutral`);
-                            }}
-                            className="h-8 px-2.5 rounded border border-slate-600 bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-semibold cursor-pointer"
-                          >
-                            {t('admin.campaignNeutral')}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              adminSetBaseFaction(sec.id, 'hostile');
-                              flash(`${getSectorName(lang, sec.id)} → Hostile`);
-                            }}
-                            className="h-8 px-2.5 rounded border border-rose-500/40 bg-rose-500/15 hover:bg-rose-500/25 text-rose-200 text-[11px] font-semibold cursor-pointer"
-                          >
-                            {t('admin.campaignHostile')}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              adminTriggerEnemyAttack(sec.id);
-                              flash(`Raid → ${getSectorName(lang, sec.id)}`);
-                            }}
-                            className="h-8 px-2.5 rounded border border-amber-500/50 bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 text-[11px] font-semibold cursor-pointer"
-                          >
-                            {t('admin.campaignTriggerAttack')}
-                          </button>
-                        </div>
+                {/* 4. Campaign Month & Unlock Sectors (1 field <= 8) */}
+                <AdminSection
+                  id="campaign-month"
+                  title={t('admin.campaignSection.month.title')}
+                  description={t('admin.campaignSection.month.desc')}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-3 min-w-0">
+                    <div className="space-y-1 min-w-0">
+                      <span className="text-[11px] text-slate-400 leading-snug block">
+                        {t('admin.fieldDesc.campaignMonth')}
+                      </span>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-xs font-semibold text-slate-300">
+                          {t('admin.campaignMonth')}
+                        </span>
+                        <input
+                          type="number"
+                          min={1}
+                          max={999}
+                          value={monthInput}
+                          onChange={(e) => setMonthInput(e.target.value)}
+                          className="w-20 h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            adminSetCampaignMonth(Number(monthInput) || 1);
+                            flash(`Month → ${monthInput}`);
+                          }}
+                          className="h-9 px-3 rounded bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs cursor-pointer"
+                        >
+                          {t('admin.campaignSetMonth')}
+                        </button>
                       </div>
-                    );
-                  })}
-                </div>
-              </div>
+                    </div>
 
-              <PirateAdminBlock flash={flash} />
-            </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        adminUnlockAllSectors();
+                        flash(t('admin.unlockAllSectors'));
+                      }}
+                      className="h-9 px-3.5 rounded border border-sky-500/50 bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 font-semibold text-xs cursor-pointer shrink-0"
+                    >
+                      {t('admin.unlockAllSectors')}
+                    </button>
+                  </div>
+                </AdminSection>
+
+                {/* 5. Base Control & Enemy Raids (1 field <= 8) */}
+                <AdminSection
+                  id="campaign-bases"
+                  title={t('admin.campaignSection.bases.title')}
+                  description={t('admin.campaignSection.bases.desc')}
+                >
+                  <div className="space-y-2 min-w-0">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="text-xs font-bold text-amber-300">
+                        {t('admin.campaignBasesTitle')}
+                      </div>
+                      <label className="inline-flex items-start gap-2 text-xs text-slate-200 cursor-pointer select-none min-w-0">
+                        <input
+                          type="checkbox"
+                          data-testid="admin-ignore-frontline"
+                          checked={Boolean(adminConfig.ignoreFrontline)}
+                          onChange={(e) => {
+                            adminUpdateConfig({
+                              ignoreFrontline: e.target.checked,
+                            });
+                            flash(t('admin.campaignIgnoreFrontline'));
+                          }}
+                          className="w-4 h-4 mt-0.5 accent-amber-400 shrink-0"
+                        />
+                        <span className="min-w-0">
+                          <span className="block">
+                            {t('admin.campaignIgnoreFrontline')}
+                          </span>
+                          <span className="text-[11px] text-slate-400 leading-snug block font-normal">
+                            {t('admin.fieldDesc.campaignIgnoreFrontline')}
+                          </span>
+                        </span>
+                      </label>
+                    </div>
+                    <div className="divide-y divide-slate-800/80">
+                      {SECTORS_CATALOG.map((sec) => {
+                        const bs = pilot.baseStates[sec.id];
+                        return (
+                          <div
+                            key={sec.id}
+                            className="py-2 flex flex-wrap items-center justify-between gap-2 text-xs"
+                          >
+                            <div className="min-w-0">
+                              <div className="font-semibold text-slate-100 truncate">
+                                {getSectorName(lang, sec.id)}
+                              </div>
+                              <div className="text-[11px] text-slate-400">
+                                {bs?.faction ?? 'hostile'} ·{' '}
+                                {bs?.status ?? 'operational'}
+                                {bs?.underAttack ? ' · UNDER ATTACK' : ''}
+                              </div>
+                            </div>
+                            <div className="flex flex-wrap gap-1">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  adminSetBaseFaction(sec.id, 'allied');
+                                  flash(`${getSectorName(lang, sec.id)} → Allied`);
+                                }}
+                                className="h-8 px-2.5 rounded border border-emerald-500/40 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 text-[11px] font-semibold cursor-pointer"
+                              >
+                                {t('admin.campaignCapture')}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  adminSetBaseFaction(sec.id, 'neutral');
+                                  flash(
+                                    `${getSectorName(lang, sec.id)} → Neutral`
+                                  );
+                                }}
+                                className="h-8 px-2.5 rounded border border-slate-600 bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-semibold cursor-pointer"
+                              >
+                                {t('admin.campaignNeutral')}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  adminSetBaseFaction(sec.id, 'hostile');
+                                  flash(
+                                    `${getSectorName(lang, sec.id)} → Hostile`
+                                  );
+                                }}
+                                className="h-8 px-2.5 rounded border border-rose-500/40 bg-rose-500/15 hover:bg-rose-500/25 text-rose-200 text-[11px] font-semibold cursor-pointer"
+                              >
+                                {t('admin.campaignHostile')}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  adminTriggerEnemyAttack(sec.id);
+                                  flash(`Raid → ${getSectorName(lang, sec.id)}`);
+                                }}
+                                className="h-8 px-2.5 rounded border border-amber-500/50 bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 text-[11px] font-semibold cursor-pointer"
+                              >
+                                {t('admin.campaignTriggerAttack')}
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </AdminSection>
+
+                {/* 6. Space Pirates (9 fields > 8) */}
+                <AdminSection
+                  id="campaign-pirates"
+                  title={t('admin.campaignSection.pirates.title')}
+                  description={t('admin.campaignSection.pirates.desc')}
+                >
+                  <PirateAdminBlock flash={flash} />
+                </AdminSection>
+              </div>
+            </AdminSectionsProvider>
           )}
 
           {/* 7. FORMATION TAB */}
           {tab === 'formation' && (
-            <div className="space-y-4">
-              <div className="p-4 rounded-lg border border-slate-800 bg-[#0D1422] space-y-3">
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                  {(
-                    [
-                      ['front', 'admin.formationFrontCap'],
-                      ['middle', 'admin.formationMiddleCap'],
-                      ['back', 'admin.formationBackCap'],
-                    ] as const
-                  ).map(([row, labelKey]) => (
-                    <label key={row} className="space-y-1 block">
-                      <span className="text-xs text-slate-300 block">
-                        {t(labelKey)} (0–8)
+            <AdminSectionsProvider>
+              <div className="space-y-3 min-w-0">
+                <AdminSectionsToolbar
+                  collapseLabel={t('admin.collapseAll')}
+                  expandLabel={t('admin.expandAll')}
+                />
+
+                {/* 1. Formation Row Capacities (4 fields <= 8, open by default) */}
+                <AdminSection
+                  id="formation-capacities"
+                  title={t('admin.formationSection.capacities.title')}
+                  description={t('admin.formationSection.capacities.desc')}
+                  defaultOpen
+                >
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 min-w-0">
+                    {(
+                      [
+                        ['front', 'admin.formationFrontCap'],
+                        ['middle', 'admin.formationMiddleCap'],
+                        ['back', 'admin.formationBackCap'],
+                      ] as const
+                    ).map(([row, labelKey]) => (
+                      <label key={row} className="space-y-1 block min-w-0">
+                        <span className="text-xs text-slate-300 font-medium block">
+                          {t(labelKey)} (0–8)
+                        </span>
+                        <input
+                          type="number"
+                          min={0}
+                          max={8}
+                          value={adminConfig.formation.rowCapacities[row]}
+                          onChange={(e) => {
+                            const nextCap = Math.max(
+                              0,
+                              Math.min(
+                                8,
+                                Math.floor(Number(e.target.value) || 0)
+                              )
+                            );
+                            const next = cloneFormationConfig(
+                              adminConfig.formation
+                            );
+                            next.rowCapacities[row] = nextCap;
+                            adminUpdateConfig({ formation: next });
+                          }}
+                          className="w-full h-9 px-2.5 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
+                        />
+                      </label>
+                    ))}
+
+                    <label className="space-y-1 block min-w-0">
+                      <span className="text-xs text-slate-300 font-medium block">
+                        {t('admin.formationMaxPerSide')} (1–8)
+                      </span>
+                      <span className="text-[11px] text-slate-400 leading-snug block">
+                        {t('admin.fieldDesc.formationMaxPerSide')}
                       </span>
                       <input
                         type="number"
-                        min={0}
+                        min={1}
                         max={8}
-                        value={adminConfig.formation.rowCapacities[row]}
+                        value={adminConfig.formation.maxUnitsPerSide}
                         onChange={(e) => {
-                          const nextCap = Math.max(
-                            0,
-                            Math.min(8, Math.floor(Number(e.target.value) || 0))
+                          const nextMax = Math.max(
+                            1,
+                            Math.min(
+                              8,
+                              Math.floor(Number(e.target.value) || 1)
+                            )
                           );
                           const next = cloneFormationConfig(
                             adminConfig.formation
                           );
-                          next.rowCapacities[row] = nextCap;
+                          next.maxUnitsPerSide = nextMax;
                           adminUpdateConfig({ formation: next });
                         }}
                         className="w-full h-9 px-2.5 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
                       />
                     </label>
-                  ))}
+                  </div>
+                </AdminSection>
 
-                  <label className="space-y-1 block">
-                    <span className="text-xs text-slate-300 block">
-                      {t('admin.formationMaxPerSide')} (1–8)
-                    </span>
-                    <input
-                      type="number"
-                      min={1}
-                      max={8}
-                      value={adminConfig.formation.maxUnitsPerSide}
-                      onChange={(e) => {
-                        const nextMax = Math.max(
-                          1,
-                          Math.min(8, Math.floor(Number(e.target.value) || 1))
+                {/* 2. Per-Row Stat Modifiers (9 fields > 8) */}
+                <AdminSection
+                  id="formation-modifiers"
+                  title={t('admin.formationSection.modifiers.title')}
+                  description={t('admin.formationSection.modifiers.desc')}
+                >
+                  <div className="space-y-2.5 min-w-0">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-amber-300">
+                        {t('admin.formationModifiersTitle')}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          adminUpdateConfig({
+                            formation: cloneFormationConfig(
+                              DEFAULT_FORMATION_CONFIG
+                            ),
+                          })
+                        }
+                        className="h-8 px-2.5 inline-flex items-center gap-1.5 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-semibold cursor-pointer"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        <span>{t('admin.formationResetDefaults')}</span>
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                      {FORMATION_ROWS.map((row: CombatRow) => {
+                        const mod = adminConfig.formation.rowModifiers[row];
+                        const rowLabel =
+                          row === 'front'
+                            ? t('formation.row.front')
+                            : row === 'middle'
+                            ? t('formation.row.middle')
+                            : t('formation.row.back');
+
+                        const updateMod = (
+                          field: 'defensePct' | 'damagePct' | 'rangedDamagePct',
+                          rawPct: number
+                        ) => {
+                          const clamped = Math.max(-80, Math.min(100, rawPct));
+                          const next = cloneFormationConfig(
+                            adminConfig.formation
+                          );
+                          next.rowModifiers[row][field] = clamped / 100;
+                          adminUpdateConfig({ formation: next });
+                        };
+
+                        return (
+                          <div
+                            key={row}
+                            className="p-3 rounded border border-slate-800 bg-[#080C14] space-y-2 min-w-0"
+                          >
+                            <div className="text-xs font-bold text-slate-200">
+                              {rowLabel}
+                            </div>
+                            <div className="grid grid-cols-3 gap-2">
+                              <label className="space-y-1 block">
+                                <span className="text-[11px] text-slate-400 block">
+                                  {t('admin.formationDefMod')}
+                                </span>
+                                <input
+                                  type="number"
+                                  min={-80}
+                                  max={100}
+                                  value={Math.round(mod.defensePct * 100)}
+                                  onChange={(e) =>
+                                    updateMod(
+                                      'defensePct',
+                                      Number(e.target.value) || 0
+                                    )
+                                  }
+                                  className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
+                                />
+                              </label>
+                              <label className="space-y-1 block">
+                                <span className="text-[11px] text-slate-400 block">
+                                  {t('admin.formationDmgMod')}
+                                </span>
+                                <input
+                                  type="number"
+                                  min={-80}
+                                  max={100}
+                                  value={Math.round(mod.damagePct * 100)}
+                                  onChange={(e) =>
+                                    updateMod(
+                                      'damagePct',
+                                      Number(e.target.value) || 0
+                                    )
+                                  }
+                                  className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
+                                />
+                              </label>
+                              <label className="space-y-1 block">
+                                <span className="text-[11px] text-slate-400 block">
+                                  {t('admin.formationRangedDmgMod')}
+                                </span>
+                                <input
+                                  type="number"
+                                  min={-80}
+                                  max={100}
+                                  value={Math.round(mod.rangedDamagePct * 100)}
+                                  onChange={(e) =>
+                                    updateMod(
+                                      'rangedDamagePct',
+                                      Number(e.target.value) || 0
+                                    )
+                                  }
+                                  className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
+                                />
+                              </label>
+                            </div>
+                          </div>
                         );
-                        const next = cloneFormationConfig(adminConfig.formation);
-                        next.maxUnitsPerSide = nextMax;
-                        adminUpdateConfig({ formation: next });
-                      }}
-                      className="w-full h-9 px-2.5 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
-                    />
-                  </label>
-                </div>
-
-                {/* Per-Row Stat Modifiers */}
-                <div className="pt-3 border-t border-slate-800 space-y-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-amber-300">
-                      {t('admin.formationModifiersTitle')}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        adminUpdateConfig({
-                          formation: cloneFormationConfig(
-                            DEFAULT_FORMATION_CONFIG
-                          ),
-                        })
-                      }
-                      className="h-8 px-2.5 inline-flex items-center gap-1.5 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-semibold cursor-pointer"
-                    >
-                      <RotateCcw className="w-3.5 h-3.5" />
-                      <span>{t('admin.formationResetDefaults')}</span>
-                    </button>
+                      })}
+                    </div>
                   </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                    {FORMATION_ROWS.map((row: CombatRow) => {
-                      const mod = adminConfig.formation.rowModifiers[row];
-                      const rowLabel =
-                        row === 'front'
-                          ? t('formation.row.front')
-                          : row === 'middle'
-                          ? t('formation.row.middle')
-                          : t('formation.row.back');
-
-                      const updateMod = (
-                        field: 'defensePct' | 'damagePct' | 'rangedDamagePct',
-                        rawPct: number
-                      ) => {
-                        const clamped = Math.max(-80, Math.min(100, rawPct));
-                        const next = cloneFormationConfig(adminConfig.formation);
-                        next.rowModifiers[row][field] = clamped / 100;
-                        adminUpdateConfig({ formation: next });
-                      };
-
-                      return (
-                        <div
-                          key={row}
-                          className="p-3 rounded border border-slate-800 bg-[#080C14] space-y-2"
-                        >
-                          <div className="text-xs font-bold text-slate-200">
-                            {rowLabel}
-                          </div>
-                          <div className="grid grid-cols-3 gap-2">
-                            <label className="space-y-1 block">
-                              <span className="text-[11px] text-slate-400 block">
-                                {t('admin.formationDefMod')}
-                              </span>
-                              <input
-                                type="number"
-                                min={-80}
-                                max={100}
-                                value={Math.round(mod.defensePct * 100)}
-                                onChange={(e) =>
-                                  updateMod(
-                                    'defensePct',
-                                    Number(e.target.value) || 0
-                                  )
-                                }
-                                className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
-                              />
-                            </label>
-                            <label className="space-y-1 block">
-                              <span className="text-[11px] text-slate-400 block">
-                                {t('admin.formationDmgMod')}
-                              </span>
-                              <input
-                                type="number"
-                                min={-80}
-                                max={100}
-                                value={Math.round(mod.damagePct * 100)}
-                                onChange={(e) =>
-                                  updateMod(
-                                    'damagePct',
-                                    Number(e.target.value) || 0
-                                  )
-                                }
-                                className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
-                              />
-                            </label>
-                            <label className="space-y-1 block">
-                              <span className="text-[11px] text-slate-400 block">
-                                {t('admin.formationRangedDmgMod')}
-                              </span>
-                              <input
-                                type="number"
-                                min={-80}
-                                max={100}
-                                value={Math.round(mod.rangedDamagePct * 100)}
-                                onChange={(e) =>
-                                  updateMod(
-                                    'rangedDamagePct',
-                                    Number(e.target.value) || 0
-                                  )
-                                }
-                                className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
-                              />
-                            </label>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
+                </AdminSection>
               </div>
-            </div>
+            </AdminSectionsProvider>
           )}
 
           {/* 8. SYSTEM TAB */}
           {tab === 'system' && (
-            <div className="space-y-4">
-              {/* Debug Toggle: Show Raw i18n Keys */}
-              <label className="p-3.5 rounded-lg border border-slate-800 bg-[#0D1422] flex items-center justify-between gap-2 cursor-pointer">
-                <span className="text-xs font-semibold text-slate-200 flex items-center gap-2">
-                  <Shield className="w-4 h-4 text-sky-400" />
-                  <span>{t('admin.systemRawI18n')}</span>
-                </span>
-                <input
-                  type="checkbox"
-                  checked={adminConfig.showRawI18nKeys}
-                  onChange={(e) =>
-                    adminUpdateConfig({ showRawI18nKeys: e.target.checked })
-                  }
-                  className="w-4 h-4 accent-amber-400"
+            <AdminSectionsProvider>
+              <div className="space-y-3 min-w-0">
+                <AdminSectionsToolbar
+                  collapseLabel={t('admin.collapseAll')}
+                  expandLabel={t('admin.expandAll')}
                 />
-              </label>
 
-              {/* Export / Import Save JSON */}
-              <div className="p-3.5 rounded-lg border border-slate-800 bg-[#0D1422] space-y-2.5">
-                <div className="text-xs font-bold text-amber-300">
-                  {t('admin.systemExportTitle')}
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    onClick={handleCopyExport}
-                    className="h-9 px-3 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <Copy className="w-3.5 h-3.5 text-sky-400" />
-                    <span>{t('admin.systemExportCopy')}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleDownloadExport}
-                    className="h-9 px-3 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <Download className="w-3.5 h-3.5 text-emerald-400" />
-                    <span>{t('admin.systemExportDownload')}</span>
-                  </button>
-                </div>
-
-                <textarea
-                  rows={3}
-                  value={importJson}
-                  onChange={(e) => setImportJson(e.target.value)}
-                  placeholder={t('admin.systemImportPlaceholder')}
-                  className="w-full p-2.5 rounded border border-slate-700 bg-[#070B12] text-xs font-mono text-slate-200"
-                />
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <button
-                    type="button"
-                    disabled={!importJson.trim()}
-                    onClick={handleImportSave}
-                    className="h-9 px-4 rounded bg-sky-500 hover:bg-sky-400 disabled:opacity-40 text-slate-950 font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer disabled:cursor-not-allowed"
-                  >
-                    <Upload className="w-3.5 h-3.5" />
-                    <span>{t('admin.systemImportBtn')}</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (!confirmReset) {
-                        setConfirmReset(true);
-                        return;
-                      }
-                      resetCampaign();
-                      setConfirmReset(false);
-                      setAdminPanelOpen(false);
-                    }}
-                    className="h-9 px-4 rounded bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <AlertTriangle className="w-3.5 h-3.5" />
-                    <span>
-                      {confirmReset
-                        ? t('admin.systemResetConfirm')
-                        : t('admin.systemResetSave')}
+                {/* 1. Debug Toggle: Show Raw i18n Keys (1 field <= 8, open by default) */}
+                <AdminSection
+                  id="system-i18n"
+                  title={t('admin.systemSection.i18n.title')}
+                  description={t('admin.systemSection.i18n.desc')}
+                  defaultOpen
+                >
+                  <label className="flex items-start justify-between gap-2 cursor-pointer min-w-0">
+                    <span className="flex items-start gap-2 min-w-0 flex-1">
+                      <Shield className="w-4 h-4 text-sky-400 mt-0.5 shrink-0" />
+                      <span className="min-w-0">
+                        <span className="text-xs font-semibold text-slate-200 block">
+                          {t('admin.systemRawI18n')}
+                        </span>
+                        <span className="text-[11px] text-slate-400 leading-snug block mt-0.5">
+                          {t('admin.fieldDesc.systemRawI18n')}
+                        </span>
+                      </span>
                     </span>
-                  </button>
-                </div>
-              </div>
+                    <input
+                      type="checkbox"
+                      checked={adminConfig.showRawI18nKeys}
+                      onChange={(e) =>
+                        adminUpdateConfig({ showRawI18nKeys: e.target.checked })
+                      }
+                      className="w-4 h-4 mt-0.5 accent-amber-400 shrink-0"
+                    />
+                  </label>
+                </AdminSection>
 
-              {/* Error Log Viewer */}
-              <div className="p-3.5 rounded-lg border border-slate-800 bg-[#0D1422] space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold text-rose-300">
-                    {t('admin.systemErrorLog', { count: errorLogs.length })}
-                  </span>
-                  {errorLogs.length > 0 && (
+                {/* 2. Export / Import Save JSON (1 input <= 8) */}
+                <AdminSection
+                  id="system-save"
+                  title={t('admin.systemSection.save.title')}
+                  description={t('admin.systemSection.save.desc')}
+                >
+                  <div className="space-y-2.5 min-w-0">
+                    <div className="text-xs font-bold text-amber-300">
+                      {t('admin.systemExportTitle')}
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={handleCopyExport}
+                        className="h-9 px-3 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Copy className="w-3.5 h-3.5 text-sky-400" />
+                        <span>{t('admin.systemExportCopy')}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleDownloadExport}
+                        className="h-9 px-3 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Download className="w-3.5 h-3.5 text-emerald-400" />
+                        <span>{t('admin.systemExportDownload')}</span>
+                      </button>
+                    </div>
+
+                    <textarea
+                      rows={3}
+                      value={importJson}
+                      onChange={(e) => setImportJson(e.target.value)}
+                      placeholder={t('admin.systemImportPlaceholder')}
+                      className="w-full p-2.5 rounded border border-slate-700 bg-[#070B12] text-xs font-mono text-slate-200"
+                    />
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        disabled={!importJson.trim()}
+                        onClick={handleImportSave}
+                        className="h-9 px-4 rounded bg-sky-500 hover:bg-sky-400 disabled:opacity-40 text-slate-950 font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer disabled:cursor-not-allowed"
+                      >
+                        <Upload className="w-3.5 h-3.5" />
+                        <span>{t('admin.systemImportBtn')}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!confirmReset) {
+                            setConfirmReset(true);
+                            return;
+                          }
+                          resetCampaign();
+                          setConfirmReset(false);
+                          setAdminPanelOpen(false);
+                        }}
+                        className="h-9 px-4 rounded bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <AlertTriangle className="w-3.5 h-3.5" />
+                        <span>
+                          {confirmReset
+                            ? t('admin.systemResetConfirm')
+                            : t('admin.systemResetSave')}
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+                </AdminSection>
+
+                {/* 3. Error Log Viewer */}
+                <AdminSection
+                  id="system-errors"
+                  title={t('admin.systemSection.errors.title')}
+                  description={t('admin.systemSection.errors.desc')}
+                >
+                  <div className="space-y-2 min-w-0">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-rose-300">
+                        {t('admin.systemErrorLog', { count: errorLogs.length })}
+                      </span>
+                      {errorLogs.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => clearErrorLogs()}
+                          className="text-[11px] text-slate-400 hover:text-slate-200 cursor-pointer"
+                        >
+                          {t('admin.systemClearErrors')}
+                        </button>
+                      )}
+                    </div>
+                    {errorLogs.length === 0 ? (
+                      <div className="text-xs text-slate-500">
+                        {t('admin.systemNoErrors')}
+                      </div>
+                    ) : (
+                      <div className="max-h-40 overflow-y-auto space-y-1.5">
+                        {errorLogs.map((entry) => (
+                          <div
+                            key={entry.id}
+                            className="p-2 rounded border border-rose-500/30 bg-[#070B12] text-[11px] font-mono text-rose-200"
+                          >
+                            <div className="text-[10px] text-slate-400">
+                              [{new Date(entry.timestamp).toLocaleTimeString()}]{' '}
+                              {entry.source}
+                            </div>
+                            <div className="break-words">{entry.message}</div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </AdminSection>
+
+                {/* 4. Live State Inspector */}
+                <AdminSection
+                  id="system-inspector"
+                  title={t('admin.systemSection.inspector.title')}
+                  description={t('admin.systemSection.inspector.desc')}
+                >
+                  <div className="space-y-2 min-w-0">
                     <button
                       type="button"
-                      onClick={() => clearErrorLogs()}
-                      className="text-[11px] text-slate-400 hover:text-slate-200 cursor-pointer"
+                      onClick={() => setShowInspector((v) => !v)}
+                      className="text-xs font-bold text-sky-300 hover:text-sky-200 cursor-pointer"
                     >
-                      {t('admin.systemClearErrors')}
+                      {t('admin.systemInspector')} {showInspector ? '▾' : '▸'}
                     </button>
-                  )}
-                </div>
-                {errorLogs.length === 0 ? (
-                  <div className="text-xs text-slate-500">
-                    {t('admin.systemNoErrors')}
-                  </div>
-                ) : (
-                  <div className="max-h-40 overflow-y-auto space-y-1.5">
-                    {errorLogs.map((entry) => (
-                      <div
-                        key={entry.id}
-                        className="p-2 rounded border border-rose-500/30 bg-[#070B12] text-[11px] font-mono text-rose-200"
-                      >
-                        <div className="text-[10px] text-slate-400">
-                          [{new Date(entry.timestamp).toLocaleTimeString()}]{' '}
-                          {entry.source}
-                        </div>
-                        <div className="break-words">{entry.message}</div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {/* Live State Inspector */}
-              <div className="p-3.5 rounded-lg border border-slate-800 bg-[#0D1422] space-y-2">
-                <button
-                  type="button"
-                  onClick={() => setShowInspector((v) => !v)}
-                  className="text-xs font-bold text-sky-300 hover:text-sky-200 cursor-pointer"
-                >
-                  {t('admin.systemInspector')} {showInspector ? '▾' : '▸'}
-                </button>
-                {showInspector && (
-                  <pre className="max-h-60 overflow-auto rounded border border-slate-800 bg-[#070B12] p-2.5 text-[11px] font-mono text-slate-300">
-                    {JSON.stringify(
-                      {
-                        pilotName: pilot.name,
-                        activeGearId: pilot.activeGearId,
-                        credits: pilot.credits,
-                        warPoints: pilot.warPoints,
-                        inventoryCount: pilot.inventory.length,
-                        consumablesCount: (pilot.consumables ?? []).length,
-                        shopStockTotal: shopStock.length,
-                        shopStockAvailable: shopStock.filter((i) => !i.soldOut)
-                          .length,
-                        wpOffersAvailable: wpMarketOffers.filter(
-                          (o) => !o.soldOut
-                        ).length,
-                        campaignMonth: pilot.campaignMonth,
-                        inBattle: Boolean(battle),
-                        battleRound: battle?.round ?? null,
-                        adminConfig,
-                      },
-                      null,
-                      2
+                    {showInspector && (
+                      <pre className="max-h-60 overflow-auto rounded border border-slate-800 bg-[#070B12] p-2.5 text-[11px] font-mono text-slate-300">
+                        {JSON.stringify(
+                          {
+                            pilotName: pilot.name,
+                            activeGearId: pilot.activeGearId,
+                            credits: pilot.credits,
+                            warPoints: pilot.warPoints,
+                            inventoryCount: pilot.inventory.length,
+                            consumablesCount: (pilot.consumables ?? []).length,
+                            shopStockTotal: shopStock.length,
+                            shopStockAvailable: shopStock.filter(
+                              (i) => !i.soldOut
+                            ).length,
+                            wpOffersAvailable: wpMarketOffers.filter(
+                              (o) => !o.soldOut
+                            ).length,
+                            campaignMonth: pilot.campaignMonth,
+                            inBattle: Boolean(battle),
+                            battleRound: battle?.round ?? null,
+                            adminConfig,
+                          },
+                          null,
+                          2
+                        )}
+                      </pre>
                     )}
-                  </pre>
-                )}
+                  </div>
+                </AdminSection>
               </div>
-            </div>
+            </AdminSectionsProvider>
           )}
         </div>
       </div>

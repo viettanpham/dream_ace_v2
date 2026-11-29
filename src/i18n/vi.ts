@@ -3244,4 +3244,109 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.priceTable.other.crates': 'Rương vật tư',
   'admin.priceTable.other.expCreditCards': 'Thẻ EXP/Credit',
   'admin.priceTable.other.medals': 'Huân chương',
+
+  // Admin CP — ADM-UI2 sections & field descriptions
+  'admin.pilotSection.levelExp.title': 'Cấp độ & EXP',
+  'admin.pilotSection.levelExp.desc':
+    'Đặt cấp trực tiếp, đổi trần cấp tối đa và cộng thêm EXP cho Gear mục tiêu',
+  'admin.pilotSection.statsGears.title': 'Điểm tiềm năng & Mở khóa Gear',
+  'admin.pilotSection.statsGears.desc':
+    'Đặt hoặc cộng điểm chỉ số, hoàn điểm đã cộng và mở khóa toàn bộ 4 Gear',
+  'admin.pilotSection.currency.title': 'Tiền tệ (Credit & WP)',
+  'admin.pilotSection.currency.desc':
+    'Đặt hoặc cộng trực tiếp số dư Credit và War Points cho phi công',
+
+  'admin.itemsSection.generator.title': 'Tạo vật phẩm thử',
+  'admin.itemsSection.generator.desc':
+    'Sinh trang bị theo ô, bậc, độ hiếm, cấp yêu cầu hoặc lấp đầy túi đồ để kiểm thử',
+  'admin.itemsSection.delete.title': 'Xóa toàn bộ kho đồ',
+  'admin.itemsSection.delete.desc':
+    'Xóa nhanh vật phẩm chưa trang bị theo bộ lọc hoặc dọn sạch toàn bộ túi',
+
+  'admin.starterSection.general.title': 'Bật/tắt & khôi phục Bộ Starter',
+  'admin.starterSection.general.desc':
+    'Bật tắt cơ chế cấp đồ khởi đầu theo ô cố định và đặt lại cấu hình mặc định',
+  'admin.starterSection.boost.title': 'Hỗ trợ tân thủ (% chỉ số)',
+  'admin.starterSection.boost.desc':
+    'Tăng thêm phần trăm chất lượng roll cho đồ Starter và chọn phạm vi áp dụng',
+  'admin.starterSection.slots.title': 'Cấu hình 6 ô trang bị Starter',
+  'admin.starterSection.slots.desc':
+    'Chọn mẫu vật phẩm, cấp độ và chất lượng cố định cho từng ô trang bị khởi đầu',
+
+  'admin.shopSection.stock.title': 'Kho hàng, giá & tỉ lệ hiếm',
+  'admin.shopSection.stock.desc':
+    'Chỉnh số món bày bán mỗi đợt, hệ số giá Credit, trọng số độ hiếm và làm mới kho',
+  'admin.shopSection.forceAdd.title': 'Thêm món chỉ định vào shop',
+  'admin.shopSection.forceAdd.desc':
+    'Đưa ngay một trang bị tùy chọn vào danh sách bày bán của cửa hàng Credit',
+  'admin.shopSection.moduleDrop.title': 'Tỉ lệ rớt & trọng số Module',
+  'admin.shopSection.moduleDrop.desc':
+    'Điều chỉnh xác suất rơi linh kiện nâng cấp, số ô shop và trọng số từng loại chỉ số',
+
+  'admin.skillsSection.actions.title': 'Thao tác kỹ năng & thẻ mở khóa',
+  'admin.skillsSection.actions.desc':
+    'Mở khóa toàn bộ kỹ năng cho Gear đang chọn, cấp hết thẻ mở khóa và đặt lại hồi chiêu',
+
+  'admin.campaignSection.month.title': 'Tháng chiến dịch & Mở bản đồ',
+  'admin.campaignSection.month.desc':
+    'Chỉnh nhanh tháng chiến dịch hiện tại và mở khóa toàn bộ khu vực trên bản đồ',
+  'admin.campaignSection.bases.title': 'Kiểm soát căn cứ & Đột kích',
+  'admin.campaignSection.bases.desc':
+    'Đổi phe chiếm giữ từng căn cứ, kích hoạt địch đột kích hoặc bỏ qua luật tiền tuyến',
+  'admin.campaignSection.pirates.title': 'Hải tặc không gian',
+  'admin.campaignSection.pirates.desc':
+    'Điều chỉnh tỉ lệ xuất hiện, thời hạn, phần thưởng và tạo nhanh sự kiện hải tặc',
+
+  'admin.formationSection.capacities.title': 'Sức chứa 3 hàng đội hình',
+  'admin.formationSection.capacities.desc':
+    'Giới hạn số tàu tối đa ở hàng Tiền, Trung, Hậu và tổng số tàu mỗi phe trong trận',
+  'admin.formationSection.modifiers.title': 'Hệ số chỉ số theo hàng',
+  'admin.formationSection.modifiers.desc':
+    'Cộng hoặc trừ phần trăm Phòng thủ, Sát thương và Sát thương tầm xa ở mỗi hàng',
+
+  'admin.systemSection.i18n.title': 'Gỡ lỗi i18n',
+  'admin.systemSection.i18n.desc':
+    'Hiển thị mã khóa dịch thô trên toàn bộ giao diện để kiểm tra chuỗi ngôn ngữ',
+  'admin.systemSection.save.title': 'Sao lưu, Nhập & Xóa dữ liệu lưu',
+  'admin.systemSection.save.desc':
+    'Sao chép hoặc tải file JSON save hiện tại, nhập lại bản lưu hoặc đặt lại từ đầu',
+  'admin.systemSection.errors.title': 'Nhật ký lỗi',
+  'admin.systemSection.errors.desc':
+    'Theo dõi các lỗi phát sinh trong phiên chạy và xóa nhật ký khi cần',
+  'admin.systemSection.inspector.title': 'Kiểm tra trạng thái (Live State)',
+  'admin.systemSection.inspector.desc':
+    'Xem nhanh ảnh chụp JSON của phi công, cửa hàng, trận đánh và adminConfig hiện tại',
+
+  'admin.fieldDesc.setLevel':
+    'Đặt ngay cấp hiện tại cho Gear mục tiêu trong khoảng giới hạn cho phép',
+  'admin.fieldDesc.addExp':
+    'Cộng thêm lượng EXP nhập vào để tăng cấp và kiểm thử tiến độ Gear',
+  'admin.fieldDesc.statPoints':
+    'Gán trực tiếp, cộng thêm hoặc hoàn lại toàn bộ điểm tiềm năng của Gear',
+  'admin.fieldDesc.credits':
+    'Gán hoặc cộng thêm Credit dùng mua trang bị, nâng cấp và sửa chữa',
+  'admin.fieldDesc.warPoints':
+    'Gán hoặc cộng thêm War Points dùng trong Chợ WP và mua thẻ, vật tư',
+  'admin.fieldDesc.itemsReqLevel':
+    'Để trống để tự động gán theo cấp Gear; nhập số để ép cấp yêu cầu',
+  'admin.fieldDesc.itemsRollQuality':
+    'Độ chuẩn chỉ số (1–100%); để trống để quay ngẫu nhiên theo độ hiếm',
+  'admin.fieldDesc.itemsCleanupFilter':
+    'Xóa đồ chưa mặc có độ hiếm và bậc từ mức chọn trở xuống, hoặc xóa toàn bộ',
+  'admin.fieldDesc.starterEnabled':
+    'Tắt mục này sẽ ngừng tự cấp trang bị Starter khi mở Gear mới hoặc lấp ô trống',
+  'admin.fieldDesc.starterBoostScope':
+    'Chỉ cộng thêm cho Gear mở khóa mới hoặc cho phép lấp nhanh các ô đang trống',
+  'admin.fieldDesc.shopPriceMultiplier':
+    'Nhân trực tiếp vào giá Credit của toàn bộ trang bị bày bán trong cửa hàng',
+  'admin.fieldDesc.shopRarityWeights':
+    'Trọng số càng cao thì độ hiếm đó xuất hiện càng nhiều (tỉ lệ tương đối)',
+  'admin.fieldDesc.campaignMonth':
+    'Nhảy tháng chiến dịch để kiểm thử lương tháng, hải tặc và hồi phục căn cứ',
+  'admin.fieldDesc.campaignIgnoreFrontline':
+    'Cho phép đánh vào mọi căn cứ bất kể đường nối tiền tuyến để kiểm thử nhanh',
+  'admin.fieldDesc.formationMaxPerSide':
+    'Tổng số tàu tối đa mỗi phe có thể triển khai trên cả 3 hàng trong trận',
+  'admin.fieldDesc.systemRawI18n':
+    'Bật để hiển thị tên khóa i18n gốc thay cho văn bản đã dịch trên giao diện',
 };

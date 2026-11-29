@@ -3242,6 +3242,111 @@ export const EN_TRANSLATIONS = {
   'admin.priceTable.other.crates': 'Supply Crates',
   'admin.priceTable.other.expCreditCards': 'EXP / Credit Cards',
   'admin.priceTable.other.medals': 'Medals',
+
+  // Admin CP — ADM-UI2 sections & field descriptions
+  'admin.pilotSection.levelExp.title': 'Level & EXP',
+  'admin.pilotSection.levelExp.desc':
+    'Set Gear level directly, change max level cap, and grant EXP to the target Gear',
+  'admin.pilotSection.statsGears.title': 'Stat Points & Unlock Gears',
+  'admin.pilotSection.statsGears.desc':
+    'Set or add stat points, reset point allocation, and unlock all 4 Gears',
+  'admin.pilotSection.currency.title': 'Currencies (Credit & WP)',
+  'admin.pilotSection.currency.desc':
+    'Set or add pilot Credits and War Points balances directly',
+
+  'admin.itemsSection.generator.title': 'Test Item Generator',
+  'admin.itemsSection.generator.desc':
+    'Spawn gear by slot, tier, rarity, required level, or bulk-fill inventory for testing',
+  'admin.itemsSection.delete.title': 'Inventory Cleanup',
+  'admin.itemsSection.delete.desc':
+    'Remove unequipped items matching a filter or clear the entire inventory bag',
+
+  'admin.starterSection.general.title': 'Starter Set Toggle & Reset',
+  'admin.starterSection.general.desc':
+    'Enable or disable automatic starter equipment grants and restore default settings',
+  'admin.starterSection.boost.title': 'Rookie Boost (% Stats)',
+  'admin.starterSection.boost.desc':
+    'Boost roll quality percentage for starter gear and choose where it applies',
+  'admin.starterSection.slots.title': '6 Fixed Starter Slots',
+  'admin.starterSection.slots.desc':
+    'Configure template, level, and fixed roll quality for each starting equipment slot',
+
+  'admin.shopSection.stock.title': 'Stock, Price & Rarity Weights',
+  'admin.shopSection.stock.desc':
+    'Adjust shop stock counts, Credit price multiplier, rarity roll weights, and restock',
+  'admin.shopSection.forceAdd.title': 'Force-Add Item to Shop',
+  'admin.shopSection.forceAdd.desc':
+    'Insert a custom equipment piece directly into the current Credit shop lineup',
+  'admin.shopSection.moduleDrop.title': 'Module Drop & Effect Weights',
+  'admin.shopSection.moduleDrop.desc':
+    'Tune upgrade module drop rate, shop offer count, and stat/trait roll weights',
+
+  'admin.skillsSection.actions.title': 'Skill & Opening Card Actions',
+  'admin.skillsSection.actions.desc':
+    'Unlock all skills for the selected Gear, grant opening cards, and reset battle cooldowns',
+
+  'admin.campaignSection.month.title': 'Campaign Month & Unlock Sectors',
+  'admin.campaignSection.month.desc':
+    'Jump to any campaign month and unlock all sectors on the campaign map',
+  'admin.campaignSection.bases.title': 'Base Control & Enemy Raids',
+  'admin.campaignSection.bases.desc':
+    'Switch base factions, trigger enemy raids, or bypass frontline rules for testing',
+  'admin.campaignSection.pirates.title': 'Space Pirates',
+  'admin.campaignSection.pirates.desc':
+    'Configure pirate spawn rate, duration, reward multiplier, and spawn test incidents',
+
+  'admin.formationSection.capacities.title': 'Formation Row Capacities',
+  'admin.formationSection.capacities.desc':
+    'Limit max units in Front, Middle, Back rows and total units allowed per side',
+  'admin.formationSection.modifiers.title': 'Per-Row Stat Modifiers',
+  'admin.formationSection.modifiers.desc':
+    'Apply bonus or penalty percentages to Defense, Damage, and Ranged Damage per row',
+
+  'admin.systemSection.i18n.title': 'i18n Debug',
+  'admin.systemSection.i18n.desc':
+    'Display raw translation keys across the UI to inspect missing or mismatched strings',
+  'admin.systemSection.save.title': 'Save Backup, Import & Reset',
+  'admin.systemSection.save.desc':
+    'Copy or download current save JSON, import a save file, or wipe progress back to start',
+  'admin.systemSection.errors.title': 'Error Log',
+  'admin.systemSection.errors.desc':
+    'Inspect runtime errors captured during this session and clear the log',
+  'admin.systemSection.inspector.title': 'Live State Inspector',
+  'admin.systemSection.inspector.desc':
+    'View a live JSON snapshot of pilot state, shops, active battle, and adminConfig',
+
+  'admin.fieldDesc.setLevel':
+    'Immediately set the target Gear level within the allowed level cap',
+  'admin.fieldDesc.addExp':
+    'Grant raw EXP to the target Gear to test leveling and progression',
+  'admin.fieldDesc.statPoints':
+    'Set, add, or refund all allocated stat points on the target Gear',
+  'admin.fieldDesc.credits':
+    'Set or add Credits used for gear purchases, upgrades, and repairs',
+  'admin.fieldDesc.warPoints':
+    'Set or add War Points used in the WP market for cards and supplies',
+  'admin.fieldDesc.itemsReqLevel':
+    'Leave blank to auto-scale by Gear level, or enter a fixed required level',
+  'admin.fieldDesc.itemsRollQuality':
+    'Stat roll quality (1–100%); leave blank for a random rarity roll',
+  'admin.fieldDesc.itemsCleanupFilter':
+    'Delete unequipped items up to the chosen rarity and tier, or wipe all unequipped',
+  'admin.fieldDesc.starterEnabled':
+    'Disable to stop granting Starter equipment on new Gears or empty-slot fills',
+  'admin.fieldDesc.starterBoostScope':
+    'Apply only to newly unlocked Gears or allow filling existing empty slots',
+  'admin.fieldDesc.shopPriceMultiplier':
+    'Multiplies Credit prices across all equipment offers in the shop',
+  'admin.fieldDesc.shopRarityWeights':
+    'Relative roll weights controlling how often each rarity appears in shop stock',
+  'admin.fieldDesc.campaignMonth':
+    'Jump the campaign month clock to test salaries, pirates, and base recovery',
+  'admin.fieldDesc.campaignIgnoreFrontline':
+    'Allow attacking any sector directly regardless of frontline connections',
+  'admin.fieldDesc.formationMaxPerSide':
+    'Maximum total units each side can deploy across all 3 rows combined',
+  'admin.fieldDesc.systemRawI18n':
+    'Show raw translation keys instead of localized labels throughout the app',
 } as const;
 
 export type TranslationKey = keyof typeof EN_TRANSLATIONS;

@@ -282,13 +282,8 @@ describe('TASK MAP-C2a — Admin map pack (store, world reset, export/import UI)
     const body = container.querySelector<HTMLElement>(
       '[data-testid="admin-section-body-campaign-map-pack"]'
     )!;
-    expect(toggle.getAttribute('aria-expanded')).toBe('false');
-    expect(body.hasAttribute('hidden')).toBe(true);
-
-    act(() => {
-      toggle.click();
-    });
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(body.hasAttribute('hidden')).toBe(false);
     expect(
       container.querySelector('[data-testid="map-pack-counts"]')?.textContent
     ).toBe('6 căn cứ · 8 tuyến');
@@ -392,13 +387,6 @@ describe('TASK MAP-C2a — Admin map pack (store, world reset, export/import UI)
     )!;
     act(() => {
       tabBtn.click();
-    });
-    act(() => {
-      container!
-        .querySelector<HTMLButtonElement>(
-          '[data-testid="admin-section-toggle-campaign-map-pack"]'
-        )!
-        .click();
     });
 
     act(() => {
