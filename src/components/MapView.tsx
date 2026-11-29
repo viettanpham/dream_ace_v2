@@ -38,8 +38,8 @@ import {
 } from '../data/maps';
 import { ENEMY_ARCHETYPE_DEFS } from '../data/pilots';
 import {
-  ARCHETYPE_ROSTER_BY_SIZE,
   calculateSingleEnemyReward,
+  getEnemyArchetypeRoster,
 } from '../engine/combat';
 import { clampEnemyLevel, getEnemyLevelBand } from '../engine/enemyLevel';
 import { levelConClass } from '../utils/levelCon';
@@ -1544,7 +1544,10 @@ export function MapView() {
                 const maxDiff = optMaxLv - activeGear.level;
                 const rangeColorClass = levelConClass(maxDiff);
 
-                const roster = ARCHETYPE_ROSTER_BY_SIZE[selectedSector.squadSize];
+                const roster = getEnemyArchetypeRoster(
+                  optionSize,
+                  selectedSector.id
+                );
                 const classCounts = new Map<MechClassId, number>();
                 if (roster && roster.length > 0) {
                   for (let i = 0; i < optionSize; i++) {

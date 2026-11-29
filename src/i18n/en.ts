@@ -3542,6 +3542,43 @@ export const EN_TRANSLATIONS = {
   'admin.skillEditor.err.passive': 'Passive stat #{idx}: {code}',
   'admin.skillEditor.savedFlash': 'Saved mod {id}',
   'admin.skillEditor.deletedFlash': 'Deleted mod {id}',
+
+  // F2b-1 — Battle size up to 50 per side & reward soft cap
+  'summary.battleScale': 'Scale {allies} vs {enemies}',
+  'admin.battleSize.ceilingLabel': 'Max Units Per Side Ceiling (1–50)',
+  'admin.battleSize.ceilingDesc':
+    'Hard ceiling for ships per side in any battle (default 50)',
+  'admin.battleSize.overrideDesc':
+    'Force fleet size per side (1–{max}); empty = follow sector rules',
+  'admin.battleSize.overrideDefault': 'Sector default',
+  'admin.battleSize.rewardSoftCapLabel': 'Reward Soft Cap (enemy units)',
+  'admin.battleSize.rewardSoftCapDesc':
+    'Enemy ships beyond this count grant 50% EXP/Credits/WP (default 16)',
+  'admin.battleSize.sectorEditorTitle': 'Per-Sector Size Rules',
+  'admin.battleSize.sectorLabel': 'Sector',
+  'admin.battleSize.modeLabel': 'Size Mode',
+  'admin.battleSize.mode.default': 'Sector default ({size}v{size})',
+  'admin.battleSize.mode.fixed': 'Fixed (N vs N)',
+  'admin.battleSize.mode.weights': 'Weighted (multi-size)',
+  'admin.battleSize.mode.wide': 'Wide Range (Allies vs Enemies)',
+  'admin.battleSize.fixedSize': 'Units per side',
+  'admin.battleSize.weightsSizeCol': 'Size',
+  'admin.battleSize.weightsWeightCol': 'Weight',
+  'admin.battleSize.addWeightRow': '+ Add size',
+  'admin.battleSize.removeRow': 'Remove',
+  'admin.battleSize.alliesMin': 'Allies min',
+  'admin.battleSize.alliesMax': 'Allies max',
+  'admin.battleSize.enemiesMin': 'Enemies min',
+  'admin.battleSize.enemiesMax': 'Enemies max',
+  'admin.battleSize.applySector': 'Apply sector',
+  'admin.battleSize.resetSector': 'Reset sector',
+  'admin.battleSize.resetAll': 'Reset all sectors',
+  'admin.battleSize.overrideCount': '{count} sector(s) customized',
+  'admin.battleSize.err.minGtMax': 'Minimum must be <= maximum (min <= max)',
+  'admin.battleSize.err.exceedsCeiling': 'Value must be <= ceiling ({max})',
+  'admin.battleSize.err.invalidSize': 'Size must be an integer between 1 and {max}',
+  'admin.battleSize.err.emptyWeights': 'Provide at least 1 weight row > 0',
+  'admin.battleSize.savedFlash': 'Saved sector size rule',
 } as const;
 
 export type TranslationKey = keyof typeof EN_TRANSLATIONS;

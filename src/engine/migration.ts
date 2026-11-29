@@ -52,6 +52,14 @@ import {
   sanitizeNpcBuffCardsConfig,
 } from './buffCards';
 import {
+  DEFAULT_MAX_UNITS_PER_SIDE,
+  DEFAULT_REWARD_SOFT_CAP_UNITS,
+  sanitizeBattleSizeOverride,
+  sanitizeMaxUnitsPerSide,
+  sanitizeRewardSoftCapUnits,
+  sanitizeSectorSizeRanges,
+} from './battleSize';
+import {
   DEFAULT_CARD_POPUP_END_SCALE_PCT,
   DEFAULT_CARD_POPUP_FLIGHT_MS,
   DEFAULT_CARD_POPUP_MAX_CONCURRENT,
@@ -491,7 +499,6 @@ const VALID_CLASSES = new Set<MechClassId>([
 ]);
 
 const VALID_SPEEDS = new Set<BattleSpeed>(ALLOWED_BATTLE_SPEEDS);
-const VALID_BATTLE_SIZES = new Set<BattleSize>([4, 6, 8]);
 
 export const DEFAULT_NOTICE_DURATION_SEC = 10;
 
@@ -508,7 +515,10 @@ export function createDefaultAdminConfig(): AdminConfig {
     oneHitKills: false,
     alwaysWin: false,
     rewardMultiplier: BALANCE_CONFIG.rewardMultDefault,
+    rewardSoftCapUnits: DEFAULT_REWARD_SOFT_CAP_UNITS,
+    maxUnitsPerSide: DEFAULT_MAX_UNITS_PER_SIDE,
     battleSizeOverride: null,
+    sectorSizeRanges: {},
     softEnrageEnabled: true,
     enrage: cloneEnrageConfig(DEFAULT_ENRAGE_CONFIG),
     battleRewards: cloneBattleRewardsConfig(DEFAULT_BATTLE_REWARDS_CONFIG),
@@ -982,7 +992,7 @@ export function migrateSaveData(
       ? raw.selectedSectorId
       : getDefaultSelectedNodeId();
 
-  const rawSizeOverride = Number(rawAdmin.battleSizeOverride) as BattleSize;
+  const maxUnitsPerSide = sanitizeMaxUnitsPerSide(rawAdmin.maxUnitsPerSide);
   const safeMinStock = Math.max(
     1,
     Math.min(10, Math.floor(Number(rawAdmin.shopMinStock) || defAdmin.shopMinStock))
@@ -1001,9 +1011,16 @@ export function migrateSaveData(
       rawAdmin.rewardMultiplier > 0
         ? rawAdmin.rewardMultiplier
         : BALANCE_CONFIG.rewardMultDefault,
-    battleSizeOverride: VALID_BATTLE_SIZES.has(rawSizeOverride)
-      ? rawSizeOverride
-      : null,
+    rewardSoftCapUnits: sanitizeRewardSoftCapUnits(rawAdmin.rewardSoftCapUnits),
+    maxUnitsPerSide,
+    battleSizeOverride: sanitizeBattleSizeOverride(
+      rawAdmin.battleSizeOverride,
+      maxUnitsPerSide
+    ),
+    sectorSizeRanges: sanitizeSectorSizeRanges(
+      rawAdmin.sectorSizeRanges,
+      maxUnitsPerSide
+    ),
     softEnrageEnabled:
       typeof rawAdmin.softEnrageEnabled === 'boolean'
         ? rawAdmin.softEnrageEnabled

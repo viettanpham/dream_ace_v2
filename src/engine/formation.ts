@@ -12,6 +12,7 @@ import type {
   MechClassId,
   SquadFormationUnit,
 } from '../types/game';
+import { MAX_UNITS_PER_SIDE_CEILING } from './battleSize';
 
 const VALID_ROWS = new Set<CombatRow>(['front', 'middle', 'back']);
 const VALID_CLASSES = new Set<MechClassId>([
@@ -64,9 +65,9 @@ export function sanitizeFormationConfig(
 
   if (hasRowCapacities) {
     const rc = nested.rowCapacities as Record<string, unknown>;
-    frontCap = clampInt(rc.front, 0, 8, def.rowCapacities.front);
-    middleCap = clampInt(rc.middle, 0, 8, def.rowCapacities.middle);
-    backCap = clampInt(rc.back, 0, 8, def.rowCapacities.back);
+    frontCap = clampInt(rc.front, 0, MAX_UNITS_PER_SIDE_CEILING, def.rowCapacities.front);
+    middleCap = clampInt(rc.middle, 0, MAX_UNITS_PER_SIDE_CEILING, def.rowCapacities.middle);
+    backCap = clampInt(rc.back, 0, MAX_UNITS_PER_SIDE_CEILING, def.rowCapacities.back);
   } else if (
     'formationFrontCapacity' in obj ||
     'formationBackCapacity' in obj
@@ -79,8 +80,8 @@ export function sanitizeFormationConfig(
       (!Number.isFinite(oldFront) || oldFront === 4) &&
       (!Number.isFinite(oldBack) || oldBack === 4);
     if (!wasOldDefault) {
-      frontCap = clampInt(oldFront, 0, 8, def.rowCapacities.front);
-      backCap = clampInt(oldBack, 0, 8, def.rowCapacities.back);
+      frontCap = clampInt(oldFront, 0, MAX_UNITS_PER_SIDE_CEILING, def.rowCapacities.front);
+      backCap = clampInt(oldBack, 0, MAX_UNITS_PER_SIDE_CEILING, def.rowCapacities.back);
       middleCap = def.rowCapacities.middle;
     }
   }
@@ -95,7 +96,7 @@ export function sanitizeFormationConfig(
   const maxUnitsPerSide = clampInt(
     nested.maxUnitsPerSide,
     1,
-    8,
+    MAX_UNITS_PER_SIDE_CEILING,
     def.maxUnitsPerSide
   );
 
@@ -608,7 +609,7 @@ export function migrateLegacySquadFormation(
       }
       return {
         squadFormation: enforceFormationCapacities(
-          parsedUnits.slice(0, 8),
+          parsedUnits.slice(0, MAX_UNITS_PER_SIDE_CEILING),
           config
         ),
         formationCustomized: true,
@@ -695,7 +696,10 @@ export function migrateLegacySquadFormation(
   }
 
   return {
-    squadFormation: enforceFormationCapacities(parsed.slice(0, 8), config),
+    squadFormation: enforceFormationCapacities(
+      parsed.slice(0, MAX_UNITS_PER_SIDE_CEILING),
+      config
+    ),
     formationCustomized:
       typeof rawCustomized === 'boolean' ? rawCustomized : true,
   };

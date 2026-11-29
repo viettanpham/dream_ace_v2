@@ -3073,7 +3073,8 @@ export function BattleScreen() {
                   />
                 </div>
                 <span className="px-1.5 py-0.2 rounded bg-slate-900 border border-slate-700 font-bold text-amber-300 shrink-0">
-                  {battle.squadSize}v{battle.squadSize}
+                  {battle.allySize ?? battle.squadSize}v
+                  {battle.enemySize ?? battle.squadSize}
                 </span>
                 <span className="font-bold text-red-400 w-9 text-right shrink-0">
                   {aliveEnemiesCount}/{enemies.length}

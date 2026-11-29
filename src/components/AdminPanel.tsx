@@ -43,6 +43,11 @@ import { SkillEditorAdminBlock } from './admin/SkillEditorAdminBlock';
 import { CardShopAdminBlock } from './admin/CardShopAdminBlock';
 import { BuffCardsAdminBlock } from './admin/BuffCardsAdminBlock';
 import { CardTiersMedalsAdminBlock } from './admin/CardTiersMedalsAdminBlock';
+import { BattleSizeAdminBlock } from './admin/BattleSizeAdminBlock';
+import {
+  sanitizeBattleSizeOverride,
+  sanitizeMaxUnitsPerSide,
+} from '../engine/battleSize';
 import {
   AdminSection,
   AdminSectionsProvider,
@@ -1902,31 +1907,44 @@ export function AdminPanel() {
                   defaultOpen
                 >
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                    {/* Battle Size */}
-                    <label className="space-y-1 block min-w-0">
-                      <span className="text-[11px] text-slate-300 font-medium block">
-                        {t('admin.battleSizeOverride')}
-                      </span>
-                      <span className="text-[11px] text-slate-400 leading-snug block">
-                        {t('admin.fieldDesc.battleSizeOverride')}
-                      </span>
-                      <select
-                        value={adminConfig.battleSizeOverride ?? ''}
-                        onChange={(e) =>
-                          adminUpdateConfig({
-                            battleSizeOverride: e.target.value
-                              ? (Number(e.target.value) as BattleSize)
-                              : null,
-                          })
-                        }
-                        className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs"
-                      >
-                        <option value="">Default</option>
-                        <option value="4">4v4</option>
-                        <option value="6">6v6</option>
-                        <option value="8">8v8</option>
-                      </select>
-                    </label>
+                    {/* Battle Size Override (1..ceiling) */}
+                    {(() => {
+                      const ceiling = sanitizeMaxUnitsPerSide(
+                        adminConfig.maxUnitsPerSide
+                      );
+                      return (
+                        <label className="space-y-1 block min-w-0">
+                          <span className="text-[11px] text-slate-300 font-medium block">
+                            {t('admin.battleSizeOverride')}
+                          </span>
+                          <span className="text-[11px] text-slate-400 leading-snug block">
+                            {t('admin.battleSize.overrideDesc', {
+                              max: ceiling,
+                            })}
+                          </span>
+                          <input
+                            type="number"
+                            min={1}
+                            max={ceiling}
+                            placeholder={t('admin.battleSize.overrideDefault')}
+                            data-testid="admin-battle-size-override"
+                            value={adminConfig.battleSizeOverride ?? ''}
+                            onChange={(e) =>
+                              adminUpdateConfig({
+                                battleSizeOverride:
+                                  e.target.value === ''
+                                    ? null
+                                    : sanitizeBattleSizeOverride(
+                                        Number(e.target.value),
+                                        ceiling
+                                      ),
+                              })
+                            }
+                            className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
+                          />
+                        </label>
+                      );
+                    })()}
 
                     {/* Enemy Level Offset */}
                     <label className="space-y-1 block min-w-0">
@@ -2152,6 +2170,13 @@ export function AdminPanel() {
                         max: MAX_WAREHOUSE_CAPACITY,
                       })}
                       formatAppliedText={(n) => t('admin.capacityApplied', { n })}
+                    />
+                  </div>
+                  <div className="mt-3">
+                    <BattleSizeAdminBlock
+                      adminConfig={adminConfig}
+                      adminUpdateConfig={adminUpdateConfig}
+                      t={t}
                     />
                   </div>
                 </AdminSection>
@@ -4212,72 +4237,79 @@ export function AdminPanel() {
                   description={t('admin.formationSection.capacities.desc')}
                   defaultOpen
                 >
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 min-w-0">
-                    {(
-                      [
-                        ['front', 'admin.formationFrontCap'],
-                        ['middle', 'admin.formationMiddleCap'],
-                        ['back', 'admin.formationBackCap'],
-                      ] as const
-                    ).map(([row, labelKey]) => (
-                      <label key={row} className="space-y-1 block min-w-0">
-                        <span className="text-xs text-slate-300 font-medium block">
-                          {t(labelKey)} (0–8)
-                        </span>
-                        <input
-                          type="number"
-                          min={0}
-                          max={8}
-                          value={adminConfig.formation.rowCapacities[row]}
-                          onChange={(e) => {
-                            const nextCap = Math.max(
-                              0,
-                              Math.min(
-                                8,
-                                Math.floor(Number(e.target.value) || 0)
-                              )
-                            );
-                            const next = cloneFormationConfig(
-                              adminConfig.formation
-                            );
-                            next.rowCapacities[row] = nextCap;
-                            adminUpdateConfig({ formation: next });
-                          }}
-                          className="w-full h-9 px-2.5 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
-                        />
-                      </label>
-                    ))}
+                  {(() => {
+                    const maxCap = sanitizeMaxUnitsPerSide(
+                      adminConfig.maxUnitsPerSide
+                    );
+                    return (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 min-w-0">
+                        {(
+                          [
+                            ['front', 'admin.formationFrontCap'],
+                            ['middle', 'admin.formationMiddleCap'],
+                            ['back', 'admin.formationBackCap'],
+                          ] as const
+                        ).map(([row, labelKey]) => (
+                          <label key={row} className="space-y-1 block min-w-0">
+                            <span className="text-xs text-slate-300 font-medium block">
+                              {t(labelKey)} (0–{maxCap})
+                            </span>
+                            <input
+                              type="number"
+                              min={0}
+                              max={maxCap}
+                              value={adminConfig.formation.rowCapacities[row]}
+                              onChange={(e) => {
+                                const nextCap = Math.max(
+                                  0,
+                                  Math.min(
+                                    maxCap,
+                                    Math.floor(Number(e.target.value) || 0)
+                                  )
+                                );
+                                const next = cloneFormationConfig(
+                                  adminConfig.formation
+                                );
+                                next.rowCapacities[row] = nextCap;
+                                adminUpdateConfig({ formation: next });
+                              }}
+                              className="w-full h-9 px-2.5 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
+                            />
+                          </label>
+                        ))}
 
-                    <label className="space-y-1 block min-w-0">
-                      <span className="text-xs text-slate-300 font-medium block">
-                        {t('admin.formationMaxPerSide')} (1–8)
-                      </span>
-                      <span className="text-[11px] text-slate-400 leading-snug block">
-                        {t('admin.fieldDesc.formationMaxPerSide')}
-                      </span>
-                      <input
-                        type="number"
-                        min={1}
-                        max={8}
-                        value={adminConfig.formation.maxUnitsPerSide}
-                        onChange={(e) => {
-                          const nextMax = Math.max(
-                            1,
-                            Math.min(
-                              8,
-                              Math.floor(Number(e.target.value) || 1)
-                            )
-                          );
-                          const next = cloneFormationConfig(
-                            adminConfig.formation
-                          );
-                          next.maxUnitsPerSide = nextMax;
-                          adminUpdateConfig({ formation: next });
-                        }}
-                        className="w-full h-9 px-2.5 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
-                      />
-                    </label>
-                  </div>
+                        <label className="space-y-1 block min-w-0">
+                          <span className="text-xs text-slate-300 font-medium block">
+                            {t('admin.formationMaxPerSide')} (1–{maxCap})
+                          </span>
+                          <span className="text-[11px] text-slate-400 leading-snug block">
+                            {t('admin.fieldDesc.formationMaxPerSide')}
+                          </span>
+                          <input
+                            type="number"
+                            min={1}
+                            max={maxCap}
+                            value={adminConfig.formation.maxUnitsPerSide}
+                            onChange={(e) => {
+                              const nextMax = Math.max(
+                                1,
+                                Math.min(
+                                  maxCap,
+                                  Math.floor(Number(e.target.value) || 1)
+                                )
+                              );
+                              const next = cloneFormationConfig(
+                                adminConfig.formation
+                              );
+                              next.maxUnitsPerSide = nextMax;
+                              adminUpdateConfig({ formation: next });
+                            }}
+                            className="w-full h-9 px-2.5 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
+                          />
+                        </label>
+                      </div>
+                    );
+                  })()}
                 </AdminSection>
 
                 {/* 2. Per-Row Stat Modifiers (9 fields > 8) */}

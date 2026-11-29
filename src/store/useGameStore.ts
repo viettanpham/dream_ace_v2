@@ -92,6 +92,12 @@ import {
   getBattleSummaryCharges,
 } from '../engine/battlePenalty';
 import {
+  sanitizeBattleSizeOverride,
+  sanitizeMaxUnitsPerSide,
+  sanitizeRewardSoftCapUnits,
+  sanitizeSectorSizeRanges,
+} from '../engine/battleSize';
+import {
   evaluateTurnPhaseAfterAction,
   sanitizeTurnPhaseConfig,
 } from '../engine/turnPhase';
@@ -1091,7 +1097,7 @@ function finalizeBattleOutcome(
     effectiveRewardMult,
     battle.sectorId,
     effectiveAlreadyCaptured,
-    state.adminConfig?.battleRewards,
+    state.adminConfig,
     deployedGear.level,
     retreated
   );
@@ -1684,6 +1690,11 @@ function finalizeBattleOutcome(
         enemiesDestroyed: enemies.filter((e) => !e.alive).length,
         totalEnemies: enemies.length,
         alliesSurviving: aliveAllies.length,
+        totalAllies: updatedUnits.filter((u) => u.side === 'ally').length,
+        allySize:
+          battle.allySize ??
+          updatedUnits.filter((u) => u.side === 'ally').length,
+        enemySize: battle.enemySize ?? enemies.length,
         droppedItems,
         ...(supplyDrop ? { supplyDrop } : {}),
         ...(missionSupplyDrop ? { missionSupplyDrop } : {}),
@@ -7228,9 +7239,35 @@ export const useGameStore = create<GameStoreState>()(
             patch.buffCards !== undefined
               ? sanitizeBuffCardsConfig(patch.buffCards)
               : sanitizeBuffCardsConfig(state.adminConfig.buffCards);
+          const nextMaxUnitsPerSide = sanitizeMaxUnitsPerSide(
+            patch.maxUnitsPerSide !== undefined
+              ? patch.maxUnitsPerSide
+              : state.adminConfig.maxUnitsPerSide
+          );
+          const nextBattleSizeOverride = sanitizeBattleSizeOverride(
+            patch.battleSizeOverride !== undefined
+              ? patch.battleSizeOverride
+              : state.adminConfig.battleSizeOverride,
+            nextMaxUnitsPerSide
+          );
+          const nextSectorSizeRanges = sanitizeSectorSizeRanges(
+            patch.sectorSizeRanges !== undefined
+              ? patch.sectorSizeRanges
+              : state.adminConfig.sectorSizeRanges,
+            nextMaxUnitsPerSide
+          );
+          const nextRewardSoftCapUnits = sanitizeRewardSoftCapUnits(
+            patch.rewardSoftCapUnits !== undefined
+              ? patch.rewardSoftCapUnits
+              : state.adminConfig.rewardSoftCapUnits
+          );
           const nextAdminConfig: AdminConfig = {
             ...state.adminConfig,
             ...patch,
+            maxUnitsPerSide: nextMaxUnitsPerSide,
+            battleSizeOverride: nextBattleSizeOverride,
+            sectorSizeRanges: nextSectorSizeRanges,
+            rewardSoftCapUnits: nextRewardSoftCapUnits,
             baseSiege: nextBaseSiege,
             buffCards: nextBuffCards,
             npcBuffCards: sanitizeNpcBuffCardsConfig(

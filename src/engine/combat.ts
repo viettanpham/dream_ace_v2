@@ -10,9 +10,18 @@ import {
   getFluxTransferRule,
   getUnlockedActiveSlots,
   getUnlockedPassiveSlots,
+  getMaxLevel,
   sanitizeBattleRewardsConfig,
   sanitizeFluxTransferConfig,
 } from '../data/balance';
+import {
+  getEffectiveBattleCeiling,
+  pickEnemyArchetypesForSize,
+  pickNpcFillClasses,
+  rollBattleSize,
+  sanitizeRewardSoftCapUnits,
+  scaleFormationConfigForSideSize,
+} from './battleSize';
 import { EMPTY_STAT_BLOCK, MECH_CLASSES, MECH_CLASS_LIST } from '../data/classes';
 import { DEFAULT_FORMATION_CONFIG, FORMATION_ROWS } from '../data/formationConfig';
 import { getSectorById } from '../data/maps';
@@ -740,7 +749,7 @@ export function buildTurnQueue(battle: BattleState): TurnQueueView {
   };
 }
 
-export const ARCHETYPE_ROSTER_BY_SIZE: Record<BattleSize, EnemyArchetype[]> = {
+export const ARCHETYPE_ROSTER_BY_SIZE: Record<number, EnemyArchetype[]> = {
   4: ['gunship', 'drone', 'sniper', 'repair_ship'],
   6: ['gunship', 'drone', 'gunship', 'sniper', 'repair_ship', 'sniper'],
   8: [
@@ -754,6 +763,18 @@ export const ARCHETYPE_ROSTER_BY_SIZE: Record<BattleSize, EnemyArchetype[]> = {
     'repair_ship',
   ],
 };
+
+export function getEnemyArchetypeRoster(
+  size: number,
+  sectorId?: string
+): EnemyArchetype[] {
+  const safeSize = Math.max(1, Math.floor(size));
+  if (ARCHETYPE_ROSTER_BY_SIZE[safeSize]) {
+    return ARCHETYPE_ROSTER_BY_SIZE[safeSize];
+  }
+  const sector = sectorId ? getSectorById(sectorId) : undefined;
+  return pickEnemyArchetypesForSize(safeSize, sector?.hostileGarrison);
+}
 
 export function createInitialBattleState(
   pilot: PilotAccount,
@@ -770,15 +791,43 @@ export function createInitialBattleState(
     pickDefaultBattle(getBattleOptions(pilot, sectorId, adminConfig)) ??
     'assault';
   const sector = getSectorById(sectorId);
-  const rawSquadSize: BattleSize = squadSizeOverride ?? sector.squadSize ?? 4;
   const formationConfig = sanitizeFormationConfig(
     (adminConfig?.formation ?? adminConfig) as Record<string, unknown> | undefined
   );
-  const effectiveSquadCount = Math.max(
-    1,
-    Math.min(rawSquadSize, formationConfig.maxUnitsPerSide)
+  const battleCeiling = getEffectiveBattleCeiling(adminConfig);
+  const explicitOverride =
+    squadSizeOverride !== undefined && squadSizeOverride !== null
+      ? squadSizeOverride
+      : adminConfig?.battleSizeOverride ?? null;
+  const rolledSize =
+    explicitOverride !== null
+      ? (() => {
+          const clamped = Math.max(
+            1,
+            Math.min(battleCeiling, Math.floor(explicitOverride))
+          );
+          return { allies: clamped, enemies: clamped };
+        })()
+      : rollBattleSize(
+          {
+            squadSize: sector.squadSize ?? 4,
+            sizeRange:
+              adminConfig?.sectorSizeRanges?.[sector.id] ?? sector.sizeRange,
+          },
+          battleCeiling,
+          rng
+        );
+  const allySize: BattleSize = rolledSize.allies;
+  const enemySize: BattleSize = rolledSize.enemies;
+  const squadSize: BattleSize = allySize;
+  const allyFormationConfig = scaleFormationConfigForSideSize(
+    formationConfig,
+    allySize
   );
-  const squadSize: BattleSize = rawSquadSize;
+  const enemyFormationConfig = scaleFormationConfigForSideSize(
+    formationConfig,
+    enemySize
+  );
   const activeGear = pilot.gears[pilot.activeGearId];
   const classIds = MECH_CLASS_LIST.map((c) => c.id);
 
@@ -866,8 +915,21 @@ export function createInitialBattleState(
     });
   };
 
-  for (let i = 0; i < effectiveSquadCount - 1; i++) {
-    const savedSlot = savedWingmen[i];
+  const savedTakeCount = Math.min(savedWingmen.length, Math.max(0, allySize - 1));
+  const extraNpcCount = Math.max(0, allySize - 1 - savedTakeCount);
+  const extraNpcClasses =
+    extraNpcCount > 0
+      ? pickNpcFillClasses(
+          extraNpcCount,
+          savedWingmen.slice(0, savedTakeCount).map((u) => u.classId),
+          allySize,
+          activeGear.classId
+        )
+      : [];
+  const maxLvCap = getMaxLevel();
+
+  for (let i = 0; i < allySize - 1; i++) {
+    const savedSlot = i < savedTakeCount ? savedWingmen[i] : undefined;
     const remainingNames = ALLY_PILOT_POOL.firstNames.filter(
       (n) => !usedNames.has(n)
     );
@@ -890,10 +952,16 @@ export function createInitialBattleState(
         : `Wing-${i + 1}`;
     usedCallsigns.add(callsign);
 
-    const allyClass: MechClassId =
-      savedSlot?.classId ?? randomItem(classIds, rng);
-    const levelJitter = Math.floor(rng() * 3) - 1;
-    const allyLevel = Math.max(1, activeGear.level + levelJitter);
+    const allyClass: MechClassId = savedSlot
+      ? savedSlot.classId
+      : extraNpcClasses[i - savedTakeCount] ?? randomItem(classIds, rng);
+    const levelJitter = savedSlot
+      ? Math.floor(rng() * 3) - 1
+      : Math.floor(rng() * 5) - 2;
+    const allyLevel = Math.min(
+      maxLvCap,
+      Math.max(1, activeGear.level + levelJitter)
+    );
     const allyNpcBuffs = rollNpcBuffCards(
       rng,
       'ally',
@@ -902,12 +970,18 @@ export function createInitialBattleState(
       false,
       adminConfig
     );
+    const defaultRowForClass: CombatRow =
+      allyClass === 'siege'
+        ? 'front'
+        : allyClass === 'support'
+        ? 'back'
+        : 'middle';
     const allyUnit = buildCombatUnit({
       id: savedSlot?.id ?? `ally_npc_${i + 1}`,
       name: pilotName,
       callsign,
       side: 'ally',
-      row: savedSlot?.row ?? 'front',
+      row: savedSlot?.row ?? defaultRowForClass,
       formationCol: 0,
       isPlayer: false,
       classId: allyClass,
@@ -925,8 +999,8 @@ export function createInitialBattleState(
   // - Otherwise, run class-based auto-placement (Siege->front, Striker/Interceptor->middle, Support->back).
   let allyUnits: CombatUnit[] =
     pilot.formationCustomized && savedFormation.length > 0
-      ? enforceFormationCapacities(rawAllyUnits, formationConfig)
-      : autoPlaceFormation(rawAllyUnits, formationConfig);
+      ? enforceFormationCapacities(rawAllyUnits, allyFormationConfig)
+      : autoPlaceFormation(rawAllyUnits, allyFormationConfig);
 
   // Optional Pilot-for-Hire: joins as an EXTRA veteran wingman placed into an open row by class preference!
   if (pilot.hiredWingman) {
@@ -935,7 +1009,7 @@ export function createInitialBattleState(
     const mercRow = pickRowForClass(
       pilot.hiredWingman.classId,
       allyRowCounts,
-      formationConfig
+      allyFormationConfig
     );
     const mercBuffs = rollNpcBuffCards(
       rng,
@@ -984,7 +1058,9 @@ export function createInitialBattleState(
   }
 
   // 3. Hostile Squadron (3-row auto-placement with small random variation)
-  const roster = ARCHETYPE_ROSTER_BY_SIZE[rawSquadSize];
+  const roster =
+    ARCHETYPE_ROSTER_BY_SIZE[enemySize] ??
+    pickEnemyArchetypesForSize(enemySize, sector.hostileGarrison);
   const rawEnemyUnits: CombatUnit[] = [];
   const hasLevelOverride =
     adminConfig?.battleLevelOffsetOverride !== undefined &&
@@ -998,12 +1074,12 @@ export function createInitialBattleState(
     : rollEnemyLevelOffset(normalLevelKind, adminConfig?.enemyLevel, rng);
   let bossRolledOffset: number | null = null;
 
-  for (let i = 0; i < effectiveSquadCount; i++) {
+  for (let i = 0; i < enemySize; i++) {
     const archetype = roster[i % roster.length];
     const archDef = ENEMY_ARCHETYPE_DEFS[archetype];
     const isBoss = (sector.hasBoss || Boolean(adminConfig?.forceBoss)) && i === 0;
     const isStructure =
-      isBoss || (effectiveSquadCount >= 6 && archetype === 'gunship' && i === 2);
+      isBoss || (enemySize >= 6 && archetype === 'gunship' && i === 2);
     const prefix = randomItem(ENEMY_PREFIXES, rng);
     const baseName = isBoss
       ? randomItem(archDef.bossNames, rng)
@@ -1072,7 +1148,7 @@ export function createInitialBattleState(
 
   const enemyUnits: CombatUnit[] = autoPlaceFormation(
     rawEnemyUnits,
-    formationConfig,
+    enemyFormationConfig,
     { rng, randomVariation: 0.25 }
   );
 
@@ -1158,6 +1234,8 @@ export function createInitialBattleState(
     ...(rewardMult !== undefined ? { rewardMult } : {}),
     deployedGearId: activeGear.classId,
     squadSize,
+    allySize,
+    enemySize,
     units,
     turnOrder,
     activeTurnIndex: 0,
@@ -5670,23 +5748,41 @@ export function calculateSingleEnemyReward(
 }
 
 function resolveBattleRewardsInput(
-  configOrAdmin?: BattleRewardsConfig | AdminConfig | null
+  configOrAdmin?: BattleRewardsConfig | Partial<AdminConfig> | null
 ): BattleRewardsConfig {
   if (
     configOrAdmin &&
     typeof configOrAdmin === 'object' &&
-    ('battleRewards' in configOrAdmin || 'rewardMultiplier' in configOrAdmin)
+    ('battleRewards' in configOrAdmin ||
+      'rewardMultiplier' in configOrAdmin ||
+      'rewardSoftCapUnits' in configOrAdmin)
   ) {
     return sanitizeBattleRewardsConfig(
-      (configOrAdmin as AdminConfig).battleRewards
+      (configOrAdmin as Partial<AdminConfig>).battleRewards
     );
   }
-  return sanitizeBattleRewardsConfig(configOrAdmin);
+  return sanitizeBattleRewardsConfig(configOrAdmin as BattleRewardsConfig | null | undefined);
+}
+
+function resolveRewardSoftCapInput(
+  configOrAdmin?: BattleRewardsConfig | Partial<AdminConfig> | null
+): number {
+  if (
+    configOrAdmin &&
+    typeof configOrAdmin === 'object' &&
+    'rewardSoftCapUnits' in configOrAdmin
+  ) {
+    return sanitizeRewardSoftCapUnits(
+      (configOrAdmin as Partial<AdminConfig>).rewardSoftCapUnits
+    );
+  }
+  return sanitizeRewardSoftCapUnits(undefined);
 }
 
 /**
  * Rebalanced Battle Rewards + War Points:
  * - Victory: 100% + national support bonus for low-level Gears (enemy WP scaled, baseCaptureBonusWp unscaled)
+ * - Soft cap: enemies beyond `rewardSoftCapUnits` (default 16) count at 50%
  * - Defeat: destroyed-enemy shares (EXP/Credit/WP %), capped at defeatMaxPctOfVictory% of full victory
  * - Retreat: defeat result x retreatRewardPct%
  */
@@ -5696,7 +5792,7 @@ export function calculateBattleRewards(
   rewardMult: number = BALANCE_CONFIG.rewardMultDefault,
   sectorId?: string,
   alreadyCaptured = true,
-  battleRewardsOrAdmin?: BattleRewardsConfig | AdminConfig | null,
+  battleRewardsOrAdmin?: BattleRewardsConfig | Partial<AdminConfig> | null,
   gearLevel?: number,
   retreated = false
 ): {
@@ -5710,6 +5806,7 @@ export function calculateBattleRewards(
   supportCreditPct: number;
 } {
   const cfg = resolveBattleRewardsInput(battleRewardsOrAdmin);
+  const softCapUnits = resolveRewardSoftCapInput(battleRewardsOrAdmin);
   const enemies = units.filter((u) => u.side === 'enemy');
 
   let fullExpRaw = 0;
@@ -5718,16 +5815,21 @@ export function calculateBattleRewards(
   let destroyedExpRaw = 0;
   let destroyedCreditsRaw = 0;
   let destroyedWpRaw = 0;
+  let destroyedIndex = 0;
 
-  for (const enemy of enemies) {
+  for (let idx = 0; idx < enemies.length; idx++) {
+    const enemy = enemies[idx];
     const r = calculateSingleEnemyReward(enemy.level, Boolean(enemy.isBoss));
-    fullExpRaw += r.exp;
-    fullCreditsRaw += r.credits;
-    fullWpRaw += r.warPoints;
+    const fullWeight = idx < softCapUnits ? 1 : 0.5;
+    fullExpRaw += r.exp * fullWeight;
+    fullCreditsRaw += r.credits * fullWeight;
+    fullWpRaw += r.warPoints * fullWeight;
     if (!enemy.alive) {
-      destroyedExpRaw += r.exp;
-      destroyedCreditsRaw += r.credits;
-      destroyedWpRaw += r.warPoints;
+      const destroyedWeight = destroyedIndex < softCapUnits ? 1 : 0.5;
+      destroyedIndex += 1;
+      destroyedExpRaw += r.exp * destroyedWeight;
+      destroyedCreditsRaw += r.credits * destroyedWeight;
+      destroyedWpRaw += r.warPoints * destroyedWeight;
     }
   }
 

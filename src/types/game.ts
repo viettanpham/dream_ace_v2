@@ -364,7 +364,27 @@ export interface MechClassDefinition {
 
 export type SectorDifficulty = 'Standard' | 'Hard' | 'Elite';
 
-export type BattleSize = 4 | 6 | 8;
+/** Units per side (1..50; default ceiling = 50). */
+export type BattleSize = number;
+
+export interface SectorWideSizeRange {
+  allies: [number, number];
+  enemies: [number, number];
+}
+
+export interface SectorSizeRange {
+  /** Single fixed battle size for both sides. */
+  fixed?: number;
+  /** Weighted battle size table { [size]: weight }, e.g. { 4: 40, 6: 35, 8: 25 }. */
+  weights?: Record<number, number>;
+  /** Asymmetric min/max ranges for allies and enemies (enforces bigger <= smaller * 1.5). */
+  wide?: SectorWideSizeRange;
+}
+
+export interface SectorSizeConfig {
+  squadSize?: BattleSize;
+  sizeRange?: SectorSizeRange;
+}
 
 export type BattleViewMode = 'card' | 'radar';
 
@@ -443,6 +463,7 @@ export interface SectorDefinition {
   difficulty: SectorDifficulty;
   levelOffset: number;
   squadSize: BattleSize;
+  sizeRange?: SectorSizeRange;
   enemyCount: number;
   hasBoss: boolean;
   expMultiplier: number;
@@ -1428,6 +1449,9 @@ export interface BattleSummary {
   enemiesDestroyed: number;
   totalEnemies: number;
   alliesSurviving: number;
+  totalAllies?: number;
+  allySize?: number;
+  enemySize?: number;
   droppedItems: ItemInstance[];
   supplyDrop?: { templateId: string; qty: number; lostQty?: number };
   missionSupplyDrop?: { templateId: string; qty: number; lostQty?: number };
@@ -1603,6 +1627,8 @@ export interface BattleState {
   rewardMult?: number;
   deployedGearId: MechClassId;
   squadSize: BattleSize;
+  allySize?: number;
+  enemySize?: number;
   units: CombatUnit[];
   turnOrder: string[];
   activeTurnIndex: number;
@@ -1894,9 +1920,12 @@ export interface AdminConfig {
   oneHitKills: boolean;
   alwaysWin: boolean;
   rewardMultiplier: number;
+  rewardSoftCapUnits?: number;
   battleRewards?: BattleRewardsConfig;
   battlePenalty?: BattlePenaltyConfig;
+  maxUnitsPerSide?: number;
   battleSizeOverride: BattleSize | null;
+  sectorSizeRanges?: Record<string, SectorSizeRange>;
   softEnrageEnabled: boolean;
   enrage?: EnrageConfig;
   forceBoss: boolean;

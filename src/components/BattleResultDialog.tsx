@@ -102,6 +102,15 @@ export function BattleResultDialog({
                     ),
                   })}
                 </p>
+                <p
+                  data-testid="battle-result-scale"
+                  className="text-[12px] text-slate-400 font-mono-nums"
+                >
+                  {t('summary.battleScale', {
+                    allies: summary.allySize ?? summary.totalAllies ?? squadSize,
+                    enemies: summary.enemySize ?? summary.totalEnemies,
+                  })}
+                </p>
               </div>
 
               {summary.leveledUp && (
@@ -403,7 +412,8 @@ export function BattleResultDialog({
                     {t('summary.alliesSurviving')}
                   </div>
                   <div className="mt-0.5 font-mono-nums text-[15px] font-semibold text-slate-200">
-                    {summary.alliesSurviving} / {squadSize}
+                    {summary.alliesSurviving} /{' '}
+                    {summary.totalAllies ?? summary.allySize ?? squadSize}
                   </div>
                 </div>
               </div>
