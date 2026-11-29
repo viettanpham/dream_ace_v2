@@ -913,21 +913,27 @@ function formatCombatLogBody(
 
     case 'log.healSquad': {
       const skillId = String(p.skillId ?? 'sup_aegis_field');
+      const overflowShield = Math.max(0, Math.round(Number(p.overflowShield ?? 0)));
+      const overflowPart = overflowShield > 0 ? ` (+${overflowShield} SHD tràn)` : '';
       return translate(lang, 'log.healSquad', {
         actor: String(p.actor ?? ''),
         skill: getSkillName(lang, skillId),
         spCost: Number(p.spCost ?? 0),
         total: Number(p.total ?? 0),
+        overflowPart,
       });
     }
 
     case 'log.healSingle': {
       const skillId = String(p.skillId ?? 'sup_nanite_mend');
+      const overflowShield = Math.max(0, Math.round(Number(p.overflowShield ?? 0)));
+      const overflowPart = overflowShield > 0 ? ` (+${overflowShield} SHD tràn)` : '';
       return translate(lang, 'log.healSingle', {
         actor: String(p.actor ?? ''),
         target: String(p.target ?? ''),
         skill: getSkillName(lang, skillId),
         amount: Number(p.amount ?? 0),
+        overflowPart,
       });
     }
 

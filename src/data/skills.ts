@@ -38,6 +38,8 @@ export const PASSIVE_STAT_KEYS = [
   'hpRegenPctAdd',
   'executeDmgPct',
   'lastStandDefPct',
+  'healCooldownTurns',
+  'overhealToShieldPct',
 ] as const satisfies readonly PassiveStatKey[];
 const PASSIVE_STAT_KEY_SET = new Set<string>(PASSIVE_STAT_KEYS);
 
@@ -146,6 +148,11 @@ export function validateSkillDefinitions(raw: unknown): SkillDefinition[] {
       (r.registryTag === undefined || r.registryTag === 'sys' || r.registryTag === 'mod');
 
     if (!baseOk) { droppedIds.push(label); return; }
+
+    if (r.category !== 'passive' && Array.isArray(r.passiveStats)) {
+      droppedIds.push(label);
+      return;
+    }
 
     const hook = EFFECT_KIND_VALIDATORS[r.effectKind as SkillEffectKind];
     if (hook) {
@@ -485,6 +492,37 @@ export interface ScaledSkillStats {
   effects?: SkillEffectSpec[];
 }
 
+export function isHealSkillForCooldownReduction(skill: SkillDefinition): boolean {
+  if (skill.category === 'passive' || skill.oncePerBattle || skill.isToggle) {
+    return false;
+  }
+  if (
+    skill.effectKind === 'heal_single' ||
+    skill.effectKind === 'heal_field_hot' ||
+    skill.effectKind === 'energize_shield_field'
+  ) {
+    return true;
+  }
+  if (skill.effectKind === 'spec' && Array.isArray(skill.effects)) {
+    return skill.effects.some(
+      (eff) => eff.kind === 'heal_hp_pct' || eff.kind === 'restore_shield_pct'
+    );
+  }
+  return false;
+}
+
+export function getEffectiveSkillCooldown(
+  skill: SkillDefinition,
+  healCooldownTurns = 0
+): number {
+  if (skill.cooldown <= 0) return 0;
+  const reduction = Math.max(0, Math.floor(healCooldownTurns || 0));
+  if (reduction > 0 && isHealSkillForCooldownReduction(skill)) {
+    return Math.max(1, skill.cooldown - reduction);
+  }
+  return skill.cooldown;
+}
+
 export function getScaledSkillStats(
   skill: SkillDefinition,
   level: number,
@@ -500,11 +538,21 @@ export function getScaledSkillStats(
     const restoreCap = sanitizeRestorePctCap(adminOrOpts?.restorePctCap);
     const scaledPassiveStats: Array<PassiveStatEntry & { value: number }> =
       Array.isArray(skill.passiveStats)
-        ? skill.passiveStats.map((entry) => ({
-            key: entry.key,
-            perLevel: entry.perLevel,
-            value: Number((entry.perLevel * passiveMult).toFixed(4)),
-          }))
+        ? skill.passiveStats.map((entry) => {
+            let value: number;
+            if (entry.key === 'healCooldownTurns') {
+              value = clampedLv >= 5 ? 2 : 1;
+            } else if (entry.key === 'overhealToShieldPct') {
+              value = Math.min(100, 40 + (clampedLv - 1) * entry.perLevel);
+            } else {
+              value = Number((entry.perLevel * passiveMult).toFixed(4));
+            }
+            return {
+              key: entry.key,
+              perLevel: entry.perLevel,
+              value,
+            };
+          })
         : [];
     return {
       level: clampedLv, effectMult: passiveMult, spCost: 0, cooldown: 0, powerMultiplier: 0, secondaryRatio: 0,

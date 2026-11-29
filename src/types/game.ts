@@ -41,6 +41,8 @@ export interface DerivedStats {
   hpRegenPctAdd?: number; // S1c-1: additive own-turn-start self HP regen %
   executeDmgPct?: number; // S1c-1: bonus damage % vs targets below 30% HP
   lastStandDefPct?: number; // S1c-1: bonus own DEF % while own HP below 30%
+  healCooldownTurns?: number; // MG1b: cooldown reduction on heal/shield-restore skills
+  overhealToShieldPct?: number; // MG1b: % of instant skill HP overheal converted to shield
 }
 
 export type StatusEffectType =
@@ -163,7 +165,9 @@ export type PassiveStatKey =
   | 'shieldRegenPctAdd'
   | 'hpRegenPctAdd'
   | 'executeDmgPct'
-  | 'lastStandDefPct';
+  | 'lastStandDefPct'
+  | 'healCooldownTurns'
+  | 'overhealToShieldPct';
 
 export type SkillEffectSpecKind =
   | 'damage'

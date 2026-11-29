@@ -536,6 +536,12 @@ export const EN_TRANSLATIONS = {
   'skill.sup_passive_reactor.name': 'Auxiliary Reactor',
   'skill.sup_passive_reactor.desc':
     'Passive (self only): At turn start, adds +0.5% Shield Regen (and cap) and self-heals +0.3% Max HP per level.',
+  'skill.sup_passive_rapid_triage.name': 'Rapid Triage',
+  'skill.sup_passive_rapid_triage.desc':
+    'Reduces heal skill cooldown by 1 turn (2 turns from Lv5), minimum 1.',
+  'skill.sup_passive_overflow.name': 'Overflow',
+  'skill.sup_passive_overflow.desc':
+    'Converts overheal HP into Shield: 40% (+10%/lv), capped at 20% Max Shield per heal.',
   'skill.sup_healing_field.name': 'Healing Field',
   'skill.sup_healing_field.desc':
     'Projects a fleet-wide repair field restoring 15% Max HP to all allies (ACE: Healing Field).',
@@ -770,9 +776,9 @@ export const EN_TRANSLATIONS = {
   'log.defend':
     '{actor} raises an Energy Shield (-50% dmg{shieldPart}{spPart}).',
   'log.healSquad':
-    '{actor} activates {skill} (-{spCost} SP), restoring {total} Shield/HP across the wing.',
+    '{actor} activates {skill} (-{spCost} SP), restoring {total} Shield/HP across the wing.{overflowPart}',
   'log.healSingle':
-    '{actor} repairs {target} with {skill} for +{amount} HP.',
+    '{actor} repairs {target} with {skill} for +{amount} HP.{overflowPart}',
   'log.shieldSingle':
     '{actor} restores +{amount} Shield to {target} with {skill}.',
   'log.energize':

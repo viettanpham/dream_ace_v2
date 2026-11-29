@@ -102,8 +102,8 @@ describe('TASK MG1a — Support pack 1 (cooldowns, BF21-BF24, 4 buffs, hooks, AI
   it('1) catalog=56 with 0 dropped, iconCatalog=103, cooldowns 1 & 4, S1b tooltips & vi/en parity', () => {
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const validated = validateSkillDefinitions(rawSkillsJson);
-    expect(validated).toHaveLength(56);
-    expect(SKILLS_LIST).toHaveLength(56);
+    expect(validated).toHaveLength(58);
+    expect(SKILLS_LIST).toHaveLength(58);
     expect(warnSpy).not.toHaveBeenCalled();
 
     const catalog = getCatalog();

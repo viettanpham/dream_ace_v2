@@ -203,6 +203,8 @@ export function calculateDerivedStats(
     hpRegenPctAdd: passives?.hpRegenPctAdd ?? 0,
     executeDmgPct: passives?.executeDmgPct ?? 0,
     lastStandDefPct: passives?.lastStandDefPct ?? 0,
+    healCooldownTurns: passives?.healCooldownTurns ?? 0,
+    overhealToShieldPct: passives?.overhealToShieldPct ?? 0,
   };
 }
 

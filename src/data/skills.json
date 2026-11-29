@@ -814,6 +814,36 @@
         { "kind": "apply_status", "statusId": "BF24", "value": 4, "duration": 3 }
       ],
       "registryTag": "sys"
+    },
+    {
+      "id": "sup_passive_rapid_triage",
+      "classScope": "support",
+      "category": "passive",
+      "icon": "health_cross",
+      "unlockLevel": 35,
+      "spCost": 0,
+      "cooldown": 0,
+      "targetType": "self",
+      "effectKind": "passive_stat",
+      "passiveStats": [
+        { "key": "healCooldownTurns", "perLevel": 1 }
+      ],
+      "registryTag": "sys"
+    },
+    {
+      "id": "sup_passive_overflow",
+      "classScope": "support",
+      "category": "passive",
+      "icon": "add_moderator",
+      "unlockLevel": 50,
+      "spCost": 0,
+      "cooldown": 0,
+      "targetType": "self",
+      "effectKind": "passive_stat",
+      "passiveStats": [
+        { "key": "overhealToShieldPct", "perLevel": 10 }
+      ],
+      "registryTag": "sys"
     }
   ]
 }

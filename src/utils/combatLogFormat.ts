@@ -662,12 +662,14 @@ export function parseStructuredCombatLogRow(
 
     case 'log.healSingle': {
       const amount = Number(p.amount ?? 0);
+      const overflowShield = Math.max(0, Math.round(Number(p.overflowShield ?? 0)));
+      const overflowPart = overflowShield > 0 ? ` (+${overflowShield} SHD tràn)` : '';
       const usedSkill = skillLabel || getSkillName(lang, 'sup_nanite_mend');
       const isBigHeal =
         amount >= 150 || (targetMaxHp > 0 && amount >= targetMaxHp * 0.25);
-      const sentence = isVi
+      const sentence = (isVi
         ? `${actorFromParams} dùng ${usedSkill} lên ${targetFromParams ?? '—'}, hồi ${amount} HP`
-        : `${actorFromParams} uses ${usedSkill} on ${targetFromParams ?? '—'}, healing ${amount} HP`;
+        : `${actorFromParams} uses ${usedSkill} on ${targetFromParams ?? '—'}, healing ${amount} HP`) + overflowPart;
       return {
         id: entry.id,
         round,
@@ -678,7 +680,7 @@ export function parseStructuredCombatLogRow(
         actionKind: 'heal',
         actionLabel: usedSkill,
         targetName: targetFromParams,
-        valueText: `+${amount} HP`,
+        valueText: overflowShield > 0 ? `+${amount} HP (+${overflowShield} SHD tràn)` : `+${amount} HP`,
         valueTone: 'heal',
         fallbackText,
         sentence,
@@ -742,11 +744,13 @@ export function parseStructuredCombatLogRow(
 
     case 'log.healSquad': {
       const total = Number(p.total ?? 0);
+      const overflowShield = Math.max(0, Math.round(Number(p.overflowShield ?? 0)));
+      const overflowPart = overflowShield > 0 ? ` (+${overflowShield} SHD tràn)` : '';
       const usedSkill = skillLabel || getSkillName(lang, 'sup_aegis_field');
       const isBigHeal = total >= 200;
-      const sentence = isVi
+      const sentence = (isVi
         ? `${actorFromParams} dùng ${usedSkill} cho toàn đội, hồi ${total} HP`
-        : `${actorFromParams} uses ${usedSkill} on squad, healing ${total} HP`;
+        : `${actorFromParams} uses ${usedSkill} on squad, healing ${total} HP`) + overflowPart;
       return {
         id: entry.id,
         round,
@@ -757,7 +761,7 @@ export function parseStructuredCombatLogRow(
         actionKind: 'heal',
         actionLabel: usedSkill,
         targetName: translate(lang, 'stats.teamAlly'),
-        valueText: `+${total}`,
+        valueText: overflowShield > 0 ? `+${total} (+${overflowShield} SHD tràn)` : `+${total}`,
         valueTone: 'heal',
         fallbackText,
         sentence,

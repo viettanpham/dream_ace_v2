@@ -23,6 +23,7 @@ import {
 } from '../data/balance';
 import { getCatalogRow } from '../data/iconCatalog';
 import {
+  getEffectiveSkillCooldown,
   getOpeningCardById,
   getOpeningCardsList,
   getSkillById,
@@ -36,6 +37,7 @@ import {
 } from '../engine/cardShop';
 import {
   getEffectiveSpCost,
+  getGearPassiveBonuses,
   getRequiredGearLevelForSkillLevel,
   getSkillLearnOrUpgradeCost,
   getSkillsForClass,
@@ -198,6 +200,11 @@ export function SkillView() {
   const activeCatalogSkills = useMemo(
     () => classAndGeneralSkills.filter((s) => s.category !== 'passive'),
     [classAndGeneralSkills]
+  );
+
+  const activeHealCooldownReduction = useMemo(
+    () => getGearPassiveBonuses(activeGear, adminConfig).healCooldownTurns,
+    [activeGear, adminConfig]
   );
 
   const filteredActiveSkills = useMemo(() => {
@@ -529,12 +536,17 @@ export function SkillView() {
                 }
 
             const slotSp = getEffectiveSpCost(skill, activeGear, adminConfig);
+            const slotCd = getEffectiveSkillCooldown(
+              skill,
+              activeHealCooldownReduction
+            );
             const slotSummary = formatSkillRealSummary(
               skill,
               rawLv,
               lang,
               adminConfig,
-              slotSp
+              slotSp,
+              slotCd
             );
 
             return (
@@ -587,8 +599,8 @@ export function SkillView() {
                       ? t('skill.oncePerBattle')
                       : skill.isToggle
                       ? t('skill.toggleTag')
-                      : skill.cooldown > 0
-                      ? t('skill.cooldown', { turns: skill.cooldown })
+                      : slotCd > 0
+                      ? t('skill.cooldown', { turns: slotCd })
                       : t('skill.noCooldown')}
                   </span>
                   <span className="text-slate-500">#{idx + 1}</span>
@@ -1098,12 +1110,17 @@ export function SkillView() {
             const isLevelLocked = activeGear.level < reqGearLv;
             const isGreyedOut = !isLearned && (needsCard || isLevelLocked);
             const spCost = getEffectiveSpCost(skill, activeGear, adminConfig);
+            const effCd = getEffectiveSkillCooldown(
+              skill,
+              activeHealCooldownReduction
+            );
             const summary = formatSkillRealSummary(
               skill,
               currentLv,
               lang,
               adminConfig,
-              spCost
+              spCost,
+              effCd
             );
 
             return (
@@ -1207,12 +1224,17 @@ export function SkillView() {
             const isLevelLocked = activeGear.level < reqGearLv;
             const isGreyedOut = !isLearned && (needsCard || isLevelLocked);
             const spCost = getEffectiveSpCost(skill, activeGear, adminConfig);
+            const effCd = getEffectiveSkillCooldown(
+              skill,
+              activeHealCooldownReduction
+            );
             const summary = formatSkillRealSummary(
               skill,
               currentLv,
               lang,
               adminConfig,
-              spCost
+              spCost,
+              effCd
             );
 
             return (
@@ -1507,12 +1529,17 @@ export function SkillView() {
             const needsCard = Boolean(requiredCardId && !hasCard);
             const isLevelLocked = activeGear.level < reqGearLv;
             const spCost = getEffectiveSpCost(skill, activeGear, adminConfig);
+            const effCd = getEffectiveSkillCooldown(
+              skill,
+              activeHealCooldownReduction
+            );
             const summary = formatSkillRealSummary(
               skill,
               currentLv,
               lang,
               adminConfig,
-              spCost
+              spCost,
+              effCd
             );
 
             return (
@@ -1730,12 +1757,16 @@ export function SkillView() {
                   targetGear,
                   adminConfig
                 );
+                const effCd = getEffectiveSkillCooldown(
+                  cardDialogSkill,
+                  getGearPassiveBonuses(targetGear, adminConfig).healCooldownTurns
+                );
                 const cdText = cardDialogSkill.oncePerBattle
                   ? t('skill.oncePerBattle')
                   : cardDialogSkill.isToggle
                   ? t('skill.toggleTag')
-                  : cardDialogSkill.cooldown > 0
-                  ? t('skill.cooldown', { turns: cardDialogSkill.cooldown })
+                  : effCd > 0
+                  ? t('skill.cooldown', { turns: effCd })
                   : t('skill.noCooldown');
                 return `${getClassName(lang, targetClassId)} · ${getSkillCategoryLabel(
                   lang,
@@ -1835,19 +1866,25 @@ export function SkillView() {
               ? getSkillCardPrice(cardObj, adminConfig)
               : null;
             const spCost = getEffectiveSpCost(skill, targetGear, adminConfig);
+            const effCd = getEffectiveSkillCooldown(
+              skill,
+              getGearPassiveBonuses(targetGear, adminConfig).healCooldownTurns
+            );
             const lv1Summary = formatSkillRealSummary(
               skill,
               1,
               lang,
               adminConfig,
-              spCost
+              spCost,
+              effCd
             );
             const maxSummary = formatSkillRealSummary(
               skill,
               skillMaxLevel,
               lang,
               adminConfig,
-              spCost
+              spCost,
+              effCd
             );
 
             return (

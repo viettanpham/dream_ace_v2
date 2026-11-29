@@ -23,6 +23,7 @@ import {
 } from '../data/pilots';
 import {
   CLASS_STARTER_SKILLS,
+  getEffectiveSkillCooldown,
   getScaledSkillStats,
   getSkillById,
   SKILLS_LIST,
@@ -2872,9 +2873,13 @@ function resolveUnitActionCore(
       const scaled = getScaledSkillStats(skill, skillLv, adminConfig);
 
       // Deduct SP, set Cooldown, record Once-Per-Battle
+      const effectiveCooldown = getEffectiveSkillCooldown(
+        skill,
+        actor.derived?.healCooldownTurns ?? 0
+      );
       const nextCooldowns =
-        skill.cooldown > 0
-          ? { ...actor.skillCooldowns, [skill.id]: skill.cooldown }
+        effectiveCooldown > 0
+          ? { ...actor.skillCooldowns, [skill.id]: effectiveCooldown }
           : { ...actor.skillCooldowns };
       const nextUsedOnce = skill.oncePerBattle
         ? [...actor.usedOnceSkills, skill.id]
@@ -3945,18 +3950,38 @@ function resolveUnitActionCore(
             const aIdx = nextUnits.findIndex((u) => u.id === chosenAlly.id);
             const healPowerMult = getCasterHealPowerMult(act);
             const healRecvMult = getTargetHealReceivedMult(chosenAlly);
-            const healAmt = Math.min(
-              Math.max(0, chosenAlly.derived.maxHp - chosenAlly.hp),
-              Math.round(
-                chosenAlly.derived.maxHp *
-                  scaled.buffMagnitude *
-                  healPowerMult *
-                  healRecvMult
-              )
+            const rawHeal = Math.round(
+              chosenAlly.derived.maxHp *
+                scaled.buffMagnitude *
+                healPowerMult *
+                healRecvMult
             );
+            const missingHp = Math.max(0, chosenAlly.derived.maxHp - chosenAlly.hp);
+            const healAmt = Math.min(missingHp, rawHeal);
+            const overheal = Math.max(0, rawHeal - missingHp);
+            const overhealPct = act.derived?.overhealToShieldPct ?? 0;
+            const shieldBlocked =
+              (chosenAlly.id === act.id && shieldBreakAtTurnStart) ||
+              chosenAlly.statuses.some(
+                (s) => s.type === 'shield_break' && s.turnsRemaining > 0
+              );
+            const shieldRoom = Math.max(
+              0,
+              chosenAlly.derived.maxShield - chosenAlly.shield
+            );
+            const perHealCap = Math.round(chosenAlly.derived.maxShield * 0.2);
+            const overflowShield =
+              !shieldBlocked && overheal > 0 && overhealPct > 0
+                ? Math.min(
+                    shieldRoom,
+                    perHealCap,
+                    Math.round((overheal * overhealPct) / 100)
+                  )
+                : 0;
             nextUnits[aIdx] = {
               ...chosenAlly,
               hp: chosenAlly.hp + healAmt,
+              shield: chosenAlly.shield + overflowShield,
               animState: 'shielded',
             };
             if (healAmt > 0) {
@@ -3971,12 +3996,32 @@ function resolveUnitActionCore(
                 skillId: skill.id,
               });
             }
+            if (overflowShield > 0) {
+              events.push({
+                id: nextId('ev'),
+                round,
+                turn: 0,
+                actorId: act.id,
+                targetId: chosenAlly.id,
+                type: 'shield_grant',
+                amount: overflowShield,
+                skillId: skill.id,
+              });
+            }
             popups.push({
               id: nextId('pop'),
               unitId: chosenAlly.id,
               text: `+${healAmt} HP`,
               tone: 'heal',
             });
+            if (overflowShield > 0) {
+              popups.push({
+                id: nextId('pop'),
+                unitId: chosenAlly.id,
+                text: `+${overflowShield} SHD`,
+                tone: 'shield',
+              });
+            }
             logs.push({
               id: nextId('log'),
               round,
@@ -3989,6 +4034,7 @@ function resolveUnitActionCore(
                 target: chosenAlly.name,
                 skillId: skill.id,
                 amount: healAmt,
+                ...(overflowShield > 0 ? { overflowShield } : {}),
               },
             });
             return {

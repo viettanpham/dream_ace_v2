@@ -126,8 +126,8 @@ describe('TASK S1c-2: Generic skill effect specs & Support skills', () => {
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const validated = validateSkillDefinitions(rawSkillsJson);
 
-    expect(validated).toHaveLength(56);
-    expect(SKILLS_LIST).toHaveLength(56);
+    expect(validated).toHaveLength(58);
+    expect(SKILLS_LIST).toHaveLength(58);
     expect(warnSpy).not.toHaveBeenCalled();
     expect(Object.keys(EFFECT_KIND_VALIDATORS)).toContain('spec');
     expect(MOD_EFFECT_KINDS).toContain('spec');

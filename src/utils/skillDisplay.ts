@@ -37,7 +37,11 @@ function fmtMult(val: number): string {
   return `x${Number(val.toFixed(2))}`;
 }
 
-function fmtCooldown(skill: SkillDefinition, lang: Language): string {
+function fmtCooldown(
+  skill: SkillDefinition,
+  lang: Language,
+  effectiveCooldown?: number
+): string {
   if (skill.category === 'passive') {
     return lang === 'vi' ? 'Bị động' : 'Passive';
   }
@@ -47,8 +51,10 @@ function fmtCooldown(skill: SkillDefinition, lang: Language): string {
   if (skill.isToggle) {
     return lang === 'vi' ? 'Bật/Tắt' : 'Toggle';
   }
-  if (skill.cooldown > 0) {
-    return lang === 'vi' ? `Hồi ${skill.cooldown} lượt` : `CD ${skill.cooldown}t`;
+  const cd =
+    typeof effectiveCooldown === 'number' ? effectiveCooldown : skill.cooldown;
+  if (cd > 0) {
+    return lang === 'vi' ? `Hồi ${cd} lượt` : `CD ${cd}t`;
   }
   return lang === 'vi' ? 'Không hồi' : 'No CD';
 }
@@ -505,6 +511,8 @@ function describeEffectAtLevel(
         hpRegenPctAdd: 'BF09',
         executeDmgPct: 'BF02',
         lastStandDefPct: 'BF13',
+        healCooldownTurns: 'BF20',
+        overhealToShieldPct: 'BF12',
       };
       const labelEntry = (key: string, val: number): { full: string; compact: string } => {
         const n = fmtVal(val);
@@ -575,6 +583,23 @@ function describeEffectAtLevel(
             return {
               full: lang === 'vi' ? `+${n}% DEF khi <30% HP` : `+${n}% DEF at <30% HP`,
               compact: `+${n}% DEF <30%`,
+            };
+          case 'healCooldownTurns':
+            return {
+              full:
+                lang === 'vi'
+                  ? `Giảm ${n} lượt hồi chiêu skill hồi (tối thiểu 1)`
+                  : `-${n}t heal skill CD (min 1)`,
+              compact: lang === 'vi' ? `CD hồi -${n}l` : `Heal CD -${n}t`,
+            };
+          case 'overhealToShieldPct':
+            return {
+              full:
+                lang === 'vi'
+                  ? `HP dư → Khiên ${n}% (tối đa 20% SHD)`
+                  : `Overheal → Shield ${n}% (max 20% SHD)`,
+              compact:
+                lang === 'vi' ? `Tràn ${n}% SHD` : `Overflow ${n}%`,
             };
           default:
             return { full: `+${n}`, compact: `+${n}` };
@@ -708,7 +733,8 @@ export function formatSkillRealSummary(
   storedOrPreviewLevel: number,
   lang: Language,
   adminConfig?: Partial<AdminConfig> | null,
-  effectiveSpCost?: number
+  effectiveSpCost?: number,
+  effectiveCooldown?: number
 ): SkillRealSummary {
   const maxLevel = getEffectiveSkillMaxLevel(adminConfig);
   const rawLv = Math.floor(storedOrPreviewLevel || 0);
@@ -736,7 +762,7 @@ export function formatSkillRealSummary(
 
   const spCost =
     typeof effectiveSpCost === 'number' ? effectiveSpCost : skill.spCost;
-  const cooldownText = fmtCooldown(skill, lang);
+  const cooldownText = fmtCooldown(skill, lang, effectiveCooldown);
   const targetText = getSkillTargetLabel(lang, skill.targetType);
 
   const tooltipParts = [

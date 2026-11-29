@@ -70,6 +70,8 @@ export interface GearPassiveBonuses {
   hpRegenPctAdd: number; // e.g., +0.9% own-turn-start self HP regen
   executeDmgPct: number; // e.g., +30% dmg vs <30% HP targets
   lastStandDefPct: number; // e.g., +18% own DEF when <30% HP
+  healCooldownTurns: number; // MG1b: turns reduced on heal/shield-restore skill cooldowns
+  overhealToShieldPct: number; // MG1b: % of instant HP overheal converted to shield (capped 100)
 }
 
 export function createEmptyGearPassiveBonuses(): GearPassiveBonuses {
@@ -95,6 +97,8 @@ export function createEmptyGearPassiveBonuses(): GearPassiveBonuses {
     hpRegenPctAdd: 0,
     executeDmgPct: 0,
     lastStandDefPct: 0,
+    healCooldownTurns: 0,
+    overhealToShieldPct: 0,
   };
 }
 
@@ -259,6 +263,15 @@ export function getGearPassiveBonuses(
               break;
             case 'lastStandDefPct':
               bonuses.lastStandDefPct += entry.value;
+              break;
+            case 'healCooldownTurns':
+              bonuses.healCooldownTurns += entry.value;
+              break;
+            case 'overhealToShieldPct':
+              bonuses.overhealToShieldPct = Math.min(
+                100,
+                bonuses.overhealToShieldPct + entry.value
+              );
               break;
           }
         }

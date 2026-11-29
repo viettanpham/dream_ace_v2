@@ -153,8 +153,8 @@ describe('TASK S1c-1: Generic passive_stat engine & 16 passives table', () => {
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const validated = validateSkillDefinitions(rawSkillsJson);
 
-    expect(validated).toHaveLength(56);
-    expect(SKILLS_LIST).toHaveLength(56);
+    expect(validated).toHaveLength(58);
+    expect(SKILLS_LIST).toHaveLength(58);
     expect(warnSpy).not.toHaveBeenCalled();
 
     for (const id of ALL_16_PASSIVE_IDS) {
@@ -180,7 +180,7 @@ describe('TASK S1c-1: Generic passive_stat engine & 16 passives table', () => {
   });
 
   it('2) every PASSIVE_STAT_KEYS key affects the right stat and caps hold (crit 65, dodge 45, pierce 50)', () => {
-    expect(PASSIVE_STAT_KEYS).toHaveLength(17);
+    expect(PASSIVE_STAT_KEYS).toHaveLength(19);
 
     const baseGear = createDefaultGearUnit('striker', true);
     baseGear.level = 1;

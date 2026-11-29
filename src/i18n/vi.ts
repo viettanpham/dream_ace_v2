@@ -538,6 +538,12 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'skill.sup_passive_reactor.name': 'Lò Phản Ứng Phụ',
   'skill.sup_passive_reactor.desc':
     'Bị động (chỉ bản thân): Đầu lượt tăng +0.5% tái tạo Khiên (và trần) và tự hồi +0.3% HP tối đa mỗi cấp.',
+  'skill.sup_passive_rapid_triage.name': 'Cấp cứu nhanh',
+  'skill.sup_passive_rapid_triage.desc':
+    'Giảm 1 lượt hồi chiêu skill hồi (2 lượt từ Lv5), tối thiểu 1.',
+  'skill.sup_passive_overflow.name': 'Tràn năng lượng',
+  'skill.sup_passive_overflow.desc':
+    'HP hồi dư chuyển thành khiên: 40% (+10%/cấp), tối đa 20% khiên/lần.',
   'skill.sup_healing_field.name': 'Trường Hồi Phục',
   'skill.sup_healing_field.desc':
     'Phát trường nanite diện rộng, hồi 15% HP tối đa cho toàn bộ đồng minh (tương ứng kỹ năng ACE: Trường Hồi Phục / Healing Field).',
@@ -772,9 +778,9 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'log.defend':
     '{actor} bật Khiên năng lượng (-50% sát thương{shieldPart}{spPart}).',
   'log.healSquad':
-    '{actor} kích hoạt {skill} (-{spCost} SP), hồi tổng cộng {total} Khiên/HP cho toàn đội.',
+    '{actor} kích hoạt {skill} (-{spCost} SP), hồi tổng cộng {total} Khiên/HP cho toàn đội.{overflowPart}',
   'log.healSingle':
-    '{actor} dùng {skill} sửa chữa {target} hồi +{amount} HP.',
+    '{actor} dùng {skill} sửa chữa {target} hồi +{amount} HP.{overflowPart}',
   'log.shieldSingle':
     '{actor} dùng {skill} nạp +{amount} Khiên cho {target}.',
   'log.energize':

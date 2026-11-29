@@ -15,6 +15,7 @@ import {
   applyStatus,
   getCasterHealPowerMult,
   getCasterShieldPowerMult,
+  getTargetHealReceivedMult,
 } from './statusEngine';
 import { applySupplyEffects } from './supplyEffects';
 
@@ -262,6 +263,7 @@ export function resolveSkillSpecs(
 
   let totalHpHealed = 0;
   let totalShieldRestored = 0;
+  let totalOverflowShield = 0;
   let totalSpRestored = 0;
   let hadDamage = false;
   let hadHeal = false;
@@ -378,16 +380,47 @@ export function resolveSkillSpecs(
         recordSlot(currentTarget);
         const healPowerMult = getCasterHealPowerMult(currentActor);
         const cappedPct = Math.min(restoreCap, Math.max(0, eff.pct ?? 0));
+        const healRecvMult = getTargetHealReceivedMult(currentTarget);
+        const rawHealVal = cappedPct * healPowerMult * 100;
+        const rawHeal = Math.round(
+          ((Math.max(0, currentTarget.derived.maxHp) * rawHealVal) / 100) *
+            healRecvMult
+        );
+        const missingHp = Math.max(0, currentTarget.derived.maxHp - currentTarget.hp);
+        const overheal = Math.max(0, rawHeal - missingHp);
+        const overhealPct = currentActor.derived?.overhealToShieldPct ?? 0;
+        const shieldBlocked =
+          (currentTarget.id === currentActor.id &&
+            Boolean(ctx?.shieldBreakAtTurnStart)) ||
+          currentTarget.statuses.some(
+            (s) => s.type === 'shield_break' && s.turnsRemaining > 0
+          );
         const applied = applySupplyEffects(currentTarget, [
-          { kind: 'heal_hp_pct', value: cappedPct * healPowerMult * 100 },
+          { kind: 'heal_hp_pct', value: rawHealVal },
         ]);
         const healAmt = applied.gains.hp;
         totalHpHealed += healAmt;
-        lastHealTarget = applied.unit;
-        workingUnits[tIdx] = {
+        const shieldRoom = Math.max(
+          0,
+          applied.unit.derived.maxShield - applied.unit.shield
+        );
+        const perHealCap = Math.round(applied.unit.derived.maxShield * 0.2);
+        const overflowShield =
+          !shieldBlocked && overheal > 0 && overhealPct > 0
+            ? Math.min(
+                shieldRoom,
+                perHealCap,
+                Math.round((overheal * overhealPct) / 100)
+              )
+            : 0;
+        totalOverflowShield += overflowShield;
+        const finalTarget: CombatUnit = {
           ...applied.unit,
+          shield: applied.unit.shield + overflowShield,
           animState: currentTarget.id === currentActor.id ? 'casting' : 'shielded',
         };
+        lastHealTarget = finalTarget;
+        workingUnits[tIdx] = finalTarget;
         if (healAmt > 0) {
           events.push({
             id: nextId('ev'),
@@ -400,12 +433,32 @@ export function resolveSkillSpecs(
             skillId: skill.id,
           });
         }
+        if (overflowShield > 0) {
+          events.push({
+            id: nextId('ev'),
+            round,
+            turn: 0,
+            actorId: currentActor.id,
+            targetId: currentTarget.id,
+            type: 'shield_grant',
+            amount: overflowShield,
+            skillId: skill.id,
+          });
+        }
         popups.push({
           id: nextId('pop'),
           unitId: currentTarget.id,
           text: `+${healAmt} HP`,
           tone: 'heal',
         });
+        if (overflowShield > 0) {
+          popups.push({
+            id: nextId('pop'),
+            unitId: currentTarget.id,
+            text: `+${overflowShield} SHD`,
+            tone: 'shield',
+          });
+        }
         continue;
       }
 
@@ -573,6 +626,9 @@ export function resolveSkillSpecs(
         skillId: skill.id,
         spCost,
         total: totalHpHealed + totalShieldRestored,
+        ...(totalOverflowShield > 0
+          ? { overflowShield: totalOverflowShield }
+          : {}),
       },
     });
   } else {
@@ -589,6 +645,9 @@ export function resolveSkillSpecs(
           target: lastHealTarget.name,
           skillId: skill.id,
           amount: totalHpHealed,
+          ...(totalOverflowShield > 0
+            ? { overflowShield: totalOverflowShield }
+            : {}),
         },
       });
     }
