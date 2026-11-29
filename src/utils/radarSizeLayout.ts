@@ -48,11 +48,15 @@ export const MEDIUM_PHONE_MIN_RADIUS = 14;
 export const MEDIUM_PHONE_MAX_RADIUS = 22;
 export const MEDIUM_MIN_HIT_RECT_PX = 28;
 
+export const LARGE_DESKTOP_HEADER_HEIGHT_PX = 32;
+export const LARGE_MIN_BLIP_RADIUS = 6;
+export const LARGE_MAX_BLIP_RADIUS = 12;
+
 export function shouldShowRadarMiniChips(
   countInLane: number,
   sizeClass: BattleSizeClass = 'small'
 ): boolean {
-  if (sizeClass === 'medium') return false;
+  if (sizeClass === 'medium' || sizeClass === 'large') return false;
   return countInLane < 4;
 }
 
@@ -63,8 +67,8 @@ export function estimateRadarRingOuterRadius(
   markerRadius: number,
   sizeClass: BattleSizeClass = 'small'
 ): number {
-  const safe = Math.max(8, markerRadius);
-  if (sizeClass === 'medium') {
+  const safe = Math.max(6, markerRadius);
+  if (sizeClass === 'medium' || sizeClass === 'large') {
     return Number(safe.toFixed(2));
   }
   if (safe < 17) {
@@ -73,6 +77,78 @@ export function estimateRadarRingOuterRadius(
     return Number((hpR + 1.5).toFixed(2));
   }
   return Number((Math.max(10, Math.round(safe * 0.68)) + 12).toFixed(2));
+}
+
+export interface LargeLaneGridResult {
+  cols: number;
+  rows: number;
+  slotW: number;
+  slotH: number;
+  bodyTop: number;
+  radius: number;
+}
+
+export function computeLargeLaneGrid(
+  isLandscape: boolean,
+  lane: { x: number; y: number; w: number; h: number },
+  countInLane: number
+): LargeLaneGridResult {
+  const n = Math.max(1, countInLane);
+  if (isLandscape) {
+    const cols = 2;
+    const rows = Math.max(1, Math.ceil(n / 2));
+    const bodyTop = lane.y + LARGE_DESKTOP_HEADER_HEIGHT_PX + 2;
+    const bodyBottom = lane.y + lane.h - 12;
+    const bodyH = Math.max(24, bodyBottom - bodyTop);
+    const slotW = lane.w / cols;
+    const slotH = bodyH / rows;
+    const radius = clampInt(
+      Math.floor(Math.min(slotW, slotH) / 2 - 3),
+      LARGE_MIN_BLIP_RADIUS,
+      LARGE_MAX_BLIP_RADIUS
+    );
+    return { cols, rows, slotW, slotH, bodyTop, radius };
+  }
+
+  const rows = 2;
+  const cols = Math.max(1, Math.ceil(n / 2));
+  const bodyTop = lane.y + DESKTOP_RADAR_HEADER_HEIGHT_PX;
+  const bodyBottom = lane.y + lane.h - 2;
+  const bodyH = Math.max(24, bodyBottom - bodyTop);
+  const padX = 4;
+  const slotW = Math.max(12, lane.w - padX * 2) / cols;
+  const slotH = bodyH / rows;
+  const radius = clampInt(
+    Math.floor(Math.min(slotW, slotH) / 2 - 3),
+    LARGE_MIN_BLIP_RADIUS,
+    LARGE_MAX_BLIP_RADIUS
+  );
+  return { cols, rows, slotW, slotH, bodyTop, radius };
+}
+
+export function computeLargeSlotPosition(
+  isLandscape: boolean,
+  lane: { x: number; y: number; w: number; h: number },
+  idx: number,
+  countInLane: number,
+  grid?: LargeLaneGridResult
+): { x: number; y: number } {
+  const g = grid ?? computeLargeLaneGrid(isLandscape, lane, countInLane);
+  if (isLandscape) {
+    const colIdx = Math.min(1, Math.floor(idx / g.rows));
+    const rowIdx = idx - colIdx * g.rows;
+    return {
+      x: lane.x + (colIdx + 0.5) * g.slotW,
+      y: g.bodyTop + (rowIdx + 0.5) * g.slotH,
+    };
+  }
+  const padX = 4;
+  const rowIdx = Math.min(1, Math.floor(idx / g.cols));
+  const colIdx = idx - rowIdx * g.cols;
+  return {
+    x: lane.x + padX + (colIdx + 0.5) * g.slotW,
+    y: g.bodyTop + (rowIdx + 0.5) * g.slotH,
+  };
 }
 
 function clampInt(value: number, min: number, max: number): number {
