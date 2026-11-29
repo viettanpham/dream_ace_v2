@@ -76,14 +76,21 @@ afterEach(() => {
 });
 
 describe('TASK AUTO-6 — Priority list 3->6 skills & Rule limit 8->12', () => {
-  it('derives MAX_PRIORITY_SKILLS from BALANCE_CONFIG.maxEquippedActiveSkills (6) and sets maxTacticsRules = 12', () => {
+  it('derives MAX_PRIORITY_SKILLS from BALANCE_CONFIG.maxEquippedActiveSkills (9) and sets maxTacticsRules = 12', () => {
+    // (TEST-FIX / SKSLOT-a): maxEquippedActiveSkills and MAX_PRIORITY_SKILLS bumped from 6 -> 9
     expect(MAX_PRIORITY_SKILLS).toBe(BALANCE_CONFIG.maxEquippedActiveSkills);
-    expect(MAX_PRIORITY_SKILLS).toBe(6);
+    expect(MAX_PRIORITY_SKILLS).toBe(9);
     expect(BALANCE_CONFIG.maxTacticsRules).toBe(12);
   });
 
-  it('UI toggle fills up to 6 priority skills with A..F badges and replaces the last entry when full', () => {
-    const sevenSkills = [...STRIKER_6_BAR, 'gen_thruster_feint'];
+  it('UI toggle fills up to 9 priority skills with A..I badges and replaces the last entry when full', () => {
+    const nineSkills = [
+      ...STRIKER_6_BAR,
+      'str_solar_capacitor',
+      'str_corrosive_rounds',
+      'str_phase_shroud',
+    ];
+    const tenSkills = [...nineSkills, 'gen_thruster_feint'];
     const baseState = useGameStore.getState();
 
     useGameStore.setState({
@@ -95,12 +102,14 @@ describe('TASK AUTO-6 — Priority list 3->6 skills & Rule limit 8->12', () => {
           ...baseState.pilot.gears,
           striker: {
             ...baseState.pilot.gears.striker,
-            equippedSkillBar: sevenSkills,
+            // (TEST-FIX / SKSLOT-a): AutoTacticsModal caps priority slots by getUnlockedActiveSlots(level)
+            level: 50,
+            equippedSkillBar: tenSkills,
             tactics: {
               ...baseState.pilot.gears.striker.tactics,
               mode: 'simple',
               simple: {
-                ...createDefaultSimpleTactics('striker', sevenSkills),
+                ...createDefaultSimpleTactics('striker', tenSkills),
                 prioritySkillIds: [],
               },
             },
@@ -113,9 +122,9 @@ describe('TASK AUTO-6 — Priority list 3->6 skills & Rule limit 8->12', () => {
       root!.render(createElement(AutoTacticsModal));
     });
 
-    // Label displays dynamic MAX (6) in vi and en
+    // (TEST-FIX / SKSLOT-a): Label displays dynamic MAX (9) in vi and en
     expect(container!.textContent).toContain(
-      '5. Kỹ năng ưu tiên (Tối đa 6, A > B > C ...)'
+      '5. Kỹ năng ưu tiên (Tối đa 9, A > B > C ...)'
     );
 
     const clickSkillBtn = (skillId: string) => {
@@ -129,34 +138,40 @@ describe('TASK AUTO-6 — Priority list 3->6 skills & Rule limit 8->12', () => {
       });
     };
 
-    // Click first 6 skills -> pushes cleanly up to 6
-    for (const sid of STRIKER_6_BAR) {
+    // Click first 9 skills -> pushes cleanly up to 9
+    for (const sid of nineSkills) {
       clickSkillBtn(sid);
     }
     let priorityIds =
       useGameStore.getState().pilot.gears.striker.tactics.simple!.prioritySkillIds;
-    expect(priorityIds).toEqual(STRIKER_6_BAR);
-    expect(container!.textContent).toContain('F');
+    expect(priorityIds).toEqual(nineSkills);
+    expect(container!.textContent).toContain('I');
 
-    // Click 7th skill -> replaces LAST (6th) entry
+    // Click 10th skill -> replaces LAST (9th) entry
     clickSkillBtn('gen_thruster_feint');
     priorityIds =
       useGameStore.getState().pilot.gears.striker.tactics.simple!.prioritySkillIds;
-    expect(priorityIds).toHaveLength(6);
+    expect(priorityIds).toHaveLength(9);
     expect(priorityIds[0]).toBe('str_hotload_shells');
-    expect(priorityIds[4]).toBe('str_carpet_salvo');
-    expect(priorityIds[5]).toBe('gen_thruster_feint');
+    expect(priorityIds[7]).toBe('str_corrosive_rounds');
+    expect(priorityIds[8]).toBe('gen_thruster_feint');
 
-    // Verify EN label also shows 6
+    // Verify EN label also shows 9
     act(() => {
       useGameStore.setState({ language: 'en' });
     });
     expect(container!.textContent).toContain(
-      '5. Priority Skills (Max 6, A > B > C ...)'
+      '5. Priority Skills (Max 9, A > B > C ...)'
     );
   });
 
-  it('sanitizer keeps up to 6 valid bar skills, drops duplicates/non-bar/passive/cross-class, and preserves old 3-skill saved list without auto-fill', () => {
+  it('sanitizer keeps up to 9 valid bar skills, drops duplicates/non-bar/passive/cross-class, and preserves old 3-skill saved list without auto-fill', () => {
+    const nineSkills = [
+      ...STRIKER_6_BAR,
+      'str_solar_capacitor',
+      'str_corrosive_rounds',
+      'str_phase_shroud',
+    ];
     const bar = [...STRIKER_6_BAR];
     const sanitized = sanitizeSimpleTacticsConfig(
       'striker',
@@ -178,7 +193,7 @@ describe('TASK AUTO-6 — Priority list 3->6 skills & Rule limit 8->12', () => {
           'str_viper_sweep',
           'str_carpet_salvo',
           'gen_hull_brace',
-          'gen_thruster_feint', // not on bar -> exceeds/excluded
+          'gen_thruster_feint', // not on bar -> excluded
         ],
       },
       bar
@@ -187,15 +202,15 @@ describe('TASK AUTO-6 — Priority list 3->6 skills & Rule limit 8->12', () => {
     expect(sanitized.prioritySkillIds).toEqual(STRIKER_6_BAR);
     expect(sanitized.prioritySkillIds).toHaveLength(6);
 
-    // Also confirm 7 valid bar skills get sliced at MAX_PRIORITY_SKILLS (6)
-    const sevenBar = [...STRIKER_6_BAR, 'gen_thruster_feint'];
+    // (TEST-FIX / SKSLOT-a): 10 valid bar skills get sliced at MAX_PRIORITY_SKILLS (9)
+    const tenBar = [...nineSkills, 'gen_thruster_feint'];
     const sliced = sanitizeSimpleTacticsConfig(
       'striker',
-      { prioritySkillIds: sevenBar },
-      sevenBar
+      { prioritySkillIds: tenBar },
+      tenBar
     );
-    expect(sliced.prioritySkillIds).toHaveLength(6);
-    expect(sliced.prioritySkillIds).toEqual(STRIKER_6_BAR);
+    expect(sliced.prioritySkillIds).toHaveLength(9);
+    expect(sliced.prioritySkillIds).toEqual(nineSkills);
 
     // Old saved 3-skill list loads with its 3 skills untouched (no auto-fill)
     const savedThree = sanitizeSimpleTacticsConfig(

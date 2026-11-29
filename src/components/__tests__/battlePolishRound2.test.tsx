@@ -500,11 +500,12 @@ describe('4) Radar speech bubble truncation, 1.5s auto-hide, bubbles-off toggle,
     );
 
     // Compact buff popup is marked compact while damage popup is not
+    // (TEST-FIX / POP-ICON / POP-ICON2): popups render Material Symbol icon glyphs and compact stat prefix
     const popups = Array.from(
       container!.querySelectorAll('[data-testid="damage-popup"]')
     );
-    const buffPopup = popups.find((el) => el.textContent === 'WPN +30%');
-    const dmgPopup = popups.find((el) => el.textContent === '-120');
+    const buffPopup = popups.find((el) => el.textContent?.includes('+30%'));
+    const dmgPopup = popups.find((el) => el.textContent?.includes('-120'));
     expect(buffPopup?.getAttribute('data-popup-compact')).toBe('true');
     expect(dmgPopup?.getAttribute('data-popup-compact')).toBe('false');
 

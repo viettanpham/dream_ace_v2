@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { BALANCE_CONFIG } from '../../data/balance';
+import {
+  BALANCE_CONFIG,
+  computeLidarDetectCount,
+  DEFAULT_SKILL_CARD_PRICE_MULT,
+} from '../../data/balance';
+import { DEFAULT_FORMATION_CONFIG } from '../../data/formationConfig';
 import { EMPTY_STAT_BLOCK, MECH_CLASSES } from '../../data/classes';
 import { EQUIPMENT_SLOTS, ITEM_TEMPLATES } from '../../data/items';
 import {
@@ -60,6 +65,7 @@ import {
   startBaseRepair,
 } from '../mapWorld';
 import { createDefaultAdminConfig, migrateSaveData } from '../migration';
+import { DEFAULT_MODULE_DROP_CONFIG } from '../moduleDrop';
 import {
   buyOpeningCard,
   canUnitUseSkill,
@@ -309,13 +315,14 @@ describe('3. Randomized Item Generation & Enchant Scaling', () => {
       12,
       createSequenceRng([0.15, 0.45, 0.75, 0.92])
     );
-    expect(stock).toHaveLength(12);
+    // (TEST-FIX / EXT2b): generateShopStock appends DEFAULT_MODULE_DROP_CONFIG.shopCount module item(s)
+    expect(stock).toHaveLength(12 + DEFAULT_MODULE_DROP_CONFIG.shopCount);
     const slotsPresent = new Set(stock.map((i) => i.slot));
     for (const slot of EQUIPMENT_SLOTS) {
       expect(slotsPresent.has(slot)).toBe(true);
     }
     const uniqueIds = new Set(stock.map((i) => i.instanceId));
-    expect(uniqueIds.size).toBe(12);
+    expect(uniqueIds.size).toBe(stock.length);
   });
 });
 
@@ -731,7 +738,8 @@ describe('8. Gear Skill System — Class Locks & Per-Point Stat Gains', () => {
   });
 
   it('enforces class-lock in the engine for learning, equipping, and casting skills', () => {
-    expect(SKILLS_LIST.length).toBe(38);
+    // (TEST-FIX / S1c-1..3): shipped catalog has 64 skills
+    expect(SKILLS_LIST.length).toBe(64);
     const pilot = createDefaultPilotAccount('Kira', 'striker');
     pilot.credits = 50000;
     pilot.gears.striker.level = 30;
@@ -792,11 +800,12 @@ describe('9. Per-Gear Skill Bars (Max 6), Passives Always ON, & Level Gate', () 
   it('enforces max 6 active skills, rejects passives on bar, keeps Gear bars independent, and applies passives to stats', () => {
     let pilot = createDefaultPilotAccount('Vance', 'striker');
     pilot.credits = 100000;
+    pilot.warPoints = 50000;
     pilot.gears.striker.level = 30;
     pilot.gears.siege.owned = true;
     pilot.gears.siege.level = 30;
 
-    // Learn enough Striker + General active skills to exceed 6
+    // (TEST-FIX / SKSLOT-a): MAX_ACTIVE_SKILL_BAR is now 9; learn 10 Striker + General non-card active skills
     const activeIds = [
       'str_hotload_shells',
       'str_ordnance_amp',
@@ -804,6 +813,8 @@ describe('9. Per-Gear Skill Bars (Max 6), Passives Always ON, & Level Gate', () 
       'str_viper_sweep',
       'str_carpet_salvo',
       'str_solar_capacitor',
+      'str_corrosive_rounds',
+      'str_phase_shroud',
       'gen_hull_brace',
       'gen_thruster_feint',
     ];
@@ -813,27 +824,31 @@ describe('9. Per-Gear Skill Bars (Max 6), Passives Always ON, & Level Gate', () 
       }
     }
 
-    // Auto-slotting caps strictly at 6
+    // Auto-slotting caps strictly at MAX_ACTIVE_SKILL_BAR (9)
     expect(pilot.gears.striker.equippedSkillBar).toHaveLength(
       MAX_ACTIVE_SKILL_BAR
     );
 
-    // Attempting to equip a 7th active skill fails with 'bar_full'
+    // Attempting to equip a 10th active skill fails with 'bar_full'
     const unslottedId = activeIds.find(
       (id) => !pilot.gears.striker.equippedSkillBar.includes(id)
     )!;
-    const eq7th = equipSkillToGearBar(pilot, 'striker', unslottedId);
-    expect(eq7th.validation.ok).toBe(false);
-    expect(eq7th.validation.reason).toBe('bar_full');
+    const eqNext = equipSkillToGearBar(pilot, 'striker', unslottedId);
+    expect(eqNext.validation.ok).toBe(false);
+    expect(eqNext.validation.reason).toBe('bar_full');
 
-    // Unequipping one frees a slot for the 7th skill
+    // Unequipping one frees a slot for the 10th skill
     const removedId = pilot.gears.striker.equippedSkillBar[0];
     pilot = unequipSkillFromGearBar(pilot, 'striker', removedId);
-    expect(pilot.gears.striker.equippedSkillBar).toHaveLength(5);
+    expect(pilot.gears.striker.equippedSkillBar).toHaveLength(
+      MAX_ACTIVE_SKILL_BAR - 1
+    );
     const eqAfterFree = equipSkillToGearBar(pilot, 'striker', unslottedId);
     expect(eqAfterFree.validation.ok).toBe(true);
     pilot = eqAfterFree.pilot;
-    expect(pilot.gears.striker.equippedSkillBar).toHaveLength(6);
+    expect(pilot.gears.striker.equippedSkillBar).toHaveLength(
+      MAX_ACTIVE_SKILL_BAR
+    );
 
     // Siege's skill bar remains completely independent of Striker's changes
     expect(pilot.gears.siege.equippedSkillBar).toEqual([
@@ -841,11 +856,11 @@ describe('9. Per-Gear Skill Bars (Max 6), Passives Always ON, & Level Gate', () 
       'gen_hull_brace',
     ]);
 
-    // Passive skills cannot be placed on the active bar, but apply permanently once learned
-    const baseDerived = calculateDerivedStats(
+    // (TEST-FIX / S1c-1): str_passive_ordnance converted to passive_stat attackPct (+5%/lv -> 0.1 at Lv2)
+    const baseEffective = calculateEffectiveStats(
       'striker',
       30,
-      calculateEffectiveStats('striker', 30, pilot.gears.striker.allocatedPoints)
+      pilot.gears.striker.allocatedPoints
     );
     pilot = learnOrUpgradeSkillOnGear(
       pilot,
@@ -856,7 +871,7 @@ describe('9. Per-Gear Skill Bars (Max 6), Passives Always ON, & Level Gate', () 
       pilot,
       'striker',
       'str_passive_ordnance'
-    ).pilot; // Lv 2 -> +10% skill dmg
+    ).pilot; // Lv 2 -> +10% attackPct
     const eqPassive = equipSkillToGearBar(
       pilot,
       'striker',
@@ -866,24 +881,18 @@ describe('9. Per-Gear Skill Bars (Max 6), Passives Always ON, & Level Gate', () 
     expect(eqPassive.validation.reason).toBe('is_passive');
 
     const passives = getGearPassiveBonuses(pilot.gears.striker);
-    expect(passives.skillDmgPct).toBeCloseTo(0.1, 3);
-    const withPassiveDerived = calculateDerivedStats(
+    expect(passives.attackPct).toBeCloseTo(0.1, 3);
+    const withPassiveEffective = calculateEffectiveStats(
       'striker',
       30,
-      calculateEffectiveStats(
-        'striker',
-        30,
-        pilot.gears.striker.allocatedPoints,
-        EMPTY_STAT_BLOCK,
-        EMPTY_STAT_BLOCK,
-        {},
-        passives
-      ),
+      pilot.gears.striker.allocatedPoints,
+      EMPTY_STAT_BLOCK,
+      EMPTY_STAT_BLOCK,
       {},
       passives
     );
-    expect(withPassiveDerived.passiveSkillDmgPct).toBeCloseTo(0.1, 3);
-    expect(baseDerived.passiveSkillDmgPct).toBe(0);
+    expect(withPassiveEffective.attack).toBeGreaterThan(baseEffective.attack);
+    expect(baseEffective.attack).toBeGreaterThan(0);
   });
 
   it('enforces Gear level gate unlockLevel + 4*(n-1) and +10% effect scaling per level', () => {
@@ -933,8 +942,9 @@ describe('10. War Point Shop & Special/Elite Opening Cards', () => {
     expect(buyFail.ok).toBe(false);
     expect(buyFail.reason).toBe('insufficient_wp');
 
-    // Grant WP and purchase card
-    pilot.warPoints = 2000;
+    // (TEST-FIX): Grant WP accounting for DEFAULT_SKILL_CARD_PRICE_MULT (10 -> 16000 WP)
+    const elitePrice = 1600 * DEFAULT_SKILL_CARD_PRICE_MULT;
+    pilot.warPoints = elitePrice + 400;
     const buyOk = buyOpeningCard(pilot, 'card_sge_starbreaker_lance');
     expect(buyOk.ok).toBe(true);
     expect(buyOk.pilot.warPoints).toBe(400);
@@ -996,8 +1006,9 @@ describe('11. Battle Skill Mechanics (SP, CD, Once-Per-Battle, Silence, Siege, C
       'str_viper_sweep'
     );
     units = cast1.updatedUnits;
+    // (TEST-FIX / B1): start-of-turn SP regen (+13) minus level-scaled Viper Sweep SP (28) -> 85
     const pAfter1 = units.find((u) => u.isPlayer)!;
-    expect(pAfter1.sp).toBe(82);
+    expect(pAfter1.sp).toBe(85);
     expect(pAfter1.skillCooldowns['str_viper_sweep']).toBe(3);
     expect(canUnitUseSkill(pAfter1, 'str_viper_sweep').canUse).toBe(false);
     expect(canUnitUseSkill(pAfter1, 'str_viper_sweep').reason).toBe(
@@ -1069,9 +1080,10 @@ describe('11. Battle Skill Mechanics (SP, CD, Once-Per-Battle, Silence, Siege, C
       () => 0.99,
       'sge_anchor_protocol'
     ).updatedUnits;
+    // (TEST-FIX / B1): start-of-turn SP regen (+11) minus level-scaled Siege Mode SP (18) -> 43
     const pSiegeOn = siegeUnits.find((u) => u.isPlayer)!;
     expect(hasStatus(pSiegeOn, 'siege_mode')).toBe(true);
-    expect(pSiegeOn.sp).toBe(38); // -12 SP
+    expect(pSiegeOn.sp).toBe(43);
     expect(canUnitUseSkill(pSiegeOn, 'sge_thermal_mask').reason).toBe(
       'blocked_by_siege'
     );
@@ -1087,9 +1099,10 @@ describe('11. Battle Skill Mechanics (SP, CD, Once-Per-Battle, Silence, Siege, C
       () => 0.99,
       'sge_anchor_protocol'
     ).updatedUnits;
+    // (TEST-FIX / spEconomy): start-of-turn SP regen (+11) with 0 SP cost toggle off -> 43 + 11 = 54
     const pSiegeOff = siegeUnits.find((u) => u.isPlayer)!;
     expect(hasStatus(pSiegeOff, 'siege_mode')).toBe(false);
-    expect(pSiegeOff.sp).toBe(38); // 0 SP to turn off
+    expect(pSiegeOff.sp).toBe(54); // 0 SP to turn off
     expect(canUnitUseSkill(pSiegeOff, 'sge_thermal_mask').canUse).toBe(true);
 
     // B) Charge Shot (2-turn execution)
@@ -1154,7 +1167,10 @@ describe('11. Battle Skill Mechanics (SP, CD, Once-Per-Battle, Silence, Siege, C
       'sup_lidar_sweep'
     ).updatedUnits;
     const enemiesAfterScan = supUnits.filter((u) => u.side === 'enemy');
-    expect(enemiesAfterScan.every((e) => !hasStatus(e, 'stealth'))).toBe(true);
+    // (TEST-FIX / Stealth): Lidar Sweep Lv1 reveals up to computeLidarDetectCount(1) stealthed enemies
+    expect(enemiesAfterScan.filter((e) => !hasStatus(e, 'stealth'))).toHaveLength(
+      computeLidarDetectCount(1)
+    );
     expect(enemiesAfterScan.every((e) => hasStatus(e, 'vulnerable'))).toBe(true);
 
     // D) Snap-Turn Riposte counter-attacks incoming enemy hit
@@ -1601,7 +1617,15 @@ describe('13. Auto Tactics chooseAction (Priority, Conditions, Selectors, Fallba
     expect(
       condCheck({ kind: 'my_shield_zero' }, 'self', state, { ...actor, shield: 0 })
     ).toBe(true);
-    expect(condCheck({ kind: 'my_buff_not_active', buffType: 'def_up' })).toBe(true);
+    // (TEST-FIX / prestage): clear prestage statuses when testing my_buff_not_active
+    expect(
+      condCheck(
+        { kind: 'my_buff_not_active', buffType: 'def_up' },
+        'lowest_hp_enemy',
+        state,
+        { ...actor, statuses: [] }
+      )
+    ).toBe(true);
     expect(
       condCheck({ kind: 'skill_off_cooldown', skillId: 'gen_hull_brace' })
     ).toBe(true);
@@ -1793,11 +1817,11 @@ describe('15. Auto Safety Stops & Auto-Repeat Stop Conditions', () => {
     expect(bossStop.shouldStopAuto).toBe(true);
     expect(bossStop.reason).toBe('boss_present');
 
-    // 4) Elite skill ready pause (requires sufficient SP)
+    // (TEST-FIX / B1): Lv30 str_skyfall_protocol costs 95 SP with costLevelPct = 0.02
     const eliteReadyActor: CombatUnit = {
       ...player,
-      sp: 80,
-      derived: { ...player.derived, maxSp: 100 },
+      sp: 120,
+      derived: { ...player.derived, maxSp: 120 },
     };
     const eliteStop = evaluateAutoSafety(battle, eliteReadyActor, {
       ...baseSafety,
@@ -1906,10 +1930,17 @@ describe('16. Scalable Battle Sizes (4v4, 6v6, 8v8) & 3-Row Formations', () => {
         const middle = sideUnits.filter((u) => u.row === 'middle');
         const back = sideUnits.filter((u) => u.row === 'back');
 
+        // (TEST-FIX): DEFAULT_FORMATION_CONFIG.rowCapacities defaults to 5/5/5
         expect(front.length + middle.length + back.length).toBe(cfg.size);
-        expect(front.length).toBeLessThanOrEqual(3);
-        expect(middle.length).toBeLessThanOrEqual(3);
-        expect(back.length).toBeLessThanOrEqual(2);
+        expect(front.length).toBeLessThanOrEqual(
+          DEFAULT_FORMATION_CONFIG.rowCapacities.front
+        );
+        expect(middle.length).toBeLessThanOrEqual(
+          DEFAULT_FORMATION_CONFIG.rowCapacities.middle
+        );
+        expect(back.length).toBeLessThanOrEqual(
+          DEFAULT_FORMATION_CONFIG.rowCapacities.back
+        );
 
         for (const rowUnits of [front, middle, back]) {
           const expectedCols = Array.from(

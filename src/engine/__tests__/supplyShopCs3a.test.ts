@@ -265,7 +265,8 @@ describe('TASK CS3a — Supply Shop Stock, Buy/Sell, Persistence & Opening Card 
       special: 800,
       elite: 1600,
     });
-    const specialCard = OPENING_CARDS_LIST.find((c) => c.category === 'special');
+    // (TEST-FIX / S1c-3): non-elite opening cards now have category 'normal'/'passive' with 800 WP base cost
+    const specialCard = OPENING_CARDS_LIST.find((c) => c.category !== 'elite');
     const eliteCard = OPENING_CARDS_LIST.find((c) => c.category === 'elite');
     expect(specialCard?.warPointCost).toBe(800);
     expect(eliteCard?.warPointCost).toBe(1600);

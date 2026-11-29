@@ -195,8 +195,9 @@ describe('CARD-POP2 zone & icons', () => {
     expect(nodes[4].textContent).toContain('-30');
     expect(nodes[4].textContent).not.toContain('SPLASH');
 
+    // (TEST-FIX / POP-ICON2): REDLINE FURY! maps to splash icon + localized 'CUỒNG NỘ' / 'REDLINE FURY!'
     const furyNode = nodes[5];
-    expect(furyNode.querySelector('[data-testid="card-popup-icon"]')).toBeNull();
-    expect(furyNode.textContent).toContain('REDLINE FURY!');
+    expect(furyNode.querySelector('[data-testid="card-popup-icon"]')?.getAttribute('data-popup-icon-kind')).toBe('splash');
+    expect(furyNode.textContent).toMatch(/CUỒNG NỘ|REDLINE FURY!/);
   });
 });

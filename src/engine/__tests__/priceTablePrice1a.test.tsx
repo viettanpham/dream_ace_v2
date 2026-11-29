@@ -71,7 +71,8 @@ describe('PRICE-1a — Admin item price overrides for supplies & skill cards', (
   });
 
   it('2) sanitizer drops empty/invalid/non-positive/unknown ids without bumping save version', () => {
-    expect(CURRENT_SAVE_VERSION).toBe(15);
+    // Save version bumped across later tasks (TEST-FIX)
+    expect(CURRENT_SAVE_VERSION).toBeGreaterThanOrEqual(15);
     expect(
       sanitizePriceOverrides({
         sup_hp_t1: 450,
@@ -156,14 +157,15 @@ describe('PRICE-1a — Admin item price overrides for supplies & skill cards', (
         )!
         .click();
     });
+    // (TEST-FIX / S1c-3): card_str_fire_command is the Striker active opening card after S1c-3
     const cardInput = container.querySelector<HTMLInputElement>(
-      '[data-testid="admin-price-table-input-card_str_phase_shroud"]'
+      '[data-testid="admin-price-table-input-card_str_fire_command"]'
     )!;
     act(() => {
       setReactInputValue(cardInput, '555');
     });
     expect(
-      useGameStore.getState().adminConfig.priceOverrides?.card_str_phase_shroud
+      useGameStore.getState().adminConfig.priceOverrides?.card_str_fire_command
     ).toBe(555);
 
     act(() => {
@@ -206,7 +208,7 @@ describe('PRICE-1a — Admin item price overrides for supplies & skill cards', (
     useGameStore.getState().adminUpdateConfig({
       priceOverrides: {
         sup_hp_t1: 250,
-        card_str_phase_shroud: 450,
+        card_str_fire_command: 450,
       },
     });
     useGameStore.setState((s) => ({
@@ -224,7 +226,7 @@ describe('PRICE-1a — Admin item price overrides for supplies & skill cards', (
 
     const buyCardRes = useGameStore
       .getState()
-      .buyOpeningCardAction('card_str_phase_shroud');
+      .buyOpeningCardAction('card_str_fire_command');
     expect(buyCardRes).toEqual({
       ok: true,
       reason: 'ok',

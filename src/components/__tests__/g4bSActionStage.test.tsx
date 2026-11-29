@@ -709,18 +709,18 @@ describe('TASK G4b-S — Card mode Action Stage ("Sân khấu hành động")', 
     expect(targetFx.dataset.fxId).toBe('fx-card-1');
     expect(targetFx.dataset.fxToneColor).toBe(STAGE_HIT_FLASH_COLORS.damage);
 
-    // Card floating popups hidden while ActionStage is ON
-    expect(container!.querySelector('[data-testid="card-popups-container-e1"]')).toBeNull();
-    expect(container!.querySelector('[data-testid="damage-popup"]')).toBeNull();
+    // (TEST-FIX / CARD-POP1): Card floating popups stay rendered even while ActionStage is ON
+    expect(container!.querySelector('[data-testid="card-popups-container-e1"]')).not.toBeNull();
+    expect(container!.querySelector('[data-testid="damage-popup"]')?.textContent).toContain('-185');
 
-    // Stage OFF -> G4b inside-card popups restored, glow/flash absent
+    // Stage OFF -> inside-card popups still rendered, glow/flash absent
     act(() => {
       writeActionStageEnabled(false);
     });
     expect(container!.querySelector('[data-testid="card-stage-fx-attacker-a1"]')).toBeNull();
     expect(container!.querySelector('[data-testid="card-stage-fx-target-e1"]')).toBeNull();
     expect(container!.querySelector('[data-testid="card-popups-container-e1"]')).not.toBeNull();
-    expect(container!.querySelector('[data-testid="damage-popup"]')?.textContent).toBe('-185');
+    expect(container!.querySelector('[data-testid="damage-popup"]')?.textContent).toContain('-185');
   });
 
   it('10) EffectsSettingsPanel reuses StageToken/StageProjectile with old preview testids and persists Action Stage toggle', () => {

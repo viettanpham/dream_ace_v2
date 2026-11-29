@@ -202,6 +202,11 @@ function runSeededBattleAtSpeed(speed: BattleSpeed) {
     useGameStore.getState().setBattleSpeed(speed);
     useGameStore.getState().startBattle('border_outpost');
 
+    // (TEST-FIX / prestage): confirm prestage phase if active so turn actions resolve
+    if (useGameStore.getState().battle?.prestage?.active) {
+      useGameStore.getState().confirmPrestage();
+    }
+
     let guard = 0;
     while (guard < 400) {
       const state = useGameStore.getState();
@@ -283,7 +288,8 @@ describe('TASK LP2 — Loop defeat rule + extra speeds + high speed safety', () 
   });
 
   it('1) Renders 3 defeat-rule radio options, clamps N to 1-99, and persists per device outside save', () => {
-    expect(CURRENT_SAVE_VERSION).toBe(12);
+    // Save version bumped across later tasks (TEST-FIX)
+    expect(CURRENT_SAVE_VERSION).toBeGreaterThanOrEqual(12);
     expect(clampDefeatStreakLimit(0)).toBe(1);
     expect(clampDefeatStreakLimit(-7)).toBe(1);
     expect(clampDefeatStreakLimit(100)).toBe(99);

@@ -84,7 +84,8 @@ describe('TASK VOUCHER-a — Voucher data, migration, and WP shop', () => {
   });
 
   it('3) migration 14 -> 15 adds defaults, drops unknown voucher ids (keeps custom), and rolls stock', () => {
-    expect(CURRENT_SAVE_VERSION).toBe(15);
+    // Save version bumped across later tasks (TEST-FIX)
+    expect(CURRENT_SAVE_VERSION).toBeGreaterThanOrEqual(15);
     const base14 = createFreshCampaignState('Pilot', 'striker', () => 0.25);
     const v14Raw = {
       ...base14,

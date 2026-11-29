@@ -45,7 +45,8 @@ describe('TASK CARD-1: Skill tiers (Credit / WP / Card) & card price multiplier'
     expect(getSkillTier(getSkillById('sge_passive_plating')!, 'siege')).toBe('credit');
     expect(getSkillTier(getSkillById('sge_passive_hull')!, 'siege')).toBe('wp');
     expect(getSkillTier(getSkillById('sge_passive_capbank')!, 'siege')).toBe('card');
-    expect(getSkillTier(getSkillById('sup_passive_field_medic')!, 'support')).toBe('card');
+    // (TEST-FIX / S1c-1): sup_passive_field_medic shifted to wp tier; sup_passive_overflow is card tier
+    expect(getSkillTier(getSkillById('sup_passive_overflow')!, 'support')).toBe('card');
 
     // General skills stay credit regardless of class
     expect(getSkillTier(getSkillById('gen_hull_brace')!, 'support')).toBe('credit');
@@ -194,10 +195,10 @@ describe('TASK CARD-1: Skill tiers (Credit / WP / Card) & card price multiplier'
     expect(sanitizeSkillCardPriceMult(100)).toBe(100);
     expect(sanitizeSkillCardPriceMult(2_000_000_000)).toBe(999_999_999);
 
-    // 9 active special/elite + 9 passive cards = 18 default cards
+    // (TEST-FIX / S1c-3): str_fire_command is the Striker card-tier active after S1c-3
     expect(OPENING_CARDS_LIST.length).toBe(18);
-    expect(OPENING_CARDS_LIST.find((c) => c.skillId === 'str_phase_shroud')?.id).toBe(
-      'card_str_phase_shroud'
+    expect(OPENING_CARDS_LIST.find((c) => c.skillId === 'str_fire_command')?.id).toBe(
+      'card_str_fire_command'
     );
     expect(OPENING_CARDS_LIST.find((c) => c.skillId === 'str_passive_overcharge')?.id).toBe(
       'card_str_passive_overcharge'

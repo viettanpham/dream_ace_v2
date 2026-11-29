@@ -240,17 +240,19 @@ describe('3-Row Formation System', () => {
       const attacker = battle.units.find((u) => u.isPlayer)!;
       const target = battle.units.find((u) => u.side === 'enemy')!;
 
-      const baseDef = target.derived.defenseRating;
+      // (TEST-FIX / prestage): clear prestage/NPC def_up statuses so row DEF modifiers are measured cleanly
+      const cleanTarget = { ...target, statuses: [] };
+      const baseDef = cleanTarget.derived.defenseRating;
       const frontDef = getEffectiveUnitDefense(
-        { ...target, row: 'front' },
+        { ...cleanTarget, row: 'front' },
         DEFAULT_FORMATION_CONFIG
       );
       const middleDef = getEffectiveUnitDefense(
-        { ...target, row: 'middle' },
+        { ...cleanTarget, row: 'middle' },
         DEFAULT_FORMATION_CONFIG
       );
       const backDef = getEffectiveUnitDefense(
-        { ...target, row: 'back' },
+        { ...cleanTarget, row: 'back' },
         DEFAULT_FORMATION_CONFIG
       );
 

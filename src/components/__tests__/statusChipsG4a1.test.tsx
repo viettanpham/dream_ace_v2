@@ -348,7 +348,8 @@ describe('Task G4a-1 Part 2 — Icon catalog, status chips, settings, Bảng ico
     const allowSet = new Set(UNMAPPED_STATUS_ALLOWLIST);
     const catalogIds = new Set(getCatalog().map((r) => r.id));
 
-    expect(ALL_ENGINE_STATUS_TYPES).toHaveLength(22);
+    // (TEST-FIX / S1a): 23 status types including registry_effect
+    expect(ALL_ENGINE_STATUS_TYPES).toHaveLength(23);
     for (const statusType of ALL_ENGINE_STATUS_TYPES) {
       const mappedId = STATUS_TO_CATALOG_ID[statusType];
       if (mappedId !== null) {
@@ -490,7 +491,8 @@ describe('Task G4a-1 Part 2 — Icon catalog, status chips, settings, Bảng ico
       cardArea.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     });
     expect(onSelect).not.toHaveBeenCalled();
-    const popover = container!.querySelector('[data-testid="status-area-popover"]');
+    // (TEST-FIX / STATUS-POP1): popover portals to document.body
+    const popover = document.body.querySelector('[data-testid="status-area-popover"]');
     expect(popover).not.toBeNull();
     expect(popover!.textContent).toContain('Làm chậm: -30% Tốc (1 lượt)');
   });
@@ -533,7 +535,8 @@ describe('Task G4a-1 Part 2 — Icon catalog, status chips, settings, Bảng ico
     act(() => {
       playerArea.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     });
-    const sheetBody = container!.querySelector(
+    // (TEST-FIX / STATUS-POP1): sheet portals to document.body
+    const sheetBody = document.body.querySelector(
       '[data-testid="status-area-sheet-body"]'
     );
     expect(sheetBody).not.toBeNull();

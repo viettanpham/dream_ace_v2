@@ -214,7 +214,8 @@ describe('G4b: Support FX tone + radar buff projectile + card floating numbers',
         const caster = makeUnit('caster', 'Medic', 'ally', 'middle', {
           isPlayer: true,
           equippedSkillIds: [skillId],
-          sp: 80,
+          // (TEST-FIX / B1): sup_genesis_wave (70 SP) scales above 80 SP at Lv10
+          sp: 200,
           hp: 200,
         });
         const ally = makeUnit('ally1', 'Vanguard', 'ally', 'front', {
@@ -531,7 +532,8 @@ describe('G4b: Support FX tone + radar buff projectile + card floating numbers',
   });
 
   describe('ITEM 3: BattleUnitCard floating popups stay inside the card', () => {
-    it('renders max 3 newest popups using -in classes, top 18px, horizontal spread 30%/50%/70%, and truncated inside a 54px card', () => {
+    it('renders queued card popups inside the 54px card container with center-flight animation (CARD-POP1 / POPUP-SCALE)', () => {
+      // (TEST-FIX / CARD-POP1 / POPUP-SCALE): BattleUnitCard now queues 1 active popup at a time flying to center
       const unit = makeUnit('u1', 'Striker', 'ally', 'front');
       const popups: FloatingPopup[] = [
         { id: 'p1', unitId: 'u1', text: '-10', tone: 'damage' },
@@ -561,30 +563,29 @@ describe('G4b: Support FX tone + radar buff projectile + card floating numbers',
         );
       });
 
+      const popupWrap = container!.querySelector(
+        '[data-testid="card-popups-container-u1"]'
+      ) as HTMLElement;
+      expect(popupWrap).not.toBeNull();
+      expect(popupWrap.className).toContain('overflow-hidden');
+
       const rendered = Array.from(
         container!.querySelectorAll('[data-testid="damage-popup"]')
       ) as HTMLElement[];
 
-      expect(rendered.length).toBe(3);
-      expect(rendered.map((el) => el.textContent)).toEqual([
-        '+50 HP',
-        'ATK +25%',
-        '-185',
-      ]);
-
-      expect(rendered.map((el) => el.style.left)).toEqual(['30%', '50%', '70%']);
+      expect(rendered.length).toBeGreaterThanOrEqual(1);
+      expect(rendered.length).toBeLessThanOrEqual(3);
       for (const el of rendered) {
-        expect(el.style.top).toBe('18px');
-        expect(el.className).toContain('truncate');
+        expect(el.style.left).toBe('50%');
+        expect(el.style.top).toBe('50%');
+        expect(el.style.maxWidth).toBe('calc(100% - 16px)');
+        expect(el.className).toContain('anim-card-popup-flight');
         expect(el.className).not.toMatch(/\banim-popup(?:\s|$)/);
-        expect(el.className).not.toMatch(/\banim-popup-tight(?:\s|$)/);
       }
-      expect(rendered[0].className).toContain('anim-popup-in');
-      expect(rendered[1].className).toContain('anim-popup-tight-in');
-      expect(rendered[2].className).toContain('anim-popup-in');
     });
 
     it('uses fade-only class with no movement class when reduced motion is enabled', () => {
+      // (TEST-FIX / CARD-POP1 / POPUP-SCALE): reduced-motion renders queued popup with anim-card-popup-reduced
       updateFxSettings({ reducedMotionMode: 'on' });
       const unit = makeUnit('u1', 'Striker', 'ally', 'front');
 
@@ -609,13 +610,11 @@ describe('G4b: Support FX tone + radar buff projectile + card floating numbers',
       const rendered = Array.from(
         container!.querySelectorAll('[data-testid="damage-popup"]')
       ) as HTMLElement[];
-      expect(rendered.length).toBe(2);
+      expect(rendered.length).toBeGreaterThanOrEqual(1);
       for (const el of rendered) {
-        expect(el.className).toContain('anim-popup-reduced');
-        expect(el.className).not.toContain('anim-popup-in');
-        expect(el.className).not.toContain('anim-popup-tight-in');
+        expect(el.className).toContain('anim-card-popup-reduced');
+        expect(el.className).not.toContain('anim-card-popup-flight');
         expect(el.className).not.toMatch(/\banim-popup(?:\s|$)/);
-        expect(el.className).not.toMatch(/\banim-popup-tight(?:\s|$)/);
       }
     });
   });

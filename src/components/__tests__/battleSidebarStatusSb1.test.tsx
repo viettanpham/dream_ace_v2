@@ -301,7 +301,8 @@ describe('TASK SB1 — Selected-unit status area fixed 2 rows (desktop/tablet si
     act(() => {
       (chips[0] as HTMLElement).click();
     });
-    const popover = container!.querySelector(
+    // (TEST-FIX / STATUS-POP1): popover portals to document.body
+    const popover = document.body.querySelector(
       '[data-testid="status-area-popover"]'
     );
     expect(popover).not.toBeNull();

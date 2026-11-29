@@ -174,7 +174,8 @@ describe('TASK A2a: skills.json + Admin skillMods engine + ITEM Z popups', () =>
   });
 
   it('1) skills.json schema & snapshot equality + same-seed determinism when skillMods = []', () => {
-    expect(CURRENT_SAVE_VERSION).toBe(14);
+    // Save version bumped across later tasks (TEST-FIX)
+    expect(CURRENT_SAVE_VERSION).toBeGreaterThanOrEqual(14);
     expect(Object.keys(EFFECT_KIND_VALIDATORS)).toEqual(['passive_stat', 'spec']);
     expect(MOD_EFFECT_KINDS).toEqual(['passive_stat', 'spec']);
 

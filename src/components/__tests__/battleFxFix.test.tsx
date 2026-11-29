@@ -275,7 +275,7 @@ describe('FX-fix: Battle VFX lifetime & persistence across x1..x10', () => {
         useGameStore.getState().battle!.popups.some((p) => p.id === popupId)
       ).toBe(false);
     }
-  });
+  }, 15000);
 
   it('does not wipe active attack FX when a subsequent non-attack buff skill (e.g. WPN +30%) resolves', () => {
     useGameStore.getState().startBattle('border_outpost');

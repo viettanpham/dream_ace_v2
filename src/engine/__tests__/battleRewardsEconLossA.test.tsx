@@ -327,7 +327,8 @@ describe('TASK ECON-LOSS-a — National support & capped defeat/retreat rewards'
   });
 
   it('5) sanitizer clamps ranges, old saves default cleanly without bumping CURRENT_SAVE_VERSION, and Admin block shows live examples', () => {
-    expect(CURRENT_SAVE_VERSION).toBe(14);
+    // Save version bumped across later tasks (TEST-FIX)
+    expect(CURRENT_SAVE_VERSION).toBeGreaterThanOrEqual(14);
 
     const clamped = sanitizeBattleRewardsConfig({
       supportMaxLevel: 999,

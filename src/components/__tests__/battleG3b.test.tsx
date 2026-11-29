@@ -1001,7 +1001,8 @@ describe('G3b + RM2 Components — Split ring (stroke 4), thin inner SP ring, 3 
     expect(strip.className).toContain('max-w-full');
     expect(track.className).toContain('overflow-x-auto');
     expect(track.className).toContain('justify-start');
-    expect(track.className).toContain('min-w-0');
+    // (TEST-FIX): TurnQueueBar phone track now uses min-w-[120px]
+    expect(track.className).toContain('min-w-[120px]');
     expect(actingChip.className).toContain('shrink-0');
     expect(actingChip.className).toContain('whitespace-nowrap');
     expect(
