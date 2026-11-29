@@ -153,8 +153,8 @@ describe('TASK S1c-1: Generic passive_stat engine & 16 passives table', () => {
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const validated = validateSkillDefinitions(rawSkillsJson);
 
-    expect(validated).toHaveLength(58);
-    expect(SKILLS_LIST).toHaveLength(58);
+    expect(validated).toHaveLength(64);
+    expect(SKILLS_LIST).toHaveLength(64);
     expect(warnSpy).not.toHaveBeenCalled();
 
     for (const id of ALL_16_PASSIVE_IDS) {

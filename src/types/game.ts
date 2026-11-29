@@ -146,7 +146,10 @@ export type SkillIconKey =
   | 'healing'
   | 'verified_user'
   | 'volunteer_activism'
-  | 'battery_charging_full';
+  | 'battery_charging_full'
+  | 'bubble_chart'
+  | 'block'
+  | 'ac_unit';
 
 export type PassiveStatKey =
   | 'attackPct'
@@ -1318,6 +1321,7 @@ export type CombatLogTemplateKey =
   | 'log.damage'
   | 'log.destroyed'
   | 'log.statusApplied'
+  | 'log.statusExpired'
   | 'log.shieldCrackNoShield'
   | 'log.shieldBreakBlocked'
   | 'log.burnTick'

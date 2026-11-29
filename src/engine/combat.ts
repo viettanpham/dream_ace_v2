@@ -43,7 +43,12 @@ import {
   computeCritWithOverflow,
   getEnrageState,
 } from './enrage';
-import { resolveSkillSpecs } from './skillSpecs';
+import {
+  hasSpecTeamBuffActive,
+  isControlOrDebuffSpecSkill,
+  isTeamBuffSpecSkill,
+  resolveSkillSpecs,
+} from './skillSpecs';
 import type {
   ActionType,
   ActiveBuffEntry,
@@ -2688,10 +2693,31 @@ function resolveUnitActionCore(
   if (!skipTurnStartTicks) {
     // Tick down active non-permanent status durations (99 = toggle/until-attack)
     // and grant IMM_CONTROL when a registry-only control effect expires by duration.
+    const tickRes = actor.alive
+      ? tickStatusDurations(actor.statuses)
+      : { statuses: [], expiredRegistryControls: [], expiredStatuses: [] };
     actor = {
       ...actor,
-      statuses: actor.alive ? tickStatusDurations(actor.statuses).statuses : [],
+      statuses: tickRes.statuses,
     };
+    if (actor.alive && tickRes.expiredStatuses.length > 0) {
+      for (const exp of tickRes.expiredStatuses) {
+        if (exp.type === 'charging') continue;
+        logs.push({
+          id: nextId('log'),
+          round,
+          actorName: actor.name,
+          actorSide: actor.side,
+          tag: 'STATUS',
+          templateKey: 'log.statusExpired',
+          params: {
+            target: actor.name,
+            status: exp.type,
+            ...(exp.registryId ? { registryId: exp.registryId } : {}),
+          },
+        });
+      }
+    }
   }
   nextUnits[actorIdx] = actor;
 
@@ -5391,15 +5417,24 @@ export function chooseAiDecision(
       s.effectKind !== 'scan_reveal' &&
       !SUPPORT_BUFF_SKILL_IDS.has(s.id) &&
       !isSpecHpHealSkill(s) &&
-      !isSpecShieldRestoreSkill(s)
+      !isSpecShieldRestoreSkill(s) &&
+      (!isTeamBuffSpecSkill(s) ||
+        (enemies.length >= 2 && !hasSpecTeamBuffActive(s, actor)))
   );
   if (tacticalSkills.length > 0 && rng() < 0.55) {
     const pick = randomItem(tacticalSkills, rng);
     const skillEnemies = getValidEnemyTargets(units, actor, 'skill', pick.id, adminConfig);
-    const skillEnemyTarget =
-      actor.archetype === 'sniper'
-        ? [...skillEnemies].sort((a, b) => a.hp - b.hp)[0]
-        : skillEnemies.find((e) => e.id === target.id) ?? skillEnemies[0] ?? target;
+    const skillEnemyTarget = isControlOrDebuffSpecSkill(pick)
+      ? [...skillEnemies].sort(
+          (a, b) =>
+            (b.isBoss ? 1 : 0) - (a.isBoss ? 1 : 0) ||
+            b.derived.attackPower - a.derived.attackPower ||
+            b.hp - a.hp ||
+            a.id.localeCompare(b.id)
+        )[0] ?? target
+      : actor.archetype === 'sniper'
+      ? [...skillEnemies].sort((a, b) => a.hp - b.hp)[0]
+      : skillEnemies.find((e) => e.id === target.id) ?? skillEnemies[0] ?? target;
     const resolvedTargetId =
       pick.targetType === 'single_ally'
         ? [...allies].sort((a, b) => a.hp - b.hp)[0]?.id ?? actor.id

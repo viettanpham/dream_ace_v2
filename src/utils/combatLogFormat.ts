@@ -1,3 +1,4 @@
+import { getCatalogRow } from '../data/iconCatalog';
 import { ALLY_PILOT_POOL } from '../data/pilots';
 import { getSkillById } from '../data/skills';
 import { getStatusEntry, isDebuffType } from '../data/statusEffects';
@@ -1229,7 +1230,11 @@ export function parseStructuredCombatLogRow(
 
     case 'log.statusApplied': {
       const status = String(p.status ?? 'burn') as StatusEffectType;
-      const registryId = p.registryId ? String(p.registryId) : undefined;
+      const registryId = p.registryId
+        ? String(p.registryId)
+        : p.statusId
+        ? String(p.statusId)
+        : undefined;
       const isDebuff = isStatusEffectDebuff(status, registryId);
       const turns = Number(p.turns ?? 2);
       const statusLabel = getStatusDisplayName(lang, status, registryId);
@@ -1241,13 +1246,47 @@ export function parseStructuredCombatLogRow(
         units
       );
       const isShieldBreak = status === 'shield_break';
-      const sentence = isVi
-        ? isDebuff
-          ? `${subject} bị ${statusLabel} (${turns} lượt)`
-          : `${subject} nhận ${statusLabel} (${turns} lượt)`
-        : isDebuff
-        ? `${subject} afflicted with ${statusLabel} (${turns}t)`
-        : `${subject} gains ${statusLabel} (${turns}t)`;
+      const regEntry = registryId ? getStatusEntry(registryId) : undefined;
+      const fromSpec = Boolean(p.fromSpec && regEntry);
+      let sentence: string;
+      let valueText = `${statusLabel} (${turns}t)`;
+      if (fromSpec && regEntry) {
+        const arrow = regEntry.polarity === 'buff' ? '↑' : '↓';
+        const turnsText = isVi ? `${turns} lượt` : `${turns}t`;
+        const rawVal =
+          typeof p.value === 'number' && Number.isFinite(p.value)
+            ? p.value
+            : regEntry.defaultValue;
+        const statShortMap: Record<string, string> = {
+          attack: 'ATK',
+          defense: 'DEF',
+          speed: 'SPD',
+          dodge: 'EVA',
+          critChance: 'CRIT',
+        };
+        const shortStat = regEntry.stat ? statShortMap[regEntry.stat] : undefined;
+        if (shortStat && regEntry.mode === 'percent') {
+          const pct = Math.round(rawVal * 100);
+          const sign = regEntry.polarity === 'buff' ? '+' : '-';
+          valueText = `${arrow} ${shortStat}: ${sign}${pct}% (${turnsText})`;
+          sentence = `${subject}: ${valueText}`;
+        } else if (regEntry.tickTiming && regEntry.mode === 'percent') {
+          const pct = Math.round(rawVal * 100);
+          valueText = `${arrow} ${statusLabel}: ${pct}% (${turnsText})`;
+          sentence = `${subject}: ${valueText}`;
+        } else {
+          valueText = `${arrow} ${statusLabel} (${turnsText})`;
+          sentence = `${subject}: ${valueText}`;
+        }
+      } else {
+        sentence = isVi
+          ? isDebuff
+            ? `${subject} bị ${statusLabel} (${turns} lượt)`
+            : `${subject} nhận ${statusLabel} (${turns} lượt)`
+          : isDebuff
+          ? `${subject} afflicted with ${statusLabel} (${turns}t)`
+          : `${subject} gains ${statusLabel} (${turns}t)`;
+      }
       return {
         id: entry.id,
         round,
@@ -1261,7 +1300,7 @@ export function parseStructuredCombatLogRow(
           targetFromParams && targetFromParams !== actorFromParams
             ? targetFromParams
             : null,
-        valueText: `${statusLabel} (${turns}t)`,
+        valueText,
         valueTone: isDebuff ? 'debuff' : 'buff',
         fallbackText,
         sentence,
@@ -1369,6 +1408,41 @@ export function parseStructuredCombatLogRow(
       const sentence = isVi
         ? `Kháng: ${statusLabel}`
         : `Resisted: ${statusLabel}`;
+      return {
+        id: entry.id,
+        round,
+        turnLabel,
+        faction,
+        actorName: subject,
+        autoBadge,
+        actionKind: 'system',
+        actionLabel: statusLabel,
+        targetName: null,
+        valueText: sentence,
+        valueTone: 'neutral',
+        fallbackText,
+        sentence,
+        spCost: null,
+        isStrong: false,
+        strongTone: null,
+        ...subjectAvatar,
+      };
+    }
+
+    case 'log.statusExpired': {
+      const status = String(p.status ?? 'registry_effect') as StatusEffectType;
+      const registryId = p.registryId ? String(p.registryId) : undefined;
+      const statusLabel = getStatusDisplayName(lang, status, registryId);
+      const subject = targetFromParams ?? actorFromParams;
+      const subjectAvatar = resolveActorAvatarMeta(
+        entry,
+        subject,
+        faction,
+        units
+      );
+      const sentence = isVi
+        ? `${statusLabel} hết hiệu lực`
+        : `${statusLabel} expired`;
       return {
         id: entry.id,
         round,
@@ -1691,7 +1765,7 @@ function insertSingleIconBeforeMatch(
 }
 
 export function splitLogSentenceWithIcons(
-  entry: Pick<CombatLogEntry, 'templateKey'>,
+  entry: Pick<CombatLogEntry, 'templateKey'> & { params?: CombatLogEntry['params'] },
   row: Pick<StructuredCombatLogRow, 'sentence' | 'strongTone'>,
   iconMods?: readonly IconCatalogModRow[] | null
 ): CombatLogSentencePart[] {
@@ -1699,6 +1773,31 @@ export function splitLogSentenceWithIcons(
   if (!sentence) return [{ text: '' }];
 
   switch (entry.templateKey) {
+    case 'log.statusApplied': {
+      const regId = entry.params?.registryId
+        ? String(entry.params.registryId)
+        : entry.params?.statusId
+        ? String(entry.params.statusId)
+        : undefined;
+      if (!regId || !entry.params?.fromSpec) return [{ text: sentence }];
+      const regEntry = getStatusEntry(regId);
+      const catRow = regEntry ? getCatalogRow(regEntry.iconId, iconMods) : undefined;
+      const sym = catRow?.symbol ?? catRow?.layers?.[0]?.symbol;
+      if (!sym) return [{ text: sentence }];
+      const m = /([↑↓]\s+)/.exec(sentence);
+      if (!m) return [{ text: sentence }];
+      const splitAt = m.index + m[1].length;
+      return [
+        { text: sentence.slice(0, splitAt) },
+        {
+          symbol: sym,
+          colorClass:
+            regEntry?.polarity === 'buff' ? 'text-emerald-300' : 'text-rose-300',
+          text: sentence.slice(splitAt),
+        },
+      ];
+    }
+
     case 'log.damage': {
       const isCrit = row.strongTone === 'crit';
       return (

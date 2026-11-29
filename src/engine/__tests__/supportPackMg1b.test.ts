@@ -102,8 +102,8 @@ describe('TASK MG1b: Support Pack 2 — Rapid Triage & Overflow passives', () =>
   it('1) catalog = 58 with 0 dropped, Rapid Triage & Overflow scaling, validator reject & vi/en/tooltip parity', () => {
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const validated = validateSkillDefinitions(rawSkillsJson);
-    expect(validated).toHaveLength(58);
-    expect(SKILLS_LIST).toHaveLength(58);
+    expect(validated).toHaveLength(64);
+    expect(SKILLS_LIST).toHaveLength(64);
     expect(warnSpy).not.toHaveBeenCalled();
 
     expect(PASSIVE_STAT_KEYS).toContain('healCooldownTurns');

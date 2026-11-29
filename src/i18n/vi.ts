@@ -550,6 +550,24 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'skill.sup_energize_target.name': 'Nạp Khiên Mục Tiêu',
   'skill.sup_energize_target.desc':
     'Tập trung tụ điện hồi 40% Khiên tối đa và xóa trạng thái Khiên nứt cho 1 đồng minh (tương ứng kỹ năng ACE: Nạp Khiên Mục Tiêu / Energize Target).',
+  'skill.str_corrosive_rounds.name': 'Đạn ăn mòn',
+  'skill.str_corrosive_rounds.desc':
+    'Gây 120% sát thương, Ăn mòn 6% HP tối đa/lượt trong 3 lượt.',
+  'skill.str_fire_command.name': 'Chỉ huy hỏa lực',
+  'skill.str_fire_command.desc':
+    'Tăng +15% sát thương cho toàn bộ đồng minh trong 3 lượt.',
+  'skill.int_ion_net.name': 'Lưới ion',
+  'skill.int_ion_net.desc':
+    'Gây 70% sát thương, Khóa kỹ năng mục tiêu trong 1 lượt.',
+  'skill.int_slow_pulse.name': 'Xung làm chậm',
+  'skill.int_slow_pulse.desc':
+    'Làm chậm -30% tốc độ toàn bộ kẻ địch trong 2 lượt.',
+  'skill.sge_breach_charge.name': 'Mìn xuyên phá',
+  'skill.sge_breach_charge.desc':
+    'Gây 140% sát thương, Giảm -30% Giáp mục tiêu trong 2 lượt.',
+  'skill.sge_fortress_aura.name': 'Khiên chắn đội',
+  'skill.sge_fortress_aura.desc':
+    'Tăng +20% Giáp cho toàn bộ đồng minh trong 3 lượt.',
 
   // Target labels
   'skill.target.self': 'Bản thân',
@@ -807,6 +825,7 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'log.registryDotTick': '{target} chịu {damage} {resource} từ {status}!',
   'log.registryHotTick': '{target} hồi +{amount} {resource} từ {status}!',
   'log.controlResisted': 'Kháng: {status}',
+  'log.statusExpired': '{status} hết hiệu lực',
   'log.shieldRegen': '{target} hồi khiên SHD +{amount}{suffix}',
   'log.hpRegen': '{target} tự hồi phục HP +{amount}',
   'log.shieldRegenHitSuffix': ' (trúng {hits} lần, {multPct}%)',

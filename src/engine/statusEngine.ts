@@ -386,8 +386,10 @@ export function getTargetHealReceivedMult(
 export function tickStatusDurations(statuses: ActiveStatusEffect[]): {
   statuses: ActiveStatusEffect[];
   expiredRegistryControls: StatusEffectEntry[];
+  expiredStatuses: ActiveStatusEffect[];
 } {
   const expiredRegistryControls: StatusEffectEntry[] = [];
+  const expiredStatuses: ActiveStatusEffect[] = [];
   const ticked: ActiveStatusEffect[] = [];
 
   for (const s of statuses) {
@@ -398,10 +400,13 @@ export function tickStatusDurations(statuses: ActiveStatusEffect[]): {
     const nextTurns = s.turnsRemaining - 1;
     if (nextTurns > 0) {
       ticked.push({ ...s, turnsRemaining: nextTurns });
-    } else if (s.type === 'registry_effect' && s.registryId) {
-      const entry = getStatusEntry(s.registryId);
-      if (entry?.controlType) {
-        expiredRegistryControls.push(entry);
+    } else {
+      expiredStatuses.push(s);
+      if (s.type === 'registry_effect' && s.registryId) {
+        const entry = getStatusEntry(s.registryId);
+        if (entry?.controlType) {
+          expiredRegistryControls.push(entry);
+        }
       }
     }
   }
@@ -416,7 +421,7 @@ export function tickStatusDurations(statuses: ActiveStatusEffect[]): {
     }
   }
 
-  return { statuses: nextStatuses, expiredRegistryControls };
+  return { statuses: nextStatuses, expiredRegistryControls, expiredStatuses };
 }
 
 export interface ShieldHullApplyResult {

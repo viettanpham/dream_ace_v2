@@ -1154,7 +1154,11 @@ function formatCombatLogBody(
 
     case 'log.statusApplied': {
       const status = String(p.status ?? 'burn') as StatusEffectType;
-      const registryId = p.registryId ? String(p.registryId) : undefined;
+      const registryId = p.registryId
+        ? String(p.registryId)
+        : p.statusId
+        ? String(p.statusId)
+        : undefined;
       return translate(lang, 'log.statusApplied', {
         target: String(p.target ?? ''),
         status: getStatusDisplayName(lang, status, registryId),
@@ -1208,6 +1212,14 @@ function formatCombatLogBody(
       const registryId = p.registryId ? String(p.registryId) : undefined;
       return translate(lang, 'log.controlResisted', {
         status: getStatusDisplayName(lang, 'registry_effect', registryId),
+      });
+    }
+
+    case 'log.statusExpired': {
+      const status = String(p.status ?? 'registry_effect') as StatusEffectType;
+      const registryId = p.registryId ? String(p.registryId) : undefined;
+      return translate(lang, 'log.statusExpired', {
+        status: getStatusDisplayName(lang, status, registryId),
       });
     }
 

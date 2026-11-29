@@ -89,6 +89,7 @@ const VALID_ICON_KEYS = new Set<SkillIconKey>([
   'remove_moderator', 'explosion', 'flare', 'health_cross', 'security', 'shield_with_heart',
   'center_focus_strong', 'air', 'health_and_safety', 'add_moderator', 'shield_moon',
   'healing', 'verified_user', 'volunteer_activism', 'battery_charging_full',
+  'bubble_chart', 'block', 'ac_unit',
 ]);
 const VALID_EFFECT_KINDS = new Set<SkillEffectKind>([
   'buff_def', 'buff_eva', 'buff_primary_dmg', 'buff_skill_dmg', 'buff_sure_hit',

@@ -74,9 +74,11 @@ export function SkillIcon({ icon, className = 'w-4 h-4' }: SkillIconProps) {
     case 'fortress':
       return <Castle className={className} />;
     case 'snowflake':
+    case 'ac_unit':
       return <Snowflake className={className} />;
     case 'shield_off':
     case 'remove_moderator':
+    case 'block':
       return <ShieldOff className={className} />;
     case 'eye_off':
       return <EyeOff className={className} />;
@@ -107,6 +109,7 @@ export function SkillIcon({ icon, className = 'w-4 h-4' }: SkillIconProps) {
     case 'healing':
       return <PlusCircle className={className} />;
     case 'waves':
+    case 'bubble_chart':
       return <Waves className={className} />;
     case 'swords':
       return <Swords className={className} />;

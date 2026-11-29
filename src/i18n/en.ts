@@ -548,6 +548,24 @@ export const EN_TRANSLATIONS = {
   'skill.sup_energize_target.name': 'Energize Target',
   'skill.sup_energize_target.desc':
     'Channels focused capacitor power to restore 40% Max Shield and remove Cracked Shield on one ally (ACE: Energize Target).',
+  'skill.str_corrosive_rounds.name': 'Corrosive Rounds',
+  'skill.str_corrosive_rounds.desc':
+    'Deals 120% damage and inflicts Corrosion (6% Max HP/turn) for 3 turns.',
+  'skill.str_fire_command.name': 'Fire Command',
+  'skill.str_fire_command.desc':
+    'Increases Damage by +15% for all allies for 3 turns.',
+  'skill.int_ion_net.name': 'Ion Net',
+  'skill.int_ion_net.desc':
+    'Deals 70% damage and Silences the target for 1 turn.',
+  'skill.int_slow_pulse.name': 'Slow Pulse',
+  'skill.int_slow_pulse.desc':
+    'Slows all enemies by -30% Speed for 2 turns.',
+  'skill.sge_breach_charge.name': 'Breach Charge',
+  'skill.sge_breach_charge.desc':
+    'Deals 140% damage and reduces target Defense by -30% for 2 turns.',
+  'skill.sge_fortress_aura.name': 'Fortress Aura',
+  'skill.sge_fortress_aura.desc':
+    'Increases Defense by +20% for all allies for 3 turns.',
 
   // Target labels
   'skill.target.self': 'Self',
@@ -805,6 +823,7 @@ export const EN_TRANSLATIONS = {
   'log.registryDotTick': '{target} suffers {damage} {resource} from {status}!',
   'log.registryHotTick': '{target} recovers +{amount} {resource} from {status}!',
   'log.controlResisted': 'Resisted: {status}',
+  'log.statusExpired': '{status} expired',
   'log.shieldRegen': '{target} regenerates shield SHD +{amount}{suffix}',
   'log.hpRegen': '{target} self-regenerates HP +{amount}',
   'log.shieldRegenHitSuffix': ' (hit {hits}x, {multPct}%)',

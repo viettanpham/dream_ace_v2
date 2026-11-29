@@ -10,9 +10,10 @@ import type {
   SkillDefinition,
   SkillEffectSpec,
   SkillEffectSpecKind,
+  StatusEffectType,
 } from '../types/game';
 import {
-  applyStatus,
+  applyStatusWithMeta,
   getCasterHealPowerMult,
   getCasterShieldPowerMult,
   getTargetHealReceivedMult,
@@ -117,6 +118,89 @@ export function validateSpecSkillRow(row: Record<string, unknown>): string[] {
     }
   });
   return errs;
+}
+
+export function isDamageSpecSkill(skill: SkillDefinition): boolean {
+  return (
+    skill.effectKind === 'spec' &&
+    Boolean(skill.effects?.some((e) => e.kind === 'damage'))
+  );
+}
+
+export function isTeamBuffSpecSkill(skill: SkillDefinition): boolean {
+  if (skill.effectKind !== 'spec' || skill.targetType !== 'all_allies') {
+    return false;
+  }
+  const effects = skill.effects ?? [];
+  if (
+    effects.some(
+      (e) => e.kind === 'heal_hp_pct' || e.kind === 'restore_shield_pct'
+    )
+  ) {
+    return false;
+  }
+  return effects.some(
+    (e) =>
+      e.kind === 'apply_status' &&
+      Boolean(e.statusId) &&
+      getStatusEntry(e.statusId!)?.polarity === 'buff'
+  );
+}
+
+export function isControlOrDebuffSpecSkill(skill: SkillDefinition): boolean {
+  if (
+    skill.effectKind !== 'spec' ||
+    (skill.targetType !== 'single_enemy' &&
+      skill.targetType !== 'multi_enemy' &&
+      skill.targetType !== 'all_enemies')
+  ) {
+    return false;
+  }
+  return Boolean(
+    skill.effects?.some((e) => {
+      if (e.kind !== 'apply_status' || !e.statusId) return false;
+      const entry = getStatusEntry(e.statusId);
+      return Boolean(
+        entry && (entry.polarity === 'debuff' || Boolean(entry.controlType))
+      );
+    })
+  );
+}
+
+export function hasSpecTeamBuffActive(
+  skill: SkillDefinition,
+  unit: Pick<CombatUnit, 'statuses'>
+): boolean {
+  if (!isTeamBuffSpecSkill(skill)) return false;
+  const buffIds = (skill.effects ?? [])
+    .filter((e) => e.kind === 'apply_status' && e.statusId)
+    .map((e) => e.statusId!)
+    .filter((id) => getStatusEntry(id)?.polarity === 'buff');
+  if (buffIds.length === 0) return false;
+  return buffIds.every((id) => {
+    const entry = getStatusEntry(id);
+    const engineTypes = entry?.engineTypes;
+    return unit.statuses.some(
+      (st) =>
+        st.turnsRemaining > 0 &&
+        (st.registryId === id ||
+          (Array.isArray(engineTypes) && engineTypes.includes(st.type)))
+    );
+  });
+}
+
+export function getSpecPrimaryBuffEngineType(
+  skill: SkillDefinition
+): StatusEffectType | null {
+  if (skill.effectKind !== 'spec') return null;
+  for (const eff of skill.effects ?? []) {
+    if (eff.kind !== 'apply_status' || !eff.statusId) continue;
+    const entry = getStatusEntry(eff.statusId);
+    if (entry?.polarity === 'buff' && entry.engineTypes?.length) {
+      return entry.engineTypes[0];
+    }
+  }
+  return null;
 }
 
 export interface ScaledSkillSpecsLike {
@@ -578,16 +662,34 @@ export function resolveSkillSpecs(
           entry.tickTiming && entry.polarity === 'buff' && entry.stat === 'hp'
             ? Number((baseMag * getCasterHealPowerMult(currentActor)).toFixed(4))
             : baseMag;
-        const nextStatuses = applyStatus(currentTarget.statuses, entry, {
+        const applyRes = applyStatusWithMeta(currentTarget.statuses, entry, {
           turns,
           value: mag,
           sourceId: currentActor.id,
           sourceSkillId: skill.id,
+          logContext: {
+            round,
+            targetName: currentTarget.name,
+            targetSide: currentTarget.side,
+            nextId,
+          },
         });
         workingUnits[tIdx] = {
           ...currentTarget,
-          statuses: nextStatuses,
+          statuses: applyRes.statuses,
         };
+        if (applyRes.resisted) {
+          popups.push({
+            id: nextId('pop'),
+            unitId: currentTarget.id,
+            text: `RESIST ${entry.nameEn}`,
+            tone: 'status',
+          });
+          if (applyRes.logEntry) {
+            logs.push(applyRes.logEntry);
+          }
+          continue;
+        }
         popups.push({
           id: nextId('pop'),
           unitId: currentTarget.id,
@@ -603,9 +705,12 @@ export function resolveSkillSpecs(
           templateKey: 'log.statusApplied',
           params: {
             target: currentTarget.name,
-            status: entry.id,
+            status: entry.engineTypes?.[0] ?? 'registry_effect',
+            registryId: entry.id,
             statusId: entry.id,
+            value: mag,
             turns,
+            fromSpec: 1,
           },
         });
       }

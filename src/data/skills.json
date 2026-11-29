@@ -844,6 +844,99 @@
         { "key": "overhealToShieldPct", "perLevel": 10 }
       ],
       "registryTag": "sys"
+    },
+    {
+      "id": "str_corrosive_rounds",
+      "classScope": "striker",
+      "category": "normal",
+      "icon": "bubble_chart",
+      "unlockLevel": 14,
+      "spCost": 16,
+      "cooldown": 3,
+      "targetType": "single_enemy",
+      "effectKind": "spec",
+      "effects": [
+        { "kind": "damage", "powerMultiplier": 1.2 },
+        { "kind": "apply_status", "statusId": "DT03", "duration": 3 }
+      ],
+      "registryTag": "sys"
+    },
+    {
+      "id": "str_fire_command",
+      "classScope": "striker",
+      "category": "normal",
+      "icon": "swords",
+      "unlockLevel": 30,
+      "spCost": 30,
+      "cooldown": 6,
+      "targetType": "all_allies",
+      "effectKind": "spec",
+      "effects": [
+        { "kind": "apply_status", "statusId": "BF02", "value": 0.15, "duration": 3 }
+      ],
+      "registryTag": "sys"
+    },
+    {
+      "id": "int_ion_net",
+      "classScope": "interceptor",
+      "category": "normal",
+      "icon": "block",
+      "unlockLevel": 28,
+      "spCost": 24,
+      "cooldown": 6,
+      "targetType": "single_enemy",
+      "effectKind": "spec",
+      "effects": [
+        { "kind": "damage", "powerMultiplier": 0.7 },
+        { "kind": "apply_status", "statusId": "CC04", "duration": 1 }
+      ],
+      "registryTag": "sys"
+    },
+    {
+      "id": "int_slow_pulse",
+      "classScope": "interceptor",
+      "category": "normal",
+      "icon": "ac_unit",
+      "unlockLevel": 34,
+      "spCost": 26,
+      "cooldown": 6,
+      "targetType": "all_enemies",
+      "effectKind": "spec",
+      "effects": [
+        { "kind": "apply_status", "statusId": "DB05", "value": 0.3, "duration": 2 }
+      ],
+      "registryTag": "sys"
+    },
+    {
+      "id": "sge_breach_charge",
+      "classScope": "siege",
+      "category": "normal",
+      "icon": "explosion",
+      "unlockLevel": 15,
+      "spCost": 20,
+      "cooldown": 4,
+      "targetType": "single_enemy",
+      "effectKind": "spec",
+      "effects": [
+        { "kind": "damage", "powerMultiplier": 1.4 },
+        { "kind": "apply_status", "statusId": "DB02", "value": 0.3, "duration": 2 }
+      ],
+      "registryTag": "sys"
+    },
+    {
+      "id": "sge_fortress_aura",
+      "classScope": "siege",
+      "category": "normal",
+      "icon": "security",
+      "unlockLevel": 32,
+      "spCost": 28,
+      "cooldown": 6,
+      "targetType": "all_allies",
+      "effectKind": "spec",
+      "effects": [
+        { "kind": "apply_status", "statusId": "BF03", "value": 0.2, "duration": 3 }
+      ],
+      "registryTag": "sys"
     }
   ]
 }
