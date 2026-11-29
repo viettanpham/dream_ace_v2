@@ -954,6 +954,12 @@ export function parseStructuredCombatLogRow(
       const dodgeRounds = Math.max(1, Number(p.dodgeRounds ?? 1));
       const speedPct = Math.max(0, Number(p.speedPct ?? 0));
       const speedRounds = Math.max(1, Number(p.speedRounds ?? 3));
+      const attackPct = Math.max(0, Number(p.attackPct ?? 0));
+      const attackRounds = Math.max(1, Number(p.attackRounds ?? 3));
+      const defensePct = Math.max(0, Number(p.defensePct ?? 0));
+      const defenseRounds = Math.max(1, Number(p.defenseRounds ?? 3));
+      const critPts = Math.max(0, Number(p.critPts ?? 0));
+      const critRounds = Math.max(1, Number(p.critRounds ?? 3));
 
       const parts: string[] = [];
       if (hp > 0) parts.push(`HP +${hp}`);
@@ -991,6 +997,27 @@ export function parseStructuredCombatLogRow(
           lang === 'vi'
             ? `+${speedPct}% Tốc (${speedRounds} vòng)`
             : `+${speedPct}% SPD (${speedRounds}r)`
+        );
+      }
+      if (attackPct > 0) {
+        parts.push(
+          lang === 'vi'
+            ? `+${attackPct}% Công (${attackRounds} vòng)`
+            : `+${attackPct}% ATK (${attackRounds}r)`
+        );
+      }
+      if (defensePct > 0) {
+        parts.push(
+          lang === 'vi'
+            ? `+${defensePct}% Thủ (${defenseRounds} vòng)`
+            : `+${defensePct}% DEF (${defenseRounds}r)`
+        );
+      }
+      if (critPts > 0) {
+        parts.push(
+          lang === 'vi'
+            ? `+${critPts} Chí mạng (${critRounds} vòng)`
+            : `+${critPts} CRIT (${critRounds}r)`
         );
       }
 

@@ -88,6 +88,33 @@ export function formatSupplyEffects(
           { val: eff.value, rounds }
         );
       }
+      if (eff.kind === 'grant_attack_pct') {
+        const rounds = Math.max(1, Math.round(eff.durationRounds ?? 3));
+        return t(
+          rounds === 1
+            ? 'supply.effect.grantAttackPctOne'
+            : 'supply.effect.grantAttackPct',
+          { val: eff.value, rounds }
+        );
+      }
+      if (eff.kind === 'grant_defense_pct') {
+        const rounds = Math.max(1, Math.round(eff.durationRounds ?? 3));
+        return t(
+          rounds === 1
+            ? 'supply.effect.grantDefensePctOne'
+            : 'supply.effect.grantDefensePct',
+          { val: eff.value, rounds }
+        );
+      }
+      if (eff.kind === 'grant_crit_pct') {
+        const rounds = Math.max(1, Math.round(eff.durationRounds ?? 3));
+        return t(
+          rounds === 1
+            ? 'supply.effect.grantCritPctOne'
+            : 'supply.effect.grantCritPct',
+          { val: eff.value, rounds }
+        );
+      }
       return t('supply.effect.restoreSpFlat', { val: eff.value });
     })
     .join(', ');

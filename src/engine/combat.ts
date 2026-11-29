@@ -1659,10 +1659,12 @@ function applyDamageToUnit(
   }
 
   const enrageState = getEnrageState(options.round, options.adminConfig);
+  const statusCritMod = getStatusStatModifier(curAttacker, 'critChance');
+  const statusCritPts = statusCritMod.pct * 100 + statusCritMod.flat;
 
   const critCalc = computeCritWithOverflow(
     curAttacker.derived.critChance,
-    options.bonusCrit ?? 0,
+    (options.bonusCrit ?? 0) + statusCritPts,
     enrageState.critRateUpPct,
     enrageState.critOverflowRatio
   );

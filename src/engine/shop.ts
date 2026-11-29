@@ -840,6 +840,9 @@ const WP_EXCLUDED_SUPPLY_EFFECTS: ReadonlySet<string> = new Set([
   'cleanse_debuffs',
   'grant_dodge',
   'grant_speed_pct',
+  'grant_attack_pct',
+  'grant_defense_pct',
+  'grant_crit_pct',
 ]);
 
 function isExcludedFromWpSupplyShop(

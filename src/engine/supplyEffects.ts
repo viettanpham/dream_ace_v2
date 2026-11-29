@@ -6,9 +6,43 @@ import type {
   ActiveStatusEffect,
   CombatUnit,
   StatusEffectType,
+  SupplyBuffMultPctConfig,
   SupplyEffect,
 } from '../types/game';
 import { applyStatus, getTargetHealReceivedMult } from './statusEngine';
+
+export const DEFAULT_SUPPLY_BUFF_MULT_PCT: SupplyBuffMultPctConfig = {
+  atk: 100,
+  def: 100,
+  crit: 100,
+};
+
+export const MAX_SUPPLY_BUFF_MULT_PCT = 999_999_999;
+
+function sanitizeSingleBuffMult(raw: unknown): number {
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) return 100;
+  return Math.max(0, Math.min(MAX_SUPPLY_BUFF_MULT_PCT, raw));
+}
+
+export function sanitizeSupplyBuffMultPct(
+  raw?: unknown
+): SupplyBuffMultPctConfig {
+  const obj =
+    raw && typeof raw === 'object' && !Array.isArray(raw)
+      ? (raw as Partial<SupplyBuffMultPctConfig>)
+      : null;
+  return {
+    atk: sanitizeSingleBuffMult(obj?.atk),
+    def: sanitizeSingleBuffMult(obj?.def),
+    crit: sanitizeSingleBuffMult(obj?.crit),
+  };
+}
+
+export function cloneSupplyBuffMultPct(
+  cfg: SupplyBuffMultPctConfig
+): SupplyBuffMultPctConfig {
+  return sanitizeSupplyBuffMultPct(cfg);
+}
 
 export interface SupplyEffectGains {
   hp: number;
@@ -18,6 +52,7 @@ export interface SupplyEffectGains {
 
 export interface ApplySupplyEffectsOptions {
   rng?: () => number;
+  buffMultPct?: Partial<SupplyBuffMultPctConfig> | null;
 }
 
 export interface ApplySupplyEffectsResult {
@@ -29,6 +64,12 @@ export interface ApplySupplyEffectsResult {
   dodgeRounds: number;
   speedPct: number;
   speedRounds: number;
+  attackPct: number;
+  attackRounds: number;
+  defensePct: number;
+  defenseRounds: number;
+  critPts: number;
+  critRounds: number;
 }
 
 const LEGACY_DEBUFF_TYPES: ReadonlySet<StatusEffectType> = new Set([
@@ -124,6 +165,12 @@ export function applySupplyEffects(
   let dodgeRounds = 0;
   let speedPct = 0;
   let speedRounds = 0;
+  let attackPct = 0;
+  let attackRounds = 0;
+  let defensePct = 0;
+  let defenseRounds = 0;
+  let critPts = 0;
+  let critRounds = 0;
 
   if (!unit.alive || effects.length === 0) {
     return {
@@ -135,6 +182,12 @@ export function applySupplyEffects(
       dodgeRounds,
       speedPct,
       speedRounds,
+      attackPct,
+      attackRounds,
+      defensePct,
+      defenseRounds,
+      critPts,
+      critRounds,
     };
   }
 
@@ -258,6 +311,60 @@ export function applySupplyEffects(
       statusesChanged = true;
       speedPct = rawVal;
       speedRounds = rounds;
+    } else if (eff.kind === 'grant_attack_pct') {
+      const atkEntry = getStatusEntry('BF02');
+      const rounds = Math.max(
+        1,
+        Math.round(eff.durationRounds ?? atkEntry?.durationTurns ?? 3)
+      );
+      const mult = sanitizeSingleBuffMult(opts?.buffMultPct?.atk);
+      const effectiveVal = Number(((rawVal * mult) / 100).toFixed(4));
+      if (atkEntry) {
+        nextStatuses = applyStatus(nextStatuses, atkEntry, {
+          value: effectiveVal / 100,
+          turns: rounds,
+          sourceId: `supply_attack_${effectiveVal}`,
+        });
+        statusesChanged = true;
+      }
+      attackPct = effectiveVal;
+      attackRounds = rounds;
+    } else if (eff.kind === 'grant_defense_pct') {
+      const defEntry = getStatusEntry('BF03');
+      const rounds = Math.max(
+        1,
+        Math.round(eff.durationRounds ?? defEntry?.durationTurns ?? 3)
+      );
+      const mult = sanitizeSingleBuffMult(opts?.buffMultPct?.def);
+      const effectiveVal = Number(((rawVal * mult) / 100).toFixed(4));
+      if (defEntry) {
+        nextStatuses = applyStatus(nextStatuses, defEntry, {
+          value: effectiveVal / 100,
+          turns: rounds,
+          sourceId: `supply_defense_${effectiveVal}`,
+        });
+        statusesChanged = true;
+      }
+      defensePct = effectiveVal;
+      defenseRounds = rounds;
+    } else if (eff.kind === 'grant_crit_pct') {
+      const critEntry = getStatusEntry('BF05');
+      const rounds = Math.max(
+        1,
+        Math.round(eff.durationRounds ?? critEntry?.durationTurns ?? 3)
+      );
+      const mult = sanitizeSingleBuffMult(opts?.buffMultPct?.crit);
+      const effectiveVal = Number(((rawVal * mult) / 100).toFixed(4));
+      if (critEntry) {
+        nextStatuses = applyStatus(nextStatuses, critEntry, {
+          value: effectiveVal / 100,
+          turns: rounds,
+          sourceId: `supply_crit_${effectiveVal}`,
+        });
+        statusesChanged = true;
+      }
+      critPts = effectiveVal;
+      critRounds = rounds;
     }
   }
 
@@ -277,5 +384,11 @@ export function applySupplyEffects(
     dodgeRounds,
     speedPct,
     speedRounds,
+    attackPct,
+    attackRounds,
+    defensePct,
+    defenseRounds,
+    critPts,
+    critRounds,
   };
 }

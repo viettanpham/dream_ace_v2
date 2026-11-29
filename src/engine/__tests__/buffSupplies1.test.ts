@@ -241,8 +241,8 @@ describe('TASK BUFFSUP-1 — 4 new battle supply families', () => {
     expect(warnSpy).not.toHaveBeenCalled();
     warnSpy.mockRestore();
 
-    expect(SUPPLY_TEMPLATES).toHaveLength(36);
-    expect(validated).toHaveLength(36);
+    expect(SUPPLY_TEMPLATES).toHaveLength(51);
+    expect(validated).toHaveLength(51);
 
     const newIds = [
       'sup_cooldown_t1', 'sup_cooldown_t2', 'sup_cooldown_t3', 'sup_cooldown_t4', 'sup_cooldown_t5',

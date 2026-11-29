@@ -25,6 +25,7 @@ import type {
 import {
   applyBattleSupplyUse,
   buildSupplyUseFeedback,
+  canUseSupply,
   filterAutoOrNpcSupplies,
   sanitizeSupplyUsesPerTurn,
   tickBattleSupplyForUnit,
@@ -926,22 +927,102 @@ export function runNpcSupplyStep({
     if (tpl) loadoutTemplates.push(tpl);
   }
 
-  if (loadoutTemplates.length > 0) {
+  if (Object.keys(actorStock).length > 0) {
     const maxPerTurn = sanitizeSupplyUsesPerTurn(adminConfig?.supplyUsesPerTurn);
-    const picks = pickAutoSupplies({
-      unit: activeUnit,
-      loadoutTemplates,
-      stockByTemplate: actorStock,
-      unitState: workingSupplyByUnit?.[unitId],
-      cfg: pickCfg,
-      adminCfg: adminConfig,
-      kind: battle.kind,
-      units: workingUnits,
-      battleLimitOverride: maxPerType,
-    });
+    const picks: string[] =
+      loadoutTemplates.length > 0
+        ? pickAutoSupplies({
+            unit: activeUnit,
+            loadoutTemplates,
+            stockByTemplate: actorStock,
+            unitState: workingSupplyByUnit?.[unitId],
+            cfg: pickCfg,
+            adminCfg: adminConfig,
+            kind: battle.kind,
+            units: workingUnits,
+            battleLimitOverride: maxPerType,
+          })
+        : [];
+
+    // If NPC stock explicitly holds ATK / DEF / Crit buff supplies, evaluate under ITEM 2 rules
+    if (picks.length < maxPerTurn) {
+      const sourceList = templates ?? SUPPLY_TEMPLATES;
+      const sourceById = new Map<string, SupplyTemplate>(
+        sourceList.map((t) => [t.id, t])
+      );
+      const hasOpponent = workingUnits.some(
+        (u) => u.alive && u.side !== activeUnit.side
+      );
+      const hpBelow70 =
+        activeUnit.derived.maxHp > 0 &&
+        (activeUnit.hp / activeUnit.derived.maxHp) * 100 < 70;
+      const shieldBelow70 =
+        activeUnit.derived.maxShield > 0 &&
+        (activeUnit.shield / activeUnit.derived.maxShield) * 100 < 70;
+      const hasBuffKey = (key: string) =>
+        activeUnit.statuses.some(
+          (s) =>
+            s.turnsRemaining > 0 &&
+            (s.registryId === key || s.type === key)
+        );
+      const buffCandidates: SupplyTemplate[] = [];
+      for (const [tplId, qty] of Object.entries(actorStock)) {
+        if (!Number.isFinite(qty) || qty <= 0) continue;
+        const tpl = sourceById.get(tplId);
+        if (!tpl || tpl.family !== 'buff') continue;
+        const effKind = tpl.effects[0]?.kind;
+        if (
+          effKind !== 'grant_attack_pct' &&
+          effKind !== 'grant_defense_pct' &&
+          effKind !== 'grant_crit_pct'
+        ) {
+          continue;
+        }
+        const wants =
+          effKind === 'grant_defense_pct'
+            ? (hpBelow70 || shieldBelow70) &&
+              !hasBuffKey('BF03') &&
+              !hasBuffKey('def_up')
+            : effKind === 'grant_attack_pct'
+            ? hasOpponent && !hasBuffKey('BF02') && !hasBuffKey('atk_up')
+            : hasOpponent && !hasBuffKey('BF05');
+        if (!wants) continue;
+        const check = canUseSupply({
+          template: tpl,
+          stock: qty,
+          unit: activeUnit,
+          supplyState: {
+            ...workingSupplyByUnit?.[unitId],
+            usedThisTurn:
+              Math.max(0, workingSupplyByUnit?.[unitId]?.usedThisTurn ?? 0) +
+              picks.length,
+          },
+          isOwnTurn: true,
+          cfg: adminConfig,
+          kind: battle.kind,
+          units: workingUnits,
+          battleLimitOverride: maxPerType,
+        });
+        if (check.ok) buffCandidates.push(tpl);
+      }
+      buffCandidates.sort((a, b) => {
+        const aIsDef = a.effects[0]?.kind === 'grant_defense_pct' ? 1 : 0;
+        const bIsDef = b.effects[0]?.kind === 'grant_defense_pct' ? 1 : 0;
+        if (aIsDef !== bIsDef) return bIsDef - aIsDef;
+        return b.tier !== a.tier ? b.tier - a.tier : a.id.localeCompare(b.id);
+      });
+      for (const tpl of buffCandidates) {
+        if (picks.length >= maxPerTurn) break;
+        if (!picks.includes(tpl.id)) picks.push(tpl.id);
+      }
+    }
+
+    const activeById = new Map<string, SupplyTemplate>(
+      (templates ?? SUPPLY_TEMPLATES).map((t) => [t.id, t])
+    );
 
     for (let i = 0; i < picks.length && i < maxPerTurn; i++) {
-      const tpl = allowedById.get(picks[i]);
+      const tpl = allowedById.get(picks[i]) ?? activeById.get(picks[i]);
       if (!tpl) continue;
       const curStock = actorStock[tpl.id] ?? 0;
       if (curStock <= 0) continue;

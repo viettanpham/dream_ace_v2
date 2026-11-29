@@ -87,8 +87,8 @@ function makeDummyUnit(overrides: Partial<CombatUnit> = {}): CombatUnit {
 }
 
 describe('TASK CS1 — Battle Supply Data, Price Formula, Save v11 & Pure Rules', () => {
-  it('1) loads 36 valid sys supply templates (hp/shield/sp/buff/utility) and drops bad rows with console.warn', () => {
-    expect(SUPPLY_TEMPLATES).toHaveLength(36);
+  it('1) loads 51 valid sys supply templates (hp/shield/sp/buff/utility) and drops bad rows with console.warn', () => {
+    expect(SUPPLY_TEMPLATES).toHaveLength(51);
     const catalogIds = new Set(
       (rawIconCatalog as Array<{ id: string }>).map((row) => row.id)
     );
@@ -96,7 +96,10 @@ describe('TASK CS1 — Battle Supply Data, Price Formula, Save v11 & Pure Rules'
       expect(tpl.registryTag).toBe('sys');
       const expectedCd = tpl.id === 'sup_scan_t1' ? 4 : tpl.family === 'sp_kit' ? 3 : 2;
       const expectedLimit =
-        tpl.id === 'sup_scan_t1'
+        tpl.id === 'sup_scan_t1' ||
+        tpl.id.startsWith('sup_atk_') ||
+        tpl.id.startsWith('sup_def_') ||
+        tpl.id.startsWith('sup_crit_')
           ? 2
           : tpl.id.startsWith('sup_cooldown_')
             ? 3
@@ -186,6 +189,21 @@ describe('TASK CS1 — Battle Supply Data, Price Formula, Save v11 & Pure Rules'
       sup_sp_t4: 220,
       sup_sp_t5: 320,
       sup_scan_t1: 50,
+      sup_atk_t1: 80,
+      sup_atk_t2: 130,
+      sup_atk_t3: 200,
+      sup_atk_t4: 300,
+      sup_atk_t5: 450,
+      sup_def_t1: 80,
+      sup_def_t2: 130,
+      sup_def_t3: 200,
+      sup_def_t4: 300,
+      sup_def_t5: 450,
+      sup_crit_t1: 100,
+      sup_crit_t2: 160,
+      sup_crit_t3: 240,
+      sup_crit_t4: 360,
+      sup_crit_t5: 540,
     };
     const tierPriceByTier: Record<number, number> = { 1: 60, 2: 100, 3: 160, 4: 240, 5: 360 };
 

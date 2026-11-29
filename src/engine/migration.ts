@@ -306,12 +306,15 @@ import {
   sanitizeMonthlyEconomyConfig,
 } from './monthlyEconomy';
 import {
+  cloneSupplyBuffMultPct,
   cloneSupplyEconomyConfig,
+  DEFAULT_SUPPLY_BUFF_MULT_PCT,
   DEFAULT_SUPPLY_ECONOMY_CONFIG,
   DEFAULT_SUPPLY_LOADOUT_SLOTS,
   DEFAULT_SUPPLY_SCAN_COUNT,
   DEFAULT_SUPPLY_USES_PER_TURN,
   sanitizeConsumables,
+  sanitizeSupplyBuffMultPct,
   sanitizeSupplyEconomyConfig,
   sanitizeSupplyLoadout,
   sanitizeSupplyLoadoutSlots,
@@ -547,6 +550,7 @@ export function createDefaultAdminConfig(): AdminConfig {
     noticeDurationSec: DEFAULT_NOTICE_DURATION_SEC,
     supplyLoadoutSlots: DEFAULT_SUPPLY_LOADOUT_SLOTS,
     supplyUsesPerTurn: DEFAULT_SUPPLY_USES_PER_TURN,
+    supplyBuffMultPct: cloneSupplyBuffMultPct(DEFAULT_SUPPLY_BUFF_MULT_PCT),
     supplyScanCount: DEFAULT_SUPPLY_SCAN_COUNT,
     supplyShopMinTypes: DEFAULT_SUPPLY_SHOP_MIN_TYPES,
     supplyShopMaxTypes: DEFAULT_SUPPLY_SHOP_MAX_TYPES,
@@ -1098,6 +1102,7 @@ export function migrateSaveData(
     noticeDurationSec: sanitizeNoticeDurationSec(rawAdmin.noticeDurationSec),
     supplyLoadoutSlots: sanitizeSupplyLoadoutSlots(rawAdmin.supplyLoadoutSlots),
     supplyUsesPerTurn: sanitizeSupplyUsesPerTurn(rawAdmin.supplyUsesPerTurn),
+    supplyBuffMultPct: sanitizeSupplyBuffMultPct(rawAdmin.supplyBuffMultPct),
     supplyScanCount: sanitizeSupplyScanCount(rawAdmin.supplyScanCount),
     ...sanitizeSupplyShopConfig(
       migrateLegacySupplyShopAdminFields(rawAdmin as Partial<AdminConfig>)

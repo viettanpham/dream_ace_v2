@@ -20,9 +20,20 @@ import type {
 } from '../types/game';
 import {
   applySupplyEffects,
+  cloneSupplyBuffMultPct,
+  DEFAULT_SUPPLY_BUFF_MULT_PCT,
   isSupplyCleanseDebuff,
+  MAX_SUPPLY_BUFF_MULT_PCT,
+  sanitizeSupplyBuffMultPct,
   type SupplyEffectGains,
 } from './supplyEffects';
+
+export {
+  cloneSupplyBuffMultPct,
+  DEFAULT_SUPPLY_BUFF_MULT_PCT,
+  MAX_SUPPLY_BUFF_MULT_PCT,
+  sanitizeSupplyBuffMultPct,
+};
 
 export const SUPPLY_STACK_CAP = 99;
 
@@ -667,7 +678,7 @@ export interface ApplyBattleSupplyUseInput {
   isOwnTurn: boolean;
   cfg?: Pick<
     AdminConfig,
-    'supplyUsesPerTurn' | 'supplyEconomy' | 'supplyScanCount'
+    'supplyUsesPerTurn' | 'supplyEconomy' | 'supplyScanCount' | 'supplyBuffMultPct'
   > | null;
   kind?: BattleKind | null;
   rng?: () => number;
@@ -694,6 +705,12 @@ export type ApplyBattleSupplyUseResult =
       dodgeRounds?: number;
       speedPct?: number;
       speedRounds?: number;
+      attackPct?: number;
+      attackRounds?: number;
+      defensePct?: number;
+      defenseRounds?: number;
+      critPts?: number;
+      critRounds?: number;
     };
 
 export function tickSupplyState(
@@ -784,7 +801,16 @@ export function applyBattleSupplyUse({
     dodgeRounds,
     speedPct,
     speedRounds,
-  } = applySupplyEffects(unit, template.effects, { rng });
+    attackPct,
+    attackRounds,
+    defensePct,
+    defenseRounds,
+    critPts,
+    critRounds,
+  } = applySupplyEffects(unit, template.effects, {
+    rng,
+    buffMultPct: cfg?.supplyBuffMultPct,
+  });
   let nextUnits = units.map((u, idx) => (idx === unitIdx ? nextUnit : u));
 
   const scanEff = template.effects.find(
@@ -858,6 +884,9 @@ export function applyBattleSupplyUse({
     ...(cleansedCount > 0 ? { cleansedCount } : {}),
     ...(dodgePts > 0 ? { dodgePts, dodgeRounds } : {}),
     ...(speedPct > 0 ? { speedPct, speedRounds } : {}),
+    ...(attackPct > 0 ? { attackPct, attackRounds } : {}),
+    ...(defensePct > 0 ? { defensePct, defenseRounds } : {}),
+    ...(critPts > 0 ? { critPts, critRounds } : {}),
   };
 }
 
@@ -894,11 +923,20 @@ export function buildSupplyUseFeedback({
   const dodgeRounds = result.dodgeRounds ?? 0;
   const speedPct = result.speedPct ?? 0;
   const speedRounds = result.speedRounds ?? 0;
+  const attackPct = result.attackPct ?? 0;
+  const attackRounds = result.attackRounds ?? 0;
+  const defensePct = result.defensePct ?? 0;
+  const defenseRounds = result.defenseRounds ?? 0;
+  const critPts = result.critPts ?? 0;
+  const critRounds = result.critRounds ?? 0;
   const isTacticalNonPool =
     resetSkillIds.length > 0 ||
     cleansedCount > 0 ||
     dodgePts > 0 ||
-    speedPct > 0;
+    speedPct > 0 ||
+    attackPct > 0 ||
+    defensePct > 0 ||
+    critPts > 0;
   const cue: 'heal' | 'shield' =
     result.gains.shield > 0 && result.gains.hp === 0 ? 'shield' : 'heal';
 
@@ -956,6 +994,30 @@ export function buildSupplyUseFeedback({
       id: `pop_sup_spd_${uidSuffix}`,
       unitId: actor.id,
       text: `+${speedPct}% SPD`,
+      tone: 'buff',
+    });
+  }
+  if (attackPct > 0) {
+    popups.push({
+      id: `pop_sup_atk_${uidSuffix}`,
+      unitId: actor.id,
+      text: `+${attackPct}% ATK`,
+      tone: 'buff',
+    });
+  }
+  if (defensePct > 0) {
+    popups.push({
+      id: `pop_sup_def_${uidSuffix}`,
+      unitId: actor.id,
+      text: `+${defensePct}% DEF`,
+      tone: 'buff',
+    });
+  }
+  if (critPts > 0) {
+    popups.push({
+      id: `pop_sup_crit_${uidSuffix}`,
+      unitId: actor.id,
+      text: `+${critPts} CRIT`,
       tone: 'buff',
     });
   }
@@ -1033,6 +1095,9 @@ export function buildSupplyUseFeedback({
           ...(cleansedCount > 0 ? { cleansed: cleansedCount } : {}),
           ...(dodgePts > 0 ? { dodge: dodgePts, dodgeRounds } : {}),
           ...(speedPct > 0 ? { speedPct, speedRounds } : {}),
+          ...(attackPct > 0 ? { attackPct, attackRounds } : {}),
+          ...(defensePct > 0 ? { defensePct, defenseRounds } : {}),
+          ...(critPts > 0 ? { critPts, critRounds } : {}),
         },
   };
 
@@ -1086,6 +1151,15 @@ function formatRawEffects(effects: readonly SupplyEffect[]): string {
       }
       if (eff.kind === 'grant_speed_pct') {
         return `SPD +${eff.value}% (${eff.durationRounds ?? 3}t)`;
+      }
+      if (eff.kind === 'grant_attack_pct') {
+        return `ATK +${eff.value}% (${eff.durationRounds ?? 3}t)`;
+      }
+      if (eff.kind === 'grant_defense_pct') {
+        return `DEF +${eff.value}% (${eff.durationRounds ?? 3}t)`;
+      }
+      if (eff.kind === 'grant_crit_pct') {
+        return `CRIT +${eff.value} (${eff.durationRounds ?? 3}t)`;
       }
       return `SP +${eff.value}`;
     })

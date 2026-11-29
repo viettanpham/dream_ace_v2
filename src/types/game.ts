@@ -703,7 +703,10 @@ export type SupplyEffectKind =
   | 'reset_cooldowns'
   | 'cleanse_debuffs'
   | 'grant_dodge'
-  | 'grant_speed_pct';
+  | 'grant_speed_pct'
+  | 'grant_attack_pct'
+  | 'grant_defense_pct'
+  | 'grant_crit_pct';
 
 export interface SupplyEffect {
   kind: SupplyEffectKind;
@@ -1876,6 +1879,12 @@ export interface EnrageConfig {
   berserker: EnrageBerserkerConfig;
 }
 
+export interface SupplyBuffMultPctConfig {
+  atk: number;
+  def: number;
+  crit: number;
+}
+
 export interface AdminConfig {
   godMode: boolean;
   oneHitKills: boolean;
@@ -1923,6 +1932,7 @@ export interface AdminConfig {
   noticeDurationSec?: number;
   supplyLoadoutSlots?: number;
   supplyUsesPerTurn?: number;
+  supplyBuffMultPct?: SupplyBuffMultPctConfig;
   supplyScanCount?: number;
   supplyShopMinTypes?: number;
   supplyShopMaxTypes?: number;

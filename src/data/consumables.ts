@@ -29,6 +29,9 @@ export const SUPPLY_EFFECT_KINDS: readonly SupplyEffectKind[] = [
   'cleanse_debuffs',
   'grant_dodge',
   'grant_speed_pct',
+  'grant_attack_pct',
+  'grant_defense_pct',
+  'grant_crit_pct',
 ];
 
 const VALID_FAMILY_SET = new Set<string>(SUPPLY_TEMPLATE_FAMILIES);
