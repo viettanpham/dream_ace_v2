@@ -1182,6 +1182,7 @@ export interface PilotAccount {
   medals?: Partial<Record<MedalId, number>>;
   activeBuffs?: Partial<Record<BuffCardKind, ActiveBuffEntry>>;
   starterEventGranted?: string[];
+  eventState?: Record<string, PilotEventStateEntry>;
 }
 
 export type EnemyArchetype = 'drone' | 'gunship' | 'sniper' | 'repair_ship';
@@ -1256,6 +1257,7 @@ export interface CombatUnit {
   hitsSinceOwnTurn?: number;
   revealedThisRound?: boolean;
   lastActionWasBuff?: boolean;
+  eventDamagePct?: number;
   animState: UnitAnimState;
 }
 
@@ -1328,6 +1330,7 @@ export type CombatLogTag =
 
 export type CombatLogTemplateKey =
   | 'log.battleStart'
+  | 'log.activeEvent'
   | 'log.sectorSupply'
   | 'log.npcBuffCards'
   | 'log.voice'
@@ -1426,6 +1429,8 @@ export interface BattleSummary {
   baseCaptureBonusWp: number;
   supportExpPct?: number;
   supportCreditPct?: number;
+  eventBonusLines?: BattleRewardBonusLine[];
+  eventBonusTotals?: BattleRewardBonusTotals;
   repairFee?: number;
   repairFeeGross?: number;
   repairSubsidy?: number;
@@ -1651,6 +1656,8 @@ export interface BattleState {
   turnLockedSkillIds?: string[];
   prestage?: PrestageState;
   voice?: BattleVoiceState;
+  activeEventIds?: string[];
+  startedAtMs?: number;
   isResolving: boolean;
   summary: BattleSummary | null;
 }
@@ -2011,6 +2018,9 @@ export interface AdminConfig {
   medals?: MedalsConfig;
   monthlyEconomy?: MonthlyEconomyConfig;
   showMonthReport?: boolean;
+  events?: GameEvent[];
+  eventCaps?: Partial<Record<EventModifierTarget, EventCapRule>>;
+  eventTimezone?: string;
   showRawI18nKeys: boolean;
 }
 
@@ -2325,6 +2335,75 @@ export interface PirateIncident {
   size: BattleSize;
   createdMonth: number;
   expiresMonth: number;
+}
+
+export type EventModifierTarget =
+  | 'exp'
+  | 'credits'
+  | 'wp'
+  | 'damage'
+  | 'def'
+  | 'hp'
+  | 'shield'
+  | 'spRegen'
+  | 'critRate'
+  | 'dropRate'
+  | 'shopPrice';
+
+export type EventModifierSide = 'player' | 'enemy' | 'both';
+
+export interface EventModifier {
+  target: EventModifierTarget;
+  percent: number;
+  side: EventModifierSide;
+}
+
+export type EventScope = 'global' | { base: string } | { region: string };
+
+export type EventDuration =
+  | { kind: 'combats'; n: number; deadlineAt?: number }
+  | { kind: 'window'; startAt: number; endAt: number }
+  | { kind: 'weekly'; days: number[]; start: string; lengthMin: number }
+  | { kind: 'untilOff' };
+
+export interface GameEvent {
+  id: string;
+  nameVi: string;
+  nameEn: string;
+  descriptionVi: string;
+  descriptionEn?: string;
+  iconId: string;
+  enabled: boolean;
+  modifiers: EventModifier[];
+  scope: EventScope;
+  duration: EventDuration;
+  createdBy: 'sys' | 'mods';
+  priority: number;
+}
+
+export interface EventCapRule {
+  maxPct: number;
+  minPct: number;
+}
+
+export interface PilotEventStateEntry {
+  remainingCombats?: number;
+  skipped?: boolean;
+}
+
+export interface BattleRewardBonusLine {
+  sourceId: string;
+  sourceNameVi: string;
+  sourceNameEn: string;
+  target: 'exp' | 'credits' | 'wp';
+  percent: number;
+  delta: number;
+}
+
+export interface BattleRewardBonusTotals {
+  exp: number;
+  credits: number;
+  wp: number;
 }
 
 export type BaseTab = 'gear' | 'warehouse' | 'garage' | 'skill' | 'shop' | 'map';

@@ -40,6 +40,17 @@ import {
   sanitizeStealthConfig,
 } from '../data/balance';
 import {
+  cloneDefaultEventCaps,
+  cloneDefaultEvents,
+  DEFAULT_EVENT_TIMEZONE,
+} from '../data/events';
+import {
+  sanitizeEventCaps,
+  sanitizeEventTimezone,
+  sanitizeGameEvents,
+  sanitizePilotEventState,
+} from './events';
+import {
   cloneBuffCardsConfig,
   DEFAULT_BUFF_CARDS_CONFIG,
   sanitizeBuffCardsConfig,
@@ -350,7 +361,7 @@ import {
 
 export { createDefaultWorldClock };
 
-export const CURRENT_SAVE_VERSION = 15;
+export const CURRENT_SAVE_VERSION = 16;
 
 export {
   DEFAULT_EXTENDER_LEVELS_PER_SOCKET,
@@ -605,6 +616,9 @@ export function createDefaultAdminConfig(): AdminConfig {
     skillMods: [],
     cardShop: cloneCardShopConfig(DEFAULT_CARD_SHOP_CONFIG),
     mapPack: null,
+    events: cloneDefaultEvents(),
+    eventCaps: cloneDefaultEventCaps(),
+    eventTimezone: DEFAULT_EVENT_TIMEZONE,
     showRawI18nKeys: false,
   };
 }
@@ -955,8 +969,53 @@ export function migrateV14ToV15(
   };
 }
 
+export function migrateV15ToV16(
+  state: PersistedCampaignState,
+  raw: Record<string, unknown>
+): PersistedCampaignState {
+  const rawAdmin =
+    raw.adminConfig && typeof raw.adminConfig === 'object'
+      ? (raw.adminConfig as Record<string, unknown>)
+      : {};
+  const rawPilot =
+    raw.pilot && typeof raw.pilot === 'object'
+      ? (raw.pilot as Record<string, unknown>)
+      : {};
+  const nextEvents = sanitizeGameEvents(
+    rawAdmin.events !== undefined ? rawAdmin.events : state.adminConfig.events
+  );
+  const nextEventCaps = sanitizeEventCaps(
+    rawAdmin.eventCaps !== undefined
+      ? rawAdmin.eventCaps
+      : state.adminConfig.eventCaps
+  );
+  const nextEventTimezone = sanitizeEventTimezone(
+    rawAdmin.eventTimezone !== undefined
+      ? rawAdmin.eventTimezone
+      : state.adminConfig.eventTimezone
+  );
+  const nextEventState = sanitizePilotEventState(
+    rawPilot.eventState !== undefined
+      ? rawPilot.eventState
+      : state.pilot.eventState
+  );
+  return {
+    ...state,
+    pilot: {
+      ...state.pilot,
+      eventState: nextEventState,
+    },
+    adminConfig: {
+      ...state.adminConfig,
+      events: nextEvents,
+      eventCaps: nextEventCaps,
+      eventTimezone: nextEventTimezone,
+    },
+  };
+}
+
 /**
- * Pure, crash-proof save migration from v1/v2/v3/v4 into canonical v15 (chained through each save version).
+ * Pure, crash-proof save migration from v1/v2/v3/v4 into canonical v16 (chained through each save version).
  */
 export function migrateSaveData(
   persistedState: unknown,
@@ -1176,6 +1235,9 @@ export function migrateSaveData(
     ),
     cardShop: sanitizeCardShopConfig(rawAdmin.cardShop),
     mapPack: sanitizedMapPack,
+    events: sanitizeGameEvents(rawAdmin.events),
+    eventCaps: sanitizeEventCaps(rawAdmin.eventCaps),
+    eventTimezone: sanitizeEventTimezone(rawAdmin.eventTimezone),
     showRawI18nKeys: Boolean(rawAdmin.showRawI18nKeys),
   };
 
@@ -1658,6 +1720,7 @@ export function migrateSaveData(
       squadFormation,
       formationCustomized,
       pirateIncidents: sanitizedPirateIncidents,
+      eventState: sanitizePilotEventState(rawPilot.eventState),
     };
 
     const migratedWithStarter =
@@ -1788,7 +1851,9 @@ export function migrateSaveData(
       language,
       adminConfig,
     };
-    return version < 15 ? migrateV14ToV15(v14State, raw, rng) : v14State;
+    const v15State =
+      version < 15 ? migrateV14ToV15(v14State, raw, rng) : v14State;
+    return version < 16 ? migrateV15ToV16(v15State, raw) : v15State;
   }
 
   // Case B: Legacy v1 / v2 / v3 save (`raw.player`) -> migrate into v5 per-Gear model!
@@ -2003,5 +2068,6 @@ export function migrateSaveData(
     language,
     adminConfig,
   };
-  return migrateV14ToV15(legacyV14State, raw, rng);
+  const legacyV15State = migrateV14ToV15(legacyV14State, raw, rng);
+  return migrateV15ToV16(legacyV15State, raw);
 }

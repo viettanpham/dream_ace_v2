@@ -768,6 +768,8 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'summary.captureBonusNote': 'Gồm +{wp} WP chiếm căn cứ',
   'summary.nationalSupportNote':
     'Hỗ trợ quốc gia: +{expPct}% EXP, +{creditPct}% Credit/WP',
+  'summary.eventBonusLine': '{source}: {target} {pct} ({delta})',
+  'summary.eventBonusTotal': 'Tổng cộng sự kiện: {totals}',
   'summary.repairFeeLine': 'Phí sửa chữa: -{fee} CR',
   'summary.repairBreakdownLine':
     'Phí sửa chữa {fee} · Hỗ trợ quốc gia -{subsidy} · Phải trả {payable}',
@@ -790,6 +792,7 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   // Combat Log Templates
   'log.battleStart':
     'Bắt đầu giao tranh tại {sector} ({difficulty}). Thứ tự lượt xếp theo Tốc độ.',
+  'log.activeEvent': 'Sự kiện đang chạy: {name} ({summary})',
   'log.sectorSupply': 'Quân nhu khu vực: {n}%',
   'log.npcBuffCards': '{actor} dùng thẻ {cards}',
   'log.enragePhaseActivated': 'Vòng {round}: {phase} kích hoạt',

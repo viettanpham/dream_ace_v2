@@ -766,6 +766,8 @@ export const EN_TRANSLATIONS = {
   'summary.captureBonusNote': 'Includes +{wp} WP Base Capture',
   'summary.nationalSupportNote':
     'National Support: +{expPct}% EXP, +{creditPct}% Credit/WP',
+  'summary.eventBonusLine': '{source}: {target} {pct} ({delta})',
+  'summary.eventBonusTotal': 'Event total: {totals}',
   'summary.repairFeeLine': 'Repair fee: -{fee} CR',
   'summary.repairBreakdownLine':
     'Repair fee {fee} · Govt subsidy -{subsidy} · Payable {payable}',
@@ -788,6 +790,7 @@ export const EN_TRANSLATIONS = {
   // Combat Log Templates
   'log.battleStart':
     'Engagement started at {sector} ({difficulty}). Turn order sorted by Speed.',
+  'log.activeEvent': 'Active event: {name} ({summary})',
   'log.sectorSupply': 'Area supplies: {n}%',
   'log.npcBuffCards': '{actor} uses buff cards: {cards}',
   'log.enragePhaseActivated': 'Round {round}: {phase} activated',

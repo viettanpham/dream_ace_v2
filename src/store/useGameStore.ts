@@ -35,6 +35,14 @@ import {
   useBuffCard as useBuffCardEngine,
   type UseBuffCardResult,
 } from '../engine/buffCards';
+import {
+  applyEventModifiersToBattleRewards,
+  decrementCombatEventsAfterBattle,
+  sanitizeEventCaps,
+  sanitizeEventTimezone,
+  sanitizeGameEvents,
+  skipEventForPilot,
+} from '../engine/events';
 import { BATTLE_KIND_RULES } from '../data/battleKinds';
 import { sanitizeAutoEquipConfig } from '../data/autoEquipConfig';
 import { EMPTY_STAT_BLOCK, MECH_CLASS_LIST } from '../data/classes';
@@ -858,6 +866,7 @@ interface GameStoreState {
   clearExplodedUnits: (ids: string[]) => void;
   clearWingmanChat: () => void;
   returnToHangar: () => void;
+  skipEvent: (eventId: string) => void;
 
   // Audio, View & Speed controls
   toggleMute: () => void;
@@ -1101,16 +1110,6 @@ function finalizeBattleOutcome(
     deployedGear.level,
     retreated
   );
-  const droppedItems = rollBattleItemDrops(
-    updatedUnits.filter((u) => u.side === 'enemy'),
-    battle.sectorId,
-    deployedGear.level,
-    won,
-    Math.random,
-    state.adminConfig?.itemLevels,
-    state.adminConfig?.moduleDrop
-  );
-
   // Active EXP buff card multiplier
   const activeBuffsBeforeBattle = sanitizePilotActiveBuffs(
     state.pilot.activeBuffs,
@@ -1121,15 +1120,46 @@ function finalizeBattleOutcome(
     expBuffEntry && expBuffEntry.battles > 0
       ? getBuffCardPercent('exp', expBuffEntry.tier, state.adminConfig)
       : 0;
-  const effectiveExpGained =
+  const preEventExpGained =
     expBuffPct > 0
       ? Math.round(rewards.expGained * (1 + expBuffPct / 100))
       : rewards.expGained;
 
+  // Global Events reward & dropRate modifiers — applied ONCE here in the finalize path
+  const eventNowMs = battle.startedAtMs ?? Date.now();
+  const eventRewards = applyEventModifiersToBattleRewards(
+    {
+      expGained: preEventExpGained,
+      creditsGained: rewards.creditsGained,
+      warPointsGained: rewards.warPointsGained,
+      fullVictoryExp: rewards.fullVictoryExp,
+    },
+    {
+      pilot: state.pilot,
+      adminConfig: state.adminConfig,
+      sectorId: battle.sectorId,
+      nowMs: eventNowMs,
+    }
+  );
+  const effectiveExpGained = eventRewards.expGained;
+  const effectiveCreditsGained = eventRewards.creditsGained;
+  const effectiveWpGained = eventRewards.warPointsGained;
+
+  const droppedItems = rollBattleItemDrops(
+    updatedUnits.filter((u) => u.side === 'enemy'),
+    battle.sectorId,
+    deployedGear.level,
+    won,
+    Math.random,
+    state.adminConfig?.itemLevels,
+    state.adminConfig?.moduleDrop,
+    eventRewards.dropRateMult
+  );
+
   // Per-Gear EXP: ONLY the deployed Gear receives EXP & battle record!
   const levelResult = applyExpToGear(deployedGear, effectiveExpGained, { won });
-  const postRewardCredits = state.pilot.credits + rewards.creditsGained;
-  const postRewardWp = state.pilot.warPoints + rewards.warPointsGained;
+  const postRewardCredits = state.pilot.credits + effectiveCreditsGained;
+  const postRewardWp = state.pilot.warPoints + effectiveWpGained;
 
   // Order in finalizeBattleOutcome: rewards -> retreat/defeat penalty -> repair fee (defeat or retreat; victory never)
   const retreatPenalty =
@@ -1183,7 +1213,7 @@ function finalizeBattleOutcome(
 
   const battlesToNextLevel = estimateBattlesToNextLevel(
     gearAfterPenalty,
-    rewards.fullVictoryExp
+    eventRewards.fullVictoryExp
   );
 
   // Record base capture only when siege pool actually breaks; unlockedSectorIds is cumulative visibility history (never shrinks)
@@ -1195,6 +1225,17 @@ function finalizeBattleOutcome(
   const { nextActiveBuffs } = decrementActiveBuffsAfterBattle(
     state.pilot.activeBuffs,
     state.pilot.activeExpBoostBattles
+  );
+  const nextEventState = decrementCombatEventsAfterBattle(
+    state.pilot.eventState,
+    state.adminConfig,
+    {
+      won,
+      retreated,
+      turnCounter: extraTurnCounter,
+      sectorId: battle.sectorId,
+      nowMs: eventNowMs,
+    }
   );
 
   const pilotWithBaseRewards: PilotAccount = {
@@ -1210,9 +1251,10 @@ function finalizeBattleOutcome(
     capturedSectorIds: nextCapturedSectors,
     activeBuffs: nextActiveBuffs,
     activeExpBoostBattles: undefined,
+    eventState: nextEventState,
   };
   const basePilotBeforeConsequences = pilotWithBaseRewards;
-  const totalCreditsGained = rewards.creditsGained;
+  const totalCreditsGained = effectiveCreditsGained;
 
   // Freshly captured bases start Damaged (assault only when siege pool breaks); repelled raids clear alert (defend only); bonus missions paid (assault/defend)
   const baseConseq = applyBattleBaseConsequences(
@@ -1668,10 +1710,16 @@ function finalizeBattleOutcome(
         rounds: battle.round,
         expGained: effectiveExpGained,
         creditsGained: totalCreditsGained,
-        warPointsGained: rewards.warPointsGained,
+        warPointsGained: effectiveWpGained,
         baseCaptureBonusWp: rewards.baseCaptureBonusWp,
         supportExpPct: rewards.supportExpPct,
         supportCreditPct: rewards.supportCreditPct,
+        ...(eventRewards.lines.length > 0
+          ? {
+              eventBonusLines: eventRewards.lines,
+              eventBonusTotals: eventRewards.totals,
+            }
+          : {}),
         repairFee: repairPaid,
         repairFeeGross: !won ? repairCheck.fee : 0,
         repairSubsidy: !won ? repairCheck.subsidy : 0,
@@ -6063,6 +6111,13 @@ export const useGameStore = create<GameStoreState>()(
         );
       },
 
+      skipEvent: (eventId) => {
+        set((state) => ({
+          pilot: skipEventForPilot(state.pilot, eventId),
+          hasSaveData: true,
+        }));
+      },
+
       forceWinBattle: () => {
         const state = get();
         const { battle } = state;
@@ -7268,6 +7323,18 @@ export const useGameStore = create<GameStoreState>()(
             battleSizeOverride: nextBattleSizeOverride,
             sectorSizeRanges: nextSectorSizeRanges,
             rewardSoftCapUnits: nextRewardSoftCapUnits,
+            events:
+              patch.events !== undefined
+                ? sanitizeGameEvents(patch.events)
+                : sanitizeGameEvents(state.adminConfig.events),
+            eventCaps:
+              patch.eventCaps !== undefined
+                ? sanitizeEventCaps(patch.eventCaps)
+                : sanitizeEventCaps(state.adminConfig.eventCaps),
+            eventTimezone:
+              patch.eventTimezone !== undefined
+                ? sanitizeEventTimezone(patch.eventTimezone)
+                : sanitizeEventTimezone(state.adminConfig.eventTimezone),
             baseSiege: nextBaseSiege,
             buffCards: nextBuffCards,
             npcBuffCards: sanitizeNpcBuffCardsConfig(

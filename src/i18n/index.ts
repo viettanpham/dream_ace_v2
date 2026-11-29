@@ -5,6 +5,7 @@ import { getSkillById } from '../data/skills';
 import { getStatusEntry } from '../data/statusEffects';
 import { formatStatusChipShortValue } from '../data/statusIconMap';
 import { getEnragePhaseDisplayName } from '../engine/enrage';
+import { formatSerializedEventModifiers } from '../engine/events';
 import { useGameStore } from '../store/useGameStore';
 import type {
   ActiveStatusEffect,
@@ -860,6 +861,15 @@ function formatCombatLogBody(
         sector: getSectorName(lang, sectorId),
         difficulty: getDifficultyLabel(lang, diff),
       });
+    }
+
+    case 'log.activeEvent': {
+      const name =
+        lang === 'en'
+          ? String(p.nameEn ?? p.nameVi ?? p.eventId ?? '')
+          : String(p.nameVi ?? p.nameEn ?? p.eventId ?? '');
+      const summary = formatSerializedEventModifiers(String(p.mods ?? ''), lang);
+      return translate(lang, 'log.activeEvent', { name, summary });
     }
 
     case 'log.sectorSupply': {

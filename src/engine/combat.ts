@@ -22,6 +22,12 @@ import {
   sanitizeRewardSoftCapUnits,
   scaleFormationConfigForSideSize,
 } from './battleSize';
+import {
+  getActiveEvents,
+  getBattleUnitEventModifiers,
+  serializeEventModifiersForLog,
+  type BattleUnitEventModifiers,
+} from './events';
 import { EMPTY_STAT_BLOCK, MECH_CLASSES, MECH_CLASS_LIST } from '../data/classes';
 import { DEFAULT_FORMATION_CONFIG, FORMATION_ROWS } from '../data/formationConfig';
 import { getSectorById } from '../data/maps';
@@ -460,6 +466,7 @@ export function buildCombatUnit(params: {
   passives?: GearPassiveBonuses;
   npcBuffs?: Partial<Record<BuffCardKind, ActiveBuffEntry>> | null;
   adminConfig?: Partial<AdminConfig>;
+  eventMods?: BattleUnitEventModifiers;
 }): CombatUnit {
   const skillCap = getEffectiveSkillMaxLevel(params.adminConfig);
   const npcFallback = buildNpcSkillLoadout(
@@ -509,7 +516,7 @@ export function buildCombatUnit(params: {
   const bossHpMult = params.isBoss ? 1.85 : 1;
   const bossAtkMult = params.isBoss ? 1.25 : 1;
 
-  const derived = archDef
+  const preEventDerived = archDef
     ? {
         ...baseDerived,
         maxHp: Math.round(baseDerived.maxHp * archDef.hpMult * bossHpMult),
@@ -522,6 +529,59 @@ export function buildCombatUnit(params: {
         speed: Math.max(1, Math.round(baseDerived.speed * archDef.speedMult)),
       }
     : baseDerived;
+
+  const evMods = params.eventMods;
+  const hasUnitEventMods = Boolean(
+    evMods &&
+      (evMods.hpPct !== 0 ||
+        evMods.shieldPct !== 0 ||
+        evMods.defPct !== 0 ||
+        evMods.spRegenPct !== 0 ||
+        evMods.critRatePct !== 0)
+  );
+  const derived = hasUnitEventMods && evMods
+    ? {
+        ...preEventDerived,
+        maxHp:
+          evMods.hpPct !== 0
+            ? Math.max(1, Math.round(preEventDerived.maxHp * (1 + evMods.hpPct / 100)))
+            : preEventDerived.maxHp,
+        maxShield:
+          evMods.shieldPct !== 0
+            ? Math.max(
+                0,
+                Math.round(preEventDerived.maxShield * (1 + evMods.shieldPct / 100))
+              )
+            : preEventDerived.maxShield,
+        defenseRating:
+          evMods.defPct !== 0
+            ? Math.max(
+                0,
+                Math.round(
+                  preEventDerived.defenseRating * (1 + evMods.defPct / 100)
+                )
+              )
+            : preEventDerived.defenseRating,
+        spRegenPerTurn:
+          evMods.spRegenPct !== 0
+            ? Math.max(
+                0,
+                Math.round(
+                  preEventDerived.spRegenPerTurn * (1 + evMods.spRegenPct / 100)
+                )
+              )
+            : preEventDerived.spRegenPerTurn,
+        critChance:
+          evMods.critRatePct !== 0
+            ? Math.max(
+                0,
+                Math.round(
+                  preEventDerived.critChance * (1 + evMods.critRatePct / 100) * 10
+                ) / 10
+              )
+            : preEventDerived.critChance,
+      }
+    : preEventDerived;
 
   const activeSkillCap = params.isPlayer
     ? MAX_ACTIVE_SKILL_BAR
@@ -569,6 +629,7 @@ export function buildCombatUnit(params: {
     isDefending: false,
     alive: true,
     statuses: [],
+    ...(evMods && evMods.damagePct !== 0 ? { eventDamagePct: evMods.damagePct } : {}),
     animState: 'idle',
   };
 }
@@ -784,13 +845,30 @@ export function createInitialBattleState(
   adminConfig?: Partial<AdminConfig>,
   battleKind?: BattleKind,
   sourceId: string | null = null,
-  rewardMult?: number
+  rewardMult?: number,
+  nowMs?: number
 ): BattleState {
+  const battleNowMs = nowMs ?? Date.now();
   const resolvedKind: BattleKind =
     battleKind ??
     pickDefaultBattle(getBattleOptions(pilot, sectorId, adminConfig)) ??
     'assault';
   const sector = getSectorById(sectorId);
+  const eventCtx = {
+    pilot,
+    adminConfig,
+    sectorId: sector.id,
+    nowMs: battleNowMs,
+  };
+  const activeEvents = getActiveEvents(eventCtx, battleNowMs);
+  const allyEventMods =
+    activeEvents.length > 0
+      ? getBattleUnitEventModifiers('player', { ...eventCtx, events: activeEvents })
+      : undefined;
+  const enemyEventMods =
+    activeEvents.length > 0
+      ? getBattleUnitEventModifiers('enemy', { ...eventCtx, events: activeEvents })
+      : undefined;
   const formationConfig = sanitizeFormationConfig(
     (adminConfig?.formation ?? adminConfig) as Record<string, unknown> | undefined
   );
@@ -879,6 +957,7 @@ export function createInitialBattleState(
     specialTraits: playerTraits,
     passives: playerPassives,
     adminConfig,
+    eventMods: allyEventMods,
   });
 
   // 2. AI Ally Wingmen (matching effectiveSquadCount - 1)
@@ -989,6 +1068,7 @@ export function createInitialBattleState(
       allocatedPoints: generateNpcAllocations(allyClass, allyLevel, rng),
       npcBuffs: allyNpcBuffs,
       adminConfig,
+      eventMods: allyEventMods,
     });
     pushNpcBuffLog(allyUnit, allyNpcBuffs);
     rawAllyUnits.push(allyUnit);
@@ -1036,6 +1116,7 @@ export function createInitialBattleState(
       ),
       npcBuffs: mercBuffs,
       adminConfig,
+      eventMods: allyEventMods,
     });
     pushNpcBuffLog(mercUnit, mercBuffs);
     allyUnits = assignFormationColumns([
@@ -1141,6 +1222,7 @@ export function createInitialBattleState(
       ),
       npcBuffs: enemyNpcBuffs,
       adminConfig,
+      eventMods: enemyEventMods,
     });
     pushNpcBuffLog(enemyUnit, enemyNpcBuffs);
     rawEnemyUnits.push(enemyUnit);
@@ -1209,9 +1291,24 @@ export function createInitialBattleState(
         }
       : null;
 
+  const activeEventLogs: CombatLogEntry[] = activeEvents.map((ev) => ({
+    id: nextId('log'),
+    round: 1,
+    actorName: 'SYSTEM',
+    tag: 'SYSTEM',
+    templateKey: 'log.activeEvent',
+    params: {
+      eventId: ev.id,
+      nameVi: ev.nameVi,
+      nameEn: ev.nameEn,
+      mods: serializeEventModifiersForLog(ev.modifiers),
+    },
+  }));
+
   const baseInitialLog = [
     ...(sectorSupplyLog ? [sectorSupplyLog] : []),
     openingLog,
+    ...activeEventLogs,
     ...npcBuffLogs,
   ];
   const initialEnrageLogs = buildEnrageActivationLogs(
@@ -1261,6 +1358,10 @@ export function createInitialBattleState(
       appliedByUnit: prestageResult.appliedByUnit,
     },
     voice: createInitialBattleVoiceState(voiceSeed, voiceConfig),
+    ...(activeEvents.length > 0
+      ? { activeEventIds: activeEvents.map((ev) => ev.id) }
+      : {}),
+    ...(nowMs !== undefined ? { startedAtMs: nowMs } : {}),
     isResolving: false,
     summary: null,
   };
@@ -1797,6 +1898,12 @@ function applyDamageToUnit(
   // Anti-Stalemate (3-phase Enrage): applies to ALL attackers and defenders
   const enrageMult = 1 + enrageState.damageUpPct / 100;
 
+  // Global Event damage modifier: applied ONCE here for attacker's side
+  const eventDamageMult =
+    curAttacker.eventDamagePct && curAttacker.eventDamagePct !== 0
+      ? Math.max(0.1, 1 + curAttacker.eventDamagePct / 100)
+      : 1;
+
   let finalDamage = isOneHit
     ? 99999
     : Math.round(
@@ -1805,6 +1912,7 @@ function applyDamageToUnit(
           rowDamageMult *
           vulnMult *
           enrageMult *
+          (eventDamageMult !== 1 ? eventDamageMult : 1) *
           randomVariance(rng)
       );
   if (!isOneHit && isCrit) {

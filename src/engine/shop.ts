@@ -14,6 +14,7 @@ import {
   DEFAULT_ADMIN_SHOP_RARITY_WEIGHTS,
   SHOP_STOCK_CONFIG,
 } from '../data/shopConfig';
+import { getEffectiveShopPriceMultiplier } from './events';
 import type {
   AdminConfig,
   BlackMarketMedalOffer,
@@ -389,7 +390,10 @@ export function generateWpMarketOffers(
  * Helper to derive CategorizedShopOptions from AdminConfig + PilotAccount.
  */
 export function buildShopOptionsFromState(
-  pilot: Pick<PilotAccount, 'baseStates'> | null | undefined,
+  pilot:
+    | (Pick<PilotAccount, 'baseStates'> & Partial<Pick<PilotAccount, 'eventState'>>)
+    | null
+    | undefined,
   adminConfig?: Partial<AdminConfig> | null
 ): CategorizedShopOptions {
   const customWeights =
@@ -411,7 +415,7 @@ export function buildShopOptionsFromState(
     minStock: adminConfig?.shopMinStock ?? SHOP_STOCK_CONFIG.minStockPerCategory,
     maxStock: adminConfig?.shopMaxStock ?? SHOP_STOCK_CONFIG.maxStockPerCategory,
     rarityWeights: customWeights,
-    priceMultiplier: adminConfig?.shopPriceMultiplier ?? 1.0,
+    priceMultiplier: getEffectiveShopPriceMultiplier(pilot, adminConfig),
     shipyardBonus: hasOperationalShipyard(pilot),
     itemLevels: adminConfig?.itemLevels,
     moduleDrop: adminConfig?.moduleDrop,

@@ -362,6 +362,7 @@ export function createDefaultPilotAccount(
     squadFormation: createDefaultSquadFormation(name, starterClassId),
     formationCustomized: false,
     pirateIncidents: [],
+    eventState: {},
   };
 }
 

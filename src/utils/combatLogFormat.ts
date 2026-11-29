@@ -254,6 +254,7 @@ export function isSystemOrKillLogEntry(entry: CombatLogEntry): boolean {
     entry.tag === 'KO' ||
     entry.templateKey === 'log.destroyed' ||
     entry.templateKey === 'log.battleStart' ||
+    entry.templateKey === 'log.activeEvent' ||
     entry.templateKey === 'log.sectorSupply' ||
     entry.templateKey === 'log.enragePhaseActivated' ||
     entry.templateKey === 'log.prestageConfirm' ||
@@ -1594,6 +1595,7 @@ export function parseStructuredCombatLogRow(
     }
 
     case 'log.battleStart':
+    case 'log.activeEvent':
     case 'log.sectorSupply':
     case 'log.npcBuffCards':
     case 'log.enragePhaseActivated':
@@ -1618,6 +1620,7 @@ export function parseStructuredCombatLogRow(
         faction,
         actorName:
           entry.templateKey === 'log.battleStart' ||
+          entry.templateKey === 'log.activeEvent' ||
           entry.templateKey === 'log.sectorSupply' ||
           entry.templateKey === 'log.enragePhaseActivated' ||
           entry.templateKey === 'log.prestageConfirm' ||
