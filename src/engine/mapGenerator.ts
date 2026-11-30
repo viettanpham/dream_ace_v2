@@ -44,6 +44,8 @@ export interface GenerateMapPackOptions {
   seed: string;
   lang?: Language;
   nameSetId?: string;
+  alliedCapitalName?: string;
+  enemyCapitalName?: string;
 }
 
 function shuffleWithRng<T>(items: readonly T[], rng: () => number): T[] {
@@ -495,9 +497,20 @@ export function generateMapPack(
   };
   const allBaseNames = [...pools.ally, ...pools.neutral, ...pools.enemy];
 
-  const alliedCapName = lang === 'en' ? 'VSS Alliance' : 'Liên Minh VSS';
+  const customAlliedCapName = opts.alliedCapitalName?.trim();
+  const customEnemyCapName = opts.enemyCapitalName?.trim();
+  const alliedCapName =
+    customAlliedCapName && customAlliedCapName.length > 0
+      ? customAlliedCapName
+      : lang === 'en'
+        ? 'VSS Alliance'
+        : 'Liên Minh VSS';
   const enemyCapName =
-    lang === 'en' ? 'Void Sovereign Trench' : 'Rãnh Void Sovereign';
+    customEnemyCapName && customEnemyCapName.length > 0
+      ? customEnemyCapName
+      : lang === 'en'
+        ? 'Void Sovereign Trench'
+        : 'Rãnh Void Sovereign';
   const nodeNameByOrigIdx = new Array<string>(count);
   nodeNameByOrigIdx[0] = alliedCapName;
   nodeNameByOrigIdx[enemyCapitalIdx] = enemyCapName;

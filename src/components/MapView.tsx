@@ -45,7 +45,12 @@ import {
 } from '../engine/combat';
 import { clampEnemyLevel, getEnemyLevelBand } from '../engine/enemyLevel';
 import { levelConClass } from '../utils/levelCon';
-import { groupBasesByHops } from '../utils/baseListGroups';
+import {
+  groupBasesByHops,
+  readMapListCollapsedPrefs,
+  writeMapListCollapsedPrefs,
+  type MapListCollapsedPrefs,
+} from '../utils/baseListGroups';
 import {
   getBattleOptions,
   isAlliedFrontline,
@@ -446,6 +451,8 @@ export function MapView() {
   };
 
   const detailPanelRef = useRef<HTMLElement | null>(null);
+  const [collapsedGroups, setCollapsedGroups] =
+    useState<MapListCollapsedPrefs>(() => readMapListCollapsedPrefs());
 
   useEffect(() => {
     setRepairFeedback(null);
@@ -2608,6 +2615,29 @@ export function MapView() {
           (sum, g) => sum + g.ids.length,
           0
         );
+        const groupKeys = groupedBases.map((g) =>
+          g.hop < 0 ? 'other' : String(g.hop)
+        );
+        const setAllGroupsCollapsed = (collapsed: boolean) => {
+          setCollapsedGroups((prev) => {
+            const next: MapListCollapsedPrefs = { ...prev };
+            for (const key of groupKeys) {
+              next[key] = collapsed;
+            }
+            writeMapListCollapsedPrefs(next);
+            return next;
+          });
+        };
+        const toggleGroup = (key: string, currentlyOpen: boolean) => {
+          setCollapsedGroups((prev) => {
+            const next: MapListCollapsedPrefs = {
+              ...prev,
+              [key]: currentlyOpen,
+            };
+            writeMapListCollapsedPrefs(next);
+            return next;
+          });
+        };
 
         return (
           <div
@@ -2619,27 +2649,78 @@ export function MapView() {
               data-testid="map-base-list"
               className="lg:col-span-7 space-y-3 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto lg:pr-1"
             >
-              <div
-                data-testid="map-base-list-title"
-                className="text-xs font-semibold uppercase tracking-wider text-slate-300 px-0.5"
-              >
-                {t('map.baseList.title', {
-                  open: openCount,
-                  total: mapNodes.length,
-                })}
+              <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
+                <div
+                  data-testid="map-base-list-title"
+                  className="text-xs font-semibold uppercase tracking-wider text-slate-300"
+                >
+                  {t('map.baseList.title', {
+                    open: openCount,
+                    total: mapNodes.length,
+                  })}
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    data-testid="map-list-expand-all"
+                    onClick={() => setAllGroupsCollapsed(false)}
+                    className="min-h-[32px] px-2.5 rounded border border-slate-700 bg-slate-900/90 hover:bg-slate-800 text-[11px] font-semibold text-slate-200 cursor-pointer"
+                  >
+                    {t('map.baseList.expandAll')}
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="map-list-collapse-all"
+                    onClick={() => setAllGroupsCollapsed(true)}
+                    className="min-h-[32px] px-2.5 rounded border border-slate-700 bg-slate-900/90 hover:bg-slate-800 text-[11px] font-semibold text-slate-200 cursor-pointer"
+                  >
+                    {t('map.baseList.collapseAll')}
+                  </button>
+                </div>
               </div>
 
               {groupedBases.map((group) => {
                 const groupTestId =
                   group.hop < 0 ? 'other' : String(group.hop);
+                const underAttackCount = group.ids.reduce(
+                  (cnt, id) => cnt + (getBaseState(pilot, id).underAttack ? 1 : 0),
+                  0
+                );
+                const hasSavedChoice =
+                  typeof collapsedGroups[groupTestId] === 'boolean';
+                const defaultOpen =
+                  group.hop === 0 ||
+                  group.ids.includes(selectedSector.id) ||
+                  underAttackCount > 0;
+                const isOpen = hasSavedChoice
+                  ? !collapsedGroups[groupTestId]
+                  : defaultOpen;
+
+                const capitalNodeId =
+                  group.hop === 0
+                    ? group.ids.find(
+                        (id) => sectorById.get(id)?.baseType === 'capital'
+                      ) ??
+                      group.ids[0] ??
+                      homeIds[0]
+                    : undefined;
+                const capitalName = capitalNodeId
+                  ? getSectorName(lang, capitalNodeId)
+                  : '';
+
                 const groupLabel =
                   group.hop === 0
-                    ? t('map.baseList.groupHome')
+                    ? t('map.baseList.capitalTitle', { name: capitalName })
                     : group.hop === 1
-                    ? t('map.baseList.groupHop1')
+                    ? t('map.baseList.directFromCapital', {
+                        n: group.ids.length,
+                      })
                     : group.hop > 1
-                    ? t('map.baseList.groupHopN', { hop: group.hop })
-                    : t('map.baseList.groupOther');
+                    ? t('map.baseList.hopsFromCapital', {
+                        hop: group.hop,
+                        n: group.ids.length,
+                      })
+                    : t('map.baseList.groupOther', { n: group.ids.length });
 
                 return (
                   <div
@@ -2647,11 +2728,36 @@ export function MapView() {
                     data-testid={`map-list-group-${groupTestId}`}
                     className="space-y-2"
                   >
-                    <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 px-0.5">
-                      {groupLabel}
-                    </h3>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      {group.ids.map((sectorId) => {
+                    <button
+                      type="button"
+                      data-testid={`map-list-toggle-${groupTestId}`}
+                      aria-expanded={isOpen}
+                      onClick={() => toggleGroup(groupTestId, isOpen)}
+                      className="w-full min-h-[44px] px-2.5 py-1.5 rounded-lg border border-slate-800/90 bg-slate-900/75 hover:bg-slate-800/80 text-left flex items-center justify-between gap-2 cursor-pointer"
+                    >
+                      <span className="flex items-center gap-2 min-w-0 text-[12px] font-semibold text-slate-200 leading-snug">
+                        <span
+                          aria-hidden="true"
+                          className="text-[11px] text-slate-400 shrink-0"
+                        >
+                          {isOpen ? '▼' : '▶'}
+                        </span>
+                        <span className="truncate">{groupLabel}</span>
+                      </span>
+                      {!isOpen && underAttackCount >= 1 && (
+                        <span
+                          data-testid={`map-list-attack-chip-${groupTestId}`}
+                          className="shrink-0 px-2 py-0.5 rounded-full border border-red-500/60 bg-red-500/15 text-red-300 text-[11px] font-semibold whitespace-nowrap"
+                        >
+                          {t('map.baseList.underAttackChip', {
+                            count: underAttackCount,
+                          })}
+                        </span>
+                      )}
+                    </button>
+                    {isOpen && (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        {group.ids.map((sectorId) => {
                         const sector = sectorById.get(sectorId);
                         if (!sector) return null;
                         const isSelected = sector.id === selectedSector.id;
@@ -2858,7 +2964,8 @@ export function MapView() {
                           </button>
                         );
                       })}
-                    </div>
+                      </div>
+                    )}
                   </div>
                 );
               })}

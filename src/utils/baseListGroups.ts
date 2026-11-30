@@ -94,3 +94,40 @@ export function groupBasesByHops(
     linkedNamesById: linkedByHop.get(hop)!,
   }));
 }
+
+export const MAP_LIST_COLLAPSED_STORAGE_KEY = 'dreamAce.mapListCollapsed.v1';
+
+export type MapListCollapsedPrefs = Record<string, boolean>;
+
+export function readMapListCollapsedPrefs(): MapListCollapsedPrefs {
+  if (typeof window === 'undefined') return {};
+  try {
+    const raw = window.localStorage.getItem(MAP_LIST_COLLAPSED_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as unknown;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return {};
+    }
+    const clean: MapListCollapsedPrefs = {};
+    for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) {
+      if (typeof v === 'boolean') {
+        clean[k] = v;
+      }
+    }
+    return clean;
+  } catch {
+    return {};
+  }
+}
+
+export function writeMapListCollapsedPrefs(prefs: MapListCollapsedPrefs): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(
+      MAP_LIST_COLLAPSED_STORAGE_KEY,
+      JSON.stringify(prefs)
+    );
+  } catch {
+    // Ignore storage quota / privacy errors
+  }
+}

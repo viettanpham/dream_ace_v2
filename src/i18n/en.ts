@@ -1321,10 +1321,13 @@ export const EN_TRANSLATIONS = {
   'map.siege.listPct': 'S {shieldPct}% · H {hpPct}%',
   'map.siege.barsAria': 'Shield {shieldPct}% · HP {hpPct}%',
   'map.baseList.title': 'Open bases {open}/{total}',
-  'map.baseList.groupHome': 'Home base',
-  'map.baseList.groupHop1': 'Tier 1 · direct link to home',
-  'map.baseList.groupHopN': 'Tier {hop} · {hop} hops from home',
-  'map.baseList.groupOther': 'Other routes',
+  'map.baseList.expandAll': 'Expand all',
+  'map.baseList.collapseAll': 'Collapse all',
+  'map.baseList.capitalTitle': 'Capital: {name}',
+  'map.baseList.directFromCapital': 'Direct from capital · {n} bases',
+  'map.baseList.hopsFromCapital': '{hop} hops from capital · {n} bases',
+  'map.baseList.groupOther': 'Other routes · {n} bases',
+  'map.baseList.underAttackChip': '{count} under attack',
   'map.baseList.linkedWith': 'linked to: {names}',
 
   // Battle Screen Fixes: Empty Charts, Combat Log Stick-to-Bottom, Turn Queue Enrage, Error Boundaries
@@ -2990,7 +2993,7 @@ export const EN_TRANSLATIONS = {
   // Admin CP — World Generator (MAP-C3)
   'admin.campaignSection.worldGen.title': 'World',
   'admin.campaignSection.worldGen.desc':
-    'Generate a procedural campaign map by base count and seed, with optional progress reset',
+    'Generate a procedural campaign map by base count, seed, and capital names (applies on new world creation; existing worlds are not renamed), with optional progress reset',
   'admin.worldGen.nodeCount.title': 'Base Count (12–50)',
   'admin.worldGen.nodeCount.desc':
     'Total generated bases; map dimensions scale automatically with count',
@@ -3003,6 +3006,10 @@ export const EN_TRANSLATIONS = {
   'admin.worldGen.nameSet.title': 'Name set',
   'admin.worldGen.nameSet.desc':
     'Base name pool ordered by distance to both capitals',
+  'admin.worldGen.alliedCapital.title': 'Allied capital name',
+  'admin.worldGen.enemyCapital.title': 'Enemy capital name',
+  'admin.worldGen.capitalName.desc': 'Leave empty to keep built-in default name',
+  'admin.worldGen.capitalName.ex': 'Capital will be named: {name}',
   'admin.worldGen.resetProgressLabel':
     'Also reset character progress (erases GEARs, items, credits)',
   'admin.worldGen.createBtn': 'Create World',

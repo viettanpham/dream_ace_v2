@@ -1323,10 +1323,13 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'map.siege.listPct': 'S {shieldPct}% · H {hpPct}%',
   'map.siege.barsAria': 'Shield {shieldPct}% · HP {hpPct}%',
   'map.baseList.title': 'Căn cứ đã mở {open}/{total}',
-  'map.baseList.groupHome': 'Căn cứ gốc',
-  'map.baseList.groupHop1': 'Tuyến 1 · nối trực tiếp với căn cứ gốc',
-  'map.baseList.groupHopN': 'Tuyến {hop} · cách gốc {hop} chặng',
-  'map.baseList.groupOther': 'Tuyến khác',
+  'map.baseList.expandAll': 'Mở hết',
+  'map.baseList.collapseAll': 'Thu hết',
+  'map.baseList.capitalTitle': 'Thủ đô: {name}',
+  'map.baseList.directFromCapital': 'Thủ đô kết nối trực tiếp với {n} căn cứ',
+  'map.baseList.hopsFromCapital': 'Cách thủ đô {hop} chặng · {n} căn cứ',
+  'map.baseList.groupOther': 'Tuyến khác · {n} căn cứ',
+  'map.baseList.underAttackChip': '{count} đang bị tấn công',
   'map.baseList.linkedWith': 'nối với: {names}',
 
   // Sửa lỗi màn hình chiến đấu: Biểu đồ trống, Nhật ký bám đáy, Cuồng nộ gọn, Error Boundaries
@@ -2992,7 +2995,7 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   // Admin CP — Thế giới (MAP-C3)
   'admin.campaignSection.worldGen.title': 'Thế giới',
   'admin.campaignSection.worldGen.desc':
-    'Tạo bản đồ ngẫu nhiên theo số căn cứ và seed, tùy chọn reset tiến trình',
+    'Tạo bản đồ ngẫu nhiên theo số căn cứ, seed và tên thủ đô (áp dụng khi tạo thế giới mới, không đổi tên thế giới cũ), tùy chọn reset tiến trình',
   'admin.worldGen.nodeCount.title': 'Số căn cứ (12–50)',
   'admin.worldGen.nodeCount.desc':
     'Quy mô mạng căn cứ mới; bản đồ tự giãn kích thước theo số lượng',
@@ -3005,6 +3008,10 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.worldGen.nameSet.title': 'Bộ tên',
   'admin.worldGen.nameSet.desc':
     'Kho tên căn cứ theo khoảng cách tới thủ đô hai phe',
+  'admin.worldGen.alliedCapital.title': 'Tên thủ đô phe ta',
+  'admin.worldGen.enemyCapital.title': 'Tên thủ đô phe địch',
+  'admin.worldGen.capitalName.desc': 'Để trống để giữ tên mặc định sẵn có',
+  'admin.worldGen.capitalName.ex': 'Thủ đô sẽ tên: {name}',
   'admin.worldGen.resetProgressLabel':
     'Reset cả tiến trình nhân vật (xóa GEAR, đồ, tiền)',
   'admin.worldGen.createBtn': 'Tạo thế giới',
