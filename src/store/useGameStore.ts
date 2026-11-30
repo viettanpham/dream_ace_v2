@@ -154,6 +154,7 @@ import {
   applyBaseEngineerBoost,
   applyBattleBaseConsequences,
   type BaseActionResult,
+  getBaseState,
   hirePilotForNextBattle,
   type MonthAdvanceSummary,
   type RaidStrikeResult,
@@ -1988,7 +1989,7 @@ export const useGameStore = create<GameStoreState>()(
       autoBattleEnabled: false,
       tacticsModalOpen: false,
       lastRaidNotice: null,
-      autoRepeatLimit: 1,
+      autoRepeatLimit: 20,
       autoRepeatDefeatRule: initialDeviceLoopPrefs.defeatRule,
       autoRepeatDefeatStreakLimit: initialDeviceLoopPrefs.defeatStreakLimit,
       autoRepeatStopOnDefeat:
@@ -2722,9 +2723,14 @@ export const useGameStore = create<GameStoreState>()(
 
       startAutoRepeat: (limit, sectorId, opts) => {
         const state = get();
-        const chosenLimit = limit ?? state.autoRepeatLimit;
         const chosenSector =
           sectorId ?? state.battle?.sectorId ?? state.selectedSectorId;
+        const rawChosenLimit = limit ?? state.autoRepeatLimit;
+        const targetFaction = getBaseState(state.pilot, chosenSector).faction;
+        const chosenLimit: AutoRepeatLimit =
+          rawChosenLimit === 'until_capture' && targetFaction === 'allied'
+            ? 20
+            : rawChosenLimit;
         const streakLimit = clampDefeatStreakLimit(
           state.autoRepeatDefeatStreakLimit
         );

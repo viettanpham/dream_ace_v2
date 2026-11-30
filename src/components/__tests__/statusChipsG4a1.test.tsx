@@ -731,7 +731,7 @@ describe('Task G4a-1 Part 2 — Icon catalog, status chips, settings, Bảng ico
     act(() => {
       settingsBtn.click();
     });
-    const topHudAdminBtn = container!.querySelector(
+    const topHudAdminBtn = document.body.querySelector(
       '[data-testid="tophud-settings-admin-btn"]'
     ) as HTMLButtonElement;
     expect(topHudAdminBtn).not.toBeNull();

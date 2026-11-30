@@ -290,7 +290,7 @@ describe('TASK EXT2c — Module UI & 5 socket tiles on GEAR', () => {
       tile1.click();
     });
 
-    const picker = container!.querySelector(
+    const picker = document.body.querySelector(
       '[data-testid="gear-swap-picker"]'
     ) as HTMLElement;
     expect(picker).not.toBeNull();
@@ -310,7 +310,7 @@ describe('TASK EXT2c — Module UI & 5 socket tiles on GEAR', () => {
     expect(spy).toHaveBeenCalledWith('striker', 0, null);
     expect(useGameStore.getState().pilot.gears.striker.extenders?.[0]).toBeNull();
     expect(
-      container!.querySelector('[data-testid="gear-swap-picker"]')
+      document.body.querySelector('[data-testid="gear-swap-picker"]')
     ).toBeNull();
   });
 
@@ -343,7 +343,7 @@ describe('TASK EXT2c — Module UI & 5 socket tiles on GEAR', () => {
       ).click();
     });
 
-    const picker = container!.querySelector(
+    const picker = document.body.querySelector(
       '[data-testid="gear-swap-picker"]'
     ) as HTMLElement;
     expect(picker).not.toBeNull();

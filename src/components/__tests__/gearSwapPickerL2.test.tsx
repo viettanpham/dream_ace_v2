@@ -129,7 +129,7 @@ describe('TASK GEAR-L2 — Quick swap & empty-slot pick modal', () => {
       swapBtn.click();
     });
 
-    const picker = container!.querySelector(
+    const picker = document.body.querySelector(
       '[data-testid="gear-swap-picker"]'
     ) as HTMLElement;
     expect(picker).not.toBeNull();
@@ -176,7 +176,7 @@ describe('TASK GEAR-L2 — Quick swap & empty-slot pick modal', () => {
       ).click();
     });
 
-    const equipBtn = container!.querySelector(
+    const equipBtn = document.body.querySelector(
       '[data-testid="gear-swap-equip-inv_mw_swap_ok"]'
     ) as HTMLButtonElement;
     expect(equipBtn).not.toBeNull();
@@ -188,7 +188,7 @@ describe('TASK GEAR-L2 — Quick swap & empty-slot pick modal', () => {
 
     expect(equipSpy).toHaveBeenCalledWith('inv_mw_swap_ok');
     expect(
-      container!.querySelector('[data-testid="gear-swap-picker"]')
+      document.body.querySelector('[data-testid="gear-swap-picker"]')
     ).toBeNull();
     expect(useGameStore.getState().pilot.gears.striker.equipped.main_weapon).toBe(
       'inv_mw_swap_ok'
@@ -227,13 +227,13 @@ describe('TASK GEAR-L2 — Quick swap & empty-slot pick modal', () => {
       ).click();
     });
 
-    const row = container!.querySelector(
+    const row = document.body.querySelector(
       '[data-testid="gear-swap-row-inv_mw_highlvl"]'
     ) as HTMLElement;
-    const reason = container!.querySelector(
+    const reason = document.body.querySelector(
       '[data-testid="gear-swap-reason-inv_mw_highlvl"]'
     ) as HTMLElement;
-    const equipBtn = container!.querySelector(
+    const equipBtn = document.body.querySelector(
       '[data-testid="gear-swap-equip-inv_mw_highlvl"]'
     ) as HTMLButtonElement;
 
@@ -272,7 +272,7 @@ describe('TASK GEAR-L2 — Quick swap & empty-slot pick modal', () => {
       pickBtn.click();
     });
 
-    const emptyMsg = container!.querySelector(
+    const emptyMsg = document.body.querySelector(
       '[data-testid="gear-swap-empty"]'
     ) as HTMLElement;
     expect(emptyMsg).not.toBeNull();

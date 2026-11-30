@@ -1039,7 +1039,7 @@ export interface GearTacticsProfile {
   safety: AutoSafetyConfig;
 }
 
-export type AutoRepeatLimit = 1 | 5 | 10 | 20 | 'infinite';
+export type AutoRepeatLimit = 1 | 5 | 10 | 20 | 'infinite' | 'until_capture';
 
 export type BattleKind =
   | 'assault'

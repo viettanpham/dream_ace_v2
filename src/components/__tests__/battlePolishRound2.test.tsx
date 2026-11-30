@@ -249,7 +249,7 @@ describe('1) Merged desktop top control bar & "..." overflow menu', () => {
       moreBtn.click();
     });
 
-    const moreMenu = container!.querySelector('[data-testid="battle-more-menu"]');
+    const moreMenu = document.body.querySelector('[data-testid="battle-more-menu"]');
     expect(moreMenu).not.toBeNull();
     expect(moreMenu!.querySelector('[data-testid="battle-more-tactics"]')).not.toBeNull();
     expect(moreMenu!.querySelector('[data-testid="battle-more-repeat-select"]')).toBeNull();
@@ -587,7 +587,7 @@ describe('4) Radar speech bubble truncation, 1.5s auto-hide, bubbles-off toggle,
       moreBtn.click();
     });
 
-    const toggleBtn = container!.querySelector(
+    const toggleBtn = document.body.querySelector(
       '[data-testid="battle-toggle-bubbles"]'
     ) as HTMLButtonElement;
     act(() => {

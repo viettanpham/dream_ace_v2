@@ -22,7 +22,13 @@ import {
   X,
 } from 'lucide-react';
 import { BALANCE_CONFIG } from '../data/balance';
+import { getSectorById } from '../data/maps';
 import { getScaledSkillStats, getSkillById } from '../data/skills';
+import {
+  computeWinsRemaining,
+  getBaseSiege,
+  sanitizeBaseSiegeConfig,
+} from '../engine/baseSiege';
 import {
   getEffectiveUnitSpeed,
   getTeamColorRole,
@@ -31,6 +37,7 @@ import {
   isLongRangeAction,
 } from '../engine/combat';
 import { getEnrageState } from '../engine/enrage';
+import { getBaseState } from '../engine/mapWorld';
 import { canUnitUseSkill } from '../engine/skills';
 import { getBattleSupplyRows } from '../engine/supplies';
 import { sanitizeTurnPhaseConfig } from '../engine/turnPhase';
@@ -219,9 +226,36 @@ export function BattleScreen() {
   const fluxSkillBtnRef = useRef<HTMLButtonElement | null>(null);
   const [moreActionsOpen, setMoreActionsOpen] = useState(false);
   const [retreatConfirmOpen, setRetreatConfirmOpen] = useState(false);
+  const battleTargetSector = battle ? getSectorById(battle.sectorId) : null;
+  const battleTargetBaseState = battle
+    ? getBaseState(pilot, battle.sectorId)
+    : null;
+  const isAssaultNonAlliedTarget = Boolean(
+    battle &&
+      battleTargetBaseState &&
+      battleTargetBaseState.faction !== 'allied' &&
+      (battle.kind === 'assault' || battle.kind === undefined)
+  );
+  const effectiveAutoRepeatLimit: AutoRepeatLimit =
+    autoRepeatLimit === 'until_capture' &&
+    battleTargetBaseState?.faction === 'allied'
+      ? 20
+      : autoRepeatLimit;
+  const winsToCapture =
+    isAssaultNonAlliedTarget && battleTargetSector && battleTargetBaseState
+      ? computeWinsRemaining(
+          getBaseSiege(
+            battleTargetBaseState,
+            battleTargetSector.baseType,
+            adminConfig.baseSiege
+          ),
+          sanitizeBaseSiegeConfig(adminConfig.baseSiege)
+        )
+      : 0;
+
   const [loopPopoverOpen, setLoopPopoverOpen] = useState(false);
   const [selectedLoopCount, setSelectedLoopCount] =
-    useState<AutoRepeatLimit>(autoRepeatLimit);
+    useState<AutoRepeatLimit>(effectiveAutoRepeatLimit);
   const [streakDraft, setStreakDraft] = useState<string>(() =>
     String(autoRepeatDefeatStreakLimit)
   );
@@ -274,8 +308,8 @@ export function BattleScreen() {
   const explodedCleanupTimersRef = useRef<Map<string, number>>(new Map());
 
   useEffect(() => {
-    setSelectedLoopCount(autoRepeatLimit);
-  }, [autoRepeatLimit]);
+    setSelectedLoopCount(effectiveAutoRepeatLimit);
+  }, [effectiveAutoRepeatLimit]);
 
   useEffect(() => {
     setStreakDraft(String(autoRepeatDefeatStreakLimit));
@@ -1149,25 +1183,30 @@ export function BattleScreen() {
     if (opt === 5) return t('auto.repeat5');
     if (opt === 10) return t('auto.repeat10');
     if (opt === 20) return t('auto.repeat20');
+    if (opt === 'until_capture') return t('auto.repeatUntilCaptureLabel');
     return t('auto.repeatInfinite');
   };
 
-  const repeatShortCount = (opt: AutoRepeatLimit): string =>
-    opt === 'infinite' ? '∞' : String(opt);
+  const repeatShortCount = (opt: AutoRepeatLimit): string => {
+    if (opt === 'infinite') return '∞';
+    if (opt === 'until_capture') return t('auto.repeatUntilCaptureShort');
+    return String(opt);
+  };
 
   const renderLoopControl = (phoneCompact: boolean) => {
     if (autoRepeatSession?.active) {
-      const currentRun =
-        autoRepeatSession.limit === 'infinite'
-          ? autoRepeatSession.completedRuns + 1
-          : Math.min(
-              autoRepeatSession.limit,
-              autoRepeatSession.completedRuns + 1
-            );
-      const progressText =
-        autoRepeatSession.limit === 'infinite'
-          ? `${currentRun}/∞`
-          : `${currentRun}/${autoRepeatSession.limit}`;
+      const isInfiniteLike =
+        autoRepeatSession.limit === 'infinite' ||
+        autoRepeatSession.limit === 'until_capture';
+      const currentRun = isInfiniteLike
+        ? autoRepeatSession.completedRuns + 1
+        : Math.min(
+            autoRepeatSession.limit as number,
+            autoRepeatSession.completedRuns + 1
+          );
+      const progressText = isInfiniteLike
+        ? `${currentRun}/∞`
+        : `${currentRun}/${autoRepeatSession.limit}`;
 
       return (
         <button
@@ -1176,8 +1215,16 @@ export function BattleScreen() {
           data-loop-running="true"
           aria-pressed={true}
           onClick={() => stopAutoRepeat('manual_stop')}
-          title={t('battle.loopStopTooltip')}
-          aria-label={`${t('battle.loopRunningTag')} · ${t('battle.loopStopTooltip')} (${progressText})`}
+          title={
+            isInfiniteLike
+              ? `${t('auto.repeatRunningInf', { current: currentRun })} · ${t('battle.loopStopTooltip')}`
+              : t('battle.loopStopTooltip')
+          }
+          aria-label={
+            isInfiniteLike
+              ? `${t('auto.repeatRunningInf', { current: currentRun })} · ${t('battle.loopStopTooltip')} (${progressText})`
+              : `${t('battle.loopRunningTag')} · ${t('battle.loopStopTooltip')} (${progressText})`
+          }
           className={`rounded-lg border border-emerald-400/70 bg-emerald-500/20 hover:bg-red-500/20 hover:border-red-400/70 text-emerald-100 font-mono-nums font-bold inline-flex items-center justify-center cursor-pointer whitespace-nowrap shrink-0 transition-colors ${
             phoneCompact
               ? 'h-10 min-w-[44px] max-w-[76px] px-1 gap-0.5 text-[11px]'
@@ -1310,6 +1357,26 @@ export function BattleScreen() {
                 })}
               </div>
 
+              {isAssaultNonAlliedTarget && (
+                <button
+                  type="button"
+                  data-testid="battle-loop-opt-until_capture"
+                  aria-pressed={selectedLoopCount === 'until_capture'}
+                  title={t('auto.repeatUntilCapture', { wins: winsToCapture })}
+                  onClick={() => {
+                    setSelectedLoopCount('until_capture');
+                    setAutoRepeatLimit('until_capture');
+                  }}
+                  className={`w-full min-h-[38px] px-2.5 rounded-md border text-[12px] font-bold cursor-pointer transition-colors ${
+                    selectedLoopCount === 'until_capture'
+                      ? 'border-emerald-400 bg-emerald-500 text-slate-950'
+                      : 'border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200'
+                  }`}
+                >
+                  {t('auto.repeatUntilCapture', { wins: winsToCapture })}
+                </button>
+              )}
+
               <div
                 role="radiogroup"
                 aria-label={t('battle.loopOnDefeatLabel')}
@@ -1411,7 +1478,7 @@ export function BattleScreen() {
           aria-label={stoppedReasonTitle}
           title={stoppedReasonTitle}
           onClick={() => {
-            setSelectedLoopCount(autoRepeatLimit);
+            setSelectedLoopCount(effectiveAutoRepeatLimit);
             setStreakDraft(
               String(clampDefeatStreakLimit(autoRepeatDefeatStreakLimit))
             );
@@ -1443,7 +1510,7 @@ export function BattleScreen() {
           />
           {phoneCompact ? (
             <span data-testid="battle-loop-phone-count">
-              {repeatShortCount(autoRepeatLimit)}
+              {repeatShortCount(effectiveAutoRepeatLimit)}
             </span>
           ) : (
             <span data-testid="battle-loop-label">{t('battle.loopBtn')}</span>
@@ -3579,7 +3646,7 @@ export function BattleScreen() {
             session={autoRepeatSession}
             deployedGearId={battle.deployedGearId}
             autoRepeatDefeatStreakLimit={autoRepeatDefeatStreakLimit}
-            autoRepeatLimit={autoRepeatLimit}
+            autoRepeatLimit={effectiveAutoRepeatLimit}
             sectorId={battle.sectorId}
             lang={lang}
             t={t}

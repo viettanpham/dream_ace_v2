@@ -717,7 +717,7 @@ describe('G3c-2 & G3c-3: Live "Diễn biến" view during battle & cleaned-up "B
     act(() => {
       moreBtn.click();
     });
-    const statsBtnVi = container!.querySelector(
+    const statsBtnVi = document.body.querySelector(
       '[data-testid="battle-more-stats"]'
     ) as HTMLButtonElement;
     expect(statsBtnVi.textContent).toContain('Diễn biến');
@@ -727,7 +727,7 @@ describe('G3c-2 & G3c-3: Live "Diễn biến" view during battle & cleaned-up "B
       useGameStore.setState({ language: 'en' });
     });
     expect(
-      container!.querySelector('[data-testid="battle-more-stats"]')?.textContent
+      document.body.querySelector('[data-testid="battle-more-stats"]')?.textContent
     ).toContain('Progress');
 
     // End the battle -> label becomes "Report" (en) / "Báo cáo" (vi)
@@ -757,7 +757,7 @@ describe('G3c-2 & G3c-3: Live "Diễn biến" view during battle & cleaned-up "B
       useGameStore.setState({ battle: finishedBattle, language: 'en' });
     });
     expect(
-      container!.querySelector('[data-testid="battle-more-stats"]')?.textContent
+      document.body.querySelector('[data-testid="battle-more-stats"]')?.textContent
     ).toContain('Report');
     expect(
       container!.querySelector('[data-testid="battle-open-report-btn"]')
@@ -768,7 +768,7 @@ describe('G3c-2 & G3c-3: Live "Diễn biến" view during battle & cleaned-up "B
       useGameStore.setState({ language: 'vi' });
     });
     expect(
-      container!.querySelector('[data-testid="battle-more-stats"]')?.textContent
+      document.body.querySelector('[data-testid="battle-more-stats"]')?.textContent
     ).toContain('Báo cáo');
     expect(
       container!.querySelector('[data-testid="battle-open-report-btn"]')
@@ -1070,7 +1070,7 @@ describe('G3c-4: Status effects labels in Card & Radar views + Effects menu togg
       moreBtn.click();
     });
 
-    const toggleStatusBtn = container!.querySelector(
+    const toggleStatusBtn = document.body.querySelector(
       '[data-testid="battle-toggle-status-labels"]'
     ) as HTMLButtonElement;
     expect(toggleStatusBtn).not.toBeNull();

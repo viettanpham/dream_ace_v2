@@ -788,7 +788,7 @@ describe('FX-fix: Effects debug counter toggle in "..." menu', () => {
       moreBtn.click();
     });
 
-    const debugToggle = container!.querySelector(
+    const debugToggle = document.body.querySelector(
       '[data-testid="battle-toggle-effects-debug"]'
     ) as HTMLButtonElement;
     expect(debugToggle).not.toBeNull();

@@ -47,7 +47,7 @@ describe('FieldSuppliesSheet (RF-BS2)', () => {
         })
       );
     });
-    expect(container.querySelector('[role="dialog"]')).toBeNull();
+    expect(document.body.querySelector('[role="dialog"]')).toBeNull();
 
     act(() => {
       root.render(
@@ -61,13 +61,13 @@ describe('FieldSuppliesSheet (RF-BS2)', () => {
       );
     });
 
-    const dialog = container.querySelector('[role="dialog"]');
+    const dialog = document.body.querySelector('[role="dialog"]');
     expect(dialog).not.toBeNull();
     expect(dialog?.textContent).toContain(t('battle.suppliesTitle'));
     expect(dialog?.textContent).toContain(t('battle.noConsumables'));
 
     const openTacticsBtn = Array.from(
-      container.querySelectorAll<HTMLButtonElement>('button')
+      document.body.querySelectorAll<HTMLButtonElement>('button')
     ).find((btn) => btn.textContent?.includes(t('battle.openTactics')));
     expect(openTacticsBtn).toBeDefined();
 

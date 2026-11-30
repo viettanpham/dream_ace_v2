@@ -58,7 +58,7 @@ describe('TASK TOP-1 — Top bar declutter & dev Admin CP icon', () => {
       settingsBtn.click();
     });
 
-    const dialog = container!.querySelector('[role="dialog"]') as HTMLElement;
+    const dialog = document.body.querySelector('[role="dialog"]') as HTMLElement;
     expect(dialog).not.toBeNull();
     expect(dialog.querySelector('[aria-label="Language"]')).not.toBeNull();
   });

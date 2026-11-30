@@ -95,7 +95,7 @@ describe('PhoneSkillsSheet (RF-BS2)', () => {
         })
       );
     });
-    expect(container.querySelector('[role="dialog"]')).toBeNull();
+    expect(document.body.querySelector('[role="dialog"]')).toBeNull();
 
     act(() => {
       root.render(
@@ -112,13 +112,13 @@ describe('PhoneSkillsSheet (RF-BS2)', () => {
       );
     });
 
-    const dialog = container.querySelector('[role="dialog"]');
+    const dialog = document.body.querySelector('[role="dialog"]');
     expect(dialog).not.toBeNull();
     expect(dialog?.textContent).toContain(t('battle.skillsSheetTitle'));
 
     const skillName = getSkillName(lang, 'gen_hull_brace');
     const skillBtn = Array.from(
-      container.querySelectorAll<HTMLButtonElement>('button')
+      document.body.querySelectorAll<HTMLButtonElement>('button')
     ).find((btn) => btn.textContent?.includes(skillName));
     expect(skillBtn).toBeDefined();
     expect(skillBtn?.disabled).toBe(false);

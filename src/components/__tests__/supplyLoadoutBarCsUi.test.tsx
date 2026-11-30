@@ -136,9 +136,9 @@ describe('TASK CS-UI — SupplyLoadoutBar ("Túi vật tư") + Picker', () => {
     });
 
     expect(
-      container!.querySelector('[data-testid="supply-picker-desktop"]')
+      document.body.querySelector('[data-testid="supply-picker-desktop"]')
     ).not.toBeNull();
-    const hpT1OnSlot0 = container!.querySelector(
+    const hpT1OnSlot0 = document.body.querySelector(
       '[data-testid="supply-picker-item-desktop-sup_hp_t1"]'
     ) as HTMLButtonElement;
     expect(hpT1OnSlot0).not.toBeNull();
@@ -152,23 +152,23 @@ describe('TASK CS-UI — SupplyLoadoutBar ("Túi vật tư") + Picker', () => {
       slot1.click();
     });
 
-    const picker = container!.querySelector('[data-testid="supply-picker-desktop"]');
+    const picker = document.body.querySelector('[data-testid="supply-picker-desktop"]');
     expect(picker).not.toBeNull();
     // Already empty slot -> clear row hidden
     expect(
-      container!.querySelector('[data-testid="supply-picker-clear-desktop"]')
+      document.body.querySelector('[data-testid="supply-picker-clear-desktop"]')
     ).toBeNull();
 
-    const hpT1Row = container!.querySelector(
+    const hpT1Row = document.body.querySelector(
       '[data-testid="supply-picker-item-desktop-sup_hp_t1"]'
     );
-    const spT1Row = container!.querySelector(
+    const spT1Row = document.body.querySelector(
       '[data-testid="supply-picker-item-desktop-sup_sp_t1"]'
     ) as HTMLButtonElement;
-    const hpT4Row = container!.querySelector(
+    const hpT4Row = document.body.querySelector(
       '[data-testid="supply-picker-item-desktop-sup_hp_t4"]'
     );
-    const shieldT1Row = container!.querySelector(
+    const shieldT1Row = document.body.querySelector(
       '[data-testid="supply-picker-item-desktop-sup_shield_t1"]'
     );
 
@@ -236,7 +236,7 @@ describe('TASK CS-UI — SupplyLoadoutBar ("Túi vật tư") + Picker', () => {
     });
     act(() => {
       (
-        container!.querySelector(
+        document.body.querySelector(
           '[data-testid="supply-picker-item-desktop-sup_sp_t1"]'
         ) as HTMLButtonElement
       ).click();
@@ -257,7 +257,7 @@ describe('TASK CS-UI — SupplyLoadoutBar ("Túi vật tư") + Picker', () => {
     });
     act(() => {
       (
-        container!.querySelector(
+        document.body.querySelector(
           '[data-testid="supply-picker-item-desktop-sup_shield_t1"]'
         ) as HTMLButtonElement
       ).click();
@@ -276,7 +276,7 @@ describe('TASK CS-UI — SupplyLoadoutBar ("Túi vật tư") + Picker', () => {
         ) as HTMLButtonElement
       ).click();
     });
-    const clearBtn = container!.querySelector(
+    const clearBtn = document.body.querySelector(
       '[data-testid="supply-picker-clear-desktop"]'
     ) as HTMLButtonElement;
     expect(clearBtn.textContent).toContain('Trống / Gỡ');
@@ -337,7 +337,7 @@ describe('TASK CS-UI — SupplyLoadoutBar ("Túi vật tư") + Picker', () => {
     });
     act(() => {
       (
-        container!.querySelector(
+        document.body.querySelector(
           '[data-testid="supply-picker-item-desktop-sup_sp_t1"]'
         ) as HTMLButtonElement
       ).click();

@@ -1367,6 +1367,8 @@ export const AUTO_REPEAT_MAX_DEFEAT_STREAK = DEFAULT_DEFEAT_STREAK_LIMIT;
  * - 'stop_after_n': stops once consecutive defeats reach defeatStreakLimit 1..99 ('defeat_streak')
  * - 'never_stop': never stops on defeat
  */
+export const UNTIL_CAPTURE_MAX_RUNS = 50;
+
 export function shouldStopAutoRepeat(
   session: AutoRepeatSession,
   outcome: 'victory' | 'defeat',
@@ -1398,6 +1400,13 @@ export function shouldStopAutoRepeat(
         return { stop: true, reason: 'defeat_streak' };
       }
     }
+  }
+
+  if (session.limit === 'until_capture') {
+    if (session.completedRuns >= UNTIL_CAPTURE_MAX_RUNS) {
+      return { stop: true, reason: 'completed' };
+    }
+    return { stop: false, reason: null };
   }
 
   if (session.limit !== 'infinite' && session.completedRuns >= session.limit) {

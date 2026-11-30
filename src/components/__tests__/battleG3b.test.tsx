@@ -844,7 +844,7 @@ describe('G3b + RM2 Components — Split ring (stroke 4), thin inner SP ring, 3 
       moreBtn.click();
     });
 
-    const moreMenu = container!.querySelector('[data-testid="battle-more-menu"]');
+    const moreMenu = document.body.querySelector('[data-testid="battle-more-menu"]');
     expect(moreMenu).not.toBeNull();
     expect(moreMenu!.querySelector('[data-testid="battle-more-repeat-select"]')).toBeNull();
     expect(moreMenu!.querySelector('[data-testid="battle-more-repeat-start"]')).toBeNull();
@@ -858,7 +858,7 @@ describe('G3b + RM2 Components — Split ring (stroke 4), thin inner SP ring, 3 
       retreatBtn.click();
     });
     expect(
-      container!.querySelector('[data-testid="battle-retreat-confirm-box"]')
+      document.body.querySelector('[data-testid="battle-retreat-confirm-box"]')
     ).not.toBeNull();
     expect(useGameStore.getState().battle?.summary).toBeNull();
   });
