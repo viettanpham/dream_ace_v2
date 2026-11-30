@@ -167,6 +167,12 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'formation.selectedHint': 'Đang chọn {unit} — chạm hàng khác để di chuyển.',
   'formation.emptyRow': 'Chưa có phi cơ nào ở hàng này.',
   'formation.capacitySummary': '{total}/{max} đơn vị trong đội',
+  'formation.rowMinLabel': 'tối thiểu {min}',
+  'formation.minShortfallBanner': 'Đội hình chưa đạt tối thiểu: {details}.',
+  'formation.minShortfallItem': '{row} cần {min} (đang {count})',
+  'formation.minShortfallUnderSquad':
+    'Đội chỉ có {n} tàu nên chưa đủ; tự xếp điền Tiền → Trung → Hậu.',
+  'formation.minShortfallAutoBtn': 'Tự xếp đội hình',
 
   // Skill View (Full Gear Skill System)
   'skill.pageTitle': 'Kỹ năng & Thanh Chiến Đấu — {gear}',

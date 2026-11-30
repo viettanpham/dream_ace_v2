@@ -165,6 +165,12 @@ export const EN_TRANSLATIONS = {
   'formation.selectedHint': 'Selected {unit} — tap another row to move.',
   'formation.emptyRow': 'No units assigned to this row.',
   'formation.capacitySummary': '{total}/{max} units in squad',
+  'formation.rowMinLabel': 'min {min}',
+  'formation.minShortfallBanner': 'Formation below row minimums: {details}.',
+  'formation.minShortfallItem': '{row} needs {min} (now {count})',
+  'formation.minShortfallUnderSquad':
+    'Squad only has {n} ship(s), below total minimums; auto-arrange fills Front → Middle → Back.',
+  'formation.minShortfallAutoBtn': 'Auto-arrange squad',
 
   // Skill View (Full Gear Skill System)
   'skill.pageTitle': '{gear} Skill Loadout & Shop',
