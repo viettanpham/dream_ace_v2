@@ -543,6 +543,7 @@ describe('4) Combat Log Stick-to-Bottom — pure helpers & DOM scrolling behavio
 
   it('CombatLogList sticks to bottom across rapid bursts (>80 events), pauses when scrolled up, and re-sticks on Jump to latest', () => {
     useGameStore.getState().setLanguage('en');
+    useGameStore.getState().adminUpdateConfig({ logExpandedRecentRounds: 100 });
     const initialEntries = makeLogEntries(20);
 
     act(() => {

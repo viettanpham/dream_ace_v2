@@ -4,7 +4,8 @@ export const FORMATION_ROWS: readonly CombatRow[] = ['front', 'middle', 'back'] 
 
 /**
  * Centralized 3-row formation configuration (editable in Admin CP).
- * - Row capacities default: front 3, middle 3, back 2 (total 8 per side).
+ * - Row capacities default: front 50, middle 50, back 50 (max 50 per side).
+ * - Row minimums default: front 0, middle 0, back 0 (0 = no minimum target).
  * - Row modifiers default:
  *   - front:  +10% DEF, 0% damage
  *   - middle: neutral (0% DEF, 0% damage)
@@ -12,11 +13,16 @@ export const FORMATION_ROWS: readonly CombatRow[] = ['front', 'middle', 'back'] 
  */
 export const DEFAULT_FORMATION_CONFIG: FormationConfig = {
   rowCapacities: {
-    front: 3,
-    middle: 3,
-    back: 2,
+    front: 50,
+    middle: 50,
+    back: 50,
   },
-  maxUnitsPerSide: 8,
+  rowMinimums: {
+    front: 0,
+    middle: 0,
+    back: 0,
+  },
+  maxUnitsPerSide: 50,
   rowModifiers: {
     front: {
       defensePct: 0.1,
@@ -47,28 +53,26 @@ export interface ClassFormationPreference {
 
 /**
  * Default auto-placement preferences by class:
- * - Striker     -> front
- * - Interceptor -> front / middle
- * - Siege       -> back
- * - Support     -> middle / back
+ * - Siege (tank) -> front  (['front', 'middle', 'back'])
+ * - Striker      -> middle (['middle', 'front', 'back'])
+ * - Interceptor  -> middle (['middle', 'front', 'back'])
+ * - Support      -> back   (['back', 'middle', 'front'])
  */
 export const CLASS_FORMATION_PREFERENCES: Record<MechClassId, ClassFormationPreference> = {
-  striker: {
+  siege: {
     preferred: ['front', 'middle', 'back'],
     placementPriority: 1,
   },
-  siege: {
+  support: {
     preferred: ['back', 'middle', 'front'],
     placementPriority: 1,
   },
-  interceptor: {
-    preferred: ['front', 'middle', 'back'],
-    flexPair: ['front', 'middle'],
+  striker: {
+    preferred: ['middle', 'front', 'back'],
     placementPriority: 2,
   },
-  support: {
-    preferred: ['middle', 'back', 'front'],
-    flexPair: ['middle', 'back'],
+  interceptor: {
+    preferred: ['middle', 'front', 'back'],
     placementPriority: 2,
   },
 };
@@ -81,6 +85,11 @@ export function cloneFormationConfig(
       front: cfg.rowCapacities.front,
       middle: cfg.rowCapacities.middle,
       back: cfg.rowCapacities.back,
+    },
+    rowMinimums: {
+      front: cfg.rowMinimums?.front ?? 0,
+      middle: cfg.rowMinimums?.middle ?? 0,
+      back: cfg.rowMinimums?.back ?? 0,
     },
     maxUnitsPerSide: cfg.maxUnitsPerSide,
     rowModifiers: {

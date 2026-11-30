@@ -37,7 +37,11 @@ function fmtMult(val: number): string {
   return `x${Number(val.toFixed(2))}`;
 }
 
-function fmtCooldown(skill: SkillDefinition, lang: Language): string {
+function fmtCooldown(
+  skill: SkillDefinition,
+  lang: Language,
+  effectiveCooldown?: number
+): string {
   if (skill.category === 'passive') {
     return lang === 'vi' ? 'Bị động' : 'Passive';
   }
@@ -47,8 +51,10 @@ function fmtCooldown(skill: SkillDefinition, lang: Language): string {
   if (skill.isToggle) {
     return lang === 'vi' ? 'Bật/Tắt' : 'Toggle';
   }
-  if (skill.cooldown > 0) {
-    return lang === 'vi' ? `Hồi ${skill.cooldown} lượt` : `CD ${skill.cooldown}t`;
+  const cd =
+    typeof effectiveCooldown === 'number' ? effectiveCooldown : skill.cooldown;
+  if (cd > 0) {
+    return lang === 'vi' ? `Hồi ${cd} lượt` : `CD ${cd}t`;
   }
   return lang === 'vi' ? 'Không hồi' : 'No CD';
 }
@@ -505,6 +511,8 @@ function describeEffectAtLevel(
         hpRegenPctAdd: 'BF09',
         executeDmgPct: 'BF02',
         lastStandDefPct: 'BF13',
+        healCooldownTurns: 'BF20',
+        overhealToShieldPct: 'BF12',
       };
       const labelEntry = (key: string, val: number): { full: string; compact: string } => {
         const n = fmtVal(val);
@@ -576,6 +584,23 @@ function describeEffectAtLevel(
               full: lang === 'vi' ? `+${n}% DEF khi <30% HP` : `+${n}% DEF at <30% HP`,
               compact: `+${n}% DEF <30%`,
             };
+          case 'healCooldownTurns':
+            return {
+              full:
+                lang === 'vi'
+                  ? `Giảm ${n} lượt hồi chiêu skill hồi (tối thiểu 1)`
+                  : `-${n}t heal skill CD (min 1)`,
+              compact: lang === 'vi' ? `CD hồi -${n}l` : `Heal CD -${n}t`,
+            };
+          case 'overhealToShieldPct':
+            return {
+              full:
+                lang === 'vi'
+                  ? `HP dư → Khiên ${n}% (tối đa 20% SHD)`
+                  : `Overheal → Shield ${n}% (max 20% SHD)`,
+              compact:
+                lang === 'vi' ? `Tràn ${n}% SHD` : `Overflow ${n}%`,
+            };
           default:
             return { full: `+${n}`, compact: `+${n}` };
         }
@@ -632,10 +657,61 @@ function describeEffectAtLevel(
             : eff.statusId;
           const t = eff.duration ?? entry?.durationTurns;
           if (typeof t === 'number' && durationTurns === null) durationTurns = t;
-          fullParts.push(
-            t ? `${stName} (${t} ${lang === 'vi' ? 'lượt' : 't'})` : stName
-          );
-          compactParts.push(stName);
+          const rawVal = eff.value ?? entry?.defaultValue;
+          if (
+            (eff.statusId === 'BF21' ||
+              eff.statusId === 'BF22' ||
+              eff.statusId === 'BF23' ||
+              eff.statusId === 'BF24') &&
+            typeof rawVal === 'number'
+          ) {
+            const valText =
+              eff.statusId === 'BF24'
+                ? `+${Math.round(rawVal * 10) / 10}%`
+                : `+${fmtPct(rawVal)}`;
+            if (eff.statusId === 'BF21') {
+              fullParts.push(
+                lang === 'vi'
+                  ? `Lực hồi HP ${valText} trong ${t} lượt`
+                  : `Heal Power ${valText} for ${t}t`
+              );
+              compactParts.push(
+                lang === 'vi' ? `Hồi HP ${valText}` : `Heal ${valText}`
+              );
+            } else if (eff.statusId === 'BF22') {
+              fullParts.push(
+                lang === 'vi'
+                  ? `Lực hồi Khiên ${valText} trong ${t} lượt`
+                  : `Shield Power ${valText} for ${t}t`
+              );
+              compactParts.push(
+                lang === 'vi' ? `Hồi Khiên ${valText}` : `Shield ${valText}`
+              );
+            } else if (eff.statusId === 'BF23') {
+              fullParts.push(
+                lang === 'vi'
+                  ? `HP nhận khi hồi ${valText} trong ${t} lượt`
+                  : `Healing Received ${valText} for ${t}t`
+              );
+              compactParts.push(
+                lang === 'vi' ? `Nhận hồi ${valText}` : `Heal Rcv ${valText}`
+              );
+            } else {
+              fullParts.push(
+                lang === 'vi'
+                  ? `Tốc hồi Khiên ${valText} trong ${t} lượt · Không có tác dụng khi Khiên vỡ`
+                  : `Shield Regen ${valText} for ${t}t · No effect during Shield Break`
+              );
+              compactParts.push(
+                lang === 'vi' ? `Hồi Khiên ${valText}/l` : `SHD Regen ${valText}/t`
+              );
+            }
+          } else {
+            fullParts.push(
+              t ? `${stName} (${t} ${lang === 'vi' ? 'lượt' : 't'})` : stName
+            );
+            compactParts.push(stName);
+          }
         }
       }
       return {
@@ -657,7 +733,8 @@ export function formatSkillRealSummary(
   storedOrPreviewLevel: number,
   lang: Language,
   adminConfig?: Partial<AdminConfig> | null,
-  effectiveSpCost?: number
+  effectiveSpCost?: number,
+  effectiveCooldown?: number
 ): SkillRealSummary {
   const maxLevel = getEffectiveSkillMaxLevel(adminConfig);
   const rawLv = Math.floor(storedOrPreviewLevel || 0);
@@ -685,7 +762,7 @@ export function formatSkillRealSummary(
 
   const spCost =
     typeof effectiveSpCost === 'number' ? effectiveSpCost : skill.spCost;
-  const cooldownText = fmtCooldown(skill, lang);
+  const cooldownText = fmtCooldown(skill, lang, effectiveCooldown);
   const targetText = getSkillTargetLabel(lang, skill.targetType);
 
   const tooltipParts = [

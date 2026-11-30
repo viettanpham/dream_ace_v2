@@ -14,6 +14,11 @@ import type {
   SectorDefinition,
   SectorDifficulty,
 } from '../types/game';
+import {
+  MAX_UNITS_PER_SIDE_CEILING,
+  MIN_UNITS_PER_SIDE,
+  sanitizeSectorSizeRange,
+} from '../engine/battleSize';
 import rawMapData from './maps.json';
 
 const BASE_TYPES: readonly BaseType[] = [
@@ -28,7 +33,11 @@ const VALID_BASE_TYPE_SET = new Set<string>(BASE_TYPES);
 const VALID_TOKEN_SHAPE_SET = new Set<string>(['round', 'square']);
 const VALID_FACTION_SET = new Set<string>(['allied', 'hostile', 'neutral']);
 const VALID_DIFFICULTY_SET = new Set<string>(['Standard', 'Hard', 'Elite']);
-const VALID_BATTLE_SIZE_SET = new Set<number>([4, 6, 8]);
+const isValidBattleSize = (v: unknown): v is BattleSize =>
+  typeof v === 'number' &&
+  Number.isInteger(v) &&
+  v >= MIN_UNITS_PER_SIDE &&
+  v <= MAX_UNITS_PER_SIDE_CEILING;
 const VALID_CLASS_SET = new Set<string>([
   'striker',
   'interceptor',
@@ -150,15 +159,14 @@ export function validateMapPackDetailed(
       return fail(`[maps] Missing baseTypes.${bt} metadata.`);
     }
     if (
-      typeof rawMeta.battleSize !== 'number' ||
-      !VALID_BATTLE_SIZE_SET.has(rawMeta.battleSize) ||
+      !isValidBattleSize(rawMeta.battleSize) ||
       typeof rawMeta.tokenShape !== 'string' ||
       !VALID_TOKEN_SHAPE_SET.has(rawMeta.tokenShape)
     ) {
       return fail(`[maps] Invalid baseTypes.${bt} metadata.`);
     }
     baseTypes[bt] = {
-      battleSize: rawMeta.battleSize as BattleSize,
+      battleSize: rawMeta.battleSize,
       tokenShape: rawMeta.tokenShape as BaseTokenShape,
     };
   }
@@ -207,10 +215,8 @@ export function validateMapPackDetailed(
       VALID_DIFFICULTY_SET.has(r.difficulty) &&
       typeof r.levelOffset === 'number' &&
       Number.isFinite(r.levelOffset) &&
-      typeof r.squadSize === 'number' &&
-      VALID_BATTLE_SIZE_SET.has(r.squadSize) &&
-      typeof r.enemyCount === 'number' &&
-      VALID_BATTLE_SIZE_SET.has(r.enemyCount) &&
+      isValidBattleSize(r.squadSize) &&
+      isValidBattleSize(r.enemyCount) &&
       typeof r.hasBoss === 'boolean' &&
       typeof r.expMultiplier === 'number' &&
       Number.isFinite(r.expMultiplier) &&
@@ -252,6 +258,9 @@ export function validateMapPackDetailed(
       difficulty: r.difficulty as SectorDifficulty,
       levelOffset: r.levelOffset as number,
       squadSize: r.squadSize as BattleSize,
+      ...(r.sizeRange !== undefined
+        ? { sizeRange: sanitizeSectorSizeRange(r.sizeRange) }
+        : {}),
       enemyCount: r.enemyCount as number,
       hasBoss: r.hasBoss as boolean,
       expMultiplier: r.expMultiplier as number,

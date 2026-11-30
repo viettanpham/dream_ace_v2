@@ -70,7 +70,7 @@ describe('BattleMoreActionsMenu (RF-BS2)', () => {
       );
     });
     expect(
-      container.querySelector('[data-testid="battle-more-menu"]')
+      document.body.querySelector('[data-testid="battle-more-menu"]')
     ).toBeNull();
 
     const onClose = vi.fn();
@@ -90,33 +90,33 @@ describe('BattleMoreActionsMenu (RF-BS2)', () => {
       );
     });
 
-    const menuEl = container.querySelector('[data-testid="battle-more-menu"]');
+    const menuEl = document.body.querySelector('[data-testid="battle-more-menu"]');
     expect(menuEl).not.toBeNull();
     expect(
-      container.querySelector('[data-testid="battle-more-tactics"]')
+      document.body.querySelector('[data-testid="battle-more-tactics"]')
     ).not.toBeNull();
     expect(
-      container.querySelector('[data-testid="battle-toggle-bubbles"]')
+      document.body.querySelector('[data-testid="battle-toggle-bubbles"]')
     ).not.toBeNull();
     expect(
-      container.querySelector('[data-testid="battle-toggle-skip-anim"]')
+      document.body.querySelector('[data-testid="battle-toggle-skip-anim"]')
     ).not.toBeNull();
     expect(
-      container.querySelector('[data-testid="battle-more-stats"]')
+      document.body.querySelector('[data-testid="battle-more-stats"]')
     ).not.toBeNull();
     expect(
-      container.querySelector('[data-testid="battle-more-retreat"]')
+      document.body.querySelector('[data-testid="battle-more-retreat"]')
     ).not.toBeNull();
 
     act(() => {
-      container
+      document.body
         .querySelector<HTMLButtonElement>('[data-testid="battle-toggle-bubbles"]')
         ?.click();
     });
     expect(onToggleSpeechBubbles).toHaveBeenCalledTimes(1);
 
     act(() => {
-      container
+      document.body
         .querySelector<HTMLButtonElement>('[data-testid="battle-more-tactics"]')
         ?.click();
     });

@@ -225,7 +225,7 @@ describe('TASK U2a — Character tab (GarageView)', () => {
     act(() => {
       atkRowPhone.click();
     });
-    const sheet = container!.querySelector('[data-testid="total-stat-sheet"]');
+    const sheet = document.body.querySelector('[data-testid="total-stat-sheet"]');
     expect(sheet).not.toBeNull();
     expect(sheet!.textContent).toContain('Gốc ');
     expect(sheet!.textContent).toContain('= ');

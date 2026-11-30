@@ -21,6 +21,7 @@ import {
   Shield,
   ShoppingBag,
   Skull,
+  Star,
   Swords,
   UserPlus,
   Wrench,
@@ -31,6 +32,7 @@ import { MECH_CLASS_LIST } from '../data/classes';
 import { DROP_CONFIG } from '../data/items';
 import {
   getActiveMap,
+  getMapNodes,
   getSectorById,
   getTokenShapeForBaseType,
   MAP_LANES,
@@ -38,19 +40,37 @@ import {
 } from '../data/maps';
 import { ENEMY_ARCHETYPE_DEFS } from '../data/pilots';
 import {
-  ARCHETYPE_ROSTER_BY_SIZE,
   calculateSingleEnemyReward,
+  getEnemyArchetypeRoster,
 } from '../engine/combat';
 import { clampEnemyLevel, getEnemyLevelBand } from '../engine/enemyLevel';
 import { levelConClass } from '../utils/levelCon';
+import {
+  groupBasesByHops,
+  readMapListCollapsedPrefs,
+  writeMapListCollapsedPrefs,
+  type MapListCollapsedPrefs,
+} from '../utils/baseListGroups';
 import {
   getBattleOptions,
   isAlliedFrontline,
   isContested,
   isVisible,
+  neighbours,
   pickDefaultBattle,
 } from '../engine/frontline';
 import { getActivePirateIncidentForNode } from '../engine/pirates';
+import {
+  computeBaseRepairAmount,
+  computeBaseRepairCost,
+  computeWinsRemaining,
+  getBaseSiege,
+  getBaseSiegeLabel,
+  getPilotHighestGearLevel,
+  getSiegePct,
+  sanitizeBaseSiegeConfig,
+  type BaseSiegeLabel,
+} from '../engine/baseSiege';
 import {
   ENGINEER_OVERCHARGE_COST,
   getBaseMonthlyIncome,
@@ -58,6 +78,7 @@ import {
   getHireWingmanCost,
   getTotalMonthlyIncome,
   isBaseServicesAvailable,
+  type MonthAdvanceSummary,
 } from '../engine/mapWorld';
 import {
   getClassName,
@@ -68,7 +89,7 @@ import {
   useI18n,
 } from '../i18n';
 import type { TranslationKey } from '../i18n/en';
-import { useGameStore } from '../store/useGameStore';
+import { isBattleActive, useGameStore } from '../store/useGameStore';
 import type {
   BaseFaction,
   BaseNpcRole,
@@ -355,10 +376,17 @@ export function MapView() {
   const startBattle = useGameStore((s) => s.startBattle);
   const setActiveTab = useGameStore((s) => s.setActiveTab);
   const repairBase = useGameStore((s) => s.repairBase);
+  const repairBaseHp = useGameStore((s) => s.repairBaseHp);
+  const repairBaseShield = useGameStore((s) => s.repairBaseShield);
+  const isBattleBusy = useGameStore(
+    (s) => isBattleActive(s) || Boolean(s.autoRepeatSession?.active)
+  );
   const advanceMonth = useGameStore((s) => s.advanceMonth);
   const hireWingmanAtBase = useGameStore((s) => s.hireWingmanAtBase);
   const acceptMissionAtBase = useGameStore((s) => s.acceptMissionAtBase);
   const useEngineerAtBase = useGameStore((s) => s.useEngineerAtBase);
+  const lastRaidNotice = useGameStore((s) => s.lastRaidNotice);
+  const clearRaidNotice = useGameStore((s) => s.clearRaidNotice);
 
   const layoutMode = useBattleLayoutMode();
   const isPhone = layoutMode === 'phone-portrait';
@@ -408,6 +436,30 @@ export function MapView() {
     key: string;
   } | null>(null);
   const [hireClass, setHireClass] = useState<MechClassId>('interceptor');
+  const [repairFeedback, setRepairFeedback] = useState<{
+    text: string;
+    ok: boolean;
+  } | null>(null);
+  const [monthReport, setMonthReport] = useState<MonthAdvanceSummary | null>(null);
+
+  const handleAdvanceMonth = () => {
+    soundFx.playClick();
+    const summary = advanceMonth();
+    if (adminConfig.showMonthReport ?? true) {
+      setMonthReport(summary);
+    }
+  };
+
+  const detailPanelRef = useRef<HTMLElement | null>(null);
+  const [collapsedGroups, setCollapsedGroups] =
+    useState<MapListCollapsedPrefs>(() => readMapListCollapsedPrefs());
+
+  useEffect(() => {
+    setRepairFeedback(null);
+    if (detailPanelRef.current) {
+      detailPanelRef.current.scrollTop = 0;
+    }
+  }, [selectedSectorId]);
 
   const mapViewportRef = useRef<HTMLDivElement | null>(null);
   const userInteractedRef = useRef(false);
@@ -468,6 +520,19 @@ export function MapView() {
 
   const effectiveSquadSize =
     adminConfig.battleSizeOverride ?? selectedSector.squadSize;
+  const deployCtaLabel =
+    selectedDefaultBattleKind === 'defend' ||
+    (selectedDefaultBattleKind === null && selectedBaseState.underAttack)
+      ? t('map.defendBtn', { size: effectiveSquadSize })
+      : selectedDefaultBattleKind === 'patrol' ||
+        (selectedDefaultBattleKind === null &&
+          selectedBaseState.faction === 'allied')
+      ? t('map.patrolBtn', { size: effectiveSquadSize })
+      : t('map.assaultBtn', { size: effectiveSquadSize });
+  const topDeployCtaLabel = `${getSectorName(
+    lang,
+    selectedSector.id
+  )} · ${deployCtaLabel}`;
   const selectedDropConfig = DROP_CONFIG[selectedSector.difficulty];
   const selectedDefaultBattleOption = selectedDefaultBattleKind
     ? selectedBattleOptions.find(
@@ -891,7 +956,7 @@ export function MapView() {
     }
   };
 
-  const renderBriefingBody = () => {
+  const renderBriefingBody = (deployAtTop = false) => {
     const garrisonList =
       selectedBaseState.faction === 'allied'
         ? selectedSector.alliedGarrison
@@ -904,17 +969,151 @@ export function MapView() {
     const canDeploy = selectedCanDeploy;
     const blockedReasonText = selectedBlockedReasonText;
 
-    const deployCtaLabel =
-      defaultBattleKind === 'defend' ||
-      (defaultBattleKind === null && selectedBaseState.underAttack)
-        ? t('map.defendBtn', { size: effectiveSquadSize })
-        : defaultBattleKind === 'patrol' ||
-          (defaultBattleKind === null && isAllied)
-        ? t('map.patrolBtn', { size: effectiveSquadSize })
-        : t('map.assaultBtn', { size: effectiveSquadSize });
+    const siegeCfg = sanitizeBaseSiegeConfig(adminConfig.baseSiege);
+    const siege = getBaseSiege(selectedBaseState, selectedSector.baseType, siegeCfg);
+    const siegePct = getSiegePct(siege);
+    const curCampaignMonth = Math.max(1, Math.floor(pilot.campaignMonth || 1));
+    const siegeLabel = getBaseSiegeLabel(
+      selectedBaseState,
+      selectedSector.baseType,
+      siegeCfg,
+      curCampaignMonth
+    );
+    const winsRemaining = !isAllied ? computeWinsRemaining(siege, siegeCfg) : 0;
+    const hpBarDanger = siege.shield === 0 && siegePct.hpPct < 30;
+    const siegeLabelClass: Record<BaseSiegeLabel, string> = {
+      ally_held: 'border-emerald-500/50 bg-emerald-500/15 text-emerald-300',
+      contested: 'border-amber-500/50 bg-amber-500/15 text-amber-300',
+      recovering: 'border-sky-500/50 bg-sky-500/15 text-sky-300',
+      enemy_held: 'border-red-500/50 bg-red-500/15 text-red-300',
+      neutral: 'border-slate-600/70 bg-slate-800 text-slate-300',
+    };
+    const highestGearLv = getPilotHighestGearLevel(pilot);
+    const hpStepAmt = computeBaseRepairAmount('hp', selectedSector.baseType, siegeCfg);
+    const shieldStepAmt = computeBaseRepairAmount('shield', selectedSector.baseType, siegeCfg);
+    const hpMissing = Math.max(0, siege.maxHp - siege.hp);
+    const shieldMissing = Math.max(0, siege.maxShield - siege.shield);
+    const hpBtnAmt = hpMissing > 0 ? Math.min(hpMissing, hpStepAmt) : hpStepAmt;
+    const shieldBtnAmt =
+      shieldMissing > 0 ? Math.min(shieldMissing, shieldStepAmt) : shieldStepAmt;
+    const hpCost = computeBaseRepairCost('hp', highestGearLv, siegeCfg);
+    const shieldCost = computeBaseRepairCost('shield', highestGearLv, siegeCfg);
+    const cooldownMo = siegeCfg.repair.cooldownMonths;
+    const getRepairDisabledReason = (
+      missing: number,
+      lastMonth: number | undefined,
+      cost: number
+    ): string | null => {
+      if (isBattleBusy) return t('map.siege.reason.busy');
+      if (missing <= 0) return t('map.siege.reason.full');
+      if (
+        typeof lastMonth === 'number' &&
+        curCampaignMonth < lastMonth + cooldownMo
+      ) {
+        return t('map.siege.reason.cooldown', {
+          months: lastMonth + cooldownMo - curCampaignMonth,
+        });
+      }
+      if (pilot.credits < cost) return t('map.siege.reason.no_credits');
+      return null;
+    };
+    const hpDisabledReason = isAllied
+      ? getRepairDisabledReason(hpMissing, selectedBaseState.lastRepairHpMonth, hpCost)
+      : null;
+    const shieldDisabledReason = isAllied
+      ? getRepairDisabledReason(
+          shieldMissing,
+          selectedBaseState.lastRepairShieldMonth,
+          shieldCost
+        )
+      : null;
+
+    const formatFailureReason = (
+      reason: string | undefined,
+      lastMonth: number | undefined
+    ): string => {
+      if (reason === 'busy') return t('map.siege.reason.busy');
+      if (reason === 'full') return t('map.siege.reason.full');
+      if (reason === 'no_credits') return t('map.siege.reason.no_credits');
+      if (reason === 'cooldown') {
+        const wait =
+          typeof lastMonth === 'number'
+            ? Math.max(1, lastMonth + cooldownMo - curCampaignMonth)
+            : cooldownMo;
+        return t('map.siege.reason.cooldown', { months: wait });
+      }
+      return t('map.siege.reason.not_allied');
+    };
+
+    const handleSiegeRepair = (kind: 'hp' | 'shield') => {
+      soundFx.playClick();
+      const res =
+        kind === 'hp'
+          ? repairBaseHp(selectedSector.id)
+          : repairBaseShield(selectedSector.id);
+      if (res.ok) {
+        const amt = (res.healed ?? 0).toLocaleString();
+        const costStr = (res.cost ?? 0).toLocaleString();
+        setRepairFeedback({
+          ok: true,
+          text: t(
+            kind === 'hp'
+              ? 'map.siege.repairedHpMsg'
+              : 'map.siege.repairedShieldMsg',
+            { amount: amt, cost: costStr }
+          ),
+        });
+      } else {
+        setRepairFeedback({
+          ok: false,
+          text: formatFailureReason(
+            res.reason,
+            kind === 'hp'
+              ? selectedBaseState.lastRepairHpMonth
+              : selectedBaseState.lastRepairShieldMonth
+          ),
+        });
+      }
+    };
+
+    const deployActionBlock = (
+      <>
+        {/* Deploy Button */}
+        <button
+          type="button"
+          data-testid="map-deploy-btn"
+          disabled={!canDeploy}
+          title={blockedReasonText}
+          onClick={() => {
+            if (!defaultBattleKind) return;
+            setMobileBriefingOpen(false);
+            startBattle(selectedSector.id);
+          }}
+          className={`w-full min-h-[48px] px-4 inline-flex items-center justify-center gap-2 rounded-lg font-bold text-sm transition-colors disabled:opacity-45 disabled:cursor-not-allowed ${
+            !canDeploy
+              ? 'bg-slate-800 text-slate-400 border border-slate-700'
+              : selectedBaseState.underAttack
+              ? 'bg-red-500 hover:bg-red-400 text-white cursor-pointer'
+              : 'bg-amber-500 hover:bg-amber-400 text-slate-950 cursor-pointer'
+          }`}
+        >
+          <Rocket className="w-4 h-4" />
+          <span>{deployCtaLabel}</span>
+        </button>
+        {!canDeploy && blockedReasonText && (
+          <p
+            data-testid="map-deploy-blocked-reason"
+            className="text-xs text-slate-400 text-center"
+          >
+            {blockedReasonText}
+          </p>
+        )}
+      </>
+    );
 
     return (
       <div className="space-y-4">
+        {deployAtTop && deployActionBlock}
         {/* Title + Faction / Type / Status Badges */}
         <div>
           <div className="flex flex-wrap items-center gap-1.5 text-[11px] mb-1">
@@ -963,6 +1162,146 @@ export function MapView() {
               {effectiveSquadSize}v{effectiveSquadSize}
             </span>
           </div>
+        </div>
+
+        {/* Base Siege Shield + Capture HP Block */}
+        <div
+          data-testid="map-briefing-siege-block"
+          className="rounded-lg border border-slate-800/90 bg-[#080C15] p-2.5 space-y-2 min-w-0"
+        >
+          <div className="flex items-center justify-between gap-2 min-w-0">
+            <span className="text-xs font-semibold text-slate-200">
+              {t('map.siege.blockTitle')}
+            </span>
+            <span
+              data-testid="map-briefing-siege-label"
+              className={`px-2 py-0.5 rounded border text-[11px] font-semibold shrink-0 ${siegeLabelClass[siegeLabel]}`}
+            >
+              {t(`map.siege.label.${siegeLabel}` as never)}
+            </span>
+          </div>
+
+          <div className="space-y-1.5">
+            {/* Shield bar */}
+            <div className="space-y-0.5 min-w-0">
+              <div className="flex items-center justify-between gap-2 text-[11px] min-w-0">
+                <span className="text-cyan-300 font-medium truncate">
+                  {t('map.siege.shieldLabel')}
+                </span>
+                <span className="font-mono-nums text-slate-200 font-semibold shrink-0">
+                  {siege.shield.toLocaleString()} / {siege.maxShield.toLocaleString()} ({siegePct.shieldPct}%)
+                </span>
+              </div>
+              <div className="h-1.5 w-full rounded-full bg-slate-800 overflow-hidden">
+                <div
+                  data-testid="map-briefing-siege-shield-bar"
+                  className="h-full bg-cyan-400 transition-all"
+                  style={{ width: `${siegePct.shieldPct}%` }}
+                />
+              </div>
+            </div>
+
+            {/* Capture HP bar */}
+            <div className="space-y-0.5 min-w-0">
+              <div className="flex items-center justify-between gap-2 text-[11px] min-w-0">
+                <span
+                  className={`font-medium truncate ${
+                    hpBarDanger ? 'text-red-300' : 'text-amber-300'
+                  }`}
+                >
+                  {t('map.siege.hpLabel')}
+                </span>
+                <span className="font-mono-nums text-slate-200 font-semibold shrink-0">
+                  {siege.hp.toLocaleString()} / {siege.maxHp.toLocaleString()} ({siegePct.hpPct}%)
+                </span>
+              </div>
+              <div className="h-1.5 w-full rounded-full bg-slate-800 overflow-hidden">
+                <div
+                  data-testid="map-briefing-siege-hp-bar"
+                  data-danger={hpBarDanger ? 'true' : 'false'}
+                  className={`h-full transition-all ${
+                    hpBarDanger ? 'bg-red-500' : 'bg-amber-500'
+                  }`}
+                  style={{ width: `${siegePct.hpPct}%` }}
+                />
+              </div>
+            </div>
+          </div>
+
+          {!isAllied && (
+            <p
+              data-testid="map-briefing-siege-wins"
+              className="text-[11px] text-amber-300 font-medium"
+            >
+              {t('map.siege.winsRemaining', { wins: winsRemaining })}
+            </p>
+          )}
+
+          {isAllied && (
+            <div
+              data-testid="map-briefing-siege-repairs"
+              className="space-y-1.5 pt-1 border-t border-slate-800/80"
+            >
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                <div className="space-y-0.5 min-w-0">
+                  <button
+                    type="button"
+                    data-testid="briefing-repair-hp-btn"
+                    disabled={Boolean(hpDisabledReason)}
+                    onClick={() => handleSiegeRepair('hp')}
+                    className="w-full min-h-[44px] px-2.5 py-1.5 rounded border border-amber-500/50 bg-amber-500/15 hover:bg-amber-500/25 disabled:border-slate-700 disabled:bg-slate-900 disabled:text-slate-500 text-amber-200 font-semibold text-xs leading-tight cursor-pointer disabled:cursor-not-allowed"
+                  >
+                    {t('map.siege.repairHpBtn', {
+                      amount: hpBtnAmt.toLocaleString(),
+                      cost: hpCost.toLocaleString(),
+                    })}
+                  </button>
+                  {hpDisabledReason && (
+                    <p
+                      data-testid="briefing-repair-hp-reason"
+                      className="text-[11px] text-slate-400 px-0.5"
+                    >
+                      {hpDisabledReason}
+                    </p>
+                  )}
+                </div>
+
+                <div className="space-y-0.5 min-w-0">
+                  <button
+                    type="button"
+                    data-testid="briefing-repair-shield-btn"
+                    disabled={Boolean(shieldDisabledReason)}
+                    onClick={() => handleSiegeRepair('shield')}
+                    className="w-full min-h-[44px] px-2.5 py-1.5 rounded border border-cyan-500/50 bg-cyan-500/15 hover:bg-cyan-500/25 disabled:border-slate-700 disabled:bg-slate-900 disabled:text-slate-500 text-cyan-200 font-semibold text-xs leading-tight cursor-pointer disabled:cursor-not-allowed"
+                  >
+                    {t('map.siege.repairShieldBtn', {
+                      amount: shieldBtnAmt.toLocaleString(),
+                      cost: shieldCost.toLocaleString(),
+                    })}
+                  </button>
+                  {shieldDisabledReason && (
+                    <p
+                      data-testid="briefing-repair-shield-reason"
+                      className="text-[11px] text-slate-400 px-0.5"
+                    >
+                      {shieldDisabledReason}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              {repairFeedback && (
+                <p
+                  data-testid="briefing-repair-feedback"
+                  className={`text-[11px] font-medium ${
+                    repairFeedback.ok ? 'text-emerald-300' : 'text-amber-300'
+                  }`}
+                >
+                  {repairFeedback.text}
+                </p>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Under Attack Urgent Alert */}
@@ -1261,7 +1600,10 @@ export function MapView() {
                 const maxDiff = optMaxLv - activeGear.level;
                 const rangeColorClass = levelConClass(maxDiff);
 
-                const roster = ARCHETYPE_ROSTER_BY_SIZE[selectedSector.squadSize];
+                const roster = getEnemyArchetypeRoster(
+                  optionSize,
+                  selectedSector.id
+                );
                 const classCounts = new Map<MechClassId, number>();
                 if (roster && roster.length > 0) {
                   for (let i = 0; i < optionSize; i++) {
@@ -1418,36 +1760,7 @@ export function MapView() {
           )}
         </div>
 
-        {/* Deploy Button */}
-        <button
-          type="button"
-          data-testid="map-deploy-btn"
-          disabled={!canDeploy}
-          title={blockedReasonText}
-          onClick={() => {
-            if (!defaultBattleKind) return;
-            setMobileBriefingOpen(false);
-            startBattle(selectedSector.id);
-          }}
-          className={`w-full min-h-[48px] px-4 inline-flex items-center justify-center gap-2 rounded-lg font-bold text-sm transition-colors disabled:opacity-45 disabled:cursor-not-allowed ${
-            !canDeploy
-              ? 'bg-slate-800 text-slate-400 border border-slate-700'
-              : selectedBaseState.underAttack
-              ? 'bg-red-500 hover:bg-red-400 text-white cursor-pointer'
-              : 'bg-amber-500 hover:bg-amber-400 text-slate-950 cursor-pointer'
-          }`}
-        >
-          <Rocket className="w-4 h-4" />
-          <span>{deployCtaLabel}</span>
-        </button>
-        {!canDeploy && blockedReasonText && (
-          <p
-            data-testid="map-deploy-blocked-reason"
-            className="text-xs text-slate-400 text-center"
-          >
-            {blockedReasonText}
-          </p>
-        )}
+        {!deployAtTop && deployActionBlock}
       </div>
     );
   };
@@ -1524,10 +1837,7 @@ export function MapView() {
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={() => {
-                soundFx.playClick();
-                advanceMonth();
-              }}
+              onClick={handleAdvanceMonth}
               className="flex-1 sm:flex-none min-h-[44px] px-3.5 inline-flex items-center justify-center gap-1.5 rounded-lg border border-sky-500/50 bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 font-semibold text-xs sm:text-sm transition-colors cursor-pointer whitespace-nowrap"
             >
               <FastForward className="w-4 h-4" />
@@ -1536,6 +1846,7 @@ export function MapView() {
 
             <button
               type="button"
+              data-testid="map-header-deploy-btn"
               disabled={!selectedCanDeploy}
               title={selectedBlockedReasonText}
               onClick={() => {
@@ -1545,10 +1856,7 @@ export function MapView() {
               className="flex-1 sm:flex-none min-h-[44px] px-4 inline-flex items-center justify-center gap-2 rounded-lg bg-amber-500 hover:bg-amber-400 active:bg-amber-600 disabled:opacity-45 disabled:cursor-not-allowed text-slate-950 font-semibold text-xs sm:text-sm transition-colors cursor-pointer whitespace-nowrap"
             >
               <Rocket className="w-4 h-4" />
-              <span>
-                {t('hangar.deploySquad')} ({getClassName(lang, activeGear.classId)}{' '}
-                Lv.{activeGear.level})
-              </span>
+              <span>{topDeployCtaLabel}</span>
             </button>
           </div>
         </div>
@@ -1593,6 +1901,51 @@ export function MapView() {
               </span>
             </div>
           )}
+        </div>
+      )}
+
+      {lastRaidNotice && lastRaidNotice.length > 0 && (
+        <div
+          data-testid="map-raid-notice"
+          role="status"
+          className="rounded-lg border border-red-500/60 bg-red-950/50 px-3.5 py-2 text-xs text-red-200 flex items-start justify-between gap-2"
+        >
+          <div className="space-y-1 min-w-0">
+            {lastRaidNotice.map((r) => (
+              <div
+                key={r.sectorId}
+                className="flex items-center gap-1.5 font-semibold"
+              >
+                <AlertTriangle className="w-3.5 h-3.5 text-red-400 shrink-0" />
+                <span>
+                  {r.flipped
+                    ? t('map.raidNoticeFlipped', {
+                        sector: getSectorName(lang, r.sectorId),
+                      })
+                    : r.capitalHeld
+                      ? t('map.raidNoticeCapitalHeld', {
+                          sector: getSectorName(lang, r.sectorId),
+                        })
+                      : t('map.raidNoticeDamaged', {
+                          sector: getSectorName(lang, r.sectorId),
+                          shieldBefore: r.shieldBefore,
+                          shieldAfter: r.shieldAfter,
+                          hpBefore: r.hpBefore,
+                          hpAfter: r.hpAfter,
+                        })}
+                </span>
+              </div>
+            ))}
+          </div>
+          <button
+            type="button"
+            data-testid="map-raid-notice-close"
+            onClick={clearRaidNotice}
+            aria-label="Close"
+            className="text-red-300 hover:text-white px-1 cursor-pointer shrink-0"
+          >
+            ×
+          </button>
         </div>
       )}
 
@@ -1809,6 +2162,14 @@ export function MapView() {
               const pirateMonthsLeft = pirateIncident
                 ? Math.max(1, pirateIncident.expiresMonth - pilot.campaignMonth)
                 : 0;
+              const nodeSiege = getBaseSiege(
+                baseState,
+                sector.baseType,
+                adminConfig.baseSiege
+              );
+              const nodeSiegeBelowMax =
+                nodeSiege.shield < nodeSiege.maxShield ||
+                nodeSiege.hp < nodeSiege.maxHp;
               const pirateTitle = pirateIncident
                 ? t('map.pirateBadgeTitle', {
                     size: pirateIncident.size,
@@ -1957,6 +2318,23 @@ export function MapView() {
                       fill="#f59e0b"
                       stroke="#0D131D"
                       strokeWidth="1.5"
+                    />
+                  )}
+
+                  {/* Siege Damage Pip (Top-Right of token, max 6px, purely decorative) */}
+                  {nodeSiegeBelowMax && (
+                    <circle
+                      data-testid={`map-node-siege-pip-${sector.id}`}
+                      data-siege-state={
+                        nodeSiege.shield === 0 ? 'shield_zero' : 'damaged'
+                      }
+                      cx={pos.x + 13}
+                      cy={pos.y - 13}
+                      r="2.5"
+                      fill={nodeSiege.shield === 0 ? '#EF4444' : '#F59E0B'}
+                      stroke="#0D131D"
+                      strokeWidth="1"
+                      pointerEvents="none"
                     />
                   )}
 
@@ -2214,134 +2592,396 @@ export function MapView() {
       </section>
 
       {/* Base List + Desktop Inline Base Panel */}
-      <div
-        className={`grid grid-cols-1 lg:grid-cols-12 gap-4 items-start ${
-          isPhone ? 'pb-16' : ''
-        }`}
-      >
-        <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-3">
-          {SECTORS_CATALOG.map((sector) => {
-            const unlocked = pilot.unlockedSectorIds.includes(sector.id);
-            const isSelected = sector.id === selectedSector.id;
-            const st = getBaseState(pilot, sector.id);
-            const inc = getBaseMonthlyIncome(sector, st);
-            const scale = adminConfig.battleSizeOverride ?? sector.squadSize;
-            const isSquare =
-              getTokenShapeForBaseType(sector.baseType) === 'square';
+      {(() => {
+        const mapNodes = getMapNodes();
+        const sectorById = new Map(mapNodes.map((s) => [s.id, s]));
+        const alliedSectors = mapNodes.filter(
+          (s) => getBaseState(pilot, s.id).faction === 'allied'
+        );
+        const capitalHomeIds = alliedSectors
+          .filter((s) => s.baseType === 'capital')
+          .map((s) => s.id);
+        const homeIds =
+          capitalHomeIds.length > 0
+            ? capitalHomeIds
+            : alliedSectors.map((s) => s.id);
+        const groupedBases = groupBasesByHops(
+          mapNodes.map((s) => ({ id: s.id, name: getSectorName(lang, s.id) })),
+          neighbours,
+          homeIds,
+          (id) => pilot.unlockedSectorIds.includes(id)
+        );
+        const openCount = groupedBases.reduce(
+          (sum, g) => sum + g.ids.length,
+          0
+        );
+        const groupKeys = groupedBases.map((g) =>
+          g.hop < 0 ? 'other' : String(g.hop)
+        );
+        const setAllGroupsCollapsed = (collapsed: boolean) => {
+          setCollapsedGroups((prev) => {
+            const next: MapListCollapsedPrefs = { ...prev };
+            for (const key of groupKeys) {
+              next[key] = collapsed;
+            }
+            writeMapListCollapsedPrefs(next);
+            return next;
+          });
+        };
+        const toggleGroup = (key: string, currentlyOpen: boolean) => {
+          setCollapsedGroups((prev) => {
+            const next: MapListCollapsedPrefs = {
+              ...prev,
+              [key]: currentlyOpen,
+            };
+            writeMapListCollapsedPrefs(next);
+            return next;
+          });
+        };
 
-            return (
-              <button
-                key={sector.id}
-                type="button"
-                disabled={!unlocked}
-                onClick={() => handleSelectSector(sector.id)}
-                className={`rounded-lg border p-3.5 text-left transition-colors space-y-2 ${
-                  !unlocked
-                    ? 'border-slate-800/60 bg-[#090D14]/60 opacity-60 cursor-not-allowed'
-                    : isSelected
-                    ? 'border-amber-400/80 bg-slate-900/95 cursor-pointer'
-                    : 'border-slate-800/90 bg-[#0C121D]/95 hover:border-slate-700 cursor-pointer'
-                }`}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="text-[11px] text-slate-400 flex flex-wrap items-center gap-1.5">
-                      <span
-                        className={`inline-block w-2.5 h-2.5 border ${
-                          isSquare ? 'rounded-[2px]' : 'rounded-full'
-                        }`}
-                        style={{
-                          borderColor: FACTION_RING_HEX[st.faction],
-                        }}
-                      />
-                      <span>
-                        {t(`map.baseType.${sector.baseType}` as never)}
+        return (
+          <div
+            className={`grid grid-cols-1 lg:grid-cols-12 gap-4 items-start ${
+              isPhone ? 'pb-16' : ''
+            }`}
+          >
+            <div
+              data-testid="map-base-list"
+              className="lg:col-span-7 space-y-3 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto lg:pr-1"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
+                <div
+                  data-testid="map-base-list-title"
+                  className="text-xs font-semibold uppercase tracking-wider text-slate-300"
+                >
+                  {t('map.baseList.title', {
+                    open: openCount,
+                    total: mapNodes.length,
+                  })}
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    data-testid="map-list-expand-all"
+                    onClick={() => setAllGroupsCollapsed(false)}
+                    className="min-h-[32px] px-2.5 rounded border border-slate-700 bg-slate-900/90 hover:bg-slate-800 text-[11px] font-semibold text-slate-200 cursor-pointer"
+                  >
+                    {t('map.baseList.expandAll')}
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="map-list-collapse-all"
+                    onClick={() => setAllGroupsCollapsed(true)}
+                    className="min-h-[32px] px-2.5 rounded border border-slate-700 bg-slate-900/90 hover:bg-slate-800 text-[11px] font-semibold text-slate-200 cursor-pointer"
+                  >
+                    {t('map.baseList.collapseAll')}
+                  </button>
+                </div>
+              </div>
+
+              {groupedBases.map((group) => {
+                const groupTestId =
+                  group.hop < 0 ? 'other' : String(group.hop);
+                const underAttackCount = group.ids.reduce(
+                  (cnt, id) => cnt + (getBaseState(pilot, id).underAttack ? 1 : 0),
+                  0
+                );
+                const hasSavedChoice =
+                  typeof collapsedGroups[groupTestId] === 'boolean';
+                const defaultOpen =
+                  group.hop === 0 ||
+                  group.ids.includes(selectedSector.id) ||
+                  underAttackCount > 0;
+                const isOpen = hasSavedChoice
+                  ? !collapsedGroups[groupTestId]
+                  : defaultOpen;
+
+                const capitalNodeId =
+                  group.hop === 0
+                    ? group.ids.find(
+                        (id) => sectorById.get(id)?.baseType === 'capital'
+                      ) ??
+                      group.ids[0] ??
+                      homeIds[0]
+                    : undefined;
+                const capitalName = capitalNodeId
+                  ? getSectorName(lang, capitalNodeId)
+                  : '';
+
+                const groupLabel =
+                  group.hop === 0
+                    ? t('map.baseList.capitalTitle', { name: capitalName })
+                    : group.hop === 1
+                    ? t('map.baseList.directFromCapital', {
+                        n: group.ids.length,
+                      })
+                    : group.hop > 1
+                    ? t('map.baseList.hopsFromCapital', {
+                        hop: group.hop,
+                        n: group.ids.length,
+                      })
+                    : t('map.baseList.groupOther', { n: group.ids.length });
+
+                return (
+                  <div
+                    key={groupTestId}
+                    data-testid={`map-list-group-${groupTestId}`}
+                    className="space-y-2"
+                  >
+                    <button
+                      type="button"
+                      data-testid={`map-list-toggle-${groupTestId}`}
+                      aria-expanded={isOpen}
+                      onClick={() => toggleGroup(groupTestId, isOpen)}
+                      className="w-full min-h-[44px] px-2.5 py-1.5 rounded-lg border border-slate-800/90 bg-slate-900/75 hover:bg-slate-800/80 text-left flex items-center justify-between gap-2 cursor-pointer"
+                    >
+                      <span className="flex items-center gap-2 min-w-0 text-[12px] font-semibold text-slate-200 leading-snug">
+                        <span
+                          aria-hidden="true"
+                          className="text-[11px] text-slate-400 shrink-0"
+                        >
+                          {isOpen ? '▼' : '▶'}
+                        </span>
+                        <span className="truncate">{groupLabel}</span>
                       </span>
-                      <span>·</span>
-                      <span className="font-mono-nums text-slate-200 font-semibold">
-                        Lv{sector.baseLevel}
-                      </span>
-                    </div>
-                    <h2 className="font-display text-lg font-bold text-slate-100 leading-tight truncate mt-0.5">
-                      {getSectorName(lang, sector.id)}
-                    </h2>
+                      {!isOpen && underAttackCount >= 1 && (
+                        <span
+                          data-testid={`map-list-attack-chip-${groupTestId}`}
+                          className="shrink-0 px-2 py-0.5 rounded-full border border-red-500/60 bg-red-500/15 text-red-300 text-[11px] font-semibold whitespace-nowrap"
+                        >
+                          {t('map.baseList.underAttackChip', {
+                            count: underAttackCount,
+                          })}
+                        </span>
+                      )}
+                    </button>
+                    {isOpen && (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        {group.ids.map((sectorId) => {
+                        const sector = sectorById.get(sectorId);
+                        if (!sector) return null;
+                        const isSelected = sector.id === selectedSector.id;
+                        const st = getBaseState(pilot, sector.id);
+                        const stSiege = getBaseSiege(
+                          st,
+                          sector.baseType,
+                          adminConfig.baseSiege
+                        );
+                        const stBelowMax =
+                          stSiege.shield < stSiege.maxShield ||
+                          stSiege.hp < stSiege.maxHp;
+                        const stSiegePct = stBelowMax
+                          ? getSiegePct(stSiege)
+                          : null;
+                        const inc = getBaseMonthlyIncome(sector, st);
+                        const scale =
+                          adminConfig.battleSizeOverride ?? sector.squadSize;
+                        const isSquare =
+                          getTokenShapeForBaseType(sector.baseType) ===
+                          'square';
+                        const isContestedBase = isContested(pilot, sector.id);
+                        const linkedText =
+                          group.hop > 0
+                            ? group.linkedNamesById[sector.id]
+                            : undefined;
+
+                        return (
+                          <button
+                            key={sector.id}
+                            type="button"
+                            data-testid={`map-list-card-${sector.id}`}
+                            onClick={() => handleSelectSector(sector.id)}
+                            className={`relative rounded-lg border p-3.5 text-left transition-colors space-y-2 ${
+                              isContestedBase ? 'border-dashed ' : ''
+                            }${
+                              isSelected
+                                ? 'border-amber-400/80 bg-slate-900/95 shadow-[0_0_16px_rgba(251,191,36,0.22)] cursor-pointer'
+                                : 'border-slate-800/90 bg-[#0C121D]/95 hover:border-slate-700 cursor-pointer'
+                            }`}
+                          >
+                            {st.underAttack && (
+                              <span
+                                aria-hidden="true"
+                                data-testid={`map-list-attack-overlay-${sector.id}`}
+                                className="pointer-events-none absolute inset-0 rounded-lg border-2 border-red-500/80 motion-safe:animate-pulse"
+                              />
+                            )}
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <div className="text-[11px] text-slate-400 flex flex-wrap items-center gap-1.5">
+                                  <span
+                                    className={`inline-block w-2.5 h-2.5 border ${
+                                      isSquare
+                                        ? 'rounded-[2px]'
+                                        : 'rounded-full'
+                                    }`}
+                                    style={{
+                                      borderColor: FACTION_RING_HEX[st.faction],
+                                    }}
+                                  />
+                                  <span>
+                                    {t(`map.baseType.${sector.baseType}` as never)}
+                                  </span>
+                                  <span>·</span>
+                                  <span className="font-mono-nums text-slate-200 font-semibold">
+                                    Lv{sector.baseLevel}
+                                  </span>
+                                </div>
+                                <h2 className="font-display text-lg font-bold text-slate-100 leading-tight mt-0.5 flex items-center gap-1.5 min-w-0">
+                                  {st.faction === 'allied' &&
+                                    sector.baseType === 'capital' && (
+                                      <Star
+                                        data-testid={`map-list-capital-star-${sector.id}`}
+                                        className="w-4 h-4 text-amber-400 fill-amber-400 shrink-0"
+                                        aria-hidden="true"
+                                      />
+                                    )}
+                                  <span className="truncate">
+                                    {getSectorName(lang, sector.id)}
+                                  </span>
+                                </h2>
+                                {linkedText && (
+                                  <p className="text-[11px] text-slate-400 truncate">
+                                    {t('map.baseList.linkedWith', {
+                                      names: linkedText,
+                                    })}
+                                  </p>
+                                )}
+                              </div>
+
+                              <span
+                                className={`text-[10px] font-semibold px-1.5 py-0.5 rounded border shrink-0 ${
+                                  FACTION_BADGE_CLASS[st.faction]
+                                }`}
+                              >
+                                {t(`map.faction.${st.faction}` as never)}
+                              </span>
+                            </div>
+
+                            {/* Status Badges */}
+                            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                              <span className="font-mono-nums text-sky-300 font-semibold">
+                                {scale}v{scale}
+                              </span>
+                              {sector.hasBoss && (
+                                <span className="inline-flex items-center gap-0.5 text-red-400 font-semibold">
+                                  · <Skull className="w-3 h-3" /> BOSS
+                                </span>
+                              )}
+                              {st.underAttack && (
+                                <span className="px-1.5 py-0.5 rounded bg-red-500/20 border border-red-500/60 text-red-200 font-semibold">
+                                  {t('map.underAttack', {
+                                    months: st.attackCountdownMonths,
+                                  })}
+                                </span>
+                              )}
+                              {st.faction === 'allied' &&
+                                st.status === 'damaged' && (
+                                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-500/50 text-amber-200 font-semibold">
+                                    <Wrench
+                                      className="w-3 h-3 shrink-0"
+                                      aria-hidden="true"
+                                    />
+                                    <span>{t('map.status.damaged')}</span>
+                                  </span>
+                                )}
+                              {st.faction === 'allied' &&
+                                st.status === 'repairing' && (
+                                  <span className="px-1.5 py-0.5 rounded bg-sky-500/20 border border-sky-500/50 text-sky-200 font-semibold">
+                                    {t('map.status.repairing', {
+                                      months: st.repairMonthsRemaining,
+                                    })}
+                                  </span>
+                                )}
+                              {stSiegePct && (
+                                <span
+                                  data-testid={`map-list-siege-pct-${sector.id}`}
+                                  className={`font-mono-nums font-semibold ${
+                                    stSiege.shield === 0
+                                      ? 'text-red-300'
+                                      : 'text-cyan-300'
+                                  }`}
+                                >
+                                  {t('map.siege.listPct', {
+                                    shieldPct: stSiegePct.shieldPct,
+                                    hpPct: stSiegePct.hpPct,
+                                  })}
+                                </span>
+                              )}
+                            </div>
+
+                            {stSiegePct && (
+                              <div
+                                data-testid={`map-list-siege-bars-${sector.id}`}
+                                role="img"
+                                aria-label={t('map.siege.barsAria', {
+                                  shieldPct: stSiegePct.shieldPct,
+                                  hpPct: stSiegePct.hpPct,
+                                })}
+                                className="w-full space-y-[2px]"
+                              >
+                                <div className="w-full h-[3px] rounded-full bg-slate-800 overflow-hidden">
+                                  <div
+                                    className="h-full bg-cyan-400"
+                                    style={{
+                                      width: `${stSiegePct.shieldPct}%`,
+                                    }}
+                                  />
+                                </div>
+                                <div className="w-full h-[3px] rounded-full bg-slate-800 overflow-hidden">
+                                  <div
+                                    className="h-full bg-amber-400"
+                                    style={{ width: `${stSiegePct.hpPct}%` }}
+                                  />
+                                </div>
+                              </div>
+                            )}
+
+                            <div className="flex items-center justify-between pt-2 border-t border-slate-800/80 text-[11px] font-mono-nums text-slate-300">
+                              <span
+                                className={
+                                  DIFFICULTY_TEXT_CLASS[sector.difficulty]
+                                }
+                              >
+                                {getDifficultyLabel(lang, sector.difficulty)}
+                              </span>
+                              {st.faction === 'allied' ? (
+                                <span
+                                  className={
+                                    inc.credits > 0
+                                      ? 'text-emerald-400'
+                                      : 'text-amber-400'
+                                  }
+                                >
+                                  +{inc.credits} CR · +{inc.warPoints} WP/mo
+                                </span>
+                              ) : (
+                                <span className="text-slate-400">
+                                  +{sector.monthlyCredits} CR/mo
+                                </span>
+                              )}
+                            </div>
+                          </button>
+                        );
+                      })}
+                      </div>
+                    )}
                   </div>
+                );
+              })}
+            </div>
 
-                  {unlocked ? (
-                    <span
-                      className={`text-[10px] font-semibold px-1.5 py-0.5 rounded border shrink-0 ${
-                        FACTION_BADGE_CLASS[st.faction]
-                      }`}
-                    >
-                      {t(`map.faction.${st.faction}` as never)}
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1 text-[11px] text-slate-500 shrink-0">
-                      <Lock className="w-3 h-3" />
-                      <span>{t('common.locked')}</span>
-                    </span>
-                  )}
-                </div>
-
-                {/* Status Badges */}
-                <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                  <span className="font-mono-nums text-sky-300 font-semibold">
-                    {scale}v{scale}
-                  </span>
-                  {sector.hasBoss && (
-                    <span className="inline-flex items-center gap-0.5 text-red-400 font-semibold">
-                      · <Skull className="w-3 h-3" /> BOSS
-                    </span>
-                  )}
-                  {st.underAttack && (
-                    <span className="px-1.5 py-0.5 rounded bg-red-500/20 border border-red-500/60 text-red-200 font-semibold">
-                      {t('map.underAttack', {
-                        months: st.attackCountdownMonths,
-                      })}
-                    </span>
-                  )}
-                  {st.faction === 'allied' && st.status === 'damaged' && (
-                    <span className="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-500/50 text-amber-200 font-semibold">
-                      {t('map.status.damaged')}
-                    </span>
-                  )}
-                  {st.faction === 'allied' && st.status === 'repairing' && (
-                    <span className="px-1.5 py-0.5 rounded bg-sky-500/20 border border-sky-500/50 text-sky-200 font-semibold">
-                      {t('map.status.repairing', {
-                        months: st.repairMonthsRemaining,
-                      })}
-                    </span>
-                  )}
-                </div>
-
-                <div className="flex items-center justify-between pt-2 border-t border-slate-800/80 text-[11px] font-mono-nums text-slate-300">
-                  <span className={DIFFICULTY_TEXT_CLASS[sector.difficulty]}>
-                    {getDifficultyLabel(lang, sector.difficulty)}
-                  </span>
-                  {st.faction === 'allied' ? (
-                    <span
-                      className={
-                        inc.credits > 0 ? 'text-emerald-400' : 'text-amber-400'
-                      }
-                    >
-                      +{inc.credits} CR · +{inc.warPoints} WP/mo
-                    </span>
-                  ) : (
-                    <span className="text-slate-400">
-                      +{sector.monthlyCredits} CR/mo
-                    </span>
-                  )}
-                </div>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Desktop Inline Base Briefing Panel (>= lg) */}
-        <section className="hidden lg:block lg:col-span-5 rounded-lg border border-slate-800/90 bg-[#0C121D]/95 p-5">
-          {renderBriefingBody()}
-        </section>
-      </div>
+            {/* Desktop Inline Base Briefing Panel (>= lg) */}
+            <section
+              ref={detailPanelRef}
+              data-testid="map-detail-panel"
+              className="hidden lg:block lg:col-span-5 lg:sticky lg:top-2 lg:max-h-[calc(100vh-1rem)] lg:overflow-y-auto rounded-lg border border-slate-800/90 bg-[#0C121D]/95 p-5"
+            >
+              {renderBriefingBody(true)}
+            </section>
+          </div>
+        );
+      })()}
 
       {/* Phone Sticky Bottom Action Bar (< 640px, sits above bottom tab bar) */}
       {isPhone && (
@@ -2352,10 +2992,7 @@ export function MapView() {
           <button
             type="button"
             data-testid="map-phone-advance-btn"
-            onClick={() => {
-              soundFx.playClick();
-              advanceMonth();
-            }}
+            onClick={handleAdvanceMonth}
             className="flex-1 min-h-[44px] h-[44px] px-2.5 inline-flex items-center justify-center gap-1.5 rounded-lg border border-sky-500/50 bg-sky-500/15 active:bg-sky-500/25 text-sky-200 font-semibold text-xs transition-colors cursor-pointer whitespace-nowrap"
           >
             <FastForward className="w-4 h-4 shrink-0" />
@@ -2433,6 +3070,128 @@ export function MapView() {
           {renderBriefingBody()}
         </BottomSheet>
       </div>
+
+      {/* Monthly Report Modal */}
+      {monthReport && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          data-testid="map-month-report-modal"
+          className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4"
+        >
+          <div className="w-full max-w-md rounded-xl border border-sky-500/40 bg-[#0B111C] p-5 space-y-4 shadow-2xl">
+            <div className="flex items-center justify-between gap-2 border-b border-slate-800 pb-2.5">
+              <div className="flex items-center gap-2 text-sky-300">
+                <Calendar className="w-4 h-4 shrink-0" />
+                <h2 className="font-display text-lg font-bold text-slate-100">
+                  {t('map.monthReport.title', { month: monthReport.newMonth })}
+                </h2>
+              </div>
+            </div>
+
+            <div className="space-y-2.5 text-xs">
+              <div className="rounded-lg border border-slate-800 bg-[#080C15] p-3 flex items-center justify-between gap-2">
+                <span className="text-slate-300 font-medium">
+                  {t('map.monthReport.sectorIncome')}
+                </span>
+                <span className="font-mono-nums font-bold text-emerald-300">
+                  +{monthReport.creditsEarned.toLocaleString()} CR · +
+                  {monthReport.warPointsEarned.toLocaleString()} WP
+                </span>
+              </div>
+
+              <div className="rounded-lg border border-slate-800 bg-[#080C15] p-3 space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-slate-300 font-medium">
+                    {t('map.monthReport.capitalSalary')}
+                  </span>
+                  <span className="font-mono-nums font-bold text-amber-300">
+                    +{monthReport.salaryWp.toLocaleString()} WP
+                  </span>
+                </div>
+                <div className="text-[11px] font-mono-nums text-slate-400">
+                  {t('map.monthReport.salaryFormula', {
+                    coef: monthReport.salaryCoef.toFixed(1),
+                    captured: monthReport.capturedSubBases,
+                    total: monthReport.totalSubBases,
+                  })}
+                </div>
+              </div>
+
+              <div className="rounded-lg border border-slate-800 bg-[#080C15] p-3 space-y-1.5">
+                <div className="text-slate-300 font-medium">
+                  {t('map.monthReport.medals')}
+                </div>
+                <div className="grid grid-cols-5 gap-1.5 font-mono-nums text-center">
+                  {(['t1', 't2', 't3', 't4', 't5'] as const).map((k, idx) => (
+                    <div
+                      key={k}
+                      className={`rounded border px-1.5 py-1 ${
+                        monthReport.medals[k] > 0
+                          ? 'border-amber-500/40 bg-amber-500/10 text-amber-200 font-bold'
+                          : 'border-slate-800 bg-slate-900/60 text-slate-500'
+                      }`}
+                    >
+                      <div className="text-[10px]">T{idx + 1}</div>
+                      <div>{monthReport.medals[k]}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="rounded-lg border border-slate-800 bg-[#080C15] p-3 space-y-1.5">
+                <div className="flex items-start justify-between gap-2">
+                  <span className="text-slate-300 font-medium shrink-0">
+                    {t('map.monthReport.basesLost')}
+                  </span>
+                  <span
+                    className={`text-right font-semibold ${
+                      monthReport.lostSectorIds.length > 0
+                        ? 'text-red-300'
+                        : 'text-slate-500'
+                    }`}
+                  >
+                    {monthReport.lostSectorIds.length > 0
+                      ? monthReport.lostSectorIds
+                          .map((id) => getSectorName(lang, id))
+                          .join(', ')
+                      : t('map.monthReport.none')}
+                  </span>
+                </div>
+                <div className="flex items-start justify-between gap-2 border-t border-slate-800/70 pt-1.5">
+                  <span className="text-slate-300 font-medium shrink-0">
+                    {t('map.monthReport.basesRepaired')}
+                  </span>
+                  <span
+                    className={`text-right font-semibold ${
+                      monthReport.repairedSectorIds.length > 0
+                        ? 'text-emerald-300'
+                        : 'text-slate-500'
+                    }`}
+                  >
+                    {monthReport.repairedSectorIds.length > 0
+                      ? monthReport.repairedSectorIds
+                          .map((id) => getSectorName(lang, id))
+                          .join(', ')
+                      : t('map.monthReport.none')}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex justify-end pt-1">
+              <button
+                type="button"
+                data-testid="map-month-report-close"
+                onClick={() => setMonthReport(null)}
+                className="h-9 px-4 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold cursor-pointer"
+              >
+                {t('map.monthReport.close')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

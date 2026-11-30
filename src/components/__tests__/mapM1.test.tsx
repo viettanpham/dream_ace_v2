@@ -250,7 +250,7 @@ describe('TASK MAP-M1 — Phone map layout vs Desktop unchanged', () => {
       VI_TRANSLATIONS['map.advanceMonth']
     );
     expect(desktopHeader.textContent).toContain(
-      VI_TRANSLATIONS['hangar.deploySquad']
+      VI_TRANSLATIONS['map.assaultBtn'].replace('{size}v{size}', '4v4')
     );
 
     const mapSvg = container!.querySelector(

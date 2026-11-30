@@ -377,8 +377,9 @@ describe('TASK G4a-2b — Right sidebar heights, [Dòng | Mở rộng] log modes
     act(() => {
       firstChip.click();
     });
+    // (TEST-FIX / STATUS-POP1): popover portals to document.body
     expect(
-      container!.querySelector('[data-testid="status-area-popover"]')
+      document.body.querySelector('[data-testid="status-area-popover"]')
     ).not.toBeNull();
   });
 

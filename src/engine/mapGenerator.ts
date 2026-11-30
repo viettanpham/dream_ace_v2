@@ -44,6 +44,8 @@ export interface GenerateMapPackOptions {
   seed: string;
   lang?: Language;
   nameSetId?: string;
+  alliedCapitalName?: string;
+  enemyCapitalName?: string;
 }
 
 function shuffleWithRng<T>(items: readonly T[], rng: () => number): T[] {
@@ -74,7 +76,7 @@ function toRomanNumeral(num: number): string {
   return out;
 }
 
-function hashSeed(seedText: string): number {
+export function hashSeed(seedText: string): number {
   let h = 2166136261 >>> 0;
   for (let i = 0; i < seedText.length; i += 1) {
     h ^= seedText.charCodeAt(i);
@@ -83,7 +85,7 @@ function hashSeed(seedText: string): number {
   return h >>> 0;
 }
 
-function mulberry32(initialSeed: number): () => number {
+export function mulberry32(initialSeed: number): () => number {
   let a = initialSeed >>> 0;
   return () => {
     a = (a + 0x6d2b79f5) >>> 0;
@@ -495,9 +497,20 @@ export function generateMapPack(
   };
   const allBaseNames = [...pools.ally, ...pools.neutral, ...pools.enemy];
 
-  const alliedCapName = lang === 'en' ? 'VSS Alliance' : 'Liên Minh VSS';
+  const customAlliedCapName = opts.alliedCapitalName?.trim();
+  const customEnemyCapName = opts.enemyCapitalName?.trim();
+  const alliedCapName =
+    customAlliedCapName && customAlliedCapName.length > 0
+      ? customAlliedCapName
+      : lang === 'en'
+        ? 'VSS Alliance'
+        : 'Liên Minh VSS';
   const enemyCapName =
-    lang === 'en' ? 'Void Sovereign Trench' : 'Rãnh Void Sovereign';
+    customEnemyCapName && customEnemyCapName.length > 0
+      ? customEnemyCapName
+      : lang === 'en'
+        ? 'Void Sovereign Trench'
+        : 'Rãnh Void Sovereign';
   const nodeNameByOrigIdx = new Array<string>(count);
   nodeNameByOrigIdx[0] = alliedCapName;
   nodeNameByOrigIdx[enemyCapitalIdx] = enemyCapName;

@@ -63,6 +63,7 @@ export function SkillIcon({ icon, className = 'w-4 h-4' }: SkillIconProps) {
     case 'explosion':
       return <Bomb className={className} />;
     case 'battery':
+    case 'battery_charging_full':
       return <BatteryCharging className={className} />;
     case 'ghost':
       return <Ghost className={className} />;
@@ -73,9 +74,11 @@ export function SkillIcon({ icon, className = 'w-4 h-4' }: SkillIconProps) {
     case 'fortress':
       return <Castle className={className} />;
     case 'snowflake':
+    case 'ac_unit':
       return <Snowflake className={className} />;
     case 'shield_off':
     case 'remove_moderator':
+    case 'block':
       return <ShieldOff className={className} />;
     case 'eye_off':
       return <EyeOff className={className} />;
@@ -97,13 +100,16 @@ export function SkillIcon({ icon, className = 'w-4 h-4' }: SkillIconProps) {
     case 'skull':
       return <Skull className={className} />;
     case 'heart':
+    case 'volunteer_activism':
       return <Heart className={className} />;
     case 'radar':
       return <Radar className={className} />;
     case 'plus_circle':
     case 'health_cross':
+    case 'healing':
       return <PlusCircle className={className} />;
     case 'waves':
+    case 'bubble_chart':
       return <Waves className={className} />;
     case 'swords':
       return <Swords className={className} />;
@@ -111,6 +117,7 @@ export function SkillIcon({ icon, className = 'w-4 h-4' }: SkillIconProps) {
     case 'shield_with_heart':
     case 'health_and_safety':
     case 'add_moderator':
+    case 'verified_user':
       return <ShieldPlus className={className} />;
     case 'feather':
       return <Feather className={className} />;

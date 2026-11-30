@@ -371,6 +371,13 @@ describe('MAP-F1a — Frontline rule engine & Admin ignoreFrontline switch', () 
       campaignTab.click();
     });
 
+    act(() => {
+      const basesToggle = container!.querySelector(
+        '[data-testid="admin-section-toggle-campaign-bases"]'
+      ) as HTMLButtonElement | null;
+      basesToggle?.click();
+    });
+
     const cb = container.querySelector(
       '[data-testid="admin-ignore-frontline"]'
     ) as HTMLInputElement;

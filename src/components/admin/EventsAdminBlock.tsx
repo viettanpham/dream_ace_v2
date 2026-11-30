@@ -1,0 +1,1088 @@
+import { useMemo, useState } from 'react';
+import { Copy, Plus, SkipForward, Trash2 } from 'lucide-react';
+import {
+  cloneGameEvent,
+  DEFAULT_EVENT_TIMEZONE,
+  EVENT_ICON_IDS,
+  EVENT_MODIFIER_TARGETS,
+} from '../../data/events';
+import {
+  formatEventPercent,
+  getEventModifierTargetLabel,
+  sanitizeGameEvent,
+  sanitizeGameEvents,
+} from '../../engine/events';
+import { useI18n } from '../../i18n';
+import { useGameStore } from '../../store/useGameStore';
+import type {
+  AdminConfig,
+  EventDuration,
+  EventModifier,
+  EventModifierSide,
+  EventModifierTarget,
+  EventScope,
+  GameEvent,
+} from '../../types/game';
+import {
+  formatDurationHuman,
+  formatEventModifiersWords,
+  formatEventPreviewLine,
+  formatEventRemainingText,
+  formatEventScopeLabel,
+  getEventCatalogIcon,
+  getEventDisplayStatus,
+  getEventLocalizedName,
+  type EventDisplayStatus,
+} from '../../utils/eventUi';
+
+export interface EventsAdminBlockProps {
+  adminConfig: AdminConfig;
+  adminUpdateConfig: (patch: Partial<AdminConfig>) => void;
+  onFlash?: (msg: string) => void;
+}
+
+interface EventDraft {
+  isNew: boolean;
+  originalId: string | null;
+  id: string;
+  nameVi: string;
+  nameEn: string;
+  descriptionVi: string;
+  descriptionEn: string;
+  iconId: string;
+  enabled: boolean;
+  priority: number;
+  modifiers: EventModifier[];
+  scope: EventScope;
+  durationKind: EventDuration['kind'];
+  combatsN: number;
+  combatsDeadline: string;
+  windowStartLocal: string;
+  windowEndLocal: string;
+  weeklyDays: number[];
+  weeklyStart: string;
+  weeklyLengthMin: number;
+  createdBy: 'sys' | 'mods';
+}
+
+const WEEKDAY_LABELS_VI = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'] as const;
+const WEEKDAY_LABELS_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
+
+function toDateTimeLocalValue(ms: number): string {
+  if (!Number.isFinite(ms) || ms <= 0) return '';
+  const d = new Date(ms);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(
+    d.getHours()
+  )}:${pad(d.getMinutes())}`;
+}
+
+function fromDateTimeLocalValue(raw: string): number {
+  if (!raw) return 0;
+  const parsed = new Date(raw).getTime();
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function makeDraftFromEvent(ev: GameEvent, isNew: boolean): EventDraft {
+  const now = Date.now();
+  const dur = ev.duration;
+  return {
+    isNew,
+    originalId: isNew ? null : ev.id,
+    id: ev.id,
+    nameVi: ev.nameVi,
+    nameEn: ev.nameEn,
+    descriptionVi: ev.descriptionVi,
+    descriptionEn: ev.descriptionEn ?? '',
+    iconId: ev.iconId,
+    enabled: ev.enabled,
+    priority: ev.priority,
+    modifiers: ev.modifiers.map((m) => ({ ...m })),
+    scope:
+      ev.scope === 'global'
+        ? 'global'
+        : 'base' in ev.scope
+          ? { base: ev.scope.base }
+          : { region: ev.scope.region },
+    durationKind: dur.kind,
+    combatsN: dur.kind === 'combats' ? dur.n : 10,
+    combatsDeadline:
+      dur.kind === 'combats' && dur.deadlineAt ? String(dur.deadlineAt) : '',
+    windowStartLocal: toDateTimeLocalValue(
+      dur.kind === 'window' ? dur.startAt : now
+    ),
+    windowEndLocal: toDateTimeLocalValue(
+      dur.kind === 'window' ? dur.endAt : now + 3600_000
+    ),
+    weeklyDays: dur.kind === 'weekly' ? [...dur.days] : [0, 6],
+    weeklyStart: dur.kind === 'weekly' ? dur.start : '20:00',
+    weeklyLengthMin: dur.kind === 'weekly' ? dur.lengthMin : 120,
+    createdBy: ev.createdBy,
+  };
+}
+
+function buildNewEventDraft(existing: readonly GameEvent[]): EventDraft {
+  const usedIds = new Set(existing.map((e) => e.id));
+  let idx = 1;
+  while (usedIds.has(`ev_custom_${idx}`)) {
+    idx += 1;
+  }
+  const now = Date.now();
+  return {
+    isNew: true,
+    originalId: null,
+    id: `ev_custom_${idx}`,
+    nameVi: `Sự kiện mới ${idx}`,
+    nameEn: `Custom Event ${idx}`,
+    descriptionVi: '',
+    descriptionEn: '',
+    iconId: 'EV10',
+    enabled: true,
+    priority: 50,
+    modifiers: [{ target: 'exp', percent: 50, side: 'player' }],
+    scope: 'global',
+    durationKind: 'combats',
+    combatsN: 10,
+    combatsDeadline: '',
+    windowStartLocal: toDateTimeLocalValue(now),
+    windowEndLocal: toDateTimeLocalValue(now + 3600_000),
+    weeklyDays: [0, 6],
+    weeklyStart: '20:00',
+    weeklyLengthMin: 120,
+    createdBy: 'mods',
+  };
+}
+
+function makeUniqueDuplicateId(baseId: string, list: readonly GameEvent[]): string {
+  const used = new Set(list.map((e) => e.id));
+  const stripped = baseId.startsWith('sys_') ? baseId.slice(4) : baseId;
+  let candidate = `custom_${stripped}_copy`;
+  let counter = 2;
+  while (used.has(candidate)) {
+    candidate = `custom_${stripped}_copy_${counter}`;
+    counter += 1;
+  }
+  return candidate;
+}
+
+function buildDurationFromDraft(draft: EventDraft): EventDuration {
+  switch (draft.durationKind) {
+    case 'combats': {
+      const deadlineNum = Number(draft.combatsDeadline);
+      return draft.combatsDeadline.trim() &&
+        Number.isFinite(deadlineNum) &&
+        deadlineNum > 0
+        ? {
+            kind: 'combats',
+            n: Number.isFinite(draft.combatsN) ? draft.combatsN : 1,
+            deadlineAt: Math.floor(deadlineNum),
+          }
+        : {
+            kind: 'combats',
+            n: Number.isFinite(draft.combatsN) ? draft.combatsN : 1,
+          };
+    }
+    case 'window':
+      return {
+        kind: 'window',
+        startAt: fromDateTimeLocalValue(draft.windowStartLocal),
+        endAt: fromDateTimeLocalValue(draft.windowEndLocal),
+      };
+    case 'weekly':
+      return {
+        kind: 'weekly',
+        days: draft.weeklyDays,
+        start: draft.weeklyStart || '20:00',
+        lengthMin: Number.isFinite(draft.weeklyLengthMin)
+          ? draft.weeklyLengthMin
+          : 60,
+      };
+    default:
+      return { kind: 'untilOff' };
+  }
+}
+
+function draftToRawGameEvent(draft: EventDraft): Record<string, unknown> {
+  return {
+    id: draft.originalId?.startsWith('sys_') ? draft.originalId : draft.id.trim(),
+    nameVi: draft.nameVi,
+    nameEn: draft.nameEn,
+    descriptionVi: draft.descriptionVi,
+    descriptionEn: draft.descriptionEn,
+    iconId: draft.iconId,
+    enabled: draft.enabled,
+    priority: draft.priority,
+    modifiers: draft.modifiers,
+    scope: draft.scope,
+    duration: buildDurationFromDraft(draft),
+    createdBy: draft.originalId?.startsWith('sys_') ? 'sys' : draft.createdBy,
+  };
+}
+
+const STATUS_BADGE_CLASS: Record<EventDisplayStatus, string> = {
+  running: 'border-emerald-500/50 bg-emerald-500/15 text-emerald-300',
+  upcoming: 'border-sky-500/50 bg-sky-500/15 text-sky-300',
+  expired: 'border-amber-500/50 bg-amber-500/15 text-amber-300',
+  disabled: 'border-slate-700 bg-slate-800/80 text-slate-400',
+};
+
+export function EventsAdminBlock({
+  adminConfig,
+  adminUpdateConfig,
+  onFlash,
+}: EventsAdminBlockProps) {
+  const { t, lang } = useI18n();
+  const pilot = useGameStore((s) => s.pilot);
+  const skipEvent = useGameStore((s) => s.skipEvent);
+
+  const events = useMemo(
+    () => sanitizeGameEvents(adminConfig.events),
+    [adminConfig.events]
+  );
+  const timezone = adminConfig.eventTimezone ?? DEFAULT_EVENT_TIMEZONE;
+  const nowMs = Date.now();
+
+  const [draft, setDraft] = useState<EventDraft | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+
+  const previewSanitized = useMemo(() => {
+    if (!draft) return null;
+    return sanitizeGameEvent(draftToRawGameEvent(draft));
+  }, [draft]);
+
+  const handleToggleEnabled = (ev: GameEvent) => {
+    const updated = events.map((item) =>
+      item.id === ev.id ? { ...item, enabled: !item.enabled } : item
+    );
+    adminUpdateConfig({ events: updated });
+  };
+
+  const handleDuplicate = (ev: GameEvent) => {
+    const copy = cloneGameEvent(ev);
+    copy.id = makeUniqueDuplicateId(ev.id, events);
+    copy.nameVi = `${ev.nameVi} (Bản sao)`;
+    copy.nameEn = `${ev.nameEn} (Copy)`;
+    copy.createdBy = 'mods';
+    copy.enabled = false;
+    const nextList = [...events, copy];
+    adminUpdateConfig({ events: nextList });
+    setDraft(makeDraftFromEvent(copy, false));
+    setFormError(null);
+  };
+
+  const handleDelete = (ev: GameEvent) => {
+    if (ev.id.startsWith('sys_')) return;
+    const nextList = events.filter((item) => item.id !== ev.id);
+    adminUpdateConfig({ events: nextList });
+    if (draft?.originalId === ev.id) {
+      setDraft(null);
+      setFormError(null);
+    }
+    onFlash?.(
+      t('admin.events.deletedFlash', { name: getEventLocalizedName(ev, lang) })
+    );
+  };
+
+  const handleSkip = (ev: GameEvent) => {
+    skipEvent(ev.id);
+    onFlash?.(
+      t('admin.events.skippedFlash', { name: getEventLocalizedName(ev, lang) })
+    );
+  };
+
+  const handleSaveDraft = () => {
+    if (!draft) return;
+    setFormError(null);
+
+    const raw = draftToRawGameEvent(draft);
+    const sanitized = sanitizeGameEvent(raw);
+    if (!sanitized) {
+      setFormError(t('admin.events.err.invalid'));
+      return;
+    }
+    if (draft.modifiers.length === 0 || sanitized.modifiers.length === 0) {
+      setFormError(t('admin.events.err.noModifiers'));
+      return;
+    }
+    if (
+      draft.isNew &&
+      events.some((item) => item.id === sanitized.id)
+    ) {
+      setFormError(t('admin.events.err.duplicateId'));
+      return;
+    }
+    if (
+      sanitized.duration.kind === 'window' &&
+      sanitized.duration.endAt <= sanitized.duration.startAt
+    ) {
+      setFormError(t('admin.events.err.windowRange'));
+      return;
+    }
+    if (
+      sanitized.duration.kind === 'weekly' &&
+      sanitized.duration.days.length === 0
+    ) {
+      setFormError(t('admin.events.err.weeklyDays'));
+      return;
+    }
+
+    const nextList = draft.isNew
+      ? [...events, sanitized]
+      : events.map((item) =>
+          item.id === draft.originalId ? sanitized : item
+        );
+    adminUpdateConfig({ events: nextList });
+    onFlash?.(
+      t('admin.events.savedFlash', {
+        name: getEventLocalizedName(sanitized, lang),
+      })
+    );
+    setDraft(null);
+  };
+
+  const weekdayLabels = lang === 'vi' ? WEEKDAY_LABELS_VI : WEEKDAY_LABELS_EN;
+  const isEditingSys = Boolean(draft?.originalId?.startsWith('sys_'));
+
+  return (
+    <div className="space-y-3 min-w-0" data-testid="admin-events-block">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <button
+          type="button"
+          data-testid="admin-event-create-btn"
+          onClick={() => {
+            setDraft(buildNewEventDraft(events));
+            setFormError(null);
+          }}
+          className="min-h-[34px] px-3 rounded border border-emerald-500/40 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+        >
+          <Plus className="w-3.5 h-3.5" />
+          <span>{t('admin.events.createBtn')}</span>
+        </button>
+      </div>
+
+      {/* Event list */}
+      {events.length === 0 ? (
+        <div className="text-xs text-slate-400 p-2.5 rounded border border-slate-800 bg-slate-950/60">
+          {t('admin.events.empty')}
+        </div>
+      ) : (
+        <div className="space-y-2">
+          {events.map((ev) => {
+            const isSys = ev.id.startsWith('sys_');
+            const status = getEventDisplayStatus(
+              ev,
+              { pilot, adminConfig, nowMs },
+              nowMs
+            );
+            const icon = getEventCatalogIcon(ev.iconId);
+            const isSkipped = Boolean(pilot.eventState?.[ev.id]?.skipped);
+            const remText = formatEventRemainingText(
+              ev,
+              pilot.eventState,
+              lang,
+              nowMs,
+              timezone
+            );
+            const modsText = formatEventModifiersWords(ev.modifiers, lang);
+
+            return (
+              <div
+                key={ev.id}
+                data-testid={`admin-event-row-${ev.id}`}
+                className="p-2.5 rounded-lg border border-slate-800 bg-slate-950/70 space-y-2 min-w-0"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0 flex-1">
+                    <span
+                      className="material-symbols-outlined text-[18px] leading-none select-none shrink-0"
+                      style={{ color: icon.color }}
+                      aria-hidden="true"
+                    >
+                      {icon.symbol}
+                    </span>
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-xs font-bold text-slate-100 truncate">
+                          {getEventLocalizedName(ev, lang)}
+                        </span>
+                        <span
+                          data-testid={`admin-event-status-${ev.id}`}
+                          className={`text-[10px] font-semibold px-1.5 py-0.5 rounded border ${STATUS_BADGE_CLASS[status]}`}
+                        >
+                          {t(`admin.events.status.${status}` as never)}
+                        </span>
+                        {isSkipped && (
+                          <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded border border-rose-500/40 bg-rose-500/15 text-rose-300">
+                            {t('admin.events.skippedTag')}
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-[11px] text-slate-400 break-words">
+                        {modsText || '—'} · {remText}
+                      </div>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    data-testid={`admin-event-toggle-${ev.id}`}
+                    aria-pressed={ev.enabled}
+                    onClick={() => handleToggleEnabled(ev)}
+                    className={`min-h-[30px] px-2.5 rounded border text-[11px] font-bold cursor-pointer shrink-0 ${
+                      ev.enabled
+                        ? 'border-emerald-500/60 bg-emerald-500/20 text-emerald-200'
+                        : 'border-slate-700 bg-slate-900 text-slate-400'
+                    }`}
+                  >
+                    {ev.enabled ? 'ON' : 'OFF'}
+                  </button>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-slate-800/70">
+                  <button
+                    type="button"
+                    data-testid={`admin-event-edit-${ev.id}`}
+                    onClick={() => {
+                      setDraft(makeDraftFromEvent(ev, false));
+                      setFormError(null);
+                    }}
+                    className="min-h-[30px] px-2 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 text-[11px] font-semibold cursor-pointer"
+                  >
+                    {t('admin.events.editBtn')}
+                  </button>
+
+                  <button
+                    type="button"
+                    data-testid={`admin-event-duplicate-${ev.id}`}
+                    onClick={() => handleDuplicate(ev)}
+                    className="min-h-[30px] px-2 rounded border border-sky-500/40 bg-sky-500/10 hover:bg-sky-500/20 text-sky-200 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <Copy className="w-3 h-3" />
+                    <span>
+                      {isSys
+                        ? t('admin.events.duplicateSysBtn')
+                        : t('admin.events.duplicateBtn')}
+                    </span>
+                  </button>
+
+                  {!isSys && (
+                    <button
+                      type="button"
+                      data-testid={`admin-event-delete-${ev.id}`}
+                      onClick={() => handleDelete(ev)}
+                      className="min-h-[30px] px-2 rounded border border-rose-500/40 bg-rose-500/10 hover:bg-rose-500/20 text-rose-200 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                      <span>{t('admin.events.deleteBtn')}</span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    data-testid={`admin-event-skip-${ev.id}`}
+                    disabled={isSkipped}
+                    onClick={() => handleSkip(ev)}
+                    className="min-h-[30px] px-2 rounded border border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 disabled:opacity-45 text-amber-200 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer disabled:cursor-not-allowed"
+                  >
+                    <SkipForward className="w-3 h-3" />
+                    <span>{t('admin.events.skipBtn')}</span>
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Create / Edit Form */}
+      {draft && (
+        <div
+          data-testid="admin-event-form"
+          className="p-3 rounded-lg border border-sky-500/40 bg-[#0A111D] space-y-3 min-w-0"
+        >
+          <div className="text-xs font-bold text-sky-300">
+            {draft.isNew
+              ? t('admin.events.formTitleNew')
+              : t('admin.events.formTitleEdit')}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <label className="space-y-1 block min-w-0">
+              <span className="text-[11px] font-semibold text-slate-300 block">
+                {t('admin.events.idLabel')}
+              </span>
+              <input
+                type="text"
+                data-testid="admin-event-form-id"
+                value={draft.id}
+                disabled={isEditingSys || !draft.isNew}
+                onChange={(e) => setDraft({ ...draft, id: e.target.value })}
+                className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 disabled:opacity-60 text-xs font-mono text-slate-100"
+              />
+              {isEditingSys && (
+                <span className="text-[10px] text-amber-300 block">
+                  {t('admin.events.idReadOnlyNote')}
+                </span>
+              )}
+            </label>
+
+            <label className="space-y-1 block min-w-0">
+              <span className="text-[11px] font-semibold text-slate-300 block">
+                {t('admin.events.priorityLabel')}
+              </span>
+              <input
+                type="number"
+                data-testid="admin-event-form-priority"
+                value={draft.priority}
+                onChange={(e) =>
+                  setDraft({
+                    ...draft,
+                    priority: Number.isFinite(Number(e.target.value))
+                      ? Number(e.target.value)
+                      : 0,
+                  })
+                }
+                className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100"
+              />
+              <span
+                data-testid="admin-event-form-priority-ex"
+                className="text-[10px] text-sky-300 block"
+              >
+                {t('admin.events.priorityEx', {
+                  priority: Math.floor(draft.priority || 0),
+                })}
+              </span>
+            </label>
+
+            <label className="space-y-1 block min-w-0">
+              <span className="text-[11px] font-semibold text-slate-300 block">
+                {t('admin.events.nameViLabel')}
+              </span>
+              <input
+                type="text"
+                data-testid="admin-event-form-name-vi"
+                value={draft.nameVi}
+                onChange={(e) => setDraft({ ...draft, nameVi: e.target.value })}
+                className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs text-slate-100"
+              />
+            </label>
+
+            <label className="space-y-1 block min-w-0">
+              <span className="text-[11px] font-semibold text-slate-300 block">
+                {t('admin.events.nameEnLabel')}
+              </span>
+              <input
+                type="text"
+                data-testid="admin-event-form-name-en"
+                value={draft.nameEn}
+                onChange={(e) => setDraft({ ...draft, nameEn: e.target.value })}
+                className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs text-slate-100"
+              />
+            </label>
+
+            <label className="space-y-1 block min-w-0">
+              <span className="text-[11px] font-semibold text-slate-300 block">
+                {t('admin.events.descViLabel')}
+              </span>
+              <input
+                type="text"
+                data-testid="admin-event-form-desc-vi"
+                value={draft.descriptionVi}
+                onChange={(e) =>
+                  setDraft({ ...draft, descriptionVi: e.target.value })
+                }
+                className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs text-slate-100"
+              />
+            </label>
+
+            <label className="space-y-1 block min-w-0">
+              <span className="text-[11px] font-semibold text-slate-300 block">
+                {t('admin.events.descEnLabel')}
+              </span>
+              <input
+                type="text"
+                data-testid="admin-event-form-desc-en"
+                value={draft.descriptionEn}
+                onChange={(e) =>
+                  setDraft({ ...draft, descriptionEn: e.target.value })
+                }
+                className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs text-slate-100"
+              />
+            </label>
+          </div>
+
+          {/* Icon selector & enabled */}
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[11px] font-semibold text-slate-300">
+                {t('admin.events.iconLabel')}
+              </span>
+              <label className="inline-flex items-center gap-1.5 text-xs text-slate-200 cursor-pointer">
+                <input
+                  type="checkbox"
+                  data-testid="admin-event-form-enabled"
+                  checked={draft.enabled}
+                  onChange={(e) =>
+                    setDraft({ ...draft, enabled: e.target.checked })
+                  }
+                  className="w-4 h-4 accent-emerald-500"
+                />
+                <span>{t('admin.events.enabledLabel')}</span>
+              </label>
+            </div>
+            <div className="flex flex-wrap gap-1">
+              {EVENT_ICON_IDS.map((iconId) => {
+                const icon = getEventCatalogIcon(iconId);
+                const selected = draft.iconId === iconId;
+                return (
+                  <button
+                    key={iconId}
+                    type="button"
+                    data-testid={`admin-event-icon-${iconId}`}
+                    onClick={() => setDraft({ ...draft, iconId })}
+                    title={iconId}
+                    className={`h-8 px-1.5 rounded border inline-flex items-center gap-1 cursor-pointer ${
+                      selected
+                        ? 'border-amber-400 bg-amber-500/20 text-amber-200'
+                        : 'border-slate-800 bg-slate-900 text-slate-300 hover:bg-slate-800'
+                    }`}
+                  >
+                    <span
+                      className="material-symbols-outlined text-[16px] leading-none"
+                      style={{ color: icon.color }}
+                      aria-hidden="true"
+                    >
+                      {icon.symbol}
+                    </span>
+                    <span className="text-[10px] font-mono">{iconId}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Modifiers */}
+          <div className="space-y-2 p-2.5 rounded border border-slate-800 bg-slate-950/60">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-semibold text-slate-200">
+                {t('admin.events.modifiersLabel')}
+              </span>
+              <button
+                type="button"
+                data-testid="admin-event-add-mod"
+                onClick={() =>
+                  setDraft({
+                    ...draft,
+                    modifiers: [
+                      ...draft.modifiers,
+                      { target: 'exp', percent: 50, side: 'player' },
+                    ],
+                  })
+                }
+                className="min-h-[28px] px-2 rounded border border-sky-500/40 bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 text-[11px] font-semibold cursor-pointer"
+              >
+                {t('admin.events.addModifierBtn')}
+              </button>
+            </div>
+
+            {draft.modifiers.map((mod, idx) => {
+              const mult = Math.max(0.01, 1 + (mod.percent || 0) / 100).toFixed(2);
+              return (
+                <div
+                  key={idx}
+                  data-testid={`admin-event-mod-row-${idx}`}
+                  className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-start p-2 rounded border border-slate-800 bg-slate-900/60"
+                >
+                  <label className="sm:col-span-4 space-y-0.5 block">
+                    <span className="text-[10px] text-slate-400 block">
+                      {t('admin.events.modTargetLabel')}
+                    </span>
+                    <select
+                      data-testid={`admin-event-mod-target-${idx}`}
+                      value={mod.target}
+                      onChange={(e) => {
+                        const nextMods = [...draft.modifiers];
+                        nextMods[idx] = {
+                          ...mod,
+                          target: e.target.value as EventModifierTarget,
+                        };
+                        setDraft({ ...draft, modifiers: nextMods });
+                      }}
+                      className="w-full h-8 px-1.5 rounded border border-slate-700 bg-slate-950 text-xs text-slate-100"
+                    >
+                      {EVENT_MODIFIER_TARGETS.map((tgt) => (
+                        <option key={tgt} value={tgt}>
+                          {getEventModifierTargetLabel(tgt, lang)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  <label className="sm:col-span-4 space-y-0.5 block">
+                    <span className="text-[10px] text-slate-400 block">
+                      {t('admin.events.modPercentLabel')}
+                    </span>
+                    <input
+                      type="number"
+                      data-testid={`admin-event-mod-pct-${idx}`}
+                      value={mod.percent}
+                      onChange={(e) => {
+                        const val = Number(e.target.value);
+                        const nextMods = [...draft.modifiers];
+                        nextMods[idx] = {
+                          ...mod,
+                          percent: Number.isFinite(val) ? val : 0,
+                        };
+                        setDraft({ ...draft, modifiers: nextMods });
+                      }}
+                      className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-950 text-xs font-mono-nums text-slate-100"
+                    />
+                    <span
+                      data-testid={`admin-event-mod-pct-ex-${idx}`}
+                      className="text-[10px] text-sky-300 block"
+                    >
+                      {t('admin.events.modPercentEx', {
+                        signed: formatEventPercent(mod.percent || 0),
+                        mult,
+                      })}
+                    </span>
+                  </label>
+
+                  <label className="sm:col-span-3 space-y-0.5 block">
+                    <span className="text-[10px] text-slate-400 block">
+                      {t('admin.events.modSideLabel')}
+                    </span>
+                    <select
+                      data-testid={`admin-event-mod-side-${idx}`}
+                      value={mod.side}
+                      onChange={(e) => {
+                        const nextMods = [...draft.modifiers];
+                        nextMods[idx] = {
+                          ...mod,
+                          side: e.target.value as EventModifierSide,
+                        };
+                        setDraft({ ...draft, modifiers: nextMods });
+                      }}
+                      className="w-full h-8 px-1.5 rounded border border-slate-700 bg-slate-950 text-xs text-slate-100"
+                    >
+                      <option value="player">
+                        {t('admin.events.side.player')}
+                      </option>
+                      <option value="enemy">
+                        {t('admin.events.side.enemy')}
+                      </option>
+                      <option value="both">{t('admin.events.side.both')}</option>
+                    </select>
+                  </label>
+
+                  <div className="sm:col-span-1 flex items-end justify-end sm:pt-4">
+                    <button
+                      type="button"
+                      data-testid={`admin-event-remove-mod-${idx}`}
+                      onClick={() =>
+                        setDraft({
+                          ...draft,
+                          modifiers: draft.modifiers.filter((_, i) => i !== idx),
+                        })
+                      }
+                      className="h-8 px-2 rounded border border-rose-500/40 bg-rose-500/10 hover:bg-rose-500/20 text-rose-200 text-[11px] font-semibold cursor-pointer"
+                    >
+                      {t('admin.events.removeModifierBtn')}
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Scope */}
+          <div className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1">
+            <div className="text-[11px] font-semibold text-slate-300">
+              {t('admin.events.scopeLabel')}
+            </div>
+            {draft.scope === 'global' ? (
+              <div className="text-xs font-semibold text-slate-100">
+                {t('admin.events.scopeGlobal')}
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs text-amber-200">
+                  {t('admin.events.scopeReadOnlyNote', {
+                    scope: formatEventScopeLabel(draft.scope, lang),
+                  })}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setDraft({ ...draft, scope: 'global' })}
+                  className="h-7 px-2 rounded border border-slate-700 bg-slate-900 text-[11px] text-slate-200 cursor-pointer"
+                >
+                  {t('admin.events.scopeResetGlobalBtn')}
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Duration */}
+          <div className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-2">
+            <label className="space-y-1 block">
+              <span className="text-[11px] font-semibold text-slate-300 block">
+                {t('admin.events.durationLabel')}
+              </span>
+              <select
+                data-testid="admin-event-form-duration-kind"
+                value={draft.durationKind}
+                onChange={(e) =>
+                  setDraft({
+                    ...draft,
+                    durationKind: e.target.value as EventDuration['kind'],
+                  })
+                }
+                className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs text-slate-100"
+              >
+                <option value="combats">
+                  {t('admin.events.durKind.combats')}
+                </option>
+                <option value="window">
+                  {t('admin.events.durKind.window')}
+                </option>
+                <option value="weekly">
+                  {t('admin.events.durKind.weekly')}
+                </option>
+                <option value="untilOff">
+                  {t('admin.events.durKind.untilOff')}
+                </option>
+              </select>
+            </label>
+
+            {draft.durationKind === 'combats' && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <label className="space-y-1 block">
+                  <span className="text-[11px] text-slate-300 block">
+                    {t('admin.events.combatsNLabel')}
+                  </span>
+                  <input
+                    type="number"
+                    data-testid="admin-event-form-combats-n"
+                    value={draft.combatsN}
+                    onChange={(e) =>
+                      setDraft({
+                        ...draft,
+                        combatsN: Number.isFinite(Number(e.target.value))
+                          ? Number(e.target.value)
+                          : 0,
+                      })
+                    }
+                    className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100"
+                  />
+                  <span
+                    data-testid="admin-event-form-combats-n-ex"
+                    className="text-[10px] text-sky-300 block"
+                  >
+                    {t('admin.events.combatsNEx', {
+                      n: Math.max(1, Math.floor(draft.combatsN || 1)),
+                    })}
+                  </span>
+                </label>
+
+                <label className="space-y-1 block">
+                  <span className="text-[11px] text-slate-300 block">
+                    {t('admin.events.combatsDeadlineLabel')}
+                  </span>
+                  <input
+                    type="number"
+                    data-testid="admin-event-form-combats-deadline"
+                    value={draft.combatsDeadline}
+                    onChange={(e) =>
+                      setDraft({ ...draft, combatsDeadline: e.target.value })
+                    }
+                    className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100"
+                  />
+                  <span className="text-[10px] text-sky-300 block">
+                    {draft.combatsDeadline.trim() &&
+                    Number(draft.combatsDeadline) > 0
+                      ? new Date(Number(draft.combatsDeadline)).toLocaleString(
+                          lang === 'vi' ? 'vi-VN' : 'en-US'
+                        )
+                      : '—'}
+                  </span>
+                </label>
+              </div>
+            )}
+
+            {draft.durationKind === 'window' && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <label className="space-y-1 block">
+                  <span className="text-[11px] text-slate-300 block">
+                    {t('admin.events.windowStartLabel')}
+                  </span>
+                  <input
+                    type="datetime-local"
+                    data-testid="admin-event-form-window-start"
+                    value={draft.windowStartLocal}
+                    onChange={(e) =>
+                      setDraft({ ...draft, windowStartLocal: e.target.value })
+                    }
+                    className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs text-slate-100"
+                  />
+                </label>
+                <label className="space-y-1 block">
+                  <span className="text-[11px] text-slate-300 block">
+                    {t('admin.events.windowEndLabel')}
+                  </span>
+                  <input
+                    type="datetime-local"
+                    data-testid="admin-event-form-window-end"
+                    value={draft.windowEndLocal}
+                    onChange={(e) =>
+                      setDraft({ ...draft, windowEndLocal: e.target.value })
+                    }
+                    className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs text-slate-100"
+                  />
+                </label>
+              </div>
+            )}
+
+            {draft.durationKind === 'weekly' && (
+              <div className="space-y-2">
+                <div className="space-y-1">
+                  <span className="text-[11px] text-slate-300 block">
+                    {t('admin.events.weeklyDaysLabel')}
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {weekdayLabels.map((lbl, dayIdx) => {
+                      const active = draft.weeklyDays.includes(dayIdx);
+                      return (
+                        <button
+                          key={dayIdx}
+                          type="button"
+                          onClick={() => {
+                            const nextDays = active
+                              ? draft.weeklyDays.filter((d) => d !== dayIdx)
+                              : [...draft.weeklyDays, dayIdx].sort(
+                                  (a, b) => a - b
+                                );
+                            setDraft({ ...draft, weeklyDays: nextDays });
+                          }}
+                          className={`h-7 px-2 rounded border text-[11px] font-semibold cursor-pointer ${
+                            active
+                              ? 'border-sky-400 bg-sky-500/20 text-sky-200'
+                              : 'border-slate-700 bg-slate-900 text-slate-400'
+                          }`}
+                        >
+                          {lbl}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <label className="space-y-1 block">
+                    <span className="text-[11px] text-slate-300 block">
+                      {t('admin.events.weeklyStartLabel')}
+                    </span>
+                    <input
+                      type="text"
+                      data-testid="admin-event-form-weekly-start"
+                      value={draft.weeklyStart}
+                      placeholder="20:00"
+                      onChange={(e) =>
+                        setDraft({ ...draft, weeklyStart: e.target.value })
+                      }
+                      className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono text-slate-100"
+                    />
+                  </label>
+
+                  <label className="space-y-1 block">
+                    <span className="text-[11px] text-slate-300 block">
+                      {t('admin.events.weeklyLengthLabel')}
+                    </span>
+                    <input
+                      type="number"
+                      data-testid="admin-event-form-weekly-length"
+                      value={draft.weeklyLengthMin}
+                      onChange={(e) =>
+                        setDraft({
+                          ...draft,
+                          weeklyLengthMin: Number.isFinite(
+                            Number(e.target.value)
+                          )
+                            ? Number(e.target.value)
+                            : 0,
+                        })
+                      }
+                      className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100"
+                    />
+                    <span
+                      data-testid="admin-event-form-weekly-length-ex"
+                      className="text-[10px] text-sky-300 block"
+                    >
+                      {t('admin.events.weeklyLengthEx', {
+                        mins: Math.max(1, Math.floor(draft.weeklyLengthMin || 1)),
+                        dur: formatDurationHuman(
+                          Math.max(1, draft.weeklyLengthMin || 1) * 60_000,
+                          lang
+                        ),
+                      })}
+                    </span>
+                  </label>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Live preview */}
+          <div
+            data-testid="admin-event-form-preview"
+            className="p-2 rounded border border-slate-800 bg-slate-900/70 text-xs text-amber-200 break-words"
+          >
+            <span className="text-slate-400 mr-1">
+              {t('admin.events.previewLabel')}:
+            </span>
+            {previewSanitized
+              ? formatEventPreviewLine(
+                  previewSanitized,
+                  pilot.eventState,
+                  lang,
+                  nowMs,
+                  timezone
+                )
+              : '—'}
+          </div>
+
+          {formError && (
+            <div
+              data-testid="admin-event-form-error"
+              role="alert"
+              className="text-xs text-rose-200 bg-rose-950/40 border border-rose-500/40 rounded px-2.5 py-1.5"
+            >
+              {formError}
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <button
+              type="button"
+              data-testid="admin-event-form-cancel"
+              onClick={() => {
+                setDraft(null);
+                setFormError(null);
+              }}
+              className="min-h-[34px] px-3 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-semibold cursor-pointer"
+            >
+              {t('admin.events.cancelBtn')}
+            </button>
+            <button
+              type="button"
+              data-testid="admin-event-form-save"
+              onClick={handleSaveDraft}
+              className="min-h-[34px] px-3 rounded bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold cursor-pointer"
+            >
+              {t('admin.events.saveBtn')}
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

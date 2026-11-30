@@ -5,11 +5,13 @@ import { getSkillById } from '../data/skills';
 import { getStatusEntry } from '../data/statusEffects';
 import { formatStatusChipShortValue } from '../data/statusIconMap';
 import { getEnragePhaseDisplayName } from '../engine/enrage';
+import { formatSerializedEventModifiers } from '../engine/events';
 import { useGameStore } from '../store/useGameStore';
 import type {
   ActiveStatusEffect,
   AutoStopReason,
   BattleSkillUsability,
+  BuffCardKind,
   CombatLogEntry,
   CombatLogTag,
   CombatUnit,
@@ -861,9 +863,49 @@ function formatCombatLogBody(
       });
     }
 
+    case 'log.activeEvent': {
+      const name =
+        lang === 'en'
+          ? String(p.nameEn ?? p.nameVi ?? p.eventId ?? '')
+          : String(p.nameVi ?? p.nameEn ?? p.eventId ?? '');
+      const summary = formatSerializedEventModifiers(String(p.mods ?? ''), lang);
+      return translate(lang, 'log.activeEvent', { name, summary });
+    }
+
+    case 'log.defenderReinforcements': {
+      const n = Math.max(0, Math.floor(Number(p.n ?? 0)));
+      const sideKey =
+        p.side === 'ally'
+          ? 'log.reinforcementSide.ally'
+          : 'log.reinforcementSide.enemy';
+      return translate(lang, 'log.defenderReinforcements', {
+        n,
+        side: translate(lang, sideKey),
+      });
+    }
+
     case 'log.sectorSupply': {
       const n = Math.max(0, Math.min(100, Math.round(Number(p.n ?? 100))));
       return translate(lang, 'log.sectorSupply', { n });
+    }
+
+    case 'log.npcBuffCards': {
+      const tokens = String(p.cards ?? '')
+        .split(',')
+        .map((token) => token.trim())
+        .filter(Boolean);
+      const formattedCards = tokens
+        .map((token) => {
+          const [rawKind, rawTier] = token.split(':');
+          const tier = Math.max(1, Math.floor(Number(rawTier ?? 1)));
+          const kindLabel = getBuffCardKindLabel(lang, rawKind as BuffCardKind);
+          return `${kindLabel} T${tier}`;
+        })
+        .join(', ');
+      return translate(lang, 'log.npcBuffCards', {
+        actor: String(p.actor ?? entry.actorName ?? ''),
+        cards: formattedCards,
+      });
     }
 
     case 'log.enragePhaseActivated': {
@@ -893,21 +935,27 @@ function formatCombatLogBody(
 
     case 'log.healSquad': {
       const skillId = String(p.skillId ?? 'sup_aegis_field');
+      const overflowShield = Math.max(0, Math.round(Number(p.overflowShield ?? 0)));
+      const overflowPart = overflowShield > 0 ? ` (+${overflowShield} SHD tràn)` : '';
       return translate(lang, 'log.healSquad', {
         actor: String(p.actor ?? ''),
         skill: getSkillName(lang, skillId),
         spCost: Number(p.spCost ?? 0),
         total: Number(p.total ?? 0),
+        overflowPart,
       });
     }
 
     case 'log.healSingle': {
       const skillId = String(p.skillId ?? 'sup_nanite_mend');
+      const overflowShield = Math.max(0, Math.round(Number(p.overflowShield ?? 0)));
+      const overflowPart = overflowShield > 0 ? ` (+${overflowShield} SHD tràn)` : '';
       return translate(lang, 'log.healSingle', {
         actor: String(p.actor ?? ''),
         target: String(p.target ?? ''),
         skill: getSkillName(lang, skillId),
         amount: Number(p.amount ?? 0),
+        overflowPart,
       });
     }
 
@@ -949,10 +997,81 @@ function formatCombatLogBody(
       const hp = Math.max(0, Number(p.hp ?? 0));
       const shield = Math.max(0, Number(p.shield ?? 0));
       const sp = Math.max(0, Number(p.sp ?? 0));
+      const resetIdsRaw = String(p.resetSkillIds ?? '').trim();
+      const cleansed = Math.max(0, Number(p.cleansed ?? 0));
+      const dodge = Math.max(0, Number(p.dodge ?? 0));
+      const dodgeRounds = Math.max(1, Number(p.dodgeRounds ?? 1));
+      const speedPct = Math.max(0, Number(p.speedPct ?? 0));
+      const speedRounds = Math.max(1, Number(p.speedRounds ?? 3));
+      const attackPct = Math.max(0, Number(p.attackPct ?? 0));
+      const attackRounds = Math.max(1, Number(p.attackRounds ?? 3));
+      const defensePct = Math.max(0, Number(p.defensePct ?? 0));
+      const defenseRounds = Math.max(1, Number(p.defenseRounds ?? 3));
+      const critPts = Math.max(0, Number(p.critPts ?? 0));
+      const critRounds = Math.max(1, Number(p.critRounds ?? 3));
+
       const parts: string[] = [];
       if (hp > 0) parts.push(`HP +${hp}`);
       if (shield > 0) parts.push(`SHD +${shield}`);
       if (sp > 0) parts.push(`SP +${sp}`);
+      if (resetIdsRaw) {
+        const skillNames = resetIdsRaw
+          .split(',')
+          .map((id) => id.trim())
+          .filter(Boolean)
+          .map((id) => getSkillName(lang, id))
+          .join(', ');
+        if (skillNames) {
+          parts.push(
+            lang === 'vi'
+              ? `Reset hồi chiêu: ${skillNames}`
+              : `Reset cooldown: ${skillNames}`
+          );
+        }
+      }
+      if (cleansed > 0) {
+        parts.push(
+          lang === 'vi'
+            ? `Thanh tẩy ${cleansed} hiệu ứng xấu`
+            : `Cleansed ${cleansed} debuff(s)`
+        );
+      }
+      if (dodge > 0) {
+        parts.push(
+          lang === 'vi'
+            ? `Né +${dodge}% (${dodgeRounds} vòng)`
+            : `Dodge +${dodge}% (${dodgeRounds} ${dodgeRounds === 1 ? 'round' : 'rounds'})`
+        );
+      }
+      if (speedPct > 0) {
+        parts.push(
+          lang === 'vi'
+            ? `Tốc độ +${speedPct}% (${speedRounds} vòng)`
+            : `Speed +${speedPct}% (${speedRounds} ${speedRounds === 1 ? 'round' : 'rounds'})`
+        );
+      }
+      if (attackPct > 0) {
+        parts.push(
+          lang === 'vi'
+            ? `Công +${attackPct}% (${attackRounds} vòng)`
+            : `ATK +${attackPct}% (${attackRounds} ${attackRounds === 1 ? 'round' : 'rounds'})`
+        );
+      }
+      if (defensePct > 0) {
+        parts.push(
+          lang === 'vi'
+            ? `Thủ +${defensePct}% (${defenseRounds} vòng)`
+            : `DEF +${defensePct}% (${defenseRounds} ${defenseRounds === 1 ? 'round' : 'rounds'})`
+        );
+      }
+      if (critPts > 0) {
+        parts.push(
+          lang === 'vi'
+            ? `Chí mạng +${critPts} (${critRounds} vòng)`
+            : `CRIT +${critPts} (${critRounds} ${critRounds === 1 ? 'round' : 'rounds'})`
+        );
+      }
+
       const gains = parts.length > 0 ? parts.join(', ') : 'HP +0';
       return translate(lang, 'log.useSupply', {
         actor: String(p.actor ?? ''),
@@ -1057,7 +1176,11 @@ function formatCombatLogBody(
 
     case 'log.statusApplied': {
       const status = String(p.status ?? 'burn') as StatusEffectType;
-      const registryId = p.registryId ? String(p.registryId) : undefined;
+      const registryId = p.registryId
+        ? String(p.registryId)
+        : p.statusId
+        ? String(p.statusId)
+        : undefined;
       return translate(lang, 'log.statusApplied', {
         target: String(p.target ?? ''),
         status: getStatusDisplayName(lang, status, registryId),
@@ -1114,6 +1237,14 @@ function formatCombatLogBody(
       });
     }
 
+    case 'log.statusExpired': {
+      const status = String(p.status ?? 'registry_effect') as StatusEffectType;
+      const registryId = p.registryId ? String(p.registryId) : undefined;
+      return translate(lang, 'log.statusExpired', {
+        status: getStatusDisplayName(lang, status, registryId),
+      });
+    }
+
     case 'log.shieldRegen': {
       const reason = String(p.reason ?? 'not_hit');
       const multPct = Number(p.multPct ?? 100);
@@ -1165,6 +1296,26 @@ function formatCombatLogBody(
         fee: Number(p.fee ?? 0).toLocaleString(
           lang === 'vi' ? 'vi-VN' : 'en-US'
         ),
+      });
+
+    case 'log.baseSiegeDamaged':
+      return translate(lang, 'log.baseSiegeDamaged', {
+        sector: getSectorName(lang, String(p.sectorId ?? '')),
+        shieldBefore: Number(p.shieldBefore ?? 0),
+        shieldAfter: Number(p.shieldAfter ?? 0),
+        hpAfter: Number(p.hpAfter ?? 0),
+      });
+
+    case 'log.baseSiegeHpDamaged':
+      return translate(lang, 'log.baseSiegeHpDamaged', {
+        sector: getSectorName(lang, String(p.sectorId ?? '')),
+        hpBefore: Number(p.hpBefore ?? 0),
+        hpAfter: Number(p.hpAfter ?? 0),
+      });
+
+    case 'log.baseSiegeCaptured':
+      return translate(lang, 'log.baseSiegeCaptured', {
+        sector: getSectorName(lang, String(p.sectorId ?? '')),
       });
 
     case 'log.buffApplied': {
@@ -1244,6 +1395,12 @@ function formatCombatLogBody(
       });
     }
 
+    case 'log.voice':
+      return translate(lang, 'log.voice', {
+        actor: String(p.actor ?? entry.actorName ?? ''),
+        line: String(p.line ?? ''),
+      });
+
     case 'log.unitMovesRow': {
       const rowKey =
         p.row === 'front'
@@ -1297,6 +1454,24 @@ function formatActionParam(
   }
   const base = getSkillName(lang, skillId);
   return totalHits > 1 ? `${base} (${hitIndex}/${totalHits})` : base;
+}
+
+export function getBuffCardKindLabel(
+  lang: Language,
+  kind: BuffCardKind
+): string {
+  return translate(lang, `buffCard.kind.${kind}` as TranslationKey);
+}
+
+export function getBuffCardName(
+  lang: Language,
+  kind: BuffCardKind,
+  tier: number
+): string {
+  if (kind === 'exp' && tier === 0) {
+    return translate(lang, 'buffCard.name.exp0');
+  }
+  return translate(lang, `buffCard.name.${kind}` as TranslationKey, { tier });
 }
 
 export function useI18n() {

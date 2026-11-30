@@ -22,7 +22,13 @@ import {
   X,
 } from 'lucide-react';
 import { BALANCE_CONFIG } from '../data/balance';
+import { getSectorById } from '../data/maps';
 import { getScaledSkillStats, getSkillById } from '../data/skills';
+import {
+  computeWinsRemaining,
+  getBaseSiege,
+  sanitizeBaseSiegeConfig,
+} from '../engine/baseSiege';
 import {
   getEffectiveUnitSpeed,
   getTeamColorRole,
@@ -31,6 +37,7 @@ import {
   isLongRangeAction,
 } from '../engine/combat';
 import { getEnrageState } from '../engine/enrage';
+import { getBaseState } from '../engine/mapWorld';
 import { canUnitUseSkill } from '../engine/skills';
 import { getBattleSupplyRows } from '../engine/supplies';
 import { sanitizeTurnPhaseConfig } from '../engine/turnPhase';
@@ -111,6 +118,12 @@ import { PrestageDialog } from './PrestageDialog';
 import { CombatLogPopupSheet, PhoneUnitDetailSheet } from './BattleSheets';
 import { BattleStatsModal } from './BattleStatsModal';
 import { BattleUnitCard } from './BattleUnitCard';
+import { BattleUnitFrame, countUnitBuffDebuff } from './BattleUnitFrame';
+import { getBattleSizeClass } from '../utils/radarSizeLayout';
+import {
+  sanitizeCardFramesPerRowDesktop,
+  sanitizeCardFramesPerRowPhone,
+} from '../engine/migration';
 import { CombatLogList } from './CombatLogList';
 import { ErrorBoundary } from './ErrorBoundary';
 import { FieldSuppliesSheet } from './FieldSuppliesSheet';
@@ -180,6 +193,7 @@ export function BattleScreen() {
   const startBattle = useGameStore((s) => s.startBattle);
   const reloadBattle = useGameStore((s) => s.reloadBattle);
   const confirmPrestage = useGameStore((s) => s.confirmPrestage);
+  const cancelPrestage = useGameStore((s) => s.cancelPrestage);
   const setBattleSpeed = useGameStore((s) => s.setBattleSpeed);
   const setBattleViewMode = useGameStore((s) => s.setBattleViewMode);
   const toggleSkipAnimations = useGameStore((s) => s.toggleSkipAnimations);
@@ -218,9 +232,36 @@ export function BattleScreen() {
   const fluxSkillBtnRef = useRef<HTMLButtonElement | null>(null);
   const [moreActionsOpen, setMoreActionsOpen] = useState(false);
   const [retreatConfirmOpen, setRetreatConfirmOpen] = useState(false);
+  const battleTargetSector = battle ? getSectorById(battle.sectorId) : null;
+  const battleTargetBaseState = battle
+    ? getBaseState(pilot, battle.sectorId)
+    : null;
+  const isAssaultNonAlliedTarget = Boolean(
+    battle &&
+      battleTargetBaseState &&
+      battleTargetBaseState.faction !== 'allied' &&
+      (battle.kind === 'assault' || battle.kind === undefined)
+  );
+  const effectiveAutoRepeatLimit: AutoRepeatLimit =
+    autoRepeatLimit === 'until_capture' &&
+    battleTargetBaseState?.faction === 'allied'
+      ? 20
+      : autoRepeatLimit;
+  const winsToCapture =
+    isAssaultNonAlliedTarget && battleTargetSector && battleTargetBaseState
+      ? computeWinsRemaining(
+          getBaseSiege(
+            battleTargetBaseState,
+            battleTargetSector.baseType,
+            adminConfig.baseSiege
+          ),
+          sanitizeBaseSiegeConfig(adminConfig.baseSiege)
+        )
+      : 0;
+
   const [loopPopoverOpen, setLoopPopoverOpen] = useState(false);
   const [selectedLoopCount, setSelectedLoopCount] =
-    useState<AutoRepeatLimit>(autoRepeatLimit);
+    useState<AutoRepeatLimit>(effectiveAutoRepeatLimit);
   const [streakDraft, setStreakDraft] = useState<string>(() =>
     String(autoRepeatDefeatStreakLimit)
   );
@@ -265,6 +306,41 @@ export function BattleScreen() {
   const [statusBoardCollapsed, setStatusBoardCollapsed] = useState<boolean>(() =>
     readStatusBoardCollapsed()
   );
+  const [collapsedPhoneRows, setCollapsedPhoneRows] = useState<
+    Record<string, boolean>
+  >({});
+  const lastPhoneCollapseResetMetaRef = useRef<{
+    signature: string;
+    turnCounter: number;
+    round: number;
+    hadSummary: boolean;
+  } | null>(null);
+  const battleCollapseSignature = battle
+    ? `${battle.sectorId}|${battle.kind ?? 'assault'}|${battle.turnOrder.join(',')}`
+    : '';
+  useEffect(() => {
+    if (!battle) {
+      lastPhoneCollapseResetMetaRef.current = null;
+      setCollapsedPhoneRows({});
+      return;
+    }
+    const prev = lastPhoneCollapseResetMetaRef.current;
+    const isNewBattle =
+      !prev ||
+      prev.signature !== battleCollapseSignature ||
+      battle.turnCounter < prev.turnCounter ||
+      battle.round < prev.round ||
+      (prev.hadSummary && !battle.summary);
+    lastPhoneCollapseResetMetaRef.current = {
+      signature: battleCollapseSignature,
+      turnCounter: battle.turnCounter,
+      round: battle.round,
+      hadSummary: Boolean(battle.summary),
+    };
+    if (isNewBattle) {
+      setCollapsedPhoneRows({});
+    }
+  }, [battle, battleCollapseSignature]);
   const [cardToast, setCardToast] = useState<string | null>(null);
   const [voucherSkipped, setVoucherSkipped] = useState<boolean>(false);
   const [autoVoucherEnabled] = useAutoVoucherPref();
@@ -273,8 +349,8 @@ export function BattleScreen() {
   const explodedCleanupTimersRef = useRef<Map<string, number>>(new Map());
 
   useEffect(() => {
-    setSelectedLoopCount(autoRepeatLimit);
-  }, [autoRepeatLimit]);
+    setSelectedLoopCount(effectiveAutoRepeatLimit);
+  }, [effectiveAutoRepeatLimit]);
 
   useEffect(() => {
     setStreakDraft(String(autoRepeatDefeatStreakLimit));
@@ -1050,6 +1126,48 @@ export function BattleScreen() {
     [battle]
   );
 
+  const latestCardHandlersRef = useRef<{
+    units: CombatUnit[];
+    validBasicTargetIds: Set<string>;
+    isPhonePortrait: boolean;
+    getCardInvalidReason: (u: CombatUnit) => string | null;
+    selectTarget: (id: string) => void;
+    selectAllyTarget: (id: string) => void;
+  }>({
+    units: [],
+    validBasicTargetIds,
+    isPhonePortrait,
+    getCardInvalidReason: () => null,
+    selectTarget,
+    selectAllyTarget,
+  });
+
+  const handleFrameSelectUnit = useCallback((unitId: string) => {
+    const cur = latestCardHandlersRef.current;
+    const unit = cur.units.find((u) => u.id === unitId);
+    if (!unit) return;
+    if (unit.side === 'enemy') {
+      const frontBlocked = unit.alive && !cur.validBasicTargetIds.has(unit.id);
+      if (frontBlocked || hasStatus(unit, 'stealth')) {
+        const reason = cur.getCardInvalidReason(unit);
+        if (reason) setCardToast(reason);
+        return;
+      }
+      cur.selectTarget(unit.id);
+      setInspectedUnitId(unit.id);
+    } else {
+      cur.selectAllyTarget(unit.id);
+      setInspectedUnitId(unit.id);
+    }
+  }, []);
+
+  const handleFrameInspectUnit = useCallback((unitId: string) => {
+    setInspectedUnitId(unitId);
+    if (latestCardHandlersRef.current.isPhonePortrait) {
+      setPhoneUnitSheetId(unitId);
+    }
+  }, []);
+
   if (!battle) return null;
 
   const allies = battle.units.filter((u) => u.side === 'ally');
@@ -1148,25 +1266,30 @@ export function BattleScreen() {
     if (opt === 5) return t('auto.repeat5');
     if (opt === 10) return t('auto.repeat10');
     if (opt === 20) return t('auto.repeat20');
+    if (opt === 'until_capture') return t('auto.repeatUntilCaptureLabel');
     return t('auto.repeatInfinite');
   };
 
-  const repeatShortCount = (opt: AutoRepeatLimit): string =>
-    opt === 'infinite' ? '∞' : String(opt);
+  const repeatShortCount = (opt: AutoRepeatLimit): string => {
+    if (opt === 'infinite') return '∞';
+    if (opt === 'until_capture') return t('auto.repeatUntilCaptureShort');
+    return String(opt);
+  };
 
   const renderLoopControl = (phoneCompact: boolean) => {
     if (autoRepeatSession?.active) {
-      const currentRun =
-        autoRepeatSession.limit === 'infinite'
-          ? autoRepeatSession.completedRuns + 1
-          : Math.min(
-              autoRepeatSession.limit,
-              autoRepeatSession.completedRuns + 1
-            );
-      const progressText =
-        autoRepeatSession.limit === 'infinite'
-          ? `${currentRun}/∞`
-          : `${currentRun}/${autoRepeatSession.limit}`;
+      const isInfiniteLike =
+        autoRepeatSession.limit === 'infinite' ||
+        autoRepeatSession.limit === 'until_capture';
+      const currentRun = isInfiniteLike
+        ? autoRepeatSession.completedRuns + 1
+        : Math.min(
+            autoRepeatSession.limit as number,
+            autoRepeatSession.completedRuns + 1
+          );
+      const progressText = isInfiniteLike
+        ? `${currentRun}/∞`
+        : `${currentRun}/${autoRepeatSession.limit}`;
 
       return (
         <button
@@ -1175,8 +1298,16 @@ export function BattleScreen() {
           data-loop-running="true"
           aria-pressed={true}
           onClick={() => stopAutoRepeat('manual_stop')}
-          title={t('battle.loopStopTooltip')}
-          aria-label={`${t('battle.loopRunningTag')} · ${t('battle.loopStopTooltip')} (${progressText})`}
+          title={
+            isInfiniteLike
+              ? `${t('auto.repeatRunningInf', { current: currentRun })} · ${t('battle.loopStopTooltip')}`
+              : t('battle.loopStopTooltip')
+          }
+          aria-label={
+            isInfiniteLike
+              ? `${t('auto.repeatRunningInf', { current: currentRun })} · ${t('battle.loopStopTooltip')} (${progressText})`
+              : `${t('battle.loopRunningTag')} · ${t('battle.loopStopTooltip')} (${progressText})`
+          }
           className={`rounded-lg border border-emerald-400/70 bg-emerald-500/20 hover:bg-red-500/20 hover:border-red-400/70 text-emerald-100 font-mono-nums font-bold inline-flex items-center justify-center cursor-pointer whitespace-nowrap shrink-0 transition-colors ${
             phoneCompact
               ? 'h-10 min-w-[44px] max-w-[76px] px-1 gap-0.5 text-[11px]'
@@ -1309,6 +1440,26 @@ export function BattleScreen() {
                 })}
               </div>
 
+              {isAssaultNonAlliedTarget && (
+                <button
+                  type="button"
+                  data-testid="battle-loop-opt-until_capture"
+                  aria-pressed={selectedLoopCount === 'until_capture'}
+                  title={t('auto.repeatUntilCapture', { wins: winsToCapture })}
+                  onClick={() => {
+                    setSelectedLoopCount('until_capture');
+                    setAutoRepeatLimit('until_capture');
+                  }}
+                  className={`w-full min-h-[38px] px-2.5 rounded-md border text-[12px] font-bold cursor-pointer transition-colors ${
+                    selectedLoopCount === 'until_capture'
+                      ? 'border-emerald-400 bg-emerald-500 text-slate-950'
+                      : 'border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200'
+                  }`}
+                >
+                  {t('auto.repeatUntilCapture', { wins: winsToCapture })}
+                </button>
+              )}
+
               <div
                 role="radiogroup"
                 aria-label={t('battle.loopOnDefeatLabel')}
@@ -1410,7 +1561,7 @@ export function BattleScreen() {
           aria-label={stoppedReasonTitle}
           title={stoppedReasonTitle}
           onClick={() => {
-            setSelectedLoopCount(autoRepeatLimit);
+            setSelectedLoopCount(effectiveAutoRepeatLimit);
             setStreakDraft(
               String(clampDefeatStreakLimit(autoRepeatDefeatStreakLimit))
             );
@@ -1442,7 +1593,7 @@ export function BattleScreen() {
           />
           {phoneCompact ? (
             <span data-testid="battle-loop-phone-count">
-              {repeatShortCount(autoRepeatLimit)}
+              {repeatShortCount(effectiveAutoRepeatLimit)}
             </span>
           ) : (
             <span data-testid="battle-loop-label">{t('battle.loopBtn')}</span>
@@ -1639,6 +1790,10 @@ export function BattleScreen() {
     }
   };
 
+  const battleSizeClass = getBattleSizeClass(battle.units);
+  const isGridCardMode =
+    battleSizeClass === 'medium' || battleSizeClass === 'large';
+
   const getRowTitle = (row: CombatRow) =>
     row === 'front'
       ? t('common.frontRow')
@@ -1655,6 +1810,60 @@ export function BattleScreen() {
     if (check.reason === 'stealthed') return t('radar.invalidStealthed');
     if (check.reason === 'middle_row_alive') return t('radar.invalidMiddleAlive');
     return t('radar.invalidFrontAlive');
+  };
+
+  latestCardHandlersRef.current = {
+    units: battle.units,
+    validBasicTargetIds,
+    isPhonePortrait,
+    getCardInvalidReason,
+    selectTarget,
+    selectAllyTarget,
+  };
+
+  const renderCardUnitFrame = (unit: CombatUnit) => {
+    const isEnemy = unit.side === 'enemy';
+    const frontBlocked =
+      isEnemy && unit.alive && !validBasicTargetIds.has(unit.id);
+    const isTargeted = isEnemy
+      ? battle.selectedTargetId === unit.id && unit.alive
+      : hasSingleAllySkill &&
+        battle.selectedAllyTargetId === unit.id &&
+        unit.alive;
+    const canTarget = isEnemy
+      ? canPlayerManualAct && unit.alive
+      : canPlayerManualAct && unit.alive && hasSingleAllySkill;
+    const { buffCount, debuffCount } = countUnitBuffDebuff(unit.statuses);
+
+    return (
+      <BattleUnitFrame
+        key={unit.id}
+        unitId={unit.id}
+        name={unit.name}
+        level={unit.level}
+        classId={unit.classId}
+        side={unit.side}
+        isPlayer={unit.isPlayer}
+        isBoss={Boolean(unit.isBoss)}
+        alive={unit.alive}
+        hp={unit.hp}
+        maxHp={unit.derived.maxHp}
+        shield={unit.shield}
+        maxShield={unit.derived.maxShield}
+        sp={unit.sp}
+        maxSp={unit.derived.maxSp}
+        buffCount={buffCount}
+        debuffCount={debuffCount}
+        isActiveTurn={activeUnitId === unit.id && !battle.summary}
+        isTargeted={isTargeted}
+        isSelected={isTargeted || inspectedUnitId === unit.id}
+        canTarget={canTarget}
+        frontBlocked={frontBlocked}
+        isStealthed={hasStatus(unit, 'stealth')}
+        onSelectUnit={handleFrameSelectUnit}
+        onInspectUnit={handleFrameInspectUnit}
+      />
+    );
   };
 
   const renderCardUnit = (
@@ -1793,6 +2002,140 @@ export function BattleScreen() {
       );
     }
 
+    const rowTextClass = isExposed
+      ? side === 'enemy'
+        ? 'text-red-300'
+        : 'text-sky-300'
+      : 'text-slate-400';
+
+    if (compact && isGridCardMode) {
+      const rowKey = `${side}-${row}`;
+      const isRowCollapsed = Boolean(collapsedPhoneRows[rowKey]);
+      const togglePhoneRow = () =>
+        setCollapsedPhoneRows((prev) => ({
+          ...prev,
+          [rowKey]: !prev[rowKey],
+        }));
+
+      if (isRowCollapsed) {
+        const hpSum = rowUnits.reduce(
+          (sum, u) => sum + (u.alive ? Math.max(0, u.hp) : 0),
+          0
+        );
+        const maxHpSum = rowUnits.reduce(
+          (sum, u) => sum + Math.max(0, u.derived.maxHp),
+          0
+        );
+        const rowHpPct =
+          maxHpSum > 0
+            ? Math.max(0, Math.min(100, Math.round((hpSum / maxHpSum) * 100)))
+            : 0;
+        const deadCount = rowUnits.filter((u) => !u.alive).length;
+        const deadSuffix =
+          deadCount > 0
+            ? t('battle.rowSummaryDeadSuffix', { dead: deadCount })
+            : '';
+        const summaryLine = `${t('battle.rowSummary', {
+          row: getRowTitle(row),
+          count: rowUnits.length,
+          hp: rowHpPct,
+        })}${deadSuffix}`;
+        const hasActorInRow =
+          !battle.summary &&
+          activeUnitId !== null &&
+          rowUnits.some((u) => u.id === activeUnitId);
+        const hasSelectedInRow = rowUnits.some((u) => {
+          const isTargetedUnit =
+            side === 'enemy'
+              ? battle.selectedTargetId === u.id && u.alive
+              : hasSingleAllySkill &&
+                battle.selectedAllyTargetId === u.id &&
+                u.alive;
+          return isTargetedUnit || inspectedUnitId === u.id;
+        });
+
+        return (
+          <div
+            key={rowKey}
+            data-card-row={rowKey}
+            data-row-state={exposure}
+            className={`min-w-0 overflow-hidden rounded-lg border p-1.5 flex flex-col gap-1 ${borderClasses}`}
+          >
+            <button
+              type="button"
+              data-testid={`card-row-toggle-${rowKey}`}
+              aria-expanded={false}
+              onClick={togglePhoneRow}
+              className="w-full min-h-[44px] px-1.5 flex items-center justify-between gap-1.5 text-left text-[12px] font-mono-nums font-bold min-w-0 cursor-pointer rounded hover:bg-slate-900/40"
+            >
+              <span className="min-w-0 flex-1 flex items-center gap-1.5">
+                <span aria-hidden="true" className="shrink-0 text-[10px] text-slate-300">
+                  ▶
+                </span>
+                <span className={`truncate ${rowTextClass}`}>{summaryLine}</span>
+              </span>
+              {(hasActorInRow || hasSelectedInRow) && (
+                <span className="shrink-0 flex items-center gap-1">
+                  {hasActorInRow && (
+                    <span
+                      data-testid={`card-row-actor-dot-${rowKey}`}
+                      aria-label={t('battle.rowActorDotAria')}
+                      title={t('battle.rowActorDotAria')}
+                      className="w-2 h-2 rounded-full bg-orange-400 shrink-0"
+                    />
+                  )}
+                  {hasSelectedInRow && (
+                    <span
+                      data-testid={`card-row-selected-dot-${rowKey}`}
+                      aria-label={t('battle.rowSelectedDotAria')}
+                      title={t('battle.rowSelectedDotAria')}
+                      className="w-2 h-2 rounded-full bg-white shrink-0"
+                    />
+                  )}
+                </span>
+              )}
+            </button>
+          </div>
+        );
+      }
+
+      const frameCols = sanitizeCardFramesPerRowPhone(
+        adminConfig.cardFramesPerRowPhone
+      );
+      return (
+        <div
+          key={rowKey}
+          data-card-row={rowKey}
+          data-row-state={exposure}
+          className={`min-w-0 overflow-hidden rounded-lg border p-1.5 flex flex-col gap-1 ${borderClasses}`}
+        >
+          <button
+            type="button"
+            data-testid={`card-row-toggle-${rowKey}`}
+            aria-expanded={true}
+            onClick={togglePhoneRow}
+            className="w-full min-h-[44px] px-1.5 flex items-center gap-1.5 text-left text-[12px] font-mono-nums font-bold min-w-0 cursor-pointer rounded hover:bg-slate-900/40"
+          >
+            <span aria-hidden="true" className="shrink-0 text-[10px] text-slate-300">
+              ▼
+            </span>
+            <span className={`truncate ${rowTextClass}`}>{getRowTitle(row)}</span>
+          </button>
+
+          <div
+            data-testid={`card-frame-grid-${rowKey}`}
+            data-frame-cols={frameCols}
+            style={{
+              gridTemplateColumns: `repeat(${frameCols}, minmax(0, 1fr))`,
+            }}
+            className="grid gap-1 min-w-0"
+          >
+            {rowUnits.map((u) => renderCardUnitFrame(u))}
+          </div>
+        </div>
+      );
+    }
+
     return (
       <div
         key={`${side}-${row}`}
@@ -1801,22 +2144,34 @@ export function BattleScreen() {
         className={`min-w-0 overflow-hidden rounded-lg border p-1.5 flex flex-col gap-1 ${borderClasses}`}
       >
         <div className="flex items-center px-1 text-[12px] font-mono-nums font-bold min-w-0">
-          <span
-            className={
-              isExposed
-                ? side === 'enemy'
-                  ? 'text-red-300'
-                  : 'text-sky-300'
-                : 'text-slate-400'
-            }
-          >
-            {getRowTitle(row)}
-          </span>
+          <span className={rowTextClass}>{getRowTitle(row)}</span>
         </div>
 
-        <div className="space-y-1 min-w-0">
-          {rowUnits.map((u) => renderCardUnit(u, compact, laneStatusRows[row]))}
-        </div>
+        {isGridCardMode ? (
+          (() => {
+            const frameCols = compact
+              ? sanitizeCardFramesPerRowPhone(adminConfig.cardFramesPerRowPhone)
+              : sanitizeCardFramesPerRowDesktop(
+                  adminConfig.cardFramesPerRowDesktop
+                );
+            return (
+              <div
+                data-testid={`card-frame-grid-${side}-${row}`}
+                data-frame-cols={frameCols}
+                style={{
+                  gridTemplateColumns: `repeat(${frameCols}, minmax(0, 1fr))`,
+                }}
+                className="grid gap-1 min-w-0"
+              >
+                {rowUnits.map((u) => renderCardUnitFrame(u))}
+              </div>
+            );
+          })()
+        ) : (
+          <div className="space-y-1 min-w-0">
+            {rowUnits.map((u) => renderCardUnit(u, compact, laneStatusRows[row]))}
+          </div>
+        )}
       </div>
     );
   };
@@ -2703,6 +3058,11 @@ export function BattleScreen() {
                 collapsed={statusBoardCollapsed}
                 onToggleCollapse={handleToggleStatusBoard}
                 selectedUnitId={inspectedUnitId}
+                activeUnitId={activeUnit?.id ?? null}
+                actorTargetIds={[
+                  ...(battle.selectedTargetId ? [battle.selectedTargetId] : []),
+                  ...(battle.selectedAllyTargetId ? [battle.selectedAllyTargetId] : []),
+                ]}
                 onSelectUnit={(unit) => {
                   setInspectedUnitId(unit.id);
                   if (unit.side === 'enemy') {
@@ -3072,7 +3432,8 @@ export function BattleScreen() {
                   />
                 </div>
                 <span className="px-1.5 py-0.2 rounded bg-slate-900 border border-slate-700 font-bold text-amber-300 shrink-0">
-                  {battle.squadSize}v{battle.squadSize}
+                  {battle.allySize ?? battle.squadSize}v
+                  {battle.enemySize ?? battle.squadSize}
                 </span>
                 <span className="font-bold text-red-400 w-9 text-right shrink-0">
                   {aliveEnemiesCount}/{enemies.length}
@@ -3118,6 +3479,11 @@ export function BattleScreen() {
                 collapsed={statusBoardCollapsed}
                 onToggleCollapse={handleToggleStatusBoard}
                 selectedUnitId={inspectedUnitId}
+                activeUnitId={activeUnit?.id ?? null}
+                actorTargetIds={[
+                  ...(battle.selectedTargetId ? [battle.selectedTargetId] : []),
+                  ...(battle.selectedAllyTargetId ? [battle.selectedAllyTargetId] : []),
+                ]}
                 onSelectUnit={(unit) => {
                   setInspectedUnitId(unit.id);
                   if (unit.side === 'enemy') {
@@ -3567,7 +3933,7 @@ export function BattleScreen() {
             session={autoRepeatSession}
             deployedGearId={battle.deployedGearId}
             autoRepeatDefeatStreakLimit={autoRepeatDefeatStreakLimit}
-            autoRepeatLimit={autoRepeatLimit}
+            autoRepeatLimit={effectiveAutoRepeatLimit}
             sectorId={battle.sectorId}
             lang={lang}
             t={t}
@@ -3589,6 +3955,7 @@ export function BattleScreen() {
           lang={lang}
           t={t}
           onConfirm={confirmPrestage}
+          onCancel={cancelPrestage}
         />
       )}
 
@@ -3613,6 +3980,7 @@ export function BattleScreen() {
             <VoucherRedeemDialog
               summary={battle.summary}
               ownedVouchers={pilot.vouchers}
+              currentCredits={pilot.credits}
               adminConfig={adminConfig}
               lang={lang}
               t={t}

@@ -352,6 +352,32 @@ export function getStatusStatModifier(
   return { flat, pct };
 }
 
+export function getCasterHealPowerMult(
+  caster: Pick<CombatUnit, 'derived' | 'statuses'>
+): number {
+  return (
+    1 +
+    (caster.derived?.healPowerPct ?? 0) / 100 +
+    getStatusStatModifier(caster, 'healPowerPct').pct
+  );
+}
+
+export function getCasterShieldPowerMult(
+  caster: Pick<CombatUnit, 'derived' | 'statuses'>
+): number {
+  return (
+    1 +
+    (caster.derived?.shieldPowerPct ?? 0) / 100 +
+    getStatusStatModifier(caster, 'shieldPowerPct').pct
+  );
+}
+
+export function getTargetHealReceivedMult(
+  target: Pick<CombatUnit, 'statuses'>
+): number {
+  return 1 + getStatusStatModifier(target, 'healReceivedPct').pct;
+}
+
 /**
  * Decrements non-permanent status durations (`< 90`) by 1 turn and removes expired ones.
  * When any registry-only control effect (`controlType`) expires by duration, grants
@@ -360,8 +386,10 @@ export function getStatusStatModifier(
 export function tickStatusDurations(statuses: ActiveStatusEffect[]): {
   statuses: ActiveStatusEffect[];
   expiredRegistryControls: StatusEffectEntry[];
+  expiredStatuses: ActiveStatusEffect[];
 } {
   const expiredRegistryControls: StatusEffectEntry[] = [];
+  const expiredStatuses: ActiveStatusEffect[] = [];
   const ticked: ActiveStatusEffect[] = [];
 
   for (const s of statuses) {
@@ -372,10 +400,13 @@ export function tickStatusDurations(statuses: ActiveStatusEffect[]): {
     const nextTurns = s.turnsRemaining - 1;
     if (nextTurns > 0) {
       ticked.push({ ...s, turnsRemaining: nextTurns });
-    } else if (s.type === 'registry_effect' && s.registryId) {
-      const entry = getStatusEntry(s.registryId);
-      if (entry?.controlType) {
-        expiredRegistryControls.push(entry);
+    } else {
+      expiredStatuses.push(s);
+      if (s.type === 'registry_effect' && s.registryId) {
+        const entry = getStatusEntry(s.registryId);
+        if (entry?.controlType) {
+          expiredRegistryControls.push(entry);
+        }
       }
     }
   }
@@ -390,7 +421,7 @@ export function tickStatusDurations(statuses: ActiveStatusEffect[]): {
     }
   }
 
-  return { statuses: nextStatuses, expiredRegistryControls };
+  return { statuses: nextStatuses, expiredRegistryControls, expiredStatuses };
 }
 
 export interface ShieldHullApplyResult {
@@ -529,10 +560,11 @@ export function processRegistryTickEffects(
           });
         }
       } else {
+        const healRecvMult = getTargetHealReceivedMult(actor);
         const rawAmt =
           entry.mode === 'percent'
-            ? Math.max(1, Math.round(actor.derived.maxHp * totalVal))
-            : Math.max(1, Math.round(totalVal));
+            ? Math.max(1, Math.round(actor.derived.maxHp * totalVal * healRecvMult))
+            : Math.max(1, Math.round(totalVal * healRecvMult));
         const gain = Math.min(Math.max(0, actor.derived.maxHp - actor.hp), rawAmt);
         if (gain > 0) {
           actor = { ...actor, hp: actor.hp + gain };

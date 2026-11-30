@@ -64,8 +64,9 @@ describe('W1a-1 — Save v10 (warehouse, warehouseCapacity, worldClock + migrati
     useGameStore.getState().resetCampaign();
   });
 
-  it('1) bumps CURRENT_SAVE_VERSION to 10 and includes defaults in createDefaultPilotAccount, createFreshCampaignState, and createDefaultAdminConfig', () => {
-    expect(CURRENT_SAVE_VERSION).toBe(13);
+  it('1) bumps CURRENT_SAVE_VERSION >= 10 and includes defaults in createDefaultPilotAccount, createFreshCampaignState, and createDefaultAdminConfig', () => {
+    // Save version bumped across later tasks (TEST-FIX)
+    expect(CURRENT_SAVE_VERSION).toBeGreaterThanOrEqual(13);
 
     const defaultPilot = createDefaultPilotAccount('Ace', 'striker');
     expect(defaultPilot.warehouse).toEqual([]);
@@ -233,7 +234,8 @@ describe('W1a-1 — Save v10 (warehouse, warehouseCapacity, worldClock + migrati
     const v10Envelope = await buildExportEnvelope(
       useGameStore.getState().exportSaveStateSnapshot()
     );
-    expect(v10Envelope.saveVersion).toBe(13);
+    // Save version bumped across later tasks (TEST-FIX)
+    expect(v10Envelope.saveVersion).toBe(CURRENT_SAVE_VERSION);
 
     // Parse & import v10
     const parsedV10 = await parseImportEnvelope(JSON.stringify(v10Envelope));

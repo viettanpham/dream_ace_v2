@@ -186,23 +186,23 @@ describe('SV1b-2 / SV1b-2-fix — Cloud Save Security, Unlock, Overwrite, Backof
     });
 
     act(() => {
-      container
+      document.body
         .querySelector<HTMLButtonElement>('[data-testid="cloud-create-btn"]')!
         .click();
     });
 
-    const createRememberBox = container.querySelector<HTMLInputElement>(
+    const createRememberBox = document.body.querySelector<HTMLInputElement>(
       '[data-testid="cloud-create-remember"]'
     )!;
     expect(createRememberBox.checked).toBe(false);
 
-    const pin1 = container.querySelector<HTMLInputElement>(
+    const pin1 = document.body.querySelector<HTMLInputElement>(
       '[data-testid="cloud-create-pin"]'
     )!;
-    const pin2 = container.querySelector<HTMLInputElement>(
+    const pin2 = document.body.querySelector<HTMLInputElement>(
       '[data-testid="cloud-create-pin-confirm"]'
     )!;
-    const submitBtn = container.querySelector<HTMLButtonElement>(
+    const submitBtn = document.body.querySelector<HTMLButtonElement>(
       '[data-testid="cloud-create-submit-btn"]'
     )!;
 
@@ -215,7 +215,7 @@ describe('SV1b-2 / SV1b-2-fix — Cloud Save Security, Unlock, Overwrite, Backof
       submitBtn.click();
     });
     expect(
-      container.querySelector('[data-testid="cloud-create-error"]')
+      document.body.querySelector('[data-testid="cloud-create-error"]')
     ).not.toBeNull();
 
     // Matching PIN creates save with Nhớ = OFF
@@ -230,21 +230,21 @@ describe('SV1b-2 / SV1b-2-fix — Cloud Save Security, Unlock, Overwrite, Backof
 
     await vi.waitFor(() => {
       expect(
-        container.querySelector('[data-testid="cloud-created-save-id"]')
+        document.body.querySelector('[data-testid="cloud-created-save-id"]')
       ).not.toBeNull();
     });
 
-    const createdId = container
+    const createdId = document.body
       .querySelector('[data-testid="cloud-created-save-id"]')!
       .textContent!.trim();
     expect(createdId).toMatch(/^[0-9A-HJKMNP-TV-Z]{5}-[0-9A-HJKMNP-TV-Z]{5}$/);
     expect(
-      container.querySelector('[data-testid="cloud-lost-pin-warning"]')
+      document.body.querySelector('[data-testid="cloud-lost-pin-warning"]')
         ?.textContent
     ).toContain('Mất PIN = mất save');
 
     act(() => {
-      container
+      document.body
         .querySelector<HTMLButtonElement>(
           '[data-testid="cloud-created-done-btn"]'
         )!
@@ -266,7 +266,7 @@ describe('SV1b-2 / SV1b-2-fix — Cloud Save Security, Unlock, Overwrite, Backof
     assertPinNeverInStorage(secretPin, keyStorage);
 
     // 2. Toggle "Nhớ trên máy này" ON -> IndexedDB receives { saveId, key (non-extractable), verifier, salt }, NEVER PIN
-    const rememberBox = container.querySelector<HTMLInputElement>(
+    const rememberBox = document.body.querySelector<HTMLInputElement>(
       '[data-testid="cloud-remember-checkbox"]'
     )!;
     expect(rememberBox.checked).toBe(false);
@@ -436,18 +436,18 @@ describe('SV1b-2 / SV1b-2-fix — Cloud Save Security, Unlock, Overwrite, Backof
 
     // Remember checkbox defaults to OFF
     expect(
-      container.querySelector<HTMLInputElement>(
+      document.body.querySelector<HTMLInputElement>(
         '[data-testid="cloud-open-remember"]'
       )?.checked
     ).toBe(false);
 
-    const idInput = container.querySelector<HTMLInputElement>(
+    const idInput = document.body.querySelector<HTMLInputElement>(
       '[data-testid="cloud-open-save-id"]'
     )!;
-    const pinInput = container.querySelector<HTMLInputElement>(
+    const pinInput = document.body.querySelector<HTMLInputElement>(
       '[data-testid="cloud-open-pin"]'
     )!;
-    const submitBtn = container.querySelector<HTMLButtonElement>(
+    const submitBtn = document.body.querySelector<HTMLButtonElement>(
       '[data-testid="cloud-open-submit-btn"]'
     )!;
 
@@ -462,7 +462,7 @@ describe('SV1b-2 / SV1b-2-fix — Cloud Save Security, Unlock, Overwrite, Backof
 
     await vi.waitFor(() => {
       expect(
-        container.querySelector('[data-testid="cloud-open-error"]')?.textContent
+        document.body.querySelector('[data-testid="cloud-open-error"]')?.textContent
       ).toContain('Sai PIN');
     });
     expect(useGameStore.getState().pilot.name).not.toBe('RemoteAce');

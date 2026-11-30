@@ -1,0 +1,11 @@
+TASK F2b-2g — FX and floating labels by battle size. Model: Hydrogen. If this prompt looks cut off, STOP and tell me the last words you can see.
+STEP A (resume): save this prompt verbatim to docs/tasks/F2b-2g.md, checklist docs/tasks/F2b-2g.progress.md, tick items, final report docs/tasks/F2b-2g.report.md and print it. On retry continue from the first unticked item.
+TOKEN SAVING: read docs/CODEMAP.md first; grep by symbol; open only the ranges named; add one CODEMAP line per file opened. Do not enable Firebase. CURRENT_SAVE_VERSION unchanged. New strings in vi.ts AND en.ts.
+OPEN ONLY: src/utils/battleVfx.ts resolveEffectiveVfxConfig (this IS an FX task, allowed); src/components/BattleRadarView.tsx the floating label queue (grep floating / label queue / popup, open only that range); src/components/EffectsSettingsPanel.tsx + the settings type for an existing FX toggle (grep one existing boolean FX setting and copy its pattern end to end: type, default, sanitizer, UI row); src/utils/radarSizeLayout.ts getBattleSizeClass.
+SCOPE: effects and floating labels when the battle size class is LARGE (21-50 per side). Small and medium untouched. Card view floating popups: only if they share the same queue, otherwise untouched.
+ITEM 1 — New setting "Hiệu ứng tối giản khi trận lớn" (default ON), same place and pattern as the existing FX settings. When class = large and the setting is ON: skip decorative particles and projectiles; keep hit flash and damage numbers. Small/medium: FX config identical to today.
+ITEM 2 — Large class only: at most 4 floating labels on screen at once (a 5th drops the oldest); numbers shown compact ("-1.2k", "+850": 1000+ -> one decimal + k, below 1000 as is). Small/medium keep today's limit and format.
+HARD LIMITS: small and medium identical to before; G4b / ActionStage untouched; no layout change; no horizontal overflow; nothing at x<8.
+TESTS (max 3): (1) large + ON -> no particles/projectiles in the effective config; (2) medium -> config unchanged; (3) 6 labels queued in large -> 4 shown, "-1200" shows "-1.2k".
+CHECKS: only related test files with --reporter=dot + tsc --noEmit; print at most 15 lines; no full vitest, no build.
+REPORT (max 12 lines): items done + files changed; one test line; NOT checked in a real browser.

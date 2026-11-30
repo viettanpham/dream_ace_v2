@@ -329,19 +329,20 @@ describe('TASK STATUS-1 — RadarStatusBoard full card-mode chips', () => {
       chip0.click();
     });
 
+    // (TEST-FIX / STATUS-POP1): status popover & bottom sheet portal to document.body
     expect(onSelectUnit).not.toHaveBeenCalled();
     expect(
-      container!.querySelector('[data-testid="status-area-popover"]')
+      document.body.querySelector('[data-testid="status-area-popover"]')
     ).not.toBeNull();
 
-    const closeBtn = container!.querySelector(
+    const closeBtn = document.body.querySelector(
       '[data-testid="status-area-popover-close"]'
     ) as HTMLButtonElement;
     act(() => {
       closeBtn.click();
     });
     expect(
-      container!.querySelector('[data-testid="status-area-popover"]')
+      document.body.querySelector('[data-testid="status-area-popover"]')
     ).toBeNull();
 
     const nameBtn = container!.querySelector(
@@ -373,7 +374,7 @@ describe('TASK STATUS-1 — RadarStatusBoard full card-mode chips', () => {
       phoneChip.click();
     });
     expect(
-      container!.querySelector('[data-testid="status-area-sheet-body"]')
+      document.body.querySelector('[data-testid="status-area-sheet-body"]')
     ).not.toBeNull();
   });
 });

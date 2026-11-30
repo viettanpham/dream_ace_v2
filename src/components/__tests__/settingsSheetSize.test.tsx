@@ -54,7 +54,7 @@ describe('TASK SET-1 — BottomSheet size="large" and TopHud Settings sheet', ()
       );
     });
 
-    const dialog = container!.querySelector('[data-testid="sheet-default"]') as HTMLElement;
+    const dialog = document.body.querySelector('[data-testid="sheet-default"]') as HTMLElement;
     const panel = dialog.firstElementChild as HTMLElement;
     expect(panel.className).toContain('md:max-w-lg');
     expect(panel.className).toContain('max-h-[86dvh]');
@@ -76,7 +76,7 @@ describe('TASK SET-1 — BottomSheet size="large" and TopHud Settings sheet', ()
       );
     });
 
-    const dialog = container!.querySelector('[data-testid="sheet-large"]') as HTMLElement;
+    const dialog = document.body.querySelector('[data-testid="sheet-large"]') as HTMLElement;
     const panel = dialog.firstElementChild as HTMLElement;
     expect(panel.className).toContain('md:w-[90vw]');
     expect(panel.className).toContain('md:max-w-none');
@@ -100,7 +100,7 @@ describe('TASK SET-1 — BottomSheet size="large" and TopHud Settings sheet', ()
       settingsBtn.click();
     });
 
-    const dialog = container!.querySelector('[role="dialog"]') as HTMLElement;
+    const dialog = document.body.querySelector('[role="dialog"]') as HTMLElement;
     expect(dialog).not.toBeNull();
     const panel = dialog.firstElementChild as HTMLElement;
     expect(panel.className).toContain('md:w-[90vw]');

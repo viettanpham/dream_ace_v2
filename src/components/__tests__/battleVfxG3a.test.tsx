@@ -706,7 +706,7 @@ describe('G3a Component Tests: Manual-only aim line, HTML-only VFX overlay, redu
       moreBtn.click();
     });
 
-    const offBtn = container!.querySelector(
+    const offBtn = document.body.querySelector(
       '[data-testid="battle-effects-off"]'
     ) as HTMLButtonElement;
     expect(offBtn).not.toBeNull();

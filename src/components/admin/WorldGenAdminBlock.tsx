@@ -38,6 +38,8 @@ export function WorldGenAdminBlock({ onFlash }: WorldGenAdminBlockProps) {
   );
   const [seedInput, setSeedInput] = useState('KESTREL');
   const [nameSetId, setNameSetId] = useState(DEFAULT_MAP_NAME_SET_ID);
+  const [alliedCapitalInput, setAlliedCapitalInput] = useState('');
+  const [enemyCapitalInput, setEnemyCapitalInput] = useState('');
   const [resetProgress, setResetProgress] = useState(false);
   const [pending, setPending] = useState<PendingWorldConfirm | null>(null);
   const [resetConfirmText, setResetConfirmText] = useState('');
@@ -59,9 +61,24 @@ export function WorldGenAdminBlock({ onFlash }: WorldGenAdminBlockProps) {
         seed: effectiveSeed,
         lang,
         nameSetId,
+        alliedCapitalName: alliedCapitalInput,
+        enemyCapitalName: enemyCapitalInput,
       }),
-    [effectiveCount, effectiveSeed, lang, nameSetId]
+    [
+      effectiveCount,
+      effectiveSeed,
+      lang,
+      nameSetId,
+      alliedCapitalInput,
+      enemyCapitalInput,
+    ]
   );
+
+  const previewAlliedCapName = previewPack.nodes[0]?.name ?? '';
+  const previewEnemyCapName =
+    previewPack.nodes.find(
+      (n) => n.id !== previewPack.nodes[0]?.id && n.baseType === 'capital'
+    )?.name ?? '';
 
   const initialContestedCount = useMemo(() => {
     const startId = previewPack.defaultSelectedNodeId;
@@ -86,6 +103,8 @@ export function WorldGenAdminBlock({ onFlash }: WorldGenAdminBlockProps) {
       seed: effectiveSeed,
       lang,
       nameSetId,
+      alliedCapitalName: alliedCapitalInput,
+      enemyCapitalName: enemyCapitalInput,
     });
     setPending({
       pack,
@@ -218,6 +237,52 @@ export function WorldGenAdminBlock({ onFlash }: WorldGenAdminBlockProps) {
               </option>
             ))}
           </select>
+        </label>
+
+        {/* Allied capital name */}
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-xs font-semibold text-slate-200 block">
+            {t('admin.worldGen.alliedCapital.title')}
+          </span>
+          <span className="text-[11px] text-slate-400 leading-snug block">
+            {t('admin.worldGen.capitalName.desc')}
+          </span>
+          <input
+            type="text"
+            data-testid="world-gen-allied-capital-input"
+            value={alliedCapitalInput}
+            onChange={(e) => setAlliedCapitalInput(e.target.value)}
+            className="w-full h-9 px-2 mt-1 rounded border border-slate-700 bg-slate-900 text-xs text-slate-100"
+          />
+          <span
+            data-testid="world-gen-allied-capital-example"
+            className="text-[11px] text-sky-300 leading-snug block pt-0.5 break-words"
+          >
+            {t('admin.worldGen.capitalName.ex', { name: previewAlliedCapName })}
+          </span>
+        </label>
+
+        {/* Enemy capital name */}
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-xs font-semibold text-slate-200 block">
+            {t('admin.worldGen.enemyCapital.title')}
+          </span>
+          <span className="text-[11px] text-slate-400 leading-snug block">
+            {t('admin.worldGen.capitalName.desc')}
+          </span>
+          <input
+            type="text"
+            data-testid="world-gen-enemy-capital-input"
+            value={enemyCapitalInput}
+            onChange={(e) => setEnemyCapitalInput(e.target.value)}
+            className="w-full h-9 px-2 mt-1 rounded border border-slate-700 bg-slate-900 text-xs text-slate-100"
+          />
+          <span
+            data-testid="world-gen-enemy-capital-example"
+            className="text-[11px] text-sky-300 leading-snug block pt-0.5 break-words"
+          >
+            {t('admin.worldGen.capitalName.ex', { name: previewEnemyCapName })}
+          </span>
         </label>
       </div>
 

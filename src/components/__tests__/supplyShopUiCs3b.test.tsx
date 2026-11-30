@@ -216,7 +216,7 @@ describe('TASK CS3b — Shop tab "Vật tư" + Admin CP block "Cửa hàng vật
     });
     act(() => {
       (
-        container!.querySelector(
+        document.body.querySelector(
           '[data-testid="supply-confirm-ok"]'
         ) as HTMLButtonElement
       ).click();
@@ -242,7 +242,7 @@ describe('TASK CS3b — Shop tab "Vật tư" + Admin CP block "Cửa hàng vật
     });
     act(() => {
       (
-        container!.querySelector(
+        document.body.querySelector(
           '[data-testid="supply-confirm-ok"]'
         ) as HTMLButtonElement
       ).click();

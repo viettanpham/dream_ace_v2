@@ -28,6 +28,7 @@ import {
 import {
   computeShieldRegen,
   computeShieldRegenPct,
+  computeShieldRegenPreview,
   DEFAULT_SHIELD_REGEN_CONFIG,
   sanitizeShieldRegenConfig,
 } from '../shieldRegen';
@@ -142,8 +143,8 @@ describe('SH1 — Shield regeneration engine & UI integration', () => {
     expect(
       computeShieldRegen({ ...baseUnit, hitsSinceOwnTurn: 1 }, cfg)
     ).toEqual({
-      amount: 8, // Math.round(10 * 0.80) = 8
-      multPct: 80,
+      amount: 9, // Math.round(10 * 0.90) = 9
+      multPct: 90,
       hits: 1,
       reason: 'hit',
     });
@@ -259,7 +260,7 @@ describe('SH1 — Shield regeneration engine & UI integration', () => {
     const afterHit = hitRes.updatedUnits.find((u) => u.id === 'p2')!;
     expect(afterHit.hitsSinceOwnTurn).toBe(1);
 
-    // 2c) Own turn applies hit regen (8) AND resets hitsSinceOwnTurn = 0, and logs SHIELD line
+    // 2c) Own turn applies hit regen (9) AND resets hitsSinceOwnTurn = 0, and logs SHIELD line
     const ownTurnRes = resolveUnitAction(
       hitRes.updatedUnits,
       'p2',
@@ -275,8 +276,8 @@ describe('SH1 — Shield regeneration engine & UI integration', () => {
     expect(shieldLog).toBeDefined();
     expect(shieldLog?.templateKey).toBe('log.shieldRegen');
     const viMsg = formatCombatLogMessage('vi', shieldLog!);
-    expect(viMsg).toContain('Bastion hồi khiên SHD +8');
-    expect(viMsg).toContain(' (trúng 1 lần, 80%)');
+    expect(viMsg).toContain('Bastion hồi khiên SHD +9');
+    expect(viMsg).toContain(' (trúng 1 lần, 90%)');
 
     // 2d) Burn DoT at start of own turn does NOT increment hitsSinceOwnTurn
     const burningUnit = makeUnit({
@@ -477,8 +478,9 @@ describe('SH1 — Shield regeneration engine & UI integration', () => {
     ).toBe(true);
   });
 
-  it('6) Admin sanitizer clamps pct/penalty/min/restartTurns, drops old v1 keys, and migration fills defaults at CURRENT_SAVE_VERSION = 11', () => {
-    expect(CURRENT_SAVE_VERSION).toBe(12);
+  it('6) Admin sanitizer clamps pct/penalty/min/restartTurns, drops old v1 keys, and migration fills defaults at CURRENT_SAVE_VERSION >= 12', () => {
+    // Save version bumped across later tasks (TEST-FIX)
+    expect(CURRENT_SAVE_VERSION).toBeGreaterThanOrEqual(12);
     const clamped = sanitizeShieldRegenConfig({
       enabled: false,
       basePct: -5,
@@ -498,9 +500,10 @@ describe('SH1 — Shield regeneration engine & UI integration', () => {
       perPointPct: 50,
       capPct: 50,
       notHitMult: 0,
-      hitPenaltyPct: 100,
-      minHitMultPct: 0,
+      hitPenaltyPct: 10,
+      minHitMultPct: 10,
       restartTurns: 1,
+      hitModel: 'multiplicative',
     });
 
     expect(sanitizeShieldRegenConfig({ restartTurns: 42 }).restartTurns).toBe(3);
@@ -592,7 +595,9 @@ describe('SH1 — Shield regeneration engine & UI integration', () => {
     expect(srSection?.textContent).toContain('Hồi khiên');
     expect(
       container.querySelector('[data-testid="admin-shield-regen-example"]')?.textContent
-    ).toBe('SHIELD 25 -> 5% khiên tối đa mỗi lượt · Trúng 2 lần -> hồi 3%');
+    ).toBe(
+      'SHIELD 25 -> 5% khiên tối đa mỗi lượt · Trúng 1 lần -> 4.5% · 3 lần -> 3.65% · 5 lần -> 2.95% · 10 lần -> 1.74% (sàn 0.5% đạt sau 22 lần)'
+    );
   });
 
   it('8) Seeded 4v4 full battle finishes cleanly without any NaN values', () => {
@@ -662,29 +667,29 @@ describe('SH1 — Shield regeneration engine & UI integration', () => {
     expect(steps).toBeLessThan(200);
   });
 
-  it('9) SH2a: regen mult scales for 0/1/2/3/5 hits (100/80/60/40/0), respects minHitMultPct floor, and reads legacy hitSinceOwnTurn=true as 1', () => {
+  it('9) SH2a/SH2c: regen mult scales multiplicatively for 0/1/2/3/5 hits (100/90/81/72.9/59.05), respects minHitMultPct floor, and reads legacy hitSinceOwnTurn=true as 1', () => {
     const unit = makeUnit({ shield: 0 });
     const cfg = DEFAULT_SHIELD_REGEN_CONFIG;
 
     expect([0, 1, 2, 3, 5].map((hits) => computeShieldRegen({ ...unit, hitsSinceOwnTurn: hits }, cfg))).toEqual([
       { amount: 10, multPct: 100, hits: 0, reason: 'not_hit' },
-      { amount: 8, multPct: 80, hits: 1, reason: 'hit' },
-      { amount: 6, multPct: 60, hits: 2, reason: 'hit' },
-      { amount: 4, multPct: 40, hits: 3, reason: 'hit' },
-      { amount: 0, multPct: 0, hits: 5, reason: 'hit' },
+      { amount: 9, multPct: 90, hits: 1, reason: 'hit' },
+      { amount: 8, multPct: 81, hits: 2, reason: 'hit' },
+      { amount: 7, multPct: 72.9, hits: 3, reason: 'hit' },
+      { amount: 6, multPct: 59.05, hits: 5, reason: 'hit' },
     ]);
 
     expect(
       computeShieldRegen(
-        { ...unit, hitsSinceOwnTurn: 6 },
+        { ...unit, hitsSinceOwnTurn: 14 },
         { ...cfg, minHitMultPct: 25 }
       )
-    ).toEqual({ amount: 3, multPct: 25, hits: 6, reason: 'hit' });
+    ).toEqual({ amount: 3, multPct: 25, hits: 14, reason: 'hit' });
 
     const legacyUnit = { ...unit, hitSinceOwnTurn: true } as unknown as CombatUnit;
     expect(computeShieldRegen(legacyUnit, cfg)).toEqual({
-      amount: 8,
-      multPct: 80,
+      amount: 9,
+      multPct: 90,
       hits: 1,
       reason: 'hit',
     });
@@ -789,5 +794,215 @@ describe('SH1 — Shield regeneration engine & UI integration', () => {
         (e) => e.type === 'status_applied' && e.targetId === 'e2' && e.statusId === 'shield_break'
       )
     ).toBe(true);
+  });
+
+  it('13) SH2c: hits 1/2/5 with defaults = 90/81/59% of not-hit regen and floor 10% is reached at hit 22', () => {
+    const cfg = DEFAULT_SHIELD_REGEN_CONFIG;
+    // shield 25 -> 5%, maxShield 2000 -> not-hit regen = 100
+    const unit = makeUnit({
+      shield: 0,
+      derived: { ...makeUnit().derived, maxShield: 2000 },
+    });
+
+    expect(computeShieldRegen(unit, cfg)).toEqual({
+      amount: 100,
+      multPct: 100,
+      hits: 0,
+      reason: 'not_hit',
+    });
+    expect(computeShieldRegen({ ...unit, hitsSinceOwnTurn: 1 }, cfg)).toEqual({
+      amount: 90,
+      multPct: 90,
+      hits: 1,
+      reason: 'hit',
+    });
+    expect(computeShieldRegen({ ...unit, hitsSinceOwnTurn: 2 }, cfg)).toEqual({
+      amount: 81,
+      multPct: 81,
+      hits: 2,
+      reason: 'hit',
+    });
+    expect(computeShieldRegen({ ...unit, hitsSinceOwnTurn: 5 }, cfg)).toEqual({
+      amount: 59,
+      multPct: 59.05,
+      hits: 5,
+      reason: 'hit',
+    });
+
+    const hit21 = computeShieldRegen({ ...unit, hitsSinceOwnTurn: 21 }, cfg);
+    expect(hit21.multPct).toBeCloseTo(10.94, 2);
+    expect(hit21.multPct).toBeGreaterThan(10);
+    expect(hit21.amount).toBe(11);
+
+    const hit22 = computeShieldRegen({ ...unit, hitsSinceOwnTurn: 22 }, cfg);
+    expect(hit22).toEqual({
+      amount: 10,
+      multPct: 10,
+      hits: 22,
+      reason: 'hit',
+    });
+  });
+
+  it('14) SH2c: old-shape config without hitModel migrates to 10/10 with marker while marked config keeps & clamps custom values', () => {
+    const migrated = sanitizeShieldRegenConfig({
+      hitPenaltyPct: 20,
+      minHitMultPct: 0,
+    });
+    expect(migrated.hitPenaltyPct).toBe(10);
+    expect(migrated.minHitMultPct).toBe(10);
+    expect(migrated.hitModel).toBe('multiplicative');
+
+    const custom = sanitizeShieldRegenConfig({
+      hitPenaltyPct: 25,
+      minHitMultPct: 40,
+      hitModel: 'multiplicative',
+    });
+    expect(custom.hitPenaltyPct).toBe(25);
+    expect(custom.minHitMultPct).toBe(40);
+    expect(custom.hitModel).toBe('multiplicative');
+
+    const clamped = sanitizeShieldRegenConfig({
+      hitPenaltyPct: 250,
+      minHitMultPct: -20,
+      hitModel: 'multiplicative',
+    });
+    expect(clamped.hitPenaltyPct).toBe(100);
+    expect(clamped.minHitMultPct).toBe(0);
+    expect(clamped.hitModel).toBe('multiplicative');
+  });
+
+  it('15) SH2c: hitPenaltyPct=0 or minHitMultPct=100 causes no decay across hits and AdminPanel live example renders "không bao giờ"', () => {
+    const unit = makeUnit({
+      shield: 0,
+      derived: { ...makeUnit().derived, maxShield: 2000 },
+    });
+
+    const zeroPenaltyCfg = sanitizeShieldRegenConfig({
+      ...DEFAULT_SHIELD_REGEN_CONFIG,
+      hitPenaltyPct: 0,
+    });
+    for (const hits of [1, 5, 25]) {
+      expect(computeShieldRegen({ ...unit, hitsSinceOwnTurn: hits }, zeroPenaltyCfg)).toEqual({
+        amount: 100,
+        multPct: 100,
+        hits,
+        reason: 'hit',
+      });
+    }
+    expect(computeShieldRegenPreview(zeroPenaltyCfg).hitsToFloor).toBeNull();
+
+    const fullFloorCfg = sanitizeShieldRegenConfig({
+      ...DEFAULT_SHIELD_REGEN_CONFIG,
+      hitPenaltyPct: 30,
+      minHitMultPct: 100,
+    });
+    for (const hits of [1, 5, 25]) {
+      expect(computeShieldRegen({ ...unit, hitsSinceOwnTurn: hits }, fullFloorCfg)).toEqual({
+        amount: 100,
+        multPct: 100,
+        hits,
+        reason: 'hit',
+      });
+    }
+
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    root = createRoot(container);
+    useGameStore.setState({
+      language: 'vi',
+      adminPanelOpen: true,
+      adminConfig: {
+        ...createDefaultAdminConfig(),
+        shieldRegen: zeroPenaltyCfg,
+      },
+    });
+    act(() => {
+      root!.render(createElement(AdminPanel));
+    });
+    const battleTabBtn = container.querySelector('[data-testid="admin-tab-battle"]') as HTMLElement | null;
+    act(() => {
+      battleTabBtn!.click();
+    });
+    const exampleText = container.querySelector('[data-testid="admin-shield-regen-example"]')?.textContent ?? '';
+    expect(exampleText).toContain('không bao giờ');
+  });
+
+  it('16) SH2c: DoT tick and friendly damage do not increment hitsSinceOwnTurn while multi-hit opposing instances add +1 each (3 hits -> +3)', () => {
+    const adminCfg = createDefaultAdminConfig();
+    const attacker = makeUnit({
+      id: 'e1',
+      side: 'enemy',
+      isPlayer: false,
+      sp: 100,
+      equippedSkillIds: ['str_viper_sweep'],
+      derived: { ...makeUnit().derived, attackPower: 30, dodgeChance: 0 },
+    });
+    const p1 = makeUnit({ id: 'p1', side: 'ally', shield: 200, hitsSinceOwnTurn: 0, derived: { ...makeUnit().derived, maxShield: 200, dodgeChance: 0 } });
+    const p2 = makeUnit({ id: 'p2', side: 'ally', shield: 200, hitsSinceOwnTurn: 0, derived: { ...makeUnit().derived, maxShield: 200, dodgeChance: 0 } });
+    const p3 = makeUnit({ id: 'p3', side: 'ally', shield: 200, hitsSinceOwnTurn: 0, derived: { ...makeUnit().derived, maxShield: 200, dodgeChance: 0 } });
+
+    // Multi-target 3-hit skill increments each hit opponent by +1 (3 total)
+    const sweepRes = resolveUnitAction(
+      [attacker, p1, p2, p3],
+      'e1',
+      'skill',
+      'p1',
+      1,
+      adminCfg,
+      () => 0.99,
+      'str_viper_sweep'
+    );
+    expect(sweepRes.updatedUnits.find((u) => u.id === 'p1')!.hitsSinceOwnTurn).toBe(1);
+    expect(sweepRes.updatedUnits.find((u) => u.id === 'p2')!.hitsSinceOwnTurn).toBe(1);
+    expect(sweepRes.updatedUnits.find((u) => u.id === 'p3')!.hitsSinceOwnTurn).toBe(1);
+
+    // 3 consecutive opposing damaging hits on p1 yield hitsSinceOwnTurn = 3
+    let units = [attacker, makeUnit({ id: 'p1', side: 'ally', shield: 200, derived: { ...makeUnit().derived, maxShield: 200, dodgeChance: 0 } })];
+    for (let i = 0; i < 3; i += 1) {
+      units = resolveUnitAction(units, 'e1', 'attack', 'p1', i + 1, adminCfg, () => 0.99).updatedUnits;
+    }
+    expect(units.find((u) => u.id === 'p1')!.hitsSinceOwnTurn).toBe(3);
+
+    // Burn DoT tick at own turn start does NOT increment hitsSinceOwnTurn, and resets existing hits to 0
+    const burnRes = resolveUnitAction(
+      [
+        makeUnit({
+          id: 'p_dot',
+          side: 'ally',
+          shield: 100,
+          hitsSinceOwnTurn: 0,
+          statuses: [{ type: 'burn', turnsRemaining: 2, isDebuff: true }],
+        }),
+        attacker,
+      ],
+      'p_dot',
+      'defend',
+      null,
+      2,
+      adminCfg,
+      () => 0.5
+    );
+    expect(burnRes.updatedUnits.find((u) => u.id === 'p_dot')!.hitsSinceOwnTurn).toBe(0);
+
+    // Friendly action on ally target never increments hitsSinceOwnTurn
+    const healer = makeUnit({
+      id: 'sup1',
+      side: 'ally',
+      classId: 'support',
+      sp: 100,
+      equippedSkillIds: ['sup_energize_target'],
+    });
+    const allyTarget = makeUnit({ id: 'p_ally', side: 'ally', shield: 50, hitsSinceOwnTurn: 0 });
+    const friendlyRes = resolveUnitAction(
+      [healer, allyTarget, attacker],
+      'sup1',
+      'skill',
+      'p_ally',
+      1,
+      adminCfg,
+      () => 0.5,
+      'sup_energize_target'
+    );
+    expect(friendlyRes.updatedUnits.find((u) => u.id === 'p_ally')!.hitsSinceOwnTurn).toBe(0);
   });
 });

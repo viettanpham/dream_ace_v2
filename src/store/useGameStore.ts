@@ -13,11 +13,36 @@ import {
   sanitizePassiveScaleAfter5,
   sanitizePassiveSlotsConfig,
   sanitizeRestorePctCap,
+  sanitizeSkillCardPriceMult,
   sanitizeSkillMaxLevel,
+  sanitizeSkillWpCostFactor,
   sanitizeSpEconomyConfig,
   sanitizeStealthConfig,
   setRuntimeMaxLevel,
 } from '../data/balance';
+import {
+  getBuffCardId,
+  getBuffCardPercent,
+  parseBuffCardId,
+  sanitizeBuffCardsConfig,
+  sanitizePilotActiveBuffs,
+  sanitizePilotBuffCards,
+} from '../data/buffCards';
+import {
+  decrementActiveBuffsAfterBattle,
+  grantBuffCardToPilot,
+  sanitizeNpcBuffCardsConfig,
+  useBuffCard as useBuffCardEngine,
+  type UseBuffCardResult,
+} from '../engine/buffCards';
+import {
+  applyEventModifiersToBattleRewards,
+  decrementCombatEventsAfterBattle,
+  sanitizeEventCaps,
+  sanitizeEventTimezone,
+  sanitizeGameEvents,
+  skipEventForPilot,
+} from '../engine/events';
 import { BATTLE_KIND_RULES } from '../data/battleKinds';
 import { sanitizeAutoEquipConfig } from '../data/autoEquipConfig';
 import { EMPTY_STAT_BLOCK, MECH_CLASS_LIST } from '../data/classes';
@@ -41,7 +66,12 @@ import {
   getVoucherPriceWp,
   sanitizeVoucherShopStockWp,
 } from '../data/vouchers';
-import { getSkillById, OPENING_CARDS_LIST, sanitizeSkillMods } from '../data/skills';
+import {
+  getOpeningCardsList,
+  getSkillById,
+  sanitizeSkillMods,
+  sanitizeSkillTiersConfig,
+} from '../data/skills';
 import {
   calculateBattleRewards,
   chooseAiDecision,
@@ -69,6 +99,13 @@ import {
   computeRetreatPenalty,
   getBattleSummaryCharges,
 } from '../engine/battlePenalty';
+import {
+  sanitizeBattleSizeOverride,
+  sanitizeMaxUnitsPerSide,
+  sanitizeReinforcementsConfig,
+  sanitizeRewardSoftCapUnits,
+  sanitizeSectorSizeRanges,
+} from '../engine/battleSize';
 import {
   evaluateTurnPhaseAfterAction,
   sanitizeTurnPhaseConfig,
@@ -118,16 +155,27 @@ import {
   applyBaseEngineerBoost,
   applyBattleBaseConsequences,
   type BaseActionResult,
+  getBaseState,
   hirePilotForNextBattle,
   type MonthAdvanceSummary,
+  type RaidStrikeResult,
   startBaseRepair,
 } from '../engine/mapWorld';
+import {
+  applyBaseRepair,
+  type BaseRepairFailureReason,
+  resetAllBaseSiegePools,
+  sanitizeBaseSiegeConfig,
+} from '../engine/baseSiege';
 import {
   createDefaultAdminConfig,
   createFreshCampaignState,
   CURRENT_SAVE_VERSION,
   getBoxCapacity,
   migrateSaveData,
+  sanitizeCardFramesPerRowDesktop,
+  sanitizeCardFramesPerRowPhone,
+  sanitizeLogExpandedRecentRounds,
   type PersistedCampaignState,
 } from '../engine/migration';
 import {
@@ -147,6 +195,13 @@ import {
 } from '../engine/pirates';
 import { sanitizeEnemyLevelConfig } from '../engine/enemyLevel';
 import { sanitizeModuleDropConfig } from '../engine/moduleDrop';
+import { applyExpCardBatchToGear } from '../engine/cardTiers';
+import {
+  getMedalWpValue,
+  grantMedalsToMap,
+  parseMedalId,
+  sanitizePilotMedals,
+} from '../engine/medals';
 import {
   addSupplyToConsumables,
   applyBattleSupplyUse,
@@ -172,6 +227,12 @@ import {
   sanitizeAutoSuppliesConfig,
 } from '../engine/supplyAi';
 import {
+  applyActionVoiceHooks,
+  emitOutcomeVoice,
+  emitVoice,
+  sanitizeVoiceConfig,
+} from '../engine/voice';
+import {
   addSupplyCrateToConsumables,
   addSupplyWithOverflow,
   applySupplyRewardGrant,
@@ -180,7 +241,25 @@ import {
   rollSupplyReward,
   sanitizeSupplyRewardsConfig,
 } from '../engine/supplyRewards';
-import { computeSupplyPrice } from '../engine/itemPrice';
+import {
+  computeSupplyPrice,
+  sanitizePriceOverrides,
+} from '../engine/itemPrice';
+import {
+  getChestKindFromConsumable,
+  getSkillCardChestCandidates,
+  getSkillCardChestOwnedCount,
+  getSkillCardChestPriceWp,
+  grantSkillCardChest,
+  resolveCardShopConfig,
+  rollCardChestStock,
+  rollCardShopStock,
+  rollCardShopStocks,
+  rollSkillCardFromChest,
+  sanitizeCardChestStock,
+  sanitizeCardShopConfig,
+  sanitizeCardShopStock,
+} from '../engine/cardShop';
 import {
   clearModule as clearModuleEngine,
   setModule as setModuleEngine,
@@ -197,10 +276,17 @@ import {
   generateSupplyShopStock,
   generateSupplyShopStockWp,
   generateWpMarketOffers,
+  rollBlackMarketMedalOffer,
+  rollCrateShopStockCredit,
+  rollCrateShopStockWp,
   rollVoucherShopStockWp,
+  getCrateCreditPrice,
   getMaxGearLevel,
   getSupplyWpPrice,
   hasOperationalShipyard,
+  sanitizeBlackMarketMedalOffer,
+  sanitizeCrateShopConfig,
+  sanitizeCrateShopStock,
   sanitizeSupplyShopConfig,
   sanitizeSupplyShopExtraConfig,
   sanitizeSupplyShopMaxRefreshes,
@@ -236,6 +322,13 @@ import {
   grantStarterSetToGear,
 } from '../engine/starter';
 import {
+  getCardDef,
+  grantStarterEventPack,
+  sanitizeOwnedCards,
+  sanitizeStarterEventConfig,
+  sanitizeStarterEventGranted,
+} from '../engine/starterEvent';
+import {
   allocateGearStats,
   applyExpToGear,
   estimateBattlesToNextLevel,
@@ -268,12 +361,14 @@ import type {
   BaseFaction,
   BaseTab,
   BattleEvent,
+  BlackMarketMedalOffer,
   BattleKind,
   BattleRoundSnapshot,
   BattleSpeed,
   BattleState,
   BattleSummary,
   BattleViewMode,
+  CardShopChestKind,
   CombatFxEvent,
   CombatFxTone,
   CombatLogEntry,
@@ -281,6 +376,7 @@ import type {
   ExtenderEquipFailureReason,
   CombatUnit,
   ConsumableItem,
+  CrateShopListing,
   EnchantAttemptResult,
   EquipmentSlot,
   EquipValidationResult,
@@ -423,6 +519,11 @@ function buildSaveSnapshotFromState(state: GameStoreState): SaveSnapshotPayload 
     supplyShopStock: state.supplyShopStock,
     supplyShopStockWp: state.supplyShopStockWp,
     voucherShopStockWp: state.voucherShopStockWp,
+    cardShopStockWp: state.cardShopStockWp,
+    cardChestStockWp: state.cardChestStockWp,
+    crateShopStockWp: state.crateShopStockWp,
+    crateShopStockCredit: state.crateShopStockCredit,
+    blackMarketOffer: state.blackMarketOffer,
     supplyShopRefresh: state.supplyShopRefresh,
     wpMarketOffers: state.wpMarketOffers,
     battlesUntilRestock: state.battlesUntilRestock,
@@ -449,6 +550,11 @@ interface GameStoreState {
   supplyShopStock: SupplyShopListing[];
   supplyShopStockWp: SupplyShopWpListing[];
   voucherShopStockWp: VoucherShopListing[];
+  cardShopStockWp: string[];
+  cardChestStockWp: CardShopChestKind[];
+  crateShopStockWp: CrateShopListing[];
+  crateShopStockCredit: CrateShopListing[];
+  blackMarketOffer: BlackMarketMedalOffer | null;
   supplyShopRefresh: SupplyShopRefreshState;
   wpMarketOffers: WpMarketOffer[];
   battlesUntilRestock: number;
@@ -486,6 +592,7 @@ interface GameStoreState {
   quickSellUndo: QuickSellUndoState | null;
   autoEquipUndo: AutoEquipUndoSnapshot | null;
   hasImportBackup: boolean;
+  lastRaidNotice: RaidStrikeResult[] | null;
 
   // Language
   setLanguage: (lang: Language) => void;
@@ -507,7 +614,20 @@ interface GameStoreState {
   resetStatAllocations: () => void;
   selectSector: (sectorId: string) => void;
   repairBase: (sectorId: string) => BaseActionResult;
+  repairBaseHp: (sectorId: string) => {
+    ok: boolean;
+    reason?: BaseRepairFailureReason;
+    cost?: number;
+    healed?: number;
+  };
+  repairBaseShield: (sectorId: string) => {
+    ok: boolean;
+    reason?: BaseRepairFailureReason;
+    cost?: number;
+    healed?: number;
+  };
   advanceMonth: () => MonthAdvanceSummary;
+  clearRaidNotice: () => void;
   hireWingmanAtBase: (sectorId: string, classId?: MechClassId) => BaseActionResult;
   acceptMissionAtBase: (sectorId: string) => BaseActionResult;
   useEngineerAtBase: (sectorId: string) => BaseActionResult;
@@ -629,6 +749,32 @@ interface GameStoreState {
     id: string,
     qty: number
   ) => { ok: boolean; bought: number; reason?: string };
+  buyCrateWp: (
+    slotId: string,
+    qty: number
+  ) => {
+    ok: boolean;
+    bought: number;
+    cost: number;
+    cappedByStack?: boolean;
+    reason?: 'locked' | 'invalid_qty' | 'not_found' | 'sold_out' | 'full' | 'no_funds';
+  };
+  buySkillChestWp: (chestKind: CardShopChestKind) => {
+    ok: boolean;
+    cost: number;
+    kind?: 'skill_chest_active' | 'skill_chest_passive';
+    reason?: 'locked' | 'disabled' | 'not_found' | 'all_owned' | 'full' | 'no_funds';
+  };
+  buyCrateCredit: (
+    slotId: string,
+    qty: number
+  ) => {
+    ok: boolean;
+    bought: number;
+    cost: number;
+    cappedByStack?: boolean;
+    reason?: 'locked' | 'invalid_qty' | 'not_found' | 'sold_out' | 'full' | 'no_funds';
+  };
   redeemVouchers: (selection: {
     credit?: Record<string, number>;
     exp?: Record<string, number>;
@@ -640,6 +786,35 @@ interface GameStoreState {
     creditRefund: number;
     expRefund: number;
   };
+  redeemCard: (
+    cardId: string,
+    qty?: number
+  ) => {
+    ok: boolean;
+    reason?: 'busy' | 'not_found' | 'invalid_qty' | 'max_level';
+    kind?: 'credit' | 'exp';
+    credit?: number;
+    exp?: number;
+    appliedExp?: number;
+    wastedExp?: number;
+    cardsUsed?: number;
+    gearId?: MechClassId;
+    previousLevel?: number;
+    newLevel?: number;
+    levelsGained?: number;
+  };
+  redeemMedal: (
+    medalId: string,
+    qty?: number
+  ) => {
+    ok: boolean;
+    reason?: 'busy' | 'not_found' | 'invalid_qty';
+    medalId?: string;
+    tier?: number;
+    qtyUsed?: number;
+    wpGained?: number;
+    newWarPoints?: number;
+  };
   refreshSupplyShop: () => {
     ok: boolean;
     cost?: number;
@@ -647,15 +822,27 @@ interface GameStoreState {
     battlesLeft?: number;
   };
   refreshShopStock: () => { ok: boolean; cost: number };
+  buyBlackMarketOffer: () => {
+    ok: boolean;
+    reason?: 'not_found' | 'sold_out' | 'insufficient_credits';
+    creditCost?: number;
+    medalId?: string;
+  };
   buyWpMarketOffer: (offerId: string) => {
     ok: boolean;
     reason?: 'not_found' | 'sold_out' | 'insufficient_wp';
   };
   refreshWpMarket: () => { ok: boolean; cost: number };
+  useBuffCard: (
+    cardId: string,
+    opts?: { confirmReplace?: boolean }
+  ) => UseBuffCardResult;
   useConsumable: (consumableId: string) => {
     ok: boolean;
     openedItem?: ItemInstance;
     openedSupplies?: Array<{ templateId: string; qty: number; lost?: number }>;
+    openedCardId?: string;
+    reason?: 'all_owned';
     kind?: ConsumableItem['kind'];
   };
   sellItem: (instanceId: string) => { ok: boolean; creditsEarned: number };
@@ -669,6 +856,7 @@ interface GameStoreState {
   startBattle: (sectorId?: string, opts?: LaunchBattleOptions) => void;
   reloadBattle: (sectorId?: string, opts?: LaunchBattleOptions) => void;
   confirmPrestage: () => void;
+  cancelPrestage: () => void;
   selectTarget: (unitId: string) => void;
   selectAllyTarget: (unitId: string) => void;
   logRadarInvalidTarget: (targetName: string, reasonKey: string) => void;
@@ -683,6 +871,7 @@ interface GameStoreState {
   clearExplodedUnits: (ids: string[]) => void;
   clearWingmanChat: () => void;
   returnToHangar: () => void;
+  skipEvent: (eventId: string) => void;
 
   // Audio, View & Speed controls
   toggleMute: () => void;
@@ -716,6 +905,7 @@ interface GameStoreState {
   ) => number;
   adminFillInventory: (count: number) => number;
   adminRestockShopNow: () => void;
+  adminRerollCardShopNow: () => string[];
   adminForceAddShopItem: (options: {
     templateId?: string;
     slot: EquipmentSlot;
@@ -733,9 +923,12 @@ interface GameStoreState {
   adminClearPirateIncidents: () => void;
   adminRemovePirateIncident: (incidentId: string) => void;
   adminRefillAllSectorSupply: () => void;
+  adminResetAllBaseSiege: () => void;
   adminUnlockAllGears: () => void;
   adminUnlockAllSectors: () => void;
   adminApplyStarterToEmptySlots: () => number;
+  adminGrantStarterEventNow: () => number;
+  adminResetStarterEventGranted: () => void;
   adminGiveSupply: (
     target: string,
     qty: number
@@ -746,6 +939,19 @@ interface GameStoreState {
     added: number;
     lost: number;
   };
+  adminGiveSkillChest: (
+    kind: CardShopChestKind,
+    qty?: number
+  ) => {
+    ok: boolean;
+    kind: 'skill_chest_active' | 'skill_chest_passive';
+    added: number;
+    lost: number;
+  };
+  adminGiveBuffCard: (
+    cardId: string,
+    qty: number
+  ) => { ok: boolean; cardId?: string; qty?: number };
   adminUpdateConfig: (patch: Partial<AdminConfig>) => void;
   applyMapPack: (
     pack: MapPackDefinition | null
@@ -885,9 +1091,17 @@ function finalizeBattleOutcome(
   const deployedGearId = battle.deployedGearId;
   const deployedGear = state.pilot.gears[deployedGearId];
   const alreadyCaptured = state.pilot.capturedSectorIds.includes(battle.sectorId);
-  const effectiveAlreadyCaptured = kindRule.capturesOnWin
-    ? alreadyCaptured
-    : true;
+  const siegeCapturePreview = applyBattleBaseConsequences(
+    state.pilot,
+    battle.sectorId,
+    won,
+    battleKind,
+    state.adminConfig.baseSiege
+  );
+  const effectiveAlreadyCaptured =
+    kindRule.capturesOnWin && siegeCapturePreview.capturedFreshly
+      ? alreadyCaptured
+      : true;
   const effectiveRewardMult =
     state.adminConfig.rewardMultiplier * (battle.rewardMult ?? 1);
 
@@ -897,10 +1111,45 @@ function finalizeBattleOutcome(
     effectiveRewardMult,
     battle.sectorId,
     effectiveAlreadyCaptured,
-    state.adminConfig?.battleRewards,
+    state.adminConfig,
     deployedGear.level,
     retreated
   );
+  // Active EXP buff card multiplier
+  const activeBuffsBeforeBattle = sanitizePilotActiveBuffs(
+    state.pilot.activeBuffs,
+    state.pilot.activeExpBoostBattles
+  );
+  const expBuffEntry = activeBuffsBeforeBattle.exp;
+  const expBuffPct =
+    expBuffEntry && expBuffEntry.battles > 0
+      ? getBuffCardPercent('exp', expBuffEntry.tier, state.adminConfig)
+      : 0;
+  const preEventExpGained =
+    expBuffPct > 0
+      ? Math.round(rewards.expGained * (1 + expBuffPct / 100))
+      : rewards.expGained;
+
+  // Global Events reward & dropRate modifiers — applied ONCE here in the finalize path
+  const eventNowMs = battle.startedAtMs ?? Date.now();
+  const eventRewards = applyEventModifiersToBattleRewards(
+    {
+      expGained: preEventExpGained,
+      creditsGained: rewards.creditsGained,
+      warPointsGained: rewards.warPointsGained,
+      fullVictoryExp: rewards.fullVictoryExp,
+    },
+    {
+      pilot: state.pilot,
+      adminConfig: state.adminConfig,
+      sectorId: battle.sectorId,
+      nowMs: eventNowMs,
+    }
+  );
+  const effectiveExpGained = eventRewards.expGained;
+  const effectiveCreditsGained = eventRewards.creditsGained;
+  const effectiveWpGained = eventRewards.warPointsGained;
+
   const droppedItems = rollBattleItemDrops(
     updatedUnits.filter((u) => u.side === 'enemy'),
     battle.sectorId,
@@ -908,21 +1157,14 @@ function finalizeBattleOutcome(
     won,
     Math.random,
     state.adminConfig?.itemLevels,
-    state.adminConfig?.moduleDrop
+    state.adminConfig?.moduleDrop,
+    eventRewards.dropRateMult
   );
-
-  // Active EXP Boost consumable (+50% EXP for N battles)
-  const expBoostActive = (state.pilot.activeExpBoostBattles ?? 0) > 0;
-  const effectiveExpGained = expBoostActive
-    ? Math.round(
-        rewards.expGained * (1 + SHOP_STOCK_CONFIG.wpOffers.expBoost.expBonusPct / 100)
-      )
-    : rewards.expGained;
 
   // Per-Gear EXP: ONLY the deployed Gear receives EXP & battle record!
   const levelResult = applyExpToGear(deployedGear, effectiveExpGained, { won });
-  const postRewardCredits = state.pilot.credits + rewards.creditsGained;
-  const postRewardWp = state.pilot.warPoints + rewards.warPointsGained;
+  const postRewardCredits = state.pilot.credits + effectiveCreditsGained;
+  const postRewardWp = state.pilot.warPoints + effectiveWpGained;
 
   // Order in finalizeBattleOutcome: rewards -> retreat/defeat penalty -> repair fee (defeat or retreat; victory never)
   const retreatPenalty =
@@ -967,23 +1209,39 @@ function finalizeBattleOutcome(
         updatedUnits,
         state.adminConfig?.battlePenalty
       )
-    : { fee: 0, free: false };
+    : { fee: 0, subsidy: 0, payable: 0, free: false };
   const repairPaid = repairCheck.free
     ? 0
-    : Math.min(Math.max(0, retreatPenalty.nextCredits), repairCheck.fee);
+    : Math.min(Math.max(0, retreatPenalty.nextCredits), repairCheck.payable);
   const finalCredits = Math.max(0, retreatPenalty.nextCredits - repairPaid);
   const finalWarPoints = Math.max(0, retreatPenalty.nextWarPoints);
 
   const battlesToNextLevel = estimateBattlesToNextLevel(
     gearAfterPenalty,
-    rewards.fullVictoryExp
+    eventRewards.fullVictoryExp
   );
 
-  // Record base capture only when kind captures on win; unlockedSectorIds is cumulative visibility history (never shrinks)
+  // Record base capture only when siege pool actually breaks; unlockedSectorIds is cumulative visibility history (never shrinks)
   let nextCapturedSectors = state.pilot.capturedSectorIds;
-  if (won && kindRule.capturesOnWin && !alreadyCaptured) {
+  if (siegeCapturePreview.capturedFreshly && !alreadyCaptured) {
     nextCapturedSectors = [...state.pilot.capturedSectorIds, battle.sectorId];
   }
+
+  const { nextActiveBuffs } = decrementActiveBuffsAfterBattle(
+    state.pilot.activeBuffs,
+    state.pilot.activeExpBoostBattles
+  );
+  const nextEventState = decrementCombatEventsAfterBattle(
+    state.pilot.eventState,
+    state.adminConfig,
+    {
+      won,
+      retreated,
+      turnCounter: extraTurnCounter,
+      sectorId: battle.sectorId,
+      nowMs: eventNowMs,
+    }
+  );
 
   const pilotWithBaseRewards: PilotAccount = {
     ...state.pilot,
@@ -996,19 +1254,20 @@ function finalizeBattleOutcome(
     },
     unlockedSectorIds: state.pilot.unlockedSectorIds,
     capturedSectorIds: nextCapturedSectors,
-    activeExpBoostBattles: expBoostActive
-      ? Math.max(0, (state.pilot.activeExpBoostBattles ?? 1) - 1)
-      : 0,
+    activeBuffs: nextActiveBuffs,
+    activeExpBoostBattles: undefined,
+    eventState: nextEventState,
   };
   const basePilotBeforeConsequences = pilotWithBaseRewards;
-  const totalCreditsGained = rewards.creditsGained;
+  const totalCreditsGained = effectiveCreditsGained;
 
-  // Freshly captured bases start Damaged (assault only); repelled raids clear alert (defend only); bonus missions paid (assault/defend)
+  // Freshly captured bases start Damaged (assault only when siege pool breaks); repelled raids clear alert (defend only); bonus missions paid (assault/defend)
   const baseConseq = applyBattleBaseConsequences(
     basePilotBeforeConsequences,
     battle.sectorId,
     won,
-    battleKind
+    battleKind,
+    state.adminConfig.baseSiege
   );
   const pilotAfterPirateClear =
     won && battleKind === 'event' && battle.sourceId
@@ -1021,18 +1280,22 @@ function finalizeBattleOutcome(
     npcSupplyCfg
   );
   // Advance campaign calendar 1 month after each completed non-retreat sortie
-  const monthStep = retreated
-    ? { pilot: pilotAfterSupplyDrain }
-    : {
+  const monthAdvance = retreated
+    ? null
+    : advanceCampaignMonth(
+        pilotAfterSupplyDrain,
+        npcSupplyCfg.sector.regenPerMonth,
+        state.adminConfig.baseSiege
+      );
+  const monthStep = monthAdvance
+    ? {
         pilot: spawnOnMonth(
-          advanceCampaignMonth(
-            pilotAfterSupplyDrain,
-            npcSupplyCfg.sector.regenPerMonth
-          ).pilot,
+          monthAdvance.pilot,
           state.adminConfig.pirates,
           Math.random
         ),
-      };
+      }
+    : { pilot: pilotAfterSupplyDrain };
   const nextUnlockedSectors = mergeVisibleUnlockedSectors(monthStep.pilot);
   const nextPilotBase: PilotAccount = ensureIdle(
     {
@@ -1182,11 +1445,37 @@ function finalizeBattleOutcome(
   const refreshedVoucherShopStockWp = shouldRestock
     ? rollVoucherShopStockWp(state.adminConfig)
     : state.voucherShopStockWp;
+  const refreshedCardStocks = shouldRestock
+    ? rollCardShopStocks(nextPilot.ownedOpeningCards, state.adminConfig)
+    : {
+        cardShopStockWp: sanitizeCardShopStock(
+          state.cardShopStockWp,
+          nextPilot.ownedOpeningCards,
+          state.adminConfig
+        ),
+        cardChestStockWp: sanitizeCardChestStock(
+          state.cardChestStockWp,
+          nextPilot.ownedOpeningCards,
+          state.adminConfig
+        ),
+      };
+  const refreshedCrateShopStockWp = shouldRestock
+    ? rollCrateShopStockWp(state.adminConfig)
+    : (state.crateShopStockWp ?? []);
+  const refreshedCrateShopStockCredit = shouldRestock
+    ? rollCrateShopStockCredit(state.adminConfig)
+    : (state.crateShopStockCredit ?? []);
+  const refreshedBlackMarketOffer = shouldRestock
+    ? rollBlackMarketMedalOffer(state.adminConfig)
+    : (state.blackMarketOffer ?? null);
   const refreshedSupplyShopRefresh: SupplyShopRefreshState = shouldRestock
     ? { used: 0 }
     : sanitizeSupplyShopRefresh(state.supplyShopRefresh);
   const refreshedWpOffers = shouldRestock
-    ? generateWpMarketOffers({ shipyardBonus: hasOperationalShipyard(nextPilot) })
+    ? generateWpMarketOffers({
+        shipyardBonus: hasOperationalShipyard(nextPilot),
+        adminConfig: state.adminConfig,
+      })
     : state.wpMarketOffers;
 
   if (won) soundFx.playVictory();
@@ -1195,11 +1484,65 @@ function finalizeBattleOutcome(
   const enemies = updatedUnits.filter((u) => u.side === 'enemy');
   const aliveAllies = updatedUnits.filter((u) => u.side === 'ally' && u.alive);
 
+  const outcomeVoiced = emitOutcomeVoice(
+    {
+      ...battle,
+      units: updatedUnits,
+      log: extraLog,
+    },
+    won
+  );
+
   // Update Auto-Repeat batch session if active (or stopped manually during current run)
   let nextAutoRepeat = state.autoRepeatSession;
   let nextAutoRepeatToast: AutoRepeatRunToast | null = null;
   let finalLog =
-    supplyRewardLogs.length > 0 ? [...extraLog, ...supplyRewardLogs] : extraLog;
+    supplyRewardLogs.length > 0
+      ? [...outcomeVoiced.log, ...supplyRewardLogs]
+      : outcomeVoiced.log;
+  if (baseConseq.siegeResult) {
+    const sr = baseConseq.siegeResult;
+    finalLog = [
+      ...finalLog,
+      sr.captured
+        ? {
+            id: `log_siege_${Date.now()}_${extraTurnCounter}`,
+            round: battle.round,
+            actorName: 'SYSTEM',
+            tag: 'SYSTEM' as const,
+            templateKey: 'log.baseSiegeCaptured' as const,
+            params: {
+              sectorId: sr.sectorId,
+            },
+          }
+        : sr.shieldBefore !== sr.shieldAfter
+        ? {
+            id: `log_siege_${Date.now()}_${extraTurnCounter}`,
+            round: battle.round,
+            actorName: 'SYSTEM',
+            tag: 'SYSTEM' as const,
+            templateKey: 'log.baseSiegeDamaged' as const,
+            params: {
+              sectorId: sr.sectorId,
+              shieldBefore: sr.shieldBefore,
+              shieldAfter: sr.shieldAfter,
+              hpAfter: sr.hpAfter,
+            },
+          }
+        : {
+            id: `log_siege_${Date.now()}_${extraTurnCounter}`,
+            round: battle.round,
+            actorName: 'SYSTEM',
+            tag: 'SYSTEM' as const,
+            templateKey: 'log.baseSiegeHpDamaged' as const,
+            params: {
+              sectorId: sr.sectorId,
+              hpBefore: sr.hpBefore,
+              hpAfter: sr.hpAfter,
+            },
+          },
+    ];
+  }
   if (!won && (repairCheck.free || repairPaid > 0)) {
     finalLog = [
       ...finalLog,
@@ -1330,6 +1673,11 @@ function finalizeBattleOutcome(
     supplyShopStock: refreshedSupplyShopStock,
     supplyShopStockWp: refreshedSupplyShopStockWp,
     voucherShopStockWp: refreshedVoucherShopStockWp,
+    cardShopStockWp: refreshedCardStocks.cardShopStockWp,
+    cardChestStockWp: refreshedCardStocks.cardChestStockWp,
+    crateShopStockWp: refreshedCrateShopStockWp,
+    crateShopStockCredit: refreshedCrateShopStockCredit,
+    blackMarketOffer: refreshedBlackMarketOffer,
     supplyShopRefresh: refreshedSupplyShopRefresh,
     wpMarketOffers: refreshedWpOffers,
     battlesUntilRestock: shouldRestock
@@ -1338,9 +1686,13 @@ function finalizeBattleOutcome(
     hasSaveData: true,
     autoRepeatSession: nextAutoRepeat,
     autoRepeatToast: nextAutoRepeatToast,
+    ...(monthAdvance && monthAdvance.raidResults.length > 0
+      ? { lastRaidNotice: monthAdvance.raidResults }
+      : {}),
     battle: {
       ...battle,
       units: updatedUnits,
+      voice: outcomeVoiced.voice,
       turnCounter: extraTurnCounter,
       log: finalLog,
       events: extraEvents,
@@ -1363,11 +1715,19 @@ function finalizeBattleOutcome(
         rounds: battle.round,
         expGained: effectiveExpGained,
         creditsGained: totalCreditsGained,
-        warPointsGained: rewards.warPointsGained,
+        warPointsGained: effectiveWpGained,
         baseCaptureBonusWp: rewards.baseCaptureBonusWp,
         supportExpPct: rewards.supportExpPct,
         supportCreditPct: rewards.supportCreditPct,
+        ...(eventRewards.lines.length > 0
+          ? {
+              eventBonusLines: eventRewards.lines,
+              eventBonusTotals: eventRewards.totals,
+            }
+          : {}),
         repairFee: repairPaid,
+        repairFeeGross: !won ? repairCheck.fee : 0,
+        repairSubsidy: !won ? repairCheck.subsidy : 0,
         repairFree: repairCheck.free,
         retreatPenaltyExp: retreatPenalty.expPenalty,
         retreatPenaltyCredit: retreatPenalty.creditPenalty,
@@ -1383,9 +1743,15 @@ function finalizeBattleOutcome(
         enemiesDestroyed: enemies.filter((e) => !e.alive).length,
         totalEnemies: enemies.length,
         alliesSurviving: aliveAllies.length,
+        totalAllies: updatedUnits.filter((u) => u.side === 'ally').length,
+        allySize:
+          battle.allySize ??
+          updatedUnits.filter((u) => u.side === 'ally').length,
+        enemySize: battle.enemySize ?? enemies.length,
         droppedItems,
         ...(supplyDrop ? { supplyDrop } : {}),
         ...(missionSupplyDrop ? { missionSupplyDrop } : {}),
+        ...(baseConseq.siegeResult ? { siegeResult: baseConseq.siegeResult } : {}),
       },
     },
   };
@@ -1611,6 +1977,11 @@ export const useGameStore = create<GameStoreState>()(
       supplyShopStock: initialFresh.supplyShopStock ?? [],
       supplyShopStockWp: initialFresh.supplyShopStockWp ?? [],
       voucherShopStockWp: initialFresh.voucherShopStockWp ?? [],
+      cardShopStockWp: initialFresh.cardShopStockWp ?? [],
+      cardChestStockWp: initialFresh.cardChestStockWp ?? [],
+      crateShopStockWp: initialFresh.crateShopStockWp ?? [],
+      crateShopStockCredit: initialFresh.crateShopStockCredit ?? [],
+      blackMarketOffer: initialFresh.blackMarketOffer ?? null,
       supplyShopRefresh: initialFresh.supplyShopRefresh ?? { used: 0 },
       battleSpeed: initialDeviceSpeed ?? initialFresh.battleSpeed,
       screen: 'TITLE',
@@ -1621,7 +1992,8 @@ export const useGameStore = create<GameStoreState>()(
       adminPanelOpen: false,
       autoBattleEnabled: false,
       tacticsModalOpen: false,
-      autoRepeatLimit: 1,
+      lastRaidNotice: null,
+      autoRepeatLimit: 20,
       autoRepeatDefeatRule: initialDeviceLoopPrefs.defeatRule,
       autoRepeatDefeatStreakLimit: initialDeviceLoopPrefs.defeatStreakLimit,
       autoRepeatStopOnDefeat:
@@ -1682,7 +2054,10 @@ export const useGameStore = create<GameStoreState>()(
             cleanName,
             chosenClass,
             Math.random,
-            state.adminConfig.starterSet
+            state.adminConfig.starterSet,
+            state.adminConfig.starterEvent,
+            state.adminConfig.vouchers,
+            state.adminConfig.crateShop
           );
           const startSupplyStock = generateSupplyShopStock(
             getMaxGearLevel(fresh.pilot),
@@ -1696,11 +2071,23 @@ export const useGameStore = create<GameStoreState>()(
             SUPPLY_TEMPLATES
           );
           const startVoucherStockWp = rollVoucherShopStockWp(state.adminConfig);
+          const startCardStocks = rollCardShopStocks(
+            fresh.pilot.ownedOpeningCards,
+            state.adminConfig
+          );
+          const startCrateStockWp = rollCrateShopStockWp(state.adminConfig);
+          const startCrateStockCredit = rollCrateShopStockCredit(state.adminConfig);
+          const startBlackMarketOffer = rollBlackMarketMedalOffer(state.adminConfig);
           set({
             ...fresh,
             supplyShopStock: startSupplyStock,
             supplyShopStockWp: startSupplyStockWp,
             voucherShopStockWp: startVoucherStockWp,
+            cardShopStockWp: startCardStocks.cardShopStockWp,
+            cardChestStockWp: startCardStocks.cardChestStockWp,
+            crateShopStockWp: startCrateStockWp,
+            crateShopStockCredit: startCrateStockCredit,
+            blackMarketOffer: startBlackMarketOffer,
             supplyShopRefresh: { used: 0 },
             language: state.language,
             muted: state.muted,
@@ -1738,6 +2125,11 @@ export const useGameStore = create<GameStoreState>()(
           supplyShopStock: fresh.supplyShopStock ?? [],
           supplyShopStockWp: fresh.supplyShopStockWp ?? [],
           voucherShopStockWp: fresh.voucherShopStockWp ?? [],
+          cardShopStockWp: fresh.cardShopStockWp ?? [],
+          cardChestStockWp: fresh.cardChestStockWp ?? [],
+          crateShopStockWp: fresh.crateShopStockWp ?? [],
+          crateShopStockCredit: fresh.crateShopStockCredit ?? [],
+          blackMarketOffer: fresh.blackMarketOffer ?? null,
           supplyShopRefresh: fresh.supplyShopRefresh ?? { used: 0 },
           language: state.language,
           muted: state.muted,
@@ -1856,9 +2248,15 @@ export const useGameStore = create<GameStoreState>()(
           classId,
           state.adminConfig.starterSet
         ).pilot;
+        const withStarterEvent = grantStarterEventPack(
+          withStarter,
+          state.adminConfig.starterEvent,
+          classId,
+          { voucherCfgOrAdmin: state.adminConfig }
+        ).pilot;
 
         set({
-          pilot: withStarter,
+          pilot: withStarterEvent,
           hasSaveData: true,
         });
         return { ok: true, cost };
@@ -2036,10 +2434,21 @@ export const useGameStore = create<GameStoreState>()(
 
       buyOpeningCardAction: (cardId) => {
         const state = get();
-        const res = buyOpeningCard(state.pilot, cardId);
+        const res = buyOpeningCard(state.pilot, cardId, state.adminConfig);
         if (res.ok) {
           soundFx.playVictory();
-          set({ pilot: res.pilot, hasSaveData: true });
+          set({
+            pilot: res.pilot,
+            cardShopStockWp: (state.cardShopStockWp ?? []).filter(
+              (id) => id !== cardId
+            ),
+            cardChestStockWp: sanitizeCardChestStock(
+              state.cardChestStockWp,
+              res.pilot.ownedOpeningCards,
+              state.adminConfig
+            ),
+            hasSaveData: true,
+          });
         }
         return { ok: res.ok, reason: res.reason, cost: res.cost };
       },
@@ -2318,9 +2727,14 @@ export const useGameStore = create<GameStoreState>()(
 
       startAutoRepeat: (limit, sectorId, opts) => {
         const state = get();
-        const chosenLimit = limit ?? state.autoRepeatLimit;
         const chosenSector =
           sectorId ?? state.battle?.sectorId ?? state.selectedSectorId;
+        const rawChosenLimit = limit ?? state.autoRepeatLimit;
+        const targetFaction = getBaseState(state.pilot, chosenSector).faction;
+        const chosenLimit: AutoRepeatLimit =
+          rawChosenLimit === 'until_capture' && targetFaction === 'allied'
+            ? 20
+            : rawChosenLimit;
         const streakLimit = clampDefeatStreakLimit(
           state.autoRepeatDefeatStreakLimit
         );
@@ -2529,6 +2943,62 @@ export const useGameStore = create<GameStoreState>()(
         return res;
       },
 
+      repairBaseHp: (sectorId) => {
+        const state = get();
+        if (isBattleActive(state) || state.autoRepeatSession?.active) {
+          return { ok: false, reason: 'busy' };
+        }
+        const res = applyBaseRepair(
+          state.pilot,
+          sectorId,
+          { hp: true },
+          state.adminConfig.baseSiege
+        );
+        if (!res.ok) {
+          return {
+            ok: false,
+            reason: res.reason,
+            ...(res.cost !== undefined ? { cost: res.cost } : {}),
+          };
+        }
+        soundFx.playConfirm();
+        set({ pilot: res.pilot, hasSaveData: true });
+        return {
+          ok: true,
+          cost: res.cost,
+          healed: res.healed?.hp ?? 0,
+        };
+      },
+
+      repairBaseShield: (sectorId) => {
+        const state = get();
+        if (isBattleActive(state) || state.autoRepeatSession?.active) {
+          return { ok: false, reason: 'busy' };
+        }
+        const res = applyBaseRepair(
+          state.pilot,
+          sectorId,
+          { shield: true },
+          state.adminConfig.baseSiege
+        );
+        if (!res.ok) {
+          return {
+            ok: false,
+            reason: res.reason,
+            ...(res.cost !== undefined ? { cost: res.cost } : {}),
+          };
+        }
+        soundFx.playConfirm();
+        set({ pilot: res.pilot, hasSaveData: true });
+        return {
+          ok: true,
+          cost: res.cost,
+          healed: res.healed?.shield ?? 0,
+        };
+      },
+
+      clearRaidNotice: () => set({ lastRaidNotice: null }),
+
       advanceMonth: () => {
         const state = get();
         const npcSupplyCfg = sanitizeNpcSupplyConfig(
@@ -2536,7 +3006,10 @@ export const useGameStore = create<GameStoreState>()(
         );
         const rawSummary = advanceCampaignMonth(
           state.pilot,
-          npcSupplyCfg.sector.regenPerMonth
+          npcSupplyCfg.sector.regenPerMonth,
+          state.adminConfig.baseSiege,
+          state.adminConfig.monthlyEconomy,
+          Math.random
         );
         const pilotAfterPirates = ensureIdle(
           spawnOnMonth(
@@ -2578,6 +3051,29 @@ export const useGameStore = create<GameStoreState>()(
         const nextVoucherShopStockWp = SHOP_STOCK_CONFIG.restockOnMonthAdvance
           ? rollVoucherShopStockWp(state.adminConfig)
           : state.voucherShopStockWp;
+        const nextCardStocks = SHOP_STOCK_CONFIG.restockOnMonthAdvance
+          ? rollCardShopStocks(summary.pilot.ownedOpeningCards, state.adminConfig)
+          : {
+              cardShopStockWp: sanitizeCardShopStock(
+                state.cardShopStockWp,
+                summary.pilot.ownedOpeningCards,
+                state.adminConfig
+              ),
+              cardChestStockWp: sanitizeCardChestStock(
+                state.cardChestStockWp,
+                summary.pilot.ownedOpeningCards,
+                state.adminConfig
+              ),
+            };
+        const nextCrateShopStockWp = SHOP_STOCK_CONFIG.restockOnMonthAdvance
+          ? rollCrateShopStockWp(state.adminConfig)
+          : (state.crateShopStockWp ?? []);
+        const nextCrateShopStockCredit = SHOP_STOCK_CONFIG.restockOnMonthAdvance
+          ? rollCrateShopStockCredit(state.adminConfig)
+          : (state.crateShopStockCredit ?? []);
+        const nextBlackMarketOffer = SHOP_STOCK_CONFIG.restockOnMonthAdvance
+          ? rollBlackMarketMedalOffer(state.adminConfig)
+          : (state.blackMarketOffer ?? null);
         const nextSupplyShopRefresh: SupplyShopRefreshState =
           SHOP_STOCK_CONFIG.restockOnMonthAdvance
             ? { used: 0 }
@@ -2585,6 +3081,7 @@ export const useGameStore = create<GameStoreState>()(
         const nextWpOffers = SHOP_STOCK_CONFIG.restockOnMonthAdvance
           ? generateWpMarketOffers({
               shipyardBonus: hasOperationalShipyard(summary.pilot),
+              adminConfig: state.adminConfig,
             })
           : state.wpMarketOffers;
         set({
@@ -2593,10 +3090,18 @@ export const useGameStore = create<GameStoreState>()(
           supplyShopStock: nextSupplyShopStock,
           supplyShopStockWp: nextSupplyShopStockWp,
           voucherShopStockWp: nextVoucherShopStockWp,
+          cardShopStockWp: nextCardStocks.cardShopStockWp,
+          cardChestStockWp: nextCardStocks.cardChestStockWp,
+          crateShopStockWp: nextCrateShopStockWp,
+          crateShopStockCredit: nextCrateShopStockCredit,
+          blackMarketOffer: nextBlackMarketOffer,
           supplyShopRefresh: nextSupplyShopRefresh,
           wpMarketOffers: nextWpOffers,
           battlesUntilRestock: SHOP_STOCK_CONFIG.restockEveryNBattles,
           hasSaveData: true,
+          ...(summary.raidResults.length > 0
+            ? { lastRaidNotice: summary.raidResults }
+            : {}),
         });
         return summary;
       },
@@ -3339,6 +3844,193 @@ export const useGameStore = create<GameStoreState>()(
         return { ok: true, bought };
       },
 
+      buyCrateWp: (slotId, qty) => {
+        const state = get();
+        if (isBattleActive(state) || state.autoRepeatSession?.active) {
+          return { ok: false, bought: 0, cost: 0, reason: 'locked' };
+        }
+        const safeQty = Number.isFinite(qty) ? Math.floor(qty) : 0;
+        if (safeQty <= 0) {
+          return { ok: false, bought: 0, cost: 0, reason: 'invalid_qty' };
+        }
+        const stock = state.crateShopStockWp ?? [];
+        const idx = stock.findIndex((it) => it.slotId === slotId);
+        if (idx === -1) {
+          return { ok: false, bought: 0, cost: 0, reason: 'not_found' };
+        }
+        const listing = stock[idx];
+        if (listing.remaining <= 0) {
+          return { ok: false, bought: 0, cost: 0, reason: 'sold_out' };
+        }
+        const owned = (state.pilot.consumables ?? []).reduce(
+          (sum, c) =>
+            c.kind === 'supply_crate'
+              ? sum + Math.max(0, Math.floor(c.quantity))
+              : sum,
+          0
+        );
+        const room = Math.max(0, SUPPLY_STACK_CAP - owned);
+        if (room <= 0) {
+          return { ok: false, bought: 0, cost: 0, reason: 'full' };
+        }
+        const wanted = Math.min(safeQty, listing.remaining);
+        const bought = Math.min(wanted, room);
+        const cappedByStack = bought < wanted;
+        const unitPrice = sanitizeCrateShopConfig(state.adminConfig?.crateShop).wp
+          .price;
+        const totalCost = unitPrice * bought;
+        if ((state.pilot.warPoints ?? 0) < totalCost) {
+          return { ok: false, bought: 0, cost: 0, reason: 'no_funds' };
+        }
+        const nextStock = stock.map((it, i) =>
+          i === idx
+            ? { ...it, remaining: Math.max(0, it.remaining - bought) }
+            : it
+        );
+        const addRes = addSupplyCrateToConsumables(
+          state.pilot.consumables ?? [],
+          bought
+        );
+        soundFx.playConfirm();
+        set({
+          pilot: {
+            ...state.pilot,
+            warPoints: (state.pilot.warPoints ?? 0) - totalCost,
+            consumables: addRes.consumables,
+          },
+          crateShopStockWp: nextStock,
+          hasSaveData: true,
+        });
+        return {
+          ok: true,
+          bought: addRes.added,
+          cost: totalCost,
+          cappedByStack,
+        };
+      },
+
+      buySkillChestWp: (chestKind) => {
+        const state = get();
+        if (isBattleActive(state) || state.autoRepeatSession?.active) {
+          return { ok: false, cost: 0, reason: 'locked' };
+        }
+        const cfg = resolveCardShopConfig(state.adminConfig);
+        if (!(cfg.chests?.enabled ?? true)) {
+          return { ok: false, cost: 0, reason: 'disabled' };
+        }
+        if (!(state.cardChestStockWp ?? []).includes(chestKind)) {
+          return { ok: false, cost: 0, reason: 'not_found' };
+        }
+        const ownedCards = state.pilot.ownedOpeningCards ?? [];
+        if (
+          getSkillCardChestCandidates(chestKind, ownedCards, state.adminConfig)
+            .length === 0
+        ) {
+          return { ok: false, cost: 0, reason: 'all_owned' };
+        }
+        const ownedCount = getSkillCardChestOwnedCount(
+          state.pilot.consumables,
+          chestKind
+        );
+        if (ownedCount >= SUPPLY_STACK_CAP) {
+          return { ok: false, cost: 0, reason: 'full' };
+        }
+        const cost = getSkillCardChestPriceWp(chestKind, state.adminConfig);
+        if ((state.pilot.warPoints ?? 0) < cost) {
+          return { ok: false, cost: 0, reason: 'no_funds' };
+        }
+        const nextConsumables = grantSkillCardChest(
+          state.pilot.consumables ?? [],
+          chestKind,
+          1
+        );
+        const nextStock = (state.cardChestStockWp ?? []).filter(
+          (k) => k !== chestKind
+        );
+        soundFx.playConfirm();
+        set({
+          pilot: {
+            ...state.pilot,
+            warPoints: (state.pilot.warPoints ?? 0) - cost,
+            consumables: nextConsumables,
+          },
+          cardChestStockWp: nextStock,
+          hasSaveData: true,
+        });
+        return {
+          ok: true,
+          cost,
+          kind:
+            chestKind === 'active'
+              ? 'skill_chest_active'
+              : 'skill_chest_passive',
+        };
+      },
+
+      buyCrateCredit: (slotId, qty) => {
+        const state = get();
+        if (isBattleActive(state) || state.autoRepeatSession?.active) {
+          return { ok: false, bought: 0, cost: 0, reason: 'locked' };
+        }
+        const safeQty = Number.isFinite(qty) ? Math.floor(qty) : 0;
+        if (safeQty <= 0) {
+          return { ok: false, bought: 0, cost: 0, reason: 'invalid_qty' };
+        }
+        const stock = state.crateShopStockCredit ?? [];
+        const idx = stock.findIndex((it) => it.slotId === slotId);
+        if (idx === -1) {
+          return { ok: false, bought: 0, cost: 0, reason: 'not_found' };
+        }
+        const listing = stock[idx];
+        if (listing.remaining <= 0) {
+          return { ok: false, bought: 0, cost: 0, reason: 'sold_out' };
+        }
+        const owned = (state.pilot.consumables ?? []).reduce(
+          (sum, c) =>
+            c.kind === 'supply_crate'
+              ? sum + Math.max(0, Math.floor(c.quantity))
+              : sum,
+          0
+        );
+        const room = Math.max(0, SUPPLY_STACK_CAP - owned);
+        if (room <= 0) {
+          return { ok: false, bought: 0, cost: 0, reason: 'full' };
+        }
+        const wanted = Math.min(safeQty, listing.remaining);
+        const bought = Math.min(wanted, room);
+        const cappedByStack = bought < wanted;
+        const unitPrice = getCrateCreditPrice(state.pilot, state.adminConfig);
+        const totalCost = unitPrice * bought;
+        if (state.pilot.credits < totalCost) {
+          return { ok: false, bought: 0, cost: 0, reason: 'no_funds' };
+        }
+        const nextStock = stock.map((it, i) =>
+          i === idx
+            ? { ...it, remaining: Math.max(0, it.remaining - bought) }
+            : it
+        );
+        const addRes = addSupplyCrateToConsumables(
+          state.pilot.consumables ?? [],
+          bought
+        );
+        soundFx.playConfirm();
+        set({
+          pilot: {
+            ...state.pilot,
+            credits: state.pilot.credits - totalCost,
+            consumables: addRes.consumables,
+          },
+          crateShopStockCredit: nextStock,
+          hasSaveData: true,
+        });
+        return {
+          ok: true,
+          bought: addRes.added,
+          cost: totalCost,
+          cappedByStack,
+        };
+      },
+
       redeemVouchers: (selection) => {
         const state = get();
         const battle = state.battle;
@@ -3461,6 +4153,179 @@ export const useGameStore = create<GameStoreState>()(
         };
       },
 
+      redeemCard: (cardId, qty = 1) => {
+        const state = get();
+        if (isBattleActive(state) || state.autoRepeatSession?.active) {
+          return { ok: false, reason: 'busy' };
+        }
+        const def = getCardDef(cardId);
+        if (!def) {
+          return { ok: false, reason: 'not_found' };
+        }
+        const currentCards = sanitizeOwnedCards(state.pilot.cards);
+        const ownedQty = currentCards[def.id] ?? 0;
+        if (ownedQty <= 0) {
+          return { ok: false, reason: 'not_found' };
+        }
+        const reqQty = Math.floor(Number(qty));
+        if (!Number.isFinite(reqQty) || reqQty <= 0) {
+          return { ok: false, reason: 'invalid_qty' };
+        }
+        const useQty = Math.min(ownedQty, reqQty);
+
+        if (def.kind === 'credit') {
+          const remaining = ownedQty - useQty;
+          const nextCards = { ...currentCards };
+          if (remaining > 0) {
+            nextCards[def.id] = remaining;
+          } else {
+            delete nextCards[def.id];
+          }
+          const creditGain = useQty * def.value;
+          soundFx.playConfirm();
+          set({
+            pilot: {
+              ...state.pilot,
+              credits: state.pilot.credits + creditGain,
+              cards: nextCards,
+            },
+            hasSaveData: true,
+          });
+          return {
+            ok: true,
+            kind: 'credit',
+            credit: creditGain,
+            cardsUsed: useQty,
+          };
+        }
+
+        const activeGearId = state.pilot.activeGearId;
+        const activeGear = state.pilot.gears[activeGearId];
+        if (!activeGear || !activeGear.owned) {
+          return { ok: false, reason: 'not_found' };
+        }
+        const maxLevel = getMaxLevel();
+        if (activeGear.level >= maxLevel) {
+          return {
+            ok: false,
+            reason: 'max_level',
+            kind: 'exp',
+            exp: 0,
+            appliedExp: 0,
+            wastedExp: 0,
+            cardsUsed: 0,
+            gearId: activeGearId,
+            previousLevel: activeGear.level,
+            newLevel: activeGear.level,
+            levelsGained: 0,
+          };
+        }
+
+        const levelRes = applyExpCardBatchToGear(
+          activeGear,
+          def.value,
+          useQty,
+          state.adminConfig
+        );
+        const cardsUsed = levelRes.cardsUsed;
+        if (cardsUsed <= 0) {
+          return {
+            ok: false,
+            reason: 'max_level',
+            kind: 'exp',
+            exp: 0,
+            appliedExp: 0,
+            wastedExp: 0,
+            cardsUsed: 0,
+            gearId: activeGearId,
+            previousLevel: activeGear.level,
+            newLevel: activeGear.level,
+            levelsGained: 0,
+          };
+        }
+
+        const remaining = ownedQty - cardsUsed;
+        const nextCards = { ...currentCards };
+        if (remaining > 0) {
+          nextCards[def.id] = remaining;
+        } else {
+          delete nextCards[def.id];
+        }
+
+        soundFx.playConfirm();
+        set({
+          pilot: {
+            ...state.pilot,
+            gears: {
+              ...state.pilot.gears,
+              [activeGearId]: levelRes.updatedGear,
+            },
+            cards: nextCards,
+          },
+          hasSaveData: true,
+        });
+        return {
+          ok: true,
+          kind: 'exp',
+          exp: levelRes.appliedExp,
+          appliedExp: levelRes.appliedExp,
+          wastedExp: levelRes.wastedExp,
+          cardsUsed,
+          gearId: activeGearId,
+          previousLevel: levelRes.previousLevel,
+          newLevel: levelRes.newLevel,
+          levelsGained: levelRes.levelsGained,
+        };
+      },
+
+      redeemMedal: (medalId, qty = 1) => {
+        const state = get();
+        if (isBattleActive(state) || state.autoRepeatSession?.active) {
+          return { ok: false, reason: 'busy' };
+        }
+        const parsed = parseMedalId(medalId);
+        if (!parsed) {
+          return { ok: false, reason: 'not_found' };
+        }
+        const currentMedals = sanitizePilotMedals(state.pilot.medals);
+        const ownedQty = currentMedals[parsed.id] ?? 0;
+        if (ownedQty <= 0) {
+          return { ok: false, reason: 'not_found' };
+        }
+        const reqQty = Math.floor(Number(qty));
+        if (!Number.isFinite(reqQty) || reqQty <= 0) {
+          return { ok: false, reason: 'invalid_qty' };
+        }
+        const useQty = Math.min(ownedQty, reqQty);
+        const remaining = ownedQty - useQty;
+        const nextMedals = { ...currentMedals };
+        if (remaining > 0) {
+          nextMedals[parsed.id] = remaining;
+        } else {
+          delete nextMedals[parsed.id];
+        }
+        const wpPerMedal = getMedalWpValue(parsed.tier, state.adminConfig);
+        const wpGained = useQty * wpPerMedal;
+        const newWarPoints = state.pilot.warPoints + wpGained;
+        soundFx.playConfirm();
+        set({
+          pilot: {
+            ...state.pilot,
+            warPoints: newWarPoints,
+            medals: nextMedals,
+          },
+          hasSaveData: true,
+        });
+        return {
+          ok: true,
+          medalId: parsed.id,
+          tier: parsed.tier,
+          qtyUsed: useQty,
+          wpGained,
+          newWarPoints,
+        };
+      },
+
       refreshSupplyShop: () => {
         const state = get();
         if (isBattleActive(state) || state.autoRepeatSession?.active) {
@@ -3498,6 +4363,12 @@ export const useGameStore = create<GameStoreState>()(
           SUPPLY_TEMPLATES
         );
         const nextVoucherStockWp = rollVoucherShopStockWp(state.adminConfig);
+        const nextCardStocks = rollCardShopStocks(
+          state.pilot.ownedOpeningCards,
+          state.adminConfig
+        );
+        const nextCrateCreditStock = rollCrateShopStockCredit(state.adminConfig);
+        const nextCrateWpStock = rollCrateShopStockWp(state.adminConfig);
 
         soundFx.playClick();
         set({
@@ -3508,6 +4379,10 @@ export const useGameStore = create<GameStoreState>()(
           supplyShopStock: nextCreditStock,
           supplyShopStockWp: nextWpStock,
           voucherShopStockWp: nextVoucherStockWp,
+          cardShopStockWp: nextCardStocks.cardShopStockWp,
+          cardChestStockWp: nextCardStocks.cardChestStockWp,
+          crateShopStockWp: nextCrateWpStock,
+          crateShopStockCredit: nextCrateCreditStock,
           supplyShopRefresh: { used: used + 1 },
           hasSaveData: true,
         });
@@ -3531,10 +4406,39 @@ export const useGameStore = create<GameStoreState>()(
             activeGear.level,
             buildShopOptionsFromState(state.pilot, state.adminConfig)
           ),
+          blackMarketOffer: rollBlackMarketMedalOffer(state.adminConfig),
           battlesUntilRestock: SHOP_STOCK_CONFIG.restockEveryNBattles,
           hasSaveData: true,
         });
         return { ok: true, cost };
+      },
+
+      buyBlackMarketOffer: () => {
+        const state = get();
+        const offer = state.blackMarketOffer;
+        if (!offer) return { ok: false, reason: 'not_found' };
+        if (offer.soldOut) return { ok: false, reason: 'sold_out' };
+        if (state.pilot.credits < offer.creditPrice) {
+          return { ok: false, reason: 'insufficient_credits' };
+        }
+        const nextMedals = grantMedalsToMap(state.pilot.medals, {
+          [offer.medalId]: 1,
+        });
+        soundFx.playConfirm();
+        set({
+          pilot: {
+            ...state.pilot,
+            credits: state.pilot.credits - offer.creditPrice,
+            medals: nextMedals,
+          },
+          blackMarketOffer: { ...offer, soldOut: true },
+          hasSaveData: true,
+        });
+        return {
+          ok: true,
+          creditCost: offer.creditPrice,
+          medalId: offer.medalId,
+        };
       },
 
       buyWpMarketOffer: (offerId) => {
@@ -3545,6 +4449,30 @@ export const useGameStore = create<GameStoreState>()(
         if (offer.soldOut) return { ok: false, reason: 'sold_out' };
         if (state.pilot.warPoints < offer.wpCost) {
           return { ok: false, reason: 'insufficient_wp' };
+        }
+
+        const nextOffers = state.wpMarketOffers.map((o, i) =>
+          i === idx ? { ...o, soldOut: true } : o
+        );
+
+        if (offer.kind === 'buff_card' || offer.kind === 'exp_boost') {
+          const targetCardId =
+            offer.cardId ?? getBuffCardId('exp', 0);
+          const pilotWithCard = grantBuffCardToPilot(
+            state.pilot,
+            targetCardId,
+            1
+          );
+          soundFx.playConfirm();
+          set({
+            pilot: {
+              ...pilotWithCard,
+              warPoints: state.pilot.warPoints - offer.wpCost,
+            },
+            wpMarketOffers: nextOffers,
+            hasSaveData: true,
+          });
+          return { ok: true };
         }
 
         const existingConsumables = [...(state.pilot.consumables ?? [])];
@@ -3574,10 +4502,6 @@ export const useGameStore = create<GameStoreState>()(
           });
         }
 
-        const nextOffers = state.wpMarketOffers.map((o, i) =>
-          i === idx ? { ...o, soldOut: true } : o
-        );
-
         soundFx.playConfirm();
         set({
           pilot: {
@@ -3605,10 +4529,32 @@ export const useGameStore = create<GameStoreState>()(
           },
           wpMarketOffers: generateWpMarketOffers({
             shipyardBonus: hasOperationalShipyard(state.pilot),
+            adminConfig: state.adminConfig,
           }),
           hasSaveData: true,
         });
         return { ok: true, cost };
+      },
+
+      useBuffCard: (cardId, opts) => {
+        const state = get();
+        const res = useBuffCardEngine(
+          state.pilot,
+          cardId,
+          state.adminConfig,
+          {
+            confirmReplace: opts?.confirmReplace,
+            isBattleActive: isBattleActive(state),
+            isAutoRepeatActive: Boolean(state.autoRepeatSession?.active),
+          }
+        );
+        if (!res.ok) return res;
+        soundFx.playConfirm();
+        set({
+          pilot: res.pilot,
+          hasSaveData: true,
+        });
+        return res;
       },
 
       useConsumable: (consumableId) => {
@@ -3691,16 +4637,36 @@ export const useGameStore = create<GameStoreState>()(
         }
 
         if (entry.kind === 'exp_boost') {
-          const battles =
-            entry.battlesCount ?? SHOP_STOCK_CONFIG.wpOffers.expBoost.battlesCount;
+          const cardId = getBuffCardId('exp', 0);
+          const pilotWithCard = grantBuffCardToPilot(
+            { ...state.pilot, consumables: nextConsumables },
+            cardId,
+            1
+          );
+          const useRes = useBuffCardEngine(
+            pilotWithCard,
+            cardId,
+            state.adminConfig,
+            {
+              isBattleActive: isBattleActive(state),
+              isAutoRepeatActive: Boolean(state.autoRepeatSession?.active),
+            }
+          );
+          if (!useRes.ok) {
+            if (useRes.reason === 'busy') {
+              return { ok: false };
+            }
+            // Move into buffCards stock so user can confirm replace or wait for stack room
+            soundFx.playConfirm();
+            set({
+              pilot: pilotWithCard,
+              hasSaveData: true,
+            });
+            return { ok: true, kind: entry.kind };
+          }
           soundFx.playConfirm();
           set({
-            pilot: {
-              ...state.pilot,
-              consumables: nextConsumables,
-              activeExpBoostBattles:
-                (state.pilot.activeExpBoostBattles ?? 0) + battles,
-            },
+            pilot: useRes.pilot,
             hasSaveData: true,
           });
           return { ok: true, kind: entry.kind };
@@ -3748,6 +4714,44 @@ export const useGameStore = create<GameStoreState>()(
             hasSaveData: true,
           });
           return { ok: true, kind: entry.kind, openedSupplies };
+        }
+
+        if (
+          entry.kind === 'skill_chest_active' ||
+          entry.kind === 'skill_chest_passive'
+        ) {
+          const chestKind = getChestKindFromConsumable(entry.kind)!;
+          const ownedOpeningCards = state.pilot.ownedOpeningCards ?? [];
+          const openedCardId = rollSkillCardFromChest(
+            chestKind,
+            ownedOpeningCards,
+            state.adminConfig,
+            Math.random
+          );
+          if (!openedCardId) {
+            return { ok: false, kind: entry.kind, reason: 'all_owned' };
+          }
+          const nextOwnedCards = [...ownedOpeningCards, openedCardId];
+          soundFx.playVictory();
+          set({
+            pilot: {
+              ...state.pilot,
+              ownedOpeningCards: nextOwnedCards,
+              consumables: nextConsumables,
+            },
+            cardShopStockWp: sanitizeCardShopStock(
+              state.cardShopStockWp,
+              nextOwnedCards,
+              state.adminConfig
+            ),
+            cardChestStockWp: sanitizeCardChestStock(
+              state.cardChestStockWp,
+              nextOwnedCards,
+              state.adminConfig
+            ),
+            hasSaveData: true,
+          });
+          return { ok: true, kind: entry.kind, openedCardId };
         }
 
         return { ok: false };
@@ -3917,6 +4921,34 @@ export const useGameStore = create<GameStoreState>()(
         });
       },
 
+      cancelPrestage: () => {
+        const state = get();
+        const { battle } = state;
+        if (!battle || !battle.prestage?.active || battle.summary) return;
+        soundFx.playClick();
+        if (state.autoRepeatSession?.active) {
+          const stopReason: AutoStopReason =
+            state.autoRepeatSession.stopReason ?? 'cancelled';
+          set({
+            battle: null,
+            screen: 'HANGAR',
+            activeTab: 'map',
+            autoRepeatToast: null,
+            autoRepeatSession: {
+              ...state.autoRepeatSession,
+              active: false,
+              stopReason,
+            },
+          });
+          return;
+        }
+        set({
+          battle: null,
+          screen: 'HANGAR',
+          activeTab: 'map',
+        });
+      },
+
       selectTarget: (unitId) => {
         const { battle } = get();
         if (!battle || battle.summary) return;
@@ -4034,13 +5066,25 @@ export const useGameStore = create<GameStoreState>()(
         playCue(feedback.cue, muteSound);
 
         const supplyLog = enrichLogEntries([feedback.logEntry], activeUnit);
+        const supplyActorAfter =
+          res.units.find((u) => u.id === activeUnit.id) ?? activeUnit;
+        const supplyVoiced = emitVoice(
+          {
+            ...battle,
+            units: res.units,
+            log: [...battle.log, ...supplyLog],
+          },
+          'supplyUse',
+          supplyActorAfter
+        );
 
         set({
           battle: {
             ...battle,
             units: res.units,
             supplyByUnit: res.supplyByUnit,
-            log: [...battle.log, ...supplyLog],
+            log: supplyVoiced.log,
+            voice: supplyVoiced.voice,
             popups: skipVisualFx
               ? []
               : [...battle.popups, ...feedback.popups].slice(-18),
@@ -4132,6 +5176,19 @@ export const useGameStore = create<GameStoreState>()(
         ].slice(-5000);
         const enrichedLogs = enrichLogEntries(resolution.logEntries, activeUnit);
         let nextLog = [...battle.log, ...enrichedLogs];
+        const voicedAfterAction = applyActionVoiceHooks({
+          state: {
+            ...battle,
+            units: resolution.updatedUnits,
+            log: nextLog,
+          },
+          beforeUnits: battle.units,
+          events: resolution.events,
+          actorId: activeUnit.id,
+          adminConfig: state.adminConfig,
+        });
+        nextLog = voicedAfterAction.log;
+        const nextVoice = voicedAfterAction.voice;
         const nextPopups = skipVisualFx
           ? []
           : [...battle.popups, ...resolution.popups].slice(-18);
@@ -4151,7 +5208,7 @@ export const useGameStore = create<GameStoreState>()(
           set(
             finalizeBattleOutcome(
               state,
-              battle,
+              { ...battle, voice: nextVoice },
               resolution.updatedUnits,
               won,
               false,
@@ -4205,6 +5262,7 @@ export const useGameStore = create<GameStoreState>()(
             battle: {
               ...battle,
               units: resolution.updatedUnits,
+              voice: nextVoice,
               log: nextLog,
               events: nextEvents,
               popups: nextPopups,
@@ -4278,6 +5336,7 @@ export const useGameStore = create<GameStoreState>()(
           battle: {
             ...battle,
             units: finalUnits,
+            voice: nextVoice,
             supplyByUnit: nextSupplyByUnit,
             turnCounter: nextTurnCounter,
             log: nextLog,
@@ -4617,6 +5676,19 @@ export const useGameStore = create<GameStoreState>()(
           autoRuleNumber
         );
         let nextLog = [...battle.log, ...enrichedLogs];
+        const voicedAfterAuto = applyActionVoiceHooks({
+          state: {
+            ...battle,
+            units: resolution.updatedUnits,
+            log: nextLog,
+          },
+          beforeUnits: battle.units,
+          events: resolution.events,
+          actorId: activeUnit.id,
+          adminConfig: state.adminConfig,
+        });
+        nextLog = voicedAfterAuto.log;
+        const nextVoice = voicedAfterAuto.voice;
         const nextPopups = skipVisualFx
           ? []
           : [...battle.popups, ...resolution.popups].slice(-18);
@@ -4636,7 +5708,7 @@ export const useGameStore = create<GameStoreState>()(
           set(
             finalizeBattleOutcome(
               state,
-              battle,
+              { ...battle, voice: nextVoice },
               resolution.updatedUnits,
               won,
               false,
@@ -4709,6 +5781,7 @@ export const useGameStore = create<GameStoreState>()(
           battle: {
             ...battle,
             units: finalUnits,
+            voice: nextVoice,
             supplyByUnit: nextSupplyByUnit,
             turnCounter: nextTurnCounter,
             log: nextLog,
@@ -4804,11 +5877,16 @@ export const useGameStore = create<GameStoreState>()(
             templates: SUPPLY_TEMPLATES,
             rng: Math.random,
           });
+          const usedSupplyInStep =
+            supplyStep.battle.log.length > workingBattle.log.length;
           workingBattle = supplyStep.battle;
           npcSupplyEvents = supplyStep.events;
           workingActor =
             workingBattle.units.find((u) => u.id === activeUnit.id) ??
             activeUnit;
+          if (usedSupplyInStep) {
+            workingBattle = emitVoice(workingBattle, 'supplyUse', workingActor);
+          }
         }
 
         const resolution = resolveMultiStepTurn({
@@ -4860,6 +5938,19 @@ export const useGameStore = create<GameStoreState>()(
           workingActor
         );
         let nextLog = [...workingBattle.log, ...enrichedLogs];
+        const voicedAfterAi = applyActionVoiceHooks({
+          state: {
+            ...workingBattle,
+            units: resolution.updatedUnits,
+            log: nextLog,
+          },
+          beforeUnits: workingBattle.units,
+          events: resolution.events,
+          actorId: workingActor.id,
+          adminConfig: state.adminConfig,
+        });
+        nextLog = voicedAfterAi.log;
+        const nextVoice = voicedAfterAi.voice;
         const nextPopups = skipVisualFx
           ? []
           : [...workingBattle.popups, ...resolution.popups].slice(-18);
@@ -4879,7 +5970,7 @@ export const useGameStore = create<GameStoreState>()(
           set(
             finalizeBattleOutcome(
               state,
-              workingBattle,
+              { ...workingBattle, voice: nextVoice },
               resolution.updatedUnits,
               won,
               false,
@@ -4974,6 +6065,7 @@ export const useGameStore = create<GameStoreState>()(
           battle: {
             ...workingBattle,
             units: finalUnits,
+            voice: nextVoice,
             supplyByUnit: workingBattle.supplyByUnit,
             npcSupply: workingBattle.npcSupply,
             turnCounter: nextTurnCounter,
@@ -5027,6 +6119,13 @@ export const useGameStore = create<GameStoreState>()(
             []
           )
         );
+      },
+
+      skipEvent: (eventId) => {
+        set((state) => ({
+          pilot: skipEventForPilot(state.pilot, eventId),
+          hasSaveData: true,
+        }));
       },
 
       forceWinBattle: () => {
@@ -5446,6 +6545,12 @@ export const useGameStore = create<GameStoreState>()(
           SUPPLY_TEMPLATES
         );
         const nextVoucherStockWp = rollVoucherShopStockWp(state.adminConfig);
+        const nextCardStocks = rollCardShopStocks(
+          state.pilot.ownedOpeningCards,
+          state.adminConfig
+        );
+        const nextCrateWpStock = rollCrateShopStockWp(state.adminConfig);
+        const nextCrateCreditStock = rollCrateShopStockCredit(state.adminConfig);
         set({
           shopStock: generateCategorizedShopStock(
             activeGear.level,
@@ -5454,13 +6559,33 @@ export const useGameStore = create<GameStoreState>()(
           supplyShopStock: nextSupplyStock,
           supplyShopStockWp: nextSupplyStockWp,
           voucherShopStockWp: nextVoucherStockWp,
+          cardShopStockWp: nextCardStocks.cardShopStockWp,
+          cardChestStockWp: nextCardStocks.cardChestStockWp,
+          crateShopStockWp: nextCrateWpStock,
+          crateShopStockCredit: nextCrateCreditStock,
+          blackMarketOffer: rollBlackMarketMedalOffer(state.adminConfig),
           supplyShopRefresh: { used: 0 },
           wpMarketOffers: generateWpMarketOffers({
             shipyardBonus: hasOperationalShipyard(state.pilot),
+            adminConfig: state.adminConfig,
           }),
           battlesUntilRestock: SHOP_STOCK_CONFIG.restockEveryNBattles,
           hasSaveData: true,
         });
+      },
+
+      adminRerollCardShopNow: () => {
+        const state = get();
+        const next = rollCardShopStocks(
+          state.pilot.ownedOpeningCards,
+          state.adminConfig
+        );
+        set({
+          cardShopStockWp: next.cardShopStockWp,
+          cardChestStockWp: next.cardChestStockWp,
+          hasSaveData: true,
+        });
+        return next.cardShopStockWp;
       },
 
       adminForceAddShopItem: ({ templateId, slot, tier, rarity }) => {
@@ -5540,8 +6665,12 @@ export const useGameStore = create<GameStoreState>()(
         set((state) => ({
           pilot: {
             ...state.pilot,
-            ownedOpeningCards: OPENING_CARDS_LIST.map((c) => c.id),
+            ownedOpeningCards: getOpeningCardsList(state.adminConfig).map(
+              (c) => c.id
+            ),
           },
+          cardShopStockWp: [],
+          cardChestStockWp: [],
           hasSaveData: true,
         }));
       },
@@ -5705,6 +6834,13 @@ export const useGameStore = create<GameStoreState>()(
         });
       },
 
+      adminResetAllBaseSiege: () => {
+        set((state) => ({
+          pilot: resetAllBaseSiegePools(state.pilot, state.adminConfig.baseSiege),
+          hasSaveData: true,
+        }));
+      },
+
       adminUnlockAllGears: () => {
         set((state) => {
           const nextGears = { ...state.pilot.gears };
@@ -5725,12 +6861,48 @@ export const useGameStore = create<GameStoreState>()(
               clsId,
               state.adminConfig.starterSet
             ).pilot;
+            nextPilot = grantStarterEventPack(
+              nextPilot,
+              state.adminConfig.starterEvent,
+              clsId,
+              { voucherCfgOrAdmin: state.adminConfig }
+            ).pilot;
           }
           return {
             pilot: nextPilot,
             hasSaveData: true,
           };
         });
+      },
+
+      adminGrantStarterEventNow: () => {
+        let grantedCount = 0;
+        set((state) => {
+          const res = grantStarterEventPack(
+            state.pilot,
+            state.adminConfig.starterEvent,
+            state.pilot.activeGearId,
+            { force: true, voucherCfgOrAdmin: state.adminConfig }
+          );
+          grantedCount = res.granted.length;
+          if (res.granted.length === 0) return {};
+          soundFx.playConfirm();
+          return {
+            pilot: res.pilot,
+            hasSaveData: true,
+          };
+        });
+        return grantedCount;
+      },
+
+      adminResetStarterEventGranted: () => {
+        set((state) => ({
+          pilot: {
+            ...state.pilot,
+            starterEventGranted: [],
+          },
+          hasSaveData: true,
+        }));
       },
 
       adminUnlockAllSectors: () => {
@@ -5868,7 +7040,10 @@ export const useGameStore = create<GameStoreState>()(
           pilotName,
           starterClassId,
           Math.random,
-          state.adminConfig?.starterSet
+          state.adminConfig?.starterSet,
+          state.adminConfig?.starterEvent,
+          state.adminConfig?.vouchers,
+          state.adminConfig?.crateShop
         );
         const nextAdminConfig: AdminConfig = {
           ...state.adminConfig,
@@ -5883,6 +7058,13 @@ export const useGameStore = create<GameStoreState>()(
           supplyShopStock: fresh.supplyShopStock ?? [],
           supplyShopStockWp: fresh.supplyShopStockWp ?? [],
           voucherShopStockWp: fresh.voucherShopStockWp ?? [],
+          ...rollCardShopStocks(
+            fresh.pilot.ownedOpeningCards,
+            nextAdminConfig
+          ),
+          crateShopStockWp: fresh.crateShopStockWp ?? [],
+          crateShopStockCredit: fresh.crateShopStockCredit ?? [],
+          blackMarketOffer: rollBlackMarketMedalOffer(nextAdminConfig),
           supplyShopRefresh: fresh.supplyShopRefresh ?? { used: 0 },
           wpMarketOffers: fresh.wpMarketOffers,
           battlesUntilRestock: fresh.battlesUntilRestock,
@@ -5914,6 +7096,43 @@ export const useGameStore = create<GameStoreState>()(
           ok: true,
           nodes: nextActiveMap.nodes.length,
           lanes: nextActiveMap.lanes.length,
+        };
+      },
+
+      adminGiveSkillChest: (kind, qty = 1) => {
+        const safeQty = Math.max(
+          1,
+          Math.min(SUPPLY_STACK_CAP, Math.round(Number.isFinite(qty) ? qty : 1))
+        );
+        const state = get();
+        const prevOwned = getSkillCardChestOwnedCount(
+          state.pilot.consumables,
+          kind
+        );
+        const nextConsumables = grantSkillCardChest(
+          state.pilot.consumables ?? [],
+          kind,
+          safeQty
+        );
+        const nextOwned = getSkillCardChestOwnedCount(nextConsumables, kind);
+        const added = Math.max(0, nextOwned - prevOwned);
+        const lost = Math.max(0, safeQty - added);
+        soundFx.playConfirm();
+        set({
+          pilot: {
+            ...state.pilot,
+            consumables: nextConsumables,
+          },
+          hasSaveData: true,
+        });
+        return {
+          ok: true,
+          kind:
+            kind === 'active'
+              ? 'skill_chest_active'
+              : 'skill_chest_passive',
+          added,
+          lost,
         };
       },
 
@@ -6007,6 +7226,22 @@ export const useGameStore = create<GameStoreState>()(
         };
       },
 
+      adminGiveBuffCard: (cardId, qty) => {
+        const parsed = parseBuffCardId(cardId);
+        const amount = Math.max(
+          1,
+          Math.min(999, Math.floor(Number(qty) || 1))
+        );
+        if (!parsed) return { ok: false };
+        const normalizedId = getBuffCardId(parsed.kind, parsed.tier);
+        set((state) => ({
+          pilot: grantBuffCardToPilot(state.pilot, normalizedId, amount),
+          hasSaveData: true,
+        }));
+        soundFx.playConfirm();
+        return { ok: true, cardId: normalizedId, qty: amount };
+      },
+
       adminUpdateConfig: (patch) => {
         set((state) => {
           const nextFormation = patch.formation
@@ -6061,9 +7296,72 @@ export const useGameStore = create<GameStoreState>()(
               ? sanitizeMaxLevel(patch.maxLevel)
               : sanitizeMaxLevel(state.adminConfig.maxLevel);
           setRuntimeMaxLevel(nextMaxLevel);
+          const nextBaseSiege =
+            patch.baseSiege !== undefined
+              ? sanitizeBaseSiegeConfig(patch.baseSiege)
+              : sanitizeBaseSiegeConfig(state.adminConfig.baseSiege);
+          const nextBuffCards =
+            patch.buffCards !== undefined
+              ? sanitizeBuffCardsConfig(patch.buffCards)
+              : sanitizeBuffCardsConfig(state.adminConfig.buffCards);
+          const nextMaxUnitsPerSide = sanitizeMaxUnitsPerSide(
+            patch.maxUnitsPerSide !== undefined
+              ? patch.maxUnitsPerSide
+              : state.adminConfig.maxUnitsPerSide
+          );
+          const nextBattleSizeOverride = sanitizeBattleSizeOverride(
+            patch.battleSizeOverride !== undefined
+              ? patch.battleSizeOverride
+              : state.adminConfig.battleSizeOverride,
+            nextMaxUnitsPerSide
+          );
+          const nextSectorSizeRanges = sanitizeSectorSizeRanges(
+            patch.sectorSizeRanges !== undefined
+              ? patch.sectorSizeRanges
+              : state.adminConfig.sectorSizeRanges,
+            nextMaxUnitsPerSide
+          );
+          const nextRewardSoftCapUnits = sanitizeRewardSoftCapUnits(
+            patch.rewardSoftCapUnits !== undefined
+              ? patch.rewardSoftCapUnits
+              : state.adminConfig.rewardSoftCapUnits
+          );
           const nextAdminConfig: AdminConfig = {
             ...state.adminConfig,
             ...patch,
+            maxUnitsPerSide: nextMaxUnitsPerSide,
+            battleSizeOverride: nextBattleSizeOverride,
+            sectorSizeRanges: nextSectorSizeRanges,
+            rewardSoftCapUnits: nextRewardSoftCapUnits,
+            events:
+              patch.events !== undefined
+                ? sanitizeGameEvents(patch.events)
+                : sanitizeGameEvents(state.adminConfig.events),
+            eventCaps:
+              patch.eventCaps !== undefined
+                ? sanitizeEventCaps(patch.eventCaps)
+                : sanitizeEventCaps(state.adminConfig.eventCaps),
+            eventTimezone:
+              patch.eventTimezone !== undefined
+                ? sanitizeEventTimezone(patch.eventTimezone)
+                : sanitizeEventTimezone(state.adminConfig.eventTimezone),
+            baseSiege: nextBaseSiege,
+            buffCards: nextBuffCards,
+            npcBuffCards: sanitizeNpcBuffCardsConfig(
+              patch.npcBuffCards !== undefined
+                ? patch.npcBuffCards
+                : state.adminConfig.npcBuffCards
+            ),
+            voice: sanitizeVoiceConfig(
+              patch.voice !== undefined
+                ? patch.voice
+                : state.adminConfig.voice
+            ),
+            reinforcements: sanitizeReinforcementsConfig(
+              patch.reinforcements !== undefined
+                ? patch.reinforcements
+                : state.adminConfig.reinforcements
+            ),
             ...sanitizeSupplyShopExtraConfig({
               supplyShopMaxRefreshes:
                 patch.supplyShopMaxRefreshes ??
@@ -6107,6 +7405,26 @@ export const useGameStore = create<GameStoreState>()(
                 ? patch.activeSlots
                 : state.adminConfig.activeSlots
             ),
+            skillTiers: sanitizeSkillTiersConfig(
+              patch.skillTiers !== undefined
+                ? patch.skillTiers
+                : state.adminConfig.skillTiers
+            ),
+            skillWpCostFactor: sanitizeSkillWpCostFactor(
+              patch.skillWpCostFactor !== undefined
+                ? patch.skillWpCostFactor
+                : state.adminConfig.skillWpCostFactor
+            ),
+            skillCardPriceMult: sanitizeSkillCardPriceMult(
+              patch.skillCardPriceMult !== undefined
+                ? patch.skillCardPriceMult
+                : state.adminConfig.skillCardPriceMult
+            ),
+            priceOverrides: sanitizePriceOverrides(
+              patch.priceOverrides !== undefined
+                ? patch.priceOverrides
+                : state.adminConfig.priceOverrides
+            ),
             skillMods: sanitizeSkillMods(
               patch.skillMods !== undefined
                 ? patch.skillMods
@@ -6114,6 +7432,11 @@ export const useGameStore = create<GameStoreState>()(
               Array.isArray(patch.iconCatalogMods)
                 ? patch.iconCatalogMods
                 : state.adminConfig.iconCatalogMods
+            ),
+            cardShop: sanitizeCardShopConfig(
+              patch.cardShop !== undefined
+                ? patch.cardShop
+                : state.adminConfig.cardShop
             ),
             formation: nextFormation,
             autoEquip: nextAutoEquip,
@@ -6174,6 +7497,21 @@ export const useGameStore = create<GameStoreState>()(
                 ? patch.radarPopupBigMaxUnits
                 : state.adminConfig.radarPopupBigMaxUnits
             ),
+            logExpandedRecentRounds: sanitizeLogExpandedRecentRounds(
+              patch.logExpandedRecentRounds !== undefined
+                ? patch.logExpandedRecentRounds
+                : state.adminConfig.logExpandedRecentRounds
+            ),
+            cardFramesPerRowDesktop: sanitizeCardFramesPerRowDesktop(
+              patch.cardFramesPerRowDesktop !== undefined
+                ? patch.cardFramesPerRowDesktop
+                : state.adminConfig.cardFramesPerRowDesktop
+            ),
+            cardFramesPerRowPhone: sanitizeCardFramesPerRowPhone(
+              patch.cardFramesPerRowPhone !== undefined
+                ? patch.cardFramesPerRowPhone
+                : state.adminConfig.cardFramesPerRowPhone
+            ),
             pirates: nextPirates,
             spEconomy: nextSpEconomy,
             fluxTransfer: nextFluxTransfer,
@@ -6195,6 +7533,18 @@ export const useGameStore = create<GameStoreState>()(
               patch.supplyRewards !== undefined
                 ? sanitizeSupplyRewardsConfig(patch.supplyRewards)
                 : sanitizeSupplyRewardsConfig(state.adminConfig.supplyRewards),
+            crateShop:
+              patch.crateShop !== undefined
+                ? sanitizeCrateShopConfig(patch.crateShop)
+                : sanitizeCrateShopConfig(state.adminConfig.crateShop),
+            starterEvent: sanitizeStarterEventConfig(
+              patch.starterEvent !== undefined
+                ? patch.starterEvent
+                : state.adminConfig.starterEvent,
+              patch.vouchers !== undefined
+                ? patch.vouchers
+                : state.adminConfig.vouchers
+            ),
           };
           let updatedPilot =
             patch.formation &&
@@ -6231,6 +7581,22 @@ export const useGameStore = create<GameStoreState>()(
           return {
             adminConfig: nextAdminConfig,
             pilot: updatedPilot,
+            ...(patch.skillTiers !== undefined ||
+            patch.skillMods !== undefined ||
+            patch.cardShop !== undefined
+              ? {
+                  cardShopStockWp: sanitizeCardShopStock(
+                    state.cardShopStockWp,
+                    updatedPilot.ownedOpeningCards,
+                    nextAdminConfig
+                  ),
+                  cardChestStockWp: sanitizeCardChestStock(
+                    state.cardChestStockWp,
+                    updatedPilot.ownedOpeningCards,
+                    nextAdminConfig
+                  ),
+                }
+              : {}),
           };
         });
       },
@@ -6246,6 +7612,11 @@ export const useGameStore = create<GameStoreState>()(
             supplyShopStock: state.supplyShopStock,
             supplyShopStockWp: state.supplyShopStockWp,
             voucherShopStockWp: state.voucherShopStockWp,
+            cardShopStockWp: state.cardShopStockWp,
+            cardChestStockWp: state.cardChestStockWp,
+            crateShopStockWp: state.crateShopStockWp,
+            crateShopStockCredit: state.crateShopStockCredit,
+            blackMarketOffer: state.blackMarketOffer,
             supplyShopRefresh: state.supplyShopRefresh,
             wpMarketOffers: state.wpMarketOffers,
             battlesUntilRestock: state.battlesUntilRestock,
@@ -6443,6 +7814,11 @@ export const useGameStore = create<GameStoreState>()(
         supplyShopStock: state.supplyShopStock,
         supplyShopStockWp: state.supplyShopStockWp,
         voucherShopStockWp: state.voucherShopStockWp,
+        cardShopStockWp: state.cardShopStockWp,
+        cardChestStockWp: state.cardChestStockWp,
+        crateShopStockWp: state.crateShopStockWp,
+        crateShopStockCredit: state.crateShopStockCredit,
+        blackMarketOffer: state.blackMarketOffer,
         supplyShopRefresh: state.supplyShopRefresh,
         wpMarketOffers: state.wpMarketOffers,
         battlesUntilRestock: state.battlesUntilRestock,
@@ -6538,6 +7914,15 @@ export const useGameStore = create<GameStoreState>()(
               radarPopupBigMaxUnits: sanitizeRadarPopupBigMaxUnits(
                 rawAdmin.radarPopupBigMaxUnits
               ),
+              logExpandedRecentRounds: sanitizeLogExpandedRecentRounds(
+                rawAdmin.logExpandedRecentRounds
+              ),
+              cardFramesPerRowDesktop: sanitizeCardFramesPerRowDesktop(
+                rawAdmin.cardFramesPerRowDesktop
+              ),
+              cardFramesPerRowPhone: sanitizeCardFramesPerRowPhone(
+                rawAdmin.cardFramesPerRowPhone
+              ),
               ...sanitizeSupplyShopConfig(rawAdmin as Partial<AdminConfig>),
               ...sanitizeSupplyShopExtraConfig(rawAdmin as Partial<AdminConfig>),
               spEconomy: sanitizeSpEconomyConfig(rawAdmin.spEconomy),
@@ -6555,6 +7940,29 @@ export const useGameStore = create<GameStoreState>()(
               restorePctCap: sanitizeRestorePctCap(rawAdmin.restorePctCap),
               passiveSlots: sanitizePassiveSlotsConfig(rawAdmin.passiveSlots),
               activeSlots: sanitizeActiveSlotsConfig(rawAdmin.activeSlots),
+              skillTiers: sanitizeSkillTiersConfig(rawAdmin.skillTiers),
+              skillWpCostFactor: sanitizeSkillWpCostFactor(
+                rawAdmin.skillWpCostFactor
+              ),
+              skillCardPriceMult: sanitizeSkillCardPriceMult(
+                rawAdmin.skillCardPriceMult
+              ),
+              priceOverrides: sanitizePriceOverrides(rawAdmin.priceOverrides),
+              starterEvent: sanitizeStarterEventConfig(
+                rawAdmin.starterEvent,
+                rawAdmin.vouchers as AdminConfig['vouchers']
+              ),
+              buffCards: sanitizeBuffCardsConfig(rawAdmin.buffCards),
+              npcBuffCards: sanitizeNpcBuffCardsConfig(
+                rawAdmin.npcBuffCards as AdminConfig['npcBuffCards']
+              ),
+              cardShop: sanitizeCardShopConfig(rawAdmin.cardShop),
+              voice: sanitizeVoiceConfig(
+                rawAdmin.voice as AdminConfig['voice']
+              ),
+              reinforcements: sanitizeReinforcementsConfig(
+                rawAdmin.reinforcements as AdminConfig['reinforcements']
+              ),
               rewardMultiplier:
                 typeof state.adminConfig.rewardMultiplier === 'number' &&
                 Number.isFinite(state.adminConfig.rewardMultiplier) &&
@@ -6579,6 +7987,42 @@ export const useGameStore = create<GameStoreState>()(
             state.selectedSectorId = getDefaultSelectedNodeId();
           }
           if (state.pilot && typeof state.pilot === 'object') {
+            if (state.pilot.cards !== undefined) {
+              const sanitizedCards = sanitizeOwnedCards(state.pilot.cards);
+              if (Object.keys(sanitizedCards).length > 0) {
+                state.pilot.cards = sanitizedCards;
+              } else {
+                delete state.pilot.cards;
+              }
+            }
+            const sanitizedBuffCards = sanitizePilotBuffCards(
+              state.pilot.buffCards
+            );
+            if (Object.keys(sanitizedBuffCards).length > 0) {
+              state.pilot.buffCards = sanitizedBuffCards;
+            } else {
+              delete state.pilot.buffCards;
+            }
+            const sanitizedActiveBuffs = sanitizePilotActiveBuffs(
+              state.pilot.activeBuffs,
+              state.pilot.activeExpBoostBattles
+            );
+            if (Object.keys(sanitizedActiveBuffs).length > 0) {
+              state.pilot.activeBuffs = sanitizedActiveBuffs;
+            } else {
+              delete state.pilot.activeBuffs;
+            }
+            delete state.pilot.activeExpBoostBattles;
+            if (state.pilot.starterEventGranted !== undefined) {
+              const sanitizedGranted = sanitizeStarterEventGranted(
+                state.pilot.starterEventGranted
+              );
+              if (sanitizedGranted.length > 0) {
+                state.pilot.starterEventGranted = sanitizedGranted;
+              } else {
+                delete state.pilot.starterEventGranted;
+              }
+            }
             if (
               !Array.isArray(state.pilot.squadFormation) ||
               state.pilot.squadFormation.length === 0
@@ -6654,6 +8098,39 @@ export const useGameStore = create<GameStoreState>()(
           } else {
             state.voucherShopStockWp = rollVoucherShopStockWp(state.adminConfig.vouchers);
           }
+          if (!Array.isArray(state.cardShopStockWp)) {
+            state.cardShopStockWp = rollCardShopStock(
+              state.pilot?.ownedOpeningCards ?? [],
+              state.adminConfig
+            );
+          } else {
+            state.cardShopStockWp = sanitizeCardShopStock(
+              state.cardShopStockWp,
+              state.pilot?.ownedOpeningCards ?? [],
+              state.adminConfig
+            );
+          }
+          if (!Array.isArray(state.cardChestStockWp)) {
+            state.cardChestStockWp = rollCardChestStock(
+              state.pilot?.ownedOpeningCards ?? [],
+              state.adminConfig
+            );
+          } else {
+            state.cardChestStockWp = sanitizeCardChestStock(
+              state.cardChestStockWp,
+              state.pilot?.ownedOpeningCards ?? [],
+              state.adminConfig
+            );
+          }
+          state.crateShopStockWp = Array.isArray(state.crateShopStockWp)
+            ? sanitizeCrateShopStock(state.crateShopStockWp)
+            : [];
+          state.crateShopStockCredit = Array.isArray(state.crateShopStockCredit)
+            ? sanitizeCrateShopStock(state.crateShopStockCredit)
+            : [];
+          state.blackMarketOffer = sanitizeBlackMarketMedalOffer(
+            state.blackMarketOffer
+          );
           state.supplyShopRefresh = sanitizeSupplyShopRefresh(
             state.supplyShopRefresh
           );
@@ -6663,6 +8140,7 @@ export const useGameStore = create<GameStoreState>()(
           ) {
             state.wpMarketOffers = generateWpMarketOffers({
               shipyardBonus: hasOperationalShipyard(state.pilot),
+              adminConfig: state.adminConfig,
             });
           }
           if (

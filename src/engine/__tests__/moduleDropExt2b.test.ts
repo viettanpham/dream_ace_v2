@@ -235,7 +235,8 @@ describe('EXT2b — Module drops, shop stock & Admin sanitize', () => {
       CURRENT_SAVE_VERSION,
       createRng(12)
     );
-    expect(CURRENT_SAVE_VERSION).toBe(13);
+    // Save version bumped across later tasks (TEST-FIX)
+    expect(CURRENT_SAVE_VERSION).toBeGreaterThanOrEqual(13);
     expect(migrated.adminConfig.moduleDrop).toEqual(DEFAULT_MODULE_DROP_CONFIG);
   });
 });

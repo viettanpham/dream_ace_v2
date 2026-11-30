@@ -6,6 +6,7 @@ import {
   cloneEnrageConfig,
   cloneFluxTransferConfig,
   clonePassiveSlotsConfig,
+  cloneSkillTiersConfig,
   cloneSpEconomyConfig,
   cloneStealthConfig,
   DEFAULT_ACTIVE_SLOTS_CONFIG,
@@ -16,7 +17,10 @@ import {
   DEFAULT_PASSIVE_SCALE_AFTER_5,
   DEFAULT_PASSIVE_SLOTS_CONFIG,
   DEFAULT_RESTORE_PCT_CAP,
+  DEFAULT_SKILL_CARD_PRICE_MULT,
   DEFAULT_SKILL_MAX_LEVEL,
+  DEFAULT_SKILL_TIERS_CONFIG,
+  DEFAULT_SKILL_WP_COST_FACTOR,
   DEFAULT_SP_ECONOMY_CONFIG,
   DEFAULT_STEALTH_CONFIG,
   getUnlockedPassiveSlots,
@@ -29,10 +33,46 @@ import {
   sanitizePassiveScaleAfter5,
   sanitizePassiveSlotsConfig,
   sanitizeRestorePctCap,
+  sanitizeSkillCardPriceMult,
   sanitizeSkillMaxLevel,
+  sanitizeSkillWpCostFactor,
   sanitizeSpEconomyConfig,
   sanitizeStealthConfig,
 } from '../data/balance';
+import {
+  cloneDefaultEventCaps,
+  cloneDefaultEvents,
+  DEFAULT_EVENT_TIMEZONE,
+} from '../data/events';
+import {
+  sanitizeEventCaps,
+  sanitizeEventTimezone,
+  sanitizeGameEvents,
+  sanitizePilotEventState,
+} from './events';
+import {
+  cloneBuffCardsConfig,
+  DEFAULT_BUFF_CARDS_CONFIG,
+  sanitizeBuffCardsConfig,
+  sanitizePilotActiveBuffs,
+  sanitizePilotBuffCards,
+} from '../data/buffCards';
+import {
+  cloneNpcBuffCardsConfig,
+  DEFAULT_NPC_BUFF_CARDS_CONFIG,
+  sanitizeNpcBuffCardsConfig,
+} from './buffCards';
+import {
+  cloneReinforcementsConfig,
+  DEFAULT_MAX_UNITS_PER_SIDE,
+  DEFAULT_REINFORCEMENTS_CONFIG,
+  DEFAULT_REWARD_SOFT_CAP_UNITS,
+  sanitizeBattleSizeOverride,
+  sanitizeMaxUnitsPerSide,
+  sanitizeReinforcementsConfig,
+  sanitizeRewardSoftCapUnits,
+  sanitizeSectorSizeRanges,
+} from './battleSize';
 import {
   DEFAULT_CARD_POPUP_END_SCALE_PCT,
   DEFAULT_CARD_POPUP_FLIGHT_MS,
@@ -60,6 +100,12 @@ import {
   sanitizePrestageConfig,
 } from './prestage';
 import {
+  cloneBaseSiegeConfig,
+  DEFAULT_BASE_SIEGE_CONFIG,
+  getBaseSiegeMax,
+  sanitizeBaseSiegeConfig,
+} from './baseSiege';
+import {
   cloneModuleDropConfig,
   DEFAULT_MODULE_DROP_CONFIG,
   sanitizeModuleDropConfig,
@@ -71,6 +117,18 @@ import {
   DEFAULT_SUPPLY_REWARDS_CONFIG,
   sanitizeSupplyRewardsConfig,
 } from './supplyRewards';
+import { sanitizePriceOverrides } from './itemPrice';
+import {
+  cloneCardShopConfig,
+  DEFAULT_CARD_SHOP_CONFIG,
+  rollCardChestStock,
+  rollCardShopStock,
+  rollCardShopStocks,
+  sanitizeCardChestStock,
+  sanitizeCardShopConfig,
+  sanitizeCardShopStock,
+} from './cardShop';
+import { cloneVoiceConfig, sanitizeVoiceConfig } from './voice';
 import { EMPTY_STAT_BLOCK, MECH_CLASS_LIST } from '../data/classes';
 import {
   BUILTIN_ITEM_REGISTRY_TAG,
@@ -95,6 +153,7 @@ import {
   getSkillById,
   LEGACY_SKILL_ID_MAP,
   sanitizeSkillMods,
+  sanitizeSkillTiersConfig,
   SKILLS_LIST,
 } from '../data/skills';
 import { SUPPLY_TEMPLATES } from '../data/consumables';
@@ -121,7 +180,11 @@ import type {
   BattleSize,
   BattleSpeed,
   BattleViewMode,
+  BlackMarketMedalOffer,
+  CardShopChestKind,
   ConsumableItem,
+  CrateShopConfig,
+  CrateShopListing,
   GearUnit,
   InventoryFilterState,
   ItemInstance,
@@ -206,6 +269,8 @@ import {
   DEFAULT_SUPPLY_WP_MAX_COPIES,
   DEFAULT_SUPPLY_WP_MIN_TIER,
   DEFAULT_SUPPLY_WP_PRICE_DIVISOR,
+  cloneCrateShopConfig,
+  DEFAULT_CRATE_SHOP_CONFIG,
   generateCategorizedShopStock,
   generateSupplyShopStock,
   generateSupplyShopStockWp,
@@ -213,7 +278,13 @@ import {
   getMaxGearLevel,
   hasOperationalShipyard,
   migrateLegacySupplyShopAdminFields,
+  rollBlackMarketMedalOffer,
+  rollCrateShopStockCredit,
+  rollCrateShopStockWp,
   rollVoucherShopStockWp,
+  sanitizeBlackMarketMedalOffer,
+  sanitizeCrateShopConfig,
+  sanitizeCrateShopStock,
   sanitizeSupplyShopConfig,
   sanitizeSupplyShopExtraConfig,
   sanitizeSupplyShopRefresh,
@@ -233,12 +304,39 @@ import {
   grantStarterSetToGear,
 } from './starter';
 import {
+  cloneStarterEventConfig,
+  DEFAULT_STARTER_EVENT_CONFIG,
+  grantStarterEventPack,
+  sanitizeOwnedCards,
+  sanitizeStarterEventConfig,
+  sanitizeStarterEventGranted,
+} from './starterEvent';
+import {
+  cloneCardTiersConfig,
+  DEFAULT_CARD_TIERS_CONFIG,
+  sanitizeCardTiersConfig,
+} from './cardTiers';
+import {
+  cloneMedalsConfig,
+  DEFAULT_MEDALS_CONFIG,
+  sanitizeMedalsConfig,
+  sanitizePilotMedals,
+} from './medals';
+import {
+  cloneMonthlyEconomyConfig,
+  DEFAULT_MONTHLY_ECONOMY_CONFIG,
+  sanitizeMonthlyEconomyConfig,
+} from './monthlyEconomy';
+import {
+  cloneSupplyBuffMultPct,
   cloneSupplyEconomyConfig,
+  DEFAULT_SUPPLY_BUFF_MULT_PCT,
   DEFAULT_SUPPLY_ECONOMY_CONFIG,
   DEFAULT_SUPPLY_LOADOUT_SLOTS,
   DEFAULT_SUPPLY_SCAN_COUNT,
   DEFAULT_SUPPLY_USES_PER_TURN,
   sanitizeConsumables,
+  sanitizeSupplyBuffMultPct,
   sanitizeSupplyEconomyConfig,
   sanitizeSupplyLoadout,
   sanitizeSupplyLoadoutSlots,
@@ -266,7 +364,7 @@ import {
 
 export { createDefaultWorldClock };
 
-export const CURRENT_SAVE_VERSION = 15;
+export const CURRENT_SAVE_VERSION = 16;
 
 export {
   DEFAULT_EXTENDER_LEVELS_PER_SOCKET,
@@ -387,6 +485,11 @@ export interface PersistedCampaignState {
   supplyShopStock?: SupplyShopListing[];
   supplyShopStockWp?: SupplyShopWpListing[];
   voucherShopStockWp?: import('../types/game').VoucherShopListing[];
+  cardShopStockWp?: string[];
+  cardChestStockWp?: CardShopChestKind[];
+  crateShopStockWp?: CrateShopListing[];
+  crateShopStockCredit?: CrateShopListing[];
+  blackMarketOffer?: BlackMarketMedalOffer | null;
   supplyShopRefresh?: SupplyShopRefreshState;
   wpMarketOffers: WpMarketOffer[];
   battlesUntilRestock: number;
@@ -410,7 +513,6 @@ const VALID_CLASSES = new Set<MechClassId>([
 ]);
 
 const VALID_SPEEDS = new Set<BattleSpeed>(ALLOWED_BATTLE_SPEEDS);
-const VALID_BATTLE_SIZES = new Set<BattleSize>([4, 6, 8]);
 
 export const DEFAULT_NOTICE_DURATION_SEC = 10;
 
@@ -421,13 +523,57 @@ export function sanitizeNoticeDurationSec(raw: unknown): number {
   return Math.max(0, Math.min(120, Math.round(raw)));
 }
 
+export const DEFAULT_LOG_EXPANDED_RECENT_ROUNDS = 3;
+export const DEFAULT_CARD_FRAMES_PER_ROW_DESKTOP = 3;
+export const DEFAULT_CARD_FRAMES_PER_ROW_PHONE = 2;
+
+function sanitizePositiveIntWithDefault(
+  raw: unknown,
+  defaultValue: number
+): number {
+  if (raw === undefined) return defaultValue;
+  if (raw === null) return 1;
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (trimmed === '') return 1;
+    const parsed = Number(trimmed);
+    if (!Number.isFinite(parsed) || parsed < 1) return 1;
+    return Math.floor(parsed);
+  }
+  if (typeof raw !== 'number' || !Number.isFinite(raw) || raw < 1) {
+    return 1;
+  }
+  return Math.floor(raw);
+}
+
+export function sanitizeLogExpandedRecentRounds(raw: unknown): number {
+  return sanitizePositiveIntWithDefault(
+    raw,
+    DEFAULT_LOG_EXPANDED_RECENT_ROUNDS
+  );
+}
+
+export function sanitizeCardFramesPerRowDesktop(raw: unknown): number {
+  return sanitizePositiveIntWithDefault(
+    raw,
+    DEFAULT_CARD_FRAMES_PER_ROW_DESKTOP
+  );
+}
+
+export function sanitizeCardFramesPerRowPhone(raw: unknown): number {
+  return sanitizePositiveIntWithDefault(raw, DEFAULT_CARD_FRAMES_PER_ROW_PHONE);
+}
+
 export function createDefaultAdminConfig(): AdminConfig {
   return {
     godMode: false,
     oneHitKills: false,
     alwaysWin: false,
     rewardMultiplier: BALANCE_CONFIG.rewardMultDefault,
+    rewardSoftCapUnits: DEFAULT_REWARD_SOFT_CAP_UNITS,
+    maxUnitsPerSide: DEFAULT_MAX_UNITS_PER_SIDE,
     battleSizeOverride: null,
+    sectorSizeRanges: {},
     softEnrageEnabled: true,
     enrage: cloneEnrageConfig(DEFAULT_ENRAGE_CONFIG),
     battleRewards: cloneBattleRewardsConfig(DEFAULT_BATTLE_REWARDS_CONFIG),
@@ -467,8 +613,12 @@ export function createDefaultAdminConfig(): AdminConfig {
     warehouseCapacity: DEFAULT_WAREHOUSE_CAPACITY,
     ignoreFrontline: false,
     noticeDurationSec: DEFAULT_NOTICE_DURATION_SEC,
+    logExpandedRecentRounds: DEFAULT_LOG_EXPANDED_RECENT_ROUNDS,
+    cardFramesPerRowDesktop: DEFAULT_CARD_FRAMES_PER_ROW_DESKTOP,
+    cardFramesPerRowPhone: DEFAULT_CARD_FRAMES_PER_ROW_PHONE,
     supplyLoadoutSlots: DEFAULT_SUPPLY_LOADOUT_SLOTS,
     supplyUsesPerTurn: DEFAULT_SUPPLY_USES_PER_TURN,
+    supplyBuffMultPct: cloneSupplyBuffMultPct(DEFAULT_SUPPLY_BUFF_MULT_PCT),
     supplyScanCount: DEFAULT_SUPPLY_SCAN_COUNT,
     supplyShopMinTypes: DEFAULT_SUPPLY_SHOP_MIN_TYPES,
     supplyShopMaxTypes: DEFAULT_SUPPLY_SHOP_MAX_TYPES,
@@ -495,9 +645,28 @@ export function createDefaultAdminConfig(): AdminConfig {
     restorePctCap: DEFAULT_RESTORE_PCT_CAP,
     passiveSlots: clonePassiveSlotsConfig(DEFAULT_PASSIVE_SLOTS_CONFIG),
     activeSlots: cloneActiveSlotsConfig(DEFAULT_ACTIVE_SLOTS_CONFIG),
+    skillTiers: cloneSkillTiersConfig(DEFAULT_SKILL_TIERS_CONFIG),
+    skillWpCostFactor: DEFAULT_SKILL_WP_COST_FACTOR,
+    skillCardPriceMult: DEFAULT_SKILL_CARD_PRICE_MULT,
+    priceOverrides: {},
     supplyRewards: cloneSupplyRewardsConfig(DEFAULT_SUPPLY_REWARDS_CONFIG),
+    crateShop: cloneCrateShopConfig(DEFAULT_CRATE_SHOP_CONFIG),
+    starterEvent: cloneStarterEventConfig(DEFAULT_STARTER_EVENT_CONFIG),
+    baseSiege: cloneBaseSiegeConfig(DEFAULT_BASE_SIEGE_CONFIG),
+    buffCards: cloneBuffCardsConfig(DEFAULT_BUFF_CARDS_CONFIG),
+    npcBuffCards: cloneNpcBuffCardsConfig(DEFAULT_NPC_BUFF_CARDS_CONFIG),
+    voice: cloneVoiceConfig(),
+    cardTiers: cloneCardTiersConfig(DEFAULT_CARD_TIERS_CONFIG),
+    medals: cloneMedalsConfig(DEFAULT_MEDALS_CONFIG),
+    monthlyEconomy: cloneMonthlyEconomyConfig(DEFAULT_MONTHLY_ECONOMY_CONFIG),
+    showMonthReport: true,
     skillMods: [],
+    cardShop: cloneCardShopConfig(DEFAULT_CARD_SHOP_CONFIG),
     mapPack: null,
+    events: cloneDefaultEvents(),
+    eventCaps: cloneDefaultEventCaps(),
+    eventTimezone: DEFAULT_EVENT_TIMEZONE,
+    reinforcements: cloneReinforcementsConfig(DEFAULT_REINFORCEMENTS_CONFIG),
     showRawI18nKeys: false,
   };
 }
@@ -506,24 +675,44 @@ export function createFreshCampaignState(
   name = 'Vance',
   starterClassId: MechClassId = 'striker',
   rng: () => number = Math.random,
-  starterConfig?: StarterSetConfig
+  starterConfig?: StarterSetConfig,
+  starterEventConfig?: AdminConfig['starterEvent'],
+  voucherConfig?: AdminConfig['vouchers'],
+  crateShopConfig?: CrateShopConfig | null
 ): PersistedCampaignState {
   const adminConfig = createDefaultAdminConfig();
   if (starterConfig) {
     adminConfig.starterSet = sanitizeStarterSetConfig(starterConfig);
   }
+  if (voucherConfig) {
+    adminConfig.vouchers = sanitizeVoucherConfig(voucherConfig);
+  }
+  if (starterEventConfig) {
+    adminConfig.starterEvent = sanitizeStarterEventConfig(
+      starterEventConfig,
+      adminConfig.vouchers
+    );
+  }
+  if (crateShopConfig) {
+    adminConfig.crateShop = sanitizeCrateShopConfig(crateShopConfig);
+  }
   const basePilot: PilotAccount = {
     ...createDefaultPilotAccount(name, starterClassId, []),
     consumables: [],
     vouchers: {},
-    activeExpBoostBattles: 0,
     activeEnchantBonusPct: 0,
   };
-  const { pilot } = grantStarterSetToGear(
+  const { pilot: withStarterGear } = grantStarterSetToGear(
     basePilot,
     starterClassId,
     adminConfig.starterSet ?? DEFAULT_STARTER_SET_CONFIG,
     rng
+  );
+  const { pilot } = grantStarterEventPack(
+    withStarterGear,
+    adminConfig.starterEvent ?? DEFAULT_STARTER_EVENT_CONFIG,
+    starterClassId,
+    { voucherCfgOrAdmin: adminConfig }
   );
   const freshSupplyShopStock = generateSupplyShopStock(
     1,
@@ -538,6 +727,11 @@ export function createFreshCampaignState(
     SUPPLY_TEMPLATES,
     rng
   );
+  const freshCardStocks = rollCardShopStocks(
+    pilot.ownedOpeningCards,
+    adminConfig,
+    rng
+  );
   return {
     pilot,
     shopStock: generateCategorizedShopStock(
@@ -548,9 +742,14 @@ export function createFreshCampaignState(
     supplyShopStock: freshSupplyShopStock,
     supplyShopStockWp: freshSupplyShopStockWp,
     voucherShopStockWp: rollVoucherShopStockWp(adminConfig.vouchers, rng),
+    cardShopStockWp: freshCardStocks.cardShopStockWp,
+    cardChestStockWp: freshCardStocks.cardChestStockWp,
+    crateShopStockWp: rollCrateShopStockWp(adminConfig.crateShop, rng),
+    crateShopStockCredit: rollCrateShopStockCredit(adminConfig.crateShop, rng),
+    blackMarketOffer: rollBlackMarketMedalOffer(adminConfig, rng),
     supplyShopRefresh: { used: 0 },
     wpMarketOffers: generateWpMarketOffers(
-      { shipyardBonus: hasOperationalShipyard(pilot) },
+      { shipyardBonus: hasOperationalShipyard(pilot), adminConfig },
       rng
     ),
     battlesUntilRestock: SHOP_STOCK_CONFIG.restockEveryNBattles,
@@ -818,8 +1017,53 @@ export function migrateV14ToV15(
   };
 }
 
+export function migrateV15ToV16(
+  state: PersistedCampaignState,
+  raw: Record<string, unknown>
+): PersistedCampaignState {
+  const rawAdmin =
+    raw.adminConfig && typeof raw.adminConfig === 'object'
+      ? (raw.adminConfig as Record<string, unknown>)
+      : {};
+  const rawPilot =
+    raw.pilot && typeof raw.pilot === 'object'
+      ? (raw.pilot as Record<string, unknown>)
+      : {};
+  const nextEvents = sanitizeGameEvents(
+    rawAdmin.events !== undefined ? rawAdmin.events : state.adminConfig.events
+  );
+  const nextEventCaps = sanitizeEventCaps(
+    rawAdmin.eventCaps !== undefined
+      ? rawAdmin.eventCaps
+      : state.adminConfig.eventCaps
+  );
+  const nextEventTimezone = sanitizeEventTimezone(
+    rawAdmin.eventTimezone !== undefined
+      ? rawAdmin.eventTimezone
+      : state.adminConfig.eventTimezone
+  );
+  const nextEventState = sanitizePilotEventState(
+    rawPilot.eventState !== undefined
+      ? rawPilot.eventState
+      : state.pilot.eventState
+  );
+  return {
+    ...state,
+    pilot: {
+      ...state.pilot,
+      eventState: nextEventState,
+    },
+    adminConfig: {
+      ...state.adminConfig,
+      events: nextEvents,
+      eventCaps: nextEventCaps,
+      eventTimezone: nextEventTimezone,
+    },
+  };
+}
+
 /**
- * Pure, crash-proof save migration from v1/v2/v3/v4 into canonical v15 (chained through each save version).
+ * Pure, crash-proof save migration from v1/v2/v3/v4 into canonical v16 (chained through each save version).
  */
 export function migrateSaveData(
   persistedState: unknown,
@@ -855,7 +1099,7 @@ export function migrateSaveData(
       ? raw.selectedSectorId
       : getDefaultSelectedNodeId();
 
-  const rawSizeOverride = Number(rawAdmin.battleSizeOverride) as BattleSize;
+  const maxUnitsPerSide = sanitizeMaxUnitsPerSide(rawAdmin.maxUnitsPerSide);
   const safeMinStock = Math.max(
     1,
     Math.min(10, Math.floor(Number(rawAdmin.shopMinStock) || defAdmin.shopMinStock))
@@ -874,9 +1118,16 @@ export function migrateSaveData(
       rawAdmin.rewardMultiplier > 0
         ? rawAdmin.rewardMultiplier
         : BALANCE_CONFIG.rewardMultDefault,
-    battleSizeOverride: VALID_BATTLE_SIZES.has(rawSizeOverride)
-      ? rawSizeOverride
-      : null,
+    rewardSoftCapUnits: sanitizeRewardSoftCapUnits(rawAdmin.rewardSoftCapUnits),
+    maxUnitsPerSide,
+    battleSizeOverride: sanitizeBattleSizeOverride(
+      rawAdmin.battleSizeOverride,
+      maxUnitsPerSide
+    ),
+    sectorSizeRanges: sanitizeSectorSizeRanges(
+      rawAdmin.sectorSizeRanges,
+      maxUnitsPerSide
+    ),
     softEnrageEnabled:
       typeof rawAdmin.softEnrageEnabled === 'boolean'
         ? rawAdmin.softEnrageEnabled
@@ -973,8 +1224,18 @@ export function migrateSaveData(
         ? rawAdmin.ignoreFrontline
         : false,
     noticeDurationSec: sanitizeNoticeDurationSec(rawAdmin.noticeDurationSec),
+    logExpandedRecentRounds: sanitizeLogExpandedRecentRounds(
+      rawAdmin.logExpandedRecentRounds
+    ),
+    cardFramesPerRowDesktop: sanitizeCardFramesPerRowDesktop(
+      rawAdmin.cardFramesPerRowDesktop
+    ),
+    cardFramesPerRowPhone: sanitizeCardFramesPerRowPhone(
+      rawAdmin.cardFramesPerRowPhone
+    ),
     supplyLoadoutSlots: sanitizeSupplyLoadoutSlots(rawAdmin.supplyLoadoutSlots),
     supplyUsesPerTurn: sanitizeSupplyUsesPerTurn(rawAdmin.supplyUsesPerTurn),
+    supplyBuffMultPct: sanitizeSupplyBuffMultPct(rawAdmin.supplyBuffMultPct),
     supplyScanCount: sanitizeSupplyScanCount(rawAdmin.supplyScanCount),
     ...sanitizeSupplyShopConfig(
       migrateLegacySupplyShopAdminFields(rawAdmin as Partial<AdminConfig>)
@@ -1001,15 +1262,40 @@ export function migrateSaveData(
     restorePctCap: sanitizeRestorePctCap(rawAdmin.restorePctCap),
     passiveSlots: sanitizePassiveSlotsConfig(rawAdmin.passiveSlots),
     activeSlots: sanitizeActiveSlotsConfig(rawAdmin.activeSlots),
+    skillTiers: sanitizeSkillTiersConfig(rawAdmin.skillTiers),
+    skillWpCostFactor: sanitizeSkillWpCostFactor(rawAdmin.skillWpCostFactor),
+    skillCardPriceMult: sanitizeSkillCardPriceMult(rawAdmin.skillCardPriceMult),
+    priceOverrides: sanitizePriceOverrides(rawAdmin.priceOverrides),
     battleRewards: sanitizeBattleRewardsConfig(rawAdmin.battleRewards),
     battlePenalty: sanitizeBattlePenaltyConfig(rawAdmin.battlePenalty),
     vouchers: sanitizeVoucherConfig(rawAdmin.vouchers),
+    starterEvent: sanitizeStarterEventConfig(
+      rawAdmin.starterEvent,
+      sanitizeVoucherConfig(rawAdmin.vouchers)
+    ),
     supplyRewards: sanitizeSupplyRewardsConfig(rawAdmin.supplyRewards),
+    crateShop: sanitizeCrateShopConfig(rawAdmin.crateShop),
+    baseSiege: sanitizeBaseSiegeConfig(rawAdmin.baseSiege),
+    buffCards: sanitizeBuffCardsConfig(rawAdmin.buffCards),
+    npcBuffCards: sanitizeNpcBuffCardsConfig(rawAdmin.npcBuffCards),
+    voice: sanitizeVoiceConfig(rawAdmin.voice as AdminConfig['voice']),
+    cardTiers: sanitizeCardTiersConfig(rawAdmin.cardTiers),
+    medals: sanitizeMedalsConfig(rawAdmin.medals),
+    monthlyEconomy: sanitizeMonthlyEconomyConfig(rawAdmin.monthlyEconomy),
+    showMonthReport:
+      typeof rawAdmin.showMonthReport === 'boolean'
+        ? rawAdmin.showMonthReport
+        : true,
     skillMods: sanitizeSkillMods(
       rawAdmin.skillMods,
       Array.isArray(rawAdmin.iconCatalogMods) ? rawAdmin.iconCatalogMods : []
     ),
+    cardShop: sanitizeCardShopConfig(rawAdmin.cardShop),
     mapPack: sanitizedMapPack,
+    events: sanitizeGameEvents(rawAdmin.events),
+    eventCaps: sanitizeEventCaps(rawAdmin.eventCaps),
+    eventTimezone: sanitizeEventTimezone(rawAdmin.eventTimezone),
+    reinforcements: sanitizeReinforcementsConfig(rawAdmin.reinforcements),
     showRawI18nKeys: Boolean(rawAdmin.showRawI18nKeys),
   };
 
@@ -1179,7 +1465,8 @@ export function migrateSaveData(
       ? Array.from(
           new Set(
             rawPilot.ownedOpeningCards.filter(
-              (id) => typeof id === 'string' && Boolean(getOpeningCardById(id))
+              (id) =>
+                typeof id === 'string' && Boolean(getOpeningCardById(id, adminConfig))
             )
           )
         )
@@ -1211,6 +1498,37 @@ export function migrateSaveData(
       const rawB = rawPilot.baseStates?.[sec.id];
       const defB = defaultBases[sec.id];
       if (rawB && typeof rawB === 'object') {
+        const { maxShield, maxHp } = getBaseSiegeMax(
+          sec.baseType,
+          adminConfig.baseSiege
+        );
+        const cleanSiegeShield =
+          typeof rawB.siegeShield === 'number' && Number.isFinite(rawB.siegeShield)
+            ? Math.max(0, Math.min(maxShield, Math.round(rawB.siegeShield)))
+            : undefined;
+        const cleanSiegeHp =
+          typeof rawB.siegeHp === 'number' && Number.isFinite(rawB.siegeHp)
+            ? Math.max(0, Math.min(maxHp, Math.round(rawB.siegeHp)))
+            : undefined;
+        const cleanLastAttacked =
+          typeof rawB.lastAttackedMonth === 'number' &&
+          Number.isFinite(rawB.lastAttackedMonth) &&
+          rawB.lastAttackedMonth >= 1
+            ? Math.floor(rawB.lastAttackedMonth)
+            : undefined;
+        const cleanLastRepairHp =
+          typeof rawB.lastRepairHpMonth === 'number' &&
+          Number.isFinite(rawB.lastRepairHpMonth) &&
+          rawB.lastRepairHpMonth >= 1
+            ? Math.floor(rawB.lastRepairHpMonth)
+            : undefined;
+        const cleanLastRepairShield =
+          typeof rawB.lastRepairShieldMonth === 'number' &&
+          Number.isFinite(rawB.lastRepairShieldMonth) &&
+          rawB.lastRepairShieldMonth >= 1
+            ? Math.floor(rawB.lastRepairShieldMonth)
+            : undefined;
+
         cleanBaseStates[sec.id] = {
           faction:
             rawB.faction === 'allied' ||
@@ -1238,6 +1556,17 @@ export function migrateSaveData(
             Boolean(getMapNodeById(rawB.attackFromSectorId))
               ? rawB.attackFromSectorId
               : null,
+          ...(cleanSiegeShield !== undefined ? { siegeShield: cleanSiegeShield } : {}),
+          ...(cleanSiegeHp !== undefined ? { siegeHp: cleanSiegeHp } : {}),
+          ...(cleanLastAttacked !== undefined
+            ? { lastAttackedMonth: cleanLastAttacked }
+            : {}),
+          ...(cleanLastRepairHp !== undefined
+            ? { lastRepairHpMonth: cleanLastRepairHp }
+            : {}),
+          ...(cleanLastRepairShield !== undefined
+            ? { lastRepairShieldMonth: cleanLastRepairShield }
+            : {}),
         };
       } else {
         cleanBaseStates[sec.id] = {
@@ -1398,6 +1727,16 @@ export function migrateSaveData(
     );
 
     const sanitizedSectorSupply = sanitizeSectorSupply(rawPilot.sectorSupply);
+    const sanitizedCards = sanitizeOwnedCards(rawPilot.cards);
+    const sanitizedStarterEventGranted = sanitizeStarterEventGranted(
+      rawPilot.starterEventGranted
+    );
+    const sanitizedBuffCards = sanitizePilotBuffCards(rawPilot.buffCards);
+    const sanitizedMedals = sanitizePilotMedals(rawPilot.medals);
+    const sanitizedActiveBuffs = sanitizePilotActiveBuffs(
+      rawPilot.activeBuffs,
+      rawPilot.activeExpBoostBattles
+    );
 
     const migratedPilot: PilotAccount = {
       name: pilotNameClean,
@@ -1419,10 +1758,19 @@ export function migrateSaveData(
       activeBonusMission: rawPilot.activeBonusMission ?? null,
       consumables: rawConsumables,
       vouchers: sanitizeOwnedVouchers(rawPilot.vouchers, adminConfig.vouchers),
-      activeExpBoostBattles: Math.max(
-        0,
-        Number(rawPilot.activeExpBoostBattles) || 0
-      ),
+      ...(Object.keys(sanitizedCards).length > 0 ? { cards: sanitizedCards } : {}),
+      ...(Object.keys(sanitizedBuffCards).length > 0
+        ? { buffCards: sanitizedBuffCards }
+        : {}),
+      ...(Object.keys(sanitizedMedals).length > 0
+        ? { medals: sanitizedMedals }
+        : {}),
+      ...(Object.keys(sanitizedActiveBuffs).length > 0
+        ? { activeBuffs: sanitizedActiveBuffs }
+        : {}),
+      ...(sanitizedStarterEventGranted.length > 0
+        ? { starterEventGranted: sanitizedStarterEventGranted }
+        : {}),
       activeEnchantBonusPct: Math.max(
         0,
         Number(rawPilot.activeEnchantBonusPct) || 0
@@ -1430,6 +1778,7 @@ export function migrateSaveData(
       squadFormation,
       formationCustomized,
       pirateIncidents: sanitizedPirateIncidents,
+      eventState: sanitizePilotEventState(rawPilot.eventState),
     };
 
     const migratedWithStarter =
@@ -1488,6 +1837,40 @@ export function migrateSaveData(
           ? sanitizedVoucherShopStockWp
           : rollVoucherShopStockWp(adminConfig.vouchers, rng);
 
+    const migratedCardShopStockWp = Array.isArray(raw.cardShopStockWp)
+      ? sanitizeCardShopStock(
+          raw.cardShopStockWp,
+          finalMigratedPilot.ownedOpeningCards,
+          adminConfig
+        )
+      : rollCardShopStock(
+          finalMigratedPilot.ownedOpeningCards,
+          adminConfig,
+          rng
+        );
+
+    const migratedCardChestStockWp = Array.isArray(raw.cardChestStockWp)
+      ? sanitizeCardChestStock(
+          raw.cardChestStockWp,
+          finalMigratedPilot.ownedOpeningCards,
+          adminConfig
+        )
+      : rollCardChestStock(
+          finalMigratedPilot.ownedOpeningCards,
+          adminConfig,
+          rng
+        );
+
+    const migratedCrateShopStockWp = Array.isArray(raw.crateShopStockWp)
+      ? sanitizeCrateShopStock(raw.crateShopStockWp)
+      : [];
+    const migratedCrateShopStockCredit = Array.isArray(raw.crateShopStockCredit)
+      ? sanitizeCrateShopStock(raw.crateShopStockCredit)
+      : [];
+    const migratedBlackMarketOffer = sanitizeBlackMarketMedalOffer(
+      raw.blackMarketOffer
+    );
+
     const v14State: PersistedCampaignState = {
       pilot: finalMigratedPilot,
       shopStock:
@@ -1501,12 +1884,17 @@ export function migrateSaveData(
       supplyShopStock: migratedSupplyShopStock,
       supplyShopStockWp: migratedSupplyShopStockWp,
       voucherShopStockWp: migratedVoucherShopStockWp,
+      cardShopStockWp: migratedCardShopStockWp,
+      cardChestStockWp: migratedCardChestStockWp,
+      crateShopStockWp: migratedCrateShopStockWp,
+      crateShopStockCredit: migratedCrateShopStockCredit,
+      blackMarketOffer: migratedBlackMarketOffer,
       supplyShopRefresh: sanitizeSupplyShopRefresh(raw.supplyShopRefresh),
       wpMarketOffers:
         rawWpOffers.length > 0
           ? rawWpOffers
           : generateWpMarketOffers(
-              { shipyardBonus: hasOperationalShipyard(finalMigratedPilot) },
+              { shipyardBonus: hasOperationalShipyard(finalMigratedPilot), adminConfig },
               rng
             ),
       battlesUntilRestock,
@@ -1521,7 +1909,9 @@ export function migrateSaveData(
       language,
       adminConfig,
     };
-    return version < 15 ? migrateV14ToV15(v14State, raw, rng) : v14State;
+    const v15State =
+      version < 15 ? migrateV14ToV15(v14State, raw, rng) : v14State;
+    return version < 16 ? migrateV15ToV16(v15State, raw) : v15State;
   }
 
   // Case B: Legacy v1 / v2 / v3 save (`raw.player`) -> migrate into v5 per-Gear model!
@@ -1663,7 +2053,6 @@ export function migrateSaveData(
     activeBonusMission: null,
     consumables: [],
     vouchers: {},
-    activeExpBoostBattles: 0,
     activeEnchantBonusPct: 0,
     squadFormation: createDefaultSquadFormation(
       typeof legacyPlayer.name === 'string' &&
@@ -1700,6 +2089,11 @@ export function migrateSaveData(
     rng
   );
 
+  const legacyCardStocks = rollCardShopStocks(
+    finalLegacyPilot.ownedOpeningCards,
+    adminConfig,
+    rng
+  );
   const legacyV14State: PersistedCampaignState = {
     pilot: finalLegacyPilot,
     shopStock: generateCategorizedShopStock(
@@ -1710,9 +2104,14 @@ export function migrateSaveData(
     supplyShopStock: legacySupplyShopStock,
     supplyShopStockWp: legacySupplyShopStockWp,
     voucherShopStockWp: rollVoucherShopStockWp(adminConfig.vouchers, rng),
+    cardShopStockWp: legacyCardStocks.cardShopStockWp,
+    cardChestStockWp: legacyCardStocks.cardChestStockWp,
+    crateShopStockWp: [],
+    crateShopStockCredit: [],
+    blackMarketOffer: null,
     supplyShopRefresh: sanitizeSupplyShopRefresh(raw.supplyShopRefresh),
     wpMarketOffers: generateWpMarketOffers(
-      { shipyardBonus: hasOperationalShipyard(finalLegacyPilot) },
+      { shipyardBonus: hasOperationalShipyard(finalLegacyPilot), adminConfig },
       rng
     ),
     battlesUntilRestock,
@@ -1727,5 +2126,6 @@ export function migrateSaveData(
     language,
     adminConfig,
   };
-  return migrateV14ToV15(legacyV14State, raw, rng);
+  const legacyV15State = migrateV14ToV15(legacyV14State, raw, rng);
+  return migrateV15ToV16(legacyV15State, raw);
 }

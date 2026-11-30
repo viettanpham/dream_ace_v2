@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { useI18n } from '../i18n';
 
@@ -43,14 +44,14 @@ export function BottomSheet({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [open, onClose]);
 
-  if (!open) return null;
+  if (!open || typeof document === 'undefined') return null;
 
   const panelSizeClasses =
     size === 'large'
       ? `w-full md:w-[90vw] md:max-w-none md:h-[90dvh] ${maxHeightClass} md:max-h-[90dvh]`
       : `w-full md:max-w-lg ${maxHeightClass}`;
 
-  return (
+  return createPortal(
     <div
       data-testid={testId}
       className={`fixed inset-0 ${zIndexClass} flex items-end md:items-center justify-center bg-slate-950/75 backdrop-blur-sm`}
@@ -111,6 +112,7 @@ export function BottomSheet({
           </div>
         )}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

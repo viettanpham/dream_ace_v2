@@ -951,7 +951,8 @@ export function rollBattleItemDrops(
   won: boolean,
   rng: () => number = Math.random,
   itemLevels?: ItemLevelsConfig,
-  moduleDrop?: ModuleDropConfig
+  moduleDrop?: ModuleDropConfig,
+  dropRateMult = 1
 ): ItemInstance[] {
   const sector = getSectorById(sectorId);
   const cfg = DROP_CONFIG[sector.difficulty];
@@ -981,13 +982,22 @@ export function rollBattleItemDrops(
     return null;
   };
 
+  const safeDropRateMult =
+    typeof dropRateMult === 'number' && Number.isFinite(dropRateMult)
+      ? Math.max(0, dropRateMult)
+      : 1;
+
   for (const enemy of destroyedEnemies) {
     if (drops.length >= cfg.maxDropsPerBattle) break;
-    const effectiveChance = enemy.isBoss
+    const baseChance = enemy.isBoss
       ? 1.0
       : won
       ? cfg.perEnemyDropChance
       : cfg.perEnemyDropChance * 0.45;
+    const effectiveChance =
+      enemy.isBoss || safeDropRateMult === 1
+        ? baseChance
+        : Math.min(1, Math.max(0, baseChance * safeDropRateMult));
     if (rng() > effectiveChance) continue;
 
     const tpl = pickTemplateForDrop();
@@ -1014,12 +1024,16 @@ export function rollBattleItemDrops(
 
   // Victory pity drop so progression feels rewarding
   if (won && drops.length === 0) {
-    const pityChance =
+    const basePityChance =
       sector.difficulty === 'Elite'
         ? 0.95
         : sector.difficulty === 'Hard'
         ? 0.75
         : 0.55;
+    const pityChance =
+      safeDropRateMult === 1
+        ? basePityChance
+        : Math.min(1, Math.max(0, basePityChance * safeDropRateMult));
     if (rng() < pityChance) {
       const tpl = pickTemplateForDrop();
       if (tpl) {

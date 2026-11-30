@@ -1,4 +1,12 @@
 import { getSupplyTemplateById, SUPPLY_TEMPLATES } from '../data/consumables';
+import {
+  BUFF_CARD_KINDS,
+  getBuffCardId,
+  getBuffCardPercent,
+  getBuffCardRatePct,
+  getBuffCardWpPrice,
+  resolveBuffCardsConfig,
+} from '../data/buffCards';
 import { PRICE_FORMULA } from '../data/itemPricing';
 import { EQUIPMENT_SLOTS, ITEM_TEMPLATES } from '../data/items';
 import { SECTORS_CATALOG } from '../data/maps';
@@ -6,12 +14,19 @@ import {
   DEFAULT_ADMIN_SHOP_RARITY_WEIGHTS,
   SHOP_STOCK_CONFIG,
 } from '../data/shopConfig';
+import { getEffectiveShopPriceMultiplier } from './events';
 import type {
   AdminConfig,
+  BlackMarketMedalOffer,
   ConsumableKind,
+  CrateShopConfig,
+  CrateShopListing,
+  CrateShopPriceFactorConfig,
+  CrateShopSideConfig,
   ItemLevelsConfig,
   ItemRarity,
   ItemTemplate,
+  MedalsConfig,
   ModuleDropConfig,
   PaperDollSlot,
   PilotAccount,
@@ -26,6 +41,12 @@ import type {
   VoucherShopListing,
   WpMarketOffer,
 } from '../types/game';
+import {
+  getMedalId,
+  getMedalWpValue,
+  parseMedalId,
+  resolveMedalsConfig,
+} from './medals';
 import {
   getAllVouchers,
   getVoucherMaxStock,
@@ -42,6 +63,7 @@ import {
 } from './itemLevels';
 import { pickEligibleModuleTemplate, sanitizeModuleDropConfig } from './moduleDrop';
 import { SUPPLY_STACK_CAP } from './supplies';
+import { estimateCrateValue } from './supplyRewards';
 
 let wpOfferSeq = 1;
 
@@ -249,16 +271,19 @@ export function generateWpMarketOffers(
     minOffers?: number;
     maxOffers?: number;
     shipyardBonus?: boolean;
+    adminConfig?: Partial<AdminConfig> | null;
   } = {},
   rng: () => number = Math.random
 ): WpMarketOffer[] {
+  const maxOffersCap = options.maxOffers ?? SHOP_STOCK_CONFIG.wpMaxOffers;
   const count = rollWeightedStockCount(
     options.minOffers ?? SHOP_STOCK_CONFIG.wpMinOffers,
-    options.maxOffers ?? SHOP_STOCK_CONFIG.wpMaxOffers,
+    maxOffersCap,
     SHOP_STOCK_CONFIG.stockCountWeights,
     options.shipyardBonus ? 1 : 0,
     rng
   );
+  const buffCfg = resolveBuffCardsConfig(options.adminConfig);
 
   const kindPool: ConsumableKind[] = [
     'equipment_crate',
@@ -315,11 +340,46 @@ export function generateWpMarketOffers(
       offers.push({
         id,
         kind: 'exp_boost',
-        battlesCount: SHOP_STOCK_CONFIG.wpOffers.expBoost.battlesCount,
-        bonusPct: SHOP_STOCK_CONFIG.wpOffers.expBoost.expBonusPct,
+        cardId: getBuffCardId('exp', 0),
+        buffKind: 'exp',
+        tier: 0,
+        battlesCount: buffCfg.battlesPerCard,
+        bonusPct: getBuffCardPercent('exp', 0, buffCfg),
         wpCost: SHOP_STOCK_CONFIG.wpOffers.expBoost.wpCost,
         soldOut: false,
       });
+    }
+  }
+
+  for (const tier of [1, 2, 3, 4, 5]) {
+    const ratePct = getBuffCardRatePct(tier, buffCfg.shop);
+    if (ratePct <= 0 || rng() * 100 >= ratePct) continue;
+    const buffKind =
+      BUFF_CARD_KINDS[Math.floor(rng() * BUFF_CARD_KINDS.length)] ?? 'attack';
+    const cardId = getBuffCardId(buffKind, tier);
+    wpOfferSeq += 1;
+    const offer: WpMarketOffer = {
+      id: `wp_offer_${Date.now().toString(36)}_${wpOfferSeq}_${Math.floor(
+        rng() * 1e5
+      ).toString(36)}`,
+      kind: 'buff_card',
+      cardId,
+      buffKind,
+      tier,
+      bonusPct: getBuffCardPercent(buffKind, tier, buffCfg),
+      battlesCount: buffCfg.battlesPerCard,
+      wpCost: getBuffCardWpPrice(buffKind, tier, buffCfg),
+      soldOut: false,
+    };
+    if (offers.length < maxOffersCap) {
+      offers.push(offer);
+    } else {
+      const replaceIdx = offers.findIndex(
+        (o, idx) => idx >= guaranteedKinds.length && o.kind !== 'buff_card'
+      );
+      if (replaceIdx >= 0) {
+        offers[replaceIdx] = offer;
+      }
     }
   }
 
@@ -330,7 +390,10 @@ export function generateWpMarketOffers(
  * Helper to derive CategorizedShopOptions from AdminConfig + PilotAccount.
  */
 export function buildShopOptionsFromState(
-  pilot: Pick<PilotAccount, 'baseStates'> | null | undefined,
+  pilot:
+    | (Pick<PilotAccount, 'baseStates'> & Partial<Pick<PilotAccount, 'eventState'>>)
+    | null
+    | undefined,
   adminConfig?: Partial<AdminConfig> | null
 ): CategorizedShopOptions {
   const customWeights =
@@ -352,7 +415,7 @@ export function buildShopOptionsFromState(
     minStock: adminConfig?.shopMinStock ?? SHOP_STOCK_CONFIG.minStockPerCategory,
     maxStock: adminConfig?.shopMaxStock ?? SHOP_STOCK_CONFIG.maxStockPerCategory,
     rarityWeights: customWeights,
-    priceMultiplier: adminConfig?.shopPriceMultiplier ?? 1.0,
+    priceMultiplier: getEffectiveShopPriceMultiplier(pilot, adminConfig),
     shipyardBonus: hasOperationalShipyard(pilot),
     itemLevels: adminConfig?.itemLevels,
     moduleDrop: adminConfig?.moduleDrop,
@@ -759,8 +822,11 @@ export function sanitizeSupplyShopStockWp(
 
 export function getSupplyWpPrice(
   template: Pick<SupplyTemplate, 'family' | 'tier' | 'priceOverride'> &
-    Partial<Pick<SupplyTemplate, 'effects'>>,
-  cfg?: Pick<AdminConfig, 'supplyWpPriceDivisor' | 'supplyEconomy'> | null
+    Partial<Pick<SupplyTemplate, 'id' | 'effects'>>,
+  cfg?:
+    | (Pick<AdminConfig, 'supplyWpPriceDivisor' | 'supplyEconomy'> &
+        Partial<Pick<AdminConfig, 'priceOverrides'>>)
+    | null
 ): number {
   const crPrice = computeSupplyPrice(template, cfg);
   const divisor = sanitizeSupplyWpPriceDivisor(cfg?.supplyWpPriceDivisor);
@@ -772,6 +838,23 @@ const WP_CORE_FAMILIES: readonly SupplyFamily[] = [
   'sp_kit',
   'shield_kit',
 ];
+
+const WP_EXCLUDED_SUPPLY_EFFECTS: ReadonlySet<string> = new Set([
+  'reset_cooldowns',
+  'cleanse_debuffs',
+  'grant_dodge',
+  'grant_speed_pct',
+  'grant_attack_pct',
+  'grant_defense_pct',
+  'grant_crit_pct',
+]);
+
+function isExcludedFromWpSupplyShop(
+  tpl: Pick<SupplyTemplate, 'family' | 'effects'>
+): boolean {
+  if (tpl.family === 'buff') return true;
+  return tpl.effects.some((e) => WP_EXCLUDED_SUPPLY_EFFECTS.has(e.kind));
+}
 
 export function generateSupplyShopStockWp(
   maxGearLevel: number,
@@ -800,7 +883,13 @@ export function generateSupplyShopStockWp(
   const seenIds = new Set<string>();
   const unlockedByFamily = new Map<SupplyFamily, SupplyTemplate[]>();
   for (const tpl of templates) {
-    if (tpl.unlockLevel > levelCap || seenIds.has(tpl.id)) continue;
+    if (
+      tpl.unlockLevel > levelCap ||
+      seenIds.has(tpl.id) ||
+      isExcludedFromWpSupplyShop(tpl)
+    ) {
+      continue;
+    }
     seenIds.add(tpl.id);
     const list = unlockedByFamily.get(tpl.family);
     if (list) list.push(tpl);
@@ -942,3 +1031,329 @@ export function rollVoucherShopStockWp(
     };
   });
 }
+
+export const CRATE_SHOP_MIN_CHANCE = 0;
+export const CRATE_SHOP_MAX_CHANCE = 100;
+export const CRATE_SHOP_MIN_SLOTS = 0;
+export const CRATE_SHOP_MAX_SLOTS = 6;
+export const CRATE_SHOP_MIN_PER_SLOT = 1;
+export const CRATE_SHOP_MAX_PER_SLOT = 99;
+export const CRATE_SHOP_MIN_PRICE = 1;
+export const CRATE_SHOP_WP_MAX_PRICE = 1_000_000;
+export const CRATE_SHOP_CREDIT_MAX_PRICE = 100_000_000;
+export const CRATE_SHOP_PRICE_FACTOR_MIN_PCT = 10;
+export const CRATE_SHOP_PRICE_FACTOR_MAX_PCT = 1000;
+
+export const DEFAULT_CRATE_SHOP_PRICE_FACTOR: CrateShopPriceFactorConfig = {
+  enabled: false,
+  creditPct: 100,
+};
+
+export const DEFAULT_CRATE_SHOP_CONFIG: CrateShopConfig = {
+  wp: {
+    chancePct: 10,
+    maxSlots: 2,
+    maxPerSlot: 10,
+    price: 10,
+  },
+  credit: {
+    chancePct: 5,
+    maxSlots: 3,
+    maxPerSlot: 5,
+    price: 1000,
+  },
+  priceFactor: { ...DEFAULT_CRATE_SHOP_PRICE_FACTOR },
+};
+
+export function cloneCrateShopConfig(
+  cfg: CrateShopConfig = DEFAULT_CRATE_SHOP_CONFIG
+): CrateShopConfig {
+  return {
+    wp: { ...cfg.wp },
+    credit: { ...cfg.credit },
+    priceFactor: sanitizeCrateShopPriceFactor(cfg.priceFactor),
+  };
+}
+
+function clampCrateShopInt(
+  raw: unknown,
+  min: number,
+  max: number,
+  fallback: number
+): number {
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) return fallback;
+  return Math.max(min, Math.min(max, Math.round(raw)));
+}
+
+function sanitizeCrateShopPriceFactor(raw: unknown): CrateShopPriceFactorConfig {
+  const r = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+  return {
+    enabled:
+      typeof r.enabled === 'boolean'
+        ? r.enabled
+        : DEFAULT_CRATE_SHOP_PRICE_FACTOR.enabled,
+    creditPct: clampCrateShopInt(
+      r.creditPct,
+      CRATE_SHOP_PRICE_FACTOR_MIN_PCT,
+      CRATE_SHOP_PRICE_FACTOR_MAX_PCT,
+      DEFAULT_CRATE_SHOP_PRICE_FACTOR.creditPct
+    ),
+  };
+}
+
+function sanitizeCrateShopSide(
+  raw: unknown,
+  def: CrateShopSideConfig,
+  maxPrice: number
+): CrateShopSideConfig {
+  const r = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+  return {
+    chancePct: clampCrateShopInt(
+      r.chancePct,
+      CRATE_SHOP_MIN_CHANCE,
+      CRATE_SHOP_MAX_CHANCE,
+      def.chancePct
+    ),
+    maxSlots: clampCrateShopInt(
+      r.maxSlots,
+      CRATE_SHOP_MIN_SLOTS,
+      CRATE_SHOP_MAX_SLOTS,
+      def.maxSlots
+    ),
+    maxPerSlot: clampCrateShopInt(
+      r.maxPerSlot,
+      CRATE_SHOP_MIN_PER_SLOT,
+      CRATE_SHOP_MAX_PER_SLOT,
+      def.maxPerSlot
+    ),
+    price: clampCrateShopInt(
+      r.price,
+      CRATE_SHOP_MIN_PRICE,
+      maxPrice,
+      def.price
+    ),
+  };
+}
+
+export function sanitizeCrateShopConfig(raw: unknown): CrateShopConfig {
+  const r = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+  return {
+    wp: sanitizeCrateShopSide(
+      r.wp,
+      DEFAULT_CRATE_SHOP_CONFIG.wp,
+      CRATE_SHOP_WP_MAX_PRICE
+    ),
+    credit: sanitizeCrateShopSide(
+      r.credit,
+      DEFAULT_CRATE_SHOP_CONFIG.credit,
+      CRATE_SHOP_CREDIT_MAX_PRICE
+    ),
+    priceFactor: sanitizeCrateShopPriceFactor(r.priceFactor),
+  };
+}
+
+export function getDeployedGearLevel(
+  pilot: Pick<PilotAccount, 'gears' | 'activeGearId'> | null | undefined
+): number {
+  if (!pilot?.gears) return 1;
+  const activeGear = pilot.activeGearId
+    ? pilot.gears[pilot.activeGearId]
+    : undefined;
+  const rawLevel = activeGear?.level;
+  if (typeof rawLevel === 'number' && Number.isFinite(rawLevel)) {
+    return Math.max(1, Math.floor(rawLevel));
+  }
+  return 1;
+}
+
+export function getCrateCreditPrice(
+  pilot: Pick<PilotAccount, 'gears' | 'activeGearId'> | null | undefined,
+  adminConfig?: Partial<
+    Pick<
+      AdminConfig,
+      'crateShop' | 'supplyRewards' | 'supplyEconomy' | 'priceOverrides'
+    >
+  > | null
+): number {
+  const cfg = sanitizeCrateShopConfig(adminConfig?.crateShop);
+  if (!cfg.priceFactor?.enabled) {
+    return cfg.credit.price;
+  }
+  const gearLevel = getDeployedGearLevel(pilot);
+  const expected = estimateCrateValue(adminConfig, gearLevel);
+  return Math.max(
+    CRATE_SHOP_MIN_PRICE,
+    Math.round((expected * cfg.priceFactor.creditPct) / 100)
+  );
+}
+
+export function sanitizeCrateShopStock(rawStock: unknown): CrateShopListing[] {
+  if (!Array.isArray(rawStock)) return [];
+  const seenSlots = new Set<string>();
+  const clean: CrateShopListing[] = [];
+
+  for (const entry of rawStock) {
+    if (!entry || typeof entry !== 'object') continue;
+    const rawSlotId = (entry as { slotId?: unknown }).slotId;
+    const slotId = typeof rawSlotId === 'string' ? rawSlotId.trim() : '';
+    if (!slotId || seenSlots.has(slotId)) continue;
+    seenSlots.add(slotId);
+    const rawRem = (entry as { remaining?: unknown }).remaining;
+    const remaining =
+      typeof rawRem === 'number' && Number.isFinite(rawRem)
+        ? Math.max(0, Math.min(SUPPLY_STACK_CAP, Math.round(rawRem)))
+        : 0;
+    clean.push({ slotId, remaining });
+  }
+
+  return clean;
+}
+
+function resolveCrateShopConfig(
+  cfgOrAdmin?: CrateShopConfig | Pick<AdminConfig, 'crateShop'> | null
+): CrateShopConfig {
+  if (!cfgOrAdmin) return cloneCrateShopConfig(DEFAULT_CRATE_SHOP_CONFIG);
+  if ('wp' in cfgOrAdmin || 'credit' in cfgOrAdmin) {
+    return sanitizeCrateShopConfig(cfgOrAdmin);
+  }
+  return sanitizeCrateShopConfig(cfgOrAdmin.crateShop);
+}
+
+export function rollCrateShopStockSide(
+  sideCfg: CrateShopSideConfig,
+  prefix: string,
+  rng: () => number = Math.random
+): CrateShopListing[] {
+  const maxSlots = clampCrateShopInt(
+    sideCfg.maxSlots,
+    CRATE_SHOP_MIN_SLOTS,
+    CRATE_SHOP_MAX_SLOTS,
+    0
+  );
+  const chancePct = clampCrateShopInt(
+    sideCfg.chancePct,
+    CRATE_SHOP_MIN_CHANCE,
+    CRATE_SHOP_MAX_CHANCE,
+    0
+  );
+  const maxPerSlot = clampCrateShopInt(
+    sideCfg.maxPerSlot,
+    CRATE_SHOP_MIN_PER_SLOT,
+    CRATE_SHOP_MAX_PER_SLOT,
+    1
+  );
+  if (maxSlots <= 0 || chancePct <= 0) return [];
+
+  const result: CrateShopListing[] = [];
+  for (let i = 0; i < maxSlots; i++) {
+    const hit = chancePct >= 100 || rng() * 100 < chancePct;
+    if (!hit) continue;
+    result.push({
+      slotId: `${prefix}-${i}`,
+      remaining: rollIntInclusive(1, maxPerSlot, rng),
+    });
+  }
+  return result;
+}
+
+export function rollCrateShopStockWp(
+  cfgOrAdmin?: CrateShopConfig | Pick<AdminConfig, 'crateShop'> | null,
+  rng: () => number = Math.random
+): CrateShopListing[] {
+  const cfg = resolveCrateShopConfig(cfgOrAdmin);
+  return rollCrateShopStockSide(cfg.wp, 'crate-wp', rng);
+}
+
+export function rollCrateShopStockCredit(
+  cfgOrAdmin?: CrateShopConfig | Pick<AdminConfig, 'crateShop'> | null,
+  rng: () => number = Math.random
+): CrateShopListing[] {
+  const cfg = resolveCrateShopConfig(cfgOrAdmin);
+  return rollCrateShopStockSide(cfg.credit, 'crate-credit', rng);
+}
+
+let blackMarketSeq = 1;
+
+export function rollBlackMarketMedalOffer(
+  cfgOrAdmin?: MedalsConfig | AdminConfig | null,
+  rng: () => number = Math.random
+): BlackMarketMedalOffer | null {
+  const cfg = resolveMedalsConfig(cfgOrAdmin);
+  const ratePct = Math.max(0, Math.min(10, cfg.blackMarketRatePct));
+  if (ratePct <= 0 || rng() * 100 >= ratePct) {
+    return null;
+  }
+
+  let totalWeight = 0;
+  for (let i = 0; i < 5; i++) {
+    totalWeight += Math.max(0, cfg.blackMarketWeights[i] ?? 0);
+  }
+  if (totalWeight <= 0) return null;
+
+  let roll = rng() * totalWeight;
+  let chosenTier: 1 | 2 | 3 | 4 | 5 = 1;
+  for (let i = 0; i < 5; i++) {
+    const w = Math.max(0, cfg.blackMarketWeights[i] ?? 0);
+    if (w <= 0) continue;
+    roll -= w;
+    if (roll <= 0) {
+      chosenTier = (i + 1) as 1 | 2 | 3 | 4 | 5;
+      break;
+    }
+  }
+
+  const wpValue = getMedalWpValue(chosenTier, cfg);
+  const creditPrice = Math.max(
+    1,
+    Math.round(wpValue * cfg.blackMarketCreditPerWp)
+  );
+  blackMarketSeq += 1;
+  return {
+    id: `bm_medal_${Date.now().toString(36)}_${blackMarketSeq}_${Math.floor(
+      rng() * 1e5
+    ).toString(36)}`,
+    kind: 'medal',
+    medalId: getMedalId(chosenTier),
+    tier: chosenTier,
+    wpValue,
+    creditPrice,
+    soldOut: false,
+  };
+}
+
+export function sanitizeBlackMarketMedalOffer(
+  raw: unknown
+): BlackMarketMedalOffer | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const obj = raw as Record<string, unknown>;
+  if (obj.kind !== 'medal') return null;
+  const parsed = parseMedalId(obj.medalId);
+  const tierRaw = typeof obj.tier === 'number' ? obj.tier : parsed?.tier;
+  const tier =
+    tierRaw === 1 || tierRaw === 2 || tierRaw === 3 || tierRaw === 4 || tierRaw === 5
+      ? tierRaw
+      : parsed?.tier ?? null;
+  if (!tier) return null;
+  const wpValue =
+    typeof obj.wpValue === 'number' && Number.isFinite(obj.wpValue)
+      ? Math.max(1, Math.round(obj.wpValue))
+      : getMedalWpValue(tier);
+  const creditPrice =
+    typeof obj.creditPrice === 'number' && Number.isFinite(obj.creditPrice)
+      ? Math.max(1, Math.round(obj.creditPrice))
+      : wpValue * 1500;
+  const id =
+    typeof obj.id === 'string' && obj.id.trim().length > 0
+      ? obj.id.trim()
+      : `bm_medal_${tier}`;
+  return {
+    id,
+    kind: 'medal',
+    medalId: getMedalId(tier),
+    tier,
+    wpValue,
+    creditPrice,
+    soldOut: Boolean(obj.soldOut),
+  };
+}
+

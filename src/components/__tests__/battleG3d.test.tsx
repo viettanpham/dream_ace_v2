@@ -334,7 +334,8 @@ describe('Task G3d — i18n audit, detailed status chips, readable combat log, p
 
     expect(slowDetail.fullText).toBe('Làm chậm: -30% Tốc (2 lượt)');
     expect(regenDetail.fullText).toBe('Hồi Phục HP: +93/lượt (2 lượt)');
-    expect(shieldBreakDetail.fullText).toBe('Vỡ Khiên: Khóa Khiên (2 lượt)');
+    // (TEST-FIX): shield_break wording updated to 'Khiên vỡ: Khởi động lại N lượt'
+    expect(shieldBreakDetail.fullText).toBe('Khiên vỡ: Khởi động lại 2 lượt');
     expect(defDownDetail.fullText).toBe('Giảm Giáp: -30% Giáp (2 lượt)');
 
     // Card view shows compact StatusChip value text ONLY (no effect names or "(N lượt)")

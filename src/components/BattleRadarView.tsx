@@ -10,6 +10,7 @@ import {
 import { HelpCircle, Radio, X } from 'lucide-react';
 import { getCatalogRow } from '../data/iconCatalog';
 import {
+  getCatalogRowForActiveStatus,
   getCatalogRowForStatus,
   getStatusVisualKind,
   sortStatusEffects,
@@ -63,6 +64,20 @@ import {
   type TargetValidityResult,
 } from '../utils/battleDisplay';
 import {
+  computeDesktopLaneFit,
+  computeDesktopSlotPosition,
+  computeLargeLaneGrid,
+  computeLargeSlotPosition,
+  computeMediumSlotHitRect,
+  computePhoneFitRadius,
+  computePhoneMediumRadius,
+  DESKTOP_ZOOM_STRIP_WIDTH_PX,
+  getBattleSizeClass,
+  LARGE_DESKTOP_HEADER_HEIGHT_PX,
+  shouldShowRadarMiniChips,
+  type BattleSizeClass,
+} from '../utils/radarSizeLayout';
+import {
   getCardPopupSymbol,
   isSpPopupText,
   parseCardPopupDisplay,
@@ -71,6 +86,8 @@ import {
   advanceRadarFloatingLabel,
   createRadarFloatingLabelQueue,
   enqueueRadarFloatingLabel,
+  formatCompactFloatingNumberText,
+  LARGE_RADAR_MAX_FLOATING_LABELS,
   pruneDeadRadarFloatingLabels,
   RADAR_FLOATING_LABEL_DURATION_MS,
   RADAR_FLOATING_LABEL_MAX_QUEUED,
@@ -87,11 +104,16 @@ import {
   resolveRadarPopupConfig,
 } from '../utils/radarPopup';
 import {
+  BattleUnitFrame,
+  countUnitBuffDebuff,
+} from './BattleUnitFrame';
+import {
   BattleVfxOverlay,
   type ManualAimLineSpec,
   type RowSlideEffect,
 } from './BattleVfxOverlay';
 import { CatalogIcon } from './CatalogIcon';
+import { RadarBlip } from './RadarBlip';
 import { StatusChip } from './StatusChip';
 
 interface BattleRadarViewProps {
@@ -136,9 +158,16 @@ export interface RowLaneRect {
   badgeY: number;
   badgeAnchor: 'start' | 'middle' | 'end';
   isEmptyCollapsed?: boolean;
+  isZoomed?: boolean;
+  isZoomStrip?: boolean;
 }
 
-type MarkerShapeKind =
+export interface RadarZoomedLaneKey {
+  side: 'ally' | 'enemy';
+  row: CombatRow;
+}
+
+export type MarkerShapeKind =
   | 'player-hex'
   | 'ally-circle'
   | 'enemy-diamond'
@@ -169,7 +198,7 @@ function getTeamHex(role: TeamColorRole): string {
   }
 }
 
-function getMarkerShape(unit: CombatUnit): MarkerShapeKind {
+export function getMarkerShape(unit: CombatUnit): MarkerShapeKind {
   if (unit.side === 'ally') {
     return unit.isPlayer ? 'player-hex' : 'ally-circle';
   }
@@ -201,7 +230,7 @@ function getPopupColorClass(
   }
 }
 
-function getPolygonPoints(sides: number, radius: number, offsetDeg = -90): string {
+export function getPolygonPoints(sides: number, radius: number, offsetDeg = -90): string {
   const pts: string[] = [];
   for (let i = 0; i < sides; i += 1) {
     const rad = ((offsetDeg + (360 / sides) * i) * Math.PI) / 180;
@@ -212,12 +241,12 @@ function getPolygonPoints(sides: number, radius: number, offsetDeg = -90): strin
   return pts.join(' ');
 }
 
-function getDiamondPoints(radius: number): string {
+export function getDiamondPoints(radius: number): string {
   const r = radius * 1.1;
   return `0,${(-r).toFixed(2)} ${r.toFixed(2)},0 0,${r.toFixed(2)} ${(-r).toFixed(2)},0`;
 }
 
-function getFortressPoints(radius: number): string {
+export function getFortressPoints(radius: number): string {
   const half = radius * 0.96;
   const cham = radius * 0.34;
   return `${(-half + cham).toFixed(2)},${(-half).toFixed(2)} ${(half - cham).toFixed(2)},${(-half).toFixed(2)} ${half.toFixed(2)},${(-half + cham).toFixed(2)} ${half.toFixed(2)},${(half - cham).toFixed(2)} ${(half - cham).toFixed(2)},${half.toFixed(2)} ${(-half + cham).toFixed(2)},${half.toFixed(2)} ${(-half).toFixed(2)},${(half - cham).toFixed(2)} ${(-half).toFixed(2)},${(-half + cham).toFixed(2)}`;
@@ -406,28 +435,57 @@ export function computeLaneTokenRadius(
   isLandscape: boolean,
   lane: RowLaneRect | undefined,
   countInLane: number,
-  squadSize: number
+  squadSize: number,
+  sizeClass: BattleSizeClass = 'small'
 ): number {
+  if (sizeClass === 'large') {
+    const fallbackLane = isLandscape
+      ? { x: 10, y: 46, w: 110.67, h: 366 }
+      : { x: 8, y: 44, w: 364, h: 70.33 };
+    return computeLargeLaneGrid(isLandscape, lane ?? fallbackLane, countInLane)
+      .radius;
+  }
+
+  if (sizeClass === 'medium') {
+    if (isLandscape) {
+      if (!lane) {
+        return computeDesktopLaneFit(366, countInLane, 'medium').radius;
+      }
+      return computeDesktopLaneFit(lane.h, countInLane, 'medium', lane.w).radius;
+    }
+    return computePhoneMediumRadius(lane?.w ?? 364, countInLane);
+  }
+
   if (isLandscape) {
-    return DESKTOP_RADAR_TOKEN_RADIUS;
+    if (!lane) {
+      return countInLane <= 2
+        ? DESKTOP_RADAR_TOKEN_RADIUS
+        : computeDesktopLaneFit(366, countInLane).radius;
+    }
+    return computeDesktopLaneFit(lane.h, countInLane).radius;
   }
   const safeCount = Math.max(1, countInLane);
   const baseRadius =
     safeCount <= 2 && squadSize <= 4 ? 22 : safeCount <= 3 ? 18 : 16;
 
-  if (!lane || lane.h < 115) {
+  if (!lane) {
     return baseRadius;
   }
 
-  // Phone: grow ring only when collapsed empty lanes give the occupied lane room
-  const bodyH = Math.max(20, lane.h - PHONE_EMPTY_LANE_HEIGHT_PX);
-  const maxByHeight = Math.floor((bodyH - 58) / 2);
-  const slotW = (lane.w - 16) / safeCount;
-  const maxByWidth = Math.floor((slotW - 16) / 2);
-  return Math.max(
-    baseRadius,
-    Math.min(DESKTOP_RADAR_TOKEN_RADIUS, maxByHeight, maxByWidth)
-  );
+  let phoneRadius = baseRadius;
+  if (lane.h >= 115) {
+    // Phone: grow ring only when collapsed empty lanes give the occupied lane room
+    const bodyH = Math.max(20, lane.h - PHONE_EMPTY_LANE_HEIGHT_PX);
+    const maxByHeight = Math.floor((bodyH - 58) / 2);
+    const slotW = (lane.w - 16) / safeCount;
+    const maxByWidth = Math.floor((slotW - 16) / 2);
+    phoneRadius = Math.max(
+      baseRadius,
+      Math.min(DESKTOP_RADAR_TOKEN_RADIUS, maxByHeight, maxByWidth)
+    );
+  }
+
+  return computePhoneFitRadius(phoneRadius, lane.h, countInLane);
 }
 
 /**
@@ -441,7 +499,8 @@ export function buildRowLanes(
   isLandscape: boolean,
   vw: number,
   vh: number,
-  units?: CombatUnit[]
+  units?: CombatUnit[],
+  zoomedLane: RadarZoomedLaneKey | null = null
 ): RowLaneRect[] {
   const distribute = (
     totalSpan: number,
@@ -466,14 +525,31 @@ export function buildRowLanes(
     const allyRows: CombatRow[] = ['back', 'middle', 'front'];
     const enemyRows: CombatRow[] = ['front', 'middle', 'back'];
 
-    const fixedWeights = [1, 1, 1];
-    const allyWidths = distribute(halfW, laneGap, fixedWeights);
-    const enemyWidths = distribute(halfW, laneGap, fixedWeights);
+    const computeDesktopWidths = (
+      side: 'ally' | 'enemy',
+      rows: CombatRow[]
+    ): number[] => {
+      if (zoomedLane && zoomedLane.side === side) {
+        const usable = Math.max(60, halfW - laneGap * (rows.length - 1));
+        const stripTotal = (rows.length - 1) * DESKTOP_ZOOM_STRIP_WIDTH_PX;
+        const zoomedW = Math.max(60, usable - stripTotal);
+        return rows.map((row) =>
+          row === zoomedLane.row ? zoomedW : DESKTOP_ZOOM_STRIP_WIDTH_PX
+        );
+      }
+      return distribute(halfW, laneGap, [1, 1, 1]);
+    };
+
+    const allyWidths = computeDesktopWidths('ally', allyRows);
+    const enemyWidths = computeDesktopWidths('enemy', enemyRows);
 
     const lanes: RowLaneRect[] = [];
     let curX = padX;
     allyRows.forEach((row, i) => {
       const colW = allyWidths[i];
+      const isZoomSide = Boolean(zoomedLane && zoomedLane.side === 'ally');
+      const isZoomed = Boolean(isZoomSide && zoomedLane?.row === row);
+      const isZoomStrip = Boolean(isZoomSide && !isZoomed);
       lanes.push({
         side: 'ally',
         row,
@@ -488,6 +564,8 @@ export function buildRowLanes(
         badgeY: y + 14,
         badgeAnchor: 'middle',
         isEmptyCollapsed: false,
+        isZoomed,
+        isZoomStrip,
       });
       curX += colW + laneGap;
     });
@@ -495,6 +573,9 @@ export function buildRowLanes(
     curX = padX + halfW + centerGap;
     enemyRows.forEach((row, i) => {
       const colW = enemyWidths[i];
+      const isZoomSide = Boolean(zoomedLane && zoomedLane.side === 'enemy');
+      const isZoomed = Boolean(isZoomSide && zoomedLane?.row === row);
+      const isZoomStrip = Boolean(isZoomSide && !isZoomed);
       lanes.push({
         side: 'enemy',
         row,
@@ -509,6 +590,8 @@ export function buildRowLanes(
         badgeY: y + 14,
         badgeAnchor: 'middle',
         isEmptyCollapsed: false,
+        isZoomed,
+        isZoomStrip,
       });
       curX += colW + laneGap;
     });
@@ -531,15 +614,40 @@ export function buildRowLanes(
   const computePhoneHeights = (
     side: 'ally' | 'enemy',
     rows: CombatRow[]
-  ): { heights: number[]; collapsed: boolean[] } => {
+  ): {
+    heights: number[];
+    collapsed: boolean[];
+    zoomed: boolean[];
+    zoomStrip: boolean[];
+  } => {
+    if (zoomedLane && zoomedLane.side === side) {
+      const totalGaps = laneGap * (rows.length - 1);
+      const usable = Math.max(60, halfH - totalGaps);
+      const collapsedTotal = (rows.length - 1) * PHONE_EMPTY_LANE_HEIGHT_PX;
+      const zoomedH = Math.max(40, usable - collapsedTotal);
+      return {
+        heights: rows.map((row) =>
+          row === zoomedLane.row ? zoomedH : PHONE_EMPTY_LANE_HEIGHT_PX
+        ),
+        collapsed: rows.map((row) => row !== zoomedLane.row),
+        zoomed: rows.map((row) => row === zoomedLane.row),
+        zoomStrip: rows.map((row) => row !== zoomedLane.row),
+      };
+    }
+
     if (!units) {
       return {
         heights: distribute(halfH, laneGap, [1, 1, 1]),
         collapsed: rows.map(() => false),
+        zoomed: rows.map(() => false),
+        zoomStrip: rows.map(() => false),
       };
     }
+    const isLarge = getBattleSizeClass(units) === 'large';
     const hasAliveByRow = rows.map((row) =>
-      units.some((u) => u.side === side && u.row === row && u.alive)
+      units.some(
+        (u) => u.side === side && u.row === row && (isLarge || u.alive)
+      )
     );
     const emptyCount = hasAliveByRow.filter((v) => !v).length;
     const occupiedCount = rows.length - emptyCount;
@@ -550,6 +658,8 @@ export function buildRowLanes(
       return {
         heights: rows.map(() => PHONE_EMPTY_LANE_HEIGHT_PX),
         collapsed: rows.map(() => true),
+        zoomed: rows.map(() => false),
+        zoomStrip: rows.map(() => false),
       };
     }
 
@@ -563,6 +673,8 @@ export function buildRowLanes(
         hasAlive ? perOccupied : PHONE_EMPTY_LANE_HEIGHT_PX
       ),
       collapsed: hasAliveByRow.map((hasAlive) => !hasAlive),
+      zoomed: rows.map(() => false),
+      zoomStrip: rows.map(() => false),
     };
   };
 
@@ -587,6 +699,8 @@ export function buildRowLanes(
       badgeY: curY + 13,
       badgeAnchor: 'end',
       isEmptyCollapsed: enemyLayout.collapsed[i],
+      isZoomed: enemyLayout.zoomed[i],
+      isZoomStrip: enemyLayout.zoomStrip[i],
     });
     curY += rowH + laneGap;
   });
@@ -608,6 +722,8 @@ export function buildRowLanes(
       badgeY: curY + 13,
       badgeAnchor: 'end',
       isEmptyCollapsed: allyLayout.collapsed[i],
+      isZoomed: allyLayout.zoomed[i],
+      isZoomStrip: allyLayout.zoomStrip[i],
     });
     curY += rowH + laneGap;
   });
@@ -618,11 +734,42 @@ export function buildRowLanes(
 export function computeUnitPositions(
   units: CombatUnit[],
   lanes: RowLaneRect[],
-  isLandscape: boolean
+  isLandscape: boolean,
+  sizeClass: BattleSizeClass = 'small'
 ): Map<string, TokenPos> {
   const map = new Map<string, TokenPos>();
 
   for (const lane of lanes) {
+    if (lane.isZoomStrip) {
+      continue;
+    }
+
+    if (sizeClass === 'large' && lane.isZoomed) {
+      // Zoomed lane renders BattleUnitFrame inside its body foreignObject (no SVG token slots)
+      continue;
+    }
+
+    if (sizeClass === 'large') {
+      // Large class keeps dead ships in their fixed slot (grey X) so nothing jumps
+      const rowUnits = units
+        .filter((u) => u.side === lane.side && u.row === lane.row)
+        .sort(
+          (a, b) =>
+            (a.formationCol ?? 0) - (b.formationCol ?? 0) ||
+            a.id.localeCompare(b.id)
+        );
+      const count = rowUnits.length;
+      if (count === 0) continue;
+      const grid = computeLargeLaneGrid(isLandscape, lane, count);
+      rowUnits.forEach((unit, idx) => {
+        map.set(
+          unit.id,
+          computeLargeSlotPosition(isLandscape, lane, idx, count, grid)
+        );
+      });
+      continue;
+    }
+
     // Only position alive units; dead units have no ghost markers and do not reserve space
     const rowUnits = units
       .filter((u) => u.alive && u.side === lane.side && u.row === lane.row)
@@ -635,13 +782,34 @@ export function computeUnitPositions(
     const count = rowUnits.length;
     if (count === 0) continue;
 
+    const desktopFit = isLandscape
+      ? computeDesktopLaneFit(lane.h, count, sizeClass, lane.w)
+      : undefined;
+
     rowUnits.forEach((unit, idx) => {
       if (isLandscape) {
-        const topSafe = lane.y + (count <= 2 ? 90 : 78);
-        const bottomSafe = lane.y + lane.h - (count <= 2 ? 78 : 60);
-        const frac = count === 1 ? 0.45 : idx / (count - 1);
-        const x = lane.x + lane.w / 2;
-        const y = topSafe + frac * Math.max(20, bottomSafe - topSafe);
+        map.set(
+          unit.id,
+          computeDesktopSlotPosition(lane, idx, count, desktopFit, sizeClass)
+        );
+      } else if (sizeClass === 'medium') {
+        const frac = (idx + 0.5) / count;
+        const r = computePhoneMediumRadius(lane.w, count);
+        const useWideSpan = count > 10;
+        const leftSafe = useWideSpan ? lane.x + r + 2 : lane.x + 36;
+        const rightSafe = useWideSpan
+          ? lane.x + lane.w - r - 2
+          : lane.x + lane.w - 36;
+        const bodyTop = lane.y + PHONE_EMPTY_LANE_HEIGHT_PX;
+        const bodyH = Math.max(24, lane.h - PHONE_EMPTY_LANE_HEIGHT_PX);
+        const x = leftSafe + frac * Math.max(20, rightSafe - leftSafe);
+        const minY = bodyTop + r + 1;
+        const maxY = lane.y + lane.h - r - 1;
+        const preferredY = bodyTop + bodyH * 0.44;
+        const y =
+          maxY >= minY
+            ? Math.max(minY, Math.min(maxY, preferredY))
+            : (minY + maxY) / 2;
         map.set(unit.id, { x, y });
       } else {
         const frac = (idx + 0.5) / count;
@@ -664,11 +832,17 @@ interface RadarUnitMarkerProps {
   lang: Language;
   badgeLayout: StatusBadgeLayout;
   iconMods?: readonly IconCatalogModRow[];
+  sizeClass?: BattleSizeClass;
   x: number;
   y: number;
   tokenRadius: number;
   hitSize: number;
+  hitWidth?: number;
+  hitHeight?: number;
   barW: number;
+  showMiniChips?: boolean;
+  showNamePlate?: boolean;
+  laneBottom?: number;
   facingAngle: number;
   isActive: boolean;
   isTargeted: boolean;
@@ -691,11 +865,17 @@ const RadarUnitMarker = memo(function RadarUnitMarker({
   lang,
   badgeLayout,
   iconMods,
+  sizeClass = 'small',
   x,
   y,
   tokenRadius,
   hitSize,
+  hitWidth,
+  hitHeight,
   barW,
+  showMiniChips = true,
+  showNamePlate = true,
+  laneBottom,
   facingAngle,
   isActive,
   isTargeted,
@@ -714,16 +894,21 @@ const RadarUnitMarker = memo(function RadarUnitMarker({
 }: RadarUnitMarkerProps) {
   if (!unit.alive) return null;
 
+  const isMedium = sizeClass === 'medium';
   const isEnemy = unit.side === 'enemy';
   const role = getTeamColorRole(unit);
   const teamHex = getTeamHex(role);
   const shape = getMarkerShape(unit);
   const isStealthed = hasStatus(unit, 'stealth');
 
-  const shortName = formatShortUnitName(unit.name, 10);
+  const shortName = formatShortUnitName(unit.name, barW <= 48 ? 7 : 10);
 
   const visualRadius = tokenRadius;
-  const ringResult = computeUnitRingArcs(unit, visualRadius);
+  const ringResult = computeUnitRingArcs(
+    unit,
+    visualRadius,
+    isMedium ? { compactSplitOnly: true } : undefined
+  );
   const shapeRadius = ringResult.innerShapeRadius;
   const ringOuterRadius = ringResult.outerRadius;
   const ringDiameter = Math.round(ringOuterRadius * 2);
@@ -734,6 +919,33 @@ const RadarUnitMarker = memo(function RadarUnitMarker({
     sortedStatuses,
     RADAR_STATUS_MAX_VISIBLE
   );
+  let hasBuff = false;
+  let hasDebuff = false;
+  if (isMedium && unit.statuses.length > 0) {
+    for (const st of unit.statuses) {
+      const row = getCatalogRowForActiveStatus(st, iconMods);
+      const kind = getStatusVisualKind(st, row);
+      if (kind === 'buff') hasBuff = true;
+      else if (kind === 'debuff') hasDebuff = true;
+      if (hasBuff && hasDebuff) break;
+    }
+  }
+
+  const effectiveHitW =
+    isMedium && hitWidth !== undefined ? hitWidth : hitSize;
+  const effectiveHitH =
+    isMedium && hitHeight !== undefined ? hitHeight : hitSize;
+  const effectiveHitRx =
+    isMedium && hitWidth !== undefined && hitHeight !== undefined
+      ? Math.min(6, Math.min(effectiveHitW, effectiveHitH) / 4)
+      : hitSize / 2;
+
+  const effectiveShowNamePlate = !isMedium || showNamePlate;
+  const effectiveShowMiniChips = !isMedium && showMiniChips;
+  const namePlateOffsetY =
+    isMedium && laneBottom !== undefined
+      ? Math.min(ringOuterRadius + 4, Math.max(0, laneBottom - y - 12))
+      : ringOuterRadius + 4;
 
   const markerOpacity = isStealthed ? 0.55 : isBlockedByRow ? 0.56 : 1;
 
@@ -797,15 +1009,25 @@ const RadarUnitMarker = memo(function RadarUnitMarker({
     >
       <title>{hoverTooltip}</title>
 
-      {/* Invisible >= 44px hit target area (independent of visual icon radius) */}
+      {/* Invisible hit target area: slot rect in medium (>=28px), >=44px square in small */}
       <rect
         data-testid={`radar-hit-area-${unit.id}`}
-        data-hit-size={hitSize}
-        x={-hitSize / 2}
-        y={-hitSize / 2}
-        width={hitSize}
-        height={hitSize}
-        rx={hitSize / 2}
+        data-hit-size={
+          isMedium && hitWidth !== undefined && hitHeight !== undefined
+            ? Math.min(effectiveHitW, effectiveHitH)
+            : hitSize
+        }
+        data-hit-width={
+          isMedium && hitWidth !== undefined ? effectiveHitW : undefined
+        }
+        data-hit-height={
+          isMedium && hitHeight !== undefined ? effectiveHitH : undefined
+        }
+        x={-effectiveHitW / 2}
+        y={-effectiveHitH / 2}
+        width={effectiveHitW}
+        height={effectiveHitH}
+        rx={effectiveHitRx}
         fill="transparent"
       />
 
@@ -1177,35 +1399,41 @@ const RadarUnitMarker = memo(function RadarUnitMarker({
           )}
         </g>
 
-        {/* Under the marker: 1-line truncated Name Plate + max 3 icon-only 20px mini chips + "+N" (no text tag pills) */}
-        <g transform={`translate(0, ${ringOuterRadius + 4})`}>
-          <title>{unit.name}</title>
-          <rect
-            x={-barW / 2 - 4}
-            y="0"
-            width={barW + 8}
-            height="12"
-            rx="3"
-            fill="rgba(5, 10, 18, 0.9)"
-          />
-          <text
-            data-testid="radar-unit-name"
-            x="0"
-            y="8.8"
-            textAnchor="middle"
-            fontSize="9.5"
-            fontWeight="700"
-            fill={isActive ? '#fef08a' : '#f1f5f9'}
-          >
-            {shortName}
-          </text>
+        {/* Under the marker: 1-line truncated Name Plate + max 3 icon-only 20px mini chips + "+N" (medium: featured units only, no mini chip row) */}
+        {(effectiveShowNamePlate ||
+          (effectiveShowMiniChips && statusLayout.visible.length > 0)) && (
+          <g transform={`translate(0, ${namePlateOffsetY})`}>
+            {effectiveShowNamePlate && (
+              <>
+                <title>{unit.name}</title>
+                <rect
+                  x={-barW / 2 - 4}
+                  y="0"
+                  width={barW + 8}
+                  height="12"
+                  rx="3"
+                  fill="rgba(5, 10, 18, 0.9)"
+                />
+                <text
+                  data-testid="radar-unit-name"
+                  x="0"
+                  y="8.8"
+                  textAnchor="middle"
+                  fontSize="9.5"
+                  fontWeight="700"
+                  fill={isActive ? '#fef08a' : '#f1f5f9'}
+                >
+                  {shortName}
+                </text>
+              </>
+            )}
 
-          {/* Up to 3 icon-only 20px mini chips (+N when more) */}
-          {statusLayout.visible.length > 0 && (
-            <g
-              data-testid={`radar-status-${unit.id}`}
-              transform="translate(0, 23)"
-            >
+            {/* Up to 3 icon-only 20px mini chips (+N when more); suppressed in crowded >=4-unit lanes and medium class */}
+            {effectiveShowMiniChips && statusLayout.visible.length > 0 && (
+              <g
+                data-testid={`radar-status-${unit.id}`}
+                transform="translate(0, 23)"
+              >
               {statusLayout.visible.map((st, sIdx) => {
                 const row = getCatalogRowForStatus(st.type, iconMods);
                 const visualKind = getStatusVisualKind(st, row);
@@ -1284,9 +1512,10 @@ const RadarUnitMarker = memo(function RadarUnitMarker({
                   </text>
                 </g>
               )}
-            </g>
-          )}
-        </g>
+              </g>
+            )}
+          </g>
+        )}
       </g>
 
       {/* 16px Lock Icon on top-right corner of Ring when blocked by front/middle row */}
@@ -1319,6 +1548,46 @@ const RadarUnitMarker = memo(function RadarUnitMarker({
             rx="1"
             fill="#fbbf24"
           />
+        </g>
+      )}
+
+      {/* Medium class: two 6px status dots at ring top-right (green if any buff, red if any debuff) */}
+      {isMedium && (hasBuff || hasDebuff) && (
+        <g data-testid={`radar-status-dots-${unit.id}`}>
+          {hasBuff && (
+            <circle
+              data-testid={`radar-buff-dot-${unit.id}`}
+              data-dot-kind="buff"
+              data-dot-size="6"
+              cx={Number(
+                (ringOuterRadius * (isBlockedByRow ? 0.36 : 0.56)).toFixed(1)
+              )}
+              cy={Number(
+                (-ringOuterRadius * (isBlockedByRow ? 0.94 : 0.83)).toFixed(1)
+              )}
+              r="3"
+              fill="#22c55e"
+              stroke="#052e16"
+              strokeWidth="0.9"
+            />
+          )}
+          {hasDebuff && (
+            <circle
+              data-testid={`radar-debuff-dot-${unit.id}`}
+              data-dot-kind="debuff"
+              data-dot-size="6"
+              cx={Number(
+                (ringOuterRadius * (isBlockedByRow ? 0.94 : 0.86)).toFixed(1)
+              )}
+              cy={Number(
+                (-ringOuterRadius * (isBlockedByRow ? 0.36 : 0.51)).toFixed(1)
+              )}
+              r="3"
+              fill="#ef4444"
+              stroke="#450a0a"
+              strokeWidth="0.9"
+            />
+          )}
         </g>
       )}
     </g>
@@ -1400,15 +1669,30 @@ export function BattleRadarView({
   );
   const layoutMode = layoutModeProp ?? detectedMode;
   const isLandscape = layoutMode !== 'phone-portrait';
+  const sizeClass = useMemo(
+    () => getBattleSizeClass(battle.units),
+    [battle.units]
+  );
   const vfxConfig = useMemo(
     () =>
       resolveEffectiveVfxConfig(
         effectiveEffectsMode,
         battleSpeed,
         resolvedReducedMotion,
-        skipAnimations
+        skipAnimations,
+        {
+          sizeClass,
+          minimalFxOnLarge: fxSettings.minimalFxOnLarge,
+        }
       ),
-    [effectiveEffectsMode, battleSpeed, resolvedReducedMotion, skipAnimations]
+    [
+      effectiveEffectsMode,
+      battleSpeed,
+      resolvedReducedMotion,
+      skipAnimations,
+      sizeClass,
+      fxSettings.minimalFxOnLarge,
+    ]
   );
   const animationsSkipped = vfxConfig.animationsSkipped;
 
@@ -1440,6 +1724,84 @@ export function BattleRadarView({
   const [visibleBubbleId, setVisibleBubbleId] = useState<string | null>(
     battle.wingmanChat?.id ?? null
   );
+  const [zoomedLane, setZoomedLane] = useState<RadarZoomedLaneKey | null>(null);
+
+  const effectiveZoomedLane = useMemo(() => {
+    if (!zoomedLane || sizeClass !== 'large' || battle.summary) return null;
+    const hasAlive = battle.units.some(
+      (u) => u.side === zoomedLane.side && u.row === zoomedLane.row && u.alive
+    );
+    return hasAlive ? zoomedLane : null;
+  }, [zoomedLane, sizeClass, battle.summary, battle.units]);
+
+  useEffect(() => {
+    if (zoomedLane && !effectiveZoomedLane) {
+      setZoomedLane(null);
+    }
+  }, [zoomedLane, effectiveZoomedLane]);
+
+  useEffect(() => {
+    if (!effectiveZoomedLane || typeof window === 'undefined') return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setZoomedLane(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [effectiveZoomedLane]);
+
+  const handleToggleZoomLane = useCallback(
+    (side: 'ally' | 'enemy', row: CombatRow) => {
+      if (sizeClass !== 'large' || battle.summary) return;
+      setZoomedLane((prev) => {
+        if (prev && prev.side === side && prev.row === row) {
+          return null;
+        }
+        const hasAlive = battle.units.some(
+          (u) => u.side === side && u.row === row && u.alive
+        );
+        return hasAlive ? { side, row } : prev;
+      });
+    },
+    [sizeClass, battle.summary, battle.units]
+  );
+
+  // Units allowed to emit floating labels in medium class: player, selected, current actor, and actor's targets
+  const allowedFloatingUnitIds = useMemo(() => {
+    const set = new Set<string>();
+    for (const u of battle.units) {
+      if (!u.alive) continue;
+      if (u.isPlayer) set.add(u.id);
+      if (u.animState === 'hit' || u.animState === 'shielded') set.add(u.id);
+    }
+    if (activeUnitId) set.add(activeUnitId);
+    if (selectedUnitId) set.add(selectedUnitId);
+    if (battle.selectedTargetId) set.add(battle.selectedTargetId);
+    if (battle.selectedAllyTargetId) set.add(battle.selectedAllyTargetId);
+    for (const fx of battle.fxEvents) {
+      if (fx.fromUnitId) set.add(fx.fromUnitId);
+      if (fx.toUnitIds && fx.toUnitIds.length > 0) {
+        for (const id of fx.toUnitIds) {
+          if (id) set.add(id);
+        }
+      } else {
+        const toSideUnits = battle.units.filter((u) => u.side === fx.toSide);
+        for (const slotIdx of fx.toSlotIndices) {
+          const target = toSideUnits[slotIdx];
+          if (target) set.add(target.id);
+        }
+      }
+    }
+    return set;
+  }, [
+    battle.units,
+    battle.selectedTargetId,
+    battle.selectedAllyTargetId,
+    battle.fxEvents,
+    activeUnitId,
+    selectedUnitId,
+  ]);
 
   // Per-unit floating label FIFO queue (1 active label at a time per unit, ~600ms each, max 3 queued, drop older)
   const seenPopupIdsRef = useRef<Set<string>>(new Set());
@@ -1456,11 +1818,21 @@ export function BattleRadarView({
       const aliveIds = new Set(
         battle.units.filter((u) => u.alive).map((u) => u.id)
       );
+      const maxActiveTotal =
+        sizeClass === 'large' ? LARGE_RADAR_MAX_FLOATING_LABELS : undefined;
       let q = createRadarFloatingLabelQueue();
       for (const pop of battle.popups) {
         seenPopupIdsRef.current.add(pop.id);
         if (!aliveIds.has(pop.unitId)) continue;
-        q = enqueueRadarFloatingLabel(q, pop, RADAR_FLOATING_LABEL_MAX_QUEUED);
+        if (sizeClass === 'medium' && !allowedFloatingUnitIds.has(pop.unitId)) {
+          continue;
+        }
+        q = enqueueRadarFloatingLabel(
+          q,
+          pop,
+          RADAR_FLOATING_LABEL_MAX_QUEUED,
+          maxActiveTotal
+        );
       }
       return q;
     });
@@ -1544,21 +1916,35 @@ export function BattleRadarView({
       battle.units.filter((u) => u.alive).map((u) => u.id)
     );
 
+    const maxActiveTotal =
+      sizeClass === 'large' ? LARGE_RADAR_MAX_FLOATING_LABELS : undefined;
+
     setFloatingQueue((prev) => {
       let next = pruneDeadRadarFloatingLabels(prev, aliveIds);
       for (const pop of battle.popups) {
         if (seenPopupIdsRef.current.has(pop.id)) continue;
         seenPopupIdsRef.current.add(pop.id);
         if (!aliveIds.has(pop.unitId)) continue;
+        if (sizeClass === 'medium' && !allowedFloatingUnitIds.has(pop.unitId)) {
+          continue;
+        }
         next = enqueueRadarFloatingLabel(
           next,
           pop,
-          RADAR_FLOATING_LABEL_MAX_QUEUED
+          RADAR_FLOATING_LABEL_MAX_QUEUED,
+          maxActiveTotal
         );
       }
       return next;
     });
-  }, [battle.popups, battle.units, battle.turnCounter, skipFloatingLabelsForSpeed]);
+  }, [
+    battle.popups,
+    battle.units,
+    battle.turnCounter,
+    skipFloatingLabelsForSpeed,
+    sizeClass,
+    allowedFloatingUnitIds,
+  ]);
 
   // Schedule 600ms auto-advance per active floating label slot
   useEffect(() => {
@@ -1667,8 +2053,8 @@ export function BattleRadarView({
   const cy = vh / 2;
 
   const lanes = useMemo(
-    () => buildRowLanes(isLandscape, vw, vh, battle.units),
-    [isLandscape, vw, vh, battle.units]
+    () => buildRowLanes(isLandscape, vw, vh, battle.units, effectiveZoomedLane),
+    [isLandscape, vw, vh, battle.units, effectiveZoomedLane]
   );
 
   const laneByKey = useMemo(() => {
@@ -1680,8 +2066,8 @@ export function BattleRadarView({
   }, [lanes]);
 
   const posMap = useMemo(
-    () => computeUnitPositions(battle.units, lanes, isLandscape),
-    [battle.units, lanes, isLandscape]
+    () => computeUnitPositions(battle.units, lanes, isLandscape, sizeClass),
+    [battle.units, lanes, isLandscape, sizeClass]
   );
 
   // Include transient defeat-fade coordinates for BattleVfxOverlay explosion FX only
@@ -1758,34 +2144,187 @@ export function BattleRadarView({
     return counts;
   }, [battle.units]);
 
+  const largeLaneStatsMap = useMemo(() => {
+    const map = new Map<
+      string,
+      {
+        alive: number;
+        total: number;
+        hpPct: number;
+        shieldPct: number;
+        radius: number;
+        slotW: number;
+      }
+    >();
+    if (sizeClass !== 'large') return map;
+
+    const grouped = new Map<
+      string,
+      { alive: number; total: number; hp: number; maxHp: number; shield: number; maxShield: number }
+    >();
+    for (const u of battle.units) {
+      const key = `${u.side}:${u.row}`;
+      let acc = grouped.get(key);
+      if (!acc) {
+        acc = { alive: 0, total: 0, hp: 0, maxHp: 0, shield: 0, maxShield: 0 };
+        grouped.set(key, acc);
+      }
+      acc.total += 1;
+      if (u.alive) {
+        acc.alive += 1;
+        acc.hp += Math.max(0, u.hp);
+        acc.shield += Math.max(0, u.shield);
+      }
+      acc.maxHp += Math.max(0, u.derived.maxHp);
+      acc.maxShield += Math.max(0, u.derived.maxShield);
+    }
+
+    for (const lane of lanes) {
+      const key = `${lane.side}:${lane.row}`;
+      const acc = grouped.get(key) ?? {
+        alive: 0,
+        total: 0,
+        hp: 0,
+        maxHp: 0,
+        shield: 0,
+        maxShield: 0,
+      };
+      const hpPct =
+        acc.maxHp > 0
+          ? Math.max(0, Math.min(100, Math.round((acc.hp / acc.maxHp) * 100)))
+          : 0;
+      const shieldPct =
+        acc.maxShield > 0
+          ? Math.max(
+              0,
+              Math.min(100, Math.round((acc.shield / acc.maxShield) * 100))
+            )
+          : 0;
+      const grid = computeLargeLaneGrid(
+        isLandscape,
+        lane,
+        Math.max(1, acc.total)
+      );
+      map.set(key, {
+        alive: acc.alive,
+        total: acc.total,
+        hpPct,
+        shieldPct,
+        radius: grid.radius,
+        slotW: grid.slotW,
+      });
+    }
+    return map;
+  }, [sizeClass, battle.units, lanes, isLandscape]);
+
   const unitRingMetaMap = useMemo(() => {
     const map = new Map<
       string,
-      { tokenRadius: number; ringOuterRadius: number; barW: number }
+      {
+        tokenRadius: number;
+        ringOuterRadius: number;
+        barW: number;
+        showMiniChips: boolean;
+        hitWidth?: number;
+        hitHeight?: number;
+        laneBottom?: number;
+      }
     >();
     for (const u of battle.units) {
+      if (sizeClass === 'large') {
+        const laneKey = `${u.side}:${u.row}`;
+        const lane = laneByKey.get(laneKey);
+        if (lane?.isZoomStrip || lane?.isZoomed) continue;
+
+        const stats = largeLaneStatsMap.get(laneKey);
+        const tokenRadius = stats?.radius ?? 12;
+        const barW = stats
+          ? Math.min(50, Math.max(28, Math.floor(stats.slotW - 4)))
+          : 44;
+        map.set(u.id, {
+          tokenRadius,
+          ringOuterRadius: tokenRadius,
+          barW,
+          showMiniChips: false,
+        });
+        continue;
+      }
+
       if (!u.alive) continue;
       const laneKey = `${u.side}:${u.row}`;
       const lane = laneByKey.get(laneKey);
       const countInLane = aliveCountByLane.get(laneKey) ?? 1;
+      const fit = isLandscape
+        ? computeDesktopLaneFit(
+            lane?.h ?? 366,
+            countInLane,
+            sizeClass,
+            lane?.w
+          )
+        : null;
       const tokenRadius = computeLaneTokenRadius(
         isLandscape,
         lane,
         countInLane,
-        battle.squadSize
+        battle.squadSize,
+        sizeClass
       );
-      const ringOuterRadius = computeUnitRingArcs(u, tokenRadius).outerRadius;
-      const barW = isLandscape
-        ? 64
-        : tokenRadius >= 28
-        ? 60
-        : tokenRadius >= 22
-        ? 56
-        : 52;
-      map.set(u.id, { tokenRadius, ringOuterRadius, barW });
+      const ringOuterRadius = computeUnitRingArcs(
+        u,
+        tokenRadius,
+        sizeClass === 'medium' ? { compactSplitOnly: true } : undefined
+      ).outerRadius;
+      const showMiniChips = fit
+        ? fit.showMiniChips
+        : shouldShowRadarMiniChips(countInLane, sizeClass);
+      const barW =
+        sizeClass === 'medium'
+          ? isLandscape
+            ? fit && fit.subColumns === 2 && lane
+              ? Math.min(46, Math.max(28, Math.floor(lane.w * 0.5 - 10)))
+              : 64
+            : tokenRadius >= 20
+            ? 56
+            : 48
+          : isLandscape
+          ? fit && fit.subColumns === 2 && lane
+            ? Math.min(64, Math.max(28, Math.floor(lane.w * 0.5 - 10)))
+            : 64
+          : tokenRadius >= 28
+          ? 60
+          : tokenRadius >= 22
+          ? 56
+          : 52;
+      const slotRect =
+        sizeClass === 'medium' && lane
+          ? computeMediumSlotHitRect({
+              isLandscape,
+              lane,
+              countInLane,
+              ringOuterRadius,
+              fit,
+            })
+          : undefined;
+      map.set(u.id, {
+        tokenRadius,
+        ringOuterRadius,
+        barW,
+        showMiniChips,
+        hitWidth: slotRect?.width,
+        hitHeight: slotRect?.height,
+        laneBottom: lane ? lane.y + lane.h : undefined,
+      });
     }
     return map;
-  }, [battle.units, battle.squadSize, laneByKey, aliveCountByLane, isLandscape]);
+  }, [
+    battle.units,
+    battle.squadSize,
+    laneByKey,
+    aliveCountByLane,
+    largeLaneStatsMap,
+    isLandscape,
+    sizeClass,
+  ]);
 
   const hitSize = getRadarHitAreaSize(isLandscape);
 
@@ -1979,6 +2518,19 @@ export function BattleRadarView({
     ctx.onInspectUnit(unit);
   }, []);
 
+  const handleZoomFrameInspect = useCallback((unitId: string) => {
+    if (longPressFiredRef.current) {
+      longPressFiredRef.current = false;
+      return;
+    }
+    const unit = interactionRef.current.battle.units.find(
+      (u) => u.id === unitId
+    );
+    if (unit && unit.alive) {
+      interactionRef.current.onInspectUnit(unit);
+    }
+  }, []);
+
   const handleLongPressStart = useCallback((unitId: string) => {
     longPressFiredRef.current = false;
     if (longPressTimerRef.current !== null) {
@@ -2132,11 +2684,84 @@ export function BattleRadarView({
   );
 
   const autoBadgeText = t('auto.badge');
+  const shieldLabel = t('stat.shield.label');
+
+  const zoomedLaneAliveUnits = useMemo(() => {
+    if (sizeClass !== 'large' || !effectiveZoomedLane) return [];
+    return battle.units
+      .filter(
+        (u) =>
+          u.alive &&
+          u.side === effectiveZoomedLane.side &&
+          u.row === effectiveZoomedLane.row
+      )
+      .sort(
+        (a, b) =>
+          (a.formationCol ?? 0) - (b.formationCol ?? 0) ||
+          a.id.localeCompare(b.id)
+      );
+  }, [battle.units, effectiveZoomedLane, sizeClass]);
+
+  const orderedMarkerUnits = useMemo(() => {
+    const isFeatured = (u: CombatUnit): boolean => {
+      if (u.isPlayer) return true;
+      if (activeUnitId === u.id && !battle.summary) return true;
+      if (selectedUnitId === u.id) return true;
+      const isEnemy = u.side === 'enemy';
+      if (isEnemy && battle.selectedTargetId === u.id) return true;
+      if (!isEnemy && hasSingleAllySkill && battle.selectedAllyTargetId === u.id) {
+        return true;
+      }
+      return false;
+    };
+
+    if (sizeClass === 'large') {
+      if (effectiveZoomedLane) {
+        return battle.units
+          .filter((u) => u.side !== effectiveZoomedLane.side)
+          .sort(
+            (a, b) =>
+              (a.formationCol ?? 0) - (b.formationCol ?? 0) ||
+              a.id.localeCompare(b.id)
+          );
+      }
+      return [...battle.units].sort(
+        (a, b) =>
+          (a.formationCol ?? 0) - (b.formationCol ?? 0) ||
+          a.id.localeCompare(b.id)
+      );
+    }
+    const aliveUnits = battle.units.filter((u) => u.alive);
+    if (sizeClass !== 'medium') return aliveUnits;
+    const base: CombatUnit[] = [];
+    const featured: CombatUnit[] = [];
+    for (const u of aliveUnits) {
+      if (isFeatured(u)) featured.push(u);
+      else base.push(u);
+    }
+    return [...base, ...featured];
+  }, [
+    battle.units,
+    battle.summary,
+    battle.selectedTargetId,
+    battle.selectedAllyTargetId,
+    sizeClass,
+    effectiveZoomedLane,
+    activeUnitId,
+    selectedUnitId,
+    hasSingleAllySkill,
+  ]);
 
   return (
     <div
       ref={containerRef}
       data-testid="battle-radar-container"
+      data-size-class={sizeClass}
+      data-zoomed-lane={
+        effectiveZoomedLane
+          ? `${effectiveZoomedLane.side}-${effectiveZoomedLane.row}`
+          : 'none'
+      }
       data-animations-skipped={animationsSkipped ? 'true' : 'false'}
       data-reduced-motion={resolvedReducedMotion ? 'true' : 'false'}
       style={{ touchAction: 'pan-y' }}
@@ -2220,15 +2845,42 @@ export function BattleRadarView({
           const rowLabel = getRowLabel(lane.row);
           const buffParts = rowBuffParts[lane.row];
           const fullBuffText = buffParts.join(' · ');
-          const fullHeaderText = isPhoneCollapsed
+          const largeStats =
+            sizeClass === 'large'
+              ? largeLaneStatsMap.get(`${lane.side}:${lane.row}`)
+              : undefined;
+          const isZoomed = Boolean(lane.isZoomed);
+          const isZoomStrip = Boolean(lane.isZoomStrip);
+          const isLargeDesktopHeader = sizeClass === 'large' && isLandscape;
+          const isLargePhoneHeader = sizeClass === 'large' && !isLandscape;
+          const largePhoneHeaderText = largeStats
+            ? isZoomStrip
+              ? `${rowLabel} · ${largeStats.alive}/${largeStats.total}`
+              : !isPhoneCollapsed
+              ? `${rowLabel} · ${largeStats.alive}/${largeStats.total} · HP ${largeStats.hpPct}% · ${shieldLabel} ${largeStats.shieldPct}%`
+              : rowLabel
+            : rowLabel;
+          const fullHeaderText = isLargePhoneHeader
+            ? largePhoneHeaderText
+            : isPhoneCollapsed
             ? rowLabel
             : [rowLabel, ...(fullBuffText ? [fullBuffText] : [])].join(' · ');
-          const headerText = formatRadarLaneHeaderText(
-            rowLabel,
-            buffParts,
-            lane.w,
-            isPhoneCollapsed
-          );
+          const headerText = isLargePhoneHeader
+            ? largePhoneHeaderText
+            : formatRadarLaneHeaderText(
+                rowLabel,
+                buffParts,
+                lane.w,
+                isPhoneCollapsed
+              );
+          const headerHeight =
+            isLargeDesktopHeader && !isZoomStrip
+              ? LARGE_DESKTOP_HEADER_HEIGHT_PX
+              : PHONE_EMPTY_LANE_HEIGHT_PX;
+          const canTapLargeHeader =
+            sizeClass === 'large' &&
+            !battle.summary &&
+            Boolean(largeStats && (largeStats.alive > 0 || isZoomed));
 
           return (
             <g
@@ -2236,6 +2888,8 @@ export function BattleRadarView({
               data-row-band={`${lane.side}-${lane.row}`}
               data-row-state={exposure}
               data-lane-collapsed={isPhoneCollapsed ? 'true' : 'false'}
+              data-lane-zoomed={isZoomed ? 'true' : 'false'}
+              data-zoom-strip={isZoomStrip ? 'true' : 'false'}
             >
               <rect
                 x={lane.x}
@@ -2250,31 +2904,283 @@ export function BattleRadarView({
                   isProtected || exposure === 'empty' ? '4 4' : undefined
                 }
               />
-              <foreignObject
-                x={lane.x + 4}
-                y={lane.y}
-                width={Math.max(32, lane.w - 8)}
-                height={PHONE_EMPTY_LANE_HEIGHT_PX}
-              >
-                <div
-                  data-testid={`radar-lane-header-${lane.side}-${lane.row}`}
-                  title={fullHeaderText}
-                  style={{ height: `${PHONE_EMPTY_LANE_HEIGHT_PX}px`, lineHeight: `${PHONE_EMPTY_LANE_HEIGHT_PX}px` }}
-                  className={`w-full h-[20px] leading-[20px] px-1 flex items-center text-[10px] font-mono-nums truncate ${
-                    isLandscape ? 'justify-center text-center' : 'justify-start text-left'
-                  } ${
-                    isPhoneCollapsed
-                      ? 'text-slate-500/85'
-                      : isExposed
-                      ? isEnemySide
-                        ? 'text-red-300/90'
-                        : 'text-sky-300/90'
-                      : 'text-slate-400/85'
-                  }`}
+              {isLargeDesktopHeader && isZoomStrip && largeStats ? (
+                <foreignObject
+                  x={lane.x}
+                  y={lane.y}
+                  width={lane.w}
+                  height={lane.h}
                 >
-                  <span className="truncate font-semibold">{headerText}</span>
-                </div>
-              </foreignObject>
+                  <div
+                    data-testid={`radar-lane-header-${lane.side}-${lane.row}`}
+                    data-zoom-strip="true"
+                    role={canTapLargeHeader ? 'button' : undefined}
+                    tabIndex={canTapLargeHeader ? 0 : undefined}
+                    title={`${rowLabel} · ${largeStats.alive}/${largeStats.total}`}
+                    onClick={
+                      canTapLargeHeader
+                        ? () => handleToggleZoomLane(lane.side, lane.row)
+                        : undefined
+                    }
+                    onKeyDown={
+                      canTapLargeHeader
+                        ? (e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              handleToggleZoomLane(lane.side, lane.row);
+                            }
+                          }
+                        : undefined
+                    }
+                    className={`w-full h-full flex items-center justify-center font-mono-nums ${
+                      canTapLargeHeader ? 'cursor-pointer hover:bg-slate-800/40' : ''
+                    }`}
+                  >
+                    <span
+                      data-testid={`radar-lane-count-${lane.side}-${lane.row}`}
+                      className="text-[9px] font-bold text-slate-300 leading-none text-center whitespace-nowrap"
+                    >
+                      {largeStats.alive}/{largeStats.total}
+                    </span>
+                  </div>
+                </foreignObject>
+              ) : (
+                <foreignObject
+                  x={lane.x + 4}
+                  y={lane.y}
+                  width={Math.max(32, lane.w - 8)}
+                  height={headerHeight}
+                >
+                  {isLargeDesktopHeader && largeStats ? (
+                    <div
+                      data-testid={`radar-lane-header-${lane.side}-${lane.row}`}
+                      data-lane-zoomed={isZoomed ? 'true' : 'false'}
+                      role={canTapLargeHeader ? 'button' : undefined}
+                      tabIndex={canTapLargeHeader ? 0 : undefined}
+                      title={`${rowLabel} · ${largeStats.alive}/${largeStats.total} · HP ${largeStats.hpPct}% · ${shieldLabel} ${largeStats.shieldPct}%`}
+                      onClick={
+                        canTapLargeHeader
+                          ? () => handleToggleZoomLane(lane.side, lane.row)
+                          : undefined
+                      }
+                      onKeyDown={
+                        canTapLargeHeader
+                          ? (e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                handleToggleZoomLane(lane.side, lane.row);
+                              }
+                            }
+                          : undefined
+                      }
+                      style={{ height: `${headerHeight}px` }}
+                      className={`w-full px-1 py-0.5 flex flex-col justify-center font-mono-nums leading-tight ${
+                        canTapLargeHeader ? 'cursor-pointer' : ''
+                      } ${
+                        isExposed
+                          ? isEnemySide
+                            ? 'text-red-300/90'
+                            : 'text-sky-300/90'
+                          : 'text-slate-300/90'
+                      }`}
+                    >
+                      <div className="w-full flex items-center justify-center gap-1">
+                        <span className="text-[10px] font-semibold truncate">
+                          {rowLabel}
+                        </span>
+                        {isZoomed && (
+                          <button
+                            type="button"
+                            data-testid="radar-zoom-exit"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setZoomedLane(null);
+                            }}
+                            className="shrink-0 px-1.5 py-0 rounded border border-sky-400/70 bg-sky-500/20 hover:bg-sky-500/35 text-[9px] font-bold text-sky-200 leading-[13px] cursor-pointer"
+                          >
+                            {t('radar.zoomAll')}
+                          </button>
+                        )}
+                      </div>
+                      <div className="w-full flex items-center gap-1 mt-0.5">
+                        <span
+                          data-testid={`radar-lane-count-${lane.side}-${lane.row}`}
+                          className="shrink-0 text-[9.5px] font-bold text-slate-200"
+                        >
+                          {largeStats.alive}/{largeStats.total}
+                        </span>
+                        <div
+                          data-testid={`radar-lane-hp-bar-${lane.side}-${lane.row}`}
+                          className="h-[3px] flex-1 rounded-full bg-slate-800/90 overflow-hidden"
+                        >
+                          <div
+                            className="h-full bg-emerald-400"
+                            style={{ width: `${largeStats.hpPct}%` }}
+                          />
+                        </div>
+                        <div
+                          data-testid={`radar-lane-shield-bar-${lane.side}-${lane.row}`}
+                          className="h-[3px] flex-1 rounded-full bg-slate-800/90 overflow-hidden"
+                        >
+                          <div
+                            className="h-full bg-sky-400"
+                            style={{ width: `${largeStats.shieldPct}%` }}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div
+                      data-testid={`radar-lane-header-${lane.side}-${lane.row}`}
+                      data-lane-zoomed={isZoomed ? 'true' : 'false'}
+                      data-zoom-strip={isZoomStrip ? 'true' : 'false'}
+                      role={canTapLargeHeader ? 'button' : undefined}
+                      tabIndex={canTapLargeHeader ? 0 : undefined}
+                      title={fullHeaderText}
+                      onClick={
+                        canTapLargeHeader
+                          ? () => handleToggleZoomLane(lane.side, lane.row)
+                          : undefined
+                      }
+                      onKeyDown={
+                        canTapLargeHeader
+                          ? (e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                handleToggleZoomLane(lane.side, lane.row);
+                              }
+                            }
+                          : undefined
+                      }
+                      style={{
+                        height: `${PHONE_EMPTY_LANE_HEIGHT_PX}px`,
+                        lineHeight: `${PHONE_EMPTY_LANE_HEIGHT_PX}px`,
+                      }}
+                      className={`w-full h-[20px] leading-[20px] px-1 flex items-center gap-1 text-[10px] font-mono-nums truncate ${
+                        canTapLargeHeader ? 'cursor-pointer' : ''
+                      } ${
+                        isLandscape
+                          ? 'justify-center text-center'
+                          : 'justify-between text-left'
+                      } ${
+                        isPhoneCollapsed
+                          ? 'text-slate-500/85'
+                          : isExposed
+                          ? isEnemySide
+                            ? 'text-red-300/90'
+                            : 'text-sky-300/90'
+                          : 'text-slate-400/85'
+                      }`}
+                    >
+                      <span className="truncate font-semibold">{headerText}</span>
+                      {isZoomed && (
+                        <button
+                          type="button"
+                          data-testid="radar-zoom-exit"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setZoomedLane(null);
+                          }}
+                          className="shrink-0 px-1.5 py-0 rounded border border-sky-400/70 bg-sky-500/20 hover:bg-sky-500/35 text-[9px] font-bold text-sky-200 leading-[14px] cursor-pointer"
+                        >
+                          {t('radar.zoomAll')}
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </foreignObject>
+              )}
+              {sizeClass === 'large' && isZoomed && (() => {
+                const bodyX = lane.x + 4;
+                const bodyY = lane.y + headerHeight + 2;
+                const bodyW = Math.max(32, lane.w - 8);
+                const bodyH = Math.max(24, lane.h - headerHeight - 4);
+                const zoomCols = isLandscape
+                  ? lane.w < 240
+                    ? 1
+                    : 2
+                  : lane.w < 320
+                  ? 1
+                  : 2;
+                return (
+                  <foreignObject
+                    data-testid={`radar-zoom-body-${lane.side}-${lane.row}`}
+                    x={bodyX}
+                    y={bodyY}
+                    width={bodyW}
+                    height={bodyH}
+                  >
+                    <div
+                      data-testid={`radar-zoom-scroll-${lane.side}-${lane.row}`}
+                      aria-label={t('radar.zoomFramesAria')}
+                      style={{ height: `${bodyH}px`, touchAction: 'pan-y' }}
+                      className="w-full overflow-y-auto overflow-x-hidden"
+                    >
+                      <div
+                        data-testid={`radar-zoom-grid-${lane.side}-${lane.row}`}
+                        data-grid-cols={zoomCols}
+                        style={{
+                          gridTemplateColumns: `repeat(${zoomCols}, minmax(0, 1fr))`,
+                          gap: '4px',
+                        }}
+                        className="grid w-full min-w-0 p-0.5 content-start"
+                      >
+                        {zoomedLaneAliveUnits.map((unit) => {
+                          const isEnemy = unit.side === 'enemy';
+                          const isTargeted =
+                            (isEnemy && battle.selectedTargetId === unit.id) ||
+                            (!isEnemy &&
+                              hasSingleAllySkill &&
+                              battle.selectedAllyTargetId === unit.id);
+                          const canTarget = isEnemy
+                            ? canPlayerManualAct && unit.alive
+                            : canPlayerManualAct &&
+                              unit.alive &&
+                              hasSingleAllySkill;
+                          const frontBlocked =
+                            isEnemy &&
+                            Boolean(
+                              enemyValidityMap.get(unit.id)?.blockedByRow
+                            );
+                          const { buffCount, debuffCount } =
+                            countUnitBuffDebuff(unit.statuses);
+                          return (
+                            <BattleUnitFrame
+                              key={unit.id}
+                              unitId={unit.id}
+                              name={unit.name}
+                              level={unit.level}
+                              classId={unit.classId}
+                              side={unit.side}
+                              isPlayer={unit.isPlayer}
+                              isBoss={Boolean(unit.isBoss)}
+                              alive={unit.alive}
+                              hp={unit.hp}
+                              maxHp={unit.derived.maxHp}
+                              shield={unit.shield}
+                              maxShield={unit.derived.maxShield}
+                              sp={unit.sp}
+                              maxSp={unit.derived.maxSp}
+                              buffCount={buffCount}
+                              debuffCount={debuffCount}
+                              isActiveTurn={
+                                activeUnitId === unit.id && !battle.summary
+                              }
+                              isTargeted={isTargeted}
+                              isSelected={selectedUnitId === unit.id}
+                              canTarget={canTarget}
+                              frontBlocked={frontBlocked}
+                              isStealthed={hasStatus(unit, 'stealth')}
+                              onSelectUnit={handleTokenTap}
+                              onInspectUnit={handleZoomFrameInspect}
+                            />
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </foreignObject>
+                );
+              })()}
             </g>
           );
         })}
@@ -2304,8 +3210,60 @@ export function BattleRadarView({
           />
         )}
 
-        {/* MEMOIZED UNIT MARKERS (alive units only; no dead ghost markers) */}
-        {battle.units.map((unit) => {
+        {/* UNIT MARKERS: RadarBlip in large class (zoomed lane renders BattleUnitFrame foreignObject grid) */}
+        {orderedMarkerUnits.map((unit) => {
+          const isUnitInZoomedLane = Boolean(
+            effectiveZoomedLane &&
+              unit.side === effectiveZoomedLane.side &&
+              unit.row === effectiveZoomedLane.row
+          );
+          if (sizeClass === 'large' && isUnitInZoomedLane) return null;
+          const renderAsMedium = sizeClass === 'medium';
+          const renderAsBlip = sizeClass === 'large' && !isUnitInZoomedLane;
+
+          if (renderAsBlip) {
+            const pos = posMap.get(unit.id);
+            const ringMeta = unitRingMetaMap.get(unit.id);
+            if (!pos || !ringMeta) return null;
+
+            const isEnemy = unit.side === 'enemy';
+            const isActive =
+              unit.alive && activeUnitId === unit.id && !battle.summary;
+            const isTargeted =
+              unit.alive &&
+              ((isEnemy && battle.selectedTargetId === unit.id) ||
+                (!isEnemy &&
+                  hasSingleAllySkill &&
+                  battle.selectedAllyTargetId === unit.id));
+            const isSelectedUnit = unit.alive && selectedUnitId === unit.id;
+
+            return (
+              <RadarBlip
+                key={unit.id}
+                id={unit.id}
+                name={unit.name}
+                shortName={formatShortUnitName(unit.name, 8)}
+                shape={getMarkerShape(unit)}
+                alive={unit.alive}
+                isPlayer={unit.isPlayer}
+                x={pos.x}
+                y={pos.y}
+                radius={ringMeta.tokenRadius}
+                hp={unit.hp}
+                maxHp={unit.derived.maxHp}
+                shield={unit.shield}
+                maxShield={unit.derived.maxShield}
+                isActor={isActive}
+                isSelected={isSelectedUnit}
+                isTargeted={isTargeted}
+                reducedMotion={vfxConfig.reducedMotion || animationsSkipped}
+                shieldLabel={shieldLabel}
+                nameTagWidth={ringMeta.barW}
+                onTap={handleTokenTap}
+              />
+            );
+          }
+
           if (!unit.alive) return null;
           const pos = posMap.get(unit.id);
           const ringMeta = unitRingMetaMap.get(unit.id);
@@ -2318,9 +3276,20 @@ export function BattleRadarView({
             (!isEnemy &&
               hasSingleAllySkill &&
               battle.selectedAllyTargetId === unit.id);
+          const isSelectedUnit = selectedUnitId === unit.id;
+          const showNamePlate =
+            !renderAsMedium ||
+            unit.isPlayer ||
+            isActive ||
+            isSelectedUnit ||
+            isTargeted;
 
-          const validity = isEnemy ? enemyValidityMap.get(unit.id) : undefined;
-          const isBlockedByRow = Boolean(isEnemy && validity?.blockedByRow);
+          const validity = isEnemy
+            ? enemyValidityMap.get(unit.id)
+            : undefined;
+          const isBlockedByRow = Boolean(
+            isEnemy && validity?.blockedByRow
+          );
 
           const facingAngle = isLandscape
             ? isEnemy
@@ -2352,15 +3321,21 @@ export function BattleRadarView({
               lang={lang}
               badgeLayout={statusSettings.badgeLayout}
               iconMods={iconMods}
+              sizeClass={renderAsMedium ? 'medium' : sizeClass}
               x={pos.x}
               y={pos.y}
               tokenRadius={ringMeta.tokenRadius}
               hitSize={hitSize}
+              hitWidth={ringMeta.hitWidth}
+              hitHeight={ringMeta.hitHeight}
               barW={ringMeta.barW}
+              showMiniChips={ringMeta.showMiniChips}
+              showNamePlate={showNamePlate}
+              laneBottom={ringMeta.laneBottom}
               facingAngle={facingAngle}
               isActive={isActive}
               isTargeted={isTargeted}
-              isSelected={selectedUnitId === unit.id}
+              isSelected={isSelectedUnit}
               isBlockedByRow={isBlockedByRow}
               autoBattleEnabled={autoBattleEnabled}
               animationsSkipped={animationsSkipped}
@@ -2672,7 +3647,11 @@ export function BattleRadarView({
                         {getCardPopupSymbol(seg.iconKind, iconMods)}
                       </span>
                     )}
-                    <span>{seg.text}</span>
+                    <span>
+                      {sizeClass === 'large'
+                        ? formatCompactFloatingNumberText(seg.text)
+                        : seg.text}
+                    </span>
                     {seg.trailingIconKind && (
                       <span
                         data-testid="card-popup-icon"

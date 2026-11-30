@@ -1,5 +1,6 @@
 import { useMemo, useState, type DragEvent } from 'react';
 import {
+  AlertTriangle,
   ArrowRight,
   CheckCircle2,
   GripVertical,
@@ -8,8 +9,10 @@ import {
 } from 'lucide-react';
 import { FORMATION_ROWS } from '../data/formationConfig';
 import {
+  autoPlaceFormation,
   createDefaultSquadFormation,
   getRowCounts,
+  getRowMinimumShortfalls,
   getRowModifier,
   sanitizeFormationConfig,
 } from '../engine/formation';
@@ -87,6 +90,34 @@ export function FormationEditor() {
   }, [pilot.squadFormation, pilot.name, pilot.activeGearId, formationConfig]);
 
   const rowCounts = useMemo(() => getRowCounts(squadUnits), [squadUnits]);
+
+  const shortfalls = useMemo(
+    () => getRowMinimumShortfalls(rowCounts, formationConfig),
+    [rowCounts, formationConfig]
+  );
+
+  const totalMinSum = useMemo(() => {
+    const mins = formationConfig.rowMinimums;
+    if (!mins) return 0;
+    return FORMATION_ROWS.reduce(
+      (sum, row) =>
+        sum +
+        Math.max(
+          0,
+          Math.min(formationConfig.rowCapacities[row] ?? 0, mins[row] ?? 0)
+        ),
+      0
+    );
+  }, [formationConfig]);
+
+  const isSquadSmallerThanMinSum = squadUnits.length < totalMinSum;
+
+  const autoWouldChangeCounts = useMemo(() => {
+    if (shortfalls.length === 0) return false;
+    const simulated = autoPlaceFormation(squadUnits, formationConfig);
+    const simCounts = getRowCounts(simulated);
+    return FORMATION_ROWS.some((row) => simCounts[row] !== rowCounts[row]);
+  }, [shortfalls.length, squadUnits, formationConfig, rowCounts]);
 
   const selectedUnit = useMemo(
     () => squadUnits.find((u) => u.id === selectedUnitId) ?? null,
@@ -263,6 +294,55 @@ export function FormationEditor() {
         </button>
       </div>
 
+      {/* Minimum-per-row shortfall notice banner */}
+      {shortfalls.length > 0 && (
+        <div
+          role="status"
+          data-testid="formation-min-shortfall-banner"
+          className="rounded-lg border border-amber-500/50 bg-amber-500/15 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5 text-[13px] text-amber-100"
+        >
+          <div className="min-w-0 flex-1 space-y-1">
+            <div className="flex items-start gap-2 font-medium">
+              <AlertTriangle className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
+              <span className="min-w-0">
+                {t('formation.minShortfallBanner', {
+                  details: shortfalls
+                    .map((s) =>
+                      t('formation.minShortfallItem', {
+                        row: getRowLabel(s.row),
+                        min: s.min,
+                        count: s.count,
+                      })
+                    )
+                    .join(', '),
+                })}
+              </span>
+            </div>
+            {isSquadSmallerThanMinSum && (
+              <p
+                data-testid="formation-min-shortfall-under-squad"
+                className="text-[13px] text-amber-200/90 pl-6"
+              >
+                {t('formation.minShortfallUnderSquad', {
+                  n: squadUnits.length,
+                })}
+              </p>
+            )}
+          </div>
+          {autoWouldChangeCounts && (
+            <button
+              type="button"
+              data-testid="formation-min-auto-arrange-btn"
+              onClick={handleAutoArrange}
+              className="min-h-[44px] px-3.5 inline-flex items-center justify-center gap-1.5 rounded-lg border border-amber-400/70 bg-amber-500/20 hover:bg-amber-500/30 text-amber-100 text-[13px] font-semibold transition-colors cursor-pointer shrink-0"
+            >
+              <Sparkles className="w-4 h-4 shrink-0" />
+              <span>{t('formation.minShortfallAutoBtn')}</span>
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Live Selection Hint / Feedback Banner */}
       {feedback && (
         <div
@@ -291,7 +371,12 @@ export function FormationEditor() {
             .sort((a, b) => a.formationCol - b.formationCol);
           const count = rowCounts[row];
           const capacity = formationConfig.rowCapacities[row];
+          const rowMin = Math.min(
+            capacity,
+            formationConfig.rowMinimums?.[row] ?? 0
+          );
           const isFull = count >= capacity;
+          const isBelowMin = rowMin > 0 && count < rowMin;
           const isDropTarget = dragOverRow === row;
           const canTapRowToMove =
             selectedUnit !== null &&
@@ -329,13 +414,25 @@ export function FormationEditor() {
                     <span
                       data-testid={`row-capacity-${row}`}
                       className={`font-mono-nums text-[13px] font-bold px-2 py-0.5 rounded border ${
-                        isFull
+                        isFull || isBelowMin
                           ? 'border-amber-500/50 bg-amber-500/15 text-amber-200'
                           : accent.badge
                       }`}
                     >
                       {count}/{capacity}
                     </span>
+                    {rowMin > 0 && (
+                      <span
+                        data-testid={`row-min-${row}`}
+                        className={`font-mono-nums text-[13px] ${
+                          isBelowMin
+                            ? 'font-semibold text-amber-300'
+                            : 'text-slate-400'
+                        }`}
+                      >
+                        {t('formation.rowMinLabel', { min: rowMin })}
+                      </span>
+                    )}
                     {isFull && (
                       <span className="font-mono-nums text-[13px] font-bold text-amber-300">
                         {t('formation.rowFullBadge')}
@@ -378,6 +475,7 @@ export function FormationEditor() {
                 ) : (
                   unitsInRow.map((unit) => {
                     const isSelected = selectedUnitId === unit.id;
+                    const compactBigSquad = squadUnits.length > 12;
                     return (
                       <button
                         key={unit.id}
@@ -385,13 +483,14 @@ export function FormationEditor() {
                         draggable
                         aria-pressed={isSelected}
                         data-testid={`formation-unit-${unit.id}`}
+                        title={`${unit.name} (${getClassName(lang, unit.classId)})`}
                         onClick={(e) => {
                           e.stopPropagation();
                           handleUnitTap(unit);
                         }}
                         onDragStart={(e) => handleDragStart(e, unit)}
                         onDragEnd={handleDragEnd}
-                        className={`min-h-[44px] px-3.5 py-2 rounded-lg border inline-flex items-center gap-2.5 text-left transition-colors cursor-pointer ${
+                        className={`min-h-[44px] max-w-full px-3.5 py-2 rounded-lg border inline-flex items-center gap-2.5 text-left transition-colors cursor-pointer ${
                           isSelected
                             ? 'border-amber-400 bg-amber-500/20 text-amber-100 shadow-[0_0_0_1px_rgba(251,191,36,0.4)]'
                             : 'border-slate-700/90 bg-slate-900/90 hover:border-slate-500 text-slate-100'
@@ -405,14 +504,16 @@ export function FormationEditor() {
                           classId={unit.classId}
                           className="w-4 h-4 shrink-0"
                         />
-                        <span className="text-sm font-semibold text-slate-100">
+                        <span className="text-sm font-semibold text-slate-100 truncate">
                           {unit.name}
                         </span>
-                        <span className="text-[13px] text-slate-300">
-                          {getClassName(lang, unit.classId)}
-                        </span>
+                        {!compactBigSquad && (
+                          <span className="text-[13px] text-slate-300">
+                            {getClassName(lang, unit.classId)}
+                          </span>
+                        )}
                         {unit.isPlayer && (
-                          <span className="font-mono-nums text-[13px] font-bold text-amber-300 px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/50">
+                          <span className="font-mono-nums text-[13px] font-bold text-amber-300 px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/50 shrink-0">
                             {t('formation.leadTag')}
                           </span>
                         )}

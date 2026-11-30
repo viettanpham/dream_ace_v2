@@ -32,11 +32,13 @@ import {
 } from '../utils/battleDisplay';
 
 import {
+  canSupportCastBuffSkill,
   DEBUFF_TYPES,
   getEffectiveUnitSpeed,
   getValidEnemyTargets,
   hasStatus,
   isUnitStealthed,
+  SUPPORT_BUFF_SKILL_IDS,
 } from './combat';
 import {
   DEFAULT_LIDAR_AUTO_CONFIG,
@@ -51,6 +53,13 @@ import {
   sanitizeFluxAutoConfig,
 } from './fluxAuto';
 import { canUnitUseSkill, isSkillAllowedForClass } from './skills';
+import {
+  getSpecPrimaryBuffEngineType,
+  hasSpecTeamBuffActive,
+  isControlOrDebuffSpecSkill,
+  isDamageSpecSkill,
+  isTeamBuffSpecSkill,
+} from './skillSpecs';
 
 export const MAX_PRIORITY_SKILLS = ACTIVE_SLOTS_HARD_MAX;
 
@@ -360,6 +369,12 @@ export function createPresetTactics(
       s.targetType === 'multi_enemy' ||
       s.targetType === 'all_enemies'
   );
+  const firstTeamBuffSpec = barSkills.find(
+    (s) => isTeamBuffSpecSkill(s) && !SUPPORT_BUFF_SKILL_IDS.has(s.id)
+  );
+  const firstControlDebuffSpec = barSkills.find((s) =>
+    isControlOrDebuffSpecSkill(s)
+  );
   const firstBuff = barSkills.find(
     (s) =>
       s.targetType === 'self' &&
@@ -419,6 +434,16 @@ export function createPresetTactics(
         'self'
       )
     );
+    if (firstTeamBuffSpec) {
+      rules.push(
+        makeRule(
+          createRuleId('bal'),
+          { kind: 'enemy_count_gte', value: 2 },
+          { type: 'skill', skillId: firstTeamBuffSpec.id },
+          'all_allies'
+        )
+      );
+    }
     if (firstBuff) {
       rules.push(
         makeRule(
@@ -429,7 +454,17 @@ export function createPresetTactics(
         )
       );
     }
-    if (firstOffense) {
+    if (firstControlDebuffSpec) {
+      rules.push(
+        makeRule(
+          createRuleId('bal'),
+          { kind: 'my_sp_gte', value: firstControlDebuffSpec.spCost },
+          { type: 'skill', skillId: firstControlDebuffSpec.id },
+          'highest_atk_enemy'
+        )
+      );
+    }
+    if (firstOffense && firstOffense.id !== firstControlDebuffSpec?.id) {
       rules.push(
         makeRule(
           createRuleId('bal'),
@@ -924,10 +959,14 @@ function getDefaultTargetForSkill(
   if (skill.targetType === 'self') return 'self';
   if (skill.targetType === 'single_ally') return 'lowest_hp_ally';
   if (skill.targetType === 'all_allies') return 'all_allies';
+  if (isControlOrDebuffSpecSkill(skill)) return 'highest_atk_enemy';
   return enemySelector;
 }
 
 function getBuffTypeForSkill(skill: SkillDefinition): StatusEffectType | null {
+  if (skill.effectKind === 'spec') {
+    return getSpecPrimaryBuffEngineType(skill);
+  }
   switch (skill.effectKind) {
     case 'buff_def':
     case 'team_def_up':
@@ -1032,12 +1071,35 @@ export function generateTacticsFromSimple(
     );
   }
 
-  // 2. Support-team emergency heal / shield / cleanse if Support preset is active
+  // 2. Support-team buff / emergency heal / shield / cleanse if Support preset is active
   if (simple.presetId === 'support_team') {
+    const supBuffOrder = [
+      'sup_overclock_medic',
+      'sup_vital_link',
+      'sup_overclock_shield',
+      'sup_shield_harmonics',
+    ];
+    for (const buffId of supBuffOrder) {
+      if (rules.length >= BALANCE_CONFIG.maxTacticsRules - 1) break;
+      const buffSk = allowedBarSkills.find((s) => s.id === buffId);
+      if (!buffSk || addedSkillIds.has(buffSk.id)) continue;
+      rules.push(
+        makeRule(
+          createRuleId('sim_supbuff'),
+          simple.skillUsage === 'save_sp_50'
+            ? { kind: 'my_sp_pct_gte', value: 50 }
+            : { kind: 'skill_off_cooldown', skillId: buffSk.id },
+          { type: 'skill', skillId: buffSk.id },
+          getDefaultTargetForSkill(buffSk, enemySelector)
+        )
+      );
+      addedSkillIds.add(buffSk.id);
+    }
+
     const aoeSpecHeal = allowedBarSkills.find(
       (s) => s.targetType === 'all_allies' && isHealSpecSkill(s)
     );
-    if (aoeSpecHeal) {
+    if (aoeSpecHeal && rules.length < BALANCE_CONFIG.maxTacticsRules - 1) {
       rules.push(
         makeRule(
           createRuleId('sim_supheal_aoe'),
@@ -1055,7 +1117,7 @@ export function generateTacticsFromSimple(
           s.effectKind === 'heal_field_hot' ||
           isHealSpecSkill(s))
     );
-    if (allyHeal) {
+    if (allyHeal && rules.length < BALANCE_CONFIG.maxTacticsRules - 1) {
       rules.push(
         makeRule(
           createRuleId('sim_supheal'),
@@ -1069,7 +1131,7 @@ export function generateTacticsFromSimple(
     const shieldRestore = allowedBarSkills.find(
       (s) => !addedSkillIds.has(s.id) && isShieldSpecSkill(s)
     );
-    if (shieldRestore) {
+    if (shieldRestore && rules.length < BALANCE_CONFIG.maxTacticsRules - 1) {
       rules.push(
         makeRule(
           createRuleId('sim_supshd'),
@@ -1087,7 +1149,7 @@ export function generateTacticsFromSimple(
       addedSkillIds.add(shieldRestore.id);
     }
     const purify = allowedBarSkills.find((s) => s.effectKind === 'purify_team');
-    if (purify) {
+    if (purify && rules.length < BALANCE_CONFIG.maxTacticsRules - 1) {
       rules.push(
         makeRule(
           createRuleId('sim_purify'),
@@ -1170,6 +1232,25 @@ export function generateTacticsFromSimple(
       cond = { kind: 'any_ally_has_debuff' };
     } else if (sk.effectKind === 'scan_reveal') {
       cond = { kind: 'any_enemy_stealthed' };
+    } else if (SUPPORT_BUFF_SKILL_IDS.has(sk.id)) {
+      cond =
+        simple.skillUsage === 'save_sp_50'
+          ? { kind: 'my_sp_pct_gte', value: 50 }
+          : { kind: 'skill_off_cooldown', skillId: sk.id };
+    } else if (isTeamBuffSpecSkill(sk)) {
+      cond = { kind: 'enemy_count_gte', value: 2 };
+    } else if (isControlOrDebuffSpecSkill(sk)) {
+      cond =
+        simple.skillUsage === 'save_sp_50'
+          ? { kind: 'my_sp_pct_gte', value: 50 }
+          : { kind: 'always' };
+    } else if (isDamageSpecSkill(sk)) {
+      cond =
+        simple.skillUsage === 'save_sp_50'
+          ? { kind: 'my_sp_pct_gte', value: 50 }
+          : simple.skillUsage === 'needed_only'
+          ? { kind: 'target_hp_below', value: 55 }
+          : { kind: 'always' };
     } else if (simple.skillUsage === 'save_sp_50') {
       cond = { kind: 'my_sp_pct_gte', value: 50 };
     } else if (simple.skillUsage === 'needed_only') {
@@ -1286,6 +1367,8 @@ export const AUTO_REPEAT_MAX_DEFEAT_STREAK = DEFAULT_DEFEAT_STREAK_LIMIT;
  * - 'stop_after_n': stops once consecutive defeats reach defeatStreakLimit 1..99 ('defeat_streak')
  * - 'never_stop': never stops on defeat
  */
+export const UNTIL_CAPTURE_MAX_RUNS = 50;
+
 export function shouldStopAutoRepeat(
   session: AutoRepeatSession,
   outcome: 'victory' | 'defeat',
@@ -1317,6 +1400,13 @@ export function shouldStopAutoRepeat(
         return { stop: true, reason: 'defeat_streak' };
       }
     }
+  }
+
+  if (session.limit === 'until_capture') {
+    if (session.completedRuns >= UNTIL_CAPTURE_MAX_RUNS) {
+      return { stop: true, reason: 'completed' };
+    }
+    return { stop: false, reason: null };
   }
 
   if (session.limit !== 'infinite' && session.completedRuns >= session.limit) {
@@ -1643,6 +1733,20 @@ export function chooseAction(
       if (
         !canUnitUseSkill(actor, sid, adminConfig, state.turnLockedSkillIds)
           .canUse
+      ) {
+        continue;
+      }
+      if (tactics.mode !== 'custom' && SUPPORT_BUFF_SKILL_IDS.has(sid)) {
+        const livingAllies = state.units.filter(
+          (u) => u.side === actor.side && u.alive
+        );
+        if (!canSupportCastBuffSkill(sid, actor, livingAllies)) {
+          continue;
+        }
+      } else if (
+        tactics.mode !== 'custom' &&
+        isTeamBuffSpecSkill(skillDef) &&
+        hasSpecTeamBuffActive(skillDef, actor)
       ) {
         continue;
       }

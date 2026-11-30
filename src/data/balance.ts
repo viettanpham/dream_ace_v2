@@ -11,6 +11,7 @@ import type {
   RepairFeeTierConfig,
   SectorDifficulty,
   SkillCategory,
+  SkillTiersConfig,
   SpEconomyConfig,
 } from '../types/game';
 
@@ -820,18 +821,16 @@ export const DEFAULT_BATTLE_PENALTY_CONFIG: BattlePenaltyConfig = {
   defeatFreeLevel: 10,
   defeatExpPenaltyFactor: 0.5,
   repairDefeat: {
-    freeLevel: 20,
-    freeCredits: 100000,
+    subsidyLevel: 15,
+    subsidyMax: 20000,
     hpCoef: 10,
     shieldCoef: 10,
-    cap: 100000,
   },
   repairRetreat: {
-    freeLevel: 10,
-    freeCredits: 10000,
+    subsidyLevel: 12,
+    subsidyMax: 10000,
     hpCoef: 10,
     shieldCoef: 10,
-    cap: 50000,
   },
 };
 
@@ -849,11 +848,14 @@ function sanitizeRepairTier(
       ? (raw as Record<string, unknown>)
       : {};
   return {
-    freeLevel: Math.round(clampNonNegativeNum(obj.freeLevel, def.freeLevel)),
-    freeCredits: Math.round(clampNonNegativeNum(obj.freeCredits, def.freeCredits)),
+    subsidyLevel: Math.round(
+      clampNonNegativeNum(obj.subsidyLevel, def.subsidyLevel)
+    ),
+    subsidyMax: Math.round(
+      clampNonNegativeNum(obj.subsidyMax, def.subsidyMax)
+    ),
     hpCoef: clampNonNegativeNum(obj.hpCoef, def.hpCoef),
     shieldCoef: clampNonNegativeNum(obj.shieldCoef, def.shieldCoef),
-    cap: Math.round(clampNonNegativeNum(obj.cap, def.cap)),
   };
 }
 
@@ -915,5 +917,108 @@ export function sanitizeBattlePenaltyConfig(raw: unknown): BattlePenaltyConfig {
   };
 }
 
+export const DEFAULT_SKILL_WP_COST_FACTOR = 0.001;
+export const MIN_SKILL_WP_COST_FACTOR = 0.0001;
+export const MAX_SKILL_WP_COST_FACTOR = 1;
 
+export const DEFAULT_SKILL_CARD_PRICE_MULT = 10;
+export const MIN_SKILL_CARD_PRICE_MULT = 0.1;
+export const MAX_SKILL_CARD_PRICE_MULT = 999999999;
+
+export const DEFAULT_SKILL_TIERS_CONFIG: SkillTiersConfig = {
+  striker: {
+    active: { creditCount: 2, cardCount: 2 },
+    passive: { creditCount: 1, cardCount: 2 },
+  },
+  siege: {
+    active: { creditCount: 2, cardCount: 2 },
+    passive: { creditCount: 1, cardCount: 2 },
+  },
+  interceptor: {
+    active: { creditCount: 2, cardCount: 2 },
+    passive: { creditCount: 1, cardCount: 2 },
+  },
+  support: {
+    active: { creditCount: 2, cardCount: 3 },
+    passive: { creditCount: 1, cardCount: 3 },
+  },
+};
+
+export function cloneSkillTiersConfig(
+  cfg: SkillTiersConfig = DEFAULT_SKILL_TIERS_CONFIG
+): SkillTiersConfig {
+  return {
+    striker: {
+      active: { ...cfg.striker.active },
+      passive: { ...cfg.striker.passive },
+    },
+    siege: {
+      active: { ...cfg.siege.active },
+      passive: { ...cfg.siege.passive },
+    },
+    interceptor: {
+      active: { ...cfg.interceptor.active },
+      passive: { ...cfg.interceptor.passive },
+    },
+    support: {
+      active: { ...cfg.support.active },
+      passive: { ...cfg.support.passive },
+    },
+  };
+}
+
+export function sanitizeSkillWpCostFactor(raw: unknown): number {
+  const num = Number(raw);
+  if (!Number.isFinite(num)) return DEFAULT_SKILL_WP_COST_FACTOR;
+  const clamped = Math.max(
+    MIN_SKILL_WP_COST_FACTOR,
+    Math.min(MAX_SKILL_WP_COST_FACTOR, num)
+  );
+  return Number(clamped.toFixed(6));
+}
+
+export function sanitizeSkillCardPriceMult(raw: unknown): number {
+  const num = Number(raw);
+  if (!Number.isFinite(num)) return DEFAULT_SKILL_CARD_PRICE_MULT;
+  const clamped = Math.max(
+    MIN_SKILL_CARD_PRICE_MULT,
+    Math.min(MAX_SKILL_CARD_PRICE_MULT, num)
+  );
+  return Number(clamped.toFixed(4));
+}
+
+export function readPriceOverride(
+  priceOverrides: Record<string, number> | null | undefined,
+  itemId: string | undefined
+): number | null {
+  if (!priceOverrides || typeof priceOverrides !== 'object' || !itemId) {
+    return null;
+  }
+  const raw = priceOverrides[itemId];
+  if (typeof raw !== 'number' || !Number.isFinite(raw) || raw <= 0) {
+    return null;
+  }
+  const intVal = Math.round(raw);
+  return intVal >= 1 ? intVal : null;
+}
+
+export const VOICE_DEFAULTS = {
+  enabled: true,
+  actionCooldown: 3,
+  maxPerRound: 2,
+  chances: {
+    startTaunt: 30,
+    skillAttack: 15,
+    skillSupport: 20,
+    supplyUse: 25,
+    kill: 40,
+    crit: 30,
+    evade: 25,
+    lowHp: 60,
+    shieldBreak: 35,
+    allyDown: 40,
+    win: 100,
+    lose: 100,
+  },
+} as const;
 

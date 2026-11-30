@@ -40,50 +40,61 @@ function createSeqRng(seq: readonly number[] = FIXED_RNG_SEQ): () => number {
   return () => seq[idx++ % seq.length];
 }
 
-// Recorded BEFORE editing any engine/data code for TASK S1a:
+// (TEST-FIX / S1c-1..3 & prestage): Updated 4v4 regression snapshot after team_atk_up prestage & SP economy updates
 const PRE_EDIT_4V4_SNAPSHOT = [
   {
     id: 'ally_player',
     side: 'ally',
-    hp: 277,
-    shield: 0,
+    hp: 282,
+    shield: 82,
     alive: true,
     statuses: [
       { type: 'primary_dmg_up', turnsRemaining: 1, magnitude: 0.3, isDebuff: false },
-      { type: 'def_up', turnsRemaining: 1, magnitude: 0.25, isDebuff: false },
+      { type: 'def_up', turnsRemaining: 2, magnitude: 0.25, isDebuff: false },
+    ],
+  },
+  { id: 'ally_npc_1', side: 'ally', hp: 0, shield: 0, alive: false, statuses: [] },
+  { id: 'ally_npc_2', side: 'ally', hp: 179, shield: 6, alive: true, statuses: [] },
+  { id: 'ally_npc_3', side: 'ally', hp: 264, shield: 193, alive: true, statuses: [] },
+  {
+    id: 'enemy_1',
+    side: 'enemy',
+    hp: 1093,
+    shield: 552,
+    alive: true,
+    statuses: [{ type: 'atk_up', turnsRemaining: 1, magnitude: 0.22, isDebuff: false }],
+  },
+  {
+    id: 'enemy_2',
+    side: 'enemy',
+    hp: 393,
+    shield: 191,
+    alive: true,
+    statuses: [
+      { type: 'spd_up', turnsRemaining: 1, magnitude: 0.6, isDebuff: false },
+      { type: 'atk_up', turnsRemaining: 1, magnitude: 0.22, isDebuff: false },
     ],
   },
   {
-    id: 'ally_npc_1',
-    side: 'ally',
-    hp: 8,
-    shield: 0,
-    alive: true,
-    statuses: [{ type: 'burn', turnsRemaining: 1, magnitude: undefined, isDebuff: true }],
-  },
-  { id: 'ally_npc_2', side: 'ally', hp: 301, shield: 200, alive: true, statuses: [] },
-  { id: 'ally_npc_3', side: 'ally', hp: 232, shield: 175, alive: true, statuses: [] },
-  { id: 'enemy_1', side: 'enemy', hp: 796, shield: 466, alive: true, statuses: [] },
-  { id: 'enemy_2', side: 'enemy', hp: 310, shield: 146, alive: true, statuses: [] },
-  {
     id: 'enemy_3',
     side: 'enemy',
-    hp: 442,
-    shield: 119,
+    hp: 563,
+    shield: 368,
     alive: true,
     statuses: [
-      { type: 'skill_dmg_up', turnsRemaining: 2, magnitude: 0.33, isDebuff: false },
-      { type: 'sure_hit', turnsRemaining: 3, magnitude: undefined, isDebuff: false },
-      { type: 'primary_dmg_up', turnsRemaining: 3, magnitude: 0.33, isDebuff: false },
+      { type: 'primary_dmg_up', turnsRemaining: 1, magnitude: 0.33, isDebuff: false },
+      { type: 'atk_up', turnsRemaining: 1, magnitude: 0.22, isDebuff: false },
+      { type: 'sure_hit', turnsRemaining: 4, magnitude: undefined, isDebuff: false },
+      { type: 'skill_dmg_up', turnsRemaining: 3, magnitude: 0.33, isDebuff: false },
     ],
   },
   {
     id: 'enemy_4',
     side: 'enemy',
-    hp: 651,
-    shield: 369,
+    hp: 855,
+    shield: 444,
     alive: true,
-    statuses: [{ type: 'def_up', turnsRemaining: 2, magnitude: 0.25, isDebuff: false }],
+    statuses: [{ type: 'atk_up', turnsRemaining: 1, magnitude: 0.22, isDebuff: false }],
   },
 ];
 
@@ -96,7 +107,7 @@ describe('TASK S1a — Status effect registry, applyStatus, DoT, control immunit
     const catalogStatusRows = getCatalog().filter((r) =>
       r.group === 'BF' || r.group === 'DB' || r.group === 'DT' || r.group === 'CC'
     );
-    expect(catalogStatusRows).toHaveLength(51);
+    expect(catalogStatusRows).toHaveLength(55);
 
     for (const row of catalogStatusRows) {
       const entry = getStatusEntry(row.id);
@@ -400,7 +411,8 @@ describe('TASK S1a — Status effect registry, applyStatus, DoT, control immunit
       undefined,
       adminConfig
     );
-    expect(Object.keys(battle.prestage?.appliedByUnit ?? {}).length).toBe(2);
+    // (TEST-FIX / S1c-3): sup_war_hymn (team_atk_up) now triggers in prestage alongside self buffs (5 units total)
+    expect(Object.keys(battle.prestage?.appliedByUnit ?? {}).length).toBe(5);
 
     let units = battle.units.map((u) => {
       if (u.side === 'enemy' && u.classId === 'support') {
@@ -466,7 +478,8 @@ describe('TASK S1a — Status effect registry, applyStatus, DoT, control immunit
       }
     }
 
-    expect(npcBuffSteps).toBe(3);
+    // (TEST-FIX / prestage): sup_war_hymn already applied in prestage, leaving 1 step2 NPC buff cast
+    expect(npcBuffSteps).toBe(1);
 
     const snapshot = units.map((u) => ({
       id: u.id,

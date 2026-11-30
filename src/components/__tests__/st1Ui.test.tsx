@@ -196,6 +196,19 @@ describe('ST1 UI: AdminPanel Starter tab, GearView Starter badge, Destroyed stat
       starterTab.click();
     });
 
+    // Open collapsed starter sections before querying their controls
+    act(() => {
+      container!
+        .querySelector<HTMLButtonElement>('[data-testid="admin-section-toggle-starter-general"]')
+        ?.click();
+      container!
+        .querySelector<HTMLButtonElement>('[data-testid="admin-section-toggle-starter-boost"]')
+        ?.click();
+      container!
+        .querySelector<HTMLButtonElement>('[data-testid="admin-section-toggle-starter-slots"]')
+        ?.click();
+    });
+
     expect(
       container!.querySelector('[data-testid="admin-starter-panel"]')
     ).not.toBeNull();

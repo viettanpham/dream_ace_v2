@@ -178,7 +178,8 @@ describe('TASK CS2 — Battle Supply Use, Cooldowns, Stock & Sheet', () => {
     expect(playerAfter.hp).toBeGreaterThan(playerBefore.hp);
     expect(after.activeTurnIndex).toBe(prevTurnIndex);
     expect(after.turnCounter).toBe(prevTurnCounter);
-    expect(after.log[after.log.length - 1]?.templateKey).toBe('log.useSupply');
+    // (TEST-FIX / voice): emitVoice appends log.voice after log.useSupply
+    expect(after.log.some((e) => e.templateKey === 'log.useSupply')).toBe(true);
     expect(after.popups.length).toBeGreaterThan(0);
     expect(after.fxEvents.length).toBeGreaterThan(0);
   });

@@ -1,3 +1,4 @@
+import { getCatalogRow } from '../data/iconCatalog';
 import { ALLY_PILOT_POOL } from '../data/pilots';
 import { getSkillById } from '../data/skills';
 import { getStatusEntry, isDebuffType } from '../data/statusEffects';
@@ -33,7 +34,7 @@ import {
   type CardPopupIconKind,
 } from './cardPopupQueue';
 
-export type CombatLogChannel = 'all' | 'ally' | 'enemy' | 'system';
+export type CombatLogChannel = 'all' | 'ally' | 'enemy' | 'system' | 'voice';
 export type CombatLogDisplayMode = 'docked' | 'popup';
 export type SidebarCombatLogMode = 'line' | 'expanded';
 export type CombatLogOrder = 'newest' | 'oldest';
@@ -46,6 +47,7 @@ export type CombatLogActionKind =
   | 'debuff'
   | 'kill'
   | 'move-row'
+  | 'voice'
   | 'system';
 export type CombatLogValueTone =
   | 'damage'
@@ -252,6 +254,7 @@ export function isSystemOrKillLogEntry(entry: CombatLogEntry): boolean {
     entry.tag === 'KO' ||
     entry.templateKey === 'log.destroyed' ||
     entry.templateKey === 'log.battleStart' ||
+    entry.templateKey === 'log.activeEvent' ||
     entry.templateKey === 'log.sectorSupply' ||
     entry.templateKey === 'log.enragePhaseActivated' ||
     entry.templateKey === 'log.prestageConfirm' ||
@@ -261,29 +264,48 @@ export function isSystemOrKillLogEntry(entry: CombatLogEntry): boolean {
     entry.templateKey === 'log.repairFee' ||
     entry.templateKey === 'log.supplyDrop' ||
     entry.templateKey === 'log.supplyDropLost' ||
+    entry.templateKey === 'log.baseSiegeDamaged' ||
+    entry.templateKey === 'log.baseSiegeHpDamaged' ||
+    entry.templateKey === 'log.baseSiegeCaptured' ||
     entry.templateKey === 'log.invalidTarget' ||
     entry.templateKey === 'log.autoRepeatStopped'
+  );
+}
+
+export function isVoiceLogEntry(entry: CombatLogEntry): boolean {
+  return (
+    entry.category === 'voice' ||
+    entry.tag === 'VOICE' ||
+    entry.templateKey === 'log.voice'
   );
 }
 
 /**
  * Filters combat log entries by channel:
  * - all: every entry
- * - ally / enemy: entries whose actor belongs to that faction
- * - system: neutral/system messages AND kills (KO / destroyed)
+ * - ally / enemy: non-voice entries whose actor belongs to that faction
+ * - system: neutral/system messages AND kills (KO / destroyed), excluding voice
+ * - voice: voice entries only
  */
 export function filterCombatLogEntries(
   entries: CombatLogEntry[],
   channel: CombatLogChannel
 ): CombatLogEntry[] {
   if (channel === 'all') return entries;
+  if (channel === 'voice') {
+    return entries.filter(isVoiceLogEntry);
+  }
   if (channel === 'ally') {
-    return entries.filter((e) => e.actorSide === 'ally');
+    return entries.filter((e) => !isVoiceLogEntry(e) && e.actorSide === 'ally');
   }
   if (channel === 'enemy') {
-    return entries.filter((e) => e.actorSide === 'enemy');
+    return entries.filter(
+      (e) => !isVoiceLogEntry(e) && e.actorSide === 'enemy'
+    );
   }
-  return entries.filter(isSystemOrKillLogEntry);
+  return entries.filter(
+    (e) => !isVoiceLogEntry(e) && isSystemOrKillLogEntry(e)
+  );
 }
 
 function getRowLabel(lang: Language, rawRow: unknown): string {
@@ -642,12 +664,14 @@ export function parseStructuredCombatLogRow(
 
     case 'log.healSingle': {
       const amount = Number(p.amount ?? 0);
+      const overflowShield = Math.max(0, Math.round(Number(p.overflowShield ?? 0)));
+      const overflowPart = overflowShield > 0 ? ` (+${overflowShield} SHD tràn)` : '';
       const usedSkill = skillLabel || getSkillName(lang, 'sup_nanite_mend');
       const isBigHeal =
         amount >= 150 || (targetMaxHp > 0 && amount >= targetMaxHp * 0.25);
-      const sentence = isVi
+      const sentence = (isVi
         ? `${actorFromParams} dùng ${usedSkill} lên ${targetFromParams ?? '—'}, hồi ${amount} HP`
-        : `${actorFromParams} uses ${usedSkill} on ${targetFromParams ?? '—'}, healing ${amount} HP`;
+        : `${actorFromParams} uses ${usedSkill} on ${targetFromParams ?? '—'}, healing ${amount} HP`) + overflowPart;
       return {
         id: entry.id,
         round,
@@ -658,7 +682,7 @@ export function parseStructuredCombatLogRow(
         actionKind: 'heal',
         actionLabel: usedSkill,
         targetName: targetFromParams,
-        valueText: `+${amount} HP`,
+        valueText: overflowShield > 0 ? `+${amount} HP (+${overflowShield} SHD tràn)` : `+${amount} HP`,
         valueTone: 'heal',
         fallbackText,
         sentence,
@@ -722,11 +746,13 @@ export function parseStructuredCombatLogRow(
 
     case 'log.healSquad': {
       const total = Number(p.total ?? 0);
+      const overflowShield = Math.max(0, Math.round(Number(p.overflowShield ?? 0)));
+      const overflowPart = overflowShield > 0 ? ` (+${overflowShield} SHD tràn)` : '';
       const usedSkill = skillLabel || getSkillName(lang, 'sup_aegis_field');
       const isBigHeal = total >= 200;
-      const sentence = isVi
+      const sentence = (isVi
         ? `${actorFromParams} dùng ${usedSkill} cho toàn đội, hồi ${total} HP`
-        : `${actorFromParams} uses ${usedSkill} on squad, healing ${total} HP`;
+        : `${actorFromParams} uses ${usedSkill} on squad, healing ${total} HP`) + overflowPart;
       return {
         id: entry.id,
         round,
@@ -737,7 +763,7 @@ export function parseStructuredCombatLogRow(
         actionKind: 'heal',
         actionLabel: usedSkill,
         targetName: translate(lang, 'stats.teamAlly'),
-        valueText: `+${total}`,
+        valueText: overflowShield > 0 ? `+${total} (+${overflowShield} SHD tràn)` : `+${total}`,
         valueTone: 'heal',
         fallbackText,
         sentence,
@@ -924,11 +950,92 @@ export function parseStructuredCombatLogRow(
       const hp = Math.max(0, Number(p.hp ?? 0));
       const shield = Math.max(0, Number(p.shield ?? 0));
       const sp = Math.max(0, Number(p.sp ?? 0));
+      const resetIdsRaw = String(p.resetSkillIds ?? '').trim();
+      const cleansed = Math.max(0, Number(p.cleansed ?? 0));
+      const dodge = Math.max(0, Number(p.dodge ?? 0));
+      const dodgeRounds = Math.max(1, Number(p.dodgeRounds ?? 1));
+      const speedPct = Math.max(0, Number(p.speedPct ?? 0));
+      const speedRounds = Math.max(1, Number(p.speedRounds ?? 3));
+      const attackPct = Math.max(0, Number(p.attackPct ?? 0));
+      const attackRounds = Math.max(1, Number(p.attackRounds ?? 3));
+      const defensePct = Math.max(0, Number(p.defensePct ?? 0));
+      const defenseRounds = Math.max(1, Number(p.defenseRounds ?? 3));
+      const critPts = Math.max(0, Number(p.critPts ?? 0));
+      const critRounds = Math.max(1, Number(p.critRounds ?? 3));
+
       const parts: string[] = [];
       if (hp > 0) parts.push(`HP +${hp}`);
       if (shield > 0) parts.push(`SHD +${shield}`);
       if (sp > 0) parts.push(`SP +${sp}`);
+      if (resetIdsRaw) {
+        const skillNames = resetIdsRaw
+          .split(',')
+          .map((id) => id.trim())
+          .filter(Boolean)
+          .map((id) => getSkillName(lang, id))
+          .join(', ');
+        if (skillNames) {
+          parts.push(
+            lang === 'vi'
+              ? `Reset hồi chiêu: ${skillNames}`
+              : `Reset cooldown: ${skillNames}`
+          );
+        }
+      }
+      if (cleansed > 0) {
+        parts.push(
+          lang === 'vi' ? `Thanh tẩy x${cleansed}` : `Cleanse x${cleansed}`
+        );
+      }
+      if (dodge > 0) {
+        parts.push(
+          lang === 'vi'
+            ? `+${dodge}% Né (${dodgeRounds} vòng)`
+            : `+${dodge}% Dodge (${dodgeRounds}r)`
+        );
+      }
+      if (speedPct > 0) {
+        parts.push(
+          lang === 'vi'
+            ? `+${speedPct}% Tốc (${speedRounds} vòng)`
+            : `+${speedPct}% SPD (${speedRounds}r)`
+        );
+      }
+      if (attackPct > 0) {
+        parts.push(
+          lang === 'vi'
+            ? `+${attackPct}% Công (${attackRounds} vòng)`
+            : `+${attackPct}% ATK (${attackRounds}r)`
+        );
+      }
+      if (defensePct > 0) {
+        parts.push(
+          lang === 'vi'
+            ? `+${defensePct}% Thủ (${defenseRounds} vòng)`
+            : `+${defensePct}% DEF (${defenseRounds}r)`
+        );
+      }
+      if (critPts > 0) {
+        parts.push(
+          lang === 'vi'
+            ? `+${critPts} Chí mạng (${critRounds} vòng)`
+            : `+${critPts} CRIT (${critRounds}r)`
+        );
+      }
+
       const valueText = parts.length > 0 ? parts.join(', ') : 'HP +0';
+      const actionKind: CombatLogActionKind =
+        hp > 0 || cleansed > 0
+          ? 'heal'
+          : shield > 0
+          ? 'shield'
+          : 'buff';
+      const valueTone: CombatLogValueTone =
+        hp > 0 || cleansed > 0
+          ? 'heal'
+          : shield > 0
+          ? 'shield'
+          : 'buff';
       return {
         id: entry.id,
         round,
@@ -936,11 +1043,11 @@ export function parseStructuredCombatLogRow(
         faction,
         actorName: actorFromParams,
         autoBadge,
-        actionKind: hp > 0 ? 'heal' : 'shield',
+        actionKind,
         actionLabel: supplyName,
         targetName: null,
         valueText,
-        valueTone: hp > 0 ? 'heal' : shield > 0 ? 'shield' : 'buff',
+        valueTone,
         fallbackText,
         sentence: fallbackText,
         spCost: null,
@@ -1124,7 +1231,11 @@ export function parseStructuredCombatLogRow(
 
     case 'log.statusApplied': {
       const status = String(p.status ?? 'burn') as StatusEffectType;
-      const registryId = p.registryId ? String(p.registryId) : undefined;
+      const registryId = p.registryId
+        ? String(p.registryId)
+        : p.statusId
+        ? String(p.statusId)
+        : undefined;
       const isDebuff = isStatusEffectDebuff(status, registryId);
       const turns = Number(p.turns ?? 2);
       const statusLabel = getStatusDisplayName(lang, status, registryId);
@@ -1136,13 +1247,47 @@ export function parseStructuredCombatLogRow(
         units
       );
       const isShieldBreak = status === 'shield_break';
-      const sentence = isVi
-        ? isDebuff
-          ? `${subject} bị ${statusLabel} (${turns} lượt)`
-          : `${subject} nhận ${statusLabel} (${turns} lượt)`
-        : isDebuff
-        ? `${subject} afflicted with ${statusLabel} (${turns}t)`
-        : `${subject} gains ${statusLabel} (${turns}t)`;
+      const regEntry = registryId ? getStatusEntry(registryId) : undefined;
+      const fromSpec = Boolean(p.fromSpec && regEntry);
+      let sentence: string;
+      let valueText = `${statusLabel} (${turns}t)`;
+      if (fromSpec && regEntry) {
+        const arrow = regEntry.polarity === 'buff' ? '↑' : '↓';
+        const turnsText = isVi ? `${turns} lượt` : `${turns}t`;
+        const rawVal =
+          typeof p.value === 'number' && Number.isFinite(p.value)
+            ? p.value
+            : regEntry.defaultValue;
+        const statShortMap: Record<string, string> = {
+          attack: 'ATK',
+          defense: 'DEF',
+          speed: 'SPD',
+          dodge: 'EVA',
+          critChance: 'CRIT',
+        };
+        const shortStat = regEntry.stat ? statShortMap[regEntry.stat] : undefined;
+        if (shortStat && regEntry.mode === 'percent') {
+          const pct = Math.round(rawVal * 100);
+          const sign = regEntry.polarity === 'buff' ? '+' : '-';
+          valueText = `${arrow} ${shortStat}: ${sign}${pct}% (${turnsText})`;
+          sentence = `${subject}: ${valueText}`;
+        } else if (regEntry.tickTiming && regEntry.mode === 'percent') {
+          const pct = Math.round(rawVal * 100);
+          valueText = `${arrow} ${statusLabel}: ${pct}% (${turnsText})`;
+          sentence = `${subject}: ${valueText}`;
+        } else {
+          valueText = `${arrow} ${statusLabel} (${turnsText})`;
+          sentence = `${subject}: ${valueText}`;
+        }
+      } else {
+        sentence = isVi
+          ? isDebuff
+            ? `${subject} bị ${statusLabel} (${turns} lượt)`
+            : `${subject} nhận ${statusLabel} (${turns} lượt)`
+          : isDebuff
+          ? `${subject} afflicted with ${statusLabel} (${turns}t)`
+          : `${subject} gains ${statusLabel} (${turns}t)`;
+      }
       return {
         id: entry.id,
         round,
@@ -1156,7 +1301,7 @@ export function parseStructuredCombatLogRow(
           targetFromParams && targetFromParams !== actorFromParams
             ? targetFromParams
             : null,
-        valueText: `${statusLabel} (${turns}t)`,
+        valueText,
         valueTone: isDebuff ? 'debuff' : 'buff',
         fallbackText,
         sentence,
@@ -1285,6 +1430,41 @@ export function parseStructuredCombatLogRow(
       };
     }
 
+    case 'log.statusExpired': {
+      const status = String(p.status ?? 'registry_effect') as StatusEffectType;
+      const registryId = p.registryId ? String(p.registryId) : undefined;
+      const statusLabel = getStatusDisplayName(lang, status, registryId);
+      const subject = targetFromParams ?? actorFromParams;
+      const subjectAvatar = resolveActorAvatarMeta(
+        entry,
+        subject,
+        faction,
+        units
+      );
+      const sentence = isVi
+        ? `${statusLabel} hết hiệu lực`
+        : `${statusLabel} expired`;
+      return {
+        id: entry.id,
+        round,
+        turnLabel,
+        faction,
+        actorName: subject,
+        autoBadge,
+        actionKind: 'system',
+        actionLabel: statusLabel,
+        targetName: null,
+        valueText: sentence,
+        valueTone: 'neutral',
+        fallbackText,
+        sentence,
+        spCost: null,
+        isStrong: false,
+        strongTone: null,
+        ...subjectAvatar,
+      };
+    }
+
     case 'log.burnTick': {
       const dmg = Number(p.damage ?? 0);
       const subject = targetFromParams ?? actorFromParams;
@@ -1392,8 +1572,33 @@ export function parseStructuredCombatLogRow(
       };
     }
 
+    case 'log.voice': {
+      return {
+        id: entry.id,
+        round,
+        turnLabel,
+        faction,
+        actorName: actorFromParams,
+        autoBadge,
+        actionKind: 'voice',
+        actionLabel: translate(lang, 'log.actionVoice'),
+        targetName: null,
+        valueText: null,
+        valueTone: 'neutral',
+        fallbackText,
+        sentence: fallbackText,
+        spCost: null,
+        isStrong: false,
+        strongTone: null,
+        ...avatarMeta,
+      };
+    }
+
     case 'log.battleStart':
+    case 'log.defenderReinforcements':
+    case 'log.activeEvent':
     case 'log.sectorSupply':
+    case 'log.npcBuffCards':
     case 'log.enragePhaseActivated':
     case 'log.prestageConfirm':
     case 'log.emergencyResupplyAlly':
@@ -1403,6 +1608,9 @@ export function parseStructuredCombatLogRow(
     case 'log.repairFee':
     case 'log.supplyDrop':
     case 'log.supplyDropLost':
+    case 'log.baseSiegeDamaged':
+    case 'log.baseSiegeHpDamaged':
+    case 'log.baseSiegeCaptured':
     case 'log.retreat':
     case 'log.wingmanChat':
     default: {
@@ -1413,6 +1621,8 @@ export function parseStructuredCombatLogRow(
         faction,
         actorName:
           entry.templateKey === 'log.battleStart' ||
+          entry.templateKey === 'log.defenderReinforcements' ||
+          entry.templateKey === 'log.activeEvent' ||
           entry.templateKey === 'log.sectorSupply' ||
           entry.templateKey === 'log.enragePhaseActivated' ||
           entry.templateKey === 'log.prestageConfirm' ||
@@ -1422,7 +1632,10 @@ export function parseStructuredCombatLogRow(
           entry.templateKey === 'log.repairFreeRetreat' ||
           entry.templateKey === 'log.repairFee' ||
           entry.templateKey === 'log.supplyDrop' ||
-          entry.templateKey === 'log.supplyDropLost'
+          entry.templateKey === 'log.supplyDropLost' ||
+          entry.templateKey === 'log.baseSiegeDamaged' ||
+          entry.templateKey === 'log.baseSiegeHpDamaged' ||
+          entry.templateKey === 'log.baseSiegeCaptured'
             ? translate(lang, 'log.actionSystem')
             : actorFromParams,
         autoBadge,
@@ -1557,7 +1770,7 @@ function insertSingleIconBeforeMatch(
 }
 
 export function splitLogSentenceWithIcons(
-  entry: Pick<CombatLogEntry, 'templateKey'>,
+  entry: Pick<CombatLogEntry, 'templateKey'> & { params?: CombatLogEntry['params'] },
   row: Pick<StructuredCombatLogRow, 'sentence' | 'strongTone'>,
   iconMods?: readonly IconCatalogModRow[] | null
 ): CombatLogSentencePart[] {
@@ -1565,6 +1778,31 @@ export function splitLogSentenceWithIcons(
   if (!sentence) return [{ text: '' }];
 
   switch (entry.templateKey) {
+    case 'log.statusApplied': {
+      const regId = entry.params?.registryId
+        ? String(entry.params.registryId)
+        : entry.params?.statusId
+        ? String(entry.params.statusId)
+        : undefined;
+      if (!regId || !entry.params?.fromSpec) return [{ text: sentence }];
+      const regEntry = getStatusEntry(regId);
+      const catRow = regEntry ? getCatalogRow(regEntry.iconId, iconMods) : undefined;
+      const sym = catRow?.symbol ?? catRow?.layers?.[0]?.symbol;
+      if (!sym) return [{ text: sentence }];
+      const m = /([↑↓]\s+)/.exec(sentence);
+      if (!m) return [{ text: sentence }];
+      const splitAt = m.index + m[1].length;
+      return [
+        { text: sentence.slice(0, splitAt) },
+        {
+          symbol: sym,
+          colorClass:
+            regEntry?.polarity === 'buff' ? 'text-emerald-300' : 'text-rose-300',
+          text: sentence.slice(splitAt),
+        },
+      ];
+    }
+
     case 'log.damage': {
       const isCrit = row.strongTone === 'crit';
       return (

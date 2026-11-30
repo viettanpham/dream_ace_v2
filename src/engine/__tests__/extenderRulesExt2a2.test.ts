@@ -188,7 +188,8 @@ describe('TASK EXT2a-2 — instance-based module sockets & Save v13', () => {
       calculateEffectiveStats(gear.classId, gear.level, gear.allocatedPoints, EMPTY_STAT_BLOCK, modStats, modTraits),
       modTraits
     );
-    expect(modStats.attack).toBe(baseStats.attack + 5);
+    // (TEST-FIX / C3): mod_stat_attack_t2 rebalanced from +5 to +3
+    expect(modStats.attack).toBe(baseStats.attack + 3);
     expect(modDerived.critChance).toBe(baseDerived.critChance + 5);
 
     gear.level = 10; // socket 1 is now locked, keeps id but gives 0 trait

@@ -6,6 +6,8 @@ import {
   getSkillPurchaseCost,
   getUnlockedActiveSlots,
   getUnlockedPassiveSlots,
+  sanitizeSkillCardPriceMult,
+  sanitizeSkillWpCostFactor,
   sanitizeSpEconomyConfig,
 } from '../data/balance';
 import {
@@ -13,12 +15,18 @@ import {
   getOpeningCardById,
   getScaledSkillStats,
   getSkillById,
+  getSkillCardId,
+  getSkillCardPrice,
+  getSkillTier,
   type SkillModsSource,
 } from '../data/skills';
+import { getBuffCardPercent } from '../data/buffCards';
 import type {
+  ActiveBuffEntry,
   ActiveSlotsConfig,
   AdminConfig,
   BattleSkillUsability,
+  BuffCardKind,
   CombatUnit,
   GearUnit,
   MechClassId,
@@ -51,6 +59,7 @@ export interface GearPassiveBonuses {
   spRegenFlat: number; // e.g., +3 SP/turn from passive_stat
   maxHpPct: number; // e.g., 0.09 for +9%
   maxShieldPct: number; // e.g., 0.15 for +15%
+  spMaxPct: number; // e.g., 0.10 for +10%
   critFlat: number; // e.g., +4.5% crit chance
   critDamagePct: number; // e.g., +25% crit damage
   dodgeFlat: number; // e.g., +5% dodge chance
@@ -61,6 +70,8 @@ export interface GearPassiveBonuses {
   hpRegenPctAdd: number; // e.g., +0.9% own-turn-start self HP regen
   executeDmgPct: number; // e.g., +30% dmg vs <30% HP targets
   lastStandDefPct: number; // e.g., +18% own DEF when <30% HP
+  healCooldownTurns: number; // MG1b: turns reduced on heal/shield-restore skill cooldowns
+  overhealToShieldPct: number; // MG1b: % of instant HP overheal converted to shield (capped 100)
 }
 
 export function createEmptyGearPassiveBonuses(): GearPassiveBonuses {
@@ -75,6 +86,7 @@ export function createEmptyGearPassiveBonuses(): GearPassiveBonuses {
     spRegenFlat: 0,
     maxHpPct: 0,
     maxShieldPct: 0,
+    spMaxPct: 0,
     critFlat: 0,
     critDamagePct: 0,
     dodgeFlat: 0,
@@ -85,6 +97,8 @@ export function createEmptyGearPassiveBonuses(): GearPassiveBonuses {
     hpRegenPctAdd: 0,
     executeDmgPct: 0,
     lastStandDefPct: 0,
+    healCooldownTurns: 0,
+    overhealToShieldPct: 0,
   };
 }
 
@@ -132,6 +146,21 @@ export function getSkillLearnOrUpgradeCost(
   targetSkillLevel: number
 ): number {
   return getSkillPurchaseCost(skill.category, skill.unlockLevel, targetSkillLevel);
+}
+
+/**
+ * War Points cost to learn or upgrade a WP-tier skill:
+ * max(1, ceil(creditCost * skillWpCostFactor * skillCardPriceMult))
+ */
+export function getSkillWpLearnOrUpgradeCost(
+  skill: SkillDefinition,
+  targetSkillLevel: number,
+  admin?: Pick<AdminConfig, 'skillWpCostFactor' | 'skillCardPriceMult'> | null
+): number {
+  const creditCost = getSkillLearnOrUpgradeCost(skill, targetSkillLevel);
+  const wpFactor = sanitizeSkillWpCostFactor(admin?.skillWpCostFactor);
+  const cardMult = sanitizeSkillCardPriceMult(admin?.skillCardPriceMult);
+  return Math.max(1, Math.ceil(creditCost * wpFactor * cardMult));
 }
 
 /**
@@ -235,6 +264,15 @@ export function getGearPassiveBonuses(
             case 'lastStandDefPct':
               bonuses.lastStandDefPct += entry.value;
               break;
+            case 'healCooldownTurns':
+              bonuses.healCooldownTurns += entry.value;
+              break;
+            case 'overhealToShieldPct':
+              bonuses.overhealToShieldPct = Math.min(
+                100,
+                bonuses.overhealToShieldPct + entry.value
+              );
+              break;
           }
         }
         break;
@@ -246,6 +284,79 @@ export function getGearPassiveBonuses(
   return bonuses;
 }
 
+export function getPilotBuffBonuses(
+  activeBuffs?: Partial<Record<BuffCardKind, ActiveBuffEntry>> | null,
+  admin?: Partial<AdminConfig> | null
+): Partial<GearPassiveBonuses> {
+  if (!activeBuffs) return {};
+  const out: Partial<GearPassiveBonuses> = {};
+
+  const hpEntry = activeBuffs.max_hp;
+  if (hpEntry && hpEntry.battles > 0) {
+    const pct = getBuffCardPercent('max_hp', hpEntry.tier, admin);
+    if (pct > 0) out.maxHpPct = pct / 100;
+  }
+
+  const shieldEntry = activeBuffs.max_shield;
+  if (shieldEntry && shieldEntry.battles > 0) {
+    const pct = getBuffCardPercent('max_shield', shieldEntry.tier, admin);
+    if (pct > 0) out.maxShieldPct = pct / 100;
+  }
+
+  const spEntry = activeBuffs.max_sp;
+  if (spEntry && spEntry.battles > 0) {
+    const pct = getBuffCardPercent('max_sp', spEntry.tier, admin);
+    if (pct > 0) out.spMaxPct = pct / 100;
+  }
+
+  const atkEntry = activeBuffs.attack;
+  if (atkEntry && atkEntry.battles > 0) {
+    const pct = getBuffCardPercent('attack', atkEntry.tier, admin);
+    if (pct > 0) out.attackPct = pct / 100;
+  }
+
+  const defEntry = activeBuffs.defense;
+  if (defEntry && defEntry.battles > 0) {
+    const pct = getBuffCardPercent('defense', defEntry.tier, admin);
+    if (pct > 0) out.defPct = pct / 100;
+  }
+
+  const dodgeEntry = activeBuffs.dodge;
+  if (dodgeEntry && dodgeEntry.battles > 0) {
+    const pts = getBuffCardPercent('dodge', dodgeEntry.tier, admin);
+    if (pts > 0) out.dodgeFlat = pts;
+  }
+
+  return out;
+}
+
+export function applyPilotBuffsToPassives(
+  passives: GearPassiveBonuses,
+  activeBuffs?: Partial<Record<BuffCardKind, ActiveBuffEntry>> | null,
+  admin?: Partial<AdminConfig> | null
+): GearPassiveBonuses {
+  const b = getPilotBuffBonuses(activeBuffs, admin);
+  if (
+    !b.maxHpPct &&
+    !b.maxShieldPct &&
+    !b.spMaxPct &&
+    !b.attackPct &&
+    !b.defPct &&
+    !b.dodgeFlat
+  ) {
+    return passives;
+  }
+  return {
+    ...passives,
+    maxHpPct: passives.maxHpPct + (b.maxHpPct ?? 0),
+    maxShieldPct: passives.maxShieldPct + (b.maxShieldPct ?? 0),
+    spMaxPct: passives.spMaxPct + (b.spMaxPct ?? 0),
+    attackPct: passives.attackPct + (b.attackPct ?? 0),
+    defPct: passives.defPct + (b.defPct ?? 0),
+    dodgeFlat: passives.dodgeFlat + (b.dodgeFlat ?? 0),
+  };
+}
+
 /**
  * Engine-enforced validation for learning or upgrading a skill on a specific Gear.
  */
@@ -253,7 +364,14 @@ export function validateLearnOrUpgradeSkill(
   pilot: PilotAccount,
   gearId: MechClassId,
   skillId: string,
-  admin?: Pick<AdminConfig, 'skillMaxLevel' | 'skillMods'> | null
+  admin?: Pick<
+    AdminConfig,
+    | 'skillMaxLevel'
+    | 'skillMods'
+    | 'skillTiers'
+    | 'skillWpCostFactor'
+    | 'skillCardPriceMult'
+  > | null
 ): SkillValidationResult {
   const gear = pilot.gears[gearId];
   if (!gear || !gear.owned) {
@@ -282,18 +400,23 @@ export function validateLearnOrUpgradeSkill(
     nextLv,
     maxSkillLv
   );
+  const tier = getSkillTier(skill, gear.classId, admin);
   const cost = getSkillLearnOrUpgradeCost(skill, nextLv);
+  const wpCost =
+    tier === 'wp' ? getSkillWpLearnOrUpgradeCost(skill, nextLv, admin) : undefined;
+  const requiredCardId = tier === 'card' ? getSkillCardId(skill) : undefined;
 
-  // Special & Elite skills require owning their Opening Card (bought with War Points)
+  // Card-tier skills require owning their Skill Card as a permanent licence for BOTH learn & upgrade
   if (
-    currentLv === 0 &&
-    skill.openingCardId &&
-    !pilot.ownedOpeningCards.includes(skill.openingCardId)
+    tier === 'card' &&
+    requiredCardId &&
+    !pilot.ownedOpeningCards.includes(requiredCardId)
   ) {
     return {
       ok: false,
       reason: 'missing_card',
-      requiredCardId: skill.openingCardId,
+      tier,
+      requiredCardId,
       requiredGearLevel,
       cost,
     };
@@ -303,33 +426,68 @@ export function validateLearnOrUpgradeSkill(
     return {
       ok: false,
       reason: 'level_too_low',
+      tier,
+      ...(requiredCardId ? { requiredCardId } : {}),
       requiredGearLevel,
       cost,
+      ...(wpCost !== undefined ? { wpCost } : {}),
     };
+  }
+
+  if (tier === 'wp') {
+    if ((pilot.warPoints ?? 0) < (wpCost ?? 0)) {
+      return {
+        ok: false,
+        reason: 'insufficient_wp',
+        tier,
+        requiredGearLevel,
+        cost,
+        wpCost,
+      };
+    }
+    return { ok: true, reason: 'ok', tier, requiredGearLevel, cost, wpCost };
   }
 
   if (pilot.credits < cost) {
     return {
       ok: false,
       reason: 'insufficient_credits',
+      tier,
+      ...(requiredCardId ? { requiredCardId } : {}),
       requiredGearLevel,
       cost,
     };
   }
 
-  return { ok: true, reason: 'ok', requiredGearLevel, cost };
+  return {
+    ok: true,
+    reason: 'ok',
+    tier,
+    ...(requiredCardId ? { requiredCardId } : {}),
+    requiredGearLevel,
+    cost,
+  };
 }
 
 /**
- * Pure engine action: Learn or upgrade a skill on a specific Gear using Credits.
- * Newly learned active skills auto-slot into the Gear's bar if there is room (< 6).
+ * Pure engine action: Learn or upgrade a skill on a specific Gear using Credits or War Points.
+ * Newly learned active skills auto-slot into the Gear's bar if there is room.
  * Newly learned passive skills auto-slot into equippedPassives if there is an open passive slot.
  */
 export function learnOrUpgradeSkillOnGear(
   pilot: PilotAccount,
   gearId: MechClassId,
   skillId: string,
-  admin?: Pick<AdminConfig, 'skillMaxLevel' | 'passiveSlots' | 'activeSlots' | 'skillMods'> | null
+  admin?: Pick<
+    AdminConfig,
+    | 'skillMaxLevel'
+    | 'passiveSlots'
+    | 'activeSlots'
+    | 'skillMods'
+    | 'skillTiers'
+    | 'skillWpCostFactor'
+    | 'skillCardPriceMult'
+  > | null
 ): { pilot: PilotAccount; validation: SkillValidationResult; newLevel: number } {
   const validation = validateLearnOrUpgradeSkill(pilot, gearId, skillId, admin);
   const gear = pilot.gears[gearId];
@@ -341,7 +499,9 @@ export function learnOrUpgradeSkillOnGear(
 
   const skill = getSkillById(skillId, admin)!;
   const nextLv = currentLv + 1;
-  const cost = validation.cost ?? 0;
+  const isWpTier = validation.tier === 'wp';
+  const creditCost = isWpTier ? 0 : validation.cost ?? 0;
+  const wpCost = isWpTier ? validation.wpCost ?? 0 : 0;
 
   const unlockedActiveSlots = getUnlockedActiveSlots(
     gear.level,
@@ -389,7 +549,8 @@ export function learnOrUpgradeSkillOnGear(
   return {
     pilot: {
       ...pilot,
-      credits: pilot.credits - cost,
+      credits: pilot.credits - creditCost,
+      warPoints: (pilot.warPoints ?? 0) - wpCost,
       gears: {
         ...pilot.gears,
         [gearId]: nextGear,
@@ -580,40 +741,46 @@ export function unequipPassiveFromGear(
  */
 export function buyOpeningCard(
   pilot: PilotAccount,
-  cardId: string
+  cardId: string,
+  admin?:
+    | (Pick<AdminConfig, 'skillTiers'> &
+        Partial<Pick<AdminConfig, 'skillCardPriceMult' | 'priceOverrides'>>)
+    | null
 ): {
   pilot: PilotAccount;
   ok: boolean;
   reason: 'ok' | 'invalid_card' | 'already_owned' | 'insufficient_wp';
   cost: number;
 } {
-  const card = getOpeningCardById(cardId);
+  const card = getOpeningCardById(cardId, admin);
   if (!card) {
     return { pilot, ok: false, reason: 'invalid_card', cost: 0 };
   }
 
+  const wpPrice = getSkillCardPrice(card, admin);
+
   if (pilot.ownedOpeningCards.includes(card.id)) {
-    return { pilot, ok: false, reason: 'already_owned', cost: card.warPointCost };
+    return { pilot, ok: false, reason: 'already_owned', cost: wpPrice };
   }
 
-  if (pilot.warPoints < card.warPointCost) {
+  if (pilot.warPoints < wpPrice) {
     return {
       pilot,
       ok: false,
       reason: 'insufficient_wp',
-      cost: card.warPointCost,
+      cost: wpPrice,
     };
   }
 
   return {
     pilot: {
       ...pilot,
-      warPoints: pilot.warPoints - card.warPointCost,
+      warPoints: pilot.warPoints - wpPrice,
       ownedOpeningCards: [...pilot.ownedOpeningCards, card.id],
     },
     ok: true,
     reason: 'ok',
-    cost: card.warPointCost,
+    cost: wpPrice,
   };
 }
 

@@ -41,6 +41,8 @@ export interface DerivedStats {
   hpRegenPctAdd?: number; // S1c-1: additive own-turn-start self HP regen %
   executeDmgPct?: number; // S1c-1: bonus damage % vs targets below 30% HP
   lastStandDefPct?: number; // S1c-1: bonus own DEF % while own HP below 30%
+  healCooldownTurns?: number; // MG1b: cooldown reduction on heal/shield-restore skills
+  overhealToShieldPct?: number; // MG1b: % of instant skill HP overheal converted to shield
 }
 
 export type StatusEffectType =
@@ -140,7 +142,14 @@ export type SkillIconKey =
   | 'air'
   | 'health_and_safety'
   | 'add_moderator'
-  | 'shield_moon';
+  | 'shield_moon'
+  | 'healing'
+  | 'verified_user'
+  | 'volunteer_activism'
+  | 'battery_charging_full'
+  | 'bubble_chart'
+  | 'block'
+  | 'ac_unit';
 
 export type PassiveStatKey =
   | 'attackPct'
@@ -159,7 +168,9 @@ export type PassiveStatKey =
   | 'shieldRegenPctAdd'
   | 'hpRegenPctAdd'
   | 'executeDmgPct'
-  | 'lastStandDefPct';
+  | 'lastStandDefPct'
+  | 'healCooldownTurns'
+  | 'overhealToShieldPct';
 
 export type SkillEffectSpecKind =
   | 'damage'
@@ -229,6 +240,20 @@ export type SkillEffectKind =
 
 export type SkillRegistryTag = 'sys' | 'mod';
 
+export type SkillTierKind = 'credit' | 'wp' | 'card';
+
+export interface SkillTierClassConfig {
+  creditCount: number;
+  cardCount: number;
+}
+
+export interface SkillTierKindConfig {
+  active: SkillTierClassConfig;
+  passive: SkillTierClassConfig;
+}
+
+export type SkillTiersConfig = Record<MechClassId, SkillTierKindConfig>;
+
 export interface SkillDefinition {
   id: string;
   classScope: SkillClassScope;
@@ -254,6 +279,7 @@ export interface SkillDefinition {
   isToggle?: boolean;
   phaseOverride?: 'step2' | 'step3';
   openingCardId?: string;
+  tier?: SkillTierKind;
   registryTag?: SkillRegistryTag;
 }
 
@@ -272,7 +298,7 @@ export interface OpeningCardDefinition {
   id: string;
   skillId: string;
   classId: MechClassId;
-  category: 'special' | 'elite';
+  category: 'special' | 'elite' | 'passive' | 'normal';
   warPointCost: number;
 }
 
@@ -287,14 +313,17 @@ export interface SkillValidationResult {
     | 'missing_card'
     | 'level_too_low'
     | 'insufficient_credits'
+    | 'insufficient_wp'
     | 'is_passive'
     | 'not_learned'
     | 'already_equipped'
     | 'bar_full'
     | 'passive_slots_full';
+  tier?: SkillTierKind;
   requiredGearLevel?: number;
   requiredCardId?: string;
   cost?: number;
+  wpCost?: number;
 }
 
 export interface BattleSkillUsability {
@@ -335,7 +364,27 @@ export interface MechClassDefinition {
 
 export type SectorDifficulty = 'Standard' | 'Hard' | 'Elite';
 
-export type BattleSize = 4 | 6 | 8;
+/** Units per side (1..50; default ceiling = 50). */
+export type BattleSize = number;
+
+export interface SectorWideSizeRange {
+  allies: [number, number];
+  enemies: [number, number];
+}
+
+export interface SectorSizeRange {
+  /** Single fixed battle size for both sides. */
+  fixed?: number;
+  /** Weighted battle size table { [size]: weight }, e.g. { 4: 40, 6: 35, 8: 25 }. */
+  weights?: Record<number, number>;
+  /** Asymmetric min/max ranges for allies and enemies (enforces bigger <= smaller * 1.5). */
+  wide?: SectorWideSizeRange;
+}
+
+export interface SectorSizeConfig {
+  squadSize?: BattleSize;
+  sizeRange?: SectorSizeRange;
+}
 
 export type BattleViewMode = 'card' | 'radar';
 
@@ -379,6 +428,11 @@ export interface BaseRuntimeState {
   underAttack: boolean;
   attackCountdownMonths: number; // >0 when underAttack
   attackFromSectorId: string | null;
+  siegeShield?: number;
+  siegeHp?: number;
+  lastAttackedMonth?: number;
+  lastRepairHpMonth?: number;
+  lastRepairShieldMonth?: number;
 }
 
 export interface HiredWingmanBuff {
@@ -409,6 +463,7 @@ export interface SectorDefinition {
   difficulty: SectorDifficulty;
   levelOffset: number;
   squadSize: BattleSize;
+  sizeRange?: SectorSizeRange;
   enemyCount: number;
   hasBoss: boolean;
   expMultiplier: number;
@@ -547,6 +602,29 @@ export interface SupplyShopRefreshState {
   used: number;
 }
 
+export interface CrateShopSideConfig {
+  chancePct: number;
+  maxSlots: number;
+  maxPerSlot: number;
+  price: number;
+}
+
+export interface CrateShopPriceFactorConfig {
+  enabled: boolean;
+  creditPct: number;
+}
+
+export interface CrateShopConfig {
+  wp: CrateShopSideConfig;
+  credit: CrateShopSideConfig;
+  priceFactor?: CrateShopPriceFactorConfig;
+}
+
+export interface CrateShopListing {
+  slotId: string;
+  remaining: number;
+}
+
 export type VoucherKind = 'credit' | 'exp';
 
 export type VoucherWeightMode = 'perType' | 'tierDecay';
@@ -587,7 +665,54 @@ export type ConsumableKind =
   | 'respec_token'
   | 'exp_boost'
   | 'battle_supply'
-  | 'supply_crate';
+  | 'supply_crate'
+  | 'buff_card'
+  | 'skill_chest_active'
+  | 'skill_chest_passive';
+
+export type BuffCardKind =
+  | 'exp'
+  | 'max_hp'
+  | 'max_shield'
+  | 'max_sp'
+  | 'attack'
+  | 'defense'
+  | 'dodge';
+
+export interface ActiveBuffEntry {
+  tier: number;
+  battles: number;
+}
+
+export interface BuffCardsShopConfig {
+  baseRatePct: number;
+  decayPctPerTier: number;
+  minRatePct: number;
+}
+
+export interface BuffCardsConfig {
+  battlesPerCard: number;
+  maxStackBattles: number;
+  tiers: Record<BuffCardKind, number[]>;
+  wpPrice: Record<BuffCardKind, number[]>;
+  priceMult: number;
+  shop: BuffCardsShopConfig;
+}
+
+export type NpcBuffCardKind = Exclude<BuffCardKind, 'exp'>;
+
+export interface NpcBuffCardsConfig {
+  enabled: boolean;
+  allyChancePct: number;
+  enemyChancePct: number;
+  minLevel: number;
+  maxTier: number;
+  levelPerTier: number;
+  maxKindsPerUnit: number;
+  includeBoss: boolean;
+  includeStructure: boolean;
+  kinds: Record<NpcBuffCardKind, boolean>;
+}
 
 export type SupplyFamily = 'hp_kit' | 'shield_kit' | 'sp_kit' | 'buff' | 'utility';
 
@@ -598,11 +723,19 @@ export type SupplyEffectKind =
   | 'heal_hp'
   | 'restore_shield'
   | 'restore_sp'
-  | 'reveal_stealth_front';
+  | 'reveal_stealth_front'
+  | 'reset_cooldowns'
+  | 'cleanse_debuffs'
+  | 'grant_dodge'
+  | 'grant_speed_pct'
+  | 'grant_attack_pct'
+  | 'grant_defense_pct'
+  | 'grant_crit_pct';
 
 export interface SupplyEffect {
   kind: SupplyEffectKind;
   value: number;
+  durationRounds?: number;
 }
 
 export interface SupplyTemplate {
@@ -630,6 +763,9 @@ export interface ConsumableItem {
   kind: ConsumableKind;
   quantity: number;
   templateId?: string;
+  cardId?: string;
+  buffKind?: BuffCardKind;
+  tier?: number;
   slot?: EquipmentSlot;
   minRarity?: ItemRarity;
   bonusPct?: number;
@@ -641,6 +777,9 @@ export interface WpMarketOffer {
   kind: ConsumableKind;
   wpCost: number;
   soldOut: boolean;
+  cardId?: string;
+  buffKind?: BuffCardKind;
+  tier?: number;
   slot?: EquipmentSlot;
   minRarity?: ItemRarity;
   bonusPct?: number;
@@ -900,7 +1039,7 @@ export interface GearTacticsProfile {
   safety: AutoSafetyConfig;
 }
 
-export type AutoRepeatLimit = 1 | 5 | 10 | 20 | 'infinite';
+export type AutoRepeatLimit = 1 | 5 | 10 | 20 | 'infinite' | 'until_capture';
 
 export type BattleKind =
   | 'assault'
@@ -926,6 +1065,7 @@ export type AutoStopReason =
   | 'inventory_full'
   | 'node_not_contested'
   | 'source_inactive'
+  | 'cancelled'
   | 'manual_stop';
 
 export type AutoRepeatDefeatRule =
@@ -1037,6 +1177,12 @@ export interface PilotAccount {
   pirateIncidents?: PirateIncident[];
   sectorSupply?: Record<string, number>;
   vouchers?: Record<string, number>;
+  cards?: Record<string, number>;
+  buffCards?: Record<string, number>;
+  medals?: Partial<Record<MedalId, number>>;
+  activeBuffs?: Partial<Record<BuffCardKind, ActiveBuffEntry>>;
+  starterEventGranted?: string[];
+  eventState?: Record<string, PilotEventStateEntry>;
 }
 
 export type EnemyArchetype = 'drone' | 'gunship' | 'sniper' | 'repair_ship';
@@ -1056,6 +1202,7 @@ export interface FormationRowModifier {
 
 export interface FormationConfig {
   rowCapacities: Record<CombatRow, number>;
+  rowMinimums?: Record<CombatRow, number>;
   maxUnitsPerSide: number;
   rowModifiers: Record<CombatRow, FormationRowModifier>;
 }
@@ -1110,6 +1257,8 @@ export interface CombatUnit {
   statuses: ActiveStatusEffect[];
   hitsSinceOwnTurn?: number;
   revealedThisRound?: boolean;
+  lastActionWasBuff?: boolean;
+  eventDamagePct?: number;
   animState: UnitAnimState;
 }
 
@@ -1131,6 +1280,42 @@ export interface FloatingPopup {
   tone: PopupTone;
 }
 
+export type VoiceTrigger =
+  | 'startTaunt'
+  | 'skillAttack'
+  | 'skillSupport'
+  | 'supplyUse'
+  | 'kill'
+  | 'crit'
+  | 'evade'
+  | 'lowHp'
+  | 'shieldBreak'
+  | 'allyDown'
+  | 'win'
+  | 'lose';
+
+export type VoiceSpeakerSide = 'ally' | 'player' | 'enemy';
+
+export interface VoiceConfig {
+  enabled: boolean;
+  actionCooldown: number;
+  maxPerRound: number;
+  chances: Record<VoiceTrigger, number>;
+}
+
+export interface BattleVoiceState {
+  enabled?: boolean;
+  config?: VoiceConfig;
+  seed: number;
+  counter: number;
+  unitActionCounts: Record<string, number>;
+  lastSpokeActionByUnit: Record<string, number>;
+  spokenCountByRound: Record<number, number>;
+  lowHpSpokenUnitIds: string[];
+  winSpoken?: boolean;
+  loseSpoken?: boolean;
+}
+
 export type CombatLogTag =
   | 'ATTACK'
   | 'SKILL'
@@ -1141,11 +1326,16 @@ export type CombatLogTag =
   | 'HEAL'
   | 'STATUS'
   | 'KO'
-  | 'SYSTEM';
+  | 'SYSTEM'
+  | 'VOICE';
 
 export type CombatLogTemplateKey =
   | 'log.battleStart'
+  | 'log.defenderReinforcements'
+  | 'log.activeEvent'
   | 'log.sectorSupply'
+  | 'log.npcBuffCards'
+  | 'log.voice'
   | 'log.enragePhaseActivated'
   | 'log.defend'
   | 'log.healSquad'
@@ -1157,6 +1347,7 @@ export type CombatLogTemplateKey =
   | 'log.damage'
   | 'log.destroyed'
   | 'log.statusApplied'
+  | 'log.statusExpired'
   | 'log.shieldCrackNoShield'
   | 'log.shieldBreakBlocked'
   | 'log.burnTick'
@@ -1191,7 +1382,10 @@ export type CombatLogTemplateKey =
   | 'log.repairFreeRetreat'
   | 'log.repairFee'
   | 'log.supplyDrop'
-  | 'log.supplyDropLost';
+  | 'log.supplyDropLost'
+  | 'log.baseSiegeDamaged'
+  | 'log.baseSiegeHpDamaged'
+  | 'log.baseSiegeCaptured';
 
 export interface CombatLogEntry {
   id: string;
@@ -1202,6 +1396,7 @@ export interface CombatLogEntry {
   actorIsBoss?: boolean;
   autoRuleNumber?: number; // >0 => [AUTO #N], 0 => [AUTO] fallback
   tag: CombatLogTag;
+  category?: 'voice';
   templateKey: CombatLogTemplateKey;
   params: Record<string, string | number>;
 }
@@ -1236,7 +1431,11 @@ export interface BattleSummary {
   baseCaptureBonusWp: number;
   supportExpPct?: number;
   supportCreditPct?: number;
+  eventBonusLines?: BattleRewardBonusLine[];
+  eventBonusTotals?: BattleRewardBonusTotals;
   repairFee?: number;
+  repairFeeGross?: number;
+  repairSubsidy?: number;
   repairFree?: boolean;
   retreatPenaltyExp?: number;
   retreatPenaltyCredit?: number;
@@ -1257,9 +1456,22 @@ export interface BattleSummary {
   enemiesDestroyed: number;
   totalEnemies: number;
   alliesSurviving: number;
+  totalAllies?: number;
+  allySize?: number;
+  enemySize?: number;
   droppedItems: ItemInstance[];
   supplyDrop?: { templateId: string; qty: number; lostQty?: number };
   missionSupplyDrop?: { templateId: string; qty: number; lostQty?: number };
+  siegeResult?: {
+    sectorId: string;
+    shieldBefore: number;
+    shieldAfter: number;
+    hpBefore: number;
+    hpAfter: number;
+    maxShield: number;
+    maxHp: number;
+    captured: boolean;
+  };
 }
 
 export interface WingmanChatter {
@@ -1422,6 +1634,8 @@ export interface BattleState {
   rewardMult?: number;
   deployedGearId: MechClassId;
   squadSize: BattleSize;
+  allySize?: number;
+  enemySize?: number;
   units: CombatUnit[];
   turnOrder: string[];
   activeTurnIndex: number;
@@ -1443,6 +1657,9 @@ export interface BattleState {
   turnStep2Used?: number;
   turnLockedSkillIds?: string[];
   prestage?: PrestageState;
+  voice?: BattleVoiceState;
+  activeEventIds?: string[];
+  startedAtMs?: number;
   isResolving: boolean;
   summary: BattleSummary | null;
 }
@@ -1610,6 +1827,7 @@ export interface ShieldRegenConfig {
   hitPenaltyPct: number;
   minHitMultPct: number;
   restartTurns: number;
+  hitModel?: 'multiplicative';
 }
 
 export type ItemLevelKind = 'equipment' | 'radar' | 'module';
@@ -1700,14 +1918,23 @@ export interface EnrageConfig {
   berserker: EnrageBerserkerConfig;
 }
 
+export interface SupplyBuffMultPctConfig {
+  atk: number;
+  def: number;
+  crit: number;
+}
+
 export interface AdminConfig {
   godMode: boolean;
   oneHitKills: boolean;
   alwaysWin: boolean;
   rewardMultiplier: number;
+  rewardSoftCapUnits?: number;
   battleRewards?: BattleRewardsConfig;
   battlePenalty?: BattlePenaltyConfig;
+  maxUnitsPerSide?: number;
   battleSizeOverride: BattleSize | null;
+  sectorSizeRanges?: Record<string, SectorSizeRange>;
   softEnrageEnabled: boolean;
   enrage?: EnrageConfig;
   forceBoss: boolean;
@@ -1745,8 +1972,12 @@ export interface AdminConfig {
   warehouseCapacity: number;
   ignoreFrontline?: boolean;
   noticeDurationSec?: number;
+  logExpandedRecentRounds?: number;
+  cardFramesPerRowDesktop?: number;
+  cardFramesPerRowPhone?: number;
   supplyLoadoutSlots?: number;
   supplyUsesPerTurn?: number;
+  supplyBuffMultPct?: SupplyBuffMultPctConfig;
   supplyScanCount?: number;
   supplyShopMinTypes?: number;
   supplyShopMaxTypes?: number;
@@ -1774,10 +2005,178 @@ export interface AdminConfig {
   restorePctCap?: number;
   passiveSlots?: PassiveSlotsConfig;
   activeSlots?: ActiveSlotsConfig;
+  skillTiers?: SkillTiersConfig;
+  skillWpCostFactor?: number;
+  skillCardPriceMult?: number;
+  cardShop?: CardShopConfig;
+  priceOverrides?: Record<string, number>;
   skillMods?: SkillModDefinition[];
   vouchers?: VoucherConfig;
+  starterEvent?: StarterEventConfig;
   supplyRewards?: SupplyRewardsConfig;
+  crateShop?: CrateShopConfig;
+  baseSiege?: BaseSiegeConfig;
+  buffCards?: BuffCardsConfig;
+  npcBuffCards?: Partial<NpcBuffCardsConfig>;
+  voice?: Partial<VoiceConfig>;
+  cardTiers?: CardTiersConfig;
+  medals?: MedalsConfig;
+  monthlyEconomy?: MonthlyEconomyConfig;
+  showMonthReport?: boolean;
+  events?: GameEvent[];
+  eventCaps?: Partial<Record<EventModifierTarget, EventCapRule>>;
+  eventTimezone?: string;
+  reinforcements?: ReinforcementsConfig;
   showRawI18nKeys: boolean;
+}
+
+export interface ReinforcementsRange {
+  min: number;
+  max: number;
+}
+
+export interface ReinforcementsConfig {
+  enabled: boolean;
+  byBaseType: Record<BaseType, ReinforcementsRange>;
+}
+
+export type CardShopChestKind = 'active' | 'passive';
+
+export interface CardShopChestsConfig {
+  enabled: boolean;
+  factor: number;
+  priceMult: number;
+}
+
+export interface CardShopKindConfig {
+  baseRatePct: number;
+  stepPct: number;
+  stepLevels: number;
+  minRatePct: number;
+}
+
+export interface CardShopConfig {
+  enabled: boolean;
+  active: CardShopKindConfig;
+  passive: CardShopKindConfig;
+  chests?: CardShopChestsConfig;
+}
+
+export interface MonthlyEconomyConfig {
+  salaryBaseWp: number;
+  salaryPerBaseWp: number;
+  coefBase: number;
+  coefStepPct: number;
+  coefEveryPct: number;
+  homeMedalMin: number;
+  homeMedalMax: number;
+  subBaseMedalMin: number;
+  subBaseMedalBaseMax: number;
+  subBaseMedalStepPerDecile: number;
+  tier3Pct: number;
+  tier3Count: number;
+  tier4Pct: number;
+  tier4Count: number;
+  tier5Pct: number;
+  tier5Count: number;
+}
+
+export type TierTuple5 = [number, number, number, number, number];
+
+export type MedalId =
+  | 'medal_t1'
+  | 'medal_t2'
+  | 'medal_t3'
+  | 'medal_t4'
+  | 'medal_t5';
+
+export interface MedalsConfig {
+  wp: TierTuple5;
+  blackMarketRatePct: number;
+  blackMarketWeights: TierTuple5;
+  blackMarketCreditPerWp: number;
+}
+
+export interface BlackMarketMedalOffer {
+  id: string;
+  kind: 'medal';
+  medalId: MedalId;
+  tier: 1 | 2 | 3 | 4 | 5;
+  wpValue: number;
+  creditPrice: number;
+  soldOut: boolean;
+}
+
+export interface CardTiersConfig {
+  exp: {
+    values: TierTuple5;
+    maxLevels: TierTuple5;
+  };
+  credit: {
+    values: TierTuple5;
+  };
+  previewWastePct: number;
+}
+
+export type StarterEventEntryType =
+  | 'card_credit'
+  | 'card_exp'
+  | 'medal'
+  | 'voucher_credit'
+  | 'voucher_exp'
+  | 'buff_card'
+  | 'supply';
+
+export interface StarterEventEntry {
+  type: StarterEventEntryType;
+  value: number;
+  qty: number;
+  refId?: string;
+}
+
+export type StarterEventMode = 'oncePerSave' | 'perGear';
+
+export interface StarterEventConfig {
+  enabled: boolean;
+  mode: StarterEventMode;
+  entries: StarterEventEntry[];
+}
+
+export interface BaseSiegePoolMax {
+  maxShield: number;
+  maxHp: number;
+}
+
+export interface BaseSiegeRegenConfig {
+  idleMonths: number;
+  shieldPct: number;
+  hpPct: number;
+}
+
+export interface BaseSiegeRepairTierConfig {
+  amountPct: number;
+  costBase: number;
+  costPerGearLevel: number;
+}
+
+export interface BaseSiegeRepairConfig {
+  hp: BaseSiegeRepairTierConfig;
+  shield: BaseSiegeRepairTierConfig;
+  cooldownMonths: number;
+}
+
+export interface BaseSiegeRaidConfig {
+  shieldDamage: number;
+  hpDamage: number;
+}
+
+export interface BaseSiegeConfig {
+  byType: Record<BaseType, BaseSiegePoolMax>;
+  shieldDamagePerWin: number;
+  hpDamagePerWin: number;
+  regen: BaseSiegeRegenConfig;
+  repair: BaseSiegeRepairConfig;
+  raid: BaseSiegeRaidConfig;
 }
 
 export interface SupplyRewardSourceConfig {
@@ -1814,11 +2213,10 @@ export interface BattleRewardsConfig {
 }
 
 export interface RepairFeeTierConfig {
-  freeLevel: number;
-  freeCredits: number;
+  subsidyLevel: number;
+  subsidyMax: number;
   hpCoef: number;
   shieldCoef: number;
-  cap: number;
 }
 
 export interface BattlePenaltyConfig {
@@ -1953,6 +2351,75 @@ export interface PirateIncident {
   size: BattleSize;
   createdMonth: number;
   expiresMonth: number;
+}
+
+export type EventModifierTarget =
+  | 'exp'
+  | 'credits'
+  | 'wp'
+  | 'damage'
+  | 'def'
+  | 'hp'
+  | 'shield'
+  | 'spRegen'
+  | 'critRate'
+  | 'dropRate'
+  | 'shopPrice';
+
+export type EventModifierSide = 'player' | 'enemy' | 'both';
+
+export interface EventModifier {
+  target: EventModifierTarget;
+  percent: number;
+  side: EventModifierSide;
+}
+
+export type EventScope = 'global' | { base: string } | { region: string };
+
+export type EventDuration =
+  | { kind: 'combats'; n: number; deadlineAt?: number }
+  | { kind: 'window'; startAt: number; endAt: number }
+  | { kind: 'weekly'; days: number[]; start: string; lengthMin: number }
+  | { kind: 'untilOff' };
+
+export interface GameEvent {
+  id: string;
+  nameVi: string;
+  nameEn: string;
+  descriptionVi: string;
+  descriptionEn?: string;
+  iconId: string;
+  enabled: boolean;
+  modifiers: EventModifier[];
+  scope: EventScope;
+  duration: EventDuration;
+  createdBy: 'sys' | 'mods';
+  priority: number;
+}
+
+export interface EventCapRule {
+  maxPct: number;
+  minPct: number;
+}
+
+export interface PilotEventStateEntry {
+  remainingCombats?: number;
+  skipped?: boolean;
+}
+
+export interface BattleRewardBonusLine {
+  sourceId: string;
+  sourceNameVi: string;
+  sourceNameEn: string;
+  target: 'exp' | 'credits' | 'wp';
+  percent: number;
+  delta: number;
+}
+
+export interface BattleRewardBonusTotals {
+  exp: number;
+  credits: number;
+  wp: number;
 }
 
 export type BaseTab = 'gear' | 'warehouse' | 'garage' | 'skill' | 'shop' | 'map';

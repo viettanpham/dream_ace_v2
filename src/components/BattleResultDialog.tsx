@@ -3,6 +3,11 @@ import { getMaxLevel } from '../data/balance';
 import { STAT_KEYS } from '../data/classes';
 import { RARITY_META } from '../data/items';
 import { getEffectiveItemStats } from '../engine/equipment';
+import {
+  formatEventPercent,
+  formatSignedEventNumber,
+  getEventModifierTargetLabel,
+} from '../engine/events';
 import { isPirateIncidentId } from '../engine/pirates';
 import {
   getClassName,
@@ -102,6 +107,15 @@ export function BattleResultDialog({
                     ),
                   })}
                 </p>
+                <p
+                  data-testid="battle-result-scale"
+                  className="text-[12px] text-slate-400 font-mono-nums"
+                >
+                  {t('summary.battleScale', {
+                    allies: summary.allySize ?? summary.totalAllies ?? squadSize,
+                    enemies: summary.enemySize ?? summary.totalEnemies,
+                  })}
+                </p>
               </div>
 
               {summary.leveledUp && (
@@ -135,6 +149,31 @@ export function BattleResultDialog({
                   {t('summary.sectorUnlocked', {
                     sector: getSectorName(lang, summary.unlockedSectorId),
                   })}
+                </div>
+              )}
+
+              {summary.siegeResult && (
+                <div
+                  data-testid="battle-result-siege-line"
+                  className={`rounded border px-3.5 py-2 text-[13px] font-semibold font-mono-nums ${
+                    summary.siegeResult.captured
+                      ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300'
+                      : 'border-sky-500/40 bg-sky-500/10 text-sky-200'
+                  }`}
+                >
+                  {summary.siegeResult.captured
+                    ? t('summary.siegeCaptured')
+                    : summary.siegeResult.shieldBefore !==
+                        summary.siegeResult.shieldAfter
+                      ? t('summary.siegeShieldLine', {
+                          shieldBefore: summary.siegeResult.shieldBefore,
+                          shieldAfter: summary.siegeResult.shieldAfter,
+                          hpAfter: summary.siegeResult.hpAfter,
+                        })
+                      : t('summary.siegeHpLine', {
+                          hpBefore: summary.siegeResult.hpBefore,
+                          hpAfter: summary.siegeResult.hpAfter,
+                        })}
                 </div>
               )}
             </div>
@@ -202,25 +241,101 @@ export function BattleResultDialog({
                   </div>
                 )}
 
-                {(summary.outcome === 'defeat' || summary.retreated) &&
-                  (summary.repairFree || (summary.repairFee ?? 0) > 0) && (
+                {summary.eventBonusLines && summary.eventBonusLines.length > 0 && (() => {
+                  const totals = summary.eventBonusTotals ?? {
+                    exp: 0,
+                    credits: 0,
+                    wp: 0,
+                  };
+                  const totalParts: string[] = [];
+                  if (totals.exp !== 0) {
+                    totalParts.push(
+                      `${getEventModifierTargetLabel('exp', lang)} ${formatSignedEventNumber(totals.exp, lang)}`
+                    );
+                  }
+                  if (totals.credits !== 0) {
+                    totalParts.push(
+                      `${getEventModifierTargetLabel('credits', lang)} ${formatSignedEventNumber(totals.credits, lang)}`
+                    );
+                  }
+                  if (totals.wp !== 0) {
+                    totalParts.push(
+                      `${getEventModifierTargetLabel('wp', lang)} ${formatSignedEventNumber(totals.wp, lang)}`
+                    );
+                  }
+                  return (
                     <div
-                      data-testid="battle-result-repair-line"
-                      className={`col-span-2 rounded px-2.5 py-1.5 text-[12px] font-mono-nums border ${
-                        summary.repairFree
-                          ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
-                          : 'border-rose-500/30 bg-rose-500/10 text-rose-300'
-                      }`}
+                      data-testid="battle-result-event-bonuses"
+                      className="col-span-2 rounded border border-amber-500/35 bg-amber-500/10 px-2.5 py-1.5 text-[12px] font-mono-nums text-amber-200 space-y-0.5"
                     >
-                      {summary.repairFree
-                        ? t('summary.repairFreeLine')
-                        : t('summary.repairFeeLine', {
-                            fee: Math.round(summary.repairFee ?? 0).toLocaleString(
-                              lang === 'vi' ? 'vi-VN' : 'en-US'
-                            ),
+                      {summary.eventBonusLines.map((line, idx) => (
+                        <div
+                          key={`${line.sourceId}_${line.target}_${idx}`}
+                          data-testid="battle-result-event-bonus-line"
+                        >
+                          {t('summary.eventBonusLine', {
+                            source:
+                              lang === 'en' ? line.sourceNameEn : line.sourceNameVi,
+                            target: getEventModifierTargetLabel(line.target, lang),
+                            pct: formatEventPercent(line.percent),
+                            delta: formatSignedEventNumber(line.delta, lang),
                           })}
+                        </div>
+                      ))}
+                      {totalParts.length > 0 && (
+                        <div
+                          data-testid="battle-result-event-bonuses-total"
+                          className="pt-0.5 border-t border-amber-500/25 font-semibold text-amber-300"
+                        >
+                          {t('summary.eventBonusTotal', {
+                            totals: totalParts.join(' · '),
+                          })}
+                        </div>
+                      )}
                     </div>
-                  )}
+                  );
+                })()}
+
+                {(summary.outcome === 'defeat' || summary.retreated) &&
+                  (summary.repairFree ||
+                    (summary.repairFeeGross ?? 0) > 0 ||
+                    (summary.repairFee ?? 0) > 0) &&
+                  (() => {
+                    const numLoc = lang === 'vi' ? 'vi-VN' : 'en-US';
+                    const payable = Math.max(
+                      0,
+                      Math.round(summary.repairFee ?? 0)
+                    );
+                    const grossFee = Math.max(
+                      0,
+                      Math.round(summary.repairFeeGross ?? payable)
+                    );
+                    const subsidy = Math.max(
+                      0,
+                      Math.round(
+                        summary.repairSubsidy ?? Math.max(0, grossFee - payable)
+                      )
+                    );
+                    const isFree = payable === 0;
+                    return (
+                      <div
+                        data-testid="battle-result-repair-line"
+                        className={`col-span-2 rounded px-2.5 py-1.5 text-[12px] font-mono-nums border ${
+                          isFree
+                            ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
+                            : 'border-rose-500/30 bg-rose-500/10 text-rose-300'
+                        }`}
+                      >
+                        {grossFee > 0
+                          ? t('summary.repairBreakdownLine', {
+                              fee: grossFee.toLocaleString(numLoc),
+                              subsidy: subsidy.toLocaleString(numLoc),
+                              payable: payable.toLocaleString(numLoc),
+                            })
+                          : t('summary.repairFreeLine')}
+                      </div>
+                    );
+                  })()}
 
                 {((summary.retreatPenaltyExp ?? 0) > 0 ||
                   (summary.retreatPenaltyCredit ?? 0) > 0 ||
@@ -357,7 +472,8 @@ export function BattleResultDialog({
                     {t('summary.alliesSurviving')}
                   </div>
                   <div className="mt-0.5 font-mono-nums text-[15px] font-semibold text-slate-200">
-                    {summary.alliesSurviving} / {squadSize}
+                    {summary.alliesSurviving} /{' '}
+                    {summary.totalAllies ?? summary.allySize ?? squadSize}
                   </div>
                 </div>
               </div>

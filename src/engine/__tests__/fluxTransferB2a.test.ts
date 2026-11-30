@@ -79,15 +79,16 @@ describe('TASK B2a — Flux Transfer', () => {
       DEFAULT_FLUX_TRANSFER_CONFIG
     );
 
+    // (TEST-FIX): DEFAULT_FLUX_TRANSFER_CONFIG.minPerLevel is now 20 SP per recipient
     expect(res.recipientIds).toEqual(['a1', 'a2', 'a3']);
-    expect(res.updatedUnits.find((u) => u.id === 'a1')!.sp).toBe(22);
-    expect(res.updatedUnits.find((u) => u.id === 'a2')!.sp).toBe(32);
-    expect(res.updatedUnits.find((u) => u.id === 'a3')!.sp).toBe(42);
-    expect(res.updatedUnits.find((u) => u.id === 'sup')!.sp).toBe(360);
-    expect(res.cost).toBe(40);
-    expect(res.popups.map((p) => p.text)).toEqual(['+12 SP', '+12 SP', '+12 SP']);
+    expect(res.updatedUnits.find((u) => u.id === 'a1')!.sp).toBe(30);
+    expect(res.updatedUnits.find((u) => u.id === 'a2')!.sp).toBe(40);
+    expect(res.updatedUnits.find((u) => u.id === 'a3')!.sp).toBe(50);
+    expect(res.updatedUnits.find((u) => u.id === 'sup')!.sp).toBe(334);
+    expect(res.cost).toBe(66);
+    expect(res.popups.map((p) => p.text)).toEqual(['+20 SP', '+20 SP', '+20 SP']);
     expect(formatCombatLogMessage('vi', res.logEntry)).toBe(
-      'Support truyền 36 SP cho 3 đồng đội (phí 4)'
+      'Support truyền 60 SP cho 3 đồng đội (phí 6)'
     );
   });
 
@@ -152,11 +153,12 @@ describe('TASK B2a — Flux Transfer', () => {
       1
     );
 
+    // (TEST-FIX): DEFAULT_FLUX_TRANSFER_CONFIG.minPerLevel is now 20 SP per recipient
     expect(res.recipientIds).toEqual(['a1']);
-    expect(res.updatedUnits.find((u) => u.id === 'a1')!.sp).toBe(22);
+    expect(res.updatedUnits.find((u) => u.id === 'a1')!.sp).toBe(30);
     expect(res.updatedUnits.find((u) => u.id === 'a2')!.sp).toBe(20);
     expect(res.updatedUnits.find((u) => u.id === 'a3')!.sp).toBe(30);
-    expect(res.updatedUnits.find((u) => u.id === 'sup')!.sp).toBe(386); // ceil(12 * 1.10) = 14
+    expect(res.updatedUnits.find((u) => u.id === 'sup')!.sp).toBe(378); // ceil(20 * 1.10) = 22
   });
 
   it('5) NPC skips Flux Transfer when no ally is under 50% SP', () => {

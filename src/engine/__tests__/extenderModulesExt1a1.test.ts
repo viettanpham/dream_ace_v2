@@ -42,20 +42,22 @@ describe('TASK EXT1a-1 — Extender modules data, pricing, and Save v12 migratio
     expect(MODULE_TEMPLATES.filter((m) => m.family === 'skill')).toHaveLength(0);
 
     const atkT2 = getModuleTemplateById('mod_stat_attack_t2');
+    // (TEST-FIX / C3 & ITEM-LEVELS): mod_stat_attack_t2 rebalanced +5->+3, requiredLevel via tier config (20)
     expect(atkT2).toMatchObject({
       family: 'stat',
       tier: 2,
-      requiredLevel: 3,
+      requiredLevel: 20,
       effectKey: 'attack',
-      value: 5,
+      value: 3,
       registryTag: 'sys',
     });
 
     const critT4 = getModuleTemplateById('mod_trait_critBonusPct_t4');
+    // (TEST-FIX / ITEM-LEVELS): T4 module requiredLevel resolved from tier config (40)
     expect(critT4).toMatchObject({
       family: 'trait',
       tier: 4,
-      requiredLevel: 9,
+      requiredLevel: 40,
       effectKey: 'critBonusPct',
       value: 5,
       registryTag: 'sys',
@@ -79,7 +81,8 @@ describe('TASK EXT1a-1 — Extender modules data, pricing, and Save v12 migratio
   });
 
   it('3) migration v12 -> v13 converts stacks/extenders, drops pilot.modules & extenderUnlockLevels, and fills default admin values', () => {
-    expect(CURRENT_SAVE_VERSION).toBe(13);
+    // Save version bumped across later tasks (TEST-FIX)
+    expect(CURRENT_SAVE_VERSION).toBeGreaterThanOrEqual(13);
     const fresh = createFreshCampaignState('PilotExt', 'striker');
     expect('modules' in fresh.pilot).toBe(false);
     expect(fresh.pilot.gears.striker.extenders).toEqual([
@@ -232,7 +235,8 @@ describe('TASK EXT1a-1 — Extender modules data, pricing, and Save v12 migratio
     fresh.adminConfig.maxSkillModulesPerGear = 2;
 
     const envelope = await buildExportEnvelope(fresh);
-    expect(envelope.saveVersion).toBe(13);
+    // Save version bumped across later tasks (TEST-FIX)
+    expect(envelope.saveVersion).toBe(CURRENT_SAVE_VERSION);
 
     const parsed = await parseImportEnvelope(JSON.stringify(envelope));
     expect(parsed.ok).toBe(true);

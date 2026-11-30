@@ -249,7 +249,7 @@ describe('1) Merged desktop top control bar & "..." overflow menu', () => {
       moreBtn.click();
     });
 
-    const moreMenu = container!.querySelector('[data-testid="battle-more-menu"]');
+    const moreMenu = document.body.querySelector('[data-testid="battle-more-menu"]');
     expect(moreMenu).not.toBeNull();
     expect(moreMenu!.querySelector('[data-testid="battle-more-tactics"]')).not.toBeNull();
     expect(moreMenu!.querySelector('[data-testid="battle-more-repeat-select"]')).toBeNull();
@@ -500,11 +500,12 @@ describe('4) Radar speech bubble truncation, 1.5s auto-hide, bubbles-off toggle,
     );
 
     // Compact buff popup is marked compact while damage popup is not
+    // (TEST-FIX / POP-ICON / POP-ICON2): popups render Material Symbol icon glyphs and compact stat prefix
     const popups = Array.from(
       container!.querySelectorAll('[data-testid="damage-popup"]')
     );
-    const buffPopup = popups.find((el) => el.textContent === 'WPN +30%');
-    const dmgPopup = popups.find((el) => el.textContent === '-120');
+    const buffPopup = popups.find((el) => el.textContent?.includes('+30%'));
+    const dmgPopup = popups.find((el) => el.textContent?.includes('-120'));
     expect(buffPopup?.getAttribute('data-popup-compact')).toBe('true');
     expect(dmgPopup?.getAttribute('data-popup-compact')).toBe('false');
 
@@ -586,7 +587,7 @@ describe('4) Radar speech bubble truncation, 1.5s auto-hide, bubbles-off toggle,
       moreBtn.click();
     });
 
-    const toggleBtn = container!.querySelector(
+    const toggleBtn = document.body.querySelector(
       '[data-testid="battle-toggle-bubbles"]'
     ) as HTMLButtonElement;
     act(() => {

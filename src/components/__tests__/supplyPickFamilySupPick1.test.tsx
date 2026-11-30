@@ -89,13 +89,13 @@ describe('SUP-PICK1 — 1 supply family per loadout slot', () => {
       ).click();
     });
     expect(
-      container!.querySelector('[data-testid="supply-picker-item-desktop-sup_hp_t1"]')
+      document.body.querySelector('[data-testid="supply-picker-item-desktop-sup_hp_t1"]')
     ).toBeNull();
     expect(
-      container!.querySelector('[data-testid="supply-picker-item-desktop-sup_hp_t2"]')
+      document.body.querySelector('[data-testid="supply-picker-item-desktop-sup_hp_t2"]')
     ).toBeNull();
     expect(
-      container!.querySelector('[data-testid="supply-picker-desktop"]')?.textContent
+      document.body.querySelector('[data-testid="supply-picker-desktop"]')?.textContent
     ).toContain('Không còn vật tư khác loại');
 
     // Open slot 1 (index 0): still sees its current sup_hp_t1 and sup_hp_t2 (same family tier upgrade)
@@ -107,9 +107,9 @@ describe('SUP-PICK1 — 1 supply family per loadout slot', () => {
       ).click();
     });
     expect(
-      container!.querySelector('[data-testid="supply-picker-item-desktop-sup_hp_t1"]')
+      document.body.querySelector('[data-testid="supply-picker-item-desktop-sup_hp_t1"]')
     ).not.toBeNull();
-    const hpT2OnSlot0 = container!.querySelector(
+    const hpT2OnSlot0 = document.body.querySelector(
       '[data-testid="supply-picker-item-desktop-sup_hp_t2"]'
     ) as HTMLButtonElement;
     expect(hpT2OnSlot0).not.toBeNull();
@@ -165,10 +165,10 @@ describe('SUP-PICK1 — 1 supply family per loadout slot', () => {
       ).click();
     });
 
-    const shieldBtn = container!.querySelector(
+    const shieldBtn = document.body.querySelector(
       '[data-testid="supply-picker-item-desktop-sup_shield_t1"]'
     ) as HTMLButtonElement;
-    const spBtn = container!.querySelector(
+    const spBtn = document.body.querySelector(
       '[data-testid="supply-picker-item-desktop-sup_sp_t1"]'
     ) as HTMLButtonElement;
     expect(shieldBtn).not.toBeNull();

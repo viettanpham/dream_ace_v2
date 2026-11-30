@@ -874,7 +874,8 @@ export function computeRingArcSpec(
  */
 export function computeUnitRingArcs(
   unit: CombatUnit,
-  markerRadius: number
+  markerRadius: number,
+  options?: { compactSplitOnly?: boolean }
 ): UnitRingArcsResult {
   const safeMarkerRadius = Math.max(8, markerRadius);
   const hpRatio =
@@ -883,7 +884,8 @@ export function computeUnitRingArcs(
       : 0;
   const isLowHp =
     unit.alive && hpRatio > 0 && hpRatio < RADAR_LOW_HP_THRESHOLD;
-  const hpOnlyMode = safeMarkerRadius < RADAR_RING_MIN_MARKER_RADIUS;
+  const compactSplitOnly = Boolean(options?.compactSplitOnly);
+  const hpOnlyMode = !compactSplitOnly && safeMarkerRadius < RADAR_RING_MIN_MARKER_RADIUS;
   const hpColor = isLowHp ? '#ef4444' : '#22c55e';
   const hpTrack = isLowHp
     ? 'rgba(127, 29, 29, 0.55)'
@@ -921,12 +923,15 @@ export function computeUnitRingArcs(
     };
   }
 
-  const outerRadius = Number(
-    (Math.max(10, Math.round(safeMarkerRadius * 0.68)) + 12).toFixed(2)
-  );
-  const strokeWidth = Math.max(3, Math.min(5, Math.round(outerRadius * 0.09)));
+  const outerRadius = compactSplitOnly
+    ? Number(safeMarkerRadius.toFixed(2))
+    : Number((Math.max(10, Math.round(safeMarkerRadius * 0.68)) + 12).toFixed(2));
+  const strokeWidth = compactSplitOnly
+    ? Math.max(2.5, Math.min(4, Number((outerRadius * 0.14).toFixed(1))))
+    : Math.max(3, Math.min(5, Math.round(outerRadius * 0.09)));
   const ringRadius = Number((outerRadius - strokeWidth / 2).toFixed(2));
-  const showSpRing = safeMarkerRadius >= RADAR_SP_RING_MIN_MARKER_RADIUS;
+  const showSpRing =
+    !compactSplitOnly && safeMarkerRadius >= RADAR_SP_RING_MIN_MARKER_RADIUS;
   const innerCircleRadius = Number(
     Math.max(
       6,
@@ -935,7 +940,9 @@ export function computeUnitRingArcs(
         : outerRadius - strokeWidth - 1
     ).toFixed(2)
   );
-  const innerShapeRadius = Math.max(10, Math.round(innerCircleRadius - 2));
+  const innerShapeRadius = compactSplitOnly
+    ? Math.max(5, Math.round(innerCircleRadius - 1.5))
+    : Math.max(10, Math.round(innerCircleRadius - 2));
 
   const hpArc = computeRingArcSpec(
     'hp',

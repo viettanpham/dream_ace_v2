@@ -10,12 +10,29 @@ import {
   getFluxTransferRule,
   getUnlockedActiveSlots,
   getUnlockedPassiveSlots,
+  getMaxLevel,
   sanitizeBattleRewardsConfig,
   sanitizeFluxTransferConfig,
 } from '../data/balance';
+import {
+  getEffectiveBattleCeiling,
+  pickEnemyArchetypesForSize,
+  pickNpcFillClasses,
+  rollBattleSize,
+  rollReinforcements,
+  sanitizeReinforcementsConfig,
+  sanitizeRewardSoftCapUnits,
+  scaleFormationConfigForSideSize,
+} from './battleSize';
+import {
+  getActiveEvents,
+  getBattleUnitEventModifiers,
+  serializeEventModifiersForLog,
+  type BattleUnitEventModifiers,
+} from './events';
 import { EMPTY_STAT_BLOCK, MECH_CLASSES, MECH_CLASS_LIST } from '../data/classes';
 import { DEFAULT_FORMATION_CONFIG, FORMATION_ROWS } from '../data/formationConfig';
-import { getSectorById } from '../data/maps';
+import { getMapNodeById, getSectorById } from '../data/maps';
 import {
   ALLY_PILOT_POOL,
   ENEMY_ARCHETYPE_DEFS,
@@ -23,14 +40,18 @@ import {
 } from '../data/pilots';
 import {
   CLASS_STARTER_SKILLS,
+  getEffectiveSkillCooldown,
   getScaledSkillStats,
   getSkillById,
   SKILLS_LIST,
 } from '../data/skills';
 import { SUPPLY_TEMPLATES } from '../data/consumables';
 import {
+  getCasterHealPowerMult,
+  getCasterShieldPowerMult,
   getStatusKey,
   getStatusStatModifier,
+  getTargetHealReceivedMult,
   processRegistryTickEffects,
   tickStatusDurations,
 } from './statusEngine';
@@ -39,9 +60,15 @@ import {
   computeCritWithOverflow,
   getEnrageState,
 } from './enrage';
-import { resolveSkillSpecs } from './skillSpecs';
+import {
+  hasSpecTeamBuffActive,
+  isControlOrDebuffSpecSkill,
+  isTeamBuffSpecSkill,
+  resolveSkillSpecs,
+} from './skillSpecs';
 import type {
   ActionType,
+  ActiveBuffEntry,
   ActiveStatusEffect,
   AdminConfig,
   BattleEvent,
@@ -50,6 +77,7 @@ import type {
   BattleRoundSnapshot,
   BattleSize,
   BattleState,
+  BuffCardKind,
   CombatFxEvent,
   CombatFxKind,
   CombatLogEntry,
@@ -85,6 +113,7 @@ import {
 } from './formation';
 import { getBattleOptions, pickDefaultBattle } from './frontline';
 import {
+  applyPilotBuffsToPassives,
   canUnitUseSkill,
   type GearPassiveBonuses,
   getEffectiveSpCost,
@@ -114,6 +143,16 @@ import {
   evaluateTurnPhaseAfterAction,
   sanitizeTurnPhaseConfig,
 } from './turnPhase';
+import {
+  NPC_BUFF_CARD_KINDS,
+  rollNpcBuffCards,
+} from './buffCards';
+import {
+  createInitialBattleVoiceState,
+  deriveBattleVoiceSeed,
+  emitStartTauntVoice,
+  sanitizeVoiceConfig,
+} from './voice';
 import {
   addOrRefreshStatus,
   applyPrestageBuffs,
@@ -220,16 +259,40 @@ export function getEffectiveUnitDefense(
 export function getEffectiveUnitDodge(unit: CombatUnit): number {
   // Siege Mode locks EVA to 0!
   if (hasStatus(unit, 'siege_mode')) return 0;
-  let dodge = unit.derived.dodgeChance;
+  let baseRaw = unit.derived.dodgeChance;
   const evaUp = getStatus(unit, 'eva_up');
   if (evaUp) {
-    dodge += Math.round((evaUp.magnitude ?? 0.25) * 40);
+    baseRaw += Math.round((evaUp.magnitude ?? 0.25) * 40);
   }
-  const regMod = getStatusStatModifier(unit, 'dodge');
+  const flareStatuses = unit.statuses.filter(
+    (s) =>
+      s.type === 'registry_effect' &&
+      s.registryId === 'ENG_flare_dodge' &&
+      s.turnsRemaining > 0
+  );
+  const nonFlareUnit =
+    flareStatuses.length > 0
+      ? {
+          ...unit,
+          statuses: unit.statuses.filter(
+            (s) => !(s.type === 'registry_effect' && s.registryId === 'ENG_flare_dodge')
+          ),
+        }
+      : unit;
+  const regMod = getStatusStatModifier(nonFlareUnit, 'dodge');
   if (regMod.pct !== 0 || regMod.flat !== 0) {
-    dodge += Math.round(regMod.pct * 100) + regMod.flat;
+    baseRaw += Math.round(regMod.pct * 100) + regMod.flat;
   }
-  return Math.min(75, Math.max(0, dodge));
+  const baseDodgeWithoutFlare = Math.min(75, Math.max(0, baseRaw));
+  if (flareStatuses.length === 0) {
+    return baseDodgeWithoutFlare;
+  }
+  const flareMod = getStatusStatModifier({ statuses: flareStatuses }, 'dodge');
+  const flarePoints = Math.round(flareMod.pct * 100) + flareMod.flat;
+  return Math.min(
+    baseDodgeWithoutFlare + flarePoints,
+    Math.max(45, baseDodgeWithoutFlare)
+  );
 }
 
 function getEffectiveAttackDamageMult(
@@ -403,7 +466,9 @@ export function buildCombatUnit(params: {
   equipmentBonuses?: StatBlock;
   specialTraits?: ItemSpecialTraits;
   passives?: GearPassiveBonuses;
+  npcBuffs?: Partial<Record<BuffCardKind, ActiveBuffEntry>> | null;
   adminConfig?: Partial<AdminConfig>;
+  eventMods?: BattleUnitEventModifiers;
 }): CombatUnit {
   const skillCap = getEffectiveSkillMaxLevel(params.adminConfig);
   const npcFallback = buildNpcSkillLoadout(
@@ -413,7 +478,7 @@ export function buildCombatUnit(params: {
   );
   const rawSkillLevels = params.skillLevels ?? npcFallback.skillLevels;
   const effectiveSkillLevels = clampBattleSkillLevels(rawSkillLevels, skillCap);
-  const effectivePassives =
+  const basePassives =
     params.passives ??
     getGearPassiveBonuses(
       {
@@ -424,6 +489,10 @@ export function buildCombatUnit(params: {
       },
       params.adminConfig
     );
+  const effectivePassives =
+    !params.isPlayer && params.npcBuffs
+      ? applyPilotBuffsToPassives(basePassives, params.npcBuffs, params.adminConfig)
+      : basePassives;
 
   const stats = calculateEffectiveStats(
     params.classId,
@@ -449,7 +518,7 @@ export function buildCombatUnit(params: {
   const bossHpMult = params.isBoss ? 1.85 : 1;
   const bossAtkMult = params.isBoss ? 1.25 : 1;
 
-  const derived = archDef
+  const preEventDerived = archDef
     ? {
         ...baseDerived,
         maxHp: Math.round(baseDerived.maxHp * archDef.hpMult * bossHpMult),
@@ -462,6 +531,59 @@ export function buildCombatUnit(params: {
         speed: Math.max(1, Math.round(baseDerived.speed * archDef.speedMult)),
       }
     : baseDerived;
+
+  const evMods = params.eventMods;
+  const hasUnitEventMods = Boolean(
+    evMods &&
+      (evMods.hpPct !== 0 ||
+        evMods.shieldPct !== 0 ||
+        evMods.defPct !== 0 ||
+        evMods.spRegenPct !== 0 ||
+        evMods.critRatePct !== 0)
+  );
+  const derived = hasUnitEventMods && evMods
+    ? {
+        ...preEventDerived,
+        maxHp:
+          evMods.hpPct !== 0
+            ? Math.max(1, Math.round(preEventDerived.maxHp * (1 + evMods.hpPct / 100)))
+            : preEventDerived.maxHp,
+        maxShield:
+          evMods.shieldPct !== 0
+            ? Math.max(
+                0,
+                Math.round(preEventDerived.maxShield * (1 + evMods.shieldPct / 100))
+              )
+            : preEventDerived.maxShield,
+        defenseRating:
+          evMods.defPct !== 0
+            ? Math.max(
+                0,
+                Math.round(
+                  preEventDerived.defenseRating * (1 + evMods.defPct / 100)
+                )
+              )
+            : preEventDerived.defenseRating,
+        spRegenPerTurn:
+          evMods.spRegenPct !== 0
+            ? Math.max(
+                0,
+                Math.round(
+                  preEventDerived.spRegenPerTurn * (1 + evMods.spRegenPct / 100)
+                )
+              )
+            : preEventDerived.spRegenPerTurn,
+        critChance:
+          evMods.critRatePct !== 0
+            ? Math.max(
+                0,
+                Math.round(
+                  preEventDerived.critChance * (1 + evMods.critRatePct / 100) * 10
+                ) / 10
+              )
+            : preEventDerived.critChance,
+      }
+    : preEventDerived;
 
   const activeSkillCap = params.isPlayer
     ? MAX_ACTIVE_SKILL_BAR
@@ -509,6 +631,7 @@ export function buildCombatUnit(params: {
     isDefending: false,
     alive: true,
     statuses: [],
+    ...(evMods && evMods.damagePct !== 0 ? { eventDamagePct: evMods.damagePct } : {}),
     animState: 'idle',
   };
 }
@@ -689,7 +812,7 @@ export function buildTurnQueue(battle: BattleState): TurnQueueView {
   };
 }
 
-export const ARCHETYPE_ROSTER_BY_SIZE: Record<BattleSize, EnemyArchetype[]> = {
+export const ARCHETYPE_ROSTER_BY_SIZE: Record<number, EnemyArchetype[]> = {
   4: ['gunship', 'drone', 'sniper', 'repair_ship'],
   6: ['gunship', 'drone', 'gunship', 'sniper', 'repair_ship', 'sniper'],
   8: [
@@ -704,6 +827,18 @@ export const ARCHETYPE_ROSTER_BY_SIZE: Record<BattleSize, EnemyArchetype[]> = {
   ],
 };
 
+export function getEnemyArchetypeRoster(
+  size: number,
+  sectorId?: string
+): EnemyArchetype[] {
+  const safeSize = Math.max(1, Math.floor(size));
+  if (ARCHETYPE_ROSTER_BY_SIZE[safeSize]) {
+    return ARCHETYPE_ROSTER_BY_SIZE[safeSize];
+  }
+  const sector = sectorId ? getSectorById(sectorId) : undefined;
+  return pickEnemyArchetypesForSize(safeSize, sector?.hostileGarrison);
+}
+
 export function createInitialBattleState(
   pilot: PilotAccount,
   sectorId: string,
@@ -712,22 +847,101 @@ export function createInitialBattleState(
   adminConfig?: Partial<AdminConfig>,
   battleKind?: BattleKind,
   sourceId: string | null = null,
-  rewardMult?: number
+  rewardMult?: number,
+  nowMs?: number
 ): BattleState {
+  const battleNowMs = nowMs ?? Date.now();
   const resolvedKind: BattleKind =
     battleKind ??
     pickDefaultBattle(getBattleOptions(pilot, sectorId, adminConfig)) ??
     'assault';
   const sector = getSectorById(sectorId);
-  const rawSquadSize: BattleSize = squadSizeOverride ?? sector.squadSize ?? 4;
+  const eventCtx = {
+    pilot,
+    adminConfig,
+    sectorId: sector.id,
+    nowMs: battleNowMs,
+  };
+  const activeEvents = getActiveEvents(eventCtx, battleNowMs);
+  const allyEventMods =
+    activeEvents.length > 0
+      ? getBattleUnitEventModifiers('player', { ...eventCtx, events: activeEvents })
+      : undefined;
+  const enemyEventMods =
+    activeEvents.length > 0
+      ? getBattleUnitEventModifiers('enemy', { ...eventCtx, events: activeEvents })
+      : undefined;
   const formationConfig = sanitizeFormationConfig(
     (adminConfig?.formation ?? adminConfig) as Record<string, unknown> | undefined
   );
-  const effectiveSquadCount = Math.max(
-    1,
-    Math.min(rawSquadSize, formationConfig.maxUnitsPerSide)
+  const battleCeiling = getEffectiveBattleCeiling(adminConfig);
+  const explicitOverride =
+    squadSizeOverride !== undefined && squadSizeOverride !== null
+      ? squadSizeOverride
+      : adminConfig?.battleSizeOverride ?? null;
+  const rolledSize =
+    explicitOverride !== null
+      ? (() => {
+          const clamped = Math.max(
+            1,
+            Math.min(battleCeiling, Math.floor(explicitOverride))
+          );
+          return { allies: clamped, enemies: clamped };
+        })()
+      : rollBattleSize(
+          {
+            squadSize: sector.squadSize ?? 4,
+            sizeRange:
+              adminConfig?.sectorSizeRanges?.[sector.id] ?? sector.sizeRange,
+          },
+          battleCeiling,
+          rng
+        );
+  const matchedSector = sectorId ? getMapNodeById(sectorId) : undefined;
+  let allySize: BattleSize = rolledSize.allies;
+  let enemySize: BattleSize = rolledSize.enemies;
+  let reinforcementCount = 0;
+  let reinforcementSide: 'ally' | 'enemy' | null = null;
+  if (
+    explicitOverride === null &&
+    matchedSector &&
+    (resolvedKind === 'assault' || resolvedKind === 'defend')
+  ) {
+    const reinforcementsCfg = sanitizeReinforcementsConfig(
+      adminConfig?.reinforcements
+    );
+    const rawReinf = rollReinforcements(
+      rng,
+      matchedSector.baseType,
+      reinforcementsCfg
+    );
+    if (rawReinf > 0) {
+      if (resolvedKind === 'assault') {
+        const boosted = Math.min(battleCeiling, enemySize + rawReinf);
+        reinforcementCount = Math.max(0, boosted - enemySize);
+        if (reinforcementCount > 0) {
+          enemySize = boosted;
+          reinforcementSide = 'enemy';
+        }
+      } else {
+        const boosted = Math.min(battleCeiling, allySize + rawReinf);
+        reinforcementCount = Math.max(0, boosted - allySize);
+        if (reinforcementCount > 0) {
+          allySize = boosted;
+          reinforcementSide = 'ally';
+        }
+      }
+    }
+  }
+  const squadSize: BattleSize = allySize;
+  const allyFormationConfig = scaleFormationConfigForSideSize(
+    formationConfig,
+    allySize
   );
-  const squadSize: BattleSize = rawSquadSize;
+  const enemyFormationConfig = scaleFormationConfigForSideSize(
+    formationConfig,
+    enemySize
+  );
   const activeGear = pilot.gears[pilot.activeGearId];
   const classIds = MECH_CLASS_LIST.map((c) => c.id);
 
@@ -744,7 +958,11 @@ export function createInitialBattleState(
     adminConfig,
     pilot.warehouse
   );
-  const playerPassives = getGearPassiveBonuses(activeGear, adminConfig);
+  const playerPassives = applyPilotBuffsToPassives(
+    getGearPassiveBonuses(activeGear, adminConfig),
+    pilot.activeBuffs,
+    adminConfig
+  );
 
   const savedFormation = Array.isArray(pilot.squadFormation)
     ? pilot.squadFormation
@@ -775,6 +993,7 @@ export function createInitialBattleState(
     specialTraits: playerTraits,
     passives: playerPassives,
     adminConfig,
+    eventMods: allyEventMods,
   });
 
   // 2. AI Ally Wingmen (matching effectiveSquadCount - 1)
@@ -782,9 +1001,50 @@ export function createInitialBattleState(
   const usedCallsigns = new Set<string>([playerUnit.callsign]);
   const savedWingmen = savedFormation.filter((u) => !u.isPlayer);
   const rawAllyUnits: CombatUnit[] = [playerUnit];
+  const npcBuffLogs: CombatLogEntry[] = [];
+  const pushNpcBuffLog = (
+    unit: CombatUnit,
+    buffs: Partial<Record<BuffCardKind, ActiveBuffEntry>>
+  ) => {
+    const parts: string[] = [];
+    for (const kind of NPC_BUFF_CARD_KINDS) {
+      const entry = buffs[kind];
+      if (entry && entry.battles > 0 && entry.tier > 0) {
+        parts.push(`${kind}:${entry.tier}`);
+      }
+    }
+    if (parts.length === 0) return;
+    npcBuffLogs.push({
+      id: nextId('log'),
+      round: 1,
+      actorName: unit.name,
+      actorSide: unit.side,
+      actorIsPlayer: false,
+      actorIsBoss: unit.isBoss,
+      tag: 'SYSTEM',
+      templateKey: 'log.npcBuffCards',
+      params: {
+        actor: unit.name,
+        cards: parts.join(','),
+      },
+    });
+  };
 
-  for (let i = 0; i < effectiveSquadCount - 1; i++) {
-    const savedSlot = savedWingmen[i];
+  const savedTakeCount = Math.min(savedWingmen.length, Math.max(0, allySize - 1));
+  const extraNpcCount = Math.max(0, allySize - 1 - savedTakeCount);
+  const extraNpcClasses =
+    extraNpcCount > 0
+      ? pickNpcFillClasses(
+          extraNpcCount,
+          savedWingmen.slice(0, savedTakeCount).map((u) => u.classId),
+          allySize,
+          activeGear.classId
+        )
+      : [];
+  const maxLvCap = getMaxLevel();
+
+  for (let i = 0; i < allySize - 1; i++) {
+    const savedSlot = i < savedTakeCount ? savedWingmen[i] : undefined;
     const remainingNames = ALLY_PILOT_POOL.firstNames.filter(
       (n) => !usedNames.has(n)
     );
@@ -807,35 +1067,56 @@ export function createInitialBattleState(
         : `Wing-${i + 1}`;
     usedCallsigns.add(callsign);
 
-    const allyClass: MechClassId =
-      savedSlot?.classId ?? randomItem(classIds, rng);
-    const levelJitter = Math.floor(rng() * 3) - 1;
-    const allyLevel = Math.max(1, activeGear.level + levelJitter);
-
-    rawAllyUnits.push(
-      buildCombatUnit({
-        id: savedSlot?.id ?? `ally_npc_${i + 1}`,
-        name: pilotName,
-        callsign,
-        side: 'ally',
-        row: savedSlot?.row ?? 'front',
-        formationCol: 0,
-        isPlayer: false,
-        classId: allyClass,
-        level: allyLevel,
-        allocatedPoints: generateNpcAllocations(allyClass, allyLevel, rng),
-        adminConfig,
-      })
+    const allyClass: MechClassId = savedSlot
+      ? savedSlot.classId
+      : extraNpcClasses[i - savedTakeCount] ?? randomItem(classIds, rng);
+    const levelJitter = savedSlot
+      ? Math.floor(rng() * 3) - 1
+      : Math.floor(rng() * 5) - 2;
+    const allyLevel = Math.min(
+      maxLvCap,
+      Math.max(1, activeGear.level + levelJitter)
     );
+    const allyNpcBuffs = rollNpcBuffCards(
+      rng,
+      'ally',
+      allyLevel,
+      false,
+      false,
+      adminConfig
+    );
+    const defaultRowForClass: CombatRow =
+      allyClass === 'siege'
+        ? 'front'
+        : allyClass === 'support'
+        ? 'back'
+        : 'middle';
+    const allyUnit = buildCombatUnit({
+      id: savedSlot?.id ?? `ally_npc_${i + 1}`,
+      name: pilotName,
+      callsign,
+      side: 'ally',
+      row: savedSlot?.row ?? defaultRowForClass,
+      formationCol: 0,
+      isPlayer: false,
+      classId: allyClass,
+      level: allyLevel,
+      allocatedPoints: generateNpcAllocations(allyClass, allyLevel, rng),
+      npcBuffs: allyNpcBuffs,
+      adminConfig,
+      eventMods: allyEventMods,
+    });
+    pushNpcBuffLog(allyUnit, allyNpcBuffs);
+    rawAllyUnits.push(allyUnit);
   }
 
   // Place player squadron into the 3 rows:
   // - If user customized their formation in Garage, keep their row choices while enforcing capacities.
-  // - Otherwise, run class-based auto-placement (Striker->front, Interceptor->front/middle, Siege->back, Support->middle/back).
+  // - Otherwise, run class-based auto-placement (Siege->front, Striker/Interceptor->middle, Support->back).
   let allyUnits: CombatUnit[] =
     pilot.formationCustomized && savedFormation.length > 0
-      ? enforceFormationCapacities(rawAllyUnits, formationConfig)
-      : autoPlaceFormation(rawAllyUnits, formationConfig);
+      ? enforceFormationCapacities(rawAllyUnits, allyFormationConfig)
+      : autoPlaceFormation(rawAllyUnits, allyFormationConfig);
 
   // Optional Pilot-for-Hire: joins as an EXTRA veteran wingman placed into an open row by class preference!
   if (pilot.hiredWingman) {
@@ -844,27 +1125,39 @@ export function createInitialBattleState(
     const mercRow = pickRowForClass(
       pilot.hiredWingman.classId,
       allyRowCounts,
-      formationConfig
+      allyFormationConfig
     );
+    const mercBuffs = rollNpcBuffCards(
+      rng,
+      'ally',
+      hiredLv,
+      false,
+      false,
+      adminConfig
+    );
+    const mercUnit = buildCombatUnit({
+      id: 'ally_hired_merc',
+      name: pilot.hiredWingman.callsign,
+      callsign: 'MERC',
+      side: 'ally',
+      row: mercRow,
+      formationCol: 0,
+      isPlayer: false,
+      classId: pilot.hiredWingman.classId,
+      level: hiredLv,
+      allocatedPoints: generateNpcAllocations(
+        pilot.hiredWingman.classId,
+        hiredLv,
+        rng
+      ),
+      npcBuffs: mercBuffs,
+      adminConfig,
+      eventMods: allyEventMods,
+    });
+    pushNpcBuffLog(mercUnit, mercBuffs);
     allyUnits = assignFormationColumns([
       ...allyUnits,
-      buildCombatUnit({
-        id: 'ally_hired_merc',
-        name: pilot.hiredWingman.callsign,
-        callsign: 'MERC',
-        side: 'ally',
-        row: mercRow,
-        formationCol: 0,
-        isPlayer: false,
-        classId: pilot.hiredWingman.classId,
-        level: hiredLv,
-        allocatedPoints: generateNpcAllocations(
-          pilot.hiredWingman.classId,
-          hiredLv,
-          rng
-        ),
-        adminConfig,
-      }),
+      mercUnit,
     ]);
   }
 
@@ -882,7 +1175,9 @@ export function createInitialBattleState(
   }
 
   // 3. Hostile Squadron (3-row auto-placement with small random variation)
-  const roster = ARCHETYPE_ROSTER_BY_SIZE[rawSquadSize];
+  const roster =
+    ARCHETYPE_ROSTER_BY_SIZE[enemySize] ??
+    pickEnemyArchetypesForSize(enemySize, sector.hostileGarrison);
   const rawEnemyUnits: CombatUnit[] = [];
   const hasLevelOverride =
     adminConfig?.battleLevelOffsetOverride !== undefined &&
@@ -896,12 +1191,12 @@ export function createInitialBattleState(
     : rollEnemyLevelOffset(normalLevelKind, adminConfig?.enemyLevel, rng);
   let bossRolledOffset: number | null = null;
 
-  for (let i = 0; i < effectiveSquadCount; i++) {
+  for (let i = 0; i < enemySize; i++) {
     const archetype = roster[i % roster.length];
     const archDef = ENEMY_ARCHETYPE_DEFS[archetype];
     const isBoss = (sector.hasBoss || Boolean(adminConfig?.forceBoss)) && i === 0;
     const isStructure =
-      isBoss || (effectiveSquadCount >= 6 && archetype === 'gunship' && i === 2);
+      isBoss || (enemySize >= 6 && archetype === 'gunship' && i === 2);
     const prefix = randomItem(ENEMY_PREFIXES, rng);
     const baseName = isBoss
       ? randomItem(archDef.bossNames, rng)
@@ -933,34 +1228,45 @@ export function createInitialBattleState(
       ? Math.max(1, rawEnemyLevel)
       : clampEnemyLevel(rawEnemyLevel, adminConfig?.enemyLevel);
 
-    rawEnemyUnits.push(
-      buildCombatUnit({
-        id: `enemy_${i + 1}`,
-        name: `${prefix} ${baseName}`,
-        callsign: isBoss ? 'BOSS' : isStructure ? `Turret-${i + 1}` : `Hostile-${i + 1}`,
-        side: 'enemy',
-        row: 'front',
-        formationCol: 0,
-        hasLongRangeWeapon: archetype === 'sniper',
-        isPlayer: false,
-        classId: archDef.classId,
-        archetype,
-        isBoss,
-        isStructure,
-        level: Math.max(1, enemyLevel),
-        allocatedPoints: generateNpcAllocations(
-          archDef.classId,
-          Math.max(1, enemyLevel),
-          rng
-        ),
-        adminConfig,
-      })
+    const clampedEnemyLevel = Math.max(1, enemyLevel);
+    const enemyNpcBuffs = rollNpcBuffCards(
+      rng,
+      'enemy',
+      clampedEnemyLevel,
+      isBoss,
+      isStructure,
+      adminConfig
     );
+    const enemyUnit = buildCombatUnit({
+      id: `enemy_${i + 1}`,
+      name: `${prefix} ${baseName}`,
+      callsign: isBoss ? 'BOSS' : isStructure ? `Turret-${i + 1}` : `Hostile-${i + 1}`,
+      side: 'enemy',
+      row: 'front',
+      formationCol: 0,
+      hasLongRangeWeapon: archetype === 'sniper',
+      isPlayer: false,
+      classId: archDef.classId,
+      archetype,
+      isBoss,
+      isStructure,
+      level: clampedEnemyLevel,
+      allocatedPoints: generateNpcAllocations(
+        archDef.classId,
+        clampedEnemyLevel,
+        rng
+      ),
+      npcBuffs: enemyNpcBuffs,
+      adminConfig,
+      eventMods: enemyEventMods,
+    });
+    pushNpcBuffLog(enemyUnit, enemyNpcBuffs);
+    rawEnemyUnits.push(enemyUnit);
   }
 
   const enemyUnits: CombatUnit[] = autoPlaceFormation(
     rawEnemyUnits,
-    formationConfig,
+    enemyFormationConfig,
     { rng, randomVariation: 0.25 }
   );
 
@@ -1021,22 +1327,64 @@ export function createInitialBattleState(
         }
       : null;
 
-  const baseInitialLog = sectorSupplyLog
-    ? [sectorSupplyLog, openingLog]
-    : [openingLog];
+  const activeEventLogs: CombatLogEntry[] = activeEvents.map((ev) => ({
+    id: nextId('log'),
+    round: 1,
+    actorName: 'SYSTEM',
+    tag: 'SYSTEM',
+    templateKey: 'log.activeEvent',
+    params: {
+      eventId: ev.id,
+      nameVi: ev.nameVi,
+      nameEn: ev.nameEn,
+      mods: serializeEventModifiersForLog(ev.modifiers),
+    },
+  }));
+
+  const reinforcementLog: CombatLogEntry | null =
+    reinforcementCount > 0 && reinforcementSide
+      ? {
+          id: nextId('log'),
+          round: 1,
+          actorName: sector.name,
+          tag: 'SYSTEM',
+          templateKey: 'log.defenderReinforcements',
+          params: {
+            n: reinforcementCount,
+            side: reinforcementSide,
+          },
+        }
+      : null;
+
+  const baseInitialLog = [
+    ...(sectorSupplyLog ? [sectorSupplyLog] : []),
+    openingLog,
+    ...(reinforcementLog ? [reinforcementLog] : []),
+    ...activeEventLogs,
+    ...npcBuffLogs,
+  ];
   const initialEnrageLogs = buildEnrageActivationLogs(
     1,
     adminConfig,
     baseInitialLog
   );
 
-  return {
+  const voiceSeed = deriveBattleVoiceSeed(
+    `${pilot.name}|${sector.id}|${resolvedKind}|${units
+      .map((u) => `${u.id}:${u.name}:${u.derived.maxHp}:${u.derived.attackPower}`)
+      .join(',')}`
+  );
+  const voiceConfig = sanitizeVoiceConfig(adminConfig?.voice);
+
+  const initialBattle: BattleState = {
     sectorId: sector.id,
     kind: resolvedKind,
     sourceId: sourceId ?? null,
     ...(rewardMult !== undefined ? { rewardMult } : {}),
     deployedGearId: activeGear.classId,
     squadSize,
+    allySize,
+    enemySize,
     units,
     turnOrder,
     activeTurnIndex: 0,
@@ -1061,9 +1409,16 @@ export function createInitialBattleState(
       active: prestageCfg.enabled,
       appliedByUnit: prestageResult.appliedByUnit,
     },
+    voice: createInitialBattleVoiceState(voiceSeed, voiceConfig),
+    ...(activeEvents.length > 0
+      ? { activeEventIds: activeEvents.map((ev) => ev.id) }
+      : {}),
+    ...(nowMs !== undefined ? { startedAtMs: nowMs } : {}),
     isResolving: false,
     summary: null,
   };
+
+  return emitStartTauntVoice(initialBattle);
 }
 
 export interface ActionResolution {
@@ -1540,10 +1895,12 @@ function applyDamageToUnit(
   }
 
   const enrageState = getEnrageState(options.round, options.adminConfig);
+  const statusCritMod = getStatusStatModifier(curAttacker, 'critChance');
+  const statusCritPts = statusCritMod.pct * 100 + statusCritMod.flat;
 
   const critCalc = computeCritWithOverflow(
     curAttacker.derived.critChance,
-    options.bonusCrit ?? 0,
+    (options.bonusCrit ?? 0) + statusCritPts,
     enrageState.critRateUpPct,
     enrageState.critOverflowRatio
   );
@@ -1593,6 +1950,12 @@ function applyDamageToUnit(
   // Anti-Stalemate (3-phase Enrage): applies to ALL attackers and defenders
   const enrageMult = 1 + enrageState.damageUpPct / 100;
 
+  // Global Event damage modifier: applied ONCE here for attacker's side
+  const eventDamageMult =
+    curAttacker.eventDamagePct && curAttacker.eventDamagePct !== 0
+      ? Math.max(0.1, 1 + curAttacker.eventDamagePct / 100)
+      : 1;
+
   let finalDamage = isOneHit
     ? 99999
     : Math.round(
@@ -1601,6 +1964,7 @@ function applyDamageToUnit(
           rowDamageMult *
           vulnMult *
           enrageMult *
+          (eventDamageMult !== 1 ? eventDamageMult : 1) *
           randomVariance(rng)
       );
   if (!isOneHit && isCrit) {
@@ -2231,8 +2595,35 @@ export function resolveUnitAction(
     }
   }
 
+  const usedSkill =
+    action === 'skill' && skillId ? getSkillById(skillId, adminConfig) : undefined;
+  const didCastSkill =
+    action === 'skill' &&
+    Boolean(skillId) &&
+    events.some(
+      (ev) =>
+        ev.type === 'skill_cast' &&
+        ev.actorId === actorId &&
+        ev.skillId === skillId
+    );
+  const castWasBuff = Boolean(
+    didCastSkill && usedSkill && isBuffSkillForHistory(usedSkill)
+  );
+  const finalUnits = result.updatedUnits.map((u) => {
+    if (u.id !== actorId) return u;
+    if (castWasBuff) {
+      return u.lastActionWasBuff ? u : { ...u, lastActionWasBuff: true };
+    }
+    if (u.lastActionWasBuff) {
+      const { lastActionWasBuff: _drop, ...rest } = u;
+      return rest;
+    }
+    return u;
+  });
+
   return {
     ...result,
+    updatedUnits: finalUnits,
     events,
     fxEvent: hydrateFxUnits(result.fxEvent, units, actorId),
   };
@@ -2408,9 +2799,15 @@ function resolveUnitActionCore(
     // Healing Field HoT tick
     const regenSt = getStatus(actor, 'regen_hp');
     if (regenSt) {
+      const healRecvMult = getTargetHealReceivedMult(actor);
       const healAmt = Math.min(
-        actor.derived.maxHp - actor.hp,
-        Math.max(4, Math.round(actor.derived.maxHp * (regenSt.magnitude ?? 0.1)))
+        Math.max(0, actor.derived.maxHp - actor.hp),
+        Math.max(
+          4,
+          Math.round(
+            actor.derived.maxHp * (regenSt.magnitude ?? 0.1) * healRecvMult
+          )
+        )
       );
       if (healAmt > 0) {
         actor = { ...actor, hp: actor.hp + healAmt };
@@ -2534,10 +2931,31 @@ function resolveUnitActionCore(
   if (!skipTurnStartTicks) {
     // Tick down active non-permanent status durations (99 = toggle/until-attack)
     // and grant IMM_CONTROL when a registry-only control effect expires by duration.
+    const tickRes = actor.alive
+      ? tickStatusDurations(actor.statuses)
+      : { statuses: [], expiredRegistryControls: [], expiredStatuses: [] };
     actor = {
       ...actor,
-      statuses: actor.alive ? tickStatusDurations(actor.statuses).statuses : [],
+      statuses: tickRes.statuses,
     };
+    if (actor.alive && tickRes.expiredStatuses.length > 0) {
+      for (const exp of tickRes.expiredStatuses) {
+        if (exp.type === 'charging') continue;
+        logs.push({
+          id: nextId('log'),
+          round,
+          actorName: actor.name,
+          actorSide: actor.side,
+          tag: 'STATUS',
+          templateKey: 'log.statusExpired',
+          params: {
+            target: actor.name,
+            status: exp.type,
+            ...(exp.registryId ? { registryId: exp.registryId } : {}),
+          },
+        });
+      }
+    }
   }
   nextUnits[actorIdx] = actor;
 
@@ -2721,9 +3139,13 @@ function resolveUnitActionCore(
       const scaled = getScaledSkillStats(skill, skillLv, adminConfig);
 
       // Deduct SP, set Cooldown, record Once-Per-Battle
+      const effectiveCooldown = getEffectiveSkillCooldown(
+        skill,
+        actor.derived?.healCooldownTurns ?? 0
+      );
       const nextCooldowns =
-        skill.cooldown > 0
-          ? { ...actor.skillCooldowns, [skill.id]: skill.cooldown }
+        effectiveCooldown > 0
+          ? { ...actor.skillCooldowns, [skill.id]: effectiveCooldown }
           : { ...actor.skillCooldowns };
       const nextUsedOnce = skill.oncePerBattle
         ? [...actor.usedOnceSkills, skill.id]
@@ -3059,7 +3481,7 @@ function resolveUnitActionCore(
             });
             const shieldBlocked =
               shieldBreakAtTurnStart || hasStatus(act, 'shield_break');
-            const shieldPowerMult = 1 + (act.derived.shieldPowerPct ?? 0) / 100;
+            const shieldPowerMult = getCasterShieldPowerMult(act);
             const shieldBoost = shieldBlocked
               ? 0
               : Math.round(
@@ -3792,16 +4214,40 @@ function resolveUnitActionCore(
             )[0];
           if (chosenAlly) {
             const aIdx = nextUnits.findIndex((u) => u.id === chosenAlly.id);
-            const healPowerMult = 1 + (act.derived.healPowerPct ?? 0) / 100;
-            const healAmt = Math.min(
-              chosenAlly.derived.maxHp - chosenAlly.hp,
-              Math.round(
-                chosenAlly.derived.maxHp * scaled.buffMagnitude * healPowerMult
-              )
+            const healPowerMult = getCasterHealPowerMult(act);
+            const healRecvMult = getTargetHealReceivedMult(chosenAlly);
+            const rawHeal = Math.round(
+              chosenAlly.derived.maxHp *
+                scaled.buffMagnitude *
+                healPowerMult *
+                healRecvMult
             );
+            const missingHp = Math.max(0, chosenAlly.derived.maxHp - chosenAlly.hp);
+            const healAmt = Math.min(missingHp, rawHeal);
+            const overheal = Math.max(0, rawHeal - missingHp);
+            const overhealPct = act.derived?.overhealToShieldPct ?? 0;
+            const shieldBlocked =
+              (chosenAlly.id === act.id && shieldBreakAtTurnStart) ||
+              chosenAlly.statuses.some(
+                (s) => s.type === 'shield_break' && s.turnsRemaining > 0
+              );
+            const shieldRoom = Math.max(
+              0,
+              chosenAlly.derived.maxShield - chosenAlly.shield
+            );
+            const perHealCap = Math.round(chosenAlly.derived.maxShield * 0.2);
+            const overflowShield =
+              !shieldBlocked && overheal > 0 && overhealPct > 0
+                ? Math.min(
+                    shieldRoom,
+                    perHealCap,
+                    Math.round((overheal * overhealPct) / 100)
+                  )
+                : 0;
             nextUnits[aIdx] = {
               ...chosenAlly,
               hp: chosenAlly.hp + healAmt,
+              shield: chosenAlly.shield + overflowShield,
               animState: 'shielded',
             };
             if (healAmt > 0) {
@@ -3816,12 +4262,32 @@ function resolveUnitActionCore(
                 skillId: skill.id,
               });
             }
+            if (overflowShield > 0) {
+              events.push({
+                id: nextId('ev'),
+                round,
+                turn: 0,
+                actorId: act.id,
+                targetId: chosenAlly.id,
+                type: 'shield_grant',
+                amount: overflowShield,
+                skillId: skill.id,
+              });
+            }
             popups.push({
               id: nextId('pop'),
               unitId: chosenAlly.id,
               text: `+${healAmt} HP`,
               tone: 'heal',
             });
+            if (overflowShield > 0) {
+              popups.push({
+                id: nextId('pop'),
+                unitId: chosenAlly.id,
+                text: `+${overflowShield} SHD`,
+                tone: 'shield',
+              });
+            }
             logs.push({
               id: nextId('log'),
               round,
@@ -3834,6 +4300,7 @@ function resolveUnitActionCore(
                 target: chosenAlly.name,
                 skillId: skill.id,
                 amount: healAmt,
+                ...(overflowShield > 0 ? { overflowShield } : {}),
               },
             });
             return {
@@ -3952,7 +4419,7 @@ function resolveUnitActionCore(
 
         case 'heal_field_hot': {
           const slotIndices: number[] = [];
-          const healPowerMult = 1 + (act.derived.healPowerPct ?? 0) / 100;
+          const healPowerMult = getCasterHealPowerMult(act);
           const effectiveHotMagnitude = Number(
             (scaled.buffMagnitude * healPowerMult).toFixed(4)
           );
@@ -4019,7 +4486,7 @@ function resolveUnitActionCore(
             const shieldBlocked =
               (ally.id === act.id && shieldBreakAtTurnStart) ||
               hasStatus(ally, 'shield_break');
-            const shieldPowerMult = 1 + (act.derived.shieldPowerPct ?? 0) / 100;
+            const shieldPowerMult = getCasterShieldPowerMult(act);
             const shdGain = shieldBlocked
               ? 0
               : Math.min(
@@ -4739,6 +5206,86 @@ const SUPPORT_RESERVE_EFFECT_KINDS = new Set<SkillDefinition['effectKind']>([
   'full_recovery_elite',
 ]);
 
+export const SUPPORT_BUFF_SKILL_IDS = new Set<string>([
+  'sup_overclock_medic',
+  'sup_overclock_shield',
+  'sup_vital_link',
+  'sup_shield_harmonics',
+]);
+
+const BUFF_HISTORY_EFFECT_KINDS = new Set<SkillDefinition['effectKind']>([
+  'buff_def',
+  'buff_eva',
+  'buff_primary_dmg',
+  'buff_skill_dmg',
+  'buff_sure_hit',
+  'buff_speed',
+  'team_atk_up',
+  'team_def_up',
+  'team_eva_up',
+  'invincible_ally',
+  'counter_stance',
+  'evade_all_round',
+  'stealth_turns',
+  'stealth_until_attack',
+]);
+
+function isBuffSkillForHistory(s: SkillDefinition): boolean {
+  if (SUPPORT_BUFF_SKILL_IDS.has(s.id)) return true;
+  if (BUFF_HISTORY_EFFECT_KINDS.has(s.effectKind)) return true;
+  if (s.effectKind === 'spec' && Array.isArray(s.effects) && s.effects.length > 0) {
+    return (
+      s.effects.every((e) => e.kind === 'apply_status') &&
+      !isSpecHpHealSkill(s) &&
+      !isSpecShieldRestoreSkill(s)
+    );
+  }
+  return false;
+}
+
+function hasRegistryStatus(unit: CombatUnit, registryId: string): boolean {
+  return unit.statuses.some(
+    (s) => getStatusKey(s) === registryId && s.turnsRemaining > 0
+  );
+}
+
+export function canSupportCastBuffSkill(
+  skillId: string,
+  actor: CombatUnit,
+  livingAllies: CombatUnit[]
+): boolean {
+  if (actor.lastActionWasBuff) return false;
+  switch (skillId) {
+    case 'sup_overclock_medic':
+      if (hasRegistryStatus(actor, 'BF21')) return false;
+      return livingAllies.some(
+        (a) => a.derived.maxHp > 0 && a.hp < a.derived.maxHp * 0.7
+      );
+    case 'sup_overclock_shield':
+      if (hasRegistryStatus(actor, 'BF22')) return false;
+      return livingAllies.some(
+        (a) => a.derived.maxShield > 0 && a.shield < a.derived.maxShield * 0.7
+      );
+    case 'sup_vital_link':
+      return (
+        livingAllies.filter(
+          (a) => a.derived.maxHp > 0 && a.hp < a.derived.maxHp * 0.6
+        ).length >= 2
+      );
+    case 'sup_shield_harmonics': {
+      const lowShieldCount = livingAllies.filter(
+        (a) => a.derived.maxShield > 0 && a.shield < a.derived.maxShield * 0.5
+      ).length;
+      const brokenCount = livingAllies.filter((a) =>
+        hasStatus(a, 'shield_break')
+      ).length;
+      return lowShieldCount >= 2 && brokenCount < livingAllies.length / 2;
+    }
+    default:
+      return true;
+  }
+}
+
 const isSpecHpHealSkill = (s: SkillDefinition): boolean =>
   s.effectKind === 'spec' &&
   Boolean(s.effects?.some((e) => e.kind === 'heal_hp_pct'));
@@ -4972,6 +5519,24 @@ export function chooseAiDecision(
         canUnitUseSkill(actor, s!.id, adminConfig, turnLockedSkillIds).canUse
     );
 
+  // Support buff skills (Overclocks, Vital Link, Shield Harmonics) — never 2 buffs in a row
+  const supportBuffPriorityOrder = [
+    'sup_overclock_medic',
+    'sup_vital_link',
+    'sup_overclock_shield',
+    'sup_shield_harmonics',
+  ];
+  for (const buffId of supportBuffPriorityOrder) {
+    const buffSkill = usableSkills.find((s) => s.id === buffId);
+    if (buffSkill && canSupportCastBuffSkill(buffSkill.id, actor, allies)) {
+      return {
+        action: 'skill',
+        targetId: null,
+        skillId: buffSkill.id,
+      };
+    }
+  }
+
   // Repair Ship / Support heals injured allies first
   const aoeSpecHealSkill = usableSkills.find(
     (s) => s.targetType === 'all_allies' && isSpecHpHealSkill(s)
@@ -5080,7 +5645,7 @@ export function chooseAiDecision(
     }
   }
 
-  // Offensive or tactical skill roll (sp_transfer & scan_reveal excluded; handled above)
+  // Offensive or tactical skill roll (sp_transfer & scan_reveal & support buffs excluded; handled above)
   const tacticalSkills = usableSkills.filter(
     (s) =>
       !s.isToggle &&
@@ -5088,16 +5653,26 @@ export function chooseAiDecision(
       s.effectKind !== 'heal_field_hot' &&
       s.effectKind !== 'sp_transfer' &&
       s.effectKind !== 'scan_reveal' &&
+      !SUPPORT_BUFF_SKILL_IDS.has(s.id) &&
       !isSpecHpHealSkill(s) &&
-      !isSpecShieldRestoreSkill(s)
+      !isSpecShieldRestoreSkill(s) &&
+      (!isTeamBuffSpecSkill(s) ||
+        (enemies.length >= 2 && !hasSpecTeamBuffActive(s, actor)))
   );
   if (tacticalSkills.length > 0 && rng() < 0.55) {
     const pick = randomItem(tacticalSkills, rng);
     const skillEnemies = getValidEnemyTargets(units, actor, 'skill', pick.id, adminConfig);
-    const skillEnemyTarget =
-      actor.archetype === 'sniper'
-        ? [...skillEnemies].sort((a, b) => a.hp - b.hp)[0]
-        : skillEnemies.find((e) => e.id === target.id) ?? skillEnemies[0] ?? target;
+    const skillEnemyTarget = isControlOrDebuffSpecSkill(pick)
+      ? [...skillEnemies].sort(
+          (a, b) =>
+            (b.isBoss ? 1 : 0) - (a.isBoss ? 1 : 0) ||
+            b.derived.attackPower - a.derived.attackPower ||
+            b.hp - a.hp ||
+            a.id.localeCompare(b.id)
+        )[0] ?? target
+      : actor.archetype === 'sniper'
+      ? [...skillEnemies].sort((a, b) => a.hp - b.hp)[0]
+      : skillEnemies.find((e) => e.id === target.id) ?? skillEnemies[0] ?? target;
     const resolvedTargetId =
       pick.targetType === 'single_ally'
         ? [...allies].sort((a, b) => a.hp - b.hp)[0]?.id ?? actor.id
@@ -5333,23 +5908,41 @@ export function calculateSingleEnemyReward(
 }
 
 function resolveBattleRewardsInput(
-  configOrAdmin?: BattleRewardsConfig | AdminConfig | null
+  configOrAdmin?: BattleRewardsConfig | Partial<AdminConfig> | null
 ): BattleRewardsConfig {
   if (
     configOrAdmin &&
     typeof configOrAdmin === 'object' &&
-    ('battleRewards' in configOrAdmin || 'rewardMultiplier' in configOrAdmin)
+    ('battleRewards' in configOrAdmin ||
+      'rewardMultiplier' in configOrAdmin ||
+      'rewardSoftCapUnits' in configOrAdmin)
   ) {
     return sanitizeBattleRewardsConfig(
-      (configOrAdmin as AdminConfig).battleRewards
+      (configOrAdmin as Partial<AdminConfig>).battleRewards
     );
   }
-  return sanitizeBattleRewardsConfig(configOrAdmin);
+  return sanitizeBattleRewardsConfig(configOrAdmin as BattleRewardsConfig | null | undefined);
+}
+
+function resolveRewardSoftCapInput(
+  configOrAdmin?: BattleRewardsConfig | Partial<AdminConfig> | null
+): number {
+  if (
+    configOrAdmin &&
+    typeof configOrAdmin === 'object' &&
+    'rewardSoftCapUnits' in configOrAdmin
+  ) {
+    return sanitizeRewardSoftCapUnits(
+      (configOrAdmin as Partial<AdminConfig>).rewardSoftCapUnits
+    );
+  }
+  return sanitizeRewardSoftCapUnits(undefined);
 }
 
 /**
  * Rebalanced Battle Rewards + War Points:
  * - Victory: 100% + national support bonus for low-level Gears (enemy WP scaled, baseCaptureBonusWp unscaled)
+ * - Soft cap: enemies beyond `rewardSoftCapUnits` (default 16) count at 50%
  * - Defeat: destroyed-enemy shares (EXP/Credit/WP %), capped at defeatMaxPctOfVictory% of full victory
  * - Retreat: defeat result x retreatRewardPct%
  */
@@ -5359,7 +5952,7 @@ export function calculateBattleRewards(
   rewardMult: number = BALANCE_CONFIG.rewardMultDefault,
   sectorId?: string,
   alreadyCaptured = true,
-  battleRewardsOrAdmin?: BattleRewardsConfig | AdminConfig | null,
+  battleRewardsOrAdmin?: BattleRewardsConfig | Partial<AdminConfig> | null,
   gearLevel?: number,
   retreated = false
 ): {
@@ -5373,6 +5966,7 @@ export function calculateBattleRewards(
   supportCreditPct: number;
 } {
   const cfg = resolveBattleRewardsInput(battleRewardsOrAdmin);
+  const softCapUnits = resolveRewardSoftCapInput(battleRewardsOrAdmin);
   const enemies = units.filter((u) => u.side === 'enemy');
 
   let fullExpRaw = 0;
@@ -5381,16 +5975,21 @@ export function calculateBattleRewards(
   let destroyedExpRaw = 0;
   let destroyedCreditsRaw = 0;
   let destroyedWpRaw = 0;
+  let destroyedIndex = 0;
 
-  for (const enemy of enemies) {
+  for (let idx = 0; idx < enemies.length; idx++) {
+    const enemy = enemies[idx];
     const r = calculateSingleEnemyReward(enemy.level, Boolean(enemy.isBoss));
-    fullExpRaw += r.exp;
-    fullCreditsRaw += r.credits;
-    fullWpRaw += r.warPoints;
+    const fullWeight = idx < softCapUnits ? 1 : 0.5;
+    fullExpRaw += r.exp * fullWeight;
+    fullCreditsRaw += r.credits * fullWeight;
+    fullWpRaw += r.warPoints * fullWeight;
     if (!enemy.alive) {
-      destroyedExpRaw += r.exp;
-      destroyedCreditsRaw += r.credits;
-      destroyedWpRaw += r.warPoints;
+      const destroyedWeight = destroyedIndex < softCapUnits ? 1 : 0.5;
+      destroyedIndex += 1;
+      destroyedExpRaw += r.exp * destroyedWeight;
+      destroyedCreditsRaw += r.credits * destroyedWeight;
+      destroyedWpRaw += r.warPoints * destroyedWeight;
     }
   }
 

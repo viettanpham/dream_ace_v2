@@ -65,7 +65,7 @@ describe('TASK SHOP-CONFIRM — Supply buy/sell confirm dialog & button prices',
       buy5Btn.click();
     });
 
-    const dialog = container!.querySelector(
+    const dialog = document.body.querySelector(
       '[data-testid="supply-confirm-dialog"]'
     ) as HTMLElement;
     expect(dialog).not.toBeNull();
@@ -103,21 +103,21 @@ describe('TASK SHOP-CONFIRM — Supply buy/sell confirm dialog & button prices',
       ).click();
     });
 
-    const shownTotal = container!.querySelector(
+    const shownTotal = document.body.querySelector(
       '[data-testid="supply-confirm-total"]'
     )?.textContent;
     expect(shownTotal).toBe(`${total5.toLocaleString()} CR`);
 
     act(() => {
       (
-        container!.querySelector(
+        document.body.querySelector(
           '[data-testid="supply-confirm-ok"]'
         ) as HTMLButtonElement
       ).click();
     });
 
     expect(
-      container!.querySelector('[data-testid="supply-confirm-dialog"]')
+      document.body.querySelector('[data-testid="supply-confirm-dialog"]')
     ).toBeNull();
     expect(useGameStore.getState().pilot.credits).toBe(5000 - total5);
     expect(
@@ -152,13 +152,13 @@ describe('TASK SHOP-CONFIRM — Supply buy/sell confirm dialog & button prices',
     });
     act(() => {
       (
-        container!.querySelector(
+        document.body.querySelector(
           '[data-testid="supply-confirm-cancel"]'
         ) as HTMLButtonElement
       ).click();
     });
     expect(
-      container!.querySelector('[data-testid="supply-confirm-dialog"]')
+      document.body.querySelector('[data-testid="supply-confirm-dialog"]')
     ).toBeNull();
     expect(useGameStore.getState().pilot.credits).toBe(3000);
     expect(useGameStore.getState().supplyShopStock[0].remaining).toBe(10);
@@ -175,7 +175,7 @@ describe('TASK SHOP-CONFIRM — Supply buy/sell confirm dialog & button prices',
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     });
     expect(
-      container!.querySelector('[data-testid="supply-confirm-dialog"]')
+      document.body.querySelector('[data-testid="supply-confirm-dialog"]')
     ).toBeNull();
     expect(useGameStore.getState().pilot.credits).toBe(3000);
 
@@ -193,10 +193,10 @@ describe('TASK SHOP-CONFIRM — Supply buy/sell confirm dialog & button prices',
         })
       );
     });
-    const okBtn = container!.querySelector(
+    const okBtn = document.body.querySelector(
       '[data-testid="supply-confirm-ok"]'
     ) as HTMLButtonElement;
-    const afterEl = container!.querySelector(
+    const afterEl = document.body.querySelector(
       '[data-testid="supply-confirm-after-credits"]'
     ) as HTMLElement;
     expect(okBtn.disabled).toBe(true);
@@ -242,10 +242,10 @@ describe('TASK SHOP-CONFIRM — Supply buy/sell confirm dialog & button prices',
     });
 
     expect(
-      container!.querySelector('[data-testid="supply-confirm-dialog"]')
+      document.body.querySelector('[data-testid="supply-confirm-dialog"]')
     ).not.toBeNull();
     expect(
-      container!.querySelector('[data-testid="supply-confirm-total"]')?.textContent
+      document.body.querySelector('[data-testid="supply-confirm-total"]')?.textContent
     ).toBe(`${earn5.toLocaleString()} CR`);
     expect(useGameStore.getState().pilot.credits).toBe(1000);
     expect(
@@ -254,7 +254,7 @@ describe('TASK SHOP-CONFIRM — Supply buy/sell confirm dialog & button prices',
 
     act(() => {
       (
-        container!.querySelector(
+        document.body.querySelector(
           '[data-testid="supply-confirm-ok"]'
         ) as HTMLButtonElement
       ).click();

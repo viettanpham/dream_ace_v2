@@ -463,7 +463,8 @@ describe('5) 3-row field rendering with exposed/protected rows, touch-action pan
       container!.querySelectorAll('[data-testid="damage-popup"]')
     ) as HTMLElement[];
     expect(popupNodes).toHaveLength(1);
-    expect(popupNodes[0].textContent).toBe('-85');
+    // (TEST-FIX / POP-ICON): popup renders leading icon glyph + '-85'
+    expect(popupNodes[0].textContent).toContain('-85');
     expect(popupNodes[0].getAttribute('data-slot-height')).toBe('18');
 
     // Wipe enemy front row -> enemy middle becomes exposed automatically

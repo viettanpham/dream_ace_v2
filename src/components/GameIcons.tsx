@@ -114,8 +114,14 @@ export function ConsumableIcon({
       return <RotateCcw className={className} aria-hidden="true" />;
     case 'exp_boost':
       return <Zap className={className} aria-hidden="true" />;
+    case 'buff_card':
+      return <Sparkles className={`${className} text-emerald-300`} aria-hidden="true" />;
     case 'battle_supply':
       return <Sparkles className={className} aria-hidden="true" />;
+    case 'skill_chest_active':
+      return <Gift className={`${className} text-orange-500`} aria-hidden="true" />;
+    case 'skill_chest_passive':
+      return <Gift className={`${className} text-cyan-400`} aria-hidden="true" />;
   }
 }
 

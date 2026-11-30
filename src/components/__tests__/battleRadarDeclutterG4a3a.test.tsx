@@ -332,7 +332,8 @@ describe('TASK G4a-3a — Radar declutter (markers, floating labels, lanes, dead
       container!.querySelectorAll('[data-testid="damage-popup"]')
     ) as HTMLElement[];
     expect(labels1).toHaveLength(1);
-    expect(labels1[0].textContent).toBe('-100');
+    // (TEST-FIX / POP-ICON): damage popup renders leading icon glyph + numeric value
+    expect(labels1[0].textContent).toContain('-100');
     expect(labels1[0].getAttribute('data-unit-id')).toBe('e1');
     expect(labels1[0].getAttribute('data-slot-height')).toBe('18');
     expect(labels1[0].style.height).toBe('18px');
@@ -357,7 +358,8 @@ describe('TASK G4a-3a — Radar declutter (markers, floating labels, lanes, dead
       container!.querySelectorAll('[data-testid="damage-popup"]')
     ) as HTMLElement[];
     expect(labels2).toHaveLength(1);
-    expect(labels2[0].textContent).toBe('+50');
+    // (TEST-FIX / POP-ICON): heal popup renders leading icon glyph + numeric value
+    expect(labels2[0].textContent).toContain('+50');
   });
 
   it('3) Lane header renders one muted 20px line with lane name + lane buff text (compact +N when overflowing), with zero "Lộ diện"/"Bảo vệ"/"Trống"', () => {

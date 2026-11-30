@@ -269,18 +269,19 @@ describe('EXT1a-2 extender rules, stats & store guard (converted to instance soc
     );
     const breakdown = getStatBreakdown(gear, modBonuses, modTraits);
 
-    expect(modBonuses.attack).toBe(baseBonuses.attack + 5);
-    expect(breakdown.attack.equipment).toBe(baseBonuses.attack + 5);
-    expect(modDerived.accuracyPct ?? 0).toBe((baseDerived.accuracyPct ?? 0) + 6);
-    expect(modDerived.spRegenPerTurn).toBe(baseDerived.spRegenPerTurn + 2);
+    // (TEST-FIX / C3): modules.json rebalanced stat/trait values (atk +3, acc +8, spRegen +5, pierce +10)
+    expect(modBonuses.attack).toBe(baseBonuses.attack + 3);
+    expect(breakdown.attack.equipment).toBe(baseBonuses.attack + 3);
+    expect(modDerived.accuracyPct ?? 0).toBe((baseDerived.accuracyPct ?? 0) + 8);
+    expect(modDerived.spRegenPerTurn).toBe(baseDerived.spRegenPerTurn + 5);
     expect(modDerived.critChance).toBe(baseDerived.critChance + 5);
-    expect(modDerived.armorPiercePct).toBe(baseDerived.armorPiercePct + 8);
+    expect(modDerived.armorPiercePct).toBe(baseDerived.armorPiercePct + 10);
 
     gear.level = 10;
     const partialBonuses = sumGearEquipmentStats(gear, mods, campaign.adminConfig);
     const partialTraits = sumGearSpecialTraits(gear, mods, campaign.adminConfig);
     expect(gear.extenders[1]).toBe('m2');
-    expect(partialBonuses.attack).toBe(baseBonuses.attack + 5);
+    expect(partialBonuses.attack).toBe(baseBonuses.attack + 3);
     expect(partialTraits.accuracyPct).toBe(0);
     expect(partialTraits.spRegenPerTurn).toBe(0);
 

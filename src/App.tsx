@@ -7,6 +7,7 @@ import {
   UnlockCloudPinDialog,
 } from './components/CloudSaveDialogs';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { EventToastWatcher } from './components/EventToastWatcher';
 import { HangarScreen } from './components/HangarScreen';
 import { TitleScreen } from './components/TitleScreen';
 import { TopHud } from './components/TopHud';
@@ -153,6 +154,7 @@ function AppShell() {
           </button>
         </div>
       )}
+      <EventToastWatcher />
     </div>
   );
 }

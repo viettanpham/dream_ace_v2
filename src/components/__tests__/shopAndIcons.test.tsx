@@ -3,9 +3,10 @@ import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BALANCE_CONFIG } from '../../data/balance';
-import { EQUIPMENT_SLOTS } from '../../data/items';
+import { ITEM_SLOTS } from '../../data/items';
 import { SHOP_STOCK_CONFIG } from '../../data/shopConfig';
 import { OPENING_CARDS_LIST } from '../../data/skills';
+import { DEFAULT_CARD_SHOP_CONFIG } from '../../engine/cardShop';
 import { generateItemInstance } from '../../engine/equipment';
 import { useGameStore } from '../../store/useGameStore';
 import type { ShopItemListing, WpMarketOffer } from '../../types/game';
@@ -280,6 +281,13 @@ describe('ShopScreen & SkillView — Shop Stock, WP Market, and Wrapped Tab Icon
       ...s,
       shopSubTab: 'warpoints',
       wpMarketOffers: rotatingOffers,
+      adminConfig: {
+        ...s.adminConfig,
+        cardShop: {
+          ...DEFAULT_CARD_SHOP_CONFIG,
+          enabled: false,
+        },
+      },
       pilot: {
         ...s.pilot,
         warPoints: 300,
@@ -354,9 +362,10 @@ describe('ShopScreen & SkillView — Shop Stock, WP Market, and Wrapped Tab Icon
     ) as HTMLElement;
     expect(slotTabsRow.className).toContain('flex-wrap');
     expect(slotTabsRow.className).not.toContain('overflow-x-auto');
+    // (TEST-FIX / EXT2a1): Shop slot tabs include all + ITEM_SLOTS (6 equip + relic + module)
     expect(
       slotTabsRow.querySelectorAll('button svg').length
-    ).toBe(1 + EQUIPMENT_SLOTS.length);
+    ).toBe(1 + ITEM_SLOTS.length);
 
     // Shop class filter tabs: wrapped, each button has an SVG icon
     const shopClassTabsRow = container!.querySelector(

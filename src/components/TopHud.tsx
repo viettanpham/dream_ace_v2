@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Award,
+  CalendarClock,
   Home,
   LayoutGrid,
   LogOut,
@@ -10,9 +11,12 @@ import {
   Rocket,
   Settings,
   Sliders,
+  Sparkles,
   Volume2,
   VolumeX,
 } from 'lucide-react';
+import { DEFAULT_EVENT_TIMEZONE } from '../data/events';
+import { getActiveEvents } from '../engine/events';
 import { isAnyCheatActive } from '../engine/inventory';
 import { getExpForNextLevel } from '../engine/stats';
 import { getClassName, useI18n } from '../i18n';
@@ -21,6 +25,14 @@ import {
   formatShortUnitName,
   useBattleLayoutMode,
 } from '../utils/battleDisplay';
+import {
+  formatDurationHuman,
+  formatEventModifiersWords,
+  formatEventRemainingText,
+  getEventCatalogIcon,
+  getEventLocalizedName,
+  getMsUntilUpcomingStart,
+} from '../utils/eventUi';
 import { BottomSheet } from './BottomSheet';
 import { CloudSaveSection } from './CloudSaveSection';
 import { EffectsSettingsPanel } from './EffectsSettingsPanel';
@@ -50,8 +62,83 @@ export function TopHud() {
   const isBattleActive = screen === 'BATTLE' && Boolean(battle && !battle.summary);
 
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [eventPanelOpen, setEventPanelOpen] = useState(false);
+  const [eventNowMs, setEventNowMs] = useState(() => Date.now());
+  const eventPopoverRef = useRef<HTMLDivElement | null>(null);
+  const prevBattleActiveRef = useRef(isBattleActive);
   const [leaveConfirmDest, setLeaveConfirmDest] =
     useState<LeaveDestination | null>(null);
+
+  // Refresh event countdowns at most once per 30s (cleaned up on unmount) and on battle end
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setEventNowMs(Date.now());
+    }, 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    if (prevBattleActiveRef.current && !isBattleActive) {
+      setEventNowMs(Date.now());
+    }
+    prevBattleActiveRef.current = isBattleActive;
+  }, [isBattleActive]);
+
+  const eventTimezone = adminConfig.eventTimezone ?? DEFAULT_EVENT_TIMEZONE;
+  const activeEvents = useMemo(
+    () => getActiveEvents({ pilot, adminConfig, nowMs: eventNowMs }, eventNowMs),
+    [pilot, adminConfig, eventNowMs]
+  );
+
+  const upcomingEvents = useMemo(() => {
+    const activeIds = new Set(activeEvents.map((e) => e.id));
+    const list: Array<{
+      event: (typeof activeEvents)[number];
+      msUntil: number;
+    }> = [];
+    for (const ev of adminConfig.events ?? []) {
+      if (activeIds.has(ev.id)) continue;
+      const msUntil = getMsUntilUpcomingStart(
+        ev,
+        { pilot, adminConfig, nowMs: eventNowMs },
+        eventNowMs
+      );
+      if (msUntil !== null) {
+        list.push({ event: ev, msUntil });
+      }
+    }
+    return list.sort((a, b) => a.msUntil - b.msUntil);
+  }, [activeEvents, adminConfig, pilot, eventNowMs]);
+
+  useEffect(() => {
+    if (activeEvents.length === 0 && eventPanelOpen) {
+      setEventPanelOpen(false);
+    }
+  }, [activeEvents.length, eventPanelOpen]);
+
+  // Dismiss desktop event popover on outside click or Escape
+  useEffect(() => {
+    if (!eventPanelOpen || layoutMode === 'phone-portrait') return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (
+        eventPopoverRef.current &&
+        !eventPopoverRef.current.contains(e.target as Node)
+      ) {
+        setEventPanelOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setEventPanelOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [eventPanelOpen, layoutMode]);
 
   // Dismiss leave-battle dialog on Escape
   useEffect(() => {
@@ -136,17 +223,35 @@ export function TopHud() {
             </span>
           </div>
 
-          {/* Right: Menu Button */}
-          <button
-            type="button"
-            data-testid="tophud-menu-btn"
-            onClick={() => setSettingsOpen(true)}
-            aria-label={t('battle.menuTitle')}
-            title={t('battle.menuTitle')}
-            className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg border border-slate-800 bg-slate-900/90 hover:bg-slate-800 text-slate-200 shrink-0 cursor-pointer"
-          >
-            <Menu className="w-5 h-5" />
-          </button>
+          {/* Right: Active Events Chip (if any) + Menu Button */}
+          <div className="flex items-center gap-1.5 shrink-0">
+            {activeEvents.length > 0 && (
+              <button
+                type="button"
+                data-testid="tophud-event-chip"
+                onClick={() => {
+                  setEventNowMs(Date.now());
+                  setEventPanelOpen((v) => !v);
+                }}
+                aria-expanded={eventPanelOpen}
+                aria-label={t('eventUi.chipText', { count: activeEvents.length })}
+                className="h-8 px-2 inline-flex items-center gap-1 rounded-lg border border-amber-500/50 bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 text-[12px] font-mono-nums font-bold shrink-0 cursor-pointer"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                <span>{activeEvents.length}</span>
+              </button>
+            )}
+            <button
+              type="button"
+              data-testid="tophud-menu-btn"
+              onClick={() => setSettingsOpen(true)}
+              aria-label={t('battle.menuTitle')}
+              title={t('battle.menuTitle')}
+              className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg border border-slate-800 bg-slate-900/90 hover:bg-slate-800 text-slate-200 shrink-0 cursor-pointer"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+          </div>
         </header>
       ) : (
         /* STANDARD TOP BAR (Hangar / Shop / Tablet & PC Battle) */
@@ -231,8 +336,127 @@ export function TopHud() {
             </div>
           </div>
 
-          {/* Right: Return (when in Battle), Admin, VI | EN Toggle, Audio & Settings Menu */}
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          {/* Right: Active Event Chip, Return (when in Battle), Admin, Audio & Settings Menu */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 relative">
+            {activeEvents.length > 0 && (
+              <div ref={eventPopoverRef} className="relative">
+                <button
+                  type="button"
+                  data-testid="tophud-event-chip"
+                  onClick={() => {
+                    setEventNowMs(Date.now());
+                    setEventPanelOpen((v) => !v);
+                  }}
+                  aria-expanded={eventPanelOpen}
+                  aria-label={t('eventUi.chipText', {
+                    count: activeEvents.length,
+                  })}
+                  className="h-8 md:h-9 px-2 sm:px-2.5 rounded-lg md:rounded border border-amber-500/50 bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 text-[12px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                  <span className="sm:hidden font-mono-nums font-bold">
+                    {activeEvents.length}
+                  </span>
+                  <span className="hidden sm:inline font-mono-nums">
+                    {t('eventUi.chipText', { count: activeEvents.length })}
+                  </span>
+                </button>
+
+                {eventPanelOpen && layoutMode !== 'phone-portrait' && (
+                  <div
+                    role="dialog"
+                    aria-label={t('eventUi.panelTitle')}
+                    data-testid="event-hud-popover"
+                    className="absolute right-0 top-full mt-2 w-80 max-w-[90vw] rounded-xl border border-slate-700 bg-[#0D1420]/98 p-3 shadow-2xl z-50 space-y-3"
+                  >
+                    <div className="text-xs font-bold uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
+                      <Sparkles className="w-3.5 h-3.5" />
+                      <span>{t('eventUi.panelTitle')}</span>
+                    </div>
+                    <div className="space-y-2 max-h-60 overflow-y-auto">
+                      {activeEvents.map((ev) => {
+                        const icon = getEventCatalogIcon(ev.iconId);
+                        return (
+                          <div
+                            key={ev.id}
+                            data-testid={`event-hud-active-${ev.id}`}
+                            className="p-2 rounded-lg border border-slate-800 bg-slate-900/70 space-y-0.5"
+                          >
+                            <div className="flex items-center gap-1.5">
+                              <span
+                                className="material-symbols-outlined text-[16px] leading-none shrink-0"
+                                style={{ color: icon.color }}
+                                aria-hidden="true"
+                              >
+                                {icon.symbol}
+                              </span>
+                              <span className="text-xs font-bold text-slate-100 truncate">
+                                {getEventLocalizedName(ev, lang)}
+                              </span>
+                            </div>
+                            <div className="text-[11px] text-amber-200/90">
+                              {formatEventModifiersWords(ev.modifiers, lang)}
+                            </div>
+                            <div className="text-[10px] text-slate-400">
+                              {formatEventRemainingText(
+                                ev,
+                                pilot.eventState,
+                                lang,
+                                eventNowMs,
+                                eventTimezone
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {upcomingEvents.length > 0 && (
+                      <div className="pt-2 border-t border-slate-800 space-y-1.5">
+                        <div className="text-[11px] font-bold uppercase tracking-wider text-sky-300 flex items-center gap-1.5">
+                          <CalendarClock className="w-3.5 h-3.5" />
+                          <span>{t('eventUi.upcomingTitle')}</span>
+                        </div>
+                        {upcomingEvents.map(({ event: ev, msUntil }) => {
+                          const icon = getEventCatalogIcon(ev.iconId);
+                          return (
+                            <div
+                              key={ev.id}
+                              data-testid={`event-hud-upcoming-${ev.id}`}
+                              className="p-2 rounded-lg border border-slate-800/80 bg-slate-950/60 space-y-0.5"
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="inline-flex items-center gap-1.5 min-w-0">
+                                  <span
+                                    className="material-symbols-outlined text-[15px] leading-none shrink-0"
+                                    style={{ color: icon.color }}
+                                    aria-hidden="true"
+                                  >
+                                    {icon.symbol}
+                                  </span>
+                                  <span className="text-xs font-semibold text-slate-200 truncate">
+                                    {getEventLocalizedName(ev, lang)}
+                                  </span>
+                                </span>
+                                <span className="text-[10px] text-sky-300 shrink-0">
+                                  {t('eventUi.startsIn', {
+                                    time: formatDurationHuman(msUntil, lang),
+                                  })}
+                                </span>
+                              </div>
+                              <div className="text-[10px] text-slate-400">
+                                {formatEventModifiersWords(ev.modifiers, lang)}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
             {screen === 'BATTLE' && (
               <button
                 type="button"
@@ -495,6 +719,96 @@ export function TopHud() {
           </div>
         </div>
       </BottomSheet>
+
+      {/* Phone Active & Upcoming Events Bottom Sheet */}
+      {layoutMode === 'phone-portrait' && (
+        <BottomSheet
+          open={eventPanelOpen}
+          onClose={() => setEventPanelOpen(false)}
+          size="default"
+          title={t('eventUi.panelTitle')}
+        >
+          <div className="space-y-3" data-testid="event-hud-popover">
+            {activeEvents.map((ev) => {
+              const icon = getEventCatalogIcon(ev.iconId);
+              return (
+                <div
+                  key={ev.id}
+                  data-testid={`event-hud-active-${ev.id}`}
+                  className="p-2.5 rounded-lg border border-slate-800 bg-slate-900/70 space-y-1"
+                >
+                  <div className="flex items-center gap-2">
+                    <span
+                      className="material-symbols-outlined text-[18px] leading-none shrink-0"
+                      style={{ color: icon.color }}
+                      aria-hidden="true"
+                    >
+                      {icon.symbol}
+                    </span>
+                    <span className="text-sm font-bold text-slate-100">
+                      {getEventLocalizedName(ev, lang)}
+                    </span>
+                  </div>
+                  <div className="text-xs text-amber-200/90">
+                    {formatEventModifiersWords(ev.modifiers, lang)}
+                  </div>
+                  <div className="text-[11px] text-slate-400">
+                    {formatEventRemainingText(
+                      ev,
+                      pilot.eventState,
+                      lang,
+                      eventNowMs,
+                      eventTimezone
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+
+            {upcomingEvents.length > 0 && (
+              <div className="pt-2 border-t border-slate-800 space-y-2">
+                <div className="text-xs font-bold uppercase tracking-wider text-sky-300 flex items-center gap-1.5">
+                  <CalendarClock className="w-3.5 h-3.5" />
+                  <span>{t('eventUi.upcomingTitle')}</span>
+                </div>
+                {upcomingEvents.map(({ event: ev, msUntil }) => {
+                  const icon = getEventCatalogIcon(ev.iconId);
+                  return (
+                    <div
+                      key={ev.id}
+                      data-testid={`event-hud-upcoming-${ev.id}`}
+                      className="p-2.5 rounded-lg border border-slate-800/80 bg-slate-950/60 space-y-1"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 min-w-0">
+                          <span
+                            className="material-symbols-outlined text-[16px] leading-none shrink-0"
+                            style={{ color: icon.color }}
+                            aria-hidden="true"
+                          >
+                            {icon.symbol}
+                          </span>
+                          <span className="text-xs font-semibold text-slate-200 truncate">
+                            {getEventLocalizedName(ev, lang)}
+                          </span>
+                        </span>
+                        <span className="text-[11px] text-sky-300 shrink-0">
+                          {t('eventUi.startsIn', {
+                            time: formatDurationHuman(msUntil, lang),
+                          })}
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-slate-400">
+                        {formatEventModifiersWords(ev.modifiers, lang)}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </BottomSheet>
+      )}
     </>
   );
 }

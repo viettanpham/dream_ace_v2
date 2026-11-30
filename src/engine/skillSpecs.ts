@@ -10,8 +10,14 @@ import type {
   SkillDefinition,
   SkillEffectSpec,
   SkillEffectSpecKind,
+  StatusEffectType,
 } from '../types/game';
-import { applyStatus } from './statusEngine';
+import {
+  applyStatusWithMeta,
+  getCasterHealPowerMult,
+  getCasterShieldPowerMult,
+  getTargetHealReceivedMult,
+} from './statusEngine';
 import { applySupplyEffects } from './supplyEffects';
 
 export const SKILL_EFFECT_SPEC_KINDS: readonly SkillEffectSpecKind[] = [
@@ -112,6 +118,89 @@ export function validateSpecSkillRow(row: Record<string, unknown>): string[] {
     }
   });
   return errs;
+}
+
+export function isDamageSpecSkill(skill: SkillDefinition): boolean {
+  return (
+    skill.effectKind === 'spec' &&
+    Boolean(skill.effects?.some((e) => e.kind === 'damage'))
+  );
+}
+
+export function isTeamBuffSpecSkill(skill: SkillDefinition): boolean {
+  if (skill.effectKind !== 'spec' || skill.targetType !== 'all_allies') {
+    return false;
+  }
+  const effects = skill.effects ?? [];
+  if (
+    effects.some(
+      (e) => e.kind === 'heal_hp_pct' || e.kind === 'restore_shield_pct'
+    )
+  ) {
+    return false;
+  }
+  return effects.some(
+    (e) =>
+      e.kind === 'apply_status' &&
+      Boolean(e.statusId) &&
+      getStatusEntry(e.statusId!)?.polarity === 'buff'
+  );
+}
+
+export function isControlOrDebuffSpecSkill(skill: SkillDefinition): boolean {
+  if (
+    skill.effectKind !== 'spec' ||
+    (skill.targetType !== 'single_enemy' &&
+      skill.targetType !== 'multi_enemy' &&
+      skill.targetType !== 'all_enemies')
+  ) {
+    return false;
+  }
+  return Boolean(
+    skill.effects?.some((e) => {
+      if (e.kind !== 'apply_status' || !e.statusId) return false;
+      const entry = getStatusEntry(e.statusId);
+      return Boolean(
+        entry && (entry.polarity === 'debuff' || Boolean(entry.controlType))
+      );
+    })
+  );
+}
+
+export function hasSpecTeamBuffActive(
+  skill: SkillDefinition,
+  unit: Pick<CombatUnit, 'statuses'>
+): boolean {
+  if (!isTeamBuffSpecSkill(skill)) return false;
+  const buffIds = (skill.effects ?? [])
+    .filter((e) => e.kind === 'apply_status' && e.statusId)
+    .map((e) => e.statusId!)
+    .filter((id) => getStatusEntry(id)?.polarity === 'buff');
+  if (buffIds.length === 0) return false;
+  return buffIds.every((id) => {
+    const entry = getStatusEntry(id);
+    const engineTypes = entry?.engineTypes;
+    return unit.statuses.some(
+      (st) =>
+        st.turnsRemaining > 0 &&
+        (st.registryId === id ||
+          (Array.isArray(engineTypes) && engineTypes.includes(st.type)))
+    );
+  });
+}
+
+export function getSpecPrimaryBuffEngineType(
+  skill: SkillDefinition
+): StatusEffectType | null {
+  if (skill.effectKind !== 'spec') return null;
+  for (const eff of skill.effects ?? []) {
+    if (eff.kind !== 'apply_status' || !eff.statusId) continue;
+    const entry = getStatusEntry(eff.statusId);
+    if (entry?.polarity === 'buff' && entry.engineTypes?.length) {
+      return entry.engineTypes[0];
+    }
+  }
+  return null;
 }
 
 export interface ScaledSkillSpecsLike {
@@ -258,6 +347,7 @@ export function resolveSkillSpecs(
 
   let totalHpHealed = 0;
   let totalShieldRestored = 0;
+  let totalOverflowShield = 0;
   let totalSpRestored = 0;
   let hadDamage = false;
   let hadHeal = false;
@@ -372,18 +462,49 @@ export function resolveSkillSpecs(
       if (eff.kind === 'heal_hp_pct') {
         hadHeal = true;
         recordSlot(currentTarget);
-        const healPowerMult = 1 + (currentActor.derived.healPowerPct ?? 0) / 100;
+        const healPowerMult = getCasterHealPowerMult(currentActor);
         const cappedPct = Math.min(restoreCap, Math.max(0, eff.pct ?? 0));
+        const healRecvMult = getTargetHealReceivedMult(currentTarget);
+        const rawHealVal = cappedPct * healPowerMult * 100;
+        const rawHeal = Math.round(
+          ((Math.max(0, currentTarget.derived.maxHp) * rawHealVal) / 100) *
+            healRecvMult
+        );
+        const missingHp = Math.max(0, currentTarget.derived.maxHp - currentTarget.hp);
+        const overheal = Math.max(0, rawHeal - missingHp);
+        const overhealPct = currentActor.derived?.overhealToShieldPct ?? 0;
+        const shieldBlocked =
+          (currentTarget.id === currentActor.id &&
+            Boolean(ctx?.shieldBreakAtTurnStart)) ||
+          currentTarget.statuses.some(
+            (s) => s.type === 'shield_break' && s.turnsRemaining > 0
+          );
         const applied = applySupplyEffects(currentTarget, [
-          { kind: 'heal_hp_pct', value: cappedPct * healPowerMult * 100 },
+          { kind: 'heal_hp_pct', value: rawHealVal },
         ]);
         const healAmt = applied.gains.hp;
         totalHpHealed += healAmt;
-        lastHealTarget = applied.unit;
-        workingUnits[tIdx] = {
+        const shieldRoom = Math.max(
+          0,
+          applied.unit.derived.maxShield - applied.unit.shield
+        );
+        const perHealCap = Math.round(applied.unit.derived.maxShield * 0.2);
+        const overflowShield =
+          !shieldBlocked && overheal > 0 && overhealPct > 0
+            ? Math.min(
+                shieldRoom,
+                perHealCap,
+                Math.round((overheal * overhealPct) / 100)
+              )
+            : 0;
+        totalOverflowShield += overflowShield;
+        const finalTarget: CombatUnit = {
           ...applied.unit,
+          shield: applied.unit.shield + overflowShield,
           animState: currentTarget.id === currentActor.id ? 'casting' : 'shielded',
         };
+        lastHealTarget = finalTarget;
+        workingUnits[tIdx] = finalTarget;
         if (healAmt > 0) {
           events.push({
             id: nextId('ev'),
@@ -396,12 +517,32 @@ export function resolveSkillSpecs(
             skillId: skill.id,
           });
         }
+        if (overflowShield > 0) {
+          events.push({
+            id: nextId('ev'),
+            round,
+            turn: 0,
+            actorId: currentActor.id,
+            targetId: currentTarget.id,
+            type: 'shield_grant',
+            amount: overflowShield,
+            skillId: skill.id,
+          });
+        }
         popups.push({
           id: nextId('pop'),
           unitId: currentTarget.id,
           text: `+${healAmt} HP`,
           tone: 'heal',
         });
+        if (overflowShield > 0) {
+          popups.push({
+            id: nextId('pop'),
+            unitId: currentTarget.id,
+            text: `+${overflowShield} SHD`,
+            tone: 'shield',
+          });
+        }
         continue;
       }
 
@@ -450,8 +591,7 @@ export function resolveSkillSpecs(
           shieldBlockLogged = true;
           lastShieldTarget = workingUnits[tIdx];
         } else {
-          const shieldPowerMult =
-            1 + (currentActor.derived.shieldPowerPct ?? 0) / 100;
+          const shieldPowerMult = getCasterShieldPowerMult(currentActor);
           const cappedPct = Math.min(restoreCap, Math.max(0, eff.pct ?? 0));
           const applied = applySupplyEffects(baseTarget, [
             {
@@ -517,16 +657,39 @@ export function resolveSkillSpecs(
         if (!entry) continue;
         recordSlot(currentTarget);
         const turns = eff.duration ?? entry.durationTurns;
-        const mag = eff.value ?? entry.defaultValue;
-        const nextStatuses = applyStatus(currentTarget.statuses, entry, {
+        const baseMag = eff.value ?? entry.defaultValue;
+        const mag =
+          entry.tickTiming && entry.polarity === 'buff' && entry.stat === 'hp'
+            ? Number((baseMag * getCasterHealPowerMult(currentActor)).toFixed(4))
+            : baseMag;
+        const applyRes = applyStatusWithMeta(currentTarget.statuses, entry, {
           turns,
           value: mag,
+          sourceId: currentActor.id,
           sourceSkillId: skill.id,
+          logContext: {
+            round,
+            targetName: currentTarget.name,
+            targetSide: currentTarget.side,
+            nextId,
+          },
         });
         workingUnits[tIdx] = {
           ...currentTarget,
-          statuses: nextStatuses,
+          statuses: applyRes.statuses,
         };
+        if (applyRes.resisted) {
+          popups.push({
+            id: nextId('pop'),
+            unitId: currentTarget.id,
+            text: `RESIST ${entry.nameEn}`,
+            tone: 'status',
+          });
+          if (applyRes.logEntry) {
+            logs.push(applyRes.logEntry);
+          }
+          continue;
+        }
         popups.push({
           id: nextId('pop'),
           unitId: currentTarget.id,
@@ -542,9 +705,12 @@ export function resolveSkillSpecs(
           templateKey: 'log.statusApplied',
           params: {
             target: currentTarget.name,
-            status: entry.id,
+            status: entry.engineTypes?.[0] ?? 'registry_effect',
+            registryId: entry.id,
             statusId: entry.id,
+            value: mag,
             turns,
+            fromSpec: 1,
           },
         });
       }
@@ -565,6 +731,9 @@ export function resolveSkillSpecs(
         skillId: skill.id,
         spCost,
         total: totalHpHealed + totalShieldRestored,
+        ...(totalOverflowShield > 0
+          ? { overflowShield: totalOverflowShield }
+          : {}),
       },
     });
   } else {
@@ -581,6 +750,9 @@ export function resolveSkillSpecs(
           target: lastHealTarget.name,
           skillId: skill.id,
           amount: totalHpHealed,
+          ...(totalOverflowShield > 0
+            ? { overflowShield: totalOverflowShield }
+            : {}),
         },
       });
     }

@@ -139,13 +139,13 @@ describe('TASK SHOP-V2b — Supply Shop UI: CREDIT + WP, Refresh, [MAX], Sell', 
     });
 
     expect(
-      container!.querySelector('[data-testid="supply-confirm-total"]')
+      document.body.querySelector('[data-testid="supply-confirm-total"]')
         ?.textContent
     ).toBe(`${(wpPrice * 5).toLocaleString()} WP`);
 
     act(() => {
       (
-        container!.querySelector(
+        document.body.querySelector(
           '[data-testid="supply-confirm-ok"]'
         ) as HTMLButtonElement
       ).click();

@@ -357,10 +357,10 @@ describe('SV1a UI — SaveTransferSection (Export/Import Save with Optional PIN,
     });
 
     expect(
-      container.querySelector('[data-testid="save-transfer-section"]')
+      document.body.querySelector('[data-testid="save-transfer-section"]')
     ).not.toBeNull();
     expect(
-      container.querySelector('[data-testid="save-export-btn"]')?.textContent
+      document.body.querySelector('[data-testid="save-export-btn"]')?.textContent
     ).toContain('Xuất save');
 
     // 2) TitleScreen save sheet
@@ -379,7 +379,7 @@ describe('SV1a UI — SaveTransferSection (Export/Import Save with Optional PIN,
     });
 
     expect(
-      container.querySelector('[data-testid="save-transfer-section"]')
+      document.body.querySelector('[data-testid="save-transfer-section"]')
     ).not.toBeNull();
   });
 });
