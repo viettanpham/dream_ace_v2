@@ -10,6 +10,7 @@ import type {
   MechClassId,
   StatusEffectType,
 } from '../types/game';
+import type { BattleSizeClass } from './radarSizeLayout';
 
 export type BattleEffectsMode = 'full' | 'compact' | 'off';
 
@@ -42,6 +43,7 @@ export interface FxSettings {
   reducedMotionMode: ReducedMotionSetting;
   showStatusLabels: boolean;
   effectsDebug: boolean;
+  minimalFxOnLarge: boolean;
 }
 
 export const DEFAULT_FX_SETTINGS: FxSettings = {
@@ -49,6 +51,7 @@ export const DEFAULT_FX_SETTINGS: FxSettings = {
   reducedMotionMode: 'off',
   showStatusLabels: true,
   effectsDebug: false,
+  minimalFxOnLarge: true,
 };
 
 export interface EffectiveVfxConfig {
@@ -78,6 +81,7 @@ export interface QueuedUnitVfx {
 
 export const RADAR_FLOATING_LABEL_DURATION_MS = 600;
 export const RADAR_FLOATING_LABEL_MAX_QUEUED = 3;
+export const LARGE_RADAR_MAX_FLOATING_LABELS = 4;
 
 export interface UnitEffectQueueState<T extends { id: string }> {
   activeByUnit: Record<string, T[]>;
@@ -87,6 +91,7 @@ export interface UnitEffectQueueState<T extends { id: string }> {
 export interface RadarFloatingLabelQueueState {
   activeByUnit: Record<string, FloatingPopup | undefined>;
   pendingByUnit: Record<string, FloatingPopup[]>;
+  activeOrder?: string[];
 }
 
 const fxSettingsListeners = new Set<() => void>();
@@ -142,12 +147,17 @@ export function readFxSettings(): FxSettings {
       typeof parsed.effectsDebug === 'boolean'
         ? parsed.effectsDebug
         : DEFAULT_FX_SETTINGS.effectsDebug;
+    const minimalFxOnLarge =
+      typeof parsed.minimalFxOnLarge === 'boolean'
+        ? parsed.minimalFxOnLarge
+        : DEFAULT_FX_SETTINGS.minimalFxOnLarge;
 
     return {
       effectsMode,
       reducedMotionMode,
       showStatusLabels,
       effectsDebug,
+      minimalFxOnLarge,
     };
   } catch {
     return { ...DEFAULT_FX_SETTINGS };
@@ -426,7 +436,11 @@ export function resolveEffectiveVfxConfig(
   effectsMode: BattleEffectsMode,
   battleSpeed: BattleSpeed,
   reducedMotion: boolean,
-  skipAnimations: boolean
+  skipAnimations: boolean,
+  options?: {
+    sizeClass?: BattleSizeClass;
+    minimalFxOnLarge?: boolean;
+  }
 ): EffectiveVfxConfig {
   // Explicit user "Skip animations" toggle disables animated effects
   if (skipAnimations) {
@@ -458,13 +472,17 @@ export function resolveEffectiveVfxConfig(
     };
   }
 
+  const applyLargeMinimal =
+    options?.sizeClass === 'large' &&
+    (options.minimalFxOnLarge ?? DEFAULT_FX_SETTINGS.minimalFxOnLarge);
+
   // Reduced-motion mode: preserve ALL core combat feedback (numbers, status text,
   // hit flash, projectile instant/fade marker), skip decorative particles & ambient sweeps.
   if (reducedMotion) {
     return {
       mode: effectsMode,
       reducedMotion: true,
-      showProjectiles: true,
+      showProjectiles: applyLargeMinimal ? false : true,
       showMainImpactOrHeal: true,
       showStatusEffects: true,
       showDecorativeParticles: false,
@@ -477,13 +495,13 @@ export function resolveEffectiveVfxConfig(
   const isHighSpeed = battleSpeed >= 5;
   const skipParticles = shouldSkipDecorativeParticles(battleSpeed, effectsMode);
 
-  // Compact mode or x5/x10: keep projectiles, main hit/heal, status FX & numbers;
+  // Compact mode or x5/x10: keep projectiles (unless large+minimal), main hit/heal, status FX & numbers;
   // skip decorative particles & ambient sweep to stay crisp and fast.
   if (effectsMode === 'compact' || isHighSpeed) {
     return {
       mode: effectsMode,
       reducedMotion: false,
-      showProjectiles: true,
+      showProjectiles: applyLargeMinimal ? false : true,
       showMainImpactOrHeal: true,
       showStatusEffects: true,
       showDecorativeParticles: false,
@@ -497,12 +515,12 @@ export function resolveEffectiveVfxConfig(
   return {
     mode: 'full',
     reducedMotion: false,
-    showProjectiles: true,
+    showProjectiles: applyLargeMinimal ? false : true,
     showMainImpactOrHeal: true,
     showStatusEffects: true,
-    showDecorativeParticles: !skipParticles,
+    showDecorativeParticles: applyLargeMinimal ? false : !skipParticles,
     showFloatingNumbers: true,
-    showAmbientSweep: true,
+    showAmbientSweep: applyLargeMinimal ? false : true,
     animationsSkipped: false,
   };
 }
@@ -598,21 +616,38 @@ export function completeUnitEffect<T extends { id: string }>(
 }
 
 /**
+ * Compacts numbers >= 1000 inside radar floating popup text to one-decimal "k"
+ * (e.g. "-1200" -> "-1.2k", "+850" -> "+850").
+ */
+export function formatCompactFloatingNumberText(text: string): string {
+  return text.replace(
+    /([+-]?)(\d{4,})(?!\s*%)/g,
+    (_, sign: string, digits: string) => {
+      const value = Number(digits);
+      if (!Number.isFinite(value) || value < 1000) return `${sign}${digits}`;
+      return `${sign}${(value / 1000).toFixed(1)}k`;
+    }
+  );
+}
+
+/**
  * Creates an empty per-unit radar floating label queue (1 visible per unit, max 3 pending).
  */
 export function createRadarFloatingLabelQueue(): RadarFloatingLabelQueueState {
-  return { activeByUnit: {}, pendingByUnit: {} };
+  return { activeByUnit: {}, pendingByUnit: {}, activeOrder: [] };
 }
 
 /**
  * Enqueues a radar floating text label for an alive unit.
  * - Shows 1 label at a time per unit.
  * - Buffers up to maxQueued pending labels per unit (default 3), dropping older pending items on overflow.
+ * - When maxActiveTotal is provided (large battles = 4), drops the oldest active label globally on overflow.
  */
 export function enqueueRadarFloatingLabel(
   state: RadarFloatingLabelQueueState,
   popup: FloatingPopup,
-  maxQueued: number = RADAR_FLOATING_LABEL_MAX_QUEUED
+  maxQueued: number = RADAR_FLOATING_LABEL_MAX_QUEUED,
+  maxActiveTotal?: number
 ): RadarFloatingLabelQueueState {
   const unitId = popup.unitId;
   const currentActive = state.activeByUnit[unitId];
@@ -626,12 +661,40 @@ export function enqueueRadarFloatingLabel(
   }
 
   if (!currentActive) {
+    const nextActiveByUnit: Record<string, FloatingPopup | undefined> = {
+      ...state.activeByUnit,
+      [unitId]: popup,
+    };
+    let nextPendingByUnit = state.pendingByUnit;
+    const baseOrder = (state.activeOrder ?? Object.keys(state.activeByUnit)).filter(
+      (id) => id !== unitId && Boolean(nextActiveByUnit[id])
+    );
+    const nextOrder = [...baseOrder, unitId];
+
+    if (
+      typeof maxActiveTotal === 'number' &&
+      Number.isFinite(maxActiveTotal) &&
+      maxActiveTotal >= 1
+    ) {
+      const capTotal = Math.floor(maxActiveTotal);
+      while (nextOrder.length > capTotal) {
+        const oldestUnitId = nextOrder.shift();
+        if (oldestUnitId) {
+          delete nextActiveByUnit[oldestUnitId];
+          if (nextPendingByUnit[oldestUnitId]?.length) {
+            if (nextPendingByUnit === state.pendingByUnit) {
+              nextPendingByUnit = { ...state.pendingByUnit };
+            }
+            delete nextPendingByUnit[oldestUnitId];
+          }
+        }
+      }
+    }
+
     return {
-      activeByUnit: {
-        ...state.activeByUnit,
-        [unitId]: popup,
-      },
-      pendingByUnit: state.pendingByUnit,
+      activeByUnit: nextActiveByUnit,
+      pendingByUnit: nextPendingByUnit,
+      activeOrder: nextOrder,
     };
   }
 
@@ -648,6 +711,7 @@ export function enqueueRadarFloatingLabel(
       ...state.pendingByUnit,
       [unitId]: trimmed,
     },
+    activeOrder: state.activeOrder,
   };
 }
 
@@ -668,9 +732,13 @@ export function advanceRadarFloatingLabel(
 
   const nextActive = { ...state.activeByUnit };
   const nextPending = { ...state.pendingByUnit };
+  const baseOrder = (state.activeOrder ?? Object.keys(state.activeByUnit)).filter(
+    (id) => id !== unitId && Boolean(nextActive[id])
+  );
 
   if (promoted) {
     nextActive[unitId] = promoted;
+    baseOrder.push(unitId);
   } else {
     delete nextActive[unitId];
   }
@@ -684,6 +752,7 @@ export function advanceRadarFloatingLabel(
   return {
     activeByUnit: nextActive,
     pendingByUnit: nextPending,
+    activeOrder: baseOrder,
   };
 }
 
@@ -715,7 +784,14 @@ export function pruneDeadRadarFloatingLabels(
   }
 
   if (!changed) return state;
-  return { activeByUnit: nextActive, pendingByUnit: nextPending };
+  const nextOrder = (state.activeOrder ?? Object.keys(state.activeByUnit)).filter(
+    (id) => Boolean(nextActive[id])
+  );
+  return {
+    activeByUnit: nextActive,
+    pendingByUnit: nextPending,
+    activeOrder: nextOrder,
+  };
 }
 
 /**

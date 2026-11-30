@@ -86,6 +86,8 @@ import {
   advanceRadarFloatingLabel,
   createRadarFloatingLabelQueue,
   enqueueRadarFloatingLabel,
+  formatCompactFloatingNumberText,
+  LARGE_RADAR_MAX_FLOATING_LABELS,
   pruneDeadRadarFloatingLabels,
   RADAR_FLOATING_LABEL_DURATION_MS,
   RADAR_FLOATING_LABEL_MAX_QUEUED,
@@ -1667,15 +1669,30 @@ export function BattleRadarView({
   );
   const layoutMode = layoutModeProp ?? detectedMode;
   const isLandscape = layoutMode !== 'phone-portrait';
+  const sizeClass = useMemo(
+    () => getBattleSizeClass(battle.units),
+    [battle.units]
+  );
   const vfxConfig = useMemo(
     () =>
       resolveEffectiveVfxConfig(
         effectiveEffectsMode,
         battleSpeed,
         resolvedReducedMotion,
-        skipAnimations
+        skipAnimations,
+        {
+          sizeClass,
+          minimalFxOnLarge: fxSettings.minimalFxOnLarge,
+        }
       ),
-    [effectiveEffectsMode, battleSpeed, resolvedReducedMotion, skipAnimations]
+    [
+      effectiveEffectsMode,
+      battleSpeed,
+      resolvedReducedMotion,
+      skipAnimations,
+      sizeClass,
+      fxSettings.minimalFxOnLarge,
+    ]
   );
   const animationsSkipped = vfxConfig.animationsSkipped;
 
@@ -1708,11 +1725,6 @@ export function BattleRadarView({
     battle.wingmanChat?.id ?? null
   );
   const [zoomedLane, setZoomedLane] = useState<RadarZoomedLaneKey | null>(null);
-
-  const sizeClass = useMemo(
-    () => getBattleSizeClass(battle.units),
-    [battle.units]
-  );
 
   const effectiveZoomedLane = useMemo(() => {
     if (!zoomedLane || sizeClass !== 'large' || battle.summary) return null;
@@ -1806,6 +1818,8 @@ export function BattleRadarView({
       const aliveIds = new Set(
         battle.units.filter((u) => u.alive).map((u) => u.id)
       );
+      const maxActiveTotal =
+        sizeClass === 'large' ? LARGE_RADAR_MAX_FLOATING_LABELS : undefined;
       let q = createRadarFloatingLabelQueue();
       for (const pop of battle.popups) {
         seenPopupIdsRef.current.add(pop.id);
@@ -1813,7 +1827,12 @@ export function BattleRadarView({
         if (sizeClass === 'medium' && !allowedFloatingUnitIds.has(pop.unitId)) {
           continue;
         }
-        q = enqueueRadarFloatingLabel(q, pop, RADAR_FLOATING_LABEL_MAX_QUEUED);
+        q = enqueueRadarFloatingLabel(
+          q,
+          pop,
+          RADAR_FLOATING_LABEL_MAX_QUEUED,
+          maxActiveTotal
+        );
       }
       return q;
     });
@@ -1897,6 +1916,9 @@ export function BattleRadarView({
       battle.units.filter((u) => u.alive).map((u) => u.id)
     );
 
+    const maxActiveTotal =
+      sizeClass === 'large' ? LARGE_RADAR_MAX_FLOATING_LABELS : undefined;
+
     setFloatingQueue((prev) => {
       let next = pruneDeadRadarFloatingLabels(prev, aliveIds);
       for (const pop of battle.popups) {
@@ -1909,7 +1931,8 @@ export function BattleRadarView({
         next = enqueueRadarFloatingLabel(
           next,
           pop,
-          RADAR_FLOATING_LABEL_MAX_QUEUED
+          RADAR_FLOATING_LABEL_MAX_QUEUED,
+          maxActiveTotal
         );
       }
       return next;
@@ -3624,7 +3647,11 @@ export function BattleRadarView({
                         {getCardPopupSymbol(seg.iconKind, iconMods)}
                       </span>
                     )}
-                    <span>{seg.text}</span>
+                    <span>
+                      {sizeClass === 'large'
+                        ? formatCompactFloatingNumberText(seg.text)
+                        : seg.text}
+                    </span>
                     {seg.trailingIconKind && (
                       <span
                         data-testid="card-popup-icon"

@@ -1932,6 +1932,7 @@ export const EN_TRANSLATIONS = {
   'stats.openCombatLog': 'Open Combat Log',
   'stats.colKillsSimple': 'Kills',
   'battle.showStatusLabels': 'Show status labels',
+  'fx.minimalOnLarge': 'Minimal FX on large battles',
 
   // FX-fix2: Reduced motion override, v2 storage & preview
   'fx.sectionTitle': 'Effects',

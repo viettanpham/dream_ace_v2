@@ -237,6 +237,28 @@ export function EffectsSettingsPanel({ compact = false }: EffectsSettingsPanelPr
 
         <button
           type="button"
+          data-testid="battle-toggle-minimal-fx-large"
+          onClick={() =>
+            updateFxSettings({ minimalFxOnLarge: !fxSettings.minimalFxOnLarge })
+          }
+          aria-pressed={fxSettings.minimalFxOnLarge}
+          className={`w-full min-h-[42px] px-3.5 rounded-lg border text-[13px] font-semibold flex items-center justify-between cursor-pointer ${
+            fxSettings.minimalFxOnLarge
+              ? 'border-sky-400 bg-sky-500/20 text-sky-200'
+              : 'border-slate-700 bg-slate-900 text-slate-300'
+          }`}
+        >
+          <span className="inline-flex items-center gap-2.5">
+            <Sparkles className="w-4 h-4 text-sky-400" />
+            <span>{t('fx.minimalOnLarge')}</span>
+          </span>
+          <span className="font-mono-nums text-[12px]">
+            {fxSettings.minimalFxOnLarge ? 'ON' : 'OFF'}
+          </span>
+        </button>
+
+        <button
+          type="button"
           data-testid="battle-toggle-action-stage"
           onClick={() => setActionStageEnabled(!actionStageEnabled)}
           aria-pressed={actionStageEnabled}

@@ -1934,6 +1934,7 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'stats.openCombatLog': 'Mở Nhật ký chiến đấu',
   'stats.colKillsSimple': 'Hạ',
   'battle.showStatusLabels': 'Hiện tên hiệu ứng',
+  'fx.minimalOnLarge': 'Hiệu ứng tối giản khi trận lớn',
 
   // FX-fix2: Tuỳ chỉnh giảm chuyển động, lưu v2 & xem thử hiệu ứng
   'fx.sectionTitle': 'Hiệu ứng',
