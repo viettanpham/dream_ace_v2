@@ -1202,6 +1202,7 @@ export interface FormationRowModifier {
 
 export interface FormationConfig {
   rowCapacities: Record<CombatRow, number>;
+  rowMinimums?: Record<CombatRow, number>;
   maxUnitsPerSide: number;
   rowModifiers: Record<CombatRow, FormationRowModifier>;
 }

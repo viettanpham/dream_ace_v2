@@ -1721,6 +1721,27 @@ export const EN_TRANSLATIONS = {
   'admin.formationMiddleCap': 'Middle Row Capacity',
   'admin.formationBackCap': 'Back Row Capacity',
   'admin.formationMaxPerSide': 'Max Units Per Side',
+  'admin.formationRowFront': 'Front Row',
+  'admin.formationRowMiddle': 'Middle Row',
+  'admin.formationRowBack': 'Back Row',
+  'admin.formationRowMin': 'Minimum',
+  'admin.formationRowMax': 'Maximum',
+  'admin.formationRowMaxExample':
+    '{row}: min {min}, max {max} — holds at most {max} ships in battle.',
+  'admin.formationRowMaxZeroExample':
+    '{row}: max 0 — no ships can be placed in this row.',
+  'admin.formationRowMinExample':
+    '{row}: min {min}, max {max} — a 12-ship squad will place at least {expected} ship(s) here.',
+  'admin.formationRowMinZeroExample':
+    '{row}: min 0, max {max} — no minimum target; placed freely by class preference.',
+  'admin.formationMaxPerSideExample':
+    'Total allowed {total} ships per side — a 12-ship squad deploys up to {used} (battle ceiling {ceiling}).',
+  'admin.formationBlockSummary':
+    '3 rows hold up to {sumMax} ships; total allowed {total}',
+  'admin.formationWarnSumMax':
+    'Warning: total {total} is unreachable (rows only hold {sumMax}).',
+  'admin.formationWarnSumMin':
+    'Warning: sum of minimums exceeds total allowed ({sumMin} > {total}).',
   'admin.formationModifiersTitle': 'Row Modifiers (%)',
   'admin.formationDefMod': 'DEF %',
   'admin.formationDmgMod': 'All DMG %',
@@ -3394,7 +3415,7 @@ export const EN_TRANSLATIONS = {
 
   'admin.formationSection.capacities.title': 'Formation Row Capacities',
   'admin.formationSection.capacities.desc':
-    'Limit max units in Front, Middle, Back rows and total units allowed per side',
+    'Configure minimum (auto-place target) and maximum units in Front, Middle, Back rows and total units per side',
   'admin.formationSection.modifiers.title': 'Per-Row Stat Modifiers',
   'admin.formationSection.modifiers.desc':
     'Apply bonus or penalty percentages to Defense, Damage, and Ranged Damage per row',

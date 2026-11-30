@@ -484,13 +484,13 @@ describe('3-Row Formation System', () => {
       };
 
       const migrated = migrateSaveData(legacySave, CURRENT_SAVE_VERSION - 1);
-      // Old 4/4 defaults cleanly migrate to 3-row 5/5/5 defaults
+      // Old 4/4 defaults cleanly migrate to 3-row 50/50/50 defaults
       expect(migrated.adminConfig.formation.rowCapacities).toEqual({
-        front: 5,
-        middle: 5,
-        back: 5,
+        front: 50,
+        middle: 50,
+        back: 50,
       });
-      expect(migrated.adminConfig.formation.maxUnitsPerSide).toBe(8);
+      expect(migrated.adminConfig.formation.maxUnitsPerSide).toBe(50);
       // Dead legacy key must not exist
       expect('formationBackCapacity' in migrated.adminConfig).toBe(false);
       // Pilot squadFormation migrated safely with middle empty from legacy 2-row save

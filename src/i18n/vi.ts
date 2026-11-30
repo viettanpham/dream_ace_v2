@@ -1723,6 +1723,27 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.formationMiddleCap': 'Sức chứa Hàng Giữa',
   'admin.formationBackCap': 'Sức chứa Hàng Sau',
   'admin.formationMaxPerSide': 'Tối đa đơn vị mỗi phe',
+  'admin.formationRowFront': 'Hàng Tiền',
+  'admin.formationRowMiddle': 'Hàng Trung',
+  'admin.formationRowBack': 'Hàng Hậu',
+  'admin.formationRowMin': 'Tối thiểu',
+  'admin.formationRowMax': 'Tối đa',
+  'admin.formationRowMaxExample':
+    '{row}: tối thiểu {min}, tối đa {max} — hàng này nhận tối đa {max} tàu trong trận.',
+  'admin.formationRowMaxZeroExample':
+    '{row}: tối đa 0 — không cho tàu xếp vào hàng này.',
+  'admin.formationRowMinExample':
+    '{row}: tối thiểu {min}, tối đa {max} — đội 12 tàu sẽ có ít nhất {expected} tàu ở hàng này.',
+  'admin.formationRowMinZeroExample':
+    '{row}: tối thiểu 0, tối đa {max} — không ép tối thiểu; xếp tự do theo ưu tiên hệ.',
+  'admin.formationMaxPerSideExample':
+    'Tổng cho phép {total} tàu mỗi phe — đội 12 tàu dùng tối đa {used} tàu (trần trận {ceiling}).',
+  'admin.formationBlockSummary':
+    '3 hàng chứa tối đa {sumMax} tàu; tổng cho phép {total}',
+  'admin.formationWarnSumMax':
+    'Cảnh báo: tổng {total} không đạt được (3 hàng chỉ chứa được {sumMax}).',
+  'admin.formationWarnSumMin':
+    'Cảnh báo: tổng tối thiểu vượt tổng cho phép ({sumMin} > {total}).',
   'admin.formationModifiersTitle': 'Hệ số chỉ số từng hàng (%)',
   'admin.formationDefMod': 'DEF %',
   'admin.formationDmgMod': 'Mọi ST %',
@@ -3396,7 +3417,7 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
 
   'admin.formationSection.capacities.title': 'Sức chứa 3 hàng đội hình',
   'admin.formationSection.capacities.desc':
-    'Giới hạn số tàu tối đa ở hàng Tiền, Trung, Hậu và tổng số tàu mỗi phe trong trận',
+    'Thiết lập số tàu tối thiểu (mục tiêu xếp tự động), tối đa ở hàng Tiền, Trung, Hậu và tổng số tàu mỗi phe',
   'admin.formationSection.modifiers.title': 'Hệ số chỉ số theo hàng',
   'admin.formationSection.modifiers.desc':
     'Cộng hoặc trừ phần trăm Phòng thủ, Sát thương và Sát thương tầm xa ở mỗi hàng',

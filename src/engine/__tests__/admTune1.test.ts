@@ -52,18 +52,18 @@ describe('TASK ADM-TUNE-1 — skillCardPriceMult (10 / max 999999999) & formatio
     expect(migratedDefault.adminConfig.skillCardPriceMult).toBe(10);
   });
 
-  it('3) DEFAULT_FORMATION_CONFIG & fresh sanitizeFormationConfig return 5/5/5 and auto-arrange still places all 8 units', () => {
+  it('3) DEFAULT_FORMATION_CONFIG & fresh sanitizeFormationConfig return 50/50/50 and auto-arrange places all 8 attackers in middle', () => {
     expect(DEFAULT_FORMATION_CONFIG.rowCapacities).toEqual({
-      front: 5,
-      middle: 5,
-      back: 5,
+      front: 50,
+      middle: 50,
+      back: 50,
     });
-    expect(DEFAULT_FORMATION_CONFIG.maxUnitsPerSide).toBe(8);
+    expect(DEFAULT_FORMATION_CONFIG.maxUnitsPerSide).toBe(50);
 
     expect(sanitizeFormationConfig(undefined).rowCapacities).toEqual({
-      front: 5,
-      middle: 5,
-      back: 5,
+      front: 50,
+      middle: 50,
+      back: 50,
     });
 
     const eightAttackers: Array<{ id: string; classId: MechClassId }> = [
@@ -78,7 +78,7 @@ describe('TASK ADM-TUNE-1 — skillCardPriceMult (10 / max 999999999) & formatio
     ];
     const placed = autoPlaceFormation(eightAttackers, DEFAULT_FORMATION_CONFIG);
     expect(placed).toHaveLength(8);
-    expect(placed.filter((u) => u.row === 'middle')).toHaveLength(5);
-    expect(placed.filter((u) => u.row === 'front')).toHaveLength(3);
+    expect(placed.filter((u) => u.row === 'middle')).toHaveLength(8);
+    expect(placed.filter((u) => u.row === 'front')).toHaveLength(0);
   });
 });

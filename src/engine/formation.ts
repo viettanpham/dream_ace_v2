@@ -38,6 +38,15 @@ function clampPct(val: unknown, min: number, max: number, fallback: number): num
   return Math.round(Math.max(min, Math.min(max, num)) * 1000) / 1000;
 }
 
+function sanitizeRowMin(val: unknown, rowMax: number): number {
+  if (val === undefined || val === null || val === '' || typeof val === 'boolean') {
+    return 0;
+  }
+  const num = Number(val);
+  if (!Number.isFinite(num)) return 0;
+  return Math.max(0, Math.min(rowMax, Math.floor(num)));
+}
+
 /**
  * Sanitizes a FormationConfig or migrates legacy AdminConfig fields
  * (`formationFrontCapacity`, `formationBackCapacity`) safely into the 3-row FormationConfig.
@@ -72,7 +81,7 @@ export function sanitizeFormationConfig(
     'formationFrontCapacity' in obj ||
     'formationBackCapacity' in obj
   ) {
-    // Legacy save migration: if old defaults (4/4), adopt clean 3-row defaults (5/5/5).
+    // Legacy save migration: if old defaults (4/4), adopt clean 3-row defaults (50/50/50).
     // If customized, preserve custom front/back caps while adding middle row.
     const oldFront = Number(obj.formationFrontCapacity);
     const oldBack = Number(obj.formationBackCapacity);
@@ -100,6 +109,14 @@ export function sanitizeFormationConfig(
     def.maxUnitsPerSide
   );
 
+  const rawMins =
+    nested.rowMinimums && typeof nested.rowMinimums === 'object'
+      ? (nested.rowMinimums as Record<string, unknown>)
+      : {};
+  const frontMin = sanitizeRowMin(rawMins.front, frontCap);
+  const middleMin = sanitizeRowMin(rawMins.middle, middleCap);
+  const backMin = sanitizeRowMin(rawMins.back, backCap);
+
   const rawMods =
     nested.rowModifiers && typeof nested.rowModifiers === 'object'
       ? (nested.rowModifiers as Record<string, unknown>)
@@ -124,6 +141,11 @@ export function sanitizeFormationConfig(
       middle: middleCap,
       back: backCap,
     },
+    rowMinimums: {
+      front: frontMin,
+      middle: middleMin,
+      back: backMin,
+    },
     maxUnitsPerSide,
     rowModifiers: {
       front: sanitizeMod('front'),
@@ -141,6 +163,9 @@ export function isFormationConfigDefault(
   if (cfg.maxUnitsPerSide !== d.maxUnitsPerSide) return false;
   for (const row of FORMATION_ROWS) {
     if (cfg.rowCapacities[row] !== d.rowCapacities[row]) return false;
+    if ((cfg.rowMinimums?.[row] ?? 0) !== (d.rowMinimums?.[row] ?? 0)) {
+      return false;
+    }
     const m = cfg.rowModifiers[row];
     const dm = d.rowModifiers[row];
     if (
@@ -173,6 +198,40 @@ export function getRowCounts(
     }
   }
   return counts;
+}
+
+export interface RowMinimumShortfall {
+  row: CombatRow;
+  min: number;
+  count: number;
+}
+
+/**
+ * Pure helper returning rows whose unit count is currently below their configured minimum.
+ * Accepts either a per-row count map `{ front, middle, back }` or a list of units.
+ */
+export function getRowMinimumShortfalls(
+  rowsOrUnits:
+    | Readonly<Record<CombatRow, number>>
+    | ReadonlyArray<{ row: CombatRow }>,
+  config: FormationConfig = DEFAULT_FORMATION_CONFIG
+): RowMinimumShortfall[] {
+  const counts = Array.isArray(rowsOrUnits)
+    ? getRowCounts(rowsOrUnits)
+    : (rowsOrUnits as Readonly<Record<CombatRow, number>>);
+  const shortfalls: RowMinimumShortfall[] = [];
+  for (const row of FORMATION_ROWS) {
+    const cap = Math.max(0, Math.floor(config.rowCapacities?.[row] ?? 0));
+    const min = Math.max(
+      0,
+      Math.min(cap, Math.floor(config.rowMinimums?.[row] ?? 0))
+    );
+    const count = Math.max(0, Math.floor(counts?.[row] ?? 0));
+    if (count < min) {
+      shortfalls.push({ row, min, count });
+    }
+  }
+  return shortfalls;
 }
 
 /**
@@ -371,13 +430,12 @@ export function pickRowForClass(
 }
 
 /**
- * Default auto-placement by class respecting 3-row capacities:
- * - Siege       -> front
- * - Striker     -> middle
- * - Interceptor -> middle
- * - Support     -> back
+ * Default auto-placement by class respecting 3-row minimums (targets) and capacities (hard max):
+ * - Pass 1: for rows front, middle, back fill each row up to `rowMinimums[row]` (capped by `rowCapacities[row]`),
+ *   preferring units whose class prefers that row (`CLASS_FORMATION_PREFERENCES`), then any other unit.
+ * - Pass 2: place remaining units by class preference within `rowCapacities`.
  * Preserves input unit order in the returned array, sets `row` and sequential `formationCol`,
- * and NEVER fails.
+ * and NEVER fails or throws.
  */
 export function autoPlaceFormation<
   T extends { id: string; classId: MechClassId; row?: CombatRow; formationCol?: number }
@@ -389,22 +447,61 @@ export function autoPlaceFormation<
   const counts: Record<CombatRow, number> = { front: 0, middle: 0, back: 0 };
   const assignedRows = new Map<string, CombatRow>();
 
-  // Place strict-preference classes (Siege, Support) before middle classes (Striker, Interceptor)
-  const indexed = units.map((u, idx) => ({
-    unit: u,
-    idx,
-    priority:
-      CLASS_FORMATION_PREFERENCES[u.classId]?.placementPriority ?? 2,
-  }));
-  indexed.sort((a, b) => a.priority - b.priority || a.idx - b.idx);
+  // Pass 1: fill row minimums front -> middle -> back (only when any row has min > 0)
+  const mins = config.rowMinimums;
+  const hasAnyMin =
+    mins &&
+    ((mins.front ?? 0) > 0 || (mins.middle ?? 0) > 0 || (mins.back ?? 0) > 0);
+  if (hasAnyMin) {
+    const unplaced = units.map((u, idx) => ({ unit: u, idx }));
+    for (const row of FORMATION_ROWS) {
+      const rowCap = Math.max(0, Math.floor(config.rowCapacities?.[row] ?? 0));
+      const rowMin = Math.max(
+        0,
+        Math.min(rowCap, Math.floor(mins?.[row] ?? 0))
+      );
+      if (rowMin <= 0) continue;
+
+      while (counts[row] < rowMin && unplaced.length > 0) {
+        let bestPos = 0;
+        let bestRank = Number.POSITIVE_INFINITY;
+        for (let i = 0; i < unplaced.length; i += 1) {
+          const pref =
+            CLASS_FORMATION_PREFERENCES[unplaced[i].unit.classId] ??
+            CLASS_FORMATION_PREFERENCES.striker;
+          const rankIdx = pref.preferred.indexOf(row);
+          const rank = rankIdx >= 0 ? rankIdx : 99;
+          if (rank < bestRank) {
+            bestRank = rank;
+            bestPos = i;
+            if (bestRank === 0) break;
+          }
+        }
+        const [picked] = unplaced.splice(bestPos, 1);
+        counts[row] += 1;
+        assignedRows.set(picked.unit.id, row);
+      }
+    }
+  }
+
+  // Pass 2: place remaining units by strict-preference priority (Siege, Support) before middle classes
+  const remaining = units
+    .map((u, idx) => ({
+      unit: u,
+      idx,
+      priority:
+        CLASS_FORMATION_PREFERENCES[u.classId]?.placementPriority ?? 2,
+    }))
+    .filter((entry) => !assignedRows.has(entry.unit.id));
+  remaining.sort((a, b) => a.priority - b.priority || a.idx - b.idx);
 
   // Track how many remaining unplaced units require middle/back rows (support)
   // so front-preferring random variations never starve supports into the front lane.
-  let remainingMidBackNeeders = indexed.filter(
+  let remainingMidBackNeeders = remaining.filter(
     (entry) => entry.unit.classId === 'support'
   ).length;
 
-  for (const entry of indexed) {
+  for (const entry of remaining) {
     if (entry.unit.classId === 'support') {
       remainingMidBackNeeders -= 1;
     }

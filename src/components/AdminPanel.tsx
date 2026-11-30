@@ -4230,7 +4230,7 @@ export function AdminPanel() {
                   expandLabel={t('admin.expandAll')}
                 />
 
-                {/* 1. Formation Row Capacities (4 fields <= 8, open by default) */}
+                {/* 1. Formation Row Capacities & Minimums (open by default) */}
                 <AdminSection
                   id="formation-capacities"
                   title={t('admin.formationSection.capacities.title')}
@@ -4241,55 +4241,175 @@ export function AdminPanel() {
                     const maxCap = sanitizeMaxUnitsPerSide(
                       adminConfig.maxUnitsPerSide
                     );
+                    const rowCaps = adminConfig.formation.rowCapacities;
+                    const rowMins = adminConfig.formation.rowMinimums ?? {
+                      front: 0,
+                      middle: 0,
+                      back: 0,
+                    };
+                    const total = adminConfig.formation.maxUnitsPerSide;
+                    const sumMax =
+                      rowCaps.front + rowCaps.middle + rowCaps.back;
+                    const sumMin =
+                      (rowMins.front ?? 0) +
+                      (rowMins.middle ?? 0) +
+                      (rowMins.back ?? 0);
+
                     return (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 min-w-0">
-                        {(
-                          [
-                            ['front', 'admin.formationFrontCap'],
-                            ['middle', 'admin.formationMiddleCap'],
-                            ['back', 'admin.formationBackCap'],
-                          ] as const
-                        ).map(([row, labelKey]) => (
-                          <label key={row} className="space-y-1 block min-w-0">
-                            <span className="text-xs text-slate-300 font-medium block">
-                              {t(labelKey)} (0–{maxCap})
-                            </span>
-                            <input
-                              type="number"
-                              min={0}
-                              max={maxCap}
-                              value={adminConfig.formation.rowCapacities[row]}
-                              onChange={(e) => {
-                                const nextCap = Math.max(
-                                  0,
-                                  Math.min(
-                                    maxCap,
-                                    Math.floor(Number(e.target.value) || 0)
-                                  )
-                                );
-                                const next = cloneFormationConfig(
-                                  adminConfig.formation
-                                );
-                                next.rowCapacities[row] = nextCap;
-                                adminUpdateConfig({ formation: next });
-                              }}
-                              className="w-full h-9 px-2.5 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
-                            />
-                          </label>
-                        ))}
+                      <div className="space-y-3 min-w-0">
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 min-w-0">
+                          {(
+                            [
+                              ['front', 'admin.formationRowFront'],
+                              ['middle', 'admin.formationRowMiddle'],
+                              ['back', 'admin.formationRowBack'],
+                            ] as const
+                          ).map(([row, rowTitleKey]) => {
+                            const rowLabel = t(rowTitleKey);
+                            const rowMax = rowCaps[row];
+                            const rowMin = Math.min(
+                              rowMax,
+                              rowMins[row] ?? 0
+                            );
+                            const sampleExpected = Math.min(
+                              12,
+                              rowMin,
+                              rowMax
+                            );
+
+                            return (
+                              <div
+                                key={row}
+                                className="p-2.5 rounded border border-slate-800 bg-[#080C14] space-y-2.5 min-w-0"
+                              >
+                                <div className="text-xs font-bold text-slate-200">
+                                  {rowLabel}
+                                </div>
+
+                                <label className="space-y-1 block min-w-0">
+                                  <span className="text-xs text-slate-300 font-medium block">
+                                    {t('admin.formationRowMax')}
+                                  </span>
+                                  <input
+                                    type="number"
+                                    data-testid={`admin-formation-${row}-max`}
+                                    min={0}
+                                    max={maxCap}
+                                    value={rowMax}
+                                    onChange={(e) => {
+                                      const nextCap = Math.max(
+                                        0,
+                                        Math.min(
+                                          maxCap,
+                                          Math.floor(
+                                            Number(e.target.value) || 0
+                                          )
+                                        )
+                                      );
+                                      const next = cloneFormationConfig(
+                                        adminConfig.formation
+                                      );
+                                      next.rowCapacities[row] = nextCap;
+                                      if (!next.rowMinimums) {
+                                        next.rowMinimums = {
+                                          front: 0,
+                                          middle: 0,
+                                          back: 0,
+                                        };
+                                      }
+                                      if (next.rowMinimums[row] > nextCap) {
+                                        next.rowMinimums[row] = nextCap;
+                                      }
+                                      adminUpdateConfig({ formation: next });
+                                    }}
+                                    className="w-full h-9 px-2.5 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
+                                  />
+                                  <span
+                                    data-testid={`admin-formation-${row}-max-example`}
+                                    className="text-[11px] text-slate-400 leading-snug block"
+                                  >
+                                    {rowMax === 0
+                                      ? t('admin.formationRowMaxZeroExample', {
+                                          row: rowLabel,
+                                        })
+                                      : t('admin.formationRowMaxExample', {
+                                          row: rowLabel,
+                                          min: rowMin,
+                                          max: rowMax,
+                                        })}
+                                  </span>
+                                </label>
+
+                                <label className="space-y-1 block min-w-0">
+                                  <span className="text-xs text-slate-300 font-medium block">
+                                    {t('admin.formationRowMin')}
+                                  </span>
+                                  <input
+                                    type="number"
+                                    data-testid={`admin-formation-${row}-min`}
+                                    min={0}
+                                    max={rowMax}
+                                    value={rowMin}
+                                    onChange={(e) => {
+                                      const nextMin = Math.max(
+                                        0,
+                                        Math.min(
+                                          rowMax,
+                                          Math.floor(
+                                            Number(e.target.value) || 0
+                                          )
+                                        )
+                                      );
+                                      const next = cloneFormationConfig(
+                                        adminConfig.formation
+                                      );
+                                      if (!next.rowMinimums) {
+                                        next.rowMinimums = {
+                                          front: 0,
+                                          middle: 0,
+                                          back: 0,
+                                        };
+                                      }
+                                      next.rowMinimums[row] = nextMin;
+                                      adminUpdateConfig({ formation: next });
+                                    }}
+                                    className="w-full h-9 px-2.5 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
+                                  />
+                                  <span
+                                    data-testid={`admin-formation-${row}-min-example`}
+                                    className="text-[11px] text-slate-400 leading-snug block"
+                                  >
+                                    {rowMin === 0
+                                      ? t('admin.formationRowMinZeroExample', {
+                                          row: rowLabel,
+                                          max: rowMax,
+                                        })
+                                      : t('admin.formationRowMinExample', {
+                                          row: rowLabel,
+                                          min: rowMin,
+                                          max: rowMax,
+                                          expected: sampleExpected,
+                                        })}
+                                  </span>
+                                </label>
+                              </div>
+                            );
+                          })}
+                        </div>
 
                         <label className="space-y-1 block min-w-0">
                           <span className="text-xs text-slate-300 font-medium block">
-                            {t('admin.formationMaxPerSide')} (1–{maxCap})
+                            {t('admin.formationMaxPerSide')}
                           </span>
                           <span className="text-[11px] text-slate-400 leading-snug block">
                             {t('admin.fieldDesc.formationMaxPerSide')}
                           </span>
                           <input
                             type="number"
+                            data-testid="admin-formation-max-per-side"
                             min={1}
                             max={maxCap}
-                            value={adminConfig.formation.maxUnitsPerSide}
+                            value={total}
                             onChange={(e) => {
                               const nextMax = Math.max(
                                 1,
@@ -4304,9 +4424,53 @@ export function AdminPanel() {
                               next.maxUnitsPerSide = nextMax;
                               adminUpdateConfig({ formation: next });
                             }}
-                            className="w-full h-9 px-2.5 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
+                            className="w-full sm:max-w-xs h-9 px-2.5 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
                           />
+                          <span
+                            data-testid="admin-formation-max-per-side-example"
+                            className="text-[11px] text-slate-400 leading-snug block"
+                          >
+                            {t('admin.formationMaxPerSideExample', {
+                              total,
+                              used: Math.min(12, total),
+                              ceiling: maxCap,
+                            })}
+                          </span>
                         </label>
+
+                        <div className="p-2.5 rounded border border-slate-800/90 bg-slate-950/60 space-y-1 text-xs">
+                          <div
+                            data-testid="admin-formation-block-summary"
+                            className="text-slate-200 font-medium font-mono-nums"
+                          >
+                            {t('admin.formationBlockSummary', {
+                              sumMax,
+                              total,
+                            })}
+                          </div>
+                          {sumMax < total && (
+                            <div
+                              data-testid="admin-formation-warn-sum-max"
+                              className="text-amber-300 font-medium"
+                            >
+                              {t('admin.formationWarnSumMax', {
+                                sumMax,
+                                total,
+                              })}
+                            </div>
+                          )}
+                          {sumMin > total && (
+                            <div
+                              data-testid="admin-formation-warn-sum-min"
+                              className="text-amber-300 font-medium"
+                            >
+                              {t('admin.formationWarnSumMin', {
+                                sumMin,
+                                total,
+                              })}
+                            </div>
+                          )}
+                        </div>
                       </div>
                     );
                   })()}

@@ -458,6 +458,11 @@ export function scaleFormationConfigForSideSize(
       safeSize,
       baseConfig.rowCapacities
     ),
+    rowMinimums: {
+      front: baseConfig.rowMinimums?.front ?? 0,
+      middle: baseConfig.rowMinimums?.middle ?? 0,
+      back: baseConfig.rowMinimums?.back ?? 0,
+    },
     maxUnitsPerSide: Math.max(baseConfig.maxUnitsPerSide, safeSize),
     rowModifiers: {
       front: { ...baseConfig.rowModifiers.front },
