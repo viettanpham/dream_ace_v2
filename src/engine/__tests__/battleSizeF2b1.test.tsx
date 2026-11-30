@@ -446,20 +446,27 @@ describe('TASK F2b-1: Battle size up to 50 per side, auto-pick, reward soft cap 
     expect(migrated.adminConfig.maxUnitsPerSide).toBe(DEFAULT_MAX_UNITS_PER_SIDE);
     expect(migrated.adminConfig.rewardSoftCapUnits).toBe(DEFAULT_REWARD_SOFT_CAP_UNITS);
 
-    // Untouched settings produce deterministic identical battle for fixed seed
+    // Untouched settings (with reinforcements disabled) produce deterministic identical 4v4 battle for fixed seed
+    const noReinfAdminConfig = {
+      ...migrated.adminConfig,
+      reinforcements: {
+        ...migrated.adminConfig.reinforcements!,
+        enabled: false,
+      },
+    };
     const u1 = createInitialBattleState(
       freshPilot,
       'border_outpost',
       createMulberry32(555),
       null,
-      migrated.adminConfig
+      noReinfAdminConfig
     );
     const u2 = createInitialBattleState(
       freshPilot,
       'border_outpost',
       createMulberry32(555),
       null,
-      migrated.adminConfig
+      noReinfAdminConfig
     );
     expect(u1.allySize).toBe(4);
     expect(u1.enemySize).toBe(4);

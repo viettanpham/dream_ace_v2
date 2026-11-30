@@ -1,0 +1,8 @@
+TASK REINF-1b — Fix old tests broken by default reinforcements. Model: Hydrogen. If this prompt looks cut off, STOP and tell me the last words you can see.
+STEP A (resume): save this prompt verbatim to docs/tasks/REINF-1b.md, checklist docs/tasks/REINF-1b.progress.md, tick items, final report docs/tasks/REINF-1b.report.md and print it. On retry continue from the first unticked item.
+TOKEN SAVING: read docs/CODEMAP.md first; grep by symbol; open only the test files named; do not enable Firebase. TEST FILES ONLY: change no non-test source file.
+CONTEXT: REINF-1 made adminConfig.reinforcements.enabled default true, so battles at a base now roll extra defenders (enemySize or allySize grows). Old tests that assert fixed sizes can fail.
+ITEM 1 — Fix src/engine/__tests__/battleSizeF2b1.test.tsx (~465, the border_outpost case asserting allySize 4 and enemySize 4): build that test's adminConfig with reinforcements: { enabled: false, byBaseType: {} } (or the smallest change that keeps the test meaning). Do not change expected numbers.
+ITEM 2 — Run ONLY these related files with --reporter=dot: battleSizeF2b1.test.tsx, reinforcementsReinf1.test.ts, and every test file that matches grep -l "createInitialBattleState" under src/engine/__tests__ whose name contains "size" or "battle" (max 6 files). For any OTHER failing assert caused by the new default (a fixed allySize / enemySize / unit count at a base), apply the same minimal fix (reinforcements disabled in that test's adminConfig). If a failure is NOT caused by reinforcements, do not touch it, list file:line in the report.
+CHECKS: tsc --noEmit + the files above; print at most 15 lines; no full vitest, no build.
+REPORT (max 8 lines): files fixed (file:line), failures left alone with file:line, one test line.
