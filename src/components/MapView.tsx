@@ -21,6 +21,7 @@ import {
   Shield,
   ShoppingBag,
   Skull,
+  Star,
   Swords,
   UserPlus,
   Wrench,
@@ -2672,6 +2673,7 @@ export function MapView() {
                         const isSquare =
                           getTokenShapeForBaseType(sector.baseType) ===
                           'square';
+                        const isContestedBase = isContested(pilot, sector.id);
                         const linkedText =
                           group.hop > 0
                             ? group.linkedNamesById[sector.id]
@@ -2683,12 +2685,21 @@ export function MapView() {
                             type="button"
                             data-testid={`map-list-card-${sector.id}`}
                             onClick={() => handleSelectSector(sector.id)}
-                            className={`rounded-lg border p-3.5 text-left transition-colors space-y-2 ${
+                            className={`relative rounded-lg border p-3.5 text-left transition-colors space-y-2 ${
+                              isContestedBase ? 'border-dashed ' : ''
+                            }${
                               isSelected
-                                ? 'border-amber-400/80 bg-slate-900/95 cursor-pointer'
+                                ? 'border-amber-400/80 bg-slate-900/95 shadow-[0_0_16px_rgba(251,191,36,0.22)] cursor-pointer'
                                 : 'border-slate-800/90 bg-[#0C121D]/95 hover:border-slate-700 cursor-pointer'
                             }`}
                           >
+                            {st.underAttack && (
+                              <span
+                                aria-hidden="true"
+                                data-testid={`map-list-attack-overlay-${sector.id}`}
+                                className="pointer-events-none absolute inset-0 rounded-lg border-2 border-red-500/80 motion-safe:animate-pulse"
+                              />
+                            )}
                             <div className="flex items-start justify-between gap-2">
                               <div className="min-w-0">
                                 <div className="text-[11px] text-slate-400 flex flex-wrap items-center gap-1.5">
@@ -2710,8 +2721,18 @@ export function MapView() {
                                     Lv{sector.baseLevel}
                                   </span>
                                 </div>
-                                <h2 className="font-display text-lg font-bold text-slate-100 leading-tight truncate mt-0.5">
-                                  {getSectorName(lang, sector.id)}
+                                <h2 className="font-display text-lg font-bold text-slate-100 leading-tight mt-0.5 flex items-center gap-1.5 min-w-0">
+                                  {st.faction === 'allied' &&
+                                    sector.baseType === 'capital' && (
+                                      <Star
+                                        data-testid={`map-list-capital-star-${sector.id}`}
+                                        className="w-4 h-4 text-amber-400 fill-amber-400 shrink-0"
+                                        aria-hidden="true"
+                                      />
+                                    )}
+                                  <span className="truncate">
+                                    {getSectorName(lang, sector.id)}
+                                  </span>
                                 </h2>
                                 {linkedText && (
                                   <p className="text-[11px] text-slate-400 truncate">
@@ -2750,8 +2771,12 @@ export function MapView() {
                               )}
                               {st.faction === 'allied' &&
                                 st.status === 'damaged' && (
-                                  <span className="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-500/50 text-amber-200 font-semibold">
-                                    {t('map.status.damaged')}
+                                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-500/50 text-amber-200 font-semibold">
+                                    <Wrench
+                                      className="w-3 h-3 shrink-0"
+                                      aria-hidden="true"
+                                    />
+                                    <span>{t('map.status.damaged')}</span>
                                   </span>
                                 )}
                               {st.faction === 'allied' &&
@@ -2778,6 +2803,33 @@ export function MapView() {
                                 </span>
                               )}
                             </div>
+
+                            {stSiegePct && (
+                              <div
+                                data-testid={`map-list-siege-bars-${sector.id}`}
+                                role="img"
+                                aria-label={t('map.siege.barsAria', {
+                                  shieldPct: stSiegePct.shieldPct,
+                                  hpPct: stSiegePct.hpPct,
+                                })}
+                                className="w-full space-y-[2px]"
+                              >
+                                <div className="w-full h-[3px] rounded-full bg-slate-800 overflow-hidden">
+                                  <div
+                                    className="h-full bg-cyan-400"
+                                    style={{
+                                      width: `${stSiegePct.shieldPct}%`,
+                                    }}
+                                  />
+                                </div>
+                                <div className="w-full h-[3px] rounded-full bg-slate-800 overflow-hidden">
+                                  <div
+                                    className="h-full bg-amber-400"
+                                    style={{ width: `${stSiegePct.hpPct}%` }}
+                                  />
+                                </div>
+                              </div>
+                            )}
 
                             <div className="flex items-center justify-between pt-2 border-t border-slate-800/80 text-[11px] font-mono-nums text-slate-300">
                               <span

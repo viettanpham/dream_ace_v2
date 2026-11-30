@@ -1318,6 +1318,7 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'map.siege.reason.busy': 'Đang bận',
   'map.siege.reason.not_allied': 'Không phải phe ta',
   'map.siege.listPct': 'S {shieldPct}% · H {hpPct}%',
+  'map.siege.barsAria': 'Shield {shieldPct}% · HP {hpPct}%',
   'map.baseList.title': 'Căn cứ đã mở {open}/{total}',
   'map.baseList.groupHome': 'Căn cứ gốc',
   'map.baseList.groupHop1': 'Tuyến 1 · nối trực tiếp với căn cứ gốc',

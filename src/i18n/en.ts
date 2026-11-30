@@ -1316,6 +1316,7 @@ export const EN_TRANSLATIONS = {
   'map.siege.reason.busy': 'Busy',
   'map.siege.reason.not_allied': 'Not allied',
   'map.siege.listPct': 'S {shieldPct}% · H {hpPct}%',
+  'map.siege.barsAria': 'Shield {shieldPct}% · HP {hpPct}%',
   'map.baseList.title': 'Open bases {open}/{total}',
   'map.baseList.groupHome': 'Home base',
   'map.baseList.groupHop1': 'Tier 1 · direct link to home',
