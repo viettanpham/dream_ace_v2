@@ -131,6 +131,8 @@ import {
   MIN_BOX_CAPACITY,
   MIN_WAREHOUSE_CAPACITY,
   sanitizeBoxCapacity,
+  sanitizeCardFramesPerRowDesktop,
+  sanitizeCardFramesPerRowPhone,
   sanitizeLogExpandedRecentRounds,
   sanitizeNoticeDurationSec,
   sanitizeWarehouseCapacity,
@@ -349,6 +351,99 @@ function LogExpandedRoundsDraftInput({
           prev: previewPrev,
         })}
       </p>
+    </div>
+  );
+}
+
+function CardFramesPerRowDraftInput({
+  label,
+  value,
+  refWidthPx,
+  testId,
+  exampleTestId,
+  warningTestId,
+  sanitize,
+  onCommit,
+}: {
+  label: string;
+  value: number;
+  refWidthPx: number;
+  testId: string;
+  exampleTestId: string;
+  warningTestId: string;
+  sanitize: (raw: unknown) => number;
+  onCommit: (next: number) => void;
+}) {
+  const { t } = useI18n();
+  const [draft, setDraft] = useState<string>(() => String(value));
+
+  useEffect(() => {
+    setDraft(String(value));
+  }, [value]);
+
+  const trimmed = draft.trim();
+  const previewN = trimmed === '' ? 1 : sanitize(trimmed);
+  const estPx = Math.max(
+    1,
+    Math.floor((refWidthPx - 12 - (previewN - 1) * 4) / previewN)
+  );
+  const isTooNarrow = estPx < 110;
+
+  const handleLeave = (rawValue: string) => {
+    const clean = sanitize(rawValue);
+    setDraft(String(clean));
+    if (clean !== value) {
+      onCommit(clean);
+    }
+  };
+
+  return (
+    <div className="space-y-1 min-w-0 max-w-full">
+      <label className="space-y-1 block min-w-0 max-w-full">
+        <span className="text-[11px] text-slate-300 block">{label}</span>
+        <input
+          type="number"
+          data-testid={testId}
+          min={1}
+          step={1}
+          value={draft}
+          onChange={(e) => {
+            const raw = e.target.value;
+            setDraft(raw);
+            if (raw.trim() !== '') {
+              const parsed = Number(raw);
+              if (Number.isFinite(parsed) && parsed >= 1) {
+                const floored = Math.floor(parsed);
+                if (floored !== value) {
+                  onCommit(floored);
+                }
+              }
+            }
+          }}
+          onBlur={(e) => handleLeave(e.currentTarget.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              e.currentTarget.blur();
+            }
+          }}
+          className="w-full sm:w-40 max-w-full h-9 px-2.5 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100"
+        />
+      </label>
+      <p
+        data-testid={exampleTestId}
+        className="text-[11px] text-slate-400 break-words"
+      >
+        {t('admin.cardFramesPerRowExample', { n: previewN, px: estPx })}
+      </p>
+      {isTooNarrow && (
+        <p
+          data-testid={warningTestId}
+          className="text-[11px] text-amber-300 break-words"
+        >
+          {t('admin.cardFramesPerRowNarrowWarn')}
+        </p>
+      )}
     </div>
   );
 }
@@ -4050,6 +4145,44 @@ export function AdminPanel() {
                       adminUpdateConfig({ logExpandedRecentRounds: next })
                     }
                   />
+                </AdminSection>
+
+                {/* 14c. Ship Frames per Row (Medium & Large Card View) */}
+                <AdminSection
+                  id="card-frames"
+                  title={t('admin.battleSection.cardFrames.title')}
+                  description={t('admin.battleSection.cardFrames.desc')}
+                >
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 min-w-0">
+                    <CardFramesPerRowDraftInput
+                      label={t('admin.cardFramesPerRowDesktop')}
+                      value={sanitizeCardFramesPerRowDesktop(
+                        adminConfig.cardFramesPerRowDesktop
+                      )}
+                      refWidthPx={560}
+                      testId="admin-card-frames-desktop-input"
+                      exampleTestId="admin-card-frames-desktop-example"
+                      warningTestId="admin-card-frames-desktop-warning"
+                      sanitize={sanitizeCardFramesPerRowDesktop}
+                      onCommit={(next) =>
+                        adminUpdateConfig({ cardFramesPerRowDesktop: next })
+                      }
+                    />
+                    <CardFramesPerRowDraftInput
+                      label={t('admin.cardFramesPerRowPhone')}
+                      value={sanitizeCardFramesPerRowPhone(
+                        adminConfig.cardFramesPerRowPhone
+                      )}
+                      refWidthPx={330}
+                      testId="admin-card-frames-phone-input"
+                      exampleTestId="admin-card-frames-phone-example"
+                      warningTestId="admin-card-frames-phone-warning"
+                      sanitize={sanitizeCardFramesPerRowPhone}
+                      onCommit={(next) =>
+                        adminUpdateConfig({ cardFramesPerRowPhone: next })
+                      }
+                    />
+                  </div>
                 </AdminSection>
 
                 {/* 15. Active Battle Live Controls */}

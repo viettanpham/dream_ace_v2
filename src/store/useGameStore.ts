@@ -172,6 +172,8 @@ import {
   CURRENT_SAVE_VERSION,
   getBoxCapacity,
   migrateSaveData,
+  sanitizeCardFramesPerRowDesktop,
+  sanitizeCardFramesPerRowPhone,
   sanitizeLogExpandedRecentRounds,
   type PersistedCampaignState,
 } from '../engine/migration';
@@ -7494,6 +7496,16 @@ export const useGameStore = create<GameStoreState>()(
                 ? patch.logExpandedRecentRounds
                 : state.adminConfig.logExpandedRecentRounds
             ),
+            cardFramesPerRowDesktop: sanitizeCardFramesPerRowDesktop(
+              patch.cardFramesPerRowDesktop !== undefined
+                ? patch.cardFramesPerRowDesktop
+                : state.adminConfig.cardFramesPerRowDesktop
+            ),
+            cardFramesPerRowPhone: sanitizeCardFramesPerRowPhone(
+              patch.cardFramesPerRowPhone !== undefined
+                ? patch.cardFramesPerRowPhone
+                : state.adminConfig.cardFramesPerRowPhone
+            ),
             pirates: nextPirates,
             spEconomy: nextSpEconomy,
             fluxTransfer: nextFluxTransfer,
@@ -7898,6 +7910,12 @@ export const useGameStore = create<GameStoreState>()(
               ),
               logExpandedRecentRounds: sanitizeLogExpandedRecentRounds(
                 rawAdmin.logExpandedRecentRounds
+              ),
+              cardFramesPerRowDesktop: sanitizeCardFramesPerRowDesktop(
+                rawAdmin.cardFramesPerRowDesktop
+              ),
+              cardFramesPerRowPhone: sanitizeCardFramesPerRowPhone(
+                rawAdmin.cardFramesPerRowPhone
               ),
               ...sanitizeSupplyShopConfig(rawAdmin as Partial<AdminConfig>),
               ...sanitizeSupplyShopExtraConfig(rawAdmin as Partial<AdminConfig>),

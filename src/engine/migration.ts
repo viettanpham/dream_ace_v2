@@ -521,9 +521,14 @@ export function sanitizeNoticeDurationSec(raw: unknown): number {
 }
 
 export const DEFAULT_LOG_EXPANDED_RECENT_ROUNDS = 3;
+export const DEFAULT_CARD_FRAMES_PER_ROW_DESKTOP = 3;
+export const DEFAULT_CARD_FRAMES_PER_ROW_PHONE = 2;
 
-export function sanitizeLogExpandedRecentRounds(raw: unknown): number {
-  if (raw === undefined) return DEFAULT_LOG_EXPANDED_RECENT_ROUNDS;
+function sanitizePositiveIntWithDefault(
+  raw: unknown,
+  defaultValue: number
+): number {
+  if (raw === undefined) return defaultValue;
   if (raw === null) return 1;
   if (typeof raw === 'string') {
     const trimmed = raw.trim();
@@ -536,6 +541,24 @@ export function sanitizeLogExpandedRecentRounds(raw: unknown): number {
     return 1;
   }
   return Math.floor(raw);
+}
+
+export function sanitizeLogExpandedRecentRounds(raw: unknown): number {
+  return sanitizePositiveIntWithDefault(
+    raw,
+    DEFAULT_LOG_EXPANDED_RECENT_ROUNDS
+  );
+}
+
+export function sanitizeCardFramesPerRowDesktop(raw: unknown): number {
+  return sanitizePositiveIntWithDefault(
+    raw,
+    DEFAULT_CARD_FRAMES_PER_ROW_DESKTOP
+  );
+}
+
+export function sanitizeCardFramesPerRowPhone(raw: unknown): number {
+  return sanitizePositiveIntWithDefault(raw, DEFAULT_CARD_FRAMES_PER_ROW_PHONE);
 }
 
 export function createDefaultAdminConfig(): AdminConfig {
@@ -588,6 +611,8 @@ export function createDefaultAdminConfig(): AdminConfig {
     ignoreFrontline: false,
     noticeDurationSec: DEFAULT_NOTICE_DURATION_SEC,
     logExpandedRecentRounds: DEFAULT_LOG_EXPANDED_RECENT_ROUNDS,
+    cardFramesPerRowDesktop: DEFAULT_CARD_FRAMES_PER_ROW_DESKTOP,
+    cardFramesPerRowPhone: DEFAULT_CARD_FRAMES_PER_ROW_PHONE,
     supplyLoadoutSlots: DEFAULT_SUPPLY_LOADOUT_SLOTS,
     supplyUsesPerTurn: DEFAULT_SUPPLY_USES_PER_TURN,
     supplyBuffMultPct: cloneSupplyBuffMultPct(DEFAULT_SUPPLY_BUFF_MULT_PCT),
@@ -1197,6 +1222,12 @@ export function migrateSaveData(
     noticeDurationSec: sanitizeNoticeDurationSec(rawAdmin.noticeDurationSec),
     logExpandedRecentRounds: sanitizeLogExpandedRecentRounds(
       rawAdmin.logExpandedRecentRounds
+    ),
+    cardFramesPerRowDesktop: sanitizeCardFramesPerRowDesktop(
+      rawAdmin.cardFramesPerRowDesktop
+    ),
+    cardFramesPerRowPhone: sanitizeCardFramesPerRowPhone(
+      rawAdmin.cardFramesPerRowPhone
     ),
     supplyLoadoutSlots: sanitizeSupplyLoadoutSlots(rawAdmin.supplyLoadoutSlots),
     supplyUsesPerTurn: sanitizeSupplyUsesPerTurn(rawAdmin.supplyUsesPerTurn),

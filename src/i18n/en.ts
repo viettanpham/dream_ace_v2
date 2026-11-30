@@ -2670,6 +2670,15 @@ export const EN_TRANSLATIONS = {
   'admin.logExpandedRecentRounds': 'Recent rounds expanded by default',
   'admin.logExpandedRecentRoundsExample':
     '{n} → newest round and {prev} previous rounds expanded; older rounds collapsed.',
+  'admin.battleSection.cardFrames.title': 'Ship Frames (Medium & Large)',
+  'admin.battleSection.cardFrames.desc':
+    'Frames per row in Card view for medium (9–20) and large (>20) battles',
+  'admin.cardFramesPerRowDesktop': 'Frames per row (Desktop)',
+  'admin.cardFramesPerRowPhone': 'Frames per row (Phone)',
+  'admin.cardFramesPerRowExample': '{n} per row → ~{px}px per frame',
+  'admin.cardFramesPerRowNarrowWarn':
+    'Frame too narrow; ship name and HP bar will be hard to read',
+  'unitFrame.barAria': 'HP {hp}/{maxHp} · Shield {shield}/{maxShield}',
   'admin.battleSection.liveBattle.title': 'Live Battle Controls',
   'admin.battleSection.liveBattle.desc':
     'Skip to any round or immediately force victory in the active battle',

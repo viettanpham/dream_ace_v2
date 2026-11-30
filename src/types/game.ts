@@ -1972,6 +1972,8 @@ export interface AdminConfig {
   ignoreFrontline?: boolean;
   noticeDurationSec?: number;
   logExpandedRecentRounds?: number;
+  cardFramesPerRowDesktop?: number;
+  cardFramesPerRowPhone?: number;
   supplyLoadoutSlots?: number;
   supplyUsesPerTurn?: number;
   supplyBuffMultPct?: SupplyBuffMultPctConfig;

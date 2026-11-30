@@ -118,6 +118,12 @@ import { PrestageDialog } from './PrestageDialog';
 import { CombatLogPopupSheet, PhoneUnitDetailSheet } from './BattleSheets';
 import { BattleStatsModal } from './BattleStatsModal';
 import { BattleUnitCard } from './BattleUnitCard';
+import { BattleUnitFrame, countUnitBuffDebuff } from './BattleUnitFrame';
+import { getBattleSizeClass } from '../utils/radarSizeLayout';
+import {
+  sanitizeCardFramesPerRowDesktop,
+  sanitizeCardFramesPerRowPhone,
+} from '../engine/migration';
 import { CombatLogList } from './CombatLogList';
 import { ErrorBoundary } from './ErrorBoundary';
 import { FieldSuppliesSheet } from './FieldSuppliesSheet';
@@ -1085,6 +1091,48 @@ export function BattleScreen() {
     [battle]
   );
 
+  const latestCardHandlersRef = useRef<{
+    units: CombatUnit[];
+    validBasicTargetIds: Set<string>;
+    isPhonePortrait: boolean;
+    getCardInvalidReason: (u: CombatUnit) => string | null;
+    selectTarget: (id: string) => void;
+    selectAllyTarget: (id: string) => void;
+  }>({
+    units: [],
+    validBasicTargetIds,
+    isPhonePortrait,
+    getCardInvalidReason: () => null,
+    selectTarget,
+    selectAllyTarget,
+  });
+
+  const handleFrameSelectUnit = useCallback((unitId: string) => {
+    const cur = latestCardHandlersRef.current;
+    const unit = cur.units.find((u) => u.id === unitId);
+    if (!unit) return;
+    if (unit.side === 'enemy') {
+      const frontBlocked = unit.alive && !cur.validBasicTargetIds.has(unit.id);
+      if (frontBlocked || hasStatus(unit, 'stealth')) {
+        const reason = cur.getCardInvalidReason(unit);
+        if (reason) setCardToast(reason);
+        return;
+      }
+      cur.selectTarget(unit.id);
+      setInspectedUnitId(unit.id);
+    } else {
+      cur.selectAllyTarget(unit.id);
+      setInspectedUnitId(unit.id);
+    }
+  }, []);
+
+  const handleFrameInspectUnit = useCallback((unitId: string) => {
+    setInspectedUnitId(unitId);
+    if (latestCardHandlersRef.current.isPhonePortrait) {
+      setPhoneUnitSheetId(unitId);
+    }
+  }, []);
+
   if (!battle) return null;
 
   const allies = battle.units.filter((u) => u.side === 'ally');
@@ -1707,6 +1755,10 @@ export function BattleScreen() {
     }
   };
 
+  const battleSizeClass = getBattleSizeClass(battle.units);
+  const isGridCardMode =
+    battleSizeClass === 'medium' || battleSizeClass === 'large';
+
   const getRowTitle = (row: CombatRow) =>
     row === 'front'
       ? t('common.frontRow')
@@ -1723,6 +1775,60 @@ export function BattleScreen() {
     if (check.reason === 'stealthed') return t('radar.invalidStealthed');
     if (check.reason === 'middle_row_alive') return t('radar.invalidMiddleAlive');
     return t('radar.invalidFrontAlive');
+  };
+
+  latestCardHandlersRef.current = {
+    units: battle.units,
+    validBasicTargetIds,
+    isPhonePortrait,
+    getCardInvalidReason,
+    selectTarget,
+    selectAllyTarget,
+  };
+
+  const renderCardUnitFrame = (unit: CombatUnit) => {
+    const isEnemy = unit.side === 'enemy';
+    const frontBlocked =
+      isEnemy && unit.alive && !validBasicTargetIds.has(unit.id);
+    const isTargeted = isEnemy
+      ? battle.selectedTargetId === unit.id && unit.alive
+      : hasSingleAllySkill &&
+        battle.selectedAllyTargetId === unit.id &&
+        unit.alive;
+    const canTarget = isEnemy
+      ? canPlayerManualAct && unit.alive
+      : canPlayerManualAct && unit.alive && hasSingleAllySkill;
+    const { buffCount, debuffCount } = countUnitBuffDebuff(unit.statuses);
+
+    return (
+      <BattleUnitFrame
+        key={unit.id}
+        unitId={unit.id}
+        name={unit.name}
+        level={unit.level}
+        classId={unit.classId}
+        side={unit.side}
+        isPlayer={unit.isPlayer}
+        isBoss={Boolean(unit.isBoss)}
+        alive={unit.alive}
+        hp={unit.hp}
+        maxHp={unit.derived.maxHp}
+        shield={unit.shield}
+        maxShield={unit.derived.maxShield}
+        sp={unit.sp}
+        maxSp={unit.derived.maxSp}
+        buffCount={buffCount}
+        debuffCount={debuffCount}
+        isActiveTurn={activeUnitId === unit.id && !battle.summary}
+        isTargeted={isTargeted}
+        isSelected={isTargeted || inspectedUnitId === unit.id}
+        canTarget={canTarget}
+        frontBlocked={frontBlocked}
+        isStealthed={hasStatus(unit, 'stealth')}
+        onSelectUnit={handleFrameSelectUnit}
+        onInspectUnit={handleFrameInspectUnit}
+      />
+    );
   };
 
   const renderCardUnit = (
@@ -1882,9 +1988,31 @@ export function BattleScreen() {
           </span>
         </div>
 
-        <div className="space-y-1 min-w-0">
-          {rowUnits.map((u) => renderCardUnit(u, compact, laneStatusRows[row]))}
-        </div>
+        {isGridCardMode ? (
+          (() => {
+            const frameCols = compact
+              ? sanitizeCardFramesPerRowPhone(adminConfig.cardFramesPerRowPhone)
+              : sanitizeCardFramesPerRowDesktop(
+                  adminConfig.cardFramesPerRowDesktop
+                );
+            return (
+              <div
+                data-testid={`card-frame-grid-${side}-${row}`}
+                data-frame-cols={frameCols}
+                style={{
+                  gridTemplateColumns: `repeat(${frameCols}, minmax(0, 1fr))`,
+                }}
+                className="grid gap-1 min-w-0"
+              >
+                {rowUnits.map((u) => renderCardUnitFrame(u))}
+              </div>
+            );
+          })()
+        ) : (
+          <div className="space-y-1 min-w-0">
+            {rowUnits.map((u) => renderCardUnit(u, compact, laneStatusRows[row]))}
+          </div>
+        )}
       </div>
     );
   };

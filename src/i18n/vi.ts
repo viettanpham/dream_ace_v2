@@ -2673,6 +2673,15 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.logExpandedRecentRounds': 'Số vòng gần nhất mở sẵn',
   'admin.logExpandedRecentRoundsExample':
     '{n} → vòng mới nhất và {prev} vòng trước mở sẵn, các vòng cũ gập lại.',
+  'admin.battleSection.cardFrames.title': 'Khung tàu (trận vừa và lớn)',
+  'admin.battleSection.cardFrames.desc':
+    'Số khung tàu mỗi hàng ở chế độ Thẻ khi quy mô trận vừa (9–20) hoặc lớn (>20)',
+  'admin.cardFramesPerRowDesktop': 'Số khung mỗi hàng (PC)',
+  'admin.cardFramesPerRowPhone': 'Số khung mỗi hàng (điện thoại)',
+  'admin.cardFramesPerRowExample': '{n} khung/hàng → mỗi khung khoảng {px}px',
+  'admin.cardFramesPerRowNarrowWarn':
+    'Khung quá hẹp, tên tàu và thanh máu sẽ khó đọc',
+  'unitFrame.barAria': 'HP {hp}/{maxHp} · Khiên {shield}/{maxShield}',
   'admin.battleSection.liveBattle.title': 'Điều khiển trận đang diễn ra',
   'admin.battleSection.liveBattle.desc':
     'Nhảy nhanh tới vòng bất kỳ hoặc ép thắng ngay trong trận chiến hiện tại',
