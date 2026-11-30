@@ -2682,6 +2682,10 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.cardFramesPerRowNarrowWarn':
     'Khung quá hẹp, tên tàu và thanh máu sẽ khó đọc',
   'unitFrame.barAria': 'HP {hp}/{maxHp} · Khiên {shield}/{maxShield}',
+  'battle.rowSummary': '{row} · {count} tàu · HP {hp}%',
+  'battle.rowSummaryDeadSuffix': ' · {dead} tàu chết',
+  'battle.rowActorDotAria': 'Đang tới lượt trong hàng',
+  'battle.rowSelectedDotAria': 'Đang chọn tàu trong hàng',
   'admin.battleSection.liveBattle.title': 'Điều khiển trận đang diễn ra',
   'admin.battleSection.liveBattle.desc':
     'Nhảy nhanh tới vòng bất kỳ hoặc ép thắng ngay trong trận chiến hiện tại',

@@ -2679,6 +2679,10 @@ export const EN_TRANSLATIONS = {
   'admin.cardFramesPerRowNarrowWarn':
     'Frame too narrow; ship name and HP bar will be hard to read',
   'unitFrame.barAria': 'HP {hp}/{maxHp} · Shield {shield}/{maxShield}',
+  'battle.rowSummary': '{row} · {count} ships · HP {hp}%',
+  'battle.rowSummaryDeadSuffix': ' · {dead} down',
+  'battle.rowActorDotAria': 'Active turn ship in row',
+  'battle.rowSelectedDotAria': 'Selected ship in row',
   'admin.battleSection.liveBattle.title': 'Live Battle Controls',
   'admin.battleSection.liveBattle.desc':
     'Skip to any round or immediately force victory in the active battle',

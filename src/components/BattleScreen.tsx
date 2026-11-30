@@ -306,6 +306,41 @@ export function BattleScreen() {
   const [statusBoardCollapsed, setStatusBoardCollapsed] = useState<boolean>(() =>
     readStatusBoardCollapsed()
   );
+  const [collapsedPhoneRows, setCollapsedPhoneRows] = useState<
+    Record<string, boolean>
+  >({});
+  const lastPhoneCollapseResetMetaRef = useRef<{
+    signature: string;
+    turnCounter: number;
+    round: number;
+    hadSummary: boolean;
+  } | null>(null);
+  const battleCollapseSignature = battle
+    ? `${battle.sectorId}|${battle.kind ?? 'assault'}|${battle.turnOrder.join(',')}`
+    : '';
+  useEffect(() => {
+    if (!battle) {
+      lastPhoneCollapseResetMetaRef.current = null;
+      setCollapsedPhoneRows({});
+      return;
+    }
+    const prev = lastPhoneCollapseResetMetaRef.current;
+    const isNewBattle =
+      !prev ||
+      prev.signature !== battleCollapseSignature ||
+      battle.turnCounter < prev.turnCounter ||
+      battle.round < prev.round ||
+      (prev.hadSummary && !battle.summary);
+    lastPhoneCollapseResetMetaRef.current = {
+      signature: battleCollapseSignature,
+      turnCounter: battle.turnCounter,
+      round: battle.round,
+      hadSummary: Boolean(battle.summary),
+    };
+    if (isNewBattle) {
+      setCollapsedPhoneRows({});
+    }
+  }, [battle, battleCollapseSignature]);
   const [cardToast, setCardToast] = useState<string | null>(null);
   const [voucherSkipped, setVoucherSkipped] = useState<boolean>(false);
   const [autoVoucherEnabled] = useAutoVoucherPref();
@@ -1967,6 +2002,140 @@ export function BattleScreen() {
       );
     }
 
+    const rowTextClass = isExposed
+      ? side === 'enemy'
+        ? 'text-red-300'
+        : 'text-sky-300'
+      : 'text-slate-400';
+
+    if (compact && isGridCardMode) {
+      const rowKey = `${side}-${row}`;
+      const isRowCollapsed = Boolean(collapsedPhoneRows[rowKey]);
+      const togglePhoneRow = () =>
+        setCollapsedPhoneRows((prev) => ({
+          ...prev,
+          [rowKey]: !prev[rowKey],
+        }));
+
+      if (isRowCollapsed) {
+        const hpSum = rowUnits.reduce(
+          (sum, u) => sum + (u.alive ? Math.max(0, u.hp) : 0),
+          0
+        );
+        const maxHpSum = rowUnits.reduce(
+          (sum, u) => sum + Math.max(0, u.derived.maxHp),
+          0
+        );
+        const rowHpPct =
+          maxHpSum > 0
+            ? Math.max(0, Math.min(100, Math.round((hpSum / maxHpSum) * 100)))
+            : 0;
+        const deadCount = rowUnits.filter((u) => !u.alive).length;
+        const deadSuffix =
+          deadCount > 0
+            ? t('battle.rowSummaryDeadSuffix', { dead: deadCount })
+            : '';
+        const summaryLine = `${t('battle.rowSummary', {
+          row: getRowTitle(row),
+          count: rowUnits.length,
+          hp: rowHpPct,
+        })}${deadSuffix}`;
+        const hasActorInRow =
+          !battle.summary &&
+          activeUnitId !== null &&
+          rowUnits.some((u) => u.id === activeUnitId);
+        const hasSelectedInRow = rowUnits.some((u) => {
+          const isTargetedUnit =
+            side === 'enemy'
+              ? battle.selectedTargetId === u.id && u.alive
+              : hasSingleAllySkill &&
+                battle.selectedAllyTargetId === u.id &&
+                u.alive;
+          return isTargetedUnit || inspectedUnitId === u.id;
+        });
+
+        return (
+          <div
+            key={rowKey}
+            data-card-row={rowKey}
+            data-row-state={exposure}
+            className={`min-w-0 overflow-hidden rounded-lg border p-1.5 flex flex-col gap-1 ${borderClasses}`}
+          >
+            <button
+              type="button"
+              data-testid={`card-row-toggle-${rowKey}`}
+              aria-expanded={false}
+              onClick={togglePhoneRow}
+              className="w-full min-h-[44px] px-1.5 flex items-center justify-between gap-1.5 text-left text-[12px] font-mono-nums font-bold min-w-0 cursor-pointer rounded hover:bg-slate-900/40"
+            >
+              <span className="min-w-0 flex-1 flex items-center gap-1.5">
+                <span aria-hidden="true" className="shrink-0 text-[10px] text-slate-300">
+                  ▶
+                </span>
+                <span className={`truncate ${rowTextClass}`}>{summaryLine}</span>
+              </span>
+              {(hasActorInRow || hasSelectedInRow) && (
+                <span className="shrink-0 flex items-center gap-1">
+                  {hasActorInRow && (
+                    <span
+                      data-testid={`card-row-actor-dot-${rowKey}`}
+                      aria-label={t('battle.rowActorDotAria')}
+                      title={t('battle.rowActorDotAria')}
+                      className="w-2 h-2 rounded-full bg-orange-400 shrink-0"
+                    />
+                  )}
+                  {hasSelectedInRow && (
+                    <span
+                      data-testid={`card-row-selected-dot-${rowKey}`}
+                      aria-label={t('battle.rowSelectedDotAria')}
+                      title={t('battle.rowSelectedDotAria')}
+                      className="w-2 h-2 rounded-full bg-white shrink-0"
+                    />
+                  )}
+                </span>
+              )}
+            </button>
+          </div>
+        );
+      }
+
+      const frameCols = sanitizeCardFramesPerRowPhone(
+        adminConfig.cardFramesPerRowPhone
+      );
+      return (
+        <div
+          key={rowKey}
+          data-card-row={rowKey}
+          data-row-state={exposure}
+          className={`min-w-0 overflow-hidden rounded-lg border p-1.5 flex flex-col gap-1 ${borderClasses}`}
+        >
+          <button
+            type="button"
+            data-testid={`card-row-toggle-${rowKey}`}
+            aria-expanded={true}
+            onClick={togglePhoneRow}
+            className="w-full min-h-[44px] px-1.5 flex items-center gap-1.5 text-left text-[12px] font-mono-nums font-bold min-w-0 cursor-pointer rounded hover:bg-slate-900/40"
+          >
+            <span aria-hidden="true" className="shrink-0 text-[10px] text-slate-300">
+              ▼
+            </span>
+            <span className={`truncate ${rowTextClass}`}>{getRowTitle(row)}</span>
+          </button>
+
+          <div
+            data-testid={`card-frame-grid-${rowKey}`}
+            data-frame-cols={frameCols}
+            style={{
+              gridTemplateColumns: `repeat(${frameCols}, minmax(0, 1fr))`,
+            }}
+            className="grid gap-1 min-w-0"
+          >
+            {rowUnits.map((u) => renderCardUnitFrame(u))}
+          </div>
+        </div>
+      );
+    }
+
     return (
       <div
         key={`${side}-${row}`}
@@ -1975,17 +2144,7 @@ export function BattleScreen() {
         className={`min-w-0 overflow-hidden rounded-lg border p-1.5 flex flex-col gap-1 ${borderClasses}`}
       >
         <div className="flex items-center px-1 text-[12px] font-mono-nums font-bold min-w-0">
-          <span
-            className={
-              isExposed
-                ? side === 'enemy'
-                  ? 'text-red-300'
-                  : 'text-sky-300'
-                : 'text-slate-400'
-            }
-          >
-            {getRowTitle(row)}
-          </span>
+          <span className={rowTextClass}>{getRowTitle(row)}</span>
         </div>
 
         {isGridCardMode ? (
