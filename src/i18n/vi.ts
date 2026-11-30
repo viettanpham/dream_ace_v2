@@ -1318,6 +1318,12 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'map.siege.reason.busy': 'Đang bận',
   'map.siege.reason.not_allied': 'Không phải phe ta',
   'map.siege.listPct': 'S {shieldPct}% · H {hpPct}%',
+  'map.baseList.title': 'Căn cứ đã mở {open}/{total}',
+  'map.baseList.groupHome': 'Căn cứ gốc',
+  'map.baseList.groupHop1': 'Tuyến 1 · nối trực tiếp với căn cứ gốc',
+  'map.baseList.groupHopN': 'Tuyến {hop} · cách gốc {hop} chặng',
+  'map.baseList.groupOther': 'Tuyến khác',
+  'map.baseList.linkedWith': 'nối với: {names}',
 
   // Sửa lỗi màn hình chiến đấu: Biểu đồ trống, Nhật ký bám đáy, Cuồng nộ gọn, Error Boundaries
   'stats.noData': 'Chưa có dữ liệu',

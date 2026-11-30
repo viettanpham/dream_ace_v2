@@ -31,6 +31,7 @@ import { MECH_CLASS_LIST } from '../data/classes';
 import { DROP_CONFIG } from '../data/items';
 import {
   getActiveMap,
+  getMapNodes,
   getSectorById,
   getTokenShapeForBaseType,
   MAP_LANES,
@@ -43,11 +44,13 @@ import {
 } from '../engine/combat';
 import { clampEnemyLevel, getEnemyLevelBand } from '../engine/enemyLevel';
 import { levelConClass } from '../utils/levelCon';
+import { groupBasesByHops } from '../utils/baseListGroups';
 import {
   getBattleOptions,
   isAlliedFrontline,
   isContested,
   isVisible,
+  neighbours,
   pickDefaultBattle,
 } from '../engine/frontline';
 import { getActivePirateIncidentForNode } from '../engine/pirates';
@@ -441,8 +444,13 @@ export function MapView() {
     }
   };
 
+  const detailPanelRef = useRef<HTMLElement | null>(null);
+
   useEffect(() => {
     setRepairFeedback(null);
+    if (detailPanelRef.current) {
+      detailPanelRef.current.scrollTop = 0;
+    }
   }, [selectedSectorId]);
 
   const mapViewportRef = useRef<HTMLDivElement | null>(null);
@@ -504,6 +512,19 @@ export function MapView() {
 
   const effectiveSquadSize =
     adminConfig.battleSizeOverride ?? selectedSector.squadSize;
+  const deployCtaLabel =
+    selectedDefaultBattleKind === 'defend' ||
+    (selectedDefaultBattleKind === null && selectedBaseState.underAttack)
+      ? t('map.defendBtn', { size: effectiveSquadSize })
+      : selectedDefaultBattleKind === 'patrol' ||
+        (selectedDefaultBattleKind === null &&
+          selectedBaseState.faction === 'allied')
+      ? t('map.patrolBtn', { size: effectiveSquadSize })
+      : t('map.assaultBtn', { size: effectiveSquadSize });
+  const topDeployCtaLabel = `${getSectorName(
+    lang,
+    selectedSector.id
+  )} · ${deployCtaLabel}`;
   const selectedDropConfig = DROP_CONFIG[selectedSector.difficulty];
   const selectedDefaultBattleOption = selectedDefaultBattleKind
     ? selectedBattleOptions.find(
@@ -927,7 +948,7 @@ export function MapView() {
     }
   };
 
-  const renderBriefingBody = () => {
+  const renderBriefingBody = (deployAtTop = false) => {
     const garrisonList =
       selectedBaseState.faction === 'allied'
         ? selectedSector.alliedGarrison
@@ -939,15 +960,6 @@ export function MapView() {
     const defaultBattleKind = selectedDefaultBattleKind;
     const canDeploy = selectedCanDeploy;
     const blockedReasonText = selectedBlockedReasonText;
-
-    const deployCtaLabel =
-      defaultBattleKind === 'defend' ||
-      (defaultBattleKind === null && selectedBaseState.underAttack)
-        ? t('map.defendBtn', { size: effectiveSquadSize })
-        : defaultBattleKind === 'patrol' ||
-          (defaultBattleKind === null && isAllied)
-        ? t('map.patrolBtn', { size: effectiveSquadSize })
-        : t('map.assaultBtn', { size: effectiveSquadSize });
 
     const siegeCfg = sanitizeBaseSiegeConfig(adminConfig.baseSiege);
     const siege = getBaseSiege(selectedBaseState, selectedSector.baseType, siegeCfg);
@@ -1056,8 +1068,44 @@ export function MapView() {
       }
     };
 
+    const deployActionBlock = (
+      <>
+        {/* Deploy Button */}
+        <button
+          type="button"
+          data-testid="map-deploy-btn"
+          disabled={!canDeploy}
+          title={blockedReasonText}
+          onClick={() => {
+            if (!defaultBattleKind) return;
+            setMobileBriefingOpen(false);
+            startBattle(selectedSector.id);
+          }}
+          className={`w-full min-h-[48px] px-4 inline-flex items-center justify-center gap-2 rounded-lg font-bold text-sm transition-colors disabled:opacity-45 disabled:cursor-not-allowed ${
+            !canDeploy
+              ? 'bg-slate-800 text-slate-400 border border-slate-700'
+              : selectedBaseState.underAttack
+              ? 'bg-red-500 hover:bg-red-400 text-white cursor-pointer'
+              : 'bg-amber-500 hover:bg-amber-400 text-slate-950 cursor-pointer'
+          }`}
+        >
+          <Rocket className="w-4 h-4" />
+          <span>{deployCtaLabel}</span>
+        </button>
+        {!canDeploy && blockedReasonText && (
+          <p
+            data-testid="map-deploy-blocked-reason"
+            className="text-xs text-slate-400 text-center"
+          >
+            {blockedReasonText}
+          </p>
+        )}
+      </>
+    );
+
     return (
       <div className="space-y-4">
+        {deployAtTop && deployActionBlock}
         {/* Title + Faction / Type / Status Badges */}
         <div>
           <div className="flex flex-wrap items-center gap-1.5 text-[11px] mb-1">
@@ -1704,36 +1752,7 @@ export function MapView() {
           )}
         </div>
 
-        {/* Deploy Button */}
-        <button
-          type="button"
-          data-testid="map-deploy-btn"
-          disabled={!canDeploy}
-          title={blockedReasonText}
-          onClick={() => {
-            if (!defaultBattleKind) return;
-            setMobileBriefingOpen(false);
-            startBattle(selectedSector.id);
-          }}
-          className={`w-full min-h-[48px] px-4 inline-flex items-center justify-center gap-2 rounded-lg font-bold text-sm transition-colors disabled:opacity-45 disabled:cursor-not-allowed ${
-            !canDeploy
-              ? 'bg-slate-800 text-slate-400 border border-slate-700'
-              : selectedBaseState.underAttack
-              ? 'bg-red-500 hover:bg-red-400 text-white cursor-pointer'
-              : 'bg-amber-500 hover:bg-amber-400 text-slate-950 cursor-pointer'
-          }`}
-        >
-          <Rocket className="w-4 h-4" />
-          <span>{deployCtaLabel}</span>
-        </button>
-        {!canDeploy && blockedReasonText && (
-          <p
-            data-testid="map-deploy-blocked-reason"
-            className="text-xs text-slate-400 text-center"
-          >
-            {blockedReasonText}
-          </p>
-        )}
+        {!deployAtTop && deployActionBlock}
       </div>
     );
   };
@@ -1819,6 +1838,7 @@ export function MapView() {
 
             <button
               type="button"
+              data-testid="map-header-deploy-btn"
               disabled={!selectedCanDeploy}
               title={selectedBlockedReasonText}
               onClick={() => {
@@ -1828,10 +1848,7 @@ export function MapView() {
               className="flex-1 sm:flex-none min-h-[44px] px-4 inline-flex items-center justify-center gap-2 rounded-lg bg-amber-500 hover:bg-amber-400 active:bg-amber-600 disabled:opacity-45 disabled:cursor-not-allowed text-slate-950 font-semibold text-xs sm:text-sm transition-colors cursor-pointer whitespace-nowrap"
             >
               <Rocket className="w-4 h-4" />
-              <span>
-                {t('hangar.deploySquad')} ({getClassName(lang, activeGear.classId)}{' '}
-                Lv.{activeGear.level})
-              </span>
+              <span>{topDeployCtaLabel}</span>
             </button>
           </div>
         </div>
@@ -2567,155 +2584,245 @@ export function MapView() {
       </section>
 
       {/* Base List + Desktop Inline Base Panel */}
-      <div
-        className={`grid grid-cols-1 lg:grid-cols-12 gap-4 items-start ${
-          isPhone ? 'pb-16' : ''
-        }`}
-      >
-        <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-3">
-          {SECTORS_CATALOG.map((sector) => {
-            const unlocked = pilot.unlockedSectorIds.includes(sector.id);
-            const isSelected = sector.id === selectedSector.id;
-            const st = getBaseState(pilot, sector.id);
-            const stSiege = getBaseSiege(
-              st,
-              sector.baseType,
-              adminConfig.baseSiege
-            );
-            const stBelowMax =
-              stSiege.shield < stSiege.maxShield || stSiege.hp < stSiege.maxHp;
-            const stSiegePct = stBelowMax ? getSiegePct(stSiege) : null;
-            const inc = getBaseMonthlyIncome(sector, st);
-            const scale = adminConfig.battleSizeOverride ?? sector.squadSize;
-            const isSquare =
-              getTokenShapeForBaseType(sector.baseType) === 'square';
+      {(() => {
+        const mapNodes = getMapNodes();
+        const sectorById = new Map(mapNodes.map((s) => [s.id, s]));
+        const alliedSectors = mapNodes.filter(
+          (s) => getBaseState(pilot, s.id).faction === 'allied'
+        );
+        const capitalHomeIds = alliedSectors
+          .filter((s) => s.baseType === 'capital')
+          .map((s) => s.id);
+        const homeIds =
+          capitalHomeIds.length > 0
+            ? capitalHomeIds
+            : alliedSectors.map((s) => s.id);
+        const groupedBases = groupBasesByHops(
+          mapNodes.map((s) => ({ id: s.id, name: getSectorName(lang, s.id) })),
+          neighbours,
+          homeIds,
+          (id) => pilot.unlockedSectorIds.includes(id)
+        );
+        const openCount = groupedBases.reduce(
+          (sum, g) => sum + g.ids.length,
+          0
+        );
 
-            return (
-              <button
-                key={sector.id}
-                type="button"
-                disabled={!unlocked}
-                onClick={() => handleSelectSector(sector.id)}
-                className={`rounded-lg border p-3.5 text-left transition-colors space-y-2 ${
-                  !unlocked
-                    ? 'border-slate-800/60 bg-[#090D14]/60 opacity-60 cursor-not-allowed'
-                    : isSelected
-                    ? 'border-amber-400/80 bg-slate-900/95 cursor-pointer'
-                    : 'border-slate-800/90 bg-[#0C121D]/95 hover:border-slate-700 cursor-pointer'
-                }`}
+        return (
+          <div
+            className={`grid grid-cols-1 lg:grid-cols-12 gap-4 items-start ${
+              isPhone ? 'pb-16' : ''
+            }`}
+          >
+            <div
+              data-testid="map-base-list"
+              className="lg:col-span-7 space-y-3 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto lg:pr-1"
+            >
+              <div
+                data-testid="map-base-list-title"
+                className="text-xs font-semibold uppercase tracking-wider text-slate-300 px-0.5"
               >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="text-[11px] text-slate-400 flex flex-wrap items-center gap-1.5">
-                      <span
-                        className={`inline-block w-2.5 h-2.5 border ${
-                          isSquare ? 'rounded-[2px]' : 'rounded-full'
-                        }`}
-                        style={{
-                          borderColor: FACTION_RING_HEX[st.faction],
-                        }}
-                      />
-                      <span>
-                        {t(`map.baseType.${sector.baseType}` as never)}
-                      </span>
-                      <span>·</span>
-                      <span className="font-mono-nums text-slate-200 font-semibold">
-                        Lv{sector.baseLevel}
-                      </span>
+                {t('map.baseList.title', {
+                  open: openCount,
+                  total: mapNodes.length,
+                })}
+              </div>
+
+              {groupedBases.map((group) => {
+                const groupTestId =
+                  group.hop < 0 ? 'other' : String(group.hop);
+                const groupLabel =
+                  group.hop === 0
+                    ? t('map.baseList.groupHome')
+                    : group.hop === 1
+                    ? t('map.baseList.groupHop1')
+                    : group.hop > 1
+                    ? t('map.baseList.groupHopN', { hop: group.hop })
+                    : t('map.baseList.groupOther');
+
+                return (
+                  <div
+                    key={groupTestId}
+                    data-testid={`map-list-group-${groupTestId}`}
+                    className="space-y-2"
+                  >
+                    <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 px-0.5">
+                      {groupLabel}
+                    </h3>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {group.ids.map((sectorId) => {
+                        const sector = sectorById.get(sectorId);
+                        if (!sector) return null;
+                        const isSelected = sector.id === selectedSector.id;
+                        const st = getBaseState(pilot, sector.id);
+                        const stSiege = getBaseSiege(
+                          st,
+                          sector.baseType,
+                          adminConfig.baseSiege
+                        );
+                        const stBelowMax =
+                          stSiege.shield < stSiege.maxShield ||
+                          stSiege.hp < stSiege.maxHp;
+                        const stSiegePct = stBelowMax
+                          ? getSiegePct(stSiege)
+                          : null;
+                        const inc = getBaseMonthlyIncome(sector, st);
+                        const scale =
+                          adminConfig.battleSizeOverride ?? sector.squadSize;
+                        const isSquare =
+                          getTokenShapeForBaseType(sector.baseType) ===
+                          'square';
+                        const linkedText =
+                          group.hop > 0
+                            ? group.linkedNamesById[sector.id]
+                            : undefined;
+
+                        return (
+                          <button
+                            key={sector.id}
+                            type="button"
+                            data-testid={`map-list-card-${sector.id}`}
+                            onClick={() => handleSelectSector(sector.id)}
+                            className={`rounded-lg border p-3.5 text-left transition-colors space-y-2 ${
+                              isSelected
+                                ? 'border-amber-400/80 bg-slate-900/95 cursor-pointer'
+                                : 'border-slate-800/90 bg-[#0C121D]/95 hover:border-slate-700 cursor-pointer'
+                            }`}
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <div className="text-[11px] text-slate-400 flex flex-wrap items-center gap-1.5">
+                                  <span
+                                    className={`inline-block w-2.5 h-2.5 border ${
+                                      isSquare
+                                        ? 'rounded-[2px]'
+                                        : 'rounded-full'
+                                    }`}
+                                    style={{
+                                      borderColor: FACTION_RING_HEX[st.faction],
+                                    }}
+                                  />
+                                  <span>
+                                    {t(`map.baseType.${sector.baseType}` as never)}
+                                  </span>
+                                  <span>·</span>
+                                  <span className="font-mono-nums text-slate-200 font-semibold">
+                                    Lv{sector.baseLevel}
+                                  </span>
+                                </div>
+                                <h2 className="font-display text-lg font-bold text-slate-100 leading-tight truncate mt-0.5">
+                                  {getSectorName(lang, sector.id)}
+                                </h2>
+                                {linkedText && (
+                                  <p className="text-[11px] text-slate-400 truncate">
+                                    {t('map.baseList.linkedWith', {
+                                      names: linkedText,
+                                    })}
+                                  </p>
+                                )}
+                              </div>
+
+                              <span
+                                className={`text-[10px] font-semibold px-1.5 py-0.5 rounded border shrink-0 ${
+                                  FACTION_BADGE_CLASS[st.faction]
+                                }`}
+                              >
+                                {t(`map.faction.${st.faction}` as never)}
+                              </span>
+                            </div>
+
+                            {/* Status Badges */}
+                            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                              <span className="font-mono-nums text-sky-300 font-semibold">
+                                {scale}v{scale}
+                              </span>
+                              {sector.hasBoss && (
+                                <span className="inline-flex items-center gap-0.5 text-red-400 font-semibold">
+                                  · <Skull className="w-3 h-3" /> BOSS
+                                </span>
+                              )}
+                              {st.underAttack && (
+                                <span className="px-1.5 py-0.5 rounded bg-red-500/20 border border-red-500/60 text-red-200 font-semibold">
+                                  {t('map.underAttack', {
+                                    months: st.attackCountdownMonths,
+                                  })}
+                                </span>
+                              )}
+                              {st.faction === 'allied' &&
+                                st.status === 'damaged' && (
+                                  <span className="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-500/50 text-amber-200 font-semibold">
+                                    {t('map.status.damaged')}
+                                  </span>
+                                )}
+                              {st.faction === 'allied' &&
+                                st.status === 'repairing' && (
+                                  <span className="px-1.5 py-0.5 rounded bg-sky-500/20 border border-sky-500/50 text-sky-200 font-semibold">
+                                    {t('map.status.repairing', {
+                                      months: st.repairMonthsRemaining,
+                                    })}
+                                  </span>
+                                )}
+                              {stSiegePct && (
+                                <span
+                                  data-testid={`map-list-siege-pct-${sector.id}`}
+                                  className={`font-mono-nums font-semibold ${
+                                    stSiege.shield === 0
+                                      ? 'text-red-300'
+                                      : 'text-cyan-300'
+                                  }`}
+                                >
+                                  {t('map.siege.listPct', {
+                                    shieldPct: stSiegePct.shieldPct,
+                                    hpPct: stSiegePct.hpPct,
+                                  })}
+                                </span>
+                              )}
+                            </div>
+
+                            <div className="flex items-center justify-between pt-2 border-t border-slate-800/80 text-[11px] font-mono-nums text-slate-300">
+                              <span
+                                className={
+                                  DIFFICULTY_TEXT_CLASS[sector.difficulty]
+                                }
+                              >
+                                {getDifficultyLabel(lang, sector.difficulty)}
+                              </span>
+                              {st.faction === 'allied' ? (
+                                <span
+                                  className={
+                                    inc.credits > 0
+                                      ? 'text-emerald-400'
+                                      : 'text-amber-400'
+                                  }
+                                >
+                                  +{inc.credits} CR · +{inc.warPoints} WP/mo
+                                </span>
+                              ) : (
+                                <span className="text-slate-400">
+                                  +{sector.monthlyCredits} CR/mo
+                                </span>
+                              )}
+                            </div>
+                          </button>
+                        );
+                      })}
                     </div>
-                    <h2 className="font-display text-lg font-bold text-slate-100 leading-tight truncate mt-0.5">
-                      {getSectorName(lang, sector.id)}
-                    </h2>
                   </div>
+                );
+              })}
+            </div>
 
-                  {unlocked ? (
-                    <span
-                      className={`text-[10px] font-semibold px-1.5 py-0.5 rounded border shrink-0 ${
-                        FACTION_BADGE_CLASS[st.faction]
-                      }`}
-                    >
-                      {t(`map.faction.${st.faction}` as never)}
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1 text-[11px] text-slate-500 shrink-0">
-                      <Lock className="w-3 h-3" />
-                      <span>{t('common.locked')}</span>
-                    </span>
-                  )}
-                </div>
-
-                {/* Status Badges */}
-                <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                  <span className="font-mono-nums text-sky-300 font-semibold">
-                    {scale}v{scale}
-                  </span>
-                  {sector.hasBoss && (
-                    <span className="inline-flex items-center gap-0.5 text-red-400 font-semibold">
-                      · <Skull className="w-3 h-3" /> BOSS
-                    </span>
-                  )}
-                  {st.underAttack && (
-                    <span className="px-1.5 py-0.5 rounded bg-red-500/20 border border-red-500/60 text-red-200 font-semibold">
-                      {t('map.underAttack', {
-                        months: st.attackCountdownMonths,
-                      })}
-                    </span>
-                  )}
-                  {st.faction === 'allied' && st.status === 'damaged' && (
-                    <span className="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-500/50 text-amber-200 font-semibold">
-                      {t('map.status.damaged')}
-                    </span>
-                  )}
-                  {st.faction === 'allied' && st.status === 'repairing' && (
-                    <span className="px-1.5 py-0.5 rounded bg-sky-500/20 border border-sky-500/50 text-sky-200 font-semibold">
-                      {t('map.status.repairing', {
-                        months: st.repairMonthsRemaining,
-                      })}
-                    </span>
-                  )}
-                  {stSiegePct && (
-                    <span
-                      data-testid={`map-list-siege-pct-${sector.id}`}
-                      className={`font-mono-nums font-semibold ${
-                        stSiege.shield === 0 ? 'text-red-300' : 'text-cyan-300'
-                      }`}
-                    >
-                      {t('map.siege.listPct', {
-                        shieldPct: stSiegePct.shieldPct,
-                        hpPct: stSiegePct.hpPct,
-                      })}
-                    </span>
-                  )}
-                </div>
-
-                <div className="flex items-center justify-between pt-2 border-t border-slate-800/80 text-[11px] font-mono-nums text-slate-300">
-                  <span className={DIFFICULTY_TEXT_CLASS[sector.difficulty]}>
-                    {getDifficultyLabel(lang, sector.difficulty)}
-                  </span>
-                  {st.faction === 'allied' ? (
-                    <span
-                      className={
-                        inc.credits > 0 ? 'text-emerald-400' : 'text-amber-400'
-                      }
-                    >
-                      +{inc.credits} CR · +{inc.warPoints} WP/mo
-                    </span>
-                  ) : (
-                    <span className="text-slate-400">
-                      +{sector.monthlyCredits} CR/mo
-                    </span>
-                  )}
-                </div>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Desktop Inline Base Briefing Panel (>= lg) */}
-        <section className="hidden lg:block lg:col-span-5 rounded-lg border border-slate-800/90 bg-[#0C121D]/95 p-5">
-          {renderBriefingBody()}
-        </section>
-      </div>
+            {/* Desktop Inline Base Briefing Panel (>= lg) */}
+            <section
+              ref={detailPanelRef}
+              data-testid="map-detail-panel"
+              className="hidden lg:block lg:col-span-5 lg:sticky lg:top-2 lg:max-h-[calc(100vh-1rem)] lg:overflow-y-auto rounded-lg border border-slate-800/90 bg-[#0C121D]/95 p-5"
+            >
+              {renderBriefingBody(true)}
+            </section>
+          </div>
+        );
+      })()}
 
       {/* Phone Sticky Bottom Action Bar (< 640px, sits above bottom tab bar) */}
       {isPhone && (

@@ -1316,6 +1316,12 @@ export const EN_TRANSLATIONS = {
   'map.siege.reason.busy': 'Busy',
   'map.siege.reason.not_allied': 'Not allied',
   'map.siege.listPct': 'S {shieldPct}% · H {hpPct}%',
+  'map.baseList.title': 'Open bases {open}/{total}',
+  'map.baseList.groupHome': 'Home base',
+  'map.baseList.groupHop1': 'Tier 1 · direct link to home',
+  'map.baseList.groupHopN': 'Tier {hop} · {hop} hops from home',
+  'map.baseList.groupOther': 'Other routes',
+  'map.baseList.linkedWith': 'linked to: {names}',
 
   // Battle Screen Fixes: Empty Charts, Combat Log Stick-to-Bottom, Turn Queue Enrage, Error Boundaries
   'stats.noData': 'No data yet',
