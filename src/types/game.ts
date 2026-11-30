@@ -1331,6 +1331,7 @@ export type CombatLogTag =
 
 export type CombatLogTemplateKey =
   | 'log.battleStart'
+  | 'log.defenderReinforcements'
   | 'log.activeEvent'
   | 'log.sectorSupply'
   | 'log.npcBuffCards'
@@ -2025,7 +2026,18 @@ export interface AdminConfig {
   events?: GameEvent[];
   eventCaps?: Partial<Record<EventModifierTarget, EventCapRule>>;
   eventTimezone?: string;
+  reinforcements?: ReinforcementsConfig;
   showRawI18nKeys: boolean;
+}
+
+export interface ReinforcementsRange {
+  min: number;
+  max: number;
+}
+
+export interface ReinforcementsConfig {
+  enabled: boolean;
+  byBaseType: Record<BaseType, ReinforcementsRange>;
 }
 
 export type CardShopChestKind = 'active' | 'passive';

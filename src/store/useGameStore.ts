@@ -102,6 +102,7 @@ import {
 import {
   sanitizeBattleSizeOverride,
   sanitizeMaxUnitsPerSide,
+  sanitizeReinforcementsConfig,
   sanitizeRewardSoftCapUnits,
   sanitizeSectorSizeRanges,
 } from '../engine/battleSize';
@@ -7356,6 +7357,11 @@ export const useGameStore = create<GameStoreState>()(
                 ? patch.voice
                 : state.adminConfig.voice
             ),
+            reinforcements: sanitizeReinforcementsConfig(
+              patch.reinforcements !== undefined
+                ? patch.reinforcements
+                : state.adminConfig.reinforcements
+            ),
             ...sanitizeSupplyShopExtraConfig({
               supplyShopMaxRefreshes:
                 patch.supplyShopMaxRefreshes ??
@@ -7953,6 +7959,9 @@ export const useGameStore = create<GameStoreState>()(
               cardShop: sanitizeCardShopConfig(rawAdmin.cardShop),
               voice: sanitizeVoiceConfig(
                 rawAdmin.voice as AdminConfig['voice']
+              ),
+              reinforcements: sanitizeReinforcementsConfig(
+                rawAdmin.reinforcements as AdminConfig['reinforcements']
               ),
               rewardMultiplier:
                 typeof state.adminConfig.rewardMultiplier === 'number' &&

@@ -872,6 +872,18 @@ function formatCombatLogBody(
       return translate(lang, 'log.activeEvent', { name, summary });
     }
 
+    case 'log.defenderReinforcements': {
+      const n = Math.max(0, Math.floor(Number(p.n ?? 0)));
+      const sideKey =
+        p.side === 'ally'
+          ? 'log.reinforcementSide.ally'
+          : 'log.reinforcementSide.enemy';
+      return translate(lang, 'log.defenderReinforcements', {
+        n,
+        side: translate(lang, sideKey),
+      });
+    }
+
     case 'log.sectorSupply': {
       const n = Math.max(0, Math.min(100, Math.round(Number(p.n ?? 100))));
       return translate(lang, 'log.sectorSupply', { n });

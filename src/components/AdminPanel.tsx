@@ -45,6 +45,7 @@ import { CardShopAdminBlock } from './admin/CardShopAdminBlock';
 import { BuffCardsAdminBlock } from './admin/BuffCardsAdminBlock';
 import { CardTiersMedalsAdminBlock } from './admin/CardTiersMedalsAdminBlock';
 import { BattleSizeAdminBlock } from './admin/BattleSizeAdminBlock';
+import { ReinforcementsAdminBlock } from './admin/ReinforcementsAdminBlock';
 import {
   sanitizeBattleSizeOverride,
   sanitizeMaxUnitsPerSide,
@@ -2363,6 +2364,18 @@ export function AdminPanel() {
                       t={t}
                     />
                   </div>
+                </AdminSection>
+
+                <AdminSection
+                  id="reinforcements"
+                  title={t('admin.reinforcements.sectionTitle')}
+                  description={t('admin.reinforcements.sectionDesc')}
+                >
+                  <ReinforcementsAdminBlock
+                    adminConfig={adminConfig}
+                    adminUpdateConfig={adminUpdateConfig}
+                    t={t}
+                  />
                 </AdminSection>
 
                 {/* 2. Test Cheats */}

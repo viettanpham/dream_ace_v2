@@ -19,6 +19,8 @@ import {
   pickEnemyArchetypesForSize,
   pickNpcFillClasses,
   rollBattleSize,
+  rollReinforcements,
+  sanitizeReinforcementsConfig,
   sanitizeRewardSoftCapUnits,
   scaleFormationConfigForSideSize,
 } from './battleSize';
@@ -30,7 +32,7 @@ import {
 } from './events';
 import { EMPTY_STAT_BLOCK, MECH_CLASSES, MECH_CLASS_LIST } from '../data/classes';
 import { DEFAULT_FORMATION_CONFIG, FORMATION_ROWS } from '../data/formationConfig';
-import { getSectorById } from '../data/maps';
+import { getMapNodeById, getSectorById } from '../data/maps';
 import {
   ALLY_PILOT_POOL,
   ENEMY_ARCHETYPE_DEFS,
@@ -895,8 +897,42 @@ export function createInitialBattleState(
           battleCeiling,
           rng
         );
-  const allySize: BattleSize = rolledSize.allies;
-  const enemySize: BattleSize = rolledSize.enemies;
+  const matchedSector = sectorId ? getMapNodeById(sectorId) : undefined;
+  let allySize: BattleSize = rolledSize.allies;
+  let enemySize: BattleSize = rolledSize.enemies;
+  let reinforcementCount = 0;
+  let reinforcementSide: 'ally' | 'enemy' | null = null;
+  if (
+    explicitOverride === null &&
+    matchedSector &&
+    (resolvedKind === 'assault' || resolvedKind === 'defend')
+  ) {
+    const reinforcementsCfg = sanitizeReinforcementsConfig(
+      adminConfig?.reinforcements
+    );
+    const rawReinf = rollReinforcements(
+      rng,
+      matchedSector.baseType,
+      reinforcementsCfg
+    );
+    if (rawReinf > 0) {
+      if (resolvedKind === 'assault') {
+        const boosted = Math.min(battleCeiling, enemySize + rawReinf);
+        reinforcementCount = Math.max(0, boosted - enemySize);
+        if (reinforcementCount > 0) {
+          enemySize = boosted;
+          reinforcementSide = 'enemy';
+        }
+      } else {
+        const boosted = Math.min(battleCeiling, allySize + rawReinf);
+        reinforcementCount = Math.max(0, boosted - allySize);
+        if (reinforcementCount > 0) {
+          allySize = boosted;
+          reinforcementSide = 'ally';
+        }
+      }
+    }
+  }
   const squadSize: BattleSize = allySize;
   const allyFormationConfig = scaleFormationConfigForSideSize(
     formationConfig,
@@ -1305,9 +1341,25 @@ export function createInitialBattleState(
     },
   }));
 
+  const reinforcementLog: CombatLogEntry | null =
+    reinforcementCount > 0 && reinforcementSide
+      ? {
+          id: nextId('log'),
+          round: 1,
+          actorName: sector.name,
+          tag: 'SYSTEM',
+          templateKey: 'log.defenderReinforcements',
+          params: {
+            n: reinforcementCount,
+            side: reinforcementSide,
+          },
+        }
+      : null;
+
   const baseInitialLog = [
     ...(sectorSupplyLog ? [sectorSupplyLog] : []),
     openingLog,
+    ...(reinforcementLog ? [reinforcementLog] : []),
     ...activeEventLogs,
     ...npcBuffLogs,
   ];

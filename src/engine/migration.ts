@@ -63,10 +63,13 @@ import {
   sanitizeNpcBuffCardsConfig,
 } from './buffCards';
 import {
+  cloneReinforcementsConfig,
   DEFAULT_MAX_UNITS_PER_SIDE,
+  DEFAULT_REINFORCEMENTS_CONFIG,
   DEFAULT_REWARD_SOFT_CAP_UNITS,
   sanitizeBattleSizeOverride,
   sanitizeMaxUnitsPerSide,
+  sanitizeReinforcementsConfig,
   sanitizeRewardSoftCapUnits,
   sanitizeSectorSizeRanges,
 } from './battleSize';
@@ -663,6 +666,7 @@ export function createDefaultAdminConfig(): AdminConfig {
     events: cloneDefaultEvents(),
     eventCaps: cloneDefaultEventCaps(),
     eventTimezone: DEFAULT_EVENT_TIMEZONE,
+    reinforcements: cloneReinforcementsConfig(DEFAULT_REINFORCEMENTS_CONFIG),
     showRawI18nKeys: false,
   };
 }
@@ -1291,6 +1295,7 @@ export function migrateSaveData(
     events: sanitizeGameEvents(rawAdmin.events),
     eventCaps: sanitizeEventCaps(rawAdmin.eventCaps),
     eventTimezone: sanitizeEventTimezone(rawAdmin.eventTimezone),
+    reinforcements: sanitizeReinforcementsConfig(rawAdmin.reinforcements),
     showRawI18nKeys: Boolean(rawAdmin.showRawI18nKeys),
   };
 

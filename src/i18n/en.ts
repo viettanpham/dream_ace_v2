@@ -796,6 +796,9 @@ export const EN_TRANSLATIONS = {
   // Combat Log Templates
   'log.battleStart':
     'Engagement started at {sector} ({difficulty}). Turn order sorted by Speed.',
+  'log.defenderReinforcements': 'Defender reinforcements: +{n} ships ({side})',
+  'log.reinforcementSide.enemy': 'enemy side',
+  'log.reinforcementSide.ally': 'allied side',
   'log.activeEvent': 'Active event: {name} ({summary})',
   'log.sectorSupply': 'Area supplies: {n}%',
   'log.npcBuffCards': '{actor} uses buff cards: {cards}',
@@ -3729,6 +3732,28 @@ export const EN_TRANSLATIONS = {
   'eventUi.startsIn': 'Starts in {time}',
   'eventUi.toastStart': 'Event started: {name}',
   'eventUi.toastEnd': 'Event ended: {name}',
+
+  // REINF-1: Admin CP Defender Reinforcements
+  'admin.reinforcements.sectionTitle': 'Defender Reinforcements',
+  'admin.reinforcements.sectionDesc':
+    'Defending side gets extra NPC ships in base battles; min-max by base type',
+  'admin.reinforcements.enabledLabel': 'Enable defender reinforcements',
+  'admin.reinforcements.enabledDesc':
+    'Off = battles keep base sizes identical to original behavior.',
+  'admin.reinforcements.colBaseType': 'Base type',
+  'admin.reinforcements.colMin': 'Min (+Min)',
+  'admin.reinforcements.colMax': 'Max (+Max)',
+  'admin.reinforcements.minEx': 'Min +{min} → {base}v{base} becomes {sideMin}v{base}',
+  'admin.reinforcements.maxEx': 'Max +{max} → {base}v{base} becomes {sideMax}v{base}',
+  'admin.reinforcements.rowEx':
+    '{name}: defender adds {min} to {max} ships; {base}v{base} becomes {sideMin}v{base} to {sideMax}v{base}',
+  'admin.reinforcements.resetBtn': 'Reset defaults',
+  'admin.reinforcements.baseType.capital': 'Capital',
+  'admin.reinforcements.baseType.fortress': 'Fortress',
+  'admin.reinforcements.baseType.shipyard': 'Shipyard',
+  'admin.reinforcements.baseType.outpost': 'Outpost',
+  'admin.reinforcements.baseType.colony': 'Colony',
+  'admin.reinforcements.baseType.relay': 'Relay',
 } as const;
 
 export type TranslationKey = keyof typeof EN_TRANSLATIONS;

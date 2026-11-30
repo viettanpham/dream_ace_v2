@@ -2,12 +2,15 @@ import { DEFAULT_FORMATION_CONFIG } from '../data/formationConfig';
 import { ENEMY_ARCHETYPE_DEFS } from '../data/pilots';
 import type {
   AdminConfig,
+  BaseType,
   BattleSize,
   CombatRow,
   EnemyArchetype,
   FormationConfig,
   GarrisonShipSpec,
   MechClassId,
+  ReinforcementsConfig,
+  ReinforcementsRange,
   SectorDefinition,
   SectorSizeConfig,
   SectorSizeRange,
@@ -654,4 +657,107 @@ export function getArchetypeClassId(archetype: EnemyArchetype): MechClassId {
 
 export function getRowOrderForUnitIndex(row: CombatRow): number {
   return row === 'front' ? 0 : row === 'middle' ? 1 : 2;
+}
+
+export const REINFORCEMENT_BASE_TYPES: readonly BaseType[] = [
+  'capital',
+  'fortress',
+  'shipyard',
+  'outpost',
+  'colony',
+  'relay',
+] as const;
+
+export const DEFAULT_REINFORCEMENTS_CONFIG: ReinforcementsConfig = {
+  enabled: true,
+  byBaseType: {
+    capital: { min: 3, max: 10 },
+    fortress: { min: 1, max: 4 },
+    shipyard: { min: 1, max: 4 },
+    outpost: { min: 1, max: 4 },
+    colony: { min: 1, max: 4 },
+    relay: { min: 1, max: 4 },
+  },
+};
+
+export function cloneReinforcementsConfig(
+  cfg: ReinforcementsConfig = DEFAULT_REINFORCEMENTS_CONFIG
+): ReinforcementsConfig {
+  const byBaseType = {} as Record<BaseType, ReinforcementsRange>;
+  for (const bt of REINFORCEMENT_BASE_TYPES) {
+    const src = cfg.byBaseType?.[bt] ?? DEFAULT_REINFORCEMENTS_CONFIG.byBaseType[bt];
+    byBaseType[bt] = { min: src.min, max: src.max };
+  }
+  return {
+    enabled: cfg.enabled,
+    byBaseType,
+  };
+}
+
+function sanitizeNonNegativeInt(raw: unknown, fallback: number): number {
+  if (raw === '' || raw === null || raw === undefined) return fallback;
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(0, Math.floor(n));
+}
+
+export function sanitizeReinforcementsRange(
+  raw: unknown,
+  fallback: ReinforcementsRange
+): ReinforcementsRange {
+  if (!raw || typeof raw !== 'object') {
+    return { min: fallback.min, max: fallback.max };
+  }
+  const obj = raw as Record<string, unknown>;
+  let min = sanitizeNonNegativeInt(obj.min, fallback.min);
+  let max = sanitizeNonNegativeInt(obj.max, fallback.max);
+  if (min > max) {
+    [min, max] = [max, min];
+  }
+  return { min, max };
+}
+
+export function sanitizeReinforcementsConfig(
+  raw: unknown
+): ReinforcementsConfig {
+  if (!raw || typeof raw !== 'object') {
+    return cloneReinforcementsConfig(DEFAULT_REINFORCEMENTS_CONFIG);
+  }
+  const obj = raw as Record<string, unknown>;
+  const enabled =
+    typeof obj.enabled === 'boolean'
+      ? obj.enabled
+      : DEFAULT_REINFORCEMENTS_CONFIG.enabled;
+  const rawMap =
+    obj.byBaseType && typeof obj.byBaseType === 'object'
+      ? (obj.byBaseType as Record<string, unknown>)
+      : {};
+  const byBaseType = {} as Record<BaseType, ReinforcementsRange>;
+  for (const bt of REINFORCEMENT_BASE_TYPES) {
+    byBaseType[bt] = sanitizeReinforcementsRange(
+      rawMap[bt],
+      DEFAULT_REINFORCEMENTS_CONFIG.byBaseType[bt]
+    );
+  }
+  return { enabled, byBaseType };
+}
+
+/**
+ * Rolls defender reinforcements (integer >= 0) uniformly in [min, max] for a base type.
+ * Returns 0 without consuming rng when disabled or baseType is unknown.
+ */
+export function rollReinforcements(
+  rng: () => number,
+  baseType: BaseType | string | null | undefined,
+  cfg?: Partial<ReinforcementsConfig> | ReinforcementsConfig | null
+): number {
+  const resolved = sanitizeReinforcementsConfig(cfg);
+  if (!resolved.enabled) return 0;
+  if (typeof baseType !== 'string' || !(baseType in resolved.byBaseType)) {
+    return 0;
+  }
+  const { min, max } = resolved.byBaseType[baseType as BaseType];
+  if (max <= min) return min;
+  const span = max - min + 1;
+  return Math.min(max, min + Math.floor(safeUnitRng(rng) * span));
 }

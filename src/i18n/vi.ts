@@ -798,6 +798,9 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   // Combat Log Templates
   'log.battleStart':
     'Bắt đầu giao tranh tại {sector} ({difficulty}). Thứ tự lượt xếp theo Tốc độ.',
+  'log.defenderReinforcements': 'Quân tiếp viện phòng thủ: +{n} tàu ({side})',
+  'log.reinforcementSide.enemy': 'bên địch',
+  'log.reinforcementSide.ally': 'bên ta',
   'log.activeEvent': 'Sự kiện đang chạy: {name} ({summary})',
   'log.sectorSupply': 'Quân nhu khu vực: {n}%',
   'log.npcBuffCards': '{actor} dùng thẻ {cards}',
@@ -3731,4 +3734,26 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'eventUi.startsIn': 'Bắt đầu sau {time}',
   'eventUi.toastStart': 'Sự kiện bắt đầu: {name}',
   'eventUi.toastEnd': 'Sự kiện kết thúc: {name}',
+
+  // REINF-1: Admin CP Quân tiếp viện phòng thủ
+  'admin.reinforcements.sectionTitle': 'Quân tiếp viện phòng thủ',
+  'admin.reinforcements.sectionDesc':
+    'Bên phòng thủ nhận thêm tàu NPC khi đánh căn cứ; min-max theo loại căn cứ',
+  'admin.reinforcements.enabledLabel': 'Bật quân tiếp viện phòng thủ',
+  'admin.reinforcements.enabledDesc':
+    'Tắt = trận đấu giữ nguyên quy mô gốc, giống hệt hành vi cũ.',
+  'admin.reinforcements.colBaseType': 'Loại căn cứ',
+  'admin.reinforcements.colMin': 'Tối thiểu (+Min)',
+  'admin.reinforcements.colMax': 'Tối đa (+Max)',
+  'admin.reinforcements.minEx': 'Ít nhất +{min} → trận {base}v{base} thành {sideMin}v{base}',
+  'admin.reinforcements.maxEx': 'Tối đa +{max} → trận {base}v{base} thành {sideMax}v{base}',
+  'admin.reinforcements.rowEx':
+    '{name}: bên thủ thêm {min} đến {max} tàu; trận {base}v{base} thành {sideMin}v{base} đến {sideMax}v{base}',
+  'admin.reinforcements.resetBtn': 'Khôi phục mặc định',
+  'admin.reinforcements.baseType.capital': 'Thủ đô',
+  'admin.reinforcements.baseType.fortress': 'Pháo đài',
+  'admin.reinforcements.baseType.shipyard': 'Xưởng tàu',
+  'admin.reinforcements.baseType.outpost': 'Tiền đồn',
+  'admin.reinforcements.baseType.colony': 'Thuộc địa',
+  'admin.reinforcements.baseType.relay': 'Trạm tiếp sóng',
 };
