@@ -213,10 +213,15 @@ describe('TASK F2b-2d — Large radar lane zoom + status board priority', () => 
         ?.textContent?.trim()
     ).toBe('16/16');
 
-    // Zoomed lane renders MEDIUM tokens (17) while enemy side keeps 50 blips
+    // Zoomed lane renders BattleUnitFrame grid (17) with 0 medium ring tokens while enemy side keeps 50 blips
     expect(
       container!.querySelectorAll(
         '[data-testid^="radar-unit-"]:not([data-testid="radar-unit-name"])'
+      )
+    ).toHaveLength(0);
+    expect(
+      container!.querySelectorAll(
+        '[data-testid="radar-zoom-body-ally-front"] [data-unit-id]'
       )
     ).toHaveLength(17);
     expect(

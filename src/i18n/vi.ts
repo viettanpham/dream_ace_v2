@@ -2243,6 +2243,7 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'statusBoard.showAll': 'Xem tất cả ({count})',
   'statusBoard.showLess': 'Thu gọn',
   'radar.zoomAll': 'Tất cả',
+  'radar.zoomFramesAria': 'Danh sách tàu trong hàng phóng to',
 
   // Kho đồ (W1b-1)
   'warehouse.title': 'Kho đồ & Hòm đồ',

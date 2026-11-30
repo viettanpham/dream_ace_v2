@@ -2240,6 +2240,7 @@ export const EN_TRANSLATIONS = {
   'statusBoard.showAll': 'Show all ({count})',
   'statusBoard.showLess': 'Collapse',
   'radar.zoomAll': 'All',
+  'radar.zoomFramesAria': 'Zoomed lane ship frames',
 
   // Warehouse (W1b-1)
   'warehouse.title': 'Warehouse & Cargo box',

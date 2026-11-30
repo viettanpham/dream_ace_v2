@@ -71,11 +71,6 @@ import {
   computeMediumSlotHitRect,
   computePhoneFitRadius,
   computePhoneMediumRadius,
-  computeZoomedDesktopLaneFit,
-  computeZoomedDesktopSlotPosition,
-  computeZoomedPhoneLaneFit,
-  computeZoomedPhoneSlotPosition,
-  computeZoomedSlotHitRect,
   DESKTOP_ZOOM_STRIP_WIDTH_PX,
   getBattleSizeClass,
   LARGE_DESKTOP_HEADER_HEIGHT_PX,
@@ -106,6 +101,10 @@ import {
   computeRadarPopupScales,
   resolveRadarPopupConfig,
 } from '../utils/radarPopup';
+import {
+  BattleUnitFrame,
+  countUnitBuffDebuff,
+} from './BattleUnitFrame';
 import {
   BattleVfxOverlay,
   type ManualAimLineSpec,
@@ -744,32 +743,7 @@ export function computeUnitPositions(
     }
 
     if (sizeClass === 'large' && lane.isZoomed) {
-      const rowUnits = units
-        .filter((u) => u.alive && u.side === lane.side && u.row === lane.row)
-        .sort(
-          (a, b) =>
-            (a.formationCol ?? 0) - (b.formationCol ?? 0) ||
-            a.id.localeCompare(b.id)
-        );
-      const count = rowUnits.length;
-      if (count === 0) continue;
-      if (isLandscape) {
-        const fit = computeZoomedDesktopLaneFit(lane.h, count, lane.w);
-        rowUnits.forEach((unit, idx) => {
-          map.set(
-            unit.id,
-            computeZoomedDesktopSlotPosition(lane, idx, count, fit)
-          );
-        });
-      } else {
-        const fit = computeZoomedPhoneLaneFit(lane.w, lane.h, count);
-        rowUnits.forEach((unit, idx) => {
-          map.set(
-            unit.id,
-            computeZoomedPhoneSlotPosition(lane, idx, count, fit)
-          );
-        });
-      }
+      // Zoomed lane renders BattleUnitFrame inside its body foreignObject (no SVG token slots)
       continue;
     }
 
@@ -2237,46 +2211,7 @@ export function BattleRadarView({
       if (sizeClass === 'large') {
         const laneKey = `${u.side}:${u.row}`;
         const lane = laneByKey.get(laneKey);
-        if (lane?.isZoomStrip) continue;
-        if (lane?.isZoomed) {
-          if (!u.alive) continue;
-          const countInLane = Math.max(1, aliveCountByLane.get(laneKey) ?? 1);
-          const dFit = isLandscape
-            ? computeZoomedDesktopLaneFit(lane.h, countInLane, lane.w)
-            : null;
-          const pFit = !isLandscape
-            ? computeZoomedPhoneLaneFit(lane.w, lane.h, countInLane)
-            : null;
-          const tokenRadius = dFit ? dFit.radius : pFit ? pFit.radius : 16;
-          const ringOuterRadius = computeUnitRingArcs(u, tokenRadius, {
-            compactSplitOnly: true,
-          }).outerRadius;
-          const barW = isLandscape
-            ? dFit
-              ? Math.min(54, Math.max(28, Math.floor(lane.w / dFit.subColumns - 10)))
-              : 54
-            : tokenRadius >= 20
-            ? 56
-            : 46;
-          const slotRect = computeZoomedSlotHitRect({
-            isLandscape,
-            lane,
-            countInLane,
-            ringOuterRadius,
-            desktopFit: dFit,
-            phoneFit: pFit,
-          });
-          map.set(u.id, {
-            tokenRadius,
-            ringOuterRadius,
-            barW,
-            showMiniChips: false,
-            hitWidth: slotRect.width,
-            hitHeight: slotRect.height,
-            laneBottom: lane.y + lane.h,
-          });
-          continue;
-        }
+        if (lane?.isZoomStrip || lane?.isZoomed) continue;
 
         const stats = largeLaneStatsMap.get(laneKey);
         const tokenRadius = stats?.radius ?? 12;
@@ -2560,6 +2495,19 @@ export function BattleRadarView({
     ctx.onInspectUnit(unit);
   }, []);
 
+  const handleZoomFrameInspect = useCallback((unitId: string) => {
+    if (longPressFiredRef.current) {
+      longPressFiredRef.current = false;
+      return;
+    }
+    const unit = interactionRef.current.battle.units.find(
+      (u) => u.id === unitId
+    );
+    if (unit && unit.alive) {
+      interactionRef.current.onInspectUnit(unit);
+    }
+  }, []);
+
   const handleLongPressStart = useCallback((unitId: string) => {
     longPressFiredRef.current = false;
     if (longPressTimerRef.current !== null) {
@@ -2715,6 +2663,22 @@ export function BattleRadarView({
   const autoBadgeText = t('auto.badge');
   const shieldLabel = t('stat.shield.label');
 
+  const zoomedLaneAliveUnits = useMemo(() => {
+    if (sizeClass !== 'large' || !effectiveZoomedLane) return [];
+    return battle.units
+      .filter(
+        (u) =>
+          u.alive &&
+          u.side === effectiveZoomedLane.side &&
+          u.row === effectiveZoomedLane.row
+      )
+      .sort(
+        (a, b) =>
+          (a.formationCol ?? 0) - (b.formationCol ?? 0) ||
+          a.id.localeCompare(b.id)
+      );
+  }, [battle.units, effectiveZoomedLane, sizeClass]);
+
   const orderedMarkerUnits = useMemo(() => {
     const isFeatured = (u: CombatUnit): boolean => {
       if (u.isPlayer) return true;
@@ -2730,32 +2694,13 @@ export function BattleRadarView({
 
     if (sizeClass === 'large') {
       if (effectiveZoomedLane) {
-        const otherSideUnits = battle.units
+        return battle.units
           .filter((u) => u.side !== effectiveZoomedLane.side)
           .sort(
             (a, b) =>
               (a.formationCol ?? 0) - (b.formationCol ?? 0) ||
               a.id.localeCompare(b.id)
           );
-        const zoomedAliveUnits = battle.units
-          .filter(
-            (u) =>
-              u.alive &&
-              u.side === effectiveZoomedLane.side &&
-              u.row === effectiveZoomedLane.row
-          )
-          .sort(
-            (a, b) =>
-              (a.formationCol ?? 0) - (b.formationCol ?? 0) ||
-              a.id.localeCompare(b.id)
-          );
-        const baseZoomed: CombatUnit[] = [];
-        const featuredZoomed: CombatUnit[] = [];
-        for (const u of zoomedAliveUnits) {
-          if (isFeatured(u)) featuredZoomed.push(u);
-          else baseZoomed.push(u);
-        }
-        return [...otherSideUnits, ...baseZoomed, ...featuredZoomed];
       }
       return [...battle.units].sort(
         (a, b) =>
@@ -3122,6 +3067,97 @@ export function BattleRadarView({
                   )}
                 </foreignObject>
               )}
+              {sizeClass === 'large' && isZoomed && (() => {
+                const bodyX = lane.x + 4;
+                const bodyY = lane.y + headerHeight + 2;
+                const bodyW = Math.max(32, lane.w - 8);
+                const bodyH = Math.max(24, lane.h - headerHeight - 4);
+                const zoomCols = isLandscape
+                  ? lane.w < 240
+                    ? 1
+                    : 2
+                  : lane.w < 320
+                  ? 1
+                  : 2;
+                return (
+                  <foreignObject
+                    data-testid={`radar-zoom-body-${lane.side}-${lane.row}`}
+                    x={bodyX}
+                    y={bodyY}
+                    width={bodyW}
+                    height={bodyH}
+                  >
+                    <div
+                      data-testid={`radar-zoom-scroll-${lane.side}-${lane.row}`}
+                      aria-label={t('radar.zoomFramesAria')}
+                      style={{ height: `${bodyH}px`, touchAction: 'pan-y' }}
+                      className="w-full overflow-y-auto overflow-x-hidden"
+                    >
+                      <div
+                        data-testid={`radar-zoom-grid-${lane.side}-${lane.row}`}
+                        data-grid-cols={zoomCols}
+                        style={{
+                          gridTemplateColumns: `repeat(${zoomCols}, minmax(0, 1fr))`,
+                          gap: '4px',
+                        }}
+                        className="grid w-full min-w-0 p-0.5 content-start"
+                      >
+                        {zoomedLaneAliveUnits.map((unit) => {
+                          const isEnemy = unit.side === 'enemy';
+                          const isTargeted =
+                            (isEnemy && battle.selectedTargetId === unit.id) ||
+                            (!isEnemy &&
+                              hasSingleAllySkill &&
+                              battle.selectedAllyTargetId === unit.id);
+                          const canTarget = isEnemy
+                            ? canPlayerManualAct && unit.alive
+                            : canPlayerManualAct &&
+                              unit.alive &&
+                              hasSingleAllySkill;
+                          const frontBlocked =
+                            isEnemy &&
+                            Boolean(
+                              enemyValidityMap.get(unit.id)?.blockedByRow
+                            );
+                          const { buffCount, debuffCount } =
+                            countUnitBuffDebuff(unit.statuses);
+                          return (
+                            <BattleUnitFrame
+                              key={unit.id}
+                              unitId={unit.id}
+                              name={unit.name}
+                              level={unit.level}
+                              classId={unit.classId}
+                              side={unit.side}
+                              isPlayer={unit.isPlayer}
+                              isBoss={Boolean(unit.isBoss)}
+                              alive={unit.alive}
+                              hp={unit.hp}
+                              maxHp={unit.derived.maxHp}
+                              shield={unit.shield}
+                              maxShield={unit.derived.maxShield}
+                              sp={unit.sp}
+                              maxSp={unit.derived.maxSp}
+                              buffCount={buffCount}
+                              debuffCount={debuffCount}
+                              isActiveTurn={
+                                activeUnitId === unit.id && !battle.summary
+                              }
+                              isTargeted={isTargeted}
+                              isSelected={selectedUnitId === unit.id}
+                              canTarget={canTarget}
+                              frontBlocked={frontBlocked}
+                              isStealthed={hasStatus(unit, 'stealth')}
+                              onSelectUnit={handleTokenTap}
+                              onInspectUnit={handleZoomFrameInspect}
+                            />
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </foreignObject>
+                );
+              })()}
             </g>
           );
         })}
@@ -3151,15 +3187,15 @@ export function BattleRadarView({
           />
         )}
 
-        {/* UNIT MARKERS: RadarBlip in large class (except zoomed lane which renders MEDIUM RadarUnitMarker) */}
+        {/* UNIT MARKERS: RadarBlip in large class (zoomed lane renders BattleUnitFrame foreignObject grid) */}
         {orderedMarkerUnits.map((unit) => {
           const isUnitInZoomedLane = Boolean(
             effectiveZoomedLane &&
               unit.side === effectiveZoomedLane.side &&
               unit.row === effectiveZoomedLane.row
           );
-          const renderAsMedium =
-            sizeClass === 'medium' || (sizeClass === 'large' && isUnitInZoomedLane);
+          if (sizeClass === 'large' && isUnitInZoomedLane) return null;
+          const renderAsMedium = sizeClass === 'medium';
           const renderAsBlip = sizeClass === 'large' && !isUnitInZoomedLane;
 
           if (renderAsBlip) {
