@@ -172,6 +172,7 @@ import {
   CURRENT_SAVE_VERSION,
   getBoxCapacity,
   migrateSaveData,
+  sanitizeLogExpandedRecentRounds,
   type PersistedCampaignState,
 } from '../engine/migration';
 import {
@@ -7488,6 +7489,11 @@ export const useGameStore = create<GameStoreState>()(
                 ? patch.radarPopupBigMaxUnits
                 : state.adminConfig.radarPopupBigMaxUnits
             ),
+            logExpandedRecentRounds: sanitizeLogExpandedRecentRounds(
+              patch.logExpandedRecentRounds !== undefined
+                ? patch.logExpandedRecentRounds
+                : state.adminConfig.logExpandedRecentRounds
+            ),
             pirates: nextPirates,
             spEconomy: nextSpEconomy,
             fluxTransfer: nextFluxTransfer,
@@ -7889,6 +7895,9 @@ export const useGameStore = create<GameStoreState>()(
               ),
               radarPopupBigMaxUnits: sanitizeRadarPopupBigMaxUnits(
                 rawAdmin.radarPopupBigMaxUnits
+              ),
+              logExpandedRecentRounds: sanitizeLogExpandedRecentRounds(
+                rawAdmin.logExpandedRecentRounds
               ),
               ...sanitizeSupplyShopConfig(rawAdmin as Partial<AdminConfig>),
               ...sanitizeSupplyShopExtraConfig(rawAdmin as Partial<AdminConfig>),

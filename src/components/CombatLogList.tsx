@@ -24,15 +24,14 @@ import {
   Zap,
 } from 'lucide-react';
 import { useI18n } from '../i18n';
+import { sanitizeLogExpandedRecentRounds } from '../engine/migration';
 import { useGameStore } from '../store/useGameStore';
 import type { CombatLogEntry, CombatUnit, MechClassId } from '../types/game';
 import { SP_COLOR_TOKENS } from '../utils/battleDisplay';
 import {
-  DOCKED_LOG_MAX_ENTRIES,
   filterCombatLogEntries,
   groupCombatLogEntriesByRound,
   parseStructuredCombatLogRow,
-  POPUP_LOG_PAGE_SIZE,
   readCombatLogExpandAll,
   readCombatLogOrder,
   splitLogSentenceWithIcons,
@@ -52,9 +51,6 @@ import {
   DEFAULT_TOP_THRESHOLD_PX,
   isInlineFlowAtTop,
 } from '../utils/scrollStick';
-
-export const DEFAULT_EXPANDED_RECENT_ROUNDS = 3;
-export const DEFAULT_ROUND_WINDOW_SIZE = 40;
 
 interface CombatLogListProps {
   entries: CombatLogEntry[];
@@ -320,7 +316,7 @@ export function CombatLogList({
   units,
   active = true,
   density = 'compact',
-  mode = 'docked',
+  mode: _mode = 'docked',
   channel: controlledChannel,
   onChannelChange,
   order: controlledOrder,
@@ -334,6 +330,9 @@ export function CombatLogList({
 }: CombatLogListProps) {
   const { lang, t } = useI18n();
   const iconMods = useGameStore((s) => s.adminConfig.iconCatalogMods);
+  const expandedRecentRounds = sanitizeLogExpandedRecentRounds(
+    useGameStore((s) => s.adminConfig.logExpandedRecentRounds)
+  );
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const isAtTopRef = useRef<boolean>(true);
   const isAtBottomRef = useRef<boolean>(true);
@@ -343,10 +342,6 @@ export function CombatLogList({
     useState<CombatLogChannel>('all');
   const [internalOrder, setInternalOrder] = useState<CombatLogOrder>(() =>
     readCombatLogOrder()
-  );
-  const [popupLimit, setPopupLimit] = useState<number>(POPUP_LOG_PAGE_SIZE);
-  const [roundWindowLimit, setRoundWindowLimit] = useState<number>(
-    DEFAULT_ROUND_WINDOW_SIZE
   );
   const [roundOverrides, setRoundOverrides] = useState<Record<number, boolean>>(
     {}
@@ -376,45 +371,11 @@ export function CombatLogList({
     [entries, activeChannel]
   );
 
-  const allRoundGroups = useMemo(
+  const roundGroups = useMemo(
     () => groupCombatLogEntriesByRound(filteredEntries, activeOrder),
     [filteredEntries, activeOrder]
   );
-  const isRoundWindowActive =
-    allRoundGroups.length > DEFAULT_ROUND_WINDOW_SIZE;
-
-  const visibleLimit =
-    mode === 'docked' ? DOCKED_LOG_MAX_ENTRIES : popupLimit;
-  const hiddenOlderCount = isRoundWindowActive
-    ? 0
-    : Math.max(0, filteredEntries.length - visibleLimit);
-  const visibleEntries = useMemo(() => {
-    if (isRoundWindowActive) return filteredEntries;
-    return hiddenOlderCount > 0
-      ? filteredEntries.slice(filteredEntries.length - visibleLimit)
-      : filteredEntries;
-  }, [isRoundWindowActive, filteredEntries, hiddenOlderCount, visibleLimit]);
-
-  const roundGroups = useMemo(() => {
-    if (!isRoundWindowActive) {
-      return groupCombatLogEntriesByRound(visibleEntries, activeOrder);
-    }
-    return activeOrder === 'newest'
-      ? allRoundGroups.slice(0, roundWindowLimit)
-      : allRoundGroups.slice(
-          Math.max(0, allRoundGroups.length - roundWindowLimit)
-        );
-  }, [
-    isRoundWindowActive,
-    visibleEntries,
-    activeOrder,
-    allRoundGroups,
-    roundWindowLimit,
-  ]);
-
-  const hiddenOlderRoundsCount = isRoundWindowActive
-    ? Math.max(0, allRoundGroups.length - roundGroups.length)
-    : 0;
+  const visibleEntries = filteredEntries;
   const renderedEntryCount = useMemo(
     () => roundGroups.reduce((sum, grp) => sum + grp.entries.length, 0),
     [roundGroups]
@@ -424,8 +385,8 @@ export function CombatLogList({
     const roundsDesc = roundGroups
       .map((grp) => grp.round)
       .sort((a, b) => b - a);
-    return new Set(roundsDesc.slice(0, DEFAULT_EXPANDED_RECENT_ROUNDS));
-  }, [roundGroups]);
+    return new Set(roundsDesc.slice(0, expandedRecentRounds));
+  }, [roundGroups, expandedRecentRounds]);
 
   const firstEntryId = entries.length > 0 ? entries[0].id : null;
   const lastEntryId =
@@ -561,11 +522,6 @@ export function CombatLogList({
       };
       prevTotalEntriesLenRef.current = entries.length;
       prevFirstEntryIdRef.current = firstEntryId;
-      if (entriesReset) {
-        setRoundWindowLimit((prev) =>
-          prev === DEFAULT_ROUND_WINDOW_SIZE ? prev : DEFAULT_ROUND_WINDOW_SIZE
-        );
-      }
       prevLastFilteredIdRef.current =
         filteredEntries.length > 0
           ? filteredEntries[filteredEntries.length - 1].id
@@ -741,17 +697,6 @@ export function CombatLogList({
           })}
         </div>
         <div className="flex items-center gap-1 shrink-0 flex-nowrap">
-          {mode === 'docked' && hiddenOlderCount > 0 && (
-            <span
-              data-testid="combat-log-docked-cap"
-              className="font-mono-nums text-[10px] text-slate-500 shrink-0 hidden md:inline"
-            >
-              {t('log.dockedCapHint', {
-                shown: visibleEntries.length,
-                total: filteredEntries.length,
-              })}
-            </span>
-          )}
           <div
             role="group"
             aria-label={t('log.orderNewest')}
@@ -873,21 +818,6 @@ export function CombatLogList({
               : 'px-3.5 py-2.5 space-y-2 text-[13px]'
           }`}
         >
-          {mode === 'popup' && activeOrder === 'oldest' && hiddenOlderCount > 0 && (
-            <div className="pb-1 flex justify-center">
-              <button
-                type="button"
-                data-testid="combat-log-load-older"
-                onClick={() =>
-                  setPopupLimit((prev) => prev + POPUP_LOG_PAGE_SIZE)
-                }
-                className="px-3 py-1 rounded-md border border-slate-700 bg-slate-900 hover:bg-slate-800 text-sky-300 text-[12px] font-semibold cursor-pointer"
-              >
-                {t('log.loadOlder', { count: hiddenOlderCount })}
-              </button>
-            </div>
-          )}
-
           {visibleEntries.length === 0 ? (
             <div
               data-testid="combat-log-empty"
@@ -897,25 +827,6 @@ export function CombatLogList({
             </div>
           ) : (
             <>
-              {hiddenOlderRoundsCount > 0 && (
-                <div className="pb-1 flex justify-center">
-                  <button
-                    type="button"
-                    data-testid="combat-log-show-more-rounds"
-                    onClick={() =>
-                      setRoundWindowLimit(
-                        (prev) => prev + DEFAULT_ROUND_WINDOW_SIZE
-                      )
-                    }
-                    className="w-full max-w-full min-h-[32px] px-2.5 py-1 rounded border border-slate-700/80 bg-slate-900/90 hover:bg-slate-800 text-sky-300 text-[11px] font-semibold cursor-pointer transition-colors text-center break-words"
-                  >
-                    {t('log.showMoreOlderRounds', {
-                      step: DEFAULT_ROUND_WINDOW_SIZE,
-                      count: hiddenOlderRoundsCount,
-                    })}
-                  </button>
-                </div>
-              )}
               {roundGroups.map((grp) => {
               const isOpen =
                 roundOverrides[grp.round] ??
@@ -953,7 +864,8 @@ export function CombatLogList({
                     data-testid={`combat-log-round-body-${grp.round}`}
                     className={isOpen ? 'space-y-1 pt-0.5' : 'hidden'}
                   >
-                    {grp.entries.map((entry) => {
+                    {isOpen
+                      ? grp.entries.map((entry) => {
                       const row = parseStructuredCombatLogRow(
                         lang,
                         entry,
@@ -1033,26 +945,13 @@ export function CombatLogList({
                           )}
                         </div>
                       );
-                    })}
+                    })
+                      : null}
                   </div>
                 </div>
               );
             })}
             </>
-          )}
-          {mode === 'popup' && activeOrder === 'newest' && hiddenOlderCount > 0 && (
-            <div className="pt-1 flex justify-center">
-              <button
-                type="button"
-                data-testid="combat-log-load-older"
-                onClick={() =>
-                  setPopupLimit((prev) => prev + POPUP_LOG_PAGE_SIZE)
-                }
-                className="px-3 py-1 rounded-md border border-slate-700 bg-slate-900 hover:bg-slate-800 text-sky-300 text-[12px] font-semibold cursor-pointer"
-              >
-                {t('log.loadOlder', { count: hiddenOlderCount })}
-              </button>
-            </div>
           )}
         </div>
 

@@ -1896,7 +1896,6 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'log.modeLine': 'Dòng',
   'log.modeExpanded': 'Mở rộng',
   'log.loadOlder': 'Tải thêm cũ hơn ({count})',
-  'log.showMoreOlderRounds': 'Hiện thêm {step} vòng cũ hơn ({count})',
   'log.emptyChannel': 'Chưa có mục nào trong kênh này.',
   'log.dockedCapHint': '{shown}/{total} mới nhất',
   'log.orderNewest': 'Mới nhất trước',
@@ -2668,6 +2667,12 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.battleSection.cardPopup.title': 'Popup nổi (Card & Radar)',
   'admin.battleSection.cardPopup.desc':
     'Tốc độ bay, vùng đáp tâm thẻ và cỡ chữ popup ở chế độ Card và Radar',
+  'admin.battleSection.logRounds.title': 'Log trận',
+  'admin.battleSection.logRounds.desc':
+    'Số vòng gần nhất tự mở sẵn khi xem log chiến đấu; các vòng cũ hơn gập lại',
+  'admin.logExpandedRecentRounds': 'Số vòng gần nhất mở sẵn',
+  'admin.logExpandedRecentRoundsExample':
+    '{n} → vòng mới nhất và {prev} vòng trước mở sẵn, các vòng cũ gập lại.',
   'admin.battleSection.liveBattle.title': 'Điều khiển trận đang diễn ra',
   'admin.battleSection.liveBattle.desc':
     'Nhảy nhanh tới vòng bất kỳ hoặc ép thắng ngay trong trận chiến hiện tại',

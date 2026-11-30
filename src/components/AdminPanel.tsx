@@ -131,6 +131,7 @@ import {
   MIN_BOX_CAPACITY,
   MIN_WAREHOUSE_CAPACITY,
   sanitizeBoxCapacity,
+  sanitizeLogExpandedRecentRounds,
   sanitizeNoticeDurationSec,
   sanitizeWarehouseCapacity,
 } from '../engine/migration';
@@ -274,6 +275,81 @@ function CardPopupZoneDraftInput({
         className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
       />
     </label>
+  );
+}
+
+function LogExpandedRoundsDraftInput({
+  value,
+  onCommit,
+}: {
+  value: number;
+  onCommit: (next: number) => void;
+}) {
+  const { t } = useI18n();
+  const [draft, setDraft] = useState<string>(() => String(value));
+
+  useEffect(() => {
+    setDraft(String(value));
+  }, [value]);
+
+  const trimmed = draft.trim();
+  const previewN =
+    trimmed === '' ? 1 : sanitizeLogExpandedRecentRounds(trimmed);
+  const previewPrev = Math.max(0, previewN - 1);
+
+  const handleLeave = (rawValue: string) => {
+    const clean = sanitizeLogExpandedRecentRounds(rawValue);
+    setDraft(String(clean));
+    if (clean !== value) {
+      onCommit(clean);
+    }
+  };
+
+  return (
+    <div className="space-y-1.5 min-w-0 max-w-full">
+      <label className="space-y-1 block min-w-0 max-w-full">
+        <span className="text-[11px] text-slate-300 block">
+          {t('admin.logExpandedRecentRounds')}
+        </span>
+        <input
+          type="number"
+          data-testid="admin-log-expanded-rounds-input"
+          min={1}
+          step={1}
+          value={draft}
+          onChange={(e) => {
+            const raw = e.target.value;
+            setDraft(raw);
+            if (raw.trim() !== '') {
+              const parsed = Number(raw);
+              if (Number.isFinite(parsed) && parsed >= 1) {
+                const floored = Math.floor(parsed);
+                if (floored !== value) {
+                  onCommit(floored);
+                }
+              }
+            }
+          }}
+          onBlur={(e) => handleLeave(e.currentTarget.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              e.currentTarget.blur();
+            }
+          }}
+          className="w-full sm:w-40 max-w-full h-9 px-2.5 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100"
+        />
+      </label>
+      <p
+        data-testid="admin-log-expanded-rounds-example"
+        className="text-[11px] text-slate-400 break-words"
+      >
+        {t('admin.logExpandedRecentRoundsExample', {
+          n: previewN,
+          prev: previewPrev,
+        })}
+      </p>
+    </div>
   );
 }
 
@@ -3958,6 +4034,22 @@ export function AdminPanel() {
                       </div>
                     );
                   })()}
+                </AdminSection>
+
+                {/* 14b. Battle Log Expanded Recent Rounds */}
+                <AdminSection
+                  id="log-rounds"
+                  title={t('admin.battleSection.logRounds.title')}
+                  description={t('admin.battleSection.logRounds.desc')}
+                >
+                  <LogExpandedRoundsDraftInput
+                    value={sanitizeLogExpandedRecentRounds(
+                      adminConfig.logExpandedRecentRounds
+                    )}
+                    onCommit={(next) =>
+                      adminUpdateConfig({ logExpandedRecentRounds: next })
+                    }
+                  />
                 </AdminSection>
 
                 {/* 15. Active Battle Live Controls */}

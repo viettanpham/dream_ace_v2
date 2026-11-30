@@ -1894,7 +1894,6 @@ export const EN_TRANSLATIONS = {
   'log.modeLine': 'Line',
   'log.modeExpanded': 'Expanded',
   'log.loadOlder': 'Load older ({count})',
-  'log.showMoreOlderRounds': 'Show {step} older rounds ({count})',
   'log.emptyChannel': 'No entries in this channel yet.',
   'log.dockedCapHint': 'Latest {shown}/{total}',
   'log.orderNewest': 'Newest first',
@@ -2665,6 +2664,12 @@ export const EN_TRANSLATIONS = {
   'admin.battleSection.cardPopup.title': 'Floating Popups (Card & Radar)',
   'admin.battleSection.cardPopup.desc':
     'Flight timing, center landing zone, and scale curves for Card & Radar popups',
+  'admin.battleSection.logRounds.title': 'Battle Log',
+  'admin.battleSection.logRounds.desc':
+    'Number of most recent rounds expanded by default; older rounds start collapsed',
+  'admin.logExpandedRecentRounds': 'Recent rounds expanded by default',
+  'admin.logExpandedRecentRoundsExample':
+    '{n} → newest round and {prev} previous rounds expanded; older rounds collapsed.',
   'admin.battleSection.liveBattle.title': 'Live Battle Controls',
   'admin.battleSection.liveBattle.desc':
     'Skip to any round or immediately force victory in the active battle',

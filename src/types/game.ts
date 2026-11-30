@@ -1971,6 +1971,7 @@ export interface AdminConfig {
   warehouseCapacity: number;
   ignoreFrontline?: boolean;
   noticeDurationSec?: number;
+  logExpandedRecentRounds?: number;
   supplyLoadoutSlots?: number;
   supplyUsesPerTurn?: number;
   supplyBuffMultPct?: SupplyBuffMultPctConfig;

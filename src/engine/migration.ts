@@ -520,6 +520,24 @@ export function sanitizeNoticeDurationSec(raw: unknown): number {
   return Math.max(0, Math.min(120, Math.round(raw)));
 }
 
+export const DEFAULT_LOG_EXPANDED_RECENT_ROUNDS = 3;
+
+export function sanitizeLogExpandedRecentRounds(raw: unknown): number {
+  if (raw === undefined) return DEFAULT_LOG_EXPANDED_RECENT_ROUNDS;
+  if (raw === null) return 1;
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (trimmed === '') return 1;
+    const parsed = Number(trimmed);
+    if (!Number.isFinite(parsed) || parsed < 1) return 1;
+    return Math.floor(parsed);
+  }
+  if (typeof raw !== 'number' || !Number.isFinite(raw) || raw < 1) {
+    return 1;
+  }
+  return Math.floor(raw);
+}
+
 export function createDefaultAdminConfig(): AdminConfig {
   return {
     godMode: false,
@@ -569,6 +587,7 @@ export function createDefaultAdminConfig(): AdminConfig {
     warehouseCapacity: DEFAULT_WAREHOUSE_CAPACITY,
     ignoreFrontline: false,
     noticeDurationSec: DEFAULT_NOTICE_DURATION_SEC,
+    logExpandedRecentRounds: DEFAULT_LOG_EXPANDED_RECENT_ROUNDS,
     supplyLoadoutSlots: DEFAULT_SUPPLY_LOADOUT_SLOTS,
     supplyUsesPerTurn: DEFAULT_SUPPLY_USES_PER_TURN,
     supplyBuffMultPct: cloneSupplyBuffMultPct(DEFAULT_SUPPLY_BUFF_MULT_PCT),
@@ -1176,6 +1195,9 @@ export function migrateSaveData(
         ? rawAdmin.ignoreFrontline
         : false,
     noticeDurationSec: sanitizeNoticeDurationSec(rawAdmin.noticeDurationSec),
+    logExpandedRecentRounds: sanitizeLogExpandedRecentRounds(
+      rawAdmin.logExpandedRecentRounds
+    ),
     supplyLoadoutSlots: sanitizeSupplyLoadoutSlots(rawAdmin.supplyLoadoutSlots),
     supplyUsesPerTurn: sanitizeSupplyUsesPerTurn(rawAdmin.supplyUsesPerTurn),
     supplyBuffMultPct: sanitizeSupplyBuffMultPct(rawAdmin.supplyBuffMultPct),

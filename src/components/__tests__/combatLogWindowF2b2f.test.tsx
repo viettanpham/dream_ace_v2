@@ -61,7 +61,7 @@ describe('TASK F2b-2f — Combat log round windowing for long battles', () => {
     root = null;
   });
 
-  it('1) 200 rounds renders only the newest 40 round groups + show-more row above them', () => {
+  it('1) 200 rounds lists all 200 round groups with no show-more button and 3 newest open', () => {
     const entries = makeRoundEntries(200, 2);
 
     act(() => {
@@ -77,19 +77,17 @@ describe('TASK F2b-2f — Combat log round windowing for long battles', () => {
     const groups = container!.querySelectorAll(
       '[data-testid^="combat-log-round-group-"]'
     );
-    expect(groups).toHaveLength(40);
+    expect(groups).toHaveLength(200);
     expect(groups[0].getAttribute('data-testid')).toBe(
       'combat-log-round-group-200'
     );
-    expect(groups[39].getAttribute('data-testid')).toBe(
-      'combat-log-round-group-161'
+    expect(groups[199].getAttribute('data-testid')).toBe(
+      'combat-log-round-group-1'
     );
 
-    const showMoreBtn = container!.querySelector(
-      '[data-testid="combat-log-show-more-rounds"]'
-    ) as HTMLButtonElement | null;
-    expect(showMoreBtn).not.toBeNull();
-    expect(showMoreBtn!.textContent).toContain('Hiện thêm 40 vòng cũ hơn (160)');
+    expect(
+      container!.querySelector('[data-testid="combat-log-show-more-rounds"]')
+    ).toBeNull();
 
     // 3 newest rounds open by default
     expect(
@@ -109,7 +107,7 @@ describe('TASK F2b-2f — Combat log round windowing for long battles', () => {
     ).toBe('false');
   });
 
-  it('2) tapping show-more renders 80 groups and battle restart resets window to 40', () => {
+  it('2) player can manually open an older collapsed round and battle restart resets expansion', () => {
     const entries = makeRoundEntries(200, 2, 'b1');
 
     act(() => {
@@ -122,28 +120,22 @@ describe('TASK F2b-2f — Combat log round windowing for long battles', () => {
       );
     });
 
-    const showMoreBtn = container!.querySelector(
-      '[data-testid="combat-log-show-more-rounds"]'
-    ) as HTMLButtonElement;
-    expect(showMoreBtn).not.toBeNull();
-
-    act(() => {
-      showMoreBtn.click();
-    });
-
-    const groupsAfterTap = container!.querySelectorAll(
-      '[data-testid^="combat-log-round-group-"]'
-    );
-    expect(groupsAfterTap).toHaveLength(80);
-    expect(groupsAfterTap[79].getAttribute('data-testid')).toBe(
-      'combat-log-round-group-121'
-    );
     expect(
       container!.querySelector('[data-testid="combat-log-show-more-rounds"]')
-        ?.textContent
-    ).toContain('Hiện thêm 40 vòng cũ hơn (120)');
+    ).toBeNull();
 
-    // Battle restarts -> window resets back to 40
+    const round1Header = container!.querySelector(
+      '[data-testid="combat-log-round-header-1"]'
+    ) as HTMLButtonElement;
+    expect(round1Header).not.toBeNull();
+    expect(round1Header.getAttribute('data-round-open')).toBe('false');
+
+    act(() => {
+      round1Header.click();
+    });
+    expect(round1Header.getAttribute('data-round-open')).toBe('true');
+
+    // Battle restarts -> lists all 200 groups cleanly
     const nextBattleEntries = makeRoundEntries(200, 2, 'b2');
     act(() => {
       root!.render(
@@ -157,11 +149,10 @@ describe('TASK F2b-2f — Combat log round windowing for long battles', () => {
 
     expect(
       container!.querySelectorAll('[data-testid^="combat-log-round-group-"]')
-    ).toHaveLength(40);
+    ).toHaveLength(200);
     expect(
       container!.querySelector('[data-testid="combat-log-show-more-rounds"]')
-        ?.textContent
-    ).toContain('Hiện thêm 40 vòng cũ hơn (160)');
+    ).toBeNull();
   });
 
   it('3) 30 rounds renders no show-more row and keeps the exact same 30 groups', () => {
