@@ -37,6 +37,7 @@ import { MapPackAdminBlock } from './admin/MapPackAdminBlock';
 import { WorldGenAdminBlock } from './admin/WorldGenAdminBlock';
 import { BaseSiegeAdminBlock } from './admin/BaseSiegeAdminBlock';
 import { StarterEventAdminBlock } from './admin/StarterEventAdminBlock';
+import { EventsAdminBlock } from './admin/EventsAdminBlock';
 import { VoucherAdminBlock } from './admin/VoucherAdminBlock';
 import { SkillTiersAdminBlock } from './admin/SkillTiersAdminBlock';
 import { SkillEditorAdminBlock } from './admin/SkillEditorAdminBlock';
@@ -1358,6 +1359,18 @@ export function AdminPanel() {
                   defaultOpen
                 >
                   <StarterEventAdminBlock
+                    adminConfig={adminConfig}
+                    adminUpdateConfig={adminUpdateConfig}
+                    onFlash={flash}
+                  />
+                </AdminSection>
+
+                <AdminSection
+                  id="events"
+                  title={t('admin.events.sectionTitle')}
+                  description={t('admin.events.sectionDesc')}
+                >
+                  <EventsAdminBlock
                     adminConfig={adminConfig}
                     adminUpdateConfig={adminUpdateConfig}
                     onFlash={flash}

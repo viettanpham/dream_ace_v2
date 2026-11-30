@@ -1,0 +1,156 @@
+import { useEffect, useRef, useState } from 'react';
+import { getActiveEvents } from '../engine/events';
+import { useI18n } from '../i18n';
+import { useGameStore } from '../store/useGameStore';
+import type { GameEvent } from '../types/game';
+
+export const EVENT_TOAST_MAX_QUEUED = 3;
+
+export interface EventToastItem {
+  key: string;
+  eventId: string;
+  kind: 'start' | 'end';
+  nameVi: string;
+  nameEn: string;
+}
+
+/**
+ * Watches active events across adminConfig/pilot changes and 30s ticks.
+ * - Never fires on initial mount for events already active.
+ * - Queues start/end toasts during an active battle and shows after battle ends.
+ * - Caps queue at 3 items, dropping the oldest on overflow.
+ */
+export function EventToastWatcher() {
+  const { lang, t } = useI18n();
+  const screen = useGameStore((s) => s.screen);
+  const battle = useGameStore((s) => s.battle);
+  const pilot = useGameStore((s) => s.pilot);
+  const adminConfig = useGameStore((s) => s.adminConfig);
+  const battleLaunchToast = useGameStore((s) => s.battleLaunchToast);
+
+  const isBattleActive =
+    screen === 'BATTLE' && Boolean(battle && !battle.summary);
+
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [queue, setQueue] = useState<EventToastItem[]>([]);
+  const [visibleToast, setVisibleToast] = useState<EventToastItem | null>(null);
+
+  const prevActiveIdsRef = useRef<Set<string> | null>(null);
+  const prevEventsMapRef = useRef<Map<string, GameEvent>>(new Map());
+  const seqRef = useRef(0);
+
+  // Refresh time every 30s (cleaned up on unmount) and on battle end
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setNowMs(Date.now());
+    }, 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const prevBattleActiveRef = useRef(isBattleActive);
+  useEffect(() => {
+    if (prevBattleActiveRef.current && !isBattleActive) {
+      setNowMs(Date.now());
+    }
+    prevBattleActiveRef.current = isBattleActive;
+  }, [isBattleActive]);
+
+  useEffect(() => {
+    const allEvents = adminConfig.events ?? [];
+    const activeEvents = getActiveEvents({ pilot, adminConfig, nowMs }, nowMs);
+    const currentIds = new Set(activeEvents.map((e) => e.id));
+    const currentMap = new Map<string, GameEvent>();
+    for (const ev of allEvents) {
+      currentMap.set(ev.id, ev);
+    }
+
+    if (prevActiveIdsRef.current === null) {
+      prevActiveIdsRef.current = currentIds;
+      prevEventsMapRef.current = currentMap;
+      return;
+    }
+
+    const prevIds = prevActiveIdsRef.current;
+    const prevMap = prevEventsMapRef.current;
+    const additions: EventToastItem[] = [];
+
+    for (const ev of activeEvents) {
+      if (!prevIds.has(ev.id)) {
+        seqRef.current += 1;
+        additions.push({
+          key: `start:${ev.id}:${seqRef.current}`,
+          eventId: ev.id,
+          kind: 'start',
+          nameVi: ev.nameVi,
+          nameEn: ev.nameEn,
+        });
+      }
+    }
+
+    for (const prevId of prevIds) {
+      if (!currentIds.has(prevId)) {
+        const ev = currentMap.get(prevId) ?? prevMap.get(prevId);
+        if (ev) {
+          seqRef.current += 1;
+          additions.push({
+            key: `end:${ev.id}:${seqRef.current}`,
+            eventId: ev.id,
+            kind: 'end',
+            nameVi: ev.nameVi,
+            nameEn: ev.nameEn,
+          });
+        }
+      }
+    }
+
+    prevActiveIdsRef.current = currentIds;
+    prevEventsMapRef.current = currentMap;
+
+    if (additions.length > 0) {
+      setQueue((prev) => {
+        const combined = [...prev, ...additions];
+        return combined.length > EVENT_TOAST_MAX_QUEUED
+          ? combined.slice(combined.length - EVENT_TOAST_MAX_QUEUED)
+          : combined;
+      });
+    }
+  }, [adminConfig, pilot, nowMs]);
+
+  useEffect(() => {
+    if (isBattleActive || visibleToast || queue.length === 0) return;
+    const [next, ...rest] = queue;
+    setVisibleToast(next);
+    setQueue(rest);
+  }, [isBattleActive, visibleToast, queue]);
+
+  if (isBattleActive || !visibleToast) return null;
+
+  const eventName =
+    lang === 'vi'
+      ? visibleToast.nameVi || visibleToast.nameEn
+      : visibleToast.nameEn || visibleToast.nameVi;
+  const message =
+    visibleToast.kind === 'start'
+      ? t('eventUi.toastStart', { name: eventName })
+      : t('eventUi.toastEnd', { name: eventName });
+
+  return (
+    <div
+      role="status"
+      data-testid="event-toast"
+      className={`fixed ${
+        battleLaunchToast ? 'bottom-16' : 'bottom-4'
+      } right-4 z-50 max-w-sm rounded-lg border border-amber-500/60 bg-slate-900/95 px-3.5 py-2.5 text-xs text-amber-200 shadow-lg flex items-center gap-2.5`}
+    >
+      <span className="min-w-0 flex-1">{message}</span>
+      <button
+        type="button"
+        onClick={() => setVisibleToast(null)}
+        aria-label="Close"
+        className="text-slate-400 hover:text-slate-100 px-1 cursor-pointer"
+      >
+        ×
+      </button>
+    </div>
+  );
+}
