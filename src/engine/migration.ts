@@ -195,6 +195,8 @@ import type {
   ConsumableItem,
   CrateShopConfig,
   CrateShopListing,
+  FrameFxConfig,
+  FrameFxMode,
   GearUnit,
   InventoryFilterState,
   ItemInstance,
@@ -661,6 +663,50 @@ export function sanitizeCardFramesPerRowPhone(raw: unknown): number {
   return sanitizePositiveIntWithDefault(raw, DEFAULT_CARD_FRAMES_PER_ROW_PHONE);
 }
 
+export const FRAME_FX_MODES: readonly FrameFxMode[] = [
+  'float',
+  'badges',
+  'nudge',
+  'flash',
+  'off',
+];
+
+export const DEFAULT_FRAME_FX_CONFIG: FrameFxConfig = {
+  mediumMode: 'float',
+  largeMode: 'badges',
+  maxTotal: 12,
+};
+
+export function sanitizeFrameFxMode(
+  raw: unknown,
+  fallback: FrameFxMode
+): FrameFxMode {
+  return typeof raw === 'string' &&
+    (FRAME_FX_MODES as readonly string[]).includes(raw)
+    ? (raw as FrameFxMode)
+    : fallback;
+}
+
+export function sanitizeFrameFxMaxTotal(raw: unknown): number {
+  return sanitizePositiveIntWithDefault(raw, DEFAULT_FRAME_FX_CONFIG.maxTotal);
+}
+
+export function sanitizeFrameFxConfig(raw?: unknown): FrameFxConfig {
+  const src =
+    raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : undefined;
+  return {
+    mediumMode: sanitizeFrameFxMode(
+      src?.mediumMode,
+      DEFAULT_FRAME_FX_CONFIG.mediumMode
+    ),
+    largeMode: sanitizeFrameFxMode(
+      src?.largeMode,
+      DEFAULT_FRAME_FX_CONFIG.largeMode
+    ),
+    maxTotal: sanitizeFrameFxMaxTotal(src?.maxTotal),
+  };
+}
+
 export function createDefaultAdminConfig(): AdminConfig {
   return {
     godMode: false,
@@ -719,6 +765,7 @@ export function createDefaultAdminConfig(): AdminConfig {
     logExpandedRecentRounds: DEFAULT_LOG_EXPANDED_RECENT_ROUNDS,
     cardFramesPerRowDesktop: DEFAULT_CARD_FRAMES_PER_ROW_DESKTOP,
     cardFramesPerRowPhone: DEFAULT_CARD_FRAMES_PER_ROW_PHONE,
+    frameFx: { ...DEFAULT_FRAME_FX_CONFIG },
     supplyLoadoutSlots: DEFAULT_SUPPLY_LOADOUT_SLOTS,
     supplyUsesPerTurn: DEFAULT_SUPPLY_USES_PER_TURN,
     supplyBuffMultPct: cloneSupplyBuffMultPct(DEFAULT_SUPPLY_BUFF_MULT_PCT),
@@ -1356,6 +1403,7 @@ export function migrateSaveData(
     cardFramesPerRowPhone: sanitizeCardFramesPerRowPhone(
       rawAdmin.cardFramesPerRowPhone
     ),
+    frameFx: sanitizeFrameFxConfig(rawAdmin.frameFx),
     supplyLoadoutSlots: sanitizeSupplyLoadoutSlots(rawAdmin.supplyLoadoutSlots),
     supplyUsesPerTurn: sanitizeSupplyUsesPerTurn(rawAdmin.supplyUsesPerTurn),
     supplyBuffMultPct: sanitizeSupplyBuffMultPct(rawAdmin.supplyBuffMultPct),

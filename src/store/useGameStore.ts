@@ -176,6 +176,7 @@ import {
   migrateSaveData,
   sanitizeCardFramesPerRowDesktop,
   sanitizeCardFramesPerRowPhone,
+  sanitizeFrameFxConfig,
   sanitizeLogExpandedRecentRounds,
   sanitizeWorldClock,
   sanitizeWorldTimeConfig,
@@ -7839,6 +7840,14 @@ export const useGameStore = create<GameStoreState>()(
                 ? patch.cardFramesPerRowPhone
                 : state.adminConfig.cardFramesPerRowPhone
             ),
+            frameFx: sanitizeFrameFxConfig(
+              patch.frameFx !== undefined
+                ? {
+                    ...(state.adminConfig.frameFx ?? {}),
+                    ...patch.frameFx,
+                  }
+                : state.adminConfig.frameFx
+            ),
             pirates: nextPirates,
             spEconomy: nextSpEconomy,
             fluxTransfer: nextFluxTransfer,
@@ -8271,6 +8280,7 @@ export const useGameStore = create<GameStoreState>()(
               cardFramesPerRowPhone: sanitizeCardFramesPerRowPhone(
                 rawAdmin.cardFramesPerRowPhone
               ),
+              frameFx: sanitizeFrameFxConfig(rawAdmin.frameFx),
               ...sanitizeSupplyShopConfig(rawAdmin as Partial<AdminConfig>),
               ...sanitizeSupplyShopExtraConfig(rawAdmin as Partial<AdminConfig>),
               spEconomy: sanitizeSpEconomyConfig(rawAdmin.spEconomy),

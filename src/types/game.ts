@@ -1943,6 +1943,14 @@ export interface SupplyBuffMultPctConfig {
   crit: number;
 }
 
+export type FrameFxMode = 'float' | 'badges' | 'nudge' | 'flash' | 'off';
+
+export interface FrameFxConfig {
+  mediumMode: FrameFxMode;
+  largeMode: FrameFxMode;
+  maxTotal: number;
+}
+
 export interface AdminConfig {
   godMode: boolean;
   oneHitKills: boolean;
@@ -2005,6 +2013,7 @@ export interface AdminConfig {
   logExpandedRecentRounds?: number;
   cardFramesPerRowDesktop?: number;
   cardFramesPerRowPhone?: number;
+  frameFx?: FrameFxConfig;
   supplyLoadoutSlots?: number;
   supplyUsesPerTurn?: number;
   supplyBuffMultPct?: SupplyBuffMultPctConfig;

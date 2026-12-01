@@ -233,3 +233,16 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/index.css — POPUP-LANE-3 `--card-pop-end-scale` fallback updated from `1.25` to `1.1`
 - src/utils/__tests__/cardPopupLane1.test.ts — POPUP-LANE-3 +4 tests (left-lane `'out'` outer-half + >= 25% travel, `'in'` parity, `capCardPopupFontToBox`, default 110% end scale)
 - src/components/__tests__/popupScale.test.tsx — POPUP-LANE-3 updated default `endScalePct` assertions (`110`, `15px -> 17px`)
+- src/types/game.ts — POPUP-FRAME-1 `FrameFxMode`, `FrameFxConfig`, optional `AdminConfig.frameFx`
+- src/engine/migration.ts — POPUP-FRAME-1 `FRAME_FX_MODES`, `DEFAULT_FRAME_FX_CONFIG`, `sanitizeFrameFxMode()`, `sanitizeFrameFxMaxTotal()`, `sanitizeFrameFxConfig()` (save v16 unchanged)
+- src/store/useGameStore.ts — POPUP-FRAME-1 `sanitizeFrameFxConfig()` in `adminUpdateConfig` & `importSave`
+- src/utils/cardPopupQueue.ts — POPUP-FRAME-1 exported `HP_POPUP_RATIO_NORMAL`, `STAT_POPUP_PCT_NORMAL`, extracted `getEarliestExpiryDelayMs()`
+- src/utils/frameFx.ts — POPUP-FRAME-1 `EMPTY_FRAME_FX_POPUPS`, `frameFxSlot()`, `getFrameFxRingTone()`, `isFrameFxSignificant()`, `selectFramePopups()`, `syncFrameFxQueue()`, `buildFrameFxPresetBundle()`, `parseFrameFxPresetBundle()`
+- src/components/BattleUnitFrame.tsx — POPUP-FRAME-1 optional `fxMode` & `fxPopups` props (`'flash'`/`'badges'`/`'nudge'`/`'float'`/`'off'`), memo & layout preserved
+- src/components/BattleScreen.tsx — POPUP-FRAME-1 `useMemo` `selectFramePopups()` map + `fxMode` for medium/large `renderCardUnitFrame`, `overflow-visible` on row boxes for `'float'`
+- src/index.css — POPUP-FRAME-1 `frame-fx-*` runtime keyframes and looping `frame-preview-*` CSS keyframes
+- src/components/admin/FrameFxAdminBlock.tsx — POPUP-FRAME-1 `"Hiệu ứng chiến đấu"` block (medium/large 5-mode grids w/ looping CSS previews, Draft/Apply/Undo, `"Đang dùng"`, `maxTotal` live example, JSON preset export/import)
+- src/components/AdminPanel.tsx — POPUP-FRAME-1 mounted `<AdminSection id="frame-fx">` in `'battle'` tab after `'card-frames'`
+- src/i18n/{vi,en}.ts — POPUP-FRAME-1 `admin.battleSection.frameFx.*` & `admin.frameFx.*` strings
+- src/components/__tests__/frameFxPop1.test.tsx — POPUP-FRAME-1 5 unit/UI tests (`selectFramePopups`, `sanitizeFrameFxConfig`, `BattleUnitFrame` badges/off/memo, Admin draft/apply/undo, JSON preset round-trip & invalid file guard)
+

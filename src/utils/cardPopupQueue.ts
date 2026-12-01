@@ -438,12 +438,12 @@ export function getCardPopupLaneKind(
   return null;
 }
 
-const HP_POPUP_RATIO_MIN = 0.03;
-const HP_POPUP_RATIO_NORMAL = 0.1;
-const HP_POPUP_RATIO_MAX = 0.25;
-const STAT_POPUP_PCT_MIN = 5;
-const STAT_POPUP_PCT_NORMAL = 15;
-const STAT_POPUP_PCT_MAX = 30;
+export const HP_POPUP_RATIO_MIN = 0.03;
+export const HP_POPUP_RATIO_NORMAL = 0.1;
+export const HP_POPUP_RATIO_MAX = 0.25;
+export const STAT_POPUP_PCT_MIN = 5;
+export const STAT_POPUP_PCT_NORMAL = 15;
+export const STAT_POPUP_PCT_MAX = 30;
 
 function interpolatePopupPx(
   value: number,
@@ -1663,6 +1663,20 @@ export function advanceCardPopupQueue(
   return syncCardPopupQueue(state, [], nowMs, options, cardSize, rng);
 }
 
+export function getEarliestExpiryDelayMs(
+  items: ReadonlyArray<{ expiresAtMs: number }>,
+  nowMs: number
+): number | null {
+  let nextDelay: number | null = null;
+  for (const item of items) {
+    const expireWait = Math.max(0, item.expiresAtMs - nowMs);
+    if (nextDelay === null || expireWait < nextDelay) {
+      nextDelay = expireWait;
+    }
+  }
+  return nextDelay;
+}
+
 export function getNextCardPopupQueueWakeupMs(
   state: CardPopupQueueState,
   nowMs: number,
@@ -1680,11 +1694,9 @@ export function getNextCardPopupQueueWakeupMs(
     nextDelay = launchWait;
   }
 
-  for (const item of state.active) {
-    const expireWait = Math.max(0, item.expiresAtMs - nowMs);
-    if (nextDelay === null || expireWait < nextDelay) {
-      nextDelay = expireWait;
-    }
+  const expiryDelay = getEarliestExpiryDelayMs(state.active, nowMs);
+  if (expiryDelay !== null && (nextDelay === null || expiryDelay < nextDelay)) {
+    nextDelay = expiryDelay;
   }
 
   return nextDelay;

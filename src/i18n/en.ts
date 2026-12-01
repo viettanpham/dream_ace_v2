@@ -3850,6 +3850,43 @@ export const EN_TRANSLATIONS = {
     'In battle: clock pauses until battle ends',
   'admin.worldClock.pauseInBattleExOff':
     'In battle: days still advance; month ticks queue until battle ends',
+
+  // POPUP-FRAME-1: Ship frame floating effects & Battle Effects Admin
+  'admin.battleSection.frameFx.title': 'Battle Effects',
+  'admin.battleSection.frameFx.desc':
+    'Floating text and border flash modes for medium/large ship frames; preview before applying.',
+  'admin.frameFx.mediumTitle': 'Ship frames — medium battle',
+  'admin.frameFx.largeTitle': 'Ship frames — large battle',
+  'admin.frameFx.inUseTag': 'In use',
+  'admin.frameFx.mode.float.label': 'Float above frame',
+  'admin.frameFx.mode.float.desc':
+    'Like cards, largest text, may overlap adjacent frames',
+  'admin.frameFx.mode.badges.label': 'Side badges',
+  'admin.frameFx.mode.badges.desc':
+    'Gain left of name, loss right of name, compact',
+  'admin.frameFx.mode.nudge.label': 'Top-edge nudge',
+  'admin.frameFx.mode.nudge.desc': 'Rises a few px then fades',
+  'admin.frameFx.mode.flash.label': 'Border flash only',
+  'admin.frameFx.mode.flash.desc': 'No text',
+  'admin.frameFx.mode.off.label': 'Off',
+  'admin.frameFx.mode.off.desc': 'No floating effects on ship frames',
+  'admin.frameFx.maxTotalLabel': 'Max simultaneous floating texts',
+  'admin.frameFx.maxTotalExample':
+    '{count} = at most {count} floating texts at once across the screen',
+  'admin.frameFx.applyBtn': 'Apply',
+  'admin.frameFx.undoBtn': 'Undo',
+  'admin.frameFx.statusDraft':
+    'Previewing draft: Medium "{medium}" · Large "{large}" · Max {max} (unsaved)',
+  'admin.frameFx.statusApplied':
+    'Applied: Medium "{medium}" · Large "{large}" · Max {max}',
+  'admin.frameFx.statusCurrent':
+    'Active: Medium "{medium}" · Large "{large}" · Max {max}',
+  'admin.frameFx.statusImported':
+    'Loaded and applied preset: Medium "{medium}" · Large "{large}" · Max {max}',
+  'admin.frameFx.exportBtn': 'Save effect preset',
+  'admin.frameFx.importBtn': 'Load effect preset',
+  'admin.frameFx.importInvalid':
+    'Invalid effect preset file. No changes were applied.',
 } as const;
 
 export type TranslationKey = keyof typeof EN_TRANSLATIONS;

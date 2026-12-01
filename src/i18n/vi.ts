@@ -3852,4 +3852,41 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
     'Trong trận: đồng hồ tạm dừng, ra trận chạy tiếp',
   'admin.worldClock.pauseInBattleExOff':
     'Trong trận: ngày vẫn trôi, qua tháng được xếp hàng tới khi xong trận',
+
+  // POPUP-FRAME-1: Hiệu ứng khung tàu & Admin Hiệu ứng chiến đấu
+  'admin.battleSection.frameFx.title': 'Hiệu ứng chiến đấu',
+  'admin.battleSection.frameFx.desc':
+    'Chọn kiểu chữ bay và nháy viền cho khung tàu trận vừa/lớn; xem trước rồi bấm Áp dụng.',
+  'admin.frameFx.mediumTitle': 'Khung tàu — trận vừa',
+  'admin.frameFx.largeTitle': 'Khung tàu — trận lớn',
+  'admin.frameFx.inUseTag': 'Đang dùng',
+  'admin.frameFx.mode.float.label': 'Bay ra ngoài khung',
+  'admin.frameFx.mode.float.desc':
+    'Giống card, chữ to nhất, có thể đè khung bên cạnh',
+  'admin.frameFx.mode.badges.label': 'Huy hiệu hai bên',
+  'admin.frameFx.mode.badges.desc':
+    'Nhận vào bên trái tên, mất đi bên phải, gọn',
+  'admin.frameFx.mode.nudge.label': 'Số nhích lên mép khung',
+  'admin.frameFx.mode.nudge.desc': 'Nhích vài px rồi tan',
+  'admin.frameFx.mode.flash.label': 'Chỉ nháy viền',
+  'admin.frameFx.mode.flash.desc': 'Không chữ',
+  'admin.frameFx.mode.off.label': 'Tắt',
+  'admin.frameFx.mode.off.desc': 'Không hiện hiệu ứng trên khung tàu',
+  'admin.frameFx.maxTotalLabel': 'Số chữ bay tối đa cùng lúc',
+  'admin.frameFx.maxTotalExample':
+    '{count} = nhiều nhất {count} chữ bay cùng lúc trên cả màn hình',
+  'admin.frameFx.applyBtn': 'Áp dụng',
+  'admin.frameFx.undoBtn': 'Hoàn tác',
+  'admin.frameFx.statusDraft':
+    'Đang xem nháp: Trận vừa "{medium}" · Trận lớn "{large}" · Tối đa {max} (chưa lưu)',
+  'admin.frameFx.statusApplied':
+    'Đã áp dụng: Trận vừa "{medium}" · Trận lớn "{large}" · Tối đa {max}',
+  'admin.frameFx.statusCurrent':
+    'Đang dùng: Trận vừa "{medium}" · Trận lớn "{large}" · Tối đa {max}',
+  'admin.frameFx.statusImported':
+    'Đã tải và áp dụng bộ hiệu ứng: Trận vừa "{medium}" · Trận lớn "{large}" · Tối đa {max}',
+  'admin.frameFx.exportBtn': 'Lưu bộ hiệu ứng',
+  'admin.frameFx.importBtn': 'Tải bộ hiệu ứng',
+  'admin.frameFx.importInvalid':
+    'Tệp bộ hiệu ứng không hợp lệ. Không có thay đổi nào được áp dụng.',
 };

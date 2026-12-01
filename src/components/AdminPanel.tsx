@@ -46,6 +46,7 @@ import { CardShopAdminBlock } from './admin/CardShopAdminBlock';
 import { BuffCardsAdminBlock } from './admin/BuffCardsAdminBlock';
 import { CardTiersMedalsAdminBlock } from './admin/CardTiersMedalsAdminBlock';
 import { BattleSizeAdminBlock } from './admin/BattleSizeAdminBlock';
+import { FrameFxAdminBlock } from './admin/FrameFxAdminBlock';
 import { ReinforcementsAdminBlock } from './admin/ReinforcementsAdminBlock';
 import {
   sanitizeBattleSizeOverride,
@@ -4505,6 +4506,15 @@ export function AdminPanel() {
                       }
                     />
                   </div>
+                </AdminSection>
+
+                {/* 14d. Ship Frame Combat Effects */}
+                <AdminSection
+                  id="frame-fx"
+                  title={t('admin.battleSection.frameFx.title')}
+                  description={t('admin.battleSection.frameFx.desc')}
+                >
+                  <FrameFxAdminBlock />
                 </AdminSection>
 
                 {/* 15. Active Battle Live Controls */}

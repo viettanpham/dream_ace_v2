@@ -475,6 +475,195 @@
   animation: card-popup-reduced 600ms linear both;
 }
 
+@keyframes frame-fx-ring {
+  0% {
+    opacity: 0;
+  }
+  18% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes frame-fx-badge {
+  0% {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  16% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  78% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+@keyframes frame-fx-nudge {
+  0% {
+    opacity: 0;
+    transform: translate3d(-50%, 0px, 0);
+  }
+  16% {
+    opacity: 1;
+    transform: translate3d(-50%, -3px, 0);
+  }
+  75% {
+    opacity: 1;
+    transform: translate3d(-50%, -8px, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-50%, -10px, 0);
+  }
+}
+
+@keyframes frame-fx-float {
+  0% {
+    opacity: 0;
+    transform: translate3d(-50%, -4px, 0) scale(0.94);
+  }
+  20% {
+    opacity: 1;
+    transform: translate3d(-50%, -18px, 0) scale(1.06);
+  }
+  76% {
+    opacity: 1;
+    transform: translate3d(-50%, -36px, 0) scale(1.04);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-50%, -40px, 0) scale(0.98);
+  }
+}
+
+@keyframes frame-fx-reduced {
+  0% {
+    opacity: 0;
+  }
+  18%,
+  76% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.anim-frame-fx-ring {
+  animation: frame-fx-ring 700ms ease-out both;
+}
+
+.anim-frame-fx-badge {
+  animation: frame-fx-badge 1200ms ease-out both;
+}
+
+.anim-frame-fx-nudge {
+  animation: frame-fx-nudge 1400ms ease-out both;
+  will-change: transform, opacity;
+}
+
+.anim-frame-fx-float {
+  animation: frame-fx-float 1100ms cubic-bezier(0.2, 0.8, 0.25, 1) both;
+  will-change: transform, opacity;
+}
+
+.anim-frame-fx-reduced {
+  animation: frame-fx-reduced 700ms linear both;
+}
+
+@keyframes frame-preview-ring-loop {
+  0%,
+  100% {
+    opacity: 0.12;
+  }
+  25%,
+  45% {
+    opacity: 0.95;
+  }
+  75% {
+    opacity: 0.15;
+  }
+}
+
+@keyframes frame-preview-float-loop {
+  0% {
+    opacity: 0;
+    transform: translate3d(-50%, 0px, 0) scale(0.9);
+  }
+  18% {
+    opacity: 1;
+    transform: translate3d(-50%, -10px, 0) scale(1.05);
+  }
+  65% {
+    opacity: 1;
+    transform: translate3d(-50%, -20px, 0) scale(1.04);
+  }
+  85%,
+  100% {
+    opacity: 0;
+    transform: translate3d(-50%, -24px, 0) scale(0.96);
+  }
+}
+
+@keyframes frame-preview-nudge-loop {
+  0% {
+    opacity: 0;
+    transform: translate3d(-50%, 2px, 0);
+  }
+  20%,
+  68% {
+    opacity: 1;
+    transform: translate3d(-50%, -6px, 0);
+  }
+  88%,
+  100% {
+    opacity: 0;
+    transform: translate3d(-50%, -8px, 0);
+  }
+}
+
+@keyframes frame-preview-badge-loop {
+  0%,
+  10% {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  25%,
+  70% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  88%,
+  100% {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+}
+
+.anim-frame-preview-ring {
+  animation: frame-preview-ring-loop 2.2s ease-in-out infinite;
+}
+
+.anim-frame-preview-float {
+  animation: frame-preview-float-loop 2.2s ease-out infinite;
+}
+
+.anim-frame-preview-nudge {
+  animation: frame-preview-nudge-loop 2.2s ease-out infinite;
+}
+
+.anim-frame-preview-badge {
+  animation: frame-preview-badge-loop 2.2s ease-in-out infinite;
+}
+
 @keyframes radar-popup-flight {
   0% {
     top: calc(var(--radar-pop-top, 0%) + var(--radar-pop-dy, 0%));
