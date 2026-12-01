@@ -255,3 +255,15 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/components/__tests__/supplyShopUiCs3b.test.tsx — ADMIN-UX-2 switched Admin `supply-shop` test click from `admin-tab-battle` to `admin-tab-shop`
 - src/components/__tests__/e1bEventsUi.test.tsx — ADMIN-UX-2 switched Admin `events` test clicks from `admin-tab-starter` to `admin-tab-campaign`
 - src/components/__tests__/admUi1.test.tsx — ADMIN-UX-2 clicks `admin-tab-${ADMIN_SECTION_META[id].tab}` (w/ `battle` fallback for sections moving in UX-3) before asserting section titles
+- src/components/admin/AdminGroup.tsx — ADMIN-UX-3a group header band (min 32px, group icon chip, uppercase group color title, `"· N mục"` count of `AdminSection` children, accent divider) + isolated children wrapper so zebra restarts per group
+- src/i18n/vi.ts — ADMIN-UX-3a added `admin.tab.display`, `admin.group.count`, and `admin.group.*` labels
+- src/i18n/en.ts — ADMIN-UX-3a added `admin.tab.display`, `admin.group.count`, and `admin.group.*` labels
+- src/components/AdminPanel.tsx — ADMIN-UX-3a added `'display'` tab right after `'battle'` (`frame-fx`, `card-popup`, `card-frames`, `status-defaults`, `log-rounds`), wrapped `system` tab with `<AdminGroup id="tools">` (`cheats`, `live-battle`, `supply-give-test`) + `<AdminGroup id="system">` (`battle` keeps 15, total 61 sections)
+- src/components/__tests__/adminUx3a.test.tsx — ADMIN-UX-3a 3 tests (`display` tab order & 5 sections, `system` group order `tools` then `system`, `AdminGroup` child `AdminSection` count w/ falsy child)
+- src/components/__tests__/admUi1.test.tsx — ADMIN-UX-3a removed `battle` fallback in section-title loop (all sections match `ADMIN_SECTION_META[id].tab`), updated `cheats` test to click `admin-tab-system`
+- src/components/__tests__/popupScale.test.tsx — ADMIN-UX-3a switched `card-popup` test clicks from `admin-tab-battle` to `admin-tab-display`
+- src/components/__tests__/cardFramesF2b2ea.test.tsx — ADMIN-UX-3a switched `card-frames` test clicks from `admin-tab-battle` to `admin-tab-display`
+- src/components/__tests__/logRounds.test.tsx — ADMIN-UX-3a switched `log-rounds` test click from `admin-tab-battle` to `admin-tab-display`
+- src/components/__tests__/frameFxPop1.test.tsx — ADMIN-UX-3a switched `frame-fx` test click from `admin-tab-battle` to `admin-tab-display`
+- src/components/__tests__/statusChipsG4a1.test.tsx — ADMIN-UX-3a switched `status-defaults` test click from `Chiến đấu`/`Battle` to `admin-tab-display`
+- src/engine/__tests__/supplyRewardsGenA.test.tsx — ADMIN-UX-3a keeps `supply-rewards` on `admin-tab-battle` and switches `supply-give-test` check to `admin-tab-system`

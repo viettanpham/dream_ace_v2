@@ -50,6 +50,7 @@ import {
   AdminSectionsProvider,
   AdminSectionsToolbar,
 } from './admin/AdminSection';
+import { AdminGroup } from './admin/AdminGroup';
 import { ModuleDropAdminBlock } from './ModuleDropAdminBlock';
 import {
   ACTIVE_SLOTS_HARD_MAX,
@@ -211,6 +212,7 @@ type AdminTab =
   | 'shop'
   | 'skills'
   | 'battle'
+  | 'display'
   | 'campaign'
   | 'formation'
   | 'system';
@@ -627,6 +629,12 @@ export function AdminPanel() {
       label: t('admin.tab.battle'),
       icon: ADMIN_TAB_META.battle.icon,
       color: getAdminTabColor('battle'),
+    },
+    {
+      id: 'display',
+      label: t('admin.tab.display'),
+      icon: ADMIN_TAB_META.display.icon,
+      color: getAdminTabColor('display'),
     },
     {
       id: 'campaign',
@@ -2836,46 +2844,6 @@ export function AdminPanel() {
                   />
                 </AdminSection>
 
-                {/* 2. Test Cheats */}
-                <AdminSection
-                  id="cheats"
-                  title={t('admin.battleSection.cheats.title')}
-                  description={t('admin.battleSection.cheats.desc')}
-                >
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    {(
-                      [
-                        ['godMode', t('admin.godMode'), t('admin.fieldDesc.godMode')],
-                        ['oneHitKills', t('admin.oneHit'), t('admin.fieldDesc.oneHitKills')],
-                        ['alwaysWin', t('admin.alwaysWin'), t('admin.fieldDesc.alwaysWin')],
-                        ['forceBoss', t('admin.battleForceBoss'), t('admin.fieldDesc.forceBoss')],
-                      ] as const
-                    ).map(([key, label, desc]) => (
-                      <label
-                        key={key}
-                        className="p-2.5 rounded border border-slate-800 bg-slate-900/60 flex items-start justify-between gap-2 cursor-pointer min-w-0"
-                      >
-                        <span className="min-w-0 flex-1">
-                          <span className="text-xs font-semibold text-slate-200 block">
-                            {label}
-                          </span>
-                          <span className="text-[11px] text-slate-400 leading-snug block mt-0.5">
-                            {desc}
-                          </span>
-                        </span>
-                        <input
-                          type="checkbox"
-                          checked={Boolean(adminConfig[key])}
-                          onChange={(e) =>
-                            adminUpdateConfig({ [key]: e.target.checked })
-                          }
-                          className="w-4 h-4 mt-0.5 accent-amber-400 shrink-0"
-                        />
-                      </label>
-                    ))}
-                  </div>
-                </AdminSection>
-
                 {/* 3. Enrage (>8 fields) */}
                 <AdminSection
                   id="enrage"
@@ -3700,15 +3668,6 @@ export function AdminPanel() {
                   />
                 </AdminSection>
 
-                {/* 11d. Give Supplies (test) */}
-                <AdminSection
-                  id="supply-give-test"
-                  title={t('admin.battleSection.supplyGive.title')}
-                  description={t('admin.battleSection.supplyGive.desc')}
-                >
-                  <SupplyGiveAdminBlock />
-                </AdminSection>
-
                 {/* 12. Reward Multiplier */}
                 <AdminSection
                   id="reward-mult"
@@ -3744,186 +3703,26 @@ export function AdminPanel() {
                     </div>
                   </div>
                 </AdminSection>
+              </div>
+            </AdminSectionsProvider>
+          )}
 
-                {/* 13. Status Display Defaults */}
+          {/* 5B. DISPLAY & EFFECTS TAB */}
+          {tab === 'display' && (
+            <AdminSectionsProvider>
+              <div className="space-y-3 min-w-0">
+                <AdminSectionsToolbar
+                  collapseLabel={t('admin.collapseAll')}
+                  expandLabel={t('admin.expandAll')}
+                />
+
+                {/* 14d. Ship Frame Combat Effects */}
                 <AdminSection
-                  id="status-defaults"
-                  title={t('admin.battleSection.statusDefaults.title')}
-                  description={t('admin.battleSection.statusDefaults.desc')}
+                  id="frame-fx"
+                  title={t('admin.battleSection.frameFx.title')}
+                  description={t('admin.battleSection.frameFx.desc')}
                 >
-                  {(() => {
-                    const effDefaults: Required<StatusDisplayDefaults> = {
-                      ...BUILTIN_STATUS_DISPLAY_DEFAULTS,
-                      ...(adminConfig.statusDisplayDefaults ?? {}),
-                    };
-                    const patchStatusDefaults = (
-                      patch: Partial<StatusDisplayDefaults>
-                    ) => {
-                      adminUpdateConfig({
-                        statusDisplayDefaults: {
-                          ...effDefaults,
-                          ...patch,
-                        },
-                      });
-                    };
-                    return (
-                      <div
-                        data-testid="admin-status-defaults-section"
-                        className="space-y-3 min-w-0"
-                      >
-                        <div className="flex flex-wrap items-start justify-between gap-2">
-                          <div className="min-w-0">
-                            <div className="text-xs font-bold uppercase tracking-wider text-amber-300">
-                              {t('admin.statusDefaultsTitle')}
-                            </div>
-                            <p className="text-[11px] text-slate-400 mt-0.5 leading-snug">
-                              {t('admin.statusDefaultsSubtitle')}
-                            </p>
-                          </div>
-                          <button
-                            type="button"
-                            data-testid="admin-status-defaults-reset"
-                            onClick={() => {
-                              adminUpdateConfig({
-                                statusDisplayDefaults: {
-                                  ...BUILTIN_STATUS_DISPLAY_DEFAULTS,
-                                },
-                              });
-                              flash(t('admin.statusDefaultsReset'));
-                            }}
-                            className="h-8 px-2.5 inline-flex items-center gap-1.5 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-semibold cursor-pointer shrink-0"
-                          >
-                            <RotateCcw className="w-3.5 h-3.5" />
-                            <span>{t('admin.statusDefaultsReset')}</span>
-                          </button>
-                        </div>
-
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-                          <label className="space-y-1 block min-w-0">
-                            <span className="text-[11px] text-slate-300 font-medium block">
-                              {t('admin.statusDefaultsBadgeLayout')}
-                            </span>
-                            <span className="text-[11px] text-slate-400 leading-snug block">
-                              {t('admin.fieldDesc.statusBadgeLayout')}
-                            </span>
-                            <select
-                              data-testid="admin-status-default-layout"
-                              value={effDefaults.badgeLayout}
-                              onChange={(e) =>
-                                patchStatusDefaults({
-                                  badgeLayout: e.target.value as StatusBadgeLayout,
-                                })
-                              }
-                              className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs"
-                            >
-                              <option value="B">B (Default)</option>
-                              <option value="A">A</option>
-                            </select>
-                          </label>
-
-                          <label className="space-y-1 block min-w-0">
-                            <span className="text-[11px] text-slate-300 font-medium block">
-                              {t('admin.statusDefaultsPhoneRows')}
-                            </span>
-                            <span className="text-[11px] text-slate-400 leading-snug block">
-                              {t('admin.fieldDesc.statusPhoneRows')}
-                            </span>
-                            <input
-                              type="number"
-                              data-testid="admin-status-default-phone-rows"
-                              min={1}
-                              max={5}
-                              value={effDefaults.phoneRows}
-                              onChange={(e) =>
-                                patchStatusDefaults({
-                                  phoneRows: clampStatusAreaRows(
-                                    e.target.value,
-                                    effDefaults.phoneRows
-                                  ),
-                                })
-                              }
-                              className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
-                            />
-                          </label>
-
-                          <label className="space-y-1 block min-w-0">
-                            <span className="text-[11px] text-slate-300 font-medium block">
-                              {t('admin.statusDefaultsDesktopRows')}
-                            </span>
-                            <span className="text-[11px] text-slate-400 leading-snug block">
-                              {t('admin.fieldDesc.statusDesktopRows')}
-                            </span>
-                            <input
-                              type="number"
-                              data-testid="admin-status-default-desktop-rows"
-                              min={1}
-                              max={5}
-                              value={effDefaults.desktopRows}
-                              onChange={(e) =>
-                                patchStatusDefaults({
-                                  desktopRows: clampStatusAreaRows(
-                                    e.target.value,
-                                    effDefaults.desktopRows
-                                  ),
-                                })
-                              }
-                              className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
-                            />
-                          </label>
-
-                          <label className="space-y-1 block min-w-0">
-                            <span className="text-[11px] text-slate-300 font-medium block">
-                              {t('admin.statusDefaultsPlayerPhoneRows')}
-                            </span>
-                            <span className="text-[11px] text-slate-400 leading-snug block">
-                              {t('admin.fieldDesc.statusPlayerPhoneRows')}
-                            </span>
-                            <input
-                              type="number"
-                              data-testid="admin-status-default-player-phone-rows"
-                              min={1}
-                              max={2}
-                              value={effDefaults.playerPhoneRows}
-                              onChange={(e) =>
-                                patchStatusDefaults({
-                                  playerPhoneRows: clampPlayerStatusRows(
-                                    e.target.value,
-                                    effDefaults.playerPhoneRows
-                                  ),
-                                })
-                              }
-                              className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
-                            />
-                          </label>
-
-                          <label className="space-y-1 block min-w-0">
-                            <span className="text-[11px] text-slate-300 font-medium block">
-                              {t('admin.statusDefaultsPlayerDesktopRows')}
-                            </span>
-                            <span className="text-[11px] text-slate-400 leading-snug block">
-                              {t('admin.fieldDesc.statusPlayerDesktopRows')}
-                            </span>
-                            <input
-                              type="number"
-                              data-testid="admin-status-default-player-desktop-rows"
-                              min={1}
-                              max={2}
-                              value={effDefaults.playerDesktopRows}
-                              onChange={(e) =>
-                                patchStatusDefaults({
-                                  playerDesktopRows: clampPlayerStatusRows(
-                                    e.target.value,
-                                    effDefaults.playerDesktopRows
-                                  ),
-                                })
-                              }
-                              className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
-                            />
-                          </label>
-                        </div>
-                      </div>
-                    );
-                  })()}
+                  <FrameFxAdminBlock />
                 </AdminSection>
 
                 {/* 14. Card & Radar Floating Popups (>8 fields) */}
@@ -4486,22 +4285,6 @@ export function AdminPanel() {
                   })()}
                 </AdminSection>
 
-                {/* 14b. Battle Log Expanded Recent Rounds */}
-                <AdminSection
-                  id="log-rounds"
-                  title={t('admin.battleSection.logRounds.title')}
-                  description={t('admin.battleSection.logRounds.desc')}
-                >
-                  <LogExpandedRoundsDraftInput
-                    value={sanitizeLogExpandedRecentRounds(
-                      adminConfig.logExpandedRecentRounds
-                    )}
-                    onCommit={(next) =>
-                      adminUpdateConfig({ logExpandedRecentRounds: next })
-                    }
-                  />
-                </AdminSection>
-
                 {/* 14c. Ship Frames per Row (Medium & Large Card View) */}
                 <AdminSection
                   id="card-frames"
@@ -4540,69 +4323,201 @@ export function AdminPanel() {
                   </div>
                 </AdminSection>
 
-                {/* 14d. Ship Frame Combat Effects */}
+                {/* 13. Status Display Defaults */}
                 <AdminSection
-                  id="frame-fx"
-                  title={t('admin.battleSection.frameFx.title')}
-                  description={t('admin.battleSection.frameFx.desc')}
+                  id="status-defaults"
+                  title={t('admin.battleSection.statusDefaults.title')}
+                  description={t('admin.battleSection.statusDefaults.desc')}
                 >
-                  <FrameFxAdminBlock />
+                  {(() => {
+                    const effDefaults: Required<StatusDisplayDefaults> = {
+                      ...BUILTIN_STATUS_DISPLAY_DEFAULTS,
+                      ...(adminConfig.statusDisplayDefaults ?? {}),
+                    };
+                    const patchStatusDefaults = (
+                      patch: Partial<StatusDisplayDefaults>
+                    ) => {
+                      adminUpdateConfig({
+                        statusDisplayDefaults: {
+                          ...effDefaults,
+                          ...patch,
+                        },
+                      });
+                    };
+                    return (
+                      <div
+                        data-testid="admin-status-defaults-section"
+                        className="space-y-3 min-w-0"
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="text-xs font-bold uppercase tracking-wider text-amber-300">
+                              {t('admin.statusDefaultsTitle')}
+                            </div>
+                            <p className="text-[11px] text-slate-400 mt-0.5 leading-snug">
+                              {t('admin.statusDefaultsSubtitle')}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            data-testid="admin-status-defaults-reset"
+                            onClick={() => {
+                              adminUpdateConfig({
+                                statusDisplayDefaults: {
+                                  ...BUILTIN_STATUS_DISPLAY_DEFAULTS,
+                                },
+                              });
+                              flash(t('admin.statusDefaultsReset'));
+                            }}
+                            className="h-8 px-2.5 inline-flex items-center gap-1.5 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-semibold cursor-pointer shrink-0"
+                          >
+                            <RotateCcw className="w-3.5 h-3.5" />
+                            <span>{t('admin.statusDefaultsReset')}</span>
+                          </button>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                          <label className="space-y-1 block min-w-0">
+                            <span className="text-[11px] text-slate-300 font-medium block">
+                              {t('admin.statusDefaultsBadgeLayout')}
+                            </span>
+                            <span className="text-[11px] text-slate-400 leading-snug block">
+                              {t('admin.fieldDesc.statusBadgeLayout')}
+                            </span>
+                            <select
+                              data-testid="admin-status-default-layout"
+                              value={effDefaults.badgeLayout}
+                              onChange={(e) =>
+                                patchStatusDefaults({
+                                  badgeLayout: e.target.value as StatusBadgeLayout,
+                                })
+                              }
+                              className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs"
+                            >
+                              <option value="B">B (Default)</option>
+                              <option value="A">A</option>
+                            </select>
+                          </label>
+
+                          <label className="space-y-1 block min-w-0">
+                            <span className="text-[11px] text-slate-300 font-medium block">
+                              {t('admin.statusDefaultsPhoneRows')}
+                            </span>
+                            <span className="text-[11px] text-slate-400 leading-snug block">
+                              {t('admin.fieldDesc.statusPhoneRows')}
+                            </span>
+                            <input
+                              type="number"
+                              data-testid="admin-status-default-phone-rows"
+                              min={1}
+                              max={5}
+                              value={effDefaults.phoneRows}
+                              onChange={(e) =>
+                                patchStatusDefaults({
+                                  phoneRows: clampStatusAreaRows(
+                                    e.target.value,
+                                    effDefaults.phoneRows
+                                  ),
+                                })
+                              }
+                              className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
+                            />
+                          </label>
+
+                          <label className="space-y-1 block min-w-0">
+                            <span className="text-[11px] text-slate-300 font-medium block">
+                              {t('admin.statusDefaultsDesktopRows')}
+                            </span>
+                            <span className="text-[11px] text-slate-400 leading-snug block">
+                              {t('admin.fieldDesc.statusDesktopRows')}
+                            </span>
+                            <input
+                              type="number"
+                              data-testid="admin-status-default-desktop-rows"
+                              min={1}
+                              max={5}
+                              value={effDefaults.desktopRows}
+                              onChange={(e) =>
+                                patchStatusDefaults({
+                                  desktopRows: clampStatusAreaRows(
+                                    e.target.value,
+                                    effDefaults.desktopRows
+                                  ),
+                                })
+                              }
+                              className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
+                            />
+                          </label>
+
+                          <label className="space-y-1 block min-w-0">
+                            <span className="text-[11px] text-slate-300 font-medium block">
+                              {t('admin.statusDefaultsPlayerPhoneRows')}
+                            </span>
+                            <span className="text-[11px] text-slate-400 leading-snug block">
+                              {t('admin.fieldDesc.statusPlayerPhoneRows')}
+                            </span>
+                            <input
+                              type="number"
+                              data-testid="admin-status-default-player-phone-rows"
+                              min={1}
+                              max={2}
+                              value={effDefaults.playerPhoneRows}
+                              onChange={(e) =>
+                                patchStatusDefaults({
+                                  playerPhoneRows: clampPlayerStatusRows(
+                                    e.target.value,
+                                    effDefaults.playerPhoneRows
+                                  ),
+                                })
+                              }
+                              className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
+                            />
+                          </label>
+
+                          <label className="space-y-1 block min-w-0">
+                            <span className="text-[11px] text-slate-300 font-medium block">
+                              {t('admin.statusDefaultsPlayerDesktopRows')}
+                            </span>
+                            <span className="text-[11px] text-slate-400 leading-snug block">
+                              {t('admin.fieldDesc.statusPlayerDesktopRows')}
+                            </span>
+                            <input
+                              type="number"
+                              data-testid="admin-status-default-player-desktop-rows"
+                              min={1}
+                              max={2}
+                              value={effDefaults.playerDesktopRows}
+                              onChange={(e) =>
+                                patchStatusDefaults({
+                                  playerDesktopRows: clampPlayerStatusRows(
+                                    e.target.value,
+                                    effDefaults.playerDesktopRows
+                                  ),
+                                })
+                              }
+                              className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
+                            />
+                          </label>
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </AdminSection>
 
-                {/* 15. Active Battle Live Controls */}
+                {/* 14b. Battle Log Expanded Recent Rounds */}
                 <AdminSection
-                  id="live-battle"
-                  title={t('admin.battleSection.liveBattle.title')}
-                  description={t('admin.battleSection.liveBattle.desc')}
+                  id="log-rounds"
+                  title={t('admin.battleSection.logRounds.title')}
+                  description={t('admin.battleSection.logRounds.desc')}
                 >
-                  <div className="rounded border border-amber-500/30 bg-slate-900/50 p-3 flex flex-wrap items-start justify-between gap-3">
-                    <div className="space-y-1 min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-xs font-medium text-slate-200">
-                          {t('admin.battleSkipRound')}
-                        </span>
-                        <input
-                          type="number"
-                          min={1}
-                          max={999}
-                          value={skipRoundInput}
-                          onChange={(e) => setSkipRoundInput(e.target.value)}
-                          className="w-20 h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
-                        />
-                        <button
-                          type="button"
-                          disabled={!battle || Boolean(battle.summary)}
-                          onClick={() => {
-                            adminSkipBattleToRound(Number(skipRoundInput) || 1);
-                            flash(`Round → ${skipRoundInput}`);
-                          }}
-                          className="h-9 px-3 rounded bg-sky-500 hover:bg-sky-400 disabled:opacity-40 text-slate-950 font-bold text-xs cursor-pointer disabled:cursor-not-allowed"
-                        >
-                          {t('admin.battleSkipBtn')}
-                        </button>
-                      </div>
-                      <p className="text-[11px] text-slate-400 leading-snug">
-                        {t('admin.fieldDesc.liveSkipRound')}
-                      </p>
-                    </div>
-
-                    <div className="space-y-1 min-w-0">
-                      <button
-                        type="button"
-                        disabled={!battle || Boolean(battle.summary)}
-                        onClick={() => {
-                          forceWinBattle();
-                          setAdminPanelOpen(false);
-                        }}
-                        className="min-h-[40px] px-4 rounded-lg bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 text-slate-950 font-bold text-xs cursor-pointer disabled:cursor-not-allowed"
-                      >
-                        {t('admin.battleInstantWin')}
-                      </button>
-                      <p className="text-[11px] text-slate-400 leading-snug">
-                        {t('admin.fieldDesc.liveForceWin')}
-                      </p>
-                    </div>
-                  </div>
+                  <LogExpandedRoundsDraftInput
+                    value={sanitizeLogExpandedRecentRounds(
+                      adminConfig.logExpandedRecentRounds
+                    )}
+                    onCommit={(next) =>
+                      adminUpdateConfig({ logExpandedRecentRounds: next })
+                    }
+                  />
                 </AdminSection>
               </div>
             </AdminSectionsProvider>
@@ -5215,13 +5130,121 @@ export function AdminPanel() {
                   expandLabel={t('admin.expandAll')}
                 />
 
-                {/* 1. Debug Toggle: Show Raw i18n Keys (1 field <= 8, open by default) */}
-                <AdminSection
-                  id="system-i18n"
-                  title={t('admin.systemSection.i18n.title')}
-                  description={t('admin.systemSection.i18n.desc')}
-                  defaultOpen
-                >
+                <AdminGroup id="tools">
+                  {/* 2. Test Cheats */}
+                  <AdminSection
+                    id="cheats"
+                    title={t('admin.battleSection.cheats.title')}
+                    description={t('admin.battleSection.cheats.desc')}
+                  >
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      {(
+                        [
+                          ['godMode', t('admin.godMode'), t('admin.fieldDesc.godMode')],
+                          ['oneHitKills', t('admin.oneHit'), t('admin.fieldDesc.oneHitKills')],
+                          ['alwaysWin', t('admin.alwaysWin'), t('admin.fieldDesc.alwaysWin')],
+                          ['forceBoss', t('admin.battleForceBoss'), t('admin.fieldDesc.forceBoss')],
+                        ] as const
+                      ).map(([key, label, desc]) => (
+                        <label
+                          key={key}
+                          className="p-2.5 rounded border border-slate-800 bg-slate-900/60 flex items-start justify-between gap-2 cursor-pointer min-w-0"
+                        >
+                          <span className="min-w-0 flex-1">
+                            <span className="text-xs font-semibold text-slate-200 block">
+                              {label}
+                            </span>
+                            <span className="text-[11px] text-slate-400 leading-snug block mt-0.5">
+                              {desc}
+                            </span>
+                          </span>
+                          <input
+                            type="checkbox"
+                            checked={Boolean(adminConfig[key])}
+                            onChange={(e) =>
+                              adminUpdateConfig({ [key]: e.target.checked })
+                            }
+                            className="w-4 h-4 mt-0.5 accent-amber-400 shrink-0"
+                          />
+                        </label>
+                      ))}
+                    </div>
+                  </AdminSection>
+
+                  {/* 15. Active Battle Live Controls */}
+                  <AdminSection
+                    id="live-battle"
+                    title={t('admin.battleSection.liveBattle.title')}
+                    description={t('admin.battleSection.liveBattle.desc')}
+                  >
+                    <div className="rounded border border-amber-500/30 bg-slate-900/50 p-3 flex flex-wrap items-start justify-between gap-3">
+                      <div className="space-y-1 min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-xs font-medium text-slate-200">
+                            {t('admin.battleSkipRound')}
+                          </span>
+                          <input
+                            type="number"
+                            min={1}
+                            max={999}
+                            value={skipRoundInput}
+                            onChange={(e) => setSkipRoundInput(e.target.value)}
+                            className="w-20 h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
+                          />
+                          <button
+                            type="button"
+                            disabled={!battle || Boolean(battle.summary)}
+                            onClick={() => {
+                              adminSkipBattleToRound(Number(skipRoundInput) || 1);
+                              flash(`Round → ${skipRoundInput}`);
+                            }}
+                            className="h-9 px-3 rounded bg-sky-500 hover:bg-sky-400 disabled:opacity-40 text-slate-950 font-bold text-xs cursor-pointer disabled:cursor-not-allowed"
+                          >
+                            {t('admin.battleSkipBtn')}
+                          </button>
+                        </div>
+                        <p className="text-[11px] text-slate-400 leading-snug">
+                          {t('admin.fieldDesc.liveSkipRound')}
+                        </p>
+                      </div>
+
+                      <div className="space-y-1 min-w-0">
+                        <button
+                          type="button"
+                          disabled={!battle || Boolean(battle.summary)}
+                          onClick={() => {
+                            forceWinBattle();
+                            setAdminPanelOpen(false);
+                          }}
+                          className="min-h-[40px] px-4 rounded-lg bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 text-slate-950 font-bold text-xs cursor-pointer disabled:cursor-not-allowed"
+                        >
+                          {t('admin.battleInstantWin')}
+                        </button>
+                        <p className="text-[11px] text-slate-400 leading-snug">
+                          {t('admin.fieldDesc.liveForceWin')}
+                        </p>
+                      </div>
+                    </div>
+                  </AdminSection>
+
+                  {/* 11d. Give Supplies (test) */}
+                  <AdminSection
+                    id="supply-give-test"
+                    title={t('admin.battleSection.supplyGive.title')}
+                    description={t('admin.battleSection.supplyGive.desc')}
+                  >
+                    <SupplyGiveAdminBlock />
+                  </AdminSection>
+                </AdminGroup>
+
+                <AdminGroup id="system">
+                  {/* 1. Debug Toggle: Show Raw i18n Keys (1 field <= 8, open by default) */}
+                  <AdminSection
+                    id="system-i18n"
+                    title={t('admin.systemSection.i18n.title')}
+                    description={t('admin.systemSection.i18n.desc')}
+                    defaultOpen
+                  >
                   <label className="flex items-start justify-between gap-2 cursor-pointer min-w-0">
                     <span className="flex items-start gap-2 min-w-0 flex-1">
                       <Shield className="w-4 h-4 text-sky-400 mt-0.5 shrink-0" />
@@ -5402,7 +5425,8 @@ export function AdminPanel() {
                       </pre>
                     )}
                   </div>
-                </AdminSection>
+                  </AdminSection>
+                </AdminGroup>
               </div>
             </AdminSectionsProvider>
           )}

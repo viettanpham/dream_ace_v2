@@ -175,12 +175,12 @@ describe('POPUP-SCALE card popup start/end scale', () => {
       root!.render(createElement(AdminPanel));
     });
 
-    const battleTab = container!.querySelector(
-      '[data-testid="admin-tab-battle"]'
+    const displayTab = container!.querySelector(
+      '[data-testid="admin-tab-display"]'
     ) as HTMLButtonElement;
-    expect(battleTab).not.toBeNull();
+    expect(displayTab).not.toBeNull();
     act(() => {
-      battleTab.click();
+      displayTab.click();
     });
 
     const startInput = container!.querySelector(

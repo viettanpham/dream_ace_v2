@@ -298,7 +298,7 @@ describe('TASK POPUP-FRAME-1 — Frame FX & Admin Battle Effects', () => {
     });
     act(() => {
       container!
-        .querySelector<HTMLButtonElement>('[data-testid="admin-tab-battle"]')!
+        .querySelector<HTMLButtonElement>('[data-testid="admin-tab-display"]')!
         .click();
     });
     act(() => {
@@ -367,7 +367,7 @@ describe('TASK POPUP-FRAME-1 — Frame FX & Admin Battle Effects', () => {
     });
     act(() => {
       container!
-        .querySelector<HTMLButtonElement>('[data-testid="admin-tab-battle"]')!
+        .querySelector<HTMLButtonElement>('[data-testid="admin-tab-display"]')!
         .click();
     });
     act(() => {

@@ -240,22 +240,13 @@ describe('TASK ADM-UI1 — Admin CP Battle tab collapsible sections', () => {
     ];
 
     for (const [id, title, defaultExpanded] of expectedSectionTitles) {
-      const targetTab = ADMIN_SECTION_META[id]?.tab ?? 'battle';
+      const targetTab = ADMIN_SECTION_META[id]!.tab;
       const targetTabBtn = container!.querySelector<HTMLButtonElement>(
         `[data-testid="admin-tab-${targetTab}"]`
-      );
-      if (targetTabBtn) {
-        act(() => {
-          targetTabBtn.click();
-        });
-      }
-      if (!container!.querySelector(`[data-testid="admin-section-${id}"]`)) {
-        act(() => {
-          container!
-            .querySelector<HTMLButtonElement>('[data-testid="admin-tab-battle"]')!
-            .click();
-        });
-      }
+      )!;
+      act(() => {
+        targetTabBtn.click();
+      });
       const sec = container!.querySelector(`[data-testid="admin-section-${id}"]`);
       const toggle = container!.querySelector(
         `[data-testid="admin-section-toggle-${id}"]`
@@ -293,9 +284,16 @@ describe('TASK ADM-UI1 — Admin CP Battle tab collapsible sections', () => {
     });
     expect(useGameStore.getState().adminConfig.skillMaxLevel).toBe(12);
 
-    // Expanding cheats section & toggling godMode also updates adminConfig
+    // Expanding cheats section in system tab works via toolbar
     act(() => {
-      expandAll.click();
+      container!
+        .querySelector<HTMLButtonElement>('[data-testid="admin-tab-system"]')!
+        .click();
+    });
+    act(() => {
+      container!
+        .querySelector<HTMLButtonElement>('[data-testid="admin-expand-all"]')!
+        .click();
     });
     expect(
       container!

@@ -125,11 +125,11 @@ describe('TASK LOG-ROUNDS', () => {
       root!.render(createElement(AdminPanel));
     });
 
-    const battleTab = container!.querySelector<HTMLButtonElement>(
-      '[data-testid="admin-tab-battle"]'
+    const displayTab = container!.querySelector<HTMLButtonElement>(
+      '[data-testid="admin-tab-display"]'
     )!;
     act(() => {
-      battleTab.click();
+      displayTab.click();
     });
 
     const toggle = container!.querySelector<HTMLButtonElement>(
