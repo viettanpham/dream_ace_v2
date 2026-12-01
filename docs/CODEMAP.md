@@ -228,3 +228,8 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/components/admin/WorldClockAdminBlock.tsx — WORLD-CLOCK-UI-2 `startYear` field (`admin-world-clock-start-year`) & `formatExampleNumber()` live examples for `daysPerMonth`, `maxCatchUpDays`, `startYear`
 - src/i18n/{vi,en}.ts — WORLD-CLOCK-UI-2 `worldClock.remainingShort`, `admin.worldClock.startYear*`, updated `daysPerMonthEx` / `maxCatchUpDaysEx`
 - src/components/__tests__/worldClockUi2.test.tsx — WORLD-CLOCK-UI-2 5 unit/UI tests (calendar fields, date/duration formatters, nextMonth ETA, migration, TopHud chip desktop/phone)
+- src/utils/cardPopupQueue.ts — POPUP-LANE-3 `pickCardPopupEndPoint()` outer-half + >= 25% half-width travel for `flightDir: 'out'`, `capCardPopupFontToBox()` (<= 45% cardWidth, min 9px) stored in `ActiveCardPopup.fontPx`, `DEFAULT_CARD_POPUP_END_SCALE_PCT = 110`
+- src/components/BattleUnitCard.tsx — POPUP-LANE-3 renders `item.fontPx` w/ `capCardPopupFontToBox()` fallback (no separate large faded bg icon exists)
+- src/index.css — POPUP-LANE-3 `--card-pop-end-scale` fallback updated from `1.25` to `1.1`
+- src/utils/__tests__/cardPopupLane1.test.ts — POPUP-LANE-3 +4 tests (left-lane `'out'` outer-half + >= 25% travel, `'in'` parity, `capCardPopupFontToBox`, default 110% end scale)
+- src/components/__tests__/popupScale.test.tsx — POPUP-LANE-3 updated default `endScalePct` assertions (`110`, `15px -> 17px`)

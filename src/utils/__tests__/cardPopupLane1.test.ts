@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  capCardPopupFontToBox,
   CARD_POPUP_CENTER_JITTER_PX,
   CARD_POPUP_INSET_PX,
   CARD_POPUP_ZONE_SLOTS,
   CARD_POPUP_ZONES,
   createCardPopupQueueState,
+  DEFAULT_CARD_POPUP_END_SCALE_PCT,
   DEFAULT_CARD_POPUP_FONT_MAX_PX,
   DEFAULT_CARD_POPUP_FONT_MIN_PX,
   DEFAULT_CARD_POPUP_FONT_NORMAL_PX,
@@ -94,7 +96,13 @@ describe('POPUP-LANE-1 zones, lane routing & value font sizing', () => {
         estimatePopupBoxSize(item.popup, 'vi', {
           startScalePct: cfg.startScalePct,
           endScalePct: cfg.endScalePct,
-          fontPx: getCardPopupFontSizePx(item.popup, cfg, 1000),
+          fontPx: capCardPopupFontToBox(
+            item.popup,
+            'vi',
+            getCardPopupFontSizePx(item.popup, cfg, 1000),
+            240,
+            cfg.endScalePct
+          ),
         }),
         legacyRng
       );
@@ -230,6 +238,94 @@ describe('POPUP-LANE-1 zones, lane routing & value font sizing', () => {
     expect(sanitizeCardPopupFlightDir('sideways')).toBe('out');
     expect(resolveCardPopupConfig({ cardPopupFlightDir: 'unknown' }).flightDir).toBe('out');
     expect(resolveCardPopupConfig(null).flightDir).toBe('out');
+  });
+
+  it('9) POPUP-LANE-3 out on left lane (720px card, 330px box) lands in outer half with travel >= 25% half-width', () => {
+    const w = 720;
+    const h = 84;
+    const box = { width: 330, height: 24 };
+    const rect = CARD_POPUP_ZONES.z2;
+    const allowedMinX = Math.max(CARD_POPUP_INSET_PX + box.width / 2, rect.xMin * w);
+    const allowedMaxX = Math.min(w - CARD_POPUP_INSET_PX - box.width / 2, rect.xMax * w);
+    const outerHalfMaxX = (allowedMinX + allowedMaxX) / 2;
+
+    for (let s = 1; s <= 8; s++) {
+      const startPt = pickCardPopupStartPoint(
+        { tone: 'buff', text: 'ATK +28%' },
+        w,
+        h,
+        createSeededRng(s),
+        CARD_POPUP_INSET_PX,
+        'z2',
+        'out'
+      );
+      const endPt = pickCardPopupEndPoint(
+        {},
+        w,
+        h,
+        [],
+        box,
+        createSeededRng(s + 50),
+        rect,
+        'out',
+        startPt
+      );
+      expect(endPt.x).toBeGreaterThanOrEqual(allowedMinX - 0.01);
+      expect(endPt.x).toBeLessThanOrEqual(outerHalfMaxX + 0.01);
+      expect(Math.abs(endPt.x - startPt.x)).toBeGreaterThanOrEqual(0.25 * (w / 2) - 0.01);
+    }
+  });
+
+  it('10) POPUP-LANE-3 in direction keeps end point unchanged from legacy lane behavior', () => {
+    const w = 720;
+    const h = 84;
+    const box = { width: 120, height: 20 };
+    const rect = CARD_POPUP_ZONES.z2;
+    const startPt = pickCardPopupStartPoint(
+      { tone: 'buff', text: 'ATK +20%' },
+      w,
+      h,
+      createSeededRng(99),
+      CARD_POPUP_INSET_PX,
+      'z2',
+      'in'
+    );
+    const legacyEnd = pickCardPopupEndPoint({}, w, h, [], box, createSeededRng(123), rect);
+    const inEnd = pickCardPopupEndPoint(
+      {},
+      w,
+      h,
+      [],
+      box,
+      createSeededRng(123),
+      rect,
+      'in',
+      startPt
+    );
+    expect(inEnd).toEqual(legacyEnd);
+  });
+
+  it('11) POPUP-LANE-3 capCardPopupFontToBox shrinks wide "ATK +28%" to <= 45% card width and never below 9px', () => {
+    const pop = { tone: 'buff' as const, text: 'ATK +28%' };
+    const capped240 = capCardPopupFontToBox(pop, 'vi', 26, 240, 110);
+    expect(capped240).toBeLessThan(26);
+    expect(capped240).toBeGreaterThanOrEqual(9);
+    const cappedBox = estimatePopupBoxSize(pop, 'vi', {
+      startScalePct: 110,
+      endScalePct: 110,
+      fontPx: capped240,
+    });
+    expect(cappedBox.width).toBeLessThanOrEqual(240 * 0.45);
+
+    const cappedNarrow = capCardPopupFontToBox(pop, 'vi', 26, 100, 110);
+    expect(cappedNarrow).toBe(9);
+  });
+
+  it('12) POPUP-LANE-3 default end scale is 110 and start scale stays 100', () => {
+    expect(DEFAULT_CARD_POPUP_END_SCALE_PCT).toBe(110);
+    const defaults = resolveCardPopupConfig(null);
+    expect(defaults.startScalePct).toBe(100);
+    expect(defaults.endScalePct).toBe(110);
   });
 });
 

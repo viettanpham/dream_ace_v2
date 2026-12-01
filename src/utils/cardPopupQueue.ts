@@ -30,7 +30,7 @@ export const DEFAULT_CARD_POPUP_MAX_CONCURRENT = 4;
 export const DEFAULT_CARD_POPUP_ZONE_WIDTH_PCT = 60;
 export const DEFAULT_CARD_POPUP_ZONE_HEIGHT_PCT = 45;
 export const DEFAULT_CARD_POPUP_START_SCALE_PCT = 100;
-export const DEFAULT_CARD_POPUP_END_SCALE_PCT = 125;
+export const DEFAULT_CARD_POPUP_END_SCALE_PCT = 110;
 export const DEFAULT_CARD_POPUP_LANES_ENABLED = true;
 export const DEFAULT_CARD_POPUP_FLIGHT_DIR = 'out' as const;
 export const CARD_POPUP_CENTER_JITTER_PX = 6;
@@ -189,6 +189,7 @@ export interface ActiveCardPopup {
   popup: FloatingPopup;
   startPoint: CardPopupStartPoint;
   endPoint: CardPopupEndPoint;
+  fontPx?: number;
   startedAtMs: number;
   expiresAtMs: number;
 }
@@ -1177,7 +1178,9 @@ export function pickCardPopupEndPoint(
   activeEndPoints: readonly Pick<CardPopupEndPoint, 'x' | 'y'>[] = [],
   popupSizeEstimate: { width?: number; height?: number } = {},
   rng: () => number = Math.random,
-  laneRect?: CardPopupZoneRect | null
+  laneRect?: CardPopupZoneRect | null,
+  flightDir?: CardPopupFlightDir | null,
+  startPoint?: Pick<CardPopupStartPoint, 'x' | 'y'> | null
 ): CardPopupEndPoint {
   const safeW = Math.max(
     24,
@@ -1237,6 +1240,40 @@ export function pickCardPopupEndPoint(
       const midX = (minX + maxX) / 2;
       minX = midX;
       maxX = midX;
+    }
+
+    if (flightDir === 'out') {
+      const isLeftLane = (laneRect.xMin + laneRect.xMax) / 2 < 0.5;
+      const midAllowedX = (minX + maxX) / 2;
+      const startX =
+        startPoint && Number.isFinite(startPoint.x) ? startPoint.x : centerX;
+      const minTravelX = 0.25 * (safeW / 2);
+
+      if (isLeftLane) {
+        let outMinX = minX;
+        let outMaxX = midAllowedX;
+        const targetMaxX = startX - minTravelX;
+        if (outMinX > targetMaxX) {
+          outMinX = minX;
+          outMaxX = minX;
+        } else {
+          outMaxX = Math.min(outMaxX, targetMaxX);
+        }
+        minX = outMinX;
+        maxX = outMaxX;
+      } else {
+        let outMinX = midAllowedX;
+        let outMaxX = maxX;
+        const targetMinX = startX + minTravelX;
+        if (outMaxX < targetMinX) {
+          outMinX = maxX;
+          outMaxX = maxX;
+        } else {
+          outMinX = Math.max(outMinX, targetMinX);
+        }
+        minX = outMinX;
+        maxX = outMaxX;
+      }
     }
 
     minY = Math.min(cardMaxY, Math.max(cardMinY, laneMinY));
@@ -1361,6 +1398,62 @@ export function estimatePopupBoxSize(
   const width = Math.max(36, Math.ceil(baseWidth * maxScale));
   const height = Math.max(18, Math.ceil(baseHeight * maxScale));
   return { width, height };
+}
+
+export const CARD_POPUP_BOX_MAX_WIDTH_PCT = 45;
+export const CARD_POPUP_FONT_CAP_MIN_PX = 9;
+
+export function capCardPopupFontToBox(
+  popup: CardPopupInput,
+  lang: Language,
+  fontPx: number,
+  cardWidth: number = CARD_POPUP_FALLBACK_WIDTH_PX,
+  scalePct: number = DEFAULT_CARD_POPUP_END_SCALE_PCT,
+  maxWidthPct: number = CARD_POPUP_BOX_MAX_WIDTH_PCT
+): number {
+  const safeFontPx =
+    typeof fontPx === 'number' && Number.isFinite(fontPx)
+      ? Math.max(CARD_POPUP_FONT_MIN_LIMIT_PX, Math.round(fontPx))
+      : DEFAULT_CARD_POPUP_FONT_NORMAL_PX;
+  const safeCardWidth =
+    typeof cardWidth === 'number' && Number.isFinite(cardWidth)
+      ? Math.max(24, cardWidth)
+      : CARD_POPUP_FALLBACK_WIDTH_PX;
+  const safeScalePct = sanitizeCardPopupEndScalePct(scalePct);
+  const safeMaxPct =
+    typeof maxWidthPct === 'number' && Number.isFinite(maxWidthPct)
+      ? Math.max(1, Math.min(100, maxWidthPct))
+      : CARD_POPUP_BOX_MAX_WIDTH_PCT;
+  const maxBoxWidth = (safeCardWidth * safeMaxPct) / 100;
+
+  const est = estimatePopupBoxSize(popup, lang, {
+    startScalePct: safeScalePct,
+    endScalePct: safeScalePct,
+    fontPx: safeFontPx,
+  });
+  if (est.width <= maxBoxWidth) {
+    return safeFontPx;
+  }
+
+  if (safeFontPx <= CARD_POPUP_FONT_CAP_MIN_PX) {
+    return safeFontPx;
+  }
+
+  let capped = Math.max(
+    CARD_POPUP_FONT_CAP_MIN_PX,
+    Math.floor(safeFontPx * (maxBoxWidth / Math.max(1, est.width)))
+  );
+  while (
+    capped > CARD_POPUP_FONT_CAP_MIN_PX &&
+    estimatePopupBoxSize(popup, lang, {
+      startScalePct: safeScalePct,
+      endScalePct: safeScalePct,
+      fontPx: capped,
+    }).width > maxBoxWidth
+  ) {
+    capped -= 1;
+  }
+  return capped;
 }
 
 function parseCoalesceNumber(
@@ -1507,7 +1600,16 @@ export function syncCardPopupQueue(
     const activeZoneId =
       laneSlot && laneSlot !== 'random' ? laneSlot : undefined;
     const laneRect = activeZoneId ? CARD_POPUP_ZONES[activeZoneId] : undefined;
-    const fontPx = getCardPopupFontSizePx(nextPopup, fontSizes, options.maxHp);
+    const lang = options.lang ?? 'vi';
+    const rawFontPx = getCardPopupFontSizePx(nextPopup, fontSizes, options.maxHp);
+    const endScalePct = sanitizeCardPopupEndScalePct(options.endScalePct);
+    const fontPx = capCardPopupFontToBox(
+      nextPopup,
+      lang,
+      rawFontPx,
+      cardSize.width ?? CARD_POPUP_FALLBACK_WIDTH_PX,
+      endScalePct
+    );
     const startPoint = pickCardPopupStartPoint(
       nextPopup,
       cardSize.width,
@@ -1522,18 +1624,21 @@ export function syncCardPopupQueue(
       cardSize.width,
       cardSize.height,
       nextActive.map((a) => a.endPoint),
-      estimatePopupBoxSize(nextPopup, options.lang ?? 'vi', {
+      estimatePopupBoxSize(nextPopup, lang, {
         startScalePct: options.startScalePct,
-        endScalePct: options.endScalePct,
+        endScalePct,
         fontPx,
       }),
       rng,
-      laneRect
+      laneRect,
+      flightDir,
+      startPoint
     );
     nextActive.push({
       popup: nextPopup,
       startPoint,
       endPoint,
+      fontPx,
       startedAtMs: nowMs,
       expiresAtMs: nowMs + totalDurationMs,
     });

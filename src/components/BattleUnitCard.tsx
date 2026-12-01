@@ -22,6 +22,7 @@ import {
 import { resolveReducedMotion, useFxSettings } from '../utils/battleVfx';
 import {
   advanceCardPopupQueue,
+  capCardPopupFontToBox,
   CARD_POPUP_FALLBACK_HEIGHT_PX,
   CARD_POPUP_FALLBACK_WIDTH_PX,
   CARD_POPUP_SETTLE_MS,
@@ -623,11 +624,20 @@ export const BattleUnitCard = memo(function BattleUnitCard({
                 isCompactPopupTone(pop.tone) && !isSpPopupText(pop.text);
               const display = parseCardPopupDisplay(pop, lang);
               const arrow = display.arrow;
-              const fontPx = getCardPopupFontSizePx(
-                pop,
-                cardPopupCfg,
-                unit.derived.maxHp
-              );
+              const fontPx =
+                typeof item.fontPx === 'number' && Number.isFinite(item.fontPx)
+                  ? item.fontPx
+                  : capCardPopupFontToBox(
+                      pop,
+                      lang,
+                      getCardPopupFontSizePx(
+                        pop,
+                        cardPopupCfg,
+                        unit.derived.maxHp
+                      ),
+                      cardRef.current?.clientWidth || CARD_POPUP_FALLBACK_WIDTH_PX,
+                      cardPopupCfg.endScalePct
+                    );
               const baseRefPx = isSmall ? 12 : 15;
               const baseIconPx = isSmall ? 12 : pop.tone === 'crit' ? 15 : 14;
               const iconPx = Math.max(

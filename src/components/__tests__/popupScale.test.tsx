@@ -107,14 +107,14 @@ describe('POPUP-SCALE card popup start/end scale', () => {
     expect(sanitizeCardPopupStartScalePct(300)).toBe(200);
     expect(sanitizeCardPopupStartScalePct(112.4)).toBe(112);
 
-    expect(sanitizeCardPopupEndScalePct(undefined)).toBe(125);
+    expect(sanitizeCardPopupEndScalePct(undefined)).toBe(110);
     expect(sanitizeCardPopupEndScalePct(10)).toBe(50);
     expect(sanitizeCardPopupEndScalePct(400)).toBe(250);
     expect(sanitizeCardPopupEndScalePct(149.6)).toBe(150);
 
     const defaults = resolveCardPopupConfig(null);
     expect(defaults.startScalePct).toBe(100);
-    expect(defaults.endScalePct).toBe(125);
+    expect(defaults.endScalePct).toBe(110);
 
     const custom = resolveCardPopupConfig({
       cardPopupStartScalePct: 40,
@@ -199,7 +199,7 @@ describe('POPUP-SCALE card popup start/end scale', () => {
     expect(startInput).not.toBeNull();
     expect(endInput).not.toBeNull();
     expect(startExample.textContent).toContain('15px -> 15px');
-    expect(endExample.textContent).toContain('15px -> 19px');
+    expect(endExample.textContent).toContain('15px -> 17px');
 
     act(() => {
       setReactInputValue(startInput, '80');
@@ -240,7 +240,7 @@ describe('POPUP-SCALE card popup start/end scale', () => {
     expect(popEl.style.transformOrigin).toBe('center');
   });
 
-  it('4) old save without cardPopupStartScalePct/EndScalePct loads with defaults 100/125', () => {
+  it('4) old save without cardPopupStartScalePct/EndScalePct loads with defaults 100/110', () => {
     const oldAdmin = createDefaultAdminConfig();
     delete oldAdmin.cardPopupStartScalePct;
     delete oldAdmin.cardPopupEndScalePct;
@@ -254,6 +254,6 @@ describe('POPUP-SCALE card popup start/end scale', () => {
     );
 
     expect(migrated.adminConfig.cardPopupStartScalePct).toBe(100);
-    expect(migrated.adminConfig.cardPopupEndScalePct).toBe(125);
+    expect(migrated.adminConfig.cardPopupEndScalePct).toBe(110);
   });
 });
