@@ -177,6 +177,8 @@ import {
   sanitizeCardFramesPerRowDesktop,
   sanitizeCardFramesPerRowPhone,
   sanitizeLogExpandedRecentRounds,
+  sanitizeWorldClock,
+  sanitizeWorldTimeConfig,
   type PersistedCampaignState,
 } from '../engine/migration';
 import {
@@ -336,7 +338,13 @@ import {
   getTotalAvailablePointsForLevel,
   resetGearStatAllocations,
 } from '../engine/stats';
-import { resetWorldClock } from '../engine/worldClock';
+import {
+  getDerivedSecondsPerDay,
+  resetWorldClock,
+  settleWorldClock,
+  tickWorld,
+  type WorldTickResult,
+} from '../engine/worldClock';
 import {
   chooseAction,
   createBlankTacticsRule,
@@ -594,6 +602,12 @@ interface GameStoreState {
   autoEquipUndo: AutoEquipUndoSnapshot | null;
   hasImportBackup: boolean;
   lastRaidNotice: RaidStrikeResult[] | null;
+  pendingMonthTicks: number;
+  pendingDays: number;
+  lastMonthTicks: {
+    lastSummary: MonthAdvanceSummary | null;
+    count: number;
+  } | null;
 
   // Language
   setLanguage: (lang: Language) => void;
@@ -628,6 +642,8 @@ interface GameStoreState {
     healed?: number;
   };
   advanceMonth: () => MonthAdvanceSummary;
+  tickWorldClock: (nowMs?: number) => WorldTickResult;
+  setWorldMonthSeconds: (monthSeconds: number, nowMs?: number) => void;
   clearRaidNotice: () => void;
   hireWingmanAtBase: (sectorId: string, classId?: MechClassId) => BaseActionResult;
   acceptMissionAtBase: (sectorId: string) => BaseActionResult;
@@ -1280,27 +1296,10 @@ function finalizeBattleOutcome(
     battle.sectorId,
     npcSupplyCfg
   );
-  // Advance campaign calendar 1 month after each completed non-retreat sortie
-  const monthAdvance = retreated
-    ? null
-    : advanceCampaignMonth(
-        pilotAfterSupplyDrain,
-        npcSupplyCfg.sector.regenPerMonth,
-        state.adminConfig.baseSiege
-      );
-  const monthStep = monthAdvance
-    ? {
-        pilot: spawnOnMonth(
-          monthAdvance.pilot,
-          state.adminConfig.pirates,
-          Math.random
-        ),
-      }
-    : { pilot: pilotAfterSupplyDrain };
-  const nextUnlockedSectors = mergeVisibleUnlockedSectors(monthStep.pilot);
+  const nextUnlockedSectors = mergeVisibleUnlockedSectors(pilotAfterSupplyDrain);
   const nextPilotBase: PilotAccount = ensureIdle(
     {
-      ...monthStep.pilot,
+      ...pilotAfterSupplyDrain,
       unlockedSectorIds: nextUnlockedSectors,
     },
     state.adminConfig.pirates,
@@ -1668,7 +1667,7 @@ function finalizeBattleOutcome(
     }
   }
 
-  return {
+  let finalizedResult: Partial<GameStoreState> = {
     pilot: nextPilot,
     shopStock: refreshedShopStock,
     supplyShopStock: refreshedSupplyShopStock,
@@ -1687,9 +1686,6 @@ function finalizeBattleOutcome(
     hasSaveData: true,
     autoRepeatSession: nextAutoRepeat,
     autoRepeatToast: nextAutoRepeatToast,
-    ...(monthAdvance && monthAdvance.raidResults.length > 0
-      ? { lastRaidNotice: monthAdvance.raidResults }
-      : {}),
     battle: {
       ...battle,
       units: updatedUnits,
@@ -1756,6 +1752,35 @@ function finalizeBattleOutcome(
       },
     },
   };
+
+  if (state.pendingMonthTicks > 0) {
+    const flushed = applyQueuedMonthTicks(
+      {
+        ...state,
+        ...finalizedResult,
+        pilot: nextPilot,
+      },
+      state.pendingMonthTicks,
+      Math.random
+    );
+    finalizedResult = {
+      ...finalizedResult,
+      ...flushed.patch,
+      pendingMonthTicks: 0,
+      pendingDays: 0,
+      lastMonthTicks: {
+        lastSummary: flushed.lastSummary,
+        count: flushed.count,
+      },
+    };
+  } else if (state.pendingDays > 0) {
+    finalizedResult = {
+      ...finalizedResult,
+      pendingDays: 0,
+    };
+  }
+
+  return finalizedResult;
 }
 
 const initialFresh = createFreshCampaignState('Vance', 'striker');
@@ -1962,6 +1987,162 @@ function launchBattleForSector(
   });
 }
 
+export type MonthTickStateSlice = Pick<
+  GameStoreState,
+  | 'pilot'
+  | 'adminConfig'
+  | 'shopStock'
+  | 'supplyShopStock'
+  | 'supplyShopStockWp'
+  | 'voucherShopStockWp'
+  | 'cardShopStockWp'
+  | 'cardChestStockWp'
+  | 'crateShopStockWp'
+  | 'crateShopStockCredit'
+  | 'blackMarketOffer'
+  | 'supplyShopRefresh'
+  | 'wpMarketOffers'
+>;
+
+export function runMonthTick(
+  state: MonthTickStateSlice,
+  rng: () => number = Math.random
+): { summary: MonthAdvanceSummary; patch: Partial<GameStoreState> } {
+  const npcSupplyCfg = sanitizeNpcSupplyConfig(state.adminConfig.npcSupply);
+  const rawSummary = advanceCampaignMonth(
+    state.pilot,
+    npcSupplyCfg.sector.regenPerMonth,
+    state.adminConfig.baseSiege,
+    state.adminConfig.monthlyEconomy,
+    rng
+  );
+  const pilotAfterPirates = ensureIdle(
+    spawnOnMonth(rawSummary.pilot, state.adminConfig.pirates, rng),
+    state.adminConfig.pirates,
+    rng,
+    state.adminConfig
+  );
+  const summary: MonthAdvanceSummary = {
+    ...rawSummary,
+    pilot: pilotAfterPirates,
+  };
+  const activeGear = summary.pilot.gears[summary.pilot.activeGearId];
+  const nextShopStock = SHOP_STOCK_CONFIG.restockOnMonthAdvance
+    ? generateCategorizedShopStock(
+        activeGear.level,
+        buildShopOptionsFromState(summary.pilot, state.adminConfig)
+      )
+    : state.shopStock;
+  const nextSupplyShopStock = SHOP_STOCK_CONFIG.restockOnMonthAdvance
+    ? generateSupplyShopStock(
+        getMaxGearLevel(summary.pilot),
+        state.adminConfig,
+        SUPPLY_TEMPLATES
+      )
+    : state.supplyShopStock;
+  const nextSupplyShopStockWp = SHOP_STOCK_CONFIG.restockOnMonthAdvance
+    ? generateSupplyShopStockWp(
+        getMaxGearLevel(summary.pilot),
+        state.adminConfig,
+        nextSupplyShopStock.length,
+        SUPPLY_TEMPLATES
+      )
+    : state.supplyShopStockWp;
+  const nextVoucherShopStockWp = SHOP_STOCK_CONFIG.restockOnMonthAdvance
+    ? rollVoucherShopStockWp(state.adminConfig)
+    : state.voucherShopStockWp;
+  const nextCardStocks = SHOP_STOCK_CONFIG.restockOnMonthAdvance
+    ? rollCardShopStocks(summary.pilot.ownedOpeningCards, state.adminConfig)
+    : {
+        cardShopStockWp: sanitizeCardShopStock(
+          state.cardShopStockWp,
+          summary.pilot.ownedOpeningCards,
+          state.adminConfig
+        ),
+        cardChestStockWp: sanitizeCardChestStock(
+          state.cardChestStockWp,
+          summary.pilot.ownedOpeningCards,
+          state.adminConfig
+        ),
+      };
+  const nextCrateShopStockWp = SHOP_STOCK_CONFIG.restockOnMonthAdvance
+    ? rollCrateShopStockWp(state.adminConfig)
+    : (state.crateShopStockWp ?? []);
+  const nextCrateShopStockCredit = SHOP_STOCK_CONFIG.restockOnMonthAdvance
+    ? rollCrateShopStockCredit(state.adminConfig)
+    : (state.crateShopStockCredit ?? []);
+  const nextBlackMarketOffer = SHOP_STOCK_CONFIG.restockOnMonthAdvance
+    ? rollBlackMarketMedalOffer(state.adminConfig)
+    : (state.blackMarketOffer ?? null);
+  const nextSupplyShopRefresh: SupplyShopRefreshState =
+    SHOP_STOCK_CONFIG.restockOnMonthAdvance
+      ? { used: 0 }
+      : sanitizeSupplyShopRefresh(state.supplyShopRefresh);
+  const nextWpOffers = SHOP_STOCK_CONFIG.restockOnMonthAdvance
+    ? generateWpMarketOffers({
+        shipyardBonus: hasOperationalShipyard(summary.pilot),
+        adminConfig: state.adminConfig,
+      })
+    : state.wpMarketOffers;
+
+  const patch: Partial<GameStoreState> = {
+    pilot: summary.pilot,
+    shopStock: nextShopStock,
+    supplyShopStock: nextSupplyShopStock,
+    supplyShopStockWp: nextSupplyShopStockWp,
+    voucherShopStockWp: nextVoucherShopStockWp,
+    cardShopStockWp: nextCardStocks.cardShopStockWp,
+    cardChestStockWp: nextCardStocks.cardChestStockWp,
+    crateShopStockWp: nextCrateShopStockWp,
+    crateShopStockCredit: nextCrateShopStockCredit,
+    blackMarketOffer: nextBlackMarketOffer,
+    supplyShopRefresh: nextSupplyShopRefresh,
+    wpMarketOffers: nextWpOffers,
+    battlesUntilRestock: SHOP_STOCK_CONFIG.restockEveryNBattles,
+    hasSaveData: true,
+    ...(summary.raidResults.length > 0
+      ? { lastRaidNotice: summary.raidResults }
+      : {}),
+  };
+
+  return { summary, patch };
+}
+
+function applyQueuedMonthTicks(
+  state: MonthTickStateSlice,
+  count: number,
+  rng: () => number = Math.random
+): {
+  patch: Partial<GameStoreState>;
+  lastSummary: MonthAdvanceSummary | null;
+  count: number;
+} {
+  const safeCount = Math.max(0, Math.floor(count));
+  let working: MonthTickStateSlice = state;
+  let mergedPatch: Partial<GameStoreState> = {};
+  let lastSummary: MonthAdvanceSummary | null = null;
+
+  for (let i = 0; i < safeCount; i++) {
+    const res = runMonthTick(working, rng);
+    lastSummary = res.summary;
+    mergedPatch = {
+      ...mergedPatch,
+      ...res.patch,
+    };
+    working = {
+      ...working,
+      ...res.patch,
+      pilot: res.summary.pilot,
+    };
+  }
+
+  return {
+    patch: mergedPatch,
+    lastSummary,
+    count: safeCount,
+  };
+}
+
 export function isBattleActive(
   state?: Pick<GameStoreState, 'screen' | 'battle'>
 ): boolean {
@@ -1994,6 +2175,9 @@ export const useGameStore = create<GameStoreState>()(
       autoBattleEnabled: false,
       tacticsModalOpen: false,
       lastRaidNotice: null,
+      pendingMonthTicks: 0,
+      pendingDays: 0,
+      lastMonthTicks: null,
       autoRepeatLimit: 20,
       autoRepeatDefeatRule: initialDeviceLoopPrefs.defeatRule,
       autoRepeatDefeatStreakLimit: initialDeviceLoopPrefs.defeatStreakLimit,
@@ -2153,6 +2337,9 @@ export const useGameStore = create<GameStoreState>()(
           quickSellUndo: null,
           autoEquipUndo: null,
           hasImportBackup: false,
+          pendingMonthTicks: 0,
+          pendingDays: 0,
+          lastMonthTicks: null,
         });
       },
 
@@ -3002,109 +3189,158 @@ export const useGameStore = create<GameStoreState>()(
 
       advanceMonth: () => {
         const state = get();
-        const npcSupplyCfg = sanitizeNpcSupplyConfig(
-          state.adminConfig.npcSupply
-        );
-        const rawSummary = advanceCampaignMonth(
-          state.pilot,
-          npcSupplyCfg.sector.regenPerMonth,
-          state.adminConfig.baseSiege,
-          state.adminConfig.monthlyEconomy,
+        const worldTime = sanitizeWorldTimeConfig(state.adminConfig.worldTime);
+        const clock = sanitizeWorldClock(state.pilot.worldClock);
+        const nowMs = Date.now();
+        const targetWorldDay =
+          clock.nextMonthAtDay !== null && clock.nextMonthAtDay !== undefined
+            ? clock.nextMonthAtDay
+            : clock.worldDay + worldTime.daysPerMonth;
+        const nextMonthAtDay = targetWorldDay + worldTime.daysPerMonth;
+        const updatedClock = {
+          ...clock,
+          worldDay: targetWorldDay,
+          nextMonthAtDay,
+          lastTickAt:
+            clock.lastTickAt === null
+              ? nowMs
+              : Math.max(clock.lastTickAt, nowMs),
+          speedMode: 'custom' as const,
+          secondsPerDay: getDerivedSecondsPerDay(worldTime),
+        };
+        const res = runMonthTick(
+          {
+            ...state,
+            pilot: {
+              ...state.pilot,
+              worldClock: updatedClock,
+            },
+          },
           Math.random
         );
-        const pilotAfterPirates = ensureIdle(
-          spawnOnMonth(
-            rawSummary.pilot,
-            state.adminConfig.pirates,
-            Math.random
-          ),
-          state.adminConfig.pirates,
-          Math.random,
-          state.adminConfig
-        );
-        const summary: MonthAdvanceSummary = {
-          ...rawSummary,
-          pilot: pilotAfterPirates,
-        };
         soundFx.playConfirm();
-        const activeGear = summary.pilot.gears[summary.pilot.activeGearId];
-        const nextShopStock = SHOP_STOCK_CONFIG.restockOnMonthAdvance
-          ? generateCategorizedShopStock(
-              activeGear.level,
-              buildShopOptionsFromState(summary.pilot, state.adminConfig)
-            )
-          : state.shopStock;
-        const nextSupplyShopStock = SHOP_STOCK_CONFIG.restockOnMonthAdvance
-          ? generateSupplyShopStock(
-              getMaxGearLevel(summary.pilot),
-              state.adminConfig,
-              SUPPLY_TEMPLATES
-            )
-          : state.supplyShopStock;
-        const nextSupplyShopStockWp = SHOP_STOCK_CONFIG.restockOnMonthAdvance
-          ? generateSupplyShopStockWp(
-              getMaxGearLevel(summary.pilot),
-              state.adminConfig,
-              nextSupplyShopStock.length,
-              SUPPLY_TEMPLATES
-            )
-          : state.supplyShopStockWp;
-        const nextVoucherShopStockWp = SHOP_STOCK_CONFIG.restockOnMonthAdvance
-          ? rollVoucherShopStockWp(state.adminConfig)
-          : state.voucherShopStockWp;
-        const nextCardStocks = SHOP_STOCK_CONFIG.restockOnMonthAdvance
-          ? rollCardShopStocks(summary.pilot.ownedOpeningCards, state.adminConfig)
-          : {
-              cardShopStockWp: sanitizeCardShopStock(
-                state.cardShopStockWp,
-                summary.pilot.ownedOpeningCards,
-                state.adminConfig
-              ),
-              cardChestStockWp: sanitizeCardChestStock(
-                state.cardChestStockWp,
-                summary.pilot.ownedOpeningCards,
-                state.adminConfig
-              ),
-            };
-        const nextCrateShopStockWp = SHOP_STOCK_CONFIG.restockOnMonthAdvance
-          ? rollCrateShopStockWp(state.adminConfig)
-          : (state.crateShopStockWp ?? []);
-        const nextCrateShopStockCredit = SHOP_STOCK_CONFIG.restockOnMonthAdvance
-          ? rollCrateShopStockCredit(state.adminConfig)
-          : (state.crateShopStockCredit ?? []);
-        const nextBlackMarketOffer = SHOP_STOCK_CONFIG.restockOnMonthAdvance
-          ? rollBlackMarketMedalOffer(state.adminConfig)
-          : (state.blackMarketOffer ?? null);
-        const nextSupplyShopRefresh: SupplyShopRefreshState =
-          SHOP_STOCK_CONFIG.restockOnMonthAdvance
-            ? { used: 0 }
-            : sanitizeSupplyShopRefresh(state.supplyShopRefresh);
-        const nextWpOffers = SHOP_STOCK_CONFIG.restockOnMonthAdvance
-          ? generateWpMarketOffers({
-              shipyardBonus: hasOperationalShipyard(summary.pilot),
-              adminConfig: state.adminConfig,
-            })
-          : state.wpMarketOffers;
         set({
-          pilot: summary.pilot,
-          shopStock: nextShopStock,
-          supplyShopStock: nextSupplyShopStock,
-          supplyShopStockWp: nextSupplyShopStockWp,
-          voucherShopStockWp: nextVoucherShopStockWp,
-          cardShopStockWp: nextCardStocks.cardShopStockWp,
-          cardChestStockWp: nextCardStocks.cardChestStockWp,
-          crateShopStockWp: nextCrateShopStockWp,
-          crateShopStockCredit: nextCrateShopStockCredit,
-          blackMarketOffer: nextBlackMarketOffer,
-          supplyShopRefresh: nextSupplyShopRefresh,
-          wpMarketOffers: nextWpOffers,
-          battlesUntilRestock: SHOP_STOCK_CONFIG.restockEveryNBattles,
-          hasSaveData: true,
-          ...(summary.raidResults.length > 0
-            ? { lastRaidNotice: summary.raidResults }
-            : {}),
+          ...res.patch,
+          lastMonthTicks: {
+            lastSummary: res.summary,
+            count: 1,
+          },
         });
-        return summary;
+        return res.summary;
+      },
+
+      tickWorldClock: (nowMs = Date.now()) => {
+        const state = get();
+        const battleActive = isBattleActive(state);
+        const worldTime = sanitizeWorldTimeConfig(state.adminConfig.worldTime);
+        const tickResult = tickWorld(
+          state.pilot.worldClock,
+          worldTime,
+          nowMs,
+          battleActive
+        );
+        const pilotWithClock: PilotAccount = {
+          ...state.pilot,
+          worldClock: tickResult.clock,
+        };
+
+        if (battleActive) {
+          const nextPendingMonths = Math.min(
+            worldTime.maxMonthsPerTick,
+            state.pendingMonthTicks + tickResult.monthsDue
+          );
+          const nextPendingDays = Math.min(
+            Math.floor(worldTime.maxCatchUpDays),
+            state.pendingDays + tickResult.daysCrossed
+          );
+          set({
+            pilot: pilotWithClock,
+            pendingMonthTicks: nextPendingMonths,
+            pendingDays: nextPendingDays,
+          });
+          return tickResult;
+        }
+
+        const totalMonthsDue = Math.min(
+          worldTime.maxMonthsPerTick,
+          state.pendingMonthTicks + tickResult.monthsDue
+        );
+        if (totalMonthsDue > 0) {
+          const applied = applyQueuedMonthTicks(
+            {
+              ...state,
+              pilot: pilotWithClock,
+            },
+            totalMonthsDue,
+            Math.random
+          );
+          set({
+            ...applied.patch,
+            pendingMonthTicks: 0,
+            pendingDays: 0,
+            lastMonthTicks: {
+              lastSummary: applied.lastSummary,
+              count: applied.count,
+            },
+          });
+        } else {
+          set({
+            pilot: pilotWithClock,
+            ...(state.pendingMonthTicks !== 0 || state.pendingDays !== 0
+              ? { pendingMonthTicks: 0, pendingDays: 0 }
+              : {}),
+          });
+        }
+        return tickResult;
+      },
+
+      setWorldMonthSeconds: (monthSeconds, nowMs = Date.now()) => {
+        const state = get();
+        const oldWorldTime = sanitizeWorldTimeConfig(state.adminConfig.worldTime);
+        const oldClock = sanitizeWorldClock(state.pilot.worldClock);
+        const battleActive = isBattleActive(state);
+
+        const preparedOldClock = {
+          ...oldClock,
+          speedMode: 'custom' as const,
+          secondsPerDay: getDerivedSecondsPerDay(oldWorldTime),
+        };
+        const settledClock =
+          battleActive && oldWorldTime.pauseInBattle
+            ? {
+                ...preparedOldClock,
+                lastTickAt:
+                  preparedOldClock.lastTickAt === null
+                    ? nowMs
+                    : Math.max(preparedOldClock.lastTickAt, nowMs),
+              }
+            : settleWorldClock(
+                preparedOldClock,
+                nowMs,
+                oldWorldTime.maxCatchUpDays
+              );
+
+        const nextWorldTime = sanitizeWorldTimeConfig({
+          ...oldWorldTime,
+          monthSeconds,
+        });
+        const nextClock = {
+          ...settledClock,
+          speedMode: 'custom' as const,
+          secondsPerDay: getDerivedSecondsPerDay(nextWorldTime),
+          nextMonthAtDay: oldClock.nextMonthAtDay ?? null,
+        };
+
+        set({
+          adminConfig: {
+            ...state.adminConfig,
+            worldTime: nextWorldTime,
+          },
+          pilot: {
+            ...state.pilot,
+            worldClock: nextClock,
+          },
+        });
       },
 
       hireWingmanAtBase: (sectorId, classId = 'interceptor') => {
@@ -7369,6 +7605,11 @@ export const useGameStore = create<GameStoreState>()(
                 ? patch.reinforcements
                 : state.adminConfig.reinforcements
             ),
+            worldTime: sanitizeWorldTimeConfig(
+              patch.worldTime !== undefined
+                ? patch.worldTime
+                : state.adminConfig.worldTime
+            ),
             ...sanitizeSupplyShopExtraConfig({
               supplyShopMaxRefreshes:
                 patch.supplyShopMaxRefreshes ??
@@ -7970,6 +8211,7 @@ export const useGameStore = create<GameStoreState>()(
               reinforcements: sanitizeReinforcementsConfig(
                 rawAdmin.reinforcements as AdminConfig['reinforcements']
               ),
+              worldTime: sanitizeWorldTimeConfig(rawAdmin.worldTime),
               rewardMultiplier:
                 typeof state.adminConfig.rewardMultiplier === 'number' &&
                 Number.isFinite(state.adminConfig.rewardMultiplier) &&
@@ -7994,6 +8236,7 @@ export const useGameStore = create<GameStoreState>()(
             state.selectedSectorId = getDefaultSelectedNodeId();
           }
           if (state.pilot && typeof state.pilot === 'object') {
+            state.pilot.worldClock = sanitizeWorldClock(state.pilot.worldClock);
             if (state.pilot.cards !== undefined) {
               const sanitizedCards = sanitizeOwnedCards(state.pilot.cards);
               if (Object.keys(sanitizedCards).length > 0) {

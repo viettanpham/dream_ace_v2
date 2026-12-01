@@ -8,6 +8,7 @@ import {
 } from './components/CloudSaveDialogs';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { EventToastWatcher } from './components/EventToastWatcher';
+import { WorldClockTicker } from './components/WorldClockTicker';
 import { HangarScreen } from './components/HangarScreen';
 import { TitleScreen } from './components/TitleScreen';
 import { TopHud } from './components/TopHud';
@@ -155,6 +156,7 @@ function AppShell() {
         </div>
       )}
       <EventToastWatcher />
+      <WorldClockTicker />
     </div>
   );
 }

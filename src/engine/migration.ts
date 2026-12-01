@@ -200,6 +200,7 @@ import type {
   SupplyShopWpListing,
   WorldClockSpeedMode,
   WorldClockState,
+  WorldTimeConfig,
   WpMarketOffer,
 } from '../types/game';
 import {
@@ -394,8 +395,64 @@ export const WORLD_CLOCK_SPEED_PRESETS: Record<
   normal: 180,
   slow: 600,
 };
-export const MIN_WORLD_CLOCK_SECONDS_PER_DAY = 10;
+export const MIN_WORLD_CLOCK_SECONDS_PER_DAY = 0.05;
 export const MAX_WORLD_CLOCK_SECONDS_PER_DAY = 86400;
+
+export const DEFAULT_WORLD_TIME_CONFIG: WorldTimeConfig = {
+  monthSeconds: 300,
+  daysPerMonth: 2,
+  maxCatchUpDays: 30,
+  maxMonthsPerTick: 3,
+  pauseInBattle: false,
+  tickSeconds: 5,
+};
+
+export function cloneWorldTimeConfig(
+  cfg: WorldTimeConfig = DEFAULT_WORLD_TIME_CONFIG
+): WorldTimeConfig {
+  return { ...cfg };
+}
+
+export function sanitizeWorldTimeConfig(raw: unknown): WorldTimeConfig {
+  if (!raw || typeof raw !== 'object') {
+    return cloneWorldTimeConfig(DEFAULT_WORLD_TIME_CONFIG);
+  }
+  const obj = raw as Record<string, unknown>;
+  const monthSeconds =
+    typeof obj.monthSeconds === 'number' && Number.isFinite(obj.monthSeconds)
+      ? Math.min(999_999_999, Math.max(1, obj.monthSeconds))
+      : DEFAULT_WORLD_TIME_CONFIG.monthSeconds;
+  const daysPerMonth =
+    typeof obj.daysPerMonth === 'number' && Number.isFinite(obj.daysPerMonth)
+      ? Math.min(999_999_999, Math.max(0.1, obj.daysPerMonth))
+      : DEFAULT_WORLD_TIME_CONFIG.daysPerMonth;
+  const maxCatchUpDays =
+    typeof obj.maxCatchUpDays === 'number' && Number.isFinite(obj.maxCatchUpDays)
+      ? Math.min(999_999_999, Math.max(0, obj.maxCatchUpDays))
+      : DEFAULT_WORLD_TIME_CONFIG.maxCatchUpDays;
+  const maxMonthsPerTick =
+    typeof obj.maxMonthsPerTick === 'number' &&
+    Number.isFinite(obj.maxMonthsPerTick)
+      ? Math.min(999_999_999, Math.max(1, Math.floor(obj.maxMonthsPerTick)))
+      : DEFAULT_WORLD_TIME_CONFIG.maxMonthsPerTick;
+  const pauseInBattle =
+    typeof obj.pauseInBattle === 'boolean'
+      ? obj.pauseInBattle
+      : DEFAULT_WORLD_TIME_CONFIG.pauseInBattle;
+  const tickSeconds =
+    typeof obj.tickSeconds === 'number' && Number.isFinite(obj.tickSeconds)
+      ? Math.min(999_999_999, Math.max(1, obj.tickSeconds))
+      : DEFAULT_WORLD_TIME_CONFIG.tickSeconds;
+
+  return {
+    monthSeconds,
+    daysPerMonth,
+    maxCatchUpDays,
+    maxMonthsPerTick,
+    pauseInBattle,
+    tickSeconds,
+  };
+}
 
 export function sanitizeBoxCapacity(raw: unknown): number {
   if (typeof raw !== 'number' || !Number.isFinite(raw)) {
@@ -470,12 +527,28 @@ export function sanitizeWorldClock(raw: unknown): WorldClockState {
 
   const paused = typeof obj.paused === 'boolean' ? obj.paused : false;
 
+  const nextMonthAtDay =
+    typeof obj.nextMonthAtDay === 'number' &&
+    Number.isFinite(obj.nextMonthAtDay) &&
+    obj.nextMonthAtDay >= 0
+      ? obj.nextMonthAtDay
+      : null;
+
+  const lastSimDay =
+    typeof obj.lastSimDay === 'number' &&
+    Number.isFinite(obj.lastSimDay) &&
+    obj.lastSimDay >= 0
+      ? obj.lastSimDay
+      : null;
+
   return {
     worldDay,
     lastTickAt,
     speedMode,
     secondsPerDay,
     paused,
+    nextMonthAtDay,
+    lastSimDay,
   };
 }
 
@@ -667,6 +740,7 @@ export function createDefaultAdminConfig(): AdminConfig {
     eventCaps: cloneDefaultEventCaps(),
     eventTimezone: DEFAULT_EVENT_TIMEZONE,
     reinforcements: cloneReinforcementsConfig(DEFAULT_REINFORCEMENTS_CONFIG),
+    worldTime: cloneWorldTimeConfig(DEFAULT_WORLD_TIME_CONFIG),
     showRawI18nKeys: false,
   };
 }
@@ -1296,6 +1370,7 @@ export function migrateSaveData(
     eventCaps: sanitizeEventCaps(rawAdmin.eventCaps),
     eventTimezone: sanitizeEventTimezone(rawAdmin.eventTimezone),
     reinforcements: sanitizeReinforcementsConfig(rawAdmin.reinforcements),
+    worldTime: sanitizeWorldTimeConfig(rawAdmin.worldTime),
     showRawI18nKeys: Boolean(rawAdmin.showRawI18nKeys),
   };
 

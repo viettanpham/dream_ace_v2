@@ -1150,6 +1150,17 @@ export interface WorldClockState {
   speedMode: WorldClockSpeedMode;
   secondsPerDay: number;
   paused: boolean;
+  nextMonthAtDay?: number | null;
+  lastSimDay?: number | null;
+}
+
+export interface WorldTimeConfig {
+  monthSeconds: number;
+  daysPerMonth: number;
+  maxCatchUpDays: number;
+  maxMonthsPerTick: number;
+  pauseInBattle: boolean;
+  tickSeconds: number;
 }
 
 export interface PilotAccount {
@@ -2033,6 +2044,7 @@ export interface AdminConfig {
   eventCaps?: Partial<Record<EventModifierTarget, EventCapRule>>;
   eventTimezone?: string;
   reinforcements?: ReinforcementsConfig;
+  worldTime?: WorldTimeConfig;
   showRawI18nKeys: boolean;
 }
 
