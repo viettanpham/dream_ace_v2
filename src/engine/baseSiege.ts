@@ -47,6 +47,7 @@ export const DEFAULT_BASE_SIEGE_CONFIG: BaseSiegeConfig = {
     cooldownMonths: 3,
   },
   raid: {
+    enabled: true,
     shieldDamage: 500,
     hpDamage: 200,
   },
@@ -153,6 +154,7 @@ export function sanitizeBaseSiegeConfig(
       ),
     },
     raid: {
+      enabled: rawRaid?.enabled !== false,
       shieldDamage: clampInt(
         rawRaid?.shieldDamage,
         def.raid.shieldDamage,

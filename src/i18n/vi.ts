@@ -3168,6 +3168,11 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.baseSiege.repairShieldCostPerLvEx':
     'Ví dụ: Lv.1 tốn {c1} credit · Lv.10 tốn {c10} credit',
   'admin.baseSiege.raidGroup': 'Sát thương khi địch tập kích',
+  'admin.baseSiege.raidEnabled': 'Địch tấn công căn cứ của mình (mỗi tháng)',
+  'admin.baseSiege.raidEnabledOnEx':
+    'Bật: mỗi tháng địch có thể báo tấn công 1 căn cứ giáp địch, sau 2 tháng căn cứ bị trừ {shield} khiên / {hp} máu.',
+  'admin.baseSiege.raidEnabledOffEx':
+    'Tắt: địch không tấn công căn cứ của mình, cảnh báo đang có sẽ bị huỷ.',
   'admin.baseSiege.raidShieldDamage': 'Trừ Shield khi tập kích (0–100.000)',
   'admin.baseSiege.raidShieldDamageEx':
     'Ví dụ Tiền đồn ({max} Shield): 1 lần tập kích giảm còn {after} Shield',

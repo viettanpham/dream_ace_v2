@@ -2168,6 +2168,7 @@ export interface BaseSiegeRepairConfig {
 }
 
 export interface BaseSiegeRaidConfig {
+  enabled?: boolean;
   shieldDamage: number;
   hpDamage: number;
 }

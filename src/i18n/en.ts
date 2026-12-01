@@ -3166,6 +3166,11 @@ export const EN_TRANSLATIONS = {
   'admin.baseSiege.repairShieldCostPerLvEx':
     'Example: Lv.1 costs {c1} CR · Lv.10 costs {c10} CR',
   'admin.baseSiege.raidGroup': 'Enemy Raid Damage',
+  'admin.baseSiege.raidEnabled': 'Enemy raids on our bases (monthly)',
+  'admin.baseSiege.raidEnabledOnEx':
+    'On: each month enemies may warn an adjacent allied base, then deal {shield} shield / {hp} HP damage after 2 months.',
+  'admin.baseSiege.raidEnabledOffEx':
+    'Off: enemies do not raid allied bases, and any active raid warning is cancelled.',
   'admin.baseSiege.raidShieldDamage': 'Shield damage on raid (0–100,000)',
   'admin.baseSiege.raidShieldDamageEx':
     'Example Outpost ({max} Shield): 1 raid leaves {after} Shield',

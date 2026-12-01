@@ -196,6 +196,7 @@ export function advanceCampaignMonth(
   rng: () => number = Math.random
 ): MonthAdvanceSummary {
   const siegeCfg = sanitizeBaseSiegeConfig(baseSiegeCfg);
+  const raidEnabled = siegeCfg.raid.enabled !== false;
   const income = getTotalMonthlyIncome(pilot);
   const nextMonth = (pilot.campaignMonth || 1) + 1;
   const nextBaseStates: Record<string, BaseRuntimeState> = {};
@@ -246,13 +247,18 @@ export function advanceCampaignMonth(
     }
 
     if (cur.underAttack && cur.faction === 'allied') {
-      const nextCd = Math.max(0, cur.attackCountdownMonths - 1);
-      if (nextCd === 0) {
+      if (!raidEnabled) {
         cur.underAttack = false;
         cur.attackCountdownMonths = 0;
         cur.attackFromSectorId = null;
-        cur.status = 'damaged';
-        cur.repairMonthsRemaining = 0;
+      } else {
+        const nextCd = Math.max(0, cur.attackCountdownMonths - 1);
+        if (nextCd === 0) {
+          cur.underAttack = false;
+          cur.attackCountdownMonths = 0;
+          cur.attackFromSectorId = null;
+          cur.status = 'damaged';
+          cur.repairMonthsRemaining = 0;
 
         const beforeRaid = getBaseSiege(cur, sector.baseType, siegeCfg);
         const raidDmg = applySiegeDamage(
@@ -314,7 +320,8 @@ export function advanceCampaignMonth(
         }
         raidedSectorIds.push(sector.id);
       } else {
-        cur.attackCountdownMonths = nextCd;
+          cur.attackCountdownMonths = nextCd;
+        }
       }
     }
 
@@ -325,7 +332,7 @@ export function advanceCampaignMonth(
   const anyUnderAttack = Object.values(nextBaseStates).some(
     (b) => b.faction === 'allied' && b.underAttack
   );
-  if (!anyUnderAttack) {
+  if (raidEnabled && !anyUnderAttack) {
     for (const lane of MAP_LANES) {
       const fromSt = nextBaseStates[lane.from];
       const toSt = nextBaseStates[lane.to];
