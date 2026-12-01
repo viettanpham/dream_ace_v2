@@ -245,4 +245,9 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/components/AdminPanel.tsx — POPUP-FRAME-1 mounted `<AdminSection id="frame-fx">` in `'battle'` tab after `'card-frames'`
 - src/i18n/{vi,en}.ts — POPUP-FRAME-1 `admin.battleSection.frameFx.*` & `admin.frameFx.*` strings
 - src/components/__tests__/frameFxPop1.test.tsx — POPUP-FRAME-1 5 unit/UI tests (`selectFramePopups`, `sanitizeFrameFxConfig`, `BattleUnitFrame` badges/off/memo, Admin draft/apply/undo, JSON preset round-trip & invalid file guard)
+- src/data/adminTheme.json — ADMIN-UX-1 single source of truth for Admin CP tab & group hex colors + `#94a3b8` fallback
+- src/components/admin/adminSectionMeta.ts — ADMIN-UX-1 sanitized theme helpers (`sanitizeAdminThemeColor()`, `resolveAdminTheme()`, `getAdminTabColor()`, `getAdminGroupColor()`), `ADMIN_TAB_META`, `ADMIN_GROUPS`, `ADMIN_SECTION_META`, and `getAdminSectionMeta()` for 61 current + 3 future `<AdminSection>` ids
+- src/components/admin/AdminSection.tsx — ADMIN-UX-1 `--admin-accent` 28px icon chip, group title color, 4px left border, `[&:nth-of-type(even)]:bg-[#131D31]` zebra rows, optional `icon`/`color` overrides preserving all testids & `sessionStorage` key
+- src/components/AdminPanel.tsx — ADMIN-UX-1 tabs array & tab bar wired to `ADMIN_TAB_META` / `getAdminTabColor()` (tab-colored icons, 2px bottom accent bar on inactive, accent border/20% bg/text on active instead of amber)
+- src/components/__tests__/adminUx1.test.tsx — ADMIN-UX-1 4 tests (`AdminPanel` section registry coverage, `AdminSection` icon chip/testids/sessionStorage, invalid hex fallback, active tab accent vs amber)
 

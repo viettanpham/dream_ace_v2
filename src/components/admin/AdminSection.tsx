@@ -4,9 +4,14 @@ import {
   useEffect,
   useRef,
   useState,
+  type CSSProperties,
   type ReactNode,
 } from 'react';
-import { ChevronDown, ChevronRight } from 'lucide-react';
+import { ChevronDown, ChevronRight, type LucideIcon } from 'lucide-react';
+import {
+  getAdminSectionMeta,
+  sanitizeAdminThemeColor,
+} from './adminSectionMeta';
 
 export type AdminSectionsBatchAction = 'collapse' | 'expand' | null;
 
@@ -117,6 +122,8 @@ export interface AdminSectionProps {
   title: string;
   description?: string;
   defaultOpen?: boolean;
+  icon?: LucideIcon;
+  color?: string;
   children?: ReactNode;
 }
 
@@ -125,9 +132,17 @@ export function AdminSection({
   title,
   description,
   defaultOpen = false,
+  icon,
+  color,
   children,
 }: AdminSectionProps) {
   const ctx = useAdminSections();
+  const meta = getAdminSectionMeta(id);
+  const SectionIcon = icon ?? meta.icon;
+  const accent = color
+    ? sanitizeAdminThemeColor(color, meta.color)
+    : meta.color;
+  const accentStyle = { '--admin-accent': accent } as CSSProperties;
   const [open, setOpen] = useState<boolean>(() => {
     const stored = readStoredOpenState(id);
     return stored !== null ? stored : defaultOpen;
@@ -160,7 +175,8 @@ export function AdminSection({
   return (
     <section
       data-testid={`admin-section-${id}`}
-      className="rounded-lg border border-slate-800 bg-[#0D1422] min-w-0"
+      style={accentStyle}
+      className="rounded-lg border border-slate-800 border-l-4 border-l-[var(--admin-accent)] bg-[#0D1422] [&:nth-of-type(even)]:bg-[#131D31] min-w-0"
     >
       <button
         type="button"
@@ -179,17 +195,24 @@ export function AdminSection({
             e.preventDefault();
           }
         }}
-        className="w-full px-3.5 py-2.5 flex items-start gap-2 text-left cursor-pointer hover:bg-slate-800/40 rounded-lg transition-colors min-w-0"
+        className="w-full px-3.5 py-2 flex items-start gap-2.5 text-left cursor-pointer hover:bg-slate-800/40 rounded-lg transition-colors min-w-0"
       >
-        <span className="mt-0.5 text-slate-400 shrink-0">
+        <span className="h-7 flex items-center text-slate-400 shrink-0">
           {open ? (
             <ChevronDown className="w-4 h-4" />
           ) : (
             <ChevronRight className="w-4 h-4" />
           )}
         </span>
+        <span
+          data-testid={`admin-section-icon-${id}`}
+          style={accentStyle}
+          className="w-7 h-7 rounded-md flex items-center justify-center shrink-0 bg-[color-mix(in_srgb,var(--admin-accent)_15%,transparent)] text-[var(--admin-accent)]"
+        >
+          <SectionIcon className="w-4 h-4" aria-hidden="true" />
+        </span>
         <span className="min-w-0 flex-1">
-          <span className="block text-xs sm:text-sm font-bold text-slate-200 break-words">
+          <span className="block text-xs sm:text-sm font-bold text-[var(--admin-accent)] break-words">
             {title}
           </span>
           {description && (

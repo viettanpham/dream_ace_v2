@@ -1,26 +1,19 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import {
   AlertTriangle,
   Check,
   Copy,
   Download,
-  Flag,
-  Layers,
-  LayoutGrid,
-  Package,
   RefreshCw,
   RotateCcw,
   Shield,
-  ShoppingBag,
   Sliders,
-  Sparkles,
-  Swords,
   Trash2,
   Upload,
-  User,
-  Wrench,
   X,
+  type LucideIcon,
 } from 'lucide-react';
+import { ADMIN_TAB_META, getAdminTabColor } from './admin/adminSectionMeta';
 import { SupplyEconomyAdminBlock } from './admin/SupplyEconomyAdminBlock';
 import { SupplyRewardsAdminBlock } from './admin/SupplyRewardsAdminBlock';
 import { CrateShopAdminBlock } from './admin/CrateShopAdminBlock';
@@ -593,16 +586,66 @@ export function AdminPanel() {
     setFeedback(msg);
   };
 
-  const tabs: Array<{ id: AdminTab; label: string; icon: typeof User }> = [
-    { id: 'pilot', label: t('admin.tab.pilot'), icon: User },
-    { id: 'items', label: t('admin.tab.items'), icon: Package },
-    { id: 'starter', label: t('admin.tab.starter'), icon: Layers },
-    { id: 'shop', label: t('admin.tab.shop'), icon: ShoppingBag },
-    { id: 'skills', label: t('admin.tab.skills'), icon: Sparkles },
-    { id: 'battle', label: t('admin.tab.battle'), icon: Swords },
-    { id: 'campaign', label: t('admin.tab.campaign'), icon: Flag },
-    { id: 'formation', label: t('admin.tab.formation'), icon: LayoutGrid },
-    { id: 'system', label: t('admin.tab.system'), icon: Wrench },
+  const tabs: Array<{
+    id: AdminTab;
+    label: string;
+    icon: LucideIcon;
+    color: string;
+  }> = [
+    {
+      id: 'pilot',
+      label: t('admin.tab.pilot'),
+      icon: ADMIN_TAB_META.pilot.icon,
+      color: getAdminTabColor('pilot'),
+    },
+    {
+      id: 'items',
+      label: t('admin.tab.items'),
+      icon: ADMIN_TAB_META.items.icon,
+      color: getAdminTabColor('items'),
+    },
+    {
+      id: 'starter',
+      label: t('admin.tab.starter'),
+      icon: ADMIN_TAB_META.starter.icon,
+      color: getAdminTabColor('starter'),
+    },
+    {
+      id: 'shop',
+      label: t('admin.tab.shop'),
+      icon: ADMIN_TAB_META.shop.icon,
+      color: getAdminTabColor('shop'),
+    },
+    {
+      id: 'skills',
+      label: t('admin.tab.skills'),
+      icon: ADMIN_TAB_META.skills.icon,
+      color: getAdminTabColor('skills'),
+    },
+    {
+      id: 'battle',
+      label: t('admin.tab.battle'),
+      icon: ADMIN_TAB_META.battle.icon,
+      color: getAdminTabColor('battle'),
+    },
+    {
+      id: 'campaign',
+      label: t('admin.tab.campaign'),
+      icon: ADMIN_TAB_META.campaign.icon,
+      color: getAdminTabColor('campaign'),
+    },
+    {
+      id: 'formation',
+      label: t('admin.tab.formation'),
+      icon: ADMIN_TAB_META.formation.icon,
+      color: getAdminTabColor('formation'),
+    },
+    {
+      id: 'system',
+      label: t('admin.tab.system'),
+      icon: ADMIN_TAB_META.system.icon,
+      color: getAdminTabColor('system'),
+    },
   ];
 
   const starterCfg = adminConfig.starterSet ?? DEFAULT_STARTER_SET_CONFIG;
@@ -686,13 +729,14 @@ export function AdminPanel() {
                 type="button"
                 data-testid={`admin-tab-${tb.id}`}
                 onClick={() => setTab(tb.id)}
+                style={{ '--admin-accent': tb.color } as CSSProperties}
                 className={`min-h-[36px] px-2.5 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
                   active
-                    ? 'border-amber-400 bg-amber-500/20 text-amber-200'
-                    : 'border-slate-800 bg-slate-900/80 text-slate-400 hover:text-slate-100'
+                    ? 'border-[var(--admin-accent)] bg-[color-mix(in_srgb,var(--admin-accent)_20%,transparent)] text-[var(--admin-accent)]'
+                    : 'border-slate-800 border-b-2 border-b-[var(--admin-accent)] bg-slate-900/80 text-slate-400 hover:text-slate-100'
                 }`}
               >
-                <Icon className="w-3.5 h-3.5 shrink-0" />
+                <Icon className="w-3.5 h-3.5 shrink-0 text-[var(--admin-accent)]" />
                 <span>{tb.label}</span>
               </button>
             );
