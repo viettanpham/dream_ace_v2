@@ -1555,6 +1555,7 @@ export interface UnitBattleStats {
   hp: number;
   maxHp: number;
   damageDealt: number;
+  dotDamage: number;
   damageTakenHp: number;
   damageTakenShield: number;
   damageTakenTotal: number;
@@ -1580,6 +1581,8 @@ export interface UnitBattleStats {
 export interface TeamBattleStats {
   side: CombatSide;
   damageDealt: number;
+  dotDamage: number;
+  dotDamageUnattributed: number;
   damageTakenHp: number;
   damageTakenShield: number;
   damageTakenTotal: number;

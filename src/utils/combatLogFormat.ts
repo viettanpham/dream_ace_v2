@@ -141,8 +141,10 @@ export interface LiveBattleProgress {
   enemyAlive: number;
   enemyTotal: number;
   allyDamageDealt: number;
+  allyDotDamage: number;
   allyDamageTaken: number;
   enemyDamageDealt: number;
+  enemyDotDamage: number;
   enemyDamageTaken: number;
   topDamageDealers: UnitBattleStats[];
   topHealers: UnitBattleStats[];
@@ -1725,8 +1727,10 @@ export function buildLiveBattleProgress(
     enemyAlive: stats.enemy.aliveCount,
     enemyTotal: stats.enemy.totalCount,
     allyDamageDealt: stats.ally.damageDealt,
+    allyDotDamage: stats.ally.dotDamage,
     allyDamageTaken: stats.ally.damageTakenTotal,
     enemyDamageDealt: stats.enemy.damageDealt,
+    enemyDotDamage: stats.enemy.dotDamage,
     enemyDamageTaken: stats.enemy.damageTakenTotal,
     topDamageDealers,
     topHealers,

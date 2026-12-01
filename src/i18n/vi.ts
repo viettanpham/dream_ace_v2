@@ -1084,6 +1084,7 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'stats.teamAlly': 'Phe ta',
   'stats.teamEnemy': 'Phe địch',
   'stats.damageDealt': 'Sát thương gây ra',
+  'stats.inclDot': 'trong đó DoT: {n}',
   'stats.damageTaken': 'Sát thương phải nhận',
   'stats.hpDamage': 'ST vào HP',
   'stats.shieldAbsorbed': 'Giáp hấp thụ',

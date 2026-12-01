@@ -611,7 +611,14 @@ export function BattleStatsModal({
                                     </div>
                                   </div>
                                   <div className="py-2.5 px-3 text-right font-mono-nums font-semibold text-red-300">
-                                    {u.damageDealt.toLocaleString()}
+                                    <div>{u.damageDealt.toLocaleString()}</div>
+                                    {u.dotDamage > 0 && (
+                                      <div className="text-[10px] font-normal text-slate-400 leading-tight">
+                                        {t('stats.inclDot', {
+                                          n: u.dotDamage.toLocaleString(),
+                                        })}
+                                      </div>
+                                    )}
                                   </div>
                                   <div className="py-2.5 px-3 text-right font-mono-nums text-emerald-300">
                                     {u.healingDone.toLocaleString()}
@@ -873,33 +880,51 @@ export function BattleStatsModal({
                   <div className="text-xs font-semibold text-slate-400">
                     {t('stats.damageDealt')} / {t('stats.damageTaken')}
                   </div>
-                  <div className="flex items-center justify-between text-xs font-mono-nums">
+                  <div className="flex items-start justify-between gap-2 text-xs font-mono-nums">
                     <span className="text-sky-300 font-semibold">
                       {t('stats.teamAlly')}
                     </span>
-                    <span className="text-slate-100">
-                      <strong className="text-amber-300">
-                        {liveProgress.allyDamageDealt.toLocaleString()}
-                      </strong>{' '}
-                      /{' '}
-                      <span className="text-red-300">
-                        {liveProgress.allyDamageTaken.toLocaleString()}
+                    <div className="text-right">
+                      <span className="text-slate-100">
+                        <strong className="text-amber-300">
+                          {liveProgress.allyDamageDealt.toLocaleString()}
+                        </strong>{' '}
+                        /{' '}
+                        <span className="text-red-300">
+                          {liveProgress.allyDamageTaken.toLocaleString()}
+                        </span>
                       </span>
-                    </span>
+                      {liveProgress.allyDotDamage > 0 && (
+                        <div className="text-[10px] text-slate-400 leading-tight">
+                          {t('stats.inclDot', {
+                            n: liveProgress.allyDotDamage.toLocaleString(),
+                          })}
+                        </div>
+                      )}
+                    </div>
                   </div>
-                  <div className="flex items-center justify-between text-xs font-mono-nums">
+                  <div className="flex items-start justify-between gap-2 text-xs font-mono-nums">
                     <span className="text-red-300 font-semibold">
                       {t('stats.teamEnemy')}
                     </span>
-                    <span className="text-slate-100">
-                      <strong className="text-amber-300">
-                        {liveProgress.enemyDamageDealt.toLocaleString()}
-                      </strong>{' '}
-                      /{' '}
-                      <span className="text-red-300">
-                        {liveProgress.enemyDamageTaken.toLocaleString()}
+                    <div className="text-right">
+                      <span className="text-slate-100">
+                        <strong className="text-amber-300">
+                          {liveProgress.enemyDamageDealt.toLocaleString()}
+                        </strong>{' '}
+                        /{' '}
+                        <span className="text-red-300">
+                          {liveProgress.enemyDamageTaken.toLocaleString()}
+                        </span>
                       </span>
-                    </span>
+                      {liveProgress.enemyDotDamage > 0 && (
+                        <div className="text-[10px] text-slate-400 leading-tight">
+                          {t('stats.inclDot', {
+                            n: liveProgress.enemyDotDamage.toLocaleString(),
+                          })}
+                        </div>
+                      )}
+                    </div>
                   </div>
                 </div>
 
@@ -968,9 +993,18 @@ export function BattleStatsModal({
                               {u.name}
                             </span>
                           </span>
-                          <span className="font-mono-nums font-bold text-red-300 shrink-0">
-                            {u.damageDealt.toLocaleString()} DMG
-                          </span>
+                          <div className="text-right font-mono-nums shrink-0">
+                            <div className="font-bold text-red-300">
+                              {u.damageDealt.toLocaleString()} DMG
+                            </div>
+                            {u.dotDamage > 0 && (
+                              <div className="text-[10px] font-normal text-slate-400 leading-tight">
+                                {t('stats.inclDot', {
+                                  n: u.dotDamage.toLocaleString(),
+                                })}
+                              </div>
+                            )}
+                          </div>
                         </div>
                       ))}
                     </div>
@@ -1182,7 +1216,14 @@ export function BattleStatsModal({
                                       </div>
                                     </div>
                                     <div className="py-2.5 px-2 font-mono-nums font-semibold text-amber-300">
-                                      {u.damageDealt.toLocaleString()}
+                                      <div>{u.damageDealt.toLocaleString()}</div>
+                                      {u.dotDamage > 0 && (
+                                        <div className="text-[10px] font-normal text-slate-400 leading-tight">
+                                          {t('stats.inclDot', {
+                                            n: u.dotDamage.toLocaleString(),
+                                          })}
+                                        </div>
+                                      )}
                                     </div>
                                     <div className="py-2.5 px-2 font-mono-nums text-slate-200">
                                       {u.damageTakenTotal.toLocaleString()}

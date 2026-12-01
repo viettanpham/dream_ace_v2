@@ -1082,6 +1082,7 @@ export const EN_TRANSLATIONS = {
   'stats.teamAlly': 'Allied Wing',
   'stats.teamEnemy': 'Hostile Fleet',
   'stats.damageDealt': 'Damage Dealt',
+  'stats.inclDot': 'incl. DoT: {n}',
   'stats.damageTaken': 'Damage Taken',
   'stats.hpDamage': 'HP DMG',
   'stats.shieldAbsorbed': 'Shield Absorbed',

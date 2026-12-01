@@ -80,6 +80,8 @@ function createEmptyTeamStats(
   return {
     side,
     damageDealt: 0,
+    dotDamage: 0,
+    dotDamageUnattributed: 0,
     damageTakenHp: 0,
     damageTakenShield: 0,
     damageTakenTotal: 0,
@@ -148,6 +150,7 @@ export function aggregateBattleStats(
       hp,
       maxHp,
       damageDealt: 0,
+      dotDamage: 0,
       damageTakenHp: 0,
       damageTakenShield: 0,
       damageTakenTotal: 0,
@@ -184,6 +187,8 @@ export function aggregateBattleStats(
 
   const roundAllyDmg = new Map<number, number>();
   const roundEnemyDmg = new Map<number, number>();
+  let allyUnattributedDot = 0;
+  let enemyUnattributedDot = 0;
 
   for (let i = 0; i < safeEvents.length; i++) {
     const ev = safeEvents[i];
@@ -239,9 +244,39 @@ export function aggregateBattleStats(
           ev.hpDamage !== undefined
             ? safeNonNeg(ev.hpDamage)
             : Math.max(0, total - shd);
-        const isBurnSelf = Boolean(ev.flags?.isBurn && actorId && actorId === targetId);
+        const isSelfTick = Boolean(actorId && actorId === targetId);
+        const isDotTick = Boolean(ev.flags?.isBurn || isSelfTick);
 
-        if (actor && !isBurnSelf && !ev.flags?.invincible) {
+        if (isDotTick) {
+          if (!ev.flags?.invincible && total > 0) {
+            if (actor && !isSelfTick) {
+              actor.damageDealt += total;
+              actor.dotDamage += total;
+              const sk = ensureSkillEntry(actor.skills, skillKey);
+              sk.damage += total;
+
+              const side = unitSideMap.get(actorId);
+              if (side === 'ally') {
+                roundAllyDmg.set(evRound, (roundAllyDmg.get(evRound) ?? 0) + total);
+              } else if (side === 'enemy') {
+                roundEnemyDmg.set(evRound, (roundEnemyDmg.get(evRound) ?? 0) + total);
+              }
+            } else {
+              const targetSide = unitSideMap.get(targetId);
+              const dealingSide =
+                targetSide === 'enemy'
+                  ? 'ally'
+                  : targetSide === 'ally'
+                  ? 'enemy'
+                  : unitSideMap.get(actorId);
+              if (dealingSide === 'ally') {
+                allyUnattributedDot += total;
+              } else if (dealingSide === 'enemy') {
+                enemyUnattributedDot += total;
+              }
+            }
+          }
+        } else if (actor && !ev.flags?.invincible) {
           actor.damageDealt += total;
           if (!ev.flags?.splash) {
             actor.hits += 1;
@@ -356,6 +391,7 @@ export function aggregateBattleStats(
 
     const team = stat.side === 'ally' ? allyTeam : enemyTeam;
     team.damageDealt += stat.damageDealt;
+    team.dotDamage += stat.dotDamage;
     team.damageTakenHp += stat.damageTakenHp;
     team.damageTakenShield += stat.damageTakenShield;
     team.damageTakenTotal += stat.damageTakenTotal;
@@ -373,6 +409,8 @@ export function aggregateBattleStats(
     team.debuffsApplied += stat.debuffsApplied;
   }
 
+  allyTeam.dotDamageUnattributed = allyUnattributedDot;
+  enemyTeam.dotDamageUnattributed = enemyUnattributedDot;
   allyTeam.critRate = safePct(allyTeam.crits, allyTeam.hits);
   enemyTeam.critRate = safePct(enemyTeam.crits, enemyTeam.hits);
 
