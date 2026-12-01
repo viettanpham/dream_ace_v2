@@ -1973,6 +1973,16 @@ export interface AdminConfig {
   cardPopupZoneHeightPct?: number;
   cardPopupStartScalePct?: number;
   cardPopupEndScalePct?: number;
+  cardPopupLanesEnabled?: boolean;
+  cardPopupLaneMap?: Partial<
+    Record<
+      'hpLoss' | 'hpGain' | 'shieldLoss' | 'shieldGain' | 'buff' | 'debuff',
+      'z1' | 'z2' | 'z3' | 'z4' | 'z5L' | 'z5R' | 'z6L' | 'z6R' | 'random'
+    >
+  >;
+  cardPopupFontMinPx?: number;
+  cardPopupFontNormalPx?: number;
+  cardPopupFontMaxPx?: number;
   radarPopupStartScalePct?: number;
   radarPopupSmallScalePct?: number;
   radarPopupLargeScalePct?: number;

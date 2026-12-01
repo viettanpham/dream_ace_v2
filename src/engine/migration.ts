@@ -76,6 +76,11 @@ import {
 import {
   DEFAULT_CARD_POPUP_END_SCALE_PCT,
   DEFAULT_CARD_POPUP_FLIGHT_MS,
+  DEFAULT_CARD_POPUP_FONT_MAX_PX,
+  DEFAULT_CARD_POPUP_FONT_MIN_PX,
+  DEFAULT_CARD_POPUP_FONT_NORMAL_PX,
+  DEFAULT_CARD_POPUP_LANE_MAP,
+  DEFAULT_CARD_POPUP_LANES_ENABLED,
   DEFAULT_CARD_POPUP_MAX_CONCURRENT,
   DEFAULT_CARD_POPUP_STAGGER_MS,
   DEFAULT_CARD_POPUP_START_SCALE_PCT,
@@ -83,6 +88,9 @@ import {
   DEFAULT_CARD_POPUP_ZONE_WIDTH_PCT,
   sanitizeCardPopupEndScalePct,
   sanitizeCardPopupFlightMs,
+  sanitizeCardPopupFontSizes,
+  sanitizeCardPopupLaneMap,
+  sanitizeCardPopupLanesEnabled,
   sanitizeCardPopupMaxConcurrent,
   sanitizeCardPopupStaggerMs,
   sanitizeCardPopupStartScalePct,
@@ -671,6 +679,11 @@ export function createDefaultAdminConfig(): AdminConfig {
     cardPopupZoneHeightPct: DEFAULT_CARD_POPUP_ZONE_HEIGHT_PCT,
     cardPopupStartScalePct: DEFAULT_CARD_POPUP_START_SCALE_PCT,
     cardPopupEndScalePct: DEFAULT_CARD_POPUP_END_SCALE_PCT,
+    cardPopupLanesEnabled: DEFAULT_CARD_POPUP_LANES_ENABLED,
+    cardPopupLaneMap: { ...DEFAULT_CARD_POPUP_LANE_MAP },
+    cardPopupFontMinPx: DEFAULT_CARD_POPUP_FONT_MIN_PX,
+    cardPopupFontNormalPx: DEFAULT_CARD_POPUP_FONT_NORMAL_PX,
+    cardPopupFontMaxPx: DEFAULT_CARD_POPUP_FONT_MAX_PX,
     radarPopupStartScalePct: DEFAULT_RADAR_POPUP_START_SCALE_PCT,
     radarPopupSmallScalePct: DEFAULT_RADAR_POPUP_SMALL_SCALE_PCT,
     radarPopupLargeScalePct: DEFAULT_RADAR_POPUP_LARGE_SCALE_PCT,
@@ -1266,6 +1279,22 @@ export function migrateSaveData(
     cardPopupEndScalePct: sanitizeCardPopupEndScalePct(
       rawAdmin.cardPopupEndScalePct
     ),
+    cardPopupLanesEnabled: sanitizeCardPopupLanesEnabled(
+      rawAdmin.cardPopupLanesEnabled
+    ),
+    cardPopupLaneMap: sanitizeCardPopupLaneMap(rawAdmin.cardPopupLaneMap),
+    ...(() => {
+      const f = sanitizeCardPopupFontSizes({
+        minPx: rawAdmin.cardPopupFontMinPx,
+        normalPx: rawAdmin.cardPopupFontNormalPx,
+        maxPx: rawAdmin.cardPopupFontMaxPx,
+      });
+      return {
+        cardPopupFontMinPx: f.fontMinPx,
+        cardPopupFontNormalPx: f.fontNormalPx,
+        cardPopupFontMaxPx: f.fontMaxPx,
+      };
+    })(),
     radarPopupStartScalePct: sanitizeRadarPopupStartScalePct(
       rawAdmin.radarPopupStartScalePct
     ),

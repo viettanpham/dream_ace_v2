@@ -26,6 +26,9 @@ import {
   CARD_POPUP_FALLBACK_WIDTH_PX,
   CARD_POPUP_SETTLE_MS,
   createCardPopupQueueState,
+  getCardPopupColorClass,
+  getCardPopupFontSizePx,
+  getCardPopupLaneKind,
   getCardPopupSymbol,
   getNextCardPopupQueueWakeupMs,
   isSpPopupText,
@@ -268,6 +271,21 @@ export const BattleUnitCard = memo(function BattleUnitCard({
   const cardPopupEndScalePct = useGameStore(
     (s) => s.adminConfig.cardPopupEndScalePct
   );
+  const cardPopupLanesEnabled = useGameStore(
+    (s) => s.adminConfig.cardPopupLanesEnabled
+  );
+  const cardPopupLaneMap = useGameStore(
+    (s) => s.adminConfig.cardPopupLaneMap
+  );
+  const cardPopupFontMinPx = useGameStore(
+    (s) => s.adminConfig.cardPopupFontMinPx
+  );
+  const cardPopupFontNormalPx = useGameStore(
+    (s) => s.adminConfig.cardPopupFontNormalPx
+  );
+  const cardPopupFontMaxPx = useGameStore(
+    (s) => s.adminConfig.cardPopupFontMaxPx
+  );
   const iconMods = useGameStore((s) => s.adminConfig.iconCatalogMods);
   const { settings: statusSettings, activeUnitRows } =
     useStatusDisplaySettings(adminStatusDefaults);
@@ -296,6 +314,11 @@ export const BattleUnitCard = memo(function BattleUnitCard({
         cardPopupZoneHeightPct,
         cardPopupStartScalePct,
         cardPopupEndScalePct,
+        cardPopupLanesEnabled,
+        cardPopupLaneMap,
+        cardPopupFontMinPx,
+        cardPopupFontNormalPx,
+        cardPopupFontMaxPx,
       }),
     [
       cardPopupStaggerMs,
@@ -305,6 +328,11 @@ export const BattleUnitCard = memo(function BattleUnitCard({
       cardPopupZoneHeightPct,
       cardPopupStartScalePct,
       cardPopupEndScalePct,
+      cardPopupLanesEnabled,
+      cardPopupLaneMap,
+      cardPopupFontMinPx,
+      cardPopupFontNormalPx,
+      cardPopupFontMaxPx,
     ]
   );
 
@@ -318,6 +346,7 @@ export const BattleUnitCard = memo(function BattleUnitCard({
       Date.now(),
       {
         ...cardPopupCfg,
+        maxHp: unit.derived.maxHp,
         battleSpeed,
         effectsMode: fxSettings.effectsMode,
         lang,
@@ -348,6 +377,7 @@ export const BattleUnitCard = memo(function BattleUnitCard({
         Date.now(),
         {
           ...cardPopupCfg,
+          maxHp: unit.derived.maxHp,
           battleSpeed,
           effectsMode: fxSettings.effectsMode,
           lang,
@@ -358,6 +388,7 @@ export const BattleUnitCard = memo(function BattleUnitCard({
   }, [
     popups,
     cardPopupCfg,
+    unit.derived.maxHp,
     battleSpeed,
     fxSettings.effectsMode,
     lang,
@@ -386,6 +417,7 @@ export const BattleUnitCard = memo(function BattleUnitCard({
           Date.now(),
           {
             ...cardPopupCfg,
+            maxHp: unit.derived.maxHp,
             battleSpeed,
             effectsMode: fxSettings.effectsMode,
             lang,
@@ -398,6 +430,7 @@ export const BattleUnitCard = memo(function BattleUnitCard({
   }, [
     popupQueue,
     cardPopupCfg,
+    unit.derived.maxHp,
     battleSpeed,
     fxSettings.effectsMode,
     lang,
@@ -585,9 +618,25 @@ export const BattleUnitCard = memo(function BattleUnitCard({
                 isCompactPopupTone(pop.tone) && !isSpPopupText(pop.text);
               const display = parseCardPopupDisplay(pop, lang);
               const arrow = display.arrow;
-              const iconPx = isSmall ? 12 : pop.tone === 'crit' ? 15 : 14;
-              const colorClass = getPopupColor(pop.tone, pop.text);
-              const sizeClass = isSmall ? 'text-[12px]' : 'text-[15px]';
+              const fontPx = getCardPopupFontSizePx(
+                pop,
+                cardPopupCfg,
+                unit.derived.maxHp
+              );
+              const baseRefPx = isSmall ? 12 : 15;
+              const baseIconPx = isSmall ? 12 : pop.tone === 'crit' ? 15 : 14;
+              const iconPx = Math.max(
+                6,
+                Math.round(baseIconPx * (fontPx / baseRefPx))
+              );
+              const colorClass = getCardPopupColorClass(pop);
+              const laneKind = getCardPopupLaneKind(pop);
+              const overrideSegColor =
+                pop.tone === 'crit' ||
+                laneKind === 'hpLoss' ||
+                laneKind === 'hpGain' ||
+                laneKind === 'shieldLoss' ||
+                laneKind === 'shieldGain';
               const innerContent = (
                 <>
                   {arrow === 'up' && <span aria-hidden="true">↑</span>}
@@ -596,7 +645,7 @@ export const BattleUnitCard = memo(function BattleUnitCard({
                     <span
                       key={idx}
                       className={`inline-flex items-center gap-0.5 ${
-                        seg.colorClass ?? ''
+                        overrideSegColor ? '' : (seg.colorClass ?? '')
                       }`}
                     >
                       {seg.iconKind && (
@@ -617,11 +666,15 @@ export const BattleUnitCard = memo(function BattleUnitCard({
                           data-popup-icon-kind={seg.trailingIconKind}
                           data-popup-icon-role="trailing"
                           className={`material-symbols-outlined leading-none select-none shrink-0 ${
-                            seg.trailingColorClass ?? ''
+                            pop.tone === 'crit'
+                              ? ''
+                              : (seg.trailingColorClass ?? '')
                           }`}
                           style={{
                             fontSize: `${
-                              seg.trailingSmall ? Math.max(10, iconPx - 2) : iconPx
+                              seg.trailingSmall
+                                ? Math.max(6, Math.round(iconPx * 0.85))
+                                : iconPx
                             }px`,
                           }}
                           aria-hidden="true"
@@ -641,15 +694,17 @@ export const BattleUnitCard = memo(function BattleUnitCard({
                     data-testid="damage-popup"
                     data-popup-compact={isSmall ? 'true' : 'false'}
                     data-popup-edge={sp.edge}
+                    data-popup-font-px={fontPx}
                     style={{
                       left: '50%',
                       top: '50%',
+                      fontSize: `${fontPx}px`,
                       maxWidth: 'calc(100% - 16px)',
                       transformOrigin: 'center',
                       '--card-pop-end-scale': String(cardPopupCfg.endScalePct / 100),
                       animationDuration: '600ms',
                     } as CSSProperties}
-                    className={`pointer-events-none absolute inline-flex items-center gap-0.5 whitespace-nowrap overflow-visible font-display font-bold tracking-wide drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)] anim-card-popup-reduced ${sizeClass} ${colorClass}`}
+                    className={`pointer-events-none absolute inline-flex items-center gap-0.5 whitespace-nowrap overflow-visible font-display font-bold tracking-wide drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)] anim-card-popup-reduced ${colorClass}`}
                   >
                     {innerContent}
                   </div>
@@ -660,6 +715,7 @@ export const BattleUnitCard = memo(function BattleUnitCard({
               const flightStyle = {
                 left: '50%',
                 top: '50%',
+                fontSize: `${fontPx}px`,
                 maxWidth: 'calc(100% - 16px)',
                 transformOrigin: 'center',
                 '--card-pop-dx': `${sp.offsetFromCenterX}px`,
@@ -677,12 +733,13 @@ export const BattleUnitCard = memo(function BattleUnitCard({
                   data-testid="damage-popup"
                   data-popup-compact={isSmall ? 'true' : 'false'}
                   data-popup-edge={sp.edge}
+                  data-popup-font-px={fontPx}
                   data-popup-start-x={Math.round(sp.x)}
                   data-popup-start-y={Math.round(sp.y)}
                   data-popup-end-x={Math.round(ep.x)}
                   data-popup-end-y={Math.round(ep.y)}
                   style={flightStyle}
-                  className={`pointer-events-none absolute whitespace-nowrap overflow-visible font-display font-bold tracking-wide drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)] anim-card-popup-flight ${sizeClass} ${colorClass}`}
+                  className={`pointer-events-none absolute whitespace-nowrap overflow-visible font-display font-bold tracking-wide drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)] anim-card-popup-flight ${colorClass}`}
                 >
                   <span
                     style={{

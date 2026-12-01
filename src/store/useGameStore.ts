@@ -419,6 +419,9 @@ import type {
 import {
   sanitizeCardPopupEndScalePct,
   sanitizeCardPopupFlightMs,
+  sanitizeCardPopupFontSizes,
+  sanitizeCardPopupLaneMap,
+  sanitizeCardPopupLanesEnabled,
   sanitizeCardPopupMaxConcurrent,
   sanitizeCardPopupStaggerMs,
   sanitizeCardPopupStartScalePct,
@@ -7761,6 +7764,40 @@ export const useGameStore = create<GameStoreState>()(
                 ? patch.cardPopupEndScalePct
                 : state.adminConfig.cardPopupEndScalePct
             ),
+            cardPopupLanesEnabled: sanitizeCardPopupLanesEnabled(
+              patch.cardPopupLanesEnabled !== undefined
+                ? patch.cardPopupLanesEnabled
+                : state.adminConfig.cardPopupLanesEnabled
+            ),
+            cardPopupLaneMap: sanitizeCardPopupLaneMap(
+              patch.cardPopupLaneMap !== undefined
+                ? {
+                    ...(state.adminConfig.cardPopupLaneMap ?? {}),
+                    ...patch.cardPopupLaneMap,
+                  }
+                : state.adminConfig.cardPopupLaneMap
+            ),
+            ...(() => {
+              const f = sanitizeCardPopupFontSizes({
+                minPx:
+                  patch.cardPopupFontMinPx !== undefined
+                    ? patch.cardPopupFontMinPx
+                    : state.adminConfig.cardPopupFontMinPx,
+                normalPx:
+                  patch.cardPopupFontNormalPx !== undefined
+                    ? patch.cardPopupFontNormalPx
+                    : state.adminConfig.cardPopupFontNormalPx,
+                maxPx:
+                  patch.cardPopupFontMaxPx !== undefined
+                    ? patch.cardPopupFontMaxPx
+                    : state.adminConfig.cardPopupFontMaxPx,
+              });
+              return {
+                cardPopupFontMinPx: f.fontMinPx,
+                cardPopupFontNormalPx: f.fontNormalPx,
+                cardPopupFontMaxPx: f.fontMaxPx,
+              };
+            })(),
             radarPopupStartScalePct: sanitizeRadarPopupStartScalePct(
               patch.radarPopupStartScalePct !== undefined
                 ? patch.radarPopupStartScalePct
@@ -8186,6 +8223,24 @@ export const useGameStore = create<GameStoreState>()(
               cardPopupEndScalePct: sanitizeCardPopupEndScalePct(
                 rawAdmin.cardPopupEndScalePct
               ),
+              cardPopupLanesEnabled: sanitizeCardPopupLanesEnabled(
+                rawAdmin.cardPopupLanesEnabled
+              ),
+              cardPopupLaneMap: sanitizeCardPopupLaneMap(
+                rawAdmin.cardPopupLaneMap
+              ),
+              ...(() => {
+                const f = sanitizeCardPopupFontSizes({
+                  minPx: rawAdmin.cardPopupFontMinPx,
+                  normalPx: rawAdmin.cardPopupFontNormalPx,
+                  maxPx: rawAdmin.cardPopupFontMaxPx,
+                });
+                return {
+                  cardPopupFontMinPx: f.fontMinPx,
+                  cardPopupFontNormalPx: f.fontNormalPx,
+                  cardPopupFontMaxPx: f.fontMaxPx,
+                };
+              })(),
               radarPopupStartScalePct: sanitizeRadarPopupStartScalePct(
                 rawAdmin.radarPopupStartScalePct
               ),

@@ -204,4 +204,11 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/components/AdminPanel.tsx — H1a-2 mounts collapsed `<AdminSection id="campaign-world-clock">` w/ `WorldClockAdminBlock` next to `WorldGenAdminBlock`
 - src/i18n/{vi,en}.ts — H1a-2 `worldClock.*`, `map.monthReport.monthsElapsed`, `admin.worldClock.*` keys
 - src/components/__tests__/worldClockH1a2.test.tsx — H1a-2 5 tests (view helper/formatters, TopHud chip desktop/phone/battle, setWorldPaused, MapView background report, Admin preset/confirm flow)
-
+- src/utils/cardPopupQueue.ts — POPUP-LANE-1 `CARD_POPUP_ZONES` (8 slots `z1..z6R`), `CardPopupLaneKind`, `getCardPopupLaneKind()`, lane-aware `pickCardPopupStartPoint()`/`pickCardPopupEndPoint()`, `getCardPopupFontSizePx()`, `getCardPopupColorClass()`, real-font `estimatePopupBoxSize()`, `resolveCardPopupConfig()`
+- src/types/game.ts — POPUP-LANE-1 optional `AdminConfig.cardPopupLanesEnabled`, `cardPopupLaneMap`, `cardPopupFontMinPx`/`NormalPx`/`MaxPx`
+- src/components/BattleUnitCard.tsx — POPUP-LANE-1 passes `unit.derived.maxHp` + lane/font config to queue and renders `fontPx` + scaled icons/arrows + kind/crit `#ffd24a` colors
+- src/engine/migration.ts — POPUP-LANE-1 defaults & sanitization for `cardPopupLanesEnabled`/`LaneMap`/`Font*Px` without bumping `CURRENT_SAVE_VERSION`
+- src/store/useGameStore.ts — POPUP-LANE-1 sanitizers in `adminUpdateConfig` & `importSave`
+- src/components/AdminPanel.tsx — POPUP-LANE-1 switch, 6-kind zone table, 3 `fontPx` inputs w/ live examples, and reset button inside `AdminSection id="card-popup"`
+- src/i18n/{vi,en}.ts — POPUP-LANE-1 `admin.cardPopupLanes*`, `admin.cardPopupLaneKind.*`, `admin.cardPopupSlot.*`, `admin.cardPopupFont*`, `admin.cardPopupResetDefaults`
+- src/utils/__tests__/cardPopupLane1.test.ts — POPUP-LANE-1 5 unit tests (`getCardPopupLaneKind`, lane-bounded `pickCardPopupEndPoint`, disabled legacy parity, magnitude/crit font size, `resolveCardPopupConfig` monotonic clamp)

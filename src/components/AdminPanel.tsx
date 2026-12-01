@@ -157,18 +157,30 @@ import { PirateAdminBlock } from './admin/PirateAdminBlock';
 import {
   CARD_POPUP_END_SCALE_MAX_PCT,
   CARD_POPUP_END_SCALE_MIN_PCT,
+  CARD_POPUP_FONT_MAX_LIMIT_PX,
+  CARD_POPUP_FONT_MIN_LIMIT_PX,
+  CARD_POPUP_LANE_KINDS,
   CARD_POPUP_START_SCALE_MAX_PCT,
   CARD_POPUP_START_SCALE_MIN_PCT,
   CARD_POPUP_ZONE_MAX_PCT,
   CARD_POPUP_ZONE_MIN_PCT,
+  CARD_POPUP_ZONE_SLOTS,
+  DEFAULT_CARD_POPUP_FONT_MAX_PX,
+  DEFAULT_CARD_POPUP_FONT_MIN_PX,
+  DEFAULT_CARD_POPUP_FONT_NORMAL_PX,
+  DEFAULT_CARD_POPUP_LANE_MAP,
+  DEFAULT_CARD_POPUP_LANES_ENABLED,
   resolveCardPopupConfig,
   sanitizeCardPopupEndScalePct,
   sanitizeCardPopupFlightMs,
+  sanitizeCardPopupFontSizes,
   sanitizeCardPopupMaxConcurrent,
   sanitizeCardPopupStaggerMs,
   sanitizeCardPopupStartScalePct,
   sanitizeCardPopupZoneHeightPct,
   sanitizeCardPopupZoneWidthPct,
+  type CardPopupLaneKind,
+  type CardPopupLaneSlot,
 } from '../utils/cardPopupQueue';
 import {
   resolveRadarPopupConfig,
@@ -4050,6 +4062,208 @@ export function AdminPanel() {
                               })}
                             </p>
                           </label>
+                        </div>
+
+                        <div className="pt-2.5 border-t border-slate-800/80 space-y-2.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <label className="inline-flex items-center gap-2 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                data-testid="admin-card-popup-lanes-enabled"
+                                checked={cardPopupCfg.lanesEnabled}
+                                onChange={(e) =>
+                                  adminUpdateConfig({
+                                    cardPopupLanesEnabled: e.target.checked,
+                                  })
+                                }
+                                className="h-4 w-4 accent-sky-400"
+                              />
+                              <span className="text-xs font-semibold text-slate-200">
+                                {t('admin.cardPopupLanesEnabled')}
+                              </span>
+                            </label>
+                            <button
+                              type="button"
+                              data-testid="admin-card-popup-reset-defaults"
+                              onClick={() =>
+                                adminUpdateConfig({
+                                  cardPopupLanesEnabled:
+                                    DEFAULT_CARD_POPUP_LANES_ENABLED,
+                                  cardPopupLaneMap: {
+                                    ...DEFAULT_CARD_POPUP_LANE_MAP,
+                                  },
+                                  cardPopupFontMinPx:
+                                    DEFAULT_CARD_POPUP_FONT_MIN_PX,
+                                  cardPopupFontNormalPx:
+                                    DEFAULT_CARD_POPUP_FONT_NORMAL_PX,
+                                  cardPopupFontMaxPx:
+                                    DEFAULT_CARD_POPUP_FONT_MAX_PX,
+                                })
+                              }
+                              className="px-2.5 py-1 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-[11px] font-medium text-slate-200 transition-colors"
+                            >
+                              {t('admin.cardPopupResetDefaults')}
+                            </button>
+                          </div>
+                          <p className="text-[11px] font-mono-nums text-sky-300/90">
+                            {t('admin.cardPopupLanesExample', {
+                              hpLoss: t(
+                                `admin.cardPopupSlot.${cardPopupCfg.laneMap.hpLoss}` as const
+                              ),
+                              buff: t(
+                                `admin.cardPopupSlot.${cardPopupCfg.laneMap.buff}` as const
+                              ),
+                            })}
+                          </p>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            {CARD_POPUP_LANE_KINDS.map((kind: CardPopupLaneKind) => (
+                              <label
+                                key={kind}
+                                className={`flex items-center justify-between gap-2 rounded border border-slate-800 bg-slate-900/60 px-2.5 py-1.5 ${
+                                  !cardPopupCfg.lanesEnabled ? 'opacity-50' : ''
+                                }`}
+                              >
+                                <span className="text-[11px] text-slate-300 truncate">
+                                  {t(`admin.cardPopupLaneKind.${kind}` as const)}
+                                </span>
+                                <select
+                                  data-testid={`admin-card-popup-lane-${kind}`}
+                                  disabled={!cardPopupCfg.lanesEnabled}
+                                  value={cardPopupCfg.laneMap[kind]}
+                                  onChange={(e) =>
+                                    adminUpdateConfig({
+                                      cardPopupLaneMap: {
+                                        ...cardPopupCfg.laneMap,
+                                        [kind]: e.target.value as CardPopupLaneSlot,
+                                      },
+                                    })
+                                  }
+                                  className="h-8 px-2 rounded border border-slate-700 bg-slate-950 text-[11px] text-slate-200 shrink-0"
+                                >
+                                  {CARD_POPUP_ZONE_SLOTS.map((slot) => (
+                                    <option key={slot} value={slot}>
+                                      {t(`admin.cardPopupSlot.${slot}` as const)}
+                                    </option>
+                                  ))}
+                                </select>
+                              </label>
+                            ))}
+                          </div>
+                          <p className="text-[11px] font-mono-nums text-sky-300/90">
+                            {t('admin.cardPopupLaneTableExample', {
+                              hpLoss: t(
+                                `admin.cardPopupSlot.${cardPopupCfg.laneMap.hpLoss}` as const
+                              ),
+                              buff: t(
+                                `admin.cardPopupSlot.${cardPopupCfg.laneMap.buff}` as const
+                              ),
+                            })}
+                          </p>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <label className="space-y-1 block">
+                              <span className="text-[11px] text-slate-400 block">
+                                {t('admin.cardPopupFontMinPx')}
+                              </span>
+                              <input
+                                type="number"
+                                data-testid="admin-card-popup-font-min"
+                                min={CARD_POPUP_FONT_MIN_LIMIT_PX}
+                                max={CARD_POPUP_FONT_MAX_LIMIT_PX}
+                                value={cardPopupCfg.fontMinPx}
+                                onChange={(e) => {
+                                  const next = sanitizeCardPopupFontSizes({
+                                    minPx: Number(e.target.value),
+                                    normalPx: cardPopupCfg.fontNormalPx,
+                                    maxPx: cardPopupCfg.fontMaxPx,
+                                  });
+                                  adminUpdateConfig({
+                                    cardPopupFontMinPx: next.fontMinPx,
+                                    cardPopupFontNormalPx: next.fontNormalPx,
+                                    cardPopupFontMaxPx: next.fontMaxPx,
+                                  });
+                                }}
+                                className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
+                              />
+                              <p
+                                data-testid="admin-card-popup-font-min-example"
+                                className="text-[11px] font-mono-nums text-sky-300/90"
+                              >
+                                {t('admin.cardPopupFontMinExample', {
+                                  px: cardPopupCfg.fontMinPx,
+                                })}
+                              </p>
+                            </label>
+
+                            <label className="space-y-1 block">
+                              <span className="text-[11px] text-slate-400 block">
+                                {t('admin.cardPopupFontNormalPx')}
+                              </span>
+                              <input
+                                type="number"
+                                data-testid="admin-card-popup-font-normal"
+                                min={CARD_POPUP_FONT_MIN_LIMIT_PX}
+                                max={CARD_POPUP_FONT_MAX_LIMIT_PX}
+                                value={cardPopupCfg.fontNormalPx}
+                                onChange={(e) => {
+                                  const next = sanitizeCardPopupFontSizes({
+                                    minPx: cardPopupCfg.fontMinPx,
+                                    normalPx: Number(e.target.value),
+                                    maxPx: cardPopupCfg.fontMaxPx,
+                                  });
+                                  adminUpdateConfig({
+                                    cardPopupFontMinPx: next.fontMinPx,
+                                    cardPopupFontNormalPx: next.fontNormalPx,
+                                    cardPopupFontMaxPx: next.fontMaxPx,
+                                  });
+                                }}
+                                className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
+                              />
+                              <p
+                                data-testid="admin-card-popup-font-normal-example"
+                                className="text-[11px] font-mono-nums text-sky-300/90"
+                              >
+                                {t('admin.cardPopupFontNormalExample', {
+                                  px: cardPopupCfg.fontNormalPx,
+                                })}
+                              </p>
+                            </label>
+
+                            <label className="space-y-1 block">
+                              <span className="text-[11px] text-slate-400 block">
+                                {t('admin.cardPopupFontMaxPx')}
+                              </span>
+                              <input
+                                type="number"
+                                data-testid="admin-card-popup-font-max"
+                                min={CARD_POPUP_FONT_MIN_LIMIT_PX}
+                                max={CARD_POPUP_FONT_MAX_LIMIT_PX}
+                                value={cardPopupCfg.fontMaxPx}
+                                onChange={(e) => {
+                                  const next = sanitizeCardPopupFontSizes({
+                                    minPx: cardPopupCfg.fontMinPx,
+                                    normalPx: cardPopupCfg.fontNormalPx,
+                                    maxPx: Number(e.target.value),
+                                  });
+                                  adminUpdateConfig({
+                                    cardPopupFontMinPx: next.fontMinPx,
+                                    cardPopupFontNormalPx: next.fontNormalPx,
+                                    cardPopupFontMaxPx: next.fontMaxPx,
+                                  });
+                                }}
+                                className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
+                              />
+                              <p
+                                data-testid="admin-card-popup-font-max-example"
+                                className="text-[11px] font-mono-nums text-sky-300/90"
+                              >
+                                {t('admin.cardPopupFontMaxExample', {
+                                  px: cardPopupCfg.fontMaxPx,
+                                })}
+                              </p>
+                            </label>
+                          </div>
                         </div>
 
                         {(() => {
