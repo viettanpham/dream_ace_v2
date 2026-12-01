@@ -1780,6 +1780,7 @@ export function AdminPanel() {
                   expandLabel={t('admin.expandAll')}
                 />
 
+                <AdminGroup id="shop-goods">
                 {/* 1. Stock, Price & Rarity Weights (8 fields <= 8, open by default) */}
                 <AdminSection
                   id="shop-stock"
@@ -2025,7 +2026,9 @@ export function AdminPanel() {
                     </button>
                   </div>
                 </AdminSection>
+                </AdminGroup>
 
+                <AdminGroup id="shop-supply">
                 {/* 10. Supply Shop (>8 fields) */}
                 <AdminSection
                   id="supply-shop"
@@ -2121,7 +2124,9 @@ export function AdminPanel() {
                     adminUpdateConfig={adminUpdateConfig}
                   />
                 </AdminSection>
+                </AdminGroup>
 
+                <AdminGroup id="shop-cards">
                 {/* 4b-2. WP Shop Skill Cards (CARD-2) */}
                 <AdminSection
                   id="card-shop"
@@ -2160,6 +2165,7 @@ export function AdminPanel() {
                     adminUpdateConfig={adminUpdateConfig}
                   />
                 </AdminSection>
+                </AdminGroup>
               </div>
             </AdminSectionsProvider>
           )}
@@ -2200,6 +2206,7 @@ export function AdminPanel() {
                   </div>
                 </div>
 
+                <AdminGroup id="skill-editor">
                 {/* 4a-0. Skill Editor (A2b) */}
                 <AdminSection
                   id="skill-editor"
@@ -2260,7 +2267,9 @@ export function AdminPanel() {
                     </button>
                   </div>
                 </AdminSection>
+                </AdminGroup>
 
+                <AdminGroup id="skill-slots">
                 {/* 3b. Active Skill Slots */}
                 <AdminSection
                   id="active-slots"
@@ -2537,6 +2546,7 @@ export function AdminPanel() {
                 >
                   <SkillTiersAdminBlock />
                 </AdminSection>
+                </AdminGroup>
               </div>
             </AdminSectionsProvider>
           )}
@@ -2550,6 +2560,7 @@ export function AdminPanel() {
                   expandLabel={t('admin.expandAll')}
                 />
 
+                <AdminGroup id="battle-rules">
                 {/* 1. Battle Scale & Caps (first section: open by default) */}
                 <AdminSection
                   id="battle-size"
@@ -2844,6 +2855,152 @@ export function AdminPanel() {
                   />
                 </AdminSection>
 
+                {/* 9. 3-Step Turn & Pre-stage */}
+                <AdminSection
+                  id="turn-phase"
+                  title={t('admin.battleSection.turnPhase.title')}
+                  description={t('admin.battleSection.turnPhase.desc')}
+                >
+                  {(() => {
+                    const tpCfg = sanitizeTurnPhaseConfig(adminConfig.turnPhase);
+                    const prestageCfg = sanitizePrestageConfig(adminConfig.prestage);
+                    return (
+                      <div
+                        data-testid="admin-turn-phase-section"
+                        className="space-y-2.5 min-w-0"
+                      >
+                        <h4 className="text-xs font-bold uppercase tracking-wider text-slate-200">
+                          {t('admin.turnPhaseTitle')}
+                        </h4>
+                        <AdminCapacityField
+                          label={t('admin.turnPhaseMaxStep2')}
+                          description={t('admin.fieldDesc.turnPhaseMaxStep2')}
+                          min={MIN_MAX_STEP2_PER_TURN}
+                          max={MAX_MAX_STEP2_PER_TURN}
+                          storedValue={tpCfg.maxStep2PerTurn}
+                          usedCount={0}
+                          inputTestId="admin-turn-phase-max-step2-input"
+                          applyTestId="admin-turn-phase-max-step2-apply"
+                          hintTestId="admin-turn-phase-max-step2-hint"
+                          appliedTestId="admin-turn-phase-max-step2-applied"
+                          overCapacityText=""
+                          sanitize={(raw) =>
+                            sanitizeTurnPhaseConfig({ maxStep2PerTurn: raw })
+                              .maxStep2PerTurn
+                          }
+                          onApply={(maxStep2PerTurn) =>
+                            adminUpdateConfig({
+                              turnPhase: { maxStep2PerTurn },
+                            })
+                          }
+                          applyLabel={t('admin.capacityApply')}
+                          rangeHintText={t('admin.capacityRangeHint', {
+                            min: MIN_MAX_STEP2_PER_TURN,
+                            max: MAX_MAX_STEP2_PER_TURN,
+                          })}
+                          formatAppliedText={(n) =>
+                            t('admin.capacityApplied', { n })
+                          }
+                        />
+                        <div className="pt-2 border-t border-slate-800/80 space-y-2.5">
+                          <label className="flex items-start gap-2 text-xs text-slate-200 cursor-pointer min-w-0">
+                            <input
+                              type="checkbox"
+                              data-testid="admin-prestage-enabled-toggle"
+                              checked={prestageCfg.enabled}
+                              onChange={(e) =>
+                                adminUpdateConfig({
+                                  prestage: {
+                                    ...prestageCfg,
+                                    enabled: e.target.checked,
+                                  },
+                                })
+                              }
+                              className="mt-0.5 rounded border-slate-600 bg-slate-900 accent-cyan-500 shrink-0"
+                            />
+                            <span className="min-w-0 flex-1">
+                              <span className="block">{t('admin.prestageEnabled')}</span>
+                              <span className="text-[11px] text-slate-400 leading-snug block mt-0.5">
+                                {t('admin.fieldDesc.prestageEnabled')}
+                              </span>
+                            </span>
+                          </label>
+                          <AdminCapacityField
+                            label={t('admin.prestageCountdownSec')}
+                            description={t('admin.fieldDesc.prestageCountdownSec')}
+                            min={MIN_PRESTAGE_COUNTDOWN_SEC}
+                            max={MAX_PRESTAGE_COUNTDOWN_SEC}
+                            storedValue={prestageCfg.countdownSec}
+                            usedCount={0}
+                            inputTestId="admin-prestage-countdown-input"
+                            applyTestId="admin-prestage-countdown-apply"
+                            hintTestId="admin-prestage-countdown-hint"
+                            appliedTestId="admin-prestage-countdown-applied"
+                            overCapacityText=""
+                            sanitize={(raw) =>
+                              sanitizePrestageConfig({
+                                ...prestageCfg,
+                                countdownSec: raw,
+                              }).countdownSec
+                            }
+                            onApply={(countdownSec) =>
+                              adminUpdateConfig({
+                                prestage: {
+                                  ...prestageCfg,
+                                  countdownSec,
+                                },
+                              })
+                            }
+                            applyLabel={t('admin.capacityApply')}
+                            rangeHintText={t('admin.capacityRangeHint', {
+                              min: MIN_PRESTAGE_COUNTDOWN_SEC,
+                              max: MAX_PRESTAGE_COUNTDOWN_SEC,
+                            })}
+                            formatAppliedText={(n) =>
+                              t('admin.capacityApplied', { n })
+                            }
+                          />
+                          <AdminCapacityField
+                            label={t('admin.prestageGroupFromSize')}
+                            description={t('admin.fieldDesc.prestageGroupFromSize')}
+                            min={MIN_PRESTAGE_GROUP_FROM_SIZE}
+                            max={MAX_PRESTAGE_GROUP_FROM_SIZE}
+                            storedValue={prestageCfg.groupFromSize}
+                            usedCount={0}
+                            inputTestId="admin-prestage-group-from-size-input"
+                            applyTestId="admin-prestage-group-from-size-apply"
+                            hintTestId="admin-prestage-group-from-size-hint"
+                            appliedTestId="admin-prestage-group-from-size-applied"
+                            overCapacityText=""
+                            sanitize={(raw) =>
+                              sanitizePrestageConfig({
+                                ...prestageCfg,
+                                groupFromSize: raw,
+                              }).groupFromSize
+                            }
+                            onApply={(groupFromSize) =>
+                              adminUpdateConfig({
+                                prestage: {
+                                  ...prestageCfg,
+                                  groupFromSize,
+                                },
+                              })
+                            }
+                            applyLabel={t('admin.capacityApply')}
+                            rangeHintText={t('admin.capacityRangeHint', {
+                              min: MIN_PRESTAGE_GROUP_FROM_SIZE,
+                              max: MAX_PRESTAGE_GROUP_FROM_SIZE,
+                            })}
+                            formatAppliedText={(n) =>
+                              t('admin.capacityApplied', { n })
+                            }
+                          />
+                        </div>
+                      </div>
+                    );
+                  })()}
+                </AdminSection>
+
                 {/* 3. Enrage (>8 fields) */}
                 <AdminSection
                   id="enrage"
@@ -2851,30 +3008,6 @@ export function AdminPanel() {
                   description={t('admin.battleSection.enrage.desc')}
                 >
                   <EnrageAdminBlock
-                    adminConfig={adminConfig}
-                    adminUpdateConfig={adminUpdateConfig}
-                  />
-                </AdminSection>
-
-                {/* 3b. Battle Rewards (National Support + Defeat/Retreat Caps) */}
-                <AdminSection
-                  id="battle-rewards"
-                  title={t('admin.battleSection.battleRewards.title')}
-                  description={t('admin.battleSection.battleRewards.desc')}
-                >
-                  <BattleRewardsAdminBlock
-                    adminConfig={adminConfig}
-                    adminUpdateConfig={adminUpdateConfig}
-                  />
-                </AdminSection>
-
-                {/* 3c. Defeat & Retreat Penalties + Repair Fees */}
-                <AdminSection
-                  id="battle-penalty"
-                  title={t('admin.battleSection.battlePenalty.title')}
-                  description={t('admin.battleSection.battlePenalty.desc')}
-                >
-                  <BattlePenaltyAdminBlock
                     adminConfig={adminConfig}
                     adminUpdateConfig={adminUpdateConfig}
                   />
@@ -2888,298 +3021,9 @@ export function AdminPanel() {
                 >
                   <EnemyLevelAdminBlock />
                 </AdminSection>
+                </AdminGroup>
 
-                {/* 6. Shield Regen (>8 fields) */}
-                <AdminSection
-                  id="shield-regen"
-                  title={t('admin.battleSection.shieldRegen.title')}
-                  description={t('admin.battleSection.shieldRegen.desc')}
-                >
-                  {(() => {
-                    const srCfg = sanitizeShieldRegenConfig(adminConfig.shieldRegen);
-                    const preview = computeShieldRegenPreview(srCfg);
-                    const reachText =
-                      preview.hitsToFloor !== null
-                        ? lang === 'vi'
-                          ? `đạt sau ${preview.hitsToFloor} lần`
-                          : `after ${preview.hitsToFloor} hits`
-                        : lang === 'vi'
-                        ? 'không bao giờ'
-                        : 'never';
-                    const updateSr = (patch: Partial<typeof srCfg>) => {
-                      adminUpdateConfig({
-                        shieldRegen: sanitizeShieldRegenConfig({
-                          ...srCfg,
-                          ...patch,
-                        }),
-                      });
-                    };
-                    return (
-                      <div
-                        data-testid="admin-shield-regen-section"
-                        className="space-y-3"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="text-xs font-semibold text-sky-300">
-                            {t('admin.shieldRegenTitle')}
-                          </span>
-                          <span
-                            data-testid="admin-shield-regen-example"
-                            className="text-[11px] font-mono-nums text-sky-200/90"
-                          >
-                            {t('admin.shieldRegenExample', {
-                              pct: preview.pct,
-                              m1: preview.m1,
-                              m3: preview.m3,
-                              m5: preview.m5,
-                              m10: preview.m10,
-                              floor: preview.floor,
-                              reachText,
-                            })}
-                          </span>
-                        </div>
-
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                          <label className="flex items-center gap-2 h-9 px-2.5 rounded border border-slate-700 bg-slate-900 text-xs cursor-pointer">
-                            <input
-                              type="checkbox"
-                              checked={srCfg.enabled}
-                              onChange={(e) =>
-                                updateSr({ enabled: e.target.checked })
-                              }
-                              className="accent-sky-400"
-                            />
-                            <span className="text-slate-200">
-                              {t('admin.shieldRegenEnabled')}
-                            </span>
-                          </label>
-
-                          <label className="space-y-1 block">
-                            <span className="text-[11px] text-slate-400 block">
-                              {t('admin.shieldRegenBasePct')}
-                            </span>
-                            <input
-                              type="number"
-                              min={0}
-                              max={50}
-                              step={0.5}
-                              value={srCfg.basePct}
-                              onChange={(e) =>
-                                updateSr({ basePct: Number(e.target.value) })
-                              }
-                              className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
-                            />
-                          </label>
-
-                          <label className="space-y-1 block">
-                            <span className="text-[11px] text-slate-400 block">
-                              {t('admin.shieldRegenPerPointPct')}
-                            </span>
-                            <input
-                              type="number"
-                              min={0}
-                              max={50}
-                              step={0.01}
-                              value={srCfg.perPointPct}
-                              onChange={(e) =>
-                                updateSr({ perPointPct: Number(e.target.value) })
-                              }
-                              className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
-                            />
-                          </label>
-
-                          <label className="space-y-1 block">
-                            <span className="text-[11px] text-slate-400 block">
-                              {t('admin.shieldRegenCapPct')}
-                            </span>
-                            <input
-                              type="number"
-                              min={0}
-                              max={50}
-                              step={0.5}
-                              value={srCfg.capPct}
-                              onChange={(e) =>
-                                updateSr({ capPct: Number(e.target.value) })
-                              }
-                              className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
-                            />
-                          </label>
-
-                          <label className="space-y-1 block">
-                            <span className="text-[11px] text-slate-400 block">
-                              {t('admin.shieldRegenNotHitMult')}
-                            </span>
-                            <input
-                              type="number"
-                              min={0}
-                              max={200}
-                              step={5}
-                              value={srCfg.notHitMult}
-                              onChange={(e) =>
-                                updateSr({ notHitMult: Number(e.target.value) })
-                              }
-                              className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
-                            />
-                          </label>
-
-                          <label className="space-y-1 block">
-                            <span className="text-[11px] text-slate-400 block">
-                              {t('admin.shieldRegenHitPenaltyPct')}
-                            </span>
-                            <input
-                              type="number"
-                              min={0}
-                              max={100}
-                              step={5}
-                              value={srCfg.hitPenaltyPct}
-                              onChange={(e) =>
-                                updateSr({ hitPenaltyPct: Number(e.target.value) })
-                              }
-                              className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
-                            />
-                          </label>
-
-                          <label className="space-y-1 block">
-                            <span className="text-[11px] text-slate-400 block">
-                              {t('admin.shieldRegenMinHitMultPct')}
-                            </span>
-                            <input
-                              type="number"
-                              min={0}
-                              max={100}
-                              step={5}
-                              value={srCfg.minHitMultPct}
-                              onChange={(e) =>
-                                updateSr({ minHitMultPct: Number(e.target.value) })
-                              }
-                              className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
-                            />
-                          </label>
-
-                          <label className="space-y-1 block">
-                            <span className="text-[11px] text-slate-400 block">
-                              {t('admin.shieldRegenRestartTurns')}
-                            </span>
-                            <input
-                              type="number"
-                              min={1}
-                              max={3}
-                              step={1}
-                              value={srCfg.restartTurns}
-                              onChange={(e) =>
-                                updateSr({ restartTurns: Number(e.target.value) })
-                              }
-                              className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
-                            />
-                          </label>
-
-                          <label className="space-y-1 block">
-                            <span className="text-[11px] text-slate-400 block">
-                              {t('admin.aegisSunderShieldMult')}
-                            </span>
-                            <input
-                              type="number"
-                              data-testid="admin-aegis-sunder-shield-mult"
-                              min={1}
-                              max={4}
-                              step={0.1}
-                              value={
-                                adminConfig.shieldDamageOverrides?.sge_aegis_sunder ??
-                                1.5
-                              }
-                              onChange={(e) =>
-                                adminUpdateConfig({
-                                  shieldDamageOverrides:
-                                    sanitizeShieldDamageOverrides({
-                                      ...(adminConfig.shieldDamageOverrides ?? {}),
-                                      sge_aegis_sunder: Number(e.target.value),
-                                    }),
-                                })
-                              }
-                              className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
-                            />
-                          </label>
-
-                          <label className="space-y-1 block">
-                            <span className="text-[11px] text-slate-400 block">
-                              {t('admin.shieldCrackedMult')}
-                            </span>
-                            <input
-                              type="number"
-                              data-testid="admin-shield-cracked-mult"
-                              min={1}
-                              max={2}
-                              step={0.1}
-                              value={sanitizeShieldCrackedMult(
-                                adminConfig.shieldCrackedMult
-                              )}
-                              onChange={(e) =>
-                                adminUpdateConfig({
-                                  shieldCrackedMult: sanitizeShieldCrackedMult(
-                                    Number(e.target.value)
-                                  ),
-                                })
-                              }
-                              className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
-                            />
-                          </label>
-
-                          <label className="space-y-1 block">
-                            <span className="text-[11px] text-slate-400 block">
-                              {t('admin.shieldCrackedTurns')}
-                            </span>
-                            <input
-                              type="number"
-                              data-testid="admin-shield-cracked-turns"
-                              min={1}
-                              max={5}
-                              step={1}
-                              value={sanitizeShieldCrackedTurns(
-                                adminConfig.shieldCrackedTurns
-                              )}
-                              onChange={(e) =>
-                                adminUpdateConfig({
-                                  shieldCrackedTurns: sanitizeShieldCrackedTurns(
-                                    Number(e.target.value)
-                                  ),
-                                })
-                              }
-                              className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
-                            />
-                          </label>
-                        </div>
-                      </div>
-                    );
-                  })()}
-                </AdminSection>
-
-                {/* 7. NPC Supply (>8 fields) */}
-                <AdminSection
-                  id="npc-supply"
-                  title={t('admin.battleSection.npcSupply.title')}
-                  description={t('admin.battleSection.npcSupply.desc')}
-                >
-                  <NpcSupplyAdminBlock flash={flash} />
-                </AdminSection>
-
-                {/* 7b. NPC Buff Cards */}
-                <AdminSection
-                  id="npc-buff-cards"
-                  title={t('admin.battleSection.npcBuffCards.title')}
-                  description={t('admin.battleSection.npcBuffCards.desc')}
-                >
-                  <NpcBuffCardsAdminBlock />
-                </AdminSection>
-
-                {/* 7c. Voice Lines */}
-                <AdminSection
-                  id="voice-lines"
-                  title={t('admin.battleSection.voice.title')}
-                  description={t('admin.battleSection.voice.desc')}
-                >
-                  <VoiceAdminBlock />
-                </AdminSection>
-
+                <AdminGroup id="battle-resources">
                 {/* 8. SP Economy (>8 fields) */}
                 <AdminSection
                   id="sp-economy"
@@ -3501,146 +3345,264 @@ export function AdminPanel() {
                   })()}
                 </AdminSection>
 
-                {/* 9. 3-Step Turn & Pre-stage */}
+                {/* 6. Shield Regen (>8 fields) */}
                 <AdminSection
-                  id="turn-phase"
-                  title={t('admin.battleSection.turnPhase.title')}
-                  description={t('admin.battleSection.turnPhase.desc')}
+                  id="shield-regen"
+                  title={t('admin.battleSection.shieldRegen.title')}
+                  description={t('admin.battleSection.shieldRegen.desc')}
                 >
                   {(() => {
-                    const tpCfg = sanitizeTurnPhaseConfig(adminConfig.turnPhase);
-                    const prestageCfg = sanitizePrestageConfig(adminConfig.prestage);
+                    const srCfg = sanitizeShieldRegenConfig(adminConfig.shieldRegen);
+                    const preview = computeShieldRegenPreview(srCfg);
+                    const reachText =
+                      preview.hitsToFloor !== null
+                        ? lang === 'vi'
+                          ? `đạt sau ${preview.hitsToFloor} lần`
+                          : `after ${preview.hitsToFloor} hits`
+                        : lang === 'vi'
+                        ? 'không bao giờ'
+                        : 'never';
+                    const updateSr = (patch: Partial<typeof srCfg>) => {
+                      adminUpdateConfig({
+                        shieldRegen: sanitizeShieldRegenConfig({
+                          ...srCfg,
+                          ...patch,
+                        }),
+                      });
+                    };
                     return (
                       <div
-                        data-testid="admin-turn-phase-section"
-                        className="space-y-2.5 min-w-0"
+                        data-testid="admin-shield-regen-section"
+                        className="space-y-3"
                       >
-                        <h4 className="text-xs font-bold uppercase tracking-wider text-slate-200">
-                          {t('admin.turnPhaseTitle')}
-                        </h4>
-                        <AdminCapacityField
-                          label={t('admin.turnPhaseMaxStep2')}
-                          description={t('admin.fieldDesc.turnPhaseMaxStep2')}
-                          min={MIN_MAX_STEP2_PER_TURN}
-                          max={MAX_MAX_STEP2_PER_TURN}
-                          storedValue={tpCfg.maxStep2PerTurn}
-                          usedCount={0}
-                          inputTestId="admin-turn-phase-max-step2-input"
-                          applyTestId="admin-turn-phase-max-step2-apply"
-                          hintTestId="admin-turn-phase-max-step2-hint"
-                          appliedTestId="admin-turn-phase-max-step2-applied"
-                          overCapacityText=""
-                          sanitize={(raw) =>
-                            sanitizeTurnPhaseConfig({ maxStep2PerTurn: raw })
-                              .maxStep2PerTurn
-                          }
-                          onApply={(maxStep2PerTurn) =>
-                            adminUpdateConfig({
-                              turnPhase: { maxStep2PerTurn },
-                            })
-                          }
-                          applyLabel={t('admin.capacityApply')}
-                          rangeHintText={t('admin.capacityRangeHint', {
-                            min: MIN_MAX_STEP2_PER_TURN,
-                            max: MAX_MAX_STEP2_PER_TURN,
-                          })}
-                          formatAppliedText={(n) =>
-                            t('admin.capacityApplied', { n })
-                          }
-                        />
-                        <div className="pt-2 border-t border-slate-800/80 space-y-2.5">
-                          <label className="flex items-start gap-2 text-xs text-slate-200 cursor-pointer min-w-0">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-xs font-semibold text-sky-300">
+                            {t('admin.shieldRegenTitle')}
+                          </span>
+                          <span
+                            data-testid="admin-shield-regen-example"
+                            className="text-[11px] font-mono-nums text-sky-200/90"
+                          >
+                            {t('admin.shieldRegenExample', {
+                              pct: preview.pct,
+                              m1: preview.m1,
+                              m3: preview.m3,
+                              m5: preview.m5,
+                              m10: preview.m10,
+                              floor: preview.floor,
+                              reachText,
+                            })}
+                          </span>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                          <label className="flex items-center gap-2 h-9 px-2.5 rounded border border-slate-700 bg-slate-900 text-xs cursor-pointer">
                             <input
                               type="checkbox"
-                              data-testid="admin-prestage-enabled-toggle"
-                              checked={prestageCfg.enabled}
+                              checked={srCfg.enabled}
                               onChange={(e) =>
-                                adminUpdateConfig({
-                                  prestage: {
-                                    ...prestageCfg,
-                                    enabled: e.target.checked,
-                                  },
-                                })
+                                updateSr({ enabled: e.target.checked })
                               }
-                              className="mt-0.5 rounded border-slate-600 bg-slate-900 accent-cyan-500 shrink-0"
+                              className="accent-sky-400"
                             />
-                            <span className="min-w-0 flex-1">
-                              <span className="block">{t('admin.prestageEnabled')}</span>
-                              <span className="text-[11px] text-slate-400 leading-snug block mt-0.5">
-                                {t('admin.fieldDesc.prestageEnabled')}
-                              </span>
+                            <span className="text-slate-200">
+                              {t('admin.shieldRegenEnabled')}
                             </span>
                           </label>
-                          <AdminCapacityField
-                            label={t('admin.prestageCountdownSec')}
-                            description={t('admin.fieldDesc.prestageCountdownSec')}
-                            min={MIN_PRESTAGE_COUNTDOWN_SEC}
-                            max={MAX_PRESTAGE_COUNTDOWN_SEC}
-                            storedValue={prestageCfg.countdownSec}
-                            usedCount={0}
-                            inputTestId="admin-prestage-countdown-input"
-                            applyTestId="admin-prestage-countdown-apply"
-                            hintTestId="admin-prestage-countdown-hint"
-                            appliedTestId="admin-prestage-countdown-applied"
-                            overCapacityText=""
-                            sanitize={(raw) =>
-                              sanitizePrestageConfig({
-                                ...prestageCfg,
-                                countdownSec: raw,
-                              }).countdownSec
-                            }
-                            onApply={(countdownSec) =>
-                              adminUpdateConfig({
-                                prestage: {
-                                  ...prestageCfg,
-                                  countdownSec,
-                                },
-                              })
-                            }
-                            applyLabel={t('admin.capacityApply')}
-                            rangeHintText={t('admin.capacityRangeHint', {
-                              min: MIN_PRESTAGE_COUNTDOWN_SEC,
-                              max: MAX_PRESTAGE_COUNTDOWN_SEC,
-                            })}
-                            formatAppliedText={(n) =>
-                              t('admin.capacityApplied', { n })
-                            }
-                          />
-                          <AdminCapacityField
-                            label={t('admin.prestageGroupFromSize')}
-                            description={t('admin.fieldDesc.prestageGroupFromSize')}
-                            min={MIN_PRESTAGE_GROUP_FROM_SIZE}
-                            max={MAX_PRESTAGE_GROUP_FROM_SIZE}
-                            storedValue={prestageCfg.groupFromSize}
-                            usedCount={0}
-                            inputTestId="admin-prestage-group-from-size-input"
-                            applyTestId="admin-prestage-group-from-size-apply"
-                            hintTestId="admin-prestage-group-from-size-hint"
-                            appliedTestId="admin-prestage-group-from-size-applied"
-                            overCapacityText=""
-                            sanitize={(raw) =>
-                              sanitizePrestageConfig({
-                                ...prestageCfg,
-                                groupFromSize: raw,
-                              }).groupFromSize
-                            }
-                            onApply={(groupFromSize) =>
-                              adminUpdateConfig({
-                                prestage: {
-                                  ...prestageCfg,
-                                  groupFromSize,
-                                },
-                              })
-                            }
-                            applyLabel={t('admin.capacityApply')}
-                            rangeHintText={t('admin.capacityRangeHint', {
-                              min: MIN_PRESTAGE_GROUP_FROM_SIZE,
-                              max: MAX_PRESTAGE_GROUP_FROM_SIZE,
-                            })}
-                            formatAppliedText={(n) =>
-                              t('admin.capacityApplied', { n })
-                            }
-                          />
+
+                          <label className="space-y-1 block">
+                            <span className="text-[11px] text-slate-400 block">
+                              {t('admin.shieldRegenBasePct')}
+                            </span>
+                            <input
+                              type="number"
+                              min={0}
+                              max={50}
+                              step={0.5}
+                              value={srCfg.basePct}
+                              onChange={(e) =>
+                                updateSr({ basePct: Number(e.target.value) })
+                              }
+                              className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
+                            />
+                          </label>
+
+                          <label className="space-y-1 block">
+                            <span className="text-[11px] text-slate-400 block">
+                              {t('admin.shieldRegenPerPointPct')}
+                            </span>
+                            <input
+                              type="number"
+                              min={0}
+                              max={50}
+                              step={0.01}
+                              value={srCfg.perPointPct}
+                              onChange={(e) =>
+                                updateSr({ perPointPct: Number(e.target.value) })
+                              }
+                              className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
+                            />
+                          </label>
+
+                          <label className="space-y-1 block">
+                            <span className="text-[11px] text-slate-400 block">
+                              {t('admin.shieldRegenCapPct')}
+                            </span>
+                            <input
+                              type="number"
+                              min={0}
+                              max={50}
+                              step={0.5}
+                              value={srCfg.capPct}
+                              onChange={(e) =>
+                                updateSr({ capPct: Number(e.target.value) })
+                              }
+                              className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
+                            />
+                          </label>
+
+                          <label className="space-y-1 block">
+                            <span className="text-[11px] text-slate-400 block">
+                              {t('admin.shieldRegenNotHitMult')}
+                            </span>
+                            <input
+                              type="number"
+                              min={0}
+                              max={200}
+                              step={5}
+                              value={srCfg.notHitMult}
+                              onChange={(e) =>
+                                updateSr({ notHitMult: Number(e.target.value) })
+                              }
+                              className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
+                            />
+                          </label>
+
+                          <label className="space-y-1 block">
+                            <span className="text-[11px] text-slate-400 block">
+                              {t('admin.shieldRegenHitPenaltyPct')}
+                            </span>
+                            <input
+                              type="number"
+                              min={0}
+                              max={100}
+                              step={5}
+                              value={srCfg.hitPenaltyPct}
+                              onChange={(e) =>
+                                updateSr({ hitPenaltyPct: Number(e.target.value) })
+                              }
+                              className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
+                            />
+                          </label>
+
+                          <label className="space-y-1 block">
+                            <span className="text-[11px] text-slate-400 block">
+                              {t('admin.shieldRegenMinHitMultPct')}
+                            </span>
+                            <input
+                              type="number"
+                              min={0}
+                              max={100}
+                              step={5}
+                              value={srCfg.minHitMultPct}
+                              onChange={(e) =>
+                                updateSr({ minHitMultPct: Number(e.target.value) })
+                              }
+                              className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
+                            />
+                          </label>
+
+                          <label className="space-y-1 block">
+                            <span className="text-[11px] text-slate-400 block">
+                              {t('admin.shieldRegenRestartTurns')}
+                            </span>
+                            <input
+                              type="number"
+                              min={1}
+                              max={3}
+                              step={1}
+                              value={srCfg.restartTurns}
+                              onChange={(e) =>
+                                updateSr({ restartTurns: Number(e.target.value) })
+                              }
+                              className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
+                            />
+                          </label>
+
+                          <label className="space-y-1 block">
+                            <span className="text-[11px] text-slate-400 block">
+                              {t('admin.aegisSunderShieldMult')}
+                            </span>
+                            <input
+                              type="number"
+                              data-testid="admin-aegis-sunder-shield-mult"
+                              min={1}
+                              max={4}
+                              step={0.1}
+                              value={
+                                adminConfig.shieldDamageOverrides?.sge_aegis_sunder ??
+                                1.5
+                              }
+                              onChange={(e) =>
+                                adminUpdateConfig({
+                                  shieldDamageOverrides:
+                                    sanitizeShieldDamageOverrides({
+                                      ...(adminConfig.shieldDamageOverrides ?? {}),
+                                      sge_aegis_sunder: Number(e.target.value),
+                                    }),
+                                })
+                              }
+                              className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
+                            />
+                          </label>
+
+                          <label className="space-y-1 block">
+                            <span className="text-[11px] text-slate-400 block">
+                              {t('admin.shieldCrackedMult')}
+                            </span>
+                            <input
+                              type="number"
+                              data-testid="admin-shield-cracked-mult"
+                              min={1}
+                              max={2}
+                              step={0.1}
+                              value={sanitizeShieldCrackedMult(
+                                adminConfig.shieldCrackedMult
+                              )}
+                              onChange={(e) =>
+                                adminUpdateConfig({
+                                  shieldCrackedMult: sanitizeShieldCrackedMult(
+                                    Number(e.target.value)
+                                  ),
+                                })
+                              }
+                              className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
+                            />
+                          </label>
+
+                          <label className="space-y-1 block">
+                            <span className="text-[11px] text-slate-400 block">
+                              {t('admin.shieldCrackedTurns')}
+                            </span>
+                            <input
+                              type="number"
+                              data-testid="admin-shield-cracked-turns"
+                              min={1}
+                              max={5}
+                              step={1}
+                              value={sanitizeShieldCrackedTurns(
+                                adminConfig.shieldCrackedTurns
+                              )}
+                              onChange={(e) =>
+                                adminUpdateConfig({
+                                  shieldCrackedTurns: sanitizeShieldCrackedTurns(
+                                    Number(e.target.value)
+                                  ),
+                                })
+                              }
+                              className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
+                            />
+                          </label>
                         </div>
                       </div>
                     );
@@ -3655,14 +3617,28 @@ export function AdminPanel() {
                 >
                   <SupplyEconomyAdminBlock />
                 </AdminSection>
+                </AdminGroup>
 
-                {/* 11b. Random Supply Rewards */}
+                <AdminGroup id="battle-rewards">
+                {/* 3b. Battle Rewards (National Support + Defeat/Retreat Caps) */}
                 <AdminSection
-                  id="supply-rewards"
-                  title={t('admin.battleSection.supplyRewards.title')}
-                  description={t('admin.battleSection.supplyRewards.desc')}
+                  id="battle-rewards"
+                  title={t('admin.battleSection.battleRewards.title')}
+                  description={t('admin.battleSection.battleRewards.desc')}
                 >
-                  <SupplyRewardsAdminBlock
+                  <BattleRewardsAdminBlock
+                    adminConfig={adminConfig}
+                    adminUpdateConfig={adminUpdateConfig}
+                  />
+                </AdminSection>
+
+                {/* 3c. Defeat & Retreat Penalties + Repair Fees */}
+                <AdminSection
+                  id="battle-penalty"
+                  title={t('admin.battleSection.battlePenalty.title')}
+                  description={t('admin.battleSection.battlePenalty.desc')}
+                >
+                  <BattlePenaltyAdminBlock
                     adminConfig={adminConfig}
                     adminUpdateConfig={adminUpdateConfig}
                   />
@@ -3703,6 +3679,48 @@ export function AdminPanel() {
                     </div>
                   </div>
                 </AdminSection>
+
+                {/* 11b. Random Supply Rewards */}
+                <AdminSection
+                  id="supply-rewards"
+                  title={t('admin.battleSection.supplyRewards.title')}
+                  description={t('admin.battleSection.supplyRewards.desc')}
+                >
+                  <SupplyRewardsAdminBlock
+                    adminConfig={adminConfig}
+                    adminUpdateConfig={adminUpdateConfig}
+                  />
+                </AdminSection>
+                </AdminGroup>
+
+                <AdminGroup id="battle-npc">
+                {/* 7. NPC Supply (>8 fields) */}
+                <AdminSection
+                  id="npc-supply"
+                  title={t('admin.battleSection.npcSupply.title')}
+                  description={t('admin.battleSection.npcSupply.desc')}
+                >
+                  <NpcSupplyAdminBlock flash={flash} />
+                </AdminSection>
+
+                {/* 7b. NPC Buff Cards */}
+                <AdminSection
+                  id="npc-buff-cards"
+                  title={t('admin.battleSection.npcBuffCards.title')}
+                  description={t('admin.battleSection.npcBuffCards.desc')}
+                >
+                  <NpcBuffCardsAdminBlock />
+                </AdminSection>
+
+                {/* 7c. Voice Lines */}
+                <AdminSection
+                  id="voice-lines"
+                  title={t('admin.battleSection.voice.title')}
+                  description={t('admin.battleSection.voice.desc')}
+                >
+                  <VoiceAdminBlock />
+                </AdminSection>
+                </AdminGroup>
               </div>
             </AdminSectionsProvider>
           )}
@@ -4532,6 +4550,7 @@ export function AdminPanel() {
                   expandLabel={t('admin.expandAll')}
                 />
 
+                <AdminGroup id="world">
                 <AdminSection
                   id="campaign-map-pack"
                   title={t('admin.campaignSection.mapPack.title')}
@@ -4540,6 +4559,7 @@ export function AdminPanel() {
                 >
                   <MapPackAdminBlock onFlash={flash} />
                 </AdminSection>
+
                 <AdminSection
                   id="campaign-world-gen"
                   title={t('admin.campaignSection.worldGen.title')}
@@ -4547,34 +4567,13 @@ export function AdminPanel() {
                 >
                   <WorldGenAdminBlock onFlash={flash} />
                 </AdminSection>
+
                 <AdminSection
                   id="campaign-world-clock"
                   title={t('admin.worldClock.sectionTitle')}
                   description={t('admin.worldClock.sectionDesc')}
                 >
                   <WorldClockAdminBlock onFlash={flash} />
-                </AdminSection>
-                <AdminSection
-                  id="events"
-                  title={t('admin.events.sectionTitle')}
-                  description={t('admin.events.sectionDesc')}
-                >
-                  <EventsAdminBlock
-                    adminConfig={adminConfig}
-                    adminUpdateConfig={adminUpdateConfig}
-                    onFlash={flash}
-                  />
-                </AdminSection>
-                <AdminSection
-                  id="campaign-base-siege"
-                  title={t('admin.campaignSection.baseSiege.title')}
-                  description={t('admin.campaignSection.baseSiege.desc')}
-                >
-                  <BaseSiegeAdminBlock
-                    adminConfig={adminConfig}
-                    adminUpdateConfig={adminUpdateConfig}
-                    onFlash={flash}
-                  />
                 </AdminSection>
 
                 {/* 4. Campaign Month & Unlock Sectors (1 field <= 8) */}
@@ -4626,6 +4625,20 @@ export function AdminPanel() {
                   </div>
                 </AdminSection>
 
+                <AdminSection
+                  id="events"
+                  title={t('admin.events.sectionTitle')}
+                  description={t('admin.events.sectionDesc')}
+                >
+                  <EventsAdminBlock
+                    adminConfig={adminConfig}
+                    adminUpdateConfig={adminUpdateConfig}
+                    onFlash={flash}
+                  />
+                </AdminSection>
+                </AdminGroup>
+
+                <AdminGroup id="world-bases">
                 {/* 5. Base Control & Enemy Raids (1 field <= 8) */}
                 <AdminSection
                   id="campaign-bases"
@@ -4731,6 +4744,18 @@ export function AdminPanel() {
                   </div>
                 </AdminSection>
 
+                <AdminSection
+                  id="campaign-base-siege"
+                  title={t('admin.campaignSection.baseSiege.title')}
+                  description={t('admin.campaignSection.baseSiege.desc')}
+                >
+                  <BaseSiegeAdminBlock
+                    adminConfig={adminConfig}
+                    adminUpdateConfig={adminUpdateConfig}
+                    onFlash={flash}
+                  />
+                </AdminSection>
+
                 {/* 6. Space Pirates (9 fields > 8) */}
                 <AdminSection
                   id="campaign-pirates"
@@ -4739,6 +4764,7 @@ export function AdminPanel() {
                 >
                   <PirateAdminBlock flash={flash} />
                 </AdminSection>
+                </AdminGroup>
               </div>
             </AdminSectionsProvider>
           )}

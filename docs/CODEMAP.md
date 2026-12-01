@@ -267,3 +267,6 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/components/__tests__/frameFxPop1.test.tsx — ADMIN-UX-3a switched `frame-fx` test click from `admin-tab-battle` to `admin-tab-display`
 - src/components/__tests__/statusChipsG4a1.test.tsx — ADMIN-UX-3a switched `status-defaults` test click from `Chiến đấu`/`Battle` to `admin-tab-display`
 - src/engine/__tests__/supplyRewardsGenA.test.tsx — ADMIN-UX-3a keeps `supply-rewards` on `admin-tab-battle` and switches `supply-give-test` check to `admin-tab-system`
+- src/components/AdminPanel.tsx — ADMIN-UX-3b reordered & wrapped `battle` (`battle-rules`/`battle-resources`/`battle-rewards`/`battle-npc`), `shop` (`shop-goods`/`shop-supply`/`shop-cards`), `skills` (`skill-editor`/`skill-slots`), and `campaign` (`world`/`world-bases`) inside `<AdminGroup>`s (61 sections total, content unchanged)
+- src/components/admin/adminSectionMeta.ts — ADMIN-UX-3b reordered `ADMIN_SECTION_META` tab blocks (`shop`, `skills`, `battle`, `display`, `campaign`) to match the canonical `AdminPanel` layout order
+- src/components/__tests__/adminUx3b.test.tsx — ADMIN-UX-3b 2 tests (`battle` 4 groups in order after toolbar w/ counts 5/3/4/3; rendered section order in `battle`/`shop`/`skills`/`campaign` equals `ADMIN_SECTION_META` order)

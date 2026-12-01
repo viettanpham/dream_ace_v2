@@ -234,6 +234,32 @@ export const ADMIN_SECTION_META: Record<string, AdminSectionMetaEntry> = {
   'starter-boost': { icon: Zap, group: 'starter', tab: 'starter' },
   'starter-slots': { icon: Boxes, group: 'starter', tab: 'starter' },
 
+  // shop / shop-goods
+  'shop-stock': { icon: Store, group: 'shop-goods', tab: 'shop' },
+  'price-table': { icon: Tag, group: 'shop-goods', tab: 'shop' },
+  'shop-module-drop': { icon: Cpu, group: 'shop-goods', tab: 'shop' },
+  'shop-force-add': { icon: SquarePlus, group: 'shop-goods', tab: 'shop' },
+
+  // shop / shop-supply
+  'supply-shop': { icon: ShoppingCart, group: 'shop-supply', tab: 'shop' },
+  'crate-shop': { icon: Box, group: 'shop-supply', tab: 'shop' },
+
+  // shop / shop-cards
+  'card-shop': { icon: CreditCard, group: 'shop-cards', tab: 'shop' },
+  'buff-cards': { icon: Ticket, group: 'shop-cards', tab: 'shop' },
+  'card-tiers-medals': { icon: Medal, group: 'shop-cards', tab: 'shop' },
+  vouchers: { icon: Receipt, group: 'shop-cards', tab: 'shop' },
+
+  // skills / skill-editor
+  'skill-editor': { icon: PencilRuler, group: 'skill-editor', tab: 'skills' },
+  'skills-actions': { icon: ListChecks, group: 'skill-editor', tab: 'skills' },
+
+  // skills / skill-slots
+  'active-slots': { icon: Zap, group: 'skill-slots', tab: 'skills' },
+  'passive-slots': { icon: CircleDot, group: 'skill-slots', tab: 'skills' },
+  'skill-tiers': { icon: Layers, group: 'skill-slots', tab: 'skills' },
+  'skill-limits': { icon: TrendingUp, group: 'skill-slots', tab: 'skills' },
+
   // battle / battle-rules
   'battle-size': { icon: Users, group: 'battle-rules', tab: 'battle' },
   reinforcements: { icon: ShieldPlus, group: 'battle-rules', tab: 'battle' },
@@ -273,31 +299,13 @@ export const ADMIN_SECTION_META: Record<string, AdminSectionMetaEntry> = {
   'npc-buff-cards': { icon: Bot, group: 'battle-npc', tab: 'battle' },
   'voice-lines': { icon: MessageSquare, group: 'battle-npc', tab: 'battle' },
 
-  // skills / skill-editor
-  'skill-editor': { icon: PencilRuler, group: 'skill-editor', tab: 'skills' },
-  'skills-actions': { icon: ListChecks, group: 'skill-editor', tab: 'skills' },
-
-  // skills / skill-slots
-  'active-slots': { icon: Zap, group: 'skill-slots', tab: 'skills' },
-  'passive-slots': { icon: CircleDot, group: 'skill-slots', tab: 'skills' },
-  'skill-tiers': { icon: Layers, group: 'skill-slots', tab: 'skills' },
-  'skill-limits': { icon: TrendingUp, group: 'skill-slots', tab: 'skills' },
-
-  // shop / shop-goods
-  'shop-stock': { icon: Store, group: 'shop-goods', tab: 'shop' },
-  'price-table': { icon: Tag, group: 'shop-goods', tab: 'shop' },
-  'shop-module-drop': { icon: Cpu, group: 'shop-goods', tab: 'shop' },
-  'shop-force-add': { icon: SquarePlus, group: 'shop-goods', tab: 'shop' },
-
-  // shop / shop-supply
-  'supply-shop': { icon: ShoppingCart, group: 'shop-supply', tab: 'shop' },
-  'crate-shop': { icon: Box, group: 'shop-supply', tab: 'shop' },
-
-  // shop / shop-cards
-  'card-shop': { icon: CreditCard, group: 'shop-cards', tab: 'shop' },
-  'buff-cards': { icon: Ticket, group: 'shop-cards', tab: 'shop' },
-  'card-tiers-medals': { icon: Medal, group: 'shop-cards', tab: 'shop' },
-  vouchers: { icon: Receipt, group: 'shop-cards', tab: 'shop' },
+  // display / display
+  'frame-fx': { icon: WandSparkles, group: 'display', tab: 'display' },
+  'card-popup': { icon: Type, group: 'display', tab: 'display' },
+  'card-frames': { icon: LayoutGrid, group: 'display', tab: 'display' },
+  'status-defaults': { icon: BadgeInfo, group: 'display', tab: 'display' },
+  'log-rounds': { icon: ScrollText, group: 'display', tab: 'display' },
+  'notice-banner': { icon: BellRing, group: 'display', tab: 'display' },
 
   // campaign / world
   'campaign-map-pack': { icon: Map, group: 'world', tab: 'campaign' },
@@ -310,14 +318,6 @@ export const ADMIN_SECTION_META: Record<string, AdminSectionMetaEntry> = {
   'campaign-bases': { icon: Castle, group: 'world-bases', tab: 'campaign' },
   'campaign-base-siege': { icon: Swords, group: 'world-bases', tab: 'campaign' },
   'campaign-pirates': { icon: Skull, group: 'world-bases', tab: 'campaign' },
-
-  // display / display
-  'frame-fx': { icon: WandSparkles, group: 'display', tab: 'display' },
-  'card-popup': { icon: Type, group: 'display', tab: 'display' },
-  'card-frames': { icon: LayoutGrid, group: 'display', tab: 'display' },
-  'status-defaults': { icon: BadgeInfo, group: 'display', tab: 'display' },
-  'log-rounds': { icon: ScrollText, group: 'display', tab: 'display' },
-  'notice-banner': { icon: BellRing, group: 'display', tab: 'display' },
 
   // formation / formation
   'formation-capacities': {
