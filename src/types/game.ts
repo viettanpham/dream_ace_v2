@@ -1522,6 +1522,7 @@ export interface BattleEvent {
   spSpent?: number;
   skillId?: string;
   statusId?: StatusEffectType;
+  dotSourceId?: string;
   flags?: BattleEventFlags;
 }
 

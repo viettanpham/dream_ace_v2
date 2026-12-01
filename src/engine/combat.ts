@@ -2327,10 +2327,13 @@ function tryInflictStatus(
     vulnerable: 'VULN +15%',
   };
 
+  const storedEntry =
+    actorId && !entry.sourceId ? { ...entry, sourceId: actorId } : entry;
+
   return {
     targetAfter: {
       ...target,
-      statuses: addOrRefreshStatus(target.statuses, entry),
+      statuses: addOrRefreshStatus(target.statuses, storedEntry),
     },
     logs: [
       {
@@ -2857,7 +2860,8 @@ function resolveUnitActionCore(
     }
 
     // Burn DoT tick
-    if (hasStatus(actor, 'burn')) {
+    const burnSt = getStatus(actor, 'burn');
+    if (burnSt) {
       const burnDmg =
         adminConfig?.godMode && actor.isPlayer
           ? 0
@@ -2884,6 +2888,8 @@ function resolveUnitActionCore(
           amount: burnDmg,
           shieldAbsorbed: 0,
           hpDamage: burnDmg,
+          ...(burnSt.sourceId ? { dotSourceId: burnSt.sourceId } : {}),
+          ...(burnSt.sourceSkillId ? { skillId: burnSt.sourceSkillId } : {}),
           flags: { isBurn: true, kill: burnedOut },
         });
         popups.push({
@@ -5048,6 +5054,7 @@ function resolveUnitActionCore(
           {
             type: archDef.inflictsStatus,
             turnsRemaining: 2,
+            sourceId: actor.id,
             sourceName: actor.name,
           },
           archDef.statusChance * 0.55,

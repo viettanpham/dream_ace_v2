@@ -187,6 +187,7 @@ export function aggregateBattleStats(
 
   const roundAllyDmg = new Map<number, number>();
   const roundEnemyDmg = new Map<number, number>();
+  const deadUnitIds = new Set<string>();
   let allyUnattributedDot = 0;
   let enemyUnattributedDot = 0;
 
@@ -244,18 +245,34 @@ export function aggregateBattleStats(
           ev.hpDamage !== undefined
             ? safeNonNeg(ev.hpDamage)
             : Math.max(0, total - shd);
+        const rawDotSourceId =
+          typeof ev.dotSourceId === 'string' ? ev.dotSourceId : '';
+        const hasDotSource = rawDotSourceId.length > 0;
         const isSelfTick = Boolean(actorId && actorId === targetId);
-        const isDotTick = Boolean(ev.flags?.isBurn || isSelfTick);
+        const isDotTick = Boolean(ev.flags?.isBurn || hasDotSource || isSelfTick);
 
         if (isDotTick) {
           if (!ev.flags?.invincible && total > 0) {
-            if (actor && !isSelfTick) {
-              actor.damageDealt += total;
-              actor.dotDamage += total;
-              const sk = ensureSkillEntry(actor.skills, skillKey);
+            const applierId = hasDotSource
+              ? rawDotSourceId
+              : actorId && actorId !== targetId
+              ? actorId
+              : '';
+            const applier = applierId ? unitStatsMap.get(applierId) : undefined;
+            const canCreditApplier = Boolean(
+              applier &&
+                applier.alive &&
+                !deadUnitIds.has(applierId) &&
+                applierId !== targetId
+            );
+
+            if (canCreditApplier && applier) {
+              applier.damageDealt += total;
+              applier.dotDamage += total;
+              const sk = ensureSkillEntry(applier.skills, skillKey);
               sk.damage += total;
 
-              const side = unitSideMap.get(actorId);
+              const side = unitSideMap.get(applierId);
               if (side === 'ally') {
                 roundAllyDmg.set(evRound, (roundAllyDmg.get(evRound) ?? 0) + total);
               } else if (side === 'enemy') {
@@ -263,12 +280,17 @@ export function aggregateBattleStats(
               }
             } else {
               const targetSide = unitSideMap.get(targetId);
+              const applierSide =
+                applier && applierId !== targetId
+                  ? unitSideMap.get(applierId)
+                  : undefined;
               const dealingSide =
-                targetSide === 'enemy'
+                applierSide ??
+                (targetSide === 'enemy'
                   ? 'ally'
                   : targetSide === 'ally'
                   ? 'enemy'
-                  : unitSideMap.get(actorId);
+                  : unitSideMap.get(actorId));
               if (dealingSide === 'ally') {
                 allyUnattributedDot += total;
               } else if (dealingSide === 'enemy') {
@@ -365,6 +387,7 @@ export function aggregateBattleStats(
         }
         if (target) {
           target.deaths += 1;
+          deadUnitIds.add(targetId);
         }
         break;
       }

@@ -901,6 +901,13 @@ export function BattleStatsModal({
                           })}
                         </div>
                       )}
+                      {liveProgress.allyDotDamageUnattributed > 0 && (
+                        <div className="text-[10px] text-slate-400 leading-tight">
+                          {t('stats.dotUnknownSource', {
+                            n: liveProgress.allyDotDamageUnattributed.toLocaleString(),
+                          })}
+                        </div>
+                      )}
                     </div>
                   </div>
                   <div className="flex items-start justify-between gap-2 text-xs font-mono-nums">
@@ -921,6 +928,13 @@ export function BattleStatsModal({
                         <div className="text-[10px] text-slate-400 leading-tight">
                           {t('stats.inclDot', {
                             n: liveProgress.enemyDotDamage.toLocaleString(),
+                          })}
+                        </div>
+                      )}
+                      {liveProgress.enemyDotDamageUnattributed > 0 && (
+                        <div className="text-[10px] text-slate-400 leading-tight">
+                          {t('stats.dotUnknownSource', {
+                            n: liveProgress.enemyDotDamageUnattributed.toLocaleString(),
                           })}
                         </div>
                       )}

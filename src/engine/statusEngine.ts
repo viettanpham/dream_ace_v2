@@ -724,6 +724,8 @@ export function processRegistryTickEffects(
             amount: dmgRes.shieldLost + dmgRes.hullDamage,
             shieldAbsorbed: dmgRes.shieldLost,
             hpDamage: dmgRes.hullDamage,
+            ...(st.sourceId ? { dotSourceId: st.sourceId } : {}),
+            ...(st.sourceSkillId ? { skillId: st.sourceSkillId } : {}),
             flags: { kill: killed },
           });
           popups.push({
