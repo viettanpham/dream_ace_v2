@@ -3805,6 +3805,7 @@ export const EN_TRANSLATIONS = {
   'worldClock.pausedShort': '⏸ Paused',
   'worldClock.pausedLong': '⏸ Clock paused',
   'worldClock.nextMonthEta': 'Next month: in {eta}',
+  'worldClock.remainingShort': 'in {dur}',
   'worldClock.tooltip': 'World speed: {preset} (1 month = {seconds}s)',
   'worldClock.customPreset': 'Custom',
   'admin.worldClock.sectionTitle': 'World Clock',
@@ -3832,16 +3833,18 @@ export const EN_TRANSLATIONS = {
   'admin.worldClock.pausedExOff': 'Clock is running in real time',
   'admin.worldClock.daysPerMonthLabel': 'World days per month',
   'admin.worldClock.daysPerMonthEx':
-    '1 month = {days} world days (1 day = {secPerDay}s)',
+    '1 month = {days} days = {seconds} real s → 1 day = {secPerDay}s, 1 hour = {secPerHour}s',
   'admin.worldClock.maxCatchUpDaysLabel': 'Max catch-up days (maxCatchUpDays)',
   'admin.worldClock.maxCatchUpDaysEx':
-    'On returning after long absence, catch up at most {days} days',
+    '{days} days = {months} offline catch-up months',
   'admin.worldClock.maxMonthsPerTickLabel':
     'Max months per tick (maxMonthsPerTick)',
   'admin.worldClock.maxMonthsPerTickEx':
     'Each sync triggers at most {months} month advances',
   'admin.worldClock.tickSecondsLabel': 'Clock tick interval (seconds)',
   'admin.worldClock.tickSecondsEx': 'Background ticker syncs every {seconds}s',
+  'admin.worldClock.startYearLabel': 'Start year',
+  'admin.worldClock.startYearEx': 'Month 1 = Year {year1}; Month 13 = Year {year13}',
   'admin.worldClock.pauseInBattleLabel': 'Pause clock during battle',
   'admin.worldClock.pauseInBattleExOn':
     'In battle: clock pauses until battle ends',

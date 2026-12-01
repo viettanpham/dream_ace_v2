@@ -220,3 +220,11 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/components/AdminPanel.tsx — POPUP-LANE-2 `"Hướng bay của chữ"` 2-option toggle (`'out'`/`'in'`), live example, disabled note under lanes switch
 - src/i18n/{vi,en}.ts — POPUP-LANE-2 `admin.cardPopupFlightDir*` strings
 - src/utils/__tests__/cardPopupLane1.test.ts — POPUP-LANE-2 +3 tests (`out` center jitter, `in` edge start, no-lane/disabled parity & unknown dir fallback)
+- src/types/game.ts — WORLD-CLOCK-UI-2 optional `WorldTimeConfig.{startYear,calendarV2}`
+- src/engine/migration.ts — WORLD-CLOCK-UI-2 `DEFAULT_WORLD_TIME_CONFIG` (`daysPerMonth: 30`, `maxCatchUpDays: 90`, `startYear: 2150`, `calendarV2: true`) & one-time migration in `sanitizeWorldTimeConfig()` (save v16 unchanged)
+- src/utils/worldClockView.ts — WORLD-CLOCK-UI-2 `WorldClockView` (`dayOfMonth`, `hour`, `minute`, `weekdayIndex`, `year`, `monthOfYear`, `worldDaysToNextMonth`), `formatClockDateTime()`, `formatClockCompact()`, `formatWorldDuration()`, `formatNextMonth()`
+- src/components/TopHud.tsx — WORLD-CLOCK-UI-2 `tophud-world-clock` 500ms refresh, 2-line desktop (`formatClockDateTime` + `formatNextMonth`) & compact phone (`formatClockCompact` + `còn Xn Yg`)
+- src/components/MapView.tsx — WORLD-CLOCK-UI-2 `map-month-badge-desktop` (`formatClockDateTime` + `formatNextMonth`), `map-month-badge-phone` (`formatClockCompact` + `formatEta`), 500ms refresh
+- src/components/admin/WorldClockAdminBlock.tsx — WORLD-CLOCK-UI-2 `startYear` field (`admin-world-clock-start-year`) & `formatExampleNumber()` live examples for `daysPerMonth`, `maxCatchUpDays`, `startYear`
+- src/i18n/{vi,en}.ts — WORLD-CLOCK-UI-2 `worldClock.remainingShort`, `admin.worldClock.startYear*`, updated `daysPerMonthEx` / `maxCatchUpDaysEx`
+- src/components/__tests__/worldClockUi2.test.tsx — WORLD-CLOCK-UI-2 5 unit/UI tests (calendar fields, date/duration formatters, nextMonth ETA, migration, TopHud chip desktop/phone)

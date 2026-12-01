@@ -23,9 +23,10 @@ import { getExpForNextLevel } from '../engine/stats';
 import { getClassName, useI18n } from '../i18n';
 import { ENABLE_ADMIN_CP, useGameStore } from '../store/useGameStore';
 import {
-  formatClockLong,
-  formatClockShort,
-  formatEta,
+  formatClockCompact,
+  formatClockDateTime,
+  formatNextMonth,
+  formatWorldDuration,
   getWorldClockView,
 } from '../utils/worldClockView';
 import {
@@ -77,13 +78,13 @@ export function TopHud() {
   const [leaveConfirmDest, setLeaveConfirmDest] =
     useState<LeaveDestination | null>(null);
 
-  // Refresh world clock display every 1s while standard non-battle header is mounted
+  // Refresh world clock display every 500ms while standard non-battle header is mounted
   useEffect(() => {
     if (screen === 'BATTLE') return;
     setClockNowMs(Date.now());
     const timer = window.setInterval(() => {
       setClockNowMs(Date.now());
-    }, 1000);
+    }, 500);
     return () => window.clearInterval(timer);
   }, [screen]);
 
@@ -104,6 +105,14 @@ export function TopHud() {
 
   const worldTime = sanitizeWorldTimeConfig(adminConfig.worldTime);
   const clockView = getWorldClockView(pilot, worldTime, clockNowMs, lang);
+  const compactClock = formatClockCompact(clockView, lang);
+  const phoneClockText = clockView.paused
+    ? `${compactClock} · ${t('worldClock.pausedShort')}`
+    : clockView.worldDaysToNextMonth !== null
+      ? `${compactClock} · ${t('worldClock.remainingShort', {
+          dur: formatWorldDuration(clockView.worldDaysToNextMonth, lang, true),
+        })}`
+      : compactClock;
   const eventTimezone = adminConfig.eventTimezone ?? DEFAULT_EVENT_TIMEZONE;
   const activeEvents = useMemo(
     () => getActiveEvents({ pilot, adminConfig, nowMs: eventNowMs }, eventNowMs),
@@ -282,7 +291,7 @@ export function TopHud() {
           } pt-safe shrink-0 border-b border-slate-800/90 bg-[#0A0F18]/95 px-2.5 sm:px-6 flex items-center justify-between gap-2 sm:gap-4`}
         >
           {/* Left: Brand Wordmark + Mobile Pilot+Gear */}
-          <div className="flex items-center gap-2 min-w-0">
+          <div className="flex items-center gap-2 min-w-0 overflow-hidden">
             <button
               type="button"
               data-testid="tophud-brand-logo"
@@ -365,19 +374,18 @@ export function TopHud() {
                   preset: clockView.presetName,
                   seconds: worldTime.monthSeconds,
                 })}
-                className="h-7 sm:h-8 md:h-9 px-1.5 sm:px-2.5 rounded-lg md:rounded border border-sky-500/40 bg-sky-500/12 text-sky-200 text-[11px] sm:text-[12px] font-mono-nums font-semibold inline-flex items-center whitespace-nowrap shrink-0"
+                className="h-7 sm:h-9 px-1.5 sm:px-2.5 rounded-lg md:rounded border border-sky-500/40 bg-sky-500/12 text-sky-200 text-[10px] sm:text-[11px] font-mono-nums inline-flex items-center whitespace-nowrap shrink-0 min-w-0"
               >
-                <span className="sm:hidden">
-                  {clockView.paused
-                    ? t('worldClock.pausedShort')
-                    : formatClockShort(clockView.month, clockView.day, lang)}
+                <span className="sm:hidden font-semibold truncate max-w-[165px]">
+                  {phoneClockText}
                 </span>
-                <span className="hidden sm:inline">
-                  {clockView.paused
-                    ? `${formatClockLong(clockView.month, clockView.day, lang)} · ${t('worldClock.pausedShort')}`
-                    : clockView.secondsToNextMonth !== null
-                      ? `${formatClockLong(clockView.month, clockView.day, lang)} · ${formatEta(clockView.secondsToNextMonth, lang)}`
-                      : formatClockLong(clockView.month, clockView.day, lang)}
+                <span className="hidden sm:flex flex-col justify-center leading-tight">
+                  <span className="text-[11px] font-semibold text-sky-200 whitespace-nowrap">
+                    {formatClockDateTime(clockView, lang)}
+                  </span>
+                  <span className="text-[10px] text-slate-400 font-normal whitespace-nowrap">
+                    {formatNextMonth(clockView, lang)}
+                  </span>
                 </span>
               </span>
             )}

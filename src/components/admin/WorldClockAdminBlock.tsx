@@ -23,6 +23,15 @@ function getPresetDisplayName(
   return lang === 'en' ? preset.nameEn : preset.nameVi;
 }
 
+function formatExampleNumber(val: number, lang: 'vi' | 'en'): string {
+  const rounded =
+    Math.abs(val) > 0 && Math.abs(val) < 0.1
+      ? Number(val.toFixed(2))
+      : Number(val.toFixed(1));
+  const str = String(rounded);
+  return lang === 'vi' ? str.replace('.', ',') : str;
+}
+
 export function WorldClockAdminBlock({ onFlash }: WorldClockAdminBlockProps) {
   const { lang, t } = useI18n();
   const adminConfig = useGameStore((s) => s.adminConfig);
@@ -59,7 +68,14 @@ export function WorldClockAdminBlock({ onFlash }: WorldClockAdminBlockProps) {
     customLabel
   );
   const draftMinutes = Number((effectiveDraftSeconds / 60).toFixed(2));
-  const derivedSecPerDay = Number(getDerivedSecondsPerDay(cfg).toFixed(2));
+  const rawSecPerDay = getDerivedSecondsPerDay(cfg);
+  const derivedSecPerDay = formatExampleNumber(rawSecPerDay, lang);
+  const derivedSecPerHour = formatExampleNumber(rawSecPerDay / 24, lang);
+  const catchUpMonths = formatExampleNumber(
+    cfg.maxCatchUpDays / Math.max(0.1, cfg.daysPerMonth),
+    lang
+  );
+  const startYear = cfg.startYear ?? 2150;
 
   const updateWorldTimeField = <K extends keyof WorldTimeConfig>(
     key: K,
@@ -229,7 +245,9 @@ export function WorldClockAdminBlock({ onFlash }: WorldClockAdminBlockProps) {
           <span className="text-[10px] text-sky-300 block leading-snug">
             {t('admin.worldClock.daysPerMonthEx', {
               days: cfg.daysPerMonth,
+              seconds: cfg.monthSeconds,
               secPerDay: derivedSecPerDay,
+              secPerHour: derivedSecPerHour,
             })}
           </span>
         </label>
@@ -251,6 +269,7 @@ export function WorldClockAdminBlock({ onFlash }: WorldClockAdminBlockProps) {
           <span className="text-[10px] text-sky-300 block leading-snug">
             {t('admin.worldClock.maxCatchUpDaysEx', {
               days: cfg.maxCatchUpDays,
+              months: catchUpMonths,
             })}
           </span>
         </label>
@@ -296,6 +315,35 @@ export function WorldClockAdminBlock({ onFlash }: WorldClockAdminBlockProps) {
           <span className="text-[10px] text-sky-300 block leading-snug">
             {t('admin.worldClock.tickSecondsEx', {
               seconds: cfg.tickSeconds,
+            })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.worldClock.startYearLabel')}
+          </span>
+          <input
+            type="number"
+            min={1}
+            step={1}
+            data-testid="admin-world-clock-start-year"
+            value={startYear}
+            onChange={(e) =>
+              updateWorldTimeField('startYear', e.target.value, {
+                min: 1,
+                integer: true,
+              })
+            }
+            className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100"
+          />
+          <span
+            data-testid="admin-world-clock-start-year-ex"
+            className="text-[10px] text-sky-300 block leading-snug"
+          >
+            {t('admin.worldClock.startYearEx', {
+              year1: startYear,
+              year13: startYear + 1,
             })}
           </span>
         </label>

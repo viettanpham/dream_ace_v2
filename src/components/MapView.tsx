@@ -62,9 +62,10 @@ import {
 import { getActivePirateIncidentForNode } from '../engine/pirates';
 import { sanitizeWorldTimeConfig } from '../engine/migration';
 import {
-  formatClockLong,
-  formatClockShort,
+  formatClockCompact,
+  formatClockDateTime,
   formatEta,
+  formatNextMonth,
   getWorldClockView,
 } from '../utils/worldClockView';
 import {
@@ -457,7 +458,7 @@ export function MapView() {
   useEffect(() => {
     const timer = window.setInterval(() => {
       setClockNowMs(Date.now());
-    }, 1000);
+    }, 500);
     return () => window.clearInterval(timer);
   }, []);
 
@@ -1842,12 +1843,12 @@ export function MapView() {
               })}
               className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-sky-500/40 bg-sky-500/12 text-[11px] leading-4 font-mono-nums font-semibold text-sky-200 shrink-0 whitespace-nowrap"
             >
-              <Calendar className="w-3 h-3 text-sky-400" />
+              <Calendar className="w-3 h-3 text-sky-400 shrink-0" />
               {clockView.paused
-                ? `${formatClockShort(clockView.month, clockView.day, lang)} · ${t('worldClock.pausedShort')}`
+                ? `${formatClockCompact(clockView, lang)} · ${t('worldClock.pausedShort')}`
                 : clockView.secondsToNextMonth !== null
-                  ? `${formatClockShort(clockView.month, clockView.day, lang)} · ${formatEta(clockView.secondsToNextMonth, lang, true)}`
-                  : formatClockShort(clockView.month, clockView.day, lang)}
+                  ? `${formatClockCompact(clockView, lang)} · ${formatEta(clockView.secondsToNextMonth, lang, true)}`
+                  : formatClockCompact(clockView, lang)}
             </span>
             <span className="inline-flex items-center px-1.5 py-0.5 rounded border border-emerald-500/40 bg-emerald-500/10 text-[11px] leading-4 font-mono-nums font-semibold text-emerald-300 truncate min-w-0">
               {t('map.monthlyTotalShort', {
@@ -1890,16 +1891,10 @@ export function MapView() {
             >
               <span className="inline-flex items-center gap-1 text-xs font-semibold text-sky-200 whitespace-nowrap">
                 <Calendar className="w-3.5 h-3.5 text-sky-400 shrink-0" />
-                {formatClockLong(clockView.month, clockView.day, lang)}
+                {formatClockDateTime(clockView, lang)}
               </span>
               <span className="text-[10px] text-slate-400 whitespace-nowrap">
-                {clockView.paused
-                  ? t('worldClock.pausedLong')
-                  : clockView.secondsToNextMonth !== null
-                    ? t('worldClock.nextMonthEta', {
-                        eta: formatEta(clockView.secondsToNextMonth, lang),
-                      })
-                    : ''}
+                {formatNextMonth(clockView, lang)}
               </span>
             </div>
 

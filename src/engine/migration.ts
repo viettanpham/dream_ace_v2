@@ -410,11 +410,13 @@ export const MAX_WORLD_CLOCK_SECONDS_PER_DAY = 86400;
 
 export const DEFAULT_WORLD_TIME_CONFIG: WorldTimeConfig = {
   monthSeconds: 300,
-  daysPerMonth: 2,
-  maxCatchUpDays: 30,
+  daysPerMonth: 30,
+  maxCatchUpDays: 90,
   maxMonthsPerTick: 3,
   pauseInBattle: false,
   tickSeconds: 5,
+  startYear: 2150,
+  calendarV2: true,
 };
 
 export function cloneWorldTimeConfig(
@@ -428,18 +430,24 @@ export function sanitizeWorldTimeConfig(raw: unknown): WorldTimeConfig {
     return cloneWorldTimeConfig(DEFAULT_WORLD_TIME_CONFIG);
   }
   const obj = raw as Record<string, unknown>;
+  const hasCalendarV2 = obj.calendarV2 === true;
   const monthSeconds =
     typeof obj.monthSeconds === 'number' && Number.isFinite(obj.monthSeconds)
       ? Math.min(999_999_999, Math.max(1, obj.monthSeconds))
       : DEFAULT_WORLD_TIME_CONFIG.monthSeconds;
-  const daysPerMonth =
+  const rawDaysPerMonth =
     typeof obj.daysPerMonth === 'number' && Number.isFinite(obj.daysPerMonth)
       ? Math.min(999_999_999, Math.max(0.1, obj.daysPerMonth))
       : DEFAULT_WORLD_TIME_CONFIG.daysPerMonth;
-  const maxCatchUpDays =
+  const rawMaxCatchUpDays =
     typeof obj.maxCatchUpDays === 'number' && Number.isFinite(obj.maxCatchUpDays)
       ? Math.min(999_999_999, Math.max(0, obj.maxCatchUpDays))
       : DEFAULT_WORLD_TIME_CONFIG.maxCatchUpDays;
+  const daysPerMonth = hasCalendarV2
+    ? rawDaysPerMonth
+    : DEFAULT_WORLD_TIME_CONFIG.daysPerMonth;
+  const maxCatchUpDays =
+    !hasCalendarV2 && rawMaxCatchUpDays === 30 ? 90 : rawMaxCatchUpDays;
   const maxMonthsPerTick =
     typeof obj.maxMonthsPerTick === 'number' &&
     Number.isFinite(obj.maxMonthsPerTick)
@@ -453,6 +461,10 @@ export function sanitizeWorldTimeConfig(raw: unknown): WorldTimeConfig {
     typeof obj.tickSeconds === 'number' && Number.isFinite(obj.tickSeconds)
       ? Math.min(999_999_999, Math.max(1, obj.tickSeconds))
       : DEFAULT_WORLD_TIME_CONFIG.tickSeconds;
+  const startYear =
+    typeof obj.startYear === 'number' && Number.isFinite(obj.startYear)
+      ? Math.min(999_999_999, Math.max(1, Math.floor(obj.startYear)))
+      : (DEFAULT_WORLD_TIME_CONFIG.startYear ?? 2150);
 
   return {
     monthSeconds,
@@ -461,6 +473,8 @@ export function sanitizeWorldTimeConfig(raw: unknown): WorldTimeConfig {
     maxMonthsPerTick,
     pauseInBattle,
     tickSeconds,
+    startYear,
+    calendarV2: true,
   };
 }
 

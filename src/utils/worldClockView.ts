@@ -12,9 +12,48 @@ import type { Language, PilotAccount, WorldTimeConfig } from '../types/game';
 export interface WorldClockView {
   month: number;
   day: number;
+  dayOfMonth: number;
+  hour: number;
+  minute: number;
+  weekdayIndex: number;
+  year: number;
+  monthOfYear: number;
+  worldDaysToNextMonth: number | null;
   secondsToNextMonth: number | null;
   paused: boolean;
   presetName: string;
+}
+
+const VI_WEEKDAYS = [
+  'Thứ Hai',
+  'Thứ Ba',
+  'Thứ Tư',
+  'Thứ Năm',
+  'Thứ Sáu',
+  'Thứ Bảy',
+  'Chủ Nhật',
+] as const;
+
+const EN_WEEKDAYS = [
+  'Mon',
+  'Tue',
+  'Wed',
+  'Thu',
+  'Fri',
+  'Sat',
+  'Sun',
+] as const;
+
+function pad2(n: number): string {
+  return String(Math.max(0, Math.floor(n))).padStart(2, '0');
+}
+
+function getViDayPeriod(hour: number): string {
+  if (hour >= 5 && hour <= 11) return 'sáng';
+  if (hour === 12) return 'trưa';
+  if (hour >= 13 && hour <= 17) return 'chiều';
+  if (hour >= 18 && hour <= 21) return 'tối';
+  return 'đêm';
 }
 
 export function getWorldClockView(
@@ -42,16 +81,48 @@ export function getWorldClockView(
   const month = pilot.campaignMonth ?? 1;
   const day = Math.floor(projectedClock.worldDay);
 
+  const maxDayInMonth = Math.max(1, Math.ceil(cfg.daysPerMonth));
+  const nextBoundary = projectedClock.nextMonthAtDay;
+  let rawDayOfMonth: number;
+  if (nextBoundary !== null && nextBoundary !== undefined) {
+    rawDayOfMonth =
+      Math.floor(
+        projectedClock.worldDay - (nextBoundary - cfg.daysPerMonth) + 1e-9
+      ) + 1;
+  } else {
+    const modDay =
+      ((projectedClock.worldDay % cfg.daysPerMonth) + cfg.daysPerMonth) %
+      cfg.daysPerMonth;
+    rawDayOfMonth = Math.floor(modDay + 1e-9) + 1;
+  }
+  const dayOfMonth = Math.max(1, Math.min(maxDayInMonth, rawDayOfMonth));
+
+  const dayFraction = ((projectedClock.worldDay % 1) + 1) % 1;
+  const totalMinutes =
+    Math.floor(dayFraction * 24 * 60 + 1e-9) % (24 * 60);
+  const hour = Math.floor(totalMinutes / 60);
+  const minute = totalMinutes % 60;
+
+  const weekdayIndex =
+    ((Math.floor(projectedClock.worldDay + 1e-9) % 7) + 7) % 7;
+
+  const startYear = cfg.startYear ?? 2150;
+  const safeMonth = Math.max(1, Math.floor(month));
+  const year = startYear + Math.floor((safeMonth - 1) / 12);
+  const monthOfYear = ((safeMonth - 1) % 12) + 1;
+
+  let worldDaysToNextMonth: number | null = null;
   let secondsToNextMonth: number | null = null;
   if (
     !safeClock.paused &&
     safeClock.nextMonthAtDay !== null &&
     safeClock.nextMonthAtDay !== undefined
   ) {
-    secondsToNextMonth = Math.max(
+    worldDaysToNextMonth = Math.max(
       0,
-      (safeClock.nextMonthAtDay - projectedClock.worldDay) * secondsPerDay
+      safeClock.nextMonthAtDay - projectedClock.worldDay
     );
+    secondsToNextMonth = Math.max(0, worldDaysToNextMonth * secondsPerDay);
   }
 
   const preset = getWorldSpeedPreset(cfg.monthSeconds);
@@ -66,10 +137,100 @@ export function getWorldClockView(
   return {
     month,
     day,
+    dayOfMonth,
+    hour,
+    minute,
+    weekdayIndex,
+    year,
+    monthOfYear,
+    worldDaysToNextMonth,
     secondsToNextMonth,
     paused: safeClock.paused,
     presetName,
   };
+}
+
+export function formatClockDateTime(
+  view: Pick<
+    WorldClockView,
+    'hour' | 'minute' | 'weekdayIndex' | 'dayOfMonth' | 'monthOfYear' | 'year'
+  >,
+  lang: Language = 'vi'
+): string {
+  const hhmm = `${pad2(view.hour)}:${pad2(view.minute)}`;
+  const idx = ((Math.floor(view.weekdayIndex) % 7) + 7) % 7;
+  if (lang === 'en') {
+    const period = view.hour < 12 ? 'AM' : 'PM';
+    const weekday = EN_WEEKDAYS[idx] ?? EN_WEEKDAYS[0];
+    return `${hhmm} ${period} · ${weekday} · Day ${view.dayOfMonth} · Month ${view.monthOfYear} · Year ${view.year}`;
+  }
+  const period = getViDayPeriod(view.hour);
+  const weekday = VI_WEEKDAYS[idx] ?? VI_WEEKDAYS[0];
+  return `${hhmm} ${period} · ${weekday} · Ngày ${view.dayOfMonth} · Tháng ${view.monthOfYear} · Năm ${view.year}`;
+}
+
+export function formatClockCompact(
+  view: Pick<WorldClockView, 'dayOfMonth' | 'monthOfYear' | 'hour' | 'minute'>,
+  lang: Language = 'vi'
+): string {
+  const hhmm = `${pad2(view.hour)}:${pad2(view.minute)}`;
+  if (lang === 'en') {
+    return `D${view.dayOfMonth} M${view.monthOfYear} · ${hhmm}`;
+  }
+  return `N${view.dayOfMonth} T${view.monthOfYear} · ${hhmm}`;
+}
+
+export function formatWorldDuration(
+  worldDays: number,
+  lang: Language = 'vi',
+  short = false
+): string {
+  const safeDays =
+    typeof worldDays === 'number' && Number.isFinite(worldDays)
+      ? Math.max(0, worldDays)
+      : 0;
+  const totalHours = Math.max(0, Math.floor(safeDays * 24 + 1e-9));
+  const days = Math.floor(totalHours / 24);
+  const hours = totalHours % 24;
+
+  if (lang === 'en') {
+    if (days >= 1) {
+      return hours > 0 ? `${days}d ${hours}h` : `${days}d`;
+    }
+    return `${hours}h`;
+  }
+
+  if (short) {
+    if (days >= 1) {
+      return hours > 0 ? `${days}n ${hours}g` : `${days}n`;
+    }
+    return `${hours}g`;
+  }
+
+  if (days >= 1) {
+    return hours > 0 ? `${days} ngày ${hours} giờ` : `${days} ngày`;
+  }
+  return `${hours} giờ`;
+}
+
+export function formatNextMonth(
+  view: Pick<
+    WorldClockView,
+    'paused' | 'worldDaysToNextMonth' | 'secondsToNextMonth'
+  >,
+  lang: Language = 'vi'
+): string {
+  if (view.paused) {
+    return lang === 'en' ? '⏸ Clock paused' : '⏸ Đồng hồ đang dừng';
+  }
+  if (view.worldDaysToNextMonth === null || view.secondsToNextMonth === null) {
+    return '';
+  }
+  const dur = formatWorldDuration(view.worldDaysToNextMonth, lang);
+  const eta = formatEta(view.secondsToNextMonth, lang);
+  return lang === 'en'
+    ? `Next month in ${dur} (${eta})`
+    : `Tháng sau còn ${dur} (${eta})`;
 }
 
 export function formatClockLong(

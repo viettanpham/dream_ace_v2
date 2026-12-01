@@ -81,6 +81,7 @@ describe('H1a-2 — World clock UI & month report', () => {
       maxMonthsPerTick: 3,
       pauseInBattle: false,
       tickSeconds: 5,
+      calendarV2: true,
     };
 
     const view = getWorldClockView(pilot, worldTime, T0, 'vi');
@@ -108,6 +109,7 @@ describe('H1a-2 — World clock UI & month report', () => {
   });
 
   it('2) chip shows long on desktop and short text on phone and is absent in the battle header', () => {
+    vi.spyOn(Date, 'now').mockReturnValue(T0);
     useGameStore.setState((s) => ({
       screen: 'HANGAR',
       pilot: {
@@ -115,7 +117,7 @@ describe('H1a-2 — World clock UI & month report', () => {
         campaignMonth: 5,
         worldClock: {
           worldDay: 12,
-          lastTickAt: Date.now(),
+          lastTickAt: T0,
           speedMode: 'custom',
           secondsPerDay: 150,
           paused: false,
@@ -133,9 +135,11 @@ describe('H1a-2 — World clock UI & month report', () => {
       '[data-testid="tophud-world-clock"]'
     ) as HTMLElement;
     expect(chip).not.toBeNull();
-    expect(chip.querySelector('.sm\\:hidden')?.textContent).toBe('T5 · N12');
-    expect(chip.querySelector('.hidden.sm\\:inline')?.textContent).toContain(
-      'Tháng 5 · Ngày 12 · ~4 phút'
+    expect(chip.querySelector('.sm\\:hidden')?.textContent).toContain(
+      'N29 T5 · 00:00 · còn 1n 14g'
+    );
+    expect(chip.querySelector('.hidden.sm\\:flex')?.textContent).toContain(
+      'Tháng sau còn 1 ngày 14 giờ'
     );
 
     // Absent in standard BATTLE screen AND phone battle header
@@ -161,18 +165,18 @@ describe('H1a-2 — World clock UI & month report', () => {
       },
     }));
 
-    // 75s elapsed at 150s/day -> settles +0.5 worldDay before pausing
+    // 75s elapsed at default 10s/day (300s / 30 days) -> settles +7.5 worldDay before pausing
     useGameStore.getState().setWorldPaused(true, T0 + 75_000);
     const pausedClock = useGameStore.getState().pilot.worldClock;
     expect(pausedClock.paused).toBe(true);
-    expect(pausedClock.worldDay).toBeCloseTo(10.5, 6);
+    expect(pausedClock.worldDay).toBeCloseTo(17.5, 6);
     expect(pausedClock.lastTickAt).toBe(T0 + 75_000);
 
     // Another 300s while paused -> unpausing advances lastTickAt without leaking paused days
     useGameStore.getState().setWorldPaused(false, T0 + 375_000);
     const resumedClock = useGameStore.getState().pilot.worldClock;
     expect(resumedClock.paused).toBe(false);
-    expect(resumedClock.worldDay).toBeCloseTo(10.5, 6);
+    expect(resumedClock.worldDay).toBeCloseTo(17.5, 6);
     expect(resumedClock.lastTickAt).toBe(T0 + 375_000);
   });
 

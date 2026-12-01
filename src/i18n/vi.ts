@@ -3807,6 +3807,7 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'worldClock.pausedShort': '⏸ Đã dừng',
   'worldClock.pausedLong': '⏸ Đồng hồ đang dừng',
   'worldClock.nextMonthEta': 'Tháng sau: còn {eta}',
+  'worldClock.remainingShort': 'còn {dur}',
   'worldClock.tooltip': 'Tốc độ thế giới: {preset} (1 tháng = {seconds} giây)',
   'worldClock.customPreset': 'Tùy chỉnh',
   'admin.worldClock.sectionTitle': 'Đồng hồ thế giới',
@@ -3834,16 +3835,18 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.worldClock.pausedExOff': 'Đồng hồ đang chạy theo thời gian thực',
   'admin.worldClock.daysPerMonthLabel': 'Số ngày thế giới / 1 tháng',
   'admin.worldClock.daysPerMonthEx':
-    '1 tháng = {days} ngày thế giới (1 ngày = {secPerDay} giây)',
+    '1 tháng = {days} ngày = {seconds} giây thật → 1 ngày = {secPerDay} giây, 1 giờ = {secPerHour} giây',
   'admin.worldClock.maxCatchUpDaysLabel': 'Số ngày bù tối đa (maxCatchUpDays)',
   'admin.worldClock.maxCatchUpDaysEx':
-    'Khi mở lại game sau thời gian dài, bù tối đa {days} ngày',
+    '{days} ngày = {months} tháng bù khi offline',
   'admin.worldClock.maxMonthsPerTickLabel':
     'Số tháng tối đa / lần tick (maxMonthsPerTick)',
   'admin.worldClock.maxMonthsPerTickEx':
     'Mỗi lần đồng bộ chỉ kích hoạt tối đa {months} lần qua tháng',
   'admin.worldClock.tickSecondsLabel': 'Chu kỳ kiểm tra đồng hồ (giây)',
   'admin.worldClock.tickSecondsEx': 'Bộ đếm nền đồng bộ mỗi {seconds} giây',
+  'admin.worldClock.startYearLabel': 'Năm bắt đầu',
+  'admin.worldClock.startYearEx': 'Tháng 1 = Năm {year1}; tháng 13 = Năm {year13}',
   'admin.worldClock.pauseInBattleLabel': 'Dừng đồng hồ khi đang đánh',
   'admin.worldClock.pauseInBattleExOn':
     'Trong trận: đồng hồ tạm dừng, ra trận chạy tiếp',

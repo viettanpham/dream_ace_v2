@@ -1161,6 +1161,8 @@ export interface WorldTimeConfig {
   maxMonthsPerTick: number;
   pauseInBattle: boolean;
   tickSeconds: number;
+  startYear?: number;
+  calendarV2?: boolean;
 }
 
 export interface PilotAccount {

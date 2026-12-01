@@ -27,6 +27,7 @@ describe('H1a-1 — Live world clock & month ticks', () => {
       maxMonthsPerTick: 3,
       pauseInBattle: false,
       tickSeconds: 5,
+      calendarV2: true,
     };
     const startClock: WorldClockState = {
       worldDay: 0,
@@ -71,6 +72,7 @@ describe('H1a-1 — Live world clock & month ticks', () => {
       maxMonthsPerTick: 3,
       pauseInBattle: false,
       tickSeconds: 5,
+      calendarV2: true,
     };
     const initial: WorldClockState = {
       worldDay: 0,
@@ -179,6 +181,6 @@ describe('H1a-1 — Live world clock & month ticks', () => {
     expect(updated.adminConfig.worldTime?.monthSeconds).toBe(60);
     expect(updated.pilot.worldClock.worldDay).toBeCloseTo(1.5, 6);
     expect(updated.pilot.worldClock.nextMonthAtDay).toBe(2);
-    expect(updated.pilot.worldClock.secondsPerDay).toBe(30);
+    expect(updated.pilot.worldClock.secondsPerDay).toBe(2);
   });
 });
