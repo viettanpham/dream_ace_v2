@@ -11,8 +11,6 @@ import type {
   CombatUnit,
 } from '../../types/game';
 import {
-  DOCKED_LOG_MAX_ENTRIES,
-  POPUP_LOG_PAGE_SIZE,
   SHOW_STATUS_LABELS_STORAGE_KEY,
   buildLiveBattleProgress,
   filterCombatLogEntries,
@@ -564,7 +562,7 @@ describe('G3c-1: Structured Combat Log rows, action icons, channels & modes', ()
       })
     );
 
-    // Docked mode caps at 200
+    // Docked mode lists all 65 round groups while omitting collapsed rounds' DOM entries (default 3 newest rounds * 4 = 12)
     act(() => {
       root!.render(
         createElement(CombatLogList, {
@@ -575,16 +573,19 @@ describe('G3c-1: Structured Combat Log rows, action icons, channels & modes', ()
       );
     });
     expect(
+      container!.querySelectorAll('[data-testid^="combat-log-round-group-"]')
+    ).toHaveLength(65);
+    expect(
       container!.querySelectorAll('[data-testid="combat-log-entry"]')
-    ).toHaveLength(DOCKED_LOG_MAX_ENTRIES);
+    ).toHaveLength(12);
     expect(
       container!.querySelector('[data-testid="combat-log-docked-cap"]')
-    ).not.toBeNull();
+    ).toBeNull();
     expect(
       container!.querySelector('[data-testid="combat-log-load-older"]')
     ).toBeNull();
 
-    // Popup mode shows latest page (200) + "Load older" button to reveal all 260
+    // Popup mode also starts with 12 entries across 3 expanded rounds and expanding all reveals all 260
     act(() => {
       root!.render(
         createElement(CombatLogList, {
@@ -596,14 +597,10 @@ describe('G3c-1: Structured Combat Log rows, action icons, channels & modes', ()
     });
     expect(
       container!.querySelectorAll('[data-testid="combat-log-entry"]')
-    ).toHaveLength(POPUP_LOG_PAGE_SIZE);
-    const loadOlderBtn = container!.querySelector(
-      '[data-testid="combat-log-load-older"]'
-    ) as HTMLButtonElement;
-    expect(loadOlderBtn).not.toBeNull();
+    ).toHaveLength(12);
 
     act(() => {
-      loadOlderBtn.click();
+      useGameStore.getState().adminUpdateConfig({ logExpandedRecentRounds: 999 });
     });
     expect(
       container!.querySelectorAll('[data-testid="combat-log-entry"]')
