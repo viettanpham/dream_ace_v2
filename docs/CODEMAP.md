@@ -196,4 +196,12 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/components/WorldClockTicker.tsx — H1a-1 invisible ticker calling `tickWorldClock()` on mount, `worldTime.tickSeconds` interval, and `visibilitychange` -> `visible`
 - src/App.tsx — H1a-1 mounts `<WorldClockTicker />` next to `<EventToastWatcher />`
 - src/engine/__tests__/worldClockH1a1.test.ts — H1a-1 5 unit/store tests (tickWorld, boundary cap, pauseInBattle, finalize campaignMonth, speed presets + old save defaults)
+- src/utils/worldClockView.ts — H1a-2 `getWorldClockView()`, `formatClockLong()`, `formatClockShort()`, `formatEta()`
+- src/store/useGameStore.ts — H1a-2 `setWorldPaused()` (settle-before-pause) and `clearLastMonthTicks()`
+- src/components/TopHud.tsx — H1a-2 non-battle standard header `tophud-world-clock` chip w/ 1s interval, desktop long+ETA & phone short/paused
+- src/components/MapView.tsx — H1a-2 `map-month-badge-phone` / `map-month-badge-desktop` (w/ next-month ETA/paused) & background `lastMonthTicks` month report auto-open + `map-month-report-count` (`"Đã qua {count} tháng"`)
+- src/components/admin/WorldClockAdminBlock.tsx — H1a-2 `"Đồng hồ thế giới"` Admin block (preset chips fill-only + confirm dialog + `setWorldPaused` + `worldTime` fields w/ live examples)
+- src/components/AdminPanel.tsx — H1a-2 mounts collapsed `<AdminSection id="campaign-world-clock">` w/ `WorldClockAdminBlock` next to `WorldGenAdminBlock`
+- src/i18n/{vi,en}.ts — H1a-2 `worldClock.*`, `map.monthReport.monthsElapsed`, `admin.worldClock.*` keys
+- src/components/__tests__/worldClockH1a2.test.tsx — H1a-2 5 tests (view helper/formatters, TopHud chip desktop/phone/battle, setWorldPaused, MapView background report, Admin preset/confirm flow)
 

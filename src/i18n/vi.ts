@@ -3327,6 +3327,7 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'shop.blackMarketBoughtMsg':
     'Đã mua {name} từ Chợ đen với {price} CR — mở Kho đồ để dùng.',
   'map.monthReport.title': 'Báo cáo tháng {month}',
+  'map.monthReport.monthsElapsed': 'Đã qua {count} tháng',
   'map.monthReport.sectorIncome': 'Thu nhập căn cứ',
   'map.monthReport.capitalSalary': 'Lương Thủ đô',
   'map.monthReport.salaryFormula':
@@ -3764,4 +3765,51 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.reinforcements.baseType.outpost': 'Tiền đồn',
   'admin.reinforcements.baseType.colony': 'Thuộc địa',
   'admin.reinforcements.baseType.relay': 'Trạm tiếp sóng',
+
+  // H1a-2: Đồng hồ thế giới
+  'worldClock.pausedShort': '⏸ Đã dừng',
+  'worldClock.pausedLong': '⏸ Đồng hồ đang dừng',
+  'worldClock.nextMonthEta': 'Tháng sau: còn {eta}',
+  'worldClock.tooltip': 'Tốc độ thế giới: {preset} (1 tháng = {seconds} giây)',
+  'worldClock.customPreset': 'Tùy chỉnh',
+  'admin.worldClock.sectionTitle': 'Đồng hồ thế giới',
+  'admin.worldClock.sectionDesc':
+    'Tốc độ trôi thời gian thế giới, tạm dừng, giới hạn bù ngoại tuyến và nhịp tick',
+  'admin.worldClock.currentSummary':
+    'Tốc độ thế giới hiện tại là {preset} với 1 tháng = {seconds} giây',
+  'admin.worldClock.monthSecondsLabel': 'Số giây cho 1 tháng',
+  'admin.worldClock.currentPresetHint': '(hiện tại: {preset})',
+  'admin.worldClock.monthSecondsEx':
+    '1 tháng = {seconds} giây = {minutes} phút thật = {days} ngày thế giới',
+  'admin.worldClock.presetsTitle': 'Mức tốc độ gợi ý (bấm để điền vào ô)',
+  'admin.worldClock.secondsUnit': '{seconds} giây',
+  'admin.worldClock.applyBtn': 'Xác nhận thay đổi',
+  'admin.worldClock.confirmTitle': 'Xác nhận đổi tốc độ thế giới',
+  'admin.worldClock.confirmQuestion':
+    'Bạn có muốn đổi sang {preset} (1 tháng = {seconds} giây)?',
+  'admin.worldClock.confirmOk': 'Xác nhận',
+  'admin.worldClock.confirmCancel': 'Hủy',
+  'admin.worldClock.appliedFlash':
+    'Đã đổi tốc độ thế giới: {preset} (1 tháng = {seconds} giây)',
+  'admin.worldClock.pausedLabel': 'Tạm dừng',
+  'admin.worldClock.pausedExOn':
+    'Đồng hồ đang tạm dừng — không qua ngày/tháng mới',
+  'admin.worldClock.pausedExOff': 'Đồng hồ đang chạy theo thời gian thực',
+  'admin.worldClock.daysPerMonthLabel': 'Số ngày thế giới / 1 tháng',
+  'admin.worldClock.daysPerMonthEx':
+    '1 tháng = {days} ngày thế giới (1 ngày = {secPerDay} giây)',
+  'admin.worldClock.maxCatchUpDaysLabel': 'Số ngày bù tối đa (maxCatchUpDays)',
+  'admin.worldClock.maxCatchUpDaysEx':
+    'Khi mở lại game sau thời gian dài, bù tối đa {days} ngày',
+  'admin.worldClock.maxMonthsPerTickLabel':
+    'Số tháng tối đa / lần tick (maxMonthsPerTick)',
+  'admin.worldClock.maxMonthsPerTickEx':
+    'Mỗi lần đồng bộ chỉ kích hoạt tối đa {months} lần qua tháng',
+  'admin.worldClock.tickSecondsLabel': 'Chu kỳ kiểm tra đồng hồ (giây)',
+  'admin.worldClock.tickSecondsEx': 'Bộ đếm nền đồng bộ mỗi {seconds} giây',
+  'admin.worldClock.pauseInBattleLabel': 'Dừng đồng hồ khi đang đánh',
+  'admin.worldClock.pauseInBattleExOn':
+    'Trong trận: đồng hồ tạm dừng, ra trận chạy tiếp',
+  'admin.worldClock.pauseInBattleExOff':
+    'Trong trận: ngày vẫn trôi, qua tháng được xếp hàng tới khi xong trận',
 };

@@ -644,6 +644,8 @@ interface GameStoreState {
   advanceMonth: () => MonthAdvanceSummary;
   tickWorldClock: (nowMs?: number) => WorldTickResult;
   setWorldMonthSeconds: (monthSeconds: number, nowMs?: number) => void;
+  setWorldPaused: (paused: boolean, nowMs?: number) => void;
+  clearLastMonthTicks: () => void;
   clearRaidNotice: () => void;
   hireWingmanAtBase: (sectorId: string, classId?: MechClassId) => BaseActionResult;
   acceptMissionAtBase: (sectorId: string) => BaseActionResult;
@@ -3342,6 +3344,40 @@ export const useGameStore = create<GameStoreState>()(
           },
         });
       },
+
+      setWorldPaused: (paused, nowMs = Date.now()) => {
+        const state = get();
+        const worldTime = sanitizeWorldTimeConfig(state.adminConfig.worldTime);
+        const clock = sanitizeWorldClock(state.pilot.worldClock);
+        const battleActive = isBattleActive(state);
+        const preparedClock = {
+          ...clock,
+          speedMode: 'custom' as const,
+          secondsPerDay: getDerivedSecondsPerDay(worldTime),
+        };
+        const settledClock =
+          battleActive && worldTime.pauseInBattle
+            ? {
+                ...preparedClock,
+                lastTickAt:
+                  preparedClock.lastTickAt === null
+                    ? nowMs
+                    : Math.max(preparedClock.lastTickAt, nowMs),
+              }
+            : settleWorldClock(preparedClock, nowMs, worldTime.maxCatchUpDays);
+
+        set({
+          pilot: {
+            ...state.pilot,
+            worldClock: {
+              ...settledClock,
+              paused: Boolean(paused),
+            },
+          },
+        });
+      },
+
+      clearLastMonthTicks: () => set({ lastMonthTicks: null }),
 
       hireWingmanAtBase: (sectorId, classId = 'interceptor') => {
         const state = get();

@@ -34,6 +34,7 @@ import { EnrageAdminBlock } from './admin/EnrageAdminBlock';
 import { BattleRewardsAdminBlock } from './admin/BattleRewardsAdminBlock';
 import { BattlePenaltyAdminBlock } from './admin/BattlePenaltyAdminBlock';
 import { MapPackAdminBlock } from './admin/MapPackAdminBlock';
+import { WorldClockAdminBlock } from './admin/WorldClockAdminBlock';
 import { WorldGenAdminBlock } from './admin/WorldGenAdminBlock';
 import { BaseSiegeAdminBlock } from './admin/BaseSiegeAdminBlock';
 import { StarterEventAdminBlock } from './admin/StarterEventAdminBlock';
@@ -4293,6 +4294,13 @@ export function AdminPanel() {
                   description={t('admin.campaignSection.worldGen.desc')}
                 >
                   <WorldGenAdminBlock onFlash={flash} />
+                </AdminSection>
+                <AdminSection
+                  id="campaign-world-clock"
+                  title={t('admin.worldClock.sectionTitle')}
+                  description={t('admin.worldClock.sectionDesc')}
+                >
+                  <WorldClockAdminBlock onFlash={flash} />
                 </AdminSection>
                 <AdminSection
                   id="campaign-base-siege"

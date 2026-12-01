@@ -60,6 +60,13 @@ import {
   pickDefaultBattle,
 } from '../engine/frontline';
 import { getActivePirateIncidentForNode } from '../engine/pirates';
+import { sanitizeWorldTimeConfig } from '../engine/migration';
+import {
+  formatClockLong,
+  formatClockShort,
+  formatEta,
+  getWorldClockView,
+} from '../utils/worldClockView';
 import {
   computeBaseRepairAmount,
   computeBaseRepairCost,
@@ -381,7 +388,10 @@ export function MapView() {
   const isBattleBusy = useGameStore(
     (s) => isBattleActive(s) || Boolean(s.autoRepeatSession?.active)
   );
+  const battleActive = useGameStore((s) => isBattleActive(s));
   const advanceMonth = useGameStore((s) => s.advanceMonth);
+  const lastMonthTicks = useGameStore((s) => s.lastMonthTicks);
+  const clearLastMonthTicks = useGameStore((s) => s.clearLastMonthTicks);
   const hireWingmanAtBase = useGameStore((s) => s.hireWingmanAtBase);
   const acceptMissionAtBase = useGameStore((s) => s.acceptMissionAtBase);
   const useEngineerAtBase = useGameStore((s) => s.useEngineerAtBase);
@@ -441,14 +451,42 @@ export function MapView() {
     ok: boolean;
   } | null>(null);
   const [monthReport, setMonthReport] = useState<MonthAdvanceSummary | null>(null);
+  const [monthReportCount, setMonthReportCount] = useState(1);
+  const [clockNowMs, setClockNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setClockNowMs(Date.now());
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    if (!lastMonthTicks?.lastSummary || battleActive) return;
+    if (adminConfig.showMonthReport ?? true) {
+      setMonthReport(lastMonthTicks.lastSummary);
+      setMonthReportCount(Math.max(1, lastMonthTicks.count || 1));
+    }
+    clearLastMonthTicks();
+  }, [
+    lastMonthTicks,
+    battleActive,
+    adminConfig.showMonthReport,
+    clearLastMonthTicks,
+  ]);
 
   const handleAdvanceMonth = () => {
     soundFx.playClick();
     const summary = advanceMonth();
+    clearLastMonthTicks();
     if (adminConfig.showMonthReport ?? true) {
       setMonthReport(summary);
+      setMonthReportCount(1);
     }
   };
+
+  const worldTime = sanitizeWorldTimeConfig(adminConfig.worldTime);
+  const clockView = getWorldClockView(pilot, worldTime, clockNowMs, lang);
 
   const detailPanelRef = useRef<HTMLElement | null>(null);
   const [collapsedGroups, setCollapsedGroups] =
@@ -1796,9 +1834,20 @@ export function MapView() {
             </button>
           </div>
           <div className="flex items-center gap-1.5 min-w-0 overflow-hidden">
-            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-sky-500/40 bg-sky-500/12 text-[11px] leading-4 font-mono-nums font-semibold text-sky-200 shrink-0 whitespace-nowrap">
+            <span
+              data-testid="map-month-badge-phone"
+              title={t('worldClock.tooltip', {
+                preset: clockView.presetName,
+                seconds: worldTime.monthSeconds,
+              })}
+              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-sky-500/40 bg-sky-500/12 text-[11px] leading-4 font-mono-nums font-semibold text-sky-200 shrink-0 whitespace-nowrap"
+            >
               <Calendar className="w-3 h-3 text-sky-400" />
-              {t('map.monthBadge', { month: pilot.campaignMonth ?? 1 })}
+              {clockView.paused
+                ? `${formatClockShort(clockView.month, clockView.day, lang)} · ${t('worldClock.pausedShort')}`
+                : clockView.secondsToNextMonth !== null
+                  ? `${formatClockShort(clockView.month, clockView.day, lang)} · ${formatEta(clockView.secondsToNextMonth, lang, true)}`
+                  : formatClockShort(clockView.month, clockView.day, lang)}
             </span>
             <span className="inline-flex items-center px-1.5 py-0.5 rounded border border-emerald-500/40 bg-emerald-500/10 text-[11px] leading-4 font-mono-nums font-semibold text-emerald-300 truncate min-w-0">
               {t('map.monthlyTotalShort', {
@@ -1818,10 +1867,6 @@ export function MapView() {
               <h1 className="font-display text-2xl font-bold tracking-wide text-slate-100">
                 {t('map.pageTitle')}
               </h1>
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-sky-500/40 bg-sky-500/12 text-xs font-mono-nums font-semibold text-sky-200">
-                <Calendar className="w-3.5 h-3.5 text-sky-400" />
-                {t('map.monthBadge', { month: pilot.campaignMonth ?? 1 })}
-              </span>
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-emerald-500/40 bg-emerald-500/10 text-xs font-mono-nums font-semibold text-emerald-300">
                 {t('map.monthlyTotal', {
                   cr: totalIncome.credits.toLocaleString(),
@@ -1835,6 +1880,29 @@ export function MapView() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <div
+              data-testid="map-month-badge-desktop"
+              title={t('worldClock.tooltip', {
+                preset: clockView.presetName,
+                seconds: worldTime.monthSeconds,
+              })}
+              className="inline-flex flex-col justify-center px-2.5 py-1 rounded-lg border border-sky-500/40 bg-sky-500/12 font-mono-nums leading-tight"
+            >
+              <span className="inline-flex items-center gap-1 text-xs font-semibold text-sky-200 whitespace-nowrap">
+                <Calendar className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+                {formatClockLong(clockView.month, clockView.day, lang)}
+              </span>
+              <span className="text-[10px] text-slate-400 whitespace-nowrap">
+                {clockView.paused
+                  ? t('worldClock.pausedLong')
+                  : clockView.secondsToNextMonth !== null
+                    ? t('worldClock.nextMonthEta', {
+                        eta: formatEta(clockView.secondsToNextMonth, lang),
+                      })
+                    : ''}
+              </span>
+            </div>
+
             <button
               type="button"
               onClick={handleAdvanceMonth}
@@ -3083,9 +3151,21 @@ export function MapView() {
             <div className="flex items-center justify-between gap-2 border-b border-slate-800 pb-2.5">
               <div className="flex items-center gap-2 text-sky-300">
                 <Calendar className="w-4 h-4 shrink-0" />
-                <h2 className="font-display text-lg font-bold text-slate-100">
-                  {t('map.monthReport.title', { month: monthReport.newMonth })}
-                </h2>
+                <div>
+                  <h2 className="font-display text-lg font-bold text-slate-100">
+                    {t('map.monthReport.title', { month: monthReport.newMonth })}
+                  </h2>
+                  {monthReportCount > 1 && (
+                    <div
+                      data-testid="map-month-report-count"
+                      className="text-xs text-sky-300 font-medium mt-0.5"
+                    >
+                      {t('map.monthReport.monthsElapsed', {
+                        count: monthReportCount,
+                      })}
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
 
@@ -3183,7 +3263,10 @@ export function MapView() {
               <button
                 type="button"
                 data-testid="map-month-report-close"
-                onClick={() => setMonthReport(null)}
+                onClick={() => {
+                  setMonthReport(null);
+                  setMonthReportCount(1);
+                }}
                 className="h-9 px-4 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold cursor-pointer"
               >
                 {t('map.monthReport.close')}

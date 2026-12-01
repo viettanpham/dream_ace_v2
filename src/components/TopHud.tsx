@@ -18,9 +18,16 @@ import {
 import { DEFAULT_EVENT_TIMEZONE } from '../data/events';
 import { getActiveEvents } from '../engine/events';
 import { isAnyCheatActive } from '../engine/inventory';
+import { sanitizeWorldTimeConfig } from '../engine/migration';
 import { getExpForNextLevel } from '../engine/stats';
 import { getClassName, useI18n } from '../i18n';
 import { ENABLE_ADMIN_CP, useGameStore } from '../store/useGameStore';
+import {
+  formatClockLong,
+  formatClockShort,
+  formatEta,
+  getWorldClockView,
+} from '../utils/worldClockView';
 import {
   formatShortUnitName,
   useBattleLayoutMode,
@@ -64,10 +71,21 @@ export function TopHud() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [eventPanelOpen, setEventPanelOpen] = useState(false);
   const [eventNowMs, setEventNowMs] = useState(() => Date.now());
+  const [clockNowMs, setClockNowMs] = useState(() => Date.now());
   const eventPopoverRef = useRef<HTMLDivElement | null>(null);
   const prevBattleActiveRef = useRef(isBattleActive);
   const [leaveConfirmDest, setLeaveConfirmDest] =
     useState<LeaveDestination | null>(null);
+
+  // Refresh world clock display every 1s while standard non-battle header is mounted
+  useEffect(() => {
+    if (screen === 'BATTLE') return;
+    setClockNowMs(Date.now());
+    const timer = window.setInterval(() => {
+      setClockNowMs(Date.now());
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [screen]);
 
   // Refresh event countdowns at most once per 30s (cleaned up on unmount) and on battle end
   useEffect(() => {
@@ -84,6 +102,8 @@ export function TopHud() {
     prevBattleActiveRef.current = isBattleActive;
   }, [isBattleActive]);
 
+  const worldTime = sanitizeWorldTimeConfig(adminConfig.worldTime);
+  const clockView = getWorldClockView(pilot, worldTime, clockNowMs, lang);
   const eventTimezone = adminConfig.eventTimezone ?? DEFAULT_EVENT_TIMEZONE;
   const activeEvents = useMemo(
     () => getActiveEvents({ pilot, adminConfig, nowMs: eventNowMs }, eventNowMs),
@@ -336,8 +356,31 @@ export function TopHud() {
             </div>
           </div>
 
-          {/* Right: Active Event Chip, Return (when in Battle), Admin, Audio & Settings Menu */}
+          {/* Right: World Clock Chip, Active Event Chip, Return (when in Battle), Admin, Audio & Settings Menu */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 relative">
+            {screen !== 'BATTLE' && (
+              <span
+                data-testid="tophud-world-clock"
+                title={t('worldClock.tooltip', {
+                  preset: clockView.presetName,
+                  seconds: worldTime.monthSeconds,
+                })}
+                className="h-7 sm:h-8 md:h-9 px-1.5 sm:px-2.5 rounded-lg md:rounded border border-sky-500/40 bg-sky-500/12 text-sky-200 text-[11px] sm:text-[12px] font-mono-nums font-semibold inline-flex items-center whitespace-nowrap shrink-0"
+              >
+                <span className="sm:hidden">
+                  {clockView.paused
+                    ? t('worldClock.pausedShort')
+                    : formatClockShort(clockView.month, clockView.day, lang)}
+                </span>
+                <span className="hidden sm:inline">
+                  {clockView.paused
+                    ? `${formatClockLong(clockView.month, clockView.day, lang)} · ${t('worldClock.pausedShort')}`
+                    : clockView.secondsToNextMonth !== null
+                      ? `${formatClockLong(clockView.month, clockView.day, lang)} · ${formatEta(clockView.secondsToNextMonth, lang)}`
+                      : formatClockLong(clockView.month, clockView.day, lang)}
+                </span>
+              </span>
+            )}
             {activeEvents.length > 0 && (
               <div ref={eventPopoverRef} className="relative">
                 <button

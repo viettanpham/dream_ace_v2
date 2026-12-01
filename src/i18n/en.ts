@@ -3325,6 +3325,7 @@ export const EN_TRANSLATIONS = {
   'shop.blackMarketBoughtMsg':
     'Purchased {name} from the Black Market for {price} CR — open Warehouse to redeem.',
   'map.monthReport.title': 'Month {month} Report',
+  'map.monthReport.monthsElapsed': '{count} months elapsed',
   'map.monthReport.sectorIncome': 'Sector income',
   'map.monthReport.capitalSalary': 'Capital salary',
   'map.monthReport.salaryFormula':
@@ -3762,6 +3763,53 @@ export const EN_TRANSLATIONS = {
   'admin.reinforcements.baseType.outpost': 'Outpost',
   'admin.reinforcements.baseType.colony': 'Colony',
   'admin.reinforcements.baseType.relay': 'Relay',
+
+  // H1a-2: World Clock
+  'worldClock.pausedShort': '⏸ Paused',
+  'worldClock.pausedLong': '⏸ Clock paused',
+  'worldClock.nextMonthEta': 'Next month: in {eta}',
+  'worldClock.tooltip': 'World speed: {preset} (1 month = {seconds}s)',
+  'worldClock.customPreset': 'Custom',
+  'admin.worldClock.sectionTitle': 'World Clock',
+  'admin.worldClock.sectionDesc':
+    'World time speed, pause toggle, offline catch-up limits, and tick interval',
+  'admin.worldClock.currentSummary':
+    'Current world speed is {preset} with 1 month = {seconds}s',
+  'admin.worldClock.monthSecondsLabel': 'Seconds per 1 month',
+  'admin.worldClock.currentPresetHint': '(current: {preset})',
+  'admin.worldClock.monthSecondsEx':
+    '1 month = {seconds}s = {minutes} real min = {days} world days',
+  'admin.worldClock.presetsTitle': 'Speed presets (click to fill input)',
+  'admin.worldClock.secondsUnit': '{seconds}s',
+  'admin.worldClock.applyBtn': 'Confirm change',
+  'admin.worldClock.confirmTitle': 'Confirm world speed change',
+  'admin.worldClock.confirmQuestion':
+    'Change world speed to {preset} (1 month = {seconds}s)?',
+  'admin.worldClock.confirmOk': 'Confirm',
+  'admin.worldClock.confirmCancel': 'Cancel',
+  'admin.worldClock.appliedFlash':
+    'Updated world speed: {preset} (1 month = {seconds}s)',
+  'admin.worldClock.pausedLabel': 'Pause',
+  'admin.worldClock.pausedExOn':
+    'Clock is paused — days and months do not advance',
+  'admin.worldClock.pausedExOff': 'Clock is running in real time',
+  'admin.worldClock.daysPerMonthLabel': 'World days per month',
+  'admin.worldClock.daysPerMonthEx':
+    '1 month = {days} world days (1 day = {secPerDay}s)',
+  'admin.worldClock.maxCatchUpDaysLabel': 'Max catch-up days (maxCatchUpDays)',
+  'admin.worldClock.maxCatchUpDaysEx':
+    'On returning after long absence, catch up at most {days} days',
+  'admin.worldClock.maxMonthsPerTickLabel':
+    'Max months per tick (maxMonthsPerTick)',
+  'admin.worldClock.maxMonthsPerTickEx':
+    'Each sync triggers at most {months} month advances',
+  'admin.worldClock.tickSecondsLabel': 'Clock tick interval (seconds)',
+  'admin.worldClock.tickSecondsEx': 'Background ticker syncs every {seconds}s',
+  'admin.worldClock.pauseInBattleLabel': 'Pause clock during battle',
+  'admin.worldClock.pauseInBattleExOn':
+    'In battle: clock pauses until battle ends',
+  'admin.worldClock.pauseInBattleExOff':
+    'In battle: days still advance; month ticks queue until battle ends',
 } as const;
 
 export type TranslationKey = keyof typeof EN_TRANSLATIONS;
