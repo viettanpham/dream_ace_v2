@@ -10,6 +10,7 @@ import {
   AdminSectionsToolbar,
   getAdminSectionStorageKey,
 } from '../admin/AdminSection';
+import { ADMIN_SECTION_META } from '../admin/adminSectionMeta';
 
 (
   globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT?: boolean }
@@ -239,6 +240,22 @@ describe('TASK ADM-UI1 — Admin CP Battle tab collapsible sections', () => {
     ];
 
     for (const [id, title, defaultExpanded] of expectedSectionTitles) {
+      const targetTab = ADMIN_SECTION_META[id]?.tab ?? 'battle';
+      const targetTabBtn = container!.querySelector<HTMLButtonElement>(
+        `[data-testid="admin-tab-${targetTab}"]`
+      );
+      if (targetTabBtn) {
+        act(() => {
+          targetTabBtn.click();
+        });
+      }
+      if (!container!.querySelector(`[data-testid="admin-section-${id}"]`)) {
+        act(() => {
+          container!
+            .querySelector<HTMLButtonElement>('[data-testid="admin-tab-battle"]')!
+            .click();
+        });
+      }
       const sec = container!.querySelector(`[data-testid="admin-section-${id}"]`);
       const toggle = container!.querySelector(
         `[data-testid="admin-section-toggle-${id}"]`
@@ -249,6 +266,12 @@ describe('TASK ADM-UI1 — Admin CP Battle tab collapsible sections', () => {
         defaultExpanded ? 'true' : 'false'
       );
     }
+
+    act(() => {
+      container!
+        .querySelector<HTMLButtonElement>('[data-testid="admin-tab-battle"]')!
+        .click();
+    });
 
     // Toolbar controls expand-all / collapse-all inside AdminPanel battle tab
     const expandAll = container!.querySelector<HTMLButtonElement>(

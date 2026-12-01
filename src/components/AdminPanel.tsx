@@ -1424,18 +1424,6 @@ export function AdminPanel() {
                   />
                 </AdminSection>
 
-                <AdminSection
-                  id="events"
-                  title={t('admin.events.sectionTitle')}
-                  description={t('admin.events.sectionDesc')}
-                >
-                  <EventsAdminBlock
-                    adminConfig={adminConfig}
-                    adminUpdateConfig={adminUpdateConfig}
-                    onFlash={flash}
-                  />
-                </AdminSection>
-
                 {/* Header + Global Enable + Reset (1 field <= 8) */}
                 <AdminSection
                   id="starter-general"
@@ -1927,6 +1915,27 @@ export function AdminPanel() {
                   </div>
                 </AdminSection>
 
+                {/* 11c2. Item Price Table (PRICE-1a) */}
+                <AdminSection
+                  id="price-table"
+                  title={t('admin.battleSection.priceTable.title')}
+                  description={t('admin.battleSection.priceTable.desc')}
+                >
+                  <PriceTableAdminBlock
+                    adminConfig={adminConfig}
+                    adminUpdateConfig={adminUpdateConfig}
+                  />
+                </AdminSection>
+
+                {/* 3. Module Drop Weights (12 fields > 8) */}
+                <AdminSection
+                  id="shop-module-drop"
+                  title={t('admin.shopSection.moduleDrop.title')}
+                  description={t('admin.shopSection.moduleDrop.desc')}
+                >
+                  <ModuleDropAdminBlock />
+                </AdminSection>
+
                 {/* 2. Force-add specific item (4 fields <= 8) */}
                 <AdminSection
                   id="shop-force-add"
@@ -2009,13 +2018,127 @@ export function AdminPanel() {
                   </div>
                 </AdminSection>
 
-                {/* 3. Module Drop Weights (12 fields > 8) */}
+                {/* 10. Supply Shop (>8 fields) */}
                 <AdminSection
-                  id="shop-module-drop"
-                  title={t('admin.shopSection.moduleDrop.title')}
-                  description={t('admin.shopSection.moduleDrop.desc')}
+                  id="supply-shop"
+                  title={t('admin.battleSection.supplyShop.title')}
+                  description={t('admin.battleSection.supplyShop.desc')}
                 >
-                  <ModuleDropAdminBlock />
+                  {(() => {
+                    const supCfg = sanitizeSupplyShopConfig(adminConfig);
+                    const supExtraCfg = sanitizeSupplyShopExtraConfig(adminConfig);
+                    const updateSup = (patch: Partial<typeof supCfg>) =>
+                      adminUpdateConfig(sanitizeSupplyShopConfig({ ...supCfg, ...patch }));
+                    const updateSupExtra = (patch: Partial<typeof supExtraCfg>) =>
+                      adminUpdateConfig(
+                        sanitizeSupplyShopExtraConfig({ ...supExtraCfg, ...patch })
+                      );
+                    const fields: Array<[keyof typeof supCfg, string, number, number, string]> = [
+                      ['supplyShopMinTypes', t('admin.supplyShopMinTypes'), MIN_SUPPLY_SHOP_TYPES, MAX_SUPPLY_SHOP_TYPES, 'admin-supply-shop-min-types'],
+                      ['supplyShopMaxTypes', t('admin.supplyShopMaxTypes'), MIN_SUPPLY_SHOP_TYPES, MAX_SUPPLY_SHOP_TYPES, 'admin-supply-shop-max-types'],
+                      ['supplyShopMinQty', t('admin.supplyShopMinQty'), MIN_SUPPLY_SHOP_QTY, MAX_SUPPLY_SHOP_QTY, 'admin-supply-shop-min-qty'],
+                      ['supplyShopMaxQty', t('admin.supplyShopMaxQty'), MIN_SUPPLY_SHOP_QTY, MAX_SUPPLY_SHOP_QTY, 'admin-supply-shop-max-qty'],
+                    ];
+                    const extraFields: Array<[keyof typeof supExtraCfg, string, number, number, number, string]> = [
+                      ['supplyShopMaxRefreshes', t('admin.supplyShopMaxRefreshes'), MIN_SUPPLY_SHOP_MAX_REFRESHES, MAX_SUPPLY_SHOP_MAX_REFRESHES, 1, 'admin-supply-shop-max-refreshes'],
+                      ['supplyShopRefreshBaseCost', t('admin.supplyShopRefreshBaseCost'), MIN_SUPPLY_SHOP_REFRESH_BASE_COST, MAX_SUPPLY_SHOP_REFRESH_BASE_COST, 100, 'admin-supply-shop-refresh-base-cost'],
+                      ['supplyWpPriceDivisor', t('admin.supplyWpPriceDivisor'), MIN_SUPPLY_WP_PRICE_DIVISOR, MAX_SUPPLY_WP_PRICE_DIVISOR, 1, 'admin-supply-shop-wp-price-divisor'],
+                      ['supplyWpMinTier', t('admin.supplyWpMinTier'), MIN_SUPPLY_WP_MIN_TIER, MAX_SUPPLY_WP_MIN_TIER, 1, 'admin-supply-shop-wp-min-tier'],
+                      ['supplyWpDupWeight', t('admin.supplyWpDupWeight'), MIN_SUPPLY_WP_DUP_WEIGHT, MAX_SUPPLY_WP_DUP_WEIGHT, 0.05, 'admin-supply-shop-wp-dup-weight'],
+                      ['supplyWpMaxCopies', t('admin.supplyWpMaxCopies'), MIN_SUPPLY_WP_MAX_COPIES, MAX_SUPPLY_WP_MAX_COPIES, 1, 'admin-supply-shop-wp-max-copies'],
+                    ];
+                    return (
+                      <div data-testid="admin-supply-shop-section" className="space-y-2.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <div className="text-xs font-semibold text-emerald-300">{t('admin.supplyShopTitle')}</div>
+                            <p className="text-[11px] text-slate-400">{t('admin.supplyShopHint')}</p>
+                          </div>
+                          <button
+                            type="button"
+                            data-testid="admin-supply-shop-restock-btn"
+                            onClick={() => { adminRestockShopNow(); flash(t('admin.supplyShopRestockNow')); }}
+                            className="min-h-[36px] px-3 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer"
+                          >
+                            <RefreshCw className="w-3.5 h-3.5" />
+                            <span>{t('admin.supplyShopRestockNow')}</span>
+                          </button>
+                        </div>
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                          {fields.map(([key, label, min, max, testId]) => (
+                            <label key={key} className="space-y-1 block">
+                              <span className="text-[11px] text-slate-400 block">{label}</span>
+                              <input
+                                type="number"
+                                data-testid={testId}
+                                min={min}
+                                max={max}
+                                value={supCfg[key]}
+                                onChange={(e) => updateSup({ [key]: Number(e.target.value) })}
+                                className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
+                              />
+                            </label>
+                          ))}
+                        </div>
+                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                          {extraFields.map(([key, label, min, max, step, testId]) => (
+                            <label key={key} className="space-y-1 block">
+                              <span className="text-[11px] text-slate-400 block">{label}</span>
+                              <input
+                                type="number"
+                                data-testid={testId}
+                                min={min}
+                                max={max}
+                                step={step}
+                                value={supExtraCfg[key]}
+                                onChange={(e) => updateSupExtra({ [key]: Number(e.target.value) })}
+                                className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
+                              />
+                            </label>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })()}
+                </AdminSection>
+
+                {/* 11c. Supply Crates (Shop) */}
+                <AdminSection
+                  id="crate-shop"
+                  title={t('admin.battleSection.crateShop.title')}
+                  description={t('admin.battleSection.crateShop.desc')}
+                >
+                  <CrateShopAdminBlock
+                    adminConfig={adminConfig}
+                    adminUpdateConfig={adminUpdateConfig}
+                  />
+                </AdminSection>
+
+                {/* 4b-2. WP Shop Skill Cards (CARD-2) */}
+                <AdminSection
+                  id="card-shop"
+                  title={t('admin.cardShop.title')}
+                  description={t('admin.cardShop.sectionDesc')}
+                >
+                  <CardShopAdminBlock onFlash={flash} />
+                </AdminSection>
+
+                {/* 4c. Buff Cards (BUFFCARD-1) */}
+                <AdminSection
+                  id="buff-cards"
+                  title={t('admin.buffCards.title')}
+                  description={t('admin.buffCards.sectionDesc')}
+                >
+                  <BuffCardsAdminBlock onFlash={flash} />
+                </AdminSection>
+
+                {/* 4d. Card Tiers & Medals (CARD-TIERS-1) */}
+                <AdminSection
+                  id="card-tiers-medals"
+                  title={t('admin.cardTiersMedals.title')}
+                  description={t('admin.cardTiersMedals.sectionDesc')}
+                >
+                  <CardTiersMedalsAdminBlock onFlash={flash} />
                 </AdminSection>
 
                 {/* 4. Vouchers (already wrapped — keep id and texts) */}
@@ -2128,6 +2251,283 @@ export function AdminPanel() {
                       {t('admin.skillsResetCd')}
                     </button>
                   </div>
+                </AdminSection>
+
+                {/* 3b. Active Skill Slots */}
+                <AdminSection
+                  id="active-slots"
+                  title={t('admin.battleSection.activeSlots.title')}
+                  description={t('admin.battleSection.activeSlots.desc')}
+                >
+                  {(() => {
+                    const aSlots = sanitizeActiveSlotsConfig(
+                      adminConfig.activeSlots
+                    );
+                    const nextUnlockLv =
+                      aSlots.max <= aSlots.initial
+                        ? 1
+                        : getActiveSlotUnlockGearLevel(aSlots.initial, aSlots);
+                    const capGearLv =
+                      aSlots.max <= aSlots.initial
+                        ? 1
+                        : (aSlots.max - aSlots.initial) * aSlots.everyLevels;
+                    return (
+                      <div
+                        data-testid="admin-active-slots-section"
+                        className="rounded-lg border border-amber-500/30 bg-[#120F08]/70 p-3 space-y-2 min-w-0"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+                          <span className="text-xs font-bold text-amber-300">
+                            {t('admin.activeSlotsSection')}
+                          </span>
+                          <span
+                            data-testid="admin-active-slots-preview"
+                            className="text-[11px] font-mono-nums text-slate-300 break-words"
+                          >
+                            {t('admin.activeSlotsPreview', {
+                              lv1: getUnlockedActiveSlots(1, aSlots),
+                              lv10: getUnlockedActiveSlots(10, aSlots),
+                              lv30: getUnlockedActiveSlots(30, aSlots),
+                              lv50: getUnlockedActiveSlots(50, aSlots),
+                            })}
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 min-w-0">
+                          <label className="space-y-1 block min-w-0">
+                            <span className="text-[11px] text-slate-300 font-medium block">
+                              {t('admin.activeSlotsInitial')}
+                            </span>
+                            <span className="text-[11px] text-slate-400 leading-snug block">
+                              {t('admin.fieldDesc.activeSlotsInitial')}
+                            </span>
+                            <input
+                              type="number"
+                              min={1}
+                              max={ACTIVE_SLOTS_HARD_MAX}
+                              data-testid="admin-active-slots-initial"
+                              value={aSlots.initial}
+                              onChange={(e) => {
+                                const raw = Number(e.target.value);
+                                if (!Number.isFinite(raw)) return;
+                                adminUpdateConfig({
+                                  activeSlots: sanitizeActiveSlotsConfig({
+                                    ...aSlots,
+                                    initial: raw,
+                                  }),
+                                });
+                              }}
+                              className="w-full min-w-0 h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
+                            />
+                            <span
+                              data-testid="admin-active-slots-initial-example"
+                              className="text-[11px] font-mono-nums text-amber-300/90 leading-snug block break-words"
+                            >
+                              {t('admin.activeSlotsExample.initial', {
+                                initial: aSlots.initial,
+                                lv1: getUnlockedActiveSlots(1, aSlots),
+                              })}
+                            </span>
+                          </label>
+                          <label className="space-y-1 block min-w-0">
+                            <span className="text-[11px] text-slate-300 font-medium block">
+                              {t('admin.activeSlotsEveryLevels')}
+                            </span>
+                            <span className="text-[11px] text-slate-400 leading-snug block">
+                              {t('admin.fieldDesc.activeSlotsEveryLevels')}
+                            </span>
+                            <input
+                              type="number"
+                              min={1}
+                              max={50}
+                              data-testid="admin-active-slots-every"
+                              value={aSlots.everyLevels}
+                              onChange={(e) => {
+                                const raw = Number(e.target.value);
+                                if (!Number.isFinite(raw)) return;
+                                adminUpdateConfig({
+                                  activeSlots: sanitizeActiveSlotsConfig({
+                                    ...aSlots,
+                                    everyLevels: raw,
+                                  }),
+                                });
+                              }}
+                              className="w-full min-w-0 h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
+                            />
+                            <span
+                              data-testid="admin-active-slots-every-example"
+                              className="text-[11px] font-mono-nums text-amber-300/90 leading-snug block break-words"
+                            >
+                              {t('admin.activeSlotsExample.everyLevels', {
+                                every: aSlots.everyLevels,
+                                nextLv: nextUnlockLv,
+                              })}
+                            </span>
+                          </label>
+                          <label className="space-y-1 block min-w-0">
+                            <span className="text-[11px] text-slate-300 font-medium block">
+                              {t('admin.activeSlotsMax')}
+                            </span>
+                            <span className="text-[11px] text-slate-400 leading-snug block">
+                              {t('admin.fieldDesc.activeSlotsMax')}
+                            </span>
+                            <input
+                              type="number"
+                              min={aSlots.initial}
+                              max={ACTIVE_SLOTS_HARD_MAX}
+                              data-testid="admin-active-slots-max"
+                              value={aSlots.max}
+                              onChange={(e) => {
+                                const raw = Number(e.target.value);
+                                if (!Number.isFinite(raw)) return;
+                                adminUpdateConfig({
+                                  activeSlots: sanitizeActiveSlotsConfig({
+                                    ...aSlots,
+                                    max: raw,
+                                  }),
+                                });
+                              }}
+                              className="w-full min-w-0 h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
+                            />
+                            <span
+                              data-testid="admin-active-slots-max-example"
+                              className="text-[11px] font-mono-nums text-amber-300/90 leading-snug block break-words"
+                            >
+                              {t('admin.activeSlotsExample.max', {
+                                max: aSlots.max,
+                                cap: getUnlockedActiveSlots(100, aSlots),
+                                capLv: capGearLv,
+                              })}
+                            </span>
+                          </label>
+                        </div>
+                      </div>
+                    );
+                  })()}
+                </AdminSection>
+
+                {/* 4. Passive Skill Slots */}
+                <AdminSection
+                  id="passive-slots"
+                  title={t('admin.battleSection.passiveSlots.title')}
+                  description={t('admin.battleSection.passiveSlots.desc')}
+                >
+                  {(() => {
+                    const pSlots = sanitizePassiveSlotsConfig(
+                      adminConfig.passiveSlots
+                    );
+                    return (
+                      <div
+                        data-testid="admin-passive-slots-section"
+                        className="rounded-lg border border-emerald-500/30 bg-[#08120F]/70 p-3 space-y-2"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-xs font-bold text-emerald-300">
+                            {t('admin.passiveSlotsSection')}
+                          </span>
+                          <span
+                            data-testid="admin-passive-slots-preview"
+                            className="text-[11px] font-mono-nums text-slate-300"
+                          >
+                            {t('admin.passiveSlotsPreview', {
+                              lv1: getUnlockedPassiveSlots(1, pSlots),
+                              lv10: getUnlockedPassiveSlots(10, pSlots),
+                              lv30: getUnlockedPassiveSlots(30, pSlots),
+                              lv50: getUnlockedPassiveSlots(50, pSlots),
+                            })}
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                          <label className="space-y-1 block min-w-0">
+                            <span className="text-[11px] text-slate-300 font-medium block">
+                              {t('admin.passiveSlotsInitial')}
+                            </span>
+                            <span className="text-[11px] text-slate-400 leading-snug block">
+                              {t('admin.fieldDesc.passiveSlotsInitial')}
+                            </span>
+                            <input
+                              type="number"
+                              min={1}
+                              max={12}
+                              data-testid="admin-passive-slots-initial"
+                              value={pSlots.initial}
+                              onChange={(e) => {
+                                const raw = Number(e.target.value);
+                                if (!Number.isFinite(raw)) return;
+                                adminUpdateConfig({
+                                  passiveSlots: sanitizePassiveSlotsConfig({
+                                    ...pSlots,
+                                    initial: raw,
+                                  }),
+                                });
+                              }}
+                              className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
+                            />
+                          </label>
+                          <label className="space-y-1 block min-w-0">
+                            <span className="text-[11px] text-slate-300 font-medium block">
+                              {t('admin.passiveSlotsEveryLevels')}
+                            </span>
+                            <span className="text-[11px] text-slate-400 leading-snug block">
+                              {t('admin.fieldDesc.passiveSlotsEveryLevels')}
+                            </span>
+                            <input
+                              type="number"
+                              min={1}
+                              max={50}
+                              data-testid="admin-passive-slots-every"
+                              value={pSlots.everyLevels}
+                              onChange={(e) => {
+                                const raw = Number(e.target.value);
+                                if (!Number.isFinite(raw)) return;
+                                adminUpdateConfig({
+                                  passiveSlots: sanitizePassiveSlotsConfig({
+                                    ...pSlots,
+                                    everyLevels: raw,
+                                  }),
+                                });
+                              }}
+                              className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
+                            />
+                          </label>
+                          <label className="space-y-1 block min-w-0">
+                            <span className="text-[11px] text-slate-300 font-medium block">
+                              {t('admin.passiveSlotsMax')}
+                            </span>
+                            <span className="text-[11px] text-slate-400 leading-snug block">
+                              {t('admin.fieldDesc.passiveSlotsMax')}
+                            </span>
+                            <input
+                              type="number"
+                              min={pSlots.initial}
+                              max={12}
+                              data-testid="admin-passive-slots-max"
+                              value={pSlots.max}
+                              onChange={(e) => {
+                                const raw = Number(e.target.value);
+                                if (!Number.isFinite(raw)) return;
+                                adminUpdateConfig({
+                                  passiveSlots: sanitizePassiveSlotsConfig({
+                                    ...pSlots,
+                                    max: raw,
+                                  }),
+                                });
+                              }}
+                              className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
+                            />
+                          </label>
+                        </div>
+                      </div>
+                    );
+                  })()}
+                </AdminSection>
+
+                {/* 4b. Skill Tiers (CARD-1) */}
+                <AdminSection
+                  id="skill-tiers"
+                  title={t('admin.battleSection.skillTiers.title')}
+                  description={t('admin.battleSection.skillTiers.desc')}
+                >
+                  <SkillTiersAdminBlock />
                 </AdminSection>
               </div>
             </AdminSectionsProvider>
@@ -2510,310 +2910,6 @@ export function AdminPanel() {
                     adminConfig={adminConfig}
                     adminUpdateConfig={adminUpdateConfig}
                   />
-                </AdminSection>
-
-                {/* 3b. Active Skill Slots */}
-                <AdminSection
-                  id="active-slots"
-                  title={t('admin.battleSection.activeSlots.title')}
-                  description={t('admin.battleSection.activeSlots.desc')}
-                >
-                  {(() => {
-                    const aSlots = sanitizeActiveSlotsConfig(
-                      adminConfig.activeSlots
-                    );
-                    const nextUnlockLv =
-                      aSlots.max <= aSlots.initial
-                        ? 1
-                        : getActiveSlotUnlockGearLevel(aSlots.initial, aSlots);
-                    const capGearLv =
-                      aSlots.max <= aSlots.initial
-                        ? 1
-                        : (aSlots.max - aSlots.initial) * aSlots.everyLevels;
-                    return (
-                      <div
-                        data-testid="admin-active-slots-section"
-                        className="rounded-lg border border-amber-500/30 bg-[#120F08]/70 p-3 space-y-2 min-w-0"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
-                          <span className="text-xs font-bold text-amber-300">
-                            {t('admin.activeSlotsSection')}
-                          </span>
-                          <span
-                            data-testid="admin-active-slots-preview"
-                            className="text-[11px] font-mono-nums text-slate-300 break-words"
-                          >
-                            {t('admin.activeSlotsPreview', {
-                              lv1: getUnlockedActiveSlots(1, aSlots),
-                              lv10: getUnlockedActiveSlots(10, aSlots),
-                              lv30: getUnlockedActiveSlots(30, aSlots),
-                              lv50: getUnlockedActiveSlots(50, aSlots),
-                            })}
-                          </span>
-                        </div>
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 min-w-0">
-                          <label className="space-y-1 block min-w-0">
-                            <span className="text-[11px] text-slate-300 font-medium block">
-                              {t('admin.activeSlotsInitial')}
-                            </span>
-                            <span className="text-[11px] text-slate-400 leading-snug block">
-                              {t('admin.fieldDesc.activeSlotsInitial')}
-                            </span>
-                            <input
-                              type="number"
-                              min={1}
-                              max={ACTIVE_SLOTS_HARD_MAX}
-                              data-testid="admin-active-slots-initial"
-                              value={aSlots.initial}
-                              onChange={(e) => {
-                                const raw = Number(e.target.value);
-                                if (!Number.isFinite(raw)) return;
-                                adminUpdateConfig({
-                                  activeSlots: sanitizeActiveSlotsConfig({
-                                    ...aSlots,
-                                    initial: raw,
-                                  }),
-                                });
-                              }}
-                              className="w-full min-w-0 h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
-                            />
-                            <span
-                              data-testid="admin-active-slots-initial-example"
-                              className="text-[11px] font-mono-nums text-amber-300/90 leading-snug block break-words"
-                            >
-                              {t('admin.activeSlotsExample.initial', {
-                                initial: aSlots.initial,
-                                lv1: getUnlockedActiveSlots(1, aSlots),
-                              })}
-                            </span>
-                          </label>
-                          <label className="space-y-1 block min-w-0">
-                            <span className="text-[11px] text-slate-300 font-medium block">
-                              {t('admin.activeSlotsEveryLevels')}
-                            </span>
-                            <span className="text-[11px] text-slate-400 leading-snug block">
-                              {t('admin.fieldDesc.activeSlotsEveryLevels')}
-                            </span>
-                            <input
-                              type="number"
-                              min={1}
-                              max={50}
-                              data-testid="admin-active-slots-every"
-                              value={aSlots.everyLevels}
-                              onChange={(e) => {
-                                const raw = Number(e.target.value);
-                                if (!Number.isFinite(raw)) return;
-                                adminUpdateConfig({
-                                  activeSlots: sanitizeActiveSlotsConfig({
-                                    ...aSlots,
-                                    everyLevels: raw,
-                                  }),
-                                });
-                              }}
-                              className="w-full min-w-0 h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
-                            />
-                            <span
-                              data-testid="admin-active-slots-every-example"
-                              className="text-[11px] font-mono-nums text-amber-300/90 leading-snug block break-words"
-                            >
-                              {t('admin.activeSlotsExample.everyLevels', {
-                                every: aSlots.everyLevels,
-                                nextLv: nextUnlockLv,
-                              })}
-                            </span>
-                          </label>
-                          <label className="space-y-1 block min-w-0">
-                            <span className="text-[11px] text-slate-300 font-medium block">
-                              {t('admin.activeSlotsMax')}
-                            </span>
-                            <span className="text-[11px] text-slate-400 leading-snug block">
-                              {t('admin.fieldDesc.activeSlotsMax')}
-                            </span>
-                            <input
-                              type="number"
-                              min={aSlots.initial}
-                              max={ACTIVE_SLOTS_HARD_MAX}
-                              data-testid="admin-active-slots-max"
-                              value={aSlots.max}
-                              onChange={(e) => {
-                                const raw = Number(e.target.value);
-                                if (!Number.isFinite(raw)) return;
-                                adminUpdateConfig({
-                                  activeSlots: sanitizeActiveSlotsConfig({
-                                    ...aSlots,
-                                    max: raw,
-                                  }),
-                                });
-                              }}
-                              className="w-full min-w-0 h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
-                            />
-                            <span
-                              data-testid="admin-active-slots-max-example"
-                              className="text-[11px] font-mono-nums text-amber-300/90 leading-snug block break-words"
-                            >
-                              {t('admin.activeSlotsExample.max', {
-                                max: aSlots.max,
-                                cap: getUnlockedActiveSlots(100, aSlots),
-                                capLv: capGearLv,
-                              })}
-                            </span>
-                          </label>
-                        </div>
-                      </div>
-                    );
-                  })()}
-                </AdminSection>
-
-                {/* 4. Passive Skill Slots */}
-                <AdminSection
-                  id="passive-slots"
-                  title={t('admin.battleSection.passiveSlots.title')}
-                  description={t('admin.battleSection.passiveSlots.desc')}
-                >
-                  {(() => {
-                    const pSlots = sanitizePassiveSlotsConfig(
-                      adminConfig.passiveSlots
-                    );
-                    return (
-                      <div
-                        data-testid="admin-passive-slots-section"
-                        className="rounded-lg border border-emerald-500/30 bg-[#08120F]/70 p-3 space-y-2"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="text-xs font-bold text-emerald-300">
-                            {t('admin.passiveSlotsSection')}
-                          </span>
-                          <span
-                            data-testid="admin-passive-slots-preview"
-                            className="text-[11px] font-mono-nums text-slate-300"
-                          >
-                            {t('admin.passiveSlotsPreview', {
-                              lv1: getUnlockedPassiveSlots(1, pSlots),
-                              lv10: getUnlockedPassiveSlots(10, pSlots),
-                              lv30: getUnlockedPassiveSlots(30, pSlots),
-                              lv50: getUnlockedPassiveSlots(50, pSlots),
-                            })}
-                          </span>
-                        </div>
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                          <label className="space-y-1 block min-w-0">
-                            <span className="text-[11px] text-slate-300 font-medium block">
-                              {t('admin.passiveSlotsInitial')}
-                            </span>
-                            <span className="text-[11px] text-slate-400 leading-snug block">
-                              {t('admin.fieldDesc.passiveSlotsInitial')}
-                            </span>
-                            <input
-                              type="number"
-                              min={1}
-                              max={12}
-                              data-testid="admin-passive-slots-initial"
-                              value={pSlots.initial}
-                              onChange={(e) => {
-                                const raw = Number(e.target.value);
-                                if (!Number.isFinite(raw)) return;
-                                adminUpdateConfig({
-                                  passiveSlots: sanitizePassiveSlotsConfig({
-                                    ...pSlots,
-                                    initial: raw,
-                                  }),
-                                });
-                              }}
-                              className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
-                            />
-                          </label>
-                          <label className="space-y-1 block min-w-0">
-                            <span className="text-[11px] text-slate-300 font-medium block">
-                              {t('admin.passiveSlotsEveryLevels')}
-                            </span>
-                            <span className="text-[11px] text-slate-400 leading-snug block">
-                              {t('admin.fieldDesc.passiveSlotsEveryLevels')}
-                            </span>
-                            <input
-                              type="number"
-                              min={1}
-                              max={50}
-                              data-testid="admin-passive-slots-every"
-                              value={pSlots.everyLevels}
-                              onChange={(e) => {
-                                const raw = Number(e.target.value);
-                                if (!Number.isFinite(raw)) return;
-                                adminUpdateConfig({
-                                  passiveSlots: sanitizePassiveSlotsConfig({
-                                    ...pSlots,
-                                    everyLevels: raw,
-                                  }),
-                                });
-                              }}
-                              className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
-                            />
-                          </label>
-                          <label className="space-y-1 block min-w-0">
-                            <span className="text-[11px] text-slate-300 font-medium block">
-                              {t('admin.passiveSlotsMax')}
-                            </span>
-                            <span className="text-[11px] text-slate-400 leading-snug block">
-                              {t('admin.fieldDesc.passiveSlotsMax')}
-                            </span>
-                            <input
-                              type="number"
-                              min={pSlots.initial}
-                              max={12}
-                              data-testid="admin-passive-slots-max"
-                              value={pSlots.max}
-                              onChange={(e) => {
-                                const raw = Number(e.target.value);
-                                if (!Number.isFinite(raw)) return;
-                                adminUpdateConfig({
-                                  passiveSlots: sanitizePassiveSlotsConfig({
-                                    ...pSlots,
-                                    max: raw,
-                                  }),
-                                });
-                              }}
-                              className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
-                            />
-                          </label>
-                        </div>
-                      </div>
-                    );
-                  })()}
-                </AdminSection>
-
-                {/* 4b. Skill Tiers (CARD-1) */}
-                <AdminSection
-                  id="skill-tiers"
-                  title={t('admin.battleSection.skillTiers.title')}
-                  description={t('admin.battleSection.skillTiers.desc')}
-                >
-                  <SkillTiersAdminBlock />
-                </AdminSection>
-
-                {/* 4b-2. WP Shop Skill Cards (CARD-2) */}
-                <AdminSection
-                  id="card-shop"
-                  title={t('admin.cardShop.title')}
-                  description={t('admin.cardShop.sectionDesc')}
-                >
-                  <CardShopAdminBlock onFlash={flash} />
-                </AdminSection>
-
-                {/* 4c. Buff Cards (BUFFCARD-1) */}
-                <AdminSection
-                  id="buff-cards"
-                  title={t('admin.buffCards.title')}
-                  description={t('admin.buffCards.sectionDesc')}
-                >
-                  <BuffCardsAdminBlock onFlash={flash} />
-                </AdminSection>
-
-                {/* 4d. Card Tiers & Medals (CARD-TIERS-1) */}
-                <AdminSection
-                  id="card-tiers-medals"
-                  title={t('admin.cardTiersMedals.title')}
-                  description={t('admin.cardTiersMedals.sectionDesc')}
-                >
-                  <CardTiersMedalsAdminBlock onFlash={flash} />
                 </AdminSection>
 
                 {/* 5. Enemy Level (>8 fields) */}
@@ -3583,90 +3679,6 @@ export function AdminPanel() {
                   })()}
                 </AdminSection>
 
-                {/* 10. Supply Shop (>8 fields) */}
-                <AdminSection
-                  id="supply-shop"
-                  title={t('admin.battleSection.supplyShop.title')}
-                  description={t('admin.battleSection.supplyShop.desc')}
-                >
-                  {(() => {
-                    const supCfg = sanitizeSupplyShopConfig(adminConfig);
-                    const supExtraCfg = sanitizeSupplyShopExtraConfig(adminConfig);
-                    const updateSup = (patch: Partial<typeof supCfg>) =>
-                      adminUpdateConfig(sanitizeSupplyShopConfig({ ...supCfg, ...patch }));
-                    const updateSupExtra = (patch: Partial<typeof supExtraCfg>) =>
-                      adminUpdateConfig(
-                        sanitizeSupplyShopExtraConfig({ ...supExtraCfg, ...patch })
-                      );
-                    const fields: Array<[keyof typeof supCfg, string, number, number, string]> = [
-                      ['supplyShopMinTypes', t('admin.supplyShopMinTypes'), MIN_SUPPLY_SHOP_TYPES, MAX_SUPPLY_SHOP_TYPES, 'admin-supply-shop-min-types'],
-                      ['supplyShopMaxTypes', t('admin.supplyShopMaxTypes'), MIN_SUPPLY_SHOP_TYPES, MAX_SUPPLY_SHOP_TYPES, 'admin-supply-shop-max-types'],
-                      ['supplyShopMinQty', t('admin.supplyShopMinQty'), MIN_SUPPLY_SHOP_QTY, MAX_SUPPLY_SHOP_QTY, 'admin-supply-shop-min-qty'],
-                      ['supplyShopMaxQty', t('admin.supplyShopMaxQty'), MIN_SUPPLY_SHOP_QTY, MAX_SUPPLY_SHOP_QTY, 'admin-supply-shop-max-qty'],
-                    ];
-                    const extraFields: Array<[keyof typeof supExtraCfg, string, number, number, number, string]> = [
-                      ['supplyShopMaxRefreshes', t('admin.supplyShopMaxRefreshes'), MIN_SUPPLY_SHOP_MAX_REFRESHES, MAX_SUPPLY_SHOP_MAX_REFRESHES, 1, 'admin-supply-shop-max-refreshes'],
-                      ['supplyShopRefreshBaseCost', t('admin.supplyShopRefreshBaseCost'), MIN_SUPPLY_SHOP_REFRESH_BASE_COST, MAX_SUPPLY_SHOP_REFRESH_BASE_COST, 100, 'admin-supply-shop-refresh-base-cost'],
-                      ['supplyWpPriceDivisor', t('admin.supplyWpPriceDivisor'), MIN_SUPPLY_WP_PRICE_DIVISOR, MAX_SUPPLY_WP_PRICE_DIVISOR, 1, 'admin-supply-shop-wp-price-divisor'],
-                      ['supplyWpMinTier', t('admin.supplyWpMinTier'), MIN_SUPPLY_WP_MIN_TIER, MAX_SUPPLY_WP_MIN_TIER, 1, 'admin-supply-shop-wp-min-tier'],
-                      ['supplyWpDupWeight', t('admin.supplyWpDupWeight'), MIN_SUPPLY_WP_DUP_WEIGHT, MAX_SUPPLY_WP_DUP_WEIGHT, 0.05, 'admin-supply-shop-wp-dup-weight'],
-                      ['supplyWpMaxCopies', t('admin.supplyWpMaxCopies'), MIN_SUPPLY_WP_MAX_COPIES, MAX_SUPPLY_WP_MAX_COPIES, 1, 'admin-supply-shop-wp-max-copies'],
-                    ];
-                    return (
-                      <div data-testid="admin-supply-shop-section" className="space-y-2.5">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div>
-                            <div className="text-xs font-semibold text-emerald-300">{t('admin.supplyShopTitle')}</div>
-                            <p className="text-[11px] text-slate-400">{t('admin.supplyShopHint')}</p>
-                          </div>
-                          <button
-                            type="button"
-                            data-testid="admin-supply-shop-restock-btn"
-                            onClick={() => { adminRestockShopNow(); flash(t('admin.supplyShopRestockNow')); }}
-                            className="min-h-[36px] px-3 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer"
-                          >
-                            <RefreshCw className="w-3.5 h-3.5" />
-                            <span>{t('admin.supplyShopRestockNow')}</span>
-                          </button>
-                        </div>
-                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                          {fields.map(([key, label, min, max, testId]) => (
-                            <label key={key} className="space-y-1 block">
-                              <span className="text-[11px] text-slate-400 block">{label}</span>
-                              <input
-                                type="number"
-                                data-testid={testId}
-                                min={min}
-                                max={max}
-                                value={supCfg[key]}
-                                onChange={(e) => updateSup({ [key]: Number(e.target.value) })}
-                                className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
-                              />
-                            </label>
-                          ))}
-                        </div>
-                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                          {extraFields.map(([key, label, min, max, step, testId]) => (
-                            <label key={key} className="space-y-1 block">
-                              <span className="text-[11px] text-slate-400 block">{label}</span>
-                              <input
-                                type="number"
-                                data-testid={testId}
-                                min={min}
-                                max={max}
-                                step={step}
-                                value={supExtraCfg[key]}
-                                onChange={(e) => updateSupExtra({ [key]: Number(e.target.value) })}
-                                className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
-                              />
-                            </label>
-                          ))}
-                        </div>
-                      </div>
-                    );
-                  })()}
-                </AdminSection>
-
                 {/* 11. Supply Economy (>8 fields) */}
                 <AdminSection
                   id="supply-economy"
@@ -3683,30 +3695,6 @@ export function AdminPanel() {
                   description={t('admin.battleSection.supplyRewards.desc')}
                 >
                   <SupplyRewardsAdminBlock
-                    adminConfig={adminConfig}
-                    adminUpdateConfig={adminUpdateConfig}
-                  />
-                </AdminSection>
-
-                {/* 11c. Supply Crates (Shop) */}
-                <AdminSection
-                  id="crate-shop"
-                  title={t('admin.battleSection.crateShop.title')}
-                  description={t('admin.battleSection.crateShop.desc')}
-                >
-                  <CrateShopAdminBlock
-                    adminConfig={adminConfig}
-                    adminUpdateConfig={adminUpdateConfig}
-                  />
-                </AdminSection>
-
-                {/* 11c2. Item Price Table (PRICE-1a) */}
-                <AdminSection
-                  id="price-table"
-                  title={t('admin.battleSection.priceTable.title')}
-                  description={t('admin.battleSection.priceTable.desc')}
-                >
-                  <PriceTableAdminBlock
                     adminConfig={adminConfig}
                     adminUpdateConfig={adminUpdateConfig}
                   />
@@ -4650,6 +4638,17 @@ export function AdminPanel() {
                   description={t('admin.worldClock.sectionDesc')}
                 >
                   <WorldClockAdminBlock onFlash={flash} />
+                </AdminSection>
+                <AdminSection
+                  id="events"
+                  title={t('admin.events.sectionTitle')}
+                  description={t('admin.events.sectionDesc')}
+                >
+                  <EventsAdminBlock
+                    adminConfig={adminConfig}
+                    adminUpdateConfig={adminUpdateConfig}
+                    onFlash={flash}
+                  />
                 </AdminSection>
                 <AdminSection
                   id="campaign-base-siege"

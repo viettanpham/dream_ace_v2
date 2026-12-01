@@ -56,7 +56,7 @@ describe('TASK E1b — Events Admin CP, TopHud chip/popover & toasts', () => {
 
     act(() => {
       container!
-        .querySelector<HTMLButtonElement>('[data-testid="admin-tab-starter"]')!
+        .querySelector<HTMLButtonElement>('[data-testid="admin-tab-campaign"]')!
         .click();
     });
 
@@ -135,7 +135,7 @@ describe('TASK E1b — Events Admin CP, TopHud chip/popover & toasts', () => {
 
     act(() => {
       container!
-        .querySelector<HTMLButtonElement>('[data-testid="admin-tab-starter"]')!
+        .querySelector<HTMLButtonElement>('[data-testid="admin-tab-campaign"]')!
         .click();
     });
     act(() => {

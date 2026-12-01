@@ -250,4 +250,8 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/components/admin/AdminSection.tsx — ADMIN-UX-1 `--admin-accent` 28px icon chip, group title color, 4px left border, `[&:nth-of-type(even)]:bg-[#131D31]` zebra rows, optional `icon`/`color` overrides preserving all testids & `sessionStorage` key
 - src/components/AdminPanel.tsx — ADMIN-UX-1 tabs array & tab bar wired to `ADMIN_TAB_META` / `getAdminTabColor()` (tab-colored icons, 2px bottom accent bar on inactive, accent border/20% bg/text on active instead of amber)
 - src/components/__tests__/adminUx1.test.tsx — ADMIN-UX-1 4 tests (`AdminPanel` section registry coverage, `AdminSection` icon chip/testids/sessionStorage, invalid hex fallback, active tab accent vs amber)
-
+- src/components/AdminPanel.tsx — ADMIN-UX-2 moved `active-slots`/`passive-slots`/`skill-tiers` to `skills`, `events` to `campaign`, and 6 shop/card/supply sections to `shop` in final 10-section order (`battle` keeps 23)
+- src/engine/__tests__/priceTablePrice1a.test.tsx — ADMIN-UX-2 switched Admin `price-table` test click from `admin-tab-battle` to `admin-tab-shop`
+- src/components/__tests__/supplyShopUiCs3b.test.tsx — ADMIN-UX-2 switched Admin `supply-shop` test click from `admin-tab-battle` to `admin-tab-shop`
+- src/components/__tests__/e1bEventsUi.test.tsx — ADMIN-UX-2 switched Admin `events` test clicks from `admin-tab-starter` to `admin-tab-campaign`
+- src/components/__tests__/admUi1.test.tsx — ADMIN-UX-2 clicks `admin-tab-${ADMIN_SECTION_META[id].tab}` (w/ `battle` fallback for sections moving in UX-3) before asserting section titles
