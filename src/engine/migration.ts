@@ -75,6 +75,7 @@ import {
 } from './battleSize';
 import {
   DEFAULT_CARD_POPUP_END_SCALE_PCT,
+  DEFAULT_CARD_POPUP_FLIGHT_DIR,
   DEFAULT_CARD_POPUP_FLIGHT_MS,
   DEFAULT_CARD_POPUP_FONT_MAX_PX,
   DEFAULT_CARD_POPUP_FONT_MIN_PX,
@@ -87,6 +88,7 @@ import {
   DEFAULT_CARD_POPUP_ZONE_HEIGHT_PCT,
   DEFAULT_CARD_POPUP_ZONE_WIDTH_PCT,
   sanitizeCardPopupEndScalePct,
+  sanitizeCardPopupFlightDir,
   sanitizeCardPopupFlightMs,
   sanitizeCardPopupFontSizes,
   sanitizeCardPopupLaneMap,
@@ -680,6 +682,7 @@ export function createDefaultAdminConfig(): AdminConfig {
     cardPopupStartScalePct: DEFAULT_CARD_POPUP_START_SCALE_PCT,
     cardPopupEndScalePct: DEFAULT_CARD_POPUP_END_SCALE_PCT,
     cardPopupLanesEnabled: DEFAULT_CARD_POPUP_LANES_ENABLED,
+    cardPopupFlightDir: DEFAULT_CARD_POPUP_FLIGHT_DIR,
     cardPopupLaneMap: { ...DEFAULT_CARD_POPUP_LANE_MAP },
     cardPopupFontMinPx: DEFAULT_CARD_POPUP_FONT_MIN_PX,
     cardPopupFontNormalPx: DEFAULT_CARD_POPUP_FONT_NORMAL_PX,
@@ -1281,6 +1284,9 @@ export function migrateSaveData(
     ),
     cardPopupLanesEnabled: sanitizeCardPopupLanesEnabled(
       rawAdmin.cardPopupLanesEnabled
+    ),
+    cardPopupFlightDir: sanitizeCardPopupFlightDir(
+      rawAdmin.cardPopupFlightDir
     ),
     cardPopupLaneMap: sanitizeCardPopupLaneMap(rawAdmin.cardPopupLaneMap),
     ...(() => {

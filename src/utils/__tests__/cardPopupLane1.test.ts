@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  CARD_POPUP_CENTER_JITTER_PX,
   CARD_POPUP_INSET_PX,
   CARD_POPUP_ZONE_SLOTS,
   CARD_POPUP_ZONES,
@@ -15,6 +16,7 @@ import {
   pickCardPopupEndPoint,
   pickCardPopupStartPoint,
   resolveCardPopupConfig,
+  sanitizeCardPopupFlightDir,
   syncCardPopupQueue,
 } from '../cardPopupQueue';
 
@@ -142,4 +144,92 @@ describe('POPUP-LANE-1 zones, lane routing & value font sizing', () => {
     expect(monotonic.fontNormalPx).toBe(24);
     expect(monotonic.fontMaxPx).toBe(24);
   });
+
+  it('6) POPUP-LANE-2 out: lane popup start is within +-6px of card center and inside card for left/right slots', () => {
+    const w = 240;
+    const h = 84;
+    for (const slot of ['z2', 'z5R'] as const) {
+      const rng = createSeededRng(101 + slot.length);
+      for (let i = 0; i < 8; i++) {
+        const pt = pickCardPopupStartPoint(
+          { tone: 'damage', text: '-120' },
+          w,
+          h,
+          rng,
+          CARD_POPUP_INSET_PX,
+          slot,
+          'out'
+        );
+        expect(Math.abs(pt.x - w / 2)).toBeLessThanOrEqual(CARD_POPUP_CENTER_JITTER_PX + 0.01);
+        expect(Math.abs(pt.y - h / 2)).toBeLessThanOrEqual(CARD_POPUP_CENTER_JITTER_PX + 0.01);
+        expect(pt.x).toBeGreaterThanOrEqual(CARD_POPUP_INSET_PX);
+        expect(pt.x).toBeLessThanOrEqual(w - CARD_POPUP_INSET_PX);
+        expect(pt.y).toBeGreaterThanOrEqual(CARD_POPUP_INSET_PX);
+        expect(pt.y).toBeLessThanOrEqual(h - CARD_POPUP_INSET_PX);
+      }
+    }
+  });
+
+  it('7) POPUP-LANE-2 in: start is on left edge for left slot and right edge for right slot', () => {
+    const w = 240;
+    const h = 84;
+    const leftStart = pickCardPopupStartPoint(
+      { tone: 'buff', text: 'ATK +15%' },
+      w,
+      h,
+      createSeededRng(11),
+      CARD_POPUP_INSET_PX,
+      'z2',
+      'in'
+    );
+    expect(leftStart.edge).toBe('left');
+    expect(leftStart.x).toBe(CARD_POPUP_INSET_PX);
+
+    const rightStart = pickCardPopupStartPoint(
+      { tone: 'damage', text: '-150' },
+      w,
+      h,
+      createSeededRng(12),
+      CARD_POPUP_INSET_PX,
+      'z5R',
+      'in'
+    );
+    expect(rightStart.edge).toBe('right');
+    expect(rightStart.x).toBe(w - CARD_POPUP_INSET_PX);
+  });
+
+  it('8) POPUP-LANE-2 no-lane SP & lanes-disabled match legacy in both modes; unknown flightDir resolves to out', () => {
+    const w = 240;
+    const h = 84;
+    const spPop = { id: 'sp1', unitId: 'u1', text: '+25 SP', tone: 'buff' as const };
+    for (const dir of ['out', 'in'] as const) {
+      const legacyStart = pickCardPopupStartPoint(spPop, w, h, createSeededRng(303));
+      const queuedSp = syncCardPopupQueue(
+        createCardPopupQueueState(),
+        [spPop],
+        1000,
+        { ...resolveCardPopupConfig({ cardPopupLanesEnabled: true, cardPopupFlightDir: dir }), maxHp: 1000 },
+        { width: w, height: h },
+        createSeededRng(303)
+      );
+      expect(queuedSp.active[0]?.startPoint).toEqual(legacyStart);
+
+      const dmgPop = { id: 'd1', unitId: 'u1', text: '-100', tone: 'damage' as const };
+      const legacyDmgStart = pickCardPopupStartPoint(dmgPop, w, h, createSeededRng(404));
+      const disabledQueued = syncCardPopupQueue(
+        createCardPopupQueueState(),
+        [dmgPop],
+        1000,
+        { ...resolveCardPopupConfig({ cardPopupLanesEnabled: false, cardPopupFlightDir: dir }), maxHp: 1000 },
+        { width: w, height: h },
+        createSeededRng(404)
+      );
+      expect(disabledQueued.active[0]?.startPoint).toEqual(legacyDmgStart);
+    }
+
+    expect(sanitizeCardPopupFlightDir('sideways')).toBe('out');
+    expect(resolveCardPopupConfig({ cardPopupFlightDir: 'unknown' }).flightDir).toBe('out');
+    expect(resolveCardPopupConfig(null).flightDir).toBe('out');
+  });
 });
+

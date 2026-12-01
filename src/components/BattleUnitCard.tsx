@@ -274,6 +274,9 @@ export const BattleUnitCard = memo(function BattleUnitCard({
   const cardPopupLanesEnabled = useGameStore(
     (s) => s.adminConfig.cardPopupLanesEnabled
   );
+  const cardPopupFlightDir = useGameStore(
+    (s) => s.adminConfig.cardPopupFlightDir
+  );
   const cardPopupLaneMap = useGameStore(
     (s) => s.adminConfig.cardPopupLaneMap
   );
@@ -315,6 +318,7 @@ export const BattleUnitCard = memo(function BattleUnitCard({
         cardPopupStartScalePct,
         cardPopupEndScalePct,
         cardPopupLanesEnabled,
+        cardPopupFlightDir,
         cardPopupLaneMap,
         cardPopupFontMinPx,
         cardPopupFontNormalPx,
@@ -329,6 +333,7 @@ export const BattleUnitCard = memo(function BattleUnitCard({
       cardPopupStartScalePct,
       cardPopupEndScalePct,
       cardPopupLanesEnabled,
+      cardPopupFlightDir,
       cardPopupLaneMap,
       cardPopupFontMinPx,
       cardPopupFontNormalPx,

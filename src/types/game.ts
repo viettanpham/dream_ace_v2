@@ -1974,6 +1974,7 @@ export interface AdminConfig {
   cardPopupStartScalePct?: number;
   cardPopupEndScalePct?: number;
   cardPopupLanesEnabled?: boolean;
+  cardPopupFlightDir?: 'out' | 'in';
   cardPopupLaneMap?: Partial<
     Record<
       'hpLoss' | 'hpGain' | 'shieldLoss' | 'shieldGain' | 'buff' | 'debuff',

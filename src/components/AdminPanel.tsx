@@ -4116,6 +4116,87 @@ export function AdminPanel() {
                             })}
                           </p>
 
+                          <div
+                            data-testid="admin-card-popup-flight-dir"
+                            className={`rounded border border-slate-800 bg-slate-900/50 p-2.5 space-y-1.5 min-w-0 ${
+                              !cardPopupCfg.lanesEnabled ? 'opacity-50' : ''
+                            }`}
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+                              <span className="text-[11px] font-semibold text-slate-200">
+                                {t('admin.cardPopupFlightDirLabel')}
+                              </span>
+                              {!cardPopupCfg.lanesEnabled && (
+                                <span
+                                  data-testid="admin-card-popup-flight-dir-disabled-note"
+                                  className="text-[11px] text-amber-300/90 break-words"
+                                >
+                                  {t('admin.cardPopupFlightDirDisabledNote')}
+                                </span>
+                              )}
+                            </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 min-w-0">
+                              <button
+                                type="button"
+                                data-testid="admin-card-popup-flight-dir-out"
+                                aria-pressed={cardPopupCfg.flightDir === 'out'}
+                                disabled={!cardPopupCfg.lanesEnabled}
+                                onClick={() =>
+                                  adminUpdateConfig({ cardPopupFlightDir: 'out' })
+                                }
+                                className={`min-w-0 text-left rounded border px-2.5 py-2 transition-colors ${
+                                  cardPopupCfg.flightDir === 'out'
+                                    ? 'border-sky-400 bg-sky-500/15 text-sky-100'
+                                    : 'border-slate-700 bg-slate-950/70 text-slate-300 hover:bg-slate-800/70'
+                                }`}
+                              >
+                                <div className="text-xs font-semibold break-words">
+                                  {t('admin.cardPopupFlightDirOut')}
+                                </div>
+                                <div className="text-[11px] text-slate-400 mt-0.5 leading-snug break-words">
+                                  {t('admin.cardPopupFlightDirOutHint')}
+                                </div>
+                              </button>
+
+                              <button
+                                type="button"
+                                data-testid="admin-card-popup-flight-dir-in"
+                                aria-pressed={cardPopupCfg.flightDir === 'in'}
+                                disabled={!cardPopupCfg.lanesEnabled}
+                                onClick={() =>
+                                  adminUpdateConfig({ cardPopupFlightDir: 'in' })
+                                }
+                                className={`min-w-0 text-left rounded border px-2.5 py-2 transition-colors ${
+                                  cardPopupCfg.flightDir === 'in'
+                                    ? 'border-sky-400 bg-sky-500/15 text-sky-100'
+                                    : 'border-slate-700 bg-slate-950/70 text-slate-300 hover:bg-slate-800/70'
+                                }`}
+                              >
+                                <div className="text-xs font-semibold break-words">
+                                  {t('admin.cardPopupFlightDirIn')}
+                                </div>
+                                <div className="text-[11px] text-slate-400 mt-0.5 leading-snug break-words">
+                                  {t('admin.cardPopupFlightDirInHint')}
+                                </div>
+                              </button>
+                            </div>
+                            <p
+                              data-testid="admin-card-popup-flight-dir-example"
+                              className="text-[11px] font-mono-nums text-sky-300/90 break-words"
+                            >
+                              {t(
+                                cardPopupCfg.flightDir === 'in'
+                                  ? 'admin.cardPopupFlightDirInExample'
+                                  : 'admin.cardPopupFlightDirOutExample',
+                                {
+                                  slot: t(
+                                    `admin.cardPopupSlot.${cardPopupCfg.laneMap.hpLoss}` as const
+                                  ),
+                                }
+                              )}
+                            </p>
+                          </div>
+
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                             {CARD_POPUP_LANE_KINDS.map((kind: CardPopupLaneKind) => (
                               <label

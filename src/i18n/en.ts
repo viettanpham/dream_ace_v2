@@ -2138,6 +2138,16 @@ export const EN_TRANSLATIONS = {
   'admin.cardPopupLanesEnabled': 'Position by type (6 zones)',
   'admin.cardPopupLanesExample':
     'Example: On -> {hpLoss} · {buff}; Off -> random center zone.',
+  'admin.cardPopupFlightDirLabel': 'Text flight direction',
+  'admin.cardPopupFlightDirOut': 'From center out',
+  'admin.cardPopupFlightDirOutHint': 'Text spawns from the ship and flies out to its zone',
+  'admin.cardPopupFlightDirIn': 'From edge in',
+  'admin.cardPopupFlightDirInHint': 'Text flies from the card edge into its zone, as before',
+  'admin.cardPopupFlightDirOutExample':
+    'Selected: From center out — HP loss starts at card center and flies to {slot}',
+  'admin.cardPopupFlightDirInExample':
+    'Selected: From edge in — HP loss starts at card edge and flies to {slot}',
+  'admin.cardPopupFlightDirDisabledNote': 'Only active when Position by type is enabled',
   'admin.cardPopupLaneTableExample':
     'Example: HP loss -> {hpLoss} · Buff -> {buff}',
   'admin.cardPopupLaneKind.hpLoss': 'HP loss / Crit',

@@ -212,3 +212,11 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/components/AdminPanel.tsx — POPUP-LANE-1 switch, 6-kind zone table, 3 `fontPx` inputs w/ live examples, and reset button inside `AdminSection id="card-popup"`
 - src/i18n/{vi,en}.ts — POPUP-LANE-1 `admin.cardPopupLanes*`, `admin.cardPopupLaneKind.*`, `admin.cardPopupSlot.*`, `admin.cardPopupFont*`, `admin.cardPopupResetDefaults`
 - src/utils/__tests__/cardPopupLane1.test.ts — POPUP-LANE-1 5 unit tests (`getCardPopupLaneKind`, lane-bounded `pickCardPopupEndPoint`, disabled legacy parity, magnitude/crit font size, `resolveCardPopupConfig` monotonic clamp)
+- src/utils/cardPopupQueue.ts — POPUP-LANE-2 `CardPopupFlightDir` (`'out' | 'in'`, default `'out'`), `CARD_POPUP_CENTER_JITTER_PX = 6`, `sanitizeCardPopupFlightDir()`, center-out jitter in `pickCardPopupStartPoint()` & `syncCardPopupQueue()`
+- src/types/game.ts — POPUP-LANE-2 optional `AdminConfig.cardPopupFlightDir`
+- src/components/BattleUnitCard.tsx — POPUP-LANE-2 wires `adminConfig.cardPopupFlightDir` into `cardPopupCfg`
+- src/engine/migration.ts — POPUP-LANE-2 default & sanitizer for `cardPopupFlightDir` without save version bump
+- src/store/useGameStore.ts — POPUP-LANE-2 `sanitizeCardPopupFlightDir()` in `adminUpdateConfig` & `importSave`
+- src/components/AdminPanel.tsx — POPUP-LANE-2 `"Hướng bay của chữ"` 2-option toggle (`'out'`/`'in'`), live example, disabled note under lanes switch
+- src/i18n/{vi,en}.ts — POPUP-LANE-2 `admin.cardPopupFlightDir*` strings
+- src/utils/__tests__/cardPopupLane1.test.ts — POPUP-LANE-2 +3 tests (`out` center jitter, `in` edge start, no-lane/disabled parity & unknown dir fallback)

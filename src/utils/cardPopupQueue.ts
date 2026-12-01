@@ -32,6 +32,8 @@ export const DEFAULT_CARD_POPUP_ZONE_HEIGHT_PCT = 45;
 export const DEFAULT_CARD_POPUP_START_SCALE_PCT = 100;
 export const DEFAULT_CARD_POPUP_END_SCALE_PCT = 125;
 export const DEFAULT_CARD_POPUP_LANES_ENABLED = true;
+export const DEFAULT_CARD_POPUP_FLIGHT_DIR = 'out' as const;
+export const CARD_POPUP_CENTER_JITTER_PX = 6;
 export const DEFAULT_CARD_POPUP_FONT_MIN_PX = 14;
 export const DEFAULT_CARD_POPUP_FONT_NORMAL_PX = 18;
 export const DEFAULT_CARD_POPUP_FONT_MAX_PX = 27;
@@ -52,6 +54,7 @@ export const CARD_POPUP_FALLBACK_HEIGHT_PX = 84;
 
 export type CardPopupCategory = 'damage' | 'heal_shield_sp' | 'buff_debuff';
 export type CardEdge = 'top' | 'right' | 'bottom' | 'left';
+export type CardPopupFlightDir = 'out' | 'in';
 export type CardPopupLaneKind =
   | 'hpLoss'
   | 'hpGain'
@@ -130,6 +133,7 @@ export interface CardPopupConfig {
   startScalePct: number;
   endScalePct: number;
   lanesEnabled: boolean;
+  flightDir: CardPopupFlightDir;
   laneMap: Record<CardPopupLaneKind, CardPopupLaneSlot>;
   fontMinPx: number;
   fontNormalPx: number;
@@ -145,6 +149,7 @@ export interface CardPopupQueueOptions {
   startScalePct?: number;
   endScalePct?: number;
   lanesEnabled?: boolean;
+  flightDir?: CardPopupFlightDir;
   laneMap?: Partial<Record<CardPopupLaneKind, CardPopupLaneSlot>>;
   fontMinPx?: number;
   fontNormalPx?: number;
@@ -258,6 +263,10 @@ export function sanitizeCardPopupLanesEnabled(raw?: unknown): boolean {
   return typeof raw === 'boolean' ? raw : DEFAULT_CARD_POPUP_LANES_ENABLED;
 }
 
+export function sanitizeCardPopupFlightDir(raw?: unknown): CardPopupFlightDir {
+  return raw === 'in' ? 'in' : DEFAULT_CARD_POPUP_FLIGHT_DIR;
+}
+
 function isValidCardPopupLaneSlot(raw: unknown): raw is CardPopupLaneSlot {
   return (
     typeof raw === 'string' &&
@@ -338,6 +347,7 @@ export function resolveCardPopupConfig(raw?: {
   cardPopupStartScalePct?: unknown;
   cardPopupEndScalePct?: unknown;
   cardPopupLanesEnabled?: unknown;
+  cardPopupFlightDir?: unknown;
   cardPopupLaneMap?: unknown;
   cardPopupFontMinPx?: unknown;
   cardPopupFontNormalPx?: unknown;
@@ -357,6 +367,7 @@ export function resolveCardPopupConfig(raw?: {
     startScalePct: sanitizeCardPopupStartScalePct(raw?.cardPopupStartScalePct),
     endScalePct: sanitizeCardPopupEndScalePct(raw?.cardPopupEndScalePct),
     lanesEnabled: sanitizeCardPopupLanesEnabled(raw?.cardPopupLanesEnabled),
+    flightDir: sanitizeCardPopupFlightDir(raw?.cardPopupFlightDir),
     laneMap: sanitizeCardPopupLaneMap(raw?.cardPopupLaneMap),
     ...fontSizes,
   };
@@ -1062,7 +1073,8 @@ export function pickCardPopupStartPoint(
   cardHeight: number = CARD_POPUP_FALLBACK_HEIGHT_PX,
   rng: () => number = Math.random,
   insetPx: number = CARD_POPUP_INSET_PX,
-  laneOrSide?: CardPopupLaneSlot | 'left' | 'right' | null
+  laneOrSide?: CardPopupLaneSlot | 'left' | 'right' | null,
+  flightDir: CardPopupFlightDir = DEFAULT_CARD_POPUP_FLIGHT_DIR
 ): CardPopupStartPoint {
   const safeW = Math.max(
     24,
@@ -1079,6 +1091,8 @@ export function pickCardPopupStartPoint(
   const maxX = Math.max(minX, safeW - clampedInset);
   const minY = clampedInset;
   const maxY = Math.max(minY, safeH - clampedInset);
+  const centerX = safeW / 2;
+  const centerY = safeH / 2;
 
   let x = minX;
   let y = minY;
@@ -1088,18 +1102,34 @@ export function pickCardPopupStartPoint(
     laneOrSide &&
     laneOrSide !== 'random'
   ) {
-    const rollPos = Math.min(1, Math.max(0, rng()));
-    if (laneOrSide === 'left' || laneOrSide === 'right') {
-      edge = laneOrSide;
-      x = edge === 'left' ? minX : maxX;
-      y = minY + rollPos * (maxY - minY);
+    const resolvedDir = sanitizeCardPopupFlightDir(flightDir);
+    if (resolvedDir === 'out') {
+      edge =
+        laneOrSide === 'left' || laneOrSide === 'right'
+          ? laneOrSide
+          : isLeftZoneSlot(laneOrSide)
+          ? 'left'
+          : 'right';
+      const rollJx = Math.min(1, Math.max(0, rng()));
+      const rollJy = Math.min(1, Math.max(0, rng()));
+      const rawX = centerX + (rollJx * 2 - 1) * CARD_POPUP_CENTER_JITTER_PX;
+      const rawY = centerY + (rollJy * 2 - 1) * CARD_POPUP_CENTER_JITTER_PX;
+      x = Math.max(minX, Math.min(maxX, rawX));
+      y = Math.max(minY, Math.min(maxY, rawY));
     } else {
-      const rect = CARD_POPUP_ZONES[laneOrSide];
-      edge = isLeftZoneSlot(laneOrSide) ? 'left' : 'right';
-      x = edge === 'left' ? minX : maxX;
-      const rowMinY = minY + rect.yMin * (maxY - minY);
-      const rowMaxY = minY + rect.yMax * (maxY - minY);
-      y = rowMinY + rollPos * (rowMaxY - rowMinY);
+      const rollPos = Math.min(1, Math.max(0, rng()));
+      if (laneOrSide === 'left' || laneOrSide === 'right') {
+        edge = laneOrSide;
+        x = edge === 'left' ? minX : maxX;
+        y = minY + rollPos * (maxY - minY);
+      } else {
+        const rect = CARD_POPUP_ZONES[laneOrSide];
+        edge = isLeftZoneSlot(laneOrSide) ? 'left' : 'right';
+        x = edge === 'left' ? minX : maxX;
+        const rowMinY = minY + rect.yMin * (maxY - minY);
+        const rowMaxY = minY + rect.yMax * (maxY - minY);
+        y = rowMinY + rollPos * (rowMaxY - rowMinY);
+      }
     }
   } else {
     const category = getCardPopupCategory(popup);
@@ -1127,8 +1157,6 @@ export function pickCardPopupStartPoint(
     }
   }
 
-  const centerX = safeW / 2;
-  const centerY = safeH / 2;
   return {
     edge,
     x,
@@ -1457,6 +1485,7 @@ export function syncCardPopupQueue(
   };
 
   const lanesEnabled = sanitizeCardPopupLanesEnabled(options.lanesEnabled);
+  const flightDir = sanitizeCardPopupFlightDir(options.flightDir);
   const laneMap = sanitizeCardPopupLaneMap(options.laneMap);
   const fontSizes = sanitizeCardPopupFontSizes({
     minPx: options.fontMinPx,
@@ -1485,7 +1514,8 @@ export function syncCardPopupQueue(
       cardSize.height,
       rng,
       CARD_POPUP_INSET_PX,
-      activeZoneId
+      activeZoneId,
+      flightDir
     );
     const endPoint = pickCardPopupEndPoint(
       zoneCfg,

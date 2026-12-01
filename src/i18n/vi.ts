@@ -2141,6 +2141,16 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.cardPopupLanesEnabled': 'Vị trí theo loại (6 vùng)',
   'admin.cardPopupLanesExample':
     'Ví dụ: Bật -> {hpLoss} · {buff}; Tắt -> bay ngẫu nhiên giữa thẻ.',
+  'admin.cardPopupFlightDirLabel': 'Hướng bay của chữ',
+  'admin.cardPopupFlightDirOut': 'Từ giữa bay ra',
+  'admin.cardPopupFlightDirOutHint': 'Chữ phát ra từ con tàu rồi bay tới vùng của nó',
+  'admin.cardPopupFlightDirIn': 'Từ mép bay vào',
+  'admin.cardPopupFlightDirInHint': 'Chữ bay từ mép card vào vùng của nó, như trước',
+  'admin.cardPopupFlightDirOutExample':
+    'Đang chọn: Từ giữa bay ra — mất máu xuất phát ở giữa card rồi bay sang {slot}',
+  'admin.cardPopupFlightDirInExample':
+    'Đang chọn: Từ mép bay vào — mất máu xuất phát ở mép rồi bay vào {slot}',
+  'admin.cardPopupFlightDirDisabledNote': 'Chỉ có tác dụng khi bật Vị trí theo loại',
   'admin.cardPopupLaneTableExample':
     'Ví dụ: Mất máu -> {hpLoss} · Buff -> {buff}',
   'admin.cardPopupLaneKind.hpLoss': 'Mất máu / Chí mạng',

@@ -418,6 +418,7 @@ import type {
 } from '../types/game';
 import {
   sanitizeCardPopupEndScalePct,
+  sanitizeCardPopupFlightDir,
   sanitizeCardPopupFlightMs,
   sanitizeCardPopupFontSizes,
   sanitizeCardPopupLaneMap,
@@ -7769,6 +7770,11 @@ export const useGameStore = create<GameStoreState>()(
                 ? patch.cardPopupLanesEnabled
                 : state.adminConfig.cardPopupLanesEnabled
             ),
+            cardPopupFlightDir: sanitizeCardPopupFlightDir(
+              patch.cardPopupFlightDir !== undefined
+                ? patch.cardPopupFlightDir
+                : state.adminConfig.cardPopupFlightDir
+            ),
             cardPopupLaneMap: sanitizeCardPopupLaneMap(
               patch.cardPopupLaneMap !== undefined
                 ? {
@@ -8225,6 +8231,9 @@ export const useGameStore = create<GameStoreState>()(
               ),
               cardPopupLanesEnabled: sanitizeCardPopupLanesEnabled(
                 rawAdmin.cardPopupLanesEnabled
+              ),
+              cardPopupFlightDir: sanitizeCardPopupFlightDir(
+                rawAdmin.cardPopupFlightDir
               ),
               cardPopupLaneMap: sanitizeCardPopupLaneMap(
                 rawAdmin.cardPopupLaneMap
