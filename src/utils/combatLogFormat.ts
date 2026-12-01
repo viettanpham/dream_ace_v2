@@ -9,6 +9,7 @@ import {
   getStatShort,
   getStatusDisplayName,
   getStatusLabel,
+  resolveLogUnitName,
   translate,
 } from '../i18n';
 import type {
@@ -446,11 +447,11 @@ export function parseStructuredCombatLogRow(
 
   const actorFromParams =
     typeof p.actor === 'string' && p.actor.trim().length > 0
-      ? p.actor
-      : entry.actorName || '';
+      ? resolveLogUnitName(lang, p.actor)
+      : resolveLogUnitName(lang, entry.actorName || '');
   const targetFromParams =
     typeof p.target === 'string' && p.target.trim().length > 0
-      ? p.target
+      ? resolveLogUnitName(lang, p.target)
       : null;
   const skillId =
     typeof p.skillId === 'string' && p.skillId.trim().length > 0

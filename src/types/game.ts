@@ -1262,6 +1262,8 @@ export interface CombatUnit {
   animState: UnitAnimState;
 }
 
+export const CLOAKED_SHIP_LOG_TOKEN = '__CLOAKED_SHIP__';
+
 export type ActionType = 'attack' | 'skill' | 'defend';
 
 export type PopupTone =

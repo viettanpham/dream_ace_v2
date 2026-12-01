@@ -35,6 +35,7 @@ import {
   useBuffCard as useBuffCardEngine,
   type UseBuffCardResult,
 } from '../engine/buffCards';
+import { displayUnitName } from '../engine/statusEngine';
 import {
   applyEventModifiersToBattleRewards,
   decrementCombatEventsAfterBattle,
@@ -4980,7 +4981,13 @@ export const useGameStore = create<GameStoreState>()(
       logRadarInvalidTarget: (targetName, reasonKey) => {
         const { battle } = get();
         if (!battle || battle.summary) return;
-        const cleanTarget = String(targetName ?? '').trim() || '—';
+        const rawTarget = String(targetName ?? '').trim() || '—';
+        const matchedEnemy = battle.units.find(
+          (u) => u.side === 'enemy' && u.name === rawTarget
+        );
+        const cleanTarget = matchedEnemy
+          ? displayUnitName(matchedEnemy, 'ally')
+          : rawTarget;
         const nextEntry: CombatLogEntry = {
           id: `log_inv_${Date.now()}_${battle.log.length}`,
           round: battle.round,

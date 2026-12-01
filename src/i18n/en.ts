@@ -794,6 +794,7 @@ export const EN_TRANSLATIONS = {
   'summary.nextSortie': 'Next Sortie',
 
   // Combat Log Templates
+  'log.cloakedShip': 'Cloaked ship',
   'log.battleStart':
     'Engagement started at {sector} ({difficulty}). Turn order sorted by Speed.',
   'log.defenderReinforcements': 'Defender reinforcements: +{n} ships ({side})',

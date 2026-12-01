@@ -796,6 +796,7 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'summary.nextSortie': 'Xuất kích tiếp',
 
   // Combat Log Templates
+  'log.cloakedShip': 'Tàu ẩn',
   'log.battleStart':
     'Bắt đầu giao tranh tại {sector} ({difficulty}). Thứ tự lượt xếp theo Tốc độ.',
   'log.defenderReinforcements': 'Quân tiếp viện phòng thủ: +{n} tàu ({side})',

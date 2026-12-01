@@ -47,6 +47,7 @@ import {
 } from '../data/skills';
 import { SUPPLY_TEMPLATES } from '../data/consumables';
 import {
+  displayUnitName,
   getCasterHealPowerMult,
   getCasterShieldPowerMult,
   getStatusKey,
@@ -55,6 +56,8 @@ import {
   processRegistryTickEffects,
   tickStatusDurations,
 } from './statusEngine';
+
+export { displayUnitName };
 import {
   buildEnrageActivationLogs,
   computeCritWithOverflow,
@@ -1014,17 +1017,18 @@ export function createInitialBattleState(
       }
     }
     if (parts.length === 0) return;
+    const actorLogName = displayUnitName(unit, 'ally');
     npcBuffLogs.push({
       id: nextId('log'),
       round: 1,
-      actorName: unit.name,
+      actorName: actorLogName,
       actorSide: unit.side,
       actorIsPlayer: false,
       actorIsBoss: unit.isBoss,
       tag: 'SYSTEM',
       templateKey: 'log.npcBuffCards',
       params: {
-        actor: unit.name,
+        actor: actorLogName,
         cards: parts.join(','),
       },
     });
@@ -1697,14 +1701,16 @@ function applyDamageToUnit(
       text: 'INVINCIBLE',
       tone: 'shield',
     });
+    const targetLogName = displayUnitName(curTarget, 'ally');
+    const attackerLogName = displayUnitName(curAttacker, 'ally');
     logs.push({
       id: nextId('log'),
       round: options.round,
-      actorName: curTarget.name,
+      actorName: targetLogName,
       actorSide: curTarget.side,
       tag: 'SHIELD',
       templateKey: 'log.invincibleBlock',
-      params: { target: curTarget.name, actor: curAttacker.name },
+      params: { target: targetLogName, actor: attackerLogName },
     });
     options.events?.push({
       id: nextId('ev'),
@@ -1787,16 +1793,18 @@ function applyDamageToUnit(
       }
     );
 
+    const counterActorName = displayUnitName(curTarget, 'ally');
+    const counterTargetName = displayUnitName(curAttacker, 'ally');
     logs.push({
       id: nextId('log'),
       round: options.round,
-      actorName: curTarget.name,
+      actorName: counterActorName,
       actorSide: curTarget.side,
       tag: 'EVADE',
       templateKey: 'log.counterAttack',
       params: {
-        target: curTarget.name,
-        actor: curAttacker.name,
+        target: counterActorName,
+        actor: counterTargetName,
         damage: counterRes.damageDealt,
       },
     });
@@ -1856,16 +1864,18 @@ function applyDamageToUnit(
       text: forceDodge ? 'BARREL ROLL' : 'EVADED',
       tone: 'evade',
     });
+    const evadeTargetName = displayUnitName(curTarget, 'ally');
+    const evadeActorName = displayUnitName(curAttacker, 'ally');
     logs.push({
       id: nextId('log'),
       round: options.round,
-      actorName: curTarget.name,
+      actorName: evadeTargetName,
       actorSide: curTarget.side,
       tag: 'EVADE',
       templateKey: 'log.evade',
       params: {
-        target: curTarget.name,
-        actor: curAttacker.name,
+        target: evadeTargetName,
+        actor: evadeActorName,
         skillId: options.actionMeta.skillId,
         hitIndex: options.actionMeta.hitIndex,
         totalHits: options.actionMeta.totalHits,
@@ -2042,16 +2052,18 @@ function applyDamageToUnit(
     });
   }
 
+  const attackerLogName = displayUnitName(curAttacker, 'ally');
+  const targetLogName = displayUnitName(curTarget, 'ally');
   logs.push({
     id: nextId('log'),
     round: options.round,
-    actorName: curAttacker.name,
+    actorName: attackerLogName,
     actorSide: curAttacker.side,
     tag: isCrit ? 'CRIT' : hitShieldOnly ? 'SHIELD' : options.tag,
     templateKey: 'log.damage',
     params: {
-      actor: curAttacker.name,
-      target: curTarget.name,
+      actor: attackerLogName,
+      target: targetLogName,
       skillId: options.actionMeta.skillId,
       hitIndex: options.actionMeta.hitIndex,
       totalHits: options.actionMeta.totalHits,
@@ -2097,12 +2109,12 @@ function applyDamageToUnit(
     logs.push({
       id: nextId('log'),
       round: options.round,
-      actorName: curTarget.name,
+      actorName: targetLogName,
       actorSide: curTarget.side,
       tag: 'KO',
       templateKey: 'log.destroyed',
       params: {
-        target: curTarget.name,
+        target: targetLogName,
         classId: curTarget.classId,
       },
     });
@@ -2174,6 +2186,7 @@ function applyDamageToUnit(
 export interface ApplyShieldCrackedSource {
   actorId?: string;
   actorName?: string;
+  actorLogName?: string;
   skillId?: string;
   round?: number;
   magnitude?: number;
@@ -2197,6 +2210,8 @@ export function applyShieldCracked(
   const src: ApplyShieldCrackedSource =
     typeof source === 'string' ? { actorName: source } : source;
   const actorName = src.actorName ?? 'System';
+  const actorLogName = src.actorLogName ?? actorName;
+  const targetLogName = displayUnitName(target, 'ally');
   const round = src.round ?? 1;
 
   if (target.shield <= 0 || hasStatus(target, 'shield_break')) {
@@ -2207,11 +2222,11 @@ export function applyShieldCracked(
         {
           id: nextId('log'),
           round,
-          actorName,
+          actorName: actorLogName,
           tag: 'STATUS',
           templateKey: 'log.shieldCrackNoShield',
           params: {
-            target: target.name,
+            target: targetLogName,
           },
         },
       ],
@@ -2252,11 +2267,11 @@ export function applyShieldCracked(
       {
         id: nextId('log'),
         round,
-        actorName,
+        actorName: actorLogName,
         tag: 'STATUS',
         templateKey: 'log.statusApplied',
         params: {
-          target: target.name,
+          target: targetLogName,
           status: 'shield_cracked',
           turns: safeTurns,
         },
@@ -2325,7 +2340,7 @@ function tryInflictStatus(
         tag: 'STATUS',
         templateKey: 'log.statusApplied',
         params: {
-          target: target.name,
+          target: displayUnitName(target, 'ally'),
           status: entry.type,
           turns: entry.turnsRemaining,
         },
@@ -2502,15 +2517,16 @@ export function resolveSpTransfer(
     sp: nextActorSp,
   };
 
+  const actorLogName = displayUnitName(actor, 'ally');
   const logEntry: CombatLogEntry = {
     id: nextIdFn('log'),
     round,
-    actorName: actor.name,
+    actorName: actorLogName,
     actorSide: actor.side,
     tag: 'HEAL',
     templateKey: 'log.spTransfer',
     params: {
-      actor: actor.name,
+      actor: actorLogName,
       skillId,
       amount: totalMoved,
       count: recipientIds.length,
@@ -2735,12 +2751,12 @@ function resolveUnitActionCore(
         logs.push({
           id: nextId('log'),
           round,
-          actorName: actor.name,
+          actorName: displayUnitName(actor, 'ally'),
           actorSide: actor.side,
           tag: 'SHIELD',
           templateKey: 'log.shieldRegen',
           params: {
-            target: actor.name,
+            target: displayUnitName(actor, 'ally'),
             amount: shieldRegen.amount,
             reason: shieldRegen.reason,
             multPct: shieldRegen.multPct,
@@ -2782,12 +2798,12 @@ function resolveUnitActionCore(
         logs.push({
           id: nextId('log'),
           round,
-          actorName: actor.name,
+          actorName: displayUnitName(actor, 'ally'),
           actorSide: actor.side,
           tag: 'HEAL',
           templateKey: 'log.hpRegen',
           params: {
-            target: actor.name,
+            target: displayUnitName(actor, 'ally'),
             amount: passiveHpGain,
             pct: Number(passiveHpRegenPct.toFixed(2)),
             classId: actor.classId,
@@ -2831,11 +2847,11 @@ function resolveUnitActionCore(
         logs.push({
           id: nextId('log'),
           round,
-          actorName: actor.name,
+          actorName: displayUnitName(actor, 'ally'),
           actorSide: actor.side,
           tag: 'HEAL',
           templateKey: 'log.regenTick',
-          params: { target: actor.name, amount: healAmt },
+          params: { target: displayUnitName(actor, 'ally'), amount: healAmt },
         });
       }
     }
@@ -2879,11 +2895,11 @@ function resolveUnitActionCore(
         logs.push({
           id: nextId('log'),
           round,
-          actorName: actor.name,
+          actorName: displayUnitName(actor, 'ally'),
           actorSide: actor.side,
           tag: 'STATUS',
           templateKey: 'log.burnTick',
-          params: { target: actor.name, damage: burnDmg },
+          params: { target: displayUnitName(actor, 'ally'), damage: burnDmg },
         });
       }
       if (burnedOut) {
@@ -2900,11 +2916,11 @@ function resolveUnitActionCore(
         logs.push({
           id: nextId('log'),
           round,
-          actorName: actor.name,
+          actorName: displayUnitName(actor, 'ally'),
           actorSide: actor.side,
           tag: 'KO',
           templateKey: 'log.destroyed',
-          params: { target: actor.name, classId: actor.classId },
+          params: { target: displayUnitName(actor, 'ally'), classId: actor.classId },
         });
       }
     }
@@ -2944,12 +2960,12 @@ function resolveUnitActionCore(
         logs.push({
           id: nextId('log'),
           round,
-          actorName: actor.name,
+          actorName: displayUnitName(actor, 'ally'),
           actorSide: actor.side,
           tag: 'STATUS',
           templateKey: 'log.statusExpired',
           params: {
-            target: actor.name,
+            target: displayUnitName(actor, 'ally'),
             status: exp.type,
             ...(exp.registryId ? { registryId: exp.registryId } : {}),
           },
@@ -3102,11 +3118,11 @@ function resolveUnitActionCore(
     logs.push({
       id: nextId('log'),
       round,
-      actorName: actor.name,
+      actorName: displayUnitName(nextUnits[actorIdx], 'ally'),
       actorSide: actor.side,
       tag: 'DEFEND',
       templateKey: 'log.defend',
-      params: { actor: actor.name, shieldRecovered, spRecovered },
+      params: { actor: displayUnitName(nextUnits[actorIdx], 'ally'), shieldRecovered, spRecovered },
     });
 
     return {
@@ -3198,11 +3214,11 @@ function resolveUnitActionCore(
           logs.push({
             id: nextId('log'),
             round,
-            actorName: act.name,
+            actorName: displayUnitName(nextUnits[actorIdx], 'ally'),
             actorSide: act.side,
             tag: 'SKILL',
             templateKey: 'log.buffApplied',
-            params: { actor: act.name, skillId: skill.id, spCost: usability.spCost },
+            params: { actor: displayUnitName(nextUnits[actorIdx], 'ally'), skillId: skill.id, spCost: usability.spCost },
           });
           return {
             updatedUnits: nextUnits,
@@ -3233,11 +3249,11 @@ function resolveUnitActionCore(
           logs.push({
             id: nextId('log'),
             round,
-            actorName: act.name,
+            actorName: displayUnitName(nextUnits[actorIdx], 'ally'),
             actorSide: act.side,
             tag: 'SKILL',
             templateKey: 'log.buffApplied',
-            params: { actor: act.name, skillId: skill.id, spCost: usability.spCost },
+            params: { actor: displayUnitName(nextUnits[actorIdx], 'ally'), skillId: skill.id, spCost: usability.spCost },
           });
           return {
             updatedUnits: nextUnits,
@@ -3268,11 +3284,11 @@ function resolveUnitActionCore(
           logs.push({
             id: nextId('log'),
             round,
-            actorName: act.name,
+            actorName: displayUnitName(nextUnits[actorIdx], 'ally'),
             actorSide: act.side,
             tag: 'SKILL',
             templateKey: 'log.buffApplied',
-            params: { actor: act.name, skillId: skill.id, spCost: usability.spCost },
+            params: { actor: displayUnitName(nextUnits[actorIdx], 'ally'), skillId: skill.id, spCost: usability.spCost },
           });
           return {
             updatedUnits: nextUnits,
@@ -3303,11 +3319,11 @@ function resolveUnitActionCore(
           logs.push({
             id: nextId('log'),
             round,
-            actorName: act.name,
+            actorName: displayUnitName(nextUnits[actorIdx], 'ally'),
             actorSide: act.side,
             tag: 'SKILL',
             templateKey: 'log.buffApplied',
-            params: { actor: act.name, skillId: skill.id, spCost: usability.spCost },
+            params: { actor: displayUnitName(nextUnits[actorIdx], 'ally'), skillId: skill.id, spCost: usability.spCost },
           });
           return {
             updatedUnits: nextUnits,
@@ -3338,11 +3354,11 @@ function resolveUnitActionCore(
           logs.push({
             id: nextId('log'),
             round,
-            actorName: act.name,
+            actorName: displayUnitName(nextUnits[actorIdx], 'ally'),
             actorSide: act.side,
             tag: 'SKILL',
             templateKey: 'log.buffApplied',
-            params: { actor: act.name, skillId: skill.id, spCost: usability.spCost },
+            params: { actor: displayUnitName(nextUnits[actorIdx], 'ally'), skillId: skill.id, spCost: usability.spCost },
           });
           return {
             updatedUnits: nextUnits,
@@ -3373,11 +3389,11 @@ function resolveUnitActionCore(
           logs.push({
             id: nextId('log'),
             round,
-            actorName: act.name,
+            actorName: displayUnitName(nextUnits[actorIdx], 'ally'),
             actorSide: act.side,
             tag: 'SKILL',
             templateKey: 'log.buffApplied',
-            params: { actor: act.name, skillId: skill.id, spCost: usability.spCost },
+            params: { actor: displayUnitName(nextUnits[actorIdx], 'ally'), skillId: skill.id, spCost: usability.spCost },
           });
           return {
             updatedUnits: nextUnits,
@@ -3408,11 +3424,11 @@ function resolveUnitActionCore(
           logs.push({
             id: nextId('log'),
             round,
-            actorName: act.name,
+            actorName: displayUnitName(nextUnits[actorIdx], 'ally'),
             actorSide: act.side,
             tag: 'SKILL',
             templateKey: 'log.buffApplied',
-            params: { actor: act.name, skillId: skill.id, spCost: usability.spCost },
+            params: { actor: displayUnitName(nextUnits[actorIdx], 'ally'), skillId: skill.id, spCost: usability.spCost },
           });
           return {
             updatedUnits: nextUnits,
@@ -3447,12 +3463,12 @@ function resolveUnitActionCore(
           logs.push({
             id: nextId('log'),
             round,
-            actorName: act.name,
+            actorName: displayUnitName(nextUnits[actorIdx], 'ally'),
             actorSide: act.side,
             tag: 'SKILL',
             templateKey: 'log.stanceToggle',
             params: {
-              actor: act.name,
+              actor: displayUnitName(nextUnits[actorIdx], 'ally'),
               skillId: skill.id,
               state: turningOff ? 'OFF' : 'ON',
             },
@@ -3505,12 +3521,12 @@ function resolveUnitActionCore(
           logs.push({
             id: nextId('log'),
             round,
-            actorName: act.name,
+            actorName: displayUnitName(nextUnits[actorIdx], 'ally'),
             actorSide: act.side,
             tag: 'SKILL',
             templateKey: 'log.stanceToggle',
             params: {
-              actor: act.name,
+              actor: displayUnitName(nextUnits[actorIdx], 'ally'),
               skillId: skill.id,
               state: turningOff ? 'OFF' : 'ON',
             },
@@ -3545,11 +3561,11 @@ function resolveUnitActionCore(
           logs.push({
             id: nextId('log'),
             round,
-            actorName: act.name,
+            actorName: displayUnitName(nextUnits[actorIdx], 'ally'),
             actorSide: act.side,
             tag: 'SKILL',
             templateKey: 'log.buffApplied',
-            params: { actor: act.name, skillId: skill.id, spCost: usability.spCost },
+            params: { actor: displayUnitName(nextUnits[actorIdx], 'ally'), skillId: skill.id, spCost: usability.spCost },
           });
           return {
             updatedUnits: nextUnits,
@@ -3598,21 +3614,21 @@ function resolveUnitActionCore(
           logs.push({
             id: nextId('log'),
             round,
-            actorName: act.name,
+            actorName: displayUnitName(nextUnits[actorIdx], 'ally'),
             actorSide: act.side,
             tag: 'SKILL',
             templateKey: 'log.buffApplied',
-            params: { actor: act.name, skillId: skill.id, spCost: usability.spCost },
+            params: { actor: displayUnitName(nextUnits[actorIdx], 'ally'), skillId: skill.id, spCost: usability.spCost },
           });
           if (targetRetreatRow !== act.row) {
             logs.push({
               id: nextId('log'),
               round,
-              actorName: act.name,
+              actorName: displayUnitName(nextUnits[actorIdx], 'ally'),
               actorSide: act.side,
               tag: 'SKILL',
               templateKey: 'log.unitMovesRow',
-              params: { actor: act.name, row: targetRetreatRow },
+              params: { actor: displayUnitName(nextUnits[actorIdx], 'ally'), row: targetRetreatRow },
             });
           }
           return {
@@ -3644,11 +3660,11 @@ function resolveUnitActionCore(
           logs.push({
             id: nextId('log'),
             round,
-            actorName: act.name,
+            actorName: displayUnitName(nextUnits[actorIdx], 'ally'),
             actorSide: act.side,
             tag: 'SKILL',
             templateKey: 'log.buffApplied',
-            params: { actor: act.name, skillId: skill.id, spCost: usability.spCost },
+            params: { actor: displayUnitName(nextUnits[actorIdx], 'ally'), skillId: skill.id, spCost: usability.spCost },
           });
           return {
             updatedUnits: nextUnits,
@@ -3678,11 +3694,11 @@ function resolveUnitActionCore(
           logs.push({
             id: nextId('log'),
             round,
-            actorName: act.name,
+            actorName: displayUnitName(nextUnits[actorIdx], 'ally'),
             actorSide: act.side,
             tag: 'SKILL',
             templateKey: 'log.buffApplied',
-            params: { actor: act.name, skillId: skill.id, spCost: usability.spCost },
+            params: { actor: displayUnitName(nextUnits[actorIdx], 'ally'), skillId: skill.id, spCost: usability.spCost },
           });
           return {
             updatedUnits: nextUnits,
@@ -3723,11 +3739,11 @@ function resolveUnitActionCore(
           logs.push({
             id: nextId('log'),
             round,
-            actorName: act.name,
+            actorName: displayUnitName(nextUnits[actorIdx], 'ally'),
             actorSide: act.side,
             tag: 'SKILL',
             templateKey: 'log.buffApplied',
-            params: { actor: act.name, skillId: skill.id, spCost: usability.spCost },
+            params: { actor: displayUnitName(nextUnits[actorIdx], 'ally'), skillId: skill.id, spCost: usability.spCost },
           });
           return {
             updatedUnits: nextUnits,
@@ -3762,11 +3778,11 @@ function resolveUnitActionCore(
           logs.push({
             id: nextId('log'),
             round,
-            actorName: act.name,
+            actorName: displayUnitName(nextUnits[actorIdx], 'ally'),
             actorSide: act.side,
             tag: 'SKILL',
             templateKey: 'log.charging',
-            params: { actor: act.name, skillId: skill.id },
+            params: { actor: displayUnitName(nextUnits[actorIdx], 'ally'), skillId: skill.id },
           });
           return {
             updatedUnits: nextUnits,
@@ -4008,7 +4024,7 @@ function resolveUnitActionCore(
                     sourceSkillId: skill.id,
                   },
                   1.0,
-                  act.name,
+                  displayUnitName(nextUnits[actorIdx], 'ally'),
                   round,
                   rng,
                   events,
@@ -4025,6 +4041,7 @@ function resolveUnitActionCore(
                   {
                     actorId: act.id,
                     actorName: act.name,
+                    actorLogName: displayUnitName(nextUnits[actorIdx], 'ally'),
                     skillId: skill.id,
                     round,
                     magnitude: sanitizeShieldCrackedMult(
@@ -4075,7 +4092,7 @@ function resolveUnitActionCore(
                 sourceSkillId: skill.id,
               },
               1.0,
-              act.name,
+              displayUnitName(act, 'ally'),
               round,
               rng,
               events,
@@ -4173,13 +4190,13 @@ function resolveUnitActionCore(
           logs.push({
             id: nextId('log'),
             round,
-            actorName: act.name,
+            actorName: displayUnitName(act, 'ally'),
             actorSide: act.side,
             tag: 'STATUS',
             templateKey:
               revealedNames.length > 0 ? 'log.scanReveal' : 'log.scanRevealNone',
             params: {
-              actor: act.name,
+              actor: displayUnitName(act, 'ally'),
               skillId: skill.id,
               revealed: revealedCount,
               ...(revealedNames.length > 0
@@ -4291,13 +4308,13 @@ function resolveUnitActionCore(
             logs.push({
               id: nextId('log'),
               round,
-              actorName: act.name,
+              actorName: displayUnitName(act, 'ally'),
               actorSide: act.side,
               tag: 'HEAL',
               templateKey: 'log.healSingle',
               params: {
-                actor: act.name,
-                target: chosenAlly.name,
+                actor: displayUnitName(act, 'ally'),
+                target: displayUnitName(chosenAlly, 'ally'),
                 skillId: skill.id,
                 amount: healAmt,
                 ...(overflowShield > 0 ? { overflowShield } : {}),
@@ -4349,13 +4366,13 @@ function resolveUnitActionCore(
             logs.push({
               id: nextId('log'),
               round,
-              actorName: act.name,
+              actorName: displayUnitName(act, 'ally'),
               actorSide: act.side,
               tag: 'HEAL',
               templateKey: 'log.energize',
               params: {
-                actor: act.name,
-                target: chosenAlly.name,
+                actor: displayUnitName(act, 'ally'),
+                target: displayUnitName(chosenAlly, 'ally'),
                 skillId: skill.id,
                 amount: spGain,
               },
@@ -4447,11 +4464,11 @@ function resolveUnitActionCore(
           logs.push({
             id: nextId('log'),
             round,
-            actorName: act.name,
+            actorName: displayUnitName(act, 'ally'),
             actorSide: act.side,
             tag: 'HEAL',
             templateKey: 'log.buffApplied',
-            params: { actor: act.name, skillId: skill.id, spCost: usability.spCost },
+            params: { actor: displayUnitName(act, 'ally'), skillId: skill.id, spCost: usability.spCost },
           });
           return {
             updatedUnits: nextUnits,
@@ -4526,12 +4543,12 @@ function resolveUnitActionCore(
           logs.push({
             id: nextId('log'),
             round,
-            actorName: act.name,
+            actorName: displayUnitName(act, 'ally'),
             actorSide: act.side,
             tag: 'HEAL',
             templateKey: 'log.healSquad',
             params: {
-              actor: act.name,
+              actor: displayUnitName(act, 'ally'),
               skillId: skill.id,
               spCost: usability.spCost,
               total: totalRestored,
@@ -4592,11 +4609,11 @@ function resolveUnitActionCore(
           logs.push({
             id: nextId('log'),
             round,
-            actorName: act.name,
+            actorName: displayUnitName(act, 'ally'),
             actorSide: act.side,
             tag: 'SKILL',
             templateKey: 'log.buffApplied',
-            params: { actor: act.name, skillId: skill.id, spCost: usability.spCost },
+            params: { actor: displayUnitName(act, 'ally'), skillId: skill.id, spCost: usability.spCost },
           });
           return {
             updatedUnits: nextUnits,
@@ -4644,11 +4661,11 @@ function resolveUnitActionCore(
             logs.push({
               id: nextId('log'),
               round,
-              actorName: act.name,
+              actorName: displayUnitName(act, 'ally'),
               actorSide: act.side,
               tag: 'SKILL',
               templateKey: 'log.buffApplied',
-              params: { actor: act.name, skillId: skill.id, spCost: usability.spCost },
+              params: { actor: displayUnitName(act, 'ally'), skillId: skill.id, spCost: usability.spCost },
             });
             return {
               updatedUnits: nextUnits,
@@ -4704,11 +4721,11 @@ function resolveUnitActionCore(
           logs.push({
             id: nextId('log'),
             round,
-            actorName: act.name,
+            actorName: displayUnitName(act, 'ally'),
             actorSide: act.side,
             tag: 'STATUS',
             templateKey: 'log.statusCleansed',
-            params: { actor: act.name },
+            params: { actor: displayUnitName(act, 'ally') },
           });
           return {
             updatedUnits: nextUnits,
@@ -4795,12 +4812,12 @@ function resolveUnitActionCore(
           logs.push({
             id: nextId('log'),
             round,
-            actorName: act.name,
+            actorName: displayUnitName(act, 'ally'),
             actorSide: act.side,
             tag: 'HEAL',
             templateKey: 'log.healSquad',
             params: {
-              actor: act.name,
+              actor: displayUnitName(act, 'ally'),
               skillId: skill.id,
               spCost: usability.spCost,
               total: totalRestored,
@@ -4932,11 +4949,11 @@ function resolveUnitActionCore(
       logs.push({
         id: nextId('log'),
         round,
-        actorName: actor.name,
+        actorName: displayUnitName(actor, 'ally'),
         actorSide: actor.side,
         tag: 'STATUS',
         templateKey: 'log.silencedBlocked',
-        params: { actor: actor.name },
+        params: { actor: displayUnitName(actor, 'ally') },
       });
     }
   }
@@ -5013,6 +5030,7 @@ function resolveUnitActionCore(
             {
               actorId: actor.id,
               actorName: actor.name,
+              actorLogName: displayUnitName(nextUnits[actorIdx], 'ally'),
               round,
               magnitude: sanitizeShieldCrackedMult(
                 adminConfig?.shieldCrackedMult
@@ -5033,7 +5051,7 @@ function resolveUnitActionCore(
             sourceName: actor.name,
           },
           archDef.statusChance * 0.55,
-          actor.name,
+          displayUnitName(nextUnits[actorIdx], 'ally'),
           round,
           rng,
           events,
@@ -5133,16 +5151,18 @@ function resolveUnitActionCore(
           text: `SPLASH -${actualSplash}`,
           tone: 'damage',
         });
+        const attackerLogName = displayUnitName(nextUnits[actorIdx], 'ally');
+        const splashTargetLogName = displayUnitName(nextUnits[oIdx], 'ally');
         logs.push({
           id: nextId('log'),
           round,
-          actorName: actor.name,
+          actorName: attackerLogName,
           actorSide: actor.side,
           tag: 'ATTACK',
           templateKey: 'log.splashDamage',
           params: {
-            actor: actor.name,
-            target: otherOpponent.name,
+            actor: attackerLogName,
+            target: splashTargetLogName,
             damage: actualSplash,
           },
         });
@@ -5158,14 +5178,15 @@ function resolveUnitActionCore(
           type: 'kill',
           flags: { splash: true, kill: true },
         });
+        const splashKoLogName = displayUnitName(nextUnits[oIdx], 'ally');
         logs.push({
           id: nextId('log'),
           round,
-          actorName: otherOpponent.name,
+          actorName: splashKoLogName,
           actorSide: otherOpponent.side,
           tag: 'KO',
           templateKey: 'log.destroyed',
-          params: { target: otherOpponent.name, classId: otherOpponent.classId },
+          params: { target: splashKoLogName, classId: otherOpponent.classId },
         });
       }
     }
