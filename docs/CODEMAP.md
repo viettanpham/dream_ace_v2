@@ -280,3 +280,11 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/components/__tests__/adminUx3a.test.tsx — ADMIN-UX-4 updated `display` tab section list to include `notice-banner`
 - src/components/__tests__/adminUx3b.test.tsx — ADMIN-UX-4 updated `skills` tab expected count from 5 to 6 (`skill-limits`)
 - src/components/__tests__/adminUx4.test.tsx — ADMIN-UX-4 2 tests (`battle-size` stripped + level-offset at top of `enemy-level`; moved fields unique & inside collapsed new sections)
+- src/components/admin/adminSectionMeta.ts — ADMIN-UX-5 added `titleKey` & `descKey` (`TranslationKey`) to every `ADMIN_SECTION_META` entry (64 sections)
+- src/utils/adminSearch.ts — ADMIN-UX-5 pure helpers `normalizeVi` & `searchAdminSections` (ranked <= 8 results, all-word match across title/desc)
+- src/components/admin/AdminSection.tsx — ADMIN-UX-5 added `focusSection(id)` / `clearFocus()` (`{id, version}`) to `AdminSectionsProvider` + auto-open/storage/scrollIntoView/1.5s accent ring
+- src/components/admin/AdminSearch.tsx — ADMIN-UX-5 search input (`admin-search-input`, Esc/Enter/clear) + <= 8 accent chips (`admin-search-result-<id>`) + empty state (`admin-search-empty`) keeping local `query`
+- src/i18n/vi.ts — ADMIN-UX-5 added `admin.search.{placeholder,empty,clear}`
+- src/i18n/en.ts — ADMIN-UX-5 added `admin.search.{placeholder,empty,clear}`
+- src/components/AdminPanel.tsx — ADMIN-UX-5 lifted `<AdminSectionsProvider>` to modal root, mounted `<AdminSearch />` directly above `<AdminTabBar />` (`clearFocus()` on tab click)
+- src/components/__tests__/adminUx5.test.tsx — ADMIN-UX-5 3 tests (`normalizeVi`/`searchAdminSections`, cross-tab jump & open on `price-table`, `Escape` clears results)

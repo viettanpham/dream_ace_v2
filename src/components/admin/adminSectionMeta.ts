@@ -69,6 +69,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import rawAdminTheme from '../../data/adminTheme.json';
+import type { TranslationKey } from '../../i18n/en';
 
 export type AdminThemeTabId =
   | 'pilot'
@@ -215,132 +216,494 @@ export interface AdminSectionMetaEntry {
   icon: LucideIcon;
   group: AdminGroupId;
   tab: AdminThemeTabId;
+  titleKey: TranslationKey;
+  descKey: TranslationKey;
 }
 
 export const ADMIN_SECTION_META: Record<string, AdminSectionMetaEntry> = {
   // pilot / pilot
-  'pilot-level-exp': { icon: TrendingUp, group: 'pilot', tab: 'pilot' },
-  'pilot-stats-gears': { icon: Sliders, group: 'pilot', tab: 'pilot' },
-  'pilot-currency': { icon: Coins, group: 'pilot', tab: 'pilot' },
+  'pilot-level-exp': {
+    icon: TrendingUp,
+    group: 'pilot',
+    tab: 'pilot',
+    titleKey: 'admin.pilotSection.levelExp.title',
+    descKey: 'admin.pilotSection.levelExp.desc',
+  },
+  'pilot-stats-gears': {
+    icon: Sliders,
+    group: 'pilot',
+    tab: 'pilot',
+    titleKey: 'admin.pilotSection.statsGears.title',
+    descKey: 'admin.pilotSection.statsGears.desc',
+  },
+  'pilot-currency': {
+    icon: Coins,
+    group: 'pilot',
+    tab: 'pilot',
+    titleKey: 'admin.pilotSection.currency.title',
+    descKey: 'admin.pilotSection.currency.desc',
+  },
 
   // items / items
-  'inventory-capacity': { icon: Archive, group: 'items', tab: 'items' },
-  'items-generator': { icon: PackagePlus, group: 'items', tab: 'items' },
-  'items-delete': { icon: Trash2, group: 'items', tab: 'items' },
+  'inventory-capacity': {
+    icon: Archive,
+    group: 'items',
+    tab: 'items',
+    titleKey: 'admin.itemsSection.capacity.title',
+    descKey: 'admin.itemsSection.capacity.desc',
+  },
+  'items-generator': {
+    icon: PackagePlus,
+    group: 'items',
+    tab: 'items',
+    titleKey: 'admin.itemsSection.generator.title',
+    descKey: 'admin.itemsSection.generator.desc',
+  },
+  'items-delete': {
+    icon: Trash2,
+    group: 'items',
+    tab: 'items',
+    titleKey: 'admin.itemsSection.delete.title',
+    descKey: 'admin.itemsSection.delete.desc',
+  },
 
   // starter / starter
-  'starter-event': { icon: Sparkles, group: 'starter', tab: 'starter' },
-  'starter-general': { icon: Compass, group: 'starter', tab: 'starter' },
-  'starter-boost': { icon: Zap, group: 'starter', tab: 'starter' },
-  'starter-slots': { icon: Boxes, group: 'starter', tab: 'starter' },
+  'starter-event': {
+    icon: Sparkles,
+    group: 'starter',
+    tab: 'starter',
+    titleKey: 'admin.starterEvent.title',
+    descKey: 'admin.starterEvent.sectionDesc',
+  },
+  'starter-general': {
+    icon: Compass,
+    group: 'starter',
+    tab: 'starter',
+    titleKey: 'admin.starterSection.general.title',
+    descKey: 'admin.starterSection.general.desc',
+  },
+  'starter-boost': {
+    icon: Zap,
+    group: 'starter',
+    tab: 'starter',
+    titleKey: 'admin.starterSection.boost.title',
+    descKey: 'admin.starterSection.boost.desc',
+  },
+  'starter-slots': {
+    icon: Boxes,
+    group: 'starter',
+    tab: 'starter',
+    titleKey: 'admin.starterSection.slots.title',
+    descKey: 'admin.starterSection.slots.desc',
+  },
 
   // shop / shop-goods
-  'shop-stock': { icon: Store, group: 'shop-goods', tab: 'shop' },
-  'price-table': { icon: Tag, group: 'shop-goods', tab: 'shop' },
-  'shop-module-drop': { icon: Cpu, group: 'shop-goods', tab: 'shop' },
-  'shop-force-add': { icon: SquarePlus, group: 'shop-goods', tab: 'shop' },
+  'shop-stock': {
+    icon: Store,
+    group: 'shop-goods',
+    tab: 'shop',
+    titleKey: 'admin.shopSection.stock.title',
+    descKey: 'admin.shopSection.stock.desc',
+  },
+  'price-table': {
+    icon: Tag,
+    group: 'shop-goods',
+    tab: 'shop',
+    titleKey: 'admin.battleSection.priceTable.title',
+    descKey: 'admin.battleSection.priceTable.desc',
+  },
+  'shop-module-drop': {
+    icon: Cpu,
+    group: 'shop-goods',
+    tab: 'shop',
+    titleKey: 'admin.shopSection.moduleDrop.title',
+    descKey: 'admin.shopSection.moduleDrop.desc',
+  },
+  'shop-force-add': {
+    icon: SquarePlus,
+    group: 'shop-goods',
+    tab: 'shop',
+    titleKey: 'admin.shopSection.forceAdd.title',
+    descKey: 'admin.shopSection.forceAdd.desc',
+  },
 
   // shop / shop-supply
-  'supply-shop': { icon: ShoppingCart, group: 'shop-supply', tab: 'shop' },
-  'crate-shop': { icon: Box, group: 'shop-supply', tab: 'shop' },
+  'supply-shop': {
+    icon: ShoppingCart,
+    group: 'shop-supply',
+    tab: 'shop',
+    titleKey: 'admin.battleSection.supplyShop.title',
+    descKey: 'admin.battleSection.supplyShop.desc',
+  },
+  'crate-shop': {
+    icon: Box,
+    group: 'shop-supply',
+    tab: 'shop',
+    titleKey: 'admin.battleSection.crateShop.title',
+    descKey: 'admin.battleSection.crateShop.desc',
+  },
 
   // shop / shop-cards
-  'card-shop': { icon: CreditCard, group: 'shop-cards', tab: 'shop' },
-  'buff-cards': { icon: Ticket, group: 'shop-cards', tab: 'shop' },
-  'card-tiers-medals': { icon: Medal, group: 'shop-cards', tab: 'shop' },
-  vouchers: { icon: Receipt, group: 'shop-cards', tab: 'shop' },
+  'card-shop': {
+    icon: CreditCard,
+    group: 'shop-cards',
+    tab: 'shop',
+    titleKey: 'admin.cardShop.title',
+    descKey: 'admin.cardShop.sectionDesc',
+  },
+  'buff-cards': {
+    icon: Ticket,
+    group: 'shop-cards',
+    tab: 'shop',
+    titleKey: 'admin.buffCards.title',
+    descKey: 'admin.buffCards.sectionDesc',
+  },
+  'card-tiers-medals': {
+    icon: Medal,
+    group: 'shop-cards',
+    tab: 'shop',
+    titleKey: 'admin.cardTiersMedals.title',
+    descKey: 'admin.cardTiersMedals.sectionDesc',
+  },
+  vouchers: {
+    icon: Receipt,
+    group: 'shop-cards',
+    tab: 'shop',
+    titleKey: 'admin.voucher.sectionTitle',
+    descKey: 'admin.voucher.sectionDesc',
+  },
 
   // skills / skill-editor
-  'skill-editor': { icon: PencilRuler, group: 'skill-editor', tab: 'skills' },
-  'skills-actions': { icon: ListChecks, group: 'skill-editor', tab: 'skills' },
+  'skill-editor': {
+    icon: PencilRuler,
+    group: 'skill-editor',
+    tab: 'skills',
+    titleKey: 'admin.skillEditor.title',
+    descKey: 'admin.skillEditor.sectionDesc',
+  },
+  'skills-actions': {
+    icon: ListChecks,
+    group: 'skill-editor',
+    tab: 'skills',
+    titleKey: 'admin.skillsSection.actions.title',
+    descKey: 'admin.skillsSection.actions.desc',
+  },
 
   // skills / skill-slots
-  'active-slots': { icon: Zap, group: 'skill-slots', tab: 'skills' },
-  'passive-slots': { icon: CircleDot, group: 'skill-slots', tab: 'skills' },
-  'skill-tiers': { icon: Layers, group: 'skill-slots', tab: 'skills' },
-  'skill-limits': { icon: TrendingUp, group: 'skill-slots', tab: 'skills' },
+  'active-slots': {
+    icon: Zap,
+    group: 'skill-slots',
+    tab: 'skills',
+    titleKey: 'admin.battleSection.activeSlots.title',
+    descKey: 'admin.battleSection.activeSlots.desc',
+  },
+  'passive-slots': {
+    icon: CircleDot,
+    group: 'skill-slots',
+    tab: 'skills',
+    titleKey: 'admin.battleSection.passiveSlots.title',
+    descKey: 'admin.battleSection.passiveSlots.desc',
+  },
+  'skill-tiers': {
+    icon: Layers,
+    group: 'skill-slots',
+    tab: 'skills',
+    titleKey: 'admin.battleSection.skillTiers.title',
+    descKey: 'admin.battleSection.skillTiers.desc',
+  },
+  'skill-limits': {
+    icon: TrendingUp,
+    group: 'skill-slots',
+    tab: 'skills',
+    titleKey: 'admin.skillsSection.limits.title',
+    descKey: 'admin.skillsSection.limits.desc',
+  },
 
   // battle / battle-rules
-  'battle-size': { icon: Users, group: 'battle-rules', tab: 'battle' },
-  reinforcements: { icon: ShieldPlus, group: 'battle-rules', tab: 'battle' },
-  'turn-phase': { icon: Timer, group: 'battle-rules', tab: 'battle' },
-  enrage: { icon: Flame, group: 'battle-rules', tab: 'battle' },
-  'enemy-level': { icon: Gauge, group: 'battle-rules', tab: 'battle' },
+  'battle-size': {
+    icon: Users,
+    group: 'battle-rules',
+    tab: 'battle',
+    titleKey: 'admin.battleSection.battleSize.title',
+    descKey: 'admin.battleSection.battleSize.desc',
+  },
+  reinforcements: {
+    icon: ShieldPlus,
+    group: 'battle-rules',
+    tab: 'battle',
+    titleKey: 'admin.reinforcements.sectionTitle',
+    descKey: 'admin.reinforcements.sectionDesc',
+  },
+  'turn-phase': {
+    icon: Timer,
+    group: 'battle-rules',
+    tab: 'battle',
+    titleKey: 'admin.battleSection.turnPhase.title',
+    descKey: 'admin.battleSection.turnPhase.desc',
+  },
+  enrage: {
+    icon: Flame,
+    group: 'battle-rules',
+    tab: 'battle',
+    titleKey: 'admin.battleSection.enrage.title',
+    descKey: 'admin.battleSection.enrage.desc',
+  },
+  'enemy-level': {
+    icon: Gauge,
+    group: 'battle-rules',
+    tab: 'battle',
+    titleKey: 'admin.battleSection.enemyLevel.title',
+    descKey: 'admin.battleSection.enemyLevel.desc',
+  },
 
   // battle / battle-resources
   'sp-economy': {
     icon: BatteryCharging,
     group: 'battle-resources',
     tab: 'battle',
+    titleKey: 'admin.battleSection.spEconomy.title',
+    descKey: 'admin.battleSection.spEconomy.desc',
   },
   'shield-regen': {
     icon: ShieldHalf,
     group: 'battle-resources',
     tab: 'battle',
+    titleKey: 'admin.battleSection.shieldRegen.title',
+    descKey: 'admin.battleSection.shieldRegen.desc',
   },
   'supply-economy': {
     icon: PackageCheck,
     group: 'battle-resources',
     tab: 'battle',
+    titleKey: 'admin.battleSection.supplyEconomy.title',
+    descKey: 'admin.battleSection.supplyEconomy.desc',
   },
 
   // battle / battle-rewards
-  'battle-rewards': { icon: Trophy, group: 'battle-rewards', tab: 'battle' },
+  'battle-rewards': {
+    icon: Trophy,
+    group: 'battle-rewards',
+    tab: 'battle',
+    titleKey: 'admin.battleSection.battleRewards.title',
+    descKey: 'admin.battleSection.battleRewards.desc',
+  },
   'battle-penalty': {
     icon: TrendingDown,
     group: 'battle-rewards',
     tab: 'battle',
+    titleKey: 'admin.battleSection.battlePenalty.title',
+    descKey: 'admin.battleSection.battlePenalty.desc',
   },
-  'reward-mult': { icon: Percent, group: 'battle-rewards', tab: 'battle' },
-  'supply-rewards': { icon: Dices, group: 'battle-rewards', tab: 'battle' },
+  'reward-mult': {
+    icon: Percent,
+    group: 'battle-rewards',
+    tab: 'battle',
+    titleKey: 'admin.battleSection.rewardMult.title',
+    descKey: 'admin.battleSection.rewardMult.desc',
+  },
+  'supply-rewards': {
+    icon: Dices,
+    group: 'battle-rewards',
+    tab: 'battle',
+    titleKey: 'admin.battleSection.supplyRewards.title',
+    descKey: 'admin.battleSection.supplyRewards.desc',
+  },
 
   // battle / battle-npc
-  'npc-supply': { icon: Truck, group: 'battle-npc', tab: 'battle' },
-  'npc-buff-cards': { icon: Bot, group: 'battle-npc', tab: 'battle' },
-  'voice-lines': { icon: MessageSquare, group: 'battle-npc', tab: 'battle' },
+  'npc-supply': {
+    icon: Truck,
+    group: 'battle-npc',
+    tab: 'battle',
+    titleKey: 'admin.battleSection.npcSupply.title',
+    descKey: 'admin.battleSection.npcSupply.desc',
+  },
+  'npc-buff-cards': {
+    icon: Bot,
+    group: 'battle-npc',
+    tab: 'battle',
+    titleKey: 'admin.battleSection.npcBuffCards.title',
+    descKey: 'admin.battleSection.npcBuffCards.desc',
+  },
+  'voice-lines': {
+    icon: MessageSquare,
+    group: 'battle-npc',
+    tab: 'battle',
+    titleKey: 'admin.battleSection.voice.title',
+    descKey: 'admin.battleSection.voice.desc',
+  },
 
   // display / display
-  'frame-fx': { icon: WandSparkles, group: 'display', tab: 'display' },
-  'card-popup': { icon: Type, group: 'display', tab: 'display' },
-  'card-frames': { icon: LayoutGrid, group: 'display', tab: 'display' },
-  'status-defaults': { icon: BadgeInfo, group: 'display', tab: 'display' },
-  'log-rounds': { icon: ScrollText, group: 'display', tab: 'display' },
-  'notice-banner': { icon: BellRing, group: 'display', tab: 'display' },
+  'frame-fx': {
+    icon: WandSparkles,
+    group: 'display',
+    tab: 'display',
+    titleKey: 'admin.battleSection.frameFx.title',
+    descKey: 'admin.battleSection.frameFx.desc',
+  },
+  'card-popup': {
+    icon: Type,
+    group: 'display',
+    tab: 'display',
+    titleKey: 'admin.battleSection.cardPopup.title',
+    descKey: 'admin.battleSection.cardPopup.desc',
+  },
+  'card-frames': {
+    icon: LayoutGrid,
+    group: 'display',
+    tab: 'display',
+    titleKey: 'admin.battleSection.cardFrames.title',
+    descKey: 'admin.battleSection.cardFrames.desc',
+  },
+  'status-defaults': {
+    icon: BadgeInfo,
+    group: 'display',
+    tab: 'display',
+    titleKey: 'admin.battleSection.statusDefaults.title',
+    descKey: 'admin.battleSection.statusDefaults.desc',
+  },
+  'log-rounds': {
+    icon: ScrollText,
+    group: 'display',
+    tab: 'display',
+    titleKey: 'admin.battleSection.logRounds.title',
+    descKey: 'admin.battleSection.logRounds.desc',
+  },
+  'notice-banner': {
+    icon: BellRing,
+    group: 'display',
+    tab: 'display',
+    titleKey: 'admin.displaySection.notice.title',
+    descKey: 'admin.displaySection.notice.desc',
+  },
 
   // campaign / world
-  'campaign-map-pack': { icon: Map, group: 'world', tab: 'campaign' },
-  'campaign-world-gen': { icon: Globe, group: 'world', tab: 'campaign' },
-  'campaign-world-clock': { icon: Clock, group: 'world', tab: 'campaign' },
-  'campaign-month': { icon: CalendarDays, group: 'world', tab: 'campaign' },
-  events: { icon: PartyPopper, group: 'world', tab: 'campaign' },
+  'campaign-map-pack': {
+    icon: Map,
+    group: 'world',
+    tab: 'campaign',
+    titleKey: 'admin.campaignSection.mapPack.title',
+    descKey: 'admin.campaignSection.mapPack.desc',
+  },
+  'campaign-world-gen': {
+    icon: Globe,
+    group: 'world',
+    tab: 'campaign',
+    titleKey: 'admin.campaignSection.worldGen.title',
+    descKey: 'admin.campaignSection.worldGen.desc',
+  },
+  'campaign-world-clock': {
+    icon: Clock,
+    group: 'world',
+    tab: 'campaign',
+    titleKey: 'admin.worldClock.sectionTitle',
+    descKey: 'admin.worldClock.sectionDesc',
+  },
+  'campaign-month': {
+    icon: CalendarDays,
+    group: 'world',
+    tab: 'campaign',
+    titleKey: 'admin.campaignSection.month.title',
+    descKey: 'admin.campaignSection.month.desc',
+  },
+  events: {
+    icon: PartyPopper,
+    group: 'world',
+    tab: 'campaign',
+    titleKey: 'admin.events.sectionTitle',
+    descKey: 'admin.events.sectionDesc',
+  },
 
   // campaign / world-bases
-  'campaign-bases': { icon: Castle, group: 'world-bases', tab: 'campaign' },
-  'campaign-base-siege': { icon: Swords, group: 'world-bases', tab: 'campaign' },
-  'campaign-pirates': { icon: Skull, group: 'world-bases', tab: 'campaign' },
+  'campaign-bases': {
+    icon: Castle,
+    group: 'world-bases',
+    tab: 'campaign',
+    titleKey: 'admin.campaignSection.bases.title',
+    descKey: 'admin.campaignSection.bases.desc',
+  },
+  'campaign-base-siege': {
+    icon: Swords,
+    group: 'world-bases',
+    tab: 'campaign',
+    titleKey: 'admin.campaignSection.baseSiege.title',
+    descKey: 'admin.campaignSection.baseSiege.desc',
+  },
+  'campaign-pirates': {
+    icon: Skull,
+    group: 'world-bases',
+    tab: 'campaign',
+    titleKey: 'admin.campaignSection.pirates.title',
+    descKey: 'admin.campaignSection.pirates.desc',
+  },
 
   // formation / formation
   'formation-capacities': {
     icon: LayoutGrid,
     group: 'formation',
     tab: 'formation',
+    titleKey: 'admin.formationSection.capacities.title',
+    descKey: 'admin.formationSection.capacities.desc',
   },
   'formation-modifiers': {
     icon: SlidersHorizontal,
     group: 'formation',
     tab: 'formation',
+    titleKey: 'admin.formationSection.modifiers.title',
+    descKey: 'admin.formationSection.modifiers.desc',
   },
 
   // system / tools
-  cheats: { icon: FlaskConical, group: 'tools', tab: 'system' },
-  'live-battle': { icon: Radio, group: 'tools', tab: 'system' },
-  'supply-give-test': { icon: Gift, group: 'tools', tab: 'system' },
+  cheats: {
+    icon: FlaskConical,
+    group: 'tools',
+    tab: 'system',
+    titleKey: 'admin.battleSection.cheats.title',
+    descKey: 'admin.battleSection.cheats.desc',
+  },
+  'live-battle': {
+    icon: Radio,
+    group: 'tools',
+    tab: 'system',
+    titleKey: 'admin.battleSection.liveBattle.title',
+    descKey: 'admin.battleSection.liveBattle.desc',
+  },
+  'supply-give-test': {
+    icon: Gift,
+    group: 'tools',
+    tab: 'system',
+    titleKey: 'admin.battleSection.supplyGive.title',
+    descKey: 'admin.battleSection.supplyGive.desc',
+  },
 
   // system / system
-  'system-i18n': { icon: Languages, group: 'system', tab: 'system' },
-  'system-save': { icon: Save, group: 'system', tab: 'system' },
-  'system-errors': { icon: Bug, group: 'system', tab: 'system' },
-  'system-inspector': { icon: Search, group: 'system', tab: 'system' },
+  'system-i18n': {
+    icon: Languages,
+    group: 'system',
+    tab: 'system',
+    titleKey: 'admin.systemSection.i18n.title',
+    descKey: 'admin.systemSection.i18n.desc',
+  },
+  'system-save': {
+    icon: Save,
+    group: 'system',
+    tab: 'system',
+    titleKey: 'admin.systemSection.save.title',
+    descKey: 'admin.systemSection.save.desc',
+  },
+  'system-errors': {
+    icon: Bug,
+    group: 'system',
+    tab: 'system',
+    titleKey: 'admin.systemSection.errors.title',
+    descKey: 'admin.systemSection.errors.desc',
+  },
+  'system-inspector': {
+    icon: Search,
+    group: 'system',
+    tab: 'system',
+    titleKey: 'admin.systemSection.inspector.title',
+    descKey: 'admin.systemSection.inspector.desc',
+  },
 };
 
 export interface ResolvedAdminSectionMeta {

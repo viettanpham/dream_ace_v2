@@ -49,7 +49,9 @@ import {
   AdminSection,
   AdminSectionsProvider,
   AdminSectionsToolbar,
+  useAdminSections,
 } from './admin/AdminSection';
+import { AdminSearch } from './admin/AdminSearch';
 import { AdminGroup } from './admin/AdminGroup';
 import { ModuleDropAdminBlock } from './ModuleDropAdminBlock';
 import {
@@ -216,6 +218,53 @@ type AdminTab =
   | 'campaign'
   | 'formation'
   | 'system';
+
+interface AdminTabBarItem {
+  id: AdminTab;
+  label: string;
+  icon: LucideIcon;
+  color: string;
+}
+
+function AdminTabBar({
+  tabs,
+  activeTab,
+  onSelectTab,
+}: {
+  tabs: AdminTabBarItem[];
+  activeTab: AdminTab;
+  onSelectTab: (tab: AdminTab) => void;
+}) {
+  const sectionsCtx = useAdminSections();
+  return (
+    <div className="px-3 py-2 border-b border-slate-800 bg-[#0C1320] flex flex-wrap gap-1.5 shrink-0">
+      {tabs.map((tb) => {
+        const Icon = tb.icon;
+        const active = activeTab === tb.id;
+        return (
+          <button
+            key={tb.id}
+            type="button"
+            data-testid={`admin-tab-${tb.id}`}
+            onClick={() => {
+              sectionsCtx?.clearFocus();
+              onSelectTab(tb.id);
+            }}
+            style={{ '--admin-accent': tb.color } as CSSProperties}
+            className={`min-h-[36px] px-2.5 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+              active
+                ? 'border-[var(--admin-accent)] bg-[color-mix(in_srgb,var(--admin-accent)_20%,transparent)] text-[var(--admin-accent)]'
+                : 'border-slate-800 border-b-2 border-b-[var(--admin-accent)] bg-slate-900/80 text-slate-400 hover:text-slate-100'
+            }`}
+          >
+            <Icon className="w-3.5 h-3.5 shrink-0 text-[var(--admin-accent)]" />
+            <span>{tb.label}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
 
 const RARITY_LIST: ItemRarity[] = [
   'common',
@@ -695,6 +744,10 @@ export function AdminPanel() {
     (tpl) => tpl.slot === forceShopSlot
   );
 
+  const tabLabels = Object.fromEntries(
+    tabs.map((tb) => [tb.id, tb.label])
+  ) as Record<AdminTab, string>;
+
   return (
     <div
       className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
@@ -703,6 +756,7 @@ export function AdminPanel() {
       aria-label={t('admin.title')}
     >
       <div className="w-full sm:max-w-4xl h-[92dvh] sm:h-[85dvh] rounded-t-2xl sm:rounded-xl border border-amber-500/40 bg-[#0A101B] text-slate-100 shadow-2xl flex flex-col overflow-hidden">
+        <AdminSectionsProvider>
         {/* Header */}
         <div className="px-4 py-3 border-b border-slate-800 bg-[#0E1624] flex items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-2 min-w-0">
@@ -726,30 +780,11 @@ export function AdminPanel() {
           </button>
         </div>
 
+        {/* Search box directly above tab bar */}
+        <AdminSearch onSelectTab={setTab} tabLabels={tabLabels} />
+
         {/* Wrapped Icon Tab Bar (NO horizontal scrollbar) */}
-        <div className="px-3 py-2 border-b border-slate-800 bg-[#0C1320] flex flex-wrap gap-1.5 shrink-0">
-          {tabs.map((tb) => {
-            const Icon = tb.icon;
-            const active = tab === tb.id;
-            return (
-              <button
-                key={tb.id}
-                type="button"
-                data-testid={`admin-tab-${tb.id}`}
-                onClick={() => setTab(tb.id)}
-                style={{ '--admin-accent': tb.color } as CSSProperties}
-                className={`min-h-[36px] px-2.5 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
-                  active
-                    ? 'border-[var(--admin-accent)] bg-[color-mix(in_srgb,var(--admin-accent)_20%,transparent)] text-[var(--admin-accent)]'
-                    : 'border-slate-800 border-b-2 border-b-[var(--admin-accent)] bg-slate-900/80 text-slate-400 hover:text-slate-100'
-                }`}
-              >
-                <Icon className="w-3.5 h-3.5 shrink-0 text-[var(--admin-accent)]" />
-                <span>{tb.label}</span>
-              </button>
-            );
-          })}
-        </div>
+        <AdminTabBar tabs={tabs} activeTab={tab} onSelectTab={setTab} />
 
         {/* Feedback Toast Bar */}
         {feedback && (
@@ -772,7 +807,6 @@ export function AdminPanel() {
         <div className="flex-1 min-h-0 overflow-y-auto p-4 space-y-4 pb-safe">
           {/* 1. PILOT & GEAR TAB */}
           {tab === 'pilot' && (
-            <AdminSectionsProvider>
               <div className="space-y-3 min-w-0">
                 <AdminSectionsToolbar
                   collapseLabel={t('admin.collapseAll')}
@@ -1142,12 +1176,10 @@ export function AdminPanel() {
                   </div>
                 </AdminSection>
               </div>
-            </AdminSectionsProvider>
           )}
 
           {/* 2. ITEMS TAB */}
           {tab === 'items' && (
-            <AdminSectionsProvider>
               <div className="space-y-3 min-w-0">
                 <AdminSectionsToolbar
                   collapseLabel={t('admin.collapseAll')}
@@ -1472,12 +1504,10 @@ export function AdminPanel() {
                   </div>
                 </AdminSection>
               </div>
-            </AdminSectionsProvider>
           )}
 
           {/* 2B. STARTER SET TAB */}
           {tab === 'starter' && (
-            <AdminSectionsProvider>
               <div className="space-y-3 min-w-0" data-testid="admin-starter-panel">
                 <AdminSectionsToolbar
                   collapseLabel={t('admin.collapseAll')}
@@ -1833,12 +1863,10 @@ export function AdminPanel() {
                   </div>
                 </AdminSection>
               </div>
-            </AdminSectionsProvider>
           )}
 
           {/* 3. SHOP TAB */}
           {tab === 'shop' && (
-            <AdminSectionsProvider>
               <div className="space-y-3 min-w-0">
                 <AdminSectionsToolbar
                   collapseLabel={t('admin.collapseAll')}
@@ -2232,12 +2260,10 @@ export function AdminPanel() {
                 </AdminSection>
                 </AdminGroup>
               </div>
-            </AdminSectionsProvider>
           )}
 
           {/* 4. SKILLS TAB */}
           {tab === 'skills' && (
-            <AdminSectionsProvider>
               <div className="space-y-3 min-w-0">
                 <AdminSectionsToolbar
                   collapseLabel={t('admin.collapseAll')}
@@ -2741,12 +2767,10 @@ export function AdminPanel() {
                 </AdminSection>
                 </AdminGroup>
               </div>
-            </AdminSectionsProvider>
           )}
 
           {/* 5. BATTLE TAB */}
           {tab === 'battle' && (
-            <AdminSectionsProvider>
               <div className="space-y-3 min-w-0">
                 <AdminSectionsToolbar
                   collapseLabel={t('admin.collapseAll')}
@@ -3716,12 +3740,10 @@ export function AdminPanel() {
                 </AdminSection>
                 </AdminGroup>
               </div>
-            </AdminSectionsProvider>
           )}
 
           {/* 5B. DISPLAY & EFFECTS TAB */}
           {tab === 'display' && (
-            <AdminSectionsProvider>
               <div className="space-y-3 min-w-0">
                 <AdminSectionsToolbar
                   collapseLabel={t('admin.collapseAll')}
@@ -4566,12 +4588,10 @@ export function AdminPanel() {
                   </div>
                 </AdminSection>
               </div>
-            </AdminSectionsProvider>
           )}
 
           {/* 6. CAMPAIGN TAB */}
           {tab === 'campaign' && (
-            <AdminSectionsProvider>
               <div className="space-y-3 min-w-0">
                 <AdminSectionsToolbar
                   collapseLabel={t('admin.collapseAll')}
@@ -4794,12 +4814,10 @@ export function AdminPanel() {
                 </AdminSection>
                 </AdminGroup>
               </div>
-            </AdminSectionsProvider>
           )}
 
           {/* 7. FORMATION TAB */}
           {tab === 'formation' && (
-            <AdminSectionsProvider>
               <div className="space-y-3 min-w-0">
                 <AdminSectionsToolbar
                   collapseLabel={t('admin.collapseAll')}
@@ -5172,12 +5190,10 @@ export function AdminPanel() {
                   </div>
                 </AdminSection>
               </div>
-            </AdminSectionsProvider>
           )}
 
           {/* 8. SYSTEM TAB */}
           {tab === 'system' && (
-            <AdminSectionsProvider>
               <div className="space-y-3 min-w-0">
                 <AdminSectionsToolbar
                   collapseLabel={t('admin.collapseAll')}
@@ -5482,9 +5498,9 @@ export function AdminPanel() {
                   </AdminSection>
                 </AdminGroup>
               </div>
-            </AdminSectionsProvider>
           )}
         </div>
+        </AdminSectionsProvider>
       </div>
     </div>
   );

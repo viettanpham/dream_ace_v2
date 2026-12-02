@@ -15,11 +15,19 @@ import {
 
 export type AdminSectionsBatchAction = 'collapse' | 'expand' | null;
 
+export interface AdminSectionFocusRequest {
+  id: string;
+  version: number;
+}
+
 interface AdminSectionsContextValue {
   action: AdminSectionsBatchAction;
   version: number;
+  focus: AdminSectionFocusRequest | null;
   collapseAll: () => void;
   expandAll: () => void;
+  focusSection: (id: string) => void;
+  clearFocus: () => void;
 }
 
 const AdminSectionsContext = createContext<AdminSectionsContextValue | null>(null);
@@ -57,6 +65,7 @@ export function AdminSectionsProvider({ children }: { children: ReactNode }) {
     action: null,
     version: 0,
   });
+  const [focus, setFocus] = useState<AdminSectionFocusRequest | null>(null);
 
   const collapseAll = () => {
     setState((prev) => ({ action: 'collapse', version: prev.version + 1 }));
@@ -66,13 +75,24 @@ export function AdminSectionsProvider({ children }: { children: ReactNode }) {
     setState((prev) => ({ action: 'expand', version: prev.version + 1 }));
   };
 
+  const focusSection = (id: string) => {
+    setFocus((prev) => ({ id, version: (prev?.version ?? 0) + 1 }));
+  };
+
+  const clearFocus = () => {
+    setFocus(null);
+  };
+
   return (
     <AdminSectionsContext.Provider
       value={{
         action: state.action,
         version: state.version,
+        focus,
         collapseAll,
         expandAll,
+        focusSection,
+        clearFocus,
       }}
     >
       {children}
@@ -147,7 +167,11 @@ export function AdminSection({
     const stored = readStoredOpenState(id);
     return stored !== null ? stored : defaultOpen;
   });
+  const [highlighted, setHighlighted] = useState(false);
+  const sectionRef = useRef<HTMLElement | null>(null);
   const seenVersionRef = useRef<number>(ctx?.version ?? 0);
+  const seenFocusVersionRef = useRef<number>(0);
+  const pendingScrollRef = useRef<boolean>(false);
 
   useEffect(() => {
     if (!ctx) return;
@@ -162,6 +186,36 @@ export function AdminSection({
     }
   }, [ctx, ctx?.version, ctx?.action, id]);
 
+  useEffect(() => {
+    const focusReq = ctx?.focus;
+    if (!focusReq || focusReq.id !== id) return;
+    if (focusReq.version === seenFocusVersionRef.current) return;
+    seenFocusVersionRef.current = focusReq.version;
+    pendingScrollRef.current = true;
+    setOpen(true);
+    writeStoredOpenState(id, true);
+    setHighlighted(true);
+  }, [ctx?.focus, id]);
+
+  useEffect(() => {
+    if (!open || !pendingScrollRef.current) return;
+    pendingScrollRef.current = false;
+    const el = sectionRef.current;
+    if (el && typeof el.scrollIntoView === 'function') {
+      el.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    }
+  }, [open, ctx?.focus]);
+
+  useEffect(() => {
+    if (!highlighted) return;
+    const timer = window.setTimeout(() => {
+      setHighlighted(false);
+    }, 1500);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [highlighted]);
+
   const toggle = () => {
     setOpen((prev) => {
       const next = !prev;
@@ -174,9 +228,15 @@ export function AdminSection({
 
   return (
     <section
+      ref={sectionRef}
       data-testid={`admin-section-${id}`}
+      data-focused={highlighted ? 'true' : undefined}
       style={accentStyle}
-      className="rounded-lg border border-slate-800 border-l-4 border-l-[var(--admin-accent)] bg-[#0D1422] [&:nth-of-type(even)]:bg-[#131D31] min-w-0"
+      className={`rounded-lg border border-slate-800 border-l-4 border-l-[var(--admin-accent)] bg-[#0D1422] [&:nth-of-type(even)]:bg-[#131D31] min-w-0 transition-shadow duration-300 ${
+        highlighted
+          ? 'ring-2 ring-[var(--admin-accent)] ring-offset-2 ring-offset-[#0A101B]'
+          : ''
+      }`}
     >
       <button
         type="button"
