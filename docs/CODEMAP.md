@@ -316,3 +316,10 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/engine/baseModifiers.ts — LIFE-1b pure `getBaseModifiers()` summing tier row + gated traits + staffed-share (`min(1, staffAvailable/staffNeeded)`) buildings (`BaseModifiers`)
 - docs/design/WORLD-LIFE.md — LIFE-1b 1-page summary of PHẦN 1 base-life rules + V1.2 later backlog
 - src/engine/__tests__/life1b.test.ts — LIFE-1b 3 tests (seeded `rollBaseTraits` capital positives & maxPerBase, `getBaseModifiers` trait + half-staffed building + prebuilt, `switches.traits` false)
+- src/types/game.ts — LIFE-2 added `BaseLifeState`, `BaseLifeGarrisonState`, `BaseLifeBuildingState`, `WorldNewsEntry`, `WorldNewsKind`, optional `BaseRuntimeState.life`, `PilotAccount.nationFund`, `PilotAccount.worldNews`
+- src/engine/baseLife.ts — LIFE-2 base-life daily engine (`initBaseLife()`, `runLifeUpdate()`, `advanceBaseLifeToDay()`, `getSecurityBand()`, `applySecurityJump()`, `sanitizeBaseLifeState()`, `sanitizeWorldNews()`)
+- src/engine/migration.ts — LIFE-2 preserved/sanitized optional `BaseRuntimeState.life`, `PilotAccount.nationFund`, `PilotAccount.worldNews` in `migrateSaveData()` (`CURRENT_SAVE_VERSION` stays 16)
+- src/store/useGameStore.ts — LIFE-2 wired `advanceBaseLifeToDay()` into `tickWorldClock()` and post-battle `finalizeBattleOutcome()` `pendingDays` flush (single `set()`)
+- src/i18n/vi.ts + src/i18n/en.ts — LIFE-2 added `worldNews.security_band`, `worldNews.pop_milestone`, `worldNews.supply_low`
+- src/engine/__tests__/life2.test.ts — LIFE-2 5 tests (all switches off no-op, init/traits/migration, pop/supply/garrison/news, security score/bands/jump, maxCatchUpDays & lastSimDay)
+

@@ -3925,4 +3925,10 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.frameFx.importBtn': 'Tải bộ hiệu ứng',
   'admin.frameFx.importInvalid':
     'Tệp bộ hiệu ứng không hợp lệ. Không có thay đổi nào được áp dụng.',
+  'worldNews.security_band':
+    'An ninh tại {sector} chuyển từ {fromBand} sang {toBand} ({score}).',
+  'worldNews.pop_milestone':
+    'Dân số tại {sector} đạt mốc {toPct}% ({pop}).',
+  'worldNews.supply_low':
+    'Tiếp tế tại {sector} giảm dưới mức thấp ({supply}%).',
 };

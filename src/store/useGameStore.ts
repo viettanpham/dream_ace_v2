@@ -118,6 +118,8 @@ import {
   pickFluxAutoCount,
   sanitizeFluxAutoConfig,
 } from '../engine/fluxAuto';
+import { advanceBaseLifeToDay } from '../engine/baseLife';
+import { sanitizeBaseLifeConfig } from '../engine/baseLifeConfig';
 import { buildEnrageActivationLogs } from '../engine/enrage';
 import {
   equipItemOnGear,
@@ -1761,12 +1763,29 @@ function finalizeBattleOutcome(
     },
   };
 
+  let pilotAfterPending = nextPilot;
+  if (state.pendingDays > 0) {
+    const baseLifeCfg = sanitizeBaseLifeConfig(state.adminConfig.baseLife);
+    if (baseLifeCfg.switches.life) {
+      const fallbackStartDay = Math.max(
+        0,
+        Math.floor(pilotAfterPending.worldClock.worldDay) - state.pendingDays
+      );
+      pilotAfterPending = advanceBaseLifeToDay(
+        pilotAfterPending,
+        baseLifeCfg,
+        Math.random,
+        fallbackStartDay
+      ).pilot;
+    }
+  }
+
   if (state.pendingMonthTicks > 0) {
     const flushed = applyQueuedMonthTicks(
       {
         ...state,
         ...finalizedResult,
-        pilot: nextPilot,
+        pilot: pilotAfterPending,
       },
       state.pendingMonthTicks,
       Math.random
@@ -1784,6 +1803,7 @@ function finalizeBattleOutcome(
   } else if (state.pendingDays > 0) {
     finalizedResult = {
       ...finalizedResult,
+      ...(pilotAfterPending !== nextPilot ? { pilot: pilotAfterPending } : {}),
       pendingDays: 0,
     };
   }
@@ -3269,6 +3289,16 @@ export const useGameStore = create<GameStoreState>()(
           return tickResult;
         }
 
+        const baseLifeCfg = sanitizeBaseLifeConfig(state.adminConfig.baseLife);
+        const pilotAfterLife = baseLifeCfg.switches.life
+          ? advanceBaseLifeToDay(
+              pilotWithClock,
+              baseLifeCfg,
+              Math.random,
+              Math.floor(state.pilot.worldClock.worldDay)
+            ).pilot
+          : pilotWithClock;
+
         const totalMonthsDue = Math.min(
           worldTime.maxMonthsPerTick,
           state.pendingMonthTicks + tickResult.monthsDue
@@ -3277,7 +3307,7 @@ export const useGameStore = create<GameStoreState>()(
           const applied = applyQueuedMonthTicks(
             {
               ...state,
-              pilot: pilotWithClock,
+              pilot: pilotAfterLife,
             },
             totalMonthsDue,
             Math.random
@@ -3293,7 +3323,7 @@ export const useGameStore = create<GameStoreState>()(
           });
         } else {
           set({
-            pilot: pilotWithClock,
+            pilot: pilotAfterLife,
             ...(state.pendingMonthTicks !== 0 || state.pendingDays !== 0
               ? { pendingMonthTicks: 0, pendingDays: 0 }
               : {}),

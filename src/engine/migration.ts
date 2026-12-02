@@ -227,6 +227,7 @@ import {
   DEFAULT_BASE_LIFE_CONFIG,
   sanitizeBaseLifeConfig,
 } from './baseLifeConfig';
+import { sanitizeBaseLifeState, sanitizeWorldNews } from './baseLife';
 export {
   cloneBaseLifeConfig,
   DEFAULT_BASE_LIFE_CONFIG,
@@ -1893,6 +1894,12 @@ export function migrateSaveData(
             ? Math.floor(rawB.lastRepairShieldMonth)
             : undefined;
 
+        const cleanLife = sanitizeBaseLifeState(
+          rawB.life,
+          sec.baseType,
+          adminConfig.baseLife
+        );
+
         cleanBaseStates[sec.id] = {
           faction:
             rawB.faction === 'allied' ||
@@ -1931,6 +1938,7 @@ export function migrateSaveData(
           ...(cleanLastRepairShield !== undefined
             ? { lastRepairShieldMonth: cleanLastRepairShield }
             : {}),
+          ...(cleanLife ? { life: cleanLife } : {}),
         };
       } else {
         cleanBaseStates[sec.id] = {
@@ -2102,6 +2110,16 @@ export function migrateSaveData(
       rawPilot.activeExpBoostBattles
     );
 
+    const sanitizedNationFund =
+      typeof rawPilot.nationFund === 'number' &&
+      Number.isFinite(rawPilot.nationFund)
+        ? Math.round(rawPilot.nationFund)
+        : undefined;
+    const sanitizedWorldNews = sanitizeWorldNews(
+      rawPilot.worldNews,
+      adminConfig.baseLife?.newsSize
+    );
+
     const migratedPilot: PilotAccount = {
       name: pilotNameClean,
       credits: migratedCredits,
@@ -2143,6 +2161,12 @@ export function migrateSaveData(
       formationCustomized,
       pirateIncidents: sanitizedPirateIncidents,
       eventState: sanitizePilotEventState(rawPilot.eventState),
+      ...(sanitizedNationFund !== undefined
+        ? { nationFund: sanitizedNationFund }
+        : {}),
+      ...(sanitizedWorldNews !== undefined
+        ? { worldNews: sanitizedWorldNews }
+        : {}),
     };
 
     const migratedWithStarter =

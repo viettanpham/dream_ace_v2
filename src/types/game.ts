@@ -421,6 +421,51 @@ export interface MapLaneDefinition {
   to: string;
 }
 
+export interface BaseLifeGarrisonState {
+  ready: number;
+  damagedUntil: number[];
+}
+
+export interface BaseLifeBuildingState {
+  id: string;
+  level: number;
+  doneDay: number | null;
+  prebuilt?: boolean;
+}
+
+export interface BaseLifeState {
+  tier: number;
+  pop: number;
+  supply: number;
+  score: number;
+  traits: string[];
+  fund: number;
+  garrison: BaseLifeGarrisonState;
+  support: BaseLifeGarrisonState;
+  buildings: BaseLifeBuildingState[];
+  lastUpdateDay: number;
+  lastPopMilestonePct?: number;
+}
+
+export type WorldNewsKind =
+  | 'security_band'
+  | 'pop_milestone'
+  | 'supply_low'
+  | 'skirmish'
+  | 'raid'
+  | 'garrison'
+  | 'building'
+  | 'economy'
+  | 'mission';
+
+export interface WorldNewsEntry {
+  day: number;
+  kind: WorldNewsKind;
+  sectorId: string;
+  otherId?: string;
+  params?: Record<string, string | number | boolean>;
+}
+
 export interface BaseRuntimeState {
   faction: BaseFaction;
   status: BaseStatus;
@@ -433,6 +478,7 @@ export interface BaseRuntimeState {
   lastAttackedMonth?: number;
   lastRepairHpMonth?: number;
   lastRepairShieldMonth?: number;
+  life?: BaseLifeState;
 }
 
 export interface HiredWingmanBuff {
@@ -1196,6 +1242,8 @@ export interface PilotAccount {
   activeBuffs?: Partial<Record<BuffCardKind, ActiveBuffEntry>>;
   starterEventGranted?: string[];
   eventState?: Record<string, PilotEventStateEntry>;
+  nationFund?: number;
+  worldNews?: WorldNewsEntry[];
 }
 
 export type EnemyArchetype = 'drone' | 'gunship' | 'sniper' | 'repair_ship';

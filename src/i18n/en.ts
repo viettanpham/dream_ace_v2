@@ -3923,6 +3923,12 @@ export const EN_TRANSLATIONS = {
   'admin.frameFx.importBtn': 'Load effect preset',
   'admin.frameFx.importInvalid':
     'Invalid effect preset file. No changes were applied.',
+  'worldNews.security_band':
+    'Security at {sector} shifted from {fromBand} to {toBand} ({score}).',
+  'worldNews.pop_milestone':
+    'Population at {sector} reached {toPct}% ({pop}).',
+  'worldNews.supply_low':
+    'Supply at {sector} dropped below low threshold ({supply}%).',
 } as const;
 
 export type TranslationKey = keyof typeof EN_TRANSLATIONS;
