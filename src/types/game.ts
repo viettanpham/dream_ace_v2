@@ -1347,6 +1347,7 @@ export type CombatLogTag =
 export type CombatLogTemplateKey =
   | 'log.battleStart'
   | 'log.defenderReinforcements'
+  | 'log.enemyThreat'
   | 'log.activeEvent'
   | 'log.sectorSupply'
   | 'log.npcBuffCards'

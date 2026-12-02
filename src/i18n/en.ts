@@ -798,6 +798,9 @@ export const EN_TRANSLATIONS = {
   'log.battleStart':
     'Engagement started at {sector} ({difficulty}). Turn order sorted by Speed.',
   'log.defenderReinforcements': 'Defender reinforcements: +{n} ships ({side})',
+  'log.enemyThreat': 'Enemy reinforcements: {details}',
+  'log.enemyThreat.ships': '{from} → {to} ships',
+  'log.enemyThreat.gear': 'GEAR {gear}',
   'log.reinforcementSide.enemy': 'enemy side',
   'log.reinforcementSide.ally': 'allied side',
   'log.activeEvent': 'Active event: {name} ({summary})',

@@ -9,6 +9,7 @@ import {
 } from '../data/events';
 import type {
   AdminConfig,
+  BattleKind,
   BattleRewardBonusLine,
   BattleRewardBonusTotals,
   CombatSide,
@@ -23,6 +24,7 @@ import type {
   PilotAccount,
   PilotEventStateEntry,
 } from '../types/game';
+import { buildAlertEvent } from './threat';
 
 const VALID_TARGETS = new Set<string>(EVENT_MODIFIER_TARGETS);
 const VALID_SIDES = new Set<string>(['player', 'enemy', 'both']);
@@ -35,11 +37,15 @@ export interface EventEvalContext {
   eventCaps?: Partial<Record<EventModifierTarget, EventCapRule>> | null;
   eventTimezone?: string | null;
   eventState?: Record<string, PilotEventStateEntry> | null;
-  pilot?: Pick<PilotAccount, 'eventState'> | null;
-  adminConfig?: Pick<
-    AdminConfig,
-    'events' | 'eventCaps' | 'eventTimezone'
-  > | null;
+  pilot?:
+    | (Pick<PilotAccount, 'eventState'> &
+        Partial<Pick<PilotAccount, 'baseStates'>>)
+    | null;
+  adminConfig?:
+    | (Pick<AdminConfig, 'events' | 'eventCaps' | 'eventTimezone'> &
+        Partial<Pick<AdminConfig, 'threat'>>)
+    | null;
+  battleKind?: BattleKind;
   sectorId?: string | null;
   regionId?: string | null;
   nowMs?: number;
@@ -472,11 +478,25 @@ export function getActiveEvents(
   nowMs: number = ctx.nowMs ?? Date.now()
 ): GameEvent[] {
   const list = ctx.events ?? ctx.adminConfig?.events;
-  if (!list || list.length === 0) return [];
   const active: GameEvent[] = [];
-  for (const ev of list) {
-    if (isEventActive(ev, ctx, nowMs)) {
-      active.push(ev);
+  if (list && list.length > 0) {
+    for (const ev of list) {
+      if (isEventActive(ev, ctx, nowMs)) {
+        active.push(ev);
+      }
+    }
+  }
+  const threat = ctx.adminConfig?.threat;
+  if (
+    threat &&
+    (ctx.battleKind === undefined || Boolean(threat.alert?.kinds?.[ctx.battleKind]))
+  ) {
+    const alertEv = buildAlertEvent(
+      threat,
+      ctx.pilot?.baseStates ? { baseStates: ctx.pilot.baseStates } : null
+    );
+    if (alertEv && !active.some((e) => e.id === alertEv.id)) {
+      active.push(alertEv);
     }
   }
   if (active.length <= 1) return active;
@@ -501,6 +521,23 @@ export function getActiveModifiers(
     maxPct: DEFAULT_EVENT_CAP_MAX_PCT,
     minPct: DEFAULT_EVENT_CAP_MIN_PCT,
   };
+  const threat = ctx.adminConfig?.threat;
+  if (
+    (target === 'enemyCount' && !threat?.enemyCountEnabled) ||
+    (target === 'enemyGear' && !threat?.enemyGearEnabled)
+  ) {
+    return {
+      target,
+      side: querySide,
+      rawPct: 0,
+      percent: 0,
+      multiplier: 1,
+      capped: false,
+      capMinPct: rule.minPct,
+      capMaxPct: rule.maxPct,
+      contributions: [],
+    };
+  }
   const activeEvents = getActiveEvents(ctx, ctx.nowMs);
   const contributions: EventModifierContribution[] = [];
   let rawPct = 0;
@@ -717,6 +754,7 @@ export function decrementCombatEventsAfterBattle(
   const countsDown = shouldCountDownCombatEvents(outcome);
 
   for (const ev of events) {
+    if (ev.id.startsWith('sys_threat_alert')) continue;
     if (ev.duration.kind !== 'combats') continue;
     const prev = current[ev.id];
     if (prev?.skipped) continue;
@@ -760,7 +798,7 @@ export function skipEventForPilot(
   eventId: string
 ): PilotAccount {
   const id = eventId.trim();
-  if (!id) return pilot;
+  if (!id || id.startsWith('sys_threat_alert')) return pilot;
   const prevState = pilot.eventState ?? {};
   const prevEntry = prevState[id] ?? {};
   if (prevEntry.skipped) return pilot;

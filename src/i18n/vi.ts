@@ -800,6 +800,9 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'log.battleStart':
     'Bắt đầu giao tranh tại {sector} ({difficulty}). Thứ tự lượt xếp theo Tốc độ.',
   'log.defenderReinforcements': 'Quân tiếp viện phòng thủ: +{n} tàu ({side})',
+  'log.enemyThreat': 'Địch tăng cường: {details}',
+  'log.enemyThreat.ships': '{from} → {to} tàu',
+  'log.enemyThreat.gear': 'GEAR {gear}',
   'log.reinforcementSide.enemy': 'bên địch',
   'log.reinforcementSide.ally': 'bên ta',
   'log.activeEvent': 'Sự kiện đang chạy: {name} ({summary})',

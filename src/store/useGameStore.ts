@@ -1166,6 +1166,7 @@ function finalizeBattleOutcome(
     {
       pilot: state.pilot,
       adminConfig: state.adminConfig,
+      battleKind: battle.kind,
       sectorId: battle.sectorId,
       nowMs: eventNowMs,
     }

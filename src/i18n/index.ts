@@ -892,6 +892,29 @@ function formatCombatLogBody(
       });
     }
 
+    case 'log.enemyThreat': {
+      const parts: string[] = [];
+      if (p.from !== undefined && p.to !== undefined) {
+        parts.push(
+          translate(lang, 'log.enemyThreat.ships', {
+            from: Number(p.from),
+            to: Number(p.to),
+          })
+        );
+      }
+      if (p.gear !== undefined && Number(p.gear) !== 0) {
+        const g = Math.round(Number(p.gear));
+        parts.push(
+          translate(lang, 'log.enemyThreat.gear', {
+            gear: g > 0 ? `+${g}` : `${g}`,
+          })
+        );
+      }
+      return translate(lang, 'log.enemyThreat', {
+        details: parts.join(', '),
+      });
+    }
+
     case 'log.sectorSupply': {
       const n = Math.max(0, Math.min(100, Math.round(Number(p.n ?? 100))));
       return translate(lang, 'log.sectorSupply', { n });

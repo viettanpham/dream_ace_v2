@@ -26,10 +26,12 @@ import {
 } from './battleSize';
 import {
   getActiveEvents,
+  getActiveModifiers,
   getBattleUnitEventModifiers,
   serializeEventModifiersForLog,
   type BattleUnitEventModifiers,
 } from './events';
+import { applyEnemyCountBonus, applyEnemyGearBonus } from './threat';
 import { EMPTY_STAT_BLOCK, MECH_CLASSES, MECH_CLASS_LIST } from '../data/classes';
 import { DEFAULT_FORMATION_CONFIG, FORMATION_ROWS } from '../data/formationConfig';
 import { getMapNodeById, getSectorById } from '../data/maps';
@@ -862,6 +864,7 @@ export function createInitialBattleState(
   const eventCtx = {
     pilot,
     adminConfig,
+    battleKind: resolvedKind,
     sectorId: sector.id,
     nowMs: battleNowMs,
   };
@@ -935,6 +938,21 @@ export function createInitialBattleState(
         }
       }
     }
+  }
+  const enemySizeBeforeThreat = enemySize;
+  if (explicitOverride === null) {
+    const enemyCountPct = getActiveModifiers(
+      'enemyCount',
+      'enemy',
+      eventCtx
+    ).percent;
+    const minPlusOne = adminConfig?.threat?.alert?.minPlusOneShip ?? true;
+    enemySize = applyEnemyCountBonus(
+      enemySize,
+      enemyCountPct,
+      battleCeiling,
+      minPlusOne
+    );
   }
   const squadSize: BattleSize = allySize;
   const allyFormationConfig = scaleFormationConfigForSideSize(
@@ -1194,6 +1212,7 @@ export function createInitialBattleState(
     ? adminConfig!.battleLevelOffsetOverride!
     : rollEnemyLevelOffset(normalLevelKind, adminConfig?.enemyLevel, rng);
   let bossRolledOffset: number | null = null;
+  const enemyGearPlus = getActiveModifiers('enemyGear', 'enemy', eventCtx).percent;
 
   for (let i = 0; i < enemySize; i++) {
     const archetype = roster[i % roster.length];
@@ -1232,7 +1251,10 @@ export function createInitialBattleState(
       ? Math.max(1, rawEnemyLevel)
       : clampEnemyLevel(rawEnemyLevel, adminConfig?.enemyLevel);
 
-    const clampedEnemyLevel = Math.max(1, enemyLevel);
+    const clampedEnemyLevel = applyEnemyGearBonus(
+      Math.max(1, enemyLevel),
+      enemyGearPlus
+    );
     const enemyNpcBuffs = rollNpcBuffCards(
       rng,
       'enemy',
@@ -1360,10 +1382,28 @@ export function createInitialBattleState(
         }
       : null;
 
+  const enemyThreatLog: CombatLogEntry | null =
+    enemySize !== enemySizeBeforeThreat || enemyGearPlus !== 0
+      ? {
+          id: nextId('log'),
+          round: 1,
+          actorName: 'SYSTEM',
+          tag: 'SYSTEM',
+          templateKey: 'log.enemyThreat',
+          params: {
+            ...(enemySize !== enemySizeBeforeThreat
+              ? { from: enemySizeBeforeThreat, to: enemySize }
+              : {}),
+            ...(enemyGearPlus !== 0 ? { gear: enemyGearPlus } : {}),
+          },
+        }
+      : null;
+
   const baseInitialLog = [
     ...(sectorSupplyLog ? [sectorSupplyLog] : []),
     openingLog,
     ...(reinforcementLog ? [reinforcementLog] : []),
+    ...(enemyThreatLog ? [enemyThreatLog] : []),
     ...activeEventLogs,
     ...npcBuffLogs,
   ];

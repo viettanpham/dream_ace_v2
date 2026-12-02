@@ -1601,6 +1601,7 @@ export function parseStructuredCombatLogRow(
 
     case 'log.battleStart':
     case 'log.defenderReinforcements':
+    case 'log.enemyThreat':
     case 'log.activeEvent':
     case 'log.sectorSupply':
     case 'log.npcBuffCards':
@@ -1627,6 +1628,7 @@ export function parseStructuredCombatLogRow(
         actorName:
           entry.templateKey === 'log.battleStart' ||
           entry.templateKey === 'log.defenderReinforcements' ||
+          entry.templateKey === 'log.enemyThreat' ||
           entry.templateKey === 'log.activeEvent' ||
           entry.templateKey === 'log.sectorSupply' ||
           entry.templateKey === 'log.enragePhaseActivated' ||
