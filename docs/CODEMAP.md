@@ -322,4 +322,13 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/store/useGameStore.ts — LIFE-2 wired `advanceBaseLifeToDay()` into `tickWorldClock()` and post-battle `finalizeBattleOutcome()` `pendingDays` flush (single `set()`)
 - src/i18n/vi.ts + src/i18n/en.ts — LIFE-2 added `worldNews.security_band`, `worldNews.pop_milestone`, `worldNews.supply_low`
 - src/engine/__tests__/life2.test.ts — LIFE-2 5 tests (all switches off no-op, init/traits/migration, pop/supply/garrison/news, security score/bands/jump, maxCatchUpDays & lastSimDay)
+- src/engine/baseClashes.ts — LIFE-3 living front engine (`getFrontierPairs()`, `computeClashChancePct()`, `computeRaidCap()`, `computeSideAutoPower()`, `registerChiVienAutoPowerProvider()`, `resolveClashesForDay()`)
+- src/types/game.ts — LIFE-3 added optional `BaseRuntimeState.raidDeadlineDay`
+- src/engine/migration.ts — LIFE-3 preserved/sanitized optional `BaseRuntimeState.raidDeadlineDay` (`CURRENT_SAVE_VERSION` stays 16)
+- src/engine/mapWorld.ts — LIFE-3 added `RaidStrikeResult.musterDaysLeft`, gated monthly raid scheduling & `raidDeadlineDay` countdown in `advanceCampaignMonth()` when `switches.clashes` is ON, cleared `raidDeadlineDay` on defend win in `applyBattleBaseConsequences()`
+- src/engine/baseLife.ts — LIFE-3 wired `resolveClashesForDay()` into `runLifeUpdate()` & `advanceBaseLifeToDay()` returning capped `raidNotices`
+- src/store/useGameStore.ts — LIFE-3 wired `wonDefend` jump on defend clear-raid, passed `baseLife` to `advanceCampaignMonth()`, merged `raidNotices` into single `set()` in `tickWorldClock()` / `finalizeBattleOutcome()`
+- src/components/MapView.tsx + src/i18n/{vi,en}.ts — LIFE-3 rendered `musterDaysLeft` incoming raid toast in existing `lastRaidNotice` banner (`map.raidNoticeIncoming`, `worldNews.raid_*`, `worldNews.skirmish_*`)
+- src/engine/__tests__/life3.test.ts — LIFE-3 5 tests (tension < min, skirmishesPerUpdate/raidCap/toast cap, skirmish loser -1 garrison/shield, raid expiry auto-resolve & migration, clashes off/on monthly raid gating)
+
 

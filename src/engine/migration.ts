@@ -1899,6 +1899,12 @@ export function migrateSaveData(
           sec.baseType,
           adminConfig.baseLife
         );
+        const cleanRaidDeadlineDay =
+          typeof rawB.raidDeadlineDay === 'number' &&
+          Number.isFinite(rawB.raidDeadlineDay) &&
+          rawB.raidDeadlineDay >= 0
+            ? Math.floor(rawB.raidDeadlineDay)
+            : undefined;
 
         cleanBaseStates[sec.id] = {
           faction:
@@ -1927,6 +1933,9 @@ export function migrateSaveData(
             Boolean(getMapNodeById(rawB.attackFromSectorId))
               ? rawB.attackFromSectorId
               : null,
+          ...(cleanRaidDeadlineDay !== undefined
+            ? { raidDeadlineDay: cleanRaidDeadlineDay }
+            : {}),
           ...(cleanSiegeShield !== undefined ? { siegeShield: cleanSiegeShield } : {}),
           ...(cleanSiegeHp !== undefined ? { siegeHp: cleanSiegeHp } : {}),
           ...(cleanLastAttacked !== undefined

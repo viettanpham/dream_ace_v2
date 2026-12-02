@@ -473,6 +473,7 @@ export interface BaseRuntimeState {
   underAttack: boolean;
   attackCountdownMonths: number; // >0 when underAttack
   attackFromSectorId: string | null;
+  raidDeadlineDay?: number;
   siegeShield?: number;
   siegeHp?: number;
   lastAttackedMonth?: number;

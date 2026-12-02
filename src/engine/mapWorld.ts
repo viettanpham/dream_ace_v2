@@ -25,6 +25,7 @@ import {
   type MonthlyMedalCounts,
 } from './monthlyEconomy';
 import type {
+  BaseLifeConfig,
   BaseRuntimeState,
   BaseSiegeConfig,
   BattleKind,
@@ -160,6 +161,7 @@ export interface RaidStrikeResult {
   maxHp: number;
   flipped: boolean;
   capitalHeld?: boolean;
+  musterDaysLeft?: number;
 }
 
 export interface MonthAdvanceSummary {
@@ -193,10 +195,12 @@ export function advanceCampaignMonth(
   regenPerMonth = 10,
   baseSiegeCfg?: Partial<BaseSiegeConfig> | null,
   monthlyEconomyCfg?: Partial<MonthlyEconomyConfig> | null,
-  rng: () => number = Math.random
+  rng: () => number = Math.random,
+  baseLifeCfg?: Partial<BaseLifeConfig> | null
 ): MonthAdvanceSummary {
   const siegeCfg = sanitizeBaseSiegeConfig(baseSiegeCfg);
   const raidEnabled = siegeCfg.raid.enabled !== false;
+  const clashesManagedByLife = Boolean(baseLifeCfg?.switches?.clashes);
   const income = getTotalMonthlyIncome(pilot);
   const nextMonth = (pilot.campaignMonth || 1) + 1;
   const nextBaseStates: Record<string, BaseRuntimeState> = {};
@@ -247,7 +251,9 @@ export function advanceCampaignMonth(
     }
 
     if (cur.underAttack && cur.faction === 'allied') {
-      if (!raidEnabled) {
+      if (clashesManagedByLife && cur.raidDeadlineDay !== undefined) {
+        // LIFE-3 raids with muster deadline are resolved by daily baseClashes expiry, not monthly countdown
+      } else if (!raidEnabled) {
         cur.underAttack = false;
         cur.attackCountdownMonths = 0;
         cur.attackFromSectorId = null;
@@ -332,7 +338,7 @@ export function advanceCampaignMonth(
   const anyUnderAttack = Object.values(nextBaseStates).some(
     (b) => b.faction === 'allied' && b.underAttack
   );
-  if (raidEnabled && !anyUnderAttack) {
+  if (raidEnabled && !clashesManagedByLife && !anyUnderAttack) {
     for (const lane of MAP_LANES) {
       const fromSt = nextBaseStates[lane.from];
       const toSt = nextBaseStates[lane.to];
@@ -659,8 +665,9 @@ export function applyBattleBaseConsequences(
     curBase.underAttack
   ) {
     // Successfully defended Allied base from incoming raid
+    const { raidDeadlineDay: _clearedDeadline, ...restBase } = curBase;
     nextBaseStates[sectorId] = {
-      ...curBase,
+      ...restBase,
       underAttack: false,
       attackCountdownMonths: 0,
       attackFromSectorId: null,

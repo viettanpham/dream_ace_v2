@@ -3929,6 +3929,17 @@ export const EN_TRANSLATIONS = {
     'Population at {sector} reached {toPct}% ({pop}).',
   'worldNews.supply_low':
     'Supply at {sector} dropped below low threshold ({supply}%).',
+  'map.raidNoticeIncoming': 'Raid! {sector} — {days} days to muster',
+  'worldNews.raid_started':
+    'Raid! {sector} (from {other}) — {days} days to muster.',
+  'worldNews.raid_auto_win':
+    'Raid at {sector}: auto-resolved — allies held the base.',
+  'worldNews.raid_auto_lose':
+    'Raid at {sector}: auto-resolved — allies lost (−{shieldLost} shield).',
+  'worldNews.skirmish_win':
+    'Skirmish between {sector} and {other}: allied victory.',
+  'worldNews.skirmish_lose':
+    'Skirmish between {sector} and {other}: allied defeat (−{shieldLost} shield).',
 } as const;
 
 export type TranslationKey = keyof typeof EN_TRANSLATIONS;

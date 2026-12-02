@@ -3931,4 +3931,15 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
     'Dân số tại {sector} đạt mốc {toPct}% ({pop}).',
   'worldNews.supply_low':
     'Tiếp tế tại {sector} giảm dưới mức thấp ({supply}%).',
+  'map.raidNoticeIncoming': 'Tập kích! {sector} — còn {days} ngày tập kết',
+  'worldNews.raid_started':
+    'Tập kích! {sector} (từ {other}) — còn {days} ngày tập kết.',
+  'worldNews.raid_auto_win':
+    'Tập kích ở {sector}: hệ thống tự đánh — ta giữ vững căn cứ.',
+  'worldNews.raid_auto_lose':
+    'Tập kích ở {sector}: hệ thống tự đánh — ta thua (−{shieldLost} khiên).',
+  'worldNews.skirmish_win':
+    'Giao tranh nhỏ giữa {sector} và {other}: phe ta thắng.',
+  'worldNews.skirmish_lose':
+    'Giao tranh nhỏ giữa {sector} và {other}: phe ta thua (−{shieldLost} khiên).',
 };

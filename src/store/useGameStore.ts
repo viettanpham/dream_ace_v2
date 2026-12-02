@@ -118,7 +118,7 @@ import {
   pickFluxAutoCount,
   sanitizeFluxAutoConfig,
 } from '../engine/fluxAuto';
-import { advanceBaseLifeToDay } from '../engine/baseLife';
+import { advanceBaseLifeToDay, applySecurityJump } from '../engine/baseLife';
 import { sanitizeBaseLifeConfig } from '../engine/baseLifeConfig';
 import { buildEnrageActivationLogs } from '../engine/enrage';
 import {
@@ -1296,10 +1296,23 @@ function finalizeBattleOutcome(
     battleKind,
     state.adminConfig.baseSiege
   );
+  const defendClearedRaid =
+    won &&
+    BATTLE_KIND_RULES[battleKind].clearsRaid &&
+    basePilotBeforeConsequences.baseStates[battle.sectorId]?.faction === 'allied' &&
+    basePilotBeforeConsequences.baseStates[battle.sectorId]?.underAttack;
+  const pilotAfterDefendJump = defendClearedRaid
+    ? applySecurityJump(
+        baseConseq.pilot,
+        battle.sectorId,
+        'wonDefend',
+        sanitizeBaseLifeConfig(state.adminConfig.baseLife)
+      )
+    : baseConseq.pilot;
   const pilotAfterPirateClear =
     won && battleKind === 'event' && battle.sourceId
-      ? clearPirateIncidentById(baseConseq.pilot, battle.sourceId)
-      : baseConseq.pilot;
+      ? clearPirateIncidentById(pilotAfterDefendJump, battle.sourceId)
+      : pilotAfterDefendJump;
   const npcSupplyCfg = sanitizeNpcSupplyConfig(state.adminConfig.npcSupply);
   const pilotAfterSupplyDrain = drainSectorSupply(
     pilotAfterPirateClear,
@@ -1764,6 +1777,7 @@ function finalizeBattleOutcome(
   };
 
   let pilotAfterPending = nextPilot;
+  let lifeRaidNotices: RaidStrikeResult[] = [];
   if (state.pendingDays > 0) {
     const baseLifeCfg = sanitizeBaseLifeConfig(state.adminConfig.baseLife);
     if (baseLifeCfg.switches.life) {
@@ -1771,12 +1785,15 @@ function finalizeBattleOutcome(
         0,
         Math.floor(pilotAfterPending.worldClock.worldDay) - state.pendingDays
       );
-      pilotAfterPending = advanceBaseLifeToDay(
+      const lifeRes = advanceBaseLifeToDay(
         pilotAfterPending,
         baseLifeCfg,
         Math.random,
-        fallbackStartDay
-      ).pilot;
+        fallbackStartDay,
+        state.adminConfig.baseSiege
+      );
+      pilotAfterPending = lifeRes.pilot;
+      lifeRaidNotices = lifeRes.raidNotices;
     }
   }
 
@@ -1790,9 +1807,19 @@ function finalizeBattleOutcome(
       state.pendingMonthTicks,
       Math.random
     );
+    const mergedRaidNotices =
+      lifeRaidNotices.length > 0
+        ? [
+            ...lifeRaidNotices,
+            ...(flushed.patch.lastRaidNotice ?? []),
+          ]
+        : flushed.patch.lastRaidNotice;
     finalizedResult = {
       ...finalizedResult,
       ...flushed.patch,
+      ...(mergedRaidNotices && mergedRaidNotices.length > 0
+        ? { lastRaidNotice: mergedRaidNotices }
+        : {}),
       pendingMonthTicks: 0,
       pendingDays: 0,
       lastMonthTicks: {
@@ -1804,6 +1831,9 @@ function finalizeBattleOutcome(
     finalizedResult = {
       ...finalizedResult,
       ...(pilotAfterPending !== nextPilot ? { pilot: pilotAfterPending } : {}),
+      ...(lifeRaidNotices.length > 0
+        ? { lastRaidNotice: lifeRaidNotices }
+        : {}),
       pendingDays: 0,
     };
   }
@@ -2042,7 +2072,8 @@ export function runMonthTick(
     npcSupplyCfg.sector.regenPerMonth,
     state.adminConfig.baseSiege,
     state.adminConfig.monthlyEconomy,
-    rng
+    rng,
+    state.adminConfig.baseLife
   );
   const pilotAfterPirates = ensureIdle(
     spawnOnMonth(rawSummary.pilot, state.adminConfig.pirates, rng),
@@ -3290,14 +3321,16 @@ export const useGameStore = create<GameStoreState>()(
         }
 
         const baseLifeCfg = sanitizeBaseLifeConfig(state.adminConfig.baseLife);
-        const pilotAfterLife = baseLifeCfg.switches.life
+        const lifeRes = baseLifeCfg.switches.life
           ? advanceBaseLifeToDay(
               pilotWithClock,
               baseLifeCfg,
               Math.random,
-              Math.floor(state.pilot.worldClock.worldDay)
-            ).pilot
-          : pilotWithClock;
+              Math.floor(state.pilot.worldClock.worldDay),
+              state.adminConfig.baseSiege
+            )
+          : { pilot: pilotWithClock, blocksRun: 0, news: [], raidNotices: [] };
+        const pilotAfterLife = lifeRes.pilot;
 
         const totalMonthsDue = Math.min(
           worldTime.maxMonthsPerTick,
@@ -3312,8 +3345,18 @@ export const useGameStore = create<GameStoreState>()(
             totalMonthsDue,
             Math.random
           );
+          const mergedRaidNotices =
+            lifeRes.raidNotices.length > 0
+              ? [
+                  ...lifeRes.raidNotices,
+                  ...(applied.patch.lastRaidNotice ?? []),
+                ]
+              : applied.patch.lastRaidNotice;
           set({
             ...applied.patch,
+            ...(mergedRaidNotices && mergedRaidNotices.length > 0
+              ? { lastRaidNotice: mergedRaidNotices }
+              : {}),
             pendingMonthTicks: 0,
             pendingDays: 0,
             lastMonthTicks: {
@@ -3324,6 +3367,9 @@ export const useGameStore = create<GameStoreState>()(
         } else {
           set({
             pilot: pilotAfterLife,
+            ...(lifeRes.raidNotices.length > 0
+              ? { lastRaidNotice: lifeRes.raidNotices }
+              : {}),
             ...(state.pendingMonthTicks !== 0 || state.pendingDays !== 0
               ? { pendingMonthTicks: 0, pendingDays: 0 }
               : {}),

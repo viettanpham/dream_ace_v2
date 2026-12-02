@@ -10,14 +10,17 @@ import type {
   BaseLifeSecurityJumpsConfig,
   BaseLifeState,
   BaseRuntimeState,
+  BaseSiegeConfig,
   BaseType,
   PilotAccount,
   WorldNewsEntry,
   WorldNewsKind,
 } from '../types/game';
 import { DEFAULT_BASE_LIFE_CONFIG } from './baseLifeConfig';
+import { resolveClashesForDay } from './baseClashes';
 import { getBaseModifiers } from './baseModifiers';
 import { getSectorFaction, neighbours } from './frontline';
+import type { RaidStrikeResult } from './mapWorld';
 
 const VALID_NEWS_KINDS: ReadonlySet<WorldNewsKind> = new Set([
   'security_band',
@@ -477,21 +480,23 @@ function repairPool(
 export interface LifeUpdateResult {
   pilot: PilotAccount;
   news: WorldNewsEntry[];
+  raidNotices?: RaidStrikeResult[];
 }
 
 /**
  * Pure per-update simulation step for all bases (runs only when `cfg.switches.life` is true).
  * Updates population, supply, garrison/support repairs, security score (when `switches.security`),
- * and emits capped world news entries.
+ * frontier clashes/raids (when `switches.clashes`), and emits capped world news entries.
  */
 export function runLifeUpdate(
   pilot: PilotAccount,
   cfg: BaseLifeConfig,
   day: number,
-  rng: () => number = Math.random
+  rng: () => number = Math.random,
+  baseSiegeCfg?: Partial<BaseSiegeConfig> | null
 ): LifeUpdateResult {
   if (!cfg.switches.life) {
-    return { pilot, news: [] };
+    return { pilot, news: [], raidNotices: [] };
   }
 
   const safeDay = Math.max(0, Math.floor(day));
@@ -664,13 +669,34 @@ export function runLifeUpdate(
           : combinedNews
       : undefined;
 
+  const basePilotAfterCore: PilotAccount = {
+    ...initialized,
+    baseStates: nextBaseStates,
+    ...(nextWorldNews !== undefined ? { worldNews: nextWorldNews } : {}),
+  };
+
+  if (!cfg.switches.clashes) {
+    return {
+      pilot: basePilotAfterCore,
+      news: emittedNews,
+      raidNotices: [],
+    };
+  }
+
+  const clashRes = resolveClashesForDay(
+    basePilotAfterCore,
+    cfg,
+    safeDay,
+    rng,
+    baseSiegeCfg
+  );
   return {
-    pilot: {
-      ...initialized,
-      baseStates: nextBaseStates,
-      ...(nextWorldNews !== undefined ? { worldNews: nextWorldNews } : {}),
-    },
-    news: emittedNews,
+    pilot: clashRes.pilot,
+    news:
+      clashRes.news.length > 0
+        ? [...emittedNews, ...clashRes.news]
+        : emittedNews,
+    raidNotices: clashRes.raidNotices,
   };
 }
 
@@ -737,10 +763,16 @@ export function advanceBaseLifeToDay(
   pilot: PilotAccount,
   cfg: BaseLifeConfig,
   rng: () => number = Math.random,
-  fallbackStartDay?: number
-): { pilot: PilotAccount; blocksRun: number; news: WorldNewsEntry[] } {
+  fallbackStartDay?: number,
+  baseSiegeCfg?: Partial<BaseSiegeConfig> | null
+): {
+  pilot: PilotAccount;
+  blocksRun: number;
+  news: WorldNewsEntry[];
+  raidNotices: RaidStrikeResult[];
+} {
   if (!cfg.switches.life) {
-    return { pilot, blocksRun: 0, news: [] };
+    return { pilot, blocksRun: 0, news: [], raidNotices: [] };
   }
 
   const targetDay = Math.max(0, Math.floor(pilot.worldClock?.worldDay ?? 0));
@@ -786,7 +818,7 @@ export function advanceBaseLifeToDay(
       currentPilot === pilot &&
       currentPilot.worldClock.lastSimDay === nextLastSimDay
     ) {
-      return { pilot, blocksRun: 0, news: [] };
+      return { pilot, blocksRun: 0, news: [], raidNotices: [] };
     }
     return {
       pilot: {
@@ -798,6 +830,7 @@ export function advanceBaseLifeToDay(
       },
       blocksRun: 0,
       news: [],
+      raidNotices: [],
     };
   }
 
@@ -822,13 +855,28 @@ export function advanceBaseLifeToDay(
   }
 
   const allNews: WorldNewsEntry[] = [];
+  const collectedRaidNotices: RaidStrikeResult[] = [];
   let lastSimulatedDay = effectiveStart;
   for (let i = 1; i <= blocks; i++) {
     lastSimulatedDay = effectiveStart + i * step;
-    const res = runLifeUpdate(currentPilot, cfg, lastSimulatedDay, rng);
+    const res = runLifeUpdate(
+      currentPilot,
+      cfg,
+      lastSimulatedDay,
+      rng,
+      baseSiegeCfg
+    );
     currentPilot = res.pilot;
     if (res.news.length > 0) {
       allNews.push(...res.news);
+    }
+    // Keep at most ONE incoming raid toast across a catch-up update
+    if (
+      collectedRaidNotices.length === 0 &&
+      res.raidNotices &&
+      res.raidNotices.length > 0
+    ) {
+      collectedRaidNotices.push(res.raidNotices[0]);
     }
   }
 
@@ -845,5 +893,6 @@ export function advanceBaseLifeToDay(
     },
     blocksRun: blocks,
     news: allNews,
+    raidNotices: collectedRaidNotices,
   };
 }

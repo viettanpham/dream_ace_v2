@@ -1981,21 +1981,26 @@ export function MapView() {
               >
                 <AlertTriangle className="w-3.5 h-3.5 text-red-400 shrink-0" />
                 <span>
-                  {r.flipped
-                    ? t('map.raidNoticeFlipped', {
+                  {r.musterDaysLeft !== undefined
+                    ? t('map.raidNoticeIncoming', {
                         sector: getSectorName(lang, r.sectorId),
+                        days: r.musterDaysLeft,
                       })
-                    : r.capitalHeld
-                      ? t('map.raidNoticeCapitalHeld', {
+                    : r.flipped
+                      ? t('map.raidNoticeFlipped', {
                           sector: getSectorName(lang, r.sectorId),
                         })
-                      : t('map.raidNoticeDamaged', {
-                          sector: getSectorName(lang, r.sectorId),
-                          shieldBefore: r.shieldBefore,
-                          shieldAfter: r.shieldAfter,
-                          hpBefore: r.hpBefore,
-                          hpAfter: r.hpAfter,
-                        })}
+                      : r.capitalHeld
+                        ? t('map.raidNoticeCapitalHeld', {
+                            sector: getSectorName(lang, r.sectorId),
+                          })
+                        : t('map.raidNoticeDamaged', {
+                            sector: getSectorName(lang, r.sectorId),
+                            shieldBefore: r.shieldBefore,
+                            shieldAfter: r.shieldAfter,
+                            hpBefore: r.hpBefore,
+                            hpAfter: r.hpAfter,
+                          })}
                 </span>
               </div>
             ))}
