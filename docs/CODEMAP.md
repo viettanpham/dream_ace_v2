@@ -309,3 +309,10 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/engine/baseLifeConfig.ts — LIFE-1a `DEFAULT_BASE_LIFE_CONFIG`, `cloneBaseLifeConfig()`, `sanitizeBaseLifeConfig()` (9 switches off, 5 tiers, 8 sorted bands, economy split repair, `1|3` days)
 - src/engine/migration.ts — LIFE-1a wired `baseLife` into `createDefaultAdminConfig()`, `migrateSaveData()`, and re-exported `baseLifeConfig` helpers (`CURRENT_SAVE_VERSION` stays 16)
 - src/engine/__tests__/life1a.test.ts — LIFE-1a 3 tests (defaults/switches/bands/tiers & old-save migration, economy 80/30/x split repair, `updateEveryDays` 2->1 & band sorting/clamping)
+- src/data/baseTraits.ts — LIFE-1b 20 location traits (`DEFAULT_BASE_TRAITS`), `cloneBaseTraitsTable()`, `sanitizeBaseTraitsTable()`, `rollBaseTraits()` (weight sampling, capitals positive-only)
+- src/data/baseBuildings.ts — LIFE-1b 5 base buildings (`DEFAULT_BASE_BUILDINGS`), `DEFAULT_PREBUILT_BY_TIER`, `sanitizeBaseBuildingCatalog()`, `sanitizePrebuiltByTier()`, `getPrebuiltBuildingsForTier()`
+- src/types/game.ts — LIFE-1b added `BaseLifeTraitDef`, `BaseLifeTraitEffects`, `BaseLifeBuildingDef`, `BaseLifeBuildingEffects`, `BaseLifePrebuiltByTier` onto `BaseLifeTraitsConfig` / `BaseLifeBuildingsConfig`
+- src/engine/baseLifeConfig.ts — LIFE-1b wired `traits.table` and `buildings.catalog`/`prebuiltByTier` into `DEFAULT_BASE_LIFE_CONFIG`, `cloneBaseLifeConfig()`, `sanitizeBaseLifeConfig()`
+- src/engine/baseModifiers.ts — LIFE-1b pure `getBaseModifiers()` summing tier row + gated traits + staffed-share (`min(1, staffAvailable/staffNeeded)`) buildings (`BaseModifiers`)
+- docs/design/WORLD-LIFE.md — LIFE-1b 1-page summary of PHẦN 1 base-life rules + V1.2 later backlog
+- src/engine/__tests__/life1b.test.ts — LIFE-1b 3 tests (seeded `rollBaseTraits` capital positives & maxPerBase, `getBaseModifiers` trait + half-staffed building + prebuilt, `switches.traits` false)

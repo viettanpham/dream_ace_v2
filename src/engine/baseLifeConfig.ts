@@ -1,3 +1,16 @@
+import {
+  cloneBaseBuildingCatalog,
+  clonePrebuiltByTier,
+  DEFAULT_BASE_BUILDINGS,
+  DEFAULT_PREBUILT_BY_TIER,
+  sanitizeBaseBuildingCatalog,
+  sanitizePrebuiltByTier,
+} from '../data/baseBuildings';
+import {
+  cloneBaseTraitsTable,
+  DEFAULT_BASE_TRAITS,
+  sanitizeBaseTraitsTable,
+} from '../data/baseTraits';
 import type {
   BaseLifeBuildingsConfig,
   BaseLifeChiVienConfig,
@@ -274,10 +287,13 @@ export const DEFAULT_BASE_LIFE_CONFIG: BaseLifeConfig = {
     discountFirstN: 2,
     discountPct: 50,
     staffPerLevel: 200,
+    catalog: cloneBaseBuildingCatalog(DEFAULT_BASE_BUILDINGS),
+    prebuiltByTier: clonePrebuiltByTier(DEFAULT_PREBUILT_BY_TIER),
   },
   traits: {
     maxPerBase: 2,
     chanceNonePct: 30,
+    table: cloneBaseTraitsTable(DEFAULT_BASE_TRAITS),
   },
 };
 
@@ -302,8 +318,15 @@ export function cloneBaseLifeConfig(
     chiVien: { ...cfg.chiVien },
     supply: { ...cfg.supply },
     economy: { ...cfg.economy },
-    buildings: { ...cfg.buildings },
-    traits: { ...cfg.traits },
+    buildings: {
+      ...cfg.buildings,
+      catalog: cloneBaseBuildingCatalog(cfg.buildings.catalog),
+      prebuiltByTier: clonePrebuiltByTier(cfg.buildings.prebuiltByTier),
+    },
+    traits: {
+      ...cfg.traits,
+      table: cloneBaseTraitsTable(cfg.traits.table),
+    },
   };
 }
 
@@ -676,6 +699,7 @@ export function sanitizeBaseLifeConfig(raw?: unknown): BaseLifeConfig {
     obj.buildings && typeof obj.buildings === 'object'
       ? (obj.buildings as Partial<BaseLifeBuildingsConfig>)
       : {};
+  const catalog = sanitizeBaseBuildingCatalog(rawBuildings.catalog);
   const buildings: BaseLifeBuildingsConfig = {
     baseBuildDays: clampInt(rawBuildings.baseBuildDays, def.buildings.baseBuildDays, 0),
     discountFirstN: clampInt(
@@ -685,6 +709,8 @@ export function sanitizeBaseLifeConfig(raw?: unknown): BaseLifeConfig {
     ),
     discountPct: clampInt(rawBuildings.discountPct, def.buildings.discountPct, 0, 100),
     staffPerLevel: clampInt(rawBuildings.staffPerLevel, def.buildings.staffPerLevel, 0),
+    catalog,
+    prebuiltByTier: sanitizePrebuiltByTier(rawBuildings.prebuiltByTier, catalog),
   };
 
   const rawTraits =
@@ -694,6 +720,7 @@ export function sanitizeBaseLifeConfig(raw?: unknown): BaseLifeConfig {
   const traits: BaseLifeTraitsConfig = {
     maxPerBase: clampInt(rawTraits.maxPerBase, def.traits.maxPerBase, 0),
     chanceNonePct: clampInt(rawTraits.chanceNonePct, def.traits.chanceNonePct, 0, 100),
+    table: sanitizeBaseTraitsTable(rawTraits.table),
   };
 
   return {

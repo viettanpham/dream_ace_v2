@@ -2225,16 +2225,81 @@ export interface BaseLifeEconomyConfig {
   subsidyCapPerMonth: number;
 }
 
+export interface BaseLifeBuildingEffects {
+  popCapPct?: number;
+  repairFeePct?: number;
+  repairDays?: number;
+  repairDaysMinus?: number;
+  supplyDecayPct?: number;
+  tierUp?: number;
+  supportBarracks?: number;
+  supportSlots?: number;
+  incomePct?: number;
+  popGrowthPct?: number;
+  attractionPct?: number;
+  garrisonCapPlus?: number;
+  chiVienPct?: number;
+  tensionRatePct?: number;
+  defPct?: number;
+  enemyShipPct?: number;
+  shieldPctBoth?: number;
+  siegeShieldRegenPct?: number;
+}
+
+export interface BaseLifeBuildingDef {
+  id: string;
+  nameVi: string;
+  nameEn: string;
+  maxLevel: number;
+  minTier: number;
+  capitalOnly: boolean;
+  notForCapital?: boolean;
+  costByLevel: number[];
+  staffPerLevel?: number;
+  effectsByLevel: BaseLifeBuildingEffects[];
+}
+
+export type BaseLifePrebuiltByTier = Record<string, string[]>;
+
 export interface BaseLifeBuildingsConfig {
   baseBuildDays: number;
   discountFirstN: number;
   discountPct: number;
   staffPerLevel: number;
+  catalog: BaseLifeBuildingDef[];
+  prebuiltByTier: BaseLifePrebuiltByTier;
+}
+
+export interface BaseLifeTraitEffects {
+  defPct?: number;
+  enemyShipPct?: number;
+  pirateMult?: number;
+  hiddenFromIntel?: boolean;
+  incomePct?: number;
+  supplyDecayPct?: number;
+  popGrowthPct?: number;
+  attractionPct?: number;
+  repairSpeedPct?: number;
+  chiVienPct?: number;
+  tensionRatePct?: number;
+  shieldPctBoth?: number;
+  siegeShieldRegenPct?: number;
+  garrisonCapPlus?: number;
+}
+
+export interface BaseLifeTraitDef {
+  id: string;
+  nameVi: string;
+  nameEn: string;
+  positive: boolean;
+  weight: number;
+  effects: BaseLifeTraitEffects;
 }
 
 export interface BaseLifeTraitsConfig {
   maxPerBase: number;
   chanceNonePct: number;
+  table: BaseLifeTraitDef[];
 }
 
 export interface BaseLifeConfig {
