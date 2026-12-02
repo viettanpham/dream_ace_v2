@@ -270,3 +270,13 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/components/AdminPanel.tsx — ADMIN-UX-3b reordered & wrapped `battle` (`battle-rules`/`battle-resources`/`battle-rewards`/`battle-npc`), `shop` (`shop-goods`/`shop-supply`/`shop-cards`), `skills` (`skill-editor`/`skill-slots`), and `campaign` (`world`/`world-bases`) inside `<AdminGroup>`s (61 sections total, content unchanged)
 - src/components/admin/adminSectionMeta.ts — ADMIN-UX-3b reordered `ADMIN_SECTION_META` tab blocks (`shop`, `skills`, `battle`, `display`, `campaign`) to match the canonical `AdminPanel` layout order
 - src/components/__tests__/adminUx3b.test.tsx — ADMIN-UX-3b 2 tests (`battle` 4 groups in order after toolbar w/ counts 5/3/4/3; rendered section order in `battle`/`shop`/`skills`/`campaign` equals `ADMIN_SECTION_META` order)
+- src/components/AdminPanel.tsx — ADMIN-UX-4 split `battle-size` (`battleSizeOverride` + `<BattleSizeAdminBlock>` only), moved enemy level offset to top of `enemy-level`, added `inventory-capacity` (first in `items`), `skill-limits` (in `skills`/`skill-slots`), and `notice-banner` (in `display` after `log-rounds`), total 64 sections
+- src/components/admin/adminSectionMeta.ts — ADMIN-UX-4 placed `inventory-capacity` first under `items` (matching layout order; `skill-limits` & `notice-banner` already in place)
+- src/i18n/vi.ts — ADMIN-UX-4 added `admin.itemsSection.capacity.{title,desc}`, `admin.skillsSection.limits.{title,desc}`, `admin.displaySection.notice.{title,desc}`
+- src/i18n/en.ts — ADMIN-UX-4 added `admin.itemsSection.capacity.{title,desc}`, `admin.skillsSection.limits.{title,desc}`, `admin.displaySection.notice.{title,desc}`
+- src/components/__tests__/admUi1.test.tsx — ADMIN-UX-4 clicks `admin-tab-skills` & opens `admin-section-toggle-skill-limits` for `admin-skill-max-level`
+- src/components/__tests__/adminCapacityAdmCap.test.tsx — ADMIN-UX-4 clicks `admin-tab-items` & opens `admin-section-toggle-inventory-capacity`
+- src/components/__tests__/noticeBannerU2b.test.tsx — ADMIN-UX-4 clicks `admin-tab-display` & opens `admin-section-toggle-notice-banner`
+- src/components/__tests__/adminUx3a.test.tsx — ADMIN-UX-4 updated `display` tab section list to include `notice-banner`
+- src/components/__tests__/adminUx3b.test.tsx — ADMIN-UX-4 updated `skills` tab expected count from 5 to 6 (`skill-limits`)
+- src/components/__tests__/adminUx4.test.tsx — ADMIN-UX-4 2 tests (`battle-size` stripped + level-offset at top of `enemy-level`; moved fields unique & inside collapsed new sections)

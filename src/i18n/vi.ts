@@ -3486,6 +3486,9 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.pilotSection.currency.desc':
     'Đặt hoặc cộng trực tiếp số dư Credit và War Points cho phi công',
 
+  'admin.itemsSection.capacity.title': 'Sức chứa Hòm & Kho',
+  'admin.itemsSection.capacity.desc':
+    'Số ô tối đa của Hòm đồ và Kho đồ',
   'admin.itemsSection.generator.title': 'Tạo vật phẩm thử',
   'admin.itemsSection.generator.desc':
     'Sinh trang bị theo ô, bậc, độ hiếm, cấp yêu cầu hoặc lấp đầy túi đồ để kiểm thử',
@@ -3516,6 +3519,13 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.skillsSection.actions.title': 'Thao tác kỹ năng & thẻ mở khóa',
   'admin.skillsSection.actions.desc':
     'Mở khóa toàn bộ kỹ năng cho Gear đang chọn, cấp hết thẻ mở khóa và đặt lại hồi chiêu',
+  'admin.skillsSection.limits.title': 'Giới hạn kỹ năng',
+  'admin.skillsSection.limits.desc':
+    'Cấp nâng tối đa, mức tăng nội tại sau Lv.5, trần % hồi mỗi lần',
+
+  'admin.displaySection.notice.title': 'Thông báo',
+  'admin.displaySection.notice.desc':
+    'Thời gian tự đóng banner thông báo',
 
   'admin.campaignSection.month.title': 'Tháng chiến dịch & Mở bản đồ',
   'admin.campaignSection.month.desc':

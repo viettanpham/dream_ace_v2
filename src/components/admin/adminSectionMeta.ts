@@ -224,9 +224,9 @@ export const ADMIN_SECTION_META: Record<string, AdminSectionMetaEntry> = {
   'pilot-currency': { icon: Coins, group: 'pilot', tab: 'pilot' },
 
   // items / items
+  'inventory-capacity': { icon: Archive, group: 'items', tab: 'items' },
   'items-generator': { icon: PackagePlus, group: 'items', tab: 'items' },
   'items-delete': { icon: Trash2, group: 'items', tab: 'items' },
-  'inventory-capacity': { icon: Archive, group: 'items', tab: 'items' },
 
   // starter / starter
   'starter-event': { icon: Sparkles, group: 'starter', tab: 'starter' },

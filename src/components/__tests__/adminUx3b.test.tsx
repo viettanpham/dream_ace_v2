@@ -101,7 +101,7 @@ describe('TASK ADMIN-UX-3b — Battle, Shop, Skills, Campaign AdminGroup headers
     > = {
       battle: 15,
       shop: 10,
-      skills: 5,
+      skills: 6,
       campaign: 8,
     };
 

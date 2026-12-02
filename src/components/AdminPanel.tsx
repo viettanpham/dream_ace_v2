@@ -1154,6 +1154,71 @@ export function AdminPanel() {
                   expandLabel={t('admin.expandAll')}
                 />
 
+                {/* 0. Box & Warehouse Capacity */}
+                <AdminSection
+                  id="inventory-capacity"
+                  title={t('admin.itemsSection.capacity.title')}
+                  description={t('admin.itemsSection.capacity.desc')}
+                >
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {/* Box Capacity ("Sức chứa Hòm đồ") */}
+                    <AdminCapacityField
+                      label={t('admin.boxCapacity')}
+                      description={t('admin.fieldDesc.boxCapacity')}
+                      min={MIN_BOX_CAPACITY}
+                      max={MAX_BOX_CAPACITY}
+                      storedValue={getBoxCapacity(adminConfig)}
+                      usedCount={pilot.inventory.length}
+                      inputTestId="admin-box-capacity-input"
+                      applyTestId="admin-box-capacity-apply"
+                      hintTestId="admin-box-capacity-hint"
+                      appliedTestId="admin-box-capacity-applied"
+                      overCapTestId="admin-box-capacity-overcap"
+                      overCapacityText={t('admin.boxOverCapacityHint', {
+                        used: pilot.inventory.length,
+                      })}
+                      sanitize={sanitizeBoxCapacity}
+                      onApply={(boxCapacity) => adminUpdateConfig({ boxCapacity })}
+                      applyLabel={t('admin.capacityApply')}
+                      rangeHintText={t('admin.capacityRangeHint', {
+                        min: MIN_BOX_CAPACITY,
+                        max: MAX_BOX_CAPACITY,
+                      })}
+                      formatAppliedText={(n) => t('admin.capacityApplied', { n })}
+                    />
+
+                    {/* Warehouse Capacity ("Sức chứa Kho đồ") */}
+                    <AdminCapacityField
+                      label={t('admin.warehouseCapacity')}
+                      description={t('admin.fieldDesc.warehouseCapacity')}
+                      min={MIN_WAREHOUSE_CAPACITY}
+                      max={MAX_WAREHOUSE_CAPACITY}
+                      storedValue={sanitizeWarehouseCapacity(
+                        adminConfig.warehouseCapacity
+                      )}
+                      usedCount={pilot.warehouse.length}
+                      inputTestId="admin-warehouse-capacity-input"
+                      applyTestId="admin-warehouse-capacity-apply"
+                      hintTestId="admin-warehouse-capacity-hint"
+                      appliedTestId="admin-warehouse-capacity-applied"
+                      overCapTestId="admin-warehouse-capacity-overcap"
+                      overCapacityText={t('warehouse.overCapacityHint', {
+                        used: pilot.warehouse.length,
+                      })}
+                      sanitize={sanitizeWarehouseCapacity}
+                      onApply={(warehouseCapacity) =>
+                        adminUpdateConfig({ warehouseCapacity })
+                      }
+                      applyLabel={t('admin.capacityApply')}
+                      rangeHintText={t('admin.capacityRangeHint', {
+                        min: MIN_WAREHOUSE_CAPACITY,
+                        max: MAX_WAREHOUSE_CAPACITY,
+                      })}
+                      formatAppliedText={(n) => t('admin.capacityApplied', { n })}
+                    />
+                  </div>
+                </AdminSection>
+
                 {/* 1. Test Item Generator (6 fields <= 8, open by default) */}
                 <AdminSection
                   id="items-generator"
@@ -2546,94 +2611,14 @@ export function AdminPanel() {
                 >
                   <SkillTiersAdminBlock />
                 </AdminSection>
-                </AdminGroup>
-              </div>
-            </AdminSectionsProvider>
-          )}
 
-          {/* 5. BATTLE TAB */}
-          {tab === 'battle' && (
-            <AdminSectionsProvider>
-              <div className="space-y-3 min-w-0">
-                <AdminSectionsToolbar
-                  collapseLabel={t('admin.collapseAll')}
-                  expandLabel={t('admin.expandAll')}
-                />
-
-                <AdminGroup id="battle-rules">
-                {/* 1. Battle Scale & Caps (first section: open by default) */}
+                {/* 4c. Skill Limits */}
                 <AdminSection
-                  id="battle-size"
-                  title={t('admin.battleSection.battleSize.title')}
-                  description={t('admin.battleSection.battleSize.desc')}
-                  defaultOpen
+                  id="skill-limits"
+                  title={t('admin.skillsSection.limits.title')}
+                  description={t('admin.skillsSection.limits.desc')}
                 >
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                    {/* Battle Size Override (1..ceiling) */}
-                    {(() => {
-                      const ceiling = sanitizeMaxUnitsPerSide(
-                        adminConfig.maxUnitsPerSide
-                      );
-                      return (
-                        <label className="space-y-1 block min-w-0">
-                          <span className="text-[11px] text-slate-300 font-medium block">
-                            {t('admin.battleSizeOverride')}
-                          </span>
-                          <span className="text-[11px] text-slate-400 leading-snug block">
-                            {t('admin.battleSize.overrideDesc', {
-                              max: ceiling,
-                            })}
-                          </span>
-                          <input
-                            type="number"
-                            min={1}
-                            max={ceiling}
-                            placeholder={t('admin.battleSize.overrideDefault')}
-                            data-testid="admin-battle-size-override"
-                            value={adminConfig.battleSizeOverride ?? ''}
-                            onChange={(e) =>
-                              adminUpdateConfig({
-                                battleSizeOverride:
-                                  e.target.value === ''
-                                    ? null
-                                    : sanitizeBattleSizeOverride(
-                                        Number(e.target.value),
-                                        ceiling
-                                      ),
-                              })
-                            }
-                            className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
-                          />
-                        </label>
-                      );
-                    })()}
-
-                    {/* Enemy Level Offset */}
-                    <label className="space-y-1 block min-w-0">
-                      <span className="text-[11px] text-slate-300 font-medium block">
-                        {t('admin.battleLevelOffset')}
-                      </span>
-                      <span className="text-[11px] text-slate-400 leading-snug block">
-                        {t('admin.fieldDesc.battleLevelOffset')}
-                      </span>
-                      <input
-                        type="number"
-                        min={-10}
-                        max={30}
-                        placeholder={t('admin.battleLevelOffsetDefault')}
-                        value={adminConfig.battleLevelOffsetOverride ?? ''}
-                        onChange={(e) =>
-                          adminUpdateConfig({
-                            battleLevelOffsetOverride:
-                              e.target.value === ''
-                                ? null
-                                : Math.floor(Number(e.target.value) || 0),
-                          })
-                        }
-                        className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
-                      />
-                    </label>
-
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     {/* Skill Max Level (1..20) */}
                     {(() => {
                       const effMax = getEffectiveSkillMaxLevel(adminConfig);
@@ -2752,87 +2737,69 @@ export function AdminPanel() {
                         </>
                       );
                     })()}
+                  </div>
+                </AdminSection>
+                </AdminGroup>
+              </div>
+            </AdminSectionsProvider>
+          )}
 
-                    {/* Notice Banner Auto-Close Duration */}
-                    <label className="space-y-1 block sm:col-span-2 lg:col-span-1 min-w-0">
-                      <span className="text-[11px] text-slate-300 font-medium block">
-                        {t('admin.noticeDurationSec')}
-                      </span>
-                      <span className="text-[11px] text-slate-400 leading-snug block">
-                        {t('admin.fieldDesc.noticeDurationSec')}
-                      </span>
-                      <input
-                        type="number"
-                        min={0}
-                        max={120}
-                        data-testid="admin-notice-duration-input"
-                        value={sanitizeNoticeDurationSec(adminConfig.noticeDurationSec)}
-                        onChange={(e) => {
-                          const raw =
-                            e.target.value === '' ? 0 : Number(e.target.value);
-                          adminUpdateConfig({
-                            noticeDurationSec: sanitizeNoticeDurationSec(raw),
-                          });
-                        }}
-                        className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
-                      />
-                    </label>
+          {/* 5. BATTLE TAB */}
+          {tab === 'battle' && (
+            <AdminSectionsProvider>
+              <div className="space-y-3 min-w-0">
+                <AdminSectionsToolbar
+                  collapseLabel={t('admin.collapseAll')}
+                  expandLabel={t('admin.expandAll')}
+                />
 
-                    {/* Box Capacity ("Sức chứa Hòm đồ") */}
-                    <AdminCapacityField
-                      label={t('admin.boxCapacity')}
-                      description={t('admin.fieldDesc.boxCapacity')}
-                      min={MIN_BOX_CAPACITY}
-                      max={MAX_BOX_CAPACITY}
-                      storedValue={getBoxCapacity(adminConfig)}
-                      usedCount={pilot.inventory.length}
-                      inputTestId="admin-box-capacity-input"
-                      applyTestId="admin-box-capacity-apply"
-                      hintTestId="admin-box-capacity-hint"
-                      appliedTestId="admin-box-capacity-applied"
-                      overCapTestId="admin-box-capacity-overcap"
-                      overCapacityText={t('admin.boxOverCapacityHint', {
-                        used: pilot.inventory.length,
-                      })}
-                      sanitize={sanitizeBoxCapacity}
-                      onApply={(boxCapacity) => adminUpdateConfig({ boxCapacity })}
-                      applyLabel={t('admin.capacityApply')}
-                      rangeHintText={t('admin.capacityRangeHint', {
-                        min: MIN_BOX_CAPACITY,
-                        max: MAX_BOX_CAPACITY,
-                      })}
-                      formatAppliedText={(n) => t('admin.capacityApplied', { n })}
-                    />
-
-                    {/* Warehouse Capacity ("Sức chứa Kho đồ") */}
-                    <AdminCapacityField
-                      label={t('admin.warehouseCapacity')}
-                      description={t('admin.fieldDesc.warehouseCapacity')}
-                      min={MIN_WAREHOUSE_CAPACITY}
-                      max={MAX_WAREHOUSE_CAPACITY}
-                      storedValue={sanitizeWarehouseCapacity(
-                        adminConfig.warehouseCapacity
-                      )}
-                      usedCount={pilot.warehouse.length}
-                      inputTestId="admin-warehouse-capacity-input"
-                      applyTestId="admin-warehouse-capacity-apply"
-                      hintTestId="admin-warehouse-capacity-hint"
-                      appliedTestId="admin-warehouse-capacity-applied"
-                      overCapTestId="admin-warehouse-capacity-overcap"
-                      overCapacityText={t('warehouse.overCapacityHint', {
-                        used: pilot.warehouse.length,
-                      })}
-                      sanitize={sanitizeWarehouseCapacity}
-                      onApply={(warehouseCapacity) =>
-                        adminUpdateConfig({ warehouseCapacity })
-                      }
-                      applyLabel={t('admin.capacityApply')}
-                      rangeHintText={t('admin.capacityRangeHint', {
-                        min: MIN_WAREHOUSE_CAPACITY,
-                        max: MAX_WAREHOUSE_CAPACITY,
-                      })}
-                      formatAppliedText={(n) => t('admin.capacityApplied', { n })}
-                    />
+                <AdminGroup id="battle-rules">
+                {/* 1. Battle Scale & Caps (first section: open by default) */}
+                <AdminSection
+                  id="battle-size"
+                  title={t('admin.battleSection.battleSize.title')}
+                  description={t('admin.battleSection.battleSize.desc')}
+                  defaultOpen
+                >
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    {/* Battle Size Override (1..ceiling) */}
+                    {(() => {
+                      const ceiling = sanitizeMaxUnitsPerSide(
+                        adminConfig.maxUnitsPerSide
+                      );
+                      return (
+                        <label className="space-y-1 block min-w-0">
+                          <span className="text-[11px] text-slate-300 font-medium block">
+                            {t('admin.battleSizeOverride')}
+                          </span>
+                          <span className="text-[11px] text-slate-400 leading-snug block">
+                            {t('admin.battleSize.overrideDesc', {
+                              max: ceiling,
+                            })}
+                          </span>
+                          <input
+                            type="number"
+                            min={1}
+                            max={ceiling}
+                            placeholder={t('admin.battleSize.overrideDefault')}
+                            data-testid="admin-battle-size-override"
+                            value={adminConfig.battleSizeOverride ?? ''}
+                            onChange={(e) =>
+                              adminUpdateConfig({
+                                battleSizeOverride:
+                                  e.target.value === ''
+                                    ? null
+                                    : sanitizeBattleSizeOverride(
+                                        Number(e.target.value),
+                                        ceiling
+                                      ),
+                              })
+                            }
+                            className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
+                          />
+                        </label>
+                      );
+                    })()}
                   </div>
                   <div className="mt-3">
                     <BattleSizeAdminBlock
@@ -3019,7 +2986,34 @@ export function AdminPanel() {
                   title={t('admin.battleSection.enemyLevel.title')}
                   description={t('admin.battleSection.enemyLevel.desc')}
                 >
-                  <EnemyLevelAdminBlock />
+                  <div className="space-y-3 min-w-0">
+                    {/* Enemy Level Offset */}
+                    <label className="space-y-1 block min-w-0">
+                      <span className="text-[11px] text-slate-300 font-medium block">
+                        {t('admin.battleLevelOffset')}
+                      </span>
+                      <span className="text-[11px] text-slate-400 leading-snug block">
+                        {t('admin.fieldDesc.battleLevelOffset')}
+                      </span>
+                      <input
+                        type="number"
+                        min={-10}
+                        max={30}
+                        placeholder={t('admin.battleLevelOffsetDefault')}
+                        value={adminConfig.battleLevelOffsetOverride ?? ''}
+                        onChange={(e) =>
+                          adminUpdateConfig({
+                            battleLevelOffsetOverride:
+                              e.target.value === ''
+                                ? null
+                                : Math.floor(Number(e.target.value) || 0),
+                          })
+                        }
+                        className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
+                      />
+                    </label>
+                    <EnemyLevelAdminBlock />
+                  </div>
                 </AdminSection>
                 </AdminGroup>
 
@@ -4536,6 +4530,40 @@ export function AdminPanel() {
                       adminUpdateConfig({ logExpandedRecentRounds: next })
                     }
                   />
+                </AdminSection>
+
+                {/* 14c. Notice Banner Auto-Close Duration */}
+                <AdminSection
+                  id="notice-banner"
+                  title={t('admin.displaySection.notice.title')}
+                  description={t('admin.displaySection.notice.desc')}
+                >
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {/* Notice Banner Auto-Close Duration */}
+                    <label className="space-y-1 block min-w-0">
+                      <span className="text-[11px] text-slate-300 font-medium block">
+                        {t('admin.noticeDurationSec')}
+                      </span>
+                      <span className="text-[11px] text-slate-400 leading-snug block">
+                        {t('admin.fieldDesc.noticeDurationSec')}
+                      </span>
+                      <input
+                        type="number"
+                        min={0}
+                        max={120}
+                        data-testid="admin-notice-duration-input"
+                        value={sanitizeNoticeDurationSec(adminConfig.noticeDurationSec)}
+                        onChange={(e) => {
+                          const raw =
+                            e.target.value === '' ? 0 : Number(e.target.value);
+                          adminUpdateConfig({
+                            noticeDurationSec: sanitizeNoticeDurationSec(raw),
+                          });
+                        }}
+                        className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
+                      />
+                    </label>
+                  </div>
                 </AdminSection>
               </div>
             </AdminSectionsProvider>

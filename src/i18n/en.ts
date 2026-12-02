@@ -3484,6 +3484,9 @@ export const EN_TRANSLATIONS = {
   'admin.pilotSection.currency.desc':
     'Set or add pilot Credits and War Points balances directly',
 
+  'admin.itemsSection.capacity.title': 'Box & Warehouse Capacity',
+  'admin.itemsSection.capacity.desc':
+    'Maximum slot capacity for Inventory Box and Warehouse',
   'admin.itemsSection.generator.title': 'Test Item Generator',
   'admin.itemsSection.generator.desc':
     'Spawn gear by slot, tier, rarity, required level, or bulk-fill inventory for testing',
@@ -3514,6 +3517,13 @@ export const EN_TRANSLATIONS = {
   'admin.skillsSection.actions.title': 'Skill & Opening Card Actions',
   'admin.skillsSection.actions.desc':
     'Unlock all skills for the selected Gear, grant opening cards, and reset battle cooldowns',
+  'admin.skillsSection.limits.title': 'Skill Limits',
+  'admin.skillsSection.limits.desc':
+    'Max upgrade level, passive growth after Lv.5, and per-cast restore % cap',
+
+  'admin.displaySection.notice.title': 'Notice Banner',
+  'admin.displaySection.notice.desc':
+    'Auto-close duration for notice banners',
 
   'admin.campaignSection.month.title': 'Campaign Month & Unlock Sectors',
   'admin.campaignSection.month.desc':

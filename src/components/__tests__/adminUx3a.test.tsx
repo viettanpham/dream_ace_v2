@@ -67,6 +67,7 @@ describe('TASK ADMIN-UX-3a — Display tab, Tools group, and AdminGroup', () => 
       'card-frames',
       'status-defaults',
       'log-rounds',
+      'notice-banner',
     ]);
   });
 

@@ -274,7 +274,19 @@ describe('TASK ADM-UI1 — Admin CP Battle tab collapsible sections', () => {
     expect(expandAll).not.toBeNull();
     expect(collapseAll).not.toBeNull();
 
-    // Known field inside first open section updates adminConfig
+    // Known field inside moved skill-limits section updates adminConfig
+    act(() => {
+      container!
+        .querySelector<HTMLButtonElement>('[data-testid="admin-tab-skills"]')!
+        .click();
+    });
+    act(() => {
+      container!
+        .querySelector<HTMLButtonElement>(
+          '[data-testid="admin-section-toggle-skill-limits"]'
+        )!
+        .click();
+    });
     const skillMaxInput = container!.querySelector<HTMLInputElement>(
       '[data-testid="admin-skill-max-level"]'
     )!;
