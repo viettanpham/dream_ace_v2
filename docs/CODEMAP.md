@@ -296,3 +296,13 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/engine/threat.ts — THREAT-1a pure helpers `countCapturedBases()`, `resolveAlertTier()`, `buildAlertEvent()`, `applyEnemyCountBonus()`, `applyEnemyGearBonus()`
 - src/engine/__tests__/eventsE1a.test.tsx — THREAT-1a updated default `SYS_EVENT_TEMPLATES` expectation from 2 to 3 (`sys_enemy_reinforce`)
 - src/engine/__tests__/threat1a.test.ts — THREAT-1a 5 tests (threat sanitizer/caps/modifiers, `resolveAlertTier`, `buildAlertEvent`, `applyEnemyCountBonus`/`applyEnemyGearBonus`, old-save `sys_enemy_reinforce` migration)
+- src/engine/events.ts — THREAT-1b `EventEvalContext` (`battleKind`, optional `baseStates`/`threat`), `getActiveEvents()` appending `buildAlertEvent()`, `getActiveModifiers()` gating `enemyCount`/`enemyGear`, skip/decrement ignoring `sys_threat_alert*`
+- src/engine/combat.ts — THREAT-1b `createInitialBattleState()` passing `eventCtx.battleKind`, applying `applyEnemyCountBonus()` & `applyEnemyGearBonus()`, emitting SYSTEM `log.enemyThreat` (`enemyThreatLog`)
+- src/store/useGameStore.ts — THREAT-1b `finalizeBattleOutcome()` passes `battleKind: battle.kind` to `applyEventModifiersToBattleRewards()`
+- src/types/game.ts — THREAT-1b added `'log.enemyThreat'` to `CombatLogTemplateKey`
+- src/i18n/vi.ts — THREAT-1b added `'log.enemyThreat'`, `'log.enemyThreat.ships'`, `'log.enemyThreat.gear'`
+- src/i18n/en.ts — THREAT-1b added `'log.enemyThreat'`, `'log.enemyThreat.ships'`, `'log.enemyThreat.gear'`
+- src/i18n/index.ts — THREAT-1b `formatCombatLogMessage()` case `'log.enemyThreat'` (omits unchanged ships/gear part)
+- src/utils/combatLogFormat.ts — THREAT-1b `formatStructuredCombatLogEntry()` case `'log.enemyThreat'` (SYSTEM actor)
+- src/engine/__tests__/threat1b.test.ts — THREAT-1b 5 tests (all-off baseline, alert+enemyCount+minPlusOne+override+log, enemyGear +2 incl. boss/override, patrol excluded, reward EXP/CR x1.10 assault vs patrol)
+
