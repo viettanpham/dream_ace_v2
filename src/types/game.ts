@@ -2069,6 +2069,7 @@ export interface AdminConfig {
   reinforcements?: ReinforcementsConfig;
   worldTime?: WorldTimeConfig;
   threat?: ThreatConfig;
+  baseLife?: BaseLifeConfig;
   showRawI18nKeys: boolean;
 }
 
@@ -2093,6 +2094,165 @@ export interface ThreatConfig {
   enemyGearEnabled: boolean;
   alert: ThreatAlertConfig;
   templateAdded: boolean;
+}
+
+export interface BaseLifeSwitchesConfig {
+  life: boolean;
+  security: boolean;
+  clashes: boolean;
+  garrison: boolean;
+  chiVien: boolean;
+  economy: boolean;
+  buildings: boolean;
+  missions: boolean;
+  traits: boolean;
+}
+
+export interface BaseLifeTierConfig {
+  nameVi: string;
+  nameEn: string;
+  slots: number;
+  garrisonStart: number;
+  garrisonCap: number;
+  popCap: number;
+  incomeMultPct: number;
+  siegeHpMultPct: number;
+}
+
+export interface BaseLifePopulationConfig {
+  birthPctPerDay: number;
+  deathPctPerDay: number;
+  migrationPctPerDay: number;
+  raidLossPct: number;
+  crewPerGear: number;
+  startPopPct: number;
+}
+
+export type BaseLifeSecurityBandKey =
+  | 'rat_an_toan'
+  | 'an_toan'
+  | 'binh_thuong'
+  | 'nguy_co_thap'
+  | 'nguy_co_cao'
+  | 'cang_thang_cao'
+  | 'bi_de_doa'
+  | 'nguy_hiem_cao';
+
+export interface BaseLifeSecurityBand {
+  key: BaseLifeSecurityBandKey;
+  labelVi: string;
+  labelEn: string;
+  min: number;
+  colorHex: string;
+  allyShips: number;
+  enemyShipPct: number;
+  enemyGear: number;
+}
+
+export interface BaseLifeSecurityJumpsConfig {
+  lostBattle: number;
+  unansweredRaid: number;
+  wonDefend: number;
+  patrolWin: number;
+  supplyDelivered: number;
+  skirmishWon: number;
+  skirmishLost: number;
+}
+
+export interface BaseLifeSecurityConfig {
+  bands: BaseLifeSecurityBand[];
+  enemyCapitalLabelVi: string;
+  enemyCapitalLabelEn?: string;
+  ourCapitalScore: number;
+  perHostileNeighbour: number;
+  strongNeighbourMult: number;
+  calmPerGarrisonGear: number;
+  supplyGoodAt: number;
+  supplyGoodCalm: number;
+  supplyBadBelow: number;
+  supplyBadStress: number;
+  jumps: BaseLifeSecurityJumpsConfig;
+}
+
+export interface BaseLifeClashesConfig {
+  minBandKey: BaseLifeSecurityBandKey;
+  clashChanceAtMaxPct: number;
+  raidBandKey: BaseLifeSecurityBandKey;
+  raidRatioPct: number;
+  raidMin: number;
+  raidMax: number;
+  musterDays: number;
+  skirmishesPerUpdate: number;
+  skirmishSiegeShieldDmg: number;
+  skirmishSiegeHpDmg: number;
+}
+
+export interface BaseLifeGarrisonConfig {
+  upkeepPerGearMonth: number;
+  recruitCost: number;
+  autoRefill: boolean;
+  refillEveryDays: number;
+  repairFee: number;
+  repairDays: number;
+  joinDefendMax: number;
+  supportPerBarracksLevel: number;
+  supportHireCost: number;
+  supportUpkeepMonth: number;
+}
+
+export interface BaseLifeChiVienConfig {
+  sendPct: number;
+  keepPct: number;
+  baseChancePct: number;
+  perExtraHopPct: number;
+  perDangerBandPct: number;
+  relayBonusPct: number;
+  capitalHops: number;
+}
+
+export interface BaseLifeSupplyConfig {
+  start: number;
+  decayPerDay: number;
+  decayUnderAttackPerDay: number;
+  buyCostPer10: number;
+  deliveredAmount: number;
+}
+
+export interface BaseLifeEconomyConfig {
+  splitBasePct: number;
+  splitNationPct: number;
+  splitCommanderPct: number;
+  subsidyCapPerMonth: number;
+}
+
+export interface BaseLifeBuildingsConfig {
+  baseBuildDays: number;
+  discountFirstN: number;
+  discountPct: number;
+  staffPerLevel: number;
+}
+
+export interface BaseLifeTraitsConfig {
+  maxPerBase: number;
+  chanceNonePct: number;
+}
+
+export interface BaseLifeConfig {
+  switches: BaseLifeSwitchesConfig;
+  updateEveryDays: 1 | 3;
+  maxCatchUpDays: number;
+  newsSize: number;
+  tiers: BaseLifeTierConfig[];
+  startTierByType: Record<BaseType, number>;
+  population: BaseLifePopulationConfig;
+  security: BaseLifeSecurityConfig;
+  clashes: BaseLifeClashesConfig;
+  garrison: BaseLifeGarrisonConfig;
+  chiVien: BaseLifeChiVienConfig;
+  supply: BaseLifeSupplyConfig;
+  economy: BaseLifeEconomyConfig;
+  buildings: BaseLifeBuildingsConfig;
+  traits: BaseLifeTraitsConfig;
 }
 
 export interface ReinforcementsRange {

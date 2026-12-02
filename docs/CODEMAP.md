@@ -305,4 +305,7 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/i18n/index.ts — THREAT-1b `formatCombatLogMessage()` case `'log.enemyThreat'` (omits unchanged ships/gear part)
 - src/utils/combatLogFormat.ts — THREAT-1b `formatStructuredCombatLogEntry()` case `'log.enemyThreat'` (SYSTEM actor)
 - src/engine/__tests__/threat1b.test.ts — THREAT-1b 5 tests (all-off baseline, alert+enemyCount+minPlusOne+override+log, enemyGear +2 incl. boss/override, patrol excluded, reward EXP/CR x1.10 assault vs patrol)
-
+- src/types/game.ts — LIFE-1a added `BaseLifeConfig` (plus 13 sub-interfaces) and optional `AdminConfig.baseLife`
+- src/engine/baseLifeConfig.ts — LIFE-1a `DEFAULT_BASE_LIFE_CONFIG`, `cloneBaseLifeConfig()`, `sanitizeBaseLifeConfig()` (9 switches off, 5 tiers, 8 sorted bands, economy split repair, `1|3` days)
+- src/engine/migration.ts — LIFE-1a wired `baseLife` into `createDefaultAdminConfig()`, `migrateSaveData()`, and re-exported `baseLifeConfig` helpers (`CURRENT_SAVE_VERSION` stays 16)
+- src/engine/__tests__/life1a.test.ts — LIFE-1a 3 tests (defaults/switches/bands/tiers & old-save migration, economy 80/30/x split repair, `updateEveryDays` 2->1 & band sorting/clamping)

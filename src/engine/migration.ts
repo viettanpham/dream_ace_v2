@@ -223,6 +223,16 @@ import type {
   WpMarketOffer,
 } from '../types/game';
 import {
+  cloneBaseLifeConfig,
+  DEFAULT_BASE_LIFE_CONFIG,
+  sanitizeBaseLifeConfig,
+} from './baseLifeConfig';
+export {
+  cloneBaseLifeConfig,
+  DEFAULT_BASE_LIFE_CONFIG,
+  sanitizeBaseLifeConfig,
+};
+import {
   cloneAutoEquipConfig,
   DEFAULT_AUTO_EQUIP_CONFIG,
   sanitizeAutoEquipConfig,
@@ -974,6 +984,7 @@ export function createDefaultAdminConfig(): AdminConfig {
     reinforcements: cloneReinforcementsConfig(DEFAULT_REINFORCEMENTS_CONFIG),
     worldTime: cloneWorldTimeConfig(DEFAULT_WORLD_TIME_CONFIG),
     threat: cloneThreatConfig(DEFAULT_THREAT_CONFIG),
+    baseLife: cloneBaseLifeConfig(DEFAULT_BASE_LIFE_CONFIG),
     showRawI18nKeys: false,
   };
 }
@@ -1648,6 +1659,7 @@ export function migrateSaveData(
       }
       return migratedThreat;
     })(),
+    baseLife: sanitizeBaseLifeConfig(rawAdmin.baseLife),
     showRawI18nKeys: Boolean(rawAdmin.showRawI18nKeys),
   };
 
