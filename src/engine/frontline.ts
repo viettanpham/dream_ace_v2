@@ -32,7 +32,7 @@ export type FrontlinePilotSlice = Pick<
 > &
   Partial<Pick<PilotAccount, 'pirateIncidents' | 'campaignMonth'>>;
 
-function getSectorFaction(
+export function getSectorFaction(
   pilot: Pick<PilotAccount, 'baseStates'>,
   id: string
 ): BaseFaction {

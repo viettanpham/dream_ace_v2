@@ -112,14 +112,15 @@ export function sanitizeEventCaps(
     const entry = obj[target];
     if (!entry || typeof entry !== 'object') continue;
     const rec = entry as Record<string, unknown>;
+    const defRule = out[target];
     const rawMax =
       typeof rec.maxPct === 'number' && Number.isFinite(rec.maxPct)
         ? Math.max(-99, Math.min(1000, rec.maxPct))
-        : DEFAULT_EVENT_CAP_MAX_PCT;
+        : defRule.maxPct;
     const rawMin =
       typeof rec.minPct === 'number' && Number.isFinite(rec.minPct)
         ? Math.max(-99, Math.min(1000, rec.minPct))
-        : DEFAULT_EVENT_CAP_MIN_PCT;
+        : defRule.minPct;
     out[target] = {
       minPct: Math.min(rawMin, rawMax),
       maxPct: Math.max(rawMin, rawMax),
@@ -221,13 +222,18 @@ function sanitizeEventModifier(raw: unknown): EventModifier | null {
   if (typeof rec.percent !== 'number' || !Number.isFinite(rec.percent)) {
     return null;
   }
-  const side: EventModifierSide =
-    typeof rec.side === 'string' && VALID_SIDES.has(rec.side)
+  const target = rec.target as EventModifierTarget;
+  const isEnemyStrengthTarget =
+    target === 'enemyCount' || target === 'enemyGear';
+  const side: EventModifierSide = isEnemyStrengthTarget
+    ? 'enemy'
+    : typeof rec.side === 'string' && VALID_SIDES.has(rec.side)
       ? (rec.side as EventModifierSide)
       : 'player';
+  const rawPct = isEnemyStrengthTarget ? Math.round(rec.percent) : rec.percent;
   return {
-    target: rec.target as EventModifierTarget,
-    percent: Math.max(-99, Math.min(1000, rec.percent)),
+    target,
+    percent: Math.max(-99, Math.min(1000, rawPct)),
     side,
   };
 }
@@ -810,6 +816,8 @@ const TARGET_SHORT_LABELS: Record<
     critRate: 'Chí mạng',
     dropRate: 'Tỉ lệ rơi',
     shopPrice: 'Giá cửa hàng',
+    enemyCount: 'Số tàu địch',
+    enemyGear: 'Cấp GEAR địch',
   },
   en: {
     exp: 'EXP',
@@ -823,6 +831,8 @@ const TARGET_SHORT_LABELS: Record<
     critRate: 'Crit Rate',
     dropRate: 'Drop Rate',
     shopPrice: 'Shop Price',
+    enemyCount: 'Enemy ships',
+    enemyGear: 'Enemy GEAR level',
   },
 };
 

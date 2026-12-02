@@ -42,7 +42,10 @@ import {
 import {
   cloneDefaultEventCaps,
   cloneDefaultEvents,
+  cloneGameEvent,
   DEFAULT_EVENT_TIMEZONE,
+  SYS_EVENT_ENEMY_REINFORCE_ID,
+  SYS_EVENT_TEMPLATES,
 } from '../data/events';
 import {
   sanitizeEventCaps,
@@ -188,6 +191,7 @@ import type {
   AdminConfig,
   BaseRuntimeState,
   BattleSize,
+  BattleKind,
   BattleSpeed,
   BattleViewMode,
   BlackMarketMedalOffer,
@@ -210,6 +214,9 @@ import type {
   SupplyShopListing,
   SupplyShopRefreshState,
   SupplyShopWpListing,
+  ThreatAlertConfig,
+  ThreatAlertTier,
+  ThreatConfig,
   WorldClockSpeedMode,
   WorldClockState,
   WorldTimeConfig,
@@ -707,6 +714,154 @@ export function sanitizeFrameFxConfig(raw?: unknown): FrameFxConfig {
   };
 }
 
+export const DEFAULT_THREAT_CONFIG: ThreatConfig = {
+  enemyCountEnabled: false,
+  enemyGearEnabled: false,
+  alert: {
+    enabled: false,
+    tiers: [
+      { minBases: 3, shipPct: 10, gearPlus: 1 },
+      { minBases: 6, shipPct: 20, gearPlus: 2 },
+      { minBases: 10, shipPct: 30, gearPlus: 3 },
+      { minBases: 15, shipPct: 50, gearPlus: 4 },
+    ],
+    maxShipPct: 100,
+    maxGearPlus: 6,
+    minPlusOneShip: true,
+    rewardSharePct: 50,
+    kinds: {
+      assault: true,
+      defend: true,
+      patrol: false,
+      mission: false,
+      event: false,
+    },
+  },
+  templateAdded: false,
+};
+
+export function cloneThreatConfig(
+  cfg: ThreatConfig = DEFAULT_THREAT_CONFIG
+): ThreatConfig {
+  return {
+    enemyCountEnabled: cfg.enemyCountEnabled,
+    enemyGearEnabled: cfg.enemyGearEnabled,
+    alert: {
+      enabled: cfg.alert.enabled,
+      tiers: cfg.alert.tiers.map((row) => ({ ...row })),
+      maxShipPct: cfg.alert.maxShipPct,
+      maxGearPlus: cfg.alert.maxGearPlus,
+      minPlusOneShip: cfg.alert.minPlusOneShip,
+      rewardSharePct: cfg.alert.rewardSharePct,
+      kinds: { ...cfg.alert.kinds },
+    },
+    templateAdded: cfg.templateAdded,
+  };
+}
+
+function clampInt(raw: unknown, min: number, max: number, fallback: number): number {
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) return fallback;
+  return Math.max(min, Math.min(max, Math.round(raw)));
+}
+
+function sanitizeThreatAlertTiers(raw: unknown): ThreatAlertTier[] {
+  if (!Array.isArray(raw)) {
+    return DEFAULT_THREAT_CONFIG.alert.tiers.map((row) => ({ ...row }));
+  }
+  const byMinBases = new Map<number, ThreatAlertTier>();
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const rec = item as Record<string, unknown>;
+    if (typeof rec.minBases !== 'number' || !Number.isFinite(rec.minBases)) {
+      continue;
+    }
+    const minBases = Math.max(1, Math.round(rec.minBases));
+    const shipPct = clampInt(rec.shipPct, 0, 100, 0);
+    const gearPlus = clampInt(rec.gearPlus, 0, 999999999, 0);
+    byMinBases.delete(minBases);
+    byMinBases.set(minBases, { minBases, shipPct, gearPlus });
+  }
+  return Array.from(byMinBases.values())
+    .sort((a, b) => a.minBases - b.minBases)
+    .slice(0, 10);
+}
+
+const THREAT_BATTLE_KINDS: readonly BattleKind[] = [
+  'assault',
+  'defend',
+  'patrol',
+  'mission',
+  'event',
+];
+
+export function sanitizeThreatConfig(raw?: unknown): ThreatConfig {
+  if (!raw || typeof raw !== 'object') {
+    return cloneThreatConfig(DEFAULT_THREAT_CONFIG);
+  }
+  const src = raw as Record<string, unknown>;
+  const rawAlert =
+    src.alert && typeof src.alert === 'object'
+      ? (src.alert as Record<string, unknown>)
+      : undefined;
+  const rawKinds =
+    rawAlert?.kinds && typeof rawAlert.kinds === 'object'
+      ? (rawAlert.kinds as Record<string, unknown>)
+      : undefined;
+  const kinds = { ...DEFAULT_THREAT_CONFIG.alert.kinds };
+  if (rawKinds) {
+    for (const k of THREAT_BATTLE_KINDS) {
+      if (typeof rawKinds[k] === 'boolean') {
+        kinds[k] = rawKinds[k] as boolean;
+      }
+    }
+  }
+  const alert: ThreatAlertConfig = {
+    enabled:
+      typeof rawAlert?.enabled === 'boolean'
+        ? rawAlert.enabled
+        : DEFAULT_THREAT_CONFIG.alert.enabled,
+    tiers: sanitizeThreatAlertTiers(rawAlert?.tiers),
+    maxShipPct: clampInt(
+      rawAlert?.maxShipPct,
+      0,
+      100,
+      DEFAULT_THREAT_CONFIG.alert.maxShipPct
+    ),
+    maxGearPlus: clampInt(
+      rawAlert?.maxGearPlus,
+      0,
+      999999999,
+      DEFAULT_THREAT_CONFIG.alert.maxGearPlus
+    ),
+    minPlusOneShip:
+      typeof rawAlert?.minPlusOneShip === 'boolean'
+        ? rawAlert.minPlusOneShip
+        : DEFAULT_THREAT_CONFIG.alert.minPlusOneShip,
+    rewardSharePct: clampInt(
+      rawAlert?.rewardSharePct,
+      0,
+      100,
+      DEFAULT_THREAT_CONFIG.alert.rewardSharePct
+    ),
+    kinds,
+  };
+  return {
+    enemyCountEnabled:
+      typeof src.enemyCountEnabled === 'boolean'
+        ? src.enemyCountEnabled
+        : DEFAULT_THREAT_CONFIG.enemyCountEnabled,
+    enemyGearEnabled:
+      typeof src.enemyGearEnabled === 'boolean'
+        ? src.enemyGearEnabled
+        : DEFAULT_THREAT_CONFIG.enemyGearEnabled,
+    alert,
+    templateAdded:
+      typeof src.templateAdded === 'boolean'
+        ? src.templateAdded
+        : DEFAULT_THREAT_CONFIG.templateAdded,
+  };
+}
+
 export function createDefaultAdminConfig(): AdminConfig {
   return {
     godMode: false,
@@ -818,6 +973,7 @@ export function createDefaultAdminConfig(): AdminConfig {
     eventTimezone: DEFAULT_EVENT_TIMEZONE,
     reinforcements: cloneReinforcementsConfig(DEFAULT_REINFORCEMENTS_CONFIG),
     worldTime: cloneWorldTimeConfig(DEFAULT_WORLD_TIME_CONFIG),
+    threat: cloneThreatConfig(DEFAULT_THREAT_CONFIG),
     showRawI18nKeys: false,
   };
 }
@@ -1463,11 +1619,35 @@ export function migrateSaveData(
     ),
     cardShop: sanitizeCardShopConfig(rawAdmin.cardShop),
     mapPack: sanitizedMapPack,
-    events: sanitizeGameEvents(rawAdmin.events),
+    events: (() => {
+      const migratedEvents = sanitizeGameEvents(rawAdmin.events);
+      const migratedThreat = sanitizeThreatConfig(rawAdmin.threat);
+      if (!migratedThreat.templateAdded) {
+        if (!migratedEvents.some((ev) => ev.id === SYS_EVENT_ENEMY_REINFORCE_ID)) {
+          const reinforceTpl = SYS_EVENT_TEMPLATES.find(
+            (ev) => ev.id === SYS_EVENT_ENEMY_REINFORCE_ID
+          );
+          if (reinforceTpl) {
+            migratedEvents.push({
+              ...cloneGameEvent(reinforceTpl),
+              enabled: false,
+            });
+          }
+        }
+      }
+      return migratedEvents;
+    })(),
     eventCaps: sanitizeEventCaps(rawAdmin.eventCaps),
     eventTimezone: sanitizeEventTimezone(rawAdmin.eventTimezone),
     reinforcements: sanitizeReinforcementsConfig(rawAdmin.reinforcements),
     worldTime: sanitizeWorldTimeConfig(rawAdmin.worldTime),
+    threat: (() => {
+      const migratedThreat = sanitizeThreatConfig(rawAdmin.threat);
+      if (!migratedThreat.templateAdded) {
+        migratedThreat.templateAdded = true;
+      }
+      return migratedThreat;
+    })(),
     showRawI18nKeys: Boolean(rawAdmin.showRawI18nKeys),
   };
 

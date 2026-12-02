@@ -288,3 +288,11 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/i18n/en.ts — ADMIN-UX-5 added `admin.search.{placeholder,empty,clear}`
 - src/components/AdminPanel.tsx — ADMIN-UX-5 lifted `<AdminSectionsProvider>` to modal root, mounted `<AdminSearch />` directly above `<AdminTabBar />` (`clearFocus()` on tab click)
 - src/components/__tests__/adminUx5.test.tsx — ADMIN-UX-5 3 tests (`normalizeVi`/`searchAdminSections`, cross-tab jump & open on `price-table`, `Escape` clears results)
+- src/types/game.ts — THREAT-1a added `'enemyCount' | 'enemyGear'` to `EventModifierTarget` + `ThreatAlertTier`, `ThreatAlertConfig`, `ThreatConfig` on `AdminConfig.threat`
+- src/data/events.ts — THREAT-1a added `'enemyCount'`/`'enemyGear'` targets & `DEFAULT_EVENT_CAPS` + `SYS_EVENT_ENEMY_REINFORCE_ID` (`sys_enemy_reinforce`) in `SYS_EVENT_TEMPLATES`
+- src/engine/events.ts — THREAT-1a updated `sanitizeEventModifier` (force `'enemy'` + round int for `enemyCount`/`enemyGear`), `sanitizeEventCaps` per-target defaults, and `TARGET_SHORT_LABELS` (`vi`/`en`)
+- src/engine/migration.ts — THREAT-1a added `DEFAULT_THREAT_CONFIG`, `cloneThreatConfig()`, `sanitizeThreatConfig()`, and one-time old-save migration appending `sys_enemy_reinforce`
+- src/engine/frontline.ts — THREAT-1a exported `getSectorFaction()` with no behavior change
+- src/engine/threat.ts — THREAT-1a pure helpers `countCapturedBases()`, `resolveAlertTier()`, `buildAlertEvent()`, `applyEnemyCountBonus()`, `applyEnemyGearBonus()`
+- src/engine/__tests__/eventsE1a.test.tsx — THREAT-1a updated default `SYS_EVENT_TEMPLATES` expectation from 2 to 3 (`sys_enemy_reinforce`)
+- src/engine/__tests__/threat1a.test.ts — THREAT-1a 5 tests (threat sanitizer/caps/modifiers, `resolveAlertTier`, `buildAlertEvent`, `applyEnemyCountBonus`/`applyEnemyGearBonus`, old-save `sys_enemy_reinforce` migration)

@@ -20,6 +20,8 @@ export const EVENT_MODIFIER_TARGETS: readonly EventModifierTarget[] = [
   'critRate',
   'dropRate',
   'shopPrice',
+  'enemyCount',
+  'enemyGear',
 ] as const;
 
 export const EVENT_ICON_IDS: readonly string[] = [
@@ -76,13 +78,22 @@ export const DEFAULT_EVENT_CAPS: Record<EventModifierTarget, EventCapRule> = {
     maxPct: DEFAULT_EVENT_CAP_MAX_PCT,
     minPct: DEFAULT_EVENT_CAP_MIN_PCT,
   },
+  enemyCount: {
+    maxPct: 200,
+    minPct: -90,
+  },
+  enemyGear: {
+    maxPct: 30,
+    minPct: -30,
+  },
 };
 
 export const SYS_EVENT_GOLDEN_HOUR_ID = 'sys_golden_hour';
 export const SYS_EVENT_WP_WEEK_ID = 'sys_wp_week';
+export const SYS_EVENT_ENEMY_REINFORCE_ID = 'sys_enemy_reinforce';
 
 /**
- * Default system event templates (both disabled by default so untouched
+ * Default system event templates (all disabled by default so untouched
  * settings produce identical battles and rewards).
  */
 export const SYS_EVENT_TEMPLATES: readonly GameEvent[] = [
@@ -125,6 +136,23 @@ export const SYS_EVENT_TEMPLATES: readonly GameEvent[] = [
     duration: { kind: 'untilOff' },
     createdBy: 'sys',
     priority: 90,
+  },
+  {
+    id: SYS_EVENT_ENEMY_REINFORCE_ID,
+    nameVi: 'Địch tăng viện',
+    nameEn: 'Enemy reinforcements',
+    descriptionVi: 'Địch tăng quân: thêm tàu và cấp GEAR',
+    descriptionEn: 'Enemy reinforcements: more ships and higher GEAR level',
+    iconId: 'EV11',
+    enabled: false,
+    modifiers: [
+      { target: 'enemyCount', percent: 30, side: 'enemy' },
+      { target: 'enemyGear', percent: 2, side: 'enemy' },
+    ],
+    scope: 'global',
+    duration: { kind: 'combats', n: 5 },
+    createdBy: 'sys',
+    priority: 80,
   },
 ];
 

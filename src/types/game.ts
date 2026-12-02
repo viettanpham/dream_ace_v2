@@ -2067,7 +2067,31 @@ export interface AdminConfig {
   eventTimezone?: string;
   reinforcements?: ReinforcementsConfig;
   worldTime?: WorldTimeConfig;
+  threat?: ThreatConfig;
   showRawI18nKeys: boolean;
+}
+
+export interface ThreatAlertTier {
+  minBases: number;
+  shipPct: number;
+  gearPlus: number;
+}
+
+export interface ThreatAlertConfig {
+  enabled: boolean;
+  tiers: ThreatAlertTier[];
+  maxShipPct: number;
+  maxGearPlus: number;
+  minPlusOneShip: boolean;
+  rewardSharePct: number;
+  kinds: Record<BattleKind, boolean>;
+}
+
+export interface ThreatConfig {
+  enemyCountEnabled: boolean;
+  enemyGearEnabled: boolean;
+  alert: ThreatAlertConfig;
+  templateAdded: boolean;
 }
 
 export interface ReinforcementsRange {
@@ -2405,7 +2429,9 @@ export type EventModifierTarget =
   | 'spRegen'
   | 'critRate'
   | 'dropRate'
-  | 'shopPrice';
+  | 'shopPrice'
+  | 'enemyCount'
+  | 'enemyGear';
 
 export type EventModifierSide = 'player' | 'enemy' | 'both';
 
