@@ -118,8 +118,9 @@ import {
   pickFluxAutoCount,
   sanitizeFluxAutoConfig,
 } from '../engine/fluxAuto';
-import { advanceBaseLifeToDay, applySecurityJump } from '../engine/baseLife';
+import { advanceBaseLifeToDay } from '../engine/baseLife';
 import { sanitizeBaseLifeConfig } from '../engine/baseLifeConfig';
+import { applyPostBattleGarrisonConsequences } from '../engine/chiVien';
 import { buildEnrageActivationLogs } from '../engine/enrage';
 import {
   equipItemOnGear,
@@ -1296,23 +1297,18 @@ function finalizeBattleOutcome(
     battleKind,
     state.adminConfig.baseSiege
   );
-  const defendClearedRaid =
-    won &&
-    BATTLE_KIND_RULES[battleKind].clearsRaid &&
-    basePilotBeforeConsequences.baseStates[battle.sectorId]?.faction === 'allied' &&
-    basePilotBeforeConsequences.baseStates[battle.sectorId]?.underAttack;
-  const pilotAfterDefendJump = defendClearedRaid
-    ? applySecurityJump(
-        baseConseq.pilot,
-        battle.sectorId,
-        'wonDefend',
-        sanitizeBaseLifeConfig(state.adminConfig.baseLife)
-      )
-    : baseConseq.pilot;
+  const pilotAfterLifeBattle = applyPostBattleGarrisonConsequences(
+    baseConseq.pilot,
+    updatedUnits,
+    battle.sectorId,
+    battleKind,
+    won,
+    sanitizeBaseLifeConfig(state.adminConfig.baseLife)
+  );
   const pilotAfterPirateClear =
     won && battleKind === 'event' && battle.sourceId
-      ? clearPirateIncidentById(pilotAfterDefendJump, battle.sourceId)
-      : pilotAfterDefendJump;
+      ? clearPirateIncidentById(pilotAfterLifeBattle, battle.sourceId)
+      : pilotAfterLifeBattle;
   const npcSupplyCfg = sanitizeNpcSupplyConfig(state.adminConfig.npcSupply);
   const pilotAfterSupplyDrain = drainSectorSupply(
     pilotAfterPirateClear,

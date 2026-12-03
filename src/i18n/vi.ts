@@ -3942,4 +3942,11 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
     'Giao tranh nhỏ giữa {sector} và {other}: phe ta thắng.',
   'worldNews.skirmish_lose':
     'Giao tranh nhỏ giữa {sector} và {other}: phe ta thua (−{shieldLost} khiên).',
+  'worldNews.garrison_battle':
+    'Đồn trú tại {sector}: hỏng {damaged}, tổn thất {lost} GEAR.',
+  'prestage.lifeStatus': 'Tình hình: {band} ({score}/100)',
+  'prestage.lifeGarrison': 'Đồn trú {n} GEAR',
+  'prestage.lifeChiVien': 'Chi viện: {list}',
+  'prestage.lifeChiVienArrived': '{base} {n} (kịp)',
+  'prestage.lifeChiVienMissed': '{base} không kịp',
 };

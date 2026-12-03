@@ -330,5 +330,10 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/store/useGameStore.ts — LIFE-3 wired `wonDefend` jump on defend clear-raid, passed `baseLife` to `advanceCampaignMonth()`, merged `raidNotices` into single `set()` in `tickWorldClock()` / `finalizeBattleOutcome()`
 - src/components/MapView.tsx + src/i18n/{vi,en}.ts — LIFE-3 rendered `musterDaysLeft` incoming raid toast in existing `lastRaidNotice` banner (`map.raidNoticeIncoming`, `worldNews.raid_*`, `worldNews.skirmish_*`)
 - src/engine/__tests__/life3.test.ts — LIFE-3 5 tests (tension < min, skirmishesPerUpdate/raidCap/toast cap, skirmish loser -1 garrison/shield, raid expiry auto-resolve & migration, clashes off/on monthly raid gating)
-
-
+- src/engine/chiVien.ts — LIFE-4 chi viện & post-battle garrison engine (`computeChiVienChancePct()`, `getChiVienCandidates()`, `rollChiVienForBattle()`, `computeChiVienAutoPower()` registered via `registerChiVienAutoPowerProvider()`, `applyPostBattleGarrisonConsequences()`)
+- src/types/game.ts — LIFE-4 added optional `CombatUnit.garrisonFrom`, `BattleChiVienEntry`, `BattleLifeInfo`, and optional `BattleState.lifeInfo`
+- src/engine/combat.ts — LIFE-4 applied security band effects (allySize, enemy count/GEAR, skipped on override, RNG order preserved), defend garrison & chi viện tagged extra allies (clamped to ceiling), and `BattleState.lifeInfo` in `createInitialBattleState()`
+- src/store/useGameStore.ts — LIFE-4 wired `applyPostBattleGarrisonConsequences()` into `finalizeBattleOutcome()` (dead/damaged garrison, repair fund deduction, `lostBattle`/`wonDefend` jump, capped garrison news)
+- src/components/PrestageDialog.tsx — LIFE-4 added `lifeInfoLine` (`data-testid="prestage-info-life"`) rendering security band/score, defend garrison, and chi viện arrivals when `battle.lifeInfo` exists
+- src/i18n/vi.ts + src/i18n/en.ts — LIFE-4 added `worldNews.garrison_battle`, `prestage.lifeStatus`, `prestage.lifeGarrison`, `prestage.lifeChiVien`, `prestage.lifeChiVienArrived`, `prestage.lifeChiVienMissed`
+- src/engine/__tests__/life4.test.ts — LIFE-4 5 tests (switches off identical battle, `nguy_hiem_cao` allies -2 & enemies +50%/GEAR +2, defend garrison cap/tag, chi viện chance & seeded kịp/không kịp, post-battle lost dead vs won damaged+fund)

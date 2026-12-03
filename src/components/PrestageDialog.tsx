@@ -204,6 +204,30 @@ export function PrestageDialog({
       ? t('prestage.headerSubDefend', { baseName })
       : kindLabel;
 
+  const lifeInfoLine = useMemo(() => {
+    const info = battle.lifeInfo;
+    if (!info) return null;
+    const bandLabel = lang === 'vi' ? info.band.labelVi : info.band.labelEn;
+    const parts: string[] = [
+      t('prestage.lifeStatus', { band: bandLabel, score: info.score }),
+    ];
+    if (info.garrisonJoined > 0) {
+      parts.push(t('prestage.lifeGarrison', { n: info.garrisonJoined }));
+    }
+    if (info.chiVien.length > 0) {
+      const items = info.chiVien
+        .map((c) => {
+          const name = getSectorName(lang, c.id);
+          return c.arrived
+            ? t('prestage.lifeChiVienArrived', { base: name, n: c.n })
+            : t('prestage.lifeChiVienMissed', { base: name });
+        })
+        .join(', ');
+      parts.push(t('prestage.lifeChiVien', { list: items }));
+    }
+    return parts.join(' · ');
+  }, [battle.lifeInfo, lang, t]);
+
   const infoHeaderBlock = (
     <div className="space-y-0.5 min-w-0">
       <div
@@ -231,6 +255,14 @@ export function PrestageDialog({
       >
         {headerSubLine}
       </div>
+      {lifeInfoLine && (
+        <div
+          data-testid="prestage-info-life"
+          className="text-xs text-amber-200/90 truncate"
+        >
+          {lifeInfoLine}
+        </div>
+      )}
     </div>
   );
 

@@ -1321,6 +1321,7 @@ export interface CombatUnit {
   revealedThisRound?: boolean;
   lastActionWasBuff?: boolean;
   eventDamagePct?: number;
+  garrisonFrom?: string;
   animState: UnitAnimState;
 }
 
@@ -1696,6 +1697,19 @@ export interface BattleStatsSummary {
   };
 }
 
+export interface BattleChiVienEntry {
+  id: string;
+  n: number;
+  arrived: boolean;
+}
+
+export interface BattleLifeInfo {
+  band: BaseLifeSecurityBand;
+  score: number;
+  garrisonJoined: number;
+  chiVien: BattleChiVienEntry[];
+}
+
 export interface BattleState {
   sectorId: string;
   kind?: BattleKind;
@@ -1727,6 +1741,7 @@ export interface BattleState {
   turnLockedSkillIds?: string[];
   prestage?: PrestageState;
   voice?: BattleVoiceState;
+  lifeInfo?: BattleLifeInfo;
   activeEventIds?: string[];
   startedAtMs?: number;
   isResolving: boolean;

@@ -32,6 +32,10 @@ import {
   type BattleUnitEventModifiers,
 } from './events';
 import { applyEnemyCountBonus, applyEnemyGearBonus } from './threat';
+import { getSecurityBand } from './baseLife';
+import { sanitizeBaseLifeConfig } from './baseLifeConfig';
+import { getBaseModifiers } from './baseModifiers';
+import { rollChiVienForBattle } from './chiVien';
 import { EMPTY_STAT_BLOCK, MECH_CLASSES, MECH_CLASS_LIST } from '../data/classes';
 import { DEFAULT_FORMATION_CONFIG, FORMATION_ROWS } from '../data/formationConfig';
 import { getMapNodeById, getSectorById } from '../data/maps';
@@ -76,9 +80,11 @@ import type {
   ActiveBuffEntry,
   ActiveStatusEffect,
   AdminConfig,
+  BattleChiVienEntry,
   BattleEvent,
   BattleRewardsConfig,
   BattleKind,
+  BattleLifeInfo,
   BattleRoundSnapshot,
   BattleSize,
   BattleState,
@@ -954,6 +960,50 @@ export function createInitialBattleState(
       minPlusOne
     );
   }
+
+  // LIFE-4 ITEM 1: Security band battle modifiers (after REINF & THREAT, skipped on Admin override, zero rng calls)
+  const baseLifeCfg = adminConfig?.baseLife
+    ? sanitizeBaseLifeConfig(adminConfig.baseLife)
+    : null;
+  const sectorBaseRuntimeForLife = pilot.baseStates?.[sector.id];
+  const sectorLifeForBattle = sectorBaseRuntimeForLife?.life;
+  let bandEnemyGearPlus = 0;
+  if (
+    explicitOverride === null &&
+    baseLifeCfg?.switches.life &&
+    baseLifeCfg.switches.security &&
+    sectorLifeForBattle
+  ) {
+    const bandRes = getSecurityBand(sectorLifeForBattle.score, baseLifeCfg);
+    const sectorLifeMods = getBaseModifiers(
+      {
+        baseType: sector.baseType,
+        tier: sectorLifeForBattle.tier,
+        traits: sectorLifeForBattle.traits,
+        buildings: sectorLifeForBattle.buildings
+          .filter((b) => (b.doneDay === null || b.doneDay === undefined) && b.level > 0)
+          .map((b) => ({ id: b.id, level: b.level, prebuilt: b.prebuilt })),
+        pop: sectorLifeForBattle.pop,
+      },
+      baseLifeCfg
+    );
+    allySize = Math.max(
+      1,
+      Math.min(battleCeiling, allySize + bandRes.band.allyShips)
+    ) as BattleSize;
+    const bandEnemyShipPct =
+      bandRes.band.enemyShipPct + sectorLifeMods.enemyShipPct;
+    if (bandEnemyShipPct !== 0) {
+      enemySize = applyEnemyCountBonus(
+        enemySize,
+        bandEnemyShipPct,
+        battleCeiling,
+        true
+      ) as BattleSize;
+    }
+    bandEnemyGearPlus = bandRes.band.enemyGear;
+  }
+
   const squadSize: BattleSize = allySize;
   const allyFormationConfig = scaleFormationConfigForSideSize(
     formationConfig,
@@ -1212,7 +1262,9 @@ export function createInitialBattleState(
     ? adminConfig!.battleLevelOffsetOverride!
     : rollEnemyLevelOffset(normalLevelKind, adminConfig?.enemyLevel, rng);
   let bossRolledOffset: number | null = null;
-  const enemyGearPlus = getActiveModifiers('enemyGear', 'enemy', eventCtx).percent;
+  const enemyGearPlus =
+    getActiveModifiers('enemyGear', 'enemy', eventCtx).percent +
+    bandEnemyGearPlus;
 
   for (let i = 0; i < enemySize; i++) {
     const archetype = roster[i % roster.length];
@@ -1295,6 +1347,164 @@ export function createInitialBattleState(
     enemyFormationConfig,
     { rng, randomVariation: 0.25 }
   );
+
+  // LIFE-4 ITEM 2: Garrison & chi viện extra tagged allies (appended AFTER all existing unit init rolls)
+  let garrisonJoined = 0;
+  let chiVienEntries: BattleChiVienEntry[] = [];
+  if (
+    baseLifeCfg?.switches.life &&
+    (baseLifeCfg.switches.garrison || baseLifeCfg.switches.chiVien)
+  ) {
+    let remainingAllySlots = Math.max(0, battleCeiling - allyUnits.length);
+    const extraSpawnSpecs: Array<{
+      sourceId: string;
+      level: number;
+      isChiVien: boolean;
+      idx: number;
+    }> = [];
+
+    if (
+      baseLifeCfg.switches.garrison &&
+      resolvedKind === 'defend' &&
+      sectorBaseRuntimeForLife?.faction === 'allied' &&
+      sectorLifeForBattle &&
+      remainingAllySlots > 0
+    ) {
+      const readyTotal =
+        Math.max(0, sectorLifeForBattle.garrison.ready) +
+        Math.max(0, sectorLifeForBattle.support.ready);
+      const joinCap = Math.max(
+        0,
+        Math.floor(baseLifeCfg.garrison.joinDefendMax)
+      );
+      garrisonJoined = Math.min(readyTotal, joinCap, remainingAllySlots);
+      remainingAllySlots -= garrisonJoined;
+      const garrisonLv = Math.max(
+        1,
+        activeGear.level - 2 + sectorLifeForBattle.tier
+      );
+      for (let g = 0; g < garrisonJoined; g++) {
+        extraSpawnSpecs.push({
+          sourceId: sector.id,
+          level: garrisonLv,
+          isChiVien: false,
+          idx: g,
+        });
+      }
+    }
+
+    if (
+      baseLifeCfg.switches.chiVien &&
+      matchedSector &&
+      (resolvedKind === 'defend' || resolvedKind === 'assault')
+    ) {
+      const chiVienRoll = rollChiVienForBattle(
+        pilot,
+        sector.id,
+        baseLifeCfg,
+        rng
+      );
+      const arrivedCountById = new Map<string, number>();
+      for (const sender of chiVienRoll.arrivedBySender) {
+        const toAdd = Math.min(sender.count, remainingAllySlots);
+        remainingAllySlots -= toAdd;
+        arrivedCountById.set(sender.id, toAdd);
+        const senderLv = Math.max(1, activeGear.level - 2 + sender.tier);
+        for (let c = 0; c < toAdd; c++) {
+          extraSpawnSpecs.push({
+            sourceId: sender.id,
+            level: senderLv,
+            isChiVien: true,
+            idx: c,
+          });
+        }
+      }
+      chiVienEntries = chiVienRoll.entries.map((e) => {
+        if (!e.arrived) return e;
+        const actual = arrivedCountById.get(e.id) ?? 0;
+        return { id: e.id, n: actual, arrived: actual > 0 };
+      });
+    }
+
+    if (extraSpawnSpecs.length > 0) {
+      const expandedAllyFormationCfg = scaleFormationConfigForSideSize(
+        formationConfig,
+        allyUnits.length + extraSpawnSpecs.length
+      );
+      const addedAllies: CombatUnit[] = [];
+      for (let k = 0; k < extraSpawnSpecs.length; k++) {
+        const spec = extraSpawnSpecs[k];
+        const unitClass = classIds[(allyUnits.length + k) % classIds.length];
+        const allyRowCounts = getRowCounts([...allyUnits, ...addedAllies]);
+        const unitRow = pickRowForClass(
+          unitClass,
+          allyRowCounts,
+          expandedAllyFormationCfg
+        );
+        const unitBuffs = rollNpcBuffCards(
+          rng,
+          'ally',
+          spec.level,
+          false,
+          false,
+          adminConfig
+        );
+        const pilotName =
+          ALLY_PILOT_POOL.firstNames[
+            (allyUnits.length + k) % ALLY_PILOT_POOL.firstNames.length
+          ] ?? `Garrison-${k + 1}`;
+        const built = buildCombatUnit({
+          id: spec.isChiVien
+            ? `ally_chivien_${spec.sourceId}_${spec.idx + 1}`
+            : `ally_garrison_${spec.idx + 1}`,
+          name: pilotName,
+          callsign: spec.isChiVien ? `CV-${spec.idx + 1}` : `GAR-${spec.idx + 1}`,
+          side: 'ally',
+          row: unitRow,
+          formationCol: 0,
+          isPlayer: false,
+          classId: unitClass,
+          level: spec.level,
+          allocatedPoints: generateNpcAllocations(unitClass, spec.level, rng),
+          npcBuffs: unitBuffs,
+          adminConfig,
+          eventMods: allyEventMods,
+        });
+        const taggedUnit: CombatUnit = pilot.engineerShieldBoost
+          ? {
+              ...built,
+              garrisonFrom: spec.sourceId,
+              derived: {
+                ...built.derived,
+                maxShield: Math.round(built.derived.maxShield * 1.25),
+              },
+              shield: Math.round(built.derived.maxShield * 1.25),
+            }
+          : {
+              ...built,
+              garrisonFrom: spec.sourceId,
+            };
+        pushNpcBuffLog(taggedUnit, unitBuffs);
+        addedAllies.push(taggedUnit);
+      }
+      allyUnits = assignFormationColumns([...allyUnits, ...addedAllies]);
+      allySize = Math.min(battleCeiling, allyUnits.length) as BattleSize;
+    }
+  }
+
+  const battleLifeInfo: BattleLifeInfo | undefined =
+    baseLifeCfg?.switches.life &&
+    sectorLifeForBattle &&
+    (baseLifeCfg.switches.security ||
+      baseLifeCfg.switches.garrison ||
+      baseLifeCfg.switches.chiVien)
+      ? {
+          band: getSecurityBand(sectorLifeForBattle.score, baseLifeCfg).band,
+          score: Math.round(sectorLifeForBattle.score),
+          garrisonJoined,
+          chiVien: chiVienEntries,
+        }
+      : undefined;
 
   const rawUnits = [...allyUnits, ...enemyUnits];
   const prestageCfg = sanitizePrestageConfig(adminConfig?.prestage);
@@ -1454,6 +1664,7 @@ export function createInitialBattleState(
       appliedByUnit: prestageResult.appliedByUnit,
     },
     voice: createInitialBattleVoiceState(voiceSeed, voiceConfig),
+    ...(battleLifeInfo ? { lifeInfo: battleLifeInfo } : {}),
     ...(activeEvents.length > 0
       ? { activeEventIds: activeEvents.map((ev) => ev.id) }
       : {}),

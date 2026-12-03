@@ -3940,6 +3940,13 @@ export const EN_TRANSLATIONS = {
     'Skirmish between {sector} and {other}: allied victory.',
   'worldNews.skirmish_lose':
     'Skirmish between {sector} and {other}: allied defeat (−{shieldLost} shield).',
+  'worldNews.garrison_battle':
+    'Garrison at {sector}: {damaged} damaged, {lost} GEAR lost.',
+  'prestage.lifeStatus': 'Status: {band} ({score}/100)',
+  'prestage.lifeGarrison': 'Garrison {n} GEAR',
+  'prestage.lifeChiVien': 'Reinforcements: {list}',
+  'prestage.lifeChiVienArrived': '{base} {n} (arrived)',
+  'prestage.lifeChiVienMissed': '{base} too late',
 } as const;
 
 export type TranslationKey = keyof typeof EN_TRANSLATIONS;
