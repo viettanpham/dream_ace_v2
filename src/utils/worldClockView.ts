@@ -35,13 +35,13 @@ const VI_WEEKDAYS = [
 ] as const;
 
 const EN_WEEKDAYS = [
-  'Mon',
-  'Tue',
-  'Wed',
-  'Thu',
-  'Fri',
-  'Sat',
-  'Sun',
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+  'Sunday',
 ] as const;
 
 function pad2(n: number): string {
@@ -49,11 +49,11 @@ function pad2(n: number): string {
 }
 
 function getViDayPeriod(hour: number): string {
-  if (hour >= 5 && hour <= 11) return 'sáng';
-  if (hour === 12) return 'trưa';
-  if (hour >= 13 && hour <= 17) return 'chiều';
-  if (hour >= 18 && hour <= 21) return 'tối';
-  return 'đêm';
+  if (hour >= 5 && hour <= 11) return 'Sáng';
+  if (hour === 12) return 'Trưa';
+  if (hour >= 13 && hour <= 17) return 'Chiều';
+  if (hour >= 18 && hour <= 21) return 'Tối';
+  return 'Đêm';
 }
 
 export function getWorldClockView(
@@ -157,16 +157,21 @@ export function formatClockDateTime(
   >,
   lang: Language = 'vi'
 ): string {
-  const hhmm = `${pad2(view.hour)}:${pad2(view.minute)}`;
+  const mm = pad2(view.minute);
+  const dd = pad2(view.dayOfMonth);
+  const mo = pad2(view.monthOfYear);
   const idx = ((Math.floor(view.weekdayIndex) % 7) + 7) % 7;
   if (lang === 'en') {
-    const period = view.hour < 12 ? 'AM' : 'PM';
+    const h24 = ((Math.floor(view.hour) % 24) + 24) % 24;
+    const period = h24 < 12 ? 'AM' : 'PM';
+    const h12 = pad2(h24 % 12 || 12);
     const weekday = EN_WEEKDAYS[idx] ?? EN_WEEKDAYS[0];
-    return `${hhmm} ${period} · ${weekday} · Day ${view.dayOfMonth} · Month ${view.monthOfYear} · Year ${view.year}`;
+    return `${h12}:${mm} ${period}, ${weekday} ${dd}/${mo}/${view.year}`;
   }
+  const hh = pad2(view.hour);
   const period = getViDayPeriod(view.hour);
   const weekday = VI_WEEKDAYS[idx] ?? VI_WEEKDAYS[0];
-  return `${hhmm} ${period} · ${weekday} · Ngày ${view.dayOfMonth} · Tháng ${view.monthOfYear} · Năm ${view.year}`;
+  return `${hh}:${mm} ${period}, ${weekday} ${dd}/${mo}/${view.year}`;
 }
 
 export function formatClockCompact(

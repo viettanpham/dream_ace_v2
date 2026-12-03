@@ -179,20 +179,20 @@ export const BALANCE_CONFIG = {
 export const DEFAULT_ENRAGE_CONFIG = {
   rage: {
     startRound: 20,
-    everyRounds: 5,
-    maxStacks: 10,
+    everyRounds: 1,
+    maxStacks: 100,
     value: 5,
   },
   frenzy: {
-    startRound: 50,
-    everyRounds: 5,
-    maxStacks: 20,
+    startRound: 25,
+    everyRounds: 1,
+    maxStacks: 100,
     value: 10,
   },
   berserker: {
-    startRound: 100,
-    everyRounds: 10,
-    maxStacks: 10,
+    startRound: 30,
+    everyRounds: 1,
+    maxStacks: 100,
     critRatePct: 3,
     critDamagePct: 10,
     critOverflowRatio: 2,

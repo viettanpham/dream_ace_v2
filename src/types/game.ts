@@ -836,7 +836,13 @@ export interface WpMarketOffer {
   battlesCount?: number;
 }
 
-export type InventorySlotFilter = EquipmentSlot | 'all' | 'consumables';
+export type InventorySlotFilter =
+  | EquipmentSlot
+  | 'all'
+  | 'consumables'
+  | 'supplies'
+  | 'chests'
+  | 'cards';
 
 export type InventoryUsabilityFilter = 'all' | 'selected_gear' | 'any_gear';
 

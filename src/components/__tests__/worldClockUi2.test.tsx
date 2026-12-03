@@ -13,6 +13,7 @@ import {
   formatWorldDuration,
   getWorldClockView,
 } from '../../utils/worldClockView';
+import { MapView } from '../MapView';
 import { TopHud } from '../TopHud';
 
 (
@@ -100,7 +101,7 @@ describe('WORLD-CLOCK-UI-2 — Calendar world clock', () => {
         },
         'vi'
       )
-    ).toBe('10:00 sáng · Thứ Tư · Ngày 12 · Tháng 5 · Năm 2151');
+    ).toBe('10:00 Sáng, Thứ Tư 12/05/2151');
 
     expect(formatWorldDuration(12 + 5 / 24, 'vi')).toBe('12 ngày 5 giờ');
     expect(formatWorldDuration(5 / 24, 'vi')).toBe('5 giờ');
@@ -191,10 +192,50 @@ describe('WORLD-CLOCK-UI-2 — Calendar world clock', () => {
     const desktopLines = chip.querySelectorAll('.hidden.sm\\:flex > span');
     expect(desktopLines).toHaveLength(2);
     expect(desktopLines[0]?.textContent).toBe(
-      '10:00 sáng · Thứ Sáu · Ngày 12 · Tháng 5 · Năm 2150'
+      '10:00 Sáng, Thứ Sáu 12/05/2150'
     );
     expect(desktopLines[1]?.textContent).toBe(
       'Tháng sau còn 18 ngày 14 giờ (~3 phút)'
     );
+  });
+
+  it('6) formats vi/en clock strings without Ngày/Tháng/Năm or dots and MapView renders no world clock', () => {
+    expect(
+      formatClockDateTime(
+        {
+          hour: 13,
+          minute: 5,
+          weekdayIndex: 1,
+          dayOfMonth: 1,
+          monthOfYear: 1,
+          year: 1000,
+        },
+        'vi'
+      )
+    ).toBe('13:05 Chiều, Thứ Ba 01/01/1000');
+
+    expect(
+      formatClockDateTime(
+        {
+          hour: 12,
+          minute: 30,
+          weekdayIndex: 1,
+          dayOfMonth: 1,
+          monthOfYear: 1,
+          year: 1000,
+        },
+        'en'
+      )
+    ).toBe('12:30 PM, Tuesday 01/01/1000');
+
+    act(() => {
+      root!.render(createElement(MapView));
+    });
+    expect(
+      container!.querySelector('[data-testid="map-month-badge-phone"]')
+    ).toBeNull();
+    expect(
+      container!.querySelector('[data-testid="map-month-badge-desktop"]')
+    ).toBeNull();
   });
 });
