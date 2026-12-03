@@ -1,5 +1,6 @@
 import {
   Archive,
+  BookOpen,
   Map,
   Rocket,
   ShoppingBag,
@@ -19,7 +20,8 @@ const SIDEBAR_ITEMS: Array<{
     | 'sidebar.garage'
     | 'sidebar.skill'
     | 'sidebar.shop'
-    | 'sidebar.map';
+    | 'sidebar.map'
+    | 'sidebar.library';
   icon: typeof Wrench;
 }> = [
   { id: 'gear', labelKey: 'sidebar.gear', icon: Wrench },
@@ -28,6 +30,7 @@ const SIDEBAR_ITEMS: Array<{
   { id: 'skill', labelKey: 'sidebar.skill', icon: Sparkles },
   { id: 'shop', labelKey: 'sidebar.shop', icon: ShoppingBag },
   { id: 'map', labelKey: 'sidebar.map', icon: Map },
+  { id: 'library', labelKey: 'sidebar.library', icon: BookOpen },
 ];
 
 export function SidebarNav() {
@@ -114,7 +117,7 @@ export function SidebarNav() {
         aria-label="Mobile navigation"
         className="md:hidden fixed bottom-0 inset-x-0 z-30 border-t border-slate-800/95 bg-slate-900/95 pb-safe"
       >
-        <div className="grid grid-cols-6">
+        <div className="grid grid-cols-7">
           {SIDEBAR_ITEMS.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
@@ -128,7 +131,7 @@ export function SidebarNav() {
                 title={isDisabled ? t('sidebar.warehouseBaseOnly') : undefined}
                 onClick={() => setActiveTab(item.id)}
                 aria-current={isActive ? 'page' : undefined}
-                className={`relative min-w-0 min-h-[56px] py-1.5 px-0.5 flex flex-col items-center justify-center gap-0.5 transition-colors ${
+                className={`relative min-w-0 min-h-[54px] py-1.5 px-0.5 flex flex-col items-center justify-center gap-0.5 transition-colors ${
                   isDisabled
                     ? 'opacity-45 cursor-not-allowed text-slate-500'
                     : isActive
@@ -137,17 +140,17 @@ export function SidebarNav() {
                 }`}
               >
                 {isActive && !isDisabled && (
-                  <span className="absolute top-0 inset-x-1.5 h-0.5 bg-amber-400 rounded-b" />
+                  <span className="absolute top-0 inset-x-1 h-0.5 bg-amber-400 rounded-b" />
                 )}
                 <div className="relative">
-                  <Icon className="w-5 h-5" />
+                  <Icon className="w-4 h-4" />
                   {item.id === 'garage' && unspentPoints > 0 && (
-                    <span className="absolute -top-1.5 -right-3 px-1 min-w-[16px] h-4 rounded-full bg-emerald-500 text-slate-950 font-mono-nums text-[10px] font-bold flex items-center justify-center">
+                    <span className="absolute -top-1.5 -right-2 px-1 min-w-[14px] h-3.5 rounded-full bg-emerald-500 text-slate-950 font-mono-nums text-[9px] font-bold flex items-center justify-center">
                       {unspentPoints}
                     </span>
                   )}
                 </div>
-                <span className="text-[10px] font-semibold leading-tight truncate whitespace-nowrap max-w-full">
+                <span className="text-[9px] font-semibold tracking-tight leading-tight truncate whitespace-nowrap max-w-full">
                   {t(item.labelKey)}
                 </span>
               </button>

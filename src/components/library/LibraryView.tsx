@@ -1,0 +1,1032 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Maximize2,
+  PanelLeftClose,
+  PanelLeftOpen,
+  PanelRightClose,
+  PanelRightOpen,
+  Search,
+  ZoomIn,
+  ZoomOut,
+} from 'lucide-react';
+import {
+  ROLE_CATEGORY_COLOR,
+  ROLE_CATEGORY_LABEL,
+  type PersonaRoleCategory,
+} from '../../data/pilotPersonas';
+import {
+  imageUrl,
+  usePilotLibrary,
+  type ChannelReleaseEntry,
+  type PilotGalleryImage,
+  type PilotLibraryEntry,
+} from '../../engine/pilotLibrary';
+import { useI18n } from '../../i18n';
+import type { Language } from '../../types/game';
+import { PilotOverviewTab } from './PilotOverviewTab';
+
+type LibrarySectionTab = 'pilots';
+type RightDetailTab = 'overview' | 'story' | 'gallery';
+type RoleFilterKey = 'all_filter' | PersonaRoleCategory;
+
+const ROLE_ORDER: PersonaRoleCategory[] = ['attack', 'defense', 'support', 'special', 'all'];
+const ZOOM_STEPS = [1, 1.25, 1.5, 2] as const;
+
+function getPilotRoleCategory(pilot: PilotLibraryEntry): PersonaRoleCategory | null {
+  if (pilot.persona?.role) return pilot.persona.role;
+  const raw = pilot.profile.role.trim().toLowerCase();
+  if (raw === 'attack' || raw.includes('tấn công')) return 'attack';
+  if (raw === 'defense' || raw.includes('phòng thủ')) return 'defense';
+  if (raw === 'support' || raw.includes('hỗ trợ')) return 'support';
+  if (raw === 'special' || raw.includes('đặc biệt')) return 'special';
+  if (raw === 'all' || raw.includes('toàn diện')) return 'all';
+  return null;
+}
+
+function getRoleMeta(
+  roleCategory: PersonaRoleCategory | null,
+  lang: Language,
+  fallbackRole: string,
+): { label: string; color: string } {
+  if (!roleCategory) {
+    return {
+      label: fallbackRole || '—',
+      color: '#94A3B8',
+    };
+  }
+  return {
+    label: ROLE_CATEGORY_LABEL[roleCategory][lang],
+    color: ROLE_CATEGORY_COLOR[roleCategory],
+  };
+}
+
+function pickPilotSquareThumb(
+  release: ChannelReleaseEntry | null,
+  pilot: PilotLibraryEntry,
+): string | null {
+  if (!release) return null;
+  for (const img of pilot.images) {
+    const url = imageUrl(release, img, 'square');
+    if (url) return url;
+  }
+  return null;
+}
+
+function getVerifiedImages(
+  release: ChannelReleaseEntry | null,
+  pilot: PilotLibraryEntry | null,
+): Array<{ image: PilotGalleryImage; fullUrl: string; cardUrl: string }> {
+  if (!release || !pilot) return [];
+  const items: Array<{ image: PilotGalleryImage; fullUrl: string; cardUrl: string }> = [];
+  for (const img of pilot.images) {
+    const fullUrl = imageUrl(release, img, 'full');
+    if (!fullUrl) continue;
+    const cardUrl = imageUrl(release, img, 'card') ?? fullUrl;
+    items.push({ image: img, fullUrl, cardUrl });
+  }
+  return items;
+}
+
+interface PilotSquareThumbProps {
+  src: string | null;
+  alt: string;
+  code: string;
+  accentColor: string;
+  sizeClass?: string;
+}
+
+function PilotSquareThumb({
+  src,
+  alt,
+  code,
+  accentColor,
+  sizeClass = 'w-14 h-14',
+}: PilotSquareThumbProps) {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const showImage = Boolean(src && failedSrc !== src);
+
+  return (
+    <div
+      className={`${sizeClass} shrink-0 rounded-md overflow-hidden border border-slate-700/80 bg-slate-900 flex items-center justify-center`}
+      style={{ backgroundColor: showImage ? undefined : `${accentColor}1A` }}
+    >
+      {showImage ? (
+        <img
+          src={src!}
+          alt={alt}
+          loading="lazy"
+          referrerPolicy="no-referrer"
+          onError={() => setFailedSrc(src)}
+          className="w-full h-full object-cover"
+        />
+      ) : (
+        <span
+          className="font-mono-nums text-xs font-bold"
+          style={{ color: accentColor }}
+        >
+          {code || alt.slice(0, 2).toUpperCase()}
+        </span>
+      )}
+    </div>
+  );
+}
+
+export function LibraryView() {
+  const { t, lang } = useI18n();
+  const { status, library, release, stale, error, reload } = usePilotLibrary();
+
+  const [sectionTab] = useState<LibrarySectionTab>('pilots');
+  const [leftCollapsed, setLeftCollapsed] = useState(false);
+  const [rightCollapsed, setRightCollapsed] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [roleFilter, setRoleFilter] = useState<RoleFilterKey>('all_filter');
+  const [selectedPilotId, setSelectedPilotId] = useState<string | null>(null);
+  const [mobileShowDetail, setMobileShowDetail] = useState(false);
+
+  const [categoryFilter, setCategoryFilter] = useState<string>('all');
+  const [activeImageAssetId, setActiveImageAssetId] = useState<string | null>(null);
+  const [zoomIdx, setZoomIdx] = useState(0);
+  const [stageBrokenUrl, setStageBrokenUrl] = useState<string | null>(null);
+  const [rightTab, setRightTab] = useState<RightDetailTab>('overview');
+
+  const stripRef = useRef<HTMLDivElement | null>(null);
+
+  const pilots = library?.pilots ?? [];
+
+  const roleCounts = useMemo(() => {
+    const counts: Record<RoleFilterKey, number> = {
+      all_filter: pilots.length,
+      attack: 0,
+      defense: 0,
+      support: 0,
+      special: 0,
+      all: 0,
+    };
+    for (const p of pilots) {
+      const cat = getPilotRoleCategory(p);
+      if (cat) counts[cat] += 1;
+    }
+    return counts;
+  }, [pilots]);
+
+  const filteredPilots = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return pilots.filter((p) => {
+      const cat = getPilotRoleCategory(p);
+      if (roleFilter !== 'all_filter' && cat !== roleFilter) {
+        return false;
+      }
+      if (!q) return true;
+      const roleText = getRoleMeta(cat, lang, p.profile.role).label.toLowerCase();
+      const fields = [
+        p.displayName,
+        p.fullName,
+        p.pilotId,
+        p.personaCode,
+        p.persona?.code ?? '',
+        p.persona?.callsign ?? '',
+        p.profile.role,
+        roleText,
+      ];
+      return fields.some((f) => f.toLowerCase().includes(q));
+    });
+  }, [pilots, roleFilter, searchQuery, lang]);
+
+  const activePilot: PilotLibraryEntry | null = useMemo(() => {
+    if (filteredPilots.length === 0) return pilots[0] ?? null;
+    if (selectedPilotId) {
+      const found = filteredPilots.find((p) => p.pilotId === selectedPilotId);
+      if (found) return found;
+      const foundInAll = pilots.find((p) => p.pilotId === selectedPilotId);
+      if (foundInAll && roleFilter === 'all_filter' && !searchQuery.trim()) {
+        return foundInAll;
+      }
+    }
+    return filteredPilots[0] ?? null;
+  }, [filteredPilots, pilots, selectedPilotId, roleFilter, searchQuery]);
+
+  // Reset image filter & zoom when active pilot changes
+  useEffect(() => {
+    setCategoryFilter('all');
+    setActiveImageAssetId(null);
+    setZoomIdx(0);
+    setStageBrokenUrl(null);
+  }, [activePilot?.pilotId]);
+
+  const verifiedImages = useMemo(
+    () => getVerifiedImages(release, activePilot),
+    [release, activePilot],
+  );
+
+  const categoryCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const item of verifiedImages) {
+      const cat = item.image.category || 'other';
+      counts.set(cat, (counts.get(cat) ?? 0) + 1);
+    }
+    return counts;
+  }, [verifiedImages]);
+
+  const filteredImages = useMemo(() => {
+    if (categoryFilter === 'all') return verifiedImages;
+    return verifiedImages.filter(
+      (item) => (item.image.category || 'other') === categoryFilter,
+    );
+  }, [verifiedImages, categoryFilter]);
+
+  const activeImageIndex = useMemo(() => {
+    if (filteredImages.length === 0) return -1;
+    if (activeImageAssetId) {
+      const idx = filteredImages.findIndex(
+        (item) => item.image.assetId === activeImageAssetId,
+      );
+      if (idx >= 0) return idx;
+    }
+    return 0;
+  }, [filteredImages, activeImageAssetId]);
+
+  const activeImageItem =
+    activeImageIndex >= 0 ? filteredImages[activeImageIndex] : null;
+
+  const stepImage = (delta: number) => {
+    if (filteredImages.length <= 1) return;
+    const base = activeImageIndex >= 0 ? activeImageIndex : 0;
+    const nextIdx = (base + delta + filteredImages.length) % filteredImages.length;
+    setActiveImageAssetId(filteredImages[nextIdx].image.assetId);
+    setZoomIdx(0);
+    setStageBrokenUrl(null);
+  };
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        stepImage(-1);
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        stepImage(1);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  });
+
+  const activeRoleCategory = activePilot ? getPilotRoleCategory(activePilot) : null;
+  const activeRoleMeta = activePilot
+    ? getRoleMeta(activeRoleCategory, lang, activePilot.profile.role)
+    : { label: '—', color: '#94A3B8' };
+
+  const zoomScale = ZOOM_STEPS[zoomIdx] ?? 1;
+  const stageImageBroken = Boolean(
+    activeImageItem && stageBrokenUrl === activeImageItem.fullUrl,
+  );
+
+  const renderHeader = () => (
+    <header className="shrink-0 border-b border-slate-800/90 bg-[#090D15]/95 px-4 py-2.5 flex items-center justify-between gap-4">
+      <div className="flex items-center gap-5 min-w-0">
+        <h1 className="font-display text-2xl font-bold tracking-wide text-slate-50 whitespace-nowrap shrink-0">
+          {t('library.title')}
+        </h1>
+
+        <nav className="flex items-center gap-1.5 min-w-0" aria-label={t('library.title')}>
+          <button
+            type="button"
+            data-testid="library-subtab-pilots"
+            aria-current={sectionTab === 'pilots' ? 'page' : undefined}
+            className="px-3 py-1.5 rounded-md text-xs font-semibold bg-amber-500/15 text-amber-300 border border-amber-400/50 whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            {t('library.subtab.pilots')}
+          </button>
+
+          <button
+            type="button"
+            disabled
+            data-testid="library-subtab-gear"
+            className="px-3 py-1.5 rounded-md text-xs font-medium text-slate-500 border border-slate-800 bg-slate-900/50 cursor-not-allowed inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+          >
+            <span>{t('library.subtab.gear')}</span>
+            <span className="text-[10px] text-slate-400 font-normal">
+              {t('library.comingSoon')}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            disabled
+            data-testid="library-subtab-map"
+            className="px-3 py-1.5 rounded-md text-xs font-medium text-slate-500 border border-slate-800 bg-slate-900/50 cursor-not-allowed inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+          >
+            <span>{t('library.subtab.map')}</span>
+            <span className="text-[10px] text-slate-400 font-normal">
+              {t('library.comingSoon')}
+            </span>
+          </button>
+        </nav>
+      </div>
+
+      <div className="hidden lg:flex items-center gap-2 shrink-0">
+        <button
+          type="button"
+          data-testid="library-toggle-left"
+          onClick={() => setLeftCollapsed((v) => !v)}
+          className="h-8 px-3 rounded border border-slate-700/80 bg-slate-900/80 hover:bg-slate-800 text-xs font-medium text-slate-200 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+        >
+          {leftCollapsed ? (
+            <PanelLeftOpen className="w-3.5 h-3.5 text-amber-400" />
+          ) : (
+            <PanelLeftClose className="w-3.5 h-3.5 text-slate-400" />
+          )}
+          <span>{leftCollapsed ? t('library.expandList') : t('library.collapseList')}</span>
+        </button>
+
+        <button
+          type="button"
+          data-testid="library-toggle-right"
+          onClick={() => setRightCollapsed((v) => !v)}
+          className="h-8 px-3 rounded border border-slate-700/80 bg-slate-900/80 hover:bg-slate-800 text-xs font-medium text-slate-200 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+        >
+          {rightCollapsed ? (
+            <PanelRightOpen className="w-3.5 h-3.5 text-amber-400" />
+          ) : (
+            <PanelRightClose className="w-3.5 h-3.5 text-slate-400" />
+          )}
+          <span>{rightCollapsed ? t('library.expandDetail') : t('library.collapseDetail')}</span>
+        </button>
+      </div>
+    </header>
+  );
+
+  const renderPilotSearchAndFilters = (isMobile = false) => {
+    const prefix = isMobile ? 'library-mobile' : 'library';
+    return (
+      <div className="shrink-0 p-3 border-b border-slate-800/80 space-y-2.5">
+        <div className="relative">
+          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            data-testid={`${prefix}-search`}
+            placeholder={t('library.searchPlaceholder')}
+            className="w-full h-9 pl-8 pr-3 rounded border border-slate-700/90 bg-slate-950/90 text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-amber-400/70"
+          />
+        </div>
+
+        <div className="flex flex-wrap gap-1">
+          <button
+            type="button"
+            data-testid={`${prefix}-role-chip-all_filter`}
+            onClick={() => setRoleFilter('all_filter')}
+            className={`px-2 py-1 rounded text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap inline-flex items-center gap-1 ${
+              roleFilter === 'all_filter'
+                ? 'bg-amber-500/20 text-amber-200 border border-amber-400/60'
+                : 'bg-slate-900/80 text-slate-300 border border-slate-800 hover:border-slate-700'
+            }`}
+          >
+            <span>{t('library.filterAll')}</span>
+            <span className="font-mono-nums opacity-80">{roleCounts.all_filter}</span>
+          </button>
+
+          {ROLE_ORDER.map((roleKey) => {
+            const active = roleFilter === roleKey;
+            const color = ROLE_CATEGORY_COLOR[roleKey];
+            return (
+              <button
+                key={roleKey}
+                type="button"
+                data-testid={`${prefix}-role-chip-${roleKey}`}
+                onClick={() => setRoleFilter(roleKey)}
+                className={`px-2 py-1 rounded text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap inline-flex items-center gap-1 border ${
+                  active
+                    ? 'text-slate-100'
+                    : 'bg-slate-900/80 text-slate-300 border-slate-800 hover:border-slate-700'
+                }`}
+                style={
+                  active
+                    ? { borderColor: color, backgroundColor: `${color}1F`, color }
+                    : undefined
+                }
+              >
+                <span>{ROLE_CATEGORY_LABEL[roleKey][lang]}</span>
+                <span className="font-mono-nums opacity-80">{roleCounts[roleKey]}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    );
+  };
+
+  const renderPilotCards = (isMobile = false) => {
+    if (filteredPilots.length === 0) {
+      return (
+        <div className="p-4 text-xs text-slate-400 text-center">{t('library.noMatch')}</div>
+      );
+    }
+    return (
+      <div className="p-2.5 space-y-2">
+        {filteredPilots.map((pilot) => {
+          const roleCat = getPilotRoleCategory(pilot);
+          const roleMeta = getRoleMeta(roleCat, lang, pilot.profile.role);
+          const isSelected = activePilot?.pilotId === pilot.pilotId;
+          const thumbUrl = pickPilotSquareThumb(release, pilot);
+          const verifiedCount = getVerifiedImages(release, pilot).length;
+          const hasStory =
+            pilot.storyAvailable || Boolean(pilot.story && pilot.story.chapters.length > 0);
+          const code = pilot.persona?.code || pilot.personaCode;
+
+          return (
+            <button
+              key={pilot.pilotId}
+              type="button"
+              data-testid={
+                isMobile
+                  ? `library-mobile-pilot-card-${pilot.pilotId}`
+                  : `library-pilot-card-${pilot.pilotId}`
+              }
+              onClick={() => {
+                setSelectedPilotId(pilot.pilotId);
+                if (isMobile) setMobileShowDetail(true);
+              }}
+              style={
+                isSelected
+                  ? {
+                      borderColor: roleMeta.color,
+                      backgroundColor: `${roleMeta.color}14`,
+                    }
+                  : undefined
+              }
+              className={`w-full p-2.5 rounded-lg border text-left flex items-center gap-3 transition-colors cursor-pointer ${
+                isSelected
+                  ? 'text-slate-50'
+                  : 'border-slate-800/90 bg-slate-900/55 hover:border-slate-700 hover:bg-slate-900/90'
+              }`}
+            >
+              <PilotSquareThumb
+                src={thumbUrl}
+                alt={pilot.displayName}
+                code={code}
+                accentColor={roleMeta.color}
+                sizeClass="w-14 h-14"
+              />
+
+              <div className="min-w-0 flex-1 space-y-0.5">
+                <div className="font-display text-lg font-bold uppercase tracking-wide text-slate-50 leading-tight truncate">
+                  {pilot.displayName}
+                </div>
+                <div className="text-xs text-slate-300 truncate">
+                  {pilot.profile.role || roleMeta.label}
+                </div>
+                <div className="font-mono-nums text-[11px] text-slate-400 truncate">
+                  {pilot.fullName || pilot.pilotId}
+                </div>
+              </div>
+
+              <div className="shrink-0 flex flex-col items-end justify-between gap-1.5 self-stretch">
+                <span
+                  className="px-1.5 py-0.5 rounded border text-[11px] font-semibold whitespace-nowrap"
+                  style={{
+                    color: roleMeta.color,
+                    borderColor: `${roleMeta.color}55`,
+                    backgroundColor: `${roleMeta.color}14`,
+                  }}
+                >
+                  {roleMeta.label}
+                </span>
+
+                <div className="flex items-center gap-1.5 font-mono-nums text-[11px] text-slate-400">
+                  <span>{t('library.imageCount', { count: verifiedCount })}</span>
+                  {hasStory && (
+                    <span className="px-1 py-0.5 rounded border border-amber-400/40 bg-amber-500/15 text-[10px] font-semibold text-amber-300">
+                      {t('library.storyBadge')}
+                    </span>
+                  )}
+                </div>
+              </div>
+            </button>
+          );
+        })}
+      </div>
+    );
+  };
+
+  const renderCenterViewer = () => {
+    const quote = activePilot?.profile.characterQuote ?? '';
+    const counterLabel = activeImageItem
+      ? `${activeImageItem.image.category || 'image'} · ${activeImageIndex + 1} / ${filteredImages.length}`
+      : `0 / 0`;
+
+    return (
+      <section className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden bg-[#060910]">
+        {/* Stage */}
+        <div className="relative flex-1 min-h-[260px] lg:min-h-0 overflow-hidden flex items-center justify-center bg-slate-950">
+          {activeImageItem && !stageImageBroken ? (
+            <>
+              <img
+                src={activeImageItem.fullUrl}
+                alt=""
+                aria-hidden="true"
+                referrerPolicy="no-referrer"
+                className="absolute inset-0 w-full h-full object-cover scale-110 blur-2xl opacity-45 pointer-events-none select-none"
+              />
+              <div className="absolute inset-0 bg-slate-950/35 pointer-events-none" />
+              <img
+                src={activeImageItem.fullUrl}
+                alt={`${activePilot?.displayName ?? 'Pilot'} ${activeImageItem.image.assetId}`}
+                referrerPolicy="no-referrer"
+                onError={() => setStageBrokenUrl(activeImageItem.fullUrl)}
+                style={{ transform: `scale(${zoomScale})` }}
+                className="relative z-10 max-w-full max-h-full object-contain transition-transform duration-150 select-none"
+                data-testid="library-stage-image"
+              />
+            </>
+          ) : (
+            <div
+              data-testid="library-no-image"
+              className="flex flex-col items-center justify-center gap-2 text-center p-6"
+            >
+              <span
+                className="font-display text-4xl font-bold tracking-wider uppercase"
+                style={{ color: activeRoleMeta.color }}
+              >
+                {activePilot?.displayName ?? '—'}
+              </span>
+              <span className="text-xs text-slate-400">{t('library.noImages')}</span>
+            </div>
+          )}
+
+          {/* Top-left counter chip */}
+          <div
+            data-testid="library-image-counter"
+            className="absolute top-3 left-3 z-20 px-2.5 py-1 rounded bg-slate-950/80 border border-slate-700/80 font-mono-nums text-xs text-slate-200"
+          >
+            {counterLabel}
+          </div>
+
+          {/* Top-right zoom & fullscreen controls */}
+          <div className="absolute top-3 right-3 z-20 flex items-center gap-1.5">
+            <button
+              type="button"
+              aria-label={t('library.zoomOut')}
+              title={t('library.zoomOut')}
+              disabled={zoomIdx <= 0}
+              onClick={() => setZoomIdx((i) => Math.max(0, i - 1))}
+              className="h-8 w-8 rounded border border-slate-700/80 bg-slate-950/85 text-slate-200 hover:bg-slate-800 disabled:opacity-40 flex items-center justify-center cursor-pointer"
+            >
+              <ZoomOut className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              aria-label={t('library.zoomIn')}
+              title={t('library.zoomIn')}
+              disabled={zoomIdx >= ZOOM_STEPS.length - 1}
+              onClick={() => setZoomIdx((i) => Math.min(ZOOM_STEPS.length - 1, i + 1))}
+              className="h-8 w-8 rounded border border-slate-700/80 bg-slate-950/85 text-slate-200 hover:bg-slate-800 disabled:opacity-40 flex items-center justify-center cursor-pointer"
+            >
+              <ZoomIn className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              data-testid="library-fullscreen-btn"
+              onClick={() => {
+                // Fullscreen viewer implemented in CHAR-4
+              }}
+              className="h-8 px-2.5 rounded border border-slate-700/80 bg-slate-950/85 hover:bg-slate-800 text-xs font-medium text-slate-200 inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+            >
+              <Maximize2 className="w-3.5 h-3.5" />
+              <span>{t('library.fullscreen')}</span>
+            </button>
+          </div>
+
+          {/* Left / Right stage arrows */}
+          {filteredImages.length > 1 && (
+            <>
+              <button
+                type="button"
+                aria-label={t('library.prevImage')}
+                data-testid="library-prev-image"
+                onClick={() => stepImage(-1)}
+                className="absolute left-3 top-1/2 -translate-y-1/2 z-20 h-9 w-9 rounded-full border border-slate-700/80 bg-slate-950/80 hover:bg-slate-800 text-slate-100 flex items-center justify-center cursor-pointer"
+              >
+                <ChevronLeft className="w-5 h-5" />
+              </button>
+              <button
+                type="button"
+                aria-label={t('library.nextImage')}
+                data-testid="library-next-image"
+                onClick={() => stepImage(1)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 z-20 h-9 w-9 rounded-full border border-slate-700/80 bg-slate-950/80 hover:bg-slate-800 text-slate-100 flex items-center justify-center cursor-pointer"
+              >
+                <ChevronRight className="w-5 h-5" />
+              </button>
+            </>
+          )}
+
+          {/* Bottom quote overlay */}
+          {quote && (
+            <div className="absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/85 via-black/45 to-transparent px-5 pt-10 pb-3 pointer-events-none">
+              <p className="text-sm italic text-slate-100/95 text-center max-w-2xl mx-auto">
+                “{quote}”
+              </p>
+            </div>
+          )}
+        </div>
+
+        {/* Category chips + Thumbnail strip */}
+        <div className="shrink-0 border-t border-slate-800/90 bg-[#090D15]/95 px-3 py-2 space-y-2">
+          <div className="flex items-center gap-1.5 overflow-x-auto">
+            <button
+              type="button"
+              onClick={() => {
+                setCategoryFilter('all');
+                setActiveImageAssetId(null);
+              }}
+              className={`px-2.5 py-1 rounded text-[11px] font-medium whitespace-nowrap cursor-pointer border ${
+                categoryFilter === 'all'
+                  ? 'bg-amber-500/20 text-amber-200 border-amber-400/60'
+                  : 'bg-slate-900 text-slate-300 border-slate-800 hover:border-slate-700'
+              }`}
+            >
+              {t('library.filterAll')}{' '}
+              <span className="font-mono-nums opacity-80">{verifiedImages.length}</span>
+            </button>
+
+            {Array.from(categoryCounts.entries()).map(([cat, count]) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => {
+                  setCategoryFilter(cat);
+                  setActiveImageAssetId(null);
+                }}
+                className={`px-2.5 py-1 rounded text-[11px] font-medium whitespace-nowrap cursor-pointer border ${
+                  categoryFilter === cat
+                    ? 'bg-amber-500/20 text-amber-200 border-amber-400/60'
+                    : 'bg-slate-900 text-slate-300 border-slate-800 hover:border-slate-700'
+                }`}
+              >
+                <span>{cat}</span>{' '}
+                <span className="font-mono-nums opacity-80">{count}</span>
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              aria-label={t('library.scrollLeft')}
+              onClick={() => stripRef.current?.scrollBy({ left: -240, behavior: 'smooth' })}
+              className="h-9 w-7 shrink-0 rounded border border-slate-800 bg-slate-900/90 hover:bg-slate-800 text-slate-300 flex items-center justify-center cursor-pointer"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+
+            <div
+              ref={stripRef}
+              className="flex-1 min-w-0 flex items-center gap-2 overflow-x-auto py-0.5 px-0.5"
+            >
+              {filteredImages.map((item) => {
+                const selected = activeImageItem?.image.assetId === item.image.assetId;
+                return (
+                  <button
+                    key={item.image.assetId}
+                    type="button"
+                    onClick={() => {
+                      setActiveImageAssetId(item.image.assetId);
+                      setZoomIdx(0);
+                      setStageBrokenUrl(null);
+                    }}
+                    className={`w-[72px] h-[92px] shrink-0 rounded overflow-hidden border transition-all cursor-pointer ${
+                      selected
+                        ? 'ring-2 ring-amber-400 border-amber-400'
+                        : 'border-slate-800 hover:border-slate-600'
+                    }`}
+                  >
+                    <img
+                      src={item.cardUrl}
+                      alt={item.image.assetId}
+                      loading="lazy"
+                      referrerPolicy="no-referrer"
+                      className="w-full h-full object-cover"
+                    />
+                  </button>
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              aria-label={t('library.scrollRight')}
+              onClick={() => stripRef.current?.scrollBy({ left: 240, behavior: 'smooth' })}
+              className="h-9 w-7 shrink-0 rounded border border-slate-800 bg-slate-900/90 hover:bg-slate-800 text-slate-300 flex items-center justify-center cursor-pointer"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      </section>
+    );
+  };
+
+  const renderRightDetail = (isMobile = false) => {
+    if (!activePilot) return null;
+    const personaCode = activePilot.persona?.code || activePilot.personaCode;
+    const callsign = activePilot.persona?.callsign;
+    const storyCount = activePilot.story?.chapters.length ?? 0;
+    const galleryCount = verifiedImages.length;
+
+    return (
+      <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+        <div className="shrink-0 px-5 pt-4 pb-3 border-b border-slate-800/80 space-y-2">
+          <div className="flex items-center gap-2 text-xs">
+            <span
+              className="px-2 py-0.5 rounded border font-semibold"
+              style={{
+                color: activeRoleMeta.color,
+                borderColor: `${activeRoleMeta.color}55`,
+                backgroundColor: `${activeRoleMeta.color}14`,
+              }}
+            >
+              {activeRoleMeta.label}
+            </span>
+            {personaCode && (
+              <span className="font-mono-nums text-slate-400">
+                {t('library.personaCode', { code: personaCode })}
+              </span>
+            )}
+          </div>
+
+          <div>
+            <h2 className="font-display text-3xl font-bold tracking-tight text-slate-50 leading-none">
+              {activePilot.displayName}
+            </h2>
+            <div className="mt-1 font-mono-nums text-xs text-slate-400">
+              {activePilot.fullName}
+            </div>
+          </div>
+
+          <div className="text-xs text-slate-300 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+            <span>{activePilot.profile.role || activeRoleMeta.label}</span>
+            {callsign && (
+              <>
+                <span aria-hidden="true" className="text-slate-600">
+                  ·
+                </span>
+                <span>{t('library.callsignLabel', { callsign })}</span>
+              </>
+            )}
+          </div>
+
+          <div className="flex items-center gap-1 pt-2 border-t border-slate-800/70">
+            <button
+              type="button"
+              onClick={() => setRightTab('overview')}
+              className={`px-3 py-1.5 rounded text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors ${
+                rightTab === 'overview'
+                  ? 'bg-amber-500/20 text-amber-200 border border-amber-400/50'
+                  : 'text-slate-400 hover:text-slate-200 border border-transparent'
+              }`}
+            >
+              {t('library.tab.overview')}
+            </button>
+            <button
+              type="button"
+              onClick={() => setRightTab('story')}
+              className={`px-3 py-1.5 rounded text-xs font-medium whitespace-nowrap cursor-pointer transition-colors ${
+                rightTab === 'story'
+                  ? 'bg-amber-500/20 text-amber-200 border border-amber-400/50'
+                  : 'text-slate-400 hover:text-slate-200 border border-transparent'
+              }`}
+            >
+              {t('library.tab.story', { count: storyCount })}
+            </button>
+            <button
+              type="button"
+              onClick={() => setRightTab('gallery')}
+              className={`px-3 py-1.5 rounded text-xs font-medium whitespace-nowrap cursor-pointer transition-colors ${
+                rightTab === 'gallery'
+                  ? 'bg-amber-500/20 text-amber-200 border border-amber-400/50'
+                  : 'text-slate-400 hover:text-slate-200 border border-transparent'
+              }`}
+            >
+              {t('library.tab.gallery', { count: galleryCount })}
+            </button>
+          </div>
+        </div>
+
+        <div
+          className={
+            isMobile
+              ? 'px-4 py-4'
+              : 'flex-1 min-h-0 overflow-y-auto px-5 py-4'
+          }
+        >
+          {rightTab === 'overview' ? (
+            <PilotOverviewTab pilot={activePilot} roleLabel={activeRoleMeta.label} />
+          ) : (
+            <div className="rounded-lg border border-slate-800 bg-slate-900/50 p-4 text-xs text-slate-400">
+              {t('library.tab.upcomingHint')}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  };
+
+  if (status === 'loading' && !library) {
+    return (
+      <div
+        data-testid="library-loading"
+        className="flex-1 min-h-0 flex flex-col overflow-hidden bg-[#060910]"
+        aria-label={t('library.loading')}
+      >
+        {renderHeader()}
+        <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[316px_1fr_500px] gap-px bg-slate-800/60">
+          <div className="bg-[#090D15] p-3 space-y-2.5">
+            <div className="h-9 rounded bg-slate-800/70 animate-pulse" />
+            <div className="h-16 rounded bg-slate-800/60 animate-pulse" />
+            <div className="h-16 rounded bg-slate-800/60 animate-pulse" />
+            <div className="h-16 rounded bg-slate-800/60 animate-pulse" />
+          </div>
+          <div className="bg-[#060910] p-6 flex items-center justify-center">
+            <div className="w-full h-64 lg:h-full rounded-lg bg-slate-900/70 animate-pulse" />
+          </div>
+          <div className="bg-[#090D15] p-5 space-y-4">
+            <div className="h-8 w-44 rounded bg-slate-800/70 animate-pulse" />
+            <div className="h-20 rounded bg-slate-800/60 animate-pulse" />
+            <div className="h-32 rounded bg-slate-800/60 animate-pulse" />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (status === 'error' && !library) {
+    return (
+      <div
+        data-testid="library-error"
+        className="flex-1 min-h-0 flex flex-col overflow-hidden bg-[#060910]"
+      >
+        {renderHeader()}
+        <div className="flex-1 min-h-0 flex items-center justify-center p-6">
+          <div className="max-w-md w-full rounded-xl border border-rose-500/40 bg-slate-900/90 p-5 text-center space-y-3">
+            <p className="text-sm font-semibold text-rose-300">
+              {t('library.errorTitle')}
+            </p>
+            {error && (
+              <p className="font-mono-nums text-xs text-slate-400 break-words">
+                {error}
+              </p>
+            )}
+            <button
+              type="button"
+              data-testid="library-retry-btn"
+              onClick={() => {
+                void reload();
+              }}
+              className="h-9 px-4 rounded bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-semibold cursor-pointer transition-colors"
+            >
+              {t('library.retry')}
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      data-testid="library-view"
+      className="flex-1 min-h-0 flex flex-col overflow-hidden bg-[#060910] text-slate-100"
+    >
+      {renderHeader()}
+
+      {stale && (
+        <div
+          data-testid="library-stale-notice"
+          className="shrink-0 px-4 py-1 border-b border-slate-800/70 bg-slate-900/75 text-[11px] text-slate-400"
+        >
+          {t('library.staleNotice')}
+        </div>
+      )}
+
+      {/* Desktop >= 1024px: 3 independent scrollable columns filling viewport height */}
+      <div className="hidden lg:flex flex-1 min-h-0 overflow-hidden">
+        {leftCollapsed ? (
+          <aside
+            data-testid="library-left-rail"
+            className="w-[76px] shrink-0 min-h-0 flex flex-col items-center border-r border-slate-800/90 bg-[#090D15]/95 overflow-y-auto py-2.5 gap-2"
+          >
+            {filteredPilots.map((pilot) => {
+              const roleCat = getPilotRoleCategory(pilot);
+              const roleMeta = getRoleMeta(roleCat, lang, pilot.profile.role);
+              const isSelected = activePilot?.pilotId === pilot.pilotId;
+              const thumbUrl = pickPilotSquareThumb(release, pilot);
+              const code = pilot.persona?.code || pilot.personaCode;
+              return (
+                <button
+                  key={pilot.pilotId}
+                  type="button"
+                  title={pilot.displayName}
+                  data-testid={`library-rail-pilot-${pilot.pilotId}`}
+                  onClick={() => setSelectedPilotId(pilot.pilotId)}
+                  style={
+                    isSelected
+                      ? { boxShadow: `0 0 0 2px ${roleMeta.color}` }
+                      : undefined
+                  }
+                  className="rounded-md cursor-pointer transition-transform hover:scale-105"
+                >
+                  <PilotSquareThumb
+                    src={thumbUrl}
+                    alt={pilot.displayName}
+                    code={code}
+                    accentColor={roleMeta.color}
+                    sizeClass="w-12 h-12"
+                  />
+                </button>
+              );
+            })}
+          </aside>
+        ) : (
+          <aside
+            data-testid="library-left-panel"
+            className="w-[316px] shrink-0 min-h-0 flex flex-col border-r border-slate-800/90 bg-[#090D15]/90 overflow-hidden"
+          >
+            {renderPilotSearchAndFilters(false)}
+            <div className="flex-1 min-h-0 overflow-y-auto">{renderPilotCards(false)}</div>
+          </aside>
+        )}
+
+        {renderCenterViewer()}
+
+        {rightCollapsed ? (
+          <aside
+            data-testid="library-right-rail"
+            className="w-[76px] shrink-0 min-h-0 flex flex-col items-center border-l border-slate-800/90 bg-[#090D15]/95 py-3 gap-4 overflow-hidden"
+          >
+            <button
+              type="button"
+              title={t('library.expandDetail')}
+              aria-label={t('library.expandDetail')}
+              data-testid="library-rail-expand-right"
+              onClick={() => setRightCollapsed(false)}
+              className="h-9 w-9 rounded border border-slate-700/80 bg-slate-900 hover:bg-slate-800 text-amber-400 flex items-center justify-center cursor-pointer shrink-0"
+            >
+              <PanelRightOpen className="w-4 h-4" />
+            </button>
+            <span className="[writing-mode:vertical-rl] rotate-180 font-display text-lg font-bold tracking-wider uppercase text-slate-300 truncate">
+              {activePilot?.displayName ?? ''}
+            </span>
+          </aside>
+        ) : (
+          <aside
+            data-testid="library-right-panel"
+            className="w-[500px] shrink-0 min-h-0 flex flex-col border-l border-slate-800/90 bg-[#090D15]/90 overflow-hidden"
+          >
+            {renderRightDetail(false)}
+          </aside>
+        )}
+      </div>
+
+      {/* Below 1024px: 1-column list -> stacked detail */}
+      <div className="lg:hidden flex-1 min-h-0 overflow-y-auto">
+        {!mobileShowDetail || !activePilot ? (
+          <div className="flex flex-col">
+            {renderPilotSearchAndFilters(true)}
+            {renderPilotCards(true)}
+          </div>
+        ) : (
+          <div className="flex flex-col">
+            <div className="px-3 py-2 border-b border-slate-800/80 bg-[#090D15]">
+              <button
+                type="button"
+                onClick={() => setMobileShowDetail(false)}
+                className="h-8 px-2.5 rounded border border-slate-700/80 bg-slate-900 text-xs font-medium text-slate-200 inline-flex items-center gap-1 cursor-pointer"
+              >
+                <ChevronLeft className="w-4 h-4" />
+                <span>{t('library.backToList')}</span>
+              </button>
+            </div>
+            {renderCenterViewer()}
+            <div className="border-t border-slate-800/90 bg-[#090D15]/90">
+              {renderRightDetail(true)}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
