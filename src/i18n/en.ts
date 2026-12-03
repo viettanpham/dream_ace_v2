@@ -4014,6 +4014,10 @@ export const EN_TRANSLATIONS = {
   'library.retry': 'Retry',
   'library.staleNotice': 'Using saved snapshot',
   'library.backToList': 'Back to list',
+  'library.wideView': 'Wide view',
+  'library.shrinkView': 'Shrink',
+  'library.exitWideView': 'Exit wide view',
+  'library.close': 'Close',
 } as const;
 
 export type TranslationKey = keyof typeof EN_TRANSLATIONS;

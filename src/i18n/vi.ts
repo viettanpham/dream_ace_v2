@@ -4016,4 +4016,8 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'library.retry': 'Thử lại',
   'library.staleNotice': 'Đang dùng bản đã lưu',
   'library.backToList': 'Quay lại danh sách',
+  'library.wideView': 'Xem rộng',
+  'library.shrinkView': 'Thu nhỏ',
+  'library.exitWideView': 'Thoát xem rộng',
+  'library.close': 'Đóng',
 };

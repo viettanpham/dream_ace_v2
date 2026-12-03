@@ -18,13 +18,16 @@ import {
 } from '../../data/pilotPersonas';
 import {
   imageUrl,
+  sortPilotsFemaleFirst,
   usePilotLibrary,
   type ChannelReleaseEntry,
   type PilotGalleryImage,
   type PilotLibraryEntry,
 } from '../../engine/pilotLibrary';
 import { useI18n } from '../../i18n';
+import { useGameStore } from '../../store/useGameStore';
 import type { Language } from '../../types/game';
+import { FullscreenViewer } from './FullscreenViewer';
 import { PilotOverviewTab } from './PilotOverviewTab';
 
 type LibrarySectionTab = 'pilots';
@@ -62,16 +65,24 @@ function getRoleMeta(
   };
 }
 
-function pickPilotSquareThumb(
+function getPilotThumbFallbackUrls(
   release: ChannelReleaseEntry | null,
   pilot: PilotLibraryEntry,
-): string | null {
-  if (!release) return null;
+): string[] {
+  if (!release) return [];
   for (const img of pilot.images) {
-    const url = imageUrl(release, img, 'square');
-    if (url) return url;
+    const fullUrl = imageUrl(release, img, 'full');
+    if (!fullUrl) continue;
+    const sqUrl = imageUrl(release, img, 'square');
+    const cardUrl = imageUrl(release, img, 'card');
+    const chain = [sqUrl, cardUrl, fullUrl].filter((u): u is string => Boolean(u));
+    const deduped: string[] = [];
+    for (const u of chain) {
+      if (!deduped.includes(u)) deduped.push(u);
+    }
+    return deduped;
   }
-  return null;
+  return [];
 }
 
 function getVerifiedImages(
@@ -90,7 +101,7 @@ function getVerifiedImages(
 }
 
 interface PilotSquareThumbProps {
-  src: string | null;
+  urls: string[];
   alt: string;
   code: string;
   accentColor: string;
@@ -98,14 +109,21 @@ interface PilotSquareThumbProps {
 }
 
 function PilotSquareThumb({
-  src,
+  urls,
   alt,
   code,
   accentColor,
   sizeClass = 'w-14 h-14',
 }: PilotSquareThumbProps) {
-  const [failedSrc, setFailedSrc] = useState<string | null>(null);
-  const showImage = Boolean(src && failedSrc !== src);
+  const urlsKey = urls.join('|');
+  const [attemptIdx, setAttemptIdx] = useState(0);
+
+  useEffect(() => {
+    setAttemptIdx(0);
+  }, [urlsKey]);
+
+  const activeSrc = attemptIdx < urls.length ? urls[attemptIdx] : null;
+  const showImage = Boolean(activeSrc);
 
   return (
     <div
@@ -114,15 +132,16 @@ function PilotSquareThumb({
     >
       {showImage ? (
         <img
-          src={src!}
+          src={activeSrc!}
           alt={alt}
           loading="lazy"
           referrerPolicy="no-referrer"
-          onError={() => setFailedSrc(src)}
+          onError={() => setAttemptIdx((i) => i + 1)}
           className="w-full h-full object-cover"
         />
       ) : (
         <span
+          data-testid="pilot-thumb-code-tile"
           className="font-mono-nums text-xs font-bold"
           style={{ color: accentColor }}
         >
@@ -136,6 +155,8 @@ function PilotSquareThumb({
 export function LibraryView() {
   const { t, lang } = useI18n();
   const { status, library, release, stale, error, reload } = usePilotLibrary();
+  const wideView = useGameStore((s) => s.libraryWideView);
+  const setWideView = useGameStore((s) => s.setLibraryWideView);
 
   const [sectionTab] = useState<LibrarySectionTab>('pilots');
   const [leftCollapsed, setLeftCollapsed] = useState(false);
@@ -149,11 +170,22 @@ export function LibraryView() {
   const [activeImageAssetId, setActiveImageAssetId] = useState<string | null>(null);
   const [zoomIdx, setZoomIdx] = useState(0);
   const [stageBrokenUrl, setStageBrokenUrl] = useState<string | null>(null);
+  const [fullscreenOpen, setFullscreenOpen] = useState(false);
   const [rightTab, setRightTab] = useState<RightDetailTab>('overview');
 
   const stripRef = useRef<HTMLDivElement | null>(null);
 
-  const pilots = library?.pilots ?? [];
+  // Reset transient wide view whenever LibraryView unmounts (leaving Library tab or HANGAR)
+  useEffect(() => {
+    return () => {
+      useGameStore.getState().setLibraryWideView(false);
+    };
+  }, []);
+
+  const pilots = useMemo(
+    () => sortPilotsFemaleFirst(library?.pilots ?? []),
+    [library?.pilots],
+  );
 
   const roleCounts = useMemo(() => {
     const counts: Record<RoleFilterKey, number> = {
@@ -261,6 +293,7 @@ export function LibraryView() {
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (fullscreenOpen) return;
       const target = e.target as HTMLElement | null;
       if (
         target &&
@@ -269,6 +302,11 @@ export function LibraryView() {
           target.tagName === 'SELECT' ||
           target.isContentEditable)
       ) {
+        return;
+      }
+      if (e.key === 'Escape' && wideView) {
+        e.preventDefault();
+        setWideView(false);
         return;
       }
       if (e.key === 'ArrowLeft') {
@@ -294,13 +332,17 @@ export function LibraryView() {
   );
 
   const renderHeader = () => (
-    <header className="shrink-0 border-b border-slate-800/90 bg-[#090D15]/95 px-4 py-2.5 flex items-center justify-between gap-4">
-      <div className="flex items-center gap-5 min-w-0">
+    <header
+      className={`shrink-0 border-b border-slate-800/90 bg-[#090D15]/95 pr-4 pb-2.5 flex flex-wrap items-center justify-between gap-2.5 ${
+        wideView ? 'pt-14 sm:pt-2.5 pl-4 sm:pl-44' : 'pt-2.5 pl-4'
+      }`}
+    >
+      <div className="flex items-center gap-4 min-w-0">
         <h1 className="font-display text-2xl font-bold tracking-wide text-slate-50 whitespace-nowrap shrink-0">
           {t('library.title')}
         </h1>
 
-        <nav className="flex items-center gap-1.5 min-w-0" aria-label={t('library.title')}>
+        <nav className="flex items-center gap-1.5 min-w-0 overflow-x-auto" aria-label={t('library.title')}>
           <button
             type="button"
             data-testid="library-subtab-pilots"
@@ -336,12 +378,29 @@ export function LibraryView() {
         </nav>
       </div>
 
-      <div className="hidden lg:flex items-center gap-2 shrink-0">
+      <div className="flex items-center gap-2 shrink-0">
+        <button
+          type="button"
+          data-testid="library-wide-btn"
+          onClick={() => setWideView(!wideView)}
+          aria-pressed={wideView}
+          className={`h-8 px-3 rounded border text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+            wideView
+              ? 'border-amber-400/60 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25'
+              : 'border-slate-700/80 bg-slate-900/80 hover:bg-slate-800 text-slate-200'
+          }`}
+        >
+          <span className="material-symbols-outlined text-[16px] leading-none" aria-hidden="true">
+            {wideView ? 'collapse_content' : 'expand_content'}
+          </span>
+          <span>{wideView ? t('library.shrinkView') : t('library.wideView')}</span>
+        </button>
+
         <button
           type="button"
           data-testid="library-toggle-left"
           onClick={() => setLeftCollapsed((v) => !v)}
-          className="h-8 px-3 rounded border border-slate-700/80 bg-slate-900/80 hover:bg-slate-800 text-xs font-medium text-slate-200 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+          className="hidden lg:inline-flex h-8 px-3 rounded border border-slate-700/80 bg-slate-900/80 hover:bg-slate-800 text-xs font-medium text-slate-200 items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
         >
           {leftCollapsed ? (
             <PanelLeftOpen className="w-3.5 h-3.5 text-amber-400" />
@@ -355,7 +414,7 @@ export function LibraryView() {
           type="button"
           data-testid="library-toggle-right"
           onClick={() => setRightCollapsed((v) => !v)}
-          className="h-8 px-3 rounded border border-slate-700/80 bg-slate-900/80 hover:bg-slate-800 text-xs font-medium text-slate-200 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+          className="hidden lg:inline-flex h-8 px-3 rounded border border-slate-700/80 bg-slate-900/80 hover:bg-slate-800 text-xs font-medium text-slate-200 items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
         >
           {rightCollapsed ? (
             <PanelRightOpen className="w-3.5 h-3.5 text-amber-400" />
@@ -441,7 +500,7 @@ export function LibraryView() {
           const roleCat = getPilotRoleCategory(pilot);
           const roleMeta = getRoleMeta(roleCat, lang, pilot.profile.role);
           const isSelected = activePilot?.pilotId === pilot.pilotId;
-          const thumbUrl = pickPilotSquareThumb(release, pilot);
+          const thumbUrls = getPilotThumbFallbackUrls(release, pilot);
           const verifiedCount = getVerifiedImages(release, pilot).length;
           const hasStory =
             pilot.storyAvailable || Boolean(pilot.story && pilot.story.chapters.length > 0);
@@ -475,7 +534,7 @@ export function LibraryView() {
               }`}
             >
               <PilotSquareThumb
-                src={thumbUrl}
+                urls={thumbUrls}
                 alt={pilot.displayName}
                 code={code}
                 accentColor={roleMeta.color}
@@ -547,8 +606,9 @@ export function LibraryView() {
                 alt={`${activePilot?.displayName ?? 'Pilot'} ${activeImageItem.image.assetId}`}
                 referrerPolicy="no-referrer"
                 onError={() => setStageBrokenUrl(activeImageItem.fullUrl)}
+                onDoubleClick={() => setFullscreenOpen(true)}
                 style={{ transform: `scale(${zoomScale})` }}
-                className="relative z-10 max-w-full max-h-full object-contain transition-transform duration-150 select-none"
+                className="relative z-10 max-w-full max-h-full object-contain transition-transform duration-150 select-none cursor-zoom-in"
                 data-testid="library-stage-image"
               />
             </>
@@ -600,10 +660,11 @@ export function LibraryView() {
             <button
               type="button"
               data-testid="library-fullscreen-btn"
+              disabled={!activeImageItem}
               onClick={() => {
-                // Fullscreen viewer implemented in CHAR-4
+                if (activeImageItem) setFullscreenOpen(true);
               }}
-              className="h-8 px-2.5 rounded border border-slate-700/80 bg-slate-950/85 hover:bg-slate-800 text-xs font-medium text-slate-200 inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+              className="h-8 px-2.5 rounded border border-slate-700/80 bg-slate-950/85 hover:bg-slate-800 disabled:opacity-40 text-xs font-medium text-slate-200 inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
             >
               <Maximize2 className="w-3.5 h-3.5" />
               <span>{t('library.fullscreen')}</span>
@@ -933,7 +994,7 @@ export function LibraryView() {
               const roleCat = getPilotRoleCategory(pilot);
               const roleMeta = getRoleMeta(roleCat, lang, pilot.profile.role);
               const isSelected = activePilot?.pilotId === pilot.pilotId;
-              const thumbUrl = pickPilotSquareThumb(release, pilot);
+              const thumbUrls = getPilotThumbFallbackUrls(release, pilot);
               const code = pilot.persona?.code || pilot.personaCode;
               return (
                 <button
@@ -950,7 +1011,7 @@ export function LibraryView() {
                   className="rounded-md cursor-pointer transition-transform hover:scale-105"
                 >
                   <PilotSquareThumb
-                    src={thumbUrl}
+                    urls={thumbUrls}
                     alt={pilot.displayName}
                     code={code}
                     accentColor={roleMeta.color}
@@ -1027,6 +1088,36 @@ export function LibraryView() {
           </div>
         )}
       </div>
+
+      {wideView && (
+        <button
+          type="button"
+          data-testid="library-exit-wide-btn"
+          onClick={() => setWideView(false)}
+          className="fixed top-2.5 left-3 z-40 min-h-[44px] min-w-[44px] px-3.5 rounded-lg border border-amber-400/65 bg-slate-950/92 hover:bg-slate-900 text-amber-200 text-xs font-semibold shadow-lg inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+        >
+          <span className="material-symbols-outlined text-[16px] leading-none" aria-hidden="true">
+            collapse_content
+          </span>
+          <span>{t('library.exitWideView')}</span>
+        </button>
+      )}
+
+      <FullscreenViewer
+        open={fullscreenOpen}
+        pilotName={activePilot?.displayName ?? ''}
+        images={filteredImages}
+        activeIndex={activeImageIndex}
+        onSelectIndex={(idx) => {
+          const target = filteredImages[idx];
+          if (target) {
+            setActiveImageAssetId(target.image.assetId);
+            setZoomIdx(0);
+            setStageBrokenUrl(null);
+          }
+        }}
+        onClose={() => setFullscreenOpen(false)}
+      />
     </div>
   );
 }

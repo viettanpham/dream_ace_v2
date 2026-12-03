@@ -606,6 +606,7 @@ interface GameStoreState {
   battle: BattleState | null;
   adminUnlocked: boolean;
   adminPanelOpen: boolean;
+  libraryWideView: boolean;
   autoBattleEnabled: boolean;
   tacticsModalOpen: boolean;
   autoRepeatLimit: AutoRepeatLimit;
@@ -636,6 +637,7 @@ interface GameStoreState {
   // Navigation & Campaign creation
   setScreen: (screen: ScreenState) => void;
   setActiveTab: (tab: BaseTab) => void;
+  setLibraryWideView: (wide: boolean) => void;
   setShopSubTab: (subTab: ShopSubTab) => void;
   openWarPointShop: () => void;
   startCampaign: (pilotName?: string, starterClassId?: MechClassId) => void;
@@ -2265,6 +2267,7 @@ export const useGameStore = create<GameStoreState>()(
       battle: null,
       adminUnlocked: readPersistedAdminUnlock(),
       adminPanelOpen: false,
+      libraryWideView: false,
       autoBattleEnabled: false,
       tacticsModalOpen: false,
       lastRaidNotice: null,
@@ -2292,10 +2295,13 @@ export const useGameStore = create<GameStoreState>()(
         if (isBattleActive(get())) return;
         soundFx.playClick();
         if (screen === 'SHOP') {
-          set({ screen: 'HANGAR', activeTab: 'shop' });
+          set({ screen: 'HANGAR', activeTab: 'shop', libraryWideView: false });
           return;
         }
-        set({ screen });
+        set({
+          screen,
+          ...(screen !== 'HANGAR' ? { libraryWideView: false } : {}),
+        });
       },
 
       setActiveTab: (activeTab) => {
@@ -2305,7 +2311,15 @@ export const useGameStore = create<GameStoreState>()(
           return;
         }
         soundFx.playClick();
-        set({ screen: 'HANGAR', activeTab });
+        set({
+          screen: 'HANGAR',
+          activeTab,
+          ...(activeTab !== 'library' ? { libraryWideView: false } : {}),
+        });
+      },
+
+      setLibraryWideView: (libraryWideView) => {
+        set({ libraryWideView });
       },
 
       setShopSubTab: (shopSubTab) => {
@@ -2316,7 +2330,12 @@ export const useGameStore = create<GameStoreState>()(
       openWarPointShop: () => {
         if (isBattleActive(get())) return;
         soundFx.playClick();
-        set({ screen: 'HANGAR', activeTab: 'shop', shopSubTab: 'warpoints' });
+        set({
+          screen: 'HANGAR',
+          activeTab: 'shop',
+          shopSubTab: 'warpoints',
+          libraryWideView: false,
+        });
       },
 
       startCampaign: (pilotName, starterClassId) => {

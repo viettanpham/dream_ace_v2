@@ -358,6 +358,13 @@ describe('CHAR-2 — Library sidebar & Pilot desktop screen', () => {
     });
     await flushAsync();
 
+    const alvissCard = container!.querySelector<HTMLButtonElement>(
+      '[data-testid="library-pilot-card-alviss"]',
+    )!;
+    await act(async () => {
+      alvissCard.click();
+    });
+
     const bars = container!.querySelectorAll('[data-testid^="persona-stat-value-"]');
     expect(bars.length).toBe(6);
 

@@ -540,6 +540,33 @@ export function imageUrl(
   return joinReleaseUrl(baseUrl, chosenPath);
 }
 
+export type NormalizedPilotGender = 'female' | 'other';
+
+export function normalizePilotGender(
+  gender: string | null | undefined,
+): NormalizedPilotGender {
+  const clean = (gender ?? '').trim().toLowerCase();
+  if (clean === 'female' || clean === 'nữ' || clean === 'nu' || clean === 'f') {
+    return 'female';
+  }
+  return 'other';
+}
+
+export function sortPilotsFemaleFirst(
+  pilots: readonly PilotLibraryEntry[],
+): PilotLibraryEntry[] {
+  const female: PilotLibraryEntry[] = [];
+  const other: PilotLibraryEntry[] = [];
+  for (const pilot of pilots) {
+    if (normalizePilotGender(pilot.profile.gender) === 'female') {
+      female.push(pilot);
+    } else {
+      other.push(pilot);
+    }
+  }
+  return [...female, ...other];
+}
+
 export function readPilotLibrarySnapshot(): PilotLibrarySnapshot | null {
   try {
     if (typeof localStorage === 'undefined') return null;

@@ -22,6 +22,8 @@ import { attachPerfDocumentListeners } from './utils/perfPrefs';
 function AppShell() {
   const { t } = useI18n();
   const screen = useGameStore((s) => s.screen);
+  const activeTab = useGameStore((s) => s.activeTab);
+  const libraryWideView = useGameStore((s) => s.libraryWideView);
   const adminPanelOpen = useGameStore((s) => s.adminPanelOpen);
   const tacticsModalOpen = useGameStore((s) => s.tacticsModalOpen);
   const toggleAdminPanel = useGameStore((s) => s.toggleAdminPanel);
@@ -91,6 +93,9 @@ function AppShell() {
     );
   }
 
+  const hideTopHud =
+    libraryWideView && screen === 'HANGAR' && activeTab === 'library';
+
   return (
     <div
       className={
@@ -99,7 +104,7 @@ function AppShell() {
           : 'h-[100dvh] w-full overflow-hidden flex flex-col bg-[#080C12] text-slate-100'
       }
     >
-      <TopHud />
+      {!hideTopHud && <TopHud />}
       {(screen === 'HANGAR' || screen === 'SHOP') && <HangarScreen />}
       {screen === 'BATTLE' && (
         <ErrorBoundary
