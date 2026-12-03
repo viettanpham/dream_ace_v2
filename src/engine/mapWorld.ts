@@ -24,6 +24,9 @@ import {
   medalCountsToPilotMap,
   type MonthlyMedalCounts,
 } from './monthlyEconomy';
+import { applyMonthlyBaseEconomy } from './baseEconomy';
+import { initBaseLife } from './baseLife';
+import { sanitizeBaseLifeConfig } from './baseLifeConfig';
 import type {
   BaseLifeConfig,
   BaseRuntimeState,
@@ -179,6 +182,12 @@ export interface MonthAdvanceSummary {
   flippedSectorIds: string[];
   lostSectorIds: string[];
   raidResults: RaidStrikeResult[];
+  baseFundEarned?: number;
+  nationFundEarned?: number;
+  commanderCreditsEarned?: number;
+  upkeepPaid?: number;
+  subsidyPaid?: number;
+  desertedSectorIds?: string[];
 }
 
 /**
@@ -201,8 +210,17 @@ export function advanceCampaignMonth(
   const siegeCfg = sanitizeBaseSiegeConfig(baseSiegeCfg);
   const raidEnabled = siegeCfg.raid.enabled !== false;
   const clashesManagedByLife = Boolean(baseLifeCfg?.switches?.clashes);
-  const income = getTotalMonthlyIncome(pilot);
-  const nextMonth = (pilot.campaignMonth || 1) + 1;
+  const economyEnabled = Boolean(baseLifeCfg?.switches?.economy);
+  const resolvedLifeCfg = economyEnabled
+    ? sanitizeBaseLifeConfig(baseLifeCfg)
+    : null;
+  const workingPilot =
+    economyEnabled && resolvedLifeCfg?.switches.life
+      ? initBaseLife(pilot, resolvedLifeCfg)
+      : pilot;
+  const income = getTotalMonthlyIncome(workingPilot);
+  const nextMonth = (workingPilot.campaignMonth || 1) + 1;
+  const preTickBaseStates: Record<string, BaseRuntimeState> = {};
   const nextBaseStates: Record<string, BaseRuntimeState> = {};
   const repairedSectorIds: string[] = [];
   const raidedSectorIds: string[] = [];
@@ -210,7 +228,9 @@ export function advanceCampaignMonth(
   const raidResults: RaidStrikeResult[] = [];
 
   for (const sector of getMapNodes()) {
-    const cur = { ...getBaseState(pilot, sector.id) };
+    const prevBase = getBaseState(workingPilot, sector.id);
+    preTickBaseStates[sector.id] = prevBase;
+    const cur = { ...prevBase };
 
     if (cur.status === 'repairing') {
       const rem = Math.max(0, cur.repairMonthsRemaining - 1);
@@ -376,12 +396,12 @@ export function advanceCampaignMonth(
     }
     nextSectorSupply = sanitizeSectorSupply(bumped);
   }
-  const { sectorSupply: _droppedSupply, ...pilotBase } = pilot;
+  const { sectorSupply: _droppedSupply, ...pilotBase } = workingPilot;
   const flippedSet = new Set(flippedSectorIds);
   const nextCapturedSectorIds =
     flippedSet.size > 0
-      ? pilot.capturedSectorIds.filter((id) => !flippedSet.has(id))
-      : pilot.capturedSectorIds;
+      ? workingPilot.capturedSectorIds.filter((id) => !flippedSet.has(id))
+      : workingPilot.capturedSectorIds;
 
   // Post-raid/flip monthly salary + medals using bases player holds at this point.
   const allNodes = getMapNodes();
@@ -404,9 +424,68 @@ export function advanceCampaignMonth(
     rng,
   });
   const nextMedals = grantMedalsToMap(
-    pilot.medals,
+    workingPilot.medals,
     medalCountsToPilotMap(monthlyRoll.medals)
   );
+
+  if (economyEnabled && resolvedLifeCfg) {
+    const econRes = applyMonthlyBaseEconomy(
+      preTickBaseStates,
+      nextBaseStates,
+      workingPilot.nationFund ?? 0,
+      workingPilot.worldClock?.worldDay ?? 0,
+      resolvedLifeCfg,
+      allNodes
+    );
+    const newsCap = Math.max(0, Math.floor(resolvedLifeCfg.newsSize));
+    let nextWorldNews = workingPilot.worldNews;
+    if (econRes.news.length > 0) {
+      const merged = [...(workingPilot.worldNews ?? []), ...econRes.news];
+      nextWorldNews =
+        newsCap === 0
+          ? []
+          : merged.length > newsCap
+            ? merged.slice(merged.length - newsCap)
+            : merged;
+    }
+
+    return {
+      pilot: {
+        ...pilotBase,
+        campaignMonth: nextMonth,
+        credits: workingPilot.credits + econRes.creditsEarned,
+        warPoints:
+          workingPilot.warPoints +
+          econRes.warPointsEarned +
+          monthlyRoll.salaryWp,
+        nationFund: econRes.nationFund,
+        capturedSectorIds: nextCapturedSectorIds,
+        baseStates: econRes.baseStates,
+        ...(Object.keys(nextMedals).length > 0 ? { medals: nextMedals } : {}),
+        ...(nextSectorSupply ? { sectorSupply: nextSectorSupply } : {}),
+        ...(nextWorldNews !== undefined ? { worldNews: nextWorldNews } : {}),
+      },
+      newMonth: nextMonth,
+      creditsEarned: econRes.creditsEarned,
+      warPointsEarned: econRes.warPointsEarned,
+      salaryWp: monthlyRoll.salaryWp,
+      salaryCoef: monthlyRoll.salaryCoef,
+      capturedSubBases: monthlyRoll.capturedSubBases,
+      totalSubBases: monthlyRoll.totalSubBases,
+      medals: monthlyRoll.medals,
+      repairedSectorIds,
+      raidedSectorIds,
+      flippedSectorIds,
+      lostSectorIds: [...flippedSectorIds],
+      raidResults,
+      baseFundEarned: econRes.baseFundEarned,
+      nationFundEarned: econRes.nationFundEarned,
+      commanderCreditsEarned: econRes.commanderCreditsEarned,
+      upkeepPaid: econRes.upkeepPaid,
+      subsidyPaid: econRes.subsidyPaid,
+      desertedSectorIds: econRes.desertedSectorIds,
+    };
+  }
 
   return {
     pilot: {

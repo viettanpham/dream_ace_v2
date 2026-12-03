@@ -18,6 +18,7 @@ import type {
 } from '../types/game';
 import { DEFAULT_BASE_LIFE_CONFIG } from './baseLifeConfig';
 import { resolveClashesForDay } from './baseClashes';
+import { tryAutoRefillBaseGarrison } from './baseEconomy';
 import { getBaseModifiers } from './baseModifiers';
 import { getSectorFaction, neighbours } from './frontline';
 import type { RaidStrikeResult } from './mapWorld';
@@ -569,18 +570,25 @@ export function runLifeUpdate(
     );
     const nextSupply = round2(clamp(prevLife.supply - supplyDecay, 0, 100));
 
-    // 3. Garrison & support repairs
+    // 3. Garrison & support repairs + daily auto-refill
     const nextGarrison = repairPool(prevLife.garrison, safeDay);
     const nextSupport = repairPool(prevLife.support, safeDay);
+    const faction = getSectorFaction(initialized, node.id);
 
-    const interimLife: BaseLifeState = {
-      ...prevLife,
-      pop: nextPop,
-      supply: nextSupply,
-      garrison: nextGarrison,
-      support: nextSupport,
-      lastUpdateDay: safeDay,
-    };
+    const interimLife = tryAutoRefillBaseGarrison(
+      {
+        ...prevLife,
+        pop: nextPop,
+        supply: nextSupply,
+        garrison: nextGarrison,
+        support: nextSupport,
+        lastUpdateDay: safeDay,
+      },
+      node.baseType,
+      faction === 'allied',
+      safeDay,
+      cfg
+    );
 
     // 4. Security score (only when switches.security is ON)
     const oldBand = getSecurityBand(prevLife.score, cfg);
@@ -598,7 +606,6 @@ export function runLifeUpdate(
     const newBand = getSecurityBand(nextScore, cfg);
 
     // 5. News for allied bases
-    const faction = getSectorFaction(initialized, node.id);
     const prevPopBucket =
       prevLife.lastPopMilestonePct ??
       computePopMilestoneBucket(prevLife.pop, maxPop);

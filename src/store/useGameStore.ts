@@ -119,6 +119,14 @@ import {
   sanitizeFluxAutoConfig,
 } from '../engine/fluxAuto';
 import { advanceBaseLifeToDay } from '../engine/baseLife';
+import {
+  buyBaseSupply as applyBuyBaseSupply,
+  hireBaseSupport,
+  recruitBaseGarrison,
+  transferCommanderCreditsToNation,
+  type BaseEconomyActionResult,
+  type BaseEconomyPayer,
+} from '../engine/baseEconomy';
 import { sanitizeBaseLifeConfig } from '../engine/baseLifeConfig';
 import { applyPostBattleGarrisonConsequences } from '../engine/chiVien';
 import { buildEnrageActivationLogs } from '../engine/enrage';
@@ -658,6 +666,22 @@ interface GameStoreState {
   hireWingmanAtBase: (sectorId: string, classId?: MechClassId) => BaseActionResult;
   acceptMissionAtBase: (sectorId: string) => BaseActionResult;
   useEngineerAtBase: (sectorId: string) => BaseActionResult;
+  recruitGarrison: (
+    sectorId: string,
+    payer: BaseEconomyPayer
+  ) => Omit<BaseEconomyActionResult, 'pilot'>;
+  hireSupport: (
+    sectorId: string,
+    payer: BaseEconomyPayer
+  ) => Omit<BaseEconomyActionResult, 'pilot'>;
+  buyBaseSupply: (
+    sectorId: string,
+    payer: BaseEconomyPayer,
+    amount10s: number
+  ) => Omit<BaseEconomyActionResult, 'pilot'>;
+  transferCommanderToNation: (
+    amount: number
+  ) => Omit<BaseEconomyActionResult, 'pilot'>;
 
   // 3-Row Squad Formation actions
   moveSquadUnitRow: (
@@ -3184,6 +3208,70 @@ export const useGameStore = create<GameStoreState>()(
           set({ pilot: res.pilot, hasSaveData: true });
         }
         return res;
+      },
+
+      recruitGarrison: (sectorId, payer) => {
+        const state = get();
+        const res = recruitBaseGarrison(
+          state.pilot,
+          sectorId,
+          payer,
+          state.adminConfig.baseLife
+        );
+        if (res.ok && res.pilot) {
+          soundFx.playConfirm();
+          set({ pilot: res.pilot, hasSaveData: true });
+          return { ok: true, cost: res.cost };
+        }
+        return { ok: false, reason: res.reason };
+      },
+
+      hireSupport: (sectorId, payer) => {
+        const state = get();
+        const res = hireBaseSupport(
+          state.pilot,
+          sectorId,
+          payer,
+          state.adminConfig.baseLife
+        );
+        if (res.ok && res.pilot) {
+          soundFx.playConfirm();
+          set({ pilot: res.pilot, hasSaveData: true });
+          return { ok: true, cost: res.cost };
+        }
+        return { ok: false, reason: res.reason };
+      },
+
+      buyBaseSupply: (sectorId, payer, amount10s) => {
+        const state = get();
+        const res = applyBuyBaseSupply(
+          state.pilot,
+          sectorId,
+          payer,
+          amount10s,
+          state.adminConfig.baseLife
+        );
+        if (res.ok && res.pilot) {
+          soundFx.playConfirm();
+          set({ pilot: res.pilot, hasSaveData: true });
+          return { ok: true, cost: res.cost };
+        }
+        return { ok: false, reason: res.reason };
+      },
+
+      transferCommanderToNation: (amount) => {
+        const state = get();
+        const res = transferCommanderCreditsToNation(
+          state.pilot,
+          amount,
+          state.adminConfig.baseLife
+        );
+        if (res.ok && res.pilot) {
+          soundFx.playConfirm();
+          set({ pilot: res.pilot, hasSaveData: true });
+          return { ok: true, cost: res.cost };
+        }
+        return { ok: false, reason: res.reason };
       },
 
       repairBaseHp: (sectorId) => {

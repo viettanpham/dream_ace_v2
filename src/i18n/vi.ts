@@ -3944,6 +3944,8 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
     'Giao tranh nhỏ giữa {sector} và {other}: phe ta thua (−{shieldLost} khiên).',
   'worldNews.garrison_battle':
     'Đồn trú tại {sector}: hỏng {damaged}, tổn thất {lost} GEAR.',
+  'worldNews.garrison_desertion':
+    'Thiếu tiền nuôi quân ở {sector}: 1 GEAR rời đi.',
   'prestage.lifeStatus': 'Tình hình: {band} ({score}/100)',
   'prestage.lifeGarrison': 'Đồn trú {n} GEAR',
   'prestage.lifeChiVien': 'Chi viện: {list}',

@@ -3942,6 +3942,8 @@ export const EN_TRANSLATIONS = {
     'Skirmish between {sector} and {other}: allied defeat (−{shieldLost} shield).',
   'worldNews.garrison_battle':
     'Garrison at {sector}: {damaged} damaged, {lost} GEAR lost.',
+  'worldNews.garrison_desertion':
+    'Insufficient upkeep funds at {sector}: 1 GEAR deserted.',
   'prestage.lifeStatus': 'Status: {band} ({score}/100)',
   'prestage.lifeGarrison': 'Garrison {n} GEAR',
   'prestage.lifeChiVien': 'Reinforcements: {list}',
