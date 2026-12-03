@@ -178,7 +178,7 @@ export function getChiVienCandidates(
       viaRelay: info.viaRelay,
       send,
       chancePct,
-      tier: senderLife.tier,
+      tier: mods.effectiveTier,
     });
   }
 

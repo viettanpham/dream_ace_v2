@@ -17,6 +17,7 @@ import type {
   WorldNewsKind,
 } from '../types/game';
 import { DEFAULT_BASE_LIFE_CONFIG } from './baseLifeConfig';
+import { completeFinishedBuildingsForLife } from './baseBuildingsEngine';
 import { resolveClashesForDay } from './baseClashes';
 import { tryAutoRefillBaseGarrison } from './baseEconomy';
 import { getBaseModifiers } from './baseModifiers';
@@ -101,11 +102,21 @@ function sanitizeBuildingStates(raw: unknown): BaseLifeBuildingState[] {
       typeof b.doneDay === 'number' && Number.isFinite(b.doneDay) && b.doneDay >= 0
         ? Math.floor(b.doneDay)
         : null;
+    const buildPayer =
+      b.buildPayer === 'base' || b.buildPayer === 'commander'
+        ? b.buildPayer
+        : undefined;
+    const buildCost =
+      typeof b.buildCost === 'number' && Number.isFinite(b.buildCost) && b.buildCost >= 0
+        ? Math.round(b.buildCost)
+        : undefined;
     out.push({
       id,
       level,
       doneDay,
       ...(typeof b.prebuilt === 'boolean' ? { prebuilt: b.prebuilt } : {}),
+      ...(buildPayer !== undefined ? { buildPayer } : {}),
+      ...(buildCost !== undefined ? { buildCost } : {}),
     });
   }
   return out;
@@ -160,6 +171,12 @@ export function sanitizeBaseLifeState(
     Number.isFinite(src.lastPopMilestonePct)
       ? clamp(Math.floor(src.lastPopMilestonePct / 10) * 10, 0, 100)
       : undefined;
+  const buildsStarted =
+    typeof src.buildsStarted === 'number' &&
+    Number.isFinite(src.buildsStarted) &&
+    src.buildsStarted >= 0
+      ? Math.floor(src.buildsStarted)
+      : undefined;
 
   return {
     tier,
@@ -173,6 +190,7 @@ export function sanitizeBaseLifeState(
     buildings: sanitizeBuildingStates(src.buildings),
     lastUpdateDay,
     ...(lastPopMilestonePct !== undefined ? { lastPopMilestonePct } : {}),
+    ...(buildsStarted !== undefined ? { buildsStarted } : {}),
   };
 }
 
@@ -516,13 +534,28 @@ export function runLifeUpdate(
     const days = Math.max(0, safeDay - Math.floor(prevLife.lastUpdateDay));
     if (days <= 0) continue;
 
+    const faction = getSectorFaction(initialized, node.id);
+    const completion = completeFinishedBuildingsForLife(
+      prevLife,
+      node.id,
+      faction === 'allied',
+      safeDay,
+      cfg
+    );
+    const lifeWithDoneBuilds = completion.life;
+    if (completion.news.length > 0) {
+      emittedNews.push(...completion.news);
+    }
+
     const mods = getBaseModifiers(
       {
         baseType: node.baseType,
-        tier: prevLife.tier,
-        traits: prevLife.traits,
-        buildings: toCompletedBuildingInputs(prevLife.buildings),
-        pop: prevLife.pop,
+        tier: lifeWithDoneBuilds.tier,
+        traits: lifeWithDoneBuilds.traits,
+        buildings: toCompletedBuildingInputs(lifeWithDoneBuilds.buildings),
+        pop: lifeWithDoneBuilds.pop,
+        garrison: lifeWithDoneBuilds.garrison,
+        support: lifeWithDoneBuilds.support,
       },
       cfg
     );
@@ -537,17 +570,19 @@ export function runLifeUpdate(
     );
 
     // 1. Population
-    const scoreTerm = clamp(1 - prevLife.score / 50, -1, 1);
-    const supplyTerm = (prevLife.supply - 50) / 50;
+    const scoreTerm = clamp(1 - lifeWithDoneBuilds.score / 50, -1, 1);
+    const supplyTerm = (lifeWithDoneBuilds.supply - 50) / 50;
     const freeJobsShare =
-      maxPop > 0 ? clamp((maxPop - prevLife.pop) / maxPop, 0, 1) : 0;
+      maxPop > 0
+        ? clamp((maxPop - lifeWithDoneBuilds.pop) / maxPop, 0, 1)
+        : 0;
     const rawAttraction =
       (0.5 * scoreTerm + 0.3 * supplyTerm + 0.2 * freeJobsShare) *
       (1 + mods.attractionPct / 100);
     const attraction = clamp(rawAttraction, -1, 1);
 
     const naturalDelta =
-      prevLife.pop *
+      lifeWithDoneBuilds.pop *
       (cfg.population.birthPctPerDay - cfg.population.deathPctPerDay) *
       (1 + mods.popGrowthPct / 100) *
       (days / 100);
@@ -557,7 +592,7 @@ export function runLifeUpdate(
       attraction *
       (days / 100);
     const nextPop = Math.round(
-      clamp(prevLife.pop + naturalDelta + migrationDelta, 0, maxPop)
+      clamp(lifeWithDoneBuilds.pop + naturalDelta + migrationDelta, 0, maxPop)
     );
 
     // 2. Supply
@@ -568,16 +603,17 @@ export function runLifeUpdate(
       0,
       decayRate * days * (1 + mods.supplyDecayPct / 100)
     );
-    const nextSupply = round2(clamp(prevLife.supply - supplyDecay, 0, 100));
+    const nextSupply = round2(
+      clamp(lifeWithDoneBuilds.supply - supplyDecay, 0, 100)
+    );
 
     // 3. Garrison & support repairs + daily auto-refill
-    const nextGarrison = repairPool(prevLife.garrison, safeDay);
-    const nextSupport = repairPool(prevLife.support, safeDay);
-    const faction = getSectorFaction(initialized, node.id);
+    const nextGarrison = repairPool(lifeWithDoneBuilds.garrison, safeDay);
+    const nextSupport = repairPool(lifeWithDoneBuilds.support, safeDay);
 
     const interimLife = tryAutoRefillBaseGarrison(
       {
-        ...prevLife,
+        ...lifeWithDoneBuilds,
         pop: nextPop,
         supply: nextSupply,
         garrison: nextGarrison,
@@ -591,7 +627,7 @@ export function runLifeUpdate(
     );
 
     // 4. Security score (only when switches.security is ON)
-    const oldBand = getSecurityBand(prevLife.score, cfg);
+    const oldBand = getSecurityBand(lifeWithDoneBuilds.score, cfg);
     const nextScore = cfg.switches.security
       ? resolveVssSecurityScore(
           initialized,
@@ -602,7 +638,7 @@ export function runLifeUpdate(
           cfg,
           false
         )
-      : prevLife.score;
+      : lifeWithDoneBuilds.score;
     const newBand = getSecurityBand(nextScore, cfg);
 
     // 5. News for allied bases

@@ -1379,9 +1379,26 @@ export function createInitialBattleState(
       );
       garrisonJoined = Math.min(readyTotal, joinCap, remainingAllySlots);
       remainingAllySlots -= garrisonJoined;
+      const defendMods = getBaseModifiers(
+        {
+          baseType: sector.baseType,
+          tier: sectorLifeForBattle.tier,
+          traits: sectorLifeForBattle.traits,
+          buildings: sectorLifeForBattle.buildings
+            .filter(
+              (b) =>
+                (b.doneDay === null || b.doneDay === undefined) && b.level > 0
+            )
+            .map((b) => ({ id: b.id, level: b.level, prebuilt: b.prebuilt })),
+          pop: sectorLifeForBattle.pop,
+          garrison: sectorLifeForBattle.garrison,
+          support: sectorLifeForBattle.support,
+        },
+        baseLifeCfg
+      );
       const garrisonLv = Math.max(
         1,
-        activeGear.level - 2 + sectorLifeForBattle.tier
+        activeGear.level - 2 + defendMods.effectiveTier
       );
       for (let g = 0; g < garrisonJoined; g++) {
         extraSpawnSpecs.push({

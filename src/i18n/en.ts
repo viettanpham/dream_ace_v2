@@ -3944,6 +3944,8 @@ export const EN_TRANSLATIONS = {
     'Garrison at {sector}: {damaged} damaged, {lost} GEAR lost.',
   'worldNews.garrison_desertion':
     'Insufficient upkeep funds at {sector}: 1 GEAR deserted.',
+  'worldNews.building_done':
+    'Completed {building} level {level} at {sector}.',
   'prestage.lifeStatus': 'Status: {band} ({score}/100)',
   'prestage.lifeGarrison': 'Garrison {n} GEAR',
   'prestage.lifeChiVien': 'Reinforcements: {list}',

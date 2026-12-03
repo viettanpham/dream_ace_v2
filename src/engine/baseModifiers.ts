@@ -6,6 +6,7 @@ import { DEFAULT_BASE_TRAITS } from '../data/baseTraits';
 import type {
   BaseLifeBuildingDef,
   BaseLifeConfig,
+  BaseLifeGarrisonState,
   BaseType,
 } from '../types/game';
 
@@ -22,6 +23,8 @@ export interface BaseLifeModifierInput {
   buildings?: readonly BaseLifeBuildingInstanceInput[];
   pop?: number;
   staffAvailable?: number;
+  garrison?: BaseLifeGarrisonState;
+  support?: BaseLifeGarrisonState;
 }
 
 export interface BaseModifiers {
@@ -124,13 +127,22 @@ export function getBaseModifiers(
   for (const item of activeBuildings) {
     totalStaffNeeded += item.neededStaff;
   }
+  const rawPop = Number.isFinite(safeLife.pop) ? (safeLife.pop as number) : 0;
+  const crewUnits =
+    (safeLife.garrison
+      ? Math.max(0, safeLife.garrison.ready) +
+        safeLife.garrison.damagedUntil.length
+      : 0) +
+    (safeLife.support
+      ? Math.max(0, safeLife.support.ready) +
+        safeLife.support.damagedUntil.length
+      : 0);
+  const gearCrew = crewUnits * Math.max(0, cfg.population?.crewPerGear ?? 0);
   const staffAvailable = Math.max(
     0,
     Number.isFinite(safeLife.staffAvailable)
       ? (safeLife.staffAvailable as number)
-      : Number.isFinite(safeLife.pop)
-        ? (safeLife.pop as number)
-        : 0
+      : rawPop - gearCrew
   );
   const globalShare =
     totalStaffNeeded > 0 ? Math.min(1, staffAvailable / totalStaffNeeded) : 1;

@@ -127,6 +127,11 @@ import {
   type BaseEconomyActionResult,
   type BaseEconomyPayer,
 } from '../engine/baseEconomy';
+import {
+  cancelBaseBuild,
+  startBaseBuild,
+  type BaseBuildActionResult,
+} from '../engine/baseBuildingsEngine';
 import { sanitizeBaseLifeConfig } from '../engine/baseLifeConfig';
 import { applyPostBattleGarrisonConsequences } from '../engine/chiVien';
 import { buildEnrageActivationLogs } from '../engine/enrage';
@@ -682,6 +687,15 @@ interface GameStoreState {
   transferCommanderToNation: (
     amount: number
   ) => Omit<BaseEconomyActionResult, 'pilot'>;
+  startBuild: (
+    sectorId: string,
+    buildingId: string,
+    payer?: BaseEconomyPayer
+  ) => Omit<BaseBuildActionResult, 'pilot'>;
+  cancelBuild: (
+    sectorId: string,
+    buildingId?: string
+  ) => Omit<BaseBuildActionResult, 'pilot'>;
 
   // 3-Row Squad Formation actions
   moveSquadUnitRow: (
@@ -3270,6 +3284,53 @@ export const useGameStore = create<GameStoreState>()(
           soundFx.playConfirm();
           set({ pilot: res.pilot, hasSaveData: true });
           return { ok: true, cost: res.cost };
+        }
+        return { ok: false, reason: res.reason };
+      },
+
+      startBuild: (sectorId, buildingId, payer = 'base') => {
+        const state = get();
+        const res = startBaseBuild(
+          state.pilot,
+          sectorId,
+          buildingId,
+          payer,
+          state.adminConfig.baseLife
+        );
+        if (res.ok && res.pilot) {
+          soundFx.playConfirm();
+          set({ pilot: res.pilot, hasSaveData: true });
+          return {
+            ok: true,
+            cost: res.cost,
+            days: res.days,
+            payer: res.payer,
+          };
+        }
+        return {
+          ok: false,
+          reason: res.reason,
+          ...(res.cost !== undefined ? { cost: res.cost } : {}),
+          ...(res.days !== undefined ? { days: res.days } : {}),
+        };
+      },
+
+      cancelBuild: (sectorId, buildingId) => {
+        const state = get();
+        const res = cancelBaseBuild(
+          state.pilot,
+          sectorId,
+          buildingId,
+          state.adminConfig.baseLife
+        );
+        if (res.ok && res.pilot) {
+          soundFx.playConfirm();
+          set({ pilot: res.pilot, hasSaveData: true });
+          return {
+            ok: true,
+            refund: res.refund,
+            payer: res.payer,
+          };
         }
         return { ok: false, reason: res.reason };
       },

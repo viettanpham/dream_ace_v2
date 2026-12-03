@@ -431,6 +431,8 @@ export interface BaseLifeBuildingState {
   level: number;
   doneDay: number | null;
   prebuilt?: boolean;
+  buildPayer?: 'base' | 'commander';
+  buildCost?: number;
 }
 
 export interface BaseLifeState {
@@ -445,6 +447,7 @@ export interface BaseLifeState {
   buildings: BaseLifeBuildingState[];
   lastUpdateDay: number;
   lastPopMilestonePct?: number;
+  buildsStarted?: number;
 }
 
 export type WorldNewsKind =

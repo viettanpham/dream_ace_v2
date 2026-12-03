@@ -343,3 +343,10 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/store/useGameStore.ts — LIFE-5 added `recruitGarrison()`, `hireSupport()`, `buyBaseSupply()` (named to avoid colliding with existing Supply Shop `buySupply`), and `transferCommanderToNation()` actions
 - src/i18n/vi.ts + src/i18n/en.ts — LIFE-5 added `worldNews.garrison_desertion`
 - src/engine/__tests__/life5.test.ts — LIFE-5 5 tests (economy off identical, 70/25/5 split + pop scaling, upkeep/subsidy/desertion + news, auto-refill interval/cap/fund/crew, manual commander recruit/support/supply/transfer)
+- src/engine/baseBuildingsEngine.ts — LIFE-6 buildings engine (`canBuild()`, `startBaseBuild()`, `cancelBaseBuild()` 50% refund to original payer, `completeFinishedBuildingsForLife()`, `getEffectiveBaseTier()`, `getStaffUsage()`)
+- src/types/game.ts — LIFE-6 added optional `BaseLifeBuildingState.buildPayer`/`buildCost` and `BaseLifeState.buildsStarted`
+- src/engine/baseModifiers.ts — LIFE-6 `BaseLifeModifierInput` accepts optional `garrison`/`support` to subtract gear crew from `pop` when `staffAvailable` is omitted
+- src/engine/baseLife.ts — LIFE-6 preserved `buildsStarted`/`buildPayer`/`buildCost` in `sanitizeBaseLifeState()`/`sanitizeBuildingStates()` and called `completeFinishedBuildingsForLife()` in `runLifeUpdate()` (`'building'` news)
+- src/engine/chiVien.ts + src/engine/combat.ts — LIFE-6 updated `getChiVienCandidates()` and defend garrison level in `createInitialBattleState()` to use `effectiveTier`
+- src/store/useGameStore.ts + src/i18n/{vi,en}.ts — LIFE-6 added `startBuild()`, `cancelBuild()` store actions and `worldNews.building_done`
+- src/engine/__tests__/life6.test.ts — LIFE-6 4 tests (slot/tier/one-at-a-time/payer/cancel refund, first-2 build discount 15d vs 3rd 30d, completion + Mở rộng căn cứ effectiveTier, half staff = half effect)
