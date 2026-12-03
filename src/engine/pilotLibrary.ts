@@ -77,11 +77,15 @@ export interface PilotGalleryImage {
   };
 }
 
+export const STORY_PROGRESS_STORAGE_KEY = 'dreamAce.storyProgress.v1';
+
 export interface PilotStoryChapterRef {
   chapterNumber: number;
   title: string;
   editorialStatus: string;
   path: string;
+  wordCount?: number;
+  readingTimeMinutes?: number;
 }
 
 export interface PilotStoryManifest {
@@ -95,6 +99,8 @@ export interface PilotStoryBlock {
   type: StoryBlockType;
   text: string;
   level?: number;
+  sceneTitle?: string;
+  caption?: string;
 }
 
 export interface PilotStoryChapter {
@@ -102,6 +108,22 @@ export interface PilotStoryChapter {
   wordCount: number;
   readingTimeMinutes: number;
   blocks: PilotStoryBlock[];
+}
+
+export type StoryEditorialBadgeTone = 'amber' | 'green' | 'blue';
+
+export interface StoryEditorialBadgeInfo {
+  tone: StoryEditorialBadgeTone;
+  labelKey:
+    | 'library.story.statusProvisional'
+    | 'library.story.statusApproved'
+    | 'library.story.statusInProgress';
+}
+
+export interface PilotStoryProgress {
+  chapterNumber: number;
+  scrollPct: number;
+  updatedAt?: number;
 }
 
 export interface PilotProfileData {
@@ -143,6 +165,7 @@ export interface PilotLibraryCounts {
 export interface PilotLibraryData {
   pilots: PilotLibraryEntry[];
   counts: PilotLibraryCounts;
+  storyEmptyState?: string;
   stale?: boolean;
   error?: string;
 }
@@ -451,11 +474,21 @@ function sanitizeStoryManifest(raw: unknown, pilotId: string): PilotStoryManifes
     if (!isRecord(ch)) continue;
     const path = asString(ch.path);
     if (!path) continue;
+    const wordCount =
+      typeof ch.wordCount === 'number' && Number.isFinite(ch.wordCount)
+        ? ch.wordCount
+        : undefined;
+    const readingTimeMinutes =
+      typeof ch.readingTimeMinutes === 'number' && Number.isFinite(ch.readingTimeMinutes)
+        ? ch.readingTimeMinutes
+        : undefined;
     chapters.push({
       chapterNumber: asNumber(ch.chapterNumber),
       title: asString(ch.title),
       editorialStatus: asString(ch.editorialStatus),
       path,
+      ...(wordCount !== undefined ? { wordCount } : {}),
+      ...(readingTimeMinutes !== undefined ? { readingTimeMinutes } : {}),
     });
   }
   chapters.sort((a, b) => a.chapterNumber - b.chapterNumber);
@@ -476,12 +509,22 @@ function sanitizeStoryChapter(raw: unknown): PilotStoryChapter {
     const rawType = asString(b.type);
     const type: StoryBlockType =
       rawType === 'heading' || rawType === 'scene' ? rawType : 'paragraph';
+    const sceneTitle = asString(b.sceneTitle).trim() || undefined;
+    const caption = asString(b.caption).trim() || undefined;
     const text =
-      asString(b.text) || asString(b.content) || asString(b.heading) || '';
-    const block: PilotStoryBlock = { type, text };
-    if (typeof b.level === 'number' && Number.isFinite(b.level)) {
-      block.level = b.level;
-    }
+      asString(b.text) ||
+      asString(b.content) ||
+      asString(b.heading) ||
+      sceneTitle ||
+      caption ||
+      '';
+    const block: PilotStoryBlock = {
+      type,
+      text,
+      ...(typeof b.level === 'number' && Number.isFinite(b.level) ? { level: b.level } : {}),
+      ...(sceneTitle ? { sceneTitle } : {}),
+      ...(caption ? { caption } : {}),
+    };
     blocks.push(block);
   }
   return {
@@ -502,7 +545,9 @@ function extractIndexPathByPilot(
     ? indexPayload.entries
     : Array.isArray(indexPayload.pilots)
       ? indexPayload.pilots
-      : [];
+      : Array.isArray(indexPayload.items)
+        ? indexPayload.items
+        : [];
   for (const entry of entries) {
     if (!isRecord(entry)) continue;
     const pilotId = asString(entry.pilotId);
@@ -516,6 +561,74 @@ function extractIndexPathByPilot(
     }
   }
   return map;
+}
+
+export function getStoryEditorialBadge(
+  editorialStatus: string | null | undefined,
+): StoryEditorialBadgeInfo {
+  const normalized = (editorialStatus ?? '').trim().toUpperCase();
+  if (normalized === 'PROVISIONAL') {
+    return { tone: 'amber', labelKey: 'library.story.statusProvisional' };
+  }
+  if (normalized === 'APPROVED') {
+    return { tone: 'green', labelKey: 'library.story.statusApproved' };
+  }
+  return { tone: 'blue', labelKey: 'library.story.statusInProgress' };
+}
+
+function readAllStoryProgress(): Record<string, PilotStoryProgress> {
+  try {
+    if (typeof localStorage === 'undefined') return {};
+    const raw = localStorage.getItem(STORY_PROGRESS_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as unknown;
+    if (!isRecord(parsed)) return {};
+    const out: Record<string, PilotStoryProgress> = {};
+    for (const [pilotId, entry] of Object.entries(parsed)) {
+      if (!isRecord(entry)) continue;
+      const chapterNumber = asNumber(entry.chapterNumber);
+      const scrollPct = asNumber(entry.scrollPct);
+      if (chapterNumber > 0) {
+        out[pilotId] = {
+          chapterNumber,
+          scrollPct: Math.max(0, Math.min(100, scrollPct)),
+          ...(typeof entry.updatedAt === 'number' ? { updatedAt: entry.updatedAt } : {}),
+        };
+      }
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+export function getPilotStoryProgress(pilotId: string): PilotStoryProgress | null {
+  if (!pilotId) return null;
+  const all = readAllStoryProgress();
+  return all[pilotId] ?? null;
+}
+
+export function savePilotStoryProgress(
+  pilotId: string,
+  chapterNumber: number,
+  scrollPct: number,
+): void {
+  if (!pilotId || !Number.isFinite(chapterNumber) || chapterNumber <= 0) return;
+  try {
+    if (typeof localStorage === 'undefined') return;
+    const all = readAllStoryProgress();
+    const clampedPct = Number.isFinite(scrollPct)
+      ? Math.max(0, Math.min(100, Math.round(scrollPct)))
+      : 0;
+    all[pilotId] = {
+      chapterNumber,
+      scrollPct: clampedPct,
+      updatedAt: Date.now(),
+    };
+    localStorage.setItem(STORY_PROGRESS_STORAGE_KEY, JSON.stringify(all));
+  } catch {
+    // ignore storage quota / restricted storage errors
+  }
 }
 
 export function imageUrl(
@@ -762,7 +875,14 @@ export async function loadLibrary(
       stories: totalStories,
     };
 
-    const result: PilotLibraryData = { pilots, counts };
+    const storyEmptyState = isRecord(storiesIndexRaw)
+      ? asString(storiesIndexRaw.emptyState).trim()
+      : '';
+    const result: PilotLibraryData = {
+      pilots,
+      counts,
+      ...(storyEmptyState ? { storyEmptyState } : {}),
+    };
     if (release.releaseTag) {
       memoryLibraryCache.set(release.releaseTag, result);
     }

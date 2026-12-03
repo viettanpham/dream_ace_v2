@@ -28,7 +28,11 @@ import { useI18n } from '../../i18n';
 import { useGameStore } from '../../store/useGameStore';
 import type { Language } from '../../types/game';
 import { FullscreenViewer } from './FullscreenViewer';
+import { PilotGalleryTab } from './PilotGalleryTab';
 import { PilotOverviewTab } from './PilotOverviewTab';
+import { PilotStoryTab, type ChapterStatsMap } from './PilotStoryTab';
+import { PilotThumbImage, getPilotThumbFallbackUrls } from './PilotThumbImage';
+import { StoryReader } from './StoryReader';
 
 type LibrarySectionTab = 'pilots';
 type RightDetailTab = 'overview' | 'story' | 'gallery';
@@ -65,26 +69,6 @@ function getRoleMeta(
   };
 }
 
-function getPilotThumbFallbackUrls(
-  release: ChannelReleaseEntry | null,
-  pilot: PilotLibraryEntry,
-): string[] {
-  if (!release) return [];
-  for (const img of pilot.images) {
-    const fullUrl = imageUrl(release, img, 'full');
-    if (!fullUrl) continue;
-    const sqUrl = imageUrl(release, img, 'square');
-    const cardUrl = imageUrl(release, img, 'card');
-    const chain = [sqUrl, cardUrl, fullUrl].filter((u): u is string => Boolean(u));
-    const deduped: string[] = [];
-    for (const u of chain) {
-      if (!deduped.includes(u)) deduped.push(u);
-    }
-    return deduped;
-  }
-  return [];
-}
-
 function getVerifiedImages(
   release: ChannelReleaseEntry | null,
   pilot: PilotLibraryEntry | null,
@@ -98,58 +82,6 @@ function getVerifiedImages(
     items.push({ image: img, fullUrl, cardUrl });
   }
   return items;
-}
-
-interface PilotSquareThumbProps {
-  urls: string[];
-  alt: string;
-  code: string;
-  accentColor: string;
-  sizeClass?: string;
-}
-
-function PilotSquareThumb({
-  urls,
-  alt,
-  code,
-  accentColor,
-  sizeClass = 'w-14 h-14',
-}: PilotSquareThumbProps) {
-  const urlsKey = urls.join('|');
-  const [attemptIdx, setAttemptIdx] = useState(0);
-
-  useEffect(() => {
-    setAttemptIdx(0);
-  }, [urlsKey]);
-
-  const activeSrc = attemptIdx < urls.length ? urls[attemptIdx] : null;
-  const showImage = Boolean(activeSrc);
-
-  return (
-    <div
-      className={`${sizeClass} shrink-0 rounded-md overflow-hidden border border-slate-700/80 bg-slate-900 flex items-center justify-center`}
-      style={{ backgroundColor: showImage ? undefined : `${accentColor}1A` }}
-    >
-      {showImage ? (
-        <img
-          src={activeSrc!}
-          alt={alt}
-          loading="lazy"
-          referrerPolicy="no-referrer"
-          onError={() => setAttemptIdx((i) => i + 1)}
-          className="w-full h-full object-cover"
-        />
-      ) : (
-        <span
-          data-testid="pilot-thumb-code-tile"
-          className="font-mono-nums text-xs font-bold"
-          style={{ color: accentColor }}
-        >
-          {code || alt.slice(0, 2).toUpperCase()}
-        </span>
-      )}
-    </div>
-  );
 }
 
 export function LibraryView() {
@@ -172,6 +104,11 @@ export function LibraryView() {
   const [stageBrokenUrl, setStageBrokenUrl] = useState<string | null>(null);
   const [fullscreenOpen, setFullscreenOpen] = useState(false);
   const [rightTab, setRightTab] = useState<RightDetailTab>('overview');
+  const [readerChapterNumber, setReaderChapterNumber] = useState<number | null>(null);
+  const [chapterStatsByPilot, setChapterStatsByPilot] = useState<
+    Record<string, ChapterStatsMap>
+  >({});
+  const [storyProgressVersion, setStoryProgressVersion] = useState(0);
 
   const stripRef = useRef<HTMLDivElement | null>(null);
 
@@ -239,12 +176,13 @@ export function LibraryView() {
     return filteredPilots[0] ?? null;
   }, [filteredPilots, pilots, selectedPilotId, roleFilter, searchQuery]);
 
-  // Reset image filter & zoom when active pilot changes
+  // Reset image filter, zoom & active reader when active pilot changes
   useEffect(() => {
     setCategoryFilter('all');
     setActiveImageAssetId(null);
     setZoomIdx(0);
     setStageBrokenUrl(null);
+    setReaderChapterNumber(null);
   }, [activePilot?.pilotId]);
 
   const verifiedImages = useMemo(
@@ -293,7 +231,7 @@ export function LibraryView() {
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (fullscreenOpen) return;
+      if (fullscreenOpen || readerChapterNumber !== null) return;
       const target = e.target as HTMLElement | null;
       if (
         target &&
@@ -533,12 +471,12 @@ export function LibraryView() {
                   : 'border-slate-800/90 bg-slate-900/55 hover:border-slate-700 hover:bg-slate-900/90'
               }`}
             >
-              <PilotSquareThumb
+              <PilotThumbImage
                 urls={thumbUrls}
                 alt={pilot.displayName}
                 code={code}
                 accentColor={roleMeta.color}
-                sizeClass="w-14 h-14"
+                containerClassName="w-14 h-14 shrink-0 rounded-md overflow-hidden border border-slate-700/80 bg-slate-900 flex items-center justify-center"
               />
 
               <div className="min-w-0 flex-1 space-y-0.5">
@@ -853,6 +791,7 @@ export function LibraryView() {
           <div className="flex items-center gap-1 pt-2 border-t border-slate-800/70">
             <button
               type="button"
+              data-testid={isMobile ? 'library-mobile-tab-overview' : 'library-tab-overview'}
               onClick={() => setRightTab('overview')}
               className={`px-3 py-1.5 rounded text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors ${
                 rightTab === 'overview'
@@ -864,6 +803,7 @@ export function LibraryView() {
             </button>
             <button
               type="button"
+              data-testid={isMobile ? 'library-mobile-tab-story' : 'library-tab-story'}
               onClick={() => setRightTab('story')}
               className={`px-3 py-1.5 rounded text-xs font-medium whitespace-nowrap cursor-pointer transition-colors ${
                 rightTab === 'story'
@@ -875,6 +815,7 @@ export function LibraryView() {
             </button>
             <button
               type="button"
+              data-testid={isMobile ? 'library-mobile-tab-gallery' : 'library-tab-gallery'}
               onClick={() => setRightTab('gallery')}
               className={`px-3 py-1.5 rounded text-xs font-medium whitespace-nowrap cursor-pointer transition-colors ${
                 rightTab === 'gallery'
@@ -896,10 +837,37 @@ export function LibraryView() {
         >
           {rightTab === 'overview' ? (
             <PilotOverviewTab pilot={activePilot} roleLabel={activeRoleMeta.label} />
+          ) : rightTab === 'story' ? (
+            <PilotStoryTab
+              pilot={activePilot}
+              emptyStateText={library?.storyEmptyState}
+              chapterStats={chapterStatsByPilot[activePilot.pilotId]}
+              progressVersion={storyProgressVersion}
+              isMobile={isMobile}
+              onOpenChapter={(chNum) => setReaderChapterNumber(chNum)}
+            />
           ) : (
-            <div className="rounded-lg border border-slate-800 bg-slate-900/50 p-4 text-xs text-slate-400">
-              {t('library.tab.upcomingHint')}
-            </div>
+            <PilotGalleryTab
+              release={release}
+              images={verifiedImages}
+              activeAssetId={activeImageItem?.image.assetId ?? null}
+              isMobile={isMobile}
+              onSelectImage={(assetId) => {
+                const stillVisible =
+                  categoryFilter === 'all' ||
+                  verifiedImages.some(
+                    (item) =>
+                      item.image.assetId === assetId &&
+                      (item.image.category || 'other') === categoryFilter,
+                  );
+                if (!stillVisible) {
+                  setCategoryFilter('all');
+                }
+                setActiveImageAssetId(assetId);
+                setZoomIdx(0);
+                setStageBrokenUrl(null);
+              }}
+            />
           )}
         </div>
       </div>
@@ -1010,12 +978,12 @@ export function LibraryView() {
                   }
                   className="rounded-md cursor-pointer transition-transform hover:scale-105"
                 >
-                  <PilotSquareThumb
+                  <PilotThumbImage
                     urls={thumbUrls}
                     alt={pilot.displayName}
                     code={code}
                     accentColor={roleMeta.color}
-                    sizeClass="w-12 h-12"
+                    containerClassName="w-12 h-12 shrink-0 rounded-md overflow-hidden border border-slate-700/80 bg-slate-900 flex items-center justify-center"
                   />
                 </button>
               );
@@ -1117,6 +1085,28 @@ export function LibraryView() {
           }
         }}
         onClose={() => setFullscreenOpen(false)}
+      />
+
+      <StoryReader
+        open={readerChapterNumber !== null}
+        pilot={activePilot}
+        release={release}
+        chapterNumber={readerChapterNumber}
+        onSelectChapter={(chNum) => setReaderChapterNumber(chNum)}
+        onChapterLoaded={(pilotId, chNum, loaded) => {
+          setChapterStatsByPilot((prev) => ({
+            ...prev,
+            [pilotId]: {
+              ...(prev[pilotId] ?? {}),
+              [chNum]: {
+                wordCount: loaded.wordCount,
+                readingTimeMinutes: loaded.readingTimeMinutes,
+              },
+            },
+          }));
+        }}
+        onProgressSaved={() => setStoryProgressVersion((v) => v + 1)}
+        onClose={() => setReaderChapterNumber(null)}
       />
     </div>
   );
