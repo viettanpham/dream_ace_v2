@@ -4002,6 +4002,14 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
     'Thiếu tiền nuôi quân ở {sector}: 1 GEAR rời đi.',
   'worldNews.building_done':
     'Hoàn thành {building} cấp {level} ở {sector}.',
+  'worldNews.mission_tuan_tra':
+    'Hoàn thành nhiệm vụ tuần tra quanh {sector}.',
+  'worldNews.mission_ho_tong':
+    'Hoàn thành hộ tống tiếp tế từ {sector} tới {other}.',
+  'worldNews.mission_trinh_sat':
+    'Trinh sát từ {sector} — cập nhật tình báo các căn cứ lân cận.',
+  'worldNews.mission_truy_quet':
+    'Hoàn thành truy quét từ {sector} vào {other}.',
   'prestage.lifeStatus': 'Tình hình: {band} ({score}/100)',
   'prestage.lifeGarrison': 'Đồn trú {n} GEAR',
   'prestage.lifeChiVien': 'Chi viện: {list}',

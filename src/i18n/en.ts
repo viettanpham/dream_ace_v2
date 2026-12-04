@@ -4000,6 +4000,14 @@ export const EN_TRANSLATIONS = {
     'Insufficient upkeep funds at {sector}: 1 GEAR deserted.',
   'worldNews.building_done':
     'Completed {building} level {level} at {sector}.',
+  'worldNews.mission_tuan_tra':
+    'Completed patrol mission around {sector}.',
+  'worldNews.mission_ho_tong':
+    'Completed supply escort from {sector} to {other}.',
+  'worldNews.mission_trinh_sat':
+    'Scouting from {sector} — updated intel on neighbouring bases.',
+  'worldNews.mission_truy_quet':
+    'Completed strike mission from {sector} against {other}.',
   'prestage.lifeStatus': 'Status: {band} ({score}/100)',
   'prestage.lifeGarrison': 'Garrison {n} GEAR',
   'prestage.lifeChiVien': 'Reinforcements: {list}',

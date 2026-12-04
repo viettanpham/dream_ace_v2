@@ -132,6 +132,12 @@ import {
   startBaseBuild,
   type BaseBuildActionResult,
 } from '../engine/baseBuildingsEngine';
+import {
+  applyMissionBattleWin,
+  registerMissionBattleSourceProvider,
+  scoutMissionAtBase,
+  type ScoutMissionResult,
+} from '../engine/baseMissions';
 import { sanitizeBaseLifeConfig } from '../engine/baseLifeConfig';
 import { applyPostBattleGarrisonConsequences } from '../engine/chiVien';
 import { buildEnrageActivationLogs } from '../engine/enrage';
@@ -701,6 +707,10 @@ interface GameStoreState {
     sectorId: string,
     buildingId?: string
   ) => Omit<BaseBuildActionResult, 'pilot'>;
+  doScoutMission: (
+    sectorId: string,
+    missionId: string
+  ) => Omit<ScoutMissionResult, 'pilot'>;
 
   // 3-Row Squad Formation actions
   moveSquadUnitRow: (
@@ -1352,9 +1362,17 @@ function finalizeBattleOutcome(
     won && battleKind === 'event' && battle.sourceId
       ? clearPirateIncidentById(pilotAfterLifeBattle, battle.sourceId)
       : pilotAfterLifeBattle;
+  const pilotAfterMissionWin =
+    won && battleKind === 'mission' && battle.sourceId
+      ? applyMissionBattleWin(
+          pilotAfterPirateClear,
+          battle.sourceId,
+          state.adminConfig.baseLife
+        )
+      : pilotAfterPirateClear;
   const npcSupplyCfg = sanitizeNpcSupplyConfig(state.adminConfig.npcSupply);
   const pilotAfterSupplyDrain = drainSectorSupply(
-    pilotAfterPirateClear,
+    pilotAfterMissionWin,
     battle.sectorId,
     npcSupplyCfg
   );
@@ -3391,6 +3409,22 @@ export const useGameStore = create<GameStoreState>()(
             refund: res.refund,
             payer: res.payer,
           };
+        }
+        return { ok: false, reason: res.reason };
+      },
+
+      doScoutMission: (sectorId, missionId) => {
+        const state = get();
+        const res = scoutMissionAtBase(
+          state.pilot,
+          sectorId,
+          missionId,
+          state.adminConfig.baseLife
+        );
+        if (res.ok && res.pilot) {
+          soundFx.playConfirm();
+          set({ pilot: res.pilot, hasSaveData: true });
+          return { ok: true };
         }
         return { ok: false, reason: res.reason };
       },
@@ -8844,4 +8878,8 @@ useGameStore.subscribe((state, prevState) => {
 
 registerPirateBattleSourceProvider(
   () => useGameStore.getState().adminConfig?.pirates
+);
+
+registerMissionBattleSourceProvider(
+  () => useGameStore.getState().adminConfig?.baseLife
 );

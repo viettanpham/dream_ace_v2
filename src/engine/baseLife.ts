@@ -9,6 +9,8 @@ import type {
   BaseLifeSecurityBand,
   BaseLifeSecurityJumpsConfig,
   BaseLifeState,
+  BaseMission,
+  BaseMissionKind,
   BaseRuntimeState,
   BaseSiegeConfig,
   BaseType,
@@ -20,9 +22,17 @@ import { DEFAULT_BASE_LIFE_CONFIG } from './baseLifeConfig';
 import { completeFinishedBuildingsForLife } from './baseBuildingsEngine';
 import { resolveClashesForDay } from './baseClashes';
 import { tryAutoRefillBaseGarrison } from './baseEconomy';
+import { refreshBaseMissionsForDay } from './baseMissions';
 import { getBaseModifiers } from './baseModifiers';
 import { getSectorFaction, neighbours } from './frontline';
 import type { RaidStrikeResult } from './mapWorld';
+
+const VALID_MISSION_KINDS: ReadonlySet<BaseMissionKind> = new Set([
+  'tuan_tra',
+  'ho_tong',
+  'trinh_sat',
+  'truy_quet',
+]);
 
 const VALID_NEWS_KINDS: ReadonlySet<WorldNewsKind> = new Set([
   'security_band',
@@ -122,6 +132,62 @@ function sanitizeBuildingStates(raw: unknown): BaseLifeBuildingState[] {
   return out;
 }
 
+function sanitizeBaseMissions(raw: unknown): BaseMission[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const seen = new Set<string>();
+  const out: BaseMission[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const m = item as Partial<BaseMission>;
+    const id = typeof m.id === 'string' ? m.id.trim() : '';
+    if (!id || seen.has(id)) continue;
+    if (
+      typeof m.kind !== 'string' ||
+      !VALID_MISSION_KINDS.has(m.kind as BaseMissionKind)
+    ) {
+      continue;
+    }
+    const expiresDay =
+      typeof m.expiresDay === 'number' &&
+      Number.isFinite(m.expiresDay) &&
+      m.expiresDay >= 0
+        ? Math.floor(m.expiresDay)
+        : -1;
+    if (expiresDay < 0) continue;
+    const targetId =
+      typeof m.targetId === 'string' && m.targetId.trim().length > 0
+        ? m.targetId.trim()
+        : undefined;
+    const size =
+      typeof m.size === 'number' && Number.isFinite(m.size) && m.size >= 1
+        ? Math.floor(m.size)
+        : undefined;
+    const rewardCredits =
+      typeof m.rewardCredits === 'number' &&
+      Number.isFinite(m.rewardCredits) &&
+      m.rewardCredits >= 0
+        ? Math.round(m.rewardCredits)
+        : 0;
+    const rewardWp =
+      typeof m.rewardWp === 'number' &&
+      Number.isFinite(m.rewardWp) &&
+      m.rewardWp >= 0
+        ? Math.round(m.rewardWp)
+        : 0;
+    seen.add(id);
+    out.push({
+      id,
+      kind: m.kind as BaseMissionKind,
+      ...(targetId !== undefined ? { targetId } : {}),
+      expiresDay,
+      ...(size !== undefined ? { size } : {}),
+      rewardCredits,
+      rewardWp,
+    });
+  }
+  return out.length > 0 ? out : undefined;
+}
+
 export function sanitizeBaseLifeState(
   raw: unknown,
   baseType: BaseType,
@@ -179,6 +245,13 @@ export function sanitizeBaseLifeState(
       : undefined;
   const autoRefill =
     typeof src.autoRefill === 'boolean' ? src.autoRefill : undefined;
+  const missions = sanitizeBaseMissions(src.missions);
+  const intelUntil =
+    typeof src.intelUntil === 'number' &&
+    Number.isFinite(src.intelUntil) &&
+    src.intelUntil >= 0
+      ? Math.floor(src.intelUntil)
+      : undefined;
 
   return {
     tier,
@@ -194,6 +267,8 @@ export function sanitizeBaseLifeState(
     ...(lastPopMilestonePct !== undefined ? { lastPopMilestonePct } : {}),
     ...(buildsStarted !== undefined ? { buildsStarted } : {}),
     ...(autoRefill !== undefined ? { autoRefill } : {}),
+    ...(missions !== undefined ? { missions } : {}),
+    ...(intelUntil !== undefined ? { intelUntil } : {}),
   };
 }
 
@@ -721,23 +796,26 @@ export function runLifeUpdate(
     ...(nextWorldNews !== undefined ? { worldNews: nextWorldNews } : {}),
   };
 
-  if (!cfg.switches.clashes) {
-    return {
-      pilot: basePilotAfterCore,
-      news: emittedNews,
-      raidNotices: [],
-    };
-  }
+  const clashRes = cfg.switches.clashes
+    ? resolveClashesForDay(
+        basePilotAfterCore,
+        cfg,
+        safeDay,
+        rng,
+        baseSiegeCfg
+      )
+    : {
+        pilot: basePilotAfterCore,
+        news: [] as WorldNewsEntry[],
+        raidNotices: [] as RaidStrikeResult[],
+      };
 
-  const clashRes = resolveClashesForDay(
-    basePilotAfterCore,
-    cfg,
-    safeDay,
-    rng,
-    baseSiegeCfg
-  );
+  const finalPilot = cfg.switches.missions
+    ? refreshBaseMissionsForDay(clashRes.pilot, cfg, safeDay, rng)
+    : clashRes.pilot;
+
   return {
-    pilot: clashRes.pilot,
+    pilot: finalPilot,
     news:
       clashRes.news.length > 0
         ? [...emittedNews, ...clashRes.news]

@@ -114,6 +114,21 @@ export function formatWorldNewsEntry(
           ? t('worldNews.garrison_desertion', { sector })
           : t('map.life.intelFallback', { sector, kind: entry.kind });
       break;
+    case 'mission': {
+      const mKind = String(params.missionKind ?? '');
+      if (mKind === 'tuan_tra') {
+        body = t('worldNews.mission_tuan_tra', { sector });
+      } else if (mKind === 'ho_tong') {
+        body = t('worldNews.mission_ho_tong', { sector, other });
+      } else if (mKind === 'trinh_sat') {
+        body = t('worldNews.mission_trinh_sat', { sector });
+      } else if (mKind === 'truy_quet') {
+        body = t('worldNews.mission_truy_quet', { sector, other });
+      } else {
+        body = t('map.life.intelFallback', { sector, kind: entry.kind });
+      }
+      break;
+    }
     default:
       body = t('map.life.intelFallback', { sector, kind: entry.kind });
       break;

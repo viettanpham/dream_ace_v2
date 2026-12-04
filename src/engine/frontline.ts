@@ -30,7 +30,7 @@ export type FrontlinePilotSlice = Pick<
   PilotAccount,
   'baseStates' | 'unlockedSectorIds'
 > &
-  Partial<Pick<PilotAccount, 'pirateIncidents' | 'campaignMonth'>>;
+  Partial<Pick<PilotAccount, 'pirateIncidents' | 'campaignMonth' | 'worldClock'>>;
 
 export function getSectorFaction(
   pilot: Pick<PilotAccount, 'baseStates'>,
@@ -140,7 +140,9 @@ export function noEnemyLeft(pilot: Pick<PilotAccount, 'baseStates'>): boolean {
 export function getBattleOptions(
   pilot: FrontlinePilotSlice,
   id: string,
-  adminConfig?: Partial<Pick<AdminConfig, 'ignoreFrontline' | 'pirates'>> | null
+  adminConfig?: Partial<
+    Pick<AdminConfig, 'ignoreFrontline' | 'pirates' | 'baseLife'>
+  > | null
 ): BattleOption[] {
   const ignoreFrontline = Boolean(adminConfig?.ignoreFrontline);
   const piratesEnabled =
@@ -224,6 +226,26 @@ export function getBattleOptions(
     });
   }
 
+  const baseMissionsEnabled = Boolean(adminConfig?.baseLife?.switches?.missions);
+  const nodeMissions = runtime?.life?.missions;
+  if (baseMissionsEnabled && Array.isArray(nodeMissions)) {
+    const currentDay =
+      typeof pilot.worldClock?.worldDay === 'number' &&
+      Number.isFinite(pilot.worldClock.worldDay)
+        ? Math.floor(pilot.worldClock.worldDay)
+        : null;
+    for (const mission of nodeMissions) {
+      if (mission.kind === 'trinh_sat') continue;
+      if (currentDay !== null && mission.expiresDay <= currentDay) continue;
+      options.push({
+        kind: 'mission',
+        allowed: true,
+        sourceId: mission.id,
+        ...(mission.size !== undefined ? { sizeOverride: mission.size } : {}),
+      });
+    }
+  }
+
   return options;
 }
 
@@ -263,7 +285,9 @@ export function validateBattleLaunch(
   nodeId: string,
   kind: BattleKind,
   sourceId: string | null = null,
-  adminConfig?: Partial<Pick<AdminConfig, 'ignoreFrontline'>> | null
+  adminConfig?: Partial<
+    Pick<AdminConfig, 'ignoreFrontline' | 'pirates' | 'baseLife'>
+  > | null
 ): BattleLaunchValidation {
   const rule = BATTLE_KIND_RULES[kind];
 

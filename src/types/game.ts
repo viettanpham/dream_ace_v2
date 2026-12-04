@@ -435,6 +435,22 @@ export interface BaseLifeBuildingState {
   buildCost?: number;
 }
 
+export type BaseMissionKind =
+  | 'tuan_tra'
+  | 'ho_tong'
+  | 'trinh_sat'
+  | 'truy_quet';
+
+export interface BaseMission {
+  id: string;
+  kind: BaseMissionKind;
+  targetId?: string;
+  expiresDay: number;
+  size?: BattleSize;
+  rewardCredits: number;
+  rewardWp: number;
+}
+
 export interface BaseLifeState {
   tier: number;
   pop: number;
@@ -449,6 +465,8 @@ export interface BaseLifeState {
   lastPopMilestonePct?: number;
   buildsStarted?: number;
   autoRefill?: boolean;
+  missions?: BaseMission[];
+  intelUntil?: number;
 }
 
 export type WorldNewsKind =
