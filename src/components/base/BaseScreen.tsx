@@ -9,12 +9,13 @@ import type { TranslationKey } from '../../i18n/en';
 import { useGameStore } from '../../store/useGameStore';
 import type { BaseLifeTraitDef, BaseLifeTraitEffects } from '../../types/game';
 import { registerBaseScreen } from '../MapView';
+import { BaseBuildingsTab } from './BaseBuildingsTab';
 import { BaseForcesTab } from './BaseForcesTab';
 import { BaseOverviewTab } from './BaseOverviewTab';
 
 registerBaseScreen(true);
 
-export type BaseScreenTabId = 'overview' | 'forces';
+export type BaseScreenTabId = 'overview' | 'forces' | 'buildings';
 
 interface BaseScreenTabConfig {
   id: BaseScreenTabId;
@@ -25,6 +26,7 @@ interface BaseScreenTabConfig {
 const BASE_SCREEN_TABS: readonly BaseScreenTabConfig[] = [
   { id: 'overview', labelKey: 'baseScreen.tab.overview', hasContent: true },
   { id: 'forces', labelKey: 'baseScreen.tab.forces', hasContent: true },
+  { id: 'buildings', labelKey: 'baseScreen.tab.buildings', hasContent: true },
 ];
 
 const TRAIT_NUMERIC_EFFECT_KEYS: readonly (keyof Omit<
@@ -365,6 +367,15 @@ export function BaseScreen() {
           )}
           {activeSubTab === 'forces' && (
             <BaseForcesTab
+              sector={sector}
+              baseState={baseState}
+              life={life}
+              pilot={pilot}
+              adminConfig={adminConfig}
+            />
+          )}
+          {activeSubTab === 'buildings' && (
+            <BaseBuildingsTab
               sector={sector}
               baseState={baseState}
               life={life}
