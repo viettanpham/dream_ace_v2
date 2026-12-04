@@ -27,7 +27,7 @@ import {
 import { useI18n } from '../../i18n';
 import { useGameStore } from '../../store/useGameStore';
 import type { Language } from '../../types/game';
-import { FullscreenViewer } from './FullscreenViewer';
+import { FullscreenViewer, type FullscreenPilotInfo } from './FullscreenViewer';
 import { PilotGalleryTab } from './PilotGalleryTab';
 import { PilotOverviewTab } from './PilotOverviewTab';
 import { PilotStoryTab, type ChapterStatsMap } from './PilotStoryTab';
@@ -263,6 +263,22 @@ export function LibraryView() {
   const activeRoleMeta = activePilot
     ? getRoleMeta(activeRoleCategory, lang, activePilot.profile.role)
     : { label: '—', color: '#94A3B8' };
+
+  const viewerPilots: FullscreenPilotInfo[] = useMemo(() => {
+    return pilots.map((p) => {
+      const cat = getPilotRoleCategory(p);
+      const roleMeta = getRoleMeta(cat, lang, p.profile.role);
+      return {
+        pilotId: p.pilotId,
+        displayName: p.displayName,
+        callsign: p.persona?.callsign ?? '',
+        roleLabel: roleMeta.label,
+        roleColor: roleMeta.color,
+        thumbUrls: getPilotThumbFallbackUrls(release, p),
+        images: getVerifiedImages(release, p),
+      };
+    });
+  }, [pilots, lang, release]);
 
   const zoomScale = ZOOM_STEPS[zoomIdx] ?? 1;
   const stageImageBroken = Boolean(
@@ -1074,6 +1090,11 @@ export function LibraryView() {
       <FullscreenViewer
         open={fullscreenOpen}
         pilotName={activePilot?.displayName ?? ''}
+        activePilotId={activePilot?.pilotId}
+        callsign={activePilot?.persona?.callsign ?? ''}
+        roleLabel={activeRoleMeta.label}
+        roleColor={activeRoleMeta.color}
+        pilots={viewerPilots}
         images={filteredImages}
         activeIndex={activeImageIndex}
         onSelectIndex={(idx) => {
