@@ -111,6 +111,8 @@ export function LibraryView() {
   const [storyProgressVersion, setStoryProgressVersion] = useState(0);
 
   const stripRef = useRef<HTMLDivElement | null>(null);
+  const mobileSwipeStartRef = useRef<{ x: number; y: number } | null>(null);
+  const mobileLastSwipeAtRef = useRef(0);
 
   // Reset transient wide view whenever LibraryView unmounts (leaving Library tab or HANGAR)
   useEffect(() => {
@@ -285,23 +287,25 @@ export function LibraryView() {
     activeImageItem && stageBrokenUrl === activeImageItem.fullUrl,
   );
 
-  const renderHeader = () => (
+  const renderHeader = (hideOnMobileDetail = false) => (
     <header
-      className={`shrink-0 border-b border-slate-800/90 bg-[#090D15]/95 pr-4 pb-2.5 flex flex-wrap items-center justify-between gap-2.5 ${
-        wideView ? 'pt-14 sm:pt-2.5 pl-4 sm:pl-44' : 'pt-2.5 pl-4'
+      className={`shrink-0 border-b border-slate-800/90 bg-[#090D15]/95 pr-3 sm:pr-4 pb-2.5 flex-wrap items-center justify-between gap-2.5 ${
+        hideOnMobileDetail ? 'hidden lg:flex' : 'flex'
+      } ${
+        wideView ? 'pt-14 sm:pt-2.5 pl-4 sm:pl-44' : 'pt-2.5 pl-3 sm:pl-4'
       }`}
     >
-      <div className="flex items-center gap-4 min-w-0">
-        <h1 className="font-display text-2xl font-bold tracking-wide text-slate-50 whitespace-nowrap shrink-0">
+      <div className="flex flex-wrap lg:flex-nowrap items-center gap-2 lg:gap-4 min-w-0 max-w-full">
+        <h1 className="font-display text-xl lg:text-2xl font-bold tracking-wide text-slate-50 whitespace-nowrap shrink-0">
           {t('library.title')}
         </h1>
 
-        <nav className="flex items-center gap-1.5 min-w-0 overflow-x-auto" aria-label={t('library.title')}>
+        <nav className="flex items-center gap-1.5 min-w-0 max-w-full overflow-x-auto" aria-label={t('library.title')}>
           <button
             type="button"
             data-testid="library-subtab-pilots"
             aria-current={sectionTab === 'pilots' ? 'page' : undefined}
-            className="px-3 py-1.5 rounded-md text-xs font-semibold bg-amber-500/15 text-amber-300 border border-amber-400/50 whitespace-nowrap shrink-0 cursor-pointer"
+            className="min-h-[44px] lg:min-h-0 px-3 py-1.5 rounded-md text-xs font-semibold bg-amber-500/15 text-amber-300 border border-amber-400/50 whitespace-nowrap shrink-0 cursor-pointer"
           >
             {t('library.subtab.pilots')}
           </button>
@@ -310,7 +314,7 @@ export function LibraryView() {
             type="button"
             disabled
             data-testid="library-subtab-gear"
-            className="px-3 py-1.5 rounded-md text-xs font-medium text-slate-500 border border-slate-800 bg-slate-900/50 cursor-not-allowed inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+            className="min-h-[44px] lg:min-h-0 px-3 py-1.5 rounded-md text-xs font-medium text-slate-500 border border-slate-800 bg-slate-900/50 cursor-not-allowed inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
           >
             <span>{t('library.subtab.gear')}</span>
             <span className="text-[10px] text-slate-400 font-normal">
@@ -322,7 +326,7 @@ export function LibraryView() {
             type="button"
             disabled
             data-testid="library-subtab-map"
-            className="px-3 py-1.5 rounded-md text-xs font-medium text-slate-500 border border-slate-800 bg-slate-900/50 cursor-not-allowed inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+            className="min-h-[44px] lg:min-h-0 px-3 py-1.5 rounded-md text-xs font-medium text-slate-500 border border-slate-800 bg-slate-900/50 cursor-not-allowed inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
           >
             <span>{t('library.subtab.map')}</span>
             <span className="text-[10px] text-slate-400 font-normal">
@@ -332,13 +336,13 @@ export function LibraryView() {
         </nav>
       </div>
 
-      <div className="flex items-center gap-2 shrink-0">
+      <div className="hidden lg:flex items-center gap-2 shrink-0">
         <button
           type="button"
           data-testid="library-wide-btn"
           onClick={() => setWideView(!wideView)}
           aria-pressed={wideView}
-          className={`h-8 px-3 rounded border text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+          className={`hidden lg:inline-flex h-8 px-3 rounded border text-xs font-medium items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
             wideView
               ? 'border-amber-400/60 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25'
               : 'border-slate-700/80 bg-slate-900/80 hover:bg-slate-800 text-slate-200'
@@ -386,23 +390,34 @@ export function LibraryView() {
     return (
       <div className="shrink-0 p-3 border-b border-slate-800/80 space-y-2.5">
         <div className="relative">
-          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             data-testid={`${prefix}-search`}
             placeholder={t('library.searchPlaceholder')}
-            className="w-full h-9 pl-8 pr-3 rounded border border-slate-700/90 bg-slate-950/90 text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-amber-400/70"
+            className={`w-full pl-8 pr-3 rounded border border-slate-700/90 bg-slate-950/90 text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-amber-400/70 ${
+              isMobile ? 'h-11' : 'h-9'
+            }`}
           />
         </div>
 
-        <div className="flex flex-wrap gap-1">
+        <div
+          data-testid={`${prefix}-role-chips`}
+          className={
+            isMobile
+              ? 'flex flex-nowrap items-center gap-1.5 overflow-x-auto max-w-full pb-0.5'
+              : 'flex flex-wrap gap-1'
+          }
+        >
           <button
             type="button"
             data-testid={`${prefix}-role-chip-all_filter`}
             onClick={() => setRoleFilter('all_filter')}
-            className={`px-2 py-1 rounded text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap inline-flex items-center gap-1 ${
+            className={`rounded text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 inline-flex items-center gap-1 ${
+              isMobile ? 'min-h-[44px] px-3' : 'px-2 py-1'
+            } ${
               roleFilter === 'all_filter'
                 ? 'bg-amber-500/20 text-amber-200 border border-amber-400/60'
                 : 'bg-slate-900/80 text-slate-300 border border-slate-800 hover:border-slate-700'
@@ -421,7 +436,9 @@ export function LibraryView() {
                 type="button"
                 data-testid={`${prefix}-role-chip-${roleKey}`}
                 onClick={() => setRoleFilter(roleKey)}
-                className={`px-2 py-1 rounded text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap inline-flex items-center gap-1 border ${
+                className={`rounded text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 inline-flex items-center gap-1 border ${
+                  isMobile ? 'min-h-[44px] px-3' : 'px-2 py-1'
+                } ${
                   active
                     ? 'text-slate-100'
                     : 'bg-slate-900/80 text-slate-300 border-slate-800 hover:border-slate-700'
@@ -448,6 +465,100 @@ export function LibraryView() {
         <div className="p-4 text-xs text-slate-400 text-center">{t('library.noMatch')}</div>
       );
     }
+
+    if (isMobile) {
+      return (
+        <div
+          data-testid="library-mobile-grid"
+          className="p-2.5 grid grid-cols-2 gap-2.5"
+        >
+          {filteredPilots.map((pilot) => {
+            const roleCat = getPilotRoleCategory(pilot);
+            const roleMeta = getRoleMeta(roleCat, lang, pilot.profile.role);
+            const isSelected = activePilot?.pilotId === pilot.pilotId;
+            const thumbUrls = getPilotThumbFallbackUrls(release, pilot);
+            const verifiedCount = getVerifiedImages(release, pilot).length;
+            const code = pilot.persona?.code || pilot.personaCode;
+
+            return (
+              <button
+                key={pilot.pilotId}
+                type="button"
+                data-testid={`library-mobile-pilot-card-${pilot.pilotId}`}
+                onClick={() => {
+                  setSelectedPilotId(pilot.pilotId);
+                  setMobileShowDetail(true);
+                }}
+                style={
+                  isSelected
+                    ? {
+                        borderColor: roleMeta.color,
+                        backgroundColor: `${roleMeta.color}14`,
+                      }
+                    : undefined
+                }
+                className={`w-full min-w-0 rounded-lg border overflow-hidden text-left flex flex-col transition-colors cursor-pointer ${
+                  isSelected
+                    ? 'text-slate-50'
+                    : 'border-slate-800/90 bg-slate-900/55 hover:border-slate-700 hover:bg-slate-900/90'
+                }`}
+              >
+                <div className="relative w-full h-[132px] aspect-[3/4] shrink-0 overflow-hidden bg-slate-900">
+                  <PilotThumbImage
+                    urls={thumbUrls}
+                    alt={pilot.displayName}
+                    code={code}
+                    accentColor={roleMeta.color}
+                    containerClassName="w-full h-full flex items-center justify-center"
+                    imgClassName="w-full h-full object-cover object-top"
+                  />
+                  <span
+                    data-testid={`library-mobile-card-count-${pilot.pilotId}`}
+                    className="absolute top-1.5 right-1.5 z-10 px-1.5 py-0.5 rounded bg-slate-950/85 border border-slate-700/80 font-mono-nums text-[10px] font-medium text-slate-200 pointer-events-none"
+                  >
+                    {t('library.imageCount', { count: verifiedCount })}
+                  </span>
+                </div>
+
+                <div className="p-2 space-y-0.5 w-full min-w-0">
+                  <div
+                    data-testid={`library-mobile-card-row1-${pilot.pilotId}`}
+                    className="flex items-center justify-between gap-1 min-w-0"
+                  >
+                    <span
+                      data-testid={`library-mobile-card-name-${pilot.pilotId}`}
+                      className="font-display text-sm font-bold uppercase tracking-wide text-slate-50 leading-tight truncate min-w-0"
+                    >
+                      {pilot.displayName}
+                    </span>
+                    <span
+                      data-testid={`library-mobile-card-class-${pilot.pilotId}`}
+                      className="px-1.5 py-0.5 rounded border text-[10px] font-semibold whitespace-nowrap shrink-0"
+                      style={{
+                        color: roleMeta.color,
+                        borderColor: `${roleMeta.color}55`,
+                        backgroundColor: `${roleMeta.color}14`,
+                      }}
+                    >
+                      {roleMeta.label}
+                    </span>
+                  </div>
+
+                  <div className="font-mono-nums text-[11px] text-slate-400 truncate">
+                    {pilot.fullName || pilot.pilotId}
+                  </div>
+
+                  <div className="text-[11px] text-slate-300 truncate">
+                    {pilot.profile.role || roleMeta.label}
+                  </div>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      );
+    }
+
     return (
       <div className="p-2.5 space-y-2">
         {filteredPilots.map((pilot) => {
@@ -464,14 +575,9 @@ export function LibraryView() {
             <button
               key={pilot.pilotId}
               type="button"
-              data-testid={
-                isMobile
-                  ? `library-mobile-pilot-card-${pilot.pilotId}`
-                  : `library-pilot-card-${pilot.pilotId}`
-              }
+              data-testid={`library-pilot-card-${pilot.pilotId}`}
               onClick={() => {
                 setSelectedPilotId(pilot.pilotId);
-                if (isMobile) setMobileShowDetail(true);
               }}
               style={
                 isSelected
@@ -755,6 +861,267 @@ export function LibraryView() {
     );
   };
 
+  const renderMobileDetail = () => {
+    if (!activePilot) return null;
+    const personaCode = activePilot.persona?.code || activePilot.personaCode;
+    const callsign = activePilot.persona?.callsign;
+    const storyCount = activePilot.story?.chapters.length ?? 0;
+    const galleryCount = verifiedImages.length;
+
+    return (
+      <div data-testid="library-mobile-detail" className="flex flex-col">
+        {/* Top back bar */}
+        <div className="px-3 py-2 border-b border-slate-800/80 bg-[#090D15] flex items-center justify-between gap-2">
+          <button
+            type="button"
+            data-testid="library-mobile-back"
+            onClick={() => setMobileShowDetail(false)}
+            className="min-h-[44px] min-w-[44px] px-3 rounded-lg border border-slate-700/80 bg-slate-900 hover:bg-slate-800 text-xs font-semibold text-slate-100 inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <ChevronLeft className="w-4 h-4 shrink-0" />
+            <span>{t('library.backToList')}</span>
+          </button>
+
+          {filteredImages.length > 0 && (
+            <span className="font-mono-nums text-xs text-slate-400">
+              {activeImageIndex + 1} / {filteredImages.length}
+            </span>
+          )}
+        </div>
+
+        {/* Big image stage (~45% viewport height), swipe left/right, tap -> FullscreenViewer */}
+        <div
+          data-testid="library-mobile-stage"
+          role={activeImageItem ? 'button' : undefined}
+          tabIndex={activeImageItem ? 0 : undefined}
+          aria-label={activeImageItem ? t('library.fullscreen') : undefined}
+          onClick={() => {
+            if (!activeImageItem) return;
+            if (Date.now() - mobileLastSwipeAtRef.current < 300) return;
+            setFullscreenOpen(true);
+          }}
+          onKeyDown={(e) => {
+            if (!activeImageItem) return;
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              setFullscreenOpen(true);
+            }
+          }}
+          onTouchStart={(e) => {
+            if (e.touches.length === 1) {
+              mobileSwipeStartRef.current = {
+                x: e.touches[0].clientX,
+                y: e.touches[0].clientY,
+              };
+            }
+          }}
+          onTouchEnd={(e) => {
+            const start = mobileSwipeStartRef.current;
+            mobileSwipeStartRef.current = null;
+            if (!start || e.changedTouches.length === 0) return;
+            const dx = e.changedTouches[0].clientX - start.x;
+            const dy = e.changedTouches[0].clientY - start.y;
+            if (Math.abs(dx) >= 40 && Math.abs(dx) > Math.abs(dy)) {
+              mobileLastSwipeAtRef.current = Date.now();
+              stepImage(dx < 0 ? 1 : -1);
+            }
+          }}
+          className="relative w-full h-[45vh] min-h-[240px] max-h-[420px] overflow-hidden flex items-center justify-center bg-slate-950 select-none cursor-pointer"
+        >
+          {activeImageItem && !stageImageBroken ? (
+            <>
+              <img
+                src={activeImageItem.fullUrl}
+                alt=""
+                aria-hidden="true"
+                referrerPolicy="no-referrer"
+                className="absolute inset-0 w-full h-full object-cover scale-110 blur-2xl opacity-45 pointer-events-none select-none"
+              />
+              <div className="absolute inset-0 bg-slate-950/35 pointer-events-none" />
+              <img
+                src={activeImageItem.fullUrl}
+                alt={`${activePilot.displayName} ${activeImageItem.image.assetId}`}
+                referrerPolicy="no-referrer"
+                onError={() => setStageBrokenUrl(activeImageItem.fullUrl)}
+                data-testid="library-mobile-stage-image"
+                className="relative z-10 max-w-full max-h-full object-contain select-none"
+              />
+            </>
+          ) : (
+            <div
+              data-testid="library-mobile-no-image"
+              className="flex flex-col items-center justify-center gap-2 text-center p-6"
+            >
+              <span
+                className="font-display text-3xl font-bold tracking-wider uppercase"
+                style={{ color: activeRoleMeta.color }}
+              >
+                {activePilot.displayName}
+              </span>
+              <span className="text-xs text-slate-400">{t('library.noImages')}</span>
+            </div>
+          )}
+        </div>
+
+        {/* Dots indicator */}
+        {filteredImages.length > 1 && (
+          <div
+            data-testid="library-mobile-dots"
+            className="flex items-center justify-center gap-0.5 overflow-x-auto max-w-full px-3 bg-[#060910] border-b border-slate-800/60"
+          >
+            {filteredImages.map((item, idx) => {
+              const isCurrent = idx === activeImageIndex;
+              return (
+                <button
+                  key={item.image.assetId}
+                  type="button"
+                  data-testid={`library-mobile-dot-${idx}`}
+                  aria-label={`${activePilot.displayName} ${idx + 1}/${filteredImages.length}`}
+                  aria-pressed={isCurrent}
+                  onClick={() => {
+                    setActiveImageAssetId(item.image.assetId);
+                    setZoomIdx(0);
+                    setStageBrokenUrl(null);
+                  }}
+                  className="min-h-[44px] min-w-[44px] shrink-0 flex items-center justify-center cursor-pointer"
+                >
+                  <span
+                    className={`rounded-full transition-all ${
+                      isCurrent ? 'w-5 h-2 bg-amber-400' : 'w-2 h-2 bg-slate-600'
+                    }`}
+                  />
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Pilot identity header */}
+        <div className="px-4 pt-3.5 pb-3 border-b border-slate-800/80 bg-[#090D15]/90 space-y-1.5">
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span
+              className="px-2 py-0.5 rounded border font-semibold"
+              style={{
+                color: activeRoleMeta.color,
+                borderColor: `${activeRoleMeta.color}55`,
+                backgroundColor: `${activeRoleMeta.color}14`,
+              }}
+            >
+              {activeRoleMeta.label}
+            </span>
+            {personaCode && (
+              <span className="font-mono-nums text-slate-400">
+                {t('library.personaCode', { code: personaCode })}
+              </span>
+            )}
+          </div>
+
+          <div>
+            <h2 className="font-display text-2xl font-bold tracking-tight text-slate-50 leading-tight">
+              {activePilot.displayName}
+            </h2>
+            <div className="mt-0.5 font-mono-nums text-xs text-slate-400">
+              {activePilot.fullName}
+            </div>
+          </div>
+
+          <div className="text-xs text-slate-300 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+            <span>{activePilot.profile.role || activeRoleMeta.label}</span>
+            {callsign && (
+              <>
+                <span aria-hidden="true" className="text-slate-600">
+                  ·
+                </span>
+                <span>{t('library.callsignLabel', { callsign })}</span>
+              </>
+            )}
+          </div>
+        </div>
+
+        {/* 3 sticky tabs pinned to top while scrolling */}
+        <div
+          data-testid="library-mobile-sticky-tabs"
+          className="sticky top-0 z-20 bg-[#090D15]/95 backdrop-blur-sm border-b border-slate-800/90 px-3 py-1.5 flex items-center gap-1"
+        >
+          <button
+            type="button"
+            data-testid="library-mobile-tab-overview"
+            onClick={() => setRightTab('overview')}
+            className={`flex-1 min-w-0 min-h-[44px] px-2 rounded-md text-xs font-semibold whitespace-nowrap truncate cursor-pointer transition-colors ${
+              rightTab === 'overview'
+                ? 'bg-amber-500/20 text-amber-200 border border-amber-400/50'
+                : 'text-slate-400 hover:text-slate-200 border border-transparent'
+            }`}
+          >
+            {t('library.tab.overview')}
+          </button>
+          <button
+            type="button"
+            data-testid="library-mobile-tab-story"
+            onClick={() => setRightTab('story')}
+            className={`flex-1 min-w-0 min-h-[44px] px-2 rounded-md text-xs font-medium whitespace-nowrap truncate cursor-pointer transition-colors ${
+              rightTab === 'story'
+                ? 'bg-amber-500/20 text-amber-200 border border-amber-400/50'
+                : 'text-slate-400 hover:text-slate-200 border border-transparent'
+            }`}
+          >
+            {t('library.tab.story', { count: storyCount })}
+          </button>
+          <button
+            type="button"
+            data-testid="library-mobile-tab-gallery"
+            onClick={() => setRightTab('gallery')}
+            className={`flex-1 min-w-0 min-h-[44px] px-2 rounded-md text-xs font-medium whitespace-nowrap truncate cursor-pointer transition-colors ${
+              rightTab === 'gallery'
+                ? 'bg-amber-500/20 text-amber-200 border border-amber-400/50'
+                : 'text-slate-400 hover:text-slate-200 border border-transparent'
+            }`}
+          >
+            {t('library.tab.gallery', { count: galleryCount })}
+          </button>
+        </div>
+
+        {/* Stacked tab content (single page scroll, reuses desktop tab components) */}
+        <div className="px-4 py-4 bg-[#090D15]/90">
+          {rightTab === 'overview' ? (
+            <PilotOverviewTab pilot={activePilot} roleLabel={activeRoleMeta.label} />
+          ) : rightTab === 'story' ? (
+            <PilotStoryTab
+              pilot={activePilot}
+              emptyStateText={library?.storyEmptyState}
+              chapterStats={chapterStatsByPilot[activePilot.pilotId]}
+              progressVersion={storyProgressVersion}
+              isMobile={true}
+              onOpenChapter={(chNum) => setReaderChapterNumber(chNum)}
+            />
+          ) : (
+            <PilotGalleryTab
+              release={release}
+              images={verifiedImages}
+              activeAssetId={activeImageItem?.image.assetId ?? null}
+              isMobile={true}
+              onSelectImage={(assetId) => {
+                const stillVisible =
+                  categoryFilter === 'all' ||
+                  verifiedImages.some(
+                    (item) =>
+                      item.image.assetId === assetId &&
+                      (item.image.category || 'other') === categoryFilter,
+                  );
+                if (!stillVisible) {
+                  setCategoryFilter('all');
+                }
+                setActiveImageAssetId(assetId);
+                setZoomIdx(0);
+                setStageBrokenUrl(null);
+              }}
+            />
+          )}
+        </div>
+      </div>
+    );
+  };
+
   const renderRightDetail = (isMobile = false) => {
     if (!activePilot) return null;
     const personaCode = activePilot.persona?.code || activePilot.personaCode;
@@ -954,9 +1321,9 @@ export function LibraryView() {
   return (
     <div
       data-testid="library-view"
-      className="flex-1 min-h-0 flex flex-col overflow-hidden bg-[#060910] text-slate-100"
+      className="flex-1 min-h-0 flex flex-col overflow-y-auto overflow-x-hidden lg:overflow-hidden bg-[#060910] text-slate-100"
     >
-      {renderHeader()}
+      {renderHeader(mobileShowDetail && Boolean(activePilot))}
 
       {stale && (
         <div
@@ -1046,30 +1413,15 @@ export function LibraryView() {
         )}
       </div>
 
-      {/* Below 1024px: 1-column list -> stacked detail */}
-      <div className="lg:hidden flex-1 min-h-0 overflow-y-auto">
+      {/* Below 1024px: 1-page scroll (2-col list -> detail with sticky tabs) */}
+      <div className="lg:hidden flex flex-col">
         {!mobileShowDetail || !activePilot ? (
-          <div className="flex flex-col">
+          <div data-testid="library-mobile-list" className="flex flex-col">
             {renderPilotSearchAndFilters(true)}
             {renderPilotCards(true)}
           </div>
         ) : (
-          <div className="flex flex-col">
-            <div className="px-3 py-2 border-b border-slate-800/80 bg-[#090D15]">
-              <button
-                type="button"
-                onClick={() => setMobileShowDetail(false)}
-                className="h-8 px-2.5 rounded border border-slate-700/80 bg-slate-900 text-xs font-medium text-slate-200 inline-flex items-center gap-1 cursor-pointer"
-              >
-                <ChevronLeft className="w-4 h-4" />
-                <span>{t('library.backToList')}</span>
-              </button>
-            </div>
-            {renderCenterViewer()}
-            <div className="border-t border-slate-800/90 bg-[#090D15]/90">
-              {renderRightDetail(true)}
-            </div>
-          </div>
+          renderMobileDetail()
         )}
       </div>
 
@@ -1078,7 +1430,7 @@ export function LibraryView() {
           type="button"
           data-testid="library-exit-wide-btn"
           onClick={() => setWideView(false)}
-          className="fixed top-2.5 left-3 z-40 min-h-[44px] min-w-[44px] px-3.5 rounded-lg border border-amber-400/65 bg-slate-950/92 hover:bg-slate-900 text-amber-200 text-xs font-semibold shadow-lg inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+          className="hidden lg:inline-flex fixed top-2.5 left-3 z-40 min-h-[44px] min-w-[44px] px-3.5 rounded-lg border border-amber-400/65 bg-slate-950/92 hover:bg-slate-900 text-amber-200 text-xs font-semibold shadow-lg items-center gap-1.5 cursor-pointer whitespace-nowrap"
         >
           <span className="material-symbols-outlined text-[16px] leading-none" aria-hidden="true">
             collapse_content

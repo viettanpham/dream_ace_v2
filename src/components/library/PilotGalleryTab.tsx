@@ -57,12 +57,20 @@ export function PilotGalleryTab({
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-1.5">
+      <div
+        className={
+          isMobile
+            ? 'flex flex-nowrap items-center gap-1.5 overflow-x-auto max-w-full pb-0.5'
+            : 'flex flex-wrap items-center gap-1.5'
+        }
+      >
         <button
           type="button"
           data-testid={`${testPrefix}-chip-all`}
           onClick={() => setCategoryFilter('all')}
-          className={`px-2.5 py-1 rounded text-[11px] font-medium whitespace-nowrap cursor-pointer border ${
+          className={`rounded text-[11px] font-medium whitespace-nowrap shrink-0 cursor-pointer border ${
+            isMobile ? 'min-h-[44px] px-3' : 'px-2.5 py-1'
+          } ${
             activeFilter === 'all'
               ? 'bg-amber-500/20 text-amber-200 border-amber-400/60'
               : 'bg-slate-900 text-slate-300 border-slate-800 hover:border-slate-700'
@@ -78,7 +86,9 @@ export function PilotGalleryTab({
             type="button"
             data-testid={`${testPrefix}-chip-${cat}`}
             onClick={() => setCategoryFilter(cat)}
-            className={`px-2.5 py-1 rounded text-[11px] font-medium whitespace-nowrap cursor-pointer border ${
+            className={`rounded text-[11px] font-medium whitespace-nowrap shrink-0 cursor-pointer border ${
+              isMobile ? 'min-h-[44px] px-3' : 'px-2.5 py-1'
+            } ${
               activeFilter === cat
                 ? 'bg-amber-500/20 text-amber-200 border-amber-400/60'
                 : 'bg-slate-900 text-slate-300 border-slate-800 hover:border-slate-700'

@@ -1030,9 +1030,9 @@ export function FullscreenViewer({
           />
         </div>
 
-        <div className="px-3 py-2 flex flex-wrap items-center justify-between gap-2">
-          {/* Slideshow & Pilots controls */}
-          <div className="flex flex-wrap items-center gap-1.5">
+        <div className="px-2 sm:px-3 py-2 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-1.5 lg:gap-2">
+          {/* Row 1 on phone: Slideshow & Pilots controls */}
+          <div className="flex items-center justify-between sm:justify-start gap-1 sm:gap-1.5 w-full lg:w-auto">
             <button
               type="button"
               data-testid="fullscreen-autoplay-btn"
@@ -1041,16 +1041,16 @@ export function FullscreenViewer({
                 wakeChrome();
                 setIsPlaying((p) => !p);
               }}
-              className={`min-h-[44px] min-w-[44px] px-3 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors ${
+              className={`min-h-[44px] min-w-[44px] px-2 sm:px-3 rounded-lg border text-[11px] sm:text-xs font-semibold inline-flex items-center justify-center gap-1 sm:gap-1.5 cursor-pointer whitespace-nowrap transition-colors ${
                 isPlaying
                   ? 'border-amber-400/70 bg-amber-500/20 text-amber-200'
                   : 'border-slate-700/80 bg-slate-900 hover:bg-slate-800 text-slate-200'
               }`}
             >
               {isPlaying ? (
-                <Pause className="w-3.5 h-3.5" />
+                <Pause className="w-3.5 h-3.5 shrink-0" />
               ) : (
-                <Play className="w-3.5 h-3.5" />
+                <Play className="w-3.5 h-3.5 shrink-0" />
               )}
               <span>
                 {isPlaying
@@ -1070,9 +1070,9 @@ export function FullscreenViewer({
                 updatePrefs({ intervalSec: next });
                 setProgressPct(0);
               }}
-              className="min-h-[44px] min-w-[44px] px-3 rounded-lg border border-slate-700/80 bg-slate-900 hover:bg-slate-800 font-mono-nums text-xs font-semibold text-slate-200 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+              className="min-h-[44px] min-w-[44px] px-2 sm:px-3 rounded-lg border border-slate-700/80 bg-slate-900 hover:bg-slate-800 font-mono-nums text-[11px] sm:text-xs font-semibold text-slate-200 inline-flex items-center justify-center gap-1 sm:gap-1.5 cursor-pointer whitespace-nowrap"
             >
-              <Clock className="w-3.5 h-3.5 text-slate-400" />
+              <Clock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
               <span>{t('library.viewer.intervalSec', { sec: intervalSec })}</span>
             </button>
 
@@ -1089,13 +1089,13 @@ export function FullscreenViewer({
                   : [];
                 updatePrefs({ random: next });
               }}
-              className={`min-h-[44px] min-w-[44px] px-3 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors ${
+              className={`min-h-[44px] min-w-[44px] px-2 sm:px-3 rounded-lg border text-[11px] sm:text-xs font-medium inline-flex items-center justify-center gap-1 sm:gap-1.5 cursor-pointer whitespace-nowrap transition-colors ${
                 randomMode
                   ? 'border-amber-400/70 bg-amber-500/20 text-amber-200'
                   : 'border-slate-700/80 bg-slate-900 hover:bg-slate-800 text-slate-200'
               }`}
             >
-              <Shuffle className="w-3.5 h-3.5" />
+              <Shuffle className="w-3.5 h-3.5 shrink-0" />
               <span>{t('library.viewer.shuffle')}</span>
             </button>
 
@@ -1107,13 +1107,13 @@ export function FullscreenViewer({
                 wakeChrome();
                 setOpenPanel((p) => (p === 'pilots' ? null : 'pilots'));
               }}
-              className={`min-h-[44px] min-w-[44px] px-3 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors ${
+              className={`min-h-[44px] min-w-[44px] px-2 sm:px-3 rounded-lg border text-[11px] sm:text-xs font-medium inline-flex items-center justify-center gap-1 sm:gap-1.5 cursor-pointer whitespace-nowrap transition-colors ${
                 openPanel === 'pilots'
                   ? 'border-amber-400/70 bg-amber-500/20 text-amber-200'
                   : 'border-slate-700/80 bg-slate-900 hover:bg-slate-800 text-slate-200'
               }`}
             >
-              <Users className="w-3.5 h-3.5" />
+              <Users className="w-3.5 h-3.5 shrink-0" />
               <span>
                 {t('library.viewer.pilotsBtn', {
                   count: selectedPilotSet.size,
@@ -1122,8 +1122,8 @@ export function FullscreenViewer({
             </button>
           </div>
 
-          {/* Zoom, Hide UI & Info controls */}
-          <div className="flex flex-wrap items-center gap-1.5">
+          {/* Row 2 on phone: Zoom, Hide UI & Info controls */}
+          <div className="flex items-center justify-between sm:justify-end gap-1 sm:gap-1.5 w-full lg:w-auto">
             <button
               type="button"
               data-testid="fullscreen-zoom-out"
@@ -1138,7 +1138,7 @@ export function FullscreenViewer({
             </button>
             <span
               data-testid="fullscreen-zoom-value"
-              className="min-w-[52px] text-center font-mono-nums text-xs font-semibold text-slate-200"
+              className="min-w-[44px] sm:min-w-[52px] text-center font-mono-nums text-xs font-semibold text-slate-200"
             >
               {zoomPct}%
             </span>
@@ -1157,27 +1157,31 @@ export function FullscreenViewer({
             <button
               type="button"
               data-testid="fullscreen-zoom-fit"
+              aria-label={t('library.viewer.fitFrame')}
+              title={t('library.viewer.fitFrame')}
               onClick={() => {
                 wakeChrome();
                 resetZoom();
               }}
-              className="min-h-[44px] min-w-[44px] px-3 rounded-lg border border-slate-700/80 bg-slate-900 hover:bg-slate-800 text-xs font-medium text-slate-200 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+              className="min-h-[44px] min-w-[44px] px-2.5 sm:px-3 rounded-lg border border-slate-700/80 bg-slate-900 hover:bg-slate-800 text-xs font-medium text-slate-200 inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
             >
-              <Maximize className="w-3.5 h-3.5" />
-              <span>{t('library.viewer.fitFrame')}</span>
+              <Maximize className="w-3.5 h-3.5 shrink-0" />
+              <span className="hidden sm:inline">{t('library.viewer.fitFrame')}</span>
             </button>
             <button
               type="button"
               data-testid="fullscreen-hide-ui-btn"
+              aria-label={t('library.viewer.hideUi')}
+              title={t('library.viewer.hideUi')}
               onClick={() => {
                 suppressWakeUntilRef.current = Date.now() + 200;
                 if (idleTimerRef.current) clearTimeout(idleTimerRef.current);
                 setUiHidden(true);
               }}
-              className="min-h-[44px] min-w-[44px] px-3 rounded-lg border border-slate-700/80 bg-slate-900 hover:bg-slate-800 text-xs font-medium text-slate-200 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+              className="min-h-[44px] min-w-[44px] px-2.5 sm:px-3 rounded-lg border border-slate-700/80 bg-slate-900 hover:bg-slate-800 text-xs font-medium text-slate-200 inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
             >
-              <EyeOff className="w-3.5 h-3.5" />
-              <span>{t('library.viewer.hideUi')}</span>
+              <EyeOff className="w-3.5 h-3.5 shrink-0" />
+              <span className="hidden sm:inline">{t('library.viewer.hideUi')}</span>
             </button>
             <button
               type="button"
@@ -1200,11 +1204,11 @@ export function FullscreenViewer({
         </div>
       </div>
 
-      {/* Left Pilots Panel (does NOT auto-hide) */}
+      {/* Left Pilots Panel (sheet filling screen width on phone; floating card on md+) */}
       {openPanel === 'pilots' && (
         <aside
           data-testid="fullscreen-pilots-panel"
-          className="fixed left-3 top-16 bottom-24 z-30 w-[min(340px,calc(100vw-24px))] rounded-xl border border-slate-700/90 bg-slate-950/95 shadow-2xl flex flex-col overflow-hidden"
+          className="fixed inset-x-0 bottom-0 top-auto max-h-[82vh] w-full rounded-t-2xl border-t border-slate-700/90 md:inset-x-auto md:left-3 md:top-16 md:bottom-24 md:max-h-none md:w-[340px] md:rounded-xl md:border z-30 bg-slate-950/95 shadow-2xl flex flex-col overflow-hidden"
         >
           <div className="shrink-0 px-3.5 py-2.5 border-b border-slate-800 flex items-center justify-between gap-2">
             <h2 className="text-sm font-semibold text-slate-100">
@@ -1308,11 +1312,11 @@ export function FullscreenViewer({
         </aside>
       )}
 
-      {/* Right Info Panel (does NOT auto-hide; follows current image) */}
+      {/* Right Info Panel (sheet filling screen width on phone; floating card on md+) */}
       {openPanel === 'info' && (
         <aside
           data-testid="fullscreen-info-panel"
-          className="fixed right-3 top-16 z-30 w-[min(300px,calc(100vw-24px))] rounded-xl border border-slate-700/90 bg-slate-950/95 shadow-2xl overflow-hidden"
+          className="fixed inset-x-0 bottom-0 top-auto max-h-[82vh] w-full rounded-t-2xl border-t border-slate-700/90 md:inset-x-auto md:right-3 md:top-16 md:bottom-auto md:max-h-none md:w-[300px] md:rounded-xl md:border z-30 bg-slate-950/95 shadow-2xl overflow-hidden"
         >
           <div className="px-3.5 py-2.5 border-b border-slate-800 flex items-center justify-between gap-2">
             <h2 className="text-sm font-semibold text-slate-100">

@@ -72,7 +72,9 @@ export function PilotStoryTab({
         type="button"
         data-testid={`${testPrefix}-read-cta`}
         onClick={() => onOpenChapter(ctaChapterNumber)}
-        className="w-full h-10 px-4 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+        className={`w-full px-4 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer ${
+          isMobile ? 'min-h-[44px]' : 'h-10'
+        }`}
       >
         <BookOpen className="w-4 h-4 shrink-0" />
         <span>{ctaLabel}</span>

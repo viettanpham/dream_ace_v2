@@ -210,7 +210,7 @@ export function StoryReader({
             aria-label={t('library.story.fontSmallerAria')}
             disabled={fontIdx <= 0}
             onClick={() => setFontIdx((i) => Math.max(0, i - 1))}
-            className="h-8 px-2.5 rounded border border-slate-700/80 bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-xs font-semibold text-slate-200 cursor-pointer"
+            className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-8 px-2.5 rounded border border-slate-700/80 bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-xs font-semibold text-slate-200 cursor-pointer"
           >
             {t('library.story.fontSmaller')}
           </button>
@@ -222,7 +222,7 @@ export function StoryReader({
             onClick={() =>
               setFontIdx((i) => Math.min(FONT_SIZE_CLASSES.length - 1, i + 1))
             }
-            className="h-8 px-2.5 rounded border border-slate-700/80 bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-xs font-semibold text-slate-200 cursor-pointer"
+            className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-8 px-2.5 rounded border border-slate-700/80 bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-xs font-semibold text-slate-200 cursor-pointer"
           >
             {t('library.story.fontLarger')}
           </button>
@@ -231,7 +231,7 @@ export function StoryReader({
             type="button"
             data-testid="story-reader-close"
             onClick={handleClose}
-            className="h-8 px-3 rounded border border-slate-700/80 bg-slate-900 hover:bg-slate-800 text-xs font-medium text-slate-200 inline-flex items-center gap-1.5 cursor-pointer"
+            className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-8 px-3 rounded border border-slate-700/80 bg-slate-900 hover:bg-slate-800 text-xs font-medium text-slate-200 inline-flex items-center justify-center gap-1.5 cursor-pointer"
           >
             <X className="w-3.5 h-3.5" />
             <span>{t('library.close')}</span>
@@ -330,7 +330,7 @@ export function StoryReader({
             onClick={() => {
               if (prevRef) onSelectChapter(prevRef.chapterNumber);
             }}
-            className="h-9 px-3.5 rounded border border-slate-700/80 bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-xs font-medium text-slate-200 inline-flex items-center gap-1.5 cursor-pointer"
+            className="min-h-[44px] sm:min-h-0 sm:h-9 px-3.5 rounded border border-slate-700/80 bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-xs font-medium text-slate-200 inline-flex items-center gap-1.5 cursor-pointer"
           >
             <ChevronLeft className="w-4 h-4" />
             <span>{t('library.story.prevChapter')}</span>
@@ -352,7 +352,7 @@ export function StoryReader({
             onClick={() => {
               if (nextRef) onSelectChapter(nextRef.chapterNumber);
             }}
-            className="h-9 px-3.5 rounded border border-slate-700/80 bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-xs font-medium text-slate-200 inline-flex items-center gap-1.5 cursor-pointer"
+            className="min-h-[44px] sm:min-h-0 sm:h-9 px-3.5 rounded border border-slate-700/80 bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-xs font-medium text-slate-200 inline-flex items-center gap-1.5 cursor-pointer"
           >
             <span>{t('library.story.nextChapter')}</span>
             <ChevronRight className="w-4 h-4" />
