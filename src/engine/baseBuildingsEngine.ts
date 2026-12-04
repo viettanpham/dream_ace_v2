@@ -92,7 +92,9 @@ function toCompletedBuildingInputs(
  * Returns the effective tier of a base after applying completed "Mở rộng căn cứ" upgrades (cap 4; capitals unchanged).
  */
 export function getEffectiveBaseTier(
-  life: Pick<BaseLifeState, 'tier' | 'traits' | 'buildings' | 'pop' | 'garrison' | 'support'>,
+  life: Pick<BaseLifeState, 'tier' | 'traits' | 'buildings' | 'pop' | 'garrison' | 'support'> & {
+    effectRows?: BaseLifeState['effectRows'];
+  },
   cfg: BaseLifeConfig,
   baseType?: BaseType
 ): number {
@@ -105,6 +107,7 @@ export function getEffectiveBaseTier(
       pop: life.pop,
       garrison: life.garrison,
       support: life.support,
+      effects: life.effectRows,
     },
     cfg
   ).effectiveTier;

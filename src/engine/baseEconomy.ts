@@ -158,6 +158,7 @@ export function getBaseGarrisonCap(
       traits: life.traits,
       buildings: toCompletedBuildingInputs(life.buildings),
       pop: life.pop,
+      effects: life.effectRows,
     },
     cfg
   );
@@ -178,6 +179,7 @@ export function getBaseSupportCap(
       traits: life.traits,
       buildings: toCompletedBuildingInputs(life.buildings),
       pop: life.pop,
+      effects: life.effectRows,
     },
     cfg
   );
@@ -208,6 +210,7 @@ export function computeBaseLifeMonthlyCredits(
       traits: life?.traits ?? [],
       buildings: life ? toCompletedBuildingInputs(life.buildings) : [],
       pop: life?.pop,
+      effects: life?.effectRows,
     },
     cfg
   );

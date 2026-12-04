@@ -25,6 +25,7 @@ import {
   type MonthlyMedalCounts,
 } from './monthlyEconomy';
 import { applyMonthlyBaseEconomy } from './baseEconomy';
+import { refreshBaseEffects } from './baseEffects';
 import { initBaseLife } from './baseLife';
 import { sanitizeBaseLifeConfig } from './baseLifeConfig';
 import { runMonthlyManagersTick } from './managers';
@@ -483,6 +484,10 @@ export function advanceCampaignMonth(
       managerSalaryPaid = mgrRes.salaryPaid;
       managersLeftIds = mgrRes.leftIds;
     }
+    nextPilotEcon = refreshBaseEffects(nextPilotEcon, {
+      nation: nationCfg,
+      baseLife: resolvedLifeCfg,
+    });
 
     return {
       pilot: nextPilotEcon,
@@ -534,6 +539,10 @@ export function advanceCampaignMonth(
     managerSalaryPaid = mgrRes.salaryPaid;
     managersLeftIds = mgrRes.leftIds;
   }
+  nextPilotPlain = refreshBaseEffects(nextPilotPlain, {
+    nation: nationCfg,
+    baseLife: baseLifeCfg,
+  });
 
   return {
     pilot: nextPilotPlain,

@@ -1,6 +1,14 @@
 import { getRosterById } from '../data/characterRoster';
 import { DEFAULT_MANAGER_EFFECTS } from '../data/managerEffects';
-import type { NationConfig, NationPolicyEffect } from '../types/game';
+import type {
+  AdminConfig,
+  BaseEffectRow,
+  BaseLifeConfig,
+  BaseRuntimeState,
+  NationConfig,
+  NationPolicyEffect,
+  PilotAccount,
+} from '../types/game';
 
 export type EffectKeyUnit = '%' | 'điểm' | 'ngày' | 'x' | '';
 export type EffectKeyStatus = 'active' | 'later';
@@ -179,3 +187,198 @@ export function formatEffectRow(
       : unit;
   return `${label} ${sign}${val} ${unitDisplay}`;
 }
+
+export type BaseEffectAdminConfigInput =
+  | Partial<Omit<AdminConfig, 'nation' | 'baseLife'>> & {
+      nation?: Partial<NationConfig> | null;
+      baseLife?: Partial<BaseLifeConfig> | null;
+    }
+  | null
+  | undefined;
+
+export type BaseEffectProvider = (
+  pilot: PilotAccount,
+  sectorId: string,
+  adminConfig?: BaseEffectAdminConfigInput
+) => BaseEffectRow[];
+
+const baseEffectProviders = new Map<string, BaseEffectProvider>();
+
+export function registerBaseEffectProvider(
+  name: string,
+  fn: BaseEffectProvider
+): void {
+  const key = name.trim();
+  if (!key) return;
+  baseEffectProviders.set(key, fn);
+}
+
+export function unregisterBaseEffectProvider(name: string): void {
+  baseEffectProviders.delete(name.trim());
+}
+
+export function getRegisteredBaseEffectProviderNames(): string[] {
+  return Array.from(baseEffectProviders.keys());
+}
+
+export function sanitizeBaseEffectRows(
+  raw: unknown
+): BaseEffectRow[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const out: BaseEffectRow[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const row = item as Partial<BaseEffectRow>;
+    if (
+      typeof row.key !== 'string' ||
+      row.key.trim().length === 0 ||
+      typeof row.value !== 'number' ||
+      !Number.isFinite(row.value) ||
+      typeof row.src !== 'string' ||
+      row.src.trim().length === 0
+    ) {
+      continue;
+    }
+    out.push({
+      key: row.key.trim(),
+      value: row.value,
+      src: row.src.trim(),
+    });
+  }
+  return out.length > 0 ? out : undefined;
+}
+
+function effectRowsEqual(
+  a: readonly BaseEffectRow[] | undefined,
+  b: readonly BaseEffectRow[] | undefined
+): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    if (
+      a[i].key !== b[i].key ||
+      a[i].value !== b[i].value ||
+      a[i].src !== b[i].src
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Recomputes cached `life.effectRows` for every base that has a `life` object
+ * by running all registered base effect providers.
+ * Empty list removes `effectRows` so saves without active effects stay identical.
+ */
+export function refreshBaseEffects(
+  pilot: PilotAccount,
+  adminConfig?: BaseEffectAdminConfigInput
+): PilotAccount {
+  const baseStates = pilot.baseStates;
+  if (!baseStates || typeof baseStates !== 'object') return pilot;
+
+  let changed = false;
+  let nextBaseStates: Record<string, BaseRuntimeState> | null = null;
+
+  for (const [sectorId, bs] of Object.entries(baseStates)) {
+    if (!bs || !bs.life) continue;
+
+    const collected: BaseEffectRow[] = [];
+    for (const provider of baseEffectProviders.values()) {
+      const produced = provider(pilot, sectorId, adminConfig);
+      if (!Array.isArray(produced) || produced.length === 0) continue;
+      for (const row of produced) {
+        if (
+          !row ||
+          typeof row.key !== 'string' ||
+          row.key.trim().length === 0 ||
+          typeof row.value !== 'number' ||
+          !Number.isFinite(row.value) ||
+          typeof row.src !== 'string' ||
+          row.src.trim().length === 0
+        ) {
+          continue;
+        }
+        collected.push({
+          key: row.key.trim(),
+          value: row.value,
+          src: row.src.trim(),
+        });
+      }
+    }
+
+    const nextRows = collected.length > 0 ? collected : undefined;
+    const prevRows = bs.life.effectRows;
+    if (effectRowsEqual(prevRows, nextRows)) continue;
+
+    if (!nextBaseStates) {
+      nextBaseStates = { ...baseStates };
+    }
+    if (nextRows) {
+      nextBaseStates[sectorId] = {
+        ...bs,
+        life: {
+          ...bs.life,
+          effectRows: nextRows,
+        },
+      };
+    } else {
+      const { effectRows: _removed, ...restLife } = bs.life;
+      nextBaseStates[sectorId] = {
+        ...bs,
+        life: restLife,
+      };
+    }
+    changed = true;
+  }
+
+  if (!changed || !nextBaseStates) return pilot;
+  return {
+    ...pilot,
+    baseStates: nextBaseStates,
+  };
+}
+
+export interface BaseEffectBreakdownRow {
+  src: string;
+  key: string;
+  value: number;
+  active: boolean;
+}
+
+/**
+ * Returns UI-ready breakdown rows from cached `life.effectRows`,
+ * marking active keys as `active: true` and PHẦN 2 / unknown keys as `active: false`.
+ */
+export function getBaseEffectBreakdown(
+  life: { effectRows?: readonly BaseEffectRow[] } | null | undefined
+): BaseEffectBreakdownRow[] {
+  const rows = life?.effectRows;
+  if (!Array.isArray(rows) || rows.length === 0) return [];
+  const out: BaseEffectBreakdownRow[] = [];
+  for (const row of rows) {
+    if (
+      !row ||
+      typeof row.key !== 'string' ||
+      row.key.trim().length === 0 ||
+      typeof row.value !== 'number' ||
+      !Number.isFinite(row.value) ||
+      typeof row.src !== 'string' ||
+      row.src.trim().length === 0
+    ) {
+      continue;
+    }
+    const key = row.key.trim();
+    out.push({
+      src: row.src.trim(),
+      key,
+      value: row.value,
+      active: isEffectActive(key),
+    });
+  }
+  return out;
+}
+
+

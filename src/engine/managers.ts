@@ -5,6 +5,7 @@ import {
 } from '../data/characterRoster';
 import { getMapNodeById, getMapNodes } from '../data/maps';
 import type {
+  BaseEffectRow,
   BaseLifeConfig,
   ManagerActionPayer,
   ManagerActionReason,
@@ -16,6 +17,11 @@ import type {
   WorldNewsEntry,
 } from '../types/game';
 import { getEffectiveBaseTier } from './baseBuildingsEngine';
+import {
+  getManagerEffectRows,
+  registerBaseEffectProvider,
+  type BaseEffectAdminConfigInput,
+} from './baseEffects';
 import { getBaseModifiers } from './baseModifiers';
 import { sanitizeBaseLifeConfig } from './baseLifeConfig';
 import { getSectorFaction, neighbours } from './frontline';
@@ -691,6 +697,7 @@ export function computeBaseManagerNeeds(
         traits: life.traits,
         buildings: completedBuildings,
         pop: life.pop,
+        effects: life.effectRows,
       },
       lifeCfg
     );
@@ -1091,3 +1098,29 @@ export function runMonthlyManagersTick(
     news,
   };
 }
+
+export function managerBaseEffectProvider(
+  pilot: PilotAccount,
+  sectorId: string,
+  adminConfig?: BaseEffectAdminConfigInput
+): BaseEffectRow[] {
+  const nationCfg = sanitizeNationConfig(adminConfig?.nation);
+  if (!nationCfg.switches.managers) return [];
+  if (getSectorFaction(pilot, sectorId) !== 'allied') return [];
+  const activeIds = getBaseManagers(pilot, sectorId);
+  if (activeIds.length === 0) return [];
+  const rows: BaseEffectRow[] = [];
+  for (const id of activeIds) {
+    const char = getVssManagerById(id);
+    if (!char) continue;
+    const src = `manager:${char.code}`;
+    const effects = getManagerEffectRows(id, nationCfg);
+    for (const eff of effects) {
+      rows.push({ key: eff.key, value: eff.value, src });
+    }
+  }
+  return rows;
+}
+
+registerBaseEffectProvider('managers', managerBaseEffectProvider);
+

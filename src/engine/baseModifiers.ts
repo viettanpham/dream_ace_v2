@@ -4,11 +4,13 @@ import {
 } from '../data/baseBuildings';
 import { DEFAULT_BASE_TRAITS } from '../data/baseTraits';
 import type {
+  BaseEffectRow,
   BaseLifeBuildingDef,
   BaseLifeConfig,
   BaseLifeGarrisonState,
   BaseType,
 } from '../types/game';
+import { sumEffectRows } from './baseEffects';
 
 export interface BaseLifeBuildingInstanceInput {
   id: string;
@@ -25,6 +27,7 @@ export interface BaseLifeModifierInput {
   staffAvailable?: number;
   garrison?: BaseLifeGarrisonState;
   support?: BaseLifeGarrisonState;
+  effects?: readonly BaseEffectRow[];
 }
 
 export interface BaseModifiers {
@@ -47,6 +50,7 @@ export interface BaseModifiers {
   siegeShieldRegenPct: number;
   hiddenFromIntel: boolean;
   effectiveTier: number;
+  extra: Partial<Record<string, number>>;
 }
 
 function round2(n: number): number {
@@ -251,6 +255,55 @@ export function getBaseModifiers(
     }
   }
 
+  const extra: Partial<Record<string, number>> = {};
+  if (Array.isArray(safeLife.effects) && safeLife.effects.length > 0) {
+    const { active } = sumEffectRows(safeLife.effects);
+    for (const [key, val] of Object.entries(active)) {
+      if (typeof val !== 'number' || !Number.isFinite(val)) continue;
+      switch (key) {
+        case 'incomePct':
+          incomePct += val;
+          break;
+        case 'supplyDecayPct':
+          supplyDecayPct += val;
+          break;
+        case 'popGrowthPct':
+          popGrowthPct += val;
+          break;
+        case 'attractionPct':
+          attractionPct += val;
+          break;
+        case 'repairFeePct':
+          repairFeePct += val;
+          break;
+        case 'repairDaysMinus':
+          repairDaysMinus += val;
+          break;
+        case 'garrisonCapPlus':
+          garrisonCapPlus += val;
+          break;
+        case 'chiVienPct':
+          chiVienPct += val;
+          break;
+        case 'tensionRatePct':
+          tensionRatePct += val;
+          break;
+        case 'defPct':
+          defPct += val;
+          break;
+        case 'pirateMult':
+          pirateMult *= val;
+          break;
+        case 'siegeShieldRegenPct':
+          siegeShieldRegenPct += val;
+          break;
+        default:
+          extra[key] = round2(val);
+          break;
+      }
+    }
+  }
+
   return {
     incomePct: round2(incomePct),
     supplyDecayPct: round2(supplyDecayPct),
@@ -271,5 +324,6 @@ export function getBaseModifiers(
     siegeShieldRegenPct: round2(siegeShieldRegenPct),
     hiddenFromIntel,
     effectiveTier,
+    extra,
   };
 }

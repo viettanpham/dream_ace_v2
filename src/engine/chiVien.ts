@@ -146,6 +146,7 @@ export function getChiVienCandidates(
         traits: senderLife.traits,
         buildings: toCompletedBuildingInputs(senderLife.buildings),
         pop: senderLife.pop,
+        effects: senderLife.effectRows,
       },
       cfg
     );
@@ -236,6 +237,7 @@ export function computeChiVienAutoPower(
             traits: life.traits,
             buildings: toCompletedBuildingInputs(life.buildings),
             pop: life.pop,
+            effects: life.effectRows,
           },
           cfg
         )
@@ -357,6 +359,7 @@ export function applyPostBattleGarrisonConsequences(
         traits: life.traits,
         buildings: toCompletedBuildingInputs(life.buildings),
         pop: life.pop,
+        effects: life.effectRows,
       },
       cfg
     );

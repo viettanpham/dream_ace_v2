@@ -451,6 +451,12 @@ export interface BaseMission {
   rewardWp: number;
 }
 
+export interface BaseEffectRow {
+  key: string;
+  value: number;
+  src: string;
+}
+
 export interface BaseLifeState {
   tier: number;
   pop: number;
@@ -467,6 +473,7 @@ export interface BaseLifeState {
   autoRefill?: boolean;
   missions?: BaseMission[];
   intelUntil?: number;
+  effectRows?: BaseEffectRow[];
 }
 
 export type WorldNewsKind =

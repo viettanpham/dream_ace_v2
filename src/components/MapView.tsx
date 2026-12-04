@@ -620,6 +620,7 @@ export function MapView() {
               pop: life.pop,
               garrison: life.garrison,
               support: life.support,
+              effects: life.effectRows,
             },
             baseLifeCfg
           )

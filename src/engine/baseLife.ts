@@ -23,6 +23,7 @@ import { DEFAULT_BASE_LIFE_CONFIG } from './baseLifeConfig';
 import { completeFinishedBuildingsForLife } from './baseBuildingsEngine';
 import { resolveClashesForDay } from './baseClashes';
 import { tryAutoRefillBaseGarrison } from './baseEconomy';
+import { refreshBaseEffects, sanitizeBaseEffectRows } from './baseEffects';
 import { refreshBaseMissionsForDay } from './baseMissions';
 import { getBaseModifiers } from './baseModifiers';
 import { getSectorFaction, neighbours } from './frontline';
@@ -255,6 +256,7 @@ export function sanitizeBaseLifeState(
     src.intelUntil >= 0
       ? Math.floor(src.intelUntil)
       : undefined;
+  const effectRows = sanitizeBaseEffectRows(src.effectRows);
 
   return {
     tier,
@@ -272,6 +274,7 @@ export function sanitizeBaseLifeState(
     ...(autoRefill !== undefined ? { autoRefill } : {}),
     ...(missions !== undefined ? { missions } : {}),
     ...(intelUntil !== undefined ? { intelUntil } : {}),
+    ...(effectRows !== undefined ? { effectRows } : {}),
   };
 }
 
@@ -523,6 +526,7 @@ export function initBaseLife(
         traits: draftLife.traits,
         buildings: toCompletedBuildingInputs(draftLife.buildings),
         pop: draftLife.pop,
+        effects: draftLife.effectRows,
       },
       cfg
     );
@@ -637,6 +641,7 @@ export function runLifeUpdate(
         pop: lifeWithDoneBuilds.pop,
         garrison: lifeWithDoneBuilds.garrison,
         support: lifeWithDoneBuilds.support,
+        effects: lifeWithDoneBuilds.effectRows,
       },
       cfg
     );
@@ -900,6 +905,7 @@ export function advanceBaseLifeToDay(
   raidNotices: RaidStrikeResult[];
 } {
   const targetDay = Math.max(0, Math.floor(pilot.worldClock?.worldDay ?? 0));
+  const effectRefreshCfg = { nation: nationCfg, baseLife: cfg };
   if (!cfg.switches.life) {
     if (nationCfg?.switches?.managers) {
       const arrived = processManagerTransferArrivals(
@@ -908,9 +914,19 @@ export function advanceBaseLifeToDay(
         nationCfg,
         cfg
       );
-      return { pilot: arrived, blocksRun: 0, news: [], raidNotices: [] };
+      return {
+        pilot: refreshBaseEffects(arrived, effectRefreshCfg),
+        blocksRun: 0,
+        news: [],
+        raidNotices: [],
+      };
     }
-    return { pilot, blocksRun: 0, news: [], raidNotices: [] };
+    return {
+      pilot: refreshBaseEffects(pilot, effectRefreshCfg),
+      blocksRun: 0,
+      news: [],
+      raidNotices: [],
+    };
   }
   const rawLastSim = pilot.worldClock?.lastSimDay;
   const hasLastSim =
@@ -956,6 +972,7 @@ export function advanceBaseLifeToDay(
         cfg
       );
     }
+    currentPilot = refreshBaseEffects(currentPilot, effectRefreshCfg);
     // On first initialization (lastSimDay === null), record lastSimDay = targetDay
     const nextLastSimDay = hasLastSim ? prevSimDay : targetDay;
     if (
@@ -1040,6 +1057,7 @@ export function advanceBaseLifeToDay(
       cfg
     );
   }
+  currentPilot = refreshBaseEffects(currentPilot, effectRefreshCfg);
 
   const finalLastSimDay =
     rawElapsed > cappedElapsed ? targetDay : lastSimulatedDay;

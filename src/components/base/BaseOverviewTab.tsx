@@ -49,6 +49,7 @@ export function computeProjectedDailyPopGrowthPct(
       pop: life.pop,
       garrison: life.garrison,
       support: life.support,
+      effects: life.effectRows,
     },
     cfg
   );

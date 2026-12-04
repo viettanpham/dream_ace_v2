@@ -140,6 +140,7 @@ import {
 } from '../engine/baseMissions';
 import { sanitizeBaseLifeConfig } from '../engine/baseLifeConfig';
 import { sanitizeNationConfig } from '../engine/nationConfig';
+import { refreshBaseEffects } from '../engine/baseEffects';
 import {
   applyAssignManager,
   applyDismissManager,
@@ -1871,11 +1872,14 @@ function finalizeBattleOutcome(
       pilotAfterPending = lifeRes.pilot;
       lifeRaidNotices = lifeRes.raidNotices;
     } else if (state.adminConfig.nation?.switches?.managers) {
-      pilotAfterPending = processManagerTransferArrivals(
-        pilotAfterPending,
-        Math.floor(pilotAfterPending.worldClock.worldDay),
-        state.adminConfig.nation,
-        baseLifeCfg
+      pilotAfterPending = refreshBaseEffects(
+        processManagerTransferArrivals(
+          pilotAfterPending,
+          Math.floor(pilotAfterPending.worldClock.worldDay),
+          state.adminConfig.nation,
+          baseLifeCfg
+        ),
+        state.adminConfig
       );
     }
   }
@@ -3466,7 +3470,8 @@ export const useGameStore = create<GameStoreState>()(
         );
         if (res.ok && res.pilot) {
           soundFx.playConfirm();
-          set({ pilot: res.pilot, hasSaveData: true });
+          const nextPilot = refreshBaseEffects(res.pilot, state.adminConfig);
+          set({ pilot: nextPilot, hasSaveData: true });
           return { ok: true, cost: res.cost };
         }
         return { ok: false, reason: res.reason };
@@ -3483,7 +3488,8 @@ export const useGameStore = create<GameStoreState>()(
         );
         if (res.ok && res.pilot) {
           soundFx.playConfirm();
-          set({ pilot: res.pilot, hasSaveData: true });
+          const nextPilot = refreshBaseEffects(res.pilot, state.adminConfig);
+          set({ pilot: nextPilot, hasSaveData: true });
           return { ok: true };
         }
         return { ok: false, reason: res.reason };
@@ -3498,7 +3504,8 @@ export const useGameStore = create<GameStoreState>()(
         );
         if (res.ok && res.pilot) {
           soundFx.playConfirm();
-          set({ pilot: res.pilot, hasSaveData: true });
+          const nextPilot = refreshBaseEffects(res.pilot, state.adminConfig);
+          set({ pilot: nextPilot, hasSaveData: true });
           return { ok: true };
         }
         return { ok: false, reason: res.reason };
@@ -3513,7 +3520,8 @@ export const useGameStore = create<GameStoreState>()(
         );
         if (res.ok && res.pilot) {
           soundFx.playConfirm();
-          set({ pilot: res.pilot, hasSaveData: true });
+          const nextPilot = refreshBaseEffects(res.pilot, state.adminConfig);
+          set({ pilot: nextPilot, hasSaveData: true });
           return { ok: true };
         }
         return { ok: false, reason: res.reason };
@@ -3528,7 +3536,8 @@ export const useGameStore = create<GameStoreState>()(
           state.adminConfig.nation
         );
         if (res.ok && res.pilot) {
-          set({ pilot: res.pilot, hasSaveData: true });
+          const nextPilot = refreshBaseEffects(res.pilot, state.adminConfig);
+          set({ pilot: nextPilot, hasSaveData: true });
           return { ok: true };
         }
         return { ok: false, reason: res.reason };
@@ -3542,7 +3551,8 @@ export const useGameStore = create<GameStoreState>()(
           state.adminConfig.nation
         );
         if (res.ok && res.pilot) {
-          set({ pilot: res.pilot, hasSaveData: true });
+          const nextPilot = refreshBaseEffects(res.pilot, state.adminConfig);
+          set({ pilot: nextPilot, hasSaveData: true });
           return { ok: true };
         }
         return { ok: false, reason: res.reason };
@@ -3690,11 +3700,14 @@ export const useGameStore = create<GameStoreState>()(
             )
           : state.adminConfig.nation?.switches?.managers
             ? {
-                pilot: processManagerTransferArrivals(
-                  pilotWithClock,
-                  Math.floor(pilotWithClock.worldClock.worldDay),
-                  state.adminConfig.nation,
-                  baseLifeCfg
+                pilot: refreshBaseEffects(
+                  processManagerTransferArrivals(
+                    pilotWithClock,
+                    Math.floor(pilotWithClock.worldClock.worldDay),
+                    state.adminConfig.nation,
+                    baseLifeCfg
+                  ),
+                  state.adminConfig
                 ),
                 blocksRun: 0,
                 news: [],

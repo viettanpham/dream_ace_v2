@@ -442,4 +442,22 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/i18n/vi.ts — NAT-2 added Vietnamese `worldNews.manager_*` strings
 - src/i18n/en.ts — NAT-2 added English `worldNews.manager_*` strings
 - src/engine/__tests__/nat2.test.ts — NAT-2 5 tests (switches OFF unchanged, hire/migration/dismiss, assign/transfer/arrival/lock/recall, salary/unpaid-leave/base-lost recall, greedy auto-assign/fit/locked guard)
+- src/types/game.ts — NAT-3a added `BaseEffectRow` and optional `BaseLifeState.effectRows?`
+- src/engine/baseEffects.ts — NAT-3a added `registerBaseEffectProvider()`, `unregisterBaseEffectProvider()`, `sanitizeBaseEffectRows()`, `refreshBaseEffects()`, and `getBaseEffectBreakdown()`
+- src/engine/baseModifiers.ts — NAT-3a added `BaseLifeModifierInput.effects?`, `BaseModifiers.extra`, and summed active effect row aggregation in `getBaseModifiers()`
+- src/engine/managers.ts — NAT-3a registered `managerBaseEffectProvider` (`src: 'manager:Mxx'`) and passed `effects: life.effectRows` in `computeBaseManagerNeeds()`
+- src/engine/baseLife.ts — NAT-3a sanitized `effectRows` in `sanitizeBaseLifeState()`, called `refreshBaseEffects()` at end of `advanceBaseLifeToDay()`, and passed `effects` to `getBaseModifiers()`
+- src/engine/mapWorld.ts — NAT-3a called `refreshBaseEffects()` after month tick in `advanceCampaignMonth()`
+- src/store/useGameStore.ts — NAT-3a called `refreshBaseEffects()` after all 6 manager actions and fallback transfer-arrival ticks
+- src/engine/baseEconomy.ts — NAT-3a passed `effects: life.effectRows` at all 3 `getBaseModifiers()` call sites
+- src/engine/baseClashes.ts — NAT-3a passed `effects: life.effectRows` in `computeSideAutoPower()`
+- src/engine/baseBuildingsEngine.ts — NAT-3a passed `effects: life.effectRows` in `getEffectiveBaseTier()`
+- src/engine/chiVien.ts — NAT-3a passed `effects: life.effectRows` at all 3 `getBaseModifiers()` call sites
+- src/engine/combat.ts — NAT-3a passed `effects: sectorLifeForBattle.effectRows` at both `getBaseModifiers()` call sites
+- src/components/base/BaseScreen.tsx — NAT-3a passed `effects: life.effectRows` to `getBaseModifiers()`
+- src/components/base/BaseForcesTab.tsx — NAT-3a passed `effects: life.effectRows` to `getBaseModifiers()`
+- src/components/base/BaseOverviewTab.tsx — NAT-3a passed `effects: life.effectRows` to `getBaseModifiers()`
+- src/components/MapView.tsx — NAT-3a passed `effects: life.effectRows` to `getBaseModifiers()`
+- src/engine/__tests__/nat3a.test.ts — NAT-3a 4 tests (no rows identical, M06 +10 incomePct/extra/migration/breakdown, switches.managers OFF no rows, refresh removes rows on leave)
+
 

@@ -164,6 +164,7 @@ export function computeSideAutoPower(
       traits: life.traits,
       buildings: toCompletedBuildingInputs(life.buildings),
       pop: life.pop,
+      effects: life.effectRows,
     },
     cfg
   );

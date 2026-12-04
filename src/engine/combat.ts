@@ -984,6 +984,7 @@ export function createInitialBattleState(
           .filter((b) => (b.doneDay === null || b.doneDay === undefined) && b.level > 0)
           .map((b) => ({ id: b.id, level: b.level, prebuilt: b.prebuilt })),
         pop: sectorLifeForBattle.pop,
+        effects: sectorLifeForBattle.effectRows,
       },
       baseLifeCfg
     );
@@ -1393,6 +1394,7 @@ export function createInitialBattleState(
           pop: sectorLifeForBattle.pop,
           garrison: sectorLifeForBattle.garrison,
           support: sectorLifeForBattle.support,
+          effects: sectorLifeForBattle.effectRows,
         },
         baseLifeCfg
       );
