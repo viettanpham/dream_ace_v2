@@ -390,3 +390,7 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/components/AdminPanel.tsx — LIFE-10a added `'baselife'` tab (`"Căn cứ"`) right after `'campaign'` with 4 `<AdminGroup>`s and 5 collapsed `<AdminSection>`s
 - src/data/adminTheme.json + src/components/admin/adminSectionMeta.ts + src/i18n/{vi,en}.ts — LIFE-10a added `'baselife'` tab (`Castle`, `#2dd4bf`), 4 `baselife-*` groups, and 5 `ADMIN_SECTION_META` entries + bilingual labels (`"An ninh"`, `"Dân cư"`, etc.)
 - src/components/__tests__/life10a.test.tsx — LIFE-10a 3 tests (4 groups + 5 collapsed sections + Admin search, switch toggle + reset persistence, band 3 `min` re-sort keeping 8 rows)
+- src/store/useGameStore.ts — LIFE-9 added transient `openBaseScreenId` and `openBaseScreen()` (auto-cleared on `setScreen`, `setActiveTab !== 'map'`, `openWarPointShop`)
+- src/components/MapView.tsx — LIFE-9 gated UI (`baseLifeMapMemo`, `registerBaseScreen()`, `isBaseScreenRegistered()`, `resolveNodeSecurityScore()`, `getTensionLineColor()`, briefing chip/stats/enter button, `map-node-security-ring-*`, collapsible `map-intel-block`, `map-tension-toggle` / `map-tension-lane-*`)
+- src/i18n/{vi,en}.ts — LIFE-9 added `map.life.*` bilingual strings (chip, mini-stats, intel block, frontier pairs, skirmish lines, tension toggle)
+- src/components/__tests__/life9.test.tsx — LIFE-9 4 tests (switches-off guard + chip/enemy capital, allied mini-stats + registered button gate, collapsed 5-pair/20-news intel + tap select, tension lane colors + visible security rings)

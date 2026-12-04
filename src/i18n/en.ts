@@ -4275,6 +4275,23 @@ export const EN_TRANSLATIONS = {
     'Skirmish loser takes {dmg} siege HP damage',
   'admin.baselife.clashes.liveExample':
     '{pairs} frontier pairs x {ratio}% = up to {cap} raids; {days}-day muster',
+  'map.life.securityScore': '{label} ({score}/100)',
+  'map.life.statsLine':
+    'Pop {pop} · Supply {supply}% · Fund {fund} CR · Garrison {ready}/{cap}',
+  'map.life.enterBaseBtn': 'Enter base',
+  'map.life.intelTitle': 'Battlefield Intel',
+  'map.life.intelHotPairsTitle': 'Hot frontier pairs',
+  'map.life.intelHotPairLine': '{allied} ↔ {hostile} · Tension {tension}',
+  'map.life.intelNoPairs': 'No frontier pairs yet.',
+  'map.life.intelNewsTitle': 'Recent news',
+  'map.life.intelNoNews': 'No base life news yet.',
+  'map.life.intelDayPrefix': 'Day {day}',
+  'map.life.intelFallback': '{sector}: {kind}',
+  'map.life.tensionToggle': 'Show tension lines',
+  'map.life.skirmishLineWin':
+    'Skirmish at {sector} ↔ {other}: allied win, enemy −1 GEAR',
+  'map.life.skirmishLineLose':
+    'Skirmish at {sector} ↔ {other}: allied defeat (−{shieldLost} shield)',
 } as const;
 
 export type TranslationKey = keyof typeof EN_TRANSLATIONS;

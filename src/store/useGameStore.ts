@@ -607,6 +607,7 @@ interface GameStoreState {
   adminUnlocked: boolean;
   adminPanelOpen: boolean;
   libraryWideView: boolean;
+  openBaseScreenId: string | null;
   autoBattleEnabled: boolean;
   tacticsModalOpen: boolean;
   autoRepeatLimit: AutoRepeatLimit;
@@ -638,6 +639,7 @@ interface GameStoreState {
   setScreen: (screen: ScreenState) => void;
   setActiveTab: (tab: BaseTab) => void;
   setLibraryWideView: (wide: boolean) => void;
+  openBaseScreen: (sectorId: string | null) => void;
   setShopSubTab: (subTab: ShopSubTab) => void;
   openWarPointShop: () => void;
   startCampaign: (pilotName?: string, starterClassId?: MechClassId) => void;
@@ -2268,6 +2270,7 @@ export const useGameStore = create<GameStoreState>()(
       adminUnlocked: readPersistedAdminUnlock(),
       adminPanelOpen: false,
       libraryWideView: false,
+      openBaseScreenId: null,
       autoBattleEnabled: false,
       tacticsModalOpen: false,
       lastRaidNotice: null,
@@ -2295,12 +2298,19 @@ export const useGameStore = create<GameStoreState>()(
         if (isBattleActive(get())) return;
         soundFx.playClick();
         if (screen === 'SHOP') {
-          set({ screen: 'HANGAR', activeTab: 'shop', libraryWideView: false });
+          set({
+            screen: 'HANGAR',
+            activeTab: 'shop',
+            libraryWideView: false,
+            openBaseScreenId: null,
+          });
           return;
         }
         set({
           screen,
-          ...(screen !== 'HANGAR' ? { libraryWideView: false } : {}),
+          ...(screen !== 'HANGAR'
+            ? { libraryWideView: false, openBaseScreenId: null }
+            : {}),
         });
       },
 
@@ -2315,11 +2325,16 @@ export const useGameStore = create<GameStoreState>()(
           screen: 'HANGAR',
           activeTab,
           ...(activeTab !== 'library' ? { libraryWideView: false } : {}),
+          ...(activeTab !== 'map' ? { openBaseScreenId: null } : {}),
         });
       },
 
       setLibraryWideView: (libraryWideView) => {
         set({ libraryWideView });
+      },
+
+      openBaseScreen: (openBaseScreenId) => {
+        set({ openBaseScreenId });
       },
 
       setShopSubTab: (shopSubTab) => {
@@ -2335,6 +2350,7 @@ export const useGameStore = create<GameStoreState>()(
           activeTab: 'shop',
           shopSubTab: 'warpoints',
           libraryWideView: false,
+          openBaseScreenId: null,
         });
       },
 

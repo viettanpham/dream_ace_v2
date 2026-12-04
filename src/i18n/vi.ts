@@ -4278,4 +4278,20 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
     'Bên thua giao tranh nhỏ mất {dmg} HP vây hãm',
   'admin.baselife.clashes.liveExample':
     '{pairs} cặp giáp nhau x {ratio}% = tối đa {cap} đợt tập kích cần đánh; tập kết {days} ngày',
+  'map.life.securityScore': '{label} ({score}/100)',
+  'map.life.statsLine':
+    'Dân {pop} · Tiếp tế {supply}% · Quỹ {fund} CR · Đồn trú {ready}/{cap}',
+  'map.life.enterBaseBtn': 'Vào căn cứ',
+  'map.life.intelTitle': 'Tình báo chiến trường',
+  'map.life.intelHotPairsTitle': 'Điểm nóng biên giới',
+  'map.life.intelHotPairLine': '{allied} ↔ {hostile} · Căng thẳng {tension}',
+  'map.life.intelNoPairs': 'Chưa có cặp biên giới nào.',
+  'map.life.intelNewsTitle': 'Tin tức gần đây',
+  'map.life.intelNoNews': 'Chưa có tin tức đời sống nào.',
+  'map.life.intelDayPrefix': 'Ngày {day}',
+  'map.life.intelFallback': '{sector}: {kind}',
+  'map.life.tensionToggle': 'Hiện đường căng thẳng',
+  'map.life.skirmishLineWin': 'Đụng độ ở {sector} ↔ {other}: ta thắng, địch −1 GEAR',
+  'map.life.skirmishLineLose':
+    'Đụng độ ở {sector} ↔ {other}: ta thua (−{shieldLost} khiên)',
 };
