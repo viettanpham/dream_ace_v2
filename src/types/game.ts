@@ -486,7 +486,8 @@ export type WorldNewsKind =
   | 'building'
   | 'economy'
   | 'mission'
-  | 'managers';
+  | 'managers'
+  | 'policy';
 
 export interface WorldNewsEntry {
   day: number;
@@ -1285,6 +1286,7 @@ export interface PilotAccount {
   nationInbox?: PilotNationInboxState;
   nationWithdraw?: PilotNationWithdrawState;
   nationLedger?: NationLedgerEntry[];
+  nationPolicies?: PilotNationPoliciesState;
 }
 
 export type ManagerStatus = 'candidate' | 'reserve' | 'active' | 'transfer';
@@ -1405,6 +1407,32 @@ export interface NationWithdrawResult {
   reason?: NationWithdrawReason;
   amount?: number;
   remainingLimit?: number;
+}
+
+export interface PilotNationPoliciesState {
+  slots: Array<string | null>;
+  manual: boolean[];
+  lastProposalMonth?: number;
+}
+
+export interface CouncilPolicyPayload {
+  slot: number;
+  from: string | null;
+  to: string | null;
+  votesFor: number;
+  votesAgainst: number;
+  votes: Array<Record<string, boolean>>;
+}
+
+export type PolicyActionReason =
+  | 'switch_off'
+  | 'invalid_slot'
+  | 'invalid_policy'
+  | 'duplicate_policy';
+
+export interface PolicyActionResult {
+  ok: boolean;
+  reason?: PolicyActionReason;
 }
 
 export type EnemyArchetype = 'drone' | 'gunship' | 'sniper' | 'repair_ship';

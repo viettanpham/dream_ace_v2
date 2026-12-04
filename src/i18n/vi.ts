@@ -4811,4 +4811,9 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'command.dialog.frontierTension':
     'Căng thẳng biên giới với {other}: {tension} (nguy cơ {chance}%)',
   'command.dialog.sectionManager': 'Trưởng căn cứ',
+  'worldNews.policy_council':
+    'Chính sách mới: {name} (hội đồng {votesFor}/{votesAgainst})',
+  'worldNews.policy_commander': 'Chính sách mới: {name} (chỉ huy)',
+  'worldNews.policy_auto': 'Chính sách mới: {name} (tự động)',
+  'worldNews.policy_cleared': 'Đã gỡ chính sách ô {slot}',
 };

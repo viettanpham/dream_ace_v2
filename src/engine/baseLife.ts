@@ -53,6 +53,7 @@ const VALID_NEWS_KINDS: ReadonlySet<WorldNewsKind> = new Set([
   'economy',
   'mission',
   'managers',
+  'policy',
 ]);
 
 const INITIAL_OWNER_THREAT_BASELINE = 25;

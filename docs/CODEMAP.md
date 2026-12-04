@@ -519,3 +519,11 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/components/SidebarNav.tsx — CMD-2 added red `openInboxCount` badge on desktop and mobile `"Bộ chỉ huy"` buttons (hidden when switches OFF or 0)
 - src/i18n/vi.ts + src/i18n/en.ts — CMD-2 added `command.tab.fund`, `command.tab.inbox`, `command.fund.*`, `command.inbox.*`, and `command.dialog.*` strings
 - src/components/__tests__/cmd2.test.tsx — CMD-2 5 UI/store tests covering withdraw limit text, deposit/withdraw actions, inbox cards & 4 decisions, red badge counts, and BaseSituationDialog
+- src/types/game.ts — NAT-5 added `'policy'` to `WorldNewsKind`, optional `nationPolicies` on `PilotAccount`, and exported `PilotNationPoliciesState`, `CouncilPolicyPayload`, `PolicyActionReason`, `PolicyActionResult`
+- src/engine/nationPolicies.ts — NAT-5 new module implementing `sanitizePilotNationPolicies`, `policyBaseEffectProvider` (`registerBaseEffectProvider('policy')`), `computeAutoPolicyPicks`, `runMonthlyPoliciesTick` (auto pick + council votes), `applyCouncilPolicyInboxHandler` (`registerInboxKindHandler('council_policy')`), `applySetPolicySlot`, and `applySetPolicySlotAuto`
+- src/engine/baseLife.ts — NAT-5 added `'policy'` to `VALID_NEWS_KINDS`
+- src/engine/mapWorld.ts — NAT-5 wired `runMonthlyPoliciesTick` into `advanceCampaignMonth` before `refreshBaseEffects` when `switches.policies` is ON
+- src/engine/migration.ts — NAT-5 preserved and sanitized `pilot.nationPolicies` via `sanitizePilotNationPolicies` while keeping `CURRENT_SAVE_VERSION = 16`
+- src/store/useGameStore.ts — NAT-5 added `setPolicySlot` and `setPolicySlotAuto` actions calling `refreshBaseEffects`
+- src/utils/worldNewsFormat.ts + src/i18n/vi.ts + src/i18n/en.ts — NAT-5 formatted `'policy'` worldNews (`Chính sách mới: {name} (hội đồng {votesFor}/{votesAgainst})`, commander, auto, cleared)
+- src/engine/__tests__/nat5.test.ts — NAT-5 5 tests covering switch OFF/unknown skip, 2-raid auto-pick Tổng động viên, manual slot lock, council timeout majority + news, and commander veto

@@ -34,6 +34,7 @@ import { sanitizeBaseLifeConfig } from './baseLifeConfig';
 import { runMonthlyManagersTick } from './managers';
 import { sanitizeNationConfig } from './nationConfig';
 import { appendNationLedger, createInboxItem } from './nationInbox';
+import { runMonthlyPoliciesTick } from './nationPolicies';
 import type {
   BaseLifeConfig,
   BaseRuntimeState,
@@ -543,6 +544,16 @@ export function advanceCampaignMonth(
       managerSalaryPaid = mgrRes.salaryPaid;
       managersLeftIds = mgrRes.leftIds;
     }
+    if (nationCfg?.switches?.policies) {
+      const polRes = runMonthlyPoliciesTick(
+        nextPilotEcon,
+        nextMonth,
+        nationCfg,
+        resolvedLifeCfg,
+        rng
+      );
+      nextPilotEcon = polRes.pilot;
+    }
     nextPilotEcon = refreshBaseEffects(nextPilotEcon, {
       nation: nationCfg,
       baseLife: resolvedLifeCfg,
@@ -606,6 +617,16 @@ export function advanceCampaignMonth(
     nextPilotPlain = mgrRes.pilot;
     managerSalaryPaid = mgrRes.salaryPaid;
     managersLeftIds = mgrRes.leftIds;
+  }
+  if (nationCfg?.switches?.policies) {
+    const polRes = runMonthlyPoliciesTick(
+      nextPilotPlain,
+      nextMonth,
+      nationCfg,
+      baseLifeCfg,
+      rng
+    );
+    nextPilotPlain = polRes.pilot;
   }
   nextPilotPlain = refreshBaseEffects(nextPilotPlain, {
     nation: nationCfg,

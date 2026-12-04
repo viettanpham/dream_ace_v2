@@ -154,6 +154,10 @@ import {
   applyWithdrawNationToCommander,
   resolveInboxItem as resolveNationInboxItem,
 } from '../engine/nationInbox';
+import {
+  applySetPolicySlot,
+  applySetPolicySlotAuto,
+} from '../engine/nationPolicies';
 import { applyPostBattleGarrisonConsequences } from '../engine/chiVien';
 import { buildEnrageActivationLogs } from '../engine/enrage';
 import {
@@ -418,6 +422,7 @@ import type {
   NationInboxActionResult,
   NationInboxChoice,
   NationWithdrawResult,
+  PolicyActionResult,
   BattleSummary,
   BattleViewMode,
   CardShopChestKind,
@@ -743,6 +748,8 @@ interface GameStoreState {
     payer?: ManagerActionPayer
   ) => NationInboxActionResult;
   withdrawNationToCommander: (amount: number) => NationWithdrawResult;
+  setPolicySlot: (slot: number, id: string | null) => PolicyActionResult;
+  setPolicySlotAuto: (slot: number) => PolicyActionResult;
 
   // 3-Row Squad Formation actions
   moveSquadUnitRow: (
@@ -3615,6 +3622,40 @@ export const useGameStore = create<GameStoreState>()(
             ? { remainingLimit: res.remainingLimit }
             : {}),
         };
+      },
+
+      setPolicySlot: (slot, id) => {
+        const state = get();
+        const res = applySetPolicySlot(
+          state.pilot,
+          slot,
+          id,
+          state.adminConfig.nation,
+          state.adminConfig.baseLife
+        );
+        if (res.ok && res.pilot) {
+          soundFx.playConfirm();
+          const nextPilot = refreshBaseEffects(res.pilot, state.adminConfig);
+          set({ pilot: nextPilot, hasSaveData: true });
+          return { ok: true };
+        }
+        return { ok: false, reason: res.reason };
+      },
+
+      setPolicySlotAuto: (slot) => {
+        const state = get();
+        const res = applySetPolicySlotAuto(
+          state.pilot,
+          slot,
+          state.adminConfig.nation
+        );
+        if (res.ok && res.pilot) {
+          soundFx.playConfirm();
+          const nextPilot = refreshBaseEffects(res.pilot, state.adminConfig);
+          set({ pilot: nextPilot, hasSaveData: true });
+          return { ok: true };
+        }
+        return { ok: false, reason: res.reason };
       },
 
       repairBaseHp: (sectorId) => {

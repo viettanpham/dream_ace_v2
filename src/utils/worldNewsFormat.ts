@@ -146,6 +146,30 @@ export function formatWorldNewsEntry(
       }
       break;
     }
+    case 'policy': {
+      const name = String(
+        lang === 'en'
+          ? (params.nameEn ?? params.policyId ?? '')
+          : (params.nameVi ?? params.policyId ?? '')
+      );
+      const source = String(params.source ?? '');
+      if (source === 'cleared') {
+        body = t('worldNews.policy_cleared', {
+          slot: Number(params.slot ?? 0) + 1,
+        });
+      } else if (source === 'council') {
+        body = t('worldNews.policy_council', {
+          name,
+          votesFor: Number(params.votesFor ?? 0),
+          votesAgainst: Number(params.votesAgainst ?? 0),
+        });
+      } else if (source === 'commander') {
+        body = t('worldNews.policy_commander', { name });
+      } else {
+        body = t('worldNews.policy_auto', { name });
+      }
+      break;
+    }
     default:
       body = t('map.life.intelFallback', { sector, kind: entry.kind });
       break;

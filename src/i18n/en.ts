@@ -4810,6 +4810,11 @@ export const EN_TRANSLATIONS = {
   'command.dialog.frontierTension':
     'Frontier tension with {other}: {tension} ({chance}% clash chance)',
   'command.dialog.sectionManager': 'Base Manager',
+  'worldNews.policy_council':
+    'New policy: {name} (council {votesFor}/{votesAgainst})',
+  'worldNews.policy_commander': 'New policy: {name} (commander)',
+  'worldNews.policy_auto': 'New policy: {name} (auto)',
+  'worldNews.policy_cleared': 'Cleared policy slot {slot}',
 } as const;
 
 export type TranslationKey = keyof typeof EN_TRANSLATIONS;

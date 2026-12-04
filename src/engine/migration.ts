@@ -235,6 +235,7 @@ import {
   sanitizePilotNationLedger,
   sanitizePilotNationWithdraw,
 } from './nationInbox';
+import { sanitizePilotNationPolicies } from './nationPolicies';
 import {
   cloneNationConfig,
   DEFAULT_NATION_CONFIG,
@@ -2157,6 +2158,10 @@ export function migrateSaveData(
       rawPilot.nationLedger,
       adminConfig.nation?.ledgerSize
     );
+    const sanitizedNationPolicies = sanitizePilotNationPolicies(
+      rawPilot.nationPolicies,
+      adminConfig.nation
+    );
 
     const migratedPilot: PilotAccount = {
       name: pilotNameClean,
@@ -2216,6 +2221,9 @@ export function migrateSaveData(
         : {}),
       ...(sanitizedNationLedger !== undefined
         ? { nationLedger: sanitizedNationLedger }
+        : {}),
+      ...(sanitizedNationPolicies !== undefined
+        ? { nationPolicies: sanitizedNationPolicies }
         : {}),
     };
 
