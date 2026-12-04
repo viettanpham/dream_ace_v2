@@ -43,11 +43,17 @@ import { FrameFxAdminBlock } from './admin/FrameFxAdminBlock';
 import { ReinforcementsAdminBlock } from './admin/ReinforcementsAdminBlock';
 import { ContentSourceAdminBlock } from './admin/ContentSourceAdminBlock';
 import {
+  BaseLifeBuildingsBlock,
+  BaseLifeChiVienBlock,
   BaseLifeClashesBlock,
+  BaseLifeEconomyBlock,
+  BaseLifeGarrisonBlock,
   BaseLifePopulationBlock,
   BaseLifeSecurityBlock,
+  BaseLifeSupplyBlock,
   BaseLifeSwitchesBlock,
   BaseLifeTiersBlock,
+  BaseLifeTraitsBlock,
 } from './admin/BaseLifeAdminBlocks';
 import {
   sanitizeBattleSizeOverride,
@@ -4884,6 +4890,60 @@ export function AdminPanel() {
                   description={t('admin.baselifeSection.clashes.desc')}
                 >
                   <BaseLifeClashesBlock onFlash={flash} />
+                </AdminSection>
+              </AdminGroup>
+
+              <AdminGroup id="baselife-garrison">
+                <AdminSection
+                  id="baselife-garrison"
+                  title={t('admin.baselifeSection.garrison.title')}
+                  description={t('admin.baselifeSection.garrison.desc')}
+                >
+                  <BaseLifeGarrisonBlock onFlash={flash} />
+                </AdminSection>
+
+                <AdminSection
+                  id="baselife-chivien"
+                  title={t('admin.baselifeSection.chivien.title')}
+                  description={t('admin.baselifeSection.chivien.desc')}
+                >
+                  <BaseLifeChiVienBlock onFlash={flash} />
+                </AdminSection>
+              </AdminGroup>
+
+              <AdminGroup id="baselife-economy">
+                <AdminSection
+                  id="baselife-supply"
+                  title={t('admin.baselifeSection.supply.title')}
+                  description={t('admin.baselifeSection.supply.desc')}
+                >
+                  <BaseLifeSupplyBlock onFlash={flash} />
+                </AdminSection>
+
+                <AdminSection
+                  id="baselife-economy"
+                  title={t('admin.baselifeSection.economy.title')}
+                  description={t('admin.baselifeSection.economy.desc')}
+                >
+                  <BaseLifeEconomyBlock onFlash={flash} />
+                </AdminSection>
+              </AdminGroup>
+
+              <AdminGroup id="baselife-buildings">
+                <AdminSection
+                  id="baselife-buildings"
+                  title={t('admin.baselifeSection.buildings.title')}
+                  description={t('admin.baselifeSection.buildings.desc')}
+                >
+                  <BaseLifeBuildingsBlock onFlash={flash} />
+                </AdminSection>
+
+                <AdminSection
+                  id="baselife-traits"
+                  title={t('admin.baselifeSection.traits.title')}
+                  description={t('admin.baselifeSection.traits.desc')}
+                >
+                  <BaseLifeTraitsBlock onFlash={flash} />
                 </AdminSection>
               </AdminGroup>
             </div>

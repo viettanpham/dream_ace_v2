@@ -100,6 +100,9 @@ export type AdminGroupId =
   | 'baselife-tiers'
   | 'baselife-population'
   | 'baselife-security'
+  | 'baselife-garrison'
+  | 'baselife-economy'
+  | 'baselife-buildings'
   | 'display'
   | 'tools'
   | 'system'
@@ -224,6 +227,18 @@ export const ADMIN_GROUPS: Record<AdminGroupId, AdminGroupMetaEntry> = {
   'baselife-security': {
     color: getAdminGroupColor('baselife-security'),
     icon: ShieldHalf,
+  },
+  'baselife-garrison': {
+    color: getAdminGroupColor('baselife-garrison'),
+    icon: ShieldPlus,
+  },
+  'baselife-economy': {
+    color: getAdminGroupColor('baselife-economy'),
+    icon: Coins,
+  },
+  'baselife-buildings': {
+    color: getAdminGroupColor('baselife-buildings'),
+    icon: Boxes,
   },
   display: { color: getAdminGroupColor('display'), icon: WandSparkles },
   tools: { color: getAdminGroupColor('tools'), icon: FlaskConical },
@@ -699,6 +714,54 @@ export const ADMIN_SECTION_META: Record<string, AdminSectionMetaEntry> = {
     tab: 'baselife',
     titleKey: 'admin.baselifeSection.clashes.title',
     descKey: 'admin.baselifeSection.clashes.desc',
+  },
+
+  // baselife / baselife-garrison
+  'baselife-garrison': {
+    icon: ShieldPlus,
+    group: 'baselife-garrison',
+    tab: 'baselife',
+    titleKey: 'admin.baselifeSection.garrison.title',
+    descKey: 'admin.baselifeSection.garrison.desc',
+  },
+  'baselife-chivien': {
+    icon: Truck,
+    group: 'baselife-garrison',
+    tab: 'baselife',
+    titleKey: 'admin.baselifeSection.chivien.title',
+    descKey: 'admin.baselifeSection.chivien.desc',
+  },
+
+  // baselife / baselife-economy
+  'baselife-supply': {
+    icon: Package,
+    group: 'baselife-economy',
+    tab: 'baselife',
+    titleKey: 'admin.baselifeSection.supply.title',
+    descKey: 'admin.baselifeSection.supply.desc',
+  },
+  'baselife-economy': {
+    icon: Coins,
+    group: 'baselife-economy',
+    tab: 'baselife',
+    titleKey: 'admin.baselifeSection.economy.title',
+    descKey: 'admin.baselifeSection.economy.desc',
+  },
+
+  // baselife / baselife-buildings
+  'baselife-buildings': {
+    icon: PencilRuler,
+    group: 'baselife-buildings',
+    tab: 'baselife',
+    titleKey: 'admin.baselifeSection.buildings.title',
+    descKey: 'admin.baselifeSection.buildings.desc',
+  },
+  'baselife-traits': {
+    icon: Compass,
+    group: 'baselife-buildings',
+    tab: 'baselife',
+    titleKey: 'admin.baselifeSection.traits.title',
+    descKey: 'admin.baselifeSection.traits.desc',
   },
 
   // formation / formation
