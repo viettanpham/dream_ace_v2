@@ -1684,6 +1684,9 @@ export const EN_TRANSLATIONS = {
   'admin.group.baselife-buildings': 'Buildings & Traits',
   'admin.group.nation-switches': 'Switches',
   'admin.group.nation-managers': 'Managers & HR',
+  'admin.group.nation-inbox': 'Treasury & Inbox',
+  'admin.group.nation-policies': 'Policies & Council',
+  'admin.group.nation-enemy': 'Enemy Faction',
   'admin.group.display': 'Effects & Display',
   'admin.group.tools': 'Test Tools',
   'admin.group.system': 'System',
@@ -4886,6 +4889,138 @@ export const EN_TRANSLATIONS = {
   'map.briefing.managerDeputy': 'Deputy',
   'map.briefing.managerUnknown': '???',
   'map.briefing.managerNone': 'No base manager seated',
+  // NAT-10b Admin Nation Part 2
+  'admin.nationSection.inboxAuto.title': 'Auto Subsidies & Inbox',
+  'admin.nationSection.inboxAuto.desc':
+    'Auto-approved subsidy cap, fund reserve, inbox deadlines, and history size.',
+  'admin.nationSection.inboxRisk.title': 'Inbox Risk Levels',
+  'admin.nationSection.inboxRisk.desc':
+    'Assign Safe / Medium / Danger risk levels for all 12 inbox action types.',
+  'admin.nationSection.withdraw.title': 'Withdraw & Ledger',
+  'admin.nationSection.withdraw.desc':
+    'Monthly national fund withdraw cap to commander wallet and ledger length.',
+  'admin.nationSection.policies.title': 'National Policies',
+  'admin.nationSection.policies.desc':
+    'Maximum concurrent policy slots and editable policy catalog with effects.',
+  'admin.nationSection.council.title': 'Council',
+  'admin.nationSection.council.desc':
+    'Proposal cadence, voting duration, and preferred policies per manager domain.',
+  'admin.nationSection.enemyFaction.title': 'Enemy Faction — Names & Terms',
+  'admin.nationSection.enemyFaction.desc':
+    'Random faction name pool, void nickname, term limits, and approval weights.',
+  'admin.nationSection.enemyDoctrines.title': 'Enemy Leader Doctrines',
+  'admin.nationSection.enemyDoctrines.desc':
+    'Active effects applied to hostile bases while each enemy leader holds power.',
+
+  'admin.nation.inboxAuto.bannerEx':
+    'Fund 100,000: auto-approve up to {autoMax}, always keep {reserve}',
+  'admin.nation.inboxAuto.autoMaxPct': 'Max auto-approve (% of fund)',
+  'admin.nation.inboxAuto.autoMaxPctEx':
+    '{pct}% of fund → 100,000 fund auto-approves up to {amount} CR',
+  'admin.nation.inboxAuto.reservePct': 'Always keep reserve (% of fund)',
+  'admin.nation.inboxAuto.reservePctEx':
+    'Keep {pct}% → 100,000 fund always reserves {amount} CR',
+  'admin.nation.inboxAuto.deadlineSubsidy': 'Inbox deadline: subsidy request (days)',
+  'admin.nation.inboxAuto.deadlineCouncil': 'Inbox deadline: council proposal (days)',
+  'admin.nation.inboxAuto.deadlineEx':
+    '{days} world day(s) before request expires',
+  'admin.nation.inboxAuto.historySize': 'Inbox history size',
+  'admin.nation.inboxAuto.historySizeEx':
+    'Keep up to {n} most recent resolved requests',
+
+  'admin.nation.inboxRisk.ruleLine':
+    'Safe/Medium: council decides on expiry · Danger: no action on expiry',
+  'admin.nation.inboxRisk.colAction': 'Action',
+  'admin.nation.inboxRisk.colLevel': 'Risk level',
+  'admin.nation.inboxRisk.colExpiry': 'On expiry',
+  'admin.nation.inboxRisk.safe': 'Safe',
+  'admin.nation.inboxRisk.medium': 'Medium',
+  'admin.nation.inboxRisk.danger': 'Danger',
+  'admin.nation.inboxRisk.expiryCouncil': 'Council decides',
+  'admin.nation.inboxRisk.expiryNothing': 'No action',
+  'admin.nation.inboxRisk.action.subsidy_over_cap': 'Subsidy over auto cap',
+  'admin.nation.inboxRisk.action.evacuate_base': 'Evacuate base',
+  'admin.nation.inboxRisk.action.refugee_relocation': 'Refugee relocation',
+  'admin.nation.inboxRisk.action.counter_offensive': 'Border counter-offensive',
+  'admin.nation.inboxRisk.action.tax_change': 'Base tax change',
+  'admin.nation.inboxRisk.action.transfer_over_cap': 'Transfer over cap',
+  'admin.nation.inboxRisk.action.council_policy': 'Council policy proposal',
+  'admin.nation.inboxRisk.action.general_offensive': 'General offensive',
+  'admin.nation.inboxRisk.action.abandon_base': 'Abandon base',
+  'admin.nation.inboxRisk.action.national_policy_change': 'Emergency policy change',
+  'admin.nation.inboxRisk.action.peace_truce': 'Temporary truce',
+  'admin.nation.inboxRisk.action.spend_over_half_fund': 'Spend over 50% of nation fund',
+
+  'admin.nation.withdraw.bannerEx':
+    'Fund 500,000 x {pct}% = {monthly}/month, cap {cap}',
+  'admin.nation.withdraw.pctPerMonth': 'Monthly withdraw limit (% of fund)',
+  'admin.nation.withdraw.pctPerMonthEx':
+    '500,000 fund x {pct}% = {monthly} CR/month (up to cap)',
+  'admin.nation.withdraw.capPerMonth': 'Monthly withdraw cap (CR)',
+  'admin.nation.withdraw.capPerMonthEx':
+    'Never withdraw more than {cap} CR per month',
+  'admin.nation.withdraw.ledgerSize': 'Ledger history size',
+  'admin.nation.withdraw.ledgerSizeEx':
+    'Store up to {n} most recent treasury entries',
+
+  'admin.nation.policies.slots': 'Max concurrent policy slots',
+  'admin.nation.policies.slotsEx': '{slots} = max {slots} active policies at once',
+  'admin.nation.policies.colName': 'Name (VI / EN)',
+  'admin.nation.policies.colEffects': 'Effects',
+  'admin.nation.policies.colActions': 'Del',
+  'admin.nation.policies.nameViLabel': 'Vietnamese name',
+  'admin.nation.policies.nameEnLabel': 'English name',
+  'admin.nation.policies.emptyEffects': 'No effects configured',
+  'admin.nation.policies.addPolicyBtn': '+ Add policy',
+  'admin.nation.policies.deletePolicyLabel': 'Delete policy',
+  'admin.nation.policies.newPolicyVi': 'New policy {n}',
+  'admin.nation.policies.newPolicyEn': 'New policy {n}',
+
+  'admin.nation.council.proposeEveryMonths': 'Proposal cadence (months)',
+  'admin.nation.council.proposeEveryMonthsEx':
+    '{months} = council proposes every {months} month(s)',
+  'admin.nation.council.voteDays': 'Voting duration (days)',
+  'admin.nation.council.voteDaysEx':
+    '{days} = proposal stays open for {days} world day(s)',
+  'admin.nation.council.likesTitle': 'Preferred policies by manager domain',
+  'admin.nation.council.domainCol': 'Domain',
+
+  'admin.nation.enemy.namePoolTitle': 'Enemy name pool ({count})',
+  'admin.nation.enemy.namePoolPlaceholder': 'Enter new faction name…',
+  'admin.nation.enemy.addNameBtn': '+ Add name',
+  'admin.nation.enemy.removeNameLabel': 'Remove name',
+  'admin.nation.enemy.minOneNameNote': 'At least 1 name must remain in the pool.',
+  'admin.nation.enemy.voidNickname': 'Default nickname (when unrevealed)',
+  'admin.nation.enemy.termMonths': 'Term length (months)',
+  'admin.nation.enemy.termMonthsEx': '{months} = each term lasts {months} month(s)',
+  'admin.nation.enemy.maxTerms': 'Max consecutive terms',
+  'admin.nation.enemy.maxTermsEx':
+    '{terms} = max {terms} consecutive terms before replacement',
+  'admin.nation.enemy.approvalThreshold': 'Re-election approval threshold',
+  'admin.nation.enemy.approvalThresholdEx':
+    'Approval ≥ {threshold}: re-elected · < {threshold}: replaced',
+  'admin.nation.enemy.weightsTitle': 'Enemy approval weights (must sum to 100%)',
+  'admin.nation.enemy.weightCalm': 'Calm (%)',
+  'admin.nation.enemy.weightCalmEx': 'Calm contributes {pct}% of approval score',
+  'admin.nation.enemy.weightWar': 'War (%)',
+  'admin.nation.enemy.weightWarEx': 'War contributes {pct}% of approval score',
+  'admin.nation.enemy.weightFund': 'Fund (%)',
+  'admin.nation.enemy.weightFundEx': 'Fund contributes {pct}% of approval score',
+  'admin.nation.enemy.weightsLiveEx':
+    'Calm 70 x {calm}% + war 40 x {war}% + fund 80 x {fund}% = {score} {op} {threshold}: {result}',
+  'admin.nation.enemy.resultReelect': 're-elected',
+  'admin.nation.enemy.resultReplace': 'replaced',
+  'admin.nation.enemy.weightsSumError':
+    'Weights must sum to 100% (currently {sum}%) — save disabled',
+  'admin.nation.enemy.fundHealthyAmount': 'Healthy enemy fund amount (CR)',
+  'admin.nation.enemy.fundHealthyAmountEx':
+    'Fund at {amount} CR = max fund score (100)',
+  'admin.nation.enemy.saveBtn': 'Save',
+  'admin.nation.enemy.savedFlash': 'Enemy faction settings saved',
+
+  'admin.nation.enemyDoctrines.colLeader': 'Leader & doctrine',
+  'admin.nation.enemyDoctrines.colEffects': 'Doctrine effects',
+  'admin.nation.enemyDoctrines.empty': 'No doctrine effects configured',
 } as const;
 
 export type TranslationKey = keyof typeof EN_TRANSLATIONS;

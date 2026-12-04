@@ -546,3 +546,8 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/components/MapView.tsx — FOE-2 added `map-briefing-manager-line` (`Gideon Hale · Thủ thành` / `Phó quan` when `switches.managers`) and `map-briefing-enemy-manager-line` (live `getEnemyIntelLevel` fog + optional 1 effect line when `switches.enemyManagers`)
 - src/i18n/vi.ts + src/i18n/en.ts — FOE-2 added `command.tab.intel`, `command.overview.*` leader keys, `command.intel.*`, and `map.briefing.manager*` strings
 - src/components/__tests__/foe2.test.tsx — FOE-2 4 UI tests covering enemy leader card across intel 0/1/3 & fog drop, `Tình báo` tab filtering & history, Map briefing allied/hostile manager lines, and Lòng dân level 3 gating
+- src/components/admin/NationAdminBlocks.tsx — NAT-10b added `EffectRowsEditor`, `NationInboxAutoBlock`, `NationRiskBlock`, `NationWithdrawBlock`, `NationPoliciesBlock`, `NationCouncilBlock`, `NationEnemyBlock` (weights=100 save guard + namePool>=1), `NationEnemyDoctrinesBlock`
+- src/components/AdminPanel.tsx — NAT-10b mounted `nation-inbox`, `nation-policies`, and `nation-enemy` `<AdminGroup>`s with 7 collapsed `<AdminSection>`s under `tab === 'nation'`
+- src/components/admin/adminSectionMeta.ts + src/data/adminTheme.json — NAT-10b registered `nation-inbox`, `nation-policies`, `nation-enemy` group colors/meta and 7 section entries for Admin search
+- src/i18n/vi.ts + src/i18n/en.ts — NAT-10b added `admin.group.nation-*`, `admin.nationSection.*`, and `admin.nation.*` part-2 keys & live Vietnamese/English examples
+- src/components/__tests__/nat10b.test.tsx — NAT-10b 3 UI tests covering search/live-examples/risk persistence, weights!=100 save block, and enemy namePool add + min-1 enforcement

@@ -57,9 +57,16 @@ import {
   BaseLifeTraitsBlock,
 } from './admin/BaseLifeAdminBlocks';
 import {
+  NationCouncilBlock,
+  NationEnemyBlock,
+  NationEnemyDoctrinesBlock,
   NationHrBlock,
+  NationInboxAutoBlock,
   NationManagerEffectsBlock,
+  NationPoliciesBlock,
+  NationRiskBlock,
   NationSwitchesBlock,
+  NationWithdrawBlock,
 } from './admin/NationAdminBlocks';
 import {
   sanitizeBattleSizeOverride,
@@ -5003,6 +5010,68 @@ export function AdminPanel() {
                   description={t('admin.nationSection.managerEffects.desc')}
                 >
                   <NationManagerEffectsBlock onFlash={flash} />
+                </AdminSection>
+              </AdminGroup>
+
+              <AdminGroup id="nation-inbox">
+                <AdminSection
+                  id="nation-inbox-auto"
+                  title={t('admin.nationSection.inboxAuto.title')}
+                  description={t('admin.nationSection.inboxAuto.desc')}
+                >
+                  <NationInboxAutoBlock onFlash={flash} />
+                </AdminSection>
+
+                <AdminSection
+                  id="nation-inbox-risk"
+                  title={t('admin.nationSection.inboxRisk.title')}
+                  description={t('admin.nationSection.inboxRisk.desc')}
+                >
+                  <NationRiskBlock onFlash={flash} />
+                </AdminSection>
+
+                <AdminSection
+                  id="nation-withdraw"
+                  title={t('admin.nationSection.withdraw.title')}
+                  description={t('admin.nationSection.withdraw.desc')}
+                >
+                  <NationWithdrawBlock onFlash={flash} />
+                </AdminSection>
+              </AdminGroup>
+
+              <AdminGroup id="nation-policies">
+                <AdminSection
+                  id="nation-policies"
+                  title={t('admin.nationSection.policies.title')}
+                  description={t('admin.nationSection.policies.desc')}
+                >
+                  <NationPoliciesBlock onFlash={flash} />
+                </AdminSection>
+
+                <AdminSection
+                  id="nation-council"
+                  title={t('admin.nationSection.council.title')}
+                  description={t('admin.nationSection.council.desc')}
+                >
+                  <NationCouncilBlock onFlash={flash} />
+                </AdminSection>
+              </AdminGroup>
+
+              <AdminGroup id="nation-enemy">
+                <AdminSection
+                  id="nation-enemy-faction"
+                  title={t('admin.nationSection.enemyFaction.title')}
+                  description={t('admin.nationSection.enemyFaction.desc')}
+                >
+                  <NationEnemyBlock onFlash={flash} />
+                </AdminSection>
+
+                <AdminSection
+                  id="nation-enemy-doctrines"
+                  title={t('admin.nationSection.enemyDoctrines.title')}
+                  description={t('admin.nationSection.enemyDoctrines.desc')}
+                >
+                  <NationEnemyDoctrinesBlock onFlash={flash} />
                 </AdminSection>
               </AdminGroup>
             </div>

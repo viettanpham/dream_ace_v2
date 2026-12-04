@@ -1686,6 +1686,9 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.group.baselife-buildings': 'Công trình & đặc điểm',
   'admin.group.nation-switches': 'Công tắc',
   'admin.group.nation-managers': 'Trưởng căn cứ & nhân sự',
+  'admin.group.nation-inbox': 'Ngân khố & hộp thư',
+  'admin.group.nation-policies': 'Chính sách & hội đồng',
+  'admin.group.nation-enemy': 'Phe địch',
   'admin.group.display': 'Hiệu ứng & hiển thị',
   'admin.group.tools': 'Công cụ thử',
   'admin.group.system': 'Hệ thống',
@@ -4888,4 +4891,136 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'map.briefing.managerDeputy': 'Phó quan',
   'map.briefing.managerUnknown': '???',
   'map.briefing.managerNone': 'Chưa có trưởng căn cứ',
+  // NAT-10b Admin Nation Part 2
+  'admin.nationSection.inboxAuto.title': 'Trợ cấp tự động & Hộp thư',
+  'admin.nationSection.inboxAuto.desc':
+    'Giới hạn tự duyệt trợ cấp, phần giữ quỹ, hạn hộp thư và độ dài lịch sử.',
+  'admin.nationSection.inboxRisk.title': 'Mức rủi ro hộp thư',
+  'admin.nationSection.inboxRisk.desc':
+    'Chọn mức An toàn / Trung bình / Nguy hiểm cho 12 hành động trong hộp thư.',
+  'admin.nationSection.withdraw.title': 'Rút quỹ & sổ cái',
+  'admin.nationSection.withdraw.desc':
+    'Hạn mức rút từ quỹ quốc gia về ví chỉ huy mỗi tháng và kích thước sổ cái.',
+  'admin.nationSection.policies.title': 'Chính sách quốc gia',
+  'admin.nationSection.policies.desc':
+    'Số ô chính sách tối đa và danh sách chính sách cùng hiệu lực áp dụng.',
+  'admin.nationSection.council.title': 'Hội đồng',
+  'admin.nationSection.council.desc':
+    'Chu kỳ đề xuất, thời gian bỏ phiếu và chính sách mỗi lĩnh vực ưa thích.',
+  'admin.nationSection.enemyFaction.title': 'Phe địch — Tên & nhiệm kỳ',
+  'admin.nationSection.enemyFaction.desc':
+    'Kho tên phe địch, biệt danh, giới hạn nhiệm kỳ và trọng số Lòng dân.',
+  'admin.nationSection.enemyDoctrines.title': 'Học thuyết lãnh đạo phe địch',
+  'admin.nationSection.enemyDoctrines.desc':
+    'Hiệu lực áp dụng lên căn cứ phe địch khi từng lãnh đạo cầm quyền.',
+
+  'admin.nation.inboxAuto.bannerEx':
+    'Quỹ 100.000: tự duyệt tới {autoMax}, luôn giữ {reserve}',
+  'admin.nation.inboxAuto.autoMaxPct': 'Tự duyệt tối đa (% quỹ)',
+  'admin.nation.inboxAuto.autoMaxPctEx':
+    '{pct}% quỹ → quỹ 100.000 tự duyệt tới {amount} CR',
+  'admin.nation.inboxAuto.reservePct': 'Luôn giữ lại quỹ (%)',
+  'admin.nation.inboxAuto.reservePctEx':
+    'Giữ {pct}% → quỹ 100.000 luôn giữ {amount} CR',
+  'admin.nation.inboxAuto.deadlineSubsidy': 'Hạn hộp thư: xin trợ cấp (ngày)',
+  'admin.nation.inboxAuto.deadlineCouncil': 'Hạn hộp thư: đề xuất hội đồng (ngày)',
+  'admin.nation.inboxAuto.deadlineEx':
+    '{days} ngày thế giới trước khi yêu cầu hết hạn',
+  'admin.nation.inboxAuto.historySize': 'Số dòng lịch sử hộp thư',
+  'admin.nation.inboxAuto.historySizeEx':
+    'Giữ tối đa {n} yêu cầu đã xử lý gần nhất',
+
+  'admin.nation.inboxRisk.ruleLine':
+    'An toàn/Trung bình: hết hạn thì hội đồng tự quyết · Nguy hiểm: hết hạn thì không làm gì',
+  'admin.nation.inboxRisk.colAction': 'Hành động',
+  'admin.nation.inboxRisk.colLevel': 'Mức rủi ro',
+  'admin.nation.inboxRisk.colExpiry': 'Khi hết hạn',
+  'admin.nation.inboxRisk.safe': 'An toàn',
+  'admin.nation.inboxRisk.medium': 'Trung bình',
+  'admin.nation.inboxRisk.danger': 'Nguy hiểm',
+  'admin.nation.inboxRisk.expiryCouncil': 'Hội đồng tự quyết',
+  'admin.nation.inboxRisk.expiryNothing': 'Không làm gì',
+  'admin.nation.inboxRisk.action.subsidy_over_cap': 'Trợ cấp vượt trần tự động',
+  'admin.nation.inboxRisk.action.evacuate_base': 'Sơ tán dân căn cứ',
+  'admin.nation.inboxRisk.action.refugee_relocation': 'Điều chuyển người tị nạn',
+  'admin.nation.inboxRisk.action.counter_offensive': 'Phản công biên giới',
+  'admin.nation.inboxRisk.action.tax_change': 'Đổi thuế suất căn cứ',
+  'admin.nation.inboxRisk.action.transfer_over_cap': 'Chuyển quỹ vượt hạn mức',
+  'admin.nation.inboxRisk.action.council_policy': 'Đề xuất chính sách hội đồng',
+  'admin.nation.inboxRisk.action.general_offensive': 'Tổng tiến công phe địch',
+  'admin.nation.inboxRisk.action.abandon_base': 'Bỏ căn cứ không giữ',
+  'admin.nation.inboxRisk.action.national_policy_change': 'Đổi chính sách quốc gia khẩn',
+  'admin.nation.inboxRisk.action.peace_truce': 'Đình chiến tạm thời',
+  'admin.nation.inboxRisk.action.spend_over_half_fund': 'Chi vượt 50% quỹ quốc gia',
+
+  'admin.nation.withdraw.bannerEx':
+    'Quỹ 500.000 x {pct}% = {monthly}/tháng, trần {cap}',
+  'admin.nation.withdraw.pctPerMonth': 'Rút tối đa mỗi tháng (% quỹ)',
+  'admin.nation.withdraw.pctPerMonthEx':
+    'Quỹ 500.000 x {pct}% = {monthly} CR/tháng (nếu dưới trần)',
+  'admin.nation.withdraw.capPerMonth': 'Trần rút tối đa mỗi tháng (CR)',
+  'admin.nation.withdraw.capPerMonthEx':
+    'Dù quỹ lớn cũng không rút quá {cap} CR/tháng',
+  'admin.nation.withdraw.ledgerSize': 'Số dòng sổ cái lưu giữ',
+  'admin.nation.withdraw.ledgerSizeEx':
+    'Hiển thị tối đa {n} giao dịch quỹ gần nhất',
+
+  'admin.nation.policies.slots': 'Số ô chính sách tối đa',
+  'admin.nation.policies.slotsEx': '{slots} = tối đa {slots} chính sách chạy cùng lúc',
+  'admin.nation.policies.colName': 'Tên (VI / EN)',
+  'admin.nation.policies.colEffects': 'Hiệu lực',
+  'admin.nation.policies.colActions': 'Xoá',
+  'admin.nation.policies.nameViLabel': 'Tên tiếng Việt',
+  'admin.nation.policies.nameEnLabel': 'Tên tiếng Anh',
+  'admin.nation.policies.emptyEffects': 'Chưa có hiệu lực nào',
+  'admin.nation.policies.addPolicyBtn': '+ Thêm chính sách',
+  'admin.nation.policies.deletePolicyLabel': 'Xoá chính sách',
+  'admin.nation.policies.newPolicyVi': 'Chính sách mới {n}',
+  'admin.nation.policies.newPolicyEn': 'New policy {n}',
+
+  'admin.nation.council.proposeEveryMonths': 'Chu kỳ đề xuất (tháng)',
+  'admin.nation.council.proposeEveryMonthsEx':
+    '{months} = cứ {months} tháng hội đồng đề xuất 1 lần',
+  'admin.nation.council.voteDays': 'Thời hạn bỏ phiếu (ngày)',
+  'admin.nation.council.voteDaysEx':
+    '{days} = đề xuất chờ {days} ngày thế giới trước khi chốt',
+  'admin.nation.council.likesTitle': 'Chính sách mỗi lĩnh vực ưa thích',
+  'admin.nation.council.domainCol': 'Lĩnh vực',
+
+  'admin.nation.enemy.namePoolTitle': 'Kho tên phe địch ({count})',
+  'admin.nation.enemy.namePoolPlaceholder': 'Nhập tên phe địch mới…',
+  'admin.nation.enemy.addNameBtn': '+ Thêm tên',
+  'admin.nation.enemy.removeNameLabel': 'Xoá tên',
+  'admin.nation.enemy.minOneNameNote': 'Phải giữ ít nhất 1 tên trong kho tên.',
+  'admin.nation.enemy.voidNickname': 'Biệt danh mặc định (khi chưa lộ tên)',
+  'admin.nation.enemy.termMonths': 'Độ dài mỗi nhiệm kỳ (tháng)',
+  'admin.nation.enemy.termMonthsEx': '{months} = mỗi nhiệm kỳ dài {months} tháng',
+  'admin.nation.enemy.maxTerms': 'Số nhiệm kỳ tối đa',
+  'admin.nation.enemy.maxTermsEx':
+    '{terms} = tối đa {terms} nhiệm kỳ liên tiếp rồi đổi người',
+  'admin.nation.enemy.approvalThreshold': 'Ngưỡng Lòng dân tái đắc cử',
+  'admin.nation.enemy.approvalThresholdEx':
+    'Lòng dân ≥ {threshold}: tái đắc cử · < {threshold}: bị thay',
+  'admin.nation.enemy.weightsTitle': 'Trọng số Lòng dân phe địch (tổng phải = 100%)',
+  'admin.nation.enemy.weightCalm': 'Yên ổn (%)',
+  'admin.nation.enemy.weightCalmEx': 'Yên ổn chiếm {pct}% điểm Lòng dân',
+  'admin.nation.enemy.weightWar': 'Chiến sự (%)',
+  'admin.nation.enemy.weightWarEx': 'Chiến sự chiếm {pct}% điểm Lòng dân',
+  'admin.nation.enemy.weightFund': 'Quỹ địch (%)',
+  'admin.nation.enemy.weightFundEx': 'Quỹ địch chiếm {pct}% điểm Lòng dân',
+  'admin.nation.enemy.weightsLiveEx':
+    'Yên ổn 70 x {calm}% + chiến sự 40 x {war}% + quỹ 80 x {fund}% = {score} {op} {threshold}: {result}',
+  'admin.nation.enemy.resultReelect': 'tái đắc cử',
+  'admin.nation.enemy.resultReplace': 'bị thay',
+  'admin.nation.enemy.weightsSumError':
+    'Tổng 3 trọng số phải bằng 100% (hiện tại {sum}%) — không thể lưu',
+  'admin.nation.enemy.fundHealthyAmount': 'Mức quỹ khỏe phe địch (CR)',
+  'admin.nation.enemy.fundHealthyAmountEx':
+    'Quỹ đạt {amount} CR = điểm quỹ tối đa 100',
+  'admin.nation.enemy.saveBtn': 'Lưu',
+  'admin.nation.enemy.savedFlash': 'Đã lưu cấu hình phe địch',
+
+  'admin.nation.enemyDoctrines.colLeader': 'Lãnh đạo & học thuyết',
+  'admin.nation.enemyDoctrines.colEffects': 'Hiệu lực học thuyết',
+  'admin.nation.enemyDoctrines.empty': 'Chưa có hiệu lực học thuyết',
 };

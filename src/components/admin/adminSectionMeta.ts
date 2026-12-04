@@ -108,6 +108,9 @@ export type AdminGroupId =
   | 'baselife-buildings'
   | 'nation-switches'
   | 'nation-managers'
+  | 'nation-inbox'
+  | 'nation-policies'
+  | 'nation-enemy'
   | 'display'
   | 'tools'
   | 'system'
@@ -253,6 +256,18 @@ export const ADMIN_GROUPS: Record<AdminGroupId, AdminGroupMetaEntry> = {
   'nation-managers': {
     color: getAdminGroupColor('nation-managers'),
     icon: Users,
+  },
+  'nation-inbox': {
+    color: getAdminGroupColor('nation-inbox'),
+    icon: Coins,
+  },
+  'nation-policies': {
+    color: getAdminGroupColor('nation-policies'),
+    icon: ScrollText,
+  },
+  'nation-enemy': {
+    color: getAdminGroupColor('nation-enemy'),
+    icon: Skull,
   },
   display: { color: getAdminGroupColor('display'), icon: WandSparkles },
   tools: { color: getAdminGroupColor('tools'), icon: FlaskConical },
@@ -808,6 +823,61 @@ export const ADMIN_SECTION_META: Record<string, AdminSectionMetaEntry> = {
     tab: 'nation',
     titleKey: 'admin.nationSection.managerEffects.title',
     descKey: 'admin.nationSection.managerEffects.desc',
+  },
+
+  // nation / nation-inbox
+  'nation-inbox-auto': {
+    icon: Coins,
+    group: 'nation-inbox',
+    tab: 'nation',
+    titleKey: 'admin.nationSection.inboxAuto.title',
+    descKey: 'admin.nationSection.inboxAuto.desc',
+  },
+  'nation-inbox-risk': {
+    icon: ShieldAlert,
+    group: 'nation-inbox',
+    tab: 'nation',
+    titleKey: 'admin.nationSection.inboxRisk.title',
+    descKey: 'admin.nationSection.inboxRisk.desc',
+  },
+  'nation-withdraw': {
+    icon: Receipt,
+    group: 'nation-inbox',
+    tab: 'nation',
+    titleKey: 'admin.nationSection.withdraw.title',
+    descKey: 'admin.nationSection.withdraw.desc',
+  },
+
+  // nation / nation-policies
+  'nation-policies': {
+    icon: ScrollText,
+    group: 'nation-policies',
+    tab: 'nation',
+    titleKey: 'admin.nationSection.policies.title',
+    descKey: 'admin.nationSection.policies.desc',
+  },
+  'nation-council': {
+    icon: Users,
+    group: 'nation-policies',
+    tab: 'nation',
+    titleKey: 'admin.nationSection.council.title',
+    descKey: 'admin.nationSection.council.desc',
+  },
+
+  // nation / nation-enemy
+  'nation-enemy-faction': {
+    icon: Flag,
+    group: 'nation-enemy',
+    tab: 'nation',
+    titleKey: 'admin.nationSection.enemyFaction.title',
+    descKey: 'admin.nationSection.enemyFaction.desc',
+  },
+  'nation-enemy-doctrines': {
+    icon: Skull,
+    group: 'nation-enemy',
+    tab: 'nation',
+    titleKey: 'admin.nationSection.enemyDoctrines.title',
+    descKey: 'admin.nationSection.enemyDoctrines.desc',
   },
 
   // formation / formation

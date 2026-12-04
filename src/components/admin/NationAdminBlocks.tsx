@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Plus, RotateCcw, Trash2 } from 'lucide-react';
+import { Check, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import {
   DOMAIN_COLOR,
   DOMAIN_LABEL,
   getRosterById,
   getRosterGroup,
+  type RosterEnemyLeader,
   type RosterVssManager,
 } from '../../data/characterRoster';
 import { DEFAULT_MANAGER_EFFECTS } from '../../data/managerEffects';
@@ -23,10 +24,16 @@ import { useI18n } from '../../i18n';
 import { useGameStore } from '../../store/useGameStore';
 import type {
   NationConfig,
+  NationCouncilConfig,
   NationDomain,
+  NationInboxActionKey,
+  NationInboxConfig,
   NationManagersConfig,
+  NationPolicyDef,
   NationPolicyEffect,
+  NationRiskLevel,
   NationSwitchesConfig,
+  NationWithdrawConfig,
 } from '../../types/game';
 
 interface NationBlockProps {
@@ -723,6 +730,1373 @@ export function NationManagerEffectsBlock({ onFlash }: NationBlockProps) {
             );
           })}
         </div>
+      </div>
+    </div>
+  );
+}
+
+// ---------- NAT-10b SHARED HELPERS & CONSTANTS ----------
+
+const INBOX_ACTION_KEYS: readonly NationInboxActionKey[] = [
+  'subsidy_over_cap',
+  'evacuate_base',
+  'refugee_relocation',
+  'counter_offensive',
+  'tax_change',
+  'transfer_over_cap',
+  'council_policy',
+  'general_offensive',
+  'abandon_base',
+  'national_policy_change',
+  'peace_truce',
+  'spend_over_half_fund',
+];
+
+const RISK_LEVELS: readonly NationRiskLevel[] = ['safe', 'medium', 'danger'];
+const MAX_EFFECT_ROWS = 15;
+const MAX_POLICIES = 20;
+const MAX_ENEMY_NAMES = 30;
+
+interface EffectRowsEditorProps {
+  idPrefix: string;
+  rows: readonly NationPolicyEffect[];
+  emptyText: string;
+  onChange: (nextRows: NationPolicyEffect[]) => void;
+}
+
+function EffectRowsEditor({
+  idPrefix,
+  rows,
+  emptyText,
+  onChange,
+}: EffectRowsEditorProps) {
+  const { lang, t } = useI18n();
+
+  return (
+    <div className="space-y-1.5 min-w-0">
+      {rows.length === 0 ? (
+        <div className="text-[11px] text-slate-500 italic">{emptyText}</div>
+      ) : (
+        <div className="space-y-1.5 min-w-0">
+          {rows.map((row, idx) => {
+            const meta = getEffectKeyMeta(row.key);
+            const isLater = meta?.status === 'later';
+            const step = meta?.unit === 'x' ? 0.1 : 1;
+            return (
+              <div key={`${idPrefix}-${idx}`} className="space-y-0.5 min-w-0">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <select
+                    data-testid={`${idPrefix}-key-${idx}`}
+                    aria-label={`${idPrefix} effect ${idx + 1} key`}
+                    value={row.key}
+                    onChange={(e) => {
+                      const nextRows = rows.map((r, rIdx) =>
+                        rIdx === idx ? { ...r, key: e.target.value } : r
+                      );
+                      onChange(nextRows);
+                    }}
+                    className="flex-1 min-w-[140px] h-7 px-1.5 rounded border border-slate-700 bg-slate-900 text-[11px] text-slate-100"
+                  >
+                    {EFFECT_KEYS.map((eff) => {
+                      const lbl = lang === 'en' ? eff.labelEn : eff.labelVi;
+                      const optionText =
+                        eff.status === 'later'
+                          ? `${lbl} (${t('admin.nation.managerEffects.laterTag')})`
+                          : lbl;
+                      return (
+                        <option key={eff.key} value={eff.key}>
+                          {optionText}
+                        </option>
+                      );
+                    })}
+                  </select>
+
+                  <LiveNumberInput
+                    testId={`${idPrefix}-val-${idx}`}
+                    ariaLabel={`${idPrefix} effect ${idx + 1} value`}
+                    value={row.value}
+                    step={step}
+                    integer={false}
+                    onCommit={(val) => {
+                      const nextRows = rows.map((r, rIdx) =>
+                        rIdx === idx ? { ...r, value: val } : r
+                      );
+                      onChange(nextRows);
+                    }}
+                    className="w-16 sm:w-20 h-7 px-1.5 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100 shrink-0"
+                  />
+
+                  <button
+                    type="button"
+                    data-testid={`${idPrefix}-del-${idx}`}
+                    aria-label={`${t('admin.nation.managerEffects.deleteLabel')} ${idx + 1}`}
+                    onClick={() => {
+                      const nextRows = rows.filter((_, rIdx) => rIdx !== idx);
+                      onChange(nextRows);
+                    }}
+                    className="h-7 px-2 rounded border border-red-500/40 bg-red-500/10 hover:bg-red-500/20 text-red-300 inline-flex items-center justify-center cursor-pointer shrink-0"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+
+                <div className="text-[10px] text-teal-300 leading-snug">
+                  {formatEffectRow(row, lang)}
+                  {isLater ? ` (${t('admin.nation.managerEffects.laterTag')})` : ''}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {rows.length < MAX_EFFECT_ROWS && (
+        <div>
+          <button
+            type="button"
+            data-testid={`${idPrefix}-add`}
+            onClick={() => {
+              onChange([...rows, { key: EFFECT_KEYS[0].key, value: 0 }]);
+            }}
+            className="h-7 px-2 rounded border border-teal-500/50 bg-teal-500/15 hover:bg-teal-500/25 text-teal-200 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+          >
+            <Plus className="w-3 h-3" aria-hidden="true" />
+            <span>{t('admin.nation.managerEffects.addBtn')}</span>
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ---------- NAT-10b ITEM 1: Ngân khố & hộp thư ----------
+
+export function NationInboxAutoBlock({ onFlash }: NationBlockProps) {
+  const { lang, t, cfg, commitConfig } = useNationConfigEditor(onFlash);
+  const inbox = cfg.inbox;
+
+  const updateInbox = (patch: Partial<NationInboxConfig>) => {
+    commitConfig({
+      ...cfg,
+      inbox: {
+        ...cfg.inbox,
+        ...patch,
+      },
+    });
+  };
+
+  const resetSection = () => {
+    const def = cloneNationConfig(DEFAULT_NATION_CONFIG);
+    updateInbox({
+      autoMaxPctOfFund: def.inbox.autoMaxPctOfFund,
+      reservePct: def.inbox.reservePct,
+      deadlineDaysByKind: def.inbox.deadlineDaysByKind,
+      historySize: def.inbox.historySize,
+    });
+    onFlash?.(t('admin.nation.resetBtn'));
+  };
+
+  const sampleAutoMax = Math.round((100000 * inbox.autoMaxPctOfFund) / 100);
+  const sampleReserve = Math.round((100000 * inbox.reservePct) / 100);
+
+  return (
+    <div data-testid="admin-nation-inbox-auto-block" className="space-y-3 min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span
+          data-testid="admin-nation-inbox-auto-banner"
+          className="text-[11px] font-medium text-amber-300"
+        >
+          {t('admin.nation.inboxAuto.bannerEx', {
+            autoMax: formatNum(sampleAutoMax, lang, 0),
+            reserve: formatNum(sampleReserve, lang, 0),
+          })}
+        </span>
+        <ResetSectionButton
+          testId="admin-nation-reset-inboxAuto"
+          label={t('admin.nation.resetBtn')}
+          onClick={resetSection}
+        />
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 min-w-0">
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.nation.inboxAuto.autoMaxPct')}
+          </span>
+          <LiveNumberInput
+            testId="admin-nation-inbox-autoMaxPct"
+            value={inbox.autoMaxPctOfFund}
+            min={0}
+            max={100}
+            onCommit={(val) => updateInbox({ autoMaxPctOfFund: val })}
+          />
+          <span className="text-[10px] text-amber-300 block leading-snug">
+            {t('admin.nation.inboxAuto.autoMaxPctEx', {
+              pct: inbox.autoMaxPctOfFund,
+              amount: formatNum(sampleAutoMax, lang, 0),
+            })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.nation.inboxAuto.reservePct')}
+          </span>
+          <LiveNumberInput
+            testId="admin-nation-inbox-reservePct"
+            value={inbox.reservePct}
+            min={0}
+            max={100}
+            onCommit={(val) => updateInbox({ reservePct: val })}
+          />
+          <span className="text-[10px] text-amber-300 block leading-snug">
+            {t('admin.nation.inboxAuto.reservePctEx', {
+              pct: inbox.reservePct,
+              amount: formatNum(sampleReserve, lang, 0),
+            })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.nation.inboxAuto.deadlineSubsidy')}
+          </span>
+          <LiveNumberInput
+            testId="admin-nation-inbox-deadline-subsidy"
+            value={inbox.deadlineDaysByKind.subsidy}
+            min={0}
+            onCommit={(val) =>
+              updateInbox({
+                deadlineDaysByKind: {
+                  ...inbox.deadlineDaysByKind,
+                  subsidy: val,
+                },
+              })
+            }
+          />
+          <span className="text-[10px] text-amber-300 block leading-snug">
+            {t('admin.nation.inboxAuto.deadlineEx', {
+              days: formatNum(inbox.deadlineDaysByKind.subsidy, lang, 0),
+            })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.nation.inboxAuto.deadlineCouncil')}
+          </span>
+          <LiveNumberInput
+            testId="admin-nation-inbox-deadline-council_policy"
+            value={inbox.deadlineDaysByKind.council_policy}
+            min={0}
+            onCommit={(val) =>
+              updateInbox({
+                deadlineDaysByKind: {
+                  ...inbox.deadlineDaysByKind,
+                  council_policy: val,
+                },
+              })
+            }
+          />
+          <span className="text-[10px] text-amber-300 block leading-snug">
+            {t('admin.nation.inboxAuto.deadlineEx', {
+              days: formatNum(inbox.deadlineDaysByKind.council_policy, lang, 0),
+            })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.nation.inboxAuto.historySize')}
+          </span>
+          <LiveNumberInput
+            testId="admin-nation-inbox-historySize"
+            value={inbox.historySize}
+            min={0}
+            onCommit={(val) => updateInbox({ historySize: val })}
+          />
+          <span className="text-[10px] text-amber-300 block leading-snug">
+            {t('admin.nation.inboxAuto.historySizeEx', {
+              n: formatNum(inbox.historySize, lang, 0),
+            })}
+          </span>
+        </label>
+      </div>
+    </div>
+  );
+}
+
+export function NationRiskBlock({ onFlash }: NationBlockProps) {
+  const { t, cfg, commitConfig } = useNationConfigEditor(onFlash);
+  const risks = cfg.inbox.riskByAction;
+
+  const setRisk = (action: NationInboxActionKey, level: NationRiskLevel) => {
+    commitConfig({
+      ...cfg,
+      inbox: {
+        ...cfg.inbox,
+        riskByAction: {
+          ...cfg.inbox.riskByAction,
+          [action]: level,
+        },
+      },
+    });
+  };
+
+  const resetSection = () => {
+    const def = cloneNationConfig(DEFAULT_NATION_CONFIG);
+    commitConfig(
+      {
+        ...cfg,
+        inbox: {
+          ...cfg.inbox,
+          riskByAction: def.inbox.riskByAction,
+        },
+      },
+      t('admin.nation.resetBtn')
+    );
+  };
+
+  const levelBtnClass = (level: NationRiskLevel, active: boolean): string => {
+    const base =
+      'h-7 px-2 rounded border text-[11px] font-semibold transition-colors cursor-pointer shrink-0';
+    if (!active) {
+      return `${base} border-slate-700 bg-slate-900 text-slate-400 hover:text-slate-200`;
+    }
+    if (level === 'safe') {
+      return `${base} border-emerald-400/70 bg-emerald-500/20 text-emerald-200`;
+    }
+    if (level === 'medium') {
+      return `${base} border-amber-400/70 bg-amber-500/20 text-amber-200`;
+    }
+    return `${base} border-red-400/70 bg-red-500/20 text-red-200`;
+  };
+
+  return (
+    <div data-testid="admin-nation-inbox-risk-block" className="space-y-3 min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span
+          data-testid="admin-nation-inbox-risk-rule"
+          className="text-[11px] font-medium text-amber-300"
+        >
+          {t('admin.nation.inboxRisk.ruleLine')}
+        </span>
+        <ResetSectionButton
+          testId="admin-nation-reset-inboxRisk"
+          label={t('admin.nation.resetBtn')}
+          onClick={resetSection}
+        />
+      </div>
+
+      <div className="w-full overflow-x-auto rounded border border-slate-800 bg-slate-950/60">
+        <table className="w-full min-w-[540px] text-left border-collapse">
+          <thead>
+            <tr className="border-b border-slate-800 text-[11px] text-slate-400">
+              <th className="py-2 px-2.5 font-semibold">
+                {t('admin.nation.inboxRisk.colAction')}
+              </th>
+              <th className="py-2 px-2.5 font-semibold">
+                {t('admin.nation.inboxRisk.colLevel')}
+              </th>
+              <th className="py-2 px-2.5 font-semibold">
+                {t('admin.nation.inboxRisk.colExpiry')}
+              </th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-800/70">
+            {INBOX_ACTION_KEYS.map((action) => {
+              const cur = risks[action] ?? 'medium';
+              const expiryLabel =
+                cur === 'danger'
+                  ? t('admin.nation.inboxRisk.expiryNothing')
+                  : t('admin.nation.inboxRisk.expiryCouncil');
+              return (
+                <tr key={action} className="text-xs">
+                  <td className="py-2 px-2.5 text-slate-200 font-medium">
+                    {t(`admin.nation.inboxRisk.action.${action}`)}
+                  </td>
+                  <td className="py-2 px-2.5">
+                    <div className="flex items-center gap-1.5">
+                      {RISK_LEVELS.map((lvl) => {
+                        const active = cur === lvl;
+                        return (
+                          <button
+                            key={lvl}
+                            type="button"
+                            data-testid={`admin-nation-risk-${action}-${lvl}`}
+                            aria-pressed={active}
+                            onClick={() => setRisk(action, lvl)}
+                            className={levelBtnClass(lvl, active)}
+                          >
+                            {t(`admin.nation.inboxRisk.${lvl}`)}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </td>
+                  <td
+                    className={`py-2 px-2.5 text-[11px] ${
+                      cur === 'danger' ? 'text-red-300' : 'text-emerald-300'
+                    }`}
+                  >
+                    {expiryLabel}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+export function NationWithdrawBlock({ onFlash }: NationBlockProps) {
+  const { lang, t, cfg, commitConfig } = useNationConfigEditor(onFlash);
+  const w = cfg.withdraw;
+
+  const updateWithdraw = (
+    patch: Partial<NationWithdrawConfig>,
+    nextLedgerSize?: number
+  ) => {
+    commitConfig({
+      ...cfg,
+      withdraw: {
+        ...cfg.withdraw,
+        ...patch,
+      },
+      ledgerSize: nextLedgerSize !== undefined ? nextLedgerSize : cfg.ledgerSize,
+    });
+  };
+
+  const resetSection = () => {
+    const def = cloneNationConfig(DEFAULT_NATION_CONFIG);
+    commitConfig(
+      {
+        ...cfg,
+        withdraw: def.withdraw,
+        ledgerSize: def.ledgerSize,
+      },
+      t('admin.nation.resetBtn')
+    );
+  };
+
+  const sampleMonthly = Math.round((500000 * w.pctPerMonth) / 100);
+
+  return (
+    <div data-testid="admin-nation-withdraw-block" className="space-y-3 min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span
+          data-testid="admin-nation-withdraw-banner"
+          className="text-[11px] font-medium text-amber-300"
+        >
+          {t('admin.nation.withdraw.bannerEx', {
+            pct: w.pctPerMonth,
+            monthly: formatNum(sampleMonthly, lang, 0),
+            cap: formatNum(w.capPerMonth, lang, 0),
+          })}
+        </span>
+        <ResetSectionButton
+          testId="admin-nation-reset-withdraw"
+          label={t('admin.nation.resetBtn')}
+          onClick={resetSection}
+        />
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 min-w-0">
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.nation.withdraw.pctPerMonth')}
+          </span>
+          <LiveNumberInput
+            testId="admin-nation-withdraw-pctPerMonth"
+            value={w.pctPerMonth}
+            min={0}
+            max={100}
+            onCommit={(val) => updateWithdraw({ pctPerMonth: val })}
+          />
+          <span className="text-[10px] text-amber-300 block leading-snug">
+            {t('admin.nation.withdraw.pctPerMonthEx', {
+              pct: w.pctPerMonth,
+              monthly: formatNum(sampleMonthly, lang, 0),
+            })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.nation.withdraw.capPerMonth')}
+          </span>
+          <LiveNumberInput
+            testId="admin-nation-withdraw-capPerMonth"
+            value={w.capPerMonth}
+            min={0}
+            onCommit={(val) => updateWithdraw({ capPerMonth: val })}
+          />
+          <span className="text-[10px] text-amber-300 block leading-snug">
+            {t('admin.nation.withdraw.capPerMonthEx', {
+              cap: formatNum(w.capPerMonth, lang, 0),
+            })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.nation.withdraw.ledgerSize')}
+          </span>
+          <LiveNumberInput
+            testId="admin-nation-withdraw-ledgerSize"
+            value={cfg.ledgerSize}
+            min={0}
+            onCommit={(val) => updateWithdraw({}, val)}
+          />
+          <span className="text-[10px] text-amber-300 block leading-snug">
+            {t('admin.nation.withdraw.ledgerSizeEx', {
+              n: formatNum(cfg.ledgerSize, lang, 0),
+            })}
+          </span>
+        </label>
+      </div>
+    </div>
+  );
+}
+
+// ---------- NAT-10b ITEM 2: Chính sách & hội đồng ----------
+
+export function NationPoliciesBlock({ onFlash }: NationBlockProps) {
+  const { lang, t, cfg, commitConfig } = useNationConfigEditor(onFlash);
+  const pCfg = cfg.policies;
+
+  const setPolicies = (
+    nextList: NationPolicyDef[],
+    nextSlots: number = pCfg.slots,
+    nextDomainLikes?: Record<NationDomain, string[]>
+  ) => {
+    commitConfig({
+      ...cfg,
+      policies: {
+        slots: nextSlots,
+        list: nextList,
+      },
+      council: nextDomainLikes
+        ? {
+            ...cfg.council,
+            domainLikes: nextDomainLikes,
+          }
+        : cfg.council,
+    });
+  };
+
+  const resetSection = () => {
+    const def = cloneNationConfig(DEFAULT_NATION_CONFIG);
+    commitConfig(
+      {
+        ...cfg,
+        policies: def.policies,
+      },
+      t('admin.nation.resetBtn')
+    );
+  };
+
+  const handleAddPolicy = () => {
+    if (pCfg.list.length >= MAX_POLICIES) return;
+    const existing = new Set(pCfg.list.map((p) => p.id));
+    let n = pCfg.list.length + 1;
+    let newId = `chinh_sach_${n}`;
+    while (existing.has(newId)) {
+      n += 1;
+      newId = `chinh_sach_${n}`;
+    }
+    const nextPolicy: NationPolicyDef = {
+      id: newId,
+      nameVi: t('admin.nation.policies.newPolicyVi', { n }),
+      nameEn: t('admin.nation.policies.newPolicyEn', { n }),
+      effects: [{ key: EFFECT_KEYS[0].key, value: 0 }],
+    };
+    setPolicies([...pCfg.list, nextPolicy]);
+  };
+
+  const handleDeletePolicy = (id: string) => {
+    const nextList = pCfg.list.filter((p) => p.id !== id);
+    const nextLikes = {} as Record<NationDomain, string[]>;
+    for (const d of DOMAIN_ORDER) {
+      nextLikes[d] = (cfg.council.domainLikes[d] ?? []).filter(
+        (pid) => pid !== id
+      );
+    }
+    setPolicies(nextList, pCfg.slots, nextLikes);
+  };
+
+  return (
+    <div data-testid="admin-nation-policies-block" className="space-y-3 min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-[11px] text-slate-400">
+          {t('admin.nationSection.policies.desc')}
+        </span>
+        <ResetSectionButton
+          testId="admin-nation-reset-policies"
+          label={t('admin.nation.resetBtn')}
+          onClick={resetSection}
+        />
+      </div>
+
+      <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block max-w-xs min-w-0">
+        <span className="text-[11px] font-medium text-slate-300 block">
+          {t('admin.nation.policies.slots')}
+        </span>
+        <LiveNumberInput
+          testId="admin-nation-policies-slots"
+          value={pCfg.slots}
+          min={0}
+          onCommit={(val) => setPolicies(pCfg.list, val)}
+        />
+        <span
+          data-testid="admin-nation-policies-slots-ex"
+          className="text-[10px] text-teal-300 block leading-snug"
+        >
+          {t('admin.nation.policies.slotsEx', {
+            slots: formatNum(pCfg.slots, lang, 0),
+          })}
+        </span>
+      </label>
+
+      <div className="w-full overflow-x-auto rounded border border-slate-800 bg-slate-950/60">
+        <table className="w-full min-w-[620px] text-left border-collapse">
+          <thead>
+            <tr className="border-b border-slate-800 text-[11px] text-slate-400">
+              <th className="py-2 px-2.5 font-semibold w-[220px]">
+                {t('admin.nation.policies.colName')}
+              </th>
+              <th className="py-2 px-2.5 font-semibold">
+                {t('admin.nation.policies.colEffects')}
+              </th>
+              <th className="py-2 px-2.5 font-semibold w-[56px] text-right">
+                {t('admin.nation.policies.colActions')}
+              </th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-800/70">
+            {pCfg.list.map((policy) => (
+              <tr
+                key={policy.id}
+                data-testid={`admin-nation-policy-row-${policy.id}`}
+                className="align-top text-xs"
+              >
+                <td className="py-2.5 px-2.5 space-y-1.5">
+                  <div className="text-[10px] font-mono text-slate-400">
+                    {policy.id}
+                  </div>
+                  <input
+                    type="text"
+                    data-testid={`admin-nation-policy-nameVi-${policy.id}`}
+                    aria-label={`${policy.id} ${t('admin.nation.policies.nameViLabel')}`}
+                    value={policy.nameVi}
+                    onChange={(e) => {
+                      const nextList = pCfg.list.map((p) =>
+                        p.id === policy.id ? { ...p, nameVi: e.target.value } : p
+                      );
+                      setPolicies(nextList);
+                    }}
+                    className="w-full h-7 px-2 rounded border border-slate-700 bg-slate-900 text-xs text-slate-100"
+                  />
+                  <input
+                    type="text"
+                    data-testid={`admin-nation-policy-nameEn-${policy.id}`}
+                    aria-label={`${policy.id} ${t('admin.nation.policies.nameEnLabel')}`}
+                    value={policy.nameEn}
+                    onChange={(e) => {
+                      const nextList = pCfg.list.map((p) =>
+                        p.id === policy.id ? { ...p, nameEn: e.target.value } : p
+                      );
+                      setPolicies(nextList);
+                    }}
+                    className="w-full h-7 px-2 rounded border border-slate-700 bg-slate-900 text-xs text-slate-300"
+                  />
+                </td>
+                <td className="py-2.5 px-2.5">
+                  <EffectRowsEditor
+                    idPrefix={`admin-nation-policy-eff-${policy.id}`}
+                    rows={policy.effects}
+                    emptyText={t('admin.nation.policies.emptyEffects')}
+                    onChange={(nextEffects) => {
+                      const nextList = pCfg.list.map((p) =>
+                        p.id === policy.id ? { ...p, effects: nextEffects } : p
+                      );
+                      setPolicies(nextList);
+                    }}
+                  />
+                </td>
+                <td className="py-2.5 px-2.5 text-right">
+                  <button
+                    type="button"
+                    data-testid={`admin-nation-policy-del-${policy.id}`}
+                    aria-label={`${t('admin.nation.policies.deletePolicyLabel')} ${policy.id}`}
+                    onClick={() => handleDeletePolicy(policy.id)}
+                    className="h-7 px-2 rounded border border-red-500/40 bg-red-500/10 hover:bg-red-500/20 text-red-300 inline-flex items-center justify-center cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {pCfg.list.length < MAX_POLICIES && (
+        <div>
+          <button
+            type="button"
+            data-testid="admin-nation-policy-add"
+            onClick={handleAddPolicy}
+            className="h-8 px-3 rounded border border-teal-500/50 bg-teal-500/15 hover:bg-teal-500/25 text-teal-200 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>{t('admin.nation.policies.addPolicyBtn')}</span>
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function NationCouncilBlock({ onFlash }: NationBlockProps) {
+  const { lang, t, cfg, commitConfig } = useNationConfigEditor(onFlash);
+  const c = cfg.council;
+  const policies = cfg.policies.list;
+
+  const updateCouncil = (patch: Partial<NationCouncilConfig>) => {
+    commitConfig({
+      ...cfg,
+      council: {
+        ...cfg.council,
+        ...patch,
+      },
+    });
+  };
+
+  const resetSection = () => {
+    const def = cloneNationConfig(DEFAULT_NATION_CONFIG);
+    commitConfig(
+      {
+        ...cfg,
+        council: def.council,
+      },
+      t('admin.nation.resetBtn')
+    );
+  };
+
+  const toggleDomainPolicy = (
+    domain: NationDomain,
+    policyId: string,
+    checked: boolean
+  ) => {
+    const cur = c.domainLikes[domain] ?? [];
+    const nextList = checked
+      ? Array.from(new Set([...cur, policyId]))
+      : cur.filter((id) => id !== policyId);
+    updateCouncil({
+      domainLikes: {
+        ...c.domainLikes,
+        [domain]: nextList,
+      },
+    });
+  };
+
+  return (
+    <div data-testid="admin-nation-council-block" className="space-y-3 min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-[11px] text-slate-400">
+          {t('admin.nationSection.council.desc')}
+        </span>
+        <ResetSectionButton
+          testId="admin-nation-reset-council"
+          label={t('admin.nation.resetBtn')}
+          onClick={resetSection}
+        />
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 min-w-0">
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.nation.council.proposeEveryMonths')}
+          </span>
+          <LiveNumberInput
+            testId="admin-nation-council-proposeEveryMonths"
+            value={c.proposeEveryMonths}
+            min={0}
+            onCommit={(val) => updateCouncil({ proposeEveryMonths: val })}
+          />
+          <span className="text-[10px] text-teal-300 block leading-snug">
+            {t('admin.nation.council.proposeEveryMonthsEx', {
+              months: formatNum(c.proposeEveryMonths, lang, 0),
+            })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.nation.council.voteDays')}
+          </span>
+          <LiveNumberInput
+            testId="admin-nation-council-voteDays"
+            value={c.voteDays}
+            min={0}
+            onCommit={(val) => updateCouncil({ voteDays: val })}
+          />
+          <span className="text-[10px] text-teal-300 block leading-snug">
+            {t('admin.nation.council.voteDaysEx', {
+              days: formatNum(c.voteDays, lang, 0),
+            })}
+          </span>
+        </label>
+      </div>
+
+      <div className="space-y-1.5 min-w-0">
+        <div className="text-xs font-semibold text-slate-200">
+          {t('admin.nation.council.likesTitle')}
+        </div>
+        <div className="w-full overflow-x-auto rounded border border-slate-800 bg-slate-950/60">
+          <table className="w-full min-w-[520px] text-left border-collapse">
+            <thead>
+              <tr className="border-b border-slate-800 text-[11px] text-slate-400">
+                <th className="py-2 px-2.5 font-semibold">
+                  {t('admin.nation.council.domainCol')}
+                </th>
+                {policies.map((p) => (
+                  <th key={p.id} className="py-2 px-2.5 font-semibold text-center">
+                    {lang === 'en' ? p.nameEn : p.nameVi}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-800/70">
+              {DOMAIN_ORDER.map((domain) => {
+                const likes = c.domainLikes[domain] ?? [];
+                const color = DOMAIN_COLOR[domain];
+                const label = DOMAIN_LABEL[domain][lang];
+                return (
+                  <tr key={domain} className="text-xs">
+                    <td className="py-2 px-2.5 font-semibold whitespace-nowrap">
+                      <span style={{ color }}>{label}</span>
+                    </td>
+                    {policies.map((p) => {
+                      const checked = likes.includes(p.id);
+                      const pName = lang === 'en' ? p.nameEn : p.nameVi;
+                      return (
+                        <td key={p.id} className="py-2 px-2.5 text-center">
+                          <input
+                            type="checkbox"
+                            data-testid={`admin-nation-council-like-${domain}-${p.id}`}
+                            aria-label={`${label} - ${pName}`}
+                            checked={checked}
+                            onChange={(e) =>
+                              toggleDomainPolicy(domain, p.id, e.target.checked)
+                            }
+                            className="w-4 h-4 accent-teal-400 cursor-pointer"
+                          />
+                        </td>
+                      );
+                    })}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ---------- NAT-10b ITEM 3: Phe địch ----------
+
+export function NationEnemyBlock({ onFlash }: NationBlockProps) {
+  const { lang, t, cfg, commitConfig } = useNationConfigEditor(onFlash);
+  const en = cfg.enemy;
+
+  const [newNameInput, setNewNameInput] = useState('');
+  const [voidDraft, setVoidDraft] = useState(en.voidNickname);
+  const [termDraft, setTermDraft] = useState(en.termMonths);
+  const [maxTermsDraft, setMaxTermsDraft] = useState(en.maxTerms);
+  const [thresholdDraft, setThresholdDraft] = useState(en.approvalThreshold);
+  const [calmDraft, setCalmDraft] = useState(en.weights.calm);
+  const [warDraft, setWarDraft] = useState(en.weights.war);
+  const [fundDraft, setFundDraft] = useState(en.weights.fund);
+  const [fundHealthyDraft, setFundHealthyDraft] = useState(en.fundHealthyAmount);
+
+  useEffect(() => {
+    setVoidDraft(en.voidNickname);
+    setTermDraft(en.termMonths);
+    setMaxTermsDraft(en.maxTerms);
+    setThresholdDraft(en.approvalThreshold);
+    setCalmDraft(en.weights.calm);
+    setWarDraft(en.weights.war);
+    setFundDraft(en.weights.fund);
+    setFundHealthyDraft(en.fundHealthyAmount);
+  }, [
+    en.voidNickname,
+    en.termMonths,
+    en.maxTerms,
+    en.approvalThreshold,
+    en.weights.calm,
+    en.weights.war,
+    en.weights.fund,
+    en.fundHealthyAmount,
+  ]);
+
+  const weightsSum = calmDraft + warDraft + fundDraft;
+  const isValidWeights = weightsSum === 100;
+
+  const sampleScore = Math.round(
+    (70 * calmDraft + 40 * warDraft + 80 * fundDraft) / 100
+  );
+  const samplePass = sampleScore >= thresholdDraft;
+
+  const handleAddName = () => {
+    const trimmed = newNameInput.trim();
+    if (!trimmed) return;
+    if (en.namePool.length >= MAX_ENEMY_NAMES) return;
+    if (en.namePool.includes(trimmed)) {
+      setNewNameInput('');
+      return;
+    }
+    commitConfig({
+      ...cfg,
+      enemy: {
+        ...cfg.enemy,
+        namePool: [...en.namePool, trimmed],
+      },
+    });
+    setNewNameInput('');
+  };
+
+  const handleRemoveName = (idx: number) => {
+    if (en.namePool.length <= 1) return;
+    const nextPool = en.namePool.filter((_, i) => i !== idx);
+    commitConfig({
+      ...cfg,
+      enemy: {
+        ...cfg.enemy,
+        namePool: nextPool,
+      },
+    });
+  };
+
+  const handleSave = () => {
+    if (!isValidWeights) return;
+    commitConfig(
+      {
+        ...cfg,
+        enemy: {
+          ...cfg.enemy,
+          voidNickname: voidDraft.trim() || DEFAULT_NATION_CONFIG.enemy.voidNickname,
+          termMonths: termDraft,
+          maxTerms: maxTermsDraft,
+          approvalThreshold: thresholdDraft,
+          weights: {
+            calm: calmDraft,
+            war: warDraft,
+            fund: fundDraft,
+          },
+          fundHealthyAmount: fundHealthyDraft,
+        },
+      },
+      t('admin.nation.enemy.savedFlash')
+    );
+  };
+
+  const resetSection = () => {
+    const def = cloneNationConfig(DEFAULT_NATION_CONFIG);
+    setVoidDraft(def.enemy.voidNickname);
+    setTermDraft(def.enemy.termMonths);
+    setMaxTermsDraft(def.enemy.maxTerms);
+    setThresholdDraft(def.enemy.approvalThreshold);
+    setCalmDraft(def.enemy.weights.calm);
+    setWarDraft(def.enemy.weights.war);
+    setFundDraft(def.enemy.weights.fund);
+    setFundHealthyDraft(def.enemy.fundHealthyAmount);
+    commitConfig(
+      {
+        ...cfg,
+        enemy: {
+          ...def.enemy,
+          doctrines: cfg.enemy.doctrines,
+        },
+      },
+      t('admin.nation.resetBtn')
+    );
+  };
+
+  return (
+    <div data-testid="admin-nation-enemy-block" className="space-y-3 min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-[11px] text-slate-400">
+          {t('admin.nationSection.enemyFaction.desc')}
+        </span>
+        <ResetSectionButton
+          testId="admin-nation-reset-enemy"
+          label={t('admin.nation.resetBtn')}
+          onClick={resetSection}
+        />
+      </div>
+
+      {/* Name pool */}
+      <div className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-2 min-w-0">
+        <div className="text-xs font-semibold text-slate-200">
+          {t('admin.nation.enemy.namePoolTitle', { count: en.namePool.length })}
+        </div>
+        <div className="flex flex-wrap gap-1.5 min-w-0">
+          {en.namePool.map((name, idx) => {
+            const disableDel = en.namePool.length <= 1;
+            return (
+              <span
+                key={`${name}-${idx}`}
+                data-testid={`admin-nation-enemy-name-item-${idx}`}
+                className="inline-flex items-center gap-1.5 px-2 py-1 rounded border border-slate-700 bg-slate-900 text-xs text-slate-100"
+              >
+                <span>{name}</span>
+                <button
+                  type="button"
+                  data-testid={`admin-nation-enemy-name-del-${idx}`}
+                  aria-label={`${t('admin.nation.enemy.removeNameLabel')} ${name}`}
+                  disabled={disableDel}
+                  onClick={() => handleRemoveName(idx)}
+                  className={`p-0.5 rounded inline-flex items-center justify-center ${
+                    disableDel
+                      ? 'text-slate-600 cursor-not-allowed'
+                      : 'text-red-300 hover:bg-red-500/20 cursor-pointer'
+                  }`}
+                >
+                  <Trash2 className="w-3 h-3" aria-hidden="true" />
+                </button>
+              </span>
+            );
+          })}
+        </div>
+        {en.namePool.length <= 1 && (
+          <div className="text-[11px] text-amber-300">
+            {t('admin.nation.enemy.minOneNameNote')}
+          </div>
+        )}
+        <div className="flex flex-wrap items-center gap-2 min-w-0">
+          <input
+            type="text"
+            data-testid="admin-nation-enemy-name-input"
+            value={newNameInput}
+            placeholder={t('admin.nation.enemy.namePoolPlaceholder')}
+            onChange={(e) => setNewNameInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                handleAddName();
+              }
+            }}
+            className="flex-1 min-w-[180px] h-8 px-2.5 rounded border border-slate-700 bg-slate-900 text-xs text-slate-100"
+          />
+          <button
+            type="button"
+            data-testid="admin-nation-enemy-name-add"
+            disabled={!newNameInput.trim() || en.namePool.length >= MAX_ENEMY_NAMES}
+            onClick={handleAddName}
+            className="h-8 px-3 rounded border border-rose-500/50 bg-rose-500/15 hover:bg-rose-500/25 disabled:opacity-50 disabled:cursor-not-allowed text-rose-200 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer shrink-0"
+          >
+            <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>{t('admin.nation.enemy.addNameBtn')}</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Term & fund numbers */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 min-w-0">
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.nation.enemy.voidNickname')}
+          </span>
+          <input
+            type="text"
+            data-testid="admin-nation-enemy-voidNickname"
+            value={voidDraft}
+            onChange={(e) => setVoidDraft(e.target.value)}
+            className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs text-slate-100"
+          />
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.nation.enemy.termMonths')}
+          </span>
+          <LiveNumberInput
+            testId="admin-nation-enemy-termMonths"
+            value={termDraft}
+            min={0}
+            onCommit={setTermDraft}
+          />
+          <span className="text-[10px] text-rose-300 block leading-snug">
+            {t('admin.nation.enemy.termMonthsEx', {
+              months: formatNum(termDraft, lang, 0),
+            })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.nation.enemy.maxTerms')}
+          </span>
+          <LiveNumberInput
+            testId="admin-nation-enemy-maxTerms"
+            value={maxTermsDraft}
+            min={0}
+            onCommit={setMaxTermsDraft}
+          />
+          <span className="text-[10px] text-rose-300 block leading-snug">
+            {t('admin.nation.enemy.maxTermsEx', {
+              terms: formatNum(maxTermsDraft, lang, 0),
+            })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.nation.enemy.approvalThreshold')}
+          </span>
+          <LiveNumberInput
+            testId="admin-nation-enemy-approvalThreshold"
+            value={thresholdDraft}
+            min={0}
+            max={100}
+            onCommit={setThresholdDraft}
+          />
+          <span className="text-[10px] text-rose-300 block leading-snug">
+            {t('admin.nation.enemy.approvalThresholdEx', {
+              threshold: thresholdDraft,
+            })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.nation.enemy.fundHealthyAmount')}
+          </span>
+          <LiveNumberInput
+            testId="admin-nation-enemy-fundHealthyAmount"
+            value={fundHealthyDraft}
+            min={0}
+            onCommit={setFundHealthyDraft}
+          />
+          <span className="text-[10px] text-rose-300 block leading-snug">
+            {t('admin.nation.enemy.fundHealthyAmountEx', {
+              amount: formatNum(fundHealthyDraft, lang, 0),
+            })}
+          </span>
+        </label>
+      </div>
+
+      {/* Weights (must sum to 100) */}
+      <div className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-2.5 min-w-0">
+        <div className="text-xs font-semibold text-slate-200">
+          {t('admin.nation.enemy.weightsTitle')}
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 min-w-0">
+          <label className="p-2 rounded border border-slate-800/80 bg-slate-900/50 space-y-1 block min-w-0">
+            <span className="text-[11px] font-medium text-slate-300 block">
+              {t('admin.nation.enemy.weightCalm')}
+            </span>
+            <LiveNumberInput
+              testId="admin-nation-enemy-weight-calm"
+              value={calmDraft}
+              min={0}
+              max={100}
+              onCommit={setCalmDraft}
+            />
+            <span className="text-[10px] text-rose-300 block leading-snug">
+              {t('admin.nation.enemy.weightCalmEx', { pct: calmDraft })}
+            </span>
+          </label>
+
+          <label className="p-2 rounded border border-slate-800/80 bg-slate-900/50 space-y-1 block min-w-0">
+            <span className="text-[11px] font-medium text-slate-300 block">
+              {t('admin.nation.enemy.weightWar')}
+            </span>
+            <LiveNumberInput
+              testId="admin-nation-enemy-weight-war"
+              value={warDraft}
+              min={0}
+              max={100}
+              onCommit={setWarDraft}
+            />
+            <span className="text-[10px] text-rose-300 block leading-snug">
+              {t('admin.nation.enemy.weightWarEx', { pct: warDraft })}
+            </span>
+          </label>
+
+          <label className="p-2 rounded border border-slate-800/80 bg-slate-900/50 space-y-1 block min-w-0">
+            <span className="text-[11px] font-medium text-slate-300 block">
+              {t('admin.nation.enemy.weightFund')}
+            </span>
+            <LiveNumberInput
+              testId="admin-nation-enemy-weight-fund"
+              value={fundDraft}
+              min={0}
+              max={100}
+              onCommit={setFundDraft}
+            />
+            <span className="text-[10px] text-rose-300 block leading-snug">
+              {t('admin.nation.enemy.weightFundEx', { pct: fundDraft })}
+            </span>
+          </label>
+        </div>
+
+        <div
+          data-testid="admin-nation-enemy-weights-live-ex"
+          className="text-[11px] font-medium text-rose-300"
+        >
+          {t('admin.nation.enemy.weightsLiveEx', {
+            calm: calmDraft,
+            war: warDraft,
+            fund: fundDraft,
+            score: sampleScore,
+            op: samplePass ? '≥' : '<',
+            threshold: thresholdDraft,
+            result: samplePass
+              ? t('admin.nation.enemy.resultReelect')
+              : t('admin.nation.enemy.resultReplace'),
+          })}
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+          {!isValidWeights ? (
+            <span
+              data-testid="admin-nation-enemy-weights-error"
+              className="text-xs font-medium text-red-400"
+            >
+              {t('admin.nation.enemy.weightsSumError', { sum: weightsSum })}
+            </span>
+          ) : (
+            <span className="text-[11px] text-slate-400">
+              {weightsSum}% / 100%
+            </span>
+          )}
+          <button
+            type="button"
+            data-testid="admin-nation-enemy-save"
+            disabled={!isValidWeights}
+            onClick={handleSave}
+            className={`min-h-[36px] px-3 rounded border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
+              isValidWeights
+                ? 'border-rose-400/60 bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 cursor-pointer'
+                : 'border-slate-700 bg-slate-900 text-slate-500 cursor-not-allowed opacity-60'
+            }`}
+          >
+            <Check className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>{t('admin.nation.enemy.saveBtn')}</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function NationEnemyDoctrinesBlock({ onFlash }: NationBlockProps) {
+  const { t, cfg, commitConfig } = useNationConfigEditor(onFlash);
+  const leaders = getRosterGroup('enemy_leader') as RosterEnemyLeader[];
+
+  const setLeaderDoctrine = (leaderId: string, rows: NationPolicyEffect[]) => {
+    commitConfig({
+      ...cfg,
+      enemy: {
+        ...cfg.enemy,
+        doctrines: {
+          ...cfg.enemy.doctrines,
+          [leaderId]: rows,
+        },
+      },
+    });
+  };
+
+  const resetSection = () => {
+    const def = cloneNationConfig(DEFAULT_NATION_CONFIG);
+    commitConfig(
+      {
+        ...cfg,
+        enemy: {
+          ...cfg.enemy,
+          doctrines: def.enemy.doctrines,
+        },
+      },
+      t('admin.nation.resetBtn')
+    );
+  };
+
+  return (
+    <div
+      data-testid="admin-nation-enemy-doctrines-block"
+      className="space-y-3 min-w-0"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-[11px] text-slate-400">
+          {t('admin.nationSection.enemyDoctrines.desc')}
+        </span>
+        <ResetSectionButton
+          testId="admin-nation-reset-enemyDoctrines"
+          label={t('admin.nation.resetBtn')}
+          onClick={resetSection}
+        />
+      </div>
+
+      <div className="w-full overflow-x-auto rounded border border-slate-800 bg-slate-950/60">
+        <table className="w-full min-w-[580px] text-left border-collapse">
+          <thead>
+            <tr className="border-b border-slate-800 text-[11px] text-slate-400">
+              <th className="py-2 px-2.5 font-semibold w-[220px]">
+                {t('admin.nation.enemyDoctrines.colLeader')}
+              </th>
+              <th className="py-2 px-2.5 font-semibold">
+                {t('admin.nation.enemyDoctrines.colEffects')}
+              </th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-800/70">
+            {leaders.map((leader) => {
+              const rows =
+                cfg.enemy.doctrines?.[leader.id] ??
+                DEFAULT_NATION_CONFIG.enemy.doctrines[leader.id] ??
+                [];
+              return (
+                <tr
+                  key={leader.id}
+                  data-testid={`admin-nation-doctrine-row-${leader.id}`}
+                  className="align-top text-xs"
+                >
+                  <td className="py-2.5 px-2.5 space-y-1">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-200 border border-rose-500/40 shrink-0">
+                        {leader.code}
+                      </span>
+                      <span className="font-semibold text-slate-100">
+                        {leader.name}
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-rose-300 font-medium">
+                      {leader.doctrine}
+                    </div>
+                  </td>
+                  <td className="py-2.5 px-2.5">
+                    <EffectRowsEditor
+                      idPrefix={`admin-nation-doctrine-eff-${leader.id}`}
+                      rows={rows}
+                      emptyText={t('admin.nation.enemyDoctrines.empty')}
+                      onChange={(nextRows) =>
+                        setLeaderDoctrine(leader.id, nextRows)
+                      }
+                    />
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
       </div>
     </div>
   );
