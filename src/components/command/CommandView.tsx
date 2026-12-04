@@ -11,12 +11,14 @@ import { CommandFundTab } from './CommandFundTab';
 import { CommandInboxTab } from './CommandInboxTab';
 import { CommandLogTab } from './CommandLogTab';
 import { CommandOverviewTab } from './CommandOverviewTab';
+import { CommandPolicyTab } from './CommandPolicyTab';
 import { CommandStaffTab } from './CommandStaffTab';
 
 export type CommandTabId =
   | 'overview'
   | 'fund'
   | 'inbox'
+  | 'policy'
   | 'bases'
   | 'staff'
   | 'log';
@@ -47,6 +49,15 @@ export const COMMAND_TABS: readonly CommandTabConfig[] = [
     isEnabled: ({ adminConfig }) => {
       const nation = sanitizeNationConfig(adminConfig?.nation);
       return nation.switches.subsidyInbox || nation.switches.council;
+    },
+  },
+  {
+    id: 'policy',
+    labelKey: 'command.tab.policy',
+    hasContent: true,
+    isEnabled: ({ adminConfig }) => {
+      const nation = sanitizeNationConfig(adminConfig?.nation);
+      return nation.switches.policies || nation.switches.council;
     },
   },
   { id: 'bases', labelKey: 'command.tab.bases', hasContent: true },
@@ -149,6 +160,7 @@ export function CommandView() {
           )}
           {currentTabId === 'fund' && <CommandFundTab />}
           {currentTabId === 'inbox' && <CommandInboxTab />}
+          {currentTabId === 'policy' && <CommandPolicyTab />}
           {currentTabId === 'bases' && <CommandBasesTab />}
           {currentTabId === 'staff' && <CommandStaffTab />}
           {currentTabId === 'log' && <CommandLogTab />}

@@ -527,3 +527,7 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/store/useGameStore.ts — NAT-5 added `setPolicySlot` and `setPolicySlotAuto` actions calling `refreshBaseEffects`
 - src/utils/worldNewsFormat.ts + src/i18n/vi.ts + src/i18n/en.ts — NAT-5 formatted `'policy'` worldNews (`Chính sách mới: {name} (hội đồng {votesFor}/{votesAgainst})`, commander, auto, cleared)
 - src/engine/__tests__/nat5.test.ts — NAT-5 5 tests covering switch OFF/unknown skip, 2-raid auto-pick Tổng động viên, manual slot lock, council timeout majority + news, and commander veto
+- src/components/command/CommandPolicyTab.tsx — CMD-3 Bộ chỉ huy `"Chính sách"` tab (active slot cards `"Chính sách áp dụng 1/2"` w/ `Tự động`/`Anh chọn`/`Trống`/`Trả về tự động`, policy catalog w/ first-empty apply or `"Thay chính sách nào?"` replace dialog, and `council`-gated proposal card w/ votes, voters via `getRosterById`, `[Phủ quyết]`/`[Ủng hộ]`, next month)
+- src/components/command/CommandView.tsx — CMD-3 registered `'policy'` tab in `COMMAND_TABS` (`switches.policies || switches.council`) and rendered `<CommandPolicyTab />`
+- src/i18n/vi.ts + src/i18n/en.ts — CMD-3 added `command.tab.policy` and `command.policy.*` strings
+- src/components/__tests__/cmd3.test.tsx — CMD-3 3 UI tests covering active policy cards & switch-OFF hiding, `[Áp dụng]` empty-slot vs replace dialog, and council proposal card votes & `[Phủ quyết]`/`[Ủng hộ]` actions
