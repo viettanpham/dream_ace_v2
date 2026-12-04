@@ -32,6 +32,8 @@ import { refreshBaseEffects } from './baseEffects';
 import { initBaseLife } from './baseLife';
 import { sanitizeBaseLifeConfig } from './baseLifeConfig';
 import { runMonthlyManagersTick } from './managers';
+import { sanitizeNationConfig } from './nationConfig';
+import { appendNationLedger, createInboxItem } from './nationInbox';
 import type {
   BaseLifeConfig,
   BaseRuntimeState,
@@ -446,13 +448,16 @@ export function advanceCampaignMonth(
   );
 
   if (economyEnabled && resolvedLifeCfg) {
+    const econWorldDay = workingPilot.worldClock?.worldDay ?? 0;
+    const resolvedNationCfg = sanitizeNationConfig(nationCfg);
     const econRes = applyMonthlyBaseEconomy(
       preTickBaseStates,
       nextBaseStates,
       workingPilot.nationFund ?? 0,
-      workingPilot.worldClock?.worldDay ?? 0,
+      econWorldDay,
       resolvedLifeCfg,
-      allNodes
+      allNodes,
+      nationCfg
     );
     const newsCap = Math.max(0, Math.floor(resolvedLifeCfg.newsSize));
     let nextWorldNews = workingPilot.worldNews;
@@ -465,6 +470,15 @@ export function advanceCampaignMonth(
             ? merged.slice(merged.length - newsCap)
             : merged;
     }
+
+    const nextLedger =
+      econRes.ledgerEntries && econRes.ledgerEntries.length > 0
+        ? appendNationLedger(
+            workingPilot.nationLedger,
+            econRes.ledgerEntries,
+            resolvedNationCfg.ledgerSize
+          )
+        : workingPilot.nationLedger;
 
     let nextPilotEcon: PilotAccount = {
       ...pilotBase,
@@ -480,7 +494,41 @@ export function advanceCampaignMonth(
       ...(Object.keys(nextMedals).length > 0 ? { medals: nextMedals } : {}),
       ...(nextSectorSupply ? { sectorSupply: nextSectorSupply } : {}),
       ...(nextWorldNews !== undefined ? { worldNews: nextWorldNews } : {}),
+      ...(nextLedger !== undefined ? { nationLedger: nextLedger } : {}),
+      ...(resolvedNationCfg.switches.withdraw
+        ? {
+            nationWithdraw: {
+              month: nextMonth,
+              amount: 0,
+              fundMonthStart: econRes.nationFundMonthStart ?? econRes.nationFund,
+            },
+          }
+        : {}),
     };
+
+    if (
+      resolvedNationCfg.switches.subsidyInbox &&
+      econRes.pendingSubsidyItems &&
+      econRes.pendingSubsidyItems.length > 0
+    ) {
+      for (const pending of econRes.pendingSubsidyItems) {
+        const created = createInboxItem(
+          nextPilotEcon,
+          {
+            kind: 'subsidy',
+            action: 'subsidy_over_cap',
+            sectorId: pending.sectorId,
+            amount: pending.amount,
+            createdDay: econWorldDay,
+            councilPick: 'partial',
+            councilAmount: pending.councilAmount,
+          },
+          resolvedNationCfg
+        );
+        nextPilotEcon = created.pilot;
+      }
+    }
+
     let managerSalaryPaid: number | undefined;
     let managersLeftIds: string[] | undefined;
     if (nationCfg?.switches?.managers || nationCfg?.switches?.hr) {
@@ -535,6 +583,15 @@ export function advanceCampaignMonth(
     baseStates: nextBaseStates,
     ...(Object.keys(nextMedals).length > 0 ? { medals: nextMedals } : {}),
     ...(nextSectorSupply ? { sectorSupply: nextSectorSupply } : {}),
+    ...(nationCfg?.switches?.withdraw
+      ? {
+          nationWithdraw: {
+            month: nextMonth,
+            amount: 0,
+            fundMonthStart: Math.max(0, Math.round(pilot.nationFund ?? 0)),
+          },
+        }
+      : {}),
   };
   let managerSalaryPaid: number | undefined;
   let managersLeftIds: string[] | undefined;

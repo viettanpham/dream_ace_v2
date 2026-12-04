@@ -10,12 +10,16 @@ import type {
   BaseLifeState,
   BaseRuntimeState,
   BaseType,
+  NationConfig,
+  NationLedgerEntry,
   PilotAccount,
   SectorDefinition,
   WorldNewsEntry,
 } from '../types/game';
 import { sanitizeBaseLifeConfig } from './baseLifeConfig';
 import { getBaseModifiers } from './baseModifiers';
+import { sanitizeNationConfig } from './nationConfig';
+import { appendNationLedger } from './nationInbox';
 export { computeMonthlyManagerSalaryTotal } from './managers';
 
 export type BaseEconomyPayer = 'base' | 'commander';
@@ -43,6 +47,12 @@ export interface MonthlyBaseIncomeBreakdown {
   perBaseFundCredit: Record<string, number>;
 }
 
+export interface PendingSubsidyInboxDraft {
+  sectorId: string;
+  amount: number;
+  councilAmount: number;
+}
+
 export interface MonthlyBaseEconomyResult {
   baseStates: Record<string, BaseRuntimeState>;
   nationFund: number;
@@ -55,6 +65,9 @@ export interface MonthlyBaseEconomyResult {
   subsidyPaid: number;
   desertedSectorIds: string[];
   news: WorldNewsEntry[];
+  ledgerEntries?: NationLedgerEntry[];
+  pendingSubsidyItems?: PendingSubsidyInboxDraft[];
+  nationFundMonthStart?: number;
 }
 
 function clamp(n: number, min: number, max: number): number {
@@ -452,9 +465,12 @@ export function applyMonthlyBaseEconomy(
   currentNationFund: number,
   worldDay: number,
   rawCfg?: Partial<BaseLifeConfig> | null,
-  nodes: readonly SectorDefinition[] = getMapNodes()
+  nodes: readonly SectorDefinition[] = getMapNodes(),
+  rawNationCfg?: Partial<NationConfig> | null
 ): MonthlyBaseEconomyResult {
   const cfg = sanitizeBaseLifeConfig(rawCfg);
+  const nationCfg = sanitizeNationConfig(rawNationCfg);
+  const useHybridSubsidy = Boolean(nationCfg.switches.subsidyInbox);
   const split = computeMonthlyIncomeSplit(preTickBaseStates, cfg, nodes);
 
   const nextBaseStates: Record<string, BaseRuntimeState> = {
@@ -478,12 +494,27 @@ export function applyMonthlyBaseEconomy(
     0,
     Math.round((currentNationFund || 0) + split.nationFundEarned)
   );
+  const nationFundMonthStart = nationFund;
   let subsidyRemaining = Math.max(0, Math.floor(cfg.economy.subsidyCapPerMonth));
+  const reserve = Math.round(
+    (nationFundMonthStart * clamp(nationCfg.inbox.reservePct, 0, 100)) / 100
+  );
+  const autoMaxPct = clamp(nationCfg.inbox.autoMaxPctOfFund, 0, 100);
   let upkeepPaid = 0;
   let subsidyPaid = 0;
   const desertedSectorIds: string[] = [];
   const news: WorldNewsEntry[] = [];
+  const ledgerEntries: NationLedgerEntry[] = [];
+  const pendingSubsidyItems: PendingSubsidyInboxDraft[] = [];
   const safeDay = Math.max(0, Math.floor(worldDay || 0));
+
+  if (split.nationFundEarned > 0) {
+    ledgerEntries.push({
+      day: safeDay,
+      kind: 'income',
+      amount: split.nationFundEarned,
+    });
+  }
 
   // Upkeep pass for allied bases with life
   for (const sector of nodes) {
@@ -508,11 +539,66 @@ export function applyMonthlyBaseEconomy(
 
     const availableFund = Math.max(0, Math.round(life.fund));
     const deficit = upkeep - availableFund;
+
+    if (useHybridSubsidy) {
+      const autoLimit = Math.floor((nationFund * autoMaxPct) / 100);
+      const canAutoPay = deficit <= autoLimit && nationFund - deficit >= reserve;
+
+      if (canAutoPay) {
+        nationFund -= deficit;
+        subsidyPaid += deficit;
+        upkeepPaid += availableFund + deficit;
+        if (deficit > 0) {
+          ledgerEntries.push({
+            day: safeDay,
+            kind: 'subsidy_auto',
+            amount: -deficit,
+            sectorId: sector.id,
+          });
+        }
+        nextBaseStates[sector.id] = {
+          ...cur,
+          life: {
+            ...life,
+            fund: 0,
+          },
+        };
+      } else {
+        // Defer garrison desertion until the inbox item closes
+        upkeepPaid += availableFund;
+        const councilAmount = Math.min(
+          deficit,
+          Math.max(0, Math.floor(nationFund - reserve))
+        );
+        pendingSubsidyItems.push({
+          sectorId: sector.id,
+          amount: deficit,
+          councilAmount,
+        });
+        nextBaseStates[sector.id] = {
+          ...cur,
+          life: {
+            ...life,
+            fund: 0,
+          },
+        };
+      }
+      continue;
+    }
+
     const subsidy = Math.max(0, Math.min(deficit, nationFund, subsidyRemaining));
     nationFund -= subsidy;
     subsidyRemaining -= subsidy;
     subsidyPaid += subsidy;
     upkeepPaid += availableFund + subsidy;
+    if (subsidy > 0) {
+      ledgerEntries.push({
+        day: safeDay,
+        kind: 'subsidy_auto',
+        amount: -subsidy,
+        sectorId: sector.id,
+      });
+    }
     const stillShort = deficit - subsidy > 0;
 
     let nextGarrison = life.garrison;
@@ -566,6 +652,9 @@ export function applyMonthlyBaseEconomy(
     subsidyPaid,
     desertedSectorIds,
     news,
+    ledgerEntries,
+    pendingSubsidyItems,
+    nationFundMonthStart,
   };
 }
 
@@ -835,7 +924,8 @@ export function buyBaseSupply(
 export function transferCommanderCreditsToNation(
   pilot: PilotAccount,
   amount: number,
-  rawCfg?: Partial<BaseLifeConfig> | null
+  rawCfg?: Partial<BaseLifeConfig> | null,
+  rawNationCfg?: Partial<NationConfig> | null
 ): BaseEconomyActionResult {
   const cfg = sanitizeBaseLifeConfig(rawCfg);
   if (!cfg.switches.economy) {
@@ -849,6 +939,14 @@ export function transferCommanderCreditsToNation(
     return { ok: false, reason: 'not_enough_money' };
   }
 
+  const nationCfg = sanitizeNationConfig(rawNationCfg);
+  const day = Math.max(0, Math.floor(pilot.worldClock?.worldDay ?? 0));
+  const nextLedger = appendNationLedger(
+    pilot.nationLedger,
+    { day, kind: 'deposit', amount: amt },
+    nationCfg.ledgerSize
+  );
+
   return {
     ok: true,
     cost: amt,
@@ -856,6 +954,7 @@ export function transferCommanderCreditsToNation(
       ...pilot,
       credits: pilot.credits - amt,
       nationFund: Math.max(0, Math.round((pilot.nationFund ?? 0) + amt)),
+      nationLedger: nextLedger,
     },
   };
 }

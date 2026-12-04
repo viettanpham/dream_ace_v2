@@ -12,6 +12,7 @@ import type {
   ManagerStateEntry,
   ManagerStatus,
   NationConfig,
+  NationLedgerEntry,
   PilotAccount,
   PilotManagersState,
   WorldNewsEntry,
@@ -26,6 +27,7 @@ import { getBaseModifiers } from './baseModifiers';
 import { sanitizeBaseLifeConfig } from './baseLifeConfig';
 import { getSectorFaction, neighbours } from './frontline';
 import { sanitizeNationConfig } from './nationConfig';
+import { appendNationLedger } from './nationInbox';
 
 const VALID_MANAGER_STATUSES: ReadonlySet<ManagerStatus> = new Set([
   'candidate',
@@ -313,6 +315,16 @@ export function applyHireManager(
     candidateIds: prev.candidateIds.filter((cid) => cid !== id),
   };
 
+  const day = Math.max(0, Math.floor(pilot.worldClock?.worldDay ?? 0));
+  const nextLedger =
+    payer === 'nation' && cost > 0
+      ? appendNationLedger(
+          pilot.nationLedger,
+          { day, kind: 'hire', amount: -cost },
+          cfg.ledgerSize
+        )
+      : pilot.nationLedger;
+
   return {
     ok: true,
     cost,
@@ -321,6 +333,7 @@ export function applyHireManager(
       credits: nextCredits,
       nationFund: nextNationFund,
       managers: nextManagers,
+      ...(nextLedger !== undefined ? { nationLedger: nextLedger } : {}),
     },
   };
 }
@@ -823,6 +836,7 @@ export function runMonthlyManagersTick(
   const lifeCfg = sanitizeBaseLifeConfig(rawBaseLifeCfg);
   const worldDay = Math.max(0, Math.floor(pilot.worldClock?.worldDay ?? 0));
   const news: WorldNewsEntry[] = [];
+  const ledgerEntries: NationLedgerEntry[] = [];
   const leftIds: string[] = [];
   let salaryPaid = 0;
 
@@ -882,6 +896,11 @@ export function runMonthlyManagersTick(
       if (totalSalary > 0 && nationFund >= totalSalary) {
         nationFund -= totalSalary;
         salaryPaid = totalSalary;
+        ledgerEntries.push({
+          day: worldDay,
+          kind: 'salary',
+          amount: -totalSalary,
+        });
         for (const id of hiredIds) {
           const e = managers.byId[id];
           if (e.unpaidMonths) {
@@ -1053,6 +1072,14 @@ export function runMonthlyManagersTick(
 
       if (bestCandidateId) {
         nationFund = Math.max(0, Math.round(nationFund - bestCandidateCost));
+        if (bestCandidateCost > 0) {
+          ledgerEntries.push({
+            day: worldDay,
+            kind: 'hire',
+            amount: -bestCandidateCost,
+            sectorId: slot.sectorId,
+          });
+        }
         managers.candidateIds = managers.candidateIds.filter(
           (cid) => cid !== bestCandidateId
         );
@@ -1086,12 +1113,18 @@ export function runMonthlyManagersTick(
           : merged;
   }
 
+  const nextLedger =
+    ledgerEntries.length > 0
+      ? appendNationLedger(pilot.nationLedger, ledgerEntries, cfg.ledgerSize)
+      : pilot.nationLedger;
+
   return {
     pilot: {
       ...pilot,
       nationFund,
       managers,
       ...(nextWorldNews !== undefined ? { worldNews: nextWorldNews } : {}),
+      ...(nextLedger !== undefined ? { nationLedger: nextLedger } : {}),
     },
     salaryPaid,
     leftIds,

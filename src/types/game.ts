@@ -1282,6 +1282,9 @@ export interface PilotAccount {
   nationFund?: number;
   worldNews?: WorldNewsEntry[];
   managers?: PilotManagersState;
+  nationInbox?: PilotNationInboxState;
+  nationWithdraw?: PilotNationWithdrawState;
+  nationLedger?: NationLedgerEntry[];
 }
 
 export type ManagerStatus = 'candidate' | 'reserve' | 'active' | 'transfer';
@@ -1317,6 +1320,91 @@ export interface ManagerActionResult {
   ok: boolean;
   reason?: ManagerActionReason;
   cost?: number;
+}
+
+export type NationInboxCouncilPick = 'approve' | 'partial' | 'reject';
+
+export type NationInboxChoice =
+  | 'approve'
+  | 'partial'
+  | 'commander_wallet'
+  | 'reject';
+
+export type NationInboxStatus =
+  | 'open'
+  | 'approved'
+  | 'rejected'
+  | 'expired'
+  | 'auto';
+
+export type NationInboxResolvedBy = 'commander' | 'council' | 'system';
+
+export interface NationInboxItem {
+  id: string;
+  kind: NationInboxKind;
+  action: NationInboxActionKey;
+  sectorId?: string;
+  amount?: number;
+  payload?: Record<string, unknown>;
+  risk: NationRiskLevel;
+  createdDay: number;
+  deadlineDay: number;
+  councilPick: NationInboxCouncilPick;
+  councilAmount?: number;
+  status: NationInboxStatus;
+  resolvedBy?: NationInboxResolvedBy;
+}
+
+export interface PilotNationInboxState {
+  items: NationInboxItem[];
+}
+
+export interface PilotNationWithdrawState {
+  month: number;
+  amount: number;
+  fundMonthStart?: number;
+}
+
+export type NationLedgerKind =
+  | 'income'
+  | 'subsidy_auto'
+  | 'subsidy_inbox'
+  | 'salary'
+  | 'hire'
+  | 'deposit'
+  | 'withdraw';
+
+export interface NationLedgerEntry {
+  day: number;
+  kind: NationLedgerKind;
+  amount: number;
+  sectorId?: string;
+}
+
+export type NationInboxActionReason =
+  | 'not_found'
+  | 'already_closed'
+  | 'no_money'
+  | 'not_allied'
+  | 'invalid_choice';
+
+export interface NationInboxActionResult {
+  ok: boolean;
+  reason?: NationInboxActionReason;
+  item?: NationInboxItem;
+}
+
+export type NationWithdrawReason =
+  | 'switch_off'
+  | 'invalid_amount'
+  | 'limit_exceeded'
+  | 'no_money';
+
+export interface NationWithdrawResult {
+  ok: boolean;
+  reason?: NationWithdrawReason;
+  amount?: number;
+  remainingLimit?: number;
 }
 
 export type EnemyArchetype = 'drone' | 'gunship' | 'sniper' | 'repair_ship';

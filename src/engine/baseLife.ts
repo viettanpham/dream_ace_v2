@@ -32,6 +32,7 @@ import { refreshBaseMissionsForDay } from './baseMissions';
 import { getBaseModifiers } from './baseModifiers';
 import { getSectorFaction, neighbours } from './frontline';
 import { processManagerTransferArrivals } from './managers';
+import { expireInbox } from './nationInbox';
 import type { RaidStrikeResult } from './mapWorld';
 
 const VALID_MISSION_KINDS: ReadonlySet<BaseMissionKind> = new Set([
@@ -943,22 +944,20 @@ export function advanceBaseLifeToDay(
   const targetDay = Math.max(0, Math.floor(pilot.worldClock?.worldDay ?? 0));
   const effectRefreshCfg = { nation: nationCfg, baseLife: cfg };
   if (!cfg.switches.life) {
+    let nextPilot = pilot;
     if (nationCfg?.switches?.managers) {
-      const arrived = processManagerTransferArrivals(
-        pilot,
+      nextPilot = processManagerTransferArrivals(
+        nextPilot,
         targetDay,
         nationCfg,
         cfg
       );
-      return {
-        pilot: refreshBaseEffects(arrived, effectRefreshCfg),
-        blocksRun: 0,
-        news: [],
-        raidNotices: [],
-      };
+    }
+    if (nextPilot.nationInbox?.items?.some((item) => item.status === 'open')) {
+      nextPilot = expireInbox(nextPilot, targetDay, nationCfg, cfg).pilot;
     }
     return {
-      pilot: refreshBaseEffects(pilot, effectRefreshCfg),
+      pilot: refreshBaseEffects(nextPilot, effectRefreshCfg),
       blocksRun: 0,
       news: [],
       raidNotices: [],
@@ -1007,6 +1006,9 @@ export function advanceBaseLifeToDay(
         nationCfg,
         cfg
       );
+    }
+    if (currentPilot.nationInbox?.items?.some((item) => item.status === 'open')) {
+      currentPilot = expireInbox(currentPilot, targetDay, nationCfg, cfg).pilot;
     }
     currentPilot = refreshBaseEffects(currentPilot, effectRefreshCfg);
     // On first initialization (lastSimDay === null), record lastSimDay = targetDay
@@ -1072,6 +1074,14 @@ export function advanceBaseLifeToDay(
         cfg
       );
     }
+    if (currentPilot.nationInbox?.items?.some((item) => item.status === 'open')) {
+      currentPilot = expireInbox(
+        currentPilot,
+        lastSimulatedDay,
+        nationCfg,
+        cfg
+      ).pilot;
+    }
     if (res.news.length > 0) {
       allNews.push(...res.news);
     }
@@ -1092,6 +1102,12 @@ export function advanceBaseLifeToDay(
       nationCfg,
       cfg
     );
+  }
+  if (
+    targetDay > lastSimulatedDay &&
+    currentPilot.nationInbox?.items?.some((item) => item.status === 'open')
+  ) {
+    currentPilot = expireInbox(currentPilot, targetDay, nationCfg, cfg).pilot;
   }
   currentPilot = refreshBaseEffects(currentPilot, effectRefreshCfg);
 

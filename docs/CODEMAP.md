@@ -502,3 +502,13 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/components/base/BaseOverviewTab.tsx — CMD-1b added `base-overview-manager-line` showing mini portrait, manager name/title/first effect (up to 3 on capital) or deputy fallback when `switches.managers` is ON
 - src/i18n/vi.ts + src/i18n/en.ts — CMD-1b added `command.tab.staff`, `command.staff.*`, and `baseScreen.overview.manager*` strings
 - src/components/__tests__/cmd1b.test.tsx — CMD-1b 4 tests covering Staff tab gating/groups/fallback, LATER marker, hire/assign actions & reasons, and BaseOverviewTab manager line
+
+- src/types/game.ts — NAT-4 added optional `nationInbox`, `nationWithdraw`, `nationLedger` on `PilotAccount` and exported inbox/withdraw/ledger/action result types
+- src/engine/nationInbox.ts — NAT-4 new module implementing `createInboxItem`, `resolveInboxItem`, `expireInbox`, `registerInboxKindHandler`, `applySubsidyInboxHandler`, `applyWithdrawNationToCommander`, `appendNationLedger`, and save sanitizers
+- src/engine/baseEconomy.ts — NAT-4 added hybrid subsidy (`switches.subsidyInbox`) in `applyMonthlyBaseEconomy`, deferred desertion via `pendingSubsidyItems`, and `income`/`subsidy_auto`/`deposit` ledger entries
+- src/engine/managers.ts — NAT-4 appended `hire` and `salary` entries to `pilot.nationLedger` in `applyHireManager` and `runMonthlyManagersTick`
+- src/engine/baseLife.ts — NAT-4 hooked daily `expireInbox()` into `advanceBaseLifeToDay()`
+- src/engine/mapWorld.ts — NAT-4 wired `nationCfg` into `applyMonthlyBaseEconomy()`, created subsidy inbox items, appended ledger entries, and recorded `nationWithdraw` month-start fund snapshot
+- src/engine/migration.ts — NAT-4 preserved and sanitized `nationInbox`, `nationWithdraw`, `nationLedger` in `migrateSaveData` while keeping `CURRENT_SAVE_VERSION = 16`
+- src/store/useGameStore.ts — NAT-4 added `resolveInboxItem` and `withdrawNationToCommander` actions and passed `adminConfig.nation` to `transferCommanderCreditsToNation`
+- src/engine/__tests__/nat4.test.ts — NAT-4 5 tests covering auto-subsidy & switches-OFF identity, over-cap inbox & deferred desertion, safe timeout council partial, danger expiry, and 3%/cap withdraw + ledger + v16 migration

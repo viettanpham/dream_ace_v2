@@ -231,6 +231,11 @@ import {
 import { sanitizeBaseLifeState, sanitizeWorldNews } from './baseLife';
 import { sanitizePilotManagers } from './managers';
 import {
+  sanitizePilotNationInbox,
+  sanitizePilotNationLedger,
+  sanitizePilotNationWithdraw,
+} from './nationInbox';
+import {
   cloneNationConfig,
   DEFAULT_NATION_CONFIG,
   sanitizeNationConfig,
@@ -2141,6 +2146,17 @@ export function migrateSaveData(
       adminConfig.baseLife?.newsSize
     );
     const sanitizedManagers = sanitizePilotManagers(rawPilot.managers);
+    const sanitizedNationInbox = sanitizePilotNationInbox(
+      rawPilot.nationInbox,
+      adminConfig.nation?.inbox?.historySize
+    );
+    const sanitizedNationWithdraw = sanitizePilotNationWithdraw(
+      rawPilot.nationWithdraw
+    );
+    const sanitizedNationLedger = sanitizePilotNationLedger(
+      rawPilot.nationLedger,
+      adminConfig.nation?.ledgerSize
+    );
 
     const migratedPilot: PilotAccount = {
       name: pilotNameClean,
@@ -2191,6 +2207,15 @@ export function migrateSaveData(
         : {}),
       ...(sanitizedManagers !== undefined
         ? { managers: sanitizedManagers }
+        : {}),
+      ...(sanitizedNationInbox !== undefined
+        ? { nationInbox: sanitizedNationInbox }
+        : {}),
+      ...(sanitizedNationWithdraw !== undefined
+        ? { nationWithdraw: sanitizedNationWithdraw }
+        : {}),
+      ...(sanitizedNationLedger !== undefined
+        ? { nationLedger: sanitizedNationLedger }
         : {}),
     };
 

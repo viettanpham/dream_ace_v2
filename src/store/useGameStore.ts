@@ -150,6 +150,10 @@ import {
   applySetManagersAuto,
   processManagerTransferArrivals,
 } from '../engine/managers';
+import {
+  applyWithdrawNationToCommander,
+  resolveInboxItem as resolveNationInboxItem,
+} from '../engine/nationInbox';
 import { applyPostBattleGarrisonConsequences } from '../engine/chiVien';
 import { buildEnrageActivationLogs } from '../engine/enrage';
 import {
@@ -411,6 +415,9 @@ import type {
   BattleState,
   ManagerActionPayer,
   ManagerActionResult,
+  NationInboxActionResult,
+  NationInboxChoice,
+  NationWithdrawResult,
   BattleSummary,
   BattleViewMode,
   CardShopChestKind,
@@ -730,6 +737,12 @@ interface GameStoreState {
   dismissManager: (id: string) => ManagerActionResult;
   setManagerLock: (id: string, on: boolean) => ManagerActionResult;
   setManagersAuto: (on: boolean) => ManagerActionResult;
+  resolveInboxItem: (
+    id: string,
+    choice: NationInboxChoice,
+    payer?: ManagerActionPayer
+  ) => NationInboxActionResult;
+  withdrawNationToCommander: (amount: number) => NationWithdrawResult;
 
   // 3-Row Squad Formation actions
   moveSquadUnitRow: (
@@ -3387,7 +3400,8 @@ export const useGameStore = create<GameStoreState>()(
         const res = transferCommanderCreditsToNation(
           state.pilot,
           amount,
-          state.adminConfig.baseLife
+          state.adminConfig.baseLife,
+          state.adminConfig.nation
         );
         if (res.ok && res.pilot) {
           soundFx.playConfirm();
@@ -3556,6 +3570,51 @@ export const useGameStore = create<GameStoreState>()(
           return { ok: true };
         }
         return { ok: false, reason: res.reason };
+      },
+
+      resolveInboxItem: (id, choice, payer) => {
+        const state = get();
+        const res = resolveNationInboxItem(
+          state.pilot,
+          id,
+          choice,
+          payer,
+          state.adminConfig.nation,
+          state.adminConfig.baseLife,
+          'commander'
+        );
+        if (res.ok && res.pilot) {
+          soundFx.playConfirm();
+          const nextPilot = refreshBaseEffects(res.pilot, state.adminConfig);
+          set({ pilot: nextPilot, hasSaveData: true });
+          return { ok: true, item: res.item };
+        }
+        return { ok: false, reason: res.reason };
+      },
+
+      withdrawNationToCommander: (amount) => {
+        const state = get();
+        const res = applyWithdrawNationToCommander(
+          state.pilot,
+          amount,
+          state.adminConfig.nation
+        );
+        if (res.ok && res.pilot) {
+          soundFx.playConfirm();
+          set({ pilot: res.pilot, hasSaveData: true });
+          return {
+            ok: true,
+            amount: res.amount,
+            remainingLimit: res.remainingLimit,
+          };
+        }
+        return {
+          ok: false,
+          reason: res.reason,
+          ...(res.remainingLimit !== undefined
+            ? { remainingLimit: res.remainingLimit }
+            : {}),
+        };
       },
 
       repairBaseHp: (sectorId) => {
