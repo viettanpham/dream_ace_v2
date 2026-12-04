@@ -3578,6 +3578,36 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.systemSection.inspector.title': 'Kiểm tra trạng thái (Live State)',
   'admin.systemSection.inspector.desc':
     'Xem nhanh ảnh chụp JSON của phi công, cửa hàng, trận đánh và adminConfig hiện tại',
+  'admin.systemSection.contentSource.title': 'Nguồn nội dung (Thư viện)',
+  'admin.systemSection.contentSource.desc':
+    'Chọn bản ảnh/truyện pilot lấy từ CDN; chỉ áp dụng trên máy này.',
+  'admin.systemSection.contentSource.currentHeading': 'Nguồn đang dùng',
+  'admin.systemSection.contentSource.sourceLabel': 'Nguồn',
+  'admin.systemSection.contentSource.tagLabel': 'Tag',
+  'admin.systemSection.contentSource.commitLabel': 'Commit',
+  'admin.systemSection.contentSource.dateLabel': 'Ngày',
+  'admin.systemSection.contentSource.countsLabel': 'Số lượng',
+  'admin.systemSection.contentSource.countsValue':
+    '{pilots} pilot · {images} ảnh · {chapters} chương',
+  'admin.systemSection.contentSource.staleBadge': 'Đang dùng bản đã lưu',
+  'admin.systemSection.contentSource.modeAuto':
+    'Tự động – bản ổn định mới nhất',
+  'admin.systemSection.contentSource.modePreview': 'Bản thử (preview)',
+  'admin.systemSection.contentSource.modeTag': 'Chọn bản cụ thể',
+  'admin.systemSection.contentSource.selectLabel': 'Danh sách bản phát hành',
+  'admin.systemSection.contentSource.selectPlaceholder':
+    'Chưa có danh sách bản phát hành',
+  'admin.systemSection.contentSource.checkBtn': 'Kiểm tra cập nhật',
+  'admin.systemSection.contentSource.checkingBtn': 'Đang kiểm tra...',
+  'admin.systemSection.contentSource.applyBtn': 'Áp dụng',
+  'admin.systemSection.contentSource.upToDate': 'Đã là bản mới nhất',
+  'admin.systemSection.contentSource.newVersion': 'Có bản mới: {tag}',
+  'admin.systemSection.contentSource.checkError': 'Không thể kiểm tra kênh CDN.',
+  'admin.systemSection.contentSource.appliedFlash':
+    'Đã áp dụng nguồn nội dung: {label}',
+  'admin.systemSection.contentSource.liveExample': 'Đang chọn: {detail}',
+  'admin.systemSection.contentSource.liveDetailWithCounts':
+    '{tag} · {pilots} pilot · {images} ảnh',
 
   'admin.fieldDesc.setLevel':
     'Đặt ngay cấp hiện tại cho Gear mục tiêu trong khoảng giới hạn cho phép',

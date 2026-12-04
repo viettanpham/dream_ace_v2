@@ -3576,6 +3576,36 @@ export const EN_TRANSLATIONS = {
   'admin.systemSection.inspector.title': 'Live State Inspector',
   'admin.systemSection.inspector.desc':
     'View a live JSON snapshot of pilot state, shops, active battle, and adminConfig',
+  'admin.systemSection.contentSource.title': 'Content Source (Library)',
+  'admin.systemSection.contentSource.desc':
+    'Choose CDN release for pilot art and stories; applies locally on this device.',
+  'admin.systemSection.contentSource.currentHeading': 'Active source',
+  'admin.systemSection.contentSource.sourceLabel': 'Source',
+  'admin.systemSection.contentSource.tagLabel': 'Tag',
+  'admin.systemSection.contentSource.commitLabel': 'Commit',
+  'admin.systemSection.contentSource.dateLabel': 'Date',
+  'admin.systemSection.contentSource.countsLabel': 'Counts',
+  'admin.systemSection.contentSource.countsValue':
+    '{pilots} pilots · {images} images · {chapters} chapters',
+  'admin.systemSection.contentSource.staleBadge': 'Using cached snapshot',
+  'admin.systemSection.contentSource.modeAuto':
+    'Auto – latest stable release',
+  'admin.systemSection.contentSource.modePreview': 'Preview channel',
+  'admin.systemSection.contentSource.modeTag': 'Specific release',
+  'admin.systemSection.contentSource.selectLabel': 'Release history',
+  'admin.systemSection.contentSource.selectPlaceholder':
+    'No releases loaded',
+  'admin.systemSection.contentSource.checkBtn': 'Check for updates',
+  'admin.systemSection.contentSource.checkingBtn': 'Checking...',
+  'admin.systemSection.contentSource.applyBtn': 'Apply',
+  'admin.systemSection.contentSource.upToDate': 'Already up to date',
+  'admin.systemSection.contentSource.newVersion': 'New version available: {tag}',
+  'admin.systemSection.contentSource.checkError': 'Could not reach CDN channels.',
+  'admin.systemSection.contentSource.appliedFlash':
+    'Applied content source: {label}',
+  'admin.systemSection.contentSource.liveExample': 'Selected: {detail}',
+  'admin.systemSection.contentSource.liveDetailWithCounts':
+    '{tag} · {pilots} pilots · {images} images',
 
   'admin.fieldDesc.setLevel':
     'Immediately set the target Gear level within the allowed level cap',

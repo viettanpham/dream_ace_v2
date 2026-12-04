@@ -704,6 +704,13 @@ export const ADMIN_SECTION_META: Record<string, AdminSectionMetaEntry> = {
     titleKey: 'admin.systemSection.inspector.title',
     descKey: 'admin.systemSection.inspector.desc',
   },
+  contentSource: {
+    icon: Globe,
+    group: 'system',
+    tab: 'system',
+    titleKey: 'admin.systemSection.contentSource.title',
+    descKey: 'admin.systemSection.contentSource.desc',
+  },
 };
 
 export interface ResolvedAdminSectionMeta {

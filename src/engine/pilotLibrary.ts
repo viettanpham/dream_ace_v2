@@ -981,6 +981,22 @@ export async function loadPilotLibrary(
   }
 }
 
+const contentSourceReloadListeners = new Set<() => void>();
+
+export function subscribePilotLibraryReload(listener: () => void): () => void {
+  contentSourceReloadListeners.add(listener);
+  return () => {
+    contentSourceReloadListeners.delete(listener);
+  };
+}
+
+export function triggerPilotLibraryReload(): void {
+  clearPilotLibraryMemoryCache();
+  for (const listener of Array.from(contentSourceReloadListeners)) {
+    listener();
+  }
+}
+
 export function usePilotLibrary(
   initialChoice?: ContentSourceChoice,
   fetchFn?: FetchLike,
@@ -1038,6 +1054,12 @@ export function usePilotLibrary(
     },
     [runLoad],
   );
+
+  useEffect(() => {
+    return subscribePilotLibraryReload(() => {
+      void reload();
+    });
+  }, [reload]);
 
   return {
     ...state,

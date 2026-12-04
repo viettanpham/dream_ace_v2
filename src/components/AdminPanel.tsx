@@ -41,6 +41,7 @@ import { CardTiersMedalsAdminBlock } from './admin/CardTiersMedalsAdminBlock';
 import { BattleSizeAdminBlock } from './admin/BattleSizeAdminBlock';
 import { FrameFxAdminBlock } from './admin/FrameFxAdminBlock';
 import { ReinforcementsAdminBlock } from './admin/ReinforcementsAdminBlock';
+import { ContentSourceAdminBlock } from './admin/ContentSourceAdminBlock';
 import {
   sanitizeBattleSizeOverride,
   sanitizeMaxUnitsPerSide,
@@ -5495,6 +5496,15 @@ export function AdminPanel() {
                       </pre>
                     )}
                   </div>
+                  </AdminSection>
+
+                  {/* 5. Library Content Source */}
+                  <AdminSection
+                    id="contentSource"
+                    title={t('admin.systemSection.contentSource.title')}
+                    description={t('admin.systemSection.contentSource.desc')}
+                  >
+                    <ContentSourceAdminBlock onFlash={flash} />
                   </AdminSection>
                 </AdminGroup>
               </div>
