@@ -2162,6 +2162,7 @@ export interface AdminConfig {
   worldTime?: WorldTimeConfig;
   threat?: ThreatConfig;
   baseLife?: BaseLifeConfig;
+  nation?: NationConfig;
   showRawI18nKeys: boolean;
 }
 
@@ -2410,6 +2411,117 @@ export interface BaseLifeConfig {
   economy: BaseLifeEconomyConfig;
   buildings: BaseLifeBuildingsConfig;
   traits: BaseLifeTraitsConfig;
+}
+
+export type NationRiskLevel = 'safe' | 'medium' | 'danger';
+
+export type NationDomain =
+  | 'military'
+  | 'economy'
+  | 'logistics'
+  | 'civil'
+  | 'intel';
+
+export type NationInboxActionKey =
+  | 'subsidy_over_cap'
+  | 'evacuate_base'
+  | 'refugee_relocation'
+  | 'counter_offensive'
+  | 'tax_change'
+  | 'transfer_over_cap'
+  | 'council_policy'
+  | 'general_offensive'
+  | 'abandon_base'
+  | 'national_policy_change'
+  | 'peace_truce'
+  | 'spend_over_half_fund';
+
+export type NationInboxKind = 'subsidy' | 'council_policy';
+
+export interface NationSwitchesConfig {
+  managers: boolean;
+  hr: boolean;
+  subsidyInbox: boolean;
+  withdraw: boolean;
+  policies: boolean;
+  council: boolean;
+  enemyLeaders: boolean;
+  enemyManagers: boolean;
+}
+
+export interface NationManagersConfig {
+  seatsByTier: number[];
+  candidatesPerMonth: number;
+  reserveSalaryPct: number;
+  transferDays: number;
+  unpaidMonthsToLeave: number;
+  autoAssign: boolean;
+  autoHireKeepFundPct: number;
+  needWeights: Record<NationDomain, number>;
+}
+
+export interface NationInboxConfig {
+  autoMaxPctOfFund: number;
+  reservePct: number;
+  deadlineDaysByKind: Record<NationInboxKind, number>;
+  riskByAction: Record<NationInboxActionKey, NationRiskLevel>;
+  historySize: number;
+}
+
+export interface NationWithdrawConfig {
+  pctPerMonth: number;
+  capPerMonth: number;
+}
+
+export interface NationPolicyEffect {
+  key: string;
+  value: number;
+}
+
+export interface NationPolicyDef {
+  id: string;
+  nameVi: string;
+  nameEn: string;
+  effects: NationPolicyEffect[];
+}
+
+export interface NationPoliciesConfig {
+  slots: number;
+  list: NationPolicyDef[];
+}
+
+export interface NationCouncilConfig {
+  proposeEveryMonths: number;
+  voteDays: number;
+  domainLikes: Record<NationDomain, string[]>;
+}
+
+export interface NationEnemyWeightsConfig {
+  calm: number;
+  war: number;
+  fund: number;
+}
+
+export interface NationEnemyConfig {
+  namePool: string[];
+  voidNickname: string;
+  termMonths: number;
+  maxTerms: number;
+  approvalThreshold: number;
+  weights: NationEnemyWeightsConfig;
+  fundHealthyAmount: number;
+  doctrines: Record<string, NationPolicyEffect[]>;
+}
+
+export interface NationConfig {
+  switches: NationSwitchesConfig;
+  managers: NationManagersConfig;
+  inbox: NationInboxConfig;
+  withdraw: NationWithdrawConfig;
+  ledgerSize: number;
+  policies: NationPoliciesConfig;
+  council: NationCouncilConfig;
+  enemy: NationEnemyConfig;
 }
 
 export interface ReinforcementsRange {

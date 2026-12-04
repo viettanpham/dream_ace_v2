@@ -228,10 +228,18 @@ import {
   sanitizeBaseLifeConfig,
 } from './baseLifeConfig';
 import { sanitizeBaseLifeState, sanitizeWorldNews } from './baseLife';
+import {
+  cloneNationConfig,
+  DEFAULT_NATION_CONFIG,
+  sanitizeNationConfig,
+} from './nationConfig';
 export {
   cloneBaseLifeConfig,
   DEFAULT_BASE_LIFE_CONFIG,
   sanitizeBaseLifeConfig,
+  cloneNationConfig,
+  DEFAULT_NATION_CONFIG,
+  sanitizeNationConfig,
 };
 import {
   cloneAutoEquipConfig,
@@ -986,6 +994,7 @@ export function createDefaultAdminConfig(): AdminConfig {
     worldTime: cloneWorldTimeConfig(DEFAULT_WORLD_TIME_CONFIG),
     threat: cloneThreatConfig(DEFAULT_THREAT_CONFIG),
     baseLife: cloneBaseLifeConfig(DEFAULT_BASE_LIFE_CONFIG),
+    nation: cloneNationConfig(DEFAULT_NATION_CONFIG),
     showRawI18nKeys: false,
   };
 }
@@ -1661,6 +1670,7 @@ export function migrateSaveData(
       return migratedThreat;
     })(),
     baseLife: sanitizeBaseLifeConfig(rawAdmin.baseLife),
+    nation: sanitizeNationConfig(rawAdmin.nation),
     showRawI18nKeys: Boolean(rawAdmin.showRawI18nKeys),
   };
 

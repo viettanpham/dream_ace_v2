@@ -421,3 +421,8 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/components/admin/adminSectionMeta.ts + src/components/AdminPanel.tsx — THREAT-1c added `ADMIN_SECTION_META.threat` (`ShieldAlert`, `tab:'campaign'`, `group:'world'`) and collapsed `<AdminSection id="threat">` right after `'events'`
 - src/components/admin/EventsAdminBlock.tsx + src/engine/events.ts + src/utils/eventUi.ts + src/i18n/{vi,en}.ts — THREAT-1c locked `enemyCount`/`enemyGear` side to `'enemy'` + `"cấp"` label + amber OFF-switch warning, added `formatEventModifierPhrase()` (`"+2 cấp GEAR địch"`, `"+20% tàu địch"`) shared across HUD/toast/logs/preview
 - src/components/__tests__/{threat1c,adminUx3b}.test.tsx — THREAT-1c added 4 UI/format tests (`threat1c.test.tsx`) & updated `adminUx3b.test.tsx` `campaign: 9`
+- src/types/game.ts — NAT-1a added `AdminConfig.nation?: NationConfig` and `Nation*Config` interfaces
+- src/engine/nationConfig.ts — NAT-1a added `DEFAULT_NATION_CONFIG`, `cloneNationConfig()`, `sanitizeNationConfig()` (all 8 switches OFF, 5-tier seats, HR/inbox/withdraw/policies/council/enemy rules)
+- src/engine/migration.ts — NAT-1a wired `cloneNationConfig`/`DEFAULT_NATION_CONFIG`/`sanitizeNationConfig` into `createDefaultAdminConfig()` and `migrateSaveData()` (`CURRENT_SAVE_VERSION` = 16)
+- docs/design/NATION.md — NAT-1a 1-page design doc covering PHẦN 3 (managers, HR, inbox, withdraw, policies, council), PHẦN 4 (enemy leaders/doctrines/terms, mirror managers, intel fog), and PHẦN 2 later
+- src/engine/__tests__/nat1a.test.ts — NAT-1a 3 unit tests (defaults & AdminConfig wiring, weights 70/40/x -> 100 & bounds repair, bad risk fallback & unknown effect key retention)

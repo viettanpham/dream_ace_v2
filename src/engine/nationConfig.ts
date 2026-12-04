@@ -1,0 +1,554 @@
+import type {
+  NationConfig,
+  NationCouncilConfig,
+  NationDomain,
+  NationEnemyConfig,
+  NationEnemyWeightsConfig,
+  NationInboxActionKey,
+  NationInboxConfig,
+  NationInboxKind,
+  NationManagersConfig,
+  NationPoliciesConfig,
+  NationPolicyDef,
+  NationPolicyEffect,
+  NationRiskLevel,
+  NationSwitchesConfig,
+  NationWithdrawConfig,
+} from '../types/game';
+
+const NATION_DOMAINS: readonly NationDomain[] = [
+  'military',
+  'economy',
+  'logistics',
+  'civil',
+  'intel',
+];
+
+const NATION_INBOX_KINDS: readonly NationInboxKind[] = [
+  'subsidy',
+  'council_policy',
+];
+
+const NATION_INBOX_ACTION_KEYS: readonly NationInboxActionKey[] = [
+  'subsidy_over_cap',
+  'evacuate_base',
+  'refugee_relocation',
+  'counter_offensive',
+  'tax_change',
+  'transfer_over_cap',
+  'council_policy',
+  'general_offensive',
+  'abandon_base',
+  'national_policy_change',
+  'peace_truce',
+  'spend_over_half_fund',
+];
+
+const VALID_RISK_LEVELS: ReadonlySet<NationRiskLevel> = new Set([
+  'safe',
+  'medium',
+  'danger',
+]);
+
+export const DEFAULT_NATION_CONFIG: NationConfig = {
+  switches: {
+    managers: false,
+    hr: false,
+    subsidyInbox: false,
+    withdraw: false,
+    policies: false,
+    council: false,
+    enemyLeaders: false,
+    enemyManagers: false,
+  },
+  managers: {
+    seatsByTier: [1, 1, 1, 1, 3],
+    candidatesPerMonth: 3,
+    reserveSalaryPct: 50,
+    transferDays: 3,
+    unpaidMonthsToLeave: 1,
+    autoAssign: true,
+    autoHireKeepFundPct: 20,
+    needWeights: {
+      military: 1,
+      economy: 1,
+      logistics: 1,
+      civil: 1,
+      intel: 1,
+    },
+  },
+  inbox: {
+    autoMaxPctOfFund: 10,
+    reservePct: 20,
+    deadlineDaysByKind: {
+      subsidy: 3,
+      council_policy: 3,
+    },
+    riskByAction: {
+      subsidy_over_cap: 'safe',
+      evacuate_base: 'safe',
+      refugee_relocation: 'safe',
+      counter_offensive: 'medium',
+      tax_change: 'medium',
+      transfer_over_cap: 'medium',
+      council_policy: 'medium',
+      general_offensive: 'danger',
+      abandon_base: 'danger',
+      national_policy_change: 'danger',
+      peace_truce: 'danger',
+      spend_over_half_fund: 'danger',
+    },
+    historySize: 50,
+  },
+  withdraw: {
+    pctPerMonth: 3,
+    capPerMonth: 1000000,
+  },
+  ledgerSize: 50,
+  policies: {
+    slots: 2,
+    list: [
+      {
+        id: 'tong_dong_vien',
+        nameVi: 'Tổng động viên',
+        nameEn: 'Total Mobilization',
+        effects: [
+          { key: 'recruitCostPct', value: -50 },
+          { key: 'incomePct', value: -10 },
+        ],
+      },
+      {
+        id: 'uu_tien_kinh_te',
+        nameVi: 'Ưu tiên kinh tế',
+        nameEn: 'Economy First',
+        effects: [
+          { key: 'incomePct', value: 10 },
+          { key: 'tensionRatePct', value: 10 },
+        ],
+      },
+      {
+        id: 'tang_cuong_tuan_tra',
+        nameVi: 'Tăng cường tuần tra',
+        nameEn: 'Stepped-up Patrols',
+        effects: [
+          { key: 'securityDeltaPerUpdate', value: -2 },
+          { key: 'garrisonUpkeepPct', value: 15 },
+        ],
+      },
+      {
+        id: 'mo_cua_nhap_cu',
+        nameVi: 'Mở cửa nhập cư',
+        nameEn: 'Open Immigration',
+        effects: [
+          { key: 'attractionPct', value: 50 },
+          { key: 'supplyDecayPct', value: 10 },
+        ],
+      },
+    ],
+  },
+  council: {
+    proposeEveryMonths: 3,
+    voteDays: 3,
+    domainLikes: {
+      military: ['tong_dong_vien', 'tang_cuong_tuan_tra'],
+      economy: ['uu_tien_kinh_te'],
+      logistics: ['tang_cuong_tuan_tra'],
+      civil: ['mo_cua_nhap_cu'],
+      intel: ['tang_cuong_tuan_tra'],
+    },
+  },
+  enemy: {
+    namePool: ['Đế quốc Umbra', 'Đế quốc Karthos', 'Đế quốc Valdros'],
+    voidNickname: 'The Void',
+    termMonths: 12,
+    maxTerms: 3,
+    approvalThreshold: 50,
+    weights: {
+      calm: 60,
+      war: 30,
+      fund: 10,
+    },
+    fundHealthyAmount: 50000,
+    doctrines: {
+      'l1-varnus': [
+        { key: 'raidChancePct', value: 20 },
+        { key: 'pairTensionPct', value: 25 },
+      ],
+      'l2-seraphine': [
+        { key: 'siegeShieldRegenPct', value: 15 },
+        { key: 'garrisonCapPlus', value: 1 },
+        { key: 'raidChancePct', value: -20 },
+      ],
+      'l3-morgana': [
+        { key: 'incomePct', value: 15 },
+        { key: 'buildTimePct', value: -10 },
+        { key: 'raidChancePct', value: -10 },
+      ],
+      'l4-evangeline': [
+        { key: 'incomePct', value: 5 },
+        { key: 'defPct', value: 5 },
+      ],
+    },
+  },
+};
+
+function cloneEffects(list: readonly NationPolicyEffect[]): NationPolicyEffect[] {
+  return list.map((e) => ({ key: e.key, value: e.value }));
+}
+
+function clonePolicyList(list: readonly NationPolicyDef[]): NationPolicyDef[] {
+  return list.map((p) => ({
+    id: p.id,
+    nameVi: p.nameVi,
+    nameEn: p.nameEn,
+    effects: cloneEffects(p.effects),
+  }));
+}
+
+function cloneDoctrines(
+  doctrines: Record<string, NationPolicyEffect[]>
+): Record<string, NationPolicyEffect[]> {
+  const out: Record<string, NationPolicyEffect[]> = {};
+  for (const [leaderId, effects] of Object.entries(doctrines)) {
+    out[leaderId] = cloneEffects(effects);
+  }
+  return out;
+}
+
+export function cloneNationConfig(
+  cfg: NationConfig = DEFAULT_NATION_CONFIG
+): NationConfig {
+  const domainLikes = {} as Record<NationDomain, string[]>;
+  for (const domain of NATION_DOMAINS) {
+    domainLikes[domain] = [...cfg.council.domainLikes[domain]];
+  }
+  return {
+    switches: { ...cfg.switches },
+    managers: {
+      ...cfg.managers,
+      seatsByTier: [...cfg.managers.seatsByTier],
+      needWeights: { ...cfg.managers.needWeights },
+    },
+    inbox: {
+      ...cfg.inbox,
+      deadlineDaysByKind: { ...cfg.inbox.deadlineDaysByKind },
+      riskByAction: { ...cfg.inbox.riskByAction },
+    },
+    withdraw: { ...cfg.withdraw },
+    ledgerSize: cfg.ledgerSize,
+    policies: {
+      slots: cfg.policies.slots,
+      list: clonePolicyList(cfg.policies.list),
+    },
+    council: {
+      proposeEveryMonths: cfg.council.proposeEveryMonths,
+      voteDays: cfg.council.voteDays,
+      domainLikes,
+    },
+    enemy: {
+      ...cfg.enemy,
+      namePool: [...cfg.enemy.namePool],
+      weights: { ...cfg.enemy.weights },
+      doctrines: cloneDoctrines(cfg.enemy.doctrines),
+    },
+  };
+}
+
+function clampInt(raw: unknown, fallback: number, min: number, max?: number): number {
+  const n = typeof raw === 'number' ? raw : Number(raw);
+  if (!Number.isFinite(n)) return fallback;
+  const rounded = Math.round(n);
+  if (rounded < min) return min;
+  if (max !== undefined && rounded > max) return max;
+  return rounded;
+}
+
+function clampFloat(raw: unknown, fallback: number, min: number, max?: number): number {
+  const n = typeof raw === 'number' ? raw : Number(raw);
+  if (!Number.isFinite(n)) return fallback;
+  if (n < min) return min;
+  if (max !== undefined && n > max) return max;
+  return n;
+}
+
+function cleanString(raw: unknown, fallback: string): string {
+  return typeof raw === 'string' && raw.trim().length > 0 ? raw.trim() : fallback;
+}
+
+function sanitizeEffects(
+  raw: unknown,
+  fallback: readonly NationPolicyEffect[]
+): NationPolicyEffect[] {
+  if (!Array.isArray(raw)) {
+    return cloneEffects(fallback);
+  }
+  const out: NationPolicyEffect[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const row = item as Partial<NationPolicyEffect>;
+    if (typeof row.key !== 'string' || row.key.trim().length === 0) continue;
+    const val = typeof row.value === 'number' ? row.value : Number(row.value);
+    out.push({
+      key: row.key.trim(),
+      value: Number.isFinite(val) ? val : 0,
+    });
+  }
+  return out;
+}
+
+function sanitizePolicies(raw: unknown): NationPoliciesConfig {
+  const def = DEFAULT_NATION_CONFIG.policies;
+  const r = raw && typeof raw === 'object' ? (raw as Partial<NationPoliciesConfig>) : {};
+  const slots = clampInt(r.slots, def.slots, 0);
+  if (!Array.isArray(r.list)) {
+    return {
+      slots,
+      list: clonePolicyList(def.list),
+    };
+  }
+  const defById = new Map(def.list.map((p) => [p.id, p]));
+  const seen = new Set<string>();
+  const list: NationPolicyDef[] = [];
+  for (let i = 0; i < r.list.length; i += 1) {
+    const rawRow = r.list[i];
+    if (!rawRow || typeof rawRow !== 'object') continue;
+    const row = rawRow as Partial<NationPolicyDef>;
+    const id = cleanString(row.id, '');
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    const matchedDef = defById.get(id);
+    list.push({
+      id,
+      nameVi: cleanString(row.nameVi, matchedDef?.nameVi ?? id),
+      nameEn: cleanString(row.nameEn, matchedDef?.nameEn ?? id),
+      effects: sanitizeEffects(row.effects, matchedDef?.effects ?? []),
+    });
+  }
+  return { slots, list };
+}
+
+function sanitizeEnemyWeights(raw: unknown): NationEnemyWeightsConfig {
+  const def = DEFAULT_NATION_CONFIG.enemy.weights;
+  const r = raw && typeof raw === 'object' ? (raw as Partial<NationEnemyWeightsConfig>) : {};
+  let calm = clampInt(r.calm, def.calm, 0, 100);
+  let war = clampInt(r.war, def.war, 0, 100);
+  if (calm + war > 100) {
+    const total = calm + war;
+    calm = Math.round((calm * 100) / total);
+    war = 100 - calm;
+  }
+  const fund = Math.max(0, 100 - calm - war);
+  return { calm, war, fund };
+}
+
+export function sanitizeNationConfig(raw?: unknown): NationConfig {
+  if (!raw || typeof raw !== 'object') {
+    return cloneNationConfig(DEFAULT_NATION_CONFIG);
+  }
+  const obj = raw as Partial<NationConfig>;
+  const def = DEFAULT_NATION_CONFIG;
+
+  const rawSwitches =
+    obj.switches && typeof obj.switches === 'object'
+      ? (obj.switches as Partial<NationSwitchesConfig>)
+      : {};
+  const switches: NationSwitchesConfig = {
+    managers: Boolean(rawSwitches.managers),
+    hr: Boolean(rawSwitches.hr),
+    subsidyInbox: Boolean(rawSwitches.subsidyInbox),
+    withdraw: Boolean(rawSwitches.withdraw),
+    policies: Boolean(rawSwitches.policies),
+    council: Boolean(rawSwitches.council),
+    enemyLeaders: Boolean(rawSwitches.enemyLeaders),
+    enemyManagers: Boolean(rawSwitches.enemyManagers),
+  };
+
+  const rawManagers =
+    obj.managers && typeof obj.managers === 'object'
+      ? (obj.managers as Partial<NationManagersConfig>)
+      : {};
+  const seatsByTier = def.managers.seatsByTier.map((defSeat, idx) =>
+    Array.isArray(rawManagers.seatsByTier)
+      ? clampInt(rawManagers.seatsByTier[idx], defSeat, 0)
+      : defSeat
+  );
+  const rawNeedWeights =
+    rawManagers.needWeights && typeof rawManagers.needWeights === 'object'
+      ? (rawManagers.needWeights as Partial<Record<NationDomain, unknown>>)
+      : {};
+  const needWeights = {} as Record<NationDomain, number>;
+  for (const domain of NATION_DOMAINS) {
+    needWeights[domain] = clampFloat(
+      rawNeedWeights[domain],
+      def.managers.needWeights[domain],
+      0
+    );
+  }
+  const managers: NationManagersConfig = {
+    seatsByTier,
+    candidatesPerMonth: clampInt(
+      rawManagers.candidatesPerMonth,
+      def.managers.candidatesPerMonth,
+      0
+    ),
+    reserveSalaryPct: clampInt(
+      rawManagers.reserveSalaryPct,
+      def.managers.reserveSalaryPct,
+      0,
+      100
+    ),
+    transferDays: clampInt(rawManagers.transferDays, def.managers.transferDays, 0),
+    unpaidMonthsToLeave: clampInt(
+      rawManagers.unpaidMonthsToLeave,
+      def.managers.unpaidMonthsToLeave,
+      0
+    ),
+    autoAssign:
+      typeof rawManagers.autoAssign === 'boolean'
+        ? rawManagers.autoAssign
+        : def.managers.autoAssign,
+    autoHireKeepFundPct: clampInt(
+      rawManagers.autoHireKeepFundPct,
+      def.managers.autoHireKeepFundPct,
+      0,
+      100
+    ),
+    needWeights,
+  };
+
+  const rawInbox =
+    obj.inbox && typeof obj.inbox === 'object'
+      ? (obj.inbox as Partial<NationInboxConfig>)
+      : {};
+  const rawDeadlines =
+    rawInbox.deadlineDaysByKind && typeof rawInbox.deadlineDaysByKind === 'object'
+      ? (rawInbox.deadlineDaysByKind as Partial<Record<NationInboxKind, unknown>>)
+      : {};
+  const deadlineDaysByKind = {} as Record<NationInboxKind, number>;
+  for (const kind of NATION_INBOX_KINDS) {
+    deadlineDaysByKind[kind] = clampInt(
+      rawDeadlines[kind],
+      def.inbox.deadlineDaysByKind[kind],
+      0
+    );
+  }
+  const rawRisks =
+    rawInbox.riskByAction && typeof rawInbox.riskByAction === 'object'
+      ? (rawInbox.riskByAction as Partial<Record<NationInboxActionKey, unknown>>)
+      : {};
+  const riskByAction = {} as Record<NationInboxActionKey, NationRiskLevel>;
+  for (const action of NATION_INBOX_ACTION_KEYS) {
+    const val = rawRisks[action];
+    riskByAction[action] =
+      typeof val === 'string' && VALID_RISK_LEVELS.has(val as NationRiskLevel)
+        ? (val as NationRiskLevel)
+        : def.inbox.riskByAction[action];
+  }
+  const inbox: NationInboxConfig = {
+    autoMaxPctOfFund: clampInt(
+      rawInbox.autoMaxPctOfFund,
+      def.inbox.autoMaxPctOfFund,
+      0,
+      100
+    ),
+    reservePct: clampInt(rawInbox.reservePct, def.inbox.reservePct, 0, 100),
+    deadlineDaysByKind,
+    riskByAction,
+    historySize: clampInt(rawInbox.historySize, def.inbox.historySize, 0),
+  };
+
+  const rawWithdraw =
+    obj.withdraw && typeof obj.withdraw === 'object'
+      ? (obj.withdraw as Partial<NationWithdrawConfig>)
+      : {};
+  const withdraw: NationWithdrawConfig = {
+    pctPerMonth: clampInt(rawWithdraw.pctPerMonth, def.withdraw.pctPerMonth, 0, 100),
+    capPerMonth: clampInt(rawWithdraw.capPerMonth, def.withdraw.capPerMonth, 0),
+  };
+
+  const ledgerSize = clampInt(obj.ledgerSize, def.ledgerSize, 0);
+  const policies = sanitizePolicies(obj.policies);
+
+  const rawCouncil =
+    obj.council && typeof obj.council === 'object'
+      ? (obj.council as Partial<NationCouncilConfig>)
+      : {};
+  const rawDomainLikes =
+    rawCouncil.domainLikes && typeof rawCouncil.domainLikes === 'object'
+      ? (rawCouncil.domainLikes as Partial<Record<NationDomain, unknown>>)
+      : {};
+  const domainLikes = {} as Record<NationDomain, string[]>;
+  for (const domain of NATION_DOMAINS) {
+    const list = rawDomainLikes[domain];
+    domainLikes[domain] = Array.isArray(list)
+      ? list
+          .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+          .map((item) => item.trim())
+      : [...def.council.domainLikes[domain]];
+  }
+  const council: NationCouncilConfig = {
+    proposeEveryMonths: clampInt(
+      rawCouncil.proposeEveryMonths,
+      def.council.proposeEveryMonths,
+      0
+    ),
+    voteDays: clampInt(rawCouncil.voteDays, def.council.voteDays, 0),
+    domainLikes,
+  };
+
+  const rawEnemy =
+    obj.enemy && typeof obj.enemy === 'object'
+      ? (obj.enemy as Partial<NationEnemyConfig>)
+      : {};
+  const cleanedNamePool = Array.isArray(rawEnemy.namePool)
+    ? rawEnemy.namePool
+        .filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
+        .map((s) => s.trim())
+    : [];
+  const namePool =
+    cleanedNamePool.length > 0 ? cleanedNamePool : [...def.enemy.namePool];
+
+  const doctrines: Record<string, NationPolicyEffect[]> = {};
+  const rawDoctrines =
+    rawEnemy.doctrines && typeof rawEnemy.doctrines === 'object'
+      ? (rawEnemy.doctrines as Record<string, unknown>)
+      : {};
+  for (const [leaderId, defEffects] of Object.entries(def.enemy.doctrines)) {
+    doctrines[leaderId] = sanitizeEffects(rawDoctrines[leaderId], defEffects);
+  }
+  for (const [leaderId, rawEffects] of Object.entries(rawDoctrines)) {
+    if (leaderId.trim().length === 0 || leaderId in doctrines) continue;
+    doctrines[leaderId.trim()] = sanitizeEffects(rawEffects, []);
+  }
+
+  const enemy: NationEnemyConfig = {
+    namePool,
+    voidNickname: cleanString(rawEnemy.voidNickname, def.enemy.voidNickname),
+    termMonths: clampInt(rawEnemy.termMonths, def.enemy.termMonths, 0),
+    maxTerms: clampInt(rawEnemy.maxTerms, def.enemy.maxTerms, 0),
+    approvalThreshold: clampInt(
+      rawEnemy.approvalThreshold,
+      def.enemy.approvalThreshold,
+      0,
+      100
+    ),
+    weights: sanitizeEnemyWeights(rawEnemy.weights),
+    fundHealthyAmount: clampInt(
+      rawEnemy.fundHealthyAmount,
+      def.enemy.fundHealthyAmount,
+      0
+    ),
+    doctrines,
+  };
+
+  return {
+    switches,
+    managers,
+    inbox,
+    withdraw,
+    ledgerSize,
+    policies,
+    council,
+    enemy,
+  };
+}
