@@ -688,6 +688,7 @@ interface GameStoreState {
     payer: BaseEconomyPayer,
     amount10s: number
   ) => Omit<BaseEconomyActionResult, 'pilot'>;
+  setBaseAutoRefill: (sectorId: string, autoRefill: boolean) => void;
   transferCommanderToNation: (
     amount: number
   ) => Omit<BaseEconomyActionResult, 'pilot'>;
@@ -3306,6 +3307,30 @@ export const useGameStore = create<GameStoreState>()(
           return { ok: true, cost: res.cost };
         }
         return { ok: false, reason: res.reason };
+      },
+
+      setBaseAutoRefill: (sectorId, autoRefill) => {
+        const state = get();
+        const baseState = state.pilot.baseStates?.[sectorId];
+        if (!baseState || baseState.faction !== 'allied' || !baseState.life) {
+          return;
+        }
+        set({
+          pilot: {
+            ...state.pilot,
+            baseStates: {
+              ...state.pilot.baseStates,
+              [sectorId]: {
+                ...baseState,
+                life: {
+                  ...baseState.life,
+                  autoRefill,
+                },
+              },
+            },
+          },
+          hasSaveData: true,
+        });
       },
 
       transferCommanderToNation: (amount) => {

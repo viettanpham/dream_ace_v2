@@ -403,4 +403,7 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/components/base/BaseOverviewTab.tsx — LIFE-7a `"Tổng quan"` tab (`BaseOverviewTab`, `computeProjectedDailyPopGrowthPct()`, Khiên/HP/An ninh/Tiếp tế bars, `Dân` projection, `Quỹ căn cứ` + split, 5 base-filtered `worldNews` items, 1-col phone scroll)
 - src/App.tsx + src/i18n/{vi,en}.ts — LIFE-7a mounted `<BaseScreen />` inside `ErrorBoundary` in `AppShell` and added `baseScreen.*` bilingual strings
 - src/components/__tests__/life7a.test.tsx — LIFE-7a 3 tests (map button open + Esc/back + non-allied/map-leave guards, header stars/traits/tooltip/security/single tab, overview bars/pop/fund/5 news lines)
-
+- src/types/game.ts + src/engine/baseLife.ts + src/engine/baseEconomy.ts — LIFE-7b added optional `BaseLifeState.autoRefill`, preserved in `sanitizeBaseLifeState()`, and honored per-base override in `tryAutoRefillBaseGarrison()`
+- src/store/useGameStore.ts + src/i18n/{vi,en}.ts — LIFE-7b added `setBaseAutoRefill()` store action and `baseScreen.tab.forces` / `baseScreen.forces.*` bilingual strings
+- src/components/base/BaseForcesTab.tsx + src/components/base/BaseScreen.tsx — LIFE-7b `"Quân"` tab (`BaseForcesTab`, `RosterSlotList`, `BASE_SCREEN_TABS` entry: garrison slots w/ class pool & repair duration, recruit/hire/supply buttons for `base`/`commander`, disabled reasons, one-line result, `doanh_trai >= 1` support gate, per-base `autoRefill` switch)
+- src/components/__tests__/life7b.test.tsx — LIFE-7b 3 tests (slot states + repair days + `doanh_trai` gate, disabled reasons + `autoRefill` override, config prices + payer/amount store calls + one-line results)

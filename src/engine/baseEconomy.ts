@@ -454,12 +454,16 @@ export function tryAutoRefillBaseGarrison(
   day: number,
   cfg: BaseLifeConfig
 ): BaseLifeState {
+  const autoRefillEnabled =
+    typeof life.autoRefill === 'boolean'
+      ? life.autoRefill
+      : cfg.garrison.autoRefill;
   if (
     !isAllied ||
     !cfg.switches.life ||
     !cfg.switches.garrison ||
     !cfg.switches.economy ||
-    !cfg.garrison.autoRefill
+    !autoRefillEnabled
   ) {
     return life;
   }

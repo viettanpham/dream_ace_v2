@@ -448,6 +448,7 @@ export interface BaseLifeState {
   lastUpdateDay: number;
   lastPopMilestonePct?: number;
   buildsStarted?: number;
+  autoRefill?: boolean;
 }
 
 export type WorldNewsKind =

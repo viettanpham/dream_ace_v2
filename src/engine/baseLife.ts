@@ -177,6 +177,8 @@ export function sanitizeBaseLifeState(
     src.buildsStarted >= 0
       ? Math.floor(src.buildsStarted)
       : undefined;
+  const autoRefill =
+    typeof src.autoRefill === 'boolean' ? src.autoRefill : undefined;
 
   return {
     tier,
@@ -191,6 +193,7 @@ export function sanitizeBaseLifeState(
     lastUpdateDay,
     ...(lastPopMilestonePct !== undefined ? { lastPopMilestonePct } : {}),
     ...(buildsStarted !== undefined ? { buildsStarted } : {}),
+    ...(autoRefill !== undefined ? { autoRefill } : {}),
   };
 }
 
