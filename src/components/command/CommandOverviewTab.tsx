@@ -1,6 +1,10 @@
 import { getMapNodes } from '../../data/maps';
 import { computeMonthlyIncomeSplit } from '../../engine/baseEconomy';
 import { sanitizeBaseLifeConfig } from '../../engine/baseLifeConfig';
+import {
+  computeFactionApprovals,
+  getEnemyLeaderIntel,
+} from '../../engine/enemyFaction';
 import { getSectorFaction } from '../../engine/frontline';
 import {
   computeMonthlyManagerSalaryTotal,
@@ -10,7 +14,9 @@ import {
 import { sanitizeNationConfig } from '../../engine/nationConfig';
 import { useI18n } from '../../i18n';
 import { useGameStore } from '../../store/useGameStore';
+import { PilotThumbImage } from '../library/PilotThumbImage';
 import { NewsLineWithBaseChips } from './BaseLinkChip';
+import { EnemyLeaderCard } from './CommandIntelTab';
 
 export interface CommandOverviewTabProps {
   onOpenLog: () => void;
@@ -70,6 +76,19 @@ export function CommandOverviewTab({ onOpenLog }: CommandOverviewTabProps) {
         });
 
   const latestNews = [...(pilot.worldNews ?? [])].slice(-10).reverse();
+  const showEnemyLeaders = nationCfg.switches.enemyLeaders;
+  const vssApproval = showEnemyLeaders
+    ? (pilot.enemyFaction?.approvalVss ??
+        computeFactionApprovals(
+          pilot,
+          {
+            startHostileCount: pilot.enemyFaction?.startHostileCount ?? 0,
+            startAlliedCount: pilot.enemyFaction?.startAlliedCount ?? 0,
+          },
+          nationCfg
+        ).approvalVss)
+    : 0;
+  const enemyLeaderIntel = showEnemyLeaders ? getEnemyLeaderIntel(pilot) : 0;
 
   return (
     <div className="flex flex-col gap-4 min-w-0">
@@ -135,6 +154,54 @@ export function CommandOverviewTab({ onOpenLog }: CommandOverviewTabProps) {
           )}
         </div>
       </section>
+
+      {showEnemyLeaders && (
+        <section
+          data-testid="overview-leaders-grid"
+          className="grid grid-cols-1 md:grid-cols-2 gap-3 min-w-0"
+        >
+          <div
+            data-testid="overview-vss-leader-card"
+            className="rounded-lg border border-sky-700/50 bg-sky-950/20 p-3.5 flex items-start gap-3 min-w-0"
+          >
+            <PilotThumbImage
+              urls={[]}
+              alt={pilot.name || 'Pilot'}
+              code="VSS"
+              accentColor="#38BDF8"
+              fallbackMode="code"
+              showCodeFallback
+              containerClassName="w-12 h-12 shrink-0 rounded-md overflow-hidden border border-sky-700/60 bg-slate-950/90 flex items-center justify-center"
+            />
+            <div className="flex-1 min-w-0 flex flex-col gap-1">
+              <div
+                data-testid="overview-vss-leader-title"
+                className="text-sm font-semibold text-sky-100 break-words"
+              >
+                {t('command.overview.vssLeaderTitle', {
+                  callsign: pilot.name || 'Pilot',
+                })}
+              </div>
+              <div className="text-xs text-sky-300/80 break-words">
+                {t('command.overview.vssLeaderSubtitle')}
+              </div>
+              <div
+                data-testid="overview-vss-approval"
+                className="text-xs font-mono-nums text-emerald-300 break-words"
+              >
+                {t('command.overview.vssApproval', { score: vssApproval })}
+              </div>
+            </div>
+          </div>
+
+          <EnemyLeaderCard
+            pilot={pilot}
+            nationCfg={nationCfg}
+            intelLevel={enemyLeaderIntel}
+            testId="overview-enemy-leader-card"
+          />
+        </section>
+      )}
 
       {/* Latest 10 worldNews */}
       <section className="rounded-lg border border-slate-800 bg-slate-900/75 p-3.5 sm:p-4 flex flex-col gap-3 min-w-0">

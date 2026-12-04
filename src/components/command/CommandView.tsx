@@ -9,6 +9,7 @@ import type { AdminConfig, PilotAccount } from '../../types/game';
 import { CommandBasesTab } from './CommandBasesTab';
 import { CommandFundTab } from './CommandFundTab';
 import { CommandInboxTab } from './CommandInboxTab';
+import { CommandIntelTab } from './CommandIntelTab';
 import { CommandLogTab } from './CommandLogTab';
 import { CommandOverviewTab } from './CommandOverviewTab';
 import { CommandPolicyTab } from './CommandPolicyTab';
@@ -21,6 +22,7 @@ export type CommandTabId =
   | 'policy'
   | 'bases'
   | 'staff'
+  | 'intel'
   | 'log';
 
 export interface CommandTabConfig {
@@ -67,6 +69,15 @@ export const COMMAND_TABS: readonly CommandTabConfig[] = [
     hasContent: true,
     isEnabled: ({ adminConfig }) =>
       sanitizeNationConfig(adminConfig?.nation).switches.managers,
+  },
+  {
+    id: 'intel',
+    labelKey: 'command.tab.intel',
+    hasContent: true,
+    isEnabled: ({ adminConfig }) => {
+      const nation = sanitizeNationConfig(adminConfig?.nation);
+      return nation.switches.enemyLeaders || nation.switches.enemyManagers;
+    },
   },
   { id: 'log', labelKey: 'command.tab.log', hasContent: true },
 ];
@@ -163,6 +174,7 @@ export function CommandView() {
           {currentTabId === 'policy' && <CommandPolicyTab />}
           {currentTabId === 'bases' && <CommandBasesTab />}
           {currentTabId === 'staff' && <CommandStaffTab />}
+          {currentTabId === 'intel' && <CommandIntelTab />}
           {currentTabId === 'log' && <CommandLogTab />}
         </div>
       </div>

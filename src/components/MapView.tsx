@@ -83,9 +83,18 @@ import {
   type MonthAdvanceSummary,
 } from '../engine/mapWorld';
 import { getFrontierPairs } from '../engine/baseClashes';
+import { getRosterById } from '../data/characterRoster';
 import { getSecurityBand } from '../engine/baseLife';
 import { sanitizeBaseLifeConfig } from '../engine/baseLifeConfig';
+import { formatEffectRow, getManagerEffectRows } from '../engine/baseEffects';
 import { getBaseModifiers } from '../engine/baseModifiers';
+import {
+  describeIntel,
+  getEnemyIntelLevel,
+  getHostileBaseManagers,
+} from '../engine/enemyFaction';
+import { getBaseManagers } from '../engine/managers';
+import { sanitizeNationConfig } from '../engine/nationConfig';
 import { formatWorldNewsEntry } from '../utils/worldNewsFormat';
 import {
   getClassName,
@@ -1475,6 +1484,82 @@ export function MapView() {
               {t('map.life.intelHostileLine', { ready, score, days })}
             </div>
           );
+        })()}
+
+        {(() => {
+          const nationCfg = sanitizeNationConfig(adminConfig.nation);
+          if (isAllied && nationCfg.switches.managers) {
+            const mgrIds = getBaseManagers(pilot, selectedSector.id);
+            const mgrNames = mgrIds
+              .map((id) => {
+                const c = getRosterById(id);
+                return c ? `${c.name} · ${c.title}` : null;
+              })
+              .filter((x): x is string => Boolean(x));
+            const text =
+              mgrNames.length > 0
+                ? mgrNames.join(', ')
+                : t('map.briefing.managerDeputy');
+            return (
+              <div
+                data-testid="map-briefing-manager-line"
+                className="text-xs text-slate-300 leading-snug break-words min-w-0"
+              >
+                {t('map.briefing.managerLine', { text })}
+              </div>
+            );
+          }
+
+          if (
+            selectedBaseState.faction === 'hostile' &&
+            nationCfg.switches.enemyManagers
+          ) {
+            const intelLevel = getEnemyIntelLevel(pilot, selectedSector.id);
+            const mFlags = describeIntel(intelLevel, 'manager');
+            const enemyMgrIds = getHostileBaseManagers(pilot, selectedSector.id);
+
+            let text: string;
+            let effectLine = '';
+            if (!mFlags.showName) {
+              text = t('map.briefing.managerUnknown');
+            } else if (enemyMgrIds.length === 0) {
+              text = t('map.briefing.managerNone');
+            } else {
+              const chars = enemyMgrIds
+                .map((id) => getRosterById(id))
+                .filter((c): c is NonNullable<typeof c> => Boolean(c));
+              text =
+                chars.map((c) => `${c.name} · ${c.title}`).join(', ') ||
+                t('map.briefing.managerNone');
+              if (mFlags.showEffects && chars[0]) {
+                const effRows = getManagerEffectRows(chars[0].id, nationCfg);
+                if (effRows[0]) {
+                  effectLine =
+                    formatEffectRow(effRows[0], lang) +
+                    (effRows.length > 1 ? '…' : '');
+                }
+              }
+            }
+
+            return (
+              <div
+                data-testid="map-briefing-enemy-manager-line"
+                className="text-xs text-red-200/90 leading-snug break-words min-w-0 space-y-0.5"
+              >
+                <div>{t('map.briefing.managerLine', { text })}</div>
+                {effectLine && (
+                  <div
+                    data-testid="map-briefing-enemy-manager-effect"
+                    className="text-[11px] text-slate-300 break-words"
+                  >
+                    {effectLine}
+                  </div>
+                )}
+              </div>
+            );
+          }
+
+          return null;
         })()}
 
         {/* Base Siege Shield + Capture HP Block */}
