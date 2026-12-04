@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { PILOT_PERSONAS, type PilotPersona } from '../data/pilotPersonas';
+import { ROSTER, type RosterCharacter, type RosterGroup } from '../data/characterRoster';
 
 export type ContentChannelKind = 'stable' | 'preview';
 
@@ -155,15 +156,28 @@ export interface PilotLibraryEntry {
   persona: PilotPersona | null;
 }
 
+export interface RosterLibraryEntry {
+  id: string;
+  group: RosterGroup;
+  code: string;
+  name: string;
+  character: RosterCharacter;
+  galleryPath: string;
+  availableGalleryImageCount: number;
+  images: PilotGalleryImage[];
+}
+
 export interface PilotLibraryCounts {
   pilots: number;
   images: number;
   stories: number;
+  rosterImages: number;
   [key: string]: number;
 }
 
 export interface PilotLibraryData {
   pilots: PilotLibraryEntry[];
+  roster: RosterLibraryEntry[];
   counts: PilotLibraryCounts;
   storyEmptyState?: string;
   stale?: boolean;
@@ -538,6 +552,7 @@ function sanitizeStoryChapter(raw: unknown): PilotStoryChapter {
 function extractIndexPathByPilot(
   indexPayload: unknown,
   pathKeys: string[],
+  fallbackPath?: (id: string) => string,
 ): Map<string, string> {
   const map = new Map<string, string>();
   if (!isRecord(indexPayload)) return map;
@@ -547,17 +562,32 @@ function extractIndexPathByPilot(
       ? indexPayload.pilots
       : Array.isArray(indexPayload.items)
         ? indexPayload.items
-        : [];
+        : Array.isArray(indexPayload.galleries)
+          ? indexPayload.galleries
+          : [];
   for (const entry of entries) {
+    if (typeof entry === 'string' && entry.trim() && fallbackPath) {
+      const id = entry.trim();
+      map.set(id, fallbackPath(id));
+      continue;
+    }
     if (!isRecord(entry)) continue;
-    const pilotId = asString(entry.pilotId);
+    const pilotId =
+      asString(entry.pilotId) ||
+      asString(entry.characterId) ||
+      asString(entry.id);
     if (!pilotId) continue;
+    let found = false;
     for (const key of pathKeys) {
       const path = asString(entry[key]);
       if (path) {
         map.set(pilotId, path);
+        found = true;
         break;
       }
+    }
+    if (!found && fallbackPath) {
+      map.set(pilotId, fallbackPath(pilotId));
     }
   }
   return map;
@@ -680,6 +710,19 @@ export function sortPilotsFemaleFirst(
   return [...female, ...other];
 }
 
+function createEmptyRosterEntries(): RosterLibraryEntry[] {
+  return ROSTER.characters.map((character) => ({
+    id: character.id,
+    group: character.group,
+    code: character.code,
+    name: character.name,
+    character,
+    galleryPath: `galleries/${character.id}.json`,
+    availableGalleryImageCount: 0,
+    images: [],
+  }));
+}
+
 export function readPilotLibrarySnapshot(): PilotLibrarySnapshot | null {
   try {
     if (typeof localStorage === 'undefined') return null;
@@ -691,9 +734,26 @@ export function readPilotLibrarySnapshot(): PilotLibrarySnapshot | null {
     if (!release || !isRecord(parsed.library) || !Array.isArray(parsed.library.pilots)) {
       return null;
     }
+    const rawPilots = parsed.library.pilots;
+    const rawLib = parsed.library;
+    const roster = Array.isArray(rawLib.roster)
+      ? (rawLib.roster as unknown as RosterLibraryEntry[])
+      : createEmptyRosterEntries();
+    const rawCounts = isRecord(rawLib.counts) ? rawLib.counts : {};
+    const counts: PilotLibraryCounts = {
+      ...(sanitizeCounts(rawCounts) ?? {}),
+      pilots: asNumber(rawCounts.pilots, rawPilots.length),
+      images: asNumber(rawCounts.images, 0),
+      stories: asNumber(rawCounts.stories, 0),
+      rosterImages: asNumber(rawCounts.rosterImages, 0),
+    };
     return {
       release,
-      library: parsed.library as unknown as PilotLibraryData,
+      library: {
+        ...(rawLib as unknown as PilotLibraryData),
+        roster,
+        counts,
+      },
       savedAt: asNumber(parsed.savedAt),
     };
   } catch {
@@ -711,6 +771,7 @@ export function writePilotLibrarySnapshot(
       release,
       library: {
         pilots: library.pilots,
+        roster: library.roster,
         counts: library.counts,
       },
       savedAt: Date.now(),
@@ -803,10 +864,11 @@ export async function loadLibrary(
       throw new Error('Invalid profiles/index.json');
     }
 
-    const galleryPathMap = extractIndexPathByPilot(galleriesIndexRaw, [
-      'galleryPath',
-      'path',
-    ]);
+    const galleryPathMap = extractIndexPathByPilot(
+      galleriesIndexRaw,
+      ['galleryPath', 'path'],
+      (id) => `galleries/${id}.json`,
+    );
     const storyPathMap = extractIndexPathByPilot(storiesIndexRaw, [
       'manifestPath',
       'storyPath',
@@ -862,10 +924,32 @@ export async function loadLibrary(
       }),
     );
 
+    const roster: RosterLibraryEntry[] = await Promise.all(
+      ROSTER.characters.map(async (character) => {
+        const indexedGalleryPath = galleryPathMap.get(character.id);
+        const galleryPath = indexedGalleryPath || `galleries/${character.id}.json`;
+        const galleryRaw = indexedGalleryPath
+          ? await fetchReleaseJson(release, indexedGalleryPath, fetchFn).catch(() => null)
+          : null;
+        const images = sanitizeGalleryImages(galleryRaw);
+        return {
+          id: character.id,
+          group: character.group,
+          code: character.code,
+          name: character.name,
+          character,
+          galleryPath,
+          availableGalleryImageCount: images.filter((img) => img.cdnStatus === 'VERIFIED').length,
+          images,
+        };
+      }),
+    );
+
     const manifestCounts = sanitizeCounts(manifestRaw.counts) ?? {};
     const releaseCounts = release.counts ?? {};
     const totalImages = pilots.reduce((acc, p) => acc + p.images.length, 0);
     const totalStories = pilots.filter((p) => p.story !== null).length;
+    const rosterImages = roster.reduce((acc, r) => acc + r.images.length, 0);
 
     const counts: PilotLibraryCounts = {
       ...releaseCounts,
@@ -873,6 +957,7 @@ export async function loadLibrary(
       pilots: pilots.length,
       images: totalImages,
       stories: totalStories,
+      rosterImages,
     };
 
     const storyEmptyState = isRecord(storiesIndexRaw)
@@ -880,6 +965,7 @@ export async function loadLibrary(
       : '';
     const result: PilotLibraryData = {
       pilots,
+      roster,
       counts,
       ...(storyEmptyState ? { storyEmptyState } : {}),
     };
