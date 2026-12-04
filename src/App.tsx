@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { AdminPanel } from './components/AdminPanel';
 import { AutoTacticsModal } from './components/AutoTacticsModal';
+import { BaseScreen } from './components/base/BaseScreen';
 import { BattleScreen } from './components/BattleScreen';
 import {
   CloudConflictDialog,
@@ -26,10 +27,12 @@ function AppShell() {
   const libraryWideView = useGameStore((s) => s.libraryWideView);
   const adminPanelOpen = useGameStore((s) => s.adminPanelOpen);
   const tacticsModalOpen = useGameStore((s) => s.tacticsModalOpen);
+  const openBaseScreenId = useGameStore((s) => s.openBaseScreenId);
   const toggleAdminPanel = useGameStore((s) => s.toggleAdminPanel);
   const unlockAdminMode = useGameStore((s) => s.unlockAdminMode);
   const setAdminPanelOpen = useGameStore((s) => s.setAdminPanelOpen);
   const setTacticsModalOpen = useGameStore((s) => s.setTacticsModalOpen);
+  const openBaseScreen = useGameStore((s) => s.openBaseScreen);
   const reloadBattle = useGameStore((s) => s.reloadBattle);
   const battleSectorId = useGameStore((s) => s.battle?.sectorId);
   const battleLaunchToast = useGameStore((s) => s.battleLaunchToast);
@@ -87,6 +90,14 @@ function AppShell() {
         >
           <AdminPanel />
         </ErrorBoundary>
+        <ErrorBoundary
+          variant="panel"
+          title="Base Screen"
+          resetKey={openBaseScreenId ?? undefined}
+          onClose={() => openBaseScreen(null)}
+        >
+          <BaseScreen />
+        </ErrorBoundary>
         <CloudConflictDialog />
         <UnlockCloudPinDialog />
       </div>
@@ -137,6 +148,18 @@ function AppShell() {
         }
       >
         <AdminPanel />
+      </ErrorBoundary>
+
+      <ErrorBoundary
+        variant="panel"
+        title="Base Screen"
+        resetKey={openBaseScreenId ?? undefined}
+        onClose={() => openBaseScreen(null)}
+        onReloadBattle={
+          screen === 'BATTLE' ? () => reloadBattle(battleSectorId) : undefined
+        }
+      >
+        <BaseScreen />
       </ErrorBoundary>
 
       <CloudConflictDialog />

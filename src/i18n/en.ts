@@ -4428,6 +4428,22 @@ export const EN_TRANSLATIONS = {
   'admin.baselife.traits.eff.shieldPctBoth': 'Both shield %',
   'admin.baselife.traits.eff.siegeShieldRegenPct': 'Siege shield regen %',
   'admin.baselife.traits.eff.garrisonCapPlus': 'Garrison cap +',
+  'baseScreen.backToMap': '← Map',
+  'baseScreen.tierBadge': 'Tier {tier} {name}',
+  'baseScreen.tab.overview': 'Overview',
+  'baseScreen.overview.statusHeading': 'Base Status',
+  'baseScreen.overview.securityLabel': 'Security',
+  'baseScreen.overview.supplyLabel': 'Supply',
+  'baseScreen.overview.popLine': 'Pop {pop} / {cap} ({rate}/day)',
+  'baseScreen.overview.fundHeading': 'Base Treasury',
+  'baseScreen.overview.fundAmount': 'Base fund {fund} CR',
+  'baseScreen.overview.incomeSplitLine':
+    '+{monthly}/mo · split {base}/{nation}/{cmd}',
+  'baseScreen.overview.newsHeading': 'Recent Base News',
+  'baseScreen.overview.noNews': 'No news for this base yet.',
+  'baseScreen.traitPolarity.positive': 'Positive trait',
+  'baseScreen.traitPolarity.negative': 'Negative trait',
+  'baseScreen.traitNoEffects': 'No numeric bonus',
 } as const;
 
 export type TranslationKey = keyof typeof EN_TRANSLATIONS;

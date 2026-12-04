@@ -85,6 +85,7 @@ import { getFrontierPairs } from '../engine/baseClashes';
 import { getSecurityBand } from '../engine/baseLife';
 import { sanitizeBaseLifeConfig } from '../engine/baseLifeConfig';
 import { getBaseModifiers } from '../engine/baseModifiers';
+import { formatWorldNewsEntry } from '../utils/worldNewsFormat';
 import {
   getClassName,
   getDifficultyLabel,
@@ -670,107 +671,12 @@ export function MapView() {
     return list.slice(-20).reverse();
   }, [lifeEnabled, pilot.worldNews]);
 
-  const formatIntelNewsText = (entry: WorldNewsEntry): string => {
-    const safeSectorName = (id: string) => {
-      try {
-        return getSectorName(lang, id);
-      } catch {
-        return id;
-      }
-    };
-    const sector = safeSectorName(entry.sectorId);
-    const other = entry.otherId ? safeSectorName(entry.otherId) : '';
-    const params = entry.params ?? {};
-    const dayPrefix = t('map.life.intelDayPrefix', { day: entry.day });
-    const locale = lang === 'vi' ? 'vi-VN' : 'en-US';
-    const bandLabel = (bandKey: unknown) => {
-      const k = String(bandKey ?? '');
-      const found = baseLifeCfg.security.bands.find((b) => b.key === k);
-      if (!found) return k;
-      return lang === 'en' ? found.labelEn : found.labelVi;
-    };
-
-    let body: string;
-    switch (entry.kind) {
-      case 'security_band':
-        body = t('worldNews.security_band', {
-          sector,
-          fromBand: bandLabel(params.fromBand),
-          toBand: bandLabel(params.toBand),
-          score: Number(params.score ?? 0),
-        });
-        break;
-      case 'pop_milestone':
-        body = t('worldNews.pop_milestone', {
-          sector,
-          toPct: Number(params.toPct ?? 0),
-          pop: Number(params.pop ?? 0).toLocaleString(locale),
-        });
-        break;
-      case 'supply_low':
-        body = t('worldNews.supply_low', {
-          sector,
-          supply: Number(params.supply ?? 0),
-        });
-        break;
-      case 'skirmish':
-        body =
-          params.winner === 'allied'
-            ? t('map.life.skirmishLineWin', { sector, other })
-            : t('map.life.skirmishLineLose', {
-                sector,
-                other,
-                shieldLost: Number(params.shieldLost ?? 0),
-              });
-        break;
-      case 'raid':
-        if (params.outcome === 'started') {
-          body = t('worldNews.raid_started', {
-            sector,
-            other,
-            days: Number(params.musterDays ?? 0),
-          });
-        } else if (params.outcome === 'auto_win') {
-          body = t('worldNews.raid_auto_win', { sector });
-        } else if (params.outcome === 'auto_lose') {
-          body = t('worldNews.raid_auto_lose', {
-            sector,
-            shieldLost: Number(params.shieldLost ?? 0),
-          });
-        } else {
-          body = t('map.life.intelFallback', { sector, kind: entry.kind });
-        }
-        break;
-      case 'garrison':
-        body = t('worldNews.garrison_battle', {
-          sector,
-          damaged: Number(params.damaged ?? 0),
-          lost: Number(params.lost ?? 0),
-        });
-        break;
-      case 'building':
-        body = t('worldNews.building_done', {
-          building: String(
-            lang === 'en'
-              ? (params.nameEn ?? params.buildingId ?? '')
-              : (params.nameVi ?? params.buildingId ?? '')
-          ),
-          level: Number(params.level ?? 1),
-          sector,
-        });
-        break;
-      case 'economy':
-        body =
-          params.type === 'desertion'
-            ? t('worldNews.garrison_desertion', { sector })
-            : t('map.life.intelFallback', { sector, kind: entry.kind });
-        break;
-      default:
-        body = t('map.life.intelFallback', { sector, kind: entry.kind });
-        break;
-    }
-    return `${dayPrefix} · ${body}`;
-  };
+  const formatIntelNewsText = (entry: WorldNewsEntry): string =>
+    formatWorldNewsEntry(entry, {
+      lang,
+      t,
+      bands: baseLifeCfg.security.bands,
+    });
 
   const selectedBattleOptions = getBattleOptions(
     pilot,

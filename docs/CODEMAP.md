@@ -397,3 +397,10 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/components/admin/BaseLifeAdminBlocks.tsx — LIFE-10b added 6 blocks (`BaseLifeGarrisonBlock`, `BaseLifeChiVienBlock`, `BaseLifeSupplyBlock`, `BaseLifeEconomyBlock` w/ sum=100 guard, `BaseLifeBuildingsBlock` w/ dynamic build-time example + catalog + prebuiltByTier, `BaseLifeTraitsBlock` w/ 20-row traits + add/remove + `OptionalNumberInput`) + per-section reset
 - src/components/AdminPanel.tsx + src/components/admin/adminSectionMeta.ts + src/data/adminTheme.json + src/i18n/{vi,en}.ts — LIFE-10b added 3 groups (`baselife-garrison`, `baselife-economy`, `baselife-buildings`) and 6 collapsed `AdminSection`s + `ADMIN_SECTION_META` + bilingual strings
 - src/components/__tests__/life10b.test.tsx — LIFE-10b 3 tests (search + split!=100 blocks save, dynamic build-time live example + reset, 20 traits + add row persists after `sanitizeBaseLifeConfig`)
+- src/utils/worldNewsFormat.ts — LIFE-7a extracted shared `formatWorldNewsEntry()` helper reused by `MapView` and `BaseOverviewTab`
+- src/components/MapView.tsx — LIFE-7a delegated `formatIntelNewsText` to `formatWorldNewsEntry()`
+- src/components/base/BaseScreen.tsx — LIFE-7a full-screen allied base overlay (`BaseScreen`, `registerBaseScreen(true)`, Esc & `"← Bản đồ"` close, 1/2-line header w/ tier stars + trait tooltip + security chip, `BASE_SCREEN_TABS` config array, auto-close guards)
+- src/components/base/BaseOverviewTab.tsx — LIFE-7a `"Tổng quan"` tab (`BaseOverviewTab`, `computeProjectedDailyPopGrowthPct()`, Khiên/HP/An ninh/Tiếp tế bars, `Dân` projection, `Quỹ căn cứ` + split, 5 base-filtered `worldNews` items, 1-col phone scroll)
+- src/App.tsx + src/i18n/{vi,en}.ts — LIFE-7a mounted `<BaseScreen />` inside `ErrorBoundary` in `AppShell` and added `baseScreen.*` bilingual strings
+- src/components/__tests__/life7a.test.tsx — LIFE-7a 3 tests (map button open + Esc/back + non-allied/map-leave guards, header stars/traits/tooltip/security/single tab, overview bars/pop/fund/5 news lines)
+
