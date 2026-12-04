@@ -67,7 +67,7 @@ export const DEFAULT_NATION_CONFIG: NationConfig = {
   },
   managers: {
     seatsByTier: [1, 1, 1, 1, 3],
-    candidatesPerMonth: 3,
+    candidatesPerMonth: 6,
     reserveSalaryPct: 50,
     transferDays: 3,
     unpaidMonthsToLeave: 1,

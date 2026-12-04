@@ -495,3 +495,10 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/components/command/CommandLogTab.tsx — CMD-1a newest-first capped `worldNews` list with `matchesCommandLogFilter()` chips (`Tất cả` / `Tập kích` / `Xung đột` / `Nhiệm vụ`)
 - src/i18n/vi.ts + src/i18n/en.ts — CMD-1a added `sidebar.command` and `command.*` strings
 - src/components/__tests__/cmd1a.test.tsx — CMD-1a 5 tests covering sidebar switch gate, overview numbers, bases sorting, `BaseLinkChip` map navigation/visibility, and Nhật ký order/filters
+- src/engine/nationConfig.ts — CMD-1b updated `DEFAULT_NATION_CONFIG.managers.candidatesPerMonth` default from `3` to `6`
+- src/components/library/PilotThumbImage.tsx — CMD-1b added `useRosterThumbLookup()` reading cached/loaded `rosterImages` URLs with silhouette fallback
+- src/components/command/CommandView.tsx — CMD-1b added `'staff'` ("Nhân sự") to `COMMAND_TABS` gated by `adminConfig.nation.switches.managers`
+- src/components/command/CommandStaffTab.tsx — CMD-1b implemented `CommandStaffTab` (auto-assign toggle, Active/Reserve/Candidates pools, 5 full-name stat bars, LATER effect tags, payer selector, allied base assignment picker sorted by fit, action/disabled reasons)
+- src/components/base/BaseOverviewTab.tsx — CMD-1b added `base-overview-manager-line` showing mini portrait, manager name/title/first effect (up to 3 on capital) or deputy fallback when `switches.managers` is ON
+- src/i18n/vi.ts + src/i18n/en.ts — CMD-1b added `command.tab.staff`, `command.staff.*`, and `baseScreen.overview.manager*` strings
+- src/components/__tests__/cmd1b.test.tsx — CMD-1b 4 tests covering Staff tab gating/groups/fallback, LATER marker, hire/assign actions & reasons, and BaseOverviewTab manager line

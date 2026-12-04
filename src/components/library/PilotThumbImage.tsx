@@ -1,9 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
+  getContentSourceChoice,
   imageUrl,
+  loadPilotLibrary,
+  readPilotLibrarySnapshot,
   type ChannelReleaseEntry,
   type PilotGalleryImage,
   type PilotLibraryEntry,
+  type PilotLibrarySnapshot,
   type RosterLibraryEntry,
 } from '../../engine/pilotLibrary';
 
@@ -137,5 +141,38 @@ export function PilotThumbImage({
         </span>
       )}
     </div>
+  );
+}
+
+export function useRosterThumbLookup(): (charId: string) => string[] {
+  const [snap, setSnap] = useState<PilotLibrarySnapshot | null>(() =>
+    readPilotLibrarySnapshot()
+  );
+
+  useEffect(() => {
+    if (import.meta.env.MODE === 'test') return;
+    let cancelled = false;
+    void loadPilotLibrary(getContentSourceChoice()).then((res) => {
+      if (cancelled) return;
+      if (res.library && res.release) {
+        setSnap({
+          release: res.release,
+          library: res.library,
+          savedAt: Date.now(),
+        });
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  return useCallback(
+    (charId: string) => {
+      if (!snap?.library?.roster || !snap.release) return [];
+      const found = snap.library.roster.find((r) => r.id === charId);
+      return found ? getRosterThumbFallbackUrls(snap.release, found) : [];
+    },
+    [snap]
   );
 }

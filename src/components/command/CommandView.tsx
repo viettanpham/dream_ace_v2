@@ -1,5 +1,6 @@
 import { Landmark } from 'lucide-react';
 import { useState } from 'react';
+import { sanitizeNationConfig } from '../../engine/nationConfig';
 import { useI18n } from '../../i18n';
 import type { TranslationKey } from '../../i18n/en';
 import { useGameStore } from '../../store/useGameStore';
@@ -7,8 +8,9 @@ import type { AdminConfig, PilotAccount } from '../../types/game';
 import { CommandBasesTab } from './CommandBasesTab';
 import { CommandLogTab } from './CommandLogTab';
 import { CommandOverviewTab } from './CommandOverviewTab';
+import { CommandStaffTab } from './CommandStaffTab';
 
-export type CommandTabId = 'overview' | 'bases' | 'log';
+export type CommandTabId = 'overview' | 'bases' | 'staff' | 'log';
 
 export interface CommandTabConfig {
   id: CommandTabId;
@@ -23,6 +25,13 @@ export interface CommandTabConfig {
 export const COMMAND_TABS: readonly CommandTabConfig[] = [
   { id: 'overview', labelKey: 'command.tab.overview', hasContent: true },
   { id: 'bases', labelKey: 'command.tab.bases', hasContent: true },
+  {
+    id: 'staff',
+    labelKey: 'command.tab.staff',
+    hasContent: true,
+    isEnabled: ({ adminConfig }) =>
+      sanitizeNationConfig(adminConfig?.nation).switches.managers,
+  },
   { id: 'log', labelKey: 'command.tab.log', hasContent: true },
 ];
 
@@ -91,6 +100,7 @@ export function CommandView() {
             <CommandOverviewTab onOpenLog={() => setActiveSubTab('log')} />
           )}
           {currentTabId === 'bases' && <CommandBasesTab />}
+          {currentTabId === 'staff' && <CommandStaffTab />}
           {currentTabId === 'log' && <CommandLogTab />}
         </div>
       </div>

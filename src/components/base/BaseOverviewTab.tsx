@@ -7,10 +7,14 @@ import type {
   PilotAccount,
   SectorDefinition,
 } from '../../types/game';
+import { DOMAIN_COLOR, getRosterById } from '../../data/characterRoster';
 import { computeBaseLifeMonthlyCredits } from '../../engine/baseEconomy';
+import { formatEffectRow, getManagerEffectRows } from '../../engine/baseEffects';
 import { getSecurityBand } from '../../engine/baseLife';
 import { sanitizeBaseLifeConfig } from '../../engine/baseLifeConfig';
 import { getBaseModifiers } from '../../engine/baseModifiers';
+import { getBaseManagers } from '../../engine/managers';
+import { sanitizeNationConfig } from '../../engine/nationConfig';
 import {
   getBaseSiege,
   getSiegePct,
@@ -18,6 +22,7 @@ import {
 } from '../../engine/baseSiege';
 import { useI18n } from '../../i18n';
 import { formatWorldNewsEntry } from '../../utils/worldNewsFormat';
+import { PilotThumbImage, useRosterThumbLookup } from '../library/PilotThumbImage';
 
 export interface BaseOverviewTabProps {
   sector: SectorDefinition;
@@ -142,7 +147,29 @@ export function BaseOverviewTab({
     .slice(-5)
     .reverse();
 
-  return (
+  const nationCfg = sanitizeNationConfig(adminConfig.nation);
+  const showManagerLine = nationCfg.switches.managers;
+  const getThumbUrls = useRosterThumbLookup();
+  const baseManagers = showManagerLine
+    ? getBaseManagers(pilot, sector.id)
+        .slice(0, 3)
+        .map((id) => {
+          const char = getRosterById(id);
+          if (!char || char.group !== 'vss_manager') return null;
+          const rows = getManagerEffectRows(id, nationCfg);
+          const firstEffect = rows[0] ? formatEffectRow(rows[0], lang) : '';
+          const suffix = rows.length > 1 ? '…' : '';
+          return {
+            char,
+            summary: firstEffect
+              ? `${char.name} · ${char.title} · ${firstEffect}${suffix}`
+              : `${char.name} · ${char.title}`,
+          };
+        })
+        .filter((x): x is NonNullable<typeof x> => Boolean(x))
+    : [];
+
+  const gridEl = (
     <div
       data-testid="base-overview-tab"
       className="grid grid-cols-1 lg:grid-cols-2 gap-4 min-w-0"
@@ -333,6 +360,52 @@ export function BaseOverviewTab({
           )}
         </div>
       </section>
+    </div>
+  );
+
+  if (!showManagerLine) {
+    return gridEl;
+  }
+
+  return (
+    <div className="flex flex-col gap-3 min-w-0">
+      <div
+        data-testid="base-overview-manager-line"
+        className="rounded-lg border border-slate-800 bg-[#0D1320] px-3.5 py-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-200 min-w-0"
+      >
+        <span className="font-semibold text-slate-400 shrink-0">
+          {t('baseScreen.overview.managerPrefix')}
+        </span>
+        {baseManagers.length === 0 ? (
+          <span className="text-slate-300">
+            {t('baseScreen.overview.managerDeputy')}
+          </span>
+        ) : (
+          baseManagers.map((item, idx) => (
+            <span
+              key={item.char.id}
+              data-testid={`base-overview-manager-item-${item.char.id}`}
+              className="inline-flex items-center gap-1.5 min-w-0 break-words"
+            >
+              {idx > 0 && (
+                <span className="text-slate-600" aria-hidden="true">
+                  ·
+                </span>
+              )}
+              <PilotThumbImage
+                urls={getThumbUrls(item.char.id)}
+                alt={item.char.name}
+                code={item.char.code}
+                accentColor={DOMAIN_COLOR[item.char.domain]}
+                fallbackMode="silhouette"
+                containerClassName="w-6 h-6 shrink-0 rounded-full overflow-hidden border border-slate-700/80 bg-slate-900 inline-flex items-center justify-center"
+              />
+              <span className="break-words">{item.summary}</span>
+            </span>
+          ))
+        )}
+      </div>
+      {gridEl}
     </div>
   );
 }

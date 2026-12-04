@@ -1,0 +1,11 @@
+# CMD-1b Report
+- Items done: STEP A, ITEM 0 (`candidatesPerMonth` 3 -> 6), ITEM 1 (`CommandStaffTab` + `COMMAND_TABS` `'staff'`), ITEM 2 (hire/assign/transfer/recall/lock/dismiss + reasons), ITEM 3 (`BaseOverviewTab` manager line).
+- Files changed: src/engine/nationConfig.ts, src/components/library/PilotThumbImage.tsx, src/components/command/CommandView.tsx, src/components/command/CommandStaffTab.tsx, src/components/base/BaseOverviewTab.tsx, src/i18n/{vi,en}.ts, src/components/__tests__/cmd1b.test.tsx, docs/CODEMAP.md.
+- Tests: `npx vitest run src/components/__tests__/cmd1b.test.tsx src/engine/__tests__/nat1a.test.ts src/engine/__tests__/nat2.test.ts --reporter=dot` 12 passed; `npx tsc --noEmit` + `lint_applet` 0 errors.
+- Candidate default: `src/engine/nationConfig.ts` (`DEFAULT_NATION_CONFIG.managers.candidatesPerMonth` = `6`).
+- Staff tab gate: `src/components/command/CommandView.tsx` (`COMMAND_TABS` `'staff'`, `isEnabled` kiểm tra `nation.switches.managers`).
+- Staff cards & pools: `src/components/command/CommandStaffTab.tsx` (`CommandStaffTab`) — nút `setManagersAuto`, 3 nhóm Đang nhiệm / Dự bị / Ứng viên (`switches.hr`), 5 thanh chỉ số đủ chữ, hiệu lực LATER gắn `"chờ PHẦN 2"`.
+- Staff actions & picker: `src/components/command/CommandStaffTab.tsx` (`CommandStaffTab`, `formatManagerActionReason`) — tuyển chọn quỹ/ví, picker căn cứ đồng minh xếp theo `getManagerFit()`, hiện lý do `switch_off`/`not_allied`/`no_money`/`seat_full_locked`/`in_transfer`.
+- Portraits: `src/components/library/PilotThumbImage.tsx` (`useRosterThumbLookup`, `PilotThumbImage`) — dùng `readPilotLibrarySnapshot()` / `loadPilotLibrary()` + fallback `"Sắp có ảnh"`.
+- Base overview line: `src/components/base/BaseOverviewTab.tsx` (`BaseOverviewTab`) — thêm dòng `base-overview-manager-line` (tối đa 3 người) chỉ khi `switches.managers` bật.
+- NOT checked in a real browser
