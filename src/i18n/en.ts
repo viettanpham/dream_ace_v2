@@ -4530,6 +4530,32 @@ export const EN_TRANSLATIONS = {
   'baseScreen.buildings.eff.enemyShipPct': '{val}% enemy ships',
   'baseScreen.buildings.eff.shieldPctBoth': '{val}% both-side shields',
   'baseScreen.buildings.eff.siegeShieldRegenPct': '{val}% siege shield regen',
+  'baseScreen.tab.missions': 'Missions',
+  'baseScreen.missions.headerCount': 'Missions ({count}/{max})',
+  'baseScreen.missions.empty':
+    'No missions available. The mission board refreshes every 5 world days.',
+  'baseScreen.missions.kind.tuan_tra': 'Patrol',
+  'baseScreen.missions.kind.ho_tong': 'Supply Escort',
+  'baseScreen.missions.kind.trinh_sat': 'Scouting',
+  'baseScreen.missions.kind.truy_quet': 'Strike',
+  'baseScreen.missions.effect.tuan_tra':
+    'Battle {size} vs {size} · Security {jump}',
+  'baseScreen.missions.effect.ho_tong': 'Deliver +{amount} supply to {target}',
+  'baseScreen.missions.effect.trinh_sat':
+    'Costs {cost} CR from base fund · reveals neighbour intel for {days} days',
+  'baseScreen.missions.effect.truy_quet':
+    'Battle {size} vs {size} vs {target} · enemy score −{scoreDrop}, garrison −1',
+  'baseScreen.missions.reward': 'Reward {credits} CR + {wp} WP',
+  'baseScreen.missions.expires': 'Expires in {duration}',
+  'baseScreen.missions.deployBtn': 'Deploy',
+  'baseScreen.missions.executeBtn': 'Execute',
+  'baseScreen.missions.insufficientFund': 'Insufficient base fund',
+  'baseScreen.missions.scoutSuccess':
+    'Scouted — revealed neighbouring base intel for {days} days.',
+  'baseScreen.missions.reasonSwitchOff': 'Base missions switch is off',
+  'baseScreen.missions.reasonNoMission': 'Mission is no longer active',
+  'map.life.intelHostileLine':
+    'Intel: Garrison {ready} GEAR · Score {score}/100 · {days}d left',
 } as const;
 
 export type TranslationKey = keyof typeof EN_TRANSLATIONS;

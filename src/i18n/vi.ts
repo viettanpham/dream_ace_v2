@@ -4532,4 +4532,29 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'baseScreen.buildings.eff.enemyShipPct': '{val}% tàu địch',
   'baseScreen.buildings.eff.shieldPctBoth': '{val}% khiên hai bên',
   'baseScreen.buildings.eff.siegeShieldRegenPct': '{val}% hồi khiên siege',
+  'baseScreen.tab.missions': 'Nhiệm vụ',
+  'baseScreen.missions.headerCount': 'Nhiệm vụ ({count}/{max})',
+  'baseScreen.missions.empty':
+    'Chưa có nhiệm vụ. Bảng nhiệm vụ làm mới mỗi 5 ngày thế giới.',
+  'baseScreen.missions.kind.tuan_tra': 'Tuần tra',
+  'baseScreen.missions.kind.ho_tong': 'Hộ tống tiếp tế',
+  'baseScreen.missions.kind.trinh_sat': 'Trinh sát',
+  'baseScreen.missions.kind.truy_quet': 'Truy quét',
+  'baseScreen.missions.effect.tuan_tra': 'Trận {size} vs {size} · An ninh {jump}',
+  'baseScreen.missions.effect.ho_tong': 'Chở +{amount} tiếp tế đến {target}',
+  'baseScreen.missions.effect.trinh_sat':
+    'Tốn {cost} CR từ quỹ căn cứ · lộ thông tin hàng xóm {days} ngày',
+  'baseScreen.missions.effect.truy_quet':
+    'Trận {size} vs {size} vs {target} · điểm địch −{scoreDrop}, đồn trú địch −1',
+  'baseScreen.missions.reward': 'Thưởng {credits} CR + {wp} WP',
+  'baseScreen.missions.expires': 'Hết hạn sau {duration}',
+  'baseScreen.missions.deployBtn': 'Xuất kích',
+  'baseScreen.missions.executeBtn': 'Thực hiện',
+  'baseScreen.missions.insufficientFund': 'Quỹ căn cứ không đủ',
+  'baseScreen.missions.scoutSuccess':
+    'Đã trinh sát — lộ thông tin các căn cứ lân cận trong {days} ngày.',
+  'baseScreen.missions.reasonSwitchOff': 'Chưa bật nhiệm vụ căn cứ',
+  'baseScreen.missions.reasonNoMission': 'Nhiệm vụ không còn hiệu lực',
+  'map.life.intelHostileLine':
+    'Tình báo: Đồn trú {ready} GEAR · Điểm {score}/100 · còn {days} ngày',
 };

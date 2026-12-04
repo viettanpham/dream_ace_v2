@@ -575,6 +575,7 @@ export function MapView() {
             fund: number;
             ready: number;
             cap: number;
+            intelUntil?: number;
           }
         >(),
         topFrontierPairs: [] as ReturnType<typeof getFrontierPairs>,
@@ -594,6 +595,7 @@ export function MapView() {
         fund: number;
         ready: number;
         cap: number;
+        intelUntil?: number;
       }
     >();
 
@@ -647,6 +649,7 @@ export function MapView() {
         fund,
         ready,
         cap,
+        intelUntil: life?.intelUntil,
       });
     }
 
@@ -1428,6 +1431,43 @@ export function MapView() {
                   })}
                 </div>
               )}
+            </div>
+          );
+        })()}
+
+        {(() => {
+          if (
+            isAllied ||
+            !baseLifeCfg.switches.missions ||
+            !selectedBaseState.life ||
+            typeof selectedBaseState.life.intelUntil !== 'number' ||
+            !Number.isFinite(selectedBaseState.life.intelUntil)
+          ) {
+            return null;
+          }
+          const today = Math.max(
+            0,
+            Math.floor(pilot.worldClock?.worldDay ?? 0)
+          );
+          const untilDay = Math.floor(selectedBaseState.life.intelUntil);
+          if (untilDay < today) return null;
+          const info = baseLifeMapMemo.nodeVisuals.get(selectedSector.id);
+          const ready = info
+            ? info.ready
+            : selectedBaseState.life.garrison.ready;
+          const score = info
+            ? info.score
+            : Math.max(
+                0,
+                Math.min(100, Math.round(selectedBaseState.life.score))
+              );
+          const days = Math.max(0, untilDay - today);
+          return (
+            <div
+              data-testid="map-briefing-intel-line"
+              className="text-xs text-slate-400 font-mono-nums leading-snug break-words"
+            >
+              {t('map.life.intelHostileLine', { ready, score, days })}
             </div>
           );
         })()}

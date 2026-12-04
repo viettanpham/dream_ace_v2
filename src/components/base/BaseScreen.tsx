@@ -11,11 +11,12 @@ import type { BaseLifeTraitDef, BaseLifeTraitEffects } from '../../types/game';
 import { registerBaseScreen } from '../MapView';
 import { BaseBuildingsTab } from './BaseBuildingsTab';
 import { BaseForcesTab } from './BaseForcesTab';
+import { BaseMissionsTab } from './BaseMissionsTab';
 import { BaseOverviewTab } from './BaseOverviewTab';
 
 registerBaseScreen(true);
 
-export type BaseScreenTabId = 'overview' | 'forces' | 'buildings';
+export type BaseScreenTabId = 'overview' | 'forces' | 'buildings' | 'missions';
 
 interface BaseScreenTabConfig {
   id: BaseScreenTabId;
@@ -27,6 +28,7 @@ const BASE_SCREEN_TABS: readonly BaseScreenTabConfig[] = [
   { id: 'overview', labelKey: 'baseScreen.tab.overview', hasContent: true },
   { id: 'forces', labelKey: 'baseScreen.tab.forces', hasContent: true },
   { id: 'buildings', labelKey: 'baseScreen.tab.buildings', hasContent: true },
+  { id: 'missions', labelKey: 'baseScreen.tab.missions', hasContent: true },
 ];
 
 const TRAIT_NUMERIC_EFFECT_KEYS: readonly (keyof Omit<
@@ -127,9 +129,20 @@ export function BaseScreen() {
     [adminConfig.baseLife]
   );
 
+  useEffect(() => {
+    if (activeSubTab === 'missions' && !baseLifeCfg.switches.missions) {
+      setActiveSubTab('overview');
+    }
+  }, [activeSubTab, baseLifeCfg.switches.missions]);
+
   const visibleTabs = useMemo(
-    () => BASE_SCREEN_TABS.filter((tab) => tab.hasContent),
-    []
+    () =>
+      BASE_SCREEN_TABS.filter(
+        (tab) =>
+          tab.hasContent &&
+          (tab.id !== 'missions' || baseLifeCfg.switches.missions)
+      ),
+    [baseLifeCfg.switches.missions]
   );
 
   if (!isValidOpen || !sector || !baseState || !life) {
@@ -376,6 +389,15 @@ export function BaseScreen() {
           )}
           {activeSubTab === 'buildings' && (
             <BaseBuildingsTab
+              sector={sector}
+              baseState={baseState}
+              life={life}
+              pilot={pilot}
+              adminConfig={adminConfig}
+            />
+          )}
+          {activeSubTab === 'missions' && baseLifeCfg.switches.missions && (
+            <BaseMissionsTab
               sector={sector}
               baseState={baseState}
               life={life}
