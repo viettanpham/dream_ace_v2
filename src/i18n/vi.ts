@@ -4010,6 +4010,10 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
     'Trinh sát từ {sector} — cập nhật tình báo các căn cứ lân cận.',
   'worldNews.mission_truy_quet':
     'Hoàn thành truy quét từ {sector} vào {other}.',
+  'worldNews.manager_salary': 'Lương nhân sự −{amount} CR',
+  'worldNews.manager_unpaid_leave': '{name} rời vị trí do nợ lương.',
+  'worldNews.manager_base_lost_recall':
+    '{name} rút về dự bị sau khi mất {sector}.',
   'prestage.lifeStatus': 'Tình hình: {band} ({score}/100)',
   'prestage.lifeGarrison': 'Đồn trú {n} GEAR',
   'prestage.lifeChiVien': 'Chi viện: {list}',

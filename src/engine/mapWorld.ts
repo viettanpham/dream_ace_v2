@@ -27,6 +27,7 @@ import {
 import { applyMonthlyBaseEconomy } from './baseEconomy';
 import { initBaseLife } from './baseLife';
 import { sanitizeBaseLifeConfig } from './baseLifeConfig';
+import { runMonthlyManagersTick } from './managers';
 import type {
   BaseLifeConfig,
   BaseRuntimeState,
@@ -35,6 +36,7 @@ import type {
   BonusMissionState,
   MechClassId,
   MonthlyEconomyConfig,
+  NationConfig,
   PilotAccount,
   SectorDefinition,
 } from '../types/game';
@@ -188,6 +190,8 @@ export interface MonthAdvanceSummary {
   upkeepPaid?: number;
   subsidyPaid?: number;
   desertedSectorIds?: string[];
+  managerSalaryPaid?: number;
+  managersLeftIds?: string[];
 }
 
 /**
@@ -205,7 +209,8 @@ export function advanceCampaignMonth(
   baseSiegeCfg?: Partial<BaseSiegeConfig> | null,
   monthlyEconomyCfg?: Partial<MonthlyEconomyConfig> | null,
   rng: () => number = Math.random,
-  baseLifeCfg?: Partial<BaseLifeConfig> | null
+  baseLifeCfg?: Partial<BaseLifeConfig> | null,
+  nationCfg?: Partial<NationConfig> | null
 ): MonthAdvanceSummary {
   const siegeCfg = sanitizeBaseSiegeConfig(baseSiegeCfg);
   const raidEnabled = siegeCfg.raid.enabled !== false;
@@ -449,22 +454,38 @@ export function advanceCampaignMonth(
             : merged;
     }
 
+    let nextPilotEcon: PilotAccount = {
+      ...pilotBase,
+      campaignMonth: nextMonth,
+      credits: workingPilot.credits + econRes.creditsEarned,
+      warPoints:
+        workingPilot.warPoints +
+        econRes.warPointsEarned +
+        monthlyRoll.salaryWp,
+      nationFund: econRes.nationFund,
+      capturedSectorIds: nextCapturedSectorIds,
+      baseStates: econRes.baseStates,
+      ...(Object.keys(nextMedals).length > 0 ? { medals: nextMedals } : {}),
+      ...(nextSectorSupply ? { sectorSupply: nextSectorSupply } : {}),
+      ...(nextWorldNews !== undefined ? { worldNews: nextWorldNews } : {}),
+    };
+    let managerSalaryPaid: number | undefined;
+    let managersLeftIds: string[] | undefined;
+    if (nationCfg?.switches?.managers || nationCfg?.switches?.hr) {
+      const mgrRes = runMonthlyManagersTick(
+        nextPilotEcon,
+        nextMonth,
+        nationCfg,
+        resolvedLifeCfg,
+        rng
+      );
+      nextPilotEcon = mgrRes.pilot;
+      managerSalaryPaid = mgrRes.salaryPaid;
+      managersLeftIds = mgrRes.leftIds;
+    }
+
     return {
-      pilot: {
-        ...pilotBase,
-        campaignMonth: nextMonth,
-        credits: workingPilot.credits + econRes.creditsEarned,
-        warPoints:
-          workingPilot.warPoints +
-          econRes.warPointsEarned +
-          monthlyRoll.salaryWp,
-        nationFund: econRes.nationFund,
-        capturedSectorIds: nextCapturedSectorIds,
-        baseStates: econRes.baseStates,
-        ...(Object.keys(nextMedals).length > 0 ? { medals: nextMedals } : {}),
-        ...(nextSectorSupply ? { sectorSupply: nextSectorSupply } : {}),
-        ...(nextWorldNews !== undefined ? { worldNews: nextWorldNews } : {}),
-      },
+      pilot: nextPilotEcon,
       newMonth: nextMonth,
       creditsEarned: econRes.creditsEarned,
       warPointsEarned: econRes.warPointsEarned,
@@ -484,20 +505,38 @@ export function advanceCampaignMonth(
       upkeepPaid: econRes.upkeepPaid,
       subsidyPaid: econRes.subsidyPaid,
       desertedSectorIds: econRes.desertedSectorIds,
+      ...(managerSalaryPaid !== undefined ? { managerSalaryPaid } : {}),
+      ...(managersLeftIds !== undefined ? { managersLeftIds } : {}),
     };
   }
 
+  let nextPilotPlain: PilotAccount = {
+    ...pilotBase,
+    campaignMonth: nextMonth,
+    credits: pilot.credits + income.credits,
+    warPoints: pilot.warPoints + income.warPoints + monthlyRoll.salaryWp,
+    capturedSectorIds: nextCapturedSectorIds,
+    baseStates: nextBaseStates,
+    ...(Object.keys(nextMedals).length > 0 ? { medals: nextMedals } : {}),
+    ...(nextSectorSupply ? { sectorSupply: nextSectorSupply } : {}),
+  };
+  let managerSalaryPaid: number | undefined;
+  let managersLeftIds: string[] | undefined;
+  if (nationCfg?.switches?.managers || nationCfg?.switches?.hr) {
+    const mgrRes = runMonthlyManagersTick(
+      nextPilotPlain,
+      nextMonth,
+      nationCfg,
+      baseLifeCfg,
+      rng
+    );
+    nextPilotPlain = mgrRes.pilot;
+    managerSalaryPaid = mgrRes.salaryPaid;
+    managersLeftIds = mgrRes.leftIds;
+  }
+
   return {
-    pilot: {
-      ...pilotBase,
-      campaignMonth: nextMonth,
-      credits: pilot.credits + income.credits,
-      warPoints: pilot.warPoints + income.warPoints + monthlyRoll.salaryWp,
-      capturedSectorIds: nextCapturedSectorIds,
-      baseStates: nextBaseStates,
-      ...(Object.keys(nextMedals).length > 0 ? { medals: nextMedals } : {}),
-      ...(nextSectorSupply ? { sectorSupply: nextSectorSupply } : {}),
-    },
+    pilot: nextPilotPlain,
     newMonth: nextMonth,
     creditsEarned: income.credits,
     warPointsEarned: income.warPoints,
@@ -511,6 +550,8 @@ export function advanceCampaignMonth(
     flippedSectorIds,
     lostSectorIds: [...flippedSectorIds],
     raidResults,
+    ...(managerSalaryPaid !== undefined ? { managerSalaryPaid } : {}),
+    ...(managersLeftIds !== undefined ? { managersLeftIds } : {}),
   };
 }
 

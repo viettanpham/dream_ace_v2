@@ -109,11 +109,28 @@ export function formatWorldNewsEntry(
       });
       break;
     case 'economy':
-      body =
-        params.type === 'desertion'
-          ? t('worldNews.garrison_desertion', { sector })
-          : t('map.life.intelFallback', { sector, kind: entry.kind });
+      if (params.type === 'desertion') {
+        body = t('worldNews.garrison_desertion', { sector });
+      } else if (params.type === 'manager_salary') {
+        body = t('worldNews.manager_salary', {
+          amount: Number(params.amount ?? 0).toLocaleString(locale),
+        });
+      } else {
+        body = t('map.life.intelFallback', { sector, kind: entry.kind });
+      }
       break;
+    case 'managers': {
+      const mType = String(params.type ?? '');
+      const name = String(params.name ?? params.managerId ?? '');
+      if (mType === 'unpaid_leave') {
+        body = t('worldNews.manager_unpaid_leave', { name });
+      } else if (mType === 'base_lost_recall') {
+        body = t('worldNews.manager_base_lost_recall', { name, sector });
+      } else {
+        body = t('map.life.intelFallback', { sector, kind: entry.kind });
+      }
+      break;
+    }
     case 'mission': {
       const mKind = String(params.missionKind ?? '');
       if (mKind === 'tuan_tra') {

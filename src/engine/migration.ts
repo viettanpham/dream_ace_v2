@@ -228,6 +228,7 @@ import {
   sanitizeBaseLifeConfig,
 } from './baseLifeConfig';
 import { sanitizeBaseLifeState, sanitizeWorldNews } from './baseLife';
+import { sanitizePilotManagers } from './managers';
 import {
   cloneNationConfig,
   DEFAULT_NATION_CONFIG,
@@ -2138,6 +2139,7 @@ export function migrateSaveData(
       rawPilot.worldNews,
       adminConfig.baseLife?.newsSize
     );
+    const sanitizedManagers = sanitizePilotManagers(rawPilot.managers);
 
     const migratedPilot: PilotAccount = {
       name: pilotNameClean,
@@ -2185,6 +2187,9 @@ export function migrateSaveData(
         : {}),
       ...(sanitizedWorldNews !== undefined
         ? { worldNews: sanitizedWorldNews }
+        : {}),
+      ...(sanitizedManagers !== undefined
+        ? { managers: sanitizedManagers }
         : {}),
     };
 

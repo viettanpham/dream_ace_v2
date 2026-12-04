@@ -14,6 +14,7 @@ import type {
   BaseRuntimeState,
   BaseSiegeConfig,
   BaseType,
+  NationConfig,
   PilotAccount,
   WorldNewsEntry,
   WorldNewsKind,
@@ -25,6 +26,7 @@ import { tryAutoRefillBaseGarrison } from './baseEconomy';
 import { refreshBaseMissionsForDay } from './baseMissions';
 import { getBaseModifiers } from './baseModifiers';
 import { getSectorFaction, neighbours } from './frontline';
+import { processManagerTransferArrivals } from './managers';
 import type { RaidStrikeResult } from './mapWorld';
 
 const VALID_MISSION_KINDS: ReadonlySet<BaseMissionKind> = new Set([
@@ -44,6 +46,7 @@ const VALID_NEWS_KINDS: ReadonlySet<WorldNewsKind> = new Set([
   'building',
   'economy',
   'mission',
+  'managers',
 ]);
 
 const INITIAL_OWNER_THREAT_BASELINE = 25;
@@ -888,18 +891,27 @@ export function advanceBaseLifeToDay(
   cfg: BaseLifeConfig,
   rng: () => number = Math.random,
   fallbackStartDay?: number,
-  baseSiegeCfg?: Partial<BaseSiegeConfig> | null
+  baseSiegeCfg?: Partial<BaseSiegeConfig> | null,
+  nationCfg?: Partial<NationConfig> | null
 ): {
   pilot: PilotAccount;
   blocksRun: number;
   news: WorldNewsEntry[];
   raidNotices: RaidStrikeResult[];
 } {
+  const targetDay = Math.max(0, Math.floor(pilot.worldClock?.worldDay ?? 0));
   if (!cfg.switches.life) {
+    if (nationCfg?.switches?.managers) {
+      const arrived = processManagerTransferArrivals(
+        pilot,
+        targetDay,
+        nationCfg,
+        cfg
+      );
+      return { pilot: arrived, blocksRun: 0, news: [], raidNotices: [] };
+    }
     return { pilot, blocksRun: 0, news: [], raidNotices: [] };
   }
-
-  const targetDay = Math.max(0, Math.floor(pilot.worldClock?.worldDay ?? 0));
   const rawLastSim = pilot.worldClock?.lastSimDay;
   const hasLastSim =
     typeof rawLastSim === 'number' &&
@@ -936,6 +948,14 @@ export function advanceBaseLifeToDay(
   );
 
   if (blocks <= 0) {
+    if (nationCfg?.switches?.managers) {
+      currentPilot = processManagerTransferArrivals(
+        currentPilot,
+        targetDay,
+        nationCfg,
+        cfg
+      );
+    }
     // On first initialization (lastSimDay === null), record lastSimDay = targetDay
     const nextLastSimDay = hasLastSim ? prevSimDay : targetDay;
     if (
@@ -991,6 +1011,14 @@ export function advanceBaseLifeToDay(
       baseSiegeCfg
     );
     currentPilot = res.pilot;
+    if (nationCfg?.switches?.managers) {
+      currentPilot = processManagerTransferArrivals(
+        currentPilot,
+        lastSimulatedDay,
+        nationCfg,
+        cfg
+      );
+    }
     if (res.news.length > 0) {
       allNews.push(...res.news);
     }
@@ -1002,6 +1030,15 @@ export function advanceBaseLifeToDay(
     ) {
       collectedRaidNotices.push(res.raidNotices[0]);
     }
+  }
+
+  if (nationCfg?.switches?.managers && targetDay > lastSimulatedDay) {
+    currentPilot = processManagerTransferArrivals(
+      currentPilot,
+      targetDay,
+      nationCfg,
+      cfg
+    );
   }
 
   const finalLastSimDay =

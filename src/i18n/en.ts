@@ -4008,6 +4008,10 @@ export const EN_TRANSLATIONS = {
     'Scouting from {sector} — updated intel on neighbouring bases.',
   'worldNews.mission_truy_quet':
     'Completed strike mission from {sector} against {other}.',
+  'worldNews.manager_salary': 'Manager salaries −{amount} CR',
+  'worldNews.manager_unpaid_leave': '{name} left due to unpaid salary.',
+  'worldNews.manager_base_lost_recall':
+    '{name} returned to reserve after losing {sector}.',
   'prestage.lifeStatus': 'Status: {band} ({score}/100)',
   'prestage.lifeGarrison': 'Garrison {n} GEAR',
   'prestage.lifeChiVien': 'Reinforcements: {list}',

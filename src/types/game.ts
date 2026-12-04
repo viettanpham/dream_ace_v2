@@ -478,7 +478,8 @@ export type WorldNewsKind =
   | 'garrison'
   | 'building'
   | 'economy'
-  | 'mission';
+  | 'mission'
+  | 'managers';
 
 export interface WorldNewsEntry {
   day: number;
@@ -1273,6 +1274,42 @@ export interface PilotAccount {
   eventState?: Record<string, PilotEventStateEntry>;
   nationFund?: number;
   worldNews?: WorldNewsEntry[];
+  managers?: PilotManagersState;
+}
+
+export type ManagerStatus = 'candidate' | 'reserve' | 'active' | 'transfer';
+
+export interface ManagerStateEntry {
+  status: ManagerStatus;
+  sectorId?: string;
+  arriveDay?: number;
+  locked?: boolean;
+  unpaidMonths?: number;
+}
+
+export interface PilotManagersState {
+  byId: Record<string, ManagerStateEntry>;
+  candidateIds: string[];
+  candidatesMonth: number;
+  auto?: boolean;
+}
+
+export type ManagerActionPayer = 'nation' | 'commander';
+
+export type ManagerActionReason =
+  | 'switch_off'
+  | 'not_allied'
+  | 'no_money'
+  | 'seat_full_locked'
+  | 'in_transfer'
+  | 'invalid_manager'
+  | 'already_hired'
+  | 'not_hired';
+
+export interface ManagerActionResult {
+  ok: boolean;
+  reason?: ManagerActionReason;
+  cost?: number;
 }
 
 export type EnemyArchetype = 'drone' | 'gunship' | 'sniper' | 'repair_ship';

@@ -16,6 +16,7 @@ import type {
 } from '../types/game';
 import { sanitizeBaseLifeConfig } from './baseLifeConfig';
 import { getBaseModifiers } from './baseModifiers';
+export { computeMonthlyManagerSalaryTotal } from './managers';
 
 export type BaseEconomyPayer = 'base' | 'commander';
 

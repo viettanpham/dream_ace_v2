@@ -139,6 +139,16 @@ import {
   type ScoutMissionResult,
 } from '../engine/baseMissions';
 import { sanitizeBaseLifeConfig } from '../engine/baseLifeConfig';
+import { sanitizeNationConfig } from '../engine/nationConfig';
+import {
+  applyAssignManager,
+  applyDismissManager,
+  applyHireManager,
+  applyRecallManager,
+  applySetManagerLock,
+  applySetManagersAuto,
+  processManagerTransferArrivals,
+} from '../engine/managers';
 import { applyPostBattleGarrisonConsequences } from '../engine/chiVien';
 import { buildEnrageActivationLogs } from '../engine/enrage';
 import {
@@ -398,6 +408,8 @@ import type {
   BattleRoundSnapshot,
   BattleSpeed,
   BattleState,
+  ManagerActionPayer,
+  ManagerActionResult,
   BattleSummary,
   BattleViewMode,
   CardShopChestKind,
@@ -711,6 +723,12 @@ interface GameStoreState {
     sectorId: string,
     missionId: string
   ) => Omit<ScoutMissionResult, 'pilot'>;
+  hireManager: (id: string, payer: ManagerActionPayer) => ManagerActionResult;
+  assignManager: (id: string, sectorId: string) => ManagerActionResult;
+  recallManager: (id: string) => ManagerActionResult;
+  dismissManager: (id: string) => ManagerActionResult;
+  setManagerLock: (id: string, on: boolean) => ManagerActionResult;
+  setManagersAuto: (on: boolean) => ManagerActionResult;
 
   // 3-Row Squad Formation actions
   moveSquadUnitRow: (
@@ -1847,10 +1865,18 @@ function finalizeBattleOutcome(
         baseLifeCfg,
         Math.random,
         fallbackStartDay,
-        state.adminConfig.baseSiege
+        state.adminConfig.baseSiege,
+        state.adminConfig.nation
       );
       pilotAfterPending = lifeRes.pilot;
       lifeRaidNotices = lifeRes.raidNotices;
+    } else if (state.adminConfig.nation?.switches?.managers) {
+      pilotAfterPending = processManagerTransferArrivals(
+        pilotAfterPending,
+        Math.floor(pilotAfterPending.worldClock.worldDay),
+        state.adminConfig.nation,
+        baseLifeCfg
+      );
     }
   }
 
@@ -2130,7 +2156,8 @@ export function runMonthTick(
     state.adminConfig.baseSiege,
     state.adminConfig.monthlyEconomy,
     rng,
-    state.adminConfig.baseLife
+    state.adminConfig.baseLife,
+    state.adminConfig.nation
   );
   const pilotAfterPirates = ensureIdle(
     spawnOnMonth(rawSummary.pilot, state.adminConfig.pirates, rng),
@@ -3429,6 +3456,98 @@ export const useGameStore = create<GameStoreState>()(
         return { ok: false, reason: res.reason };
       },
 
+      hireManager: (id, payer) => {
+        const state = get();
+        const res = applyHireManager(
+          state.pilot,
+          id,
+          payer,
+          state.adminConfig.nation
+        );
+        if (res.ok && res.pilot) {
+          soundFx.playConfirm();
+          set({ pilot: res.pilot, hasSaveData: true });
+          return { ok: true, cost: res.cost };
+        }
+        return { ok: false, reason: res.reason };
+      },
+
+      assignManager: (id, sectorId) => {
+        const state = get();
+        const res = applyAssignManager(
+          state.pilot,
+          id,
+          sectorId,
+          state.adminConfig.nation,
+          state.adminConfig.baseLife
+        );
+        if (res.ok && res.pilot) {
+          soundFx.playConfirm();
+          set({ pilot: res.pilot, hasSaveData: true });
+          return { ok: true };
+        }
+        return { ok: false, reason: res.reason };
+      },
+
+      recallManager: (id) => {
+        const state = get();
+        const res = applyRecallManager(
+          state.pilot,
+          id,
+          state.adminConfig.nation
+        );
+        if (res.ok && res.pilot) {
+          soundFx.playConfirm();
+          set({ pilot: res.pilot, hasSaveData: true });
+          return { ok: true };
+        }
+        return { ok: false, reason: res.reason };
+      },
+
+      dismissManager: (id) => {
+        const state = get();
+        const res = applyDismissManager(
+          state.pilot,
+          id,
+          state.adminConfig.nation
+        );
+        if (res.ok && res.pilot) {
+          soundFx.playConfirm();
+          set({ pilot: res.pilot, hasSaveData: true });
+          return { ok: true };
+        }
+        return { ok: false, reason: res.reason };
+      },
+
+      setManagerLock: (id, on) => {
+        const state = get();
+        const res = applySetManagerLock(
+          state.pilot,
+          id,
+          on,
+          state.adminConfig.nation
+        );
+        if (res.ok && res.pilot) {
+          set({ pilot: res.pilot, hasSaveData: true });
+          return { ok: true };
+        }
+        return { ok: false, reason: res.reason };
+      },
+
+      setManagersAuto: (on) => {
+        const state = get();
+        const res = applySetManagersAuto(
+          state.pilot,
+          on,
+          state.adminConfig.nation
+        );
+        if (res.ok && res.pilot) {
+          set({ pilot: res.pilot, hasSaveData: true });
+          return { ok: true };
+        }
+        return { ok: false, reason: res.reason };
+      },
+
       repairBaseHp: (sectorId) => {
         const state = get();
         if (isBattleActive(state) || state.autoRepeatSession?.active) {
@@ -3566,9 +3685,22 @@ export const useGameStore = create<GameStoreState>()(
               baseLifeCfg,
               Math.random,
               Math.floor(state.pilot.worldClock.worldDay),
-              state.adminConfig.baseSiege
+              state.adminConfig.baseSiege,
+              state.adminConfig.nation
             )
-          : { pilot: pilotWithClock, blocksRun: 0, news: [], raidNotices: [] };
+          : state.adminConfig.nation?.switches?.managers
+            ? {
+                pilot: processManagerTransferArrivals(
+                  pilotWithClock,
+                  Math.floor(pilotWithClock.worldClock.worldDay),
+                  state.adminConfig.nation,
+                  baseLifeCfg
+                ),
+                blocksRun: 0,
+                news: [],
+                raidNotices: [],
+              }
+            : { pilot: pilotWithClock, blocksRun: 0, news: [], raidNotices: [] };
         const pilotAfterLife = lifeRes.pilot;
 
         const totalMonthsDue = Math.min(
@@ -7966,6 +8098,11 @@ export const useGameStore = create<GameStoreState>()(
               patch.worldTime !== undefined
                 ? patch.worldTime
                 : state.adminConfig.worldTime
+            ),
+            nation: sanitizeNationConfig(
+              patch.nation !== undefined
+                ? patch.nation
+                : state.adminConfig.nation
             ),
             ...sanitizeSupplyShopExtraConfig({
               supplyShopMaxRefreshes:

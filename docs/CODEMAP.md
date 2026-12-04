@@ -431,3 +431,15 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/types/game.ts — NAT-1b added optional `NationConfig.managerEffects` (`Record<string, NationPolicyEffect[]>`)
 - src/engine/nationConfig.ts — NAT-1b wired `DEFAULT_NATION_CONFIG.managerEffects`, `cloneNationConfig()`, and `sanitizeManagerEffectRows()` into `sanitizeNationConfig()`
 - src/engine/__tests__/nat1b.test.ts — NAT-1b 3 tests (`M01` rows & formatting, `e01-garrick` mirror resolution & sanitizer validation, `sumEffectRows` `pirateMult` multiply + max + `later` split)
+- src/types/game.ts — NAT-2 added `'managers'` `WorldNewsKind`, `ManagerStatus`, `ManagerStateEntry`, `PilotManagersState`, `ManagerAction*`, and optional `PilotAccount.managers`
+- src/engine/managers.ts — NAT-2 world managers engine (`sanitizePilotManagers`, `getBaseManagerSeats`, `getBaseManagers`, `refreshManagerCandidates`, `applyHireManager`/`Assign`/`Recall`/`Dismiss`/`SetManagerLock`/`SetManagersAuto`, `processManagerTransferArrivals`, `computeBaseManagerNeeds`, `getManagerFit`, `computeMonthlyManagerSalaryTotal`, `runMonthlyManagersTick`)
+- src/engine/migration.ts — NAT-2 preserved optional `PilotAccount.managers` via `sanitizePilotManagers()` (`CURRENT_SAVE_VERSION` = 16)
+- src/engine/baseLife.ts — NAT-2 added `'managers'` to `VALID_NEWS_KINDS` and `processManagerTransferArrivals()` hook inside `advanceBaseLifeToDay()`
+- src/engine/baseEconomy.ts — NAT-2 re-exported `computeMonthlyManagerSalaryTotal()` from `./managers`
+- src/engine/mapWorld.ts — NAT-2 wired `runMonthlyManagersTick()` into `advanceCampaignMonth()` gated by `nation.switches.managers || hr`
+- src/store/useGameStore.ts — NAT-2 added `hireManager`, `assignManager`, `recallManager`, `dismissManager`, `setManagerLock`, `setManagersAuto`, `adminConfig.nation` update sanitizer, and clock/month tick `nation` wiring
+- src/utils/worldNewsFormat.ts — NAT-2 formatted `manager_salary`, `manager_unpaid_leave`, and `manager_base_lost_recall` world news lines
+- src/i18n/vi.ts — NAT-2 added Vietnamese `worldNews.manager_*` strings
+- src/i18n/en.ts — NAT-2 added English `worldNews.manager_*` strings
+- src/engine/__tests__/nat2.test.ts — NAT-2 5 tests (switches OFF unchanged, hire/migration/dismiss, assign/transfer/arrival/lock/recall, salary/unpaid-leave/base-lost recall, greedy auto-assign/fit/locked guard)
+
