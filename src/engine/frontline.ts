@@ -10,6 +10,7 @@ import type {
   BattleSize,
   PilotAccount,
 } from '../types/game';
+import { sumEffectRows } from './baseEffects';
 
 export type BattleOptionReasonKey =
   | 'map.reason.notFrontline'
@@ -30,9 +31,9 @@ export type FrontlinePilotSlice = Pick<
   PilotAccount,
   'baseStates' | 'unlockedSectorIds'
 > &
-  Partial<Pick<PilotAccount, 'pirateIncidents' | 'campaignMonth'>>;
+  Partial<Pick<PilotAccount, 'pirateIncidents' | 'campaignMonth' | 'worldClock'>>;
 
-function getSectorFaction(
+export function getSectorFaction(
   pilot: Pick<PilotAccount, 'baseStates'>,
   id: string
 ): BaseFaction {
@@ -89,27 +90,133 @@ export function isAlliedFrontline(
   );
 }
 
+function getAlliedIntelExtra(
+  pilot: Pick<PilotAccount, 'baseStates'>,
+  id: string
+): { intelRangePlus: number; revealHidden: number } {
+  const rows = pilot.baseStates?.[id]?.life?.effectRows;
+  if (!rows || rows.length === 0) {
+    return { intelRangePlus: 0, revealHidden: 0 };
+  }
+  const active = sumEffectRows(rows).active;
+  const rawRange = active.intelRangePlus ?? 0;
+  const intelRangePlus =
+    Number.isFinite(rawRange) && rawRange >= 1 ? Math.floor(rawRange) : 0;
+  const rawReveal = active.revealHidden ?? 0;
+  const revealHidden = Number.isFinite(rawReveal) ? rawReveal : 0;
+  return { intelRangePlus, revealHidden };
+}
+
+function nodesWithinHops(startId: string, maxHops: number): Set<string> {
+  const visited = new Set<string>([startId]);
+  if (maxHops <= 0) return visited;
+  let frontier: string[] = [startId];
+  for (let depth = 0; depth < maxHops && frontier.length > 0; depth++) {
+    const next: string[] = [];
+    for (const curr of frontier) {
+      for (const nb of neighbours(curr)) {
+        if (!visited.has(nb)) {
+          visited.add(nb);
+          next.push(nb);
+        }
+      }
+    }
+    frontier = next;
+  }
+  return visited;
+}
+
+function computeIntelExtendedVisibleSet(
+  pilot: Pick<PilotAccount, 'baseStates'>
+): Set<string> {
+  const out = new Set<string>();
+  const baseStates = pilot.baseStates;
+  if (!baseStates) return out;
+  for (const node of getMapNodes()) {
+    if (getSectorFaction(pilot, node.id) !== 'allied') continue;
+    const { intelRangePlus } = getAlliedIntelExtra(pilot, node.id);
+    if (intelRangePlus < 1) continue;
+    for (const reachable of nodesWithinHops(node.id, 1 + intelRangePlus)) {
+      out.add(reachable);
+    }
+  }
+  return out;
+}
+
+/**
+ * Returns the set of sector IDs covered by any allied base with `revealHidden >= 1`
+ * within its intel range (`1 + intelRangePlus` hops), revealing `hiddenFromIntel` hostiles.
+ */
+export function getRevealedHiddenNodeIds(
+  pilot: Pick<PilotAccount, 'baseStates'>
+): Set<string> {
+  const out = new Set<string>();
+  const baseStates = pilot.baseStates;
+  if (!baseStates) return out;
+  for (const node of getMapNodes()) {
+    if (getSectorFaction(pilot, node.id) !== 'allied') continue;
+    const { intelRangePlus, revealHidden } = getAlliedIntelExtra(
+      pilot,
+      node.id
+    );
+    if (revealHidden < 1) continue;
+    for (const reachable of nodesWithinHops(node.id, 1 + intelRangePlus)) {
+      out.add(reachable);
+    }
+  }
+  return out;
+}
+
+/**
+ * True when any allied base with `revealHidden >= 1` covers `targetId` within its intel range.
+ */
+export function isHiddenIntelRevealed(
+  pilot: Pick<PilotAccount, 'baseStates'>,
+  targetId: string
+): boolean {
+  return getRevealedHiddenNodeIds(pilot).has(targetId);
+}
+
 /**
  * Fog-of-war / node visibility:
- * allied OR neighbour of an allied node OR explicitly listed in pilot.unlockedSectorIds.
+ * allied OR neighbour of an allied node OR explicitly listed in pilot.unlockedSectorIds
+ * OR within `1 + intelRangePlus` hops of an allied base with `intelRangePlus >= 1`.
  */
 export function isVisible(pilot: FrontlinePilotSlice, id: string): boolean {
   if (getSectorFaction(pilot, id) === 'allied') return true;
   if (neighbours(id).some((nid) => getSectorFaction(pilot, nid) === 'allied')) {
     return true;
   }
-  return (
+  if (
     Array.isArray(pilot.unlockedSectorIds) &&
     pilot.unlockedSectorIds.includes(id)
-  );
+  ) {
+    return true;
+  }
+  return computeIntelExtendedVisibleSet(pilot).has(id);
 }
 
 /**
  * Returns all sector IDs currently visible to the player.
  */
 export function visibleNodeIds(pilot: FrontlinePilotSlice): string[] {
+  const extended = computeIntelExtendedVisibleSet(pilot);
+  const unlocked = Array.isArray(pilot.unlockedSectorIds)
+    ? new Set(pilot.unlockedSectorIds)
+    : null;
   return getMapNodes()
-    .filter((sec) => isVisible(pilot, sec.id))
+    .filter((sec) => {
+      if (getSectorFaction(pilot, sec.id) === 'allied') return true;
+      if (
+        neighbours(sec.id).some(
+          (nid) => getSectorFaction(pilot, nid) === 'allied'
+        )
+      ) {
+        return true;
+      }
+      if (unlocked?.has(sec.id)) return true;
+      return extended.has(sec.id);
+    })
     .map((sec) => sec.id);
 }
 
@@ -140,7 +247,9 @@ export function noEnemyLeft(pilot: Pick<PilotAccount, 'baseStates'>): boolean {
 export function getBattleOptions(
   pilot: FrontlinePilotSlice,
   id: string,
-  adminConfig?: Partial<Pick<AdminConfig, 'ignoreFrontline' | 'pirates'>> | null
+  adminConfig?: Partial<
+    Pick<AdminConfig, 'ignoreFrontline' | 'pirates' | 'baseLife'>
+  > | null
 ): BattleOption[] {
   const ignoreFrontline = Boolean(adminConfig?.ignoreFrontline);
   const piratesEnabled =
@@ -224,6 +333,26 @@ export function getBattleOptions(
     });
   }
 
+  const baseMissionsEnabled = Boolean(adminConfig?.baseLife?.switches?.missions);
+  const nodeMissions = runtime?.life?.missions;
+  if (baseMissionsEnabled && Array.isArray(nodeMissions)) {
+    const currentDay =
+      typeof pilot.worldClock?.worldDay === 'number' &&
+      Number.isFinite(pilot.worldClock.worldDay)
+        ? Math.floor(pilot.worldClock.worldDay)
+        : null;
+    for (const mission of nodeMissions) {
+      if (mission.kind === 'trinh_sat') continue;
+      if (currentDay !== null && mission.expiresDay <= currentDay) continue;
+      options.push({
+        kind: 'mission',
+        allowed: true,
+        sourceId: mission.id,
+        ...(mission.size !== undefined ? { sizeOverride: mission.size } : {}),
+      });
+    }
+  }
+
   return options;
 }
 
@@ -263,7 +392,9 @@ export function validateBattleLaunch(
   nodeId: string,
   kind: BattleKind,
   sourceId: string | null = null,
-  adminConfig?: Partial<Pick<AdminConfig, 'ignoreFrontline'>> | null
+  adminConfig?: Partial<
+    Pick<AdminConfig, 'ignoreFrontline' | 'pirates' | 'baseLife'>
+  > | null
 ): BattleLaunchValidation {
   const rule = BATTLE_KIND_RULES[kind];
 

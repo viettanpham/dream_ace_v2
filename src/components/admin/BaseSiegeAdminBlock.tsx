@@ -628,78 +628,120 @@ export function BaseSiegeAdminBlock({
       </div>
 
       {/* 5. Raid */}
-      <div className="space-y-2">
-        <div className="text-xs font-bold text-rose-300">
-          {t('admin.baseSiege.raidGroup')}
-        </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-          <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block">
-            <span className="text-xs font-semibold text-slate-200 block">
-              {t('admin.baseSiege.raidShieldDamage')}
-            </span>
-            <input
-              type="number"
-              min={0}
-              max={100000}
-              data-testid="admin-base-siege-raid-shieldDamage"
-              value={cfg.raid.shieldDamage}
-              onChange={(e) => {
-                const raw = Number(e.target.value);
-                if (!Number.isFinite(raw)) return;
-                updateCfg({
-                  ...cfg,
-                  raid: { ...cfg.raid, shieldDamage: raw },
-                });
-              }}
-              className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100"
-            />
-            <span className="text-[11px] font-mono-nums text-rose-200/90 block leading-snug pt-0.5">
-              {t('admin.baseSiege.raidShieldDamageEx', {
-                max: fmtLocale(outpostMax.maxShield, lang),
-                after: fmtLocale(
-                  Math.max(0, outpostMax.maxShield - cfg.raid.shieldDamage),
-                  lang
-                ),
-              })}
-            </span>
-          </label>
+      {(() => {
+        const raidEnabled = cfg.raid.enabled !== false;
+        return (
+          <div className="space-y-2">
+            <div className="text-xs font-bold text-rose-300">
+              {t('admin.baseSiege.raidGroup')}
+            </div>
+            <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block cursor-pointer">
+              <div className="flex items-center gap-2 min-w-0">
+                <input
+                  type="checkbox"
+                  data-testid="admin-base-siege-raid-enabled"
+                  checked={raidEnabled}
+                  onChange={(e) => {
+                    updateCfg({
+                      ...cfg,
+                      raid: { ...cfg.raid, enabled: e.target.checked },
+                    });
+                  }}
+                  className="h-4 w-4 shrink-0 rounded border-slate-600 bg-slate-900 accent-rose-500"
+                />
+                <span className="text-xs font-semibold text-slate-200 min-w-0 break-words">
+                  {t('admin.baseSiege.raidEnabled')}
+                </span>
+              </div>
+              <span className="text-[11px] font-mono-nums text-rose-200/90 block leading-snug pt-0.5 break-words">
+                {raidEnabled
+                  ? t('admin.baseSiege.raidEnabledOnEx', {
+                      shield: fmtLocale(cfg.raid.shieldDamage, lang),
+                      hp: fmtLocale(cfg.raid.hpDamage, lang),
+                    })
+                  : t('admin.baseSiege.raidEnabledOffEx')}
+              </span>
+            </label>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+              <label
+                className={`p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block ${
+                  raidEnabled ? '' : 'opacity-50'
+                }`}
+              >
+                <span className="text-xs font-semibold text-slate-200 block">
+                  {t('admin.baseSiege.raidShieldDamage')}
+                </span>
+                <input
+                  type="number"
+                  min={0}
+                  max={100000}
+                  disabled={!raidEnabled}
+                  data-testid="admin-base-siege-raid-shieldDamage"
+                  value={cfg.raid.shieldDamage}
+                  onChange={(e) => {
+                    const raw = Number(e.target.value);
+                    if (!Number.isFinite(raw)) return;
+                    updateCfg({
+                      ...cfg,
+                      raid: { ...cfg.raid, shieldDamage: raw },
+                    });
+                  }}
+                  className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100 disabled:cursor-not-allowed"
+                />
+                <span className="text-[11px] font-mono-nums text-rose-200/90 block leading-snug pt-0.5">
+                  {t('admin.baseSiege.raidShieldDamageEx', {
+                    max: fmtLocale(outpostMax.maxShield, lang),
+                    after: fmtLocale(
+                      Math.max(0, outpostMax.maxShield - cfg.raid.shieldDamage),
+                      lang
+                    ),
+                  })}
+                </span>
+              </label>
 
-          <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block">
-            <span className="text-xs font-semibold text-slate-200 block">
-              {t('admin.baseSiege.raidHpDamage')}
-            </span>
-            <input
-              type="number"
-              min={0}
-              max={100000}
-              data-testid="admin-base-siege-raid-hpDamage"
-              value={cfg.raid.hpDamage}
-              onChange={(e) => {
-                const raw = Number(e.target.value);
-                if (!Number.isFinite(raw)) return;
-                updateCfg({
-                  ...cfg,
-                  raid: { ...cfg.raid, hpDamage: raw },
-                });
-              }}
-              className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100"
-            />
-            <span className="text-[11px] font-mono-nums text-rose-200/90 block leading-snug pt-0.5">
-              {t('admin.baseSiege.raidHpDamageEx', {
-                max: fmtLocale(outpostMax.maxHp, lang),
-                after: fmtLocale(
-                  Math.max(0, outpostMax.maxHp - cfg.raid.hpDamage),
-                  lang
-                ),
-                hits:
-                  cfg.raid.hpDamage > 0
-                    ? Math.ceil(outpostMax.maxHp / cfg.raid.hpDamage)
-                    : '∞',
-              })}
-            </span>
-          </label>
-        </div>
-      </div>
+              <label
+                className={`p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block ${
+                  raidEnabled ? '' : 'opacity-50'
+                }`}
+              >
+                <span className="text-xs font-semibold text-slate-200 block">
+                  {t('admin.baseSiege.raidHpDamage')}
+                </span>
+                <input
+                  type="number"
+                  min={0}
+                  max={100000}
+                  disabled={!raidEnabled}
+                  data-testid="admin-base-siege-raid-hpDamage"
+                  value={cfg.raid.hpDamage}
+                  onChange={(e) => {
+                    const raw = Number(e.target.value);
+                    if (!Number.isFinite(raw)) return;
+                    updateCfg({
+                      ...cfg,
+                      raid: { ...cfg.raid, hpDamage: raw },
+                    });
+                  }}
+                  className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100 disabled:cursor-not-allowed"
+                />
+                <span className="text-[11px] font-mono-nums text-rose-200/90 block leading-snug pt-0.5">
+                  {t('admin.baseSiege.raidHpDamageEx', {
+                    max: fmtLocale(outpostMax.maxHp, lang),
+                    after: fmtLocale(
+                      Math.max(0, outpostMax.maxHp - cfg.raid.hpDamage),
+                      lang
+                    ),
+                    hits:
+                      cfg.raid.hpDamage > 0
+                        ? Math.ceil(outpostMax.maxHp / cfg.raid.hpDamage)
+                        : '∞',
+                  })}
+                </span>
+              </label>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }

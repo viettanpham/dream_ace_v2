@@ -317,6 +317,8 @@ export function createDefaultWorldClock(): WorldClockState {
     speedMode: 'normal',
     secondsPerDay: 180,
     paused: false,
+    nextMonthAtDay: null,
+    lastSimDay: null,
   };
 }
 

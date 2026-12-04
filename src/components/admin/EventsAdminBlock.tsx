@@ -7,11 +7,13 @@ import {
   EVENT_MODIFIER_TARGETS,
 } from '../../data/events';
 import {
+  formatEventModifierPhrase,
   formatEventPercent,
   getEventModifierTargetLabel,
   sanitizeGameEvent,
   sanitizeGameEvents,
 } from '../../engine/events';
+import { sanitizeThreatConfig } from '../../engine/migration';
 import { useI18n } from '../../i18n';
 import { useGameStore } from '../../store/useGameStore';
 import type {
@@ -686,6 +688,13 @@ export function EventsAdminBlock({
             </div>
 
             {draft.modifiers.map((mod, idx) => {
+              const isEnemyGear = mod.target === 'enemyGear';
+              const isEnemyCount = mod.target === 'enemyCount';
+              const isEnemyOnlyTarget = isEnemyGear || isEnemyCount;
+              const threatCfg = sanitizeThreatConfig(adminConfig.threat);
+              const isSwitchOff =
+                (isEnemyCount && !threatCfg.enemyCountEnabled) ||
+                (isEnemyGear && !threatCfg.enemyGearEnabled);
               const mult = Math.max(0.01, 1 + (mod.percent || 0) / 100).toFixed(2);
               return (
                 <div
@@ -701,10 +710,15 @@ export function EventsAdminBlock({
                       data-testid={`admin-event-mod-target-${idx}`}
                       value={mod.target}
                       onChange={(e) => {
+                        const nextTarget = e.target.value as EventModifierTarget;
                         const nextMods = [...draft.modifiers];
                         nextMods[idx] = {
                           ...mod,
-                          target: e.target.value as EventModifierTarget,
+                          target: nextTarget,
+                          ...(nextTarget === 'enemyCount' ||
+                          nextTarget === 'enemyGear'
+                            ? { side: 'enemy' }
+                            : {}),
                         };
                         setDraft({ ...draft, modifiers: nextMods });
                       }}
@@ -720,7 +734,9 @@ export function EventsAdminBlock({
 
                   <label className="sm:col-span-4 space-y-0.5 block">
                     <span className="text-[10px] text-slate-400 block">
-                      {t('admin.events.modPercentLabel')}
+                      {isEnemyGear
+                        ? t('admin.events.modLevelLabel')
+                        : t('admin.events.modPercentLabel')}
                     </span>
                     <input
                       type="number"
@@ -741,10 +757,21 @@ export function EventsAdminBlock({
                       data-testid={`admin-event-mod-pct-ex-${idx}`}
                       className="text-[10px] text-sky-300 block"
                     >
-                      {t('admin.events.modPercentEx', {
-                        signed: formatEventPercent(mod.percent || 0),
-                        mult,
-                      })}
+                      {isEnemyOnlyTarget
+                        ? t('admin.events.modLevelEx', {
+                            phrase: formatEventModifierPhrase(
+                              {
+                                target: mod.target,
+                                percent: mod.percent || 0,
+                                side: 'enemy',
+                              },
+                              lang
+                            ),
+                          })
+                        : t('admin.events.modPercentEx', {
+                            signed: formatEventPercent(mod.percent || 0),
+                            mult,
+                          })}
                     </span>
                   </label>
 
@@ -754,7 +781,8 @@ export function EventsAdminBlock({
                     </span>
                     <select
                       data-testid={`admin-event-mod-side-${idx}`}
-                      value={mod.side}
+                      value={isEnemyOnlyTarget ? 'enemy' : mod.side}
+                      disabled={isEnemyOnlyTarget}
                       onChange={(e) => {
                         const nextMods = [...draft.modifiers];
                         nextMods[idx] = {
@@ -763,7 +791,7 @@ export function EventsAdminBlock({
                         };
                         setDraft({ ...draft, modifiers: nextMods });
                       }}
-                      className="w-full h-8 px-1.5 rounded border border-slate-700 bg-slate-950 text-xs text-slate-100"
+                      className="w-full h-8 px-1.5 rounded border border-slate-700 bg-slate-950 disabled:opacity-70 disabled:cursor-not-allowed text-xs text-slate-100"
                     >
                       <option value="player">
                         {t('admin.events.side.player')}
@@ -790,6 +818,15 @@ export function EventsAdminBlock({
                       {t('admin.events.removeModifierBtn')}
                     </button>
                   </div>
+
+                  {isSwitchOff && (
+                    <p
+                      data-testid={`admin-event-mod-off-warn-${idx}`}
+                      className="sm:col-span-12 text-[11px] text-amber-300 leading-snug"
+                    >
+                      {t('admin.events.threatSwitchOffWarn')}
+                    </p>
+                  )}
                 </div>
               );
             })}

@@ -1,0 +1,2818 @@
+import { useEffect, useState } from 'react';
+import { Check, Plus, RotateCcw, Trash2 } from 'lucide-react';
+import {
+  cloneBaseLifeConfig,
+  DEFAULT_BASE_LIFE_CONFIG,
+  sanitizeBaseLifeConfig,
+} from '../../engine/baseLifeConfig';
+import { useI18n } from '../../i18n';
+import { useGameStore } from '../../store/useGameStore';
+import type {
+  BaseLifeBuildingDef,
+  BaseLifeConfig,
+  BaseLifeSecurityBand,
+  BaseLifeSecurityJumpsConfig,
+  BaseLifeSwitchesConfig,
+  BaseLifeTierConfig,
+  BaseLifeTraitDef,
+  BaseLifeTraitEffects,
+  BaseType,
+} from '../../types/game';
+
+interface BaseLifeBlockProps {
+  onFlash?: (msg: string) => void;
+}
+
+const SWITCH_KEYS: readonly (keyof BaseLifeSwitchesConfig)[] = [
+  'life',
+  'security',
+  'clashes',
+  'garrison',
+  'chiVien',
+  'economy',
+  'buildings',
+  'missions',
+  'traits',
+];
+
+const BASE_TYPE_ORDER: readonly BaseType[] = [
+  'outpost',
+  'relay',
+  'colony',
+  'shipyard',
+  'fortress',
+  'capital',
+];
+
+const JUMP_KEYS: readonly (keyof BaseLifeSecurityJumpsConfig)[] = [
+  'lostBattle',
+  'unansweredRaid',
+  'wonDefend',
+  'patrolWin',
+  'supplyDelivered',
+  'skirmishWon',
+  'skirmishLost',
+];
+
+function formatNum(val: number, lang: 'vi' | 'en', maxDecimals = 2): string {
+  const rounded = Number(val.toFixed(maxDecimals));
+  if (Number.isInteger(rounded)) {
+    return rounded.toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-US');
+  }
+  const str = String(rounded);
+  return lang === 'vi' ? str.replace('.', ',') : str;
+}
+
+function formatSigned(val: number, lang: 'vi' | 'en', maxDecimals = 2): string {
+  const rounded = Number(val.toFixed(maxDecimals));
+  if (rounded > 0) return `+${formatNum(rounded, lang, maxDecimals)}`;
+  if (rounded < 0) return `−${formatNum(Math.abs(rounded), lang, maxDecimals)}`;
+  return '0';
+}
+
+interface LiveNumberInputProps {
+  testId: string;
+  value: number;
+  min?: number;
+  max?: number;
+  step?: number;
+  integer?: boolean;
+  onCommit: (nextVal: number) => void;
+  className?: string;
+  ariaLabel?: string;
+}
+
+function LiveNumberInput({
+  testId,
+  value,
+  min,
+  max,
+  step = 1,
+  integer = true,
+  onCommit,
+  className = 'w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100',
+  ariaLabel,
+}: LiveNumberInputProps) {
+  const [draft, setDraft] = useState(String(value));
+
+  useEffect(() => {
+    setDraft(String(value));
+  }, [value]);
+
+  const clampVal = (n: number): number => {
+    let v = integer ? Math.round(n) : n;
+    if (min !== undefined && v < min) v = min;
+    if (max !== undefined && v > max) v = max;
+    return v;
+  };
+
+  return (
+    <input
+      type="number"
+      data-testid={testId}
+      aria-label={ariaLabel}
+      min={min}
+      max={max}
+      step={step}
+      value={draft}
+      onChange={(e) => {
+        const raw = e.target.value;
+        setDraft(raw);
+        const trimmed = raw.trim();
+        if (trimmed === '' || trimmed === '-') return;
+        const parsed = Number(trimmed);
+        if (!Number.isFinite(parsed)) return;
+        onCommit(clampVal(parsed));
+      }}
+      onBlur={() => {
+        const trimmed = draft.trim();
+        const parsed = Number(trimmed);
+        if (trimmed === '' || trimmed === '-' || !Number.isFinite(parsed)) {
+          setDraft(String(value));
+          return;
+        }
+        const clamped = clampVal(parsed);
+        setDraft(String(clamped));
+        onCommit(clamped);
+      }}
+      className={className}
+    />
+  );
+}
+
+function ResetSectionButton({
+  testId,
+  label,
+  onClick,
+}: {
+  testId: string;
+  label: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      data-testid={testId}
+      onClick={onClick}
+      className="h-8 px-2.5 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-[11px] text-slate-300 inline-flex items-center gap-1 cursor-pointer shrink-0"
+    >
+      <RotateCcw className="w-3 h-3" aria-hidden="true" />
+      <span>{label}</span>
+    </button>
+  );
+}
+
+function useBaseLifeConfigEditor(onFlash?: (msg: string) => void) {
+  const { lang, t } = useI18n();
+  const rawBaseLife = useGameStore((s) => s.adminConfig.baseLife);
+  const adminUpdateConfig = useGameStore((s) => s.adminUpdateConfig);
+  const cfg = sanitizeBaseLifeConfig(rawBaseLife);
+
+  const commitConfig = (next: BaseLifeConfig, flashMsg?: string) => {
+    adminUpdateConfig({
+      baseLife: sanitizeBaseLifeConfig(next),
+    });
+    if (flashMsg) onFlash?.(flashMsg);
+  };
+
+  return { lang, t, cfg, commitConfig };
+}
+
+export function BaseLifeSwitchesBlock({ onFlash }: BaseLifeBlockProps) {
+  const { t, cfg, commitConfig } = useBaseLifeConfigEditor(onFlash);
+
+  const toggleSwitch = (key: keyof BaseLifeSwitchesConfig, checked: boolean) => {
+    commitConfig({
+      ...cfg,
+      switches: {
+        ...cfg.switches,
+        [key]: checked,
+      },
+    });
+  };
+
+  const resetSection = () => {
+    const def = cloneBaseLifeConfig(DEFAULT_BASE_LIFE_CONFIG);
+    commitConfig(
+      {
+        ...cfg,
+        switches: def.switches,
+        updateEveryDays: def.updateEveryDays,
+        maxCatchUpDays: def.maxCatchUpDays,
+        newsSize: def.newsSize,
+      },
+      t('admin.baselife.resetBtn')
+    );
+  };
+
+  return (
+    <div data-testid="admin-baselife-switches-block" className="space-y-3 min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-[11px] text-slate-400">
+          {t('admin.baselifeSection.switches.desc')}
+        </span>
+        <ResetSectionButton
+          testId="admin-baselife-reset-switches"
+          label={t('admin.baselife.resetBtn')}
+          onClick={resetSection}
+        />
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 min-w-0">
+        {SWITCH_KEYS.map((key) => {
+          const checked = Boolean(cfg.switches[key]);
+          return (
+            <label
+              key={key}
+              className="p-2.5 rounded border border-slate-800 bg-slate-950/60 flex items-start justify-between gap-2.5 cursor-pointer min-w-0"
+            >
+              <div className="min-w-0">
+                <div className="text-xs font-semibold text-slate-100 leading-snug">
+                  {t(`admin.baselife.switches.${key}`)}
+                </div>
+                <div className="text-[11px] text-slate-400 leading-snug">
+                  {t('admin.baselife.switchHintOff')}
+                </div>
+              </div>
+              <input
+                type="checkbox"
+                data-testid={`admin-baselife-switch-${key}`}
+                checked={checked}
+                onChange={(e) => toggleSwitch(key, e.target.checked)}
+                className="mt-0.5 w-4 h-4 accent-teal-400 cursor-pointer shrink-0"
+              />
+            </label>
+          );
+        })}
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 min-w-0">
+        <div className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1.5 min-w-0">
+          <div className="text-[11px] font-medium text-slate-300">
+            {t('admin.baselife.updateEveryDaysLabel')}
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {([1, 3] as const).map((days) => {
+              const active = cfg.updateEveryDays === days;
+              return (
+                <button
+                  key={days}
+                  type="button"
+                  data-testid={`admin-baselife-update-every-${days}`}
+                  aria-pressed={active}
+                  onClick={() =>
+                    commitConfig({
+                      ...cfg,
+                      updateEveryDays: days,
+                    })
+                  }
+                  className={`h-8 px-2.5 rounded border text-xs font-semibold cursor-pointer transition-colors ${
+                    active
+                      ? 'border-teal-400 bg-teal-500/20 text-teal-200'
+                      : 'border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-300'
+                  }`}
+                >
+                  {days === 1
+                    ? t('admin.baselife.updateEvery1Day')
+                    : t('admin.baselife.updateEvery3Days')}
+                </button>
+              );
+            })}
+          </div>
+          <div className="text-[10px] text-teal-300 leading-snug">
+            {t('admin.baselife.updateEveryEx', { days: cfg.updateEveryDays })}
+          </div>
+        </div>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.baselife.maxCatchUpDaysLabel')}
+          </span>
+          <LiveNumberInput
+            testId="admin-baselife-max-catchup-days"
+            value={cfg.maxCatchUpDays}
+            min={0}
+            onCommit={(val) =>
+              commitConfig({ ...cfg, maxCatchUpDays: val })
+            }
+          />
+          <span className="text-[10px] text-teal-300 block leading-snug">
+            {t('admin.baselife.maxCatchUpDaysEx', {
+              days: cfg.maxCatchUpDays,
+            })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.baselife.newsSizeLabel')}
+          </span>
+          <LiveNumberInput
+            testId="admin-baselife-news-size"
+            value={cfg.newsSize}
+            min={0}
+            onCommit={(val) => commitConfig({ ...cfg, newsSize: val })}
+          />
+          <span className="text-[10px] text-teal-300 block leading-snug">
+            {t('admin.baselife.newsSizeEx', { count: cfg.newsSize })}
+          </span>
+        </label>
+      </div>
+    </div>
+  );
+}
+
+export function BaseLifeTiersBlock({ onFlash }: BaseLifeBlockProps) {
+  const { lang, t, cfg, commitConfig } = useBaseLifeConfigEditor(onFlash);
+
+  const updateTierField = <K extends keyof BaseLifeTierConfig>(
+    idx: number,
+    key: K,
+    val: BaseLifeTierConfig[K]
+  ) => {
+    const nextTiers = cfg.tiers.map((row, i) =>
+      i === idx ? { ...row, [key]: val } : row
+    );
+    commitConfig({ ...cfg, tiers: nextTiers });
+  };
+
+  const resetSection = () => {
+    const def = cloneBaseLifeConfig(DEFAULT_BASE_LIFE_CONFIG);
+    commitConfig(
+      {
+        ...cfg,
+        tiers: def.tiers,
+        startTierByType: def.startTierByType,
+      },
+      t('admin.baselife.resetBtn')
+    );
+  };
+
+  const tier3 = cfg.tiers[2] ?? DEFAULT_BASE_LIFE_CONFIG.tiers[2];
+
+  return (
+    <div data-testid="admin-baselife-tiers-block" className="space-y-3 min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div
+          data-testid="admin-baselife-tiers-example"
+          className="px-2.5 py-1.5 rounded border border-sky-500/35 bg-sky-500/10 text-xs text-sky-200 font-medium"
+        >
+          {t('admin.baselife.tiers.liveExample', {
+            name: tier3.nameVi,
+            slots: tier3.slots,
+            garrisonStart: tier3.garrisonStart,
+            garrisonCap: tier3.garrisonCap,
+            popCap: formatNum(tier3.popCap, lang),
+          })}
+        </div>
+        <ResetSectionButton
+          testId="admin-baselife-reset-tiers"
+          label={t('admin.baselife.resetBtn')}
+          onClick={resetSection}
+        />
+      </div>
+
+      <div className="overflow-x-auto max-w-full rounded border border-slate-800 bg-slate-950/60">
+        <table className="w-full min-w-[680px] text-left text-xs border-collapse">
+          <thead>
+            <tr className="border-b border-slate-800 bg-slate-900/70 text-[11px] text-slate-300">
+              <th className="py-2 px-2 font-semibold">
+                {t('admin.baselife.tiers.colTier')}
+              </th>
+              <th className="py-2 px-2 font-semibold">
+                {t('admin.baselife.tiers.colNameVi')}
+              </th>
+              <th className="py-2 px-2 font-semibold">
+                {t('admin.baselife.tiers.colSlots')}
+              </th>
+              <th className="py-2 px-2 font-semibold">
+                {t('admin.baselife.tiers.colGarrisonStart')}
+              </th>
+              <th className="py-2 px-2 font-semibold">
+                {t('admin.baselife.tiers.colGarrisonCap')}
+              </th>
+              <th className="py-2 px-2 font-semibold">
+                {t('admin.baselife.tiers.colPopCap')}
+              </th>
+              <th className="py-2 px-2 font-semibold">
+                {t('admin.baselife.tiers.colIncomeMultPct')}
+              </th>
+              <th className="py-2 px-2 font-semibold">
+                {t('admin.baselife.tiers.colSiegeHpMultPct')}
+              </th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-800/70">
+            {cfg.tiers.map((row, idx) => (
+              <tr key={idx} data-testid={`admin-baselife-tier-row-${idx}`}>
+                <td className="py-1.5 px-2 font-mono-nums font-bold text-sky-300">
+                  {idx + 1}
+                </td>
+                <td className="py-1.5 px-2 min-w-[120px]">
+                  <input
+                    type="text"
+                    data-testid={`admin-baselife-tier-${idx}-nameVi`}
+                    value={row.nameVi}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      if (val.trim().length > 0) {
+                        updateTierField(idx, 'nameVi', val);
+                      }
+                    }}
+                    className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs text-slate-100"
+                  />
+                </td>
+                <td className="py-1.5 px-2 w-20">
+                  <LiveNumberInput
+                    testId={`admin-baselife-tier-${idx}-slots`}
+                    value={row.slots}
+                    min={0}
+                    onCommit={(val) => updateTierField(idx, 'slots', val)}
+                  />
+                </td>
+                <td className="py-1.5 px-2 w-20">
+                  <LiveNumberInput
+                    testId={`admin-baselife-tier-${idx}-garrisonStart`}
+                    value={row.garrisonStart}
+                    min={0}
+                    onCommit={(val) =>
+                      updateTierField(idx, 'garrisonStart', val)
+                    }
+                  />
+                </td>
+                <td className="py-1.5 px-2 w-20">
+                  <LiveNumberInput
+                    testId={`admin-baselife-tier-${idx}-garrisonCap`}
+                    value={row.garrisonCap}
+                    min={0}
+                    onCommit={(val) => updateTierField(idx, 'garrisonCap', val)}
+                  />
+                </td>
+                <td className="py-1.5 px-2 w-28">
+                  <LiveNumberInput
+                    testId={`admin-baselife-tier-${idx}-popCap`}
+                    value={row.popCap}
+                    min={0}
+                    step={500}
+                    onCommit={(val) => updateTierField(idx, 'popCap', val)}
+                  />
+                </td>
+                <td className="py-1.5 px-2 w-24">
+                  <LiveNumberInput
+                    testId={`admin-baselife-tier-${idx}-incomeMultPct`}
+                    value={row.incomeMultPct}
+                    min={0}
+                    onCommit={(val) =>
+                      updateTierField(idx, 'incomeMultPct', val)
+                    }
+                  />
+                </td>
+                <td className="py-1.5 px-2 w-24">
+                  <LiveNumberInput
+                    testId={`admin-baselife-tier-${idx}-siegeHpMultPct`}
+                    value={row.siegeHpMultPct}
+                    min={0}
+                    onCommit={(val) =>
+                      updateTierField(idx, 'siegeHpMultPct', val)
+                    }
+                  />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="space-y-2 min-w-0">
+        <div className="text-xs font-semibold text-slate-200">
+          {t('admin.baselife.tiers.startTierTitle')}
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 min-w-0">
+          {BASE_TYPE_ORDER.map((bt) => (
+            <label
+              key={bt}
+              className="p-2 rounded border border-slate-800 bg-slate-950/60 flex items-center justify-between gap-2 min-w-0"
+            >
+              <span className="text-xs text-slate-200 truncate">
+                {t(`admin.baseSiege.type.${bt}`)}
+              </span>
+              <select
+                data-testid={`admin-baselife-start-tier-${bt}`}
+                value={cfg.startTierByType[bt]}
+                onChange={(e) =>
+                  commitConfig({
+                    ...cfg,
+                    startTierByType: {
+                      ...cfg.startTierByType,
+                      [bt]: Number(e.target.value),
+                    },
+                  })
+                }
+                className="h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs text-slate-100 shrink-0"
+              >
+                {[1, 2, 3, 4, 5].map((tierNum) => (
+                  <option key={tierNum} value={tierNum}>
+                    {t('admin.baselife.tiers.tierOption', {
+                      tier: tierNum,
+                      name: cfg.tiers[tierNum - 1]?.nameVi ?? String(tierNum),
+                    })}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function BaseLifePopulationBlock({ onFlash }: BaseLifeBlockProps) {
+  const { lang, t, cfg, commitConfig } = useBaseLifeConfigEditor(onFlash);
+  const pop = cfg.population;
+  const tier3PopCap = cfg.tiers[2]?.popCap ?? DEFAULT_BASE_LIFE_CONFIG.tiers[2].popCap;
+  const netPct = pop.birthPctPerDay - pop.deathPctPerDay + pop.migrationPctPerDay;
+  const deltaPeople = Math.round((tier3PopCap * netPct) / 100);
+
+  const resetSection = () => {
+    const def = cloneBaseLifeConfig(DEFAULT_BASE_LIFE_CONFIG);
+    commitConfig(
+      {
+        ...cfg,
+        population: def.population,
+      },
+      t('admin.baselife.resetBtn')
+    );
+  };
+
+  return (
+    <div data-testid="admin-baselife-population-block" className="space-y-3 min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div
+          data-testid="admin-baselife-population-example"
+          className="px-2.5 py-1.5 rounded border border-lime-500/35 bg-lime-500/10 text-xs text-lime-200 font-medium"
+        >
+          {t('admin.baselife.population.liveExample', {
+            popCap: formatNum(tier3PopCap, lang),
+            sign: netPct > 0 ? '+' : netPct < 0 ? '−' : '',
+            netPct: formatNum(Math.abs(netPct), lang),
+            delta: formatNum(Math.abs(deltaPeople), lang),
+          })}
+        </div>
+        <ResetSectionButton
+          testId="admin-baselife-reset-population"
+          label={t('admin.baselife.resetBtn')}
+          onClick={resetSection}
+        />
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 min-w-0">
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.baselife.population.birthPctPerDay')}
+          </span>
+          <LiveNumberInput
+            testId="admin-baselife-pop-birthPctPerDay"
+            value={pop.birthPctPerDay}
+            min={0}
+            max={100}
+            step={0.1}
+            integer={false}
+            onCommit={(val) =>
+              commitConfig({
+                ...cfg,
+                population: { ...pop, birthPctPerDay: val },
+              })
+            }
+          />
+          <span className="text-[10px] text-lime-300 block leading-snug">
+            {t('admin.baselife.population.birthEx', {
+              pct: formatNum(pop.birthPctPerDay, lang),
+            })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.baselife.population.deathPctPerDay')}
+          </span>
+          <LiveNumberInput
+            testId="admin-baselife-pop-deathPctPerDay"
+            value={pop.deathPctPerDay}
+            min={0}
+            max={100}
+            step={0.1}
+            integer={false}
+            onCommit={(val) =>
+              commitConfig({
+                ...cfg,
+                population: { ...pop, deathPctPerDay: val },
+              })
+            }
+          />
+          <span className="text-[10px] text-lime-300 block leading-snug">
+            {t('admin.baselife.population.deathEx', {
+              pct: formatNum(pop.deathPctPerDay, lang),
+            })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.baselife.population.migrationPctPerDay')}
+          </span>
+          <LiveNumberInput
+            testId="admin-baselife-pop-migrationPctPerDay"
+            value={pop.migrationPctPerDay}
+            min={0}
+            max={100}
+            step={0.1}
+            integer={false}
+            onCommit={(val) =>
+              commitConfig({
+                ...cfg,
+                population: { ...pop, migrationPctPerDay: val },
+              })
+            }
+          />
+          <span className="text-[10px] text-lime-300 block leading-snug">
+            {t('admin.baselife.population.migrationEx', {
+              pct: formatNum(pop.migrationPctPerDay, lang),
+            })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.baselife.population.raidLossPct')}
+          </span>
+          <LiveNumberInput
+            testId="admin-baselife-pop-raidLossPct"
+            value={pop.raidLossPct}
+            min={0}
+            max={100}
+            step={0.5}
+            integer={false}
+            onCommit={(val) =>
+              commitConfig({
+                ...cfg,
+                population: { ...pop, raidLossPct: val },
+              })
+            }
+          />
+          <span className="text-[10px] text-lime-300 block leading-snug">
+            {t('admin.baselife.population.raidLossEx', {
+              pop: formatNum(tier3PopCap, lang),
+              lost: formatNum(
+                Math.round((tier3PopCap * pop.raidLossPct) / 100),
+                lang
+              ),
+            })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.baselife.population.crewPerGear')}
+          </span>
+          <LiveNumberInput
+            testId="admin-baselife-pop-crewPerGear"
+            value={pop.crewPerGear}
+            min={0}
+            onCommit={(val) =>
+              commitConfig({
+                ...cfg,
+                population: { ...pop, crewPerGear: val },
+              })
+            }
+          />
+          <span className="text-[10px] text-lime-300 block leading-snug">
+            {t('admin.baselife.population.crewEx', {
+              crew: formatNum(pop.crewPerGear * 6, lang),
+            })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.baselife.population.startPopPct')}
+          </span>
+          <LiveNumberInput
+            testId="admin-baselife-pop-startPopPct"
+            value={pop.startPopPct}
+            min={0}
+            max={100}
+            step={1}
+            integer={false}
+            onCommit={(val) =>
+              commitConfig({
+                ...cfg,
+                population: { ...pop, startPopPct: val },
+              })
+            }
+          />
+          <span className="text-[10px] text-lime-300 block leading-snug">
+            {t('admin.baselife.population.startPopEx', {
+              popCap: formatNum(tier3PopCap, lang),
+              startPop: formatNum(
+                Math.round((tier3PopCap * pop.startPopPct) / 100),
+                lang
+              ),
+            })}
+          </span>
+        </label>
+      </div>
+    </div>
+  );
+}
+
+export function BaseLifeSecurityBlock({ onFlash }: BaseLifeBlockProps) {
+  const { lang, t, cfg, commitConfig } = useBaseLifeConfigEditor(onFlash);
+  const sec = cfg.security;
+
+  const updateBandField = <K extends keyof BaseLifeSecurityBand>(
+    bandKey: BaseLifeSecurityBand['key'],
+    field: K,
+    val: BaseLifeSecurityBand[K]
+  ) => {
+    const nextBands = sec.bands.map((b) =>
+      b.key === bandKey ? { ...b, [field]: val } : b
+    );
+    commitConfig({
+      ...cfg,
+      security: {
+        ...sec,
+        bands: nextBands,
+      },
+    });
+  };
+
+  const resetSection = () => {
+    const def = cloneBaseLifeConfig(DEFAULT_BASE_LIFE_CONFIG);
+    commitConfig(
+      {
+        ...cfg,
+        security: def.security,
+      },
+      t('admin.baselife.resetBtn')
+    );
+  };
+
+  const hostilePts = 2 * sec.perHostileNeighbour;
+  const garrisonDelta = -(4 * sec.calmPerGarrisonGear);
+  const supplyDelta =
+    80 >= sec.supplyGoodAt
+      ? -sec.supplyGoodCalm
+      : 80 < sec.supplyBadBelow
+        ? sec.supplyBadStress
+        : 0;
+  const totalDelta = hostilePts + garrisonDelta + supplyDelta;
+
+  return (
+    <div data-testid="admin-baselife-security-block" className="space-y-4 min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div
+          data-testid="admin-baselife-security-example"
+          className="px-2.5 py-1.5 rounded border border-orange-500/35 bg-orange-500/10 text-xs text-orange-200 font-medium"
+        >
+          {t('admin.baselife.security.liveExample', {
+            hostilePart: formatSigned(hostilePts, lang),
+            garrisonPart: formatSigned(garrisonDelta, lang),
+            supplyPart: formatSigned(supplyDelta, lang),
+            totalPart: formatSigned(totalDelta, lang),
+          })}
+        </div>
+        <ResetSectionButton
+          testId="admin-baselife-reset-security"
+          label={t('admin.baselife.resetBtn')}
+          onClick={resetSection}
+        />
+      </div>
+
+      {/* 8-row band table */}
+      <div className="space-y-1.5 min-w-0">
+        <div className="text-xs font-semibold text-slate-200">
+          {t('admin.baselife.security.bandsHeading')}
+        </div>
+        <div className="overflow-x-auto max-w-full rounded border border-slate-800 bg-slate-950/60">
+          <table className="w-full min-w-[660px] text-left text-xs border-collapse">
+            <thead>
+              <tr className="border-b border-slate-800 bg-slate-900/70 text-[11px] text-slate-300">
+                <th className="py-2 px-2 font-semibold">
+                  {t('admin.baselife.security.colBand')}
+                </th>
+                <th className="py-2 px-2 font-semibold">
+                  {t('admin.baselife.security.colLabelVi')}
+                </th>
+                <th className="py-2 px-2 font-semibold">
+                  {t('admin.baselife.security.colMin')}
+                </th>
+                <th className="py-2 px-2 font-semibold">
+                  {t('admin.baselife.security.colColorHex')}
+                </th>
+                <th className="py-2 px-2 font-semibold">
+                  {t('admin.baselife.security.colAllyShips')}
+                </th>
+                <th className="py-2 px-2 font-semibold">
+                  {t('admin.baselife.security.colEnemyShipPct')}
+                </th>
+                <th className="py-2 px-2 font-semibold">
+                  {t('admin.baselife.security.colEnemyGear')}
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-800/70">
+              {sec.bands.map((band, idx) => (
+                <tr
+                  key={band.key}
+                  data-testid={`admin-baselife-band-row-${idx}`}
+                  data-band-key={band.key}
+                >
+                  <td className="py-1.5 px-2 whitespace-nowrap">
+                    <span className="inline-flex items-center gap-1.5 font-mono-nums text-[11px] text-slate-300">
+                      <span
+                        className="w-2.5 h-2.5 rounded-full inline-block shrink-0"
+                        style={{ backgroundColor: band.colorHex }}
+                      />
+                      <span>{idx + 1}</span>
+                    </span>
+                  </td>
+                  <td className="py-1.5 px-2 min-w-[130px]">
+                    <input
+                      type="text"
+                      data-testid={`admin-baselife-band-${band.key}-labelVi`}
+                      value={band.labelVi}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        if (val.trim().length > 0) {
+                          updateBandField(band.key, 'labelVi', val);
+                        }
+                      }}
+                      className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs text-slate-100"
+                    />
+                  </td>
+                  <td className="py-1.5 px-2 w-20">
+                    <LiveNumberInput
+                      testId={`admin-baselife-band-${band.key}-min`}
+                      ariaLabel={`band-${idx}-min`}
+                      value={band.min}
+                      min={0}
+                      max={100}
+                      onCommit={(val) => updateBandField(band.key, 'min', val)}
+                    />
+                  </td>
+                  <td className="py-1.5 px-2 w-28">
+                    <input
+                      type="text"
+                      data-testid={`admin-baselife-band-${band.key}-colorHex`}
+                      value={band.colorHex}
+                      onChange={(e) => {
+                        const val = e.target.value.trim();
+                        if (/^#[0-9a-fA-F]{6}$/.test(val)) {
+                          updateBandField(band.key, 'colorHex', val);
+                        }
+                      }}
+                      className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100"
+                    />
+                  </td>
+                  <td className="py-1.5 px-2 w-24">
+                    <LiveNumberInput
+                      testId={`admin-baselife-band-${band.key}-allyShips`}
+                      value={band.allyShips}
+                      min={-100}
+                      max={100}
+                      onCommit={(val) =>
+                        updateBandField(band.key, 'allyShips', val)
+                      }
+                    />
+                  </td>
+                  <td className="py-1.5 px-2 w-24">
+                    <LiveNumberInput
+                      testId={`admin-baselife-band-${band.key}-enemyShipPct`}
+                      value={band.enemyShipPct}
+                      min={-100}
+                      max={100}
+                      onCommit={(val) =>
+                        updateBandField(band.key, 'enemyShipPct', val)
+                      }
+                    />
+                  </td>
+                  <td className="py-1.5 px-2 w-24">
+                    <LiveNumberInput
+                      testId={`admin-baselife-band-${band.key}-enemyGear`}
+                      value={band.enemyGear}
+                      min={-99}
+                      max={99}
+                      onCommit={(val) =>
+                        updateBandField(band.key, 'enemyGear', val)
+                      }
+                    />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Drift fields */}
+      <div className="space-y-2 min-w-0">
+        <div className="text-xs font-semibold text-slate-200">
+          {t('admin.baselife.security.driftHeading')}
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 min-w-0">
+          <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+            <span className="text-[11px] font-medium text-slate-300 block">
+              {t('admin.baselife.security.enemyCapitalLabelVi')}
+            </span>
+            <input
+              type="text"
+              data-testid="admin-baselife-sec-enemyCapitalLabelVi"
+              value={sec.enemyCapitalLabelVi}
+              onChange={(e) => {
+                if (e.target.value.trim().length > 0) {
+                  commitConfig({
+                    ...cfg,
+                    security: { ...sec, enemyCapitalLabelVi: e.target.value },
+                  });
+                }
+              }}
+              className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs text-slate-100"
+            />
+            <span className="text-[10px] text-orange-300 block leading-snug">
+              {t('admin.baselife.security.enemyCapitalLabelEx', {
+                label: sec.enemyCapitalLabelVi,
+              })}
+            </span>
+          </label>
+
+          <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+            <span className="text-[11px] font-medium text-slate-300 block">
+              {t('admin.baselife.security.ourCapitalScore')}
+            </span>
+            <LiveNumberInput
+              testId="admin-baselife-sec-ourCapitalScore"
+              value={sec.ourCapitalScore}
+              min={0}
+              max={100}
+              onCommit={(val) =>
+                commitConfig({
+                  ...cfg,
+                  security: { ...sec, ourCapitalScore: val },
+                })
+              }
+            />
+            <span className="text-[10px] text-orange-300 block leading-snug">
+              {t('admin.baselife.security.ourCapitalScoreEx', {
+                score: sec.ourCapitalScore,
+              })}
+            </span>
+          </label>
+
+          <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+            <span className="text-[11px] font-medium text-slate-300 block">
+              {t('admin.baselife.security.perHostileNeighbour')}
+            </span>
+            <LiveNumberInput
+              testId="admin-baselife-sec-perHostileNeighbour"
+              value={sec.perHostileNeighbour}
+              min={0}
+              onCommit={(val) =>
+                commitConfig({
+                  ...cfg,
+                  security: { ...sec, perHostileNeighbour: val },
+                })
+              }
+            />
+            <span className="text-[10px] text-orange-300 block leading-snug">
+              {t('admin.baselife.security.perHostileNeighbourEx', {
+                pts: formatNum(2 * sec.perHostileNeighbour, lang),
+              })}
+            </span>
+          </label>
+
+          <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+            <span className="text-[11px] font-medium text-slate-300 block">
+              {t('admin.baselife.security.strongNeighbourMult')}
+            </span>
+            <LiveNumberInput
+              testId="admin-baselife-sec-strongNeighbourMult"
+              value={sec.strongNeighbourMult}
+              min={0}
+              step={0.5}
+              integer={false}
+              onCommit={(val) =>
+                commitConfig({
+                  ...cfg,
+                  security: { ...sec, strongNeighbourMult: val },
+                })
+              }
+            />
+            <span className="text-[10px] text-orange-300 block leading-snug">
+              {t('admin.baselife.security.strongNeighbourMultEx', {
+                pts: formatNum(
+                  sec.perHostileNeighbour * sec.strongNeighbourMult,
+                  lang
+                ),
+              })}
+            </span>
+          </label>
+
+          <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+            <span className="text-[11px] font-medium text-slate-300 block">
+              {t('admin.baselife.security.calmPerGarrisonGear')}
+            </span>
+            <LiveNumberInput
+              testId="admin-baselife-sec-calmPerGarrisonGear"
+              value={sec.calmPerGarrisonGear}
+              min={0}
+              step={0.1}
+              integer={false}
+              onCommit={(val) =>
+                commitConfig({
+                  ...cfg,
+                  security: { ...sec, calmPerGarrisonGear: val },
+                })
+              }
+            />
+            <span className="text-[10px] text-orange-300 block leading-snug">
+              {t('admin.baselife.security.calmPerGarrisonGearEx', {
+                pts: formatNum(4 * sec.calmPerGarrisonGear, lang),
+              })}
+            </span>
+          </label>
+
+          <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+            <span className="text-[11px] font-medium text-slate-300 block">
+              {t('admin.baselife.security.supplyGoodAt')}
+            </span>
+            <LiveNumberInput
+              testId="admin-baselife-sec-supplyGoodAt"
+              value={sec.supplyGoodAt}
+              min={0}
+              max={100}
+              onCommit={(val) =>
+                commitConfig({
+                  ...cfg,
+                  security: { ...sec, supplyGoodAt: val },
+                })
+              }
+            />
+            <span className="text-[10px] text-orange-300 block leading-snug">
+              {t('admin.baselife.security.supplyGoodAtEx', {
+                pct: sec.supplyGoodAt,
+              })}
+            </span>
+          </label>
+
+          <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+            <span className="text-[11px] font-medium text-slate-300 block">
+              {t('admin.baselife.security.supplyGoodCalm')}
+            </span>
+            <LiveNumberInput
+              testId="admin-baselife-sec-supplyGoodCalm"
+              value={sec.supplyGoodCalm}
+              min={0}
+              step={0.5}
+              integer={false}
+              onCommit={(val) =>
+                commitConfig({
+                  ...cfg,
+                  security: { ...sec, supplyGoodCalm: val },
+                })
+              }
+            />
+            <span className="text-[10px] text-orange-300 block leading-snug">
+              {t('admin.baselife.security.supplyGoodCalmEx', {
+                at: sec.supplyGoodAt,
+                pts: formatNum(sec.supplyGoodCalm, lang),
+              })}
+            </span>
+          </label>
+
+          <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+            <span className="text-[11px] font-medium text-slate-300 block">
+              {t('admin.baselife.security.supplyBadBelow')}
+            </span>
+            <LiveNumberInput
+              testId="admin-baselife-sec-supplyBadBelow"
+              value={sec.supplyBadBelow}
+              min={0}
+              max={100}
+              onCommit={(val) =>
+                commitConfig({
+                  ...cfg,
+                  security: { ...sec, supplyBadBelow: val },
+                })
+              }
+            />
+            <span className="text-[10px] text-orange-300 block leading-snug">
+              {t('admin.baselife.security.supplyBadBelowEx', {
+                pct: sec.supplyBadBelow,
+              })}
+            </span>
+          </label>
+
+          <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+            <span className="text-[11px] font-medium text-slate-300 block">
+              {t('admin.baselife.security.supplyBadStress')}
+            </span>
+            <LiveNumberInput
+              testId="admin-baselife-sec-supplyBadStress"
+              value={sec.supplyBadStress}
+              min={0}
+              step={0.5}
+              integer={false}
+              onCommit={(val) =>
+                commitConfig({
+                  ...cfg,
+                  security: { ...sec, supplyBadStress: val },
+                })
+              }
+            />
+            <span className="text-[10px] text-orange-300 block leading-snug">
+              {t('admin.baselife.security.supplyBadStressEx', {
+                below: sec.supplyBadBelow,
+                pts: formatNum(sec.supplyBadStress, lang),
+              })}
+            </span>
+          </label>
+        </div>
+      </div>
+
+      {/* 7 jumps */}
+      <div className="space-y-2 min-w-0">
+        <div className="text-xs font-semibold text-slate-200">
+          {t('admin.baselife.security.jumpsHeading')}
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 min-w-0">
+          {JUMP_KEYS.map((jKey) => {
+            const val = sec.jumps[jKey];
+            return (
+              <label
+                key={jKey}
+                className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0"
+              >
+                <span className="text-[11px] font-medium text-slate-300 block">
+                  {t(`admin.baselife.security.jump.${jKey}`)}
+                </span>
+                <LiveNumberInput
+                  testId={`admin-baselife-jump-${jKey}`}
+                  value={val}
+                  min={-100}
+                  max={100}
+                  onCommit={(nextVal) =>
+                    commitConfig({
+                      ...cfg,
+                      security: {
+                        ...sec,
+                        jumps: {
+                          ...sec.jumps,
+                          [jKey]: nextVal,
+                        },
+                      },
+                    })
+                  }
+                />
+                <span className="text-[10px] text-orange-300 block leading-snug">
+                  {t('admin.baselife.security.jumpEx', {
+                    signed: formatSigned(val, lang),
+                  })}
+                </span>
+              </label>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function BaseLifeClashesBlock({ onFlash }: BaseLifeBlockProps) {
+  const { lang, t, cfg, commitConfig } = useBaseLifeConfigEditor(onFlash);
+  const cl = cfg.clashes;
+
+  const bandLabel = (key: string): string => {
+    const found = cfg.security.bands.find((b) => b.key === key);
+    if (!found) return key;
+    return lang === 'en' ? found.labelEn : found.labelVi;
+  };
+
+  const resetSection = () => {
+    const def = cloneBaseLifeConfig(DEFAULT_BASE_LIFE_CONFIG);
+    commitConfig(
+      {
+        ...cfg,
+        clashes: def.clashes,
+      },
+      t('admin.baselife.resetBtn')
+    );
+  };
+
+  const rawCap = Math.floor((cl.skirmishesPerUpdate * cl.raidRatioPct) / 100);
+  const effectiveCap =
+    cl.raidMax > 0
+      ? Math.min(cl.raidMax, Math.max(cl.raidMin, rawCap))
+      : rawCap;
+
+  return (
+    <div data-testid="admin-baselife-clashes-block" className="space-y-3 min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div
+          data-testid="admin-baselife-clashes-example"
+          className="px-2.5 py-1.5 rounded border border-orange-500/35 bg-orange-500/10 text-xs text-orange-200 font-medium"
+        >
+          {t('admin.baselife.clashes.liveExample', {
+            pairs: cl.skirmishesPerUpdate,
+            ratio: cl.raidRatioPct,
+            cap: effectiveCap,
+            days: cl.musterDays,
+          })}
+        </div>
+        <ResetSectionButton
+          testId="admin-baselife-reset-clashes"
+          label={t('admin.baselife.resetBtn')}
+          onClick={resetSection}
+        />
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 min-w-0">
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.baselife.clashes.minBandKey')}
+          </span>
+          <select
+            data-testid="admin-baselife-clash-minBandKey"
+            value={cl.minBandKey}
+            onChange={(e) =>
+              commitConfig({
+                ...cfg,
+                clashes: {
+                  ...cl,
+                  minBandKey: e.target
+                    .value as BaseLifeConfig['clashes']['minBandKey'],
+                },
+              })
+            }
+            className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs text-slate-100"
+          >
+            {cfg.security.bands.map((b) => (
+              <option key={b.key} value={b.key}>
+                {lang === 'en' ? b.labelEn : b.labelVi} ({b.min}+)
+              </option>
+            ))}
+          </select>
+          <span className="text-[10px] text-orange-300 block leading-snug">
+            {t('admin.baselife.clashes.minBandEx', {
+              band: bandLabel(cl.minBandKey),
+            })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.baselife.clashes.clashChanceAtMaxPct')}
+          </span>
+          <LiveNumberInput
+            testId="admin-baselife-clash-clashChanceAtMaxPct"
+            value={cl.clashChanceAtMaxPct}
+            min={0}
+            max={100}
+            onCommit={(val) =>
+              commitConfig({
+                ...cfg,
+                clashes: { ...cl, clashChanceAtMaxPct: val },
+              })
+            }
+          />
+          <span className="text-[10px] text-orange-300 block leading-snug">
+            {t('admin.baselife.clashes.clashChanceEx', {
+              pct: cl.clashChanceAtMaxPct,
+            })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.baselife.clashes.raidBandKey')}
+          </span>
+          <select
+            data-testid="admin-baselife-clash-raidBandKey"
+            value={cl.raidBandKey}
+            onChange={(e) =>
+              commitConfig({
+                ...cfg,
+                clashes: {
+                  ...cl,
+                  raidBandKey: e.target
+                    .value as BaseLifeConfig['clashes']['raidBandKey'],
+                },
+              })
+            }
+            className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs text-slate-100"
+          >
+            {cfg.security.bands.map((b) => (
+              <option key={b.key} value={b.key}>
+                {lang === 'en' ? b.labelEn : b.labelVi} ({b.min}+)
+              </option>
+            ))}
+          </select>
+          <span className="text-[10px] text-orange-300 block leading-snug">
+            {t('admin.baselife.clashes.raidBandEx', {
+              band: bandLabel(cl.raidBandKey),
+            })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.baselife.clashes.raidRatioPct')}
+          </span>
+          <LiveNumberInput
+            testId="admin-baselife-clash-raidRatioPct"
+            value={cl.raidRatioPct}
+            min={0}
+            max={100}
+            onCommit={(val) =>
+              commitConfig({ ...cfg, clashes: { ...cl, raidRatioPct: val } })
+            }
+          />
+          <span className="text-[10px] text-orange-300 block leading-snug">
+            {t('admin.baselife.clashes.raidRatioEx', { pct: cl.raidRatioPct })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.baselife.clashes.raidMin')}
+          </span>
+          <LiveNumberInput
+            testId="admin-baselife-clash-raidMin"
+            value={cl.raidMin}
+            min={0}
+            onCommit={(val) =>
+              commitConfig({ ...cfg, clashes: { ...cl, raidMin: val } })
+            }
+          />
+          <span className="text-[10px] text-orange-300 block leading-snug">
+            {t('admin.baselife.clashes.raidMinEx', { n: cl.raidMin })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.baselife.clashes.raidMax')}
+          </span>
+          <LiveNumberInput
+            testId="admin-baselife-clash-raidMax"
+            value={cl.raidMax}
+            min={cl.raidMin}
+            onCommit={(val) =>
+              commitConfig({ ...cfg, clashes: { ...cl, raidMax: val } })
+            }
+          />
+          <span className="text-[10px] text-orange-300 block leading-snug">
+            {t('admin.baselife.clashes.raidMaxEx', { n: cl.raidMax })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.baselife.clashes.musterDays')}
+          </span>
+          <LiveNumberInput
+            testId="admin-baselife-clash-musterDays"
+            value={cl.musterDays}
+            min={0}
+            onCommit={(val) =>
+              commitConfig({ ...cfg, clashes: { ...cl, musterDays: val } })
+            }
+          />
+          <span className="text-[10px] text-orange-300 block leading-snug">
+            {t('admin.baselife.clashes.musterDaysEx', {
+              days: cl.musterDays,
+            })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.baselife.clashes.skirmishesPerUpdate')}
+          </span>
+          <LiveNumberInput
+            testId="admin-baselife-clash-skirmishesPerUpdate"
+            value={cl.skirmishesPerUpdate}
+            min={0}
+            onCommit={(val) =>
+              commitConfig({
+                ...cfg,
+                clashes: { ...cl, skirmishesPerUpdate: val },
+              })
+            }
+          />
+          <span className="text-[10px] text-orange-300 block leading-snug">
+            {t('admin.baselife.clashes.skirmishesEx', {
+              n: cl.skirmishesPerUpdate,
+            })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.baselife.clashes.skirmishSiegeShieldDmg')}
+          </span>
+          <LiveNumberInput
+            testId="admin-baselife-clash-skirmishSiegeShieldDmg"
+            value={cl.skirmishSiegeShieldDmg}
+            min={0}
+            onCommit={(val) =>
+              commitConfig({
+                ...cfg,
+                clashes: { ...cl, skirmishSiegeShieldDmg: val },
+              })
+            }
+          />
+          <span className="text-[10px] text-orange-300 block leading-snug">
+            {t('admin.baselife.clashes.shieldDmgEx', {
+              dmg: formatNum(cl.skirmishSiegeShieldDmg, lang),
+            })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.baselife.clashes.skirmishSiegeHpDmg')}
+          </span>
+          <LiveNumberInput
+            testId="admin-baselife-clash-skirmishSiegeHpDmg"
+            value={cl.skirmishSiegeHpDmg}
+            min={0}
+            onCommit={(val) =>
+              commitConfig({
+                ...cfg,
+                clashes: { ...cl, skirmishSiegeHpDmg: val },
+              })
+            }
+          />
+          <span className="text-[10px] text-orange-300 block leading-snug">
+            {t('admin.baselife.clashes.hpDmgEx', {
+              dmg: formatNum(cl.skirmishSiegeHpDmg, lang),
+            })}
+          </span>
+        </label>
+      </div>
+    </div>
+  );
+}
+
+function OptionalNumberInput({
+  testId,
+  value,
+  min,
+  max,
+  step = 1,
+  integer = true,
+  placeholder = '',
+  onCommit,
+  className = 'w-16 h-7 px-1.5 rounded border border-slate-700 bg-slate-900 text-[11px] font-mono-nums text-slate-100',
+  ariaLabel,
+}: {
+  testId: string;
+  value: number | undefined;
+  min?: number;
+  max?: number;
+  step?: number;
+  integer?: boolean;
+  placeholder?: string;
+  onCommit: (nextVal: number | undefined) => void;
+  className?: string;
+  ariaLabel?: string;
+}) {
+  const [draft, setDraft] = useState(value !== undefined ? String(value) : '');
+
+  useEffect(() => {
+    setDraft(value !== undefined ? String(value) : '');
+  }, [value]);
+
+  const clampVal = (n: number): number => {
+    let v = integer ? Math.round(n) : n;
+    if (min !== undefined && v < min) v = min;
+    if (max !== undefined && v > max) v = max;
+    return v;
+  };
+
+  return (
+    <input
+      type="number"
+      data-testid={testId}
+      aria-label={ariaLabel}
+      min={min}
+      max={max}
+      step={step}
+      placeholder={placeholder}
+      value={draft}
+      onChange={(e) => {
+        const raw = e.target.value;
+        setDraft(raw);
+        const trimmed = raw.trim();
+        if (trimmed === '') {
+          onCommit(undefined);
+          return;
+        }
+        if (trimmed === '-') return;
+        const parsed = Number(trimmed);
+        if (!Number.isFinite(parsed)) return;
+        onCommit(clampVal(parsed));
+      }}
+      onBlur={() => {
+        const trimmed = draft.trim();
+        if (trimmed === '') {
+          setDraft('');
+          onCommit(undefined);
+          return;
+        }
+        const parsed = Number(trimmed);
+        if (trimmed === '-' || !Number.isFinite(parsed)) {
+          setDraft(value !== undefined ? String(value) : '');
+          return;
+        }
+        const clamped = clampVal(parsed);
+        setDraft(String(clamped));
+        onCommit(clamped);
+      }}
+      className={className}
+    />
+  );
+}
+
+export function BaseLifeGarrisonBlock({ onFlash }: BaseLifeBlockProps) {
+  const { lang, t, cfg, commitConfig } = useBaseLifeConfigEditor(onFlash);
+  const g = cfg.garrison;
+
+  const updateGarrison = (patch: Partial<BaseLifeConfig['garrison']>) => {
+    commitConfig({ ...cfg, garrison: { ...g, ...patch } });
+  };
+
+  const resetSection = () => {
+    const def = cloneBaseLifeConfig(DEFAULT_BASE_LIFE_CONFIG);
+    commitConfig({ ...cfg, garrison: def.garrison }, t('admin.baselife.resetBtn'));
+  };
+
+  return (
+    <div data-testid="admin-baselife-garrison-block" className="space-y-3 min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span
+          data-testid="admin-baselife-garrison-live-example"
+          className="text-[11px] font-medium text-cyan-300"
+        >
+          {t('admin.baselife.garrison.liveExample', {
+            cost: formatNum(g.upkeepPerGearMonth, lang),
+            total: formatNum(8 * g.upkeepPerGearMonth, lang),
+          })}
+        </span>
+        <ResetSectionButton
+          testId="admin-baselife-reset-garrison"
+          label={t('admin.baselife.resetBtn')}
+          onClick={resetSection}
+        />
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 min-w-0">
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.baselife.garrison.upkeepPerGearMonth')}
+          </span>
+          <LiveNumberInput
+            testId="admin-baselife-garrison-upkeepPerGearMonth"
+            value={g.upkeepPerGearMonth}
+            min={0}
+            onCommit={(val) => updateGarrison({ upkeepPerGearMonth: val })}
+          />
+          <span className="text-[10px] text-cyan-300 block leading-snug">
+            {t('admin.baselife.garrison.upkeepEx', {
+              cost: formatNum(g.upkeepPerGearMonth, lang),
+            })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.baselife.garrison.recruitCost')}
+          </span>
+          <LiveNumberInput
+            testId="admin-baselife-garrison-recruitCost"
+            value={g.recruitCost}
+            min={0}
+            onCommit={(val) => updateGarrison({ recruitCost: val })}
+          />
+          <span className="text-[10px] text-cyan-300 block leading-snug">
+            {t('admin.baselife.garrison.recruitEx', {
+              cost: formatNum(g.recruitCost, lang),
+            })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1.5 block cursor-pointer min-w-0">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-medium text-slate-300">
+              {t('admin.baselife.garrison.autoRefill')}
+            </span>
+            <input
+              type="checkbox"
+              data-testid="admin-baselife-garrison-autoRefill"
+              checked={g.autoRefill}
+              onChange={(e) => updateGarrison({ autoRefill: e.target.checked })}
+              className="w-4 h-4 accent-cyan-400 cursor-pointer shrink-0"
+            />
+          </div>
+          <span className="text-[10px] text-cyan-300 block leading-snug">
+            {g.autoRefill
+              ? t('admin.baselife.garrison.autoRefillOn')
+              : t('admin.baselife.garrison.autoRefillOff')}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.baselife.garrison.refillEveryDays')}
+          </span>
+          <LiveNumberInput
+            testId="admin-baselife-garrison-refillEveryDays"
+            value={g.refillEveryDays}
+            min={0}
+            onCommit={(val) => updateGarrison({ refillEveryDays: val })}
+          />
+          <span className="text-[10px] text-cyan-300 block leading-snug">
+            {t('admin.baselife.garrison.refillDaysEx', {
+              days: g.refillEveryDays,
+            })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.baselife.garrison.repairFee')}
+          </span>
+          <LiveNumberInput
+            testId="admin-baselife-garrison-repairFee"
+            value={g.repairFee}
+            min={0}
+            onCommit={(val) => updateGarrison({ repairFee: val })}
+          />
+          <span className="text-[10px] text-cyan-300 block leading-snug">
+            {t('admin.baselife.garrison.repairFeeEx', {
+              cost: formatNum(g.repairFee, lang),
+            })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.baselife.garrison.repairDays')}
+          </span>
+          <LiveNumberInput
+            testId="admin-baselife-garrison-repairDays"
+            value={g.repairDays}
+            min={0}
+            onCommit={(val) => updateGarrison({ repairDays: val })}
+          />
+          <span className="text-[10px] text-cyan-300 block leading-snug">
+            {t('admin.baselife.garrison.repairDaysEx', {
+              days: g.repairDays,
+            })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.baselife.garrison.joinDefendMax')}
+          </span>
+          <LiveNumberInput
+            testId="admin-baselife-garrison-joinDefendMax"
+            value={g.joinDefendMax}
+            min={0}
+            onCommit={(val) => updateGarrison({ joinDefendMax: val })}
+          />
+          <span className="text-[10px] text-cyan-300 block leading-snug">
+            {t('admin.baselife.garrison.joinDefendEx', {
+              n: g.joinDefendMax,
+            })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.baselife.garrison.supportPerBarracksLevel')}
+          </span>
+          <LiveNumberInput
+            testId="admin-baselife-garrison-supportPerBarracksLevel"
+            value={g.supportPerBarracksLevel}
+            min={0}
+            onCommit={(val) => updateGarrison({ supportPerBarracksLevel: val })}
+          />
+          <span className="text-[10px] text-cyan-300 block leading-snug">
+            {t('admin.baselife.garrison.supportSlotsEx', {
+              n: g.supportPerBarracksLevel,
+            })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.baselife.garrison.supportHireCost')}
+          </span>
+          <LiveNumberInput
+            testId="admin-baselife-garrison-supportHireCost"
+            value={g.supportHireCost}
+            min={0}
+            onCommit={(val) => updateGarrison({ supportHireCost: val })}
+          />
+          <span className="text-[10px] text-cyan-300 block leading-snug">
+            {t('admin.baselife.garrison.supportHireEx', {
+              cost: formatNum(g.supportHireCost, lang),
+            })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.baselife.garrison.supportUpkeepMonth')}
+          </span>
+          <LiveNumberInput
+            testId="admin-baselife-garrison-supportUpkeepMonth"
+            value={g.supportUpkeepMonth}
+            min={0}
+            onCommit={(val) => updateGarrison({ supportUpkeepMonth: val })}
+          />
+          <span className="text-[10px] text-cyan-300 block leading-snug">
+            {t('admin.baselife.garrison.supportUpkeepEx', {
+              cost: formatNum(g.supportUpkeepMonth, lang),
+            })}
+          </span>
+        </label>
+      </div>
+    </div>
+  );
+}
+
+export function BaseLifeChiVienBlock({ onFlash }: BaseLifeBlockProps) {
+  const { t, cfg, commitConfig } = useBaseLifeConfigEditor(onFlash);
+  const cv = cfg.chiVien;
+
+  const updateChiVien = (patch: Partial<BaseLifeConfig['chiVien']>) => {
+    commitConfig({ ...cfg, chiVien: { ...cv, ...patch } });
+  };
+
+  const resetSection = () => {
+    const def = cloneBaseLifeConfig(DEFAULT_BASE_LIFE_CONFIG);
+    commitConfig({ ...cfg, chiVien: def.chiVien }, t('admin.baselife.resetBtn'));
+  };
+
+  const exampleTotal = Math.max(0, Math.min(100, cv.baseChancePct + cv.relayBonusPct));
+
+  return (
+    <div data-testid="admin-baselife-chivien-block" className="space-y-3 min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span
+          data-testid="admin-baselife-chivien-live-example"
+          className="text-[11px] font-medium text-cyan-300"
+        >
+          {t('admin.baselife.chivien.liveExample', {
+            base: cv.baseChancePct,
+            relay: cv.relayBonusPct,
+            total: exampleTotal,
+          })}
+        </span>
+        <ResetSectionButton
+          testId="admin-baselife-reset-chivien"
+          label={t('admin.baselife.resetBtn')}
+          onClick={resetSection}
+        />
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 min-w-0">
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.baselife.chivien.sendPct')}
+          </span>
+          <LiveNumberInput
+            testId="admin-baselife-chivien-sendPct"
+            value={cv.sendPct}
+            min={0}
+            max={100}
+            onCommit={(val) => updateChiVien({ sendPct: val })}
+          />
+          <span className="text-[10px] text-cyan-300 block leading-snug">
+            {t('admin.baselife.chivien.sendEx', { pct: cv.sendPct })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.baselife.chivien.keepPct')}
+          </span>
+          <LiveNumberInput
+            testId="admin-baselife-chivien-keepPct"
+            value={cv.keepPct}
+            min={0}
+            max={100}
+            onCommit={(val) => updateChiVien({ keepPct: val })}
+          />
+          <span className="text-[10px] text-cyan-300 block leading-snug">
+            {t('admin.baselife.chivien.keepEx', { pct: cv.keepPct })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.baselife.chivien.baseChancePct')}
+          </span>
+          <LiveNumberInput
+            testId="admin-baselife-chivien-baseChancePct"
+            value={cv.baseChancePct}
+            min={0}
+            max={100}
+            onCommit={(val) => updateChiVien({ baseChancePct: val })}
+          />
+          <span className="text-[10px] text-cyan-300 block leading-snug">
+            {t('admin.baselife.chivien.baseChanceEx', { pct: cv.baseChancePct })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.baselife.chivien.perExtraHopPct')}
+          </span>
+          <LiveNumberInput
+            testId="admin-baselife-chivien-perExtraHopPct"
+            value={cv.perExtraHopPct}
+            min={0}
+            max={100}
+            onCommit={(val) => updateChiVien({ perExtraHopPct: val })}
+          />
+          <span className="text-[10px] text-cyan-300 block leading-snug">
+            {t('admin.baselife.chivien.perExtraHopEx', { pct: cv.perExtraHopPct })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.baselife.chivien.perDangerBandPct')}
+          </span>
+          <LiveNumberInput
+            testId="admin-baselife-chivien-perDangerBandPct"
+            value={cv.perDangerBandPct}
+            min={0}
+            max={100}
+            onCommit={(val) => updateChiVien({ perDangerBandPct: val })}
+          />
+          <span className="text-[10px] text-cyan-300 block leading-snug">
+            {t('admin.baselife.chivien.perDangerBandEx', { pct: cv.perDangerBandPct })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.baselife.chivien.relayBonusPct')}
+          </span>
+          <LiveNumberInput
+            testId="admin-baselife-chivien-relayBonusPct"
+            value={cv.relayBonusPct}
+            min={0}
+            max={100}
+            onCommit={(val) => updateChiVien({ relayBonusPct: val })}
+          />
+          <span className="text-[10px] text-cyan-300 block leading-snug">
+            {t('admin.baselife.chivien.relayBonusEx', { pct: cv.relayBonusPct })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.baselife.chivien.capitalHops')}
+          </span>
+          <LiveNumberInput
+            testId="admin-baselife-chivien-capitalHops"
+            value={cv.capitalHops}
+            min={0}
+            onCommit={(val) => updateChiVien({ capitalHops: val })}
+          />
+          <span className="text-[10px] text-cyan-300 block leading-snug">
+            {t('admin.baselife.chivien.capitalHopsEx', { hops: cv.capitalHops })}
+          </span>
+        </label>
+      </div>
+    </div>
+  );
+}
+
+export function BaseLifeSupplyBlock({ onFlash }: BaseLifeBlockProps) {
+  const { lang, t, cfg, commitConfig } = useBaseLifeConfigEditor(onFlash);
+  const sp = cfg.supply;
+
+  const updateSupply = (patch: Partial<BaseLifeConfig['supply']>) => {
+    commitConfig({ ...cfg, supply: { ...sp, ...patch } });
+  };
+
+  const resetSection = () => {
+    const def = cloneBaseLifeConfig(DEFAULT_BASE_LIFE_CONFIG);
+    commitConfig({ ...cfg, supply: def.supply }, t('admin.baselife.resetBtn'));
+  };
+
+  const after10Days = Math.max(0, sp.start - sp.decayPerDay * 10);
+
+  return (
+    <div data-testid="admin-baselife-supply-block" className="space-y-3 min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span
+          data-testid="admin-baselife-supply-live-example"
+          className="text-[11px] font-medium text-amber-300"
+        >
+          {t('admin.baselife.supply.liveExample', {
+            start: sp.start,
+            decay: sp.decayPerDay,
+            left: after10Days,
+          })}
+        </span>
+        <ResetSectionButton
+          testId="admin-baselife-reset-supply"
+          label={t('admin.baselife.resetBtn')}
+          onClick={resetSection}
+        />
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 min-w-0">
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.baselife.supply.start')}
+          </span>
+          <LiveNumberInput
+            testId="admin-baselife-supply-start"
+            value={sp.start}
+            min={0}
+            max={100}
+            onCommit={(val) => updateSupply({ start: val })}
+          />
+          <span className="text-[10px] text-amber-300 block leading-snug">
+            {t('admin.baselife.supply.startEx', { pct: sp.start })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.baselife.supply.decayPerDay')}
+          </span>
+          <LiveNumberInput
+            testId="admin-baselife-supply-decayPerDay"
+            value={sp.decayPerDay}
+            min={0}
+            onCommit={(val) => updateSupply({ decayPerDay: val })}
+          />
+          <span className="text-[10px] text-amber-300 block leading-snug">
+            {t('admin.baselife.supply.decayPerDayEx', { pct: sp.decayPerDay })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.baselife.supply.decayUnderAttackPerDay')}
+          </span>
+          <LiveNumberInput
+            testId="admin-baselife-supply-decayUnderAttackPerDay"
+            value={sp.decayUnderAttackPerDay}
+            min={0}
+            onCommit={(val) => updateSupply({ decayUnderAttackPerDay: val })}
+          />
+          <span className="text-[10px] text-amber-300 block leading-snug">
+            {t('admin.baselife.supply.decayAttackEx', {
+              pct: sp.decayUnderAttackPerDay,
+            })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.baselife.supply.buyCostPer10')}
+          </span>
+          <LiveNumberInput
+            testId="admin-baselife-supply-buyCostPer10"
+            value={sp.buyCostPer10}
+            min={0}
+            onCommit={(val) => updateSupply({ buyCostPer10: val })}
+          />
+          <span className="text-[10px] text-amber-300 block leading-snug">
+            {t('admin.baselife.supply.buyCostEx', {
+              cost: formatNum(sp.buyCostPer10, lang),
+            })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.baselife.supply.deliveredAmount')}
+          </span>
+          <LiveNumberInput
+            testId="admin-baselife-supply-deliveredAmount"
+            value={sp.deliveredAmount}
+            min={0}
+            onCommit={(val) => updateSupply({ deliveredAmount: val })}
+          />
+          <span className="text-[10px] text-amber-300 block leading-snug">
+            {t('admin.baselife.supply.deliveredEx', {
+              amount: sp.deliveredAmount,
+            })}
+          </span>
+        </label>
+      </div>
+    </div>
+  );
+}
+
+export function BaseLifeEconomyBlock({ onFlash }: BaseLifeBlockProps) {
+  const { lang, t, cfg, commitConfig } = useBaseLifeConfigEditor(onFlash);
+  const ec = cfg.economy;
+
+  const [baseDraft, setBaseDraft] = useState(ec.splitBasePct);
+  const [nationDraft, setNationDraft] = useState(ec.splitNationPct);
+  const [cmdDraft, setCmdDraft] = useState(ec.splitCommanderPct);
+  const [subsidyDraft, setSubsidyDraft] = useState(ec.subsidyCapPerMonth);
+
+  useEffect(() => {
+    setBaseDraft(ec.splitBasePct);
+    setNationDraft(ec.splitNationPct);
+    setCmdDraft(ec.splitCommanderPct);
+    setSubsidyDraft(ec.subsidyCapPerMonth);
+  }, [
+    ec.splitBasePct,
+    ec.splitNationPct,
+    ec.splitCommanderPct,
+    ec.subsidyCapPerMonth,
+  ]);
+
+  const splitSum = baseDraft + nationDraft + cmdDraft;
+  const isValidSum = splitSum === 100;
+
+  const handleSave = () => {
+    if (!isValidSum) return;
+    commitConfig(
+      {
+        ...cfg,
+        economy: {
+          splitBasePct: baseDraft,
+          splitNationPct: nationDraft,
+          splitCommanderPct: cmdDraft,
+          subsidyCapPerMonth: subsidyDraft,
+        },
+      },
+      t('admin.baselife.economy.savedFlash')
+    );
+  };
+
+  const resetSection = () => {
+    const def = cloneBaseLifeConfig(DEFAULT_BASE_LIFE_CONFIG);
+    setBaseDraft(def.economy.splitBasePct);
+    setNationDraft(def.economy.splitNationPct);
+    setCmdDraft(def.economy.splitCommanderPct);
+    setSubsidyDraft(def.economy.subsidyCapPerMonth);
+    commitConfig({ ...cfg, economy: def.economy }, t('admin.baselife.resetBtn'));
+  };
+
+  return (
+    <div data-testid="admin-baselife-economy-block" className="space-y-3 min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span
+          data-testid="admin-baselife-economy-live-example"
+          className="text-[11px] font-medium text-amber-300"
+        >
+          {t('admin.baselife.economy.liveExample', {
+            base: formatNum(Math.round((1000 * baseDraft) / 100), lang),
+            nation: formatNum(Math.round((1000 * nationDraft) / 100), lang),
+            cmd: formatNum(Math.round((1000 * cmdDraft) / 100), lang),
+          })}
+        </span>
+        <ResetSectionButton
+          testId="admin-baselife-reset-economy"
+          label={t('admin.baselife.resetBtn')}
+          onClick={resetSection}
+        />
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 min-w-0">
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.baselife.economy.splitBasePct')}
+          </span>
+          <LiveNumberInput
+            testId="admin-baselife-economy-splitBasePct"
+            value={baseDraft}
+            min={0}
+            max={100}
+            onCommit={setBaseDraft}
+          />
+          <span className="text-[10px] text-amber-300 block leading-snug">
+            {t('admin.baselife.economy.splitFieldEx', { pct: baseDraft })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.baselife.economy.splitNationPct')}
+          </span>
+          <LiveNumberInput
+            testId="admin-baselife-economy-splitNationPct"
+            value={nationDraft}
+            min={0}
+            max={100}
+            onCommit={setNationDraft}
+          />
+          <span className="text-[10px] text-amber-300 block leading-snug">
+            {t('admin.baselife.economy.splitFieldEx', { pct: nationDraft })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.baselife.economy.splitCommanderPct')}
+          </span>
+          <LiveNumberInput
+            testId="admin-baselife-economy-splitCommanderPct"
+            value={cmdDraft}
+            min={0}
+            max={100}
+            onCommit={setCmdDraft}
+          />
+          <span className="text-[10px] text-amber-300 block leading-snug">
+            {t('admin.baselife.economy.splitFieldEx', { pct: cmdDraft })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.baselife.economy.subsidyCapPerMonth')}
+          </span>
+          <LiveNumberInput
+            testId="admin-baselife-economy-subsidyCapPerMonth"
+            value={subsidyDraft}
+            min={0}
+            onCommit={setSubsidyDraft}
+          />
+          <span className="text-[10px] text-amber-300 block leading-snug">
+            {t('admin.baselife.economy.subsidyCapEx', {
+              cap: formatNum(subsidyDraft, lang),
+            })}
+          </span>
+        </label>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+        {!isValidSum ? (
+          <span
+            data-testid="admin-baselife-economy-sum-error"
+            className="text-xs font-medium text-red-400"
+          >
+            {t('admin.baselife.economy.sumError', { sum: splitSum })}
+          </span>
+        ) : (
+          <span className="text-[11px] text-slate-400">
+            {splitSum}% / 100%
+          </span>
+        )}
+        <button
+          type="button"
+          data-testid="admin-baselife-economy-save"
+          disabled={!isValidSum}
+          onClick={handleSave}
+          className={`min-h-[36px] px-3 rounded border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
+            isValidSum
+              ? 'border-amber-400/60 bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 cursor-pointer'
+              : 'border-slate-700 bg-slate-900 text-slate-500 cursor-not-allowed opacity-60'
+          }`}
+        >
+          <Check className="w-3.5 h-3.5" aria-hidden="true" />
+          <span>{t('admin.baselife.economy.saveBtn')}</span>
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export function BaseLifeBuildingsBlock({ onFlash }: BaseLifeBlockProps) {
+  const { lang, t, cfg, commitConfig } = useBaseLifeConfigEditor(onFlash);
+  const b = cfg.buildings;
+
+  const updateBuildings = (patch: Partial<BaseLifeConfig['buildings']>) => {
+    commitConfig({ ...cfg, buildings: { ...b, ...patch } });
+  };
+
+  const updateCatalogRow = (
+    idx: number,
+    patch: Partial<BaseLifeBuildingDef>
+  ) => {
+    const nextCatalog = b.catalog.map((row, i) =>
+      i === idx ? { ...row, ...patch } : row
+    );
+    updateBuildings({ catalog: nextCatalog });
+  };
+
+  const updateCostAtLevel = (rowIdx: number, lvlIdx: number, nextCost: number) => {
+    const row = b.catalog[rowIdx];
+    if (!row) return;
+    const nextCosts = [...row.costByLevel];
+    nextCosts[lvlIdx] = nextCost;
+    updateCatalogRow(rowIdx, { costByLevel: nextCosts });
+  };
+
+  const togglePrebuilt = (tierKey: string, buildingId: string) => {
+    const current = b.prebuiltByTier[tierKey] ?? [];
+    const exists = current.includes(buildingId);
+    const nextList = exists
+      ? current.filter((id) => id !== buildingId)
+      : [...current, buildingId];
+    updateBuildings({
+      prebuiltByTier: {
+        ...b.prebuiltByTier,
+        [tierKey]: nextList,
+      },
+    });
+  };
+
+  const resetSection = () => {
+    const def = cloneBaseLifeConfig(DEFAULT_BASE_LIFE_CONFIG);
+    commitConfig({ ...cfg, buildings: def.buildings }, t('admin.baselife.resetBtn'));
+  };
+
+  const keepPct = Math.max(0, 100 - b.discountPct);
+  const discountedDays = Math.round((b.baseBuildDays * keepPct) / 100);
+  const buildLiveText =
+    b.discountFirstN > 0 && b.discountPct > 0
+      ? t('admin.baselife.buildings.liveExampleDiscounted', {
+          firstN: b.discountFirstN,
+          discounted: discountedDays,
+          keepPct,
+          base: b.baseBuildDays,
+          nextN: b.discountFirstN + 1,
+        })
+      : t('admin.baselife.buildings.liveExampleFlat', {
+          base: b.baseBuildDays,
+        });
+
+  return (
+    <div data-testid="admin-baselife-buildings-block" className="space-y-4 min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span
+          data-testid="admin-baselife-buildings-live-example"
+          className="text-[11px] font-medium text-violet-300"
+        >
+          {buildLiveText}
+        </span>
+        <ResetSectionButton
+          testId="admin-baselife-reset-buildings"
+          label={t('admin.baselife.resetBtn')}
+          onClick={resetSection}
+        />
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 min-w-0">
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.baselife.buildings.baseBuildDays')}
+          </span>
+          <LiveNumberInput
+            testId="admin-baselife-buildings-baseBuildDays"
+            value={b.baseBuildDays}
+            min={0}
+            onCommit={(val) => updateBuildings({ baseBuildDays: val })}
+          />
+          <span className="text-[10px] text-violet-300 block leading-snug">
+            {t('admin.baselife.buildings.baseBuildDaysEx', { days: b.baseBuildDays })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.baselife.buildings.discountFirstN')}
+          </span>
+          <LiveNumberInput
+            testId="admin-baselife-buildings-discountFirstN"
+            value={b.discountFirstN}
+            min={0}
+            onCommit={(val) => updateBuildings({ discountFirstN: val })}
+          />
+          <span className="text-[10px] text-violet-300 block leading-snug">
+            {t('admin.baselife.buildings.discountFirstNEx', { n: b.discountFirstN })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.baselife.buildings.discountPct')}
+          </span>
+          <LiveNumberInput
+            testId="admin-baselife-buildings-discountPct"
+            value={b.discountPct}
+            min={0}
+            max={100}
+            onCommit={(val) => updateBuildings({ discountPct: val })}
+          />
+          <span className="text-[10px] text-violet-300 block leading-snug">
+            {t('admin.baselife.buildings.discountPctEx', { pct: b.discountPct })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.baselife.buildings.staffPerLevel')}
+          </span>
+          <LiveNumberInput
+            testId="admin-baselife-buildings-staffPerLevel"
+            value={b.staffPerLevel}
+            min={0}
+            onCommit={(val) => updateBuildings({ staffPerLevel: val })}
+          />
+          <span className="text-[10px] text-violet-300 block leading-snug">
+            {t('admin.baselife.buildings.staffPerLevelEx', { staff: b.staffPerLevel })}
+          </span>
+        </label>
+      </div>
+
+      <div className="space-y-2 min-w-0">
+        <div className="text-[11px] font-semibold text-slate-200">
+          {t('admin.baselife.buildings.catalogHeading')}
+        </div>
+        <div className="overflow-x-auto rounded border border-slate-800 max-w-full">
+          <table className="w-full min-w-[780px] text-left border-collapse text-xs">
+            <thead className="bg-slate-900/90 text-[11px] text-slate-300">
+              <tr>
+                <th className="px-2 py-2 border-b border-slate-800">
+                  {t('admin.baselife.buildings.colName')}
+                </th>
+                <th className="px-2 py-2 border-b border-slate-800">
+                  {t('admin.baselife.buildings.colMaxLevel')}
+                </th>
+                <th className="px-2 py-2 border-b border-slate-800">
+                  {t('admin.baselife.buildings.colMinTier')}
+                </th>
+                <th className="px-2 py-2 border-b border-slate-800">
+                  {t('admin.baselife.buildings.colCapitalOnly')}
+                </th>
+                <th className="px-2 py-2 border-b border-slate-800">
+                  {t('admin.baselife.buildings.colCostByLevel')}
+                </th>
+                <th className="px-2 py-2 border-b border-slate-800">
+                  {t('admin.baselife.buildings.colStaff')}
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {b.catalog.map((row, rowIdx) => (
+                <tr
+                  key={row.id}
+                  data-testid={`admin-baselife-building-row-${row.id}`}
+                  className="border-b border-slate-800/70 odd:bg-slate-950/40"
+                >
+                  <td className="px-2 py-2 space-y-1 align-top">
+                    <input
+                      type="text"
+                      data-testid={`admin-baselife-building-nameVi-${row.id}`}
+                      aria-label={`${row.id} VI`}
+                      value={row.nameVi}
+                      onChange={(e) =>
+                        updateCatalogRow(rowIdx, { nameVi: e.target.value })
+                      }
+                      className="w-40 h-7 px-2 rounded border border-slate-700 bg-slate-900 text-xs text-slate-100 block"
+                    />
+                    <input
+                      type="text"
+                      data-testid={`admin-baselife-building-nameEn-${row.id}`}
+                      aria-label={`${row.id} EN`}
+                      value={row.nameEn}
+                      onChange={(e) =>
+                        updateCatalogRow(rowIdx, { nameEn: e.target.value })
+                      }
+                      className="w-40 h-7 px-2 rounded border border-slate-700 bg-slate-900 text-[11px] text-slate-300 block"
+                    />
+                  </td>
+                  <td className="px-2 py-2 align-top">
+                    <LiveNumberInput
+                      testId={`admin-baselife-building-maxLevel-${row.id}`}
+                      value={row.maxLevel}
+                      min={1}
+                      max={10}
+                      onCommit={(val) => updateCatalogRow(rowIdx, { maxLevel: val })}
+                      className="w-16 h-7 px-1.5 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100"
+                    />
+                  </td>
+                  <td className="px-2 py-2 align-top">
+                    <LiveNumberInput
+                      testId={`admin-baselife-building-minTier-${row.id}`}
+                      value={row.minTier}
+                      min={1}
+                      max={5}
+                      onCommit={(val) => updateCatalogRow(rowIdx, { minTier: val })}
+                      className="w-16 h-7 px-1.5 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100"
+                    />
+                  </td>
+                  <td className="px-2 py-2 align-top">
+                    <input
+                      type="checkbox"
+                      data-testid={`admin-baselife-building-capitalOnly-${row.id}`}
+                      aria-label={`${row.id} capital only`}
+                      checked={row.capitalOnly}
+                      onChange={(e) =>
+                        updateCatalogRow(rowIdx, { capitalOnly: e.target.checked })
+                      }
+                      className="w-4 h-4 accent-violet-400 cursor-pointer mt-1.5"
+                    />
+                  </td>
+                  <td className="px-2 py-2 align-top">
+                    <div className="flex flex-wrap gap-1.5 min-w-[220px]">
+                      {row.costByLevel.map((cost, lvlIdx) => (
+                        <label
+                          key={lvlIdx}
+                          className="inline-flex items-center gap-1 text-[10px] text-slate-400"
+                        >
+                          <span>L{lvlIdx + 1}</span>
+                          <LiveNumberInput
+                            testId={`admin-baselife-building-cost-${row.id}-${lvlIdx + 1}`}
+                            value={cost}
+                            min={0}
+                            onCommit={(val) =>
+                              updateCostAtLevel(rowIdx, lvlIdx, val)
+                            }
+                            className="w-20 h-7 px-1.5 rounded border border-slate-700 bg-slate-900 text-[11px] font-mono-nums text-slate-100"
+                          />
+                        </label>
+                      ))}
+                    </div>
+                  </td>
+                  <td className="px-2 py-2 align-top">
+                    <OptionalNumberInput
+                      testId={`admin-baselife-building-staff-${row.id}`}
+                      value={row.staffPerLevel}
+                      min={0}
+                      placeholder={String(b.staffPerLevel)}
+                      onCommit={(val) =>
+                        updateCatalogRow(rowIdx, { staffPerLevel: val })
+                      }
+                      className="w-20 h-7 px-1.5 rounded border border-slate-700 bg-slate-900 text-[11px] font-mono-nums text-slate-100"
+                    />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div className="space-y-2 min-w-0">
+        <div className="text-[11px] font-semibold text-slate-200">
+          {t('admin.baselife.buildings.prebuiltHeading')}
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 min-w-0">
+          {(['1', '2', '3', '4', '5'] as const).map((tierKey, idx) => {
+            const tierRow = cfg.tiers[idx];
+            const tierName = lang === 'en' ? tierRow?.nameEn : tierRow?.nameVi;
+            const selected = b.prebuiltByTier[tierKey] ?? [];
+            return (
+              <div
+                key={tierKey}
+                data-testid={`admin-baselife-prebuilt-tier-${tierKey}`}
+                className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1.5 min-w-0"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-semibold text-slate-200">
+                    {t('admin.baselife.tiers.tierOption', {
+                      tier: tierKey,
+                      name: tierName ?? tierKey,
+                    })}
+                  </span>
+                  <span className="text-[10px] text-violet-300">
+                    {t('admin.baselife.buildings.prebuiltCount', {
+                      count: selected.length,
+                    })}
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {b.catalog.map((bld) => {
+                    const checked = selected.includes(bld.id);
+                    return (
+                      <label
+                        key={bld.id}
+                        className={`px-2 py-1 rounded border text-[11px] inline-flex items-center gap-1.5 cursor-pointer ${
+                          checked
+                            ? 'border-violet-400/60 bg-violet-500/20 text-violet-100'
+                            : 'border-slate-700 bg-slate-900 text-slate-400'
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          data-testid={`admin-baselife-prebuilt-${tierKey}-${bld.id}`}
+                          checked={checked}
+                          onChange={() => togglePrebuilt(tierKey, bld.id)}
+                          className="w-3.5 h-3.5 accent-violet-400 cursor-pointer"
+                        />
+                        <span>{lang === 'en' ? bld.nameEn : bld.nameVi}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const TRAIT_NUMERIC_EFFECT_KEYS: readonly (keyof Omit<
+  BaseLifeTraitEffects,
+  'hiddenFromIntel'
+>)[] = [
+  'defPct',
+  'enemyShipPct',
+  'pirateMult',
+  'incomePct',
+  'supplyDecayPct',
+  'popGrowthPct',
+  'attractionPct',
+  'repairSpeedPct',
+  'chiVienPct',
+  'tensionRatePct',
+  'shieldPctBoth',
+  'siegeShieldRegenPct',
+  'garrisonCapPlus',
+];
+
+export function BaseLifeTraitsBlock({ onFlash }: BaseLifeBlockProps) {
+  const { t, cfg, commitConfig } = useBaseLifeConfigEditor(onFlash);
+  const tr = cfg.traits;
+
+  const updateTraits = (patch: Partial<BaseLifeConfig['traits']>) => {
+    commitConfig({ ...cfg, traits: { ...tr, ...patch } });
+  };
+
+  const updateTraitRow = (idx: number, patch: Partial<BaseLifeTraitDef>) => {
+    const nextTable = tr.table.map((row, i) =>
+      i === idx ? { ...row, ...patch } : row
+    );
+    updateTraits({ table: nextTable });
+  };
+
+  const updateTraitEffect = (
+    idx: number,
+    key: keyof BaseLifeTraitEffects,
+    value: number | boolean | undefined
+  ) => {
+    const row = tr.table[idx];
+    if (!row) return;
+    const nextEffects: BaseLifeTraitEffects = { ...row.effects };
+    if (value === undefined || value === false) {
+      delete nextEffects[key];
+    } else {
+      (nextEffects as Record<string, number | boolean>)[key] = value;
+    }
+    updateTraitRow(idx, { effects: nextEffects });
+  };
+
+  const addTraitRow = () => {
+    const existingIds = new Set(tr.table.map((r) => r.id));
+    let n = tr.table.length + 1;
+    let id = `custom_trait_${n}`;
+    while (existingIds.has(id)) {
+      n += 1;
+      id = `custom_trait_${n}`;
+    }
+    const newRow: BaseLifeTraitDef = {
+      id,
+      nameVi: `${t('admin.baselife.traits.newVi')} ${n}`,
+      nameEn: `${t('admin.baselife.traits.newEn')} ${n}`,
+      positive: true,
+      weight: 10,
+      effects: { incomePct: 5 },
+    };
+    updateTraits({ table: [...tr.table, newRow] });
+  };
+
+  const removeTraitRow = (idx: number) => {
+    if (tr.table.length <= 1) return;
+    updateTraits({ table: tr.table.filter((_, i) => i !== idx) });
+  };
+
+  const resetSection = () => {
+    const def = cloneBaseLifeConfig(DEFAULT_BASE_LIFE_CONFIG);
+    commitConfig({ ...cfg, traits: def.traits }, t('admin.baselife.resetBtn'));
+  };
+
+  return (
+    <div data-testid="admin-baselife-traits-block" className="space-y-3 min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span
+          data-testid="admin-baselife-traits-old-note"
+          className="text-[11px] text-slate-400"
+        >
+          {t('admin.baselife.traits.oldMapNote')}
+        </span>
+        <ResetSectionButton
+          testId="admin-baselife-reset-traits"
+          label={t('admin.baselife.resetBtn')}
+          onClick={resetSection}
+        />
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 min-w-0">
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.baselife.traits.maxPerBase')}
+          </span>
+          <LiveNumberInput
+            testId="admin-baselife-traits-maxPerBase"
+            value={tr.maxPerBase}
+            min={0}
+            onCommit={(val) => updateTraits({ maxPerBase: val })}
+          />
+          <span className="text-[10px] text-violet-300 block leading-snug">
+            {t('admin.baselife.traits.maxPerBaseEx', { n: tr.maxPerBase })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.baselife.traits.chanceNonePct')}
+          </span>
+          <LiveNumberInput
+            testId="admin-baselife-traits-chanceNonePct"
+            value={tr.chanceNonePct}
+            min={0}
+            max={100}
+            onCommit={(val) => updateTraits({ chanceNonePct: val })}
+          />
+          <span className="text-[10px] text-violet-300 block leading-snug">
+            {t('admin.baselife.traits.chanceNoneEx', { pct: tr.chanceNonePct })}
+          </span>
+        </label>
+      </div>
+
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[11px] font-semibold text-slate-300">
+          {tr.table.length} {t('admin.baselifeSection.traits.title')}
+        </span>
+        <button
+          type="button"
+          data-testid="admin-baselife-trait-add"
+          onClick={addTraitRow}
+          className="h-8 px-2.5 rounded border border-violet-500/50 bg-violet-500/15 hover:bg-violet-500/25 text-violet-200 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+        >
+          <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+          <span>{t('admin.baselife.traits.addRowBtn')}</span>
+        </button>
+      </div>
+
+      <div className="overflow-x-auto rounded border border-slate-800 max-w-full">
+        <table className="w-full min-w-[920px] text-left border-collapse text-xs">
+          <thead className="bg-slate-900/90 text-[11px] text-slate-300">
+            <tr>
+              <th className="px-2 py-2 border-b border-slate-800">
+                {t('admin.baselife.traits.colNameVi')}
+              </th>
+              <th className="px-2 py-2 border-b border-slate-800">
+                {t('admin.baselife.traits.colNameEn')}
+              </th>
+              <th className="px-2 py-2 border-b border-slate-800">
+                {t('admin.baselife.traits.colPolarity')}
+              </th>
+              <th className="px-2 py-2 border-b border-slate-800">
+                {t('admin.baselife.traits.colWeight')}
+              </th>
+              <th className="px-2 py-2 border-b border-slate-800">
+                {t('admin.baselife.traits.colEffects')}
+              </th>
+              <th className="px-2 py-2 border-b border-slate-800">
+                {t('admin.baselife.traits.colDelete')}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {tr.table.map((row, idx) => (
+              <tr
+                key={row.id}
+                data-testid={`admin-baselife-trait-row-${row.id}`}
+                className="border-b border-slate-800/70 odd:bg-slate-950/40"
+              >
+                <td className="px-2 py-2 align-top">
+                  <input
+                    type="text"
+                    data-testid={`admin-baselife-trait-nameVi-${row.id}`}
+                    aria-label={`${row.id} VI`}
+                    value={row.nameVi}
+                    onChange={(e) =>
+                      updateTraitRow(idx, { nameVi: e.target.value })
+                    }
+                    className="w-36 h-7 px-2 rounded border border-slate-700 bg-slate-900 text-xs text-slate-100"
+                  />
+                </td>
+                <td className="px-2 py-2 align-top">
+                  <input
+                    type="text"
+                    data-testid={`admin-baselife-trait-nameEn-${row.id}`}
+                    aria-label={`${row.id} EN`}
+                    value={row.nameEn}
+                    onChange={(e) =>
+                      updateTraitRow(idx, { nameEn: e.target.value })
+                    }
+                    className="w-36 h-7 px-2 rounded border border-slate-700 bg-slate-900 text-xs text-slate-200"
+                  />
+                </td>
+                <td className="px-2 py-2 align-top">
+                  <select
+                    data-testid={`admin-baselife-trait-positive-${row.id}`}
+                    value={row.positive ? 'positive' : 'negative'}
+                    onChange={(e) =>
+                      updateTraitRow(idx, {
+                        positive: e.target.value === 'positive',
+                      })
+                    }
+                    className="h-7 px-1.5 rounded border border-slate-700 bg-slate-900 text-xs text-slate-100"
+                  >
+                    <option value="positive">
+                      {t('admin.baselife.traits.positiveLabel')}
+                    </option>
+                    <option value="negative">
+                      {t('admin.baselife.traits.negativeLabel')}
+                    </option>
+                  </select>
+                </td>
+                <td className="px-2 py-2 align-top">
+                  <LiveNumberInput
+                    testId={`admin-baselife-trait-weight-${row.id}`}
+                    value={row.weight}
+                    min={0}
+                    onCommit={(val) => updateTraitRow(idx, { weight: val })}
+                    className="w-16 h-7 px-1.5 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100"
+                  />
+                </td>
+                <td className="px-2 py-2 align-top">
+                  <div className="flex flex-wrap items-center gap-1.5 min-w-[420px]">
+                    {TRAIT_NUMERIC_EFFECT_KEYS.map((key) => {
+                      const isFloat = key === 'pirateMult';
+                      return (
+                        <label
+                          key={key}
+                          className="inline-flex items-center gap-1 text-[10px] text-slate-400"
+                        >
+                          <span>{t(`admin.baselife.traits.eff.${key}`)}</span>
+                          <OptionalNumberInput
+                            testId={`admin-baselife-trait-eff-${row.id}-${key}`}
+                            value={row.effects[key]}
+                            min={isFloat ? 0 : undefined}
+                            step={isFloat ? 0.1 : 1}
+                            integer={!isFloat}
+                            onCommit={(val) => updateTraitEffect(idx, key, val)}
+                            className="w-14 h-7 px-1 rounded border border-slate-700 bg-slate-900 text-[11px] font-mono-nums text-slate-100"
+                          />
+                        </label>
+                      );
+                    })}
+                    <label className="inline-flex items-center gap-1 text-[10px] text-slate-300 cursor-pointer ml-1">
+                      <input
+                        type="checkbox"
+                        data-testid={`admin-baselife-trait-eff-${row.id}-hiddenFromIntel`}
+                        checked={Boolean(row.effects.hiddenFromIntel)}
+                        onChange={(e) =>
+                          updateTraitEffect(
+                            idx,
+                            'hiddenFromIntel',
+                            e.target.checked
+                          )
+                        }
+                        className="w-3.5 h-3.5 accent-violet-400 cursor-pointer"
+                      />
+                      <span>{t('admin.baselife.traits.hiddenFromIntel')}</span>
+                    </label>
+                  </div>
+                </td>
+                <td className="px-2 py-2 align-top">
+                  <button
+                    type="button"
+                    data-testid={`admin-baselife-trait-remove-${row.id}`}
+                    disabled={tr.table.length <= 1}
+                    aria-label={`${t('admin.baselife.traits.colDelete')} ${row.id}`}
+                    onClick={() => removeTraitRow(idx)}
+                    className={`h-7 px-2 rounded border inline-flex items-center justify-center ${
+                      tr.table.length <= 1
+                        ? 'border-slate-800 bg-slate-950 text-slate-600 cursor-not-allowed'
+                        : 'border-red-500/40 bg-red-500/10 hover:bg-red-500/20 text-red-300 cursor-pointer'
+                    }`}
+                  >
+                    <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+

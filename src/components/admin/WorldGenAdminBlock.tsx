@@ -11,6 +11,7 @@ import {
   MIN_GENERATED_BASES,
   normalizeSeedText,
 } from '../../engine/mapGenerator';
+import { sanitizeNationConfig } from '../../engine/nationConfig';
 import { useI18n } from '../../i18n';
 import { useGameStore } from '../../store/useGameStore';
 import type { MapPackDefinition } from '../../types/game';
@@ -32,6 +33,11 @@ export function WorldGenAdminBlock({ onFlash }: WorldGenAdminBlockProps) {
   const applyWorldAndResetProgress = useGameStore(
     (s) => s.applyWorldAndResetProgress
   );
+  const rawNationConfig = useGameStore((s) => s.adminConfig?.nation);
+  const enemyNamePool = useMemo(
+    () => sanitizeNationConfig(rawNationConfig).enemy.namePool,
+    [rawNationConfig]
+  );
 
   const [nodeCountInput, setNodeCountInput] = useState(
     String(DEFAULT_GENERATED_BASES)
@@ -40,6 +46,7 @@ export function WorldGenAdminBlock({ onFlash }: WorldGenAdminBlockProps) {
   const [nameSetId, setNameSetId] = useState(DEFAULT_MAP_NAME_SET_ID);
   const [alliedCapitalInput, setAlliedCapitalInput] = useState('');
   const [enemyCapitalInput, setEnemyCapitalInput] = useState('');
+  const [enemyFactionInput, setEnemyFactionInput] = useState('');
   const [resetProgress, setResetProgress] = useState(false);
   const [pending, setPending] = useState<PendingWorldConfirm | null>(null);
   const [resetConfirmText, setResetConfirmText] = useState('');
@@ -63,6 +70,8 @@ export function WorldGenAdminBlock({ onFlash }: WorldGenAdminBlockProps) {
         nameSetId,
         alliedCapitalName: alliedCapitalInput,
         enemyCapitalName: enemyCapitalInput,
+        enemyFactionName: enemyFactionInput,
+        enemyNamePool,
       }),
     [
       effectiveCount,
@@ -71,6 +80,8 @@ export function WorldGenAdminBlock({ onFlash }: WorldGenAdminBlockProps) {
       nameSetId,
       alliedCapitalInput,
       enemyCapitalInput,
+      enemyFactionInput,
+      enemyNamePool,
     ]
   );
 
@@ -79,6 +90,21 @@ export function WorldGenAdminBlock({ onFlash }: WorldGenAdminBlockProps) {
     previewPack.nodes.find(
       (n) => n.id !== previewPack.nodes[0]?.id && n.baseType === 'capital'
     )?.name ?? '';
+  const previewEnemyFactionName =
+    previewPack.enemyFactionName ?? enemyNamePool[0] ?? '';
+
+  const handleRollEnemyFactionName = () => {
+    if (enemyNamePool.length === 0) return;
+    const current = enemyFactionInput.trim();
+    const candidates =
+      enemyNamePool.length > 1
+        ? enemyNamePool.filter((n) => n !== current)
+        : enemyNamePool;
+    const picked =
+      candidates[Math.floor(Math.random() * candidates.length)] ??
+      enemyNamePool[0];
+    setEnemyFactionInput(picked);
+  };
 
   const initialContestedCount = useMemo(() => {
     const startId = previewPack.defaultSelectedNodeId;
@@ -105,6 +131,8 @@ export function WorldGenAdminBlock({ onFlash }: WorldGenAdminBlockProps) {
       nameSetId,
       alliedCapitalName: alliedCapitalInput,
       enemyCapitalName: enemyCapitalInput,
+      enemyFactionName: enemyFactionInput,
+      enemyNamePool,
     });
     setPending({
       pack,
@@ -284,6 +312,51 @@ export function WorldGenAdminBlock({ onFlash }: WorldGenAdminBlockProps) {
             {t('admin.worldGen.capitalName.ex', { name: previewEnemyCapName })}
           </span>
         </label>
+
+        {/* Enemy faction name */}
+        <div className="md:col-span-2 p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 min-w-0">
+          <label
+            htmlFor="world-gen-enemy-faction-input"
+            className="text-xs font-semibold text-slate-200 block"
+          >
+            {t('admin.worldGen.enemyFaction.title')}
+          </label>
+          <span className="text-[11px] text-slate-400 leading-snug block">
+            {t('admin.worldGen.enemyFaction.desc')}
+          </span>
+          <div className="flex flex-wrap items-center gap-2 pt-1 min-w-0">
+            <input
+              id="world-gen-enemy-faction-input"
+              type="text"
+              data-testid="world-gen-enemy-faction-input"
+              value={enemyFactionInput}
+              onChange={(e) => setEnemyFactionInput(e.target.value)}
+              className="flex-1 min-w-[140px] h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs text-slate-100"
+            />
+            <button
+              type="button"
+              data-testid="world-gen-enemy-faction-random"
+              aria-label={t('admin.worldGen.enemyFaction.random')}
+              title={t('admin.worldGen.enemyFaction.random')}
+              onClick={handleRollEnemyFactionName}
+              className="h-9 px-2.5 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-semibold inline-flex items-center justify-center cursor-pointer shrink-0"
+            >
+              🎲
+            </button>
+          </div>
+          <span
+            data-testid="world-gen-enemy-faction-example"
+            className="text-[11px] text-sky-300 leading-snug block pt-0.5 break-words"
+          >
+            {enemyFactionInput.trim().length > 0
+              ? t('admin.worldGen.enemyFaction.exCustom', {
+                  name: previewEnemyFactionName,
+                })
+              : t('admin.worldGen.enemyFaction.exEmpty', {
+                  name: previewEnemyFactionName,
+                })}
+          </span>
+        </div>
       </div>
 
       {/* Optional progress reset checkbox */}

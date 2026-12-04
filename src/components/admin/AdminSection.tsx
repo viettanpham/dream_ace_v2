@@ -4,17 +4,30 @@ import {
   useEffect,
   useRef,
   useState,
+  type CSSProperties,
   type ReactNode,
 } from 'react';
-import { ChevronDown, ChevronRight } from 'lucide-react';
+import { ChevronDown, ChevronRight, type LucideIcon } from 'lucide-react';
+import {
+  getAdminSectionMeta,
+  sanitizeAdminThemeColor,
+} from './adminSectionMeta';
 
 export type AdminSectionsBatchAction = 'collapse' | 'expand' | null;
+
+export interface AdminSectionFocusRequest {
+  id: string;
+  version: number;
+}
 
 interface AdminSectionsContextValue {
   action: AdminSectionsBatchAction;
   version: number;
+  focus: AdminSectionFocusRequest | null;
   collapseAll: () => void;
   expandAll: () => void;
+  focusSection: (id: string) => void;
+  clearFocus: () => void;
 }
 
 const AdminSectionsContext = createContext<AdminSectionsContextValue | null>(null);
@@ -52,6 +65,7 @@ export function AdminSectionsProvider({ children }: { children: ReactNode }) {
     action: null,
     version: 0,
   });
+  const [focus, setFocus] = useState<AdminSectionFocusRequest | null>(null);
 
   const collapseAll = () => {
     setState((prev) => ({ action: 'collapse', version: prev.version + 1 }));
@@ -61,13 +75,24 @@ export function AdminSectionsProvider({ children }: { children: ReactNode }) {
     setState((prev) => ({ action: 'expand', version: prev.version + 1 }));
   };
 
+  const focusSection = (id: string) => {
+    setFocus((prev) => ({ id, version: (prev?.version ?? 0) + 1 }));
+  };
+
+  const clearFocus = () => {
+    setFocus(null);
+  };
+
   return (
     <AdminSectionsContext.Provider
       value={{
         action: state.action,
         version: state.version,
+        focus,
         collapseAll,
         expandAll,
+        focusSection,
+        clearFocus,
       }}
     >
       {children}
@@ -117,6 +142,8 @@ export interface AdminSectionProps {
   title: string;
   description?: string;
   defaultOpen?: boolean;
+  icon?: LucideIcon;
+  color?: string;
   children?: ReactNode;
 }
 
@@ -125,14 +152,26 @@ export function AdminSection({
   title,
   description,
   defaultOpen = false,
+  icon,
+  color,
   children,
 }: AdminSectionProps) {
   const ctx = useAdminSections();
+  const meta = getAdminSectionMeta(id);
+  const SectionIcon = icon ?? meta.icon;
+  const accent = color
+    ? sanitizeAdminThemeColor(color, meta.color)
+    : meta.color;
+  const accentStyle = { '--admin-accent': accent } as CSSProperties;
   const [open, setOpen] = useState<boolean>(() => {
     const stored = readStoredOpenState(id);
     return stored !== null ? stored : defaultOpen;
   });
+  const [highlighted, setHighlighted] = useState(false);
+  const sectionRef = useRef<HTMLElement | null>(null);
   const seenVersionRef = useRef<number>(ctx?.version ?? 0);
+  const seenFocusVersionRef = useRef<number>(0);
+  const pendingScrollRef = useRef<boolean>(false);
 
   useEffect(() => {
     if (!ctx) return;
@@ -147,6 +186,36 @@ export function AdminSection({
     }
   }, [ctx, ctx?.version, ctx?.action, id]);
 
+  useEffect(() => {
+    const focusReq = ctx?.focus;
+    if (!focusReq || focusReq.id !== id) return;
+    if (focusReq.version === seenFocusVersionRef.current) return;
+    seenFocusVersionRef.current = focusReq.version;
+    pendingScrollRef.current = true;
+    setOpen(true);
+    writeStoredOpenState(id, true);
+    setHighlighted(true);
+  }, [ctx?.focus, id]);
+
+  useEffect(() => {
+    if (!open || !pendingScrollRef.current) return;
+    pendingScrollRef.current = false;
+    const el = sectionRef.current;
+    if (el && typeof el.scrollIntoView === 'function') {
+      el.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    }
+  }, [open, ctx?.focus]);
+
+  useEffect(() => {
+    if (!highlighted) return;
+    const timer = window.setTimeout(() => {
+      setHighlighted(false);
+    }, 1500);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [highlighted]);
+
   const toggle = () => {
     setOpen((prev) => {
       const next = !prev;
@@ -159,8 +228,15 @@ export function AdminSection({
 
   return (
     <section
+      ref={sectionRef}
       data-testid={`admin-section-${id}`}
-      className="rounded-lg border border-slate-800 bg-[#0D1422] min-w-0"
+      data-focused={highlighted ? 'true' : undefined}
+      style={accentStyle}
+      className={`rounded-lg border border-slate-800 border-l-4 border-l-[var(--admin-accent)] bg-[#0D1422] [&:nth-of-type(even)]:bg-[#131D31] min-w-0 transition-shadow duration-300 ${
+        highlighted
+          ? 'ring-2 ring-[var(--admin-accent)] ring-offset-2 ring-offset-[#0A101B]'
+          : ''
+      }`}
     >
       <button
         type="button"
@@ -179,17 +255,24 @@ export function AdminSection({
             e.preventDefault();
           }
         }}
-        className="w-full px-3.5 py-2.5 flex items-start gap-2 text-left cursor-pointer hover:bg-slate-800/40 rounded-lg transition-colors min-w-0"
+        className="w-full px-3.5 py-2 flex items-start gap-2.5 text-left cursor-pointer hover:bg-slate-800/40 rounded-lg transition-colors min-w-0"
       >
-        <span className="mt-0.5 text-slate-400 shrink-0">
+        <span className="h-7 flex items-center text-slate-400 shrink-0">
           {open ? (
             <ChevronDown className="w-4 h-4" />
           ) : (
             <ChevronRight className="w-4 h-4" />
           )}
         </span>
+        <span
+          data-testid={`admin-section-icon-${id}`}
+          style={accentStyle}
+          className="w-7 h-7 rounded-md flex items-center justify-center shrink-0 bg-[color-mix(in_srgb,var(--admin-accent)_15%,transparent)] text-[var(--admin-accent)]"
+        >
+          <SectionIcon className="w-4 h-4" aria-hidden="true" />
+        </span>
         <span className="min-w-0 flex-1">
-          <span className="block text-xs sm:text-sm font-bold text-slate-200 break-words">
+          <span className="block text-xs sm:text-sm font-bold text-[var(--admin-accent)] break-words">
             {title}
           </span>
           {description && (

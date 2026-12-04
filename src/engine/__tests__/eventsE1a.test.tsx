@@ -8,6 +8,7 @@ import {
   cloneDefaultEvents,
   DEFAULT_EVENT_TIMEZONE,
   EVENT_ICON_ID_SET,
+  SYS_EVENT_ENEMY_REINFORCE_ID,
   SYS_EVENT_GOLDEN_HOUR_ID,
   SYS_EVENT_WP_WEEK_ID,
 } from '../../data/events';
@@ -75,7 +76,7 @@ describe('TASK E1a — Global events: data model, state, modifiers applied once'
   it('1) weekly window handles standard Sat-Sun, across midnight, and Sunday->Monday wrap in Asia/Ho_Chi_Minh', () => {
     // Default sys templates are disabled by default and use EV group icons
     const defaults = cloneDefaultEvents();
-    expect(defaults).toHaveLength(2);
+    expect(defaults).toHaveLength(3);
     const golden = defaults.find((e) => e.id === SYS_EVENT_GOLDEN_HOUR_ID)!;
     const wpWeek = defaults.find((e) => e.id === SYS_EVENT_WP_WEEK_ID)!;
     expect(golden.enabled).toBe(false);
@@ -620,11 +621,12 @@ describe('TASK E1a — Global events: data model, state, modifiers applied once'
 
     const migrated = migrateSaveData(v15Raw, 15, mulberry32(55));
     expect(migrated.adminConfig.eventTimezone).toBe('Asia/Ho_Chi_Minh');
-    expect(migrated.adminConfig.events).toHaveLength(2);
+    expect(migrated.adminConfig.events).toHaveLength(3);
     expect(migrated.adminConfig.events!.every((e) => !e.enabled)).toBe(true);
     expect(migrated.adminConfig.events!.map((e) => e.id)).toEqual([
       SYS_EVENT_GOLDEN_HOUR_ID,
       SYS_EVENT_WP_WEEK_ID,
+      SYS_EVENT_ENEMY_REINFORCE_ID,
     ]);
     expect(migrated.adminConfig.eventCaps?.exp).toEqual({
       maxPct: 200,

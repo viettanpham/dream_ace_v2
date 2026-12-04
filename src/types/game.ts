@@ -421,6 +421,83 @@ export interface MapLaneDefinition {
   to: string;
 }
 
+export interface BaseLifeGarrisonState {
+  ready: number;
+  damagedUntil: number[];
+}
+
+export interface BaseLifeBuildingState {
+  id: string;
+  level: number;
+  doneDay: number | null;
+  prebuilt?: boolean;
+  buildPayer?: 'base' | 'commander';
+  buildCost?: number;
+}
+
+export type BaseMissionKind =
+  | 'tuan_tra'
+  | 'ho_tong'
+  | 'trinh_sat'
+  | 'truy_quet';
+
+export interface BaseMission {
+  id: string;
+  kind: BaseMissionKind;
+  targetId?: string;
+  expiresDay: number;
+  size?: BattleSize;
+  rewardCredits: number;
+  rewardWp: number;
+}
+
+export interface BaseEffectRow {
+  key: string;
+  value: number;
+  src: string;
+}
+
+export interface BaseLifeState {
+  tier: number;
+  pop: number;
+  supply: number;
+  score: number;
+  traits: string[];
+  fund: number;
+  garrison: BaseLifeGarrisonState;
+  support: BaseLifeGarrisonState;
+  buildings: BaseLifeBuildingState[];
+  lastUpdateDay: number;
+  lastPopMilestonePct?: number;
+  buildsStarted?: number;
+  autoRefill?: boolean;
+  missions?: BaseMission[];
+  intelUntil?: number;
+  effectRows?: BaseEffectRow[];
+}
+
+export type WorldNewsKind =
+  | 'security_band'
+  | 'pop_milestone'
+  | 'supply_low'
+  | 'skirmish'
+  | 'raid'
+  | 'garrison'
+  | 'building'
+  | 'economy'
+  | 'mission'
+  | 'managers'
+  | 'policy'
+  | 'enemy_leader';
+
+export interface WorldNewsEntry {
+  day: number;
+  kind: WorldNewsKind;
+  sectorId: string;
+  otherId?: string;
+  params?: Record<string, string | number | boolean>;
+}
+
 export interface BaseRuntimeState {
   faction: BaseFaction;
   status: BaseStatus;
@@ -428,11 +505,13 @@ export interface BaseRuntimeState {
   underAttack: boolean;
   attackCountdownMonths: number; // >0 when underAttack
   attackFromSectorId: string | null;
+  raidDeadlineDay?: number;
   siegeShield?: number;
   siegeHp?: number;
   lastAttackedMonth?: number;
   lastRepairHpMonth?: number;
   lastRepairShieldMonth?: number;
+  life?: BaseLifeState;
 }
 
 export interface HiredWingmanBuff {
@@ -505,6 +584,8 @@ export interface MapPackDefinition {
   baseTypes: Record<BaseType, MapBaseTypeMeta>;
   nodes: SectorDefinition[];
   lanes: MapLaneDefinition[];
+  enemyFactionName?: string;
+  worldSeed?: string;
 }
 
 export type EquipmentSlot =
@@ -786,7 +867,13 @@ export interface WpMarketOffer {
   battlesCount?: number;
 }
 
-export type InventorySlotFilter = EquipmentSlot | 'all' | 'consumables';
+export type InventorySlotFilter =
+  | EquipmentSlot
+  | 'all'
+  | 'consumables'
+  | 'supplies'
+  | 'chests'
+  | 'cards';
 
 export type InventoryUsabilityFilter = 'all' | 'selected_gear' | 'any_gear';
 
@@ -1150,6 +1237,19 @@ export interface WorldClockState {
   speedMode: WorldClockSpeedMode;
   secondsPerDay: number;
   paused: boolean;
+  nextMonthAtDay?: number | null;
+  lastSimDay?: number | null;
+}
+
+export interface WorldTimeConfig {
+  monthSeconds: number;
+  daysPerMonth: number;
+  maxCatchUpDays: number;
+  maxMonthsPerTick: number;
+  pauseInBattle: boolean;
+  tickSeconds: number;
+  startYear?: number;
+  calendarV2?: boolean;
 }
 
 export interface PilotAccount {
@@ -1183,6 +1283,186 @@ export interface PilotAccount {
   activeBuffs?: Partial<Record<BuffCardKind, ActiveBuffEntry>>;
   starterEventGranted?: string[];
   eventState?: Record<string, PilotEventStateEntry>;
+  nationFund?: number;
+  worldNews?: WorldNewsEntry[];
+  managers?: PilotManagersState;
+  nationInbox?: PilotNationInboxState;
+  nationWithdraw?: PilotNationWithdrawState;
+  nationLedger?: NationLedgerEntry[];
+  nationPolicies?: PilotNationPoliciesState;
+  enemyFaction?: PilotEnemyFactionState;
+  enemyManagers?: PilotEnemyManagersState;
+}
+
+export type ManagerStatus = 'candidate' | 'reserve' | 'active' | 'transfer';
+
+export interface ManagerStateEntry {
+  status: ManagerStatus;
+  sectorId?: string;
+  arriveDay?: number;
+  locked?: boolean;
+  unpaidMonths?: number;
+}
+
+export interface PilotManagersState {
+  byId: Record<string, ManagerStateEntry>;
+  candidateIds: string[];
+  candidatesMonth: number;
+  auto?: boolean;
+}
+
+export type ManagerActionPayer = 'nation' | 'commander';
+
+export type ManagerActionReason =
+  | 'switch_off'
+  | 'not_allied'
+  | 'no_money'
+  | 'seat_full_locked'
+  | 'in_transfer'
+  | 'invalid_manager'
+  | 'already_hired'
+  | 'not_hired';
+
+export interface ManagerActionResult {
+  ok: boolean;
+  reason?: ManagerActionReason;
+  cost?: number;
+}
+
+export type NationInboxCouncilPick = 'approve' | 'partial' | 'reject';
+
+export type NationInboxChoice =
+  | 'approve'
+  | 'partial'
+  | 'commander_wallet'
+  | 'reject';
+
+export type NationInboxStatus =
+  | 'open'
+  | 'approved'
+  | 'rejected'
+  | 'expired'
+  | 'auto';
+
+export type NationInboxResolvedBy = 'commander' | 'council' | 'system';
+
+export interface NationInboxItem {
+  id: string;
+  kind: NationInboxKind;
+  action: NationInboxActionKey;
+  sectorId?: string;
+  amount?: number;
+  payload?: Record<string, unknown>;
+  risk: NationRiskLevel;
+  createdDay: number;
+  deadlineDay: number;
+  councilPick: NationInboxCouncilPick;
+  councilAmount?: number;
+  status: NationInboxStatus;
+  resolvedBy?: NationInboxResolvedBy;
+}
+
+export interface PilotNationInboxState {
+  items: NationInboxItem[];
+}
+
+export interface PilotNationWithdrawState {
+  month: number;
+  amount: number;
+  fundMonthStart?: number;
+}
+
+export type NationLedgerKind =
+  | 'income'
+  | 'subsidy_auto'
+  | 'subsidy_inbox'
+  | 'salary'
+  | 'hire'
+  | 'deposit'
+  | 'withdraw';
+
+export interface NationLedgerEntry {
+  day: number;
+  kind: NationLedgerKind;
+  amount: number;
+  sectorId?: string;
+}
+
+export type NationInboxActionReason =
+  | 'not_found'
+  | 'already_closed'
+  | 'no_money'
+  | 'not_allied'
+  | 'invalid_choice';
+
+export interface NationInboxActionResult {
+  ok: boolean;
+  reason?: NationInboxActionReason;
+  item?: NationInboxItem;
+}
+
+export type NationWithdrawReason =
+  | 'switch_off'
+  | 'invalid_amount'
+  | 'limit_exceeded'
+  | 'no_money';
+
+export interface NationWithdrawResult {
+  ok: boolean;
+  reason?: NationWithdrawReason;
+  amount?: number;
+  remainingLimit?: number;
+}
+
+export interface PilotNationPoliciesState {
+  slots: Array<string | null>;
+  manual: boolean[];
+  lastProposalMonth?: number;
+}
+
+export interface CouncilPolicyPayload {
+  slot: number;
+  from: string | null;
+  to: string | null;
+  votesFor: number;
+  votesAgainst: number;
+  votes: Array<Record<string, boolean>>;
+}
+
+export type PolicyActionReason =
+  | 'switch_off'
+  | 'invalid_slot'
+  | 'invalid_policy'
+  | 'duplicate_policy';
+
+export interface PolicyActionResult {
+  ok: boolean;
+  reason?: PolicyActionReason;
+}
+
+export type EnemyLeaderHistoryReason = 'reelected' | 'replaced' | 'max_terms';
+
+export interface EnemyLeaderHistoryEntry {
+  leaderId: string;
+  fromMonth: number;
+  toMonth: number;
+  reason: EnemyLeaderHistoryReason;
+}
+
+export interface PilotEnemyFactionState {
+  name: string;
+  leaderId: string | null;
+  termStartMonth: number;
+  termsServed: number;
+  approval: number;
+  approvalVss: number;
+  startHostileCount: number;
+  startAlliedCount: number;
+  history: EnemyLeaderHistoryEntry[];
+}
+
+export interface PilotEnemyManagersState {
+  byId: Record<string, string | null>;
 }
 
 export type EnemyArchetype = 'drone' | 'gunship' | 'sniper' | 'repair_ship';
@@ -1259,8 +1539,11 @@ export interface CombatUnit {
   revealedThisRound?: boolean;
   lastActionWasBuff?: boolean;
   eventDamagePct?: number;
+  garrisonFrom?: string;
   animState: UnitAnimState;
 }
+
+export const CLOAKED_SHIP_LOG_TOKEN = '__CLOAKED_SHIP__';
 
 export type ActionType = 'attack' | 'skill' | 'defend';
 
@@ -1332,6 +1615,7 @@ export type CombatLogTag =
 export type CombatLogTemplateKey =
   | 'log.battleStart'
   | 'log.defenderReinforcements'
+  | 'log.enemyThreat'
   | 'log.activeEvent'
   | 'log.sectorSupply'
   | 'log.npcBuffCards'
@@ -1520,6 +1804,7 @@ export interface BattleEvent {
   spSpent?: number;
   skillId?: string;
   statusId?: StatusEffectType;
+  dotSourceId?: string;
   flags?: BattleEventFlags;
 }
 
@@ -1553,6 +1838,7 @@ export interface UnitBattleStats {
   hp: number;
   maxHp: number;
   damageDealt: number;
+  dotDamage: number;
   damageTakenHp: number;
   damageTakenShield: number;
   damageTakenTotal: number;
@@ -1578,6 +1864,8 @@ export interface UnitBattleStats {
 export interface TeamBattleStats {
   side: CombatSide;
   damageDealt: number;
+  dotDamage: number;
+  dotDamageUnattributed: number;
   damageTakenHp: number;
   damageTakenShield: number;
   damageTakenTotal: number;
@@ -1627,6 +1915,19 @@ export interface BattleStatsSummary {
   };
 }
 
+export interface BattleChiVienEntry {
+  id: string;
+  n: number;
+  arrived: boolean;
+}
+
+export interface BattleLifeInfo {
+  band: BaseLifeSecurityBand;
+  score: number;
+  garrisonJoined: number;
+  chiVien: BattleChiVienEntry[];
+}
+
 export interface BattleState {
   sectorId: string;
   kind?: BattleKind;
@@ -1658,6 +1959,7 @@ export interface BattleState {
   turnLockedSkillIds?: string[];
   prestage?: PrestageState;
   voice?: BattleVoiceState;
+  lifeInfo?: BattleLifeInfo;
   activeEventIds?: string[];
   startedAtMs?: number;
   isResolving: boolean;
@@ -1924,6 +2226,14 @@ export interface SupplyBuffMultPctConfig {
   crit: number;
 }
 
+export type FrameFxMode = 'float' | 'badges' | 'nudge' | 'flash' | 'off';
+
+export interface FrameFxConfig {
+  mediumMode: FrameFxMode;
+  largeMode: FrameFxMode;
+  maxTotal: number;
+}
+
 export interface AdminConfig {
   godMode: boolean;
   oneHitKills: boolean;
@@ -1956,6 +2266,17 @@ export interface AdminConfig {
   cardPopupZoneHeightPct?: number;
   cardPopupStartScalePct?: number;
   cardPopupEndScalePct?: number;
+  cardPopupLanesEnabled?: boolean;
+  cardPopupFlightDir?: 'out' | 'in';
+  cardPopupLaneMap?: Partial<
+    Record<
+      'hpLoss' | 'hpGain' | 'shieldLoss' | 'shieldGain' | 'buff' | 'debuff',
+      'z1' | 'z2' | 'z3' | 'z4' | 'z5L' | 'z5R' | 'z6L' | 'z6R' | 'random'
+    >
+  >;
+  cardPopupFontMinPx?: number;
+  cardPopupFontNormalPx?: number;
+  cardPopupFontMaxPx?: number;
   radarPopupStartScalePct?: number;
   radarPopupSmallScalePct?: number;
   radarPopupLargeScalePct?: number;
@@ -1975,6 +2296,7 @@ export interface AdminConfig {
   logExpandedRecentRounds?: number;
   cardFramesPerRowDesktop?: number;
   cardFramesPerRowPhone?: number;
+  frameFx?: FrameFxConfig;
   supplyLoadoutSlots?: number;
   supplyUsesPerTurn?: number;
   supplyBuffMultPct?: SupplyBuffMultPctConfig;
@@ -2027,7 +2349,370 @@ export interface AdminConfig {
   eventCaps?: Partial<Record<EventModifierTarget, EventCapRule>>;
   eventTimezone?: string;
   reinforcements?: ReinforcementsConfig;
+  worldTime?: WorldTimeConfig;
+  threat?: ThreatConfig;
+  baseLife?: BaseLifeConfig;
+  nation?: NationConfig;
   showRawI18nKeys: boolean;
+}
+
+export interface ThreatAlertTier {
+  minBases: number;
+  shipPct: number;
+  gearPlus: number;
+}
+
+export interface ThreatAlertConfig {
+  enabled: boolean;
+  tiers: ThreatAlertTier[];
+  maxShipPct: number;
+  maxGearPlus: number;
+  minPlusOneShip: boolean;
+  rewardSharePct: number;
+  kinds: Record<BattleKind, boolean>;
+}
+
+export interface ThreatConfig {
+  enemyCountEnabled: boolean;
+  enemyGearEnabled: boolean;
+  alert: ThreatAlertConfig;
+  templateAdded: boolean;
+}
+
+export interface BaseLifeSwitchesConfig {
+  life: boolean;
+  security: boolean;
+  clashes: boolean;
+  garrison: boolean;
+  chiVien: boolean;
+  economy: boolean;
+  buildings: boolean;
+  missions: boolean;
+  traits: boolean;
+}
+
+export interface BaseLifeTierConfig {
+  nameVi: string;
+  nameEn: string;
+  slots: number;
+  garrisonStart: number;
+  garrisonCap: number;
+  popCap: number;
+  incomeMultPct: number;
+  siegeHpMultPct: number;
+}
+
+export interface BaseLifePopulationConfig {
+  birthPctPerDay: number;
+  deathPctPerDay: number;
+  migrationPctPerDay: number;
+  raidLossPct: number;
+  crewPerGear: number;
+  startPopPct: number;
+}
+
+export type BaseLifeSecurityBandKey =
+  | 'rat_an_toan'
+  | 'an_toan'
+  | 'binh_thuong'
+  | 'nguy_co_thap'
+  | 'nguy_co_cao'
+  | 'cang_thang_cao'
+  | 'bi_de_doa'
+  | 'nguy_hiem_cao';
+
+export interface BaseLifeSecurityBand {
+  key: BaseLifeSecurityBandKey;
+  labelVi: string;
+  labelEn: string;
+  min: number;
+  colorHex: string;
+  allyShips: number;
+  enemyShipPct: number;
+  enemyGear: number;
+}
+
+export interface BaseLifeSecurityJumpsConfig {
+  lostBattle: number;
+  unansweredRaid: number;
+  wonDefend: number;
+  patrolWin: number;
+  supplyDelivered: number;
+  skirmishWon: number;
+  skirmishLost: number;
+}
+
+export interface BaseLifeSecurityConfig {
+  bands: BaseLifeSecurityBand[];
+  enemyCapitalLabelVi: string;
+  enemyCapitalLabelEn?: string;
+  ourCapitalScore: number;
+  perHostileNeighbour: number;
+  strongNeighbourMult: number;
+  calmPerGarrisonGear: number;
+  supplyGoodAt: number;
+  supplyGoodCalm: number;
+  supplyBadBelow: number;
+  supplyBadStress: number;
+  jumps: BaseLifeSecurityJumpsConfig;
+}
+
+export interface BaseLifeClashesConfig {
+  minBandKey: BaseLifeSecurityBandKey;
+  clashChanceAtMaxPct: number;
+  raidBandKey: BaseLifeSecurityBandKey;
+  raidRatioPct: number;
+  raidMin: number;
+  raidMax: number;
+  musterDays: number;
+  skirmishesPerUpdate: number;
+  skirmishSiegeShieldDmg: number;
+  skirmishSiegeHpDmg: number;
+}
+
+export interface BaseLifeGarrisonConfig {
+  upkeepPerGearMonth: number;
+  recruitCost: number;
+  autoRefill: boolean;
+  refillEveryDays: number;
+  repairFee: number;
+  repairDays: number;
+  joinDefendMax: number;
+  supportPerBarracksLevel: number;
+  supportHireCost: number;
+  supportUpkeepMonth: number;
+}
+
+export interface BaseLifeChiVienConfig {
+  sendPct: number;
+  keepPct: number;
+  baseChancePct: number;
+  perExtraHopPct: number;
+  perDangerBandPct: number;
+  relayBonusPct: number;
+  capitalHops: number;
+}
+
+export interface BaseLifeSupplyConfig {
+  start: number;
+  decayPerDay: number;
+  decayUnderAttackPerDay: number;
+  buyCostPer10: number;
+  deliveredAmount: number;
+}
+
+export interface BaseLifeEconomyConfig {
+  splitBasePct: number;
+  splitNationPct: number;
+  splitCommanderPct: number;
+  subsidyCapPerMonth: number;
+}
+
+export interface BaseLifeBuildingEffects {
+  popCapPct?: number;
+  repairFeePct?: number;
+  repairDays?: number;
+  repairDaysMinus?: number;
+  supplyDecayPct?: number;
+  tierUp?: number;
+  supportBarracks?: number;
+  supportSlots?: number;
+  incomePct?: number;
+  popGrowthPct?: number;
+  attractionPct?: number;
+  garrisonCapPlus?: number;
+  chiVienPct?: number;
+  tensionRatePct?: number;
+  defPct?: number;
+  enemyShipPct?: number;
+  shieldPctBoth?: number;
+  siegeShieldRegenPct?: number;
+}
+
+export interface BaseLifeBuildingDef {
+  id: string;
+  nameVi: string;
+  nameEn: string;
+  maxLevel: number;
+  minTier: number;
+  capitalOnly: boolean;
+  notForCapital?: boolean;
+  costByLevel: number[];
+  staffPerLevel?: number;
+  effectsByLevel: BaseLifeBuildingEffects[];
+}
+
+export type BaseLifePrebuiltByTier = Record<string, string[]>;
+
+export interface BaseLifeBuildingsConfig {
+  baseBuildDays: number;
+  discountFirstN: number;
+  discountPct: number;
+  staffPerLevel: number;
+  catalog: BaseLifeBuildingDef[];
+  prebuiltByTier: BaseLifePrebuiltByTier;
+}
+
+export interface BaseLifeTraitEffects {
+  defPct?: number;
+  enemyShipPct?: number;
+  pirateMult?: number;
+  hiddenFromIntel?: boolean;
+  incomePct?: number;
+  supplyDecayPct?: number;
+  popGrowthPct?: number;
+  attractionPct?: number;
+  repairSpeedPct?: number;
+  chiVienPct?: number;
+  tensionRatePct?: number;
+  shieldPctBoth?: number;
+  siegeShieldRegenPct?: number;
+  garrisonCapPlus?: number;
+}
+
+export interface BaseLifeTraitDef {
+  id: string;
+  nameVi: string;
+  nameEn: string;
+  positive: boolean;
+  weight: number;
+  effects: BaseLifeTraitEffects;
+}
+
+export interface BaseLifeTraitsConfig {
+  maxPerBase: number;
+  chanceNonePct: number;
+  table: BaseLifeTraitDef[];
+}
+
+export interface BaseLifeConfig {
+  switches: BaseLifeSwitchesConfig;
+  updateEveryDays: 1 | 3;
+  maxCatchUpDays: number;
+  newsSize: number;
+  tiers: BaseLifeTierConfig[];
+  startTierByType: Record<BaseType, number>;
+  population: BaseLifePopulationConfig;
+  security: BaseLifeSecurityConfig;
+  clashes: BaseLifeClashesConfig;
+  garrison: BaseLifeGarrisonConfig;
+  chiVien: BaseLifeChiVienConfig;
+  supply: BaseLifeSupplyConfig;
+  economy: BaseLifeEconomyConfig;
+  buildings: BaseLifeBuildingsConfig;
+  traits: BaseLifeTraitsConfig;
+}
+
+export type NationRiskLevel = 'safe' | 'medium' | 'danger';
+
+export type NationDomain =
+  | 'military'
+  | 'economy'
+  | 'logistics'
+  | 'civil'
+  | 'intel';
+
+export type NationInboxActionKey =
+  | 'subsidy_over_cap'
+  | 'evacuate_base'
+  | 'refugee_relocation'
+  | 'counter_offensive'
+  | 'tax_change'
+  | 'transfer_over_cap'
+  | 'council_policy'
+  | 'general_offensive'
+  | 'abandon_base'
+  | 'national_policy_change'
+  | 'peace_truce'
+  | 'spend_over_half_fund';
+
+export type NationInboxKind = 'subsidy' | 'council_policy';
+
+export interface NationSwitchesConfig {
+  managers: boolean;
+  hr: boolean;
+  subsidyInbox: boolean;
+  withdraw: boolean;
+  policies: boolean;
+  council: boolean;
+  enemyLeaders: boolean;
+  enemyManagers: boolean;
+}
+
+export interface NationManagersConfig {
+  seatsByTier: number[];
+  candidatesPerMonth: number;
+  reserveSalaryPct: number;
+  transferDays: number;
+  unpaidMonthsToLeave: number;
+  autoAssign: boolean;
+  autoHireKeepFundPct: number;
+  needWeights: Record<NationDomain, number>;
+}
+
+export interface NationInboxConfig {
+  autoMaxPctOfFund: number;
+  reservePct: number;
+  deadlineDaysByKind: Record<NationInboxKind, number>;
+  riskByAction: Record<NationInboxActionKey, NationRiskLevel>;
+  historySize: number;
+}
+
+export interface NationWithdrawConfig {
+  pctPerMonth: number;
+  capPerMonth: number;
+}
+
+export interface NationPolicyEffect {
+  key: string;
+  value: number;
+}
+
+export interface NationPolicyDef {
+  id: string;
+  nameVi: string;
+  nameEn: string;
+  effects: NationPolicyEffect[];
+}
+
+export interface NationPoliciesConfig {
+  slots: number;
+  list: NationPolicyDef[];
+}
+
+export interface NationCouncilConfig {
+  proposeEveryMonths: number;
+  voteDays: number;
+  domainLikes: Record<NationDomain, string[]>;
+}
+
+export interface NationEnemyWeightsConfig {
+  calm: number;
+  war: number;
+  fund: number;
+}
+
+export interface NationEnemyConfig {
+  namePool: string[];
+  voidNickname: string;
+  termMonths: number;
+  maxTerms: number;
+  approvalThreshold: number;
+  weights: NationEnemyWeightsConfig;
+  fundHealthyAmount: number;
+  doctrines: Record<string, NationPolicyEffect[]>;
+}
+
+export interface NationConfig {
+  switches: NationSwitchesConfig;
+  managers: NationManagersConfig;
+  inbox: NationInboxConfig;
+  withdraw: NationWithdrawConfig;
+  ledgerSize: number;
+  policies: NationPoliciesConfig;
+  council: NationCouncilConfig;
+  enemy: NationEnemyConfig;
+  managerEffects?: Record<string, NationPolicyEffect[]>;
 }
 
 export interface ReinforcementsRange {
@@ -2166,6 +2851,7 @@ export interface BaseSiegeRepairConfig {
 }
 
 export interface BaseSiegeRaidConfig {
+  enabled?: boolean;
   shieldDamage: number;
   hpDamage: number;
 }
@@ -2364,7 +3050,9 @@ export type EventModifierTarget =
   | 'spRegen'
   | 'critRate'
   | 'dropRate'
-  | 'shopPrice';
+  | 'shopPrice'
+  | 'enemyCount'
+  | 'enemyGear';
 
 export type EventModifierSide = 'player' | 'enemy' | 'both';
 
@@ -2422,6 +3110,6 @@ export interface BattleRewardBonusTotals {
   wp: number;
 }
 
-export type BaseTab = 'gear' | 'warehouse' | 'garage' | 'skill' | 'shop' | 'map';
+export type BaseTab = 'gear' | 'warehouse' | 'garage' | 'skill' | 'shop' | 'map' | 'command' | 'library';
 
 export type ScreenState = 'TITLE' | 'HANGAR' | 'SHOP' | 'BATTLE';

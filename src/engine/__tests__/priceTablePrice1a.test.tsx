@@ -113,7 +113,7 @@ describe('PRICE-1a — Admin item price overrides for supplies & skill cards', (
     });
     act(() => {
       container
-        .querySelector<HTMLButtonElement>('[data-testid="admin-tab-battle"]')!
+        .querySelector<HTMLButtonElement>('[data-testid="admin-tab-shop"]')!
         .click();
     });
 

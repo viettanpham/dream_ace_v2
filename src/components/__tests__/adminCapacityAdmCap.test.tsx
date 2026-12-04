@@ -41,11 +41,17 @@ function renderBattleTab() {
     useGameStore.setState({ adminPanelOpen: true });
     root!.render(createElement(AdminPanel));
   });
-  const battleTab = container!.querySelector<HTMLButtonElement>(
-    '[data-testid="admin-tab-battle"]'
+  const itemsTab = container!.querySelector<HTMLButtonElement>(
+    '[data-testid="admin-tab-items"]'
   )!;
   act(() => {
-    battleTab.click();
+    itemsTab.click();
+  });
+  const capToggle = container!.querySelector<HTMLButtonElement>(
+    '[data-testid="admin-section-toggle-inventory-capacity"]'
+  )!;
+  act(() => {
+    capToggle.click();
   });
 }
 

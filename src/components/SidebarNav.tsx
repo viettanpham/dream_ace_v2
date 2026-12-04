@@ -1,5 +1,7 @@
 import {
   Archive,
+  BookOpen,
+  Landmark,
   Map,
   Rocket,
   ShoppingBag,
@@ -7,9 +9,12 @@ import {
   Warehouse,
   Wrench,
 } from 'lucide-react';
+import { useMemo } from 'react';
+import { sanitizeBaseLifeConfig } from '../engine/baseLifeConfig';
+import { sanitizeNationConfig } from '../engine/nationConfig';
 import { useI18n } from '../i18n';
 import { isBattleActive, useGameStore } from '../store/useGameStore';
-import type { BaseTab } from '../types/game';
+import type { AdminConfig, BaseTab } from '../types/game';
 
 const SIDEBAR_ITEMS: Array<{
   id: BaseTab;
@@ -19,7 +24,9 @@ const SIDEBAR_ITEMS: Array<{
     | 'sidebar.garage'
     | 'sidebar.skill'
     | 'sidebar.shop'
-    | 'sidebar.map';
+    | 'sidebar.map'
+    | 'sidebar.command'
+    | 'sidebar.library';
   icon: typeof Wrench;
 }> = [
   { id: 'gear', labelKey: 'sidebar.gear', icon: Wrench },
@@ -28,12 +35,24 @@ const SIDEBAR_ITEMS: Array<{
   { id: 'skill', labelKey: 'sidebar.skill', icon: Sparkles },
   { id: 'shop', labelKey: 'sidebar.shop', icon: ShoppingBag },
   { id: 'map', labelKey: 'sidebar.map', icon: Map },
+  { id: 'command', labelKey: 'sidebar.command', icon: Landmark },
+  { id: 'library', labelKey: 'sidebar.library', icon: BookOpen },
 ];
+
+export function isCommandTabVisible(
+  adminConfig?: Partial<AdminConfig> | null
+): boolean {
+  const lifeCfg = sanitizeBaseLifeConfig(adminConfig?.baseLife);
+  if (lifeCfg.switches.economy) return true;
+  const nationCfg = sanitizeNationConfig(adminConfig?.nation);
+  return Object.values(nationCfg.switches).some(Boolean);
+}
 
 export function SidebarNav() {
   const { t } = useI18n();
   const activeTab = useGameStore((s) => s.activeTab);
   const pilot = useGameStore((s) => s.pilot);
+  const adminConfig = useGameStore((s) => s.adminConfig);
   const screen = useGameStore((s) => s.screen);
   const battle = useGameStore((s) => s.battle);
   const autoRepeatActive = useGameStore((s) =>
@@ -41,6 +60,24 @@ export function SidebarNav() {
   );
   const setActiveTab = useGameStore((s) => s.setActiveTab);
   const startBattle = useGameStore((s) => s.startBattle);
+  const showCommand = isCommandTabVisible(adminConfig);
+  const visibleItems = showCommand
+    ? SIDEBAR_ITEMS
+    : SIDEBAR_ITEMS.filter((item) => item.id !== 'command');
+
+  const openInboxCount = useMemo(() => {
+    if (!showCommand) return 0;
+    const nationCfg = sanitizeNationConfig(adminConfig?.nation);
+    if (!nationCfg.switches.subsidyInbox && !nationCfg.switches.council) {
+      return 0;
+    }
+    const items = pilot.nationInbox?.items ?? [];
+    let count = 0;
+    for (const item of items) {
+      if (item.status === 'open') count += 1;
+    }
+    return count;
+  }, [showCommand, adminConfig?.nation, pilot.nationInbox]);
 
   const activeGear = pilot.gears[pilot.activeGearId];
   const unspentPoints = activeGear.unspentPoints;
@@ -52,7 +89,7 @@ export function SidebarNav() {
       {/* Desktop / Tablet Left Sidebar (>= 768px) */}
       <aside className="hidden md:flex shrink-0 border-r border-slate-800/90 bg-[#090D15]/95 w-44 flex-col justify-between gap-2 p-3">
         <nav className="flex flex-col gap-1.5" aria-label="Base navigation">
-          {SIDEBAR_ITEMS.map((item) => {
+          {visibleItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
             const isDisabled = item.id === 'warehouse' && warehouseLocked;
@@ -91,6 +128,14 @@ export function SidebarNav() {
                     +{unspentPoints}
                   </span>
                 )}
+                {item.id === 'command' && openInboxCount > 0 && (
+                  <span
+                    data-testid="nav-desktop-command-badge"
+                    className="px-1.5 min-w-[18px] h-[18px] rounded-full bg-rose-600 text-white font-mono-nums text-[10px] font-bold inline-flex items-center justify-center shrink-0"
+                  >
+                    {openInboxCount}
+                  </span>
+                )}
               </button>
             );
           })}
@@ -114,8 +159,8 @@ export function SidebarNav() {
         aria-label="Mobile navigation"
         className="md:hidden fixed bottom-0 inset-x-0 z-30 border-t border-slate-800/95 bg-slate-900/95 pb-safe"
       >
-        <div className="grid grid-cols-6">
-          {SIDEBAR_ITEMS.map((item) => {
+        <div className={showCommand ? 'grid grid-cols-8' : 'grid grid-cols-7'}>
+          {visibleItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
             const isDisabled = item.id === 'warehouse' && warehouseLocked;
@@ -128,7 +173,7 @@ export function SidebarNav() {
                 title={isDisabled ? t('sidebar.warehouseBaseOnly') : undefined}
                 onClick={() => setActiveTab(item.id)}
                 aria-current={isActive ? 'page' : undefined}
-                className={`relative min-w-0 min-h-[56px] py-1.5 px-0.5 flex flex-col items-center justify-center gap-0.5 transition-colors ${
+                className={`relative min-w-0 min-h-[54px] py-1.5 px-0.5 flex flex-col items-center justify-center gap-0.5 transition-colors ${
                   isDisabled
                     ? 'opacity-45 cursor-not-allowed text-slate-500'
                     : isActive
@@ -137,17 +182,25 @@ export function SidebarNav() {
                 }`}
               >
                 {isActive && !isDisabled && (
-                  <span className="absolute top-0 inset-x-1.5 h-0.5 bg-amber-400 rounded-b" />
+                  <span className="absolute top-0 inset-x-1 h-0.5 bg-amber-400 rounded-b" />
                 )}
                 <div className="relative">
-                  <Icon className="w-5 h-5" />
+                  <Icon className="w-4 h-4" />
                   {item.id === 'garage' && unspentPoints > 0 && (
-                    <span className="absolute -top-1.5 -right-3 px-1 min-w-[16px] h-4 rounded-full bg-emerald-500 text-slate-950 font-mono-nums text-[10px] font-bold flex items-center justify-center">
+                    <span className="absolute -top-1.5 -right-2 px-1 min-w-[14px] h-3.5 rounded-full bg-emerald-500 text-slate-950 font-mono-nums text-[9px] font-bold flex items-center justify-center">
                       {unspentPoints}
                     </span>
                   )}
+                  {item.id === 'command' && openInboxCount > 0 && (
+                    <span
+                      data-testid="nav-mobile-command-badge"
+                      className="absolute -top-1.5 -right-2 px-1 min-w-[14px] h-3.5 rounded-full bg-rose-600 text-white font-mono-nums text-[9px] font-bold flex items-center justify-center"
+                    >
+                      {openInboxCount}
+                    </span>
+                  )}
                 </div>
-                <span className="text-[10px] font-semibold leading-tight truncate whitespace-nowrap max-w-full">
+                <span className="text-[9px] font-semibold tracking-tight leading-tight truncate whitespace-nowrap max-w-full">
                   {t(item.labelKey)}
                 </span>
               </button>

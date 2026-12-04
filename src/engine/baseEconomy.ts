@@ -1,0 +1,960 @@
+import {
+  DEFAULT_BASE_BUILDINGS,
+  getPrebuiltBuildingsForTier,
+} from '../data/baseBuildings';
+import { getMapNodeById, getMapNodes } from '../data/maps';
+import type {
+  BaseLifeBuildingDef,
+  BaseLifeBuildingState,
+  BaseLifeConfig,
+  BaseLifeState,
+  BaseRuntimeState,
+  BaseType,
+  NationConfig,
+  NationLedgerEntry,
+  PilotAccount,
+  SectorDefinition,
+  WorldNewsEntry,
+} from '../types/game';
+import { sanitizeBaseLifeConfig } from './baseLifeConfig';
+import { getBaseModifiers } from './baseModifiers';
+import { sanitizeNationConfig } from './nationConfig';
+import { appendNationLedger } from './nationInbox';
+export { computeMonthlyManagerSalaryTotal } from './managers';
+
+export type BaseEconomyPayer = 'base' | 'commander';
+
+export type BaseEconomyActionReason =
+  | 'switch_off'
+  | 'not_allied'
+  | 'cap_reached'
+  | 'not_enough_money'
+  | 'no_crew'
+  | 'invalid_amount';
+
+export interface BaseEconomyActionResult {
+  ok: boolean;
+  reason?: BaseEconomyActionReason;
+  cost?: number;
+  pilot?: PilotAccount;
+}
+
+export interface MonthlyBaseIncomeBreakdown {
+  baseFundEarned: number;
+  nationFundEarned: number;
+  commanderCreditsEarned: number;
+  warPointsEarned: number;
+  perBaseFundCredit: Record<string, number>;
+}
+
+export interface PendingSubsidyInboxDraft {
+  sectorId: string;
+  amount: number;
+  councilAmount: number;
+}
+
+export interface MonthlyBaseEconomyResult {
+  baseStates: Record<string, BaseRuntimeState>;
+  nationFund: number;
+  creditsEarned: number;
+  warPointsEarned: number;
+  baseFundEarned: number;
+  nationFundEarned: number;
+  commanderCreditsEarned: number;
+  upkeepPaid: number;
+  subsidyPaid: number;
+  desertedSectorIds: string[];
+  news: WorldNewsEntry[];
+  ledgerEntries?: NationLedgerEntry[];
+  pendingSubsidyItems?: PendingSubsidyInboxDraft[];
+  nationFundMonthStart?: number;
+}
+
+function clamp(n: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, n));
+}
+
+function toCompletedBuildingInputs(
+  buildings: readonly BaseLifeBuildingState[]
+): Array<{ id: string; level: number; prebuilt?: boolean }> {
+  const out: Array<{ id: string; level: number; prebuilt?: boolean }> = [];
+  for (const b of buildings) {
+    if (b.doneDay !== null && b.doneDay !== undefined) continue;
+    if (b.level <= 0) continue;
+    out.push({ id: b.id, level: b.level, prebuilt: b.prebuilt });
+  }
+  return out;
+}
+
+function getBuildingCatalogMap(
+  cfg: BaseLifeConfig
+): Map<string, BaseLifeBuildingDef> {
+  const catalog =
+    cfg.buildings?.catalog && cfg.buildings.catalog.length > 0
+      ? cfg.buildings.catalog
+      : DEFAULT_BASE_BUILDINGS;
+  return new Map(catalog.map((b) => [b.id, b]));
+}
+
+/**
+ * Total population currently occupied by active buildings' staff + garrison & support GEAR crews.
+ */
+export function getBasePeopleUsed(
+  life: BaseLifeState,
+  baseType: BaseType,
+  cfg: BaseLifeConfig
+): number {
+  const tierCount = Math.max(1, cfg.tiers.length);
+  const baseTier = clamp(
+    Math.round(life.tier || cfg.startTierByType[baseType] || 1),
+    1,
+    tierCount
+  );
+  const isCapital = baseType === 'capital' || baseTier >= 5;
+  const buildingMap = getBuildingCatalogMap(cfg);
+  const prebuiltSet = new Set(getPrebuiltBuildingsForTier(baseTier, cfg));
+
+  let buildingStaff = 0;
+  for (const inst of toCompletedBuildingInputs(life.buildings)) {
+    const def = buildingMap.get(inst.id);
+    if (!def) continue;
+    if (def.capitalOnly && !isCapital) continue;
+    if ((def.notForCapital || def.id === 'mo_rong') && isCapital) continue;
+    const clampedLevel = clamp(Math.round(inst.level), 0, def.maxLevel);
+    if (clampedLevel <= 0) continue;
+    const isPrebuilt =
+      typeof inst.prebuilt === 'boolean'
+        ? inst.prebuilt
+        : prebuiltSet.has(def.id);
+
+    let effectiveLevel = 0;
+    if (cfg.switches.buildings) {
+      effectiveLevel = clampedLevel;
+    } else if (cfg.switches.life && isPrebuilt) {
+      effectiveLevel = Math.min(1, clampedLevel);
+    }
+    if (effectiveLevel <= 0) continue;
+    const perLevelStaff = Math.max(
+      0,
+      def.staffPerLevel ?? cfg.buildings.staffPerLevel ?? 0
+    );
+    buildingStaff += perLevelStaff * effectiveLevel;
+  }
+
+  const totalGears =
+    Math.max(0, life.garrison.ready) +
+    life.garrison.damagedUntil.length +
+    Math.max(0, life.support.ready) +
+    life.support.damagedUntil.length;
+  const gearCrew = totalGears * Math.max(0, cfg.population.crewPerGear);
+
+  return Math.round(buildingStaff + gearCrew);
+}
+
+export function getBaseFreePeople(
+  life: BaseLifeState,
+  baseType: BaseType,
+  cfg: BaseLifeConfig
+): number {
+  return Math.max(0, Math.round(life.pop) - getBasePeopleUsed(life, baseType, cfg));
+}
+
+export function getBaseGarrisonCap(
+  life: BaseLifeState,
+  baseType: BaseType,
+  cfg: BaseLifeConfig
+): number {
+  const mods = getBaseModifiers(
+    {
+      baseType,
+      tier: life.tier,
+      traits: life.traits,
+      buildings: toCompletedBuildingInputs(life.buildings),
+      pop: life.pop,
+      effects: life.effectRows,
+    },
+    cfg
+  );
+  const tierRow =
+    cfg.tiers[clamp(mods.effectiveTier, 1, cfg.tiers.length) - 1] ?? cfg.tiers[0];
+  const tierCap = tierRow?.garrisonCap ?? 0;
+  const garrisonCapPct = mods.extra.garrisonCapPct ?? 0;
+  const scaledTierCap =
+    garrisonCapPct !== 0
+      ? Math.round(tierCap * Math.max(0, 1 + garrisonCapPct / 100))
+      : tierCap;
+  return Math.max(0, Math.round(scaledTierCap + mods.garrisonCapPlus));
+}
+
+export function getEffectiveRecruitCost(
+  life: BaseLifeState,
+  baseType: BaseType,
+  cfg: BaseLifeConfig
+): number {
+  const baseCost = Math.max(0, cfg.garrison.recruitCost);
+  if (!life.effectRows || life.effectRows.length === 0) {
+    return Math.round(baseCost);
+  }
+  const mods = getBaseModifiers(
+    {
+      baseType,
+      tier: life.tier,
+      traits: life.traits,
+      buildings: toCompletedBuildingInputs(life.buildings),
+      pop: life.pop,
+      effects: life.effectRows,
+    },
+    cfg
+  );
+  const pct = mods.extra.recruitCostPct ?? 0;
+  return Math.max(
+    0,
+    Math.round(pct !== 0 ? baseCost * Math.max(0, 1 + pct / 100) : baseCost)
+  );
+}
+
+export function getEffectiveSupplyBundleCost(
+  life: BaseLifeState,
+  baseType: BaseType,
+  cfg: BaseLifeConfig
+): number {
+  const baseCost = Math.max(0, cfg.supply.buyCostPer10);
+  if (!life.effectRows || life.effectRows.length === 0) {
+    return Math.round(baseCost);
+  }
+  const mods = getBaseModifiers(
+    {
+      baseType,
+      tier: life.tier,
+      traits: life.traits,
+      buildings: toCompletedBuildingInputs(life.buildings),
+      pop: life.pop,
+      effects: life.effectRows,
+    },
+    cfg
+  );
+  const pct = mods.extra.supplyCostPct ?? 0;
+  return Math.max(
+    0,
+    Math.round(pct !== 0 ? baseCost * Math.max(0, 1 + pct / 100) : baseCost)
+  );
+}
+
+export function getBaseSupplyCap(
+  life: BaseLifeState,
+  baseType: BaseType,
+  cfg: BaseLifeConfig
+): number {
+  if (!life.effectRows || life.effectRows.length === 0) return 100;
+  const mods = getBaseModifiers(
+    {
+      baseType,
+      tier: life.tier,
+      traits: life.traits,
+      buildings: toCompletedBuildingInputs(life.buildings),
+      pop: life.pop,
+      effects: life.effectRows,
+    },
+    cfg
+  );
+  return Math.max(0, 100 + (mods.extra.supplyCapPlus ?? 0));
+}
+
+export function getBaseSupportCap(
+  life: BaseLifeState,
+  baseType: BaseType,
+  cfg: BaseLifeConfig
+): number {
+  const mods = getBaseModifiers(
+    {
+      baseType,
+      tier: life.tier,
+      traits: life.traits,
+      buildings: toCompletedBuildingInputs(life.buildings),
+      pop: life.pop,
+      effects: life.effectRows,
+    },
+    cfg
+  );
+  return Math.max(0, Math.floor(mods.supportSlots + 1e-9));
+}
+
+/**
+ * ITEM 1 helper: computes a single allied operational base's monthly credit income
+ * using tier incomeMultPct, effective population ratio, and trait/building incomePct.
+ */
+export function computeBaseLifeMonthlyCredits(
+  sector: SectorDefinition,
+  state: BaseRuntimeState,
+  cfg: BaseLifeConfig
+): number {
+  if (state.faction !== 'allied' || state.status !== 'operational') {
+    return 0;
+  }
+  const baseCredits = Math.max(0, sector.monthlyCredits);
+  if (baseCredits <= 0) return 0;
+
+  const life = state.life;
+  const rawTier = life?.tier ?? cfg.startTierByType[sector.baseType] ?? 1;
+  const mods = getBaseModifiers(
+    {
+      baseType: sector.baseType,
+      tier: rawTier,
+      traits: life?.traits ?? [],
+      buildings: life ? toCompletedBuildingInputs(life.buildings) : [],
+      pop: life?.pop,
+      effects: life?.effectRows,
+    },
+    cfg
+  );
+  const tierRow =
+    cfg.tiers[clamp(mods.effectiveTier, 1, cfg.tiers.length) - 1] ?? cfg.tiers[0];
+  const tierIncomeMultPct = tierRow ? tierRow.incomeMultPct : 100;
+  const popCapEff = Math.max(
+    1,
+    Math.round((tierRow?.popCap ?? 1) * (mods.popCapMultPct / 100))
+  );
+  const pop =
+    life !== undefined
+      ? Math.max(0, life.pop)
+      : Math.round((tierRow?.popCap ?? 1) * (cfg.population.startPopPct / 100));
+  const popRatio = clamp(pop / popCapEff, 0, 1);
+
+  // getBaseModifiers initializes incomePct with tierRow.incomeMultPct, then adds trait & building bonuses.
+  const bonusIncomePct = mods.incomePct - tierIncomeMultPct;
+  const raw =
+    baseCredits *
+    (tierIncomeMultPct / 100) *
+    (0.5 + 0.5 * popRatio) *
+    Math.max(0, 1 + bonusIncomePct / 100);
+  return Math.max(0, Math.round(raw));
+}
+
+/**
+ * ITEM 1 helper: calculates monthly income & 3-way split across all allied operational bases.
+ */
+export function computeMonthlyIncomeSplit(
+  preTickBaseStates: Record<string, BaseRuntimeState>,
+  cfg: BaseLifeConfig,
+  nodes: readonly SectorDefinition[] = getMapNodes()
+): MonthlyBaseIncomeBreakdown {
+  let baseFundEarned = 0;
+  let nationFundEarned = 0;
+  let commanderCreditsEarned = 0;
+  let warPointsEarned = 0;
+  const perBaseFundCredit: Record<string, number> = {};
+
+  for (const sector of nodes) {
+    const st = preTickBaseStates[sector.id];
+    if (!st || st.faction !== 'allied' || st.status !== 'operational') continue;
+    const baseTotalCredits = computeBaseLifeMonthlyCredits(sector, st, cfg);
+    warPointsEarned += sector.monthlyWarPoints;
+
+    let splitBasePct = cfg.economy.splitBasePct;
+    let splitNationPct = cfg.economy.splitNationPct;
+    if (st.life?.effectRows && st.life.effectRows.length > 0) {
+      const mods = getBaseModifiers(
+        {
+          baseType: sector.baseType,
+          tier: st.life.tier,
+          traits: st.life.traits,
+          buildings: toCompletedBuildingInputs(st.life.buildings),
+          pop: st.life.pop,
+          effects: st.life.effectRows,
+        },
+        cfg
+      );
+      const plus = mods.extra.baseSharePlusPct ?? 0;
+      if (plus !== 0) {
+        const shift =
+          plus > 0
+            ? Math.min(splitNationPct, plus)
+            : Math.max(-splitBasePct, plus);
+        splitBasePct += shift;
+        splitNationPct -= shift;
+      }
+    }
+
+    const baseShare = Math.round((baseTotalCredits * splitBasePct) / 100);
+    const remAfterBase = Math.max(0, baseTotalCredits - baseShare);
+    const nationShare = Math.min(
+      remAfterBase,
+      Math.round((baseTotalCredits * splitNationPct) / 100)
+    );
+    const commanderShare = Math.max(
+      0,
+      baseTotalCredits - baseShare - nationShare
+    );
+
+    baseFundEarned += baseShare;
+    nationFundEarned += nationShare;
+    commanderCreditsEarned += commanderShare;
+    if (baseShare > 0) {
+      perBaseFundCredit[sector.id] = baseShare;
+    }
+  }
+
+  return {
+    baseFundEarned,
+    nationFundEarned,
+    commanderCreditsEarned,
+    warPointsEarned,
+    perBaseFundCredit,
+  };
+}
+
+/**
+ * ITEM 2 helper: monthly upkeep for a single base's life state:
+ * garrison (ready + damaged) * upkeepPerGearMonth
+ * + support (ready + damaged) * supportUpkeepMonth
+ * + completed buildings: level * (10% of level-1 cost / 10)
+ */
+export function computeBaseMonthlyUpkeep(
+  life: BaseLifeState,
+  cfg: BaseLifeConfig
+): number {
+  const garrisonCount =
+    Math.max(0, life.garrison.ready) + life.garrison.damagedUntil.length;
+  const supportCount =
+    Math.max(0, life.support.ready) + life.support.damagedUntil.length;
+  let garrisonUpkeepMult = 1;
+  if (life.effectRows && life.effectRows.length > 0) {
+    const mods = getBaseModifiers(
+      {
+        tier: life.tier,
+        traits: life.traits,
+        buildings: toCompletedBuildingInputs(life.buildings),
+        pop: life.pop,
+        effects: life.effectRows,
+      },
+      cfg
+    );
+    const pct = mods.extra.garrisonUpkeepPct ?? 0;
+    if (pct !== 0) {
+      garrisonUpkeepMult = Math.max(0, 1 + pct / 100);
+    }
+  }
+  const garrisonUpkeep =
+    garrisonCount *
+    Math.max(0, cfg.garrison.upkeepPerGearMonth) *
+    garrisonUpkeepMult;
+  const supportUpkeep =
+    supportCount * Math.max(0, cfg.garrison.supportUpkeepMonth);
+
+  const buildingMap = getBuildingCatalogMap(cfg);
+  let buildingUpkeep = 0;
+  for (const b of toCompletedBuildingInputs(life.buildings)) {
+    const def = buildingMap.get(b.id);
+    if (!def) continue;
+    const costL1 = Math.max(0, def.costByLevel[0] ?? 0);
+    buildingUpkeep += Math.round(b.level * ((costL1 * 0.1) / 10));
+  }
+
+  return Math.max(0, Math.round(garrisonUpkeep + supportUpkeep + buildingUpkeep));
+}
+
+/**
+ * ITEM 1 + ITEM 2 combined month-tick pass (runs only when cfg.switches.economy is ON).
+ * 1) Credits base/nation/commander shares from pre-tick operational allied bases.
+ * 2) Deducts monthly upkeep per allied base with `life`, drawing subsidies from nationFund
+ *    up to `subsidyCapPerMonth` across the whole nation; if still short, 1 garrison GEAR deserts.
+ */
+export function applyMonthlyBaseEconomy(
+  preTickBaseStates: Record<string, BaseRuntimeState>,
+  postTickBaseStates: Record<string, BaseRuntimeState>,
+  currentNationFund: number,
+  worldDay: number,
+  rawCfg?: Partial<BaseLifeConfig> | null,
+  nodes: readonly SectorDefinition[] = getMapNodes(),
+  rawNationCfg?: Partial<NationConfig> | null
+): MonthlyBaseEconomyResult {
+  const cfg = sanitizeBaseLifeConfig(rawCfg);
+  const nationCfg = sanitizeNationConfig(rawNationCfg);
+  const useHybridSubsidy = Boolean(nationCfg.switches.subsidyInbox);
+  const split = computeMonthlyIncomeSplit(preTickBaseStates, cfg, nodes);
+
+  const nextBaseStates: Record<string, BaseRuntimeState> = {
+    ...postTickBaseStates,
+  };
+
+  // Apply base shares to life.fund
+  for (const [sectorId, share] of Object.entries(split.perBaseFundCredit)) {
+    const cur = nextBaseStates[sectorId];
+    if (!cur || !cur.life) continue;
+    nextBaseStates[sectorId] = {
+      ...cur,
+      life: {
+        ...cur.life,
+        fund: Math.max(0, Math.round(cur.life.fund + share)),
+      },
+    };
+  }
+
+  let nationFund = Math.max(
+    0,
+    Math.round((currentNationFund || 0) + split.nationFundEarned)
+  );
+  const nationFundMonthStart = nationFund;
+  let subsidyRemaining = Math.max(0, Math.floor(cfg.economy.subsidyCapPerMonth));
+  const reserve = Math.round(
+    (nationFundMonthStart * clamp(nationCfg.inbox.reservePct, 0, 100)) / 100
+  );
+  const autoMaxPct = clamp(nationCfg.inbox.autoMaxPctOfFund, 0, 100);
+  let upkeepPaid = 0;
+  let subsidyPaid = 0;
+  const desertedSectorIds: string[] = [];
+  const news: WorldNewsEntry[] = [];
+  const ledgerEntries: NationLedgerEntry[] = [];
+  const pendingSubsidyItems: PendingSubsidyInboxDraft[] = [];
+  const safeDay = Math.max(0, Math.floor(worldDay || 0));
+
+  if (split.nationFundEarned > 0) {
+    ledgerEntries.push({
+      day: safeDay,
+      kind: 'income',
+      amount: split.nationFundEarned,
+    });
+  }
+
+  // Upkeep pass for allied bases with life
+  for (const sector of nodes) {
+    const cur = nextBaseStates[sector.id];
+    if (!cur || cur.faction !== 'allied' || !cur.life) continue;
+
+    const life = cur.life;
+    const upkeep = computeBaseMonthlyUpkeep(life, cfg);
+    if (upkeep <= 0) continue;
+
+    if (life.fund >= upkeep) {
+      upkeepPaid += upkeep;
+      nextBaseStates[sector.id] = {
+        ...cur,
+        life: {
+          ...life,
+          fund: Math.max(0, Math.round(life.fund - upkeep)),
+        },
+      };
+      continue;
+    }
+
+    const availableFund = Math.max(0, Math.round(life.fund));
+    const deficit = upkeep - availableFund;
+
+    if (useHybridSubsidy) {
+      const autoLimit = Math.floor((nationFund * autoMaxPct) / 100);
+      const canAutoPay = deficit <= autoLimit && nationFund - deficit >= reserve;
+
+      if (canAutoPay) {
+        nationFund -= deficit;
+        subsidyPaid += deficit;
+        upkeepPaid += availableFund + deficit;
+        if (deficit > 0) {
+          ledgerEntries.push({
+            day: safeDay,
+            kind: 'subsidy_auto',
+            amount: -deficit,
+            sectorId: sector.id,
+          });
+        }
+        nextBaseStates[sector.id] = {
+          ...cur,
+          life: {
+            ...life,
+            fund: 0,
+          },
+        };
+      } else {
+        // Defer garrison desertion until the inbox item closes
+        upkeepPaid += availableFund;
+        const councilAmount = Math.min(
+          deficit,
+          Math.max(0, Math.floor(nationFund - reserve))
+        );
+        pendingSubsidyItems.push({
+          sectorId: sector.id,
+          amount: deficit,
+          councilAmount,
+        });
+        nextBaseStates[sector.id] = {
+          ...cur,
+          life: {
+            ...life,
+            fund: 0,
+          },
+        };
+      }
+      continue;
+    }
+
+    const subsidy = Math.max(0, Math.min(deficit, nationFund, subsidyRemaining));
+    nationFund -= subsidy;
+    subsidyRemaining -= subsidy;
+    subsidyPaid += subsidy;
+    upkeepPaid += availableFund + subsidy;
+    if (subsidy > 0) {
+      ledgerEntries.push({
+        day: safeDay,
+        kind: 'subsidy_auto',
+        amount: -subsidy,
+        sectorId: sector.id,
+      });
+    }
+    const stillShort = deficit - subsidy > 0;
+
+    let nextGarrison = life.garrison;
+    if (stillShort) {
+      if (life.garrison.ready > 0) {
+        nextGarrison = {
+          ...life.garrison,
+          ready: life.garrison.ready - 1,
+        };
+        desertedSectorIds.push(sector.id);
+        news.push({
+          day: safeDay,
+          kind: 'economy',
+          sectorId: sector.id,
+          params: { type: 'desertion', count: 1 },
+        });
+      } else if (life.garrison.damagedUntil.length > 0) {
+        nextGarrison = {
+          ...life.garrison,
+          damagedUntil: life.garrison.damagedUntil.slice(1),
+        };
+        desertedSectorIds.push(sector.id);
+        news.push({
+          day: safeDay,
+          kind: 'economy',
+          sectorId: sector.id,
+          params: { type: 'desertion', count: 1 },
+        });
+      }
+    }
+
+    nextBaseStates[sector.id] = {
+      ...cur,
+      life: {
+        ...life,
+        fund: 0,
+        garrison: nextGarrison,
+      },
+    };
+  }
+
+  return {
+    baseStates: nextBaseStates,
+    nationFund,
+    creditsEarned: split.commanderCreditsEarned,
+    warPointsEarned: split.warPointsEarned,
+    baseFundEarned: split.baseFundEarned,
+    nationFundEarned: split.nationFundEarned,
+    commanderCreditsEarned: split.commanderCreditsEarned,
+    upkeepPaid,
+    subsidyPaid,
+    desertedSectorIds,
+    news,
+    ledgerEntries,
+    pendingSubsidyItems,
+    nationFundMonthStart,
+  };
+}
+
+/**
+ * ITEM 3 helper: daily auto-refill check executed inside `runLifeUpdate`.
+ * Recruits +1 ready garrison GEAR paid from `life.fund` when all gates pass.
+ */
+export function tryAutoRefillBaseGarrison(
+  life: BaseLifeState,
+  baseType: BaseType,
+  isAllied: boolean,
+  day: number,
+  cfg: BaseLifeConfig
+): BaseLifeState {
+  const autoRefillEnabled =
+    typeof life.autoRefill === 'boolean'
+      ? life.autoRefill
+      : cfg.garrison.autoRefill;
+  if (
+    !isAllied ||
+    !cfg.switches.life ||
+    !cfg.switches.garrison ||
+    !cfg.switches.economy ||
+    !autoRefillEnabled
+  ) {
+    return life;
+  }
+
+  const interval = Math.max(1, Math.floor(cfg.garrison.refillEveryDays));
+  const safeDay = Math.max(0, Math.floor(day));
+  if (safeDay <= 0 || safeDay % interval !== 0) {
+    return life;
+  }
+
+  const cap = getBaseGarrisonCap(life, baseType, cfg);
+  const currentTotal = life.garrison.ready + life.garrison.damagedUntil.length;
+  if (currentTotal >= cap) {
+    return life;
+  }
+
+  const cost = getEffectiveRecruitCost(life, baseType, cfg);
+  if (life.fund < cost) {
+    return life;
+  }
+
+  const crewNeeded = Math.max(0, Math.round(cfg.population.crewPerGear));
+  const freePeople = getBaseFreePeople(life, baseType, cfg);
+  if (freePeople < crewNeeded) {
+    return life;
+  }
+
+  return {
+    ...life,
+    fund: Math.max(0, Math.round(life.fund - cost)),
+    garrison: {
+      ...life.garrison,
+      ready: life.garrison.ready + 1,
+    },
+  };
+}
+
+/**
+ * ITEM 3 action: manually recruit +1 garrison GEAR paid by 'base' fund or 'commander' credits.
+ */
+export function recruitBaseGarrison(
+  pilot: PilotAccount,
+  sectorId: string,
+  payer: BaseEconomyPayer,
+  rawCfg?: Partial<BaseLifeConfig> | null
+): BaseEconomyActionResult {
+  const cfg = sanitizeBaseLifeConfig(rawCfg);
+  if (!cfg.switches.economy || !cfg.switches.garrison) {
+    return { ok: false, reason: 'switch_off' };
+  }
+  const node = getMapNodeById(sectorId);
+  const st = pilot.baseStates?.[sectorId];
+  if (!node || !st || st.faction !== 'allied') {
+    return { ok: false, reason: 'not_allied' };
+  }
+  const life = st.life;
+  if (!life) {
+    return { ok: false, reason: 'switch_off' };
+  }
+
+  const cap = getBaseGarrisonCap(life, node.baseType, cfg);
+  const currentTotal = life.garrison.ready + life.garrison.damagedUntil.length;
+  if (currentTotal >= cap) {
+    return { ok: false, reason: 'cap_reached' };
+  }
+
+  const crewNeeded = Math.max(0, Math.round(cfg.population.crewPerGear));
+  if (getBaseFreePeople(life, node.baseType, cfg) < crewNeeded) {
+    return { ok: false, reason: 'no_crew' };
+  }
+
+  const cost = getEffectiveRecruitCost(life, node.baseType, cfg);
+  if (payer === 'base') {
+    if (life.fund < cost) return { ok: false, reason: 'not_enough_money' };
+  } else {
+    if (pilot.credits < cost) return { ok: false, reason: 'not_enough_money' };
+  }
+
+  const nextLife: BaseLifeState = {
+    ...life,
+    fund: payer === 'base' ? Math.max(0, Math.round(life.fund - cost)) : life.fund,
+    garrison: {
+      ...life.garrison,
+      ready: life.garrison.ready + 1,
+    },
+  };
+
+  return {
+    ok: true,
+    cost,
+    pilot: {
+      ...pilot,
+      credits: payer === 'commander' ? pilot.credits - cost : pilot.credits,
+      baseStates: {
+        ...pilot.baseStates,
+        [sectorId]: {
+          ...st,
+          life: nextLife,
+        },
+      },
+    },
+  };
+}
+
+/**
+ * ITEM 3 action: manually hire +1 support GEAR (bounded by barracks supportSlots) paid by 'base' or 'commander'.
+ */
+export function hireBaseSupport(
+  pilot: PilotAccount,
+  sectorId: string,
+  payer: BaseEconomyPayer,
+  rawCfg?: Partial<BaseLifeConfig> | null
+): BaseEconomyActionResult {
+  const cfg = sanitizeBaseLifeConfig(rawCfg);
+  if (!cfg.switches.economy || !cfg.switches.garrison) {
+    return { ok: false, reason: 'switch_off' };
+  }
+  const node = getMapNodeById(sectorId);
+  const st = pilot.baseStates?.[sectorId];
+  if (!node || !st || st.faction !== 'allied') {
+    return { ok: false, reason: 'not_allied' };
+  }
+  const life = st.life;
+  if (!life) {
+    return { ok: false, reason: 'switch_off' };
+  }
+
+  const cap = getBaseSupportCap(life, node.baseType, cfg);
+  const currentTotal = life.support.ready + life.support.damagedUntil.length;
+  if (currentTotal >= cap) {
+    return { ok: false, reason: 'cap_reached' };
+  }
+
+  const crewNeeded = Math.max(0, Math.round(cfg.population.crewPerGear));
+  if (getBaseFreePeople(life, node.baseType, cfg) < crewNeeded) {
+    return { ok: false, reason: 'no_crew' };
+  }
+
+  const cost = Math.max(0, Math.round(cfg.garrison.supportHireCost));
+  if (payer === 'base') {
+    if (life.fund < cost) return { ok: false, reason: 'not_enough_money' };
+  } else {
+    if (pilot.credits < cost) return { ok: false, reason: 'not_enough_money' };
+  }
+
+  const nextLife: BaseLifeState = {
+    ...life,
+    fund: payer === 'base' ? Math.max(0, Math.round(life.fund - cost)) : life.fund,
+    support: {
+      ...life.support,
+      ready: life.support.ready + 1,
+    },
+  };
+
+  return {
+    ok: true,
+    cost,
+    pilot: {
+      ...pilot,
+      credits: payer === 'commander' ? pilot.credits - cost : pilot.credits,
+      baseStates: {
+        ...pilot.baseStates,
+        [sectorId]: {
+          ...st,
+          life: nextLife,
+        },
+      },
+    },
+  };
+}
+
+/**
+ * ITEM 3 action: buy supply in bundles of +10 (`amount10s` bundles) at `buyCostPer10` each, clamped to 100.
+ */
+export function buyBaseSupply(
+  pilot: PilotAccount,
+  sectorId: string,
+  payer: BaseEconomyPayer,
+  amount10s: number,
+  rawCfg?: Partial<BaseLifeConfig> | null
+): BaseEconomyActionResult {
+  const cfg = sanitizeBaseLifeConfig(rawCfg);
+  if (!cfg.switches.economy) {
+    return { ok: false, reason: 'switch_off' };
+  }
+  const bundles = Math.floor(amount10s);
+  if (!Number.isFinite(amount10s) || bundles <= 0) {
+    return { ok: false, reason: 'invalid_amount' };
+  }
+
+  const node = getMapNodeById(sectorId);
+  const st = pilot.baseStates?.[sectorId];
+  if (!node || !st || st.faction !== 'allied') {
+    return { ok: false, reason: 'not_allied' };
+  }
+  const life = st.life;
+  if (!life) {
+    return { ok: false, reason: 'switch_off' };
+  }
+
+  const supplyCap = getBaseSupplyCap(life, node.baseType, cfg);
+  if (life.supply >= supplyCap) {
+    return { ok: false, reason: 'cap_reached' };
+  }
+
+  const cost = bundles * getEffectiveSupplyBundleCost(life, node.baseType, cfg);
+  if (payer === 'base') {
+    if (life.fund < cost) return { ok: false, reason: 'not_enough_money' };
+  } else {
+    if (pilot.credits < cost) return { ok: false, reason: 'not_enough_money' };
+  }
+
+  const nextSupply = Math.min(
+    supplyCap,
+    Math.round((life.supply + bundles * 10) * 100) / 100
+  );
+  const nextLife: BaseLifeState = {
+    ...life,
+    fund: payer === 'base' ? Math.max(0, Math.round(life.fund - cost)) : life.fund,
+    supply: nextSupply,
+  };
+
+  return {
+    ok: true,
+    cost,
+    pilot: {
+      ...pilot,
+      credits: payer === 'commander' ? pilot.credits - cost : pilot.credits,
+      baseStates: {
+        ...pilot.baseStates,
+        [sectorId]: {
+          ...st,
+          life: nextLife,
+        },
+      },
+    },
+  };
+}
+
+/**
+ * ITEM 3 action: one-way transfer from commander credits to pilot.nationFund.
+ */
+export function transferCommanderCreditsToNation(
+  pilot: PilotAccount,
+  amount: number,
+  rawCfg?: Partial<BaseLifeConfig> | null,
+  rawNationCfg?: Partial<NationConfig> | null
+): BaseEconomyActionResult {
+  const cfg = sanitizeBaseLifeConfig(rawCfg);
+  if (!cfg.switches.economy) {
+    return { ok: false, reason: 'switch_off' };
+  }
+  const amt = Math.floor(amount);
+  if (!Number.isFinite(amount) || amt <= 0) {
+    return { ok: false, reason: 'invalid_amount' };
+  }
+  if (pilot.credits < amt) {
+    return { ok: false, reason: 'not_enough_money' };
+  }
+
+  const nationCfg = sanitizeNationConfig(rawNationCfg);
+  const day = Math.max(0, Math.floor(pilot.worldClock?.worldDay ?? 0));
+  const nextLedger = appendNationLedger(
+    pilot.nationLedger,
+    { day, kind: 'deposit', amount: amt },
+    nationCfg.ledgerSize
+  );
+
+  return {
+    ok: true,
+    cost: amt,
+    pilot: {
+      ...pilot,
+      credits: pilot.credits - amt,
+      nationFund: Math.max(0, Math.round((pilot.nationFund ?? 0) + amt)),
+      nationLedger: nextLedger,
+    },
+  };
+}

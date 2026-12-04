@@ -1,0 +1,201 @@
+import { getSectorName } from '../i18n';
+import type { TranslationKey } from '../i18n/en';
+import type {
+  BaseLifeSecurityBand,
+  Language,
+  WorldNewsEntry,
+} from '../types/game';
+
+export type WorldNewsTranslateFn = (
+  key: TranslationKey,
+  params?: Record<string, string | number>
+) => string;
+
+export function formatWorldNewsEntry(
+  entry: WorldNewsEntry,
+  opts: {
+    lang: Language;
+    t: WorldNewsTranslateFn;
+    bands: readonly BaseLifeSecurityBand[];
+  }
+): string {
+  const { lang, t, bands } = opts;
+  const safeSectorName = (id: string) => {
+    try {
+      return getSectorName(lang, id);
+    } catch {
+      return id;
+    }
+  };
+  const sector = safeSectorName(entry.sectorId);
+  const other = entry.otherId ? safeSectorName(entry.otherId) : '';
+  const params = entry.params ?? {};
+  const dayPrefix = t('map.life.intelDayPrefix', { day: entry.day });
+  const locale = lang === 'vi' ? 'vi-VN' : 'en-US';
+  const bandLabel = (bandKey: unknown) => {
+    const k = String(bandKey ?? '');
+    const found = bands.find((b) => b.key === k);
+    if (!found) return k;
+    return lang === 'en' ? found.labelEn : found.labelVi;
+  };
+
+  let body: string;
+  switch (entry.kind) {
+    case 'security_band':
+      body = t('worldNews.security_band', {
+        sector,
+        fromBand: bandLabel(params.fromBand),
+        toBand: bandLabel(params.toBand),
+        score: Number(params.score ?? 0),
+      });
+      break;
+    case 'pop_milestone':
+      body = t('worldNews.pop_milestone', {
+        sector,
+        toPct: Number(params.toPct ?? 0),
+        pop: Number(params.pop ?? 0).toLocaleString(locale),
+      });
+      break;
+    case 'supply_low':
+      body = t('worldNews.supply_low', {
+        sector,
+        supply: Number(params.supply ?? 0),
+      });
+      break;
+    case 'skirmish':
+      body =
+        params.winner === 'allied'
+          ? t('map.life.skirmishLineWin', { sector, other })
+          : t('map.life.skirmishLineLose', {
+              sector,
+              other,
+              shieldLost: Number(params.shieldLost ?? 0),
+            });
+      break;
+    case 'raid':
+      if (params.outcome === 'started') {
+        body = t('worldNews.raid_started', {
+          sector,
+          other,
+          days: Number(params.musterDays ?? 0),
+        });
+      } else if (params.outcome === 'auto_win') {
+        body = t('worldNews.raid_auto_win', { sector });
+      } else if (params.outcome === 'auto_lose') {
+        body = t('worldNews.raid_auto_lose', {
+          sector,
+          shieldLost: Number(params.shieldLost ?? 0),
+        });
+      } else {
+        body = t('map.life.intelFallback', { sector, kind: entry.kind });
+      }
+      break;
+    case 'garrison':
+      body = t('worldNews.garrison_battle', {
+        sector,
+        damaged: Number(params.damaged ?? 0),
+        lost: Number(params.lost ?? 0),
+      });
+      break;
+    case 'building':
+      body = t('worldNews.building_done', {
+        building: String(
+          lang === 'en'
+            ? (params.nameEn ?? params.buildingId ?? '')
+            : (params.nameVi ?? params.buildingId ?? '')
+        ),
+        level: Number(params.level ?? 1),
+        sector,
+      });
+      break;
+    case 'economy':
+      if (params.type === 'desertion') {
+        body = t('worldNews.garrison_desertion', { sector });
+      } else if (params.type === 'manager_salary') {
+        body = t('worldNews.manager_salary', {
+          amount: Number(params.amount ?? 0).toLocaleString(locale),
+        });
+      } else {
+        body = t('map.life.intelFallback', { sector, kind: entry.kind });
+      }
+      break;
+    case 'managers': {
+      const mType = String(params.type ?? '');
+      const name = String(params.name ?? params.managerId ?? '');
+      if (mType === 'unpaid_leave') {
+        body = t('worldNews.manager_unpaid_leave', { name });
+      } else if (mType === 'base_lost_recall') {
+        body = t('worldNews.manager_base_lost_recall', { name, sector });
+      } else if (mType === 'enemy_withdraw') {
+        body = t('worldNews.enemy_manager_withdraw', { name, sector });
+      } else {
+        body = t('map.life.intelFallback', { sector, kind: entry.kind });
+      }
+      break;
+    }
+    case 'mission': {
+      const mKind = String(params.missionKind ?? '');
+      if (mKind === 'tuan_tra') {
+        body = t('worldNews.mission_tuan_tra', { sector });
+      } else if (mKind === 'ho_tong') {
+        body = t('worldNews.mission_ho_tong', { sector, other });
+      } else if (mKind === 'trinh_sat') {
+        body = t('worldNews.mission_trinh_sat', { sector });
+      } else if (mKind === 'truy_quet') {
+        body = t('worldNews.mission_truy_quet', { sector, other });
+      } else {
+        body = t('map.life.intelFallback', { sector, kind: entry.kind });
+      }
+      break;
+    }
+    case 'policy': {
+      const name = String(
+        lang === 'en'
+          ? (params.nameEn ?? params.policyId ?? '')
+          : (params.nameVi ?? params.policyId ?? '')
+      );
+      const source = String(params.source ?? '');
+      if (source === 'cleared') {
+        body = t('worldNews.policy_cleared', {
+          slot: Number(params.slot ?? 0) + 1,
+        });
+      } else if (source === 'council') {
+        body = t('worldNews.policy_council', {
+          name,
+          votesFor: Number(params.votesFor ?? 0),
+          votesAgainst: Number(params.votesAgainst ?? 0),
+        });
+      } else if (source === 'commander') {
+        body = t('worldNews.policy_commander', { name });
+      } else {
+        body = t('worldNews.policy_auto', { name });
+      }
+      break;
+    }
+    case 'enemy_leader': {
+      const outcome = String(params.outcome ?? '');
+      const faction = String(params.factionName ?? '');
+      if (outcome === 'reelected') {
+        body = t('worldNews.enemy_leader_reelected', {
+          faction,
+          title: String(params.leaderTitle ?? 'Chấp chính'),
+          leader: String(params.leaderName ?? params.leaderId ?? ''),
+          approval: Number(params.approval ?? 0),
+        });
+      } else {
+        body = t('worldNews.enemy_leader_replaced', {
+          faction,
+          title: String(params.oldLeaderTitle ?? 'Chấp chính'),
+          oldLeader: String(params.oldLeaderName ?? params.oldLeaderId ?? ''),
+          newLeader: String(params.newLeaderName ?? params.newLeaderId ?? ''),
+        });
+      }
+      break;
+    }
+    default:
+      body = t('map.life.intelFallback', { sector, kind: entry.kind });
+      break;
+  }
+
+  return `${dayPrefix} · ${body}`;
+}

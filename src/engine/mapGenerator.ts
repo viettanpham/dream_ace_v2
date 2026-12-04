@@ -1,5 +1,6 @@
 import mapNamesData from '../data/mapNames.json';
 import { getBuiltInMapPack, validateMapPack } from '../data/maps';
+import { resolveEnemyFactionName } from './enemyFaction';
 import type {
   BaseFaction,
   BaseType,
@@ -46,6 +47,8 @@ export interface GenerateMapPackOptions {
   nameSetId?: string;
   alliedCapitalName?: string;
   enemyCapitalName?: string;
+  enemyFactionName?: string;
+  enemyNamePool?: readonly string[];
 }
 
 function shuffleWithRng<T>(items: readonly T[], rng: () => number): T[] {
@@ -651,6 +654,12 @@ export function generateMapPack(
     .replace(/^_+|_+$/g, '')
     .slice(0, 16);
 
+  const resolvedEnemyFactionName = resolveEnemyFactionName(
+    cleanSeed,
+    opts.enemyNamePool,
+    opts.enemyFactionName
+  );
+
   const rawPack: MapPackDefinition = {
     schemaVersion: 1,
     mapId: `gen_${slug || 'world'}_${count}`,
@@ -676,6 +685,8 @@ export function generateMapPack(
     },
     nodes,
     lanes,
+    enemyFactionName: resolvedEnemyFactionName,
+    worldSeed: cleanSeed,
   };
 
   return validateMapPack(rawPack) ?? rawPack;

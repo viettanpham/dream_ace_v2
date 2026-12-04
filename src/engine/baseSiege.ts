@@ -1,5 +1,7 @@
 import { getMapNodeById, getMapNodes } from '../data/maps';
 import type {
+  BaseLifeConfig,
+  BaseLifeState,
   BaseRuntimeState,
   BaseSiegeConfig,
   BaseSiegePoolMax,
@@ -7,6 +9,8 @@ import type {
   BaseType,
   PilotAccount,
 } from '../types/game';
+import { sanitizeBaseLifeConfig } from './baseLifeConfig';
+import { getBaseModifiers } from './baseModifiers';
 
 const BASE_TYPES: readonly BaseType[] = [
   'outpost',
@@ -47,6 +51,7 @@ export const DEFAULT_BASE_SIEGE_CONFIG: BaseSiegeConfig = {
     cooldownMonths: 3,
   },
   raid: {
+    enabled: true,
     shieldDamage: 500,
     hpDamage: 200,
   },
@@ -153,6 +158,7 @@ export function sanitizeBaseSiegeConfig(
       ),
     },
     raid: {
+      enabled: rawRaid?.enabled !== false,
       shieldDamage: clampInt(
         rawRaid?.shieldDamage,
         def.raid.shieldDamage,
@@ -164,20 +170,120 @@ export function sanitizeBaseSiegeConfig(
   };
 }
 
+export function getBaseSiegeHpMaxPct(
+  life: BaseLifeState | undefined | null,
+  baseType: BaseType,
+  baseLifeCfg?: Partial<BaseLifeConfig> | null
+): number {
+  if (!life?.effectRows || life.effectRows.length === 0) return 0;
+  const mods = getBaseModifiers(
+    {
+      baseType,
+      tier: life.tier,
+      traits: life.traits,
+      buildings: life.buildings
+        .filter((b) => (b.doneDay === null || b.doneDay === undefined) && b.level > 0)
+        .map((b) => ({ id: b.id, level: b.level, prebuilt: b.prebuilt })),
+      pop: life.pop,
+      garrison: life.garrison,
+      support: life.support,
+      effects: life.effectRows,
+    },
+    sanitizeBaseLifeConfig(baseLifeCfg)
+  );
+  return mods.extra.siegeHpMaxPct ?? 0;
+}
+
+export function getBaseSiegeDamageTakenPct(
+  baseState: BaseRuntimeState | undefined | null,
+  baseType: BaseType,
+  baseLifeCfg?: Partial<BaseLifeConfig> | null
+): number {
+  const life = baseState?.life;
+  if (!life?.effectRows || life.effectRows.length === 0) return 0;
+  const mods = getBaseModifiers(
+    {
+      baseType,
+      tier: life.tier,
+      traits: life.traits,
+      buildings: life.buildings
+        .filter((b) => (b.doneDay === null || b.doneDay === undefined) && b.level > 0)
+        .map((b) => ({ id: b.id, level: b.level, prebuilt: b.prebuilt })),
+      pop: life.pop,
+      garrison: life.garrison,
+      support: life.support,
+      effects: life.effectRows,
+    },
+    sanitizeBaseLifeConfig(baseLifeCfg)
+  );
+  return mods.extra.siegeDamageTakenPct ?? 0;
+}
+
+export function getBaseSiegeShieldRegenPct(
+  baseState: BaseRuntimeState | undefined | null,
+  baseType: BaseType,
+  baseLifeCfg?: Partial<BaseLifeConfig> | null
+): number {
+  const life = baseState?.life;
+  if (!life) return 0;
+  const mods = getBaseModifiers(
+    {
+      baseType,
+      tier: life.tier,
+      traits: life.traits,
+      buildings: life.buildings
+        .filter((b) => (b.doneDay === null || b.doneDay === undefined) && b.level > 0)
+        .map((b) => ({ id: b.id, level: b.level, prebuilt: b.prebuilt })),
+      pop: life.pop,
+      garrison: life.garrison,
+      support: life.support,
+      effects: life.effectRows,
+    },
+    sanitizeBaseLifeConfig(baseLifeCfg)
+  );
+  return mods.siegeShieldRegenPct;
+}
+
+export function computeIdleSiegeShieldRegenGain(
+  maxShield: number,
+  regenShieldPct: number,
+  siegeShieldRegenPct = 0
+): number {
+  const baseGain = (maxShield * regenShieldPct) / 100;
+  const mult =
+    siegeShieldRegenPct !== 0 && Number.isFinite(siegeShieldRegenPct)
+      ? Math.max(0, 1 + siegeShieldRegenPct / 100)
+      : 1;
+  return Math.max(0, Math.round(baseGain * mult));
+}
+
 export function getBaseSiegeMax(
   baseType: BaseType,
-  cfg?: Partial<BaseSiegeConfig> | null
+  cfg?: Partial<BaseSiegeConfig> | null,
+  siegeHpMaxPct = 0
 ): BaseSiegePoolMax {
   const safe = sanitizeBaseSiegeConfig(cfg);
-  return { ...safe.byType[baseType] };
+  const base = safe.byType[baseType];
+  if (siegeHpMaxPct !== 0 && Number.isFinite(siegeHpMaxPct)) {
+    return {
+      maxShield: base.maxShield,
+      maxHp: Math.max(
+        1,
+        Math.round(base.maxHp * Math.max(0, 1 + siegeHpMaxPct / 100))
+      ),
+    };
+  }
+  return { ...base };
 }
 
 export function getBaseSiege(
   baseState: BaseRuntimeState | undefined | null,
   baseType: BaseType,
-  cfg?: Partial<BaseSiegeConfig> | null
+  cfg?: Partial<BaseSiegeConfig> | null,
+  baseLifeCfg?: Partial<BaseLifeConfig> | null
 ): { shield: number; hp: number; maxShield: number; maxHp: number } {
-  const { maxShield, maxHp } = getBaseSiegeMax(baseType, cfg);
+  const hpMaxPct = getBaseSiegeHpMaxPct(baseState?.life, baseType, baseLifeCfg);
+  const { maxShield, maxHp } = getBaseSiegeMax(baseType, cfg, hpMaxPct);
   const rawShield = baseState?.siegeShield;
   const rawHp = baseState?.siegeHp;
   const shield =
@@ -194,12 +300,17 @@ export function getBaseSiege(
 export function applySiegeDamage(
   siege: { shield: number; hp: number },
   shieldDmg: number,
-  hpDmg: number
+  hpDmg: number,
+  siegeDamageTakenPct = 0
 ): { shield: number; hp: number; broken: boolean } {
   const curShield = Math.max(0, Math.round(siege.shield));
   const curHp = Math.max(0, Math.round(siege.hp));
-  const sDmg = Math.max(0, Math.round(shieldDmg));
-  const hDmg = Math.max(0, Math.round(hpDmg));
+  const dmgMult =
+    siegeDamageTakenPct !== 0 && Number.isFinite(siegeDamageTakenPct)
+      ? Math.max(0, 1 + siegeDamageTakenPct / 100)
+      : 1;
+  const sDmg = Math.max(0, Math.round(shieldDmg * dmgMult));
+  const hDmg = Math.max(0, Math.round(hpDmg * dmgMult));
 
   if (curShield > 0) {
     const nextShield = Math.max(0, curShield - sDmg);
@@ -467,7 +578,11 @@ export function resetAllBaseSiegePools(
   };
   for (const sector of getMapNodes()) {
     const existing = nextBaseStates[sector.id];
-    const { maxShield, maxHp } = getBaseSiegeMax(sector.baseType, safeCfg);
+    const { maxShield, maxHp } = getBaseSiegeMax(
+      sector.baseType,
+      safeCfg,
+      getBaseSiegeHpMaxPct(existing?.life, sector.baseType)
+    );
     if (existing) {
       nextBaseStates[sector.id] = {
         ...existing,
