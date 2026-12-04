@@ -881,9 +881,48 @@ export function getEventModifierTargetLabel(
   return TARGET_SHORT_LABELS[lang]?.[target] ?? target.toUpperCase();
 }
 
-export function formatEventPercent(percent: number): string {
+export function formatEventPercent(
+  percent: number,
+  target?: EventModifierTarget
+): string {
+  if (target === 'enemyGear') {
+    const rounded = Math.round(percent);
+    return `${rounded > 0 ? '+' : ''}${rounded}`;
+  }
   const rounded = Math.round(percent * 100) / 100;
   return `${rounded > 0 ? '+' : ''}${rounded}%`;
+}
+
+export function formatEventModifierPhrase(
+  mod: {
+    target: EventModifierTarget;
+    percent: number;
+    side?: EventModifierSide | string;
+  },
+  lang: Language
+): string {
+  if (mod.target === 'enemyGear') {
+    const signed = formatEventPercent(mod.percent, 'enemyGear');
+    return lang === 'vi'
+      ? `${signed} cấp GEAR địch`
+      : `${signed} enemy GEAR lvl`;
+  }
+  if (mod.target === 'enemyCount') {
+    const signed = formatEventPercent(mod.percent, 'enemyCount');
+    return lang === 'vi' ? `${signed} tàu địch` : `${signed} enemy ships`;
+  }
+  const label = getEventModifierTargetLabel(mod.target, lang);
+  const sideTag =
+    mod.side === 'enemy'
+      ? lang === 'vi'
+        ? ' [Địch]'
+        : ' [Enemy]'
+      : mod.side === 'both'
+        ? lang === 'vi'
+          ? ' [2 phe]'
+          : ' [Both]'
+        : '';
+  return `${label} ${formatEventPercent(mod.percent)}${sideTag}`;
 }
 
 /**
@@ -920,18 +959,10 @@ export function formatSerializedEventModifiers(
       const [rawTarget, rawPct, rawSide] = tok.split(':');
       const target = rawTarget as EventModifierTarget;
       const pct = Number(rawPct ?? 0);
-      const label = getEventModifierTargetLabel(target, lang);
-      const sideTag =
-        rawSide === 'enemy'
-          ? lang === 'vi'
-            ? ' [Địch]'
-            : ' [Enemy]'
-          : rawSide === 'both'
-            ? lang === 'vi'
-              ? ' [2 phe]'
-              : ' [Both]'
-            : '';
-      return `${label} ${formatEventPercent(pct)}${sideTag}`;
+      return formatEventModifierPhrase(
+        { target, percent: pct, side: rawSide },
+        lang
+      );
     })
     .join(', ');
 }

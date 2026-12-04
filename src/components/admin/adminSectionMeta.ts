@@ -41,6 +41,7 @@ import {
   ScrollText,
   Search,
   Settings2,
+  ShieldAlert,
   ShieldHalf,
   ShieldPlus,
   ShoppingBag,
@@ -648,6 +649,13 @@ export const ADMIN_SECTION_META: Record<string, AdminSectionMetaEntry> = {
     tab: 'campaign',
     titleKey: 'admin.events.sectionTitle',
     descKey: 'admin.events.sectionDesc',
+  },
+  threat: {
+    icon: ShieldAlert,
+    group: 'world',
+    tab: 'campaign',
+    titleKey: 'admin.threat.sectionTitle',
+    descKey: 'admin.threat.sectionDesc',
   },
 
   // campaign / world-bases

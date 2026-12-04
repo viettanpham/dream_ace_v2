@@ -32,6 +32,7 @@ import { WorldGenAdminBlock } from './admin/WorldGenAdminBlock';
 import { BaseSiegeAdminBlock } from './admin/BaseSiegeAdminBlock';
 import { StarterEventAdminBlock } from './admin/StarterEventAdminBlock';
 import { EventsAdminBlock } from './admin/EventsAdminBlock';
+import { ThreatAdminBlock } from './admin/ThreatAdminBlock';
 import { VoucherAdminBlock } from './admin/VoucherAdminBlock';
 import { SkillTiersAdminBlock } from './admin/SkillTiersAdminBlock';
 import { SkillEditorAdminBlock } from './admin/SkillEditorAdminBlock';
@@ -4704,6 +4705,14 @@ export function AdminPanel() {
                     adminUpdateConfig={adminUpdateConfig}
                     onFlash={flash}
                   />
+                </AdminSection>
+
+                <AdminSection
+                  id="threat"
+                  title={t('admin.threat.sectionTitle')}
+                  description={t('admin.threat.sectionDesc')}
+                >
+                  <ThreatAdminBlock onFlash={flash} />
                 </AdminSection>
                 </AdminGroup>
 

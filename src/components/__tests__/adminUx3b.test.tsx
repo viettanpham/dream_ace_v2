@@ -102,7 +102,7 @@ describe('TASK ADMIN-UX-3b — Battle, Shop, Skills, Campaign AdminGroup headers
       battle: 15,
       shop: 10,
       skills: 6,
-      campaign: 8,
+      campaign: 9,
     };
 
     for (const tabId of ['battle', 'shop', 'skills', 'campaign'] as const) {
