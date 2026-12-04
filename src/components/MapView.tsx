@@ -54,6 +54,7 @@ import {
 } from '../utils/baseListGroups';
 import {
   getBattleOptions,
+  getRevealedHiddenNodeIds,
   isAlliedFrontline,
   isContested,
   isVisible,
@@ -599,6 +600,8 @@ export function MapView() {
       }
     >();
 
+    const revealedHiddenIds = getRevealedHiddenNodeIds(pilot);
+
     for (const sector of nodes) {
       const baseState = getBaseState(pilot, sector.id);
       const life = baseState.life;
@@ -628,7 +631,8 @@ export function MapView() {
       const hiddenFromIntel = Boolean(
         baseLifeCfg.switches.traits &&
           baseState.faction !== 'allied' &&
-          mods?.hiddenFromIntel
+          mods?.hiddenFromIntel &&
+          !revealedHiddenIds.has(sector.id)
       );
       const visibleOnMap = isVisible(pilot, sector.id);
       const score = resolveNodeSecurityScore(sector, baseState, baseLifeCfg);

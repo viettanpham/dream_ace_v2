@@ -91,8 +91,42 @@ export function getBandMinScore(
   return fallback ? fallback.min : 40;
 }
 
+function getClashExtraEffects(
+  state: BaseRuntimeState | undefined,
+  baseType: BaseType | undefined,
+  cfg: BaseLifeConfig
+): {
+  pairTensionPct: number;
+  raidChancePct: number;
+  raidWarnDaysPlus: number;
+} {
+  const life = state?.life;
+  if (!life?.effectRows || life.effectRows.length === 0) {
+    return { pairTensionPct: 0, raidChancePct: 0, raidWarnDaysPlus: 0 };
+  }
+  const mods = getBaseModifiers(
+    {
+      baseType,
+      tier: life.tier,
+      traits: life.traits,
+      buildings: toCompletedBuildingInputs(life.buildings),
+      pop: life.pop,
+      garrison: life.garrison,
+      support: life.support,
+      effects: life.effectRows,
+    },
+    cfg
+  );
+  return {
+    pairTensionPct: mods.extra.pairTensionPct ?? 0,
+    raidChancePct: mods.extra.raidChancePct ?? 0,
+    raidWarnDaysPlus: mods.extra.raidWarnDaysPlus ?? 0,
+  };
+}
+
 export function getFrontierPairs(
-  pilot: Pick<PilotAccount, 'baseStates'>
+  pilot: Pick<PilotAccount, 'baseStates'>,
+  cfg: BaseLifeConfig = DEFAULT_BASE_LIFE_CONFIG
 ): FrontierPair[] {
   const lanes = getMapLanes();
   const seen = new Set<string>();
@@ -117,9 +151,23 @@ export function getFrontierPairs(
     if (seen.has(pairKey)) continue;
     seen.add(pairKey);
 
-    const alliedScore = pilot.baseStates?.[alliedId]?.life?.score ?? 40;
-    const hostileScore = pilot.baseStates?.[hostileId]?.life?.score ?? 40;
-    const tension = round2((alliedScore + hostileScore) / 2);
+    const alliedState = pilot.baseStates?.[alliedId];
+    const hostileState = pilot.baseStates?.[hostileId];
+    const alliedScore = alliedState?.life?.score ?? 40;
+    const hostileScore = hostileState?.life?.score ?? 40;
+    const rawTension = (alliedScore + hostileScore) / 2;
+    const alliedNode = getMapNodeById(alliedId);
+    const hostileNode = getMapNodeById(hostileId);
+    const pairTensionPct =
+      getClashExtraEffects(alliedState, alliedNode?.baseType, cfg)
+        .pairTensionPct +
+      getClashExtraEffects(hostileState, hostileNode?.baseType, cfg)
+        .pairTensionPct;
+    const tension = round2(
+      pairTensionPct !== 0
+        ? clamp(rawTension * Math.max(0, 1 + pairTensionPct / 100), 0, 100)
+        : rawTension
+    );
     out.push({ alliedId, hostileId, tension });
   }
 
@@ -128,17 +176,26 @@ export function getFrontierPairs(
 
 export function computeClashChancePct(
   tension: number,
-  cfg: BaseLifeConfig = DEFAULT_BASE_LIFE_CONFIG
+  cfg: BaseLifeConfig = DEFAULT_BASE_LIFE_CONFIG,
+  raidChancePct = 0
 ): number {
   const minScore = getBandMinScore(cfg.clashes.minBandKey, cfg);
-  if (tension < minScore) return 0;
-  const span = 100 - minScore;
-  if (span <= 0) return clamp(cfg.clashes.clashChanceAtMaxPct, 0, 100);
-  return clamp(
-    (cfg.clashes.clashChanceAtMaxPct * (tension - minScore)) / span,
-    0,
-    100
-  );
+  let baseChance = 0;
+  if (tension >= minScore) {
+    const span = 100 - minScore;
+    baseChance =
+      span <= 0
+        ? clamp(cfg.clashes.clashChanceAtMaxPct, 0, 100)
+        : clamp(
+            (cfg.clashes.clashChanceAtMaxPct * (tension - minScore)) / span,
+            0,
+            100
+          );
+  }
+  if (raidChancePct !== 0 && Number.isFinite(raidChancePct)) {
+    return clamp(baseChance + raidChancePct, 0, 100);
+  }
+  return baseChance;
 }
 
 export function computeRaidCap(
@@ -430,7 +487,7 @@ export function resolveClashesForDay(
   }
 
   // Phase B (ITEM 1 & ITEM 2): Roll frontier pair clashes up to skirmishesPerUpdate
-  const pairs = getFrontierPairs({ baseStates: nextBaseStates });
+  const pairs = getFrontierPairs({ baseStates: nextBaseStates }, cfg);
   const maxClashes = Math.max(0, Math.floor(cfg.clashes.skirmishesPerUpdate));
 
   if (pairs.length > 0 && maxClashes > 0) {
@@ -458,10 +515,30 @@ export function resolveClashesForDay(
         continue;
       }
 
-      const currentTension = round2(
-        ((alliedState.life?.score ?? 40) + (hostileState.life?.score ?? 40)) / 2
+      const alliedNodeForPair = getMapNodeById(pair.alliedId);
+      const hostileNodeForPair = getMapNodeById(pair.hostileId);
+      const alliedExtra = getClashExtraEffects(
+        alliedState,
+        alliedNodeForPair?.baseType,
+        cfg
       );
-      const chancePct = computeClashChancePct(currentTension, cfg);
+      const hostileExtra = getClashExtraEffects(
+        hostileState,
+        hostileNodeForPair?.baseType,
+        cfg
+      );
+      const rawTension =
+        ((alliedState.life?.score ?? 40) + (hostileState.life?.score ?? 40)) / 2;
+      const pairTensionPct =
+        alliedExtra.pairTensionPct + hostileExtra.pairTensionPct;
+      const currentTension = round2(
+        pairTensionPct !== 0
+          ? clamp(rawTension * Math.max(0, 1 + pairTensionPct / 100), 0, 100)
+          : rawTension
+      );
+      const raidChancePct =
+        alliedExtra.raidChancePct + hostileExtra.raidChancePct;
+      const chancePct = computeClashChancePct(currentTension, cfg, raidChancePct);
       if (chancePct <= 0) continue;
       if (rng() * 100 >= chancePct) continue;
 
@@ -474,7 +551,11 @@ export function resolveClashesForDay(
         activeRaids < raidCap &&
         !alliedState.underAttack
       ) {
-        const musterDays = Math.max(0, Math.floor(cfg.clashes.musterDays));
+        const baseMusterDays = Math.max(0, Math.floor(cfg.clashes.musterDays));
+        const musterDays = Math.max(
+          0,
+          Math.round(baseMusterDays + alliedExtra.raidWarnDaysPlus)
+        );
         const deadlineDay = safeDay + musterDays;
         nextBaseStates[pair.alliedId] = {
           ...alliedState,

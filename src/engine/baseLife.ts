@@ -365,13 +365,20 @@ function isOpposingFaction(owner: BaseFaction, other: BaseFaction): boolean {
   return false;
 }
 
-function computeOwnerThreatDelta(
+export interface SecurityExtraEffects {
+  securityCalmPct?: number;
+  securityDeltaPerUpdate?: number;
+  securityOffset?: number;
+}
+
+export function computeOwnerThreatDelta(
   pilot: Pick<PilotAccount, 'baseStates'>,
   sectorId: string,
   ownerFaction: BaseFaction,
   life: BaseLifeState,
   tensionRatePct: number,
-  cfg: BaseLifeConfig
+  cfg: BaseLifeConfig,
+  extra?: SecurityExtraEffects
 ): number {
   let hostileStress = 0;
   for (const nid of neighbours(sectorId)) {
@@ -388,23 +395,29 @@ function computeOwnerThreatDelta(
   const garrisonCalm = life.garrison.ready * cfg.security.calmPerGarrisonGear;
   const supplyCalm =
     life.supply >= cfg.security.supplyGoodAt ? cfg.security.supplyGoodCalm : 0;
+  const securityCalmPct = extra?.securityCalmPct ?? 0;
+  const calmMult =
+    securityCalmPct !== 0 ? Math.max(0, 1 + securityCalmPct / 100) : 1;
+  const totalCalm = (garrisonCalm + supplyCalm) * calmMult;
   const supplyStress =
     life.supply < cfg.security.supplyBadBelow
       ? cfg.security.supplyBadStress
       : 0;
 
-  const rawDelta = hostileStress - garrisonCalm - supplyCalm + supplyStress;
-  return rawDelta * (1 + tensionRatePct / 100);
+  const rawDelta = hostileStress - totalCalm + supplyStress;
+  const securityDeltaPerUpdate = extra?.securityDeltaPerUpdate ?? 0;
+  return rawDelta * (1 + tensionRatePct / 100) + securityDeltaPerUpdate;
 }
 
-function resolveVssSecurityScore(
+export function resolveVssSecurityScore(
   pilot: Pick<PilotAccount, 'baseStates'>,
   sectorId: string,
   baseType: BaseType,
   life: BaseLifeState,
   tensionRatePct: number,
   cfg: BaseLifeConfig,
-  isInitial: boolean
+  isInitial: boolean,
+  extra?: SecurityExtraEffects
 ): number {
   const faction = getSectorFaction(pilot, sectorId);
   if (faction === 'neutral') {
@@ -426,11 +439,17 @@ function resolveVssSecurityScore(
     faction,
     life,
     tensionRatePct,
-    cfg
+    cfg,
+    extra
   );
   const nextOwnerThreat = clamp(prevOwnerThreat + delta, 0, 100);
+  const securityOffset = extra?.securityOffset ?? 0;
+  const adjustedOwnerThreat =
+    securityOffset !== 0
+      ? clamp(nextOwnerThreat + securityOffset, 0, 100)
+      : nextOwnerThreat;
   const vssScore =
-    faction === 'hostile' ? 100 - nextOwnerThreat : nextOwnerThreat;
+    faction === 'hostile' ? 100 - adjustedOwnerThreat : adjustedOwnerThreat;
   return round2(clamp(vssScore, 0, 100));
 }
 
@@ -550,7 +569,8 @@ export function initBaseLife(
       draftLife,
       mods.tensionRatePct,
       cfg,
-      true
+      true,
+      mods.extra
     );
     draftLife.lastPopMilestonePct = computePopMilestoneBucket(
       draftLife.pop,
@@ -737,7 +757,8 @@ export function runLifeUpdate(
           interimLife,
           mods.tensionRatePct,
           cfg,
-          false
+          false,
+          mods.extra
         )
       : lifeWithDoneBuilds.score;
     const newBand = getSecurityBand(nextScore, cfg);

@@ -468,6 +468,12 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/engine/mapWorld.ts — NAT-3b wired `computeIdleSiegeShieldRegenGain()` (`siegeShieldRegenPct`) and `getBaseSiegeDamageTakenPct()` into `advanceCampaignMonth()` & `applyBattleBaseConsequences()`
 - src/engine/migration.ts — NAT-3b passed `getBaseSiegeHpMaxPct(cleanLife)` into `getBaseSiegeMax()` when sanitizing saved `siegeHp`
 - src/engine/__tests__/nat3b.test.ts — NAT-3b 5 tests covering siege damage/HP/regen, garrison cap/repair, upkeep/recruit/supply/death, build time/cost, and income split + zero-row identity
+- src/engine/baseClashes.ts — NAT-3c wired `pairTensionPct` (`getFrontierPairs`/`resolveClashesForDay`), `raidChancePct` (`computeClashChancePct`/`resolveClashesForDay`), and `raidWarnDaysPlus` (`resolveClashesForDay` `musterDays`) via `getClashExtraEffects()`
+- src/engine/baseLife.ts — NAT-3c wired `securityCalmPct` & `securityDeltaPerUpdate` (`computeOwnerThreatDelta`) and `securityOffset` (`resolveVssSecurityScore` owner view, allied/hostile) from `mods.extra`
+- src/engine/frontline.ts — NAT-3c wired `intelRangePlus` (`computeIntelExtendedVisibleSet`, `isVisible`, `visibleNodeIds` 1+v hops) and `revealHidden` (`getRevealedHiddenNodeIds`, `isHiddenIntelRevealed`)
+- src/components/MapView.tsx — NAT-3c cleared `hiddenFromIntel` for hostile nodes covered by `getRevealedHiddenNodeIds(pilot)`
+- src/engine/__tests__/nat3c.test.ts — NAT-3c 5 tests covering `pairTensionPct`, `raidChancePct`, `raidWarnDaysPlus`, `securityCalmPct`/`securityDeltaPerUpdate`/`securityOffset` (allied & hostile), `intelRangePlus`/`revealHidden`, and zero-row RNG identity
+
 
 
 
