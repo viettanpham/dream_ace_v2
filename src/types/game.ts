@@ -2522,6 +2522,7 @@ export interface NationConfig {
   policies: NationPoliciesConfig;
   council: NationCouncilConfig;
   enemy: NationEnemyConfig;
+  managerEffects?: Record<string, NationPolicyEffect[]>;
 }
 
 export interface ReinforcementsRange {

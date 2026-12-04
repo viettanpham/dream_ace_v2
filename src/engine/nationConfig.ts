@@ -1,3 +1,7 @@
+import {
+  cloneManagerEffectsTable,
+  DEFAULT_MANAGER_EFFECTS,
+} from '../data/managerEffects';
 import type {
   NationConfig,
   NationCouncilConfig,
@@ -190,6 +194,7 @@ export const DEFAULT_NATION_CONFIG: NationConfig = {
       ],
     },
   },
+  managerEffects: cloneManagerEffectsTable(DEFAULT_MANAGER_EFFECTS),
 };
 
 function cloneEffects(list: readonly NationPolicyEffect[]): NationPolicyEffect[] {
@@ -251,6 +256,9 @@ export function cloneNationConfig(
       weights: { ...cfg.enemy.weights },
       doctrines: cloneDoctrines(cfg.enemy.doctrines),
     },
+    managerEffects: cloneManagerEffectsTable(
+      cfg.managerEffects ?? DEFAULT_MANAGER_EFFECTS
+    ),
   };
 }
 
@@ -292,6 +300,24 @@ function sanitizeEffects(
       key: row.key.trim(),
       value: Number.isFinite(val) ? val : 0,
     });
+  }
+  return out;
+}
+
+function sanitizeManagerEffectRows(
+  raw: unknown,
+  fallback: readonly NationPolicyEffect[]
+): NationPolicyEffect[] {
+  if (!Array.isArray(raw)) {
+    return cloneEffects(fallback);
+  }
+  const out: NationPolicyEffect[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const row = item as Partial<NationPolicyEffect>;
+    if (typeof row.key !== 'string' || row.key.trim().length === 0) continue;
+    if (typeof row.value !== 'number' || !Number.isFinite(row.value)) continue;
+    out.push({ key: row.key.trim(), value: row.value });
   }
   return out;
 }
@@ -541,6 +567,23 @@ export function sanitizeNationConfig(raw?: unknown): NationConfig {
     doctrines,
   };
 
+  const rawManagerEffects =
+    obj.managerEffects && typeof obj.managerEffects === 'object'
+      ? (obj.managerEffects as Record<string, unknown>)
+      : {};
+  const managerEffects: Record<string, NationPolicyEffect[]> = {};
+  for (const [code, defRows] of Object.entries(DEFAULT_MANAGER_EFFECTS)) {
+    managerEffects[code] = sanitizeManagerEffectRows(
+      rawManagerEffects[code],
+      defRows
+    );
+  }
+  for (const [code, rawRows] of Object.entries(rawManagerEffects)) {
+    const cleanCode = code.trim();
+    if (!cleanCode || cleanCode in managerEffects) continue;
+    managerEffects[cleanCode] = sanitizeManagerEffectRows(rawRows, []);
+  }
+
   return {
     switches,
     managers,
@@ -550,5 +593,6 @@ export function sanitizeNationConfig(raw?: unknown): NationConfig {
     policies,
     council,
     enemy,
+    managerEffects,
   };
 }

@@ -426,3 +426,8 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/engine/migration.ts — NAT-1a wired `cloneNationConfig`/`DEFAULT_NATION_CONFIG`/`sanitizeNationConfig` into `createDefaultAdminConfig()` and `migrateSaveData()` (`CURRENT_SAVE_VERSION` = 16)
 - docs/design/NATION.md — NAT-1a 1-page design doc covering PHẦN 3 (managers, HR, inbox, withdraw, policies, council), PHẦN 4 (enemy leaders/doctrines/terms, mirror managers, intel fog), and PHẦN 2 later
 - src/engine/__tests__/nat1a.test.ts — NAT-1a 3 unit tests (defaults & AdminConfig wiring, weights 70/40/x -> 100 & bounds repair, bad risk fallback & unknown effect key retention)
+- src/engine/baseEffects.ts — NAT-1b effect key registry (`EFFECT_KEYS`: 32 `'active'` + 11 `'later'` PHẦN 2 keys) and pure helpers (`getManagerEffectRows()`, `sumEffectRows()`, `isEffectActive()`, `formatEffectRow()`, `getEffectKeyMeta()`)
+- src/data/managerEffects.ts — NAT-1b `DEFAULT_MANAGER_EFFECTS` table for `M01`–`M20` and `cloneManagerEffectsTable()`
+- src/types/game.ts — NAT-1b added optional `NationConfig.managerEffects` (`Record<string, NationPolicyEffect[]>`)
+- src/engine/nationConfig.ts — NAT-1b wired `DEFAULT_NATION_CONFIG.managerEffects`, `cloneNationConfig()`, and `sanitizeManagerEffectRows()` into `sanitizeNationConfig()`
+- src/engine/__tests__/nat1b.test.ts — NAT-1b 3 tests (`M01` rows & formatting, `e01-garrick` mirror resolution & sanitizer validation, `sumEffectRows` `pirateMult` multiply + max + `later` split)
