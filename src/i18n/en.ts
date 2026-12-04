@@ -1659,6 +1659,7 @@ export const EN_TRANSLATIONS = {
   'admin.tab.battle': 'Battle',
   'admin.tab.display': 'Effects & display',
   'admin.tab.campaign': 'Campaign',
+  'admin.tab.baselife': 'Bases',
   'admin.tab.formation': 'Formation',
   'admin.tab.system': 'System',
   'admin.group.battle-rules': 'Battle Rules',
@@ -1672,6 +1673,10 @@ export const EN_TRANSLATIONS = {
   'admin.group.shop-cards': 'Cards & Vouchers',
   'admin.group.world': 'World',
   'admin.group.world-bases': 'Bases & Skirmishes',
+  'admin.group.baselife-switches': 'Switches & Updates',
+  'admin.group.baselife-tiers': 'Base Tiers',
+  'admin.group.baselife-population': 'Population',
+  'admin.group.baselife-security': 'Security & Clashes',
   'admin.group.display': 'Effects & Display',
   'admin.group.tools': 'Test Tools',
   'admin.group.system': 'System',
@@ -4123,6 +4128,153 @@ export const EN_TRANSLATIONS = {
   'library.viewer.infoCurrentZoom': 'Current zoom',
   'library.viewer.zoomFitLabel': 'Fit ({pct}%)',
   'library.viewer.emptyPlaylist': 'No character images selected.',
+  'admin.baselifeSection.switches.title': 'Master Switches',
+  'admin.baselifeSection.switches.desc':
+    'Toggle base-life features and set world-day update cadence',
+  'admin.baselifeSection.tiers.title': 'Base Tiers',
+  'admin.baselifeSection.tiers.desc':
+    'Configure 5 base tiers and starting tier per base type',
+  'admin.baselifeSection.population.title': 'Population',
+  'admin.baselifeSection.population.desc':
+    'Birth, death, migration, raid loss rates, and crew per GEAR',
+  'admin.baselifeSection.security.title': 'Security',
+  'admin.baselifeSection.security.desc':
+    '8 security bands, daily drift rules, and event score jumps',
+  'admin.baselifeSection.clashes.title': 'Clashes',
+  'admin.baselifeSection.clashes.desc':
+    'Frontier skirmish thresholds, raid chances, and siege damage',
+  'admin.baselife.resetBtn': 'Reset defaults',
+  'admin.baselife.switchHintOff': 'Off = game as before',
+  'admin.baselife.switches.life': 'Base life (master)',
+  'admin.baselife.switches.security': 'Security score & bands',
+  'admin.baselife.switches.clashes': 'Clashes & raids',
+  'admin.baselife.switches.garrison': 'Base garrison',
+  'admin.baselife.switches.chiVien': 'Base reinforcements',
+  'admin.baselife.switches.economy': 'Taxes & base treasury',
+  'admin.baselife.switches.buildings': 'Base buildings',
+  'admin.baselife.switches.missions': 'Base missions',
+  'admin.baselife.switches.traits': 'Location traits',
+  'admin.baselife.updateEveryDaysLabel': 'Life update cadence',
+  'admin.baselife.updateEvery1Day': 'Every 1 day',
+  'admin.baselife.updateEvery3Days': 'Every 3 days',
+  'admin.baselife.updateEveryEx':
+    'Current: updates every {days} world day(s)',
+  'admin.baselife.maxCatchUpDaysLabel': 'Max catch-up days',
+  'admin.baselife.maxCatchUpDaysEx':
+    'After long absence: simulate at most {days} catch-up days',
+  'admin.baselife.newsSizeLabel': 'Max news history entries',
+  'admin.baselife.newsSizeEx': 'Keep at most {count} latest world news items',
+  'admin.baselife.tiers.colTier': 'Tier',
+  'admin.baselife.tiers.colNameVi': 'Name (VI)',
+  'admin.baselife.tiers.colSlots': 'Slots',
+  'admin.baselife.tiers.colGarrisonStart': 'Garrison start',
+  'admin.baselife.tiers.colGarrisonCap': 'Garrison cap',
+  'admin.baselife.tiers.colPopCap': 'Pop cap',
+  'admin.baselife.tiers.colIncomeMultPct': 'Income (%)',
+  'admin.baselife.tiers.colSiegeHpMultPct': 'Siege HP (%)',
+  'admin.baselife.tiers.startTierTitle': 'Starting tier by base type',
+  'admin.baselife.tiers.tierOption': 'Tier {tier} — {name}',
+  'admin.baselife.tiers.liveExample':
+    'Tier 3 {name}: {slots} building slots, {garrisonStart}/{garrisonCap} GEAR, {popCap} pop',
+  'admin.baselife.population.birthPctPerDay': 'Birth rate / day (%)',
+  'admin.baselife.population.birthEx':
+    'Safe + supplied: +{pct}% pop/day',
+  'admin.baselife.population.deathPctPerDay': 'Death rate / day (%)',
+  'admin.baselife.population.deathEx': 'Natural loss: −{pct}% pop/day',
+  'admin.baselife.population.migrationPctPerDay': 'Migration / day (%)',
+  'admin.baselife.population.migrationEx':
+    'When calm: +{pct}%/day (can turn negative when threatened)',
+  'admin.baselife.population.raidLossPct': 'Raid pop loss (%)',
+  'admin.baselife.population.raidLossEx':
+    'Losing a raid at {pop} pop: loses ~{lost} people',
+  'admin.baselife.population.crewPerGear': 'Crew / 1 GEAR',
+  'admin.baselife.population.crewEx':
+    '6 garrison GEAR require {crew} crew',
+  'admin.baselife.population.startPopPct': 'Starting pop (% of cap)',
+  'admin.baselife.population.startPopEx':
+    'Base with {popCap} cap starts at {startPop} people',
+  'admin.baselife.population.liveExample':
+    '{popCap} pop, safe, supplied: ~{sign}{netPct}%/day (~{sign}{delta} people)',
+  'admin.baselife.security.bandsHeading': '8 Security Bands (0–100)',
+  'admin.baselife.security.colBand': 'Band',
+  'admin.baselife.security.colLabelVi': 'Label (VI)',
+  'admin.baselife.security.colMin': 'Min',
+  'admin.baselife.security.colColorHex': 'Color',
+  'admin.baselife.security.colAllyShips': 'Ally ships (+/-)',
+  'admin.baselife.security.colEnemyShipPct': 'Enemy ships (%)',
+  'admin.baselife.security.colEnemyGear': 'Enemy GEAR (+/-)',
+  'admin.baselife.security.driftHeading': 'Security drift per update',
+  'admin.baselife.security.enemyCapitalLabelVi': 'Enemy capital label (VI)',
+  'admin.baselife.security.enemyCapitalLabelEx':
+    'Enemy capitals display as "{label}"',
+  'admin.baselife.security.ourCapitalScore': 'Allied capital fixed score',
+  'admin.baselife.security.ourCapitalScoreEx':
+    'Our capital stays at {score}/100',
+  'admin.baselife.security.perHostileNeighbour': 'Per hostile neighbour',
+  'admin.baselife.security.perHostileNeighbourEx':
+    '2 hostile neighbours: +{pts} score/update',
+  'admin.baselife.security.strongNeighbourMult':
+    'Fortress / capital multiplier',
+  'admin.baselife.security.strongNeighbourMultEx':
+    '1 adjacent hostile fortress: +{pts} score/update',
+  'admin.baselife.security.calmPerGarrisonGear': 'Calm per garrison GEAR',
+  'admin.baselife.security.calmPerGarrisonGearEx':
+    '4 garrison GEAR: −{pts} score/update',
+  'admin.baselife.security.supplyGoodAt': 'Good supply threshold (%)',
+  'admin.baselife.security.supplyGoodAtEx':
+    'Supply >= {pct}% counts as well-supplied',
+  'admin.baselife.security.supplyGoodCalm': 'Calm when well-supplied',
+  'admin.baselife.security.supplyGoodCalmEx':
+    'Supply >= {at}%: −{pts} score/update',
+  'admin.baselife.security.supplyBadBelow': 'Low supply threshold (%)',
+  'admin.baselife.security.supplyBadBelowEx':
+    'Supply < {pct}% increases unrest',
+  'admin.baselife.security.supplyBadStress': 'Stress when low supply',
+  'admin.baselife.security.supplyBadStressEx':
+    'Supply < {below}%: +{pts} score/update',
+  'admin.baselife.security.jumpsHeading': 'Event security jumps',
+  'admin.baselife.security.jump.lostBattle': 'Lost base battle',
+  'admin.baselife.security.jump.unansweredRaid': 'Unanswered raid',
+  'admin.baselife.security.jump.wonDefend': 'Won defense',
+  'admin.baselife.security.jump.patrolWin': 'Patrol win',
+  'admin.baselife.security.jump.supplyDelivered': 'Supply delivered',
+  'admin.baselife.security.jump.skirmishWon': 'Skirmish won',
+  'admin.baselife.security.jump.skirmishLost': 'Skirmish lost',
+  'admin.baselife.security.jumpEx': 'On event: {signed} security score',
+  'admin.baselife.security.liveExample':
+    'Base bordering 2 enemy bases, 4 garrison GEAR, 80 supply: {hostilePart} {garrisonPart} {supplyPart} = {totalPart} pts/update',
+  'admin.baselife.clashes.minBandKey': 'Minimum clash band',
+  'admin.baselife.clashes.minBandEx':
+    'Frontier skirmishes trigger at "{band}" or worse',
+  'admin.baselife.clashes.clashChanceAtMaxPct':
+    'Clash chance at max danger (%)',
+  'admin.baselife.clashes.clashChanceEx':
+    'At 100 danger: {pct}% clash chance per frontier pair',
+  'admin.baselife.clashes.raidBandKey': 'Minimum raid band',
+  'admin.baselife.clashes.raidBandEx':
+    'Raids can launch starting at "{band}"',
+  'admin.baselife.clashes.raidRatioPct': 'Raid ratio (%)',
+  'admin.baselife.clashes.raidRatioEx':
+    'Up to {pct}% of frontier clashes become raids',
+  'admin.baselife.clashes.raidMin': 'Min concurrent raids',
+  'admin.baselife.clashes.raidMinEx': 'At least {n} raid(s) when triggered',
+  'admin.baselife.clashes.raidMax': 'Max concurrent raids',
+  'admin.baselife.clashes.raidMaxEx': 'Capped at {n} concurrent raid(s)',
+  'admin.baselife.clashes.musterDays': 'Raid muster days',
+  'admin.baselife.clashes.musterDaysEx':
+    'Warn {days} day(s) before raid strikes',
+  'admin.baselife.clashes.skirmishesPerUpdate': 'Max skirmishes per update',
+  'admin.baselife.clashes.skirmishesEx':
+    'Process up to {n} frontier pairs per update',
+  'admin.baselife.clashes.skirmishSiegeShieldDmg':
+    'Siege shield dmg / skirmish',
+  'admin.baselife.clashes.shieldDmgEx':
+    'Skirmish loser takes {dmg} siege shield damage',
+  'admin.baselife.clashes.skirmishSiegeHpDmg': 'Siege HP dmg / skirmish',
+  'admin.baselife.clashes.hpDmgEx':
+    'Skirmish loser takes {dmg} siege HP damage',
+  'admin.baselife.clashes.liveExample':
+    '{pairs} frontier pairs x {ratio}% = up to {cap} raids; {days}-day muster',
 } as const;
 
 export type TranslationKey = keyof typeof EN_TRANSLATIONS;

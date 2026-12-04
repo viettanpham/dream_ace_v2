@@ -1661,6 +1661,7 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.tab.battle': 'Chiến đấu',
   'admin.tab.display': 'Hiệu ứng & hiển thị',
   'admin.tab.campaign': 'Chiến dịch',
+  'admin.tab.baselife': 'Căn cứ',
   'admin.tab.formation': 'Đội hình',
   'admin.tab.system': 'Hệ thống',
   'admin.group.battle-rules': 'Luật trận',
@@ -1674,6 +1675,10 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.group.shop-cards': 'Thẻ & voucher',
   'admin.group.world': 'Thế giới',
   'admin.group.world-bases': 'Căn cứ & giao tranh',
+  'admin.group.baselife-switches': 'Công tắc & cập nhật',
+  'admin.group.baselife-tiers': 'Cấp căn cứ',
+  'admin.group.baselife-population': 'Dân cư',
+  'admin.group.baselife-security': 'An ninh & giao tranh',
   'admin.group.display': 'Hiệu ứng & hiển thị',
   'admin.group.tools': 'Công cụ thử',
   'admin.group.system': 'Hệ thống',
@@ -4125,4 +4130,152 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'library.viewer.infoCurrentZoom': 'Thu phóng hiện tại',
   'library.viewer.zoomFitLabel': 'Vừa khung ({pct}%)',
   'library.viewer.emptyPlaylist': 'Chưa chọn nhân vật nào có ảnh.',
+  'admin.baselifeSection.switches.title': 'Công tắc tổng',
+  'admin.baselifeSection.switches.desc':
+    'Bật/tắt từng mảng đời sống căn cứ và nhịp cập nhật theo ngày thế giới',
+  'admin.baselifeSection.tiers.title': 'Cấp căn cứ',
+  'admin.baselifeSection.tiers.desc':
+    'Thông số 5 cấp căn cứ và cấp khởi điểm theo từng loại căn cứ',
+  'admin.baselifeSection.population.title': 'Dân cư',
+  'admin.baselifeSection.population.desc':
+    'Tỉ lệ sinh, tử, di cư, tổn thất khi tập kích và nhân lực vận hành GEAR',
+  'admin.baselifeSection.security.title': 'An ninh',
+  'admin.baselifeSection.security.desc':
+    '8 dải an ninh, tốc độ trôi điểm và các bước nhảy điểm khi có biến cố',
+  'admin.baselifeSection.clashes.title': 'Giao tranh',
+  'admin.baselifeSection.clashes.desc':
+    'Ngưỡng giao tranh biên giới, tỉ lệ tập kích và sát thương vây hãm',
+  'admin.baselife.resetBtn': 'Khôi phục mặc định',
+  'admin.baselife.switchHintOff': 'Tắt = game như hiện tại',
+  'admin.baselife.switches.life': 'Đời sống căn cứ (tổng)',
+  'admin.baselife.switches.security': 'Điểm & dải an ninh',
+  'admin.baselife.switches.clashes': 'Giao tranh & tập kích',
+  'admin.baselife.switches.garrison': 'Đồn trú căn cứ',
+  'admin.baselife.switches.chiVien': 'Chi viện giữa căn cứ',
+  'admin.baselife.switches.economy': 'Thuế & quỹ căn cứ',
+  'admin.baselife.switches.buildings': 'Công trình căn cứ',
+  'admin.baselife.switches.missions': 'Nhiệm vụ căn cứ',
+  'admin.baselife.switches.traits': 'Đặc điểm địa hình',
+  'admin.baselife.updateEveryDaysLabel': 'Nhịp cập nhật đời sống',
+  'admin.baselife.updateEvery1Day': 'Mỗi 1 ngày',
+  'admin.baselife.updateEvery3Days': 'Mỗi 3 ngày',
+  'admin.baselife.updateEveryEx':
+    'Đang đặt: cập nhật mỗi {days} ngày thế giới',
+  'admin.baselife.maxCatchUpDaysLabel': 'Số ngày bù tối đa',
+  'admin.baselife.maxCatchUpDaysEx':
+    'Rời lâu: tính bù tối đa {days} ngày khi quay lại',
+  'admin.baselife.newsSizeLabel': 'Số tin tức lưu tối đa',
+  'admin.baselife.newsSizeEx': 'Giữ tối đa {count} tin tức gần nhất',
+  'admin.baselife.tiers.colTier': 'Cấp',
+  'admin.baselife.tiers.colNameVi': 'Tên (VI)',
+  'admin.baselife.tiers.colSlots': 'Ô công trình',
+  'admin.baselife.tiers.colGarrisonStart': 'Đồn trú đầu',
+  'admin.baselife.tiers.colGarrisonCap': 'Trần đồn trú',
+  'admin.baselife.tiers.colPopCap': 'Trần dân số',
+  'admin.baselife.tiers.colIncomeMultPct': 'Thu nhập (%)',
+  'admin.baselife.tiers.colSiegeHpMultPct': 'HP vây hãm (%)',
+  'admin.baselife.tiers.startTierTitle': 'Cấp khởi điểm theo loại căn cứ',
+  'admin.baselife.tiers.tierOption': 'Cấp {tier} — {name}',
+  'admin.baselife.tiers.liveExample':
+    'Cấp 3 {name}: {slots} ô công trình, {garrisonStart}/{garrisonCap} GEAR, {popCap} dân',
+  'admin.baselife.population.birthPctPerDay': 'Sinh mỗi ngày (%)',
+  'admin.baselife.population.birthEx':
+    'An toàn + đủ tiếp tế: +{pct}% dân/ngày',
+  'admin.baselife.population.deathPctPerDay': 'Tử mỗi ngày (%)',
+  'admin.baselife.population.deathEx': 'Hao hụt tự nhiên: −{pct}% dân/ngày',
+  'admin.baselife.population.migrationPctPerDay': 'Di cư mỗi ngày (%)',
+  'admin.baselife.population.migrationEx':
+    'Khi vùng yên ổn: +{pct}%/ngày (bị đe doạ có thể âm)',
+  'admin.baselife.population.raidLossPct': 'Tổn thất khi bị tập kích (%)',
+  'admin.baselife.population.raidLossEx':
+    'Thua tập kích tại căn cứ {pop} dân: mất ~{lost} người',
+  'admin.baselife.population.crewPerGear': 'Nhân lực / 1 GEAR',
+  'admin.baselife.population.crewEx':
+    '6 GEAR đồn trú cần {crew} người vận hành',
+  'admin.baselife.population.startPopPct': 'Dân khởi điểm (% trần)',
+  'admin.baselife.population.startPopEx':
+    'Căn cứ trần {popCap} dân khởi đầu với {startPop} người',
+  'admin.baselife.population.liveExample':
+    '{popCap} dân, an toàn, đủ tiếp tế: ~{sign}{netPct}%/ngày (~{sign}{delta} người)',
+  'admin.baselife.security.bandsHeading': 'Bảng 8 dải an ninh (0–100)',
+  'admin.baselife.security.colBand': 'Dải',
+  'admin.baselife.security.colLabelVi': 'Tên (VI)',
+  'admin.baselife.security.colMin': 'Từ điểm',
+  'admin.baselife.security.colColorHex': 'Màu',
+  'admin.baselife.security.colAllyShips': 'Tàu ta (+/-)',
+  'admin.baselife.security.colEnemyShipPct': 'Tàu địch (%)',
+  'admin.baselife.security.colEnemyGear': 'GEAR địch (+/-)',
+  'admin.baselife.security.driftHeading': 'Tốc độ trôi điểm mỗi lần cập nhật',
+  'admin.baselife.security.enemyCapitalLabelVi': 'Nhãn thủ đô địch',
+  'admin.baselife.security.enemyCapitalLabelEx':
+    'Thủ đô địch luôn gắn nhãn "{label}"',
+  'admin.baselife.security.ourCapitalScore': 'Điểm cố định thủ đô ta',
+  'admin.baselife.security.ourCapitalScoreEx':
+    'Thủ đô phe ta giữ ở mức {score}/100',
+  'admin.baselife.security.perHostileNeighbour': 'Điểm / hàng xóm thù địch',
+  'admin.baselife.security.perHostileNeighbourEx':
+    'Giáp 2 căn cứ địch thường: +{pts} điểm/lần cập nhật',
+  'admin.baselife.security.strongNeighbourMult': 'Hệ số pháo đài / thủ đô địch',
+  'admin.baselife.security.strongNeighbourMultEx':
+    'Giáp 1 pháo đài địch: +{pts} điểm/lần cập nhật',
+  'admin.baselife.security.calmPerGarrisonGear': 'Giảm / 1 GEAR đồn trú',
+  'admin.baselife.security.calmPerGarrisonGearEx':
+    'Có 4 GEAR đồn trú: −{pts} điểm/lần cập nhật',
+  'admin.baselife.security.supplyGoodAt': 'Ngưỡng tiếp tế tốt (%)',
+  'admin.baselife.security.supplyGoodAtEx':
+    'Tiếp tế từ {pct}% trở lên được tính là đủ tiếp tế',
+  'admin.baselife.security.supplyGoodCalm': 'Giảm khi tiếp tế tốt',
+  'admin.baselife.security.supplyGoodCalmEx':
+    'Tiếp tế ≥ {at}%: giảm {pts} điểm/lần cập nhật',
+  'admin.baselife.security.supplyBadBelow': 'Ngưỡng thiếu tiếp tế (%)',
+  'admin.baselife.security.supplyBadBelowEx':
+    'Tiếp tế dưới {pct}% bắt đầu tăng bất ổn',
+  'admin.baselife.security.supplyBadStress': 'Tăng khi thiếu tiếp tế',
+  'admin.baselife.security.supplyBadStressEx':
+    'Tiếp tế < {below}%: tăng +{pts} điểm/lần cập nhật',
+  'admin.baselife.security.jumpsHeading': 'Bước nhảy điểm theo sự kiện',
+  'admin.baselife.security.jump.lostBattle': 'Thua trận tại căn cứ',
+  'admin.baselife.security.jump.unansweredRaid': 'Bỏ mặc tập kích',
+  'admin.baselife.security.jump.wonDefend': 'Thắng phòng thủ',
+  'admin.baselife.security.jump.patrolWin': 'Thắng tuần tra',
+  'admin.baselife.security.jump.supplyDelivered': 'Giao hàng tiếp tế',
+  'admin.baselife.security.jump.skirmishWon': 'Thắng giao tranh nhỏ',
+  'admin.baselife.security.jump.skirmishLost': 'Thua giao tranh nhỏ',
+  'admin.baselife.security.jumpEx': 'Biến cố xảy ra: {signed} điểm an ninh',
+  'admin.baselife.security.liveExample':
+    'Căn cứ giáp 2 căn cứ địch, 4 GEAR đồn trú, tiếp tế 80: {hostilePart} {garrisonPart} {supplyPart} = {totalPart} điểm/lần cập nhật',
+  'admin.baselife.clashes.minBandKey': 'Dải tối thiểu có giao tranh',
+  'admin.baselife.clashes.minBandEx':
+    'Từ mức "{band}" trở lên mới phát sinh giao tranh biên giới',
+  'admin.baselife.clashes.clashChanceAtMaxPct':
+    'Tỉ lệ giao tranh ở mức tối đa (%)',
+  'admin.baselife.clashes.clashChanceEx':
+    'Điểm an ninh 100: xác suất giao tranh {pct}% mỗi cặp giáp tuyến',
+  'admin.baselife.clashes.raidBandKey': 'Dải bắt đầu phát động tập kích',
+  'admin.baselife.clashes.raidBandEx':
+    'Từ mức "{band}" trở lên địch có thể phát động tập kích',
+  'admin.baselife.clashes.raidRatioPct': 'Tỉ lệ tập kích (%)',
+  'admin.baselife.clashes.raidRatioEx':
+    'Tối đa {pct}% số cặp giao tranh có thể thành đợt tập kích',
+  'admin.baselife.clashes.raidMin': 'Số đợt tập kích tối thiểu',
+  'admin.baselife.clashes.raidMinEx': 'Ít nhất {n} đợt khi kích hoạt',
+  'admin.baselife.clashes.raidMax': 'Số đợt tập kích tối đa',
+  'admin.baselife.clashes.raidMaxEx': 'Giới hạn trần {n} đợt cùng lúc',
+  'admin.baselife.clashes.musterDays': 'Số ngày tập kết trước tập kích',
+  'admin.baselife.clashes.musterDaysEx':
+    'Báo động trước {days} ngày để người chơi kịp vào thủ',
+  'admin.baselife.clashes.skirmishesPerUpdate':
+    'Số giao tranh nhỏ tối đa / cập nhật',
+  'admin.baselife.clashes.skirmishesEx':
+    'Mỗi lần cập nhật xử lý tối đa {n} cặp biên giới',
+  'admin.baselife.clashes.skirmishSiegeShieldDmg':
+    'Sát thương Khiên vây hãm / giao tranh',
+  'admin.baselife.clashes.shieldDmgEx':
+    'Bên thua giao tranh nhỏ mất {dmg} Khiên vây hãm',
+  'admin.baselife.clashes.skirmishSiegeHpDmg':
+    'Sát thương HP vây hãm / giao tranh',
+  'admin.baselife.clashes.hpDmgEx':
+    'Bên thua giao tranh nhỏ mất {dmg} HP vây hãm',
+  'admin.baselife.clashes.liveExample':
+    '{pairs} cặp giáp nhau x {ratio}% = tối đa {cap} đợt tập kích cần đánh; tập kết {days} ngày',
 };

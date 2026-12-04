@@ -43,6 +43,13 @@ import { FrameFxAdminBlock } from './admin/FrameFxAdminBlock';
 import { ReinforcementsAdminBlock } from './admin/ReinforcementsAdminBlock';
 import { ContentSourceAdminBlock } from './admin/ContentSourceAdminBlock';
 import {
+  BaseLifeClashesBlock,
+  BaseLifePopulationBlock,
+  BaseLifeSecurityBlock,
+  BaseLifeSwitchesBlock,
+  BaseLifeTiersBlock,
+} from './admin/BaseLifeAdminBlocks';
+import {
   sanitizeBattleSizeOverride,
   sanitizeMaxUnitsPerSide,
 } from '../engine/battleSize';
@@ -217,6 +224,7 @@ type AdminTab =
   | 'battle'
   | 'display'
   | 'campaign'
+  | 'baselife'
   | 'formation'
   | 'system';
 
@@ -691,6 +699,12 @@ export function AdminPanel() {
       label: t('admin.tab.campaign'),
       icon: ADMIN_TAB_META.campaign.icon,
       color: getAdminTabColor('campaign'),
+    },
+    {
+      id: 'baselife',
+      label: t('admin.tab.baselife'),
+      icon: ADMIN_TAB_META.baselife.icon,
+      color: getAdminTabColor('baselife'),
     },
     {
       id: 'formation',
@@ -4815,6 +4829,64 @@ export function AdminPanel() {
                 </AdminSection>
                 </AdminGroup>
               </div>
+          )}
+
+          {/* 6b. BASE LIFE TAB */}
+          {tab === 'baselife' && (
+            <div className="space-y-3 min-w-0">
+              <AdminSectionsToolbar
+                collapseLabel={t('admin.collapseAll')}
+                expandLabel={t('admin.expandAll')}
+              />
+
+              <AdminGroup id="baselife-switches">
+                <AdminSection
+                  id="baselife-switches"
+                  title={t('admin.baselifeSection.switches.title')}
+                  description={t('admin.baselifeSection.switches.desc')}
+                >
+                  <BaseLifeSwitchesBlock onFlash={flash} />
+                </AdminSection>
+              </AdminGroup>
+
+              <AdminGroup id="baselife-tiers">
+                <AdminSection
+                  id="baselife-tiers"
+                  title={t('admin.baselifeSection.tiers.title')}
+                  description={t('admin.baselifeSection.tiers.desc')}
+                >
+                  <BaseLifeTiersBlock onFlash={flash} />
+                </AdminSection>
+              </AdminGroup>
+
+              <AdminGroup id="baselife-population">
+                <AdminSection
+                  id="baselife-population"
+                  title={t('admin.baselifeSection.population.title')}
+                  description={t('admin.baselifeSection.population.desc')}
+                >
+                  <BaseLifePopulationBlock onFlash={flash} />
+                </AdminSection>
+              </AdminGroup>
+
+              <AdminGroup id="baselife-security">
+                <AdminSection
+                  id="baselife-security"
+                  title={t('admin.baselifeSection.security.title')}
+                  description={t('admin.baselifeSection.security.desc')}
+                >
+                  <BaseLifeSecurityBlock onFlash={flash} />
+                </AdminSection>
+
+                <AdminSection
+                  id="baselife-clashes"
+                  title={t('admin.baselifeSection.clashes.title')}
+                  description={t('admin.baselifeSection.clashes.desc')}
+                >
+                  <BaseLifeClashesBlock onFlash={flash} />
+                </AdminSection>
+              </AdminGroup>
+            </div>
           )}
 
           {/* 7. FORMATION TAB */}

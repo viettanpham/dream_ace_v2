@@ -7,6 +7,7 @@
     "skills": "#a78bfa",
     "battle": "#fb7185",
     "campaign": "#34d399",
+    "baselife": "#2dd4bf",
     "formation": "#818cf8",
     "system": "#94a3b8",
     "display": "#e879f9"
@@ -23,6 +24,10 @@
     "shop-cards": "#f472b6",
     "world": "#34d399",
     "world-bases": "#2dd4bf",
+    "baselife-switches": "#2dd4bf",
+    "baselife-tiers": "#38bdf8",
+    "baselife-population": "#a3e635",
+    "baselife-security": "#fb923c",
     "display": "#e879f9",
     "tools": "#fb923c",
     "system": "#94a3b8",

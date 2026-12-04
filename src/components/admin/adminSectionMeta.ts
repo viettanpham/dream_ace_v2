@@ -79,6 +79,7 @@ export type AdminThemeTabId =
   | 'skills'
   | 'battle'
   | 'campaign'
+  | 'baselife'
   | 'formation'
   | 'system'
   | 'display';
@@ -95,6 +96,10 @@ export type AdminGroupId =
   | 'shop-cards'
   | 'world'
   | 'world-bases'
+  | 'baselife-switches'
+  | 'baselife-tiers'
+  | 'baselife-population'
+  | 'baselife-security'
   | 'display'
   | 'tools'
   | 'system'
@@ -181,6 +186,7 @@ export const ADMIN_TAB_META: Record<AdminThemeTabId, AdminTabMetaEntry> = {
   skills: { icon: Sparkles, color: getAdminTabColor('skills') },
   battle: { icon: Swords, color: getAdminTabColor('battle') },
   campaign: { icon: Flag, color: getAdminTabColor('campaign') },
+  baselife: { icon: Castle, color: getAdminTabColor('baselife') },
   formation: { icon: LayoutGrid, color: getAdminTabColor('formation') },
   system: { icon: Wrench, color: getAdminTabColor('system') },
   display: { icon: WandSparkles, color: getAdminTabColor('display') },
@@ -203,6 +209,22 @@ export const ADMIN_GROUPS: Record<AdminGroupId, AdminGroupMetaEntry> = {
   'shop-cards': { color: getAdminGroupColor('shop-cards'), icon: Ticket },
   world: { color: getAdminGroupColor('world'), icon: Globe },
   'world-bases': { color: getAdminGroupColor('world-bases'), icon: Castle },
+  'baselife-switches': {
+    color: getAdminGroupColor('baselife-switches'),
+    icon: SlidersHorizontal,
+  },
+  'baselife-tiers': {
+    color: getAdminGroupColor('baselife-tiers'),
+    icon: Castle,
+  },
+  'baselife-population': {
+    color: getAdminGroupColor('baselife-population'),
+    icon: Users,
+  },
+  'baselife-security': {
+    color: getAdminGroupColor('baselife-security'),
+    icon: ShieldHalf,
+  },
   display: { color: getAdminGroupColor('display'), icon: WandSparkles },
   tools: { color: getAdminGroupColor('tools'), icon: FlaskConical },
   system: { color: getAdminGroupColor('system'), icon: Wrench },
@@ -634,6 +656,49 @@ export const ADMIN_SECTION_META: Record<string, AdminSectionMetaEntry> = {
     tab: 'campaign',
     titleKey: 'admin.campaignSection.pirates.title',
     descKey: 'admin.campaignSection.pirates.desc',
+  },
+
+  // baselife / baselife-switches
+  'baselife-switches': {
+    icon: SlidersHorizontal,
+    group: 'baselife-switches',
+    tab: 'baselife',
+    titleKey: 'admin.baselifeSection.switches.title',
+    descKey: 'admin.baselifeSection.switches.desc',
+  },
+
+  // baselife / baselife-tiers
+  'baselife-tiers': {
+    icon: Castle,
+    group: 'baselife-tiers',
+    tab: 'baselife',
+    titleKey: 'admin.baselifeSection.tiers.title',
+    descKey: 'admin.baselifeSection.tiers.desc',
+  },
+
+  // baselife / baselife-population
+  'baselife-population': {
+    icon: Users,
+    group: 'baselife-population',
+    tab: 'baselife',
+    titleKey: 'admin.baselifeSection.population.title',
+    descKey: 'admin.baselifeSection.population.desc',
+  },
+
+  // baselife / baselife-security
+  'baselife-security': {
+    icon: ShieldHalf,
+    group: 'baselife-security',
+    tab: 'baselife',
+    titleKey: 'admin.baselifeSection.security.title',
+    descKey: 'admin.baselifeSection.security.desc',
+  },
+  'baselife-clashes': {
+    icon: Swords,
+    group: 'baselife-security',
+    tab: 'baselife',
+    titleKey: 'admin.baselifeSection.clashes.title',
+    descKey: 'admin.baselifeSection.clashes.desc',
   },
 
   // formation / formation
