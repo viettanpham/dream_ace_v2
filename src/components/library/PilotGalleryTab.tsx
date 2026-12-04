@@ -14,6 +14,8 @@ interface PilotGalleryTabProps {
   images: VerifiedGalleryItem[];
   activeAssetId: string | null;
   isMobile?: boolean;
+  emptyText?: string;
+  accentColor?: string;
   onSelectImage: (assetId: string) => void;
 }
 
@@ -22,6 +24,8 @@ export function PilotGalleryTab({
   images,
   activeAssetId,
   isMobile = false,
+  emptyText,
+  accentColor,
   onSelectImage,
 }: PilotGalleryTabProps) {
   const { t } = useI18n();
@@ -49,8 +53,11 @@ export function PilotGalleryTab({
 
   if (images.length === 0) {
     return (
-      <div className="rounded-lg border border-slate-800 bg-slate-900/50 p-5 text-xs text-slate-400">
-        {t('library.noImages')}
+      <div
+        data-testid={`${testPrefix}-empty-state`}
+        className="rounded-lg border border-slate-800 bg-slate-900/50 p-5 text-xs text-slate-400"
+      >
+        {emptyText ?? t('library.noImages')}
       </div>
     );
   }
@@ -68,11 +75,22 @@ export function PilotGalleryTab({
           type="button"
           data-testid={`${testPrefix}-chip-all`}
           onClick={() => setCategoryFilter('all')}
+          style={
+            activeFilter === 'all' && accentColor
+              ? {
+                  color: accentColor,
+                  borderColor: accentColor,
+                  backgroundColor: `${accentColor}1F`,
+                }
+              : undefined
+          }
           className={`rounded text-[11px] font-medium whitespace-nowrap shrink-0 cursor-pointer border ${
             isMobile ? 'min-h-[44px] px-3' : 'px-2.5 py-1'
           } ${
             activeFilter === 'all'
-              ? 'bg-amber-500/20 text-amber-200 border-amber-400/60'
+              ? accentColor
+                ? ''
+                : 'bg-amber-500/20 text-amber-200 border-amber-400/60'
               : 'bg-slate-900 text-slate-300 border-slate-800 hover:border-slate-700'
           }`}
         >
@@ -86,11 +104,22 @@ export function PilotGalleryTab({
             type="button"
             data-testid={`${testPrefix}-chip-${cat}`}
             onClick={() => setCategoryFilter(cat)}
+            style={
+              activeFilter === cat && accentColor
+                ? {
+                    color: accentColor,
+                    borderColor: accentColor,
+                    backgroundColor: `${accentColor}1F`,
+                  }
+                : undefined
+            }
             className={`rounded text-[11px] font-medium whitespace-nowrap shrink-0 cursor-pointer border ${
               isMobile ? 'min-h-[44px] px-3' : 'px-2.5 py-1'
             } ${
               activeFilter === cat
-                ? 'bg-amber-500/20 text-amber-200 border-amber-400/60'
+                ? accentColor
+                  ? ''
+                  : 'bg-amber-500/20 text-amber-200 border-amber-400/60'
                 : 'bg-slate-900 text-slate-300 border-slate-800 hover:border-slate-700'
             }`}
           >
@@ -119,9 +148,19 @@ export function PilotGalleryTab({
                 type="button"
                 data-testid={`${testPrefix}-thumb-${item.image.assetId}`}
                 onClick={() => onSelectImage(item.image.assetId)}
+                style={
+                  isSelected && accentColor
+                    ? {
+                        borderColor: accentColor,
+                        boxShadow: `0 0 0 2px ${accentColor}`,
+                      }
+                    : undefined
+                }
                 className={`aspect-[3/4] w-full rounded-md overflow-hidden border transition-all cursor-pointer ${
                   isSelected
-                    ? 'ring-2 ring-amber-400 border-amber-400'
+                    ? accentColor
+                      ? ''
+                      : 'ring-2 ring-amber-400 border-amber-400'
                     : 'border-slate-800 hover:border-slate-600'
                 }`}
               >

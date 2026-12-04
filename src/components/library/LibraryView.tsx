@@ -12,6 +12,14 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import {
+  DOMAIN_COLOR,
+  DOMAIN_LABEL,
+  ENEMY_ACCENT,
+  ROSTER,
+  type RosterCharacter,
+  type RosterDomain,
+} from '../../data/characterRoster';
+import {
   ROLE_CATEGORY_COLOR,
   ROLE_CATEGORY_LABEL,
   type PersonaRoleCategory,
@@ -23,22 +31,42 @@ import {
   type ChannelReleaseEntry,
   type PilotGalleryImage,
   type PilotLibraryEntry,
+  type RosterLibraryEntry,
 } from '../../engine/pilotLibrary';
 import { useI18n } from '../../i18n';
 import { useGameStore } from '../../store/useGameStore';
 import type { Language } from '../../types/game';
-import { FullscreenViewer, type FullscreenPilotInfo } from './FullscreenViewer';
+import {
+  FullscreenViewer,
+  type FullscreenPilotInfo,
+  type ViewerCharacterGroup,
+} from './FullscreenViewer';
 import { PilotGalleryTab } from './PilotGalleryTab';
 import { PilotOverviewTab } from './PilotOverviewTab';
 import { PilotStoryTab, type ChapterStatsMap } from './PilotStoryTab';
-import { PilotThumbImage, getPilotThumbFallbackUrls } from './PilotThumbImage';
+import {
+  NeutralSilhouetteIcon,
+  PilotThumbImage,
+  getPilotThumbFallbackUrls,
+  getRosterThumbFallbackUrls,
+} from './PilotThumbImage';
+import { RosterOverviewTab } from './RosterOverviewTab';
 import { StoryReader } from './StoryReader';
 
-type LibrarySectionTab = 'pilots';
+type LibrarySectionTab = 'pilots' | 'managers' | 'enemy';
 type RightDetailTab = 'overview' | 'story' | 'gallery';
 type RoleFilterKey = 'all_filter' | PersonaRoleCategory;
+type DomainFilterKey = 'all' | RosterDomain;
+type EnemyGroupFilterKey = 'all' | 'enemy_leader' | 'enemy_manager';
 
 const ROLE_ORDER: PersonaRoleCategory[] = ['attack', 'defense', 'support', 'special', 'all'];
+const DOMAIN_ORDER: readonly RosterDomain[] = [
+  'military',
+  'economy',
+  'logistics',
+  'civil',
+  'intel',
+];
 const ZOOM_STEPS = [1, 1.25, 1.5, 2] as const;
 
 function getPilotRoleCategory(pilot: PilotLibraryEntry): PersonaRoleCategory | null {
@@ -69,13 +97,27 @@ function getRoleMeta(
   };
 }
 
-function getVerifiedImages(
+function getRosterBadgeMeta(
+  character: RosterCharacter,
+  lang: Language,
+  archonLabel: string,
+): { label: string; color: string } {
+  if (character.group === 'enemy_leader') {
+    return { label: archonLabel, color: ENEMY_ACCENT };
+  }
+  return {
+    label: DOMAIN_LABEL[character.domain][lang],
+    color: DOMAIN_COLOR[character.domain],
+  };
+}
+
+function getVerifiedImagesFromList(
   release: ChannelReleaseEntry | null,
-  pilot: PilotLibraryEntry | null,
+  rawImages: readonly PilotGalleryImage[],
 ): Array<{ image: PilotGalleryImage; fullUrl: string; cardUrl: string }> {
-  if (!release || !pilot) return [];
+  if (!release) return [];
   const items: Array<{ image: PilotGalleryImage; fullUrl: string; cardUrl: string }> = [];
-  for (const img of pilot.images) {
+  for (const img of rawImages) {
     const fullUrl = imageUrl(release, img, 'full');
     if (!fullUrl) continue;
     const cardUrl = imageUrl(release, img, 'card') ?? fullUrl;
@@ -84,18 +126,35 @@ function getVerifiedImages(
   return items;
 }
 
+function buildFallbackRosterEntries(): RosterLibraryEntry[] {
+  return ROSTER.characters.map((character) => ({
+    id: character.id,
+    group: character.group,
+    code: character.code,
+    name: character.name,
+    character,
+    galleryPath: `galleries/${character.id}.json`,
+    availableGalleryImageCount: 0,
+    images: [],
+  }));
+}
+
 export function LibraryView() {
   const { t, lang } = useI18n();
   const { status, library, release, stale, error, reload } = usePilotLibrary();
   const wideView = useGameStore((s) => s.libraryWideView);
   const setWideView = useGameStore((s) => s.setLibraryWideView);
 
-  const [sectionTab] = useState<LibrarySectionTab>('pilots');
+  const [sectionTab, setSectionTab] = useState<LibrarySectionTab>('pilots');
   const [leftCollapsed, setLeftCollapsed] = useState(false);
   const [rightCollapsed, setRightCollapsed] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [roleFilter, setRoleFilter] = useState<RoleFilterKey>('all_filter');
+  const [domainFilter, setDomainFilter] = useState<DomainFilterKey>('all');
+  const [enemyGroupFilter, setEnemyGroupFilter] = useState<EnemyGroupFilterKey>('all');
   const [selectedPilotId, setSelectedPilotId] = useState<string | null>(null);
+  const [selectedManagerId, setSelectedManagerId] = useState<string | null>(null);
+  const [selectedEnemyId, setSelectedEnemyId] = useState<string | null>(null);
   const [mobileShowDetail, setMobileShowDetail] = useState(false);
 
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
@@ -114,7 +173,6 @@ export function LibraryView() {
   const mobileSwipeStartRef = useRef<{ x: number; y: number } | null>(null);
   const mobileLastSwipeAtRef = useRef(0);
 
-  // Reset transient wide view whenever LibraryView unmounts (leaving Library tab or HANGAR)
   useEffect(() => {
     return () => {
       useGameStore.getState().setLibraryWideView(false);
@@ -124,6 +182,36 @@ export function LibraryView() {
   const pilots = useMemo(
     () => sortPilotsFemaleFirst(library?.pilots ?? []),
     [library?.pilots],
+  );
+
+  const allRosterEntries = useMemo(() => {
+    if (library?.roster && library.roster.length > 0) {
+      return library.roster;
+    }
+    return buildFallbackRosterEntries();
+  }, [library?.roster]);
+
+  const vssManagers = useMemo(
+    () => allRosterEntries.filter((r) => r.group === 'vss_manager'),
+    [allRosterEntries],
+  );
+
+  const enemyEntries = useMemo(
+    () =>
+      allRosterEntries.filter(
+        (r) => r.group === 'enemy_leader' || r.group === 'enemy_manager',
+      ),
+    [allRosterEntries],
+  );
+
+  const enemyLeaderCount = useMemo(
+    () => enemyEntries.filter((r) => r.group === 'enemy_leader').length,
+    [enemyEntries],
+  );
+
+  const enemyManagers = useMemo(
+    () => enemyEntries.filter((r) => r.group === 'enemy_manager'),
+    [enemyEntries],
   );
 
   const roleCounts = useMemo(() => {
@@ -178,19 +266,109 @@ export function LibraryView() {
     return filteredPilots[0] ?? null;
   }, [filteredPilots, pilots, selectedPilotId, roleFilter, searchQuery]);
 
-  // Reset image filter, zoom & active reader when active pilot changes
+  const managerDomainPool = sectionTab === 'enemy' ? enemyManagers : vssManagers;
+
+  const domainCounts = useMemo(() => {
+    const counts: Record<DomainFilterKey, number> = {
+      all: managerDomainPool.length,
+      military: 0,
+      economy: 0,
+      logistics: 0,
+      civil: 0,
+      intel: 0,
+    };
+    for (const entry of managerDomainPool) {
+      if (entry.character.group === 'enemy_leader') continue;
+      counts[entry.character.domain] += 1;
+    }
+    return counts;
+  }, [managerDomainPool]);
+
+  const filteredRoster = useMemo(() => {
+    const pool = sectionTab === 'enemy' ? enemyEntries : vssManagers;
+    const q = searchQuery.trim().toLowerCase();
+    return pool.filter((entry) => {
+      const c = entry.character;
+      if (sectionTab === 'enemy') {
+        if (enemyGroupFilter === 'enemy_leader' && c.group !== 'enemy_leader') {
+          return false;
+        }
+        if (enemyGroupFilter === 'enemy_manager') {
+          if (c.group !== 'enemy_manager') return false;
+          if (domainFilter !== 'all' && c.domain !== domainFilter) return false;
+        }
+      } else if (sectionTab === 'managers') {
+        if (c.group !== 'vss_manager') return false;
+        if (domainFilter !== 'all' && c.domain !== domainFilter) return false;
+      }
+
+      if (!q) return true;
+      const fields = [
+        c.name,
+        c.code,
+        c.title,
+        c.id,
+        c.group === 'enemy_leader' ? c.doctrine : DOMAIN_LABEL[c.domain][lang],
+      ];
+      return fields.some((f) => f.toLowerCase().includes(q));
+    });
+  }, [
+    sectionTab,
+    enemyEntries,
+    vssManagers,
+    enemyGroupFilter,
+    domainFilter,
+    searchQuery,
+    lang,
+  ]);
+
+  const activeRosterEntry: RosterLibraryEntry | null = useMemo(() => {
+    if (sectionTab === 'pilots') return null;
+    const pool = sectionTab === 'enemy' ? enemyEntries : vssManagers;
+    const desiredId = sectionTab === 'enemy' ? selectedEnemyId : selectedManagerId;
+    if (filteredRoster.length === 0) return pool[0] ?? null;
+    if (desiredId) {
+      const found = filteredRoster.find((r) => r.id === desiredId);
+      if (found) return found;
+      const foundInPool = pool.find((r) => r.id === desiredId);
+      const noFilter =
+        !searchQuery.trim() &&
+        domainFilter === 'all' &&
+        (sectionTab !== 'enemy' || enemyGroupFilter === 'all');
+      if (foundInPool && noFilter) return foundInPool;
+    }
+    return filteredRoster[0] ?? null;
+  }, [
+    sectionTab,
+    enemyEntries,
+    vssManagers,
+    selectedEnemyId,
+    selectedManagerId,
+    filteredRoster,
+    searchQuery,
+    domainFilter,
+    enemyGroupFilter,
+  ]);
+
+  const activeEntryKey =
+    sectionTab === 'pilots'
+      ? `pilot:${activePilot?.pilotId ?? ''}`
+      : `roster:${activeRosterEntry?.id ?? ''}`;
+
   useEffect(() => {
     setCategoryFilter('all');
     setActiveImageAssetId(null);
     setZoomIdx(0);
     setStageBrokenUrl(null);
     setReaderChapterNumber(null);
-  }, [activePilot?.pilotId]);
+  }, [activeEntryKey]);
 
-  const verifiedImages = useMemo(
-    () => getVerifiedImages(release, activePilot),
-    [release, activePilot],
-  );
+  const verifiedImages = useMemo(() => {
+    if (sectionTab === 'pilots') {
+      return getVerifiedImagesFromList(release, activePilot?.images ?? []);
+    }
+    return getVerifiedImagesFromList(release, activeRosterEntry?.images ?? []);
+  }, [sectionTab, release, activePilot?.images, activeRosterEntry?.images]);
 
   const categoryCounts = useMemo(() => {
     const counts = new Map<string, number>();
@@ -266,8 +444,29 @@ export function LibraryView() {
     ? getRoleMeta(activeRoleCategory, lang, activePilot.profile.role)
     : { label: '—', color: '#94A3B8' };
 
-  const viewerPilots: FullscreenPilotInfo[] = useMemo(() => {
-    return pilots.map((p) => {
+  const activeRosterBadge = activeRosterEntry
+    ? getRosterBadgeMeta(
+        activeRosterEntry.character,
+        lang,
+        t('library.enemy.archonChip'),
+      )
+    : { label: '—', color: '#94A3B8' };
+
+  const isEnemyTab = sectionTab === 'enemy';
+  const activeStageAccent =
+    sectionTab === 'pilots'
+      ? activeRoleMeta.color
+      : isEnemyTab
+        ? ENEMY_ACCENT
+        : activeRosterBadge.color;
+
+  const activeDisplayName =
+    sectionTab === 'pilots'
+      ? (activePilot?.displayName ?? '')
+      : (activeRosterEntry?.name ?? '');
+
+  const viewerCharacters: FullscreenPilotInfo[] = useMemo(() => {
+    const pilotInfos: FullscreenPilotInfo[] = pilots.map((p) => {
       const cat = getPilotRoleCategory(p);
       const roleMeta = getRoleMeta(cat, lang, p.profile.role);
       return {
@@ -277,15 +476,64 @@ export function LibraryView() {
         roleLabel: roleMeta.label,
         roleColor: roleMeta.color,
         thumbUrls: getPilotThumbFallbackUrls(release, p),
-        images: getVerifiedImages(release, p),
+        images: getVerifiedImagesFromList(release, p.images),
+        group: 'pilot',
       };
     });
-  }, [pilots, lang, release]);
+
+    const rosterInfos: FullscreenPilotInfo[] = allRosterEntries.map((r) => {
+      const badge = getRosterBadgeMeta(
+        r.character,
+        lang,
+        t('library.enemy.archonChip'),
+      );
+      return {
+        pilotId: r.id,
+        displayName: r.name,
+        callsign: '',
+        roleLabel: badge.label,
+        roleColor: badge.color,
+        thumbUrls: getRosterThumbFallbackUrls(release, r),
+        images: getVerifiedImagesFromList(release, r.images),
+        group: r.group as ViewerCharacterGroup,
+        code: r.code,
+        title: r.character.title,
+      };
+    });
+
+    return [...pilotInfos, ...rosterInfos];
+  }, [pilots, allRosterEntries, lang, release, t]);
 
   const zoomScale = ZOOM_STEPS[zoomIdx] ?? 1;
   const stageImageBroken = Boolean(
     activeImageItem && stageBrokenUrl === activeImageItem.fullUrl,
   );
+
+  const handleSwitchSectionTab = (nextTab: LibrarySectionTab) => {
+    if (nextTab === sectionTab) return;
+    setSectionTab(nextTab);
+    setSearchQuery('');
+    setDomainFilter('all');
+    setEnemyGroupFilter('all');
+    setMobileShowDetail(false);
+    if (nextTab !== 'pilots' && rightTab === 'story') {
+      setRightTab('overview');
+    }
+  };
+
+  const handleSelectMirror = (target: RosterCharacter) => {
+    setSearchQuery('');
+    setDomainFilter('all');
+    setEnemyGroupFilter('all');
+    setRightTab('overview');
+    if (target.group === 'vss_manager') {
+      setSectionTab('managers');
+      setSelectedManagerId(target.id);
+    } else if (target.group === 'enemy_manager') {
+      setSectionTab('enemy');
+      setSelectedEnemyId(target.id);
+    }
+  };
 
   const renderHeader = (hideOnMobileDetail = false) => (
     <header
@@ -295,19 +543,65 @@ export function LibraryView() {
         wideView ? 'pt-14 sm:pt-2.5 pl-4 sm:pl-44' : 'pt-2.5 pl-3 sm:pl-4'
       }`}
     >
-      <div className="flex flex-wrap lg:flex-nowrap items-center gap-2 lg:gap-4 min-w-0 max-w-full">
+      <div className="flex flex-wrap lg:flex-nowrap items-center gap-2 lg:gap-4 min-w-0 max-w-full w-full lg:w-auto">
         <h1 className="font-display text-xl lg:text-2xl font-bold tracking-wide text-slate-50 whitespace-nowrap shrink-0">
           {t('library.title')}
         </h1>
 
-        <nav className="flex items-center gap-1.5 min-w-0 max-w-full overflow-x-auto" aria-label={t('library.title')}>
+        <nav
+          data-testid="library-subtabs"
+          className="flex flex-nowrap items-center gap-1.5 min-w-0 max-w-full overflow-x-auto pb-0.5 lg:pb-0"
+          aria-label={t('library.title')}
+        >
           <button
             type="button"
             data-testid="library-subtab-pilots"
             aria-current={sectionTab === 'pilots' ? 'page' : undefined}
-            className="min-h-[44px] lg:min-h-0 px-3 py-1.5 rounded-md text-xs font-semibold bg-amber-500/15 text-amber-300 border border-amber-400/50 whitespace-nowrap shrink-0 cursor-pointer"
+            onClick={() => handleSwitchSectionTab('pilots')}
+            className={`min-h-[44px] lg:min-h-0 px-3 py-1.5 rounded-md text-xs font-semibold border whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+              sectionTab === 'pilots'
+                ? 'bg-amber-500/15 text-amber-300 border-amber-400/50'
+                : 'bg-slate-900/70 text-slate-300 border-slate-800 hover:border-slate-700 hover:text-slate-100'
+            }`}
           >
-            {t('library.subtab.pilots')}
+            {t('library.subtab.pilotsCount', { count: pilots.length })}
+          </button>
+
+          <button
+            type="button"
+            data-testid="library-subtab-managers"
+            aria-current={sectionTab === 'managers' ? 'page' : undefined}
+            onClick={() => handleSwitchSectionTab('managers')}
+            className={`min-h-[44px] lg:min-h-0 px-3 py-1.5 rounded-md text-xs font-semibold border whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+              sectionTab === 'managers'
+                ? 'bg-amber-500/15 text-amber-300 border-amber-400/50'
+                : 'bg-slate-900/70 text-slate-300 border-slate-800 hover:border-slate-700 hover:text-slate-100'
+            }`}
+          >
+            {t('library.subtab.managersCount', { count: vssManagers.length })}
+          </button>
+
+          <button
+            type="button"
+            data-testid="library-subtab-enemy"
+            aria-current={sectionTab === 'enemy' ? 'page' : undefined}
+            onClick={() => handleSwitchSectionTab('enemy')}
+            style={
+              sectionTab === 'enemy'
+                ? {
+                    borderColor: ENEMY_ACCENT,
+                    backgroundColor: `${ENEMY_ACCENT}24`,
+                    color: '#FCA5A5',
+                  }
+                : undefined
+            }
+            className={`min-h-[44px] lg:min-h-0 px-3 py-1.5 rounded-md text-xs font-semibold border whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+              sectionTab === 'enemy'
+                ? ''
+                : 'bg-slate-900/70 text-slate-300 border-slate-800 hover:border-slate-700 hover:text-slate-100'
+            }`}
+          >
+            {t('library.subtab.enemyCount', { count: enemyEntries.length })}
           </button>
 
           <button
@@ -385,8 +679,81 @@ export function LibraryView() {
     </header>
   );
 
-  const renderPilotSearchAndFilters = (isMobile = false) => {
+  const renderDomainChips = (prefix: string) => (
+    <div
+      data-testid={`${prefix}-domain-chips`}
+      className={
+        prefix === 'library-mobile'
+          ? 'flex flex-nowrap items-center gap-1.5 overflow-x-auto max-w-full pb-0.5'
+          : 'flex flex-wrap gap-1'
+      }
+    >
+      <button
+        type="button"
+        data-testid={`${prefix}-domain-chip-all`}
+        onClick={() => setDomainFilter('all')}
+        style={
+          domainFilter === 'all' && isEnemyTab
+            ? {
+                borderColor: ENEMY_ACCENT,
+                backgroundColor: `${ENEMY_ACCENT}1F`,
+                color: '#FCA5A5',
+              }
+            : undefined
+        }
+        className={`rounded text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 inline-flex items-center gap-1 border ${
+          prefix === 'library-mobile' ? 'min-h-[44px] px-3' : 'px-2 py-1'
+        } ${
+          domainFilter === 'all'
+            ? isEnemyTab
+              ? ''
+              : 'bg-amber-500/20 text-amber-200 border-amber-400/60'
+            : 'bg-slate-900/80 text-slate-300 border-slate-800 hover:border-slate-700'
+        }`}
+      >
+        <span>{t('library.filterAll')}</span>
+        <span className="font-mono-nums opacity-80">{domainCounts.all}</span>
+      </button>
+
+      {DOMAIN_ORDER.map((domainKey) => {
+        const active = domainFilter === domainKey;
+        const color = DOMAIN_COLOR[domainKey];
+        return (
+          <button
+            key={domainKey}
+            type="button"
+            data-testid={`${prefix}-domain-chip-${domainKey}`}
+            onClick={() => setDomainFilter(domainKey)}
+            className={`rounded text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 inline-flex items-center gap-1 border ${
+              prefix === 'library-mobile' ? 'min-h-[44px] px-3' : 'px-2 py-1'
+            } ${
+              active
+                ? 'text-slate-100'
+                : 'bg-slate-900/80 text-slate-300 border-slate-800 hover:border-slate-700'
+            }`}
+            style={
+              active
+                ? { borderColor: color, backgroundColor: `${color}1F`, color }
+                : undefined
+            }
+          >
+            <span>{DOMAIN_LABEL[domainKey][lang]}</span>
+            <span className="font-mono-nums opacity-80">
+              {domainCounts[domainKey]}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+
+  const renderLeftSearchAndFilters = (isMobile = false) => {
     const prefix = isMobile ? 'library-mobile' : 'library';
+    const placeholder =
+      sectionTab === 'pilots'
+        ? t('library.searchPlaceholder')
+        : t('library.searchRosterPlaceholder');
+
     return (
       <div className="shrink-0 p-3 border-b border-slate-800/80 space-y-2.5">
         <div className="relative">
@@ -396,65 +763,308 @@ export function LibraryView() {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             data-testid={`${prefix}-search`}
-            placeholder={t('library.searchPlaceholder')}
-            className={`w-full pl-8 pr-3 rounded border border-slate-700/90 bg-slate-950/90 text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-amber-400/70 ${
-              isMobile ? 'h-11' : 'h-9'
-            }`}
+            placeholder={placeholder}
+            className={`w-full pl-8 pr-3 rounded border border-slate-700/90 bg-slate-950/90 text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none ${
+              isEnemyTab ? 'focus:border-red-500/70' : 'focus:border-amber-400/70'
+            } ${isMobile ? 'h-11' : 'h-9'}`}
           />
         </div>
 
-        <div
-          data-testid={`${prefix}-role-chips`}
-          className={
-            isMobile
-              ? 'flex flex-nowrap items-center gap-1.5 overflow-x-auto max-w-full pb-0.5'
-              : 'flex flex-wrap gap-1'
-          }
-        >
-          <button
-            type="button"
-            data-testid={`${prefix}-role-chip-all_filter`}
-            onClick={() => setRoleFilter('all_filter')}
-            className={`rounded text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 inline-flex items-center gap-1 ${
-              isMobile ? 'min-h-[44px] px-3' : 'px-2 py-1'
-            } ${
-              roleFilter === 'all_filter'
-                ? 'bg-amber-500/20 text-amber-200 border border-amber-400/60'
-                : 'bg-slate-900/80 text-slate-300 border border-slate-800 hover:border-slate-700'
-            }`}
+        {sectionTab === 'pilots' ? (
+          <div
+            data-testid={`${prefix}-role-chips`}
+            className={
+              isMobile
+                ? 'flex flex-nowrap items-center gap-1.5 overflow-x-auto max-w-full pb-0.5'
+                : 'flex flex-wrap gap-1'
+            }
           >
-            <span>{t('library.filterAll')}</span>
-            <span className="font-mono-nums opacity-80">{roleCounts.all_filter}</span>
-          </button>
+            <button
+              type="button"
+              data-testid={`${prefix}-role-chip-all_filter`}
+              onClick={() => setRoleFilter('all_filter')}
+              className={`rounded text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 inline-flex items-center gap-1 ${
+                isMobile ? 'min-h-[44px] px-3' : 'px-2 py-1'
+              } ${
+                roleFilter === 'all_filter'
+                  ? 'bg-amber-500/20 text-amber-200 border border-amber-400/60'
+                  : 'bg-slate-900/80 text-slate-300 border border-slate-800 hover:border-slate-700'
+              }`}
+            >
+              <span>{t('library.filterAll')}</span>
+              <span className="font-mono-nums opacity-80">{roleCounts.all_filter}</span>
+            </button>
 
-          {ROLE_ORDER.map((roleKey) => {
-            const active = roleFilter === roleKey;
-            const color = ROLE_CATEGORY_COLOR[roleKey];
+            {ROLE_ORDER.map((roleKey) => {
+              const active = roleFilter === roleKey;
+              const color = ROLE_CATEGORY_COLOR[roleKey];
+              return (
+                <button
+                  key={roleKey}
+                  type="button"
+                  data-testid={`${prefix}-role-chip-${roleKey}`}
+                  onClick={() => setRoleFilter(roleKey)}
+                  className={`rounded text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 inline-flex items-center gap-1 border ${
+                    isMobile ? 'min-h-[44px] px-3' : 'px-2 py-1'
+                  } ${
+                    active
+                      ? 'text-slate-100'
+                      : 'bg-slate-900/80 text-slate-300 border-slate-800 hover:border-slate-700'
+                  }`}
+                  style={
+                    active
+                      ? { borderColor: color, backgroundColor: `${color}1F`, color }
+                      : undefined
+                  }
+                >
+                  <span>{ROLE_CATEGORY_LABEL[roleKey][lang]}</span>
+                  <span className="font-mono-nums opacity-80">{roleCounts[roleKey]}</span>
+                </button>
+              );
+            })}
+          </div>
+        ) : sectionTab === 'managers' ? (
+          renderDomainChips(prefix)
+        ) : (
+          <div className="space-y-2">
+            <div
+              data-testid={`${prefix}-enemy-group-chips`}
+              className={
+                isMobile
+                  ? 'flex flex-nowrap items-center gap-1.5 overflow-x-auto max-w-full pb-0.5'
+                  : 'flex flex-wrap gap-1'
+              }
+            >
+              {(
+                [
+                  ['all', t('library.enemy.all'), enemyEntries.length],
+                  ['enemy_leader', t('library.enemy.leaders'), enemyLeaderCount],
+                  ['enemy_manager', t('library.enemy.managers'), enemyManagers.length],
+                ] as const
+              ).map(([groupKey, label, count]) => {
+                const active = enemyGroupFilter === groupKey;
+                return (
+                  <button
+                    key={groupKey}
+                    type="button"
+                    data-testid={`${prefix}-enemy-chip-${groupKey}`}
+                    onClick={() => {
+                      setEnemyGroupFilter(groupKey);
+                      if (groupKey !== 'enemy_manager') {
+                        setDomainFilter('all');
+                      }
+                    }}
+                    style={
+                      active
+                        ? {
+                            borderColor: ENEMY_ACCENT,
+                            backgroundColor: `${ENEMY_ACCENT}1F`,
+                            color: '#FCA5A5',
+                          }
+                        : undefined
+                    }
+                    className={`rounded text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 inline-flex items-center gap-1 border ${
+                      isMobile ? 'min-h-[44px] px-3' : 'px-2 py-1'
+                    } ${
+                      active
+                        ? ''
+                        : 'bg-slate-900/80 text-slate-300 border-slate-800 hover:border-slate-700'
+                    }`}
+                  >
+                    <span>{label}</span>
+                    <span className="font-mono-nums opacity-80">{count}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {enemyGroupFilter === 'enemy_manager' && renderDomainChips(prefix)}
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  const renderRosterCards = (isMobile = false) => {
+    if (filteredRoster.length === 0) {
+      return (
+        <div className="p-4 text-xs text-slate-400 text-center">
+          {t('library.noMatchCharacter')}
+        </div>
+      );
+    }
+
+    const selectEntry = (id: string) => {
+      if (sectionTab === 'enemy') {
+        setSelectedEnemyId(id);
+      } else {
+        setSelectedManagerId(id);
+      }
+      if (isMobile) {
+        setMobileShowDetail(true);
+      }
+    };
+
+    if (isMobile) {
+      return (
+        <div
+          data-testid="library-mobile-grid"
+          className="p-2.5 grid grid-cols-2 gap-2.5"
+        >
+          {filteredRoster.map((entry) => {
+            const c = entry.character;
+            const badge = getRosterBadgeMeta(c, lang, t('library.enemy.archonChip'));
+            const selectedColor = isEnemyTab ? ENEMY_ACCENT : badge.color;
+            const isSelected = activeRosterEntry?.id === entry.id;
+            const thumbUrls = getRosterThumbFallbackUrls(release, entry);
+            const verifiedCount = getVerifiedImagesFromList(release, entry.images).length;
+            const subtitle =
+              c.group === 'enemy_leader' ? `${c.title} · ${c.doctrine}` : c.title;
+
             return (
               <button
-                key={roleKey}
+                key={entry.id}
                 type="button"
-                data-testid={`${prefix}-role-chip-${roleKey}`}
-                onClick={() => setRoleFilter(roleKey)}
-                className={`rounded text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 inline-flex items-center gap-1 border ${
-                  isMobile ? 'min-h-[44px] px-3' : 'px-2 py-1'
-                } ${
-                  active
-                    ? 'text-slate-100'
-                    : 'bg-slate-900/80 text-slate-300 border-slate-800 hover:border-slate-700'
-                }`}
+                data-testid={`library-mobile-roster-card-${entry.id}`}
+                onClick={() => selectEntry(entry.id)}
                 style={
-                  active
-                    ? { borderColor: color, backgroundColor: `${color}1F`, color }
+                  isSelected
+                    ? {
+                        borderColor: selectedColor,
+                        backgroundColor: `${selectedColor}14`,
+                      }
                     : undefined
                 }
+                className={`w-full min-w-0 rounded-lg border overflow-hidden text-left flex flex-col transition-colors cursor-pointer ${
+                  isSelected
+                    ? 'text-slate-50'
+                    : 'border-slate-800/90 bg-slate-900/55 hover:border-slate-700 hover:bg-slate-900/90'
+                }`}
               >
-                <span>{ROLE_CATEGORY_LABEL[roleKey][lang]}</span>
-                <span className="font-mono-nums opacity-80">{roleCounts[roleKey]}</span>
+                <div className="relative w-full h-[132px] aspect-[3/4] shrink-0 overflow-hidden bg-slate-900">
+                  <PilotThumbImage
+                    urls={thumbUrls}
+                    alt={c.name}
+                    code={c.code}
+                    accentColor={badge.color}
+                    fallbackMode="silhouette"
+                    containerClassName="w-full h-full flex items-center justify-center"
+                    imgClassName="w-full h-full object-cover object-top"
+                  />
+                  <span
+                    data-testid={`library-mobile-card-count-${entry.id}`}
+                    className="absolute top-1.5 right-1.5 z-10 px-1.5 py-0.5 rounded bg-slate-950/85 border border-slate-700/80 font-mono-nums text-[10px] font-medium text-slate-200 pointer-events-none"
+                  >
+                    {verifiedCount > 0
+                      ? t('library.imageCount', { count: verifiedCount })
+                      : t('library.noImagesBadge')}
+                  </span>
+                </div>
+
+                <div className="p-2 space-y-0.5 w-full min-w-0">
+                  <div className="flex items-center justify-between gap-1 min-w-0">
+                    <span className="font-display text-sm font-bold uppercase tracking-wide text-slate-50 leading-tight truncate min-w-0">
+                      {c.name}
+                    </span>
+                    <span
+                      className="px-1.5 py-0.5 rounded border text-[10px] font-semibold whitespace-nowrap shrink-0"
+                      style={{
+                        color: badge.color,
+                        borderColor: `${badge.color}55`,
+                        backgroundColor: `${badge.color}14`,
+                      }}
+                    >
+                      {badge.label}
+                    </span>
+                  </div>
+
+                  <div className="font-mono-nums text-[11px] text-slate-400 truncate">
+                    {c.code}
+                  </div>
+
+                  <div className="text-[11px] text-slate-300 truncate">
+                    {subtitle}
+                  </div>
+                </div>
               </button>
             );
           })}
         </div>
+      );
+    }
+
+    return (
+      <div className="p-2.5 space-y-2">
+        {filteredRoster.map((entry) => {
+          const c = entry.character;
+          const badge = getRosterBadgeMeta(c, lang, t('library.enemy.archonChip'));
+          const selectedColor = isEnemyTab ? ENEMY_ACCENT : badge.color;
+          const isSelected = activeRosterEntry?.id === entry.id;
+          const thumbUrls = getRosterThumbFallbackUrls(release, entry);
+          const verifiedCount = getVerifiedImagesFromList(release, entry.images).length;
+          const subtitle =
+            c.group === 'enemy_leader' ? `${c.title} · ${c.doctrine}` : c.title;
+
+          return (
+            <button
+              key={entry.id}
+              type="button"
+              data-testid={`library-roster-card-${entry.id}`}
+              onClick={() => selectEntry(entry.id)}
+              style={
+                isSelected
+                  ? {
+                      borderColor: selectedColor,
+                      backgroundColor: `${selectedColor}14`,
+                    }
+                  : undefined
+              }
+              className={`w-full p-2.5 rounded-lg border text-left flex items-center gap-3 transition-colors cursor-pointer ${
+                isSelected
+                  ? 'text-slate-50'
+                  : 'border-slate-800/90 bg-slate-900/55 hover:border-slate-700 hover:bg-slate-900/90'
+              }`}
+            >
+              <PilotThumbImage
+                urls={thumbUrls}
+                alt={c.name}
+                code={c.code}
+                accentColor={badge.color}
+                fallbackMode="silhouette"
+                containerClassName="w-14 h-14 shrink-0 rounded-md overflow-hidden border border-slate-700/80 bg-slate-900 flex items-center justify-center"
+              />
+
+              <div className="min-w-0 flex-1 space-y-0.5">
+                <div className="font-display text-base font-bold uppercase tracking-wide text-slate-50 leading-tight truncate">
+                  {c.name}
+                </div>
+                <div className="text-xs text-slate-300 truncate">{subtitle}</div>
+                <div className="font-mono-nums text-[11px] text-slate-400 truncate">
+                  {c.code}
+                </div>
+              </div>
+
+              <div className="shrink-0 flex flex-col items-end justify-between gap-1.5 self-stretch">
+                <span
+                  className="px-1.5 py-0.5 rounded border text-[11px] font-semibold whitespace-nowrap"
+                  style={{
+                    color: badge.color,
+                    borderColor: `${badge.color}55`,
+                    backgroundColor: `${badge.color}14`,
+                  }}
+                >
+                  {badge.label}
+                </span>
+
+                <span className="font-mono-nums text-[11px] text-slate-400">
+                  {verifiedCount > 0
+                    ? t('library.imageCount', { count: verifiedCount })
+                    : t('library.noImagesBadge')}
+                </span>
+              </div>
+            </button>
+          );
+        })}
       </div>
     );
   };
@@ -477,7 +1087,7 @@ export function LibraryView() {
             const roleMeta = getRoleMeta(roleCat, lang, pilot.profile.role);
             const isSelected = activePilot?.pilotId === pilot.pilotId;
             const thumbUrls = getPilotThumbFallbackUrls(release, pilot);
-            const verifiedCount = getVerifiedImages(release, pilot).length;
+            const verifiedCount = getVerifiedImagesFromList(release, pilot.images).length;
             const code = pilot.persona?.code || pilot.personaCode;
 
             return (
@@ -566,7 +1176,7 @@ export function LibraryView() {
           const roleMeta = getRoleMeta(roleCat, lang, pilot.profile.role);
           const isSelected = activePilot?.pilotId === pilot.pilotId;
           const thumbUrls = getPilotThumbFallbackUrls(release, pilot);
-          const verifiedCount = getVerifiedImages(release, pilot).length;
+          const verifiedCount = getVerifiedImagesFromList(release, pilot.images).length;
           const hasStory =
             pilot.storyAvailable || Boolean(pilot.story && pilot.story.chapters.length > 0);
           const code = pilot.persona?.code || pilot.personaCode;
@@ -641,8 +1251,49 @@ export function LibraryView() {
     );
   };
 
+  const renderEmptyStage = (compact = false) => {
+    if (sectionTab !== 'pilots' && activeRosterEntry) {
+      return (
+        <div
+          data-testid={compact ? 'library-mobile-no-image' : 'library-no-image'}
+          className="w-full h-full flex flex-col items-center justify-center gap-3 text-center p-6 bg-gradient-to-b from-slate-900/75 via-slate-950 to-[#060910]"
+        >
+          <div className="w-24 h-24 rounded-full border border-slate-800/80 bg-slate-900/80 flex items-center justify-center">
+            <NeutralSilhouetteIcon className="w-14 h-14 text-slate-500/80" />
+          </div>
+          <span
+            className={`font-display ${compact ? 'text-2xl' : 'text-3xl'} font-bold tracking-wider uppercase text-slate-200`}
+          >
+            {activeRosterEntry.name}
+          </span>
+          <span className="text-xs text-slate-400">
+            {t('library.noImagesSoon')}
+          </span>
+        </div>
+      );
+    }
+
+    return (
+      <div
+        data-testid={compact ? 'library-mobile-no-image' : 'library-no-image'}
+        className="flex flex-col items-center justify-center gap-2 text-center p-6"
+      >
+        <span
+          className={`font-display ${compact ? 'text-3xl' : 'text-4xl'} font-bold tracking-wider uppercase`}
+          style={{ color: activeRoleMeta.color }}
+        >
+          {activePilot?.displayName ?? '—'}
+        </span>
+        <span className="text-xs text-slate-400">{t('library.noImages')}</span>
+      </div>
+    );
+  };
+
   const renderCenterViewer = () => {
-    const quote = activePilot?.profile.characterQuote ?? '';
+    const quote =
+      sectionTab === 'pilots'
+        ? (activePilot?.profile.characterQuote ?? '')
+        : (activeRosterEntry?.character.quote ?? '');
     const counterLabel = activeImageItem
       ? `${activeImageItem.image.category || 'image'} · ${activeImageIndex + 1} / ${filteredImages.length}`
       : `0 / 0`;
@@ -663,7 +1314,7 @@ export function LibraryView() {
               <div className="absolute inset-0 bg-slate-950/35 pointer-events-none" />
               <img
                 src={activeImageItem.fullUrl}
-                alt={`${activePilot?.displayName ?? 'Pilot'} ${activeImageItem.image.assetId}`}
+                alt={`${activeDisplayName || 'Character'} ${activeImageItem.image.assetId}`}
                 referrerPolicy="no-referrer"
                 onError={() => setStageBrokenUrl(activeImageItem.fullUrl)}
                 onDoubleClick={() => setFullscreenOpen(true)}
@@ -673,18 +1324,7 @@ export function LibraryView() {
               />
             </>
           ) : (
-            <div
-              data-testid="library-no-image"
-              className="flex flex-col items-center justify-center gap-2 text-center p-6"
-            >
-              <span
-                className="font-display text-4xl font-bold tracking-wider uppercase"
-                style={{ color: activeRoleMeta.color }}
-              >
-                {activePilot?.displayName ?? '—'}
-              </span>
-              <span className="text-xs text-slate-400">{t('library.noImages')}</span>
-            </div>
+            renderEmptyStage(false)
           )}
 
           {/* Top-left counter chip */}
@@ -774,9 +1414,20 @@ export function LibraryView() {
                 setCategoryFilter('all');
                 setActiveImageAssetId(null);
               }}
+              style={
+                categoryFilter === 'all' && isEnemyTab
+                  ? {
+                      borderColor: ENEMY_ACCENT,
+                      backgroundColor: `${ENEMY_ACCENT}1F`,
+                      color: '#FCA5A5',
+                    }
+                  : undefined
+              }
               className={`px-2.5 py-1 rounded text-[11px] font-medium whitespace-nowrap cursor-pointer border ${
                 categoryFilter === 'all'
-                  ? 'bg-amber-500/20 text-amber-200 border-amber-400/60'
+                  ? isEnemyTab
+                    ? ''
+                    : 'bg-amber-500/20 text-amber-200 border-amber-400/60'
                   : 'bg-slate-900 text-slate-300 border-slate-800 hover:border-slate-700'
               }`}
             >
@@ -792,9 +1443,20 @@ export function LibraryView() {
                   setCategoryFilter(cat);
                   setActiveImageAssetId(null);
                 }}
+                style={
+                  categoryFilter === cat && isEnemyTab
+                    ? {
+                        borderColor: ENEMY_ACCENT,
+                        backgroundColor: `${ENEMY_ACCENT}1F`,
+                        color: '#FCA5A5',
+                      }
+                    : undefined
+                }
                 className={`px-2.5 py-1 rounded text-[11px] font-medium whitespace-nowrap cursor-pointer border ${
                   categoryFilter === cat
-                    ? 'bg-amber-500/20 text-amber-200 border-amber-400/60'
+                    ? isEnemyTab
+                      ? ''
+                      : 'bg-amber-500/20 text-amber-200 border-amber-400/60'
                     : 'bg-slate-900 text-slate-300 border-slate-800 hover:border-slate-700'
                 }`}
               >
@@ -829,9 +1491,19 @@ export function LibraryView() {
                       setZoomIdx(0);
                       setStageBrokenUrl(null);
                     }}
+                    style={
+                      selected && isEnemyTab
+                        ? {
+                            borderColor: ENEMY_ACCENT,
+                            boxShadow: `0 0 0 2px ${ENEMY_ACCENT}`,
+                          }
+                        : undefined
+                    }
                     className={`w-[72px] h-[92px] shrink-0 rounded overflow-hidden border transition-all cursor-pointer ${
                       selected
-                        ? 'ring-2 ring-amber-400 border-amber-400'
+                        ? isEnemyTab
+                          ? ''
+                          : 'ring-2 ring-amber-400 border-amber-400'
                         : 'border-slate-800 hover:border-slate-600'
                     }`}
                   >
@@ -862,15 +1534,251 @@ export function LibraryView() {
   };
 
   const renderMobileDetail = () => {
+    if (sectionTab === 'pilots' && !activePilot) return null;
+    if (sectionTab !== 'pilots' && !activeRosterEntry) return null;
+
+    const galleryCount = verifiedImages.length;
+
+    if (sectionTab !== 'pilots' && activeRosterEntry) {
+      const c = activeRosterEntry.character;
+      const badge = getRosterBadgeMeta(c, lang, t('library.enemy.archonChip'));
+      const activeDetailTab = rightTab === 'gallery' ? 'gallery' : 'overview';
+
+      return (
+        <div data-testid="library-mobile-detail" className="flex flex-col">
+          <div className="px-3 py-2 border-b border-slate-800/80 bg-[#090D15] flex items-center justify-between gap-2">
+            <button
+              type="button"
+              data-testid="library-mobile-back"
+              onClick={() => setMobileShowDetail(false)}
+              className="min-h-[44px] min-w-[44px] px-3 rounded-lg border border-slate-700/80 bg-slate-900 hover:bg-slate-800 text-xs font-semibold text-slate-100 inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <ChevronLeft className="w-4 h-4 shrink-0" />
+              <span>{t('library.backToList')}</span>
+            </button>
+
+            {filteredImages.length > 0 && (
+              <span className="font-mono-nums text-xs text-slate-400">
+                {activeImageIndex + 1} / {filteredImages.length}
+              </span>
+            )}
+          </div>
+
+          <div
+            data-testid="library-mobile-stage"
+            role={activeImageItem ? 'button' : undefined}
+            tabIndex={activeImageItem ? 0 : undefined}
+            aria-label={activeImageItem ? t('library.fullscreen') : undefined}
+            onClick={() => {
+              if (!activeImageItem) return;
+              if (Date.now() - mobileLastSwipeAtRef.current < 300) return;
+              setFullscreenOpen(true);
+            }}
+            onKeyDown={(e) => {
+              if (!activeImageItem) return;
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                setFullscreenOpen(true);
+              }
+            }}
+            onTouchStart={(e) => {
+              if (e.touches.length === 1) {
+                mobileSwipeStartRef.current = {
+                  x: e.touches[0].clientX,
+                  y: e.touches[0].clientY,
+                };
+              }
+            }}
+            onTouchEnd={(e) => {
+              const start = mobileSwipeStartRef.current;
+              mobileSwipeStartRef.current = null;
+              if (!start || e.changedTouches.length === 0) return;
+              const dx = e.changedTouches[0].clientX - start.x;
+              const dy = e.changedTouches[0].clientY - start.y;
+              if (Math.abs(dx) >= 40 && Math.abs(dx) > Math.abs(dy)) {
+                mobileLastSwipeAtRef.current = Date.now();
+                stepImage(dx < 0 ? 1 : -1);
+              }
+            }}
+            className={`relative w-full h-[45vh] min-h-[240px] max-h-[420px] overflow-hidden flex items-center justify-center bg-slate-950 select-none ${
+              activeImageItem ? 'cursor-pointer' : ''
+            }`}
+          >
+            {activeImageItem && !stageImageBroken ? (
+              <>
+                <img
+                  src={activeImageItem.fullUrl}
+                  alt=""
+                  aria-hidden="true"
+                  referrerPolicy="no-referrer"
+                  className="absolute inset-0 w-full h-full object-cover scale-110 blur-2xl opacity-45 pointer-events-none select-none"
+                />
+                <div className="absolute inset-0 bg-slate-950/35 pointer-events-none" />
+                <img
+                  src={activeImageItem.fullUrl}
+                  alt={`${c.name} ${activeImageItem.image.assetId}`}
+                  referrerPolicy="no-referrer"
+                  onError={() => setStageBrokenUrl(activeImageItem.fullUrl)}
+                  data-testid="library-mobile-stage-image"
+                  className="relative z-10 max-w-full max-h-full object-contain select-none"
+                />
+              </>
+            ) : (
+              renderEmptyStage(true)
+            )}
+          </div>
+
+          {filteredImages.length > 1 && (
+            <div
+              data-testid="library-mobile-dots"
+              className="flex items-center justify-center gap-0.5 overflow-x-auto max-w-full px-3 bg-[#060910] border-b border-slate-800/60"
+            >
+              {filteredImages.map((item, idx) => {
+                const isCurrent = idx === activeImageIndex;
+                return (
+                  <button
+                    key={item.image.assetId}
+                    type="button"
+                    data-testid={`library-mobile-dot-${idx}`}
+                    aria-label={`${c.name} ${idx + 1}/${filteredImages.length}`}
+                    aria-pressed={isCurrent}
+                    onClick={() => {
+                      setActiveImageAssetId(item.image.assetId);
+                      setZoomIdx(0);
+                      setStageBrokenUrl(null);
+                    }}
+                    className="min-h-[44px] min-w-[44px] shrink-0 flex items-center justify-center cursor-pointer"
+                  >
+                    <span
+                      className={`rounded-full transition-all ${
+                        isCurrent ? 'w-5 h-2 bg-amber-400' : 'w-2 h-2 bg-slate-600'
+                      }`}
+                    />
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          <div className="px-4 pt-3.5 pb-3 border-b border-slate-800/80 bg-[#090D15]/90 space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span
+                className="px-2 py-0.5 rounded border font-semibold"
+                style={{
+                  color: badge.color,
+                  borderColor: `${badge.color}55`,
+                  backgroundColor: `${badge.color}14`,
+                }}
+              >
+                {badge.label}
+              </span>
+              <span className="font-mono-nums text-slate-400">{c.code}</span>
+            </div>
+
+            <h2 className="font-display text-2xl font-bold tracking-tight text-slate-50 leading-tight">
+              {c.name}
+            </h2>
+
+            <div className="text-xs text-slate-300">
+              {c.group === 'enemy_leader'
+                ? t('library.leader.doctrineLabel', { doctrine: c.doctrine })
+                : c.title}
+            </div>
+          </div>
+
+          <div
+            data-testid="library-mobile-sticky-tabs"
+            className="sticky top-0 z-20 bg-[#090D15]/95 backdrop-blur-sm border-b border-slate-800/90 px-3 py-1.5 flex items-center gap-1"
+          >
+            <button
+              type="button"
+              data-testid="library-mobile-tab-overview"
+              onClick={() => setRightTab('overview')}
+              style={
+                activeDetailTab === 'overview' && isEnemyTab
+                  ? {
+                      borderBottom: `2px solid ${ENEMY_ACCENT}`,
+                      backgroundColor: `${ENEMY_ACCENT}1A`,
+                      color: '#FCA5A5',
+                    }
+                  : undefined
+              }
+              className={`flex-1 min-w-0 min-h-[44px] px-2 rounded-md text-xs font-semibold whitespace-nowrap truncate cursor-pointer transition-colors ${
+                activeDetailTab === 'overview'
+                  ? isEnemyTab
+                    ? ''
+                    : 'bg-amber-500/20 text-amber-200 border border-amber-400/50'
+                  : 'text-slate-400 hover:text-slate-200 border border-transparent'
+              }`}
+            >
+              {t('library.roster.tabProfile')}
+            </button>
+            <button
+              type="button"
+              data-testid="library-mobile-tab-gallery"
+              onClick={() => setRightTab('gallery')}
+              style={
+                activeDetailTab === 'gallery' && isEnemyTab
+                  ? {
+                      borderBottom: `2px solid ${ENEMY_ACCENT}`,
+                      backgroundColor: `${ENEMY_ACCENT}1A`,
+                      color: '#FCA5A5',
+                    }
+                  : undefined
+              }
+              className={`flex-1 min-w-0 min-h-[44px] px-2 rounded-md text-xs font-medium whitespace-nowrap truncate cursor-pointer transition-colors ${
+                activeDetailTab === 'gallery'
+                  ? isEnemyTab
+                    ? ''
+                    : 'bg-amber-500/20 text-amber-200 border border-amber-400/50'
+                  : 'text-slate-400 hover:text-slate-200 border border-transparent'
+              }`}
+            >
+              {t('library.tab.gallery', { count: galleryCount })}
+            </button>
+          </div>
+
+          <div className="px-4 py-4 bg-[#090D15]/90">
+            {activeDetailTab === 'gallery' ? (
+              <PilotGalleryTab
+                release={release}
+                images={verifiedImages}
+                activeAssetId={activeImageItem?.image.assetId ?? null}
+                isMobile={true}
+                emptyText={t('library.noImagesSoon')}
+                accentColor={isEnemyTab ? ENEMY_ACCENT : undefined}
+                onSelectImage={(assetId) => {
+                  const stillVisible =
+                    categoryFilter === 'all' ||
+                    verifiedImages.some(
+                      (item) =>
+                        item.image.assetId === assetId &&
+                        (item.image.category || 'other') === categoryFilter,
+                    );
+                  if (!stillVisible) setCategoryFilter('all');
+                  setActiveImageAssetId(assetId);
+                  setZoomIdx(0);
+                  setStageBrokenUrl(null);
+                }}
+              />
+            ) : (
+              <RosterOverviewTab
+                character={c}
+                onSelectMirror={handleSelectMirror}
+              />
+            )}
+          </div>
+        </div>
+      );
+    }
+
     if (!activePilot) return null;
     const personaCode = activePilot.persona?.code || activePilot.personaCode;
     const callsign = activePilot.persona?.callsign;
     const storyCount = activePilot.story?.chapters.length ?? 0;
-    const galleryCount = verifiedImages.length;
 
     return (
       <div data-testid="library-mobile-detail" className="flex flex-col">
-        {/* Top back bar */}
         <div className="px-3 py-2 border-b border-slate-800/80 bg-[#090D15] flex items-center justify-between gap-2">
           <button
             type="button"
@@ -889,7 +1797,6 @@ export function LibraryView() {
           )}
         </div>
 
-        {/* Big image stage (~45% viewport height), swipe left/right, tap -> FullscreenViewer */}
         <div
           data-testid="library-mobile-stage"
           role={activeImageItem ? 'button' : undefined}
@@ -963,7 +1870,6 @@ export function LibraryView() {
           )}
         </div>
 
-        {/* Dots indicator */}
         {filteredImages.length > 1 && (
           <div
             data-testid="library-mobile-dots"
@@ -996,7 +1902,6 @@ export function LibraryView() {
           </div>
         )}
 
-        {/* Pilot identity header */}
         <div className="px-4 pt-3.5 pb-3 border-b border-slate-800/80 bg-[#090D15]/90 space-y-1.5">
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <span
@@ -1038,7 +1943,6 @@ export function LibraryView() {
           </div>
         </div>
 
-        {/* 3 sticky tabs pinned to top while scrolling */}
         <div
           data-testid="library-mobile-sticky-tabs"
           className="sticky top-0 z-20 bg-[#090D15]/95 backdrop-blur-sm border-b border-slate-800/90 px-3 py-1.5 flex items-center gap-1"
@@ -1081,7 +1985,6 @@ export function LibraryView() {
           </button>
         </div>
 
-        {/* Stacked tab content (single page scroll, reuses desktop tab components) */}
         <div className="px-4 py-4 bg-[#090D15]/90">
           {rightTab === 'overview' ? (
             <PilotOverviewTab pilot={activePilot} roleLabel={activeRoleMeta.label} />
@@ -1108,9 +2011,7 @@ export function LibraryView() {
                       item.image.assetId === assetId &&
                       (item.image.category || 'other') === categoryFilter,
                   );
-                if (!stillVisible) {
-                  setCategoryFilter('all');
-                }
+                if (!stillVisible) setCategoryFilter('all');
                 setActiveImageAssetId(assetId);
                 setZoomIdx(0);
                 setStageBrokenUrl(null);
@@ -1123,11 +2024,135 @@ export function LibraryView() {
   };
 
   const renderRightDetail = (isMobile = false) => {
+    const galleryCount = verifiedImages.length;
+
+    if (sectionTab !== 'pilots') {
+      if (!activeRosterEntry) return null;
+      const c = activeRosterEntry.character;
+      const badge = getRosterBadgeMeta(c, lang, t('library.enemy.archonChip'));
+      const activeDetailTab = rightTab === 'gallery' ? 'gallery' : 'overview';
+
+      return (
+        <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+          <div className="shrink-0 px-5 pt-4 pb-3 border-b border-slate-800/80 space-y-2">
+            <div className="flex items-center gap-2 text-xs">
+              <span
+                className="px-2 py-0.5 rounded border font-semibold"
+                style={{
+                  color: badge.color,
+                  borderColor: `${badge.color}55`,
+                  backgroundColor: `${badge.color}14`,
+                }}
+              >
+                {badge.label}
+              </span>
+              <span className="font-mono-nums text-slate-400">{c.code}</span>
+            </div>
+
+            <h2 className="font-display text-3xl font-bold tracking-tight text-slate-50 leading-none">
+              {c.name}
+            </h2>
+
+            <div className="text-xs text-slate-300">
+              {c.group === 'enemy_leader'
+                ? t('library.leader.doctrineLabel', { doctrine: c.doctrine })
+                : c.title}
+            </div>
+
+            <div className="flex items-center gap-1 pt-2 border-t border-slate-800/70">
+              <button
+                type="button"
+                data-testid={isMobile ? 'library-mobile-tab-overview' : 'library-tab-overview'}
+                onClick={() => setRightTab('overview')}
+                style={
+                  activeDetailTab === 'overview' && isEnemyTab
+                    ? {
+                        borderBottom: `2px solid ${ENEMY_ACCENT}`,
+                        backgroundColor: `${ENEMY_ACCENT}1A`,
+                        color: '#FCA5A5',
+                      }
+                    : undefined
+                }
+                className={`px-3 py-1.5 rounded text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors ${
+                  activeDetailTab === 'overview'
+                    ? isEnemyTab
+                      ? ''
+                      : 'bg-amber-500/20 text-amber-200 border border-amber-400/50'
+                    : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                }`}
+              >
+                {t('library.roster.tabProfile')}
+              </button>
+              <button
+                type="button"
+                data-testid={isMobile ? 'library-mobile-tab-gallery' : 'library-tab-gallery'}
+                onClick={() => setRightTab('gallery')}
+                style={
+                  activeDetailTab === 'gallery' && isEnemyTab
+                    ? {
+                        borderBottom: `2px solid ${ENEMY_ACCENT}`,
+                        backgroundColor: `${ENEMY_ACCENT}1A`,
+                        color: '#FCA5A5',
+                      }
+                    : undefined
+                }
+                className={`px-3 py-1.5 rounded text-xs font-medium whitespace-nowrap cursor-pointer transition-colors ${
+                  activeDetailTab === 'gallery'
+                    ? isEnemyTab
+                      ? ''
+                      : 'bg-amber-500/20 text-amber-200 border border-amber-400/50'
+                    : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                }`}
+              >
+                {t('library.tab.gallery', { count: galleryCount })}
+              </button>
+            </div>
+          </div>
+
+          <div
+            className={
+              isMobile
+                ? 'px-4 py-4'
+                : 'flex-1 min-h-0 overflow-y-auto px-5 py-4'
+            }
+          >
+            {activeDetailTab === 'gallery' ? (
+              <PilotGalleryTab
+                release={release}
+                images={verifiedImages}
+                activeAssetId={activeImageItem?.image.assetId ?? null}
+                isMobile={isMobile}
+                emptyText={t('library.noImagesSoon')}
+                accentColor={isEnemyTab ? ENEMY_ACCENT : undefined}
+                onSelectImage={(assetId) => {
+                  const stillVisible =
+                    categoryFilter === 'all' ||
+                    verifiedImages.some(
+                      (item) =>
+                        item.image.assetId === assetId &&
+                        (item.image.category || 'other') === categoryFilter,
+                    );
+                  if (!stillVisible) setCategoryFilter('all');
+                  setActiveImageAssetId(assetId);
+                  setZoomIdx(0);
+                  setStageBrokenUrl(null);
+                }}
+              />
+            ) : (
+              <RosterOverviewTab
+                character={c}
+                onSelectMirror={handleSelectMirror}
+              />
+            )}
+          </div>
+        </div>
+      );
+    }
+
     if (!activePilot) return null;
     const personaCode = activePilot.persona?.code || activePilot.personaCode;
     const callsign = activePilot.persona?.callsign;
     const storyCount = activePilot.story?.chapters.length ?? 0;
-    const galleryCount = verifiedImages.length;
 
     return (
       <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
@@ -1318,12 +2343,20 @@ export function LibraryView() {
     );
   }
 
+  const hasActiveCharacter =
+    sectionTab === 'pilots' ? Boolean(activePilot) : Boolean(activeRosterEntry);
+
+  const activeViewerGroup: ViewerCharacterGroup =
+    sectionTab === 'pilots'
+      ? 'pilot'
+      : ((activeRosterEntry?.group ?? 'vss_manager') as ViewerCharacterGroup);
+
   return (
     <div
       data-testid="library-view"
       className="flex-1 min-h-0 flex flex-col overflow-y-auto overflow-x-hidden lg:overflow-hidden bg-[#060910] text-slate-100"
     >
-      {renderHeader(mobileShowDetail && Boolean(activePilot))}
+      {renderHeader(mobileShowDetail && hasActiveCharacter)}
 
       {stale && (
         <div
@@ -1334,51 +2367,85 @@ export function LibraryView() {
         </div>
       )}
 
-      {/* Desktop >= 1024px: 3 independent scrollable columns filling viewport height */}
+      {/* Desktop >= 1024px */}
       <div className="hidden lg:flex flex-1 min-h-0 overflow-hidden">
         {leftCollapsed ? (
           <aside
             data-testid="library-left-rail"
             className="w-[76px] shrink-0 min-h-0 flex flex-col items-center border-r border-slate-800/90 bg-[#090D15]/95 overflow-y-auto py-2.5 gap-2"
           >
-            {filteredPilots.map((pilot) => {
-              const roleCat = getPilotRoleCategory(pilot);
-              const roleMeta = getRoleMeta(roleCat, lang, pilot.profile.role);
-              const isSelected = activePilot?.pilotId === pilot.pilotId;
-              const thumbUrls = getPilotThumbFallbackUrls(release, pilot);
-              const code = pilot.persona?.code || pilot.personaCode;
-              return (
-                <button
-                  key={pilot.pilotId}
-                  type="button"
-                  title={pilot.displayName}
-                  data-testid={`library-rail-pilot-${pilot.pilotId}`}
-                  onClick={() => setSelectedPilotId(pilot.pilotId)}
-                  style={
-                    isSelected
-                      ? { boxShadow: `0 0 0 2px ${roleMeta.color}` }
-                      : undefined
-                  }
-                  className="rounded-md cursor-pointer transition-transform hover:scale-105"
-                >
-                  <PilotThumbImage
-                    urls={thumbUrls}
-                    alt={pilot.displayName}
-                    code={code}
-                    accentColor={roleMeta.color}
-                    containerClassName="w-12 h-12 shrink-0 rounded-md overflow-hidden border border-slate-700/80 bg-slate-900 flex items-center justify-center"
-                  />
-                </button>
-              );
-            })}
+            {sectionTab === 'pilots'
+              ? filteredPilots.map((pilot) => {
+                  const roleCat = getPilotRoleCategory(pilot);
+                  const roleMeta = getRoleMeta(roleCat, lang, pilot.profile.role);
+                  const isSelected = activePilot?.pilotId === pilot.pilotId;
+                  const thumbUrls = getPilotThumbFallbackUrls(release, pilot);
+                  const code = pilot.persona?.code || pilot.personaCode;
+                  return (
+                    <button
+                      key={pilot.pilotId}
+                      type="button"
+                      title={pilot.displayName}
+                      data-testid={`library-rail-pilot-${pilot.pilotId}`}
+                      onClick={() => setSelectedPilotId(pilot.pilotId)}
+                      style={
+                        isSelected
+                          ? { boxShadow: `0 0 0 2px ${roleMeta.color}` }
+                          : undefined
+                      }
+                      className="rounded-md cursor-pointer transition-transform hover:scale-105"
+                    >
+                      <PilotThumbImage
+                        urls={thumbUrls}
+                        alt={pilot.displayName}
+                        code={code}
+                        accentColor={roleMeta.color}
+                        containerClassName="w-12 h-12 shrink-0 rounded-md overflow-hidden border border-slate-700/80 bg-slate-900 flex items-center justify-center"
+                      />
+                    </button>
+                  );
+                })
+              : filteredRoster.map((entry) => {
+                  const c = entry.character;
+                  const badge = getRosterBadgeMeta(c, lang, t('library.enemy.archonChip'));
+                  const ringColor = isEnemyTab ? ENEMY_ACCENT : badge.color;
+                  const isSelected = activeRosterEntry?.id === entry.id;
+                  const thumbUrls = getRosterThumbFallbackUrls(release, entry);
+                  return (
+                    <button
+                      key={entry.id}
+                      type="button"
+                      title={c.name}
+                      data-testid={`library-rail-roster-${entry.id}`}
+                      onClick={() =>
+                        isEnemyTab ? setSelectedEnemyId(entry.id) : setSelectedManagerId(entry.id)
+                      }
+                      style={
+                        isSelected ? { boxShadow: `0 0 0 2px ${ringColor}` } : undefined
+                      }
+                      className="rounded-md cursor-pointer transition-transform hover:scale-105"
+                    >
+                      <PilotThumbImage
+                        urls={thumbUrls}
+                        alt={c.name}
+                        code={c.code}
+                        accentColor={badge.color}
+                        fallbackMode="silhouette"
+                        containerClassName="w-12 h-12 shrink-0 rounded-md overflow-hidden border border-slate-700/80 bg-slate-900 flex items-center justify-center"
+                      />
+                    </button>
+                  );
+                })}
           </aside>
         ) : (
           <aside
             data-testid="library-left-panel"
             className="w-[316px] shrink-0 min-h-0 flex flex-col border-r border-slate-800/90 bg-[#090D15]/90 overflow-hidden"
           >
-            {renderPilotSearchAndFilters(false)}
-            <div className="flex-1 min-h-0 overflow-y-auto">{renderPilotCards(false)}</div>
+            {renderLeftSearchAndFilters(false)}
+            <div className="flex-1 min-h-0 overflow-y-auto">
+              {sectionTab === 'pilots' ? renderPilotCards(false) : renderRosterCards(false)}
+            </div>
           </aside>
         )}
 
@@ -1400,7 +2467,7 @@ export function LibraryView() {
               <PanelRightOpen className="w-4 h-4" />
             </button>
             <span className="[writing-mode:vertical-rl] rotate-180 font-display text-lg font-bold tracking-wider uppercase text-slate-300 truncate">
-              {activePilot?.displayName ?? ''}
+              {activeDisplayName}
             </span>
           </aside>
         ) : (
@@ -1413,12 +2480,12 @@ export function LibraryView() {
         )}
       </div>
 
-      {/* Below 1024px: 1-page scroll (2-col list -> detail with sticky tabs) */}
+      {/* Below 1024px */}
       <div className="lg:hidden flex flex-col">
-        {!mobileShowDetail || !activePilot ? (
+        {!mobileShowDetail || !hasActiveCharacter ? (
           <div data-testid="library-mobile-list" className="flex flex-col">
-            {renderPilotSearchAndFilters(true)}
-            {renderPilotCards(true)}
+            {renderLeftSearchAndFilters(true)}
+            {sectionTab === 'pilots' ? renderPilotCards(true) : renderRosterCards(true)}
           </div>
         ) : (
           renderMobileDetail()
@@ -1441,12 +2508,23 @@ export function LibraryView() {
 
       <FullscreenViewer
         open={fullscreenOpen}
-        pilotName={activePilot?.displayName ?? ''}
-        activePilotId={activePilot?.pilotId}
-        callsign={activePilot?.persona?.callsign ?? ''}
-        roleLabel={activeRoleMeta.label}
-        roleColor={activeRoleMeta.color}
-        pilots={viewerPilots}
+        pilotName={activeDisplayName}
+        activePilotId={
+          sectionTab === 'pilots' ? activePilot?.pilotId : activeRosterEntry?.id
+        }
+        callsign={sectionTab === 'pilots' ? (activePilot?.persona?.callsign ?? '') : ''}
+        roleLabel={
+          sectionTab === 'pilots' ? activeRoleMeta.label : activeRosterBadge.label
+        }
+        roleColor={activeStageAccent}
+        activeGroup={activeViewerGroup}
+        activeCode={
+          sectionTab === 'pilots' ? '' : (activeRosterEntry?.code ?? '')
+        }
+        activeTitle={
+          sectionTab === 'pilots' ? '' : (activeRosterEntry?.character.title ?? '')
+        }
+        pilots={viewerCharacters}
         images={filteredImages}
         activeIndex={activeImageIndex}
         onSelectIndex={(idx) => {

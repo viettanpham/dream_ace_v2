@@ -27,11 +27,25 @@ import { PilotThumbImage } from './PilotThumbImage';
 export const MIN_VIEWER_ZOOM_PCT = 100;
 export const MAX_VIEWER_ZOOM_PCT = 400;
 export const VIEWER_ZOOM_STEP = 25;
-export const VIEWER_PREFS_STORAGE_KEY = 'dreamAce.viewerPrefs.v1';
+export const VIEWER_PREFS_V1_STORAGE_KEY = 'dreamAce.viewerPrefs.v1';
+export const VIEWER_PREFS_STORAGE_KEY = 'dreamAce.viewerPrefs.v2';
 export const VIEWER_INTERVAL_OPTIONS = [3, 6, 10, 15] as const;
 export const VIEWER_AUTO_HIDE_MS = 3000;
 
 export type ViewerIntervalSec = (typeof VIEWER_INTERVAL_OPTIONS)[number];
+
+export type ViewerCharacterGroup =
+  | 'pilot'
+  | 'vss_manager'
+  | 'enemy_leader'
+  | 'enemy_manager';
+
+export const VIEWER_GROUP_ORDER: readonly ViewerCharacterGroup[] = [
+  'pilot',
+  'vss_manager',
+  'enemy_leader',
+  'enemy_manager',
+];
 
 export interface ViewerPrefs {
   intervalSec: ViewerIntervalSec;
@@ -135,19 +149,12 @@ export function drawFromShuffleBag(
   return { nextIndex, nextBag };
 }
 
-export function readViewerPrefs(): ViewerPrefs {
-  const defaults: ViewerPrefs = {
-    intervalSec: 3,
-    random: false,
-    selectedPilotIds: null,
-  };
+function parseViewerPrefsRaw(raw: string | null): ViewerPrefs | null {
+  if (!raw) return null;
   try {
-    if (typeof localStorage === 'undefined') return defaults;
-    const raw = localStorage.getItem(VIEWER_PREFS_STORAGE_KEY);
-    if (!raw) return defaults;
     const parsed = JSON.parse(raw) as unknown;
     if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-      return defaults;
+      return null;
     }
     const rec = parsed as Record<string, unknown>;
     const rawInterval = rec.intervalSec;
@@ -162,7 +169,7 @@ export function readViewerPrefs(): ViewerPrefs {
       : null;
     return { intervalSec, random, selectedPilotIds };
   } catch {
-    return defaults;
+    return null;
   }
 }
 
@@ -172,6 +179,32 @@ export function writeViewerPrefs(prefs: ViewerPrefs): void {
     localStorage.setItem(VIEWER_PREFS_STORAGE_KEY, JSON.stringify(prefs));
   } catch {
     // ignore storage quota / restricted storage errors
+  }
+}
+
+export function readViewerPrefs(): ViewerPrefs {
+  const defaults: ViewerPrefs = {
+    intervalSec: 3,
+    random: false,
+    selectedPilotIds: null,
+  };
+  try {
+    if (typeof localStorage === 'undefined') return defaults;
+    const v2Parsed = parseViewerPrefsRaw(
+      localStorage.getItem(VIEWER_PREFS_STORAGE_KEY),
+    );
+    if (v2Parsed) return v2Parsed;
+
+    const v1Parsed = parseViewerPrefsRaw(
+      localStorage.getItem(VIEWER_PREFS_V1_STORAGE_KEY),
+    );
+    if (v1Parsed) {
+      writeViewerPrefs(v1Parsed);
+      return v1Parsed;
+    }
+    return defaults;
+  } catch {
+    return defaults;
   }
 }
 
@@ -189,6 +222,9 @@ export interface FullscreenPilotInfo {
   roleColor: string;
   thumbUrls: string[];
   images: readonly FullscreenImageItem[];
+  group?: ViewerCharacterGroup;
+  code?: string;
+  title?: string;
 }
 
 interface ViewerPlaylistEntry extends FullscreenImageItem {
@@ -197,6 +233,9 @@ interface ViewerPlaylistEntry extends FullscreenImageItem {
   callsign: string;
   roleLabel: string;
   roleColor: string;
+  group: ViewerCharacterGroup;
+  code?: string;
+  title?: string;
 }
 
 export interface FullscreenViewerProps {
@@ -210,6 +249,9 @@ export interface FullscreenViewerProps {
   callsign?: string;
   roleLabel?: string;
   roleColor?: string;
+  activeGroup?: ViewerCharacterGroup;
+  activeCode?: string;
+  activeTitle?: string;
   pilots?: readonly FullscreenPilotInfo[];
 }
 
@@ -228,6 +270,9 @@ export function FullscreenViewer({
   callsign = '',
   roleLabel = '',
   roleColor = '#94A3B8',
+  activeGroup = 'pilot',
+  activeCode = '',
+  activeTitle = '',
   pilots,
 }: FullscreenViewerProps) {
   const { t } = useI18n();
@@ -287,9 +332,28 @@ export function FullscreenViewer({
         roleColor,
         thumbUrls: [],
         images,
+        group: activeGroup,
+        code: activeCode || undefined,
+        title: activeTitle || undefined,
       },
     ];
-  }, [pilots, currentPilotKey, pilotName, callsign, roleLabel, roleColor, images]);
+  }, [
+    pilots,
+    currentPilotKey,
+    pilotName,
+    callsign,
+    roleLabel,
+    roleColor,
+    images,
+    activeGroup,
+    activeCode,
+    activeTitle,
+  ]);
+
+  const rosterWithImages = useMemo(
+    () => roster.filter((p) => p.images.length > 0),
+    [roster],
+  );
 
   // Initialize prefs & playlist cursor whenever viewer opens
   useEffect(() => {
@@ -319,7 +383,7 @@ export function FullscreenViewer({
     setIsPlaying(false);
     setProgressPct(0);
 
-    const validIds = new Set(roster.map((p) => p.pilotId));
+    const validIds = new Set(rosterWithImages.map((p) => p.pilotId));
     let initialSelected: string[];
     if (prefs.selectedPilotIds !== null) {
       const filtered = prefs.selectedPilotIds.filter((id) => validIds.has(id));
@@ -328,19 +392,19 @@ export function FullscreenViewer({
       } else {
         initialSelected = validIds.has(currentPilotKey)
           ? [currentPilotKey]
-          : roster.map((p) => p.pilotId);
+          : rosterWithImages.map((p) => p.pilotId);
       }
     } else {
       initialSelected = validIds.has(currentPilotKey)
         ? [currentPilotKey]
-        : roster.map((p) => p.pilotId);
+        : rosterWithImages.map((p) => p.pilotId);
     }
 
     setSelectedPilotIds(initialSelected);
 
     const selectedSet = new Set(initialSelected);
     const nextPlaylist: ViewerPlaylistEntry[] = [];
-    for (const p of roster) {
+    for (const p of rosterWithImages) {
       if (!selectedSet.has(p.pilotId)) continue;
       for (const item of p.images) {
         nextPlaylist.push({
@@ -350,6 +414,9 @@ export function FullscreenViewer({
           callsign: p.callsign,
           roleLabel: p.roleLabel,
           roleColor: p.roleColor,
+          group: p.group ?? 'pilot',
+          code: p.code,
+          title: p.title,
         });
       }
     }
@@ -368,16 +435,35 @@ export function FullscreenViewer({
     shuffleBagRef.current = prefs.random
       ? createShuffleBag(nextPlaylist.length, startIdx)
       : [];
-  }, [open, roster, currentPilotKey, images, activeIndex]);
+  }, [open, rosterWithImages, currentPilotKey, images, activeIndex]);
 
   const selectedPilotSet = useMemo(
     () => new Set(selectedPilotIds),
     [selectedPilotIds],
   );
 
+  const selectedCharacterCount = useMemo(
+    () => rosterWithImages.filter((p) => selectedPilotSet.has(p.pilotId)).length,
+    [rosterWithImages, selectedPilotSet],
+  );
+
+  const groupedRoster = useMemo(() => {
+    const groups: Array<{
+      group: ViewerCharacterGroup;
+      items: FullscreenPilotInfo[];
+    }> = [];
+    for (const g of VIEWER_GROUP_ORDER) {
+      const items = rosterWithImages.filter((p) => (p.group ?? 'pilot') === g);
+      if (items.length > 0) {
+        groups.push({ group: g, items });
+      }
+    }
+    return groups;
+  }, [rosterWithImages]);
+
   const playlist: ViewerPlaylistEntry[] = useMemo(() => {
     const out: ViewerPlaylistEntry[] = [];
-    for (const p of roster) {
+    for (const p of rosterWithImages) {
       if (!selectedPilotSet.has(p.pilotId)) continue;
       for (const item of p.images) {
         out.push({
@@ -387,11 +473,14 @@ export function FullscreenViewer({
           callsign: p.callsign,
           roleLabel: p.roleLabel,
           roleColor: p.roleColor,
+          group: p.group ?? 'pilot',
+          code: p.code,
+          title: p.title,
         });
       }
     }
     return out;
-  }, [roster, selectedPilotSet]);
+  }, [rosterWithImages, selectedPilotSet]);
 
   const safeIndex =
     playlist.length > 0
@@ -646,12 +735,14 @@ export function FullscreenViewer({
 
   const applyPilotSelection = useCallback(
     (nextIds: string[]) => {
-      setSelectedPilotIds(nextIds);
-      updatePrefs({ selectedPilotIds: nextIds });
+      const validIds = new Set(rosterWithImages.map((p) => p.pilotId));
+      const cleanIds = nextIds.filter((id) => validIds.has(id));
+      setSelectedPilotIds(cleanIds);
+      updatePrefs({ selectedPilotIds: cleanIds });
 
-      const nextSet = new Set(nextIds);
+      const nextSet = new Set(cleanIds);
       const nextList: ViewerPlaylistEntry[] = [];
-      for (const p of roster) {
+      for (const p of rosterWithImages) {
         if (!nextSet.has(p.pilotId)) continue;
         for (const item of p.images) {
           nextList.push({
@@ -661,6 +752,9 @@ export function FullscreenViewer({
             callsign: p.callsign,
             roleLabel: p.roleLabel,
             roleColor: p.roleColor,
+            group: p.group ?? 'pilot',
+            code: p.code,
+            title: p.title,
           });
         }
       }
@@ -684,7 +778,7 @@ export function FullscreenViewer({
       }
       setProgressPct(0);
     },
-    [roster, current, randomMode, updatePrefs],
+    [rosterWithImages, current, randomMode, updatePrefs],
   );
 
   const togglePilotChecked = useCallback(
@@ -692,6 +786,19 @@ export function FullscreenViewer({
       const next = selectedPilotSet.has(pid)
         ? selectedPilotIds.filter((id) => id !== pid)
         : [...selectedPilotIds, pid];
+      applyPilotSelection(next);
+    },
+    [selectedPilotSet, selectedPilotIds, applyPilotSelection],
+  );
+
+  const toggleGroupChecked = useCallback(
+    (groupItems: readonly FullscreenPilotInfo[]) => {
+      const groupIds = groupItems.map((p) => p.pilotId);
+      const groupIdSet = new Set(groupIds);
+      const allChecked = groupIds.every((id) => selectedPilotSet.has(id));
+      const next = allChecked
+        ? selectedPilotIds.filter((id) => !groupIdSet.has(id))
+        : Array.from(new Set([...selectedPilotIds, ...groupIds]));
       applyPilotSelection(next);
     },
     [selectedPilotSet, selectedPilotIds, applyPilotSelection],
@@ -705,14 +812,17 @@ export function FullscreenViewer({
   const activeName = current?.pilotName ?? pilotName;
   const activeCallsign = current?.callsign ?? callsign;
   const activeRoleLabel = current?.roleLabel ?? roleLabel;
+  const currentGroup = current?.group ?? activeGroup;
+  const currentCode = current?.code ?? activeCode;
+  const currentTitle = current?.title ?? activeTitle;
+  const isNonPilot = currentGroup !== 'pilot';
   const counterText = current
     ? `${padTwo(safeIndex + 1)} / ${padTwo(playlist.length)}`
     : `00 / 00`;
   const isBroken = Boolean(current && brokenUrl === current.fullUrl);
-  const pilotMetaParts = [
-    activeCallsign.trim(),
-    activeRoleLabel.trim(),
-  ].filter(Boolean);
+  const pilotMetaParts = isNonPilot
+    ? [currentCode.trim(), currentTitle.trim()].filter(Boolean)
+    : [activeCallsign.trim(), activeRoleLabel.trim()].filter(Boolean);
   const pilotMetaText = pilotMetaParts.join(' · ');
 
   const origWidth = current?.image.width || naturalSize?.w || 0;
@@ -745,16 +855,42 @@ export function FullscreenViewer({
           <span className="font-mono-nums font-bold px-2 py-0.5 rounded bg-slate-900/85 border border-slate-700/80 text-xs shrink-0">
             {counterText}
           </span>
-          <span className="font-display text-xl font-bold uppercase tracking-wide truncate">
-            {activeName}
-          </span>
-          {pilotMetaText && (
+          {isNonPilot ? (
             <span
-              data-testid="fullscreen-pilot-meta"
-              className="text-xs font-medium text-amber-200/90 px-2 py-0.5 rounded bg-slate-900/80 border border-slate-700/70 shrink-0"
+              data-testid="fullscreen-nonpilot-pill"
+              className="inline-flex flex-wrap items-center gap-1.5 px-2.5 py-0.5 rounded bg-slate-900/85 border border-slate-700/80 min-w-0"
             >
-              {pilotMetaText}
+              {currentCode && (
+                <span className="font-mono-nums text-xs font-semibold text-slate-300 shrink-0">
+                  {currentCode}
+                </span>
+              )}
+              <span className="font-display text-lg font-bold uppercase tracking-wide text-slate-50 truncate">
+                {activeName}
+              </span>
+              {currentTitle && (
+                <span
+                  data-testid="fullscreen-pilot-meta"
+                  className="text-xs font-medium text-amber-200/90 shrink-0"
+                >
+                  · {currentTitle}
+                </span>
+              )}
             </span>
+          ) : (
+            <>
+              <span className="font-display text-xl font-bold uppercase tracking-wide truncate">
+                {activeName}
+              </span>
+              {pilotMetaText && (
+                <span
+                  data-testid="fullscreen-pilot-meta"
+                  className="text-xs font-medium text-amber-200/90 px-2 py-0.5 rounded bg-slate-900/80 border border-slate-700/70 shrink-0"
+                >
+                  {pilotMetaText}
+                </span>
+              )}
+            </>
           )}
           {current?.image.category && (
             <>
@@ -1116,7 +1252,7 @@ export function FullscreenViewer({
               <Users className="w-3.5 h-3.5 shrink-0" />
               <span>
                 {t('library.viewer.pilotsBtn', {
-                  count: selectedPilotSet.size,
+                  count: selectedCharacterCount,
                 })}
               </span>
             </button>
@@ -1229,73 +1365,131 @@ export function FullscreenViewer({
             <button
               type="button"
               data-testid="fullscreen-pilots-all-btn"
-              onClick={() => applyPilotSelection(roster.map((p) => p.pilotId))}
+              onClick={() =>
+                applyPilotSelection(rosterWithImages.map((p) => p.pilotId))
+              }
               className="min-h-[44px] flex-1 px-2.5 rounded-lg border border-slate-700/80 bg-slate-900 hover:bg-slate-800 text-xs font-medium text-slate-200 cursor-pointer whitespace-nowrap"
             >
-              {t('library.viewer.selectAllPilots', { count: roster.length })}
+              {t('library.viewer.selectAllPilots', {
+                count: rosterWithImages.length,
+              })}
             </button>
             <button
               type="button"
               data-testid="fullscreen-pilots-current-btn"
-              onClick={() => applyPilotSelection([currentPilotKey])}
+              onClick={() => {
+                const canSelectCurrent = rosterWithImages.some(
+                  (p) => p.pilotId === currentPilotKey,
+                );
+                applyPilotSelection(canSelectCurrent ? [currentPilotKey] : []);
+              }}
               className="min-h-[44px] flex-1 px-2.5 rounded-lg border border-slate-700/80 bg-slate-900 hover:bg-slate-800 text-xs font-medium text-slate-200 cursor-pointer whitespace-nowrap"
             >
               {t('library.viewer.currentPilotOnly')}
             </button>
           </div>
 
-          <div className="flex-1 min-h-0 overflow-y-auto p-2 space-y-1.5">
-            {roster.map((p) => {
-              const checked = selectedPilotSet.has(p.pilotId);
+          <div className="flex-1 min-h-0 overflow-y-auto p-2 space-y-3">
+            {groupedRoster.map(({ group, items }) => {
+              const allChecked = items.every((p) =>
+                selectedPilotSet.has(p.pilotId),
+              );
+              const someChecked = items.some((p) =>
+                selectedPilotSet.has(p.pilotId),
+              );
+              const groupTitleKey =
+                group === 'pilot'
+                  ? 'library.viewer.group.pilot'
+                  : group === 'vss_manager'
+                    ? 'library.viewer.group.vss_manager'
+                    : group === 'enemy_leader'
+                      ? 'library.viewer.group.enemy_leader'
+                      : 'library.viewer.group.enemy_manager';
+
               return (
-                <label
-                  key={p.pilotId}
-                  data-testid={`fullscreen-pilot-option-${p.pilotId}`}
-                  className={`min-h-[44px] p-2 rounded-lg border flex items-center gap-2.5 cursor-pointer transition-colors ${
-                    checked
-                      ? 'border-amber-400/50 bg-amber-500/10'
-                      : 'border-slate-800/80 bg-slate-900/50 hover:bg-slate-900'
-                  }`}
+                <section
+                  key={group}
+                  data-testid={`fullscreen-group-section-${group}`}
+                  className="space-y-1.5"
                 >
-                  <input
-                    type="checkbox"
-                    checked={checked}
-                    data-testid={`fullscreen-pilot-checkbox-${p.pilotId}`}
-                    onChange={() => togglePilotChecked(p.pilotId)}
-                    className="w-4 h-4 accent-amber-400 shrink-0 cursor-pointer"
-                  />
-                  <PilotThumbImage
-                    urls={p.thumbUrls}
-                    alt={p.displayName}
-                    code={p.callsign || p.displayName}
-                    accentColor={p.roleColor}
-                    containerClassName="w-9 h-9 shrink-0 rounded overflow-hidden border border-slate-700/80 bg-slate-900 flex items-center justify-center"
-                    showCodeFallback={false}
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-1.5">
-                      <span className="text-xs font-semibold text-slate-100 truncate">
-                        {p.displayName}
-                      </span>
-                      <span
-                        className="px-1.5 py-0.5 rounded border text-[10px] font-semibold whitespace-nowrap shrink-0"
-                        style={{
-                          color: p.roleColor,
-                          borderColor: `${p.roleColor}55`,
-                          backgroundColor: `${p.roleColor}14`,
+                  <div className="px-1.5 py-1 flex items-center justify-between gap-2 border-b border-slate-800/80">
+                    <span className="text-[11px] font-semibold text-slate-300 truncate">
+                      {t(groupTitleKey)} ({items.length})
+                    </span>
+                    <label className="min-h-[44px] md:min-h-0 inline-flex items-center gap-1.5 text-[11px] text-amber-200/90 cursor-pointer shrink-0">
+                      <input
+                        type="checkbox"
+                        checked={allChecked}
+                        ref={(el) => {
+                          if (el) el.indeterminate = someChecked && !allChecked;
                         }}
-                      >
-                        {p.roleLabel}
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between gap-1.5 text-[11px] text-slate-400">
-                      <span className="truncate">{p.callsign || '—'}</span>
-                      <span className="font-mono-nums shrink-0">
-                        {t('library.imageCount', { count: p.images.length })}
-                      </span>
-                    </div>
+                        data-testid={`fullscreen-group-checkbox-${group}`}
+                        onChange={() => toggleGroupChecked(items)}
+                        className="w-4 h-4 accent-amber-400 cursor-pointer"
+                      />
+                      <span>{t('library.viewer.selectGroup')}</span>
+                    </label>
                   </div>
-                </label>
+
+                  {items.map((p) => {
+                    const checked = selectedPilotSet.has(p.pilotId);
+                    const subtitle = p.code
+                      ? [p.code, p.title || p.roleLabel].filter(Boolean).join(' · ')
+                      : p.callsign || '—';
+                    return (
+                      <label
+                        key={p.pilotId}
+                        data-testid={`fullscreen-pilot-option-${p.pilotId}`}
+                        className={`min-h-[44px] p-2 rounded-lg border flex items-center gap-2.5 cursor-pointer transition-colors ${
+                          checked
+                            ? 'border-amber-400/50 bg-amber-500/10'
+                            : 'border-slate-800/80 bg-slate-900/50 hover:bg-slate-900'
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          data-testid={`fullscreen-pilot-checkbox-${p.pilotId}`}
+                          onChange={() => togglePilotChecked(p.pilotId)}
+                          className="w-4 h-4 accent-amber-400 shrink-0 cursor-pointer"
+                        />
+                        <PilotThumbImage
+                          urls={p.thumbUrls}
+                          alt={p.displayName}
+                          code={p.code || p.callsign || p.displayName}
+                          accentColor={p.roleColor}
+                          containerClassName="w-9 h-9 shrink-0 rounded overflow-hidden border border-slate-700/80 bg-slate-900 flex items-center justify-center"
+                          showCodeFallback={false}
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-1.5">
+                            <span className="text-xs font-semibold text-slate-100 truncate">
+                              {p.displayName}
+                            </span>
+                            <span
+                              className="px-1.5 py-0.5 rounded border text-[10px] font-semibold whitespace-nowrap shrink-0"
+                              style={{
+                                color: p.roleColor,
+                                borderColor: `${p.roleColor}55`,
+                                backgroundColor: `${p.roleColor}14`,
+                              }}
+                            >
+                              {p.roleLabel}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between gap-1.5 text-[11px] text-slate-400">
+                            <span className="truncate">{subtitle}</span>
+                            <span className="font-mono-nums shrink-0">
+                              {t('library.imageCount', {
+                                count: p.images.length,
+                              })}
+                            </span>
+                          </div>
+                        </div>
+                      </label>
+                    );
+                  })}
+                </section>
               );
             })}
           </div>
@@ -1305,7 +1499,7 @@ export function FullscreenViewer({
             className="shrink-0 px-3.5 py-2.5 border-t border-slate-800 bg-slate-900/90 text-xs font-mono-nums text-amber-200"
           >
             {t('library.viewer.playingFooter', {
-              pilots: selectedPilotSet.size,
+              pilots: selectedCharacterCount,
               images: playlist.length,
             })}
           </div>
