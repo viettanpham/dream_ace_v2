@@ -236,6 +236,7 @@ import {
   sanitizePilotNationWithdraw,
 } from './nationInbox';
 import { sanitizePilotNationPolicies } from './nationPolicies';
+import { sanitizePilotEnemyFaction } from './enemyFaction';
 import {
   cloneNationConfig,
   DEFAULT_NATION_CONFIG,
@@ -2162,6 +2163,21 @@ export function migrateSaveData(
       rawPilot.nationPolicies,
       adminConfig.nation
     );
+    const enemyFactionSeed =
+      adminConfig.mapPack?.worldSeed ??
+      adminConfig.mapPack?.mapId ??
+      pilotNameClean;
+    const sanitizedEnemyFaction = sanitizePilotEnemyFaction(
+      rawPilot.enemyFaction,
+      {
+        seed: enemyFactionSeed,
+        baseStates: cleanBaseStates,
+        nationCfg: adminConfig.nation,
+        customName: adminConfig.mapPack?.enemyFactionName,
+        month: migratedCampaignMonth,
+        rollIfMissing: true,
+      }
+    );
 
     const migratedPilot: PilotAccount = {
       name: pilotNameClean,
@@ -2224,6 +2240,9 @@ export function migrateSaveData(
         : {}),
       ...(sanitizedNationPolicies !== undefined
         ? { nationPolicies: sanitizedNationPolicies }
+        : {}),
+      ...(sanitizedEnemyFaction !== undefined
+        ? { enemyFaction: sanitizedEnemyFaction }
         : {}),
     };
 

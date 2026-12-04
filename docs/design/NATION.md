@@ -15,7 +15,7 @@ Mọi thông số nằm trong `adminConfig.nation` (`src/engine/nationConfig.ts`
 ## 3. PHẦN 4 — Lãnh đạo & Quản trị Phe địch
 - **Tên phe địch & Vùng lõi**: Chọn ngẫu nhiên mỗi thế giới từ `namePool` (`Đế quốc Umbra`, `Đế quốc Karthos`, `Đế quốc Valdros`), kèm biệt danh chung `The Void`.
 - **4 Lãnh đạo & Học thuyết (`doctrines`)**: `l1-varnus` (tăng raid/căng thẳng), `l2-seraphine` (tăng hồi Khiên siege, +1 đồn trú, giảm raid), `l3-morgana` (tăng thu nhập, giảm thời gian xây & raid), `l4-evangeline` (+5% thu nhập & +5% phòng thủ).
-- **Nhiệm kỳ & Bầu cử Lòng dân**: Mỗi nhiệm kỳ dài `12` tháng (`termMonths`), tối đa `3` nhiệm kỳ liên tiếp (`maxTerms`). Điểm Lòng dân tính theo trọng số `calm 60 / war 30 / fund 10` (mốc quỹ khoẻ `50.000 CR`), đạt ngưỡng `50%` (`approvalThreshold`) sẽ tái cử.
+- **Nhiệm kỳ & Bầu cử Lòng dân**: Mỗi nhiệm kỳ dài `12` tháng (`termMonths`), tối đa `3` nhiệm kỳ liên tiếp (`maxTerms`). Điểm Lòng dân (`0–100`) tính theo trọng số `calm 60 / war 30 / fund 10` (mốc quỹ khoẻ `50.000 CR`), đạt ngưỡng `50%` (`approvalThreshold`) sẽ tái cử. Lưu ý: `calm = 100 − trung bình đe dọa phía chủ sở hữu (owner threat) của các căn cứ phe đó` là **proxy tạm cho đến PHẦN 2** (khi có chỉ số hài lòng / gắn bó).
 - **20 Quản lý phe địch & Sương mù tình báo**: 20 nhân vật phe địch đối ứng `M01`–`M20` qua `getMirror`; thông tin phía địch ẩn sau cấp độ **sương mù tình báo (intel fog `0–3`)** mở dần bằng trinh sát.
 
 ## 4. Later (PHẦN 2)

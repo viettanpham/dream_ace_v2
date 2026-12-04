@@ -4848,6 +4848,17 @@ export const EN_TRANSLATIONS = {
   'command.policy.supportBtn': 'Support',
   'command.policy.noProposal': 'No open proposal',
   'command.policy.nextProposal': 'Next proposal: month {month}',
+  'worldNews.enemy_leader_reelected':
+    '{faction}: {title} {leader} re-elected (Approval {approval})',
+  'worldNews.enemy_leader_replaced':
+    '{faction}: {title} {oldLeader} replaced by {newLeader}',
+  'admin.worldGen.enemyFaction.title': 'Enemy faction name',
+  'admin.worldGen.enemyFaction.desc':
+    'Leave empty to roll from the name pool by seed ("The Void" nickname stays unchanged)',
+  'admin.worldGen.enemyFaction.random': 'Pick random enemy faction name',
+  'admin.worldGen.enemyFaction.exEmpty':
+    'Leave empty: each world gets a name, e.g. {name}',
+  'admin.worldGen.enemyFaction.exCustom': 'Enemy faction will be named: {name}',
 } as const;
 
 export type TranslationKey = keyof typeof EN_TRANSLATIONS;

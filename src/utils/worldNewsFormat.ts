@@ -170,6 +170,26 @@ export function formatWorldNewsEntry(
       }
       break;
     }
+    case 'enemy_leader': {
+      const outcome = String(params.outcome ?? '');
+      const faction = String(params.factionName ?? '');
+      if (outcome === 'reelected') {
+        body = t('worldNews.enemy_leader_reelected', {
+          faction,
+          title: String(params.leaderTitle ?? 'Chấp chính'),
+          leader: String(params.leaderName ?? params.leaderId ?? ''),
+          approval: Number(params.approval ?? 0),
+        });
+      } else {
+        body = t('worldNews.enemy_leader_replaced', {
+          faction,
+          title: String(params.oldLeaderTitle ?? 'Chấp chính'),
+          oldLeader: String(params.oldLeaderName ?? params.oldLeaderId ?? ''),
+          newLeader: String(params.newLeaderName ?? params.newLeaderId ?? ''),
+        });
+      }
+      break;
+    }
     default:
       body = t('map.life.intelFallback', { sector, kind: entry.kind });
       break;

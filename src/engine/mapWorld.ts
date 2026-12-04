@@ -35,6 +35,7 @@ import { runMonthlyManagersTick } from './managers';
 import { sanitizeNationConfig } from './nationConfig';
 import { appendNationLedger, createInboxItem } from './nationInbox';
 import { runMonthlyPoliciesTick } from './nationPolicies';
+import { runMonthlyEnemyFactionTick } from './enemyFaction';
 import type {
   BaseLifeConfig,
   BaseRuntimeState,
@@ -554,6 +555,16 @@ export function advanceCampaignMonth(
       );
       nextPilotEcon = polRes.pilot;
     }
+    if (nationCfg?.switches?.enemyLeaders) {
+      const foeRes = runMonthlyEnemyFactionTick(
+        nextPilotEcon,
+        nextMonth,
+        nationCfg,
+        resolvedLifeCfg,
+        rng
+      );
+      nextPilotEcon = foeRes.pilot;
+    }
     nextPilotEcon = refreshBaseEffects(nextPilotEcon, {
       nation: nationCfg,
       baseLife: resolvedLifeCfg,
@@ -627,6 +638,16 @@ export function advanceCampaignMonth(
       rng
     );
     nextPilotPlain = polRes.pilot;
+  }
+  if (nationCfg?.switches?.enemyLeaders) {
+    const foeRes = runMonthlyEnemyFactionTick(
+      nextPilotPlain,
+      nextMonth,
+      nationCfg,
+      baseLifeCfg,
+      rng
+    );
+    nextPilotPlain = foeRes.pilot;
   }
   nextPilotPlain = refreshBaseEffects(nextPilotPlain, {
     nation: nationCfg,

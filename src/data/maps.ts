@@ -391,6 +391,16 @@ export function validateMapPackDetailed(
     };
   }
 
+  const enemyFactionName =
+    typeof raw.enemyFactionName === 'string' &&
+    raw.enemyFactionName.trim().length > 0
+      ? raw.enemyFactionName.trim()
+      : undefined;
+  const worldSeed =
+    typeof raw.worldSeed === 'string' && raw.worldSeed.trim().length > 0
+      ? raw.worldSeed.trim()
+      : undefined;
+
   return {
     pack: {
       schemaVersion: raw.schemaVersion,
@@ -403,6 +413,8 @@ export function validateMapPackDetailed(
       baseTypes,
       nodes: validNodes,
       lanes: validLanes,
+      ...(enemyFactionName ? { enemyFactionName } : {}),
+      ...(worldSeed ? { worldSeed } : {}),
     },
     errors,
   };

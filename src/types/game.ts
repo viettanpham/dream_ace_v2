@@ -487,7 +487,8 @@ export type WorldNewsKind =
   | 'economy'
   | 'mission'
   | 'managers'
-  | 'policy';
+  | 'policy'
+  | 'enemy_leader';
 
 export interface WorldNewsEntry {
   day: number;
@@ -583,6 +584,8 @@ export interface MapPackDefinition {
   baseTypes: Record<BaseType, MapBaseTypeMeta>;
   nodes: SectorDefinition[];
   lanes: MapLaneDefinition[];
+  enemyFactionName?: string;
+  worldSeed?: string;
 }
 
 export type EquipmentSlot =
@@ -1287,6 +1290,7 @@ export interface PilotAccount {
   nationWithdraw?: PilotNationWithdrawState;
   nationLedger?: NationLedgerEntry[];
   nationPolicies?: PilotNationPoliciesState;
+  enemyFaction?: PilotEnemyFactionState;
 }
 
 export type ManagerStatus = 'candidate' | 'reserve' | 'active' | 'transfer';
@@ -1433,6 +1437,27 @@ export type PolicyActionReason =
 export interface PolicyActionResult {
   ok: boolean;
   reason?: PolicyActionReason;
+}
+
+export type EnemyLeaderHistoryReason = 'reelected' | 'replaced' | 'max_terms';
+
+export interface EnemyLeaderHistoryEntry {
+  leaderId: string;
+  fromMonth: number;
+  toMonth: number;
+  reason: EnemyLeaderHistoryReason;
+}
+
+export interface PilotEnemyFactionState {
+  name: string;
+  leaderId: string | null;
+  termStartMonth: number;
+  termsServed: number;
+  approval: number;
+  approvalVss: number;
+  startHostileCount: number;
+  startAlliedCount: number;
+  history: EnemyLeaderHistoryEntry[];
 }
 
 export type EnemyArchetype = 'drone' | 'gunship' | 'sniper' | 'repair_ship';

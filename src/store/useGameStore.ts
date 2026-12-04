@@ -223,6 +223,7 @@ import {
   sanitizeWorldTimeConfig,
   type PersistedCampaignState,
 } from '../engine/migration';
+import { initEnemyFactionState } from '../engine/enemyFaction';
 import {
   moveAllUnusedToWarehouse as moveAllUnusedToWarehouseEngine,
   moveToBox as moveToBoxEngine,
@@ -7817,20 +7818,33 @@ export const useGameStore = create<GameStoreState>()(
           unlockedSectorIds: [],
         });
 
+        const nextEnemyFaction = initEnemyFactionState({
+          seed: nextActiveMap.worldSeed ?? nextActiveMap.mapId,
+          baseStates: nextBaseStates,
+          nationCfg: state.adminConfig?.nation,
+          customName: nextActiveMap.enemyFactionName,
+          month: 1,
+        });
+        let nextPilot: PilotAccount = {
+          ...state.pilot,
+          baseStates: nextBaseStates,
+          unlockedSectorIds: nextUnlocked,
+          capturedSectorIds: [],
+          activeBonusMission: null,
+          hiredWingman: null,
+          pirateIncidents: [],
+          sectorSupply: undefined,
+          campaignMonth: 1,
+          worldClock: resetWorldClock(),
+          enemyFaction: nextEnemyFaction,
+        };
+        if (state.adminConfig?.nation?.switches?.enemyLeaders) {
+          nextPilot = refreshBaseEffects(nextPilot, state.adminConfig);
+        }
+
         soundFx.playConfirm();
         set({
-          pilot: {
-            ...state.pilot,
-            baseStates: nextBaseStates,
-            unlockedSectorIds: nextUnlocked,
-            capturedSectorIds: [],
-            activeBonusMission: null,
-            hiredWingman: null,
-            pirateIncidents: [],
-            sectorSupply: undefined,
-            campaignMonth: 1,
-            worldClock: resetWorldClock(),
-          },
+          pilot: nextPilot,
           selectedSectorId: nextActiveMap.defaultSelectedNodeId,
           adminConfig: {
             ...state.adminConfig,
@@ -7895,10 +7909,24 @@ export const useGameStore = create<GameStoreState>()(
           mapPack: validated,
         };
         setRuntimeMaxLevel(nextAdminConfig.maxLevel);
+        const freshEnemyFaction = initEnemyFactionState({
+          seed: nextActiveMap.worldSeed ?? nextActiveMap.mapId,
+          baseStates: fresh.pilot.baseStates,
+          nationCfg: nextAdminConfig.nation,
+          customName: nextActiveMap.enemyFactionName,
+          month: 1,
+        });
+        let nextFreshPilot: PilotAccount = {
+          ...fresh.pilot,
+          enemyFaction: freshEnemyFaction,
+        };
+        if (nextAdminConfig.nation?.switches?.enemyLeaders) {
+          nextFreshPilot = refreshBaseEffects(nextFreshPilot, nextAdminConfig);
+        }
 
         soundFx.playConfirm();
         set({
-          pilot: fresh.pilot,
+          pilot: nextFreshPilot,
           shopStock: fresh.shopStock,
           supplyShopStock: fresh.supplyShopStock ?? [],
           supplyShopStockWp: fresh.supplyShopStockWp ?? [],

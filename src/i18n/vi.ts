@@ -4850,4 +4850,15 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'command.policy.supportBtn': 'Ủng hộ',
   'command.policy.noProposal': 'Chưa có đề xuất',
   'command.policy.nextProposal': 'Đề xuất tiếp theo: tháng {month}',
+  'worldNews.enemy_leader_reelected':
+    '{faction}: {title} {leader} tái đắc cử (Lòng dân {approval})',
+  'worldNews.enemy_leader_replaced':
+    '{faction}: {title} {oldLeader} bị thay bởi {newLeader}',
+  'admin.worldGen.enemyFaction.title': 'Tên phe địch',
+  'admin.worldGen.enemyFaction.desc':
+    'Để trống để hệ thống chọn ngẫu nhiên theo seed (biệt danh "The Void" vẫn giữ nguyên)',
+  'admin.worldGen.enemyFaction.random': 'Chọn ngẫu nhiên tên phe địch',
+  'admin.worldGen.enemyFaction.exEmpty':
+    'Để trống: mỗi thế giới một tên, vd {name}',
+  'admin.worldGen.enemyFaction.exCustom': 'Phe địch sẽ tên: {name}',
 };
