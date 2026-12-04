@@ -1,16 +1,25 @@
 import { Landmark } from 'lucide-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import { sanitizeBaseLifeConfig } from '../../engine/baseLifeConfig';
 import { sanitizeNationConfig } from '../../engine/nationConfig';
 import { useI18n } from '../../i18n';
 import type { TranslationKey } from '../../i18n/en';
 import { useGameStore } from '../../store/useGameStore';
 import type { AdminConfig, PilotAccount } from '../../types/game';
 import { CommandBasesTab } from './CommandBasesTab';
+import { CommandFundTab } from './CommandFundTab';
+import { CommandInboxTab } from './CommandInboxTab';
 import { CommandLogTab } from './CommandLogTab';
 import { CommandOverviewTab } from './CommandOverviewTab';
 import { CommandStaffTab } from './CommandStaffTab';
 
-export type CommandTabId = 'overview' | 'bases' | 'staff' | 'log';
+export type CommandTabId =
+  | 'overview'
+  | 'fund'
+  | 'inbox'
+  | 'bases'
+  | 'staff'
+  | 'log';
 
 export interface CommandTabConfig {
   id: CommandTabId;
@@ -24,6 +33,22 @@ export interface CommandTabConfig {
 
 export const COMMAND_TABS: readonly CommandTabConfig[] = [
   { id: 'overview', labelKey: 'command.tab.overview', hasContent: true },
+  {
+    id: 'fund',
+    labelKey: 'command.tab.fund',
+    hasContent: true,
+    isEnabled: ({ adminConfig }) =>
+      sanitizeBaseLifeConfig(adminConfig?.baseLife).switches.economy,
+  },
+  {
+    id: 'inbox',
+    labelKey: 'command.tab.inbox',
+    hasContent: true,
+    isEnabled: ({ adminConfig }) => {
+      const nation = sanitizeNationConfig(adminConfig?.nation);
+      return nation.switches.subsidyInbox || nation.switches.council;
+    },
+  },
   { id: 'bases', labelKey: 'command.tab.bases', hasContent: true },
   {
     id: 'staff',
@@ -41,11 +66,26 @@ export function CommandView() {
   const adminConfig = useGameStore((s) => s.adminConfig);
   const [activeSubTab, setActiveSubTab] = useState<CommandTabId>('overview');
 
-  const visibleTabs = COMMAND_TABS.filter(
-    (tab) =>
-      tab.hasContent &&
-      (!tab.isEnabled || tab.isEnabled({ adminConfig, pilot }))
+  const visibleTabs = useMemo(
+    () =>
+      COMMAND_TABS.filter(
+        (tab) =>
+          tab.hasContent &&
+          (!tab.isEnabled || tab.isEnabled({ adminConfig, pilot }))
+      ),
+    [adminConfig, pilot]
   );
+
+  const openInboxCount = useMemo(() => {
+    const nation = sanitizeNationConfig(adminConfig?.nation);
+    if (!nation.switches.subsidyInbox && !nation.switches.council) return 0;
+    const items = pilot.nationInbox?.items ?? [];
+    let count = 0;
+    for (const item of items) {
+      if (item.status === 'open') count += 1;
+    }
+    return count;
+  }, [adminConfig?.nation, pilot.nationInbox]);
 
   const currentTabId: CommandTabId = visibleTabs.some(
     (tab) => tab.id === activeSubTab
@@ -82,13 +122,21 @@ export function CommandView() {
                   aria-selected={isActive}
                   data-testid={`command-tab-${tab.id}`}
                   onClick={() => setActiveSubTab(tab.id)}
-                  className={`min-h-[44px] md:min-h-[34px] px-3 py-1.5 rounded border text-xs sm:text-sm font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                  className={`min-h-[44px] md:min-h-[34px] px-3 py-1.5 rounded border text-xs sm:text-sm font-medium transition-colors cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5 ${
                     isActive
                       ? 'bg-slate-800 border-amber-400/80 text-amber-200 font-semibold'
                       : 'bg-slate-900/75 border-slate-800 text-slate-300 hover:bg-slate-800/70 hover:text-slate-100'
                   }`}
                 >
-                  {t(tab.labelKey)}
+                  <span>{t(tab.labelKey)}</span>
+                  {tab.id === 'inbox' && openInboxCount > 0 && (
+                    <span
+                      data-testid="command-tab-inbox-badge"
+                      className="px-1.5 min-w-[18px] h-[18px] rounded-full bg-rose-600 text-white font-mono-nums text-[10px] font-bold inline-flex items-center justify-center"
+                    >
+                      {openInboxCount}
+                    </span>
+                  )}
                 </button>
               );
             })}
@@ -99,6 +147,8 @@ export function CommandView() {
           {currentTabId === 'overview' && (
             <CommandOverviewTab onOpenLog={() => setActiveSubTab('log')} />
           )}
+          {currentTabId === 'fund' && <CommandFundTab />}
+          {currentTabId === 'inbox' && <CommandInboxTab />}
           {currentTabId === 'bases' && <CommandBasesTab />}
           {currentTabId === 'staff' && <CommandStaffTab />}
           {currentTabId === 'log' && <CommandLogTab />}

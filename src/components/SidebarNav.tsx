@@ -9,6 +9,7 @@ import {
   Warehouse,
   Wrench,
 } from 'lucide-react';
+import { useMemo } from 'react';
 import { sanitizeBaseLifeConfig } from '../engine/baseLifeConfig';
 import { sanitizeNationConfig } from '../engine/nationConfig';
 import { useI18n } from '../i18n';
@@ -64,6 +65,20 @@ export function SidebarNav() {
     ? SIDEBAR_ITEMS
     : SIDEBAR_ITEMS.filter((item) => item.id !== 'command');
 
+  const openInboxCount = useMemo(() => {
+    if (!showCommand) return 0;
+    const nationCfg = sanitizeNationConfig(adminConfig?.nation);
+    if (!nationCfg.switches.subsidyInbox && !nationCfg.switches.council) {
+      return 0;
+    }
+    const items = pilot.nationInbox?.items ?? [];
+    let count = 0;
+    for (const item of items) {
+      if (item.status === 'open') count += 1;
+    }
+    return count;
+  }, [showCommand, adminConfig?.nation, pilot.nationInbox]);
+
   const activeGear = pilot.gears[pilot.activeGearId];
   const unspentPoints = activeGear.unspentPoints;
   const warehouseLocked =
@@ -111,6 +126,14 @@ export function SidebarNav() {
                 {item.id === 'garage' && unspentPoints > 0 && (
                   <span className="font-mono-nums text-[11px] font-bold text-emerald-400">
                     +{unspentPoints}
+                  </span>
+                )}
+                {item.id === 'command' && openInboxCount > 0 && (
+                  <span
+                    data-testid="nav-desktop-command-badge"
+                    className="px-1.5 min-w-[18px] h-[18px] rounded-full bg-rose-600 text-white font-mono-nums text-[10px] font-bold inline-flex items-center justify-center shrink-0"
+                  >
+                    {openInboxCount}
                   </span>
                 )}
               </button>
@@ -166,6 +189,14 @@ export function SidebarNav() {
                   {item.id === 'garage' && unspentPoints > 0 && (
                     <span className="absolute -top-1.5 -right-2 px-1 min-w-[14px] h-3.5 rounded-full bg-emerald-500 text-slate-950 font-mono-nums text-[9px] font-bold flex items-center justify-center">
                       {unspentPoints}
+                    </span>
+                  )}
+                  {item.id === 'command' && openInboxCount > 0 && (
+                    <span
+                      data-testid="nav-mobile-command-badge"
+                      className="absolute -top-1.5 -right-2 px-1 min-w-[14px] h-3.5 rounded-full bg-rose-600 text-white font-mono-nums text-[9px] font-bold flex items-center justify-center"
+                    >
+                      {openInboxCount}
                     </span>
                   )}
                 </div>

@@ -512,3 +512,10 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/engine/migration.ts — NAT-4 preserved and sanitized `nationInbox`, `nationWithdraw`, `nationLedger` in `migrateSaveData` while keeping `CURRENT_SAVE_VERSION = 16`
 - src/store/useGameStore.ts — NAT-4 added `resolveInboxItem` and `withdrawNationToCommander` actions and passed `adminConfig.nation` to `transferCommanderCreditsToNation`
 - src/engine/__tests__/nat4.test.ts — NAT-4 5 tests covering auto-subsidy & switches-OFF identity, over-cap inbox & deferred desertion, safe timeout council partial, danger expiry, and 3%/cap withdraw + ledger + v16 migration
+- src/components/command/CommandFundTab.tsx — CMD-2 Nation Fund tab (`summarizeLastMonthLedger`, deposit/withdraw forms, `getNationWithdrawRemainingLimit` line, WP note, capped 20-line newest-first `BaseLinkChip` ledger)
+- src/components/command/CommandInboxTab.tsx — CMD-2 Nation Inbox tab (open cards with risk chips, `formatWorldDuration` deadline, 4 `dispatchInboxDecision` buttons + failure reason, collapsed closed list, opens `BaseSituationDialog` on base chip)
+- src/components/command/BaseSituationDialog.tsx — CMD-2 modal (`BaseSituationDialog`, `dispatchInboxDecision`, economy/security/raid+frontier tension/manager sections, 4 closing decision buttons + `"Xem trên bản đồ"`)
+- src/components/command/CommandView.tsx — CMD-2 added `'fund'` (`economy` switch) and `'inbox'` (`subsidyInbox || council` switches) tabs in `COMMAND_TABS` plus red open-item badge
+- src/components/SidebarNav.tsx — CMD-2 added red `openInboxCount` badge on desktop and mobile `"Bộ chỉ huy"` buttons (hidden when switches OFF or 0)
+- src/i18n/vi.ts + src/i18n/en.ts — CMD-2 added `command.tab.fund`, `command.tab.inbox`, `command.fund.*`, `command.inbox.*`, and `command.dialog.*` strings
+- src/components/__tests__/cmd2.test.tsx — CMD-2 5 UI/store tests covering withdraw limit text, deposit/withdraw actions, inbox cards & 4 decisions, red badge counts, and BaseSituationDialog
