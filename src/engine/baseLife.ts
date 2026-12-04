@@ -32,6 +32,7 @@ import { refreshBaseMissionsForDay } from './baseMissions';
 import { getBaseModifiers } from './baseModifiers';
 import { getSectorFaction, neighbours } from './frontline';
 import { processManagerTransferArrivals } from './managers';
+import { syncEnemyManagers } from './enemyFaction';
 import { expireInbox } from './nationInbox';
 import type { RaidStrikeResult } from './mapWorld';
 
@@ -1068,6 +1069,12 @@ export function advanceBaseLifeToDay(
       baseSiegeCfg
     );
     currentPilot = res.pilot;
+    if (
+      nationCfg?.switches?.enemyManagers &&
+      res.raidNotices?.some((n) => n.flipped)
+    ) {
+      currentPilot = syncEnemyManagers(currentPilot, nationCfg, cfg).pilot;
+    }
     if (nationCfg?.switches?.managers) {
       currentPilot = processManagerTransferArrivals(
         currentPilot,

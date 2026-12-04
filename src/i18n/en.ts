@@ -4859,6 +4859,7 @@ export const EN_TRANSLATIONS = {
   'admin.worldGen.enemyFaction.exEmpty':
     'Leave empty: each world gets a name, e.g. {name}',
   'admin.worldGen.enemyFaction.exCustom': 'Enemy faction will be named: {name}',
+  'worldNews.enemy_manager_withdraw': 'Enemy manager {name} withdrew from {sector}',
 } as const;
 
 export type TranslationKey = keyof typeof EN_TRANSLATIONS;

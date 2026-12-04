@@ -132,7 +132,7 @@ export function sanitizePilotManagers(
   };
 }
 
-function getBaseTierForManagerSeats(
+export function getBaseTierForManagerSeats(
   pilot: Pick<PilotAccount, 'baseStates'>,
   sectorId: string,
   lifeCfg: BaseLifeConfig
@@ -678,15 +678,20 @@ export function processManagerTransferArrivals(
 export function computeBaseManagerNeeds(
   pilot: Pick<PilotAccount, 'baseStates' | 'sectorSupply'>,
   sectorId: string,
-  rawBaseLifeCfg?: Partial<BaseLifeConfig> | null
+  rawBaseLifeCfg?: Partial<BaseLifeConfig> | null,
+  ownerFaction: 'allied' | 'hostile' = 'allied'
 ): [number, number, number, number, number] {
   const lifeCfg = sanitizeBaseLifeConfig(rawBaseLifeCfg);
   const node = getMapNodeById(sectorId);
   const baseState = pilot.baseStates?.[sectorId];
   const life = baseState?.life;
 
-  const score = clamp(life?.score ?? 25, 0, 100);
-  const military = score / 10 + (baseState?.underAttack ? 3 : 0);
+  const rawScore = life?.score ?? 25;
+  const ownerThreat =
+    ownerFaction === 'hostile'
+      ? clamp(life ? 100 - rawScore : 25, 0, 100)
+      : clamp(rawScore, 0, 100);
+  const military = ownerThreat / 10 + (baseState?.underAttack ? 3 : 0);
 
   const tier = getBaseTierForManagerSeats(pilot, sectorId, lifeCfg);
   const economy = tier * 2;
@@ -727,9 +732,10 @@ export function computeBaseManagerNeeds(
     civil = (1 - clamp(lifeCfg.population.startPopPct / 100, 0, 1)) * 10;
   }
 
+  const opposingFaction = ownerFaction === 'hostile' ? 'allied' : 'hostile';
   let hostileNeighbours = 0;
   for (const nbId of neighbours(sectorId)) {
-    if (getSectorFaction(pilot, nbId) === 'hostile') {
+    if (getSectorFaction(pilot, nbId) === opposingFaction) {
       hostileNeighbours += 1;
     }
   }
@@ -738,8 +744,8 @@ export function computeBaseManagerNeeds(
   return [military, economy, logistics, civil, intel];
 }
 
-function computeRawFit(
-  char: RosterVssManager,
+export function computeRawManagerFit(
+  stats: readonly [number, number, number, number, number],
   needs: readonly [number, number, number, number, number],
   weights: readonly [number, number, number, number, number]
 ): { rawFit: number; totalWeightedNeed: number } {
@@ -748,9 +754,17 @@ function computeRawFit(
   for (let i = 0; i < 5; i += 1) {
     const wn = needs[i] * weights[i];
     totalWeightedNeed += wn;
-    rawFit += char.stats[i] * wn;
+    rawFit += stats[i] * wn;
   }
   return { rawFit, totalWeightedNeed };
+}
+
+function computeRawFit(
+  char: RosterVssManager,
+  needs: readonly [number, number, number, number, number],
+  weights: readonly [number, number, number, number, number]
+): { rawFit: number; totalWeightedNeed: number } {
+  return computeRawManagerFit(char.stats, needs, weights);
 }
 
 /**

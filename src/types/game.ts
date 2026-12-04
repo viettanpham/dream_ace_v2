@@ -1291,6 +1291,7 @@ export interface PilotAccount {
   nationLedger?: NationLedgerEntry[];
   nationPolicies?: PilotNationPoliciesState;
   enemyFaction?: PilotEnemyFactionState;
+  enemyManagers?: PilotEnemyManagersState;
 }
 
 export type ManagerStatus = 'candidate' | 'reserve' | 'active' | 'transfer';
@@ -1458,6 +1459,10 @@ export interface PilotEnemyFactionState {
   startHostileCount: number;
   startAlliedCount: number;
   history: EnemyLeaderHistoryEntry[];
+}
+
+export interface PilotEnemyManagersState {
+  byId: Record<string, string | null>;
 }
 
 export type EnemyArchetype = 'drone' | 'gunship' | 'sniper' | 'repair_ship';

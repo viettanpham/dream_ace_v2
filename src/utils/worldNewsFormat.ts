@@ -126,6 +126,8 @@ export function formatWorldNewsEntry(
         body = t('worldNews.manager_unpaid_leave', { name });
       } else if (mType === 'base_lost_recall') {
         body = t('worldNews.manager_base_lost_recall', { name, sector });
+      } else if (mType === 'enemy_withdraw') {
+        body = t('worldNews.enemy_manager_withdraw', { name, sector });
       } else {
         body = t('map.life.intelFallback', { sector, kind: entry.kind });
       }

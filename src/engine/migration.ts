@@ -236,7 +236,10 @@ import {
   sanitizePilotNationWithdraw,
 } from './nationInbox';
 import { sanitizePilotNationPolicies } from './nationPolicies';
-import { sanitizePilotEnemyFaction } from './enemyFaction';
+import {
+  sanitizePilotEnemyFaction,
+  sanitizePilotEnemyManagers,
+} from './enemyFaction';
 import {
   cloneNationConfig,
   DEFAULT_NATION_CONFIG,
@@ -2178,6 +2181,9 @@ export function migrateSaveData(
         rollIfMissing: true,
       }
     );
+    const sanitizedEnemyManagers = sanitizePilotEnemyManagers(
+      rawPilot.enemyManagers
+    );
 
     const migratedPilot: PilotAccount = {
       name: pilotNameClean,
@@ -2243,6 +2249,9 @@ export function migrateSaveData(
         : {}),
       ...(sanitizedEnemyFaction !== undefined
         ? { enemyFaction: sanitizedEnemyFaction }
+        : {}),
+      ...(sanitizedEnemyManagers !== undefined
+        ? { enemyManagers: sanitizedEnemyManagers }
         : {}),
     };
 

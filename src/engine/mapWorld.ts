@@ -35,7 +35,11 @@ import { runMonthlyManagersTick } from './managers';
 import { sanitizeNationConfig } from './nationConfig';
 import { appendNationLedger, createInboxItem } from './nationInbox';
 import { runMonthlyPoliciesTick } from './nationPolicies';
-import { runMonthlyEnemyFactionTick } from './enemyFaction';
+import {
+  releaseEnemyManagersOnCapture,
+  runMonthlyEnemyFactionTick,
+  syncEnemyManagers,
+} from './enemyFaction';
 import type {
   BaseLifeConfig,
   BaseRuntimeState,
@@ -565,6 +569,14 @@ export function advanceCampaignMonth(
       );
       nextPilotEcon = foeRes.pilot;
     }
+    if (nationCfg?.switches?.enemyManagers) {
+      const emRes = syncEnemyManagers(
+        nextPilotEcon,
+        nationCfg,
+        resolvedLifeCfg
+      );
+      nextPilotEcon = emRes.pilot;
+    }
     nextPilotEcon = refreshBaseEffects(nextPilotEcon, {
       nation: nationCfg,
       baseLife: resolvedLifeCfg,
@@ -648,6 +660,14 @@ export function advanceCampaignMonth(
       rng
     );
     nextPilotPlain = foeRes.pilot;
+  }
+  if (nationCfg?.switches?.enemyManagers) {
+    const emRes = syncEnemyManagers(
+      nextPilotPlain,
+      nationCfg,
+      baseLifeCfg
+    );
+    nextPilotPlain = emRes.pilot;
   }
   nextPilotPlain = refreshBaseEffects(nextPilotPlain, {
     nation: nationCfg,
@@ -831,7 +851,9 @@ export function applyBattleBaseConsequences(
   sectorId: string,
   won: boolean,
   kind: BattleKind = 'assault',
-  baseSiegeCfg?: Partial<BaseSiegeConfig> | null
+  baseSiegeCfg?: Partial<BaseSiegeConfig> | null,
+  nationCfg?: Partial<NationConfig> | null,
+  baseLifeCfg?: Partial<BaseLifeConfig> | null
 ): {
   pilot: PilotAccount;
   bonusMissionCredits: number;
@@ -936,17 +958,29 @@ export function applyBattleBaseConsequences(
     nextBonusMission = null;
   }
 
+  let nextPilot: PilotAccount = {
+    ...pilot,
+    credits: pilot.credits + bonusMissionCredits,
+    warPoints: pilot.warPoints + bonusMissionWarPoints,
+    unlockedSectorIds: nextUnlocked,
+    baseStates: nextBaseStates,
+    hiredWingman: null,
+    engineerShieldBoost: false,
+    activeBonusMission: nextBonusMission,
+  };
+
+  if (capturedFreshly && nationCfg?.switches?.enemyManagers) {
+    nextPilot = releaseEnemyManagersOnCapture(
+      nextPilot,
+      sectorId,
+      nationCfg,
+      baseLifeCfg,
+      pilot
+    ).pilot;
+  }
+
   return {
-    pilot: {
-      ...pilot,
-      credits: pilot.credits + bonusMissionCredits,
-      warPoints: pilot.warPoints + bonusMissionWarPoints,
-      unlockedSectorIds: nextUnlocked,
-      baseStates: nextBaseStates,
-      hiredWingman: null,
-      engineerShieldBoost: false,
-      activeBonusMission: nextBonusMission,
-    },
+    pilot: nextPilot,
     bonusMissionCredits,
     bonusMissionWarPoints,
     capturedFreshly,

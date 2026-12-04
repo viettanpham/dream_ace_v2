@@ -4861,4 +4861,5 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.worldGen.enemyFaction.exEmpty':
     'Để trống: mỗi thế giới một tên, vd {name}',
   'admin.worldGen.enemyFaction.exCustom': 'Phe địch sẽ tên: {name}',
+  'worldNews.enemy_manager_withdraw': 'Trưởng căn cứ địch {name} rút khỏi {sector}',
 };

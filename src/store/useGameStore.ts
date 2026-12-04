@@ -223,7 +223,10 @@ import {
   sanitizeWorldTimeConfig,
   type PersistedCampaignState,
 } from '../engine/migration';
-import { initEnemyFactionState } from '../engine/enemyFaction';
+import {
+  initEnemyFactionState,
+  syncEnemyManagers,
+} from '../engine/enemyFaction';
 import {
   moveAllUnusedToWarehouse as moveAllUnusedToWarehouseEngine,
   moveToBox as moveToBoxEngine,
@@ -1388,7 +1391,9 @@ function finalizeBattleOutcome(
     battle.sectorId,
     won,
     battleKind,
-    state.adminConfig.baseSiege
+    state.adminConfig.baseSiege,
+    state.adminConfig.nation,
+    state.adminConfig.baseLife
   );
   const pilotAfterLifeBattle = applyPostBattleGarrisonConsequences(
     baseConseq.pilot,
@@ -7837,7 +7842,16 @@ export const useGameStore = create<GameStoreState>()(
           campaignMonth: 1,
           worldClock: resetWorldClock(),
           enemyFaction: nextEnemyFaction,
+          enemyManagers: undefined,
         };
+        if (state.adminConfig?.nation?.switches?.enemyManagers) {
+          nextPilot = syncEnemyManagers(
+            nextPilot,
+            state.adminConfig.nation,
+            state.adminConfig.baseLife,
+            nextActiveMap.worldSeed ?? nextActiveMap.mapId
+          ).pilot;
+        }
         if (state.adminConfig?.nation?.switches?.enemyLeaders) {
           nextPilot = refreshBaseEffects(nextPilot, state.adminConfig);
         }
@@ -7920,6 +7934,14 @@ export const useGameStore = create<GameStoreState>()(
           ...fresh.pilot,
           enemyFaction: freshEnemyFaction,
         };
+        if (nextAdminConfig.nation?.switches?.enemyManagers) {
+          nextFreshPilot = syncEnemyManagers(
+            nextFreshPilot,
+            nextAdminConfig.nation,
+            nextAdminConfig.baseLife,
+            nextActiveMap.worldSeed ?? nextActiveMap.mapId
+          ).pilot;
+        }
         if (nextAdminConfig.nation?.switches?.enemyLeaders) {
           nextFreshPilot = refreshBaseEffects(nextFreshPilot, nextAdminConfig);
         }
