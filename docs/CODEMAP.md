@@ -484,3 +484,14 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 
 
 
+
+- src/types/game.ts — CMD-1a added `'command'` to `BaseTab`
+- src/components/SidebarNav.tsx — CMD-1a added `isCommandTabVisible()` gating `"Bộ chỉ huy"` (`Landmark`) item between `map` and `library` in desktop list and mobile bar
+- src/components/HangarScreen.tsx — CMD-1a renders `<CommandView />` when `activeTab === 'command'`
+- src/components/command/CommandView.tsx — CMD-1a shell `"Bộ chỉ huy VSS"` with `COMMAND_TABS` registry (`overview`, `bases`, `log`) and local subtab state
+- src/components/command/BaseLinkChip.tsx — CMD-1a `BaseLinkChip` (security band `colorHex` border, `setActiveTab('map')` + `selectSector(id)`, disabled tooltip `"Chưa thấy căn cứ này"` when `!isVisible`) and `NewsLineWithBaseChips`
+- src/components/command/CommandOverviewTab.tsx — CMD-1a overview banner, `nationFund` + `computeMonthlyIncomeSplit()`, allied/raid/manager-seat/salary counts, and latest 10 `worldNews` with `"Xem tất cả"`
+- src/components/command/CommandBasesTab.tsx — CMD-1a allied bases sorted by `score` descending (table + phone cards, non-clickable rows, `BaseLinkChip` names)
+- src/components/command/CommandLogTab.tsx — CMD-1a newest-first capped `worldNews` list with `matchesCommandLogFilter()` chips (`Tất cả` / `Tập kích` / `Xung đột` / `Nhiệm vụ`)
+- src/i18n/vi.ts + src/i18n/en.ts — CMD-1a added `sidebar.command` and `command.*` strings
+- src/components/__tests__/cmd1a.test.tsx — CMD-1a 5 tests covering sidebar switch gate, overview numbers, bases sorting, `BaseLinkChip` map navigation/visibility, and Nhật ký order/filters

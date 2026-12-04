@@ -2,6 +2,7 @@ import { useGameStore } from '../store/useGameStore';
 import { GarageView } from './GarageView';
 import { GearView } from './GearView';
 import { LibraryView } from './library/LibraryView';
+import { CommandView } from './command/CommandView';
 import { MapView } from './MapView';
 import { ShopScreen } from './ShopScreen';
 import { SidebarNav } from './SidebarNav';
@@ -27,6 +28,7 @@ export function HangarScreen() {
         {activeTab === 'skill' && <SkillView />}
         {activeTab === 'shop' && <ShopScreen />}
         {activeTab === 'map' && <MapView />}
+        {activeTab === 'command' && <CommandView />}
         {activeTab === 'library' && <LibraryView />}
       </main>
     </div>

@@ -1,0 +1,11 @@
+# CMD-1a Report
+- Items done: STEP A, ITEM 1 (SidebarNav + CommandView + COMMAND_TABS), ITEM 2 (CommandOverviewTab), ITEM 3 (CommandBasesTab), ITEM 4 (CommandLogTab), ITEM 5 (BaseLinkChip + NewsLineWithBaseChips).
+- Files changed: src/types/game.ts, src/components/SidebarNav.tsx, src/components/HangarScreen.tsx, src/components/command/{CommandView,CommandOverviewTab,CommandBasesTab,CommandLogTab,BaseLinkChip}.tsx, src/i18n/{vi,en}.ts, src/components/__tests__/cmd1a.test.tsx, docs/CODEMAP.md.
+- Tests: `npx vitest run src/components/__tests__/cmd1a.test.tsx --reporter=dot` 5 passed; `npx tsc --noEmit` + `lint_applet` 0 errors.
+- Sidebar gate: `src/components/SidebarNav.tsx` (`isCommandTabVisible`, `SidebarNav`) — ẩn khi mọi switch tắt, hiện khi có switch quốc gia hoặc `economy` bật.
+- Command shell: `src/components/command/CommandView.tsx` (`COMMAND_TABS`, `CommandView`) + `src/components/HangarScreen.tsx` (`activeTab === 'command'`), giữ `activeSubTab` cục bộ.
+- Overview tab: `src/components/command/CommandOverviewTab.tsx` (`CommandOverviewTab`) — `nationFund`, `computeMonthlyIncomeSplit`, đếm căn cứ/tập kích/ghế/lương, 10 tin mới nhất + nút `"Xem tất cả"`.
+- Bases tab: `src/components/command/CommandBasesTab.tsx` (`CommandBasesTab`) — sắp theo `life.score` giảm dần, bảng desktop + thẻ mobile cuộn trang, dòng không bấm được.
+- Log tab: `src/components/command/CommandLogTab.tsx` (`CommandLogTab`, `matchesCommandLogFilter`) — `worldNews` mới nhất trước, chip lọc Tất cả / Tập kích (`raid`, `garrison`) / Xung đột (`skirmish`, `security_band`) / Nhiệm vụ (`mission`).
+- Base link chip: `src/components/command/BaseLinkChip.tsx` (`BaseLinkChip`, `NewsLineWithBaseChips`) — viền `getSecurityBand().band.colorHex`, click gọi `setActiveTab('map')` rồi `selectSector(id)`, tắt + tooltip khi `!isVisible`.
+- NOT checked in a real browser

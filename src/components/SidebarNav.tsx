@@ -1,6 +1,7 @@
 import {
   Archive,
   BookOpen,
+  Landmark,
   Map,
   Rocket,
   ShoppingBag,
@@ -8,9 +9,11 @@ import {
   Warehouse,
   Wrench,
 } from 'lucide-react';
+import { sanitizeBaseLifeConfig } from '../engine/baseLifeConfig';
+import { sanitizeNationConfig } from '../engine/nationConfig';
 import { useI18n } from '../i18n';
 import { isBattleActive, useGameStore } from '../store/useGameStore';
-import type { BaseTab } from '../types/game';
+import type { AdminConfig, BaseTab } from '../types/game';
 
 const SIDEBAR_ITEMS: Array<{
   id: BaseTab;
@@ -21,6 +24,7 @@ const SIDEBAR_ITEMS: Array<{
     | 'sidebar.skill'
     | 'sidebar.shop'
     | 'sidebar.map'
+    | 'sidebar.command'
     | 'sidebar.library';
   icon: typeof Wrench;
 }> = [
@@ -30,13 +34,24 @@ const SIDEBAR_ITEMS: Array<{
   { id: 'skill', labelKey: 'sidebar.skill', icon: Sparkles },
   { id: 'shop', labelKey: 'sidebar.shop', icon: ShoppingBag },
   { id: 'map', labelKey: 'sidebar.map', icon: Map },
+  { id: 'command', labelKey: 'sidebar.command', icon: Landmark },
   { id: 'library', labelKey: 'sidebar.library', icon: BookOpen },
 ];
+
+export function isCommandTabVisible(
+  adminConfig?: Partial<AdminConfig> | null
+): boolean {
+  const lifeCfg = sanitizeBaseLifeConfig(adminConfig?.baseLife);
+  if (lifeCfg.switches.economy) return true;
+  const nationCfg = sanitizeNationConfig(adminConfig?.nation);
+  return Object.values(nationCfg.switches).some(Boolean);
+}
 
 export function SidebarNav() {
   const { t } = useI18n();
   const activeTab = useGameStore((s) => s.activeTab);
   const pilot = useGameStore((s) => s.pilot);
+  const adminConfig = useGameStore((s) => s.adminConfig);
   const screen = useGameStore((s) => s.screen);
   const battle = useGameStore((s) => s.battle);
   const autoRepeatActive = useGameStore((s) =>
@@ -44,6 +59,10 @@ export function SidebarNav() {
   );
   const setActiveTab = useGameStore((s) => s.setActiveTab);
   const startBattle = useGameStore((s) => s.startBattle);
+  const showCommand = isCommandTabVisible(adminConfig);
+  const visibleItems = showCommand
+    ? SIDEBAR_ITEMS
+    : SIDEBAR_ITEMS.filter((item) => item.id !== 'command');
 
   const activeGear = pilot.gears[pilot.activeGearId];
   const unspentPoints = activeGear.unspentPoints;
@@ -55,7 +74,7 @@ export function SidebarNav() {
       {/* Desktop / Tablet Left Sidebar (>= 768px) */}
       <aside className="hidden md:flex shrink-0 border-r border-slate-800/90 bg-[#090D15]/95 w-44 flex-col justify-between gap-2 p-3">
         <nav className="flex flex-col gap-1.5" aria-label="Base navigation">
-          {SIDEBAR_ITEMS.map((item) => {
+          {visibleItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
             const isDisabled = item.id === 'warehouse' && warehouseLocked;
@@ -117,8 +136,8 @@ export function SidebarNav() {
         aria-label="Mobile navigation"
         className="md:hidden fixed bottom-0 inset-x-0 z-30 border-t border-slate-800/95 bg-slate-900/95 pb-safe"
       >
-        <div className="grid grid-cols-7">
-          {SIDEBAR_ITEMS.map((item) => {
+        <div className={showCommand ? 'grid grid-cols-8' : 'grid grid-cols-7'}>
+          {visibleItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
             const isDisabled = item.id === 'warehouse' && warehouseLocked;
