@@ -172,8 +172,10 @@ import {
 import {
   MAX_PRESTAGE_COUNTDOWN_SEC,
   MAX_PRESTAGE_GROUP_FROM_SIZE,
+  MAX_PRESTAGE_INTEL_LEVEL,
   MIN_PRESTAGE_COUNTDOWN_SEC,
   MIN_PRESTAGE_GROUP_FROM_SIZE,
+  MIN_PRESTAGE_INTEL_LEVEL,
   sanitizePrestageConfig,
 } from '../engine/prestage';
 import { AdminCapacityField } from './AdminCapacityField';
@@ -3027,6 +3029,100 @@ export function AdminPanel() {
                               t('admin.capacityApplied', { n })
                             }
                           />
+                          <div className="space-y-1 min-w-0">
+                            <AdminCapacityField
+                              label={t('admin.prestageEnemyBagHintLevel')}
+                              description={t('admin.fieldDesc.prestageEnemyBagHintLevel')}
+                              min={MIN_PRESTAGE_INTEL_LEVEL}
+                              max={MAX_PRESTAGE_INTEL_LEVEL}
+                              storedValue={prestageCfg.enemyBagHintLevel}
+                              usedCount={0}
+                              inputTestId="admin-prestage-enemy-bag-hint-level-input"
+                              applyTestId="admin-prestage-enemy-bag-hint-level-apply"
+                              hintTestId="admin-prestage-enemy-bag-hint-level-hint"
+                              appliedTestId="admin-prestage-enemy-bag-hint-level-applied"
+                              overCapacityText=""
+                              sanitize={(raw) =>
+                                sanitizePrestageConfig({
+                                  ...prestageCfg,
+                                  enemyBagHintLevel: raw,
+                                }).enemyBagHintLevel
+                              }
+                              onApply={(enemyBagHintLevel) =>
+                                adminUpdateConfig({
+                                  prestage: {
+                                    ...prestageCfg,
+                                    enemyBagHintLevel,
+                                  },
+                                })
+                              }
+                              applyLabel={t('admin.capacityApply')}
+                              rangeHintText={t('admin.capacityRangeHint', {
+                                min: MIN_PRESTAGE_INTEL_LEVEL,
+                                max: MAX_PRESTAGE_INTEL_LEVEL,
+                              })}
+                              formatAppliedText={(n) =>
+                                t('admin.capacityApplied', { n })
+                              }
+                            />
+                            <div
+                              data-testid="admin-prestage-enemy-bag-hint-level-example"
+                              className="text-[11px] text-amber-300 leading-snug"
+                            >
+                              {prestageCfg.enemyBagHintLevel >= MAX_PRESTAGE_INTEL_LEVEL
+                                ? t('admin.prestageEnemyBagHintNeverEx')
+                                : t('admin.prestageEnemyBagHintEx', {
+                                    level: prestageCfg.enemyBagHintLevel,
+                                  })}
+                            </div>
+                          </div>
+                          <div className="space-y-1 min-w-0">
+                            <AdminCapacityField
+                              label={t('admin.prestageEnemyBagCountLevel')}
+                              description={t('admin.fieldDesc.prestageEnemyBagCountLevel')}
+                              min={MIN_PRESTAGE_INTEL_LEVEL}
+                              max={MAX_PRESTAGE_INTEL_LEVEL}
+                              storedValue={prestageCfg.enemyBagCountLevel}
+                              usedCount={0}
+                              inputTestId="admin-prestage-enemy-bag-count-level-input"
+                              applyTestId="admin-prestage-enemy-bag-count-level-apply"
+                              hintTestId="admin-prestage-enemy-bag-count-level-hint"
+                              appliedTestId="admin-prestage-enemy-bag-count-level-applied"
+                              overCapacityText=""
+                              sanitize={(raw) =>
+                                sanitizePrestageConfig({
+                                  ...prestageCfg,
+                                  enemyBagCountLevel: raw,
+                                }).enemyBagCountLevel
+                              }
+                              onApply={(enemyBagCountLevel) =>
+                                adminUpdateConfig({
+                                  prestage: {
+                                    ...prestageCfg,
+                                    enemyBagCountLevel,
+                                  },
+                                })
+                              }
+                              applyLabel={t('admin.capacityApply')}
+                              rangeHintText={t('admin.capacityRangeHint', {
+                                min: MIN_PRESTAGE_INTEL_LEVEL,
+                                max: MAX_PRESTAGE_INTEL_LEVEL,
+                              })}
+                              formatAppliedText={(n) =>
+                                t('admin.capacityApplied', { n })
+                              }
+                            />
+                            <div
+                              data-testid="admin-prestage-enemy-bag-count-level-example"
+                              className="text-[11px] text-amber-300 leading-snug"
+                            >
+                              {prestageCfg.enemyBagCountLevel >= MAX_PRESTAGE_INTEL_LEVEL
+                                ? t('admin.prestageEnemyBagCountNeverEx')
+                                : t('admin.prestageEnemyBagCountEx', {
+                                    level: prestageCfg.enemyBagCountLevel,
+                                  })}
+                            </div>
+                          </div>
                         </div>
                       </div>
                     );

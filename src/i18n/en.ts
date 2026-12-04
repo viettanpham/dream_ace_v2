@@ -2534,6 +2534,12 @@ export const EN_TRANSLATIONS = {
   'admin.prestageEnabled': 'Pre-stage gate at battle start (free buffs & wait)',
   'admin.prestageCountdownSec': 'Pre-stage auto-engage countdown (sec)',
   'admin.prestageGroupFromSize': 'Group Pre-stage when side exceeds (GEARs)',
+  'admin.prestageEnemyBagHintLevel': 'Intel level to see enemy supply bag hint',
+  'admin.prestageEnemyBagHintEx': 'Intel Lv.{level}+: shows whether enemy carries supplies',
+  'admin.prestageEnemyBagHintNeverEx': 'Level 4: never show enemy supply bag hint',
+  'admin.prestageEnemyBagCountLevel': 'Intel level to see enemy supply use count',
+  'admin.prestageEnemyBagCountEx': 'Intel Lv.{level}+: shows total supply uses',
+  'admin.prestageEnemyBagCountNeverEx': 'Level 4: never show enemy supply use count',
   'prestage.title': 'Battle Prep',
   'prestage.overviewDesktop': 'Overview: ALLY {ally} GEAR | ENEMY {enemy} GEAR',
   'prestage.overviewPhone': 'Allies {ally} | Enemies {enemy}',
@@ -2555,6 +2561,10 @@ export const EN_TRANSLATIONS = {
   'prestage.buffsAppliedHeader': 'Pre-battle buffs applied: {count}',
   'prestage.enemyStatusHidden': '(hidden)',
   'prestage.enemyIntelNone': 'No intel',
+  'prestage.enemyBagUsesLeft': '{count} uses left',
+  'prestage.enemyBagHasSupplies': 'carrying supplies',
+  'prestage.enemyBagNone': 'none carried',
+  'prestage.enemyIntelLevelChip': 'Intel Lv.{level}',
   'prestage.confirm': 'Engage',
   'prestage.confirmCountdown': 'Engage ({sec}s)',
   'prestage.cancel': 'Cancel',
@@ -2835,6 +2845,10 @@ export const EN_TRANSLATIONS = {
     'Auto-engage countdown seconds while waiting in the prep dialog',
   'admin.fieldDesc.prestageGroupFromSize':
     'Group unit rows by ship class when either side reaches this size',
+  'admin.fieldDesc.prestageEnemyBagHintLevel':
+    'Minimum intel level (0–4, 4 = never) to see whether enemies carry supplies',
+  'admin.fieldDesc.prestageEnemyBagCountLevel':
+    'Minimum intel level (0–4, 4 = never) to see total enemy supply uses',
   'admin.fieldDesc.rewardMultiplier':
     'Choose 1x, 2x, 5x, or 10x multiplier for victory rewards',
   'admin.fieldDesc.statusBadgeLayout':

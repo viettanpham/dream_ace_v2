@@ -2995,6 +2995,8 @@ export interface PrestageConfig {
   enabled: boolean;
   countdownSec: number;
   groupFromSize?: number;
+  enemyBagHintLevel?: number;
+  enemyBagCountLevel?: number;
 }
 
 export interface PrestageState {

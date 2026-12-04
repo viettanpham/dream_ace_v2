@@ -1,17 +1,25 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { getMapNodeById } from '../data/maps';
+import { isDebuffType } from '../data/statusEffects';
 import { getCatalogRowForStatus } from '../data/statusIconMap';
+import {
+  getBattleEnemyIntel,
+  type EnemyIntelPilotSlice,
+} from '../engine/enemyFaction';
 import {
   buildAllySupplyBagSummary,
   buildPrestageSummary,
   countAppliedPrestageBuffs,
+  countEnemySupplyUses,
   formatPrestageBuffChip,
+  sanitizePrestageConfig,
   shouldUseGroupedPrestage,
   type PrestageSideSummary,
 } from '../engine/prestage';
 import type { BattleSupplyRow } from '../engine/supplies';
 import { getClassName, getSectorName, getStatusLabel } from '../i18n';
 import type { TranslationKey } from '../i18n/en';
+import { useGameStore } from '../store/useGameStore';
 import type {
   AdminConfig,
   BattleKind,
@@ -39,6 +47,7 @@ export interface PrestageDialogProps {
   t: TranslateFn;
   onConfirm: () => void;
   onCancel?: () => void;
+  pilot?: EnemyIntelPilotSlice | null;
 }
 
 const KIND_BADGE_CLASSES: Record<BattleKind, string> = {
@@ -70,7 +79,10 @@ export function PrestageDialog({
   t,
   onConfirm,
   onCancel,
+  pilot: pilotProp,
 }: PrestageDialogProps) {
+  const storePilot = useGameStore((s) => s.pilot);
+  const pilot = pilotProp !== undefined ? pilotProp : storePilot;
   const layoutMode = useBattleLayoutMode();
   const isPhonePortrait = layoutMode === 'phone-portrait';
   const [phoneTab, setPhoneTab] = useState<CombatSide>('ally');
@@ -101,7 +113,7 @@ export function PrestageDialog({
   );
 
   const enemySummary = useMemo(
-    () => buildPrestageSummary(battle.units, 'enemy', false),
+    () => buildPrestageSummary(battle.units, 'enemy', true),
     [battle.units]
   );
 
@@ -135,6 +147,21 @@ export function PrestageDialog({
         )
         .join(' · '),
     [allySupplyEntries, t]
+  );
+
+  const prestageCfg = useMemo(
+    () => sanitizePrestageConfig(adminConfig.prestage),
+    [adminConfig.prestage]
+  );
+
+  const enemyIntelLevel = useMemo(
+    () => getBattleEnemyIntel(pilot, battle.sectorId, battle.kind),
+    [pilot, battle.sectorId, battle.kind]
+  );
+
+  const enemySupplyUses = useMemo(
+    () => countEnemySupplyUses(battle.units, battle.supplyByUnit),
+    [battle.units, battle.supplyByUnit]
   );
 
   const refLevel =
@@ -268,16 +295,40 @@ export function PrestageDialog({
 
   const renderSupplyOrIntelStrip = (side: CombatSide) => {
     if (side === 'enemy') {
+      const hintLevel = prestageCfg.enemyBagHintLevel;
+      const countLevel = prestageCfg.enemyBagCountLevel;
+      const showCount = enemyIntelLevel >= countLevel;
+      const showHint = !showCount && enemyIntelLevel >= hintLevel;
       return (
         <div
           data-testid="prestage-enemy-intel-strip"
-          className="shrink-0 mt-2 pt-2 border-t border-slate-800/80 flex items-center justify-between gap-2 text-xs text-slate-400 min-w-0"
+          className="shrink-0 mt-2 pt-2 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400 min-w-0"
         >
-          <span className="font-semibold text-slate-300 shrink-0">
-            {t('prestage.supplyBagTitle')}:
-          </span>
-          <span className="truncate text-slate-400">
-            {t('prestage.enemyIntelNone')}
+          <div className="min-w-0 flex-1 break-words">
+            <span className="font-semibold text-slate-300">
+              {t('prestage.supplyBagTitle')}:{' '}
+            </span>
+            {showCount ? (
+              <span className="font-mono-nums text-amber-200">
+                {t('prestage.enemyBagUsesLeft', { count: enemySupplyUses })}
+              </span>
+            ) : showHint ? (
+              <span className="text-slate-200">
+                {enemySupplyUses > 0
+                  ? t('prestage.enemyBagHasSupplies')
+                  : t('prestage.enemyBagNone')}
+              </span>
+            ) : (
+              <span className="text-slate-400">
+                {t('prestage.enemyIntelNone')}
+              </span>
+            )}
+          </div>
+          <span
+            data-testid="prestage-enemy-intel-chip"
+            className="inline-flex items-center px-1.5 py-0.5 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-300 shrink-0 whitespace-nowrap"
+          >
+            {t('prestage.enemyIntelLevelChip', { level: enemyIntelLevel })}
           </span>
         </div>
       );
@@ -318,9 +369,9 @@ export function PrestageDialog({
             unit.derived.maxSp > 0
               ? Math.max(0, Math.min(100, Math.round((unit.sp / unit.derived.maxSp) * 100)))
               : 0;
-          const activeStatuses = isEnemy
-            ? []
-            : unit.statuses.filter((st) => st.turnsRemaining > 0);
+          const activeStatuses = unit.statuses.filter(
+            (st) => st.turnsRemaining > 0
+          );
 
           return (
             <div
@@ -360,30 +411,31 @@ export function PrestageDialog({
                   </div>
                 </div>
               </div>
-              {!isEnemy && activeStatuses.length > 0 && (
+              {activeStatuses.length > 0 && (
                 <div
                   data-testid={`prestage-unit-buffs-${unit.id}`}
                   className="mt-1.5 flex items-center flex-wrap gap-1.5 min-w-0"
                 >
-                  {activeStatuses.map((st) => (
-                    <span
-                      key={st.type}
-                      title={getStatusLabel(lang, st.type)}
-                      className="inline-flex items-center px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/40 text-xs font-mono-nums font-medium text-emerald-200 whitespace-nowrap"
-                    >
-                      {formatPrestageBuffChip(st, lang)}
-                    </span>
-                  ))}
+                  {activeStatuses.map((st) => {
+                    const chipTone =
+                      !isEnemy || isDebuffType(st.type)
+                        ? 'bg-emerald-500/15 border border-emerald-500/40 text-emerald-200'
+                        : 'bg-rose-500/15 border border-rose-500/40 text-rose-200';
+                    return (
+                      <span
+                        key={st.type}
+                        title={getStatusLabel(lang, st.type)}
+                        className={`inline-flex items-center px-1.5 py-0.5 rounded text-xs font-mono-nums font-medium whitespace-nowrap ${chipTone}`}
+                      >
+                        {formatPrestageBuffChip(st, lang)}
+                      </span>
+                    );
+                  })}
                 </div>
               )}
             </div>
           );
         })}
-        {isEnemy && (
-          <div className="pt-1 text-xs text-slate-500">
-            {t('prestage.enemyStatusHidden')}
-          </div>
-        )}
       </div>
     );
   };
@@ -463,29 +515,32 @@ export function PrestageDialog({
             </div>
 
             <div className="flex items-center flex-wrap gap-1.5 text-xs min-w-0">
-              {isEnemy ? (
-                <span className="text-slate-500">
-                  {t('prestage.enemyStatusHidden')}
-                </span>
-              ) : cls.statuses.length === 0 ? (
+              {cls.statuses.length === 0 ? (
                 <span className="text-slate-500">—</span>
               ) : (
-                cls.statuses.map((st) => (
-                  <span
-                    key={st.type}
-                    className="inline-flex items-center gap-1 text-emerald-200 font-mono-nums"
-                  >
-                    <CatalogIcon
-                      row={getCatalogRowForStatus(st.type, iconMods)}
-                      fallbackStatusType={st.type}
-                      size="xs"
-                      showBadges={false}
-                      showArrowBadge={false}
-                    />
-                    <span>{getStatusLabel(lang, st.type)}</span>
-                    <span>×{st.count}</span>
-                  </span>
-                ))
+                cls.statuses.map((st) => {
+                  const groupedChipClass = !isEnemy
+                    ? 'inline-flex items-center gap-1 text-emerald-200 font-mono-nums'
+                    : isDebuffType(st.type)
+                    ? 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/40 text-emerald-200 font-mono-nums'
+                    : 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-rose-500/15 border border-rose-500/40 text-rose-200 font-mono-nums';
+                  return (
+                    <span
+                      key={st.type}
+                      className={groupedChipClass}
+                    >
+                      <CatalogIcon
+                        row={getCatalogRowForStatus(st.type, iconMods)}
+                        fallbackStatusType={st.type}
+                        size="xs"
+                        showBadges={false}
+                        showArrowBadge={false}
+                      />
+                      <span>{getStatusLabel(lang, st.type)}</span>
+                      <span>×{st.count}</span>
+                    </span>
+                  );
+                })
               )}
             </div>
           </div>

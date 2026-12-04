@@ -26,11 +26,17 @@ export const MAX_PRESTAGE_COUNTDOWN_SEC = 10;
 export const MIN_PRESTAGE_GROUP_FROM_SIZE = 4;
 export const MAX_PRESTAGE_GROUP_FROM_SIZE = 50;
 export const DEFAULT_PRESTAGE_GROUP_FROM_SIZE = 10;
+export const MIN_PRESTAGE_INTEL_LEVEL = 0;
+export const MAX_PRESTAGE_INTEL_LEVEL = 4;
+export const DEFAULT_PRESTAGE_ENEMY_BAG_HINT_LEVEL = 2;
+export const DEFAULT_PRESTAGE_ENEMY_BAG_COUNT_LEVEL = 3;
 
 export const DEFAULT_PRESTAGE_CONFIG: PrestageConfig = {
   enabled: true,
   countdownSec: 3,
   groupFromSize: DEFAULT_PRESTAGE_GROUP_FROM_SIZE,
+  enemyBagHintLevel: DEFAULT_PRESTAGE_ENEMY_BAG_HINT_LEVEL,
+  enemyBagCountLevel: DEFAULT_PRESTAGE_ENEMY_BAG_COUNT_LEVEL,
 };
 
 export function clonePrestageConfig(cfg: PrestageConfig): PrestageConfig {
@@ -60,10 +66,26 @@ export function sanitizePrestageConfig(raw: unknown): Required<PrestageConfig> {
         Math.min(MAX_PRESTAGE_GROUP_FROM_SIZE, Math.round(rawGroup))
       )
     : DEFAULT_PRESTAGE_GROUP_FROM_SIZE;
+  const rawHint = Number(obj.enemyBagHintLevel);
+  const enemyBagHintLevel = Number.isFinite(rawHint)
+    ? Math.max(
+        MIN_PRESTAGE_INTEL_LEVEL,
+        Math.min(MAX_PRESTAGE_INTEL_LEVEL, Math.round(rawHint))
+      )
+    : DEFAULT_PRESTAGE_ENEMY_BAG_HINT_LEVEL;
+  const rawCount = Number(obj.enemyBagCountLevel);
+  const enemyBagCountLevel = Number.isFinite(rawCount)
+    ? Math.max(
+        MIN_PRESTAGE_INTEL_LEVEL,
+        Math.min(MAX_PRESTAGE_INTEL_LEVEL, Math.round(rawCount))
+      )
+    : DEFAULT_PRESTAGE_ENEMY_BAG_COUNT_LEVEL;
   return {
     enabled,
     countdownSec,
     groupFromSize,
+    enemyBagHintLevel,
+    enemyBagCountLevel,
   };
 }
 
@@ -359,8 +381,14 @@ export function formatPrestageBuffChip(
       return lang === 'vi' ? '⬆Ẩn thân' : '⬆Stealth';
     case 'sure_hit':
       return lang === 'vi' ? '⬆Chắc trúng' : '⬆Sure Hit';
+    case 'def_down': {
+      const pct = Math.round((st.magnitude ?? 0.2) * 100);
+      return `⬇-${pct}% DEF`;
+    }
+    case 'slow':
+      return lang === 'vi' ? '⬇Chậm' : '⬇Slow';
     default:
-      return `⬆${st.type}`;
+      return isDebuffType(st.type) ? `⬇${st.type}` : `⬆${st.type}`;
   }
 }
 
@@ -420,4 +448,23 @@ export function buildAllySupplyBagSummary(
     const orderB = famB === -1 ? 999 : famB;
     return orderA - orderB || a.tier - b.tier;
   });
+}
+
+export function countEnemySupplyUses(
+  units: readonly CombatUnit[],
+  supplyByUnit?: Record<string, BattleSupplyUnitState> | null
+): number {
+  let total = 0;
+  for (const unit of units) {
+    if (!unit.alive || unit.side !== 'enemy') continue;
+    const stockMap = supplyByUnit?.[unit.id]?.stockByTemplate;
+    if (!stockMap) continue;
+    for (const rawQty of Object.values(stockMap)) {
+      const qty = Math.floor(rawQty);
+      if (Number.isFinite(qty) && qty > 0) {
+        total += qty;
+      }
+    }
+  }
+  return total;
 }

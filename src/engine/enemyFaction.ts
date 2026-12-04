@@ -10,6 +10,7 @@ import type {
   BaseEffectRow,
   BaseLifeConfig,
   BaseRuntimeState,
+  BattleKind,
   EnemyLeaderHistoryEntry,
   EnemyLeaderHistoryReason,
   NationConfig,
@@ -799,6 +800,32 @@ export function getEnemyIntelLevel(
   }
 
   return 1;
+}
+
+/**
+ * Resolves the effective enemy intel level (0..3) for a battle at `sectorId`:
+ * - Hostile/neutral base: uses `getEnemyIntelLevel(pilot, sectorId)`.
+ * - Allied base: for `kind === 'defend'` with `baseStates[sectorId].attackFromSectorId`,
+ *   uses `getEnemyIntelLevel(pilot, attackFromSectorId)`, otherwise defaults to 2.
+ */
+export function getBattleEnemyIntel(
+  pilot: EnemyIntelPilotSlice | null | undefined,
+  sectorId: string | undefined,
+  kind?: BattleKind | string
+): EnemyIntelLevel {
+  if (!pilot || !sectorId) return 2;
+  if (getSectorFaction(pilot, sectorId) === 'allied') {
+    const srcId = pilot.baseStates?.[sectorId]?.attackFromSectorId;
+    if (
+      kind === 'defend' &&
+      typeof srcId === 'string' &&
+      srcId.trim().length > 0
+    ) {
+      return getEnemyIntelLevel(pilot, srcId.trim());
+    }
+    return 2;
+  }
+  return getEnemyIntelLevel(pilot, sectorId);
 }
 
 /**

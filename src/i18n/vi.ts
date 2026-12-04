@@ -2537,6 +2537,12 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.prestageEnabled': 'Bật Pre-stage đầu trận (buff sẵn & chờ xác nhận)',
   'admin.prestageCountdownSec': 'Đếm ngược tự vào trận (giây)',
   'admin.prestageGroupFromSize': 'Gom nhóm Pre-stage khi mỗi phe hơn (GEAR)',
+  'admin.prestageEnemyBagHintLevel': 'Cấp tình báo thấy túi vật tư địch có/không',
+  'admin.prestageEnemyBagHintEx': 'Tình báo cấp {level} trở lên: thấy có/không mang vật tư',
+  'admin.prestageEnemyBagHintNeverEx': 'Cấp 4: không bao giờ hiện gợi ý có/không mang vật tư',
+  'admin.prestageEnemyBagCountLevel': 'Cấp tình báo thấy số lượt vật tư địch',
+  'admin.prestageEnemyBagCountEx': 'Tình báo cấp {level} trở lên: thấy số lượt',
+  'admin.prestageEnemyBagCountNeverEx': 'Cấp 4: không bao giờ hiện số lượt vật tư',
   'prestage.title': 'Chuẩn bị trận',
   'prestage.overviewDesktop': 'Tổng quan: TA {ally} GEAR | ĐỊCH {enemy} GEAR',
   'prestage.overviewPhone': 'Ta {ally} | Địch {enemy}',
@@ -2558,6 +2564,10 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'prestage.buffsAppliedHeader': 'Buff đầu trận đã áp dụng: {count}',
   'prestage.enemyStatusHidden': '(ẩn)',
   'prestage.enemyIntelNone': 'Không có tình báo',
+  'prestage.enemyBagUsesLeft': 'còn {count} lượt',
+  'prestage.enemyBagHasSupplies': 'có mang vật tư',
+  'prestage.enemyBagNone': 'không mang',
+  'prestage.enemyIntelLevelChip': 'Tình báo cấp {level}',
   'prestage.confirm': 'Vào trận',
   'prestage.confirmCountdown': 'Vào trận ({sec}s)',
   'prestage.cancel': 'Hủy',
@@ -2838,6 +2848,10 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
     'Số giây đếm ngược trước khi tự động vào trận ở màn chuẩn bị',
   'admin.fieldDesc.prestageGroupFromSize':
     'Tự gom hiển thị theo lớp tàu khi mỗi phe có từ số lượng này trở lên',
+  'admin.fieldDesc.prestageEnemyBagHintLevel':
+    'Cấp tình báo tối thiểu (0–4, 4 = không bao giờ) để biết địch có mang vật tư hay không',
+  'admin.fieldDesc.prestageEnemyBagCountLevel':
+    'Cấp tình báo tối thiểu (0–4, 4 = không bao giờ) để thấy tổng số lượt vật tư của địch',
   'admin.fieldDesc.rewardMultiplier':
     'Chọn hệ số nhân 1x, 2x, 5x hoặc 10x cho phần thưởng chiến thắng',
   'admin.fieldDesc.statusBadgeLayout':

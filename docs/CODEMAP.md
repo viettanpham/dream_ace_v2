@@ -551,3 +551,10 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/components/admin/adminSectionMeta.ts + src/data/adminTheme.json — NAT-10b registered `nation-inbox`, `nation-policies`, `nation-enemy` group colors/meta and 7 section entries for Admin search
 - src/i18n/vi.ts + src/i18n/en.ts — NAT-10b added `admin.group.nation-*`, `admin.nationSection.*`, and `admin.nation.*` part-2 keys & live Vietnamese/English examples
 - src/components/__tests__/nat10b.test.tsx — NAT-10b 3 UI tests covering search/live-examples/risk persistence, weights!=100 save block, and enemy namePool add + min-1 enforcement
+- src/types/game.ts — PREP-3 added optional `enemyBagHintLevel?: number` and `enemyBagCountLevel?: number` to `PrestageConfig`
+- src/engine/prestage.ts — PREP-3 added `MIN/MAX_PRESTAGE_INTEL_LEVEL`, defaults `2`/`3` in `DEFAULT_PRESTAGE_CONFIG` + `sanitizePrestageConfig`, `countEnemySupplyUses`, and `isDebuffType` formatting in `formatPrestageBuffChip`
+- src/engine/enemyFaction.ts — PREP-3 added `getBattleEnemyIntel(pilot, sectorId, kind)` returning `getEnemyIntelLevel` for hostile/raid-source bases else `2`
+- src/components/PrestageDialog.tsx — PREP-3 always displays enemy statuses (`buildPrestageSummary(..., 'enemy', true)`, rose buff / emerald debuff chips via `isDebuffType`, removed `(ẩn)`), plus enemy supply bag intel strip & `"Tình báo cấp N"` chip
+- src/components/AdminPanel.tsx — PREP-3 added `admin-prestage-enemy-bag-hint-level-*` & `admin-prestage-enemy-bag-count-level-*` (`0..4`) w/ live Vietnamese example banners under Battle -> Turn phase & Pre-stage
+- src/i18n/vi.ts + src/i18n/en.ts — PREP-3 added `admin.prestageEnemyBag*`, `admin.fieldDesc.prestageEnemyBag*`, `prestage.enemyBag*`, and `prestage.enemyIntelLevelChip`
+- src/components/__tests__/prep3.test.tsx — PREP-3 4 tests covering visible rose/emerald enemy status chips in list & grouped views without `(ẩn)`, supply bag intel gating (`1`/`2`/`3`/`4=never`) without item types, `getBattleEnemyIntel` for defend/patrol, and AdminPanel config controls
