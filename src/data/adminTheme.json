@@ -8,6 +8,7 @@
     "battle": "#fb7185",
     "campaign": "#34d399",
     "baselife": "#2dd4bf",
+    "nation": "#818cf8",
     "formation": "#818cf8",
     "system": "#94a3b8",
     "display": "#e879f9"
@@ -31,6 +32,8 @@
     "baselife-garrison": "#22d3ee",
     "baselife-economy": "#fbbf24",
     "baselife-buildings": "#a78bfa",
+    "nation-switches": "#818cf8",
+    "nation-managers": "#38bdf8",
     "display": "#e879f9",
     "tools": "#fb923c",
     "system": "#94a3b8",

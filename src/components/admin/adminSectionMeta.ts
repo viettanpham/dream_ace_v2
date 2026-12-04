@@ -22,6 +22,7 @@ import {
   Gauge,
   Gift,
   Globe,
+  Landmark,
   Languages,
   Layers,
   LayoutGrid,
@@ -81,6 +82,7 @@ export type AdminThemeTabId =
   | 'battle'
   | 'campaign'
   | 'baselife'
+  | 'nation'
   | 'formation'
   | 'system'
   | 'display';
@@ -104,6 +106,8 @@ export type AdminGroupId =
   | 'baselife-garrison'
   | 'baselife-economy'
   | 'baselife-buildings'
+  | 'nation-switches'
+  | 'nation-managers'
   | 'display'
   | 'tools'
   | 'system'
@@ -191,6 +195,7 @@ export const ADMIN_TAB_META: Record<AdminThemeTabId, AdminTabMetaEntry> = {
   battle: { icon: Swords, color: getAdminTabColor('battle') },
   campaign: { icon: Flag, color: getAdminTabColor('campaign') },
   baselife: { icon: Castle, color: getAdminTabColor('baselife') },
+  nation: { icon: Landmark, color: getAdminTabColor('nation') },
   formation: { icon: LayoutGrid, color: getAdminTabColor('formation') },
   system: { icon: Wrench, color: getAdminTabColor('system') },
   display: { icon: WandSparkles, color: getAdminTabColor('display') },
@@ -240,6 +245,14 @@ export const ADMIN_GROUPS: Record<AdminGroupId, AdminGroupMetaEntry> = {
   'baselife-buildings': {
     color: getAdminGroupColor('baselife-buildings'),
     icon: Boxes,
+  },
+  'nation-switches': {
+    color: getAdminGroupColor('nation-switches'),
+    icon: SlidersHorizontal,
+  },
+  'nation-managers': {
+    color: getAdminGroupColor('nation-managers'),
+    icon: Users,
   },
   display: { color: getAdminGroupColor('display'), icon: WandSparkles },
   tools: { color: getAdminGroupColor('tools'), icon: FlaskConical },
@@ -770,6 +783,31 @@ export const ADMIN_SECTION_META: Record<string, AdminSectionMetaEntry> = {
     tab: 'baselife',
     titleKey: 'admin.baselifeSection.traits.title',
     descKey: 'admin.baselifeSection.traits.desc',
+  },
+
+  // nation / nation-switches
+  'nation-switches': {
+    icon: SlidersHorizontal,
+    group: 'nation-switches',
+    tab: 'nation',
+    titleKey: 'admin.nationSection.switches.title',
+    descKey: 'admin.nationSection.switches.desc',
+  },
+
+  // nation / nation-managers
+  'nation-hr': {
+    icon: Users,
+    group: 'nation-managers',
+    tab: 'nation',
+    titleKey: 'admin.nationSection.hr.title',
+    descKey: 'admin.nationSection.hr.desc',
+  },
+  'nation-manager-effects': {
+    icon: Sparkles,
+    group: 'nation-managers',
+    tab: 'nation',
+    titleKey: 'admin.nationSection.managerEffects.title',
+    descKey: 'admin.nationSection.managerEffects.desc',
   },
 
   // formation / formation

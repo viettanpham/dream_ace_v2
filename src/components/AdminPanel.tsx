@@ -57,6 +57,11 @@ import {
   BaseLifeTraitsBlock,
 } from './admin/BaseLifeAdminBlocks';
 import {
+  NationHrBlock,
+  NationManagerEffectsBlock,
+  NationSwitchesBlock,
+} from './admin/NationAdminBlocks';
+import {
   sanitizeBattleSizeOverride,
   sanitizeMaxUnitsPerSide,
 } from '../engine/battleSize';
@@ -232,6 +237,7 @@ type AdminTab =
   | 'display'
   | 'campaign'
   | 'baselife'
+  | 'nation'
   | 'formation'
   | 'system';
 
@@ -712,6 +718,12 @@ export function AdminPanel() {
       label: t('admin.tab.baselife'),
       icon: ADMIN_TAB_META.baselife.icon,
       color: getAdminTabColor('baselife'),
+    },
+    {
+      id: 'nation',
+      label: t('admin.tab.nation'),
+      icon: ADMIN_TAB_META.nation.icon,
+      color: getAdminTabColor('nation'),
     },
     {
       id: 'formation',
@@ -4953,6 +4965,44 @@ export function AdminPanel() {
                   description={t('admin.baselifeSection.traits.desc')}
                 >
                   <BaseLifeTraitsBlock onFlash={flash} />
+                </AdminSection>
+              </AdminGroup>
+            </div>
+          )}
+
+          {/* 6c. NATION TAB */}
+          {tab === 'nation' && (
+            <div className="space-y-3 min-w-0">
+              <AdminSectionsToolbar
+                collapseLabel={t('admin.collapseAll')}
+                expandLabel={t('admin.expandAll')}
+              />
+
+              <AdminGroup id="nation-switches">
+                <AdminSection
+                  id="nation-switches"
+                  title={t('admin.nationSection.switches.title')}
+                  description={t('admin.nationSection.switches.desc')}
+                >
+                  <NationSwitchesBlock onFlash={flash} />
+                </AdminSection>
+              </AdminGroup>
+
+              <AdminGroup id="nation-managers">
+                <AdminSection
+                  id="nation-hr"
+                  title={t('admin.nationSection.hr.title')}
+                  description={t('admin.nationSection.hr.desc')}
+                >
+                  <NationHrBlock onFlash={flash} />
+                </AdminSection>
+
+                <AdminSection
+                  id="nation-manager-effects"
+                  title={t('admin.nationSection.managerEffects.title')}
+                  description={t('admin.nationSection.managerEffects.desc')}
+                >
+                  <NationManagerEffectsBlock onFlash={flash} />
                 </AdminSection>
               </AdminGroup>
             </div>

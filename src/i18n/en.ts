@@ -1660,6 +1660,7 @@ export const EN_TRANSLATIONS = {
   'admin.tab.display': 'Effects & display',
   'admin.tab.campaign': 'Campaign',
   'admin.tab.baselife': 'Bases',
+  'admin.tab.nation': 'Nation',
   'admin.tab.formation': 'Formation',
   'admin.tab.system': 'System',
   'admin.group.battle-rules': 'Battle Rules',
@@ -1680,6 +1681,8 @@ export const EN_TRANSLATIONS = {
   'admin.group.baselife-garrison': 'Garrison & Reinforcements',
   'admin.group.baselife-economy': 'Supply & Economy',
   'admin.group.baselife-buildings': 'Buildings & Traits',
+  'admin.group.nation-switches': 'Switches',
+  'admin.group.nation-managers': 'Managers & HR',
   'admin.group.display': 'Effects & Display',
   'admin.group.tools': 'Test Tools',
   'admin.group.system': 'System',
@@ -4599,6 +4602,55 @@ export const EN_TRANSLATIONS = {
   'admin.events.modLevelEx': 'Display: {phrase}',
   'admin.events.threatSwitchOffWarn':
     'This stat is currently OFF in Threat & Enemy Power',
+  'admin.nationSection.switches.title': 'Nation Switches',
+  'admin.nationSection.switches.desc':
+    'Toggle individual Nation systems on or off (all off = current game)',
+  'admin.nationSection.hr.title': 'Seats & HR',
+  'admin.nationSection.hr.desc':
+    'Seats per tier, candidate pool, reserve salary, and manager auto-assign',
+  'admin.nationSection.managerEffects.title': 'Base Manager Effects',
+  'admin.nationSection.managerEffects.desc':
+    'Edit effect rows for all 20 VSS and mirrored enemy managers',
+  'admin.nation.resetBtn': 'Reset defaults',
+  'admin.nation.switchHintOff': 'Off = current game behavior',
+  'admin.nation.switches.managers': 'VSS Base Managers',
+  'admin.nation.switches.hr': 'HR Hiring & Transfers',
+  'admin.nation.switches.subsidyInbox': 'Approval Inbox',
+  'admin.nation.switches.withdraw': 'Nation Fund Withdrawal',
+  'admin.nation.switches.policies': 'National Policies',
+  'admin.nation.switches.council': 'Council Proposals',
+  'admin.nation.switches.enemyLeaders': 'Enemy Leaders',
+  'admin.nation.switches.enemyManagers': 'Enemy Base Managers',
+  'admin.nation.hr.seatsTitle': 'Seats per base tier',
+  'admin.nation.hr.seatsEx': 'Capital {capital} seats, other bases {other} seat(s)',
+  'admin.nation.hr.seatsExMixed':
+    'Tier 1→5: {t1}/{t2}/{t3}/{t4}/{t5} seats (Capital {t5})',
+  'admin.nation.hr.candidatesPerMonth': 'New candidates per month',
+  'admin.nation.hr.candidatesPerMonthEx': '{n} new candidates generated each month',
+  'admin.nation.hr.reserveSalaryPct': 'Reserve salary (%)',
+  'admin.nation.hr.reserveSalaryPctEx':
+    'Reserve gets {pct}%: Gideon {full} → {pay} CR/month',
+  'admin.nation.hr.transferDays': 'Transfer days',
+  'admin.nation.hr.transferDaysEx': 'Transfer takes {days} world day(s)',
+  'admin.nation.hr.unpaidMonthsToLeave': 'Unpaid months to leave',
+  'admin.nation.hr.unpaidMonthsToLeaveEx':
+    'Out of funds: after {months} unpaid month(s), managers resign',
+  'admin.nation.hr.autoAssign': 'Auto-assign open seats',
+  'admin.nation.hr.autoAssignOnHint':
+    'On = monthly tick fills empty seats automatically by need weights',
+  'admin.nation.hr.autoAssignOffHint': 'Off = manual assignment only',
+  'admin.nation.hr.autoHireKeepFundPct': 'Reserve fund kept on auto-hire (%)',
+  'admin.nation.hr.autoHireKeepFundPctEx':
+    '100,000 CR fund: keep {keep} CR ({pct}%), spend up to {spend} CR',
+  'admin.nation.hr.needWeightsTitle': 'Need weights by domain',
+  'admin.nation.hr.needWeightEx': 'Weight {val} → {share}% priority share',
+  'admin.nation.managerEffects.enemyMirrorNote':
+    'Enemy managers use the effects of their VSS counterpart (E01 = M01)',
+  'admin.nation.managerEffects.count': '{count} VSS managers',
+  'admin.nation.managerEffects.laterTag': 'later (Part 2)',
+  'admin.nation.managerEffects.addBtn': '+ Add',
+  'admin.nation.managerEffects.deleteLabel': 'Delete effect row',
+  'admin.nation.managerEffects.empty': 'No effect rows configured',
 } as const;
 
 export type TranslationKey = keyof typeof EN_TRANSLATIONS;

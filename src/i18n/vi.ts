@@ -1662,6 +1662,7 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.tab.display': 'Hiệu ứng & hiển thị',
   'admin.tab.campaign': 'Chiến dịch',
   'admin.tab.baselife': 'Căn cứ',
+  'admin.tab.nation': 'Quốc gia',
   'admin.tab.formation': 'Đội hình',
   'admin.tab.system': 'Hệ thống',
   'admin.group.battle-rules': 'Luật trận',
@@ -1682,6 +1683,8 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.group.baselife-garrison': 'Quân & chi viện',
   'admin.group.baselife-economy': 'Tiếp tế & kinh tế',
   'admin.group.baselife-buildings': 'Công trình & đặc điểm',
+  'admin.group.nation-switches': 'Công tắc',
+  'admin.group.nation-managers': 'Trưởng căn cứ & nhân sự',
   'admin.group.display': 'Hiệu ứng & hiển thị',
   'admin.group.tools': 'Công cụ thử',
   'admin.group.system': 'Hệ thống',
@@ -4600,4 +4603,53 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.events.modLevelEx': 'Hiển thị: {phrase}',
   'admin.events.threatSwitchOffWarn':
     'Chỉ số này đang TẮT ở mục Cảnh giác & sức mạnh địch',
+  'admin.nationSection.switches.title': 'Công tắc Quốc gia',
+  'admin.nationSection.switches.desc':
+    'Bật hoặc tắt từng cơ chế Quốc gia (tắt hết = game như hiện tại)',
+  'admin.nationSection.hr.title': 'Ghế & nhân sự',
+  'admin.nationSection.hr.desc':
+    'Số ghế theo cấp, nguồn ứng viên, lương dự bị và tự bổ nhiệm trưởng căn cứ',
+  'admin.nationSection.managerEffects.title': 'Hiệu lực trưởng căn cứ',
+  'admin.nationSection.managerEffects.desc':
+    'Chỉnh các dòng hiệu lực cho 20 trưởng căn cứ VSS và phe địch',
+  'admin.nation.resetBtn': 'Khôi phục mặc định',
+  'admin.nation.switchHintOff': 'Tắt = game như hiện tại',
+  'admin.nation.switches.managers': 'Trưởng căn cứ VSS',
+  'admin.nation.switches.hr': 'Tuyển & điều động nhân sự',
+  'admin.nation.switches.subsidyInbox': 'Hộp thư phê duyệt',
+  'admin.nation.switches.withdraw': 'Rút quỹ quốc gia',
+  'admin.nation.switches.policies': 'Chính sách quốc gia',
+  'admin.nation.switches.council': 'Hội đồng đề xuất',
+  'admin.nation.switches.enemyLeaders': 'Lãnh đạo phe địch',
+  'admin.nation.switches.enemyManagers': 'Trưởng căn cứ phe địch',
+  'admin.nation.hr.seatsTitle': 'Số ghế theo cấp căn cứ',
+  'admin.nation.hr.seatsEx': 'Thủ đô {capital} ghế, căn cứ khác {other} ghế',
+  'admin.nation.hr.seatsExMixed':
+    'Cấp 1→5: {t1}/{t2}/{t3}/{t4}/{t5} ghế (Thủ đô {t5} ghế)',
+  'admin.nation.hr.candidatesPerMonth': 'Ứng viên mới mỗi tháng',
+  'admin.nation.hr.candidatesPerMonthEx': 'Mỗi tháng ra {n} ứng viên mới để tuyển',
+  'admin.nation.hr.reserveSalaryPct': 'Lương dự bị (%)',
+  'admin.nation.hr.reserveSalaryPctEx':
+    'Dự bị nhận {pct}%: Gideon {full} → {pay} CR/tháng',
+  'admin.nation.hr.transferDays': 'Ngày điều chuyển',
+  'admin.nation.hr.transferDaysEx': 'Điều chuyển mất {days} ngày thế giới',
+  'admin.nation.hr.unpaidMonthsToLeave': 'Số tháng nợ lương để rời',
+  'admin.nation.hr.unpaidMonthsToLeaveEx':
+    'Quỹ cạn: nợ lương {months} tháng thì trưởng căn cứ tự rời vị trí',
+  'admin.nation.hr.autoAssign': 'Tự bổ nhiệm vào ghế trống',
+  'admin.nation.hr.autoAssignOnHint':
+    'Bật = cuối tháng tự bổ nhiệm vào ghế trống theo trọng số ưu tiên',
+  'admin.nation.hr.autoAssignOffHint': 'Tắt = chỉ bổ nhiệm thủ công',
+  'admin.nation.hr.autoHireKeepFundPct': 'Giữ quỹ tối thiểu khi tự tuyển (%)',
+  'admin.nation.hr.autoHireKeepFundPctEx':
+    'Quỹ 100.000 CR: giữ {keep} CR ({pct}%), chi tối đa {spend} CR',
+  'admin.nation.hr.needWeightsTitle': 'Trọng số nhu cầu theo lĩnh vực',
+  'admin.nation.hr.needWeightEx': 'Trọng số {val} → chiếm {share}% ưu tiên',
+  'admin.nation.managerEffects.enemyMirrorNote':
+    'Trưởng căn cứ phe địch dùng hiệu lực của người tương ứng (E01 = M01)',
+  'admin.nation.managerEffects.count': '{count} trưởng căn cứ VSS',
+  'admin.nation.managerEffects.laterTag': 'chờ PHẦN 2',
+  'admin.nation.managerEffects.addBtn': '+ Thêm',
+  'admin.nation.managerEffects.deleteLabel': 'Xoá dòng hiệu lực',
+  'admin.nation.managerEffects.empty': 'Chưa có hiệu lực nào',
 };
