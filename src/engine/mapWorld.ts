@@ -9,7 +9,10 @@ import {
 import { BATTLE_KIND_RULES } from '../data/battleKinds';
 import {
   applySiegeDamage,
+  computeIdleSiegeShieldRegenGain,
   getBaseSiege,
+  getBaseSiegeDamageTakenPct,
+  getBaseSiegeShieldRegenPct,
   sanitizeBaseSiegeConfig,
 } from './baseSiege';
 import {
@@ -250,7 +253,7 @@ export function advanceCampaignMonth(
     }
 
     // Monthly siege Shield/HP regen when below max and idle for >= regen.idleMonths
-    const siegeBeforeRegen = getBaseSiege(cur, sector.baseType, siegeCfg);
+    const siegeBeforeRegen = getBaseSiege(cur, sector.baseType, siegeCfg, baseLifeCfg);
     if (
       siegeBeforeRegen.shield < siegeBeforeRegen.maxShield ||
       siegeBeforeRegen.hp < siegeBeforeRegen.maxHp
@@ -259,8 +262,15 @@ export function advanceCampaignMonth(
         cur.lastAttackedMonth === undefined ||
         nextMonth - cur.lastAttackedMonth >= siegeCfg.regen.idleMonths;
       if (isIdleEnough) {
-        const shieldGain = Math.round(
-          (siegeBeforeRegen.maxShield * siegeCfg.regen.shieldPct) / 100
+        const shieldRegenBonusPct = getBaseSiegeShieldRegenPct(
+          cur,
+          sector.baseType,
+          baseLifeCfg
+        );
+        const shieldGain = computeIdleSiegeShieldRegenGain(
+          siegeBeforeRegen.maxShield,
+          siegeCfg.regen.shieldPct,
+          shieldRegenBonusPct
         );
         const hpGain = Math.round(
           (siegeBeforeRegen.maxHp * siegeCfg.regen.hpPct) / 100
@@ -292,11 +302,12 @@ export function advanceCampaignMonth(
           cur.status = 'damaged';
           cur.repairMonthsRemaining = 0;
 
-        const beforeRaid = getBaseSiege(cur, sector.baseType, siegeCfg);
+        const beforeRaid = getBaseSiege(cur, sector.baseType, siegeCfg, baseLifeCfg);
         const raidDmg = applySiegeDamage(
           beforeRaid,
           siegeCfg.raid.shieldDamage,
-          siegeCfg.raid.hpDamage
+          siegeCfg.raid.hpDamage,
+          getBaseSiegeDamageTakenPct(cur, sector.baseType, baseLifeCfg)
         );
         const isAlliedCapital = sector.baseType === 'capital';
 
@@ -746,7 +757,8 @@ export function applyBattleBaseConsequences(
       const dmg = applySiegeDamage(
         before,
         siegeCfg.shieldDamagePerWin,
-        siegeCfg.hpDamagePerWin
+        siegeCfg.hpDamagePerWin,
+        getBaseSiegeDamageTakenPct(curBase, sector.baseType)
       );
       siegeResult = {
         sectorId,

@@ -23,7 +23,11 @@ import { DEFAULT_BASE_LIFE_CONFIG } from './baseLifeConfig';
 import { completeFinishedBuildingsForLife } from './baseBuildingsEngine';
 import { resolveClashesForDay } from './baseClashes';
 import { tryAutoRefillBaseGarrison } from './baseEconomy';
-import { refreshBaseEffects, sanitizeBaseEffectRows } from './baseEffects';
+import {
+  refreshBaseEffects,
+  sanitizeBaseEffectRows,
+  sumEffectRows,
+} from './baseEffects';
 import { refreshBaseMissionsForDay } from './baseMissions';
 import { getBaseModifiers } from './baseModifiers';
 import { getSectorFaction, neighbours } from './frontline';
@@ -205,13 +209,19 @@ export function sanitizeBaseLifeState(
     typeof src.tier === 'number' && Number.isFinite(src.tier)
       ? clamp(Math.round(src.tier), 1, tierCount)
       : clamp(defaultTier, 1, tierCount);
+  const effectRows = sanitizeBaseEffectRows(src.effectRows);
+  const supplyCapBonus =
+    effectRows && effectRows.length > 0
+      ? (sumEffectRows(effectRows).active.supplyCapPlus ?? 0)
+      : 0;
+  const maxSupply = Math.max(0, 100 + supplyCapBonus);
   const pop =
     typeof src.pop === 'number' && Number.isFinite(src.pop)
       ? Math.max(0, Math.round(src.pop))
       : 0;
   const supply =
     typeof src.supply === 'number' && Number.isFinite(src.supply)
-      ? round2(clamp(src.supply, 0, 100))
+      ? round2(clamp(src.supply, 0, maxSupply))
       : cfg.supply.start;
   const score =
     typeof src.score === 'number' && Number.isFinite(src.score)
@@ -256,7 +266,6 @@ export function sanitizeBaseLifeState(
     src.intelUntil >= 0
       ? Math.floor(src.intelUntil)
       : undefined;
-  const effectRows = sanitizeBaseEffectRows(src.effectRows);
 
   return {
     tier,
@@ -667,9 +676,14 @@ export function runLifeUpdate(
       (1 + mods.attractionPct / 100);
     const attraction = clamp(rawAttraction, -1, 1);
 
+    const deathPct = mods.extra.deathPct ?? 0;
+    const effectiveDeathPctPerDay =
+      deathPct !== 0
+        ? cfg.population.deathPctPerDay * Math.max(0, 1 + deathPct / 100)
+        : cfg.population.deathPctPerDay;
     const naturalDelta =
       lifeWithDoneBuilds.pop *
-      (cfg.population.birthPctPerDay - cfg.population.deathPctPerDay) *
+      (cfg.population.birthPctPerDay - effectiveDeathPctPerDay) *
       (1 + mods.popGrowthPct / 100) *
       (days / 100);
     const migrationDelta =
@@ -689,8 +703,9 @@ export function runLifeUpdate(
       0,
       decayRate * days * (1 + mods.supplyDecayPct / 100)
     );
+    const supplyCap = Math.max(0, 100 + (mods.extra.supplyCapPlus ?? 0));
     const nextSupply = round2(
-      clamp(lifeWithDoneBuilds.supply - supplyDecay, 0, 100)
+      clamp(lifeWithDoneBuilds.supply - supplyDecay, 0, supplyCap)
     );
 
     // 3. Garrison & support repairs + daily auto-refill

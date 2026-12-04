@@ -115,6 +115,7 @@ import {
 import {
   cloneBaseSiegeConfig,
   DEFAULT_BASE_SIEGE_CONFIG,
+  getBaseSiegeHpMaxPct,
   getBaseSiegeMax,
   sanitizeBaseSiegeConfig,
 } from './baseSiege';
@@ -1874,9 +1875,15 @@ export function migrateSaveData(
       const rawB = rawPilot.baseStates?.[sec.id];
       const defB = defaultBases[sec.id];
       if (rawB && typeof rawB === 'object') {
+        const cleanLife = sanitizeBaseLifeState(
+          rawB.life,
+          sec.baseType,
+          adminConfig.baseLife
+        );
         const { maxShield, maxHp } = getBaseSiegeMax(
           sec.baseType,
-          adminConfig.baseSiege
+          adminConfig.baseSiege,
+          getBaseSiegeHpMaxPct(cleanLife, sec.baseType, adminConfig.baseLife)
         );
         const cleanSiegeShield =
           typeof rawB.siegeShield === 'number' && Number.isFinite(rawB.siegeShield)
@@ -1904,12 +1911,6 @@ export function migrateSaveData(
           rawB.lastRepairShieldMonth >= 1
             ? Math.floor(rawB.lastRepairShieldMonth)
             : undefined;
-
-        const cleanLife = sanitizeBaseLifeState(
-          rawB.life,
-          sec.baseType,
-          adminConfig.baseLife
-        );
         const cleanRaidDeadlineDay =
           typeof rawB.raidDeadlineDay === 'number' &&
           Number.isFinite(rawB.raidDeadlineDay) &&

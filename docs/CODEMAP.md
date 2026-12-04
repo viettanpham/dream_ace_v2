@@ -459,5 +459,15 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/components/base/BaseOverviewTab.tsx — NAT-3a passed `effects: life.effectRows` to `getBaseModifiers()`
 - src/components/MapView.tsx — NAT-3a passed `effects: life.effectRows` to `getBaseModifiers()`
 - src/engine/__tests__/nat3a.test.ts — NAT-3a 4 tests (no rows identical, M06 +10 incomePct/extra/migration/breakdown, switches.managers OFF no rows, refresh removes rows on leave)
+- src/engine/baseSiege.ts — NAT-3b wired `siegeHpMaxPct` (`getBaseSiegeMax`/`getBaseSiege`), `siegeDamageTakenPct` (`applySiegeDamage`/`getBaseSiegeDamageTakenPct`), and `siegeShieldRegenPct` (`getBaseSiegeShieldRegenPct`/`computeIdleSiegeShieldRegenGain`)
+- src/engine/baseEconomy.ts — NAT-3b wired `garrisonCapPct` (`getBaseGarrisonCap`), `garrisonUpkeepPct` (`computeBaseMonthlyUpkeep`), `recruitCostPct` (`getEffectiveRecruitCost`), `supplyCostPct` (`getEffectiveSupplyBundleCost`), `supplyCapPlus` (`getBaseSupplyCap`/`buyBaseSupply`), and `baseSharePlusPct` (`computeMonthlyIncomeSplit`)
+- src/engine/baseBuildingsEngine.ts — NAT-3b wired `buildCostPct` and `buildTimePct` (post-discount, min 1 day) in `canBuild()`
+- src/engine/baseLife.ts — NAT-3b wired `supplyCapPlus` (clamp `0..100+v` in `sanitizeBaseLifeState()` & `runLifeUpdate()`) and `deathPct` in `runLifeUpdate()`
+- src/engine/chiVien.ts — NAT-3b wired `garrisonCapPct` in `getChiVienCandidates()` and `garrisonRepairPct` (min 1 day) in `applyPostBattleGarrisonConsequences()`
+- src/engine/baseClashes.ts — NAT-3b passed `getBaseSiegeDamageTakenPct()` & `cfg` into raid/skirmish `applySiegeDamage()` calls
+- src/engine/mapWorld.ts — NAT-3b wired `computeIdleSiegeShieldRegenGain()` (`siegeShieldRegenPct`) and `getBaseSiegeDamageTakenPct()` into `advanceCampaignMonth()` & `applyBattleBaseConsequences()`
+- src/engine/migration.ts — NAT-3b passed `getBaseSiegeHpMaxPct(cleanLife)` into `getBaseSiegeMax()` when sanitizing saved `siegeHp`
+- src/engine/__tests__/nat3b.test.ts — NAT-3b 5 tests covering siege damage/HP/regen, garrison cap/repair, upkeep/recruit/supply/death, build time/cost, and income split + zero-row identity
+
 
 

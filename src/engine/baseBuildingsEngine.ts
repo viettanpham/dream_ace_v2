@@ -210,7 +210,20 @@ export function canBuild(
     return { ok: false, reason: 'not_for_capital', cost: 0, days: 0 };
   }
 
-  const effectiveTier = getEffectiveBaseTier(life, cfg, baseType);
+  const mods = getBaseModifiers(
+    {
+      baseType,
+      tier: life.tier,
+      traits: life.traits,
+      buildings: toCompletedBuildingInputs(life.buildings),
+      pop: life.pop,
+      garrison: life.garrison,
+      support: life.support,
+      effects: life.effectRows,
+    },
+    cfg
+  );
+  const effectiveTier = mods.effectiveTier;
   if (effectiveTier < def.minTier) {
     return { ok: false, reason: 'tier_too_low', cost: 0, days: 0 };
   }
@@ -226,15 +239,31 @@ export function canBuild(
     def.costByLevel[nextLevel - 1] ??
     def.costByLevel[def.costByLevel.length - 1] ??
     0;
-  const cost = Math.max(0, Math.round(rawCost));
+  const buildCostPct = mods.extra.buildCostPct ?? 0;
+  const cost = Math.max(
+    0,
+    Math.round(
+      buildCostPct !== 0
+        ? rawCost * Math.max(0, 1 + buildCostPct / 100)
+        : rawCost
+    )
+  );
 
   const baseDays = Math.max(1, Math.round(cfg.buildings.baseBuildDays));
   const discountFirstN = Math.max(0, Math.floor(cfg.buildings.discountFirstN));
   const buildsStarted = Math.max(0, Math.floor(life.buildsStarted ?? 0));
-  const days =
+  const discountedDays =
     buildsStarted < discountFirstN
       ? Math.max(1, Math.round(baseDays * (cfg.buildings.discountPct / 100)))
       : baseDays;
+  const buildTimePct = mods.extra.buildTimePct ?? 0;
+  const days =
+    buildTimePct !== 0
+      ? Math.max(
+          1,
+          Math.round(discountedDays * Math.max(0, 1 + buildTimePct / 100))
+        )
+      : discountedDays;
 
   const hasInProgress = life.buildings.some(
     (b) => b.doneDay !== null && b.doneDay !== undefined

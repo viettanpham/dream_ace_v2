@@ -164,7 +164,87 @@ export function getBaseGarrisonCap(
   );
   const tierRow =
     cfg.tiers[clamp(mods.effectiveTier, 1, cfg.tiers.length) - 1] ?? cfg.tiers[0];
-  return Math.max(0, Math.round((tierRow?.garrisonCap ?? 0) + mods.garrisonCapPlus));
+  const tierCap = tierRow?.garrisonCap ?? 0;
+  const garrisonCapPct = mods.extra.garrisonCapPct ?? 0;
+  const scaledTierCap =
+    garrisonCapPct !== 0
+      ? Math.round(tierCap * Math.max(0, 1 + garrisonCapPct / 100))
+      : tierCap;
+  return Math.max(0, Math.round(scaledTierCap + mods.garrisonCapPlus));
+}
+
+export function getEffectiveRecruitCost(
+  life: BaseLifeState,
+  baseType: BaseType,
+  cfg: BaseLifeConfig
+): number {
+  const baseCost = Math.max(0, cfg.garrison.recruitCost);
+  if (!life.effectRows || life.effectRows.length === 0) {
+    return Math.round(baseCost);
+  }
+  const mods = getBaseModifiers(
+    {
+      baseType,
+      tier: life.tier,
+      traits: life.traits,
+      buildings: toCompletedBuildingInputs(life.buildings),
+      pop: life.pop,
+      effects: life.effectRows,
+    },
+    cfg
+  );
+  const pct = mods.extra.recruitCostPct ?? 0;
+  return Math.max(
+    0,
+    Math.round(pct !== 0 ? baseCost * Math.max(0, 1 + pct / 100) : baseCost)
+  );
+}
+
+export function getEffectiveSupplyBundleCost(
+  life: BaseLifeState,
+  baseType: BaseType,
+  cfg: BaseLifeConfig
+): number {
+  const baseCost = Math.max(0, cfg.supply.buyCostPer10);
+  if (!life.effectRows || life.effectRows.length === 0) {
+    return Math.round(baseCost);
+  }
+  const mods = getBaseModifiers(
+    {
+      baseType,
+      tier: life.tier,
+      traits: life.traits,
+      buildings: toCompletedBuildingInputs(life.buildings),
+      pop: life.pop,
+      effects: life.effectRows,
+    },
+    cfg
+  );
+  const pct = mods.extra.supplyCostPct ?? 0;
+  return Math.max(
+    0,
+    Math.round(pct !== 0 ? baseCost * Math.max(0, 1 + pct / 100) : baseCost)
+  );
+}
+
+export function getBaseSupplyCap(
+  life: BaseLifeState,
+  baseType: BaseType,
+  cfg: BaseLifeConfig
+): number {
+  if (!life.effectRows || life.effectRows.length === 0) return 100;
+  const mods = getBaseModifiers(
+    {
+      baseType,
+      tier: life.tier,
+      traits: life.traits,
+      buildings: toCompletedBuildingInputs(life.buildings),
+      pop: life.pop,
+      effects: life.effectRows,
+    },
+    cfg
+  );
+  return Math.max(0, 100 + (mods.extra.supplyCapPlus ?? 0));
 }
 
 export function getBaseSupportCap(
@@ -257,13 +337,36 @@ export function computeMonthlyIncomeSplit(
     const baseTotalCredits = computeBaseLifeMonthlyCredits(sector, st, cfg);
     warPointsEarned += sector.monthlyWarPoints;
 
-    const baseShare = Math.round(
-      (baseTotalCredits * cfg.economy.splitBasePct) / 100
-    );
+    let splitBasePct = cfg.economy.splitBasePct;
+    let splitNationPct = cfg.economy.splitNationPct;
+    if (st.life?.effectRows && st.life.effectRows.length > 0) {
+      const mods = getBaseModifiers(
+        {
+          baseType: sector.baseType,
+          tier: st.life.tier,
+          traits: st.life.traits,
+          buildings: toCompletedBuildingInputs(st.life.buildings),
+          pop: st.life.pop,
+          effects: st.life.effectRows,
+        },
+        cfg
+      );
+      const plus = mods.extra.baseSharePlusPct ?? 0;
+      if (plus !== 0) {
+        const shift =
+          plus > 0
+            ? Math.min(splitNationPct, plus)
+            : Math.max(-splitBasePct, plus);
+        splitBasePct += shift;
+        splitNationPct -= shift;
+      }
+    }
+
+    const baseShare = Math.round((baseTotalCredits * splitBasePct) / 100);
     const remAfterBase = Math.max(0, baseTotalCredits - baseShare);
     const nationShare = Math.min(
       remAfterBase,
-      Math.round((baseTotalCredits * cfg.economy.splitNationPct) / 100)
+      Math.round((baseTotalCredits * splitNationPct) / 100)
     );
     const commanderShare = Math.max(
       0,
@@ -301,8 +404,27 @@ export function computeBaseMonthlyUpkeep(
     Math.max(0, life.garrison.ready) + life.garrison.damagedUntil.length;
   const supportCount =
     Math.max(0, life.support.ready) + life.support.damagedUntil.length;
+  let garrisonUpkeepMult = 1;
+  if (life.effectRows && life.effectRows.length > 0) {
+    const mods = getBaseModifiers(
+      {
+        tier: life.tier,
+        traits: life.traits,
+        buildings: toCompletedBuildingInputs(life.buildings),
+        pop: life.pop,
+        effects: life.effectRows,
+      },
+      cfg
+    );
+    const pct = mods.extra.garrisonUpkeepPct ?? 0;
+    if (pct !== 0) {
+      garrisonUpkeepMult = Math.max(0, 1 + pct / 100);
+    }
+  }
   const garrisonUpkeep =
-    garrisonCount * Math.max(0, cfg.garrison.upkeepPerGearMonth);
+    garrisonCount *
+    Math.max(0, cfg.garrison.upkeepPerGearMonth) *
+    garrisonUpkeepMult;
   const supportUpkeep =
     supportCount * Math.max(0, cfg.garrison.supportUpkeepMonth);
 
@@ -484,7 +606,7 @@ export function tryAutoRefillBaseGarrison(
     return life;
   }
 
-  const cost = Math.max(0, Math.round(cfg.garrison.recruitCost));
+  const cost = getEffectiveRecruitCost(life, baseType, cfg);
   if (life.fund < cost) {
     return life;
   }
@@ -539,7 +661,7 @@ export function recruitBaseGarrison(
     return { ok: false, reason: 'no_crew' };
   }
 
-  const cost = Math.max(0, Math.round(cfg.garrison.recruitCost));
+  const cost = getEffectiveRecruitCost(life, node.baseType, cfg);
   if (payer === 'base') {
     if (life.fund < cost) return { ok: false, reason: 'not_enough_money' };
   } else {
@@ -668,11 +790,12 @@ export function buyBaseSupply(
     return { ok: false, reason: 'switch_off' };
   }
 
-  if (life.supply >= 100) {
+  const supplyCap = getBaseSupplyCap(life, node.baseType, cfg);
+  if (life.supply >= supplyCap) {
     return { ok: false, reason: 'cap_reached' };
   }
 
-  const cost = bundles * Math.max(0, Math.round(cfg.supply.buyCostPer10));
+  const cost = bundles * getEffectiveSupplyBundleCost(life, node.baseType, cfg);
   if (payer === 'base') {
     if (life.fund < cost) return { ok: false, reason: 'not_enough_money' };
   } else {
@@ -680,7 +803,7 @@ export function buyBaseSupply(
   }
 
   const nextSupply = Math.min(
-    100,
+    supplyCap,
     Math.round((life.supply + bundles * 10) * 100) / 100
   );
   const nextLife: BaseLifeState = {

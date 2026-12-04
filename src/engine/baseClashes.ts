@@ -15,6 +15,7 @@ import { getBaseModifiers } from './baseModifiers';
 import {
   applySiegeDamage,
   getBaseSiege,
+  getBaseSiegeDamageTakenPct,
   sanitizeBaseSiegeConfig,
 } from './baseSiege';
 import { getSectorFaction, neighbours } from './frontline';
@@ -342,11 +343,12 @@ export function resolveClashesForDay(
         },
       });
     } else {
-      const beforeRaid = getBaseSiege(updatedBase, node.baseType, siegeCfg);
+      const beforeRaid = getBaseSiege(updatedBase, node.baseType, siegeCfg, cfg);
       const raidDmg = applySiegeDamage(
         beforeRaid,
         siegeCfg.raid.shieldDamage,
-        siegeCfg.raid.hpDamage
+        siegeCfg.raid.hpDamage,
+        getBaseSiegeDamageTakenPct(updatedBase, node.baseType, cfg)
       );
       const isAlliedCapital = node.baseType === 'capital';
 
@@ -545,12 +547,18 @@ export function resolveClashesForDay(
       const beforeSiege = getBaseSiege(
         loserBase,
         loserNode?.baseType ?? 'outpost',
-        siegeCfg
+        siegeCfg,
+        cfg
       );
       const dmg = applySiegeDamage(
         beforeSiege,
         cfg.clashes.skirmishSiegeShieldDmg,
-        cfg.clashes.skirmishSiegeHpDmg
+        cfg.clashes.skirmishSiegeHpDmg,
+        getBaseSiegeDamageTakenPct(
+          loserBase,
+          loserNode?.baseType ?? 'outpost',
+          cfg
+        )
       );
       const shieldLost = Math.max(0, beforeSiege.shield - dmg.shield);
       const hpLost = Math.max(0, beforeSiege.hp - dmg.hp);

@@ -152,7 +152,12 @@ export function getChiVienCandidates(
     );
     const tierIdx = clamp(mods.effectiveTier, 1, cfg.tiers.length) - 1;
     const tierRow = cfg.tiers[tierIdx] ?? cfg.tiers[0];
-    const cap = Math.max(1, tierRow.garrisonCap + Math.round(mods.garrisonCapPlus));
+    const garrisonCapPct = mods.extra.garrisonCapPct ?? 0;
+    const scaledTierCap =
+      garrisonCapPct !== 0
+        ? Math.round(tierRow.garrisonCap * Math.max(0, 1 + garrisonCapPct / 100))
+        : tierRow.garrisonCap;
+    const cap = Math.max(1, scaledTierCap + Math.round(mods.garrisonCapPlus));
     const ready = Math.max(0, Math.floor(senderLife.garrison.ready));
     const keepThreshold = (cap * cfg.chiVien.keepPct) / 100;
     if (ready <= keepThreshold) continue;
@@ -364,10 +369,15 @@ export function applyPostBattleGarrisonConsequences(
       cfg
     );
 
-    const effectiveRepairDays = Math.max(
-      0,
-      Math.round(cfg.garrison.repairDays - mods.repairDaysMinus)
-    );
+    const rawRepairDays = Math.max(0, cfg.garrison.repairDays - mods.repairDaysMinus);
+    const garrisonRepairPct = mods.extra.garrisonRepairPct ?? 0;
+    const effectiveRepairDays =
+      garrisonRepairPct !== 0
+        ? Math.max(
+            1,
+            Math.round(rawRepairDays * Math.max(0, 1 - garrisonRepairPct / 100))
+          )
+        : Math.max(0, Math.round(rawRepairDays));
     const repairUntilDay = safeDay + effectiveRepairDays;
     const feePerUnit = Math.max(
       0,
