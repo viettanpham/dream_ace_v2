@@ -5565,4 +5565,57 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
     'Đánh dấu những loại trận sẽ chịu tăng sức mạnh địch từ Cảnh giác.',
   'admin.threat.tierMinBasesEx': 'Giữ ≥ {x} căn cứ kích hoạt mức này',
   'admin.threat.tierGearPlusEx': 'Địch Lv.20 → Lv.{lv}',
+  'admin.hint.campaign-base-siege.maxShield':
+    'Khiên tối đa bảo vệ căn cứ (vd 1000): phải đánh vỡ về 0 trước khi trừ được vào máu HP.',
+  'admin.hint.campaign-base-siege.maxHp':
+    'Máu chiếm giữ căn cứ (vd 1000): cần đánh xuống 0 mới chiếm hoặc mất quyền kiểm soát.',
+  'admin.hint.campaign-base-siege.shieldDamagePerWin':
+    'Lượng Khiên căn cứ địch mất mỗi trận thắng; đặt 400 với Khiên 1000 → cần thắng 3 trận.',
+  'admin.hint.campaign-base-siege.hpDamagePerWin':
+    'Lượng HP căn cứ địch mất mỗi trận thắng khi hết Khiên; đặt 400 với 1000 HP → cần 3 trận.',
+  'admin.hint.campaign-base-siege.regenIdleMonths':
+    'Số tháng yên tĩnh trước khi căn cứ tự hồi; đặt 1 → sang tháng mới không đánh sẽ bắt đầu hồi.',
+  'admin.hint.campaign-base-siege.regenShieldPct':
+    'Phần trăm Khiên tối đa tự hồi mỗi tháng yên tĩnh; đặt 25% trên Khiên 1000 → hồi 250/tháng.',
+  'admin.hint.campaign-base-siege.regenHpPct':
+    'Phần trăm HP tối đa tự hồi mỗi tháng yên tĩnh; đặt 15% trên 1000 HP → hồi 150 HP/tháng.',
+  'admin.hint.campaign-base-siege.repairCooldown':
+    'Số tháng chờ giữa 2 lần tự sửa căn cứ bằng Credit; đặt 1 → sửa xong phải đợi qua tháng sau.',
+  'admin.hint.campaign-base-siege.repairHpPct':
+    'Phần trăm HP tối đa hồi mỗi lần bấm Sửa HP; đặt 50% trên tiền đồn 1000 HP → hồi +500 HP.',
+  'admin.hint.campaign-base-siege.repairHpCostBase':
+    'Phí Credit cố định cho mỗi lần sửa HP; đặt 200 → cộng thêm phần nhân theo cấp GEAR cao nhất.',
+  'admin.hint.campaign-base-siege.repairHpCostPerLv':
+    'Credit cộng thêm mỗi cấp GEAR khi sửa HP; đặt 40 ở Lv.10 + phí gốc 200 → tổng 600 CR.',
+  'admin.hint.campaign-base-siege.repairShieldPct':
+    'Phần trăm Khiên tối đa hồi mỗi lần sửa Khiên; đặt 50% trên Khiên 1000 → hồi +500 Khiên.',
+  'admin.hint.campaign-base-siege.repairShieldCostBase':
+    'Phí Credit cố định cho mỗi lần sửa Khiên; đặt 150 → cộng thêm phần nhân theo cấp GEAR.',
+  'admin.hint.campaign-base-siege.repairShieldCostPerLv':
+    'Credit cộng thêm mỗi cấp GEAR khi sửa Khiên; đặt 30 ở Lv.10 + phí gốc 150 → tổng 450 CR.',
+  'admin.hint.campaign-base-siege.raidEnabled':
+    'Bật/tắt việc địch tự động tập kích bào Khiên và HP các căn cứ phe ta khi qua tháng mới.',
+  'admin.hint.campaign-base-siege.raidShieldDamage':
+    'Lượng Khiên căn cứ phe ta bị trừ mỗi đợt tập kích; đặt 300 trên Khiên 1000 → còn 700.',
+  'admin.hint.campaign-base-siege.raidHpDamage':
+    'Lượng HP căn cứ phe ta bị trừ mỗi đợt tập kích khi Khiên về 0; đặt 300 trên 1000 HP → 4 đợt.',
+  'admin.hint.campaign-pirates.enabled':
+    'Bật các ổ cướp biển xuất hiện ngẫu nhiên quanh căn cứ phe ta để đánh kiếm thưởng.',
+  'admin.hint.campaign-pirates.ensureIdle':
+    'Tự động sinh 1 ổ cướp biển mới nếu bản đồ đang trống và không còn điểm nào.',
+  'admin.hint.campaign-pirates.maxActive':
+    'Giới hạn số ổ cướp biển tồn tại cùng lúc trên bản đồ; ví dụ đặt 3 → tối đa 3 điểm.',
+  'admin.hint.campaign-pirates.spawnChance':
+    'Xác suất (0.0–1.0) sinh thêm 1 điểm cướp biển mỗi tháng mới; đặt 0.3 → 30%/tháng.',
+  'admin.hint.campaign-pirates.expiryMonths':
+    'Số tháng ổ cướp biển tồn tại trước khi tự biến mất; đặt 3 ở Tháng 1 → hết Tháng 4.',
+  'admin.hint.campaign-pirates.rewardMult':
+    'Hệ số nhân EXP, CR và WP khi thắng cướp biển; đặt 1.5 trận 1.000 CR → nhận 1.500.',
+  'admin.hint.campaign-pirates.sizeWeights':
+    'Trọng số quay kích thước trận (4v4/6v6/8v8); ví dụ đặt 50 trên tổng 100 → tỉ lệ 50%.',
+  'admin.pirates.maxActiveEx': 'Trên bản đồ có tối đa {x} ổ cướp biển cùng lúc',
+  'admin.pirates.spawnChanceEx': 'Tỉ lệ {x} → khoảng {pct}% sinh cướp biển mỗi tháng',
+  'admin.pirates.expiryMonthsEx': 'Xuất hiện ở Tháng 1 → hết hạn ở Tháng {endMonth}',
+  'admin.pirates.rewardMultEx': 'Trận thường 1.000 CR → thắng cướp biển nhận {cr} CR',
+  'admin.pirates.sizeWeightEx': 'Trọng số {w}/{total} → tỉ lệ ra trận {sz}v{sz} là {pct}%',
 };

@@ -12,6 +12,7 @@ import {
 import { useI18n } from '../../i18n';
 import { useGameStore } from '../../store/useGameStore';
 import type { AdminConfig, BaseSiegeConfig, BaseType } from '../../types/game';
+import { AdminFieldHint } from './AdminFieldHint';
 
 interface BaseSiegeAdminBlockProps {
   adminConfig: AdminConfig;
@@ -171,6 +172,10 @@ export function BaseSiegeAdminBlock({
                       }}
                       className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100"
                     />
+                    <AdminFieldHint
+                      testId={`admin-hint-campaign-base-siege-${bt}-maxShield`}
+                      text={t('admin.hint.campaign-base-siege.maxShield')}
+                    />
                     <span className="text-[11px] font-mono-nums text-sky-200/85 block leading-snug">
                       {t('admin.baseSiege.maxShieldEx', {
                         sWins,
@@ -200,6 +205,10 @@ export function BaseSiegeAdminBlock({
                         });
                       }}
                       className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100"
+                    />
+                    <AdminFieldHint
+                      testId={`admin-hint-campaign-base-siege-${bt}-maxHp`}
+                      text={t('admin.hint.campaign-base-siege.maxHp')}
                     />
                     <span className="text-[11px] font-mono-nums text-sky-200/85 block leading-snug">
                       {t('admin.baseSiege.maxHpEx', {
@@ -251,6 +260,10 @@ export function BaseSiegeAdminBlock({
               }}
               className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100"
             />
+            <AdminFieldHint
+              testId="admin-hint-campaign-base-siege-shieldDamagePerWin"
+              text={t('admin.hint.campaign-base-siege.shieldDamagePerWin')}
+            />
             <span className="text-[11px] font-mono-nums text-amber-200/90 block leading-snug pt-0.5">
               {t('admin.baseSiege.shieldDamagePerWinEx', {
                 sMax: fmtLocale(outpostMax.maxShield, lang),
@@ -277,6 +290,10 @@ export function BaseSiegeAdminBlock({
                 updateCfg({ ...cfg, hpDamagePerWin: raw });
               }}
               className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100"
+            />
+            <AdminFieldHint
+              testId="admin-hint-campaign-base-siege-hpDamagePerWin"
+              text={t('admin.hint.campaign-base-siege.hpDamagePerWin')}
             />
             <span className="text-[11px] font-mono-nums text-amber-200/90 block leading-snug pt-0.5">
               {t('admin.baseSiege.hpDamagePerWinEx', {
@@ -317,6 +334,10 @@ export function BaseSiegeAdminBlock({
               }}
               className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100"
             />
+            <AdminFieldHint
+              testId="admin-hint-campaign-base-siege-regenIdleMonths"
+              text={t('admin.hint.campaign-base-siege.regenIdleMonths')}
+            />
             <span className="text-[11px] font-mono-nums text-emerald-200/90 block leading-snug pt-0.5">
               {t('admin.baseSiege.regenIdleMonthsEx', {
                 months: cfg.regen.idleMonths,
@@ -345,6 +366,10 @@ export function BaseSiegeAdminBlock({
                 });
               }}
               className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100"
+            />
+            <AdminFieldHint
+              testId="admin-hint-campaign-base-siege-regenShieldPct"
+              text={t('admin.hint.campaign-base-siege.regenShieldPct')}
             />
             <span className="text-[11px] font-mono-nums text-emerald-200/90 block leading-snug pt-0.5">
               {t('admin.baseSiege.regenShieldPctEx', {
@@ -379,6 +404,10 @@ export function BaseSiegeAdminBlock({
                 });
               }}
               className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100"
+            />
+            <AdminFieldHint
+              testId="admin-hint-campaign-base-siege-regenHpPct"
+              text={t('admin.hint.campaign-base-siege.regenHpPct')}
             />
             <span className="text-[11px] font-mono-nums text-emerald-200/90 block leading-snug pt-0.5">
               {t('admin.baseSiege.regenHpPctEx', {
@@ -422,6 +451,10 @@ export function BaseSiegeAdminBlock({
               }}
               className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100"
             />
+            <AdminFieldHint
+              testId="admin-hint-campaign-base-siege-repairCooldown"
+              text={t('admin.hint.campaign-base-siege.repairCooldown')}
+            />
             <span className="text-[11px] font-mono-nums text-cyan-200/90 block leading-snug pt-0.5">
               {t('admin.baseSiege.repairCooldownEx', {
                 nextMonth: 1 + cfg.repair.cooldownMonths,
@@ -452,6 +485,10 @@ export function BaseSiegeAdminBlock({
                 });
               }}
               className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100"
+            />
+            <AdminFieldHint
+              testId="admin-hint-campaign-base-siege-repairHpPct"
+              text={t('admin.hint.campaign-base-siege.repairHpPct')}
             />
             <span className="text-[11px] font-mono-nums text-cyan-200/90 block leading-snug pt-0.5">
               {t('admin.baseSiege.repairHpPctEx', {
@@ -487,6 +524,10 @@ export function BaseSiegeAdminBlock({
               }}
               className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100"
             />
+            <AdminFieldHint
+              testId="admin-hint-campaign-base-siege-repairHpCostBase"
+              text={t('admin.hint.campaign-base-siege.repairHpCostBase')}
+            />
             <span className="text-[11px] font-mono-nums text-cyan-200/90 block leading-snug pt-0.5">
               {t('admin.baseSiege.repairHpCostBaseEx', {
                 lv: highestGearLv,
@@ -519,6 +560,10 @@ export function BaseSiegeAdminBlock({
               }}
               className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100"
             />
+            <AdminFieldHint
+              testId="admin-hint-campaign-base-siege-repairHpCostPerLv"
+              text={t('admin.hint.campaign-base-siege.repairHpCostPerLv')}
+            />
             <span className="text-[11px] font-mono-nums text-cyan-200/90 block leading-snug pt-0.5">
               {t('admin.baseSiege.repairHpCostPerLvEx', {
                 c1: fmtLocale(computeBaseRepairCost('hp', 1, cfg), lang),
@@ -550,6 +595,10 @@ export function BaseSiegeAdminBlock({
                 });
               }}
               className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100"
+            />
+            <AdminFieldHint
+              testId="admin-hint-campaign-base-siege-repairShieldPct"
+              text={t('admin.hint.campaign-base-siege.repairShieldPct')}
             />
             <span className="text-[11px] font-mono-nums text-cyan-200/90 block leading-snug pt-0.5">
               {t('admin.baseSiege.repairShieldPctEx', {
@@ -585,6 +634,10 @@ export function BaseSiegeAdminBlock({
               }}
               className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100"
             />
+            <AdminFieldHint
+              testId="admin-hint-campaign-base-siege-repairShieldCostBase"
+              text={t('admin.hint.campaign-base-siege.repairShieldCostBase')}
+            />
             <span className="text-[11px] font-mono-nums text-cyan-200/90 block leading-snug pt-0.5">
               {t('admin.baseSiege.repairShieldCostBaseEx', {
                 lv: highestGearLv,
@@ -616,6 +669,10 @@ export function BaseSiegeAdminBlock({
                 });
               }}
               className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100"
+            />
+            <AdminFieldHint
+              testId="admin-hint-campaign-base-siege-repairShieldCostPerLv"
+              text={t('admin.hint.campaign-base-siege.repairShieldCostPerLv')}
             />
             <span className="text-[11px] font-mono-nums text-cyan-200/90 block leading-snug pt-0.5">
               {t('admin.baseSiege.repairShieldCostPerLvEx', {
@@ -653,6 +710,10 @@ export function BaseSiegeAdminBlock({
                   {t('admin.baseSiege.raidEnabled')}
                 </span>
               </div>
+              <AdminFieldHint
+                testId="admin-hint-campaign-base-siege-raidEnabled"
+                text={t('admin.hint.campaign-base-siege.raidEnabled')}
+              />
               <span className="text-[11px] font-mono-nums text-rose-200/90 block leading-snug pt-0.5 break-words">
                 {raidEnabled
                   ? t('admin.baseSiege.raidEnabledOnEx', {
@@ -687,6 +748,10 @@ export function BaseSiegeAdminBlock({
                     });
                   }}
                   className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100 disabled:cursor-not-allowed"
+                />
+                <AdminFieldHint
+                  testId="admin-hint-campaign-base-siege-raidShieldDamage"
+                  text={t('admin.hint.campaign-base-siege.raidShieldDamage')}
                 />
                 <span className="text-[11px] font-mono-nums text-rose-200/90 block leading-snug pt-0.5">
                   {t('admin.baseSiege.raidShieldDamageEx', {
@@ -723,6 +788,10 @@ export function BaseSiegeAdminBlock({
                     });
                   }}
                   className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100 disabled:cursor-not-allowed"
+                />
+                <AdminFieldHint
+                  testId="admin-hint-campaign-base-siege-raidHpDamage"
+                  text={t('admin.hint.campaign-base-siege.raidHpDamage')}
                 />
                 <span className="text-[11px] font-mono-nums text-rose-200/90 block leading-snug pt-0.5">
                   {t('admin.baseSiege.raidHpDamageEx', {

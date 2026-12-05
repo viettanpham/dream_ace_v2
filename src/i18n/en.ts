@@ -5569,6 +5569,59 @@ export const EN_TRANSLATIONS = {
     'Check which battle types are affected by Threat Alert enemy scaling.',
   'admin.threat.tierMinBasesEx': 'Hold ≥ {x} base(s) to trigger',
   'admin.threat.tierGearPlusEx': 'Lv.20 enemy → Lv.{lv}',
+  'admin.hint.campaign-base-siege.maxShield':
+    'Maximum siege Shield for this base type (e.g. 1000): must break to 0 before damaging base HP.',
+  'admin.hint.campaign-base-siege.maxHp':
+    'Maximum siege HP for this base type (e.g. 1000): reduce to 0 to capture or lose control.',
+  'admin.hint.campaign-base-siege.shieldDamagePerWin':
+    'Enemy base Shield removed per win; e.g. 400 vs 1000 Shield takes 3 victories to break.',
+  'admin.hint.campaign-base-siege.hpDamagePerWin':
+    'Enemy base HP removed per win once Shield is 0; e.g. 400 vs 1000 HP takes 3 victories.',
+  'admin.hint.campaign-base-siege.regenIdleMonths':
+    'Quiet months before a base auto-regenerates; e.g. 1 starts recovery after 1 peaceful month.',
+  'admin.hint.campaign-base-siege.regenShieldPct':
+    'Percentage of max Shield recovered per quiet month; e.g. 25% of 1000 restores 250/month.',
+  'admin.hint.campaign-base-siege.regenHpPct':
+    'Percentage of max HP recovered per quiet month; e.g. 15% of 1000 restores 150 HP/month.',
+  'admin.hint.campaign-base-siege.repairCooldown':
+    'Cooldown in months between base Credit repairs; e.g. 1 waits until the next campaign month.',
+  'admin.hint.campaign-base-siege.repairHpPct':
+    'Percentage of max HP restored per HP repair; e.g. 50% on a 1000 HP outpost restores +500 HP.',
+  'admin.hint.campaign-base-siege.repairHpCostBase':
+    'Flat Credit base fee per HP repair; e.g. 200 CR added before the highest GEAR level scaling.',
+  'admin.hint.campaign-base-siege.repairHpCostPerLv':
+    'Extra Credits per highest GEAR level for HP repair; e.g. 40 at Lv.10 + 200 base = 600 CR.',
+  'admin.hint.campaign-base-siege.repairShieldPct':
+    'Percentage of max Shield restored per repair; e.g. 50% on 1000 Shield restores +500 Shield.',
+  'admin.hint.campaign-base-siege.repairShieldCostBase':
+    'Flat Credit base fee per Shield repair; e.g. 150 CR added before GEAR level scaling.',
+  'admin.hint.campaign-base-siege.repairShieldCostPerLv':
+    'Extra Credits per highest GEAR level for Shield repair; e.g. 30 at Lv.10 + 150 base = 450 CR.',
+  'admin.hint.campaign-base-siege.raidEnabled':
+    'Enable or disable monthly enemy raids that chip Shield and HP on allied bases.',
+  'admin.hint.campaign-base-siege.raidShieldDamage':
+    'Allied base Shield lost per raid hit; e.g. 300 against 1000 Shield leaves 700.',
+  'admin.hint.campaign-base-siege.raidHpDamage':
+    'Allied base HP lost per raid once Shield is 0; e.g. 300 vs 1000 HP breaks in 4 raids.',
+  'admin.hint.campaign-pirates.enabled':
+    'Enable pirate incidents that spawn randomly near allied bases for bonus battles.',
+  'admin.hint.campaign-pirates.ensureIdle':
+    'Automatically spawn 1 new pirate incident whenever the map has zero active raids.',
+  'admin.hint.campaign-pirates.maxActive':
+    'Cap active pirate incidents on the map at once; e.g. 3 limits the map to 3 spots.',
+  'admin.hint.campaign-pirates.spawnChance':
+    'Monthly probability (0.0–1.0) to spawn 1 extra pirate spot; e.g. 0.3 = 30%/month.',
+  'admin.hint.campaign-pirates.expiryMonths':
+    'Months a pirate spot lasts before despawning; e.g. 3 spawned in Month 1 expires Month 4.',
+  'admin.hint.campaign-pirates.rewardMult':
+    'Multiplier for EXP, CR, and WP on pirate wins; e.g. 1.5 turns 1,000 CR into 1,500 CR.',
+  'admin.hint.campaign-pirates.sizeWeights':
+    'Roll weight for this battle size (4v4/6v6/8v8); e.g. weight 50 of 100 total gives 50%.',
+  'admin.pirates.maxActiveEx': 'Map holds at most {x} active pirate spot(s) at once',
+  'admin.pirates.spawnChanceEx': 'Rate {x} → ~{pct}% chance to spawn each month',
+  'admin.pirates.expiryMonthsEx': 'Appears in Month 1 → expires in Month {endMonth}',
+  'admin.pirates.rewardMultEx': 'Normal 1,000 CR battle → pirate win pays {cr} CR',
+  'admin.pirates.sizeWeightEx': 'Weight {w}/{total} → {pct}% chance for {sz}v{sz}',
 } as const;
 
 export type TranslationKey = keyof typeof EN_TRANSLATIONS;

@@ -675,3 +675,8 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/i18n/vi.ts — ADMIN-DESC-4a added 36 `admin.hint.*` Vietnamese hints + 3 live example templates (`campaignMonthEx`, `threat.tierMinBasesEx`, `threat.tierGearPlusEx`)
 - src/i18n/en.ts — ADMIN-DESC-4a added matching 36 `admin.hint.*` English hints + 3 live example templates for campaign sections
 - src/components/__tests__/admindesc4a.test.tsx — ADMIN-DESC-4a 2 tests covering 4 campaign sections, 39-key `vi`/`en` parity, dynamic live examples, and event duration sub-hints
+- src/components/admin/BaseSiegeAdminBlock.tsx — ADMIN-DESC-4b added 27 `AdminFieldHint`s across all 6 base types (`maxShield`/`maxHp`), per-win damage, regen, repair, and raid inputs
+- src/components/admin/PirateAdminBlock.tsx — ADMIN-DESC-4b added 9 `AdminFieldHint`s (`enabled`, `ensureIdle`, `maxActive`, `spawnChance`, `expiryMonths`, `rewardMult`, 3 `sizeWeights`) + 7 dynamic live examples
+- src/i18n/vi.ts — ADMIN-DESC-4b added 24 `admin.hint.*` Vietnamese hints (`17` base-siege + `7` pirates) + 5 pirate live example templates
+- src/i18n/en.ts — ADMIN-DESC-4b added matching 24 `admin.hint.*` English hints + 5 pirate live example templates
+- src/components/__tests__/admindesc4b.test.tsx — ADMIN-DESC-4b 2 tests covering 29-key `vi`/`en` parity, 27+9 `AdminFieldHint` rendering, and 7 dynamic pirate live examples
