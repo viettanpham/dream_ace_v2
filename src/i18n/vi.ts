@@ -5618,4 +5618,72 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.pirates.expiryMonthsEx': 'Xuất hiện ở Tháng 1 → hết hạn ở Tháng {endMonth}',
   'admin.pirates.rewardMultEx': 'Trận thường 1.000 CR → thắng cướp biển nhận {cr} CR',
   'admin.pirates.sizeWeightEx': 'Trọng số {w}/{total} → tỉ lệ ra trận {sz}v{sz} là {pct}%',
+  'admin.hint.skill-editor.id':
+    'Mã định danh duy nhất của kỹ năng do admin tạo (không dấu, viết liền).',
+  'admin.hint.skill-editor.classScope':
+    'Chọn lớp GEAR được phép học và dùng kỹ năng này.',
+  'admin.hint.skill-editor.category':
+    'Chọn Chủ động (bấm dùng trong trận) hay Nội tại (tự kích hoạt).',
+  'admin.hint.skill-editor.nameVi':
+    'Tên tiếng Việt hiển thị cho người chơi trên thẻ kỹ năng và chiến đấu.',
+  'admin.hint.skill-editor.nameEn':
+    'Tên tiếng Anh hiển thị khi người chơi chuyển sang ngôn ngữ tiếng Anh.',
+  'admin.hint.skill-editor.descVi':
+    'Dòng mô tả ngắn tiếng Việt giải thích tác dụng của kỹ năng.',
+  'admin.hint.skill-editor.descEn':
+    'Dòng mô tả ngắn tiếng Anh hiển thị trong chi tiết kỹ năng.',
+  'admin.hint.skill-editor.iconSearch':
+    'Lọc nhanh biểu tượng hiển thị cho kỹ năng theo từ khóa.',
+  'admin.hint.skill-editor.targetType':
+    'Chọn phạm vi mục tiêu: bản thân, 1 đồng minh/địch, hàng hay toàn đội.',
+  'admin.hint.skill-editor.effectKind':
+    'Chọn loại tác dụng: gây sát thương, hồi HP/Khiên/SP hay gắn trạng thái.',
+  'admin.hint.skill-editor.effectTarget':
+    'Chọn phe nhận hiệu ứng: mục tiêu của kỹ năng hay chính bản thân.',
+  'admin.hint.skill-editor.statusId':
+    'Chọn trạng thái buff hoặc debuff đi kèm khi kỹ năng kích hoạt.',
+  'admin.hint.skill-editor.passiveKey':
+    'Chọn chỉ số GEAR được cộng thêm khi trang bị kỹ năng nội tại này.',
+  'admin.hint.skill-editor.sysSearch':
+    'Tìm nhanh kỹ năng hệ thống trong danh sách theo tên hoặc mã ID.',
+  'admin.hint.skill-editor.sysClassFilter':
+    'Lọc danh sách kỹ năng hệ thống theo lớp GEAR hoặc nhóm Chung.',
+  'admin.hint.skill-editor.sysTypeFilter':
+    'Lọc danh sách kỹ năng hệ thống theo loại Chủ động hoặc Nội tại.',
+  'admin.hint.skill-tiers.creditCount':
+    'Số kỹ năng cấp đầu của nhóm này được mua bằng Credit.',
+  'admin.hint.skill-tiers.cardCount':
+    'Số kỹ năng bậc giữa của nhóm này phải mở bằng Thẻ kỹ năng.',
+  'admin.passiveSlotsEveryLevelsEx':
+    'Cứ +{x} cấp mở thêm 1 ô → ô tiếp theo mở ở GEAR Lv.{nextLv}',
+  'admin.pilot.setLevelEx':
+    'Bấm Áp dụng → Gear đang chọn chuyển ngay sang Lv.{x}',
+  'admin.pilot.maxLevelEx':
+    'Giới hạn mọi Gear chỉ lên tối đa tới Lv.{x}',
+  'admin.pilot.addExpEx':
+    'Bấm +{x} → cộng thêm {x} EXP cho Gear đang chọn',
+  'admin.pilot.statPointsEx':
+    'Bấm Set = {x} điểm hoặc +{x} cộng thêm điểm tiềm năng',
+  'admin.pilot.creditsEx':
+    'Bấm Set = {x} CR hoặc +CR để cộng thêm {x} CR vào ví',
+  'admin.pilot.wpEx':
+    'Bấm Set = {x} WP hoặc +WP để cộng thêm {x} WP vào ví',
+  'admin.hint.items-generator.slot':
+    'Chọn vị trí trang bị cần tạo (Vũ khí, Giáp, Động cơ, v.v.).',
+  'admin.hint.items-generator.tier':
+    'Chọn bậc trang bị (T1–T4); bậc càng cao chỉ số gốc càng mạnh.',
+  'admin.hint.items-generator.rarity':
+    'Chọn phẩm chất (Thường → Thần thoại) quyết định số dòng phụ.',
+  'admin.hint.items-generator.qty':
+    'Số lượng món trang bị sinh ra mỗi lần bấm nút Tạo đồ.',
+  'admin.items.boxCapacityEx':
+    'Hòm đồ chứa tối đa {x} món (đang dùng {used}/{x} ô)',
+  'admin.items.warehouseCapacityEx':
+    'Kho đồ chứa tối đa {x} món (đang dùng {used}/{x} ô)',
+  'admin.items.genReqLevelEx':
+    'Món tạo ra yêu cầu tối thiểu GEAR Lv.{x} để trang bị',
+  'admin.items.genQualityEx':
+    'Chỉ số dòng roll đạt khoảng {x}% mức tối đa của bậc đó',
+  'admin.items.genQtyEx':
+    'Mỗi lần bấm tạo thêm {x} món vào Hòm đồ',
 };

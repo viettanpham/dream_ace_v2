@@ -680,3 +680,10 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/i18n/vi.ts — ADMIN-DESC-4b added 24 `admin.hint.*` Vietnamese hints (`17` base-siege + `7` pirates) + 5 pirate live example templates
 - src/i18n/en.ts — ADMIN-DESC-4b added matching 24 `admin.hint.*` English hints + 5 pirate live example templates
 - src/components/__tests__/admindesc4b.test.tsx — ADMIN-DESC-4b 2 tests covering 29-key `vi`/`en` parity, 27+9 `AdminFieldHint` rendering, and 7 dynamic pirate live examples
+- src/components/admin/SkillEditorAdminBlock.tsx — ADMIN-DESC-5 added 16 `AdminFieldHint`s across mod form identity/text/iconSearch/target/effect/passive fields and 3 system list filters
+- src/components/admin/SkillTiersAdminBlock.tsx — ADMIN-DESC-5 added `AdminFieldHint`s on all 8 `creditCount` and 8 `cardCount` tier inputs
+- src/components/AdminCapacityField.tsx — ADMIN-DESC-5 added optional `liveExampleTestId`/`formatLiveExample` grey live example line computed from typed draft and `usedCount`
+- src/components/AdminPanel.tsx — ADMIN-DESC-5 added live examples for `passive-slots`, `pilot-level-exp`, `pilot-stats-gears`, `pilot-currency`, `inventory-capacity`, and hints + live examples in `items-generator`
+- src/i18n/vi.ts — ADMIN-DESC-5 added 22 `admin.hint.*` Vietnamese hints + 12 grey live example templates for skills/pilot/items sections
+- src/i18n/en.ts — ADMIN-DESC-5 added matching 22 `admin.hint.*` English hints + 12 live example templates for skills/pilot/items sections
+- src/components/__tests__/admindesc5.test.tsx — ADMIN-DESC-5 3 tests covering 34-key `vi`/`en` parity, `AdminFieldHint` rendering, and dynamic live examples

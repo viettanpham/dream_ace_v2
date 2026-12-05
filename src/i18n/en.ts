@@ -5622,6 +5622,74 @@ export const EN_TRANSLATIONS = {
   'admin.pirates.expiryMonthsEx': 'Appears in Month 1 → expires in Month {endMonth}',
   'admin.pirates.rewardMultEx': 'Normal 1,000 CR battle → pirate win pays {cr} CR',
   'admin.pirates.sizeWeightEx': 'Weight {w}/{total} → {pct}% chance for {sz}v{sz}',
+  'admin.hint.skill-editor.id':
+    'Unique skill mod identifier created by admin (no spaces, ASCII letters/numbers).',
+  'admin.hint.skill-editor.classScope':
+    'Choose the GEAR class allowed to learn and use this skill.',
+  'admin.hint.skill-editor.category':
+    'Choose Active (cast manually in battle) or Passive (always-on bonus).',
+  'admin.hint.skill-editor.nameVi':
+    'Vietnamese skill name shown to players on cards and combat logs.',
+  'admin.hint.skill-editor.nameEn':
+    'English skill name shown when the game language is switched to English.',
+  'admin.hint.skill-editor.descVi':
+    'Short Vietnamese description explaining what the skill does.',
+  'admin.hint.skill-editor.descEn':
+    'Short English description displayed inside the skill detail panel.',
+  'admin.hint.skill-editor.iconSearch':
+    'Quickly filter available skill icons by keyword.',
+  'admin.hint.skill-editor.targetType':
+    'Select target scope: self, single ally/enemy, row, or full squad.',
+  'admin.hint.skill-editor.effectKind':
+    'Choose effect action: deal damage, restore HP/Shield/SP, or apply status.',
+  'admin.hint.skill-editor.effectTarget':
+    'Choose who receives this effect: the skill target or self.',
+  'admin.hint.skill-editor.statusId':
+    'Select the buff or debuff status effect applied by this skill.',
+  'admin.hint.skill-editor.passiveKey':
+    'Choose the GEAR stat boosted when this passive skill is equipped.',
+  'admin.hint.skill-editor.sysSearch':
+    'Filter system skills in the admin list by name or ID.',
+  'admin.hint.skill-editor.sysClassFilter':
+    'Filter system skills by GEAR class or General scope.',
+  'admin.hint.skill-editor.sysTypeFilter':
+    'Filter system skills by Active or Passive category.',
+  'admin.hint.skill-tiers.creditCount':
+    'Number of early-tier skills in this group unlocked with Credits.',
+  'admin.hint.skill-tiers.cardCount':
+    'Number of mid-tier skills in this group unlocked using Skill Cards.',
+  'admin.passiveSlotsEveryLevelsEx':
+    'Every +{x} levels unlocks +1 slot → next slot opens at GEAR Lv.{nextLv}',
+  'admin.pilot.setLevelEx':
+    'Click Apply → selected Gear immediately switches to Lv.{x}',
+  'admin.pilot.maxLevelEx':
+    'Caps all Gears at a maximum of Lv.{x}',
+  'admin.pilot.addExpEx':
+    'Click +{x} → adds {x} EXP to the selected Gear',
+  'admin.pilot.statPointsEx':
+    'Click Set = {x} pts or +{x} to add unspent stat points',
+  'admin.pilot.creditsEx':
+    'Click Set = {x} CR or +CR to add {x} CR to wallet',
+  'admin.pilot.wpEx':
+    'Click Set = {x} WP or +WP to add {x} WP to wallet',
+  'admin.hint.items-generator.slot':
+    'Choose the equipment slot to generate (Weapon, Armor, Engine, etc.).',
+  'admin.hint.items-generator.tier':
+    'Choose item tier (T1–T4); higher tiers have stronger base stats.',
+  'admin.hint.items-generator.rarity':
+    'Choose rarity (Common → Mythic) to control substat count.',
+  'admin.hint.items-generator.qty':
+    'Number of equipment items generated per Generate click.',
+  'admin.items.boxCapacityEx':
+    'Box holds up to {x} items ({used}/{x} slots used)',
+  'admin.items.warehouseCapacityEx':
+    'Warehouse holds up to {x} items ({used}/{x} slots used)',
+  'admin.items.genReqLevelEx':
+    'Generated items require at least GEAR Lv.{x} to equip',
+  'admin.items.genQualityEx':
+    'Rolled substats land around {x}% of that tier max',
+  'admin.items.genQtyEx':
+    'Each click generates {x} item(s) into Inventory',
 } as const;
 
 export type TranslationKey = keyof typeof EN_TRANSLATIONS;

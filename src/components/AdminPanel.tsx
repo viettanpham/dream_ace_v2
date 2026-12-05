@@ -915,6 +915,7 @@ export function AdminPanel() {
                       <div className="flex gap-2">
                         <input
                           type="number"
+                          data-testid="admin-pilot-set-level-input"
                           min={1}
                           max={storedMaxLevel}
                           value={levelInput}
@@ -937,6 +938,14 @@ export function AdminPanel() {
                           {t('admin.apply')}
                         </button>
                       </div>
+                      <span
+                        data-testid="admin-pilot-set-level-ex"
+                        className="text-[11px] text-slate-400 leading-snug block font-mono-nums"
+                      >
+                        {t('admin.pilot.setLevelEx', {
+                          x: levelInput.trim() || String(targetGear.level),
+                        })}
+                      </span>
                       {(() => {
                         const trimmed = maxLevelInput.trim();
                         const isWhole = /^\d+$/.test(trimmed);
@@ -992,6 +1001,14 @@ export function AdminPanel() {
                             <span className="text-[10px] text-slate-400 block leading-snug">
                               {t('admin.maxLevelHint')}
                             </span>
+                            <span
+                              data-testid="admin-pilot-max-level-ex"
+                              className="text-[11px] text-slate-400 leading-snug block font-mono-nums"
+                            >
+                              {t('admin.pilot.maxLevelEx', {
+                                x: maxLevelInput.trim() || String(storedMaxLevel),
+                              })}
+                            </span>
                           </div>
                         );
                       })()}
@@ -1009,6 +1026,7 @@ export function AdminPanel() {
                       <div className="flex gap-2">
                         <input
                           type="number"
+                          data-testid="admin-pilot-add-exp-input"
                           min={1}
                           value={expInput}
                           onChange={(e) => setExpInput(e.target.value)}
@@ -1028,6 +1046,14 @@ export function AdminPanel() {
                           +{expInput}
                         </button>
                       </div>
+                      <span
+                        data-testid="admin-pilot-add-exp-ex"
+                        className="text-[11px] text-slate-400 leading-snug block font-mono-nums"
+                      >
+                        {t('admin.pilot.addExpEx', {
+                          x: expInput.trim() || '0',
+                        })}
+                      </span>
                     </div>
                   </div>
                 </AdminSection>
@@ -1057,6 +1083,7 @@ export function AdminPanel() {
                       <div className="flex flex-wrap gap-2">
                         <input
                           type="number"
+                          data-testid="admin-pilot-stat-points-input"
                           min={0}
                           value={pointsInput}
                           onChange={(e) => setPointsInput(e.target.value)}
@@ -1099,6 +1126,14 @@ export function AdminPanel() {
                           <RotateCcw className="w-3.5 h-3.5" />
                         </button>
                       </div>
+                      <span
+                        data-testid="admin-pilot-stat-points-ex"
+                        className="text-[11px] text-slate-400 leading-snug block font-mono-nums"
+                      >
+                        {t('admin.pilot.statPointsEx', {
+                          x: pointsInput.trim() || '0',
+                        })}
+                      </span>
                     </div>
 
                     {/* Unlock all Gears */}
@@ -1145,6 +1180,7 @@ export function AdminPanel() {
                       <div className="flex flex-wrap gap-2">
                         <input
                           type="number"
+                          data-testid="admin-pilot-credits-input"
                           min={0}
                           value={creditsInput}
                           onChange={(e) => setCreditsInput(e.target.value)}
@@ -1171,6 +1207,14 @@ export function AdminPanel() {
                           +CR
                         </button>
                       </div>
+                      <span
+                        data-testid="admin-pilot-credits-ex"
+                        className="text-[11px] text-slate-400 leading-snug block font-mono-nums"
+                      >
+                        {t('admin.pilot.creditsEx', {
+                          x: creditsInput.trim() || '0',
+                        })}
+                      </span>
                     </div>
 
                     {/* War Points */}
@@ -1191,6 +1235,7 @@ export function AdminPanel() {
                       <div className="flex flex-wrap gap-2">
                         <input
                           type="number"
+                          data-testid="admin-pilot-wp-input"
                           min={0}
                           value={wpInput}
                           onChange={(e) => setWpInput(e.target.value)}
@@ -1217,6 +1262,14 @@ export function AdminPanel() {
                           +WP
                         </button>
                       </div>
+                      <span
+                        data-testid="admin-pilot-wp-ex"
+                        className="text-[11px] text-slate-400 leading-snug block font-mono-nums"
+                      >
+                        {t('admin.pilot.wpEx', {
+                          x: wpInput.trim() || '0',
+                        })}
+                      </span>
                     </div>
                   </div>
                 </AdminSection>
@@ -1262,6 +1315,10 @@ export function AdminPanel() {
                         max: MAX_BOX_CAPACITY,
                       })}
                       formatAppliedText={(n) => t('admin.capacityApplied', { n })}
+                      liveExampleTestId="admin-box-capacity-ex"
+                      formatLiveExample={(x, used) =>
+                        t('admin.items.boxCapacityEx', { x, used })
+                      }
                     />
 
                     {/* Warehouse Capacity ("Sức chứa Kho đồ") */}
@@ -1292,6 +1349,10 @@ export function AdminPanel() {
                         max: MAX_WAREHOUSE_CAPACITY,
                       })}
                       formatAppliedText={(n) => t('admin.capacityApplied', { n })}
+                      liveExampleTestId="admin-warehouse-capacity-ex"
+                      formatLiveExample={(x, used) =>
+                        t('admin.items.warehouseCapacityEx', { x, used })
+                      }
                     />
                   </div>
                 </AdminSection>
@@ -1322,6 +1383,10 @@ export function AdminPanel() {
                             </option>
                           ))}
                         </select>
+                        <AdminFieldHint
+                          testId="admin-hint-items-generator-slot"
+                          text={t('admin.hint.items-generator.slot')}
+                        />
                       </label>
 
                       <label className="space-y-1 block min-w-0">
@@ -1339,6 +1404,10 @@ export function AdminPanel() {
                             </option>
                           ))}
                         </select>
+                        <AdminFieldHint
+                          testId="admin-hint-items-generator-tier"
+                          text={t('admin.hint.items-generator.tier')}
+                        />
                       </label>
 
                       <label className="space-y-1 block min-w-0">
@@ -1358,6 +1427,10 @@ export function AdminPanel() {
                             </option>
                           ))}
                         </select>
+                        <AdminFieldHint
+                          testId="admin-hint-items-generator-rarity"
+                          text={t('admin.hint.items-generator.rarity')}
+                        />
                       </label>
 
                       <label className="space-y-1 block min-w-0">
@@ -1369,6 +1442,7 @@ export function AdminPanel() {
                         </span>
                         <input
                           type="number"
+                          data-testid="admin-items-gen-req-level"
                           min={1}
                           max={storedMaxLevel}
                           placeholder="Auto"
@@ -1376,6 +1450,14 @@ export function AdminPanel() {
                           onChange={(e) => setGenReqLevel(e.target.value)}
                           className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
                         />
+                        <span
+                          data-testid="admin-items-gen-req-level-ex"
+                          className="text-[11px] text-slate-400 leading-snug block font-mono-nums"
+                        >
+                          {t('admin.items.genReqLevelEx', {
+                            x: genReqLevel.trim() || String(targetGear.level),
+                          })}
+                        </span>
                       </label>
 
                       <label className="space-y-1 block min-w-0">
@@ -1387,6 +1469,7 @@ export function AdminPanel() {
                         </span>
                         <input
                           type="number"
+                          data-testid="admin-items-gen-quality"
                           min={1}
                           max={100}
                           placeholder="Random"
@@ -1394,6 +1477,14 @@ export function AdminPanel() {
                           onChange={(e) => setGenQuality(e.target.value)}
                           className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
                         />
+                        <span
+                          data-testid="admin-items-gen-quality-ex"
+                          className="text-[11px] text-slate-400 leading-snug block font-mono-nums"
+                        >
+                          {t('admin.items.genQualityEx', {
+                            x: genQuality.trim() || '1–100',
+                          })}
+                        </span>
                       </label>
 
                       <label className="space-y-1 block min-w-0">
@@ -1402,6 +1493,7 @@ export function AdminPanel() {
                         </span>
                         <input
                           type="number"
+                          data-testid="admin-items-gen-qty"
                           min={1}
                           max={100}
                           value={genQty}
@@ -1415,6 +1507,16 @@ export function AdminPanel() {
                           }
                           className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
                         />
+                        <AdminFieldHint
+                          testId="admin-hint-items-generator-qty"
+                          text={t('admin.hint.items-generator.qty')}
+                        />
+                        <span
+                          data-testid="admin-items-gen-qty-ex"
+                          className="text-[11px] text-slate-400 leading-snug block font-mono-nums"
+                        >
+                          {t('admin.items.genQtyEx', { x: genQty })}
+                        </span>
                       </label>
                     </div>
 
@@ -2641,6 +2743,15 @@ export function AdminPanel() {
                               }}
                               className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
                             />
+                            <span
+                              data-testid="admin-passive-slots-every-ex"
+                              className="text-[11px] text-slate-400 leading-snug block font-mono-nums"
+                            >
+                              {t('admin.passiveSlotsEveryLevelsEx', {
+                                x: pSlots.everyLevels,
+                                nextLv: 1 + pSlots.everyLevels,
+                              })}
+                            </span>
                           </label>
                           <label className="space-y-1 block min-w-0">
                             <span className="text-[11px] text-slate-300 font-medium block">
