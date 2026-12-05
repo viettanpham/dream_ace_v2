@@ -7,6 +7,7 @@ import {
 } from '../../engine/baseLifeConfig';
 import { useI18n } from '../../i18n';
 import { useGameStore } from '../../store/useGameStore';
+import { AdminFieldHint } from './AdminFieldHint';
 import type {
   BaseLifeBuildingDef,
   BaseLifeConfig,
@@ -230,6 +231,10 @@ export function BaseLifeSwitchesBlock({ onFlash }: BaseLifeBlockProps) {
                 <div className="text-xs font-semibold text-slate-100 leading-snug">
                   {t(`admin.baselife.switches.${key}`)}
                 </div>
+                <AdminFieldHint
+                  testId={`admin-hint-baselife-switches-${key}`}
+                  text={t(`admin.hint.baselife-switches.${key}`)}
+                />
                 <div className="text-[11px] text-slate-400 leading-snug">
                   {t('admin.baselife.switchHintOff')}
                 </div>
@@ -372,6 +377,25 @@ export function BaseLifeTiersBlock({ onFlash }: BaseLifeBlockProps) {
         />
       </div>
 
+      <div className="space-y-0.5 min-w-0">
+        <AdminFieldHint
+          testId="admin-hint-baselife-tiers-nameVi"
+          text={t('admin.hint.baselife-tiers.nameVi')}
+        />
+        <AdminFieldHint
+          testId="admin-hint-baselife-tiers-tierCaps"
+          text={t('admin.hint.baselife-tiers.tierCaps')}
+        />
+        <AdminFieldHint
+          testId="admin-hint-baselife-tiers-incomeMultPct"
+          text={t('admin.hint.baselife-tiers.incomeMultPct')}
+        />
+        <AdminFieldHint
+          testId="admin-hint-baselife-tiers-siegeHpMultPct"
+          text={t('admin.hint.baselife-tiers.siegeHpMultPct')}
+        />
+      </div>
+
       <div className="overflow-x-auto max-w-full rounded border border-slate-800 bg-slate-950/60">
         <table className="w-full min-w-[680px] text-left text-xs border-collapse">
           <thead>
@@ -457,7 +481,7 @@ export function BaseLifeTiersBlock({ onFlash }: BaseLifeBlockProps) {
                     onCommit={(val) => updateTierField(idx, 'popCap', val)}
                   />
                 </td>
-                <td className="py-1.5 px-2 w-24">
+                <td className="py-1.5 px-2 min-w-[130px] align-top">
                   <LiveNumberInput
                     testId={`admin-baselife-tier-${idx}-incomeMultPct`}
                     value={row.incomeMultPct}
@@ -466,8 +490,21 @@ export function BaseLifeTiersBlock({ onFlash }: BaseLifeBlockProps) {
                       updateTierField(idx, 'incomeMultPct', val)
                     }
                   />
+                  <div
+                    data-testid={`admin-baselife-tier-${idx}-income-ex`}
+                    className="text-[10px] text-sky-300 leading-snug mt-0.5 break-words"
+                  >
+                    {t('admin.baselife.tiers.incomeRowEx', {
+                      pct: formatNum(row.incomeMultPct, lang, 0),
+                      cr: formatNum(
+                        Math.round((1000 * row.incomeMultPct) / 100),
+                        lang,
+                        0
+                      ),
+                    })}
+                  </div>
                 </td>
-                <td className="py-1.5 px-2 w-24">
+                <td className="py-1.5 px-2 min-w-[130px] align-top">
                   <LiveNumberInput
                     testId={`admin-baselife-tier-${idx}-siegeHpMultPct`}
                     value={row.siegeHpMultPct}
@@ -476,6 +513,19 @@ export function BaseLifeTiersBlock({ onFlash }: BaseLifeBlockProps) {
                       updateTierField(idx, 'siegeHpMultPct', val)
                     }
                   />
+                  <div
+                    data-testid={`admin-baselife-tier-${idx}-siegeHp-ex`}
+                    className="text-[10px] text-sky-300 leading-snug mt-0.5 break-words"
+                  >
+                    {t('admin.baselife.tiers.siegeHpRowEx', {
+                      pct: formatNum(row.siegeHpMultPct, lang, 0),
+                      hp: formatNum(
+                        Math.round((100 * row.siegeHpMultPct) / 100),
+                        lang,
+                        0
+                      ),
+                    })}
+                  </div>
                 </td>
               </tr>
             ))}
@@ -484,8 +534,14 @@ export function BaseLifeTiersBlock({ onFlash }: BaseLifeBlockProps) {
       </div>
 
       <div className="space-y-2 min-w-0">
-        <div className="text-xs font-semibold text-slate-200">
-          {t('admin.baselife.tiers.startTierTitle')}
+        <div>
+          <div className="text-xs font-semibold text-slate-200">
+            {t('admin.baselife.tiers.startTierTitle')}
+          </div>
+          <AdminFieldHint
+            testId="admin-hint-baselife-tiers-startTierByType"
+            text={t('admin.hint.baselife-tiers.startTierByType')}
+          />
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 min-w-0">
           {BASE_TYPE_ORDER.map((bt) => (
@@ -791,8 +847,36 @@ export function BaseLifeSecurityBlock({ onFlash }: BaseLifeBlockProps) {
 
       {/* 8-row band table */}
       <div className="space-y-1.5 min-w-0">
-        <div className="text-xs font-semibold text-slate-200">
-          {t('admin.baselife.security.bandsHeading')}
+        <div>
+          <div className="text-xs font-semibold text-slate-200">
+            {t('admin.baselife.security.bandsHeading')}
+          </div>
+          <div className="space-y-0.5 min-w-0">
+            <AdminFieldHint
+              testId="admin-hint-baselife-security-bandLabelVi"
+              text={t('admin.hint.baselife-security.bandLabelVi')}
+            />
+            <AdminFieldHint
+              testId="admin-hint-baselife-security-bandMin"
+              text={t('admin.hint.baselife-security.bandMin')}
+            />
+            <AdminFieldHint
+              testId="admin-hint-baselife-security-bandColorHex"
+              text={t('admin.hint.baselife-security.bandColorHex')}
+            />
+            <AdminFieldHint
+              testId="admin-hint-baselife-security-bandAllyShips"
+              text={t('admin.hint.baselife-security.bandAllyShips')}
+            />
+            <AdminFieldHint
+              testId="admin-hint-baselife-security-bandEnemyShipPct"
+              text={t('admin.hint.baselife-security.bandEnemyShipPct')}
+            />
+            <AdminFieldHint
+              testId="admin-hint-baselife-security-bandEnemyGear"
+              text={t('admin.hint.baselife-security.bandEnemyGear')}
+            />
+          </div>
         </div>
         <div className="overflow-x-auto max-w-full rounded border border-slate-800 bg-slate-950/60">
           <table className="w-full min-w-[660px] text-left text-xs border-collapse">
@@ -851,7 +935,7 @@ export function BaseLifeSecurityBlock({ onFlash }: BaseLifeBlockProps) {
                       className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs text-slate-100"
                     />
                   </td>
-                  <td className="py-1.5 px-2 w-20">
+                  <td className="py-1.5 px-2 min-w-[110px] align-top">
                     <LiveNumberInput
                       testId={`admin-baselife-band-${band.key}-min`}
                       ariaLabel={`band-${idx}-min`}
@@ -860,8 +944,16 @@ export function BaseLifeSecurityBlock({ onFlash }: BaseLifeBlockProps) {
                       max={100}
                       onCommit={(val) => updateBandField(band.key, 'min', val)}
                     />
+                    <div
+                      data-testid={`admin-baselife-band-${band.key}-min-ex`}
+                      className="text-[10px] text-orange-300 leading-snug mt-0.5 break-words"
+                    >
+                      {t('admin.baselife.security.bandMinEx', {
+                        min: formatNum(band.min, lang, 0),
+                      })}
+                    </div>
                   </td>
-                  <td className="py-1.5 px-2 w-28">
+                  <td className="py-1.5 px-2 w-28 align-top">
                     <input
                       type="text"
                       data-testid={`admin-baselife-band-${band.key}-colorHex`}
@@ -875,7 +967,7 @@ export function BaseLifeSecurityBlock({ onFlash }: BaseLifeBlockProps) {
                       className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100"
                     />
                   </td>
-                  <td className="py-1.5 px-2 w-24">
+                  <td className="py-1.5 px-2 min-w-[120px] align-top">
                     <LiveNumberInput
                       testId={`admin-baselife-band-${band.key}-allyShips`}
                       value={band.allyShips}
@@ -885,8 +977,16 @@ export function BaseLifeSecurityBlock({ onFlash }: BaseLifeBlockProps) {
                         updateBandField(band.key, 'allyShips', val)
                       }
                     />
+                    <div
+                      data-testid={`admin-baselife-band-${band.key}-allyShips-ex`}
+                      className="text-[10px] text-orange-300 leading-snug mt-0.5 break-words"
+                    >
+                      {t('admin.baselife.security.bandAllyShipsEx', {
+                        ships: formatNum(Math.max(0, 4 + band.allyShips), lang, 0),
+                      })}
+                    </div>
                   </td>
-                  <td className="py-1.5 px-2 w-24">
+                  <td className="py-1.5 px-2 min-w-[125px] align-top">
                     <LiveNumberInput
                       testId={`admin-baselife-band-${band.key}-enemyShipPct`}
                       value={band.enemyShipPct}
@@ -896,8 +996,24 @@ export function BaseLifeSecurityBlock({ onFlash }: BaseLifeBlockProps) {
                         updateBandField(band.key, 'enemyShipPct', val)
                       }
                     />
+                    <div
+                      data-testid={`admin-baselife-band-${band.key}-enemyShipPct-ex`}
+                      className="text-[10px] text-orange-300 leading-snug mt-0.5 break-words"
+                    >
+                      {t('admin.baselife.security.bandEnemyShipPctEx', {
+                        pct: formatNum(100 + band.enemyShipPct, lang, 0),
+                        ships: formatNum(
+                          Math.max(
+                            0,
+                            Math.round((6 * (100 + band.enemyShipPct)) / 100)
+                          ),
+                          lang,
+                          0
+                        ),
+                      })}
+                    </div>
                   </td>
-                  <td className="py-1.5 px-2 w-24">
+                  <td className="py-1.5 px-2 min-w-[120px] align-top">
                     <LiveNumberInput
                       testId={`admin-baselife-band-${band.key}-enemyGear`}
                       value={band.enemyGear}
@@ -907,6 +1023,14 @@ export function BaseLifeSecurityBlock({ onFlash }: BaseLifeBlockProps) {
                         updateBandField(band.key, 'enemyGear', val)
                       }
                     />
+                    <div
+                      data-testid={`admin-baselife-band-${band.key}-enemyGear-ex`}
+                      className="text-[10px] text-orange-300 leading-snug mt-0.5 break-words"
+                    >
+                      {t('admin.baselife.security.bandEnemyGearEx', {
+                        lv: formatNum(Math.max(1, 20 + band.enemyGear), lang, 0),
+                      })}
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -2336,8 +2460,36 @@ export function BaseLifeBuildingsBlock({ onFlash }: BaseLifeBlockProps) {
       </div>
 
       <div className="space-y-2 min-w-0">
-        <div className="text-[11px] font-semibold text-slate-200">
-          {t('admin.baselife.buildings.catalogHeading')}
+        <div>
+          <div className="text-[11px] font-semibold text-slate-200">
+            {t('admin.baselife.buildings.catalogHeading')}
+          </div>
+          <div className="space-y-0.5 min-w-0">
+            <AdminFieldHint
+              testId="admin-hint-baselife-buildings-catalogName"
+              text={t('admin.hint.baselife-buildings.catalogName')}
+            />
+            <AdminFieldHint
+              testId="admin-hint-baselife-buildings-maxLevel"
+              text={t('admin.hint.baselife-buildings.maxLevel')}
+            />
+            <AdminFieldHint
+              testId="admin-hint-baselife-buildings-minTier"
+              text={t('admin.hint.baselife-buildings.minTier')}
+            />
+            <AdminFieldHint
+              testId="admin-hint-baselife-buildings-capitalOnly"
+              text={t('admin.hint.baselife-buildings.capitalOnly')}
+            />
+            <AdminFieldHint
+              testId="admin-hint-baselife-buildings-costByLevel"
+              text={t('admin.hint.baselife-buildings.costByLevel')}
+            />
+            <AdminFieldHint
+              testId="admin-hint-baselife-buildings-staffPerLevel"
+              text={t('admin.hint.baselife-buildings.staffPerLevel')}
+            />
+          </div>
         </div>
         <div className="overflow-x-auto rounded border border-slate-800 max-w-full">
           <table className="w-full min-w-[780px] text-left border-collapse text-xs">
@@ -2402,7 +2554,7 @@ export function BaseLifeBuildingsBlock({ onFlash }: BaseLifeBlockProps) {
                       className="w-16 h-7 px-1.5 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100"
                     />
                   </td>
-                  <td className="px-2 py-2 align-top">
+                  <td className="px-2 py-2 align-top min-w-[110px]">
                     <LiveNumberInput
                       testId={`admin-baselife-building-minTier-${row.id}`}
                       value={row.minTier}
@@ -2411,6 +2563,14 @@ export function BaseLifeBuildingsBlock({ onFlash }: BaseLifeBlockProps) {
                       onCommit={(val) => updateCatalogRow(rowIdx, { minTier: val })}
                       className="w-16 h-7 px-1.5 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100"
                     />
+                    <div
+                      data-testid={`admin-baselife-building-minTier-ex-${row.id}`}
+                      className="text-[10px] text-violet-300 leading-snug mt-0.5 break-words"
+                    >
+                      {t('admin.baselife.buildings.minTierRowEx', {
+                        tier: row.minTier,
+                      })}
+                    </div>
                   </td>
                   <td className="px-2 py-2 align-top">
                     <input
@@ -2444,8 +2604,23 @@ export function BaseLifeBuildingsBlock({ onFlash }: BaseLifeBlockProps) {
                         </label>
                       ))}
                     </div>
+                    {row.costByLevel.length > 0 && (() => {
+                      const sampleIdx = row.costByLevel.length >= 2 ? 1 : 0;
+                      const sampleCost = row.costByLevel[sampleIdx] ?? 0;
+                      return (
+                        <div
+                          data-testid={`admin-baselife-building-cost-ex-${row.id}`}
+                          className="text-[10px] text-violet-300 leading-snug mt-1 break-words"
+                        >
+                          {t('admin.baselife.buildings.costRowEx', {
+                            lv: sampleIdx + 1,
+                            cr: formatNum(sampleCost, lang, 0),
+                          })}
+                        </div>
+                      );
+                    })()}
                   </td>
-                  <td className="px-2 py-2 align-top">
+                  <td className="px-2 py-2 align-top min-w-[125px]">
                     <OptionalNumberInput
                       testId={`admin-baselife-building-staff-${row.id}`}
                       value={row.staffPerLevel}
@@ -2456,6 +2631,19 @@ export function BaseLifeBuildingsBlock({ onFlash }: BaseLifeBlockProps) {
                       }
                       className="w-20 h-7 px-1.5 rounded border border-slate-700 bg-slate-900 text-[11px] font-mono-nums text-slate-100"
                     />
+                    <div
+                      data-testid={`admin-baselife-building-staff-ex-${row.id}`}
+                      className="text-[10px] text-violet-300 leading-snug mt-0.5 break-words"
+                    >
+                      {t('admin.baselife.buildings.staffRowEx', {
+                        each: formatNum(row.staffPerLevel ?? b.staffPerLevel, lang, 0),
+                        total: formatNum(
+                          2 * (row.staffPerLevel ?? b.staffPerLevel),
+                          lang,
+                          0
+                        ),
+                      })}
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -2465,8 +2653,14 @@ export function BaseLifeBuildingsBlock({ onFlash }: BaseLifeBlockProps) {
       </div>
 
       <div className="space-y-2 min-w-0">
-        <div className="text-[11px] font-semibold text-slate-200">
-          {t('admin.baselife.buildings.prebuiltHeading')}
+        <div>
+          <div className="text-[11px] font-semibold text-slate-200">
+            {t('admin.baselife.buildings.prebuiltHeading')}
+          </div>
+          <AdminFieldHint
+            testId="admin-hint-baselife-buildings-prebuiltByTier"
+            text={t('admin.hint.baselife-buildings.prebuiltByTier')}
+          />
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 min-w-0">
           {(['1', '2', '3', '4', '5'] as const).map((tierKey, idx) => {
@@ -2545,8 +2739,12 @@ const TRAIT_NUMERIC_EFFECT_KEYS: readonly (keyof Omit<
 ];
 
 export function BaseLifeTraitsBlock({ onFlash }: BaseLifeBlockProps) {
-  const { t, cfg, commitConfig } = useBaseLifeConfigEditor(onFlash);
+  const { lang, t, cfg, commitConfig } = useBaseLifeConfigEditor(onFlash);
   const tr = cfg.traits;
+  const totalTraitWeight = tr.table.reduce(
+    (sum, r) => sum + Math.max(0, r.weight),
+    0
+  );
 
   const updateTraits = (patch: Partial<BaseLifeConfig['traits']>) => {
     commitConfig({ ...cfg, traits: { ...tr, ...patch } });
@@ -2668,6 +2866,25 @@ export function BaseLifeTraitsBlock({ onFlash }: BaseLifeBlockProps) {
         </button>
       </div>
 
+      <div className="space-y-0.5 min-w-0">
+        <AdminFieldHint
+          testId="admin-hint-baselife-traits-namePolarity"
+          text={t('admin.hint.baselife-traits.namePolarity')}
+        />
+        <AdminFieldHint
+          testId="admin-hint-baselife-traits-weight"
+          text={t('admin.hint.baselife-traits.weight')}
+        />
+        <AdminFieldHint
+          testId="admin-hint-baselife-traits-effects"
+          text={t('admin.hint.baselife-traits.effects')}
+        />
+        <AdminFieldHint
+          testId="admin-hint-baselife-traits-hiddenFromIntel"
+          text={t('admin.hint.baselife-traits.hiddenFromIntel')}
+        />
+      </div>
+
       <div className="overflow-x-auto rounded border border-slate-800 max-w-full">
         <table className="w-full min-w-[920px] text-left border-collapse text-xs">
           <thead className="bg-slate-900/90 text-[11px] text-slate-300">
@@ -2742,7 +2959,7 @@ export function BaseLifeTraitsBlock({ onFlash }: BaseLifeBlockProps) {
                     </option>
                   </select>
                 </td>
-                <td className="px-2 py-2 align-top">
+                <td className="px-2 py-2 align-top min-w-[125px]">
                   <LiveNumberInput
                     testId={`admin-baselife-trait-weight-${row.id}`}
                     value={row.weight}
@@ -2750,6 +2967,23 @@ export function BaseLifeTraitsBlock({ onFlash }: BaseLifeBlockProps) {
                     onCommit={(val) => updateTraitRow(idx, { weight: val })}
                     className="w-16 h-7 px-1.5 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100"
                   />
+                  <div
+                    data-testid={`admin-baselife-trait-weight-ex-${row.id}`}
+                    className="text-[10px] text-violet-300 leading-snug mt-0.5 break-words"
+                  >
+                    {(() => {
+                      const w = Math.max(0, row.weight);
+                      const pct =
+                        totalTraitWeight > 0
+                          ? Math.round((w / totalTraitWeight) * 1000) / 10
+                          : 0;
+                      return t('admin.baselife.traits.weightRowEx', {
+                        w: formatNum(w, lang, 0),
+                        total: formatNum(totalTraitWeight, lang, 0),
+                        pct: formatNum(pct, lang, 1),
+                      });
+                    })()}
+                  </div>
                 </td>
                 <td className="px-2 py-2 align-top">
                   <div className="flex flex-wrap items-center gap-1.5 min-w-[420px]">
@@ -2789,6 +3023,30 @@ export function BaseLifeTraitsBlock({ onFlash }: BaseLifeBlockProps) {
                       />
                       <span>{t('admin.baselife.traits.hiddenFromIntel')}</span>
                     </label>
+                  </div>
+                  <div
+                    data-testid={`admin-baselife-trait-eff-ex-${row.id}`}
+                    className="text-[10px] text-violet-300 leading-snug mt-1 break-words"
+                  >
+                    {(() => {
+                      const firstKey = TRAIT_NUMERIC_EFFECT_KEYS.find(
+                        (k) =>
+                          typeof row.effects[k] === 'number' &&
+                          row.effects[k] !== 0
+                      );
+                      if (!firstKey) {
+                        return t('admin.baselife.traits.effectRowEmpty');
+                      }
+                      const val = row.effects[firstKey] as number;
+                      const lbl = t(`admin.baselife.traits.eff.${firstKey}`);
+                      const valStr =
+                        firstKey === 'pirateMult'
+                          ? `x${formatNum(val, lang, 2)}`
+                          : formatSigned(val, lang, 0);
+                      return t('admin.baselife.traits.effectRowEx', {
+                        effect: `${lbl} ${valStr}`,
+                      });
+                    })()}
                   </div>
                 </td>
                 <td className="px-2 py-2 align-top">

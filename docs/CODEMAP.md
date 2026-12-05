@@ -627,3 +627,7 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/i18n/vi.ts — ADMIN-DESC-1 added 25 `admin.hint.*` Vietnamese field explanations + 2 `liveRowEx` templates
 - src/i18n/en.ts — ADMIN-DESC-1 added matching 25 `admin.hint.*` English field explanations + 2 `liveRowEx` templates
 - src/components/__tests__/admindesc1.test.tsx — ADMIN-DESC-1 3 tests covering `AdminFieldHint`, mounted Quốc gia hints/live examples, and `admin.hint.*` vi/en parity
+- src/components/admin/BaseLifeAdminBlocks.tsx — ADMIN-DESC-2 added 31 `AdminFieldHint`s across 5 Căn cứ sections + live row examples for tiers (`incomeMultPct`/`siegeHpMultPct`), security bands, buildings (`minTier`/`cost`/`staff`), and traits (`weight`/first effect)
+- src/i18n/vi.ts — ADMIN-DESC-2 added 31 `admin.hint.baselife-*` Vietnamese hints + 12 live row example templates
+- src/i18n/en.ts — ADMIN-DESC-2 added matching 31 `admin.hint.baselife-*` English hints + 12 live row example templates
+- src/components/__tests__/admindesc2.test.tsx — ADMIN-DESC-2 3 tests covering Căn cứ section hints, `admin.hint.baselife-*` vi/en parity, and live `incomeMultPct` update

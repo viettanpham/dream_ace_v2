@@ -5186,6 +5186,83 @@ export const EN_TRANSLATIONS = {
     'At assigned base: {effect} ({result})',
   'admin.nation.policies.liveRowEx':
     'For every allied base: {effect} ({result})',
+
+  // ADMIN-DESC-2 Admin BaseLife Field Hints & Live Examples
+  'admin.hint.baselife-switches.life':
+    'Master switch enabling base population, security, garrison, economy, and building systems.',
+  'admin.hint.baselife-switches.security':
+    'Enable 0–100 security scores per base and band modifiers for ships and enemy GEAR.',
+  'admin.hint.baselife-switches.clashes':
+    'Enable border clashes and raids requiring base defense battles.',
+  'admin.hint.baselife-switches.garrison':
+    'Enable garrison GEAR squads, monthly upkeep, repair, and defense deployment.',
+  'admin.hint.baselife-switches.chiVien':
+    'Allow nearby allied bases to send reinforcing squads during base defense.',
+  'admin.hint.baselife-switches.economy':
+    'Enable monthly base CR income, 3-way fund split, and garrison salary payments.',
+  'admin.hint.baselife-switches.buildings':
+    'Allow constructing and upgrading buildings inside each allied base.',
+  'admin.hint.baselife-switches.missions':
+    'Enable base missions (patrols, supply runs, and counter-strikes).',
+  'admin.hint.baselife-switches.traits':
+    'Assign permanent location traits to bases for specialized stat modifiers.',
+  'admin.hint.baselife-tiers.nameVi':
+    'Name (VI): tier display name shown on the map and base screen.',
+  'admin.hint.baselife-tiers.tierCaps':
+    'Slots / Initial garrison / Garrison cap / Pop cap: starting counts and capacity limits per tier.',
+  'admin.hint.baselife-tiers.incomeMultPct':
+    'Income (%): monthly CR income multiplier for bases at this tier.',
+  'admin.hint.baselife-tiers.siegeHpMultPct':
+    'Siege HP (%): max siege HP and shield multiplier for bases at this tier.',
+  'admin.hint.baselife-tiers.startTierByType':
+    'Default starting tier on new world generation for each base type (Outpost..Capital).',
+  'admin.baselife.tiers.incomeRowEx': 'Base 1,000 x {pct}% = {cr} CR',
+  'admin.baselife.tiers.siegeHpRowEx': 'Base 100 HP x {pct}% = {hp} siege HP',
+  'admin.hint.baselife-security.bandLabelVi':
+    'Name (VI): security status label shown on base cards and map summary.',
+  'admin.hint.baselife-security.bandMin':
+    'Min score: lowest unrest threshold (0–100) for a base to enter this security band.',
+  'admin.hint.baselife-security.bandColorHex':
+    'Color: hex color (#rrggbb) used for status dots and base chip borders.',
+  'admin.hint.baselife-security.bandAllyShips':
+    'Ally ships (+/-): ally ship count added or subtracted in battles at bases in this band.',
+  'admin.hint.baselife-security.bandEnemyShipPct':
+    'Enemy ships (%): percentage increase or decrease to enemy ship count in this band.',
+  'admin.hint.baselife-security.bandEnemyGear':
+    'Enemy GEAR (+/-): GEAR level bonus or penalty applied to all enemy ships in this band.',
+  'admin.baselife.security.bandMinEx': 'Score {min}–100 enters this band',
+  'admin.baselife.security.bandAllyShipsEx': '4-ship battle → {ships} ally ships',
+  'admin.baselife.security.bandEnemyShipPctEx': '6 enemies x {pct}% = {ships} ships',
+  'admin.baselife.security.bandEnemyGearEx': 'Enemy Lv.20 → Lv.{lv} in battle',
+  'admin.hint.baselife-buildings.catalogName':
+    'Name VI/EN: building name shown to players in the base Buildings tab.',
+  'admin.hint.baselife-buildings.maxLevel':
+    'Max level: highest upgrade level available for this building.',
+  'admin.hint.baselife-buildings.minTier':
+    'Min base tier: lowest base tier required to unlock this building.',
+  'admin.hint.baselife-buildings.capitalOnly':
+    'Capital only: when enabled, this building can only be constructed at the Capital.',
+  'admin.hint.baselife-buildings.costByLevel':
+    'Cost by level: base-fund CR spent to construct or upgrade to that level.',
+  'admin.hint.baselife-buildings.staffPerLevel':
+    'Staff/level: population required per level; blank uses the default staff value.',
+  'admin.hint.baselife-buildings.prebuiltByTier':
+    'Check boxes to start bases at each tier with that building already at Lv.1.',
+  'admin.baselife.buildings.minTierRowEx': 'Unlocks at base Tier {tier}',
+  'admin.baselife.buildings.costRowEx': 'Build L{lv} costs {cr} base CR',
+  'admin.baselife.buildings.staffRowEx': 'Lv.2 needs 2 x {each} = {total} pop',
+  'admin.hint.baselife-traits.namePolarity':
+    'Name VI/EN & Polarity: display names and green (Positive) or red (Negative) tag.',
+  'admin.hint.baselife-traits.weight':
+    'Weight: random selection weight when assigning traits on new world generation.',
+  'admin.hint.baselife-traits.effects':
+    'Effects: permanent base stat modifiers (Def, Enemy, Pirate, Income, Supply, Pop, Repair, Reinf, Shield, Slots).',
+  'admin.hint.baselife-traits.hiddenFromIntel':
+    'Hide intel: when enabled, hides this trait name and effects from enemy intel.',
+  'admin.baselife.traits.weightRowEx':
+    'Weight {w} / total {total} → {pct}% chance',
+  'admin.baselife.traits.effectRowEx': 'Applied to bases with trait: {effect}',
+  'admin.baselife.traits.effectRowEmpty': 'No stat modifiers set',
 } as const;
 
 export type TranslationKey = keyof typeof EN_TRANSLATIONS;

@@ -5188,4 +5188,81 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
     'Hiệu lực này tại căn cứ: {effect} ({result})',
   'admin.nation.policies.liveRowEx':
     'Áp cho mọi căn cứ đồng minh: {effect} ({result})',
+
+  // ADMIN-DESC-2 Admin BaseLife Field Hints & Live Examples
+  'admin.hint.baselife-switches.life':
+    'Công tắc tổng bật toàn bộ hệ thống dân số, an ninh, đồn trú, kinh tế và công trình căn cứ.',
+  'admin.hint.baselife-switches.security':
+    'Bật tính điểm an ninh 0–100 cho mỗi căn cứ và đổi số tàu/GEAR theo dải.',
+  'admin.hint.baselife-switches.clashes':
+    'Bật giao tranh biên giới và các đợt tập kích buộc người chơi phòng thủ căn cứ.',
+  'admin.hint.baselife-switches.garrison':
+    'Bật lực lượng GEAR đồn trú, bảo trì tháng, sửa chữa và tham chiến phòng thủ.',
+  'admin.hint.baselife-switches.chiVien':
+    'Cho phép các căn cứ đồng minh gần nhau gửi quân chi viện khi có trận phòng thủ.',
+  'admin.hint.baselife-switches.economy':
+    'Bật thu nhập căn cứ, chia 3 phần quỹ và trả lương đồn trú hằng tháng.',
+  'admin.hint.baselife-switches.buildings':
+    'Cho phép xây dựng và nâng cấp công trình trong từng căn cứ đồng minh.',
+  'admin.hint.baselife-switches.missions':
+    'Bật các nhiệm vụ phát sinh tại căn cứ (tuần tra, giao tiếp tế, phản công).',
+  'admin.hint.baselife-switches.traits':
+    'Gắn đặc điểm vị trí cố định cho mỗi căn cứ để cộng/trừ chỉ số đặc thù.',
+  'admin.hint.baselife-tiers.nameVi':
+    'Tên (VI): tên gọi hiển thị cho bậc căn cứ này trên bản đồ và màn hình căn cứ.',
+  'admin.hint.baselife-tiers.tierCaps':
+    'Ô công trình / Đồn trú đầu / Trần đồn trú / Trần dân số: giới hạn khởi tạo và sức chứa từng bậc.',
+  'admin.hint.baselife-tiers.incomeMultPct':
+    'Thu nhập (%): hệ số nhân thu nhập CR hằng tháng của căn cứ ở bậc này.',
+  'admin.hint.baselife-tiers.siegeHpMultPct':
+    'HP vây hãm (%): hệ số nhân HP và Khiên vây hãm tối đa của căn cứ ở bậc này.',
+  'admin.hint.baselife-tiers.startTierByType':
+    'Bậc mặc định khi khởi tạo thế giới mới cho từng loại căn cứ (Tiền đồn..Thủ đô).',
+  'admin.baselife.tiers.incomeRowEx': 'Thu nhập gốc 1.000 x {pct}% = {cr} CR',
+  'admin.baselife.tiers.siegeHpRowEx': 'HP gốc 100 x {pct}% = {hp} HP vây hãm',
+  'admin.hint.baselife-security.bandLabelVi':
+    'Tên (VI): nhãn tình trạng an ninh hiển thị ở thẻ căn cứ và tóm tắt bản đồ.',
+  'admin.hint.baselife-security.bandMin':
+    'Từ điểm: ngưỡng điểm bất ổn tối thiểu (0–100) để căn cứ rơi vào dải an ninh này.',
+  'admin.hint.baselife-security.bandColorHex':
+    'Màu: mã màu hex (#rrggbb) dùng tô chấm trạng thái và viền chip căn cứ.',
+  'admin.hint.baselife-security.bandAllyShips':
+    'Tàu ta (+/-): số tàu đồng minh cộng/trừ thêm vào trận tại căn cứ ở dải an ninh này.',
+  'admin.hint.baselife-security.bandEnemyShipPct':
+    'Tàu địch (%): phần trăm tăng/giảm số lượng tàu địch khi chiến đấu tại căn cứ dải này.',
+  'admin.hint.baselife-security.bandEnemyGear':
+    'GEAR địch (+/-): cộng/trừ cấp GEAR của toàn bộ tàu địch khi trận diễn ra ở dải an ninh này.',
+  'admin.baselife.security.bandMinEx': 'Điểm {min}–100 vào dải này',
+  'admin.baselife.security.bandAllyShipsEx': 'Trận 4 tàu → còn {ships} tàu ta',
+  'admin.baselife.security.bandEnemyShipPctEx': 'Địch 6 tàu x {pct}% = {ships} tàu',
+  'admin.baselife.security.bandEnemyGearEx': 'Địch Lv.20 → vào trận Lv.{lv}',
+  'admin.hint.baselife-buildings.catalogName':
+    'Tên VI/EN: tên công trình hiển thị cho người chơi trong tab Công trình của căn cứ.',
+  'admin.hint.baselife-buildings.maxLevel':
+    'Cấp tối đa: cấp nâng cao nhất có thể xây cho công trình này.',
+  'admin.hint.baselife-buildings.minTier':
+    'Cấp căn cứ: bậc căn cứ thấp nhất cho phép mở khoá xây dựng công trình này.',
+  'admin.hint.baselife-buildings.capitalOnly':
+    'Chỉ Thủ đô: bật = công trình này chỉ được phép xây ở căn cứ Thủ đô.',
+  'admin.hint.baselife-buildings.costByLevel':
+    'Chi phí từng cấp: số CR trích từ quỹ căn cứ để xây hoặc nâng cấp lên đúng cấp đó.',
+  'admin.hint.baselife-buildings.staffPerLevel':
+    'Nhân lực/cấp: số dân cần bố trí mỗi cấp; bỏ trống sẽ dùng mức nhân lực mặc định.',
+  'admin.hint.baselife-buildings.prebuiltByTier':
+    'Tích chọn để căn cứ bắt đầu ở bậc tương ứng có sẵn công trình đó ở Lv.1.',
+  'admin.baselife.buildings.minTierRowEx': 'Mở khi căn cứ đạt Cấp {tier}',
+  'admin.baselife.buildings.costRowEx': 'Xây L{lv} tốn {cr} CR quỹ căn cứ',
+  'admin.baselife.buildings.staffRowEx': 'Cấp 2 cần 2 x {each} = {total} dân',
+  'admin.hint.baselife-traits.namePolarity':
+    'Tên VI/EN & Tốt-Xấu: tên hiển thị và phân loại màu xanh (Tốt) hay đỏ (Xấu) của đặc điểm.',
+  'admin.hint.baselife-traits.weight':
+    'Độ hiếm (Weight): trọng số quay ngẫu nhiên khi gán đặc điểm lúc tạo thế giới mới.',
+  'admin.hint.baselife-traits.effects':
+    'Hiệu ứng số: cộng/trừ vĩnh viễn Thủ, Địch, Cướp biển, Thu, Tiếp tế, Dân, Sửa, Chi viện, Khiên, Đồn trú.',
+  'admin.hint.baselife-traits.hiddenFromIntel':
+    'Ẩn tình báo: bật = giấu tên và chỉ số đặc điểm này khỏi bảng tình báo phe địch.',
+  'admin.baselife.traits.weightRowEx':
+    'Trọng số {w} / tổng {total} → {pct}% tỉ lệ ra',
+  'admin.baselife.traits.effectRowEx': 'Áp cho căn cứ có đặc điểm: {effect}',
+  'admin.baselife.traits.effectRowEmpty': 'Chưa có hiệu ứng cộng/trừ nào',
 };
