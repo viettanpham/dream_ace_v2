@@ -558,3 +558,9 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/components/AdminPanel.tsx — PREP-3 added `admin-prestage-enemy-bag-hint-level-*` & `admin-prestage-enemy-bag-count-level-*` (`0..4`) w/ live Vietnamese example banners under Battle -> Turn phase & Pre-stage
 - src/i18n/vi.ts + src/i18n/en.ts — PREP-3 added `admin.prestageEnemyBag*`, `admin.fieldDesc.prestageEnemyBag*`, `prestage.enemyBag*`, and `prestage.enemyIntelLevelChip`
 - src/components/__tests__/prep3.test.tsx — PREP-3 4 tests covering visible rose/emerald enemy status chips in list & grouped views without `(ẩn)`, supply bag intel gating (`1`/`2`/`3`/`4=never`) without item types, `getBattleEnemyIntel` for defend/patrol, and AdminPanel config controls
+- src/data/balance.ts — SKILL-CAP-1 removed `skillMaxLevelHardCap`, set `MAX_SKILL_MAX_LEVEL = 999999999`, sanitized `computeLidarDetectCount` & exported `getClampedFluxSkillLevel`, and capped `getSkillUpgradeBaseCostForTargetLevel`/`getSkillPurchaseCost` at `Number.MAX_SAFE_INTEGER`
+- src/engine/migration.ts — SKILL-CAP-1 updated learned-skill clamp comment to `MAX_SKILL_MAX_LEVEL` (no ceiling of 20; stored levels preserved when cap drops)
+- src/engine/skills.ts — SKILL-CAP-1 guarded `getSkillWpLearnOrUpgradeCost` against `Infinity` overflow (`Number.MAX_SAFE_INTEGER` cap)
+- src/components/AdminPanel.tsx — SKILL-CAP-1 updated `admin-skill-max-level` (`max={MAX_SKILL_MAX_LEVEL}` = 999999999) and live example `"Cấp tối đa {max}: kỹ năng học tới Lv.{max}"` without exponential max-level cost call
+- src/i18n/vi.ts + src/i18n/en.ts — SKILL-CAP-1 updated `admin.skillMaxLevel` (removed `(1–20)`) and `admin.skillMaxLevelExample`
+- src/engine/__tests__/skillcap1.test.ts — SKILL-CAP-1 3 tests covering `sanitizeSkillMaxLevel`, Lv 60 migration preservation across cap 100/5, and O(1) finite `computeLidarDetectCount`/`getClampedFluxSkillLevel`/cost helpers

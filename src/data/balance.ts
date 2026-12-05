@@ -77,11 +77,10 @@ export const BALANCE_CONFIG = {
   enchantPriceCostFactor: 0.14,
   enchantLevelCostStep: 0.45,
 
-  // ---- Gear Skill System (Default cap 5, configurable 1-20, +10% effect/level, hard max 9-slot active bar) ----
+  // ---- Gear Skill System (Default cap 5, configurable 1+, +10% effect/level, hard max 9-slot active bar) ----
   /** @deprecated Use ACTIVE_SLOTS_HARD_MAX (9) as ceiling and getUnlockedActiveSlots() per Gear. */
   maxEquippedActiveSkills: ACTIVE_SLOTS_HARD_MAX,
   skillMaxLevel: 5,
-  skillMaxLevelHardCap: 20,
   skillEffectScalePerLevel: 0.1, // +10% effect per level above Lv1
   skillLevelReqStep: 4, // Gear level needed for skill Lv n = unlockLevel + 4 * (n - 1)
   skillLearnBaseCost: {
@@ -364,8 +363,9 @@ export function computeLidarDetectCount(
   skillMaxLevel: number = BALANCE_CONFIG.skillMaxLevel
 ): number {
   const cfg = sanitizeStealthConfig(stealthCfg);
-  const maxLv = Math.max(1, Math.round(skillMaxLevel));
-  const lv = Math.max(1, Math.min(maxLv, Math.round(skillLevel || 1)));
+  const maxLv = sanitizeSkillMaxLevel(skillMaxLevel);
+  const safeLv = Number.isFinite(skillLevel) ? skillLevel : 1;
+  const lv = Math.max(1, Math.min(maxLv, Math.round(safeLv || 1)));
   if (maxLv <= 1) return Math.round(cfg.lidarDetectMin);
   return Math.round(
     cfg.lidarDetectMin +
@@ -448,17 +448,18 @@ export function sanitizeFluxTransferConfig(
   };
 }
 
-function getClampedFluxSkillLevel(
+export function getClampedFluxSkillLevel(
   skillLevel: number,
   skillMaxLevel: number = DEFAULT_SKILL_MAX_LEVEL
 ): number {
   const maxLv = sanitizeSkillMaxLevel(skillMaxLevel);
-  return Math.max(1, Math.min(maxLv, Math.floor(skillLevel || 1)));
+  const safeLv = Number.isFinite(skillLevel) ? skillLevel : 1;
+  return Math.max(1, Math.min(maxLv, Math.floor(safeLv || 1)));
 }
 
 export const DEFAULT_SKILL_MAX_LEVEL = BALANCE_CONFIG.skillMaxLevel;
 export const MIN_SKILL_MAX_LEVEL = 1;
-export const MAX_SKILL_MAX_LEVEL = BALANCE_CONFIG.skillMaxLevelHardCap;
+export const MAX_SKILL_MAX_LEVEL = 999999999;
 export const DEFAULT_PASSIVE_SCALE_AFTER_5 = 0.5;
 export const DEFAULT_RESTORE_PCT_CAP = 0.8;
 export const MIN_RESTORE_PCT_CAP = 0.1;
@@ -680,7 +681,10 @@ export function getSkillUpgradeBaseCostForTargetLevel(targetLevel: number): numb
   }
   const lastCost = table[table.length - 1];
   const extraLevels = idx - (table.length - 1);
-  return Math.round(lastCost * Math.pow(1.8, extraLevels));
+  const raw = lastCost * Math.pow(1.8, extraLevels);
+  return Number.isFinite(raw)
+    ? Math.min(Number.MAX_SAFE_INTEGER, Math.round(raw))
+    : Number.MAX_SAFE_INTEGER;
 }
 
 export function getSkillUpgradeCost(
@@ -700,7 +704,10 @@ export function getSkillPurchaseCost(
   const base = BALANCE_CONFIG.skillLearnBaseCost[category] + unlockLevel * 18;
   if (targetLevel <= 1) return base;
   const stepCost = getSkillUpgradeBaseCostForTargetLevel(targetLevel);
-  return Math.round(stepCost + unlockLevel * 20);
+  const raw = stepCost + unlockLevel * 20;
+  return Number.isFinite(raw)
+    ? Math.min(Number.MAX_SAFE_INTEGER, Math.round(raw))
+    : Number.MAX_SAFE_INTEGER;
 }
 
 let runtimeMaxLevel: number = BALANCE_CONFIG.maxLevel;

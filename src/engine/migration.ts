@@ -1132,7 +1132,7 @@ function sanitizeGearSkills(
       if (!skill && !isModId) continue;
       // Strictly strip any cross-class skill when definition is active!
       if (skill && !isSkillAllowedForClass(skill, classId)) continue;
-      // Sanity clamp 1..20 only; never lower stored levels when admin cap drops.
+      // Sanity clamp 1..MAX_SKILL_MAX_LEVEL only; never lower stored levels when admin cap drops.
       const lv = Math.max(
         1,
         Math.min(MAX_SKILL_MAX_LEVEL, Math.floor(Number(rawLv) || 1))

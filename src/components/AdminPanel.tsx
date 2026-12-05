@@ -87,7 +87,6 @@ import {
   getActiveSlotUnlockGearLevel,
   getEffectiveSkillMaxLevel,
   getMaxLevel,
-  getSkillUpgradeBaseCostForTargetLevel,
   getUnlockedActiveSlots,
   getUnlockedPassiveSlots,
   MAX_RESTORE_PCT_CAP,
@@ -2688,11 +2687,9 @@ export function AdminPanel() {
                   description={t('admin.skillsSection.limits.desc')}
                 >
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    {/* Skill Max Level (1..20) */}
+                    {/* Skill Max Level (1+) */}
                     {(() => {
                       const effMax = getEffectiveSkillMaxLevel(adminConfig);
-                      const maxLvCost =
-                        effMax >= 2 ? getSkillUpgradeBaseCostForTargetLevel(effMax) : 0;
                       const factor = sanitizePassiveScaleAfter5(
                         adminConfig.passiveScaleAfter5
                       );
@@ -2731,7 +2728,6 @@ export function AdminPanel() {
                             >
                               {t('admin.skillMaxLevelExample', {
                                 max: effMax,
-                                cost: maxLvCost.toLocaleString(),
                               })}
                             </p>
                           </label>
