@@ -56,7 +56,7 @@ describe('TASK E1b — Events Admin CP, TopHud chip/popover & toasts', () => {
 
     act(() => {
       container!
-        .querySelector<HTMLButtonElement>('[data-testid="admin-tab-starter"]')!
+        .querySelector<HTMLButtonElement>('[data-testid="admin-tab-campaign"]')!
         .click();
     });
 
@@ -135,7 +135,7 @@ describe('TASK E1b — Events Admin CP, TopHud chip/popover & toasts', () => {
 
     act(() => {
       container!
-        .querySelector<HTMLButtonElement>('[data-testid="admin-tab-starter"]')!
+        .querySelector<HTMLButtonElement>('[data-testid="admin-tab-campaign"]')!
         .click();
     });
     act(() => {
@@ -176,6 +176,9 @@ describe('TASK E1b — Events Admin CP, TopHud chip/popover & toasts', () => {
 
   it('3) chip is hidden with 0 active events, shows "2 sự kiện" with 2 and popover lists names + remaining', () => {
     act(() => {
+      useGameStore.getState().adminUpdateConfig({
+        events: cloneDefaultEvents().map((ev) => ({ ...ev, enabled: false })),
+      });
       root!.render(createElement(TopHud));
     });
     expect(container!.querySelector('[data-testid="tophud-event-chip"]')).toBeNull();
@@ -194,9 +197,10 @@ describe('TASK E1b — Events Admin CP, TopHud chip/popover & toasts', () => {
       priority: 80,
     };
 
-    const nextEvents = cloneDefaultEvents().map((ev) =>
-      ev.id === 'sys_wp_week' ? { ...ev, enabled: true } : ev
-    );
+    const nextEvents = cloneDefaultEvents().map((ev) => ({
+      ...ev,
+      enabled: ev.id === 'sys_wp_week',
+    }));
     nextEvents.push(customCombatEvent);
 
     act(() => {

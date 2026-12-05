@@ -14,6 +14,7 @@ import type {
   VoiceTrigger,
 } from '../types/game';
 import { hashSeed, mulberry32 } from './mapGenerator';
+import { displayUnitName } from './statusEngine';
 
 export const VOICE_TRIGGERS: readonly VoiceTrigger[] = [
   'startTaunt',
@@ -222,10 +223,11 @@ export function emitVoice(
     };
   }
 
+  const speakerLogName = displayUnitName(unit, 'ally');
   const logEntry: CombatLogEntry = {
     id: `log_voice_${vAfterLine.seed}_${vAfterLine.counter}`,
     round,
-    actorName: unit.name,
+    actorName: speakerLogName,
     actorSide: unit.side,
     actorIsPlayer: unit.isPlayer,
     actorIsBoss: unit.isBoss,
@@ -233,7 +235,7 @@ export function emitVoice(
     category: 'voice',
     templateKey: 'log.voice',
     params: {
-      actor: unit.name,
+      actor: speakerLogName,
       line,
       trigger,
     },

@@ -35,6 +35,7 @@ import {
   useBuffCard as useBuffCardEngine,
   type UseBuffCardResult,
 } from '../engine/buffCards';
+import { displayUnitName } from '../engine/statusEngine';
 import {
   applyEventModifiersToBattleRewards,
   decrementCombatEventsAfterBattle,
@@ -93,6 +94,10 @@ import {
   undoAutoEquipSnapshot,
 } from '../engine/autoEquip';
 import {
+  applyBattleFund,
+  applyExchangeNationWp,
+} from '../engine/battleFund';
+import {
   applyVoucherRefund,
   computeDefeatExpPenalty,
   computeRepairFee,
@@ -117,6 +122,47 @@ import {
   pickFluxAutoCount,
   sanitizeFluxAutoConfig,
 } from '../engine/fluxAuto';
+import { advanceBaseLifeToDay } from '../engine/baseLife';
+import {
+  buyBaseSupply as applyBuyBaseSupply,
+  hireBaseSupport,
+  recruitBaseGarrison,
+  transferCommanderCreditsToNation,
+  type BaseEconomyActionResult,
+  type BaseEconomyPayer,
+} from '../engine/baseEconomy';
+import {
+  cancelBaseBuild,
+  startBaseBuild,
+  type BaseBuildActionResult,
+} from '../engine/baseBuildingsEngine';
+import {
+  applyMissionBattleWin,
+  registerMissionBattleSourceProvider,
+  scoutMissionAtBase,
+  type ScoutMissionResult,
+} from '../engine/baseMissions';
+import { sanitizeBaseLifeConfig } from '../engine/baseLifeConfig';
+import { sanitizeNationConfig } from '../engine/nationConfig';
+import { refreshBaseEffects } from '../engine/baseEffects';
+import {
+  applyAssignManager,
+  applyDismissManager,
+  applyHireManager,
+  applyRecallManager,
+  applySetManagerLock,
+  applySetManagersAuto,
+  processManagerTransferArrivals,
+} from '../engine/managers';
+import {
+  applyWithdrawNationToCommander,
+  resolveInboxItem as resolveNationInboxItem,
+} from '../engine/nationInbox';
+import {
+  applySetPolicySlot,
+  applySetPolicySlotAuto,
+} from '../engine/nationPolicies';
+import { applyPostBattleGarrisonConsequences } from '../engine/chiVien';
 import { buildEnrageActivationLogs } from '../engine/enrage';
 import {
   equipItemOnGear,
@@ -168,6 +214,8 @@ import {
   sanitizeBaseSiegeConfig,
 } from '../engine/baseSiege';
 import {
+  applyDefaultAutoSuppliesOnToPilot,
+  applyDefaultSwitchesOn,
   createDefaultAdminConfig,
   createFreshCampaignState,
   CURRENT_SAVE_VERSION,
@@ -175,9 +223,18 @@ import {
   migrateSaveData,
   sanitizeCardFramesPerRowDesktop,
   sanitizeCardFramesPerRowPhone,
+  sanitizeFrameFxConfig,
   sanitizeLogExpandedRecentRounds,
+  sanitizeSwitchesOnV1,
+  sanitizeThreatConfig,
+  sanitizeWorldClock,
+  sanitizeWorldTimeConfig,
   type PersistedCampaignState,
 } from '../engine/migration';
+import {
+  initEnemyFactionState,
+  syncEnemyManagers,
+} from '../engine/enemyFaction';
 import {
   moveAllUnusedToWarehouse as moveAllUnusedToWarehouseEngine,
   moveToBox as moveToBoxEngine,
@@ -335,7 +392,13 @@ import {
   getTotalAvailablePointsForLevel,
   resetGearStatAllocations,
 } from '../engine/stats';
-import { resetWorldClock } from '../engine/worldClock';
+import {
+  getDerivedSecondsPerDay,
+  resetWorldClock,
+  settleWorldClock,
+  tickWorld,
+  type WorldTickResult,
+} from '../engine/worldClock';
 import {
   chooseAction,
   createBlankTacticsRule,
@@ -366,6 +429,13 @@ import type {
   BattleRoundSnapshot,
   BattleSpeed,
   BattleState,
+  ManagerActionPayer,
+  ManagerActionResult,
+  NationInboxActionResult,
+  NationInboxChoice,
+  NationWithdrawResult,
+  PolicyActionResult,
+  WpExchangeResult,
   BattleSummary,
   BattleViewMode,
   CardShopChestKind,
@@ -409,7 +479,11 @@ import type {
 } from '../types/game';
 import {
   sanitizeCardPopupEndScalePct,
+  sanitizeCardPopupFlightDir,
   sanitizeCardPopupFlightMs,
+  sanitizeCardPopupFontSizes,
+  sanitizeCardPopupLaneMap,
+  sanitizeCardPopupLanesEnabled,
   sanitizeCardPopupMaxConcurrent,
   sanitizeCardPopupStaggerMs,
   sanitizeCardPopupStartScalePct,
@@ -576,6 +650,8 @@ interface GameStoreState {
   battle: BattleState | null;
   adminUnlocked: boolean;
   adminPanelOpen: boolean;
+  libraryWideView: boolean;
+  openBaseScreenId: string | null;
   autoBattleEnabled: boolean;
   tacticsModalOpen: boolean;
   autoRepeatLimit: AutoRepeatLimit;
@@ -593,6 +669,12 @@ interface GameStoreState {
   autoEquipUndo: AutoEquipUndoSnapshot | null;
   hasImportBackup: boolean;
   lastRaidNotice: RaidStrikeResult[] | null;
+  pendingMonthTicks: number;
+  pendingDays: number;
+  lastMonthTicks: {
+    lastSummary: MonthAdvanceSummary | null;
+    count: number;
+  } | null;
 
   // Language
   setLanguage: (lang: Language) => void;
@@ -600,6 +682,8 @@ interface GameStoreState {
   // Navigation & Campaign creation
   setScreen: (screen: ScreenState) => void;
   setActiveTab: (tab: BaseTab) => void;
+  setLibraryWideView: (wide: boolean) => void;
+  openBaseScreen: (sectorId: string | null) => void;
   setShopSubTab: (subTab: ShopSubTab) => void;
   openWarPointShop: () => void;
   startCampaign: (pilotName?: string, starterClassId?: MechClassId) => void;
@@ -627,10 +711,59 @@ interface GameStoreState {
     healed?: number;
   };
   advanceMonth: () => MonthAdvanceSummary;
+  tickWorldClock: (nowMs?: number) => WorldTickResult;
+  setWorldMonthSeconds: (monthSeconds: number, nowMs?: number) => void;
+  setWorldPaused: (paused: boolean, nowMs?: number) => void;
+  clearLastMonthTicks: () => void;
   clearRaidNotice: () => void;
   hireWingmanAtBase: (sectorId: string, classId?: MechClassId) => BaseActionResult;
   acceptMissionAtBase: (sectorId: string) => BaseActionResult;
   useEngineerAtBase: (sectorId: string) => BaseActionResult;
+  recruitGarrison: (
+    sectorId: string,
+    payer: BaseEconomyPayer
+  ) => Omit<BaseEconomyActionResult, 'pilot'>;
+  hireSupport: (
+    sectorId: string,
+    payer: BaseEconomyPayer
+  ) => Omit<BaseEconomyActionResult, 'pilot'>;
+  buyBaseSupply: (
+    sectorId: string,
+    payer: BaseEconomyPayer,
+    amount10s: number
+  ) => Omit<BaseEconomyActionResult, 'pilot'>;
+  setBaseAutoRefill: (sectorId: string, autoRefill: boolean) => void;
+  transferCommanderToNation: (
+    amount: number
+  ) => Omit<BaseEconomyActionResult, 'pilot'>;
+  startBuild: (
+    sectorId: string,
+    buildingId: string,
+    payer?: BaseEconomyPayer
+  ) => Omit<BaseBuildActionResult, 'pilot'>;
+  cancelBuild: (
+    sectorId: string,
+    buildingId?: string
+  ) => Omit<BaseBuildActionResult, 'pilot'>;
+  doScoutMission: (
+    sectorId: string,
+    missionId: string
+  ) => Omit<ScoutMissionResult, 'pilot'>;
+  hireManager: (id: string, payer: ManagerActionPayer) => ManagerActionResult;
+  assignManager: (id: string, sectorId: string) => ManagerActionResult;
+  recallManager: (id: string) => ManagerActionResult;
+  dismissManager: (id: string) => ManagerActionResult;
+  setManagerLock: (id: string, on: boolean) => ManagerActionResult;
+  setManagersAuto: (on: boolean) => ManagerActionResult;
+  resolveInboxItem: (
+    id: string,
+    choice: NationInboxChoice,
+    payer?: ManagerActionPayer
+  ) => NationInboxActionResult;
+  withdrawNationToCommander: (amount: number) => NationWithdrawResult;
+  exchangeNationWp: (wp: number) => WpExchangeResult;
+  setPolicySlot: (slot: number, id: string | null) => PolicyActionResult;
+  setPolicySlotAuto: (slot: number) => PolicyActionResult;
 
   // 3-Row Squad Formation actions
   moveSquadUnitRow: (
@@ -1142,6 +1275,7 @@ function finalizeBattleOutcome(
     {
       pilot: state.pilot,
       adminConfig: state.adminConfig,
+      battleKind: battle.kind,
       sectorId: battle.sectorId,
       nowMs: eventNowMs,
     }
@@ -1267,39 +1401,53 @@ function finalizeBattleOutcome(
     battle.sectorId,
     won,
     battleKind,
-    state.adminConfig.baseSiege
+    state.adminConfig.baseSiege,
+    state.adminConfig.nation,
+    state.adminConfig.baseLife
+  );
+  const battleFundRes = applyBattleFund(
+    baseConseq.pilot,
+    {
+      sectorId: battle.sectorId,
+      kind: battleKind,
+      valueCr: rewards.fullVictoryCredits,
+      valueWp: rewards.fullVictoryWp,
+      won,
+      retreated,
+    },
+    state.adminConfig,
+    Math.random
+  );
+  const pilotAfterLifeBattle = applyPostBattleGarrisonConsequences(
+    battleFundRes.pilot,
+    updatedUnits,
+    battle.sectorId,
+    battleKind,
+    won,
+    sanitizeBaseLifeConfig(state.adminConfig.baseLife)
   );
   const pilotAfterPirateClear =
     won && battleKind === 'event' && battle.sourceId
-      ? clearPirateIncidentById(baseConseq.pilot, battle.sourceId)
-      : baseConseq.pilot;
+      ? clearPirateIncidentById(pilotAfterLifeBattle, battle.sourceId)
+      : pilotAfterLifeBattle;
+  const pilotAfterMissionWin =
+    won && battleKind === 'mission' && battle.sourceId
+      ? applyMissionBattleWin(
+          pilotAfterPirateClear,
+          battle.sourceId,
+          state.adminConfig.baseLife
+        )
+      : pilotAfterPirateClear;
   const npcSupplyCfg = sanitizeNpcSupplyConfig(state.adminConfig.npcSupply);
   const pilotAfterSupplyDrain = drainSectorSupply(
-    pilotAfterPirateClear,
+    pilotAfterMissionWin,
     battle.sectorId,
     npcSupplyCfg
   );
-  // Advance campaign calendar 1 month after each completed non-retreat sortie
-  const monthAdvance = retreated
-    ? null
-    : advanceCampaignMonth(
-        pilotAfterSupplyDrain,
-        npcSupplyCfg.sector.regenPerMonth,
-        state.adminConfig.baseSiege
-      );
-  const monthStep = monthAdvance
-    ? {
-        pilot: spawnOnMonth(
-          monthAdvance.pilot,
-          state.adminConfig.pirates,
-          Math.random
-        ),
-      }
-    : { pilot: pilotAfterSupplyDrain };
-  const nextUnlockedSectors = mergeVisibleUnlockedSectors(monthStep.pilot);
+  const nextUnlockedSectors = mergeVisibleUnlockedSectors(pilotAfterSupplyDrain);
   const nextPilotBase: PilotAccount = ensureIdle(
     {
-      ...monthStep.pilot,
+      ...pilotAfterSupplyDrain,
       unlockedSectorIds: nextUnlockedSectors,
     },
     state.adminConfig.pirates,
@@ -1667,7 +1815,7 @@ function finalizeBattleOutcome(
     }
   }
 
-  return {
+  let finalizedResult: Partial<GameStoreState> = {
     pilot: nextPilot,
     shopStock: refreshedShopStock,
     supplyShopStock: refreshedSupplyShopStock,
@@ -1686,9 +1834,6 @@ function finalizeBattleOutcome(
     hasSaveData: true,
     autoRepeatSession: nextAutoRepeat,
     autoRepeatToast: nextAutoRepeatToast,
-    ...(monthAdvance && monthAdvance.raidResults.length > 0
-      ? { lastRaidNotice: monthAdvance.raidResults }
-      : {}),
     battle: {
       ...battle,
       units: updatedUnits,
@@ -1752,9 +1897,85 @@ function finalizeBattleOutcome(
         ...(supplyDrop ? { supplyDrop } : {}),
         ...(missionSupplyDrop ? { missionSupplyDrop } : {}),
         ...(baseConseq.siegeResult ? { siegeResult: baseConseq.siegeResult } : {}),
+        ...(battleFundRes.summary ? { baseFund: battleFundRes.summary } : {}),
       },
     },
   };
+
+  let pilotAfterPending = nextPilot;
+  let lifeRaidNotices: RaidStrikeResult[] = [];
+  if (state.pendingDays > 0) {
+    const baseLifeCfg = sanitizeBaseLifeConfig(state.adminConfig.baseLife);
+    if (baseLifeCfg.switches.life) {
+      const fallbackStartDay = Math.max(
+        0,
+        Math.floor(pilotAfterPending.worldClock.worldDay) - state.pendingDays
+      );
+      const lifeRes = advanceBaseLifeToDay(
+        pilotAfterPending,
+        baseLifeCfg,
+        Math.random,
+        fallbackStartDay,
+        state.adminConfig.baseSiege,
+        state.adminConfig.nation
+      );
+      pilotAfterPending = lifeRes.pilot;
+      lifeRaidNotices = lifeRes.raidNotices;
+    } else if (state.adminConfig.nation?.switches?.managers) {
+      pilotAfterPending = refreshBaseEffects(
+        processManagerTransferArrivals(
+          pilotAfterPending,
+          Math.floor(pilotAfterPending.worldClock.worldDay),
+          state.adminConfig.nation,
+          baseLifeCfg
+        ),
+        state.adminConfig
+      );
+    }
+  }
+
+  if (state.pendingMonthTicks > 0) {
+    const flushed = applyQueuedMonthTicks(
+      {
+        ...state,
+        ...finalizedResult,
+        pilot: pilotAfterPending,
+      },
+      state.pendingMonthTicks,
+      Math.random
+    );
+    const mergedRaidNotices =
+      lifeRaidNotices.length > 0
+        ? [
+            ...lifeRaidNotices,
+            ...(flushed.patch.lastRaidNotice ?? []),
+          ]
+        : flushed.patch.lastRaidNotice;
+    finalizedResult = {
+      ...finalizedResult,
+      ...flushed.patch,
+      ...(mergedRaidNotices && mergedRaidNotices.length > 0
+        ? { lastRaidNotice: mergedRaidNotices }
+        : {}),
+      pendingMonthTicks: 0,
+      pendingDays: 0,
+      lastMonthTicks: {
+        lastSummary: flushed.lastSummary,
+        count: flushed.count,
+      },
+    };
+  } else if (state.pendingDays > 0) {
+    finalizedResult = {
+      ...finalizedResult,
+      ...(pilotAfterPending !== nextPilot ? { pilot: pilotAfterPending } : {}),
+      ...(lifeRaidNotices.length > 0
+        ? { lastRaidNotice: lifeRaidNotices }
+        : {}),
+      pendingDays: 0,
+    };
+  }
+
+  return finalizedResult;
 }
 
 const initialFresh = createFreshCampaignState('Vance', 'striker');
@@ -1961,6 +2182,164 @@ function launchBattleForSector(
   });
 }
 
+export type MonthTickStateSlice = Pick<
+  GameStoreState,
+  | 'pilot'
+  | 'adminConfig'
+  | 'shopStock'
+  | 'supplyShopStock'
+  | 'supplyShopStockWp'
+  | 'voucherShopStockWp'
+  | 'cardShopStockWp'
+  | 'cardChestStockWp'
+  | 'crateShopStockWp'
+  | 'crateShopStockCredit'
+  | 'blackMarketOffer'
+  | 'supplyShopRefresh'
+  | 'wpMarketOffers'
+>;
+
+export function runMonthTick(
+  state: MonthTickStateSlice,
+  rng: () => number = Math.random
+): { summary: MonthAdvanceSummary; patch: Partial<GameStoreState> } {
+  const npcSupplyCfg = sanitizeNpcSupplyConfig(state.adminConfig.npcSupply);
+  const rawSummary = advanceCampaignMonth(
+    state.pilot,
+    npcSupplyCfg.sector.regenPerMonth,
+    state.adminConfig.baseSiege,
+    state.adminConfig.monthlyEconomy,
+    rng,
+    state.adminConfig.baseLife,
+    state.adminConfig.nation
+  );
+  const pilotAfterPirates = ensureIdle(
+    spawnOnMonth(rawSummary.pilot, state.adminConfig.pirates, rng),
+    state.adminConfig.pirates,
+    rng,
+    state.adminConfig
+  );
+  const summary: MonthAdvanceSummary = {
+    ...rawSummary,
+    pilot: pilotAfterPirates,
+  };
+  const activeGear = summary.pilot.gears[summary.pilot.activeGearId];
+  const nextShopStock = SHOP_STOCK_CONFIG.restockOnMonthAdvance
+    ? generateCategorizedShopStock(
+        activeGear.level,
+        buildShopOptionsFromState(summary.pilot, state.adminConfig)
+      )
+    : state.shopStock;
+  const nextSupplyShopStock = SHOP_STOCK_CONFIG.restockOnMonthAdvance
+    ? generateSupplyShopStock(
+        getMaxGearLevel(summary.pilot),
+        state.adminConfig,
+        SUPPLY_TEMPLATES
+      )
+    : state.supplyShopStock;
+  const nextSupplyShopStockWp = SHOP_STOCK_CONFIG.restockOnMonthAdvance
+    ? generateSupplyShopStockWp(
+        getMaxGearLevel(summary.pilot),
+        state.adminConfig,
+        nextSupplyShopStock.length,
+        SUPPLY_TEMPLATES
+      )
+    : state.supplyShopStockWp;
+  const nextVoucherShopStockWp = SHOP_STOCK_CONFIG.restockOnMonthAdvance
+    ? rollVoucherShopStockWp(state.adminConfig)
+    : state.voucherShopStockWp;
+  const nextCardStocks = SHOP_STOCK_CONFIG.restockOnMonthAdvance
+    ? rollCardShopStocks(summary.pilot.ownedOpeningCards, state.adminConfig)
+    : {
+        cardShopStockWp: sanitizeCardShopStock(
+          state.cardShopStockWp,
+          summary.pilot.ownedOpeningCards,
+          state.adminConfig
+        ),
+        cardChestStockWp: sanitizeCardChestStock(
+          state.cardChestStockWp,
+          summary.pilot.ownedOpeningCards,
+          state.adminConfig
+        ),
+      };
+  const nextCrateShopStockWp = SHOP_STOCK_CONFIG.restockOnMonthAdvance
+    ? rollCrateShopStockWp(state.adminConfig)
+    : (state.crateShopStockWp ?? []);
+  const nextCrateShopStockCredit = SHOP_STOCK_CONFIG.restockOnMonthAdvance
+    ? rollCrateShopStockCredit(state.adminConfig)
+    : (state.crateShopStockCredit ?? []);
+  const nextBlackMarketOffer = SHOP_STOCK_CONFIG.restockOnMonthAdvance
+    ? rollBlackMarketMedalOffer(state.adminConfig)
+    : (state.blackMarketOffer ?? null);
+  const nextSupplyShopRefresh: SupplyShopRefreshState =
+    SHOP_STOCK_CONFIG.restockOnMonthAdvance
+      ? { used: 0 }
+      : sanitizeSupplyShopRefresh(state.supplyShopRefresh);
+  const nextWpOffers = SHOP_STOCK_CONFIG.restockOnMonthAdvance
+    ? generateWpMarketOffers({
+        shipyardBonus: hasOperationalShipyard(summary.pilot),
+        adminConfig: state.adminConfig,
+      })
+    : state.wpMarketOffers;
+
+  const patch: Partial<GameStoreState> = {
+    pilot: summary.pilot,
+    shopStock: nextShopStock,
+    supplyShopStock: nextSupplyShopStock,
+    supplyShopStockWp: nextSupplyShopStockWp,
+    voucherShopStockWp: nextVoucherShopStockWp,
+    cardShopStockWp: nextCardStocks.cardShopStockWp,
+    cardChestStockWp: nextCardStocks.cardChestStockWp,
+    crateShopStockWp: nextCrateShopStockWp,
+    crateShopStockCredit: nextCrateShopStockCredit,
+    blackMarketOffer: nextBlackMarketOffer,
+    supplyShopRefresh: nextSupplyShopRefresh,
+    wpMarketOffers: nextWpOffers,
+    battlesUntilRestock: SHOP_STOCK_CONFIG.restockEveryNBattles,
+    hasSaveData: true,
+    ...(summary.raidResults.length > 0
+      ? { lastRaidNotice: summary.raidResults }
+      : {}),
+  };
+
+  return { summary, patch };
+}
+
+function applyQueuedMonthTicks(
+  state: MonthTickStateSlice,
+  count: number,
+  rng: () => number = Math.random
+): {
+  patch: Partial<GameStoreState>;
+  lastSummary: MonthAdvanceSummary | null;
+  count: number;
+} {
+  const safeCount = Math.max(0, Math.floor(count));
+  let working: MonthTickStateSlice = state;
+  let mergedPatch: Partial<GameStoreState> = {};
+  let lastSummary: MonthAdvanceSummary | null = null;
+
+  for (let i = 0; i < safeCount; i++) {
+    const res = runMonthTick(working, rng);
+    lastSummary = res.summary;
+    mergedPatch = {
+      ...mergedPatch,
+      ...res.patch,
+    };
+    working = {
+      ...working,
+      ...res.patch,
+      pilot: res.summary.pilot,
+    };
+  }
+
+  return {
+    patch: mergedPatch,
+    lastSummary,
+    count: safeCount,
+  };
+}
+
 export function isBattleActive(
   state?: Pick<GameStoreState, 'screen' | 'battle'>
 ): boolean {
@@ -1990,9 +2369,14 @@ export const useGameStore = create<GameStoreState>()(
       battle: null,
       adminUnlocked: readPersistedAdminUnlock(),
       adminPanelOpen: false,
+      libraryWideView: false,
+      openBaseScreenId: null,
       autoBattleEnabled: false,
       tacticsModalOpen: false,
       lastRaidNotice: null,
+      pendingMonthTicks: 0,
+      pendingDays: 0,
+      lastMonthTicks: null,
       autoRepeatLimit: 20,
       autoRepeatDefeatRule: initialDeviceLoopPrefs.defeatRule,
       autoRepeatDefeatStreakLimit: initialDeviceLoopPrefs.defeatStreakLimit,
@@ -2014,10 +2398,20 @@ export const useGameStore = create<GameStoreState>()(
         if (isBattleActive(get())) return;
         soundFx.playClick();
         if (screen === 'SHOP') {
-          set({ screen: 'HANGAR', activeTab: 'shop' });
+          set({
+            screen: 'HANGAR',
+            activeTab: 'shop',
+            libraryWideView: false,
+            openBaseScreenId: null,
+          });
           return;
         }
-        set({ screen });
+        set({
+          screen,
+          ...(screen !== 'HANGAR'
+            ? { libraryWideView: false, openBaseScreenId: null }
+            : {}),
+        });
       },
 
       setActiveTab: (activeTab) => {
@@ -2027,7 +2421,20 @@ export const useGameStore = create<GameStoreState>()(
           return;
         }
         soundFx.playClick();
-        set({ screen: 'HANGAR', activeTab });
+        set({
+          screen: 'HANGAR',
+          activeTab,
+          ...(activeTab !== 'library' ? { libraryWideView: false } : {}),
+          ...(activeTab !== 'map' ? { openBaseScreenId: null } : {}),
+        });
+      },
+
+      setLibraryWideView: (libraryWideView) => {
+        set({ libraryWideView });
+      },
+
+      openBaseScreen: (openBaseScreenId) => {
+        set({ openBaseScreenId });
       },
 
       setShopSubTab: (shopSubTab) => {
@@ -2038,7 +2445,13 @@ export const useGameStore = create<GameStoreState>()(
       openWarPointShop: () => {
         if (isBattleActive(get())) return;
         soundFx.playClick();
-        set({ screen: 'HANGAR', activeTab: 'shop', shopSubTab: 'warpoints' });
+        set({
+          screen: 'HANGAR',
+          activeTab: 'shop',
+          shopSubTab: 'warpoints',
+          libraryWideView: false,
+          openBaseScreenId: null,
+        });
       },
 
       startCampaign: (pilotName, starterClassId) => {
@@ -2152,6 +2565,9 @@ export const useGameStore = create<GameStoreState>()(
           quickSellUndo: null,
           autoEquipUndo: null,
           hasImportBackup: false,
+          pendingMonthTicks: 0,
+          pendingDays: 0,
+          lastMonthTicks: null,
         });
       },
 
@@ -2943,6 +3359,355 @@ export const useGameStore = create<GameStoreState>()(
         return res;
       },
 
+      recruitGarrison: (sectorId, payer) => {
+        const state = get();
+        const res = recruitBaseGarrison(
+          state.pilot,
+          sectorId,
+          payer,
+          state.adminConfig.baseLife
+        );
+        if (res.ok && res.pilot) {
+          soundFx.playConfirm();
+          set({ pilot: res.pilot, hasSaveData: true });
+          return { ok: true, cost: res.cost };
+        }
+        return { ok: false, reason: res.reason };
+      },
+
+      hireSupport: (sectorId, payer) => {
+        const state = get();
+        const res = hireBaseSupport(
+          state.pilot,
+          sectorId,
+          payer,
+          state.adminConfig.baseLife
+        );
+        if (res.ok && res.pilot) {
+          soundFx.playConfirm();
+          set({ pilot: res.pilot, hasSaveData: true });
+          return { ok: true, cost: res.cost };
+        }
+        return { ok: false, reason: res.reason };
+      },
+
+      buyBaseSupply: (sectorId, payer, amount10s) => {
+        const state = get();
+        const res = applyBuyBaseSupply(
+          state.pilot,
+          sectorId,
+          payer,
+          amount10s,
+          state.adminConfig.baseLife
+        );
+        if (res.ok && res.pilot) {
+          soundFx.playConfirm();
+          set({ pilot: res.pilot, hasSaveData: true });
+          return { ok: true, cost: res.cost };
+        }
+        return { ok: false, reason: res.reason };
+      },
+
+      setBaseAutoRefill: (sectorId, autoRefill) => {
+        const state = get();
+        const baseState = state.pilot.baseStates?.[sectorId];
+        if (!baseState || baseState.faction !== 'allied' || !baseState.life) {
+          return;
+        }
+        set({
+          pilot: {
+            ...state.pilot,
+            baseStates: {
+              ...state.pilot.baseStates,
+              [sectorId]: {
+                ...baseState,
+                life: {
+                  ...baseState.life,
+                  autoRefill,
+                },
+              },
+            },
+          },
+          hasSaveData: true,
+        });
+      },
+
+      transferCommanderToNation: (amount) => {
+        const state = get();
+        const res = transferCommanderCreditsToNation(
+          state.pilot,
+          amount,
+          state.adminConfig.baseLife,
+          state.adminConfig.nation
+        );
+        if (res.ok && res.pilot) {
+          soundFx.playConfirm();
+          set({ pilot: res.pilot, hasSaveData: true });
+          return { ok: true, cost: res.cost };
+        }
+        return { ok: false, reason: res.reason };
+      },
+
+      startBuild: (sectorId, buildingId, payer = 'base') => {
+        const state = get();
+        const res = startBaseBuild(
+          state.pilot,
+          sectorId,
+          buildingId,
+          payer,
+          state.adminConfig.baseLife
+        );
+        if (res.ok && res.pilot) {
+          soundFx.playConfirm();
+          set({ pilot: res.pilot, hasSaveData: true });
+          return {
+            ok: true,
+            cost: res.cost,
+            days: res.days,
+            payer: res.payer,
+          };
+        }
+        return {
+          ok: false,
+          reason: res.reason,
+          ...(res.cost !== undefined ? { cost: res.cost } : {}),
+          ...(res.days !== undefined ? { days: res.days } : {}),
+        };
+      },
+
+      cancelBuild: (sectorId, buildingId) => {
+        const state = get();
+        const res = cancelBaseBuild(
+          state.pilot,
+          sectorId,
+          buildingId,
+          state.adminConfig.baseLife
+        );
+        if (res.ok && res.pilot) {
+          soundFx.playConfirm();
+          set({ pilot: res.pilot, hasSaveData: true });
+          return {
+            ok: true,
+            refund: res.refund,
+            payer: res.payer,
+          };
+        }
+        return { ok: false, reason: res.reason };
+      },
+
+      doScoutMission: (sectorId, missionId) => {
+        const state = get();
+        const res = scoutMissionAtBase(
+          state.pilot,
+          sectorId,
+          missionId,
+          state.adminConfig.baseLife
+        );
+        if (res.ok && res.pilot) {
+          soundFx.playConfirm();
+          set({ pilot: res.pilot, hasSaveData: true });
+          return { ok: true };
+        }
+        return { ok: false, reason: res.reason };
+      },
+
+      hireManager: (id, payer) => {
+        const state = get();
+        const res = applyHireManager(
+          state.pilot,
+          id,
+          payer,
+          state.adminConfig.nation
+        );
+        if (res.ok && res.pilot) {
+          soundFx.playConfirm();
+          const nextPilot = refreshBaseEffects(res.pilot, state.adminConfig);
+          set({ pilot: nextPilot, hasSaveData: true });
+          return { ok: true, cost: res.cost };
+        }
+        return { ok: false, reason: res.reason };
+      },
+
+      assignManager: (id, sectorId) => {
+        const state = get();
+        const res = applyAssignManager(
+          state.pilot,
+          id,
+          sectorId,
+          state.adminConfig.nation,
+          state.adminConfig.baseLife
+        );
+        if (res.ok && res.pilot) {
+          soundFx.playConfirm();
+          const nextPilot = refreshBaseEffects(res.pilot, state.adminConfig);
+          set({ pilot: nextPilot, hasSaveData: true });
+          return { ok: true };
+        }
+        return { ok: false, reason: res.reason };
+      },
+
+      recallManager: (id) => {
+        const state = get();
+        const res = applyRecallManager(
+          state.pilot,
+          id,
+          state.adminConfig.nation
+        );
+        if (res.ok && res.pilot) {
+          soundFx.playConfirm();
+          const nextPilot = refreshBaseEffects(res.pilot, state.adminConfig);
+          set({ pilot: nextPilot, hasSaveData: true });
+          return { ok: true };
+        }
+        return { ok: false, reason: res.reason };
+      },
+
+      dismissManager: (id) => {
+        const state = get();
+        const res = applyDismissManager(
+          state.pilot,
+          id,
+          state.adminConfig.nation
+        );
+        if (res.ok && res.pilot) {
+          soundFx.playConfirm();
+          const nextPilot = refreshBaseEffects(res.pilot, state.adminConfig);
+          set({ pilot: nextPilot, hasSaveData: true });
+          return { ok: true };
+        }
+        return { ok: false, reason: res.reason };
+      },
+
+      setManagerLock: (id, on) => {
+        const state = get();
+        const res = applySetManagerLock(
+          state.pilot,
+          id,
+          on,
+          state.adminConfig.nation
+        );
+        if (res.ok && res.pilot) {
+          const nextPilot = refreshBaseEffects(res.pilot, state.adminConfig);
+          set({ pilot: nextPilot, hasSaveData: true });
+          return { ok: true };
+        }
+        return { ok: false, reason: res.reason };
+      },
+
+      setManagersAuto: (on) => {
+        const state = get();
+        const res = applySetManagersAuto(
+          state.pilot,
+          on,
+          state.adminConfig.nation
+        );
+        if (res.ok && res.pilot) {
+          const nextPilot = refreshBaseEffects(res.pilot, state.adminConfig);
+          set({ pilot: nextPilot, hasSaveData: true });
+          return { ok: true };
+        }
+        return { ok: false, reason: res.reason };
+      },
+
+      resolveInboxItem: (id, choice, payer) => {
+        const state = get();
+        const res = resolveNationInboxItem(
+          state.pilot,
+          id,
+          choice,
+          payer,
+          state.adminConfig.nation,
+          state.adminConfig.baseLife,
+          'commander'
+        );
+        if (res.ok && res.pilot) {
+          soundFx.playConfirm();
+          const nextPilot = refreshBaseEffects(res.pilot, state.adminConfig);
+          set({ pilot: nextPilot, hasSaveData: true });
+          return { ok: true, item: res.item };
+        }
+        return { ok: false, reason: res.reason };
+      },
+
+      withdrawNationToCommander: (amount) => {
+        const state = get();
+        const res = applyWithdrawNationToCommander(
+          state.pilot,
+          amount,
+          state.adminConfig.nation
+        );
+        if (res.ok && res.pilot) {
+          soundFx.playConfirm();
+          set({ pilot: res.pilot, hasSaveData: true });
+          return {
+            ok: true,
+            amount: res.amount,
+            remainingLimit: res.remainingLimit,
+          };
+        }
+        return {
+          ok: false,
+          reason: res.reason,
+          ...(res.remainingLimit !== undefined
+            ? { remainingLimit: res.remainingLimit }
+            : {}),
+        };
+      },
+
+      exchangeNationWp: (wp) => {
+        const state = get();
+        const res = applyExchangeNationWp(state.pilot, wp, state.adminConfig);
+        if (res.ok && res.pilot) {
+          soundFx.playConfirm();
+          set({ pilot: res.pilot, hasSaveData: true });
+          return {
+            ok: true,
+            wpSpent: res.wpSpent,
+            crGained: res.crGained,
+            remaining: res.remaining,
+          };
+        }
+        return {
+          ok: false,
+          reason: res.reason,
+          ...(res.remaining !== undefined ? { remaining: res.remaining } : {}),
+        };
+      },
+
+      setPolicySlot: (slot, id) => {
+        const state = get();
+        const res = applySetPolicySlot(
+          state.pilot,
+          slot,
+          id,
+          state.adminConfig.nation,
+          state.adminConfig.baseLife
+        );
+        if (res.ok && res.pilot) {
+          soundFx.playConfirm();
+          const nextPilot = refreshBaseEffects(res.pilot, state.adminConfig);
+          set({ pilot: nextPilot, hasSaveData: true });
+          return { ok: true };
+        }
+        return { ok: false, reason: res.reason };
+      },
+
+      setPolicySlotAuto: (slot) => {
+        const state = get();
+        const res = applySetPolicySlotAuto(
+          state.pilot,
+          slot,
+          state.adminConfig.nation
+        );
+        if (res.ok && res.pilot) {
+          soundFx.playConfirm();
+          const nextPilot = refreshBaseEffects(res.pilot, state.adminConfig);
+          set({ pilot: nextPilot, hasSaveData: true });
+          return { ok: true };
+        }
+        return { ok: false, reason: res.reason };
+      },
+
       repairBaseHp: (sectorId) => {
         const state = get();
         if (isBattleActive(state) || state.autoRepeatSession?.active) {
@@ -3001,110 +3766,234 @@ export const useGameStore = create<GameStoreState>()(
 
       advanceMonth: () => {
         const state = get();
-        const npcSupplyCfg = sanitizeNpcSupplyConfig(
-          state.adminConfig.npcSupply
-        );
-        const rawSummary = advanceCampaignMonth(
-          state.pilot,
-          npcSupplyCfg.sector.regenPerMonth,
-          state.adminConfig.baseSiege,
-          state.adminConfig.monthlyEconomy,
+        const worldTime = sanitizeWorldTimeConfig(state.adminConfig.worldTime);
+        const clock = sanitizeWorldClock(state.pilot.worldClock);
+        const nowMs = Date.now();
+        const targetWorldDay =
+          clock.nextMonthAtDay !== null && clock.nextMonthAtDay !== undefined
+            ? clock.nextMonthAtDay
+            : clock.worldDay + worldTime.daysPerMonth;
+        const nextMonthAtDay = targetWorldDay + worldTime.daysPerMonth;
+        const updatedClock = {
+          ...clock,
+          worldDay: targetWorldDay,
+          nextMonthAtDay,
+          lastTickAt:
+            clock.lastTickAt === null
+              ? nowMs
+              : Math.max(clock.lastTickAt, nowMs),
+          speedMode: 'custom' as const,
+          secondsPerDay: getDerivedSecondsPerDay(worldTime),
+        };
+        const res = runMonthTick(
+          {
+            ...state,
+            pilot: {
+              ...state.pilot,
+              worldClock: updatedClock,
+            },
+          },
           Math.random
         );
-        const pilotAfterPirates = ensureIdle(
-          spawnOnMonth(
-            rawSummary.pilot,
-            state.adminConfig.pirates,
-            Math.random
-          ),
-          state.adminConfig.pirates,
-          Math.random,
-          state.adminConfig
-        );
-        const summary: MonthAdvanceSummary = {
-          ...rawSummary,
-          pilot: pilotAfterPirates,
-        };
         soundFx.playConfirm();
-        const activeGear = summary.pilot.gears[summary.pilot.activeGearId];
-        const nextShopStock = SHOP_STOCK_CONFIG.restockOnMonthAdvance
-          ? generateCategorizedShopStock(
-              activeGear.level,
-              buildShopOptionsFromState(summary.pilot, state.adminConfig)
-            )
-          : state.shopStock;
-        const nextSupplyShopStock = SHOP_STOCK_CONFIG.restockOnMonthAdvance
-          ? generateSupplyShopStock(
-              getMaxGearLevel(summary.pilot),
-              state.adminConfig,
-              SUPPLY_TEMPLATES
-            )
-          : state.supplyShopStock;
-        const nextSupplyShopStockWp = SHOP_STOCK_CONFIG.restockOnMonthAdvance
-          ? generateSupplyShopStockWp(
-              getMaxGearLevel(summary.pilot),
-              state.adminConfig,
-              nextSupplyShopStock.length,
-              SUPPLY_TEMPLATES
-            )
-          : state.supplyShopStockWp;
-        const nextVoucherShopStockWp = SHOP_STOCK_CONFIG.restockOnMonthAdvance
-          ? rollVoucherShopStockWp(state.adminConfig)
-          : state.voucherShopStockWp;
-        const nextCardStocks = SHOP_STOCK_CONFIG.restockOnMonthAdvance
-          ? rollCardShopStocks(summary.pilot.ownedOpeningCards, state.adminConfig)
-          : {
-              cardShopStockWp: sanitizeCardShopStock(
-                state.cardShopStockWp,
-                summary.pilot.ownedOpeningCards,
-                state.adminConfig
-              ),
-              cardChestStockWp: sanitizeCardChestStock(
-                state.cardChestStockWp,
-                summary.pilot.ownedOpeningCards,
-                state.adminConfig
-              ),
-            };
-        const nextCrateShopStockWp = SHOP_STOCK_CONFIG.restockOnMonthAdvance
-          ? rollCrateShopStockWp(state.adminConfig)
-          : (state.crateShopStockWp ?? []);
-        const nextCrateShopStockCredit = SHOP_STOCK_CONFIG.restockOnMonthAdvance
-          ? rollCrateShopStockCredit(state.adminConfig)
-          : (state.crateShopStockCredit ?? []);
-        const nextBlackMarketOffer = SHOP_STOCK_CONFIG.restockOnMonthAdvance
-          ? rollBlackMarketMedalOffer(state.adminConfig)
-          : (state.blackMarketOffer ?? null);
-        const nextSupplyShopRefresh: SupplyShopRefreshState =
-          SHOP_STOCK_CONFIG.restockOnMonthAdvance
-            ? { used: 0 }
-            : sanitizeSupplyShopRefresh(state.supplyShopRefresh);
-        const nextWpOffers = SHOP_STOCK_CONFIG.restockOnMonthAdvance
-          ? generateWpMarketOffers({
-              shipyardBonus: hasOperationalShipyard(summary.pilot),
-              adminConfig: state.adminConfig,
-            })
-          : state.wpMarketOffers;
         set({
-          pilot: summary.pilot,
-          shopStock: nextShopStock,
-          supplyShopStock: nextSupplyShopStock,
-          supplyShopStockWp: nextSupplyShopStockWp,
-          voucherShopStockWp: nextVoucherShopStockWp,
-          cardShopStockWp: nextCardStocks.cardShopStockWp,
-          cardChestStockWp: nextCardStocks.cardChestStockWp,
-          crateShopStockWp: nextCrateShopStockWp,
-          crateShopStockCredit: nextCrateShopStockCredit,
-          blackMarketOffer: nextBlackMarketOffer,
-          supplyShopRefresh: nextSupplyShopRefresh,
-          wpMarketOffers: nextWpOffers,
-          battlesUntilRestock: SHOP_STOCK_CONFIG.restockEveryNBattles,
-          hasSaveData: true,
-          ...(summary.raidResults.length > 0
-            ? { lastRaidNotice: summary.raidResults }
-            : {}),
+          ...res.patch,
+          lastMonthTicks: {
+            lastSummary: res.summary,
+            count: 1,
+          },
         });
-        return summary;
+        return res.summary;
       },
+
+      tickWorldClock: (nowMs = Date.now()) => {
+        const state = get();
+        const battleActive = isBattleActive(state);
+        const worldTime = sanitizeWorldTimeConfig(state.adminConfig.worldTime);
+        const tickResult = tickWorld(
+          state.pilot.worldClock,
+          worldTime,
+          nowMs,
+          battleActive
+        );
+        const pilotWithClock: PilotAccount = {
+          ...state.pilot,
+          worldClock: tickResult.clock,
+        };
+
+        if (battleActive) {
+          const nextPendingMonths = Math.min(
+            worldTime.maxMonthsPerTick,
+            state.pendingMonthTicks + tickResult.monthsDue
+          );
+          const nextPendingDays = Math.min(
+            Math.floor(worldTime.maxCatchUpDays),
+            state.pendingDays + tickResult.daysCrossed
+          );
+          set({
+            pilot: pilotWithClock,
+            pendingMonthTicks: nextPendingMonths,
+            pendingDays: nextPendingDays,
+          });
+          return tickResult;
+        }
+
+        const baseLifeCfg = sanitizeBaseLifeConfig(state.adminConfig.baseLife);
+        const lifeRes = baseLifeCfg.switches.life
+          ? advanceBaseLifeToDay(
+              pilotWithClock,
+              baseLifeCfg,
+              Math.random,
+              Math.floor(state.pilot.worldClock.worldDay),
+              state.adminConfig.baseSiege,
+              state.adminConfig.nation
+            )
+          : state.adminConfig.nation?.switches?.managers
+            ? {
+                pilot: refreshBaseEffects(
+                  processManagerTransferArrivals(
+                    pilotWithClock,
+                    Math.floor(pilotWithClock.worldClock.worldDay),
+                    state.adminConfig.nation,
+                    baseLifeCfg
+                  ),
+                  state.adminConfig
+                ),
+                blocksRun: 0,
+                news: [],
+                raidNotices: [],
+              }
+            : { pilot: pilotWithClock, blocksRun: 0, news: [], raidNotices: [] };
+        const pilotAfterLife = lifeRes.pilot;
+
+        const totalMonthsDue = Math.min(
+          worldTime.maxMonthsPerTick,
+          state.pendingMonthTicks + tickResult.monthsDue
+        );
+        if (totalMonthsDue > 0) {
+          const applied = applyQueuedMonthTicks(
+            {
+              ...state,
+              pilot: pilotAfterLife,
+            },
+            totalMonthsDue,
+            Math.random
+          );
+          const mergedRaidNotices =
+            lifeRes.raidNotices.length > 0
+              ? [
+                  ...lifeRes.raidNotices,
+                  ...(applied.patch.lastRaidNotice ?? []),
+                ]
+              : applied.patch.lastRaidNotice;
+          set({
+            ...applied.patch,
+            ...(mergedRaidNotices && mergedRaidNotices.length > 0
+              ? { lastRaidNotice: mergedRaidNotices }
+              : {}),
+            pendingMonthTicks: 0,
+            pendingDays: 0,
+            lastMonthTicks: {
+              lastSummary: applied.lastSummary,
+              count: applied.count,
+            },
+          });
+        } else {
+          set({
+            pilot: pilotAfterLife,
+            ...(lifeRes.raidNotices.length > 0
+              ? { lastRaidNotice: lifeRes.raidNotices }
+              : {}),
+            ...(state.pendingMonthTicks !== 0 || state.pendingDays !== 0
+              ? { pendingMonthTicks: 0, pendingDays: 0 }
+              : {}),
+          });
+        }
+        return tickResult;
+      },
+
+      setWorldMonthSeconds: (monthSeconds, nowMs = Date.now()) => {
+        const state = get();
+        const oldWorldTime = sanitizeWorldTimeConfig(state.adminConfig.worldTime);
+        const oldClock = sanitizeWorldClock(state.pilot.worldClock);
+        const battleActive = isBattleActive(state);
+
+        const preparedOldClock = {
+          ...oldClock,
+          speedMode: 'custom' as const,
+          secondsPerDay: getDerivedSecondsPerDay(oldWorldTime),
+        };
+        const settledClock =
+          battleActive && oldWorldTime.pauseInBattle
+            ? {
+                ...preparedOldClock,
+                lastTickAt:
+                  preparedOldClock.lastTickAt === null
+                    ? nowMs
+                    : Math.max(preparedOldClock.lastTickAt, nowMs),
+              }
+            : settleWorldClock(
+                preparedOldClock,
+                nowMs,
+                oldWorldTime.maxCatchUpDays
+              );
+
+        const nextWorldTime = sanitizeWorldTimeConfig({
+          ...oldWorldTime,
+          monthSeconds,
+        });
+        const nextClock = {
+          ...settledClock,
+          speedMode: 'custom' as const,
+          secondsPerDay: getDerivedSecondsPerDay(nextWorldTime),
+          nextMonthAtDay: oldClock.nextMonthAtDay ?? null,
+        };
+
+        set({
+          adminConfig: {
+            ...state.adminConfig,
+            worldTime: nextWorldTime,
+          },
+          pilot: {
+            ...state.pilot,
+            worldClock: nextClock,
+          },
+        });
+      },
+
+      setWorldPaused: (paused, nowMs = Date.now()) => {
+        const state = get();
+        const worldTime = sanitizeWorldTimeConfig(state.adminConfig.worldTime);
+        const clock = sanitizeWorldClock(state.pilot.worldClock);
+        const battleActive = isBattleActive(state);
+        const preparedClock = {
+          ...clock,
+          speedMode: 'custom' as const,
+          secondsPerDay: getDerivedSecondsPerDay(worldTime),
+        };
+        const settledClock =
+          battleActive && worldTime.pauseInBattle
+            ? {
+                ...preparedClock,
+                lastTickAt:
+                  preparedClock.lastTickAt === null
+                    ? nowMs
+                    : Math.max(preparedClock.lastTickAt, nowMs),
+              }
+            : settleWorldClock(preparedClock, nowMs, worldTime.maxCatchUpDays);
+
+        set({
+          pilot: {
+            ...state.pilot,
+            worldClock: {
+              ...settledClock,
+              paused: Boolean(paused),
+            },
+          },
+        });
+      },
+
+      clearLastMonthTicks: () => set({ lastMonthTicks: null }),
 
       hireWingmanAtBase: (sectorId, classId = 'interceptor') => {
         const state = get();
@@ -4980,7 +5869,13 @@ export const useGameStore = create<GameStoreState>()(
       logRadarInvalidTarget: (targetName, reasonKey) => {
         const { battle } = get();
         if (!battle || battle.summary) return;
-        const cleanTarget = String(targetName ?? '').trim() || '—';
+        const rawTarget = String(targetName ?? '').trim() || '—';
+        const matchedEnemy = battle.units.find(
+          (u) => u.side === 'enemy' && u.name === rawTarget
+        );
+        const cleanTarget = matchedEnemy
+          ? displayUnitName(matchedEnemy, 'ally')
+          : rawTarget;
         const nextEntry: CombatLogEntry = {
           id: `log_inv_${Date.now()}_${battle.log.length}`,
           round: battle.round,
@@ -6972,20 +7867,42 @@ export const useGameStore = create<GameStoreState>()(
           unlockedSectorIds: [],
         });
 
+        const nextEnemyFaction = initEnemyFactionState({
+          seed: nextActiveMap.worldSeed ?? nextActiveMap.mapId,
+          baseStates: nextBaseStates,
+          nationCfg: state.adminConfig?.nation,
+          customName: nextActiveMap.enemyFactionName,
+          month: 1,
+        });
+        let nextPilot: PilotAccount = {
+          ...state.pilot,
+          baseStates: nextBaseStates,
+          unlockedSectorIds: nextUnlocked,
+          capturedSectorIds: [],
+          activeBonusMission: null,
+          hiredWingman: null,
+          pirateIncidents: [],
+          sectorSupply: undefined,
+          campaignMonth: 1,
+          worldClock: resetWorldClock(),
+          enemyFaction: nextEnemyFaction,
+          enemyManagers: undefined,
+        };
+        if (state.adminConfig?.nation?.switches?.enemyManagers) {
+          nextPilot = syncEnemyManagers(
+            nextPilot,
+            state.adminConfig.nation,
+            state.adminConfig.baseLife,
+            nextActiveMap.worldSeed ?? nextActiveMap.mapId
+          ).pilot;
+        }
+        if (state.adminConfig?.nation?.switches?.enemyLeaders) {
+          nextPilot = refreshBaseEffects(nextPilot, state.adminConfig);
+        }
+
         soundFx.playConfirm();
         set({
-          pilot: {
-            ...state.pilot,
-            baseStates: nextBaseStates,
-            unlockedSectorIds: nextUnlocked,
-            capturedSectorIds: [],
-            activeBonusMission: null,
-            hiredWingman: null,
-            pirateIncidents: [],
-            sectorSupply: undefined,
-            campaignMonth: 1,
-            worldClock: resetWorldClock(),
-          },
+          pilot: nextPilot,
           selectedSectorId: nextActiveMap.defaultSelectedNodeId,
           adminConfig: {
             ...state.adminConfig,
@@ -7050,10 +7967,32 @@ export const useGameStore = create<GameStoreState>()(
           mapPack: validated,
         };
         setRuntimeMaxLevel(nextAdminConfig.maxLevel);
+        const freshEnemyFaction = initEnemyFactionState({
+          seed: nextActiveMap.worldSeed ?? nextActiveMap.mapId,
+          baseStates: fresh.pilot.baseStates,
+          nationCfg: nextAdminConfig.nation,
+          customName: nextActiveMap.enemyFactionName,
+          month: 1,
+        });
+        let nextFreshPilot: PilotAccount = {
+          ...fresh.pilot,
+          enemyFaction: freshEnemyFaction,
+        };
+        if (nextAdminConfig.nation?.switches?.enemyManagers) {
+          nextFreshPilot = syncEnemyManagers(
+            nextFreshPilot,
+            nextAdminConfig.nation,
+            nextAdminConfig.baseLife,
+            nextActiveMap.worldSeed ?? nextActiveMap.mapId
+          ).pilot;
+        }
+        if (nextAdminConfig.nation?.switches?.enemyLeaders) {
+          nextFreshPilot = refreshBaseEffects(nextFreshPilot, nextAdminConfig);
+        }
 
         soundFx.playConfirm();
         set({
-          pilot: fresh.pilot,
+          pilot: nextFreshPilot,
           shopStock: fresh.shopStock,
           supplyShopStock: fresh.supplyShopStock ?? [],
           supplyShopStockWp: fresh.supplyShopStockWp ?? [],
@@ -7362,6 +8301,32 @@ export const useGameStore = create<GameStoreState>()(
                 ? patch.reinforcements
                 : state.adminConfig.reinforcements
             ),
+            worldTime: sanitizeWorldTimeConfig(
+              patch.worldTime !== undefined
+                ? patch.worldTime
+                : state.adminConfig.worldTime
+            ),
+            threat: sanitizeThreatConfig(
+              patch.threat !== undefined
+                ? patch.threat
+                : state.adminConfig.threat
+            ),
+            baseLife: sanitizeBaseLifeConfig(
+              patch.baseLife !== undefined
+                ? patch.baseLife
+                : state.adminConfig.baseLife
+            ),
+            nation: sanitizeNationConfig(
+              patch.nation !== undefined
+                ? patch.nation
+                : state.adminConfig.nation
+            ),
+            switchesOnV1:
+              typeof patch.switchesOnV1 === 'boolean'
+                ? patch.switchesOnV1
+                : typeof state.adminConfig.switchesOnV1 === 'boolean'
+                  ? state.adminConfig.switchesOnV1
+                  : true,
             ...sanitizeSupplyShopExtraConfig({
               supplyShopMaxRefreshes:
                 patch.supplyShopMaxRefreshes ??
@@ -7477,6 +8442,45 @@ export const useGameStore = create<GameStoreState>()(
                 ? patch.cardPopupEndScalePct
                 : state.adminConfig.cardPopupEndScalePct
             ),
+            cardPopupLanesEnabled: sanitizeCardPopupLanesEnabled(
+              patch.cardPopupLanesEnabled !== undefined
+                ? patch.cardPopupLanesEnabled
+                : state.adminConfig.cardPopupLanesEnabled
+            ),
+            cardPopupFlightDir: sanitizeCardPopupFlightDir(
+              patch.cardPopupFlightDir !== undefined
+                ? patch.cardPopupFlightDir
+                : state.adminConfig.cardPopupFlightDir
+            ),
+            cardPopupLaneMap: sanitizeCardPopupLaneMap(
+              patch.cardPopupLaneMap !== undefined
+                ? {
+                    ...(state.adminConfig.cardPopupLaneMap ?? {}),
+                    ...patch.cardPopupLaneMap,
+                  }
+                : state.adminConfig.cardPopupLaneMap
+            ),
+            ...(() => {
+              const f = sanitizeCardPopupFontSizes({
+                minPx:
+                  patch.cardPopupFontMinPx !== undefined
+                    ? patch.cardPopupFontMinPx
+                    : state.adminConfig.cardPopupFontMinPx,
+                normalPx:
+                  patch.cardPopupFontNormalPx !== undefined
+                    ? patch.cardPopupFontNormalPx
+                    : state.adminConfig.cardPopupFontNormalPx,
+                maxPx:
+                  patch.cardPopupFontMaxPx !== undefined
+                    ? patch.cardPopupFontMaxPx
+                    : state.adminConfig.cardPopupFontMaxPx,
+              });
+              return {
+                cardPopupFontMinPx: f.fontMinPx,
+                cardPopupFontNormalPx: f.fontNormalPx,
+                cardPopupFontMaxPx: f.fontMaxPx,
+              };
+            })(),
             radarPopupStartScalePct: sanitizeRadarPopupStartScalePct(
               patch.radarPopupStartScalePct !== undefined
                 ? patch.radarPopupStartScalePct
@@ -7511,6 +8515,14 @@ export const useGameStore = create<GameStoreState>()(
               patch.cardFramesPerRowPhone !== undefined
                 ? patch.cardFramesPerRowPhone
                 : state.adminConfig.cardFramesPerRowPhone
+            ),
+            frameFx: sanitizeFrameFxConfig(
+              patch.frameFx !== undefined
+                ? {
+                    ...(state.adminConfig.frameFx ?? {}),
+                    ...patch.frameFx,
+                  }
+                : state.adminConfig.frameFx
             ),
             pirates: nextPirates,
             spEconomy: nextSpEconomy,
@@ -7870,6 +8882,7 @@ export const useGameStore = create<GameStoreState>()(
             const sanitizedMapPack = sanitizeMapPack(rawAdmin.mapPack);
             setActiveMapPack(sanitizedMapPack);
             const sanitizedFormation = sanitizeFormationConfig(rawAdmin);
+            const hadSwitchesOnV1 = sanitizeSwitchesOnV1(rawAdmin.switchesOnV1);
             state.adminConfig = {
               ...createDefaultAdminConfig(),
               ...state.adminConfig,
@@ -7902,6 +8915,27 @@ export const useGameStore = create<GameStoreState>()(
               cardPopupEndScalePct: sanitizeCardPopupEndScalePct(
                 rawAdmin.cardPopupEndScalePct
               ),
+              cardPopupLanesEnabled: sanitizeCardPopupLanesEnabled(
+                rawAdmin.cardPopupLanesEnabled
+              ),
+              cardPopupFlightDir: sanitizeCardPopupFlightDir(
+                rawAdmin.cardPopupFlightDir
+              ),
+              cardPopupLaneMap: sanitizeCardPopupLaneMap(
+                rawAdmin.cardPopupLaneMap
+              ),
+              ...(() => {
+                const f = sanitizeCardPopupFontSizes({
+                  minPx: rawAdmin.cardPopupFontMinPx,
+                  normalPx: rawAdmin.cardPopupFontNormalPx,
+                  maxPx: rawAdmin.cardPopupFontMaxPx,
+                });
+                return {
+                  cardPopupFontMinPx: f.fontMinPx,
+                  cardPopupFontNormalPx: f.fontNormalPx,
+                  cardPopupFontMaxPx: f.fontMaxPx,
+                };
+              })(),
               radarPopupStartScalePct: sanitizeRadarPopupStartScalePct(
                 rawAdmin.radarPopupStartScalePct
               ),
@@ -7923,6 +8957,7 @@ export const useGameStore = create<GameStoreState>()(
               cardFramesPerRowPhone: sanitizeCardFramesPerRowPhone(
                 rawAdmin.cardFramesPerRowPhone
               ),
+              frameFx: sanitizeFrameFxConfig(rawAdmin.frameFx),
               ...sanitizeSupplyShopConfig(rawAdmin as Partial<AdminConfig>),
               ...sanitizeSupplyShopExtraConfig(rawAdmin as Partial<AdminConfig>),
               spEconomy: sanitizeSpEconomyConfig(rawAdmin.spEconomy),
@@ -7963,6 +8998,15 @@ export const useGameStore = create<GameStoreState>()(
               reinforcements: sanitizeReinforcementsConfig(
                 rawAdmin.reinforcements as AdminConfig['reinforcements']
               ),
+              worldTime: sanitizeWorldTimeConfig(rawAdmin.worldTime),
+              events: sanitizeGameEvents(rawAdmin.events),
+              eventCaps: sanitizeEventCaps(rawAdmin.eventCaps),
+              eventTimezone: sanitizeEventTimezone(rawAdmin.eventTimezone),
+              crateShop: sanitizeCrateShopConfig(rawAdmin.crateShop),
+              threat: sanitizeThreatConfig(rawAdmin.threat),
+              baseLife: sanitizeBaseLifeConfig(rawAdmin.baseLife),
+              nation: sanitizeNationConfig(rawAdmin.nation),
+              switchesOnV1: hadSwitchesOnV1,
               rewardMultiplier:
                 typeof state.adminConfig.rewardMultiplier === 'number' &&
                 Number.isFinite(state.adminConfig.rewardMultiplier) &&
@@ -7978,6 +9022,10 @@ export const useGameStore = create<GameStoreState>()(
             delete cleaned.formationFrontCapacity;
             delete cleaned.formationBackCapacity;
             delete cleaned.backRowDamageReduction;
+            state.adminConfig = applyDefaultSwitchesOn(state.adminConfig);
+            if (!hadSwitchesOnV1 && state.pilot && typeof state.pilot === 'object') {
+              state.pilot = applyDefaultAutoSuppliesOnToPilot(state.pilot);
+            }
           }
           setRuntimeMaxLevel(state.adminConfig.maxLevel);
           if (
@@ -7987,6 +9035,7 @@ export const useGameStore = create<GameStoreState>()(
             state.selectedSectorId = getDefaultSelectedNodeId();
           }
           if (state.pilot && typeof state.pilot === 'object') {
+            state.pilot.worldClock = sanitizeWorldClock(state.pilot.worldClock);
             if (state.pilot.cards !== undefined) {
               const sanitizedCards = sanitizeOwnedCards(state.pilot.cards);
               if (Object.keys(sanitizedCards).length > 0) {
@@ -8202,4 +9251,8 @@ useGameStore.subscribe((state, prevState) => {
 
 registerPirateBattleSourceProvider(
   () => useGameStore.getState().adminConfig?.pirates
+);
+
+registerMissionBattleSourceProvider(
+  () => useGameStore.getState().adminConfig?.baseLife
 );

@@ -298,15 +298,10 @@ describe('TASK SUP-GEN-a — Random supply rewards, Hòm vật tư, Kho đồ fi
     const rewardsToggle = container!.querySelector<HTMLButtonElement>(
       '[data-testid="admin-section-toggle-supply-rewards"]'
     )!;
-    const giveToggle = container!.querySelector<HTMLButtonElement>(
-      '[data-testid="admin-section-toggle-supply-give-test"]'
-    )!;
     expect(rewardsToggle.getAttribute('aria-expanded')).toBe('false');
-    expect(giveToggle.getAttribute('aria-expanded')).toBe('false');
 
     act(() => {
       rewardsToggle.click();
-      giveToggle.click();
     });
 
     expect(
@@ -314,6 +309,21 @@ describe('TASK SUP-GEN-a — Random supply rewards, Hòm vật tư, Kho đồ fi
         '[data-testid="admin-supply-rewards-victory-chance-ex"]'
       )?.textContent
     ).toContain('25%');
+
+    act(() => {
+      container!
+        .querySelector<HTMLButtonElement>('[data-testid="admin-tab-system"]')!
+        .click();
+    });
+
+    const giveToggle = container!.querySelector<HTMLButtonElement>(
+      '[data-testid="admin-section-toggle-supply-give-test"]'
+    )!;
+    expect(giveToggle.getAttribute('aria-expanded')).toBe('false');
+
+    act(() => {
+      giveToggle.click();
+    });
 
     const selectEl = container!.querySelector<HTMLSelectElement>(
       '[data-testid="admin-supply-give-select"]'

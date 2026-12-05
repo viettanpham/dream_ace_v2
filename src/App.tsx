@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { AdminPanel } from './components/AdminPanel';
 import { AutoTacticsModal } from './components/AutoTacticsModal';
+import { BaseScreen } from './components/base/BaseScreen';
 import { BattleScreen } from './components/BattleScreen';
 import {
   CloudConflictDialog,
@@ -8,6 +9,7 @@ import {
 } from './components/CloudSaveDialogs';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { EventToastWatcher } from './components/EventToastWatcher';
+import { WorldClockTicker } from './components/WorldClockTicker';
 import { HangarScreen } from './components/HangarScreen';
 import { TitleScreen } from './components/TitleScreen';
 import { TopHud } from './components/TopHud';
@@ -21,12 +23,16 @@ import { attachPerfDocumentListeners } from './utils/perfPrefs';
 function AppShell() {
   const { t } = useI18n();
   const screen = useGameStore((s) => s.screen);
+  const activeTab = useGameStore((s) => s.activeTab);
+  const libraryWideView = useGameStore((s) => s.libraryWideView);
   const adminPanelOpen = useGameStore((s) => s.adminPanelOpen);
   const tacticsModalOpen = useGameStore((s) => s.tacticsModalOpen);
+  const openBaseScreenId = useGameStore((s) => s.openBaseScreenId);
   const toggleAdminPanel = useGameStore((s) => s.toggleAdminPanel);
   const unlockAdminMode = useGameStore((s) => s.unlockAdminMode);
   const setAdminPanelOpen = useGameStore((s) => s.setAdminPanelOpen);
   const setTacticsModalOpen = useGameStore((s) => s.setTacticsModalOpen);
+  const openBaseScreen = useGameStore((s) => s.openBaseScreen);
   const reloadBattle = useGameStore((s) => s.reloadBattle);
   const battleSectorId = useGameStore((s) => s.battle?.sectorId);
   const battleLaunchToast = useGameStore((s) => s.battleLaunchToast);
@@ -84,11 +90,22 @@ function AppShell() {
         >
           <AdminPanel />
         </ErrorBoundary>
+        <ErrorBoundary
+          variant="panel"
+          title="Base Screen"
+          resetKey={openBaseScreenId ?? undefined}
+          onClose={() => openBaseScreen(null)}
+        >
+          <BaseScreen />
+        </ErrorBoundary>
         <CloudConflictDialog />
         <UnlockCloudPinDialog />
       </div>
     );
   }
+
+  const hideTopHud =
+    libraryWideView && screen === 'HANGAR' && activeTab === 'library';
 
   return (
     <div
@@ -98,7 +115,7 @@ function AppShell() {
           : 'h-[100dvh] w-full overflow-hidden flex flex-col bg-[#080C12] text-slate-100'
       }
     >
-      <TopHud />
+      {!hideTopHud && <TopHud />}
       {(screen === 'HANGAR' || screen === 'SHOP') && <HangarScreen />}
       {screen === 'BATTLE' && (
         <ErrorBoundary
@@ -133,6 +150,18 @@ function AppShell() {
         <AdminPanel />
       </ErrorBoundary>
 
+      <ErrorBoundary
+        variant="panel"
+        title="Base Screen"
+        resetKey={openBaseScreenId ?? undefined}
+        onClose={() => openBaseScreen(null)}
+        onReloadBattle={
+          screen === 'BATTLE' ? () => reloadBattle(battleSectorId) : undefined
+        }
+      >
+        <BaseScreen />
+      </ErrorBoundary>
+
       <CloudConflictDialog />
       <UnlockCloudPinDialog />
       {battleLaunchToast && (
@@ -155,6 +184,7 @@ function AppShell() {
         </div>
       )}
       <EventToastWatcher />
+      <WorldClockTicker />
     </div>
   );
 }

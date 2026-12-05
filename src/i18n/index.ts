@@ -37,6 +37,7 @@ import type {
   TacticsTargetSelector,
   TeamColorRole,
 } from '../types/game';
+import { CLOAKED_SHIP_LOG_TOKEN } from '../types/game';
 import { BALANCE_CONFIG } from '../data/balance';
 import { getBoxCapacity } from '../engine/migration';
 import {
@@ -847,6 +848,13 @@ export function formatCombatLogMessage(
   return `${autoPrefix}${formatCombatLogBody(lang, entry)}`;
 }
 
+export function resolveLogUnitName(lang: Language, raw: unknown): string {
+  const text = String(raw ?? '');
+  return text === CLOAKED_SHIP_LOG_TOKEN
+    ? translate(lang, 'log.cloakedShip')
+    : text;
+}
+
 function formatCombatLogBody(
   lang: Language,
   entry: CombatLogEntry
@@ -884,6 +892,29 @@ function formatCombatLogBody(
       });
     }
 
+    case 'log.enemyThreat': {
+      const parts: string[] = [];
+      if (p.from !== undefined && p.to !== undefined) {
+        parts.push(
+          translate(lang, 'log.enemyThreat.ships', {
+            from: Number(p.from),
+            to: Number(p.to),
+          })
+        );
+      }
+      if (p.gear !== undefined && Number(p.gear) !== 0) {
+        const g = Math.round(Number(p.gear));
+        parts.push(
+          translate(lang, 'log.enemyThreat.gear', {
+            gear: g > 0 ? `+${g}` : `${g}`,
+          })
+        );
+      }
+      return translate(lang, 'log.enemyThreat', {
+        details: parts.join(', '),
+      });
+    }
+
     case 'log.sectorSupply': {
       const n = Math.max(0, Math.min(100, Math.round(Number(p.n ?? 100))));
       return translate(lang, 'log.sectorSupply', { n });
@@ -903,7 +934,7 @@ function formatCombatLogBody(
         })
         .join(', ');
       return translate(lang, 'log.npcBuffCards', {
-        actor: String(p.actor ?? entry.actorName ?? ''),
+        actor: resolveLogUnitName(lang, p.actor ?? entry.actorName ?? ''),
         cards: formattedCards,
       });
     }
@@ -927,7 +958,7 @@ function formatCombatLogBody(
         shd > 0 ? `, +${shd} ${getStatShort(lang, 'shield')}` : '';
       const spPart = sp > 0 ? `, +${sp} SP` : '';
       return translate(lang, 'log.defend', {
-        actor: String(p.actor ?? ''),
+        actor: resolveLogUnitName(lang, p.actor ?? ''),
         shieldPart,
         spPart,
       });
@@ -938,7 +969,7 @@ function formatCombatLogBody(
       const overflowShield = Math.max(0, Math.round(Number(p.overflowShield ?? 0)));
       const overflowPart = overflowShield > 0 ? ` (+${overflowShield} SHD tràn)` : '';
       return translate(lang, 'log.healSquad', {
-        actor: String(p.actor ?? ''),
+        actor: resolveLogUnitName(lang, p.actor ?? ''),
         skill: getSkillName(lang, skillId),
         spCost: Number(p.spCost ?? 0),
         total: Number(p.total ?? 0),
@@ -951,8 +982,8 @@ function formatCombatLogBody(
       const overflowShield = Math.max(0, Math.round(Number(p.overflowShield ?? 0)));
       const overflowPart = overflowShield > 0 ? ` (+${overflowShield} SHD tràn)` : '';
       return translate(lang, 'log.healSingle', {
-        actor: String(p.actor ?? ''),
-        target: String(p.target ?? ''),
+        actor: resolveLogUnitName(lang, p.actor ?? ''),
+        target: resolveLogUnitName(lang, p.target ?? ''),
         skill: getSkillName(lang, skillId),
         amount: Number(p.amount ?? 0),
         overflowPart,
@@ -962,8 +993,8 @@ function formatCombatLogBody(
     case 'log.shieldSingle': {
       const skillId = String(p.skillId ?? 'sup_energize_target');
       return translate(lang, 'log.shieldSingle', {
-        actor: String(p.actor ?? ''),
-        target: String(p.target ?? ''),
+        actor: resolveLogUnitName(lang, p.actor ?? ''),
+        target: resolveLogUnitName(lang, p.target ?? ''),
         skill: getSkillName(lang, skillId),
         amount: Number(p.amount ?? 0),
       });
@@ -972,8 +1003,8 @@ function formatCombatLogBody(
     case 'log.energize': {
       const skillId = String(p.skillId ?? 'sup_flux_transfer');
       return translate(lang, 'log.energize', {
-        actor: String(p.actor ?? ''),
-        target: String(p.target ?? ''),
+        actor: resolveLogUnitName(lang, p.actor ?? ''),
+        target: resolveLogUnitName(lang, p.target ?? ''),
         skill: getSkillName(lang, skillId),
         amount: Number(p.amount ?? 0),
       });
@@ -981,7 +1012,7 @@ function formatCombatLogBody(
 
     case 'log.spTransfer': {
       return translate(lang, 'log.spTransfer', {
-        actor: String(p.actor ?? ''),
+        actor: resolveLogUnitName(lang, p.actor ?? ''),
         amount: Number(p.amount ?? 0),
         count: Number(p.count ?? 0),
         fee: Number(p.fee ?? 0),
@@ -1074,7 +1105,7 @@ function formatCombatLogBody(
 
       const gains = parts.length > 0 ? parts.join(', ') : 'HP +0';
       return translate(lang, 'log.useSupply', {
-        actor: String(p.actor ?? ''),
+        actor: resolveLogUnitName(lang, p.actor ?? ''),
         supply: supplyName,
         gains,
       });
@@ -1125,8 +1156,8 @@ function formatCombatLogBody(
     case 'log.evade': {
       const actionText = formatActionParam(lang, p);
       return translate(lang, 'log.evade', {
-        target: String(p.target ?? ''),
-        actor: String(p.actor ?? ''),
+        target: resolveLogUnitName(lang, p.target ?? ''),
+        actor: resolveLogUnitName(lang, p.actor ?? ''),
         action: actionText,
       });
     }
@@ -1156,9 +1187,9 @@ function formatCombatLogBody(
         : '';
 
       return translate(lang, 'log.damage', {
-        actor: String(p.actor ?? ''),
+        actor: resolveLogUnitName(lang, p.actor ?? ''),
         action: actionText,
-        target: String(p.target ?? ''),
+        target: resolveLogUnitName(lang, p.target ?? ''),
         breakdown,
         shieldMultTag,
         critTag,
@@ -1169,7 +1200,7 @@ function formatCombatLogBody(
     case 'log.destroyed': {
       const classId = String(p.classId ?? 'striker') as MechClassId;
       return translate(lang, 'log.destroyed', {
-        target: String(p.target ?? ''),
+        target: resolveLogUnitName(lang, p.target ?? ''),
         className: getClassName(lang, classId),
       });
     }
@@ -1182,7 +1213,7 @@ function formatCombatLogBody(
         ? String(p.statusId)
         : undefined;
       return translate(lang, 'log.statusApplied', {
-        target: String(p.target ?? ''),
+        target: resolveLogUnitName(lang, p.target ?? ''),
         status: getStatusDisplayName(lang, status, registryId),
         turns: Number(p.turns ?? 2),
       });
@@ -1190,30 +1221,30 @@ function formatCombatLogBody(
 
     case 'log.shieldCrackNoShield':
       return translate(lang, 'log.shieldCrackNoShield', {
-        target: String(p.target ?? ''),
+        target: resolveLogUnitName(lang, p.target ?? ''),
       });
 
     case 'log.shieldBreakBlocked':
       return translate(lang, 'log.shieldBreakBlocked', {
-        target: String(p.target ?? ''),
+        target: resolveLogUnitName(lang, p.target ?? ''),
       });
 
     case 'log.burnTick':
       return translate(lang, 'log.burnTick', {
-        target: String(p.target ?? ''),
+        target: resolveLogUnitName(lang, p.target ?? ''),
         damage: Number(p.damage ?? 0),
       });
 
     case 'log.regenTick':
       return translate(lang, 'log.regenTick', {
-        target: String(p.target ?? ''),
+        target: resolveLogUnitName(lang, p.target ?? ''),
         amount: Number(p.amount ?? 0),
       });
 
     case 'log.registryDotTick': {
       const registryId = p.registryId ? String(p.registryId) : undefined;
       return translate(lang, 'log.registryDotTick', {
-        target: String(p.target ?? ''),
+        target: resolveLogUnitName(lang, p.target ?? ''),
         damage: Number(p.damage ?? 0),
         resource: String(p.resource ?? 'HP'),
         status: getStatusDisplayName(lang, 'registry_effect', registryId),
@@ -1223,7 +1254,7 @@ function formatCombatLogBody(
     case 'log.registryHotTick': {
       const registryId = p.registryId ? String(p.registryId) : undefined;
       return translate(lang, 'log.registryHotTick', {
-        target: String(p.target ?? ''),
+        target: resolveLogUnitName(lang, p.target ?? ''),
         amount: Number(p.amount ?? 0),
         resource: String(p.resource ?? 'HP'),
         status: getStatusDisplayName(lang, 'registry_effect', registryId),
@@ -1256,7 +1287,7 @@ function formatCombatLogBody(
           ? translate(lang, 'log.shieldRegenCrackedSuffix', { multPct })
           : '';
       return translate(lang, 'log.shieldRegen', {
-        target: String(p.target ?? ''),
+        target: resolveLogUnitName(lang, p.target ?? ''),
         amount: Number(p.amount ?? 0),
         suffix,
       });
@@ -1264,25 +1295,25 @@ function formatCombatLogBody(
 
     case 'log.hpRegen':
       return translate(lang, 'log.hpRegen', {
-        target: String(p.target ?? ''),
+        target: resolveLogUnitName(lang, p.target ?? ''),
         amount: Number(p.amount ?? 0),
       });
 
     case 'log.statusCleansed':
       return translate(lang, 'log.statusCleansed', {
-        actor: String(p.actor ?? ''),
+        actor: resolveLogUnitName(lang, p.actor ?? ''),
       });
 
     case 'log.splashDamage':
       return translate(lang, 'log.splashDamage', {
-        actor: String(p.actor ?? ''),
-        target: String(p.target ?? ''),
+        actor: resolveLogUnitName(lang, p.actor ?? ''),
+        target: resolveLogUnitName(lang, p.target ?? ''),
         damage: Number(p.damage ?? 0),
       });
 
     case 'log.retreat':
       return translate(lang, 'log.retreat', {
-        actor: String(p.actor ?? ''),
+        actor: resolveLogUnitName(lang, p.actor ?? ''),
       });
 
     case 'log.repairFreeDefeat':
@@ -1321,7 +1352,7 @@ function formatCombatLogBody(
     case 'log.buffApplied': {
       const skillId = String(p.skillId ?? 'gen_hull_brace');
       return translate(lang, 'log.buffApplied', {
-        actor: String(p.actor ?? ''),
+        actor: resolveLogUnitName(lang, p.actor ?? ''),
         skill: getSkillName(lang, skillId),
         spCost: Number(p.spCost ?? 0),
       });
@@ -1330,7 +1361,7 @@ function formatCombatLogBody(
     case 'log.stanceToggle': {
       const skillId = String(p.skillId ?? 'sge_anchor_protocol');
       return translate(lang, 'log.stanceToggle', {
-        actor: String(p.actor ?? ''),
+        actor: resolveLogUnitName(lang, p.actor ?? ''),
         skill: getSkillName(lang, skillId),
         state: String(p.state ?? 'ON'),
       });
@@ -1339,15 +1370,15 @@ function formatCombatLogBody(
     case 'log.charging': {
       const skillId = String(p.skillId ?? 'str_solar_capacitor');
       return translate(lang, 'log.charging', {
-        actor: String(p.actor ?? ''),
+        actor: resolveLogUnitName(lang, p.actor ?? ''),
         skill: getSkillName(lang, skillId),
       });
     }
 
     case 'log.counterAttack':
       return translate(lang, 'log.counterAttack', {
-        target: String(p.target ?? ''),
-        actor: String(p.actor ?? ''),
+        target: resolveLogUnitName(lang, p.target ?? ''),
+        actor: resolveLogUnitName(lang, p.actor ?? ''),
         damage: Number(p.damage ?? 0),
       });
 
@@ -1356,12 +1387,12 @@ function formatCombatLogBody(
       const revealedNames = String(p.revealedNames ?? '').trim();
       if (!revealedNames) {
         return translate(lang, 'log.scanRevealNone', {
-          actor: String(p.actor ?? ''),
+          actor: resolveLogUnitName(lang, p.actor ?? ''),
           skill: getSkillName(lang, skillId),
         });
       }
       return translate(lang, 'log.scanReveal', {
-        actor: String(p.actor ?? ''),
+        actor: resolveLogUnitName(lang, p.actor ?? ''),
         skill: getSkillName(lang, skillId),
         revealed: Number(p.revealed ?? 0),
         revealedNames,
@@ -1371,33 +1402,33 @@ function formatCombatLogBody(
     case 'log.scanRevealNone': {
       const skillId = String(p.skillId ?? 'sup_lidar_sweep');
       return translate(lang, 'log.scanRevealNone', {
-        actor: String(p.actor ?? ''),
+        actor: resolveLogUnitName(lang, p.actor ?? ''),
         skill: getSkillName(lang, skillId),
       });
     }
 
     case 'log.invincibleBlock':
       return translate(lang, 'log.invincibleBlock', {
-        target: String(p.target ?? ''),
-        actor: String(p.actor ?? ''),
+        target: resolveLogUnitName(lang, p.target ?? ''),
+        actor: resolveLogUnitName(lang, p.actor ?? ''),
       });
 
     case 'log.silencedBlocked':
       return translate(lang, 'log.silencedBlocked', {
-        actor: String(p.actor ?? ''),
+        actor: resolveLogUnitName(lang, p.actor ?? ''),
       });
 
     case 'log.wingmanChat': {
       const chatKey = String(p.chatKey ?? 'chat.engaging') as TranslationKey;
       return translate(lang, 'log.wingmanChat', {
-        actor: String(p.actor ?? ''),
+        actor: resolveLogUnitName(lang, p.actor ?? ''),
         quote: translate(lang, chatKey),
       });
     }
 
     case 'log.voice':
       return translate(lang, 'log.voice', {
-        actor: String(p.actor ?? entry.actorName ?? ''),
+        actor: resolveLogUnitName(lang, p.actor ?? entry.actorName ?? ''),
         line: String(p.line ?? ''),
       });
 
@@ -1409,7 +1440,7 @@ function formatCombatLogBody(
           ? 'common.middleRow'
           : 'common.backRow';
       return translate(lang, 'log.unitMovesRow', {
-        actor: String(p.actor ?? ''),
+        actor: resolveLogUnitName(lang, p.actor ?? ''),
         row: translate(lang, rowKey),
       });
     }
@@ -1419,7 +1450,7 @@ function formatCombatLogBody(
         p.reasonKey ?? 'radar.invalidFrontAlive'
       ) as TranslationKey;
       return translate(lang, 'log.invalidTarget', {
-        target: String(p.target ?? ''),
+        target: resolveLogUnitName(lang, p.target ?? ''),
         reason: translate(lang, reasonKey),
       });
     }

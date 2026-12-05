@@ -1,0 +1,10 @@
+SKILL-CAP-1 — Admin skill max level: remove hard cap of 20
+Items done: ITEM 1 (MAX_SKILL_MAX_LEVEL = 999999999, removed skillMaxLevelHardCap, migration comment updated, Admin field max=999999999 & live example updated, default skillMaxLevel=5 unchanged); ITEM 2 (audited SkillView, FluxTransferPicker, combat, SkillEditorAdminBlock, CardTiersMedalsAdminBlock, balance, skills — zero 1..maxLevel loops found; fixed large-cap Infinity/NaN edge cases).
+Files changed: src/data/balance.ts, src/engine/migration.ts, src/engine/skills.ts, src/components/AdminPanel.tsx, src/i18n/vi.ts, src/i18n/en.ts, src/engine/__tests__/skillcap1.test.ts, docs/CODEMAP.md.
+Tests & typecheck: skillcap1.test.ts (3/3), adminMaxLevel.test.tsx (1/1), skillConfigS1b.test.ts (6/6) passed; npx tsc --noEmit & lint_applet passed.
+No ceiling rule: src/data/balance.ts -> MAX_SKILL_MAX_LEVEL = 999999999, sanitizeSkillMaxLevel() clamps 1..999999999 & rounds (default BALANCE_CONFIG.skillMaxLevel = 5 unchanged).
+Migration preservation: src/engine/migration.ts -> learned-skill clamp uses MAX_SKILL_MAX_LEVEL (never lowers stored level when admin cap drops).
+Admin UI: src/components/AdminPanel.tsx -> admin-skill-max-level uses max={MAX_SKILL_MAX_LEVEL}, dropped exponential maxLvCost from live example; src/i18n/{vi,en}.ts -> admin.skillMaxLevel & admin.skillMaxLevelExample ("Cấp tối đa {max}: kỹ năng học tới Lv.{max}").
+Large-cap consumer fixes: src/data/balance.ts -> computeLidarDetectCount (sanitizes skillMaxLevel & non-finite level), exported getClampedFluxSkillLevel (guards non-finite level), getSkillUpgradeBaseCostForTargetLevel & getSkillPurchaseCost (capped at Number.MAX_SAFE_INTEGER); src/engine/skills.ts -> getSkillWpLearnOrUpgradeCost (capped at Number.MAX_SAFE_INTEGER).
+Audited OK (no loops over maxLevel): SkillView.tsx (current/next & Lv1/Max only), FluxTransferPicker.tsx, combat.ts (getMaxAffordableFluxCount bounded by targets<=10), SkillEditorAdminBlock.tsx (Lv1/Lv5/Max only), CardTiersMedalsAdminBlock.tsx (fixed 5 tiers).
+NOT checked in a real browser

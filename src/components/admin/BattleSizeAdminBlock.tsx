@@ -10,6 +10,7 @@ import {
 } from '../../engine/battleSize';
 import type { TranslationKey } from '../../i18n/en';
 import type { AdminConfig, SectorSizeRange } from '../../types/game';
+import { AdminFieldHint } from './AdminFieldHint';
 
 type SectorSizeMode = 'default' | 'fixed' | 'weights' | 'wide';
 
@@ -192,6 +193,12 @@ export function BattleSizeAdminBlock({
             }}
             className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
           />
+          <div
+            data-testid="admin-battle-size-ceiling-ex"
+            className="text-[11px] text-amber-300/90 leading-snug"
+          >
+            {t('admin.battleSize.ceilingEx', { x: ceiling })}
+          </div>
         </label>
 
         {/* Reward Soft Cap Units (default 16) */}
@@ -216,6 +223,12 @@ export function BattleSizeAdminBlock({
             }}
             className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
           />
+          <div
+            data-testid="admin-battle-size-reward-soft-cap-ex"
+            className="text-[11px] text-amber-300/90 leading-snug"
+          >
+            {t('admin.battleSize.rewardSoftCapEx', { next: softCap + 1 })}
+          </div>
         </label>
       </div>
 
@@ -259,6 +272,10 @@ export function BattleSizeAdminBlock({
                 </option>
               ))}
             </select>
+            <AdminFieldHint
+              testId="admin-hint-battle-size-sectorSelect"
+              text={t('admin.hint.battle-size.sectorSelect')}
+            />
           </label>
 
           <label className="space-y-1 block min-w-0">
@@ -285,11 +302,15 @@ export function BattleSizeAdminBlock({
               </option>
               <option value="wide">{t('admin.battleSize.mode.wide')}</option>
             </select>
+            <AdminFieldHint
+              testId="admin-hint-battle-size-mode"
+              text={t('admin.hint.battle-size.mode')}
+            />
           </label>
         </div>
 
         {mode === 'fixed' && (
-          <label className="space-y-1 block max-w-[200px]">
+          <label className="space-y-1 block max-w-[260px]">
             <span className="text-[11px] text-slate-300 font-medium block">
               {t('admin.battleSize.fixedSize')} (1–{ceiling})
             </span>
@@ -305,11 +326,31 @@ export function BattleSizeAdminBlock({
               }}
               className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
             />
+            <AdminFieldHint
+              testId="admin-hint-battle-size-fixedSize"
+              text={t('admin.hint.battle-size.fixedSize')}
+            />
+            <div
+              data-testid="admin-battle-size-fixed-ex"
+              className="text-[11px] text-amber-300/90 leading-snug"
+            >
+              {t('admin.battleSize.fixedEx', {
+                name: selectedSector?.name ?? '',
+                x:
+                  fixedDraft.trim() !== '' && Number.isFinite(Number(fixedDraft))
+                    ? Math.floor(Number(fixedDraft))
+                    : (selectedSector?.squadSize ?? 4),
+              })}
+            </div>
           </label>
         )}
 
         {mode === 'weights' && (
           <div className="space-y-2">
+            <AdminFieldHint
+              testId="admin-hint-battle-size-weights"
+              text={t('admin.hint.battle-size.weights')}
+            />
             <div className="grid grid-cols-[1fr_1fr_auto] gap-2 text-[11px] text-slate-400">
               <span>{t('admin.battleSize.weightsSizeCol')} (1–{ceiling})</span>
               <span>{t('admin.battleSize.weightsWeightCol')}</span>
@@ -369,79 +410,117 @@ export function BattleSizeAdminBlock({
             >
               {t('admin.battleSize.addWeightRow')}
             </button>
+            {(() => {
+              const valid = weightRows
+                .map((r) => ({ sz: Number(r.size), wt: Number(r.weight) }))
+                .filter((r) => Number.isFinite(r.sz) && r.sz > 0 && Number.isFinite(r.wt) && r.wt > 0);
+              const total = valid.reduce((acc, r) => acc + r.wt, 0);
+              const first = valid[0];
+              if (!first || total <= 0) return null;
+              return (
+                <div
+                  data-testid="admin-battle-size-weights-ex"
+                  className="text-[11px] text-amber-300/90 leading-snug"
+                >
+                  {t('admin.battleSize.weightsEx', {
+                    sz: first.sz,
+                    wt: first.wt,
+                    total,
+                    pct: Math.round((first.wt / total) * 100),
+                  })}
+                </div>
+              );
+            })()}
           </div>
         )}
 
         {mode === 'wide' && (
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-            <label className="space-y-1 block min-w-0">
-              <span className="text-[11px] text-slate-300 block">
-                {t('admin.battleSize.alliesMin')}
-              </span>
-              <input
-                type="number"
-                min={MIN_UNITS_PER_SIDE}
-                max={ceiling}
-                data-testid="admin-sector-wide-allies-min"
-                value={aMinDraft}
-                onChange={(e) => {
-                  setAMinDraft(e.target.value);
-                  setFlashMsg(null);
-                }}
-                className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
-              />
-            </label>
-            <label className="space-y-1 block min-w-0">
-              <span className="text-[11px] text-slate-300 block">
-                {t('admin.battleSize.alliesMax')}
-              </span>
-              <input
-                type="number"
-                min={MIN_UNITS_PER_SIDE}
-                max={ceiling}
-                data-testid="admin-sector-wide-allies-max"
-                value={aMaxDraft}
-                onChange={(e) => {
-                  setAMaxDraft(e.target.value);
-                  setFlashMsg(null);
-                }}
-                className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
-              />
-            </label>
-            <label className="space-y-1 block min-w-0">
-              <span className="text-[11px] text-slate-300 block">
-                {t('admin.battleSize.enemiesMin')}
-              </span>
-              <input
-                type="number"
-                min={MIN_UNITS_PER_SIDE}
-                max={ceiling}
-                data-testid="admin-sector-wide-enemies-min"
-                value={eMinDraft}
-                onChange={(e) => {
-                  setEMinDraft(e.target.value);
-                  setFlashMsg(null);
-                }}
-                className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
-              />
-            </label>
-            <label className="space-y-1 block min-w-0">
-              <span className="text-[11px] text-slate-300 block">
-                {t('admin.battleSize.enemiesMax')}
-              </span>
-              <input
-                type="number"
-                min={MIN_UNITS_PER_SIDE}
-                max={ceiling}
-                data-testid="admin-sector-wide-enemies-max"
-                value={eMaxDraft}
-                onChange={(e) => {
-                  setEMaxDraft(e.target.value);
-                  setFlashMsg(null);
-                }}
-                className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
-              />
-            </label>
+          <div className="space-y-1.5">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <label className="space-y-1 block min-w-0">
+                <span className="text-[11px] text-slate-300 block">
+                  {t('admin.battleSize.alliesMin')}
+                </span>
+                <input
+                  type="number"
+                  min={MIN_UNITS_PER_SIDE}
+                  max={ceiling}
+                  data-testid="admin-sector-wide-allies-min"
+                  value={aMinDraft}
+                  onChange={(e) => {
+                    setAMinDraft(e.target.value);
+                    setFlashMsg(null);
+                  }}
+                  className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
+                />
+              </label>
+              <label className="space-y-1 block min-w-0">
+                <span className="text-[11px] text-slate-300 block">
+                  {t('admin.battleSize.alliesMax')}
+                </span>
+                <input
+                  type="number"
+                  min={MIN_UNITS_PER_SIDE}
+                  max={ceiling}
+                  data-testid="admin-sector-wide-allies-max"
+                  value={aMaxDraft}
+                  onChange={(e) => {
+                    setAMaxDraft(e.target.value);
+                    setFlashMsg(null);
+                  }}
+                  className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
+                />
+              </label>
+              <label className="space-y-1 block min-w-0">
+                <span className="text-[11px] text-slate-300 block">
+                  {t('admin.battleSize.enemiesMin')}
+                </span>
+                <input
+                  type="number"
+                  min={MIN_UNITS_PER_SIDE}
+                  max={ceiling}
+                  data-testid="admin-sector-wide-enemies-min"
+                  value={eMinDraft}
+                  onChange={(e) => {
+                    setEMinDraft(e.target.value);
+                    setFlashMsg(null);
+                  }}
+                  className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
+                />
+              </label>
+              <label className="space-y-1 block min-w-0">
+                <span className="text-[11px] text-slate-300 block">
+                  {t('admin.battleSize.enemiesMax')}
+                </span>
+                <input
+                  type="number"
+                  min={MIN_UNITS_PER_SIDE}
+                  max={ceiling}
+                  data-testid="admin-sector-wide-enemies-max"
+                  value={eMaxDraft}
+                  onChange={(e) => {
+                    setEMaxDraft(e.target.value);
+                    setFlashMsg(null);
+                  }}
+                  className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
+                />
+              </label>
+            </div>
+            <AdminFieldHint
+              testId="admin-hint-battle-size-wide"
+              text={t('admin.hint.battle-size.wide')}
+            />
+            <div
+              data-testid="admin-battle-size-wide-ex"
+              className="text-[11px] text-amber-300/90 leading-snug"
+            >
+              {t('admin.battleSize.wideEx', {
+                aMin: aMinDraft || 4,
+                aMax: aMaxDraft || Math.min(8, ceiling),
+                eMin: eMinDraft || 4,
+                eMax: eMaxDraft || Math.min(8, ceiling),
+              })}
+            </div>
           </div>
         )}
 

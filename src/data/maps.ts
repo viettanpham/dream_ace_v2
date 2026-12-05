@@ -391,6 +391,22 @@ export function validateMapPackDetailed(
     };
   }
 
+  const enemyFactionName =
+    typeof raw.enemyFactionName === 'string' &&
+    raw.enemyFactionName.trim().length > 0
+      ? raw.enemyFactionName.trim()
+      : undefined;
+  const worldSeed =
+    typeof raw.worldSeed === 'string' && raw.worldSeed.trim().length > 0
+      ? raw.worldSeed.trim()
+      : undefined;
+  const requestedStartLayers =
+    typeof raw.requestedStartLayers === 'number' &&
+    Number.isFinite(raw.requestedStartLayers) &&
+    raw.requestedStartLayers >= 1
+      ? Math.floor(raw.requestedStartLayers)
+      : undefined;
+
   return {
     pack: {
       schemaVersion: raw.schemaVersion,
@@ -403,6 +419,9 @@ export function validateMapPackDetailed(
       baseTypes,
       nodes: validNodes,
       lanes: validLanes,
+      ...(enemyFactionName ? { enemyFactionName } : {}),
+      ...(worldSeed ? { worldSeed } : {}),
+      ...(requestedStartLayers !== undefined ? { requestedStartLayers } : {}),
     },
     errors,
   };

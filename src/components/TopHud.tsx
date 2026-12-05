@@ -18,9 +18,17 @@ import {
 import { DEFAULT_EVENT_TIMEZONE } from '../data/events';
 import { getActiveEvents } from '../engine/events';
 import { isAnyCheatActive } from '../engine/inventory';
+import { sanitizeWorldTimeConfig } from '../engine/migration';
 import { getExpForNextLevel } from '../engine/stats';
 import { getClassName, useI18n } from '../i18n';
 import { ENABLE_ADMIN_CP, useGameStore } from '../store/useGameStore';
+import {
+  formatClockCompact,
+  formatClockDateTime,
+  formatNextMonth,
+  formatWorldDuration,
+  getWorldClockView,
+} from '../utils/worldClockView';
 import {
   formatShortUnitName,
   useBattleLayoutMode,
@@ -64,10 +72,21 @@ export function TopHud() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [eventPanelOpen, setEventPanelOpen] = useState(false);
   const [eventNowMs, setEventNowMs] = useState(() => Date.now());
+  const [clockNowMs, setClockNowMs] = useState(() => Date.now());
   const eventPopoverRef = useRef<HTMLDivElement | null>(null);
   const prevBattleActiveRef = useRef(isBattleActive);
   const [leaveConfirmDest, setLeaveConfirmDest] =
     useState<LeaveDestination | null>(null);
+
+  // Refresh world clock display every 500ms while standard non-battle header is mounted
+  useEffect(() => {
+    if (screen === 'BATTLE') return;
+    setClockNowMs(Date.now());
+    const timer = window.setInterval(() => {
+      setClockNowMs(Date.now());
+    }, 500);
+    return () => window.clearInterval(timer);
+  }, [screen]);
 
   // Refresh event countdowns at most once per 30s (cleaned up on unmount) and on battle end
   useEffect(() => {
@@ -84,6 +103,16 @@ export function TopHud() {
     prevBattleActiveRef.current = isBattleActive;
   }, [isBattleActive]);
 
+  const worldTime = sanitizeWorldTimeConfig(adminConfig.worldTime);
+  const clockView = getWorldClockView(pilot, worldTime, clockNowMs, lang);
+  const compactClock = formatClockCompact(clockView, lang);
+  const phoneClockText = clockView.paused
+    ? `${compactClock} · ${t('worldClock.pausedShort')}`
+    : clockView.worldDaysToNextMonth !== null
+      ? `${compactClock} · ${t('worldClock.remainingShort', {
+          dur: formatWorldDuration(clockView.worldDaysToNextMonth, lang, true),
+        })}`
+      : compactClock;
   const eventTimezone = adminConfig.eventTimezone ?? DEFAULT_EVENT_TIMEZONE;
   const activeEvents = useMemo(
     () => getActiveEvents({ pilot, adminConfig, nowMs: eventNowMs }, eventNowMs),
@@ -262,7 +291,7 @@ export function TopHud() {
           } pt-safe shrink-0 border-b border-slate-800/90 bg-[#0A0F18]/95 px-2.5 sm:px-6 flex items-center justify-between gap-2 sm:gap-4`}
         >
           {/* Left: Brand Wordmark + Mobile Pilot+Gear */}
-          <div className="flex items-center gap-2 min-w-0">
+          <div className="flex items-center gap-2 min-w-0 overflow-hidden">
             <button
               type="button"
               data-testid="tophud-brand-logo"
@@ -336,8 +365,30 @@ export function TopHud() {
             </div>
           </div>
 
-          {/* Right: Active Event Chip, Return (when in Battle), Admin, Audio & Settings Menu */}
+          {/* Right: World Clock Chip, Active Event Chip, Return (when in Battle), Admin, Audio & Settings Menu */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 relative">
+            {screen !== 'BATTLE' && (
+              <span
+                data-testid="tophud-world-clock"
+                title={t('worldClock.tooltip', {
+                  preset: clockView.presetName,
+                  seconds: worldTime.monthSeconds,
+                })}
+                className="h-7 sm:h-9 px-1.5 sm:px-2.5 rounded-lg md:rounded border border-sky-500/40 bg-sky-500/12 text-sky-200 text-[10px] sm:text-[11px] font-mono-nums inline-flex items-center whitespace-nowrap shrink-0 min-w-0"
+              >
+                <span className="sm:hidden font-semibold truncate max-w-[165px]">
+                  {phoneClockText}
+                </span>
+                <span className="hidden sm:flex flex-col justify-center leading-tight">
+                  <span className="text-[11px] font-semibold text-sky-200 whitespace-nowrap">
+                    {formatClockDateTime(clockView, lang)}
+                  </span>
+                  <span className="text-[10px] text-slate-400 font-normal whitespace-nowrap">
+                    {formatNextMonth(clockView, lang)}
+                  </span>
+                </span>
+              </span>
+            )}
             {activeEvents.length > 0 && (
               <div ref={eventPopoverRef} className="relative">
                 <button

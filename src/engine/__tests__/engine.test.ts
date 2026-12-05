@@ -1374,10 +1374,20 @@ describe('13. Auto Tactics chooseAction (Priority, Conditions, Selectors, Fallba
       'sup_war_hymn',
       'gen_hull_brace',
     ];
+    const baseAdminConfig = createDefaultAdminConfig();
+    const noReinfConfig = {
+      ...baseAdminConfig,
+      reinforcements: {
+        ...baseAdminConfig.reinforcements!,
+        enabled: false,
+      },
+    };
     const battle = createInitialBattleState(
       pilot,
       SECTORS_CATALOG[0].id,
-      createSequenceRng([0.1, 0.35, 0.6, 0.85])
+      createSequenceRng([0.1, 0.35, 0.6, 0.85]),
+      null,
+      noReinfConfig
     );
 
     const units = battle.units.map((u, idx) => {

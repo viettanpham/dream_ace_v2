@@ -1,0 +1,1269 @@
+import {
+  getMirror,
+  getRosterById,
+  getRosterGroup,
+  type RosterEnemyLeader,
+  type RosterEnemyManager,
+} from '../data/characterRoster';
+import { getActiveMap, getMapNodeById, getMapNodes } from '../data/maps';
+import type {
+  BaseEffectRow,
+  BaseLifeConfig,
+  BaseRuntimeState,
+  BattleKind,
+  EnemyLeaderHistoryEntry,
+  EnemyLeaderHistoryReason,
+  NationConfig,
+  NationEnemyWeightsConfig,
+  PilotAccount,
+  PilotEnemyFactionState,
+  PilotEnemyManagersState,
+  WorldNewsEntry,
+} from '../types/game';
+import {
+  getManagerEffectRows,
+  refreshBaseEffects,
+  registerBaseEffectProvider,
+  type BaseEffectAdminConfigInput,
+} from './baseEffects';
+import { sanitizeBaseLifeConfig } from './baseLifeConfig';
+import {
+  getSectorFaction,
+  isHiddenIntelRevealed,
+  isVisible,
+  neighbours,
+} from './frontline';
+import {
+  computeBaseManagerNeeds,
+  computeRawManagerFit,
+  getBaseTierForManagerSeats,
+} from './managers';
+import { DEFAULT_NATION_CONFIG, sanitizeNationConfig } from './nationConfig';
+
+export const ENEMY_FACTION_HISTORY_CAP = 20;
+const ENEMY_LEADER_NEWS_SECTOR_ID = 'enemy_hq';
+const INITIAL_OWNER_THREAT_FALLBACK = 25;
+
+const VALID_HISTORY_REASONS: ReadonlySet<EnemyLeaderHistoryReason> = new Set([
+  'reelected',
+  'replaced',
+  'max_terms',
+]);
+
+function clamp(n: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, n));
+}
+
+/**
+ * Deterministic 32-bit FNV-1a hash isolated from mapGenerator/battle RNGs.
+ */
+export function hashEnemySeed(input: string): number {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < input.length; i += 1) {
+    h ^= input.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  return h >>> 0;
+}
+
+function getEnemyLeaders(): readonly RosterEnemyLeader[] {
+  return getRosterGroup('enemy_leader') as RosterEnemyLeader[];
+}
+
+function isValidEnemyLeaderId(id: string | null | undefined): id is string {
+  if (typeof id !== 'string' || id.trim().length === 0) return false;
+  const char = getRosterById(id.trim());
+  return char?.group === 'enemy_leader';
+}
+
+function appendWorldNews(
+  existing: readonly WorldNewsEntry[] | undefined,
+  entries: readonly WorldNewsEntry[],
+  newsSize: number
+): WorldNewsEntry[] | undefined {
+  if (entries.length === 0) return existing ? [...existing] : undefined;
+  const cap = Math.max(0, Math.floor(newsSize));
+  if (cap === 0) return [];
+  const merged = [...(existing ?? []), ...entries];
+  return merged.length > cap ? merged.slice(merged.length - cap) : merged;
+}
+
+function appendLeaderHistory(
+  existing: readonly EnemyLeaderHistoryEntry[],
+  entry: EnemyLeaderHistoryEntry
+): EnemyLeaderHistoryEntry[] {
+  const merged = [...existing, entry];
+  return merged.length > ENEMY_FACTION_HISTORY_CAP
+    ? merged.slice(merged.length - ENEMY_FACTION_HISTORY_CAP)
+    : merged;
+}
+
+/**
+ * ITEM 1: Resolves the world's enemy faction name.
+ * Custom WorldGen name wins if non-empty; otherwise seeded deterministically
+ * from `namePool` by `seed` so the same seed always picks the same name.
+ */
+export function resolveEnemyFactionName(
+  seed: string,
+  namePool?: readonly string[],
+  customName?: string
+): string {
+  const trimmedCustom = typeof customName === 'string' ? customName.trim() : '';
+  if (trimmedCustom.length > 0) return trimmedCustom;
+
+  const cleanPool = Array.isArray(namePool)
+    ? namePool
+        .filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
+        .map((s) => s.trim())
+    : [];
+  const pool =
+    cleanPool.length > 0 ? cleanPool : DEFAULT_NATION_CONFIG.enemy.namePool;
+
+  const cleanSeed = (seed ?? '').trim() || 'DEFAULT_WORLD';
+  const idx = hashEnemySeed(`${cleanSeed}::enemy_faction_name`) % pool.length;
+  return pool[idx] ?? DEFAULT_NATION_CONFIG.enemy.namePool[0];
+}
+
+/**
+ * Picks a deterministic initial enemy leader from ROSTER group 'enemy_leader'.
+ */
+export function pickSeededEnemyLeaderId(seed: string): string | null {
+  const leaders = getEnemyLeaders();
+  if (leaders.length === 0) return null;
+  const cleanSeed = (seed ?? '').trim() || 'DEFAULT_WORLD';
+  const idx = hashEnemySeed(`${cleanSeed}::enemy_leader_init`) % leaders.length;
+  return leaders[idx]?.id ?? leaders[0].id;
+}
+
+/**
+ * Picks a random OTHER enemy leader from ROSTER group 'enemy_leader'.
+ */
+export function pickOtherEnemyLeaderId(
+  currentLeaderId: string | null,
+  rng: () => number = Math.random
+): string | null {
+  const leaders = getEnemyLeaders();
+  if (leaders.length === 0) return null;
+  const others = leaders.filter((c) => c.id !== currentLeaderId);
+  if (others.length === 0) return leaders[0].id;
+  const r = rng();
+  const safeR = Number.isFinite(r) ? Math.abs(r) % 1 : 0;
+  const idx = Math.floor(safeR * others.length) % others.length;
+  return others[idx]?.id ?? others[0].id;
+}
+
+export function countFactionBases(
+  baseStates?: Record<string, BaseRuntimeState>
+): { hostileCount: number; alliedCount: number } {
+  const nodes = getMapNodes();
+  let hostileCount = 0;
+  let alliedCount = 0;
+
+  if (nodes.length > 0) {
+    for (const node of nodes) {
+      const faction = baseStates?.[node.id]?.faction ?? node.initialFaction;
+      if (faction === 'hostile') hostileCount += 1;
+      else if (faction === 'allied') alliedCount += 1;
+    }
+    return { hostileCount, alliedCount };
+  }
+
+  if (baseStates) {
+    for (const bs of Object.values(baseStates)) {
+      if (!bs) continue;
+      if (bs.faction === 'hostile') hostileCount += 1;
+      else if (bs.faction === 'allied') alliedCount += 1;
+    }
+  }
+  return { hostileCount, alliedCount };
+}
+
+export interface InitEnemyFactionOptions {
+  seed: string;
+  baseStates?: Record<string, BaseRuntimeState>;
+  nationCfg?: Partial<NationConfig> | null;
+  customName?: string;
+  month?: number;
+}
+
+/**
+ * Initializes `pilot.enemyFaction` for a new world or legacy save load.
+ * When `switches.enemyLeaders` is OFF, `leaderId` is `null` (no leader).
+ */
+export function initEnemyFactionState(
+  opts: InitEnemyFactionOptions
+): PilotEnemyFactionState {
+  const nationCfg = sanitizeNationConfig(opts.nationCfg);
+  const month = Math.max(1, Math.floor(opts.month ?? 1));
+  const name = resolveEnemyFactionName(
+    opts.seed,
+    nationCfg.enemy.namePool,
+    opts.customName
+  );
+  const { hostileCount, alliedCount } = countFactionBases(opts.baseStates);
+  const leaderId = nationCfg.switches.enemyLeaders
+    ? pickSeededEnemyLeaderId(opts.seed)
+    : null;
+
+  return {
+    name,
+    leaderId,
+    termStartMonth: month,
+    termsServed: leaderId ? 1 : 0,
+    approval: 50,
+    approvalVss: 50,
+    startHostileCount: hostileCount,
+    startAlliedCount: alliedCount,
+    history: [],
+  };
+}
+
+export interface SanitizeEnemyFactionOptions extends InitEnemyFactionOptions {
+  /** When true (migration/load), rolls a stable seeded enemyFaction if missing. */
+  rollIfMissing?: boolean;
+}
+
+/**
+ * Sanitizes optional `pilot.enemyFaction` on load/migration.
+ * Preserves existing state and caps history at 20 entries; rolls once deterministically
+ * for old saves without `enemyFaction` when `rollIfMissing` is true.
+ */
+export function sanitizePilotEnemyFaction(
+  raw: unknown,
+  opts: SanitizeEnemyFactionOptions
+): PilotEnemyFactionState | undefined {
+  if (!raw || typeof raw !== 'object') {
+    return opts.rollIfMissing ? initEnemyFactionState(opts) : undefined;
+  }
+
+  const src = raw as Partial<PilotEnemyFactionState>;
+  const nationCfg = sanitizeNationConfig(opts.nationCfg);
+  const fallbackMonth = Math.max(1, Math.floor(opts.month ?? 1));
+  const { hostileCount, alliedCount } = countFactionBases(opts.baseStates);
+
+  const name =
+    typeof src.name === 'string' && src.name.trim().length > 0
+      ? src.name.trim()
+      : resolveEnemyFactionName(
+          opts.seed,
+          nationCfg.enemy.namePool,
+          opts.customName
+        );
+
+  const leaderId = isValidEnemyLeaderId(src.leaderId)
+    ? src.leaderId.trim()
+    : null;
+
+  const termStartMonth =
+    typeof src.termStartMonth === 'number' &&
+    Number.isFinite(src.termStartMonth) &&
+    src.termStartMonth >= 0
+      ? Math.floor(src.termStartMonth)
+      : fallbackMonth;
+
+  const termsServed =
+    typeof src.termsServed === 'number' &&
+    Number.isFinite(src.termsServed) &&
+    src.termsServed >= 0
+      ? Math.floor(src.termsServed)
+      : leaderId
+        ? 1
+        : 0;
+
+  const approval =
+    typeof src.approval === 'number' && Number.isFinite(src.approval)
+      ? clamp(Math.round(src.approval), 0, 100)
+      : 50;
+
+  const approvalVss =
+    typeof src.approvalVss === 'number' && Number.isFinite(src.approvalVss)
+      ? clamp(Math.round(src.approvalVss), 0, 100)
+      : 50;
+
+  const startHostileCount =
+    typeof src.startHostileCount === 'number' &&
+    Number.isFinite(src.startHostileCount) &&
+    src.startHostileCount >= 0
+      ? Math.floor(src.startHostileCount)
+      : hostileCount;
+
+  const startAlliedCount =
+    typeof src.startAlliedCount === 'number' &&
+    Number.isFinite(src.startAlliedCount) &&
+    src.startAlliedCount >= 0
+      ? Math.floor(src.startAlliedCount)
+      : alliedCount;
+
+  const rawHistory = Array.isArray(src.history) ? src.history : [];
+  const cleanHistory: EnemyLeaderHistoryEntry[] = [];
+  for (const item of rawHistory) {
+    if (!item || typeof item !== 'object') continue;
+    const h = item as Partial<EnemyLeaderHistoryEntry>;
+    if (
+      typeof h.leaderId !== 'string' ||
+      h.leaderId.trim().length === 0 ||
+      typeof h.fromMonth !== 'number' ||
+      !Number.isFinite(h.fromMonth) ||
+      typeof h.toMonth !== 'number' ||
+      !Number.isFinite(h.toMonth) ||
+      typeof h.reason !== 'string' ||
+      !VALID_HISTORY_REASONS.has(h.reason as EnemyLeaderHistoryReason)
+    ) {
+      continue;
+    }
+    cleanHistory.push({
+      leaderId: h.leaderId.trim(),
+      fromMonth: Math.max(0, Math.floor(h.fromMonth)),
+      toMonth: Math.max(0, Math.floor(h.toMonth)),
+      reason: h.reason as EnemyLeaderHistoryReason,
+    });
+  }
+  const history =
+    cleanHistory.length > ENEMY_FACTION_HISTORY_CAP
+      ? cleanHistory.slice(cleanHistory.length - ENEMY_FACTION_HISTORY_CAP)
+      : cleanHistory;
+
+  return {
+    name,
+    leaderId,
+    termStartMonth,
+    termsServed,
+    approval,
+    approvalVss,
+    startHostileCount,
+    startAlliedCount,
+    history,
+  };
+}
+
+/**
+ * Returns the active enemy leader id, or `null` when `switches.enemyLeaders` is OFF.
+ */
+export function getActiveEnemyLeaderId(
+  pilot: Pick<PilotAccount, 'enemyFaction'>,
+  rawNationCfg?: Partial<NationConfig> | null
+): string | null {
+  const nationCfg = sanitizeNationConfig(rawNationCfg);
+  if (!nationCfg.switches.enemyLeaders) return null;
+  const id = pilot.enemyFaction?.leaderId;
+  return isValidEnemyLeaderId(id) ? id.trim() : null;
+}
+
+/**
+ * ITEM 2: Base-effect provider `'doctrine'`.
+ * Applies the active enemy leader's doctrine rows (`src: 'doctrine:<id>'`)
+ * to every HOSTILE base when `switches.enemyLeaders` is ON.
+ */
+export function doctrineBaseEffectProvider(
+  pilot: PilotAccount,
+  sectorId: string,
+  adminConfig?: BaseEffectAdminConfigInput
+): BaseEffectRow[] {
+  const nationCfg = sanitizeNationConfig(adminConfig?.nation);
+  if (!nationCfg.switches.enemyLeaders) return [];
+  if (getSectorFaction(pilot, sectorId) !== 'hostile') return [];
+
+  const leaderId = getActiveEnemyLeaderId(pilot, nationCfg);
+  if (!leaderId) return [];
+
+  const effects = nationCfg.enemy.doctrines[leaderId];
+  if (!Array.isArray(effects) || effects.length === 0) return [];
+
+  const src = `doctrine:${leaderId}`;
+  const rows: BaseEffectRow[] = [];
+  for (const eff of effects) {
+    if (
+      !eff ||
+      typeof eff.key !== 'string' ||
+      eff.key.trim().length === 0 ||
+      typeof eff.value !== 'number' ||
+      !Number.isFinite(eff.value)
+    ) {
+      continue;
+    }
+    rows.push({
+      key: eff.key.trim(),
+      value: eff.value,
+      src,
+    });
+  }
+  return rows;
+}
+
+registerBaseEffectProvider('doctrine', doctrineBaseEffectProvider);
+
+/**
+ * ITEM 3: Pure weighted Lòng dân formula (0..100).
+ * approval = round(calm * w.calm/100 + war * w.war/100 + fund * w.fund/100)
+ */
+export function computeApprovalScore(
+  calm: number,
+  war: number,
+  fund: number,
+  weights: NationEnemyWeightsConfig = DEFAULT_NATION_CONFIG.enemy.weights
+): number {
+  const c = clamp(calm, 0, 100);
+  const w = clamp(war, 0, 100);
+  const f = clamp(fund, 0, 100);
+  const raw =
+    (c * weights.calm) / 100 +
+    (w * weights.war) / 100 +
+    (f * weights.fund) / 100;
+  return clamp(Math.round(raw), 0, 100);
+}
+
+export interface FactionApprovalBreakdown {
+  calm: number;
+  war: number;
+  fund: number;
+  baseCount: number;
+  approval: number;
+}
+
+export interface DualApprovalResult {
+  approval: number;
+  approvalVss: number;
+  enemy: FactionApprovalBreakdown;
+  vss: FactionApprovalBreakdown;
+}
+
+function getBaseOwnerThreat(
+  sectorId: string,
+  faction: 'allied' | 'hostile',
+  bs: BaseRuntimeState | undefined
+): number {
+  const life = bs?.life;
+  if (life && typeof life.score === 'number' && Number.isFinite(life.score)) {
+    return faction === 'hostile'
+      ? clamp(100 - life.score, 0, 100)
+      : clamp(life.score, 0, 100);
+  }
+  const def = getMapNodeById(sectorId);
+  if (def?.baseType === 'capital') return 0;
+  return INITIAL_OWNER_THREAT_FALLBACK;
+}
+
+/**
+ * ITEM 3: Computes monthly Lòng dân (0-100) for both the enemy faction (`approval`)
+ * and VSS (`approvalVss`, info only).
+ * `calm = 100 - average owner threat of that faction's bases` (proxy until PHẦN 2).
+ */
+export function computeFactionApprovals(
+  pilot: Pick<PilotAccount, 'baseStates' | 'nationFund'>,
+  enemyFaction: Pick<
+    PilotEnemyFactionState,
+    'startHostileCount' | 'startAlliedCount'
+  >,
+  rawNationCfg?: Partial<NationConfig> | null
+): DualApprovalResult {
+  const nationCfg = sanitizeNationConfig(rawNationCfg);
+  const enemyCfg = nationCfg.enemy;
+  const nodes = getMapNodes();
+  const baseStates = pilot.baseStates ?? {};
+
+  let hostileCount = 0;
+  let hostileThreatSum = 0;
+  let alliedCount = 0;
+  let alliedThreatSum = 0;
+
+  if (nodes.length > 0) {
+    for (const node of nodes) {
+      const bs = baseStates[node.id];
+      const faction = bs?.faction ?? node.initialFaction;
+      if (faction === 'hostile') {
+        hostileCount += 1;
+        hostileThreatSum += getBaseOwnerThreat(node.id, 'hostile', bs);
+      } else if (faction === 'allied') {
+        alliedCount += 1;
+        alliedThreatSum += getBaseOwnerThreat(node.id, 'allied', bs);
+      }
+    }
+  } else {
+    for (const [id, bs] of Object.entries(baseStates)) {
+      if (!bs) continue;
+      if (bs.faction === 'hostile') {
+        hostileCount += 1;
+        hostileThreatSum += getBaseOwnerThreat(id, 'hostile', bs);
+      } else if (bs.faction === 'allied') {
+        alliedCount += 1;
+        alliedThreatSum += getBaseOwnerThreat(id, 'allied', bs);
+      }
+    }
+  }
+
+  const startHostile = Math.max(0, Math.floor(enemyFaction.startHostileCount));
+  const startAllied = Math.max(0, Math.floor(enemyFaction.startAlliedCount));
+
+  const enemyAvgThreat =
+    hostileCount > 0 ? hostileThreatSum / hostileCount : 100;
+  const enemyCalm = clamp(100 - enemyAvgThreat, 0, 100);
+  const enemyWar = clamp(50 + 10 * (hostileCount - startHostile), 0, 100);
+  const enemyFund =
+    startHostile > 0
+      ? clamp((100 * hostileCount) / startHostile, 0, 100)
+      : hostileCount > 0
+        ? 100
+        : 0;
+  const approval = computeApprovalScore(
+    enemyCalm,
+    enemyWar,
+    enemyFund,
+    enemyCfg.weights
+  );
+
+  const vssAvgThreat = alliedCount > 0 ? alliedThreatSum / alliedCount : 100;
+  const vssCalm = clamp(100 - vssAvgThreat, 0, 100);
+  const vssWar = clamp(50 + 10 * (alliedCount - startAllied), 0, 100);
+  const healthyAmount = enemyCfg.fundHealthyAmount;
+  const nationFund = Math.max(0, Number(pilot.nationFund ?? 0) || 0);
+  const vssFund =
+    healthyAmount > 0 ? clamp((100 * nationFund) / healthyAmount, 0, 100) : 100;
+  const approvalVss = computeApprovalScore(
+    vssCalm,
+    vssWar,
+    vssFund,
+    enemyCfg.weights
+  );
+
+  return {
+    approval,
+    approvalVss,
+    enemy: {
+      calm: enemyCalm,
+      war: enemyWar,
+      fund: enemyFund,
+      baseCount: hostileCount,
+      approval,
+    },
+    vss: {
+      calm: vssCalm,
+      war: vssWar,
+      fund: vssFund,
+      baseCount: alliedCount,
+      approval: approvalVss,
+    },
+  };
+}
+
+export interface MonthlyEnemyFactionTickResult {
+  pilot: PilotAccount;
+  changed: boolean;
+  leaderChanged: boolean;
+  news: WorldNewsEntry[];
+}
+
+function getWorldSeedKey(pilot: PilotAccount, explicitSeed?: string): string {
+  if (explicitSeed && explicitSeed.trim().length > 0) {
+    return explicitSeed.trim();
+  }
+  const activeMap = getActiveMap();
+  if (activeMap.worldSeed && activeMap.worldSeed.trim().length > 0) {
+    return activeMap.worldSeed.trim();
+  }
+  return activeMap.mapId || pilot.name || 'DEFAULT_WORLD';
+}
+
+/**
+ * ITEM 2 + ITEM 3: Monthly tick for enemy faction leaders & Lòng dân.
+ * When `switches.enemyLeaders` is OFF: immediate no-op (no leader, no news, no RNG consumed).
+ */
+export function runMonthlyEnemyFactionTick(
+  pilot: PilotAccount,
+  month: number,
+  rawNationCfg?: Partial<NationConfig> | null,
+  rawBaseLifeCfg?: Partial<BaseLifeConfig> | null,
+  rng: () => number = Math.random,
+  explicitSeed?: string
+): MonthlyEnemyFactionTickResult {
+  const nationCfg = sanitizeNationConfig(rawNationCfg);
+  if (!nationCfg.switches.enemyLeaders) {
+    return { pilot, changed: false, leaderChanged: false, news: [] };
+  }
+
+  const enemyCfg = nationCfg.enemy;
+  const lifeCfg = sanitizeBaseLifeConfig(rawBaseLifeCfg);
+  const safeMonth = Math.max(1, Math.floor(month));
+  const worldDay = Math.max(0, Math.floor(pilot.worldClock?.worldDay ?? 0));
+  const seedKey = getWorldSeedKey(pilot, explicitSeed);
+  const activeMap = getActiveMap();
+
+  let state: PilotEnemyFactionState = pilot.enemyFaction
+    ? sanitizePilotEnemyFaction(pilot.enemyFaction, {
+        seed: seedKey,
+        baseStates: pilot.baseStates,
+        nationCfg,
+        customName: activeMap.enemyFactionName,
+        month: safeMonth,
+        rollIfMissing: true,
+      })!
+    : initEnemyFactionState({
+        seed: seedKey,
+        baseStates: pilot.baseStates,
+        nationCfg,
+        customName: activeMap.enemyFactionName,
+        month: safeMonth,
+      });
+
+  let leaderChanged = false;
+  let justAppointed = false;
+
+  // Appoint first leader if switch was just turned ON on an existing world/save
+  if (!state.leaderId) {
+    const firstLeaderId = pickSeededEnemyLeaderId(seedKey);
+    const { hostileCount, alliedCount } = countFactionBases(pilot.baseStates);
+    state = {
+      ...state,
+      leaderId: firstLeaderId,
+      termStartMonth: safeMonth,
+      termsServed: firstLeaderId ? 1 : 0,
+      startHostileCount: hostileCount,
+      startAlliedCount: alliedCount,
+    };
+    leaderChanged = firstLeaderId !== null;
+    justAppointed = true;
+  }
+
+  // ITEM 3: compute Lòng dân (0-100) for enemy & VSS
+  const approvals = computeFactionApprovals(pilot, state, nationCfg);
+  state = {
+    ...state,
+    approval: approvals.approval,
+    approvalVss: approvals.approvalVss,
+  };
+
+  // ITEM 2: check term completion
+  const news: WorldNewsEntry[] = [];
+  const termMonths = Math.max(1, Math.floor(enemyCfg.termMonths));
+  if (
+    !justAppointed &&
+    state.leaderId &&
+    safeMonth >= state.termStartMonth + termMonths
+  ) {
+    const oldLeaderId = state.leaderId;
+    const oldChar = getRosterById(oldLeaderId);
+    const oldLeaderName = oldChar?.name ?? oldLeaderId;
+    const oldLeaderTitle = oldChar?.title ?? 'Chấp chính';
+
+    const canReelect =
+      state.approval >= enemyCfg.approvalThreshold &&
+      state.termsServed < enemyCfg.maxTerms;
+
+    if (canReelect) {
+      const historyEntry: EnemyLeaderHistoryEntry = {
+        leaderId: oldLeaderId,
+        fromMonth: state.termStartMonth,
+        toMonth: safeMonth,
+        reason: 'reelected',
+      };
+      state = {
+        ...state,
+        termStartMonth: safeMonth,
+        termsServed: state.termsServed + 1,
+        history: appendLeaderHistory(state.history, historyEntry),
+      };
+      news.push({
+        day: worldDay,
+        kind: 'enemy_leader',
+        sectorId: ENEMY_LEADER_NEWS_SECTOR_ID,
+        params: {
+          outcome: 'reelected',
+          factionName: state.name,
+          leaderId: oldLeaderId,
+          leaderName: oldLeaderName,
+          leaderTitle: oldLeaderTitle,
+          approval: state.approval,
+        },
+      });
+    } else {
+      const reason: EnemyLeaderHistoryReason =
+        state.termsServed >= enemyCfg.maxTerms ? 'max_terms' : 'replaced';
+      const newLeaderId = pickOtherEnemyLeaderId(oldLeaderId, rng);
+      const newChar = newLeaderId ? getRosterById(newLeaderId) : undefined;
+      const newLeaderName = newChar?.name ?? newLeaderId ?? '';
+      const historyEntry: EnemyLeaderHistoryEntry = {
+        leaderId: oldLeaderId,
+        fromMonth: state.termStartMonth,
+        toMonth: safeMonth,
+        reason,
+      };
+      state = {
+        ...state,
+        leaderId: newLeaderId,
+        termStartMonth: safeMonth,
+        termsServed: newLeaderId ? 1 : 0,
+        startHostileCount: approvals.enemy.baseCount,
+        startAlliedCount: approvals.vss.baseCount,
+        history: appendLeaderHistory(state.history, historyEntry),
+      };
+      leaderChanged = newLeaderId !== oldLeaderId;
+      news.push({
+        day: worldDay,
+        kind: 'enemy_leader',
+        sectorId: ENEMY_LEADER_NEWS_SECTOR_ID,
+        params: {
+          outcome: 'replaced',
+          reason,
+          factionName: state.name,
+          oldLeaderId,
+          oldLeaderName,
+          oldLeaderTitle,
+          newLeaderId: newLeaderId ?? '',
+          newLeaderName,
+        },
+      });
+    }
+  }
+
+  const nextWorldNews = appendWorldNews(pilot.worldNews, news, lifeCfg.newsSize);
+  let nextPilot: PilotAccount = {
+    ...pilot,
+    enemyFaction: state,
+    ...(nextWorldNews !== undefined ? { worldNews: nextWorldNews } : {}),
+  };
+
+  if (leaderChanged) {
+    nextPilot = refreshBaseEffects(nextPilot, {
+      nation: nationCfg,
+      baseLife: lifeCfg,
+    });
+  }
+
+  return {
+    pilot: nextPilot,
+    changed: true,
+    leaderChanged,
+    news,
+  };
+}
+
+// ============================================================================
+// FOE-1b ITEM 2 — Enemy intel levels (pure helpers, no UI)
+// ============================================================================
+
+export type EnemyIntelLevel = 0 | 1 | 2 | 3;
+export type EnemyIntelSubjectKind = 'manager' | 'leader';
+
+export interface EnemyIntelDescription {
+  showName: boolean;
+  showTitle: boolean;
+  showPortrait: boolean;
+  showEffects: boolean;
+  showStats: boolean;
+  showOrigin: boolean;
+  showQuote: boolean;
+  showApproval: boolean;
+  showTermLeft: boolean;
+}
+
+export type EnemyIntelPilotSlice = Pick<PilotAccount, 'baseStates'> &
+  Partial<Pick<PilotAccount, 'unlockedSectorIds' | 'worldClock'>>;
+
+/**
+ * Returns the intel level (0..3) the player currently has on `sectorId`:
+ * - Allied bases always return 3.
+ * - 0 = not visible (`isVisible === false`).
+ * - 1 = visible.
+ * - 2 = visible and at least one allied neighbour.
+ * - 3 = `life.intelUntil >= worldDay` (Trinh sát) OR covered by an allied base's `revealHidden` range (`isHiddenIntelRevealed`).
+ */
+export function getEnemyIntelLevel(
+  pilot: EnemyIntelPilotSlice,
+  sectorId: string
+): EnemyIntelLevel {
+  if (getSectorFaction(pilot, sectorId) === 'allied') {
+    return 3;
+  }
+
+  const frontlinePilot = {
+    baseStates: pilot.baseStates,
+    unlockedSectorIds: pilot.unlockedSectorIds ?? [],
+    worldClock: pilot.worldClock,
+  };
+
+  if (!isVisible(frontlinePilot, sectorId)) {
+    return 0;
+  }
+
+  const worldDay = Math.max(0, Math.floor(pilot.worldClock?.worldDay ?? 0));
+  const intelUntil = pilot.baseStates?.[sectorId]?.life?.intelUntil;
+  if (
+    (typeof intelUntil === 'number' &&
+      Number.isFinite(intelUntil) &&
+      intelUntil >= worldDay) ||
+    isHiddenIntelRevealed(pilot, sectorId)
+  ) {
+    return 3;
+  }
+
+  if (neighbours(sectorId).some((nid) => getSectorFaction(pilot, nid) === 'allied')) {
+    return 2;
+  }
+
+  return 1;
+}
+
+/**
+ * Resolves the effective enemy intel level (0..3) for a battle at `sectorId`:
+ * - Hostile/neutral base: uses `getEnemyIntelLevel(pilot, sectorId)`.
+ * - Allied base: for `kind === 'defend'` with `baseStates[sectorId].attackFromSectorId`,
+ *   uses `getEnemyIntelLevel(pilot, attackFromSectorId)`, otherwise defaults to 2.
+ */
+export function getBattleEnemyIntel(
+  pilot: EnemyIntelPilotSlice | null | undefined,
+  sectorId: string | undefined,
+  kind?: BattleKind | string
+): EnemyIntelLevel {
+  if (!pilot || !sectorId) return 2;
+  if (getSectorFaction(pilot, sectorId) === 'allied') {
+    const srcId = pilot.baseStates?.[sectorId]?.attackFromSectorId;
+    if (
+      kind === 'defend' &&
+      typeof srcId === 'string' &&
+      srcId.trim().length > 0
+    ) {
+      return getEnemyIntelLevel(pilot, srcId.trim());
+    }
+    return 2;
+  }
+  return getEnemyIntelLevel(pilot, sectorId);
+}
+
+/**
+ * Max enemy intel level across all currently hostile bases (0 if none).
+ */
+export function getEnemyLeaderIntel(
+  pilot: EnemyIntelPilotSlice
+): EnemyIntelLevel {
+  const nodes = getMapNodes();
+  const sectorIds: string[] =
+    nodes.length > 0
+      ? nodes.map((n) => n.id)
+      : Object.keys(pilot.baseStates ?? {});
+
+  let maxLevel: EnemyIntelLevel = 0;
+  for (const id of sectorIds) {
+    if (getSectorFaction(pilot, id) !== 'hostile') continue;
+    const lvl = getEnemyIntelLevel(pilot, id);
+    if (lvl > maxLevel) {
+      maxLevel = lvl;
+      if (maxLevel === 3) break;
+    }
+  }
+  return maxLevel;
+}
+
+/**
+ * Maps an intel level (0..3) and subject kind (`'manager'` | `'leader'`)
+ * to UI visibility flags.
+ */
+export function describeIntel(
+  level: EnemyIntelLevel,
+  kind: EnemyIntelSubjectKind
+): EnemyIntelDescription {
+  const showName = level >= 1;
+  const showTitle = level >= 1;
+  const showPortrait = level >= 2;
+  const showEffects = level >= 2;
+  const showStats = level >= 3;
+  const showOrigin = level >= 3;
+  const showQuote = level >= 3;
+  const isLeaderFull = kind === 'leader' && level >= 3;
+  return {
+    showName,
+    showTitle,
+    showPortrait,
+    showEffects,
+    showStats,
+    showOrigin,
+    showQuote,
+    showApproval: isLeaderFull,
+    showTermLeft: isLeaderFull,
+  };
+}
+
+// ============================================================================
+// FOE-1b ITEM 1 — Enemy base managers (E01-E20) auto-seated on hostile bases
+// ============================================================================
+
+function getEnemyManagersList(): readonly RosterEnemyManager[] {
+  return getRosterGroup('enemy_manager') as RosterEnemyManager[];
+}
+
+function createEmptyEnemyManagerMap(): Record<string, string | null> {
+  const byId: Record<string, string | null> = {};
+  for (const char of getEnemyManagersList()) {
+    byId[char.id] = null;
+  }
+  return byId;
+}
+
+/**
+ * Sanitizes optional `pilot.enemyManagers` on load/migration.
+ * Returns `undefined` if missing so old saves & switch-OFF worlds stay untouched.
+ * Filters out non-`enemy_manager` IDs and normalizes all 20 E01-E20 entries.
+ */
+export function sanitizePilotEnemyManagers(
+  raw: unknown
+): PilotEnemyManagersState | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const src = raw as Partial<PilotEnemyManagersState>;
+  if (!src.byId || typeof src.byId !== 'object') return undefined;
+
+  const byId = createEmptyEnemyManagerMap();
+  for (const char of getEnemyManagersList()) {
+    const val = (src.byId as Record<string, unknown>)[char.id];
+    byId[char.id] =
+      typeof val === 'string' && val.trim().length > 0 ? val.trim() : null;
+  }
+  return { byId };
+}
+
+/**
+ * Returns all `enemy_manager` character IDs currently seated at `sectorId`.
+ */
+export function getHostileBaseManagers(
+  pilot: Pick<PilotAccount, 'enemyManagers'>,
+  sectorId: string
+): string[] {
+  const byId = pilot.enemyManagers?.byId;
+  if (!byId) return [];
+  const out: string[] = [];
+  for (const char of getEnemyManagersList()) {
+    if (byId[char.id] === sectorId) {
+      out.push(char.id);
+    }
+  }
+  return out;
+}
+
+/**
+ * Number of enemy manager seats for a HOSTILE base (0 for non-hostile bases),
+ * reusing the same tier helper as allied bases.
+ */
+export function getHostileBaseManagerSeats(
+  pilot: Pick<PilotAccount, 'baseStates'>,
+  sectorId: string,
+  rawNationCfg?: Partial<NationConfig> | null,
+  rawBaseLifeCfg?: Partial<BaseLifeConfig> | null
+): number {
+  if (getSectorFaction(pilot, sectorId) !== 'hostile') return 0;
+  const nationCfg = sanitizeNationConfig(rawNationCfg);
+  const lifeCfg = sanitizeBaseLifeConfig(rawBaseLifeCfg);
+  const tier = getBaseTierForManagerSeats(pilot, sectorId, lifeCfg);
+  return Math.max(0, Math.floor(nationCfg.managers.seatsByTier[tier - 1] ?? 0));
+}
+
+function getAllSectorIds(pilot: Pick<PilotAccount, 'baseStates'>): string[] {
+  const nodes = getMapNodes();
+  if (nodes.length > 0) return nodes.map((n) => n.id);
+  return Object.keys(pilot.baseStates ?? {});
+}
+
+function createEnemyWithdrawNews(
+  worldDay: number,
+  sectorId: string,
+  managerId: string
+): WorldNewsEntry {
+  const char = getRosterById(managerId);
+  return {
+    day: worldDay,
+    kind: 'managers',
+    sectorId,
+    params: {
+      type: 'enemy_withdraw',
+      managerId,
+      name: char?.name ?? managerId,
+    },
+  };
+}
+
+export interface ReleaseEnemyManagersResult {
+  pilot: PilotAccount;
+  releasedIds: string[];
+  news: WorldNewsEntry[];
+}
+
+/**
+ * Frees any enemy managers seated at `sectorId` back to the free pool (`null`)
+ * when a base becomes allied (e.g. captured in battle). Does NOT immediately refill
+ * other hostile bases; those refill on the next tick/fill pass.
+ * Emits withdraw worldNews only when enemy intel level >= 1.
+ */
+export function releaseEnemyManagersOnCapture(
+  pilot: PilotAccount,
+  sectorId: string,
+  rawNationCfg?: Partial<NationConfig> | null,
+  rawBaseLifeCfg?: Partial<BaseLifeConfig> | null,
+  prevPilotForIntel?: EnemyIntelPilotSlice
+): ReleaseEnemyManagersResult {
+  const nationCfg = sanitizeNationConfig(rawNationCfg);
+  if (!nationCfg.switches.enemyManagers) {
+    return { pilot, releasedIds: [], news: [] };
+  }
+  const existingById = pilot.enemyManagers?.byId;
+  if (!existingById) {
+    return { pilot, releasedIds: [], news: [] };
+  }
+
+  const seated = getHostileBaseManagers(pilot, sectorId);
+  if (seated.length === 0) {
+    return { pilot, releasedIds: [], news: [] };
+  }
+
+  const lifeCfg = sanitizeBaseLifeConfig(rawBaseLifeCfg);
+  const worldDay = Math.max(0, Math.floor(pilot.worldClock?.worldDay ?? 0));
+  const nextById = { ...createEmptyEnemyManagerMap(), ...existingById };
+  const news: WorldNewsEntry[] = [];
+  const intel = getEnemyIntelLevel(prevPilotForIntel ?? pilot, sectorId);
+
+  for (const id of seated) {
+    nextById[id] = null;
+    if (intel >= 1) {
+      news.push(createEnemyWithdrawNews(worldDay, sectorId, id));
+    }
+  }
+
+  const nextWorldNews = appendWorldNews(pilot.worldNews, news, lifeCfg.newsSize);
+  let nextPilot: PilotAccount = {
+    ...pilot,
+    enemyManagers: { byId: nextById },
+    ...(nextWorldNews !== undefined ? { worldNews: nextWorldNews } : {}),
+  };
+
+  nextPilot = refreshBaseEffects(nextPilot, {
+    nation: nationCfg,
+    baseLife: lifeCfg,
+  });
+
+  return {
+    pilot: nextPilot,
+    releasedIds: seated,
+    news,
+  };
+}
+
+export interface SyncEnemyManagersResult {
+  pilot: PilotAccount;
+  changed: boolean;
+  releasedIds: string[];
+  assignedIds: string[];
+  news: WorldNewsEntry[];
+}
+
+/**
+ * Synchronizes enemy managers (`pilot.enemyManagers`):
+ * - When `switches.enemyManagers` is OFF: immediate no-op (no mutation, no RNG consumed).
+ * - Releases any enemy managers on non-hostile bases (and emits withdraw news if newly allied & intel >= 1).
+ * - Trims any over-capacity hostile base to `seatsByTier[tier - 1]`.
+ * - Fills empty hostile seats from FREE `enemy_manager` IDs by best fit using mirror VSS stats
+ *   and deterministic world-seed tie-breaking.
+ * - Calls `refreshBaseEffects` after changes.
+ */
+export function syncEnemyManagers(
+  pilot: PilotAccount,
+  rawNationCfg?: Partial<NationConfig> | null,
+  rawBaseLifeCfg?: Partial<BaseLifeConfig> | null,
+  explicitSeed?: string
+): SyncEnemyManagersResult {
+  const nationCfg = sanitizeNationConfig(rawNationCfg);
+  if (!nationCfg.switches.enemyManagers) {
+    return {
+      pilot,
+      changed: false,
+      releasedIds: [],
+      assignedIds: [],
+      news: [],
+    };
+  }
+
+  const lifeCfg = sanitizeBaseLifeConfig(rawBaseLifeCfg);
+  const worldDay = Math.max(0, Math.floor(pilot.worldClock?.worldDay ?? 0));
+  const seedKey = getWorldSeedKey(pilot, explicitSeed);
+  const hadInitialized = Boolean(pilot.enemyManagers?.byId);
+  const sanitizedPrev = sanitizePilotEnemyManagers(pilot.enemyManagers);
+  const byId = sanitizedPrev ? { ...sanitizedPrev.byId } : createEmptyEnemyManagerMap();
+
+  let changed = !hadInitialized;
+  const releasedIds: string[] = [];
+  const assignedIds: string[] = [];
+  const news: WorldNewsEntry[] = [];
+
+  // 1) Release managers seated on bases that are no longer hostile, and trim excess above seatsByTier
+  const enemyChars = getEnemyManagersList();
+  const bySector = new Map<string, string[]>();
+  for (const char of enemyChars) {
+    const secId = byId[char.id];
+    if (!secId) continue;
+    const faction = getSectorFaction(pilot, secId);
+    if (faction !== 'hostile') {
+      byId[char.id] = null;
+      releasedIds.push(char.id);
+      changed = true;
+      if (faction === 'allied' && getEnemyIntelLevel(pilot, secId) >= 1) {
+        news.push(createEnemyWithdrawNews(worldDay, secId, char.id));
+      }
+      continue;
+    }
+    const list = bySector.get(secId) ?? [];
+    list.push(char.id);
+    bySector.set(secId, list);
+  }
+
+  for (const [secId, seated] of bySector.entries()) {
+    const cap = getHostileBaseManagerSeats(pilot, secId, nationCfg, lifeCfg);
+    if (seated.length > cap) {
+      const keep = seated.slice(0, cap);
+      const drop = seated.slice(cap);
+      for (const id of drop) {
+        byId[id] = null;
+        releasedIds.push(id);
+        changed = true;
+      }
+      bySector.set(secId, keep);
+    }
+  }
+
+  // 2) Collect open hostile seats
+  const w = nationCfg.managers.needWeights;
+  const weights: [number, number, number, number, number] = [
+    w.military,
+    w.economy,
+    w.logistics,
+    w.civil,
+    w.intel,
+  ];
+
+  interface HostileOpenSlot {
+    sectorId: string;
+    tier: number;
+    needs: [number, number, number, number, number];
+    totalNeed: number;
+    seedTie: number;
+  }
+
+  const openSlots: HostileOpenSlot[] = [];
+  for (const sectorId of getAllSectorIds(pilot)) {
+    if (getSectorFaction(pilot, sectorId) !== 'hostile') continue;
+    const seats = getHostileBaseManagerSeats(pilot, sectorId, nationCfg, lifeCfg);
+    if (seats <= 0) continue;
+    const occupied = bySector.get(sectorId)?.length ?? 0;
+    const empty = Math.max(0, seats - occupied);
+    if (empty <= 0) continue;
+    const tier = getBaseTierForManagerSeats(pilot, sectorId, lifeCfg);
+    const needs = computeBaseManagerNeeds(pilot, sectorId, lifeCfg, 'hostile');
+    const totalNeed =
+      needs[0] * weights[0] +
+      needs[1] * weights[1] +
+      needs[2] * weights[2] +
+      needs[3] * weights[3] +
+      needs[4] * weights[4];
+    const seedTie = hashEnemySeed(`${seedKey}::em_slot::${sectorId}`);
+    for (let s = 0; s < empty; s += 1) {
+      openSlots.push({ sectorId, tier, needs, totalNeed, seedTie });
+    }
+  }
+
+  openSlots.sort((a, b) => {
+    if (b.totalNeed !== a.totalNeed) return b.totalNeed - a.totalNeed;
+    if (b.tier !== a.tier) return b.tier - a.tier;
+    if (a.seedTie !== b.seedTie) return a.seedTie - b.seedTie;
+    return a.sectorId.localeCompare(b.sectorId);
+  });
+
+  // 3) Fill open seats from FREE enemy_manager pool by best fit (mirror VSS stats)
+  for (const slot of openSlots) {
+    let bestId: string | null = null;
+    let bestRawFit = -Infinity;
+    let bestHash = 0;
+
+    for (const char of enemyChars) {
+      if (byId[char.id] !== null) continue;
+      const mirror = getMirror(char.id);
+      const stats =
+        mirror && 'stats' in mirror ? mirror.stats : char.stats;
+      const { rawFit } = computeRawManagerFit(stats, slot.needs, weights);
+      const pickHash = hashEnemySeed(
+        `${seedKey}::em_pick::${slot.sectorId}::${char.id}`
+      );
+      if (
+        bestId === null ||
+        rawFit > bestRawFit ||
+        (rawFit === bestRawFit && pickHash < bestHash) ||
+        (rawFit === bestRawFit &&
+          pickHash === bestHash &&
+          char.id.localeCompare(bestId) < 0)
+      ) {
+        bestId = char.id;
+        bestRawFit = rawFit;
+        bestHash = pickHash;
+      }
+    }
+
+    if (!bestId) break;
+    byId[bestId] = slot.sectorId;
+    assignedIds.push(bestId);
+    changed = true;
+  }
+
+  if (!changed && news.length === 0) {
+    return {
+      pilot,
+      changed: false,
+      releasedIds,
+      assignedIds,
+      news,
+    };
+  }
+
+  const nextWorldNews = appendWorldNews(pilot.worldNews, news, lifeCfg.newsSize);
+  let nextPilot: PilotAccount = {
+    ...pilot,
+    enemyManagers: { byId },
+    ...(nextWorldNews !== undefined ? { worldNews: nextWorldNews } : {}),
+  };
+
+  nextPilot = refreshBaseEffects(nextPilot, {
+    nation: nationCfg,
+    baseLife: lifeCfg,
+  });
+
+  return {
+    pilot: nextPilot,
+    changed: true,
+    releasedIds,
+    assignedIds,
+    news,
+  };
+}
+
+/**
+ * Base-effect provider `'enemyManagers'`.
+ * Returns the mirror manager effect rows (`src: 'enemyManager:E01'`) for each
+ * enemy manager seated on a HOSTILE base when `switches.enemyManagers` is ON.
+ */
+export function enemyManagerBaseEffectProvider(
+  pilot: PilotAccount,
+  sectorId: string,
+  adminConfig?: BaseEffectAdminConfigInput
+): BaseEffectRow[] {
+  const nationCfg = sanitizeNationConfig(adminConfig?.nation);
+  if (!nationCfg.switches.enemyManagers) return [];
+  if (getSectorFaction(pilot, sectorId) !== 'hostile') return [];
+  const seatedIds = getHostileBaseManagers(pilot, sectorId);
+  if (seatedIds.length === 0) return [];
+
+  const rows: BaseEffectRow[] = [];
+  for (const id of seatedIds) {
+    const char = getRosterById(id);
+    if (!char || char.group !== 'enemy_manager') continue;
+    const src = `enemyManager:${char.code}`;
+    const effects = getManagerEffectRows(id, nationCfg);
+    for (const eff of effects) {
+      rows.push({ key: eff.key, value: eff.value, src });
+    }
+  }
+  return rows;
+}
+
+registerBaseEffectProvider('enemyManagers', enemyManagerBaseEffectProvider);
+

@@ -27,6 +27,7 @@ import {
   sanitizeSupplyBuffMultPct,
   type SupplyEffectGains,
 } from './supplyEffects';
+import { displayUnitName } from './statusEngine';
 
 export {
   cloneSupplyBuffMultPct,
@@ -1056,10 +1057,11 @@ export function buildSupplyUseFeedback({
     accentHex: fxAccentHex,
   };
 
+  const actorLogName = displayUnitName(actor, 'ally');
   const logEntry: CombatLogEntry = {
     id: `log_sup_${uidSuffix}`,
     round,
-    actorName: actor.name,
+    actorName: actorLogName,
     actorSide: actor.side,
     actorIsPlayer: actor.isPlayer,
     actorIsBoss: Boolean(actor.isBoss),
@@ -1076,7 +1078,7 @@ export function buildSupplyUseFeedback({
       : 'log.useSupply',
     params: isScan
       ? {
-          actor: actor.name,
+          actor: actorLogName,
           templateId: template.id,
           revealed: revealedNames.length,
           ...(revealedNames.length > 0
@@ -1084,7 +1086,7 @@ export function buildSupplyUseFeedback({
             : {}),
         }
       : {
-          actor: actor.name,
+          actor: actorLogName,
           templateId: template.id,
           hp: result.gains.hp,
           shield: result.gains.shield,

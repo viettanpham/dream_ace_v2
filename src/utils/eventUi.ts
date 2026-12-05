@@ -1,8 +1,7 @@
 import { DEFAULT_EVENT_TIMEZONE } from '../data/events';
 import { getCatalogRow } from '../data/iconCatalog';
 import {
-  formatEventPercent,
-  getEventModifierTargetLabel,
+  formatEventModifierPhrase,
   getLocalTimePartsInTimezone,
   isEventActive,
   parseWeeklyStartMinutes,
@@ -51,20 +50,7 @@ export function formatEventModifiersWords(
   lang: Language
 ): string {
   return modifiers
-    .map((m) => {
-      const label = getEventModifierTargetLabel(m.target, lang);
-      const sideTag =
-        m.side === 'enemy'
-          ? lang === 'vi'
-            ? ' [Địch]'
-            : ' [Enemy]'
-          : m.side === 'both'
-            ? lang === 'vi'
-              ? ' [2 phe]'
-              : ' [Both]'
-            : '';
-      return `${label} ${formatEventPercent(m.percent)}${sideTag}`;
-    })
+    .map((m) => formatEventModifierPhrase(m, lang))
     .join(', ');
 }
 

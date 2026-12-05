@@ -38,6 +38,12 @@ interface RewardFieldMeta {
     | 'admin.battleRewards.defeatWpPct.desc'
     | 'admin.battleRewards.defeatMaxPctOfVictory.desc'
     | 'admin.battleRewards.retreatRewardPct.desc';
+  exampleKey?:
+    | 'admin.battleRewards.defeatExpEx'
+    | 'admin.battleRewards.defeatCreditEx'
+    | 'admin.battleRewards.defeatWpEx'
+    | 'admin.battleRewards.retreatRewardEx';
+  exampleBase?: number;
 }
 
 const BATTLE_REWARD_FIELDS: readonly RewardFieldMeta[] = [
@@ -68,6 +74,8 @@ const BATTLE_REWARD_FIELDS: readonly RewardFieldMeta[] = [
     max: 100,
     titleKey: 'admin.battleRewards.defeatExpPct.title',
     descKey: 'admin.battleRewards.defeatExpPct.desc',
+    exampleKey: 'admin.battleRewards.defeatExpEx',
+    exampleBase: 1000,
   },
   {
     key: 'defeatCreditPct',
@@ -75,6 +83,8 @@ const BATTLE_REWARD_FIELDS: readonly RewardFieldMeta[] = [
     max: 100,
     titleKey: 'admin.battleRewards.defeatCreditPct.title',
     descKey: 'admin.battleRewards.defeatCreditPct.desc',
+    exampleKey: 'admin.battleRewards.defeatCreditEx',
+    exampleBase: 1000,
   },
   {
     key: 'defeatWpPct',
@@ -82,6 +92,8 @@ const BATTLE_REWARD_FIELDS: readonly RewardFieldMeta[] = [
     max: 100,
     titleKey: 'admin.battleRewards.defeatWpPct.title',
     descKey: 'admin.battleRewards.defeatWpPct.desc',
+    exampleKey: 'admin.battleRewards.defeatWpEx',
+    exampleBase: 100,
   },
   {
     key: 'defeatMaxPctOfVictory',
@@ -96,6 +108,8 @@ const BATTLE_REWARD_FIELDS: readonly RewardFieldMeta[] = [
     max: 100,
     titleKey: 'admin.battleRewards.retreatRewardPct.title',
     descKey: 'admin.battleRewards.retreatRewardPct.desc',
+    exampleKey: 'admin.battleRewards.retreatRewardEx',
+    exampleBase: 100,
   },
 ];
 
@@ -190,6 +204,16 @@ export function BattleRewardsAdminBlock({
               }}
               className="w-full h-9 px-2 mt-1 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100"
             />
+            {field.exampleKey && field.exampleBase != null && (
+              <span
+                data-testid={`admin-battle-rewards-${field.key}-ex`}
+                className="text-[11px] text-amber-300/90 leading-snug font-mono-nums block"
+              >
+                {t(field.exampleKey, {
+                  x: fmtNum((field.exampleBase * cfg[field.key]) / 100),
+                })}
+              </span>
+            )}
           </label>
         ))}
       </div>

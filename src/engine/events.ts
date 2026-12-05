@@ -9,6 +9,7 @@ import {
 } from '../data/events';
 import type {
   AdminConfig,
+  BattleKind,
   BattleRewardBonusLine,
   BattleRewardBonusTotals,
   CombatSide,
@@ -23,6 +24,7 @@ import type {
   PilotAccount,
   PilotEventStateEntry,
 } from '../types/game';
+import { buildAlertEvent } from './threat';
 
 const VALID_TARGETS = new Set<string>(EVENT_MODIFIER_TARGETS);
 const VALID_SIDES = new Set<string>(['player', 'enemy', 'both']);
@@ -35,11 +37,15 @@ export interface EventEvalContext {
   eventCaps?: Partial<Record<EventModifierTarget, EventCapRule>> | null;
   eventTimezone?: string | null;
   eventState?: Record<string, PilotEventStateEntry> | null;
-  pilot?: Pick<PilotAccount, 'eventState'> | null;
-  adminConfig?: Pick<
-    AdminConfig,
-    'events' | 'eventCaps' | 'eventTimezone'
-  > | null;
+  pilot?:
+    | (Pick<PilotAccount, 'eventState'> &
+        Partial<Pick<PilotAccount, 'baseStates'>>)
+    | null;
+  adminConfig?:
+    | (Pick<AdminConfig, 'events' | 'eventCaps' | 'eventTimezone'> &
+        Partial<Pick<AdminConfig, 'threat'>>)
+    | null;
+  battleKind?: BattleKind;
   sectorId?: string | null;
   regionId?: string | null;
   nowMs?: number;
@@ -112,14 +118,15 @@ export function sanitizeEventCaps(
     const entry = obj[target];
     if (!entry || typeof entry !== 'object') continue;
     const rec = entry as Record<string, unknown>;
+    const defRule = out[target];
     const rawMax =
       typeof rec.maxPct === 'number' && Number.isFinite(rec.maxPct)
         ? Math.max(-99, Math.min(1000, rec.maxPct))
-        : DEFAULT_EVENT_CAP_MAX_PCT;
+        : defRule.maxPct;
     const rawMin =
       typeof rec.minPct === 'number' && Number.isFinite(rec.minPct)
         ? Math.max(-99, Math.min(1000, rec.minPct))
-        : DEFAULT_EVENT_CAP_MIN_PCT;
+        : defRule.minPct;
     out[target] = {
       minPct: Math.min(rawMin, rawMax),
       maxPct: Math.max(rawMin, rawMax),
@@ -221,13 +228,18 @@ function sanitizeEventModifier(raw: unknown): EventModifier | null {
   if (typeof rec.percent !== 'number' || !Number.isFinite(rec.percent)) {
     return null;
   }
-  const side: EventModifierSide =
-    typeof rec.side === 'string' && VALID_SIDES.has(rec.side)
+  const target = rec.target as EventModifierTarget;
+  const isEnemyStrengthTarget =
+    target === 'enemyCount' || target === 'enemyGear';
+  const side: EventModifierSide = isEnemyStrengthTarget
+    ? 'enemy'
+    : typeof rec.side === 'string' && VALID_SIDES.has(rec.side)
       ? (rec.side as EventModifierSide)
       : 'player';
+  const rawPct = isEnemyStrengthTarget ? Math.round(rec.percent) : rec.percent;
   return {
-    target: rec.target as EventModifierTarget,
-    percent: Math.max(-99, Math.min(1000, rec.percent)),
+    target,
+    percent: Math.max(-99, Math.min(1000, rawPct)),
     side,
   };
 }
@@ -268,7 +280,10 @@ export function sanitizeGameEvent(raw: unknown): GameEvent | null {
     descriptionVi,
     ...(descriptionEn !== undefined ? { descriptionEn } : {}),
     iconId,
-    enabled: Boolean(rec.enabled),
+    enabled:
+      typeof rec.enabled === 'boolean'
+        ? rec.enabled
+        : createdBy === 'sys',
     modifiers,
     scope: sanitizeEventScope(rec.scope),
     duration: sanitizeEventDuration(rec.duration),
@@ -466,11 +481,25 @@ export function getActiveEvents(
   nowMs: number = ctx.nowMs ?? Date.now()
 ): GameEvent[] {
   const list = ctx.events ?? ctx.adminConfig?.events;
-  if (!list || list.length === 0) return [];
   const active: GameEvent[] = [];
-  for (const ev of list) {
-    if (isEventActive(ev, ctx, nowMs)) {
-      active.push(ev);
+  if (list && list.length > 0) {
+    for (const ev of list) {
+      if (isEventActive(ev, ctx, nowMs)) {
+        active.push(ev);
+      }
+    }
+  }
+  const threat = ctx.adminConfig?.threat;
+  if (
+    threat &&
+    (ctx.battleKind === undefined || Boolean(threat.alert?.kinds?.[ctx.battleKind]))
+  ) {
+    const alertEv = buildAlertEvent(
+      threat,
+      ctx.pilot?.baseStates ? { baseStates: ctx.pilot.baseStates } : null
+    );
+    if (alertEv && !active.some((e) => e.id === alertEv.id)) {
+      active.push(alertEv);
     }
   }
   if (active.length <= 1) return active;
@@ -495,6 +524,23 @@ export function getActiveModifiers(
     maxPct: DEFAULT_EVENT_CAP_MAX_PCT,
     minPct: DEFAULT_EVENT_CAP_MIN_PCT,
   };
+  const threat = ctx.adminConfig?.threat;
+  if (
+    (target === 'enemyCount' && !threat?.enemyCountEnabled) ||
+    (target === 'enemyGear' && !threat?.enemyGearEnabled)
+  ) {
+    return {
+      target,
+      side: querySide,
+      rawPct: 0,
+      percent: 0,
+      multiplier: 1,
+      capped: false,
+      capMinPct: rule.minPct,
+      capMaxPct: rule.maxPct,
+      contributions: [],
+    };
+  }
   const activeEvents = getActiveEvents(ctx, ctx.nowMs);
   const contributions: EventModifierContribution[] = [];
   let rawPct = 0;
@@ -711,6 +757,7 @@ export function decrementCombatEventsAfterBattle(
   const countsDown = shouldCountDownCombatEvents(outcome);
 
   for (const ev of events) {
+    if (ev.id.startsWith('sys_threat_alert')) continue;
     if (ev.duration.kind !== 'combats') continue;
     const prev = current[ev.id];
     if (prev?.skipped) continue;
@@ -754,7 +801,7 @@ export function skipEventForPilot(
   eventId: string
 ): PilotAccount {
   const id = eventId.trim();
-  if (!id) return pilot;
+  if (!id || id.startsWith('sys_threat_alert')) return pilot;
   const prevState = pilot.eventState ?? {};
   const prevEntry = prevState[id] ?? {};
   if (prevEntry.skipped) return pilot;
@@ -810,6 +857,8 @@ const TARGET_SHORT_LABELS: Record<
     critRate: 'Chí mạng',
     dropRate: 'Tỉ lệ rơi',
     shopPrice: 'Giá cửa hàng',
+    enemyCount: 'Số tàu địch',
+    enemyGear: 'Cấp GEAR địch',
   },
   en: {
     exp: 'EXP',
@@ -823,6 +872,8 @@ const TARGET_SHORT_LABELS: Record<
     critRate: 'Crit Rate',
     dropRate: 'Drop Rate',
     shopPrice: 'Shop Price',
+    enemyCount: 'Enemy ships',
+    enemyGear: 'Enemy GEAR level',
   },
 };
 
@@ -833,9 +884,48 @@ export function getEventModifierTargetLabel(
   return TARGET_SHORT_LABELS[lang]?.[target] ?? target.toUpperCase();
 }
 
-export function formatEventPercent(percent: number): string {
+export function formatEventPercent(
+  percent: number,
+  target?: EventModifierTarget
+): string {
+  if (target === 'enemyGear') {
+    const rounded = Math.round(percent);
+    return `${rounded > 0 ? '+' : ''}${rounded}`;
+  }
   const rounded = Math.round(percent * 100) / 100;
   return `${rounded > 0 ? '+' : ''}${rounded}%`;
+}
+
+export function formatEventModifierPhrase(
+  mod: {
+    target: EventModifierTarget;
+    percent: number;
+    side?: EventModifierSide | string;
+  },
+  lang: Language
+): string {
+  if (mod.target === 'enemyGear') {
+    const signed = formatEventPercent(mod.percent, 'enemyGear');
+    return lang === 'vi'
+      ? `${signed} cấp GEAR địch`
+      : `${signed} enemy GEAR lvl`;
+  }
+  if (mod.target === 'enemyCount') {
+    const signed = formatEventPercent(mod.percent, 'enemyCount');
+    return lang === 'vi' ? `${signed} tàu địch` : `${signed} enemy ships`;
+  }
+  const label = getEventModifierTargetLabel(mod.target, lang);
+  const sideTag =
+    mod.side === 'enemy'
+      ? lang === 'vi'
+        ? ' [Địch]'
+        : ' [Enemy]'
+      : mod.side === 'both'
+        ? lang === 'vi'
+          ? ' [2 phe]'
+          : ' [Both]'
+        : '';
+  return `${label} ${formatEventPercent(mod.percent)}${sideTag}`;
 }
 
 /**
@@ -872,18 +962,10 @@ export function formatSerializedEventModifiers(
       const [rawTarget, rawPct, rawSide] = tok.split(':');
       const target = rawTarget as EventModifierTarget;
       const pct = Number(rawPct ?? 0);
-      const label = getEventModifierTargetLabel(target, lang);
-      const sideTag =
-        rawSide === 'enemy'
-          ? lang === 'vi'
-            ? ' [Địch]'
-            : ' [Enemy]'
-          : rawSide === 'both'
-            ? lang === 'vi'
-              ? ' [2 phe]'
-              : ' [Both]'
-            : '';
-      return `${label} ${formatEventPercent(pct)}${sideTag}`;
+      return formatEventModifierPhrase(
+        { target, percent: pct, side: rawSide },
+        lang
+      );
     })
     .join(', ');
 }

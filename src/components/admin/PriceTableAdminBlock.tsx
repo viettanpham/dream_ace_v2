@@ -27,6 +27,7 @@ import type { AdminConfig } from '../../types/game';
 import { CatalogIcon } from '../CatalogIcon';
 import { SkillIcon } from '../SkillIcon';
 import { getSupplyName } from '../SupplyLoadoutBar';
+import { AdminFieldHint } from './AdminFieldHint';
 
 export interface PriceTableAdminBlockProps {
   adminConfig: AdminConfig;
@@ -294,24 +295,34 @@ export function PriceTableAdminBlock({
       </div>
 
       {activeTab !== 'other' && (
-        <label className="relative block">
-          <Search
-            className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
-            aria-hidden="true"
+        <div className="space-y-1">
+          <label className="relative block">
+            <Search
+              className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+              aria-hidden="true"
+            />
+            <input
+              type="text"
+              data-testid="admin-price-table-search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder={t('admin.priceTable.searchPlaceholder')}
+              className="w-full h-9 pl-8 pr-3 rounded border border-slate-700 bg-slate-900 text-xs text-slate-100 placeholder:text-slate-500"
+            />
+          </label>
+          <AdminFieldHint
+            testId="admin-hint-price-table-search"
+            text={t('admin.hint.price-table.search')}
           />
-          <input
-            type="text"
-            data-testid="admin-price-table-search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder={t('admin.priceTable.searchPlaceholder')}
-            className="w-full h-9 pl-8 pr-3 rounded border border-slate-700 bg-slate-900 text-xs text-slate-100 placeholder:text-slate-500"
-          />
-        </label>
+        </div>
       )}
 
       {activeTab === 'supplies' && (
         <div className="space-y-2 max-h-[420px] overflow-y-auto pr-1">
+          <AdminFieldHint
+            testId="admin-hint-price-table-overrideCr"
+            text={t('admin.hint.price-table.overrideCr')}
+          />
           {supplyRows.length === 0 ? (
             <div className="text-xs text-slate-400 py-3 text-center">
               {t('admin.priceTable.empty')}
@@ -406,6 +417,10 @@ export function PriceTableAdminBlock({
 
       {activeTab === 'skillCards' && (
         <div className="space-y-2 max-h-[420px] overflow-y-auto pr-1">
+          <AdminFieldHint
+            testId="admin-hint-price-table-overrideWp"
+            text={t('admin.hint.price-table.overrideWp')}
+          />
           {skillCardRows.length === 0 ? (
             <div className="text-xs text-slate-400 py-3 text-center">
               {t('admin.priceTable.empty')}

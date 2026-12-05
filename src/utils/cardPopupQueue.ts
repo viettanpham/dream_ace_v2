@@ -30,7 +30,15 @@ export const DEFAULT_CARD_POPUP_MAX_CONCURRENT = 4;
 export const DEFAULT_CARD_POPUP_ZONE_WIDTH_PCT = 60;
 export const DEFAULT_CARD_POPUP_ZONE_HEIGHT_PCT = 45;
 export const DEFAULT_CARD_POPUP_START_SCALE_PCT = 100;
-export const DEFAULT_CARD_POPUP_END_SCALE_PCT = 125;
+export const DEFAULT_CARD_POPUP_END_SCALE_PCT = 110;
+export const DEFAULT_CARD_POPUP_LANES_ENABLED = true;
+export const DEFAULT_CARD_POPUP_FLIGHT_DIR = 'out' as const;
+export const CARD_POPUP_CENTER_JITTER_PX = 6;
+export const DEFAULT_CARD_POPUP_FONT_MIN_PX = 14;
+export const DEFAULT_CARD_POPUP_FONT_NORMAL_PX = 18;
+export const DEFAULT_CARD_POPUP_FONT_MAX_PX = 27;
+export const CARD_POPUP_FONT_MIN_LIMIT_PX = 6;
+export const CARD_POPUP_FONT_MAX_LIMIT_PX = 999999999;
 export const CARD_POPUP_ZONE_MIN_PCT = 20;
 export const CARD_POPUP_ZONE_MAX_PCT = 100;
 export const CARD_POPUP_START_SCALE_MIN_PCT = 50;
@@ -46,6 +54,75 @@ export const CARD_POPUP_FALLBACK_HEIGHT_PX = 84;
 
 export type CardPopupCategory = 'damage' | 'heal_shield_sp' | 'buff_debuff';
 export type CardEdge = 'top' | 'right' | 'bottom' | 'left';
+export type CardPopupFlightDir = 'out' | 'in';
+export type CardPopupLaneKind =
+  | 'hpLoss'
+  | 'hpGain'
+  | 'shieldLoss'
+  | 'shieldGain'
+  | 'buff'
+  | 'debuff';
+export type CardPopupZoneId =
+  | 'z1'
+  | 'z2'
+  | 'z3'
+  | 'z4'
+  | 'z5L'
+  | 'z5R'
+  | 'z6L'
+  | 'z6R';
+export type CardPopupLaneSlot = CardPopupZoneId | 'random';
+
+export interface CardPopupZoneRect {
+  xMin: number;
+  xMax: number;
+  yMin: number;
+  yMax: number;
+}
+
+export const CARD_POPUP_LANE_KINDS: readonly CardPopupLaneKind[] = [
+  'hpLoss',
+  'hpGain',
+  'shieldLoss',
+  'shieldGain',
+  'buff',
+  'debuff',
+];
+
+export const CARD_POPUP_ZONE_SLOTS: readonly CardPopupLaneSlot[] = [
+  'z1',
+  'z2',
+  'z3',
+  'z4',
+  'z5L',
+  'z5R',
+  'z6L',
+  'z6R',
+  'random',
+];
+
+export const CARD_POPUP_ZONES: Record<CardPopupZoneId, CardPopupZoneRect> = {
+  z1: { xMin: 0.04, xMax: 0.48, yMin: 0.04, yMax: 0.34 },
+  z2: { xMin: 0.04, xMax: 0.48, yMin: 0.34, yMax: 0.67 },
+  z3: { xMin: 0.04, xMax: 0.48, yMin: 0.67, yMax: 0.96 },
+  z4: { xMin: 0.52, xMax: 0.96, yMin: 0.04, yMax: 0.34 },
+  z5L: { xMin: 0.52, xMax: 0.73, yMin: 0.34, yMax: 0.67 },
+  z5R: { xMin: 0.75, xMax: 0.96, yMin: 0.34, yMax: 0.67 },
+  z6L: { xMin: 0.52, xMax: 0.73, yMin: 0.67, yMax: 0.96 },
+  z6R: { xMin: 0.75, xMax: 0.96, yMin: 0.67, yMax: 0.96 },
+};
+
+export const DEFAULT_CARD_POPUP_LANE_MAP: Record<
+  CardPopupLaneKind,
+  CardPopupLaneSlot
+> = {
+  buff: 'z2',
+  debuff: 'z3',
+  hpGain: 'z5L',
+  hpLoss: 'z5R',
+  shieldGain: 'z6L',
+  shieldLoss: 'z6R',
+};
 
 export interface CardPopupConfig {
   staggerMs: number;
@@ -55,6 +132,12 @@ export interface CardPopupConfig {
   zoneHeightPct: number;
   startScalePct: number;
   endScalePct: number;
+  lanesEnabled: boolean;
+  flightDir: CardPopupFlightDir;
+  laneMap: Record<CardPopupLaneKind, CardPopupLaneSlot>;
+  fontMinPx: number;
+  fontNormalPx: number;
+  fontMaxPx: number;
 }
 
 export interface CardPopupQueueOptions {
@@ -65,6 +148,13 @@ export interface CardPopupQueueOptions {
   zoneHeightPct?: number;
   startScalePct?: number;
   endScalePct?: number;
+  lanesEnabled?: boolean;
+  flightDir?: CardPopupFlightDir;
+  laneMap?: Partial<Record<CardPopupLaneKind, CardPopupLaneSlot>>;
+  fontMinPx?: number;
+  fontNormalPx?: number;
+  fontMaxPx?: number;
+  maxHp?: number;
   battleSpeed?: BattleSpeed;
   effectsMode?: BattleEffectsMode;
   lang?: Language;
@@ -99,6 +189,7 @@ export interface ActiveCardPopup {
   popup: FloatingPopup;
   startPoint: CardPopupStartPoint;
   endPoint: CardPopupEndPoint;
+  fontPx?: number;
   startedAtMs: number;
   expiresAtMs: number;
 }
@@ -169,6 +260,85 @@ export function sanitizeCardPopupEndScalePct(raw?: unknown): number {
   );
 }
 
+export function sanitizeCardPopupLanesEnabled(raw?: unknown): boolean {
+  return typeof raw === 'boolean' ? raw : DEFAULT_CARD_POPUP_LANES_ENABLED;
+}
+
+export function sanitizeCardPopupFlightDir(raw?: unknown): CardPopupFlightDir {
+  return raw === 'in' ? 'in' : DEFAULT_CARD_POPUP_FLIGHT_DIR;
+}
+
+function isValidCardPopupLaneSlot(raw: unknown): raw is CardPopupLaneSlot {
+  return (
+    typeof raw === 'string' &&
+    (CARD_POPUP_ZONE_SLOTS as readonly string[]).includes(raw)
+  );
+}
+
+export function sanitizeCardPopupLaneMap(
+  raw?: unknown
+): Record<CardPopupLaneKind, CardPopupLaneSlot> {
+  const src =
+    raw && typeof raw === 'object'
+      ? (raw as Record<string, unknown>)
+      : undefined;
+  return {
+    hpLoss: isValidCardPopupLaneSlot(src?.hpLoss)
+      ? src.hpLoss
+      : DEFAULT_CARD_POPUP_LANE_MAP.hpLoss,
+    hpGain: isValidCardPopupLaneSlot(src?.hpGain)
+      ? src.hpGain
+      : DEFAULT_CARD_POPUP_LANE_MAP.hpGain,
+    shieldLoss: isValidCardPopupLaneSlot(src?.shieldLoss)
+      ? src.shieldLoss
+      : DEFAULT_CARD_POPUP_LANE_MAP.shieldLoss,
+    shieldGain: isValidCardPopupLaneSlot(src?.shieldGain)
+      ? src.shieldGain
+      : DEFAULT_CARD_POPUP_LANE_MAP.shieldGain,
+    buff: isValidCardPopupLaneSlot(src?.buff)
+      ? src.buff
+      : DEFAULT_CARD_POPUP_LANE_MAP.buff,
+    debuff: isValidCardPopupLaneSlot(src?.debuff)
+      ? src.debuff
+      : DEFAULT_CARD_POPUP_LANE_MAP.debuff,
+  };
+}
+
+export function sanitizeCardPopupFontPx(
+  raw: unknown,
+  fallback: number
+): number {
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) {
+    return fallback;
+  }
+  return Math.max(
+    CARD_POPUP_FONT_MIN_LIMIT_PX,
+    Math.min(CARD_POPUP_FONT_MAX_LIMIT_PX, Math.round(raw))
+  );
+}
+
+export function sanitizeCardPopupFontSizes(raw?: {
+  minPx?: unknown;
+  normalPx?: unknown;
+  maxPx?: unknown;
+}): { fontMinPx: number; fontNormalPx: number; fontMaxPx: number } {
+  const fontMinPx = sanitizeCardPopupFontPx(
+    raw?.minPx,
+    DEFAULT_CARD_POPUP_FONT_MIN_PX
+  );
+  const rawNormal = sanitizeCardPopupFontPx(
+    raw?.normalPx,
+    DEFAULT_CARD_POPUP_FONT_NORMAL_PX
+  );
+  const fontNormalPx = Math.max(fontMinPx, rawNormal);
+  const rawMax = sanitizeCardPopupFontPx(
+    raw?.maxPx,
+    DEFAULT_CARD_POPUP_FONT_MAX_PX
+  );
+  const fontMaxPx = Math.max(fontNormalPx, rawMax);
+  return { fontMinPx, fontNormalPx, fontMaxPx };
+}
+
 export function resolveCardPopupConfig(raw?: {
   cardPopupStaggerMs?: unknown;
   cardPopupFlightMs?: unknown;
@@ -177,7 +347,18 @@ export function resolveCardPopupConfig(raw?: {
   cardPopupZoneHeightPct?: unknown;
   cardPopupStartScalePct?: unknown;
   cardPopupEndScalePct?: unknown;
+  cardPopupLanesEnabled?: unknown;
+  cardPopupFlightDir?: unknown;
+  cardPopupLaneMap?: unknown;
+  cardPopupFontMinPx?: unknown;
+  cardPopupFontNormalPx?: unknown;
+  cardPopupFontMaxPx?: unknown;
 } | null): CardPopupConfig {
+  const fontSizes = sanitizeCardPopupFontSizes({
+    minPx: raw?.cardPopupFontMinPx,
+    normalPx: raw?.cardPopupFontNormalPx,
+    maxPx: raw?.cardPopupFontMaxPx,
+  });
   return {
     staggerMs: sanitizeCardPopupStaggerMs(raw?.cardPopupStaggerMs),
     flightMs: sanitizeCardPopupFlightMs(raw?.cardPopupFlightMs),
@@ -186,6 +367,10 @@ export function resolveCardPopupConfig(raw?: {
     zoneHeightPct: sanitizeCardPopupZoneHeightPct(raw?.cardPopupZoneHeightPct),
     startScalePct: sanitizeCardPopupStartScalePct(raw?.cardPopupStartScalePct),
     endScalePct: sanitizeCardPopupEndScalePct(raw?.cardPopupEndScalePct),
+    lanesEnabled: sanitizeCardPopupLanesEnabled(raw?.cardPopupLanesEnabled),
+    flightDir: sanitizeCardPopupFlightDir(raw?.cardPopupFlightDir),
+    laneMap: sanitizeCardPopupLaneMap(raw?.cardPopupLaneMap),
+    ...fontSizes,
   };
 }
 
@@ -207,6 +392,191 @@ export function getCardPopupCategory(
     return 'heal_shield_sp';
   }
   return 'buff_debuff';
+}
+
+export function getCardPopupLaneKind(
+  popup: CardPopupInput
+): CardPopupLaneKind | null {
+  const parsed = parseCardPopupDisplay(popup);
+  if (
+    isSpPopupText(popup.text) ||
+    parsed.iconKind === 'sp' ||
+    parsed.segments.some((s) => s.iconKind === 'sp')
+  ) {
+    return null;
+  }
+  if (popup.tone === 'evade' || parsed.iconKind === null) {
+    return null;
+  }
+  if (
+    parsed.iconKind === 'shield' &&
+    (popup.tone === 'damage' ||
+      popup.tone === 'crit' ||
+      parsed.displayText.trim().startsWith('-'))
+  ) {
+    return 'shieldLoss';
+  }
+  if (
+    popup.tone === 'damage' ||
+    popup.tone === 'crit' ||
+    (parsed.iconKind === 'burn' && parsed.displayText.trim().startsWith('-'))
+  ) {
+    return 'hpLoss';
+  }
+  if (popup.tone === 'heal' || parsed.iconKind === 'hp_plus') {
+    return 'hpGain';
+  }
+  if (popup.tone === 'shield' || parsed.iconKind === 'shield') {
+    return 'shieldGain';
+  }
+  if (parsed.arrow === 'up') {
+    return 'buff';
+  }
+  if (parsed.arrow === 'down') {
+    return 'debuff';
+  }
+  return null;
+}
+
+export const HP_POPUP_RATIO_MIN = 0.03;
+export const HP_POPUP_RATIO_NORMAL = 0.1;
+export const HP_POPUP_RATIO_MAX = 0.25;
+export const STAT_POPUP_PCT_MIN = 5;
+export const STAT_POPUP_PCT_NORMAL = 15;
+export const STAT_POPUP_PCT_MAX = 30;
+
+function interpolatePopupPx(
+  value: number,
+  minThresh: number,
+  normalThresh: number,
+  maxThresh: number,
+  minPx: number,
+  normalPx: number,
+  maxPx: number
+): number {
+  if (value <= minThresh) return minPx;
+  if (value >= maxThresh) return maxPx;
+  if (value <= normalThresh) {
+    const t = (value - minThresh) / (normalThresh - minThresh);
+    return Math.round(minPx + t * (normalPx - minPx));
+  }
+  const t = (value - normalThresh) / (maxThresh - normalThresh);
+  return Math.round(normalPx + t * (maxPx - normalPx));
+}
+
+export function getCardPopupFontSizePx(
+  popup: CardPopupInput,
+  cfg?: {
+    fontMinPx?: number;
+    fontNormalPx?: number;
+    fontMaxPx?: number;
+  } | null,
+  maxHp?: number
+): number {
+  const { fontMinPx, fontNormalPx, fontMaxPx } = sanitizeCardPopupFontSizes({
+    minPx: cfg?.fontMinPx,
+    normalPx: cfg?.fontNormalPx,
+    maxPx: cfg?.fontMaxPx,
+  });
+  const trimmed = popup.text.trim();
+  const pctMatch = /([+-]?\d+(?:\.\d+)?)%/.exec(trimmed);
+  let basePx = fontNormalPx;
+
+  if (pctMatch) {
+    const pct = Math.abs(Number(pctMatch[1]));
+    if (Number.isFinite(pct)) {
+      basePx = interpolatePopupPx(
+        pct,
+        STAT_POPUP_PCT_MIN,
+        STAT_POPUP_PCT_NORMAL,
+        STAT_POPUP_PCT_MAX,
+        fontMinPx,
+        fontNormalPx,
+        fontMaxPx
+      );
+    }
+  } else if (!/^LOCK\s+x\d+$/i.test(trimmed)) {
+    const laneKind = getCardPopupLaneKind(popup);
+    const isNumericKind =
+      laneKind === 'hpLoss' ||
+      laneKind === 'hpGain' ||
+      laneKind === 'shieldLoss' ||
+      laneKind === 'shieldGain' ||
+      isSpPopupText(trimmed);
+    if (
+      isNumericKind &&
+      typeof maxHp === 'number' &&
+      Number.isFinite(maxHp) &&
+      maxHp > 0
+    ) {
+      const nums = trimmed.match(/[+-]?\d+(?:\.\d+)?/g);
+      if (nums && nums.length > 0) {
+        const amount = Math.max(
+          ...nums.map((n) => Math.abs(Number(n))).filter(Number.isFinite)
+        );
+        if (Number.isFinite(amount)) {
+          basePx = interpolatePopupPx(
+            amount / maxHp,
+            HP_POPUP_RATIO_MIN,
+            HP_POPUP_RATIO_NORMAL,
+            HP_POPUP_RATIO_MAX,
+            fontMinPx,
+            fontNormalPx,
+            fontMaxPx
+          );
+        }
+      }
+    }
+  }
+
+  if (popup.tone === 'crit') {
+    if (basePx < fontNormalPx && fontNormalPx > fontMinPx) {
+      const t = (basePx - fontMinPx) / (fontNormalPx - fontMinPx);
+      return Math.min(
+        fontMaxPx,
+        Math.round(fontNormalPx + t * (fontMaxPx - fontNormalPx))
+      );
+    }
+    return fontMaxPx;
+  }
+
+  return basePx;
+}
+
+export function getCardPopupColorClass(popup: CardPopupInput): string {
+  if (popup.tone === 'crit') {
+    return 'text-[#ffd24a]';
+  }
+  const laneKind = getCardPopupLaneKind(popup);
+  if (laneKind === 'hpLoss') {
+    return 'text-[#ff5733]';
+  }
+  if (laneKind === 'shieldLoss') {
+    return 'text-sky-400';
+  }
+  if (laneKind === 'hpGain' || laneKind === 'shieldGain') {
+    return 'text-emerald-300';
+  }
+  if (
+    isSpPopupText(popup.text) &&
+    (popup.tone === 'buff' || popup.tone === 'heal')
+  ) {
+    return SP_COLOR_TOKENS.textClass;
+  }
+  switch (popup.tone) {
+    case 'damage':
+      return 'text-[#ff5733]';
+    case 'shield':
+      return 'text-emerald-300';
+    case 'heal':
+      return 'text-emerald-300';
+    case 'evade':
+      return 'text-slate-200';
+    case 'buff':
+      return 'text-sky-200';
+    case 'status':
+      return 'text-orange-300';
+  }
 }
 
 export function getCardPopupArrow(
@@ -694,12 +1064,18 @@ export function shouldShowCardPopup(
   return true;
 }
 
+function isLeftZoneSlot(slot: CardPopupZoneId): boolean {
+  return slot === 'z1' || slot === 'z2' || slot === 'z3';
+}
+
 export function pickCardPopupStartPoint(
   popup: Pick<FloatingPopup, 'tone' | 'text'>,
   cardWidth: number = CARD_POPUP_FALLBACK_WIDTH_PX,
   cardHeight: number = CARD_POPUP_FALLBACK_HEIGHT_PX,
   rng: () => number = Math.random,
-  insetPx: number = CARD_POPUP_INSET_PX
+  insetPx: number = CARD_POPUP_INSET_PX,
+  laneOrSide?: CardPopupLaneSlot | 'left' | 'right' | null,
+  flightDir: CardPopupFlightDir = DEFAULT_CARD_POPUP_FLIGHT_DIR
 ): CardPopupStartPoint {
   const safeW = Math.max(
     24,
@@ -716,35 +1092,72 @@ export function pickCardPopupStartPoint(
   const maxX = Math.max(minX, safeW - clampedInset);
   const minY = clampedInset;
   const maxY = Math.max(minY, safeH - clampedInset);
-
-  const category = getCardPopupCategory(popup);
-  const edges: readonly CardEdge[] =
-    category === 'damage'
-      ? ['top', 'right', 'bottom', 'left']
-      : ['top', 'bottom'];
-
-  const rollEdge = Math.min(0.999999, Math.max(0, rng()));
-  const rollPos = Math.min(1, Math.max(0, rng()));
-  const edge = edges[Math.floor(rollEdge * edges.length)];
+  const centerX = safeW / 2;
+  const centerY = safeH / 2;
 
   let x = minX;
   let y = minY;
-  if (edge === 'top') {
-    x = minX + rollPos * (maxX - minX);
-    y = minY;
-  } else if (edge === 'bottom') {
-    x = minX + rollPos * (maxX - minX);
-    y = maxY;
-  } else if (edge === 'left') {
-    x = minX;
-    y = minY + rollPos * (maxY - minY);
+  let edge: CardEdge;
+
+  if (
+    laneOrSide &&
+    laneOrSide !== 'random'
+  ) {
+    const resolvedDir = sanitizeCardPopupFlightDir(flightDir);
+    if (resolvedDir === 'out') {
+      edge =
+        laneOrSide === 'left' || laneOrSide === 'right'
+          ? laneOrSide
+          : isLeftZoneSlot(laneOrSide)
+          ? 'left'
+          : 'right';
+      const rollJx = Math.min(1, Math.max(0, rng()));
+      const rollJy = Math.min(1, Math.max(0, rng()));
+      const rawX = centerX + (rollJx * 2 - 1) * CARD_POPUP_CENTER_JITTER_PX;
+      const rawY = centerY + (rollJy * 2 - 1) * CARD_POPUP_CENTER_JITTER_PX;
+      x = Math.max(minX, Math.min(maxX, rawX));
+      y = Math.max(minY, Math.min(maxY, rawY));
+    } else {
+      const rollPos = Math.min(1, Math.max(0, rng()));
+      if (laneOrSide === 'left' || laneOrSide === 'right') {
+        edge = laneOrSide;
+        x = edge === 'left' ? minX : maxX;
+        y = minY + rollPos * (maxY - minY);
+      } else {
+        const rect = CARD_POPUP_ZONES[laneOrSide];
+        edge = isLeftZoneSlot(laneOrSide) ? 'left' : 'right';
+        x = edge === 'left' ? minX : maxX;
+        const rowMinY = minY + rect.yMin * (maxY - minY);
+        const rowMaxY = minY + rect.yMax * (maxY - minY);
+        y = rowMinY + rollPos * (rowMaxY - rowMinY);
+      }
+    }
   } else {
-    x = maxX;
-    y = minY + rollPos * (maxY - minY);
+    const category = getCardPopupCategory(popup);
+    const edges: readonly CardEdge[] =
+      category === 'damage'
+        ? ['top', 'right', 'bottom', 'left']
+        : ['top', 'bottom'];
+
+    const rollEdge = Math.min(0.999999, Math.max(0, rng()));
+    const rollPos = Math.min(1, Math.max(0, rng()));
+    edge = edges[Math.floor(rollEdge * edges.length)];
+
+    if (edge === 'top') {
+      x = minX + rollPos * (maxX - minX);
+      y = minY;
+    } else if (edge === 'bottom') {
+      x = minX + rollPos * (maxX - minX);
+      y = maxY;
+    } else if (edge === 'left') {
+      x = minX;
+      y = minY + rollPos * (maxY - minY);
+    } else {
+      x = maxX;
+      y = minY + rollPos * (maxY - minY);
+    }
   }
 
-  const centerX = safeW / 2;
-  const centerY = safeH / 2;
   return {
     edge,
     x,
@@ -764,7 +1177,10 @@ export function pickCardPopupEndPoint(
   cardH: number = CARD_POPUP_FALLBACK_HEIGHT_PX,
   activeEndPoints: readonly Pick<CardPopupEndPoint, 'x' | 'y'>[] = [],
   popupSizeEstimate: { width?: number; height?: number } = {},
-  rng: () => number = Math.random
+  rng: () => number = Math.random,
+  laneRect?: CardPopupZoneRect | null,
+  flightDir?: CardPopupFlightDir | null,
+  startPoint?: Pick<CardPopupStartPoint, 'x' | 'y'> | null
 ): CardPopupEndPoint {
   const safeW = Math.max(
     24,
@@ -807,18 +1223,80 @@ export function pickCardPopupEndPoint(
   const cardMinY = rawCardMinY <= rawCardMaxY ? rawCardMinY : centerY;
   const cardMaxY = rawCardMinY <= rawCardMaxY ? rawCardMaxY : centerY;
 
-  let minX = Math.max(cardMinX, centerX - zoneW / 2);
-  let maxX = Math.min(cardMaxX, centerX + zoneW / 2);
-  if (minX > maxX) {
-    minX = centerX;
-    maxX = centerX;
-  }
+  let minX: number;
+  let maxX: number;
+  let minY: number;
+  let maxY: number;
 
-  let minY = Math.max(cardMinY, centerY - zoneH / 2);
-  let maxY = Math.min(cardMaxY, centerY + zoneH / 2);
-  if (minY > maxY) {
-    minY = centerY;
-    maxY = centerY;
+  if (laneRect) {
+    const laneMinX = Math.min(laneRect.xMin, laneRect.xMax) * safeW;
+    const laneMaxX = Math.max(laneRect.xMin, laneRect.xMax) * safeW;
+    const laneMinY = Math.min(laneRect.yMin, laneRect.yMax) * safeH;
+    const laneMaxY = Math.max(laneRect.yMin, laneRect.yMax) * safeH;
+
+    minX = Math.min(cardMaxX, Math.max(cardMinX, laneMinX));
+    maxX = Math.min(cardMaxX, Math.max(cardMinX, laneMaxX));
+    if (minX > maxX) {
+      const midX = (minX + maxX) / 2;
+      minX = midX;
+      maxX = midX;
+    }
+
+    if (flightDir === 'out') {
+      const isLeftLane = (laneRect.xMin + laneRect.xMax) / 2 < 0.5;
+      const midAllowedX = (minX + maxX) / 2;
+      const startX =
+        startPoint && Number.isFinite(startPoint.x) ? startPoint.x : centerX;
+      const minTravelX = 0.25 * (safeW / 2);
+
+      if (isLeftLane) {
+        let outMinX = minX;
+        let outMaxX = midAllowedX;
+        const targetMaxX = startX - minTravelX;
+        if (outMinX > targetMaxX) {
+          outMinX = minX;
+          outMaxX = minX;
+        } else {
+          outMaxX = Math.min(outMaxX, targetMaxX);
+        }
+        minX = outMinX;
+        maxX = outMaxX;
+      } else {
+        let outMinX = midAllowedX;
+        let outMaxX = maxX;
+        const targetMinX = startX + minTravelX;
+        if (outMaxX < targetMinX) {
+          outMinX = maxX;
+          outMaxX = maxX;
+        } else {
+          outMinX = Math.max(outMinX, targetMinX);
+        }
+        minX = outMinX;
+        maxX = outMaxX;
+      }
+    }
+
+    minY = Math.min(cardMaxY, Math.max(cardMinY, laneMinY));
+    maxY = Math.min(cardMaxY, Math.max(cardMinY, laneMaxY));
+    if (minY > maxY) {
+      const midY = (minY + maxY) / 2;
+      minY = midY;
+      maxY = midY;
+    }
+  } else {
+    minX = Math.max(cardMinX, centerX - zoneW / 2);
+    maxX = Math.min(cardMaxX, centerX + zoneW / 2);
+    if (minX > maxX) {
+      minX = centerX;
+      maxX = centerX;
+    }
+
+    minY = Math.max(cardMinY, centerY - zoneH / 2);
+    maxY = Math.min(cardMaxY, centerY + zoneH / 2);
+    if (minY > maxY) {
+      minY = centerY;
+      maxY = centerY;
+    }
   }
 
   const candidates: CardPopupEndPoint[] = [];
@@ -867,6 +1345,11 @@ export function estimatePopupBoxSize(
   scale?: {
     startScalePct?: number;
     endScalePct?: number;
+    fontPx?: number;
+    fontMinPx?: number;
+    fontNormalPx?: number;
+    fontMaxPx?: number;
+    maxHp?: number;
   }
 ): {
   width: number;
@@ -884,11 +1367,28 @@ export function estimatePopupBoxSize(
     if (seg.trailingIconKind) iconCount += 1;
   }
   const arrowBonus = parsed.arrow ? 10 : 0;
+  const hasExplicitFont =
+    scale &&
+    (typeof scale.fontPx === 'number' ||
+      typeof scale.maxHp === 'number' ||
+      typeof scale.fontMinPx === 'number' ||
+      typeof scale.fontNormalPx === 'number' ||
+      typeof scale.fontMaxPx === 'number');
+  const resolvedFontPx = hasExplicitFont
+    ? typeof scale.fontPx === 'number' && Number.isFinite(scale.fontPx)
+      ? Math.max(CARD_POPUP_FONT_MIN_LIMIT_PX, scale.fontPx)
+      : getCardPopupFontSizePx(popup, scale, scale.maxHp)
+    : isSmall
+    ? 12
+    : 15;
+  const fontRatio = resolvedFontPx / (isSmall ? 12 : 15);
   const baseWidth = Math.max(
     36,
-    Math.ceil((chars * charW + iconCount * 22 + arrowBonus + 6) * 1.15)
+    Math.ceil(
+      (chars * charW + iconCount * 22 + arrowBonus + 6) * 1.15 * fontRatio
+    )
   );
-  const baseHeight = (isSmall ? 18 : 22) + 4;
+  const baseHeight = Math.ceil(((isSmall ? 18 : 22) + 4) * fontRatio);
   const maxScale = scale
     ? Math.max(
         sanitizeCardPopupStartScalePct(scale.startScalePct),
@@ -898,6 +1398,62 @@ export function estimatePopupBoxSize(
   const width = Math.max(36, Math.ceil(baseWidth * maxScale));
   const height = Math.max(18, Math.ceil(baseHeight * maxScale));
   return { width, height };
+}
+
+export const CARD_POPUP_BOX_MAX_WIDTH_PCT = 45;
+export const CARD_POPUP_FONT_CAP_MIN_PX = 9;
+
+export function capCardPopupFontToBox(
+  popup: CardPopupInput,
+  lang: Language,
+  fontPx: number,
+  cardWidth: number = CARD_POPUP_FALLBACK_WIDTH_PX,
+  scalePct: number = DEFAULT_CARD_POPUP_END_SCALE_PCT,
+  maxWidthPct: number = CARD_POPUP_BOX_MAX_WIDTH_PCT
+): number {
+  const safeFontPx =
+    typeof fontPx === 'number' && Number.isFinite(fontPx)
+      ? Math.max(CARD_POPUP_FONT_MIN_LIMIT_PX, Math.round(fontPx))
+      : DEFAULT_CARD_POPUP_FONT_NORMAL_PX;
+  const safeCardWidth =
+    typeof cardWidth === 'number' && Number.isFinite(cardWidth)
+      ? Math.max(24, cardWidth)
+      : CARD_POPUP_FALLBACK_WIDTH_PX;
+  const safeScalePct = sanitizeCardPopupEndScalePct(scalePct);
+  const safeMaxPct =
+    typeof maxWidthPct === 'number' && Number.isFinite(maxWidthPct)
+      ? Math.max(1, Math.min(100, maxWidthPct))
+      : CARD_POPUP_BOX_MAX_WIDTH_PCT;
+  const maxBoxWidth = (safeCardWidth * safeMaxPct) / 100;
+
+  const est = estimatePopupBoxSize(popup, lang, {
+    startScalePct: safeScalePct,
+    endScalePct: safeScalePct,
+    fontPx: safeFontPx,
+  });
+  if (est.width <= maxBoxWidth) {
+    return safeFontPx;
+  }
+
+  if (safeFontPx <= CARD_POPUP_FONT_CAP_MIN_PX) {
+    return safeFontPx;
+  }
+
+  let capped = Math.max(
+    CARD_POPUP_FONT_CAP_MIN_PX,
+    Math.floor(safeFontPx * (maxBoxWidth / Math.max(1, est.width)))
+  );
+  while (
+    capped > CARD_POPUP_FONT_CAP_MIN_PX &&
+    estimatePopupBoxSize(popup, lang, {
+      startScalePct: safeScalePct,
+      endScalePct: safeScalePct,
+      fontPx: capped,
+    }).width > maxBoxWidth
+  ) {
+    capped -= 1;
+  }
+  return capped;
 }
 
 function parseCoalesceNumber(
@@ -1021,6 +1577,15 @@ export function syncCardPopupQueue(
     heightPct: sanitizeCardPopupZoneHeightPct(options.zoneHeightPct),
   };
 
+  const lanesEnabled = sanitizeCardPopupLanesEnabled(options.lanesEnabled);
+  const flightDir = sanitizeCardPopupFlightDir(options.flightDir);
+  const laneMap = sanitizeCardPopupLaneMap(options.laneMap);
+  const fontSizes = sanitizeCardPopupFontSizes({
+    minPx: options.fontMinPx,
+    normalPx: options.fontNormalPx,
+    maxPx: options.fontMaxPx,
+  });
+
   while (nextActive.length < maxConcurrent && pending.length > 0) {
     if (
       lastLaunchAtMs !== null &&
@@ -1030,27 +1595,50 @@ export function syncCardPopupQueue(
       break;
     }
     const nextPopup = pending.shift()!;
+    const laneKind = lanesEnabled ? getCardPopupLaneKind(nextPopup) : null;
+    const laneSlot = laneKind ? laneMap[laneKind] : undefined;
+    const activeZoneId =
+      laneSlot && laneSlot !== 'random' ? laneSlot : undefined;
+    const laneRect = activeZoneId ? CARD_POPUP_ZONES[activeZoneId] : undefined;
+    const lang = options.lang ?? 'vi';
+    const rawFontPx = getCardPopupFontSizePx(nextPopup, fontSizes, options.maxHp);
+    const endScalePct = sanitizeCardPopupEndScalePct(options.endScalePct);
+    const fontPx = capCardPopupFontToBox(
+      nextPopup,
+      lang,
+      rawFontPx,
+      cardSize.width ?? CARD_POPUP_FALLBACK_WIDTH_PX,
+      endScalePct
+    );
     const startPoint = pickCardPopupStartPoint(
       nextPopup,
       cardSize.width,
       cardSize.height,
-      rng
+      rng,
+      CARD_POPUP_INSET_PX,
+      activeZoneId,
+      flightDir
     );
     const endPoint = pickCardPopupEndPoint(
       zoneCfg,
       cardSize.width,
       cardSize.height,
       nextActive.map((a) => a.endPoint),
-      estimatePopupBoxSize(nextPopup, options.lang ?? 'vi', {
+      estimatePopupBoxSize(nextPopup, lang, {
         startScalePct: options.startScalePct,
-        endScalePct: options.endScalePct,
+        endScalePct,
+        fontPx,
       }),
-      rng
+      rng,
+      laneRect,
+      flightDir,
+      startPoint
     );
     nextActive.push({
       popup: nextPopup,
       startPoint,
       endPoint,
+      fontPx,
       startedAtMs: nowMs,
       expiresAtMs: nowMs + totalDurationMs,
     });
@@ -1075,6 +1663,20 @@ export function advanceCardPopupQueue(
   return syncCardPopupQueue(state, [], nowMs, options, cardSize, rng);
 }
 
+export function getEarliestExpiryDelayMs(
+  items: ReadonlyArray<{ expiresAtMs: number }>,
+  nowMs: number
+): number | null {
+  let nextDelay: number | null = null;
+  for (const item of items) {
+    const expireWait = Math.max(0, item.expiresAtMs - nowMs);
+    if (nextDelay === null || expireWait < nextDelay) {
+      nextDelay = expireWait;
+    }
+  }
+  return nextDelay;
+}
+
 export function getNextCardPopupQueueWakeupMs(
   state: CardPopupQueueState,
   nowMs: number,
@@ -1092,11 +1694,9 @@ export function getNextCardPopupQueueWakeupMs(
     nextDelay = launchWait;
   }
 
-  for (const item of state.active) {
-    const expireWait = Math.max(0, item.expiresAtMs - nowMs);
-    if (nextDelay === null || expireWait < nextDelay) {
-      nextDelay = expireWait;
-    }
+  const expiryDelay = getEarliestExpiryDelayMs(state.active, nowMs);
+  if (expiryDelay !== null && (nextDelay === null || expiryDelay < nextDelay)) {
+    nextDelay = expiryDelay;
   }
 
   return nextDelay;

@@ -41,7 +41,7 @@ describe('TASK CRATE-PRICE-1 — Crate shop default pricing & optional level-sca
     expect(DEFAULT_CRATE_SHOP_CONFIG.wp.price).toBe(10);
     expect(DEFAULT_CRATE_SHOP_CONFIG.credit.price).toBe(1000);
     expect(DEFAULT_CRATE_SHOP_CONFIG.priceFactor).toEqual({
-      enabled: false,
+      enabled: true,
       creditPct: 100,
     });
 
@@ -49,7 +49,7 @@ describe('TASK CRATE-PRICE-1 — Crate shop default pricing & optional level-sca
     expect(freshAdmin.crateShop?.wp.price).toBe(10);
     expect(freshAdmin.crateShop?.credit.price).toBe(1000);
     expect(freshAdmin.crateShop?.priceFactor).toEqual({
-      enabled: false,
+      enabled: true,
       creditPct: 100,
     });
 
@@ -69,7 +69,7 @@ describe('TASK CRATE-PRICE-1 — Crate shop default pricing & optional level-sca
     expect(migrated.adminConfig.crateShop?.wp.price).toBe(100);
     expect(migrated.adminConfig.crateShop?.credit.price).toBe(100_000);
     expect(migrated.adminConfig.crateShop?.priceFactor).toEqual({
-      enabled: false,
+      enabled: true,
       creditPct: 100,
     });
 

@@ -1,0 +1,11 @@
+# Báo cáo TASK LIFE-9 — Map base-life UI
+- Đã hoàn thành: STEP A, STORE & I18N, ITEM 1 (chip an ninh, dòng chỉ số đồng minh, nút "Vào căn cứ" ẩn tới khi đăng ký), ITEM 2 (vòng token an ninh `pointer-events="none"`, ẩn với căn cứ chưa thấy), ITEM 3 ("Tình báo chiến trường" thu gọn 5 cặp biên giới + 20 tin mới nhất, bật/tắt đường căng thẳng 3 màu), TESTS (4 test).
+- File thay đổi: `src/store/useGameStore.ts`, `src/i18n/vi.ts`, `src/i18n/en.ts`, `src/components/MapView.tsx`, `src/components/__tests__/life9.test.tsx`, `docs/CODEMAP.md`, `docs/tasks/LIFE-9.{md,progress.md,report.md}`.
+- Kiểm thử: `life9.test.tsx` (4/4 PASS) + `mapFrontlineF2.test.tsx` (7/7 PASS) + `npx tsc --noEmit` (PASS); `mapM1.test.tsx` fail pre-existing tại `BottomSheet` portal (`map-info-subtitle`).
+- Vị trí quy tắc mới:
+  - State chuyển màn căn cứ: `src/store/useGameStore.ts` (`openBaseScreenId`, `openBaseScreen`).
+  - Gate nút & helper điểm/màu: `src/components/MapView.tsx` (`registerBaseScreen`, `isBaseScreenRegistered`, `resolveNodeSecurityScore`, `getTensionLineColor`).
+  - Memo hóa bản đồ & tình báo: `src/components/MapView.tsx` (`baseLifeMapMemo`, `recentWorldNews`, `formatIntelNewsText`).
+  - Briefing, vòng node, lane căng thẳng & khối tình báo: `src/components/MapView.tsx` (`renderBriefingBody`, `map-node-security-ring-*`, `map-tension-lane-*`, `map-tension-toggle`, `map-intel-block`).
+  - Chuỗi song ngữ: `src/i18n/vi.ts` & `src/i18n/en.ts` (`map.life.*`).
+- NOT checked in a real browser

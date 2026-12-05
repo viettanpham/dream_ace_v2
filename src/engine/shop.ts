@@ -1045,7 +1045,7 @@ export const CRATE_SHOP_PRICE_FACTOR_MIN_PCT = 10;
 export const CRATE_SHOP_PRICE_FACTOR_MAX_PCT = 1000;
 
 export const DEFAULT_CRATE_SHOP_PRICE_FACTOR: CrateShopPriceFactorConfig = {
-  enabled: false,
+  enabled: true,
   creditPct: 100,
 };
 

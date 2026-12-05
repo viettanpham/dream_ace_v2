@@ -8,10 +8,13 @@ import {
 import { getBuffCardKindLabel, useI18n } from '../../i18n';
 import { useGameStore } from '../../store/useGameStore';
 import type { NpcBuffCardKind, NpcBuffCardsConfig } from '../../types/game';
+import { AdminFieldHint } from './AdminFieldHint';
 
 interface DraftNumberFieldProps {
   testId: string;
   label: string;
+  hintText: string;
+  hintTestId: string;
   example: string;
   exampleTestId: string;
   value: number;
@@ -23,6 +26,8 @@ interface DraftNumberFieldProps {
 function DraftNumberField({
   testId,
   label,
+  hintText,
+  hintTestId,
   example,
   exampleTestId,
   value,
@@ -80,6 +85,7 @@ function DraftNumberField({
           className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
         />
       </label>
+      <AdminFieldHint testId={hintTestId} text={hintText} />
       <div
         data-testid={exampleTestId}
         className="text-[11px] text-cyan-300/90 leading-snug"
@@ -143,20 +149,26 @@ export function NpcBuffCardsAdminBlock() {
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-        <label className="flex items-center justify-between gap-2 px-2.5 py-2 rounded border border-slate-800 bg-slate-900/70 cursor-pointer">
-          <span className="text-xs text-slate-200">
-            {t('admin.npcBuffEnabled')}
-          </span>
-          <input
-            type="checkbox"
-            data-testid="admin-npc-buff-enabled"
-            checked={cfg.enabled}
-            onChange={(e) => updateCfg({ enabled: e.target.checked })}
-            className="w-4 h-4 accent-amber-400 cursor-pointer shrink-0"
+        <div className="space-y-1">
+          <label className="flex items-center justify-between gap-2 px-2.5 py-2 rounded border border-slate-800 bg-slate-900/70 cursor-pointer">
+            <span className="text-xs text-slate-200">
+              {t('admin.npcBuffEnabled')}
+            </span>
+            <input
+              type="checkbox"
+              data-testid="admin-npc-buff-enabled"
+              checked={cfg.enabled}
+              onChange={(e) => updateCfg({ enabled: e.target.checked })}
+              className="w-4 h-4 accent-amber-400 cursor-pointer shrink-0"
+            />
+          </label>
+          <AdminFieldHint
+            testId="admin-hint-npc-buff-cards-enabled"
+            text={t('admin.hint.npc-buff-cards.enabled')}
           />
-        </label>
+        </div>
 
-        <label className="flex items-center justify-between gap-2 px-2.5 py-2 rounded border border-slate-800 bg-slate-900/70 cursor-pointer">
+        <label className="flex items-center justify-between gap-2 px-2.5 py-2 rounded border border-slate-800 bg-slate-900/70 cursor-pointer self-start">
           <span className="text-xs text-slate-200">
             {t('admin.npcBuffIncludeBoss')}
           </span>
@@ -169,23 +181,31 @@ export function NpcBuffCardsAdminBlock() {
           />
         </label>
 
-        <label className="flex items-center justify-between gap-2 px-2.5 py-2 rounded border border-slate-800 bg-slate-900/70 cursor-pointer">
-          <span className="text-xs text-slate-200">
-            {t('admin.npcBuffIncludeStructure')}
-          </span>
-          <input
-            type="checkbox"
-            data-testid="admin-npc-buff-include-structure"
-            checked={cfg.includeStructure}
-            onChange={(e) => updateCfg({ includeStructure: e.target.checked })}
-            className="w-4 h-4 accent-amber-400 cursor-pointer shrink-0"
+        <div className="space-y-1">
+          <label className="flex items-center justify-between gap-2 px-2.5 py-2 rounded border border-slate-800 bg-slate-900/70 cursor-pointer">
+            <span className="text-xs text-slate-200">
+              {t('admin.npcBuffIncludeStructure')}
+            </span>
+            <input
+              type="checkbox"
+              data-testid="admin-npc-buff-include-structure"
+              checked={cfg.includeStructure}
+              onChange={(e) => updateCfg({ includeStructure: e.target.checked })}
+              className="w-4 h-4 accent-amber-400 cursor-pointer shrink-0"
+            />
+          </label>
+          <AdminFieldHint
+            testId="admin-hint-npc-buff-cards-includeStructure"
+            text={t('admin.hint.npc-buff-cards.includeStructure')}
           />
-        </label>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
         <DraftNumberField
           testId="admin-npc-buff-ally-chance"
+          hintTestId="admin-hint-npc-buff-cards-allyChance"
+          hintText={t('admin.hint.npc-buff-cards.allyChance')}
           exampleTestId="admin-npc-buff-ex-ally-chance"
           label={t('admin.npcBuffAllyChancePct')}
           value={cfg.allyChancePct}
@@ -200,6 +220,8 @@ export function NpcBuffCardsAdminBlock() {
 
         <DraftNumberField
           testId="admin-npc-buff-enemy-chance"
+          hintTestId="admin-hint-npc-buff-cards-enemyChance"
+          hintText={t('admin.hint.npc-buff-cards.enemyChance')}
           exampleTestId="admin-npc-buff-ex-enemy-chance"
           label={t('admin.npcBuffEnemyChancePct')}
           value={cfg.enemyChancePct}
@@ -215,6 +237,8 @@ export function NpcBuffCardsAdminBlock() {
 
         <DraftNumberField
           testId="admin-npc-buff-min-level"
+          hintTestId="admin-hint-npc-buff-cards-minLevel"
+          hintText={t('admin.hint.npc-buff-cards.minLevel')}
           exampleTestId="admin-npc-buff-ex-min-level"
           label={t('admin.npcBuffMinLevel')}
           value={cfg.minLevel}
@@ -229,6 +253,8 @@ export function NpcBuffCardsAdminBlock() {
 
         <DraftNumberField
           testId="admin-npc-buff-max-tier"
+          hintTestId="admin-hint-npc-buff-cards-maxTier"
+          hintText={t('admin.hint.npc-buff-cards.maxTier')}
           exampleTestId="admin-npc-buff-ex-max-tier"
           label={t('admin.npcBuffMaxTier')}
           value={cfg.maxTier}
@@ -244,6 +270,8 @@ export function NpcBuffCardsAdminBlock() {
 
         <DraftNumberField
           testId="admin-npc-buff-level-per-tier"
+          hintTestId="admin-hint-npc-buff-cards-levelPerTier"
+          hintText={t('admin.hint.npc-buff-cards.levelPerTier')}
           exampleTestId="admin-npc-buff-ex-level-per-tier"
           label={t('admin.npcBuffLevelPerTier')}
           value={cfg.levelPerTier}
@@ -262,6 +290,8 @@ export function NpcBuffCardsAdminBlock() {
 
         <DraftNumberField
           testId="admin-npc-buff-max-kinds"
+          hintTestId="admin-hint-npc-buff-cards-maxKindsPerUnit"
+          hintText={t('admin.hint.npc-buff-cards.maxKindsPerUnit')}
           exampleTestId="admin-npc-buff-ex-max-kinds"
           label={t('admin.npcBuffMaxKindsPerUnit')}
           value={cfg.maxKindsPerUnit}
@@ -279,6 +309,10 @@ export function NpcBuffCardsAdminBlock() {
         <div className="text-[11px] font-semibold text-slate-300">
           {t('admin.npcBuffKindsLabel')}
         </div>
+        <AdminFieldHint
+          testId="admin-hint-npc-buff-cards-kinds"
+          text={t('admin.hint.npc-buff-cards.kinds')}
+        />
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
           {NPC_BUFF_CARD_KINDS.map((kind) => (
             <label
