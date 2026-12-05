@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ChannelReleaseEntry, PilotGalleryImage } from '../../engine/pilotLibrary';
 import { useI18n } from '../../i18n';
 import { PilotThumbImage, getImageThumbFallbackUrls } from './PilotThumbImage';
@@ -50,6 +50,18 @@ export function PilotGalleryTab({
     if (activeFilter === 'all') return images;
     return images.filter((item) => (item.image.category || 'other') === activeFilter);
   }, [images, activeFilter]);
+
+  const thumbRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+
+  useEffect(() => {
+    if (!activeAssetId) return;
+    const btn = thumbRefs.current[activeAssetId];
+    btn?.scrollIntoView?.({
+      behavior: 'smooth',
+      block: 'nearest',
+      inline: 'nearest',
+    });
+  }, [activeAssetId, filtered.length]);
 
   if (images.length === 0) {
     return (
@@ -145,6 +157,9 @@ export function PilotGalleryTab({
             return (
               <button
                 key={item.image.assetId}
+                ref={(el) => {
+                  thumbRefs.current[item.image.assetId] = el;
+                }}
                 type="button"
                 data-testid={`${testPrefix}-thumb-${item.image.assetId}`}
                 onClick={() => onSelectImage(item.image.assetId)}
@@ -156,7 +171,7 @@ export function PilotGalleryTab({
                       }
                     : undefined
                 }
-                className={`aspect-[3/4] w-full rounded-md overflow-hidden border transition-all cursor-pointer ${
+                className={`aspect-[4/5] w-full rounded-md overflow-hidden border transition-all cursor-pointer ${
                   isSelected
                     ? accentColor
                       ? ''

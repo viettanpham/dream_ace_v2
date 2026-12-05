@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
@@ -7,6 +7,8 @@ import {
   PanelLeftOpen,
   PanelRightClose,
   PanelRightOpen,
+  Pause,
+  Play,
   Search,
   ZoomIn,
   ZoomOut,
@@ -38,8 +40,12 @@ import { useGameStore } from '../../store/useGameStore';
 import type { Language } from '../../types/game';
 import {
   FullscreenViewer,
+  VIEWER_INTERVAL_OPTIONS,
+  readViewerPrefs,
+  writeViewerPrefs,
   type FullscreenPilotInfo,
   type ViewerCharacterGroup,
+  type ViewerIntervalSec,
 } from './FullscreenViewer';
 import { PilotGalleryTab } from './PilotGalleryTab';
 import { PilotOverviewTab } from './PilotOverviewTab';
@@ -162,6 +168,13 @@ export function LibraryView() {
   const [zoomIdx, setZoomIdx] = useState(0);
   const [stageBrokenUrl, setStageBrokenUrl] = useState<string | null>(null);
   const [fullscreenOpen, setFullscreenOpen] = useState(false);
+  const [autoSlideEnabled, setAutoSlideEnabled] = useState<boolean>(
+    () => readViewerPrefs().autoSlide ?? true,
+  );
+  const [autoSlideInterval, setAutoSlideInterval] = useState<ViewerIntervalSec>(
+    () => readViewerPrefs().intervalSec,
+  );
+  const [slideResetTick, setSlideResetTick] = useState(0);
   const [rightTab, setRightTab] = useState<RightDetailTab>('overview');
   const [readerChapterNumber, setReaderChapterNumber] = useState<number | null>(null);
   const [chapterStatsByPilot, setChapterStatsByPilot] = useState<
@@ -169,7 +182,6 @@ export function LibraryView() {
   >({});
   const [storyProgressVersion, setStoryProgressVersion] = useState(0);
 
-  const stripRef = useRef<HTMLDivElement | null>(null);
   const mobileSwipeStartRef = useRef<{ x: number; y: number } | null>(null);
   const mobileLastSwipeAtRef = useRef(0);
 
@@ -370,15 +382,6 @@ export function LibraryView() {
     return getVerifiedImagesFromList(release, activeRosterEntry?.images ?? []);
   }, [sectionTab, release, activePilot?.images, activeRosterEntry?.images]);
 
-  const categoryCounts = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const item of verifiedImages) {
-      const cat = item.image.category || 'other';
-      counts.set(cat, (counts.get(cat) ?? 0) + 1);
-    }
-    return counts;
-  }, [verifiedImages]);
-
   const filteredImages = useMemo(() => {
     if (categoryFilter === 'all') return verifiedImages;
     return verifiedImages.filter(
@@ -400,14 +403,44 @@ export function LibraryView() {
   const activeImageItem =
     activeImageIndex >= 0 ? filteredImages[activeImageIndex] : null;
 
-  const stepImage = (delta: number) => {
-    if (filteredImages.length <= 1) return;
-    const base = activeImageIndex >= 0 ? activeImageIndex : 0;
-    const nextIdx = (base + delta + filteredImages.length) % filteredImages.length;
-    setActiveImageAssetId(filteredImages[nextIdx].image.assetId);
-    setZoomIdx(0);
-    setStageBrokenUrl(null);
-  };
+  const stepImage = useCallback(
+    (delta: number, manual = true) => {
+      if (filteredImages.length <= 1) return;
+      const base = activeImageIndex >= 0 ? activeImageIndex : 0;
+      const nextIdx = (base + delta + filteredImages.length) % filteredImages.length;
+      setActiveImageAssetId(filteredImages[nextIdx].image.assetId);
+      setZoomIdx(0);
+      setStageBrokenUrl(null);
+      if (manual) {
+        setSlideResetTick((n) => n + 1);
+      }
+    },
+    [filteredImages, activeImageIndex],
+  );
+
+  useEffect(() => {
+    if (
+      !autoSlideEnabled ||
+      fullscreenOpen ||
+      readerChapterNumber !== null ||
+      filteredImages.length <= 1
+    ) {
+      return;
+    }
+    const timer = setTimeout(() => {
+      stepImage(1, false);
+    }, autoSlideInterval * 1000);
+    return () => clearTimeout(timer);
+  }, [
+    autoSlideEnabled,
+    autoSlideInterval,
+    fullscreenOpen,
+    readerChapterNumber,
+    filteredImages.length,
+    activeImageIndex,
+    slideResetTick,
+    stepImage,
+  ]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -1327,12 +1360,81 @@ export function LibraryView() {
             renderEmptyStage(false)
           )}
 
-          {/* Top-left counter chip */}
-          <div
-            data-testid="library-image-counter"
-            className="absolute top-3 left-3 z-20 px-2.5 py-1 rounded bg-slate-950/80 border border-slate-700/80 font-mono-nums text-xs text-slate-200"
-          >
-            {counterLabel}
+          {/* Top-left counter chip + auto-slide controls */}
+          <div className="absolute top-3 left-3 z-20 flex items-center gap-1.5 flex-wrap max-w-[calc(100%-160px)]">
+            <div
+              data-testid="library-image-counter"
+              className="px-2.5 py-1 rounded bg-slate-950/80 border border-slate-700/80 font-mono-nums text-xs text-slate-200 whitespace-nowrap"
+            >
+              {counterLabel}
+            </div>
+            {filteredImages.length > 0 && (
+              <>
+                <button
+                  type="button"
+                  data-testid="library-autoslide-toggle"
+                  aria-pressed={autoSlideEnabled}
+                  aria-label={
+                    autoSlideEnabled
+                      ? t('library.autoSlide.pause')
+                      : t('library.autoSlide.play')
+                  }
+                  title={
+                    autoSlideEnabled
+                      ? t('library.autoSlide.pause')
+                      : t('library.autoSlide.play')
+                  }
+                  onClick={() => {
+                    const next = !autoSlideEnabled;
+                    setAutoSlideEnabled(next);
+                    writeViewerPrefs({
+                      ...readViewerPrefs(),
+                      autoSlide: next,
+                      intervalSec: autoSlideInterval,
+                    });
+                  }}
+                  className={`h-7 px-2 rounded border text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer whitespace-nowrap transition-colors ${
+                    autoSlideEnabled
+                      ? 'border-amber-400/60 bg-amber-500/20 text-amber-200'
+                      : 'border-slate-700/80 bg-slate-950/80 text-slate-300 hover:bg-slate-900'
+                  }`}
+                >
+                  {autoSlideEnabled ? (
+                    <Pause className="w-3 h-3 shrink-0" />
+                  ) : (
+                    <Play className="w-3 h-3 shrink-0" />
+                  )}
+                  <span>
+                    {autoSlideEnabled
+                      ? t('library.autoSlide.on')
+                      : t('library.autoSlide.off')}
+                  </span>
+                </button>
+                <select
+                  data-testid="library-autoslide-interval"
+                  aria-label={t('library.viewer.intervalAria')}
+                  value={autoSlideInterval}
+                  onChange={(e) => {
+                    const val = Number(e.target.value) as ViewerIntervalSec;
+                    if (!VIEWER_INTERVAL_OPTIONS.includes(val)) return;
+                    setAutoSlideInterval(val);
+                    setSlideResetTick((n) => n + 1);
+                    writeViewerPrefs({
+                      ...readViewerPrefs(),
+                      autoSlide: autoSlideEnabled,
+                      intervalSec: val,
+                    });
+                  }}
+                  className="h-7 px-1.5 rounded border border-slate-700/80 bg-slate-950/85 text-slate-200 font-mono-nums text-[11px] cursor-pointer"
+                >
+                  {VIEWER_INTERVAL_OPTIONS.map((sec) => (
+                    <option key={sec} value={sec}>
+                      {t('library.viewer.intervalSec', { sec })}
+                    </option>
+                  ))}
+                </select>
+              </>
+            )}
           </div>
 
           {/* Top-right zoom & fullscreen controls */}
@@ -1403,131 +1505,6 @@ export function LibraryView() {
               </p>
             </div>
           )}
-        </div>
-
-        {/* Category chips + Thumbnail strip */}
-        <div className="shrink-0 border-t border-slate-800/90 bg-[#090D15]/95 px-3 py-2 space-y-2">
-          <div className="flex items-center gap-1.5 overflow-x-auto">
-            <button
-              type="button"
-              onClick={() => {
-                setCategoryFilter('all');
-                setActiveImageAssetId(null);
-              }}
-              style={
-                categoryFilter === 'all' && isEnemyTab
-                  ? {
-                      borderColor: ENEMY_ACCENT,
-                      backgroundColor: `${ENEMY_ACCENT}1F`,
-                      color: '#FCA5A5',
-                    }
-                  : undefined
-              }
-              className={`px-2.5 py-1 rounded text-[11px] font-medium whitespace-nowrap cursor-pointer border ${
-                categoryFilter === 'all'
-                  ? isEnemyTab
-                    ? ''
-                    : 'bg-amber-500/20 text-amber-200 border-amber-400/60'
-                  : 'bg-slate-900 text-slate-300 border-slate-800 hover:border-slate-700'
-              }`}
-            >
-              {t('library.filterAll')}{' '}
-              <span className="font-mono-nums opacity-80">{verifiedImages.length}</span>
-            </button>
-
-            {Array.from(categoryCounts.entries()).map(([cat, count]) => (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => {
-                  setCategoryFilter(cat);
-                  setActiveImageAssetId(null);
-                }}
-                style={
-                  categoryFilter === cat && isEnemyTab
-                    ? {
-                        borderColor: ENEMY_ACCENT,
-                        backgroundColor: `${ENEMY_ACCENT}1F`,
-                        color: '#FCA5A5',
-                      }
-                    : undefined
-                }
-                className={`px-2.5 py-1 rounded text-[11px] font-medium whitespace-nowrap cursor-pointer border ${
-                  categoryFilter === cat
-                    ? isEnemyTab
-                      ? ''
-                      : 'bg-amber-500/20 text-amber-200 border-amber-400/60'
-                    : 'bg-slate-900 text-slate-300 border-slate-800 hover:border-slate-700'
-                }`}
-              >
-                <span>{cat}</span>{' '}
-                <span className="font-mono-nums opacity-80">{count}</span>
-              </button>
-            ))}
-          </div>
-
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              aria-label={t('library.scrollLeft')}
-              onClick={() => stripRef.current?.scrollBy({ left: -240, behavior: 'smooth' })}
-              className="h-9 w-7 shrink-0 rounded border border-slate-800 bg-slate-900/90 hover:bg-slate-800 text-slate-300 flex items-center justify-center cursor-pointer"
-            >
-              <ChevronLeft className="w-4 h-4" />
-            </button>
-
-            <div
-              ref={stripRef}
-              className="flex-1 min-w-0 flex items-center gap-2 overflow-x-auto py-0.5 px-0.5"
-            >
-              {filteredImages.map((item) => {
-                const selected = activeImageItem?.image.assetId === item.image.assetId;
-                return (
-                  <button
-                    key={item.image.assetId}
-                    type="button"
-                    onClick={() => {
-                      setActiveImageAssetId(item.image.assetId);
-                      setZoomIdx(0);
-                      setStageBrokenUrl(null);
-                    }}
-                    style={
-                      selected && isEnemyTab
-                        ? {
-                            borderColor: ENEMY_ACCENT,
-                            boxShadow: `0 0 0 2px ${ENEMY_ACCENT}`,
-                          }
-                        : undefined
-                    }
-                    className={`w-[72px] h-[92px] shrink-0 rounded overflow-hidden border transition-all cursor-pointer ${
-                      selected
-                        ? isEnemyTab
-                          ? ''
-                          : 'ring-2 ring-amber-400 border-amber-400'
-                        : 'border-slate-800 hover:border-slate-600'
-                    }`}
-                  >
-                    <img
-                      src={item.cardUrl}
-                      alt={item.image.assetId}
-                      loading="lazy"
-                      referrerPolicy="no-referrer"
-                      className="w-full h-full object-cover"
-                    />
-                  </button>
-                );
-              })}
-            </div>
-
-            <button
-              type="button"
-              aria-label={t('library.scrollRight')}
-              onClick={() => stripRef.current?.scrollBy({ left: 240, behavior: 'smooth' })}
-              className="h-9 w-7 shrink-0 rounded border border-slate-800 bg-slate-900/90 hover:bg-slate-800 text-slate-300 flex items-center justify-center cursor-pointer"
-            >
-              <ChevronRight className="w-4 h-4" />
-            </button>
-          </div>
         </div>
       </section>
     );
@@ -1646,6 +1623,7 @@ export function LibraryView() {
                       setActiveImageAssetId(item.image.assetId);
                       setZoomIdx(0);
                       setStageBrokenUrl(null);
+                      setSlideResetTick((n) => n + 1);
                     }}
                     className="min-h-[44px] min-w-[44px] shrink-0 flex items-center justify-center cursor-pointer"
                   >
@@ -1759,6 +1737,7 @@ export function LibraryView() {
                   setActiveImageAssetId(assetId);
                   setZoomIdx(0);
                   setStageBrokenUrl(null);
+                  setSlideResetTick((n) => n + 1);
                 }}
               />
             ) : (
@@ -1888,6 +1867,7 @@ export function LibraryView() {
                     setActiveImageAssetId(item.image.assetId);
                     setZoomIdx(0);
                     setStageBrokenUrl(null);
+                    setSlideResetTick((n) => n + 1);
                   }}
                   className="min-h-[44px] min-w-[44px] shrink-0 flex items-center justify-center cursor-pointer"
                 >
@@ -2015,6 +1995,7 @@ export function LibraryView() {
                 setActiveImageAssetId(assetId);
                 setZoomIdx(0);
                 setStageBrokenUrl(null);
+                setSlideResetTick((n) => n + 1);
               }}
             />
           )}
@@ -2136,6 +2117,7 @@ export function LibraryView() {
                   setActiveImageAssetId(assetId);
                   setZoomIdx(0);
                   setStageBrokenUrl(null);
+                  setSlideResetTick((n) => n + 1);
                 }}
               />
             ) : (
@@ -2274,6 +2256,7 @@ export function LibraryView() {
                 setActiveImageAssetId(assetId);
                 setZoomIdx(0);
                 setStageBrokenUrl(null);
+                setSlideResetTick((n) => n + 1);
               }}
             />
           )}
@@ -2535,7 +2518,10 @@ export function LibraryView() {
             setStageBrokenUrl(null);
           }
         }}
-        onClose={() => setFullscreenOpen(false)}
+        onClose={() => {
+          setFullscreenOpen(false);
+          setAutoSlideInterval(readViewerPrefs().intervalSec);
+        }}
       />
 
       <StoryReader

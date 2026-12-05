@@ -9,9 +9,9 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
-  EyeOff,
   Info,
   Maximize,
+  Menu,
   Minus,
   Pause,
   Play,
@@ -30,7 +30,6 @@ export const VIEWER_ZOOM_STEP = 25;
 export const VIEWER_PREFS_V1_STORAGE_KEY = 'dreamAce.viewerPrefs.v1';
 export const VIEWER_PREFS_STORAGE_KEY = 'dreamAce.viewerPrefs.v2';
 export const VIEWER_INTERVAL_OPTIONS = [3, 6, 10, 15] as const;
-export const VIEWER_AUTO_HIDE_MS = 3000;
 
 export type ViewerIntervalSec = (typeof VIEWER_INTERVAL_OPTIONS)[number];
 
@@ -51,6 +50,8 @@ export interface ViewerPrefs {
   intervalSec: ViewerIntervalSec;
   random: boolean;
   selectedPilotIds: string[] | null;
+  autoSlide?: boolean;
+  menuOpen?: boolean;
 }
 
 export function clampViewerZoom(pct: number): number {
@@ -87,6 +88,26 @@ export function computeRealSizeZoomPct(
     }
   }
   return 200;
+}
+
+export function computeContainedSize(
+  stageW: number,
+  stageH: number,
+  naturalW: number,
+  naturalH: number,
+  imgClientW = 0,
+  imgClientH = 0,
+): { baseW: number; baseH: number } {
+  if (stageW > 0 && stageH > 0 && naturalW > 0 && naturalH > 0) {
+    const ratio = Math.min(stageW / naturalW, stageH / naturalH);
+    return { baseW: naturalW * ratio, baseH: naturalH * ratio };
+  }
+  if (imgClientW > 0 && imgClientH > 0) {
+    return { baseW: imgClientW, baseH: imgClientH };
+  }
+  const w = stageW > 0 ? stageW : 800;
+  const h = stageH > 0 ? stageH : 600;
+  return { baseW: w, baseH: h };
 }
 
 export function cycleViewerInterval(
@@ -167,7 +188,9 @@ function parseViewerPrefsRaw(raw: string | null): ViewerPrefs | null {
     const selectedPilotIds = Array.isArray(rec.selectedPilotIds)
       ? rec.selectedPilotIds.filter((x): x is string => typeof x === 'string')
       : null;
-    return { intervalSec, random, selectedPilotIds };
+    const autoSlide = typeof rec.autoSlide === 'boolean' ? rec.autoSlide : true;
+    const menuOpen = typeof rec.menuOpen === 'boolean' ? rec.menuOpen : false;
+    return { intervalSec, random, selectedPilotIds, autoSlide, menuOpen };
   } catch {
     return null;
   }
@@ -187,6 +210,8 @@ export function readViewerPrefs(): ViewerPrefs {
     intervalSec: 3,
     random: false,
     selectedPilotIds: null,
+    autoSlide: true,
+    menuOpen: false,
   };
   try {
     if (typeof localStorage === 'undefined') return defaults;
@@ -282,9 +307,8 @@ export function FullscreenViewer({
   const [naturalSize, setNaturalSize] = useState<{ w: number; h: number } | null>(
     null,
   );
-  const [uiHidden, setUiHidden] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
-  const [progressPct, setProgressPct] = useState(0);
 
   const [intervalSec, setIntervalSec] = useState<ViewerIntervalSec>(3);
   const [randomMode, setRandomMode] = useState(false);
@@ -296,18 +320,50 @@ export function FullscreenViewer({
   const stageRef = useRef<HTMLDivElement | null>(null);
   const imgRef = useRef<HTMLImageElement | null>(null);
   const shuffleBagRef = useRef<number[]>([]);
-  const pointerOverBarRef = useRef(false);
-  const suppressWakeUntilRef = useRef(0);
-  const idleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const prevOpenRef = useRef(false);
+
+  const zoomRef = useRef<number>(MIN_VIEWER_ZOOM_PCT);
+  const panRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
+  const naturalSizeRef = useRef<{ w: number; h: number } | null>(null);
+  const lastDragEndAtRef = useRef(0);
 
   const dragRef = useRef<{
     active: boolean;
+    mode: 'pan' | 'swipe';
+    pointerId: number | null;
     startX: number;
     startY: number;
     startPanX: number;
     startPanY: number;
-  }>({ active: false, startX: 0, startY: 0, startPanX: 0, startPanY: 0 });
+    moved: boolean;
+  }>({
+    active: false,
+    mode: 'swipe',
+    pointerId: null,
+    startX: 0,
+    startY: 0,
+    startPanX: 0,
+    startPanY: 0,
+    moved: false,
+  });
+
+  const touchDragRef = useRef<{
+    active: boolean;
+    mode: 'pan' | 'swipe';
+    startX: number;
+    startY: number;
+    startPanX: number;
+    startPanY: number;
+    moved: boolean;
+  }>({
+    active: false,
+    mode: 'swipe',
+    startX: 0,
+    startY: 0,
+    startPanX: 0,
+    startPanY: 0,
+    moved: false,
+  });
 
   const pinchRef = useRef<{
     active: boolean;
@@ -316,6 +372,16 @@ export function FullscreenViewer({
   }>({ active: false, startDist: 0, startZoom: MIN_VIEWER_ZOOM_PCT });
 
   const lastTapRef = useRef<{ time: number; x: number; y: number } | null>(null);
+
+  const setZoomSynced = useCallback((next: number) => {
+    zoomRef.current = next;
+    setZoomPct(next);
+  }, []);
+
+  const setPanSynced = useCallback((next: { x: number; y: number }) => {
+    panRef.current = next;
+    setPan(next);
+  }, []);
 
   const currentPilotKey = activePilotId || pilotName || 'current';
 
@@ -361,15 +427,10 @@ export function FullscreenViewer({
     prevOpenRef.current = open;
 
     if (!open) {
-      setUiHidden(false);
+      setMenuOpen(false);
       setIsPlaying(false);
       setOpenPanel(null);
-      setProgressPct(0);
       shuffleBagRef.current = [];
-      if (idleTimerRef.current) {
-        clearTimeout(idleTimerRef.current);
-        idleTimerRef.current = null;
-      }
       return;
     }
 
@@ -379,9 +440,8 @@ export function FullscreenViewer({
     setIntervalSec(prefs.intervalSec);
     setRandomMode(prefs.random);
     setOpenPanel(null);
-    setUiHidden(false);
+    setMenuOpen(prefs.menuOpen ?? false);
     setIsPlaying(false);
-    setProgressPct(0);
 
     const validIds = new Set(rosterWithImages.map((p) => p.pilotId));
     let initialSelected: string[];
@@ -490,6 +550,7 @@ export function FullscreenViewer({
 
   const updatePrefs = useCallback(
     (patch: Partial<ViewerPrefs>) => {
+      const existing = readViewerPrefs();
       const next: ViewerPrefs = {
         intervalSec: patch.intervalSec ?? intervalSec,
         random: patch.random ?? randomMode,
@@ -497,10 +558,13 @@ export function FullscreenViewer({
           patch.selectedPilotIds !== undefined
             ? patch.selectedPilotIds
             : selectedPilotIds,
+        autoSlide:
+          patch.autoSlide !== undefined ? patch.autoSlide : existing.autoSlide ?? true,
+        menuOpen: patch.menuOpen !== undefined ? patch.menuOpen : menuOpen,
       };
       writeViewerPrefs(next);
     },
-    [intervalSec, randomMode, selectedPilotIds],
+    [intervalSec, randomMode, selectedPilotIds, menuOpen],
   );
 
   const selectPlaylistIndex = useCallback(
@@ -509,7 +573,6 @@ export function FullscreenViewer({
       const wrapped =
         ((nextIdx % playlist.length) + playlist.length) % playlist.length;
       setPlaylistIdx(wrapped);
-      setProgressPct(0);
 
       const item = playlist[wrapped];
       if (item && item.pilotId === currentPilotKey) {
@@ -544,120 +607,115 @@ export function FullscreenViewer({
     selectPlaylistIndex((safeIndex - 1 + playlist.length) % playlist.length);
   }, [playlist.length, safeIndex, selectPlaylistIndex]);
 
-  const resetZoom = useCallback(() => {
-    setZoomPct(MIN_VIEWER_ZOOM_PCT);
-    setPan({ x: 0, y: 0 });
-  }, []);
-
-  const applyZoom = useCallback((nextZoom: number) => {
-    const clamped = clampViewerZoom(nextZoom);
-    setZoomPct(clamped);
-    if (clamped <= MIN_VIEWER_ZOOM_PCT) {
-      setPan({ x: 0, y: 0 });
-    }
-  }, []);
-
-  const toggleFitRealSize = useCallback(() => {
-    if (zoomPct > MIN_VIEWER_ZOOM_PCT) {
-      resetZoom();
-      return;
-    }
-    const imgEl = imgRef.current;
-    const nextZoom = imgEl
-      ? computeRealSizeZoomPct(
-          imgEl.naturalWidth,
-          imgEl.naturalHeight,
-          imgEl.clientWidth,
-          imgEl.clientHeight,
-        )
-      : 200;
-    applyZoom(nextZoom);
-  }, [zoomPct, resetZoom, applyZoom]);
-
   const clampPanToStage = useCallback(
     (x: number, y: number, currentZoomPct: number) => {
       if (currentZoomPct <= MIN_VIEWER_ZOOM_PCT) return { x: 0, y: 0 };
-      const factor = (currentZoomPct / 100 - 1) * 0.55;
-      const w = stageRef.current?.clientWidth || 800;
-      const h = stageRef.current?.clientHeight || 600;
-      const maxX = Math.max(120, Math.round(w * factor));
-      const maxY = Math.max(120, Math.round(h * factor));
+      const z = currentZoomPct / 100;
+      const rawStageW = stageRef.current?.clientWidth || 0;
+      const rawStageH = stageRef.current?.clientHeight || 0;
+
+      if (rawStageW > 0 && rawStageH > 0) {
+        const imgEl = imgRef.current;
+        const natW = naturalSizeRef.current?.w ?? imgEl?.naturalWidth ?? 0;
+        const natH = naturalSizeRef.current?.h ?? imgEl?.naturalHeight ?? 0;
+        const imgW = imgEl?.clientWidth ?? 0;
+        const imgH = imgEl?.clientHeight ?? 0;
+        const { baseW, baseH } = computeContainedSize(
+          rawStageW,
+          rawStageH,
+          natW,
+          natH,
+          imgW,
+          imgH,
+        );
+        const maxX = Math.max(0, Math.round((baseW * z - rawStageW) / 2));
+        const maxY = Math.max(0, Math.round((baseH * z - rawStageH) / 2));
+        return {
+          x: Math.max(-maxX, Math.min(maxX, Math.round(x))),
+          y: Math.max(-maxY, Math.min(maxY, Math.round(y))),
+        };
+      }
+
+      // Unmeasured jsdom fallback so drag pan tests still move within finite bounds
+      const maxX = Math.max(0, Math.round((800 * z - 800) / 2));
+      const maxY = Math.max(0, Math.round((600 * z - 600) / 2));
       return {
-        x: Math.max(-maxX, Math.min(maxX, x)),
-        y: Math.max(-maxY, Math.min(maxY, y)),
+        x: Math.max(-maxX, Math.min(maxX, Math.round(x))),
+        y: Math.max(-maxY, Math.min(maxY, Math.round(y))),
       };
     },
     [],
   );
 
+  const resetZoom = useCallback(() => {
+    setZoomSynced(MIN_VIEWER_ZOOM_PCT);
+    setPanSynced({ x: 0, y: 0 });
+  }, [setZoomSynced, setPanSynced]);
+
+  const applyZoom = useCallback(
+    (nextZoom: number, focalClient?: { x: number; y: number }) => {
+      const prevZoom = zoomRef.current;
+      const prevPan = panRef.current;
+      const clamped = clampViewerZoom(nextZoom);
+      setZoomSynced(clamped);
+      if (clamped <= MIN_VIEWER_ZOOM_PCT) {
+        setPanSynced({ x: 0, y: 0 });
+        return;
+      }
+
+      const ratio = clamped / prevZoom;
+      const rect = stageRef.current?.getBoundingClientRect();
+      if (focalClient && rect && rect.width > 0 && rect.height > 0) {
+        const ox = focalClient.x - (rect.left + rect.width / 2);
+        const oy = focalClient.y - (rect.top + rect.height / 2);
+        const rawX = ox - ratio * (ox - prevPan.x);
+        const rawY = oy - ratio * (oy - prevPan.y);
+        setPanSynced(clampPanToStage(rawX, rawY, clamped));
+        return;
+      }
+
+      setPanSynced(clampPanToStage(prevPan.x * ratio, prevPan.y * ratio, clamped));
+    },
+    [setZoomSynced, setPanSynced, clampPanToStage],
+  );
+
+  const toggleFit200 = useCallback(
+    (focalClient?: { x: number; y: number }) => {
+      if (zoomRef.current > MIN_VIEWER_ZOOM_PCT) {
+        resetZoom();
+        return;
+      }
+      applyZoom(200, focalClient);
+    },
+    [resetZoom, applyZoom],
+  );
+
   // Reset broken flag, natural dims & zoom/pan whenever displayed image changes
   useEffect(() => {
     setBrokenUrl(null);
+    naturalSizeRef.current = null;
     setNaturalSize(null);
     resetZoom();
   }, [current?.fullUrl, safeIndex, resetZoom]);
 
-  // Keep active thumb visible in strip
+  // Keep active thumb visible in vertical left rail
   useEffect(() => {
     if (!open || safeIndex < 0) return;
     const btn = thumbRefs.current[safeIndex];
     btn?.scrollIntoView?.({
       behavior: 'smooth',
-      inline: 'center',
       block: 'nearest',
     });
-  }, [open, safeIndex]);
+  }, [open, safeIndex, menuOpen]);
 
-  // Idle auto-hide 3s without mouse move / touch / key (never while pointer over player bar)
-  const scheduleAutoHide = useCallback(() => {
-    if (idleTimerRef.current) {
-      clearTimeout(idleTimerRef.current);
-      idleTimerRef.current = null;
-    }
-    if (!open) return;
-    idleTimerRef.current = setTimeout(() => {
-      if (!pointerOverBarRef.current) {
-        setUiHidden(true);
-      }
-    }, VIEWER_AUTO_HIDE_MS);
-  }, [open]);
-
-  const wakeChrome = useCallback(() => {
-    if (Date.now() < suppressWakeUntilRef.current) return;
-    setUiHidden(false);
-    scheduleAutoHide();
-  }, [scheduleAutoHide]);
-
-  useEffect(() => {
-    if (!open) return;
-    scheduleAutoHide();
-    return () => {
-      if (idleTimerRef.current) {
-        clearTimeout(idleTimerRef.current);
-        idleTimerRef.current = null;
-      }
-    };
-  }, [open, scheduleAutoHide]);
-
-  // Auto-play timer + smooth thin progress line
+  // Auto-play timer (no animated progress bar)
   useEffect(() => {
     if (!open || !isPlaying || playlist.length <= 1) {
-      setProgressPct(0);
       return;
     }
-    const durationMs = intervalSec * 1000;
-    const startedAt = Date.now();
-    setProgressPct(0);
-
     const tickId = setInterval(() => {
-      const elapsed = Date.now() - startedAt;
-      const pct = Math.min(100, (elapsed / durationMs) * 100);
-      setProgressPct(pct);
-      if (elapsed >= durationMs) {
-        clearInterval(tickId);
-        stepNext();
-      }
-    }, 80);
+      stepNext();
+    }, intervalSec * 1000);
 
     return () => clearInterval(tickId);
   }, [open, isPlaying, intervalSec, playlist.length, safeIndex, stepNext]);
@@ -678,7 +736,6 @@ export function FullscreenViewer({
         e.stopPropagation();
         if (openPanel !== null) {
           setOpenPanel(null);
-          wakeChrome();
           return;
         }
         onClose();
@@ -687,22 +744,89 @@ export function FullscreenViewer({
 
       if (inInput) return;
 
-      if (e.key === 'h' || e.key === 'H') {
+      if (e.key === 'm' || e.key === 'M') {
         e.preventDefault();
         e.stopPropagation();
-        setUiHidden((prev) => {
+        setMenuOpen((prev) => {
           const next = !prev;
-          if (!next) {
-            scheduleAutoHide();
-          } else if (idleTimerRef.current) {
-            clearTimeout(idleTimerRef.current);
-          }
+          updatePrefs({ menuOpen: next });
           return next;
         });
         return;
       }
 
-      wakeChrome();
+      if (e.key === '+' || e.key === '=') {
+        e.preventDefault();
+        e.stopPropagation();
+        applyZoom(stepViewerZoom(zoomRef.current, VIEWER_ZOOM_STEP));
+        return;
+      }
+
+      if (e.key === '-' || e.key === '_') {
+        e.preventDefault();
+        e.stopPropagation();
+        applyZoom(stepViewerZoom(zoomRef.current, -VIEWER_ZOOM_STEP));
+        return;
+      }
+
+      if (e.key === '0') {
+        e.preventDefault();
+        e.stopPropagation();
+        resetZoom();
+        return;
+      }
+
+      if (zoomRef.current > MIN_VIEWER_ZOOM_PCT) {
+        const panStep = 60;
+        if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          e.stopPropagation();
+          setPanSynced(
+            clampPanToStage(
+              panRef.current.x + panStep,
+              panRef.current.y,
+              zoomRef.current,
+            ),
+          );
+          return;
+        }
+        if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          e.stopPropagation();
+          setPanSynced(
+            clampPanToStage(
+              panRef.current.x - panStep,
+              panRef.current.y,
+              zoomRef.current,
+            ),
+          );
+          return;
+        }
+        if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          e.stopPropagation();
+          setPanSynced(
+            clampPanToStage(
+              panRef.current.x,
+              panRef.current.y + panStep,
+              zoomRef.current,
+            ),
+          );
+          return;
+        }
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          e.stopPropagation();
+          setPanSynced(
+            clampPanToStage(
+              panRef.current.x,
+              panRef.current.y - panStep,
+              zoomRef.current,
+            ),
+          );
+          return;
+        }
+      }
 
       if (e.key === 'ArrowLeft') {
         if (playlist.length <= 1) return;
@@ -729,8 +853,11 @@ export function FullscreenViewer({
     onClose,
     stepPrev,
     stepNext,
-    wakeChrome,
-    scheduleAutoHide,
+    updatePrefs,
+    applyZoom,
+    resetZoom,
+    clampPanToStage,
+    setPanSynced,
   ]);
 
   const applyPilotSelection = useCallback(
@@ -776,7 +903,6 @@ export function FullscreenViewer({
           ? createShuffleBag(nextList.length, 0)
           : [];
       }
-      setProgressPct(0);
     },
     [rosterWithImages, current, randomMode, updatePrefs],
   );
@@ -830,22 +956,343 @@ export function FullscreenViewer({
   const origSizeText =
     origWidth > 0 && origHeight > 0 ? `${origWidth} × ${origHeight} px` : '—';
 
+  const hasZoomOrPan =
+    zoomPct !== MIN_VIEWER_ZOOM_PCT || pan.x !== 0 || pan.y !== 0;
+
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-label={activeName}
       data-testid="library-fullscreen-viewer"
-      onMouseMove={wakeChrome}
-      onTouchStart={wakeChrome}
-      className="fixed inset-0 z-50 flex flex-col bg-black text-slate-100 select-none overflow-hidden"
+      className="fixed inset-0 z-50 bg-black text-slate-100 select-none overflow-hidden"
     >
-      {/* Top bar (auto-hides) */}
+      {/* Main full-image stage (always full screen: inset-0) */}
       <div
-        data-ui-hidden={uiHidden ? 'true' : 'false'}
-        aria-hidden={uiHidden}
-        className={`relative z-20 shrink-0 flex items-center justify-between gap-3 px-4 py-3 bg-gradient-to-b from-black/85 via-black/50 to-transparent transition-opacity duration-200 ${
-          uiHidden ? 'opacity-0 pointer-events-none' : 'opacity-100'
+        ref={stageRef}
+        data-testid="fullscreen-stage"
+        onWheel={(e) => {
+          const delta = e.deltaY < 0 ? VIEWER_ZOOM_STEP : -VIEWER_ZOOM_STEP;
+          applyZoom(stepViewerZoom(zoomRef.current, delta), {
+            x: e.clientX,
+            y: e.clientY,
+          });
+        }}
+        onDoubleClick={(e) => {
+          if (Date.now() - lastDragEndAtRef.current < 250) return;
+          toggleFit200({ x: e.clientX, y: e.clientY });
+        }}
+        onPointerDown={(e) => {
+          if (e.button !== 0 && e.pointerType === 'mouse') return;
+          if ((e.target as HTMLElement | null)?.closest('button, input, select')) {
+            return;
+          }
+          if (!e.isPrimary) {
+            dragRef.current.active = false;
+            return;
+          }
+          touchDragRef.current.active = false;
+          try {
+            e.currentTarget.setPointerCapture?.(e.pointerId);
+          } catch {
+            // ignore synthetic pointerIds
+          }
+          dragRef.current = {
+            active: true,
+            mode: zoomRef.current > MIN_VIEWER_ZOOM_PCT ? 'pan' : 'swipe',
+            pointerId: e.pointerId,
+            startX: e.clientX,
+            startY: e.clientY,
+            startPanX: panRef.current.x,
+            startPanY: panRef.current.y,
+            moved: false,
+          };
+        }}
+        onPointerMove={(e) => {
+          if (pinchRef.current.active) return;
+          const d = dragRef.current;
+          if (!d.active) return;
+          if (d.pointerId !== null && e.pointerId !== d.pointerId) return;
+          const dx = e.clientX - d.startX;
+          const dy = e.clientY - d.startY;
+          if (Math.hypot(dx, dy) >= 6) {
+            d.moved = true;
+          }
+          if (d.mode === 'pan') {
+            setPanSynced(
+              clampPanToStage(
+                d.startPanX + dx,
+                d.startPanY + dy,
+                zoomRef.current,
+              ),
+            );
+          }
+        }}
+        onPointerUp={(e) => {
+          try {
+            if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
+              e.currentTarget.releasePointerCapture?.(e.pointerId);
+            }
+          } catch {
+            // ignore
+          }
+          const d = { ...dragRef.current };
+          dragRef.current.active = false;
+          if (!d.active) return;
+          if (d.moved) {
+            lastDragEndAtRef.current = Date.now();
+          }
+          if (d.mode === 'swipe' && zoomRef.current <= MIN_VIEWER_ZOOM_PCT) {
+            const dx = e.clientX - d.startX;
+            const dy = e.clientY - d.startY;
+            if (Math.abs(dx) >= 60 && Math.abs(dx) > Math.abs(dy)) {
+              lastDragEndAtRef.current = Date.now();
+              if (dx < 0) {
+                stepNext();
+              } else {
+                stepPrev();
+              }
+            }
+          }
+        }}
+        onPointerCancel={(e) => {
+          try {
+            if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
+              e.currentTarget.releasePointerCapture?.(e.pointerId);
+            }
+          } catch {
+            // ignore
+          }
+          if (dragRef.current.moved) {
+            lastDragEndAtRef.current = Date.now();
+          }
+          dragRef.current.active = false;
+        }}
+        onTouchStart={(e) => {
+          if (e.touches.length === 2) {
+            const [t1, t2] = [e.touches[0], e.touches[1]];
+            dragRef.current.active = false;
+            touchDragRef.current.active = false;
+            pinchRef.current = {
+              active: true,
+              startDist: Math.hypot(
+                t1.clientX - t2.clientX,
+                t1.clientY - t2.clientY,
+              ),
+              startZoom: zoomRef.current,
+            };
+            lastTapRef.current = null;
+          } else if (e.touches.length === 1) {
+            const touch = e.touches[0];
+            const now = Date.now();
+            const prev = lastTapRef.current;
+            if (
+              prev &&
+              now - prev.time < 300 &&
+              Math.hypot(touch.clientX - prev.x, touch.clientY - prev.y) < 32
+            ) {
+              lastTapRef.current = null;
+              toggleFit200({ x: touch.clientX, y: touch.clientY });
+              return;
+            }
+            lastTapRef.current = {
+              time: now,
+              x: touch.clientX,
+              y: touch.clientY,
+            };
+            if (!dragRef.current.active) {
+              touchDragRef.current = {
+                active: true,
+                mode: zoomRef.current > MIN_VIEWER_ZOOM_PCT ? 'pan' : 'swipe',
+                startX: touch.clientX,
+                startY: touch.clientY,
+                startPanX: panRef.current.x,
+                startPanY: panRef.current.y,
+                moved: false,
+              };
+            }
+          }
+        }}
+        onTouchMove={(e) => {
+          if (
+            pinchRef.current.active &&
+            e.touches.length === 2 &&
+            pinchRef.current.startDist > 0
+          ) {
+            const [t1, t2] = [e.touches[0], e.touches[1]];
+            const dist = Math.hypot(
+              t1.clientX - t2.clientX,
+              t1.clientY - t2.clientY,
+            );
+            const scaled = Math.round(
+              pinchRef.current.startZoom * (dist / pinchRef.current.startDist),
+            );
+            applyZoom(scaled, {
+              x: (t1.clientX + t2.clientX) / 2,
+              y: (t1.clientY + t2.clientY) / 2,
+            });
+            return;
+          }
+          if (
+            touchDragRef.current.active &&
+            !dragRef.current.active &&
+            e.touches.length === 1
+          ) {
+            const touch = e.touches[0];
+            const dx = touch.clientX - touchDragRef.current.startX;
+            const dy = touch.clientY - touchDragRef.current.startY;
+            if (Math.hypot(dx, dy) >= 6) {
+              touchDragRef.current.moved = true;
+            }
+            if (touchDragRef.current.mode === 'pan') {
+              setPanSynced(
+                clampPanToStage(
+                  touchDragRef.current.startPanX + dx,
+                  touchDragRef.current.startPanY + dy,
+                  zoomRef.current,
+                ),
+              );
+            }
+          }
+        }}
+        onTouchEnd={(e) => {
+          if (e.touches.length < 2) {
+            pinchRef.current.active = false;
+          }
+          if (
+            touchDragRef.current.active &&
+            !dragRef.current.active &&
+            e.changedTouches.length > 0
+          ) {
+            const td = touchDragRef.current;
+            touchDragRef.current.active = false;
+            if (td.moved) {
+              lastDragEndAtRef.current = Date.now();
+            }
+            if (td.mode === 'swipe' && zoomRef.current <= MIN_VIEWER_ZOOM_PCT) {
+              const touch = e.changedTouches[0];
+              const dx = touch.clientX - td.startX;
+              const dy = touch.clientY - td.startY;
+              if (Math.abs(dx) >= 60 && Math.abs(dx) > Math.abs(dy)) {
+                lastDragEndAtRef.current = Date.now();
+                if (dx < 0) {
+                  stepNext();
+                } else {
+                  stepPrev();
+                }
+              }
+            }
+          } else if (e.touches.length === 0) {
+            touchDragRef.current.active = false;
+          }
+        }}
+        className={`absolute inset-0 z-10 flex items-center justify-center overflow-hidden bg-black touch-none ${
+          zoomPct > MIN_VIEWER_ZOOM_PCT
+            ? 'cursor-grab active:cursor-grabbing'
+            : 'cursor-zoom-in'
+        }`}
+      >
+        {!current ? (
+          <div className="relative z-10 text-center p-6">
+            <p className="text-sm text-slate-300">
+              {t('library.viewer.emptyPlaylist')}
+            </p>
+          </div>
+        ) : !isBroken ? (
+          <>
+            <img
+              src={current.fullUrl}
+              alt=""
+              aria-hidden="true"
+              referrerPolicy="no-referrer"
+              className="absolute inset-0 w-full h-full object-cover scale-110 blur-2xl opacity-45 pointer-events-none select-none"
+            />
+            <div className="absolute inset-0 bg-black/40 pointer-events-none" />
+            <img
+              ref={imgRef}
+              src={current.fullUrl}
+              alt={`${current.pilotName} ${current.image.assetId}`}
+              referrerPolicy="no-referrer"
+              draggable={false}
+              onLoad={(e) => {
+                const el = e.currentTarget;
+                if (el.naturalWidth > 0 && el.naturalHeight > 0) {
+                  const dims = { w: el.naturalWidth, h: el.naturalHeight };
+                  naturalSizeRef.current = dims;
+                  setNaturalSize(dims);
+                }
+              }}
+              onError={() => setBrokenUrl(current.fullUrl)}
+              style={{
+                transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoomPct / 100})`,
+              }}
+              data-testid="fullscreen-stage-image"
+              className="relative z-10 max-w-full max-h-full object-contain transition-transform duration-100 select-none"
+            />
+          </>
+        ) : (
+          <div className="relative z-10 text-center p-6">
+            <p className="font-display text-3xl font-bold uppercase text-slate-200">
+              {current.pilotName}
+            </p>
+            <p className="text-xs text-slate-400 mt-1">{t('library.noImages')}</p>
+          </div>
+        )}
+      </div>
+
+      {/* Always-visible top-right Close button */}
+      <button
+        type="button"
+        data-testid="fullscreen-close-btn"
+        onClick={onClose}
+        className="absolute top-3 right-3 z-30 min-h-[44px] min-w-[44px] px-3.5 rounded-lg border border-slate-700/85 bg-slate-900/90 hover:bg-slate-800 text-xs font-semibold text-slate-100 inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+      >
+        <X className="w-4 h-4" />
+        <span>{t('library.close')}</span>
+      </button>
+
+      {/* Always-visible bottom-right Zoom Reset chip + Menu toggle */}
+      <div className="fixed bottom-3 right-3 z-30 flex items-center gap-2">
+        {hasZoomOrPan && (
+          <button
+            type="button"
+            data-testid="fullscreen-reset-chip"
+            onClick={resetZoom}
+            className="min-h-[36px] px-3 rounded-full border border-amber-400/70 bg-slate-950/90 hover:bg-slate-900 font-mono-nums text-xs font-semibold text-amber-200 shadow-lg cursor-pointer whitespace-nowrap"
+          >
+            {t('library.viewer.resetChip', { pct: zoomPct })}
+          </button>
+        )}
+        <button
+          type="button"
+          data-testid="fullscreen-menu-toggle"
+          aria-label={
+            menuOpen ? t('library.viewer.menuClose') : t('library.viewer.menuOpen')
+          }
+          title={
+            menuOpen ? t('library.viewer.menuClose') : t('library.viewer.menuOpen')
+          }
+          aria-expanded={menuOpen}
+          onClick={() => {
+            setMenuOpen((prev) => {
+              const next = !prev;
+              updatePrefs({ menuOpen: next });
+              return next;
+            });
+          }}
+          className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full border border-slate-700/85 bg-slate-900/90 hover:bg-slate-800 text-slate-100 opacity-70 hover:opacity-100 shadow-lg flex items-center justify-center cursor-pointer transition-opacity"
+        >
+          {menuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+        </button>
+      </div>
+
+      {/* Menu Part 1: Top info bar (absolute z-20 overlay) */}
+      <div
+        data-testid="fullscreen-top-bar"
+        data-ui-hidden={menuOpen ? 'false' : 'true'}
+        aria-hidden={!menuOpen}
+        className={`absolute inset-x-0 top-0 z-20 flex items-center gap-3 pl-4 pr-24 py-3 bg-gradient-to-b from-black/85 via-black/50 to-transparent transition-opacity duration-200 ${
+          menuOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
         }`}
       >
         <div
@@ -903,205 +1350,18 @@ export function FullscreenViewer({
             </>
           )}
         </div>
-
-        <button
-          type="button"
-          data-testid="fullscreen-close-btn"
-          onClick={onClose}
-          className="min-h-[44px] min-w-[44px] px-3.5 rounded-lg border border-slate-700/85 bg-slate-900/90 hover:bg-slate-800 text-xs font-semibold text-slate-100 inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0 whitespace-nowrap"
-        >
-          <X className="w-4 h-4" />
-          <span>{t('library.close')}</span>
-        </button>
       </div>
 
-      {/* Main full-image stage */}
-      <div
-        ref={stageRef}
-        data-testid="fullscreen-stage"
-        onWheel={(e) => {
-          wakeChrome();
-          const delta = e.deltaY < 0 ? VIEWER_ZOOM_STEP : -VIEWER_ZOOM_STEP;
-          applyZoom(stepViewerZoom(zoomPct, delta));
-        }}
-        onDoubleClick={() => toggleFitRealSize()}
-        onPointerDown={(e) => {
-          if (zoomPct <= MIN_VIEWER_ZOOM_PCT || e.button !== 0) return;
-          dragRef.current = {
-            active: true,
-            startX: e.clientX,
-            startY: e.clientY,
-            startPanX: pan.x,
-            startPanY: pan.y,
-          };
-        }}
-        onPointerMove={(e) => {
-          if (!dragRef.current.active) return;
-          const dx = e.clientX - dragRef.current.startX;
-          const dy = e.clientY - dragRef.current.startY;
-          setPan(
-            clampPanToStage(
-              dragRef.current.startPanX + dx,
-              dragRef.current.startPanY + dy,
-              zoomPct,
-            ),
-          );
-        }}
-        onPointerUp={() => {
-          dragRef.current.active = false;
-        }}
-        onPointerCancel={() => {
-          dragRef.current.active = false;
-        }}
-        onTouchStart={(e) => {
-          if (e.touches.length === 2) {
-            const [t1, t2] = [e.touches[0], e.touches[1]];
-            pinchRef.current = {
-              active: true,
-              startDist: Math.hypot(
-                t1.clientX - t2.clientX,
-                t1.clientY - t2.clientY,
-              ),
-              startZoom: zoomPct,
-            };
-            lastTapRef.current = null;
-          } else if (e.touches.length === 1) {
-            const touch = e.touches[0];
-            const now = Date.now();
-            const prev = lastTapRef.current;
-            if (
-              prev &&
-              now - prev.time < 300 &&
-              Math.hypot(touch.clientX - prev.x, touch.clientY - prev.y) < 32
-            ) {
-              lastTapRef.current = null;
-              toggleFitRealSize();
-            } else {
-              lastTapRef.current = {
-                time: now,
-                x: touch.clientX,
-                y: touch.clientY,
-              };
-            }
-          }
-        }}
-        onTouchMove={(e) => {
-          if (
-            pinchRef.current.active &&
-            e.touches.length === 2 &&
-            pinchRef.current.startDist > 0
-          ) {
-            const [t1, t2] = [e.touches[0], e.touches[1]];
-            const dist = Math.hypot(
-              t1.clientX - t2.clientX,
-              t1.clientY - t2.clientY,
-            );
-            const scaled = Math.round(
-              pinchRef.current.startZoom * (dist / pinchRef.current.startDist),
-            );
-            applyZoom(scaled);
-          }
-        }}
-        onTouchEnd={(e) => {
-          if (e.touches.length < 2) {
-            pinchRef.current.active = false;
-          }
-        }}
-        className={`relative flex-1 min-h-0 flex items-center justify-center overflow-hidden bg-black touch-none ${
-          zoomPct > MIN_VIEWER_ZOOM_PCT
-            ? 'cursor-grab active:cursor-grabbing'
-            : 'cursor-zoom-in'
-        }`}
-      >
-        {!current ? (
-          <div className="relative z-10 text-center p-6">
-            <p className="text-sm text-slate-300">
-              {t('library.viewer.emptyPlaylist')}
-            </p>
-          </div>
-        ) : !isBroken ? (
-          <>
-            <img
-              src={current.fullUrl}
-              alt=""
-              aria-hidden="true"
-              referrerPolicy="no-referrer"
-              className="absolute inset-0 w-full h-full object-cover scale-110 blur-2xl opacity-45 pointer-events-none select-none"
-            />
-            <div className="absolute inset-0 bg-black/40 pointer-events-none" />
-            <img
-              ref={imgRef}
-              src={current.fullUrl}
-              alt={`${current.pilotName} ${current.image.assetId}`}
-              referrerPolicy="no-referrer"
-              draggable={false}
-              onLoad={(e) => {
-                const el = e.currentTarget;
-                if (el.naturalWidth > 0 && el.naturalHeight > 0) {
-                  setNaturalSize({ w: el.naturalWidth, h: el.naturalHeight });
-                }
-              }}
-              onError={() => setBrokenUrl(current.fullUrl)}
-              style={{
-                transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoomPct / 100})`,
-              }}
-              data-testid="fullscreen-stage-image"
-              className="relative z-10 max-w-full max-h-full object-contain transition-transform duration-100 select-none"
-            />
-          </>
-        ) : (
-          <div className="relative z-10 text-center p-6">
-            <p className="font-display text-3xl font-bold uppercase text-slate-200">
-              {current.pilotName}
-            </p>
-            <p className="text-xs text-slate-400 mt-1">{t('library.noImages')}</p>
-          </div>
-        )}
-
-        {playlist.length > 1 && (
-          <>
-            <button
-              type="button"
-              aria-label={t('library.prevImage')}
-              data-testid="fullscreen-prev-btn"
-              onClick={() => {
-                wakeChrome();
-                stepPrev();
-              }}
-              className={`absolute left-3 top-1/2 -translate-y-1/2 z-20 min-h-[44px] min-w-[44px] w-11 h-11 rounded-full border border-slate-700/85 bg-slate-950/85 hover:bg-slate-800 text-slate-100 flex items-center justify-center cursor-pointer transition-opacity duration-200 ${
-                uiHidden ? 'opacity-0 pointer-events-none' : 'opacity-100'
-              }`}
-            >
-              <ChevronLeft className="w-5 h-5" />
-            </button>
-            <button
-              type="button"
-              aria-label={t('library.nextImage')}
-              data-testid="fullscreen-next-btn"
-              onClick={() => {
-                wakeChrome();
-                stepNext();
-              }}
-              className={`absolute right-3 top-1/2 -translate-y-1/2 z-20 min-h-[44px] min-w-[44px] w-11 h-11 rounded-full border border-slate-700/85 bg-slate-950/85 hover:bg-slate-800 text-slate-100 flex items-center justify-center cursor-pointer transition-opacity duration-200 ${
-                uiHidden ? 'opacity-0 pointer-events-none' : 'opacity-100'
-              }`}
-            >
-              <ChevronRight className="w-5 h-5" />
-            </button>
-          </>
-        )}
-      </div>
-
-      {/* Bottom thumbnail strip above player bar (auto-hides) */}
+      {/* Menu Part 2: Left vertical thumbnail rail (absolute z-20 overlay) */}
       <div
         data-testid="fullscreen-thumb-strip"
-        data-ui-hidden={uiHidden ? 'true' : 'false'}
-        aria-hidden={uiHidden}
-        className={`relative z-20 shrink-0 bg-gradient-to-t from-black/95 via-black/75 to-transparent px-3 py-2 border-t border-slate-800/70 transition-opacity duration-200 ${
-          uiHidden ? 'opacity-0 pointer-events-none' : 'opacity-100'
+        data-ui-hidden={menuOpen ? 'false' : 'true'}
+        aria-hidden={!menuOpen}
+        className={`absolute left-0 inset-y-0 z-20 w-[44px] sm:w-[64px] pt-16 pb-28 sm:pb-20 px-1 sm:px-2 bg-gradient-to-r from-black/85 via-black/55 to-transparent overflow-y-auto overflow-x-hidden transition-opacity duration-200 ${
+          menuOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
         }`}
       >
-        <div className="flex items-center gap-2 overflow-x-auto py-0.5 px-1">
+        <div className="flex flex-col items-center gap-2">
           {playlist.map((item, idx) => {
             const active = idx === safeIndex;
             return (
@@ -1112,13 +1372,10 @@ export function FullscreenViewer({
                 }}
                 type="button"
                 data-testid={`fullscreen-thumb-${idx}`}
-                onClick={() => {
-                  wakeChrome();
-                  selectPlaylistIndex(idx);
-                }}
-                className={`w-[44px] h-[56px] min-w-[44px] min-h-[44px] shrink-0 rounded overflow-hidden border transition-all cursor-pointer ${
+                onClick={() => selectPlaylistIndex(idx)}
+                className={`w-[36px] h-[45px] sm:w-[48px] sm:h-[60px] aspect-[4/5] shrink-0 rounded overflow-hidden border transition-all cursor-pointer ${
                   active
-                    ? 'ring-2 ring-amber-400 border-amber-400'
+                    ? 'ring-2 ring-amber-400 border-amber-400 opacity-100'
                     : 'border-slate-800 hover:border-slate-500 opacity-80 hover:opacity-100'
                 }`}
               >
@@ -1136,47 +1393,56 @@ export function FullscreenViewer({
         </div>
       </div>
 
-      {/* Player & Zoom bar (auto-hides unless pointer is over it) */}
+      {/* Menu Part 3: Prev / Next stage arrows (hidden when menu closed) */}
+      {playlist.length > 1 && (
+        <>
+          <button
+            type="button"
+            aria-label={t('library.prevImage')}
+            data-testid="fullscreen-prev-btn"
+            data-ui-hidden={menuOpen ? 'false' : 'true'}
+            aria-hidden={!menuOpen}
+            onClick={stepPrev}
+            className={`absolute left-12 sm:left-16 top-1/2 -translate-y-1/2 z-20 min-h-[44px] min-w-[44px] w-11 h-11 rounded-full border border-slate-700/85 bg-slate-950/85 hover:bg-slate-800 text-slate-100 flex items-center justify-center cursor-pointer transition-opacity duration-200 ${
+              menuOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+            }`}
+          >
+            <ChevronLeft className="w-5 h-5" />
+          </button>
+          <button
+            type="button"
+            aria-label={t('library.nextImage')}
+            data-testid="fullscreen-next-btn"
+            data-ui-hidden={menuOpen ? 'false' : 'true'}
+            aria-hidden={!menuOpen}
+            onClick={stepNext}
+            className={`absolute right-3 top-1/2 -translate-y-1/2 z-20 min-h-[44px] min-w-[44px] w-11 h-11 rounded-full border border-slate-700/85 bg-slate-950/85 hover:bg-slate-800 text-slate-100 flex items-center justify-center cursor-pointer transition-opacity duration-200 ${
+              menuOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+            }`}
+          >
+            <ChevronRight className="w-5 h-5" />
+          </button>
+        </>
+      )}
+
+      {/* Menu Part 4: Bottom Player & Zoom bar (absolute z-20 overlay, no progress bar) */}
       <div
         data-testid="fullscreen-player-bar"
-        data-ui-hidden={uiHidden ? 'true' : 'false'}
+        data-ui-hidden={menuOpen ? 'false' : 'true'}
         data-playing={isPlaying ? 'true' : 'false'}
-        aria-hidden={uiHidden}
-        onMouseEnter={() => {
-          pointerOverBarRef.current = true;
-          wakeChrome();
-        }}
-        onMouseLeave={() => {
-          pointerOverBarRef.current = false;
-          scheduleAutoHide();
-        }}
-        className={`relative z-20 shrink-0 bg-slate-950/95 border-t border-slate-800/90 transition-opacity duration-200 ${
-          uiHidden ? 'opacity-0 pointer-events-none' : 'opacity-100'
+        aria-hidden={!menuOpen}
+        className={`absolute inset-x-0 bottom-0 z-20 bg-slate-950/92 border-t border-slate-800/90 transition-opacity duration-200 ${
+          menuOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
         }`}
       >
-        {/* Thin progress line */}
-        <div
-          data-testid="fullscreen-progress-bar"
-          className="h-[2px] w-full bg-slate-800/90 overflow-hidden"
-        >
-          <div
-            data-testid="fullscreen-progress-fill"
-            className="h-full bg-amber-400 transition-[width] duration-75"
-            style={{ width: `${isPlaying && playlist.length > 1 ? progressPct : 0}%` }}
-          />
-        </div>
-
-        <div className="px-2 sm:px-3 py-2 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-1.5 lg:gap-2">
+        <div className="pl-12 sm:pl-16 pr-3 pb-14 md:pb-2 md:pr-44 pt-2 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-1.5 lg:gap-2">
           {/* Row 1 on phone: Slideshow & Pilots controls */}
           <div className="flex items-center justify-between sm:justify-start gap-1 sm:gap-1.5 w-full lg:w-auto">
             <button
               type="button"
               data-testid="fullscreen-autoplay-btn"
               aria-pressed={isPlaying}
-              onClick={() => {
-                wakeChrome();
-                setIsPlaying((p) => !p);
-              }}
+              onClick={() => setIsPlaying((p) => !p)}
               className={`min-h-[44px] min-w-[44px] px-2 sm:px-3 rounded-lg border text-[11px] sm:text-xs font-semibold inline-flex items-center justify-center gap-1 sm:gap-1.5 cursor-pointer whitespace-nowrap transition-colors ${
                 isPlaying
                   ? 'border-amber-400/70 bg-amber-500/20 text-amber-200'
@@ -1200,11 +1466,9 @@ export function FullscreenViewer({
               data-testid="fullscreen-interval-btn"
               aria-label={t('library.viewer.intervalAria')}
               onClick={() => {
-                wakeChrome();
                 const next = cycleViewerInterval(intervalSec);
                 setIntervalSec(next);
                 updatePrefs({ intervalSec: next });
-                setProgressPct(0);
               }}
               className="min-h-[44px] min-w-[44px] px-2 sm:px-3 rounded-lg border border-slate-700/80 bg-slate-900 hover:bg-slate-800 font-mono-nums text-[11px] sm:text-xs font-semibold text-slate-200 inline-flex items-center justify-center gap-1 sm:gap-1.5 cursor-pointer whitespace-nowrap"
             >
@@ -1217,7 +1481,6 @@ export function FullscreenViewer({
               data-testid="fullscreen-shuffle-btn"
               aria-pressed={randomMode}
               onClick={() => {
-                wakeChrome();
                 const next = !randomMode;
                 setRandomMode(next);
                 shuffleBagRef.current = next
@@ -1239,10 +1502,7 @@ export function FullscreenViewer({
               type="button"
               data-testid="fullscreen-pilots-btn"
               aria-expanded={openPanel === 'pilots'}
-              onClick={() => {
-                wakeChrome();
-                setOpenPanel((p) => (p === 'pilots' ? null : 'pilots'));
-              }}
+              onClick={() => setOpenPanel((p) => (p === 'pilots' ? null : 'pilots'))}
               className={`min-h-[44px] min-w-[44px] px-2 sm:px-3 rounded-lg border text-[11px] sm:text-xs font-medium inline-flex items-center justify-center gap-1 sm:gap-1.5 cursor-pointer whitespace-nowrap transition-colors ${
                 openPanel === 'pilots'
                   ? 'border-amber-400/70 bg-amber-500/20 text-amber-200'
@@ -1258,34 +1518,36 @@ export function FullscreenViewer({
             </button>
           </div>
 
-          {/* Row 2 on phone: Zoom, Hide UI & Info controls */}
+          {/* Row 2 on phone: Zoom, Fit & Info controls */}
           <div className="flex items-center justify-between sm:justify-end gap-1 sm:gap-1.5 w-full lg:w-auto">
             <button
               type="button"
               data-testid="fullscreen-zoom-out"
               aria-label={t('library.viewer.zoomOut')}
-              onClick={() => {
-                wakeChrome();
-                applyZoom(stepViewerZoom(zoomPct, -VIEWER_ZOOM_STEP));
-              }}
+              onClick={() =>
+                applyZoom(stepViewerZoom(zoomRef.current, -VIEWER_ZOOM_STEP))
+              }
               className="min-h-[44px] min-w-[44px] px-2.5 rounded-lg border border-slate-700/80 bg-slate-900 hover:bg-slate-800 text-slate-200 inline-flex items-center justify-center cursor-pointer"
             >
               <Minus className="w-4 h-4" />
             </button>
-            <span
+            <button
+              type="button"
               data-testid="fullscreen-zoom-value"
-              className="min-w-[44px] sm:min-w-[52px] text-center font-mono-nums text-xs font-semibold text-slate-200"
+              aria-label={t('library.viewer.resetZoom')}
+              title={t('library.viewer.resetZoom')}
+              onClick={resetZoom}
+              className="min-h-[44px] min-w-[44px] sm:min-w-[52px] px-1.5 rounded-lg hover:bg-slate-900 text-center font-mono-nums text-xs font-semibold text-slate-200 cursor-pointer"
             >
               {zoomPct}%
-            </span>
+            </button>
             <button
               type="button"
               data-testid="fullscreen-zoom-in"
               aria-label={t('library.viewer.zoomIn')}
-              onClick={() => {
-                wakeChrome();
-                applyZoom(stepViewerZoom(zoomPct, VIEWER_ZOOM_STEP));
-              }}
+              onClick={() =>
+                applyZoom(stepViewerZoom(zoomRef.current, VIEWER_ZOOM_STEP))
+              }
               className="min-h-[44px] min-w-[44px] px-2.5 rounded-lg border border-slate-700/80 bg-slate-900 hover:bg-slate-800 text-slate-200 inline-flex items-center justify-center cursor-pointer"
             >
               <Plus className="w-4 h-4" />
@@ -1295,10 +1557,7 @@ export function FullscreenViewer({
               data-testid="fullscreen-zoom-fit"
               aria-label={t('library.viewer.fitFrame')}
               title={t('library.viewer.fitFrame')}
-              onClick={() => {
-                wakeChrome();
-                resetZoom();
-              }}
+              onClick={resetZoom}
               className="min-h-[44px] min-w-[44px] px-2.5 sm:px-3 rounded-lg border border-slate-700/80 bg-slate-900 hover:bg-slate-800 text-xs font-medium text-slate-200 inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
             >
               <Maximize className="w-3.5 h-3.5 shrink-0" />
@@ -1306,28 +1565,10 @@ export function FullscreenViewer({
             </button>
             <button
               type="button"
-              data-testid="fullscreen-hide-ui-btn"
-              aria-label={t('library.viewer.hideUi')}
-              title={t('library.viewer.hideUi')}
-              onClick={() => {
-                suppressWakeUntilRef.current = Date.now() + 200;
-                if (idleTimerRef.current) clearTimeout(idleTimerRef.current);
-                setUiHidden(true);
-              }}
-              className="min-h-[44px] min-w-[44px] px-2.5 sm:px-3 rounded-lg border border-slate-700/80 bg-slate-900 hover:bg-slate-800 text-xs font-medium text-slate-200 inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
-            >
-              <EyeOff className="w-3.5 h-3.5 shrink-0" />
-              <span className="hidden sm:inline">{t('library.viewer.hideUi')}</span>
-            </button>
-            <button
-              type="button"
               data-testid="fullscreen-info-btn"
               aria-label={t('library.viewer.infoBtn')}
               aria-expanded={openPanel === 'info'}
-              onClick={() => {
-                wakeChrome();
-                setOpenPanel((p) => (p === 'info' ? null : 'info'));
-              }}
+              onClick={() => setOpenPanel((p) => (p === 'info' ? null : 'info'))}
               className={`min-h-[44px] min-w-[44px] w-11 rounded-lg border inline-flex items-center justify-center cursor-pointer transition-colors ${
                 openPanel === 'info'
                   ? 'border-amber-400/70 bg-amber-500/20 text-amber-200'
@@ -1344,7 +1585,7 @@ export function FullscreenViewer({
       {openPanel === 'pilots' && (
         <aside
           data-testid="fullscreen-pilots-panel"
-          className="fixed inset-x-0 bottom-0 top-auto max-h-[82vh] w-full rounded-t-2xl border-t border-slate-700/90 md:inset-x-auto md:left-3 md:top-16 md:bottom-24 md:max-h-none md:w-[340px] md:rounded-xl md:border z-30 bg-slate-950/95 shadow-2xl flex flex-col overflow-hidden"
+          className="fixed inset-x-0 bottom-0 top-auto max-h-[82vh] w-full rounded-t-2xl border-t border-slate-700/90 md:inset-x-auto md:left-20 md:top-16 md:bottom-24 md:max-h-none md:w-[340px] md:rounded-xl md:border z-30 bg-slate-950/95 shadow-2xl flex flex-col overflow-hidden"
         >
           <div className="shrink-0 px-3.5 py-2.5 border-b border-slate-800 flex items-center justify-between gap-2">
             <h2 className="text-sm font-semibold text-slate-100">
