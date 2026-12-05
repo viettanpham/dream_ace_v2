@@ -52,15 +52,15 @@ const BASE_TYPES: readonly BaseType[] = [
 
 export const DEFAULT_BASE_LIFE_CONFIG: BaseLifeConfig = {
   switches: {
-    life: false,
-    security: false,
-    clashes: false,
-    garrison: false,
-    chiVien: false,
-    economy: false,
-    buildings: false,
-    missions: false,
-    traits: false,
+    life: true,
+    security: true,
+    clashes: true,
+    garrison: true,
+    chiVien: true,
+    economy: true,
+    buildings: true,
+    missions: true,
+    traits: true,
   },
   updateEveryDays: 1,
   maxCatchUpDays: 30,
@@ -466,15 +466,42 @@ export function sanitizeBaseLifeConfig(raw?: unknown): BaseLifeConfig {
       ? (obj.switches as Partial<BaseLifeSwitchesConfig>)
       : {};
   const switches: BaseLifeSwitchesConfig = {
-    life: Boolean(rawSwitches.life),
-    security: Boolean(rawSwitches.security),
-    clashes: Boolean(rawSwitches.clashes),
-    garrison: Boolean(rawSwitches.garrison),
-    chiVien: Boolean(rawSwitches.chiVien),
-    economy: Boolean(rawSwitches.economy),
-    buildings: Boolean(rawSwitches.buildings),
-    missions: Boolean(rawSwitches.missions),
-    traits: Boolean(rawSwitches.traits),
+    life:
+      typeof rawSwitches.life === 'boolean'
+        ? rawSwitches.life
+        : def.switches.life,
+    security:
+      typeof rawSwitches.security === 'boolean'
+        ? rawSwitches.security
+        : def.switches.security,
+    clashes:
+      typeof rawSwitches.clashes === 'boolean'
+        ? rawSwitches.clashes
+        : def.switches.clashes,
+    garrison:
+      typeof rawSwitches.garrison === 'boolean'
+        ? rawSwitches.garrison
+        : def.switches.garrison,
+    chiVien:
+      typeof rawSwitches.chiVien === 'boolean'
+        ? rawSwitches.chiVien
+        : def.switches.chiVien,
+    economy:
+      typeof rawSwitches.economy === 'boolean'
+        ? rawSwitches.economy
+        : def.switches.economy,
+    buildings:
+      typeof rawSwitches.buildings === 'boolean'
+        ? rawSwitches.buildings
+        : def.switches.buildings,
+    missions:
+      typeof rawSwitches.missions === 'boolean'
+        ? rawSwitches.missions
+        : def.switches.missions,
+    traits:
+      typeof rawSwitches.traits === 'boolean'
+        ? rawSwitches.traits
+        : def.switches.traits,
   };
 
   const updateEveryDays: 1 | 3 = obj.updateEveryDays === 3 ? 3 : 1;

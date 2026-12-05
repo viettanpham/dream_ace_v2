@@ -746,10 +746,10 @@ export function sanitizeFrameFxConfig(raw?: unknown): FrameFxConfig {
 }
 
 export const DEFAULT_THREAT_CONFIG: ThreatConfig = {
-  enemyCountEnabled: false,
-  enemyGearEnabled: false,
+  enemyCountEnabled: true,
+  enemyGearEnabled: true,
   alert: {
-    enabled: false,
+    enabled: true,
     tiers: [
       { minBases: 3, shipPct: 10, gearPlus: 1 },
       { minBases: 6, shipPct: 20, gearPlus: 2 },
@@ -763,9 +763,9 @@ export const DEFAULT_THREAT_CONFIG: ThreatConfig = {
     kinds: {
       assault: true,
       defend: true,
-      patrol: false,
-      mission: false,
-      event: false,
+      patrol: true,
+      mission: true,
+      event: true,
     },
   },
   templateAdded: false,
@@ -1663,7 +1663,7 @@ export function migrateSaveData(
           if (reinforceTpl) {
             migratedEvents.push({
               ...cloneGameEvent(reinforceTpl),
-              enabled: false,
+              enabled: true,
             });
           }
         }

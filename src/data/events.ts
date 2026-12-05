@@ -106,7 +106,7 @@ export const SYS_EVENT_TEMPLATES: readonly GameEvent[] = [
     descriptionEn:
       'Boosts EXP +50% and Credits +50% every Saturday & Sunday at 20:00 (120 min).',
     iconId: 'EV10',
-    enabled: false,
+    enabled: true,
     modifiers: [
       { target: 'exp', percent: 50, side: 'player' },
       { target: 'credits', percent: 50, side: 'player' },
@@ -130,7 +130,7 @@ export const SYS_EVENT_TEMPLATES: readonly GameEvent[] = [
     descriptionEn:
       'Boosts War Points earned from battles by +100% until turned off.',
     iconId: 'EV09',
-    enabled: false,
+    enabled: true,
     modifiers: [{ target: 'wp', percent: 100, side: 'player' }],
     scope: 'global',
     duration: { kind: 'untilOff' },
@@ -144,7 +144,7 @@ export const SYS_EVENT_TEMPLATES: readonly GameEvent[] = [
     descriptionVi: 'Địch tăng quân: thêm tàu và cấp GEAR',
     descriptionEn: 'Enemy reinforcements: more ships and higher GEAR level',
     iconId: 'EV11',
-    enabled: false,
+    enabled: true,
     modifiers: [
       { target: 'enemyCount', percent: 30, side: 'enemy' },
       { target: 'enemyGear', percent: 2, side: 'enemy' },

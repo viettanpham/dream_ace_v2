@@ -69,14 +69,14 @@ const VALID_RISK_LEVELS: ReadonlySet<NationRiskLevel> = new Set([
 
 export const DEFAULT_NATION_CONFIG: NationConfig = {
   switches: {
-    managers: false,
-    hr: false,
-    subsidyInbox: false,
-    withdraw: false,
-    policies: false,
-    council: false,
-    enemyLeaders: false,
-    enemyManagers: false,
+    managers: true,
+    hr: true,
+    subsidyInbox: true,
+    withdraw: true,
+    policies: true,
+    council: true,
+    enemyLeaders: true,
+    enemyManagers: true,
     battleFund: true,
     wpExchange: true,
   },
@@ -445,14 +445,36 @@ export function sanitizeNationConfig(raw?: unknown): NationConfig {
       ? (obj.switches as Partial<NationSwitchesConfig>)
       : {};
   const switches: NationSwitchesConfig = {
-    managers: Boolean(rawSwitches.managers),
-    hr: Boolean(rawSwitches.hr),
-    subsidyInbox: Boolean(rawSwitches.subsidyInbox),
-    withdraw: Boolean(rawSwitches.withdraw),
-    policies: Boolean(rawSwitches.policies),
-    council: Boolean(rawSwitches.council),
-    enemyLeaders: Boolean(rawSwitches.enemyLeaders),
-    enemyManagers: Boolean(rawSwitches.enemyManagers),
+    managers:
+      typeof rawSwitches.managers === 'boolean'
+        ? rawSwitches.managers
+        : def.switches.managers,
+    hr:
+      typeof rawSwitches.hr === 'boolean' ? rawSwitches.hr : def.switches.hr,
+    subsidyInbox:
+      typeof rawSwitches.subsidyInbox === 'boolean'
+        ? rawSwitches.subsidyInbox
+        : def.switches.subsidyInbox,
+    withdraw:
+      typeof rawSwitches.withdraw === 'boolean'
+        ? rawSwitches.withdraw
+        : def.switches.withdraw,
+    policies:
+      typeof rawSwitches.policies === 'boolean'
+        ? rawSwitches.policies
+        : def.switches.policies,
+    council:
+      typeof rawSwitches.council === 'boolean'
+        ? rawSwitches.council
+        : def.switches.council,
+    enemyLeaders:
+      typeof rawSwitches.enemyLeaders === 'boolean'
+        ? rawSwitches.enemyLeaders
+        : def.switches.enemyLeaders,
+    enemyManagers:
+      typeof rawSwitches.enemyManagers === 'boolean'
+        ? rawSwitches.enemyManagers
+        : def.switches.enemyManagers,
     battleFund:
       typeof rawSwitches.battleFund === 'boolean'
         ? rawSwitches.battleFund

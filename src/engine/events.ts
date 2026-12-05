@@ -280,7 +280,10 @@ export function sanitizeGameEvent(raw: unknown): GameEvent | null {
     descriptionVi,
     ...(descriptionEn !== undefined ? { descriptionEn } : {}),
     iconId,
-    enabled: Boolean(rec.enabled),
+    enabled:
+      typeof rec.enabled === 'boolean'
+        ? rec.enabled
+        : createdBy === 'sys',
     modifiers,
     scope: sanitizeEventScope(rec.scope),
     duration: sanitizeEventDuration(rec.duration),
