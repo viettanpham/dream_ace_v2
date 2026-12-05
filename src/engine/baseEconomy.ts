@@ -13,13 +13,11 @@ import type {
   NationConfig,
   NationLedgerEntry,
   PilotAccount,
-  PilotWpExchangeState,
   SectorDefinition,
   WorldNewsEntry,
 } from '../types/game';
 import { sanitizeBaseLifeConfig } from './baseLifeConfig';
 import { getBaseModifiers } from './baseModifiers';
-import { getBaseWpExchangeCap } from './battleFund';
 import { sanitizeNationConfig } from './nationConfig';
 import { appendNationLedger } from './nationInbox';
 export { computeMonthlyManagerSalaryTotal } from './managers';
@@ -70,7 +68,6 @@ export interface MonthlyBaseEconomyResult {
   ledgerEntries?: NationLedgerEntry[];
   pendingSubsidyItems?: PendingSubsidyInboxDraft[];
   nationFundMonthStart?: number;
-  wpExchange?: PilotWpExchangeState;
 }
 
 function clamp(n: number, min: number, max: number): number {
@@ -469,9 +466,7 @@ export function applyMonthlyBaseEconomy(
   worldDay: number,
   rawCfg?: Partial<BaseLifeConfig> | null,
   nodes: readonly SectorDefinition[] = getMapNodes(),
-  rawNationCfg?: Partial<NationConfig> | null,
-  currentMonth?: number,
-  currentWpExchange?: PilotWpExchangeState | null
+  rawNationCfg?: Partial<NationConfig> | null
 ): MonthlyBaseEconomyResult {
   const cfg = sanitizeBaseLifeConfig(rawCfg);
   const nationCfg = sanitizeNationConfig(rawNationCfg);
@@ -481,7 +476,6 @@ export function applyMonthlyBaseEconomy(
   const autoCoverEnabled = Boolean(
     nationCfg.switches.wpExchange && wpExCfg.autoCoverDeficit && wpRate > 0
   );
-  const paidMonth = Math.max(1, Math.floor(currentMonth || 1));
   const split = computeMonthlyIncomeSplit(preTickBaseStates, cfg, nodes);
 
   const nextBaseStates: Record<string, BaseRuntimeState> = {
@@ -500,22 +494,6 @@ export function applyMonthlyBaseEconomy(
       },
     };
   }
-
-  let wpExCap = 0;
-  if (autoCoverEnabled) {
-    for (const sector of nodes) {
-      const st = nextBaseStates[sector.id];
-      const faction = st?.faction ?? sector.initialFaction;
-      if (faction !== 'allied') continue;
-      wpExCap += getBaseWpExchangeCap(sector, st, wpExCfg, cfg);
-    }
-  }
-  let wpExUsed =
-    currentWpExchange && currentWpExchange.month === paidMonth
-      ? Math.max(0, Math.round(currentWpExchange.usedWp))
-      : 0;
-  let wpExRemaining = autoCoverEnabled ? Math.max(0, wpExCap - wpExUsed) : 0;
-  let wpExConvertedTotal = 0;
 
   let nationFund = Math.max(
     0,
@@ -569,20 +547,12 @@ export function applyMonthlyBaseEconomy(
     let curLife: BaseLifeState = life;
 
     const baseFundWp = Math.max(0, Math.round(curLife.fundWp ?? 0));
-    if (
-      autoCoverEnabled &&
-      deficit > 0 &&
-      baseFundWp > 0 &&
-      wpExRemaining > 0
-    ) {
+    if (autoCoverEnabled && deficit > 0 && baseFundWp > 0) {
       const neededWp = Math.ceil(deficit / wpRate);
-      const useWp = Math.min(baseFundWp, neededWp, wpExRemaining);
+      const useWp = Math.min(baseFundWp, neededWp);
       if (useWp > 0) {
         const gainedCr = useWp * wpRate;
         availableFund += gainedCr;
-        wpExUsed += useWp;
-        wpExRemaining = Math.max(0, wpExRemaining - useWp);
-        wpExConvertedTotal += useWp;
         curLife = {
           ...curLife,
           fund: availableFund,
@@ -730,9 +700,6 @@ export function applyMonthlyBaseEconomy(
     ledgerEntries,
     pendingSubsidyItems,
     nationFundMonthStart,
-    ...(wpExConvertedTotal > 0
-      ? { wpExchange: { month: paidMonth, usedWp: wpExUsed } }
-      : {}),
   };
 }
 

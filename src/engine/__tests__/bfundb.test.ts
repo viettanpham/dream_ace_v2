@@ -100,14 +100,14 @@ describe('TASK BATTLE-FUND-b — WP->CR exchange & auto-cover', () => {
       },
     };
 
-    // f_cap (no life -> startTierByType.capital = 5): 3000 + 100*5 + 1000*5 = 8500
+    // f_cap (no life -> startTierByType.capital = 5): 300000 + 1000*5 + 10000*5 = 355000
     expect(
       getBaseWpExchangeCap(fixtureNodes[0], pilot.baseStates.f_cap, admin.nation!.wpExchange)
-    ).toBe(8500);
-    // f_norm (life.tier = 3): 300 + 20*3 + 100*3 = 660
+    ).toBe(355000);
+    // f_norm (life.tier = 3): 10000 + 100*3 + 500*3 = 11800
     expect(
       getBaseWpExchangeCap(fixtureNodes[1], pilot.baseStates.f_norm, admin.nation!.wpExchange)
-    ).toBe(660);
+    ).toBe(11800);
 
     const status = getWpExchangeStatus(
       pilot,
@@ -115,9 +115,9 @@ describe('TASK BATTLE-FUND-b — WP->CR exchange & auto-cover', () => {
       fixtureNodes as unknown as SectorDefinition[]
     );
     expect(status).toEqual({
-      cap: 9160,
+      cap: 366800,
       used: 300,
-      remaining: 8860,
+      remaining: 366500,
       rate: 20,
       nationWp: 1200,
     });
@@ -129,7 +129,7 @@ describe('TASK BATTLE-FUND-b — WP->CR exchange & auto-cover', () => {
       fixtureNodes as unknown as SectorDefinition[]
     );
     expect(nextMonthStatus.used).toBe(0);
-    expect(nextMonthStatus.remaining).toBe(9160);
+    expect(nextMonthStatus.remaining).toBe(366800);
   });
 
   it('2) exchange clamps to remaining and to nationWp, writes CR+WP ledger, cap resets next month', () => {
@@ -139,6 +139,7 @@ describe('TASK BATTLE-FUND-b — WP->CR exchange & auto-cover', () => {
       rateCrPerWp: 20,
       normal: { base: 100, perLevel: 0, perTier: 0 },
       capital: { base: 100, perLevel: 0, perTier: 0 },
+      totalCapRatio: 1,
       autoCoverDeficit: true,
     };
 
@@ -223,7 +224,7 @@ describe('TASK BATTLE-FUND-b — WP->CR exchange & auto-cover', () => {
     expect(after2.wpExchange).toEqual({ month: 2, usedWp: 50 });
   });
 
-  it('3) auto-cover pays a deficit before subsidy (keeps excess CR, counts in wpExchange.usedWp, emits economy news)', () => {
+  it('3) auto-cover pays a deficit before subsidy (keeps excess CR, emits economy news)', () => {
     const admin = makeAdmin({ wpExchangeSwitch: true, autoCoverDeficit: true, rateCrPerWp: 20 });
     admin.baseLife!.garrison.upkeepPerGearMonth = 395; // 2 GEAR -> upkeep 790
     admin.baseLife!.garrison.supportUpkeepMonth = 0;
@@ -231,6 +232,7 @@ describe('TASK BATTLE-FUND-b — WP->CR exchange & auto-cover', () => {
       rateCrPerWp: 20,
       normal: { base: 300, perLevel: 0, perTier: 0 },
       capital: { base: 300, perLevel: 0, perTier: 0 },
+      totalCapRatio: 1,
       autoCoverDeficit: true,
     };
 
@@ -275,9 +277,7 @@ describe('TASK BATTLE-FUND-b — WP->CR exchange & auto-cover', () => {
       30,
       admin.baseLife,
       getMapNodes(),
-      admin.nation,
-      2,
-      { month: 2, usedWp: 10 }
+      admin.nation
     );
     const lifeAfter = econRes.baseStates[alliedNode.id].life!;
     expect(lifeAfter.fundWp).toBe(20);
@@ -286,7 +286,6 @@ describe('TASK BATTLE-FUND-b — WP->CR exchange & auto-cover', () => {
     expect(econRes.nationFund).toBe(10000);
     expect(econRes.upkeepPaid).toBe(790);
     expect(econRes.desertedSectorIds).toEqual([]);
-    expect(econRes.wpExchange).toEqual({ month: 2, usedWp: 50 });
 
     const autoNews = econRes.news.find(
       (n) => n.kind === 'economy' && n.params?.type === 'wp_autocover'

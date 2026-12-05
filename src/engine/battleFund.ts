@@ -82,10 +82,19 @@ export function getBattleFundReceiver(
  * `adminCfg.baseLife.switches.economy` are ON. Otherwise returns `{ pilot }`
  * untouched.
  */
+function clampUnitRng(rng: () => number): number {
+  const v = rng();
+  if (!Number.isFinite(v)) return 0;
+  if (v <= 0) return 0;
+  if (v >= 1) return 1;
+  return v;
+}
+
 export function applyBattleFund(
   pilot: PilotAccount,
   input: ApplyBattleFundInput,
-  adminCfg?: Pick<AdminConfig, 'nation' | 'baseLife'> | null
+  adminCfg?: Pick<AdminConfig, 'nation' | 'baseLife'> | null,
+  rng: () => number = Math.random
 ): ApplyBattleFundResult {
   const nationCfg = sanitizeNationConfig(adminCfg?.nation);
   const baseLifeCfg = sanitizeBaseLifeConfig(adminCfg?.baseLife);
@@ -110,8 +119,17 @@ export function applyBattleFund(
       ? Math.max(0, input.valueWp)
       : 0;
 
-  const rawCr = Math.round(safeValCr * (share.crPct / 100));
-  const rawWp = Math.round(safeValWp * (share.wpPct / 100));
+  const crPct =
+    share.crMin === share.crMax
+      ? share.crMin
+      : share.crMin + clampUnitRng(rng) * (share.crMax - share.crMin);
+  const wpPct =
+    share.wpMin === share.wpMax
+      ? share.wpMin
+      : share.wpMin + clampUnitRng(rng) * (share.wpMax - share.wpMin);
+
+  const rawCr = Math.round(safeValCr * (crPct / 100));
+  const rawWp = Math.round(safeValWp * (wpPct / 100));
 
   const day = Math.max(0, Math.floor(pilot.worldClock?.worldDay ?? 0));
   const currentMonth = Math.max(1, Math.floor(pilot.campaignMonth || 1));
@@ -269,13 +287,19 @@ export function getWpExchangeStatus(
   const baseLifeCfg = sanitizeBaseLifeConfig(adminCfg?.baseLife);
   const wpExCfg = nationCfg.wpExchange;
 
-  let cap = 0;
+  let rawSum = 0;
   for (const sector of nodes) {
     const state = pilot.baseStates?.[sector.id];
     const faction = state?.faction ?? sector.initialFaction;
     if (faction !== 'allied') continue;
-    cap += getBaseWpExchangeCap(sector, state, wpExCfg, baseLifeCfg);
+    rawSum += getBaseWpExchangeCap(sector, state, wpExCfg, baseLifeCfg);
   }
+  const ratio =
+    typeof wpExCfg.totalCapRatio === 'number' &&
+    Number.isFinite(wpExCfg.totalCapRatio)
+      ? Math.max(0, wpExCfg.totalCapRatio)
+      : 1;
+  const cap = Math.max(0, Math.round(rawSum * ratio));
 
   const currentMonth = Math.max(1, Math.floor(pilot.campaignMonth || 1));
   const used =

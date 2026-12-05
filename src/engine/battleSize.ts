@@ -20,7 +20,7 @@ import type {
 export const MIN_UNITS_PER_SIDE = 1;
 export const MAX_UNITS_PER_SIDE_CEILING = 50;
 export const DEFAULT_MAX_UNITS_PER_SIDE = 50;
-export const DEFAULT_REWARD_SOFT_CAP_UNITS = 16;
+export const DEFAULT_REWARD_SOFT_CAP_UNITS = 50;
 export const WIDE_SIZE_MAX_RATIO = 1.5;
 
 export const DEFAULT_SIZE_WEIGHTS: Readonly<Record<number, number>> = {

@@ -207,37 +207,37 @@ describe('TASK BATTLE-FUND-a — Battle fund payout, tax, WP pots & ledger', () 
       },
       admin
     );
-    // 35% of 1000 = 350 -> 30% tax = 105, 70% base = 245
-    // 35% of 100 = 35 -> 30% tax = 11, 70% base = 24
+    // 100% of 1000 = 1000 -> 30% tax = 300, 70% base = 700
+    // 100% of 100 = 100 -> 30% tax = 30, 70% base = 70
     expect(first.summary).toEqual({
       sectorId: alliedId,
-      cr: 245,
-      wp: 24,
-      taxCr: 105,
-      taxWp: 11,
+      cr: 700,
+      wp: 70,
+      taxCr: 300,
+      taxWp: 30,
       capped: false,
     });
-    expect(first.pilot.baseStates[alliedId].life?.fund).toBe(345);
-    expect(first.pilot.baseStates[alliedId].life?.fundWp).toBe(24);
+    expect(first.pilot.baseStates[alliedId].life?.fund).toBe(800);
+    expect(first.pilot.baseStates[alliedId].life?.fundWp).toBe(70);
     expect(first.pilot.baseStates[alliedId].life?.battleMonth).toEqual({
       month: 2,
-      cr: 350,
-      wp: 35,
+      cr: 1000,
+      wp: 100,
       n: 1,
     });
-    expect(first.pilot.nationFund).toBe(105);
-    expect(first.pilot.nationWp).toBe(11);
+    expect(first.pilot.nationFund).toBe(300);
+    expect(first.pilot.nationWp).toBe(30);
     expect(first.pilot.nationLedger).toHaveLength(2);
     expect(first.pilot.nationLedger?.[0]).toMatchObject({
       day: 35,
       kind: 'battle_tax',
-      amount: 105,
+      amount: 300,
     });
     expect(first.pilot.nationLedger?.[0].currency).toBeUndefined();
     expect(first.pilot.nationLedger?.[1]).toMatchObject({
       day: 35,
       kind: 'battle_tax',
-      amount: 11,
+      amount: 30,
       currency: 'wp',
     });
 
@@ -255,8 +255,8 @@ describe('TASK BATTLE-FUND-a — Battle fund payout, tax, WP pots & ledger', () 
       admin
     );
     expect(second.pilot.nationLedger).toHaveLength(2);
-    expect(second.pilot.nationLedger?.[0].amount).toBe(210);
-    expect(second.pilot.nationLedger?.[1].amount).toBe(22);
+    expect(second.pilot.nationLedger?.[0].amount).toBe(600);
+    expect(second.pilot.nationLedger?.[1].amount).toBe(60);
 
     // Save v16 migration preserves new optional fields
     const migrated = migrateSaveData(
@@ -271,13 +271,13 @@ describe('TASK BATTLE-FUND-a — Battle fund payout, tax, WP pots & ledger', () 
       CURRENT_SAVE_VERSION,
       () => 0.5
     );
-    expect(migrated.pilot.nationWp).toBe(22);
+    expect(migrated.pilot.nationWp).toBe(60);
     expect(migrated.pilot.wpExchange).toEqual({ month: 2, usedWp: 40 });
-    expect(migrated.pilot.baseStates[alliedId].life?.fundWp).toBe(48);
+    expect(migrated.pilot.baseStates[alliedId].life?.fundWp).toBe(140);
     expect(migrated.pilot.baseStates[alliedId].life?.battleMonth).toEqual({
       month: 2,
-      cr: 700,
-      wp: 70,
+      cr: 2000,
+      wp: 200,
       n: 2,
     });
   });
@@ -325,13 +325,13 @@ describe('TASK BATTLE-FUND-a — Battle fund payout, tax, WP pots & ledger', () 
       },
       admin
     );
-    // assault share 20%: cr 200 -> tax 60, base 140; wp 20 -> tax 6, base 14
+    // assault share 30%: cr 300 -> tax 90, base 210; wp 30 -> tax 9, base 21
     expect(res.summary?.sectorId).toBe(nbB);
-    expect(res.pilot.baseStates[nbB].life?.fund).toBe(140);
-    expect(res.pilot.baseStates[nbB].life?.fundWp).toBe(14);
+    expect(res.pilot.baseStates[nbB].life?.fund).toBe(210);
+    expect(res.pilot.baseStates[nbB].life?.fundWp).toBe(21);
     expect(res.pilot.baseStates[nbA].life?.fund).toBe(0);
-    expect(res.pilot.nationFund).toBe(60);
-    expect(res.pilot.nationWp).toBe(6);
+    expect(res.pilot.nationFund).toBe(90);
+    expect(res.pilot.nationWp).toBe(9);
   });
 
   it('4) capture pays the captured base (after applyBattleBaseConsequences)', () => {
@@ -386,10 +386,10 @@ describe('TASK BATTLE-FUND-a — Battle fund payout, tax, WP pots & ledger', () 
       admin
     );
     expect(paid.summary?.sectorId).toBe(hostileId);
-    expect(paid.summary?.cr).toBe(140);
-    expect(paid.summary?.wp).toBe(14);
-    expect(paid.pilot.baseStates[hostileId].life?.fund).toBe(140);
-    expect(paid.pilot.baseStates[hostileId].life?.fundWp).toBe(14);
+    expect(paid.summary?.cr).toBe(210);
+    expect(paid.summary?.wp).toBe(21);
+    expect(paid.pilot.baseStates[hostileId].life?.fund).toBe(210);
+    expect(paid.pilot.baseStates[hostileId].life?.fundWp).toBe(21);
   });
 
   it('5) cap 500 WP stops further WP and sets capped (resets on new month)', () => {
@@ -422,7 +422,7 @@ describe('TASK BATTLE-FUND-a — Battle fund payout, tax, WP pots & ledger', () 
       },
     };
 
-    // Battle 1 wants 35% of 200 = 70 WP, only 20 WP left before 500 cap
+    // Battle 1 wants 100% of 200 = 200 WP, only 20 WP left before 500 cap
     const r1 = applyBattleFund(
       pilot,
       {
@@ -470,7 +470,7 @@ describe('TASK BATTLE-FUND-a — Battle fund payout, tax, WP pots & ledger', () 
     expect(r2.pilot.baseStates[alliedId].life?.fundWp).toBe(14);
     expect(r2.pilot.nationWp).toBe(6);
 
-    // Next month resets battleMonth and pays full 70 WP (base 49, nation 21)
+    // Next month resets battleMonth and pays full 200 WP (base 140, nation 60)
     const r3 = applyBattleFund(
       { ...r2.pilot, campaignMonth: 4 },
       {
@@ -486,15 +486,15 @@ describe('TASK BATTLE-FUND-a — Battle fund payout, tax, WP pots & ledger', () 
     expect(r3.summary).toEqual({
       sectorId: alliedId,
       cr: 0,
-      wp: 49,
+      wp: 140,
       taxCr: 0,
-      taxWp: 21,
+      taxWp: 60,
       capped: false,
     });
     expect(r3.pilot.baseStates[alliedId].life?.battleMonth).toEqual({
       month: 4,
       cr: 0,
-      wp: 70,
+      wp: 200,
       n: 1,
     });
   });

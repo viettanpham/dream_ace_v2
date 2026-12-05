@@ -6240,7 +6240,7 @@ function resolveRewardSoftCapInput(
 /**
  * Rebalanced Battle Rewards + War Points:
  * - Victory: 100% + national support bonus for low-level Gears (enemy WP scaled, baseCaptureBonusWp unscaled)
- * - Soft cap: enemies beyond `rewardSoftCapUnits` (default 16) count at 50%
+ * - Soft cap: enemies beyond `rewardSoftCapUnits` (default 50) count at 50%
  * - Defeat: destroyed-enemy shares (EXP/Credit/WP %), capped at defeatMaxPctOfVictory% of full victory
  * - Retreat: defeat result x retreatRewardPct%
  */

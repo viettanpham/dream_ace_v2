@@ -583,3 +583,15 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/i18n/vi.ts — BATTLE-FUND-b added `worldNews.wp_autocover`
 - src/i18n/en.ts — BATTLE-FUND-b added `worldNews.wp_autocover`
 - src/engine/__tests__/bfundb.test.ts — BATTLE-FUND-b 4 tests covering fixture cap sum, `exchangeNationWp` clamps/reset/ledger, deficit auto-cover before subsidy, and switch-OFF parity
+- src/types/game.ts — BATTLE-FUND-fix replaced `NationBattleFundKindShare` with `{ crMin, crMax, wpMin, wpMax }` and added `totalCapRatio` to `NationWpExchangeConfig`
+- src/engine/nationConfig.ts — BATTLE-FUND-fix updated `shareByKind` min~max defaults/sanitizer (ignoring old `crPct`/`wpPct`), set `capCrPerBaseMonth`/`capWpPerBaseMonth` to `0`, and updated `wpExchange` defaults (`10000/100/500`, `300000/1000/10000`, `totalCapRatio: 1.0`)
+- src/engine/battleFund.ts — BATTLE-FUND-fix added optional `rng` to `applyBattleFund` for per-battle min~max share rolls and applied `totalCapRatio` inside `getWpExchangeStatus`
+- src/store/useGameStore.ts — BATTLE-FUND-fix passed `Math.random` to `applyBattleFund` inside `finalizeBattleOutcome`
+- src/engine/battleSize.ts — BATTLE-FUND-fix raised `DEFAULT_REWARD_SOFT_CAP_UNITS` from `16` to `50`
+- src/engine/combat.ts — BATTLE-FUND-fix updated `calculateBattleRewards` comment to `(default 50)`
+- src/engine/baseEconomy.ts — BATTLE-FUND-fix removed WP exchange cap checks and `pilot.wpExchange` tracking from `applyMonthlyBaseEconomy` auto-cover (keeping `'wp_autocover'` news)
+- src/engine/mapWorld.ts — BATTLE-FUND-fix updated `applyMonthlyBaseEconomy` call in `advanceCampaignMonth` to match removed `wpExchange` cap args/result
+- src/engine/__tests__/bfunda.test.ts — BATTLE-FUND-fix updated hard-coded default share expectation literals from `35%`/`20%` to `100%`/`30%`
+- src/engine/__tests__/bfundb.test.ts — BATTLE-FUND-fix updated hard-coded default WP exchange cap literals, `totalCapRatio: 1`, and uncapped auto-cover expectations
+- src/engine/__tests__/battleSizeF2b1.test.tsx — BATTLE-FUND-fix updated explicit `rewSoft16` test arg from `DEFAULT_REWARD_SOFT_CAP_UNITS` to `16`
+- src/engine/__tests__/bfundfix.test.ts — BATTLE-FUND-fix 5 tests covering min~max RNG shares + reversed/old sanitization, cap `0` uncapped month, soft cap `50`, `wpExchange` default numbers + `totalCapRatio: 2`, and uncapped auto-cover leaving `pilot.wpExchange` untouched

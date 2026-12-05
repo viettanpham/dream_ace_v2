@@ -2758,8 +2758,10 @@ export interface NationEnemyConfig {
 }
 
 export interface NationBattleFundKindShare {
-  crPct: number;
-  wpPct: number;
+  crMin: number;
+  crMax: number;
+  wpMin: number;
+  wpMax: number;
 }
 
 export interface NationBattleFundConfig {
@@ -2780,6 +2782,7 @@ export interface NationWpExchangeConfig {
   rateCrPerWp: number;
   normal: NationWpExchangeQuotaRule;
   capital: NationWpExchangeQuotaRule;
+  totalCapRatio: number;
   autoCoverDeficit: boolean;
 }
 

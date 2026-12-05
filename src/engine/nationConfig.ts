@@ -212,21 +212,22 @@ export const DEFAULT_NATION_CONFIG: NationConfig = {
   managerEffects: cloneManagerEffectsTable(DEFAULT_MANAGER_EFFECTS),
   battleFund: {
     shareByKind: {
-      assault: { crPct: 20, wpPct: 20 },
-      defend: { crPct: 35, wpPct: 35 },
-      patrol: { crPct: 15, wpPct: 15 },
-      mission: { crPct: 20, wpPct: 20 },
-      event: { crPct: 25, wpPct: 25 },
+      assault: { crMin: 30, crMax: 30, wpMin: 30, wpMax: 30 },
+      defend: { crMin: 100, crMax: 100, wpMin: 100, wpMax: 100 },
+      patrol: { crMin: 10, crMax: 30, wpMin: 10, wpMax: 30 },
+      mission: { crMin: 30, crMax: 70, wpMin: 30, wpMax: 70 },
+      event: { crMin: 30, crMax: 80, wpMin: 30, wpMax: 80 },
     },
     taxCrPct: 30,
     taxWpPct: 30,
-    capCrPerBaseMonth: 20000,
-    capWpPerBaseMonth: 500,
+    capCrPerBaseMonth: 0,
+    capWpPerBaseMonth: 0,
   },
   wpExchange: {
     rateCrPerWp: 20,
-    normal: { base: 300, perLevel: 20, perTier: 100 },
-    capital: { base: 3000, perLevel: 100, perTier: 1000 },
+    normal: { base: 10000, perLevel: 100, perTier: 500 },
+    capital: { base: 300000, perLevel: 1000, perTier: 10000 },
+    totalCapRatio: 1.0,
     autoCoverDeficit: true,
   },
 };
@@ -317,6 +318,9 @@ export function cloneNationConfig(
       capital: {
         ...(cfg.wpExchange?.capital ?? DEFAULT_NATION_CONFIG.wpExchange.capital),
       },
+      totalCapRatio:
+        cfg.wpExchange?.totalCapRatio ??
+        DEFAULT_NATION_CONFIG.wpExchange.totalCapRatio,
       autoCoverDeficit:
         cfg.wpExchange?.autoCoverDeficit ??
         DEFAULT_NATION_CONFIG.wpExchange.autoCoverDeficit,
@@ -665,10 +669,13 @@ export function sanitizeNationConfig(raw?: unknown): NationConfig {
         ? rawShareByKind[kind]!
         : {};
     const defRow = def.battleFund.shareByKind[kind];
-    shareByKind[kind] = {
-      crPct: clampInt(row.crPct, defRow.crPct, 0, 100),
-      wpPct: clampInt(row.wpPct, defRow.wpPct, 0, 100),
-    };
+    let crMin = clampInt(row.crMin, defRow.crMin, 0, 100);
+    let crMax = clampInt(row.crMax, defRow.crMax, 0, 100);
+    if (crMin > crMax) [crMin, crMax] = [crMax, crMin];
+    let wpMin = clampInt(row.wpMin, defRow.wpMin, 0, 100);
+    let wpMax = clampInt(row.wpMax, defRow.wpMax, 0, 100);
+    if (wpMin > wpMax) [wpMin, wpMax] = [wpMax, wpMin];
+    shareByKind[kind] = { crMin, crMax, wpMin, wpMax };
   }
   const battleFund: NationBattleFundConfig = {
     shareByKind,
@@ -712,6 +719,11 @@ export function sanitizeNationConfig(raw?: unknown): NationConfig {
     ),
     normal: sanitizeQuotaRule(rawWpExchange.normal, def.wpExchange.normal),
     capital: sanitizeQuotaRule(rawWpExchange.capital, def.wpExchange.capital),
+    totalCapRatio: clampFloat(
+      rawWpExchange.totalCapRatio,
+      def.wpExchange.totalCapRatio,
+      0
+    ),
     autoCoverDeficit:
       typeof rawWpExchange.autoCoverDeficit === 'boolean'
         ? rawWpExchange.autoCoverDeficit

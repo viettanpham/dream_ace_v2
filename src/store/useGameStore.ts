@@ -1411,7 +1411,8 @@ function finalizeBattleOutcome(
       won,
       retreated,
     },
-    state.adminConfig
+    state.adminConfig,
+    Math.random
   );
   const pilotAfterLifeBattle = applyPostBattleGarrisonConsequences(
     battleFundRes.pilot,
