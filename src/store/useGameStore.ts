@@ -215,6 +215,7 @@ import {
 } from '../engine/baseSiege';
 import {
   applyDefaultAutoSuppliesOnToPilot,
+  applyDefaultSkillMaxV30,
   applyDefaultSwitchesOn,
   createDefaultAdminConfig,
   createFreshCampaignState,
@@ -225,6 +226,7 @@ import {
   sanitizeCardFramesPerRowPhone,
   sanitizeFrameFxConfig,
   sanitizeLogExpandedRecentRounds,
+  sanitizeSkillMaxV30,
   sanitizeSwitchesOnV1,
   sanitizeThreatConfig,
   sanitizeWorldClock,
@@ -8327,6 +8329,12 @@ export const useGameStore = create<GameStoreState>()(
                 : typeof state.adminConfig.switchesOnV1 === 'boolean'
                   ? state.adminConfig.switchesOnV1
                   : true,
+            skillMaxV30:
+              typeof patch.skillMaxV30 === 'boolean'
+                ? patch.skillMaxV30
+                : typeof state.adminConfig.skillMaxV30 === 'boolean'
+                  ? state.adminConfig.skillMaxV30
+                  : true,
             ...sanitizeSupplyShopExtraConfig({
               supplyShopMaxRefreshes:
                 patch.supplyShopMaxRefreshes ??
@@ -8883,6 +8891,7 @@ export const useGameStore = create<GameStoreState>()(
             setActiveMapPack(sanitizedMapPack);
             const sanitizedFormation = sanitizeFormationConfig(rawAdmin);
             const hadSwitchesOnV1 = sanitizeSwitchesOnV1(rawAdmin.switchesOnV1);
+            const hadSkillMaxV30 = sanitizeSkillMaxV30(rawAdmin.skillMaxV30);
             state.adminConfig = {
               ...createDefaultAdminConfig(),
               ...state.adminConfig,
@@ -9007,6 +9016,7 @@ export const useGameStore = create<GameStoreState>()(
               baseLife: sanitizeBaseLifeConfig(rawAdmin.baseLife),
               nation: sanitizeNationConfig(rawAdmin.nation),
               switchesOnV1: hadSwitchesOnV1,
+              skillMaxV30: hadSkillMaxV30,
               rewardMultiplier:
                 typeof state.adminConfig.rewardMultiplier === 'number' &&
                 Number.isFinite(state.adminConfig.rewardMultiplier) &&
@@ -9023,6 +9033,7 @@ export const useGameStore = create<GameStoreState>()(
             delete cleaned.formationBackCapacity;
             delete cleaned.backRowDamageReduction;
             state.adminConfig = applyDefaultSwitchesOn(state.adminConfig);
+            state.adminConfig = applyDefaultSkillMaxV30(state.adminConfig);
             if (!hadSwitchesOnV1 && state.pilot && typeof state.pilot === 'object') {
               state.pilot = applyDefaultAutoSuppliesOnToPilot(state.pilot);
             }

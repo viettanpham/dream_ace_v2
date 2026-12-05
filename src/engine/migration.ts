@@ -1015,6 +1015,7 @@ export function createDefaultAdminConfig(): AdminConfig {
     baseLife: cloneBaseLifeConfig(DEFAULT_BASE_LIFE_CONFIG),
     nation: cloneNationConfig(DEFAULT_NATION_CONFIG),
     switchesOnV1: true,
+    skillMaxV30: true,
     showRawI18nKeys: false,
   };
 }
@@ -1098,6 +1099,22 @@ export function applyDefaultSwitchesOn(adminConfig: AdminConfig): AdminConfig {
   };
 }
 
+export function sanitizeSkillMaxV30(raw: unknown): boolean {
+  return raw === true;
+}
+
+export function applyDefaultSkillMaxV30(adminConfig: AdminConfig): AdminConfig {
+  if (adminConfig.skillMaxV30 === true) {
+    return adminConfig;
+  }
+  const cur = sanitizeSkillMaxLevel(adminConfig.skillMaxLevel);
+  return {
+    ...adminConfig,
+    skillMaxLevel: cur === 5 ? DEFAULT_SKILL_MAX_LEVEL : cur,
+    skillMaxV30: true,
+  };
+}
+
 export function applyDefaultAutoSuppliesOnToPilot(
   pilot: PilotAccount
 ): PilotAccount {
@@ -1150,6 +1167,7 @@ export function cloneAdminConfig(
     baseLife: cfg.baseLife ? cloneBaseLifeConfig(cfg.baseLife) : undefined,
     nation: cfg.nation ? cloneNationConfig(cfg.nation) : undefined,
     switchesOnV1: sanitizeSwitchesOnV1(cfg.switchesOnV1),
+    skillMaxV30: sanitizeSkillMaxV30(cfg.skillMaxV30),
   };
 }
 
@@ -1529,13 +1547,16 @@ export function migrateV15ToV16(
       ? rawPilot.eventState
       : state.pilot.eventState
   );
-  const nextAdminWithEvents = applyDefaultSwitchesOn({
-    ...state.adminConfig,
-    events: nextEvents,
-    eventCaps: nextEventCaps,
-    eventTimezone: nextEventTimezone,
-    switchesOnV1: sanitizeSwitchesOnV1(rawAdmin.switchesOnV1),
-  });
+  const nextAdminWithEvents = applyDefaultSkillMaxV30(
+    applyDefaultSwitchesOn({
+      ...state.adminConfig,
+      events: nextEvents,
+      eventCaps: nextEventCaps,
+      eventTimezone: nextEventTimezone,
+      switchesOnV1: sanitizeSwitchesOnV1(rawAdmin.switchesOnV1),
+      skillMaxV30: sanitizeSkillMaxV30(rawAdmin.skillMaxV30),
+    })
+  );
   return {
     ...state,
     pilot: {
@@ -1594,6 +1615,7 @@ export function migrateSaveData(
   );
   const rawWeights = rawAdmin.shopRarityWeights;
   const hadSwitchesOnV1 = sanitizeSwitchesOnV1(rawAdmin.switchesOnV1);
+  const hadSkillMaxV30 = sanitizeSkillMaxV30(rawAdmin.skillMaxV30);
   const rawBuiltAdminConfig: AdminConfig = {
     godMode: Boolean(rawAdmin.godMode),
     oneHitKills: Boolean(rawAdmin.oneHitKills),
@@ -1829,9 +1851,12 @@ export function migrateSaveData(
     baseLife: sanitizeBaseLifeConfig(rawAdmin.baseLife),
     nation: sanitizeNationConfig(rawAdmin.nation),
     switchesOnV1: hadSwitchesOnV1,
+    skillMaxV30: hadSkillMaxV30,
     showRawI18nKeys: Boolean(rawAdmin.showRawI18nKeys),
   };
-  const adminConfig = applyDefaultSwitchesOn(rawBuiltAdminConfig);
+  const adminConfig = applyDefaultSkillMaxV30(
+    applyDefaultSwitchesOn(rawBuiltAdminConfig)
+  );
 
   const rawInvFilter = (raw.inventoryFilterState ?? {}) as Partial<InventoryFilterState>;
   const inventoryFilterState: InventoryFilterState = {

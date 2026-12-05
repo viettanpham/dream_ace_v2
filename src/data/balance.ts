@@ -77,10 +77,10 @@ export const BALANCE_CONFIG = {
   enchantPriceCostFactor: 0.14,
   enchantLevelCostStep: 0.45,
 
-  // ---- Gear Skill System (Default cap 5, configurable 1+, +10% effect/level, hard max 9-slot active bar) ----
+  // ---- Gear Skill System (Default cap 30, configurable 1+, +10% effect/level, hard max 9-slot active bar) ----
   /** @deprecated Use ACTIVE_SLOTS_HARD_MAX (9) as ceiling and getUnlockedActiveSlots() per Gear. */
   maxEquippedActiveSkills: ACTIVE_SLOTS_HARD_MAX,
-  skillMaxLevel: 5,
+  skillMaxLevel: 30,
   skillEffectScalePerLevel: 0.1, // +10% effect per level above Lv1
   skillLevelReqStep: 4, // Gear level needed for skill Lv n = unlockLevel + 4 * (n - 1)
   skillLearnBaseCost: {

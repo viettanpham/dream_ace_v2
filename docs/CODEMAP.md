@@ -698,4 +698,10 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/i18n/vi.ts — ADMIN-DESC-7a added 20 `admin.hint.*` Vietnamese hints + 18 grey live example templates for shop part 1 sections
 - src/i18n/en.ts — ADMIN-DESC-7a added matching 20 `admin.hint.*` English hints + 18 live example templates for shop part 1 sections
 - src/components/__tests__/admindesc7a.test.tsx — ADMIN-DESC-7a 3 tests covering 38-key `vi`/`en` parity, 5-section `AdminFieldHint` rendering, and dynamic live examples
+- src/data/balance.ts — SKILL-DEFAULT-30 raised `BALANCE_CONFIG.skillMaxLevel` (and thus `DEFAULT_SKILL_MAX_LEVEL` & `sanitizeSkillMaxLevel` fallback) from `5` to `30`
+- src/types/game.ts — SKILL-DEFAULT-30 added optional `AdminConfig.skillMaxV30?: boolean` flag (no save version bump)
+- src/engine/migration.ts — SKILL-DEFAULT-30 added `sanitizeSkillMaxV30`, `applyDefaultSkillMaxV30` (one-time `5 -> 30` preserving custom values & learned skill levels), `createDefaultAdminConfig().skillMaxV30: true`, and `cloneAdminConfig` / `migrateV15ToV16` / `migrateSaveData` wiring
+- src/store/useGameStore.ts — SKILL-DEFAULT-30 preserved `skillMaxV30` in `adminUpdateConfig` and ran `applyDefaultSkillMaxV30` next to `applyDefaultSwitchesOn` in `onRehydrateStorage`
+- src/engine/__tests__/skillcap1.test.ts — SKILL-DEFAULT-30 updated default `BALANCE_CONFIG.skillMaxLevel` / `sanitizeSkillMaxLevel(undefined)` assertions from `5` to `30`
+- src/engine/__tests__/skillDefault30.test.ts — SKILL-DEFAULT-30 3 tests covering default `30`, one-time saved `5 -> 30` with persistent edit to `5`, and preservation of saved `12`
 

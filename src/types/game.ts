@@ -2407,6 +2407,7 @@ export interface AdminConfig {
   baseLife?: BaseLifeConfig;
   nation?: NationConfig;
   switchesOnV1?: boolean;
+  skillMaxV30?: boolean;
   showRawI18nKeys: boolean;
 }
 

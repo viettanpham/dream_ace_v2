@@ -16,14 +16,14 @@ import {
 } from '../migration';
 
 describe('TASK SKILL-CAP-1 — Remove hard cap of 20 on skillMaxLevel', () => {
-  it('1) sanitizeSkillMaxLevel(100) = 100, (0) = 1, (2000000000) = 999999999, default stays 5', () => {
-    expect(BALANCE_CONFIG.skillMaxLevel).toBe(5);
+  it('1) sanitizeSkillMaxLevel(100) = 100, (0) = 1, (2000000000) = 999999999, default stays 30', () => {
+    expect(BALANCE_CONFIG.skillMaxLevel).toBe(30);
     expect(MAX_SKILL_MAX_LEVEL).toBe(999999999);
     expect(sanitizeSkillMaxLevel(100)).toBe(100);
     expect(sanitizeSkillMaxLevel(0)).toBe(1);
     expect(sanitizeSkillMaxLevel(2000000000)).toBe(999999999);
     expect(sanitizeSkillMaxLevel(50.6)).toBe(51);
-    expect(sanitizeSkillMaxLevel(undefined)).toBe(5);
+    expect(sanitizeSkillMaxLevel(undefined)).toBe(30);
   });
 
   it('2) stored learned skill Lv 60 survives migration with cap 100 and is NOT lowered when cap drops', () => {
