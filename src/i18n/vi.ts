@@ -5686,4 +5686,30 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
     'Chỉ số dòng roll đạt khoảng {x}% mức tối đa của bậc đó',
   'admin.items.genQtyEx':
     'Mỗi lần bấm tạo thêm {x} món vào Hòm đồ',
+  // ADMIN-DESC-6: starter-event
+  'admin.hint.starter-event.enabled':
+    'Tự động gửi gói quà tân thủ (Thẻ, Voucher, Buff, Vật tư) khi vào game hoặc mở Gear.',
+  'admin.hint.starter-event.menuBuffKind':
+    'Chọn loại thẻ buff cần chèn thêm vào gói quà tân thủ.',
+  'admin.hint.starter-event.menuBuffTier':
+    'Chọn bậc thẻ buff trước khi bấm + để thêm vào danh sách quà.',
+  'admin.hint.starter-event.menuSupply':
+    'Chọn món vật tư cần chèn thêm vào gói quà tân thủ.',
+  'admin.hint.starter-event.entryType':
+    'Chọn nhóm vật phẩm tặng cho dòng quà này (Thẻ Credit/EXP, Huy chương, Voucher, Buff, Vật tư).',
+  'admin.hint.starter-event.entryValue':
+    'Chọn mệnh giá, bậc thẻ hoặc món vật tư cụ thể sẽ trao ở dòng này.',
+  'admin.hint.starter-event.entryQty':
+    'Số lượng vật phẩm của dòng này được phát trong mỗi lần nhận quà.',
+  // ADMIN-DESC-6: starter-slots
+  'admin.hint.starter-slots.template':
+    'Mẫu trang bị: Chọn món trang bị mẫu sẽ cấp cho ô này trong bộ Starter.',
+  'admin.hint.starter-slots.level':
+    'Cấp: Cấp độ yêu cầu/cấp món đồ của ô này khi cấp bộ Starter.',
+  'admin.hint.starter-slots.quality':
+    'Chất lượng (%): Độ chuẩn chỉ số roll của trang bị Starter ở ô này.',
+  'admin.starterSlots.levelEx':
+    'Đồ ở ô này được tạo ở Lv.{x}',
+  'admin.starterSlots.qualityEx':
+    'Chỉ số dòng roll đạt {x}% mức tối đa của mẫu đồ',
 };

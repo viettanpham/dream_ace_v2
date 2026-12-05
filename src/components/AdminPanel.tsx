@@ -1874,6 +1874,20 @@ export function AdminPanel() {
                     <div className="text-xs font-bold text-amber-300">
                       {t('admin.starter.slotsTitle')}
                     </div>
+                    <div className="space-y-0.5 rounded border border-slate-800/80 bg-[#080C14]/70 px-2.5 py-2">
+                      <AdminFieldHint
+                        testId="admin-hint-starter-slots-template"
+                        text={t('admin.hint.starter-slots.template')}
+                      />
+                      <AdminFieldHint
+                        testId="admin-hint-starter-slots-level"
+                        text={t('admin.hint.starter-slots.level')}
+                      />
+                      <AdminFieldHint
+                        testId="admin-hint-starter-slots-quality"
+                        text={t('admin.hint.starter-slots.quality')}
+                      />
+                    </div>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
                       {EQUIPMENT_SLOTS.map((slot) => {
                         const slotCfg = starterCfg.slots[slot];
@@ -1966,6 +1980,14 @@ export function AdminPanel() {
                                       }}
                                       className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
                                     />
+                                    <span
+                                      data-testid={`admin-starter-slot-${slot}-level-ex`}
+                                      className="text-[11px] text-slate-400 leading-snug block font-mono-nums"
+                                    >
+                                      {t('admin.starterSlots.levelEx', {
+                                        x: slotCfg.level,
+                                      })}
+                                    </span>
                                   </label>
                                   <label className="space-y-1 block">
                                     <span className="text-[11px] text-slate-400 block">
@@ -1999,6 +2021,14 @@ export function AdminPanel() {
                                       }}
                                       className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
                                     />
+                                    <span
+                                      data-testid={`admin-starter-slot-${slot}-quality-ex`}
+                                      className="text-[11px] text-slate-400 leading-snug block font-mono-nums"
+                                    >
+                                      {t('admin.starterSlots.qualityEx', {
+                                        x: slotCfg.quality,
+                                      })}
+                                    </span>
                                   </label>
                                 </div>
                               </>

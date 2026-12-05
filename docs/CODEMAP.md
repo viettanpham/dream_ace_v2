@@ -687,3 +687,9 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/i18n/vi.ts — ADMIN-DESC-5 added 22 `admin.hint.*` Vietnamese hints + 12 grey live example templates for skills/pilot/items sections
 - src/i18n/en.ts — ADMIN-DESC-5 added matching 22 `admin.hint.*` English hints + 12 live example templates for skills/pilot/items sections
 - src/components/__tests__/admindesc5.test.tsx — ADMIN-DESC-5 3 tests covering 34-key `vi`/`en` parity, `AdminFieldHint` rendering, and dynamic live examples
+- src/components/admin/StarterEventAdminBlock.tsx — ADMIN-DESC-6 added 7 `AdminFieldHint`s across enabled toggle, 3 add-menu selects, and reward row type/value/qty fields
+- src/components/AdminPanel.tsx — ADMIN-DESC-6 added 3 shared column `AdminFieldHint`s (`template`, `level`, `quality`) and per-slot grey `levelEx`/`qualityEx` live examples in `starter-slots`
+- src/i18n/vi.ts — ADMIN-DESC-6 added 10 `admin.hint.*` Vietnamese hints (`7` starter-event + `3` starter-slots) + 2 `admin.starterSlots.*Ex` live example templates
+- src/i18n/en.ts — ADMIN-DESC-6 added matching 10 `admin.hint.*` English hints + 2 `admin.starterSlots.*Ex` live example templates
+- src/components/__tests__/admindesc6.test.tsx — ADMIN-DESC-6 3 tests covering 12-key `vi`/`en` parity, `starter-event`/`starter-slots` hint rendering, and `starter-slots` live examples
+

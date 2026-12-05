@@ -5690,6 +5690,32 @@ export const EN_TRANSLATIONS = {
     'Rolled substats land around {x}% of that tier max',
   'admin.items.genQtyEx':
     'Each click generates {x} item(s) into Inventory',
+  // ADMIN-DESC-6: starter-event
+  'admin.hint.starter-event.enabled':
+    'Automatically grants the starter pack (Cards, Vouchers, Buffs, Supplies) on start or new Gear.',
+  'admin.hint.starter-event.menuBuffKind':
+    'Choose the buff card kind to append to the starter pack.',
+  'admin.hint.starter-event.menuBuffTier':
+    'Choose the buff card tier before clicking + to add to the pack.',
+  'admin.hint.starter-event.menuSupply':
+    'Choose the supply item to append to the starter pack.',
+  'admin.hint.starter-event.entryType':
+    'Choose the reward group for this row (Credit/EXP Card, Medal, Voucher, Buff, or Supply).',
+  'admin.hint.starter-event.entryValue':
+    'Choose the specific denomination, card tier, or supply item granted on this row.',
+  'admin.hint.starter-event.entryQty':
+    'Quantity of this row item granted per starter pack.',
+  // ADMIN-DESC-6: starter-slots
+  'admin.hint.starter-slots.template':
+    'Item template: Choose the equipment template granted for this Starter slot.',
+  'admin.hint.starter-slots.level':
+    'Level: Required/item level of this slot when granting the Starter set.',
+  'admin.hint.starter-slots.quality':
+    'Quality (%): Roll quality percentage of the Starter gear stats for this slot.',
+  'admin.starterSlots.levelEx':
+    'Gear in this slot is created at Lv.{x}',
+  'admin.starterSlots.qualityEx':
+    'Rolled substats reach {x}% of the template max',
 } as const;
 
 export type TranslationKey = keyof typeof EN_TRANSLATIONS;
