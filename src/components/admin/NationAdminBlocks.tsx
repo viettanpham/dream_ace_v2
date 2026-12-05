@@ -22,7 +22,9 @@ import {
   sanitizeNationConfig,
 } from '../../engine/nationConfig';
 import { useI18n } from '../../i18n';
+import type { TranslationKey } from '../../i18n/en';
 import { useGameStore } from '../../store/useGameStore';
+import { AdminFieldHint } from './AdminFieldHint';
 import { useAdminSections } from './AdminSection';
 import type {
   BattleKind,
@@ -76,6 +78,43 @@ function formatNum(val: number, lang: 'vi' | 'en', maxDecimals = 2): string {
   }
   const str = String(rounded);
   return lang === 'vi' ? str.replace('.', ',') : str;
+}
+
+function buildEffectLiveExample(
+  row: NationPolicyEffect,
+  scope: 'manager' | 'policy',
+  lang: 'vi' | 'en',
+  t: (key: TranslationKey, params?: Record<string, string | number>) => string
+): string {
+  const formatted = formatEffectRow(row, lang);
+  const meta = getEffectKeyMeta(row.key);
+  const val = Number.isFinite(row.value) ? row.value : 0;
+  const isLater = meta?.status === 'later';
+  let result = '';
+  if (meta?.unit === '%') {
+    const afterPct = formatNum(100 + val, lang, 2);
+    result = `100% → ${afterPct}%`;
+  } else if (meta?.unit === 'x') {
+    const afterX = formatNum(100 * val, lang, 2);
+    result = `100 x ${formatNum(val, lang, 2)} = ${afterX}`;
+  } else {
+    const sign = val > 0 ? '+' : '';
+    const unitDisplay =
+      lang === 'en'
+        ? meta?.unit === 'ngày'
+          ? 'd'
+          : meta?.unit === 'điểm'
+            ? 'pts'
+            : ''
+        : (meta?.unit ?? '');
+    result = `${sign}${formatNum(val, lang, 2)}${unitDisplay ? ` ${unitDisplay}` : ''}`;
+  }
+  const tplKey: TranslationKey =
+    scope === 'manager'
+      ? 'admin.nation.managerEffects.liveRowEx'
+      : 'admin.nation.policies.liveRowEx';
+  const baseText = t(tplKey, { effect: formatted, result });
+  return isLater ? `${baseText} (${t('admin.nation.managerEffects.laterTag')})` : baseText;
 }
 
 interface LiveNumberInputProps {
@@ -243,6 +282,10 @@ export function NationSwitchesBlock({ onFlash }: NationBlockProps) {
                 <div className="text-xs font-semibold text-slate-100 leading-snug">
                   {t(`admin.nation.switches.${key}`)}
                 </div>
+                <AdminFieldHint
+                  testId={`admin-hint-nation-switches-${key}`}
+                  text={t(`admin.hint.nation-switches.${key}`)}
+                />
                 <div className="text-[11px] text-slate-400 leading-snug">
                   {t('admin.nation.switchHintOff')}
                 </div>
@@ -330,8 +373,14 @@ export function NationHrBlock({ onFlash }: NationBlockProps) {
 
       {/* Seats per tier */}
       <div className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-2 min-w-0">
-        <div className="text-xs font-semibold text-slate-200">
-          {t('admin.nation.hr.seatsTitle')}
+        <div>
+          <div className="text-xs font-semibold text-slate-200">
+            {t('admin.nation.hr.seatsTitle')}
+          </div>
+          <AdminFieldHint
+            testId="admin-hint-nation-hr-seatsByTier"
+            text={t('admin.hint.nation-hr.seatsByTier')}
+          />
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 min-w-0">
           {m.seatsByTier.map((val, idx) => {
@@ -495,8 +544,14 @@ export function NationHrBlock({ onFlash }: NationBlockProps) {
 
       {/* Need weights */}
       <div className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-2 min-w-0">
-        <div className="text-xs font-semibold text-slate-200">
-          {t('admin.nation.hr.needWeightsTitle')}
+        <div>
+          <div className="text-xs font-semibold text-slate-200">
+            {t('admin.nation.hr.needWeightsTitle')}
+          </div>
+          <AdminFieldHint
+            testId="admin-hint-nation-hr-needWeights"
+            text={t('admin.hint.nation-hr.needWeights')}
+          />
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2 min-w-0">
           {DOMAIN_ORDER.map((domain) => {
@@ -722,6 +777,12 @@ export function NationManagerEffectsBlock({ onFlash }: NationBlockProps) {
                               ? ` (${t('admin.nation.managerEffects.laterTag')})`
                               : ''}
                           </div>
+                          <div
+                            data-testid={`admin-nation-mgr-eff-live-${mgr.code}-${idx}`}
+                            className="text-[10px] text-indigo-200/90 leading-snug break-words"
+                          >
+                            {buildEffectLiveExample(row, 'manager', lang, t)}
+                          </div>
                         </div>
                       );
                     })}
@@ -781,6 +842,7 @@ interface EffectRowsEditorProps {
   rows: readonly NationPolicyEffect[];
   emptyText: string;
   onChange: (nextRows: NationPolicyEffect[]) => void;
+  showLiveExample?: boolean;
 }
 
 function EffectRowsEditor({
@@ -788,6 +850,7 @@ function EffectRowsEditor({
   rows,
   emptyText,
   onChange,
+  showLiveExample = false,
 }: EffectRowsEditorProps) {
   const { lang, t } = useI18n();
 
@@ -863,6 +926,14 @@ function EffectRowsEditor({
                   {formatEffectRow(row, lang)}
                   {isLater ? ` (${t('admin.nation.managerEffects.laterTag')})` : ''}
                 </div>
+                {showLiveExample && (
+                  <div
+                    data-testid={`${idPrefix}-live-${idx}`}
+                    className="text-[10px] text-teal-200/90 leading-snug break-words"
+                  >
+                    {buildEffectLiveExample(row, 'policy', lang, t)}
+                  </div>
+                )}
               </div>
             );
           })}
@@ -1405,38 +1476,51 @@ export function NationPoliciesBlock({ onFlash }: NationBlockProps) {
                   <div className="text-[10px] font-mono text-slate-400">
                     {policy.id}
                   </div>
-                  <input
-                    type="text"
-                    data-testid={`admin-nation-policy-nameVi-${policy.id}`}
-                    aria-label={`${policy.id} ${t('admin.nation.policies.nameViLabel')}`}
-                    value={policy.nameVi}
-                    onChange={(e) => {
-                      const nextList = pCfg.list.map((p) =>
-                        p.id === policy.id ? { ...p, nameVi: e.target.value } : p
-                      );
-                      setPolicies(nextList);
-                    }}
-                    className="w-full h-7 px-2 rounded border border-slate-700 bg-slate-900 text-xs text-slate-100"
-                  />
-                  <input
-                    type="text"
-                    data-testid={`admin-nation-policy-nameEn-${policy.id}`}
-                    aria-label={`${policy.id} ${t('admin.nation.policies.nameEnLabel')}`}
-                    value={policy.nameEn}
-                    onChange={(e) => {
-                      const nextList = pCfg.list.map((p) =>
-                        p.id === policy.id ? { ...p, nameEn: e.target.value } : p
-                      );
-                      setPolicies(nextList);
-                    }}
-                    className="w-full h-7 px-2 rounded border border-slate-700 bg-slate-900 text-xs text-slate-300"
-                  />
+                  <div className="space-y-0.5">
+                    <input
+                      type="text"
+                      data-testid={`admin-nation-policy-nameVi-${policy.id}`}
+                      aria-label={`${policy.id} ${t('admin.nation.policies.nameViLabel')}`}
+                      value={policy.nameVi}
+                      onChange={(e) => {
+                        const nextList = pCfg.list.map((p) =>
+                          p.id === policy.id ? { ...p, nameVi: e.target.value } : p
+                        );
+                        setPolicies(nextList);
+                      }}
+                      className="w-full h-7 px-2 rounded border border-slate-700 bg-slate-900 text-xs text-slate-100"
+                    />
+                    <AdminFieldHint
+                      testId={`admin-hint-nation-policies-nameVi-${policy.id}`}
+                      text={t('admin.hint.nation-policies.nameVi')}
+                    />
+                  </div>
+                  <div className="space-y-0.5">
+                    <input
+                      type="text"
+                      data-testid={`admin-nation-policy-nameEn-${policy.id}`}
+                      aria-label={`${policy.id} ${t('admin.nation.policies.nameEnLabel')}`}
+                      value={policy.nameEn}
+                      onChange={(e) => {
+                        const nextList = pCfg.list.map((p) =>
+                          p.id === policy.id ? { ...p, nameEn: e.target.value } : p
+                        );
+                        setPolicies(nextList);
+                      }}
+                      className="w-full h-7 px-2 rounded border border-slate-700 bg-slate-900 text-xs text-slate-300"
+                    />
+                    <AdminFieldHint
+                      testId={`admin-hint-nation-policies-nameEn-${policy.id}`}
+                      text={t('admin.hint.nation-policies.nameEn')}
+                    />
+                  </div>
                 </td>
                 <td className="py-2.5 px-2.5">
                   <EffectRowsEditor
                     idPrefix={`admin-nation-policy-eff-${policy.id}`}
                     rows={policy.effects}
                     emptyText={t('admin.nation.policies.emptyEffects')}
+                    showLiveExample
                     onChange={(nextEffects) => {
                       const nextList = pCfg.list.map((p) =>
                         p.id === policy.id ? { ...p, effects: nextEffects } : p
@@ -1572,8 +1656,14 @@ export function NationCouncilBlock({ onFlash }: NationBlockProps) {
       </div>
 
       <div className="space-y-1.5 min-w-0">
-        <div className="text-xs font-semibold text-slate-200">
-          {t('admin.nation.council.likesTitle')}
+        <div>
+          <div className="text-xs font-semibold text-slate-200">
+            {t('admin.nation.council.likesTitle')}
+          </div>
+          <AdminFieldHint
+            testId="admin-hint-nation-council-domainLikes"
+            text={t('admin.hint.nation-council.domainLikes')}
+          />
         </div>
         <div className="w-full overflow-x-auto rounded border border-slate-800 bg-slate-950/60">
           <table className="w-full min-w-[520px] text-left border-collapse">
@@ -1762,8 +1852,14 @@ export function NationEnemyBlock({ onFlash }: NationBlockProps) {
 
       {/* Name pool */}
       <div className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-2 min-w-0">
-        <div className="text-xs font-semibold text-slate-200">
-          {t('admin.nation.enemy.namePoolTitle', { count: en.namePool.length })}
+        <div>
+          <div className="text-xs font-semibold text-slate-200">
+            {t('admin.nation.enemy.namePoolTitle', { count: en.namePool.length })}
+          </div>
+          <AdminFieldHint
+            testId="admin-hint-nation-enemy-faction-namePool"
+            text={t('admin.hint.nation-enemy-faction.namePool')}
+          />
         </div>
         <div className="flex flex-wrap gap-1.5 min-w-0">
           {en.namePool.map((name, idx) => {
@@ -1832,6 +1928,10 @@ export function NationEnemyBlock({ onFlash }: NationBlockProps) {
           <span className="text-[11px] font-medium text-slate-300 block">
             {t('admin.nation.enemy.voidNickname')}
           </span>
+          <AdminFieldHint
+            testId="admin-hint-nation-enemy-faction-voidNickname"
+            text={t('admin.hint.nation-enemy-faction.voidNickname')}
+          />
           <input
             type="text"
             data-testid="admin-nation-enemy-voidNickname"
@@ -2204,6 +2304,10 @@ export function NationBattleFundBlock({
       </div>
 
       {/* 5 battle kinds x 4 share percentage inputs (scrolls inside box at 360px) */}
+      <AdminFieldHint
+        testId="admin-hint-nation-battle-fund-shareByKind"
+        text={t('admin.hint.nation-battle-fund.shareByKind')}
+      />
       <div className="overflow-x-auto min-w-0 rounded border border-slate-800 bg-slate-950/60">
         <table className="w-full min-w-[480px] text-left border-collapse">
           <thead>
@@ -2355,6 +2459,10 @@ export function NationBattleFundBlock({
             <label className="block text-[11px] font-medium text-slate-300">
               {t('admin.nation.battleFund.taxCrPct')}
             </label>
+            <AdminFieldHint
+              testId="admin-hint-nation-battle-fund-taxCrPct"
+              text={t('admin.hint.nation-battle-fund.taxCrPct')}
+            />
             <LiveNumberInput
               testId="admin-nation-bf-taxCrPct"
               value={bf.taxCrPct}
@@ -2367,6 +2475,10 @@ export function NationBattleFundBlock({
             <label className="block text-[11px] font-medium text-slate-300">
               {t('admin.nation.battleFund.taxWpPct')}
             </label>
+            <AdminFieldHint
+              testId="admin-hint-nation-battle-fund-taxWpPct"
+              text={t('admin.hint.nation-battle-fund.taxWpPct')}
+            />
             <LiveNumberInput
               testId="admin-nation-bf-taxWpPct"
               value={bf.taxWpPct}
@@ -2396,6 +2508,10 @@ export function NationBattleFundBlock({
             <label className="block text-[11px] font-medium text-slate-300">
               {t('admin.nation.battleFund.capCrPerBaseMonth')}
             </label>
+            <AdminFieldHint
+              testId="admin-hint-nation-battle-fund-capCrPerBaseMonth"
+              text={t('admin.hint.nation-battle-fund.capCrPerBaseMonth')}
+            />
             <LiveNumberInput
               testId="admin-nation-bf-capCrPerBaseMonth"
               value={bf.capCrPerBaseMonth}
@@ -2411,6 +2527,10 @@ export function NationBattleFundBlock({
             <label className="block text-[11px] font-medium text-slate-300">
               {t('admin.nation.battleFund.capWpPerBaseMonth')}
             </label>
+            <AdminFieldHint
+              testId="admin-hint-nation-battle-fund-capWpPerBaseMonth"
+              text={t('admin.hint.nation-battle-fund.capWpPerBaseMonth')}
+            />
             <LiveNumberInput
               testId="admin-nation-bf-capWpPerBaseMonth"
               value={bf.capWpPerBaseMonth}
@@ -2553,6 +2673,10 @@ export function NationWpExchangeBlock({ onFlash }: NationBlockProps) {
         <label className="block text-[11px] font-medium text-slate-300">
           {t('admin.nation.wpExchange.rateCrPerWp')}
         </label>
+        <AdminFieldHint
+          testId="admin-hint-nation-wp-exchange-rateCrPerWp"
+          text={t('admin.hint.nation-wp-exchange.rateCrPerWp')}
+        />
         <div className="max-w-[220px]">
           <LiveNumberInput
             testId="admin-nation-wpex-rateCrPerWp"
@@ -2573,6 +2697,10 @@ export function NationWpExchangeBlock({ onFlash }: NationBlockProps) {
       </div>
 
       {/* Normal & Capital quota table (scrolls inside box at 360px) */}
+      <AdminFieldHint
+        testId="admin-hint-nation-wp-exchange-quotaTable"
+        text={t('admin.hint.nation-wp-exchange.quotaTable')}
+      />
       <div className="overflow-x-auto min-w-0 rounded border border-slate-800 bg-slate-950/60">
         <table className="w-full min-w-[440px] text-left border-collapse">
           <thead>
@@ -2667,6 +2795,10 @@ export function NationWpExchangeBlock({ onFlash }: NationBlockProps) {
         <label className="block text-[11px] font-medium text-slate-300">
           {t('admin.nation.wpExchange.totalCapRatio')}
         </label>
+        <AdminFieldHint
+          testId="admin-hint-nation-wp-exchange-totalCapRatio"
+          text={t('admin.hint.nation-wp-exchange.totalCapRatio')}
+        />
         <div className="max-w-[220px]">
           <LiveNumberInput
             testId="admin-nation-wpex-totalCapRatio"

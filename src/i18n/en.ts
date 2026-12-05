@@ -5130,6 +5130,62 @@ export const EN_TRANSLATIONS = {
   'admin.nation.wpExchange.autoCoverDeficit':
     'Bases auto-exchange WP to pay garrison upkeep',
   'admin.nation.wpExchange.autoCoverHint': 'Not restricted by monthly cap',
+
+  // ADMIN-DESC-1 Admin Nation Field Hints & Live Examples
+  'admin.hint.nation-switches.managers':
+    'Enable VSS base managers assigned to allied bases and applying their effects.',
+  'admin.hint.nation-switches.hr':
+    'Enable monthly candidate recruitment, reserve pay, and transfers between bases.',
+  'admin.hint.nation-switches.subsidyInbox':
+    'Enable the approval inbox for over-cap subsidies and emergency proposals.',
+  'admin.hint.nation-switches.withdraw':
+    'Allow withdrawing CR from the National Fund to personal wallet within monthly limits.',
+  'admin.hint.nation-switches.policies':
+    'Enable national policy slots applying effects across all allied bases.',
+  'admin.hint.nation-switches.council':
+    'Enable periodic council proposals and votes on national policies.',
+  'admin.hint.nation-switches.enemyLeaders':
+    'Enable enemy leaders with terms, public approval, and doctrines on enemy bases.',
+  'admin.hint.nation-switches.enemyManagers':
+    'Enable enemy base managers stationed at enemy bases and the intel fog layer.',
+  'admin.hint.nation-switches.battleFund':
+    'Share CR/WP victory battle rewards to base funds and pay national taxes.',
+  'admin.hint.nation-switches.wpExchange':
+    'Enable Command WP-to-CR exchange up to monthly cap and garrison upkeep auto-cover.',
+  'admin.hint.nation-hr.seatsByTier':
+    'Maximum base managers assignable per allied base for each tier (1–5).',
+  'admin.hint.nation-hr.needWeights':
+    'Domain priority weights when auto-assigning base managers to vacant seats.',
+  'admin.hint.nation-policies.nameVi':
+    'Vietnamese policy name shown in the Command Center Policies tab.',
+  'admin.hint.nation-policies.nameEn':
+    'English policy name shown when the player switches language to English.',
+  'admin.hint.nation-council.domainLikes':
+    'The council prioritizes proposing and voting yes on checked policies.',
+  'admin.hint.nation-enemy-faction.namePool':
+    'Add names to the pool for random enemy leader naming on world generation.',
+  'admin.hint.nation-enemy-faction.voidNickname':
+    'Masked enemy alias shown until intel reveals the true leader name.',
+  'admin.hint.nation-battle-fund.shareByKind':
+    'Percentage (%) of victory CR/WP rewards routed to the base fund (random min–max).',
+  'admin.hint.nation-battle-fund.taxCrPct':
+    'Percentage (%) taken from the base CR share and paid to the National Fund.',
+  'admin.hint.nation-battle-fund.taxWpPct':
+    'Percentage (%) taken from the base WP share and paid to the national WP pool.',
+  'admin.hint.nation-battle-fund.capCrPerBaseMonth':
+    'Maximum CR a base can receive from battle rewards per month (0 = unlimited).',
+  'admin.hint.nation-battle-fund.capWpPerBaseMonth':
+    'Maximum WP a base can receive from battle rewards per month (0 = unlimited).',
+  'admin.hint.nation-wp-exchange.rateCrPerWp':
+    'CR gained per 1 WP when exchanging at Command or auto-covering upkeep.',
+  'admin.hint.nation-wp-exchange.quotaTable':
+    'Monthly WP quota per base = Base + Level x PerLevel + Tier x PerTier.',
+  'admin.hint.nation-wp-exchange.totalCapRatio':
+    'Multiplier applied to the combined monthly WP exchange cap across all allied bases.',
+  'admin.nation.managerEffects.liveRowEx':
+    'At assigned base: {effect} ({result})',
+  'admin.nation.policies.liveRowEx':
+    'For every allied base: {effect} ({result})',
 } as const;
 
 export type TranslationKey = keyof typeof EN_TRANSLATIONS;

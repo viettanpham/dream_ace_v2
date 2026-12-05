@@ -5132,4 +5132,60 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.nation.wpExchange.autoCoverDeficit':
     'Căn cứ tự đổi WP để trả lương đồn trú',
   'admin.nation.wpExchange.autoCoverHint': 'Không bị hạn mức chặn',
+
+  // ADMIN-DESC-1 Admin Nation Field Hints & Live Examples
+  'admin.hint.nation-switches.managers':
+    'Bật hệ thống trưởng căn cứ VSS bổ nhiệm vào căn cứ đồng minh và kích hoạt hiệu lực.',
+  'admin.hint.nation-switches.hr':
+    'Bật tuyển ứng viên mới hằng tháng, trả lương dự bị và điều chuyển giữa các căn cứ.',
+  'admin.hint.nation-switches.subsidyInbox':
+    'Bật hộp thư sự vụ để chỉ huy duyệt trợ cấp vượt trần hoặc đề xuất khẩn.',
+  'admin.hint.nation-switches.withdraw':
+    'Cho phép rút CR từ Quỹ quốc gia về ví cá nhân của chỉ huy theo hạn mức tháng.',
+  'admin.hint.nation-switches.policies':
+    'Bật các ô chính sách toàn quốc áp dụng hiệu lực lên toàn bộ căn cứ đồng minh.',
+  'admin.hint.nation-switches.council':
+    'Bật hội đồng định kỳ đề xuất và bỏ phiếu chính sách quốc gia.',
+  'admin.hint.nation-switches.enemyLeaders':
+    'Bật lãnh đạo phe địch theo nhiệm kỳ, Lòng dân và học thuyết áp lên căn cứ địch.',
+  'admin.hint.nation-switches.enemyManagers':
+    'Bật trưởng căn cứ phe địch đóng giữ các căn cứ địch và lớp sương tình báo.',
+  'admin.hint.nation-switches.battleFund':
+    'Chia phần thưởng CR/WP khi thắng trận về quỹ căn cứ và nộp thuế quốc gia.',
+  'admin.hint.nation-switches.wpExchange':
+    'Bật đổi WP sang CR ở Bộ chỉ huy theo trần tháng và tự đổi bù thiếu lương đồn trú.',
+  'admin.hint.nation-hr.seatsByTier':
+    'Số trưởng căn cứ tối đa (người) có thể bổ nhiệm vào mỗi căn cứ ở từng bậc 1–5.',
+  'admin.hint.nation-hr.needWeights':
+    'Độ ưu tiên chọn trưởng căn cứ theo lĩnh vực khi tự bổ nhiệm vào ghế trống.',
+  'admin.hint.nation-policies.nameVi':
+    'Tên tiếng Việt hiển thị trong tab Chính sách của Bộ chỉ huy.',
+  'admin.hint.nation-policies.nameEn':
+    'Tên tiếng Anh hiển thị khi người chơi đổi ngôn ngữ sang English.',
+  'admin.hint.nation-council.domainLikes':
+    'Hội đồng sẽ ưu tiên đề xuất và bỏ phiếu thuận các chính sách được đánh dấu.',
+  'admin.hint.nation-enemy-faction.namePool':
+    'Thêm tên vào danh sách để quay ngẫu nhiên cho lãnh đạo phe địch khi tạo thế giới.',
+  'admin.hint.nation-enemy-faction.voidNickname':
+    'Tên che phe địch hiển thị cho tới khi tình báo lộ tên lãnh đạo thật.',
+  'admin.hint.nation-battle-fund.shareByKind':
+    'Phần trăm (%) thưởng CR/WP sau trận thắng chia về quỹ căn cứ (ngẫu nhiên từ–đến).',
+  'admin.hint.nation-battle-fund.taxCrPct':
+    'Phần trăm (%) trích từ thưởng CR của căn cứ nộp về Quỹ quốc gia.',
+  'admin.hint.nation-battle-fund.taxWpPct':
+    'Phần trăm (%) trích từ thưởng WP của căn cứ nộp về Quỹ WP quốc gia.',
+  'admin.hint.nation-battle-fund.capCrPerBaseMonth':
+    'Tổng CR tối đa 1 căn cứ nhận từ thưởng trận trong 1 tháng (0 = không giới hạn).',
+  'admin.hint.nation-battle-fund.capWpPerBaseMonth':
+    'Tổng WP tối đa 1 căn cứ nhận từ thưởng trận trong 1 tháng (0 = không giới hạn).',
+  'admin.hint.nation-wp-exchange.rateCrPerWp':
+    'Số CR nhận được cho mỗi 1 WP khi đổi ở Bộ chỉ huy hoặc căn cứ tự bù lương.',
+  'admin.hint.nation-wp-exchange.quotaTable':
+    'Hạn mức WP mỗi căn cứ góp vào trần tháng = Gốc + Cấp x Mỗi cấp + Bậc x Mỗi bậc.',
+  'admin.hint.nation-wp-exchange.totalCapRatio':
+    'Hệ số nhân lên tổng hạn mức đổi WP mỗi tháng của toàn bộ căn cứ đồng minh.',
+  'admin.nation.managerEffects.liveRowEx':
+    'Hiệu lực này tại căn cứ: {effect} ({result})',
+  'admin.nation.policies.liveRowEx':
+    'Áp cho mọi căn cứ đồng minh: {effect} ({result})',
 };
