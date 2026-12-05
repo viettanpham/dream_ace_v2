@@ -621,3 +621,4 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/data/adminTheme.json — ADMIN-COLOR added empty optional `"sections": {}` map before `"fallback"`
 - src/components/__tests__/adminUx1.test.tsx — ADMIN-COLOR updated test 2 `expectedHex` literal from group hex to `getAdminSectionMeta(id).color`
 - src/components/__tests__/admincolor.test.tsx — ADMIN-COLOR 3 tests covering valid/stable/<=40deg hue per section, distinct shades within same group across `AdminSection` & `AdminSearch`, and `sections` + `color` prop overrides
+- docs/design/ADMIN-DESC-AUDIT.md — ADMIN-DESC-0 read-only audit of all 12 Admin CP tabs / 89 sections (943 inputs, 705 missing E, 240 missing L) with proposed Vietnamese explanations and live examples
