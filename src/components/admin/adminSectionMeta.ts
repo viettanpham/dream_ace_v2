@@ -123,6 +123,7 @@ export type AdminGroupId =
 export interface SanitizedAdminTheme {
   tabs: Record<string, string>;
   groups: Record<string, string>;
+  sections: Record<string, string>;
   fallback: string;
 }
 
@@ -165,6 +166,7 @@ export function resolveAdminTheme(raw: unknown): SanitizedAdminTheme {
   return {
     tabs: sanitizeColorMap(obj.tabs, fallback),
     groups: sanitizeColorMap(obj.groups, fallback),
+    sections: sanitizeColorMap(obj.sections, fallback),
     fallback,
   };
 }
@@ -183,6 +185,107 @@ export function getAdminGroupColor(
   theme: SanitizedAdminTheme = ADMIN_THEME
 ): string {
   return sanitizeAdminThemeColor(theme.groups[id], theme.fallback);
+}
+
+const SHADE_HUE_STEPS = [-36, -24, -12, 0, 12, 24, 36] as const;
+
+function normalizeHex6(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  if (!HEX_COLOR_RE.test(trimmed)) return null;
+  if (trimmed.length === 4) {
+    const r = trimmed[1];
+    const g = trimmed[2];
+    const b = trimmed[3];
+    return `#${r}${r}${g}${g}${b}${b}`.toLowerCase();
+  }
+  return trimmed.toLowerCase();
+}
+
+function hexToHsl(hex6: string): { h: number; s: number; l: number } {
+  const r = parseInt(hex6.slice(1, 3), 16) / 255;
+  const g = parseInt(hex6.slice(3, 5), 16) / 255;
+  const b = parseInt(hex6.slice(5, 7), 16) / 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  const d = max - min;
+  if (d === 0) {
+    return { h: 0, s: 0, l: l * 100 };
+  }
+  const s = d / (1 - Math.abs(2 * l - 1));
+  let h = 0;
+  if (max === r) {
+    h = ((g - b) / d) % 6;
+  } else if (max === g) {
+    h = (b - r) / d + 2;
+  } else {
+    h = (r - g) / d + 4;
+  }
+  h *= 60;
+  if (h < 0) h += 360;
+  return { h, s: s * 100, l: l * 100 };
+}
+
+function hslToHex(hDeg: number, sPct: number, lPct: number): string {
+  const h = ((hDeg % 360) + 360) % 360;
+  const s = Math.max(0, Math.min(100, sPct)) / 100;
+  const l = Math.max(0, Math.min(100, lPct)) / 100;
+  const c = (1 - Math.abs(2 * l - 1)) * s;
+  const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+  const m = l - c / 2;
+  let r1 = 0;
+  let g1 = 0;
+  let b1 = 0;
+  if (h < 60) {
+    r1 = c;
+    g1 = x;
+    b1 = 0;
+  } else if (h < 120) {
+    r1 = x;
+    g1 = c;
+    b1 = 0;
+  } else if (h < 180) {
+    r1 = 0;
+    g1 = c;
+    b1 = x;
+  } else if (h < 240) {
+    r1 = 0;
+    g1 = x;
+    b1 = c;
+  } else if (h < 300) {
+    r1 = x;
+    g1 = 0;
+    b1 = c;
+  } else {
+    r1 = c;
+    g1 = 0;
+    b1 = x;
+  }
+  const toHex2 = (v: number) =>
+    Math.round(Math.max(0, Math.min(255, (v + m) * 255)))
+      .toString(16)
+      .padStart(2, '0');
+  return `#${toHex2(r1)}${toHex2(g1)}${toHex2(b1)}`;
+}
+
+export function shadeForSection(groupHex: string, sectionId: string): string {
+  const safeGroupHex = normalizeHex6(groupHex);
+  if (!safeGroupHex) return DEFAULT_FALLBACK_HEX;
+  if (typeof sectionId !== 'string' || sectionId.length === 0) {
+    return safeGroupHex;
+  }
+  let hash = 2166136261;
+  for (let i = 0; i < sectionId.length; i += 1) {
+    hash ^= sectionId.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  const step = SHADE_HUE_STEPS[(hash >>> 0) % SHADE_HUE_STEPS.length];
+  const hsl = hexToHsl(safeGroupHex);
+  const nextH = (hsl.h + step + 360) % 360;
+  const nextS = Math.max(55, hsl.s);
+  const nextL = Math.max(55, Math.min(70, hsl.l));
+  return hslToHex(nextH, nextS, nextL);
 }
 
 export interface AdminTabMetaEntry {
@@ -985,20 +1088,29 @@ export interface ResolvedAdminSectionMeta {
   color: string;
 }
 
-export function getAdminSectionMeta(id: string): ResolvedAdminSectionMeta {
+export function getAdminSectionMeta(
+  id: string,
+  theme: SanitizedAdminTheme = ADMIN_THEME
+): ResolvedAdminSectionMeta {
   const entry = ADMIN_SECTION_META[id];
   if (!entry) {
     return {
       icon: Settings2,
       group: 'system',
       tab: 'system',
-      color: ADMIN_THEME.fallback,
+      color: theme.fallback,
     };
   }
+  const groupColor = getAdminGroupColor(entry.group, theme);
+  const hasOverride =
+    Boolean(theme.sections) &&
+    Object.prototype.hasOwnProperty.call(theme.sections, id);
   return {
     icon: entry.icon,
     group: entry.group,
     tab: entry.tab,
-    color: getAdminGroupColor(entry.group),
+    color: hasOverride
+      ? sanitizeAdminThemeColor(theme.sections[id], groupColor)
+      : shadeForSection(groupColor, id),
   };
 }

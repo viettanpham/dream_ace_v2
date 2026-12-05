@@ -617,3 +617,7 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/i18n/vi.ts — GALLERY-1 added Vietnamese strings for `library.autoSlide.*` and `library.viewer.{menuOpen,menuClose,resetChip,resetZoom}`
 - src/i18n/en.ts — GALLERY-1 added matching English strings for `library.autoSlide.*` and `library.viewer.{menuOpen,menuClose,resetChip,resetZoom}`
 - src/components/__tests__/gallery1.test.tsx — GALLERY-1 4 UI tests covering detail auto-slide/pause, bottom strip removal + `aspect-[4/5]` Ảnh tab, fullscreen menu-closed default + `M` toggle + no auto-hide/progress bar, and zoom/reset/wheel/pan/swipe >=60px
+- src/components/admin/adminSectionMeta.ts — ADMIN-COLOR added pure `shadeForSection(groupHex, sectionId)` (7-step hue shift -36..+36, S>=55%, L clamped 55-70%), `SanitizedAdminTheme.sections` sanitized in `resolveAdminTheme`, and updated `getAdminSectionMeta` to prefer `theme.sections[id]` over `shadeForSection`
+- src/data/adminTheme.json — ADMIN-COLOR added empty optional `"sections": {}` map before `"fallback"`
+- src/components/__tests__/adminUx1.test.tsx — ADMIN-COLOR updated test 2 `expectedHex` literal from group hex to `getAdminSectionMeta(id).color`
+- src/components/__tests__/admincolor.test.tsx — ADMIN-COLOR 3 tests covering valid/stable/<=40deg hue per section, distinct shades within same group across `AdminSection` & `AdminSearch`, and `sections` + `color` prop overrides

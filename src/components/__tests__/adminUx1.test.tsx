@@ -14,6 +14,7 @@ import {
 import {
   ADMIN_SECTION_META,
   getAdminGroupColor,
+  getAdminSectionMeta,
   getAdminTabColor,
   resolveAdminTheme,
   sanitizeAdminThemeColor,
@@ -61,10 +62,7 @@ describe('TASK ADMIN-UX-1 — Admin CP icons, colors, and zebra rows', () => {
 
   it('2) AdminSection renders icon chip with group hex, keeps testids/aria-expanded, and syncs sessionStorage', () => {
     const id = 'battle-size';
-    const expectedHex =
-      adminTheme.groups[
-        ADMIN_SECTION_META[id].group as keyof typeof adminTheme.groups
-      ];
+    const expectedHex = getAdminSectionMeta(id).color;
 
     act(() => {
       root!.render(
