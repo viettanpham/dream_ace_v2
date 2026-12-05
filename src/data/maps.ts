@@ -400,6 +400,12 @@ export function validateMapPackDetailed(
     typeof raw.worldSeed === 'string' && raw.worldSeed.trim().length > 0
       ? raw.worldSeed.trim()
       : undefined;
+  const requestedStartLayers =
+    typeof raw.requestedStartLayers === 'number' &&
+    Number.isFinite(raw.requestedStartLayers) &&
+    raw.requestedStartLayers >= 1
+      ? Math.floor(raw.requestedStartLayers)
+      : undefined;
 
   return {
     pack: {
@@ -415,6 +421,7 @@ export function validateMapPackDetailed(
       lanes: validLanes,
       ...(enemyFactionName ? { enemyFactionName } : {}),
       ...(worldSeed ? { worldSeed } : {}),
+      ...(requestedStartLayers !== undefined ? { requestedStartLayers } : {}),
     },
     errors,
   };

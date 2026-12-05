@@ -336,11 +336,12 @@ export function createDefaultPilotAccount(
     .filter((n) => n.initialFaction === 'allied')
     .map((n) => n.id);
   const firstAlliedId = alliedIds[0] ?? getFirstAlliedNodeId();
+  const seededAllied = alliedIds.length > 0 ? alliedIds : [firstAlliedId];
   const initialUnlocked = Array.from(
     new Set([
       getDefaultSelectedNodeId(),
-      firstAlliedId,
-      ...neighbours(firstAlliedId),
+      ...seededAllied,
+      ...seededAllied.flatMap((id) => neighbours(id)),
     ])
   );
 

@@ -3120,6 +3120,15 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
     'Quy mô mạng căn cứ mới; bản đồ tự giãn kích thước theo số lượng',
   'admin.worldGen.nodeCount.ex':
     '{nodes} căn cứ · ~{lanes} tuyến · {contested} giao tranh lúc đầu',
+  'admin.worldGen.startLayers.title': 'Số lớp phòng thủ phe ta',
+  'admin.worldGen.startLayers.desc':
+    'Số vòng căn cứ phe ta nắm sẵn quanh căn cứ gốc khi bắt đầu; 0 = chỉ có căn cứ gốc như trước',
+  'admin.worldGen.startLayers.homePart': '{count} gốc',
+  'admin.worldGen.startLayers.layerPart': '{count} lớp {layer}',
+  'admin.worldGen.startLayers.ex':
+    '{layers} lớp → phe ta dự kiến có {allied} căn cứ ({breakdown}) trên tổng {total}',
+  'admin.worldGen.startLayers.clampedSuffix':
+    ' — bản đồ này chỉ chứa tối đa {maxLayers} lớp, đã tự hạ xuống {maxLayers}',
   'admin.worldGen.seed.title': 'SEED',
   'admin.worldGen.seed.desc':
     'Chuỗi hạt giống xác định vị trí, tuyến nối và phân bố căn cứ',

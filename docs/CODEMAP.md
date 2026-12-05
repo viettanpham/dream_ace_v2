@@ -649,3 +649,12 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/engine/migration.ts — SWITCHES-ON-1 defaulted `DEFAULT_THREAT_CONFIG` switches to `true`, added `sanitizeSwitchesOnV1`/`applyDefaultSwitchesOn`/`applyDefaultAutoSuppliesOnToPilot`/`cloneAdminConfig`, and ran one-time upgrade in `migrateSaveData` (version 16 unchanged)
 - src/store/useGameStore.ts — SWITCHES-ON-1 sanitized `threat`/`baseLife`/`switchesOnV1` in `adminUpdateConfig` and ran one-time `applyDefaultSwitchesOn` + `applyDefaultAutoSuppliesOnToPilot` in `onRehydrateStorage`
 - src/engine/__tests__/switchesOn1.test.ts — SWITCHES-ON-1 3 tests covering all-ON defaults + sanitizers, idempotent one-time `applyDefaultSwitchesOn` preserving `'mods'` events, and explicit `false` persistence after `switchesOnV1: true`
+- src/types/game.ts — START-LAYERS-1 added optional `MapPackDefinition.requestedStartLayers?: number`
+- src/data/maps.ts — START-LAYERS-1 preserved optional positive `requestedStartLayers` in `validateMapPackDetailed()`
+- src/engine/mapGenerator.ts — START-LAYERS-1 added `startLayers` option (`0` byte-identical) w/ enemy-capital-2 structural clamp, buffer ring, `'ally'` name priority, outermost `initialRaid`, `sanitizeStartLayers()`, and `countStartLayers()`
+- src/components/admin/WorldGenAdminBlock.tsx — START-LAYERS-1 added default-2 `"Số lớp phòng thủ phe ta"` number input, `AdminFieldHint`, live `countStartLayers()` breakdown + clamp suffix, `startLayers` passed to both `generateMapPack()` calls, and multi-allied `initialContestedCount`
+- src/engine/stats.ts — START-LAYERS-1 seeded `createDefaultPilotAccount().unlockedSectorIds` from all initial allied nodes and their neighbours
+- src/engine/mapWorld.ts — START-LAYERS-1 checked `baseType === 'capital'` allied nodes first for `hasCapital` in `advanceCampaignMonth()`
+- src/i18n/vi.ts — START-LAYERS-1 added Vietnamese `admin.worldGen.startLayers.*` strings
+- src/i18n/en.ts — START-LAYERS-1 added matching English `admin.worldGen.startLayers.*` strings
+- src/engine/__tests__/startLayers1.test.ts — START-LAYERS-1 3 tests covering `startLayers: 0` identity, `startLayers: 2` 30-node ring/raid layout, and 12-node clamp + `WorldGenAdminBlock` UI

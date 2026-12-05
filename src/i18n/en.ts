@@ -3118,6 +3118,15 @@ export const EN_TRANSLATIONS = {
     'Total generated bases; map dimensions scale automatically with count',
   'admin.worldGen.nodeCount.ex':
     '{nodes} bases · ~{lanes} lanes · {contested} contested at start',
+  'admin.worldGen.startLayers.title': 'Allied starting defense layers',
+  'admin.worldGen.startLayers.desc':
+    'Number of allied base rings held around the home base at start; 0 = home base only as before',
+  'admin.worldGen.startLayers.homePart': '{count} home',
+  'admin.worldGen.startLayers.layerPart': '{count} layer {layer}',
+  'admin.worldGen.startLayers.ex':
+    '{layers} layers → expected {allied} allied bases ({breakdown}) out of {total}',
+  'admin.worldGen.startLayers.clampedSuffix':
+    ' — this map fits at most {maxLayers} layers, lowered to {maxLayers}',
   'admin.worldGen.seed.title': 'SEED',
   'admin.worldGen.seed.desc':
     'Seed string determining deterministic base layout, lanes, and factions',

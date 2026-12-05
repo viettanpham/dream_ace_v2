@@ -595,6 +595,7 @@ export interface MapPackDefinition {
   lanes: MapLaneDefinition[];
   enemyFactionName?: string;
   worldSeed?: string;
+  requestedStartLayers?: number;
 }
 
 export type EquipmentSlot =

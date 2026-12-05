@@ -431,10 +431,13 @@ export function advanceCampaignMonth(
   // Post-raid/flip monthly salary + medals using bases player holds at this point.
   const allNodes = getMapNodes();
   const homeNodes = allNodes.filter((s) => s.initialFaction === 'allied');
+  const capitalHomeNodes = homeNodes.filter((s) => s.baseType === 'capital');
+  const capitalCheckNodes =
+    capitalHomeNodes.length > 0 ? capitalHomeNodes : homeNodes;
   const subBaseNodes = allNodes.filter((s) => s.initialFaction !== 'allied');
   const hasCapital =
-    homeNodes.length > 0
-      ? homeNodes.some((s) => nextBaseStates[s.id]?.faction === 'allied')
+    capitalCheckNodes.length > 0
+      ? capitalCheckNodes.some((s) => nextBaseStates[s.id]?.faction === 'allied')
       : true;
   const capturedSubBases = subBaseNodes.filter(
     (s) => nextBaseStates[s.id]?.faction === 'allied'
