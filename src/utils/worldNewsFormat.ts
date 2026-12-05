@@ -115,6 +115,12 @@ export function formatWorldNewsEntry(
         body = t('worldNews.manager_salary', {
           amount: Number(params.amount ?? 0).toLocaleString(locale),
         });
+      } else if (params.type === 'wp_autocover') {
+        body = t('worldNews.wp_autocover', {
+          sector,
+          wp: Number(params.wp ?? 0).toLocaleString(locale),
+          cr: Number(params.cr ?? 0).toLocaleString(locale),
+        });
       } else {
         body = t('map.life.intelFallback', { sector, kind: entry.kind });
       }

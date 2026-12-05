@@ -4019,6 +4019,8 @@ export const EN_TRANSLATIONS = {
     'Garrison at {sector}: {damaged} damaged, {lost} GEAR lost.',
   'worldNews.garrison_desertion':
     'Insufficient upkeep funds at {sector}: 1 GEAR deserted.',
+  'worldNews.wp_autocover':
+    '{sector} converted {wp} WP → {cr} CR for garrison upkeep',
   'worldNews.building_done':
     'Completed {building} level {level} at {sector}.',
   'worldNews.mission_tuan_tra':

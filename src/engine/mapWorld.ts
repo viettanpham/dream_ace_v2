@@ -463,7 +463,9 @@ export function advanceCampaignMonth(
       econWorldDay,
       resolvedLifeCfg,
       allNodes,
-      nationCfg
+      nationCfg,
+      workingPilot.campaignMonth || 1,
+      workingPilot.wpExchange
     );
     const newsCap = Math.max(0, Math.floor(resolvedLifeCfg.newsSize));
     let nextWorldNews = workingPilot.worldNews;
@@ -486,6 +488,8 @@ export function advanceCampaignMonth(
           )
         : workingPilot.nationLedger;
 
+    const nextWpExchange = econRes.wpExchange ?? workingPilot.wpExchange;
+
     let nextPilotEcon: PilotAccount = {
       ...pilotBase,
       campaignMonth: nextMonth,
@@ -501,6 +505,7 @@ export function advanceCampaignMonth(
       ...(nextSectorSupply ? { sectorSupply: nextSectorSupply } : {}),
       ...(nextWorldNews !== undefined ? { worldNews: nextWorldNews } : {}),
       ...(nextLedger !== undefined ? { nationLedger: nextLedger } : {}),
+      ...(nextWpExchange !== undefined ? { wpExchange: nextWpExchange } : {}),
       ...(resolvedNationCfg.switches.withdraw
         ? {
             nationWithdraw: {

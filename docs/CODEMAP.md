@@ -574,3 +574,12 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/store/useGameStore.ts — BATTLE-FUND-a wired `applyBattleFund` into `finalizeBattleOutcome` right after `applyBattleBaseConsequences` and attached `BattleSummary.baseFund`
 - src/i18n/vi.ts + src/i18n/en.ts — BATTLE-FUND-a added `admin.nation.switches.{battleFund,wpExchange}` and `command.fund.kind.{battle_tax,wp_exchange,merchant}`
 - src/engine/__tests__/bfunda.test.ts — BATTLE-FUND-a 5 tests covering switch-off/defeat/retreat & `fullVictoryWp`, defend 35% + 70/30 split & same-day ledger merge + v16 migration, hostile neighbour tier receiver, capture payout, and 500 WP monthly cap
+- src/types/game.ts — BATTLE-FUND-b added `WpExchangeReason`, `WpExchangeStatus`, `WpExchangeResult`
+- src/engine/battleFund.ts — BATTLE-FUND-b added `getBaseWpExchangeCap`, `getWpExchangeStatus`, and one-way `applyExchangeNationWp` (CR+WP `'wp_exchange'` ledger entries)
+- src/store/useGameStore.ts — BATTLE-FUND-b added `exchangeNationWp` action next to `withdrawNationToCommander`
+- src/engine/baseEconomy.ts — BATTLE-FUND-b added `wpExchange` auto-cover of upkeep deficit in `applyMonthlyBaseEconomy` (excess CR stays in `life.fund`, emits `'economy'` `wp_autocover` news)
+- src/engine/mapWorld.ts — BATTLE-FUND-b passed `workingPilot.campaignMonth`/`wpExchange` to `applyMonthlyBaseEconomy` and persisted updated `wpExchange`
+- src/utils/worldNewsFormat.ts — BATTLE-FUND-b formatted `params.type === 'wp_autocover'` inside `case 'economy'`
+- src/i18n/vi.ts — BATTLE-FUND-b added `worldNews.wp_autocover`
+- src/i18n/en.ts — BATTLE-FUND-b added `worldNews.wp_autocover`
+- src/engine/__tests__/bfundb.test.ts — BATTLE-FUND-b 4 tests covering fixture cap sum, `exchangeNationWp` clamps/reset/ledger, deficit auto-cover before subsidy, and switch-OFF parity

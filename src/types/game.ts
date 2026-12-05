@@ -1434,6 +1434,28 @@ export interface NationWithdrawResult {
   remainingLimit?: number;
 }
 
+export type WpExchangeReason =
+  | 'switch_off'
+  | 'bad_amount'
+  | 'no_wp'
+  | 'cap_reached';
+
+export interface WpExchangeStatus {
+  cap: number;
+  used: number;
+  remaining: number;
+  rate: number;
+  nationWp: number;
+}
+
+export interface WpExchangeResult {
+  ok: boolean;
+  reason?: WpExchangeReason;
+  wpSpent?: number;
+  crGained?: number;
+  remaining?: number;
+}
+
 export interface PilotNationPoliciesState {
   slots: Array<string | null>;
   manual: boolean[];

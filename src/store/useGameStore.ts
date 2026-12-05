@@ -93,7 +93,10 @@ import {
   buildAutoEquipPlan,
   undoAutoEquipSnapshot,
 } from '../engine/autoEquip';
-import { applyBattleFund } from '../engine/battleFund';
+import {
+  applyBattleFund,
+  applyExchangeNationWp,
+} from '../engine/battleFund';
 import {
   applyVoucherRefund,
   computeDefeatExpPenalty,
@@ -428,6 +431,7 @@ import type {
   NationInboxChoice,
   NationWithdrawResult,
   PolicyActionResult,
+  WpExchangeResult,
   BattleSummary,
   BattleViewMode,
   CardShopChestKind,
@@ -753,6 +757,7 @@ interface GameStoreState {
     payer?: ManagerActionPayer
   ) => NationInboxActionResult;
   withdrawNationToCommander: (amount: number) => NationWithdrawResult;
+  exchangeNationWp: (wp: number) => WpExchangeResult;
   setPolicySlot: (slot: number, id: string | null) => PolicyActionResult;
   setPolicySlotAuto: (slot: number) => PolicyActionResult;
 
@@ -3641,6 +3646,26 @@ export const useGameStore = create<GameStoreState>()(
           ...(res.remainingLimit !== undefined
             ? { remainingLimit: res.remainingLimit }
             : {}),
+        };
+      },
+
+      exchangeNationWp: (wp) => {
+        const state = get();
+        const res = applyExchangeNationWp(state.pilot, wp, state.adminConfig);
+        if (res.ok && res.pilot) {
+          soundFx.playConfirm();
+          set({ pilot: res.pilot, hasSaveData: true });
+          return {
+            ok: true,
+            wpSpent: res.wpSpent,
+            crGained: res.crGained,
+            remaining: res.remaining,
+          };
+        }
+        return {
+          ok: false,
+          reason: res.reason,
+          ...(res.remaining !== undefined ? { remaining: res.remaining } : {}),
         };
       },
 

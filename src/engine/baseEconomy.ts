@@ -13,11 +13,13 @@ import type {
   NationConfig,
   NationLedgerEntry,
   PilotAccount,
+  PilotWpExchangeState,
   SectorDefinition,
   WorldNewsEntry,
 } from '../types/game';
 import { sanitizeBaseLifeConfig } from './baseLifeConfig';
 import { getBaseModifiers } from './baseModifiers';
+import { getBaseWpExchangeCap } from './battleFund';
 import { sanitizeNationConfig } from './nationConfig';
 import { appendNationLedger } from './nationInbox';
 export { computeMonthlyManagerSalaryTotal } from './managers';
@@ -68,6 +70,7 @@ export interface MonthlyBaseEconomyResult {
   ledgerEntries?: NationLedgerEntry[];
   pendingSubsidyItems?: PendingSubsidyInboxDraft[];
   nationFundMonthStart?: number;
+  wpExchange?: PilotWpExchangeState;
 }
 
 function clamp(n: number, min: number, max: number): number {
@@ -466,11 +469,19 @@ export function applyMonthlyBaseEconomy(
   worldDay: number,
   rawCfg?: Partial<BaseLifeConfig> | null,
   nodes: readonly SectorDefinition[] = getMapNodes(),
-  rawNationCfg?: Partial<NationConfig> | null
+  rawNationCfg?: Partial<NationConfig> | null,
+  currentMonth?: number,
+  currentWpExchange?: PilotWpExchangeState | null
 ): MonthlyBaseEconomyResult {
   const cfg = sanitizeBaseLifeConfig(rawCfg);
   const nationCfg = sanitizeNationConfig(rawNationCfg);
   const useHybridSubsidy = Boolean(nationCfg.switches.subsidyInbox);
+  const wpExCfg = nationCfg.wpExchange;
+  const wpRate = Math.max(0, Math.round(wpExCfg.rateCrPerWp));
+  const autoCoverEnabled = Boolean(
+    nationCfg.switches.wpExchange && wpExCfg.autoCoverDeficit && wpRate > 0
+  );
+  const paidMonth = Math.max(1, Math.floor(currentMonth || 1));
   const split = computeMonthlyIncomeSplit(preTickBaseStates, cfg, nodes);
 
   const nextBaseStates: Record<string, BaseRuntimeState> = {
@@ -489,6 +500,22 @@ export function applyMonthlyBaseEconomy(
       },
     };
   }
+
+  let wpExCap = 0;
+  if (autoCoverEnabled) {
+    for (const sector of nodes) {
+      const st = nextBaseStates[sector.id];
+      const faction = st?.faction ?? sector.initialFaction;
+      if (faction !== 'allied') continue;
+      wpExCap += getBaseWpExchangeCap(sector, st, wpExCfg, cfg);
+    }
+  }
+  let wpExUsed =
+    currentWpExchange && currentWpExchange.month === paidMonth
+      ? Math.max(0, Math.round(currentWpExchange.usedWp))
+      : 0;
+  let wpExRemaining = autoCoverEnabled ? Math.max(0, wpExCap - wpExUsed) : 0;
+  let wpExConvertedTotal = 0;
 
   let nationFund = Math.max(
     0,
@@ -537,8 +564,56 @@ export function applyMonthlyBaseEconomy(
       continue;
     }
 
-    const availableFund = Math.max(0, Math.round(life.fund));
-    const deficit = upkeep - availableFund;
+    let availableFund = Math.max(0, Math.round(life.fund));
+    let deficit = upkeep - availableFund;
+    let curLife: BaseLifeState = life;
+
+    const baseFundWp = Math.max(0, Math.round(curLife.fundWp ?? 0));
+    if (
+      autoCoverEnabled &&
+      deficit > 0 &&
+      baseFundWp > 0 &&
+      wpExRemaining > 0
+    ) {
+      const neededWp = Math.ceil(deficit / wpRate);
+      const useWp = Math.min(baseFundWp, neededWp, wpExRemaining);
+      if (useWp > 0) {
+        const gainedCr = useWp * wpRate;
+        availableFund += gainedCr;
+        wpExUsed += useWp;
+        wpExRemaining = Math.max(0, wpExRemaining - useWp);
+        wpExConvertedTotal += useWp;
+        curLife = {
+          ...curLife,
+          fund: availableFund,
+          fundWp: baseFundWp - useWp,
+        };
+        news.push({
+          day: safeDay,
+          kind: 'economy',
+          sectorId: sector.id,
+          params: {
+            type: 'wp_autocover',
+            wp: useWp,
+            cr: gainedCr,
+          },
+        });
+      }
+    }
+
+    if (availableFund >= upkeep) {
+      upkeepPaid += upkeep;
+      nextBaseStates[sector.id] = {
+        ...cur,
+        life: {
+          ...curLife,
+          fund: Math.max(0, Math.round(availableFund - upkeep)),
+        },
+      };
+      continue;
+    }
+
+    deficit = upkeep - availableFund;
 
     if (useHybridSubsidy) {
       const autoLimit = Math.floor((nationFund * autoMaxPct) / 100);
@@ -559,7 +634,7 @@ export function applyMonthlyBaseEconomy(
         nextBaseStates[sector.id] = {
           ...cur,
           life: {
-            ...life,
+            ...curLife,
             fund: 0,
           },
         };
@@ -578,7 +653,7 @@ export function applyMonthlyBaseEconomy(
         nextBaseStates[sector.id] = {
           ...cur,
           life: {
-            ...life,
+            ...curLife,
             fund: 0,
           },
         };
@@ -601,12 +676,12 @@ export function applyMonthlyBaseEconomy(
     }
     const stillShort = deficit - subsidy > 0;
 
-    let nextGarrison = life.garrison;
+    let nextGarrison = curLife.garrison;
     if (stillShort) {
-      if (life.garrison.ready > 0) {
+      if (curLife.garrison.ready > 0) {
         nextGarrison = {
-          ...life.garrison,
-          ready: life.garrison.ready - 1,
+          ...curLife.garrison,
+          ready: curLife.garrison.ready - 1,
         };
         desertedSectorIds.push(sector.id);
         news.push({
@@ -615,10 +690,10 @@ export function applyMonthlyBaseEconomy(
           sectorId: sector.id,
           params: { type: 'desertion', count: 1 },
         });
-      } else if (life.garrison.damagedUntil.length > 0) {
+      } else if (curLife.garrison.damagedUntil.length > 0) {
         nextGarrison = {
-          ...life.garrison,
-          damagedUntil: life.garrison.damagedUntil.slice(1),
+          ...curLife.garrison,
+          damagedUntil: curLife.garrison.damagedUntil.slice(1),
         };
         desertedSectorIds.push(sector.id);
         news.push({
@@ -633,7 +708,7 @@ export function applyMonthlyBaseEconomy(
     nextBaseStates[sector.id] = {
       ...cur,
       life: {
-        ...life,
+        ...curLife,
         fund: 0,
         garrison: nextGarrison,
       },
@@ -655,6 +730,9 @@ export function applyMonthlyBaseEconomy(
     ledgerEntries,
     pendingSubsidyItems,
     nationFundMonthStart,
+    ...(wpExConvertedTotal > 0
+      ? { wpExchange: { month: paidMonth, usedWp: wpExUsed } }
+      : {}),
   };
 }
 

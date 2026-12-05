@@ -4021,6 +4021,8 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
     'Đồn trú tại {sector}: hỏng {damaged}, tổn thất {lost} GEAR.',
   'worldNews.garrison_desertion':
     'Thiếu tiền nuôi quân ở {sector}: 1 GEAR rời đi.',
+  'worldNews.wp_autocover':
+    '{sector} đổi {wp} WP → {cr} CR để trả lương đồn trú',
   'worldNews.building_done':
     'Hoàn thành {building} cấp {level} ở {sector}.',
   'worldNews.mission_tuan_tra':

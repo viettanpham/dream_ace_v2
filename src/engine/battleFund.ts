@@ -1,16 +1,24 @@
-import { getMapNodeById } from '../data/maps';
+import { getMapNodeById, getMapNodes } from '../data/maps';
 import type {
   AdminConfig,
+  BaseLifeConfig,
   BaseLifeState,
   BaseRuntimeState,
   BattleFundSummary,
   BattleKind,
   NationLedgerEntry,
+  NationWpExchangeConfig,
   PilotAccount,
+  SectorDefinition,
+  WpExchangeResult,
+  WpExchangeStatus,
 } from '../types/game';
-import { sanitizeBaseLifeConfig } from './baseLifeConfig';
+import {
+  DEFAULT_BASE_LIFE_CONFIG,
+  sanitizeBaseLifeConfig,
+} from './baseLifeConfig';
 import { getSectorFaction, neighbours } from './frontline';
-import { sanitizeNationConfig } from './nationConfig';
+import { DEFAULT_NATION_CONFIG, sanitizeNationConfig } from './nationConfig';
 import { appendNationLedger } from './nationInbox';
 
 export interface ApplyBattleFundInput {
@@ -218,6 +226,149 @@ export function applyBattleFund(
       taxCr,
       taxWp,
       capped,
+    },
+  };
+}
+
+/**
+ * Computes monthly WP -> CR exchange cap contributed by one base:
+ * `row.base + row.perLevel * sector.baseLevel + row.perTier * (life?.tier ?? startTierByType)`
+ * where `row = cfg.capital` when `sector.baseType === 'capital'` else `cfg.normal`.
+ */
+export function getBaseWpExchangeCap(
+  sector: Pick<SectorDefinition, 'baseType' | 'baseLevel'>,
+  state: Pick<BaseRuntimeState, 'life'> | undefined,
+  cfg: NationWpExchangeConfig = DEFAULT_NATION_CONFIG.wpExchange,
+  baseLifeCfg?: Partial<BaseLifeConfig> | null
+): number {
+  const row = sector.baseType === 'capital' ? cfg.capital : cfg.normal;
+  const resolvedLife = baseLifeCfg
+    ? sanitizeBaseLifeConfig(baseLifeCfg)
+    : DEFAULT_BASE_LIFE_CONFIG;
+  const fallbackTier = resolvedLife.startTierByType[sector.baseType] ?? 1;
+  const tier = state?.life?.tier ?? fallbackTier;
+  const level = Math.max(0, Math.floor(sector.baseLevel || 0));
+  return Math.max(
+    0,
+    Math.round(row.base + row.perLevel * level + row.perTier * tier)
+  );
+}
+
+/**
+ * Computes total monthly WP -> CR exchange status across ALL currently held allied bases.
+ */
+export function getWpExchangeStatus(
+  pilot: Pick<
+    PilotAccount,
+    'baseStates' | 'campaignMonth' | 'nationWp' | 'wpExchange'
+  >,
+  adminCfg?: Pick<AdminConfig, 'nation' | 'baseLife'> | null,
+  nodes: readonly SectorDefinition[] = getMapNodes()
+): WpExchangeStatus {
+  const nationCfg = sanitizeNationConfig(adminCfg?.nation);
+  const baseLifeCfg = sanitizeBaseLifeConfig(adminCfg?.baseLife);
+  const wpExCfg = nationCfg.wpExchange;
+
+  let cap = 0;
+  for (const sector of nodes) {
+    const state = pilot.baseStates?.[sector.id];
+    const faction = state?.faction ?? sector.initialFaction;
+    if (faction !== 'allied') continue;
+    cap += getBaseWpExchangeCap(sector, state, wpExCfg, baseLifeCfg);
+  }
+
+  const currentMonth = Math.max(1, Math.floor(pilot.campaignMonth || 1));
+  const used =
+    pilot.wpExchange && pilot.wpExchange.month === currentMonth
+      ? Math.max(0, Math.round(pilot.wpExchange.usedWp))
+      : 0;
+  const remaining = Math.max(0, cap - used);
+  const rate = Math.max(0, Math.round(wpExCfg.rateCrPerWp));
+  const nationWp = Math.max(0, Math.round(pilot.nationWp ?? 0));
+
+  return {
+    cap,
+    used,
+    remaining,
+    rate,
+    nationWp,
+  };
+}
+
+export interface ExchangeNationWpEngineResult extends WpExchangeResult {
+  pilot?: PilotAccount;
+}
+
+/**
+ * One-way exchange from Nation WP (`pilot.nationWp`) into Nation CR (`pilot.nationFund`),
+ * clamped by available `nationWp` and monthly remaining cap, and logged in `nationLedger`
+ * as both `+CR` and `-WP` (`currency: 'wp'`). There is intentionally NO CR -> WP path.
+ */
+export function applyExchangeNationWp(
+  pilot: PilotAccount,
+  wp: number,
+  adminCfg?: Pick<AdminConfig, 'nation' | 'baseLife'> | null,
+  nodes: readonly SectorDefinition[] = getMapNodes()
+): ExchangeNationWpEngineResult {
+  const nationCfg = sanitizeNationConfig(adminCfg?.nation);
+  if (!nationCfg.switches.wpExchange) {
+    return { ok: false, reason: 'switch_off' };
+  }
+
+  const requested =
+    typeof wp === 'number' && Number.isFinite(wp) ? Math.floor(wp) : 0;
+  if (requested <= 0) {
+    return { ok: false, reason: 'bad_amount' };
+  }
+
+  const status = getWpExchangeStatus(pilot, adminCfg, nodes);
+  if (status.nationWp <= 0) {
+    return { ok: false, reason: 'no_wp', remaining: status.remaining };
+  }
+  if (status.remaining <= 0) {
+    return { ok: false, reason: 'cap_reached', remaining: 0 };
+  }
+
+  const amount = Math.min(requested, status.nationWp, status.remaining);
+  const crGained = amount * status.rate;
+  const nextNationWp = status.nationWp - amount;
+  const nextNationFund =
+    Math.max(0, Math.round(pilot.nationFund ?? 0)) + crGained;
+  const currentMonth = Math.max(1, Math.floor(pilot.campaignMonth || 1));
+  const nextUsedWp = status.used + amount;
+  const nextRemaining = Math.max(0, status.cap - nextUsedWp);
+  const day = Math.max(0, Math.floor(pilot.worldClock?.worldDay ?? 0));
+
+  const entries: NationLedgerEntry[] = [];
+  if (crGained > 0) {
+    entries.push({ day, kind: 'wp_exchange', amount: crGained });
+  }
+  entries.push({
+    day,
+    kind: 'wp_exchange',
+    amount: -amount,
+    currency: 'wp',
+  });
+  const nextLedger = appendNationLedger(
+    pilot.nationLedger,
+    entries,
+    nationCfg.ledgerSize
+  );
+
+  return {
+    ok: true,
+    wpSpent: amount,
+    crGained,
+    remaining: nextRemaining,
+    pilot: {
+      ...pilot,
+      nationWp: nextNationWp,
+      nationFund: nextNationFund,
+      wpExchange: {
+        month: currentMonth,
+        usedWp: nextUsedWp,
+      },
+      nationLedger: nextLedger,
     },
   };
 }
