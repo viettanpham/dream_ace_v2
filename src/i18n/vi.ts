@@ -5391,4 +5391,102 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.shieldRegen.aegisSunderEx': 'Đòn 1.000 ST lên khiên gây {dmg} ST khiên',
   'admin.shieldRegen.crackedMultEx': 'Chiêu 1.000 ST lên khiên nứt thành {dmg} ST',
   'admin.shieldRegen.crackedTurnsEx': 'Địch vỡ khiên chịu Khiên nứt trong {x} lượt',
+  'admin.hint.supply-economy.maxUses':
+    'Tổng số lần một đơn vị được dùng vật tư trong cả trận đấu.',
+  'admin.hint.supply-economy.spPriceMult':
+    'Hệ số nhân giá bán các vật tư hồi SP trong cửa hàng vật tư.',
+  'admin.hint.supply-economy.scanCount':
+    'Số tàu địch tối đa bị lộ tàng hình mỗi lần kích hoạt Thiết bị quét.',
+  'admin.hint.supply-economy.buffMult':
+    'Phần trăm nhân thêm hiệu quả buff ATK, DEF hoặc Crit từ vật tư chiến đấu.',
+  'admin.hint.supply-economy.limitMult':
+    'Nhân số lần dùng vật tư tối đa mỗi trận cho từng phe theo loại trận.',
+  'admin.supplyEconomy.maxUsesEx':
+    'Một tàu dùng tối đa {x} lượt vật tư suốt 1 trận',
+  'admin.supplyEconomy.spPriceMultEx':
+    'Vật tư SP giá gốc 100 CR → bán {price} CR',
+  'admin.supplyEconomy.scanCountEx':
+    'Quét 1 lần làm lộ tối đa {x} mục tiêu địch',
+  'admin.supplyEconomy.limitMultEx':
+    'Giới hạn gốc {base} lần x {mult} = {total} lần dùng',
+  'admin.battleRewards.defeatExpEx':
+    'Trận thắng được 1.000 EXP → thua nhận {x} EXP',
+  'admin.battleRewards.defeatCreditEx':
+    'Trận thắng được 1.000 CR → thua nhận {x} CR',
+  'admin.battleRewards.defeatWpEx':
+    'Trận thắng được 100 WP → thua nhận {x} WP',
+  'admin.battleRewards.retreatRewardEx':
+    'Phần thưởng thua 100 CR → rút lui giữ {x} CR',
+  'admin.rewardMultEx': 'Thắng gốc 1.000 CR → nhận {cr} CR',
+  'admin.hint.supply-rewards.tiers':
+    'Giới hạn bậc thấp nhất và cao nhất của vật tư rơi ngẫu nhiên.',
+  'admin.hint.supply-rewards.source':
+    'Xác suất rơi vật tư và số lượng tối thiểu/tối đa cho từng nguồn thưởng.',
+  'admin.hint.supply-rewards.crate':
+    'Số loại vật tư khác nhau và số lượng mỗi loại khi mở 1 Hòm vật tư.',
+  'admin.hint.npc-supply.enabled':
+    'Cho phép tàu đồng minh và địch mang theo vật tư và tự dùng trong trận.',
+  'admin.hint.npc-supply.emergencyEnabled':
+    'Cho phép NPC xin tiếp tế bổ sung giữa trận khi cạn vật tư hoặc nguy cấp.',
+  'admin.hint.npc-supply.qtyMin':
+    'Số lượng nhỏ nhất của mỗi loại vật tư mà một NPC mang khi vào trận.',
+  'admin.hint.npc-supply.qtyMax':
+    'Số lượng lớn nhất của mỗi loại vật tư mà một NPC mang khi vào trận.',
+  'admin.hint.npc-supply.maxPerType':
+    'Số lần tối đa một NPC được dùng cùng 1 loại vật tư trong 1 trận.',
+  'admin.hint.npc-supply.typesMin':
+    'Số loại vật tư khác nhau tối thiểu được cấp cho mỗi NPC.',
+  'admin.hint.npc-supply.typesMax':
+    'Số loại vật tư khác nhau tối đa được cấp cho mỗi NPC.',
+  'admin.hint.npc-supply.emptyMobPct':
+    'Xác suất kẻ địch thường (không phải Boss) vào trận với túi vật tư trống.',
+  'admin.hint.npc-supply.threshHp':
+    'Mức HP còn lại dưới ngưỡng này khiến NPC tự dùng vật tư hồi máu.',
+  'admin.hint.npc-supply.threshShield':
+    'Mức Khiên còn lại dưới ngưỡng này khiến NPC tự dùng vật tư hồi khiên.',
+  'admin.hint.npc-supply.threshSp':
+    'Mức SP còn lại dưới ngưỡng này khiến NPC tự dùng vật tư hồi SP.',
+  'admin.hint.npc-supply.drain':
+    'Điểm quân nhu khu vực bị trừ mỗi trận khi cấp phát vật tư cho NPC.',
+  'admin.hint.npc-supply.regen':
+    'Điểm quân nhu khu vực tự động phục hồi sau mỗi lần qua tháng mới.',
+  'admin.npcSupply.qtyMinEx': 'Mỗi loại NPC mang ít nhất {x} cái',
+  'admin.npcSupply.qtyMaxEx': 'Mỗi loại NPC mang tối đa {x} cái',
+  'admin.npcSupply.maxPerTypeEx': 'Một NPC dùng tối đa {x} lần/loại/trận',
+  'admin.npcSupply.typesMinEx': 'Mỗi NPC có ít nhất {x} loại vật tư khác nhau',
+  'admin.npcSupply.typesMaxEx': 'Mỗi NPC có tối đa {x} loại vật tư khác nhau',
+  'admin.npcSupply.emptyMobPctEx':
+    '100 quái thường có khoảng {x} con không mang vật tư',
+  'admin.npcSupply.threshHpEx': 'HP tụt dưới {x}% → NPC tự dùng vật tư hồi',
+  'admin.npcSupply.threshShieldEx':
+    'Khiên tụt dưới {x}% → NPC tự dùng vật tư hồi',
+  'admin.npcSupply.threshSpEx': 'SP tụt dưới {x}% → NPC tự dùng vật tư hồi',
+  'admin.npcSupply.drainEx': 'Kho 100 điểm sau 1 trận còn {rem} điểm',
+  'admin.npcSupply.regenEx': 'Qua 1 tháng kho khu vực hồi thêm +{x} điểm',
+  'admin.hint.npc-buff-cards.enabled':
+    'Bật ngẫu nhiên các thẻ buff đầu trận cho tàu NPC cả hai phe.',
+  'admin.hint.npc-buff-cards.includeStructure':
+    'Cho phép pháo đài và công trình phòng thủ cũng nhận thẻ buff đầu trận.',
+  'admin.hint.npc-buff-cards.allyChance':
+    'Xác suất mỗi tàu NPC đồng minh được kích hoạt thẻ buff khi vào trận.',
+  'admin.hint.npc-buff-cards.enemyChance':
+    'Xác suất mỗi tàu NPC phe địch được kích hoạt thẻ buff khi vào trận.',
+  'admin.hint.npc-buff-cards.minLevel':
+    'Cấp GEAR nhỏ nhất để NPC bắt đầu có cơ hội mang thẻ buff đầu trận.',
+  'admin.hint.npc-buff-cards.maxTier':
+    'Bậc thẻ buff cao nhất (T1–T5) mà NPC có thể quay ra trong trận.',
+  'admin.hint.npc-buff-cards.levelPerTier':
+    'Số cấp GEAR cần tăng để trần bậc thẻ buff của NPC tăng thêm +1 bậc.',
+  'admin.hint.npc-buff-cards.maxKindsPerUnit':
+    'Số loại thẻ buff tối đa một tàu NPC có thể sở hữu cùng lúc.',
+  'admin.hint.npc-buff-cards.kinds':
+    'Tích chọn những loại buff NPC được phép quay ra khi vào trận.',
+  'admin.hint.voice-lines.enabled':
+    'Bật bong bóng thoại ngắn của phi công khi xảy ra tình huống trong trận.',
+  'admin.hint.voice-lines.cooldown':
+    'Số hành động giãn cách tối thiểu trước khi cùng một tàu nói tiếp.',
+  'admin.hint.voice-lines.maxPerRound':
+    'Tổng số câu thoại tối đa được phép hiển thị trong một vòng chiến đấu.',
+  'admin.hint.voice-lines.chances':
+    'Phần trăm xác suất kích hoạt câu thoại khi tình huống chiến đấu tương ứng xảy ra.',
 };

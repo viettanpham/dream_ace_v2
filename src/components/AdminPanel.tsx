@@ -4097,6 +4097,16 @@ export function AdminPanel() {
                         </button>
                       ))}
                     </div>
+                    <div
+                      data-testid="admin-reward-mult-ex"
+                      className="text-[11px] text-amber-300/90 leading-snug font-mono-nums"
+                    >
+                      {t('admin.rewardMultEx', {
+                        cr: (1000 * adminConfig.rewardMultiplier).toLocaleString(
+                          'vi-VN'
+                        ),
+                      })}
+                    </div>
                   </div>
                 </AdminSection>
 

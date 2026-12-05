@@ -8,10 +8,13 @@ import {
 import { useI18n } from '../../i18n';
 import { useGameStore } from '../../store/useGameStore';
 import type { VoiceConfig, VoiceTrigger } from '../../types/game';
+import { AdminFieldHint } from './AdminFieldHint';
 
 interface DraftNumberFieldProps {
   testId: string;
   label: string;
+  hintText?: string;
+  hintTestId?: string;
   exampleTestId: string;
   renderExample: (val: number) => string;
   value: number;
@@ -23,6 +26,8 @@ interface DraftNumberFieldProps {
 function DraftNumberField({
   testId,
   label,
+  hintText,
+  hintTestId,
   exampleTestId,
   renderExample,
   value,
@@ -86,6 +91,7 @@ function DraftNumberField({
           className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
         />
       </label>
+      {hintText && <AdminFieldHint testId={hintTestId} text={hintText} />}
       <div
         data-testid={exampleTestId}
         className="text-[11px] text-cyan-300/90 leading-snug"
@@ -211,20 +217,28 @@ export function VoiceAdminBlock() {
         </button>
       </div>
 
-      <label className="flex items-center justify-between gap-2 px-2.5 py-2 rounded border border-slate-800 bg-slate-900/70 cursor-pointer">
-        <span className="text-xs text-slate-200">{t('admin.voiceEnabled')}</span>
-        <input
-          type="checkbox"
-          data-testid="admin-voice-enabled"
-          checked={cfg.enabled}
-          onChange={(e) => updateCfg({ enabled: e.target.checked })}
-          className="w-4 h-4 accent-cyan-400 cursor-pointer shrink-0"
+      <div className="space-y-1">
+        <label className="flex items-center justify-between gap-2 px-2.5 py-2 rounded border border-slate-800 bg-slate-900/70 cursor-pointer">
+          <span className="text-xs text-slate-200">{t('admin.voiceEnabled')}</span>
+          <input
+            type="checkbox"
+            data-testid="admin-voice-enabled"
+            checked={cfg.enabled}
+            onChange={(e) => updateCfg({ enabled: e.target.checked })}
+            className="w-4 h-4 accent-cyan-400 cursor-pointer shrink-0"
+          />
+        </label>
+        <AdminFieldHint
+          testId="admin-hint-voice-lines-enabled"
+          text={t('admin.hint.voice-lines.enabled')}
         />
-      </label>
+      </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
         <DraftNumberField
           testId="admin-voice-cooldown"
+          hintTestId="admin-hint-voice-lines-cooldown"
+          hintText={t('admin.hint.voice-lines.cooldown')}
           exampleTestId="admin-voice-ex-cooldown"
           label={t('admin.voiceCooldown')}
           value={cfg.actionCooldown}
@@ -240,6 +254,8 @@ export function VoiceAdminBlock() {
 
         <DraftNumberField
           testId="admin-voice-max-per-round"
+          hintTestId="admin-hint-voice-lines-maxPerRound"
+          hintText={t('admin.hint.voice-lines.maxPerRound')}
           exampleTestId="admin-voice-ex-max-per-round"
           label={t('admin.voiceMaxPerRound')}
           value={cfg.maxPerRound}
@@ -254,6 +270,10 @@ export function VoiceAdminBlock() {
         <div className="text-[11px] font-semibold text-slate-300">
           {t('admin.voiceChancesLabel')}
         </div>
+        <AdminFieldHint
+          testId="admin-hint-voice-lines-chances"
+          text={t('admin.hint.voice-lines.chances')}
+        />
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           {VOICE_TRIGGERS.map((trigger) => (
             <DraftNumberField

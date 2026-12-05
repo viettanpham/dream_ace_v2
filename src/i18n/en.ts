@@ -5395,6 +5395,104 @@ export const EN_TRANSLATIONS = {
     '1,000 dmg skill vs cracked shield deals {dmg}',
   'admin.shieldRegen.crackedTurnsEx':
     'Shield-broken enemy suffers Shield Cracked for {x} turn(s)',
+  'admin.hint.supply-economy.maxUses':
+    'Maximum total times a single ship can use supplies in one battle.',
+  'admin.hint.supply-economy.spPriceMult':
+    'Price multiplier applied to SP-restoring supplies in the supply shop.',
+  'admin.hint.supply-economy.scanCount':
+    'Maximum stealthed enemy ships revealed per Scanner supply activation.',
+  'admin.hint.supply-economy.buffMult':
+    'Percentage multiplier for ATK, DEF, and Crit buffs granted by combat supplies.',
+  'admin.hint.supply-economy.limitMult':
+    'Per-side, per-battle-type multiplier for max supply uses per battle.',
+  'admin.supplyEconomy.maxUsesEx':
+    'One ship can use supplies up to {x} time(s) per battle',
+  'admin.supplyEconomy.spPriceMultEx':
+    'Base 100 CR SP supply → sold for {price} CR',
+  'admin.supplyEconomy.scanCountEx':
+    'One scan reveals up to {x} enemy target(s)',
+  'admin.supplyEconomy.limitMultEx':
+    'Base {base} uses x {mult} = {total} use(s)',
+  'admin.battleRewards.defeatExpEx':
+    '1,000 EXP victory → defeat awards {x} EXP',
+  'admin.battleRewards.defeatCreditEx':
+    '1,000 CR victory → defeat awards {x} CR',
+  'admin.battleRewards.defeatWpEx':
+    '100 WP victory → defeat awards {x} WP',
+  'admin.battleRewards.retreatRewardEx':
+    '100 CR defeat reward → retreat keeps {x} CR',
+  'admin.rewardMultEx': 'Base 1,000 CR win → receive {cr} CR',
+  'admin.hint.supply-rewards.tiers':
+    'Minimum and maximum supply tiers eligible to drop randomly.',
+  'admin.hint.supply-rewards.source':
+    'Drop probability and min/max stack quantity for each reward source.',
+  'admin.hint.supply-rewards.crate':
+    'Number of distinct supply types and quantity per type inside a Supply Crate.',
+  'admin.hint.npc-supply.enabled':
+    'Allow allied and enemy NPC ships to carry and use supplies in battle.',
+  'admin.hint.npc-supply.emergencyEnabled':
+    'Allow NPCs to call emergency resupply mid-battle when out or critical.',
+  'admin.hint.npc-supply.qtyMin':
+    'Minimum quantity of each supply type carried by an NPC into battle.',
+  'admin.hint.npc-supply.qtyMax':
+    'Maximum quantity of each supply type carried by an NPC into battle.',
+  'admin.hint.npc-supply.maxPerType':
+    'Max times an NPC can use the same supply type in one battle.',
+  'admin.hint.npc-supply.typesMin':
+    'Minimum distinct supply types issued to each NPC.',
+  'admin.hint.npc-supply.typesMax':
+    'Maximum distinct supply types issued to each NPC.',
+  'admin.hint.npc-supply.emptyMobPct':
+    'Chance non-Boss enemies enter battle with an empty supply pack.',
+  'admin.hint.npc-supply.threshHp':
+    'Remaining HP % below which NPCs auto-use HP healing supplies.',
+  'admin.hint.npc-supply.threshShield':
+    'Remaining Shield % below which NPCs auto-use shield supplies.',
+  'admin.hint.npc-supply.threshSp':
+    'Remaining SP % below which NPCs auto-use SP supplies.',
+  'admin.hint.npc-supply.drain':
+    'Sector supply stock drained per battle when issuing supplies to NPCs.',
+  'admin.hint.npc-supply.regen':
+    'Sector supply stock automatically restored at the start of each month.',
+  'admin.npcSupply.qtyMinEx': 'NPC carries at least {x} of each type',
+  'admin.npcSupply.qtyMaxEx': 'NPC carries up to {x} of each type',
+  'admin.npcSupply.maxPerTypeEx': 'One NPC uses up to {x} time(s)/type/battle',
+  'admin.npcSupply.typesMinEx': 'Each NPC gets at least {x} supply type(s)',
+  'admin.npcSupply.typesMaxEx': 'Each NPC gets at most {x} supply type(s)',
+  'admin.npcSupply.emptyMobPctEx':
+    '~{x} out of 100 normal enemies spawn without supplies',
+  'admin.npcSupply.threshHpEx': 'HP drops below {x}% → NPC auto-uses heal',
+  'admin.npcSupply.threshShieldEx':
+    'Shield drops below {x}% → NPC auto-uses shield item',
+  'admin.npcSupply.threshSpEx': 'SP drops below {x}% → NPC auto-uses SP item',
+  'admin.npcSupply.drainEx': '100-pt sector stock becomes {rem} after 1 battle',
+  'admin.npcSupply.regenEx': 'Each new month restores +{x} stock point(s)',
+  'admin.hint.npc-buff-cards.enabled':
+    'Enable random start-of-battle buff cards for NPC ships on both sides.',
+  'admin.hint.npc-buff-cards.includeStructure':
+    'Allow forts and defense structures to receive start-of-battle buff cards.',
+  'admin.hint.npc-buff-cards.allyChance':
+    'Probability each allied NPC ship activates buff cards upon entering battle.',
+  'admin.hint.npc-buff-cards.enemyChance':
+    'Probability each enemy NPC ship activates buff cards upon entering battle.',
+  'admin.hint.npc-buff-cards.minLevel':
+    'Minimum GEAR level required before NPCs can roll start-of-battle buff cards.',
+  'admin.hint.npc-buff-cards.maxTier':
+    'Highest buff card tier (T1–T5) NPCs can roll in battle.',
+  'admin.hint.npc-buff-cards.levelPerTier':
+    'GEAR levels required to raise the NPC buff card tier cap by +1 tier.',
+  'admin.hint.npc-buff-cards.maxKindsPerUnit':
+    'Maximum distinct buff card types a single NPC ship can hold at once.',
+  'admin.hint.npc-buff-cards.kinds':
+    'Select which buff types NPCs are allowed to roll upon entering battle.',
+  'admin.hint.voice-lines.enabled':
+    'Show short pilot speech bubbles when triggers fire during battle.',
+  'admin.hint.voice-lines.cooldown':
+    'Minimum actions before the same ship can trigger another voice line.',
+  'admin.hint.voice-lines.maxPerRound':
+    'Maximum total voice lines allowed across all ships in a single round.',
+  'admin.hint.voice-lines.chances':
+    'Trigger percentage chance for a pilot voice line when each combat event occurs.',
 } as const;
 
 export type TranslationKey = keyof typeof EN_TRANSLATIONS;

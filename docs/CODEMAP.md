@@ -658,3 +658,13 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/i18n/vi.ts — START-LAYERS-1 added Vietnamese `admin.worldGen.startLayers.*` strings
 - src/i18n/en.ts — START-LAYERS-1 added matching English `admin.worldGen.startLayers.*` strings
 - src/engine/__tests__/startLayers1.test.ts — START-LAYERS-1 3 tests covering `startLayers: 0` identity, `startLayers: 2` 30-node ring/raid layout, and 12-node clamp + `WorldGenAdminBlock` UI
+- src/components/admin/SupplyEconomyAdminBlock.tsx — ADMIN-DESC-3b added 5 `AdminFieldHint`s (`maxUses`, `spPriceMult`, `scanCount`, `buffMult`, `limitMult`) + 9 live examples (`getEffectiveSupplyBattleLimit`)
+- src/components/admin/BattleRewardsAdminBlock.tsx — ADMIN-DESC-3b added 4 missing live examples for `defeatExpPct`, `defeatCreditPct`, `defeatWpPct`, and `retreatRewardPct`
+- src/components/AdminPanel.tsx — ADMIN-DESC-3b added `admin-reward-mult-ex` live example under `reward-mult`
+- src/components/admin/SupplyRewardsAdminBlock.tsx — ADMIN-DESC-3b added 5 `AdminFieldHint`s covering tier bounds, 3 reward sources, and supply crate contents
+- src/components/admin/NpcSupplyAdminBlock.tsx — ADMIN-DESC-3b added 13 `AdminFieldHint`s (2 toggles + 11 fields) + 11 live examples in `DraftNumberField`
+- src/components/admin/NpcBuffCardsAdminBlock.tsx — ADMIN-DESC-3b added 9 `AdminFieldHint`s (2 toggles, 6 numeric fields, and buff kinds list; `includeBoss` skipped)
+- src/components/admin/VoiceAdminBlock.tsx — ADMIN-DESC-3b added 4 `AdminFieldHint`s (`enabled`, `cooldown`, `maxPerRound`, and 12-trigger `chances` group)
+- src/i18n/vi.ts — ADMIN-DESC-3b added 34 `admin.hint.*` Vietnamese hints + 20 live example templates for battle part-2 sections
+- src/i18n/en.ts — ADMIN-DESC-3b added matching 34 `admin.hint.*` English hints + 20 live example templates for battle part-2 sections
+- src/components/__tests__/admindesc3b.test.tsx — ADMIN-DESC-3b 3 tests covering 7 battle part-2 sections, 54-key `vi`/`en` parity, and dynamic live examples
