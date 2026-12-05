@@ -2104,6 +2104,18 @@ export function AdminPanel() {
                           }}
                           className="w-full h-9 px-2.5 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
                         />
+                        <AdminFieldHint
+                          testId="admin-hint-shop-stock-minStock"
+                          text={t('admin.hint.shop-stock.minStock')}
+                        />
+                        <span
+                          data-testid="admin-shop-stock-min-ex"
+                          className="text-[11px] text-slate-400 leading-snug block font-mono-nums"
+                        >
+                          {t('admin.shopStock.minStockEx', {
+                            x: adminConfig.shopMinStock,
+                          })}
+                        </span>
                       </label>
 
                       <label className="space-y-1 block min-w-0">
@@ -2124,6 +2136,18 @@ export function AdminPanel() {
                           }}
                           className="w-full h-9 px-2.5 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
                         />
+                        <AdminFieldHint
+                          testId="admin-hint-shop-stock-maxStock"
+                          text={t('admin.hint.shop-stock.maxStock')}
+                        />
+                        <span
+                          data-testid="admin-shop-stock-max-ex"
+                          className="text-[11px] text-slate-400 leading-snug block font-mono-nums"
+                        >
+                          {t('admin.shopStock.maxStockEx', {
+                            x: adminConfig.shopMaxStock,
+                          })}
+                        </span>
                       </label>
 
                       <label className="space-y-1 block min-w-0">
@@ -2150,6 +2174,16 @@ export function AdminPanel() {
                           }
                           className="w-full h-9 px-2.5 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
                         />
+                        <span
+                          data-testid="admin-shop-stock-price-mult-ex"
+                          className="text-[11px] text-slate-400 leading-snug block font-mono-nums"
+                        >
+                          {t('admin.shopStock.priceMultEx', {
+                            val: Math.round(
+                              1000 * adminConfig.shopPriceMultiplier
+                            ).toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-US'),
+                          })}
+                        </span>
                       </label>
                     </div>
 
@@ -2187,6 +2221,14 @@ export function AdminPanel() {
                               }
                               className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
                             />
+                            <span
+                              data-testid={`admin-shop-stock-rarity-${r}-ex`}
+                              className="text-[11px] text-slate-400 leading-snug block font-mono-nums"
+                            >
+                              {t('admin.shopStock.rarityWeightEx', {
+                                x: adminConfig.shopRarityWeights[r],
+                              })}
+                            </span>
                           </label>
                         ))}
                       </div>
@@ -2279,6 +2321,10 @@ export function AdminPanel() {
                         ))}
                       </select>
                     </div>
+                    <AdminFieldHint
+                      testId="admin-hint-shop-force-add-selectors"
+                      text={t('admin.hint.shop-force-add.selectors')}
+                    />
                     <button
                       type="button"
                       onClick={() => {
@@ -2328,6 +2374,40 @@ export function AdminPanel() {
                       ['supplyWpDupWeight', t('admin.supplyWpDupWeight'), MIN_SUPPLY_WP_DUP_WEIGHT, MAX_SUPPLY_WP_DUP_WEIGHT, 0.05, 'admin-supply-shop-wp-dup-weight'],
                       ['supplyWpMaxCopies', t('admin.supplyWpMaxCopies'), MIN_SUPPLY_WP_MAX_COPIES, MAX_SUPPLY_WP_MAX_COPIES, 1, 'admin-supply-shop-wp-max-copies'],
                     ];
+                    const supFieldHintMap: Record<keyof typeof supCfg, string> = {
+                      supplyShopMinTypes: t('admin.hint.supply-shop.minTypes'),
+                      supplyShopMaxTypes: t('admin.hint.supply-shop.maxTypes'),
+                      supplyShopMinQty: t('admin.hint.supply-shop.minQty'),
+                      supplyShopMaxQty: t('admin.hint.supply-shop.maxQty'),
+                    };
+                    const supFieldExMap: Record<keyof typeof supCfg, string> = {
+                      supplyShopMinTypes: t('admin.supplyShop.minTypesEx', { x: supCfg.supplyShopMinTypes }),
+                      supplyShopMaxTypes: t('admin.supplyShop.maxTypesEx', { x: supCfg.supplyShopMaxTypes }),
+                      supplyShopMinQty: t('admin.supplyShop.minQtyEx', { x: supCfg.supplyShopMinQty }),
+                      supplyShopMaxQty: t('admin.supplyShop.maxQtyEx', { x: supCfg.supplyShopMaxQty }),
+                    };
+                    const supExtraHintMap: Record<keyof typeof supExtraCfg, string> = {
+                      supplyShopMaxRefreshes: t('admin.hint.supply-shop.maxRefreshes'),
+                      supplyShopRefreshBaseCost: t('admin.hint.supply-shop.refreshBaseCost'),
+                      supplyWpPriceDivisor: t('admin.hint.supply-shop.wpPriceDivisor'),
+                      supplyWpMinTier: t('admin.hint.supply-shop.wpMinTier'),
+                      supplyWpDupWeight: t('admin.hint.supply-shop.wpDupWeight'),
+                      supplyWpMaxCopies: t('admin.hint.supply-shop.wpMaxCopies'),
+                    };
+                    const supExtraExMap: Record<keyof typeof supExtraCfg, string> = {
+                      supplyShopMaxRefreshes: t('admin.supplyShop.maxRefreshesEx', { x: supExtraCfg.supplyShopMaxRefreshes }),
+                      supplyShopRefreshBaseCost: t('admin.supplyShop.refreshBaseCostEx', {
+                        x: supExtraCfg.supplyShopRefreshBaseCost.toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-US'),
+                      }),
+                      supplyWpPriceDivisor: t('admin.supplyShop.wpPriceDivisorEx', {
+                        val: supExtraCfg.supplyWpPriceDivisor > 0
+                          ? Math.max(1, Math.round(1000 / supExtraCfg.supplyWpPriceDivisor)).toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-US')
+                          : '0',
+                      }),
+                      supplyWpMinTier: t('admin.supplyShop.wpMinTierEx', { x: supExtraCfg.supplyWpMinTier }),
+                      supplyWpDupWeight: t('admin.supplyShop.wpDupWeightEx', { x: supExtraCfg.supplyWpDupWeight }),
+                      supplyWpMaxCopies: t('admin.supplyShop.wpMaxCopiesEx', { x: supExtraCfg.supplyWpMaxCopies }),
+                    };
                     return (
                       <div data-testid="admin-supply-shop-section" className="space-y-2.5">
                         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -2358,6 +2438,16 @@ export function AdminPanel() {
                                 onChange={(e) => updateSup({ [key]: Number(e.target.value) })}
                                 className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
                               />
+                              <AdminFieldHint
+                                testId={`admin-hint-supply-shop-${key}`}
+                                text={supFieldHintMap[key]}
+                              />
+                              <span
+                                data-testid={`${testId}-ex`}
+                                className="text-[11px] text-slate-400 leading-snug block font-mono-nums"
+                              >
+                                {supFieldExMap[key]}
+                              </span>
                             </label>
                           ))}
                         </div>
@@ -2375,6 +2465,16 @@ export function AdminPanel() {
                                 onChange={(e) => updateSupExtra({ [key]: Number(e.target.value) })}
                                 className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
                               />
+                              <AdminFieldHint
+                                testId={`admin-hint-supply-shop-${key}`}
+                                text={supExtraHintMap[key]}
+                              />
+                              <span
+                                data-testid={`${testId}-ex`}
+                                className="text-[11px] text-slate-400 leading-snug block font-mono-nums"
+                              >
+                                {supExtraExMap[key]}
+                              </span>
                             </label>
                           ))}
                         </div>

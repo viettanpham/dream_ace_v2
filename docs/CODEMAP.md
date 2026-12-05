@@ -692,4 +692,10 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/i18n/vi.ts — ADMIN-DESC-6 added 10 `admin.hint.*` Vietnamese hints (`7` starter-event + `3` starter-slots) + 2 `admin.starterSlots.*Ex` live example templates
 - src/i18n/en.ts — ADMIN-DESC-6 added matching 10 `admin.hint.*` English hints + 2 `admin.starterSlots.*Ex` live example templates
 - src/components/__tests__/admindesc6.test.tsx — ADMIN-DESC-6 3 tests covering 12-key `vi`/`en` parity, `starter-event`/`starter-slots` hint rendering, and `starter-slots` live examples
+- src/components/AdminPanel.tsx — ADMIN-DESC-7a added hints & live examples for `shop-stock`, shared hint for `shop-force-add`, and 10 hints + live examples for `supply-shop`
+- src/components/admin/PriceTableAdminBlock.tsx — ADMIN-DESC-7a added `AdminFieldHint` on search input and shared override CR/WP column hints
+- src/components/ModuleDropAdminBlock.tsx — ADMIN-DESC-7a added 4 `AdminFieldHint`s (`factorPct`, `shopCount`, `statWeights`, `traitWeights`) + live grey examples on factor, shopCount, and all 10 weight inputs
+- src/i18n/vi.ts — ADMIN-DESC-7a added 20 `admin.hint.*` Vietnamese hints + 18 grey live example templates for shop part 1 sections
+- src/i18n/en.ts — ADMIN-DESC-7a added matching 20 `admin.hint.*` English hints + 18 live example templates for shop part 1 sections
+- src/components/__tests__/admindesc7a.test.tsx — ADMIN-DESC-7a 3 tests covering 38-key `vi`/`en` parity, 5-section `AdminFieldHint` rendering, and dynamic live examples
 

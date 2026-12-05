@@ -5716,6 +5716,87 @@ export const EN_TRANSLATIONS = {
     'Gear in this slot is created at Lv.{x}',
   'admin.starterSlots.qualityEx':
     'Rolled substats reach {x}% of the template max',
+  // ADMIN-DESC-7a: shop-stock
+  'admin.hint.shop-stock.minStock':
+    'Minimum equipment items stocked on each shop restock.',
+  'admin.hint.shop-stock.maxStock':
+    'Maximum equipment items stocked on each shop restock.',
+  'admin.shopStock.minStockEx':
+    'Each restock has at least {x} equipment item(s)',
+  'admin.shopStock.maxStockEx':
+    'Each restock has at most {x} equipment item(s)',
+  'admin.shopStock.priceMultEx':
+    'Base price 1,000 CR item → sold in shop for {val} CR',
+  'admin.shopStock.rarityWeightEx':
+    'Weight {x} sets the roll chance for this rarity',
+  // ADMIN-DESC-7a: price-table
+  'admin.hint.price-table.search':
+    'Quickly filter supplies or skill cards in the price table.',
+  'admin.hint.price-table.overrideCr':
+    'Override price (CR): Force a fixed purchase price (CR) instead of the default formula; leave blank to use default.',
+  'admin.hint.price-table.overrideWp':
+    'Override price (WP): Force a fixed purchase price (WP) instead of the default formula; leave blank to use default.',
+  // ADMIN-DESC-7a: shop-module-drop
+  'admin.hint.shop-module-drop.factorPct':
+    'Chance to drop an upgrade module instead of regular gear after a win.',
+  'admin.hint.shop-module-drop.shopCount':
+    'Fixed number of extra modules stocked on each shop restock.',
+  'admin.hint.shop-module-drop.statWeights':
+    'Roll weights for modules boosting these core stat groups.',
+  'admin.hint.shop-module-drop.traitWeights':
+    'Roll weights for modules carrying these special trait effects.',
+  'admin.moduleDrop.factorPctEx':
+    'At {x}%, roughly {x} of every 100 drops are modules',
+  'admin.moduleDrop.shopCountEx':
+    'Each shop restock adds {x} module(s)',
+  'admin.moduleDrop.statWeightEx':
+    'Weight {x} of total sets the roll chance for this stat',
+  'admin.moduleDrop.traitWeightEx':
+    'Weight {x} of total sets the roll chance for this trait',
+  // ADMIN-DESC-7a: shop-force-add
+  'admin.hint.shop-force-add.selectors':
+    'Choose the slot, template, tier, and rarity of the item to force-add to the shop.',
+  // ADMIN-DESC-7a: supply-shop
+  'admin.hint.supply-shop.minTypes':
+    'Minimum supply types stocked per Credit shop restock.',
+  'admin.hint.supply-shop.maxTypes':
+    'Maximum supply types stocked per Credit shop restock.',
+  'admin.hint.supply-shop.minQty':
+    'Minimum stock quantity per supply type on restock.',
+  'admin.hint.supply-shop.maxQty':
+    'Maximum stock quantity per supply type on restock.',
+  'admin.hint.supply-shop.maxRefreshes':
+    'Maximum CR shop refreshes allowed per cycle.',
+  'admin.hint.supply-shop.refreshBaseCost':
+    'Initial CR fee for the first supply shop refresh.',
+  'admin.hint.supply-shop.wpPriceDivisor':
+    'Divisor converting CR price to WP price in the WP Market.',
+  'admin.hint.supply-shop.wpMinTier':
+    'Lowest supply tier eligible to appear in the WP Market.',
+  'admin.hint.supply-shop.wpDupWeight':
+    'Weight adjusting how often duplicate supply types appear in the WP Market.',
+  'admin.hint.supply-shop.wpMaxCopies':
+    'Maximum slots the same supply type can take in one WP Market restock.',
+  'admin.supplyShop.minTypesEx':
+    'Credit shop stocks at least {x} supply type(s) per restock',
+  'admin.supplyShop.maxTypesEx':
+    'Credit shop stocks at most {x} supply type(s) per restock',
+  'admin.supplyShop.minQtyEx':
+    'Each supply slot holds at least {x} item(s)',
+  'admin.supplyShop.maxQtyEx':
+    'Each supply slot holds at most {x} item(s)',
+  'admin.supplyShop.maxRefreshesEx':
+    'Player can refresh the supply shop up to {x} time(s)',
+  'admin.supplyShop.refreshBaseCostEx':
+    'First shop refresh costs {x} CR',
+  'admin.supplyShop.wpPriceDivisorEx':
+    '1,000 CR item → converts to about {val} WP',
+  'admin.supplyShop.wpMinTierEx':
+    'WP Market only stocks supplies from tier T{x} up',
+  'admin.supplyShop.wpDupWeightEx':
+    'Weight {x} adjusts same-type repeat chance in WP Market',
+  'admin.supplyShop.wpMaxCopiesEx':
+    'Same supply type appears in at most {x} WP Market slot(s)',
 } as const;
 
 export type TranslationKey = keyof typeof EN_TRANSLATIONS;

@@ -5712,4 +5712,85 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
     'Đồ ở ô này được tạo ở Lv.{x}',
   'admin.starterSlots.qualityEx':
     'Chỉ số dòng roll đạt {x}% mức tối đa của mẫu đồ',
+  // ADMIN-DESC-7a: shop-stock
+  'admin.hint.shop-stock.minStock':
+    'Số trang bị ít nhất được bày trong mỗi đợt làm mới cửa hàng.',
+  'admin.hint.shop-stock.maxStock':
+    'Số trang bị nhiều nhất được bày trong mỗi đợt làm mới cửa hàng.',
+  'admin.shopStock.minStockEx':
+    'Mỗi lần restock có ít nhất {x} món trang bị',
+  'admin.shopStock.maxStockEx':
+    'Mỗi lần restock có tối đa {x} món trang bị',
+  'admin.shopStock.priceMultEx':
+    'Món giá gốc 1.000 CR → bán trong shop giá {val} CR',
+  'admin.shopStock.rarityWeightEx':
+    'Trọng số {x} quyết định tỉ lệ ra món độ hiếm này khi roll',
+  // ADMIN-DESC-7a: price-table
+  'admin.hint.price-table.search':
+    'Lọc nhanh danh sách vật tư hoặc thẻ kỹ năng trong bảng giá.',
+  'admin.hint.price-table.overrideCr':
+    'Giá ghi đè (CR): Ép giá mua cố định (CR) thay công thức mặc định; bỏ trống dùng giá gốc.',
+  'admin.hint.price-table.overrideWp':
+    'Giá ghi đè (WP): Ép giá mua cố định (WP) thay công thức mặc định; bỏ trống dùng giá gốc.',
+  // ADMIN-DESC-7a: shop-module-drop
+  'admin.hint.shop-module-drop.factorPct':
+    'Xác suất rơi module nâng cấp thay cho trang bị thường sau trận thắng.',
+  'admin.hint.shop-module-drop.shopCount':
+    'Số module cố định bày thêm vào cửa hàng mỗi đợt làm mới.',
+  'admin.hint.shop-module-drop.statWeights':
+    'Trọng số quay ngẫu nhiên module cộng nhóm chỉ số này.',
+  'admin.hint.shop-module-drop.traitWeights':
+    'Trọng số quay ngẫu nhiên module mang đặc tính kỹ thuật này.',
+  'admin.moduleDrop.factorPctEx':
+    'Với {x}%, cứ 100 lượt rơi đồ có khoảng {x} module',
+  'admin.moduleDrop.shopCountEx':
+    'Mỗi đợt restock shop có thêm {x} module',
+  'admin.moduleDrop.statWeightEx':
+    'Trọng số {x} trên tổng quyết định tỉ lệ ra nhóm chỉ số này',
+  'admin.moduleDrop.traitWeightEx':
+    'Trọng số {x} trên tổng quyết định tỉ lệ ra đặc tính này',
+  // ADMIN-DESC-7a: shop-force-add
+  'admin.hint.shop-force-add.selectors':
+    'Chọn vị trí, mẫu, bậc và độ hiếm của món đồ muốn ép thêm vào shop.',
+  // ADMIN-DESC-7a: supply-shop
+  'admin.hint.supply-shop.minTypes':
+    'Số loại vật tư ít nhất xuất hiện trong shop Credit mỗi đợt.',
+  'admin.hint.supply-shop.maxTypes':
+    'Số loại vật tư nhiều nhất xuất hiện trong shop Credit mỗi đợt.',
+  'admin.hint.supply-shop.minQty':
+    'Số lượng tồn kho ít nhất cho mỗi loại vật tư khi restock.',
+  'admin.hint.supply-shop.maxQty':
+    'Số lượng tồn kho nhiều nhất cho mỗi loại vật tư khi restock.',
+  'admin.hint.supply-shop.maxRefreshes':
+    'Số lượt bấm làm mới shop vật tư bằng CR tối đa mỗi chu kỳ.',
+  'admin.hint.supply-shop.refreshBaseCost':
+    'Chi phí CR ban đầu cho lần bấm làm mới shop vật tư đầu tiên.',
+  'admin.hint.supply-shop.wpPriceDivisor':
+    'Số chia từ giá CR sang giá WP khi bán vật tư trong Chợ WP.',
+  'admin.hint.supply-shop.wpMinTier':
+    'Bậc vật tư nhỏ nhất được phép xuất hiện trong Chợ WP.',
+  'admin.hint.supply-shop.wpDupWeight':
+    'Trọng số ưu tiên giảm/tăng khả năng ra trùng loại vật tư ở Chợ WP.',
+  'admin.hint.supply-shop.wpMaxCopies':
+    'Giới hạn số ô tối đa cho cùng 1 loại vật tư trong 1 đợt Chợ WP.',
+  'admin.supplyShop.minTypesEx':
+    'Mỗi đợt shop Credit bày ít nhất {x} loại vật tư',
+  'admin.supplyShop.maxTypesEx':
+    'Mỗi đợt shop Credit bày tối đa {x} loại vật tư',
+  'admin.supplyShop.minQtyEx':
+    'Mỗi ô vật tư có ít nhất {x} bình',
+  'admin.supplyShop.maxQtyEx':
+    'Mỗi ô vật tư có tối đa {x} bình',
+  'admin.supplyShop.maxRefreshesEx':
+    'Người chơi làm mới shop vật tư tối đa {x} lần',
+  'admin.supplyShop.refreshBaseCostEx':
+    'Bấm làm mới lần đầu tốn {x} CR',
+  'admin.supplyShop.wpPriceDivisorEx':
+    'Món giá 1.000 CR → quy đổi còn khoảng {val} WP',
+  'admin.supplyShop.wpMinTierEx':
+    'Chợ WP chỉ bán vật tư từ bậc T{x} trở lên',
+  'admin.supplyShop.wpDupWeightEx':
+    'Trọng số {x} điều chỉnh độ lặp lại cùng loại trong Chợ WP',
+  'admin.supplyShop.wpMaxCopiesEx':
+    'Cùng 1 loại vật tư xuất hiện tối đa {x} ô trong Chợ WP',
 };
