@@ -1693,6 +1693,7 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.group.nation-inbox': 'Ngân khố & hộp thư',
   'admin.group.nation-policies': 'Chính sách & hội đồng',
   'admin.group.nation-enemy': 'Phe địch',
+  'admin.group.nation-fund': 'Thưởng trận & đổi WP',
   'admin.group.display': 'Hiệu ứng & hiển thị',
   'admin.group.tools': 'Công cụ thử',
   'admin.group.system': 'Hệ thống',
@@ -4649,8 +4650,10 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.nation.switches.council': 'Hội đồng đề xuất',
   'admin.nation.switches.enemyLeaders': 'Lãnh đạo phe địch',
   'admin.nation.switches.enemyManagers': 'Trưởng căn cứ phe địch',
-  'admin.nation.switches.battleFund': 'Chia quỹ chiến trận',
-  'admin.nation.switches.wpExchange': 'Đổi WP lấy CR',
+  'admin.nation.switches.battleFund': 'Thưởng trận về căn cứ',
+  'admin.nation.switches.wpExchange': 'Đổi WP → CR',
+  'admin.nation.switches.battleFundNeedsEconomy':
+    'Cần bật Kinh tế căn cứ (Admin > Căn cứ > Công tắc)',
   'admin.nation.hr.seatsTitle': 'Số ghế theo cấp căn cứ',
   'admin.nation.hr.seatsEx': 'Thủ đô {capital} ghế, căn cứ khác {other} ghế',
   'admin.nation.hr.seatsExMixed':
@@ -5063,4 +5066,62 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.nation.enemyDoctrines.colLeader': 'Lãnh đạo & học thuyết',
   'admin.nation.enemyDoctrines.colEffects': 'Hiệu lực học thuyết',
   'admin.nation.enemyDoctrines.empty': 'Chưa có hiệu lực học thuyết',
+
+  // BATTLE-FUND-d Admin Nation Battle Fund
+  'admin.nationSection.battleFund.title': 'Thưởng trận về căn cứ',
+  'admin.nationSection.battleFund.desc':
+    'Tỉ lệ CR/WP theo loại trận, thuế quốc gia và trần tháng cho mỗi căn cứ',
+  'admin.nation.battleFund.kindCol': 'Loại trận',
+  'admin.nation.battleFund.crMinCol': 'CR từ (%)',
+  'admin.nation.battleFund.crMaxCol': 'CR đến (%)',
+  'admin.nation.battleFund.wpMinCol': 'WP từ (%)',
+  'admin.nation.battleFund.wpMaxCol': 'WP đến (%)',
+  'admin.nation.battleFund.kind.assault': 'Tấn công',
+  'admin.nation.battleFund.kind.defend': 'Phòng thủ',
+  'admin.nation.battleFund.kind.patrol': 'Tuần tra',
+  'admin.nation.battleFund.kind.mission': 'Nhiệm vụ',
+  'admin.nation.battleFund.kind.event': 'Sự kiện',
+  'admin.nation.battleFund.fixedHint': 'Cố định: nhập hai số bằng nhau',
+  'admin.nation.battleFund.taxCrPct': 'Thuế CR quốc gia (%)',
+  'admin.nation.battleFund.taxWpPct': 'Thuế WP quốc gia (%)',
+  'admin.nation.battleFund.taxEx':
+    'Mẫu 5.520 CR + 144 WP (100%): quốc gia {taxCr} CR + {taxWp} WP, căn cứ giữ {baseCr} CR + {baseWp} WP',
+  'admin.nation.battleFund.capCrPerBaseMonth': 'Trần CR/căn cứ/tháng',
+  'admin.nation.battleFund.capWpPerBaseMonth': 'Trần WP/căn cứ/tháng',
+  'admin.nation.battleFund.capHint': '0 = không giới hạn',
+  'admin.nation.battleFund.capEx':
+    'Trần tháng mỗi căn cứ: CR {crLimit} · WP {wpLimit}',
+  'admin.nation.battleFund.capUnlimited': 'không giới hạn',
+  'admin.nation.battleFund.sampleHeader':
+    'Ví dụ trận mẫu (6 địch Lv.20, thưởng x2 = 5.520 CR + 144 WP):',
+  'admin.nation.battleFund.sampleFixed':
+    '{kind} {min}~{max}% → căn cứ {baseCr} CR + {baseWp} WP, quốc gia {taxCr} CR + {taxWp} WP',
+  'admin.nation.battleFund.sampleRange':
+    '{kind} {crMin}~{crMax}% → căn cứ {baseCrMin} ~ {baseCrMax} CR · {wpMin}~{wpMax}% WP → {baseWpMin} ~ {baseWpMax} WP',
+  'admin.nation.battleFund.softCapNote':
+    'Mức tối đa tính thưởng theo số địch (mặc định 50) chỉnh ở Quy mô trận',
+  'admin.nation.battleFund.gotoBattleSizeBtn': 'Mở Quy mô trận',
+
+  // BATTLE-FUND-d Admin Nation WP Exchange
+  'admin.nationSection.wpExchange.title': 'Đổi WP → CR',
+  'admin.nationSection.wpExchange.desc':
+    'Tỉ giá 1 WP → CR, hạn mức căn cứ thường/Thủ đô, tổng tỉ lệ trần và tự bù lương đồn trú',
+  'admin.nation.wpExchange.rateCrPerWp': 'Tỉ giá (CR cho mỗi 1 WP)',
+  'admin.nation.wpExchange.rateEx': '100 WP → {cr} CR',
+  'admin.nation.wpExchange.baseTypeCol': 'Loại căn cứ',
+  'admin.nation.wpExchange.baseCol': 'Gốc',
+  'admin.nation.wpExchange.perLevelCol': 'Mỗi cấp',
+  'admin.nation.wpExchange.perTierCol': 'Mỗi bậc',
+  'admin.nation.wpExchange.rowNormal': 'Căn cứ thường',
+  'admin.nation.wpExchange.rowCapital': 'Thủ đô',
+  'admin.nation.wpExchange.normalEx':
+    'Căn cứ cấp 2 bậc Tiền đồn: {base} + 2x{perLevel} + 1x{perTier} = {wp} WP/tháng = {cr} CR',
+  'admin.nation.wpExchange.capitalEx':
+    'Thủ đô cấp 3 bậc 5: {base} + 3x{perLevel} + 5x{perTier} = {wp} WP/tháng = {cr} CR',
+  'admin.nation.wpExchange.totalCapRatio': 'Tổng tỉ lệ trần',
+  'admin.nation.wpExchange.totalCapRatioEx':
+    'Hạn mức hiện tại của anh: {rawCap} WP x {ratio} = {scaledCap} WP',
+  'admin.nation.wpExchange.autoCoverDeficit':
+    'Căn cứ tự đổi WP để trả lương đồn trú',
+  'admin.nation.wpExchange.autoCoverHint': 'Không bị hạn mức chặn',
 };

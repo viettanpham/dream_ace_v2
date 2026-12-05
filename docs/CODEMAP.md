@@ -601,3 +601,13 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/i18n/vi.ts — BATTLE-FUND-c added `command.fund.wpBalanceLine`, `command.fund.wpExchange.*`, `command.fund.reason.{no_wp,bad_amount,cap_reached}`, `baseScreen.overview.{fundAmountWithWp,battleMonthLine}`, and `summary.baseFund*`
 - src/i18n/en.ts — BATTLE-FUND-c added English strings matching all new BATTLE-FUND-c keys in `vi.ts`
 - src/components/__tests__/bfundc.test.tsx — BATTLE-FUND-c 4 UI tests covering `CommandFundTab` WP exchange bar colors/width/ledger, exhausted cap 0 state, `[Đổi]` store call & `no_wp` reason, `BaseOverviewTab` WP/month lines, and `BattleResultDialog` `baseFund` cases
+- src/engine/nationConfig.ts — BATTLE-FUND-d defaulted `switches.battleFund` & `switches.wpExchange` to `true` and preserved missing->`true` while explicit `false` stays `false` in `sanitizeNationConfig`
+- src/data/adminTheme.json — BATTLE-FUND-d added `"nation-fund": "#34d399"` to `groups`
+- src/components/admin/adminSectionMeta.ts — BATTLE-FUND-d added `'nation-fund'` group and `'nation-battle-fund'` / `'nation-wp-exchange'` entries in `ADMIN_GROUP_META` & `ADMIN_SECTION_META`
+- src/components/admin/NationAdminBlocks.tsx — BATTLE-FUND-d added `battleFund` & `wpExchange` (plus economy hint) to `NationSwitchesBlock` and exported `NationBattleFundBlock` & `NationWpExchangeBlock` with overflow-safe tables, live examples, `battle-size` focus jump, and resets
+- src/components/AdminPanel.tsx — BATTLE-FUND-d mounted `<AdminGroup id="nation-fund">` with `<AdminSection id="nation-battle-fund">` and `<AdminSection id="nation-wp-exchange">` in the Nation tab
+- src/i18n/vi.ts — BATTLE-FUND-d added Vietnamese strings for `admin.group.nation-fund`, `admin.nation.switches.{battleFund,wpExchange,battleFundNeedsEconomy}`, `admin.nationSection.{battleFund,wpExchange}`, and `admin.nation.{battleFund,wpExchange}.*`
+- src/i18n/en.ts — BATTLE-FUND-d added matching English strings for all new BATTLE-FUND-d admin keys
+- src/engine/__tests__/nat1a.test.ts — BATTLE-FUND-d updated default switch loop assertion so `battleFund`/`wpExchange` expect `true` while the other 8 expect `false`
+- src/engine/__tests__/bfundb.test.ts — BATTLE-FUND-d explicitly set `wpExchange = false` in test 4 switch-OFF parity fixture
+- src/components/__tests__/bfundd.test.tsx — BATTLE-FUND-d 4 Admin UI tests covering switch defaults/explicit-false/toggle, search + min/max share swap + live sample + jump to `battle-size`, uncapped caps + reset, and `totalCapRatio` live example update

@@ -111,6 +111,7 @@ export type AdminGroupId =
   | 'nation-inbox'
   | 'nation-policies'
   | 'nation-enemy'
+  | 'nation-fund'
   | 'display'
   | 'tools'
   | 'system'
@@ -268,6 +269,10 @@ export const ADMIN_GROUPS: Record<AdminGroupId, AdminGroupMetaEntry> = {
   'nation-enemy': {
     color: getAdminGroupColor('nation-enemy'),
     icon: Skull,
+  },
+  'nation-fund': {
+    color: getAdminGroupColor('nation-fund'),
+    icon: Coins,
   },
   display: { color: getAdminGroupColor('display'), icon: WandSparkles },
   tools: { color: getAdminGroupColor('tools'), icon: FlaskConical },
@@ -878,6 +883,22 @@ export const ADMIN_SECTION_META: Record<string, AdminSectionMetaEntry> = {
     tab: 'nation',
     titleKey: 'admin.nationSection.enemyDoctrines.title',
     descKey: 'admin.nationSection.enemyDoctrines.desc',
+  },
+
+  // nation / nation-fund
+  'nation-battle-fund': {
+    icon: Trophy,
+    group: 'nation-fund',
+    tab: 'nation',
+    titleKey: 'admin.nationSection.battleFund.title',
+    descKey: 'admin.nationSection.battleFund.desc',
+  },
+  'nation-wp-exchange': {
+    icon: Coins,
+    group: 'nation-fund',
+    tab: 'nation',
+    titleKey: 'admin.nationSection.wpExchange.title',
+    descKey: 'admin.nationSection.wpExchange.desc',
   },
 
   // formation / formation

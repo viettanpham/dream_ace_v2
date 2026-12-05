@@ -57,6 +57,7 @@ import {
   BaseLifeTraitsBlock,
 } from './admin/BaseLifeAdminBlocks';
 import {
+  NationBattleFundBlock,
   NationCouncilBlock,
   NationEnemyBlock,
   NationEnemyDoctrinesBlock,
@@ -67,6 +68,7 @@ import {
   NationRiskBlock,
   NationSwitchesBlock,
   NationWithdrawBlock,
+  NationWpExchangeBlock,
 } from './admin/NationAdminBlocks';
 import {
   sanitizeBattleSizeOverride,
@@ -5164,6 +5166,27 @@ export function AdminPanel() {
                   description={t('admin.nationSection.enemyDoctrines.desc')}
                 >
                   <NationEnemyDoctrinesBlock onFlash={flash} />
+                </AdminSection>
+              </AdminGroup>
+
+              <AdminGroup id="nation-fund">
+                <AdminSection
+                  id="nation-battle-fund"
+                  title={t('admin.nationSection.battleFund.title')}
+                  description={t('admin.nationSection.battleFund.desc')}
+                >
+                  <NationBattleFundBlock
+                    onFlash={flash}
+                    onOpenBattleSize={() => setTab('battle')}
+                  />
+                </AdminSection>
+
+                <AdminSection
+                  id="nation-wp-exchange"
+                  title={t('admin.nationSection.wpExchange.title')}
+                  description={t('admin.nationSection.wpExchange.desc')}
+                >
+                  <NationWpExchangeBlock onFlash={flash} />
                 </AdminSection>
               </AdminGroup>
             </div>

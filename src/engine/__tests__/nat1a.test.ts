@@ -15,8 +15,8 @@ describe('TASK NAT-1a — Nation config defaults & sanitizer', () => {
 
     const def = sanitizeNationConfig(undefined);
     expect(def).toEqual(DEFAULT_NATION_CONFIG);
-    for (const val of Object.values(def.switches)) {
-      expect(val).toBe(false);
+    for (const [k, val] of Object.entries(def.switches)) {
+      expect(val).toBe(k === 'battleFund' || k === 'wpExchange');
     }
     expect(def.managers.seatsByTier).toHaveLength(5);
     expect(def.managers.seatsByTier).toEqual([1, 1, 1, 1, 3]);

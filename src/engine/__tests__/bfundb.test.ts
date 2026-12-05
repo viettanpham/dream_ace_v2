@@ -308,6 +308,7 @@ describe('TASK BATTLE-FUND-b — WP->CR exchange & auto-cover', () => {
     lifeCfg.switches.economy = true;
 
     const offNationA = cloneNationConfig(DEFAULT_NATION_CONFIG);
+    offNationA.switches.wpExchange = false;
     const offNationB = cloneNationConfig(DEFAULT_NATION_CONFIG);
     offNationB.switches.wpExchange = false;
     offNationB.wpExchange.autoCoverDeficit = true;

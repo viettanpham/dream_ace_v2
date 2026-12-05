@@ -77,8 +77,8 @@ export const DEFAULT_NATION_CONFIG: NationConfig = {
     council: false,
     enemyLeaders: false,
     enemyManagers: false,
-    battleFund: false,
-    wpExchange: false,
+    battleFund: true,
+    wpExchange: true,
   },
   managers: {
     seatsByTier: [1, 1, 1, 1, 3],
@@ -453,8 +453,14 @@ export function sanitizeNationConfig(raw?: unknown): NationConfig {
     council: Boolean(rawSwitches.council),
     enemyLeaders: Boolean(rawSwitches.enemyLeaders),
     enemyManagers: Boolean(rawSwitches.enemyManagers),
-    battleFund: Boolean(rawSwitches.battleFund),
-    wpExchange: Boolean(rawSwitches.wpExchange),
+    battleFund:
+      typeof rawSwitches.battleFund === 'boolean'
+        ? rawSwitches.battleFund
+        : def.switches.battleFund,
+    wpExchange:
+      typeof rawSwitches.wpExchange === 'boolean'
+        ? rawSwitches.wpExchange
+        : def.switches.wpExchange,
   };
 
   const rawManagers =

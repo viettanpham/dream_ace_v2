@@ -1691,6 +1691,7 @@ export const EN_TRANSLATIONS = {
   'admin.group.nation-inbox': 'Treasury & Inbox',
   'admin.group.nation-policies': 'Policies & Council',
   'admin.group.nation-enemy': 'Enemy Faction',
+  'admin.group.nation-fund': 'Battle Rewards & WP Exchange',
   'admin.group.display': 'Effects & Display',
   'admin.group.tools': 'Test Tools',
   'admin.group.system': 'System',
@@ -4648,8 +4649,10 @@ export const EN_TRANSLATIONS = {
   'admin.nation.switches.council': 'Council Proposals',
   'admin.nation.switches.enemyLeaders': 'Enemy Leaders',
   'admin.nation.switches.enemyManagers': 'Enemy Base Managers',
-  'admin.nation.switches.battleFund': 'Battle Fund Payouts',
-  'admin.nation.switches.wpExchange': 'WP to CR Exchange',
+  'admin.nation.switches.battleFund': 'Battle Rewards to Base',
+  'admin.nation.switches.wpExchange': 'Exchange WP → CR',
+  'admin.nation.switches.battleFundNeedsEconomy':
+    'Requires Base Economy ON (Admin > Base > Switches)',
   'admin.nation.hr.seatsTitle': 'Seats per base tier',
   'admin.nation.hr.seatsEx': 'Capital {capital} seats, other bases {other} seat(s)',
   'admin.nation.hr.seatsExMixed':
@@ -5061,6 +5064,64 @@ export const EN_TRANSLATIONS = {
   'admin.nation.enemyDoctrines.colLeader': 'Leader & doctrine',
   'admin.nation.enemyDoctrines.colEffects': 'Doctrine effects',
   'admin.nation.enemyDoctrines.empty': 'No doctrine effects configured',
+
+  // BATTLE-FUND-d Admin Nation Battle Fund
+  'admin.nationSection.battleFund.title': 'Battle Rewards to Base',
+  'admin.nationSection.battleFund.desc':
+    'CR/WP payout min~max share per battle kind, nation tax rate, and monthly base caps',
+  'admin.nation.battleFund.kindCol': 'Battle Kind',
+  'admin.nation.battleFund.crMinCol': 'CR min (%)',
+  'admin.nation.battleFund.crMaxCol': 'CR max (%)',
+  'admin.nation.battleFund.wpMinCol': 'WP min (%)',
+  'admin.nation.battleFund.wpMaxCol': 'WP max (%)',
+  'admin.nation.battleFund.kind.assault': 'Assault',
+  'admin.nation.battleFund.kind.defend': 'Defend',
+  'admin.nation.battleFund.kind.patrol': 'Patrol',
+  'admin.nation.battleFund.kind.mission': 'Mission',
+  'admin.nation.battleFund.kind.event': 'Event',
+  'admin.nation.battleFund.fixedHint': 'Fixed value: enter the same number in both boxes',
+  'admin.nation.battleFund.taxCrPct': 'Nation CR tax (%)',
+  'admin.nation.battleFund.taxWpPct': 'Nation WP tax (%)',
+  'admin.nation.battleFund.taxEx':
+    'Sample 5,520 CR + 144 WP (100%): nation {taxCr} CR + {taxWp} WP, base keeps {baseCr} CR + {baseWp} WP',
+  'admin.nation.battleFund.capCrPerBaseMonth': 'Monthly CR cap / base',
+  'admin.nation.battleFund.capWpPerBaseMonth': 'Monthly WP cap / base',
+  'admin.nation.battleFund.capHint': '0 = unlimited',
+  'admin.nation.battleFund.capEx':
+    'Monthly cap per base: CR {crLimit} · WP {wpLimit}',
+  'admin.nation.battleFund.capUnlimited': 'unlimited',
+  'admin.nation.battleFund.sampleHeader':
+    'Sample battle (6 enemies Lv.20, 2x rewards = 5,520 CR + 144 WP):',
+  'admin.nation.battleFund.sampleFixed':
+    '{kind} {min}~{max}% → base {baseCr} CR + {baseWp} WP, nation {taxCr} CR + {taxWp} WP',
+  'admin.nation.battleFund.sampleRange':
+    '{kind} {crMin}~{crMax}% → base {baseCrMin} ~ {baseCrMax} CR · {wpMin}~{wpMax}% WP → {baseWpMin} ~ {baseWpMax} WP',
+  'admin.nation.battleFund.softCapNote':
+    'Enemy-count reward soft cap (default 50) is configured in Battle Size',
+  'admin.nation.battleFund.gotoBattleSizeBtn': 'Open Battle Size',
+
+  // BATTLE-FUND-d Admin Nation WP Exchange
+  'admin.nationSection.wpExchange.title': 'Exchange WP → CR',
+  'admin.nationSection.wpExchange.desc':
+    'WP→CR rate, normal/capital base quotas, total cap ratio, and garrison deficit auto-cover',
+  'admin.nation.wpExchange.rateCrPerWp': 'Exchange rate (CR per 1 WP)',
+  'admin.nation.wpExchange.rateEx': '100 WP → {cr} CR',
+  'admin.nation.wpExchange.baseTypeCol': 'Base type',
+  'admin.nation.wpExchange.baseCol': 'Base',
+  'admin.nation.wpExchange.perLevelCol': 'Per level',
+  'admin.nation.wpExchange.perTierCol': 'Per tier',
+  'admin.nation.wpExchange.rowNormal': 'Normal base',
+  'admin.nation.wpExchange.rowCapital': 'Capital',
+  'admin.nation.wpExchange.normalEx':
+    'Normal base Lv.2 Outpost tier: {base} + 2x{perLevel} + 1x{perTier} = {wp} WP/mo = {cr} CR',
+  'admin.nation.wpExchange.capitalEx':
+    'Capital Lv.3 Tier 5: {base} + 3x{perLevel} + 5x{perTier} = {wp} WP/mo = {cr} CR',
+  'admin.nation.wpExchange.totalCapRatio': 'Total cap ratio',
+  'admin.nation.wpExchange.totalCapRatioEx':
+    'Your current cap: {rawCap} WP x {ratio} = {scaledCap} WP',
+  'admin.nation.wpExchange.autoCoverDeficit':
+    'Bases auto-exchange WP to pay garrison upkeep',
+  'admin.nation.wpExchange.autoCoverHint': 'Not restricted by monthly cap',
 } as const;
 
 export type TranslationKey = keyof typeof EN_TRANSLATIONS;

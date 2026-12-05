@@ -15,6 +15,7 @@ import {
   getEffectKeyMeta,
 } from '../../engine/baseEffects';
 import { sanitizeBaseLifeConfig } from '../../engine/baseLifeConfig';
+import { getWpExchangeStatus } from '../../engine/battleFund';
 import {
   cloneNationConfig,
   DEFAULT_NATION_CONFIG,
@@ -22,7 +23,10 @@ import {
 } from '../../engine/nationConfig';
 import { useI18n } from '../../i18n';
 import { useGameStore } from '../../store/useGameStore';
+import { useAdminSections } from './AdminSection';
 import type {
+  BattleKind,
+  NationBattleFundConfig,
   NationConfig,
   NationCouncilConfig,
   NationDomain,
@@ -34,10 +38,12 @@ import type {
   NationRiskLevel,
   NationSwitchesConfig,
   NationWithdrawConfig,
+  NationWpExchangeConfig,
 } from '../../types/game';
 
 interface NationBlockProps {
   onFlash?: (msg: string) => void;
+  onOpenBattleSize?: () => void;
 }
 
 const MAX_ADMIN_COUNT = 999999999;
@@ -51,6 +57,8 @@ const SWITCH_KEYS: readonly (keyof NationSwitchesConfig)[] = [
   'council',
   'enemyLeaders',
   'enemyManagers',
+  'battleFund',
+  'wpExchange',
 ];
 
 const DOMAIN_ORDER: readonly NationDomain[] = [
@@ -119,7 +127,13 @@ function LiveNumberInput({
         const raw = e.target.value;
         setDraft(raw);
         const trimmed = raw.trim();
-        if (trimmed === '' || trimmed === '-') return;
+        if (
+          trimmed === '' ||
+          trimmed === '-' ||
+          (!integer && (trimmed.endsWith('.') || trimmed.endsWith(',')))
+        ) {
+          return;
+        }
         const parsed = Number(trimmed);
         if (!Number.isFinite(parsed)) return;
         onCommit(clampVal(parsed));
@@ -232,6 +246,11 @@ export function NationSwitchesBlock({ onFlash }: NationBlockProps) {
                 <div className="text-[11px] text-slate-400 leading-snug">
                   {t('admin.nation.switchHintOff')}
                 </div>
+                {key === 'battleFund' && (
+                  <div className="text-[11px] text-amber-300/90 leading-snug">
+                    {t('admin.nation.switches.battleFundNeedsEconomy')}
+                  </div>
+                )}
               </div>
               <input
                 type="checkbox"
@@ -2098,6 +2117,597 @@ export function NationEnemyDoctrinesBlock({ onFlash }: NationBlockProps) {
           </tbody>
         </table>
       </div>
+    </div>
+  );
+}
+
+const BATTLE_FUND_KINDS: readonly BattleKind[] = [
+  'assault',
+  'defend',
+  'patrol',
+  'mission',
+  'event',
+];
+
+const SAMPLE_BATTLE_CR = 5520;
+const SAMPLE_BATTLE_WP = 144;
+
+function calcSampleSplit(total: number, pct: number, taxPct: number) {
+  const paid = Math.round(total * (pct / 100));
+  const tax = Math.round(paid * (taxPct / 100));
+  return { base: paid - tax, tax };
+}
+
+export function NationBattleFundBlock({
+  onFlash,
+  onOpenBattleSize,
+}: NationBlockProps) {
+  const { lang, t, cfg, commitConfig } = useNationConfigEditor(onFlash);
+  const sectionsCtx = useAdminSections();
+  const bf = cfg.battleFund;
+
+  const updateBf = (patch: Partial<NationBattleFundConfig>) => {
+    commitConfig({
+      ...cfg,
+      battleFund: {
+        ...bf,
+        ...patch,
+      },
+    });
+  };
+
+  const updateKindShare = (
+    kind: BattleKind,
+    field: 'crMin' | 'crMax' | 'wpMin' | 'wpMax',
+    val: number
+  ) => {
+    const cur = bf.shareByKind[kind];
+    updateBf({
+      shareByKind: {
+        ...bf.shareByKind,
+        [kind]: {
+          ...cur,
+          [field]: val,
+        },
+      },
+    });
+  };
+
+  const resetSection = () => {
+    const def = cloneNationConfig(DEFAULT_NATION_CONFIG);
+    commitConfig(
+      {
+        ...cfg,
+        battleFund: def.battleFund,
+      },
+      t('admin.nation.resetBtn')
+    );
+  };
+
+  const taxSampleCr = calcSampleSplit(SAMPLE_BATTLE_CR, 100, bf.taxCrPct);
+  const taxSampleWp = calcSampleSplit(SAMPLE_BATTLE_WP, 100, bf.taxWpPct);
+
+  return (
+    <div
+      data-testid="admin-nation-battle-fund-block"
+      className="space-y-3 min-w-0"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-[11px] text-slate-400">
+          {t('admin.nation.battleFund.fixedHint')}
+        </span>
+        <ResetSectionButton
+          testId="admin-nation-reset-battle-fund"
+          label={t('admin.nation.resetBtn')}
+          onClick={resetSection}
+        />
+      </div>
+
+      {/* 5 battle kinds x 4 share percentage inputs (scrolls inside box at 360px) */}
+      <div className="overflow-x-auto min-w-0 rounded border border-slate-800 bg-slate-950/60">
+        <table className="w-full min-w-[480px] text-left border-collapse">
+          <thead>
+            <tr className="border-b border-slate-800 text-[11px] text-slate-400">
+              <th className="py-1.5 px-2 font-medium">
+                {t('admin.nation.battleFund.kindCol')}
+              </th>
+              <th className="py-1.5 px-2 font-medium">
+                {t('admin.nation.battleFund.crMinCol')}
+              </th>
+              <th className="py-1.5 px-2 font-medium">
+                {t('admin.nation.battleFund.crMaxCol')}
+              </th>
+              <th className="py-1.5 px-2 font-medium">
+                {t('admin.nation.battleFund.wpMinCol')}
+              </th>
+              <th className="py-1.5 px-2 font-medium">
+                {t('admin.nation.battleFund.wpMaxCol')}
+              </th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-800/70">
+            {BATTLE_FUND_KINDS.map((kind) => {
+              const row = bf.shareByKind[kind];
+              const kindLabel = t(`admin.nation.battleFund.kind.${kind}`);
+              return (
+                <tr key={kind} data-testid={`admin-nation-bf-row-${kind}`}>
+                  <td className="py-1.5 px-2 text-xs font-medium text-slate-200 whitespace-nowrap">
+                    {kindLabel}
+                  </td>
+                  <td className="py-1.5 px-2 w-24">
+                    <LiveNumberInput
+                      testId={`admin-nation-bf-${kind}-crMin`}
+                      ariaLabel={`${kindLabel} CR min`}
+                      value={row.crMin}
+                      min={0}
+                      max={100}
+                      onCommit={(v) => updateKindShare(kind, 'crMin', v)}
+                    />
+                  </td>
+                  <td className="py-1.5 px-2 w-24">
+                    <LiveNumberInput
+                      testId={`admin-nation-bf-${kind}-crMax`}
+                      ariaLabel={`${kindLabel} CR max`}
+                      value={row.crMax}
+                      min={0}
+                      max={100}
+                      onCommit={(v) => updateKindShare(kind, 'crMax', v)}
+                    />
+                  </td>
+                  <td className="py-1.5 px-2 w-24">
+                    <LiveNumberInput
+                      testId={`admin-nation-bf-${kind}-wpMin`}
+                      ariaLabel={`${kindLabel} WP min`}
+                      value={row.wpMin}
+                      min={0}
+                      max={100}
+                      onCommit={(v) => updateKindShare(kind, 'wpMin', v)}
+                    />
+                  </td>
+                  <td className="py-1.5 px-2 w-24">
+                    <LiveNumberInput
+                      testId={`admin-nation-bf-${kind}-wpMax`}
+                      ariaLabel={`${kindLabel} WP max`}
+                      value={row.wpMax}
+                      min={0}
+                      max={100}
+                      onCommit={(v) => updateKindShare(kind, 'wpMax', v)}
+                    />
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Live example computed from current fields for fixed 5.520 CR + 144 WP sample */}
+      <div
+        data-testid="admin-nation-bf-live-example"
+        className="rounded border border-emerald-500/30 bg-emerald-500/10 p-2.5 space-y-1 text-[11px] font-mono-nums text-emerald-100 min-w-0"
+      >
+        <div className="font-semibold text-emerald-200">
+          {t('admin.nation.battleFund.sampleHeader')}
+        </div>
+        {BATTLE_FUND_KINDS.map((kind) => {
+          const row = bf.shareByKind[kind];
+          const kindLabel = t(`admin.nation.battleFund.kind.${kind}`);
+          const crMinRes = calcSampleSplit(
+            SAMPLE_BATTLE_CR,
+            row.crMin,
+            bf.taxCrPct
+          );
+          const crMaxRes = calcSampleSplit(
+            SAMPLE_BATTLE_CR,
+            row.crMax,
+            bf.taxCrPct
+          );
+          const wpMinRes = calcSampleSplit(
+            SAMPLE_BATTLE_WP,
+            row.wpMin,
+            bf.taxWpPct
+          );
+          const wpMaxRes = calcSampleSplit(
+            SAMPLE_BATTLE_WP,
+            row.wpMax,
+            bf.taxWpPct
+          );
+          const isFixed =
+            row.crMin === row.crMax &&
+            row.wpMin === row.wpMax &&
+            row.crMin === row.wpMin;
+          return (
+            <div
+              key={kind}
+              data-testid={`admin-nation-bf-live-row-${kind}`}
+              className="break-words"
+            >
+              {isFixed
+                ? t('admin.nation.battleFund.sampleFixed', {
+                    kind: kindLabel,
+                    min: row.crMin,
+                    max: row.crMax,
+                    baseCr: formatNum(crMinRes.base, lang, 0),
+                    baseWp: formatNum(wpMinRes.base, lang, 0),
+                    taxCr: formatNum(crMinRes.tax, lang, 0),
+                    taxWp: formatNum(wpMinRes.tax, lang, 0),
+                  })
+                : t('admin.nation.battleFund.sampleRange', {
+                    kind: kindLabel,
+                    crMin: row.crMin,
+                    crMax: row.crMax,
+                    baseCrMin: formatNum(crMinRes.base, lang, 0),
+                    baseCrMax: formatNum(crMaxRes.base, lang, 0),
+                    wpMin: row.wpMin,
+                    wpMax: row.wpMax,
+                    baseWpMin: formatNum(wpMinRes.base, lang, 0),
+                    baseWpMax: formatNum(wpMaxRes.base, lang, 0),
+                  })}
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Tax CR & Tax WP */}
+      <div className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-2 min-w-0">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 min-w-0">
+          <div className="space-y-1 min-w-0">
+            <label className="block text-[11px] font-medium text-slate-300">
+              {t('admin.nation.battleFund.taxCrPct')}
+            </label>
+            <LiveNumberInput
+              testId="admin-nation-bf-taxCrPct"
+              value={bf.taxCrPct}
+              min={0}
+              max={100}
+              onCommit={(v) => updateBf({ taxCrPct: v })}
+            />
+          </div>
+          <div className="space-y-1 min-w-0">
+            <label className="block text-[11px] font-medium text-slate-300">
+              {t('admin.nation.battleFund.taxWpPct')}
+            </label>
+            <LiveNumberInput
+              testId="admin-nation-bf-taxWpPct"
+              value={bf.taxWpPct}
+              min={0}
+              max={100}
+              onCommit={(v) => updateBf({ taxWpPct: v })}
+            />
+          </div>
+        </div>
+        <p
+          data-testid="admin-nation-bf-tax-ex"
+          className="text-[11px] font-mono-nums text-emerald-300 break-words"
+        >
+          {t('admin.nation.battleFund.taxEx', {
+            taxCr: formatNum(taxSampleCr.tax, lang, 0),
+            taxWp: formatNum(taxSampleWp.tax, lang, 0),
+            baseCr: formatNum(taxSampleCr.base, lang, 0),
+            baseWp: formatNum(taxSampleWp.base, lang, 0),
+          })}
+        </p>
+      </div>
+
+      {/* Monthly base caps (0 = unlimited, max 999999999) */}
+      <div className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-2 min-w-0">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 min-w-0">
+          <div className="space-y-1 min-w-0">
+            <label className="block text-[11px] font-medium text-slate-300">
+              {t('admin.nation.battleFund.capCrPerBaseMonth')}
+            </label>
+            <LiveNumberInput
+              testId="admin-nation-bf-capCrPerBaseMonth"
+              value={bf.capCrPerBaseMonth}
+              min={0}
+              max={MAX_ADMIN_COUNT}
+              onCommit={(v) => updateBf({ capCrPerBaseMonth: v })}
+            />
+            <div className="text-[10px] text-slate-400">
+              {t('admin.nation.battleFund.capHint')}
+            </div>
+          </div>
+          <div className="space-y-1 min-w-0">
+            <label className="block text-[11px] font-medium text-slate-300">
+              {t('admin.nation.battleFund.capWpPerBaseMonth')}
+            </label>
+            <LiveNumberInput
+              testId="admin-nation-bf-capWpPerBaseMonth"
+              value={bf.capWpPerBaseMonth}
+              min={0}
+              max={MAX_ADMIN_COUNT}
+              onCommit={(v) => updateBf({ capWpPerBaseMonth: v })}
+            />
+            <div className="text-[10px] text-slate-400">
+              {t('admin.nation.battleFund.capHint')}
+            </div>
+          </div>
+        </div>
+        <p
+          data-testid="admin-nation-bf-cap-ex"
+          className="text-[11px] font-mono-nums text-emerald-300 break-words"
+        >
+          {t('admin.nation.battleFund.capEx', {
+            crLimit:
+              bf.capCrPerBaseMonth === 0
+                ? t('admin.nation.battleFund.capUnlimited')
+                : formatNum(bf.capCrPerBaseMonth, lang, 0),
+            wpLimit:
+              bf.capWpPerBaseMonth === 0
+                ? t('admin.nation.battleFund.capUnlimited')
+                : formatNum(bf.capWpPerBaseMonth, lang, 0),
+          })}
+        </p>
+      </div>
+
+      {/* Grey note linking to Quy mô trận */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-slate-800/80 bg-slate-950/40 px-2.5 py-2 min-w-0">
+        <span
+          data-testid="admin-nation-bf-soft-cap-note"
+          className="text-[11px] text-slate-400 break-words min-w-0"
+        >
+          {t('admin.nation.battleFund.softCapNote')}
+        </span>
+        <button
+          type="button"
+          data-testid="admin-nation-bf-goto-battle-size"
+          onClick={() => {
+            onOpenBattleSize?.();
+            sectionsCtx?.focusSection('battle-size');
+          }}
+          className="h-7 px-2.5 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-[11px] text-slate-200 cursor-pointer shrink-0 whitespace-nowrap"
+        >
+          {t('admin.nation.battleFund.gotoBattleSizeBtn')}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function formatRatioDisplay(ratio: number): string {
+  const safe = typeof ratio === 'number' && Number.isFinite(ratio) ? Math.max(0, ratio) : 1;
+  if (Number.isInteger(safe)) return safe.toFixed(1);
+  return String(Number(safe.toFixed(4)));
+}
+
+export function NationWpExchangeBlock({ onFlash }: NationBlockProps) {
+  const { lang, t, cfg, baseLifeCfg, commitConfig } =
+    useNationConfigEditor(onFlash);
+  const pilot = useGameStore((s) => s.pilot);
+  const wpEx = cfg.wpExchange;
+
+  const updateWpEx = (patch: Partial<NationWpExchangeConfig>) => {
+    commitConfig({
+      ...cfg,
+      wpExchange: {
+        ...wpEx,
+        ...patch,
+      },
+    });
+  };
+
+  const updateQuota = (
+    rowKey: 'normal' | 'capital',
+    field: 'base' | 'perLevel' | 'perTier',
+    val: number
+  ) => {
+    updateWpEx({
+      [rowKey]: {
+        ...wpEx[rowKey],
+        [field]: val,
+      },
+    });
+  };
+
+  const resetSection = () => {
+    const def = cloneNationConfig(DEFAULT_NATION_CONFIG);
+    commitConfig(
+      {
+        ...cfg,
+        wpExchange: def.wpExchange,
+      },
+      t('admin.nation.resetBtn')
+    );
+  };
+
+  const normWp =
+    wpEx.normal.base + 2 * wpEx.normal.perLevel + 1 * wpEx.normal.perTier;
+  const normCr = normWp * wpEx.rateCrPerWp;
+  const capWp =
+    wpEx.capital.base + 3 * wpEx.capital.perLevel + 5 * wpEx.capital.perTier;
+  const capCr = capWp * wpEx.rateCrPerWp;
+
+  const rawCapStatus = getWpExchangeStatus(pilot, {
+    baseLife: baseLifeCfg,
+    nation: {
+      ...cfg,
+      wpExchange: {
+        ...wpEx,
+        totalCapRatio: 1,
+      },
+    },
+  });
+  const scaledCapStatus = getWpExchangeStatus(pilot, {
+    baseLife: baseLifeCfg,
+    nation: cfg,
+  });
+
+  return (
+    <div
+      data-testid="admin-nation-wp-exchange-block"
+      className="space-y-3 min-w-0"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-[11px] text-slate-400">
+          {t('admin.nationSection.wpExchange.desc')}
+        </span>
+        <ResetSectionButton
+          testId="admin-nation-reset-wp-exchange"
+          label={t('admin.nation.resetBtn')}
+          onClick={resetSection}
+        />
+      </div>
+
+      {/* Exchange rate */}
+      <div className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1.5 min-w-0">
+        <label className="block text-[11px] font-medium text-slate-300">
+          {t('admin.nation.wpExchange.rateCrPerWp')}
+        </label>
+        <div className="max-w-[220px]">
+          <LiveNumberInput
+            testId="admin-nation-wpex-rateCrPerWp"
+            value={wpEx.rateCrPerWp}
+            min={0}
+            max={MAX_ADMIN_COUNT}
+            onCommit={(v) => updateWpEx({ rateCrPerWp: v })}
+          />
+        </div>
+        <p
+          data-testid="admin-nation-wpex-rate-ex"
+          className="text-[11px] font-mono-nums text-emerald-300 break-words"
+        >
+          {t('admin.nation.wpExchange.rateEx', {
+            cr: formatNum(100 * wpEx.rateCrPerWp, lang, 0),
+          })}
+        </p>
+      </div>
+
+      {/* Normal & Capital quota table (scrolls inside box at 360px) */}
+      <div className="overflow-x-auto min-w-0 rounded border border-slate-800 bg-slate-950/60">
+        <table className="w-full min-w-[440px] text-left border-collapse">
+          <thead>
+            <tr className="border-b border-slate-800 text-[11px] text-slate-400">
+              <th className="py-1.5 px-2 font-medium">
+                {t('admin.nation.wpExchange.baseTypeCol')}
+              </th>
+              <th className="py-1.5 px-2 font-medium">
+                {t('admin.nation.wpExchange.baseCol')}
+              </th>
+              <th className="py-1.5 px-2 font-medium">
+                {t('admin.nation.wpExchange.perLevelCol')}
+              </th>
+              <th className="py-1.5 px-2 font-medium">
+                {t('admin.nation.wpExchange.perTierCol')}
+              </th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-800/70">
+            {(['normal', 'capital'] as const).map((rowKey) => {
+              const row = wpEx[rowKey];
+              const rowLabel =
+                rowKey === 'normal'
+                  ? t('admin.nation.wpExchange.rowNormal')
+                  : t('admin.nation.wpExchange.rowCapital');
+              return (
+                <tr key={rowKey} data-testid={`admin-nation-wpex-row-${rowKey}`}>
+                  <td className="py-1.5 px-2 text-xs font-medium text-slate-200 whitespace-nowrap">
+                    {rowLabel}
+                  </td>
+                  <td className="py-1.5 px-2 w-28">
+                    <LiveNumberInput
+                      testId={`admin-nation-wpex-${rowKey}-base`}
+                      ariaLabel={`${rowLabel} base`}
+                      value={row.base}
+                      min={0}
+                      max={MAX_ADMIN_COUNT}
+                      onCommit={(v) => updateQuota(rowKey, 'base', v)}
+                    />
+                  </td>
+                  <td className="py-1.5 px-2 w-28">
+                    <LiveNumberInput
+                      testId={`admin-nation-wpex-${rowKey}-perLevel`}
+                      ariaLabel={`${rowLabel} per level`}
+                      value={row.perLevel}
+                      min={0}
+                      max={MAX_ADMIN_COUNT}
+                      onCommit={(v) => updateQuota(rowKey, 'perLevel', v)}
+                    />
+                  </td>
+                  <td className="py-1.5 px-2 w-28">
+                    <LiveNumberInput
+                      testId={`admin-nation-wpex-${rowKey}-perTier`}
+                      ariaLabel={`${rowLabel} per tier`}
+                      value={row.perTier}
+                      min={0}
+                      max={MAX_ADMIN_COUNT}
+                      onCommit={(v) => updateQuota(rowKey, 'perTier', v)}
+                    />
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Live formula examples for normal & capital */}
+      <div className="rounded border border-emerald-500/30 bg-emerald-500/10 p-2.5 space-y-1 text-[11px] font-mono-nums text-emerald-100 min-w-0">
+        <p data-testid="admin-nation-wpex-normal-ex" className="break-words">
+          {t('admin.nation.wpExchange.normalEx', {
+            base: formatNum(wpEx.normal.base, lang, 0),
+            perLevel: formatNum(wpEx.normal.perLevel, lang, 0),
+            perTier: formatNum(wpEx.normal.perTier, lang, 0),
+            wp: formatNum(normWp, lang, 0),
+            cr: formatNum(normCr, lang, 0),
+          })}
+        </p>
+        <p data-testid="admin-nation-wpex-capital-ex" className="break-words">
+          {t('admin.nation.wpExchange.capitalEx', {
+            base: formatNum(wpEx.capital.base, lang, 0),
+            perLevel: formatNum(wpEx.capital.perLevel, lang, 0),
+            perTier: formatNum(wpEx.capital.perTier, lang, 0),
+            wp: formatNum(capWp, lang, 0),
+            cr: formatNum(capCr, lang, 0),
+          })}
+        </p>
+      </div>
+
+      {/* Total cap ratio (decimals allowed, default 1.0, no maximum) */}
+      <div className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1.5 min-w-0">
+        <label className="block text-[11px] font-medium text-slate-300">
+          {t('admin.nation.wpExchange.totalCapRatio')}
+        </label>
+        <div className="max-w-[220px]">
+          <LiveNumberInput
+            testId="admin-nation-wpex-totalCapRatio"
+            value={wpEx.totalCapRatio}
+            min={0}
+            max={MAX_ADMIN_COUNT}
+            step={0.1}
+            integer={false}
+            onCommit={(v) => updateWpEx({ totalCapRatio: v })}
+          />
+        </div>
+        <p
+          data-testid="admin-nation-wpex-ratio-ex"
+          className="text-[11px] font-mono-nums text-emerald-300 break-words"
+        >
+          {t('admin.nation.wpExchange.totalCapRatioEx', {
+            rawCap: formatNum(rawCapStatus.cap, lang, 0),
+            ratio: formatRatioDisplay(wpEx.totalCapRatio),
+            scaledCap: formatNum(scaledCapStatus.cap, lang, 0),
+          })}
+        </p>
+      </div>
+
+      {/* autoCoverDeficit switch */}
+      <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 flex items-start justify-between gap-2.5 cursor-pointer min-w-0">
+        <div className="min-w-0">
+          <div className="text-xs font-semibold text-slate-100 leading-snug">
+            {t('admin.nation.wpExchange.autoCoverDeficit')}
+          </div>
+          <div className="text-[11px] text-slate-400 leading-snug">
+            {t('admin.nation.wpExchange.autoCoverHint')}
+          </div>
+        </div>
+        <input
+          type="checkbox"
+          data-testid="admin-nation-wpex-autoCoverDeficit"
+          checked={Boolean(wpEx.autoCoverDeficit)}
+          onChange={(e) => updateWpEx({ autoCoverDeficit: e.target.checked })}
+          className="mt-0.5 w-4 h-4 accent-emerald-400 cursor-pointer shrink-0"
+        />
+      </label>
     </div>
   );
 }
