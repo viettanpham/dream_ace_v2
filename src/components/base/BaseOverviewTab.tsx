@@ -141,6 +141,10 @@ export function BaseOverviewTab({
     Math.round(baseLifeCfg.economy.splitCommanderPct)
   );
   const baseMonthlyShare = Math.round((totalMonthly * splitBase) / 100);
+  const currentMonth = Math.max(1, Math.floor(pilot.campaignMonth || 1));
+  const battleMonth = life.battleMonth;
+  const showBattleMonth =
+    battleMonth !== undefined && battleMonth.month === currentMonth;
 
   const baseNews = (pilot.worldNews ?? [])
     .filter((entry) => entry.sectorId === sector.id || entry.otherId === sector.id)
@@ -310,10 +314,35 @@ export function BaseOverviewTab({
             data-testid="base-overview-fund"
             className="text-lg font-bold font-mono-nums text-amber-300 break-words"
           >
-            {t('baseScreen.overview.fundAmount', {
-              fund: Math.round(life.fund).toLocaleString(locale),
-            })}
+            {typeof life.fundWp === 'number'
+              ? t('baseScreen.overview.fundAmountWithWp', {
+                  fund: Math.round(life.fund).toLocaleString(locale),
+                  wp: Math.max(0, Math.round(life.fundWp)).toLocaleString(
+                    locale
+                  ),
+                })
+              : t('baseScreen.overview.fundAmount', {
+                  fund: Math.round(life.fund).toLocaleString(locale),
+                })}
           </p>
+          {showBattleMonth && battleMonth && (
+            <p
+              data-testid="base-overview-battle-month"
+              className="text-xs font-mono-nums text-cyan-300 break-words"
+            >
+              {t('baseScreen.overview.battleMonthLine', {
+                cr: Math.max(0, Math.round(battleMonth.cr)).toLocaleString(
+                  locale
+                ),
+                wp: Math.max(0, Math.round(battleMonth.wp)).toLocaleString(
+                  locale
+                ),
+                n: Math.max(0, Math.round(battleMonth.n)).toLocaleString(
+                  locale
+                ),
+              })}
+            </p>
+          )}
           <p
             data-testid="base-overview-income-split"
             className="text-xs font-mono-nums text-slate-300 break-words"

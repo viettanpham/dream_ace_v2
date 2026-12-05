@@ -789,6 +789,10 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'summary.supplyDropLine': 'Vật tư nhận được: {name} x{qty}',
   'summary.supplyDropLostOnlyLine': 'Kho vật tư đầy, mất {name} x{lost}',
   'summary.supplyDropOverflow': ' (kho đầy, mất {lost})',
+  'summary.baseFundLine':
+    'Căn cứ {base} nhận +{cr} CR · +{wp} WP · thuế quốc gia +{taxCr} CR · +{taxWp} WP',
+  'summary.baseFundNationOnlyLine': 'Quốc gia nhận +{cr} CR · +{wp} WP',
+  'summary.baseFundCappedSuffix': ' · đã chạm trần tháng',
   'summary.battlesToNext': 'Còn ~{count} trận thắng để lên Lv.{next}',
   'summary.maxLevelReached': 'Đã đạt Cấp tối đa (Lv.{level})',
   'summary.sectorUnlocked': 'Đã mở khu vực mới: {sector}',
@@ -4474,6 +4478,9 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'baseScreen.overview.popLine': 'Dân {pop} / {cap} ({rate}/ngày)',
   'baseScreen.overview.fundHeading': 'Tài chính căn cứ',
   'baseScreen.overview.fundAmount': 'Quỹ căn cứ {fund} CR',
+  'baseScreen.overview.fundAmountWithWp': 'Quỹ: {fund} CR · {wp} WP',
+  'baseScreen.overview.battleMonthLine':
+    'Chiến công tháng này: +{cr} CR · +{wp} WP ({n} trận)',
   'baseScreen.overview.incomeSplitLine':
     '+{monthly}/tháng · chia {base}/{nation}/{cmd}',
   'baseScreen.overview.newsHeading': 'Tin tức căn cứ gần đây',
@@ -4757,6 +4764,7 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'command.tab.fund': 'Quỹ quốc gia',
   'command.tab.inbox': 'Hộp thư',
   'command.fund.balanceLabel': 'Quỹ quốc gia hiện có',
+  'command.fund.wpBalanceLine': 'Quỹ WP quốc gia: {amount} WP',
   'command.fund.commanderCredits': 'Ví chỉ huy: {amount} CR',
   'command.fund.lastMonthLine':
     'Tháng trước: {income} thu từ căn cứ · {subsidy} trợ cấp · {salary} lương nhân sự',
@@ -4768,6 +4776,14 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'command.fund.withdrawLimitLine':
     'Tháng này rút tối đa {limit} CR ({pct}% quỹ, trần {cap}) · đã rút {taken}',
   'command.fund.wpNote': 'WP của quốc gia không rút được',
+  'command.fund.wpExchange.title': 'Đổi WP → CR',
+  'command.fund.wpExchange.statusLine': 'Có thể đổi: {remaining} / {cap} WP',
+  'command.fund.wpExchange.hint':
+    'Hạn mức = tổng các căn cứ đang giữ · làm mới đầu tháng · 1 WP = {rate} CR',
+  'command.fund.wpExchange.placeholder': 'Nhập số WP',
+  'command.fund.wpExchange.preview': '{wp} WP → {cr} CR',
+  'command.fund.wpExchange.btn': 'Đổi',
+  'command.fund.wpExchange.exhausted': 'Hết hạn mức — tháng sau quay lại',
   'command.fund.ledgerTitle': 'Sổ cái gần nhất ({count})',
   'command.fund.ledgerEmpty': 'Chưa có giao dịch quỹ quốc gia nào.',
   'command.fund.dayLabel': 'Ngày {day}',
@@ -4786,6 +4802,9 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'command.fund.reason.not_enough_money': 'Ví chỉ huy không đủ CR',
   'command.fund.reason.no_money': 'Quỹ quốc gia không đủ CR',
   'command.fund.reason.limit_exceeded': 'Vượt hạn mức rút tháng này',
+  'command.fund.reason.no_wp': 'Quỹ WP trống',
+  'command.fund.reason.bad_amount': 'Số WP không hợp lệ',
+  'command.fund.reason.cap_reached': 'Hết hạn mức — tháng sau quay lại',
   'command.inbox.emptyOpen': 'Không có yêu cầu nào đang chờ duyệt.',
   'command.inbox.kind.subsidy': 'Xin trợ cấp',
   'command.inbox.kind.council_policy': 'Đề xuất hội đồng',

@@ -787,6 +787,10 @@ export const EN_TRANSLATIONS = {
   'summary.supplyDropLine': 'Supply received: {name} x{qty}',
   'summary.supplyDropLostOnlyLine': 'Supply storage full, lost {name} x{lost}',
   'summary.supplyDropOverflow': ' (bag full, lost {lost})',
+  'summary.baseFundLine':
+    'Base {base} received +{cr} CR · +{wp} WP · nation tax +{taxCr} CR · +{taxWp} WP',
+  'summary.baseFundNationOnlyLine': 'Nation received +{cr} CR · +{wp} WP',
+  'summary.baseFundCappedSuffix': ' · monthly cap reached',
   'summary.battlesToNext': '~{count} wins to Lv.{next}',
   'summary.maxLevelReached': 'Max Level (Lv.{level})',
   'summary.sectorUnlocked': 'Unlocked Sector: {sector}',
@@ -4472,6 +4476,9 @@ export const EN_TRANSLATIONS = {
   'baseScreen.overview.popLine': 'Pop {pop} / {cap} ({rate}/day)',
   'baseScreen.overview.fundHeading': 'Base Treasury',
   'baseScreen.overview.fundAmount': 'Base fund {fund} CR',
+  'baseScreen.overview.fundAmountWithWp': 'Fund: {fund} CR · {wp} WP',
+  'baseScreen.overview.battleMonthLine':
+    'Monthly battle gains: +{cr} CR · +{wp} WP ({n} battles)',
   'baseScreen.overview.incomeSplitLine':
     '+{monthly}/mo · split {base}/{nation}/{cmd}',
   'baseScreen.overview.newsHeading': 'Recent Base News',
@@ -4756,6 +4763,7 @@ export const EN_TRANSLATIONS = {
   'command.tab.fund': 'Nation Fund',
   'command.tab.inbox': 'Inbox',
   'command.fund.balanceLabel': 'Nation Fund Balance',
+  'command.fund.wpBalanceLine': 'Nation WP Fund: {amount} WP',
   'command.fund.commanderCredits': 'Commander wallet: {amount} CR',
   'command.fund.lastMonthLine':
     'Last month: {income} base income · {subsidy} subsidies · {salary} staff payroll',
@@ -4767,6 +4775,14 @@ export const EN_TRANSLATIONS = {
   'command.fund.withdrawLimitLine':
     'Monthly withdraw left {limit} CR ({pct}% fund, cap {cap}) · withdrawn {taken}',
   'command.fund.wpNote': 'Nation WP cannot be withdrawn',
+  'command.fund.wpExchange.title': 'Exchange WP → CR',
+  'command.fund.wpExchange.statusLine': 'Exchangeable: {remaining} / {cap} WP',
+  'command.fund.wpExchange.hint':
+    'Cap = sum of held allied bases · resets monthly · 1 WP = {rate} CR',
+  'command.fund.wpExchange.placeholder': 'Enter WP amount',
+  'command.fund.wpExchange.preview': '{wp} WP → {cr} CR',
+  'command.fund.wpExchange.btn': 'Exchange',
+  'command.fund.wpExchange.exhausted': 'Monthly limit reached — come back next month',
   'command.fund.ledgerTitle': 'Recent ledger ({count})',
   'command.fund.ledgerEmpty': 'No nation fund ledger entries yet.',
   'command.fund.dayLabel': 'Day {day}',
@@ -4785,6 +4801,9 @@ export const EN_TRANSLATIONS = {
   'command.fund.reason.not_enough_money': 'Insufficient commander CR',
   'command.fund.reason.no_money': 'Insufficient nation fund CR',
   'command.fund.reason.limit_exceeded': 'Exceeds monthly withdraw limit',
+  'command.fund.reason.no_wp': 'Nation WP fund is empty',
+  'command.fund.reason.bad_amount': 'Invalid WP amount',
+  'command.fund.reason.cap_reached': 'Monthly limit reached — come back next month',
   'command.inbox.emptyOpen': 'No open requests waiting for review.',
   'command.inbox.kind.subsidy': 'Subsidy request',
   'command.inbox.kind.council_policy': 'Council proposal',

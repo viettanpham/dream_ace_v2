@@ -595,3 +595,9 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/engine/__tests__/bfundb.test.ts — BATTLE-FUND-fix updated hard-coded default WP exchange cap literals, `totalCapRatio: 1`, and uncapped auto-cover expectations
 - src/engine/__tests__/battleSizeF2b1.test.tsx — BATTLE-FUND-fix updated explicit `rewSoft16` test arg from `DEFAULT_REWARD_SOFT_CAP_UNITS` to `16`
 - src/engine/__tests__/bfundfix.test.ts — BATTLE-FUND-fix 5 tests covering min~max RNG shares + reversed/old sanitization, cap `0` uncapped month, soft cap `50`, `wpExchange` default numbers + `totalCapRatio: 2`, and uncapped auto-cover leaving `pilot.wpExchange` untouched
+- src/components/command/CommandFundTab.tsx — BATTLE-FUND-c added nation WP balance line, memoized `"Đổi WP → CR"` draining bar/rate hint/input/button/exhausted & error states (`exchangeNationWp`), and `'wp'` unit formatting in ledger rows
+- src/components/base/BaseOverviewTab.tsx — BATTLE-FUND-c added `life.fundWp` display inside `base-overview-fund` and current-month `life.battleMonth` summary line (`base-overview-battle-month`)
+- src/components/BattleResultDialog.tsx — BATTLE-FUND-c added `summary.baseFund` victory line (`battle-result-base-fund`) next to `supplyDrop` with sector display name, optional `capped` suffix, and `sectorId: null` nation-only text
+- src/i18n/vi.ts — BATTLE-FUND-c added `command.fund.wpBalanceLine`, `command.fund.wpExchange.*`, `command.fund.reason.{no_wp,bad_amount,cap_reached}`, `baseScreen.overview.{fundAmountWithWp,battleMonthLine}`, and `summary.baseFund*`
+- src/i18n/en.ts — BATTLE-FUND-c added English strings matching all new BATTLE-FUND-c keys in `vi.ts`
+- src/components/__tests__/bfundc.test.tsx — BATTLE-FUND-c 4 UI tests covering `CommandFundTab` WP exchange bar colors/width/ledger, exhausted cap 0 state, `[Đổi]` store call & `no_wp` reason, `BaseOverviewTab` WP/month lines, and `BattleResultDialog` `baseFund` cases
