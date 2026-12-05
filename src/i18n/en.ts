@@ -4639,6 +4639,8 @@ export const EN_TRANSLATIONS = {
   'admin.nation.switches.council': 'Council Proposals',
   'admin.nation.switches.enemyLeaders': 'Enemy Leaders',
   'admin.nation.switches.enemyManagers': 'Enemy Base Managers',
+  'admin.nation.switches.battleFund': 'Battle Fund Payouts',
+  'admin.nation.switches.wpExchange': 'WP to CR Exchange',
   'admin.nation.hr.seatsTitle': 'Seats per base tier',
   'admin.nation.hr.seatsEx': 'Capital {capital} seats, other bases {other} seat(s)',
   'admin.nation.hr.seatsExMixed':
@@ -4773,6 +4775,9 @@ export const EN_TRANSLATIONS = {
   'command.fund.kind.hire': 'Hire manager',
   'command.fund.kind.deposit': 'Commander deposit',
   'command.fund.kind.withdraw': 'Commander withdraw',
+  'command.fund.kind.battle_tax': 'Battle tax',
+  'command.fund.kind.wp_exchange': 'WP exchange',
+  'command.fund.kind.merchant': 'Merchant',
   'command.fund.reason.switch_off': 'Feature is disabled',
   'command.fund.reason.invalid_amount': 'Invalid amount',
   'command.fund.reason.not_enough_money': 'Insufficient commander CR',

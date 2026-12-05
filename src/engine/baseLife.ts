@@ -244,6 +244,32 @@ export function sanitizeBaseLifeState(
     typeof src.fund === 'number' && Number.isFinite(src.fund)
       ? Math.round(src.fund)
       : 0;
+  const fundWp =
+    typeof src.fundWp === 'number' && Number.isFinite(src.fundWp)
+      ? Math.max(0, Math.round(src.fundWp))
+      : undefined;
+  const rawBm =
+    src.battleMonth && typeof src.battleMonth === 'object'
+      ? src.battleMonth
+      : undefined;
+  const battleMonth =
+    rawBm && typeof rawBm.month === 'number' && Number.isFinite(rawBm.month)
+      ? {
+          month: Math.max(0, Math.floor(rawBm.month)),
+          cr:
+            typeof rawBm.cr === 'number' && Number.isFinite(rawBm.cr)
+              ? Math.max(0, Math.round(rawBm.cr))
+              : 0,
+          wp:
+            typeof rawBm.wp === 'number' && Number.isFinite(rawBm.wp)
+              ? Math.max(0, Math.round(rawBm.wp))
+              : 0,
+          n:
+            typeof rawBm.n === 'number' && Number.isFinite(rawBm.n)
+              ? Math.max(0, Math.floor(rawBm.n))
+              : 0,
+        }
+      : undefined;
   const lastUpdateDay =
     typeof src.lastUpdateDay === 'number' &&
     Number.isFinite(src.lastUpdateDay) &&
@@ -278,6 +304,8 @@ export function sanitizeBaseLifeState(
     score,
     traits,
     fund,
+    ...(fundWp !== undefined ? { fundWp } : {}),
+    ...(battleMonth !== undefined ? { battleMonth } : {}),
     garrison: sanitizeGarrisonState(src.garrison),
     support: sanitizeGarrisonState(src.support),
     buildings: sanitizeBuildingStates(src.buildings),

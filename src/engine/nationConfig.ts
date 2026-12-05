@@ -3,6 +3,9 @@ import {
   DEFAULT_MANAGER_EFFECTS,
 } from '../data/managerEffects';
 import type {
+  BattleKind,
+  NationBattleFundConfig,
+  NationBattleFundKindShare,
   NationConfig,
   NationCouncilConfig,
   NationDomain,
@@ -18,7 +21,17 @@ import type {
   NationRiskLevel,
   NationSwitchesConfig,
   NationWithdrawConfig,
+  NationWpExchangeConfig,
+  NationWpExchangeQuotaRule,
 } from '../types/game';
+
+const BATTLE_FUND_KINDS: readonly BattleKind[] = [
+  'assault',
+  'defend',
+  'patrol',
+  'mission',
+  'event',
+];
 
 const NATION_DOMAINS: readonly NationDomain[] = [
   'military',
@@ -64,6 +77,8 @@ export const DEFAULT_NATION_CONFIG: NationConfig = {
     council: false,
     enemyLeaders: false,
     enemyManagers: false,
+    battleFund: false,
+    wpExchange: false,
   },
   managers: {
     seatsByTier: [1, 1, 1, 1, 3],
@@ -195,6 +210,25 @@ export const DEFAULT_NATION_CONFIG: NationConfig = {
     },
   },
   managerEffects: cloneManagerEffectsTable(DEFAULT_MANAGER_EFFECTS),
+  battleFund: {
+    shareByKind: {
+      assault: { crPct: 20, wpPct: 20 },
+      defend: { crPct: 35, wpPct: 35 },
+      patrol: { crPct: 15, wpPct: 15 },
+      mission: { crPct: 20, wpPct: 20 },
+      event: { crPct: 25, wpPct: 25 },
+    },
+    taxCrPct: 30,
+    taxWpPct: 30,
+    capCrPerBaseMonth: 20000,
+    capWpPerBaseMonth: 500,
+  },
+  wpExchange: {
+    rateCrPerWp: 20,
+    normal: { base: 300, perLevel: 20, perTier: 100 },
+    capital: { base: 3000, perLevel: 100, perTier: 1000 },
+    autoCoverDeficit: true,
+  },
 };
 
 function cloneEffects(list: readonly NationPolicyEffect[]): NationPolicyEffect[] {
@@ -259,6 +293,34 @@ export function cloneNationConfig(
     managerEffects: cloneManagerEffectsTable(
       cfg.managerEffects ?? DEFAULT_MANAGER_EFFECTS
     ),
+    battleFund: {
+      shareByKind: {
+        assault: { ...(cfg.battleFund?.shareByKind?.assault ?? DEFAULT_NATION_CONFIG.battleFund.shareByKind.assault) },
+        defend: { ...(cfg.battleFund?.shareByKind?.defend ?? DEFAULT_NATION_CONFIG.battleFund.shareByKind.defend) },
+        patrol: { ...(cfg.battleFund?.shareByKind?.patrol ?? DEFAULT_NATION_CONFIG.battleFund.shareByKind.patrol) },
+        mission: { ...(cfg.battleFund?.shareByKind?.mission ?? DEFAULT_NATION_CONFIG.battleFund.shareByKind.mission) },
+        event: { ...(cfg.battleFund?.shareByKind?.event ?? DEFAULT_NATION_CONFIG.battleFund.shareByKind.event) },
+      },
+      taxCrPct: cfg.battleFund?.taxCrPct ?? DEFAULT_NATION_CONFIG.battleFund.taxCrPct,
+      taxWpPct: cfg.battleFund?.taxWpPct ?? DEFAULT_NATION_CONFIG.battleFund.taxWpPct,
+      capCrPerBaseMonth:
+        cfg.battleFund?.capCrPerBaseMonth ?? DEFAULT_NATION_CONFIG.battleFund.capCrPerBaseMonth,
+      capWpPerBaseMonth:
+        cfg.battleFund?.capWpPerBaseMonth ?? DEFAULT_NATION_CONFIG.battleFund.capWpPerBaseMonth,
+    },
+    wpExchange: {
+      rateCrPerWp:
+        cfg.wpExchange?.rateCrPerWp ?? DEFAULT_NATION_CONFIG.wpExchange.rateCrPerWp,
+      normal: {
+        ...(cfg.wpExchange?.normal ?? DEFAULT_NATION_CONFIG.wpExchange.normal),
+      },
+      capital: {
+        ...(cfg.wpExchange?.capital ?? DEFAULT_NATION_CONFIG.wpExchange.capital),
+      },
+      autoCoverDeficit:
+        cfg.wpExchange?.autoCoverDeficit ??
+        DEFAULT_NATION_CONFIG.wpExchange.autoCoverDeficit,
+    },
   };
 }
 
@@ -387,6 +449,8 @@ export function sanitizeNationConfig(raw?: unknown): NationConfig {
     council: Boolean(rawSwitches.council),
     enemyLeaders: Boolean(rawSwitches.enemyLeaders),
     enemyManagers: Boolean(rawSwitches.enemyManagers),
+    battleFund: Boolean(rawSwitches.battleFund),
+    wpExchange: Boolean(rawSwitches.wpExchange),
   };
 
   const rawManagers =
@@ -584,6 +648,76 @@ export function sanitizeNationConfig(raw?: unknown): NationConfig {
     managerEffects[cleanCode] = sanitizeManagerEffectRows(rawRows, []);
   }
 
+  const rawBattleFund =
+    obj.battleFund && typeof obj.battleFund === 'object'
+      ? (obj.battleFund as Partial<NationBattleFundConfig>)
+      : {};
+  const rawShareByKind =
+    rawBattleFund.shareByKind && typeof rawBattleFund.shareByKind === 'object'
+      ? (rawBattleFund.shareByKind as Partial<
+          Record<BattleKind, Partial<NationBattleFundKindShare>>
+        >)
+      : {};
+  const shareByKind = {} as Record<BattleKind, NationBattleFundKindShare>;
+  for (const kind of BATTLE_FUND_KINDS) {
+    const row =
+      rawShareByKind[kind] && typeof rawShareByKind[kind] === 'object'
+        ? rawShareByKind[kind]!
+        : {};
+    const defRow = def.battleFund.shareByKind[kind];
+    shareByKind[kind] = {
+      crPct: clampInt(row.crPct, defRow.crPct, 0, 100),
+      wpPct: clampInt(row.wpPct, defRow.wpPct, 0, 100),
+    };
+  }
+  const battleFund: NationBattleFundConfig = {
+    shareByKind,
+    taxCrPct: clampInt(rawBattleFund.taxCrPct, def.battleFund.taxCrPct, 0, 100),
+    taxWpPct: clampInt(rawBattleFund.taxWpPct, def.battleFund.taxWpPct, 0, 100),
+    capCrPerBaseMonth: clampInt(
+      rawBattleFund.capCrPerBaseMonth,
+      def.battleFund.capCrPerBaseMonth,
+      0
+    ),
+    capWpPerBaseMonth: clampInt(
+      rawBattleFund.capWpPerBaseMonth,
+      def.battleFund.capWpPerBaseMonth,
+      0
+    ),
+  };
+
+  const rawWpExchange =
+    obj.wpExchange && typeof obj.wpExchange === 'object'
+      ? (obj.wpExchange as Partial<NationWpExchangeConfig>)
+      : {};
+  const sanitizeQuotaRule = (
+    rawRule: unknown,
+    defRule: NationWpExchangeQuotaRule
+  ): NationWpExchangeQuotaRule => {
+    const r =
+      rawRule && typeof rawRule === 'object'
+        ? (rawRule as Partial<NationWpExchangeQuotaRule>)
+        : {};
+    return {
+      base: clampInt(r.base, defRule.base, 0),
+      perLevel: clampInt(r.perLevel, defRule.perLevel, 0),
+      perTier: clampInt(r.perTier, defRule.perTier, 0),
+    };
+  };
+  const wpExchange: NationWpExchangeConfig = {
+    rateCrPerWp: clampInt(
+      rawWpExchange.rateCrPerWp,
+      def.wpExchange.rateCrPerWp,
+      0
+    ),
+    normal: sanitizeQuotaRule(rawWpExchange.normal, def.wpExchange.normal),
+    capital: sanitizeQuotaRule(rawWpExchange.capital, def.wpExchange.capital),
+    autoCoverDeficit:
+      typeof rawWpExchange.autoCoverDeficit === 'boolean'
+        ? rawWpExchange.autoCoverDeficit
+        : def.wpExchange.autoCoverDeficit,
+  };
+
   return {
     switches,
     managers,
@@ -594,5 +728,7 @@ export function sanitizeNationConfig(raw?: unknown): NationConfig {
     council,
     enemy,
     managerEffects,
+    battleFund,
+    wpExchange,
   };
 }

@@ -457,6 +457,13 @@ export interface BaseEffectRow {
   src: string;
 }
 
+export interface BaseLifeBattleMonthState {
+  month: number;
+  cr: number;
+  wp: number;
+  n: number;
+}
+
 export interface BaseLifeState {
   tier: number;
   pop: number;
@@ -464,6 +471,8 @@ export interface BaseLifeState {
   score: number;
   traits: string[];
   fund: number;
+  fundWp?: number;
+  battleMonth?: BaseLifeBattleMonthState;
   garrison: BaseLifeGarrisonState;
   support: BaseLifeGarrisonState;
   buildings: BaseLifeBuildingState[];
@@ -1284,6 +1293,8 @@ export interface PilotAccount {
   starterEventGranted?: string[];
   eventState?: Record<string, PilotEventStateEntry>;
   nationFund?: number;
+  nationWp?: number;
+  wpExchange?: PilotWpExchangeState;
   worldNews?: WorldNewsEntry[];
   managers?: PilotManagersState;
   nationInbox?: PilotNationInboxState;
@@ -1372,6 +1383,11 @@ export interface PilotNationWithdrawState {
   fundMonthStart?: number;
 }
 
+export interface PilotWpExchangeState {
+  month: number;
+  usedWp: number;
+}
+
 export type NationLedgerKind =
   | 'income'
   | 'subsidy_auto'
@@ -1379,12 +1395,16 @@ export type NationLedgerKind =
   | 'salary'
   | 'hire'
   | 'deposit'
-  | 'withdraw';
+  | 'withdraw'
+  | 'battle_tax'
+  | 'wp_exchange'
+  | 'merchant';
 
 export interface NationLedgerEntry {
   day: number;
   kind: NationLedgerKind;
   amount: number;
+  currency?: 'wp';
   sectorId?: string;
 }
 
@@ -1756,6 +1776,16 @@ export interface BattleSummary {
     maxHp: number;
     captured: boolean;
   };
+  baseFund?: BattleFundSummary;
+}
+
+export interface BattleFundSummary {
+  sectorId: string | null;
+  cr: number;
+  wp: number;
+  taxCr: number;
+  taxWp: number;
+  capped: boolean;
 }
 
 export interface WingmanChatter {
@@ -2637,6 +2667,8 @@ export interface NationSwitchesConfig {
   council: boolean;
   enemyLeaders: boolean;
   enemyManagers: boolean;
+  battleFund: boolean;
+  wpExchange: boolean;
 }
 
 export interface NationManagersConfig {
@@ -2703,6 +2735,32 @@ export interface NationEnemyConfig {
   doctrines: Record<string, NationPolicyEffect[]>;
 }
 
+export interface NationBattleFundKindShare {
+  crPct: number;
+  wpPct: number;
+}
+
+export interface NationBattleFundConfig {
+  shareByKind: Record<BattleKind, NationBattleFundKindShare>;
+  taxCrPct: number;
+  taxWpPct: number;
+  capCrPerBaseMonth: number;
+  capWpPerBaseMonth: number;
+}
+
+export interface NationWpExchangeQuotaRule {
+  base: number;
+  perLevel: number;
+  perTier: number;
+}
+
+export interface NationWpExchangeConfig {
+  rateCrPerWp: number;
+  normal: NationWpExchangeQuotaRule;
+  capital: NationWpExchangeQuotaRule;
+  autoCoverDeficit: boolean;
+}
+
 export interface NationConfig {
   switches: NationSwitchesConfig;
   managers: NationManagersConfig;
@@ -2713,6 +2771,8 @@ export interface NationConfig {
   council: NationCouncilConfig;
   enemy: NationEnemyConfig;
   managerEffects?: Record<string, NationPolicyEffect[]>;
+  battleFund: NationBattleFundConfig;
+  wpExchange: NationWpExchangeConfig;
 }
 
 export interface ReinforcementsRange {

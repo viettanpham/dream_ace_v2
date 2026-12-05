@@ -903,6 +903,7 @@ export function applyBattleBaseConsequences(
           siegeShield: before.maxShield,
           siegeHp: before.maxHp,
           lastAttackedMonth: curMonth,
+          ...(curBase.life ? { life: curBase.life } : {}),
         };
         capturedFreshly = true;
       } else {

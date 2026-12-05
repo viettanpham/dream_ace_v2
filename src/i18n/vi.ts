@@ -4640,6 +4640,8 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.nation.switches.council': 'Hội đồng đề xuất',
   'admin.nation.switches.enemyLeaders': 'Lãnh đạo phe địch',
   'admin.nation.switches.enemyManagers': 'Trưởng căn cứ phe địch',
+  'admin.nation.switches.battleFund': 'Chia quỹ chiến trận',
+  'admin.nation.switches.wpExchange': 'Đổi WP lấy CR',
   'admin.nation.hr.seatsTitle': 'Số ghế theo cấp căn cứ',
   'admin.nation.hr.seatsEx': 'Thủ đô {capital} ghế, căn cứ khác {other} ghế',
   'admin.nation.hr.seatsExMixed':
@@ -4774,6 +4776,9 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'command.fund.kind.hire': 'Tuyển nhân sự',
   'command.fund.kind.deposit': 'Chỉ huy nạp quỹ',
   'command.fund.kind.withdraw': 'Rút về ví chỉ huy',
+  'command.fund.kind.battle_tax': 'Thuế chiến trận',
+  'command.fund.kind.wp_exchange': 'Đổi WP sang CR',
+  'command.fund.kind.merchant': 'Thương nhân',
   'command.fund.reason.switch_off': 'Chức năng đang tắt',
   'command.fund.reason.invalid_amount': 'Số tiền không hợp lệ',
   'command.fund.reason.not_enough_money': 'Ví chỉ huy không đủ CR',

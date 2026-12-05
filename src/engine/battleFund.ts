@@ -1,0 +1,223 @@
+import { getMapNodeById } from '../data/maps';
+import type {
+  AdminConfig,
+  BaseLifeState,
+  BaseRuntimeState,
+  BattleFundSummary,
+  BattleKind,
+  NationLedgerEntry,
+  PilotAccount,
+} from '../types/game';
+import { sanitizeBaseLifeConfig } from './baseLifeConfig';
+import { getSectorFaction, neighbours } from './frontline';
+import { sanitizeNationConfig } from './nationConfig';
+import { appendNationLedger } from './nationInbox';
+
+export interface ApplyBattleFundInput {
+  sectorId: string;
+  kind: BattleKind;
+  valueCr: number;
+  valueWp: number;
+  won: boolean;
+  retreated: boolean;
+}
+
+export interface ApplyBattleFundResult {
+  pilot: PilotAccount;
+  summary?: BattleFundSummary;
+}
+
+/**
+ * Resolves which allied base receives battle-fund payouts after post-battle
+ * consequences:
+ * 1) `sectorId` itself if allied
+ * 2) Otherwise the allied neighbour with highest `life.tier`, then highest
+ *    map `baseLevel`, then deterministic ascending `id`
+ * 3) `null` if no allied neighbour exists
+ */
+export function getBattleFundReceiver(
+  pilot: Pick<PilotAccount, 'baseStates'>,
+  sectorId: string
+): string | null {
+  if (!sectorId) return null;
+  if (getSectorFaction(pilot, sectorId) === 'allied') {
+    return sectorId;
+  }
+
+  const alliedNeighbours = neighbours(sectorId).filter(
+    (nid) => getSectorFaction(pilot, nid) === 'allied'
+  );
+  if (alliedNeighbours.length === 0) return null;
+
+  alliedNeighbours.sort((a, b) => {
+    const tierA = pilot.baseStates?.[a]?.life?.tier ?? 0;
+    const tierB = pilot.baseStates?.[b]?.life?.tier ?? 0;
+    if (tierB !== tierA) return tierB - tierA;
+
+    const levelA = getMapNodeById(a)?.baseLevel ?? 0;
+    const levelB = getMapNodeById(b)?.baseLevel ?? 0;
+    if (levelB !== levelA) return levelB - levelA;
+
+    return a.localeCompare(b);
+  });
+
+  return alliedNeighbours[0];
+}
+
+/**
+ * Pays a share of won, non-retreated battles to the receiving allied base
+ * (`life.fund` + `life.fundWp`) and taxes a share to the national treasury
+ * (`pilot.nationFund` + `pilot.nationWp`) with monthly per-base caps and
+ * same-day `battle_tax` ledger aggregation.
+ *
+ * Runs only when BOTH `adminCfg.nation.switches.battleFund` AND
+ * `adminCfg.baseLife.switches.economy` are ON. Otherwise returns `{ pilot }`
+ * untouched.
+ */
+export function applyBattleFund(
+  pilot: PilotAccount,
+  input: ApplyBattleFundInput,
+  adminCfg?: Pick<AdminConfig, 'nation' | 'baseLife'> | null
+): ApplyBattleFundResult {
+  const nationCfg = sanitizeNationConfig(adminCfg?.nation);
+  const baseLifeCfg = sanitizeBaseLifeConfig(adminCfg?.baseLife);
+
+  if (
+    !nationCfg.switches.battleFund ||
+    !baseLifeCfg.switches.economy ||
+    !input.won ||
+    input.retreated
+  ) {
+    return { pilot };
+  }
+
+  const bfCfg = nationCfg.battleFund;
+  const share = bfCfg.shareByKind[input.kind] ?? bfCfg.shareByKind.assault;
+  const safeValCr =
+    typeof input.valueCr === 'number' && Number.isFinite(input.valueCr)
+      ? Math.max(0, input.valueCr)
+      : 0;
+  const safeValWp =
+    typeof input.valueWp === 'number' && Number.isFinite(input.valueWp)
+      ? Math.max(0, input.valueWp)
+      : 0;
+
+  const rawCr = Math.round(safeValCr * (share.crPct / 100));
+  const rawWp = Math.round(safeValWp * (share.wpPct / 100));
+
+  const day = Math.max(0, Math.floor(pilot.worldClock?.worldDay ?? 0));
+  const currentMonth = Math.max(1, Math.floor(pilot.campaignMonth || 1));
+
+  const receiverId = getBattleFundReceiver(pilot, input.sectorId);
+  const receiverBase: BaseRuntimeState | undefined = receiverId
+    ? pilot.baseStates?.[receiverId]
+    : undefined;
+  const receiverLife: BaseLifeState | undefined = receiverBase?.life;
+
+  let baseCr = 0;
+  let baseWp = 0;
+  let taxCr = 0;
+  let taxWp = 0;
+  let capped = false;
+  let summarySectorId: string | null = null;
+  let nextBaseStates = pilot.baseStates;
+
+  if (receiverId && receiverBase && receiverLife) {
+    const prevBm = receiverLife.battleMonth;
+    const bm =
+      prevBm && prevBm.month === currentMonth
+        ? prevBm
+        : { month: currentMonth, cr: 0, wp: 0, n: 0 };
+
+    const capCr = bfCfg.capCrPerBaseMonth;
+    const capWp = bfCfg.capWpPerBaseMonth;
+    const paidCr =
+      capCr > 0 ? Math.min(rawCr, Math.max(0, capCr - bm.cr)) : rawCr;
+    const paidWp =
+      capWp > 0 ? Math.min(rawWp, Math.max(0, capWp - bm.wp)) : rawWp;
+    capped = (capCr > 0 && paidCr < rawCr) || (capWp > 0 && paidWp < rawWp);
+
+    taxCr = Math.round(paidCr * (bfCfg.taxCrPct / 100));
+    taxWp = Math.round(paidWp * (bfCfg.taxWpPct / 100));
+    baseCr = paidCr - taxCr;
+    baseWp = paidWp - taxWp;
+    summarySectorId = receiverId;
+
+    const nextLife: BaseLifeState = {
+      ...receiverLife,
+      fund: receiverLife.fund + baseCr,
+      fundWp: (receiverLife.fundWp ?? 0) + baseWp,
+      battleMonth: {
+        month: currentMonth,
+        cr: bm.cr + paidCr,
+        wp: bm.wp + paidWp,
+        n: bm.n + 1,
+      },
+    };
+    nextBaseStates = {
+      ...pilot.baseStates,
+      [receiverId]: {
+        ...receiverBase,
+        life: nextLife,
+      },
+    };
+  } else {
+    // No allied receiver or receiver has no life state -> all battle fund goes to nation
+    taxCr = rawCr;
+    taxWp = rawWp;
+    baseCr = 0;
+    baseWp = 0;
+    capped = false;
+    summarySectorId = null;
+  }
+
+  const ledgerEntries: NationLedgerEntry[] = [];
+  const ledgerSectorId = summarySectorId ?? (input.sectorId || undefined);
+  if (taxCr > 0) {
+    ledgerEntries.push({
+      day,
+      kind: 'battle_tax',
+      amount: taxCr,
+      ...(ledgerSectorId ? { sectorId: ledgerSectorId } : {}),
+    });
+  }
+  if (taxWp > 0) {
+    ledgerEntries.push({
+      day,
+      kind: 'battle_tax',
+      amount: taxWp,
+      currency: 'wp',
+      ...(ledgerSectorId ? { sectorId: ledgerSectorId } : {}),
+    });
+  }
+
+  const nextLedger =
+    ledgerEntries.length > 0
+      ? appendNationLedger(pilot.nationLedger, ledgerEntries, nationCfg.ledgerSize)
+      : pilot.nationLedger;
+
+  const nextNationFund =
+    taxCr !== 0 ? (pilot.nationFund ?? 0) + taxCr : pilot.nationFund;
+  const nextNationWp =
+    taxWp !== 0 ? (pilot.nationWp ?? 0) + taxWp : pilot.nationWp;
+
+  const nextPilot: PilotAccount = {
+    ...pilot,
+    baseStates: nextBaseStates,
+    ...(nextNationFund !== undefined ? { nationFund: nextNationFund } : {}),
+    ...(nextNationWp !== undefined ? { nationWp: nextNationWp } : {}),
+    ...(nextLedger !== undefined ? { nationLedger: nextLedger } : {}),
+  };
+
+  return {
+    pilot: nextPilot,
+    summary: {
+      sectorId: summarySectorId,
+      cr: baseCr,
+      wp: baseWp,
+      taxCr,
+      taxWp,
+      capped,
+    },
+  };
+}

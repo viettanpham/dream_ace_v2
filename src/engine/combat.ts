@@ -6260,6 +6260,7 @@ export function calculateBattleRewards(
   baseCaptureBonusWp: number;
   fullVictoryExp: number;
   fullVictoryCredits: number;
+  fullVictoryWp: number;
   supportExpPct: number;
   supportCreditPct: number;
 } {
@@ -6293,6 +6294,7 @@ export function calculateBattleRewards(
 
   const fullVictoryExp = Math.round(fullExpRaw * rewardMult);
   const fullVictoryCredits = Math.round(fullCreditsRaw * rewardMult);
+  const fullVictoryWp = Math.round(fullWpRaw);
 
   let baseCaptureBonusWp = 0;
   if (won && sectorId && !alreadyCaptured) {
@@ -6325,6 +6327,7 @@ export function calculateBattleRewards(
       baseCaptureBonusWp,
       fullVictoryExp,
       fullVictoryCredits,
+      fullVictoryWp,
       supportExpPct,
       supportCreditPct,
     };
@@ -6353,6 +6356,7 @@ export function calculateBattleRewards(
     baseCaptureBonusWp: 0,
     fullVictoryExp,
     fullVictoryCredits,
+    fullVictoryWp,
     supportExpPct: 0,
     supportCreditPct: 0,
   };

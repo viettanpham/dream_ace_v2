@@ -66,6 +66,9 @@ const VALID_LEDGER_KINDS: ReadonlySet<NationLedgerKind> = new Set([
   'hire',
   'deposit',
   'withdraw',
+  'battle_tax',
+  'wp_exchange',
+  'merchant',
 ]);
 
 function clamp(n: number, min: number, max: number): number {
@@ -79,7 +82,7 @@ export function appendNationLedger(
 ): NationLedgerEntry[] {
   const cap = Math.max(0, Math.floor(ledgerSize));
   const incoming = Array.isArray(entries) ? entries : [entries];
-  const validIncoming: NationLedgerEntry[] = [];
+  const merged: NationLedgerEntry[] = [...(existing ?? [])];
   for (const e of incoming) {
     if (
       !e ||
@@ -90,16 +93,40 @@ export function appendNationLedger(
     ) {
       continue;
     }
-    validIncoming.push({
+    const cleanEntry: NationLedgerEntry = {
       day: Math.max(0, Math.floor(e.day || 0)),
       kind: e.kind,
       amount: Math.round(e.amount),
+      ...(e.currency === 'wp' ? { currency: 'wp' as const } : {}),
       ...(typeof e.sectorId === 'string' && e.sectorId.trim().length > 0
         ? { sectorId: e.sectorId.trim() }
         : {}),
-    });
+    };
+    if (cleanEntry.kind === 'battle_tax') {
+      let mergedIdx = -1;
+      for (let i = merged.length - 1; i >= 0; i -= 1) {
+        const tail = merged[i];
+        if (tail.day !== cleanEntry.day || tail.kind !== cleanEntry.kind) {
+          break;
+        }
+        if (tail.currency === cleanEntry.currency) {
+          mergedIdx = i;
+          break;
+        }
+      }
+      if (mergedIdx >= 0) {
+        const prev = merged[mergedIdx];
+        const nextAmount = prev.amount + cleanEntry.amount;
+        if (nextAmount === 0) {
+          merged.splice(mergedIdx, 1);
+        } else {
+          merged[mergedIdx] = { ...prev, amount: nextAmount };
+        }
+        continue;
+      }
+    }
+    merged.push(cleanEntry);
   }
-  const merged = [...(existing ?? []), ...validIncoming];
   if (cap === 0) return [];
   return merged.length > cap ? merged.slice(merged.length - cap) : merged;
 }

@@ -93,6 +93,7 @@ import {
   buildAutoEquipPlan,
   undoAutoEquipSnapshot,
 } from '../engine/autoEquip';
+import { applyBattleFund } from '../engine/battleFund';
 import {
   applyVoucherRefund,
   computeDefeatExpPenalty,
@@ -1395,8 +1396,20 @@ function finalizeBattleOutcome(
     state.adminConfig.nation,
     state.adminConfig.baseLife
   );
-  const pilotAfterLifeBattle = applyPostBattleGarrisonConsequences(
+  const battleFundRes = applyBattleFund(
     baseConseq.pilot,
+    {
+      sectorId: battle.sectorId,
+      kind: battleKind,
+      valueCr: rewards.fullVictoryCredits,
+      valueWp: rewards.fullVictoryWp,
+      won,
+      retreated,
+    },
+    state.adminConfig
+  );
+  const pilotAfterLifeBattle = applyPostBattleGarrisonConsequences(
+    battleFundRes.pilot,
     updatedUnits,
     battle.sectorId,
     battleKind,
@@ -1874,6 +1887,7 @@ function finalizeBattleOutcome(
         ...(supplyDrop ? { supplyDrop } : {}),
         ...(missionSupplyDrop ? { missionSupplyDrop } : {}),
         ...(baseConseq.siegeResult ? { siegeResult: baseConseq.siegeResult } : {}),
+        ...(battleFundRes.summary ? { baseFund: battleFundRes.summary } : {}),
       },
     },
   };

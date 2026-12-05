@@ -2146,6 +2146,28 @@ export function migrateSaveData(
       Number.isFinite(rawPilot.nationFund)
         ? Math.round(rawPilot.nationFund)
         : undefined;
+    const sanitizedNationWp =
+      typeof rawPilot.nationWp === 'number' &&
+      Number.isFinite(rawPilot.nationWp)
+        ? Math.max(0, Math.round(rawPilot.nationWp))
+        : undefined;
+    const rawWpEx =
+      rawPilot.wpExchange && typeof rawPilot.wpExchange === 'object'
+        ? (rawPilot.wpExchange as Partial<{ month: unknown; usedWp: unknown }>)
+        : undefined;
+    const sanitizedWpExchange =
+      rawWpEx &&
+      typeof rawWpEx.month === 'number' &&
+      Number.isFinite(rawWpEx.month)
+        ? {
+            month: Math.max(0, Math.floor(rawWpEx.month)),
+            usedWp:
+              typeof rawWpEx.usedWp === 'number' &&
+              Number.isFinite(rawWpEx.usedWp)
+                ? Math.max(0, Math.round(rawWpEx.usedWp))
+                : 0,
+          }
+        : undefined;
     const sanitizedWorldNews = sanitizeWorldNews(
       rawPilot.worldNews,
       adminConfig.baseLife?.newsSize
@@ -2228,6 +2250,12 @@ export function migrateSaveData(
       eventState: sanitizePilotEventState(rawPilot.eventState),
       ...(sanitizedNationFund !== undefined
         ? { nationFund: sanitizedNationFund }
+        : {}),
+      ...(sanitizedNationWp !== undefined
+        ? { nationWp: sanitizedNationWp }
+        : {}),
+      ...(sanitizedWpExchange !== undefined
+        ? { wpExchange: sanitizedWpExchange }
         : {}),
       ...(sanitizedWorldNews !== undefined
         ? { worldNews: sanitizedWorldNews }
