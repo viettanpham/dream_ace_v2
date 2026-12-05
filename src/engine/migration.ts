@@ -45,7 +45,9 @@ import {
   cloneGameEvent,
   DEFAULT_EVENT_TIMEZONE,
   SYS_EVENT_ENEMY_REINFORCE_ID,
+  SYS_EVENT_GOLDEN_HOUR_ID,
   SYS_EVENT_TEMPLATES,
+  SYS_EVENT_WP_WEEK_ID,
 } from '../data/events';
 import {
   sanitizeEventCaps,
@@ -190,6 +192,7 @@ import {
 } from '../data/shopConfig';
 import type {
   AdminConfig,
+  BaseLifeConfig,
   BaseRuntimeState,
   BattleSize,
   BattleKind,
@@ -202,12 +205,14 @@ import type {
   CrateShopListing,
   FrameFxConfig,
   FrameFxMode,
+  GameEvent,
   GearUnit,
   InventoryFilterState,
   ItemInstance,
   ItemLevelsConfig,
   Language,
   MechClassId,
+  NationConfig,
   PilotAccount,
   QuickSellFilterConfig,
   ShopItemListing,
@@ -322,6 +327,7 @@ import {
   DEFAULT_SUPPLY_WP_PRICE_DIVISOR,
   cloneCrateShopConfig,
   DEFAULT_CRATE_SHOP_CONFIG,
+  DEFAULT_CRATE_SHOP_PRICE_FACTOR,
   generateCategorizedShopStock,
   generateSupplyShopStock,
   generateSupplyShopStockWp,
@@ -400,6 +406,7 @@ import {
   createDefaultWorldClock,
 } from './stats';
 import { createDefaultTacticsForClass, sanitizeGearTactics } from './tactics';
+import { sanitizeAutoSuppliesConfig } from './supplyAi';
 import { ALLOWED_BATTLE_SPEEDS } from '../utils/battleDisplay';
 import { sanitizeStatusDisplayDefaults } from '../utils/statusDisplayPrefs';
 import {
@@ -1007,7 +1014,142 @@ export function createDefaultAdminConfig(): AdminConfig {
     threat: cloneThreatConfig(DEFAULT_THREAT_CONFIG),
     baseLife: cloneBaseLifeConfig(DEFAULT_BASE_LIFE_CONFIG),
     nation: cloneNationConfig(DEFAULT_NATION_CONFIG),
+    switchesOnV1: true,
     showRawI18nKeys: false,
+  };
+}
+
+const SYS_EVENT_ID_SET = new Set<string>([
+  SYS_EVENT_GOLDEN_HOUR_ID,
+  SYS_EVENT_WP_WEEK_ID,
+  SYS_EVENT_ENEMY_REINFORCE_ID,
+]);
+
+export function sanitizeSwitchesOnV1(raw: unknown): boolean {
+  return raw === true;
+}
+
+export function applyDefaultSwitchesOn(adminConfig: AdminConfig): AdminConfig {
+  if (adminConfig.switchesOnV1 === true) {
+    return adminConfig;
+  }
+  const baseNation = sanitizeNationConfig(adminConfig.nation);
+  const nextNation: NationConfig = {
+    ...baseNation,
+    switches: { ...DEFAULT_NATION_CONFIG.switches },
+  };
+  const baseLife = sanitizeBaseLifeConfig(adminConfig.baseLife);
+  const nextBaseLife: BaseLifeConfig = {
+    ...baseLife,
+    switches: { ...DEFAULT_BASE_LIFE_CONFIG.switches },
+  };
+  const baseThreat = sanitizeThreatConfig(adminConfig.threat);
+  const nextThreat: ThreatConfig = {
+    ...baseThreat,
+    enemyCountEnabled: true,
+    enemyGearEnabled: true,
+    alert: {
+      ...baseThreat.alert,
+      enabled: true,
+      kinds: {
+        ...baseThreat.alert.kinds,
+        patrol: true,
+        mission: true,
+        event: true,
+      },
+    },
+  };
+  const baseCrateShop = sanitizeCrateShopConfig(adminConfig.crateShop);
+  const nextCrateShop: CrateShopConfig = {
+    ...baseCrateShop,
+    priceFactor: {
+      creditPct:
+        baseCrateShop.priceFactor?.creditPct ??
+        DEFAULT_CRATE_SHOP_PRICE_FACTOR.creditPct,
+      enabled: true,
+    },
+  };
+  const baseEvents = sanitizeGameEvents(adminConfig.events);
+  const nextEvents: GameEvent[] = baseEvents.map((ev) =>
+    ev.createdBy === 'sys' && SYS_EVENT_ID_SET.has(ev.id)
+      ? { ...ev, enabled: true }
+      : ev
+  );
+  const rawAutoSupplies = (adminConfig as unknown as Record<string, unknown>)
+    .autoSupplies;
+  const upgradedAutoSupplies =
+    rawAutoSupplies !== undefined
+      ? {
+          ...sanitizeAutoSuppliesConfig(rawAutoSupplies),
+          enabled: true,
+        }
+      : undefined;
+  return {
+    ...adminConfig,
+    ...(upgradedAutoSupplies !== undefined
+      ? { autoSupplies: upgradedAutoSupplies }
+      : {}),
+    nation: nextNation,
+    baseLife: nextBaseLife,
+    threat: nextThreat,
+    crateShop: nextCrateShop,
+    events: nextEvents,
+    switchesOnV1: true,
+  };
+}
+
+export function applyDefaultAutoSuppliesOnToPilot(
+  pilot: PilotAccount
+): PilotAccount {
+  if (!pilot?.gears || typeof pilot.gears !== 'object') return pilot;
+  let changed = false;
+  const nextGears = { ...pilot.gears };
+  for (const cls of MECH_CLASS_LIST) {
+    const gear = nextGears[cls.id];
+    if (!gear?.tactics?.simple) continue;
+    const curAuto = sanitizeAutoSuppliesConfig(gear.tactics.simple.autoSupplies);
+    if (!curAuto.enabled) {
+      nextGears[cls.id] = {
+        ...gear,
+        tactics: {
+          ...gear.tactics,
+          simple: {
+            ...gear.tactics.simple,
+            autoSupplies: {
+              ...curAuto,
+              enabled: true,
+            },
+          },
+        },
+      };
+      changed = true;
+    }
+  }
+  return changed ? { ...pilot, gears: nextGears } : pilot;
+}
+
+export function cloneAdminConfig(
+  cfg: AdminConfig = createDefaultAdminConfig()
+): AdminConfig {
+  return {
+    ...cfg,
+    enrage: cfg.enrage ? cloneEnrageConfig(cfg.enrage) : undefined,
+    battleRewards: cfg.battleRewards
+      ? cloneBattleRewardsConfig(cfg.battleRewards)
+      : undefined,
+    battlePenalty: cfg.battlePenalty
+      ? cloneBattlePenaltyConfig(cfg.battlePenalty)
+      : undefined,
+    vouchers: cfg.vouchers ? cloneVoucherConfig(cfg.vouchers) : undefined,
+    formation: cloneFormationConfig(cfg.formation),
+    autoEquip: cfg.autoEquip ? cloneAutoEquipConfig(cfg.autoEquip) : undefined,
+    starterSet: cfg.starterSet ? cloneStarterSetConfig(cfg.starterSet) : undefined,
+    crateShop: cfg.crateShop ? cloneCrateShopConfig(cfg.crateShop) : undefined,
+    events: Array.isArray(cfg.events) ? cfg.events.map(cloneGameEvent) : undefined,
+    threat: cfg.threat ? cloneThreatConfig(cfg.threat) : undefined,
+    baseLife: cfg.baseLife ? cloneBaseLifeConfig(cfg.baseLife) : undefined,
+    nation: cfg.nation ? cloneNationConfig(cfg.nation) : undefined,
+    switchesOnV1: sanitizeSwitchesOnV1(cfg.switchesOnV1),
   };
 }
 
@@ -1387,18 +1529,20 @@ export function migrateV15ToV16(
       ? rawPilot.eventState
       : state.pilot.eventState
   );
+  const nextAdminWithEvents = applyDefaultSwitchesOn({
+    ...state.adminConfig,
+    events: nextEvents,
+    eventCaps: nextEventCaps,
+    eventTimezone: nextEventTimezone,
+    switchesOnV1: sanitizeSwitchesOnV1(rawAdmin.switchesOnV1),
+  });
   return {
     ...state,
     pilot: {
       ...state.pilot,
       eventState: nextEventState,
     },
-    adminConfig: {
-      ...state.adminConfig,
-      events: nextEvents,
-      eventCaps: nextEventCaps,
-      eventTimezone: nextEventTimezone,
-    },
+    adminConfig: nextAdminWithEvents,
   };
 }
 
@@ -1449,7 +1593,8 @@ export function migrateSaveData(
     Math.min(10, Math.floor(Number(rawAdmin.shopMaxStock) || defAdmin.shopMaxStock))
   );
   const rawWeights = rawAdmin.shopRarityWeights;
-  const adminConfig: AdminConfig = {
+  const hadSwitchesOnV1 = sanitizeSwitchesOnV1(rawAdmin.switchesOnV1);
+  const rawBuiltAdminConfig: AdminConfig = {
     godMode: Boolean(rawAdmin.godMode),
     oneHitKills: Boolean(rawAdmin.oneHitKills),
     alwaysWin: Boolean(rawAdmin.alwaysWin),
@@ -1683,8 +1828,10 @@ export function migrateSaveData(
     })(),
     baseLife: sanitizeBaseLifeConfig(rawAdmin.baseLife),
     nation: sanitizeNationConfig(rawAdmin.nation),
+    switchesOnV1: hadSwitchesOnV1,
     showRawI18nKeys: Boolean(rawAdmin.showRawI18nKeys),
   };
+  const adminConfig = applyDefaultSwitchesOn(rawBuiltAdminConfig);
 
   const rawInvFilter = (raw.inventoryFilterState ?? {}) as Partial<InventoryFilterState>;
   const inventoryFilterState: InventoryFilterState = {
@@ -1802,7 +1949,22 @@ export function migrateSaveData(
             adminConfig.supplyLoadoutSlots ?? DEFAULT_SUPPLY_LOADOUT_SLOTS
           ),
           extenders: sanitizeGearExtenders(rawGear.extenders),
-          tactics: sanitizeGearTactics(cls.id, rawGear.tactics),
+          tactics: (() => {
+            const sanitizedTactics = sanitizeGearTactics(cls.id, rawGear.tactics);
+            if (!hadSwitchesOnV1 && sanitizedTactics.simple) {
+              return {
+                ...sanitizedTactics,
+                simple: {
+                  ...sanitizedTactics.simple,
+                  autoSupplies: {
+                    ...sanitizeAutoSuppliesConfig(sanitizedTactics.simple.autoSupplies),
+                    enabled: true,
+                  },
+                },
+              };
+            }
+            return sanitizedTactics;
+          })(),
           battlesWon: Math.max(0, Number(rawGear.battlesWon) || 0),
           battlesFought: Math.max(0, Number(rawGear.battlesFought) || 0),
         };

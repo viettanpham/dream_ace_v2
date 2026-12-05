@@ -10,13 +10,13 @@ import {
 } from '../nationConfig';
 
 describe('TASK NAT-1a — Nation config defaults & sanitizer', () => {
-  it('1) defaults have all 8 switches false, seatsByTier length 5, and wire into AdminConfig without bumping save version', () => {
+  it('1) defaults have all 10 switches true, seatsByTier length 5, and wire into AdminConfig without bumping save version', () => {
     expect(CURRENT_SAVE_VERSION).toBe(16);
 
     const def = sanitizeNationConfig(undefined);
     expect(def).toEqual(DEFAULT_NATION_CONFIG);
-    for (const [k, val] of Object.entries(def.switches)) {
-      expect(val).toBe(k === 'battleFund' || k === 'wpExchange');
+    for (const val of Object.values(def.switches)) {
+      expect(val).toBe(true);
     }
     expect(def.managers.seatsByTier).toHaveLength(5);
     expect(def.managers.seatsByTier).toEqual([1, 1, 1, 1, 3]);

@@ -37,9 +37,9 @@ describe('TASK THREAT-1a — Enemy strength targets, threat config & pure helper
   it('1) sanitizer fills defaults, clamps fields, sorts/dedupes <= 10 tiers, and enforces enemyCount/enemyGear caps & modifier rules', () => {
     const def = sanitizeThreatConfig(undefined);
     expect(def).toEqual(DEFAULT_THREAT_CONFIG);
-    expect(def.enemyCountEnabled).toBe(false);
-    expect(def.enemyGearEnabled).toBe(false);
-    expect(def.alert.enabled).toBe(false);
+    expect(def.enemyCountEnabled).toBe(true);
+    expect(def.enemyGearEnabled).toBe(true);
+    expect(def.alert.enabled).toBe(true);
     expect(def.templateAdded).toBe(false);
 
     const dirty = sanitizeThreatConfig({
@@ -163,7 +163,11 @@ describe('TASK THREAT-1a — Enemy strength targets, threat config & pure helper
     }
     expect(countCapturedBases(capturedPilot)).toBe(3);
 
-    const cfgOff = createDefaultAdminConfig().threat!;
+    const defaultThreat = createDefaultAdminConfig().threat!;
+    const cfgOff = {
+      ...defaultThreat,
+      alert: { ...defaultThreat.alert, enabled: false },
+    };
     expect(buildAlertEvent(cfgOff, capturedPilot)).toBeNull();
 
     const cfgEnabled = {
@@ -244,7 +248,7 @@ describe('TASK THREAT-1a — Enemy strength targets, threat config & pure helper
       (ev) => ev.id === SYS_EVENT_ENEMY_REINFORCE_ID
     );
     expect(added).toBeDefined();
-    expect(added!.enabled).toBe(false);
+    expect(added!.enabled).toBe(true);
     expect(added!.nameVi).toBe('Địch tăng viện');
     expect(added!.nameEn).toBe('Enemy reinforcements');
     expect(added!.modifiers).toEqual([

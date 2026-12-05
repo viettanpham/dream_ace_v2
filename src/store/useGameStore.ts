@@ -214,6 +214,8 @@ import {
   sanitizeBaseSiegeConfig,
 } from '../engine/baseSiege';
 import {
+  applyDefaultAutoSuppliesOnToPilot,
+  applyDefaultSwitchesOn,
   createDefaultAdminConfig,
   createFreshCampaignState,
   CURRENT_SAVE_VERSION,
@@ -223,6 +225,8 @@ import {
   sanitizeCardFramesPerRowPhone,
   sanitizeFrameFxConfig,
   sanitizeLogExpandedRecentRounds,
+  sanitizeSwitchesOnV1,
+  sanitizeThreatConfig,
   sanitizeWorldClock,
   sanitizeWorldTimeConfig,
   type PersistedCampaignState,
@@ -8302,11 +8306,27 @@ export const useGameStore = create<GameStoreState>()(
                 ? patch.worldTime
                 : state.adminConfig.worldTime
             ),
+            threat: sanitizeThreatConfig(
+              patch.threat !== undefined
+                ? patch.threat
+                : state.adminConfig.threat
+            ),
+            baseLife: sanitizeBaseLifeConfig(
+              patch.baseLife !== undefined
+                ? patch.baseLife
+                : state.adminConfig.baseLife
+            ),
             nation: sanitizeNationConfig(
               patch.nation !== undefined
                 ? patch.nation
                 : state.adminConfig.nation
             ),
+            switchesOnV1:
+              typeof patch.switchesOnV1 === 'boolean'
+                ? patch.switchesOnV1
+                : typeof state.adminConfig.switchesOnV1 === 'boolean'
+                  ? state.adminConfig.switchesOnV1
+                  : true,
             ...sanitizeSupplyShopExtraConfig({
               supplyShopMaxRefreshes:
                 patch.supplyShopMaxRefreshes ??
@@ -8862,6 +8882,7 @@ export const useGameStore = create<GameStoreState>()(
             const sanitizedMapPack = sanitizeMapPack(rawAdmin.mapPack);
             setActiveMapPack(sanitizedMapPack);
             const sanitizedFormation = sanitizeFormationConfig(rawAdmin);
+            const hadSwitchesOnV1 = sanitizeSwitchesOnV1(rawAdmin.switchesOnV1);
             state.adminConfig = {
               ...createDefaultAdminConfig(),
               ...state.adminConfig,
@@ -8978,6 +8999,14 @@ export const useGameStore = create<GameStoreState>()(
                 rawAdmin.reinforcements as AdminConfig['reinforcements']
               ),
               worldTime: sanitizeWorldTimeConfig(rawAdmin.worldTime),
+              events: sanitizeGameEvents(rawAdmin.events),
+              eventCaps: sanitizeEventCaps(rawAdmin.eventCaps),
+              eventTimezone: sanitizeEventTimezone(rawAdmin.eventTimezone),
+              crateShop: sanitizeCrateShopConfig(rawAdmin.crateShop),
+              threat: sanitizeThreatConfig(rawAdmin.threat),
+              baseLife: sanitizeBaseLifeConfig(rawAdmin.baseLife),
+              nation: sanitizeNationConfig(rawAdmin.nation),
+              switchesOnV1: hadSwitchesOnV1,
               rewardMultiplier:
                 typeof state.adminConfig.rewardMultiplier === 'number' &&
                 Number.isFinite(state.adminConfig.rewardMultiplier) &&
@@ -8993,6 +9022,10 @@ export const useGameStore = create<GameStoreState>()(
             delete cleaned.formationFrontCapacity;
             delete cleaned.formationBackCapacity;
             delete cleaned.backRowDamageReduction;
+            state.adminConfig = applyDefaultSwitchesOn(state.adminConfig);
+            if (!hadSwitchesOnV1 && state.pilot && typeof state.pilot === 'object') {
+              state.pilot = applyDefaultAutoSuppliesOnToPilot(state.pilot);
+            }
           }
           setRuntimeMaxLevel(state.adminConfig.maxLevel);
           if (

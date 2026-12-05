@@ -11,11 +11,11 @@ import {
 } from '../migration';
 
 describe('TASK LIFE-1a — Base life config defaults & sanitizer', () => {
-  it('1) defaults: all 9 switches false, 8 security bands, 5 tiers, and wired into AdminConfig & old-save migration without save bump', () => {
+  it('1) defaults: all 9 switches true, 8 security bands, 5 tiers, and wired into AdminConfig & old-save migration without save bump', () => {
     expect(CURRENT_SAVE_VERSION).toBe(16);
     expect(Object.values(DEFAULT_BASE_LIFE_CONFIG.switches)).toHaveLength(9);
     expect(
-      Object.values(DEFAULT_BASE_LIFE_CONFIG.switches).every((v) => v === false)
+      Object.values(DEFAULT_BASE_LIFE_CONFIG.switches).every((v) => v === true)
     ).toBe(true);
     expect(DEFAULT_BASE_LIFE_CONFIG.security.bands).toHaveLength(8);
     expect(DEFAULT_BASE_LIFE_CONFIG.tiers).toHaveLength(5);

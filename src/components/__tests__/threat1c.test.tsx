@@ -105,9 +105,9 @@ describe('TASK THREAT-1c — Threat Admin UI, Events editor enemy-only targets &
       '[data-testid="admin-threat-alert-switch"]'
     )!;
 
-    expect(swCount.checked).toBe(false);
-    expect(swGear.checked).toBe(false);
-    expect(swAlert.checked).toBe(false);
+    expect(swCount.checked).toBe(true);
+    expect(swGear.checked).toBe(true);
+    expect(swAlert.checked).toBe(true);
 
     act(() => {
       swCount.click();
@@ -116,9 +116,9 @@ describe('TASK THREAT-1c — Threat Admin UI, Events editor enemy-only targets &
     });
 
     const saved = useGameStore.getState().adminConfig.threat!;
-    expect(saved.enemyCountEnabled).toBe(true);
-    expect(saved.enemyGearEnabled).toBe(true);
-    expect(saved.alert.enabled).toBe(true);
+    expect(saved.enemyCountEnabled).toBe(false);
+    expect(saved.enemyGearEnabled).toBe(false);
+    expect(saved.alert.enabled).toBe(false);
   });
 
   it('2) status line shows below-tier hint initially and Mức 2 for a pilot with 7 captured bases', () => {
@@ -195,6 +195,12 @@ describe('TASK THREAT-1c — Threat Admin UI, Events editor enemy-only targets &
     expect(tiers.map((t) => t.minBases)).toEqual([3, 4, 6, 10, 15]);
 
     // Events editor: switch modifier target to enemyGear while enemyGearEnabled is OFF
+    act(() => {
+      const curThreat = useGameStore.getState().adminConfig.threat!;
+      useGameStore.getState().adminUpdateConfig({
+        threat: { ...curThreat, enemyGearEnabled: false },
+      });
+    });
     const storeState = useGameStore.getState();
     act(() => {
       root!.render(

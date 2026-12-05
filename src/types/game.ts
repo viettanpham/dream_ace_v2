@@ -2405,6 +2405,7 @@ export interface AdminConfig {
   threat?: ThreatConfig;
   baseLife?: BaseLifeConfig;
   nation?: NationConfig;
+  switchesOnV1?: boolean;
   showRawI18nKeys: boolean;
 }
 

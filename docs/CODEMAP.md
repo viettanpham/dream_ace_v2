@@ -639,3 +639,13 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/i18n/vi.ts — ADMIN-DESC-3a added 34 `admin.hint.*` Vietnamese field hints + 29 live example templates for battle part 1
 - src/i18n/en.ts — ADMIN-DESC-3a added matching 34 `admin.hint.*` English field hints + 29 live example templates for battle part 1
 - src/components/__tests__/admindesc3a.test.tsx — ADMIN-DESC-3a 3 tests covering battle part-1 hints/examples, 34-key `vi`/`en` parity (VI <= 110 chars), and live updates for ceiling & SP regen
+- src/engine/nationConfig.ts — SWITCHES-ON-1 defaulted all 10 `DEFAULT_NATION_CONFIG.switches` to `true` and updated `sanitizeNationConfig` to fall back missing booleans to `def.switches` (ON)
+- src/engine/baseLifeConfig.ts — SWITCHES-ON-1 defaulted all 9 `DEFAULT_BASE_LIFE_CONFIG.switches` to `true` and updated `sanitizeBaseLifeConfig` to fall back missing booleans to `def.switches` (ON)
+- src/engine/shop.ts — SWITCHES-ON-1 set `DEFAULT_CRATE_SHOP_PRICE_FACTOR.enabled = true` and `sanitizeCrateShopConfig` missing boolean fallback to `true`
+- src/engine/supplyAi.ts — SWITCHES-ON-1 set `DEFAULT_AUTO_SUPPLIES_CONFIG.enabled = true` and `sanitizeAutoSuppliesConfig` missing boolean fallback to `true`
+- src/data/events.ts — SWITCHES-ON-1 set `enabled: true` on `SYS_EVENT_TEMPLATES` (`sys_golden_hour` EV10, `sys_wp_week` EV09, `sys_enemy_reinforce` EV11)
+- src/engine/events.ts — SWITCHES-ON-1 defaulted missing `enabled` to `true` for `'sys'` events in `sanitizeGameEvent`
+- src/types/game.ts — SWITCHES-ON-1 added optional `AdminConfig.switchesOnV1?: boolean`
+- src/engine/migration.ts — SWITCHES-ON-1 defaulted `DEFAULT_THREAT_CONFIG` switches to `true`, added `sanitizeSwitchesOnV1`/`applyDefaultSwitchesOn`/`applyDefaultAutoSuppliesOnToPilot`/`cloneAdminConfig`, and ran one-time upgrade in `migrateSaveData` (version 16 unchanged)
+- src/store/useGameStore.ts — SWITCHES-ON-1 sanitized `threat`/`baseLife`/`switchesOnV1` in `adminUpdateConfig` and ran one-time `applyDefaultSwitchesOn` + `applyDefaultAutoSuppliesOnToPilot` in `onRehydrateStorage`
+- src/engine/__tests__/switchesOn1.test.ts — SWITCHES-ON-1 3 tests covering all-ON defaults + sanitizers, idempotent one-time `applyDefaultSwitchesOn` preserving `'mods'` events, and explicit `false` persistence after `switchesOnV1: true`

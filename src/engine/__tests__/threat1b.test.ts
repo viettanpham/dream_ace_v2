@@ -90,7 +90,16 @@ describe('TASK THREAT-1b — Enemy ship %, enemy GEAR +N, rewards & battle log',
   it('1) all switches off -> exact same enemy count and levels as baseline for a fixed seed', () => {
     setActiveMapPack(build8NodeTestMapPack());
     const pilot = make7CapturedPilot();
-    const baseAdmin = createDefaultAdminConfig();
+    const baseAdmin = {
+      ...createDefaultAdminConfig(),
+      events: [],
+      threat: {
+        ...DEFAULT_THREAT_CONFIG,
+        enemyCountEnabled: false,
+        enemyGearEnabled: false,
+        alert: { ...DEFAULT_THREAT_CONFIG.alert, enabled: false },
+      },
+    };
     const sectorId = 't_h8';
 
     const baseline = createInitialBattleState(
@@ -164,9 +173,10 @@ describe('TASK THREAT-1b — Enemy ship %, enemy GEAR +N, rewards & battle log',
     const baseAdmin = createDefaultAdminConfig();
     const sectorId = 't_h8';
 
-    // Default tier 2 (minBases 6 -> 20%): 6 * 1.2 = 7.2 -> 7 ships (reinforcements off for deterministic base 6)
+    // Default tier 2 (minBases 6 -> 20%): 6 * 1.2 = 7.2 -> 7 ships (reinforcements & sys events off for deterministic base 6)
     const adminOn: AdminConfig = {
       ...baseAdmin,
+      events: [],
       reinforcements: {
         ...baseAdmin.reinforcements!,
         enabled: false,
@@ -243,7 +253,14 @@ describe('TASK THREAT-1b — Enemy ship %, enemy GEAR +N, rewards & battle log',
     const pilot = make7CapturedPilot();
     const baseAdmin: AdminConfig = {
       ...createDefaultAdminConfig(),
+      events: [],
       battleLevelOffsetOverride: 5,
+      threat: {
+        ...DEFAULT_THREAT_CONFIG,
+        enemyCountEnabled: false,
+        enemyGearEnabled: false,
+        alert: { ...DEFAULT_THREAT_CONFIG.alert, enabled: false },
+      },
     };
     const sectorId = 't_h8';
 
@@ -298,7 +315,16 @@ describe('TASK THREAT-1b — Enemy ship %, enemy GEAR +N, rewards & battle log',
   it('4) battleKind patrol with default kinds -> no ship/gear/alert change', () => {
     setActiveMapPack(build8NodeTestMapPack());
     const pilot = make7CapturedPilot();
-    const baseAdmin = createDefaultAdminConfig();
+    const baseAdmin: AdminConfig = {
+      ...createDefaultAdminConfig(),
+      events: [],
+      threat: {
+        ...DEFAULT_THREAT_CONFIG,
+        enemyCountEnabled: false,
+        enemyGearEnabled: false,
+        alert: { ...DEFAULT_THREAT_CONFIG.alert, enabled: false },
+      },
+    };
     const sectorId = 't_h8';
 
     const offBattle = createInitialBattleState(
@@ -318,6 +344,10 @@ describe('TASK THREAT-1b — Enemy ship %, enemy GEAR +N, rewards & battle log',
         alert: {
           ...DEFAULT_THREAT_CONFIG.alert,
           enabled: true,
+          kinds: {
+            ...DEFAULT_THREAT_CONFIG.alert.kinds,
+            patrol: false,
+          },
         },
       },
     };
@@ -349,7 +379,16 @@ describe('TASK THREAT-1b — Enemy ship %, enemy GEAR +N, rewards & battle log',
   it('5) reward finalize with alert level 2 and rewardSharePct 50 grants EXP x1.10 on assault and 0 on patrol', () => {
     setActiveMapPack(build8NodeTestMapPack());
     const pilot = make7CapturedPilot();
-    const baseAdmin = createDefaultAdminConfig();
+    const baseAdmin: AdminConfig = {
+      ...createDefaultAdminConfig(),
+      events: [],
+      threat: {
+        ...DEFAULT_THREAT_CONFIG,
+        enemyCountEnabled: false,
+        enemyGearEnabled: false,
+        alert: { ...DEFAULT_THREAT_CONFIG.alert, enabled: false },
+      },
+    };
     const sectorId = 't_h8';
 
     const assaultOff = createInitialBattleState(
@@ -377,10 +416,16 @@ describe('TASK THREAT-1b — Enemy ship %, enemy GEAR +N, rewards & battle log',
       ...baseAdmin,
       threat: {
         ...DEFAULT_THREAT_CONFIG,
+        enemyCountEnabled: false,
+        enemyGearEnabled: false,
         alert: {
           ...DEFAULT_THREAT_CONFIG.alert,
           enabled: true,
           rewardSharePct: 50,
+          kinds: {
+            ...DEFAULT_THREAT_CONFIG.alert.kinds,
+            patrol: false,
+          },
         },
       },
     };
