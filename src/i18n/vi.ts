@@ -5265,4 +5265,121 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
     'Trọng số {w} / tổng {total} → {pct}% tỉ lệ ra',
   'admin.baselife.traits.effectRowEx': 'Áp cho căn cứ có đặc điểm: {effect}',
   'admin.baselife.traits.effectRowEmpty': 'Chưa có hiệu ứng cộng/trừ nào',
+
+  // ADMIN-DESC-3a Admin Battle (Part 1) Field Hints & Live Examples
+  'admin.hint.battle-size.sectorSelect':
+    'Chọn khu vực bản đồ để xem hoặc chỉnh quy mô trận riêng.',
+  'admin.hint.battle-size.mode':
+    'Chọn cách tính số tàu: mặc định khu vực, cố định, tỉ trọng hay dải rộng.',
+  'admin.hint.battle-size.fixedSize':
+    'Ép khu vực đang chọn luôn vào trận với đúng số tàu mỗi bên.',
+  'admin.hint.battle-size.weights':
+    'Cặp mốc số tàu và trọng số quay ngẫu nhiên cho trận ở khu vực này.',
+  'admin.hint.battle-size.wide':
+    'Khoảng số tàu ngẫu nhiên riêng cho Phe ta và Phe địch ở khu vực này.',
+  'admin.battleSize.overrideSetEx': 'Mọi trận hiện đang ép thành {x}v{x}',
+  'admin.battleSize.overrideEmptyEx':
+    'Bỏ trống = theo khu vực; nhập {max} → mọi trận đều {max}v{max}',
+  'admin.battleSize.ceilingEx':
+    'Đặt {x} → mọi cấu hình trận không vượt quá {x}v{x}',
+  'admin.battleSize.rewardSoftCapEx':
+    'Trận từ {next} địch trở lên mới bắt đầu giảm thưởng mỗi tàu',
+  'admin.battleSize.fixedEx': 'Khu vực {name} luôn đánh {x}v{x}',
+  'admin.battleSize.weightsEx':
+    'Mốc {sz}v{sz} có trọng số {wt}/{total} ({pct}%) khi quay quy mô trận',
+  'admin.battleSize.wideEx':
+    'Trận khu vực này ra {aMin}–{aMax} tàu ta vs {eMin}–{eMax} địch',
+  'admin.hint.reinforcements.rangeByBaseType':
+    'Số tàu tiếp viện ngẫu nhiên (+Min đến +Max) cộng thêm cho phe thủ theo từng loại căn cứ.',
+  'admin.turnPhaseMaxStep2Ex':
+    'Đặt {x} → dùng tối đa {x} skill buff trước đòn chính mỗi lượt',
+  'admin.prestageCountdownEx':
+    'Màn chuẩn bị tự vào trận sau {x} giây nếu không bấm',
+  'admin.prestageGroupFromSizeEx':
+    'Trận từ {x}v{x} trở lên tự gom đơn vị theo lớp tàu',
+  'admin.battleLevelOffsetEmptyEx':
+    'Bỏ trống = dùng bảng từng loại trận bên dưới',
+  'admin.battleLevelOffsetSetEx':
+    'Đội hình Lv.20 + lệch {off} → địch vào trận Lv.{lv}',
+  'admin.hint.enemy-level.peakChancePct':
+    'Xác suất đội hình địch nhảy lên cấp Đỉnh thay vì quay trong dải Min–Max.',
+  'admin.hint.enemy-level.capOverMax':
+    'Số cấp tối đa địch được phép vượt lên trên cấp tối đa của người chơi.',
+  'admin.hint.enemy-level.ranges':
+    'Độ lệch cấp tối thiểu, tối đa và Đỉnh so với cấp đội hình ở từng loại trận.',
+  'admin.enemyLevelPeakChanceEx':
+    '100 trận có khoảng {x} trận địch ra ở cấp Đỉnh',
+  'admin.enemyLevelCapOverMaxEx': 'Trần GEAR 100 → địch tối đa Lv.{lv}',
+  'admin.enemyLevelRangeEx':
+    'Ta Lv.20 → địch Lv.{minLv}–{maxLv} (đỉnh Lv.{peakLv})',
+  'admin.hint.enrage.previewRound':
+    'Vòng xem thử: nhập số vòng giả lập để xem trước tổng chỉ số cả 3 pha cuồng nộ.',
+  'admin.hint.enrage.startRound':
+    'Vòng chiến đấu đầu tiên bắt đầu tích tầng cuồng nộ của pha này.',
+  'admin.hint.enrage.everyRounds':
+    'Số vòng trôi qua giữa hai lần cộng thêm 1 tầng cuồng nộ mới.',
+  'admin.hint.enrage.maxStacks':
+    'Giới hạn số tầng tích lũy cao nhất của pha cuồng nộ này trong trận.',
+  'admin.hint.enrage.rageValue':
+    'Phần trăm phòng thủ bị trừ thêm cho cả hai phe ở mỗi tầng Cuồng nộ.',
+  'admin.hint.enrage.frenzyValue':
+    'Phần trăm sát thương gây ra cộng thêm cho cả hai phe ở mỗi tầng Frenzy.',
+  'admin.hint.enrage.critStats':
+    'Phần trăm tỉ lệ chí mạng và sát thương chí mạng tăng thêm mỗi tầng Berserker.',
+  'admin.hint.enrage.critOverflowRatio':
+    'Phần tỉ lệ crit vượt quá 100% được quy đổi thành sát thương crit cộng thêm.',
+  'admin.hint.sp-economy.regenPerSpirit':
+    'Lượng SP hồi thêm đầu mỗi lượt ứng với mỗi điểm chỉ số SPIRIT.',
+  'admin.hint.sp-economy.costLevelPct':
+    'Mức tăng chi phí SP của kỹ năng theo từng cấp nhân vật so với Lv.1.',
+  'admin.hint.sp-economy.classFactor':
+    'Hệ số lớp tàu (6 lớp): nhân chi phí SP kỹ năng và ngưỡng SP riêng cho tàu thuộc lớp đó.',
+  'admin.hint.sp-economy.fluxMinPerLevel':
+    'Lượng SP thấp nhất truyền cho mỗi đồng đội tính theo cấp Flux Transfer.',
+  'admin.hint.sp-economy.fluxAllyBelowPct':
+    'Chỉ chọn truyền SP cho đồng đội có tỉ lệ SP hiện tại dưới ngưỡng này.',
+  'admin.hint.sp-economy.fluxKeepSelfPct':
+    'Phần trăm SP tối thiểu tàu Support giữ cho mình khi truyền Flux Transfer.',
+  'admin.hint.sp-economy.fluxTable':
+    'Bảng L1–L5: số mục tiêu nhận, % SP truyền đi và % SP hao phí ở từng cấp kỹ năng.',
+  'admin.hint.sp-economy.lidarDetectMin':
+    'Số lượt nhỏ nhất thiết bị quét giữ hiệu ứng lộ tàng hình cho mục tiêu.',
+  'admin.hint.sp-economy.lidarDetectMax':
+    'Số lượt lớn nhất thiết bị quét giữ hiệu ứng lộ tàng hình cho mục tiêu.',
+  'admin.spEconomy.regenPerSpiritEx': 'SPIRIT 50 x {x} = +{gain} SP hồi mỗi lượt',
+  'admin.spEconomy.costLevelPctEx': 'Chiêu 20 SP ở Lv.21 tăng thêm {add} SP',
+  'admin.spEconomy.classFactorEx': 'Chiêu 20 SP trên lớp này tốn {cost} SP',
+  'admin.spEconomy.fluxMinPerLevelEx':
+    'Flux L3 truyền tối thiểu 3 x {x} = {total} SP/người',
+  'admin.spEconomy.fluxAllyBelowPctEx':
+    'Đồng đội dưới {x}% SP mới được ưu tiên truyền',
+  'admin.spEconomy.fluxKeepSelfPctEx':
+    'Support tối đa 100 SP → luôn giữ lại ít nhất {x} SP',
+  'admin.spEconomy.fluxRowEx':
+    'L{lv}: chia {pct}% SP cho {targets} đồng đội (mất {fee}% phí)',
+  'admin.spEconomy.lidarMinEx': 'Địch tàng hình bị quét lộ ít nhất {x} lượt',
+  'admin.spEconomy.lidarMaxEx': 'Địch tàng hình bị quét lộ tối đa {x} lượt',
+  'admin.hint.shield-regen.enabled':
+    'Bật tự động hồi khiên đầu mỗi lượt cho tàu theo chỉ số SPIRIT.',
+  'admin.hint.shield-regen.baseFormula':
+    'Hồi gốc / SPIRIT / Trần: tỉ lệ hồi khiên nền, phần cộng thêm theo SPIRIT và giới hạn tối đa mỗi lượt.',
+  'admin.hint.shield-regen.notHitMult':
+    'Hệ số nhân tỉ lệ hồi khiên khi tàu chưa chịu đòn nào kể từ lần hồi trước.',
+  'admin.hint.shield-regen.hitPenalty':
+    'Giảm bị đánh / Sàn: phần trăm giảm hồi khiên mỗi đòn trúng và mức sàn tối thiểu.',
+  'admin.hint.shield-regen.restartTurns':
+    'Số lượt tàu phải chờ trước khi khiên bắt đầu tự hồi lại sau khi bị vỡ.',
+  'admin.hint.shield-regen.aegisSunder':
+    'Hệ số nhân sát thương riêng của chiêu Aegis Sunder khi đánh vào khiên.',
+  'admin.hint.shield-regen.shieldCrackedMult':
+    'Hệ số nhân sát thương mọi kỹ năng vào khiên khi mục tiêu đang bị Khiên nứt.',
+  'admin.hint.shield-regen.shieldCrackedTurns':
+    'Số lượt duy trì trạng thái Khiên nứt sau khi mục tiêu bị phá vỡ khiên.',
+  'admin.shieldRegen.notHitMultEx':
+    'Hồi gốc 10% x {x}% = {res}% khiên nếu chưa trúng đòn',
+  'admin.shieldRegen.restartTurnsEx':
+    'Vỡ khiên xong phải qua {x} lượt mới hồi lại khiên',
+  'admin.shieldRegen.aegisSunderEx': 'Đòn 1.000 ST lên khiên gây {dmg} ST khiên',
+  'admin.shieldRegen.crackedMultEx': 'Chiêu 1.000 ST lên khiên nứt thành {dmg} ST',
+  'admin.shieldRegen.crackedTurnsEx': 'Địch vỡ khiên chịu Khiên nứt trong {x} lượt',
 };

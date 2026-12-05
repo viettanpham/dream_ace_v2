@@ -40,6 +40,7 @@ import { CardShopAdminBlock } from './admin/CardShopAdminBlock';
 import { BuffCardsAdminBlock } from './admin/BuffCardsAdminBlock';
 import { CardTiersMedalsAdminBlock } from './admin/CardTiersMedalsAdminBlock';
 import { BattleSizeAdminBlock } from './admin/BattleSizeAdminBlock';
+import { AdminFieldHint } from './admin/AdminFieldHint';
 import { FrameFxAdminBlock } from './admin/FrameFxAdminBlock';
 import { ReinforcementsAdminBlock } from './admin/ReinforcementsAdminBlock';
 import { ContentSourceAdminBlock } from './admin/ContentSourceAdminBlock';
@@ -2862,6 +2863,18 @@ export function AdminPanel() {
                             }
                             className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
                           />
+                          <div
+                            data-testid="admin-battle-size-override-ex"
+                            className="text-[11px] text-amber-300/90 leading-snug"
+                          >
+                            {adminConfig.battleSizeOverride != null
+                              ? t('admin.battleSize.overrideSetEx', {
+                                  x: adminConfig.battleSizeOverride,
+                                })
+                              : t('admin.battleSize.overrideEmptyEx', {
+                                  max: ceiling,
+                                })}
+                          </div>
                         </label>
                       );
                     })()}
@@ -2904,36 +2917,46 @@ export function AdminPanel() {
                         <h4 className="text-xs font-bold uppercase tracking-wider text-slate-200">
                           {t('admin.turnPhaseTitle')}
                         </h4>
-                        <AdminCapacityField
-                          label={t('admin.turnPhaseMaxStep2')}
-                          description={t('admin.fieldDesc.turnPhaseMaxStep2')}
-                          min={MIN_MAX_STEP2_PER_TURN}
-                          max={MAX_MAX_STEP2_PER_TURN}
-                          storedValue={tpCfg.maxStep2PerTurn}
-                          usedCount={0}
-                          inputTestId="admin-turn-phase-max-step2-input"
-                          applyTestId="admin-turn-phase-max-step2-apply"
-                          hintTestId="admin-turn-phase-max-step2-hint"
-                          appliedTestId="admin-turn-phase-max-step2-applied"
-                          overCapacityText=""
-                          sanitize={(raw) =>
-                            sanitizeTurnPhaseConfig({ maxStep2PerTurn: raw })
-                              .maxStep2PerTurn
-                          }
-                          onApply={(maxStep2PerTurn) =>
-                            adminUpdateConfig({
-                              turnPhase: { maxStep2PerTurn },
-                            })
-                          }
-                          applyLabel={t('admin.capacityApply')}
-                          rangeHintText={t('admin.capacityRangeHint', {
-                            min: MIN_MAX_STEP2_PER_TURN,
-                            max: MAX_MAX_STEP2_PER_TURN,
-                          })}
-                          formatAppliedText={(n) =>
-                            t('admin.capacityApplied', { n })
-                          }
-                        />
+                        <div className="space-y-1 min-w-0">
+                          <AdminCapacityField
+                            label={t('admin.turnPhaseMaxStep2')}
+                            description={t('admin.fieldDesc.turnPhaseMaxStep2')}
+                            min={MIN_MAX_STEP2_PER_TURN}
+                            max={MAX_MAX_STEP2_PER_TURN}
+                            storedValue={tpCfg.maxStep2PerTurn}
+                            usedCount={0}
+                            inputTestId="admin-turn-phase-max-step2-input"
+                            applyTestId="admin-turn-phase-max-step2-apply"
+                            hintTestId="admin-turn-phase-max-step2-hint"
+                            appliedTestId="admin-turn-phase-max-step2-applied"
+                            overCapacityText=""
+                            sanitize={(raw) =>
+                              sanitizeTurnPhaseConfig({ maxStep2PerTurn: raw })
+                                .maxStep2PerTurn
+                            }
+                            onApply={(maxStep2PerTurn) =>
+                              adminUpdateConfig({
+                                turnPhase: { maxStep2PerTurn },
+                              })
+                            }
+                            applyLabel={t('admin.capacityApply')}
+                            rangeHintText={t('admin.capacityRangeHint', {
+                              min: MIN_MAX_STEP2_PER_TURN,
+                              max: MAX_MAX_STEP2_PER_TURN,
+                            })}
+                            formatAppliedText={(n) =>
+                              t('admin.capacityApplied', { n })
+                            }
+                          />
+                          <div
+                            data-testid="admin-turn-phase-max-step2-example"
+                            className="text-[11px] text-amber-300/90 leading-snug"
+                          >
+                            {t('admin.turnPhaseMaxStep2Ex', {
+                              x: tpCfg.maxStep2PerTurn,
+                            })}
+                          </div>
+                        </div>
                         <div className="pt-2 border-t border-slate-800/80 space-y-2.5">
                           <label className="flex items-start gap-2 text-xs text-slate-200 cursor-pointer min-w-0">
                             <input
@@ -2957,76 +2980,96 @@ export function AdminPanel() {
                               </span>
                             </span>
                           </label>
-                          <AdminCapacityField
-                            label={t('admin.prestageCountdownSec')}
-                            description={t('admin.fieldDesc.prestageCountdownSec')}
-                            min={MIN_PRESTAGE_COUNTDOWN_SEC}
-                            max={MAX_PRESTAGE_COUNTDOWN_SEC}
-                            storedValue={prestageCfg.countdownSec}
-                            usedCount={0}
-                            inputTestId="admin-prestage-countdown-input"
-                            applyTestId="admin-prestage-countdown-apply"
-                            hintTestId="admin-prestage-countdown-hint"
-                            appliedTestId="admin-prestage-countdown-applied"
-                            overCapacityText=""
-                            sanitize={(raw) =>
-                              sanitizePrestageConfig({
-                                ...prestageCfg,
-                                countdownSec: raw,
-                              }).countdownSec
-                            }
-                            onApply={(countdownSec) =>
-                              adminUpdateConfig({
-                                prestage: {
+                          <div className="space-y-1 min-w-0">
+                            <AdminCapacityField
+                              label={t('admin.prestageCountdownSec')}
+                              description={t('admin.fieldDesc.prestageCountdownSec')}
+                              min={MIN_PRESTAGE_COUNTDOWN_SEC}
+                              max={MAX_PRESTAGE_COUNTDOWN_SEC}
+                              storedValue={prestageCfg.countdownSec}
+                              usedCount={0}
+                              inputTestId="admin-prestage-countdown-input"
+                              applyTestId="admin-prestage-countdown-apply"
+                              hintTestId="admin-prestage-countdown-hint"
+                              appliedTestId="admin-prestage-countdown-applied"
+                              overCapacityText=""
+                              sanitize={(raw) =>
+                                sanitizePrestageConfig({
                                   ...prestageCfg,
-                                  countdownSec,
-                                },
-                              })
-                            }
-                            applyLabel={t('admin.capacityApply')}
-                            rangeHintText={t('admin.capacityRangeHint', {
-                              min: MIN_PRESTAGE_COUNTDOWN_SEC,
-                              max: MAX_PRESTAGE_COUNTDOWN_SEC,
-                            })}
-                            formatAppliedText={(n) =>
-                              t('admin.capacityApplied', { n })
-                            }
-                          />
-                          <AdminCapacityField
-                            label={t('admin.prestageGroupFromSize')}
-                            description={t('admin.fieldDesc.prestageGroupFromSize')}
-                            min={MIN_PRESTAGE_GROUP_FROM_SIZE}
-                            max={MAX_PRESTAGE_GROUP_FROM_SIZE}
-                            storedValue={prestageCfg.groupFromSize}
-                            usedCount={0}
-                            inputTestId="admin-prestage-group-from-size-input"
-                            applyTestId="admin-prestage-group-from-size-apply"
-                            hintTestId="admin-prestage-group-from-size-hint"
-                            appliedTestId="admin-prestage-group-from-size-applied"
-                            overCapacityText=""
-                            sanitize={(raw) =>
-                              sanitizePrestageConfig({
-                                ...prestageCfg,
-                                groupFromSize: raw,
-                              }).groupFromSize
-                            }
-                            onApply={(groupFromSize) =>
-                              adminUpdateConfig({
-                                prestage: {
+                                  countdownSec: raw,
+                                }).countdownSec
+                              }
+                              onApply={(countdownSec) =>
+                                adminUpdateConfig({
+                                  prestage: {
+                                    ...prestageCfg,
+                                    countdownSec,
+                                  },
+                                })
+                              }
+                              applyLabel={t('admin.capacityApply')}
+                              rangeHintText={t('admin.capacityRangeHint', {
+                                min: MIN_PRESTAGE_COUNTDOWN_SEC,
+                                max: MAX_PRESTAGE_COUNTDOWN_SEC,
+                              })}
+                              formatAppliedText={(n) =>
+                                t('admin.capacityApplied', { n })
+                              }
+                            />
+                            <div
+                              data-testid="admin-prestage-countdown-example"
+                              className="text-[11px] text-amber-300/90 leading-snug"
+                            >
+                              {t('admin.prestageCountdownEx', {
+                                x: prestageCfg.countdownSec,
+                              })}
+                            </div>
+                          </div>
+                          <div className="space-y-1 min-w-0">
+                            <AdminCapacityField
+                              label={t('admin.prestageGroupFromSize')}
+                              description={t('admin.fieldDesc.prestageGroupFromSize')}
+                              min={MIN_PRESTAGE_GROUP_FROM_SIZE}
+                              max={MAX_PRESTAGE_GROUP_FROM_SIZE}
+                              storedValue={prestageCfg.groupFromSize}
+                              usedCount={0}
+                              inputTestId="admin-prestage-group-from-size-input"
+                              applyTestId="admin-prestage-group-from-size-apply"
+                              hintTestId="admin-prestage-group-from-size-hint"
+                              appliedTestId="admin-prestage-group-from-size-applied"
+                              overCapacityText=""
+                              sanitize={(raw) =>
+                                sanitizePrestageConfig({
                                   ...prestageCfg,
-                                  groupFromSize,
-                                },
-                              })
-                            }
-                            applyLabel={t('admin.capacityApply')}
-                            rangeHintText={t('admin.capacityRangeHint', {
-                              min: MIN_PRESTAGE_GROUP_FROM_SIZE,
-                              max: MAX_PRESTAGE_GROUP_FROM_SIZE,
-                            })}
-                            formatAppliedText={(n) =>
-                              t('admin.capacityApplied', { n })
-                            }
-                          />
+                                  groupFromSize: raw,
+                                }).groupFromSize
+                              }
+                              onApply={(groupFromSize) =>
+                                adminUpdateConfig({
+                                  prestage: {
+                                    ...prestageCfg,
+                                    groupFromSize,
+                                  },
+                                })
+                              }
+                              applyLabel={t('admin.capacityApply')}
+                              rangeHintText={t('admin.capacityRangeHint', {
+                                min: MIN_PRESTAGE_GROUP_FROM_SIZE,
+                                max: MAX_PRESTAGE_GROUP_FROM_SIZE,
+                              })}
+                              formatAppliedText={(n) =>
+                                t('admin.capacityApplied', { n })
+                              }
+                            />
+                            <div
+                              data-testid="admin-prestage-group-from-size-example"
+                              className="text-[11px] text-amber-300/90 leading-snug"
+                            >
+                              {t('admin.prestageGroupFromSizeEx', {
+                                x: prestageCfg.groupFromSize,
+                              })}
+                            </div>
+                          </div>
                           <div className="space-y-1 min-w-0">
                             <AdminCapacityField
                               label={t('admin.prestageEnemyBagHintLevel')}
@@ -3170,6 +3213,23 @@ export function AdminPanel() {
                         }
                         className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
                       />
+                      <div
+                        data-testid="admin-battle-level-offset-ex"
+                        className="text-[11px] text-amber-300/90 leading-snug"
+                      >
+                        {adminConfig.battleLevelOffsetOverride == null
+                          ? t('admin.battleLevelOffsetEmptyEx')
+                          : t('admin.battleLevelOffsetSetEx', {
+                              off:
+                                adminConfig.battleLevelOffsetOverride >= 0
+                                  ? `+${adminConfig.battleLevelOffsetOverride}`
+                                  : String(adminConfig.battleLevelOffsetOverride),
+                              lv: Math.max(
+                                1,
+                                20 + adminConfig.battleLevelOffsetOverride
+                              ),
+                            })}
+                      </div>
                     </label>
                     <EnemyLevelAdminBlock />
                   </div>
@@ -3232,6 +3292,19 @@ export function AdminPanel() {
                               }
                               className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
                             />
+                            <AdminFieldHint
+                              testId="admin-hint-sp-economy-regenPerSpirit"
+                              text={t('admin.hint.sp-economy.regenPerSpirit')}
+                            />
+                            <div
+                              data-testid="admin-sp-regen-per-spirit-ex"
+                              className="text-[11px] text-amber-300/90 leading-snug"
+                            >
+                              {t('admin.spEconomy.regenPerSpiritEx', {
+                                x: Number(spCfg.regenPerSpirit.toFixed(2)),
+                                gain: Number((50 * spCfg.regenPerSpirit).toFixed(2)),
+                              })}
+                            </div>
                           </label>
 
                           <label className="space-y-1 block">
@@ -3250,6 +3323,18 @@ export function AdminPanel() {
                               }
                               className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
                             />
+                            <AdminFieldHint
+                              testId="admin-hint-sp-economy-costLevelPct"
+                              text={t('admin.hint.sp-economy.costLevelPct')}
+                            />
+                            <div
+                              data-testid="admin-sp-cost-level-pct-ex"
+                              className="text-[11px] text-amber-300/90 leading-snug"
+                            >
+                              {t('admin.spEconomy.costLevelPctEx', {
+                                add: Number((20 * spCfg.costLevelPct * 20).toFixed(2)),
+                              })}
+                            </div>
                           </label>
 
                           {MECH_CLASS_LIST.map((cls) => (
@@ -3275,9 +3360,21 @@ export function AdminPanel() {
                                 }
                                 className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
                               />
+                              <div
+                                data-testid={`admin-sp-factor-${cls.id}-ex`}
+                                className="text-[11px] text-amber-300/90 leading-snug"
+                              >
+                                {t('admin.spEconomy.classFactorEx', {
+                                  cost: Number((20 * spCfg.classFactor[cls.id]).toFixed(2)),
+                                })}
+                              </div>
                             </label>
                           ))}
                         </div>
+                        <AdminFieldHint
+                          testId="admin-hint-sp-economy-classFactor"
+                          text={t('admin.hint.sp-economy.classFactor')}
+                        />
 
                         {(() => {
                           const fluxCfg = sanitizeFluxTransferConfig(adminConfig.fluxTransfer);
@@ -3337,6 +3434,19 @@ export function AdminPanel() {
                                     }
                                     className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
                                   />
+                                  <AdminFieldHint
+                                    testId="admin-hint-sp-economy-fluxMinPerLevel"
+                                    text={t('admin.hint.sp-economy.fluxMinPerLevel')}
+                                  />
+                                  <div
+                                    data-testid="admin-flux-min-per-level-ex"
+                                    className="text-[11px] text-amber-300/90 leading-snug"
+                                  >
+                                    {t('admin.spEconomy.fluxMinPerLevelEx', {
+                                      x: fluxCfg.minPerLevel,
+                                      total: Number((3 * fluxCfg.minPerLevel).toFixed(2)),
+                                    })}
+                                  </div>
                                 </label>
                                 <label className="space-y-1 text-[10px] text-slate-300">
                                   <span className="block truncate">
@@ -3356,6 +3466,18 @@ export function AdminPanel() {
                                     }
                                     className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
                                   />
+                                  <AdminFieldHint
+                                    testId="admin-hint-sp-economy-fluxAllyBelowPct"
+                                    text={t('admin.hint.sp-economy.fluxAllyBelowPct')}
+                                  />
+                                  <div
+                                    data-testid="admin-flux-ally-below-pct-ex"
+                                    className="text-[11px] text-amber-300/90 leading-snug"
+                                  >
+                                    {t('admin.spEconomy.fluxAllyBelowPctEx', {
+                                      x: fluxCfg.allySpBelowPct,
+                                    })}
+                                  </div>
                                 </label>
                                 <label className="space-y-1 text-[10px] text-slate-300">
                                   <span className="block truncate">
@@ -3375,8 +3497,24 @@ export function AdminPanel() {
                                     }
                                     className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
                                   />
+                                  <AdminFieldHint
+                                    testId="admin-hint-sp-economy-fluxKeepSelfPct"
+                                    text={t('admin.hint.sp-economy.fluxKeepSelfPct')}
+                                  />
+                                  <div
+                                    data-testid="admin-flux-keep-self-pct-ex"
+                                    className="text-[11px] text-amber-300/90 leading-snug"
+                                  >
+                                    {t('admin.spEconomy.fluxKeepSelfPctEx', {
+                                      x: fluxCfg.keepSelfPct,
+                                    })}
+                                  </div>
                                 </label>
                               </div>
+                              <AdminFieldHint
+                                testId="admin-hint-sp-economy-fluxTable"
+                                text={t('admin.hint.sp-economy.fluxTable')}
+                              />
                               <div className="grid grid-cols-4 gap-2 text-[10px] text-slate-400 px-1">
                                 <span>{t('admin.fluxTransferColLevel')}</span>
                                 <span>{t('admin.fluxTransferColTargets')}</span>
@@ -3434,6 +3572,17 @@ export function AdminPanel() {
                                       }
                                       className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
                                     />
+                                    <div
+                                      data-testid={`admin-flux-lv-${idx + 1}-ex`}
+                                      className="col-span-4 text-[11px] text-amber-300/90 leading-snug px-1"
+                                    >
+                                      {t('admin.spEconomy.fluxRowEx', {
+                                        lv: idx + 1,
+                                        pct: row.pct,
+                                        targets: row.targets,
+                                        fee: row.fee,
+                                      })}
+                                    </div>
                                   </div>
                                 ))}
                               </div>
@@ -3470,6 +3619,18 @@ export function AdminPanel() {
                                   }
                                   className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
                                 />
+                                <AdminFieldHint
+                                  testId="admin-hint-sp-economy-lidarDetectMin"
+                                  text={t('admin.hint.sp-economy.lidarDetectMin')}
+                                />
+                                <div
+                                  data-testid="admin-stealth-lidar-min-ex"
+                                  className="text-[11px] text-amber-300/90 leading-snug"
+                                >
+                                  {t('admin.spEconomy.lidarMinEx', {
+                                    x: stealthCfg.lidarDetectMin,
+                                  })}
+                                </div>
                               </label>
                               <label className="space-y-1 block">
                                 <span className="text-[11px] text-slate-400 block">
@@ -3489,6 +3650,18 @@ export function AdminPanel() {
                                   }
                                   className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
                                 />
+                                <AdminFieldHint
+                                  testId="admin-hint-sp-economy-lidarDetectMax"
+                                  text={t('admin.hint.sp-economy.lidarDetectMax')}
+                                />
+                                <div
+                                  data-testid="admin-stealth-lidar-max-ex"
+                                  className="text-[11px] text-amber-300/90 leading-snug"
+                                >
+                                  {t('admin.spEconomy.lidarMaxEx', {
+                                    x: stealthCfg.lidarDetectMax,
+                                  })}
+                                </div>
                               </label>
                             </div>
                           );
@@ -3549,19 +3722,25 @@ export function AdminPanel() {
                         </div>
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                          <label className="flex items-center gap-2 h-9 px-2.5 rounded border border-slate-700 bg-slate-900 text-xs cursor-pointer">
-                            <input
-                              type="checkbox"
-                              checked={srCfg.enabled}
-                              onChange={(e) =>
-                                updateSr({ enabled: e.target.checked })
-                              }
-                              className="accent-sky-400"
+                          <div className="space-y-1">
+                            <label className="flex items-center gap-2 h-9 px-2.5 rounded border border-slate-700 bg-slate-900 text-xs cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={srCfg.enabled}
+                                onChange={(e) =>
+                                  updateSr({ enabled: e.target.checked })
+                                }
+                                className="accent-sky-400"
+                              />
+                              <span className="text-slate-200">
+                                {t('admin.shieldRegenEnabled')}
+                              </span>
+                            </label>
+                            <AdminFieldHint
+                              testId="admin-hint-shield-regen-enabled"
+                              text={t('admin.hint.shield-regen.enabled')}
                             />
-                            <span className="text-slate-200">
-                              {t('admin.shieldRegenEnabled')}
-                            </span>
-                          </label>
+                          </div>
 
                           <label className="space-y-1 block">
                             <span className="text-[11px] text-slate-400 block">
@@ -3614,12 +3793,20 @@ export function AdminPanel() {
                             />
                           </label>
 
+                          <div className="col-span-full">
+                            <AdminFieldHint
+                              testId="admin-hint-shield-regen-baseFormula"
+                              text={t('admin.hint.shield-regen.baseFormula')}
+                            />
+                          </div>
+
                           <label className="space-y-1 block">
                             <span className="text-[11px] text-slate-400 block">
                               {t('admin.shieldRegenNotHitMult')}
                             </span>
                             <input
                               type="number"
+                              data-testid="admin-shield-regen-not-hit-mult"
                               min={0}
                               max={200}
                               step={5}
@@ -3629,6 +3816,19 @@ export function AdminPanel() {
                               }
                               className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
                             />
+                            <AdminFieldHint
+                              testId="admin-hint-shield-regen-notHitMult"
+                              text={t('admin.hint.shield-regen.notHitMult')}
+                            />
+                            <div
+                              data-testid="admin-shield-regen-not-hit-mult-ex"
+                              className="text-[11px] text-amber-300/90 leading-snug"
+                            >
+                              {t('admin.shieldRegen.notHitMultEx', {
+                                x: srCfg.notHitMult,
+                                res: Number(((10 * srCfg.notHitMult) / 100).toFixed(2)),
+                              })}
+                            </div>
                           </label>
 
                           <label className="space-y-1 block">
@@ -3671,6 +3871,7 @@ export function AdminPanel() {
                             </span>
                             <input
                               type="number"
+                              data-testid="admin-shield-regen-restart-turns"
                               min={1}
                               max={3}
                               step={1}
@@ -3680,7 +3881,26 @@ export function AdminPanel() {
                               }
                               className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
                             />
+                            <AdminFieldHint
+                              testId="admin-hint-shield-regen-restartTurns"
+                              text={t('admin.hint.shield-regen.restartTurns')}
+                            />
+                            <div
+                              data-testid="admin-shield-regen-restart-turns-ex"
+                              className="text-[11px] text-amber-300/90 leading-snug"
+                            >
+                              {t('admin.shieldRegen.restartTurnsEx', {
+                                x: srCfg.restartTurns,
+                              })}
+                            </div>
                           </label>
+
+                          <div className="col-span-full">
+                            <AdminFieldHint
+                              testId="admin-hint-shield-regen-hitPenalty"
+                              text={t('admin.hint.shield-regen.hitPenalty')}
+                            />
+                          </div>
 
                           <label className="space-y-1 block">
                             <span className="text-[11px] text-slate-400 block">
@@ -3707,6 +3927,22 @@ export function AdminPanel() {
                               }
                               className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
                             />
+                            <AdminFieldHint
+                              testId="admin-hint-shield-regen-aegisSunder"
+                              text={t('admin.hint.shield-regen.aegisSunder')}
+                            />
+                            <div
+                              data-testid="admin-aegis-sunder-shield-mult-ex"
+                              className="text-[11px] text-amber-300/90 leading-snug"
+                            >
+                              {t('admin.shieldRegen.aegisSunderEx', {
+                                dmg: Math.round(
+                                  1000 *
+                                    (adminConfig.shieldDamageOverrides
+                                      ?.sge_aegis_sunder ?? 1.5)
+                                ).toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-US'),
+                              })}
+                            </div>
                           </label>
 
                           <label className="space-y-1 block">
@@ -3731,6 +3967,23 @@ export function AdminPanel() {
                               }
                               className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
                             />
+                            <AdminFieldHint
+                              testId="admin-hint-shield-regen-shieldCrackedMult"
+                              text={t('admin.hint.shield-regen.shieldCrackedMult')}
+                            />
+                            <div
+                              data-testid="admin-shield-cracked-mult-ex"
+                              className="text-[11px] text-amber-300/90 leading-snug"
+                            >
+                              {t('admin.shieldRegen.crackedMultEx', {
+                                dmg: Math.round(
+                                  1000 *
+                                    sanitizeShieldCrackedMult(
+                                      adminConfig.shieldCrackedMult
+                                    )
+                                ).toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-US'),
+                              })}
+                            </div>
                           </label>
 
                           <label className="space-y-1 block">
@@ -3755,6 +4008,20 @@ export function AdminPanel() {
                               }
                               className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
                             />
+                            <AdminFieldHint
+                              testId="admin-hint-shield-regen-shieldCrackedTurns"
+                              text={t('admin.hint.shield-regen.shieldCrackedTurns')}
+                            />
+                            <div
+                              data-testid="admin-shield-cracked-turns-ex"
+                              className="text-[11px] text-amber-300/90 leading-snug"
+                            >
+                              {t('admin.shieldRegen.crackedTurnsEx', {
+                                x: sanitizeShieldCrackedTurns(
+                                  adminConfig.shieldCrackedTurns
+                                ),
+                              })}
+                            </div>
                           </label>
                         </div>
                       </div>

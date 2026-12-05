@@ -631,3 +631,11 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/i18n/vi.ts — ADMIN-DESC-2 added 31 `admin.hint.baselife-*` Vietnamese hints + 12 live row example templates
 - src/i18n/en.ts — ADMIN-DESC-2 added matching 31 `admin.hint.baselife-*` English hints + 12 live row example templates
 - src/components/__tests__/admindesc2.test.tsx — ADMIN-DESC-2 3 tests covering Căn cứ section hints, `admin.hint.baselife-*` vi/en parity, and live `incomeMultPct` update
+- src/components/admin/BattleSizeAdminBlock.tsx — ADMIN-DESC-3a added 5 `AdminFieldHint`s (sector/mode/fixed/weights/wide) + live examples for ceiling, rewardSoftCap, fixed, weights, and wide modes
+- src/components/admin/ReinforcementsAdminBlock.tsx — ADMIN-DESC-3a added group `AdminFieldHint` (`rangeByBaseType`) above the 6 base-type reinforcement rows
+- src/components/admin/EnemyLevelAdminBlock.tsx — ADMIN-DESC-3a added 3 `AdminFieldHint`s (`peakChancePct`, `capOverMax`, `ranges`) + per-field and per-kind (`patrol..boss`) Lv.20 live examples
+- src/components/admin/EnrageAdminBlock.tsx — ADMIN-DESC-3a added 14 `AdminFieldHint`s (`previewRound` + start/every/value/critStats/critOverflow/maxStacks across Rage, Frenzy, Berserker)
+- src/components/AdminPanel.tsx — ADMIN-DESC-3a added `battleSizeOverride` live example, 3 `turn-phase` live examples, `battleLevelOffset` live example, 9 `sp-economy` hints + 16 live examples, and 8 `shield-regen` hints + 5 live examples
+- src/i18n/vi.ts — ADMIN-DESC-3a added 34 `admin.hint.*` Vietnamese field hints + 29 live example templates for battle part 1
+- src/i18n/en.ts — ADMIN-DESC-3a added matching 34 `admin.hint.*` English field hints + 29 live example templates for battle part 1
+- src/components/__tests__/admindesc3a.test.tsx — ADMIN-DESC-3a 3 tests covering battle part-1 hints/examples, 34-key `vi`/`en` parity (VI <= 110 chars), and live updates for ceiling & SP regen

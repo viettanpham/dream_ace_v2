@@ -5263,6 +5263,129 @@ export const EN_TRANSLATIONS = {
     'Weight {w} / total {total} → {pct}% chance',
   'admin.baselife.traits.effectRowEx': 'Applied to bases with trait: {effect}',
   'admin.baselife.traits.effectRowEmpty': 'No stat modifiers set',
+
+  // ADMIN-DESC-3a Admin Battle (Part 1) Field Hints & Live Examples
+  'admin.hint.battle-size.sectorSelect':
+    'Select a map sector to view or customize its battle size rule.',
+  'admin.hint.battle-size.mode':
+    'Choose how ship counts are picked: sector default, fixed, weighted, or wide range.',
+  'admin.hint.battle-size.fixedSize':
+    'Force the selected sector to always battle with this exact ship count per side.',
+  'admin.hint.battle-size.weights':
+    'Ship count entries and random selection weights for battles in this sector.',
+  'admin.hint.battle-size.wide':
+    'Separate random ship count ranges for Allies and Enemies in this sector.',
+  'admin.battleSize.overrideSetEx': 'All battles are currently forced to {x}v{x}',
+  'admin.battleSize.overrideEmptyEx':
+    'Blank = sector default; enter {max} → all battles {max}v{max}',
+  'admin.battleSize.ceilingEx':
+    'Set {x} → all battle rules capped at {x}v{x}',
+  'admin.battleSize.rewardSoftCapEx':
+    'Battles with {next}+ enemies start reducing per-ship rewards',
+  'admin.battleSize.fixedEx': '{name} always fights {x}v{x}',
+  'admin.battleSize.weightsEx':
+    '{sz}v{sz} has weight {wt}/{total} ({pct}%) when rolling battle size',
+  'admin.battleSize.wideEx':
+    'This sector spawns {aMin}–{aMax} ally ships vs {eMin}–{eMax} enemies',
+  'admin.hint.reinforcements.rangeByBaseType':
+    'Random bonus reinforcing ships (+Min to +Max) added for the defending side per base type.',
+  'admin.turnPhaseMaxStep2Ex':
+    'Set {x} → use up to {x} buff skill(s) before the main attack each turn',
+  'admin.prestageCountdownEx':
+    'Pre-stage auto-starts battle after {x}s if no action is taken',
+  'admin.prestageGroupFromSizeEx':
+    'Battles of {x}v{x}+ automatically group units by ship class',
+  'admin.battleLevelOffsetEmptyEx':
+    'Blank = use the per-battle-type table below',
+  'admin.battleLevelOffsetSetEx':
+    'Party Lv.20 + offset {off} → enemy enters at Lv.{lv}',
+  'admin.hint.enemy-level.peakChancePct':
+    'Probability for enemy squads to roll the Peak level instead of the Min–Max range.',
+  'admin.hint.enemy-level.capOverMax':
+    "Maximum levels enemies may exceed the player's max GEAR level cap.",
+  'admin.hint.enemy-level.ranges':
+    'Minimum, maximum, and Peak level offsets relative to your party level per battle type.',
+  'admin.enemyLevelPeakChanceEx':
+    'Roughly {x} out of 100 battles spawn Peak-level enemies',
+  'admin.enemyLevelCapOverMaxEx':
+    'Max GEAR cap 100 → enemies capped at Lv.{lv}',
+  'admin.enemyLevelRangeEx':
+    'Party Lv.20 → enemies Lv.{minLv}–{maxLv} (peak Lv.{peakLv})',
+  'admin.hint.enrage.previewRound':
+    'Preview round: enter a simulated round number to preview combined stats of all 3 phases.',
+  'admin.hint.enrage.startRound':
+    'First combat round when this enrage phase begins stacking.',
+  'admin.hint.enrage.everyRounds':
+    'Number of rounds between each additional stack of this enrage phase.',
+  'admin.hint.enrage.maxStacks':
+    'Maximum stacks this enrage phase can accumulate during a battle.',
+  'admin.hint.enrage.rageValue':
+    'Defense percentage reduced per Rage stack for both sides.',
+  'admin.hint.enrage.frenzyValue':
+    'Damage dealt percentage increased per Frenzy stack for both sides.',
+  'admin.hint.enrage.critStats':
+    'Crit rate and crit damage percentages gained per Berserker stack.',
+  'admin.hint.enrage.critOverflowRatio':
+    'Portion of crit rate above 100% converted into bonus crit damage.',
+  'admin.hint.sp-economy.regenPerSpirit':
+    'Bonus SP regenerated at the start of each turn per point of SPIRIT.',
+  'admin.hint.sp-economy.costLevelPct':
+    'Skill SP cost scaling per character level above Lv.1.',
+  'admin.hint.sp-economy.classFactor':
+    'Class SP factors (6 classes): multiply skill SP cost and SP thresholds for each ship class.',
+  'admin.hint.sp-economy.fluxMinPerLevel':
+    'Minimum SP transferred to each ally per Flux Transfer level.',
+  'admin.hint.sp-economy.fluxAllyBelowPct':
+    'Only prioritize allies whose current SP percentage is below this threshold.',
+  'admin.hint.sp-economy.fluxKeepSelfPct':
+    'Minimum SP percentage a Support unit keeps for itself when casting Flux Transfer.',
+  'admin.hint.sp-economy.fluxTable':
+    'L1–L5 table: recipient count, % SP transferred, and % SP fee at each skill level.',
+  'admin.hint.sp-economy.lidarDetectMin':
+    'Minimum turns a scan reveals a stealthed enemy target.',
+  'admin.hint.sp-economy.lidarDetectMax':
+    'Maximum turns a scan reveals a stealthed enemy target.',
+  'admin.spEconomy.regenPerSpiritEx': 'SPIRIT 50 x {x} = +{gain} SP per turn',
+  'admin.spEconomy.costLevelPctEx': 'A 20 SP skill at Lv.21 costs +{add} SP',
+  'admin.spEconomy.classFactorEx': 'A 20 SP skill costs {cost} SP on this class',
+  'admin.spEconomy.fluxMinPerLevelEx':
+    'Flux L3 sends at least 3 x {x} = {total} SP/ally',
+  'admin.spEconomy.fluxAllyBelowPctEx':
+    'Allies below {x}% SP are prioritized for transfer',
+  'admin.spEconomy.fluxKeepSelfPctEx':
+    'Support with 100 max SP → always keeps at least {x} SP',
+  'admin.spEconomy.fluxRowEx':
+    'L{lv}: split {pct}% SP across {targets} allies ({fee}% fee)',
+  'admin.spEconomy.lidarMinEx':
+    'Stealthed enemy revealed for at least {x} turn(s)',
+  'admin.spEconomy.lidarMaxEx':
+    'Stealthed enemy revealed for up to {x} turn(s)',
+  'admin.hint.shield-regen.enabled':
+    'Enable automatic start-of-turn shield regeneration scaling with SPIRIT.',
+  'admin.hint.shield-regen.baseFormula':
+    'Base / SPIRIT / Cap: base shield regen rate, bonus per SPIRIT point, and max regen cap per turn.',
+  'admin.hint.shield-regen.notHitMult':
+    'Regen rate multiplier when the ship took no hits since the previous regen.',
+  'admin.hint.shield-regen.hitPenalty':
+    'Hit penalty / Floor: regen % lost per hit taken and the minimum floor multiplier.',
+  'admin.hint.shield-regen.restartTurns':
+    'Turns a ship must wait before shield regen resumes after shield break.',
+  'admin.hint.shield-regen.aegisSunder':
+    'Shield damage multiplier specifically for the Aegis Sunder skill.',
+  'admin.hint.shield-regen.shieldCrackedMult':
+    'Skill shield damage multiplier while the target has Shield Cracked.',
+  'admin.hint.shield-regen.shieldCrackedTurns':
+    'Duration in turns of Shield Cracked after the target shield breaks.',
+  'admin.shieldRegen.notHitMultEx':
+    '10% base x {x}% = {res}% shield if not hit',
+  'admin.shieldRegen.restartTurnsEx':
+    'After shield break, wait {x} turn(s) before regen resumes',
+  'admin.shieldRegen.aegisSunderEx':
+    '1,000 shield dmg hit deals {dmg} shield dmg',
+  'admin.shieldRegen.crackedMultEx':
+    '1,000 dmg skill vs cracked shield deals {dmg}',
+  'admin.shieldRegen.crackedTurnsEx':
+    'Shield-broken enemy suffers Shield Cracked for {x} turn(s)',
 } as const;
 
 export type TranslationKey = keyof typeof EN_TRANSLATIONS;

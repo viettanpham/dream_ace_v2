@@ -14,6 +14,7 @@ import {
 import { useI18n } from '../../i18n';
 import { useGameStore } from '../../store/useGameStore';
 import type { EnemyLevelRange, EnemyLevelRangeKind } from '../../types/game';
+import { AdminFieldHint } from './AdminFieldHint';
 
 const KIND_LABEL_KEYS = {
   patrol: 'admin.enemyLevelKindPatrol',
@@ -106,6 +107,16 @@ export function EnemyLevelAdminBlock() {
             }}
             className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
           />
+          <AdminFieldHint
+            testId="admin-hint-enemy-level-peakChancePct"
+            text={t('admin.hint.enemy-level.peakChancePct')}
+          />
+          <div
+            data-testid="admin-enemy-level-peak-chance-ex"
+            className="text-[11px] text-amber-300/90 leading-snug"
+          >
+            {t('admin.enemyLevelPeakChanceEx', { x: cfg.peakChancePct })}
+          </div>
         </label>
 
         <label className="space-y-1 block">
@@ -125,8 +136,25 @@ export function EnemyLevelAdminBlock() {
             }}
             className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
           />
+          <AdminFieldHint
+            testId="admin-hint-enemy-level-capOverMax"
+            text={t('admin.hint.enemy-level.capOverMax')}
+          />
+          <div
+            data-testid="admin-enemy-level-cap-over-max-ex"
+            className="text-[11px] text-amber-300/90 leading-snug"
+          >
+            {t('admin.enemyLevelCapOverMaxEx', {
+              lv: 100 + cfg.enemyLevelCapOverMax,
+            })}
+          </div>
         </label>
       </div>
+
+      <AdminFieldHint
+        testId="admin-hint-enemy-level-ranges"
+        text={t('admin.hint.enemy-level.ranges')}
+      />
 
       <div className="space-y-2">
         {ENEMY_LEVEL_RANGE_KINDS.map((kind) => {
@@ -168,6 +196,16 @@ export function EnemyLevelAdminBlock() {
                   </label>
                 );
               })}
+              <div
+                data-testid={`admin-enemy-level-row-${kind}-ex`}
+                className="sm:col-span-4 text-[11px] text-amber-300/90 leading-snug"
+              >
+                {t('admin.enemyLevelRangeEx', {
+                  minLv: Math.max(1, 20 + range.min),
+                  maxLv: Math.max(1, 20 + range.max),
+                  peakLv: Math.max(1, 20 + range.peak),
+                })}
+              </div>
             </div>
           );
         })}
