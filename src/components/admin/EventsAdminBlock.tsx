@@ -36,6 +36,7 @@ import {
   getEventLocalizedName,
   type EventDisplayStatus,
 } from '../../utils/eventUi';
+import { AdminFieldHint } from './AdminFieldHint';
 
 export interface EventsAdminBlockProps {
   adminConfig: AdminConfig;
@@ -361,6 +362,10 @@ export function EventsAdminBlock({
           <span>{t('admin.events.createBtn')}</span>
         </button>
       </div>
+      <AdminFieldHint
+        testId="admin-hint-events-actions"
+        text={t('admin.hint.events.actions')}
+      />
 
       {/* Event list */}
       {events.length === 0 ? (
@@ -369,6 +374,10 @@ export function EventsAdminBlock({
         </div>
       ) : (
         <div className="space-y-2">
+          <AdminFieldHint
+            testId="admin-hint-events-listToggle"
+            text={t('admin.hint.events.listToggle')}
+          />
           {events.map((ev) => {
             const isSys = ev.id.startsWith('sys_');
             const status = getEventDisplayStatus(
@@ -526,6 +535,10 @@ export function EventsAdminBlock({
                   {t('admin.events.idReadOnlyNote')}
                 </span>
               )}
+              <AdminFieldHint
+                testId="admin-hint-events-id"
+                text={t('admin.hint.events.id')}
+              />
             </label>
 
             <label className="space-y-1 block min-w-0">
@@ -545,6 +558,10 @@ export function EventsAdminBlock({
                   })
                 }
                 className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100"
+              />
+              <AdminFieldHint
+                testId="admin-hint-events-priority"
+                text={t('admin.hint.events.priority')}
               />
               <span
                 data-testid="admin-event-form-priority-ex"
@@ -567,6 +584,10 @@ export function EventsAdminBlock({
                 onChange={(e) => setDraft({ ...draft, nameVi: e.target.value })}
                 className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs text-slate-100"
               />
+              <AdminFieldHint
+                testId="admin-hint-events-nameVi"
+                text={t('admin.hint.events.nameVi')}
+              />
             </label>
 
             <label className="space-y-1 block min-w-0">
@@ -579,6 +600,10 @@ export function EventsAdminBlock({
                 value={draft.nameEn}
                 onChange={(e) => setDraft({ ...draft, nameEn: e.target.value })}
                 className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs text-slate-100"
+              />
+              <AdminFieldHint
+                testId="admin-hint-events-nameEn"
+                text={t('admin.hint.events.nameEn')}
               />
             </label>
 
@@ -595,6 +620,10 @@ export function EventsAdminBlock({
                 }
                 className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs text-slate-100"
               />
+              <AdminFieldHint
+                testId="admin-hint-events-descVi"
+                text={t('admin.hint.events.descVi')}
+              />
             </label>
 
             <label className="space-y-1 block min-w-0">
@@ -609,6 +638,10 @@ export function EventsAdminBlock({
                   setDraft({ ...draft, descriptionEn: e.target.value })
                 }
                 className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs text-slate-100"
+              />
+              <AdminFieldHint
+                testId="admin-hint-events-descEn"
+                text={t('admin.hint.events.descEn')}
               />
             </label>
           </div>
@@ -631,6 +664,16 @@ export function EventsAdminBlock({
                 />
                 <span>{t('admin.events.enabledLabel')}</span>
               </label>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+              <AdminFieldHint
+                testId="admin-hint-events-icon"
+                text={t('admin.hint.events.icon')}
+              />
+              <AdminFieldHint
+                testId="admin-hint-events-enabled"
+                text={t('admin.hint.events.enabled')}
+              />
             </div>
             <div className="flex flex-wrap gap-1">
               {EVENT_ICON_IDS.map((iconId) => {
@@ -730,6 +773,10 @@ export function EventsAdminBlock({
                         </option>
                       ))}
                     </select>
+                    <AdminFieldHint
+                      testId={`admin-hint-events-modTarget-${idx}`}
+                      text={t('admin.hint.events.modTarget')}
+                    />
                   </label>
 
                   <label className="sm:col-span-4 space-y-0.5 block">
@@ -752,6 +799,10 @@ export function EventsAdminBlock({
                         setDraft({ ...draft, modifiers: nextMods });
                       }}
                       className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-950 text-xs font-mono-nums text-slate-100"
+                    />
+                    <AdminFieldHint
+                      testId={`admin-hint-events-modPercent-${idx}`}
+                      text={t('admin.hint.events.modPercent')}
                     />
                     <span
                       data-testid={`admin-event-mod-pct-ex-${idx}`}
@@ -801,6 +852,10 @@ export function EventsAdminBlock({
                       </option>
                       <option value="both">{t('admin.events.side.both')}</option>
                     </select>
+                    <AdminFieldHint
+                      testId={`admin-hint-events-modSide-${idx}`}
+                      text={t('admin.hint.events.modSide')}
+                    />
                   </label>
 
                   <div className="sm:col-span-1 flex items-end justify-end sm:pt-4">
@@ -889,6 +944,10 @@ export function EventsAdminBlock({
                   {t('admin.events.durKind.untilOff')}
                 </option>
               </select>
+              <AdminFieldHint
+                testId="admin-hint-events-durationKind"
+                text={t('admin.hint.events.durationKind')}
+              />
             </label>
 
             {draft.durationKind === 'combats' && (
@@ -910,6 +969,10 @@ export function EventsAdminBlock({
                       })
                     }
                     className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100"
+                  />
+                  <AdminFieldHint
+                    testId="admin-hint-events-combatsN"
+                    text={t('admin.hint.events.combatsN')}
                   />
                   <span
                     data-testid="admin-event-form-combats-n-ex"
@@ -933,6 +996,10 @@ export function EventsAdminBlock({
                       setDraft({ ...draft, combatsDeadline: e.target.value })
                     }
                     className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100"
+                  />
+                  <AdminFieldHint
+                    testId="admin-hint-events-combatsDeadline"
+                    text={t('admin.hint.events.combatsDeadline')}
                   />
                   <span className="text-[10px] text-sky-300 block">
                     {draft.combatsDeadline.trim() &&
@@ -961,6 +1028,10 @@ export function EventsAdminBlock({
                     }
                     className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs text-slate-100"
                   />
+                  <AdminFieldHint
+                    testId="admin-hint-events-windowStart"
+                    text={t('admin.hint.events.windowStart')}
+                  />
                 </label>
                 <label className="space-y-1 block">
                   <span className="text-[11px] text-slate-300 block">
@@ -974,6 +1045,10 @@ export function EventsAdminBlock({
                       setDraft({ ...draft, windowEndLocal: e.target.value })
                     }
                     className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs text-slate-100"
+                  />
+                  <AdminFieldHint
+                    testId="admin-hint-events-windowEnd"
+                    text={t('admin.hint.events.windowEnd')}
                   />
                 </label>
               </div>
@@ -1011,6 +1086,10 @@ export function EventsAdminBlock({
                       );
                     })}
                   </div>
+                  <AdminFieldHint
+                    testId="admin-hint-events-weeklyDays"
+                    text={t('admin.hint.events.weeklyDays')}
+                  />
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -1027,6 +1106,10 @@ export function EventsAdminBlock({
                         setDraft({ ...draft, weeklyStart: e.target.value })
                       }
                       className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono text-slate-100"
+                    />
+                    <AdminFieldHint
+                      testId="admin-hint-events-weeklyStart"
+                      text={t('admin.hint.events.weeklyStart')}
                     />
                   </label>
 
@@ -1049,6 +1132,10 @@ export function EventsAdminBlock({
                         })
                       }
                       className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100"
+                    />
+                    <AdminFieldHint
+                      testId="admin-hint-events-weeklyLength"
+                      text={t('admin.hint.events.weeklyLength')}
                     />
                     <span
                       data-testid="admin-event-form-weekly-length-ex"

@@ -5489,4 +5489,80 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
     'Tổng số câu thoại tối đa được phép hiển thị trong một vòng chiến đấu.',
   'admin.hint.voice-lines.chances':
     'Phần trăm xác suất kích hoạt câu thoại khi tình huống chiến đấu tương ứng xảy ra.',
+  'admin.hint.campaign-world-clock.monthSeconds':
+    'Số giây thời gian thật cho 1 tháng: 120 giây = 2 phút thật sang tháng mới.',
+  'admin.hint.campaign-world-clock.daysPerMonth':
+    'Quy đổi 1 tháng thành bao nhiêu ngày lịch; đặt 30 → mỗi tháng 30 ngày.',
+  'admin.hint.campaign-world-clock.maxCatchUpDays':
+    'Số ngày thế giới tối đa tự chạy bù khi mở lại game; đặt 90 → bù tối đa 90 ngày.',
+  'admin.hint.campaign-world-clock.maxMonthsPerTick':
+    'Giới hạn số tháng xử lý gộp mỗi nhịp; đặt 3 → tối đa 3 tháng một lần.',
+  'admin.hint.campaign-world-clock.tickSeconds':
+    'Khoảng thời gian giữa 2 lần đồng bộ đồng hồ; đặt 5 → cập nhật mỗi 5 giây.',
+  'admin.hint.campaign-world-clock.startYear':
+    'Năm hiển thị ở Tháng 1 khi bắt đầu chiến dịch mới; ví dụ đặt 2150.',
+  'admin.campaignMonthEx':
+    'Nhập {x} và bấm Đặt tháng → chiến dịch chuyển sang Tháng {x}',
+  'admin.hint.events.actions':
+    'Có thể đổi tên và sửa mọi sự kiện; tạo mới, nhân bản, xóa sự kiện tự tạo hoặc bỏ qua kỳ.',
+  'admin.hint.events.listToggle':
+    'Nút ON/OFF bật tắt nhanh từng sự kiện; Sửa/Nhân bản/Xóa/Bỏ qua điều chỉnh danh sách.',
+  'admin.hint.events.id':
+    'Mã định danh duy nhất dùng lưu trạng thái (mẫu sys_ giữ nguyên mã, vẫn đổi tên được).',
+  'admin.hint.events.priority':
+    'Số ưu tiên càng lớn càng lên đầu; ví dụ đặt 90 sẽ xếp trên sự kiện ưu tiên 50.',
+  'admin.hint.events.nameVi':
+    'Tên tiếng Việt trên thẻ và danh sách; có thể đổi tên mọi sự kiện.',
+  'admin.hint.events.nameEn':
+    'Tên tiếng Anh khi chuyển ngôn ngữ; có thể đổi tên mọi sự kiện.',
+  'admin.hint.events.descVi':
+    'Mô tả ngắn tiếng Việt về hiệu ứng; có thể chỉnh sửa ở mọi sự kiện.',
+  'admin.hint.events.descEn':
+    'Mô tả ngắn tiếng Anh hiển thị trong tooltip chi tiết sự kiện.',
+  'admin.hint.events.icon':
+    'Chọn biểu tượng và màu sắc hiển thị của sự kiện trên thanh HUD và thông báo.',
+  'admin.hint.events.enabled':
+    'Cho phép sự kiện có hiệu lực khi đang nằm trong thời hạn quy định.',
+  'admin.hint.events.modTarget':
+    'Chọn chỉ số chịu tác động (EXP, Credit, WP, giá shop, ATK/HP/Khiên, cấp/số địch).',
+  'admin.hint.events.modPercent':
+    'Mức tăng giảm % hoặc +cấp GEAR: nhập +50 thành x1.5, -20 thành x0.8.',
+  'admin.hint.events.modSide':
+    'Chọn phe nhận hiệu ứng (Phe ta, Phe địch hoặc Cả hai; số/cấp địch khóa phe Địch).',
+  'admin.hint.events.durationKind':
+    'Chọn cách kết thúc: theo số trận, khoảng ngày giờ, lịch lặp tuần hay bật tới khi tắt.',
+  'admin.hint.events.combatsN':
+    'Số trận đánh có hiệu lực trước khi tự tắt; ví dụ đặt 5 → áp dụng trong 5 trận.',
+  'admin.hint.events.combatsDeadline':
+    'Mốc thời gian hết hạn tối đa (timestamp ms); bỏ trống nếu chỉ đếm đủ số trận.',
+  'admin.hint.events.windowStart':
+    'Thời điểm bắt đầu bật hiệu lực sự kiện theo giờ địa phương.',
+  'admin.hint.events.windowEnd':
+    'Thời điểm sự kiện tự hết hạn và tắt theo giờ địa phương.',
+  'admin.hint.events.weeklyDays':
+    'Chọn các thứ trong tuần sự kiện tự động kích hoạt lặp lại.',
+  'admin.hint.events.weeklyStart':
+    'Giờ bắt đầu lặp mỗi ngày (HH:mm); ví dụ 20:00 kích hoạt lúc 8 giờ tối.',
+  'admin.hint.events.weeklyLength':
+    'Thời lượng kéo dài mỗi lần lặp (phút); ví dụ 120 phút = kéo dài 2 giờ.',
+  'admin.hint.threat.alertEnabled':
+    'Tự tăng quân và cấp GEAR địch dựa trên số căn cứ phe ta đã chiếm.',
+  'admin.hint.threat.tierMinBases':
+    'Từ ... căn cứ: số căn cứ đồng minh tối thiểu để kích hoạt mức này; ví dụ 3 căn cứ.',
+  'admin.hint.threat.tierShipPct':
+    '+% tàu: phần trăm số lượng tàu địch tăng thêm; ví dụ 20% trên 6 tàu thành 7 tàu.',
+  'admin.hint.threat.tierGearPlus':
+    '+GEAR: số cấp cộng thêm cho toàn bộ tàu địch; ví dụ +2 khiến địch Lv.20 thành Lv.22.',
+  'admin.hint.threat.maxShipPct':
+    'Trần % số tàu địch tăng tối đa; ví dụ 50% khiến trận 6 tàu tối đa thành 9 tàu.',
+  'admin.hint.threat.maxGearPlus':
+    'Trần cấp GEAR địch cộng thêm tối đa; ví dụ đặt 5 → không cộng quá +5 cấp.',
+  'admin.hint.threat.minPlusOneShip':
+    'Khi >0% tàu nhưng làm tròn vẫn =0 thì ép cộng ít nhất +1 tàu địch vào trận.',
+  'admin.hint.threat.rewardSharePct':
+    'Tỉ lệ thưởng EXP/Credit cộng thêm theo % quân địch tăng; 50% từ +20% tàu → +10%.',
+  'admin.hint.threat.kinds':
+    'Đánh dấu những loại trận sẽ chịu tăng sức mạnh địch từ Cảnh giác.',
+  'admin.threat.tierMinBasesEx': 'Giữ ≥ {x} căn cứ kích hoạt mức này',
+  'admin.threat.tierGearPlusEx': 'Địch Lv.20 → Lv.{lv}',
 };

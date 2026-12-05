@@ -5053,6 +5053,7 @@ export function AdminPanel() {
                         </span>
                         <input
                           type="number"
+                          data-testid="admin-campaign-month-input"
                           min={1}
                           max={999}
                           value={monthInput}
@@ -5069,6 +5070,17 @@ export function AdminPanel() {
                         >
                           {t('admin.campaignSetMonth')}
                         </button>
+                      </div>
+                      <div
+                        data-testid="admin-campaign-month-ex"
+                        className="text-[11px] text-amber-300/90 leading-snug font-mono-nums"
+                      >
+                        {t('admin.campaignMonthEx', {
+                          x: Math.max(
+                            1,
+                            Math.min(999, Math.floor(Number(monthInput) || 1))
+                          ),
+                        })}
                       </div>
                     </div>
 

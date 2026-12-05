@@ -14,6 +14,7 @@ import type {
   ThreatAlertTier,
   ThreatConfig,
 } from '../../types/game';
+import { AdminFieldHint } from './AdminFieldHint';
 
 export interface ThreatAdminBlockProps {
   onFlash?: (msg: string) => void;
@@ -200,6 +201,10 @@ export function ThreatAdminBlock({ onFlash }: ThreatAdminBlockProps) {
             className="w-4 h-4 accent-sky-500 cursor-pointer shrink-0"
           />
         </label>
+        <AdminFieldHint
+          testId="admin-hint-threat-alertEnabled"
+          text={t('admin.hint.threat.alertEnabled')}
+        />
         <p
           data-testid="admin-threat-status"
           className="text-xs font-mono-nums text-sky-300 leading-snug break-words"
@@ -235,6 +240,21 @@ export function ThreatAdminBlock({ onFlash }: ThreatAdminBlockProps) {
           </button>
         </div>
 
+        <div className="space-y-0.5">
+          <AdminFieldHint
+            testId="admin-hint-threat-tierMinBases"
+            text={t('admin.hint.threat.tierMinBases')}
+          />
+          <AdminFieldHint
+            testId="admin-hint-threat-tierShipPct"
+            text={t('admin.hint.threat.tierShipPct')}
+          />
+          <AdminFieldHint
+            testId="admin-hint-threat-tierGearPlus"
+            text={t('admin.hint.threat.tierGearPlus')}
+          />
+        </div>
+
         <div className="overflow-x-auto min-w-0 rounded border border-slate-800 bg-slate-950/60">
           <table className="w-full min-w-[520px] text-xs border-collapse">
             <thead>
@@ -260,19 +280,24 @@ export function ThreatAdminBlock({ onFlash }: ThreatAdminBlockProps) {
                   threat.alert.maxShipPct,
                   row.shipPct
                 );
+                const effectiveGear = Math.min(
+                  threat.alert.maxGearPlus,
+                  row.gearPlus
+                );
                 const exShips = applyEnemyCountBonus(
                   6,
                   effectivePct,
                   battleCeiling,
                   threat.alert.minPlusOneShip
                 );
+                const exGearLv = applyEnemyGearBonus(20, effectiveGear);
                 return (
                   <tr
                     key={`${idx}-${row.minBases}`}
                     data-testid={`admin-threat-tier-row-${idx}`}
                     className="border-b border-slate-800/70 last:border-b-0"
                   >
-                    <td className="py-1.5 px-2">
+                    <td className="py-1.5 px-2 align-top">
                       <input
                         type="number"
                         min={1}
@@ -288,8 +313,14 @@ export function ThreatAdminBlock({ onFlash }: ThreatAdminBlockProps) {
                         }
                         className="w-20 h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100"
                       />
+                      <span
+                        data-testid={`admin-threat-tier-min-ex-${idx}`}
+                        className="mt-0.5 block text-[10px] font-mono-nums text-sky-300/90 leading-snug"
+                      >
+                        {t('admin.threat.tierMinBasesEx', { x: row.minBases })}
+                      </span>
                     </td>
-                    <td className="py-1.5 px-2">
+                    <td className="py-1.5 px-2 align-top">
                       <input
                         type="number"
                         min={0}
@@ -306,7 +337,7 @@ export function ThreatAdminBlock({ onFlash }: ThreatAdminBlockProps) {
                         className="w-20 h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100"
                       />
                     </td>
-                    <td className="py-1.5 px-2">
+                    <td className="py-1.5 px-2 align-top">
                       <input
                         type="number"
                         min={0}
@@ -322,10 +353,16 @@ export function ThreatAdminBlock({ onFlash }: ThreatAdminBlockProps) {
                         }
                         className="w-20 h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100"
                       />
+                      <span
+                        data-testid={`admin-threat-tier-gear-ex-${idx}`}
+                        className="mt-0.5 block text-[10px] font-mono-nums text-sky-300/90 leading-snug whitespace-nowrap"
+                      >
+                        {t('admin.threat.tierGearPlusEx', { lv: exGearLv })}
+                      </span>
                     </td>
                     <td
                       data-testid={`admin-threat-tier-ex-${idx}`}
-                      className="py-1.5 px-2 font-mono-nums text-sky-300 whitespace-nowrap"
+                      className="py-1.5 px-2 align-top font-mono-nums text-sky-300 whitespace-nowrap"
                     >
                       {t('admin.threat.tierExample', { out: exShips })}
                     </td>
@@ -368,6 +405,10 @@ export function ThreatAdminBlock({ onFlash }: ThreatAdminBlockProps) {
             }
             className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100"
           />
+          <AdminFieldHint
+            testId="admin-hint-threat-maxShipPct"
+            text={t('admin.hint.threat.maxShipPct')}
+          />
           <span
             data-testid="admin-threat-max-ship-pct-ex"
             className="text-[11px] text-sky-300 block font-mono-nums"
@@ -392,6 +433,10 @@ export function ThreatAdminBlock({ onFlash }: ThreatAdminBlockProps) {
               })
             }
             className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100"
+          />
+          <AdminFieldHint
+            testId="admin-hint-threat-maxGearPlus"
+            text={t('admin.hint.threat.maxGearPlus')}
           />
           <span
             data-testid="admin-threat-max-gear-plus-ex"
@@ -419,6 +464,10 @@ export function ThreatAdminBlock({ onFlash }: ThreatAdminBlockProps) {
               className="w-4 h-4 accent-sky-500 cursor-pointer shrink-0"
             />
           </label>
+          <AdminFieldHint
+            testId="admin-hint-threat-minPlusOneShip"
+            text={t('admin.hint.threat.minPlusOneShip')}
+          />
           <span
             data-testid="admin-threat-min-plus-one-ex"
             className="text-[11px] text-sky-300 block font-mono-nums"
@@ -446,6 +495,10 @@ export function ThreatAdminBlock({ onFlash }: ThreatAdminBlockProps) {
             }
             className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100"
           />
+          <AdminFieldHint
+            testId="admin-hint-threat-rewardSharePct"
+            text={t('admin.hint.threat.rewardSharePct')}
+          />
           <span
             data-testid="admin-threat-reward-share-ex"
             className="text-[11px] text-sky-300 block font-mono-nums"
@@ -462,6 +515,10 @@ export function ThreatAdminBlock({ onFlash }: ThreatAdminBlockProps) {
         <span className="text-xs font-semibold text-slate-200 block">
           {t('admin.threat.kindsTitle')}
         </span>
+        <AdminFieldHint
+          testId="admin-hint-threat-kinds"
+          text={t('admin.hint.threat.kinds')}
+        />
         <div className="flex flex-wrap gap-2">
           {ALERT_BATTLE_KINDS.map((kind) => (
             <label

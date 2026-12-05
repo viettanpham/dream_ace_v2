@@ -5493,6 +5493,82 @@ export const EN_TRANSLATIONS = {
     'Maximum total voice lines allowed across all ships in a single round.',
   'admin.hint.voice-lines.chances':
     'Trigger percentage chance for a pilot voice line when each combat event occurs.',
+  'admin.hint.campaign-world-clock.monthSeconds':
+    'Real-world seconds per month: 120s = 2 real minutes per in-game month.',
+  'admin.hint.campaign-world-clock.daysPerMonth':
+    'Calendar days mapped to 1 campaign month; set 30 → 30 days per month.',
+  'admin.hint.campaign-world-clock.maxCatchUpDays':
+    'Maximum world days simulated offline on return; set 90 → up to 90 days caught up.',
+  'admin.hint.campaign-world-clock.maxMonthsPerTick':
+    'Maximum months settled per clock tick; set 3 → at most 3 months at once.',
+  'admin.hint.campaign-world-clock.tickSeconds':
+    'Interval between clock syncs and saves; set 5 → updates every 5 seconds.',
+  'admin.hint.campaign-world-clock.startYear':
+    'Starting calendar year shown at Month 1; e.g. set 2150.',
+  'admin.campaignMonthEx':
+    'Enter {x} and click Set Month → campaign jumps to Month {x}',
+  'admin.hint.events.actions':
+    'Rename and edit any event; create new, duplicate, delete custom events, or skip the current run.',
+  'admin.hint.events.listToggle':
+    'ON/OFF toggles any event immediately; row buttons edit, duplicate, delete, or skip.',
+  'admin.hint.events.id':
+    'Unique identifier for saving state (sys_ templates lock ID, but can still be renamed).',
+  'admin.hint.events.priority':
+    'Higher priority appears first; e.g. 90 ranks above priority 50 events.',
+  'admin.hint.events.nameVi':
+    'Vietnamese display name on cards and lists; any event can be renamed.',
+  'admin.hint.events.nameEn':
+    'English display name when using English UI; any event can be renamed.',
+  'admin.hint.events.descVi':
+    'Short Vietnamese description of the effect; editable for every event.',
+  'admin.hint.events.descEn':
+    'Short English description shown in the event detail tooltip.',
+  'admin.hint.events.icon':
+    'Pick the icon and accent color shown in the HUD chip and toast.',
+  'admin.hint.events.enabled':
+    'Allow this event to take effect whenever within its active schedule.',
+  'admin.hint.events.modTarget':
+    'Choose affected stat or reward (EXP, Credit, WP, shop price, ATK/HP/Shield, enemy lvl/count).',
+  'admin.hint.events.modPercent':
+    'Percentage shift or +GEAR levels: +50 gives x1.5, -20 gives x0.8.',
+  'admin.hint.events.modSide':
+    'Target side (Player, Enemy, or Both; enemy level/count locks to Enemy).',
+  'admin.hint.events.durationKind':
+    'How the event ends: battle count, date window, weekly schedule, or manual toggle.',
+  'admin.hint.events.combatsN':
+    'Active battles before turning off; e.g. 5 applies for 5 battles.',
+  'admin.hint.events.combatsDeadline':
+    'Optional max expiry timestamp (ms); leave blank to count battles only.',
+  'admin.hint.events.windowStart':
+    'Start date and time when this window event becomes active (local time).',
+  'admin.hint.events.windowEnd':
+    'End date and time when this window event expires (local time).',
+  'admin.hint.events.weeklyDays':
+    'Select weekdays on which this recurring event automatically activates.',
+  'admin.hint.events.weeklyStart':
+    'Daily start time (HH:mm); e.g. 20:00 activates at 8:00 PM.',
+  'admin.hint.events.weeklyLength':
+    'Duration in minutes per daily occurrence; e.g. 120 min = 2 hours.',
+  'admin.hint.threat.alertEnabled':
+    'Auto-boost enemy fleet size and GEAR levels based on captured allied bases.',
+  'admin.hint.threat.tierMinBases':
+    'From ... bases: minimum allied bases needed to trigger this tier; e.g. 3 bases.',
+  'admin.hint.threat.tierShipPct':
+    '+% Ships: extra enemy ship percentage at this tier; e.g. +20% turns 6 into 7 ships.',
+  'admin.hint.threat.tierGearPlus':
+    '+GEAR: extra levels added to all enemy units; e.g. +2 turns Lv.20 into Lv.22.',
+  'admin.hint.threat.maxShipPct':
+    'Max enemy ship count bonus %; e.g. 50% caps a 6-ship battle at 9 enemies.',
+  'admin.hint.threat.maxGearPlus':
+    'Max extra GEAR levels added to enemies; e.g. 5 caps the bonus at +5 levels.',
+  'admin.hint.threat.minPlusOneShip':
+    'Guarantee at least +1 enemy ship whenever bonus > 0% would round to 0.',
+  'admin.hint.threat.rewardSharePct':
+    'Extra EXP/Credit % gained from extra enemy count; 50% of +20% ships → +10%.',
+  'admin.hint.threat.kinds':
+    'Check which battle types are affected by Threat Alert enemy scaling.',
+  'admin.threat.tierMinBasesEx': 'Hold ≥ {x} base(s) to trigger',
+  'admin.threat.tierGearPlusEx': 'Lv.20 enemy → Lv.{lv}',
 } as const;
 
 export type TranslationKey = keyof typeof EN_TRANSLATIONS;

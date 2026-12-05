@@ -8,6 +8,7 @@ import { getDerivedSecondsPerDay } from '../../engine/worldClock';
 import { useI18n } from '../../i18n';
 import { useGameStore } from '../../store/useGameStore';
 import type { WorldTimeConfig } from '../../types/game';
+import { AdminFieldHint } from './AdminFieldHint';
 
 export interface WorldClockAdminBlockProps {
   onFlash?: (msg: string) => void;
@@ -150,6 +151,11 @@ export function WorldClockAdminBlock({ onFlash }: WorldClockAdminBlockProps) {
           </button>
         </div>
 
+        <AdminFieldHint
+          testId="admin-hint-campaign-world-clock-monthSeconds"
+          text={t('admin.hint.campaign-world-clock.monthSeconds')}
+        />
+
         <div
           data-testid="admin-world-clock-month-ex"
           className="text-[11px] text-sky-300 leading-snug"
@@ -242,6 +248,10 @@ export function WorldClockAdminBlock({ onFlash }: WorldClockAdminBlockProps) {
             }
             className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100"
           />
+          <AdminFieldHint
+            testId="admin-hint-campaign-world-clock-daysPerMonth"
+            text={t('admin.hint.campaign-world-clock.daysPerMonth')}
+          />
           <span className="text-[10px] text-sky-300 block leading-snug">
             {t('admin.worldClock.daysPerMonthEx', {
               days: cfg.daysPerMonth,
@@ -265,6 +275,10 @@ export function WorldClockAdminBlock({ onFlash }: WorldClockAdminBlockProps) {
               updateWorldTimeField('maxCatchUpDays', e.target.value, { min: 0 })
             }
             className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100"
+          />
+          <AdminFieldHint
+            testId="admin-hint-campaign-world-clock-maxCatchUpDays"
+            text={t('admin.hint.campaign-world-clock.maxCatchUpDays')}
           />
           <span className="text-[10px] text-sky-300 block leading-snug">
             {t('admin.worldClock.maxCatchUpDaysEx', {
@@ -291,6 +305,10 @@ export function WorldClockAdminBlock({ onFlash }: WorldClockAdminBlockProps) {
             }
             className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100"
           />
+          <AdminFieldHint
+            testId="admin-hint-campaign-world-clock-maxMonthsPerTick"
+            text={t('admin.hint.campaign-world-clock.maxMonthsPerTick')}
+          />
           <span className="text-[10px] text-sky-300 block leading-snug">
             {t('admin.worldClock.maxMonthsPerTickEx', {
               months: cfg.maxMonthsPerTick,
@@ -311,6 +329,10 @@ export function WorldClockAdminBlock({ onFlash }: WorldClockAdminBlockProps) {
               updateWorldTimeField('tickSeconds', e.target.value, { min: 1 })
             }
             className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100"
+          />
+          <AdminFieldHint
+            testId="admin-hint-campaign-world-clock-tickSeconds"
+            text={t('admin.hint.campaign-world-clock.tickSeconds')}
           />
           <span className="text-[10px] text-sky-300 block leading-snug">
             {t('admin.worldClock.tickSecondsEx', {
@@ -336,6 +358,10 @@ export function WorldClockAdminBlock({ onFlash }: WorldClockAdminBlockProps) {
               })
             }
             className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100"
+          />
+          <AdminFieldHint
+            testId="admin-hint-campaign-world-clock-startYear"
+            text={t('admin.hint.campaign-world-clock.startYear')}
           />
           <span
             data-testid="admin-world-clock-start-year-ex"

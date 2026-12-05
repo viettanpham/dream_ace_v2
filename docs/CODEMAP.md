@@ -668,3 +668,10 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/i18n/vi.ts — ADMIN-DESC-3b added 34 `admin.hint.*` Vietnamese hints + 20 live example templates for battle part-2 sections
 - src/i18n/en.ts — ADMIN-DESC-3b added matching 34 `admin.hint.*` English hints + 20 live example templates for battle part-2 sections
 - src/components/__tests__/admindesc3b.test.tsx — ADMIN-DESC-3b 3 tests covering 7 battle part-2 sections, 54-key `vi`/`en` parity, and dynamic live examples
+- src/components/admin/WorldClockAdminBlock.tsx — ADMIN-DESC-4a added 6 `AdminFieldHint`s (`monthSeconds`, `daysPerMonth`, `maxCatchUpDays`, `maxMonthsPerTick`, `tickSeconds`, `startYear`; skipped `paused` & `pauseInBattle`)
+- src/components/AdminPanel.tsx — ADMIN-DESC-4a added `admin-campaign-month-input` testid and `admin-campaign-month-ex` live example under `campaign-month`
+- src/components/admin/EventsAdminBlock.tsx — ADMIN-DESC-4a added 21 `AdminFieldHint`s across list actions, quick toggle, base event form, modifiers, and all duration kinds (`combats`, `window`, `weekly`)
+- src/components/admin/ThreatAdminBlock.tsx — ADMIN-DESC-4a added 9 `AdminFieldHint`s (`alertEnabled`, 3 tier columns, `maxShipPct`, `maxGearPlus`, `minPlusOneShip`, `rewardSharePct`, `kinds`) + per-row `tierMinBasesEx`/`tierGearPlusEx` live examples
+- src/i18n/vi.ts — ADMIN-DESC-4a added 36 `admin.hint.*` Vietnamese hints + 3 live example templates (`campaignMonthEx`, `threat.tierMinBasesEx`, `threat.tierGearPlusEx`)
+- src/i18n/en.ts — ADMIN-DESC-4a added matching 36 `admin.hint.*` English hints + 3 live example templates for campaign sections
+- src/components/__tests__/admindesc4a.test.tsx — ADMIN-DESC-4a 2 tests covering 4 campaign sections, 39-key `vi`/`en` parity, dynamic live examples, and event duration sub-hints
