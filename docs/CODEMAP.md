@@ -789,3 +789,9 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/engine/migration.ts — EVENTS-MONTH-a added `SYS_EVENT_NATIONAL_SUPPORT_ID` to `SYS_EVENT_ID_SET`, `sanitizeEventsMonthV1()`, `applyEventsMonthV1Migration()`, and `eventsMonthV1: true` on new saves (`CURRENT_SAVE_VERSION` stays 16)
 - src/store/useGameStore.ts — EVENTS-MONTH-a passed `worldDay` (`startedAtWorldDay ?? pilot.worldClock.worldDay`) & `won` into finalize event rewards/decrement and wired `applyEventsMonthV1Migration()` in rehydrate
 - src/engine/__tests__/eventsMonthA.test.ts — EVENTS-MONTH-a 5 tests covering `getWorldMonthsPhase`, `pilot.worldClock` eval, `winOnly`, `eventsMonthV1` upgrade & caps, and `startAfterMonths` gate
+- src/utils/eventUi.ts — EVENTS-MONTH-b added `EventWorldTimeContext`, `formatEventWorldDays()`, `worldMonths` & `startAfterMonths` handling in `getEventDisplayStatus()`, `getMsUntilUpcomingStart()`, and `formatEventRemainingText()` (game+real & paused notice)
+- src/components/TopHud.tsx — EVENTS-MONTH-b wired `worldDay` reactivity for `activeEvents`/`upcomingEvents`, world-time upcoming countdowns (360px wrap-safe), `worldMonths` cycle line, and `winOnly` tag in desktop popover & phone sheet
+- src/components/EventToastWatcher.tsx — EVENTS-MONTH-b passed `worldDay: pilot.worldClock?.worldDay` into `getActiveEvents()` so world-time start/end toasts trigger once per cycle on worldDay changes
+- src/i18n/vi.ts — EVENTS-MONTH-b added `eventUi.cycleLine` and `eventUi.winOnlyTag`
+- src/i18n/en.ts — EVENTS-MONTH-b added `eventUi.cycleLine` and `eventUi.winOnlyTag` English translations
+- src/components/__tests__/eventsMonthB.test.tsx — EVENTS-MONTH-b 3 tests covering game+real/paused text, mixed upcoming sorting (`startAfterMonths`/real-time/`worldMonths`), and chip/cycle/`winOnly`/toast reactivity on `worldDay` changes

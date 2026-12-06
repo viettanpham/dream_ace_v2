@@ -16,7 +16,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { DEFAULT_EVENT_TIMEZONE } from '../data/events';
-import { getActiveEvents } from '../engine/events';
+import { getActiveEvents, getEventStartGate } from '../engine/events';
 import { isAnyCheatActive } from '../engine/inventory';
 import { sanitizeWorldTimeConfig } from '../engine/migration';
 import { getExpForNextLevel } from '../engine/stats';
@@ -114,9 +114,14 @@ export function TopHud() {
         })}`
       : compactClock;
   const eventTimezone = adminConfig.eventTimezone ?? DEFAULT_EVENT_TIMEZONE;
+  const worldDay = pilot.worldClock?.worldDay ?? 0;
   const activeEvents = useMemo(
-    () => getActiveEvents({ pilot, adminConfig, nowMs: eventNowMs }, eventNowMs),
-    [pilot, adminConfig, eventNowMs]
+    () =>
+      getActiveEvents(
+        { pilot, adminConfig, nowMs: eventNowMs, worldDay },
+        eventNowMs
+      ),
+    [pilot, adminConfig, eventNowMs, worldDay]
   );
 
   const upcomingEvents = useMemo(() => {
@@ -129,7 +134,7 @@ export function TopHud() {
       if (activeIds.has(ev.id)) continue;
       const msUntil = getMsUntilUpcomingStart(
         ev,
-        { pilot, adminConfig, nowMs: eventNowMs },
+        { pilot, adminConfig, nowMs: eventNowMs, worldDay },
         eventNowMs
       );
       if (msUntil !== null) {
@@ -137,7 +142,7 @@ export function TopHud() {
       }
     }
     return list.sort((a, b) => a.msUntil - b.msUntil);
-  }, [activeEvents, adminConfig, pilot, eventNowMs]);
+  }, [activeEvents, adminConfig, pilot, eventNowMs, worldDay]);
 
   useEffect(() => {
     if (activeEvents.length === 0 && eventPanelOpen) {
@@ -433,17 +438,24 @@ export function TopHud() {
                             data-testid={`event-hud-active-${ev.id}`}
                             className="p-2 rounded-lg border border-slate-800 bg-slate-900/70 space-y-0.5"
                           >
-                            <div className="flex items-center gap-1.5">
-                              <span
-                                className="material-symbols-outlined text-[16px] leading-none shrink-0"
-                                style={{ color: icon.color }}
-                                aria-hidden="true"
-                              >
-                                {icon.symbol}
-                              </span>
-                              <span className="text-xs font-bold text-slate-100 truncate">
-                                {getEventLocalizedName(ev, lang)}
-                              </span>
+                            <div className="flex items-center justify-between gap-1.5 flex-wrap">
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <span
+                                  className="material-symbols-outlined text-[16px] leading-none shrink-0"
+                                  style={{ color: icon.color }}
+                                  aria-hidden="true"
+                                >
+                                  {icon.symbol}
+                                </span>
+                                <span className="text-xs font-bold text-slate-100 truncate">
+                                  {getEventLocalizedName(ev, lang)}
+                                </span>
+                              </div>
+                              {ev.winOnly === true && (
+                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-500/40 text-amber-200 shrink-0">
+                                  {t('eventUi.winOnlyTag')}
+                                </span>
+                              )}
                             </div>
                             <div className="text-[11px] text-amber-200/90">
                               {formatEventModifiersWords(ev.modifiers, lang)}
@@ -454,9 +466,18 @@ export function TopHud() {
                                 pilot.eventState,
                                 lang,
                                 eventNowMs,
-                                eventTimezone
+                                eventTimezone,
+                                { pilot, adminConfig }
                               )}
                             </div>
+                            {ev.duration.kind === 'worldMonths' && (
+                              <div className="text-[10px] text-slate-400">
+                                {t('eventUi.cycleLine', {
+                                  active: ev.duration.activeMonths,
+                                  cooldown: ev.duration.cooldownMonths,
+                                })}
+                              </div>
+                            )}
                           </div>
                         );
                       })}
@@ -470,13 +491,20 @@ export function TopHud() {
                         </div>
                         {upcomingEvents.map(({ event: ev, msUntil }) => {
                           const icon = getEventCatalogIcon(ev.iconId);
+                          const isWorldUpcoming =
+                            ev.duration.kind === 'worldMonths' ||
+                            getEventStartGate(
+                              ev,
+                              worldDay,
+                              worldTime.daysPerMonth
+                            ).waiting;
                           return (
                             <div
                               key={ev.id}
                               data-testid={`event-hud-upcoming-${ev.id}`}
                               className="p-2 rounded-lg border border-slate-800/80 bg-slate-950/60 space-y-0.5"
                             >
-                              <div className="flex items-center justify-between gap-2">
+                              <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
                                 <span className="inline-flex items-center gap-1.5 min-w-0">
                                   <span
                                     className="material-symbols-outlined text-[15px] leading-none shrink-0"
@@ -489,10 +517,25 @@ export function TopHud() {
                                     {getEventLocalizedName(ev, lang)}
                                   </span>
                                 </span>
-                                <span className="text-[10px] text-sky-300 shrink-0">
-                                  {t('eventUi.startsIn', {
-                                    time: formatDurationHuman(msUntil, lang),
-                                  })}
+                                <span
+                                  className={`text-[10px] text-sky-300 ${
+                                    isWorldUpcoming
+                                      ? 'min-w-0 break-words'
+                                      : 'shrink-0'
+                                  }`}
+                                >
+                                  {isWorldUpcoming
+                                    ? formatEventRemainingText(
+                                        ev,
+                                        pilot.eventState,
+                                        lang,
+                                        eventNowMs,
+                                        eventTimezone,
+                                        { pilot, adminConfig }
+                                      )
+                                    : t('eventUi.startsIn', {
+                                        time: formatDurationHuman(msUntil, lang),
+                                      })}
                                 </span>
                               </div>
                               <div className="text-[10px] text-slate-400">
@@ -788,17 +831,24 @@ export function TopHud() {
                   data-testid={`event-hud-active-${ev.id}`}
                   className="p-2.5 rounded-lg border border-slate-800 bg-slate-900/70 space-y-1"
                 >
-                  <div className="flex items-center gap-2">
-                    <span
-                      className="material-symbols-outlined text-[18px] leading-none shrink-0"
-                      style={{ color: icon.color }}
-                      aria-hidden="true"
-                    >
-                      {icon.symbol}
-                    </span>
-                    <span className="text-sm font-bold text-slate-100">
-                      {getEventLocalizedName(ev, lang)}
-                    </span>
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span
+                        className="material-symbols-outlined text-[18px] leading-none shrink-0"
+                        style={{ color: icon.color }}
+                        aria-hidden="true"
+                      >
+                        {icon.symbol}
+                      </span>
+                      <span className="text-sm font-bold text-slate-100 truncate">
+                        {getEventLocalizedName(ev, lang)}
+                      </span>
+                    </div>
+                    {ev.winOnly === true && (
+                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-500/40 text-amber-200 shrink-0">
+                        {t('eventUi.winOnlyTag')}
+                      </span>
+                    )}
                   </div>
                   <div className="text-xs text-amber-200/90">
                     {formatEventModifiersWords(ev.modifiers, lang)}
@@ -809,9 +859,18 @@ export function TopHud() {
                       pilot.eventState,
                       lang,
                       eventNowMs,
-                      eventTimezone
+                      eventTimezone,
+                      { pilot, adminConfig }
                     )}
                   </div>
+                  {ev.duration.kind === 'worldMonths' && (
+                    <div className="text-[11px] text-slate-400">
+                      {t('eventUi.cycleLine', {
+                        active: ev.duration.activeMonths,
+                        cooldown: ev.duration.cooldownMonths,
+                      })}
+                    </div>
+                  )}
                 </div>
               );
             })}
@@ -824,13 +883,17 @@ export function TopHud() {
                 </div>
                 {upcomingEvents.map(({ event: ev, msUntil }) => {
                   const icon = getEventCatalogIcon(ev.iconId);
+                  const isWorldUpcoming =
+                    ev.duration.kind === 'worldMonths' ||
+                    getEventStartGate(ev, worldDay, worldTime.daysPerMonth)
+                      .waiting;
                   return (
                     <div
                       key={ev.id}
                       data-testid={`event-hud-upcoming-${ev.id}`}
                       className="p-2.5 rounded-lg border border-slate-800/80 bg-slate-950/60 space-y-1"
                     >
-                      <div className="flex items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
                         <span className="inline-flex items-center gap-1.5 min-w-0">
                           <span
                             className="material-symbols-outlined text-[16px] leading-none shrink-0"
@@ -843,10 +906,25 @@ export function TopHud() {
                             {getEventLocalizedName(ev, lang)}
                           </span>
                         </span>
-                        <span className="text-[11px] text-sky-300 shrink-0">
-                          {t('eventUi.startsIn', {
-                            time: formatDurationHuman(msUntil, lang),
-                          })}
+                        <span
+                          className={`text-[11px] text-sky-300 ${
+                            isWorldUpcoming
+                              ? 'min-w-0 break-words'
+                              : 'shrink-0'
+                          }`}
+                        >
+                          {isWorldUpcoming
+                            ? formatEventRemainingText(
+                                ev,
+                                pilot.eventState,
+                                lang,
+                                eventNowMs,
+                                eventTimezone,
+                                { pilot, adminConfig }
+                              )
+                            : t('eventUi.startsIn', {
+                                time: formatDurationHuman(msUntil, lang),
+                              })}
                         </span>
                       </div>
                       <div className="text-[11px] text-slate-400">

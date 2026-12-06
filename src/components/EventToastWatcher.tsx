@@ -57,7 +57,15 @@ export function EventToastWatcher() {
 
   useEffect(() => {
     const allEvents = adminConfig.events ?? [];
-    const activeEvents = getActiveEvents({ pilot, adminConfig, nowMs }, nowMs);
+    const activeEvents = getActiveEvents(
+      {
+        pilot,
+        adminConfig,
+        nowMs,
+        worldDay: pilot.worldClock?.worldDay,
+      },
+      nowMs
+    );
     const currentIds = new Set(activeEvents.map((e) => e.id));
     const currentMap = new Map<string, GameEvent>();
     for (const ev of allEvents) {

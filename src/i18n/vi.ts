@@ -3915,6 +3915,8 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'eventUi.startsIn': 'Bắt đầu sau {time}',
   'eventUi.toastStart': 'Sự kiện bắt đầu: {name}',
   'eventUi.toastEnd': 'Sự kiện kết thúc: {name}',
+  'eventUi.cycleLine': 'Chu kỳ: bật {active} tháng · nghỉ {cooldown} tháng',
+  'eventUi.winOnlyTag': 'Chỉ khi thắng',
 
   // REINF-1: Admin CP Quân tiếp viện phòng thủ
   'admin.reinforcements.sectionTitle': 'Quân tiếp viện phòng thủ',

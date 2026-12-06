@@ -3913,6 +3913,8 @@ export const EN_TRANSLATIONS = {
   'eventUi.startsIn': 'Starts in {time}',
   'eventUi.toastStart': 'Event started: {name}',
   'eventUi.toastEnd': 'Event ended: {name}',
+  'eventUi.cycleLine': 'Cycle: {active}mo on · {cooldown}mo off',
+  'eventUi.winOnlyTag': 'Win only',
 
   // REINF-1: Admin CP Defender Reinforcements
   'admin.reinforcements.sectionTitle': 'Defender Reinforcements',
