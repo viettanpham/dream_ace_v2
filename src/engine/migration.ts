@@ -46,6 +46,7 @@ import {
   DEFAULT_EVENT_TIMEZONE,
   SYS_EVENT_ENEMY_REINFORCE_ID,
   SYS_EVENT_GOLDEN_HOUR_ID,
+  SYS_EVENT_NATIONAL_SUPPORT_ID,
   SYS_EVENT_TEMPLATES,
   SYS_EVENT_WP_WEEK_ID,
 } from '../data/events';
@@ -1017,12 +1018,14 @@ export function createDefaultAdminConfig(): AdminConfig {
     switchesOnV1: true,
     skillMaxV30: true,
     intelBagMigrated: true,
+    eventsMonthV1: true,
     showRawI18nKeys: false,
   };
 }
 
 const SYS_EVENT_ID_SET = new Set<string>([
   SYS_EVENT_GOLDEN_HOUR_ID,
+  SYS_EVENT_NATIONAL_SUPPORT_ID,
   SYS_EVENT_WP_WEEK_ID,
   SYS_EVENT_ENEMY_REINFORCE_ID,
 ]);
@@ -1118,6 +1121,51 @@ export function applyDefaultSkillMaxV30(adminConfig: AdminConfig): AdminConfig {
 
 export function sanitizeIntelBagMigrated(raw: unknown): boolean {
   return raw === true;
+}
+
+export function sanitizeEventsMonthV1(raw: unknown): boolean {
+  return raw === true;
+}
+
+export function applyEventsMonthV1Migration(
+  adminConfig: AdminConfig
+): AdminConfig {
+  if (adminConfig.eventsMonthV1 === true) {
+    return adminConfig;
+  }
+  const baseEvents = sanitizeGameEvents(adminConfig.events);
+  const goldenTpl = SYS_EVENT_TEMPLATES.find(
+    (ev) => ev.id === SYS_EVENT_GOLDEN_HOUR_ID
+  );
+  const nationalTpl = SYS_EVENT_TEMPLATES.find(
+    (ev) => ev.id === SYS_EVENT_NATIONAL_SUPPORT_ID
+  );
+  let hasNational = false;
+  const nextEvents: GameEvent[] = baseEvents.map((ev) => {
+    if (ev.id === SYS_EVENT_GOLDEN_HOUR_ID && goldenTpl) {
+      return {
+        ...cloneGameEvent(goldenTpl),
+        enabled: ev.enabled,
+      };
+    }
+    if (ev.id === SYS_EVENT_NATIONAL_SUPPORT_ID) {
+      hasNational = true;
+      return ev;
+    }
+    return ev;
+  });
+  if (!hasNational && nationalTpl) {
+    nextEvents.push({
+      ...cloneGameEvent(nationalTpl),
+      enabled: true,
+    });
+  }
+  return {
+    ...adminConfig,
+    events: nextEvents,
+    eventCaps: cloneDefaultEventCaps(),
+    eventsMonthV1: true,
+  };
 }
 
 export function applyIntelBagMigration(
@@ -1244,6 +1292,7 @@ export function cloneAdminConfig(
     switchesOnV1: sanitizeSwitchesOnV1(cfg.switchesOnV1),
     skillMaxV30: sanitizeSkillMaxV30(cfg.skillMaxV30),
     intelBagMigrated: sanitizeIntelBagMigrated(cfg.intelBagMigrated),
+    eventsMonthV1: sanitizeEventsMonthV1(cfg.eventsMonthV1),
   };
 }
 
@@ -1623,20 +1672,23 @@ export function migrateV15ToV16(
       ? rawPilot.eventState
       : state.pilot.eventState
   );
-  const nextAdminWithEvents = applyIntelDefaultsV2Migration(
-    applyIntelBagMigration(
-      applyDefaultSkillMaxV30(
-        applyDefaultSwitchesOn({
-          ...state.adminConfig,
-          events: nextEvents,
-          eventCaps: nextEventCaps,
-          eventTimezone: nextEventTimezone,
-          switchesOnV1: sanitizeSwitchesOnV1(rawAdmin.switchesOnV1),
-          skillMaxV30: sanitizeSkillMaxV30(rawAdmin.skillMaxV30),
-          intelBagMigrated: sanitizeIntelBagMigrated(rawAdmin.intelBagMigrated),
-        })
-      ),
-      rawAdmin.prestage
+  const nextAdminWithEvents = applyEventsMonthV1Migration(
+    applyIntelDefaultsV2Migration(
+      applyIntelBagMigration(
+        applyDefaultSkillMaxV30(
+          applyDefaultSwitchesOn({
+            ...state.adminConfig,
+            events: nextEvents,
+            eventCaps: nextEventCaps,
+            eventTimezone: nextEventTimezone,
+            switchesOnV1: sanitizeSwitchesOnV1(rawAdmin.switchesOnV1),
+            skillMaxV30: sanitizeSkillMaxV30(rawAdmin.skillMaxV30),
+            intelBagMigrated: sanitizeIntelBagMigrated(rawAdmin.intelBagMigrated),
+            eventsMonthV1: sanitizeEventsMonthV1(rawAdmin.eventsMonthV1),
+          })
+        ),
+        rawAdmin.prestage
+      )
     )
   );
   return {
@@ -1935,14 +1987,17 @@ export function migrateSaveData(
     switchesOnV1: hadSwitchesOnV1,
     skillMaxV30: hadSkillMaxV30,
     intelBagMigrated: sanitizeIntelBagMigrated(rawAdmin.intelBagMigrated),
+    eventsMonthV1: sanitizeEventsMonthV1(rawAdmin.eventsMonthV1),
     showRawI18nKeys: Boolean(rawAdmin.showRawI18nKeys),
   };
-  const adminConfig = applyIntelDefaultsV2Migration(
-    applyIntelBagMigration(
-      applyDefaultSkillMaxV30(
-        applyDefaultSwitchesOn(rawBuiltAdminConfig)
-      ),
-      rawAdmin.prestage
+  const adminConfig = applyEventsMonthV1Migration(
+    applyIntelDefaultsV2Migration(
+      applyIntelBagMigration(
+        applyDefaultSkillMaxV30(
+          applyDefaultSwitchesOn(rawBuiltAdminConfig)
+        ),
+        rawAdmin.prestage
+      )
     )
   );
 

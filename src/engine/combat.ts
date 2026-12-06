@@ -868,12 +868,18 @@ export function createInitialBattleState(
     pickDefaultBattle(getBattleOptions(pilot, sectorId, adminConfig)) ??
     'assault';
   const sector = getSectorById(sectorId);
+  const battleWorldDay =
+    typeof pilot.worldClock?.worldDay === 'number' &&
+    Number.isFinite(pilot.worldClock.worldDay)
+      ? pilot.worldClock.worldDay
+      : undefined;
   const eventCtx = {
     pilot,
     adminConfig,
     battleKind: resolvedKind,
     sectorId: sector.id,
     nowMs: battleNowMs,
+    ...(battleWorldDay !== undefined ? { worldDay: battleWorldDay } : {}),
   };
   const activeEvents = getActiveEvents(eventCtx, battleNowMs);
   const allyEventMods =
@@ -1719,6 +1725,9 @@ export function createInitialBattleState(
       ? { activeEventIds: activeEvents.map((ev) => ev.id) }
       : {}),
     ...(nowMs !== undefined ? { startedAtMs: nowMs } : {}),
+    ...(battleWorldDay !== undefined
+      ? { startedAtWorldDay: battleWorldDay }
+      : {}),
     isResolving: false,
     summary: null,
   };

@@ -5,8 +5,8 @@ import type {
 } from '../types/game';
 
 export const DEFAULT_EVENT_TIMEZONE = 'Asia/Ho_Chi_Minh';
-export const DEFAULT_EVENT_CAP_MAX_PCT = 200;
-export const DEFAULT_EVENT_CAP_MIN_PCT = -90;
+export const DEFAULT_EVENT_CAP_MAX_PCT = 999_999_999;
+export const DEFAULT_EVENT_CAP_MIN_PCT = -100;
 
 export const EVENT_MODIFIER_TARGETS: readonly EventModifierTarget[] = [
   'exp',
@@ -79,22 +79,22 @@ export const DEFAULT_EVENT_CAPS: Record<EventModifierTarget, EventCapRule> = {
     minPct: DEFAULT_EVENT_CAP_MIN_PCT,
   },
   enemyCount: {
-    maxPct: 200,
-    minPct: -90,
+    maxPct: DEFAULT_EVENT_CAP_MAX_PCT,
+    minPct: DEFAULT_EVENT_CAP_MIN_PCT,
   },
   enemyGear: {
-    maxPct: 30,
-    minPct: -30,
+    maxPct: DEFAULT_EVENT_CAP_MAX_PCT,
+    minPct: DEFAULT_EVENT_CAP_MIN_PCT,
   },
 };
 
 export const SYS_EVENT_GOLDEN_HOUR_ID = 'sys_golden_hour';
+export const SYS_EVENT_NATIONAL_SUPPORT_ID = 'sys_national_support';
 export const SYS_EVENT_WP_WEEK_ID = 'sys_wp_week';
 export const SYS_EVENT_ENEMY_REINFORCE_ID = 'sys_enemy_reinforce';
 
 /**
- * Default system event templates (all disabled by default so untouched
- * settings produce identical battles and rewards).
+ * Default system event templates.
  */
 export const SYS_EVENT_TEMPLATES: readonly GameEvent[] = [
   {
@@ -102,24 +102,54 @@ export const SYS_EVENT_TEMPLATES: readonly GameEvent[] = [
     nameVi: 'Giờ vàng',
     nameEn: 'Golden Hour',
     descriptionVi:
-      'Tăng +50% EXP và +50% Credits vào Thứ 7 & Chủ nhật hằng tuần (20:00, kéo dài 120 phút).',
+      'Thắng trận nhận thêm +100% EXP, Credit, WP. Bật 3 tháng game, nghỉ 9 tháng.',
     descriptionEn:
-      'Boosts EXP +50% and Credits +50% every Saturday & Sunday at 20:00 (120 min).',
+      'Gain +100% EXP, Credits, and WP on victory. Active for 3 game months, rests 9 months.',
     iconId: 'EV10',
     enabled: true,
     modifiers: [
-      { target: 'exp', percent: 50, side: 'player' },
-      { target: 'credits', percent: 50, side: 'player' },
+      { target: 'exp', percent: 100, side: 'player' },
+      { target: 'credits', percent: 100, side: 'player' },
+      { target: 'wp', percent: 100, side: 'player' },
     ],
     scope: 'global',
     duration: {
-      kind: 'weekly',
-      days: [0, 6],
-      start: '20:00',
-      lengthMin: 120,
+      kind: 'worldMonths',
+      activeMonths: 3,
+      cooldownMonths: 9,
+      offsetMonths: 0,
+      repeat: true,
     },
     createdBy: 'sys',
     priority: 100,
+    winOnly: true,
+  },
+  {
+    id: SYS_EVENT_NATIONAL_SUPPORT_ID,
+    nameVi: 'Hỗ trợ quốc gia',
+    nameEn: 'National support',
+    descriptionVi:
+      'Thắng trận nhận thêm +100% EXP, +200% Credit, +100% WP. Bật 9 tháng game, nghỉ 18 tháng, bắt đầu sau 3 tháng.',
+    descriptionEn:
+      'Gain +100% EXP, +200% Credits, and +100% WP on victory. Active for 9 game months, rests 18 months, starts after 3 months.',
+    iconId: 'EV07',
+    enabled: true,
+    modifiers: [
+      { target: 'exp', percent: 100, side: 'player' },
+      { target: 'credits', percent: 200, side: 'player' },
+      { target: 'wp', percent: 100, side: 'player' },
+    ],
+    scope: 'global',
+    duration: {
+      kind: 'worldMonths',
+      activeMonths: 9,
+      cooldownMonths: 18,
+      offsetMonths: 3,
+      repeat: true,
+    },
+    createdBy: 'sys',
+    priority: 95,
+    winOnly: true,
   },
   {
     id: SYS_EVENT_WP_WEEK_ID,

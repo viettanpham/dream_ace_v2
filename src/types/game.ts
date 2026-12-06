@@ -2034,6 +2034,7 @@ export interface BattleState {
   lifeInfo?: BattleLifeInfo;
   activeEventIds?: string[];
   startedAtMs?: number;
+  startedAtWorldDay?: number;
   isResolving: boolean;
   summary: BattleSummary | null;
 }
@@ -2428,6 +2429,7 @@ export interface AdminConfig {
   switchesOnV1?: boolean;
   skillMaxV30?: boolean;
   intelBagMigrated?: boolean;
+  eventsMonthV1?: boolean;
   showRawI18nKeys: boolean;
 }
 
@@ -3208,6 +3210,13 @@ export type EventDuration =
   | { kind: 'combats'; n: number; deadlineAt?: number }
   | { kind: 'window'; startAt: number; endAt: number }
   | { kind: 'weekly'; days: number[]; start: string; lengthMin: number }
+  | {
+      kind: 'worldMonths';
+      activeMonths: number;
+      cooldownMonths: number;
+      offsetMonths: number;
+      repeat: boolean;
+    }
   | { kind: 'untilOff' };
 
 export interface GameEvent {
@@ -3223,6 +3232,8 @@ export interface GameEvent {
   duration: EventDuration;
   createdBy: 'sys' | 'mods';
   priority: number;
+  winOnly?: boolean;
+  startAfterMonths?: number;
 }
 
 export interface EventCapRule {

@@ -782,3 +782,10 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/i18n/vi.ts — BATCH-4 added `admin.prestageIntelMovedNote`, `admin.nationSection.enemyIntel.*`, `admin.nation.enemyIntel.*`, and `command.intel.base*Line`
 - src/i18n/en.ts — BATCH-4 added English translations matching all new `vi.ts` keys
 - src/components/__tests__/batch4.test.tsx — BATCH-4 4 tests covering Admin table edits/add/remove, live summary, MapView/CommandIntelTab level-gated lines, and `intelDefaultsV2` migration
+- src/types/game.ts — EVENTS-MONTH-a added `worldMonths` `EventDuration` variant, `GameEvent.{winOnly,startAfterMonths}`, `BattleState.startedAtWorldDay`, and `AdminConfig.eventsMonthV1`
+- src/data/events.ts — EVENTS-MONTH-a updated `DEFAULT_EVENT_CAP_MAX_PCT` (`999_999_999`) / `MIN_PCT` (`-100`) for all targets, switched `sys_golden_hour` to `worldMonths` 3/9 `winOnly`, and added `sys_national_support` (`EV07`, 9/18 offset 3, `priority: 95`)
+- src/engine/events.ts — EVENTS-MONTH-a added `getWorldMonthsPhase()`, `getEventStartGate()`, `isEventActive` `'worldMonths'` & `startAfterMonths` gate, `winOnly` filtering in `applyEventModifiersToBattleRewards()`, and widened `sanitizeEventCaps()`
+- src/engine/combat.ts — EVENTS-MONTH-a stored `battle.startedAtWorldDay` next to `startedAtMs` and passed `worldDay` into combat `eventCtx`
+- src/engine/migration.ts — EVENTS-MONTH-a added `SYS_EVENT_NATIONAL_SUPPORT_ID` to `SYS_EVENT_ID_SET`, `sanitizeEventsMonthV1()`, `applyEventsMonthV1Migration()`, and `eventsMonthV1: true` on new saves (`CURRENT_SAVE_VERSION` stays 16)
+- src/store/useGameStore.ts — EVENTS-MONTH-a passed `worldDay` (`startedAtWorldDay ?? pilot.worldClock.worldDay`) & `won` into finalize event rewards/decrement and wired `applyEventsMonthV1Migration()` in rehydrate
+- src/engine/__tests__/eventsMonthA.test.ts — EVENTS-MONTH-a 5 tests covering `getWorldMonthsPhase`, `pilot.worldClock` eval, `winOnly`, `eventsMonthV1` upgrade & caps, and `startAfterMonths` gate

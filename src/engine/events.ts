@@ -25,6 +25,7 @@ import type {
   PilotEventStateEntry,
 } from '../types/game';
 import { buildAlertEvent } from './threat';
+import { sanitizeWorldTimeConfig } from './migration';
 
 const VALID_TARGETS = new Set<string>(EVENT_MODIFIER_TARGETS);
 const VALID_SIDES = new Set<string>(['player', 'enemy', 'both']);
@@ -39,16 +40,18 @@ export interface EventEvalContext {
   eventState?: Record<string, PilotEventStateEntry> | null;
   pilot?:
     | (Pick<PilotAccount, 'eventState'> &
-        Partial<Pick<PilotAccount, 'baseStates'>>)
+        Partial<Pick<PilotAccount, 'baseStates' | 'worldClock'>>)
     | null;
   adminConfig?:
     | (Pick<AdminConfig, 'events' | 'eventCaps' | 'eventTimezone'> &
-        Partial<Pick<AdminConfig, 'threat'>>)
+        Partial<Pick<AdminConfig, 'threat' | 'worldTime'>>)
     | null;
   battleKind?: BattleKind;
   sectorId?: string | null;
   regionId?: string | null;
   nowMs?: number;
+  worldDay?: number;
+  won?: boolean;
 }
 
 export interface EventModifierContribution {
@@ -121,11 +124,17 @@ export function sanitizeEventCaps(
     const defRule = out[target];
     const rawMax =
       typeof rec.maxPct === 'number' && Number.isFinite(rec.maxPct)
-        ? Math.max(-99, Math.min(1000, rec.maxPct))
+        ? Math.max(
+            DEFAULT_EVENT_CAP_MIN_PCT,
+            Math.min(DEFAULT_EVENT_CAP_MAX_PCT, rec.maxPct)
+          )
         : defRule.maxPct;
     const rawMin =
       typeof rec.minPct === 'number' && Number.isFinite(rec.minPct)
-        ? Math.max(-99, Math.min(1000, rec.minPct))
+        ? Math.max(
+            DEFAULT_EVENT_CAP_MIN_PCT,
+            Math.min(DEFAULT_EVENT_CAP_MAX_PCT, rec.minPct)
+          )
         : defRule.minPct;
     out[target] = {
       minPct: Math.min(rawMin, rawMax),
@@ -216,6 +225,20 @@ function sanitizeEventDuration(raw: unknown): EventDuration {
       lengthMin,
     };
   }
+  if (rec.kind === 'worldMonths') {
+    const cleanNonNeg = (v: unknown): number => {
+      if (typeof v !== 'number' || !Number.isFinite(v)) return 0;
+      const clamped = Math.max(0, Math.min(999_999_999, v));
+      return Object.is(clamped, -0) ? 0 : clamped;
+    };
+    return {
+      kind: 'worldMonths',
+      activeMonths: cleanNonNeg(rec.activeMonths),
+      cooldownMonths: cleanNonNeg(rec.cooldownMonths),
+      offsetMonths: cleanNonNeg(rec.offsetMonths),
+      repeat: typeof rec.repeat === 'boolean' ? rec.repeat : true,
+    };
+  }
   return { kind: 'untilOff' };
 }
 
@@ -274,6 +297,12 @@ export function sanitizeGameEvent(raw: unknown): GameEvent | null {
     typeof rec.priority === 'number' && Number.isFinite(rec.priority)
       ? Math.floor(rec.priority)
       : 0;
+  const rawStartAfter =
+    typeof rec.startAfterMonths === 'number' &&
+    Number.isFinite(rec.startAfterMonths)
+      ? Math.max(0, Math.min(999_999_999, rec.startAfterMonths))
+      : 0;
+  const startAfterMonths = Object.is(rawStartAfter, -0) ? 0 : rawStartAfter;
   return {
     id,
     nameVi,
@@ -290,6 +319,8 @@ export function sanitizeGameEvent(raw: unknown): GameEvent | null {
     duration: sanitizeEventDuration(rec.duration),
     createdBy,
     priority,
+    winOnly: rec.winOnly === true,
+    startAfterMonths,
   };
 }
 
@@ -425,6 +456,145 @@ function matchesEventScope(scope: EventScope, ctx: EventEvalContext): boolean {
   return true;
 }
 
+export interface WorldMonthsPhaseResult {
+  active: boolean;
+  daysLeft: number | null;
+  daysUntilStart: number | null;
+  cycleIndex: number;
+}
+
+export function getWorldMonthsPhase(
+  dur: Extract<EventDuration, { kind: 'worldMonths' }>,
+  worldDay: number,
+  daysPerMonth: number
+): WorldMonthsPhaseResult {
+  const safeDpm =
+    typeof daysPerMonth === 'number' &&
+    Number.isFinite(daysPerMonth) &&
+    daysPerMonth > 0
+      ? daysPerMonth
+      : 30;
+  const safeDay =
+    typeof worldDay === 'number' && Number.isFinite(worldDay) ? worldDay : 0;
+  const activeMonths =
+    typeof dur.activeMonths === 'number' && Number.isFinite(dur.activeMonths)
+      ? Math.max(0, Math.min(999_999_999, dur.activeMonths))
+      : 0;
+  const cooldownMonths =
+    typeof dur.cooldownMonths === 'number' &&
+    Number.isFinite(dur.cooldownMonths)
+      ? Math.max(0, Math.min(999_999_999, dur.cooldownMonths))
+      : 0;
+  const offsetMonths =
+    typeof dur.offsetMonths === 'number' && Number.isFinite(dur.offsetMonths)
+      ? Math.max(0, Math.min(999_999_999, dur.offsetMonths))
+      : 0;
+  const repeat = typeof dur.repeat === 'boolean' ? dur.repeat : true;
+
+  if (activeMonths <= 0) {
+    return {
+      active: false,
+      daysLeft: null,
+      daysUntilStart: null,
+      cycleIndex: 0,
+    };
+  }
+
+  const activeDays = activeMonths * safeDpm;
+  const cooldownDays = cooldownMonths * safeDpm;
+  const t = safeDay - offsetMonths * safeDpm;
+
+  if (t < 0) {
+    return {
+      active: false,
+      daysLeft: null,
+      daysUntilStart: -t,
+      cycleIndex: 0,
+    };
+  }
+
+  if (!repeat) {
+    if (t < activeDays) {
+      return {
+        active: true,
+        daysLeft: activeDays - t,
+        daysUntilStart: null,
+        cycleIndex: 0,
+      };
+    }
+    return {
+      active: false,
+      daysLeft: null,
+      daysUntilStart: null,
+      cycleIndex: 0,
+    };
+  }
+
+  if (cooldownDays <= 0) {
+    const cycleIndex = Math.floor(t / activeDays);
+    return {
+      active: true,
+      daysLeft: null,
+      daysUntilStart: null,
+      cycleIndex,
+    };
+  }
+
+  const period = activeDays + cooldownDays;
+  const cycleIndex = Math.floor(t / period);
+  const p = t - cycleIndex * period;
+  if (p < activeDays) {
+    return {
+      active: true,
+      daysLeft: activeDays - p,
+      daysUntilStart: null,
+      cycleIndex,
+    };
+  }
+  return {
+    active: false,
+    daysLeft: null,
+    daysUntilStart: period - p,
+    cycleIndex,
+  };
+}
+
+export interface EventStartGateResult {
+  waiting: boolean;
+  daysUntilStart: number;
+}
+
+export function getEventStartGate(
+  ev: Pick<GameEvent, 'duration' | 'startAfterMonths'>,
+  worldDay: number,
+  daysPerMonth: number
+): EventStartGateResult {
+  if (ev.duration?.kind === 'worldMonths') {
+    return { waiting: false, daysUntilStart: 0 };
+  }
+  const startAfterMonths =
+    typeof ev.startAfterMonths === 'number' &&
+    Number.isFinite(ev.startAfterMonths)
+      ? Math.max(0, Math.min(999_999_999, ev.startAfterMonths))
+      : 0;
+  if (startAfterMonths <= 0) {
+    return { waiting: false, daysUntilStart: 0 };
+  }
+  const safeDpm =
+    typeof daysPerMonth === 'number' &&
+    Number.isFinite(daysPerMonth) &&
+    daysPerMonth > 0
+      ? daysPerMonth
+      : 30;
+  const safeDay =
+    typeof worldDay === 'number' && Number.isFinite(worldDay) ? worldDay : 0;
+  const startDay = startAfterMonths * safeDpm;
+  if (safeDay < startDay) {
+    return { waiting: true, daysUntilStart: startDay - safeDay };
+  }
+  return { waiting: false, daysUntilStart: 0 };
+}
+
 /**
  * Evaluates whether a single GameEvent is currently active for the given state and timestamp.
  */
@@ -443,6 +613,24 @@ export function isEventActive(
   }
 
   const dur = event.duration;
+  if (
+    dur.kind !== 'worldMonths' &&
+    typeof event.startAfterMonths === 'number' &&
+    Number.isFinite(event.startAfterMonths) &&
+    event.startAfterMonths > 0
+  ) {
+    const worldDay =
+      typeof state.worldDay === 'number' && Number.isFinite(state.worldDay)
+        ? state.worldDay
+        : (state.pilot?.worldClock?.worldDay ?? 0);
+    const dpm = sanitizeWorldTimeConfig(
+      state.adminConfig?.worldTime
+    ).daysPerMonth;
+    if (getEventStartGate(event, worldDay, dpm).waiting) {
+      return false;
+    }
+  }
+
   switch (dur.kind) {
     case 'untilOff':
       return true;
@@ -468,6 +656,16 @@ export function isEventActive(
       const remaining =
         entry?.remainingCombats !== undefined ? entry.remainingCombats : dur.n;
       return remaining > 0;
+    }
+    case 'worldMonths': {
+      const worldDay =
+        typeof state.worldDay === 'number' && Number.isFinite(state.worldDay)
+          ? state.worldDay
+          : (state.pilot?.worldClock?.worldDay ?? 0);
+      const dpm = sanitizeWorldTimeConfig(
+        state.adminConfig?.worldTime
+      ).daysPerMonth;
+      return getWorldMonthsPhase(dur, worldDay, dpm).active;
     }
     default:
       return false;
@@ -673,7 +871,9 @@ export function applyEventModifiersToBattleRewards(
   },
   ctx: EventEvalContext
 ): EventRewardApplicationResult {
-  const activeEvents = getActiveEvents(ctx, ctx.nowMs);
+  const activeEvents = getActiveEvents(ctx, ctx.nowMs).filter(
+    (ev) => !ev.winOnly || ctx.won === true
+  );
   if (activeEvents.length === 0) {
     return {
       expGained: base.expGained,
@@ -738,13 +938,17 @@ export function shouldCountDownCombatEvents(outcome: {
 
 export function decrementCombatEventsAfterBattle(
   eventState: Record<string, PilotEventStateEntry> | undefined,
-  adminConfig: Pick<AdminConfig, 'events' | 'eventTimezone'> | undefined,
+  adminConfig:
+    | (Pick<AdminConfig, 'events' | 'eventTimezone'> &
+        Partial<Pick<AdminConfig, 'worldTime'>>)
+    | undefined,
   outcome: {
     won: boolean;
     retreated: boolean;
     turnCounter?: number;
     sectorId?: string | null;
     nowMs?: number;
+    worldDay?: number;
   }
 ): Record<string, PilotEventStateEntry> {
   const current = eventState ? { ...eventState } : {};
@@ -775,8 +979,17 @@ export function decrementCombatEventsAfterBattle(
         {
           eventState: current,
           eventTimezone: adminConfig?.eventTimezone,
+          adminConfig: adminConfig?.worldTime
+            ? {
+                events: adminConfig.events,
+                eventCaps: undefined,
+                eventTimezone: adminConfig.eventTimezone,
+                worldTime: adminConfig.worldTime,
+              }
+            : undefined,
           sectorId: outcome.sectorId,
           nowMs,
+          worldDay: outcome.worldDay,
         },
         nowMs
       )
@@ -816,11 +1029,11 @@ export function skipEventForPilot(
  * Applied ONCE in shop stock generation.
  */
 export function getEffectiveShopPriceMultiplier(
-  pilot?: Partial<Pick<PilotAccount, 'eventState'>> | null,
+  pilot?: Partial<Pick<PilotAccount, 'eventState' | 'worldClock'>> | null,
   adminConfig?: Partial<
     Pick<
       AdminConfig,
-      'shopPriceMultiplier' | 'events' | 'eventCaps' | 'eventTimezone'
+      'shopPriceMultiplier' | 'events' | 'eventCaps' | 'eventTimezone' | 'worldTime'
     >
   > | null,
   nowMs?: number

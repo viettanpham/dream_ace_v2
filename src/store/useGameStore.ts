@@ -219,6 +219,7 @@ import {
   applyDefaultAutoSuppliesOnToPilot,
   applyDefaultSkillMaxV30,
   applyDefaultSwitchesOn,
+  applyEventsMonthV1Migration,
   applyIntelBagMigration,
   applyIntelDefaultsV2Migration,
   createDefaultAdminConfig,
@@ -228,6 +229,7 @@ import {
   migrateSaveData,
   sanitizeCardFramesPerRowDesktop,
   sanitizeCardFramesPerRowPhone,
+  sanitizeEventsMonthV1,
   sanitizeFrameFxConfig,
   sanitizeLogExpandedRecentRounds,
   sanitizeSkillMaxV30,
@@ -1276,6 +1278,8 @@ function finalizeBattleOutcome(
 
   // Global Events reward & dropRate modifiers — applied ONCE here in the finalize path
   const eventNowMs = battle.startedAtMs ?? Date.now();
+  const eventWorldDay =
+    battle.startedAtWorldDay ?? state.pilot.worldClock?.worldDay;
   const eventRewards = applyEventModifiersToBattleRewards(
     {
       expGained: preEventExpGained,
@@ -1289,6 +1293,8 @@ function finalizeBattleOutcome(
       battleKind: battle.kind,
       sectorId: battle.sectorId,
       nowMs: eventNowMs,
+      worldDay: eventWorldDay,
+      won,
     }
   );
   const effectiveExpGained = eventRewards.expGained;
@@ -1385,6 +1391,7 @@ function finalizeBattleOutcome(
       turnCounter: extraTurnCounter,
       sectorId: battle.sectorId,
       nowMs: eventNowMs,
+      worldDay: eventWorldDay,
     }
   );
 
@@ -8375,6 +8382,12 @@ export const useGameStore = create<GameStoreState>()(
                 : typeof state.adminConfig.skillMaxV30 === 'boolean'
                   ? state.adminConfig.skillMaxV30
                   : true,
+            eventsMonthV1:
+              typeof patch.eventsMonthV1 === 'boolean'
+                ? patch.eventsMonthV1
+                : typeof state.adminConfig.eventsMonthV1 === 'boolean'
+                  ? state.adminConfig.eventsMonthV1
+                  : true,
             ...sanitizeSupplyShopExtraConfig({
               supplyShopMaxRefreshes:
                 patch.supplyShopMaxRefreshes ??
@@ -8932,6 +8945,7 @@ export const useGameStore = create<GameStoreState>()(
             const sanitizedFormation = sanitizeFormationConfig(rawAdmin);
             const hadSwitchesOnV1 = sanitizeSwitchesOnV1(rawAdmin.switchesOnV1);
             const hadSkillMaxV30 = sanitizeSkillMaxV30(rawAdmin.skillMaxV30);
+            const hadEventsMonthV1 = sanitizeEventsMonthV1(rawAdmin.eventsMonthV1);
             state.adminConfig = {
               ...createDefaultAdminConfig(),
               ...state.adminConfig,
@@ -9057,6 +9071,7 @@ export const useGameStore = create<GameStoreState>()(
               nation: sanitizeNationConfig(rawAdmin.nation),
               switchesOnV1: hadSwitchesOnV1,
               skillMaxV30: hadSkillMaxV30,
+              eventsMonthV1: hadEventsMonthV1,
               rewardMultiplier:
                 typeof state.adminConfig.rewardMultiplier === 'number' &&
                 Number.isFinite(state.adminConfig.rewardMultiplier) &&
@@ -9076,6 +9091,7 @@ export const useGameStore = create<GameStoreState>()(
             state.adminConfig = applyDefaultSkillMaxV30(state.adminConfig);
             state.adminConfig = applyIntelBagMigration(state.adminConfig);
             state.adminConfig = applyIntelDefaultsV2Migration(state.adminConfig);
+            state.adminConfig = applyEventsMonthV1Migration(state.adminConfig);
             if (!hadSwitchesOnV1 && state.pilot && typeof state.pilot === 'object') {
               state.pilot = applyDefaultAutoSuppliesOnToPilot(state.pilot);
             }
