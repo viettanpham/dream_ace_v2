@@ -113,9 +113,14 @@ import {
   AutoRepeatToast,
 } from './AutoRepeatDialogs';
 import { BattleMoreActionsMenu } from './BattleMoreActionsMenu';
+import { BattleEventStrip } from './BattleEventStrip';
 import { BattleRadarView } from './BattleRadarView';
 import { BattleResultDialog } from './BattleResultDialog';
 import { PrestageDialog } from './PrestageDialog';
+import {
+  getBattleRelevantEvents,
+  resolveBattleActiveEvents,
+} from '../utils/eventUi';
 import { CombatLogPopupSheet, PhoneUnitDetailSheet } from './BattleSheets';
 import { BattleStatsModal } from './BattleStatsModal';
 import { BattleUnitCard } from './BattleUnitCard';
@@ -577,6 +582,41 @@ export function BattleScreen() {
       return next;
     });
   };
+
+  const battleEventAnchorKey = battle
+    ? `${battle.sectorId}:${battle.kind ?? 'assault'}:${battle.startedAtMs ?? ''}:${(battle.activeEventIds ?? []).join(',')}`
+    : 'none';
+  const battleStartNowMs = useMemo(
+    () => battle?.startedAtMs ?? Date.now(),
+    // Captured once per battle start so active events never flicker per tick
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [battleEventAnchorKey]
+  );
+  const battleEventRows = useMemo(() => {
+    if (!battle) return [];
+    const activeEvents = resolveBattleActiveEvents({
+      activeEventIds: battle.activeEventIds,
+      pilot,
+      adminConfig,
+      battleKind: battle.kind ?? 'assault',
+      sectorId: battle.sectorId,
+      nowMs: battleStartNowMs,
+    });
+    return getBattleRelevantEvents(activeEvents, 'player', {
+      lang,
+      eventState: pilot?.eventState,
+      nowMs: battleStartNowMs,
+      timeZone: adminConfig.eventTimezone,
+    });
+  }, [
+    battle?.activeEventIds,
+    battle?.kind,
+    battle?.sectorId,
+    battleStartNowMs,
+    pilot,
+    adminConfig,
+    lang,
+  ]);
 
   const renderLogModeSegmented = () => (
     <div
@@ -3053,6 +3093,16 @@ export function BattleScreen() {
               {aliveEnemiesCount}/{enemies.length}
             </span>
           </div>
+          {battleEventRows.length > 0 && (
+            <div className="shrink-0 px-2 pt-1">
+              <BattleEventStrip
+                rows={battleEventRows}
+                compact
+                singleLine={false}
+                lang={lang}
+              />
+            </div>
+          )}
           {renderPlayerStatusBar(true)}
 
           {/* Safety Pause Notice (when Auto paused on Low HP / Boss / Elite) */}
@@ -3269,7 +3319,9 @@ export function BattleScreen() {
             <div
               data-testid="battle-main-header"
               className={`shrink-0 min-w-0 max-w-full flex flex-col gap-1.5 ${
-                activePlayerRows <= 1 ? 'max-h-[150px]' : ''
+                activePlayerRows <= 1 && battleEventRows.length === 0
+                  ? 'max-h-[150px]'
+                  : ''
               }`}
             >
               {/* Single-Row Unified Control Bar (Manual/Auto + Speed + Radar/Card + Loop + "..." overflow menu) */}
@@ -3467,6 +3519,15 @@ export function BattleScreen() {
                   {aliveEnemiesCount}/{enemies.length}
                 </span>
               </div>
+
+              {battleEventRows.length > 0 && (
+                <BattleEventStrip
+                  rows={battleEventRows}
+                  compact={false}
+                  singleLine
+                  lang={lang}
+                />
+              )}
 
               {/* Player Own Ship Status Bar (directly under Balance of Power) */}
               {renderPlayerStatusBar(false)}

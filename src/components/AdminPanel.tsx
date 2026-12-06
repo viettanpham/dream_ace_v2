@@ -435,6 +435,10 @@ function LogExpandedRoundsDraftInput({
           className="w-full sm:w-40 max-w-full h-9 px-2.5 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100"
         />
       </label>
+      <AdminFieldHint
+        testId="admin-hint-log-rounds-recent"
+        text={t('admin.hint.log-rounds.recent')}
+      />
       <p
         data-testid="admin-log-expanded-rounds-example"
         className="text-[11px] text-slate-400 break-words"
@@ -455,6 +459,8 @@ function CardFramesPerRowDraftInput({
   testId,
   exampleTestId,
   warningTestId,
+  hintText,
+  hintTestId,
   sanitize,
   onCommit,
 }: {
@@ -464,6 +470,8 @@ function CardFramesPerRowDraftInput({
   testId: string;
   exampleTestId: string;
   warningTestId: string;
+  hintText?: string;
+  hintTestId?: string;
   sanitize: (raw: unknown) => number;
   onCommit: (next: number) => void;
 }) {
@@ -523,6 +531,7 @@ function CardFramesPerRowDraftInput({
           className="w-full sm:w-40 max-w-full h-9 px-2.5 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100"
         />
       </label>
+      {hintText && <AdminFieldHint testId={hintTestId} text={hintText} />}
       <p
         data-testid={exampleTestId}
         className="text-[11px] text-slate-400 break-words"
@@ -4453,6 +4462,18 @@ export function AdminPanel() {
                               }
                               className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
                             />
+                            <AdminFieldHint
+                              testId="admin-hint-card-popup-staggerMs"
+                              text={t('admin.hint.card-popup.staggerMs')}
+                            />
+                            <div
+                              data-testid="admin-card-popup-stagger-ex"
+                              className="text-[11px] text-amber-300/90 leading-snug"
+                            >
+                              {t('admin.cardPopup.staggerMsEx', {
+                                x: cardPopupCfg.staggerMs,
+                              })}
+                            </div>
                           </label>
 
                           <label className="space-y-1 block">
@@ -4473,6 +4494,18 @@ export function AdminPanel() {
                               }
                               className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
                             />
+                            <AdminFieldHint
+                              testId="admin-hint-card-popup-flightMs"
+                              text={t('admin.hint.card-popup.flightMs')}
+                            />
+                            <div
+                              data-testid="admin-card-popup-flight-ex"
+                              className="text-[11px] text-amber-300/90 leading-snug"
+                            >
+                              {t('admin.cardPopup.flightMsEx', {
+                                x: cardPopupCfg.flightMs,
+                              })}
+                            </div>
                           </label>
 
                           <label className="space-y-1 block">
@@ -4493,28 +4526,68 @@ export function AdminPanel() {
                               }
                               className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
                             />
+                            <AdminFieldHint
+                              testId="admin-hint-card-popup-maxConcurrent"
+                              text={t('admin.hint.card-popup.maxConcurrent')}
+                            />
+                            <div
+                              data-testid="admin-card-popup-max-ex"
+                              className="text-[11px] text-amber-300/90 leading-snug"
+                            >
+                              {t('admin.cardPopup.maxConcurrentEx', {
+                                x: cardPopupCfg.maxConcurrent,
+                              })}
+                            </div>
                           </label>
                         </div>
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                          <CardPopupZoneDraftInput
-                            label={t('admin.cardPopupZoneWidthPct')}
-                            value={cardPopupCfg.zoneWidthPct}
-                            testId="admin-card-popup-zone-width"
-                            sanitize={sanitizeCardPopupZoneWidthPct}
-                            onCommit={(zoneWidthPct) =>
-                              adminUpdateConfig({ cardPopupZoneWidthPct: zoneWidthPct })
-                            }
-                          />
-                          <CardPopupZoneDraftInput
-                            label={t('admin.cardPopupZoneHeightPct')}
-                            value={cardPopupCfg.zoneHeightPct}
-                            testId="admin-card-popup-zone-height"
-                            sanitize={sanitizeCardPopupZoneHeightPct}
-                            onCommit={(zoneHeightPct) =>
-                              adminUpdateConfig({ cardPopupZoneHeightPct: zoneHeightPct })
-                            }
-                          />
+                          <div className="space-y-1">
+                            <CardPopupZoneDraftInput
+                              label={t('admin.cardPopupZoneWidthPct')}
+                              value={cardPopupCfg.zoneWidthPct}
+                              testId="admin-card-popup-zone-width"
+                              sanitize={sanitizeCardPopupZoneWidthPct}
+                              onCommit={(zoneWidthPct) =>
+                                adminUpdateConfig({ cardPopupZoneWidthPct: zoneWidthPct })
+                              }
+                            />
+                            <AdminFieldHint
+                              testId="admin-hint-card-popup-zoneWidthPct"
+                              text={t('admin.hint.card-popup.zoneWidthPct')}
+                            />
+                            <div
+                              data-testid="admin-card-popup-zone-width-ex"
+                              className="text-[11px] text-amber-300/90 leading-snug"
+                            >
+                              {t('admin.cardPopup.zoneWidthEx', {
+                                px: Math.round(2 * cardPopupCfg.zoneWidthPct),
+                              })}
+                            </div>
+                          </div>
+                          <div className="space-y-1">
+                            <CardPopupZoneDraftInput
+                              label={t('admin.cardPopupZoneHeightPct')}
+                              value={cardPopupCfg.zoneHeightPct}
+                              testId="admin-card-popup-zone-height"
+                              sanitize={sanitizeCardPopupZoneHeightPct}
+                              onCommit={(zoneHeightPct) =>
+                                adminUpdateConfig({ cardPopupZoneHeightPct: zoneHeightPct })
+                              }
+                            />
+                            <AdminFieldHint
+                              testId="admin-hint-card-popup-zoneHeightPct"
+                              text={t('admin.hint.card-popup.zoneHeightPct')}
+                            />
+                            <div
+                              data-testid="admin-card-popup-zone-height-ex"
+                              className="text-[11px] text-amber-300/90 leading-snug"
+                            >
+                              {t('admin.cardPopup.zoneHeightEx', {
+                                px: Math.round(cardPopupCfg.zoneHeightPct),
+                              })}
+                            </div>
+                          </div>
                         </div>
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -4536,6 +4609,10 @@ export function AdminPanel() {
                                 })
                               }
                               className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
+                            />
+                            <AdminFieldHint
+                              testId="admin-hint-card-popup-startScalePct"
+                              text={t('admin.hint.card-popup.startScalePct')}
                             />
                             <p
                               data-testid="admin-card-popup-start-scale-example"
@@ -4568,6 +4645,10 @@ export function AdminPanel() {
                                 })
                               }
                               className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
+                            />
+                            <AdminFieldHint
+                              testId="admin-hint-card-popup-endScalePct"
+                              text={t('admin.hint.card-popup.endScalePct')}
                             />
                             <p
                               data-testid="admin-card-popup-end-scale-example"
@@ -4624,6 +4705,10 @@ export function AdminPanel() {
                               {t('admin.cardPopupResetDefaults')}
                             </button>
                           </div>
+                          <AdminFieldHint
+                            testId="admin-hint-card-popup-lanesEnabled"
+                            text={t('admin.hint.card-popup.lanesEnabled')}
+                          />
                           <p className="text-[11px] font-mono-nums text-sky-300/90">
                             {t('admin.cardPopupLanesExample', {
                               hpLoss: t(
@@ -4750,6 +4835,10 @@ export function AdminPanel() {
                               </label>
                             ))}
                           </div>
+                          <AdminFieldHint
+                            testId="admin-hint-card-popup-laneMap"
+                            text={t('admin.hint.card-popup.laneMap')}
+                          />
                           <p className="text-[11px] font-mono-nums text-sky-300/90">
                             {t('admin.cardPopupLaneTableExample', {
                               hpLoss: t(
@@ -4794,6 +4883,10 @@ export function AdminPanel() {
                                   px: cardPopupCfg.fontMinPx,
                                 })}
                               </p>
+                              <AdminFieldHint
+                                testId="admin-hint-card-popup-fontMinPx"
+                                text={t('admin.hint.card-popup.fontMinPx')}
+                              />
                             </label>
 
                             <label className="space-y-1 block">
@@ -4828,6 +4921,10 @@ export function AdminPanel() {
                                   px: cardPopupCfg.fontNormalPx,
                                 })}
                               </p>
+                              <AdminFieldHint
+                                testId="admin-hint-card-popup-fontNormalPx"
+                                text={t('admin.hint.card-popup.fontNormalPx')}
+                              />
                             </label>
 
                             <label className="space-y-1 block">
@@ -4862,6 +4959,10 @@ export function AdminPanel() {
                                   px: cardPopupCfg.fontMaxPx,
                                 })}
                               </p>
+                              <AdminFieldHint
+                                testId="admin-hint-card-popup-fontMaxPx"
+                                text={t('admin.hint.card-popup.fontMaxPx')}
+                              />
                             </label>
                           </div>
                         </div>
@@ -4897,6 +4998,20 @@ export function AdminPanel() {
                                     }
                                     className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
                                   />
+                                  <AdminFieldHint
+                                    testId="admin-hint-card-popup-radarStartScalePct"
+                                    text={t('admin.hint.card-popup.radarStartScalePct')}
+                                  />
+                                  <div
+                                    data-testid="admin-radar-popup-start-scale-ex"
+                                    className="text-[11px] text-amber-300/90 leading-snug"
+                                  >
+                                    {t('admin.cardPopup.radarStartScaleEx', {
+                                      px: Number(
+                                        ((14 * radarPopupCfg.startScalePct) / 100).toFixed(1)
+                                      ),
+                                    })}
+                                  </div>
                                 </label>
 
                                 <label className="space-y-1 block">
@@ -4919,6 +5034,20 @@ export function AdminPanel() {
                                     }
                                     className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
                                   />
+                                  <AdminFieldHint
+                                    testId="admin-hint-card-popup-radarSmallScalePct"
+                                    text={t('admin.hint.card-popup.radarSmallScalePct')}
+                                  />
+                                  <div
+                                    data-testid="admin-radar-popup-small-scale-ex"
+                                    className="text-[11px] text-amber-300/90 leading-snug"
+                                  >
+                                    {t('admin.cardPopup.radarSmallScaleEx', {
+                                      px: Number(
+                                        ((14 * radarPopupCfg.smallScalePct) / 100).toFixed(1)
+                                      ),
+                                    })}
+                                  </div>
                                 </label>
 
                                 <label className="space-y-1 block">
@@ -4941,6 +5070,20 @@ export function AdminPanel() {
                                     }
                                     className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
                                   />
+                                  <AdminFieldHint
+                                    testId="admin-hint-card-popup-radarLargeScalePct"
+                                    text={t('admin.hint.card-popup.radarLargeScalePct')}
+                                  />
+                                  <div
+                                    data-testid="admin-radar-popup-large-scale-ex"
+                                    className="text-[11px] text-amber-300/90 leading-snug"
+                                  >
+                                    {t('admin.cardPopup.radarLargeScaleEx', {
+                                      px: Number(
+                                        ((14 * radarPopupCfg.largeScalePct) / 100).toFixed(1)
+                                      ),
+                                    })}
+                                  </div>
                                 </label>
 
                                 <label className="space-y-1 block">
@@ -4962,6 +5105,18 @@ export function AdminPanel() {
                                     }
                                     className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
                                   />
+                                  <AdminFieldHint
+                                    testId="admin-hint-card-popup-radarBigMaxUnits"
+                                    text={t('admin.hint.card-popup.radarBigMaxUnits')}
+                                  />
+                                  <div
+                                    data-testid="admin-radar-popup-big-max-units-ex"
+                                    className="text-[11px] text-amber-300/90 leading-snug"
+                                  >
+                                    {t('admin.cardPopup.radarBigMaxUnitsEx', {
+                                      x: radarPopupCfg.bigMaxUnits,
+                                    })}
+                                  </div>
                                 </label>
                               </div>
                             </div>
@@ -4988,6 +5143,8 @@ export function AdminPanel() {
                       testId="admin-card-frames-desktop-input"
                       exampleTestId="admin-card-frames-desktop-example"
                       warningTestId="admin-card-frames-desktop-warning"
+                      hintText={t('admin.hint.card-frames.desktop')}
+                      hintTestId="admin-hint-card-frames-desktop"
                       sanitize={sanitizeCardFramesPerRowDesktop}
                       onCommit={(next) =>
                         adminUpdateConfig({ cardFramesPerRowDesktop: next })
@@ -5002,6 +5159,8 @@ export function AdminPanel() {
                       testId="admin-card-frames-phone-input"
                       exampleTestId="admin-card-frames-phone-example"
                       warningTestId="admin-card-frames-phone-warning"
+                      hintText={t('admin.hint.card-frames.phone')}
+                      hintTestId="admin-hint-card-frames-phone"
                       sanitize={sanitizeCardFramesPerRowPhone}
                       onCommit={(next) =>
                         adminUpdateConfig({ cardFramesPerRowPhone: next })
@@ -5109,6 +5268,14 @@ export function AdminPanel() {
                               }
                               className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
                             />
+                            <div
+                              data-testid="admin-status-default-phone-rows-ex"
+                              className="text-[11px] text-amber-300/90 leading-snug"
+                            >
+                              {t('admin.statusDefaults.rowsEx', {
+                                x: effDefaults.phoneRows,
+                              })}
+                            </div>
                           </label>
 
                           <label className="space-y-1 block min-w-0">
@@ -5134,6 +5301,14 @@ export function AdminPanel() {
                               }
                               className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
                             />
+                            <div
+                              data-testid="admin-status-default-desktop-rows-ex"
+                              className="text-[11px] text-amber-300/90 leading-snug"
+                            >
+                              {t('admin.statusDefaults.rowsEx', {
+                                x: effDefaults.desktopRows,
+                              })}
+                            </div>
                           </label>
 
                           <label className="space-y-1 block min-w-0">
@@ -5159,6 +5334,14 @@ export function AdminPanel() {
                               }
                               className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
                             />
+                            <div
+                              data-testid="admin-status-default-player-phone-rows-ex"
+                              className="text-[11px] text-amber-300/90 leading-snug"
+                            >
+                              {t('admin.statusDefaults.rowsEx', {
+                                x: effDefaults.playerPhoneRows,
+                              })}
+                            </div>
                           </label>
 
                           <label className="space-y-1 block min-w-0">
@@ -5184,6 +5367,14 @@ export function AdminPanel() {
                               }
                               className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
                             />
+                            <div
+                              data-testid="admin-status-default-player-desktop-rows-ex"
+                              className="text-[11px] text-amber-300/90 leading-snug"
+                            >
+                              {t('admin.statusDefaults.rowsEx', {
+                                x: effDefaults.playerDesktopRows,
+                              })}
+                            </div>
                           </label>
                         </div>
                       </div>
@@ -5237,6 +5428,16 @@ export function AdminPanel() {
                         }}
                         className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
                       />
+                      <div
+                        data-testid="admin-notice-duration-ex"
+                        className="text-[11px] text-amber-300/90 leading-snug"
+                      >
+                        {t('admin.noticeBanner.durationEx', {
+                          x: sanitizeNoticeDurationSec(
+                            adminConfig.noticeDurationSec
+                          ),
+                        })}
+                      </div>
                     </label>
                   </div>
                 </AdminSection>
@@ -5897,6 +6098,17 @@ export function AdminPanel() {
                           })}
                         </div>
 
+                        <div className="space-y-0.5">
+                          <AdminFieldHint
+                            testId="admin-hint-formation-capacities-rowMax"
+                            text={t('admin.hint.formation-capacities.rowMax')}
+                          />
+                          <AdminFieldHint
+                            testId="admin-hint-formation-capacities-rowMin"
+                            text={t('admin.hint.formation-capacities.rowMin')}
+                          />
+                        </div>
+
                         <label className="space-y-1 block min-w-0">
                           <span className="text-xs text-slate-300 font-medium block">
                             {t('admin.formationMaxPerSide')}
@@ -6093,6 +6305,67 @@ export function AdminPanel() {
                         );
                       })}
                     </div>
+
+                    {(() => {
+                      const rm = adminConfig.formation.rowModifiers;
+                      const fmtDef = (pct: number) => Math.round(100 * (1 + pct));
+                      const fmtDmg = (pct: number) =>
+                        Math.round(1000 * (1 + pct)).toLocaleString(
+                          lang === 'vi' ? 'vi-VN' : 'en-US'
+                        );
+                      return (
+                        <div className="space-y-1.5 pt-1 border-t border-slate-800/80">
+                          <div>
+                            <AdminFieldHint
+                              testId="admin-hint-formation-modifiers-def"
+                              text={t('admin.hint.formation-modifiers.def')}
+                            />
+                            <div
+                              data-testid="admin-formation-mod-def-ex"
+                              className="text-[11px] text-amber-300/90 leading-snug font-mono-nums"
+                            >
+                              {t('admin.formation.modDefEx', {
+                                f: fmtDef(rm.front.defensePct),
+                                m: fmtDef(rm.middle.defensePct),
+                                b: fmtDef(rm.back.defensePct),
+                              })}
+                            </div>
+                          </div>
+                          <div>
+                            <AdminFieldHint
+                              testId="admin-hint-formation-modifiers-dmg"
+                              text={t('admin.hint.formation-modifiers.dmg')}
+                            />
+                            <div
+                              data-testid="admin-formation-mod-dmg-ex"
+                              className="text-[11px] text-amber-300/90 leading-snug font-mono-nums"
+                            >
+                              {t('admin.formation.modDmgEx', {
+                                f: fmtDmg(rm.front.damagePct),
+                                m: fmtDmg(rm.middle.damagePct),
+                                b: fmtDmg(rm.back.damagePct),
+                              })}
+                            </div>
+                          </div>
+                          <div>
+                            <AdminFieldHint
+                              testId="admin-hint-formation-modifiers-rangedDmg"
+                              text={t('admin.hint.formation-modifiers.rangedDmg')}
+                            />
+                            <div
+                              data-testid="admin-formation-mod-ranged-ex"
+                              className="text-[11px] text-amber-300/90 leading-snug font-mono-nums"
+                            >
+                              {t('admin.formation.modRangedEx', {
+                                f: fmtDmg(rm.front.rangedDamagePct),
+                                m: fmtDmg(rm.middle.rangedDamagePct),
+                                b: fmtDmg(rm.back.rangedDamagePct),
+                              })}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })()}
                   </div>
                 </AdminSection>
               </div>
@@ -6182,6 +6455,17 @@ export function AdminPanel() {
                         <p className="text-[11px] text-slate-400 leading-snug">
                           {t('admin.fieldDesc.liveSkipRound')}
                         </p>
+                        <div
+                          data-testid="admin-live-skip-round-ex"
+                          className="text-[11px] text-amber-300/90 leading-snug"
+                        >
+                          {t('admin.liveBattle.skipRoundEx', {
+                            x: Math.max(
+                              1,
+                              Math.min(999, Math.round(Number(skipRoundInput) || 1))
+                            ),
+                          })}
+                        </div>
                       </div>
 
                       <div className="space-y-1 min-w-0">
@@ -6279,6 +6563,10 @@ export function AdminPanel() {
                       onChange={(e) => setImportJson(e.target.value)}
                       placeholder={t('admin.systemImportPlaceholder')}
                       className="w-full p-2.5 rounded border border-slate-700 bg-[#070B12] text-xs font-mono text-slate-200"
+                    />
+                    <AdminFieldHint
+                      testId="admin-hint-system-save-importJson"
+                      text={t('admin.hint.system-save.importJson')}
                     />
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <button

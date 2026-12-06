@@ -28,6 +28,7 @@ import {
   getActiveEvents,
   getActiveModifiers,
   getBattleUnitEventModifiers,
+  isBattleRelevantModifier,
   serializeEventModifiersForLog,
   type BattleUnitEventModifiers,
 } from './events';
@@ -1628,12 +1629,42 @@ export function createInitialBattleState(
         }
       : null;
 
+  const battleEventItems = activeEvents
+    .map((ev) => {
+      const battleMods = ev.modifiers.filter(isBattleRelevantModifier);
+      if (battleMods.length === 0) return null;
+      return {
+        nameVi: ev.nameVi,
+        nameEn: ev.nameEn,
+        mods: serializeEventModifiersForLog(battleMods),
+      };
+    })
+    .filter(
+      (item): item is { nameVi: string; nameEn: string; mods: string } =>
+        item !== null
+    );
+
+  const battleEventsAppliedLog: CombatLogEntry | null =
+    battleEventItems.length > 0
+      ? {
+          id: nextId('log'),
+          round: 1,
+          actorName: 'SYSTEM',
+          tag: 'SYSTEM',
+          templateKey: 'log.battleEventsApplied',
+          params: {
+            eventsJson: JSON.stringify(battleEventItems),
+          },
+        }
+      : null;
+
   const baseInitialLog = [
     ...(sectorSupplyLog ? [sectorSupplyLog] : []),
     openingLog,
     ...(reinforcementLog ? [reinforcementLog] : []),
     ...(enemyThreatLog ? [enemyThreatLog] : []),
     ...activeEventLogs,
+    ...(battleEventsAppliedLog ? [battleEventsAppliedLog] : []),
     ...npcBuffLogs,
   ];
   const initialEnrageLogs = buildEnrageActivationLogs(

@@ -1660,6 +1660,7 @@ export type CombatLogTemplateKey =
   | 'log.defenderReinforcements'
   | 'log.enemyThreat'
   | 'log.activeEvent'
+  | 'log.battleEventsApplied'
   | 'log.sectorSupply'
   | 'log.npcBuffCards'
   | 'log.voice'

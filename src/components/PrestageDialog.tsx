@@ -27,8 +27,14 @@ import type {
   CombatSide,
   CombatUnit,
   Language,
+  PilotAccount,
 } from '../types/game';
 import { useBattleLayoutMode } from '../utils/battleDisplay';
+import {
+  getBattleRelevantEvents,
+  resolveBattleActiveEvents,
+} from '../utils/eventUi';
+import { BattleEventStrip } from './BattleEventStrip';
 import { BottomSheet } from './BottomSheet';
 import { CatalogIcon } from './CatalogIcon';
 import { LevelBadge } from './LevelBadge';
@@ -170,6 +176,36 @@ export function PrestageDialog({
     1;
 
   const iconMods = adminConfig.iconCatalogMods;
+  const battleKind: BattleKind = battle.kind ?? 'assault';
+  const prestageNowMs = useMemo(
+    () => battle.startedAtMs ?? Date.now(),
+    [battle.sectorId, battle.kind, battle.startedAtMs, battle.activeEventIds]
+  );
+  const pilotForEvents = (pilot as PilotAccount | null) ?? storePilot;
+  const battleEventRows = useMemo(() => {
+    const activeEvents = resolveBattleActiveEvents({
+      activeEventIds: battle.activeEventIds,
+      pilot: pilotForEvents,
+      adminConfig,
+      battleKind,
+      sectorId: battle.sectorId,
+      nowMs: prestageNowMs,
+    });
+    return getBattleRelevantEvents(activeEvents, 'player', {
+      lang,
+      eventState: pilotForEvents?.eventState,
+      nowMs: prestageNowMs,
+      timeZone: adminConfig.eventTimezone,
+    });
+  }, [
+    battle.activeEventIds,
+    battle.sectorId,
+    battleKind,
+    pilotForEvents,
+    adminConfig,
+    prestageNowMs,
+    lang,
+  ]);
 
   // Multi-battle loop skips PrestageDialog completely (acts like countdown 0)
   if (autoLoopActive) {
@@ -215,7 +251,6 @@ export function PrestageDialog({
     </div>
   );
 
-  const battleKind: BattleKind = battle.kind ?? 'assault';
   const kindLabel = t(`battle.kind.${battleKind}` as TranslationKey);
   const sectorNode = battle.sectorId
     ? getMapNodeById(battle.sectorId)
@@ -583,6 +618,23 @@ export function PrestageDialog({
     count: totalAllyBuffs,
   });
 
+  const prestageEventsBlock =
+    battleEventRows.length > 0 ? (
+      <div
+        data-testid="prestage-events-block"
+        className="pt-1 space-y-1 min-w-0"
+      >
+        <div className="text-xs font-bold uppercase tracking-wider text-slate-300">
+          {t('prestage.activeEventsTitle')}
+        </div>
+        <BattleEventStrip
+          rows={battleEventRows}
+          compact={isPhonePortrait}
+          lang={lang}
+        />
+      </div>
+    ) : null;
+
   if (isPhonePortrait) {
     return (
       <BottomSheet
@@ -613,6 +665,7 @@ export function PrestageDialog({
           >
             {buffsHeaderText}
           </div>
+          {prestageEventsBlock}
         </div>
 
         {/* Fixed tabs [Ta | Địch] */}
@@ -698,6 +751,7 @@ export function PrestageDialog({
               {buffsHeaderText}
             </div>
           </div>
+          {prestageEventsBlock}
         </div>
 
         {/* 2 columns Ta | Địch */}

@@ -154,9 +154,9 @@ describe('STARTER-EVENT-1 — Starter support cards, grants, WarehouseView, and 
       useAllExpBtn!.click();
     });
     expect(
-      container!.querySelector('[data-testid="warehouse-card-waste-confirm-body"]')
+      document.querySelector('[data-testid="warehouse-card-waste-confirm-body"]')
     ).not.toBeNull();
-    const wasteConfirmBtn = container!.querySelector<HTMLButtonElement>(
+    const wasteConfirmBtn = document.querySelector<HTMLButtonElement>(
       '[data-testid="warehouse-card-waste-confirm-btn"]'
     );
     expect(wasteConfirmBtn).not.toBeNull();

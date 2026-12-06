@@ -716,3 +716,21 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/i18n/vi.ts — BATCH-1 updated `admin.hint.events.modPercent` (unlimited) and added 37 `admin.hint.*` Shop hints + `admin.voucher.tableMaxStockEx`
 - src/i18n/en.ts — BATCH-1 updated matching `admin.hint.events.modPercent` and added 37 `admin.hint.*` Shop hints + `admin.voucher.tableMaxStockEx`
 - src/components/__tests__/admindesc7b.test.tsx — ADMIN-DESC-7b 3 tests covering 38-key `vi`/`en` parity, 5-section hint rendering, and dynamic voucher `maxStock` live example
+- src/engine/events.ts — EVENT-SHOW-1 exported `BATTLE_RELEVANT_EVENT_TARGETS` and `isBattleRelevantModifier()` shared battle-modifier filter
+- src/utils/eventUi.ts — EVENT-SHOW-1 added `getBattleEventModifierTone()`, `getBattleRelevantEvents()`, and `resolveBattleActiveEvents()`
+- src/components/BattleEventStrip.tsx — EVENT-SHOW-1 shared ally/enemy event chip strip (`compact` `"N sự kiện"` mobile chip + outside/Esc popover)
+- src/components/PrestageDialog.tsx — EVENT-SHOW-1 added `"SỰ KIỆN ĐANG ÁP DỤNG"` block using `<BattleEventStrip>` below prestage buff count
+- src/components/BattleScreen.tsx — EVENT-SHOW-1 added battle-start memoized `<BattleEventStrip>` strip below `battle-force-ratio-bar`
+- src/types/game.ts — EVENT-SHOW-1 added `'battleEventsApplied'` to `CombatLogMessageKey`
+- src/engine/combat.ts — EVENT-SHOW-1 emits one battle-start `log.battleEventsApplied` entry when battle-relevant events apply
+- src/utils/combatLogFormat.ts — EVENT-SHOW-1 added `battleEventsApplied` log sentence formatter template
+- src/i18n/index.ts — EVENT-SHOW-1 exposed `log.battleEventsApplied` via `formatCombatLogMessage()`
+- src/components/__tests__/eventShow1.test.tsx — EVENT-SHOW-1 3 tests covering `getBattleRelevantEvents()`, `BattleEventStrip`, and `PrestageDialog` visibility
+- src/components/admin/FrameFxAdminBlock.tsx — ADMIN-DESC-8 added `admin-hint-frame-fx-maxTotal` hint on max-total FX input
+- src/components/AdminPanel.tsx — ADMIN-DESC-8 added hints & live `{x}` examples across Display (`card-popup`, `card-frames`, `status-defaults`, `log-rounds`, `notice-banner`), Formation, and System (`live-battle`, `system-save`)
+- src/components/admin/SupplyGiveAdminBlock.tsx — ADMIN-DESC-8 added hints on item and quantity test inputs
+- src/components/admin/ContentSourceAdminBlock.tsx — ADMIN-DESC-8 added hints on content mode and tag inputs
+- src/i18n/vi.ts — BATCH-2 added `log.battleEventsApplied`, `prestage.activeEventsTitle`, `battle.eventStrip.*`, 30 `admin.hint.*` Display/Formation/System hints, and 15 live example templates
+- src/i18n/en.ts — BATCH-2 added matching English `log.battleEventsApplied`, `prestage.activeEventsTitle`, `battle.eventStrip.*`, 30 `admin.hint.*` hints, and 15 live example templates
+- src/components/__tests__/admindesc8.test.tsx — ADMIN-DESC-8 3 tests covering 30-hint+15-live `vi`/`en` parity, per-group hint rendering, and dynamic live examples
+- src/engine/__tests__/starterEvent.test.tsx — BATCH-2 Part C updated test 2 EXP-waste `BottomSheet` portal queries to `document.querySelector`

@@ -5,6 +5,7 @@ import { getSupplyStockCount, SUPPLY_STACK_CAP } from '../../engine/supplies';
 import { useI18n } from '../../i18n';
 import { useGameStore } from '../../store/useGameStore';
 import { getSupplyName } from '../SupplyLoadoutBar';
+import { AdminFieldHint } from './AdminFieldHint';
 
 export function SupplyGiveAdminBlock() {
   const { t } = useI18n();
@@ -80,6 +81,10 @@ export function SupplyGiveAdminBlock() {
               </option>
             ))}
           </select>
+          <AdminFieldHint
+            testId="admin-hint-supply-give-test-item"
+            text={t('admin.hint.supply-give-test.item')}
+          />
         </label>
 
         <label className="space-y-1 block min-w-0">
@@ -94,6 +99,10 @@ export function SupplyGiveAdminBlock() {
             value={qtyDraft}
             onChange={(e) => setQtyDraft(e.target.value)}
             className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
+          />
+          <AdminFieldHint
+            testId="admin-hint-supply-give-test-qty"
+            text={t('admin.hint.supply-give-test.qty')}
           />
           <span
             data-testid="admin-supply-give-qty-ex"

@@ -880,6 +880,34 @@ function formatCombatLogBody(
       return translate(lang, 'log.activeEvent', { name, summary });
     }
 
+    case 'log.battleEventsApplied': {
+      let summary = '';
+      try {
+        const items = JSON.parse(String(p.eventsJson ?? '[]')) as Array<{
+          nameVi?: string;
+          nameEn?: string;
+          mods?: string;
+        }>;
+        summary = items
+          .map((item) => {
+            const name =
+              lang === 'en'
+                ? String(item.nameEn || item.nameVi || '')
+                : String(item.nameVi || item.nameEn || '');
+            const phrase = formatSerializedEventModifiers(
+              String(item.mods ?? ''),
+              lang
+            );
+            return phrase ? `${name} (${phrase})` : name;
+          })
+          .filter(Boolean)
+          .join(', ');
+      } catch {
+        summary = '';
+      }
+      return translate(lang, 'log.battleEventsApplied', { summary });
+    }
+
     case 'log.defenderReinforcements': {
       const n = Math.max(0, Math.floor(Number(p.n ?? 0)));
       const sideKey =

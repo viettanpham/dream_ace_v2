@@ -12,6 +12,7 @@ import {
   buildFrameFxPresetBundle,
   parseFrameFxPresetBundle,
 } from '../../utils/frameFx';
+import { AdminFieldHint } from './AdminFieldHint';
 
 function readFileTextCompat(file: File): Promise<string> {
   if (typeof file.text === 'function') {
@@ -296,6 +297,10 @@ export function FrameFxAdminBlock() {
             className="w-full max-w-[160px] rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-mono-nums text-slate-100 focus:outline-none focus:border-amber-400"
           />
         </label>
+        <AdminFieldHint
+          testId="admin-hint-frame-fx-maxTotal"
+          text={t('admin.hint.frame-fx.maxTotal')}
+        />
         <div
           data-testid="frame-fx-max-total-example"
           className="text-[11px] text-slate-400"

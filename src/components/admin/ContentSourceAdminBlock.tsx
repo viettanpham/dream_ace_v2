@@ -13,6 +13,7 @@ import {
   type PilotLibrarySnapshot,
 } from '../../engine/pilotLibrary';
 import { useI18n } from '../../i18n';
+import { AdminFieldHint } from './AdminFieldHint';
 
 export interface ContentSourceAdminBlockProps {
   onFlash?: (msg: string) => void;
@@ -505,7 +506,15 @@ export function ContentSourceAdminBlock({
               ))
             )}
           </select>
+          <AdminFieldHint
+            testId="admin-hint-contentSource-tag"
+            text={t('admin.hint.contentSource.tag')}
+          />
         </div>
+        <AdminFieldHint
+          testId="admin-hint-contentSource-mode"
+          text={t('admin.hint.contentSource.mode')}
+        />
       </div>
 
       {/* Live example line */}

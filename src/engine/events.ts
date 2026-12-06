@@ -966,3 +966,19 @@ export function formatSerializedEventModifiers(
     })
     .join(', ');
 }
+
+export const BATTLE_RELEVANT_EVENT_TARGETS: ReadonlySet<EventModifierTarget> =
+  new Set<EventModifierTarget>([
+    'damage',
+    'def',
+    'hp',
+    'shield',
+    'spRegen',
+    'critRate',
+    'enemyCount',
+    'enemyGear',
+  ]);
+
+export function isBattleRelevantModifier(mod: EventModifier): boolean {
+  return BATTLE_RELEVANT_EVENT_TARGETS.has(mod.target);
+}

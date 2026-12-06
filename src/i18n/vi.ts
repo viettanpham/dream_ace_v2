@@ -813,6 +813,7 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'log.reinforcementSide.enemy': 'bên địch',
   'log.reinforcementSide.ally': 'bên ta',
   'log.activeEvent': 'Sự kiện đang chạy: {name} ({summary})',
+  'log.battleEventsApplied': 'Sự kiện đang áp dụng: {summary}',
   'log.sectorSupply': 'Quân nhu khu vực: {n}%',
   'log.npcBuffCards': '{actor} dùng thẻ {cards}',
   'log.enragePhaseActivated': 'Vòng {round}: {phase} kích hoạt',
@@ -2567,6 +2568,7 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'prestage.supplyFamily.buff': 'Buff',
   'prestage.supplyFamily.utility': 'Tiện ích',
   'prestage.buffsAppliedHeader': 'Buff đầu trận đã áp dụng: {count}',
+  'prestage.activeEventsTitle': 'SỰ KIỆN ĐANG ÁP DỤNG',
   'prestage.enemyStatusHidden': '(ẩn)',
   'prestage.enemyIntelNone': 'Không có tình báo',
   'prestage.enemyBagUsesLeft': 'còn {count} lượt',
@@ -5869,4 +5871,94 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
     'Số lượng voucher này có thể mua trong 1 đợt restock.',
   'admin.voucher.tableMaxStockEx':
     'Mỗi đợt restock bày bán 1–{x} voucher này',
+  'admin.hint.frame-fx.maxTotal':
+    'Số khung tàu phát hiệu ứng cùng một nhịp trong trận.',
+  'admin.hint.card-popup.staggerMs':
+    'Khoảng chờ (mili-giây) giữa 2 popup số sát thương/hồi phục liên tiếp.',
+  'admin.cardPopup.staggerMsEx':
+    '2 popup ra cùng nhịp bay cách nhau {x} ms',
+  'admin.hint.card-popup.flightMs':
+    'Tổng thời gian (mili-giây) mỗi popup bay từ lúc hiện tới khi biến mất.',
+  'admin.cardPopup.flightMsEx':
+    'Mỗi popup hiện trên màn hình trong {x} ms',
+  'admin.hint.card-popup.maxConcurrent':
+    'Số popup được phép hiển thị đồng thời trên một khung tàu.',
+  'admin.cardPopup.maxConcurrentEx':
+    'Cho phép hiện cùng lúc {x} popup trên 1 khung tàu',
+  'admin.hint.card-popup.zoneWidthPct':
+    'Tỉ lệ chiều rộng vùng phát popup so với khung thẻ tàu.',
+  'admin.cardPopup.zoneWidthEx':
+    'Khung rộng 200px → vùng popup rộng {px}px',
+  'admin.hint.card-popup.zoneHeightPct':
+    'Tỉ lệ chiều cao vùng phát popup so với khung thẻ tàu.',
+  'admin.cardPopup.zoneHeightEx':
+    'Khung cao 100px → vùng popup cao {px}px',
+  'admin.hint.card-popup.startScalePct':
+    'Kích thước ban đầu của popup so với cỡ chữ chuẩn khi vừa xuất hiện.',
+  'admin.hint.card-popup.endScalePct':
+    'Kích thước popup ở cuối quãng bay trước khi mờ dần.',
+  'admin.hint.card-popup.lanesEnabled':
+    'Tách popup mất/hồi HP, Khiên, Buff và Debuff sang các vùng cố định riêng.',
+  'admin.hint.card-popup.laneMap':
+    'Chọn ô vùng cố định trên thẻ tàu nơi loại popup này xuất hiện.',
+  'admin.hint.card-popup.fontMinPx':
+    'Cỡ chữ (px) dưới hạn của popup khi thẻ tàu bị thu hẹp.',
+  'admin.hint.card-popup.fontNormalPx':
+    'Cỡ chữ (px) mặc định của popup trên khung kích thước bình thường.',
+  'admin.hint.card-popup.fontMaxPx':
+    'Cỡ chữ (px) cho các popup đòn chí mạng hoặc số lớn.',
+  'admin.hint.card-popup.radarStartScalePct':
+    'Kích thước (%) ban đầu của số popup trên lưới radar 2D khi vừa hiện.',
+  'admin.cardPopup.radarStartScaleEx':
+    'Cỡ gốc 14px → vừa hiện trên radar cỡ {px}px',
+  'admin.hint.card-popup.radarSmallScalePct':
+    'Kích thước (%) cuối của số popup trên radar ở trận quy mô lớn.',
+  'admin.cardPopup.radarSmallScaleEx':
+    'Cỡ gốc 14px → trận đông tàu co còn {px}px',
+  'admin.hint.card-popup.radarLargeScalePct':
+    'Kích thước (%) cuối của số popup trên radar ở trận ít tàu.',
+  'admin.cardPopup.radarLargeScaleEx':
+    'Cỡ gốc 14px → trận ít tàu phóng thành {px}px',
+  'admin.hint.card-popup.radarBigMaxUnits':
+    'Ngưỡng số tàu dùng tỉ lệ popup lớn trên radar; nhiều tàu hơn dùng tỉ lệ nhỏ.',
+  'admin.cardPopup.radarBigMaxUnitsEx':
+    'Trận từ {x} tàu trở xuống dùng popup cỡ lớn',
+  'admin.hint.card-frames.desktop':
+    'Số khung thẻ tàu xếp trên 1 hàng ở màn hình máy tính.',
+  'admin.hint.card-frames.phone':
+    'Số khung thẻ tàu xếp trên 1 hàng ở màn hình điện thoại.',
+  'admin.statusDefaults.rowsEx':
+    'Hiện {x} hàng badge trạng thái trên thẻ trước khi ẩn gọn',
+  'admin.hint.log-rounds.recent':
+    'Số vòng đấu mới nhất tự động mở rộng trong nhật ký chiến đấu.',
+  'admin.noticeBanner.durationEx':
+    'Banner tự ẩn sau {x} giây (đặt 0 = tự đóng tắt)',
+  'admin.hint.formation-capacities.rowMax':
+    'Số tàu được phép xếp vào mỗi hàng trong đội hình chiến đấu.',
+  'admin.hint.formation-capacities.rowMin':
+    'Số tàu ít nhất bắt buộc có ở hàng này trước khi tự động điền hàng khác.',
+  'admin.hint.formation-modifiers.def':
+    'Phần trăm cộng/trừ chỉ số Phòng thủ cho tàu đứng ở hàng này.',
+  'admin.formation.modDefEx':
+    'DEF gốc 100 → Tiền {f}, Trung {m}, Hậu {b}',
+  'admin.hint.formation-modifiers.dmg':
+    'Phần trăm cộng/trừ sát thương đòn đánh của tàu đứng ở hàng này.',
+  'admin.formation.modDmgEx':
+    'Đòn 1.000 ST → Tiền {f}, Trung {m}, Hậu {b} ST',
+  'admin.hint.formation-modifiers.rangedDmg':
+    'Phần trăm cộng/trừ sát thương nhận vào từ chiêu tầm xa ở hàng này.',
+  'admin.formation.modRangedEx':
+    'Nhận 1.000 ST tầm xa → Tiền {f}, Trung {m}, Hậu {b} ST',
+  'admin.liveBattle.skipRoundEx':
+    'Bấm Bỏ qua → trận đấu tua nhanh tới Vòng {x}',
+  'admin.hint.supply-give-test.item':
+    'Chọn loại Hòm vật tư hoặc bình vật tư muốn cấp thẳng vào túi.',
+  'admin.hint.supply-give-test.qty':
+    'Số lượng vật tư cấp thêm mỗi lần bấm nút Cấp.',
+  'admin.hint.system-save.importJson':
+    'Dán chuỗi JSON dữ liệu lưu đã xuất trước đó rồi bấm Nhập save để khôi phục.',
+  'admin.hint.contentSource.mode':
+    'Chọn lấy dữ liệu Thư viện từ kênh ổn định, bản thử nghiệm hay tag cố định.',
+  'admin.hint.contentSource.tag':
+    'Chọn mã phát hành cụ thể khi khóa Thư viện về một phiên bản cố định.',
 };

@@ -811,6 +811,7 @@ export const EN_TRANSLATIONS = {
   'log.reinforcementSide.enemy': 'enemy side',
   'log.reinforcementSide.ally': 'allied side',
   'log.activeEvent': 'Active event: {name} ({summary})',
+  'log.battleEventsApplied': 'Active battle events: {summary}',
   'log.sectorSupply': 'Area supplies: {n}%',
   'log.npcBuffCards': '{actor} uses buff cards: {cards}',
   'log.enragePhaseActivated': 'Round {round}: {phase} activated',
@@ -2564,6 +2565,7 @@ export const EN_TRANSLATIONS = {
   'prestage.supplyFamily.buff': 'Buff',
   'prestage.supplyFamily.utility': 'Utility',
   'prestage.buffsAppliedHeader': 'Pre-battle buffs applied: {count}',
+  'prestage.activeEventsTitle': 'ACTIVE BATTLE EVENTS',
   'prestage.enemyStatusHidden': '(hidden)',
   'prestage.enemyIntelNone': 'No intel',
   'prestage.enemyBagUsesLeft': '{count} uses left',
@@ -5873,6 +5875,96 @@ export const EN_TRANSLATIONS = {
     'Max quantity of this voucher purchasable in one restock.',
   'admin.voucher.tableMaxStockEx':
     'Each restock offers 1–{x} of this voucher',
+  'admin.hint.frame-fx.maxTotal':
+    'Number of ship frames allowed to play effects simultaneously in battle.',
+  'admin.hint.card-popup.staggerMs':
+    'Delay (ms) between consecutive damage/heal popups on a frame.',
+  'admin.cardPopup.staggerMsEx':
+    '2 simultaneous popups stagger by {x} ms',
+  'admin.hint.card-popup.flightMs':
+    'Total duration (ms) each popup flies before fading out.',
+  'admin.cardPopup.flightMsEx':
+    'Each popup stays visible for {x} ms',
+  'admin.hint.card-popup.maxConcurrent':
+    'Number of concurrent popups shown on one ship frame.',
+  'admin.cardPopup.maxConcurrentEx':
+    'Shows up to {x} concurrent popups per ship frame',
+  'admin.hint.card-popup.zoneWidthPct':
+    'Width ratio of the popup spawn zone relative to the card.',
+  'admin.cardPopup.zoneWidthEx':
+    '200px wide card → popup zone {px}px wide',
+  'admin.hint.card-popup.zoneHeightPct':
+    'Height ratio of the popup spawn zone relative to the card.',
+  'admin.cardPopup.zoneHeightEx':
+    '100px tall card → popup zone {px}px tall',
+  'admin.hint.card-popup.startScalePct':
+    'Initial popup scale relative to base font size on spawn.',
+  'admin.hint.card-popup.endScalePct':
+    'Final popup scale at end of flight before fading.',
+  'admin.hint.card-popup.lanesEnabled':
+    'Routes HP, Shield, Buff, and Debuff popups into dedicated fixed zones.',
+  'admin.hint.card-popup.laneMap':
+    'Choose the fixed card zone where each popup category spawns.',
+  'admin.hint.card-popup.fontMinPx':
+    'Smallest popup font size (px) when ship cards shrink.',
+  'admin.hint.card-popup.fontNormalPx':
+    'Default popup font size (px) on normal-sized cards.',
+  'admin.hint.card-popup.fontMaxPx':
+    'Large popup font size (px) for crits and high values.',
+  'admin.hint.card-popup.radarStartScalePct':
+    'Initial percentage scale of popups on the 2D radar grid on spawn.',
+  'admin.cardPopup.radarStartScaleEx':
+    '14px base → radar popup spawns at {px}px',
+  'admin.hint.card-popup.radarSmallScalePct':
+    'Final radar popup percentage scale in high-unit-count battles.',
+  'admin.cardPopup.radarSmallScaleEx':
+    '14px base → large battle shrinks popup to {px}px',
+  'admin.hint.card-popup.radarLargeScalePct':
+    'Final radar popup percentage scale in smaller battles.',
+  'admin.cardPopup.radarLargeScaleEx':
+    '14px base → small battle scales popup to {px}px',
+  'admin.hint.card-popup.radarBigMaxUnits':
+    'Unit-count threshold for large radar popups; higher counts use small scale.',
+  'admin.cardPopup.radarBigMaxUnitsEx':
+    'Battles with {x} or fewer ships use large popups',
+  'admin.hint.card-frames.desktop':
+    'Number of ship card frames arranged per row on desktop screens.',
+  'admin.hint.card-frames.phone':
+    'Number of ship card frames arranged per row on mobile screens.',
+  'admin.statusDefaults.rowsEx':
+    'Shows {x} row(s) of status badges before compact collapse',
+  'admin.hint.log-rounds.recent':
+    'Number of most recent combat rounds expanded automatically in the battle log.',
+  'admin.noticeBanner.durationEx':
+    'Banner auto-hides after {x}s (0 = auto-close off)',
+  'admin.hint.formation-capacities.rowMax':
+    'Number of ships allowed in each row during battle formation.',
+  'admin.hint.formation-capacities.rowMin':
+    'Minimum ships required in this row before auto-filling other rows.',
+  'admin.hint.formation-modifiers.def':
+    'Percentage modifier to Defense for ships placed in this row.',
+  'admin.formation.modDefEx':
+    'Base DEF 100 → Front {f}, Mid {m}, Back {b}',
+  'admin.hint.formation-modifiers.dmg':
+    'Percentage modifier to attack damage dealt by ships in this row.',
+  'admin.formation.modDmgEx':
+    '1,000 DMG attack → Front {f}, Mid {m}, Back {b} DMG',
+  'admin.hint.formation-modifiers.rangedDmg':
+    'Percentage modifier to incoming ranged damage on ships in this row.',
+  'admin.formation.modRangedEx':
+    '1,000 ranged DMG taken → Front {f}, Mid {m}, Back {b} DMG',
+  'admin.liveBattle.skipRoundEx':
+    'Click Skip → fast-forwards battle to Round {x}',
+  'admin.hint.supply-give-test.item':
+    'Select a Supply Crate or battle supply item to add directly to inventory.',
+  'admin.hint.supply-give-test.qty':
+    'Quantity of items granted per Give click.',
+  'admin.hint.system-save.importJson':
+    'Paste previously exported save JSON here, then click Import save to restore.',
+  'admin.hint.contentSource.mode':
+    'Load Library data from the stable channel, preview channel, or a pinned tag.',
+  'admin.hint.contentSource.tag':
+    'Pick a specific release tag when pinning Library content to a fixed version.',
 } as const;
 
 export type TranslationKey = keyof typeof EN_TRANSLATIONS;

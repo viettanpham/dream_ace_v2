@@ -1,18 +1,26 @@
 import { DEFAULT_EVENT_TIMEZONE } from '../data/events';
 import { getCatalogRow } from '../data/iconCatalog';
 import {
+  BATTLE_RELEVANT_EVENT_TARGETS,
   formatEventModifierPhrase,
+  getActiveEvents,
   getLocalTimePartsInTimezone,
+  isBattleRelevantModifier,
   isEventActive,
   parseWeeklyStartMinutes,
   type EventEvalContext,
 } from '../engine/events';
+import { buildAlertEvent } from '../engine/threat';
 import type {
+  AdminConfig,
+  BattleKind,
   EventDuration,
   EventModifier,
+  EventModifierTarget,
   EventScope,
   GameEvent,
   Language,
+  PilotAccount,
   PilotEventStateEntry,
 } from '../types/game';
 
@@ -258,3 +266,136 @@ export function formatEventPreviewLine(
   const rem = formatEventRemainingText(ev, eventState, lang, nowMs, timeZone);
   return `${mods} · ${scope} · ${rem}`;
 }
+
+export { BATTLE_RELEVANT_EVENT_TARGETS, isBattleRelevantModifier };
+
+export function getBattleEventModifierTone(
+  mod: EventModifier,
+  sidePerspective: 'player' | 'enemy' = 'player'
+): 'ally' | 'enemy' {
+  const isEnemyStrengthTarget =
+    mod.target === 'enemyCount' || mod.target === 'enemyGear';
+  const benefitsPlayer = isEnemyStrengthTarget
+    ? mod.percent < 0
+    : ((mod.side === 'player' || mod.side === 'both') && mod.percent >= 0) ||
+      (mod.side === 'enemy' && mod.percent < 0);
+  if (sidePerspective === 'enemy') {
+    return benefitsPlayer ? 'enemy' : 'ally';
+  }
+  return benefitsPlayer ? 'ally' : 'enemy';
+}
+
+export interface BattleEventRow {
+  id: string;
+  icon: EventCatalogIcon;
+  iconId: string;
+  name: string;
+  description: string;
+  phrase: string;
+  tone: 'ally' | 'enemy';
+  remainingText: string;
+  modifiers: EventModifier[];
+}
+
+export interface GetBattleRelevantEventsOptions {
+  lang?: Language;
+  eventState?: Record<string, PilotEventStateEntry>;
+  nowMs?: number;
+  timeZone?: string;
+}
+
+export function getBattleRelevantEvents(
+  activeEvents: readonly GameEvent[],
+  sidePerspective: 'player' | 'enemy' = 'player',
+  options?: GetBattleRelevantEventsOptions
+): BattleEventRow[] {
+  const lang: Language = options?.lang ?? 'vi';
+  const nowMs = options?.nowMs ?? Date.now();
+  const timeZone = options?.timeZone ?? DEFAULT_EVENT_TIMEZONE;
+  const rows: BattleEventRow[] = [];
+
+  for (const ev of activeEvents) {
+    const battleMods = ev.modifiers.filter(isBattleRelevantModifier);
+    if (battleMods.length === 0) continue;
+
+    let allyCount = 0;
+    let enemyCount = 0;
+    for (const m of battleMods) {
+      if (getBattleEventModifierTone(m, sidePerspective) === 'ally') {
+        allyCount += 1;
+      } else {
+        enemyCount += 1;
+      }
+    }
+    const tone: 'ally' | 'enemy' =
+      enemyCount > 0 && allyCount === 0
+        ? 'enemy'
+        : allyCount > 0 && enemyCount === 0
+          ? 'ally'
+          : getBattleEventModifierTone(battleMods[0], sidePerspective);
+
+    rows.push({
+      id: ev.id,
+      icon: getEventCatalogIcon(ev.iconId),
+      iconId: ev.iconId,
+      name: getEventLocalizedName(ev, lang),
+      description: getEventLocalizedDesc(ev, lang),
+      phrase: formatEventModifiersWords(battleMods, lang),
+      tone,
+      remainingText: formatEventRemainingText(
+        ev,
+        options?.eventState,
+        lang,
+        nowMs,
+        timeZone
+      ),
+      modifiers: battleMods,
+    });
+  }
+
+  return rows;
+}
+
+export function resolveBattleActiveEvents(params: {
+  activeEventIds?: readonly string[];
+  pilot?: Pick<PilotAccount, 'eventState' | 'baseStates'> | null;
+  adminConfig?: Partial<AdminConfig> | null;
+  battleKind?: BattleKind;
+  sectorId?: string;
+  nowMs?: number;
+}): GameEvent[] {
+  const { activeEventIds, pilot, adminConfig, battleKind, sectorId, nowMs } =
+    params;
+  if (activeEventIds !== undefined) {
+    if (activeEventIds.length === 0) return [];
+    const byId = new Map<string, GameEvent>();
+    for (const ev of adminConfig?.events ?? []) {
+      byId.set(ev.id, ev);
+    }
+    const alertEv = buildAlertEvent(
+      adminConfig?.threat,
+      pilot?.baseStates ? { baseStates: pilot.baseStates } : null
+    );
+    if (alertEv && !byId.has(alertEv.id)) {
+      byId.set(alertEv.id, alertEv);
+    }
+    const resolved: GameEvent[] = [];
+    for (const id of activeEventIds) {
+      const matched = byId.get(id);
+      if (matched) resolved.push(matched);
+    }
+    return resolved;
+  }
+
+  return getActiveEvents(
+    {
+      pilot,
+      adminConfig,
+      battleKind,
+      sectorId,
+      nowMs,
+    },
+    nowMs
+  );
+}
+
