@@ -380,7 +380,7 @@ export function formatEventRemainingText(
     const phase = getWorldMonthsPhase(dur, worldDay, daysPerMonth);
     if (phase.active) {
       if (phase.daysLeft === null) {
-        return lang === 'vi' ? 'Tới khi tắt' : 'Until off';
+        return '';
       }
       return formatWorldCountdownText(
         'remaining',
@@ -465,7 +465,7 @@ export function formatEventRemainingText(
     }
     return lang === 'vi' ? 'Hết hạn' : 'Expired';
   }
-  return lang === 'vi' ? 'Tới khi tắt' : 'Until off';
+  return '';
 }
 
 export function formatEventPreviewLine(
@@ -486,7 +486,7 @@ export function formatEventPreviewLine(
     timeZone,
     worldCtx
   );
-  return `${mods} · ${scope} · ${rem}`;
+  return rem ? `${mods} · ${scope} · ${rem}` : `${mods} · ${scope}`;
 }
 
 export { BATTLE_RELEVANT_EVENT_TARGETS, isBattleRelevantModifier };

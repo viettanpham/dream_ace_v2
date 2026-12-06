@@ -3909,7 +3909,6 @@ export const EN_TRANSLATIONS = {
   'eventUi.noneActive': 'No active events right now.',
   'eventUi.remainingCombats': '{n} battles left',
   'eventUi.remainingTime': '{time} left',
-  'eventUi.untilOff': 'Until off',
   'eventUi.startsIn': 'Starts in {time}',
   'eventUi.toastStart': 'Event started: {name}',
   'eventUi.toastEnd': 'Event ended: {name}',

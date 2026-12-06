@@ -220,7 +220,7 @@ describe('TASK E1b — Events Admin CP, TopHud chip/popover & toasts', () => {
     const popover = container!.querySelector('[data-testid="event-hud-popover"]');
     expect(popover).not.toBeNull();
     expect(popover!.textContent).toContain('Tuần WP');
-    expect(popover!.textContent).toContain('Tới khi tắt');
+    expect(popover!.textContent).not.toContain('Tới khi tắt');
     expect(popover!.textContent).toContain('Chiến dịch EXP');
     expect(popover!.textContent).toContain('còn 5 trận');
   });

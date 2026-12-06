@@ -3911,7 +3911,6 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'eventUi.noneActive': 'Hiện không có sự kiện nào đang chạy.',
   'eventUi.remainingCombats': 'còn {n} trận',
   'eventUi.remainingTime': 'còn {time}',
-  'eventUi.untilOff': 'Tới khi tắt',
   'eventUi.startsIn': 'Bắt đầu sau {time}',
   'eventUi.toastStart': 'Sự kiện bắt đầu: {name}',
   'eventUi.toastEnd': 'Sự kiện kết thúc: {name}',

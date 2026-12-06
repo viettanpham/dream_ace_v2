@@ -183,9 +183,11 @@ export function BattleEventStrip({
                 >
                   {row.phrase}
                 </div>
-                <div className="text-xs text-slate-400">
-                  {row.remainingText}
-                </div>
+                {row.remainingText && (
+                  <div className="text-xs text-slate-400">
+                    {row.remainingText}
+                  </div>
+                )}
               </div>
             ))}
           </div>

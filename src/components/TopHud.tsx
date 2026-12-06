@@ -460,16 +460,21 @@ export function TopHud() {
                             <div className="text-[11px] text-amber-200/90">
                               {formatEventModifiersWords(ev.modifiers, lang)}
                             </div>
-                            <div className="text-[10px] text-slate-400">
-                              {formatEventRemainingText(
+                            {(() => {
+                              const remText = formatEventRemainingText(
                                 ev,
                                 pilot.eventState,
                                 lang,
                                 eventNowMs,
                                 eventTimezone,
                                 { pilot, adminConfig }
-                              )}
-                            </div>
+                              );
+                              return remText ? (
+                                <div className="text-[10px] text-slate-400">
+                                  {remText}
+                                </div>
+                              ) : null;
+                            })()}
                             {ev.duration.kind === 'worldMonths' && (
                               <div className="text-[10px] text-slate-400">
                                 {t('eventUi.cycleLine', {
@@ -853,16 +858,21 @@ export function TopHud() {
                   <div className="text-xs text-amber-200/90">
                     {formatEventModifiersWords(ev.modifiers, lang)}
                   </div>
-                  <div className="text-[11px] text-slate-400">
-                    {formatEventRemainingText(
+                  {(() => {
+                    const remText = formatEventRemainingText(
                       ev,
                       pilot.eventState,
                       lang,
                       eventNowMs,
                       eventTimezone,
                       { pilot, adminConfig }
-                    )}
-                  </div>
+                    );
+                    return remText ? (
+                      <div className="text-[11px] text-slate-400">
+                        {remText}
+                      </div>
+                    ) : null;
+                  })()}
                   {ev.duration.kind === 'worldMonths' && (
                     <div className="text-[11px] text-slate-400">
                       {t('eventUi.cycleLine', {
