@@ -16,6 +16,7 @@ import {
   Cpu,
   CreditCard,
   Dices,
+  Eye,
   Flag,
   Flame,
   FlaskConical,
@@ -987,6 +988,13 @@ export const ADMIN_SECTION_META: Record<string, AdminSectionMetaEntry> = {
     tab: 'nation',
     titleKey: 'admin.nationSection.enemyDoctrines.title',
     descKey: 'admin.nationSection.enemyDoctrines.desc',
+  },
+  'nation-enemy-intel': {
+    icon: Eye,
+    group: 'nation-enemy',
+    tab: 'nation',
+    titleKey: 'admin.nationSection.enemyIntel.title',
+    descKey: 'admin.nationSection.enemyIntel.desc',
   },
 
   // nation / nation-fund

@@ -2850,6 +2850,7 @@ export interface NationConfig {
   wpExchange: NationWpExchangeConfig;
   baseAid?: NationBaseAidConfig;
   intelFeatures?: NationIntelFeatureRow[];
+  intelDefaultsV2?: boolean;
 }
 
 export interface ReinforcementsRange {

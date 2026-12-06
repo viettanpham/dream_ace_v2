@@ -220,6 +220,7 @@ import {
   applyDefaultSkillMaxV30,
   applyDefaultSwitchesOn,
   applyIntelBagMigration,
+  applyIntelDefaultsV2Migration,
   createDefaultAdminConfig,
   createFreshCampaignState,
   CURRENT_SAVE_VERSION,
@@ -9074,6 +9075,7 @@ export const useGameStore = create<GameStoreState>()(
             state.adminConfig = applyDefaultSwitchesOn(state.adminConfig);
             state.adminConfig = applyDefaultSkillMaxV30(state.adminConfig);
             state.adminConfig = applyIntelBagMigration(state.adminConfig);
+            state.adminConfig = applyIntelDefaultsV2Migration(state.adminConfig);
             if (!hadSwitchesOnV1 && state.pilot && typeof state.pilot === 'object') {
               state.pilot = applyDefaultAutoSuppliesOnToPilot(state.pilot);
             }

@@ -18,6 +18,7 @@ import {
   resolveEnemyFactionName,
   type EnemyIntelLevel,
 } from '../../engine/enemyFaction';
+import { buildHostileBaseIntelLines } from '../../engine/enemyBaseIntel';
 import { getSectorFaction } from '../../engine/frontline';
 import { sanitizeNationConfig } from '../../engine/nationConfig';
 import { useI18n } from '../../i18n';
@@ -214,6 +215,8 @@ export function CommandIntelTab() {
       return {
         sectorId: node.id,
         name: safeGetSectorDisplayName(lang, node.id),
+        baseType: node.baseType,
+        baseState: pilot.baseStates?.[node.id],
         intelLevel,
         scoutDaysLeft,
         managerIds,
@@ -366,6 +369,64 @@ export function CommandIntelTab() {
                       </span>
                     )}
                   </div>
+
+                  {(() => {
+                    const baseIntel = buildHostileBaseIntelLines(
+                      row.baseState,
+                      row.baseType,
+                      row.intelLevel,
+                      adminConfig,
+                      lang,
+                      t
+                    );
+                    if (
+                      !baseIntel.siegeLine &&
+                      !baseIntel.buildingsLine &&
+                      !baseIntel.garrisonLine &&
+                      !baseIntel.securityLine
+                    ) {
+                      return null;
+                    }
+                    return (
+                      <div
+                        data-testid={`intel-base-details-${row.sectorId}`}
+                        className="text-xs text-slate-300 space-y-0.5 min-w-0"
+                      >
+                        {baseIntel.siegeLine && (
+                          <div
+                            data-testid={`intel-base-siege-${row.sectorId}`}
+                            className="font-mono-nums break-words"
+                          >
+                            {baseIntel.siegeLine}
+                          </div>
+                        )}
+                        {baseIntel.buildingsLine && (
+                          <div
+                            data-testid={`intel-base-buildings-${row.sectorId}`}
+                            className="break-words"
+                          >
+                            {baseIntel.buildingsLine}
+                          </div>
+                        )}
+                        {baseIntel.garrisonLine && (
+                          <div
+                            data-testid={`intel-base-garrison-${row.sectorId}`}
+                            className="font-mono-nums break-words"
+                          >
+                            {baseIntel.garrisonLine}
+                          </div>
+                        )}
+                        {baseIntel.securityLine && (
+                          <div
+                            data-testid={`intel-base-security-${row.sectorId}`}
+                            className="break-words"
+                          >
+                            {baseIntel.securityLine}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
 
                   {showEnemyManagers && (
                     <div className="flex flex-col gap-2 min-w-0">

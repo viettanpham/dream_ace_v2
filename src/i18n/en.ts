@@ -2546,6 +2546,8 @@ export const EN_TRANSLATIONS = {
   'admin.prestageEnemyBagCountLevel': 'Intel level to see enemy supply use count',
   'admin.prestageEnemyBagCountEx': 'Intel Lv.{level}+: shows total supply uses',
   'admin.prestageEnemyBagCountNeverEx': 'Level 4: never show enemy supply use count',
+  'admin.prestageIntelMovedNote':
+    'Moved to Nation > Enemy Faction > Intel by level',
   'prestage.title': 'Battle Prep',
   'prestage.overviewDesktop': 'Overview: ALLY {ally} GEAR | ENEMY {enemy} GEAR',
   'prestage.overviewPhone': 'Allies {ally} | Enemies {enemy}',
@@ -4982,6 +4984,13 @@ export const EN_TRANSLATIONS = {
   'command.intel.scoutDays': 'Intel: {days}d left',
   'command.intel.noManager': 'No base manager seated',
   'command.intel.levelBadge': 'Intel Lv.{level}',
+  'command.intel.baseSiegeLine':
+    'Base: HP {hp}/{maxHp} · Shield {shield}/{maxShield}',
+  'command.intel.baseBuildingsLine': 'Buildings: {list}',
+  'command.intel.baseBuildingsNone': 'None',
+  'command.intel.baseGarrisonLine': 'Garrison: {count} ships',
+  'command.intel.baseGarrisonLineOne': 'Garrison: 1 ship',
+  'command.intel.baseSecurityLine': 'Security: {emoji} {label} ({score})',
   'map.briefing.managerLine': 'Base manager: {text}',
   'map.briefing.managerDeputy': 'Deputy',
   'map.briefing.managerUnknown': '???',
@@ -5008,6 +5017,9 @@ export const EN_TRANSLATIONS = {
   'admin.nationSection.enemyDoctrines.title': 'Enemy Leader Doctrines',
   'admin.nationSection.enemyDoctrines.desc':
     'Active effects applied to hostile bases while each enemy leader holds power.',
+  'admin.nationSection.enemyIntel.title': 'Intel by level',
+  'admin.nationSection.enemyIntel.desc':
+    'Configure what intel levels 1, 2, and 3 reveal about hostile bases, managers, leaders, and supply bags.',
 
   'admin.nation.inboxAuto.bannerEx':
     'Fund 100,000: auto-approve up to {autoMax}, always keep {reserve}',
@@ -5118,6 +5130,104 @@ export const EN_TRANSLATIONS = {
   'admin.nation.enemyDoctrines.colLeader': 'Leader & doctrine',
   'admin.nation.enemyDoctrines.colEffects': 'Doctrine effects',
   'admin.nation.enemyDoctrines.empty': 'No doctrine effects configured',
+
+  'admin.nation.enemyIntel.levelLabel': 'Lv. {level}',
+  'admin.nation.enemyIntel.enableLabel': 'On',
+  'admin.nation.enemyIntel.removeBtn': 'Remove',
+  'admin.nation.enemyIntel.addPlaceholder': '+ Add item',
+  'admin.nation.enemyIntel.resetBtn': 'Restore defaults',
+  'admin.nation.enemyIntel.rowDisabledEx':
+    'Disabled → hidden at all intel levels',
+  'admin.nation.enemyIntel.emptyRows':
+    'No items in table. Use "+ Add item" or "Restore defaults".',
+  'admin.nation.enemyIntel.summaryLine':
+    'Lv.1 sees: {lv1} · Lv.2 adds: {lv2} · Lv.3 adds: {lv3}',
+  'admin.nation.enemyIntel.summaryNone': 'none',
+  'admin.nation.enemyIntel.feature.mgrName.name': 'Base manager name',
+  'admin.nation.enemyIntel.feature.mgrName.short': 'manager name',
+  'admin.nation.enemyIntel.feature.mgrName.hint':
+    'Shows the hostile base manager name and code instead of masked label.',
+  'admin.nation.enemyIntel.feature.mgrName.ex':
+    'Intel Lv.{level}+: shows hostile base manager real name',
+  'admin.nation.enemyIntel.feature.mgrPortrait.name': 'Base manager portrait',
+  'admin.nation.enemyIntel.feature.mgrPortrait.short': 'portrait',
+  'admin.nation.enemyIntel.feature.mgrPortrait.hint':
+    'Shows the hostile base manager portrait when unlocked.',
+  'admin.nation.enemyIntel.feature.mgrPortrait.ex':
+    'Intel Lv.{level}+: shows enemy manager portrait',
+  'admin.nation.enemyIntel.feature.mgrEffects.name': 'Base manager effects',
+  'admin.nation.enemyIntel.feature.mgrEffects.short': 'manager effects',
+  'admin.nation.enemyIntel.feature.mgrEffects.hint':
+    'Shows the active governance effects granted by the enemy manager.',
+  'admin.nation.enemyIntel.feature.mgrEffects.ex':
+    'Intel Lv.{level}+: shows enemy manager effects (e.g. +10% income)',
+  'admin.nation.enemyIntel.feature.mgrStats.name': 'Stats',
+  'admin.nation.enemyIntel.feature.mgrStats.short': 'stats',
+  'admin.nation.enemyIntel.feature.mgrStats.hint':
+    'Shows detailed capability stats for the enemy manager.',
+  'admin.nation.enemyIntel.feature.mgrStats.ex':
+    'Intel Lv.{level}+: shows enemy manager detailed stats',
+  'admin.nation.enemyIntel.feature.mgrOrigin.name': 'Origin',
+  'admin.nation.enemyIntel.feature.mgrOrigin.short': 'origin',
+  'admin.nation.enemyIntel.feature.mgrOrigin.hint':
+    'Shows origin lore for hostile managers and leaders.',
+  'admin.nation.enemyIntel.feature.mgrOrigin.ex':
+    'Intel Lv.{level}+: shows enemy character origin background',
+  'admin.nation.enemyIntel.feature.mgrQuote.name': 'Quote',
+  'admin.nation.enemyIntel.feature.mgrQuote.short': 'quote',
+  'admin.nation.enemyIntel.feature.mgrQuote.hint':
+    'Shows the character quote of hostile managers and leaders.',
+  'admin.nation.enemyIntel.feature.mgrQuote.ex':
+    'Intel Lv.{level}+: shows enemy character signature quote',
+  'admin.nation.enemyIntel.feature.leaderDoctrine.name': 'Leader doctrine',
+  'admin.nation.enemyIntel.feature.leaderDoctrine.short': 'leader doctrine',
+  'admin.nation.enemyIntel.feature.leaderDoctrine.hint':
+    'Shows the doctrine title and active bonuses of the ruling enemy leader.',
+  'admin.nation.enemyIntel.feature.leaderDoctrine.ex':
+    'Intel Lv.{level}+: shows enemy leader doctrine on map and Intel tab',
+  'admin.nation.enemyIntel.feature.leaderApproval.name': 'Approval + term left',
+  'admin.nation.enemyIntel.feature.leaderApproval.short': 'approval + term',
+  'admin.nation.enemyIntel.feature.leaderApproval.hint':
+    'Shows public approval rating and remaining months in the enemy leader term.',
+  'admin.nation.enemyIntel.feature.leaderApproval.ex':
+    'Intel Lv.{level}+: shows approval (%) and remaining term months',
+  'admin.nation.enemyIntel.feature.bagRecovery.name':
+    'Supply bag: heal/shield/SP + Other',
+  'admin.nation.enemyIntel.feature.bagRecovery.short': 'supply bag (groups)',
+  'admin.nation.enemyIntel.feature.bagRecovery.hint':
+    'Shows grouped pre-battle enemy supply counts (Heal / Shield / SP / Other).',
+  'admin.nation.enemyIntel.feature.bagRecovery.ex':
+    'Intel Lv.{level}+: shows "Enemy supply bag: Heal 2 · Shield 1 · Other 1"',
+  'admin.nation.enemyIntel.feature.bagFull.name': 'Full supply bag',
+  'admin.nation.enemyIntel.feature.bagFull.short': 'full supply bag',
+  'admin.nation.enemyIntel.feature.bagFull.hint':
+    'Shows exact enemy supply breakdown by family and tier before battle.',
+  'admin.nation.enemyIntel.feature.bagFull.ex':
+    'Intel Lv.{level}+: shows per-family and per-tier enemy supply list (T1, T2…)',
+  'admin.nation.enemyIntel.feature.baseSiege.name': 'Base HP + shield',
+  'admin.nation.enemyIntel.feature.baseSiege.short': 'HP/shield',
+  'admin.nation.enemyIntel.feature.baseSiege.hint':
+    'Shows current/max siege HP and shield of the hostile base.',
+  'admin.nation.enemyIntel.feature.baseSiege.ex':
+    'Intel Lv.{level}+: shows "Base: HP 1,200/2,000 · Shield 300/800"',
+  'admin.nation.enemyIntel.feature.baseBuildings.name': 'Built structures',
+  'admin.nation.enemyIntel.feature.baseBuildings.short': 'buildings',
+  'admin.nation.enemyIntel.feature.baseBuildings.hint':
+    'Shows up to 4 built structures in the hostile base.',
+  'admin.nation.enemyIntel.feature.baseBuildings.ex':
+    'Intel Lv.{level}+: shows "Buildings: Housing, Shipyard…"',
+  'admin.nation.enemyIntel.feature.baseGarrison.name': 'Garrison (fleet ships)',
+  'admin.nation.enemyIntel.feature.baseGarrison.short': 'garrison',
+  'admin.nation.enemyIntel.feature.baseGarrison.hint':
+    'Shows total garrison ships defending the hostile base.',
+  'admin.nation.enemyIntel.feature.baseGarrison.ex':
+    'Intel Lv.{level}+: shows "Garrison: 6 ships"',
+  'admin.nation.enemyIntel.feature.baseSecurity.name': 'Security level',
+  'admin.nation.enemyIntel.feature.baseSecurity.short': 'security',
+  'admin.nation.enemyIntel.feature.baseSecurity.hint':
+    'Shows security status band and score of the hostile base.',
+  'admin.nation.enemyIntel.feature.baseSecurity.ex':
+    'Intel Lv.{level}+: shows "Security: 🟢 Safe (28)"',
 
   // BATTLE-FUND-d Admin Nation Battle Fund
   'admin.nationSection.battleFund.title': 'Battle Rewards to Base',

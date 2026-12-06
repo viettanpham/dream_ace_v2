@@ -18,7 +18,9 @@ import { sanitizeBaseLifeConfig } from '../../engine/baseLifeConfig';
 import { getWpExchangeStatus } from '../../engine/battleFund';
 import {
   cloneNationConfig,
+  DEFAULT_INTEL_FEATURES,
   DEFAULT_NATION_CONFIG,
+  INTEL_FEATURE_KEYS,
   sanitizeNationConfig,
 } from '../../engine/nationConfig';
 import { useI18n } from '../../i18n';
@@ -28,12 +30,14 @@ import { AdminFieldHint } from './AdminFieldHint';
 import { useAdminSections } from './AdminSection';
 import type {
   BattleKind,
+  IntelFeatureKey,
   NationBattleFundConfig,
   NationConfig,
   NationCouncilConfig,
   NationDomain,
   NationInboxActionKey,
   NationInboxConfig,
+  NationIntelFeatureRow,
   NationManagersConfig,
   NationPolicyDef,
   NationPolicyEffect,
@@ -2217,6 +2221,210 @@ export function NationEnemyDoctrinesBlock({ onFlash }: NationBlockProps) {
           </tbody>
         </table>
       </div>
+    </div>
+  );
+}
+
+export function NationEnemyIntelBlock({ onFlash }: NationBlockProps) {
+  const { t, cfg, commitConfig } = useNationConfigEditor(onFlash);
+  const rows: NationIntelFeatureRow[] =
+    cfg.intelFeatures ?? DEFAULT_INTEL_FEATURES.map((r) => ({ ...r }));
+
+  const presentKeys = new Set<IntelFeatureKey>(rows.map((r) => r.key));
+  const missingKeys = INTEL_FEATURE_KEYS.filter((k) => !presentKeys.has(k));
+
+  const setRows = (nextRows: NationIntelFeatureRow[], flashMsg?: string) => {
+    commitConfig(
+      {
+        ...cfg,
+        intelFeatures: nextRows,
+        intelDefaultsV2: true,
+      },
+      flashMsg
+    );
+  };
+
+  const updateRowLevel = (key: IntelFeatureKey, minLevel: 1 | 2 | 3) => {
+    setRows(rows.map((r) => (r.key === key ? { ...r, minLevel } : r)));
+  };
+
+  const toggleRow = (key: IntelFeatureKey, enabled: boolean) => {
+    setRows(rows.map((r) => (r.key === key ? { ...r, enabled } : r)));
+  };
+
+  const removeRow = (key: IntelFeatureKey) => {
+    setRows(rows.filter((r) => r.key !== key));
+  };
+
+  const addFeature = (key: IntelFeatureKey) => {
+    if (!key || presentKeys.has(key)) return;
+    const defRow =
+      DEFAULT_INTEL_FEATURES.find((d) => d.key === key) ?? {
+        key,
+        minLevel: 3 as const,
+        enabled: true,
+      };
+    setRows([...rows, { key: defRow.key, minLevel: defRow.minLevel, enabled: true }]);
+  };
+
+  const resetDefaults = () => {
+    setRows(
+      DEFAULT_INTEL_FEATURES.map((r) => ({ ...r })),
+      t('admin.nation.resetBtn')
+    );
+  };
+
+  const summarizeLevel = (lv: 1 | 2 | 3) => {
+    const names = rows
+      .filter((r) => r.enabled && r.minLevel === lv)
+      .map((r) => t(`admin.nation.enemyIntel.feature.${r.key}.short` as TranslationKey));
+    return names.length > 0 ? names.join(', ') : t('admin.nation.enemyIntel.summaryNone');
+  };
+
+  return (
+    <div
+      data-testid="admin-nation-enemy-intel-block"
+      className="space-y-3 min-w-0 w-full"
+    >
+      <div className="text-[11px] text-slate-400">
+        {t('admin.nationSection.enemyIntel.desc')}
+      </div>
+
+      {rows.length === 0 ? (
+        <div
+          data-testid="admin-nation-intel-empty"
+          className="p-2.5 rounded border border-slate-800 bg-slate-950/60 text-xs text-slate-400"
+        >
+          {t('admin.nation.enemyIntel.emptyRows')}
+        </div>
+      ) : (
+        <div className="space-y-1.5 min-w-0">
+          {rows.map((row) => {
+            const nameText = t(
+              `admin.nation.enemyIntel.feature.${row.key}.name` as TranslationKey
+            );
+            const hintText = t(
+              `admin.nation.enemyIntel.feature.${row.key}.hint` as TranslationKey
+            );
+            const exampleText = row.enabled
+              ? t(
+                  `admin.nation.enemyIntel.feature.${row.key}.ex` as TranslationKey,
+                  { level: row.minLevel }
+                )
+              : t('admin.nation.enemyIntel.rowDisabledEx');
+
+            return (
+              <div
+                key={row.key}
+                data-testid={`admin-nation-intel-row-${row.key}`}
+                className="p-2.5 rounded border border-slate-800 bg-slate-950/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2 min-w-0"
+              >
+                <div className="min-w-0 flex-1 space-y-0.5">
+                  <div className="text-xs font-semibold text-slate-100 break-words">
+                    {nameText}
+                  </div>
+                  <AdminFieldHint
+                    testId={`admin-hint-nation-enemy-intel-${row.key}`}
+                    text={hintText}
+                  />
+                  <p
+                    data-testid={`admin-nation-intel-ex-${row.key}`}
+                    className="text-[11px] text-emerald-300 leading-snug break-words"
+                  >
+                    {exampleText}
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <select
+                    data-testid={`admin-nation-intel-level-${row.key}`}
+                    aria-label={nameText}
+                    value={row.minLevel}
+                    onChange={(e) =>
+                      updateRowLevel(
+                        row.key,
+                        Number(e.target.value) as 1 | 2 | 3
+                      )
+                    }
+                    className="bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-slate-100"
+                  >
+                    {([1, 2, 3] as const).map((lv) => (
+                      <option key={lv} value={lv}>
+                        {t('admin.nation.enemyIntel.levelLabel', { level: lv })}
+                      </option>
+                    ))}
+                  </select>
+
+                  <label className="inline-flex items-center gap-1.5 text-xs text-slate-200 cursor-pointer shrink-0">
+                    <input
+                      type="checkbox"
+                      data-testid={`admin-nation-intel-toggle-${row.key}`}
+                      checked={row.enabled}
+                      onChange={(e) => toggleRow(row.key, e.target.checked)}
+                      className="w-4 h-4 accent-indigo-400 cursor-pointer"
+                    />
+                    <span>{t('admin.nation.enemyIntel.enableLabel')}</span>
+                  </label>
+
+                  <button
+                    type="button"
+                    data-testid={`admin-nation-intel-remove-${row.key}`}
+                    onClick={() => removeRow(row.key)}
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] bg-rose-950/60 hover:bg-rose-900/70 text-rose-200 border border-rose-700/50 cursor-pointer shrink-0"
+                  >
+                    <Trash2 className="w-3 h-3" aria-hidden="true" />
+                    <span>{t('admin.nation.enemyIntel.removeBtn')}</span>
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center gap-2 min-w-0">
+        <select
+          data-testid="admin-nation-intel-add"
+          aria-label={t('admin.nation.enemyIntel.addPlaceholder')}
+          value=""
+          disabled={missingKeys.length === 0}
+          onChange={(e) => {
+            const val = e.target.value as IntelFeatureKey | '';
+            if (val) addFeature(val);
+          }}
+          className="bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5 text-xs text-slate-100 disabled:opacity-50 max-w-full"
+        >
+          <option value="">
+            {t('admin.nation.enemyIntel.addPlaceholder')}
+          </option>
+          {missingKeys.map((k) => (
+            <option key={k} value={k}>
+              {t(`admin.nation.enemyIntel.feature.${k}.name` as TranslationKey)}
+            </option>
+          ))}
+        </select>
+
+        <button
+          type="button"
+          data-testid="admin-nation-intel-reset"
+          onClick={resetDefaults}
+          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 cursor-pointer"
+        >
+          <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+          <span>{t('admin.nation.enemyIntel.resetBtn')}</span>
+        </button>
+      </div>
+
+      <p
+        data-testid="admin-nation-intel-summary"
+        className="text-[11px] text-amber-300/95 bg-slate-950/70 border border-slate-800 rounded p-2 leading-snug break-words"
+      >
+        {t('admin.nation.enemyIntel.summaryLine', {
+          lv1: summarizeLevel(1),
+          lv2: summarizeLevel(2),
+          lv3: summarizeLevel(3),
+        })}
+      </p>
     </div>
   );
 }

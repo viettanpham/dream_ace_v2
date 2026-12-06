@@ -769,3 +769,16 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/i18n/vi.ts — BATCH-3 added `admin.nation.battleFund.baseWp*`, `admin.hint.nation-battle-fund.baseWpMonthlyMult`, `prestage.enemyBagTitle`, `prestage.enemyBagEmpty`, and `prestage.enemyBagRecovery.*`
 - src/i18n/en.ts — BATCH-3 added English translations matching all new `vi.ts` keys
 - src/engine/__tests__/batch3.test.ts — BATCH-3 5 tests covering monthly base WP + mult 0, `canSeeIntel()`, edited `minLevel` in `describeIntel()`, bag intel migration, and `PrestageDialog` bag text
+- src/types/game.ts — BATCH-4 added optional `intelDefaultsV2?: boolean` flag on `NationConfig`
+- src/engine/nationConfig.ts — BATCH-4 updated `DEFAULT_INTEL_FEATURES` (`baseSiege` 1, `baseBuildings` 2, `baseGarrison` 3) and added one-time `intelDefaultsV2` upgrade in `sanitizeNationConfig()`
+- src/engine/migration.ts — BATCH-4 exported `applyIntelDefaultsV2Migration()` and wired it in `migrateV15ToV16` & `migrateSaveData`
+- src/store/useGameStore.ts — BATCH-4 ran `applyIntelDefaultsV2Migration()` during `onRehydrateStorage`
+- src/components/admin/adminSectionMeta.ts — BATCH-4 registered `'nation-enemy-intel'` (`Eye`) under `'nation-enemy'` group
+- src/components/admin/NationAdminBlocks.tsx — BATCH-4 exported `NationEnemyIntelBlock` table (level select, Bật switch, Xóa, `+ Thêm mục`, `Khôi phục mặc định`, live summary, hints + examples)
+- src/components/AdminPanel.tsx — BATCH-4 mounted `<AdminSection id="nation-enemy-intel">` in `nation-enemy` and replaced old prestage bag-level fields with `admin-prestage-intel-moved-note`
+- src/engine/enemyBaseIntel.ts — BATCH-4 exported `buildHostileBaseIntelLines()` for live level-gated hostile base siege/buildings/garrison/security lines
+- src/components/MapView.tsx — BATCH-4 rendered `map-briefing-hostile-intel-lines` and gated hostile `map-briefing-siege-block` with `canSeeIntel('baseSiege')`
+- src/components/command/CommandIntelTab.tsx — BATCH-4 rendered `intel-base-details-*` lines per hostile base row using `buildHostileBaseIntelLines()`
+- src/i18n/vi.ts — BATCH-4 added `admin.prestageIntelMovedNote`, `admin.nationSection.enemyIntel.*`, `admin.nation.enemyIntel.*`, and `command.intel.base*Line`
+- src/i18n/en.ts — BATCH-4 added English translations matching all new `vi.ts` keys
+- src/components/__tests__/batch4.test.tsx — BATCH-4 4 tests covering Admin table edits/add/remove, live summary, MapView/CommandIntelTab level-gated lines, and `intelDefaultsV2` migration

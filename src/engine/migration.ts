@@ -1177,6 +1177,19 @@ export function applyIntelBagMigration(
   };
 }
 
+export function applyIntelDefaultsV2Migration(
+  adminConfig: AdminConfig
+): AdminConfig {
+  if (adminConfig.nation?.intelDefaultsV2 === true) {
+    return adminConfig;
+  }
+  const upgradedNation = sanitizeNationConfig(adminConfig.nation);
+  return {
+    ...adminConfig,
+    nation: upgradedNation,
+  };
+}
+
 export function applyDefaultAutoSuppliesOnToPilot(
   pilot: PilotAccount
 ): PilotAccount {
@@ -1610,19 +1623,21 @@ export function migrateV15ToV16(
       ? rawPilot.eventState
       : state.pilot.eventState
   );
-  const nextAdminWithEvents = applyIntelBagMigration(
-    applyDefaultSkillMaxV30(
-      applyDefaultSwitchesOn({
-        ...state.adminConfig,
-        events: nextEvents,
-        eventCaps: nextEventCaps,
-        eventTimezone: nextEventTimezone,
-        switchesOnV1: sanitizeSwitchesOnV1(rawAdmin.switchesOnV1),
-        skillMaxV30: sanitizeSkillMaxV30(rawAdmin.skillMaxV30),
-        intelBagMigrated: sanitizeIntelBagMigrated(rawAdmin.intelBagMigrated),
-      })
-    ),
-    rawAdmin.prestage
+  const nextAdminWithEvents = applyIntelDefaultsV2Migration(
+    applyIntelBagMigration(
+      applyDefaultSkillMaxV30(
+        applyDefaultSwitchesOn({
+          ...state.adminConfig,
+          events: nextEvents,
+          eventCaps: nextEventCaps,
+          eventTimezone: nextEventTimezone,
+          switchesOnV1: sanitizeSwitchesOnV1(rawAdmin.switchesOnV1),
+          skillMaxV30: sanitizeSkillMaxV30(rawAdmin.skillMaxV30),
+          intelBagMigrated: sanitizeIntelBagMigrated(rawAdmin.intelBagMigrated),
+        })
+      ),
+      rawAdmin.prestage
+    )
   );
   return {
     ...state,
@@ -1922,11 +1937,13 @@ export function migrateSaveData(
     intelBagMigrated: sanitizeIntelBagMigrated(rawAdmin.intelBagMigrated),
     showRawI18nKeys: Boolean(rawAdmin.showRawI18nKeys),
   };
-  const adminConfig = applyIntelBagMigration(
-    applyDefaultSkillMaxV30(
-      applyDefaultSwitchesOn(rawBuiltAdminConfig)
-    ),
-    rawAdmin.prestage
+  const adminConfig = applyIntelDefaultsV2Migration(
+    applyIntelBagMigration(
+      applyDefaultSkillMaxV30(
+        applyDefaultSwitchesOn(rawBuiltAdminConfig)
+      ),
+      rawAdmin.prestage
+    )
   );
 
   const rawInvFilter = (raw.inventoryFilterState ?? {}) as Partial<InventoryFilterState>;

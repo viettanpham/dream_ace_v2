@@ -89,10 +89,12 @@ import { sanitizeBaseLifeConfig } from '../engine/baseLifeConfig';
 import { formatEffectRow, getManagerEffectRows } from '../engine/baseEffects';
 import { getBaseModifiers } from '../engine/baseModifiers';
 import {
+  canSeeIntel,
   describeIntel,
   getEnemyIntelLevel,
   getHostileBaseManagers,
 } from '../engine/enemyFaction';
+import { buildHostileBaseIntelLines } from '../engine/enemyBaseIntel';
 import { getBaseManagers } from '../engine/managers';
 import { sanitizeNationConfig } from '../engine/nationConfig';
 import { formatWorldNewsEntry } from '../utils/worldNewsFormat';
@@ -1562,7 +1564,72 @@ export function MapView() {
           return null;
         })()}
 
+        {selectedBaseState.faction === 'hostile' && (() => {
+          const hostileIntelLevel = getEnemyIntelLevel(pilot, selectedSector.id);
+          const lines = buildHostileBaseIntelLines(
+            selectedBaseState,
+            selectedSector.baseType,
+            hostileIntelLevel,
+            adminConfig,
+            lang,
+            t
+          );
+          if (
+            !lines.siegeLine &&
+            !lines.buildingsLine &&
+            !lines.garrisonLine &&
+            !lines.securityLine
+          ) {
+            return null;
+          }
+          return (
+            <div
+              data-testid="map-briefing-hostile-intel-lines"
+              className="rounded-lg border border-slate-800/90 bg-[#080C15] p-2.5 space-y-1 text-xs text-slate-300 min-w-0"
+            >
+              {lines.siegeLine && (
+                <div
+                  data-testid="map-briefing-intel-baseSiege"
+                  className="font-mono-nums break-words"
+                >
+                  {lines.siegeLine}
+                </div>
+              )}
+              {lines.buildingsLine && (
+                <div
+                  data-testid="map-briefing-intel-baseBuildings"
+                  className="break-words"
+                >
+                  {lines.buildingsLine}
+                </div>
+              )}
+              {lines.garrisonLine && (
+                <div
+                  data-testid="map-briefing-intel-baseGarrison"
+                  className="font-mono-nums break-words"
+                >
+                  {lines.garrisonLine}
+                </div>
+              )}
+              {lines.securityLine && (
+                <div
+                  data-testid="map-briefing-intel-baseSecurity"
+                  className="break-words"
+                >
+                  {lines.securityLine}
+                </div>
+              )}
+            </div>
+          );
+        })()}
+
         {/* Base Siege Shield + Capture HP Block */}
+        {(selectedBaseState.faction !== 'hostile' ||
+          canSeeIntel(
+            'baseSiege',
+            getEnemyIntelLevel(pilot, selectedSector.id),
+            adminConfig
+          )) && (
         <div
           data-testid="map-briefing-siege-block"
           className="rounded-lg border border-slate-800/90 bg-[#080C15] p-2.5 space-y-2 min-w-0"
@@ -1701,6 +1768,7 @@ export function MapView() {
             </div>
           )}
         </div>
+        )}
 
         {/* Under Attack Urgent Alert */}
         {selectedBaseState.underAttack && (

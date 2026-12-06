@@ -2549,6 +2549,8 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.prestageEnemyBagCountLevel': 'Cấp tình báo thấy số lượt vật tư địch',
   'admin.prestageEnemyBagCountEx': 'Tình báo cấp {level} trở lên: thấy số lượt',
   'admin.prestageEnemyBagCountNeverEx': 'Cấp 4: không bao giờ hiện số lượt vật tư',
+  'admin.prestageIntelMovedNote':
+    'Đã chuyển sang Quốc gia > Phe địch > Tình báo theo cấp',
   'prestage.title': 'Chuẩn bị trận',
   'prestage.overviewDesktop': 'Tổng quan: TA {ally} GEAR | ĐỊCH {enemy} GEAR',
   'prestage.overviewPhone': 'Ta {ally} | Địch {enemy}',
@@ -4984,6 +4986,13 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'command.intel.scoutDays': 'Tình báo: còn {days} ngày',
   'command.intel.noManager': 'Chưa có trưởng căn cứ',
   'command.intel.levelBadge': 'Tình báo cấp {level}',
+  'command.intel.baseSiegeLine':
+    'Căn cứ: HP {hp}/{maxHp} · Khiên {shield}/{maxShield}',
+  'command.intel.baseBuildingsLine': 'Công trình: {list}',
+  'command.intel.baseBuildingsNone': 'Chưa có',
+  'command.intel.baseGarrisonLine': 'Đồn trú: {count} tàu',
+  'command.intel.baseGarrisonLineOne': 'Đồn trú: 1 tàu',
+  'command.intel.baseSecurityLine': 'Yên ổn: {emoji} {label} ({score})',
   'map.briefing.managerLine': 'Trưởng căn cứ: {text}',
   'map.briefing.managerDeputy': 'Phó quan',
   'map.briefing.managerUnknown': '???',
@@ -5010,6 +5019,9 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.nationSection.enemyDoctrines.title': 'Học thuyết lãnh đạo phe địch',
   'admin.nationSection.enemyDoctrines.desc':
     'Hiệu lực áp dụng lên căn cứ phe địch khi từng lãnh đạo cầm quyền.',
+  'admin.nationSection.enemyIntel.title': 'Tình báo theo cấp',
+  'admin.nationSection.enemyIntel.desc':
+    'Chọn những gì tình báo cấp 1, 2, 3 nhìn thấy về căn cứ, trưởng, lãnh đạo và túi vật tư địch.',
 
   'admin.nation.inboxAuto.bannerEx':
     'Quỹ 100.000: tự duyệt tới {autoMax}, luôn giữ {reserve}',
@@ -5120,6 +5132,104 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.nation.enemyDoctrines.colLeader': 'Lãnh đạo & học thuyết',
   'admin.nation.enemyDoctrines.colEffects': 'Hiệu lực học thuyết',
   'admin.nation.enemyDoctrines.empty': 'Chưa có hiệu lực học thuyết',
+
+  'admin.nation.enemyIntel.levelLabel': 'Cấp {level}',
+  'admin.nation.enemyIntel.enableLabel': 'Bật',
+  'admin.nation.enemyIntel.removeBtn': 'Xóa',
+  'admin.nation.enemyIntel.addPlaceholder': '+ Thêm mục',
+  'admin.nation.enemyIntel.resetBtn': 'Khôi phục mặc định',
+  'admin.nation.enemyIntel.rowDisabledEx':
+    'Đang tắt → không hiện ở bất kỳ cấp tình báo nào',
+  'admin.nation.enemyIntel.emptyRows':
+    'Chưa có mục nào trong bảng. Chọn "+ Thêm mục" hoặc "Khôi phục mặc định".',
+  'admin.nation.enemyIntel.summaryLine':
+    'Cấp 1 thấy: {lv1} · Cấp 2 thêm: {lv2} · Cấp 3 thêm: {lv3}',
+  'admin.nation.enemyIntel.summaryNone': 'không có',
+  'admin.nation.enemyIntel.feature.mgrName.name': 'Tên trưởng căn cứ',
+  'admin.nation.enemyIntel.feature.mgrName.short': 'tên trưởng căn cứ',
+  'admin.nation.enemyIntel.feature.mgrName.hint':
+    'Hiện họ tên và mã trưởng căn cứ phe địch thay vì nhãn ẩn.',
+  'admin.nation.enemyIntel.feature.mgrName.ex':
+    'Tình báo cấp {level}+: thấy tên thật trưởng căn cứ địch',
+  'admin.nation.enemyIntel.feature.mgrPortrait.name': 'Ảnh trưởng căn cứ',
+  'admin.nation.enemyIntel.feature.mgrPortrait.short': 'ảnh trưởng',
+  'admin.nation.enemyIntel.feature.mgrPortrait.hint':
+    'Hiện chân dung trưởng căn cứ phe địch khi mở khóa.',
+  'admin.nation.enemyIntel.feature.mgrPortrait.ex':
+    'Tình báo cấp {level}+: hiện ảnh chân dung trưởng căn cứ',
+  'admin.nation.enemyIntel.feature.mgrEffects.name': 'Hiệu lực trưởng căn cứ',
+  'admin.nation.enemyIntel.feature.mgrEffects.short': 'hiệu lực trưởng',
+  'admin.nation.enemyIntel.feature.mgrEffects.hint':
+    'Hiện danh sách hiệu lực điều hành mà trưởng căn cứ địch mang lại.',
+  'admin.nation.enemyIntel.feature.mgrEffects.ex':
+    'Tình báo cấp {level}+: thấy hiệu lực trưởng căn cứ (VD: +10% thu nhập)',
+  'admin.nation.enemyIntel.feature.mgrStats.name': 'Chỉ số',
+  'admin.nation.enemyIntel.feature.mgrStats.short': 'chỉ số',
+  'admin.nation.enemyIntel.feature.mgrStats.hint':
+    'Hiện các chỉ số năng lực chi tiết của trưởng căn cứ phe địch.',
+  'admin.nation.enemyIntel.feature.mgrStats.ex':
+    'Tình báo cấp {level}+: thấy chỉ số chi tiết của trưởng căn cứ',
+  'admin.nation.enemyIntel.feature.mgrOrigin.name': 'Xuất thân',
+  'admin.nation.enemyIntel.feature.mgrOrigin.short': 'xuất thân',
+  'admin.nation.enemyIntel.feature.mgrOrigin.hint':
+    'Hiện tiểu sử xuất thân của trưởng căn cứ hoặc lãnh đạo phe địch.',
+  'admin.nation.enemyIntel.feature.mgrOrigin.ex':
+    'Tình báo cấp {level}+: thấy tiểu sử xuất thân nhân vật phe địch',
+  'admin.nation.enemyIntel.feature.mgrQuote.name': 'Lời thoại',
+  'admin.nation.enemyIntel.feature.mgrQuote.short': 'lời thoại',
+  'admin.nation.enemyIntel.feature.mgrQuote.hint':
+    'Hiện câu thoại đặc trưng của trưởng căn cứ hoặc lãnh đạo phe địch.',
+  'admin.nation.enemyIntel.feature.mgrQuote.ex':
+    'Tình báo cấp {level}+: thấy lời thoại đặc trưng nhân vật địch',
+  'admin.nation.enemyIntel.feature.leaderDoctrine.name': 'Học thuyết lãnh đạo',
+  'admin.nation.enemyIntel.feature.leaderDoctrine.short': 'học thuyết lãnh đạo',
+  'admin.nation.enemyIntel.feature.leaderDoctrine.hint':
+    'Hiện tên học thuyết và hiệu lực của lãnh đạo phe địch đang cầm quyền.',
+  'admin.nation.enemyIntel.feature.leaderDoctrine.ex':
+    'Tình báo cấp {level}+: thấy học thuyết lãnh đạo địch trên bản đồ và tab Tình báo',
+  'admin.nation.enemyIntel.feature.leaderApproval.name': 'Lòng dân + nhiệm kỳ',
+  'admin.nation.enemyIntel.feature.leaderApproval.short': 'lòng dân + nhiệm kỳ',
+  'admin.nation.enemyIntel.feature.leaderApproval.hint':
+    'Hiện chỉ số Lòng dân và số tháng nhiệm kỳ còn lại của lãnh đạo địch.',
+  'admin.nation.enemyIntel.feature.leaderApproval.ex':
+    'Tình báo cấp {level}+: thấy Lòng dân (%) và số tháng nhiệm kỳ còn lại',
+  'admin.nation.enemyIntel.feature.bagRecovery.name':
+    'Túi vật tư: hồi máu/giáp/SP + Khác',
+  'admin.nation.enemyIntel.feature.bagRecovery.short': 'túi vật tư (nhóm)',
+  'admin.nation.enemyIntel.feature.bagRecovery.hint':
+    'Hiện tổng số vật tư địch theo nhóm Hồi máu / Giáp / SP / Khác trước trận.',
+  'admin.nation.enemyIntel.feature.bagRecovery.ex':
+    'Tình báo cấp {level}+: thấy "Túi vật tư địch: Hồi máu 2 · Giáp 1 · Khác 1"',
+  'admin.nation.enemyIntel.feature.bagFull.name': 'Túi vật tư đầy đủ',
+  'admin.nation.enemyIntel.feature.bagFull.short': 'túi vật tư đầy đủ',
+  'admin.nation.enemyIntel.feature.bagFull.hint':
+    'Hiện chi tiết từng loại và cấp vật tư địch mang vào trận.',
+  'admin.nation.enemyIntel.feature.bagFull.ex':
+    'Tình báo cấp {level}+: thấy chi tiết từng vật tư theo loại và bậc (T1, T2…)',
+  'admin.nation.enemyIntel.feature.baseSiege.name': 'HP + khiên căn cứ',
+  'admin.nation.enemyIntel.feature.baseSiege.short': 'HP/khiên',
+  'admin.nation.enemyIntel.feature.baseSiege.hint':
+    'Hiện lượng HP và Khiên siege hiện tại/tối đa của căn cứ địch.',
+  'admin.nation.enemyIntel.feature.baseSiege.ex':
+    'Tình báo cấp {level}+: thấy "Căn cứ: HP 1.200/2.000 · Khiên 300/800"',
+  'admin.nation.enemyIntel.feature.baseBuildings.name': 'Công trình đã xây',
+  'admin.nation.enemyIntel.feature.baseBuildings.short': 'công trình',
+  'admin.nation.enemyIntel.feature.baseBuildings.hint':
+    'Hiện danh sách tối đa 4 công trình đã xây tại căn cứ địch.',
+  'admin.nation.enemyIntel.feature.baseBuildings.ex':
+    'Tình báo cấp {level}+: thấy "Công trình: Khu dân cư, Bến tàu…"',
+  'admin.nation.enemyIntel.feature.baseGarrison.name': 'Đồn trú (tàu hạm đội)',
+  'admin.nation.enemyIntel.feature.baseGarrison.short': 'đồn trú',
+  'admin.nation.enemyIntel.feature.baseGarrison.hint':
+    'Hiện tổng số tàu đồn trú đang bảo vệ căn cứ phe địch.',
+  'admin.nation.enemyIntel.feature.baseGarrison.ex':
+    'Tình báo cấp {level}+: thấy "Đồn trú: 6 tàu"',
+  'admin.nation.enemyIntel.feature.baseSecurity.name': 'Mức yên ổn',
+  'admin.nation.enemyIntel.feature.baseSecurity.short': 'yên ổn',
+  'admin.nation.enemyIntel.feature.baseSecurity.hint':
+    'Hiện trạng thái và điểm yên ổn của căn cứ phe địch.',
+  'admin.nation.enemyIntel.feature.baseSecurity.ex':
+    'Tình báo cấp {level}+: thấy "Yên ổn: 🟢 Ổn định (28)"',
 
   // BATTLE-FUND-d Admin Nation Battle Fund
   'admin.nationSection.battleFund.title': 'Thưởng trận về căn cứ',

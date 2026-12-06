@@ -55,9 +55,9 @@ export const INTEL_FEATURE_KEYS: readonly IntelFeatureKey[] = [
   'leaderApproval',
   'bagRecovery',
   'bagFull',
-  'baseGarrison',
   'baseSiege',
   'baseBuildings',
+  'baseGarrison',
   'baseSecurity',
 ];
 
@@ -74,9 +74,9 @@ export const DEFAULT_INTEL_FEATURES: readonly NationIntelFeatureRow[] = [
   { key: 'leaderApproval', minLevel: 3, enabled: true },
   { key: 'bagRecovery', minLevel: 2, enabled: true },
   { key: 'bagFull', minLevel: 3, enabled: true },
-  { key: 'baseGarrison', minLevel: 2, enabled: true },
-  { key: 'baseSiege', minLevel: 3, enabled: true },
-  { key: 'baseBuildings', minLevel: 3, enabled: true },
+  { key: 'baseSiege', minLevel: 1, enabled: true },
+  { key: 'baseBuildings', minLevel: 2, enabled: true },
+  { key: 'baseGarrison', minLevel: 3, enabled: true },
   { key: 'baseSecurity', minLevel: 3, enabled: true },
 ];
 
@@ -279,6 +279,7 @@ export const DEFAULT_NATION_CONFIG: NationConfig = {
     maxPctOfFund: 30,
   },
   intelFeatures: DEFAULT_INTEL_FEATURES.map((r) => ({ ...r })),
+  intelDefaultsV2: true,
 };
 
 function cloneEffects(list: readonly NationPolicyEffect[]): NationPolicyEffect[] {
@@ -388,6 +389,7 @@ export function cloneNationConfig(
       minLevel: r.minLevel,
       enabled: r.enabled,
     })),
+    intelDefaultsV2: cfg.intelDefaultsV2,
   };
 }
 
@@ -835,6 +837,7 @@ export function sanitizeNationConfig(raw?: unknown): NationConfig {
     maxPctOfFund: clampInt(rawBaseAid.maxPctOfFund, defBaseAid.maxPctOfFund, 0, 100),
   };
 
+  const hadIntelDefaultsV2 = obj.intelDefaultsV2 === true;
   let intelFeatures: NationIntelFeatureRow[];
   if (!Array.isArray(obj.intelFeatures)) {
     intelFeatures = DEFAULT_INTEL_FEATURES.map((r) => ({ ...r }));
@@ -851,7 +854,12 @@ export function sanitizeNationConfig(raw?: unknown): NationConfig {
       if (seenKeys.has(key)) continue;
       seenKeys.add(key);
       const defRow = DEFAULT_INTEL_FEATURE_BY_KEY.get(key)!;
-      const minLevel = clampInt(r.minLevel, defRow.minLevel, 1, 3) as 1 | 2 | 3;
+      let minLevel = clampInt(r.minLevel, defRow.minLevel, 1, 3) as 1 | 2 | 3;
+      if (!hadIntelDefaultsV2) {
+        if (key === 'baseSiege' && minLevel === 3) minLevel = 1;
+        else if (key === 'baseBuildings' && minLevel === 3) minLevel = 2;
+        else if (key === 'baseGarrison' && minLevel === 2) minLevel = 3;
+      }
       const enabled = typeof r.enabled === 'boolean' ? r.enabled : defRow.enabled;
       intelFeatures.push({ key, minLevel, enabled });
     }
@@ -871,5 +879,6 @@ export function sanitizeNationConfig(raw?: unknown): NationConfig {
     wpExchange,
     baseAid,
     intelFeatures,
+    intelDefaultsV2: true,
   };
 }
