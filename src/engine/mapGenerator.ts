@@ -40,6 +40,17 @@ export const MAP_NAME_SETS: ReadonlyArray<{ id: string; label: string }> =
     label: entry.label,
   }));
 
+export function getEnemyBaseNamePool(nameSetId?: string): string[] {
+  const resolvedSetId =
+    nameSetId && RAW_NAME_SETS[nameSetId]
+      ? nameSetId
+      : DEFAULT_MAP_NAME_SET_ID;
+  const activeSet =
+    RAW_NAME_SETS[resolvedSetId] ?? RAW_NAME_SETS[DEFAULT_MAP_NAME_SET_ID];
+  const list = activeSet?.enemy;
+  return Array.isArray(list) ? [...list] : [];
+}
+
 export interface GenerateMapPackOptions {
   nodeCount: number;
   seed: string;

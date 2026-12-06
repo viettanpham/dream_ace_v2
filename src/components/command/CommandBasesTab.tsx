@@ -1,14 +1,20 @@
+import { useState } from 'react';
 import { getRosterById } from '../../data/characterRoster';
 import { getMapNodes } from '../../data/maps';
 import { getEffectiveBaseTier } from '../../engine/baseBuildingsEngine';
-import { getBaseGarrisonCap } from '../../engine/baseEconomy';
+import {
+  computeBaseMonthlyUpkeep,
+  getBaseGarrisonCap,
+} from '../../engine/baseEconomy';
 import { getSecurityBand } from '../../engine/baseLife';
 import { sanitizeBaseLifeConfig } from '../../engine/baseLifeConfig';
+import { getBaseSiege } from '../../engine/baseSiege';
 import { getSectorFaction } from '../../engine/frontline';
 import { getBaseManagers } from '../../engine/managers';
 import { sanitizeNationConfig } from '../../engine/nationConfig';
 import { useI18n } from '../../i18n';
 import { useGameStore } from '../../store/useGameStore';
+import { BaseAidDialog } from './BaseAidDialog';
 import { BaseLinkChip, safeGetSectorDisplayName } from './BaseLinkChip';
 
 export function CommandBasesTab() {
@@ -16,10 +22,14 @@ export function CommandBasesTab() {
   const pilot = useGameStore((s) => s.pilot);
   const adminConfig = useGameStore((s) => s.adminConfig);
 
+  const [aidSectorId, setAidSectorId] = useState<string | null>(null);
+  const [aidConfirmMsg, setAidConfirmMsg] = useState<string | null>(null);
+
   const locale = lang === 'vi' ? 'vi-VN' : 'en-US';
   const lifeCfg = sanitizeBaseLifeConfig(adminConfig?.baseLife);
   const nationCfg = sanitizeNationConfig(adminConfig?.nation);
   const showManagers = nationCfg.switches.managers;
+  const economyEnabled = lifeCfg.switches.economy;
   const rawWorldDay = Math.max(0, pilot.worldClock?.worldDay ?? 0);
 
   const rows = getMapNodes()
@@ -35,6 +45,22 @@ export function CommandBasesTab() {
       const { band } = getSecurityBand(score, lifeCfg);
       const bandLabel = lang === 'en' ? band.labelEn : band.labelVi;
       const fund = Math.max(0, Math.round(life?.fund ?? 0));
+      const fundWp = Math.max(0, Math.round(life?.fundWp ?? 0));
+      const upkeep = life ? computeBaseMonthlyUpkeep(life, lifeCfg) : 0;
+      const underAttack = Boolean(baseState?.underAttack);
+      const siege = getBaseSiege(
+        baseState,
+        node.baseType,
+        adminConfig?.baseSiege,
+        lifeCfg
+      );
+      const statusKind: 'under_attack' | 'besieged' | null = underAttack
+        ? 'under_attack'
+        : siege.hp < siege.maxHp || siege.shield < siege.maxShield
+          ? 'besieged'
+          : null;
+      const danger = fund === 0 || fund < upkeep || underAttack;
+
       const garrisonReady = Math.max(0, Math.round(life?.garrison?.ready ?? 0));
       const garrisonCap = life
         ? getBaseGarrisonCap(life, node.baseType, lifeCfg)
@@ -78,10 +104,13 @@ export function CommandBasesTab() {
         name,
         tier,
         score,
-        underAttack: Boolean(baseState?.underAttack),
+        underAttack,
+        statusKind,
+        danger,
         bandColor: band.colorHex,
         bandLabel,
         fund,
+        fundWp,
         garrisonReady,
         garrisonCap,
         supply,
@@ -103,8 +132,64 @@ export function CommandBasesTab() {
     );
   }
 
+  const renderStatusChips = (row: (typeof rows)[number]) => {
+    if (!row.statusKind && !row.danger) return null;
+    return (
+      <div className="flex flex-wrap items-center gap-1 mt-1">
+        {row.statusKind === 'under_attack' && (
+          <span
+            data-testid={`command-base-status-${row.sectorId}`}
+            className="inline-flex items-center px-1.5 py-0.5 rounded border border-rose-500/70 bg-rose-500/15 text-rose-200 text-xs font-medium whitespace-nowrap"
+          >
+            {t('command.bases.statusUnderAttack')}
+          </span>
+        )}
+        {row.statusKind === 'besieged' && (
+          <span
+            data-testid={`command-base-status-${row.sectorId}`}
+            className="inline-flex items-center px-1.5 py-0.5 rounded border border-amber-500/70 bg-amber-500/15 text-amber-200 text-xs font-medium whitespace-nowrap"
+          >
+            {t('command.bases.statusBesieged')}
+          </span>
+        )}
+        {row.danger && (
+          <span
+            data-testid={`command-base-danger-${row.sectorId}`}
+            className="inline-flex items-center px-1.5 py-0.5 rounded border border-rose-500/80 bg-rose-600/20 text-rose-200 text-xs font-semibold whitespace-nowrap"
+          >
+            {t('command.bases.statusDanger')}
+          </span>
+        )}
+      </div>
+    );
+  };
+
+  const aidButtonClass = (danger: boolean, isPhone: boolean) =>
+    `${isPhone ? 'min-h-[44px] w-full' : 'min-h-[32px]'} px-2.5 py-1 rounded border text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+      danger
+        ? 'border-rose-500/70 bg-rose-500/20 hover:bg-rose-500/30 text-rose-200'
+        : 'border-sky-500/60 bg-sky-500/15 hover:bg-sky-500/25 text-sky-200'
+    }`;
+
   return (
-    <div className="min-w-0">
+    <div className="min-w-0 flex flex-col gap-3">
+      {aidConfirmMsg && (
+        <div
+          data-testid="command-bases-aid-confirm"
+          className="rounded-lg border border-emerald-500/50 bg-emerald-500/10 px-3 py-2 text-xs sm:text-sm text-emerald-200 flex items-center justify-between gap-2"
+        >
+          <span>{aidConfirmMsg}</span>
+          <button
+            type="button"
+            onClick={() => setAidConfirmMsg(null)}
+            aria-label={t('command.dialog.close')}
+            className="text-xs text-emerald-300/80 hover:text-emerald-100 px-1.5 cursor-pointer"
+          >
+            ✕
+          </button>
+        </div>
+      )}
+
       {/* Desktop table */}
       <div className="hidden md:block overflow-x-auto rounded-lg border border-slate-800 bg-slate-900/75">
         <table
@@ -137,6 +222,11 @@ export function CommandBasesTab() {
               <th className="py-2.5 px-3 font-medium">
                 {t('command.bases.colBuilding')}
               </th>
+              {economyEnabled && (
+                <th className="py-2.5 px-3 font-medium text-right whitespace-nowrap">
+                  {t('command.bases.colAction')}
+                </th>
+              )}
             </tr>
           </thead>
           <tbody>
@@ -148,6 +238,7 @@ export function CommandBasesTab() {
               >
                 <td className="py-2 px-3 align-middle">
                   <BaseLinkChip sectorId={row.sectorId} label={row.name} />
+                  {renderStatusChips(row)}
                 </td>
                 <td className="py-2 px-2.5 align-middle font-mono-nums text-amber-300 whitespace-nowrap">
                   ★ {row.tier}
@@ -163,8 +254,14 @@ export function CommandBasesTab() {
                     {row.bandLabel} ({row.score})
                   </span>
                 </td>
-                <td className="py-2 px-2.5 align-middle text-right font-mono-nums text-slate-200 whitespace-nowrap">
-                  {row.fund.toLocaleString(locale)} CR
+                <td
+                  data-testid={`command-base-fund-${row.sectorId}`}
+                  className="py-2 px-2.5 align-middle text-right font-mono-nums text-slate-200 whitespace-nowrap"
+                >
+                  {t('command.bases.fundCrWp', {
+                    cr: row.fund.toLocaleString(locale),
+                    wp: row.fundWp.toLocaleString(locale),
+                  })}
                 </td>
                 <td className="py-2 px-2.5 align-middle text-right font-mono-nums text-slate-200 whitespace-nowrap">
                   {row.garrisonReady}/{row.garrisonCap}
@@ -178,6 +275,18 @@ export function CommandBasesTab() {
                 <td className="py-2 px-3 align-middle text-slate-300">
                   {row.buildingText}
                 </td>
+                {economyEnabled && (
+                  <td className="py-2 px-3 align-middle text-right whitespace-nowrap">
+                    <button
+                      type="button"
+                      data-testid={`command-base-aid-btn-${row.sectorId}`}
+                      onClick={() => setAidSectorId(row.sectorId)}
+                      className={aidButtonClass(row.danger, false)}
+                    >
+                      {t('command.bases.aidBtn')}
+                    </button>
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>
@@ -196,7 +305,10 @@ export function CommandBasesTab() {
             className="rounded-lg border border-slate-800 bg-slate-900/80 p-3 flex flex-col gap-2 min-w-0"
           >
             <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
-              <BaseLinkChip sectorId={row.sectorId} label={row.name} />
+              <div className="min-w-0">
+                <BaseLinkChip sectorId={row.sectorId} label={row.name} />
+                {renderStatusChips(row)}
+              </div>
               <div className="flex items-center gap-2 shrink-0">
                 <span className="font-mono-nums text-xs font-semibold text-amber-300">
                   ★ {row.tier}
@@ -218,8 +330,11 @@ export function CommandBasesTab() {
                 <div className="text-[10px] uppercase text-slate-400">
                   {t('command.bases.colFund')}
                 </div>
-                <div className="font-mono-nums text-slate-100 truncate">
-                  {row.fund.toLocaleString(locale)} CR
+                <div className="font-mono-nums text-slate-100 break-words">
+                  {t('command.bases.fundCrWp', {
+                    cr: row.fund.toLocaleString(locale),
+                    wp: row.fundWp.toLocaleString(locale),
+                  })}
                 </div>
               </div>
               <div className="min-w-0">
@@ -254,9 +369,30 @@ export function CommandBasesTab() {
                 <span>{row.buildingText}</span>
               </div>
             </div>
+
+            {economyEnabled && (
+              <div className="pt-1 border-t border-slate-800/70">
+                <button
+                  type="button"
+                  data-testid={`command-base-aid-card-btn-${row.sectorId}`}
+                  onClick={() => setAidSectorId(row.sectorId)}
+                  className={aidButtonClass(row.danger, true)}
+                >
+                  {t('command.bases.aidBtn')}
+                </button>
+              </div>
+            )}
           </article>
         ))}
       </div>
+
+      {aidSectorId && (
+        <BaseAidDialog
+          sectorId={aidSectorId}
+          onClose={() => setAidSectorId(null)}
+          onSuccess={(msg) => setAidConfirmMsg(msg)}
+        />
+      )}
     </div>
   );
 }

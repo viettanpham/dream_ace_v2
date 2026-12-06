@@ -128,8 +128,10 @@ import {
   hireBaseSupport,
   recruitBaseGarrison,
   transferCommanderCreditsToNation,
+  transferNationToBase as applyTransferNationToBase,
   type BaseEconomyActionResult,
   type BaseEconomyPayer,
+  type TransferNationToBaseResult,
 } from '../engine/baseEconomy';
 import {
   cancelBaseBuild,
@@ -764,6 +766,11 @@ interface GameStoreState {
   ) => NationInboxActionResult;
   withdrawNationToCommander: (amount: number) => NationWithdrawResult;
   exchangeNationWp: (wp: number) => WpExchangeResult;
+  transferNationToBase: (
+    sectorId: string,
+    cr: number,
+    wp: number
+  ) => TransferNationToBaseResult;
   setPolicySlot: (slot: number, id: string | null) => PolicyActionResult;
   setPolicySlotAuto: (slot: number) => PolicyActionResult;
 
@@ -3673,6 +3680,37 @@ export const useGameStore = create<GameStoreState>()(
           ok: false,
           reason: res.reason,
           ...(res.remaining !== undefined ? { remaining: res.remaining } : {}),
+        };
+      },
+
+      transferNationToBase: (sectorId, cr, wp) => {
+        const state = get();
+        const res = applyTransferNationToBase(
+          state.pilot,
+          sectorId,
+          cr,
+          wp,
+          state.adminConfig.baseLife,
+          state.adminConfig.nation
+        );
+        if (res.ok && res.pilot) {
+          soundFx.playConfirm();
+          set({ pilot: res.pilot, hasSaveData: true });
+          return {
+            ok: true,
+            sentCr: res.sentCr,
+            sentWp: res.sentWp,
+            maxCr: res.maxCr,
+            maxWp: res.maxWp,
+          };
+        }
+        return {
+          ok: false,
+          ...(res.reason ? { reason: res.reason } : {}),
+          sentCr: res.sentCr,
+          sentWp: res.sentWp,
+          maxCr: res.maxCr,
+          maxWp: res.maxWp,
         };
       },
 

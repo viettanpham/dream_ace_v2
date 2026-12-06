@@ -58,6 +58,7 @@ import {
   BaseLifeTraitsBlock,
 } from './admin/BaseLifeAdminBlocks';
 import {
+  NationBaseAidBlock,
   NationBattleFundBlock,
   NationCouncilBlock,
   NationEnemyBlock,
@@ -5918,6 +5919,14 @@ export function AdminPanel() {
                   description={t('admin.nationSection.wpExchange.desc')}
                 >
                   <NationWpExchangeBlock onFlash={flash} />
+                </AdminSection>
+
+                <AdminSection
+                  id="nation-base-aid"
+                  title={t('admin.nationSection.baseAid.title')}
+                  description={t('admin.nationSection.baseAid.desc')}
+                >
+                  <NationBaseAidBlock onFlash={flash} />
                 </AdminSection>
               </AdminGroup>
             </div>

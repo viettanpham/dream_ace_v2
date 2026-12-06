@@ -4,6 +4,7 @@ import {
 } from '../data/managerEffects';
 import type {
   BattleKind,
+  NationBaseAidConfig,
   NationBattleFundConfig,
   NationBattleFundKindShare,
   NationConfig,
@@ -230,6 +231,9 @@ export const DEFAULT_NATION_CONFIG: NationConfig = {
     totalCapRatio: 1.0,
     autoCoverDeficit: true,
   },
+  baseAid: {
+    maxPctOfFund: 30,
+  },
 };
 
 function cloneEffects(list: readonly NationPolicyEffect[]): NationPolicyEffect[] {
@@ -324,6 +328,11 @@ export function cloneNationConfig(
       autoCoverDeficit:
         cfg.wpExchange?.autoCoverDeficit ??
         DEFAULT_NATION_CONFIG.wpExchange.autoCoverDeficit,
+    },
+    baseAid: {
+      maxPctOfFund:
+        cfg.baseAid?.maxPctOfFund ??
+        DEFAULT_NATION_CONFIG.baseAid!.maxPctOfFund,
     },
   };
 }
@@ -758,6 +767,15 @@ export function sanitizeNationConfig(raw?: unknown): NationConfig {
         : def.wpExchange.autoCoverDeficit,
   };
 
+  const rawBaseAid =
+    obj.baseAid && typeof obj.baseAid === 'object'
+      ? (obj.baseAid as Partial<NationBaseAidConfig>)
+      : {};
+  const defBaseAid = def.baseAid ?? { maxPctOfFund: 30 };
+  const baseAid: NationBaseAidConfig = {
+    maxPctOfFund: clampInt(rawBaseAid.maxPctOfFund, defBaseAid.maxPctOfFund, 0, 100),
+  };
+
   return {
     switches,
     managers,
@@ -770,5 +788,6 @@ export function sanitizeNationConfig(raw?: unknown): NationConfig {
     managerEffects,
     battleFund,
     wpExchange,
+    baseAid,
   };
 }

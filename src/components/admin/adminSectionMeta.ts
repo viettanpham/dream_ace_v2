@@ -22,6 +22,7 @@ import {
   Gauge,
   Gift,
   Globe,
+  HandCoins,
   Landmark,
   Languages,
   Layers,
@@ -1002,6 +1003,13 @@ export const ADMIN_SECTION_META: Record<string, AdminSectionMetaEntry> = {
     tab: 'nation',
     titleKey: 'admin.nationSection.wpExchange.title',
     descKey: 'admin.nationSection.wpExchange.desc',
+  },
+  'nation-base-aid': {
+    icon: HandCoins,
+    group: 'nation-fund',
+    tab: 'nation',
+    titleKey: 'admin.nationSection.baseAid.title',
+    descKey: 'admin.nationSection.baseAid.desc',
   },
 
   // formation / formation

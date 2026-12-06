@@ -4037,6 +4037,8 @@ export const EN_TRANSLATIONS = {
     'Insufficient upkeep funds at {sector}: 1 GEAR deserted.',
   'worldNews.wp_autocover':
     '{sector} converted {wp} WP → {cr} CR for garrison upkeep',
+  'worldNews.aid_base':
+    'Nation fund sent {cr} CR + {wp} WP aid to {sector}',
   'worldNews.building_done':
     'Completed {building} level {level} at {sector}.',
   'worldNews.mission_tuan_tra':
@@ -4726,9 +4728,34 @@ export const EN_TRANSLATIONS = {
   'command.bases.colSupply': 'Supply',
   'command.bases.colManagers': 'Base Manager',
   'command.bases.colBuilding': 'Constructing',
+  'command.bases.colAction': 'Action',
   'command.bases.deputy': 'Deputy',
   'command.bases.buildingProgress': '{name}… {days}d left',
   'command.bases.empty': 'No allied bases found.',
+  'command.bases.fundCrWp': '{cr} CR · {wp} WP',
+  'command.bases.statusUnderAttack': 'Under attack',
+  'command.bases.statusBesieged': 'Besieged',
+  'command.bases.statusDanger': 'Danger',
+  'command.bases.aidBtn': 'Emergency aid',
+  'command.bases.aidConfirm': 'Sent {cr} CR · {wp} WP emergency aid to {base}.',
+  'command.aidDialog.title': 'Emergency aid for base {base}',
+  'command.aidDialog.nationFundLine': 'Nation fund: {cr} CR · {wp} WP',
+  'command.aidDialog.baseFundLine': 'Base currently holds: {cr} CR · {wp} WP',
+  'command.aidDialog.maxLine':
+    'Max per aid: {pct}% of current fund = {cr} CR · {wp} WP',
+  'command.aidDialog.crLabel': 'CR',
+  'command.aidDialog.wpLabel': 'WP',
+  'command.aidDialog.maxBtn': 'Max',
+  'command.aidDialog.previewLine':
+    'After send: nation fund left {nationCr} CR · {nationWp} WP — base has {baseCr} CR · {baseWp} WP',
+  'command.aidDialog.overCap': 'Exceeds per-aid limit ({pct}%)',
+  'command.aidDialog.submitBtn': 'Send aid',
+  'command.aidDialog.cancelBtn': 'Cancel',
+  'command.aidDialog.reason.switch_off': 'Base economy is turned off',
+  'command.aidDialog.reason.not_allied': 'Base is no longer allied',
+  'command.aidDialog.reason.invalid_amount': 'Enter at least 1 CR or 1 WP to send',
+  'command.aidDialog.reason.no_money': 'Insufficient nation CR or WP',
+  'command.aidDialog.reason.over_cap': 'Exceeds per-aid limit ({pct}%)',
   'command.log.filter.all': 'All',
   'command.log.filter.raid': 'Raids',
   'command.log.filter.clash': 'Clashes',
@@ -4817,6 +4844,7 @@ export const EN_TRANSLATIONS = {
   'command.fund.kind.withdraw': 'Commander withdraw',
   'command.fund.kind.battle_tax': 'Battle tax',
   'command.fund.kind.wp_exchange': 'WP exchange',
+  'command.fund.kind.aid_base': 'Base aid',
   'command.fund.kind.merchant': 'Merchant',
   'command.fund.reason.switch_off': 'Feature is disabled',
   'command.fund.reason.invalid_amount': 'Invalid amount',
@@ -4921,6 +4949,7 @@ export const EN_TRANSLATIONS = {
   'admin.worldGen.enemyFaction.desc':
     'Leave empty to roll from the name pool by seed ("The Void" nickname stays unchanged)',
   'admin.worldGen.enemyFaction.random': 'Pick random enemy faction name',
+  'admin.worldGen.enemyCapital.random': 'Random name',
   'admin.worldGen.enemyFaction.exEmpty':
     'Leave empty: each world gets a name, e.g. {name}',
   'admin.worldGen.enemyFaction.exCustom': 'Enemy faction will be named: {name}',
@@ -5138,6 +5167,15 @@ export const EN_TRANSLATIONS = {
   'admin.nation.wpExchange.totalCapRatio': 'Total cap ratio',
   'admin.nation.wpExchange.totalCapRatioEx':
     'Your current cap: {rawCap} WP x {ratio} = {scaledCap} WP',
+
+  // BASE-AID-1 Admin Nation Base Aid
+  'admin.nationSection.baseAid.title': 'Base Aid',
+  'admin.nationSection.baseAid.desc':
+    'Max % of current nation fund (CR & WP) sent per emergency aid transfer to a base',
+  'admin.nation.baseAid.maxPctOfFund':
+    'Max per aid (% of current nation fund)',
+  'admin.nation.baseAid.maxPctEx':
+    'With 200,000 CR and 1,000 WP nation fund: max per transfer is {maxCr} CR and {maxWp} WP',
   'admin.nation.wpExchange.autoCoverDeficit':
     'Bases auto-exchange WP to pay garrison upkeep',
   'admin.nation.wpExchange.autoCoverHint': 'Not restricted by monthly cap',
@@ -5193,6 +5231,8 @@ export const EN_TRANSLATIONS = {
     'Monthly WP quota per base = Base + Level x PerLevel + Tier x PerTier.',
   'admin.hint.nation-wp-exchange.totalCapRatio':
     'Multiplier applied to the combined monthly WP exchange cap across all allied bases.',
+  'admin.hint.nation-base-aid.maxPctOfFund':
+    'Maximum percent of the current nation fund allowed in one emergency aid transfer to a base.',
   'admin.nation.managerEffects.liveRowEx':
     'At assigned base: {effect} ({result})',
   'admin.nation.policies.liveRowEx':

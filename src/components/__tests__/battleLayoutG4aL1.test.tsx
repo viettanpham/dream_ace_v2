@@ -133,6 +133,7 @@ function makeBattle(overrides: Partial<BattleState> = {}): BattleState {
     explodedUnitIds: [],
     isResolving: false,
     summary: null,
+    activeEventIds: [],
     ...overrides,
   };
 }
@@ -457,9 +458,12 @@ describe('G4a-L1: Battle main column layout fix & orange SP token', () => {
         })
       );
     });
-    expect(container!.innerHTML).toContain(SP_COLOR_TOKENS.barFillClass);
-    expect(container!.innerHTML).not.toContain('bg-purple');
-    expect(container!.innerHTML).not.toContain('text-purple');
+    const sheetHtml =
+      document.body.querySelector('[role="dialog"]')?.innerHTML ??
+      document.body.innerHTML;
+    expect(sheetHtml).toContain(SP_COLOR_TOKENS.barFillClass);
+    expect(sheetHtml).not.toContain('bg-purple');
+    expect(sheetHtml).not.toContain('text-purple');
 
     // CombatLogList SP cost tag
     const spLogEntry: CombatLogEntry = {

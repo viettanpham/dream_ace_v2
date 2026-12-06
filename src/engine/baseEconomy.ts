@@ -14,6 +14,7 @@ import type {
   NationLedgerEntry,
   PilotAccount,
   SectorDefinition,
+  TransferNationToBaseResult,
   WorldNewsEntry,
 } from '../types/game';
 import { sanitizeBaseLifeConfig } from './baseLifeConfig';
@@ -21,6 +22,7 @@ import { getBaseModifiers } from './baseModifiers';
 import { sanitizeNationConfig } from './nationConfig';
 import { appendNationLedger } from './nationInbox';
 export { computeMonthlyManagerSalaryTotal } from './managers';
+export type { TransferNationToBaseReason, TransferNationToBaseResult } from '../types/game';
 
 export type BaseEconomyPayer = 'base' | 'commander';
 
@@ -1000,6 +1002,130 @@ export function transferCommanderCreditsToNation(
       credits: pilot.credits - amt,
       nationFund: Math.max(0, Math.round((pilot.nationFund ?? 0) + amt)),
       nationLedger: nextLedger,
+    },
+  };
+}
+
+/**
+ * BASE-AID-1: emergency transfer from nation fund (CR & WP) to an allied base.
+ */
+export function transferNationToBase(
+  pilot: PilotAccount,
+  sectorId: string,
+  cr: number,
+  wp: number,
+  rawCfg?: Partial<BaseLifeConfig> | null,
+  rawNationCfg?: Partial<NationConfig> | null
+): TransferNationToBaseResult {
+  const cfg = sanitizeBaseLifeConfig(rawCfg);
+  const nationCfg = sanitizeNationConfig(rawNationCfg);
+  const nationFund = Math.max(0, Math.floor(pilot.nationFund ?? 0));
+  const nationWp = Math.max(0, Math.floor(pilot.nationWp ?? 0));
+  const maxPct = nationCfg.baseAid?.maxPctOfFund ?? 30;
+  const maxCr = Math.floor((nationFund * maxPct) / 100);
+  const maxWp = Math.floor((nationWp * maxPct) / 100);
+
+  if (!cfg.switches.economy) {
+    return { ok: false, reason: 'switch_off', sentCr: 0, sentWp: 0, maxCr, maxWp };
+  }
+  const st = pilot.baseStates?.[sectorId];
+  if (!st || st.faction !== 'allied' || !st.life) {
+    return { ok: false, reason: 'not_allied', sentCr: 0, sentWp: 0, maxCr, maxWp };
+  }
+  if (!Number.isFinite(cr) || !Number.isFinite(wp)) {
+    return {
+      ok: false,
+      reason: 'invalid_amount',
+      sentCr: 0,
+      sentWp: 0,
+      maxCr,
+      maxWp,
+    };
+  }
+  const sendCr = Math.floor(cr);
+  const sendWp = Math.floor(wp);
+  if (sendCr < 0 || sendWp < 0 || (sendCr === 0 && sendWp === 0)) {
+    return {
+      ok: false,
+      reason: 'invalid_amount',
+      sentCr: 0,
+      sentWp: 0,
+      maxCr,
+      maxWp,
+    };
+  }
+  if (sendCr > nationFund || sendWp > nationWp) {
+    return { ok: false, reason: 'no_money', sentCr: 0, sentWp: 0, maxCr, maxWp };
+  }
+  if (sendCr > maxCr || sendWp > maxWp) {
+    return { ok: false, reason: 'over_cap', sentCr: 0, sentWp: 0, maxCr, maxWp };
+  }
+
+  const day = Math.max(0, Math.floor(pilot.worldClock?.worldDay ?? 0));
+  const ledgerEntries: NationLedgerEntry[] = [];
+  if (sendCr > 0) {
+    ledgerEntries.push({
+      day,
+      kind: 'aid_base',
+      amount: -sendCr,
+      sectorId,
+    });
+  }
+  if (sendWp > 0) {
+    ledgerEntries.push({
+      day,
+      kind: 'aid_base',
+      amount: -sendWp,
+      currency: 'wp',
+      sectorId,
+    });
+  }
+  const nextLedger = appendNationLedger(
+    pilot.nationLedger,
+    ledgerEntries,
+    nationCfg.ledgerSize
+  );
+
+  const newsEntry: WorldNewsEntry = {
+    day,
+    kind: 'economy',
+    sectorId,
+    params: { type: 'aid_base', cr: sendCr, wp: sendWp },
+  };
+  const newsCap = Math.max(0, Math.floor(cfg.newsSize));
+  const mergedNews = [...(pilot.worldNews ?? []), newsEntry];
+  const nextWorldNews =
+    newsCap === 0
+      ? []
+      : mergedNews.length > newsCap
+        ? mergedNews.slice(mergedNews.length - newsCap)
+        : mergedNews;
+
+  const nextLife: BaseLifeState = {
+    ...st.life,
+    fund: Math.max(0, Math.round(st.life.fund + sendCr)),
+    fundWp: Math.max(0, Math.round((st.life.fundWp ?? 0) + sendWp)),
+  };
+
+  return {
+    ok: true,
+    sentCr: sendCr,
+    sentWp: sendWp,
+    maxCr,
+    maxWp,
+    pilot: {
+      ...pilot,
+      nationFund: Math.max(0, Math.round(nationFund - sendCr)),
+      nationWp: Math.max(0, Math.round(nationWp - sendWp)),
+      nationLedger: nextLedger,
+      worldNews: nextWorldNews,
+      baseStates: {
+        ...pilot.baseStates,
+        [sectorId]: {
+          ...st,
+          life: nextLife,
+        },
+      },
     },
   };
 }

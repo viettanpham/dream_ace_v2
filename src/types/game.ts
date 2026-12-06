@@ -1399,7 +1399,8 @@ export type NationLedgerKind =
   | 'withdraw'
   | 'battle_tax'
   | 'wp_exchange'
-  | 'merchant';
+  | 'merchant'
+  | 'aid_base';
 
 export interface NationLedgerEntry {
   day: number;
@@ -1455,6 +1456,23 @@ export interface WpExchangeResult {
   wpSpent?: number;
   crGained?: number;
   remaining?: number;
+}
+
+export type TransferNationToBaseReason =
+  | 'switch_off'
+  | 'not_allied'
+  | 'invalid_amount'
+  | 'no_money'
+  | 'over_cap';
+
+export interface TransferNationToBaseResult {
+  ok: boolean;
+  reason?: TransferNationToBaseReason;
+  pilot?: PilotAccount;
+  sentCr: number;
+  sentWp: number;
+  maxCr: number;
+  maxWp: number;
 }
 
 export interface PilotNationPoliciesState {
@@ -2790,6 +2808,10 @@ export interface NationWpExchangeConfig {
   autoCoverDeficit: boolean;
 }
 
+export interface NationBaseAidConfig {
+  maxPctOfFund: number;
+}
+
 export interface NationConfig {
   switches: NationSwitchesConfig;
   managers: NationManagersConfig;
@@ -2802,6 +2824,7 @@ export interface NationConfig {
   managerEffects?: Record<string, NationPolicyEffect[]>;
   battleFund: NationBattleFundConfig;
   wpExchange: NationWpExchangeConfig;
+  baseAid?: NationBaseAidConfig;
 }
 
 export interface ReinforcementsRange {

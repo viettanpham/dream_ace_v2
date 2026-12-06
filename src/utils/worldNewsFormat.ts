@@ -121,6 +121,12 @@ export function formatWorldNewsEntry(
           wp: Number(params.wp ?? 0).toLocaleString(locale),
           cr: Number(params.cr ?? 0).toLocaleString(locale),
         });
+      } else if (params.type === 'aid_base') {
+        body = t('worldNews.aid_base', {
+          sector,
+          cr: Number(params.cr ?? 0).toLocaleString(locale),
+          wp: Number(params.wp ?? 0).toLocaleString(locale),
+        });
       } else {
         body = t('map.life.intelFallback', { sector, kind: entry.kind });
       }

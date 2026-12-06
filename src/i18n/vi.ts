@@ -4039,6 +4039,8 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
     'Thiếu tiền nuôi quân ở {sector}: 1 GEAR rời đi.',
   'worldNews.wp_autocover':
     '{sector} đổi {wp} WP → {cr} CR để trả lương đồn trú',
+  'worldNews.aid_base':
+    'Quỹ quốc gia gửi {cr} CR + {wp} WP cứu viện {sector}',
   'worldNews.building_done':
     'Hoàn thành {building} cấp {level} ở {sector}.',
   'worldNews.mission_tuan_tra':
@@ -4727,9 +4729,34 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'command.bases.colSupply': 'Tiếp tế',
   'command.bases.colManagers': 'Trưởng căn cứ',
   'command.bases.colBuilding': 'Đang xây',
+  'command.bases.colAction': 'Hành động',
   'command.bases.deputy': 'Phó quan',
   'command.bases.buildingProgress': '{name}… còn {days} ngày',
   'command.bases.empty': 'Chưa có căn cứ đồng minh nào.',
+  'command.bases.fundCrWp': '{cr} CR · {wp} WP',
+  'command.bases.statusUnderAttack': 'Đang bị tấn công',
+  'command.bases.statusBesieged': 'Bị vây',
+  'command.bases.statusDanger': 'Nguy hiểm',
+  'command.bases.aidBtn': 'Cứu viện khẩn cấp',
+  'command.bases.aidConfirm': 'Đã gửi {cr} CR · {wp} WP cứu viện {base}.',
+  'command.aidDialog.title': 'Hỗ trợ khẩn cấp cho căn cứ {base}',
+  'command.aidDialog.nationFundLine': 'Quỹ quốc gia: {cr} CR · {wp} WP',
+  'command.aidDialog.baseFundLine': 'Căn cứ đang có: {cr} CR · {wp} WP',
+  'command.aidDialog.maxLine':
+    'Tối đa mỗi lần gửi: {pct}% quỹ hiện có = {cr} CR · {wp} WP',
+  'command.aidDialog.crLabel': 'CR',
+  'command.aidDialog.wpLabel': 'WP',
+  'command.aidDialog.maxBtn': 'Tối đa',
+  'command.aidDialog.previewLine':
+    'Sau khi gửi: quỹ quốc gia còn {nationCr} CR · {nationWp} WP — căn cứ có {baseCr} CR · {baseWp} WP',
+  'command.aidDialog.overCap': 'Vượt mức tối đa mỗi lần ({pct}%)',
+  'command.aidDialog.submitBtn': 'Gửi hỗ trợ',
+  'command.aidDialog.cancelBtn': 'Hủy',
+  'command.aidDialog.reason.switch_off': 'Kinh tế căn cứ đang tắt',
+  'command.aidDialog.reason.not_allied': 'Căn cứ không còn thuộc phe ta',
+  'command.aidDialog.reason.invalid_amount': 'Nhập ít nhất 1 CR hoặc 1 WP để gửi',
+  'command.aidDialog.reason.no_money': 'Quỹ quốc gia không đủ CR hoặc WP',
+  'command.aidDialog.reason.over_cap': 'Vượt mức tối đa mỗi lần ({pct}%)',
   'command.log.filter.all': 'Tất cả',
   'command.log.filter.raid': 'Tập kích',
   'command.log.filter.clash': 'Xung đột',
@@ -4818,6 +4845,7 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'command.fund.kind.withdraw': 'Rút về ví chỉ huy',
   'command.fund.kind.battle_tax': 'Thuế chiến trận',
   'command.fund.kind.wp_exchange': 'Đổi WP sang CR',
+  'command.fund.kind.aid_base': 'Cứu viện căn cứ',
   'command.fund.kind.merchant': 'Thương nhân',
   'command.fund.reason.switch_off': 'Chức năng đang tắt',
   'command.fund.reason.invalid_amount': 'Số tiền không hợp lệ',
@@ -4923,6 +4951,7 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.worldGen.enemyFaction.desc':
     'Để trống để hệ thống chọn ngẫu nhiên theo seed (biệt danh "The Void" vẫn giữ nguyên)',
   'admin.worldGen.enemyFaction.random': 'Chọn ngẫu nhiên tên phe địch',
+  'admin.worldGen.enemyCapital.random': 'Tên ngẫu nhiên',
   'admin.worldGen.enemyFaction.exEmpty':
     'Để trống: mỗi thế giới một tên, vd {name}',
   'admin.worldGen.enemyFaction.exCustom': 'Phe địch sẽ tên: {name}',
@@ -5140,6 +5169,15 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.nation.wpExchange.totalCapRatio': 'Tổng tỉ lệ trần',
   'admin.nation.wpExchange.totalCapRatioEx':
     'Hạn mức hiện tại của anh: {rawCap} WP x {ratio} = {scaledCap} WP',
+
+  // BASE-AID-1 Admin Nation Base Aid
+  'admin.nationSection.baseAid.title': 'Cứu viện căn cứ',
+  'admin.nationSection.baseAid.desc':
+    'Giới hạn % quỹ quốc gia (CR & WP) gửi hỗ trợ khẩn cấp mỗi lần cho một căn cứ',
+  'admin.nation.baseAid.maxPctOfFund':
+    'Tối đa mỗi lần gửi (% quỹ quốc gia hiện có)',
+  'admin.nation.baseAid.maxPctEx':
+    'Quỹ quốc gia 200.000 CR và 1.000 WP: mỗi lần gửi tối đa {maxCr} CR và {maxWp} WP',
   'admin.nation.wpExchange.autoCoverDeficit':
     'Căn cứ tự đổi WP để trả lương đồn trú',
   'admin.nation.wpExchange.autoCoverHint': 'Không bị hạn mức chặn',
@@ -5195,6 +5233,8 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
     'Hạn mức WP mỗi căn cứ góp vào trần tháng = Gốc + Cấp x Mỗi cấp + Bậc x Mỗi bậc.',
   'admin.hint.nation-wp-exchange.totalCapRatio':
     'Hệ số nhân lên tổng hạn mức đổi WP mỗi tháng của toàn bộ căn cứ đồng minh.',
+  'admin.hint.nation-base-aid.maxPctOfFund':
+    'Phần trăm tối đa của quỹ quốc gia hiện có được phép gửi cứu viện cho 1 căn cứ trong mỗi lần.',
   'admin.nation.managerEffects.liveRowEx':
     'Hiệu lực này tại căn cứ: {effect} ({result})',
   'admin.nation.policies.liveRowEx':

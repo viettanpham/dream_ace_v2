@@ -2843,3 +2843,80 @@ export function NationWpExchangeBlock({ onFlash }: NationBlockProps) {
     </div>
   );
 }
+
+export function NationBaseAidBlock({ onFlash }: NationBlockProps) {
+  const { lang, t, cfg, commitConfig } = useNationConfigEditor(onFlash);
+  const baseAid = cfg.baseAid ??
+    DEFAULT_NATION_CONFIG.baseAid ?? { maxPctOfFund: 30 };
+
+  const updateBaseAid = (patch: Partial<NonNullable<NationConfig['baseAid']>>) => {
+    commitConfig({
+      ...cfg,
+      baseAid: {
+        ...baseAid,
+        ...patch,
+      },
+    });
+  };
+
+  const resetSection = () => {
+    const def = cloneNationConfig(DEFAULT_NATION_CONFIG);
+    commitConfig(
+      {
+        ...cfg,
+        baseAid: def.baseAid ?? { maxPctOfFund: 30 },
+      },
+      t('admin.nation.resetBtn')
+    );
+  };
+
+  const sampleMaxCr = Math.floor((200_000 * baseAid.maxPctOfFund) / 100);
+  const sampleMaxWp = Math.floor((1_000 * baseAid.maxPctOfFund) / 100);
+
+  return (
+    <div
+      data-testid="admin-nation-base-aid-block"
+      className="space-y-3 min-w-0"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-[11px] text-slate-400">
+          {t('admin.nationSection.baseAid.desc')}
+        </span>
+        <ResetSectionButton
+          testId="admin-nation-reset-base-aid"
+          label={t('admin.nation.resetBtn')}
+          onClick={resetSection}
+        />
+      </div>
+
+      <div className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1.5 min-w-0">
+        <label className="block text-[11px] font-medium text-slate-300">
+          {t('admin.nation.baseAid.maxPctOfFund')}
+        </label>
+        <AdminFieldHint
+          testId="admin-hint-nation-base-aid-maxPctOfFund"
+          text={t('admin.hint.nation-base-aid.maxPctOfFund')}
+        />
+        <div className="max-w-[220px]">
+          <LiveNumberInput
+            testId="admin-nation-baseaid-maxPctOfFund"
+            value={baseAid.maxPctOfFund}
+            min={0}
+            max={100}
+            onCommit={(v) => updateBaseAid({ maxPctOfFund: v })}
+          />
+        </div>
+        <p
+          data-testid="admin-nation-baseaid-ex"
+          className="text-[11px] font-mono-nums text-emerald-300 break-words"
+        >
+          {t('admin.nation.baseAid.maxPctEx', {
+            maxCr: formatNum(sampleMaxCr, lang, 0),
+            maxWp: formatNum(sampleMaxWp, lang, 0),
+          })}
+        </p>
+      </div>
+    </div>
+  );
+}
+

@@ -734,3 +734,24 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/i18n/en.ts — BATCH-2 added matching English `log.battleEventsApplied`, `prestage.activeEventsTitle`, `battle.eventStrip.*`, 30 `admin.hint.*` hints, and 15 live example templates
 - src/components/__tests__/admindesc8.test.tsx — ADMIN-DESC-8 3 tests covering 30-hint+15-live `vi`/`en` parity, per-group hint rendering, and dynamic live examples
 - src/engine/__tests__/starterEvent.test.tsx — BATCH-2 Part C updated test 2 EXP-waste `BottomSheet` portal queries to `document.querySelector`
+- src/types/game.ts — BATCH-5 added `NationBaseAidConfig`, optional `NationConfig.baseAid`, `'aid_base'` in `NationLedgerKind`, and `TransferNationToBaseReason`/`TransferNationToBaseResult`
+- src/engine/nationConfig.ts — BATCH-5 added `DEFAULT_NATION_CONFIG.baseAid` (`maxPctOfFund: 30`), clone, and `0–100` sanitizer (`sanitizeNationConfig()`)
+- src/engine/nationInbox.ts — BATCH-5 added `'aid_base'` to `VALID_LEDGER_KINDS`
+- src/engine/baseEconomy.ts — BATCH-5 added `transferNationToBase()` (capped at `maxPctOfFund%` of current CR/WP, dual ledger entries, `'aid_base'` world news)
+- src/utils/worldNewsFormat.ts — BATCH-5 added `worldNews.aid_base` formatting branch in `formatWorldNewsEvent()`
+- src/store/useGameStore.ts — BATCH-5 added `transferNationToBase(sectorId, cr, wp)` store action
+- src/components/command/BaseAidDialog.tsx — BATCH-5 emergency nation-to-base aid modal (`BaseAidDialog`, live post-send preview, cap warning, `[Tối đa]` fill)
+- src/components/command/CommandBasesTab.tsx — BATCH-5 added `CR · WP` fund line, attack/besieged/danger chips, aid button + banner, and `BaseAidDialog` mount
+- src/components/admin/adminSectionMeta.ts — BATCH-5 added `'nation-base-aid'` (`HandCoins`) under `'nation-fund'` group
+- src/components/admin/NationAdminBlocks.tsx — BATCH-5 exported `NationBaseAidBlock` with `AdminFieldHint`, `0–100` cap input, live example, and reset
+- src/components/AdminPanel.tsx — BATCH-5 mounted `<AdminSection id="nation-base-aid">` inside `nation-fund` group
+- src/engine/mapGenerator.ts — BATCH-5 exported `getEnemyBaseNamePool(nameSetId)` returning the enemy base name pool with default fallback
+- src/components/admin/WorldGenAdminBlock.tsx — BATCH-5 added `world-gen-enemy-capital-random` 🎲 roll button (`handleRollEnemyCapitalName()`) beside enemy capital input
+- src/i18n/vi.ts — BATCH-5 added `worldNews.aid_base`, `command.bases.*`, `command.aidDialog.*`, `command.fund.kind.aid_base`, `admin.nationSection.baseAid.*`, `admin.nation.baseAid.*`, `admin.hint.nation-base-aid.maxPctOfFund`, and `admin.worldGen.enemyCapital.random`
+- src/i18n/en.ts — BATCH-5 added English translations matching all new `vi.ts` keys
+- src/engine/__tests__/batch5a.test.ts — BATCH-5 2 unit tests covering `transferNationToBase()` caps/ledger/news/guards and `sanitizeNationConfig().baseAid`
+- src/components/__tests__/batch5a.test.tsx — BATCH-5 UI test covering `BaseAidDialog` cap disable, `[Tối đa]` fill, and store action arguments
+- src/components/__tests__/batch5b.test.tsx — BATCH-5 UI test covering `world-gen-enemy-capital-random` 🎲 name roll and preview update
+- src/components/__tests__/battleLayoutG4aL1.test.tsx — BATCH-5 Part C fixed `makeBattle()` `activeEventIds: []` default and `document.body` portal query in `UnitDetailSheet` test
+- src/components/__tests__/prestageDialog.test.tsx — BATCH-5 Part C updated test 4 fixture (`baseStates: {}`, `'iron_citadel'`) and `PREP-3` non-`(ẩn)` status assertion
+
