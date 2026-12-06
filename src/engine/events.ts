@@ -237,9 +237,10 @@ function sanitizeEventModifier(raw: unknown): EventModifier | null {
       ? (rec.side as EventModifierSide)
       : 'player';
   const rawPct = isEnemyStrengthTarget ? Math.round(rec.percent) : rec.percent;
+  const finitePct = Number.isFinite(rawPct) ? rawPct : 0;
   return {
     target,
-    percent: Math.max(-99, Math.min(1000, rawPct)),
+    percent: Object.is(finitePct, -0) ? 0 : finitePct,
     side,
   };
 }
@@ -510,8 +511,8 @@ export function getActiveEvents(
 }
 
 /**
- * Computes additive stacked modifier total for (target, side), clamped to per-target cap
- * from adminConfig.eventCaps (default max +200%, min -90%).
+ * Computes additive stacked modifier total for (target, side) with no cap.
+ * adminConfig.eventCaps is ignored (kept only for backward schema compatibility).
  */
 export function getActiveModifiers(
   target: EventModifierTarget,
@@ -519,11 +520,6 @@ export function getActiveModifiers(
   ctx: EventEvalContext
 ): ActiveModifierResult {
   const querySide = toEventQuerySide(side);
-  const caps = sanitizeEventCaps(ctx.eventCaps ?? ctx.adminConfig?.eventCaps);
-  const rule = caps[target] ?? {
-    maxPct: DEFAULT_EVENT_CAP_MAX_PCT,
-    minPct: DEFAULT_EVENT_CAP_MIN_PCT,
-  };
   const threat = ctx.adminConfig?.threat;
   if (
     (target === 'enemyCount' && !threat?.enemyCountEnabled) ||
@@ -536,8 +532,8 @@ export function getActiveModifiers(
       percent: 0,
       multiplier: 1,
       capped: false,
-      capMinPct: rule.minPct,
-      capMaxPct: rule.maxPct,
+      capMinPct: -Infinity,
+      capMaxPct: Infinity,
       contributions: [],
     };
   }
@@ -551,6 +547,7 @@ export function getActiveModifiers(
     for (const mod of ev.modifiers) {
       if (mod.target !== target) continue;
       if (mod.side !== 'both' && mod.side !== querySide) continue;
+      if (!Number.isFinite(mod.percent)) continue;
       evSum += mod.percent;
       matched = true;
     }
@@ -566,16 +563,16 @@ export function getActiveModifiers(
     }
   }
 
-  const clampedPct = Math.max(rule.minPct, Math.min(rule.maxPct, rawPct));
+  const safeRawPct = Number.isFinite(rawPct) ? rawPct : 0;
   return {
     target,
     side: querySide,
-    rawPct,
-    percent: clampedPct,
-    multiplier: 1 + clampedPct / 100,
-    capped: clampedPct !== rawPct,
-    capMinPct: rule.minPct,
-    capMaxPct: rule.maxPct,
+    rawPct: safeRawPct,
+    percent: safeRawPct,
+    multiplier: 1 + safeRawPct / 100,
+    capped: false,
+    capMinPct: -Infinity,
+    capMaxPct: Infinity,
     contributions,
   };
 }
@@ -715,7 +712,7 @@ export function applyEventModifiersToBattleRewards(
     creditsGained: creditsRes.finalAmount,
     warPointsGained: wpRes.finalAmount,
     fullVictoryExp,
-    dropRateMult: dropMod.percent !== 0 ? dropMod.multiplier : 1,
+    dropRateMult: dropMod.percent !== 0 ? Math.max(0, dropMod.multiplier) : 1,
     lines: [...expRes.lines, ...creditsRes.lines, ...wpRes.lines],
     totals: {
       exp: expRes.totalDelta,
@@ -838,7 +835,7 @@ export function getEffectiveShopPriceMultiplier(
     nowMs,
   });
   if (mod.percent === 0) return baseMult;
-  return Math.max(0.1, baseMult * mod.multiplier);
+  return Math.max(0, baseMult * mod.multiplier);
 }
 
 const TARGET_SHORT_LABELS: Record<

@@ -5530,7 +5530,7 @@ export const EN_TRANSLATIONS = {
   'admin.hint.events.modTarget':
     'Choose affected stat or reward (EXP, Credit, WP, shop price, ATK/HP/Shield, enemy lvl/count).',
   'admin.hint.events.modPercent':
-    'Percentage shift or +GEAR levels: +50 gives x1.5, -20 gives x0.8.',
+    'No cap: the number you enter applies directly (+50 gives x1.5, -20 gives x0.8).',
   'admin.hint.events.modSide':
     'Target side (Player, Enemy, or Both; enemy level/count locks to Enemy).',
   'admin.hint.events.durationKind':
@@ -5797,6 +5797,82 @@ export const EN_TRANSLATIONS = {
     'Weight {x} adjusts same-type repeat chance in WP Market',
   'admin.supplyShop.wpMaxCopiesEx':
     'Same supply type appears in at most {x} WP Market slot(s)',
+  'admin.hint.crate-shop.chancePct':
+    'Chance each empty shop slot rolls a Supply Crate on restock.',
+  'admin.hint.crate-shop.maxSlots':
+    'Number of shop slots that can roll Supply Crates per restock.',
+  'admin.hint.crate-shop.maxPerSlot':
+    'Random crate quantity inside each rolled Supply Crate slot.',
+  'admin.hint.crate-shop.price':
+    'Fixed price for 1 Supply Crate on the WP or Credit shop counter.',
+  'admin.hint.crate-shop.factorEnabled':
+    'Auto-calculate Credit crate price as a percentage of estimated crate value.',
+  'admin.hint.crate-shop.factorPct':
+    'Percentage multiplied by expected crate value to set the Credit price.',
+  'admin.hint.card-shop.enabled':
+    'Enable the Skill Card shelf sold for War Points in the WP Market.',
+  'admin.hint.card-shop.baseRatePct':
+    'Base appear chance of skill unlock cards unlocked at level 1.',
+  'admin.hint.card-shop.stepPct':
+    'Percentage drop in appear chance for each unlock-level step.',
+  'admin.hint.card-shop.stepLevels':
+    'Number of skill unlock levels per appear-chance drop step.',
+  'admin.hint.card-shop.minRatePct':
+    'Minimum appear chance so high-level skill cards can still roll.',
+  'admin.hint.card-shop.chestsEnabled':
+    'Allow skill chests that open multiple random skill cards to appear.',
+  'admin.hint.card-shop.chestFactor':
+    'Multiplier applied to base card rate to determine chest drop chance.',
+  'admin.hint.card-shop.chestPriceMult':
+    'WP price multiplier relative to total value of cards inside the chest.',
+  'admin.hint.buff-cards.battlesPerCard':
+    'Number of battles buffed each time 1 buff card is activated.',
+  'admin.hint.buff-cards.maxStackBattles':
+    'Total buff battles that can stack for the same card kind.',
+  'admin.hint.buff-cards.priceMult':
+    'Multiplier applied to base WP price across all buff cards.',
+  'admin.hint.buff-cards.shopRates':
+    'T1 buff card appear rate, per-tier drop, and minimum floor rate.',
+  'admin.hint.buff-cards.tablePercent':
+    'Stat bonus percent (or +EXP%) granted by each buff card tier.',
+  'admin.hint.buff-cards.tableWp':
+    'Base WP price before multiplier for each buff card tier.',
+  'admin.hint.buff-cards.giftSelect':
+    'Select which buff card kind and tier to grant into pilot inventory.',
+  'admin.hint.buff-cards.giftQty':
+    'Number of buff cards added to inventory when clicking Grant Card.',
+  'admin.hint.card-tiers-medals.expValues':
+    'EXP gained when using EXP Cards of tier T1–T5.',
+  'admin.hint.card-tiers-medals.expMaxLevels':
+    'Gear level threshold that still receives full EXP from T1–T5 cards.',
+  'admin.hint.card-tiers-medals.creditValues':
+    'Credits gained when using Credit Cards of tier T1–T5.',
+  'admin.hint.card-tiers-medals.previewWastePct':
+    'Warning threshold for EXP overflow when a card exceeds level cap.',
+  'admin.hint.card-tiers-medals.showMonthReport':
+    'Toggle the monthly WP salary & medal summary popup at month start.',
+  'admin.hint.card-tiers-medals.medalWp':
+    'War Points received when redeeming Medals of tier T1–T5.',
+  'admin.hint.card-tiers-medals.bmWeights':
+    'Roll weight for each Medal tier when the Black Market opens.',
+  'admin.hint.card-tiers-medals.blackMarket':
+    'Medal spawn chance in Black Market and CR price per 1 WP value.',
+  'admin.hint.card-tiers-medals.salaryFormula':
+    'Formula parameters for monthly WP salary by held allied bases.',
+  'admin.hint.card-tiers-medals.medalDrops':
+    'Monthly medal rewards dropped by home base and sub-bases.',
+  'admin.hint.card-tiers-medals.tierUnlock':
+    'Map % or captured-base count required to unlock T3–T5 medal drops.',
+  'admin.hint.vouchers.createKind':
+    'Select whether the new voucher redeems for Credit or EXP.',
+  'admin.hint.vouchers.createFields':
+    'Voucher value granted, roll weight, and stock cap per restock.',
+  'admin.hint.vouchers.tableWeight':
+    'Roll weight of this voucher appearing in the WP Market (0 = off).',
+  'admin.hint.vouchers.tableMaxStock':
+    'Max quantity of this voucher purchasable in one restock.',
+  'admin.voucher.tableMaxStockEx':
+    'Each restock offers 1–{x} of this voucher',
 } as const;
 
 export type TranslationKey = keyof typeof EN_TRANSLATIONS;

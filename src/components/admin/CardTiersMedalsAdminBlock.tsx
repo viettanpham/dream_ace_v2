@@ -24,6 +24,7 @@ import type {
   MedalsConfig,
   MonthlyEconomyConfig,
 } from '../../types/game';
+import { AdminFieldHint } from './AdminFieldHint';
 
 interface CardTiersMedalsAdminBlockProps {
   onFlash?: (msg: string) => void;
@@ -188,6 +189,20 @@ export function CardTiersMedalsAdminBlock({
         <div className="text-xs font-bold text-amber-300">
           {t('admin.cardTiersMedals.cardTiersTitle')}
         </div>
+        <div className="space-y-0.5">
+          <AdminFieldHint
+            testId="admin-hint-card-tiers-medals-expValues"
+            text={t('admin.hint.card-tiers-medals.expValues')}
+          />
+          <AdminFieldHint
+            testId="admin-hint-card-tiers-medals-expMaxLevels"
+            text={t('admin.hint.card-tiers-medals.expMaxLevels')}
+          />
+          <AdminFieldHint
+            testId="admin-hint-card-tiers-medals-creditValues"
+            text={t('admin.hint.card-tiers-medals.creditValues')}
+          />
+        </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
           {TIERS.map((tier, idx) => {
@@ -296,6 +311,10 @@ export function CardTiersMedalsAdminBlock({
                 pct: cardCfg.previewWastePct,
               })}
             </span>
+            <AdminFieldHint
+              testId="admin-hint-card-tiers-medals-previewWastePct"
+              text={t('admin.hint.card-tiers-medals.previewWastePct')}
+            />
           </label>
 
           <label className="flex items-start gap-2.5 rounded border border-slate-800 bg-slate-950/70 p-2 cursor-pointer">
@@ -319,6 +338,10 @@ export function CardTiersMedalsAdminBlock({
                     : t('admin.cardTiersMedals.stateOff'),
                 })}
               </span>
+              <AdminFieldHint
+                testId="admin-hint-card-tiers-medals-showMonthReport"
+                text={t('admin.hint.card-tiers-medals.showMonthReport')}
+              />
             </span>
           </label>
         </div>
@@ -328,6 +351,16 @@ export function CardTiersMedalsAdminBlock({
       <div className="rounded-lg border border-slate-800 bg-[#080C14]/80 p-2.5 space-y-2.5">
         <div className="text-xs font-bold text-purple-300">
           {t('admin.cardTiersMedals.medalsTitle')}
+        </div>
+        <div className="space-y-0.5">
+          <AdminFieldHint
+            testId="admin-hint-card-tiers-medals-medalWp"
+            text={t('admin.hint.card-tiers-medals.medalWp')}
+          />
+          <AdminFieldHint
+            testId="admin-hint-card-tiers-medals-bmWeights"
+            text={t('admin.hint.card-tiers-medals.bmWeights')}
+          />
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
@@ -443,6 +476,10 @@ export function CardTiersMedalsAdminBlock({
             </span>
           </label>
         </div>
+        <AdminFieldHint
+          testId="admin-hint-card-tiers-medals-blackMarket"
+          text={t('admin.hint.card-tiers-medals.blackMarket')}
+        />
       </div>
 
       {/* Monthly Salary */}
@@ -516,6 +553,10 @@ export function CardTiersMedalsAdminBlock({
             </label>
           ))}
         </div>
+        <AdminFieldHint
+          testId="admin-hint-card-tiers-medals-salaryFormula"
+          text={t('admin.hint.card-tiers-medals.salaryFormula')}
+        />
       </div>
 
       {/* Monthly Medal Drops & Tier Unlocks */}
@@ -634,6 +675,10 @@ export function CardTiersMedalsAdminBlock({
             </span>
           </label>
         </div>
+        <AdminFieldHint
+          testId="admin-hint-card-tiers-medals-medalDrops"
+          text={t('admin.hint.card-tiers-medals.medalDrops')}
+        />
 
         {/* Tier 3/4/5 Unlock Thresholds */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
@@ -685,6 +730,10 @@ export function CardTiersMedalsAdminBlock({
             </div>
           ))}
         </div>
+        <AdminFieldHint
+          testId="admin-hint-card-tiers-medals-tierUnlock"
+          text={t('admin.hint.card-tiers-medals.tierUnlock')}
+        />
 
         {/* Live Monthly WP Estimate Line (20% & 60%) + Reset Button */}
         <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1 border-t border-slate-800/80">

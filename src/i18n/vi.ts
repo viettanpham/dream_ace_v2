@@ -5526,7 +5526,7 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.hint.events.modTarget':
     'Chọn chỉ số chịu tác động (EXP, Credit, WP, giá shop, ATK/HP/Khiên, cấp/số địch).',
   'admin.hint.events.modPercent':
-    'Mức tăng giảm % hoặc +cấp GEAR: nhập +50 thành x1.5, -20 thành x0.8.',
+    'Không giới hạn: số bạn nhập là số áp dụng (+50 thành x1.5, -20 thành x0.8).',
   'admin.hint.events.modSide':
     'Chọn phe nhận hiệu ứng (Phe ta, Phe địch hoặc Cả hai; số/cấp địch khóa phe Địch).',
   'admin.hint.events.durationKind':
@@ -5793,4 +5793,80 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
     'Trọng số {x} điều chỉnh độ lặp lại cùng loại trong Chợ WP',
   'admin.supplyShop.wpMaxCopiesEx':
     'Cùng 1 loại vật tư xuất hiện tối đa {x} ô trong Chợ WP',
+  'admin.hint.crate-shop.chancePct':
+    'Xác suất mỗi ô hàng trống xuất hiện Hòm tiếp tế khi restock.',
+  'admin.hint.crate-shop.maxSlots':
+    'Số ô hàng có thể quay ra Hòm tiếp tế trong mỗi đợt restock.',
+  'admin.hint.crate-shop.maxPerSlot':
+    'Số lượng hòm ngẫu nhiên trên mỗi ô hòm xuất hiện (từ 1 trở lên).',
+  'admin.hint.crate-shop.price':
+    'Giá bán cố định cho 1 Hòm tiếp tế trên quầy WP hoặc quầy Credit.',
+  'admin.hint.crate-shop.factorEnabled':
+    'Tự tính giá hòm Credit theo phần trăm giá trị ước tính ở cấp hiện tại.',
+  'admin.hint.crate-shop.factorPct':
+    'Phần trăm nhân với giá trị kỳ vọng của hòm để ra giá bán Credit.',
+  'admin.hint.card-shop.enabled':
+    'Bật quầy bán thẻ mở khóa kỹ năng bằng War Points trong Chợ WP.',
+  'admin.hint.card-shop.baseRatePct':
+    'Tỉ lệ xuất hiện cơ bản của thẻ kỹ năng mở khóa ở cấp 1.',
+  'admin.hint.card-shop.stepPct':
+    'Mức giảm % tỉ lệ xuất hiện sau mỗi nấc cấp mở khóa kỹ năng.',
+  'admin.hint.card-shop.stepLevels':
+    'Số cấp mở khóa kỹ năng tương ứng với 1 nấc giảm tỉ lệ.',
+  'admin.hint.card-shop.minRatePct':
+    'Tỉ lệ xuất hiện thấp nhất để thẻ cấp cao vẫn có cơ hội lên kệ.',
+  'admin.hint.card-shop.chestsEnabled':
+    'Cho phép xuất hiện rương mở ngẫu nhiên nhiều thẻ kỹ năng.',
+  'admin.hint.card-shop.chestFactor':
+    'Hệ số nhân tỉ lệ xuất hiện rương so với tỉ lệ nền của thẻ.',
+  'admin.hint.card-shop.chestPriceMult':
+    'Hệ số nhân giá WP của rương so với tổng giá thẻ bên trong.',
+  'admin.hint.buff-cards.battlesPerCard':
+    'Số trận chiến được hưởng buff mỗi khi kích hoạt 1 thẻ.',
+  'admin.hint.buff-cards.maxStackBattles':
+    'Tổng số trận buff tích dồn cho phép cho cùng một loại thẻ.',
+  'admin.hint.buff-cards.priceMult':
+    'Hệ số nhân trực tiếp vào giá WP gốc của toàn bộ thẻ buff.',
+  'admin.hint.buff-cards.shopRates':
+    'Tỉ lệ xuất hiện thẻ buff T1, mức giảm theo bậc và tỉ lệ sàn.',
+  'admin.hint.buff-cards.tablePercent':
+    'Phần trăm tăng chỉ số (hoặc +EXP) của từng loại thẻ buff theo bậc.',
+  'admin.hint.buff-cards.tableWp':
+    'Giá WP gốc trước khi nhân hệ số của từng loại thẻ buff theo bậc.',
+  'admin.hint.buff-cards.giftSelect':
+    'Chọn loại thẻ buff và bậc muốn cấp thử vào túi người chơi.',
+  'admin.hint.buff-cards.giftQty':
+    'Số lượng thẻ buff cấp thêm ngay vào túi khi bấm Tặng thẻ.',
+  'admin.hint.card-tiers-medals.expValues':
+    'Lượng EXP nhận được khi dùng Thẻ EXP bậc T1–T5.',
+  'admin.hint.card-tiers-medals.expMaxLevels':
+    'Mức cấp Gear còn được nhận trọn EXP từ thẻ bậc T1–T5.',
+  'admin.hint.card-tiers-medals.creditValues':
+    'Lượng Credit nhận được khi dùng Thẻ Credit bậc T1–T5.',
+  'admin.hint.card-tiers-medals.previewWastePct':
+    'Ngưỡng cảnh báo lãng phí EXP khi dùng thẻ sắp vượt cấp.',
+  'admin.hint.card-tiers-medals.showMonthReport':
+    'Bật/tắt bảng báo cáo thu nhập WP & huy chương mỗi đầu tháng mới.',
+  'admin.hint.card-tiers-medals.medalWp':
+    'Số War Points nhận được khi đổi Huy chương bậc T1–T5.',
+  'admin.hint.card-tiers-medals.bmWeights':
+    'Trọng số xuất hiện Huy chương bậc này khi quầy chợ đen mở bán.',
+  'admin.hint.card-tiers-medals.blackMarket':
+    'Xác suất ra Huy chương ở chợ đen và đơn giá CR cho mỗi 1 WP.',
+  'admin.hint.card-tiers-medals.salaryFormula':
+    'Thông số công thức tính lương WP hằng tháng theo số căn cứ giữ.',
+  'admin.hint.card-tiers-medals.medalDrops':
+    'Số lượng huy chương thưởng mỗi tháng từ căn cứ chính và căn cứ phụ.',
+  'admin.hint.card-tiers-medals.tierUnlock':
+    'Ngưỡng % bản đồ hoặc số căn cứ cần chiếm để mở rớt huy chương T3–T5.',
+  'admin.hint.vouchers.createKind':
+    'Chọn loại voucher mới sẽ quy đổi sang Credit hay EXP.',
+  'admin.hint.vouchers.createFields':
+    'Mệnh giá nhận được, trọng số quay và số lượng bày bán mỗi đợt.',
+  'admin.hint.vouchers.tableWeight':
+    'Trọng số quay xuất hiện của voucher này trong Chợ WP (0 = tắt).',
+  'admin.hint.vouchers.tableMaxStock':
+    'Số lượng voucher này có thể mua trong 1 đợt restock.',
+  'admin.voucher.tableMaxStockEx':
+    'Mỗi đợt restock bày bán 1–{x} voucher này',
 };

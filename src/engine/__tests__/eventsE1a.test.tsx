@@ -245,25 +245,25 @@ describe('TASK E1a — Global events: data model, state, modifiers applied once'
       events: [evA, evB],
     };
 
-    // EXP: 150 + 120 = 270 -> capped at +200%
+    // EXP: 150 + 120 = 270 (uncapped)
     const expMod = getActiveModifiers('exp', 'player', { adminConfig: admin });
     expect(expMod.rawPct).toBe(270);
-    expect(expMod.percent).toBe(200);
-    expect(expMod.multiplier).toBeCloseTo(3.0, 6);
-    expect(expMod.capped).toBe(true);
+    expect(expMod.percent).toBe(270);
+    expect(expMod.multiplier).toBeCloseTo(3.7, 6);
+    expect(expMod.capped).toBe(false);
     expect(expMod.contributions).toHaveLength(2);
 
-    // shopPrice: -60 + -50 = -110 -> floored at -90% (0.1x)
+    // shopPrice: -60 + -50 = -110 (uncapped modifier; final shop multiplier floored at 0)
     const shopMod = getActiveModifiers('shopPrice', 'player', {
       adminConfig: admin,
     });
     expect(shopMod.rawPct).toBe(-110);
-    expect(shopMod.percent).toBe(-90);
-    expect(shopMod.multiplier).toBeCloseTo(0.1, 6);
-    expect(shopMod.capped).toBe(true);
-    expect(getEffectiveShopPriceMultiplier(null, admin)).toBeCloseTo(0.1, 6);
+    expect(shopMod.percent).toBe(-110);
+    expect(shopMod.multiplier).toBeCloseTo(-0.1, 6);
+    expect(shopMod.capped).toBe(false);
+    expect(getEffectiveShopPriceMultiplier(null, admin)).toBe(0);
 
-    // Custom cap override in adminConfig.eventCaps
+    // adminConfig.eventCaps is ignored (uncapped)
     const customCapAdmin: Partial<AdminConfig> = {
       ...admin,
       eventCaps: {
@@ -274,8 +274,8 @@ describe('TASK E1a — Global events: data model, state, modifiers applied once'
     const expCustom = getActiveModifiers('exp', 'player', {
       adminConfig: customCapAdmin,
     });
-    expect(expCustom.percent).toBe(100);
-    expect(expCustom.capped).toBe(true);
+    expect(expCustom.percent).toBe(270);
+    expect(expCustom.capped).toBe(false);
 
     // Scope checks: { base } matches only that sector; { region } treated as global
     const baseOnly = makeEvent({

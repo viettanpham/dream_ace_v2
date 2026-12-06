@@ -704,4 +704,15 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/store/useGameStore.ts — SKILL-DEFAULT-30 preserved `skillMaxV30` in `adminUpdateConfig` and ran `applyDefaultSkillMaxV30` next to `applyDefaultSwitchesOn` in `onRehydrateStorage`
 - src/engine/__tests__/skillcap1.test.ts — SKILL-DEFAULT-30 updated default `BALANCE_CONFIG.skillMaxLevel` / `sanitizeSkillMaxLevel(undefined)` assertions from `5` to `30`
 - src/engine/__tests__/skillDefault30.test.ts — SKILL-DEFAULT-30 3 tests covering default `30`, one-time saved `5 -> 30` with persistent edit to `5`, and preservation of saved `12`
-
+- src/engine/events.ts — EVENT-NOCAP-1 removed percent clamping in `sanitizeEventModifier`/`getActiveModifiers` (`capped=false`, `capMinPct=-Infinity`, `capMaxPct=Infinity`), floored `dropRateMult` & `getEffectiveShopPriceMultiplier` at `0`
+- src/components/admin/EventsAdminBlock.tsx — EVENT-NOCAP-1 matched modifier multiplier preview technical floor (`0.1` for `damage`, `0` otherwise)
+- src/engine/__tests__/eventsE1a.test.tsx — EVENT-NOCAP-1 updated test 3 cap expectations to uncapped stacking & ignored `eventCaps`
+- src/engine/__tests__/eventNoCap1.test.ts — EVENT-NOCAP-1 3 tests for `+300%` combat damage (`4x`), stacked `+300%` EXP, and `-95%`/`-150%` floors
+- src/components/admin/CrateShopAdminBlock.tsx — ADMIN-DESC-7b added 6 `AdminFieldHint`s across crate shop controls
+- src/components/admin/CardShopAdminBlock.tsx — ADMIN-DESC-7b added 8 `AdminFieldHint`s across skill card & chest shop controls
+- src/components/admin/BuffCardsAdminBlock.tsx — ADMIN-DESC-7b added 8 `AdminFieldHint`s across buff duration/stack/price, shop rates, table groups, and gift controls
+- src/components/admin/CardTiersMedalsAdminBlock.tsx — ADMIN-DESC-7b added 11 `AdminFieldHint`s across card tiers, medals/black market, salary, and drops/unlocks
+- src/components/admin/VoucherAdminBlock.tsx — ADMIN-DESC-7b added 4 `AdminFieldHint`s and per-row `maxStock` live example line
+- src/i18n/vi.ts — BATCH-1 updated `admin.hint.events.modPercent` (unlimited) and added 37 `admin.hint.*` Shop hints + `admin.voucher.tableMaxStockEx`
+- src/i18n/en.ts — BATCH-1 updated matching `admin.hint.events.modPercent` and added 37 `admin.hint.*` Shop hints + `admin.voucher.tableMaxStockEx`
+- src/components/__tests__/admindesc7b.test.tsx — ADMIN-DESC-7b 3 tests covering 38-key `vi`/`en` parity, 5-section hint rendering, and dynamic voucher `maxStock` live example

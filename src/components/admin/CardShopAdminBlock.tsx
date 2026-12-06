@@ -19,6 +19,7 @@ import type {
   CardShopChestsConfig,
   CardShopKindConfig,
 } from '../../types/game';
+import { AdminFieldHint } from './AdminFieldHint';
 
 interface CardShopAdminBlockProps {
   onFlash?: (msg: string) => void;
@@ -132,6 +133,10 @@ export function CardShopAdminBlock({ onFlash }: CardShopAdminBlockProps) {
           {t('admin.cardShop.enabled')}
         </span>
       </label>
+      <AdminFieldHint
+        testId="admin-hint-card-shop-enabled"
+        text={t('admin.hint.card-shop.enabled')}
+      />
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
         {KINDS.map((kind) => {
@@ -180,6 +185,10 @@ export function CardShopAdminBlock({ onFlash }: CardShopAdminBlockProps) {
                 >
                   {t('admin.cardShop.exBase', { rate: baseRate })}
                 </p>
+                <AdminFieldHint
+                  testId={`admin-hint-card-shop-${kind}-baseRatePct`}
+                  text={t('admin.hint.card-shop.baseRatePct')}
+                />
               </label>
 
               <label className="block space-y-1">
@@ -208,6 +217,10 @@ export function CardShopAdminBlock({ onFlash }: CardShopAdminBlockProps) {
                     rate: lv30Rate,
                   })}
                 </p>
+                <AdminFieldHint
+                  testId={`admin-hint-card-shop-${kind}-stepPct`}
+                  text={t('admin.hint.card-shop.stepPct')}
+                />
               </label>
 
               <label className="block space-y-1">
@@ -234,6 +247,10 @@ export function CardShopAdminBlock({ onFlash }: CardShopAdminBlockProps) {
                     rate: twoStepRate,
                   })}
                 </p>
+                <AdminFieldHint
+                  testId={`admin-hint-card-shop-${kind}-stepLevels`}
+                  text={t('admin.hint.card-shop.stepLevels')}
+                />
               </label>
 
               <label className="block space-y-1">
@@ -261,6 +278,10 @@ export function CardShopAdminBlock({ onFlash }: CardShopAdminBlockProps) {
                     min: kindCfg.minRatePct,
                   })}
                 </p>
+                <AdminFieldHint
+                  testId={`admin-hint-card-shop-${kind}-minRatePct`}
+                  text={t('admin.hint.card-shop.minRatePct')}
+                />
               </label>
             </div>
           );
@@ -297,6 +318,10 @@ export function CardShopAdminBlock({ onFlash }: CardShopAdminBlockProps) {
             {t('admin.cardShop.chestsEnabled')}
           </span>
         </label>
+        <AdminFieldHint
+          testId="admin-hint-card-shop-chestsEnabled"
+          text={t('admin.hint.card-shop.chestsEnabled')}
+        />
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
           <label className="block space-y-1">
@@ -330,6 +355,10 @@ export function CardShopAdminBlock({ onFlash }: CardShopAdminBlockProps) {
                 })}
               </p>
             </div>
+            <AdminFieldHint
+              testId="admin-hint-card-shop-chestFactor"
+              text={t('admin.hint.card-shop.chestFactor')}
+            />
           </label>
 
           <label className="block space-y-1">
@@ -363,6 +392,10 @@ export function CardShopAdminBlock({ onFlash }: CardShopAdminBlockProps) {
                 })}
               </p>
             </div>
+            <AdminFieldHint
+              testId="admin-hint-card-shop-chestPriceMult"
+              text={t('admin.hint.card-shop.chestPriceMult')}
+            />
           </label>
         </div>
 

@@ -738,7 +738,10 @@ export function EventsAdminBlock({
               const isSwitchOff =
                 (isEnemyCount && !threatCfg.enemyCountEnabled) ||
                 (isEnemyGear && !threatCfg.enemyGearEnabled);
-              const mult = Math.max(0.01, 1 + (mod.percent || 0) / 100).toFixed(2);
+              const mult = Math.max(
+                mod.target === 'damage' ? 0.1 : 0,
+                1 + (mod.percent || 0) / 100
+              ).toFixed(2);
               return (
                 <div
                   key={idx}

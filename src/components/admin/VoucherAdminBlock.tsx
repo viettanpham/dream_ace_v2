@@ -18,6 +18,7 @@ import type {
   VoucherKind,
   VoucherWeightMode,
 } from '../../types/game';
+import { AdminFieldHint } from './AdminFieldHint';
 
 export interface VoucherAdminBlockProps {
   adminConfig: AdminConfig;
@@ -370,6 +371,10 @@ export function VoucherAdminBlock({
               <option value="credit">{t('shop.voucherKindCredit')}</option>
               <option value="exp">{t('shop.voucherKindExp')}</option>
             </select>
+            <AdminFieldHint
+              testId="admin-hint-vouchers-createKind"
+              text={t('admin.hint.vouchers.createKind')}
+            />
           </label>
 
           <label className="space-y-1 block">
@@ -439,6 +444,10 @@ export function VoucherAdminBlock({
             </p>
           </label>
         </div>
+        <AdminFieldHint
+          testId="admin-hint-vouchers-createFields"
+          text={t('admin.hint.vouchers.createFields')}
+        />
 
         <button
           type="button"
@@ -455,6 +464,16 @@ export function VoucherAdminBlock({
       <div className="space-y-2 min-w-0">
         <div className="text-xs font-semibold text-slate-200">
           {t('admin.voucher.tableTitle', { count: allVouchers.length })}
+        </div>
+        <div className="space-y-0.5">
+          <AdminFieldHint
+            testId="admin-hint-vouchers-tableWeight"
+            text={t('admin.hint.vouchers.tableWeight')}
+          />
+          <AdminFieldHint
+            testId="admin-hint-vouchers-tableMaxStock"
+            text={t('admin.hint.vouchers.tableMaxStock')}
+          />
         </div>
         <div className="overflow-x-auto rounded border border-slate-800 bg-slate-950/60">
           <table
@@ -553,6 +572,12 @@ export function VoucherAdminBlock({
                         }}
                         className="w-16 h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100"
                       />
+                      <p
+                        data-testid={`admin-voucher-maxStock-ex-${v.id}`}
+                        className="text-[10px] font-mono-nums text-emerald-300 mt-0.5 leading-tight"
+                      >
+                        {t('admin.voucher.tableMaxStockEx', { x: maxStockVal })}
+                      </p>
                     </td>
                     <td
                       data-testid={`admin-voucher-chance-${v.id}`}
