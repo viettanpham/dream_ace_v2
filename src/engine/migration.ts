@@ -1016,6 +1016,7 @@ export function createDefaultAdminConfig(): AdminConfig {
     nation: cloneNationConfig(DEFAULT_NATION_CONFIG),
     switchesOnV1: true,
     skillMaxV30: true,
+    intelBagMigrated: true,
     showRawI18nKeys: false,
   };
 }
@@ -1115,6 +1116,67 @@ export function applyDefaultSkillMaxV30(adminConfig: AdminConfig): AdminConfig {
   };
 }
 
+export function sanitizeIntelBagMigrated(raw: unknown): boolean {
+  return raw === true;
+}
+
+export function applyIntelBagMigration(
+  adminConfig: AdminConfig,
+  rawPrestage?: unknown
+): AdminConfig {
+  if (adminConfig.intelBagMigrated === true) {
+    return adminConfig;
+  }
+  const baseNation = sanitizeNationConfig(adminConfig.nation);
+  const srcPrestage =
+    rawPrestage && typeof rawPrestage === 'object' && !Array.isArray(rawPrestage)
+      ? (rawPrestage as Record<string, unknown>)
+      : adminConfig.prestage && typeof adminConfig.prestage === 'object'
+        ? (adminConfig.prestage as unknown as Record<string, unknown>)
+        : {};
+
+  const parseOldLevel = (rawVal: unknown): number | undefined => {
+    const n = Number(rawVal);
+    return Number.isFinite(n) ? Math.round(n) : undefined;
+  };
+  const hintVal = parseOldLevel(srcPrestage.enemyBagHintLevel);
+  const countVal = parseOldLevel(srcPrestage.enemyBagCountLevel);
+
+  const curRows = baseNation.intelFeatures ?? [];
+  const nextRows = curRows.map((row) => {
+    if (row.key === 'bagRecovery' && hintVal !== undefined) {
+      if (hintVal >= 4) {
+        return { ...row, enabled: false };
+      }
+      return {
+        ...row,
+        minLevel: Math.max(1, Math.min(3, hintVal)) as 1 | 2 | 3,
+        enabled: true,
+      };
+    }
+    if (row.key === 'bagFull' && countVal !== undefined) {
+      if (countVal >= 4) {
+        return { ...row, enabled: false };
+      }
+      return {
+        ...row,
+        minLevel: Math.max(1, Math.min(3, countVal)) as 1 | 2 | 3,
+        enabled: true,
+      };
+    }
+    return row;
+  });
+
+  return {
+    ...adminConfig,
+    nation: {
+      ...baseNation,
+      intelFeatures: nextRows,
+    },
+    intelBagMigrated: true,
+  };
+}
+
 export function applyDefaultAutoSuppliesOnToPilot(
   pilot: PilotAccount
 ): PilotAccount {
@@ -1168,6 +1230,7 @@ export function cloneAdminConfig(
     nation: cfg.nation ? cloneNationConfig(cfg.nation) : undefined,
     switchesOnV1: sanitizeSwitchesOnV1(cfg.switchesOnV1),
     skillMaxV30: sanitizeSkillMaxV30(cfg.skillMaxV30),
+    intelBagMigrated: sanitizeIntelBagMigrated(cfg.intelBagMigrated),
   };
 }
 
@@ -1547,15 +1610,19 @@ export function migrateV15ToV16(
       ? rawPilot.eventState
       : state.pilot.eventState
   );
-  const nextAdminWithEvents = applyDefaultSkillMaxV30(
-    applyDefaultSwitchesOn({
-      ...state.adminConfig,
-      events: nextEvents,
-      eventCaps: nextEventCaps,
-      eventTimezone: nextEventTimezone,
-      switchesOnV1: sanitizeSwitchesOnV1(rawAdmin.switchesOnV1),
-      skillMaxV30: sanitizeSkillMaxV30(rawAdmin.skillMaxV30),
-    })
+  const nextAdminWithEvents = applyIntelBagMigration(
+    applyDefaultSkillMaxV30(
+      applyDefaultSwitchesOn({
+        ...state.adminConfig,
+        events: nextEvents,
+        eventCaps: nextEventCaps,
+        eventTimezone: nextEventTimezone,
+        switchesOnV1: sanitizeSwitchesOnV1(rawAdmin.switchesOnV1),
+        skillMaxV30: sanitizeSkillMaxV30(rawAdmin.skillMaxV30),
+        intelBagMigrated: sanitizeIntelBagMigrated(rawAdmin.intelBagMigrated),
+      })
+    ),
+    rawAdmin.prestage
   );
   return {
     ...state,
@@ -1852,10 +1919,14 @@ export function migrateSaveData(
     nation: sanitizeNationConfig(rawAdmin.nation),
     switchesOnV1: hadSwitchesOnV1,
     skillMaxV30: hadSkillMaxV30,
+    intelBagMigrated: sanitizeIntelBagMigrated(rawAdmin.intelBagMigrated),
     showRawI18nKeys: Boolean(rawAdmin.showRawI18nKeys),
   };
-  const adminConfig = applyDefaultSkillMaxV30(
-    applyDefaultSwitchesOn(rawBuiltAdminConfig)
+  const adminConfig = applyIntelBagMigration(
+    applyDefaultSkillMaxV30(
+      applyDefaultSwitchesOn(rawBuiltAdminConfig)
+    ),
+    rawAdmin.prestage
   );
 
   const rawInvFilter = (raw.inventoryFilterState ?? {}) as Partial<InventoryFilterState>;

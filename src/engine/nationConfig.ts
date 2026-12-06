@@ -4,6 +4,7 @@ import {
 } from '../data/managerEffects';
 import type {
   BattleKind,
+  IntelFeatureKey,
   NationBaseAidConfig,
   NationBattleFundConfig,
   NationBattleFundKindShare,
@@ -15,6 +16,7 @@ import type {
   NationInboxActionKey,
   NationInboxConfig,
   NationInboxKind,
+  NationIntelFeatureRow,
   NationManagersConfig,
   NationPoliciesConfig,
   NationPolicyDef,
@@ -41,6 +43,47 @@ const NATION_DOMAINS: readonly NationDomain[] = [
   'civil',
   'intel',
 ];
+
+export const INTEL_FEATURE_KEYS: readonly IntelFeatureKey[] = [
+  'mgrName',
+  'mgrPortrait',
+  'mgrEffects',
+  'mgrStats',
+  'mgrOrigin',
+  'mgrQuote',
+  'leaderDoctrine',
+  'leaderApproval',
+  'bagRecovery',
+  'bagFull',
+  'baseGarrison',
+  'baseSiege',
+  'baseBuildings',
+  'baseSecurity',
+];
+
+const INTEL_FEATURE_KEY_SET = new Set<string>(INTEL_FEATURE_KEYS);
+
+export const DEFAULT_INTEL_FEATURES: readonly NationIntelFeatureRow[] = [
+  { key: 'mgrName', minLevel: 1, enabled: true },
+  { key: 'mgrPortrait', minLevel: 2, enabled: true },
+  { key: 'mgrEffects', minLevel: 2, enabled: true },
+  { key: 'mgrStats', minLevel: 3, enabled: true },
+  { key: 'mgrOrigin', minLevel: 3, enabled: true },
+  { key: 'mgrQuote', minLevel: 3, enabled: true },
+  { key: 'leaderDoctrine', minLevel: 2, enabled: true },
+  { key: 'leaderApproval', minLevel: 3, enabled: true },
+  { key: 'bagRecovery', minLevel: 2, enabled: true },
+  { key: 'bagFull', minLevel: 3, enabled: true },
+  { key: 'baseGarrison', minLevel: 2, enabled: true },
+  { key: 'baseSiege', minLevel: 3, enabled: true },
+  { key: 'baseBuildings', minLevel: 3, enabled: true },
+  { key: 'baseSecurity', minLevel: 3, enabled: true },
+];
+
+const DEFAULT_INTEL_FEATURE_BY_KEY = new Map<
+  IntelFeatureKey,
+  NationIntelFeatureRow
+>(DEFAULT_INTEL_FEATURES.map((r) => [r.key, r]));
 
 const NATION_INBOX_KINDS: readonly NationInboxKind[] = [
   'subsidy',
@@ -223,6 +266,7 @@ export const DEFAULT_NATION_CONFIG: NationConfig = {
     taxWpPct: 30,
     capCrPerBaseMonth: 0,
     capWpPerBaseMonth: 0,
+    baseWpMonthlyMult: 10,
   },
   wpExchange: {
     rateCrPerWp: 20,
@@ -234,6 +278,7 @@ export const DEFAULT_NATION_CONFIG: NationConfig = {
   baseAid: {
     maxPctOfFund: 30,
   },
+  intelFeatures: DEFAULT_INTEL_FEATURES.map((r) => ({ ...r })),
 };
 
 function cloneEffects(list: readonly NationPolicyEffect[]): NationPolicyEffect[] {
@@ -312,6 +357,10 @@ export function cloneNationConfig(
         cfg.battleFund?.capCrPerBaseMonth ?? DEFAULT_NATION_CONFIG.battleFund.capCrPerBaseMonth,
       capWpPerBaseMonth:
         cfg.battleFund?.capWpPerBaseMonth ?? DEFAULT_NATION_CONFIG.battleFund.capWpPerBaseMonth,
+      baseWpMonthlyMult:
+        cfg.battleFund?.baseWpMonthlyMult ??
+        DEFAULT_NATION_CONFIG.battleFund.baseWpMonthlyMult ??
+        10,
     },
     wpExchange: {
       rateCrPerWp:
@@ -334,6 +383,11 @@ export function cloneNationConfig(
         cfg.baseAid?.maxPctOfFund ??
         DEFAULT_NATION_CONFIG.baseAid!.maxPctOfFund,
     },
+    intelFeatures: (cfg.intelFeatures ?? DEFAULT_INTEL_FEATURES).map((r) => ({
+      key: r.key,
+      minLevel: r.minLevel,
+      enabled: r.enabled,
+    })),
   };
 }
 
@@ -728,6 +782,11 @@ export function sanitizeNationConfig(raw?: unknown): NationConfig {
       def.battleFund.capWpPerBaseMonth,
       0
     ),
+    baseWpMonthlyMult: clampFloat(
+      rawBattleFund.baseWpMonthlyMult,
+      def.battleFund.baseWpMonthlyMult ?? 10,
+      0
+    ),
   };
 
   const rawWpExchange =
@@ -776,6 +835,28 @@ export function sanitizeNationConfig(raw?: unknown): NationConfig {
     maxPctOfFund: clampInt(rawBaseAid.maxPctOfFund, defBaseAid.maxPctOfFund, 0, 100),
   };
 
+  let intelFeatures: NationIntelFeatureRow[];
+  if (!Array.isArray(obj.intelFeatures)) {
+    intelFeatures = DEFAULT_INTEL_FEATURES.map((r) => ({ ...r }));
+  } else {
+    const seenKeys = new Set<IntelFeatureKey>();
+    intelFeatures = [];
+    for (const rawRow of obj.intelFeatures) {
+      if (!rawRow || typeof rawRow !== 'object') continue;
+      const r = rawRow as Partial<NationIntelFeatureRow>;
+      if (typeof r.key !== 'string' || !INTEL_FEATURE_KEY_SET.has(r.key)) {
+        continue;
+      }
+      const key = r.key as IntelFeatureKey;
+      if (seenKeys.has(key)) continue;
+      seenKeys.add(key);
+      const defRow = DEFAULT_INTEL_FEATURE_BY_KEY.get(key)!;
+      const minLevel = clampInt(r.minLevel, defRow.minLevel, 1, 3) as 1 | 2 | 3;
+      const enabled = typeof r.enabled === 'boolean' ? r.enabled : defRow.enabled;
+      intelFeatures.push({ key, minLevel, enabled });
+    }
+  }
+
   return {
     switches,
     managers,
@@ -789,5 +870,6 @@ export function sanitizeNationConfig(raw?: unknown): NationConfig {
     battleFund,
     wpExchange,
     baseAid,
+    intelFeatures,
   };
 }

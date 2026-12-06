@@ -7,14 +7,17 @@ import {
 } from '../data/characterRoster';
 import { getActiveMap, getMapNodeById, getMapNodes } from '../data/maps';
 import type {
+  AdminConfig,
   BaseEffectRow,
   BaseLifeConfig,
   BaseRuntimeState,
   BattleKind,
   EnemyLeaderHistoryEntry,
   EnemyLeaderHistoryReason,
+  IntelFeatureKey,
   NationConfig,
   NationEnemyWeightsConfig,
+  NationIntelFeatureRow,
   PilotAccount,
   PilotEnemyFactionState,
   PilotEnemyManagersState,
@@ -38,7 +41,13 @@ import {
   computeRawManagerFit,
   getBaseTierForManagerSeats,
 } from './managers';
-import { DEFAULT_NATION_CONFIG, sanitizeNationConfig } from './nationConfig';
+import {
+  DEFAULT_INTEL_FEATURES,
+  DEFAULT_NATION_CONFIG,
+  INTEL_FEATURE_KEYS,
+  sanitizeNationConfig,
+} from './nationConfig';
+export { INTEL_FEATURE_KEYS };
 
 export const ENEMY_FACTION_HISTORY_CAP = 20;
 const ENEMY_LEADER_NEWS_SECTOR_ID = 'enemy_hq';
@@ -748,6 +757,7 @@ export interface EnemyIntelDescription {
   showTitle: boolean;
   showPortrait: boolean;
   showEffects: boolean;
+  showDoctrine: boolean;
   showStats: boolean;
   showOrigin: boolean;
   showQuote: boolean;
@@ -852,32 +862,52 @@ export function getEnemyLeaderIntel(
   return maxLevel;
 }
 
+export function canSeeIntel(
+  key: IntelFeatureKey,
+  level: number,
+  adminCfg?: Pick<AdminConfig, 'nation'> | null
+): boolean {
+  const rawRows = adminCfg?.nation?.intelFeatures;
+  const rows: readonly NationIntelFeatureRow[] = Array.isArray(rawRows)
+    ? rawRows
+    : DEFAULT_INTEL_FEATURES;
+  const row = rows.find((r) => r && r.key === key);
+  if (!row || !row.enabled) return false;
+  const minLvl = Math.max(1, Math.min(3, Math.round(row.minLevel ?? 1)));
+  return level >= minLvl;
+}
+
 /**
  * Maps an intel level (0..3) and subject kind (`'manager'` | `'leader'`)
- * to UI visibility flags.
+ * to UI visibility flags via `nation.intelFeatures`.
  */
 export function describeIntel(
   level: EnemyIntelLevel,
-  kind: EnemyIntelSubjectKind
+  kind: EnemyIntelSubjectKind,
+  adminCfg?: Pick<AdminConfig, 'nation'> | null
 ): EnemyIntelDescription {
-  const showName = level >= 1;
-  const showTitle = level >= 1;
-  const showPortrait = level >= 2;
-  const showEffects = level >= 2;
-  const showStats = level >= 3;
-  const showOrigin = level >= 3;
-  const showQuote = level >= 3;
-  const isLeaderFull = kind === 'leader' && level >= 3;
+  const showName = canSeeIntel('mgrName', level, adminCfg);
+  const showTitle = showName;
+  const showPortrait = canSeeIntel('mgrPortrait', level, adminCfg);
+  const showEffects = canSeeIntel('mgrEffects', level, adminCfg);
+  const showDoctrine =
+    kind === 'leader' && canSeeIntel('leaderDoctrine', level, adminCfg);
+  const showStats = canSeeIntel('mgrStats', level, adminCfg);
+  const showOrigin = canSeeIntel('mgrOrigin', level, adminCfg);
+  const showQuote = canSeeIntel('mgrQuote', level, adminCfg);
+  const isLeaderApproval =
+    kind === 'leader' && canSeeIntel('leaderApproval', level, adminCfg);
   return {
     showName,
     showTitle,
     showPortrait,
     showEffects,
+    showDoctrine,
     showStats,
     showOrigin,
     showQuote,
-    showApproval: isLeaderFull,
-    showTermLeft: isLeaderFull,
+    showApproval: isLeaderApproval,
+    showTermLeft: isLeaderApproval,
   };
 }
 

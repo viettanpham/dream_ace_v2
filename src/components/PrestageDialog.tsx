@@ -3,16 +3,16 @@ import { getMapNodeById } from '../data/maps';
 import { isDebuffType } from '../data/statusEffects';
 import { getCatalogRowForStatus } from '../data/statusIconMap';
 import {
+  canSeeIntel,
   getBattleEnemyIntel,
   type EnemyIntelPilotSlice,
 } from '../engine/enemyFaction';
 import {
   buildAllySupplyBagSummary,
+  buildEnemySupplyBagSummary,
   buildPrestageSummary,
   countAppliedPrestageBuffs,
-  countEnemySupplyUses,
   formatPrestageBuffChip,
-  sanitizePrestageConfig,
   shouldUseGroupedPrestage,
   type PrestageSideSummary,
 } from '../engine/prestage';
@@ -155,20 +155,58 @@ export function PrestageDialog({
     [allySupplyEntries, t]
   );
 
-  const prestageCfg = useMemo(
-    () => sanitizePrestageConfig(adminConfig.prestage),
-    [adminConfig.prestage]
-  );
-
   const enemyIntelLevel = useMemo(
     () => getBattleEnemyIntel(pilot, battle.sectorId, battle.kind),
     [pilot, battle.sectorId, battle.kind]
   );
 
-  const enemySupplyUses = useMemo(
-    () => countEnemySupplyUses(battle.units, battle.supplyByUnit),
+  const enemyBagSummary = useMemo(
+    () => buildEnemySupplyBagSummary(battle.units, battle.supplyByUnit),
     [battle.units, battle.supplyByUnit]
   );
+
+  const showEnemyBagFull = canSeeIntel('bagFull', enemyIntelLevel, adminConfig);
+  const showEnemyBagRecovery = canSeeIntel(
+    'bagRecovery',
+    enemyIntelLevel,
+    adminConfig
+  );
+
+  const enemyBagFullText = useMemo(
+    () =>
+      enemyBagSummary.entries
+        .map(
+          (entry) =>
+            `${t(`prestage.supplyFamily.${entry.family}` as TranslationKey)} T${entry.tier} x${entry.count}`
+        )
+        .join(' · '),
+    [enemyBagSummary.entries, t]
+  );
+
+  const enemyBagRecoveryText = useMemo(() => {
+    const groups: string[] = [];
+    if (enemyBagSummary.hpCount > 0) {
+      groups.push(
+        `${t('prestage.enemyBagRecovery.hp')} ${enemyBagSummary.hpCount}`
+      );
+    }
+    if (enemyBagSummary.shieldCount > 0) {
+      groups.push(
+        `${t('prestage.enemyBagRecovery.shield')} ${enemyBagSummary.shieldCount}`
+      );
+    }
+    if (enemyBagSummary.spCount > 0) {
+      groups.push(
+        `${t('prestage.enemyBagRecovery.sp')} ${enemyBagSummary.spCount}`
+      );
+    }
+    if (enemyBagSummary.otherCount > 0) {
+      groups.push(
+        `${t('prestage.enemyBagRecovery.other')} ${enemyBagSummary.otherCount}`
+      );
+    }
+    return groups.join(' · ');
+  }, [enemyBagSummary, t]);
 
   const refLevel =
     allySummary.commander?.level ??
@@ -330,10 +368,6 @@ export function PrestageDialog({
 
   const renderSupplyOrIntelStrip = (side: CombatSide) => {
     if (side === 'enemy') {
-      const hintLevel = prestageCfg.enemyBagHintLevel;
-      const countLevel = prestageCfg.enemyBagCountLevel;
-      const showCount = enemyIntelLevel >= countLevel;
-      const showHint = !showCount && enemyIntelLevel >= hintLevel;
       return (
         <div
           data-testid="prestage-enemy-intel-strip"
@@ -341,18 +375,28 @@ export function PrestageDialog({
         >
           <div className="min-w-0 flex-1 break-words">
             <span className="font-semibold text-slate-300">
-              {t('prestage.supplyBagTitle')}:{' '}
+              {t('prestage.enemyBagTitle')}:{' '}
             </span>
-            {showCount ? (
-              <span className="font-mono-nums text-amber-200">
-                {t('prestage.enemyBagUsesLeft', { count: enemySupplyUses })}
-              </span>
-            ) : showHint ? (
-              <span className="text-slate-200">
-                {enemySupplyUses > 0
-                  ? t('prestage.enemyBagHasSupplies')
-                  : t('prestage.enemyBagNone')}
-              </span>
+            {showEnemyBagFull ? (
+              enemyBagSummary.totalCount > 0 ? (
+                <span className="font-mono-nums text-amber-200">
+                  {enemyBagFullText}
+                </span>
+              ) : (
+                <span className="text-slate-200">
+                  {t('prestage.enemyBagEmpty')}
+                </span>
+              )
+            ) : showEnemyBagRecovery ? (
+              enemyBagRecoveryText.length > 0 ? (
+                <span className="font-mono-nums text-slate-200">
+                  {enemyBagRecoveryText}
+                </span>
+              ) : (
+                <span className="text-slate-200">
+                  {t('prestage.enemyBagEmpty')}
+                </span>
+              )
             ) : (
               <span className="text-slate-400">
                 {t('prestage.enemyIntelNone')}

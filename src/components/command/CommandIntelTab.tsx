@@ -45,7 +45,7 @@ export function EnemyLeaderCard({
   const { t } = useI18n();
   const getThumbUrls = useRosterThumbLookup();
 
-  const flags = describeIntel(intelLevel, 'leader');
+  const flags = describeIntel(intelLevel, 'leader', { nation: nationCfg });
   const leaderId = getActiveEnemyLeaderId(pilot, nationCfg);
   const rawLeader = leaderId ? getRosterById(leaderId) : undefined;
   const leader: RosterEnemyLeader | undefined =
@@ -132,7 +132,7 @@ export function EnemyLeaderCard({
           </div>
         )}
 
-        {flags.showEffects && leader && (
+        {flags.showDoctrine && leader && (
           <div
             data-testid={`${testId}-doctrine`}
             className="text-xs text-red-200/90 break-words"
@@ -331,7 +331,11 @@ export function CommandIntelTab() {
         ) : (
           <div className="flex flex-col gap-2.5 min-w-0">
             {knownHostileBases.map((row) => {
-              const mFlags = describeIntel(row.intelLevel, 'manager');
+              const mFlags = describeIntel(
+                row.intelLevel,
+                'manager',
+                adminConfig
+              );
               return (
                 <div
                   key={row.sectorId}

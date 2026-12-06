@@ -754,4 +754,18 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/components/__tests__/batch5b.test.tsx — BATCH-5 UI test covering `world-gen-enemy-capital-random` 🎲 name roll and preview update
 - src/components/__tests__/battleLayoutG4aL1.test.tsx — BATCH-5 Part C fixed `makeBattle()` `activeEventIds: []` default and `document.body` portal query in `UnitDetailSheet` test
 - src/components/__tests__/prestageDialog.test.tsx — BATCH-5 Part C updated test 4 fixture (`baseStates: {}`, `'iron_citadel'`) and `PREP-3` non-`(ẩn)` status assertion
-
+- src/types/game.ts — BATCH-3 added `baseWpMonthlyMult`, `IntelFeatureKey`, `NationIntelFeatureRow`, `NationConfig.intelFeatures`, and `AdminConfig.intelBagMigrated`
+- src/engine/nationConfig.ts — BATCH-3 added `battleFund.baseWpMonthlyMult` (default `10`), `INTEL_FEATURE_KEYS`, `DEFAULT_INTEL_FEATURES`, and `sanitizeNationConfig().intelFeatures`
+- src/engine/baseEconomy.ts — BATCH-3 added `computeBaseLifeMonthlyWarPoints()` and monthly base WP + WP tax distribution (`nationWpEarned`, `'income'` `'wp'` ledger)
+- src/engine/mapWorld.ts — BATCH-3 credited `econRes.nationWpEarned` onto `pilot.nationWp` in monthly economy pass
+- src/components/admin/NationAdminBlocks.tsx — BATCH-3 added `baseWpMonthlyMult` input, `AdminFieldHint`, and dynamic live WP example in `NationBattleFundBlock`
+- src/engine/enemyFaction.ts — BATCH-3 exported `canSeeIntel()`, added `showDoctrine` to `EnemyIntelDescription`, and updated `describeIntel(level, kind, adminCfg?)`
+- src/engine/migration.ts — BATCH-3 added one-time `applyIntelBagMigration()` copying `prestage.enemyBagHintLevel`/`enemyBagCountLevel` into `bagRecovery`/`bagFull` (`4` = disabled)
+- src/store/useGameStore.ts — BATCH-3 ran `applyIntelBagMigration()` during `onRehydrateStorage`
+- src/components/command/CommandIntelTab.tsx — BATCH-3 passed `{ nation: nationCfg }` / `adminConfig` to `describeIntel()` and switched doctrine visibility to `flags.showDoctrine`
+- src/components/MapView.tsx — BATCH-3 passed `adminConfig` to `describeIntel()` in enemy briefing manager line
+- src/engine/prestage.ts — BATCH-3 exported `EnemySupplyBagSummary` & `buildEnemySupplyBagSummary()` and delegated `countEnemySupplyUses()` to it
+- src/components/PrestageDialog.tsx — BATCH-3 switched enemy bag strip to `canSeeIntel('bagFull'/'bagRecovery')` and rendered recovery group counts vs full family+tier breakdown
+- src/i18n/vi.ts — BATCH-3 added `admin.nation.battleFund.baseWp*`, `admin.hint.nation-battle-fund.baseWpMonthlyMult`, `prestage.enemyBagTitle`, `prestage.enemyBagEmpty`, and `prestage.enemyBagRecovery.*`
+- src/i18n/en.ts — BATCH-3 added English translations matching all new `vi.ts` keys
+- src/engine/__tests__/batch3.test.ts — BATCH-3 5 tests covering monthly base WP + mult 0, `canSeeIntel()`, edited `minLevel` in `describeIntel()`, bag intel migration, and `PrestageDialog` bag text

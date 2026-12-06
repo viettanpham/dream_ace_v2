@@ -2571,6 +2571,12 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'prestage.activeEventsTitle': 'SỰ KIỆN ĐANG ÁP DỤNG',
   'prestage.enemyStatusHidden': '(ẩn)',
   'prestage.enemyIntelNone': 'Không có tình báo',
+  'prestage.enemyBagTitle': 'Túi vật tư địch',
+  'prestage.enemyBagEmpty': 'không mang vật tư',
+  'prestage.enemyBagRecovery.hp': 'Hồi máu',
+  'prestage.enemyBagRecovery.shield': 'Giáp',
+  'prestage.enemyBagRecovery.sp': 'SP',
+  'prestage.enemyBagRecovery.other': 'Khác',
   'prestage.enemyBagUsesLeft': 'còn {count} lượt',
   'prestage.enemyBagHasSupplies': 'có mang vật tư',
   'prestage.enemyBagNone': 'không mang',
@@ -5149,6 +5155,10 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.nation.battleFund.softCapNote':
     'Mức tối đa tính thưởng theo số địch (mặc định 50) chỉnh ở Quy mô trận',
   'admin.nation.battleFund.gotoBattleSizeBtn': 'Mở Quy mô trận',
+  'admin.nation.battleFund.baseWpMonthlyMult': 'Hệ số WP hàng tháng của căn cứ',
+  'admin.nation.battleFund.baseWpHint': '0 = tắt nguồn WP tháng cho căn cứ',
+  'admin.nation.battleFund.baseWpEx':
+    'Căn cứ nhỏ nhận 12 WP/tháng x{mult} = {totalWp} WP: căn cứ {baseWp}, quốc gia {taxWp}',
 
   // BATTLE-FUND-d Admin Nation WP Exchange
   'admin.nationSection.wpExchange.title': 'Đổi WP → CR',
@@ -5227,6 +5237,8 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
     'Tổng CR tối đa 1 căn cứ nhận từ thưởng trận trong 1 tháng (0 = không giới hạn).',
   'admin.hint.nation-battle-fund.capWpPerBaseMonth':
     'Tổng WP tối đa 1 căn cứ nhận từ thưởng trận trong 1 tháng (0 = không giới hạn).',
+  'admin.hint.nation-battle-fund.baseWpMonthlyMult':
+    'Nhân sản lượng WP tháng của mỗi căn cứ đồng minh để chia về quỹ WP căn cứ và nộp thuế WP quốc gia (0 = tắt).',
   'admin.hint.nation-wp-exchange.rateCrPerWp':
     'Số CR nhận được cho mỗi 1 WP khi đổi ở Bộ chỉ huy hoặc căn cứ tự bù lương.',
   'admin.hint.nation-wp-exchange.quotaTable':

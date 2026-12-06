@@ -489,6 +489,14 @@ export function advanceCampaignMonth(
           )
         : workingPilot.nationLedger;
 
+    const nextNationWp =
+      econRes.nationWpEarned && econRes.nationWpEarned !== 0
+        ? Math.max(
+            0,
+            Math.round((workingPilot.nationWp ?? 0) + econRes.nationWpEarned)
+          )
+        : workingPilot.nationWp;
+
     let nextPilotEcon: PilotAccount = {
       ...pilotBase,
       campaignMonth: nextMonth,
@@ -498,6 +506,7 @@ export function advanceCampaignMonth(
         econRes.warPointsEarned +
         monthlyRoll.salaryWp,
       nationFund: econRes.nationFund,
+      ...(nextNationWp !== undefined ? { nationWp: nextNationWp } : {}),
       capturedSectorIds: nextCapturedSectorIds,
       baseStates: econRes.baseStates,
       ...(Object.keys(nextMedals).length > 0 ? { medals: nextMedals } : {}),

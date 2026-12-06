@@ -2568,6 +2568,12 @@ export const EN_TRANSLATIONS = {
   'prestage.activeEventsTitle': 'ACTIVE BATTLE EVENTS',
   'prestage.enemyStatusHidden': '(hidden)',
   'prestage.enemyIntelNone': 'No intel',
+  'prestage.enemyBagTitle': 'Enemy Supply Bag',
+  'prestage.enemyBagEmpty': 'no supplies carried',
+  'prestage.enemyBagRecovery.hp': 'HP',
+  'prestage.enemyBagRecovery.shield': 'Shield',
+  'prestage.enemyBagRecovery.sp': 'SP',
+  'prestage.enemyBagRecovery.other': 'Other',
   'prestage.enemyBagUsesLeft': '{count} uses left',
   'prestage.enemyBagHasSupplies': 'carrying supplies',
   'prestage.enemyBagNone': 'none carried',
@@ -5147,6 +5153,10 @@ export const EN_TRANSLATIONS = {
   'admin.nation.battleFund.softCapNote':
     'Enemy-count reward soft cap (default 50) is configured in Battle Size',
   'admin.nation.battleFund.gotoBattleSizeBtn': 'Open Battle Size',
+  'admin.nation.battleFund.baseWpMonthlyMult': 'Base monthly WP multiplier',
+  'admin.nation.battleFund.baseWpHint': '0 = disable base monthly WP income',
+  'admin.nation.battleFund.baseWpEx':
+    'Small base receives 12 WP/month x{mult} = {totalWp} WP: base {baseWp}, nation {taxWp}',
 
   // BATTLE-FUND-d Admin Nation WP Exchange
   'admin.nationSection.wpExchange.title': 'Exchange WP → CR',
@@ -5225,6 +5235,8 @@ export const EN_TRANSLATIONS = {
     'Maximum CR a base can receive from battle rewards per month (0 = unlimited).',
   'admin.hint.nation-battle-fund.capWpPerBaseMonth':
     'Maximum WP a base can receive from battle rewards per month (0 = unlimited).',
+  'admin.hint.nation-battle-fund.baseWpMonthlyMult':
+    'Multiplier on each allied base monthly WP output split between base WP fund and national WP tax (0 = off).',
   'admin.hint.nation-wp-exchange.rateCrPerWp':
     'CR gained per 1 WP when exchanging at Command or auto-covering upkeep.',
   'admin.hint.nation-wp-exchange.quotaTable':

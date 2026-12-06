@@ -450,21 +450,83 @@ export function buildAllySupplyBagSummary(
   });
 }
 
-export function countEnemySupplyUses(
+export interface EnemySupplyBagSummary {
+  entries: PrestageSupplyBagEntry[];
+  hpCount: number;
+  shieldCount: number;
+  spCount: number;
+  otherCount: number;
+  totalCount: number;
+}
+
+export function buildEnemySupplyBagSummary(
   units: readonly CombatUnit[],
   supplyByUnit?: Record<string, BattleSupplyUnitState> | null
-): number {
-  let total = 0;
+): EnemySupplyBagSummary {
+  const totalsByKey = new Map<string, PrestageSupplyBagEntry>();
+  let hpCount = 0;
+  let shieldCount = 0;
+  let spCount = 0;
+  let otherCount = 0;
+  let totalCount = 0;
+
   for (const unit of units) {
     if (!unit.alive || unit.side !== 'enemy') continue;
     const stockMap = supplyByUnit?.[unit.id]?.stockByTemplate;
     if (!stockMap) continue;
-    for (const rawQty of Object.values(stockMap)) {
+    for (const [tplId, rawQty] of Object.entries(stockMap)) {
       const qty = Math.floor(rawQty);
-      if (Number.isFinite(qty) && qty > 0) {
-        total += qty;
+      if (!Number.isFinite(qty) || qty <= 0) continue;
+      totalCount += qty;
+      const tpl = getSupplyTemplateById(tplId);
+      if (!tpl) {
+        otherCount += qty;
+        continue;
+      }
+      if (tpl.family === 'hp_kit') {
+        hpCount += qty;
+      } else if (tpl.family === 'shield_kit') {
+        shieldCount += qty;
+      } else if (tpl.family === 'sp_kit') {
+        spCount += qty;
+      } else {
+        otherCount += qty;
+      }
+      const key = `${tpl.family}:${tpl.tier}`;
+      const prev = totalsByKey.get(key);
+      if (prev) {
+        prev.count += qty;
+      } else {
+        totalsByKey.set(key, {
+          family: tpl.family,
+          tier: tpl.tier,
+          count: qty,
+        });
       }
     }
   }
-  return total;
+
+  const entries = Array.from(totalsByKey.values()).sort((a, b) => {
+    const famA = SUPPLY_TEMPLATE_FAMILIES.indexOf(a.family);
+    const famB = SUPPLY_TEMPLATE_FAMILIES.indexOf(b.family);
+    const orderA = famA === -1 ? 999 : famA;
+    const orderB = famB === -1 ? 999 : famB;
+    return orderA - orderB || a.tier - b.tier;
+  });
+
+  return {
+    entries,
+    hpCount,
+    shieldCount,
+    spCount,
+    otherCount,
+    totalCount,
+  };
+}
+
+export function countEnemySupplyUses(
+  units: readonly CombatUnit[],
+  supplyByUnit?: Record<string, BattleSupplyUnitState> | null
+): number {
+  return buildEnemySupplyBagSummary(units, supplyByUnit).totalCount;
 }

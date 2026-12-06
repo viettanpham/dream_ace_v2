@@ -2427,6 +2427,7 @@ export interface AdminConfig {
   nation?: NationConfig;
   switchesOnV1?: boolean;
   skillMaxV30?: boolean;
+  intelBagMigrated?: boolean;
   showRawI18nKeys: boolean;
 }
 
@@ -2792,6 +2793,7 @@ export interface NationBattleFundConfig {
   taxWpPct: number;
   capCrPerBaseMonth: number;
   capWpPerBaseMonth: number;
+  baseWpMonthlyMult?: number;
 }
 
 export interface NationWpExchangeQuotaRule {
@@ -2812,6 +2814,28 @@ export interface NationBaseAidConfig {
   maxPctOfFund: number;
 }
 
+export type IntelFeatureKey =
+  | 'mgrName'
+  | 'mgrPortrait'
+  | 'mgrEffects'
+  | 'mgrStats'
+  | 'mgrOrigin'
+  | 'mgrQuote'
+  | 'leaderDoctrine'
+  | 'leaderApproval'
+  | 'bagRecovery'
+  | 'bagFull'
+  | 'baseGarrison'
+  | 'baseSiege'
+  | 'baseBuildings'
+  | 'baseSecurity';
+
+export interface NationIntelFeatureRow {
+  key: IntelFeatureKey;
+  minLevel: 1 | 2 | 3;
+  enabled: boolean;
+}
+
 export interface NationConfig {
   switches: NationSwitchesConfig;
   managers: NationManagersConfig;
@@ -2825,6 +2849,7 @@ export interface NationConfig {
   battleFund: NationBattleFundConfig;
   wpExchange: NationWpExchangeConfig;
   baseAid?: NationBaseAidConfig;
+  intelFeatures?: NationIntelFeatureRow[];
 }
 
 export interface ReinforcementsRange {

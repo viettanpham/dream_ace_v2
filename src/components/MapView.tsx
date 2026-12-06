@@ -1515,7 +1515,7 @@ export function MapView() {
             nationCfg.switches.enemyManagers
           ) {
             const intelLevel = getEnemyIntelLevel(pilot, selectedSector.id);
-            const mFlags = describeIntel(intelLevel, 'manager');
+            const mFlags = describeIntel(intelLevel, 'manager', adminConfig);
             const enemyMgrIds = getHostileBaseManagers(pilot, selectedSector.id);
 
             let text: string;

@@ -2560,6 +2560,47 @@ export function NationBattleFundBlock({
         </p>
       </div>
 
+      {/* Monthly base WP multiplier (0 = off) */}
+      <div className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1.5 min-w-0">
+        <label className="block text-[11px] font-medium text-slate-300">
+          {t('admin.nation.battleFund.baseWpMonthlyMult')}
+        </label>
+        <AdminFieldHint
+          testId="admin-hint-nation-battle-fund-baseWpMonthlyMult"
+          text={t('admin.hint.nation-battle-fund.baseWpMonthlyMult')}
+        />
+        <div className="max-w-[220px]">
+          <LiveNumberInput
+            testId="admin-nation-bf-baseWpMonthlyMult"
+            value={bf.baseWpMonthlyMult ?? 10}
+            min={0}
+            max={MAX_ADMIN_COUNT}
+            integer={false}
+            onCommit={(v) => updateBf({ baseWpMonthlyMult: v })}
+          />
+        </div>
+        <div className="text-[10px] text-slate-400">
+          {t('admin.nation.battleFund.baseWpHint')}
+        </div>
+        <p
+          data-testid="admin-nation-bf-basewp-ex"
+          className="text-[11px] font-mono-nums text-emerald-300 break-words"
+        >
+          {(() => {
+            const mult = bf.baseWpMonthlyMult ?? 10;
+            const totalWp = Math.round(12 * mult);
+            const taxWp = Math.round((totalWp * bf.taxWpPct) / 100);
+            const baseWp = Math.max(0, totalWp - taxWp);
+            return t('admin.nation.battleFund.baseWpEx', {
+              mult: formatNum(mult, lang, 2),
+              totalWp: formatNum(totalWp, lang, 0),
+              baseWp: formatNum(baseWp, lang, 0),
+              taxWp: formatNum(taxWp, lang, 0),
+            });
+          })()}
+        </p>
+      </div>
+
       {/* Grey note linking to Quy mô trận */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-slate-800/80 bg-slate-950/40 px-2.5 py-2 min-w-0">
         <span

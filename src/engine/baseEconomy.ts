@@ -60,6 +60,7 @@ export interface MonthlyBaseEconomyResult {
   nationFund: number;
   creditsEarned: number;
   warPointsEarned: number;
+  nationWpEarned?: number;
   baseFundEarned: number;
   nationFundEarned: number;
   commanderCreditsEarned: number;
@@ -285,17 +286,11 @@ export function getBaseSupportCap(
  * ITEM 1 helper: computes a single allied operational base's monthly credit income
  * using tier incomeMultPct, effective population ratio, and trait/building incomePct.
  */
-export function computeBaseLifeMonthlyCredits(
+function computeBaseLifeIncomeScale(
   sector: SectorDefinition,
   state: BaseRuntimeState,
   cfg: BaseLifeConfig
 ): number {
-  if (state.faction !== 'allied' || state.status !== 'operational') {
-    return 0;
-  }
-  const baseCredits = Math.max(0, sector.monthlyCredits);
-  if (baseCredits <= 0) return 0;
-
   const life = state.life;
   const rawTier = life?.tier ?? cfg.startTierByType[sector.baseType] ?? 1;
   const mods = getBaseModifiers(
@@ -324,11 +319,48 @@ export function computeBaseLifeMonthlyCredits(
 
   // getBaseModifiers initializes incomePct with tierRow.incomeMultPct, then adds trait & building bonuses.
   const bonusIncomePct = mods.incomePct - tierIncomeMultPct;
-  const raw =
-    baseCredits *
+  return (
     (tierIncomeMultPct / 100) *
     (0.5 + 0.5 * popRatio) *
-    Math.max(0, 1 + bonusIncomePct / 100);
+    Math.max(0, 1 + bonusIncomePct / 100)
+  );
+}
+
+/**
+ * ITEM 1 helper: computes a single allied operational base's monthly credit income
+ * using tier incomeMultPct, effective population ratio, and trait/building incomePct.
+ */
+export function computeBaseLifeMonthlyCredits(
+  sector: SectorDefinition,
+  state: BaseRuntimeState,
+  cfg: BaseLifeConfig
+): number {
+  if (state.faction !== 'allied' || state.status !== 'operational') {
+    return 0;
+  }
+  const baseCredits = Math.max(0, sector.monthlyCredits);
+  if (baseCredits <= 0) return 0;
+  const raw = baseCredits * computeBaseLifeIncomeScale(sector, state, cfg);
+  return Math.max(0, Math.round(raw));
+}
+
+/**
+ * BASE-WP-1 helper: computes a single allied operational base's monthly WP
+ * (before tax split) using the same tier/pop multiplier formula as CR.
+ */
+export function computeBaseLifeMonthlyWarPoints(
+  sector: SectorDefinition,
+  state: BaseRuntimeState,
+  cfg: BaseLifeConfig,
+  mult: number
+): number {
+  if (state.faction !== 'allied' || state.status !== 'operational') {
+    return 0;
+  }
+  const baseWp = Math.max(0, sector.monthlyWarPoints);
+  const safeMult = typeof mult === 'number' && Number.isFinite(mult) ? Math.max(0, mult) : 0;
+  if (baseWp <= 0 || safeMult <= 0) return 0;
+  const raw = baseWp * safeMult * computeBaseLifeIncomeScale(sector, state, cfg);
   return Math.max(0, Math.round(raw));
 }
 
@@ -515,11 +547,59 @@ export function applyMonthlyBaseEconomy(
   const pendingSubsidyItems: PendingSubsidyInboxDraft[] = [];
   const safeDay = Math.max(0, Math.floor(worldDay || 0));
 
+  let nationWpEarned = 0;
+  const baseWpMult = nationCfg.battleFund.baseWpMonthlyMult ?? 10;
+  if (nationCfg.switches.battleFund && baseWpMult > 0) {
+    const taxWpPct = clamp(nationCfg.battleFund.taxWpPct, 0, 100);
+    for (const sector of nodes) {
+      const pre = preTickBaseStates[sector.id];
+      if (
+        !pre ||
+        pre.faction !== 'allied' ||
+        pre.status !== 'operational' ||
+        !pre.life
+      ) {
+        continue;
+      }
+      const cur = nextBaseStates[sector.id];
+      if (
+        !cur ||
+        cur.faction !== 'allied' ||
+        cur.status !== 'operational' ||
+        !cur.life
+      ) {
+        continue;
+      }
+      const wp = computeBaseLifeMonthlyWarPoints(sector, pre, cfg, baseWpMult);
+      if (wp <= 0) continue;
+      const taxWp = Math.round((wp * taxWpPct) / 100);
+      const baseWp = Math.max(0, wp - taxWp);
+      nationWpEarned += taxWp;
+      if (baseWp > 0) {
+        nextBaseStates[sector.id] = {
+          ...cur,
+          life: {
+            ...cur.life,
+            fundWp: Math.max(0, Math.round((cur.life.fundWp ?? 0) + baseWp)),
+          },
+        };
+      }
+    }
+  }
+
   if (split.nationFundEarned > 0) {
     ledgerEntries.push({
       day: safeDay,
       kind: 'income',
       amount: split.nationFundEarned,
+    });
+  }
+  if (nationWpEarned > 0) {
+    ledgerEntries.push({
+      day: safeDay,
+      kind: 'income',
+      amount: nationWpEarned,
+      currency: 'wp',
     });
   }
 
@@ -692,6 +772,7 @@ export function applyMonthlyBaseEconomy(
     nationFund,
     creditsEarned: split.commanderCreditsEarned,
     warPointsEarned: split.warPointsEarned,
+    nationWpEarned,
     baseFundEarned: split.baseFundEarned,
     nationFundEarned: split.nationFundEarned,
     commanderCreditsEarned: split.commanderCreditsEarned,
