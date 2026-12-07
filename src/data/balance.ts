@@ -1029,3 +1029,38 @@ export const VOICE_DEFAULTS = {
   },
 } as const;
 
+export const ALLOWED_BATTLE_SPEEDS: BattleSpeed[] = [
+  1, 2, 3, 5, 10, 12, 15, 20, 30,
+];
+
+export const MIN_DEFEAT_STREAK_LIMIT = 1;
+export const MAX_DEFEAT_STREAK_LIMIT = 99;
+export const DEFAULT_DEFEAT_STREAK_LIMIT = 3;
+
+export function clampDefeatStreakLimit(
+  raw: unknown,
+  fallback: number = DEFAULT_DEFEAT_STREAK_LIMIT
+): number {
+  const safeFallback = Math.max(
+    MIN_DEFEAT_STREAK_LIMIT,
+    Math.min(MAX_DEFEAT_STREAK_LIMIT, Math.round(fallback))
+  );
+  if (typeof raw === 'number') {
+    if (!Number.isFinite(raw)) return safeFallback;
+    return Math.max(
+      MIN_DEFEAT_STREAK_LIMIT,
+      Math.min(MAX_DEFEAT_STREAK_LIMIT, Math.round(raw))
+    );
+  }
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (!trimmed) return safeFallback;
+    const parsed = Number(trimmed);
+    if (!Number.isFinite(parsed)) return safeFallback;
+    return Math.max(
+      MIN_DEFEAT_STREAK_LIMIT,
+      Math.min(MAX_DEFEAT_STREAK_LIMIT, Math.round(parsed))
+    );
+  }
+  return safeFallback;
+}

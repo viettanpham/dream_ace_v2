@@ -1,4 +1,11 @@
 import { useEffect, useState } from 'react';
+import {
+  ALLOWED_BATTLE_SPEEDS,
+  clampDefeatStreakLimit,
+  DEFAULT_DEFEAT_STREAK_LIMIT,
+  MAX_DEFEAT_STREAK_LIMIT,
+  MIN_DEFEAT_STREAK_LIMIT,
+} from '../data/balance';
 import { FORMATION_ROWS } from '../data/formationConfig';
 import { getStatusEntry, isDebuffType } from '../data/statusEffects';
 import {
@@ -1148,18 +1155,19 @@ export function buildUpcomingTurnList(
 // LP2: Per-device Loop Defeat Rule & Battle Speed Preferences
 // ============================================================================
 
-export const ALLOWED_BATTLE_SPEEDS: BattleSpeed[] = [
-  1, 2, 3, 5, 10, 12, 15, 20, 30,
-];
+export {
+  ALLOWED_BATTLE_SPEEDS,
+  clampDefeatStreakLimit,
+  DEFAULT_DEFEAT_STREAK_LIMIT,
+  MAX_DEFEAT_STREAK_LIMIT,
+  MIN_DEFEAT_STREAK_LIMIT,
+};
 export const PRIMARY_BATTLE_SPEEDS: BattleSpeed[] = [1, 2, 3, 5, 10];
 export const EXTRA_BATTLE_SPEEDS: BattleSpeed[] = [12, 15, 20, 30];
 export const RADAR_FLOATING_LABEL_SKIP_SPEED = 15;
 
 export const LOOP_PREFS_STORAGE_KEY = 'dreamAce.loopPrefs.v1';
 export const BATTLE_SPEED_STORAGE_KEY = 'dreamAce.battleSpeed.v1';
-export const MIN_DEFEAT_STREAK_LIMIT = 1;
-export const MAX_DEFEAT_STREAK_LIMIT = 99;
-export const DEFAULT_DEFEAT_STREAK_LIMIT = 3;
 
 export interface LoopDevicePrefs {
   defeatRule: AutoRepeatDefeatRule;
@@ -1170,34 +1178,6 @@ export const DEFAULT_LOOP_DEVICE_PREFS: LoopDevicePrefs = {
   defeatRule: 'stop_immediately',
   defeatStreakLimit: DEFAULT_DEFEAT_STREAK_LIMIT,
 };
-
-export function clampDefeatStreakLimit(
-  raw: unknown,
-  fallback: number = DEFAULT_DEFEAT_STREAK_LIMIT
-): number {
-  const safeFallback = Math.max(
-    MIN_DEFEAT_STREAK_LIMIT,
-    Math.min(MAX_DEFEAT_STREAK_LIMIT, Math.round(fallback))
-  );
-  if (typeof raw === 'number') {
-    if (!Number.isFinite(raw)) return safeFallback;
-    return Math.max(
-      MIN_DEFEAT_STREAK_LIMIT,
-      Math.min(MAX_DEFEAT_STREAK_LIMIT, Math.round(raw))
-    );
-  }
-  if (typeof raw === 'string') {
-    const trimmed = raw.trim();
-    if (!trimmed) return safeFallback;
-    const parsed = Number(trimmed);
-    if (!Number.isFinite(parsed)) return safeFallback;
-    return Math.max(
-      MIN_DEFEAT_STREAK_LIMIT,
-      Math.min(MAX_DEFEAT_STREAK_LIMIT, Math.round(parsed))
-    );
-  }
-  return safeFallback;
-}
 
 export function isValidAutoRepeatDefeatRule(
   val: unknown

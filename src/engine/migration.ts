@@ -408,7 +408,7 @@ import {
 } from './stats';
 import { createDefaultTacticsForClass, sanitizeGearTactics } from './tactics';
 import { sanitizeAutoSuppliesConfig } from './supplyAi';
-import { ALLOWED_BATTLE_SPEEDS } from '../utils/battleDisplay';
+import { ALLOWED_BATTLE_SPEEDS } from '../data/balance';
 import { sanitizeStatusDisplayDefaults } from '../utils/statusDisplayPrefs';
 import {
   DEFAULT_RADAR_POPUP_BIG_MAX_UNITS,
