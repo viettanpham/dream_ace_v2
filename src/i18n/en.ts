@@ -4723,6 +4723,7 @@ export const EN_TRANSLATIONS = {
   'admin.nation.switches.enemyManagers': 'Enemy Base Managers',
   'admin.nation.switches.battleFund': 'Battle Rewards to Base',
   'admin.nation.switches.wpExchange': 'Exchange WP → CR',
+  'admin.nation.switches.intelMerchant': 'Intel Merchant',
   'admin.nation.switches.battleFundNeedsEconomy':
     'Requires Base Economy ON (Admin > Base > Switches)',
   'admin.nation.hr.seatsTitle': 'Seats per base tier',
@@ -5371,6 +5372,8 @@ export const EN_TRANSLATIONS = {
     'Share CR/WP victory battle rewards to base funds and pay national taxes.',
   'admin.hint.nation-switches.wpExchange':
     'Enable Command WP-to-CR exchange up to monthly cap and garrison upkeep auto-cover.',
+  'admin.hint.nation-switches.intelMerchant':
+    'Enable the periodic Intel Merchant who sells timed intel on enemy bases and leader.',
   'admin.hint.nation-hr.seatsByTier':
     'Maximum base managers assignable per allied base for each tier (1–5).',
   'admin.hint.nation-hr.needWeights':
@@ -6227,6 +6230,11 @@ export const EN_TRANSLATIONS = {
     'Max level = {base} + {world} × {pct}% = {maxLevel} (GEAR below level {maxLevel} receives support)',
   'admin.starterSupport.liveExpLine':
     'Defeat losing {hp} HP → +{lossExp} EXP · Win {winExp} EXP → +{winBonus} EXP',
+  'worldNews.intel_merchant_arrived':
+    'Intel merchant arrived (staying {days} days)',
+  'worldNews.intel_merchant_sold_out':
+    'Intel merchant sold out and departed.',
+  'worldNews.intel_merchant_left': 'Intel merchant departed.',
 } as const;
 
 export type TranslationKey = keyof typeof EN_TRANSLATIONS;

@@ -223,6 +223,7 @@ import {
   applyEventsMonthV1Migration,
   applyIntelBagMigration,
   applyIntelDefaultsV2Migration,
+  applyMerchantEventsV1Migration,
   createDefaultAdminConfig,
   createFreshCampaignState,
   CURRENT_SAVE_VERSION,
@@ -235,6 +236,7 @@ import {
   sanitizeEventsMonthV1,
   sanitizeFrameFxConfig,
   sanitizeLogExpandedRecentRounds,
+  sanitizeMerchantEventsV1,
   sanitizeNoticeDurationSec,
   sanitizeSkillMaxV30,
   sanitizeSwitchesOnV1,
@@ -247,6 +249,11 @@ import {
   initEnemyFactionState,
   syncEnemyManagers,
 } from '../engine/enemyFaction';
+import {
+  advanceIntelMerchantToDay,
+  applyBuyIntelItem,
+  applySummonIntelMerchant,
+} from '../engine/intelMerchant';
 import {
   moveAllUnusedToWarehouse as moveAllUnusedToWarehouseEngine,
   moveToBox as moveToBoxEngine,
@@ -491,6 +498,9 @@ import type {
   SupplyShopListing,
   SupplyShopRefreshState,
   SupplyShopWpListing,
+  BuyIntelItemResult,
+  IntelMerchantPayer,
+  SummonIntelMerchantResult,
   TacticsPresetId,
   TacticsRule,
   VoucherShopListing,
@@ -781,6 +791,8 @@ interface GameStoreState {
   ) => NationInboxActionResult;
   withdrawNationToCommander: (amount: number) => NationWithdrawResult;
   exchangeNationWp: (wp: number) => WpExchangeResult;
+  buyIntelItem: (itemId: string, payer: IntelMerchantPayer) => BuyIntelItemResult;
+  summonIntelMerchant: () => SummonIntelMerchantResult;
   transferNationToBase: (
     sectorId: string,
     cr: number,
@@ -2006,6 +2018,24 @@ function finalizeBattleOutcome(
     }
   }
 
+  const merchantAfterBattle = advanceIntelMerchantToDay(
+    pilotAfterPending,
+    Math.floor(pilotAfterPending.worldClock.worldDay),
+    state.adminConfig,
+    Math.random,
+    false,
+    {
+      battleEnded: true,
+      fallbackStartDay: Math.max(
+        0,
+        Math.floor(pilotAfterPending.worldClock.worldDay) - state.pendingDays
+      ),
+    }
+  );
+  if (merchantAfterBattle.changed) {
+    pilotAfterPending = merchantAfterBattle.pilot;
+  }
+
   if (state.pendingMonthTicks > 0) {
     const flushed = applyQueuedMonthTicks(
       {
@@ -2044,6 +2074,11 @@ function finalizeBattleOutcome(
         ? { lastRaidNotice: lifeRaidNotices }
         : {}),
       pendingDays: 0,
+    };
+  } else if (pilotAfterPending !== nextPilot) {
+    finalizedResult = {
+      ...finalizedResult,
+      pilot: pilotAfterPending,
     };
   }
 
@@ -3746,6 +3781,48 @@ export const useGameStore = create<GameStoreState>()(
         };
       },
 
+      buyIntelItem: (itemId, payer) => {
+        const state = get();
+        const res = applyBuyIntelItem(
+          state.pilot,
+          itemId,
+          payer,
+          state.adminConfig
+        );
+        if (res.ok && res.pilot) {
+          soundFx.playConfirm();
+          set({ pilot: res.pilot, hasSaveData: true });
+          return {
+            ok: true,
+            ...(res.item ? { item: res.item } : {}),
+          };
+        }
+        return {
+          ok: false,
+          ...(res.reason ? { reason: res.reason } : {}),
+        };
+      },
+
+      summonIntelMerchant: () => {
+        const state = get();
+        const res = applySummonIntelMerchant(
+          state.pilot,
+          Math.floor(state.pilot.worldClock.worldDay),
+          state.adminConfig,
+          Math.random
+        );
+        if (res.ok && res.pilot) {
+          soundFx.playConfirm();
+          set({ pilot: res.pilot, hasSaveData: true });
+          return { ok: true };
+        }
+        return {
+          ok: false,
+          ...(res.reason ? { reason: res.reason } : {}),
+          ...(res.daysLeft !== undefined ? { daysLeft: res.daysLeft } : {}),
+        };
+      },
+
       transferNationToBase: (sectorId, cr, wp) => {
         const state = get();
         const res = applyTransferNationToBase(
@@ -3933,8 +4010,18 @@ export const useGameStore = create<GameStoreState>()(
             Math.floor(worldTime.maxCatchUpDays),
             state.pendingDays + tickResult.daysCrossed
           );
+          const merchantBattleRes = advanceIntelMerchantToDay(
+            pilotWithClock,
+            Math.floor(pilotWithClock.worldClock.worldDay),
+            state.adminConfig,
+            Math.random,
+            true,
+            { fallbackStartDay: Math.floor(state.pilot.worldClock.worldDay) }
+          );
           set({
-            pilot: pilotWithClock,
+            pilot: merchantBattleRes.changed
+              ? merchantBattleRes.pilot
+              : pilotWithClock,
             pendingMonthTicks: nextPendingMonths,
             pendingDays: nextPendingDays,
           });
@@ -3967,7 +4054,17 @@ export const useGameStore = create<GameStoreState>()(
                 raidNotices: [],
               }
             : { pilot: pilotWithClock, blocksRun: 0, news: [], raidNotices: [] };
-        const pilotAfterLife = lifeRes.pilot;
+        const merchantRes = advanceIntelMerchantToDay(
+          lifeRes.pilot,
+          Math.floor(lifeRes.pilot.worldClock.worldDay),
+          state.adminConfig,
+          Math.random,
+          false,
+          { fallbackStartDay: Math.floor(state.pilot.worldClock.worldDay) }
+        );
+        const pilotAfterLife = merchantRes.changed
+          ? merchantRes.pilot
+          : lifeRes.pilot;
 
         const totalMonthsDue = Math.min(
           worldTime.maxMonthsPerTick,
@@ -8442,6 +8539,12 @@ export const useGameStore = create<GameStoreState>()(
                 : typeof state.adminConfig.eventsMonthV1 === 'boolean'
                   ? state.adminConfig.eventsMonthV1
                   : true,
+            merchantEventsV1:
+              typeof patch.merchantEventsV1 === 'boolean'
+                ? patch.merchantEventsV1
+                : typeof state.adminConfig.merchantEventsV1 === 'boolean'
+                  ? state.adminConfig.merchantEventsV1
+                  : true,
             ...sanitizeSupplyShopExtraConfig({
               supplyShopMaxRefreshes:
                 patch.supplyShopMaxRefreshes ??
@@ -9021,6 +9124,9 @@ export const useGameStore = create<GameStoreState>()(
             const hadSwitchesOnV1 = sanitizeSwitchesOnV1(rawAdmin.switchesOnV1);
             const hadSkillMaxV30 = sanitizeSkillMaxV30(rawAdmin.skillMaxV30);
             const hadEventsMonthV1 = sanitizeEventsMonthV1(rawAdmin.eventsMonthV1);
+            const hadMerchantEventsV1 = sanitizeMerchantEventsV1(
+              rawAdmin.merchantEventsV1
+            );
             state.adminConfig = {
               ...createDefaultAdminConfig(),
               ...state.adminConfig,
@@ -9157,6 +9263,7 @@ export const useGameStore = create<GameStoreState>()(
               switchesOnV1: hadSwitchesOnV1,
               skillMaxV30: hadSkillMaxV30,
               eventsMonthV1: hadEventsMonthV1,
+              merchantEventsV1: hadMerchantEventsV1,
               rewardMultiplier:
                 typeof state.adminConfig.rewardMultiplier === 'number' &&
                 Number.isFinite(state.adminConfig.rewardMultiplier) &&
@@ -9177,6 +9284,7 @@ export const useGameStore = create<GameStoreState>()(
             state.adminConfig = applyIntelBagMigration(state.adminConfig);
             state.adminConfig = applyIntelDefaultsV2Migration(state.adminConfig);
             state.adminConfig = applyEventsMonthV1Migration(state.adminConfig);
+            state.adminConfig = applyMerchantEventsV1Migration(state.adminConfig);
             state.adminConfig = applyBannerDefaultsV1Migration(state.adminConfig);
             if (!hadSwitchesOnV1 && state.pilot && typeof state.pilot === 'object') {
               state.pilot = applyDefaultAutoSuppliesOnToPilot(state.pilot);

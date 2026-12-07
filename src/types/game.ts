@@ -482,6 +482,7 @@ export interface BaseLifeState {
   autoRefill?: boolean;
   missions?: BaseMission[];
   intelUntil?: number;
+  intelLv2Until?: number;
   effectRows?: BaseEffectRow[];
 }
 
@@ -497,7 +498,8 @@ export type WorldNewsKind =
   | 'mission'
   | 'managers'
   | 'policy'
-  | 'enemy_leader';
+  | 'enemy_leader'
+  | 'intel';
 
 export interface WorldNewsEntry {
   day: number;
@@ -1304,6 +1306,7 @@ export interface PilotAccount {
   nationPolicies?: PilotNationPoliciesState;
   enemyFaction?: PilotEnemyFactionState;
   enemyManagers?: PilotEnemyManagersState;
+  intelMerchant?: PilotIntelMerchantState;
 }
 
 export type ManagerStatus = 'candidate' | 'reserve' | 'active' | 'transfer';
@@ -1520,10 +1523,68 @@ export interface PilotEnemyFactionState {
   startHostileCount: number;
   startAlliedCount: number;
   history: EnemyLeaderHistoryEntry[];
+  leaderIntelUntil?: number;
 }
 
 export interface PilotEnemyManagersState {
   byId: Record<string, string | null>;
+}
+
+export type IntelMerchantItemKind = 'l2' | 'l3' | 'leader';
+
+export interface IntelMerchantItem {
+  id: string;
+  kind: IntelMerchantItemKind;
+  sectorId?: string;
+  hops?: number;
+  priceCr: number;
+  priceWp: number;
+  sold?: boolean;
+}
+
+export interface PilotIntelMerchantState {
+  lastRollDay: number;
+  arrivedDay?: number;
+  leaveDay?: number;
+  pauseUntilDay?: number;
+  lastSummonDay?: number;
+  inBattle?: boolean;
+  items: IntelMerchantItem[];
+}
+
+export type IntelMerchantPayer = 'commander' | 'nation';
+
+export type BuyIntelItemReason =
+  | 'switch_off'
+  | 'not_found'
+  | 'sold'
+  | 'gone'
+  | 'no_cr'
+  | 'no_wp';
+
+export interface BuyIntelItemResult {
+  ok: boolean;
+  reason?: BuyIntelItemReason;
+  pilot?: PilotAccount;
+  item?: IntelMerchantItem;
+}
+
+export type SummonIntelMerchantReason =
+  | 'switch_off'
+  | 'disabled'
+  | 'cooldown'
+  | 'present';
+
+export interface SummonIntelMerchantResult {
+  ok: boolean;
+  reason?: SummonIntelMerchantReason;
+  pilot?: PilotAccount;
+  daysLeft?: number;
+}
+
+export interface SummonIntelMerchantStatus {
+  ready: boolean;
+  daysLeft: number;
 }
 
 export type EnemyArchetype = 'drone' | 'gunship' | 'sniper' | 'repair_ship';
@@ -2454,6 +2515,7 @@ export interface AdminConfig {
   skillMaxV30?: boolean;
   intelBagMigrated?: boolean;
   eventsMonthV1?: boolean;
+  merchantEventsV1?: boolean;
   showRawI18nKeys: boolean;
 }
 
@@ -2740,6 +2802,7 @@ export interface NationSwitchesConfig {
   enemyManagers: boolean;
   battleFund: boolean;
   wpExchange: boolean;
+  intelMerchant: boolean;
 }
 
 export interface NationManagersConfig {
@@ -2862,6 +2925,48 @@ export interface NationIntelFeatureRow {
   enabled: boolean;
 }
 
+export interface NationIntelMerchantWeightsConfig {
+  l2: number;
+  l3: number;
+  leader: number;
+}
+
+export interface NationIntelMerchantDurationConfig {
+  l2: number;
+  l3: number;
+  leader: number;
+}
+
+export interface NationIntelMerchantSummonConfig {
+  enabled: boolean;
+  cooldownMonths: number;
+  minItems: number;
+}
+
+export interface NationIntelMerchantConfig {
+  appearChancePctPerDay: number;
+  bonusPerHeldBasePct: number;
+  bonusCapPct: number;
+  stayDays: number;
+  pauseDays: number;
+  minStayAfterBattleDays: number;
+  itemsMin: number;
+  itemsMax: number;
+  peakChancePct: number;
+  peakExtraMin: number;
+  peakExtraMax: number;
+  weights: NationIntelMerchantWeightsConfig;
+  shiftPerHeldBasePts: number;
+  shiftCapPts: number;
+  maxHops: number;
+  durationDays: NationIntelMerchantDurationConfig;
+  basePriceCr: number;
+  basePriceWp: number;
+  multL3: number;
+  multLeader: number;
+  summon: NationIntelMerchantSummonConfig;
+}
+
 export interface NationConfig {
   switches: NationSwitchesConfig;
   managers: NationManagersConfig;
@@ -2877,6 +2982,7 @@ export interface NationConfig {
   baseAid?: NationBaseAidConfig;
   intelFeatures?: NationIntelFeatureRow[];
   intelDefaultsV2?: boolean;
+  intelMerchant?: NationIntelMerchantConfig;
 }
 
 export interface ReinforcementsRange {
@@ -3218,7 +3324,9 @@ export type EventModifierTarget =
   | 'dropRate'
   | 'shopPrice'
   | 'enemyCount'
-  | 'enemyGear';
+  | 'enemyGear'
+  | 'merchantUpgradePct'
+  | 'merchantExtraItems';
 
 export type EventModifierSide = 'player' | 'enemy' | 'both';
 

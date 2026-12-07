@@ -177,14 +177,41 @@ export function isHiddenIntelRevealed(
   return getRevealedHiddenNodeIds(pilot).has(targetId);
 }
 
+function hasActiveTimedIntel(pilot: FrontlinePilotSlice, id: string): boolean {
+  const life = pilot.baseStates?.[id]?.life;
+  if (!life) return false;
+  const worldDay = Math.max(0, Math.floor(pilot.worldClock?.worldDay ?? 0));
+  const intelUntil = life.intelUntil;
+  if (
+    typeof intelUntil === 'number' &&
+    Number.isFinite(intelUntil) &&
+    intelUntil >= worldDay
+  ) {
+    return true;
+  }
+  const intelLv2Until = life.intelLv2Until;
+  if (
+    typeof intelLv2Until === 'number' &&
+    Number.isFinite(intelLv2Until) &&
+    intelLv2Until >= worldDay
+  ) {
+    return true;
+  }
+  return false;
+}
+
 /**
  * Fog-of-war / node visibility:
  * allied OR neighbour of an allied node OR explicitly listed in pilot.unlockedSectorIds
- * OR within `1 + intelRangePlus` hops of an allied base with `intelRangePlus >= 1`.
+ * OR within `1 + intelRangePlus` hops of an allied base with `intelRangePlus >= 1`
+ * OR active timed intel (`life.intelUntil` / `life.intelLv2Until` >= worldDay).
  */
 export function isVisible(pilot: FrontlinePilotSlice, id: string): boolean {
   if (getSectorFaction(pilot, id) === 'allied') return true;
   if (neighbours(id).some((nid) => getSectorFaction(pilot, nid) === 'allied')) {
+    return true;
+  }
+  if (hasActiveTimedIntel(pilot, id)) {
     return true;
   }
   if (
@@ -214,6 +241,7 @@ export function visibleNodeIds(pilot: FrontlinePilotSlice): string[] {
       ) {
         return true;
       }
+      if (hasActiveTimedIntel(pilot, sec.id)) return true;
       if (unlocked?.has(sec.id)) return true;
       return extended.has(sec.id);
     })

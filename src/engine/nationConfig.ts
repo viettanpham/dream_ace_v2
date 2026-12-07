@@ -17,6 +17,10 @@ import type {
   NationInboxConfig,
   NationInboxKind,
   NationIntelFeatureRow,
+  NationIntelMerchantConfig,
+  NationIntelMerchantDurationConfig,
+  NationIntelMerchantSummonConfig,
+  NationIntelMerchantWeightsConfig,
   NationManagersConfig,
   NationPoliciesConfig,
   NationPolicyDef,
@@ -111,6 +115,42 @@ const VALID_RISK_LEVELS: ReadonlySet<NationRiskLevel> = new Set([
   'danger',
 ]);
 
+export const DEFAULT_INTEL_MERCHANT_CONFIG: NationIntelMerchantConfig = {
+  appearChancePctPerDay: 5,
+  bonusPerHeldBasePct: 0.5,
+  bonusCapPct: 20,
+  stayDays: 30,
+  pauseDays: 30,
+  minStayAfterBattleDays: 5,
+  itemsMin: 1,
+  itemsMax: 5,
+  peakChancePct: 20,
+  peakExtraMin: 1,
+  peakExtraMax: 3,
+  weights: {
+    l2: 70,
+    l3: 25,
+    leader: 5,
+  },
+  shiftPerHeldBasePts: 0.5,
+  shiftCapPts: 15,
+  maxHops: 3,
+  durationDays: {
+    l2: 10,
+    l3: 10,
+    leader: 30,
+  },
+  basePriceCr: 100000,
+  basePriceWp: 1000,
+  multL3: 2,
+  multLeader: 3,
+  summon: {
+    enabled: true,
+    cooldownMonths: 12,
+    minItems: 3,
+  },
+};
+
 export const DEFAULT_NATION_CONFIG: NationConfig = {
   switches: {
     managers: true,
@@ -123,6 +163,7 @@ export const DEFAULT_NATION_CONFIG: NationConfig = {
     enemyManagers: true,
     battleFund: true,
     wpExchange: true,
+    intelMerchant: true,
   },
   managers: {
     seatsByTier: [1, 1, 1, 1, 3],
@@ -280,6 +321,12 @@ export const DEFAULT_NATION_CONFIG: NationConfig = {
   },
   intelFeatures: DEFAULT_INTEL_FEATURES.map((r) => ({ ...r })),
   intelDefaultsV2: true,
+  intelMerchant: {
+    ...DEFAULT_INTEL_MERCHANT_CONFIG,
+    weights: { ...DEFAULT_INTEL_MERCHANT_CONFIG.weights },
+    durationDays: { ...DEFAULT_INTEL_MERCHANT_CONFIG.durationDays },
+    summon: { ...DEFAULT_INTEL_MERCHANT_CONFIG.summon },
+  },
 };
 
 function cloneEffects(list: readonly NationPolicyEffect[]): NationPolicyEffect[] {
@@ -390,6 +437,21 @@ export function cloneNationConfig(
       enabled: r.enabled,
     })),
     intelDefaultsV2: cfg.intelDefaultsV2,
+    intelMerchant: cloneIntelMerchantConfig(cfg.intelMerchant),
+  };
+}
+
+export function cloneIntelMerchantConfig(
+  cfg?: NationIntelMerchantConfig | null
+): NationIntelMerchantConfig {
+  const src = cfg ?? DEFAULT_INTEL_MERCHANT_CONFIG;
+  return {
+    ...src,
+    weights: { ...(src.weights ?? DEFAULT_INTEL_MERCHANT_CONFIG.weights) },
+    durationDays: {
+      ...(src.durationDays ?? DEFAULT_INTEL_MERCHANT_CONFIG.durationDays),
+    },
+    summon: { ...(src.summon ?? DEFAULT_INTEL_MERCHANT_CONFIG.summon) },
   };
 }
 
@@ -498,6 +560,126 @@ function sanitizeEnemyWeights(raw: unknown): NationEnemyWeightsConfig {
   return { calm, war, fund };
 }
 
+function sanitizeIntelMerchantWeights(
+  raw: unknown
+): NationIntelMerchantWeightsConfig {
+  const def = DEFAULT_INTEL_MERCHANT_CONFIG.weights;
+  const r =
+    raw && typeof raw === 'object'
+      ? (raw as Partial<NationIntelMerchantWeightsConfig>)
+      : {};
+  const rawL2 = clampFloat(r.l2, def.l2, 0);
+  const rawL3 = clampFloat(r.l3, def.l3, 0);
+  const rawLeader = clampFloat(r.leader, def.leader, 0);
+  const total = rawL2 + rawL3 + rawLeader;
+  if (total <= 0) {
+    return { ...def };
+  }
+  let l2 = Math.round((rawL2 * 100) / total);
+  let l3 = Math.round((rawL3 * 100) / total);
+  if (l2 + l3 > 100) {
+    const excess = l2 + l3 - 100;
+    if (l2 >= l3) l2 -= excess;
+    else l3 -= excess;
+  }
+  const leader = Math.max(0, 100 - l2 - l3);
+  return { l2, l3, leader };
+}
+
+export function sanitizeIntelMerchantConfig(
+  raw?: unknown
+): NationIntelMerchantConfig {
+  const def = DEFAULT_INTEL_MERCHANT_CONFIG;
+  const r =
+    raw && typeof raw === 'object'
+      ? (raw as Partial<NationIntelMerchantConfig>)
+      : {};
+  const rawDur =
+    r.durationDays && typeof r.durationDays === 'object'
+      ? (r.durationDays as Partial<NationIntelMerchantDurationConfig>)
+      : {};
+  const rawSummon =
+    r.summon && typeof r.summon === 'object'
+      ? (r.summon as Partial<NationIntelMerchantSummonConfig>)
+      : {};
+
+  const itemsMin = clampInt(r.itemsMin, def.itemsMin, 0, 999_999_999);
+  const itemsMax = Math.max(
+    itemsMin,
+    clampInt(r.itemsMax, def.itemsMax, 0, 999_999_999)
+  );
+  const peakExtraMin = clampInt(
+    r.peakExtraMin,
+    def.peakExtraMin,
+    0,
+    999_999_999
+  );
+  const peakExtraMax = Math.max(
+    peakExtraMin,
+    clampInt(r.peakExtraMax, def.peakExtraMax, 0, 999_999_999)
+  );
+
+  return {
+    appearChancePctPerDay: clampFloat(
+      r.appearChancePctPerDay,
+      def.appearChancePctPerDay,
+      0,
+      100
+    ),
+    bonusPerHeldBasePct: clampFloat(
+      r.bonusPerHeldBasePct,
+      def.bonusPerHeldBasePct,
+      0,
+      100
+    ),
+    bonusCapPct: clampFloat(r.bonusCapPct, def.bonusCapPct, 0, 100),
+    stayDays: clampInt(r.stayDays, def.stayDays, 0, 999_999_999),
+    pauseDays: clampInt(r.pauseDays, def.pauseDays, 0, 999_999_999),
+    minStayAfterBattleDays: clampInt(
+      r.minStayAfterBattleDays,
+      def.minStayAfterBattleDays,
+      0,
+      999_999_999
+    ),
+    itemsMin,
+    itemsMax,
+    peakChancePct: clampFloat(r.peakChancePct, def.peakChancePct, 0, 100),
+    peakExtraMin,
+    peakExtraMax,
+    weights: sanitizeIntelMerchantWeights(r.weights),
+    shiftPerHeldBasePts: clampFloat(
+      r.shiftPerHeldBasePts,
+      def.shiftPerHeldBasePts,
+      0,
+      100
+    ),
+    shiftCapPts: clampFloat(r.shiftCapPts, def.shiftCapPts, 0, 100),
+    maxHops: clampInt(r.maxHops, def.maxHops, 0, 999_999_999),
+    durationDays: {
+      l2: clampInt(rawDur.l2, def.durationDays.l2, 0, 999_999_999),
+      l3: clampInt(rawDur.l3, def.durationDays.l3, 0, 999_999_999),
+      leader: clampInt(rawDur.leader, def.durationDays.leader, 0, 999_999_999),
+    },
+    basePriceCr: clampInt(r.basePriceCr, def.basePriceCr, 0, 999_999_999),
+    basePriceWp: clampInt(r.basePriceWp, def.basePriceWp, 0, 999_999_999),
+    multL3: clampFloat(r.multL3, def.multL3, 0, 999_999_999),
+    multLeader: clampFloat(r.multLeader, def.multLeader, 0, 999_999_999),
+    summon: {
+      enabled:
+        typeof rawSummon.enabled === 'boolean'
+          ? rawSummon.enabled
+          : def.summon.enabled,
+      cooldownMonths: clampInt(
+        rawSummon.cooldownMonths,
+        def.summon.cooldownMonths,
+        0,
+        999_999_999
+      ),
+      minItems: clampInt(rawSummon.minItems, def.summon.minItems, 0, 999_999_999),
+    },
+  };
+}
+
 export function sanitizeNationConfig(raw?: unknown): NationConfig {
   if (!raw || typeof raw !== 'object') {
     return cloneNationConfig(DEFAULT_NATION_CONFIG);
@@ -548,6 +730,10 @@ export function sanitizeNationConfig(raw?: unknown): NationConfig {
       typeof rawSwitches.wpExchange === 'boolean'
         ? rawSwitches.wpExchange
         : def.switches.wpExchange,
+    intelMerchant:
+      typeof rawSwitches.intelMerchant === 'boolean'
+        ? rawSwitches.intelMerchant
+        : def.switches.intelMerchant,
   };
 
   const rawManagers =
@@ -880,5 +1066,6 @@ export function sanitizeNationConfig(raw?: unknown): NationConfig {
     baseAid,
     intelFeatures,
     intelDefaultsV2: true,
+    intelMerchant: sanitizeIntelMerchantConfig(obj.intelMerchant),
   };
 }

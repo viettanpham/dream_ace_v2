@@ -22,6 +22,8 @@ export const EVENT_MODIFIER_TARGETS: readonly EventModifierTarget[] = [
   'shopPrice',
   'enemyCount',
   'enemyGear',
+  'merchantUpgradePct',
+  'merchantExtraItems',
 ] as const;
 
 export const EVENT_ICON_IDS: readonly string[] = [
@@ -86,12 +88,22 @@ export const DEFAULT_EVENT_CAPS: Record<EventModifierTarget, EventCapRule> = {
     maxPct: DEFAULT_EVENT_CAP_MAX_PCT,
     minPct: DEFAULT_EVENT_CAP_MIN_PCT,
   },
+  merchantUpgradePct: {
+    maxPct: DEFAULT_EVENT_CAP_MAX_PCT,
+    minPct: DEFAULT_EVENT_CAP_MIN_PCT,
+  },
+  merchantExtraItems: {
+    maxPct: DEFAULT_EVENT_CAP_MAX_PCT,
+    minPct: DEFAULT_EVENT_CAP_MIN_PCT,
+  },
 };
 
 export const SYS_EVENT_GOLDEN_HOUR_ID = 'sys_golden_hour';
 export const SYS_EVENT_NATIONAL_SUPPORT_ID = 'sys_national_support';
 export const SYS_EVENT_WP_WEEK_ID = 'sys_wp_week';
 export const SYS_EVENT_ENEMY_REINFORCE_ID = 'sys_enemy_reinforce';
+export const SYS_EVENT_INTEL_FESTIVAL_ID = 'sys_intel_festival';
+export const SYS_EVENT_SCOUT_CONTEST_ID = 'sys_scout_contest';
 
 /**
  * Default system event templates.
@@ -183,6 +195,50 @@ export const SYS_EVENT_TEMPLATES: readonly GameEvent[] = [
     duration: { kind: 'combats', n: 5 },
     createdBy: 'sys',
     priority: 80,
+  },
+  {
+    id: SYS_EVENT_INTEL_FESTIVAL_ID,
+    nameVi: 'Ngày hội do thám',
+    nameEn: 'Intel festival',
+    descriptionVi:
+      'Mỗi món hàng thương nhân tình báo có +15% cơ hội nâng lên 1 bậc. Bật 2 tháng game, nghỉ 10 tháng, bắt đầu từ tháng 2.',
+    descriptionEn:
+      'Each intel merchant item gains +15% chance to upgrade by one tier. Active for 2 game months, rests 10 months, starts at month 2.',
+    iconId: 'EV13',
+    enabled: true,
+    modifiers: [{ target: 'merchantUpgradePct', percent: 15, side: 'player' }],
+    scope: 'global',
+    duration: {
+      kind: 'worldMonths',
+      activeMonths: 2,
+      cooldownMonths: 10,
+      offsetMonths: 1,
+      repeat: true,
+    },
+    createdBy: 'sys',
+    priority: 75,
+  },
+  {
+    id: SYS_EVENT_SCOUT_CONTEST_ID,
+    nameVi: 'Cuộc thi trinh sát',
+    nameEn: 'Scout contest',
+    descriptionVi:
+      'Thương nhân tình báo mang thêm +1..2 món mỗi lần xuất hiện. Bật 2 tháng game, nghỉ 10 tháng, bắt đầu từ tháng 8.',
+    descriptionEn:
+      'Intel merchant brings +1..2 extra items per visit. Active for 2 game months, rests 10 months, starts at month 8.',
+    iconId: 'EV14',
+    enabled: true,
+    modifiers: [{ target: 'merchantExtraItems', percent: 2, side: 'player' }],
+    scope: 'global',
+    duration: {
+      kind: 'worldMonths',
+      activeMonths: 2,
+      cooldownMonths: 10,
+      offsetMonths: 7,
+      repeat: true,
+    },
+    createdBy: 'sys',
+    priority: 74,
   },
 ];
 

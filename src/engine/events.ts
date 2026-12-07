@@ -257,12 +257,19 @@ function sanitizeEventModifier(raw: unknown): EventModifier | null {
   const target = rec.target as EventModifierTarget;
   const isEnemyStrengthTarget =
     target === 'enemyCount' || target === 'enemyGear';
+  const isMerchantTarget =
+    target === 'merchantUpgradePct' || target === 'merchantExtraItems';
   const side: EventModifierSide = isEnemyStrengthTarget
     ? 'enemy'
-    : typeof rec.side === 'string' && VALID_SIDES.has(rec.side)
-      ? (rec.side as EventModifierSide)
-      : 'player';
-  const rawPct = isEnemyStrengthTarget ? Math.round(rec.percent) : rec.percent;
+    : isMerchantTarget
+      ? 'player'
+      : typeof rec.side === 'string' && VALID_SIDES.has(rec.side)
+        ? (rec.side as EventModifierSide)
+        : 'player';
+  const rawPct =
+    isEnemyStrengthTarget || target === 'merchantExtraItems'
+      ? Math.round(rec.percent)
+      : rec.percent;
   const finitePct = Number.isFinite(rawPct) ? rawPct : 0;
   return {
     target,
@@ -1088,6 +1095,8 @@ const TARGET_SHORT_LABELS: Record<
     shopPrice: 'Giá cửa hàng',
     enemyCount: 'Số tàu địch',
     enemyGear: 'Cấp GEAR địch',
+    merchantUpgradePct: 'Nâng cấp tình báo',
+    merchantExtraItems: 'Thêm hàng tình báo',
   },
   en: {
     exp: 'EXP',
@@ -1103,6 +1112,8 @@ const TARGET_SHORT_LABELS: Record<
     shopPrice: 'Shop Price',
     enemyCount: 'Enemy ships',
     enemyGear: 'Enemy GEAR level',
+    merchantUpgradePct: 'Merchant intel upgrade',
+    merchantExtraItems: 'Merchant extra items',
   },
 };
 
@@ -1117,7 +1128,7 @@ export function formatEventPercent(
   percent: number,
   target?: EventModifierTarget
 ): string {
-  if (target === 'enemyGear') {
+  if (target === 'enemyGear' || target === 'merchantExtraItems') {
     const rounded = Math.round(percent);
     return `${rounded > 0 ? '+' : ''}${rounded}`;
   }
@@ -1142,6 +1153,12 @@ export function formatEventModifierPhrase(
   if (mod.target === 'enemyCount') {
     const signed = formatEventPercent(mod.percent, 'enemyCount');
     return lang === 'vi' ? `${signed} tàu địch` : `${signed} enemy ships`;
+  }
+  if (mod.target === 'merchantExtraItems') {
+    const signed = formatEventPercent(mod.percent, 'merchantExtraItems');
+    return lang === 'vi'
+      ? `${signed} hàng tình báo`
+      : `${signed} merchant items`;
   }
   const label = getEventModifierTargetLabel(mod.target, lang);
   const sideTag =

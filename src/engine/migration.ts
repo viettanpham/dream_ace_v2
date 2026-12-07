@@ -46,7 +46,9 @@ import {
   DEFAULT_EVENT_TIMEZONE,
   SYS_EVENT_ENEMY_REINFORCE_ID,
   SYS_EVENT_GOLDEN_HOUR_ID,
+  SYS_EVENT_INTEL_FESTIVAL_ID,
   SYS_EVENT_NATIONAL_SUPPORT_ID,
+  SYS_EVENT_SCOUT_CONTEST_ID,
   SYS_EVENT_TEMPLATES,
   SYS_EVENT_WP_WEEK_ID,
 } from '../data/events';
@@ -255,6 +257,7 @@ import {
   sanitizePilotEnemyFaction,
   sanitizePilotEnemyManagers,
 } from './enemyFaction';
+import { sanitizePilotIntelMerchant } from './intelMerchant';
 import {
   cloneNationConfig,
   DEFAULT_NATION_CONFIG,
@@ -1048,6 +1051,7 @@ export function createDefaultAdminConfig(): AdminConfig {
     skillMaxV30: true,
     intelBagMigrated: true,
     eventsMonthV1: true,
+    merchantEventsV1: true,
     showRawI18nKeys: false,
   };
 }
@@ -1057,6 +1061,8 @@ const SYS_EVENT_ID_SET = new Set<string>([
   SYS_EVENT_NATIONAL_SUPPORT_ID,
   SYS_EVENT_WP_WEEK_ID,
   SYS_EVENT_ENEMY_REINFORCE_ID,
+  SYS_EVENT_INTEL_FESTIVAL_ID,
+  SYS_EVENT_SCOUT_CONTEST_ID,
 ]);
 
 export function sanitizeSwitchesOnV1(raw: unknown): boolean {
@@ -1194,6 +1200,39 @@ export function applyEventsMonthV1Migration(
     events: nextEvents,
     eventCaps: cloneDefaultEventCaps(),
     eventsMonthV1: true,
+  };
+}
+
+export function sanitizeMerchantEventsV1(raw: unknown): boolean {
+  return raw === true;
+}
+
+export function applyMerchantEventsV1Migration(
+  adminConfig: AdminConfig
+): AdminConfig {
+  if (adminConfig.merchantEventsV1 === true) {
+    return adminConfig;
+  }
+  const baseEvents = sanitizeGameEvents(adminConfig.events);
+  const existingIds = new Set(baseEvents.map((ev) => ev.id));
+  const nextEvents = [...baseEvents];
+  for (const sysId of [
+    SYS_EVENT_INTEL_FESTIVAL_ID,
+    SYS_EVENT_SCOUT_CONTEST_ID,
+  ]) {
+    if (existingIds.has(sysId)) continue;
+    const tpl = SYS_EVENT_TEMPLATES.find((ev) => ev.id === sysId);
+    if (tpl) {
+      nextEvents.push({
+        ...cloneGameEvent(tpl),
+        enabled: true,
+      });
+    }
+  }
+  return {
+    ...adminConfig,
+    events: nextEvents,
+    merchantEventsV1: true,
   };
 }
 
@@ -1342,6 +1381,7 @@ export function cloneAdminConfig(
     skillMaxV30: sanitizeSkillMaxV30(cfg.skillMaxV30),
     intelBagMigrated: sanitizeIntelBagMigrated(cfg.intelBagMigrated),
     eventsMonthV1: sanitizeEventsMonthV1(cfg.eventsMonthV1),
+    merchantEventsV1: sanitizeMerchantEventsV1(cfg.merchantEventsV1),
   };
 }
 
@@ -1721,27 +1761,32 @@ export function migrateV15ToV16(
       ? rawPilot.eventState
       : state.pilot.eventState
   );
-  const nextAdminWithEvents = applyBannerDefaultsV1Migration(
-    applyEventsMonthV1Migration(
-      applyIntelDefaultsV2Migration(
-        applyIntelBagMigration(
-          applyDefaultSkillMaxV30(
-            applyDefaultSwitchesOn({
-              ...state.adminConfig,
-              events: nextEvents,
-              eventCaps: nextEventCaps,
-              eventTimezone: nextEventTimezone,
-              ui: sanitizeAdminUiConfig(rawAdmin.ui),
-              bannerDefaultsV1: sanitizeBannerDefaultsV1(
-                rawAdmin.bannerDefaultsV1
-              ),
-              switchesOnV1: sanitizeSwitchesOnV1(rawAdmin.switchesOnV1),
-              skillMaxV30: sanitizeSkillMaxV30(rawAdmin.skillMaxV30),
-              intelBagMigrated: sanitizeIntelBagMigrated(rawAdmin.intelBagMigrated),
-              eventsMonthV1: sanitizeEventsMonthV1(rawAdmin.eventsMonthV1),
-            })
-          ),
-          rawAdmin.prestage
+  const nextAdminWithEvents = applyMerchantEventsV1Migration(
+    applyBannerDefaultsV1Migration(
+      applyEventsMonthV1Migration(
+        applyIntelDefaultsV2Migration(
+          applyIntelBagMigration(
+            applyDefaultSkillMaxV30(
+              applyDefaultSwitchesOn({
+                ...state.adminConfig,
+                events: nextEvents,
+                eventCaps: nextEventCaps,
+                eventTimezone: nextEventTimezone,
+                ui: sanitizeAdminUiConfig(rawAdmin.ui),
+                bannerDefaultsV1: sanitizeBannerDefaultsV1(
+                  rawAdmin.bannerDefaultsV1
+                ),
+                switchesOnV1: sanitizeSwitchesOnV1(rawAdmin.switchesOnV1),
+                skillMaxV30: sanitizeSkillMaxV30(rawAdmin.skillMaxV30),
+                intelBagMigrated: sanitizeIntelBagMigrated(rawAdmin.intelBagMigrated),
+                eventsMonthV1: sanitizeEventsMonthV1(rawAdmin.eventsMonthV1),
+                merchantEventsV1: sanitizeMerchantEventsV1(
+                  rawAdmin.merchantEventsV1
+                ),
+              })
+            ),
+            rawAdmin.prestage
+          )
         )
       )
     )
@@ -2046,16 +2091,19 @@ export function migrateSaveData(
     skillMaxV30: hadSkillMaxV30,
     intelBagMigrated: sanitizeIntelBagMigrated(rawAdmin.intelBagMigrated),
     eventsMonthV1: sanitizeEventsMonthV1(rawAdmin.eventsMonthV1),
+    merchantEventsV1: sanitizeMerchantEventsV1(rawAdmin.merchantEventsV1),
     showRawI18nKeys: Boolean(rawAdmin.showRawI18nKeys),
   };
-  const adminConfig = applyBannerDefaultsV1Migration(
-    applyEventsMonthV1Migration(
-      applyIntelDefaultsV2Migration(
-        applyIntelBagMigration(
-          applyDefaultSkillMaxV30(
-            applyDefaultSwitchesOn(rawBuiltAdminConfig)
-          ),
-          rawAdmin.prestage
+  const adminConfig = applyMerchantEventsV1Migration(
+    applyBannerDefaultsV1Migration(
+      applyEventsMonthV1Migration(
+        applyIntelDefaultsV2Migration(
+          applyIntelBagMigration(
+            applyDefaultSkillMaxV30(
+              applyDefaultSwitchesOn(rawBuiltAdminConfig)
+            ),
+            rawAdmin.prestage
+          )
         )
       )
     )
@@ -2596,6 +2644,9 @@ export function migrateSaveData(
     const sanitizedEnemyManagers = sanitizePilotEnemyManagers(
       rawPilot.enemyManagers
     );
+    const sanitizedIntelMerchant = sanitizePilotIntelMerchant(
+      rawPilot.intelMerchant
+    );
 
     const migratedPilot: PilotAccount = {
       name: pilotNameClean,
@@ -2670,6 +2721,9 @@ export function migrateSaveData(
         : {}),
       ...(sanitizedEnemyManagers !== undefined
         ? { enemyManagers: sanitizedEnemyManagers }
+        : {}),
+      ...(sanitizedIntelMerchant !== undefined
+        ? { intelMerchant: sanitizedIntelMerchant }
         : {}),
     };
 

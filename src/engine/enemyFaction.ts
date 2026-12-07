@@ -332,6 +332,13 @@ export function sanitizePilotEnemyFaction(
       ? cleanHistory.slice(cleanHistory.length - ENEMY_FACTION_HISTORY_CAP)
       : cleanHistory;
 
+  const leaderIntelUntil =
+    typeof src.leaderIntelUntil === 'number' &&
+    Number.isFinite(src.leaderIntelUntil) &&
+    src.leaderIntelUntil >= 0
+      ? Math.floor(src.leaderIntelUntil)
+      : undefined;
+
   return {
     name,
     leaderId,
@@ -342,6 +349,7 @@ export function sanitizePilotEnemyFaction(
     startHostileCount,
     startAlliedCount,
     history,
+    ...(leaderIntelUntil !== undefined ? { leaderIntelUntil } : {}),
   };
 }
 
@@ -766,21 +774,33 @@ export interface EnemyIntelDescription {
 }
 
 export type EnemyIntelPilotSlice = Pick<PilotAccount, 'baseStates'> &
-  Partial<Pick<PilotAccount, 'unlockedSectorIds' | 'worldClock'>>;
+  Partial<Pick<PilotAccount, 'unlockedSectorIds' | 'worldClock' | 'enemyFaction'>>;
 
 /**
  * Returns the intel level (0..3) the player currently has on `sectorId`:
  * - Allied bases always return 3.
+ * - `life.intelUntil >= worldDay` -> 3 (checked before visibility).
  * - 0 = not visible (`isVisible === false`).
  * - 1 = visible.
- * - 2 = visible and at least one allied neighbour.
- * - 3 = `life.intelUntil >= worldDay` (Trinh sát) OR covered by an allied base's `revealHidden` range (`isHiddenIntelRevealed`).
+ * - 2 = visible and (`life.intelLv2Until >= worldDay` OR at least one allied neighbour).
+ * - 3 = covered by an allied base's `revealHidden` range (`isHiddenIntelRevealed`).
  */
 export function getEnemyIntelLevel(
   pilot: EnemyIntelPilotSlice,
   sectorId: string
 ): EnemyIntelLevel {
   if (getSectorFaction(pilot, sectorId) === 'allied') {
+    return 3;
+  }
+
+  const worldDay = Math.max(0, Math.floor(pilot.worldClock?.worldDay ?? 0));
+  const life = pilot.baseStates?.[sectorId]?.life;
+  const intelUntil = life?.intelUntil;
+  if (
+    typeof intelUntil === 'number' &&
+    Number.isFinite(intelUntil) &&
+    intelUntil >= worldDay
+  ) {
     return 3;
   }
 
@@ -794,18 +814,17 @@ export function getEnemyIntelLevel(
     return 0;
   }
 
-  const worldDay = Math.max(0, Math.floor(pilot.worldClock?.worldDay ?? 0));
-  const intelUntil = pilot.baseStates?.[sectorId]?.life?.intelUntil;
-  if (
-    (typeof intelUntil === 'number' &&
-      Number.isFinite(intelUntil) &&
-      intelUntil >= worldDay) ||
-    isHiddenIntelRevealed(pilot, sectorId)
-  ) {
+  if (isHiddenIntelRevealed(pilot, sectorId)) {
     return 3;
   }
 
-  if (neighbours(sectorId).some((nid) => getSectorFaction(pilot, nid) === 'allied')) {
+  const intelLv2Until = life?.intelLv2Until;
+  if (
+    (typeof intelLv2Until === 'number' &&
+      Number.isFinite(intelLv2Until) &&
+      intelLv2Until >= worldDay) ||
+    neighbours(sectorId).some((nid) => getSectorFaction(pilot, nid) === 'allied')
+  ) {
     return 2;
   }
 
@@ -839,11 +858,22 @@ export function getBattleEnemyIntel(
 }
 
 /**
- * Max enemy intel level across all currently hostile bases (0 if none).
+ * Max enemy intel level across all currently hostile bases (0 if none),
+ * or 3 immediately when timed `enemyFaction.leaderIntelUntil` is active.
  */
 export function getEnemyLeaderIntel(
   pilot: EnemyIntelPilotSlice
 ): EnemyIntelLevel {
+  const worldDay = Math.max(0, Math.floor(pilot.worldClock?.worldDay ?? 0));
+  const leaderUntil = pilot.enemyFaction?.leaderIntelUntil;
+  if (
+    typeof leaderUntil === 'number' &&
+    Number.isFinite(leaderUntil) &&
+    leaderUntil >= worldDay
+  ) {
+    return 3;
+  }
+
   const nodes = getMapNodes();
   const sectorIds: string[] =
     nodes.length > 0

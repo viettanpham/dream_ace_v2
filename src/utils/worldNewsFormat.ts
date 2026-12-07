@@ -204,6 +204,19 @@ export function formatWorldNewsEntry(
       }
       break;
     }
+    case 'intel': {
+      const ev = String(params.event ?? '');
+      if (ev === 'arrived') {
+        body = t('worldNews.intel_merchant_arrived', {
+          days: Number(params.stayDays ?? 30),
+        });
+      } else if (ev === 'sold_out') {
+        body = t('worldNews.intel_merchant_sold_out');
+      } else {
+        body = t('worldNews.intel_merchant_left');
+      }
+      break;
+    }
     default:
       body = t('map.life.intelFallback', { sector, kind: entry.kind });
       break;

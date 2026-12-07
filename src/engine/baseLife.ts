@@ -56,6 +56,7 @@ const VALID_NEWS_KINDS: ReadonlySet<WorldNewsKind> = new Set([
   'managers',
   'policy',
   'enemy_leader',
+  'intel',
 ]);
 
 const INITIAL_OWNER_THREAT_BASELINE = 25;
@@ -296,6 +297,12 @@ export function sanitizeBaseLifeState(
     src.intelUntil >= 0
       ? Math.floor(src.intelUntil)
       : undefined;
+  const intelLv2Until =
+    typeof src.intelLv2Until === 'number' &&
+    Number.isFinite(src.intelLv2Until) &&
+    src.intelLv2Until >= 0
+      ? Math.floor(src.intelLv2Until)
+      : undefined;
 
   return {
     tier,
@@ -315,6 +322,7 @@ export function sanitizeBaseLifeState(
     ...(autoRefill !== undefined ? { autoRefill } : {}),
     ...(missions !== undefined ? { missions } : {}),
     ...(intelUntil !== undefined ? { intelUntil } : {}),
+    ...(intelLv2Until !== undefined ? { intelLv2Until } : {}),
     ...(effectRows !== undefined ? { effectRows } : {}),
   };
 }

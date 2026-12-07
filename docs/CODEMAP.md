@@ -830,3 +830,17 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/i18n/vi.ts — BATCH-6 added `summary.starterSupport*`, `eventUi.starterSupportCapLine`, `admin.starterSupport.*`, and updated `admin.noticeDurationSec`/`admin.bannerOpacityPct`/`admin.noticeBanner.*`
 - src/i18n/en.ts — BATCH-6 added English translations matching all new/updated `vi.ts` keys
 - src/components/__tests__/batch6.test.tsx — BATCH-6 5 tests covering `BattleResultDialog` starter support, `StarterSupportAdminBlock`, `SidebarNav` colors/bottom library, `EventToastWatcher` 5s auto-dismiss + queue, and `bannerOpacityPct`/`bannerDefaultsV1`
+- src/types/game.ts — FOE-3a added `NationIntelMerchantConfig`, `NationSwitchesConfig.intelMerchant`, `PilotIntelMerchantState`, `BaseLifeState.intelLv2Until`, `PilotEnemyFactionState.leaderIntelUntil`, `WorldNewsKind` `'intel'`, `EventModifierTarget` `'merchantUpgradePct' | 'merchantExtraItems'`, and `AdminConfig.merchantEventsV1`
+- src/engine/nationConfig.ts — FOE-3a added `DEFAULT_INTEL_MERCHANT_CONFIG`, `cloneIntelMerchantConfig()`, `sanitizeIntelMerchantWeights()`, `sanitizeIntelMerchantConfig()`, and `switches.intelMerchant` (`true`)
+- src/engine/baseLife.ts — FOE-3a added `'intel'` to `VALID_NEWS_KINDS` and preserved optional `intelLv2Until` in `sanitizeBaseLifeState()`
+- src/engine/enemyFaction.ts — FOE-3a preserved `leaderIntelUntil` in `sanitizePilotEnemyFaction()`, checked `intelUntil`/`intelLv2Until` in `getEnemyIntelLevel()`, and checked `leaderIntelUntil` in `getEnemyLeaderIntel()`
+- src/engine/frontline.ts — FOE-3a made active `intelUntil`/`intelLv2Until` bases visible in `isVisible()` and `visibleNodeIds()`
+- src/data/events.ts — FOE-3a added `merchantUpgradePct`/`merchantExtraItems` targets/caps and `sys_intel_festival`/`sys_scout_contest` SYS event templates
+- src/engine/events.ts — FOE-3a added merchant target sanitization and formatting in `sanitizeEventModifier()`, `TARGET_SHORT_LABELS`, `formatEventPercent()`, and `formatEventModifierPhrase()`
+- src/engine/intelMerchant.ts — FOE-3a added `advanceIntelMerchantToDay()`, `applyBuyIntelItem()`, `getSummonStatus()`, `applySummonIntelMerchant()`, BFS hop target selection, and weight/chance helpers
+- src/engine/migration.ts — FOE-3a added `SYS_EVENT_INTEL_FESTIVAL_ID`/`SYS_EVENT_SCOUT_CONTEST_ID` migration (`applyMerchantEventsV1Migration()`) and preserved `pilot.intelMerchant` via `sanitizePilotIntelMerchant()`
+- src/store/useGameStore.ts — FOE-3a wired `advanceIntelMerchantToDay()` into `tickWorldClock`/`finalizeBattleOutcome`, added `buyIntelItem`/`summonIntelMerchant`, and wired `merchantEventsV1` in `adminUpdateConfig`/rehydrate
+- src/utils/worldNewsFormat.ts — FOE-3a added `case 'intel'` world news formatting (`arrived`, `sold_out`, `left`)
+- src/i18n/vi.ts — FOE-3a added `worldNews.intel_merchant_*` and `admin.nation.switches.intelMerchant` / `admin.hint.nation-switches.intelMerchant`
+- src/i18n/en.ts — FOE-3a added English translations for `worldNews.intel_merchant_*` and `admin.nation.switches.intelMerchant` / `admin.hint.nation-switches.intelMerchant`
+- src/engine/__tests__/foe3a.test.ts — FOE-3a 5 tests covering off switch, seeded spawn/hops/events, buy CR+WP/timed reveals, battleActive stay/all-sold pause, and summon/cooldown

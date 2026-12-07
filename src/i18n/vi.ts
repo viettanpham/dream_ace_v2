@@ -4724,6 +4724,7 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.nation.switches.enemyManagers': 'Trưởng căn cứ phe địch',
   'admin.nation.switches.battleFund': 'Thưởng trận về căn cứ',
   'admin.nation.switches.wpExchange': 'Đổi WP → CR',
+  'admin.nation.switches.intelMerchant': 'Thương nhân tình báo',
   'admin.nation.switches.battleFundNeedsEconomy':
     'Cần bật Kinh tế căn cứ (Admin > Căn cứ > Công tắc)',
   'admin.nation.hr.seatsTitle': 'Số ghế theo cấp căn cứ',
@@ -5373,6 +5374,8 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
     'Chia phần thưởng CR/WP khi thắng trận về quỹ căn cứ và nộp thuế quốc gia.',
   'admin.hint.nation-switches.wpExchange':
     'Bật đổi WP sang CR ở Bộ chỉ huy theo trần tháng và tự đổi bù thiếu lương đồn trú.',
+  'admin.hint.nation-switches.intelMerchant':
+    'Bật Thương nhân tình báo xuất hiện theo ngày, bán gói tình báo căn cứ và lãnh đạo địch.',
   'admin.hint.nation-hr.seatsByTier':
     'Số trưởng căn cứ tối đa (người) có thể bổ nhiệm vào mỗi căn cứ ở từng bậc 1–5.',
   'admin.hint.nation-hr.needWeights':
@@ -6223,4 +6226,9 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
     'Cấp tối đa = {base} + {world} × {pct}% = {maxLevel} (GEAR dưới cấp {maxLevel} mới được hỗ trợ)',
   'admin.starterSupport.liveExpLine':
     'Thua mất {hp} HP → +{lossExp} EXP · Thắng nhận {winExp} EXP → +{winBonus} EXP',
+  'worldNews.intel_merchant_arrived':
+    'Thương nhân tình báo xuất hiện (ở lại {days} ngày)',
+  'worldNews.intel_merchant_sold_out':
+    'Thương nhân tình báo đã bán hết hàng và rời đi.',
+  'worldNews.intel_merchant_left': 'Thương nhân tình báo đã rời đi.',
 };
