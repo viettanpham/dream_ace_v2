@@ -175,7 +175,7 @@ describe('CMD-1b — Bộ chỉ huy tab Nhân sự + Base overview manager line'
     expect(
       container!.querySelector('[data-testid="staff-heading-active"]')
         ?.textContent
-    ).toBe('Đang nhiệm (2)');
+    ).toBe('Đang bổ nhiệm (1 / 2 vị trí)');
     expect(
       container!.querySelector('[data-testid="staff-heading-reserve"]')
         ?.textContent

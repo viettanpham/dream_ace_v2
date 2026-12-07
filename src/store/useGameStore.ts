@@ -708,6 +708,7 @@ interface GameStoreState {
     lastSummary: MonthAdvanceSummary | null;
     count: number;
   } | null;
+  mapFocusRequest: { sectorId: string; nonce: number } | null;
 
   // Language
   setLanguage: (lang: Language) => void;
@@ -730,6 +731,8 @@ interface GameStoreState {
   commitStatAllocations: (pending: StatBlock) => void;
   resetStatAllocations: () => void;
   selectSector: (sectorId: string) => void;
+  requestMapFocus: (sectorId: string) => void;
+  clearMapFocusRequest: () => void;
   repairBase: (sectorId: string) => BaseActionResult;
   repairBaseHp: (sectorId: string) => {
     ok: boolean;
@@ -2500,6 +2503,7 @@ export const useGameStore = create<GameStoreState>()(
       pendingMonthTicks: 0,
       pendingDays: 0,
       lastMonthTicks: null,
+      mapFocusRequest: null,
       autoRepeatLimit: 20,
       autoRepeatDefeatRule: initialDeviceLoopPrefs.defeatRule,
       autoRepeatDefeatStreakLimit: initialDeviceLoopPrefs.defeatStreakLimit,
@@ -3471,6 +3475,19 @@ export const useGameStore = create<GameStoreState>()(
         soundFx.playClick();
         set({ selectedSectorId: sectorId, hasSaveData: true });
       },
+
+      requestMapFocus: (sectorId) => {
+        const state = get();
+        if (!isVisible(state.pilot, sectorId)) return;
+        set({
+          mapFocusRequest: {
+            sectorId,
+            nonce: (state.mapFocusRequest?.nonce ?? 0) + 1,
+          },
+        });
+      },
+
+      clearMapFocusRequest: () => set({ mapFocusRequest: null }),
 
       repairBase: (sectorId) => {
         const state = get();

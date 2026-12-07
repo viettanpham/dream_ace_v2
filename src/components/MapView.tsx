@@ -448,6 +448,8 @@ export function MapView() {
   const useEngineerAtBase = useGameStore((s) => s.useEngineerAtBase);
   const lastRaidNotice = useGameStore((s) => s.lastRaidNotice);
   const clearRaidNotice = useGameStore((s) => s.clearRaidNotice);
+  const mapFocusRequest = useGameStore((s) => s.mapFocusRequest);
+  const clearMapFocusRequest = useGameStore((s) => s.clearMapFocusRequest);
   const openBaseScreen = useGameStore((s) => s.openBaseScreen);
 
   const layoutMode = useBattleLayoutMode();
@@ -834,6 +836,32 @@ export function MapView() {
     setZoom(view.zoom);
     setPan(view.pan);
   };
+
+  useEffect(() => {
+    if (!mapFocusRequest) return;
+    const targetSector = getSectorById(mapFocusRequest.sectorId);
+    if (targetSector) {
+      const size = getCurrentMapBoxSize();
+      const safeW = Math.max(120, size.width);
+      const safeH = Math.max(120, size.height);
+      const viewW = Math.max(1, activeMapBounds.width);
+      const viewH = Math.max(1, activeMapBounds.height);
+      const baseScale = Math.min(safeW / viewW, safeH / viewH);
+      const phoneView = computeInitialPhoneMapView(
+        targetSector.mapPos,
+        safeW,
+        safeH,
+        activeMapBounds
+      );
+      const targetZoom = clampZoom(Math.max(1.6, phoneView.zoom));
+      const rawPanX = -(targetSector.mapPos.x - viewW / 2) * baseScale * targetZoom;
+      const rawPanY = -(targetSector.mapPos.y - viewH / 2) * baseScale * targetZoom;
+      userInteractedRef.current = true;
+      setZoom(targetZoom);
+      setPan(clampPan(rawPanX, rawPanY, targetZoom));
+    }
+    clearMapFocusRequest();
+  }, [mapFocusRequest, clearMapFocusRequest, activeMapBounds]);
 
   useEffect(() => {
     if (prevMapIdRef.current !== activeMap.mapId) {

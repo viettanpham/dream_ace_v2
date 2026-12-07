@@ -893,3 +893,10 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/i18n/en.ts — EVENTS-INFO-1 added matching English keys for extra-info gating, pop milestone direction, and command bases columns
 - src/components/__tests__/eventsInfo1.test.tsx — EVENTS-INFO-1 4 tests covering `showAdditionalInfo` toggle, `Tuần WP` default + migration, `pop_milestone` direction/bucket 0, and `CommandBasesTab` columns
 - src/components/__tests__/eventsMonthC.test.tsx — EVENTS-INFO-1 pinned `untilOff` test fixture explicitly to `{ kind: 'untilOff' }` + `startAfterMonths: 0`
+- src/store/useGameStore.ts — STAFF-UI-1 added transient `mapFocusRequest` state plus `requestMapFocus()` and `clearMapFocusRequest()` actions
+- src/components/MapView.tsx — STAFF-UI-1 consumed `mapFocusRequest` once in a `useEffect` to zoom and pan onto the requested sector via `computeInitialPhoneMapView()` and `clampPan()`
+- src/components/command/CommandStaffTab.tsx — STAFF-UI-1 grouped active managers by allied base and BFS hop distance (`groupBasesByHops`, `getBaseManagerSeats`), added collapsible hop/base headers + top toggle-all button, and converted visible card base names into map-focus link buttons
+- src/i18n/vi.ts — STAFF-UI-1 added `command.staff.activeHeader`, `hopGroup0`, `hopGroupN`, `baseSeats`, `baseMissing`, `reserveGroup`, `collapseAll`, `expandAll` while keeping old keys
+- src/i18n/en.ts — STAFF-UI-1 added matching English `command.staff.*` keys while keeping old keys
+- src/components/__tests__/staffUi1.test.tsx — STAFF-UI-1 4 tests covering hop groups, seat counts + 0-manager base rows, collapse/expand all `aria-expanded`, and map link navigation/focus
+- src/components/__tests__/cmd1b.test.tsx — STAFF-UI-1 updated `staff-heading-active` expectation to `Đang bổ nhiệm (1 / 2 vị trí)`

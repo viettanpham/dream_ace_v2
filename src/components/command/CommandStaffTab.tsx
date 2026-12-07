@@ -1,5 +1,5 @@
-import { Lock, Unlock, X } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { ChevronDown, ChevronRight, Lock, Unlock, X } from 'lucide-react';
+import { useMemo, useState, type ReactNode } from 'react';
 import {
   DOMAIN_COLOR,
   DOMAIN_LABEL,
@@ -14,7 +14,11 @@ import {
   isEffectActive,
 } from '../../engine/baseEffects';
 import { sanitizeBaseLifeConfig } from '../../engine/baseLifeConfig';
-import { getSectorFaction } from '../../engine/frontline';
+import {
+  getSectorFaction,
+  isVisible,
+  neighbours,
+} from '../../engine/frontline';
 import {
   applyHireManager,
   getBaseManagerSeats,
@@ -29,6 +33,7 @@ import type {
   ManagerActionReason,
   ManagerStateEntry,
 } from '../../types/game';
+import { groupBasesByHops } from '../../utils/baseListGroups';
 import { PilotThumbImage, useRosterThumbLookup } from '../library/PilotThumbImage';
 import { safeGetSectorDisplayName } from './BaseLinkChip';
 
@@ -58,6 +63,23 @@ interface StaffItem {
   bestFit?: number;
 }
 
+interface AlliedBaseStaffGroupItem {
+  sectorId: string;
+  name: string;
+  hop: number;
+  seats: number;
+  activeManagers: StaffItem[];
+  transferManagers: StaffItem[];
+}
+
+interface AlliedHopStaffGroup {
+  hop: number;
+  key: string;
+  bases: AlliedBaseStaffGroupItem[];
+}
+
+const BASE_LINK_SENTINEL = '__STAFF_BASE_LINK__';
+
 export function CommandStaffTab() {
   const { lang, t } = useI18n();
   const pilot = useGameStore((s) => s.pilot);
@@ -68,11 +90,20 @@ export function CommandStaffTab() {
   const dismissManager = useGameStore((s) => s.dismissManager);
   const setManagerLock = useGameStore((s) => s.setManagerLock);
   const setManagersAuto = useGameStore((s) => s.setManagersAuto);
+  const setActiveTab = useGameStore((s) => s.setActiveTab);
+  const selectSector = useGameStore((s) => s.selectSector);
+  const requestMapFocus = useGameStore((s) => s.requestMapFocus);
 
   const getThumbUrls = useRosterThumbLookup();
   const locale = lang === 'vi' ? 'vi-VN' : 'en-US';
-  const nationCfg = sanitizeNationConfig(adminConfig?.nation);
-  const lifeCfg = sanitizeBaseLifeConfig(adminConfig?.baseLife);
+  const nationCfg = useMemo(
+    () => sanitizeNationConfig(adminConfig?.nation),
+    [adminConfig?.nation]
+  );
+  const lifeCfg = useMemo(
+    () => sanitizeBaseLifeConfig(adminConfig?.baseLife),
+    [adminConfig?.baseLife]
+  );
   const showHr = nationCfg.switches.hr;
   const autoEnabled = pilot.managers?.auto ?? nationCfg.managers.autoAssign;
   const rawWorldDay = Math.max(0, pilot.worldClock?.worldDay ?? 0);
@@ -87,35 +118,147 @@ export function CommandStaffTab() {
   const [pickerReason, setPickerReason] = useState<
     ManagerActionReason | undefined
   >();
-
-  const nodes = getMapNodes();
-  const alliedNodes = useMemo(
-    () => nodes.filter((n) => getSectorFaction(pilot, n.id) === 'allied'),
-    [nodes, pilot]
-  );
+  const [collapsedHops, setCollapsedHops] = useState<Record<string, boolean>>({});
+  const [collapsedBases, setCollapsedBases] = useState<Record<string, boolean>>({});
 
   const byId = pilot.managers?.byId ?? {};
 
-  const activeItems: StaffItem[] = [];
-  const reserveItems: StaffItem[] = [];
-  for (const [id, entry] of Object.entries(byId)) {
-    if (!entry) continue;
-    const ch = getRosterById(id);
-    if (!ch || ch.group !== 'vss_manager') continue;
-    if (entry.status === 'active' || entry.status === 'transfer') {
-      activeItems.push({ char: ch, entry });
-    } else if (entry.status === 'reserve') {
-      reserveItems.push({ char: ch, entry });
-    }
-  }
+  const staffGrouping = useMemo(() => {
+    const mapNodes = getMapNodes();
+    const allied = mapNodes.filter(
+      (n) => getSectorFaction(pilot, n.id) === 'allied'
+    );
+    const alliedIds = new Set(allied.map((n) => n.id));
+    const capitalHomeIds = allied
+      .filter((n) => n.baseType === 'capital')
+      .map((n) => n.id);
+    const homeIds =
+      capitalHomeIds.length > 0 ? capitalHomeIds : allied.map((n) => n.id);
 
-  activeItems.sort((a, b) => {
-    if (a.entry.status !== b.entry.status) {
-      return a.entry.status === 'active' ? -1 : 1;
+    const groupedHops = groupBasesByHops(
+      mapNodes.map((n) => ({
+        id: n.id,
+        name: safeGetSectorDisplayName(lang, n.id),
+      })),
+      neighbours,
+      homeIds,
+      (id) => alliedIds.has(id)
+    );
+
+    const mgrById = pilot.managers?.byId ?? {};
+    const activeBySector = new Map<string, StaffItem[]>();
+    const transferBySector = new Map<string, StaffItem[]>();
+    const orphanActive: StaffItem[] = [];
+    const reserve: StaffItem[] = [];
+
+    for (const [id, entry] of Object.entries(mgrById)) {
+      if (!entry) continue;
+      const ch = getRosterById(id);
+      if (!ch || ch.group !== 'vss_manager') continue;
+      if (entry.status === 'active') {
+        if (entry.sectorId && alliedIds.has(entry.sectorId)) {
+          const list = activeBySector.get(entry.sectorId) ?? [];
+          list.push({ char: ch, entry });
+          activeBySector.set(entry.sectorId, list);
+        } else {
+          orphanActive.push({ char: ch, entry });
+        }
+      } else if (entry.status === 'transfer') {
+        if (entry.sectorId && alliedIds.has(entry.sectorId)) {
+          const list = transferBySector.get(entry.sectorId) ?? [];
+          list.push({ char: ch, entry });
+          transferBySector.set(entry.sectorId, list);
+        } else {
+          orphanActive.push({ char: ch, entry });
+        }
+      } else if (entry.status === 'reserve') {
+        reserve.push({ char: ch, entry });
+      }
     }
-    return a.char.name.localeCompare(b.char.name);
-  });
-  reserveItems.sort((a, b) => a.char.name.localeCompare(b.char.name));
+
+    for (const list of activeBySector.values()) {
+      list.sort((a, b) => a.char.name.localeCompare(b.char.name));
+    }
+    for (const list of transferBySector.values()) {
+      list.sort((a, b) => a.char.name.localeCompare(b.char.name));
+    }
+    orphanActive.sort((a, b) => a.char.name.localeCompare(b.char.name));
+    reserve.sort((a, b) => a.char.name.localeCompare(b.char.name));
+
+    let totalActive = 0;
+    let totalSeats = 0;
+    const hopGroups: AlliedHopStaffGroup[] = [];
+
+    for (const grp of groupedHops) {
+      if (grp.ids.length === 0) continue;
+      const bases: AlliedBaseStaffGroupItem[] = grp.ids.map((sectorId) => {
+        const name = safeGetSectorDisplayName(lang, sectorId);
+        const seats = getBaseManagerSeats(pilot, sectorId, nationCfg, lifeCfg);
+        const activeManagers = activeBySector.get(sectorId) ?? [];
+        const transferManagers = transferBySector.get(sectorId) ?? [];
+        totalActive += activeManagers.length;
+        totalSeats += seats;
+        return {
+          sectorId,
+          name,
+          hop: grp.hop,
+          seats,
+          activeManagers,
+          transferManagers,
+        };
+      });
+      hopGroups.push({
+        hop: grp.hop,
+        key: grp.hop < 0 ? 'other' : String(grp.hop),
+        bases,
+      });
+    }
+
+    return {
+      alliedNodes: allied,
+      hopGroups,
+      totalActive,
+      totalSeats,
+      reserveItems: reserve,
+      orphanActiveItems: orphanActive,
+    };
+  }, [pilot, lang, nationCfg, lifeCfg]);
+
+  const alliedNodes = staffGrouping.alliedNodes;
+  const reserveItems = staffGrouping.reserveItems;
+
+  const allCollapsed =
+    staffGrouping.hopGroups.length > 0 &&
+    staffGrouping.hopGroups.every(
+      (grp) =>
+        Boolean(collapsedHops[grp.key]) &&
+        grp.bases.every((b) => Boolean(collapsedBases[b.sectorId]))
+    );
+
+  const handleToggleAll = () => {
+    if (allCollapsed) {
+      setCollapsedHops({});
+      setCollapsedBases({});
+      return;
+    }
+    const nextHops: Record<string, boolean> = {};
+    const nextBases: Record<string, boolean> = {};
+    for (const grp of staffGrouping.hopGroups) {
+      nextHops[grp.key] = true;
+      for (const base of grp.bases) {
+        nextBases[base.sectorId] = true;
+      }
+    }
+    setCollapsedHops(nextHops);
+    setCollapsedBases(nextBases);
+  };
+
+  const handleOpenBaseOnMap = (sectorId: string) => {
+    if (!isVisible(pilot, sectorId)) return;
+    setActiveTab('map');
+    selectSector(sectorId);
+    requestMapFocus(sectorId);
+  };
 
   const candidateItems: StaffItem[] = [];
   if (showHr) {
@@ -240,33 +383,51 @@ export function CommandStaffTab() {
     const isTransferring = entry.status === 'transfer';
     const isLocked = Boolean(entry.locked);
 
-    let statusLine: string | null = null;
+    let statusContent: ReactNode = null;
     if (group === 'active' && entry.sectorId) {
-      const baseName = safeGetSectorDisplayName(lang, entry.sectorId);
-      if (isTransferring) {
-        const daysLeft = Math.max(
-          0,
-          Math.ceil((entry.arriveDay ?? rawWorldDay) - rawWorldDay)
-        );
-        statusLine = t('command.staff.inTransfer', {
-          base: baseName,
-          days: daysLeft,
-        });
-      } else {
-        const fit = getManagerFit(
-          pilot,
-          char.id,
-          entry.sectorId,
-          nationCfg,
-          lifeCfg
-        );
-        statusLine = t('command.staff.stationedAt', {
-          base: baseName,
-          fit,
-        });
-      }
+      const targetSectorId = entry.sectorId;
+      const baseName = safeGetSectorDisplayName(lang, targetSectorId);
+      const baseVisible = isVisible(pilot, targetSectorId);
+      const templateStr = isTransferring
+        ? t('command.staff.inTransfer', {
+            base: BASE_LINK_SENTINEL,
+            days: Math.max(
+              0,
+              Math.ceil((entry.arriveDay ?? rawWorldDay) - rawWorldDay)
+            ),
+          })
+        : t('command.staff.stationedAt', {
+            base: BASE_LINK_SENTINEL,
+            fit: getManagerFit(
+              pilot,
+              char.id,
+              targetSectorId,
+              nationCfg,
+              lifeCfg
+            ),
+          });
+      const [prefixText, suffixText = ''] = templateStr.split(BASE_LINK_SENTINEL);
+      const baseNode = baseVisible ? (
+        <button
+          type="button"
+          data-testid={`staff-base-link-${char.id}`}
+          onClick={() => handleOpenBaseOnMap(targetSectorId)}
+          className="inline underline decoration-dotted underline-offset-2 text-amber-200 hover:text-amber-100 cursor-pointer text-left break-words font-semibold"
+        >
+          {baseName}
+        </button>
+      ) : (
+        <span>{baseName}</span>
+      );
+      statusContent = (
+        <>
+          {prefixText}
+          {baseNode}
+          {suffixText}
+        </>
+      );
     } else if (group === 'candidate' && item.bestFit !== undefined) {
-      statusLine = t('command.staff.bestFit', { fit: item.bestFit });
+      statusContent = t('command.staff.bestFit', { fit: item.bestFit });
     }
 
     const hirePrecheck =
@@ -335,14 +496,14 @@ export function CommandStaffTab() {
               </span>
             </div>
 
-            {statusLine && (
+            {statusContent && (
               <div
                 data-testid={`staff-status-${char.id}`}
                 className={`text-xs font-medium break-words ${
                   isTransferring ? 'text-cyan-300' : 'text-emerald-300'
                 }`}
               >
-                {statusLine}
+                {statusContent}
               </div>
             )}
           </div>
@@ -586,19 +747,189 @@ export function CommandStaffTab() {
         </button>
       </div>
 
-      {/* Group 1: Active / Transfer */}
+      {/* Group 1: Active / Transfer grouped by hop distance and allied base */}
       <section data-testid="staff-group-active" className="flex flex-col gap-3 min-w-0">
-        <h2
-          data-testid="staff-heading-active"
-          className="text-sm font-semibold text-slate-100"
-        >
-          {t('command.staff.groupActive', { count: activeItems.length })}
-        </h2>
-        {activeItems.length === 0 ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+          <h2
+            data-testid="staff-heading-active"
+            className="text-sm font-semibold text-slate-100"
+          >
+            {t('command.staff.activeHeader', {
+              count: staffGrouping.totalActive,
+              seats: staffGrouping.totalSeats,
+            })}
+          </h2>
+          {staffGrouping.hopGroups.length > 0 && (
+            <button
+              type="button"
+              data-testid="staff-toggle-all"
+              onClick={handleToggleAll}
+              className="min-h-[44px] md:min-h-[32px] px-3 py-1 rounded border border-slate-700 bg-slate-900/90 hover:bg-slate-800 text-xs font-medium text-slate-200 cursor-pointer shrink-0"
+            >
+              {allCollapsed
+                ? t('command.staff.expandAll')
+                : t('command.staff.collapseAll')}
+            </button>
+          )}
+        </div>
+
+        {staffGrouping.hopGroups.length === 0 ? (
           <p className="text-xs text-slate-400">{t('command.staff.emptyGroup')}</p>
         ) : (
+          <div className="flex flex-col gap-3 min-w-0">
+            {staffGrouping.hopGroups.map((hopGrp) => {
+              const hopExpanded = !collapsedHops[hopGrp.key];
+              const nationName =
+                t('command.overview.vssLeaderSubtitle') || 'Liên Minh VSS';
+              const hopLabel =
+                hopGrp.hop === 0
+                  ? t('command.staff.hopGroup0', { nation: nationName })
+                  : hopGrp.hop > 0
+                    ? t('command.staff.hopGroupN', {
+                        n: hopGrp.bases.length,
+                        k: hopGrp.hop,
+                      })
+                    : t('map.baseList.groupOther', {
+                        n: hopGrp.bases.length,
+                      });
+
+              return (
+                <div
+                  key={hopGrp.key}
+                  data-testid={`staff-hop-group-${hopGrp.key}`}
+                  className="rounded-lg border border-slate-800/90 bg-slate-950/40 overflow-hidden min-w-0"
+                >
+                  <button
+                    type="button"
+                    data-testid={`staff-hop-toggle-${hopGrp.key}`}
+                    aria-expanded={hopExpanded}
+                    onClick={() =>
+                      setCollapsedHops((prev) => ({
+                        ...prev,
+                        [hopGrp.key]: hopExpanded,
+                      }))
+                    }
+                    className="w-full min-h-[44px] px-3 py-2 flex items-center justify-between gap-2 text-left bg-slate-900/70 hover:bg-slate-900 text-xs font-semibold text-slate-100 cursor-pointer min-w-0"
+                  >
+                    <span className="flex items-center gap-2 min-w-0 break-words">
+                      {hopExpanded ? (
+                        <ChevronDown className="w-4 h-4 shrink-0 text-slate-400" />
+                      ) : (
+                        <ChevronRight className="w-4 h-4 shrink-0 text-slate-400" />
+                      )}
+                      <span className="break-words">{hopLabel}</span>
+                    </span>
+                  </button>
+
+                  <div
+                    className={
+                      hopExpanded
+                        ? 'p-2.5 flex flex-col gap-2.5 min-w-0'
+                        : 'hidden'
+                    }
+                  >
+                    {hopGrp.bases.map((base) => {
+                      const baseExpanded = !collapsedBases[base.sectorId];
+                      const assigned = base.activeManagers.length;
+                      const missing = Math.max(0, base.seats - assigned);
+                      const pct =
+                        base.seats > 0
+                          ? Math.min(
+                              100,
+                              Math.round((assigned / base.seats) * 100)
+                            )
+                          : 0;
+                      const baseCards = [
+                        ...base.activeManagers,
+                        ...base.transferManagers,
+                      ];
+                      return (
+                        <div
+                          key={base.sectorId}
+                          data-testid={`staff-base-group-${base.sectorId}`}
+                          className="rounded-md border border-slate-800/80 bg-slate-900/40 min-w-0"
+                        >
+                          <button
+                            type="button"
+                            data-testid={`staff-base-toggle-${base.sectorId}`}
+                            aria-expanded={baseExpanded}
+                            onClick={() =>
+                              setCollapsedBases((prev) => ({
+                                ...prev,
+                                [base.sectorId]: baseExpanded,
+                              }))
+                            }
+                            className="w-full min-h-[44px] px-2.5 py-2 flex flex-wrap items-center justify-between gap-2 text-left hover:bg-slate-900/80 text-xs cursor-pointer min-w-0"
+                          >
+                            <span className="flex items-center gap-1.5 min-w-0 flex-1 break-words">
+                              {baseExpanded ? (
+                                <ChevronDown className="w-3.5 h-3.5 shrink-0 text-slate-400" />
+                              ) : (
+                                <ChevronRight className="w-3.5 h-3.5 shrink-0 text-slate-400" />
+                              )}
+                              <span
+                                data-testid={`staff-base-summary-${base.sectorId}`}
+                                className="text-slate-200 font-medium break-words"
+                              >
+                                {t('command.staff.baseSeats', {
+                                  base: base.name,
+                                  assigned,
+                                  seats: base.seats,
+                                })}
+                                {missing > 0 && (
+                                  <span className="text-amber-300">
+                                    {' - '}
+                                    {t('command.staff.baseMissing', {
+                                      missing,
+                                    })}
+                                  </span>
+                                )}
+                              </span>
+                            </span>
+                            <span className="w-20 h-1.5 rounded-full bg-slate-800 overflow-hidden shrink-0">
+                              <span
+                                className={`block h-full rounded-full ${
+                                  missing === 0 && base.seats > 0
+                                    ? 'bg-emerald-500'
+                                    : 'bg-amber-400'
+                                }`}
+                                style={{ width: `${pct}%` }}
+                              />
+                            </span>
+                          </button>
+
+                          <div
+                            className={
+                              baseExpanded ? 'p-2.5 pt-1 min-w-0' : 'hidden'
+                            }
+                          >
+                            {baseCards.length === 0 ? (
+                              <p className="text-xs text-slate-400">
+                                {t('command.staff.emptyGroup')}
+                              </p>
+                            ) : (
+                              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 min-w-0">
+                                {baseCards.map((it) =>
+                                  renderCard(it, 'active')
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {staffGrouping.orphanActiveItems.length > 0 && (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3 min-w-0">
-            {activeItems.map((it) => renderCard(it, 'active'))}
+            {staffGrouping.orphanActiveItems.map((it) =>
+              renderCard(it, 'active')
+            )}
           </div>
         )}
       </section>
@@ -609,7 +940,7 @@ export function CommandStaffTab() {
           data-testid="staff-heading-reserve"
           className="text-sm font-semibold text-slate-100"
         >
-          {t('command.staff.groupReserve', { count: reserveItems.length })}
+          {t('command.staff.reserveGroup', { count: reserveItems.length })}
         </h2>
         {reserveItems.length === 0 ? (
           <p className="text-xs text-slate-400">{t('command.staff.emptyGroup')}</p>
