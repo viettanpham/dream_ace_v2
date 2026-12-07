@@ -1645,7 +1645,9 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'shop.tabWpShort': 'WP ({count})',
   'shop.wpRotatingTitle': 'Ưu Đãi Điểm Chiến Công Luân Phiên',
   'shop.wpRotatingDesc': '3–10 rương & vật phẩm tiêu hao ngẫu nhiên. Tự làm mới sau trận, mỗi tháng hoặc dùng WP làm mới.',
-  'shop.wpRefreshBtn': 'Làm mới ({cost} WP)',
+  'shop.wpRefreshFreeBtn': 'Làm mới (miễn phí {left}/{free})',
+  'shop.wpRefreshBtn': 'Làm mới ({cost} WP) · {used}/{max}',
+  'shop.wpRefreshExhausted': 'Hết lượt ({max}/{max})',
   'shop.wpRefreshedMsg': 'Đã làm mới các ưu đãi luân phiên tại Chợ Điểm Chiến Công!',
   'shop.wpOpeningCardsTitle': 'Thẻ Mở Khóa Kỹ Năng Hệ',
   'shop.wpOpeningCardsEmpty': 'Hôm nay chưa có thẻ kỹ năng nào. Thẻ mới có thể xuất hiện sau mỗi trận.',
@@ -3584,6 +3586,9 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.shopSection.stock.title': 'Kho hàng, giá & tỉ lệ hiếm',
   'admin.shopSection.stock.desc':
     'Chỉnh số món bày bán mỗi đợt, hệ số giá Credit, trọng số độ hiếm và làm mới kho',
+  'admin.shopSection.wpRefresh.title': 'Làm mới Chợ WP',
+  'admin.shopSection.wpRefresh.desc':
+    'Số lượt làm mới tối đa mỗi tháng, lượt miễn phí đầu tháng và đơn giá WP tăng dần',
   'admin.shopSection.forceAdd.title': 'Thêm món chỉ định vào shop',
   'admin.shopSection.forceAdd.desc':
     'Đưa ngay một trang bị tùy chọn vào danh sách bày bán của cửa hàng Credit',
@@ -4102,7 +4107,9 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
     'Trinh sát từ {sector} — cập nhật tình báo các căn cứ lân cận.',
   'worldNews.mission_truy_quet':
     'Hoàn thành truy quét từ {sector} vào {other}.',
-  'worldNews.manager_salary': 'Lương nhân sự −{amount} CR',
+  'worldNews.manager_salary':
+    'Trả lương {count} trưởng căn cứ (tháng {m}/{year}): −{amount} CR',
+  'worldNews.manager_salaryFallback': 'Trả lương trưởng căn cứ: −{amount} CR',
   'worldNews.manager_unpaid_leave': '{name} rời vị trí do nợ lương.',
   'worldNews.manager_base_lost_recall':
     '{name} rút về dự bị sau khi mất {sector}.',
@@ -4906,6 +4913,23 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'command.fund.kind.wp_exchange': 'Đổi WP sang CR',
   'command.fund.kind.aid_base': 'Cứu viện khẩn cấp',
   'command.fund.kind.merchant': 'Thương nhân',
+  'command.fund.sentence.battle_tax':
+    'Trận đánh ở {base}: quỹ quốc gia được bổ sung {amounts} từ chiến lợi phẩm / GEAR / thiết bị địch bỏ lại',
+  'command.fund.sentence.battle_base':
+    'Trận đánh ở {base}: quỹ căn cứ được bổ sung {amounts} từ chiến lợi phẩm / GEAR / thiết bị địch bỏ lại',
+  'command.fund.sentence.salary':
+    'Trả lương {count} trưởng căn cứ (tháng {m}/{year}): −{amount} CR',
+  'command.fund.sentence.subsidy_auto':
+    'Quốc gia trợ cấp cho {base}: −{amount} {unit}',
+  'command.fund.sentence.income': '{base} nộp về quỹ quốc gia: +{amount} {unit}',
+  'command.fund.sentence.aid_base':
+    'Quốc gia hỗ trợ cứu viện {base}: −{amount} {unit}',
+  'command.fund.sentence.merchant':
+    'Mua tin tình báo từ thương nhân: −{amount} {unit}',
+  'command.fund.sentence.hire': 'Tuyển {name}: −{amount} {unit}',
+  'command.fund.reserveLabel': 'dự bị',
+  'command.fund.battleFrontlineLabel': 'tiền tuyến',
+  'command.fund.salaryDetailsToggle': 'Chi tiết ({count})',
   'command.fund.reason.switch_off': 'Tính năng chưa mở',
   'command.fund.reason.invalid_amount': 'Số tiền không hợp lệ',
   'command.fund.reason.not_enough_money': 'Ví chỉ huy không đủ CR',
@@ -5942,6 +5966,28 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
     'Món giá gốc 1.000 CR → bán trong shop giá {val} CR',
   'admin.shopStock.rarityWeightEx':
     'Trọng số {x} quyết định tỉ lệ ra món độ hiếm này khi roll',
+  // TEXT-FIX-1 C4: shop-wp-refresh
+  'admin.hint.shop-wp-refresh.maxRefresh':
+    'Số lần làm mới Chợ WP tối đa cho phép trong mỗi tháng thế giới.',
+  'admin.hint.shop-wp-refresh.freeRefresh':
+    'Số lần làm mới Chợ WP đầu tiên mỗi tháng có giá 0 WP.',
+  'admin.hint.shop-wp-refresh.basePrice':
+    'Giá WP cho lượt làm mới trả phí đầu tiên sau khi hết lượt miễn phí.',
+  'admin.hint.shop-wp-refresh.stepPrice':
+    'Số WP cộng thêm sau mỗi lần làm mới trả phí liên tiếp trong tháng.',
+  'admin.wpRefresh.maxRefresh': 'Số lượt làm mới tối đa / tháng',
+  'admin.wpRefresh.freeRefresh': 'Số lượt miễn phí đầu tháng',
+  'admin.wpRefresh.basePrice': 'Giá lượt trả phí đầu tiên (WP)',
+  'admin.wpRefresh.stepPrice': 'Bước tăng mỗi lượt thêm (WP)',
+  'admin.wpRefresh.maxExPaid':
+    'Tối đa {max} lần/tháng · tổng #{paidStart}–#{max} = {total} WP',
+  'admin.wpRefresh.maxExFreeOnly':
+    'Tối đa {max} lần/tháng · đều miễn phí (0 WP)',
+  'admin.wpRefresh.freeEx': 'Miễn phí {free} lần đầu, từ lần {next} tính WP',
+  'admin.wpRefresh.freeExNone':
+    'Không có lượt miễn phí · lần 1 đã tính WP',
+  'admin.wpRefresh.baseEx15': 'Lần làm mới thứ 15 trong tháng: {cost} WP',
+  'admin.wpRefresh.stepEx': 'Lần #{n1}: {c1} WP → Lần #{n2}: {c2} WP (+{step} WP)',
   // ADMIN-DESC-7a: price-table
   'admin.hint.price-table.search':
     'Lọc nhanh danh sách vật tư hoặc thẻ kỹ năng trong bảng giá.',

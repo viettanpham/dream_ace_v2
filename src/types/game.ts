@@ -1307,6 +1307,7 @@ export interface PilotAccount {
   enemyFaction?: PilotEnemyFactionState;
   enemyManagers?: PilotEnemyManagersState;
   intelMerchant?: PilotIntelMerchantState;
+  wpShopRefreshCount?: number;
 }
 
 export type ManagerStatus = 'candidate' | 'reserve' | 'active' | 'transfer';
@@ -1405,12 +1406,25 @@ export type NationLedgerKind =
   | 'merchant'
   | 'aid_base';
 
+export interface NationLedgerSalaryDetail {
+  name: string;
+  base?: string;
+  sectorId?: string;
+  amount: number;
+}
+
 export interface NationLedgerEntry {
   day: number;
   kind: NationLedgerKind;
   amount: number;
   currency?: 'wp';
   sectorId?: string;
+  baseCr?: number;
+  baseWp?: number;
+  count?: number;
+  monthIndex?: number;
+  detail?: NationLedgerSalaryDetail[];
+  personName?: string;
 }
 
 export type NationInboxActionReason =
@@ -2387,6 +2401,13 @@ export interface StarterSupportConfig {
   includeRetreat: boolean;
 }
 
+export interface WpShopRefreshConfig {
+  maxRefresh: number;
+  freeRefresh: number;
+  basePrice: number;
+  stepPrice: number;
+}
+
 export interface AdminConfig {
   godMode: boolean;
   oneHitKills: boolean;
@@ -2407,6 +2428,7 @@ export interface AdminConfig {
   shopMaxStock: number;
   shopRarityWeights: Record<ItemRarity, number>;
   shopPriceMultiplier: number;
+  wpRefresh?: WpShopRefreshConfig;
   formation: FormationConfig;
   autoEquip?: AutoEquipConfig;
   starterSet?: StarterSetConfig;

@@ -47,6 +47,7 @@ export interface MonthlyBaseIncomeBreakdown {
   commanderCreditsEarned: number;
   warPointsEarned: number;
   perBaseFundCredit: Record<string, number>;
+  perBaseNationCredit?: Record<string, number>;
 }
 
 export interface PendingSubsidyInboxDraft {
@@ -377,6 +378,7 @@ export function computeMonthlyIncomeSplit(
   let commanderCreditsEarned = 0;
   let warPointsEarned = 0;
   const perBaseFundCredit: Record<string, number> = {};
+  const perBaseNationCredit: Record<string, number> = {};
 
   for (const sector of nodes) {
     const st = preTickBaseStates[sector.id];
@@ -426,6 +428,9 @@ export function computeMonthlyIncomeSplit(
     if (baseShare > 0) {
       perBaseFundCredit[sector.id] = baseShare;
     }
+    if (nationShare > 0) {
+      perBaseNationCredit[sector.id] = nationShare;
+    }
   }
 
   return {
@@ -434,6 +439,7 @@ export function computeMonthlyIncomeSplit(
     commanderCreditsEarned,
     warPointsEarned,
     perBaseFundCredit,
+    perBaseNationCredit,
   };
 }
 
@@ -548,6 +554,7 @@ export function applyMonthlyBaseEconomy(
   const safeDay = Math.max(0, Math.floor(worldDay || 0));
 
   let nationWpEarned = 0;
+  const perBaseNationWp: Record<string, number> = {};
   const baseWpMult = nationCfg.battleFund.baseWpMonthlyMult ?? 10;
   if (nationCfg.switches.battleFund && baseWpMult > 0) {
     const taxWpPct = clamp(nationCfg.battleFund.taxWpPct, 0, 100);
@@ -575,6 +582,9 @@ export function applyMonthlyBaseEconomy(
       const taxWp = Math.round((wp * taxWpPct) / 100);
       const baseWp = Math.max(0, wp - taxWp);
       nationWpEarned += taxWp;
+      if (taxWp > 0) {
+        perBaseNationWp[sector.id] = (perBaseNationWp[sector.id] ?? 0) + taxWp;
+      }
       if (baseWp > 0) {
         nextBaseStates[sector.id] = {
           ...cur,
@@ -587,14 +597,39 @@ export function applyMonthlyBaseEconomy(
     }
   }
 
-  if (split.nationFundEarned > 0) {
+  const perBaseNationEntries = Object.entries(split.perBaseNationCredit ?? {});
+  if (perBaseNationEntries.length > 0) {
+    for (const [sectorId, amount] of perBaseNationEntries) {
+      if (amount > 0) {
+        ledgerEntries.push({
+          day: safeDay,
+          kind: 'income',
+          amount,
+          sectorId,
+        });
+      }
+    }
+  } else if (split.nationFundEarned > 0) {
     ledgerEntries.push({
       day: safeDay,
       kind: 'income',
       amount: split.nationFundEarned,
     });
   }
-  if (nationWpEarned > 0) {
+  const perBaseWpEntries = Object.entries(perBaseNationWp);
+  if (perBaseWpEntries.length > 0) {
+    for (const [sectorId, amount] of perBaseWpEntries) {
+      if (amount > 0) {
+        ledgerEntries.push({
+          day: safeDay,
+          kind: 'income',
+          amount,
+          currency: 'wp',
+          sectorId,
+        });
+      }
+    }
+  } else if (nationWpEarned > 0) {
     ledgerEntries.push({
       day: safeDay,
       kind: 'income',

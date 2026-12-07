@@ -1643,7 +1643,9 @@ export const EN_TRANSLATIONS = {
   'shop.tabWpShort': 'WP ({count})',
   'shop.wpRotatingTitle': 'Rotating War Point Offers',
   'shop.wpRotatingDesc': 'Random 3–10 tactical crates & consumables. Restocks after battles, monthly, or via manual WP refresh.',
-  'shop.wpRefreshBtn': 'Refresh ({cost} WP)',
+  'shop.wpRefreshFreeBtn': 'Refresh (free {left}/{free})',
+  'shop.wpRefreshBtn': 'Refresh ({cost} WP) · {used}/{max}',
+  'shop.wpRefreshExhausted': 'Out of refreshes ({max}/{max})',
   'shop.wpRefreshedMsg': 'War Point Market refreshed with new rotating offers!',
   'shop.wpOpeningCardsTitle': 'Class Skill Opening Cards',
   'shop.wpOpeningCardsEmpty': 'No skill cards available today. New cards may appear after each battle.',
@@ -3582,6 +3584,9 @@ export const EN_TRANSLATIONS = {
   'admin.shopSection.stock.title': 'Stock, Price & Rarity Weights',
   'admin.shopSection.stock.desc':
     'Adjust shop stock counts, Credit price multiplier, rarity roll weights, and restock',
+  'admin.shopSection.wpRefresh.title': 'WP Market Refresh',
+  'admin.shopSection.wpRefresh.desc':
+    'Monthly refresh cap, free monthly refreshes, base paid WP cost, and step increase per refresh',
   'admin.shopSection.forceAdd.title': 'Force-Add Item to Shop',
   'admin.shopSection.forceAdd.desc':
     'Insert a custom equipment piece directly into the current Credit shop lineup',
@@ -4100,7 +4105,9 @@ export const EN_TRANSLATIONS = {
     'Scouting from {sector} — updated intel on neighbouring bases.',
   'worldNews.mission_truy_quet':
     'Completed strike mission from {sector} against {other}.',
-  'worldNews.manager_salary': 'Manager salaries −{amount} CR',
+  'worldNews.manager_salary':
+    'Paid salary for {count} base managers (month {m}/{year}): −{amount} CR',
+  'worldNews.manager_salaryFallback': 'Paid base manager salaries: −{amount} CR',
   'worldNews.manager_unpaid_leave': '{name} left due to unpaid salary.',
   'worldNews.manager_base_lost_recall':
     '{name} returned to reserve after losing {sector}.',
@@ -4905,6 +4912,24 @@ export const EN_TRANSLATIONS = {
   'command.fund.kind.wp_exchange': 'WP exchange',
   'command.fund.kind.aid_base': 'Emergency aid',
   'command.fund.kind.merchant': 'Merchant',
+  'command.fund.sentence.battle_tax':
+    'Battle at {base}: nation fund gained {amounts} from loot / GEAR / abandoned enemy gear',
+  'command.fund.sentence.battle_base':
+    'Battle at {base}: base fund gained {amounts} from loot / GEAR / abandoned enemy gear',
+  'command.fund.sentence.salary':
+    'Paid salary for {count} base managers (month {m}/{year}): −{amount} CR',
+  'command.fund.sentence.subsidy_auto':
+    'Nation subsidized {base}: −{amount} {unit}',
+  'command.fund.sentence.income':
+    '{base} contributed to nation fund: +{amount} {unit}',
+  'command.fund.sentence.aid_base':
+    'Nation sent emergency aid to {base}: −{amount} {unit}',
+  'command.fund.sentence.merchant':
+    'Bought intel from merchant: −{amount} {unit}',
+  'command.fund.sentence.hire': 'Hired {name}: −{amount} {unit}',
+  'command.fund.reserveLabel': 'reserve',
+  'command.fund.battleFrontlineLabel': 'frontline',
+  'command.fund.salaryDetailsToggle': 'Details ({count})',
   'command.fund.reason.switch_off': 'Feature is not enabled',
   'command.fund.reason.invalid_amount': 'Invalid amount',
   'command.fund.reason.not_enough_money': 'Insufficient commander CR',
@@ -5946,6 +5971,27 @@ export const EN_TRANSLATIONS = {
     'Base price 1,000 CR item → sold in shop for {val} CR',
   'admin.shopStock.rarityWeightEx':
     'Weight {x} sets the roll chance for this rarity',
+  // TEXT-FIX-1 C4: shop-wp-refresh
+  'admin.hint.shop-wp-refresh.maxRefresh':
+    'Maximum manual WP Market refreshes allowed per world month.',
+  'admin.hint.shop-wp-refresh.freeRefresh':
+    'Number of free (0 WP) WP Market refreshes at the start of each world month.',
+  'admin.hint.shop-wp-refresh.basePrice':
+    'WP cost of the first paid refresh right after free refreshes run out.',
+  'admin.hint.shop-wp-refresh.stepPrice':
+    'Extra WP added to the price for each consecutive paid refresh in the month.',
+  'admin.wpRefresh.maxRefresh': 'Max refreshes / month',
+  'admin.wpRefresh.freeRefresh': 'Free refreshes per month',
+  'admin.wpRefresh.basePrice': 'First paid refresh cost (WP)',
+  'admin.wpRefresh.stepPrice': 'Step increase per refresh (WP)',
+  'admin.wpRefresh.maxExPaid':
+    'Max {max}/month · total #{paidStart}–#{max} = {total} WP',
+  'admin.wpRefresh.maxExFreeOnly':
+    'Max {max}/month · all free (0 WP)',
+  'admin.wpRefresh.freeEx': 'First {free} free, refresh #{next}+ costs WP',
+  'admin.wpRefresh.freeExNone': 'No free refreshes · refresh #1 is paid',
+  'admin.wpRefresh.baseEx15': '15th refresh of the month: {cost} WP',
+  'admin.wpRefresh.stepEx': '#{n1}: {c1} WP → #{n2}: {c2} WP (+{step} WP)',
   // ADMIN-DESC-7a: price-table
   'admin.hint.price-table.search':
     'Quickly filter supplies or skill cards in the price table.',

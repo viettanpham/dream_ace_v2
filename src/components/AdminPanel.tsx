@@ -154,8 +154,11 @@ import {
   MIN_SUPPLY_WP_MAX_COPIES,
   MIN_SUPPLY_WP_MIN_TIER,
   MIN_SUPPLY_WP_PRICE_DIVISOR,
+  getWpShopRefreshNthCost,
+  getWpShopRefreshPaidTotalCost,
   sanitizeSupplyShopConfig,
   sanitizeSupplyShopExtraConfig,
+  sanitizeWpShopRefreshConfig,
 } from '../engine/shop';
 import {
   DEFAULT_NOTICE_DURATION_SEC,
@@ -2252,6 +2255,188 @@ export function AdminPanel() {
                       </div>
                     </div>
                   </div>
+                </AdminSection>
+
+                {/* 1b. WP Market Refresh pricing (TEXT-FIX-1 C4, collapsed by default) */}
+                <AdminSection
+                  id="shop-wp-refresh"
+                  title={t('admin.shopSection.wpRefresh.title')}
+                  description={t('admin.shopSection.wpRefresh.desc')}
+                >
+                  {(() => {
+                    const wpRefreshCfg = sanitizeWpShopRefreshConfig(
+                      adminConfig.wpRefresh
+                    );
+                    const totalPaidWp =
+                      getWpShopRefreshPaidTotalCost(wpRefreshCfg);
+                    const ex15Cost = getWpShopRefreshNthCost(15, wpRefreshCfg);
+                    const n1 = wpRefreshCfg.freeRefresh + 1;
+                    const n2 = wpRefreshCfg.freeRefresh + 2;
+                    const c1 = getWpShopRefreshNthCost(n1, wpRefreshCfg);
+                    const c2 = getWpShopRefreshNthCost(n2, wpRefreshCfg);
+                    const updateWpRefresh = (
+                      patch: Partial<typeof wpRefreshCfg>
+                    ) => {
+                      adminUpdateConfig({
+                        wpRefresh: sanitizeWpShopRefreshConfig({
+                          ...wpRefreshCfg,
+                          ...patch,
+                        }),
+                      });
+                    };
+                    return (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 min-w-0">
+                        <label className="space-y-1 block min-w-0">
+                          <span className="text-[11px] text-slate-300 font-medium block">
+                            {t('admin.wpRefresh.maxRefresh')}
+                          </span>
+                          <input
+                            type="number"
+                            min={0}
+                            data-testid="admin-wp-refresh-max"
+                            value={wpRefreshCfg.maxRefresh}
+                            onChange={(e) => {
+                              const raw = Number(e.target.value);
+                              updateWpRefresh({
+                                maxRefresh: Number.isFinite(raw)
+                                  ? Math.max(0, Math.floor(raw))
+                                  : 0,
+                              });
+                            }}
+                            className="w-full h-9 px-2.5 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
+                          />
+                          <AdminFieldHint
+                            testId="admin-hint-shop-wp-refresh-maxRefresh"
+                            text={t('admin.hint.shop-wp-refresh.maxRefresh')}
+                          />
+                          <span
+                            data-testid="admin-wp-refresh-max-ex"
+                            className="text-[11px] text-slate-400 leading-snug block font-mono-nums"
+                          >
+                            {wpRefreshCfg.maxRefresh <= wpRefreshCfg.freeRefresh
+                              ? t('admin.wpRefresh.maxExFreeOnly', {
+                                  max: wpRefreshCfg.maxRefresh,
+                                })
+                              : t('admin.wpRefresh.maxExPaid', {
+                                  max: wpRefreshCfg.maxRefresh,
+                                  paidStart: wpRefreshCfg.freeRefresh + 1,
+                                  total: totalPaidWp.toLocaleString(
+                                    lang === 'vi' ? 'vi-VN' : 'en-US'
+                                  ),
+                                })}
+                          </span>
+                        </label>
+
+                        <label className="space-y-1 block min-w-0">
+                          <span className="text-[11px] text-slate-300 font-medium block">
+                            {t('admin.wpRefresh.freeRefresh')}
+                          </span>
+                          <input
+                            type="number"
+                            min={0}
+                            data-testid="admin-wp-refresh-free"
+                            value={wpRefreshCfg.freeRefresh}
+                            onChange={(e) => {
+                              const raw = Number(e.target.value);
+                              updateWpRefresh({
+                                freeRefresh: Number.isFinite(raw)
+                                  ? Math.max(0, Math.floor(raw))
+                                  : 0,
+                              });
+                            }}
+                            className="w-full h-9 px-2.5 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
+                          />
+                          <AdminFieldHint
+                            testId="admin-hint-shop-wp-refresh-freeRefresh"
+                            text={t('admin.hint.shop-wp-refresh.freeRefresh')}
+                          />
+                          <span
+                            data-testid="admin-wp-refresh-free-ex"
+                            className="text-[11px] text-slate-400 leading-snug block font-mono-nums"
+                          >
+                            {wpRefreshCfg.freeRefresh <= 0
+                              ? t('admin.wpRefresh.freeExNone')
+                              : t('admin.wpRefresh.freeEx', {
+                                  free: wpRefreshCfg.freeRefresh,
+                                  next: wpRefreshCfg.freeRefresh + 1,
+                                })}
+                          </span>
+                        </label>
+
+                        <label className="space-y-1 block min-w-0">
+                          <span className="text-[11px] text-slate-300 font-medium block">
+                            {t('admin.wpRefresh.basePrice')}
+                          </span>
+                          <input
+                            type="number"
+                            min={0}
+                            data-testid="admin-wp-refresh-base"
+                            value={wpRefreshCfg.basePrice}
+                            onChange={(e) => {
+                              const raw = Number(e.target.value);
+                              updateWpRefresh({
+                                basePrice: Number.isFinite(raw)
+                                  ? Math.max(0, Math.floor(raw))
+                                  : 0,
+                              });
+                            }}
+                            className="w-full h-9 px-2.5 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
+                          />
+                          <AdminFieldHint
+                            testId="admin-hint-shop-wp-refresh-basePrice"
+                            text={t('admin.hint.shop-wp-refresh.basePrice')}
+                          />
+                          <span
+                            data-testid="admin-wp-refresh-base-ex"
+                            className="text-[11px] text-slate-400 leading-snug block font-mono-nums"
+                          >
+                            {t('admin.wpRefresh.baseEx15', {
+                              cost: ex15Cost.toLocaleString(
+                                lang === 'vi' ? 'vi-VN' : 'en-US'
+                              ),
+                            })}
+                          </span>
+                        </label>
+
+                        <label className="space-y-1 block min-w-0">
+                          <span className="text-[11px] text-slate-300 font-medium block">
+                            {t('admin.wpRefresh.stepPrice')}
+                          </span>
+                          <input
+                            type="number"
+                            min={0}
+                            data-testid="admin-wp-refresh-step"
+                            value={wpRefreshCfg.stepPrice}
+                            onChange={(e) => {
+                              const raw = Number(e.target.value);
+                              updateWpRefresh({
+                                stepPrice: Number.isFinite(raw)
+                                  ? Math.max(0, Math.floor(raw))
+                                  : 0,
+                              });
+                            }}
+                            className="w-full h-9 px-2.5 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
+                          />
+                          <AdminFieldHint
+                            testId="admin-hint-shop-wp-refresh-stepPrice"
+                            text={t('admin.hint.shop-wp-refresh.stepPrice')}
+                          />
+                          <span
+                            data-testid="admin-wp-refresh-step-ex"
+                            className="text-[11px] text-slate-400 leading-snug block font-mono-nums"
+                          >
+                            {t('admin.wpRefresh.stepEx', {
+                              n1,
+                              c1,
+                              n2,
+                              c2,
+                              step: wpRefreshCfg.stepPrice,
+                            })}
+                          </span>
+                        </label>
+                      </div>
+                    );
+                  })()}
                 </AdminSection>
 
                 {/* 11c2. Item Price Table (PRICE-1a) */}

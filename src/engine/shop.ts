@@ -40,6 +40,7 @@ import type {
   VoucherDef,
   VoucherShopListing,
   WpMarketOffer,
+  WpShopRefreshConfig,
 } from '../types/game';
 import {
   getMedalId,
@@ -602,6 +603,113 @@ export function sanitizeSupplyShopRefresh(
       ? Math.max(0, Math.floor(obj.used))
       : 0;
   return { used };
+}
+
+export const DEFAULT_WP_SHOP_REFRESH_CONFIG: WpShopRefreshConfig = {
+  maxRefresh: 30,
+  freeRefresh: 10,
+  basePrice: 10,
+  stepPrice: 5,
+};
+
+function sanitizeNonNegInt(raw: unknown, fallback: number): number {
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) return fallback;
+  return Math.max(0, Math.floor(raw));
+}
+
+export function cloneWpShopRefreshConfig(
+  cfg: WpShopRefreshConfig = DEFAULT_WP_SHOP_REFRESH_CONFIG
+): WpShopRefreshConfig {
+  return {
+    maxRefresh: cfg.maxRefresh,
+    freeRefresh: cfg.freeRefresh,
+    basePrice: cfg.basePrice,
+    stepPrice: cfg.stepPrice,
+  };
+}
+
+export function sanitizeWpShopRefreshConfig(raw: unknown): WpShopRefreshConfig {
+  const obj =
+    raw && typeof raw === 'object' && !Array.isArray(raw)
+      ? (raw as Partial<WpShopRefreshConfig>)
+      : null;
+  return {
+    maxRefresh: sanitizeNonNegInt(
+      obj?.maxRefresh,
+      DEFAULT_WP_SHOP_REFRESH_CONFIG.maxRefresh
+    ),
+    freeRefresh: sanitizeNonNegInt(
+      obj?.freeRefresh,
+      DEFAULT_WP_SHOP_REFRESH_CONFIG.freeRefresh
+    ),
+    basePrice: sanitizeNonNegInt(
+      obj?.basePrice,
+      DEFAULT_WP_SHOP_REFRESH_CONFIG.basePrice
+    ),
+    stepPrice: sanitizeNonNegInt(
+      obj?.stepPrice,
+      DEFAULT_WP_SHOP_REFRESH_CONFIG.stepPrice
+    ),
+  };
+}
+
+export function sanitizeWpShopRefreshCount(raw: unknown): number {
+  return sanitizeNonNegInt(raw, 0);
+}
+
+export interface WpShopRefreshInfo {
+  used: number;
+  max: number;
+  freeTotal: number;
+  isFree: boolean;
+  leftFree: number;
+  exhausted: boolean;
+  cost: number;
+}
+
+export function getWpShopRefreshInfo(
+  usedRaw: unknown,
+  cfgRaw?: Partial<WpShopRefreshConfig> | null
+): WpShopRefreshInfo {
+  const cfg = sanitizeWpShopRefreshConfig(cfgRaw);
+  const used = sanitizeWpShopRefreshCount(usedRaw);
+  const exhausted = used >= cfg.maxRefresh;
+  const isFree = !exhausted && used < cfg.freeRefresh;
+  const leftFree = isFree ? cfg.freeRefresh - used : 0;
+  const cost =
+    exhausted || isFree
+      ? 0
+      : cfg.basePrice + (used - cfg.freeRefresh) * cfg.stepPrice;
+  return {
+    used,
+    max: cfg.maxRefresh,
+    freeTotal: cfg.freeRefresh,
+    isFree,
+    leftFree,
+    exhausted,
+    cost,
+  };
+}
+
+export function getWpShopRefreshNthCost(
+  oneBasedNth: number,
+  cfgRaw?: Partial<WpShopRefreshConfig> | null
+): number {
+  const cfg = sanitizeWpShopRefreshConfig(cfgRaw);
+  const n = Math.max(1, Math.floor(oneBasedNth));
+  if (n <= cfg.freeRefresh) return 0;
+  return cfg.basePrice + (n - 1 - cfg.freeRefresh) * cfg.stepPrice;
+}
+
+export function getWpShopRefreshPaidTotalCost(
+  cfgRaw?: Partial<WpShopRefreshConfig> | null
+): number {
+  const cfg = sanitizeWpShopRefreshConfig(cfgRaw);
+  const paidCount = Math.max(0, cfg.maxRefresh - cfg.freeRefresh);
+  if (paidCount === 0) return 0;
+  const firstCost = cfg.basePrice;
+  const lastCost = cfg.basePrice + (paidCount - 1) * cfg.stepPrice;
+  return ((firstCost + lastCost) * paidCount) / 2;
 }
 
 export function sanitizeSupplyShopConfig(

@@ -359,6 +359,7 @@ import {
   getCrateCreditPrice,
   getMaxGearLevel,
   getSupplyWpPrice,
+  getWpShopRefreshInfo,
   hasOperationalShipyard,
   sanitizeBlackMarketMedalOffer,
   sanitizeCrateShopConfig,
@@ -370,6 +371,7 @@ import {
   sanitizeSupplyShopRefreshBaseCost,
   sanitizeSupplyShopStock,
   sanitizeSupplyShopStockWp,
+  sanitizeWpShopRefreshConfig,
 } from '../engine/shop';
 import {
   buyOpeningCard,
@@ -1001,7 +1003,13 @@ interface GameStoreState {
     ok: boolean;
     reason?: 'not_found' | 'sold_out' | 'insufficient_wp';
   };
-  refreshWpMarket: () => { ok: boolean; cost: number };
+  refreshWpMarket: () => {
+    ok: boolean;
+    cost: number;
+    reason?: 'exhausted' | 'insufficient_wp';
+    used?: number;
+    max?: number;
+  };
   useBuffCard: (
     cardId: string,
     opts?: { confirmReplace?: boolean }
@@ -2389,8 +2397,14 @@ export function runMonthTick(
       })
     : state.wpMarketOffers;
 
+  const pilotForMonth =
+    SHOP_STOCK_CONFIG.restockOnMonthAdvance &&
+    summary.pilot.wpShopRefreshCount !== undefined
+      ? { ...summary.pilot, wpShopRefreshCount: 0 }
+      : summary.pilot;
+
   const patch: Partial<GameStoreState> = {
-    pilot: summary.pilot,
+    pilot: pilotForMonth,
     shopStock: nextShopStock,
     supplyShopStock: nextSupplyShopStock,
     supplyShopStockWp: nextSupplyShopStockWp,
@@ -5606,15 +5620,35 @@ export const useGameStore = create<GameStoreState>()(
 
       refreshWpMarket: () => {
         const state = get();
-        const cost = SHOP_STOCK_CONFIG.wpRefreshCostWp;
-        if (state.pilot.warPoints < cost) {
-          return { ok: false, cost };
+        const info = getWpShopRefreshInfo(
+          state.pilot.wpShopRefreshCount,
+          state.adminConfig?.wpRefresh
+        );
+        if (info.exhausted) {
+          return {
+            ok: false,
+            cost: info.cost,
+            reason: 'exhausted',
+            used: info.used,
+            max: info.max,
+          };
+        }
+        if ((state.pilot.warPoints ?? 0) < info.cost) {
+          return {
+            ok: false,
+            cost: info.cost,
+            reason: 'insufficient_wp',
+            used: info.used,
+            max: info.max,
+          };
         }
         soundFx.playClick();
+        const nextUsed = info.used + 1;
         set({
           pilot: {
             ...state.pilot,
-            warPoints: state.pilot.warPoints - cost,
+            warPoints: state.pilot.warPoints - info.cost,
+            wpShopRefreshCount: nextUsed,
           },
           wpMarketOffers: generateWpMarketOffers({
             shipyardBonus: hasOperationalShipyard(state.pilot),
@@ -5622,7 +5656,12 @@ export const useGameStore = create<GameStoreState>()(
           }),
           hasSaveData: true,
         });
-        return { ok: true, cost };
+        return {
+          ok: true,
+          cost: info.cost,
+          used: nextUsed,
+          max: info.max,
+        };
       },
 
       useBuffCard: (cardId, opts) => {
@@ -8562,6 +8601,11 @@ export const useGameStore = create<GameStoreState>()(
               supplyWpMaxCopies:
                 patch.supplyWpMaxCopies ?? state.adminConfig.supplyWpMaxCopies,
             }),
+            wpRefresh: sanitizeWpShopRefreshConfig(
+              patch.wpRefresh !== undefined
+                ? patch.wpRefresh
+                : state.adminConfig.wpRefresh
+            ),
             maxLevel: nextMaxLevel,
             skillMaxLevel: sanitizeSkillMaxLevel(
               patch.skillMaxLevel !== undefined

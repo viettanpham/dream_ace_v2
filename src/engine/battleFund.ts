@@ -205,6 +205,8 @@ export function applyBattleFund(
       kind: 'battle_tax',
       amount: taxCr,
       ...(ledgerSectorId ? { sectorId: ledgerSectorId } : {}),
+      ...(baseCr > 0 ? { baseCr } : {}),
+      ...(taxWp === 0 && baseWp > 0 ? { baseWp } : {}),
     });
   }
   if (taxWp > 0) {
@@ -214,6 +216,18 @@ export function applyBattleFund(
       amount: taxWp,
       currency: 'wp',
       ...(ledgerSectorId ? { sectorId: ledgerSectorId } : {}),
+      ...(baseWp > 0 ? { baseWp } : {}),
+      ...(taxCr === 0 && baseCr > 0 ? { baseCr } : {}),
+    });
+  }
+  if (taxCr === 0 && taxWp === 0 && (baseCr > 0 || baseWp > 0)) {
+    ledgerEntries.push({
+      day,
+      kind: 'battle_tax',
+      amount: 0,
+      ...(ledgerSectorId ? { sectorId: ledgerSectorId } : {}),
+      ...(baseCr > 0 ? { baseCr } : {}),
+      ...(baseWp > 0 ? { baseWp } : {}),
     });
   }
 

@@ -36,7 +36,10 @@ import {
   getSellPrice,
   validateEquipOnGear,
 } from '../engine/equipment';
-import { hasOperationalShipyard } from '../engine/shop';
+import {
+  getWpShopRefreshInfo,
+  hasOperationalShipyard,
+} from '../engine/shop';
 import {
   getSkillCardChestPriceWp,
   getSkillChestConsumableKind,
@@ -414,9 +417,17 @@ export function ShopScreen() {
   };
 
   const refreshCostCredits = SHOP_STOCK_CONFIG.refreshCostCredits;
-  const wpRefreshCostWp = SHOP_STOCK_CONFIG.wpRefreshCostWp;
+  const wpRefreshInfo = getWpShopRefreshInfo(
+    pilot.wpShopRefreshCount,
+    adminConfig?.wpRefresh
+  );
   const canRefresh = pilot.credits >= refreshCostCredits;
-  const canRefreshWp = (pilot.warPoints ?? 0) >= wpRefreshCostWp;
+  const hasEnoughWpForRefresh = (pilot.warPoints ?? 0) >= wpRefreshInfo.cost;
+  const canRefreshWp = !wpRefreshInfo.exhausted && hasEnoughWpForRefresh;
+  const wpRefreshInsufficientHint =
+    !wpRefreshInfo.exhausted && !hasEnoughWpForRefresh
+      ? t('shop.insufficientWp', { cost: wpRefreshInfo.cost })
+      : null;
   const ownedCardsCount = pilot.ownedOpeningCards.length;
 
   const activeSlotAvail =
@@ -865,18 +876,42 @@ export function ShopScreen() {
                   </p>
                 </div>
 
-                <button
-                  type="button"
-                  data-testid="shop-wp-refresh-btn"
-                  disabled={!canRefreshWp}
-                  onClick={handleRefreshWp}
-                  className="min-h-[44px] md:min-h-0 md:h-9 px-3.5 inline-flex items-center gap-1.5 rounded-lg md:rounded border border-purple-500/50 bg-purple-500/15 hover:bg-purple-500/25 disabled:bg-slate-900 disabled:border-slate-800 disabled:text-slate-500 disabled:cursor-not-allowed text-purple-200 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
-                >
-                  <RefreshCw className="w-3.5 h-3.5" />
-                  <span>
-                    {t('shop.wpRefreshBtn', { cost: wpRefreshCostWp })}
-                  </span>
-                </button>
+                <div className="flex flex-col items-end gap-1">
+                  <button
+                    type="button"
+                    data-testid="shop-wp-refresh-btn"
+                    disabled={!canRefreshWp}
+                    title={wpRefreshInsufficientHint ?? undefined}
+                    onClick={handleRefreshWp}
+                    className="min-h-[44px] md:min-h-0 md:h-9 px-3.5 inline-flex items-center gap-1.5 rounded-lg md:rounded border border-purple-500/50 bg-purple-500/15 hover:bg-purple-500/25 disabled:bg-slate-900 disabled:border-slate-800 disabled:text-slate-500 disabled:cursor-not-allowed text-purple-200 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    <span>
+                      {wpRefreshInfo.exhausted
+                        ? t('shop.wpRefreshExhausted', {
+                            max: wpRefreshInfo.max,
+                          })
+                        : wpRefreshInfo.isFree
+                        ? t('shop.wpRefreshFreeBtn', {
+                            left: wpRefreshInfo.leftFree,
+                            free: wpRefreshInfo.freeTotal,
+                          })
+                        : t('shop.wpRefreshBtn', {
+                            cost: wpRefreshInfo.cost,
+                            used: wpRefreshInfo.used,
+                            max: wpRefreshInfo.max,
+                          })}
+                    </span>
+                  </button>
+                  {wpRefreshInsufficientHint && (
+                    <span
+                      data-testid="shop-wp-refresh-hint"
+                      className="text-[11px] text-amber-400"
+                    >
+                      {wpRefreshInsufficientHint}
+                    </span>
+                  )}
+                </div>
               </div>
 
               {wpMarketOffers.length === 0 ? (

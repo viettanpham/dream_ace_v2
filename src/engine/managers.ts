@@ -320,7 +320,7 @@ export function applyHireManager(
     payer === 'nation' && cost > 0
       ? appendNationLedger(
           pilot.nationLedger,
-          { day, kind: 'hire', amount: -cost },
+          { day, kind: 'hire', amount: -cost, personName: char.name },
           cfg.ledgerSize
         )
       : pilot.nationLedger;
@@ -908,12 +908,32 @@ export function runMonthlyManagersTick(
     if (hiredIds.length > 0) {
       const totalSalary = computeMonthlyManagerSalaryTotal(managers, cfg);
       if (totalSalary > 0 && nationFund >= totalSalary) {
+        const reservePct = clamp(cfg.managers.reserveSalaryPct, 0, 100);
+        const salaryDetail = hiredIds.map((id) => {
+          const char = getVssManagerById(id);
+          const e = managers.byId[id];
+          const baseSalary = Math.max(0, Math.round(char?.salary ?? 0));
+          const personAmount =
+            e?.status === 'reserve'
+              ? Math.round((baseSalary * reservePct) / 100)
+              : baseSalary;
+          return {
+            name: char?.name ?? id,
+            ...(e && e.status !== 'reserve' && e.sectorId
+              ? { sectorId: e.sectorId }
+              : {}),
+            amount: personAmount,
+          };
+        });
         nationFund -= totalSalary;
         salaryPaid = totalSalary;
         ledgerEntries.push({
           day: worldDay,
           kind: 'salary',
           amount: -totalSalary,
+          count: hiredIds.length,
+          monthIndex: nextMonth,
+          detail: salaryDetail,
         });
         for (const id of hiredIds) {
           const e = managers.byId[id];
@@ -930,6 +950,8 @@ export function runMonthlyManagersTick(
           params: {
             type: 'manager_salary',
             amount: totalSalary,
+            count: hiredIds.length,
+            monthIndex: nextMonth,
           },
         });
       } else if (totalSalary > 0) {
@@ -1092,6 +1114,7 @@ export function runMonthlyManagersTick(
             kind: 'hire',
             amount: -bestCandidateCost,
             sectorId: slot.sectorId,
+            personName: getVssManagerById(bestCandidateId)?.name ?? bestCandidateId,
           });
         }
         managers.candidateIds = managers.candidateIds.filter(

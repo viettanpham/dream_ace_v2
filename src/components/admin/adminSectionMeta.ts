@@ -40,6 +40,7 @@ import {
   Percent,
   Radio,
   Receipt,
+  RefreshCw,
   Save,
   ScrollText,
   Search,
@@ -480,6 +481,13 @@ export const ADMIN_SECTION_META: Record<string, AdminSectionMetaEntry> = {
     tab: 'shop',
     titleKey: 'admin.shopSection.stock.title',
     descKey: 'admin.shopSection.stock.desc',
+  },
+  'shop-wp-refresh': {
+    icon: RefreshCw,
+    group: 'shop-goods',
+    tab: 'shop',
+    titleKey: 'admin.shopSection.wpRefresh.title',
+    descKey: 'admin.shopSection.wpRefresh.desc',
   },
   'price-table': {
     icon: Tag,

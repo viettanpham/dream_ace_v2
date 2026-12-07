@@ -397,7 +397,7 @@ describe('CMD-2 — Nation Fund, Inbox, Sidebar Badge & Base Situation Dialog', 
     expect(
       container!.querySelector('[data-testid="inbox-expiry-rule-ni_danger_1"]')
         ?.textContent
-    ).toBe('Hết hạn: không làm gì, chờ anh');
+    ).toBe('Hết hạn: không làm gì, chờ chỉ huy quyết định');
 
     // Closed section is collapsed by default
     expect(

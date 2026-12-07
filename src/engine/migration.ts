@@ -341,6 +341,8 @@ import {
   cloneCrateShopConfig,
   DEFAULT_CRATE_SHOP_CONFIG,
   DEFAULT_CRATE_SHOP_PRICE_FACTOR,
+  DEFAULT_WP_SHOP_REFRESH_CONFIG,
+  cloneWpShopRefreshConfig,
   generateCategorizedShopStock,
   generateSupplyShopStock,
   generateSupplyShopStockWp,
@@ -360,6 +362,8 @@ import {
   sanitizeSupplyShopRefresh,
   sanitizeSupplyShopStock,
   sanitizeSupplyShopStockWp,
+  sanitizeWpShopRefreshConfig,
+  sanitizeWpShopRefreshCount,
 } from './shop';
 import {
   cloneVoucherConfig,
@@ -953,6 +957,7 @@ export function createDefaultAdminConfig(): AdminConfig {
     shopMaxStock: SHOP_STOCK_CONFIG.maxStockPerCategory,
     shopRarityWeights: { ...DEFAULT_ADMIN_SHOP_RARITY_WEIGHTS },
     shopPriceMultiplier: 1.0,
+    wpRefresh: cloneWpShopRefreshConfig(DEFAULT_WP_SHOP_REFRESH_CONFIG),
     formation: cloneFormationConfig(DEFAULT_FORMATION_CONFIG),
     autoEquip: cloneAutoEquipConfig(DEFAULT_AUTO_EQUIP_CONFIG),
     starterSet: cloneStarterSetConfig(DEFAULT_STARTER_SET_CONFIG),
@@ -1907,6 +1912,7 @@ export function migrateSaveData(
       rawAdmin.shopPriceMultiplier > 0
         ? rawAdmin.shopPriceMultiplier
         : 1.0,
+    wpRefresh: sanitizeWpShopRefreshConfig(rawAdmin.wpRefresh),
     formation: sanitizeFormationConfig(rawAdmin as Record<string, unknown>),
     autoEquip: sanitizeAutoEquipConfig(rawAdmin.autoEquip),
     starterSet: sanitizeStarterSetConfig(rawAdmin.starterSet),
@@ -2647,6 +2653,10 @@ export function migrateSaveData(
     const sanitizedIntelMerchant = sanitizePilotIntelMerchant(
       rawPilot.intelMerchant
     );
+    const sanitizedWpShopRefreshCount =
+      rawPilot.wpShopRefreshCount !== undefined
+        ? sanitizeWpShopRefreshCount(rawPilot.wpShopRefreshCount)
+        : undefined;
 
     const migratedPilot: PilotAccount = {
       name: pilotNameClean,
@@ -2724,6 +2734,9 @@ export function migrateSaveData(
         : {}),
       ...(sanitizedIntelMerchant !== undefined
         ? { intelMerchant: sanitizedIntelMerchant }
+        : {}),
+      ...(sanitizedWpShopRefreshCount !== undefined
+        ? { wpShopRefreshCount: sanitizedWpShopRefreshCount }
         : {}),
     };
 

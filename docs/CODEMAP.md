@@ -847,3 +847,24 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/components/warehouse/CardVoucherPanel.tsx — GEARBAG-UI-1 single-column layout (`flex-col gap-3 min-w-0`), two-line wrapping rows w/ `flex-wrap` actions, `auto-fill minmax(180px,1fr)` voucher tiles, slim 0-item headers & wrapping descriptions
 - src/components/GearView.tsx — GEARBAG-UI-1 added `overflow-x-hidden` on scroll root and `min-w-0` / `w-full` on parent containers wrapping `CardVoucherPanel`
 - src/components/__tests__/gearBagUi1.test.tsx — GEARBAG-UI-1 3 UI tests verifying zero `truncate` classes, `flex-wrap` row action bars, single-column layout & `min-w-0` GearView parent
+- src/types/game.ts — TEXT-FIX-1 added `NationLedgerSalaryDetail`, optional `NationLedgerEntry` fields, `PilotAccount.wpShopRefreshCount`, `WpShopRefreshConfig`, and `AdminConfig.wpRefresh`
+- src/data/shopConfig.ts — TEXT-FIX-1 marked `SHOP_STOCK_CONFIG.wpRefreshCostWp` `@deprecated` (kept on constant for legacy references; replaced in runtime by `adminConfig.wpRefresh`)
+- src/engine/shop.ts — TEXT-FIX-1 added `DEFAULT_WP_SHOP_REFRESH_CONFIG`, `cloneWpShopRefreshConfig`, `sanitizeWpShopRefreshConfig`, `sanitizeWpShopRefreshCount`, `getWpShopRefreshInfo`, `getWpShopRefreshNthCost`, and `getWpShopRefreshPaidTotalCost`
+- src/engine/migration.ts — TEXT-FIX-1 defaulted/sanitized `adminConfig.wpRefresh` and optional `pilot.wpShopRefreshCount` (`CURRENT_SAVE_VERSION` stays 16)
+- src/engine/nationInbox.ts — TEXT-FIX-1 updated `appendNationLedger` to sanitize/preserve optional `baseCr`/`baseWp`/`count`/`monthIndex`/`detail`/`personName` fields
+- src/engine/battleFund.ts — TEXT-FIX-1 recorded `baseCr`/`baseWp` base share amounts on `battle_tax` `NationLedgerEntry` rows
+- src/engine/managers.ts — TEXT-FIX-1 recorded `personName` on `hire` ledger entries and `count`/`monthIndex`/`detail` on `salary` ledger & `worldNews.manager_salary` entries
+- src/engine/baseEconomy.ts — TEXT-FIX-1 attached `sectorId` to monthly `income` CR/WP ledger entries and added `perBaseNationCredit` breakdown
+- src/engine/threat.ts — TEXT-FIX-1 replaced `"anh đã chiếm"` with `"phe ta đã chiếm"` in `buildAlertEvent` `descriptionVi`
+- src/store/useGameStore.ts — TEXT-FIX-1 replaced flat 25 WP refresh with progressive `getWpShopRefreshInfo` + counter increment in `refreshWpMarket`, monthly reset in `runMonthTick`, and `wpRefresh` sanitization in `adminUpdateConfig`
+- src/utils/worldNewsFormat.ts — TEXT-FIX-1 formatted `worldNews.manager_salary` with `{count}/{m}/{year}` and legacy fallback
+- src/components/command/CommandFundTab.tsx — TEXT-FIX-1 rendered sentence-style ledger rows w/ inline `<BaseLinkChip />`, split `battle_tax` into nation+base rows (CR·WP merged), expandable salary details, and legacy fallback
+- src/components/ShopScreen.tsx — TEXT-FIX-1 updated WP refresh button states (free `left/free`, paid `cost WP · used/max`, exhausted `max/max`) and `shop.insufficientWp` hint
+- src/components/admin/adminSectionMeta.ts — TEXT-FIX-1 registered `'shop-wp-refresh'` (`RefreshCw`) right after `'shop-stock'` in `'shop'`/`'shop-goods'`
+- src/components/AdminPanel.tsx — TEXT-FIX-1 added collapsed `<AdminSection id="shop-wp-refresh">` with 4 uncapped non-negative fields, `AdminFieldHint`, and live examples
+- src/i18n/vi.ts — TEXT-FIX-1 updated player/admin wording ("chỉ huy"/"phe ta", removed dev codes/"PHẦN 2"), ledger/worldNews sentences, WP refresh strings, and Admin hints/examples
+- src/i18n/en.ts — TEXT-FIX-1 updated matching English wording, ledger/worldNews sentences, WP refresh strings, and Admin hints/examples
+- src/components/__tests__/cmd2.test.tsx — TEXT-FIX-1 updated `command.inbox.expiryRule.danger` wording expectation
+- src/components/__tests__/shopAndIcons.test.tsx — TEXT-FIX-1 updated WP refresh assertion from flat 25 WP to progressive free -> 10 WP pricing
+- src/components/__tests__/adminUx3b.test.tsx — TEXT-FIX-1 updated expected `shop` section count from 10 to 11 for `shop-wp-refresh`
+- src/components/__tests__/textFix1.test.tsx — TEXT-FIX-1 4 tests covering PART A wording audit, PART B optional fields round-trip & 2-row battle/salary UI, and PART C progressive WP refresh/cap/battle/month reset

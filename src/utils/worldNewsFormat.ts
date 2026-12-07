@@ -17,9 +17,10 @@ export function formatWorldNewsEntry(
     lang: Language;
     t: WorldNewsTranslateFn;
     bands: readonly BaseLifeSecurityBand[];
+    startYear?: number;
   }
 ): string {
-  const { lang, t, bands } = opts;
+  const { lang, t, bands, startYear = 2150 } = opts;
   const safeSectorName = (id: string) => {
     try {
       return getSectorName(lang, id);
@@ -112,9 +113,26 @@ export function formatWorldNewsEntry(
       if (params.type === 'desertion') {
         body = t('worldNews.garrison_desertion', { sector });
       } else if (params.type === 'manager_salary') {
-        body = t('worldNews.manager_salary', {
-          amount: Number(params.amount ?? 0).toLocaleString(locale),
-        });
+        const amountStr = Number(params.amount ?? 0).toLocaleString(locale);
+        if (
+          typeof params.count === 'number' &&
+          typeof params.monthIndex === 'number' &&
+          params.monthIndex >= 1
+        ) {
+          const monthIdx = Math.floor(params.monthIndex);
+          const m = ((monthIdx - 1) % 12) + 1;
+          const year = startYear + Math.floor((monthIdx - 1) / 12);
+          body = t('worldNews.manager_salary', {
+            count: params.count,
+            m,
+            year,
+            amount: amountStr,
+          });
+        } else {
+          body = t('worldNews.manager_salaryFallback', {
+            amount: amountStr,
+          });
+        }
       } else if (params.type === 'wp_autocover') {
         body = t('worldNews.wp_autocover', {
           sector,

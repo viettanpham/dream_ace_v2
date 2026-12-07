@@ -12,6 +12,7 @@ import type {
   NationInboxStatus,
   NationLedgerEntry,
   NationLedgerKind,
+  NationLedgerSalaryDetail,
   NationRiskLevel,
   NationWithdrawReason,
   PilotAccount,
@@ -89,19 +90,78 @@ export function appendNationLedger(
       !e ||
       !VALID_LEDGER_KINDS.has(e.kind) ||
       typeof e.amount !== 'number' ||
-      !Number.isFinite(e.amount) ||
-      Math.round(e.amount) === 0
+      !Number.isFinite(e.amount)
     ) {
       continue;
     }
+    const baseCr =
+      typeof e.baseCr === 'number' && Number.isFinite(e.baseCr)
+        ? Math.max(0, Math.round(e.baseCr))
+        : undefined;
+    const baseWp =
+      typeof e.baseWp === 'number' && Number.isFinite(e.baseWp)
+        ? Math.max(0, Math.round(e.baseWp))
+        : undefined;
+    const roundedAmount = Math.round(e.amount);
+    if (
+      roundedAmount === 0 &&
+      !(
+        e.kind === 'battle_tax' &&
+        ((baseCr ?? 0) > 0 || (baseWp ?? 0) > 0)
+      )
+    ) {
+      continue;
+    }
+    const count =
+      typeof e.count === 'number' && Number.isFinite(e.count)
+        ? Math.max(0, Math.floor(e.count))
+        : undefined;
+    const monthIndex =
+      typeof e.monthIndex === 'number' && Number.isFinite(e.monthIndex)
+        ? Math.max(1, Math.floor(e.monthIndex))
+        : undefined;
+    const personName =
+      typeof e.personName === 'string' && e.personName.trim().length > 0
+        ? e.personName.trim()
+        : undefined;
+    const detail = Array.isArray(e.detail)
+      ? (e.detail as unknown[])
+          .filter(
+            (item): item is NationLedgerSalaryDetail =>
+              Boolean(item) &&
+              typeof item === 'object' &&
+              typeof (item as NationLedgerSalaryDetail).name === 'string' &&
+              (item as NationLedgerSalaryDetail).name.trim().length > 0 &&
+              typeof (item as NationLedgerSalaryDetail).amount === 'number' &&
+              Number.isFinite((item as NationLedgerSalaryDetail).amount)
+          )
+          .map((item) => ({
+            name: item.name.trim(),
+            ...(typeof item.base === 'string' && item.base.trim().length > 0
+              ? { base: item.base.trim() }
+              : {}),
+            ...(typeof item.sectorId === 'string' &&
+            item.sectorId.trim().length > 0
+              ? { sectorId: item.sectorId.trim() }
+              : {}),
+            amount: Math.max(0, Math.round(item.amount)),
+          }))
+      : undefined;
+
     const cleanEntry: NationLedgerEntry = {
       day: Math.max(0, Math.floor(e.day || 0)),
       kind: e.kind,
-      amount: Math.round(e.amount),
+      amount: roundedAmount,
       ...(e.currency === 'wp' ? { currency: 'wp' as const } : {}),
       ...(typeof e.sectorId === 'string' && e.sectorId.trim().length > 0
         ? { sectorId: e.sectorId.trim() }
         : {}),
+      ...(baseCr !== undefined ? { baseCr } : {}),
+      ...(baseWp !== undefined ? { baseWp } : {}),
+      ...(count !== undefined ? { count } : {}),
+      ...(monthIndex !== undefined ? { monthIndex } : {}),
+      ...(detail && detail.length > 0 ? { detail } : {}),
+      ...(personName !== undefined ? { personName } : {}),
     };
     if (cleanEntry.kind === 'battle_tax') {
       let mergedIdx = -1;
@@ -118,10 +178,27 @@ export function appendNationLedger(
       if (mergedIdx >= 0) {
         const prev = merged[mergedIdx];
         const nextAmount = prev.amount + cleanEntry.amount;
-        if (nextAmount === 0) {
+        const mergedBaseCr =
+          prev.baseCr !== undefined || cleanEntry.baseCr !== undefined
+            ? (prev.baseCr ?? 0) + (cleanEntry.baseCr ?? 0)
+            : undefined;
+        const mergedBaseWp =
+          prev.baseWp !== undefined || cleanEntry.baseWp !== undefined
+            ? (prev.baseWp ?? 0) + (cleanEntry.baseWp ?? 0)
+            : undefined;
+        if (
+          nextAmount === 0 &&
+          (mergedBaseCr ?? 0) === 0 &&
+          (mergedBaseWp ?? 0) === 0
+        ) {
           merged.splice(mergedIdx, 1);
         } else {
-          merged[mergedIdx] = { ...prev, amount: nextAmount };
+          merged[mergedIdx] = {
+            ...prev,
+            amount: nextAmount,
+            ...(mergedBaseCr !== undefined ? { baseCr: mergedBaseCr } : {}),
+            ...(mergedBaseWp !== undefined ? { baseWp: mergedBaseWp } : {}),
+          };
         }
         continue;
       }
