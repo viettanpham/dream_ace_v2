@@ -478,8 +478,8 @@ export function CardVoucherPanel() {
   const numberLocale = lang === 'vi' ? 'vi-VN' : 'en-US';
 
   return (
-    <div className="space-y-2.5 min-w-0">
-      <div className="flex items-center justify-end">
+    <div className="space-y-2.5 min-w-0 w-full">
+      <div className="flex items-center justify-end min-w-0">
         <button
           type="button"
           data-testid="bag-groups-toggle-all"
@@ -497,70 +497,82 @@ export function CardVoucherPanel() {
       </div>
 
       {/* Cards ("Thẻ") + Vouchers + Buff Cards ("Thẻ buff") + Medals ("Huân chương") */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 min-w-0 items-start">
+      <div className="flex flex-col gap-3 min-w-0 w-full">
         {/* Cards Section ("Thẻ") */}
         <section
           data-testid="warehouse-card-section"
-          className="rounded-lg border border-amber-500/30 bg-[#0B111C]/90 p-3 space-y-2.5 min-w-0"
+          className={`rounded-lg border border-amber-500/30 bg-[#0B111C]/90 px-3 min-w-0 w-full ${
+            ownedCardRows.length > 0 || cardResultText
+              ? 'py-3 space-y-2.5'
+              : 'py-2'
+          }`}
         >
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-slate-800/80">
-            <button
-              type="button"
-              data-testid="bag-group-toggle-cards"
-              aria-expanded={!collapsedGroups.cards}
-              onClick={() => toggleGroup('cards')}
-              className="text-xs md:text-sm font-bold text-slate-100 inline-flex items-center gap-1.5 cursor-pointer text-left hover:text-amber-200 transition-colors"
-            >
-              <CreditCard
-                className="w-4 h-4 text-amber-400 shrink-0"
-                aria-hidden="true"
-              />
-              <span>
-                {t('warehouse.cardSectionTitle', { count: totalOwnedCards })}
-              </span>
-              {collapsedGroups.cards ? (
-                <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden="true" />
-              ) : (
-                <ChevronUp className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden="true" />
+          <div
+            className={`flex flex-wrap items-center justify-between gap-2 min-w-0 ${
+              !collapsedGroups.cards && (ownedCardRows.length > 0 || cardResultText)
+                ? 'pb-1.5 border-b border-slate-800/80'
+                : ''
+            }`}
+          >
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
+              <button
+                type="button"
+                data-testid="bag-group-toggle-cards"
+                aria-expanded={!collapsedGroups.cards}
+                onClick={() => toggleGroup('cards')}
+                className="text-xs md:text-sm font-bold text-slate-100 inline-flex items-center gap-1.5 cursor-pointer text-left hover:text-amber-200 transition-colors min-w-0"
+              >
+                <CreditCard
+                  className="w-4 h-4 text-amber-400 shrink-0"
+                  aria-hidden="true"
+                />
+                <span>
+                  {t('warehouse.cardSectionTitle', { count: totalOwnedCards })}
+                </span>
+                {collapsedGroups.cards ? (
+                  <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden="true" />
+                ) : (
+                  <ChevronUp className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden="true" />
+                )}
+              </button>
+              {ownedCardRows.length === 0 && (
+                <span
+                  data-testid="warehouse-card-empty"
+                  className="text-xs text-slate-500 whitespace-normal break-words min-w-0"
+                >
+                  — {t('warehouse.cardEmpty')}
+                </span>
               )}
-            </button>
-            <span className="text-[11px] text-slate-400 truncate max-w-full">
-              {t('warehouse.cardTargetHint', {
-                gear: getClassName(lang, pilot.activeGearId),
-                level: activeGearForCards?.level ?? 1,
-              })}
-            </span>
+            </div>
+            {ownedCardRows.length > 0 && (
+              <span className="text-[11px] text-slate-400 whitespace-normal break-words min-w-0">
+                {t('warehouse.cardTargetHint', {
+                  gear: getClassName(lang, pilot.activeGearId),
+                  level: activeGearForCards?.level ?? 1,
+                })}
+              </span>
+            )}
           </div>
 
           {!collapsedGroups.cards && (
-            <div data-testid="bag-group-body-cards" className="space-y-2.5 min-w-0">
-              {ownedCardRows.length === 0 ? (
-                <p
-                  data-testid="warehouse-card-empty"
-                  className="text-xs text-slate-500 py-1"
-                >
-                  {t('warehouse.cardEmpty')}
-                </p>
-              ) : (
+            <div
+              data-testid="bag-group-body-cards"
+              className={
+                ownedCardRows.length > 0 || cardResultText
+                  ? 'space-y-2.5 min-w-0'
+                  : 'hidden'
+              }
+            >
+              {ownedCardRows.length > 0 && (
                 <div className="space-y-2 min-w-0">
                   {ownedCardRows.map(({ def, name, tier, qty }) => (
                     <div
                       key={def.id}
                       data-testid={`warehouse-card-row-${def.id}`}
-                      className="rounded border border-slate-800 bg-slate-950/70 px-2.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs min-w-0"
+                      className="rounded border border-slate-800 bg-slate-950/70 px-2.5 py-2 flex flex-col gap-1.5 text-xs min-w-0"
                     >
-                      <div className="flex items-center gap-2 min-w-0 flex-1">
-                        <span
-                          data-testid={`warehouse-card-tier-${def.id}`}
-                          className={`px-1.5 py-0.5 rounded text-[10px] font-bold border shrink-0 ${
-                            def.kind === 'credit'
-                              ? 'border-amber-500/40 bg-amber-500/15 text-amber-300'
-                              : 'border-cyan-500/40 bg-cyan-500/15 text-cyan-300'
-                          }`}
-                        >
-                          T{tier}
-                        </span>
-                        <span className="font-medium text-slate-100 truncate">
+                      <div className="flex items-start justify-between gap-2 min-w-0">
+                        <span className="font-medium text-slate-100 whitespace-normal break-words min-w-0 flex-1">
                           {name}
                         </span>
                         <span
@@ -570,23 +582,40 @@ export function CardVoucherPanel() {
                           ×{qty}
                         </span>
                       </div>
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <button
-                          type="button"
-                          data-testid={`warehouse-card-use1-${def.id}`}
-                          onClick={() => handleRequestRedeemCard(def.id, 1, false)}
-                          className="min-h-[34px] px-2.5 rounded border border-amber-500/50 bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 font-semibold text-xs cursor-pointer"
+                      <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span
+                            data-testid={`warehouse-card-tier-${def.id}`}
+                            className={`px-1.5 py-0.5 rounded text-[10px] font-bold border shrink-0 ${
+                              def.kind === 'credit'
+                                ? 'border-amber-500/40 bg-amber-500/15 text-amber-300'
+                                : 'border-cyan-500/40 bg-cyan-500/15 text-cyan-300'
+                            }`}
+                          >
+                            T{tier}
+                          </span>
+                        </div>
+                        <div
+                          data-testid={`warehouse-card-actions-${def.id}`}
+                          className="flex flex-wrap items-center gap-1.5 max-w-full"
                         >
-                          {t('warehouse.cardUseOne')}
-                        </button>
-                        <button
-                          type="button"
-                          data-testid={`warehouse-card-useall-${def.id}`}
-                          onClick={() => handleRequestRedeemCard(def.id, qty, true)}
-                          className="min-h-[34px] px-2.5 rounded bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs cursor-pointer"
-                        >
-                          {t('warehouse.cardUseAll')}
-                        </button>
+                          <button
+                            type="button"
+                            data-testid={`warehouse-card-use1-${def.id}`}
+                            onClick={() => handleRequestRedeemCard(def.id, 1, false)}
+                            className="min-h-[34px] px-2.5 rounded border border-amber-500/50 bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 font-semibold text-xs cursor-pointer"
+                          >
+                            {t('warehouse.cardUseOne')}
+                          </button>
+                          <button
+                            type="button"
+                            data-testid={`warehouse-card-useall-${def.id}`}
+                            onClick={() => handleRequestRedeemCard(def.id, qty, true)}
+                            className="min-h-[34px] px-2.5 rounded bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs cursor-pointer"
+                          >
+                            {t('warehouse.cardUseAll')}
+                          </button>
+                        </div>
                       </div>
                     </div>
                   ))}
@@ -612,57 +641,73 @@ export function CardVoucherPanel() {
         {/* Voucher Section */}
         <section
           data-testid="warehouse-voucher-section"
-          className="rounded-lg border border-purple-500/30 bg-[#0B111C]/90 p-3 space-y-2.5 min-w-0"
+          className={`rounded-lg border border-purple-500/30 bg-[#0B111C]/90 px-3 min-w-0 w-full ${
+            ownedVoucherRows.length > 0 ? 'py-3 space-y-2.5' : 'py-2'
+          }`}
         >
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-slate-800/80">
-            <button
-              type="button"
-              data-testid="bag-group-toggle-vouchers"
-              aria-expanded={!collapsedGroups.vouchers}
-              onClick={() => toggleGroup('vouchers')}
-              className="text-xs md:text-sm font-bold text-slate-100 inline-flex items-center gap-1.5 cursor-pointer text-left hover:text-purple-200 transition-colors"
-            >
-              <Ticket className="w-4 h-4 text-purple-400 shrink-0" aria-hidden="true" />
-              <span>
-                {t('warehouse.voucherSectionTitle', { count: totalOwnedVouchers })}
-              </span>
-              {collapsedGroups.vouchers ? (
-                <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden="true" />
-              ) : (
-                <ChevronUp className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden="true" />
+          <div
+            className={`flex flex-wrap items-center justify-between gap-2 min-w-0 ${
+              !collapsedGroups.vouchers && ownedVoucherRows.length > 0
+                ? 'pb-1.5 border-b border-slate-800/80'
+                : ''
+            }`}
+          >
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
+              <button
+                type="button"
+                data-testid="bag-group-toggle-vouchers"
+                aria-expanded={!collapsedGroups.vouchers}
+                onClick={() => toggleGroup('vouchers')}
+                className="text-xs md:text-sm font-bold text-slate-100 inline-flex items-center gap-1.5 cursor-pointer text-left hover:text-purple-200 transition-colors min-w-0"
+              >
+                <Ticket className="w-4 h-4 text-purple-400 shrink-0" aria-hidden="true" />
+                <span>
+                  {t('warehouse.voucherSectionTitle', { count: totalOwnedVouchers })}
+                </span>
+                {collapsedGroups.vouchers ? (
+                  <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden="true" />
+                ) : (
+                  <ChevronUp className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden="true" />
+                )}
+              </button>
+              {ownedVoucherRows.length === 0 && (
+                <span
+                  data-testid="warehouse-voucher-empty"
+                  className="text-xs text-slate-500 whitespace-normal break-words min-w-0"
+                >
+                  — {t('warehouse.voucherEmpty')}
+                </span>
               )}
-            </button>
+            </div>
 
-            <label className="inline-flex items-center gap-2 text-xs text-slate-200 cursor-pointer select-none">
+            <label className="inline-flex items-center gap-2 text-xs text-slate-200 cursor-pointer select-none min-w-0">
               <input
                 type="checkbox"
                 data-testid="warehouse-voucher-auto-toggle"
                 checked={autoVoucherEnabled}
                 onChange={(e) => setAutoVoucherEnabled(e.target.checked)}
-                className="w-4 h-4 rounded border-slate-600 bg-slate-900 accent-purple-500 cursor-pointer"
+                className="w-4 h-4 rounded border-slate-600 bg-slate-900 accent-purple-500 cursor-pointer shrink-0"
               />
-              <span>{t('warehouse.voucherAutoToggle')}</span>
+              <span className="whitespace-normal break-words">
+                {t('warehouse.voucherAutoToggle')}
+              </span>
             </label>
           </div>
 
           {!collapsedGroups.vouchers && (
-            <div data-testid="bag-group-body-vouchers" className="min-w-0">
-              {ownedVoucherRows.length === 0 ? (
-                <p
-                  data-testid="warehouse-voucher-empty"
-                  className="text-xs text-slate-500 py-1"
-                >
-                  {t('warehouse.voucherEmpty')}
-                </p>
-              ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div
+              data-testid="bag-group-body-vouchers"
+              className={ownedVoucherRows.length > 0 ? 'min-w-0' : 'hidden'}
+            >
+              {ownedVoucherRows.length > 0 && (
+                <div className="grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-2 min-w-0">
                   {ownedVoucherRows.map(({ def, name, qty }) => (
                     <div
                       key={def.id}
                       data-testid={`warehouse-voucher-row-${def.id}`}
-                      className="rounded border border-slate-800 bg-slate-950/70 px-2.5 py-2 flex items-center justify-between gap-2 text-xs min-w-0"
+                      className="rounded border border-slate-800 bg-slate-950/70 px-2.5 py-2 flex items-start justify-between gap-2 text-xs min-w-0"
                     >
-                      <span className="font-medium text-slate-100 truncate">
+                      <span className="font-medium text-slate-100 whitespace-normal break-words min-w-0">
                         {name}
                       </span>
                       <span
@@ -682,133 +727,169 @@ export function CardVoucherPanel() {
         {/* Buff Cards Section ("Thẻ buff") */}
         <section
           data-testid="warehouse-buff-card-section"
-          className="rounded-lg border border-emerald-500/30 bg-[#0B111C]/90 p-3 space-y-2.5 min-w-0"
+          className={`rounded-lg border border-emerald-500/30 bg-[#0B111C]/90 px-3 min-w-0 w-full ${
+            ownedBuffCardRows.length > 0 ||
+            activeBuffRows.length > 0 ||
+            buffResultText
+              ? 'py-3 space-y-2.5'
+              : 'py-2'
+          }`}
         >
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-slate-800/80">
-            <button
-              type="button"
-              data-testid="bag-group-toggle-buffCards"
-              aria-expanded={!collapsedGroups.buffCards}
-              onClick={() => toggleGroup('buffCards')}
-              className="text-xs md:text-sm font-bold text-slate-100 inline-flex items-center gap-1.5 cursor-pointer text-left hover:text-emerald-200 transition-colors"
-            >
-              <Sparkles
-                className="w-4 h-4 text-emerald-400 shrink-0"
-                aria-hidden="true"
-              />
-              <span>
-                {t('warehouse.buffSectionTitle', {
-                  count: totalOwnedBuffCards,
-                })}
-              </span>
-              {collapsedGroups.buffCards ? (
-                <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden="true" />
-              ) : (
-                <ChevronUp className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden="true" />
+          <div
+            className={`flex flex-wrap items-center justify-between gap-2 min-w-0 ${
+              !collapsedGroups.buffCards &&
+              (ownedBuffCardRows.length > 0 ||
+                activeBuffRows.length > 0 ||
+                buffResultText)
+                ? 'pb-1.5 border-b border-slate-800/80'
+                : ''
+            }`}
+          >
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
+              <button
+                type="button"
+                data-testid="bag-group-toggle-buffCards"
+                aria-expanded={!collapsedGroups.buffCards}
+                onClick={() => toggleGroup('buffCards')}
+                className="text-xs md:text-sm font-bold text-slate-100 inline-flex items-center gap-1.5 cursor-pointer text-left hover:text-emerald-200 transition-colors min-w-0"
+              >
+                <Sparkles
+                  className="w-4 h-4 text-emerald-400 shrink-0"
+                  aria-hidden="true"
+                />
+                <span>
+                  {t('warehouse.buffSectionTitle', {
+                    count: totalOwnedBuffCards,
+                  })}
+                </span>
+                {collapsedGroups.buffCards ? (
+                  <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden="true" />
+                ) : (
+                  <ChevronUp className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden="true" />
+                )}
+              </button>
+              {ownedBuffCardRows.length === 0 && (
+                <span
+                  data-testid="warehouse-buff-empty"
+                  className="text-xs text-slate-500 whitespace-normal break-words min-w-0"
+                >
+                  — {t('warehouse.buffEmpty')}
+                </span>
               )}
-            </button>
+            </div>
           </div>
 
           {!collapsedGroups.buffCards && (
-            <div data-testid="bag-group-body-buffCards" className="space-y-2.5 min-w-0">
+            <div
+              data-testid="bag-group-body-buffCards"
+              className={
+                ownedBuffCardRows.length > 0 ||
+                activeBuffRows.length > 0 ||
+                buffResultText
+                  ? 'space-y-2.5 min-w-0'
+                  : 'hidden'
+              }
+            >
               {/* Active Buffs strip ("Buff đang chạy") */}
-              <div
-                data-testid="warehouse-active-buffs"
-                className="rounded border border-emerald-500/25 bg-slate-950/80 p-2 space-y-1.5"
-              >
-                <div className="text-[11px] font-semibold text-emerald-300">
-                  {t('warehouse.activeBuffsTitle')}
-                </div>
-                {activeBuffRows.length === 0 ? (
-                  <p
-                    data-testid="warehouse-active-buffs-empty"
-                    className="text-[11px] text-slate-500"
-                  >
-                    {t('warehouse.activeBuffsEmpty')}
-                  </p>
-                ) : (
-                  <div className="flex flex-wrap gap-1.5">
-                    {activeBuffRows.map((ab) => (
-                      <div
-                        key={ab.kind}
-                        data-testid={`warehouse-active-buff-${ab.kind}`}
-                        className="inline-flex items-center gap-1.5 rounded border border-emerald-500/35 bg-emerald-500/10 px-2 py-1 text-[11px] text-emerald-100"
-                      >
-                        <CatalogIcon
-                          row={
-                            getCatalogRow(
-                              ab.iconId,
-                              adminConfig.iconCatalogMods
-                            ) ?? null
-                          }
-                          size="sm"
-                          showBadges={false}
-                          showArrowBadge={false}
-                        />
-                        <span>
-                          {t('buffCard.activeEntry', {
-                            stat: ab.label,
-                            pct: ab.pct,
-                            tier: ab.tier,
-                            battles: ab.battles,
-                          })}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {ownedBuffCardRows.length === 0 ? (
-                <p
-                  data-testid="warehouse-buff-empty"
-                  className="text-xs text-slate-500 py-1"
+              {(ownedBuffCardRows.length > 0 || activeBuffRows.length > 0) && (
+                <div
+                  data-testid="warehouse-active-buffs"
+                  className="rounded border border-emerald-500/25 bg-slate-950/80 p-2 space-y-1.5 min-w-0"
                 >
-                  {t('warehouse.buffEmpty')}
-                </p>
-              ) : (
+                  <div className="text-[11px] font-semibold text-emerald-300">
+                    {t('warehouse.activeBuffsTitle')}
+                  </div>
+                  {activeBuffRows.length === 0 ? (
+                    <p
+                      data-testid="warehouse-active-buffs-empty"
+                      className="text-[11px] text-slate-500 whitespace-normal break-words"
+                    >
+                      {t('warehouse.activeBuffsEmpty')}
+                    </p>
+                  ) : (
+                    <div className="flex flex-wrap gap-1.5 min-w-0">
+                      {activeBuffRows.map((ab) => (
+                        <div
+                          key={ab.kind}
+                          data-testid={`warehouse-active-buff-${ab.kind}`}
+                          className="inline-flex items-center gap-1.5 rounded border border-emerald-500/35 bg-emerald-500/10 px-2 py-1 text-[11px] text-emerald-100 min-w-0"
+                        >
+                          <CatalogIcon
+                            row={
+                              getCatalogRow(
+                                ab.iconId,
+                                adminConfig.iconCatalogMods
+                              ) ?? null
+                            }
+                            size="sm"
+                            showBadges={false}
+                            showArrowBadge={false}
+                          />
+                          <span className="whitespace-normal break-words">
+                            {t('buffCard.activeEntry', {
+                              stat: ab.label,
+                              pct: ab.pct,
+                              tier: ab.tier,
+                              battles: ab.battles,
+                            })}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {ownedBuffCardRows.length > 0 && (
                 <div className="space-y-2 min-w-0">
                   {ownedBuffCardRows.map(({ def, name, qty, pct }) => (
                     <div
                       key={def.id}
                       data-testid={`warehouse-buff-row-${def.id}`}
-                      className="rounded border border-slate-800 bg-slate-950/70 px-2.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs min-w-0"
+                      className="rounded border border-slate-800 bg-slate-950/70 px-2.5 py-2 flex flex-col gap-1.5 text-xs min-w-0"
                     >
-                      <div className="flex items-center gap-2 min-w-0 flex-1">
-                        <CatalogIcon
-                          row={
-                            getCatalogRow(
-                              def.iconId,
-                              adminConfig.iconCatalogMods
-                            ) ?? null
-                          }
-                          size="sm"
-                          showBadges={false}
-                          showArrowBadge={false}
-                        />
-                        <div className="min-w-0 flex-1">
-                          <div className="font-medium text-slate-100 truncate">
+                      <div className="flex items-start justify-between gap-2 min-w-0">
+                        <div className="flex items-start gap-2 min-w-0 flex-1">
+                          <CatalogIcon
+                            row={
+                              getCatalogRow(
+                                def.iconId,
+                                adminConfig.iconCatalogMods
+                              ) ?? null
+                            }
+                            size="sm"
+                            showBadges={false}
+                            showArrowBadge={false}
+                          />
+                          <span className="font-medium text-slate-100 whitespace-normal break-words min-w-0 flex-1">
                             {name}
-                          </div>
-                          <div className="text-[11px] text-slate-400">
-                            T{def.tier} · +{pct}% ·{' '}
-                            <span
-                              data-testid={`warehouse-buff-qty-${def.id}`}
-                              className="font-mono-nums font-bold text-emerald-300"
-                            >
-                              ×{qty}
-                            </span>
-                          </div>
+                          </span>
+                        </div>
+                        <span
+                          data-testid={`warehouse-buff-qty-${def.id}`}
+                          className="font-mono-nums font-bold text-emerald-300 shrink-0"
+                        >
+                          ×{qty}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+                        <span className="text-[11px] text-slate-400 min-w-0">
+                          T{def.tier} · +{pct}%
+                        </span>
+                        <div
+                          data-testid={`warehouse-buff-actions-${def.id}`}
+                          className="flex flex-wrap items-center gap-1.5 max-w-full"
+                        >
+                          <button
+                            type="button"
+                            data-testid={`warehouse-buff-use1-${def.id}`}
+                            onClick={() => handleUseBuffCard(def.id)}
+                            className="min-h-[34px] px-2.5 rounded border border-emerald-500/50 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 font-semibold text-xs cursor-pointer"
+                          >
+                            {t('warehouse.buffUseOne')}
+                          </button>
                         </div>
                       </div>
-                      <button
-                        type="button"
-                        data-testid={`warehouse-buff-use1-${def.id}`}
-                        onClick={() => handleUseBuffCard(def.id)}
-                        className="min-h-[34px] px-2.5 rounded border border-emerald-500/50 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 font-semibold text-xs cursor-pointer shrink-0"
-                      >
-                        {t('warehouse.buffUseOne')}
-                      </button>
                     </div>
                   ))}
                 </div>
@@ -833,100 +914,127 @@ export function CardVoucherPanel() {
         {/* Medals Section ("Huân chương") */}
         <section
           data-testid="warehouse-medal-section"
-          className="rounded-lg border border-violet-500/30 bg-[#0B111C]/90 p-3 space-y-2.5 min-w-0"
+          className={`rounded-lg border border-violet-500/30 bg-[#0B111C]/90 px-3 min-w-0 w-full ${
+            ownedMedalRows.length > 0 || medalResultText
+              ? 'py-3 space-y-2.5'
+              : 'py-2'
+          }`}
         >
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-slate-800/80">
-            <button
-              type="button"
-              data-testid="bag-group-toggle-medals"
-              aria-expanded={!collapsedGroups.medals}
-              onClick={() => toggleGroup('medals')}
-              className="text-xs md:text-sm font-bold text-slate-100 inline-flex items-center gap-1.5 cursor-pointer text-left hover:text-violet-200 transition-colors"
-            >
-              <CatalogIcon
-                row={
-                  getCatalogRow(MEDAL_ICON_ID, adminConfig.iconCatalogMods) ??
-                  null
-                }
-                size="sm"
-                showBadges={false}
-                showArrowBadge={false}
-              />
-              <span>
-                {t('warehouse.medalSectionTitle', { count: totalOwnedMedals })}
-              </span>
-              {collapsedGroups.medals ? (
-                <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden="true" />
-              ) : (
-                <ChevronUp className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden="true" />
+          <div
+            className={`flex flex-wrap items-center justify-between gap-2 min-w-0 ${
+              !collapsedGroups.medals && (ownedMedalRows.length > 0 || medalResultText)
+                ? 'pb-1.5 border-b border-slate-800/80'
+                : ''
+            }`}
+          >
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
+              <button
+                type="button"
+                data-testid="bag-group-toggle-medals"
+                aria-expanded={!collapsedGroups.medals}
+                onClick={() => toggleGroup('medals')}
+                className="text-xs md:text-sm font-bold text-slate-100 inline-flex items-center gap-1.5 cursor-pointer text-left hover:text-violet-200 transition-colors min-w-0"
+              >
+                <CatalogIcon
+                  row={
+                    getCatalogRow(MEDAL_ICON_ID, adminConfig.iconCatalogMods) ??
+                    null
+                  }
+                  size="sm"
+                  showBadges={false}
+                  showArrowBadge={false}
+                />
+                <span>
+                  {t('warehouse.medalSectionTitle', { count: totalOwnedMedals })}
+                </span>
+                {collapsedGroups.medals ? (
+                  <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden="true" />
+                ) : (
+                  <ChevronUp className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden="true" />
+                )}
+              </button>
+              {ownedMedalRows.length === 0 && (
+                <span
+                  data-testid="warehouse-medal-empty"
+                  className="text-xs text-slate-500 whitespace-normal break-words min-w-0"
+                >
+                  — {t('warehouse.medalEmpty')}
+                </span>
               )}
-            </button>
-            <span className="text-[11px] text-slate-400 italic">
-              {t('warehouse.medalLore')}
-            </span>
+            </div>
+            {ownedMedalRows.length > 0 && (
+              <span className="text-[11px] text-slate-400 italic whitespace-normal break-words min-w-0">
+                {t('warehouse.medalLore')}
+              </span>
+            )}
           </div>
 
           {!collapsedGroups.medals && (
-            <div data-testid="bag-group-body-medals" className="space-y-2.5 min-w-0">
-              {ownedMedalRows.length === 0 ? (
-                <p
-                  data-testid="warehouse-medal-empty"
-                  className="text-xs text-slate-500 py-1"
-                >
-                  {t('warehouse.medalEmpty')}
-                </p>
-              ) : (
+            <div
+              data-testid="bag-group-body-medals"
+              className={
+                ownedMedalRows.length > 0 || medalResultText
+                  ? 'space-y-2.5 min-w-0'
+                  : 'hidden'
+              }
+            >
+              {ownedMedalRows.length > 0 && (
                 <div className="space-y-2 min-w-0">
                   {ownedMedalRows.map(({ id, tier, name, wp, qty }) => (
                     <div
                       key={id}
                       data-testid={`warehouse-medal-row-${id}`}
-                      className="rounded border border-slate-800 bg-slate-950/70 px-2.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs min-w-0"
+                      className="rounded border border-slate-800 bg-slate-950/70 px-2.5 py-2 flex flex-col gap-1.5 text-xs min-w-0"
                     >
-                      <div className="flex items-center gap-2 min-w-0 flex-1">
-                        <CatalogIcon
-                          row={
-                            getCatalogRow(
-                              MEDAL_ICON_ID,
-                              adminConfig.iconCatalogMods
-                            ) ?? null
-                          }
-                          size="sm"
-                          showBadges={false}
-                          showArrowBadge={false}
-                        />
-                        <div className="min-w-0 flex-1">
-                          <div className="font-medium text-slate-100 truncate">
+                      <div className="flex items-start justify-between gap-2 min-w-0">
+                        <div className="flex items-start gap-2 min-w-0 flex-1">
+                          <CatalogIcon
+                            row={
+                              getCatalogRow(
+                                MEDAL_ICON_ID,
+                                adminConfig.iconCatalogMods
+                              ) ?? null
+                            }
+                            size="sm"
+                            showBadges={false}
+                            showArrowBadge={false}
+                          />
+                          <span className="font-medium text-slate-100 whitespace-normal break-words min-w-0 flex-1">
                             {name}
-                          </div>
-                          <div className="text-[11px] text-slate-400">
-                            T{tier} · +{wp.toLocaleString(numberLocale)} WP ·{' '}
-                            <span
-                              data-testid={`warehouse-medal-qty-${id}`}
-                              className="font-mono-nums font-bold text-violet-300"
-                            >
-                              ×{qty}
-                            </span>
-                          </div>
+                          </span>
                         </div>
+                        <span
+                          data-testid={`warehouse-medal-qty-${id}`}
+                          className="font-mono-nums font-bold text-violet-300 shrink-0"
+                        >
+                          ×{qty}
+                        </span>
                       </div>
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <button
-                          type="button"
-                          data-testid={`warehouse-medal-use1-${id}`}
-                          onClick={() => handleRedeemMedal(id, 1)}
-                          className="min-h-[34px] px-2.5 rounded border border-violet-500/50 bg-violet-500/15 hover:bg-violet-500/25 text-violet-200 font-semibold text-xs cursor-pointer"
+                      <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+                        <span className="text-[11px] text-slate-400 min-w-0">
+                          T{tier} · +{wp.toLocaleString(numberLocale)} WP
+                        </span>
+                        <div
+                          data-testid={`warehouse-medal-actions-${id}`}
+                          className="flex flex-wrap items-center gap-1.5 max-w-full"
                         >
-                          {t('warehouse.medalUseOne')}
-                        </button>
-                        <button
-                          type="button"
-                          data-testid={`warehouse-medal-useall-${id}`}
-                          onClick={() => handleRedeemMedal(id, qty)}
-                          className="min-h-[34px] px-2.5 rounded bg-violet-500 hover:bg-violet-400 text-slate-950 font-bold text-xs cursor-pointer"
-                        >
-                          {t('warehouse.medalUseAll')}
-                        </button>
+                          <button
+                            type="button"
+                            data-testid={`warehouse-medal-use1-${id}`}
+                            onClick={() => handleRedeemMedal(id, 1)}
+                            className="min-h-[34px] px-2.5 rounded border border-violet-500/50 bg-violet-500/15 hover:bg-violet-500/25 text-violet-200 font-semibold text-xs cursor-pointer"
+                          >
+                            {t('warehouse.medalUseOne')}
+                          </button>
+                          <button
+                            type="button"
+                            data-testid={`warehouse-medal-useall-${id}`}
+                            onClick={() => handleRedeemMedal(id, qty)}
+                            className="min-h-[34px] px-2.5 rounded bg-violet-500 hover:bg-violet-400 text-slate-950 font-bold text-xs cursor-pointer"
+                          >
+                            {t('warehouse.medalUseAll')}
+                          </button>
+                        </div>
                       </div>
                     </div>
                   ))}

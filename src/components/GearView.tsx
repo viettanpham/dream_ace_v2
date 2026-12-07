@@ -1598,9 +1598,9 @@ export function GearView() {
   };
 
   return (
-    <div className="flex-1 min-h-0 overflow-y-auto p-3 sm:p-5 space-y-3.5 sm:space-y-4">
+    <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-3 sm:p-5 space-y-3.5 sm:space-y-4">
       {/* ==================== DESKTOP 2-COL: Left (Paper-Doll + Stats Bar + Inventory, 7) | Right (Sticky Detail, 5) ==================== */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-4 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-4 items-start min-w-0">
         <div className="lg:col-span-7 flex flex-col gap-3.5 sm:gap-4 min-w-0">
           <section className="rounded-lg border border-slate-800/90 bg-[#0C121D]/95 p-3.5 flex flex-col lg:grid lg:grid-cols-[auto_minmax(0,1fr)_auto] lg:items-center gap-2.5 xl:gap-3 relative">
           <div
@@ -2045,7 +2045,7 @@ export function GearView() {
         </section>
 
         {/* Shared Cargo Grid ("Kho đồ chung") */}
-        <section className="rounded-lg border border-slate-800/90 bg-[#0C121D]/95 p-3.5 sm:p-4 flex flex-col gap-3 relative">
+        <section className="rounded-lg border border-slate-800/90 bg-[#0C121D]/95 p-3.5 sm:p-4 flex flex-col gap-3 relative min-w-0 w-full">
           {/* Header Row */}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2 min-w-0">
@@ -2910,9 +2910,9 @@ export function GearView() {
 
           {/* ==================== CONSUMABLES / CHESTS / CARDS CONTENT ==================== */}
           {isConsumableTab ? (
-            <div className="@container space-y-2.5">
+            <div className="@container space-y-2.5 min-w-0 w-full">
               {filterState.slot === 'cards' ? (
-                <div data-testid="gear-cards-vouchers-panel">
+                <div data-testid="gear-cards-vouchers-panel" className="min-w-0 w-full">
                   <CardVoucherPanel />
                 </div>
               ) : (

@@ -844,3 +844,6 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/i18n/vi.ts — FOE-3a added `worldNews.intel_merchant_*` and `admin.nation.switches.intelMerchant` / `admin.hint.nation-switches.intelMerchant`
 - src/i18n/en.ts — FOE-3a added English translations for `worldNews.intel_merchant_*` and `admin.nation.switches.intelMerchant` / `admin.hint.nation-switches.intelMerchant`
 - src/engine/__tests__/foe3a.test.ts — FOE-3a 5 tests covering off switch, seeded spawn/hops/events, buy CR+WP/timed reveals, battleActive stay/all-sold pause, and summon/cooldown
+- src/components/warehouse/CardVoucherPanel.tsx — GEARBAG-UI-1 single-column layout (`flex-col gap-3 min-w-0`), two-line wrapping rows w/ `flex-wrap` actions, `auto-fill minmax(180px,1fr)` voucher tiles, slim 0-item headers & wrapping descriptions
+- src/components/GearView.tsx — GEARBAG-UI-1 added `overflow-x-hidden` on scroll root and `min-w-0` / `w-full` on parent containers wrapping `CardVoucherPanel`
+- src/components/__tests__/gearBagUi1.test.tsx — GEARBAG-UI-1 3 UI tests verifying zero `truncate` classes, `flex-wrap` row action bars, single-column layout & `min-w-0` GearView parent
