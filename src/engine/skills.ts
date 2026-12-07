@@ -160,7 +160,10 @@ export function getSkillWpLearnOrUpgradeCost(
   const creditCost = getSkillLearnOrUpgradeCost(skill, targetSkillLevel);
   const wpFactor = sanitizeSkillWpCostFactor(admin?.skillWpCostFactor);
   const cardMult = sanitizeSkillCardPriceMult(admin?.skillCardPriceMult);
-  return Math.max(1, Math.ceil(creditCost * wpFactor * cardMult));
+  const raw = creditCost * wpFactor * cardMult;
+  return Number.isFinite(raw)
+    ? Math.min(Number.MAX_SAFE_INTEGER, Math.max(1, Math.ceil(raw)))
+    : Number.MAX_SAFE_INTEGER;
 }
 
 /**

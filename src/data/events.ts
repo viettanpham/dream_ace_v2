@@ -5,8 +5,8 @@ import type {
 } from '../types/game';
 
 export const DEFAULT_EVENT_TIMEZONE = 'Asia/Ho_Chi_Minh';
-export const DEFAULT_EVENT_CAP_MAX_PCT = 200;
-export const DEFAULT_EVENT_CAP_MIN_PCT = -90;
+export const DEFAULT_EVENT_CAP_MAX_PCT = 999_999_999;
+export const DEFAULT_EVENT_CAP_MIN_PCT = -100;
 
 export const EVENT_MODIFIER_TARGETS: readonly EventModifierTarget[] = [
   'exp',
@@ -20,6 +20,8 @@ export const EVENT_MODIFIER_TARGETS: readonly EventModifierTarget[] = [
   'critRate',
   'dropRate',
   'shopPrice',
+  'enemyCount',
+  'enemyGear',
 ] as const;
 
 export const EVENT_ICON_IDS: readonly string[] = [
@@ -76,14 +78,23 @@ export const DEFAULT_EVENT_CAPS: Record<EventModifierTarget, EventCapRule> = {
     maxPct: DEFAULT_EVENT_CAP_MAX_PCT,
     minPct: DEFAULT_EVENT_CAP_MIN_PCT,
   },
+  enemyCount: {
+    maxPct: DEFAULT_EVENT_CAP_MAX_PCT,
+    minPct: DEFAULT_EVENT_CAP_MIN_PCT,
+  },
+  enemyGear: {
+    maxPct: DEFAULT_EVENT_CAP_MAX_PCT,
+    minPct: DEFAULT_EVENT_CAP_MIN_PCT,
+  },
 };
 
 export const SYS_EVENT_GOLDEN_HOUR_ID = 'sys_golden_hour';
+export const SYS_EVENT_NATIONAL_SUPPORT_ID = 'sys_national_support';
 export const SYS_EVENT_WP_WEEK_ID = 'sys_wp_week';
+export const SYS_EVENT_ENEMY_REINFORCE_ID = 'sys_enemy_reinforce';
 
 /**
- * Default system event templates (both disabled by default so untouched
- * settings produce identical battles and rewards).
+ * Default system event templates.
  */
 export const SYS_EVENT_TEMPLATES: readonly GameEvent[] = [
   {
@@ -91,24 +102,54 @@ export const SYS_EVENT_TEMPLATES: readonly GameEvent[] = [
     nameVi: 'Giờ vàng',
     nameEn: 'Golden Hour',
     descriptionVi:
-      'Tăng +50% EXP và +50% Credits vào Thứ 7 & Chủ nhật hằng tuần (20:00, kéo dài 120 phút).',
+      'Thắng trận nhận thêm +100% EXP, Credit, WP. Bật 3 tháng game, nghỉ 9 tháng.',
     descriptionEn:
-      'Boosts EXP +50% and Credits +50% every Saturday & Sunday at 20:00 (120 min).',
+      'Gain +100% EXP, Credits, and WP on victory. Active for 3 game months, rests 9 months.',
     iconId: 'EV10',
-    enabled: false,
+    enabled: true,
     modifiers: [
-      { target: 'exp', percent: 50, side: 'player' },
-      { target: 'credits', percent: 50, side: 'player' },
+      { target: 'exp', percent: 100, side: 'player' },
+      { target: 'credits', percent: 100, side: 'player' },
+      { target: 'wp', percent: 100, side: 'player' },
     ],
     scope: 'global',
     duration: {
-      kind: 'weekly',
-      days: [0, 6],
-      start: '20:00',
-      lengthMin: 120,
+      kind: 'worldMonths',
+      activeMonths: 3,
+      cooldownMonths: 9,
+      offsetMonths: 0,
+      repeat: true,
     },
     createdBy: 'sys',
     priority: 100,
+    winOnly: true,
+  },
+  {
+    id: SYS_EVENT_NATIONAL_SUPPORT_ID,
+    nameVi: 'Hỗ trợ quốc gia',
+    nameEn: 'National support',
+    descriptionVi:
+      'Thắng trận nhận thêm +100% EXP, +200% Credit, +100% WP. Bật 9 tháng game, nghỉ 18 tháng, bắt đầu sau 3 tháng.',
+    descriptionEn:
+      'Gain +100% EXP, +200% Credits, and +100% WP on victory. Active for 9 game months, rests 18 months, starts after 3 months.',
+    iconId: 'EV07',
+    enabled: true,
+    modifiers: [
+      { target: 'exp', percent: 100, side: 'player' },
+      { target: 'credits', percent: 200, side: 'player' },
+      { target: 'wp', percent: 100, side: 'player' },
+    ],
+    scope: 'global',
+    duration: {
+      kind: 'worldMonths',
+      activeMonths: 9,
+      cooldownMonths: 18,
+      offsetMonths: 3,
+      repeat: true,
+    },
+    createdBy: 'sys',
+    priority: 95,
+    winOnly: true,
   },
   {
     id: SYS_EVENT_WP_WEEK_ID,
@@ -119,12 +160,29 @@ export const SYS_EVENT_TEMPLATES: readonly GameEvent[] = [
     descriptionEn:
       'Boosts War Points earned from battles by +100% until turned off.',
     iconId: 'EV09',
-    enabled: false,
+    enabled: true,
     modifiers: [{ target: 'wp', percent: 100, side: 'player' }],
     scope: 'global',
     duration: { kind: 'untilOff' },
     createdBy: 'sys',
     priority: 90,
+  },
+  {
+    id: SYS_EVENT_ENEMY_REINFORCE_ID,
+    nameVi: 'Địch tăng viện',
+    nameEn: 'Enemy reinforcements',
+    descriptionVi: 'Địch tăng quân: thêm tàu và cấp GEAR',
+    descriptionEn: 'Enemy reinforcements: more ships and higher GEAR level',
+    iconId: 'EV11',
+    enabled: true,
+    modifiers: [
+      { target: 'enemyCount', percent: 30, side: 'enemy' },
+      { target: 'enemyGear', percent: 2, side: 'enemy' },
+    ],
+    scope: 'global',
+    duration: { kind: 'combats', n: 5 },
+    createdBy: 'sys',
+    priority: 80,
   },
 ];
 

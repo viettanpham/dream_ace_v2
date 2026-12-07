@@ -1,4 +1,9 @@
-import { ACTIVE_SLOTS_HARD_MAX, BALANCE_CONFIG } from '../data/balance';
+import {
+  ACTIVE_SLOTS_HARD_MAX,
+  BALANCE_CONFIG,
+  clampDefeatStreakLimit,
+  DEFAULT_DEFEAT_STREAK_LIMIT,
+} from '../data/balance';
 import { getSkillById } from '../data/skills';
 import type {
   ActionType,
@@ -26,10 +31,6 @@ import type {
   TacticsRule,
   TacticsTargetSelector,
 } from '../types/game';
-import {
-  clampDefeatStreakLimit,
-  DEFAULT_DEFEAT_STREAK_LIMIT,
-} from '../utils/battleDisplay';
 
 import {
   canSupportCastBuffSkill,

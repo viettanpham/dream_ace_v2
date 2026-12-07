@@ -7,6 +7,7 @@ import {
 import { getSectorName, useI18n } from '../../i18n';
 import { useGameStore } from '../../store/useGameStore';
 import type { PirateSizeWeights } from '../../types/game';
+import { AdminFieldHint } from './AdminFieldHint';
 
 interface PirateAdminBlockProps {
   flash: (msg: string) => void;
@@ -90,6 +91,14 @@ export function PirateAdminBlock({ flash }: PirateAdminBlockProps) {
     updateCfg({ sizeWeights: parsed });
   };
 
+  const totalSizeWeight =
+    cfg.sizeWeights[4] + cfg.sizeWeights[6] + cfg.sizeWeights[8];
+  const spawnChanceRate = Number(cfg.spawnChancePerMonth.toFixed(2));
+  const spawnChancePct = Math.round(cfg.spawnChancePerMonth * 100);
+  const rewardMultCr = Math.round(1000 * cfg.rewardMult).toLocaleString(
+    lang === 'vi' ? 'vi-VN' : 'en-US'
+  );
+
   return (
     <div
       data-testid="admin-pirates-section"
@@ -133,33 +142,45 @@ export function PirateAdminBlock({ flash }: PirateAdminBlockProps) {
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-        <label className="flex items-center gap-2 h-9 px-2.5 rounded border border-slate-700 bg-slate-900 text-xs cursor-pointer min-w-0">
-          <input
-            type="checkbox"
-            data-testid="admin-pirates-enabled"
-            checked={cfg.enabled}
-            onChange={(e) => updateCfg({ enabled: e.target.checked })}
-            className="accent-rose-400 shrink-0"
+        <div className="space-y-1 min-w-0">
+          <label className="flex items-center gap-2 h-9 px-2.5 rounded border border-slate-700 bg-slate-900 text-xs cursor-pointer min-w-0">
+            <input
+              type="checkbox"
+              data-testid="admin-pirates-enabled"
+              checked={cfg.enabled}
+              onChange={(e) => updateCfg({ enabled: e.target.checked })}
+              className="accent-rose-400 shrink-0"
+            />
+            <span className="text-slate-200 truncate">
+              {t('admin.piratesEnabled')}
+            </span>
+          </label>
+          <AdminFieldHint
+            testId="admin-hint-campaign-pirates-enabled"
+            text={t('admin.hint.campaign-pirates.enabled')}
           />
-          <span className="text-slate-200 truncate">
-            {t('admin.piratesEnabled')}
-          </span>
-        </label>
+        </div>
 
-        <label className="flex items-center gap-2 h-9 px-2.5 rounded border border-slate-700 bg-slate-900 text-xs cursor-pointer min-w-0">
-          <input
-            type="checkbox"
-            data-testid="admin-pirates-ensure-idle"
-            checked={cfg.ensureOneWhenIdle}
-            onChange={(e) =>
-              updateCfg({ ensureOneWhenIdle: e.target.checked })
-            }
-            className="accent-rose-400 shrink-0"
+        <div className="space-y-1 min-w-0">
+          <label className="flex items-center gap-2 h-9 px-2.5 rounded border border-slate-700 bg-slate-900 text-xs cursor-pointer min-w-0">
+            <input
+              type="checkbox"
+              data-testid="admin-pirates-ensure-idle"
+              checked={cfg.ensureOneWhenIdle}
+              onChange={(e) =>
+                updateCfg({ ensureOneWhenIdle: e.target.checked })
+              }
+              className="accent-rose-400 shrink-0"
+            />
+            <span className="text-slate-200 truncate">
+              {t('admin.piratesEnsureIdle')}
+            </span>
+          </label>
+          <AdminFieldHint
+            testId="admin-hint-campaign-pirates-ensureIdle"
+            text={t('admin.hint.campaign-pirates.ensureIdle')}
           />
-          <span className="text-slate-200 truncate">
-            {t('admin.piratesEnsureIdle')}
-          </span>
-        </label>
+        </div>
 
         <label className="space-y-1 block min-w-0">
           <span className="text-[11px] text-slate-400 block truncate">
@@ -177,6 +198,16 @@ export function PirateAdminBlock({ flash }: PirateAdminBlockProps) {
             }
             className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
           />
+          <AdminFieldHint
+            testId="admin-hint-campaign-pirates-maxActive"
+            text={t('admin.hint.campaign-pirates.maxActive')}
+          />
+          <span
+            data-testid="admin-pirates-max-active-ex"
+            className="text-[11px] text-sky-300/90 font-mono-nums block leading-snug"
+          >
+            {t('admin.pirates.maxActiveEx', { x: cfg.maxActive })}
+          </span>
         </label>
 
         <label className="space-y-1 block min-w-0">
@@ -195,6 +226,19 @@ export function PirateAdminBlock({ flash }: PirateAdminBlockProps) {
             }
             className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
           />
+          <AdminFieldHint
+            testId="admin-hint-campaign-pirates-spawnChance"
+            text={t('admin.hint.campaign-pirates.spawnChance')}
+          />
+          <span
+            data-testid="admin-pirates-spawn-chance-ex"
+            className="text-[11px] text-sky-300/90 font-mono-nums block leading-snug"
+          >
+            {t('admin.pirates.spawnChanceEx', {
+              x: spawnChanceRate,
+              pct: spawnChancePct,
+            })}
+          </span>
         </label>
 
         <label className="space-y-1 block min-w-0">
@@ -213,6 +257,18 @@ export function PirateAdminBlock({ flash }: PirateAdminBlockProps) {
             }
             className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
           />
+          <AdminFieldHint
+            testId="admin-hint-campaign-pirates-expiryMonths"
+            text={t('admin.hint.campaign-pirates.expiryMonths')}
+          />
+          <span
+            data-testid="admin-pirates-expiry-months-ex"
+            className="text-[11px] text-sky-300/90 font-mono-nums block leading-snug"
+          >
+            {t('admin.pirates.expiryMonthsEx', {
+              endMonth: 1 + cfg.expiryMonths,
+            })}
+          </span>
         </label>
 
         <label className="space-y-1 block min-w-0">
@@ -231,6 +287,16 @@ export function PirateAdminBlock({ flash }: PirateAdminBlockProps) {
             }
             className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
           />
+          <AdminFieldHint
+            testId="admin-hint-campaign-pirates-rewardMult"
+            text={t('admin.hint.campaign-pirates.rewardMult')}
+          />
+          <span
+            data-testid="admin-pirates-reward-mult-ex"
+            className="text-[11px] text-sky-300/90 font-mono-nums block leading-snug"
+          >
+            {t('admin.pirates.rewardMultEx', { cr: rewardMultCr })}
+          </span>
         </label>
       </div>
 
@@ -239,27 +305,47 @@ export function PirateAdminBlock({ flash }: PirateAdminBlockProps) {
         <div className="text-[11px] font-semibold text-slate-300">
           {t('admin.piratesWeightsTitle')}
         </div>
-        <div className="grid grid-cols-3 gap-2">
-          {([4, 6, 8] as const).map((sz) => (
-            <label key={sz} className="space-y-1 block min-w-0">
-              <span className="text-[11px] text-slate-400 block">
-                {sz}v{sz}
-              </span>
-              <input
-                type="number"
-                data-testid={`admin-pirates-weight-${sz}`}
-                min={0}
-                step={1}
-                value={weightDraft[sz]}
-                onChange={(e) => handleWeightChange(sz, e.target.value)}
-                className={`w-full h-9 px-2 rounded border bg-slate-900 text-xs font-mono-nums ${
-                  weightsError
-                    ? 'border-rose-500 text-rose-200'
-                    : 'border-slate-700 text-slate-100'
-                }`}
-              />
-            </label>
-          ))}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          {([4, 6, 8] as const).map((sz) => {
+            const w = cfg.sizeWeights[sz];
+            const pct =
+              totalSizeWeight > 0 ? Math.round((w / totalSizeWeight) * 100) : 0;
+            return (
+              <label key={sz} className="space-y-1 block min-w-0">
+                <span className="text-[11px] text-slate-400 block">
+                  {sz}v{sz}
+                </span>
+                <input
+                  type="number"
+                  data-testid={`admin-pirates-weight-${sz}`}
+                  min={0}
+                  step={1}
+                  value={weightDraft[sz]}
+                  onChange={(e) => handleWeightChange(sz, e.target.value)}
+                  className={`w-full h-9 px-2 rounded border bg-slate-900 text-xs font-mono-nums ${
+                    weightsError
+                      ? 'border-rose-500 text-rose-200'
+                      : 'border-slate-700 text-slate-100'
+                  }`}
+                />
+                <AdminFieldHint
+                  testId={`admin-hint-campaign-pirates-weight-${sz}`}
+                  text={t('admin.hint.campaign-pirates.sizeWeights')}
+                />
+                <span
+                  data-testid={`admin-pirates-weight-${sz}-ex`}
+                  className="text-[11px] text-sky-300/90 font-mono-nums block leading-snug"
+                >
+                  {t('admin.pirates.sizeWeightEx', {
+                    w,
+                    total: totalSizeWeight,
+                    sz,
+                    pct,
+                  })}
+                </span>
+              </label>
+            );
+          })}
         </div>
         {weightsError && (
           <div

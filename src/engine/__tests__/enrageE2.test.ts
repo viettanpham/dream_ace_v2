@@ -47,18 +47,18 @@ describe('TASK ENRAGE-2 — 3-phase anti-stalemate system', () => {
     const ragePhase = DEFAULT_ENRAGE_CONFIG.rage;
     expect(getEnrageStacks(19, ragePhase)).toBe(0);
     expect(getEnrageStacks(20, ragePhase)).toBe(1);
-    expect(getEnrageStacks(24, ragePhase)).toBe(1);
-    expect(getEnrageStacks(25, ragePhase)).toBe(2);
-    expect(getEnrageStacks(65, ragePhase)).toBe(10);
-    expect(getEnrageStacks(500, ragePhase)).toBe(10);
+    expect(getEnrageStacks(24, ragePhase)).toBe(5);
+    expect(getEnrageStacks(25, ragePhase)).toBe(6);
+    expect(getEnrageStacks(65, ragePhase)).toBe(46);
+    expect(getEnrageStacks(500, ragePhase)).toBe(100);
 
     const defCfg = createDefaultAdminConfig();
     const at100 = getEnrageState(100, defCfg);
-    expect(at100.stacks).toEqual({ rage: 10, frenzy: 11, berserker: 1 });
-    expect(at100.defDownPct).toBe(50);
-    expect(at100.damageUpPct).toBe(110);
-    expect(at100.critRateUpPct).toBe(3);
-    expect(at100.critDamageUpPct).toBe(10);
+    expect(at100.stacks).toEqual({ rage: 81, frenzy: 76, berserker: 71 });
+    expect(at100.defDownPct).toBe(100);
+    expect(at100.damageUpPct).toBe(760);
+    expect(at100.critRateUpPct).toBe(213);
+    expect(at100.critDamageUpPct).toBe(710);
     expect(at100.highestPhase).toBe('berserker');
 
     // defDownPct caps at 100 even when stacks * value > 100
@@ -131,7 +131,7 @@ describe('TASK ENRAGE-2 — 3-phase anti-stalemate system', () => {
     expect(r20Logs).toHaveLength(1);
     expect(formatCombatLogMessage('vi', r20Logs[0])).toBe('Vòng 20: Cuồng nộ kích hoạt');
     expect(formatCombatLogMessage('en', r20Logs[0])).toBe('Round 20: Rage activated');
-    expect(buildEnrageActivationLogs(25, defCfg, r20Logs)).toHaveLength(0);
+    expect(buildEnrageActivationLogs(24, defCfg, r20Logs)).toHaveLength(0);
   });
 
   it('3) Berserker crit rate breaks 75% cap up to 100% max and adds critDamageUpPct', () => {
@@ -161,66 +161,65 @@ describe('TASK ENRAGE-2 — 3-phase anti-stalemate system', () => {
         : u
     );
 
-    // Round 50 (no Berserker): normal 90% crit is capped at 75% -> rng=0.80 (80) does NOT crit
+    // Round 29 (no Berserker): normal 90% crit is capped at 75% -> rng=0.80 (80) does NOT crit
     const noBerserkHit = resolveUnitAction(
       units,
       player.id,
       'attack',
       enemy.id,
-      50,
+      29,
       defCfg,
       () => 0.8
     );
     expect(noBerserkHit.logEntries.some((l) => l.params.isCrit === 1)).toBe(false);
 
-    // Round 140 (Berserker 5 stacks = +15% crit rate -> min(75,90)+15 = 90%, +50% crit dmg):
+    // Round 34 (Berserker 5 stacks = +15% crit rate -> min(75,90)+15 = 90%, +50% crit dmg):
     // rng=0.80 (80 < 90) CRITS!
     const berserkCrit = resolveUnitAction(
       units,
       player.id,
       'attack',
       enemy.id,
-      140,
+      34,
       defCfg,
       () => 0.8
     );
     expect(berserkCrit.logEntries.some((l) => l.params.isCrit === 1)).toBe(true);
 
-    // Even with 10 stacks (+30% crit rate -> 75+30=105 -> clamped 100%), rng=0.999 CRITS;
-    // and at +21% crit rate (96% total), rng=0.97 does NOT crit (never forced past real total)
+    // At +21% crit rate (96% total, 7 stacks = round 36), rng=0.97 does NOT crit (never forced past real total)
     const berserk95NoCrit = resolveUnitAction(
       units,
       player.id,
       'attack',
       enemy.id,
-      160, // 7 stacks = +21% -> total 96%
+      36, // 7 stacks = +21% -> total 96%
       defCfg,
       () => 0.97
     );
     expect(berserk95NoCrit.logEntries.some((l) => l.params.isCrit === 1)).toBe(false);
 
-    // Crit damage added: at round 140 (+50% crit dmg) dmg > round 100 (+10% crit dmg)
-    const berserk100Crit = resolveUnitAction(
+    // Crit damage added: at round 34 (+50% crit dmg) dmg > round 30 (+10% crit dmg)
+    const berserk30Crit = resolveUnitAction(
       units,
       player.id,
       'attack',
       enemy.id,
-      100,
+      30,
       defCfg,
       () => 0.1
     );
-    const berserk140Crit = resolveUnitAction(
+    const berserk34Crit = resolveUnitAction(
       units,
       player.id,
       'attack',
       enemy.id,
-      140,
+      34,
       defCfg,
       () => 0.1
     );
-    const dmg100 = 50000 - berserk100Crit.updatedUnits.find((u) => u.id === enemy.id)!.hp;
-    const dmg140 = 50000 - berserk140Crit.updatedUnits.find((u) => u.id === enemy.id)!.hp;
-    expect(dmg140).toBeGreaterThan(dmg100);
+    const dmg30 = 50000 - berserk30Crit.updatedUnits.find((u) => u.id === enemy.id)!.hp;
+    const dmg34 = 50000 - berserk34Crit.updatedUnits.find((u) => u.id === enemy.id)!.hp;
+    expect(dmg34).toBeGreaterThan(dmg30);
   });
 
   it('4) sanitize ignores old enrageStartRound/enrageStepPct, restores defaults, clamps bounds, and updates cheat check', () => {
@@ -295,7 +294,7 @@ describe('TASK ENRAGE-2 — 3-phase anti-stalemate system', () => {
       '[data-testid="admin-enrage-summary"]'
     );
     expect(summary?.textContent).toBe(
-      'Vòng 100: Cuồng nộ 10 tầng (thủ -50%) · Frenzy 11 tầng (+110% sát thương) · Berserker 1 tầng (+3% crit, +10% sát thương crit)'
+      'Vòng 100: Cuồng nộ 81 tầng (thủ -100%) · Frenzy 76 tầng (+760% sát thương) · Berserker 71 tầng (+213% crit, +710% sát thương crit)'
     );
 
     // Every phase card renders live examples
@@ -318,10 +317,10 @@ describe('TASK ENRAGE-2 — 3-phase anti-stalemate system', () => {
     });
     const lines = container.querySelector('[data-testid="stats-enrage-lines"]');
     expect(lines?.children).toHaveLength(3);
-    expect(lines?.textContent).toContain('Cuồng nộ: 10 tầng (thủ -50%)');
-    expect(lines?.textContent).toContain('Frenzy: 11 tầng (+110% sát thương)');
+    expect(lines?.textContent).toContain('Cuồng nộ: 81 tầng (thủ -100%)');
+    expect(lines?.textContent).toContain('Frenzy: 76 tầng (+760% sát thương)');
     expect(lines?.textContent).toContain(
-      'Berserker: 1 tầng (+3% crit, +10% sát thương crit)'
+      'Berserker: 71 tầng (+213% crit, +710% sát thương crit)'
     );
   });
 });

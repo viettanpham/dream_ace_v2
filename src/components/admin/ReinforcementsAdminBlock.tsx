@@ -7,6 +7,7 @@ import {
 } from '../../engine/battleSize';
 import type { TranslationKey } from '../../i18n/en';
 import type { AdminConfig, BaseType } from '../../types/game';
+import { AdminFieldHint } from './AdminFieldHint';
 
 export interface ReinforcementsAdminBlockProps {
   adminConfig: AdminConfig;
@@ -99,6 +100,11 @@ export function ReinforcementsAdminBlock({
           {t('admin.reinforcements.resetBtn')}
         </button>
       </div>
+
+      <AdminFieldHint
+        testId="admin-hint-reinforcements-rangeByBaseType"
+        text={t('admin.hint.reinforcements.rangeByBaseType')}
+      />
 
       <div className="space-y-2">
         {REINFORCEMENT_BASE_TYPES.map((baseType) => {

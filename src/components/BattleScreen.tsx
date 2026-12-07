@@ -62,6 +62,7 @@ import type {
   AutoRepeatLimit,
   CombatRow,
   CombatUnit,
+  FrameFxMode,
 } from '../types/game';
 import {
   ALLOWED_BATTLE_SPEEDS,
@@ -112,17 +113,24 @@ import {
   AutoRepeatToast,
 } from './AutoRepeatDialogs';
 import { BattleMoreActionsMenu } from './BattleMoreActionsMenu';
+import { BattleEventStrip } from './BattleEventStrip';
 import { BattleRadarView } from './BattleRadarView';
 import { BattleResultDialog } from './BattleResultDialog';
 import { PrestageDialog } from './PrestageDialog';
+import {
+  getBattleRelevantEvents,
+  resolveBattleActiveEvents,
+} from '../utils/eventUi';
 import { CombatLogPopupSheet, PhoneUnitDetailSheet } from './BattleSheets';
 import { BattleStatsModal } from './BattleStatsModal';
 import { BattleUnitCard } from './BattleUnitCard';
 import { BattleUnitFrame, countUnitBuffDebuff } from './BattleUnitFrame';
 import { getBattleSizeClass } from '../utils/radarSizeLayout';
+import { EMPTY_FRAME_FX_POPUPS, selectFramePopups } from '../utils/frameFx';
 import {
   sanitizeCardFramesPerRowDesktop,
   sanitizeCardFramesPerRowPhone,
+  sanitizeFrameFxConfig,
 } from '../engine/migration';
 import { CombatLogList } from './CombatLogList';
 import { ErrorBoundary } from './ErrorBoundary';
@@ -574,6 +582,43 @@ export function BattleScreen() {
       return next;
     });
   };
+
+  const battleEventAnchorKey = battle
+    ? `${battle.sectorId}:${battle.kind ?? 'assault'}:${battle.startedAtMs ?? ''}:${(battle.activeEventIds ?? []).join(',')}`
+    : 'none';
+  const battleStartNowMs = useMemo(
+    () => battle?.startedAtMs ?? Date.now(),
+    // Captured once per battle start so active events never flicker per tick
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [battleEventAnchorKey]
+  );
+  const battleEventRows = useMemo(() => {
+    if (!battle) return [];
+    const activeEvents = resolveBattleActiveEvents({
+      activeEventIds: battle.activeEventIds,
+      pilot,
+      adminConfig,
+      battleKind: battle.kind ?? 'assault',
+      sectorId: battle.sectorId,
+      nowMs: battleStartNowMs,
+    });
+    return getBattleRelevantEvents(activeEvents, 'player', {
+      lang,
+      eventState: pilot?.eventState,
+      nowMs: battleStartNowMs,
+      timeZone: adminConfig.eventTimezone,
+      pilot,
+      adminConfig,
+    });
+  }, [
+    battle?.activeEventIds,
+    battle?.kind,
+    battle?.sectorId,
+    battleStartNowMs,
+    pilot,
+    adminConfig,
+    lang,
+  ]);
 
   const renderLogModeSegmented = () => (
     <div
@@ -1167,6 +1212,27 @@ export function BattleScreen() {
       setPhoneUnitSheetId(unitId);
     }
   }, []);
+
+  const battleSizeClass = battle ? getBattleSizeClass(battle.units) : 'small';
+  const isGridCardMode =
+    battleSizeClass === 'medium' || battleSizeClass === 'large';
+  const frameFxCfg = sanitizeFrameFxConfig(adminConfig.frameFx);
+  const activeFrameFxMode: FrameFxMode =
+    isGridCardMode && !bypassFx && fxSettings.effectsMode !== 'off'
+      ? battleSizeClass === 'large'
+        ? frameFxCfg.largeMode
+        : frameFxCfg.mediumMode
+      : 'off';
+  const frameFxPopupsMap = useMemo(
+    () =>
+      selectFramePopups(
+        battle?.popups ?? [],
+        battle?.units ?? [],
+        activeFrameFxMode,
+        frameFxCfg.maxTotal
+      ),
+    [battle?.popups, battle?.units, activeFrameFxMode, frameFxCfg.maxTotal]
+  );
 
   if (!battle) return null;
 
@@ -1790,10 +1856,6 @@ export function BattleScreen() {
     }
   };
 
-  const battleSizeClass = getBattleSizeClass(battle.units);
-  const isGridCardMode =
-    battleSizeClass === 'medium' || battleSizeClass === 'large';
-
   const getRowTitle = (row: CombatRow) =>
     row === 'front'
       ? t('common.frontRow')
@@ -1860,6 +1922,8 @@ export function BattleScreen() {
         canTarget={canTarget}
         frontBlocked={frontBlocked}
         isStealthed={hasStatus(unit, 'stealth')}
+        fxMode={activeFrameFxMode}
+        fxPopups={frameFxPopupsMap.get(unit.id) ?? EMPTY_FRAME_FX_POPUPS}
         onSelectUnit={handleFrameSelectUnit}
         onInspectUnit={handleFrameInspectUnit}
       />
@@ -2107,7 +2171,9 @@ export function BattleScreen() {
           key={rowKey}
           data-card-row={rowKey}
           data-row-state={exposure}
-          className={`min-w-0 overflow-hidden rounded-lg border p-1.5 flex flex-col gap-1 ${borderClasses}`}
+          className={`min-w-0 ${
+            activeFrameFxMode === 'float' ? 'overflow-visible' : 'overflow-hidden'
+          } rounded-lg border p-1.5 flex flex-col gap-1 ${borderClasses}`}
         >
           <button
             type="button"
@@ -2141,7 +2207,11 @@ export function BattleScreen() {
         key={`${side}-${row}`}
         data-card-row={`${side}-${row}`}
         data-row-state={exposure}
-        className={`min-w-0 overflow-hidden rounded-lg border p-1.5 flex flex-col gap-1 ${borderClasses}`}
+        className={`min-w-0 ${
+          isGridCardMode && activeFrameFxMode === 'float'
+            ? 'overflow-visible'
+            : 'overflow-hidden'
+        } rounded-lg border p-1.5 flex flex-col gap-1 ${borderClasses}`}
       >
         <div className="flex items-center px-1 text-[12px] font-mono-nums font-bold min-w-0">
           <span className={rowTextClass}>{getRowTitle(row)}</span>
@@ -3025,6 +3095,16 @@ export function BattleScreen() {
               {aliveEnemiesCount}/{enemies.length}
             </span>
           </div>
+          {battleEventRows.length > 0 && (
+            <div className="shrink-0 px-2 pt-1">
+              <BattleEventStrip
+                rows={battleEventRows}
+                compact
+                singleLine={false}
+                lang={lang}
+              />
+            </div>
+          )}
           {renderPlayerStatusBar(true)}
 
           {/* Safety Pause Notice (when Auto paused on Low HP / Boss / Elite) */}
@@ -3241,7 +3321,9 @@ export function BattleScreen() {
             <div
               data-testid="battle-main-header"
               className={`shrink-0 min-w-0 max-w-full flex flex-col gap-1.5 ${
-                activePlayerRows <= 1 ? 'max-h-[150px]' : ''
+                activePlayerRows <= 1 && battleEventRows.length === 0
+                  ? 'max-h-[150px]'
+                  : ''
               }`}
             >
               {/* Single-Row Unified Control Bar (Manual/Auto + Speed + Radar/Card + Loop + "..." overflow menu) */}
@@ -3439,6 +3521,15 @@ export function BattleScreen() {
                   {aliveEnemiesCount}/{enemies.length}
                 </span>
               </div>
+
+              {battleEventRows.length > 0 && (
+                <BattleEventStrip
+                  rows={battleEventRows}
+                  compact={false}
+                  singleLine
+                  lang={lang}
+                />
+              )}
 
               {/* Player Own Ship Status Bar (directly under Balance of Power) */}
               {renderPlayerStatusBar(false)}

@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { AdminPanel } from './components/AdminPanel';
 import { AutoTacticsModal } from './components/AutoTacticsModal';
+import { BaseScreen } from './components/base/BaseScreen';
 import { BattleScreen } from './components/BattleScreen';
 import {
   CloudConflictDialog,
@@ -8,6 +9,7 @@ import {
 } from './components/CloudSaveDialogs';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { EventToastWatcher } from './components/EventToastWatcher';
+import { WorldClockTicker } from './components/WorldClockTicker';
 import { HangarScreen } from './components/HangarScreen';
 import { TitleScreen } from './components/TitleScreen';
 import { TopHud } from './components/TopHud';
@@ -15,21 +17,29 @@ import { attachCloudAutosaveListeners } from './store/useCloudSaveStore';
 import { ENABLE_ADMIN_CP, useGameStore } from './store/useGameStore';
 import { useI18n } from './i18n';
 import { useBattleLayoutMode } from './utils/battleDisplay';
+import { getBannerBackground } from './utils/bannerStyle';
 import { installGlobalErrorCapture } from './utils/errorLog';
 import { attachPerfDocumentListeners } from './utils/perfPrefs';
 
 function AppShell() {
   const { t } = useI18n();
   const screen = useGameStore((s) => s.screen);
+  const activeTab = useGameStore((s) => s.activeTab);
+  const libraryWideView = useGameStore((s) => s.libraryWideView);
   const adminPanelOpen = useGameStore((s) => s.adminPanelOpen);
   const tacticsModalOpen = useGameStore((s) => s.tacticsModalOpen);
+  const openBaseScreenId = useGameStore((s) => s.openBaseScreenId);
   const toggleAdminPanel = useGameStore((s) => s.toggleAdminPanel);
   const unlockAdminMode = useGameStore((s) => s.unlockAdminMode);
   const setAdminPanelOpen = useGameStore((s) => s.setAdminPanelOpen);
   const setTacticsModalOpen = useGameStore((s) => s.setTacticsModalOpen);
+  const openBaseScreen = useGameStore((s) => s.openBaseScreen);
   const reloadBattle = useGameStore((s) => s.reloadBattle);
   const battleSectorId = useGameStore((s) => s.battle?.sectorId);
   const battleLaunchToast = useGameStore((s) => s.battleLaunchToast);
+  const bannerOpacityPct = useGameStore(
+    (s) => s.adminConfig?.ui?.bannerOpacityPct
+  );
   const clearBattleLaunchToast = useGameStore(
     (s) => s.clearBattleLaunchToast
   );
@@ -84,11 +94,22 @@ function AppShell() {
         >
           <AdminPanel />
         </ErrorBoundary>
+        <ErrorBoundary
+          variant="panel"
+          title="Base Screen"
+          resetKey={openBaseScreenId ?? undefined}
+          onClose={() => openBaseScreen(null)}
+        >
+          <BaseScreen />
+        </ErrorBoundary>
         <CloudConflictDialog />
         <UnlockCloudPinDialog />
       </div>
     );
   }
+
+  const hideTopHud =
+    libraryWideView && screen === 'HANGAR' && activeTab === 'library';
 
   return (
     <div
@@ -98,7 +119,7 @@ function AppShell() {
           : 'h-[100dvh] w-full overflow-hidden flex flex-col bg-[#080C12] text-slate-100'
       }
     >
-      <TopHud />
+      {!hideTopHud && <TopHud />}
       {(screen === 'HANGAR' || screen === 'SHOP') && <HangarScreen />}
       {screen === 'BATTLE' && (
         <ErrorBoundary
@@ -133,13 +154,28 @@ function AppShell() {
         <AdminPanel />
       </ErrorBoundary>
 
+      <ErrorBoundary
+        variant="panel"
+        title="Base Screen"
+        resetKey={openBaseScreenId ?? undefined}
+        onClose={() => openBaseScreen(null)}
+        onReloadBattle={
+          screen === 'BATTLE' ? () => reloadBattle(battleSectorId) : undefined
+        }
+      >
+        <BaseScreen />
+      </ErrorBoundary>
+
       <CloudConflictDialog />
       <UnlockCloudPinDialog />
       {battleLaunchToast && (
         <div
           role="status"
           data-testid="battle-launch-toast"
-          className="fixed bottom-4 right-4 z-50 max-w-sm rounded-lg border border-amber-500/60 bg-slate-900/95 px-3.5 py-2.5 text-xs text-amber-200 shadow-lg flex items-center gap-2.5"
+          style={{
+            backgroundColor: getBannerBackground(bannerOpacityPct, '15, 23, 42'),
+          }}
+          className="fixed bottom-4 right-4 z-50 max-w-sm rounded-lg border border-amber-500/60 px-3.5 py-2.5 text-xs text-amber-200 shadow-lg flex items-center gap-2.5"
         >
           <span className="min-w-0 flex-1">
             {t(battleLaunchToast.reasonKey)}
@@ -155,6 +191,7 @@ function AppShell() {
         </div>
       )}
       <EventToastWatcher />
+      <WorldClockTicker />
     </div>
   );
 }

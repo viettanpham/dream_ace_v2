@@ -9,6 +9,7 @@ import {
   getStatShort,
   getStatusDisplayName,
   getStatusLabel,
+  resolveLogUnitName,
   translate,
 } from '../i18n';
 import type {
@@ -140,8 +141,12 @@ export interface LiveBattleProgress {
   enemyAlive: number;
   enemyTotal: number;
   allyDamageDealt: number;
+  allyDotDamage: number;
+  allyDotDamageUnattributed: number;
   allyDamageTaken: number;
   enemyDamageDealt: number;
+  enemyDotDamage: number;
+  enemyDotDamageUnattributed: number;
   enemyDamageTaken: number;
   topDamageDealers: UnitBattleStats[];
   topHealers: UnitBattleStats[];
@@ -255,6 +260,7 @@ export function isSystemOrKillLogEntry(entry: CombatLogEntry): boolean {
     entry.templateKey === 'log.destroyed' ||
     entry.templateKey === 'log.battleStart' ||
     entry.templateKey === 'log.activeEvent' ||
+    entry.templateKey === 'log.battleEventsApplied' ||
     entry.templateKey === 'log.sectorSupply' ||
     entry.templateKey === 'log.enragePhaseActivated' ||
     entry.templateKey === 'log.prestageConfirm' ||
@@ -446,11 +452,11 @@ export function parseStructuredCombatLogRow(
 
   const actorFromParams =
     typeof p.actor === 'string' && p.actor.trim().length > 0
-      ? p.actor
-      : entry.actorName || '';
+      ? resolveLogUnitName(lang, p.actor)
+      : resolveLogUnitName(lang, entry.actorName || '');
   const targetFromParams =
     typeof p.target === 'string' && p.target.trim().length > 0
-      ? p.target
+      ? resolveLogUnitName(lang, p.target)
       : null;
   const skillId =
     typeof p.skillId === 'string' && p.skillId.trim().length > 0
@@ -1596,7 +1602,9 @@ export function parseStructuredCombatLogRow(
 
     case 'log.battleStart':
     case 'log.defenderReinforcements':
+    case 'log.enemyThreat':
     case 'log.activeEvent':
+    case 'log.battleEventsApplied':
     case 'log.sectorSupply':
     case 'log.npcBuffCards':
     case 'log.enragePhaseActivated':
@@ -1622,7 +1630,9 @@ export function parseStructuredCombatLogRow(
         actorName:
           entry.templateKey === 'log.battleStart' ||
           entry.templateKey === 'log.defenderReinforcements' ||
+          entry.templateKey === 'log.enemyThreat' ||
           entry.templateKey === 'log.activeEvent' ||
+          entry.templateKey === 'log.battleEventsApplied' ||
           entry.templateKey === 'log.sectorSupply' ||
           entry.templateKey === 'log.enragePhaseActivated' ||
           entry.templateKey === 'log.prestageConfirm' ||
@@ -1724,8 +1734,12 @@ export function buildLiveBattleProgress(
     enemyAlive: stats.enemy.aliveCount,
     enemyTotal: stats.enemy.totalCount,
     allyDamageDealt: stats.ally.damageDealt,
+    allyDotDamage: stats.ally.dotDamage,
+    allyDotDamageUnattributed: stats.ally.dotDamageUnattributed,
     allyDamageTaken: stats.ally.damageTakenTotal,
     enemyDamageDealt: stats.enemy.damageDealt,
+    enemyDotDamage: stats.enemy.dotDamage,
+    enemyDotDamageUnattributed: stats.enemy.dotDamageUnattributed,
     enemyDamageTaken: stats.enemy.damageTakenTotal,
     topDamageDealers,
     topHealers,

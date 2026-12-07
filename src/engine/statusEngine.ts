@@ -5,17 +5,40 @@ import {
   IMM_CONTROL_ID,
   type StatusEffectEntry,
 } from '../data/statusEffects';
-import type {
-  ActiveStatusEffect,
-  AdminConfig,
-  BattleEvent,
-  CombatLogEntry,
-  CombatUnit,
-  FloatingPopup,
-  StatusEffectType,
+import {
+  CLOAKED_SHIP_LOG_TOKEN,
+  type ActiveStatusEffect,
+  type AdminConfig,
+  type BattleEvent,
+  type CombatLogEntry,
+  type CombatSide,
+  type CombatUnit,
+  type FloatingPopup,
+  type StatusEffectType,
 } from '../types/game';
 
 export { getStatusKey };
+
+export function isUnitStealthedUnrevealed(
+  unit: Pick<CombatUnit, 'statuses' | 'revealedThisRound'>
+): boolean {
+  if (unit.revealedThisRound) return false;
+  return unit.statuses.some(
+    (s) =>
+      (getStatusKey(s) === 'stealth' || s.type === 'stealth') &&
+      s.turnsRemaining > 0
+  );
+}
+
+export function displayUnitName(
+  unit: Pick<CombatUnit, 'name' | 'side' | 'statuses' | 'revealedThisRound'>,
+  viewerSide: CombatSide = 'ally'
+): string {
+  if (unit.side !== viewerSide && isUnitStealthedUnrevealed(unit)) {
+    return CLOAKED_SHIP_LOG_TOKEN;
+  }
+  return unit.name;
+}
 
 export interface ApplyStatusLogContext {
   round: number;
@@ -515,15 +538,16 @@ export function processRegistryTickEffects(
             text: `SHD +${gain}`,
             tone: 'shield',
           });
+          const maskedName = displayUnitName(actor, 'ally');
           logs.push({
             id: nextId('log'),
             round,
-            actorName: actor.name,
+            actorName: maskedName,
             actorSide: actor.side,
             tag: 'SHIELD',
             templateKey: 'log.registryHotTick',
             params: {
-              target: actor.name,
+              target: maskedName,
               amount: gain,
               registryId: entry.id,
               resource: 'SHD',
@@ -544,15 +568,16 @@ export function processRegistryTickEffects(
             text: `+${gain} SP`,
             tone: 'buff',
           });
+          const maskedName = displayUnitName(actor, 'ally');
           logs.push({
             id: nextId('log'),
             round,
-            actorName: actor.name,
+            actorName: maskedName,
             actorSide: actor.side,
             tag: 'STATUS',
             templateKey: 'log.registryHotTick',
             params: {
-              target: actor.name,
+              target: maskedName,
               amount: gain,
               registryId: entry.id,
               resource: 'SP',
@@ -585,15 +610,16 @@ export function processRegistryTickEffects(
             text: `+${gain} HP`,
             tone: 'heal',
           });
+          const maskedName = displayUnitName(actor, 'ally');
           logs.push({
             id: nextId('log'),
             round,
-            actorName: actor.name,
+            actorName: maskedName,
             actorSide: actor.side,
             tag: 'HEAL',
             templateKey: 'log.registryHotTick',
             params: {
-              target: actor.name,
+              target: maskedName,
               amount: gain,
               registryId: entry.id,
               resource: 'HP',
@@ -621,15 +647,16 @@ export function processRegistryTickEffects(
             text: `-${actualDrain} SP`,
             tone: 'status',
           });
+          const maskedName = displayUnitName(actor, 'ally');
           logs.push({
             id: nextId('log'),
             round,
-            actorName: actor.name,
+            actorName: maskedName,
             actorSide: actor.side,
             tag: 'STATUS',
             templateKey: 'log.registryDotTick',
             params: {
-              target: actor.name,
+              target: maskedName,
               damage: actualDrain,
               registryId: entry.id,
               resource: 'SP',
@@ -652,15 +679,16 @@ export function processRegistryTickEffects(
             text: `-${actualDrain} SHD`,
             tone: 'status',
           });
+          const maskedName = displayUnitName(actor, 'ally');
           logs.push({
             id: nextId('log'),
             round,
-            actorName: actor.name,
+            actorName: maskedName,
             actorSide: actor.side,
             tag: 'STATUS',
             templateKey: 'log.registryDotTick',
             params: {
-              target: actor.name,
+              target: maskedName,
               damage: actualDrain,
               registryId: entry.id,
               resource: 'SHD',
@@ -696,6 +724,8 @@ export function processRegistryTickEffects(
             amount: dmgRes.shieldLost + dmgRes.hullDamage,
             shieldAbsorbed: dmgRes.shieldLost,
             hpDamage: dmgRes.hullDamage,
+            ...(st.sourceId ? { dotSourceId: st.sourceId } : {}),
+            ...(st.sourceSkillId ? { skillId: st.sourceSkillId } : {}),
             flags: { kill: killed },
           });
           popups.push({
@@ -704,15 +734,16 @@ export function processRegistryTickEffects(
             text: `-${rawDmg}`,
             tone: 'status',
           });
+          const maskedName = displayUnitName(actor, 'ally');
           logs.push({
             id: nextId('log'),
             round,
-            actorName: actor.name,
+            actorName: maskedName,
             actorSide: actor.side,
             tag: 'STATUS',
             templateKey: 'log.registryDotTick',
             params: {
-              target: actor.name,
+              target: maskedName,
               damage: rawDmg,
               registryId: entry.id,
               resource: 'HP',
@@ -730,14 +761,15 @@ export function processRegistryTickEffects(
             type: 'kill',
             flags: { kill: true },
           });
+          const maskedName = displayUnitName(actor, 'ally');
           logs.push({
             id: nextId('log'),
             round,
-            actorName: actor.name,
+            actorName: maskedName,
             actorSide: actor.side,
             tag: 'KO',
             templateKey: 'log.destroyed',
-            params: { target: actor.name, classId: actor.classId },
+            params: { target: maskedName, classId: actor.classId },
           });
           break;
         }

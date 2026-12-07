@@ -30,6 +30,7 @@ import {
   sanitizeSupplyUsesPerTurn,
   tickBattleSupplyForUnit,
 } from './supplies';
+import { displayUnitName } from './statusEngine';
 import {
   AUTO_SUPPLIES_MAX_PCT,
   AUTO_SUPPLIES_MIN_PCT,
@@ -886,7 +887,7 @@ export function runNpcSupplyStep({
     newLogs.push({
       id: `log_emg_${activeUnit.side}_${battle.round}_${battle.turnCounter}`,
       round: battle.round,
-      actorName: activeUnit.name,
+      actorName: displayUnitName(activeUnit, 'ally'),
       actorSide: activeUnit.side,
       actorIsPlayer: false,
       actorIsBoss: Boolean(activeUnit.isBoss),

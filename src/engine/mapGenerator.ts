@@ -1,5 +1,6 @@
 import mapNamesData from '../data/mapNames.json';
 import { getBuiltInMapPack, validateMapPack } from '../data/maps';
+import { resolveEnemyFactionName } from './enemyFaction';
 import type {
   BaseFaction,
   BaseType,
@@ -39,6 +40,17 @@ export const MAP_NAME_SETS: ReadonlyArray<{ id: string; label: string }> =
     label: entry.label,
   }));
 
+export function getEnemyBaseNamePool(nameSetId?: string): string[] {
+  const resolvedSetId =
+    nameSetId && RAW_NAME_SETS[nameSetId]
+      ? nameSetId
+      : DEFAULT_MAP_NAME_SET_ID;
+  const activeSet =
+    RAW_NAME_SETS[resolvedSetId] ?? RAW_NAME_SETS[DEFAULT_MAP_NAME_SET_ID];
+  const list = activeSet?.enemy;
+  return Array.isArray(list) ? [...list] : [];
+}
+
 export interface GenerateMapPackOptions {
   nodeCount: number;
   seed: string;
@@ -46,6 +58,28 @@ export interface GenerateMapPackOptions {
   nameSetId?: string;
   alliedCapitalName?: string;
   enemyCapitalName?: string;
+  enemyFactionName?: string;
+  enemyNamePool?: readonly string[];
+  startLayers?: number;
+}
+
+export interface StartLayersSummary {
+  perLayer: number[];
+  allied: number;
+  total: number;
+  maxLayers: number;
+  clamped: boolean;
+}
+
+export function sanitizeStartLayers(raw: unknown, fallback = 0): number {
+  const safeFallback =
+    typeof fallback === 'number' && Number.isFinite(fallback)
+      ? Math.max(0, Math.floor(fallback))
+      : 0;
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) {
+    return safeFallback;
+  }
+  return Math.max(0, Math.floor(raw));
 }
 
 function shuffleWithRng<T>(items: readonly T[], rng: () => number): T[] {
@@ -456,30 +490,85 @@ export function generateMapPack(
     }
   }
 
-  // 5. Assign factions: start = allied, start's neighbours = contested (1+ hostile, rest hostile/neutral)
-  const factions = new Array<BaseFaction>(count);
-  factions[0] = 'allied';
+  // 5. Assign factions: start = allied, startLayers (clamped >=1 buffer before enemy capital)
+  const requestedStartLayers = sanitizeStartLayers(opts.startLayers, 0);
+  const maxAllowedStartLayers = Math.max(0, hops[enemyCapitalIdx] - 2);
+  const effectiveStartLayers =
+    requestedStartLayers > 0
+      ? Math.min(requestedStartLayers, maxAllowedStartLayers)
+      : 0;
 
-  const startNeighbours = [...adjIdx[0]];
+  const factions = new Array<BaseFaction>(count);
   let firstHostileNeighbourIdx: number | null = null;
-  startNeighbours.forEach((nbIdx, idx) => {
-    if (idx === 0) {
-      factions[nbIdx] = 'hostile';
-      firstHostileNeighbourIdx = nbIdx;
-    } else {
-      factions[nbIdx] = rng() < 0.5 ? 'neutral' : 'hostile';
-      if (factions[nbIdx] === 'hostile' && firstHostileNeighbourIdx === null) {
+  let raidTargetIdx: number | null = null;
+  let raidFromIdx: number | null = null;
+
+  if (effectiveStartLayers === 0) {
+    factions[0] = 'allied';
+
+    const startNeighbours = [...adjIdx[0]];
+    startNeighbours.forEach((nbIdx, idx) => {
+      if (idx === 0) {
+        factions[nbIdx] = 'hostile';
         firstHostileNeighbourIdx = nbIdx;
+      } else {
+        factions[nbIdx] = rng() < 0.5 ? 'neutral' : 'hostile';
+        if (factions[nbIdx] === 'hostile' && firstHostileNeighbourIdx === null) {
+          firstHostileNeighbourIdx = nbIdx;
+        }
+      }
+    });
+
+    for (let i = 1; i < count; i += 1) {
+      if (factions[i]) continue;
+      if (i === enemyCapitalIdx) {
+        factions[i] = 'hostile';
+      } else {
+        factions[i] = rng() < 0.25 ? 'neutral' : 'hostile';
       }
     }
-  });
 
-  for (let i = 1; i < count; i += 1) {
-    if (factions[i]) continue;
-    if (i === enemyCapitalIdx) {
-      factions[i] = 'hostile';
-    } else {
-      factions[i] = rng() < 0.25 ? 'neutral' : 'hostile';
+    if (firstHostileNeighbourIdx !== null) {
+      raidTargetIdx = 0;
+      raidFromIdx = firstHostileNeighbourIdx;
+    }
+  } else {
+    for (let i = 0; i < count; i += 1) {
+      if (hops[i] <= effectiveStartLayers) {
+        factions[i] = 'allied';
+      }
+    }
+
+    const bufferRingIndices = sortedIndices.filter(
+      (idx) => hops[idx] === effectiveStartLayers + 1
+    );
+    bufferRingIndices.forEach((nbIdx, idx) => {
+      if (idx === 0) {
+        factions[nbIdx] = 'hostile';
+      } else {
+        factions[nbIdx] = rng() < 0.5 ? 'neutral' : 'hostile';
+      }
+    });
+
+    for (let i = 1; i < count; i += 1) {
+      if (factions[i]) continue;
+      if (i === enemyCapitalIdx) {
+        factions[i] = 'hostile';
+      } else {
+        factions[i] = rng() < 0.25 ? 'neutral' : 'hostile';
+      }
+    }
+
+    for (const bufIdx of bufferRingIndices) {
+      if (factions[bufIdx] !== 'hostile') continue;
+      const adjAlliedOuter = adjIdx[bufIdx].find(
+        (u) => hops[u] === effectiveStartLayers && factions[u] === 'allied'
+      );
+      if (adjAlliedOuter !== undefined) {
+        raidFromIdx = bufIdx;
+        raidTargetIdx = adjAlliedOuter;
+        break;
+      }
     }
   }
 
@@ -532,11 +621,13 @@ export function generateMapPack(
     const dAlly = hops[origIdx];
     const dEnemy = hopsFromEnemyCap[origIdx];
     const poolOrder: Array<'ally' | 'enemy' | 'neutral'> =
-      dAlly < dEnemy - 1
+      factions[origIdx] === 'allied'
         ? ['ally', 'neutral', 'enemy']
-        : dEnemy < dAlly - 1
-          ? ['enemy', 'neutral', 'ally']
-          : ['neutral', 'ally', 'enemy'];
+        : dAlly < dEnemy - 1
+          ? ['ally', 'neutral', 'enemy']
+          : dEnemy < dAlly - 1
+            ? ['enemy', 'neutral', 'ally']
+            : ['neutral', 'ally', 'enemy'];
 
     let picked: string | null = null;
     for (const key of poolOrder) {
@@ -651,6 +742,12 @@ export function generateMapPack(
     .replace(/^_+|_+$/g, '')
     .slice(0, 16);
 
+  const resolvedEnemyFactionName = resolveEnemyFactionName(
+    cleanSeed,
+    opts.enemyNamePool,
+    opts.enemyFactionName
+  );
+
   const rawPack: MapPackDefinition = {
     schemaVersion: 1,
     mapId: `gen_${slug || 'world'}_${count}`,
@@ -659,10 +756,10 @@ export function generateMapPack(
     bounds,
     defaultSelectedNodeId: 'start',
     initialRaid:
-      firstHostileNeighbourIdx !== null
+      raidTargetIdx !== null && raidFromIdx !== null
         ? {
-            target: 'start',
-            from: nodeIdByOrigIdx[firstHostileNeighbourIdx],
+            target: nodeIdByOrigIdx[raidTargetIdx],
+            from: nodeIdByOrigIdx[raidFromIdx],
             months: 2,
           }
         : null,
@@ -676,9 +773,99 @@ export function generateMapPack(
     },
     nodes,
     lanes,
+    enemyFactionName: resolvedEnemyFactionName,
+    worldSeed: cleanSeed,
+    ...(requestedStartLayers > 0
+      ? { requestedStartLayers }
+      : {}),
   };
 
   return validateMapPack(rawPack) ?? rawPack;
+}
+
+export function countStartLayers(
+  pack: MapPackDefinition,
+  requestedLayersOverride?: number
+): StartLayersSummary {
+  const total = pack.nodes.length;
+  if (total === 0) {
+    return { perLayer: [], allied: 0, total: 0, maxLayers: 0, clamped: false };
+  }
+
+  const nodeById = new Map(pack.nodes.map((n) => [n.id, n]));
+  const adj = new Map<string, string[]>(pack.nodes.map((n) => [n.id, []]));
+  for (const lane of pack.lanes) {
+    if (adj.has(lane.from) && adj.has(lane.to)) {
+      adj.get(lane.from)!.push(lane.to);
+      adj.get(lane.to)!.push(lane.from);
+    }
+  }
+
+  const startNode =
+    nodeById.get('start') ??
+    nodeById.get(pack.defaultSelectedNodeId) ??
+    pack.nodes.find((n) => n.initialFaction === 'allied') ??
+    pack.nodes[0];
+
+  // Full-graph BFS from start to get hop distance to enemy capital
+  const fullHops = new Map<string, number>([[startNode.id, 0]]);
+  const fullQueue: string[] = [startNode.id];
+  while (fullQueue.length > 0) {
+    const cur = fullQueue.shift()!;
+    const curHop = fullHops.get(cur) ?? 0;
+    for (const nb of adj.get(cur) ?? []) {
+      if (!fullHops.has(nb)) {
+        fullHops.set(nb, curHop + 1);
+        fullQueue.push(nb);
+      }
+    }
+  }
+
+  const enemyCap =
+    pack.nodes.find((n) => n.id !== startNode.id && n.baseType === 'capital') ??
+    pack.nodes
+      .filter((n) => n.id !== startNode.id && n.initialFaction !== 'allied')
+      .sort(
+        (a, b) => (fullHops.get(b.id) ?? -1) - (fullHops.get(a.id) ?? -1)
+      )[0];
+  const enemyCapHop = enemyCap ? (fullHops.get(enemyCap.id) ?? 0) : 0;
+  const maxLayers = Math.max(0, enemyCapHop - 2);
+
+  // Allied-only BFS from 'start' over pack.lanes using initialFaction === 'allied'
+  const perLayer: number[] = [];
+  let allied = 0;
+  if (startNode.initialFaction === 'allied') {
+    const visitedAllied = new Set<string>([startNode.id]);
+    const queue: Array<{ id: string; hop: number }> = [{ id: startNode.id, hop: 0 }];
+    while (queue.length > 0) {
+      const { id, hop } = queue.shift()!;
+      perLayer[hop] = (perLayer[hop] ?? 0) + 1;
+      allied += 1;
+      for (const nb of adj.get(id) ?? []) {
+        if (visitedAllied.has(nb)) continue;
+        if (nodeById.get(nb)?.initialFaction !== 'allied') continue;
+        visitedAllied.add(nb);
+        queue.push({ id: nb, hop: hop + 1 });
+      }
+    }
+  }
+
+  const req =
+    requestedLayersOverride !== undefined
+      ? sanitizeStartLayers(requestedLayersOverride, 0)
+      : typeof pack.requestedStartLayers === 'number' &&
+          Number.isFinite(pack.requestedStartLayers)
+        ? Math.max(0, Math.floor(pack.requestedStartLayers))
+        : undefined;
+  const clamped = req !== undefined && req > maxLayers;
+
+  return {
+    perLayer,
+    allied,
+    total,
+    maxLayers,
+    clamped,
+  };
 }
 
 export function createRandomSeedCode(length = 6): string {

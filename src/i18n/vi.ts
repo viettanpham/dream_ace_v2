@@ -57,6 +57,8 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'sidebar.skill': 'Skill',
   'sidebar.shop': 'Chợ',
   'sidebar.map': 'Bản đồ',
+  'sidebar.command': 'Bộ chỉ huy',
+  'sidebar.library': 'Thư viện',
 
   // Title / Pilot Creation
   'title.savedPilot': 'Hồ sơ đã lưu:',
@@ -109,6 +111,7 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'gear.slotsHeading': 'Slot trang bị',
   'gear.statsHeading': 'Chỉ số',
   'gear.gridHeading': 'Hòm đồ',
+  'gear.boxAlmostFull': 'Hòm đồ gần đầy',
   'gear.detailHeading': 'Chi tiết & So sánh chỉ số',
   'gear.emptyDetailTitle': 'Chọn linh kiện để xem',
   'gear.emptyDetailDesc':
@@ -786,6 +789,10 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'summary.supplyDropLine': 'Vật tư nhận được: {name} x{qty}',
   'summary.supplyDropLostOnlyLine': 'Kho vật tư đầy, mất {name} x{lost}',
   'summary.supplyDropOverflow': ' (kho đầy, mất {lost})',
+  'summary.baseFundLine':
+    'Căn cứ {base} nhận +{cr} CR · +{wp} WP · thuế quốc gia +{taxCr} CR · +{taxWp} WP',
+  'summary.baseFundNationOnlyLine': 'Quốc gia nhận +{cr} CR · +{wp} WP',
+  'summary.baseFundCappedSuffix': ' · đã chạm trần tháng',
   'summary.battlesToNext': 'Còn ~{count} trận thắng để lên Lv.{next}',
   'summary.maxLevelReached': 'Đã đạt Cấp tối đa (Lv.{level})',
   'summary.sectorUnlocked': 'Đã mở khu vực mới: {sector}',
@@ -796,12 +803,17 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'summary.nextSortie': 'Xuất kích tiếp',
 
   // Combat Log Templates
+  'log.cloakedShip': 'Tàu ẩn',
   'log.battleStart':
     'Bắt đầu giao tranh tại {sector} ({difficulty}). Thứ tự lượt xếp theo Tốc độ.',
   'log.defenderReinforcements': 'Quân tiếp viện phòng thủ: +{n} tàu ({side})',
+  'log.enemyThreat': 'Địch tăng cường: {details}',
+  'log.enemyThreat.ships': '{from} → {to} tàu',
+  'log.enemyThreat.gear': 'GEAR {gear}',
   'log.reinforcementSide.enemy': 'bên địch',
   'log.reinforcementSide.ally': 'bên ta',
   'log.activeEvent': 'Sự kiện đang chạy: {name} ({summary})',
+  'log.battleEventsApplied': 'Sự kiện đang áp dụng: {summary}',
   'log.sectorSupply': 'Quân nhu khu vực: {n}%',
   'log.npcBuffCards': '{actor} dùng thẻ {cards}',
   'log.enragePhaseActivated': 'Vòng {round}: {phase} kích hoạt',
@@ -1083,6 +1095,8 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'stats.teamAlly': 'Phe ta',
   'stats.teamEnemy': 'Phe địch',
   'stats.damageDealt': 'Sát thương gây ra',
+  'stats.inclDot': 'trong đó DoT: {n}',
+  'stats.dotUnknownSource': 'DoT không rõ nguồn: {n}',
   'stats.damageTaken': 'Sát thương phải nhận',
   'stats.hpDamage': 'ST vào HP',
   'stats.shieldAbsorbed': 'Giáp hấp thụ',
@@ -1355,6 +1369,9 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'inv.searchPlaceholder': 'Tìm trang bị theo tên...',
   'inv.tabAll': 'Tất cả',
   'inv.tabConsumables': 'Tiêu hao',
+  'inv.tabSupplies': 'Vật tư',
+  'inv.tabChests': 'Rương',
+  'inv.tabCardsVouchers': 'Thẻ và voucher',
   'inv.filtersBtn': 'Bộ lọc',
   'inv.filtersReset': 'Xóa bộ lọc',
   'inv.filterRarity': 'Độ hiếm',
@@ -1418,8 +1435,16 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'inv.showingCount': 'Hiển thị {shown} / {total} vật phẩm',
   'inv.noMatch': 'Không có vật phẩm khớp tìm kiếm và bộ lọc.',
   'inv.enchantBonusReady': 'Đá cường hóa sẵn sàng: +{pct}% tỉ lệ cho lần tới',
+  'inv.enchantBonusTag': 'Đá +{pct}%',
   'inv.expBoostActive': 'Tăng EXP đang bật: +50% EXP (còn {battles} trận)',
+  'inv.expBoostTag': 'EXP ×{battles}',
   'inv.consumablesEmpty': 'Chưa có vật phẩm tiêu hao. Hãy mua Rương, Đá cường hóa, Vé tẩy điểm hoặc Tăng EXP ở Chợ Điểm Chiến Công.',
+  'inv.suppliesEmpty': 'Chưa có vật tư nào.',
+  'inv.chestsEmpty': 'Chưa có rương nào.',
+  'inv.supplyGroupHp': 'Bộ sửa chữa',
+  'inv.supplyGroupSp': 'Pin năng lượng (SP)',
+  'inv.supplyGroupShield': 'Khiên',
+  'inv.supplyGroupOther': 'Khác',
   'inv.consumableUseBtn': 'Sử dụng',
   'inv.consumableOpenBtn': 'Mở Rương',
   'inv.consumableOpenItemBtn': 'Mở',
@@ -1437,8 +1462,11 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'inv.consumableExpFeedback': 'Đã kích hoạt Tăng EXP (+50% EXP trong {battles} trận tới).',
   'inv.consumableUseFailed': 'Không thể sử dụng vật phẩm lúc này.',
   'inv.supplyAddToBagBtn': 'Đưa vào Túi vật tư',
+  'inv.supplyAddBagShort': '+ Túi',
   'inv.supplyInBagLabel': 'Đã trong Túi',
   'inv.supplySellOneBtn': 'Bán',
+  'bag.collapseAll': 'Thu tất cả',
+  'bag.expandAll': 'Mở tất cả',
   'inv.supplyBagFullNotice': 'Túi vật tư đã đầy ({max} ô).',
   'inv.supplyBagDuplicateFamilyNotice': 'Túi vật tư đã có vật tư cùng loại.',
   'inv.supplyAddedToBagNotice': 'Đã đưa {name} vào Túi vật tư.',
@@ -1637,9 +1665,47 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.tab.shop': 'Cửa hàng',
   'admin.tab.skills': 'Kỹ năng',
   'admin.tab.battle': 'Chiến đấu',
+  'admin.tab.display': 'Hiệu ứng & hiển thị',
   'admin.tab.campaign': 'Chiến dịch',
+  'admin.tab.baselife': 'Căn cứ',
+  'admin.tab.nation': 'Quốc gia',
   'admin.tab.formation': 'Đội hình',
   'admin.tab.system': 'Hệ thống',
+  'admin.group.battle-rules': 'Luật trận',
+  'admin.group.battle-resources': 'Tài nguyên trong trận',
+  'admin.group.battle-rewards': 'Thưởng & phạt',
+  'admin.group.battle-npc': 'NPC',
+  'admin.group.skill-editor': 'Sửa kỹ năng',
+  'admin.group.skill-slots': 'Ô & cấp bậc kỹ năng',
+  'admin.group.shop-goods': 'Hàng & giá',
+  'admin.group.shop-supply': 'Vật tư',
+  'admin.group.shop-cards': 'Thẻ & voucher',
+  'admin.group.world': 'Thế giới',
+  'admin.group.world-bases': 'Căn cứ & giao tranh',
+  'admin.group.baselife-switches': 'Công tắc & cập nhật',
+  'admin.group.baselife-tiers': 'Cấp căn cứ',
+  'admin.group.baselife-population': 'Dân cư',
+  'admin.group.baselife-security': 'An ninh & giao tranh',
+  'admin.group.baselife-garrison': 'Quân & chi viện',
+  'admin.group.baselife-economy': 'Tiếp tế & kinh tế',
+  'admin.group.baselife-buildings': 'Công trình & đặc điểm',
+  'admin.group.nation-switches': 'Công tắc',
+  'admin.group.nation-managers': 'Trưởng căn cứ & nhân sự',
+  'admin.group.nation-inbox': 'Ngân khố & hộp thư',
+  'admin.group.nation-policies': 'Chính sách & hội đồng',
+  'admin.group.nation-enemy': 'Phe địch',
+  'admin.group.nation-fund': 'Thưởng trận & đổi WP',
+  'admin.group.display': 'Hiệu ứng & hiển thị',
+  'admin.group.tools': 'Công cụ thử',
+  'admin.group.system': 'Hệ thống',
+  'admin.group.pilot': 'Phi công & Gear',
+  'admin.group.items': 'Vật phẩm',
+  'admin.group.starter': 'Bộ Starter',
+  'admin.group.formation': 'Đội hình',
+  'admin.group.count': '{count} mục',
+  'admin.search.placeholder': 'Tìm mục… (vd: khiên, giá, popup)',
+  'admin.search.empty': 'Không thấy mục nào',
+  'admin.search.clear': 'Xóa tìm kiếm',
   'admin.targetGear': 'Gear mục tiêu',
   'admin.itemsReqLevel': 'Cấp yêu cầu',
   'admin.itemsRollQuality': 'Chất lượng roll (%)',
@@ -1673,8 +1739,8 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.skillsUnlockAllLv1': 'Mở mọi Kỹ năng (Lv1)',
   'admin.skillsGrantCards': 'Nhận đủ Thẻ Mở Khóa',
   'admin.skillsResetCd': 'Hồi ngay Cooldown & SP trận',
-  'admin.skillMaxLevel': 'Cấp tối đa kỹ năng (1–20)',
-  'admin.skillMaxLevelExample': 'Skill tăng tối đa tới Lv{max}; nâng Lv{max} tốn {cost} Credits',
+  'admin.skillMaxLevel': 'Cấp tối đa kỹ năng',
+  'admin.skillMaxLevelExample': 'Cấp tối đa {max}: kỹ năng học tới Lv.{max}',
   'admin.passiveScaleAfter5': 'Hệ số bị động sau Lv5 (0–1)',
   'admin.passiveScaleAfter5Example': 'Passive +5%/cấp: Lv5 = 25%, Lv10 = {value}%',
   'admin.restorePctCap': 'Trần hồi HP/Khiên % (0.1–1)',
@@ -1692,7 +1758,7 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.activeSlotsExample.initial': 'Ví dụ: ban đầu {initial} → Gear Lv.1 có {lv1} ô',
   'admin.activeSlotsExample.everyLevels': 'Ví dụ: mỗi {every} cấp → mở ô kế ở Lv.{nextLv}',
   'admin.activeSlotsExample.max': 'Ví dụ: tối đa {max} → đạt trần {cap} ô ở Lv.{capLv}',
-  'admin.noticeDurationSec': 'Thời gian tự đóng banner (giây, 0 = không tự đóng)',
+  'admin.noticeDurationSec': 'Thời gian tự tắt thông báo / banner (giây)',
   'admin.boxCapacity': 'Sức chứa Hòm đồ',
   'admin.boxCapacityHint': 'Giới hạn 20–1000',
   'admin.warehouseCapacity': 'Sức chứa Kho đồ',
@@ -2135,6 +2201,43 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.cardPopupStartScalePct': 'Cỡ chữ popup lúc bắt đầu (%)',
   'admin.cardPopupEndScalePct': 'Cỡ chữ popup khi vào giữa thẻ (%)',
   'admin.cardPopupScaleExample': 'Ví dụ: {base}px -> {scaled}px (thẻ nhỏ: {smallBase}px -> {smallScaled}px)',
+  'admin.cardPopupLanesEnabled': 'Vị trí theo loại (6 vùng)',
+  'admin.cardPopupLanesExample':
+    'Ví dụ: Bật -> {hpLoss} · {buff}; Tắt -> bay ngẫu nhiên giữa thẻ.',
+  'admin.cardPopupFlightDirLabel': 'Hướng bay của chữ',
+  'admin.cardPopupFlightDirOut': 'Từ giữa bay ra',
+  'admin.cardPopupFlightDirOutHint': 'Chữ phát ra từ con tàu rồi bay tới vùng của nó',
+  'admin.cardPopupFlightDirIn': 'Từ mép bay vào',
+  'admin.cardPopupFlightDirInHint': 'Chữ bay từ mép card vào vùng của nó, như trước',
+  'admin.cardPopupFlightDirOutExample':
+    'Đang chọn: Từ giữa bay ra — mất máu xuất phát ở giữa card rồi bay sang {slot}',
+  'admin.cardPopupFlightDirInExample':
+    'Đang chọn: Từ mép bay vào — mất máu xuất phát ở mép rồi bay vào {slot}',
+  'admin.cardPopupFlightDirDisabledNote': 'Chỉ có tác dụng khi bật Vị trí theo loại',
+  'admin.cardPopupLaneTableExample':
+    'Ví dụ: Mất máu -> {hpLoss} · Buff -> {buff}',
+  'admin.cardPopupLaneKind.hpLoss': 'Mất máu / Chí mạng',
+  'admin.cardPopupLaneKind.hpGain': 'Hồi máu',
+  'admin.cardPopupLaneKind.shieldLoss': 'Mất khiên',
+  'admin.cardPopupLaneKind.shieldGain': 'Tăng khiên',
+  'admin.cardPopupLaneKind.buff': 'Buff (tăng chỉ số)',
+  'admin.cardPopupLaneKind.debuff': 'Debuff (bất lợi)',
+  'admin.cardPopupSlot.z1': 'Vùng 1 trái-trên',
+  'admin.cardPopupSlot.z2': 'Vùng 2 trái-giữa',
+  'admin.cardPopupSlot.z3': 'Vùng 3 trái-dưới',
+  'admin.cardPopupSlot.z4': 'Vùng 4 phải-trên',
+  'admin.cardPopupSlot.z5L': 'Vùng 5 trái',
+  'admin.cardPopupSlot.z5R': 'Vùng 5 phải',
+  'admin.cardPopupSlot.z6L': 'Vùng 6 trái',
+  'admin.cardPopupSlot.z6R': 'Vùng 6 phải',
+  'admin.cardPopupSlot.random': 'Ngẫu nhiên (như cũ)',
+  'admin.cardPopupFontMinPx': 'Cỡ chữ nhỏ nhất (px, >= 6)',
+  'admin.cardPopupFontNormalPx': 'Cỡ chữ chuẩn (px, >= 6)',
+  'admin.cardPopupFontMaxPx': 'Cỡ chữ lớn nhất (px, >= 6)',
+  'admin.cardPopupFontMinExample': 'Ví dụ: Mất <=3% máu -> chữ {px}px',
+  'admin.cardPopupFontNormalExample': 'Ví dụ: Mất 10% máu / không số -> chữ {px}px',
+  'admin.cardPopupFontMaxExample': 'Ví dụ: Mất 30% máu -> chữ {px}px',
+  'admin.cardPopupResetDefaults': 'Khôi phục mặc định',
   'admin.radarPopupSubtitle':
     'Số nổi Radar (dùng chung thời gian bay ở trên): cỡ đầu %, cỡ cuối khi ít/đông tàu và ngưỡng số tàu sống.',
   'admin.radarPopupStartScalePct': 'Radar: Cỡ bắt đầu (%, 20–300)',
@@ -2440,6 +2543,14 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.prestageEnabled': 'Bật Pre-stage đầu trận (buff sẵn & chờ xác nhận)',
   'admin.prestageCountdownSec': 'Đếm ngược tự vào trận (giây)',
   'admin.prestageGroupFromSize': 'Gom nhóm Pre-stage khi mỗi phe hơn (GEAR)',
+  'admin.prestageEnemyBagHintLevel': 'Cấp tình báo thấy túi vật tư địch có/không',
+  'admin.prestageEnemyBagHintEx': 'Tình báo cấp {level} trở lên: thấy có/không mang vật tư',
+  'admin.prestageEnemyBagHintNeverEx': 'Cấp 4: không bao giờ hiện gợi ý có/không mang vật tư',
+  'admin.prestageEnemyBagCountLevel': 'Cấp tình báo thấy số lượt vật tư địch',
+  'admin.prestageEnemyBagCountEx': 'Tình báo cấp {level} trở lên: thấy số lượt',
+  'admin.prestageEnemyBagCountNeverEx': 'Cấp 4: không bao giờ hiện số lượt vật tư',
+  'admin.prestageIntelMovedNote':
+    'Đã chuyển sang Quốc gia > Phe địch > Tình báo theo cấp',
   'prestage.title': 'Chuẩn bị trận',
   'prestage.overviewDesktop': 'Tổng quan: TA {ally} GEAR | ĐỊCH {enemy} GEAR',
   'prestage.overviewPhone': 'Ta {ally} | Địch {enemy}',
@@ -2459,8 +2570,19 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'prestage.supplyFamily.buff': 'Buff',
   'prestage.supplyFamily.utility': 'Tiện ích',
   'prestage.buffsAppliedHeader': 'Buff đầu trận đã áp dụng: {count}',
+  'prestage.activeEventsTitle': 'SỰ KIỆN ĐANG ÁP DỤNG',
   'prestage.enemyStatusHidden': '(ẩn)',
   'prestage.enemyIntelNone': 'Không có tình báo',
+  'prestage.enemyBagTitle': 'Túi vật tư địch',
+  'prestage.enemyBagEmpty': 'không mang vật tư',
+  'prestage.enemyBagRecovery.hp': 'Hồi máu',
+  'prestage.enemyBagRecovery.shield': 'Giáp',
+  'prestage.enemyBagRecovery.sp': 'SP',
+  'prestage.enemyBagRecovery.other': 'Khác',
+  'prestage.enemyBagUsesLeft': 'còn {count} lượt',
+  'prestage.enemyBagHasSupplies': 'có mang vật tư',
+  'prestage.enemyBagNone': 'không mang',
+  'prestage.enemyIntelLevelChip': 'Tình báo cấp {level}',
   'prestage.confirm': 'Vào trận',
   'prestage.confirmCountdown': 'Vào trận ({sec}s)',
   'prestage.cancel': 'Hủy',
@@ -2741,6 +2863,10 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
     'Số giây đếm ngược trước khi tự động vào trận ở màn chuẩn bị',
   'admin.fieldDesc.prestageGroupFromSize':
     'Tự gom hiển thị theo lớp tàu khi mỗi phe có từ số lượng này trở lên',
+  'admin.fieldDesc.prestageEnemyBagHintLevel':
+    'Cấp tình báo tối thiểu (0–4, 4 = không bao giờ) để biết địch có mang vật tư hay không',
+  'admin.fieldDesc.prestageEnemyBagCountLevel':
+    'Cấp tình báo tối thiểu (0–4, 4 = không bao giờ) để thấy tổng số lượt vật tư của địch',
   'admin.fieldDesc.rewardMultiplier':
     'Chọn hệ số nhân 1x, 2x, 5x hoặc 10x cho phần thưởng chiến thắng',
   'admin.fieldDesc.statusBadgeLayout':
@@ -3004,6 +3130,15 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
     'Quy mô mạng căn cứ mới; bản đồ tự giãn kích thước theo số lượng',
   'admin.worldGen.nodeCount.ex':
     '{nodes} căn cứ · ~{lanes} tuyến · {contested} giao tranh lúc đầu',
+  'admin.worldGen.startLayers.title': 'Số lớp phòng thủ phe ta',
+  'admin.worldGen.startLayers.desc':
+    'Số vòng căn cứ phe ta nắm sẵn quanh căn cứ gốc khi bắt đầu; 0 = chỉ có căn cứ gốc như trước',
+  'admin.worldGen.startLayers.homePart': '{count} gốc',
+  'admin.worldGen.startLayers.layerPart': '{count} lớp {layer}',
+  'admin.worldGen.startLayers.ex':
+    '{layers} lớp → phe ta dự kiến có {allied} căn cứ ({breakdown}) trên tổng {total}',
+  'admin.worldGen.startLayers.clampedSuffix':
+    ' — bản đồ này chỉ chứa tối đa {maxLayers} lớp, đã tự hạ xuống {maxLayers}',
   'admin.worldGen.seed.title': 'SEED',
   'admin.worldGen.seed.desc':
     'Chuỗi hạt giống xác định vị trí, tuyến nối và phân bố căn cứ',
@@ -3167,6 +3302,11 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.baseSiege.repairShieldCostPerLvEx':
     'Ví dụ: Lv.1 tốn {c1} credit · Lv.10 tốn {c10} credit',
   'admin.baseSiege.raidGroup': 'Sát thương khi địch tập kích',
+  'admin.baseSiege.raidEnabled': 'Địch tấn công căn cứ của mình (mỗi tháng)',
+  'admin.baseSiege.raidEnabledOnEx':
+    'Bật: mỗi tháng địch có thể báo tấn công 1 căn cứ giáp địch, sau 2 tháng căn cứ bị trừ {shield} khiên / {hp} máu.',
+  'admin.baseSiege.raidEnabledOffEx':
+    'Tắt: địch không tấn công căn cứ của mình, cảnh báo đang có sẽ bị huỷ.',
   'admin.baseSiege.raidShieldDamage': 'Trừ Shield khi tập kích (0–100.000)',
   'admin.baseSiege.raidShieldDamageEx':
     'Ví dụ Tiền đồn ({max} Shield): 1 lần tập kích giảm còn {after} Shield',
@@ -3188,7 +3328,7 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'warehouse.cardMaxLevel': '{gear} đã đạt cấp tối đa (Lv.{level}).',
   'warehouse.cardWasteConfirmTitle': 'Xác nhận dùng thẻ EXP?',
   'warehouse.cardWasteConfirmBody':
-    'Thẻ này chỉ dùng được {applied}/{card} EXP, phần dư bỏ. Vẫn dùng?',
+    'Còn thiếu {applied} EXP để đạt giới hạn (thẻ có {card} EXP), sẽ mất {wasted} EXP dư. Vẫn dùng?',
   'warehouse.cardWasteBatchNote': '{cards} thẻ · +{levels} cấp',
   'warehouse.cardWasteUseBtn': 'Dùng',
   'warehouse.cardWasteCancelBtn': 'Hủy',
@@ -3319,6 +3459,7 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'shop.blackMarketBoughtMsg':
     'Đã mua {name} từ Chợ đen với {price} CR — mở Kho đồ để dùng.',
   'map.monthReport.title': 'Báo cáo tháng {month}',
+  'map.monthReport.monthsElapsed': 'Đã qua {count} tháng',
   'map.monthReport.sectorIncome': 'Thu nhập căn cứ',
   'map.monthReport.capitalSalary': 'Lương Thủ đô',
   'map.monthReport.salaryFormula':
@@ -3420,6 +3561,9 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.pilotSection.currency.desc':
     'Đặt hoặc cộng trực tiếp số dư Credit và War Points cho phi công',
 
+  'admin.itemsSection.capacity.title': 'Sức chứa Hòm & Kho',
+  'admin.itemsSection.capacity.desc':
+    'Số ô tối đa của Hòm đồ và Kho đồ',
   'admin.itemsSection.generator.title': 'Tạo vật phẩm thử',
   'admin.itemsSection.generator.desc':
     'Sinh trang bị theo ô, bậc, độ hiếm, cấp yêu cầu hoặc lấp đầy túi đồ để kiểm thử',
@@ -3450,6 +3594,13 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.skillsSection.actions.title': 'Thao tác kỹ năng & thẻ mở khóa',
   'admin.skillsSection.actions.desc':
     'Mở khóa toàn bộ kỹ năng cho Gear đang chọn, cấp hết thẻ mở khóa và đặt lại hồi chiêu',
+  'admin.skillsSection.limits.title': 'Giới hạn kỹ năng',
+  'admin.skillsSection.limits.desc':
+    'Cấp nâng tối đa, mức tăng nội tại sau Lv.5, trần % hồi mỗi lần',
+
+  'admin.displaySection.notice.title': 'Thông báo',
+  'admin.displaySection.notice.desc':
+    'Thời gian tự đóng banner thông báo',
 
   'admin.campaignSection.month.title': 'Tháng chiến dịch & Mở bản đồ',
   'admin.campaignSection.month.desc':
@@ -3480,6 +3631,36 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.systemSection.inspector.title': 'Kiểm tra trạng thái (Live State)',
   'admin.systemSection.inspector.desc':
     'Xem nhanh ảnh chụp JSON của phi công, cửa hàng, trận đánh và adminConfig hiện tại',
+  'admin.systemSection.contentSource.title': 'Nguồn nội dung (Thư viện)',
+  'admin.systemSection.contentSource.desc':
+    'Chọn bản ảnh/truyện pilot lấy từ CDN; chỉ áp dụng trên máy này.',
+  'admin.systemSection.contentSource.currentHeading': 'Nguồn đang dùng',
+  'admin.systemSection.contentSource.sourceLabel': 'Nguồn',
+  'admin.systemSection.contentSource.tagLabel': 'Tag',
+  'admin.systemSection.contentSource.commitLabel': 'Commit',
+  'admin.systemSection.contentSource.dateLabel': 'Ngày',
+  'admin.systemSection.contentSource.countsLabel': 'Số lượng',
+  'admin.systemSection.contentSource.countsValue':
+    '{pilots} pilot · {images} ảnh · {chapters} chương',
+  'admin.systemSection.contentSource.staleBadge': 'Đang dùng bản đã lưu',
+  'admin.systemSection.contentSource.modeAuto':
+    'Tự động – bản ổn định mới nhất',
+  'admin.systemSection.contentSource.modePreview': 'Bản thử (preview)',
+  'admin.systemSection.contentSource.modeTag': 'Chọn bản cụ thể',
+  'admin.systemSection.contentSource.selectLabel': 'Danh sách bản phát hành',
+  'admin.systemSection.contentSource.selectPlaceholder':
+    'Chưa có danh sách bản phát hành',
+  'admin.systemSection.contentSource.checkBtn': 'Kiểm tra cập nhật',
+  'admin.systemSection.contentSource.checkingBtn': 'Đang kiểm tra...',
+  'admin.systemSection.contentSource.applyBtn': 'Áp dụng',
+  'admin.systemSection.contentSource.upToDate': 'Đã là bản mới nhất',
+  'admin.systemSection.contentSource.newVersion': 'Có bản mới: {tag}',
+  'admin.systemSection.contentSource.checkError': 'Không thể kiểm tra kênh CDN.',
+  'admin.systemSection.contentSource.appliedFlash':
+    'Đã áp dụng nguồn nội dung: {label}',
+  'admin.systemSection.contentSource.liveExample': 'Đang chọn: {detail}',
+  'admin.systemSection.contentSource.liveDetailWithCounts':
+    '{tag} · {pilots} pilot · {images} ảnh',
 
   'admin.fieldDesc.setLevel':
     'Đặt ngay cấp hiện tại cho Gear mục tiêu trong khoảng giới hạn cho phép',
@@ -3659,7 +3840,7 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   // E1b: Admin CP Sự kiện + Top bar chip/panel + Toast
   'admin.events.sectionTitle': 'Sự kiện',
   'admin.events.sectionDesc':
-    'Tạo, bật/tắt, chỉnh hiệu ứng và lịch sự kiện toàn cục (mẫu hệ thống không xóa được)',
+    'Tạo, bật/tắt, chỉnh hiệu ứng và lịch tháng game cho sự kiện toàn cục (mẫu hệ thống không xóa được)',
   'admin.events.createBtn': 'Tạo mới',
   'admin.events.editBtn': 'Sửa',
   'admin.events.duplicateBtn': 'Nhân bản',
@@ -3700,10 +3881,28 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
     'Phạm vi đang khóa ở chế độ chỉ đọc ({scope}); giữ nguyên hoặc chuyển về Toàn cục.',
   'admin.events.scopeResetGlobalBtn': 'Đặt thành Toàn cục',
   'admin.events.durationLabel': 'Thời hạn',
-  'admin.events.durKind.combats': 'Theo số trận',
+  'admin.events.durKind.worldMonths': 'Theo tháng game',
+  'admin.events.durKind.combats': 'Số trận',
   'admin.events.durKind.window': 'Khoảng ngày/giờ',
   'admin.events.durKind.weekly': 'Lặp hằng tuần',
   'admin.events.durKind.untilOff': 'Tới khi tắt',
+  'admin.events.durKindLegacyTag': 'giờ thật – cũ',
+  'admin.events.legacyDurationHint': "Chọn 'Theo tháng game' để đổi",
+  'admin.events.wmActiveLabel': 'Bật (tháng)',
+  'admin.events.wmCooldownLabel': 'Nghỉ (tháng)',
+  'admin.events.wmCooldownHint': 'Nghỉ tính từ lúc hết đợt bật',
+  'admin.events.wmOffsetLabel': 'Bắt đầu sau (tháng)',
+  'admin.events.wmRepeatLabel': 'Lặp lại',
+  'admin.events.wmCycleEx':
+    'Chu kỳ {months} tháng = {days} ngày game ≈ {real} thật (1 tháng = {sec} giây)',
+  'admin.events.wmAlwaysOnCycleEx':
+    'Bật {months} tháng liên tục (nghỉ 0, lặp lại — 1 tháng = {sec} giây)',
+  'admin.events.wmSingleCycleEx':
+    'Chạy 1 đợt {months} tháng = {days} ngày game ≈ {real} thật (1 tháng = {sec} giây)',
+  'admin.events.wmSaveRunning': 'Save hiện tại: đang chạy, còn {time}',
+  'admin.events.wmSaveAlwaysOn': 'Save hiện tại: đang chạy (luôn bật)',
+  'admin.events.wmSaveStartsIn': 'Save hiện tại: bắt đầu sau {time}',
+  'admin.events.wmSaveEnded': 'Save hiện tại: đã kết thúc',
   'admin.events.combatsNLabel': 'Số trận',
   'admin.events.combatsNEx': 'Áp dụng cho {n} trận hoàn tất',
   'admin.events.combatsDeadlineLabel': 'Hạn chót tùy chọn (timestamp ms, để trống = không)',
@@ -3724,16 +3923,41 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.events.savedFlash': 'Đã lưu sự kiện: {name}',
   'admin.events.deletedFlash': 'Đã xóa sự kiện: {name}',
   'admin.events.skippedFlash': 'Đã bỏ qua sự kiện: {name}',
+  'admin.events.alwaysOnLabel': 'Luôn bật',
+  'admin.events.winOnlyLabel': 'Chỉ khi thắng',
+  'admin.events.winOnlyHint': 'Tắt = cộng cả khi thua',
+  'admin.events.startAfterLabel': 'Bắt đầu sau (tháng)',
+  'admin.events.startAfterHint':
+    '0 = chạy ngay; chấp nhận số thập phân, tối đa 999999999',
+  'admin.events.startAfterNowEx': 'Bắt đầu ngay (0 tháng = 0 ngày game)',
+  'admin.events.startAfterEx':
+    'Bắt đầu sau {months} tháng = {days} ngày game ≈ {real} thật',
+  'admin.events.startAfterSaveWaiting': 'Save hiện tại: đang chờ, còn {time}',
+  'admin.events.startAfterSaveStarted': 'Save hiện tại: đã bắt đầu',
+  'admin.eventCaps.sectionTitle': 'Trần cộng dồn sự kiện',
+  'admin.eventCaps.sectionDesc':
+    'Giới hạn tối đa / tối thiểu (%) khi nhiều sự kiện cộng dồn theo từng chỉ số',
+  'admin.eventCaps.unlimitedHint': '999999999 = không giới hạn (tối thiểu -100..0%)',
+  'admin.eventCaps.colTarget': 'Chỉ số',
+  'admin.eventCaps.colMax': 'Tối đa %',
+  'admin.eventCaps.colMin': 'Tối thiểu %',
+  'admin.eventCaps.resetBtn': 'Khôi phục mặc định',
+  'admin.eventCaps.resetFlash': 'Đã khôi phục trần sự kiện mặc định',
+  'admin.eventCaps.liveExample':
+    '{goldenName} {goldenPct} + {nationalName} {nationalPct} = Credit {finalPct}',
+  'admin.eventCaps.liveExampleCapped':
+    '{goldenName} {goldenPct} + {nationalName} {nationalPct} = Credit {finalPct} (chặn theo trần {capPct})',
   'eventUi.chipText': '{count} sự kiện',
   'eventUi.panelTitle': 'Sự kiện đang diễn ra',
   'eventUi.upcomingTitle': 'Sắp diễn ra',
   'eventUi.noneActive': 'Hiện không có sự kiện nào đang chạy.',
   'eventUi.remainingCombats': 'còn {n} trận',
   'eventUi.remainingTime': 'còn {time}',
-  'eventUi.untilOff': 'Tới khi tắt',
   'eventUi.startsIn': 'Bắt đầu sau {time}',
   'eventUi.toastStart': 'Sự kiện bắt đầu: {name}',
   'eventUi.toastEnd': 'Sự kiện kết thúc: {name}',
+  'eventUi.cycleLine': 'Chu kỳ: bật {active} tháng · nghỉ {cooldown} tháng',
+  'eventUi.winOnlyTag': 'Chỉ khi thắng',
 
   // REINF-1: Admin CP Quân tiếp viện phòng thủ
   'admin.reinforcements.sectionTitle': 'Quân tiếp viện phòng thủ',
@@ -3756,4 +3980,2247 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.reinforcements.baseType.outpost': 'Tiền đồn',
   'admin.reinforcements.baseType.colony': 'Thuộc địa',
   'admin.reinforcements.baseType.relay': 'Trạm tiếp sóng',
+
+  // H1a-2: Đồng hồ thế giới
+  'worldClock.pausedShort': '⏸ Đã dừng',
+  'worldClock.pausedLong': '⏸ Đồng hồ đang dừng',
+  'worldClock.nextMonthEta': 'Tháng sau: còn {eta}',
+  'worldClock.remainingShort': 'còn {dur}',
+  'worldClock.tooltip': 'Tốc độ thế giới: {preset} (1 tháng = {seconds} giây)',
+  'worldClock.customPreset': 'Tùy chỉnh',
+  'admin.worldClock.sectionTitle': 'Đồng hồ thế giới',
+  'admin.worldClock.sectionDesc':
+    'Tốc độ trôi thời gian thế giới, tạm dừng, giới hạn bù ngoại tuyến và nhịp tick',
+  'admin.worldClock.currentSummary':
+    'Tốc độ thế giới hiện tại là {preset} với 1 tháng = {seconds} giây',
+  'admin.worldClock.monthSecondsLabel': 'Số giây cho 1 tháng',
+  'admin.worldClock.currentPresetHint': '(hiện tại: {preset})',
+  'admin.worldClock.monthSecondsEx':
+    '1 tháng = {seconds} giây = {minutes} phút thật = {days} ngày thế giới',
+  'admin.worldClock.presetsTitle': 'Mức tốc độ gợi ý (bấm để điền vào ô)',
+  'admin.worldClock.secondsUnit': '{seconds} giây',
+  'admin.worldClock.applyBtn': 'Xác nhận thay đổi',
+  'admin.worldClock.confirmTitle': 'Xác nhận đổi tốc độ thế giới',
+  'admin.worldClock.confirmQuestion':
+    'Bạn có muốn đổi sang {preset} (1 tháng = {seconds} giây)?',
+  'admin.worldClock.confirmOk': 'Xác nhận',
+  'admin.worldClock.confirmCancel': 'Hủy',
+  'admin.worldClock.appliedFlash':
+    'Đã đổi tốc độ thế giới: {preset} (1 tháng = {seconds} giây)',
+  'admin.worldClock.pausedLabel': 'Tạm dừng',
+  'admin.worldClock.pausedExOn':
+    'Đồng hồ đang tạm dừng — không qua ngày/tháng mới',
+  'admin.worldClock.pausedExOff': 'Đồng hồ đang chạy theo thời gian thực',
+  'admin.worldClock.daysPerMonthLabel': 'Số ngày thế giới / 1 tháng',
+  'admin.worldClock.daysPerMonthEx':
+    '1 tháng = {days} ngày = {seconds} giây thật → 1 ngày = {secPerDay} giây, 1 giờ = {secPerHour} giây',
+  'admin.worldClock.maxCatchUpDaysLabel': 'Số ngày bù tối đa (maxCatchUpDays)',
+  'admin.worldClock.maxCatchUpDaysEx':
+    '{days} ngày = {months} tháng bù khi offline',
+  'admin.worldClock.maxMonthsPerTickLabel':
+    'Số tháng tối đa / lần tick (maxMonthsPerTick)',
+  'admin.worldClock.maxMonthsPerTickEx':
+    'Mỗi lần đồng bộ chỉ kích hoạt tối đa {months} lần qua tháng',
+  'admin.worldClock.tickSecondsLabel': 'Chu kỳ kiểm tra đồng hồ (giây)',
+  'admin.worldClock.tickSecondsEx': 'Bộ đếm nền đồng bộ mỗi {seconds} giây',
+  'admin.worldClock.startYearLabel': 'Năm bắt đầu',
+  'admin.worldClock.startYearEx': 'Tháng 1 = Năm {year1}; tháng 13 = Năm {year13}',
+  'admin.worldClock.pauseInBattleLabel': 'Dừng đồng hồ khi đang đánh',
+  'admin.worldClock.pauseInBattleExOn':
+    'Trong trận: đồng hồ tạm dừng, ra trận chạy tiếp',
+  'admin.worldClock.pauseInBattleExOff':
+    'Trong trận: ngày vẫn trôi, qua tháng được xếp hàng tới khi xong trận',
+
+  // POPUP-FRAME-1: Hiệu ứng khung tàu & Admin Hiệu ứng chiến đấu
+  'admin.battleSection.frameFx.title': 'Hiệu ứng chiến đấu',
+  'admin.battleSection.frameFx.desc':
+    'Chọn kiểu chữ bay và nháy viền cho khung tàu trận vừa/lớn; xem trước rồi bấm Áp dụng.',
+  'admin.frameFx.mediumTitle': 'Khung tàu — trận vừa',
+  'admin.frameFx.largeTitle': 'Khung tàu — trận lớn',
+  'admin.frameFx.inUseTag': 'Đang dùng',
+  'admin.frameFx.mode.float.label': 'Bay ra ngoài khung',
+  'admin.frameFx.mode.float.desc':
+    'Giống card, chữ to nhất, có thể đè khung bên cạnh',
+  'admin.frameFx.mode.badges.label': 'Huy hiệu hai bên',
+  'admin.frameFx.mode.badges.desc':
+    'Nhận vào bên trái tên, mất đi bên phải, gọn',
+  'admin.frameFx.mode.nudge.label': 'Số nhích lên mép khung',
+  'admin.frameFx.mode.nudge.desc': 'Nhích vài px rồi tan',
+  'admin.frameFx.mode.flash.label': 'Chỉ nháy viền',
+  'admin.frameFx.mode.flash.desc': 'Không chữ',
+  'admin.frameFx.mode.off.label': 'Tắt',
+  'admin.frameFx.mode.off.desc': 'Không hiện hiệu ứng trên khung tàu',
+  'admin.frameFx.maxTotalLabel': 'Số chữ bay tối đa cùng lúc',
+  'admin.frameFx.maxTotalExample':
+    '{count} = nhiều nhất {count} chữ bay cùng lúc trên cả màn hình',
+  'admin.frameFx.applyBtn': 'Áp dụng',
+  'admin.frameFx.undoBtn': 'Hoàn tác',
+  'admin.frameFx.statusDraft':
+    'Đang xem nháp: Trận vừa "{medium}" · Trận lớn "{large}" · Tối đa {max} (chưa lưu)',
+  'admin.frameFx.statusApplied':
+    'Đã áp dụng: Trận vừa "{medium}" · Trận lớn "{large}" · Tối đa {max}',
+  'admin.frameFx.statusCurrent':
+    'Đang dùng: Trận vừa "{medium}" · Trận lớn "{large}" · Tối đa {max}',
+  'admin.frameFx.statusImported':
+    'Đã tải và áp dụng bộ hiệu ứng: Trận vừa "{medium}" · Trận lớn "{large}" · Tối đa {max}',
+  'admin.frameFx.exportBtn': 'Lưu bộ hiệu ứng',
+  'admin.frameFx.importBtn': 'Tải bộ hiệu ứng',
+  'admin.frameFx.importInvalid':
+    'Tệp bộ hiệu ứng không hợp lệ. Không có thay đổi nào được áp dụng.',
+  'worldNews.security_band':
+    'An ninh tại {sector} chuyển từ {fromBand} sang {toBand} ({score}).',
+  'worldNews.pop_milestone':
+    'Dân số tại {sector} đạt mốc {toPct}% ({pop}).',
+  'worldNews.supply_low':
+    'Tiếp tế tại {sector} giảm dưới mức thấp ({supply}%).',
+  'map.raidNoticeIncoming': 'Tập kích! {sector} — còn {days} ngày tập kết',
+  'worldNews.raid_started':
+    'Tập kích! {sector} (từ {other}) — còn {days} ngày tập kết.',
+  'worldNews.raid_auto_win':
+    'Tập kích ở {sector}: hệ thống tự đánh — ta giữ vững căn cứ.',
+  'worldNews.raid_auto_lose':
+    'Tập kích ở {sector}: hệ thống tự đánh — ta thua (−{shieldLost} khiên).',
+  'worldNews.skirmish_win':
+    'Giao tranh nhỏ giữa {sector} và {other}: phe ta thắng.',
+  'worldNews.skirmish_lose':
+    'Giao tranh nhỏ giữa {sector} và {other}: phe ta thua (−{shieldLost} khiên).',
+  'worldNews.garrison_battle':
+    'Đồn trú tại {sector}: hỏng {damaged}, tổn thất {lost} GEAR.',
+  'worldNews.garrison_desertion':
+    'Thiếu tiền nuôi quân ở {sector}: 1 GEAR rời đi.',
+  'worldNews.wp_autocover':
+    '{sector} đổi {wp} WP → {cr} CR để trả lương đồn trú',
+  'worldNews.aid_base':
+    'Quỹ quốc gia gửi {cr} CR + {wp} WP cứu viện {sector}',
+  'worldNews.building_done':
+    'Hoàn thành {building} cấp {level} ở {sector}.',
+  'worldNews.mission_tuan_tra':
+    'Hoàn thành nhiệm vụ tuần tra quanh {sector}.',
+  'worldNews.mission_ho_tong':
+    'Hoàn thành hộ tống tiếp tế từ {sector} tới {other}.',
+  'worldNews.mission_trinh_sat':
+    'Trinh sát từ {sector} — cập nhật tình báo các căn cứ lân cận.',
+  'worldNews.mission_truy_quet':
+    'Hoàn thành truy quét từ {sector} vào {other}.',
+  'worldNews.manager_salary': 'Lương nhân sự −{amount} CR',
+  'worldNews.manager_unpaid_leave': '{name} rời vị trí do nợ lương.',
+  'worldNews.manager_base_lost_recall':
+    '{name} rút về dự bị sau khi mất {sector}.',
+  'prestage.lifeStatus': 'Tình hình: {band} ({score}/100)',
+  'prestage.lifeGarrison': 'Đồn trú {n} GEAR',
+  'prestage.lifeChiVien': 'Chi viện: {list}',
+  'prestage.lifeChiVienArrived': '{base} {n} (kịp)',
+  'prestage.lifeChiVienMissed': '{base} không kịp',
+  'library.title': 'Thư viện',
+  'library.subtab.pilots': 'Phi công',
+  'library.subtab.pilotsCount': 'Phi công · {count}',
+  'library.subtab.managersCount': 'Trưởng căn cứ · {count}',
+  'library.subtab.enemyCount': 'Phe địch · {count}',
+  'library.subtab.gear': 'GEAR',
+  'library.subtab.map': 'Bản đồ',
+  'library.comingSoon': 'Sắp có',
+  'library.collapseList': 'Thu gọn danh sách',
+  'library.expandList': 'Mở danh sách',
+  'library.collapseDetail': 'Thu gọn hồ sơ',
+  'library.expandDetail': 'Mở hồ sơ',
+  'library.searchPlaceholder': 'Tìm tên, mã, vai trò...',
+  'library.searchRosterPlaceholder': 'Tìm tên, mã, chức danh...',
+  'library.filterAll': 'Tất cả',
+  'library.imageCount': '{count} ảnh',
+  'library.storyBadge': 'TRUYỆN',
+  'library.noMatch': 'Không tìm thấy phi công phù hợp.',
+  'library.noMatchCharacter': 'Không tìm thấy nhân vật phù hợp.',
+  'library.fullscreen': 'Toàn màn hình',
+  'library.zoomIn': 'Phóng to',
+  'library.zoomOut': 'Thu nhỏ',
+  'library.prevImage': 'Ảnh trước',
+  'library.nextImage': 'Ảnh sau',
+  'library.scrollLeft': 'Cuộn trái',
+  'library.scrollRight': 'Cuộn phải',
+  'library.noImages': 'Chưa có ảnh được xác minh',
+  'library.noImagesBadge': 'Sắp có ảnh',
+  'library.noImagesSoon': 'Ảnh sẽ sớm được cập nhật',
+  'library.personaCode': 'Persona {code}',
+  'library.callsignLabel': 'Biệt hiệu: {callsign}',
+  'library.tab.overview': 'Tổng quan',
+  'library.tab.story': 'Câu chuyện · {count}',
+  'library.tab.gallery': 'Ảnh · {count}',
+  'library.tab.upcomingHint': 'Nội dung chi tiết sẽ có ở bản cập nhật tiếp theo.',
+  'library.personaHeading': 'Hồ sơ persona',
+  'library.personaNote': 'Chưa áp dụng trong trận',
+  'library.personaMissing': 'Phi công này chưa có bảng chỉ số persona.',
+  'library.traitsHeading': 'Thiên phú',
+  'library.traitPassive': 'Bị động',
+  'library.traitActive': 'Chủ động',
+  'library.infoHeading': 'Thông tin nhân vật',
+  'library.info.fullName': 'Họ tên',
+  'library.info.personaCode': 'Mã persona',
+  'library.info.role': 'Vai trò',
+  'library.info.gender': 'Giới tính',
+  'library.info.origin': 'Xuất thân',
+  'library.info.personality': 'Tính cách',
+  'library.info.callsign': 'Biệt hiệu',
+  'library.enemy.all': 'Tất cả',
+  'library.enemy.leaders': 'Lãnh đạo',
+  'library.enemy.managers': 'Trưởng căn cứ',
+  'library.enemy.archonChip': 'Chấp chính',
+  'library.roster.tabProfile': 'Hồ sơ',
+  'library.roster.roleHeading': 'Làm gì ở căn cứ',
+  'library.roster.bestAtHeading': 'Đặt ở đâu tốt nhất',
+  'library.roster.buffsHeading': 'Buff căn cứ',
+  'library.roster.weaknessHeading': 'Điểm yếu',
+  'library.roster.statsHeading': 'Chỉ số',
+  'library.roster.statsScaleNote': 'Thang 0–10',
+  'library.roster.originHeading': 'Xuất thân',
+  'library.roster.personalityHeading': 'Tính cách',
+  'library.roster.hireSalaryLine': 'Thuê {hire} CR · Lương {salary} CR/tháng',
+  'library.roster.priceAdminNote': 'Giá mặc định, Admin chỉnh được',
+  'library.roster.noCombatFooter': 'Trưởng căn cứ chỉ tác động con số của căn cứ, không có kỹ năng chiến đấu',
+  'library.roster.mirrorVssLink': 'Đối xứng: {code} {name}',
+  'library.roster.mirrorEnemyLink': 'Đối thủ bên địch: {code} {name}',
+  'library.leader.doctrineLabel': 'Học thuyết: {doctrine}',
+  'library.leader.doctrineEffectHeading': 'Tác động lên phe địch',
+  'library.leader.doctrineAdminNote': 'mặc định, Admin chỉnh được',
+  'library.leader.termLine': 'Nhiệm kỳ 12 tháng thế giới · tái cử theo Lòng dân · tối đa 3 nhiệm kỳ liên tiếp',
+  'library.loading': 'Đang tải thư viện phi công...',
+  'library.errorTitle': 'Không thể tải dữ liệu thư viện.',
+  'library.retry': 'Thử lại',
+  'library.staleNotice': 'Đang dùng bản đã lưu',
+  'library.backToList': 'Quay lại danh sách',
+  'library.wideView': 'Xem rộng',
+  'library.shrinkView': 'Thu nhỏ',
+  'library.exitWideView': 'Thoát xem rộng',
+  'library.close': 'Đóng',
+  'library.story.startReading': 'Bắt đầu đọc',
+  'library.story.continueReading': 'Đọc tiếp · Chương {chapter}',
+  'library.story.chapterMeta': '{words} chữ · khoảng {minutes} phút đọc',
+  'library.story.chapterNum': 'Chương {chapter}',
+  'library.story.statusProvisional': 'Bản tạm',
+  'library.story.statusApproved': 'Đã duyệt',
+  'library.story.statusInProgress': 'Đang hoàn thiện',
+  'library.story.empty': 'Truyện của nhân vật này đang được phát triển.',
+  'library.story.prevChapter': 'Chương trước',
+  'library.story.nextChapter': 'Chương sau',
+  'library.story.loadingChapter': 'Đang tải nội dung chương...',
+  'library.story.loadError': 'Không thể tải chương truyện này.',
+  'library.story.fontSmaller': 'A-',
+  'library.story.fontLarger': 'A+',
+  'library.story.fontSmallerAria': 'Giảm cỡ chữ',
+  'library.story.fontLargerAria': 'Tăng cỡ chữ',
+  'library.story.sceneLabel': 'Cảnh minh họa',
+  'library.gallery.empty': 'Chưa có ảnh nào trong mục này.',
+  'library.viewer.autoplay': 'Tự phát',
+  'library.viewer.pause': 'Tạm dừng',
+  'library.viewer.intervalSec': '{sec}s',
+  'library.viewer.intervalAria': 'Chu kỳ chuyển ảnh',
+  'library.viewer.shuffle': 'Ngẫu nhiên',
+  'library.viewer.pilotsBtn': 'Nhân vật ({count})',
+  'library.viewer.pilotsTitle': 'Nhân vật',
+  'library.viewer.selectAllPilots': 'Chọn tất cả ({count})',
+  'library.viewer.currentPilotOnly': 'Chỉ nhân vật đang xem',
+  'library.viewer.selectGroup': 'Chọn cả nhóm',
+  'library.viewer.group.pilot': 'Phi công',
+  'library.viewer.group.vss_manager': 'Trưởng căn cứ VSS',
+  'library.viewer.group.enemy_leader': 'Lãnh đạo phe địch',
+  'library.viewer.group.enemy_manager': 'Trưởng căn cứ phe địch',
+  'library.viewer.playingFooter': 'Đang phát: {pilots} nhân vật · {images} ảnh',
+  'library.viewer.fitFrame': 'Vừa khung',
+  'library.viewer.zoomOut': 'Thu nhỏ',
+  'library.viewer.zoomIn': 'Phóng to',
+  'library.viewer.hideUi': 'Ẩn giao diện',
+  'library.viewer.showUi': 'Hiện giao diện',
+  'library.viewer.infoBtn': 'Thông tin ảnh',
+  'library.viewer.infoTitle': 'Thông tin ảnh',
+  'library.viewer.infoPilot': 'Nhân vật',
+  'library.viewer.infoCategory': 'Phân loại / Tiêu đề',
+  'library.viewer.infoOriginalSize': 'Kích thước gốc',
+  'library.viewer.infoCurrentZoom': 'Thu phóng hiện tại',
+  'library.viewer.zoomFitLabel': 'Vừa khung ({pct}%)',
+  'library.viewer.emptyPlaylist': 'Chưa chọn nhân vật nào có ảnh.',
+  'library.viewer.menuOpen': 'Mở menu',
+  'library.viewer.menuClose': 'Đóng menu',
+  'library.viewer.resetChip': '{pct}% · Đặt lại',
+  'library.viewer.resetZoom': 'Đặt lại',
+  'library.autoSlide.play': 'Phát tự động',
+  'library.autoSlide.pause': 'Tạm dừng tự động',
+  'library.autoSlide.on': 'Tự chuyển',
+  'library.autoSlide.off': 'Dừng',
+  'admin.baselifeSection.switches.title': 'Công tắc tổng',
+  'admin.baselifeSection.switches.desc':
+    'Bật/tắt từng mảng đời sống căn cứ và nhịp cập nhật theo ngày thế giới',
+  'admin.baselifeSection.tiers.title': 'Cấp căn cứ',
+  'admin.baselifeSection.tiers.desc':
+    'Thông số 5 cấp căn cứ và cấp khởi điểm theo từng loại căn cứ',
+  'admin.baselifeSection.population.title': 'Dân cư',
+  'admin.baselifeSection.population.desc':
+    'Tỉ lệ sinh, tử, di cư, tổn thất khi tập kích và nhân lực vận hành GEAR',
+  'admin.baselifeSection.security.title': 'An ninh',
+  'admin.baselifeSection.security.desc':
+    '8 dải an ninh, tốc độ trôi điểm và các bước nhảy điểm khi có biến cố',
+  'admin.baselifeSection.clashes.title': 'Giao tranh',
+  'admin.baselifeSection.clashes.desc':
+    'Ngưỡng giao tranh biên giới, tỉ lệ tập kích và sát thương vây hãm',
+  'admin.baselife.resetBtn': 'Khôi phục mặc định',
+  'admin.baselife.switchHintOff': 'Tắt = game như hiện tại',
+  'admin.baselife.switches.life': 'Đời sống căn cứ (tổng)',
+  'admin.baselife.switches.security': 'Điểm & dải an ninh',
+  'admin.baselife.switches.clashes': 'Giao tranh & tập kích',
+  'admin.baselife.switches.garrison': 'Đồn trú căn cứ',
+  'admin.baselife.switches.chiVien': 'Chi viện giữa căn cứ',
+  'admin.baselife.switches.economy': 'Thuế & quỹ căn cứ',
+  'admin.baselife.switches.buildings': 'Công trình căn cứ',
+  'admin.baselife.switches.missions': 'Nhiệm vụ căn cứ',
+  'admin.baselife.switches.traits': 'Đặc điểm địa hình',
+  'admin.baselife.updateEveryDaysLabel': 'Nhịp cập nhật đời sống',
+  'admin.baselife.updateEvery1Day': 'Mỗi 1 ngày',
+  'admin.baselife.updateEvery3Days': 'Mỗi 3 ngày',
+  'admin.baselife.updateEveryEx':
+    'Đang đặt: cập nhật mỗi {days} ngày thế giới',
+  'admin.baselife.maxCatchUpDaysLabel': 'Số ngày bù tối đa',
+  'admin.baselife.maxCatchUpDaysEx':
+    'Rời lâu: tính bù tối đa {days} ngày khi quay lại',
+  'admin.baselife.newsSizeLabel': 'Số tin tức lưu tối đa',
+  'admin.baselife.newsSizeEx': 'Giữ tối đa {count} tin tức gần nhất',
+  'admin.baselife.tiers.colTier': 'Cấp',
+  'admin.baselife.tiers.colNameVi': 'Tên (VI)',
+  'admin.baselife.tiers.colSlots': 'Ô công trình',
+  'admin.baselife.tiers.colGarrisonStart': 'Đồn trú đầu',
+  'admin.baselife.tiers.colGarrisonCap': 'Trần đồn trú',
+  'admin.baselife.tiers.colPopCap': 'Trần dân số',
+  'admin.baselife.tiers.colIncomeMultPct': 'Thu nhập (%)',
+  'admin.baselife.tiers.colSiegeHpMultPct': 'HP vây hãm (%)',
+  'admin.baselife.tiers.startTierTitle': 'Cấp khởi điểm theo loại căn cứ',
+  'admin.baselife.tiers.tierOption': 'Cấp {tier} — {name}',
+  'admin.baselife.tiers.liveExample':
+    'Cấp 3 {name}: {slots} ô công trình, {garrisonStart}/{garrisonCap} GEAR, {popCap} dân',
+  'admin.baselife.population.birthPctPerDay': 'Sinh mỗi ngày (%)',
+  'admin.baselife.population.birthEx':
+    'An toàn + đủ tiếp tế: +{pct}% dân/ngày',
+  'admin.baselife.population.deathPctPerDay': 'Tử mỗi ngày (%)',
+  'admin.baselife.population.deathEx': 'Hao hụt tự nhiên: −{pct}% dân/ngày',
+  'admin.baselife.population.migrationPctPerDay': 'Di cư mỗi ngày (%)',
+  'admin.baselife.population.migrationEx':
+    'Khi vùng yên ổn: +{pct}%/ngày (bị đe doạ có thể âm)',
+  'admin.baselife.population.raidLossPct': 'Tổn thất khi bị tập kích (%)',
+  'admin.baselife.population.raidLossEx':
+    'Thua tập kích tại căn cứ {pop} dân: mất ~{lost} người',
+  'admin.baselife.population.crewPerGear': 'Nhân lực / 1 GEAR',
+  'admin.baselife.population.crewEx':
+    '6 GEAR đồn trú cần {crew} người vận hành',
+  'admin.baselife.population.startPopPct': 'Dân khởi điểm (% trần)',
+  'admin.baselife.population.startPopEx':
+    'Căn cứ trần {popCap} dân khởi đầu với {startPop} người',
+  'admin.baselife.population.liveExample':
+    '{popCap} dân, an toàn, đủ tiếp tế: ~{sign}{netPct}%/ngày (~{sign}{delta} người)',
+  'admin.baselife.security.bandsHeading': 'Bảng 8 dải an ninh (0–100)',
+  'admin.baselife.security.colBand': 'Dải',
+  'admin.baselife.security.colLabelVi': 'Tên (VI)',
+  'admin.baselife.security.colMin': 'Từ điểm',
+  'admin.baselife.security.colColorHex': 'Màu',
+  'admin.baselife.security.colAllyShips': 'Tàu ta (+/-)',
+  'admin.baselife.security.colEnemyShipPct': 'Tàu địch (%)',
+  'admin.baselife.security.colEnemyGear': 'GEAR địch (+/-)',
+  'admin.baselife.security.driftHeading': 'Tốc độ trôi điểm mỗi lần cập nhật',
+  'admin.baselife.security.enemyCapitalLabelVi': 'Nhãn thủ đô địch',
+  'admin.baselife.security.enemyCapitalLabelEx':
+    'Thủ đô địch luôn gắn nhãn "{label}"',
+  'admin.baselife.security.ourCapitalScore': 'Điểm cố định thủ đô ta',
+  'admin.baselife.security.ourCapitalScoreEx':
+    'Thủ đô phe ta giữ ở mức {score}/100',
+  'admin.baselife.security.perHostileNeighbour': 'Điểm / hàng xóm thù địch',
+  'admin.baselife.security.perHostileNeighbourEx':
+    'Giáp 2 căn cứ địch thường: +{pts} điểm/lần cập nhật',
+  'admin.baselife.security.strongNeighbourMult': 'Hệ số pháo đài / thủ đô địch',
+  'admin.baselife.security.strongNeighbourMultEx':
+    'Giáp 1 pháo đài địch: +{pts} điểm/lần cập nhật',
+  'admin.baselife.security.calmPerGarrisonGear': 'Giảm / 1 GEAR đồn trú',
+  'admin.baselife.security.calmPerGarrisonGearEx':
+    'Có 4 GEAR đồn trú: −{pts} điểm/lần cập nhật',
+  'admin.baselife.security.supplyGoodAt': 'Ngưỡng tiếp tế tốt (%)',
+  'admin.baselife.security.supplyGoodAtEx':
+    'Tiếp tế từ {pct}% trở lên được tính là đủ tiếp tế',
+  'admin.baselife.security.supplyGoodCalm': 'Giảm khi tiếp tế tốt',
+  'admin.baselife.security.supplyGoodCalmEx':
+    'Tiếp tế ≥ {at}%: giảm {pts} điểm/lần cập nhật',
+  'admin.baselife.security.supplyBadBelow': 'Ngưỡng thiếu tiếp tế (%)',
+  'admin.baselife.security.supplyBadBelowEx':
+    'Tiếp tế dưới {pct}% bắt đầu tăng bất ổn',
+  'admin.baselife.security.supplyBadStress': 'Tăng khi thiếu tiếp tế',
+  'admin.baselife.security.supplyBadStressEx':
+    'Tiếp tế < {below}%: tăng +{pts} điểm/lần cập nhật',
+  'admin.baselife.security.jumpsHeading': 'Bước nhảy điểm theo sự kiện',
+  'admin.baselife.security.jump.lostBattle': 'Thua trận tại căn cứ',
+  'admin.baselife.security.jump.unansweredRaid': 'Bỏ mặc tập kích',
+  'admin.baselife.security.jump.wonDefend': 'Thắng phòng thủ',
+  'admin.baselife.security.jump.patrolWin': 'Thắng tuần tra',
+  'admin.baselife.security.jump.supplyDelivered': 'Giao hàng tiếp tế',
+  'admin.baselife.security.jump.skirmishWon': 'Thắng giao tranh nhỏ',
+  'admin.baselife.security.jump.skirmishLost': 'Thua giao tranh nhỏ',
+  'admin.baselife.security.jumpEx': 'Biến cố xảy ra: {signed} điểm an ninh',
+  'admin.baselife.security.liveExample':
+    'Căn cứ giáp 2 căn cứ địch, 4 GEAR đồn trú, tiếp tế 80: {hostilePart} {garrisonPart} {supplyPart} = {totalPart} điểm/lần cập nhật',
+  'admin.baselife.clashes.minBandKey': 'Dải tối thiểu có giao tranh',
+  'admin.baselife.clashes.minBandEx':
+    'Từ mức "{band}" trở lên mới phát sinh giao tranh biên giới',
+  'admin.baselife.clashes.clashChanceAtMaxPct':
+    'Tỉ lệ giao tranh ở mức tối đa (%)',
+  'admin.baselife.clashes.clashChanceEx':
+    'Điểm an ninh 100: xác suất giao tranh {pct}% mỗi cặp giáp tuyến',
+  'admin.baselife.clashes.raidBandKey': 'Dải bắt đầu phát động tập kích',
+  'admin.baselife.clashes.raidBandEx':
+    'Từ mức "{band}" trở lên địch có thể phát động tập kích',
+  'admin.baselife.clashes.raidRatioPct': 'Tỉ lệ tập kích (%)',
+  'admin.baselife.clashes.raidRatioEx':
+    'Tối đa {pct}% số cặp giao tranh có thể thành đợt tập kích',
+  'admin.baselife.clashes.raidMin': 'Số đợt tập kích tối thiểu',
+  'admin.baselife.clashes.raidMinEx': 'Ít nhất {n} đợt khi kích hoạt',
+  'admin.baselife.clashes.raidMax': 'Số đợt tập kích tối đa',
+  'admin.baselife.clashes.raidMaxEx': 'Giới hạn trần {n} đợt cùng lúc',
+  'admin.baselife.clashes.musterDays': 'Số ngày tập kết trước tập kích',
+  'admin.baselife.clashes.musterDaysEx':
+    'Báo động trước {days} ngày để người chơi kịp vào thủ',
+  'admin.baselife.clashes.skirmishesPerUpdate':
+    'Số giao tranh nhỏ tối đa / cập nhật',
+  'admin.baselife.clashes.skirmishesEx':
+    'Mỗi lần cập nhật xử lý tối đa {n} cặp biên giới',
+  'admin.baselife.clashes.skirmishSiegeShieldDmg':
+    'Sát thương Khiên vây hãm / giao tranh',
+  'admin.baselife.clashes.shieldDmgEx':
+    'Bên thua giao tranh nhỏ mất {dmg} Khiên vây hãm',
+  'admin.baselife.clashes.skirmishSiegeHpDmg':
+    'Sát thương HP vây hãm / giao tranh',
+  'admin.baselife.clashes.hpDmgEx':
+    'Bên thua giao tranh nhỏ mất {dmg} HP vây hãm',
+  'admin.baselife.clashes.liveExample':
+    '{pairs} cặp giáp nhau x {ratio}% = tối đa {cap} đợt tập kích cần đánh; tập kết {days} ngày',
+  'map.life.securityScore': '{label} ({score}/100)',
+  'map.life.statsLine':
+    'Dân {pop} · Tiếp tế {supply}% · Quỹ {fund} CR · Đồn trú {ready}/{cap}',
+  'map.life.enterBaseBtn': 'Vào căn cứ',
+  'map.life.intelTitle': 'Tình báo chiến trường',
+  'map.life.intelHotPairsTitle': 'Điểm nóng biên giới',
+  'map.life.intelHotPairLine': '{allied} ↔ {hostile} · Căng thẳng {tension}',
+  'map.life.intelNoPairs': 'Chưa có cặp biên giới nào.',
+  'map.life.intelNewsTitle': 'Tin tức gần đây',
+  'map.life.intelNoNews': 'Chưa có tin tức đời sống nào.',
+  'map.life.intelDayPrefix': 'Ngày {day}',
+  'map.life.intelFallback': '{sector}: {kind}',
+  'map.life.tensionToggle': 'Hiện đường căng thẳng',
+  'map.life.skirmishLineWin': 'Đụng độ ở {sector} ↔ {other}: ta thắng, địch −1 GEAR',
+  'map.life.skirmishLineLose':
+    'Đụng độ ở {sector} ↔ {other}: ta thua (−{shieldLost} khiên)',
+  'admin.baselifeSection.garrison.title': 'Đồn trú',
+  'admin.baselifeSection.garrison.desc':
+    'Chi phí nuôi quân, tự bù, sửa chữa và quân hỗ trợ tại căn cứ.',
+  'admin.baselifeSection.chivien.title': 'Chi viện',
+  'admin.baselifeSection.chivien.desc':
+    'Tỉ lệ gửi quân, giữ nhà và xác suất chi viện kịp giữa các căn cứ.',
+  'admin.baselifeSection.supply.title': 'Tiếp tế',
+  'admin.baselifeSection.supply.desc':
+    'Mức tiếp tế khởi điểm, hao hụt theo ngày, mua bổ sung và giao hàng.',
+  'admin.baselifeSection.economy.title': 'Chia thu nhập',
+  'admin.baselifeSection.economy.desc':
+    'Chia 3 phần thu nhập (tổng 100%) và trần trợ cấp quốc gia mỗi tháng.',
+  'admin.baselifeSection.buildings.title': 'Công trình',
+  'admin.baselifeSection.buildings.desc':
+    'Thời gian xây, nhân lực, danh mục công trình và công trình có sẵn.',
+  'admin.baselifeSection.traits.title': 'Đặc điểm vị trí',
+  'admin.baselifeSection.traits.desc':
+    'Bảng 20 đặc điểm địa hình, giới hạn mỗi căn cứ và tỉ lệ không có.',
+  'admin.baselife.garrison.upkeepPerGearMonth': 'Bảo trì / 1 GEAR / tháng (CR)',
+  'admin.baselife.garrison.upkeepEx': '{cost} CR mỗi GEAR mỗi tháng',
+  'admin.baselife.garrison.recruitCost': 'Phí tuyển 1 GEAR (CR)',
+  'admin.baselife.garrison.recruitEx': 'Tuyển thêm 1 GEAR tốn {cost} CR',
+  'admin.baselife.garrison.autoRefill': 'Tự bù đồn trú',
+  'admin.baselife.garrison.autoRefillOn': 'Tự bù: Bật',
+  'admin.baselife.garrison.autoRefillOff': 'Tự bù: Tắt',
+  'admin.baselife.garrison.refillEveryDays': 'Chu kỳ tự bù (ngày)',
+  'admin.baselife.garrison.refillDaysEx': 'Mỗi {days} ngày hồi +1 GEAR nếu chưa đầy',
+  'admin.baselife.garrison.repairFee': 'Phí sửa 1 GEAR (CR)',
+  'admin.baselife.garrison.repairFeeEx': 'Sửa 1 GEAR hỏng tốn {cost} CR',
+  'admin.baselife.garrison.repairDays': 'Số ngày sửa 1 GEAR',
+  'admin.baselife.garrison.repairDaysEx': 'Mất {days} ngày để sửa xong',
+  'admin.baselife.garrison.joinDefendMax': 'Đồn trú tối đa vào trận thủ',
+  'admin.baselife.garrison.joinDefendEx': 'Tối đa {n} GEAR đồn trú tham gia thủ',
+  'admin.baselife.garrison.supportPerBarracksLevel': 'Ô quân hỗ trợ / cấp Doanh trại',
+  'admin.baselife.garrison.supportSlotsEx': 'Mỗi cấp Doanh trại mở {n} ô thuê thêm',
+  'admin.baselife.garrison.supportHireCost': 'Phí thuê 1 quân hỗ trợ (CR)',
+  'admin.baselife.garrison.supportHireEx': 'Thuê 1 đơn vị hỗ trợ tốn {cost} CR',
+  'admin.baselife.garrison.supportUpkeepMonth': 'Duy trì quân hỗ trợ / tháng (CR)',
+  'admin.baselife.garrison.supportUpkeepEx': 'Nuôi 1 quân hỗ trợ: {cost} CR/tháng',
+  'admin.baselife.garrison.liveExample':
+    '8 GEAR x {cost} CR = {total} CR/tháng nuôi quân',
+  'admin.baselife.chivien.sendPct': 'Tỉ lệ đồn trú gửi đi (%)',
+  'admin.baselife.chivien.sendEx': 'Gửi tối đa {pct}% số GEAR sẵn sàng',
+  'admin.baselife.chivien.keepPct': 'Tỉ lệ giữ lại tối thiểu (%)',
+  'admin.baselife.chivien.keepEx': 'Luôn giữ ít nhất {pct}% quân tại căn cứ gửi',
+  'admin.baselife.chivien.baseChancePct': 'Xác suất kịp cơ bản (%)',
+  'admin.baselife.chivien.baseChanceEx': 'Tỉ lệ gốc {pct}% kịp tới trận',
+  'admin.baselife.chivien.perExtraHopPct': 'Trừ mỗi bước thêm (%)',
+  'admin.baselife.chivien.perExtraHopEx': 'Mỗi bước xa thêm trừ {pct}%',
+  'admin.baselife.chivien.perDangerBandPct': 'Trừ mỗi bậc nguy hiểm (%)',
+  'admin.baselife.chivien.perDangerBandEx': 'Mỗi bậc an ninh xấu hơn trừ {pct}%',
+  'admin.baselife.chivien.relayBonusPct': 'Cộng qua Trạm tiếp sóng (%)',
+  'admin.baselife.chivien.relayBonusEx': 'Có Trạm tiếp sóng cộng thêm {pct}%',
+  'admin.baselife.chivien.capitalHops': 'Tầm chi viện Thủ đô (bước)',
+  'admin.baselife.chivien.capitalHopsEx': 'Thủ đô chi viện được trong {hops} bước',
+  'admin.baselife.chivien.liveExample':
+    'Hàng xóm cách 1 bước, mức Bình thường, có Trạm tiếp sóng: {base}% + {relay}% = {total}% kịp',
+  'admin.baselife.supply.start': 'Tiếp tế khởi điểm (%)',
+  'admin.baselife.supply.startEx': 'Căn cứ mới bắt đầu ở mức {pct}%',
+  'admin.baselife.supply.decayPerDay': 'Hao hụt bình thường / ngày (%)',
+  'admin.baselife.supply.decayPerDayEx': 'Mỗi ngày yên bình giảm {pct}%',
+  'admin.baselife.supply.decayUnderAttackPerDay': 'Hao hụt khi bị đánh / ngày (%)',
+  'admin.baselife.supply.decayAttackEx': 'Khi bị tập kích giảm {pct}%/ngày',
+  'admin.baselife.supply.buyCostPer10': 'Giá mua 10 tiếp tế (CR)',
+  'admin.baselife.supply.buyCostEx': 'Mua 10 đơn vị tiếp tế tốn {cost} CR',
+  'admin.baselife.supply.deliveredAmount': 'Lượng cộng khi giao hàng (%)',
+  'admin.baselife.supply.deliveredEx': 'Hoàn thành chuyến tiếp tế: +{amount}%',
+  'admin.baselife.supply.liveExample':
+    '{start}% − {decay}%/ngày: 10 ngày còn {left}%',
+  'admin.baselife.economy.splitBasePct': 'Quỹ căn cứ (%)',
+  'admin.baselife.economy.splitNationPct': 'Quốc gia (%)',
+  'admin.baselife.economy.splitCommanderPct': 'Ví chỉ huy (%)',
+  'admin.baselife.economy.splitFieldEx': '{pct}% thu nhập đổ vào phần này',
+  'admin.baselife.economy.subsidyCapPerMonth': 'Trần trợ cấp quốc gia / tháng (CR)',
+  'admin.baselife.economy.subsidyCapEx': 'Quốc gia bù tối đa {cap} CR/tháng',
+  'admin.baselife.economy.sumError':
+    'Tổng 3 phần phải bằng 100% (hiện tại: {sum}%).',
+  'admin.baselife.economy.saveBtn': 'Lưu chia thu nhập',
+  'admin.baselife.economy.savedFlash': 'Đã lưu chia thu nhập',
+  'admin.baselife.economy.liveExample':
+    '1.000 CR → {base} quỹ căn cứ · {nation} quốc gia · {cmd} ví chỉ huy',
+  'admin.baselife.buildings.baseBuildDays': 'Ngày xây gốc',
+  'admin.baselife.buildings.baseBuildDaysEx': 'Mất {days} ngày khi đủ nhân lực',
+  'admin.baselife.buildings.discountFirstN': 'Số công trình đầu được giảm',
+  'admin.baselife.buildings.discountFirstNEx': '{n} công trình đầu mỗi căn cứ',
+  'admin.baselife.buildings.discountPct': 'Giảm thời gian công trình đầu (%)',
+  'admin.baselife.buildings.discountPctEx': 'Giảm {pct}% thời gian xây',
+  'admin.baselife.buildings.staffPerLevel': 'Nhân lực mặc định / cấp',
+  'admin.baselife.buildings.staffPerLevelEx': 'Cần {staff} dân làm việc mỗi cấp',
+  'admin.baselife.buildings.liveExampleDiscounted':
+    'Theo cấu hình: {firstN} công trình đầu chỉ mất {discounted} ngày ({keepPct}% của {base}), từ công trình thứ {nextN} mất {base} ngày',
+  'admin.baselife.buildings.liveExampleFlat':
+    'Theo cấu hình: mọi công trình đều mất {base} ngày',
+  'admin.baselife.buildings.catalogHeading': 'Danh mục công trình',
+  'admin.baselife.buildings.colName': 'Tên công trình (VI / EN)',
+  'admin.baselife.buildings.colMaxLevel': 'Cấp tối đa',
+  'admin.baselife.buildings.colMinTier': 'Cấp căn cứ tối thiểu',
+  'admin.baselife.buildings.colCapitalOnly': 'Chỉ Thủ đô',
+  'admin.baselife.buildings.colCostByLevel': 'Chi phí từng cấp (CR)',
+  'admin.baselife.buildings.colStaff': 'Nhân lực / cấp',
+  'admin.baselife.buildings.prebuiltHeading': 'Công trình có sẵn theo cấp căn cứ',
+  'admin.baselife.buildings.prebuiltCount': '{count} công trình sẵn',
+  'admin.baselife.traits.oldMapNote':
+    'Đặc điểm đã tung cho căn cứ cũ giữ nguyên; bảng mới áp cho bản đồ mới',
+  'admin.baselife.traits.maxPerBase': 'Số đặc điểm tối đa / căn cứ',
+  'admin.baselife.traits.maxPerBaseEx': 'Mỗi căn cứ nhận tối đa {n} đặc điểm',
+  'admin.baselife.traits.chanceNonePct': 'Tỉ lệ không có đặc điểm (%)',
+  'admin.baselife.traits.chanceNoneEx': '{pct}% căn cứ sẽ không có đặc điểm nào',
+  'admin.baselife.traits.addRowBtn': 'Thêm đặc điểm',
+  'admin.baselife.traits.colNameVi': 'Tên (VI)',
+  'admin.baselife.traits.colNameEn': 'Tên (EN)',
+  'admin.baselife.traits.colPolarity': 'Tốt / Xấu',
+  'admin.baselife.traits.colWeight': 'Độ hiếm (Weight)',
+  'admin.baselife.traits.colEffects': 'Hiệu ứng số',
+  'admin.baselife.traits.colDelete': 'Xoá',
+  'admin.baselife.traits.positiveLabel': 'Tốt',
+  'admin.baselife.traits.negativeLabel': 'Xấu',
+  'admin.baselife.traits.hiddenFromIntel': 'Ẩn tình báo',
+  'admin.baselife.traits.newVi': 'Đặc điểm mới',
+  'admin.baselife.traits.newEn': 'New Trait',
+  'admin.baselife.traits.eff.defPct': 'Thủ %',
+  'admin.baselife.traits.eff.enemyShipPct': 'Tàu địch %',
+  'admin.baselife.traits.eff.pirateMult': 'Cướp biển x',
+  'admin.baselife.traits.eff.incomePct': 'Thu nhập %',
+  'admin.baselife.traits.eff.supplyDecayPct': 'Hao tiếp tế %',
+  'admin.baselife.traits.eff.popGrowthPct': 'Tăng dân %',
+  'admin.baselife.traits.eff.attractionPct': 'Thu hút %',
+  'admin.baselife.traits.eff.repairSpeedPct': 'Tốc độ sửa %',
+  'admin.baselife.traits.eff.chiVienPct': 'Chi viện %',
+  'admin.baselife.traits.eff.tensionRatePct': 'Tốc độ căng %',
+  'admin.baselife.traits.eff.shieldPctBoth': 'Khiên 2 bên %',
+  'admin.baselife.traits.eff.siegeShieldRegenPct': 'Hồi khiên siege %',
+  'admin.baselife.traits.eff.garrisonCapPlus': 'Trần đồn trú +',
+  'baseScreen.backToMap': '← Bản đồ',
+  'baseScreen.tierBadge': 'Cấp {tier} {name}',
+  'baseScreen.tab.overview': 'Tổng quan',
+  'baseScreen.overview.statusHeading': 'Trạng thái căn cứ',
+  'baseScreen.overview.securityLabel': 'An ninh',
+  'baseScreen.overview.supplyLabel': 'Tiếp tế',
+  'baseScreen.overview.popLine': 'Dân {pop} / {cap} ({rate}/ngày)',
+  'baseScreen.overview.fundHeading': 'Tài chính căn cứ',
+  'baseScreen.overview.fundAmount': 'Quỹ căn cứ {fund} CR',
+  'baseScreen.overview.fundAmountWithWp': 'Quỹ: {fund} CR · {wp} WP',
+  'baseScreen.overview.battleMonthLine':
+    'Chiến công tháng này: +{cr} CR · +{wp} WP ({n} trận)',
+  'baseScreen.overview.incomeSplitLine':
+    '+{monthly}/tháng · chia {base}/{nation}/{cmd}',
+  'baseScreen.overview.newsHeading': 'Tin tức căn cứ gần đây',
+  'baseScreen.overview.noNews': 'Chưa có tin tức nào về căn cứ này.',
+  'baseScreen.traitPolarity.positive': 'Đặc điểm tốt',
+  'baseScreen.traitPolarity.negative': 'Đặc điểm xấu',
+  'baseScreen.traitNoEffects': 'Không có chỉ số cộng thêm',
+  'baseScreen.tab.forces': 'Quân',
+  'baseScreen.forces.garrisonHeading': 'Đồn trú {count}/{cap}',
+  'baseScreen.forces.supportHeading': 'Lực lượng hỗ trợ {count}/{cap}',
+  'baseScreen.forces.supplyHeading': 'Tiếp tế {supply}%',
+  'baseScreen.forces.statusReady': 'Sẵn sàng',
+  'baseScreen.forces.statusRepairing': 'Đang sửa · còn {duration}',
+  'baseScreen.forces.statusEmpty': 'Trống',
+  'baseScreen.forces.recruitBaseBtn': 'Tuyển thêm · {cost} CR (quỹ căn cứ)',
+  'baseScreen.forces.buyCommanderBtn': 'Mua bằng ví chỉ huy',
+  'baseScreen.forces.hireBaseBtn': 'Thuê · {cost} CR (quỹ căn cứ)',
+  'baseScreen.forces.buySupplyBaseBtn': 'Mua +10% · {cost} CR (quỹ căn cứ)',
+  'baseScreen.forces.autoRefillLabel': 'Tự bổ sung',
+  'baseScreen.forces.autoRefillOn': 'Bật',
+  'baseScreen.forces.autoRefillOff': 'Tắt',
+  'baseScreen.forces.autoRefillOverride': 'Riêng căn cứ',
+  'baseScreen.forces.autoRefillDefault': 'Theo Admin',
+  'baseScreen.forces.reasonSwitchOff': 'Chưa bật kinh tế căn cứ',
+  'baseScreen.forces.reasonCapReached': 'Đủ biên chế',
+  'baseScreen.forces.reasonSupplyFull': 'Tiếp tế đã đầy 100%',
+  'baseScreen.forces.reasonNoCrew': 'Thiếu nhân lực (cần {need} dân)',
+  'baseScreen.forces.reasonNoMoney': 'Không đủ tiền',
+  'baseScreen.forces.reasonNoMoneyBase': 'Quỹ căn cứ không đủ tiền',
+  'baseScreen.forces.reasonNoMoneyCmd': 'Ví chỉ huy không đủ tiền',
+  'baseScreen.forces.resultRecruitOk': 'Đã tuyển 1 GEAR',
+  'baseScreen.forces.resultSupportOk': 'Đã thuê 1 GEAR hỗ trợ',
+  'baseScreen.forces.resultSupplyOk': 'Đã mua +10% tiếp tế',
+  'baseScreen.forces.slotLevel': 'Lv.{level}',
+  'baseScreen.forces.slotNumber': 'Ô #{index}',
+  'baseScreen.tab.buildings': 'Công trình',
+  'baseScreen.buildings.switchOff': 'Chưa bật công trình căn cứ',
+  'baseScreen.buildings.staffLine':
+    'Nhân sự: {needed} / {available} dân đang làm việc',
+  'baseScreen.buildings.slotsLine': 'Ô xây: {used}/{total}',
+  'baseScreen.buildings.levelBadge': 'Cấp {level}/{max}',
+  'baseScreen.buildings.prebuiltTag': 'Có sẵn',
+  'baseScreen.buildings.cardStaff': 'Nhân sự {allocated}/{needed}',
+  'baseScreen.buildings.upgradeBtn': 'Nâng cấp · {cost} CR · {days} ngày',
+  'baseScreen.buildings.maxLevelBtn': 'Đã đạt cấp tối đa',
+  'baseScreen.buildings.inProgressText': 'Đang xây · còn {duration}',
+  'baseScreen.buildings.cancelBtn': 'Huỷ (hoàn 50%)',
+  'baseScreen.buildings.emptySlotTitle': 'Ô #{index} · Trống',
+  'baseScreen.buildings.emptyAddBtn': '+ Xây',
+  'baseScreen.buildings.dialogTitle': 'Chọn công trình để xây',
+  'baseScreen.buildings.dialogClose': 'Đóng',
+  'baseScreen.buildings.dialogEmpty': 'Không còn công trình khả dụng.',
+  'baseScreen.buildings.rowCostDays': '{cost} CR · {days} ngày',
+  'baseScreen.buildings.buildBaseBtn': 'Xây bằng quỹ căn cứ',
+  'baseScreen.buildings.buildCmdBtn': 'Xây bằng ví chỉ huy',
+  'baseScreen.buildings.resultStarted': 'Đã bắt đầu xây {name}',
+  'baseScreen.buildings.resultCancelled': 'Đã huỷ xây {name} (hoàn 50%)',
+  'baseScreen.buildings.reasonSwitchOff': 'Chưa bật công trình căn cứ',
+  'baseScreen.buildings.reasonNoSlot': 'Hết ô xây dựng',
+  'baseScreen.buildings.reasonOneAtATime': 'Đang có công trình đang xây',
+  'baseScreen.buildings.reasonMoney': 'Không đủ tiền',
+  'baseScreen.buildings.reasonMoneyBase': 'Quỹ căn cứ không đủ tiền',
+  'baseScreen.buildings.reasonMoneyCmd': 'Ví chỉ huy không đủ tiền',
+  'baseScreen.buildings.reasonTier': 'Chưa đủ cấp căn cứ',
+  'baseScreen.buildings.reasonCapitalOnly': 'Chỉ xây tại Thủ phủ',
+  'baseScreen.buildings.reasonNotForCapital': 'Không áp dụng cho Thủ phủ',
+  'baseScreen.buildings.reasonMaxLevel': 'Đã đạt cấp tối đa',
+  'baseScreen.buildings.reasonUnknown': 'Công trình không tồn tại',
+  'baseScreen.buildings.eff.popCapPct': '{val}% sức chứa dân',
+  'baseScreen.buildings.eff.repairFeePct': '{val}% phí sửa tàu',
+  'baseScreen.buildings.eff.repairDays': '{val} ngày sửa tàu',
+  'baseScreen.buildings.eff.supplyDecayPct': '{val}% hao hụt tiếp tế',
+  'baseScreen.buildings.eff.tierUp': '{val} cấp căn cứ hiệu lực',
+  'baseScreen.buildings.eff.supportBarracks': '{val} cấp doanh trại hỗ trợ',
+  'baseScreen.buildings.eff.supportSlots': '{val} ô lực lượng hỗ trợ',
+  'baseScreen.buildings.eff.incomePct': '{val}% thu nhập căn cứ',
+  'baseScreen.buildings.eff.popGrowthPct': '{val}% tốc độ tăng dân',
+  'baseScreen.buildings.eff.attractionPct': '{val}% thu hút nhập cư',
+  'baseScreen.buildings.eff.garrisonCapPlus': '{val} trần đồn trú',
+  'baseScreen.buildings.eff.chiVienPct': '{val}% tỉ lệ chi viện',
+  'baseScreen.buildings.eff.tensionRatePct': '{val}% tốc độ căng thẳng',
+  'baseScreen.buildings.eff.defPct': '{val}% thủ căn cứ',
+  'baseScreen.buildings.eff.enemyShipPct': '{val}% tàu địch',
+  'baseScreen.buildings.eff.shieldPctBoth': '{val}% khiên hai bên',
+  'baseScreen.buildings.eff.siegeShieldRegenPct': '{val}% hồi khiên siege',
+  'baseScreen.tab.missions': 'Nhiệm vụ',
+  'baseScreen.missions.headerCount': 'Nhiệm vụ ({count}/{max})',
+  'baseScreen.missions.empty':
+    'Chưa có nhiệm vụ. Bảng nhiệm vụ làm mới mỗi 5 ngày thế giới.',
+  'baseScreen.missions.kind.tuan_tra': 'Tuần tra',
+  'baseScreen.missions.kind.ho_tong': 'Hộ tống tiếp tế',
+  'baseScreen.missions.kind.trinh_sat': 'Trinh sát',
+  'baseScreen.missions.kind.truy_quet': 'Truy quét',
+  'baseScreen.missions.effect.tuan_tra': 'Trận {size} vs {size} · An ninh {jump}',
+  'baseScreen.missions.effect.ho_tong': 'Chở +{amount} tiếp tế đến {target}',
+  'baseScreen.missions.effect.trinh_sat':
+    'Tốn {cost} CR từ quỹ căn cứ · lộ thông tin hàng xóm {days} ngày',
+  'baseScreen.missions.effect.truy_quet':
+    'Trận {size} vs {size} vs {target} · điểm địch −{scoreDrop}, đồn trú địch −1',
+  'baseScreen.missions.reward': 'Thưởng {credits} CR + {wp} WP',
+  'baseScreen.missions.expires': 'Hết hạn sau {duration}',
+  'baseScreen.missions.deployBtn': 'Xuất kích',
+  'baseScreen.missions.executeBtn': 'Thực hiện',
+  'baseScreen.missions.insufficientFund': 'Quỹ căn cứ không đủ',
+  'baseScreen.missions.scoutSuccess':
+    'Đã trinh sát — lộ thông tin các căn cứ lân cận trong {days} ngày.',
+  'baseScreen.missions.reasonSwitchOff': 'Chưa bật nhiệm vụ căn cứ',
+  'baseScreen.missions.reasonNoMission': 'Nhiệm vụ không còn hiệu lực',
+  'map.life.intelHostileLine':
+    'Tình báo: Đồn trú {ready} GEAR · Điểm {score}/100 · còn {days} ngày',
+  'admin.threat.sectionTitle': 'Cảnh giác & sức mạnh địch',
+  'admin.threat.sectionDesc':
+    'Địch mạnh lên theo số căn cứ anh chiếm, và hai chỉ số dùng chung cho sự kiện',
+  'admin.threat.enemyCountEnabled': 'Số tàu địch (%)',
+  'admin.threat.enemyGearEnabled': 'Cấp GEAR địch (+N)',
+  'admin.threat.offSkipsEvents': 'Tắt = mọi sự kiện có chỉ số này bị bỏ qua',
+  'admin.threat.alertEnabled': 'Cảnh giác',
+  'admin.threat.statusActive':
+    'Anh đã chiếm {captured} căn cứ → Mức {level}: +{shipPct}% tàu, GEAR +{gearPlus}',
+  'admin.threat.statusBelow': 'Chưa tới mức 1 (cần {min} căn cứ)',
+  'admin.threat.statusNoTiers': 'Chưa có mức cảnh giác',
+  'admin.threat.tiersTitle': 'Bảng mức cảnh giác',
+  'admin.threat.colMinBases': 'Từ … căn cứ',
+  'admin.threat.colShipPct': '+% tàu',
+  'admin.threat.colGearPlus': '+GEAR',
+  'admin.threat.colExample': 'Ví dụ trực tiếp',
+  'admin.threat.tierExample': 'trận 6 tàu → {out} tàu',
+  'admin.threat.removeTier': 'Xoá',
+  'admin.threat.addTier': '+ Thêm mức',
+  'admin.threat.maxShipPct': 'Tối đa % tàu',
+  'admin.threat.maxShipPctEx': 'Tối đa: trận 6 tàu → {out} tàu',
+  'admin.threat.maxGearPlus': 'Tối đa GEAR +',
+  'admin.threat.maxGearPlusEx': 'GEAR Lv.10 + {plus} → Lv.{out}',
+  'admin.threat.minPlusOneShip': 'Luôn thêm ít nhất 1 tàu khi % > 0',
+  'admin.threat.minPlusOneShipEx': '4 tàu +10% → {out} tàu',
+  'admin.threat.rewardSharePct': 'Tỉ lệ thưởng (%)',
+  'admin.threat.rewardSharePctEx': '+20% tàu → +{share}% EXP và Credit',
+  'admin.threat.kindsTitle': 'Loại trận áp dụng Cảnh giác',
+  'admin.threat.kind.assault': 'Tấn công',
+  'admin.threat.kind.defend': 'Phòng thủ',
+  'admin.threat.kind.patrol': 'Tuần tra',
+  'admin.threat.kind.mission': 'Nhiệm vụ',
+  'admin.threat.kind.event': 'Sự kiện & cướp biển',
+  'admin.threat.resetBtn': 'Khôi phục mặc định',
+  'admin.threat.resetFlash': 'Đã khôi phục mặc định Cảnh giác & sức mạnh địch',
+  'admin.events.modLevelLabel': 'Giá trị (cấp)',
+  'admin.events.modLevelEx': 'Hiển thị: {phrase}',
+  'admin.events.threatSwitchOffWarn':
+    'Chỉ số này đang TẮT ở mục Cảnh giác & sức mạnh địch',
+  'admin.nationSection.switches.title': 'Công tắc Quốc gia',
+  'admin.nationSection.switches.desc':
+    'Bật hoặc tắt từng cơ chế Quốc gia (tắt hết = game như hiện tại)',
+  'admin.nationSection.hr.title': 'Ghế & nhân sự',
+  'admin.nationSection.hr.desc':
+    'Số ghế theo cấp, nguồn ứng viên, lương dự bị và tự bổ nhiệm trưởng căn cứ',
+  'admin.nationSection.managerEffects.title': 'Hiệu lực trưởng căn cứ',
+  'admin.nationSection.managerEffects.desc':
+    'Chỉnh các dòng hiệu lực cho 20 trưởng căn cứ VSS và phe địch',
+  'admin.nation.resetBtn': 'Khôi phục mặc định',
+  'admin.nation.switchHintOff': 'Tắt = game như hiện tại',
+  'admin.nation.switches.managers': 'Trưởng căn cứ VSS',
+  'admin.nation.switches.hr': 'Tuyển & điều động nhân sự',
+  'admin.nation.switches.subsidyInbox': 'Hộp thư phê duyệt',
+  'admin.nation.switches.withdraw': 'Rút quỹ quốc gia',
+  'admin.nation.switches.policies': 'Chính sách quốc gia',
+  'admin.nation.switches.council': 'Hội đồng đề xuất',
+  'admin.nation.switches.enemyLeaders': 'Lãnh đạo phe địch',
+  'admin.nation.switches.enemyManagers': 'Trưởng căn cứ phe địch',
+  'admin.nation.switches.battleFund': 'Thưởng trận về căn cứ',
+  'admin.nation.switches.wpExchange': 'Đổi WP → CR',
+  'admin.nation.switches.battleFundNeedsEconomy':
+    'Cần bật Kinh tế căn cứ (Admin > Căn cứ > Công tắc)',
+  'admin.nation.hr.seatsTitle': 'Số ghế theo cấp căn cứ',
+  'admin.nation.hr.seatsEx': 'Thủ đô {capital} ghế, căn cứ khác {other} ghế',
+  'admin.nation.hr.seatsExMixed':
+    'Cấp 1→5: {t1}/{t2}/{t3}/{t4}/{t5} ghế (Thủ đô {t5} ghế)',
+  'admin.nation.hr.candidatesPerMonth': 'Ứng viên mới mỗi tháng',
+  'admin.nation.hr.candidatesPerMonthEx': 'Mỗi tháng ra {n} ứng viên mới để tuyển',
+  'admin.nation.hr.reserveSalaryPct': 'Lương dự bị (%)',
+  'admin.nation.hr.reserveSalaryPctEx':
+    'Dự bị nhận {pct}%: Gideon {full} → {pay} CR/tháng',
+  'admin.nation.hr.transferDays': 'Ngày điều chuyển',
+  'admin.nation.hr.transferDaysEx': 'Điều chuyển mất {days} ngày thế giới',
+  'admin.nation.hr.unpaidMonthsToLeave': 'Số tháng nợ lương để rời',
+  'admin.nation.hr.unpaidMonthsToLeaveEx':
+    'Quỹ cạn: nợ lương {months} tháng thì trưởng căn cứ tự rời vị trí',
+  'admin.nation.hr.autoAssign': 'Tự bổ nhiệm vào ghế trống',
+  'admin.nation.hr.autoAssignOnHint':
+    'Bật = cuối tháng tự bổ nhiệm vào ghế trống theo trọng số ưu tiên',
+  'admin.nation.hr.autoAssignOffHint': 'Tắt = chỉ bổ nhiệm thủ công',
+  'admin.nation.hr.autoHireKeepFundPct': 'Giữ quỹ tối thiểu khi tự tuyển (%)',
+  'admin.nation.hr.autoHireKeepFundPctEx':
+    'Quỹ 100.000 CR: giữ {keep} CR ({pct}%), chi tối đa {spend} CR',
+  'admin.nation.hr.needWeightsTitle': 'Trọng số nhu cầu theo lĩnh vực',
+  'admin.nation.hr.needWeightEx': 'Trọng số {val} → chiếm {share}% ưu tiên',
+  'admin.nation.managerEffects.enemyMirrorNote':
+    'Trưởng căn cứ phe địch dùng hiệu lực của người tương ứng (E01 = M01)',
+  'admin.nation.managerEffects.count': '{count} trưởng căn cứ VSS',
+  'admin.nation.managerEffects.laterTag': 'chờ PHẦN 2',
+  'admin.nation.managerEffects.addBtn': '+ Thêm',
+  'admin.nation.managerEffects.deleteLabel': 'Xoá dòng hiệu lực',
+  'admin.nation.managerEffects.empty': 'Chưa có hiệu lực nào',
+  'command.title': 'Bộ chỉ huy VSS',
+  'command.tab.overview': 'Tổng quan',
+  'command.tab.events': 'Sự kiện',
+  'command.tab.bases': 'Căn cứ',
+  'command.tab.staff': 'Nhân sự',
+  'command.tab.log': 'Nhật ký',
+  'command.events.running': 'Đang chạy ({count})',
+  'command.events.upcoming': 'Sắp tới ({count})',
+  'command.events.ended': 'Đã qua ({count})',
+  'command.events.nextLine': 'Event kế tiếp: {name} trong {wait}',
+  'command.events.startsIn': 'Bắt đầu sau {wait}',
+  'command.events.empty': 'Chưa có sự kiện nào',
+  'command.overview.banner': 'Tổng chỉ huy · {commander} · Liên Minh VSS',
+  'command.overview.nationFundLabel': 'Quỹ quốc gia',
+  'command.overview.monthlySplit': '+{gain}/tháng (chia {basePct}/{nationPct}/{commanderPct})',
+  'command.overview.monthlySplitSigned': '{gain}/tháng (chia {basePct}/{nationPct}/{commanderPct})',
+  'command.overview.alliedCount': 'Căn cứ ta {count}',
+  'command.overview.raidCount': 'Bị tập kích {count}',
+  'command.overview.managerSeats': 'Trưởng căn cứ {occupied}/{seats} ghế',
+  'command.overview.managerSalary': 'Lương nhân sự {amount} CR/tháng',
+  'command.overview.recentNewsTitle': 'Tin thế giới mới nhất',
+  'command.overview.seeAll': 'Xem tất cả',
+  'command.overview.emptyNews': 'Chưa có tin thế giới nào.',
+  'command.bases.colBase': 'Căn cứ',
+  'command.bases.colTier': 'Cấp',
+  'command.bases.colSecurity': 'An ninh',
+  'command.bases.colFund': 'Quỹ',
+  'command.bases.colGarrison': 'Đồn trú',
+  'command.bases.colSupply': 'Tiếp tế',
+  'command.bases.colManagers': 'Trưởng căn cứ',
+  'command.bases.colBuilding': 'Đang xây',
+  'command.bases.colAction': 'Hành động',
+  'command.bases.deputy': 'Phó quan',
+  'command.bases.buildingProgress': '{name}… còn {days} ngày',
+  'command.bases.empty': 'Chưa có căn cứ đồng minh nào.',
+  'command.bases.fundCrWp': '{cr} CR · {wp} WP',
+  'command.bases.statusUnderAttack': 'Đang bị tấn công',
+  'command.bases.statusBesieged': 'Bị vây',
+  'command.bases.statusDanger': 'Nguy hiểm',
+  'command.bases.aidBtn': 'Cứu viện khẩn cấp',
+  'command.bases.aidConfirm': 'Đã gửi {cr} CR · {wp} WP cứu viện {base}.',
+  'command.aidDialog.title': 'Hỗ trợ khẩn cấp cho căn cứ {base}',
+  'command.aidDialog.nationFundLine': 'Quỹ quốc gia: {cr} CR · {wp} WP',
+  'command.aidDialog.baseFundLine': 'Căn cứ đang có: {cr} CR · {wp} WP',
+  'command.aidDialog.maxLine':
+    'Tối đa mỗi lần gửi: {pct}% quỹ hiện có = {cr} CR · {wp} WP',
+  'command.aidDialog.crLabel': 'CR',
+  'command.aidDialog.wpLabel': 'WP',
+  'command.aidDialog.maxBtn': 'Tối đa',
+  'command.aidDialog.previewLine':
+    'Sau khi gửi: quỹ quốc gia còn {nationCr} CR · {nationWp} WP — căn cứ có {baseCr} CR · {baseWp} WP',
+  'command.aidDialog.overCap': 'Vượt mức tối đa mỗi lần ({pct}%)',
+  'command.aidDialog.submitBtn': 'Gửi hỗ trợ',
+  'command.aidDialog.cancelBtn': 'Hủy',
+  'command.aidDialog.reason.switch_off': 'Kinh tế căn cứ đang tắt',
+  'command.aidDialog.reason.not_allied': 'Căn cứ không còn thuộc phe ta',
+  'command.aidDialog.reason.invalid_amount': 'Nhập ít nhất 1 CR hoặc 1 WP để gửi',
+  'command.aidDialog.reason.no_money': 'Quỹ quốc gia không đủ CR hoặc WP',
+  'command.aidDialog.reason.over_cap': 'Vượt mức tối đa mỗi lần ({pct}%)',
+  'command.log.filter.all': 'Tất cả',
+  'command.log.filter.raid': 'Tập kích',
+  'command.log.filter.clash': 'Xung đột',
+  'command.log.filter.mission': 'Nhiệm vụ',
+  'command.log.empty': 'Không có nhật ký phù hợp.',
+  'command.chip.notVisible': 'Chưa thấy căn cứ này',
+  'command.staff.autoAssign': 'Tự động bổ nhiệm',
+  'command.staff.autoOn': 'Bật',
+  'command.staff.autoOff': 'Tắt',
+  'command.staff.groupActive': 'Đang nhiệm ({count})',
+  'command.staff.groupReserve': 'Dự bị ({count})',
+  'command.staff.groupCandidates': 'Ứng viên tháng này ({count})',
+  'command.staff.emptyGroup': 'Chưa có nhân sự trong nhóm này.',
+  'command.staff.showMore': 'Xem thêm ({count})',
+  'command.staff.showLess': 'Thu gọn',
+  'command.staff.stationedAt': 'Ở: {base} · Phù hợp {fit}%',
+  'command.staff.inTransfer': 'Đang tới {base} · còn {days} ngày',
+  'command.staff.salaryMonth': 'Lương {amount} CR/tháng',
+  'command.staff.laterTag': 'chờ PHẦN 2',
+  'command.staff.stat.military': 'Quân sự',
+  'command.staff.stat.economy': 'Kinh tế',
+  'command.staff.stat.logistics': 'Hậu cần',
+  'command.staff.stat.civil': 'Dân sinh',
+  'command.staff.stat.intel': 'Tình báo',
+  'command.staff.payerLabel': 'Nguồn trả',
+  'command.staff.payerNation': 'Quỹ quốc gia',
+  'command.staff.payerCommander': 'Ví chỉ huy',
+  'command.staff.btnHire': 'Tuyển · {cost} CR',
+  'command.staff.btnAssign': 'Bổ nhiệm…',
+  'command.staff.btnTransfer': 'Điều chuyển…',
+  'command.staff.btnRecall': 'Rút về dự bị',
+  'command.staff.btnLock': 'Khoá',
+  'command.staff.btnUnlock': 'Mở khoá',
+  'command.staff.btnDismiss': 'Sa thải',
+  'command.staff.lockedBadge': 'Đã khoá',
+  'command.staff.pickerTitle': 'Chọn căn cứ bổ nhiệm · {name}',
+  'command.staff.pickerClose': 'Đóng',
+  'command.staff.pickerEmpty': 'Không có căn cứ đồng minh khả dụng.',
+  'command.staff.seatEmpty': 'ghế trống',
+  'command.staff.seatReplaceable': 'thay thế được',
+  'command.staff.seatCurrent': 'đang ở đây',
+  'command.staff.pickerRow': '{base} · {seat} · Phù hợp {fit}%',
+  'command.staff.bestFit': 'Phù hợp tốt nhất {fit}%',
+  'command.staff.reason.switch_off': 'Chức năng đang tắt (switch_off)',
+  'command.staff.reason.not_allied': 'Không phải căn cứ đồng minh (not_allied)',
+  'command.staff.reason.no_money': 'Không đủ kinh phí (no_money)',
+  'command.staff.reason.seat_full_locked': 'Ghế đã đầy và bị khoá (seat_full_locked)',
+  'command.staff.reason.in_transfer': 'Đang điều chuyển (in_transfer)',
+  'command.staff.reason.invalid_manager': 'Nhân vật không hợp lệ',
+  'command.staff.reason.already_hired': 'Đã được tuyển rồi',
+  'command.staff.reason.not_hired': 'Chưa được tuyển',
+  'baseScreen.overview.managerPrefix': 'Trưởng căn cứ:',
+  'baseScreen.overview.managerDeputy': 'Phó quan (chưa có trưởng căn cứ)',
+  'command.tab.fund': 'Quỹ quốc gia',
+  'command.tab.inbox': 'Hộp thư',
+  'command.fund.balanceLabel': 'Quỹ quốc gia hiện có',
+  'command.fund.wpBalanceLine': 'Quỹ WP quốc gia: {amount} WP',
+  'command.fund.commanderCredits': 'Ví chỉ huy: {amount} CR',
+  'command.fund.lastMonthLine':
+    'Tháng trước: {income} thu từ căn cứ · {subsidy} trợ cấp · {salary} lương nhân sự',
+  'command.fund.depositTitle': 'Nạp từ ví chỉ huy',
+  'command.fund.depositBtn': 'Nạp từ ví chỉ huy',
+  'command.fund.withdrawTitle': 'Rút về ví chỉ huy',
+  'command.fund.withdrawBtn': 'Rút về ví',
+  'command.fund.amountPlaceholder': 'Nhập số CR',
+  'command.fund.withdrawLimitLine':
+    'Tháng này rút tối đa {limit} CR ({pct}% quỹ, trần {cap}) · đã rút {taken}',
+  'command.fund.wpNote': 'WP của quốc gia không rút được',
+  'command.fund.wpExchange.title': 'Đổi WP → CR',
+  'command.fund.wpExchange.statusLine': 'Có thể đổi: {remaining} / {cap} WP',
+  'command.fund.wpExchange.hint':
+    'Hạn mức = tổng các căn cứ đang giữ · làm mới đầu tháng · 1 WP = {rate} CR',
+  'command.fund.wpExchange.placeholder': 'Nhập số WP',
+  'command.fund.wpExchange.preview': '{wp} WP → {cr} CR',
+  'command.fund.wpExchange.btn': 'Đổi',
+  'command.fund.wpExchange.exhausted': 'Hết hạn mức — tháng sau quay lại',
+  'command.fund.ledgerTitle': 'Sổ cái gần nhất ({count})',
+  'command.fund.ledgerEmpty': 'Chưa có giao dịch quỹ quốc gia nào.',
+  'command.fund.dayLabel': 'Ngày {day}',
+  'command.fund.kind.income': 'Thu từ căn cứ',
+  'command.fund.kind.subsidy_auto': 'Trợ cấp tự động',
+  'command.fund.kind.subsidy_inbox': 'Trợ cấp phê duyệt',
+  'command.fund.kind.salary': 'Lương nhân sự',
+  'command.fund.kind.hire': 'Tuyển nhân sự',
+  'command.fund.kind.deposit': 'Chỉ huy nạp quỹ',
+  'command.fund.kind.withdraw': 'Rút về ví chỉ huy',
+  'command.fund.kind.battle_tax': 'Thuế chiến trận',
+  'command.fund.kind.wp_exchange': 'Đổi WP sang CR',
+  'command.fund.kind.aid_base': 'Cứu viện căn cứ',
+  'command.fund.kind.merchant': 'Thương nhân',
+  'command.fund.reason.switch_off': 'Chức năng đang tắt',
+  'command.fund.reason.invalid_amount': 'Số tiền không hợp lệ',
+  'command.fund.reason.not_enough_money': 'Ví chỉ huy không đủ CR',
+  'command.fund.reason.no_money': 'Quỹ quốc gia không đủ CR',
+  'command.fund.reason.limit_exceeded': 'Vượt hạn mức rút tháng này',
+  'command.fund.reason.no_wp': 'Quỹ WP trống',
+  'command.fund.reason.bad_amount': 'Số WP không hợp lệ',
+  'command.fund.reason.cap_reached': 'Hết hạn mức — tháng sau quay lại',
+  'command.inbox.emptyOpen': 'Không có yêu cầu nào đang chờ duyệt.',
+  'command.inbox.kind.subsidy': 'Xin trợ cấp',
+  'command.inbox.kind.council_policy': 'Đề xuất hội đồng',
+  'command.inbox.councilPickPrefix': 'Hội đồng đề xuất:',
+  'command.inbox.pick.partial': 'Duyệt {amount}',
+  'command.inbox.pick.approve': 'Duyệt đủ',
+  'command.inbox.pick.reject': 'Từ chối',
+  'command.inbox.deadlineRemaining': 'Hạn: còn {duration}',
+  'command.inbox.deadlineDue': 'Hạn: đã đến hạn',
+  'command.inbox.risk.safe': 'An toàn',
+  'command.inbox.risk.medium': 'Trung bình',
+  'command.inbox.risk.danger': 'Nguy hiểm',
+  'command.inbox.expiryRule.auto': 'Hết hạn: hội đồng tự quyết',
+  'command.inbox.expiryRule.danger': 'Hết hạn: không làm gì, chờ anh',
+  'command.inbox.btnCouncil': 'Theo hội đồng',
+  'command.inbox.btnApprove': 'Duyệt đủ',
+  'command.inbox.btnCommander': 'Ví chỉ huy trả',
+  'command.inbox.btnReject': 'Từ chối',
+  'command.inbox.closedToggle': 'Đã xử lý ({count})',
+  'command.inbox.status.approved': 'Đã duyệt',
+  'command.inbox.status.rejected': 'Đã từ chối',
+  'command.inbox.status.expired': 'Hết hạn',
+  'command.inbox.status.auto': 'Tự động',
+  'command.inbox.resolvedBy.commander': 'Chỉ huy',
+  'command.inbox.resolvedBy.council': 'Hội đồng',
+  'command.inbox.resolvedBy.system': 'Hệ thống',
+  'command.inbox.reason.not_found': 'Không tìm thấy yêu cầu',
+  'command.inbox.reason.already_closed': 'Yêu cầu đã được xử lý',
+  'command.inbox.reason.no_money': 'Không đủ CR để chi trả',
+  'command.inbox.reason.not_allied': 'Căn cứ không còn thuộc đồng minh',
+  'command.inbox.reason.invalid_choice': 'Lựa chọn không hợp lệ',
+  'command.dialog.title': 'Tình hình căn cứ · {base}',
+  'command.dialog.close': 'Đóng',
+  'command.dialog.viewOnMap': 'Xem trên bản đồ',
+  'command.dialog.sectionEconomy': 'Kinh tế',
+  'command.dialog.baseFund': 'Quỹ căn cứ: {amount} CR',
+  'command.dialog.monthlyIncome': 'Thu hàng tháng (căn cứ): {amount} CR',
+  'command.dialog.monthlyUpkeep': 'Chi phí tháng: {amount} CR',
+  'command.dialog.deficit': 'Thâm hụt tháng này: {amount} CR',
+  'command.dialog.garrison': 'Đồn trú: {ready}/{cap}',
+  'command.dialog.supply': 'Tiếp tế: {pct}%',
+  'command.dialog.sectionSecurity': 'An ninh',
+  'command.dialog.sectionClash': 'Giao tranh',
+  'command.dialog.activeRaid': 'Đang bị tập kích từ {other} · hạn còn {duration}',
+  'command.dialog.activeRaidNoDeadline': 'Đang bị tập kích từ {other}',
+  'command.dialog.noClash': 'Không có giao tranh',
+  'command.dialog.frontierTension':
+    'Căng thẳng biên giới với {other}: {tension} (nguy cơ {chance}%)',
+  'command.dialog.sectionManager': 'Trưởng căn cứ',
+  'worldNews.policy_council':
+    'Chính sách mới: {name} (hội đồng {votesFor}/{votesAgainst})',
+  'worldNews.policy_commander': 'Chính sách mới: {name} (chỉ huy)',
+  'worldNews.policy_auto': 'Chính sách mới: {name} (tự động)',
+  'worldNews.policy_cleared': 'Đã gỡ chính sách ô {slot}',
+  'command.tab.policy': 'Chính sách',
+  'command.policy.activeTitle': 'Chính sách đang áp dụng ({used}/{total})',
+  'command.policy.cardTitle': 'Chính sách áp dụng {num}',
+  'command.policy.modeAuto': 'Tự động',
+  'command.policy.modeManual': 'Anh chọn',
+  'command.policy.returnAuto': 'Trả về tự động',
+  'command.policy.emptySlot': 'Trống',
+  'command.policy.laterTag': 'chờ PHẦN 2',
+  'command.policy.catalogTitle': 'Chọn chính sách',
+  'command.policy.catalogEmpty': 'Chưa có chính sách nào được cấu hình',
+  'command.policy.currentlyApplied': 'Đang áp dụng',
+  'command.policy.applyBtn': 'Áp dụng',
+  'command.policy.replaceTitle': 'Thay chính sách nào?',
+  'command.policy.replaceConfirmBtn': 'Xác nhận thay',
+  'command.policy.replaceCancelBtn': 'Hủy',
+  'command.policy.manualConfirmNote':
+    'Chính sách này sẽ do anh chọn, không tự động đổi nữa',
+  'command.policy.reason.switch_off': 'Công tắc chính sách đang tắt',
+  'command.policy.reason.invalid_slot': 'Vị trí chính sách không hợp lệ',
+  'command.policy.reason.invalid_policy': 'Chính sách không hợp lệ',
+  'command.policy.reason.duplicate_policy':
+    'Chính sách này đang được áp dụng ở vị trí khác',
+  'command.policy.councilTitle': 'Hội đồng ({count} trưởng căn cứ đang nhiệm)',
+  'command.policy.proposalLine':
+    'Đề xuất: {from} → {to} · {votesFor} thuận / {votesAgainst} chống · {remaining}',
+  'command.policy.remainingTime': 'còn {duration}',
+  'command.policy.remainingDue': 'đã đến hạn',
+  'command.policy.expiryAuto':
+    'Hết hạn mà anh không bấm: kết quả hội đồng được áp dụng',
+  'command.policy.expiryDanger': 'Hết hạn: không làm gì',
+  'command.policy.vetoBtn': 'Phủ quyết',
+  'command.policy.supportBtn': 'Ủng hộ',
+  'command.policy.noProposal': 'Chưa có đề xuất',
+  'command.policy.nextProposal': 'Đề xuất tiếp theo: tháng {month}',
+  'worldNews.enemy_leader_reelected':
+    '{faction}: {title} {leader} tái đắc cử (Lòng dân {approval})',
+  'worldNews.enemy_leader_replaced':
+    '{faction}: {title} {oldLeader} bị thay bởi {newLeader}',
+  'admin.worldGen.enemyFaction.title': 'Tên phe địch',
+  'admin.worldGen.enemyFaction.desc':
+    'Để trống để hệ thống chọn ngẫu nhiên theo seed (biệt danh "The Void" vẫn giữ nguyên)',
+  'admin.worldGen.enemyFaction.random': 'Chọn ngẫu nhiên tên phe địch',
+  'admin.worldGen.enemyCapital.random': 'Tên ngẫu nhiên',
+  'admin.worldGen.enemyFaction.exEmpty':
+    'Để trống: mỗi thế giới một tên, vd {name}',
+  'admin.worldGen.enemyFaction.exCustom': 'Phe địch sẽ tên: {name}',
+  'worldNews.enemy_manager_withdraw': 'Trưởng căn cứ địch {name} rút khỏi {sector}',
+  'command.tab.intel': 'Tình báo',
+  'command.overview.vssLeaderTitle': 'Tổng chỉ huy {callsign}',
+  'command.overview.vssLeaderSubtitle': 'Liên Minh VSS',
+  'command.overview.vssApproval': 'Lòng dân {score} (chỉ để xem)',
+  'command.overview.enemyLeaderUnknown': '???',
+  'command.overview.enemyLeaderNamed': '{title} {name} · {faction}',
+  'command.overview.enemyLeaderMetrics':
+    'Lòng dân {approval} · Nhiệm kỳ {term}/{max} · còn {months} tháng',
+  'command.overview.enemyFactionUnknown': 'Phe địch · ???',
+  'command.intel.factionLabel': 'Phe địch',
+  'command.intel.leaderSectionTitle': 'Lãnh đạo phe địch',
+  'command.intel.historyTitle': 'Lịch sử Chấp chính',
+  'command.intel.historyEmpty': 'Chưa có lịch sử nhiệm kỳ.',
+  'command.intel.historyItem': '{name} · Tháng {from}–{to} · {reason}',
+  'command.intel.reason.reelected': 'Tái đắc cử',
+  'command.intel.reason.replaced': 'Bị thay',
+  'command.intel.reason.max_terms': 'Hết giới hạn nhiệm kỳ',
+  'command.intel.basesTitle': 'Căn cứ địch đã biết ({count})',
+  'command.intel.basesEmpty': 'Chưa có căn cứ địch nào trong tầm tình báo.',
+  'command.intel.scoutDays': 'Tình báo: còn {days} ngày',
+  'command.intel.noManager': 'Chưa có trưởng căn cứ',
+  'command.intel.levelBadge': 'Tình báo cấp {level}',
+  'command.intel.baseSiegeLine':
+    'Căn cứ: HP {hp}/{maxHp} · Khiên {shield}/{maxShield}',
+  'command.intel.baseBuildingsLine': 'Công trình: {list}',
+  'command.intel.baseBuildingsNone': 'Chưa có',
+  'command.intel.baseGarrisonLine': 'Đồn trú: {count} tàu',
+  'command.intel.baseGarrisonLineOne': 'Đồn trú: 1 tàu',
+  'command.intel.baseSecurityLine': 'Yên ổn: {emoji} {label} ({score})',
+  'map.briefing.managerLine': 'Trưởng căn cứ: {text}',
+  'map.briefing.managerDeputy': 'Phó quan',
+  'map.briefing.managerUnknown': '???',
+  'map.briefing.managerNone': 'Chưa có trưởng căn cứ',
+  // NAT-10b Admin Nation Part 2
+  'admin.nationSection.inboxAuto.title': 'Trợ cấp tự động & Hộp thư',
+  'admin.nationSection.inboxAuto.desc':
+    'Giới hạn tự duyệt trợ cấp, phần giữ quỹ, hạn hộp thư và độ dài lịch sử.',
+  'admin.nationSection.inboxRisk.title': 'Mức rủi ro hộp thư',
+  'admin.nationSection.inboxRisk.desc':
+    'Chọn mức An toàn / Trung bình / Nguy hiểm cho 12 hành động trong hộp thư.',
+  'admin.nationSection.withdraw.title': 'Rút quỹ & sổ cái',
+  'admin.nationSection.withdraw.desc':
+    'Hạn mức rút từ quỹ quốc gia về ví chỉ huy mỗi tháng và kích thước sổ cái.',
+  'admin.nationSection.policies.title': 'Chính sách quốc gia',
+  'admin.nationSection.policies.desc':
+    'Số ô chính sách tối đa và danh sách chính sách cùng hiệu lực áp dụng.',
+  'admin.nationSection.council.title': 'Hội đồng',
+  'admin.nationSection.council.desc':
+    'Chu kỳ đề xuất, thời gian bỏ phiếu và chính sách mỗi lĩnh vực ưa thích.',
+  'admin.nationSection.enemyFaction.title': 'Phe địch — Tên & nhiệm kỳ',
+  'admin.nationSection.enemyFaction.desc':
+    'Kho tên phe địch, biệt danh, giới hạn nhiệm kỳ và trọng số Lòng dân.',
+  'admin.nationSection.enemyDoctrines.title': 'Học thuyết lãnh đạo phe địch',
+  'admin.nationSection.enemyDoctrines.desc':
+    'Hiệu lực áp dụng lên căn cứ phe địch khi từng lãnh đạo cầm quyền.',
+  'admin.nationSection.enemyIntel.title': 'Tình báo theo cấp',
+  'admin.nationSection.enemyIntel.desc':
+    'Chọn những gì tình báo cấp 1, 2, 3 nhìn thấy về căn cứ, trưởng, lãnh đạo và túi vật tư địch.',
+
+  'admin.nation.inboxAuto.bannerEx':
+    'Quỹ 100.000: tự duyệt tới {autoMax}, luôn giữ {reserve}',
+  'admin.nation.inboxAuto.autoMaxPct': 'Tự duyệt tối đa (% quỹ)',
+  'admin.nation.inboxAuto.autoMaxPctEx':
+    '{pct}% quỹ → quỹ 100.000 tự duyệt tới {amount} CR',
+  'admin.nation.inboxAuto.reservePct': 'Luôn giữ lại quỹ (%)',
+  'admin.nation.inboxAuto.reservePctEx':
+    'Giữ {pct}% → quỹ 100.000 luôn giữ {amount} CR',
+  'admin.nation.inboxAuto.deadlineSubsidy': 'Hạn hộp thư: xin trợ cấp (ngày)',
+  'admin.nation.inboxAuto.deadlineCouncil': 'Hạn hộp thư: đề xuất hội đồng (ngày)',
+  'admin.nation.inboxAuto.deadlineEx':
+    '{days} ngày thế giới trước khi yêu cầu hết hạn',
+  'admin.nation.inboxAuto.historySize': 'Số dòng lịch sử hộp thư',
+  'admin.nation.inboxAuto.historySizeEx':
+    'Giữ tối đa {n} yêu cầu đã xử lý gần nhất',
+
+  'admin.nation.inboxRisk.ruleLine':
+    'An toàn/Trung bình: hết hạn thì hội đồng tự quyết · Nguy hiểm: hết hạn thì không làm gì',
+  'admin.nation.inboxRisk.colAction': 'Hành động',
+  'admin.nation.inboxRisk.colLevel': 'Mức rủi ro',
+  'admin.nation.inboxRisk.colExpiry': 'Khi hết hạn',
+  'admin.nation.inboxRisk.safe': 'An toàn',
+  'admin.nation.inboxRisk.medium': 'Trung bình',
+  'admin.nation.inboxRisk.danger': 'Nguy hiểm',
+  'admin.nation.inboxRisk.expiryCouncil': 'Hội đồng tự quyết',
+  'admin.nation.inboxRisk.expiryNothing': 'Không làm gì',
+  'admin.nation.inboxRisk.action.subsidy_over_cap': 'Trợ cấp vượt trần tự động',
+  'admin.nation.inboxRisk.action.evacuate_base': 'Sơ tán dân căn cứ',
+  'admin.nation.inboxRisk.action.refugee_relocation': 'Điều chuyển người tị nạn',
+  'admin.nation.inboxRisk.action.counter_offensive': 'Phản công biên giới',
+  'admin.nation.inboxRisk.action.tax_change': 'Đổi thuế suất căn cứ',
+  'admin.nation.inboxRisk.action.transfer_over_cap': 'Chuyển quỹ vượt hạn mức',
+  'admin.nation.inboxRisk.action.council_policy': 'Đề xuất chính sách hội đồng',
+  'admin.nation.inboxRisk.action.general_offensive': 'Tổng tiến công phe địch',
+  'admin.nation.inboxRisk.action.abandon_base': 'Bỏ căn cứ không giữ',
+  'admin.nation.inboxRisk.action.national_policy_change': 'Đổi chính sách quốc gia khẩn',
+  'admin.nation.inboxRisk.action.peace_truce': 'Đình chiến tạm thời',
+  'admin.nation.inboxRisk.action.spend_over_half_fund': 'Chi vượt 50% quỹ quốc gia',
+
+  'admin.nation.withdraw.bannerEx':
+    'Quỹ 500.000 x {pct}% = {monthly}/tháng, trần {cap}',
+  'admin.nation.withdraw.pctPerMonth': 'Rút tối đa mỗi tháng (% quỹ)',
+  'admin.nation.withdraw.pctPerMonthEx':
+    'Quỹ 500.000 x {pct}% = {monthly} CR/tháng (nếu dưới trần)',
+  'admin.nation.withdraw.capPerMonth': 'Trần rút tối đa mỗi tháng (CR)',
+  'admin.nation.withdraw.capPerMonthEx':
+    'Dù quỹ lớn cũng không rút quá {cap} CR/tháng',
+  'admin.nation.withdraw.ledgerSize': 'Số dòng sổ cái lưu giữ',
+  'admin.nation.withdraw.ledgerSizeEx':
+    'Hiển thị tối đa {n} giao dịch quỹ gần nhất',
+
+  'admin.nation.policies.slots': 'Số ô chính sách tối đa',
+  'admin.nation.policies.slotsEx': '{slots} = tối đa {slots} chính sách chạy cùng lúc',
+  'admin.nation.policies.colName': 'Tên (VI / EN)',
+  'admin.nation.policies.colEffects': 'Hiệu lực',
+  'admin.nation.policies.colActions': 'Xoá',
+  'admin.nation.policies.nameViLabel': 'Tên tiếng Việt',
+  'admin.nation.policies.nameEnLabel': 'Tên tiếng Anh',
+  'admin.nation.policies.emptyEffects': 'Chưa có hiệu lực nào',
+  'admin.nation.policies.addPolicyBtn': '+ Thêm chính sách',
+  'admin.nation.policies.deletePolicyLabel': 'Xoá chính sách',
+  'admin.nation.policies.newPolicyVi': 'Chính sách mới {n}',
+  'admin.nation.policies.newPolicyEn': 'New policy {n}',
+
+  'admin.nation.council.proposeEveryMonths': 'Chu kỳ đề xuất (tháng)',
+  'admin.nation.council.proposeEveryMonthsEx':
+    '{months} = cứ {months} tháng hội đồng đề xuất 1 lần',
+  'admin.nation.council.voteDays': 'Thời hạn bỏ phiếu (ngày)',
+  'admin.nation.council.voteDaysEx':
+    '{days} = đề xuất chờ {days} ngày thế giới trước khi chốt',
+  'admin.nation.council.likesTitle': 'Chính sách mỗi lĩnh vực ưa thích',
+  'admin.nation.council.domainCol': 'Lĩnh vực',
+
+  'admin.nation.enemy.namePoolTitle': 'Kho tên phe địch ({count})',
+  'admin.nation.enemy.namePoolPlaceholder': 'Nhập tên phe địch mới…',
+  'admin.nation.enemy.addNameBtn': '+ Thêm tên',
+  'admin.nation.enemy.removeNameLabel': 'Xoá tên',
+  'admin.nation.enemy.minOneNameNote': 'Phải giữ ít nhất 1 tên trong kho tên.',
+  'admin.nation.enemy.voidNickname': 'Biệt danh mặc định (khi chưa lộ tên)',
+  'admin.nation.enemy.termMonths': 'Độ dài mỗi nhiệm kỳ (tháng)',
+  'admin.nation.enemy.termMonthsEx': '{months} = mỗi nhiệm kỳ dài {months} tháng',
+  'admin.nation.enemy.maxTerms': 'Số nhiệm kỳ tối đa',
+  'admin.nation.enemy.maxTermsEx':
+    '{terms} = tối đa {terms} nhiệm kỳ liên tiếp rồi đổi người',
+  'admin.nation.enemy.approvalThreshold': 'Ngưỡng Lòng dân tái đắc cử',
+  'admin.nation.enemy.approvalThresholdEx':
+    'Lòng dân ≥ {threshold}: tái đắc cử · < {threshold}: bị thay',
+  'admin.nation.enemy.weightsTitle': 'Trọng số Lòng dân phe địch (tổng phải = 100%)',
+  'admin.nation.enemy.weightCalm': 'Yên ổn (%)',
+  'admin.nation.enemy.weightCalmEx': 'Yên ổn chiếm {pct}% điểm Lòng dân',
+  'admin.nation.enemy.weightWar': 'Chiến sự (%)',
+  'admin.nation.enemy.weightWarEx': 'Chiến sự chiếm {pct}% điểm Lòng dân',
+  'admin.nation.enemy.weightFund': 'Quỹ địch (%)',
+  'admin.nation.enemy.weightFundEx': 'Quỹ địch chiếm {pct}% điểm Lòng dân',
+  'admin.nation.enemy.weightsLiveEx':
+    'Yên ổn 70 x {calm}% + chiến sự 40 x {war}% + quỹ 80 x {fund}% = {score} {op} {threshold}: {result}',
+  'admin.nation.enemy.resultReelect': 'tái đắc cử',
+  'admin.nation.enemy.resultReplace': 'bị thay',
+  'admin.nation.enemy.weightsSumError':
+    'Tổng 3 trọng số phải bằng 100% (hiện tại {sum}%) — không thể lưu',
+  'admin.nation.enemy.fundHealthyAmount': 'Mức quỹ khỏe phe địch (CR)',
+  'admin.nation.enemy.fundHealthyAmountEx':
+    'Quỹ đạt {amount} CR = điểm quỹ tối đa 100',
+  'admin.nation.enemy.saveBtn': 'Lưu',
+  'admin.nation.enemy.savedFlash': 'Đã lưu cấu hình phe địch',
+
+  'admin.nation.enemyDoctrines.colLeader': 'Lãnh đạo & học thuyết',
+  'admin.nation.enemyDoctrines.colEffects': 'Hiệu lực học thuyết',
+  'admin.nation.enemyDoctrines.empty': 'Chưa có hiệu lực học thuyết',
+
+  'admin.nation.enemyIntel.levelLabel': 'Cấp {level}',
+  'admin.nation.enemyIntel.enableLabel': 'Bật',
+  'admin.nation.enemyIntel.removeBtn': 'Xóa',
+  'admin.nation.enemyIntel.addPlaceholder': '+ Thêm mục',
+  'admin.nation.enemyIntel.resetBtn': 'Khôi phục mặc định',
+  'admin.nation.enemyIntel.rowDisabledEx':
+    'Đang tắt → không hiện ở bất kỳ cấp tình báo nào',
+  'admin.nation.enemyIntel.emptyRows':
+    'Chưa có mục nào trong bảng. Chọn "+ Thêm mục" hoặc "Khôi phục mặc định".',
+  'admin.nation.enemyIntel.summaryLine':
+    'Cấp 1 thấy: {lv1} · Cấp 2 thêm: {lv2} · Cấp 3 thêm: {lv3}',
+  'admin.nation.enemyIntel.summaryNone': 'không có',
+  'admin.nation.enemyIntel.feature.mgrName.name': 'Tên trưởng căn cứ',
+  'admin.nation.enemyIntel.feature.mgrName.short': 'tên trưởng căn cứ',
+  'admin.nation.enemyIntel.feature.mgrName.hint':
+    'Hiện họ tên và mã trưởng căn cứ phe địch thay vì nhãn ẩn.',
+  'admin.nation.enemyIntel.feature.mgrName.ex':
+    'Tình báo cấp {level}+: thấy tên thật trưởng căn cứ địch',
+  'admin.nation.enemyIntel.feature.mgrPortrait.name': 'Ảnh trưởng căn cứ',
+  'admin.nation.enemyIntel.feature.mgrPortrait.short': 'ảnh trưởng',
+  'admin.nation.enemyIntel.feature.mgrPortrait.hint':
+    'Hiện chân dung trưởng căn cứ phe địch khi mở khóa.',
+  'admin.nation.enemyIntel.feature.mgrPortrait.ex':
+    'Tình báo cấp {level}+: hiện ảnh chân dung trưởng căn cứ',
+  'admin.nation.enemyIntel.feature.mgrEffects.name': 'Hiệu lực trưởng căn cứ',
+  'admin.nation.enemyIntel.feature.mgrEffects.short': 'hiệu lực trưởng',
+  'admin.nation.enemyIntel.feature.mgrEffects.hint':
+    'Hiện danh sách hiệu lực điều hành mà trưởng căn cứ địch mang lại.',
+  'admin.nation.enemyIntel.feature.mgrEffects.ex':
+    'Tình báo cấp {level}+: thấy hiệu lực trưởng căn cứ (VD: +10% thu nhập)',
+  'admin.nation.enemyIntel.feature.mgrStats.name': 'Chỉ số',
+  'admin.nation.enemyIntel.feature.mgrStats.short': 'chỉ số',
+  'admin.nation.enemyIntel.feature.mgrStats.hint':
+    'Hiện các chỉ số năng lực chi tiết của trưởng căn cứ phe địch.',
+  'admin.nation.enemyIntel.feature.mgrStats.ex':
+    'Tình báo cấp {level}+: thấy chỉ số chi tiết của trưởng căn cứ',
+  'admin.nation.enemyIntel.feature.mgrOrigin.name': 'Xuất thân',
+  'admin.nation.enemyIntel.feature.mgrOrigin.short': 'xuất thân',
+  'admin.nation.enemyIntel.feature.mgrOrigin.hint':
+    'Hiện tiểu sử xuất thân của trưởng căn cứ hoặc lãnh đạo phe địch.',
+  'admin.nation.enemyIntel.feature.mgrOrigin.ex':
+    'Tình báo cấp {level}+: thấy tiểu sử xuất thân nhân vật phe địch',
+  'admin.nation.enemyIntel.feature.mgrQuote.name': 'Lời thoại',
+  'admin.nation.enemyIntel.feature.mgrQuote.short': 'lời thoại',
+  'admin.nation.enemyIntel.feature.mgrQuote.hint':
+    'Hiện câu thoại đặc trưng của trưởng căn cứ hoặc lãnh đạo phe địch.',
+  'admin.nation.enemyIntel.feature.mgrQuote.ex':
+    'Tình báo cấp {level}+: thấy lời thoại đặc trưng nhân vật địch',
+  'admin.nation.enemyIntel.feature.leaderDoctrine.name': 'Học thuyết lãnh đạo',
+  'admin.nation.enemyIntel.feature.leaderDoctrine.short': 'học thuyết lãnh đạo',
+  'admin.nation.enemyIntel.feature.leaderDoctrine.hint':
+    'Hiện tên học thuyết và hiệu lực của lãnh đạo phe địch đang cầm quyền.',
+  'admin.nation.enemyIntel.feature.leaderDoctrine.ex':
+    'Tình báo cấp {level}+: thấy học thuyết lãnh đạo địch trên bản đồ và tab Tình báo',
+  'admin.nation.enemyIntel.feature.leaderApproval.name': 'Lòng dân + nhiệm kỳ',
+  'admin.nation.enemyIntel.feature.leaderApproval.short': 'lòng dân + nhiệm kỳ',
+  'admin.nation.enemyIntel.feature.leaderApproval.hint':
+    'Hiện chỉ số Lòng dân và số tháng nhiệm kỳ còn lại của lãnh đạo địch.',
+  'admin.nation.enemyIntel.feature.leaderApproval.ex':
+    'Tình báo cấp {level}+: thấy Lòng dân (%) và số tháng nhiệm kỳ còn lại',
+  'admin.nation.enemyIntel.feature.bagRecovery.name':
+    'Túi vật tư: hồi máu/giáp/SP + Khác',
+  'admin.nation.enemyIntel.feature.bagRecovery.short': 'túi vật tư (nhóm)',
+  'admin.nation.enemyIntel.feature.bagRecovery.hint':
+    'Hiện tổng số vật tư địch theo nhóm Hồi máu / Giáp / SP / Khác trước trận.',
+  'admin.nation.enemyIntel.feature.bagRecovery.ex':
+    'Tình báo cấp {level}+: thấy "Túi vật tư địch: Hồi máu 2 · Giáp 1 · Khác 1"',
+  'admin.nation.enemyIntel.feature.bagFull.name': 'Túi vật tư đầy đủ',
+  'admin.nation.enemyIntel.feature.bagFull.short': 'túi vật tư đầy đủ',
+  'admin.nation.enemyIntel.feature.bagFull.hint':
+    'Hiện chi tiết từng loại và cấp vật tư địch mang vào trận.',
+  'admin.nation.enemyIntel.feature.bagFull.ex':
+    'Tình báo cấp {level}+: thấy chi tiết từng vật tư theo loại và bậc (T1, T2…)',
+  'admin.nation.enemyIntel.feature.baseSiege.name': 'HP + khiên căn cứ',
+  'admin.nation.enemyIntel.feature.baseSiege.short': 'HP/khiên',
+  'admin.nation.enemyIntel.feature.baseSiege.hint':
+    'Hiện lượng HP và Khiên siege hiện tại/tối đa của căn cứ địch.',
+  'admin.nation.enemyIntel.feature.baseSiege.ex':
+    'Tình báo cấp {level}+: thấy "Căn cứ: HP 1.200/2.000 · Khiên 300/800"',
+  'admin.nation.enemyIntel.feature.baseBuildings.name': 'Công trình đã xây',
+  'admin.nation.enemyIntel.feature.baseBuildings.short': 'công trình',
+  'admin.nation.enemyIntel.feature.baseBuildings.hint':
+    'Hiện danh sách tối đa 4 công trình đã xây tại căn cứ địch.',
+  'admin.nation.enemyIntel.feature.baseBuildings.ex':
+    'Tình báo cấp {level}+: thấy "Công trình: Khu dân cư, Bến tàu…"',
+  'admin.nation.enemyIntel.feature.baseGarrison.name': 'Đồn trú (tàu hạm đội)',
+  'admin.nation.enemyIntel.feature.baseGarrison.short': 'đồn trú',
+  'admin.nation.enemyIntel.feature.baseGarrison.hint':
+    'Hiện tổng số tàu đồn trú đang bảo vệ căn cứ phe địch.',
+  'admin.nation.enemyIntel.feature.baseGarrison.ex':
+    'Tình báo cấp {level}+: thấy "Đồn trú: 6 tàu"',
+  'admin.nation.enemyIntel.feature.baseSecurity.name': 'Mức yên ổn',
+  'admin.nation.enemyIntel.feature.baseSecurity.short': 'yên ổn',
+  'admin.nation.enemyIntel.feature.baseSecurity.hint':
+    'Hiện trạng thái và điểm yên ổn của căn cứ phe địch.',
+  'admin.nation.enemyIntel.feature.baseSecurity.ex':
+    'Tình báo cấp {level}+: thấy "Yên ổn: 🟢 Ổn định (28)"',
+
+  // BATTLE-FUND-d Admin Nation Battle Fund
+  'admin.nationSection.battleFund.title': 'Thưởng trận về căn cứ',
+  'admin.nationSection.battleFund.desc':
+    'Tỉ lệ CR/WP theo loại trận, thuế quốc gia và trần tháng cho mỗi căn cứ',
+  'admin.nation.battleFund.kindCol': 'Loại trận',
+  'admin.nation.battleFund.crMinCol': 'CR từ (%)',
+  'admin.nation.battleFund.crMaxCol': 'CR đến (%)',
+  'admin.nation.battleFund.wpMinCol': 'WP từ (%)',
+  'admin.nation.battleFund.wpMaxCol': 'WP đến (%)',
+  'admin.nation.battleFund.kind.assault': 'Tấn công',
+  'admin.nation.battleFund.kind.defend': 'Phòng thủ',
+  'admin.nation.battleFund.kind.patrol': 'Tuần tra',
+  'admin.nation.battleFund.kind.mission': 'Nhiệm vụ',
+  'admin.nation.battleFund.kind.event': 'Sự kiện',
+  'admin.nation.battleFund.fixedHint': 'Cố định: nhập hai số bằng nhau',
+  'admin.nation.battleFund.taxCrPct': 'Thuế CR quốc gia (%)',
+  'admin.nation.battleFund.taxWpPct': 'Thuế WP quốc gia (%)',
+  'admin.nation.battleFund.taxEx':
+    'Mẫu 5.520 CR + 144 WP (100%): quốc gia {taxCr} CR + {taxWp} WP, căn cứ giữ {baseCr} CR + {baseWp} WP',
+  'admin.nation.battleFund.capCrPerBaseMonth': 'Trần CR/căn cứ/tháng',
+  'admin.nation.battleFund.capWpPerBaseMonth': 'Trần WP/căn cứ/tháng',
+  'admin.nation.battleFund.capHint': '0 = không giới hạn',
+  'admin.nation.battleFund.capEx':
+    'Trần tháng mỗi căn cứ: CR {crLimit} · WP {wpLimit}',
+  'admin.nation.battleFund.capUnlimited': 'không giới hạn',
+  'admin.nation.battleFund.sampleHeader':
+    'Ví dụ trận mẫu (6 địch Lv.20, thưởng x2 = 5.520 CR + 144 WP):',
+  'admin.nation.battleFund.sampleFixed':
+    '{kind} {min}~{max}% → căn cứ {baseCr} CR + {baseWp} WP, quốc gia {taxCr} CR + {taxWp} WP',
+  'admin.nation.battleFund.sampleRange':
+    '{kind} {crMin}~{crMax}% → căn cứ {baseCrMin} ~ {baseCrMax} CR · {wpMin}~{wpMax}% WP → {baseWpMin} ~ {baseWpMax} WP',
+  'admin.nation.battleFund.softCapNote':
+    'Mức tối đa tính thưởng theo số địch (mặc định 50) chỉnh ở Quy mô trận',
+  'admin.nation.battleFund.gotoBattleSizeBtn': 'Mở Quy mô trận',
+  'admin.nation.battleFund.baseWpMonthlyMult': 'Hệ số WP hàng tháng của căn cứ',
+  'admin.nation.battleFund.baseWpHint': '0 = tắt nguồn WP tháng cho căn cứ',
+  'admin.nation.battleFund.baseWpEx':
+    'Căn cứ nhỏ nhận 12 WP/tháng x{mult} = {totalWp} WP: căn cứ {baseWp}, quốc gia {taxWp}',
+
+  // BATTLE-FUND-d Admin Nation WP Exchange
+  'admin.nationSection.wpExchange.title': 'Đổi WP → CR',
+  'admin.nationSection.wpExchange.desc':
+    'Tỉ giá 1 WP → CR, hạn mức căn cứ thường/Thủ đô, tổng tỉ lệ trần và tự bù lương đồn trú',
+  'admin.nation.wpExchange.rateCrPerWp': 'Tỉ giá (CR cho mỗi 1 WP)',
+  'admin.nation.wpExchange.rateEx': '100 WP → {cr} CR',
+  'admin.nation.wpExchange.baseTypeCol': 'Loại căn cứ',
+  'admin.nation.wpExchange.baseCol': 'Gốc',
+  'admin.nation.wpExchange.perLevelCol': 'Mỗi cấp',
+  'admin.nation.wpExchange.perTierCol': 'Mỗi bậc',
+  'admin.nation.wpExchange.rowNormal': 'Căn cứ thường',
+  'admin.nation.wpExchange.rowCapital': 'Thủ đô',
+  'admin.nation.wpExchange.normalEx':
+    'Căn cứ cấp 2 bậc Tiền đồn: {base} + 2x{perLevel} + 1x{perTier} = {wp} WP/tháng = {cr} CR',
+  'admin.nation.wpExchange.capitalEx':
+    'Thủ đô cấp 3 bậc 5: {base} + 3x{perLevel} + 5x{perTier} = {wp} WP/tháng = {cr} CR',
+  'admin.nation.wpExchange.totalCapRatio': 'Tổng tỉ lệ trần',
+  'admin.nation.wpExchange.totalCapRatioEx':
+    'Hạn mức hiện tại của anh: {rawCap} WP x {ratio} = {scaledCap} WP',
+
+  // BASE-AID-1 Admin Nation Base Aid
+  'admin.nationSection.baseAid.title': 'Cứu viện căn cứ',
+  'admin.nationSection.baseAid.desc':
+    'Giới hạn % quỹ quốc gia (CR & WP) gửi hỗ trợ khẩn cấp mỗi lần cho một căn cứ',
+  'admin.nation.baseAid.maxPctOfFund':
+    'Tối đa mỗi lần gửi (% quỹ quốc gia hiện có)',
+  'admin.nation.baseAid.maxPctEx':
+    'Quỹ quốc gia 200.000 CR và 1.000 WP: mỗi lần gửi tối đa {maxCr} CR và {maxWp} WP',
+  'admin.nation.wpExchange.autoCoverDeficit':
+    'Căn cứ tự đổi WP để trả lương đồn trú',
+  'admin.nation.wpExchange.autoCoverHint': 'Không bị hạn mức chặn',
+
+  // ADMIN-DESC-1 Admin Nation Field Hints & Live Examples
+  'admin.hint.nation-switches.managers':
+    'Bật hệ thống trưởng căn cứ VSS bổ nhiệm vào căn cứ đồng minh và kích hoạt hiệu lực.',
+  'admin.hint.nation-switches.hr':
+    'Bật tuyển ứng viên mới hằng tháng, trả lương dự bị và điều chuyển giữa các căn cứ.',
+  'admin.hint.nation-switches.subsidyInbox':
+    'Bật hộp thư sự vụ để chỉ huy duyệt trợ cấp vượt trần hoặc đề xuất khẩn.',
+  'admin.hint.nation-switches.withdraw':
+    'Cho phép rút CR từ Quỹ quốc gia về ví cá nhân của chỉ huy theo hạn mức tháng.',
+  'admin.hint.nation-switches.policies':
+    'Bật các ô chính sách toàn quốc áp dụng hiệu lực lên toàn bộ căn cứ đồng minh.',
+  'admin.hint.nation-switches.council':
+    'Bật hội đồng định kỳ đề xuất và bỏ phiếu chính sách quốc gia.',
+  'admin.hint.nation-switches.enemyLeaders':
+    'Bật lãnh đạo phe địch theo nhiệm kỳ, Lòng dân và học thuyết áp lên căn cứ địch.',
+  'admin.hint.nation-switches.enemyManagers':
+    'Bật trưởng căn cứ phe địch đóng giữ các căn cứ địch và lớp sương tình báo.',
+  'admin.hint.nation-switches.battleFund':
+    'Chia phần thưởng CR/WP khi thắng trận về quỹ căn cứ và nộp thuế quốc gia.',
+  'admin.hint.nation-switches.wpExchange':
+    'Bật đổi WP sang CR ở Bộ chỉ huy theo trần tháng và tự đổi bù thiếu lương đồn trú.',
+  'admin.hint.nation-hr.seatsByTier':
+    'Số trưởng căn cứ tối đa (người) có thể bổ nhiệm vào mỗi căn cứ ở từng bậc 1–5.',
+  'admin.hint.nation-hr.needWeights':
+    'Độ ưu tiên chọn trưởng căn cứ theo lĩnh vực khi tự bổ nhiệm vào ghế trống.',
+  'admin.hint.nation-policies.nameVi':
+    'Tên tiếng Việt hiển thị trong tab Chính sách của Bộ chỉ huy.',
+  'admin.hint.nation-policies.nameEn':
+    'Tên tiếng Anh hiển thị khi người chơi đổi ngôn ngữ sang English.',
+  'admin.hint.nation-council.domainLikes':
+    'Hội đồng sẽ ưu tiên đề xuất và bỏ phiếu thuận các chính sách được đánh dấu.',
+  'admin.hint.nation-enemy-faction.namePool':
+    'Thêm tên vào danh sách để quay ngẫu nhiên cho lãnh đạo phe địch khi tạo thế giới.',
+  'admin.hint.nation-enemy-faction.voidNickname':
+    'Tên che phe địch hiển thị cho tới khi tình báo lộ tên lãnh đạo thật.',
+  'admin.hint.nation-battle-fund.shareByKind':
+    'Phần trăm (%) thưởng CR/WP sau trận thắng chia về quỹ căn cứ (ngẫu nhiên từ–đến).',
+  'admin.hint.nation-battle-fund.taxCrPct':
+    'Phần trăm (%) trích từ thưởng CR của căn cứ nộp về Quỹ quốc gia.',
+  'admin.hint.nation-battle-fund.taxWpPct':
+    'Phần trăm (%) trích từ thưởng WP của căn cứ nộp về Quỹ WP quốc gia.',
+  'admin.hint.nation-battle-fund.capCrPerBaseMonth':
+    'Tổng CR tối đa 1 căn cứ nhận từ thưởng trận trong 1 tháng (0 = không giới hạn).',
+  'admin.hint.nation-battle-fund.capWpPerBaseMonth':
+    'Tổng WP tối đa 1 căn cứ nhận từ thưởng trận trong 1 tháng (0 = không giới hạn).',
+  'admin.hint.nation-battle-fund.baseWpMonthlyMult':
+    'Nhân sản lượng WP tháng của mỗi căn cứ đồng minh để chia về quỹ WP căn cứ và nộp thuế WP quốc gia (0 = tắt).',
+  'admin.hint.nation-wp-exchange.rateCrPerWp':
+    'Số CR nhận được cho mỗi 1 WP khi đổi ở Bộ chỉ huy hoặc căn cứ tự bù lương.',
+  'admin.hint.nation-wp-exchange.quotaTable':
+    'Hạn mức WP mỗi căn cứ góp vào trần tháng = Gốc + Cấp x Mỗi cấp + Bậc x Mỗi bậc.',
+  'admin.hint.nation-wp-exchange.totalCapRatio':
+    'Hệ số nhân lên tổng hạn mức đổi WP mỗi tháng của toàn bộ căn cứ đồng minh.',
+  'admin.hint.nation-base-aid.maxPctOfFund':
+    'Phần trăm tối đa của quỹ quốc gia hiện có được phép gửi cứu viện cho 1 căn cứ trong mỗi lần.',
+  'admin.nation.managerEffects.liveRowEx':
+    'Hiệu lực này tại căn cứ: {effect} ({result})',
+  'admin.nation.policies.liveRowEx':
+    'Áp cho mọi căn cứ đồng minh: {effect} ({result})',
+
+  // ADMIN-DESC-2 Admin BaseLife Field Hints & Live Examples
+  'admin.hint.baselife-switches.life':
+    'Công tắc tổng bật toàn bộ hệ thống dân số, an ninh, đồn trú, kinh tế và công trình căn cứ.',
+  'admin.hint.baselife-switches.security':
+    'Bật tính điểm an ninh 0–100 cho mỗi căn cứ và đổi số tàu/GEAR theo dải.',
+  'admin.hint.baselife-switches.clashes':
+    'Bật giao tranh biên giới và các đợt tập kích buộc người chơi phòng thủ căn cứ.',
+  'admin.hint.baselife-switches.garrison':
+    'Bật lực lượng GEAR đồn trú, bảo trì tháng, sửa chữa và tham chiến phòng thủ.',
+  'admin.hint.baselife-switches.chiVien':
+    'Cho phép các căn cứ đồng minh gần nhau gửi quân chi viện khi có trận phòng thủ.',
+  'admin.hint.baselife-switches.economy':
+    'Bật thu nhập căn cứ, chia 3 phần quỹ và trả lương đồn trú hằng tháng.',
+  'admin.hint.baselife-switches.buildings':
+    'Cho phép xây dựng và nâng cấp công trình trong từng căn cứ đồng minh.',
+  'admin.hint.baselife-switches.missions':
+    'Bật các nhiệm vụ phát sinh tại căn cứ (tuần tra, giao tiếp tế, phản công).',
+  'admin.hint.baselife-switches.traits':
+    'Gắn đặc điểm vị trí cố định cho mỗi căn cứ để cộng/trừ chỉ số đặc thù.',
+  'admin.hint.baselife-tiers.nameVi':
+    'Tên (VI): tên gọi hiển thị cho bậc căn cứ này trên bản đồ và màn hình căn cứ.',
+  'admin.hint.baselife-tiers.tierCaps':
+    'Ô công trình / Đồn trú đầu / Trần đồn trú / Trần dân số: giới hạn khởi tạo và sức chứa từng bậc.',
+  'admin.hint.baselife-tiers.incomeMultPct':
+    'Thu nhập (%): hệ số nhân thu nhập CR hằng tháng của căn cứ ở bậc này.',
+  'admin.hint.baselife-tiers.siegeHpMultPct':
+    'HP vây hãm (%): hệ số nhân HP và Khiên vây hãm tối đa của căn cứ ở bậc này.',
+  'admin.hint.baselife-tiers.startTierByType':
+    'Bậc mặc định khi khởi tạo thế giới mới cho từng loại căn cứ (Tiền đồn..Thủ đô).',
+  'admin.baselife.tiers.incomeRowEx': 'Thu nhập gốc 1.000 x {pct}% = {cr} CR',
+  'admin.baselife.tiers.siegeHpRowEx': 'HP gốc 100 x {pct}% = {hp} HP vây hãm',
+  'admin.hint.baselife-security.bandLabelVi':
+    'Tên (VI): nhãn tình trạng an ninh hiển thị ở thẻ căn cứ và tóm tắt bản đồ.',
+  'admin.hint.baselife-security.bandMin':
+    'Từ điểm: ngưỡng điểm bất ổn tối thiểu (0–100) để căn cứ rơi vào dải an ninh này.',
+  'admin.hint.baselife-security.bandColorHex':
+    'Màu: mã màu hex (#rrggbb) dùng tô chấm trạng thái và viền chip căn cứ.',
+  'admin.hint.baselife-security.bandAllyShips':
+    'Tàu ta (+/-): số tàu đồng minh cộng/trừ thêm vào trận tại căn cứ ở dải an ninh này.',
+  'admin.hint.baselife-security.bandEnemyShipPct':
+    'Tàu địch (%): phần trăm tăng/giảm số lượng tàu địch khi chiến đấu tại căn cứ dải này.',
+  'admin.hint.baselife-security.bandEnemyGear':
+    'GEAR địch (+/-): cộng/trừ cấp GEAR của toàn bộ tàu địch khi trận diễn ra ở dải an ninh này.',
+  'admin.baselife.security.bandMinEx': 'Điểm {min}–100 vào dải này',
+  'admin.baselife.security.bandAllyShipsEx': 'Trận 4 tàu → còn {ships} tàu ta',
+  'admin.baselife.security.bandEnemyShipPctEx': 'Địch 6 tàu x {pct}% = {ships} tàu',
+  'admin.baselife.security.bandEnemyGearEx': 'Địch Lv.20 → vào trận Lv.{lv}',
+  'admin.hint.baselife-buildings.catalogName':
+    'Tên VI/EN: tên công trình hiển thị cho người chơi trong tab Công trình của căn cứ.',
+  'admin.hint.baselife-buildings.maxLevel':
+    'Cấp tối đa: cấp nâng cao nhất có thể xây cho công trình này.',
+  'admin.hint.baselife-buildings.minTier':
+    'Cấp căn cứ: bậc căn cứ thấp nhất cho phép mở khoá xây dựng công trình này.',
+  'admin.hint.baselife-buildings.capitalOnly':
+    'Chỉ Thủ đô: bật = công trình này chỉ được phép xây ở căn cứ Thủ đô.',
+  'admin.hint.baselife-buildings.costByLevel':
+    'Chi phí từng cấp: số CR trích từ quỹ căn cứ để xây hoặc nâng cấp lên đúng cấp đó.',
+  'admin.hint.baselife-buildings.staffPerLevel':
+    'Nhân lực/cấp: số dân cần bố trí mỗi cấp; bỏ trống sẽ dùng mức nhân lực mặc định.',
+  'admin.hint.baselife-buildings.prebuiltByTier':
+    'Tích chọn để căn cứ bắt đầu ở bậc tương ứng có sẵn công trình đó ở Lv.1.',
+  'admin.baselife.buildings.minTierRowEx': 'Mở khi căn cứ đạt Cấp {tier}',
+  'admin.baselife.buildings.costRowEx': 'Xây L{lv} tốn {cr} CR quỹ căn cứ',
+  'admin.baselife.buildings.staffRowEx': 'Cấp 2 cần 2 x {each} = {total} dân',
+  'admin.hint.baselife-traits.namePolarity':
+    'Tên VI/EN & Tốt-Xấu: tên hiển thị và phân loại màu xanh (Tốt) hay đỏ (Xấu) của đặc điểm.',
+  'admin.hint.baselife-traits.weight':
+    'Độ hiếm (Weight): trọng số quay ngẫu nhiên khi gán đặc điểm lúc tạo thế giới mới.',
+  'admin.hint.baselife-traits.effects':
+    'Hiệu ứng số: cộng/trừ vĩnh viễn Thủ, Địch, Cướp biển, Thu, Tiếp tế, Dân, Sửa, Chi viện, Khiên, Đồn trú.',
+  'admin.hint.baselife-traits.hiddenFromIntel':
+    'Ẩn tình báo: bật = giấu tên và chỉ số đặc điểm này khỏi bảng tình báo phe địch.',
+  'admin.baselife.traits.weightRowEx':
+    'Trọng số {w} / tổng {total} → {pct}% tỉ lệ ra',
+  'admin.baselife.traits.effectRowEx': 'Áp cho căn cứ có đặc điểm: {effect}',
+  'admin.baselife.traits.effectRowEmpty': 'Chưa có hiệu ứng cộng/trừ nào',
+
+  // ADMIN-DESC-3a Admin Battle (Part 1) Field Hints & Live Examples
+  'admin.hint.battle-size.sectorSelect':
+    'Chọn khu vực bản đồ để xem hoặc chỉnh quy mô trận riêng.',
+  'admin.hint.battle-size.mode':
+    'Chọn cách tính số tàu: mặc định khu vực, cố định, tỉ trọng hay dải rộng.',
+  'admin.hint.battle-size.fixedSize':
+    'Ép khu vực đang chọn luôn vào trận với đúng số tàu mỗi bên.',
+  'admin.hint.battle-size.weights':
+    'Cặp mốc số tàu và trọng số quay ngẫu nhiên cho trận ở khu vực này.',
+  'admin.hint.battle-size.wide':
+    'Khoảng số tàu ngẫu nhiên riêng cho Phe ta và Phe địch ở khu vực này.',
+  'admin.battleSize.overrideSetEx': 'Mọi trận hiện đang ép thành {x}v{x}',
+  'admin.battleSize.overrideEmptyEx':
+    'Bỏ trống = theo khu vực; nhập {max} → mọi trận đều {max}v{max}',
+  'admin.battleSize.ceilingEx':
+    'Đặt {x} → mọi cấu hình trận không vượt quá {x}v{x}',
+  'admin.battleSize.rewardSoftCapEx':
+    'Trận từ {next} địch trở lên mới bắt đầu giảm thưởng mỗi tàu',
+  'admin.battleSize.fixedEx': 'Khu vực {name} luôn đánh {x}v{x}',
+  'admin.battleSize.weightsEx':
+    'Mốc {sz}v{sz} có trọng số {wt}/{total} ({pct}%) khi quay quy mô trận',
+  'admin.battleSize.wideEx':
+    'Trận khu vực này ra {aMin}–{aMax} tàu ta vs {eMin}–{eMax} địch',
+  'admin.hint.reinforcements.rangeByBaseType':
+    'Số tàu tiếp viện ngẫu nhiên (+Min đến +Max) cộng thêm cho phe thủ theo từng loại căn cứ.',
+  'admin.turnPhaseMaxStep2Ex':
+    'Đặt {x} → dùng tối đa {x} skill buff trước đòn chính mỗi lượt',
+  'admin.prestageCountdownEx':
+    'Màn chuẩn bị tự vào trận sau {x} giây nếu không bấm',
+  'admin.prestageGroupFromSizeEx':
+    'Trận từ {x}v{x} trở lên tự gom đơn vị theo lớp tàu',
+  'admin.battleLevelOffsetEmptyEx':
+    'Bỏ trống = dùng bảng từng loại trận bên dưới',
+  'admin.battleLevelOffsetSetEx':
+    'Đội hình Lv.20 + lệch {off} → địch vào trận Lv.{lv}',
+  'admin.hint.enemy-level.peakChancePct':
+    'Xác suất đội hình địch nhảy lên cấp Đỉnh thay vì quay trong dải Min–Max.',
+  'admin.hint.enemy-level.capOverMax':
+    'Số cấp tối đa địch được phép vượt lên trên cấp tối đa của người chơi.',
+  'admin.hint.enemy-level.ranges':
+    'Độ lệch cấp tối thiểu, tối đa và Đỉnh so với cấp đội hình ở từng loại trận.',
+  'admin.enemyLevelPeakChanceEx':
+    '100 trận có khoảng {x} trận địch ra ở cấp Đỉnh',
+  'admin.enemyLevelCapOverMaxEx': 'Trần GEAR 100 → địch tối đa Lv.{lv}',
+  'admin.enemyLevelRangeEx':
+    'Ta Lv.20 → địch Lv.{minLv}–{maxLv} (đỉnh Lv.{peakLv})',
+  'admin.hint.enrage.previewRound':
+    'Vòng xem thử: nhập số vòng giả lập để xem trước tổng chỉ số cả 3 pha cuồng nộ.',
+  'admin.hint.enrage.startRound':
+    'Vòng chiến đấu đầu tiên bắt đầu tích tầng cuồng nộ của pha này.',
+  'admin.hint.enrage.everyRounds':
+    'Số vòng trôi qua giữa hai lần cộng thêm 1 tầng cuồng nộ mới.',
+  'admin.hint.enrage.maxStacks':
+    'Giới hạn số tầng tích lũy cao nhất của pha cuồng nộ này trong trận.',
+  'admin.hint.enrage.rageValue':
+    'Phần trăm phòng thủ bị trừ thêm cho cả hai phe ở mỗi tầng Cuồng nộ.',
+  'admin.hint.enrage.frenzyValue':
+    'Phần trăm sát thương gây ra cộng thêm cho cả hai phe ở mỗi tầng Frenzy.',
+  'admin.hint.enrage.critStats':
+    'Phần trăm tỉ lệ chí mạng và sát thương chí mạng tăng thêm mỗi tầng Berserker.',
+  'admin.hint.enrage.critOverflowRatio':
+    'Phần tỉ lệ crit vượt quá 100% được quy đổi thành sát thương crit cộng thêm.',
+  'admin.hint.sp-economy.regenPerSpirit':
+    'Lượng SP hồi thêm đầu mỗi lượt ứng với mỗi điểm chỉ số SPIRIT.',
+  'admin.hint.sp-economy.costLevelPct':
+    'Mức tăng chi phí SP của kỹ năng theo từng cấp nhân vật so với Lv.1.',
+  'admin.hint.sp-economy.classFactor':
+    'Hệ số lớp tàu (6 lớp): nhân chi phí SP kỹ năng và ngưỡng SP riêng cho tàu thuộc lớp đó.',
+  'admin.hint.sp-economy.fluxMinPerLevel':
+    'Lượng SP thấp nhất truyền cho mỗi đồng đội tính theo cấp Flux Transfer.',
+  'admin.hint.sp-economy.fluxAllyBelowPct':
+    'Chỉ chọn truyền SP cho đồng đội có tỉ lệ SP hiện tại dưới ngưỡng này.',
+  'admin.hint.sp-economy.fluxKeepSelfPct':
+    'Phần trăm SP tối thiểu tàu Support giữ cho mình khi truyền Flux Transfer.',
+  'admin.hint.sp-economy.fluxTable':
+    'Bảng L1–L5: số mục tiêu nhận, % SP truyền đi và % SP hao phí ở từng cấp kỹ năng.',
+  'admin.hint.sp-economy.lidarDetectMin':
+    'Số lượt nhỏ nhất thiết bị quét giữ hiệu ứng lộ tàng hình cho mục tiêu.',
+  'admin.hint.sp-economy.lidarDetectMax':
+    'Số lượt lớn nhất thiết bị quét giữ hiệu ứng lộ tàng hình cho mục tiêu.',
+  'admin.spEconomy.regenPerSpiritEx': 'SPIRIT 50 x {x} = +{gain} SP hồi mỗi lượt',
+  'admin.spEconomy.costLevelPctEx': 'Chiêu 20 SP ở Lv.21 tăng thêm {add} SP',
+  'admin.spEconomy.classFactorEx': 'Chiêu 20 SP trên lớp này tốn {cost} SP',
+  'admin.spEconomy.fluxMinPerLevelEx':
+    'Flux L3 truyền tối thiểu 3 x {x} = {total} SP/người',
+  'admin.spEconomy.fluxAllyBelowPctEx':
+    'Đồng đội dưới {x}% SP mới được ưu tiên truyền',
+  'admin.spEconomy.fluxKeepSelfPctEx':
+    'Support tối đa 100 SP → luôn giữ lại ít nhất {x} SP',
+  'admin.spEconomy.fluxRowEx':
+    'L{lv}: chia {pct}% SP cho {targets} đồng đội (mất {fee}% phí)',
+  'admin.spEconomy.lidarMinEx': 'Địch tàng hình bị quét lộ ít nhất {x} lượt',
+  'admin.spEconomy.lidarMaxEx': 'Địch tàng hình bị quét lộ tối đa {x} lượt',
+  'admin.hint.shield-regen.enabled':
+    'Bật tự động hồi khiên đầu mỗi lượt cho tàu theo chỉ số SPIRIT.',
+  'admin.hint.shield-regen.baseFormula':
+    'Hồi gốc / SPIRIT / Trần: tỉ lệ hồi khiên nền, phần cộng thêm theo SPIRIT và giới hạn tối đa mỗi lượt.',
+  'admin.hint.shield-regen.notHitMult':
+    'Hệ số nhân tỉ lệ hồi khiên khi tàu chưa chịu đòn nào kể từ lần hồi trước.',
+  'admin.hint.shield-regen.hitPenalty':
+    'Giảm bị đánh / Sàn: phần trăm giảm hồi khiên mỗi đòn trúng và mức sàn tối thiểu.',
+  'admin.hint.shield-regen.restartTurns':
+    'Số lượt tàu phải chờ trước khi khiên bắt đầu tự hồi lại sau khi bị vỡ.',
+  'admin.hint.shield-regen.aegisSunder':
+    'Hệ số nhân sát thương riêng của chiêu Aegis Sunder khi đánh vào khiên.',
+  'admin.hint.shield-regen.shieldCrackedMult':
+    'Hệ số nhân sát thương mọi kỹ năng vào khiên khi mục tiêu đang bị Khiên nứt.',
+  'admin.hint.shield-regen.shieldCrackedTurns':
+    'Số lượt duy trì trạng thái Khiên nứt sau khi mục tiêu bị phá vỡ khiên.',
+  'admin.shieldRegen.notHitMultEx':
+    'Hồi gốc 10% x {x}% = {res}% khiên nếu chưa trúng đòn',
+  'admin.shieldRegen.restartTurnsEx':
+    'Vỡ khiên xong phải qua {x} lượt mới hồi lại khiên',
+  'admin.shieldRegen.aegisSunderEx': 'Đòn 1.000 ST lên khiên gây {dmg} ST khiên',
+  'admin.shieldRegen.crackedMultEx': 'Chiêu 1.000 ST lên khiên nứt thành {dmg} ST',
+  'admin.shieldRegen.crackedTurnsEx': 'Địch vỡ khiên chịu Khiên nứt trong {x} lượt',
+  'admin.hint.supply-economy.maxUses':
+    'Tổng số lần một đơn vị được dùng vật tư trong cả trận đấu.',
+  'admin.hint.supply-economy.spPriceMult':
+    'Hệ số nhân giá bán các vật tư hồi SP trong cửa hàng vật tư.',
+  'admin.hint.supply-economy.scanCount':
+    'Số tàu địch tối đa bị lộ tàng hình mỗi lần kích hoạt Thiết bị quét.',
+  'admin.hint.supply-economy.buffMult':
+    'Phần trăm nhân thêm hiệu quả buff ATK, DEF hoặc Crit từ vật tư chiến đấu.',
+  'admin.hint.supply-economy.limitMult':
+    'Nhân số lần dùng vật tư tối đa mỗi trận cho từng phe theo loại trận.',
+  'admin.supplyEconomy.maxUsesEx':
+    'Một tàu dùng tối đa {x} lượt vật tư suốt 1 trận',
+  'admin.supplyEconomy.spPriceMultEx':
+    'Vật tư SP giá gốc 100 CR → bán {price} CR',
+  'admin.supplyEconomy.scanCountEx':
+    'Quét 1 lần làm lộ tối đa {x} mục tiêu địch',
+  'admin.supplyEconomy.limitMultEx':
+    'Giới hạn gốc {base} lần x {mult} = {total} lần dùng',
+  'admin.battleRewards.defeatExpEx':
+    'Trận thắng được 1.000 EXP → thua nhận {x} EXP',
+  'admin.battleRewards.defeatCreditEx':
+    'Trận thắng được 1.000 CR → thua nhận {x} CR',
+  'admin.battleRewards.defeatWpEx':
+    'Trận thắng được 100 WP → thua nhận {x} WP',
+  'admin.battleRewards.retreatRewardEx':
+    'Phần thưởng thua 100 CR → rút lui giữ {x} CR',
+  'admin.rewardMultEx': 'Thắng gốc 1.000 CR → nhận {cr} CR',
+  'admin.hint.supply-rewards.tiers':
+    'Giới hạn bậc thấp nhất và cao nhất của vật tư rơi ngẫu nhiên.',
+  'admin.hint.supply-rewards.source':
+    'Xác suất rơi vật tư và số lượng tối thiểu/tối đa cho từng nguồn thưởng.',
+  'admin.hint.supply-rewards.crate':
+    'Số loại vật tư khác nhau và số lượng mỗi loại khi mở 1 Hòm vật tư.',
+  'admin.hint.npc-supply.enabled':
+    'Cho phép tàu đồng minh và địch mang theo vật tư và tự dùng trong trận.',
+  'admin.hint.npc-supply.emergencyEnabled':
+    'Cho phép NPC xin tiếp tế bổ sung giữa trận khi cạn vật tư hoặc nguy cấp.',
+  'admin.hint.npc-supply.qtyMin':
+    'Số lượng nhỏ nhất của mỗi loại vật tư mà một NPC mang khi vào trận.',
+  'admin.hint.npc-supply.qtyMax':
+    'Số lượng lớn nhất của mỗi loại vật tư mà một NPC mang khi vào trận.',
+  'admin.hint.npc-supply.maxPerType':
+    'Số lần tối đa một NPC được dùng cùng 1 loại vật tư trong 1 trận.',
+  'admin.hint.npc-supply.typesMin':
+    'Số loại vật tư khác nhau tối thiểu được cấp cho mỗi NPC.',
+  'admin.hint.npc-supply.typesMax':
+    'Số loại vật tư khác nhau tối đa được cấp cho mỗi NPC.',
+  'admin.hint.npc-supply.emptyMobPct':
+    'Xác suất kẻ địch thường (không phải Boss) vào trận với túi vật tư trống.',
+  'admin.hint.npc-supply.threshHp':
+    'Mức HP còn lại dưới ngưỡng này khiến NPC tự dùng vật tư hồi máu.',
+  'admin.hint.npc-supply.threshShield':
+    'Mức Khiên còn lại dưới ngưỡng này khiến NPC tự dùng vật tư hồi khiên.',
+  'admin.hint.npc-supply.threshSp':
+    'Mức SP còn lại dưới ngưỡng này khiến NPC tự dùng vật tư hồi SP.',
+  'admin.hint.npc-supply.drain':
+    'Điểm quân nhu khu vực bị trừ mỗi trận khi cấp phát vật tư cho NPC.',
+  'admin.hint.npc-supply.regen':
+    'Điểm quân nhu khu vực tự động phục hồi sau mỗi lần qua tháng mới.',
+  'admin.npcSupply.qtyMinEx': 'Mỗi loại NPC mang ít nhất {x} cái',
+  'admin.npcSupply.qtyMaxEx': 'Mỗi loại NPC mang tối đa {x} cái',
+  'admin.npcSupply.maxPerTypeEx': 'Một NPC dùng tối đa {x} lần/loại/trận',
+  'admin.npcSupply.typesMinEx': 'Mỗi NPC có ít nhất {x} loại vật tư khác nhau',
+  'admin.npcSupply.typesMaxEx': 'Mỗi NPC có tối đa {x} loại vật tư khác nhau',
+  'admin.npcSupply.emptyMobPctEx':
+    '100 quái thường có khoảng {x} con không mang vật tư',
+  'admin.npcSupply.threshHpEx': 'HP tụt dưới {x}% → NPC tự dùng vật tư hồi',
+  'admin.npcSupply.threshShieldEx':
+    'Khiên tụt dưới {x}% → NPC tự dùng vật tư hồi',
+  'admin.npcSupply.threshSpEx': 'SP tụt dưới {x}% → NPC tự dùng vật tư hồi',
+  'admin.npcSupply.drainEx': 'Kho 100 điểm sau 1 trận còn {rem} điểm',
+  'admin.npcSupply.regenEx': 'Qua 1 tháng kho khu vực hồi thêm +{x} điểm',
+  'admin.hint.npc-buff-cards.enabled':
+    'Bật ngẫu nhiên các thẻ buff đầu trận cho tàu NPC cả hai phe.',
+  'admin.hint.npc-buff-cards.includeStructure':
+    'Cho phép pháo đài và công trình phòng thủ cũng nhận thẻ buff đầu trận.',
+  'admin.hint.npc-buff-cards.allyChance':
+    'Xác suất mỗi tàu NPC đồng minh được kích hoạt thẻ buff khi vào trận.',
+  'admin.hint.npc-buff-cards.enemyChance':
+    'Xác suất mỗi tàu NPC phe địch được kích hoạt thẻ buff khi vào trận.',
+  'admin.hint.npc-buff-cards.minLevel':
+    'Cấp GEAR nhỏ nhất để NPC bắt đầu có cơ hội mang thẻ buff đầu trận.',
+  'admin.hint.npc-buff-cards.maxTier':
+    'Bậc thẻ buff cao nhất (T1–T5) mà NPC có thể quay ra trong trận.',
+  'admin.hint.npc-buff-cards.levelPerTier':
+    'Số cấp GEAR cần tăng để trần bậc thẻ buff của NPC tăng thêm +1 bậc.',
+  'admin.hint.npc-buff-cards.maxKindsPerUnit':
+    'Số loại thẻ buff tối đa một tàu NPC có thể sở hữu cùng lúc.',
+  'admin.hint.npc-buff-cards.kinds':
+    'Tích chọn những loại buff NPC được phép quay ra khi vào trận.',
+  'admin.hint.voice-lines.enabled':
+    'Bật bong bóng thoại ngắn của phi công khi xảy ra tình huống trong trận.',
+  'admin.hint.voice-lines.cooldown':
+    'Số hành động giãn cách tối thiểu trước khi cùng một tàu nói tiếp.',
+  'admin.hint.voice-lines.maxPerRound':
+    'Tổng số câu thoại tối đa được phép hiển thị trong một vòng chiến đấu.',
+  'admin.hint.voice-lines.chances':
+    'Phần trăm xác suất kích hoạt câu thoại khi tình huống chiến đấu tương ứng xảy ra.',
+  'admin.hint.campaign-world-clock.monthSeconds':
+    'Số giây thời gian thật cho 1 tháng: 120 giây = 2 phút thật sang tháng mới.',
+  'admin.hint.campaign-world-clock.daysPerMonth':
+    'Quy đổi 1 tháng thành bao nhiêu ngày lịch; đặt 30 → mỗi tháng 30 ngày.',
+  'admin.hint.campaign-world-clock.maxCatchUpDays':
+    'Số ngày thế giới tối đa tự chạy bù khi mở lại game; đặt 90 → bù tối đa 90 ngày.',
+  'admin.hint.campaign-world-clock.maxMonthsPerTick':
+    'Giới hạn số tháng xử lý gộp mỗi nhịp; đặt 3 → tối đa 3 tháng một lần.',
+  'admin.hint.campaign-world-clock.tickSeconds':
+    'Khoảng thời gian giữa 2 lần đồng bộ đồng hồ; đặt 5 → cập nhật mỗi 5 giây.',
+  'admin.hint.campaign-world-clock.startYear':
+    'Năm hiển thị ở Tháng 1 khi bắt đầu chiến dịch mới; ví dụ đặt 2150.',
+  'admin.campaignMonthEx':
+    'Nhập {x} và bấm Đặt tháng → chiến dịch chuyển sang Tháng {x}',
+  'admin.hint.events.actions':
+    'Có thể đổi tên và sửa mọi sự kiện; tạo mới, nhân bản, xóa sự kiện tự tạo hoặc bỏ qua kỳ.',
+  'admin.hint.events.listToggle':
+    'Nút ON/OFF bật tắt nhanh từng sự kiện; Sửa/Nhân bản/Xóa/Bỏ qua điều chỉnh danh sách.',
+  'admin.hint.events.id':
+    'Mã định danh duy nhất dùng lưu trạng thái (mẫu sys_ giữ nguyên mã, vẫn đổi tên được).',
+  'admin.hint.events.priority':
+    'Số ưu tiên càng lớn càng lên đầu; ví dụ đặt 90 sẽ xếp trên sự kiện ưu tiên 50.',
+  'admin.hint.events.nameVi':
+    'Tên tiếng Việt trên thẻ và danh sách; có thể đổi tên mọi sự kiện.',
+  'admin.hint.events.nameEn':
+    'Tên tiếng Anh khi chuyển ngôn ngữ; có thể đổi tên mọi sự kiện.',
+  'admin.hint.events.descVi':
+    'Mô tả ngắn tiếng Việt về hiệu ứng; có thể chỉnh sửa ở mọi sự kiện.',
+  'admin.hint.events.descEn':
+    'Mô tả ngắn tiếng Anh hiển thị trong tooltip chi tiết sự kiện.',
+  'admin.hint.events.icon':
+    'Chọn biểu tượng và màu sắc hiển thị của sự kiện trên thanh HUD và thông báo.',
+  'admin.hint.events.enabled':
+    'Cho phép sự kiện có hiệu lực khi đang nằm trong thời hạn quy định.',
+  'admin.hint.events.modTarget':
+    'Chọn chỉ số chịu tác động (EXP, Credit, WP, giá shop, ATK/HP/Khiên, cấp/số địch).',
+  'admin.hint.events.modPercent':
+    'Không giới hạn: số bạn nhập là số áp dụng (+50 thành x1.5, -20 thành x0.8).',
+  'admin.hint.events.modSide':
+    'Chọn phe nhận hiệu ứng (Phe ta, Phe địch hoặc Cả hai; số/cấp địch khóa phe Địch).',
+  'admin.hint.events.durationKind':
+    'Chọn cách kết thúc: theo số trận, khoảng ngày giờ, lịch lặp tuần hay bật tới khi tắt.',
+  'admin.hint.events.combatsN':
+    'Số trận đánh có hiệu lực trước khi tự tắt; ví dụ đặt 5 → áp dụng trong 5 trận.',
+  'admin.hint.events.combatsDeadline':
+    'Mốc thời gian hết hạn tối đa (timestamp ms); bỏ trống nếu chỉ đếm đủ số trận.',
+  'admin.hint.events.windowStart':
+    'Thời điểm bắt đầu bật hiệu lực sự kiện theo giờ địa phương.',
+  'admin.hint.events.windowEnd':
+    'Thời điểm sự kiện tự hết hạn và tắt theo giờ địa phương.',
+  'admin.hint.events.weeklyDays':
+    'Chọn các thứ trong tuần sự kiện tự động kích hoạt lặp lại.',
+  'admin.hint.events.weeklyStart':
+    'Giờ bắt đầu lặp mỗi ngày (HH:mm); ví dụ 20:00 kích hoạt lúc 8 giờ tối.',
+  'admin.hint.events.weeklyLength':
+    'Thời lượng kéo dài mỗi lần lặp (phút); ví dụ 120 phút = kéo dài 2 giờ.',
+  'admin.hint.threat.alertEnabled':
+    'Tự tăng quân và cấp GEAR địch dựa trên số căn cứ phe ta đã chiếm.',
+  'admin.hint.threat.tierMinBases':
+    'Từ ... căn cứ: số căn cứ đồng minh tối thiểu để kích hoạt mức này; ví dụ 3 căn cứ.',
+  'admin.hint.threat.tierShipPct':
+    '+% tàu: phần trăm số lượng tàu địch tăng thêm; ví dụ 20% trên 6 tàu thành 7 tàu.',
+  'admin.hint.threat.tierGearPlus':
+    '+GEAR: số cấp cộng thêm cho toàn bộ tàu địch; ví dụ +2 khiến địch Lv.20 thành Lv.22.',
+  'admin.hint.threat.maxShipPct':
+    'Trần % số tàu địch tăng tối đa; ví dụ 50% khiến trận 6 tàu tối đa thành 9 tàu.',
+  'admin.hint.threat.maxGearPlus':
+    'Trần cấp GEAR địch cộng thêm tối đa; ví dụ đặt 5 → không cộng quá +5 cấp.',
+  'admin.hint.threat.minPlusOneShip':
+    'Khi >0% tàu nhưng làm tròn vẫn =0 thì ép cộng ít nhất +1 tàu địch vào trận.',
+  'admin.hint.threat.rewardSharePct':
+    'Tỉ lệ thưởng EXP/Credit cộng thêm theo % quân địch tăng; 50% từ +20% tàu → +10%.',
+  'admin.hint.threat.kinds':
+    'Đánh dấu những loại trận sẽ chịu tăng sức mạnh địch từ Cảnh giác.',
+  'admin.threat.tierMinBasesEx': 'Giữ ≥ {x} căn cứ kích hoạt mức này',
+  'admin.threat.tierGearPlusEx': 'Địch Lv.20 → Lv.{lv}',
+  'admin.hint.campaign-base-siege.maxShield':
+    'Khiên tối đa bảo vệ căn cứ (vd 1000): phải đánh vỡ về 0 trước khi trừ được vào máu HP.',
+  'admin.hint.campaign-base-siege.maxHp':
+    'Máu chiếm giữ căn cứ (vd 1000): cần đánh xuống 0 mới chiếm hoặc mất quyền kiểm soát.',
+  'admin.hint.campaign-base-siege.shieldDamagePerWin':
+    'Lượng Khiên căn cứ địch mất mỗi trận thắng; đặt 400 với Khiên 1000 → cần thắng 3 trận.',
+  'admin.hint.campaign-base-siege.hpDamagePerWin':
+    'Lượng HP căn cứ địch mất mỗi trận thắng khi hết Khiên; đặt 400 với 1000 HP → cần 3 trận.',
+  'admin.hint.campaign-base-siege.regenIdleMonths':
+    'Số tháng yên tĩnh trước khi căn cứ tự hồi; đặt 1 → sang tháng mới không đánh sẽ bắt đầu hồi.',
+  'admin.hint.campaign-base-siege.regenShieldPct':
+    'Phần trăm Khiên tối đa tự hồi mỗi tháng yên tĩnh; đặt 25% trên Khiên 1000 → hồi 250/tháng.',
+  'admin.hint.campaign-base-siege.regenHpPct':
+    'Phần trăm HP tối đa tự hồi mỗi tháng yên tĩnh; đặt 15% trên 1000 HP → hồi 150 HP/tháng.',
+  'admin.hint.campaign-base-siege.repairCooldown':
+    'Số tháng chờ giữa 2 lần tự sửa căn cứ bằng Credit; đặt 1 → sửa xong phải đợi qua tháng sau.',
+  'admin.hint.campaign-base-siege.repairHpPct':
+    'Phần trăm HP tối đa hồi mỗi lần bấm Sửa HP; đặt 50% trên tiền đồn 1000 HP → hồi +500 HP.',
+  'admin.hint.campaign-base-siege.repairHpCostBase':
+    'Phí Credit cố định cho mỗi lần sửa HP; đặt 200 → cộng thêm phần nhân theo cấp GEAR cao nhất.',
+  'admin.hint.campaign-base-siege.repairHpCostPerLv':
+    'Credit cộng thêm mỗi cấp GEAR khi sửa HP; đặt 40 ở Lv.10 + phí gốc 200 → tổng 600 CR.',
+  'admin.hint.campaign-base-siege.repairShieldPct':
+    'Phần trăm Khiên tối đa hồi mỗi lần sửa Khiên; đặt 50% trên Khiên 1000 → hồi +500 Khiên.',
+  'admin.hint.campaign-base-siege.repairShieldCostBase':
+    'Phí Credit cố định cho mỗi lần sửa Khiên; đặt 150 → cộng thêm phần nhân theo cấp GEAR.',
+  'admin.hint.campaign-base-siege.repairShieldCostPerLv':
+    'Credit cộng thêm mỗi cấp GEAR khi sửa Khiên; đặt 30 ở Lv.10 + phí gốc 150 → tổng 450 CR.',
+  'admin.hint.campaign-base-siege.raidEnabled':
+    'Bật/tắt việc địch tự động tập kích bào Khiên và HP các căn cứ phe ta khi qua tháng mới.',
+  'admin.hint.campaign-base-siege.raidShieldDamage':
+    'Lượng Khiên căn cứ phe ta bị trừ mỗi đợt tập kích; đặt 300 trên Khiên 1000 → còn 700.',
+  'admin.hint.campaign-base-siege.raidHpDamage':
+    'Lượng HP căn cứ phe ta bị trừ mỗi đợt tập kích khi Khiên về 0; đặt 300 trên 1000 HP → 4 đợt.',
+  'admin.hint.campaign-pirates.enabled':
+    'Bật các ổ cướp biển xuất hiện ngẫu nhiên quanh căn cứ phe ta để đánh kiếm thưởng.',
+  'admin.hint.campaign-pirates.ensureIdle':
+    'Tự động sinh 1 ổ cướp biển mới nếu bản đồ đang trống và không còn điểm nào.',
+  'admin.hint.campaign-pirates.maxActive':
+    'Giới hạn số ổ cướp biển tồn tại cùng lúc trên bản đồ; ví dụ đặt 3 → tối đa 3 điểm.',
+  'admin.hint.campaign-pirates.spawnChance':
+    'Xác suất (0.0–1.0) sinh thêm 1 điểm cướp biển mỗi tháng mới; đặt 0.3 → 30%/tháng.',
+  'admin.hint.campaign-pirates.expiryMonths':
+    'Số tháng ổ cướp biển tồn tại trước khi tự biến mất; đặt 3 ở Tháng 1 → hết Tháng 4.',
+  'admin.hint.campaign-pirates.rewardMult':
+    'Hệ số nhân EXP, CR và WP khi thắng cướp biển; đặt 1.5 trận 1.000 CR → nhận 1.500.',
+  'admin.hint.campaign-pirates.sizeWeights':
+    'Trọng số quay kích thước trận (4v4/6v6/8v8); ví dụ đặt 50 trên tổng 100 → tỉ lệ 50%.',
+  'admin.pirates.maxActiveEx': 'Trên bản đồ có tối đa {x} ổ cướp biển cùng lúc',
+  'admin.pirates.spawnChanceEx': 'Tỉ lệ {x} → khoảng {pct}% sinh cướp biển mỗi tháng',
+  'admin.pirates.expiryMonthsEx': 'Xuất hiện ở Tháng 1 → hết hạn ở Tháng {endMonth}',
+  'admin.pirates.rewardMultEx': 'Trận thường 1.000 CR → thắng cướp biển nhận {cr} CR',
+  'admin.pirates.sizeWeightEx': 'Trọng số {w}/{total} → tỉ lệ ra trận {sz}v{sz} là {pct}%',
+  'admin.hint.skill-editor.id':
+    'Mã định danh duy nhất của kỹ năng do admin tạo (không dấu, viết liền).',
+  'admin.hint.skill-editor.classScope':
+    'Chọn lớp GEAR được phép học và dùng kỹ năng này.',
+  'admin.hint.skill-editor.category':
+    'Chọn Chủ động (bấm dùng trong trận) hay Nội tại (tự kích hoạt).',
+  'admin.hint.skill-editor.nameVi':
+    'Tên tiếng Việt hiển thị cho người chơi trên thẻ kỹ năng và chiến đấu.',
+  'admin.hint.skill-editor.nameEn':
+    'Tên tiếng Anh hiển thị khi người chơi chuyển sang ngôn ngữ tiếng Anh.',
+  'admin.hint.skill-editor.descVi':
+    'Dòng mô tả ngắn tiếng Việt giải thích tác dụng của kỹ năng.',
+  'admin.hint.skill-editor.descEn':
+    'Dòng mô tả ngắn tiếng Anh hiển thị trong chi tiết kỹ năng.',
+  'admin.hint.skill-editor.iconSearch':
+    'Lọc nhanh biểu tượng hiển thị cho kỹ năng theo từ khóa.',
+  'admin.hint.skill-editor.targetType':
+    'Chọn phạm vi mục tiêu: bản thân, 1 đồng minh/địch, hàng hay toàn đội.',
+  'admin.hint.skill-editor.effectKind':
+    'Chọn loại tác dụng: gây sát thương, hồi HP/Khiên/SP hay gắn trạng thái.',
+  'admin.hint.skill-editor.effectTarget':
+    'Chọn phe nhận hiệu ứng: mục tiêu của kỹ năng hay chính bản thân.',
+  'admin.hint.skill-editor.statusId':
+    'Chọn trạng thái buff hoặc debuff đi kèm khi kỹ năng kích hoạt.',
+  'admin.hint.skill-editor.passiveKey':
+    'Chọn chỉ số GEAR được cộng thêm khi trang bị kỹ năng nội tại này.',
+  'admin.hint.skill-editor.sysSearch':
+    'Tìm nhanh kỹ năng hệ thống trong danh sách theo tên hoặc mã ID.',
+  'admin.hint.skill-editor.sysClassFilter':
+    'Lọc danh sách kỹ năng hệ thống theo lớp GEAR hoặc nhóm Chung.',
+  'admin.hint.skill-editor.sysTypeFilter':
+    'Lọc danh sách kỹ năng hệ thống theo loại Chủ động hoặc Nội tại.',
+  'admin.hint.skill-tiers.creditCount':
+    'Số kỹ năng cấp đầu của nhóm này được mua bằng Credit.',
+  'admin.hint.skill-tiers.cardCount':
+    'Số kỹ năng bậc giữa của nhóm này phải mở bằng Thẻ kỹ năng.',
+  'admin.passiveSlotsEveryLevelsEx':
+    'Cứ +{x} cấp mở thêm 1 ô → ô tiếp theo mở ở GEAR Lv.{nextLv}',
+  'admin.pilot.setLevelEx':
+    'Bấm Áp dụng → Gear đang chọn chuyển ngay sang Lv.{x}',
+  'admin.pilot.maxLevelEx':
+    'Giới hạn mọi Gear chỉ lên tối đa tới Lv.{x}',
+  'admin.pilot.addExpEx':
+    'Bấm +{x} → cộng thêm {x} EXP cho Gear đang chọn',
+  'admin.pilot.statPointsEx':
+    'Bấm Set = {x} điểm hoặc +{x} cộng thêm điểm tiềm năng',
+  'admin.pilot.creditsEx':
+    'Bấm Set = {x} CR hoặc +CR để cộng thêm {x} CR vào ví',
+  'admin.pilot.wpEx':
+    'Bấm Set = {x} WP hoặc +WP để cộng thêm {x} WP vào ví',
+  'admin.hint.items-generator.slot':
+    'Chọn vị trí trang bị cần tạo (Vũ khí, Giáp, Động cơ, v.v.).',
+  'admin.hint.items-generator.tier':
+    'Chọn bậc trang bị (T1–T4); bậc càng cao chỉ số gốc càng mạnh.',
+  'admin.hint.items-generator.rarity':
+    'Chọn phẩm chất (Thường → Thần thoại) quyết định số dòng phụ.',
+  'admin.hint.items-generator.qty':
+    'Số lượng món trang bị sinh ra mỗi lần bấm nút Tạo đồ.',
+  'admin.items.boxCapacityEx':
+    'Hòm đồ chứa tối đa {x} món (đang dùng {used}/{x} ô)',
+  'admin.items.warehouseCapacityEx':
+    'Kho đồ chứa tối đa {x} món (đang dùng {used}/{x} ô)',
+  'admin.items.genReqLevelEx':
+    'Món tạo ra yêu cầu tối thiểu GEAR Lv.{x} để trang bị',
+  'admin.items.genQualityEx':
+    'Chỉ số dòng roll đạt khoảng {x}% mức tối đa của bậc đó',
+  'admin.items.genQtyEx':
+    'Mỗi lần bấm tạo thêm {x} món vào Hòm đồ',
+  // ADMIN-DESC-6: starter-event
+  'admin.hint.starter-event.enabled':
+    'Tự động gửi gói quà tân thủ (Thẻ, Voucher, Buff, Vật tư) khi vào game hoặc mở Gear.',
+  'admin.hint.starter-event.menuBuffKind':
+    'Chọn loại thẻ buff cần chèn thêm vào gói quà tân thủ.',
+  'admin.hint.starter-event.menuBuffTier':
+    'Chọn bậc thẻ buff trước khi bấm + để thêm vào danh sách quà.',
+  'admin.hint.starter-event.menuSupply':
+    'Chọn món vật tư cần chèn thêm vào gói quà tân thủ.',
+  'admin.hint.starter-event.entryType':
+    'Chọn nhóm vật phẩm tặng cho dòng quà này (Thẻ Credit/EXP, Huy chương, Voucher, Buff, Vật tư).',
+  'admin.hint.starter-event.entryValue':
+    'Chọn mệnh giá, bậc thẻ hoặc món vật tư cụ thể sẽ trao ở dòng này.',
+  'admin.hint.starter-event.entryQty':
+    'Số lượng vật phẩm của dòng này được phát trong mỗi lần nhận quà.',
+  // ADMIN-DESC-6: starter-slots
+  'admin.hint.starter-slots.template':
+    'Mẫu trang bị: Chọn món trang bị mẫu sẽ cấp cho ô này trong bộ Starter.',
+  'admin.hint.starter-slots.level':
+    'Cấp: Cấp độ yêu cầu/cấp món đồ của ô này khi cấp bộ Starter.',
+  'admin.hint.starter-slots.quality':
+    'Chất lượng (%): Độ chuẩn chỉ số roll của trang bị Starter ở ô này.',
+  'admin.starterSlots.levelEx':
+    'Đồ ở ô này được tạo ở Lv.{x}',
+  'admin.starterSlots.qualityEx':
+    'Chỉ số dòng roll đạt {x}% mức tối đa của mẫu đồ',
+  // ADMIN-DESC-7a: shop-stock
+  'admin.hint.shop-stock.minStock':
+    'Số trang bị ít nhất được bày trong mỗi đợt làm mới cửa hàng.',
+  'admin.hint.shop-stock.maxStock':
+    'Số trang bị nhiều nhất được bày trong mỗi đợt làm mới cửa hàng.',
+  'admin.shopStock.minStockEx':
+    'Mỗi lần restock có ít nhất {x} món trang bị',
+  'admin.shopStock.maxStockEx':
+    'Mỗi lần restock có tối đa {x} món trang bị',
+  'admin.shopStock.priceMultEx':
+    'Món giá gốc 1.000 CR → bán trong shop giá {val} CR',
+  'admin.shopStock.rarityWeightEx':
+    'Trọng số {x} quyết định tỉ lệ ra món độ hiếm này khi roll',
+  // ADMIN-DESC-7a: price-table
+  'admin.hint.price-table.search':
+    'Lọc nhanh danh sách vật tư hoặc thẻ kỹ năng trong bảng giá.',
+  'admin.hint.price-table.overrideCr':
+    'Giá ghi đè (CR): Ép giá mua cố định (CR) thay công thức mặc định; bỏ trống dùng giá gốc.',
+  'admin.hint.price-table.overrideWp':
+    'Giá ghi đè (WP): Ép giá mua cố định (WP) thay công thức mặc định; bỏ trống dùng giá gốc.',
+  // ADMIN-DESC-7a: shop-module-drop
+  'admin.hint.shop-module-drop.factorPct':
+    'Xác suất rơi module nâng cấp thay cho trang bị thường sau trận thắng.',
+  'admin.hint.shop-module-drop.shopCount':
+    'Số module cố định bày thêm vào cửa hàng mỗi đợt làm mới.',
+  'admin.hint.shop-module-drop.statWeights':
+    'Trọng số quay ngẫu nhiên module cộng nhóm chỉ số này.',
+  'admin.hint.shop-module-drop.traitWeights':
+    'Trọng số quay ngẫu nhiên module mang đặc tính kỹ thuật này.',
+  'admin.moduleDrop.factorPctEx':
+    'Với {x}%, cứ 100 lượt rơi đồ có khoảng {x} module',
+  'admin.moduleDrop.shopCountEx':
+    'Mỗi đợt restock shop có thêm {x} module',
+  'admin.moduleDrop.statWeightEx':
+    'Trọng số {x} trên tổng quyết định tỉ lệ ra nhóm chỉ số này',
+  'admin.moduleDrop.traitWeightEx':
+    'Trọng số {x} trên tổng quyết định tỉ lệ ra đặc tính này',
+  // ADMIN-DESC-7a: shop-force-add
+  'admin.hint.shop-force-add.selectors':
+    'Chọn vị trí, mẫu, bậc và độ hiếm của món đồ muốn ép thêm vào shop.',
+  // ADMIN-DESC-7a: supply-shop
+  'admin.hint.supply-shop.minTypes':
+    'Số loại vật tư ít nhất xuất hiện trong shop Credit mỗi đợt.',
+  'admin.hint.supply-shop.maxTypes':
+    'Số loại vật tư nhiều nhất xuất hiện trong shop Credit mỗi đợt.',
+  'admin.hint.supply-shop.minQty':
+    'Số lượng tồn kho ít nhất cho mỗi loại vật tư khi restock.',
+  'admin.hint.supply-shop.maxQty':
+    'Số lượng tồn kho nhiều nhất cho mỗi loại vật tư khi restock.',
+  'admin.hint.supply-shop.maxRefreshes':
+    'Số lượt bấm làm mới shop vật tư bằng CR tối đa mỗi chu kỳ.',
+  'admin.hint.supply-shop.refreshBaseCost':
+    'Chi phí CR ban đầu cho lần bấm làm mới shop vật tư đầu tiên.',
+  'admin.hint.supply-shop.wpPriceDivisor':
+    'Số chia từ giá CR sang giá WP khi bán vật tư trong Chợ WP.',
+  'admin.hint.supply-shop.wpMinTier':
+    'Bậc vật tư nhỏ nhất được phép xuất hiện trong Chợ WP.',
+  'admin.hint.supply-shop.wpDupWeight':
+    'Trọng số ưu tiên giảm/tăng khả năng ra trùng loại vật tư ở Chợ WP.',
+  'admin.hint.supply-shop.wpMaxCopies':
+    'Giới hạn số ô tối đa cho cùng 1 loại vật tư trong 1 đợt Chợ WP.',
+  'admin.supplyShop.minTypesEx':
+    'Mỗi đợt shop Credit bày ít nhất {x} loại vật tư',
+  'admin.supplyShop.maxTypesEx':
+    'Mỗi đợt shop Credit bày tối đa {x} loại vật tư',
+  'admin.supplyShop.minQtyEx':
+    'Mỗi ô vật tư có ít nhất {x} bình',
+  'admin.supplyShop.maxQtyEx':
+    'Mỗi ô vật tư có tối đa {x} bình',
+  'admin.supplyShop.maxRefreshesEx':
+    'Người chơi làm mới shop vật tư tối đa {x} lần',
+  'admin.supplyShop.refreshBaseCostEx':
+    'Bấm làm mới lần đầu tốn {x} CR',
+  'admin.supplyShop.wpPriceDivisorEx':
+    'Món giá 1.000 CR → quy đổi còn khoảng {val} WP',
+  'admin.supplyShop.wpMinTierEx':
+    'Chợ WP chỉ bán vật tư từ bậc T{x} trở lên',
+  'admin.supplyShop.wpDupWeightEx':
+    'Trọng số {x} điều chỉnh độ lặp lại cùng loại trong Chợ WP',
+  'admin.supplyShop.wpMaxCopiesEx':
+    'Cùng 1 loại vật tư xuất hiện tối đa {x} ô trong Chợ WP',
+  'admin.hint.crate-shop.chancePct':
+    'Xác suất mỗi ô hàng trống xuất hiện Hòm tiếp tế khi restock.',
+  'admin.hint.crate-shop.maxSlots':
+    'Số ô hàng có thể quay ra Hòm tiếp tế trong mỗi đợt restock.',
+  'admin.hint.crate-shop.maxPerSlot':
+    'Số lượng hòm ngẫu nhiên trên mỗi ô hòm xuất hiện (từ 1 trở lên).',
+  'admin.hint.crate-shop.price':
+    'Giá bán cố định cho 1 Hòm tiếp tế trên quầy WP hoặc quầy Credit.',
+  'admin.hint.crate-shop.factorEnabled':
+    'Tự tính giá hòm Credit theo phần trăm giá trị ước tính ở cấp hiện tại.',
+  'admin.hint.crate-shop.factorPct':
+    'Phần trăm nhân với giá trị kỳ vọng của hòm để ra giá bán Credit.',
+  'admin.hint.card-shop.enabled':
+    'Bật quầy bán thẻ mở khóa kỹ năng bằng War Points trong Chợ WP.',
+  'admin.hint.card-shop.baseRatePct':
+    'Tỉ lệ xuất hiện cơ bản của thẻ kỹ năng mở khóa ở cấp 1.',
+  'admin.hint.card-shop.stepPct':
+    'Mức giảm % tỉ lệ xuất hiện sau mỗi nấc cấp mở khóa kỹ năng.',
+  'admin.hint.card-shop.stepLevels':
+    'Số cấp mở khóa kỹ năng tương ứng với 1 nấc giảm tỉ lệ.',
+  'admin.hint.card-shop.minRatePct':
+    'Tỉ lệ xuất hiện thấp nhất để thẻ cấp cao vẫn có cơ hội lên kệ.',
+  'admin.hint.card-shop.chestsEnabled':
+    'Cho phép xuất hiện rương mở ngẫu nhiên nhiều thẻ kỹ năng.',
+  'admin.hint.card-shop.chestFactor':
+    'Hệ số nhân tỉ lệ xuất hiện rương so với tỉ lệ nền của thẻ.',
+  'admin.hint.card-shop.chestPriceMult':
+    'Hệ số nhân giá WP của rương so với tổng giá thẻ bên trong.',
+  'admin.hint.buff-cards.battlesPerCard':
+    'Số trận chiến được hưởng buff mỗi khi kích hoạt 1 thẻ.',
+  'admin.hint.buff-cards.maxStackBattles':
+    'Tổng số trận buff tích dồn cho phép cho cùng một loại thẻ.',
+  'admin.hint.buff-cards.priceMult':
+    'Hệ số nhân trực tiếp vào giá WP gốc của toàn bộ thẻ buff.',
+  'admin.hint.buff-cards.shopRates':
+    'Tỉ lệ xuất hiện thẻ buff T1, mức giảm theo bậc và tỉ lệ sàn.',
+  'admin.hint.buff-cards.tablePercent':
+    'Phần trăm tăng chỉ số (hoặc +EXP) của từng loại thẻ buff theo bậc.',
+  'admin.hint.buff-cards.tableWp':
+    'Giá WP gốc trước khi nhân hệ số của từng loại thẻ buff theo bậc.',
+  'admin.hint.buff-cards.giftSelect':
+    'Chọn loại thẻ buff và bậc muốn cấp thử vào túi người chơi.',
+  'admin.hint.buff-cards.giftQty':
+    'Số lượng thẻ buff cấp thêm ngay vào túi khi bấm Tặng thẻ.',
+  'admin.hint.card-tiers-medals.expValues':
+    'Lượng EXP nhận được khi dùng Thẻ EXP bậc T1–T5.',
+  'admin.hint.card-tiers-medals.expMaxLevels':
+    'Mức cấp Gear còn được nhận trọn EXP từ thẻ bậc T1–T5.',
+  'admin.hint.card-tiers-medals.creditValues':
+    'Lượng Credit nhận được khi dùng Thẻ Credit bậc T1–T5.',
+  'admin.hint.card-tiers-medals.previewWastePct':
+    'Ngưỡng cảnh báo lãng phí EXP khi dùng thẻ sắp vượt cấp.',
+  'admin.hint.card-tiers-medals.showMonthReport':
+    'Bật/tắt bảng báo cáo thu nhập WP & huy chương mỗi đầu tháng mới.',
+  'admin.hint.card-tiers-medals.medalWp':
+    'Số War Points nhận được khi đổi Huy chương bậc T1–T5.',
+  'admin.hint.card-tiers-medals.bmWeights':
+    'Trọng số xuất hiện Huy chương bậc này khi quầy chợ đen mở bán.',
+  'admin.hint.card-tiers-medals.blackMarket':
+    'Xác suất ra Huy chương ở chợ đen và đơn giá CR cho mỗi 1 WP.',
+  'admin.hint.card-tiers-medals.salaryFormula':
+    'Thông số công thức tính lương WP hằng tháng theo số căn cứ giữ.',
+  'admin.hint.card-tiers-medals.medalDrops':
+    'Số lượng huy chương thưởng mỗi tháng từ căn cứ chính và căn cứ phụ.',
+  'admin.hint.card-tiers-medals.tierUnlock':
+    'Ngưỡng % bản đồ hoặc số căn cứ cần chiếm để mở rớt huy chương T3–T5.',
+  'admin.hint.vouchers.createKind':
+    'Chọn loại voucher mới sẽ quy đổi sang Credit hay EXP.',
+  'admin.hint.vouchers.createFields':
+    'Mệnh giá nhận được, trọng số quay và số lượng bày bán mỗi đợt.',
+  'admin.hint.vouchers.tableWeight':
+    'Trọng số quay xuất hiện của voucher này trong Chợ WP (0 = tắt).',
+  'admin.hint.vouchers.tableMaxStock':
+    'Số lượng voucher này có thể mua trong 1 đợt restock.',
+  'admin.voucher.tableMaxStockEx':
+    'Mỗi đợt restock bày bán 1–{x} voucher này',
+  'admin.hint.frame-fx.maxTotal':
+    'Số khung tàu phát hiệu ứng cùng một nhịp trong trận.',
+  'admin.hint.card-popup.staggerMs':
+    'Khoảng chờ (mili-giây) giữa 2 popup số sát thương/hồi phục liên tiếp.',
+  'admin.cardPopup.staggerMsEx':
+    '2 popup ra cùng nhịp bay cách nhau {x} ms',
+  'admin.hint.card-popup.flightMs':
+    'Tổng thời gian (mili-giây) mỗi popup bay từ lúc hiện tới khi biến mất.',
+  'admin.cardPopup.flightMsEx':
+    'Mỗi popup hiện trên màn hình trong {x} ms',
+  'admin.hint.card-popup.maxConcurrent':
+    'Số popup được phép hiển thị đồng thời trên một khung tàu.',
+  'admin.cardPopup.maxConcurrentEx':
+    'Cho phép hiện cùng lúc {x} popup trên 1 khung tàu',
+  'admin.hint.card-popup.zoneWidthPct':
+    'Tỉ lệ chiều rộng vùng phát popup so với khung thẻ tàu.',
+  'admin.cardPopup.zoneWidthEx':
+    'Khung rộng 200px → vùng popup rộng {px}px',
+  'admin.hint.card-popup.zoneHeightPct':
+    'Tỉ lệ chiều cao vùng phát popup so với khung thẻ tàu.',
+  'admin.cardPopup.zoneHeightEx':
+    'Khung cao 100px → vùng popup cao {px}px',
+  'admin.hint.card-popup.startScalePct':
+    'Kích thước ban đầu của popup so với cỡ chữ chuẩn khi vừa xuất hiện.',
+  'admin.hint.card-popup.endScalePct':
+    'Kích thước popup ở cuối quãng bay trước khi mờ dần.',
+  'admin.hint.card-popup.lanesEnabled':
+    'Tách popup mất/hồi HP, Khiên, Buff và Debuff sang các vùng cố định riêng.',
+  'admin.hint.card-popup.laneMap':
+    'Chọn ô vùng cố định trên thẻ tàu nơi loại popup này xuất hiện.',
+  'admin.hint.card-popup.fontMinPx':
+    'Cỡ chữ (px) dưới hạn của popup khi thẻ tàu bị thu hẹp.',
+  'admin.hint.card-popup.fontNormalPx':
+    'Cỡ chữ (px) mặc định của popup trên khung kích thước bình thường.',
+  'admin.hint.card-popup.fontMaxPx':
+    'Cỡ chữ (px) cho các popup đòn chí mạng hoặc số lớn.',
+  'admin.hint.card-popup.radarStartScalePct':
+    'Kích thước (%) ban đầu của số popup trên lưới radar 2D khi vừa hiện.',
+  'admin.cardPopup.radarStartScaleEx':
+    'Cỡ gốc 14px → vừa hiện trên radar cỡ {px}px',
+  'admin.hint.card-popup.radarSmallScalePct':
+    'Kích thước (%) cuối của số popup trên radar ở trận quy mô lớn.',
+  'admin.cardPopup.radarSmallScaleEx':
+    'Cỡ gốc 14px → trận đông tàu co còn {px}px',
+  'admin.hint.card-popup.radarLargeScalePct':
+    'Kích thước (%) cuối của số popup trên radar ở trận ít tàu.',
+  'admin.cardPopup.radarLargeScaleEx':
+    'Cỡ gốc 14px → trận ít tàu phóng thành {px}px',
+  'admin.hint.card-popup.radarBigMaxUnits':
+    'Ngưỡng số tàu dùng tỉ lệ popup lớn trên radar; nhiều tàu hơn dùng tỉ lệ nhỏ.',
+  'admin.cardPopup.radarBigMaxUnitsEx':
+    'Trận từ {x} tàu trở xuống dùng popup cỡ lớn',
+  'admin.hint.card-frames.desktop':
+    'Số khung thẻ tàu xếp trên 1 hàng ở màn hình máy tính.',
+  'admin.hint.card-frames.phone':
+    'Số khung thẻ tàu xếp trên 1 hàng ở màn hình điện thoại.',
+  'admin.statusDefaults.rowsEx':
+    'Hiện {x} hàng badge trạng thái trên thẻ trước khi ẩn gọn',
+  'admin.hint.log-rounds.recent':
+    'Số vòng đấu mới nhất tự động mở rộng trong nhật ký chiến đấu.',
+  'admin.noticeBanner.durationEx':
+    '{x} giây: thông báo hiện {x} giây rồi tự tắt (nút × vẫn đóng ngay)',
+  'admin.noticeBanner.durationOffEx':
+    '0 giây: thông báo không tự tắt (nút × vẫn đóng ngay)',
+  'admin.bannerOpacityPct': 'Độ đậm nền thông báo / banner (%)',
+  'admin.fieldDesc.bannerOpacityPct':
+    'Độ đậm của nền các thông báo và banner nổi (0% = trong suốt hoàn toàn, 100% = đặc hoàn toàn); chữ và viền vẫn rõ.',
+  'admin.hint.noticeBanner.opacity':
+    'Chỉ chỉnh độ mờ của lớp nền, không làm mờ chữ, biểu tượng hoặc viền khung.',
+  'admin.noticeBanner.opacityEx':
+    '{x}%: nền thông báo hơi trong suốt, thấy mờ phần nội dung phía sau; 100% = đặc hoàn toàn',
+  'admin.noticeBanner.resetBtn': 'Khôi phục mặc định',
+  'admin.noticeBanner.resetDone':
+    'Đã khôi phục mặc định cấu hình Thông báo (5 giây, 80%).',
+  'admin.hint.formation-capacities.rowMax':
+    'Số tàu được phép xếp vào mỗi hàng trong đội hình chiến đấu.',
+  'admin.hint.formation-capacities.rowMin':
+    'Số tàu ít nhất bắt buộc có ở hàng này trước khi tự động điền hàng khác.',
+  'admin.hint.formation-modifiers.def':
+    'Phần trăm cộng/trừ chỉ số Phòng thủ cho tàu đứng ở hàng này.',
+  'admin.formation.modDefEx':
+    'DEF gốc 100 → Tiền {f}, Trung {m}, Hậu {b}',
+  'admin.hint.formation-modifiers.dmg':
+    'Phần trăm cộng/trừ sát thương đòn đánh của tàu đứng ở hàng này.',
+  'admin.formation.modDmgEx':
+    'Đòn 1.000 ST → Tiền {f}, Trung {m}, Hậu {b} ST',
+  'admin.hint.formation-modifiers.rangedDmg':
+    'Phần trăm cộng/trừ sát thương nhận vào từ chiêu tầm xa ở hàng này.',
+  'admin.formation.modRangedEx':
+    'Nhận 1.000 ST tầm xa → Tiền {f}, Trung {m}, Hậu {b} ST',
+  'admin.liveBattle.skipRoundEx':
+    'Bấm Bỏ qua → trận đấu tua nhanh tới Vòng {x}',
+  'admin.hint.supply-give-test.item':
+    'Chọn loại Hòm vật tư hoặc bình vật tư muốn cấp thẳng vào túi.',
+  'admin.hint.supply-give-test.qty':
+    'Số lượng vật tư cấp thêm mỗi lần bấm nút Cấp.',
+  'admin.hint.system-save.importJson':
+    'Dán chuỗi JSON dữ liệu lưu đã xuất trước đó rồi bấm Nhập save để khôi phục.',
+  'admin.hint.contentSource.mode':
+    'Chọn lấy dữ liệu Thư viện từ kênh ổn định, bản thử nghiệm hay tag cố định.',
+  'admin.hint.contentSource.tag':
+    'Chọn mã phát hành cụ thể khi khóa Thư viện về một phiên bản cố định.',
+  'summary.starterSupportLine': 'Hỗ trợ chiến binh VSS: {parts}',
+  'summary.starterSupportLossPart': '+{exp} EXP (mất {hp} HP × {ratio})',
+  'summary.starterSupportWinPart': '+{exp} EXP (thắng {winExp} × {pct}%)',
+  'eventUi.starterSupportCapLine':
+    'Hỗ trợ tới cấp {maxLevel} · GEAR đang dùng cấp {gearLevel}',
+  'admin.starterSupport.sectionTitle': 'Hỗ trợ chiến binh VSS',
+  'admin.starterSupport.sectionDesc':
+    'Cộng thêm EXP theo máu mất và % EXP thắng cho GEAR dưới cấp hỗ trợ.',
+  'admin.starterSupport.enabled': 'Bật hỗ trợ chiến binh VSS',
+  'admin.starterSupport.resetBtn': 'Khôi phục mặc định',
+  'admin.starterSupport.resetDone': 'Đã khôi phục mặc định Hỗ trợ chiến binh VSS.',
+  'admin.starterSupport.lossHpRatio': 'EXP theo HP mất (hệ số)',
+  'admin.starterSupport.winExpPct': '% EXP thắng cộng thêm',
+  'admin.starterSupport.baseLevel': 'Cấp gốc',
+  'admin.starterSupport.worldLevel': 'Cấp thế giới (nhập tay)',
+  'admin.starterSupport.worldLevelPct': '% cấp thế giới được tính',
+  'admin.starterSupport.includeRetreat': 'Tính cả khi rút lui',
+  'admin.hint.starterSupport.lossHpRatio':
+    'Hệ số nhân trên lượng máu tàu (HP) bị mất trong trận.',
+  'admin.hint.starterSupport.winExpRatio':
+    'Phần trăm EXP gốc nhận thêm khi thắng (nhập 50 = hệ số 0,5).',
+  'admin.hint.starterSupport.baseLevel':
+    'Mức cấp nền của ngưỡng cấp tối đa được hỗ trợ.',
+  'admin.hint.starterSupport.worldLevel':
+    'Cấp thế giới nhập tay để cộng thêm vào ngưỡng hỗ trợ.',
+  'admin.hint.starterSupport.worldLevelPct':
+    'Tỷ lệ phần trăm của Cấp thế giới được cộng vào Cấp gốc.',
+  'admin.hint.starterSupport.includeRetreat':
+    'Khi bật, rút lui vẫn nhận phần EXP hỗ trợ theo máu tàu đã mất.',
+  'admin.starterSupport.lossHpEx': 'Mất {hp} HP → +{exp} EXP',
+  'admin.starterSupport.winExpEx': 'Thắng nhận {winExp} EXP → +{exp} EXP',
+  'admin.starterSupport.baseLevelEx': 'Cấp gốc = {base}',
+  'admin.starterSupport.worldLevelEx': 'Cấp thế giới {world} × {pct}% = +{bonus} cấp',
+  'admin.starterSupport.worldLevelPctEx': '{world} × {pct}% = +{bonus} cấp ngưỡng',
+  'admin.starterSupport.liveCapLine':
+    'Cấp tối đa = {base} + {world} × {pct}% = {maxLevel} (GEAR dưới cấp {maxLevel} mới được hỗ trợ)',
+  'admin.starterSupport.liveExpLine':
+    'Thua mất {hp} HP → +{lossExp} EXP · Thắng nhận {winExp} EXP → +{winBonus} EXP',
 };

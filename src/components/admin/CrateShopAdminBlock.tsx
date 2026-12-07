@@ -25,6 +25,7 @@ import type {
   CrateShopPriceFactorConfig,
   CrateShopSideConfig,
 } from '../../types/game';
+import { AdminFieldHint } from './AdminFieldHint';
 
 interface CrateShopAdminBlockProps {
   adminConfig: AdminConfig;
@@ -196,6 +197,10 @@ export function CrateShopAdminBlock({
                     perSlot: side.maxPerSlot,
                   })}
                 </span>
+                <AdminFieldHint
+                  testId={`admin-hint-crate-shop-${key}-chancePct`}
+                  text={t('admin.hint.crate-shop.chancePct')}
+                />
               </label>
 
               <label className="space-y-1 block min-w-0">
@@ -222,6 +227,10 @@ export function CrateShopAdminBlock({
                     avgCrates: fmtDecimal(avgCratesPerRoll, lang),
                   })}
                 </span>
+                <AdminFieldHint
+                  testId={`admin-hint-crate-shop-${key}-maxSlots`}
+                  text={t('admin.hint.crate-shop.maxSlots')}
+                />
               </label>
 
               <label className="space-y-1 block min-w-0">
@@ -248,6 +257,10 @@ export function CrateShopAdminBlock({
                     avg: fmtDecimal(avgPerHit, lang),
                   })}
                 </span>
+                <AdminFieldHint
+                  testId={`admin-hint-crate-shop-${key}-maxPerSlot`}
+                  text={t('admin.hint.crate-shop.maxPerSlot')}
+                />
               </label>
 
               <label className="space-y-1 block min-w-0">
@@ -269,6 +282,10 @@ export function CrateShopAdminBlock({
                 >
                   {priceExample}
                 </span>
+                <AdminFieldHint
+                  testId={`admin-hint-crate-shop-${key}-price`}
+                  text={t('admin.hint.crate-shop.price')}
+                />
               </label>
             </div>
             {key === 'credit' && (() => {
@@ -289,6 +306,10 @@ export function CrateShopAdminBlock({
                     />
                     <span>{t('admin.crateShop.priceFactorEnabled')}</span>
                   </label>
+                  <AdminFieldHint
+                    testId="admin-hint-crate-shop-factorEnabled"
+                    text={t('admin.hint.crate-shop.factorEnabled')}
+                  />
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-end min-w-0">
                     <label className="space-y-1 block min-w-0">
                       <span className="text-[11px] text-slate-300 block">
@@ -302,6 +323,10 @@ export function CrateShopAdminBlock({
                         value={factor.creditPct}
                         onChange={(e) => updateFactorPct(e.target.value)}
                         className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
+                      />
+                      <AdminFieldHint
+                        testId="admin-hint-crate-shop-factorPct"
+                        text={t('admin.hint.crate-shop.factorPct')}
                       />
                     </label>
                     <p

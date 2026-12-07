@@ -1,8 +1,45 @@
-import { memo, useRef } from 'react';
+import {
+  memo,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+} from 'react';
 import { Lock } from 'lucide-react';
 import { getStatusEntry, isDebuffType } from '../data/statusEffects';
 import { useI18n } from '../i18n';
-import type { ActiveStatusEffect, MechClassId } from '../types/game';
+import { useGameStore } from '../store/useGameStore';
+import type {
+  ActiveStatusEffect,
+  FloatingPopup,
+  FrameFxMode,
+  MechClassId,
+} from '../types/game';
+import { usePrefersReducedMotion } from '../utils/battleDisplay';
+import { resolveReducedMotion, useFxSettings } from '../utils/battleVfx';
+import {
+  getCardPopupColorClass,
+  getCardPopupFontSizePx,
+  getCardPopupLaneKind,
+  getCardPopupSymbol,
+  parseCardPopupDisplay,
+  sanitizeCardPopupFontSizes,
+} from '../utils/cardPopupQueue';
+import {
+  createFrameFxQueueState,
+  EMPTY_FRAME_FX_POPUPS,
+  FRAME_FX_BADGES_MS,
+  FRAME_FX_FLASH_MS,
+  FRAME_FX_NUDGE_MS,
+  getFrameFxDurationMs,
+  getNextFrameFxWakeupMs,
+  pruneFrameFxQueue,
+  syncFrameFxQueue,
+  type ActiveFrameFxItem,
+  type FrameFxQueueState,
+  type FrameFxRingTone,
+} from '../utils/frameFx';
 
 export interface BattleUnitFrameProps {
   unitId: string;
@@ -27,6 +64,8 @@ export interface BattleUnitFrameProps {
   canTarget: boolean;
   frontBlocked?: boolean;
   isStealthed?: boolean;
+  fxMode?: FrameFxMode;
+  fxPopups?: readonly FloatingPopup[];
   onSelectUnit?: (unitId: string) => void;
   onInspectUnit?: (unitId: string) => void;
 }
@@ -48,6 +87,28 @@ export function countUnitBuffDebuff(
 
 function formatPct(value: number): string {
   return `${Number(value.toFixed(2))}%`;
+}
+
+function getRingStyle(tone: FrameFxRingTone): CSSProperties {
+  if (tone === 'purple') {
+    return {
+      borderColor: '#c084fc',
+      boxShadow:
+        '0 0 0 2px rgba(192, 132, 252, 0.82), inset 0 0 8px rgba(192, 132, 252, 0.35)',
+    };
+  }
+  if (tone === 'green') {
+    return {
+      borderColor: '#34d399',
+      boxShadow:
+        '0 0 0 2px rgba(52, 211, 153, 0.82), inset 0 0 8px rgba(52, 211, 153, 0.35)',
+    };
+  }
+  return {
+    borderColor: '#f87171',
+    boxShadow:
+      '0 0 0 2px rgba(248, 113, 113, 0.85), inset 0 0 8px rgba(248, 113, 113, 0.35)',
+  };
 }
 
 function FrameRoleIcon({
@@ -141,10 +202,85 @@ export const BattleUnitFrame = memo(function BattleUnitFrame({
   canTarget,
   frontBlocked = false,
   isStealthed = false,
+  fxMode = 'off',
+  fxPopups = EMPTY_FRAME_FX_POPUPS,
   onSelectUnit,
   onInspectUnit,
 }: BattleUnitFrameProps) {
-  const { t } = useI18n();
+  const { lang, t } = useI18n();
+  const [fxSettings] = useFxSettings();
+  const osReducedMotion = usePrefersReducedMotion();
+  const resolvedReducedMotion = resolveReducedMotion(
+    fxSettings.reducedMotionMode,
+    osReducedMotion
+  );
+  const cardPopupFlightMs = useGameStore(
+    (s) => s.adminConfig.cardPopupFlightMs
+  );
+  const cardPopupFontMinPx = useGameStore(
+    (s) => s.adminConfig.cardPopupFontMinPx
+  );
+  const cardPopupFontNormalPx = useGameStore(
+    (s) => s.adminConfig.cardPopupFontNormalPx
+  );
+  const cardPopupFontMaxPx = useGameStore(
+    (s) => s.adminConfig.cardPopupFontMaxPx
+  );
+  const iconMods = useGameStore((s) => s.adminConfig.iconCatalogMods);
+
+  const fontCfg = useMemo(
+    () =>
+      sanitizeCardPopupFontSizes({
+        minPx: cardPopupFontMinPx,
+        normalPx: cardPopupFontNormalPx,
+        maxPx: cardPopupFontMaxPx,
+      }),
+    [cardPopupFontMinPx, cardPopupFontNormalPx, cardPopupFontMaxPx]
+  );
+
+  const [fxQueue, setFxQueue] = useState<FrameFxQueueState>(() => {
+    if (fxMode === 'off' || fxPopups.length === 0) {
+      return createFrameFxQueueState();
+    }
+    return syncFrameFxQueue(
+      createFrameFxQueueState(),
+      fxPopups,
+      Date.now(),
+      fxMode,
+      cardPopupFlightMs
+    );
+  });
+
+  useEffect(() => {
+    if (fxMode === 'off') {
+      setFxQueue((prev) =>
+        prev.active.length === 0 && prev.seenIds.length === 0
+          ? prev
+          : createFrameFxQueueState()
+      );
+      return;
+    }
+    if (fxPopups.length === 0) {
+      setFxQueue((prev) =>
+        prev.active.length === 0 ? prev : pruneFrameFxQueue(prev, Date.now())
+      );
+      return;
+    }
+    setFxQueue((prev) =>
+      syncFrameFxQueue(prev, fxPopups, Date.now(), fxMode, cardPopupFlightMs)
+    );
+  }, [fxMode, fxPopups, cardPopupFlightMs]);
+
+  useEffect(() => {
+    if (fxMode === 'off' || fxQueue.active.length === 0) return;
+    const wakeupMs = getNextFrameFxWakeupMs(fxQueue, Date.now());
+    if (wakeupMs === null) return;
+    const timerId = window.setTimeout(() => {
+      setFxQueue((prev) => pruneFrameFxQueue(prev, Date.now()));
+    }, wakeupMs);
+    return () => window.clearTimeout(timerId);
+  }, [fxMode, fxQueue]);
+
   const longPressTimerRef = useRef<number | null>(null);
   const longPressFiredRef = useRef(false);
 
@@ -238,6 +374,102 @@ export const BattleUnitFrame = memo(function BattleUnitFrame({
     (alive && canTarget && onSelectUnit) || onInspectUnit
   );
 
+  const activeFxItems = fxMode === 'off' ? [] : fxQueue.active;
+  const newestRingItem =
+    activeFxItems.length > 0 ? activeFxItems[activeFxItems.length - 1] : null;
+  let newestGainItem: ActiveFrameFxItem | null = null;
+  let newestLossItem: ActiveFrameFxItem | null = null;
+  if (fxMode === 'badges' && activeFxItems.length > 0) {
+    for (let i = activeFxItems.length - 1; i >= 0; i -= 1) {
+      const item = activeFxItems[i];
+      if (item.slot === 'gain' && !newestGainItem) newestGainItem = item;
+      if (item.slot === 'loss' && !newestLossItem) newestLossItem = item;
+      if (newestGainItem && newestLossItem) break;
+    }
+  }
+  const newestTextItem =
+    (fxMode === 'nudge' || fxMode === 'float') && activeFxItems.length > 0
+      ? activeFxItems[activeFxItems.length - 1]
+      : null;
+
+  const renderPopupParts = (
+    item: ActiveFrameFxItem,
+    iconPx: number,
+    truncateText: boolean
+  ) => {
+    const pop = item.popup;
+    const display = parseCardPopupDisplay(pop, lang);
+    const laneKind = getCardPopupLaneKind(pop);
+    const overrideSegColor =
+      pop.tone === 'crit' ||
+      laneKind === 'hpLoss' ||
+      laneKind === 'hpGain' ||
+      laneKind === 'shieldLoss' ||
+      laneKind === 'shieldGain';
+
+    return (
+      <>
+        {display.arrow === 'up' && <span aria-hidden="true">↑</span>}
+        {display.arrow === 'down' && <span aria-hidden="true">↓</span>}
+        {display.segments.map((seg, idx) => (
+          <span
+            key={idx}
+            className={`inline-flex items-center gap-0.5 min-w-0 ${
+              overrideSegColor ? '' : (seg.colorClass ?? '')
+            }`}
+          >
+            {seg.iconKind && (
+              <span
+                className="material-symbols-outlined leading-none select-none shrink-0"
+                style={{ fontSize: `${iconPx}px` }}
+                aria-hidden="true"
+              >
+                {getCardPopupSymbol(seg.iconKind, iconMods)}
+              </span>
+            )}
+            <span className={truncateText ? 'truncate' : undefined}>
+              {seg.text}
+            </span>
+            {seg.trailingIconKind && (
+              <span
+                className={`material-symbols-outlined leading-none select-none shrink-0 ${
+                  pop.tone === 'crit' ? '' : (seg.trailingColorClass ?? '')
+                }`}
+                style={{
+                  fontSize: `${
+                    seg.trailingSmall
+                      ? Math.max(6, Math.round(iconPx * 0.85))
+                      : iconPx
+                  }px`,
+                }}
+                aria-hidden="true"
+              >
+                {getCardPopupSymbol(seg.trailingIconKind, iconMods)}
+              </span>
+            )}
+          </span>
+        ))}
+      </>
+    );
+  };
+
+  const floatDurationMs =
+    fxMode === 'float'
+      ? getFrameFxDurationMs('float', cardPopupFlightMs)
+      : FRAME_FX_NUDGE_MS;
+  const floatFontPx =
+    fxMode === 'float' && newestTextItem
+      ? getCardPopupFontSizePx(
+          newestTextItem.popup,
+          fontCfg,
+          safeMaxHp > 0 ? safeMaxHp : undefined
+        )
+      : 11;
+  const floatIconPx = Math.max(
+    10,
+    Math.round((newestTextItem?.popup.tone === 'crit' ? 15 : 14) * (floatFontPx / 15))
+  );
+
   return (
     <div
       data-testid={`unit-frame-${unitId}`}
@@ -246,6 +478,7 @@ export const BattleUnitFrame = memo(function BattleUnitFrame({
       data-targeted={isTargeted ? 'true' : 'false'}
       data-selected={isSelected ? 'true' : 'false'}
       data-unit-down={alive ? 'false' : 'true'}
+      data-frame-fx-mode={fxMode}
       role={isClickable ? 'button' : undefined}
       tabIndex={isClickable ? 0 : undefined}
       onClick={isClickable ? handleClick : undefined}
@@ -264,11 +497,73 @@ export const BattleUnitFrame = memo(function BattleUnitFrame({
       onPointerCancel={cancelLongPress}
       onPointerLeave={cancelLongPress}
       title={name}
-      className={`relative w-full min-w-0 min-h-[44px] overflow-hidden rounded-md border px-1.5 py-1 flex flex-col justify-between gap-0.5 select-none transition-colors ${borderClass} ${
+      className={`relative w-full min-w-0 min-h-[44px] ${
+        fxMode === 'float' ? 'overflow-visible' : 'overflow-hidden'
+      } rounded-md border px-1.5 py-1 flex flex-col justify-between gap-0.5 select-none transition-colors ${borderClass} ${
         isClickable ? 'cursor-pointer' : ''
       } ${!alive ? 'opacity-40' : isStealthed ? 'border-dashed opacity-75' : frontBlocked ? 'opacity-65' : ''}`}
     >
-      {/* Line 1: Ship icon on LEFT (both sides), [Lv], truncated ship name */}
+      {/* Ring flash overlay (700 ms, zero layout impact) */}
+      {fxMode !== 'off' && newestRingItem && (
+        <span
+          key={`ring-${newestRingItem.popup.id}`}
+          data-testid={`unit-frame-fx-ring-${unitId}`}
+          data-fx-ring-tone={newestRingItem.ringTone}
+          aria-hidden="true"
+          className={`pointer-events-none absolute inset-0 rounded-md border-2 z-20 ${
+            resolvedReducedMotion ? 'anim-frame-fx-reduced' : 'anim-frame-fx-ring'
+          }`}
+          style={{
+            ...getRingStyle(newestRingItem.ringTone),
+            animationDuration: `${FRAME_FX_FLASH_MS}ms`,
+          }}
+        />
+      )}
+
+      {/* Nudge / Float overlay anchored at top edge (never covers own HP/SP bars) */}
+      {fxMode === 'nudge' && newestTextItem && (
+        <span
+          key={`nudge-${newestTextItem.popup.id}`}
+          data-testid={`unit-frame-fx-nudge-${unitId}`}
+          data-fx-slot={newestTextItem.slot}
+          aria-hidden="true"
+          style={{ animationDuration: `${FRAME_FX_NUDGE_MS}ms` }}
+          className={`pointer-events-none absolute top-0 left-1/2 z-30 inline-flex items-center gap-0.5 max-w-[96%] whitespace-nowrap overflow-hidden text-[11px] font-display font-bold leading-none drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)] ${getCardPopupColorClass(
+            newestTextItem.popup
+          )} ${
+            resolvedReducedMotion
+              ? 'anim-frame-fx-reduced -translate-x-1/2'
+              : 'anim-frame-fx-nudge'
+          }`}
+        >
+          {renderPopupParts(newestTextItem, 11, true)}
+        </span>
+      )}
+
+      {fxMode === 'float' && newestTextItem && (
+        <span
+          key={`float-${newestTextItem.popup.id}`}
+          data-testid={`unit-frame-fx-float-${unitId}`}
+          data-fx-slot={newestTextItem.slot}
+          data-popup-font-px={floatFontPx}
+          aria-hidden="true"
+          style={{
+            fontSize: `${floatFontPx}px`,
+            animationDuration: `${floatDurationMs}ms`,
+          }}
+          className={`pointer-events-none absolute top-0 left-1/2 z-40 inline-flex items-center gap-0.5 whitespace-nowrap overflow-visible font-display font-bold leading-none drop-shadow-[0_1px_3px_rgba(0,0,0,0.98)] ${getCardPopupColorClass(
+            newestTextItem.popup
+          )} ${
+            resolvedReducedMotion
+              ? 'anim-frame-fx-reduced -translate-x-1/2 -translate-y-4'
+              : 'anim-frame-fx-float'
+          }`}
+        >
+          {renderPopupParts(newestTextItem, floatIconPx, false)}
+        </span>
+      )}
+
+      {/* Line 1: Ship icon on LEFT, [Lv], optional GAIN badge LEFT of name, ship name, optional LOSS badge RIGHT of name */}
       <div className="flex items-center gap-1 min-w-0">
         <div className="relative shrink-0 flex items-center justify-center">
           <FrameRoleIcon
@@ -290,6 +585,22 @@ export const BattleUnitFrame = memo(function BattleUnitFrame({
         >
           [{level}]
         </span>
+        {fxMode === 'badges' && newestGainItem && (
+          <span
+            key={`gain-${newestGainItem.popup.id}`}
+            data-testid={`unit-frame-badge-gain-${unitId}`}
+            style={{ animationDuration: `${FRAME_FX_BADGES_MS}ms` }}
+            className={`min-w-0 max-w-[38%] shrink inline-flex items-center gap-0.5 whitespace-nowrap overflow-hidden rounded bg-emerald-950/85 px-1 text-[10px] leading-[14px] font-bold ${getCardPopupColorClass(
+              newestGainItem.popup
+            )} ${
+              resolvedReducedMotion
+                ? 'anim-frame-fx-reduced'
+                : 'anim-frame-fx-badge'
+            }`}
+          >
+            {renderPopupParts(newestGainItem, 10, true)}
+          </span>
+        )}
         <span
           data-testid={`unit-frame-name-${unitId}`}
           className={`min-w-0 flex-1 text-[11px] font-semibold leading-tight whitespace-nowrap truncate ${
@@ -298,6 +609,22 @@ export const BattleUnitFrame = memo(function BattleUnitFrame({
         >
           {name}
         </span>
+        {fxMode === 'badges' && newestLossItem && (
+          <span
+            key={`loss-${newestLossItem.popup.id}`}
+            data-testid={`unit-frame-badge-loss-${unitId}`}
+            style={{ animationDuration: `${FRAME_FX_BADGES_MS}ms` }}
+            className={`min-w-0 max-w-[38%] shrink inline-flex items-center gap-0.5 whitespace-nowrap overflow-hidden rounded bg-red-950/85 px-1 text-[10px] leading-[14px] font-bold ${getCardPopupColorClass(
+              newestLossItem.popup
+            )} ${
+              resolvedReducedMotion
+                ? 'anim-frame-fx-reduced'
+                : 'anim-frame-fx-badge'
+            }`}
+          >
+            {renderPopupParts(newestLossItem, 10, true)}
+          </span>
+        )}
       </div>
 
       {/* Line 2: Horizontal stacked HP + Shield bar (no tick/translucency/overlay) + HP% */}

@@ -18,6 +18,7 @@ import {
 import { useI18n } from '../../i18n';
 import { useGameStore } from '../../store/useGameStore';
 import type { AdminConfig, SupplyRewardsConfig } from '../../types/game';
+import { AdminFieldHint } from './AdminFieldHint';
 
 interface SupplyRewardsAdminBlockProps {
   adminConfig: AdminConfig;
@@ -130,6 +131,10 @@ export function SupplyRewardsAdminBlock({
       </div>
 
       {/* Tier Bounds */}
+      <AdminFieldHint
+        testId="admin-hint-supply-rewards-tiers"
+        text={t('admin.hint.supply-rewards.tiers')}
+      />
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 min-w-0">
         <label className="rounded border border-slate-800 bg-slate-950/60 p-2.5 space-y-1 block min-w-0">
           <span className="text-[11px] font-semibold text-slate-200 block">
@@ -195,6 +200,10 @@ export function SupplyRewardsAdminBlock({
             className="rounded border border-slate-800 bg-slate-950/40 p-2.5 space-y-2 min-w-0"
           >
             <div className="text-xs font-bold text-sky-300">{label}</div>
+            <AdminFieldHint
+              testId={`admin-hint-supply-rewards-${key}`}
+              text={t('admin.hint.supply-rewards.source')}
+            />
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 min-w-0">
               <label className="space-y-1 block min-w-0">
                 <span className="text-[11px] text-slate-300 block">
@@ -262,6 +271,10 @@ export function SupplyRewardsAdminBlock({
         <div className="text-xs font-bold text-amber-300">
           {t('admin.supplyRewards.crateGroup')}
         </div>
+        <AdminFieldHint
+          testId="admin-hint-supply-rewards-crate"
+          text={t('admin.hint.supply-rewards.crate')}
+        />
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 min-w-0">
           <label className="space-y-1 block min-w-0">
             <span className="text-[11px] text-slate-300 block">

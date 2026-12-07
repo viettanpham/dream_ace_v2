@@ -1,21 +1,34 @@
 import { DEFAULT_EVENT_TIMEZONE } from '../data/events';
 import { getCatalogRow } from '../data/iconCatalog';
 import {
-  formatEventPercent,
-  getEventModifierTargetLabel,
+  BATTLE_RELEVANT_EVENT_TARGETS,
+  formatEventModifierPhrase,
+  getActiveEvents,
+  getEventStartGate,
   getLocalTimePartsInTimezone,
+  getWorldMonthsPhase,
+  isBattleRelevantModifier,
   isEventActive,
   parseWeeklyStartMinutes,
   type EventEvalContext,
 } from '../engine/events';
+import { sanitizeWorldTimeConfig } from '../engine/migration';
+import { buildAlertEvent } from '../engine/threat';
+import { getDerivedSecondsPerDay } from '../engine/worldClock';
 import type {
+  AdminConfig,
+  BattleKind,
   EventDuration,
   EventModifier,
+  EventModifierTarget,
   EventScope,
   GameEvent,
   Language,
+  PilotAccount,
   PilotEventStateEntry,
+  WorldTimeConfig,
 } from '../types/game';
+import { formatWorldDuration } from './worldClockView';
 
 const WEEK_SECONDS = 7 * 86400;
 
@@ -51,20 +64,7 @@ export function formatEventModifiersWords(
   lang: Language
 ): string {
   return modifiers
-    .map((m) => {
-      const label = getEventModifierTargetLabel(m.target, lang);
-      const sideTag =
-        m.side === 'enemy'
-          ? lang === 'vi'
-            ? ' [Địch]'
-            : ' [Enemy]'
-          : m.side === 'both'
-            ? lang === 'vi'
-              ? ' [2 phe]'
-              : ' [Both]'
-            : '';
-      return `${label} ${formatEventPercent(m.percent)}${sideTag}`;
-    })
+    .map((m) => formatEventModifierPhrase(m, lang))
     .join(', ');
 }
 
@@ -158,6 +158,121 @@ export function getMsRemainingWeekly(
   return maxRemSec > 0 ? maxRemSec * 1000 : null;
 }
 
+export interface EventWorldTimeContext {
+  pilot?: Partial<Pick<PilotAccount, 'worldClock'>> | null;
+  adminConfig?: Partial<Pick<AdminConfig, 'worldTime'>> | null;
+  worldDay?: number;
+  worldTime?: Partial<WorldTimeConfig> | null;
+  paused?: boolean;
+}
+
+function resolveWorldEvalParams(ctx?: EventWorldTimeContext | null): {
+  worldDay: number;
+  daysPerMonth: number;
+  secondsPerDay: number;
+  paused: boolean;
+} {
+  const worldDay =
+    typeof ctx?.worldDay === 'number' && Number.isFinite(ctx.worldDay)
+      ? ctx.worldDay
+      : (ctx?.pilot?.worldClock?.worldDay ?? 0);
+  const cfg = sanitizeWorldTimeConfig(
+    ctx?.worldTime ?? ctx?.adminConfig?.worldTime
+  );
+  const secondsPerDay = getDerivedSecondsPerDay(cfg);
+  const paused =
+    typeof ctx?.paused === 'boolean'
+      ? ctx.paused
+      : Boolean(ctx?.pilot?.worldClock?.paused);
+  return {
+    worldDay,
+    daysPerMonth: cfg.daysPerMonth,
+    secondsPerDay,
+    paused,
+  };
+}
+
+export function formatEventWorldDays(
+  days: number,
+  daysPerMonth: number,
+  lang: Language
+): string {
+  const safeDays =
+    typeof days === 'number' && Number.isFinite(days) ? Math.max(0, days) : 0;
+  const safeDpm =
+    typeof daysPerMonth === 'number' &&
+    Number.isFinite(daysPerMonth) &&
+    daysPerMonth > 0
+      ? daysPerMonth
+      : 30;
+  if (safeDays >= safeDpm) {
+    const months = Math.floor(safeDays / safeDpm);
+    const remDays = Math.max(0, safeDays - months * safeDpm);
+    const hasRemHours = Math.floor(remDays * 24 + 1e-9) > 0;
+    if (hasRemHours) {
+      const remText = formatWorldDuration(remDays, lang);
+      return lang === 'vi'
+        ? `${months} tháng ${remText}`
+        : `${months}mo ${remText}`;
+    }
+    return lang === 'vi' ? `${months} tháng` : `${months}mo`;
+  }
+  return formatWorldDuration(safeDays, lang);
+}
+
+function formatWorldCountdownText(
+  kind: 'remaining' | 'startsIn',
+  days: number,
+  daysPerMonth: number,
+  secondsPerDay: number,
+  paused: boolean,
+  lang: Language
+): string {
+  const gamePart = formatEventWorldDays(days, daysPerMonth, lang);
+  const tail = paused
+    ? lang === 'vi'
+      ? '(đồng hồ đang dừng)'
+      : '(clock paused)'
+    : (() => {
+        const realMs = Math.max(0, days * secondsPerDay * 1000);
+        const realPart = formatDurationHuman(realMs, lang);
+        return lang === 'vi'
+          ? `(≈ ${realPart} thật)`
+          : `(≈ ${realPart} real)`;
+      })();
+  if (kind === 'remaining') {
+    return lang === 'vi'
+      ? `còn ${gamePart} ${tail}`
+      : `${gamePart} left ${tail}`;
+  }
+  return lang === 'vi'
+    ? `Bắt đầu sau ${gamePart} ${tail}`
+    : `Starts in ${gamePart} ${tail}`;
+}
+
+function isNonWorldDurationPermanentlyExpired(
+  ev: GameEvent,
+  entry: PilotEventStateEntry | undefined,
+  nowMs: number
+): boolean {
+  const dur = ev.duration;
+  if (dur.kind === 'window') {
+    return !(dur.endAt > dur.startAt && nowMs < dur.endAt);
+  }
+  if (dur.kind === 'weekly') {
+    return !(dur.days.length > 0 && dur.lengthMin > 0);
+  }
+  if (dur.kind === 'combats') {
+    if (typeof dur.deadlineAt === 'number' && nowMs >= dur.deadlineAt) {
+      return true;
+    }
+    const rem =
+      entry?.remainingCombats !== undefined ? entry.remainingCombats : dur.n;
+    return rem <= 0;
+  }
+  return false;
+}
+
 export function getEventDisplayStatus(
   ev: GameEvent,
   ctx: EventEvalContext,
@@ -168,10 +283,28 @@ export function getEventDisplayStatus(
   if (!ev.enabled || entry?.skipped) {
     return 'disabled';
   }
+  const dur = ev.duration;
+  const { worldDay, daysPerMonth } = resolveWorldEvalParams(ctx);
+  if (
+    dur.kind !== 'worldMonths' &&
+    typeof ev.startAfterMonths === 'number' &&
+    Number.isFinite(ev.startAfterMonths) &&
+    ev.startAfterMonths > 0
+  ) {
+    if (isNonWorldDurationPermanentlyExpired(ev, entry, nowMs)) {
+      return 'expired';
+    }
+    if (getEventStartGate(ev, worldDay, daysPerMonth).waiting) {
+      return 'upcoming';
+    }
+  }
   if (isEventActive(ev, ctx, nowMs)) {
     return 'running';
   }
-  const dur = ev.duration;
+  if (dur.kind === 'worldMonths') {
+    const phase = getWorldMonthsPhase(dur, worldDay, daysPerMonth);
+    return phase.daysUntilStart !== null ? 'upcoming' : 'expired';
+  }
   if (dur.kind === 'window') {
     return dur.endAt > dur.startAt && nowMs < dur.startAt ? 'upcoming' : 'expired';
   }
@@ -195,6 +328,28 @@ export function getMsUntilUpcomingStart(
 ): number | null {
   const status = getEventDisplayStatus(ev, ctx, nowMs);
   if (status !== 'upcoming') return null;
+  const { worldDay, daysPerMonth, secondsPerDay } = resolveWorldEvalParams(ctx);
+  if (ev.duration.kind === 'worldMonths') {
+    const phase = getWorldMonthsPhase(ev.duration, worldDay, daysPerMonth);
+    if (phase.daysUntilStart === null) return null;
+    return phase.daysUntilStart * secondsPerDay * 1000;
+  }
+  if (
+    typeof ev.startAfterMonths === 'number' &&
+    Number.isFinite(ev.startAfterMonths) &&
+    ev.startAfterMonths > 0
+  ) {
+    const gate = getEventStartGate(ev, worldDay, daysPerMonth);
+    if (gate.waiting) {
+      const gateMs = gate.daysUntilStart * secondsPerDay * 1000;
+      if (ev.duration.kind === 'window') {
+        const winMs =
+          ev.duration.startAt > nowMs ? ev.duration.startAt - nowMs : 0;
+        return Math.max(gateMs, winMs);
+      }
+      return gateMs;
+    }
+  }
   if (ev.duration.kind === 'window') {
     return ev.duration.startAt > nowMs ? ev.duration.startAt - nowMs : null;
   }
@@ -213,10 +368,63 @@ export function formatEventRemainingText(
   eventState: Record<string, PilotEventStateEntry> | undefined,
   lang: Language,
   nowMs: number,
-  timeZone: string = DEFAULT_EVENT_TIMEZONE
+  timeZone: string = DEFAULT_EVENT_TIMEZONE,
+  worldCtx?: EventWorldTimeContext
 ): string {
   const entry = eventState?.[ev.id];
   const dur = ev.duration;
+  const { worldDay, daysPerMonth, secondsPerDay, paused } =
+    resolveWorldEvalParams(worldCtx);
+
+  if (dur.kind === 'worldMonths') {
+    const phase = getWorldMonthsPhase(dur, worldDay, daysPerMonth);
+    if (phase.active) {
+      if (phase.daysLeft === null) {
+        return '';
+      }
+      return formatWorldCountdownText(
+        'remaining',
+        phase.daysLeft,
+        daysPerMonth,
+        secondsPerDay,
+        paused,
+        lang
+      );
+    }
+    if (phase.daysUntilStart !== null) {
+      return formatWorldCountdownText(
+        'startsIn',
+        phase.daysUntilStart,
+        daysPerMonth,
+        secondsPerDay,
+        paused,
+        lang
+      );
+    }
+    return lang === 'vi' ? 'Hết hạn' : 'Expired';
+  }
+
+  if (
+    typeof ev.startAfterMonths === 'number' &&
+    Number.isFinite(ev.startAfterMonths) &&
+    ev.startAfterMonths > 0
+  ) {
+    if (isNonWorldDurationPermanentlyExpired(ev, entry, nowMs)) {
+      return lang === 'vi' ? 'Hết hạn' : 'Expired';
+    }
+    const gate = getEventStartGate(ev, worldDay, daysPerMonth);
+    if (gate.waiting) {
+      return formatWorldCountdownText(
+        'startsIn',
+        gate.daysUntilStart,
+        daysPerMonth,
+        secondsPerDay,
+        paused,
+        lang
+      );
+    }
+  }
+
   if (dur.kind === 'combats') {
     const rem = entry?.remainingCombats !== undefined ? entry.remainingCombats : dur.n;
     const combatText =
@@ -257,7 +465,7 @@ export function formatEventRemainingText(
     }
     return lang === 'vi' ? 'Hết hạn' : 'Expired';
   }
-  return lang === 'vi' ? 'Tới khi tắt' : 'Until off';
+  return '';
 }
 
 export function formatEventPreviewLine(
@@ -265,10 +473,163 @@ export function formatEventPreviewLine(
   eventState: Record<string, PilotEventStateEntry> | undefined,
   lang: Language,
   nowMs: number,
-  timeZone: string = DEFAULT_EVENT_TIMEZONE
+  timeZone: string = DEFAULT_EVENT_TIMEZONE,
+  worldCtx?: EventWorldTimeContext
 ): string {
   const mods = formatEventModifiersWords(ev.modifiers, lang) || '—';
   const scope = formatEventScopeLabel(ev.scope, lang);
-  const rem = formatEventRemainingText(ev, eventState, lang, nowMs, timeZone);
-  return `${mods} · ${scope} · ${rem}`;
+  const rem = formatEventRemainingText(
+    ev,
+    eventState,
+    lang,
+    nowMs,
+    timeZone,
+    worldCtx
+  );
+  return rem ? `${mods} · ${scope} · ${rem}` : `${mods} · ${scope}`;
 }
+
+export { BATTLE_RELEVANT_EVENT_TARGETS, isBattleRelevantModifier };
+
+export function getBattleEventModifierTone(
+  mod: EventModifier,
+  sidePerspective: 'player' | 'enemy' = 'player'
+): 'ally' | 'enemy' {
+  const isEnemyStrengthTarget =
+    mod.target === 'enemyCount' || mod.target === 'enemyGear';
+  const benefitsPlayer = isEnemyStrengthTarget
+    ? mod.percent < 0
+    : ((mod.side === 'player' || mod.side === 'both') && mod.percent >= 0) ||
+      (mod.side === 'enemy' && mod.percent < 0);
+  if (sidePerspective === 'enemy') {
+    return benefitsPlayer ? 'enemy' : 'ally';
+  }
+  return benefitsPlayer ? 'ally' : 'enemy';
+}
+
+export interface BattleEventRow {
+  id: string;
+  icon: EventCatalogIcon;
+  iconId: string;
+  name: string;
+  description: string;
+  phrase: string;
+  tone: 'ally' | 'enemy';
+  remainingText: string;
+  modifiers: EventModifier[];
+}
+
+export interface GetBattleRelevantEventsOptions {
+  lang?: Language;
+  eventState?: Record<string, PilotEventStateEntry>;
+  nowMs?: number;
+  timeZone?: string;
+  pilot?: Partial<Pick<PilotAccount, 'worldClock'>> | null;
+  adminConfig?: Partial<Pick<AdminConfig, 'worldTime'>> | null;
+  worldDay?: number;
+}
+
+export function getBattleRelevantEvents(
+  activeEvents: readonly GameEvent[],
+  sidePerspective: 'player' | 'enemy' = 'player',
+  options?: GetBattleRelevantEventsOptions
+): BattleEventRow[] {
+  const lang: Language = options?.lang ?? 'vi';
+  const nowMs = options?.nowMs ?? Date.now();
+  const timeZone = options?.timeZone ?? DEFAULT_EVENT_TIMEZONE;
+  const worldCtx: EventWorldTimeContext | undefined =
+    options?.pilot || options?.adminConfig || options?.worldDay !== undefined
+      ? {
+          pilot: options?.pilot,
+          adminConfig: options?.adminConfig,
+          worldDay: options?.worldDay,
+        }
+      : undefined;
+  const rows: BattleEventRow[] = [];
+
+  for (const ev of activeEvents) {
+    const battleMods = ev.modifiers.filter(isBattleRelevantModifier);
+    if (battleMods.length === 0) continue;
+
+    let allyCount = 0;
+    let enemyCount = 0;
+    for (const m of battleMods) {
+      if (getBattleEventModifierTone(m, sidePerspective) === 'ally') {
+        allyCount += 1;
+      } else {
+        enemyCount += 1;
+      }
+    }
+    const tone: 'ally' | 'enemy' =
+      enemyCount > 0 && allyCount === 0
+        ? 'enemy'
+        : allyCount > 0 && enemyCount === 0
+          ? 'ally'
+          : getBattleEventModifierTone(battleMods[0], sidePerspective);
+
+    rows.push({
+      id: ev.id,
+      icon: getEventCatalogIcon(ev.iconId),
+      iconId: ev.iconId,
+      name: getEventLocalizedName(ev, lang),
+      description: getEventLocalizedDesc(ev, lang),
+      phrase: formatEventModifiersWords(battleMods, lang),
+      tone,
+      remainingText: formatEventRemainingText(
+        ev,
+        options?.eventState,
+        lang,
+        nowMs,
+        timeZone,
+        worldCtx
+      ),
+      modifiers: battleMods,
+    });
+  }
+
+  return rows;
+}
+
+export function resolveBattleActiveEvents(params: {
+  activeEventIds?: readonly string[];
+  pilot?: Pick<PilotAccount, 'eventState' | 'baseStates' | 'worldClock'> | null;
+  adminConfig?: Partial<AdminConfig> | null;
+  battleKind?: BattleKind;
+  sectorId?: string;
+  nowMs?: number;
+}): GameEvent[] {
+  const { activeEventIds, pilot, adminConfig, battleKind, sectorId, nowMs } =
+    params;
+  if (activeEventIds !== undefined) {
+    if (activeEventIds.length === 0) return [];
+    const byId = new Map<string, GameEvent>();
+    for (const ev of adminConfig?.events ?? []) {
+      byId.set(ev.id, ev);
+    }
+    const alertEv = buildAlertEvent(
+      adminConfig?.threat,
+      pilot?.baseStates ? { baseStates: pilot.baseStates } : null
+    );
+    if (alertEv && !byId.has(alertEv.id)) {
+      byId.set(alertEv.id, alertEv);
+    }
+    const resolved: GameEvent[] = [];
+    for (const id of activeEventIds) {
+      const matched = byId.get(id);
+      if (matched) resolved.push(matched);
+    }
+    return resolved;
+  }
+
+  return getActiveEvents(
+    {
+      pilot,
+      adminConfig,
+      battleKind,
+      sectorId,
+      nowMs,
+    },
+    nowMs
+  );
+}
+

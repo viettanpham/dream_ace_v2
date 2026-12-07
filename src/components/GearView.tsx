@@ -51,11 +51,20 @@ import {
 } from '../engine/equipment';
 import { computeSupplyPrice } from '../engine/itemPrice';
 import {
+  sanitizePilotBuffCards,
+} from '../data/buffCards';
+import { getAllVouchers } from '../data/vouchers';
+import {
   countActiveInventoryFilters,
   filterAndSortInventory,
+  isConsumableSlotFilter,
   type InventoryEntryView,
 } from '../engine/inventory';
-import { sanitizeNoticeDurationSec } from '../engine/migration';
+import {
+  getBoxCapacity,
+  sanitizeNoticeDurationSec,
+} from '../engine/migration';
+import { sanitizeOwnedCards } from '../engine/starterEvent';
 import {
   applyPilotBuffsToPassives,
   getGearPassiveBonuses,
@@ -85,6 +94,7 @@ import { useGameStore } from '../store/useGameStore';
 import type {
   AutoEquipPlan,
   ConsumableItem,
+  ConsumableKind,
   EnchantAttemptResult,
   EquipmentSlot,
   InventorySlotFilter,
@@ -102,6 +112,7 @@ import { BottomSheet } from './BottomSheet';
 import { CatalogIcon } from './CatalogIcon';
 import { FighterSvg } from './FighterSvg';
 import { ClassIcon, ConsumableIcon, SlotIcon } from './GameIcons';
+import { CardVoucherPanel } from './warehouse/CardVoucherPanel';
 import {
   GearSlotTile,
   isEquipmentSlotKey,
@@ -167,6 +178,13 @@ function getUnusableReasonShort(
   }
   return parts.join(' · ');
 }
+
+const CHEST_CONSUMABLE_KINDS = new Set<ConsumableKind>([
+  'equipment_crate',
+  'supply_crate',
+  'skill_chest_active',
+  'skill_chest_passive',
+]);
 
 export function GearView() {
   const { lang, t } = useI18n();
@@ -495,10 +513,56 @@ export function GearView() {
   }, [pilot.inventory]);
 
   const consumablesList = pilot.consumables ?? [];
-  const totalConsumablesQty = useMemo(
-    () => consumablesList.reduce((sum, c) => sum + c.quantity, 0),
+  const chestConsumables = useMemo(
+    () => consumablesList.filter((c) => CHEST_CONSUMABLE_KINDS.has(c.kind)),
     [consumablesList]
   );
+  const supplyConsumables = useMemo(
+    () => consumablesList.filter((c) => !CHEST_CONSUMABLE_KINDS.has(c.kind)),
+    [consumablesList]
+  );
+  const suppliesQty = useMemo(
+    () => supplyConsumables.reduce((sum, c) => sum + c.quantity, 0),
+    [supplyConsumables]
+  );
+  const chestsQty = useMemo(
+    () => chestConsumables.reduce((sum, c) => sum + c.quantity, 0),
+    [chestConsumables]
+  );
+  const cardsVouchersCount = useMemo(() => {
+    const cardsQty = Object.values(sanitizeOwnedCards(pilot.cards)).reduce(
+      (sum, q) => sum + q,
+      0
+    );
+    const buffCardsQty = Object.values(
+      sanitizePilotBuffCards(pilot.buffCards)
+    ).reduce((sum, q) => sum + q, 0);
+    const vouchersQty = getAllVouchers(adminConfig).reduce(
+      (sum, def) =>
+        sum + Math.max(0, Math.floor(Number(pilot.vouchers?.[def.id]) || 0)),
+      0
+    );
+    return cardsQty + buffCardsQty + vouchersQty;
+  }, [pilot.cards, pilot.buffCards, pilot.vouchers, adminConfig]);
+
+  const boxCap = getBoxCapacity({ boxCapacity: adminConfig?.boxCapacity });
+  const boxUsed = pilot.inventory.length;
+  const boxPct = boxCap > 0 ? (boxUsed / boxCap) * 100 : 0;
+  const capacityTone: 'slate' | 'amber' | 'red' =
+    boxPct >= 95 ? 'red' : boxPct >= 80 ? 'amber' : 'slate';
+  const capacityBarClass =
+    capacityTone === 'red'
+      ? 'bg-rose-500'
+      : capacityTone === 'amber'
+      ? 'bg-amber-400'
+      : 'bg-slate-400';
+  const enchantBonusPct = pilot.activeEnchantBonusPct ?? 0;
+  const expBoostBattles =
+    pilot.activeBuffs?.exp?.battles ?? pilot.activeExpBoostBattles ?? 0;
+  const enchantReadyText = t('inv.enchantBonusReady', { pct: enchantBonusPct });
+  const expBoostText = t('inv.expBoostActive', { battles: expBoostBattles });
+
+  const isConsumableTab = isConsumableSlotFilter(filterState.slot);
 
   const activeFilterCount = useMemo(
     () => countActiveInventoryFilters(filterState),
@@ -507,7 +571,7 @@ export function GearView() {
 
   // Engine filter & sort pipeline
   const filteredEntries = useMemo<InventoryEntryView[]>(() => {
-    if (filterState.slot === 'consumables') return [];
+    if (isConsumableTab) return [];
     return filterAndSortInventory(
       pilot.inventory,
       filterState,
@@ -515,7 +579,7 @@ export function GearView() {
       pilot.gears,
       (item) => getItemInstanceName(lang, item, true)
     );
-  }, [pilot.inventory, filterState, activeGear, pilot.gears, lang]);
+  }, [pilot.inventory, filterState, isConsumableTab, activeGear, pilot.gears, lang]);
 
   // Prune stale multi-select IDs if inventory shrinks
   useEffect(() => {
@@ -1984,13 +2048,76 @@ export function GearView() {
         <section className="rounded-lg border border-slate-800/90 bg-[#0C121D]/95 p-3.5 sm:p-4 flex flex-col gap-3 relative">
           {/* Header Row */}
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-baseline gap-2">
-              <h2 className="font-display text-lg font-bold tracking-wide text-slate-100">
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
+              <h2 className="font-display text-lg font-bold tracking-wide text-slate-100 shrink-0">
                 {t('gear.gridHeading')}
               </h2>
-              <span className="font-mono-nums text-xs text-slate-400">
-                {t('common.itemCount', { count: pilot.inventory.length })}
-              </span>
+              <div className="flex items-center gap-1.5 min-w-0">
+                <span
+                  data-testid="gear-box-capacity-text"
+                  className={`font-mono-nums text-xs shrink-0 ${
+                    capacityTone === 'red'
+                      ? 'text-rose-300 font-semibold'
+                      : capacityTone === 'amber'
+                      ? 'text-amber-300 font-semibold'
+                      : 'text-slate-300'
+                  }`}
+                >
+                  {boxUsed} / {boxCap}
+                </span>
+                <div
+                  data-testid="gear-box-capacity-bar"
+                  data-capacity-tone={capacityTone}
+                  role="progressbar"
+                  aria-valuenow={boxUsed}
+                  aria-valuemin={0}
+                  aria-valuemax={boxCap}
+                  className="w-20 sm:w-24 h-1.5 rounded-full bg-slate-800 overflow-hidden shrink-0"
+                >
+                  <div
+                    data-testid="gear-box-capacity-fill"
+                    data-capacity-tone={capacityTone}
+                    className={`h-full rounded-full transition-all ${capacityBarClass}`}
+                    style={{ width: `${Math.min(100, Math.max(0, boxPct))}%` }}
+                  />
+                </div>
+                {capacityTone === 'red' && (
+                  <span
+                    data-testid="gear-box-nearly-full"
+                    className="text-[11px] font-semibold text-rose-400 whitespace-nowrap"
+                  >
+                    {t('gear.boxAlmostFull')}
+                  </span>
+                )}
+              </div>
+              {enchantBonusPct > 0 && (
+                <span
+                  data-testid="gear-enchant-bonus-tag"
+                  title={enchantReadyText}
+                  aria-label={enchantReadyText}
+                  className="inline-flex items-center gap-1 rounded border border-purple-500/45 bg-purple-500/15 px-1.5 py-0.5 text-[11px] font-medium text-purple-200 whitespace-nowrap shrink-0"
+                >
+                  <Sparkles
+                    className="w-3 h-3 text-purple-300 shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span>{t('inv.enchantBonusTag', { pct: enchantBonusPct })}</span>
+                </span>
+              )}
+              {expBoostBattles > 0 && (
+                <span
+                  data-testid="gear-exp-boost-tag"
+                  title={expBoostText}
+                  aria-label={expBoostText}
+                  className="inline-flex items-center gap-1 rounded border border-emerald-500/45 bg-emerald-500/15 px-1.5 py-0.5 text-[11px] font-medium text-emerald-200 whitespace-nowrap shrink-0"
+                >
+                  <Sparkles
+                    className="w-3 h-3 text-emerald-300 shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span>{t('inv.expBoostTag', { battles: expBoostBattles })}</span>
+                </span>
+              )}
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
@@ -2167,25 +2294,67 @@ export function GearView() {
               data-testid="inv-tab-consumables"
               onClick={() =>
                 setInventoryFilterState({
-                  slot: 'consumables' as InventorySlotFilter,
+                  slot: 'supplies' as InventorySlotFilter,
                 })
               }
               className={`min-h-[40px] lg:min-h-[34px] px-2.5 rounded-lg lg:rounded text-xs font-medium transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
-                filterState.slot === 'consumables'
+                filterState.slot === 'supplies' || filterState.slot === 'consumables'
+                  ? 'bg-sky-500/20 text-sky-200 border border-sky-400/80'
+                  : 'bg-slate-900/70 text-slate-400 border border-slate-800 hover:text-slate-200'
+              }`}
+            >
+              <SlotIcon slot="supplies" className="w-3.5 h-3.5 shrink-0" />
+              <span>{t('inv.tabSupplies')}</span>
+              <span className="font-mono-nums text-[11px] opacity-80">
+                ({suppliesQty})
+              </span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="inv-tab-chests"
+              onClick={() =>
+                setInventoryFilterState({
+                  slot: 'chests' as InventorySlotFilter,
+                })
+              }
+              className={`min-h-[40px] lg:min-h-[34px] px-2.5 rounded-lg lg:rounded text-xs font-medium transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
+                filterState.slot === 'chests'
+                  ? 'bg-amber-500/20 text-amber-200 border border-amber-400/80'
+                  : 'bg-slate-900/70 text-slate-400 border border-slate-800 hover:text-slate-200'
+              }`}
+            >
+              <SlotIcon slot="chests" className="w-3.5 h-3.5 shrink-0" />
+              <span>{t('inv.tabChests')}</span>
+              <span className="font-mono-nums text-[11px] opacity-80">
+                ({chestsQty})
+              </span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="inv-tab-cards"
+              onClick={() =>
+                setInventoryFilterState({
+                  slot: 'cards' as InventorySlotFilter,
+                })
+              }
+              className={`min-h-[40px] lg:min-h-[34px] px-2.5 rounded-lg lg:rounded text-xs font-medium transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
+                filterState.slot === 'cards'
                   ? 'bg-purple-500/20 text-purple-200 border border-purple-400/80'
                   : 'bg-slate-900/70 text-slate-400 border border-slate-800 hover:text-slate-200'
               }`}
             >
-              <SlotIcon slot="consumables" className="w-3.5 h-3.5 shrink-0" />
-              <span>{t('inv.tabConsumables')}</span>
+              <SlotIcon slot="cards" className="w-3.5 h-3.5 shrink-0" />
+              <span>{t('inv.tabCardsVouchers')}</span>
               <span className="font-mono-nums text-[11px] opacity-80">
-                ({totalConsumablesQty})
+                ({cardsVouchersCount})
               </span>
             </button>
           </div>
 
           {/* Search, Filter Drawer Toggle, Sort, Multi-select & Legend Toolbar */}
-          {filterState.slot !== 'consumables' && (
+          {!isConsumableTab && (
             <div className="space-y-2">
               <div className="flex flex-wrap items-center gap-2">
                 {/* Search Box */}
@@ -2739,45 +2908,23 @@ export function GearView() {
             </div>
           )}
 
-          {/* ==================== CONSUMABLES TAB CONTENT ==================== */}
-          {filterState.slot === 'consumables' ? (
-            <div className="space-y-3">
-              {((pilot.activeEnchantBonusPct ?? 0) > 0 ||
-                (pilot.activeBuffs?.exp?.battles ?? pilot.activeExpBoostBattles ?? 0) > 0) && (
-                <div className="flex flex-wrap gap-2">
-                  {(pilot.activeEnchantBonusPct ?? 0) > 0 && (
-                    <div className="rounded border border-purple-500/40 bg-purple-500/10 px-3 py-1.5 text-xs text-purple-200 inline-flex items-center gap-1.5">
-                      <Sparkles className="w-3.5 h-3.5 text-purple-300" />
-                      <span>
-                        {t('inv.enchantBonusReady', {
-                          pct: pilot.activeEnchantBonusPct ?? 0,
-                        })}
-                      </span>
-                    </div>
-                  )}
-                  {(pilot.activeBuffs?.exp?.battles ?? pilot.activeExpBoostBattles ?? 0) > 0 && (
-                    <div className="rounded border border-emerald-500/40 bg-emerald-500/10 px-3 py-1.5 text-xs text-emerald-200 inline-flex items-center gap-1.5">
-                      <Sparkles className="w-3.5 h-3.5 text-emerald-300" />
-                      <span>
-                        {t('inv.expBoostActive', {
-                          battles:
-                            pilot.activeBuffs?.exp?.battles ??
-                            pilot.activeExpBoostBattles ??
-                            0,
-                        })}
-                      </span>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {consumablesList.length === 0 ? (
-                <div className="min-h-[160px] rounded border border-slate-800/80 bg-[#080C14] px-4 py-8 flex items-center justify-center text-center text-sm lg:text-xs text-slate-400">
-                  {t('inv.consumablesEmpty')}
+          {/* ==================== CONSUMABLES / CHESTS / CARDS CONTENT ==================== */}
+          {isConsumableTab ? (
+            <div className="@container space-y-2.5">
+              {filterState.slot === 'cards' ? (
+                <div data-testid="gear-cards-vouchers-panel">
+                  <CardVoucherPanel />
                 </div>
               ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[380px] overflow-y-auto pr-1 tactical-scroll">
-                  {consumablesList.map((c) => {
+                (() => {
+                  const showSupplies =
+                    filterState.slot === 'supplies' ||
+                    filterState.slot === 'consumables';
+                  const showChests =
+                    filterState.slot === 'chests' ||
+                    filterState.slot === 'consumables';
+
+                  const renderSupplyRow = (c: ConsumableItem) => {
                     const supplyTpl =
                       c.kind === 'battle_supply' && c.templateId
                         ? getSupplyTemplateById(c.templateId)
@@ -2798,48 +2945,36 @@ export function GearView() {
                         <div
                           key={c.id}
                           data-testid={`consumable-supply-${supplyTpl.id}`}
-                          className="rounded-lg border border-sky-500/35 bg-[#080C14] p-3 flex flex-col justify-between gap-2.5 min-w-0"
+                          className="min-h-[44px] rounded border border-sky-500/35 bg-[#080C14] px-2 py-1 flex items-center gap-2 min-w-0"
                         >
-                          <div className="flex items-start gap-2.5 min-w-0">
-                            <span className="h-9 w-9 rounded border border-sky-400/40 bg-sky-500/15 flex items-center justify-center shrink-0">
-                              <CatalogIcon
-                                row={iconRow}
-                                size="sm"
-                                showBadges={false}
-                                showArrowBadge={false}
-                              />
-                            </span>
-                            <div className="min-w-0 flex-1">
-                              <div className="flex items-center justify-between gap-2">
-                                <span className="text-xs font-bold text-slate-100 truncate">
-                                  {realName}
-                                </span>
-                                <span className="font-mono-nums text-xs font-bold text-sky-300 shrink-0">
-                                  {t('inv.consumableQty', { qty: c.quantity })}
-                                </span>
-                              </div>
-                              <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                                <span className="text-[10px] font-mono-nums px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 shrink-0">
-                                  T{supplyTpl.tier}
-                                </span>
-                                <span className="text-[11px] text-emerald-300 truncate">
-                                  {effectText}
-                                </span>
-                                <span className="text-[11px] text-slate-400 shrink-0">
-                                  ·{' '}
-                                  {t('supply.perBattleLimit', {
-                                    n: supplyTpl.perBattleLimit,
-                                  })}
-                                </span>
-                              </div>
+                          <span className="h-[30px] w-[30px] rounded border border-sky-400/40 bg-sky-500/15 flex items-center justify-center shrink-0">
+                            <CatalogIcon
+                              row={iconRow}
+                              size="sm"
+                              showBadges={false}
+                              showArrowBadge={false}
+                            />
+                          </span>
+                          <div className="min-w-0 flex-1 leading-tight">
+                            <div className="text-xs font-semibold text-slate-100 truncate">
+                              {realName}
+                            </div>
+                            <div className="text-[10px] text-slate-400 truncate">
+                              T{supplyTpl.tier} ·{' '}
+                              <span className="text-emerald-300">{effectText}</span> ·{' '}
+                              {t('supply.perBattleLimit', {
+                                n: supplyTpl.perBattleLimit,
+                              })}
                             </div>
                           </div>
-
-                          <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="font-mono-nums text-xs font-bold text-sky-300 shrink-0">
+                            {t('inv.consumableQty', { qty: c.quantity })}
+                          </span>
+                          <div className="flex items-center gap-1 shrink-0">
                             {inLoadout ? (
                               <span
                                 data-testid={`supply-in-bag-${supplyTpl.id}`}
-                                className="min-h-[36px] flex-1 px-2.5 rounded border border-emerald-500/40 bg-emerald-500/10 text-emerald-300 text-xs font-semibold inline-flex items-center justify-center"
+                                className="h-7 px-2 rounded border border-emerald-500/40 bg-emerald-500/10 text-emerald-300 text-[11px] font-semibold inline-flex items-center whitespace-nowrap"
                               >
                                 {t('inv.supplyInBagLabel')}
                               </span>
@@ -2848,16 +2983,19 @@ export function GearView() {
                                 type="button"
                                 data-testid={`supply-add-bag-${supplyTpl.id}`}
                                 onClick={() => handleAddSupplyToBag(supplyTpl)}
-                                className="min-h-[36px] flex-1 px-2.5 rounded bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold cursor-pointer"
+                                title={t('inv.supplyAddToBagBtn')}
+                                aria-label={t('inv.supplyAddToBagBtn')}
+                                className="h-7 px-2 rounded bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-semibold cursor-pointer whitespace-nowrap"
                               >
-                                {t('inv.supplyAddToBagBtn')}
+                                <span aria-hidden="true">{t('inv.supplyAddBagShort')}</span>
+                                <span className="sr-only">{t('inv.supplyAddToBagBtn')}</span>
                               </button>
                             )}
                             <button
                               type="button"
                               data-testid={`supply-sell-one-${supplyTpl.id}`}
                               onClick={() => setPendingSellSupply(supplyTpl)}
-                              className="min-h-[36px] px-3 rounded border border-amber-500/50 bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 text-xs font-semibold cursor-pointer shrink-0"
+                              className="h-7 px-2 rounded border border-amber-500/50 bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 text-[11px] font-semibold cursor-pointer whitespace-nowrap"
                             >
                               {t('inv.supplySellOneBtn')}
                             </button>
@@ -2867,6 +3005,40 @@ export function GearView() {
                     }
 
                     const { name, desc } = renderConsumableText(c);
+                    return (
+                      <div
+                        key={c.id}
+                        data-testid={`consumable-other-${c.kind}`}
+                        className="min-h-[44px] rounded border border-purple-500/35 bg-[#080C14] px-2 py-1 flex items-center gap-2 min-w-0"
+                      >
+                        <span className="h-[30px] w-[30px] rounded border border-purple-400/40 bg-purple-500/15 text-purple-300 flex items-center justify-center shrink-0">
+                          <ConsumableIcon kind={c.kind} className="w-4 h-4" />
+                        </span>
+                        <div className="min-w-0 flex-1 leading-tight">
+                          <div className="text-xs font-semibold text-slate-100 truncate">
+                            {name}
+                          </div>
+                          <div className="text-[10px] text-slate-400 truncate">
+                            {desc}
+                          </div>
+                        </div>
+                        <span className="font-mono-nums text-xs font-bold text-purple-300 shrink-0">
+                          {t('inv.consumableQty', { qty: c.quantity })}
+                        </span>
+                        <button
+                          type="button"
+                          data-testid={`use-consumable-${c.kind}`}
+                          onClick={() => handleUseConsumable(c)}
+                          className="h-7 px-2.5 rounded bg-purple-600 hover:bg-purple-500 text-white text-[11px] font-semibold cursor-pointer shrink-0 whitespace-nowrap"
+                        >
+                          {t('inv.consumableUseBtn')}
+                        </button>
+                      </div>
+                    );
+                  };
+
+                  const renderChestRow = (c: ConsumableItem) => {
+                    const { name, desc } = renderConsumableText(c);
                     const isSupplyCrate = c.kind === 'supply_crate';
                     const isActiveChest = c.kind === 'skill_chest_active';
                     const isPassiveChest = c.kind === 'skill_chest_passive';
@@ -2874,7 +3046,7 @@ export function GearView() {
                     return (
                       <div
                         key={c.id}
-                        className={`rounded-lg border bg-[#080C14] p-3 flex flex-col justify-between gap-2.5 ${
+                        className={`min-h-[44px] rounded border bg-[#080C14] px-2 py-1 flex items-center gap-2 min-w-0 ${
                           isSupplyCrate
                             ? 'border-amber-500/35'
                             : isActiveChest
@@ -2884,50 +3056,45 @@ export function GearView() {
                             : 'border-purple-500/35'
                         }`}
                       >
-                        <div className="flex items-start gap-2.5">
-                          <span
-                            className={`h-9 w-9 rounded border flex items-center justify-center shrink-0 ${
-                              isSupplyCrate
-                                ? 'border-amber-400/40 bg-amber-500/15 text-amber-300'
-                                : isActiveChest
-                                ? 'border-orange-400/40 bg-orange-500/15 text-orange-400'
-                                : isPassiveChest
-                                ? 'border-cyan-400/40 bg-cyan-500/15 text-cyan-300'
-                                : 'border-purple-400/40 bg-purple-500/15 text-purple-300'
-                            }`}
-                          >
-                            <ConsumableIcon kind={c.kind} className="w-4 h-4" />
-                          </span>
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="text-xs font-bold text-slate-100 truncate">
-                                {name}
-                              </span>
-                              <span
-                                className={`font-mono-nums text-xs font-bold shrink-0 ${
-                                  isSupplyCrate
-                                    ? 'text-amber-300'
-                                    : isActiveChest
-                                    ? 'text-orange-400'
-                                    : isPassiveChest
-                                    ? 'text-cyan-300'
-                                    : 'text-purple-300'
-                                }`}
-                              >
-                                {t('inv.consumableQty', { qty: c.quantity })}
-                              </span>
-                            </div>
-                            <p className="text-[11px] text-slate-400 mt-1 leading-relaxed">
-                              {desc}
-                            </p>
+                        <span
+                          className={`h-[30px] w-[30px] rounded border flex items-center justify-center shrink-0 ${
+                            isSupplyCrate
+                              ? 'border-amber-400/40 bg-amber-500/15 text-amber-300'
+                              : isActiveChest
+                              ? 'border-orange-400/40 bg-orange-500/15 text-orange-400'
+                              : isPassiveChest
+                              ? 'border-cyan-400/40 bg-cyan-500/15 text-cyan-300'
+                              : 'border-purple-400/40 bg-purple-500/15 text-purple-300'
+                          }`}
+                        >
+                          <ConsumableIcon kind={c.kind} className="w-4 h-4" />
+                        </span>
+                        <div className="min-w-0 flex-1 leading-tight">
+                          <div className="text-xs font-semibold text-slate-100 truncate">
+                            {name}
+                          </div>
+                          <div className="text-[10px] text-slate-400 truncate">
+                            {desc}
                           </div>
                         </div>
-
+                        <span
+                          className={`font-mono-nums text-xs font-bold shrink-0 ${
+                            isSupplyCrate
+                              ? 'text-amber-300'
+                              : isActiveChest
+                              ? 'text-orange-400'
+                              : isPassiveChest
+                              ? 'text-cyan-300'
+                              : 'text-purple-300'
+                          }`}
+                        >
+                          {t('inv.consumableQty', { qty: c.quantity })}
+                        </span>
                         <button
                           type="button"
                           data-testid={`use-consumable-${c.kind}`}
                           onClick={() => handleUseConsumable(c)}
-                          className={`min-h-[36px] px-3 rounded text-white text-xs font-semibold cursor-pointer ${
+                          className={`h-7 px-2.5 rounded text-white text-[11px] font-semibold cursor-pointer shrink-0 whitespace-nowrap ${
                             isSupplyCrate
                               ? 'bg-amber-600 hover:bg-amber-500'
                               : isActiveChest
@@ -2937,16 +3104,89 @@ export function GearView() {
                               : 'bg-purple-600 hover:bg-purple-500'
                           }`}
                         >
-                          {isSkillChest
-                            ? t('inv.consumableOpenItemBtn')
-                            : c.kind === 'equipment_crate' || c.kind === 'supply_crate'
-                            ? t('inv.consumableOpenBtn')
-                            : t('inv.consumableUseBtn')}
+                          {isSkillChest ? (
+                            t('inv.consumableOpenItemBtn')
+                          ) : (
+                            <>
+                              <span aria-hidden="true">{t('inv.consumableOpenItemBtn')}</span>
+                              <span className="sr-only">{t('inv.consumableOpenBtn')}</span>
+                            </>
+                          )}
                         </button>
                       </div>
                     );
-                  })}
-                </div>
+                  };
+
+                  const supplyGroups: Array<{
+                    key: 'hp_kit' | 'sp_kit' | 'shield_kit' | 'other';
+                    label: string;
+                    items: ConsumableItem[];
+                  }> = [
+                    { key: 'hp_kit', label: t('inv.supplyGroupHp'), items: [] },
+                    { key: 'sp_kit', label: t('inv.supplyGroupSp'), items: [] },
+                    { key: 'shield_kit', label: t('inv.supplyGroupShield'), items: [] },
+                    { key: 'other', label: t('inv.supplyGroupOther'), items: [] },
+                  ];
+                  if (showSupplies) {
+                    for (const c of supplyConsumables) {
+                      const tpl =
+                        c.kind === 'battle_supply' && c.templateId
+                          ? getSupplyTemplateById(c.templateId)
+                          : undefined;
+                      if (tpl?.family === 'hp_kit') supplyGroups[0].items.push(c);
+                      else if (tpl?.family === 'sp_kit') supplyGroups[1].items.push(c);
+                      else if (tpl?.family === 'shield_kit') supplyGroups[2].items.push(c);
+                      else supplyGroups[3].items.push(c);
+                    }
+                  }
+                  const nonEmptySupplyGroups = supplyGroups.filter(
+                    (g) => g.items.length > 0
+                  );
+
+                  const hasItemsToShow =
+                    (showSupplies && nonEmptySupplyGroups.length > 0) ||
+                    (showChests && chestConsumables.length > 0);
+
+                  if (!hasItemsToShow) {
+                    return (
+                      <div className="min-h-[160px] rounded border border-slate-800/80 bg-[#080C14] px-4 py-8 flex items-center justify-center text-center text-sm lg:text-xs text-slate-400">
+                        {filterState.slot === 'chests'
+                          ? t('inv.chestsEmpty')
+                          : filterState.slot === 'supplies'
+                          ? t('inv.suppliesEmpty')
+                          : t('inv.consumablesEmpty')}
+                      </div>
+                    );
+                  }
+
+                  return (
+                    <div className="space-y-3 max-h-[380px] overflow-y-auto pr-1 tactical-scroll">
+                      {showSupplies &&
+                        nonEmptySupplyGroups.map((group) => (
+                          <div
+                            key={group.key}
+                            data-testid={`supply-group-${group.key}`}
+                            className="space-y-1.5"
+                          >
+                            <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                              {group.label}
+                            </h3>
+                            <div className="grid grid-cols-1 @[561px]:grid-cols-2 gap-1.5">
+                              {group.items.map(renderSupplyRow)}
+                            </div>
+                          </div>
+                        ))}
+                      {showChests && chestConsumables.length > 0 && (
+                        <div
+                          data-testid="chests-list"
+                          className="grid grid-cols-1 @[561px]:grid-cols-2 gap-1.5"
+                        >
+                          {chestConsumables.map(renderChestRow)}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()
               )}
             </div>
           ) : filteredEntries.length === 0 ? (

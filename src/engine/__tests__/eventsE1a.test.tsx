@@ -8,6 +8,7 @@ import {
   cloneDefaultEvents,
   DEFAULT_EVENT_TIMEZONE,
   EVENT_ICON_ID_SET,
+  SYS_EVENT_ENEMY_REINFORCE_ID,
   SYS_EVENT_GOLDEN_HOUR_ID,
   SYS_EVENT_WP_WEEK_ID,
 } from '../../data/events';
@@ -73,13 +74,13 @@ describe('TASK E1a — Global events: data model, state, modifiers applied once'
   });
 
   it('1) weekly window handles standard Sat-Sun, across midnight, and Sunday->Monday wrap in Asia/Ho_Chi_Minh', () => {
-    // Default sys templates are disabled by default and use EV group icons
+    // Default sys templates are enabled by default and use EV group icons
     const defaults = cloneDefaultEvents();
-    expect(defaults).toHaveLength(2);
+    expect(defaults).toHaveLength(3);
     const golden = defaults.find((e) => e.id === SYS_EVENT_GOLDEN_HOUR_ID)!;
     const wpWeek = defaults.find((e) => e.id === SYS_EVENT_WP_WEEK_ID)!;
-    expect(golden.enabled).toBe(false);
-    expect(wpWeek.enabled).toBe(false);
+    expect(golden.enabled).toBe(true);
+    expect(wpWeek.enabled).toBe(true);
     expect(EVENT_ICON_ID_SET.has(golden.iconId)).toBe(true);
     expect(EVENT_ICON_ID_SET.has(wpWeek.iconId)).toBe(true);
 
@@ -244,25 +245,25 @@ describe('TASK E1a — Global events: data model, state, modifiers applied once'
       events: [evA, evB],
     };
 
-    // EXP: 150 + 120 = 270 -> capped at +200%
+    // EXP: 150 + 120 = 270 (uncapped)
     const expMod = getActiveModifiers('exp', 'player', { adminConfig: admin });
     expect(expMod.rawPct).toBe(270);
-    expect(expMod.percent).toBe(200);
-    expect(expMod.multiplier).toBeCloseTo(3.0, 6);
-    expect(expMod.capped).toBe(true);
+    expect(expMod.percent).toBe(270);
+    expect(expMod.multiplier).toBeCloseTo(3.7, 6);
+    expect(expMod.capped).toBe(false);
     expect(expMod.contributions).toHaveLength(2);
 
-    // shopPrice: -60 + -50 = -110 -> floored at -90% (0.1x)
+    // shopPrice: -60 + -50 = -110 (uncapped modifier; final shop multiplier floored at 0)
     const shopMod = getActiveModifiers('shopPrice', 'player', {
       adminConfig: admin,
     });
     expect(shopMod.rawPct).toBe(-110);
-    expect(shopMod.percent).toBe(-90);
-    expect(shopMod.multiplier).toBeCloseTo(0.1, 6);
-    expect(shopMod.capped).toBe(true);
-    expect(getEffectiveShopPriceMultiplier(null, admin)).toBeCloseTo(0.1, 6);
+    expect(shopMod.percent).toBe(-110);
+    expect(shopMod.multiplier).toBeCloseTo(-0.1, 6);
+    expect(shopMod.capped).toBe(false);
+    expect(getEffectiveShopPriceMultiplier(null, admin)).toBe(0);
 
-    // Custom cap override in adminConfig.eventCaps
+    // adminConfig.eventCaps is ignored (uncapped)
     const customCapAdmin: Partial<AdminConfig> = {
       ...admin,
       eventCaps: {
@@ -273,8 +274,8 @@ describe('TASK E1a — Global events: data model, state, modifiers applied once'
     const expCustom = getActiveModifiers('exp', 'player', {
       adminConfig: customCapAdmin,
     });
-    expect(expCustom.percent).toBe(100);
-    expect(expCustom.capped).toBe(true);
+    expect(expCustom.percent).toBe(270);
+    expect(expCustom.capped).toBe(false);
 
     // Scope checks: { base } matches only that sector; { region } treated as global
     const baseOnly = makeEvent({
@@ -307,12 +308,16 @@ describe('TASK E1a — Global events: data model, state, modifiers applied once'
     const sectorId = fresh.selectedSectorId;
 
     // Baseline (no active events)
+    const noEventsAdmin: AdminConfig = {
+      ...fresh.adminConfig,
+      events: [],
+    };
     const baseBattle = createInitialBattleState(
       fresh.pilot,
       sectorId,
       mulberry32(777),
       4,
-      fresh.adminConfig,
+      noEventsAdmin,
       'assault',
       null,
       undefined,
@@ -326,7 +331,7 @@ describe('TASK E1a — Global events: data model, state, modifiers applied once'
     vi.spyOn(Date, 'now').mockReturnValue(satGoldenMs);
     useGameStore.setState({
       pilot: fresh.pilot,
-      adminConfig: fresh.adminConfig,
+      adminConfig: noEventsAdmin,
       battle: baseBattle,
       selectedSectorId: sectorId,
       screen: 'BATTLE',
@@ -337,7 +342,10 @@ describe('TASK E1a — Global events: data model, state, modifiers applied once'
 
     // Enable "Giờ vàng" during Sat 20:30+07:00
     const goldenEvents = (fresh.adminConfig.events ?? cloneDefaultEvents()).map(
-      (ev) => (ev.id === SYS_EVENT_GOLDEN_HOUR_ID ? { ...ev, enabled: true } : ev)
+      (ev) => ({
+        ...ev,
+        enabled: ev.id === SYS_EVENT_GOLDEN_HOUR_ID,
+      })
     );
     const goldenAdmin: AdminConfig = {
       ...fresh.adminConfig,
@@ -447,7 +455,11 @@ describe('TASK E1a — Global events: data model, state, modifiers applied once'
       sectorId,
       mulberry32(9001),
       4,
-      { ...fresh.adminConfig, prestage: { enabled: false, countdownSec: 0 } },
+      {
+        ...fresh.adminConfig,
+        prestage: { enabled: false, countdownSec: 0 },
+        events: [],
+      },
       'assault',
       null,
       undefined,
@@ -492,7 +504,7 @@ describe('TASK E1a — Global events: data model, state, modifiers applied once'
       'attack',
       baseEnemy.id,
       1,
-      fresh.adminConfig,
+      { ...fresh.adminConfig, events: [] },
       fixedRng
     );
     const boostHit = resolveUnitAction(
@@ -620,18 +632,24 @@ describe('TASK E1a — Global events: data model, state, modifiers applied once'
 
     const migrated = migrateSaveData(v15Raw, 15, mulberry32(55));
     expect(migrated.adminConfig.eventTimezone).toBe('Asia/Ho_Chi_Minh');
-    expect(migrated.adminConfig.events).toHaveLength(2);
-    expect(migrated.adminConfig.events!.every((e) => !e.enabled)).toBe(true);
+    expect(migrated.adminConfig.events).toHaveLength(3);
+    expect(migrated.adminConfig.events!.every((e) => e.enabled)).toBe(true);
     expect(migrated.adminConfig.events!.map((e) => e.id)).toEqual([
       SYS_EVENT_GOLDEN_HOUR_ID,
       SYS_EVENT_WP_WEEK_ID,
+      SYS_EVENT_ENEMY_REINFORCE_ID,
     ]);
     expect(migrated.adminConfig.eventCaps?.exp).toEqual({
       maxPct: 200,
       minPct: -90,
     });
     expect(migrated.pilot.eventState).toEqual({});
-    expect(getActiveEvents({ pilot: migrated.pilot, adminConfig: migrated.adminConfig })).toHaveLength(0);
+    expect(
+      getActiveEvents(
+        { pilot: migrated.pilot, adminConfig: migrated.adminConfig },
+        Date.parse('2026-11-27T10:00:00+07:00')
+      )
+    ).toHaveLength(2);
 
     // vi.ts and en.ts exact key parity (including all new E1a keys)
     const viKeys = Object.keys(VI_TRANSLATIONS).sort();

@@ -10,6 +10,7 @@ import {
   AdminSectionsToolbar,
   getAdminSectionStorageKey,
 } from '../admin/AdminSection';
+import { ADMIN_SECTION_META } from '../admin/adminSectionMeta';
 
 (
   globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT?: boolean }
@@ -239,6 +240,13 @@ describe('TASK ADM-UI1 — Admin CP Battle tab collapsible sections', () => {
     ];
 
     for (const [id, title, defaultExpanded] of expectedSectionTitles) {
+      const targetTab = ADMIN_SECTION_META[id]!.tab;
+      const targetTabBtn = container!.querySelector<HTMLButtonElement>(
+        `[data-testid="admin-tab-${targetTab}"]`
+      )!;
+      act(() => {
+        targetTabBtn.click();
+      });
       const sec = container!.querySelector(`[data-testid="admin-section-${id}"]`);
       const toggle = container!.querySelector(
         `[data-testid="admin-section-toggle-${id}"]`
@@ -250,6 +258,12 @@ describe('TASK ADM-UI1 — Admin CP Battle tab collapsible sections', () => {
       );
     }
 
+    act(() => {
+      container!
+        .querySelector<HTMLButtonElement>('[data-testid="admin-tab-battle"]')!
+        .click();
+    });
+
     // Toolbar controls expand-all / collapse-all inside AdminPanel battle tab
     const expandAll = container!.querySelector<HTMLButtonElement>(
       '[data-testid="admin-expand-all"]'
@@ -260,7 +274,19 @@ describe('TASK ADM-UI1 — Admin CP Battle tab collapsible sections', () => {
     expect(expandAll).not.toBeNull();
     expect(collapseAll).not.toBeNull();
 
-    // Known field inside first open section updates adminConfig
+    // Known field inside moved skill-limits section updates adminConfig
+    act(() => {
+      container!
+        .querySelector<HTMLButtonElement>('[data-testid="admin-tab-skills"]')!
+        .click();
+    });
+    act(() => {
+      container!
+        .querySelector<HTMLButtonElement>(
+          '[data-testid="admin-section-toggle-skill-limits"]'
+        )!
+        .click();
+    });
     const skillMaxInput = container!.querySelector<HTMLInputElement>(
       '[data-testid="admin-skill-max-level"]'
     )!;
@@ -270,9 +296,16 @@ describe('TASK ADM-UI1 — Admin CP Battle tab collapsible sections', () => {
     });
     expect(useGameStore.getState().adminConfig.skillMaxLevel).toBe(12);
 
-    // Expanding cheats section & toggling godMode also updates adminConfig
+    // Expanding cheats section in system tab works via toolbar
     act(() => {
-      expandAll.click();
+      container!
+        .querySelector<HTMLButtonElement>('[data-testid="admin-tab-system"]')!
+        .click();
+    });
+    act(() => {
+      container!
+        .querySelector<HTMLButtonElement>('[data-testid="admin-expand-all"]')!
+        .click();
     });
     expect(
       container!

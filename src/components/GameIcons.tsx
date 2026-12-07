@@ -34,7 +34,12 @@ export function SlotIcon({ slot, className = 'w-4 h-4' }: SlotIconProps) {
     case 'all':
       return <Layers className={className} aria-hidden="true" />;
     case 'consumables':
+    case 'supplies':
       return <Package className={className} aria-hidden="true" />;
+    case 'chests':
+      return <Gift className={className} aria-hidden="true" />;
+    case 'cards':
+      return <Sparkles className={className} aria-hidden="true" />;
     case 'main_weapon':
       return <Crosshair className={className} aria-hidden="true" />;
     case 'sub_weapon':

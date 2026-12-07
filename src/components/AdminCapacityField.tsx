@@ -18,6 +18,8 @@ export interface AdminCapacityFieldProps {
   applyLabel: string;
   rangeHintText: string;
   formatAppliedText: (n: number) => string;
+  liveExampleTestId?: string;
+  formatLiveExample?: (x: number, used: number) => string;
 }
 
 export function AdminCapacityField({
@@ -38,6 +40,8 @@ export function AdminCapacityField({
   applyLabel,
   rangeHintText,
   formatAppliedText,
+  liveExampleTestId,
+  formatLiveExample,
 }: AdminCapacityFieldProps) {
   const [draft, setDraft] = useState<string>(() => String(storedValue));
   const [appliedValue, setAppliedValue] = useState<number | null>(null);
@@ -63,6 +67,7 @@ export function AdminCapacityField({
 
   const targetCap = isValid ? parsed : storedValue;
   const isOverCapacity = usedCount > targetCap;
+  const liveCap = isWhole && parsed >= 0 ? parsed : storedValue;
 
   const handleApply = () => {
     if (!canApply) return;
@@ -124,6 +129,14 @@ export function AdminCapacityField({
       >
         {rangeHintText}
       </span>
+      {formatLiveExample && (
+        <span
+          data-testid={liveExampleTestId}
+          className="text-[11px] text-slate-400 leading-snug block font-mono-nums"
+        >
+          {formatLiveExample(liveCap, usedCount)}
+        </span>
+      )}
       {appliedValue !== null && (
         <span
           data-testid={appliedTestId}

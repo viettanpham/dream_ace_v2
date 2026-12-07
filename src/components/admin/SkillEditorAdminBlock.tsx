@@ -63,6 +63,7 @@ import { formatSkillRealSummary } from '../../utils/skillDisplay';
 import { BottomSheet } from '../BottomSheet';
 import { CatalogIcon } from '../CatalogIcon';
 import { SkillIcon } from '../SkillIcon';
+import { AdminFieldHint } from './AdminFieldHint';
 
 export interface SkillEditorAdminBlockProps {
   onFlash?: (msg: string) => void;
@@ -1290,6 +1291,10 @@ export function SkillEditorAdminBlock({ onFlash }: SkillEditorAdminBlockProps) {
               onChange={(e) => setDraft({ ...draft, id: e.target.value })}
               className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono disabled:opacity-60"
             />
+            <AdminFieldHint
+              testId="admin-hint-skill-editor-id"
+              text={t('admin.hint.skill-editor.id')}
+            />
           </label>
 
           <label className="space-y-1 block min-w-0">
@@ -1310,6 +1315,10 @@ export function SkillEditorAdminBlock({ onFlash }: SkillEditorAdminBlockProps) {
                 </option>
               ))}
             </select>
+            <AdminFieldHint
+              testId="admin-hint-skill-editor-classScope"
+              text={t('admin.hint.skill-editor.classScope')}
+            />
           </label>
 
           <label className="space-y-1 block min-w-0">
@@ -1329,6 +1338,10 @@ export function SkillEditorAdminBlock({ onFlash }: SkillEditorAdminBlockProps) {
               <option value="normal">{t('admin.skillEditor.categoryActive')}</option>
               <option value="passive">{t('admin.skillEditor.categoryPassive')}</option>
             </select>
+            <AdminFieldHint
+              testId="admin-hint-skill-editor-category"
+              text={t('admin.hint.skill-editor.category')}
+            />
           </label>
         </div>
 
@@ -1345,6 +1358,10 @@ export function SkillEditorAdminBlock({ onFlash }: SkillEditorAdminBlockProps) {
               onChange={(e) => setDraft({ ...draft, nameVi: e.target.value })}
               className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs"
             />
+            <AdminFieldHint
+              testId="admin-hint-skill-editor-nameVi"
+              text={t('admin.hint.skill-editor.nameVi')}
+            />
           </label>
           <label className="space-y-1 block min-w-0">
             <span className="text-[11px] text-slate-400 block">
@@ -1356,6 +1373,10 @@ export function SkillEditorAdminBlock({ onFlash }: SkillEditorAdminBlockProps) {
               value={draft.nameEn}
               onChange={(e) => setDraft({ ...draft, nameEn: e.target.value })}
               className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs"
+            />
+            <AdminFieldHint
+              testId="admin-hint-skill-editor-nameEn"
+              text={t('admin.hint.skill-editor.nameEn')}
             />
           </label>
           <label className="space-y-1 block min-w-0">
@@ -1369,6 +1390,10 @@ export function SkillEditorAdminBlock({ onFlash }: SkillEditorAdminBlockProps) {
               onChange={(e) => setDraft({ ...draft, descVi: e.target.value })}
               className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs"
             />
+            <AdminFieldHint
+              testId="admin-hint-skill-editor-descVi"
+              text={t('admin.hint.skill-editor.descVi')}
+            />
           </label>
           <label className="space-y-1 block min-w-0">
             <span className="text-[11px] text-slate-400 block">
@@ -1380,6 +1405,10 @@ export function SkillEditorAdminBlock({ onFlash }: SkillEditorAdminBlockProps) {
               value={draft.descEn}
               onChange={(e) => setDraft({ ...draft, descEn: e.target.value })}
               className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs"
+            />
+            <AdminFieldHint
+              testId="admin-hint-skill-editor-descEn"
+              text={t('admin.hint.skill-editor.descEn')}
             />
           </label>
         </div>
@@ -1431,6 +1460,10 @@ export function SkillEditorAdminBlock({ onFlash }: SkillEditorAdminBlockProps) {
                   className="w-full h-8 pl-8 pr-2 rounded border border-slate-700 bg-slate-900 text-xs"
                 />
               </label>
+              <AdminFieldHint
+                testId="admin-hint-skill-editor-iconSearch"
+                text={t('admin.hint.skill-editor.iconSearch')}
+              />
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
                 {filteredCatalog.slice(0, 24).map((row) => {
                   const selected = row.id === draft.iconId;
@@ -1531,6 +1564,10 @@ export function SkillEditorAdminBlock({ onFlash }: SkillEditorAdminBlockProps) {
                     </option>
                   ))}
                 </select>
+                <AdminFieldHint
+                  testId="admin-hint-skill-editor-targetType"
+                  text={t('admin.hint.skill-editor.targetType')}
+                />
               </label>
 
               <label className="space-y-1 block min-w-0">
@@ -1708,6 +1745,10 @@ export function SkillEditorAdminBlock({ onFlash }: SkillEditorAdminBlockProps) {
                           </option>
                         ))}
                       </select>
+                      <AdminFieldHint
+                        testId={`admin-hint-skill-editor-effectKind-${idx}`}
+                        text={t('admin.hint.skill-editor.effectKind')}
+                      />
                     </label>
 
                     <label className="space-y-1 block min-w-0">
@@ -1731,6 +1772,10 @@ export function SkillEditorAdminBlock({ onFlash }: SkillEditorAdminBlockProps) {
                           {t('admin.skillEditor.effectTargetSelf')}
                         </option>
                       </select>
+                      <AdminFieldHint
+                        testId={`admin-hint-skill-editor-effectTarget-${idx}`}
+                        text={t('admin.hint.skill-editor.effectTarget')}
+                      />
                     </label>
                   </div>
 
@@ -1855,6 +1900,10 @@ export function SkillEditorAdminBlock({ onFlash }: SkillEditorAdminBlockProps) {
                             </option>
                           ))}
                         </select>
+                        <AdminFieldHint
+                          testId={`admin-hint-skill-editor-statusId-${idx}`}
+                          text={t('admin.hint.skill-editor.statusId')}
+                        />
                       </label>
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 min-w-0">
@@ -2013,6 +2062,10 @@ export function SkillEditorAdminBlock({ onFlash }: SkillEditorAdminBlockProps) {
                           </option>
                         ))}
                       </select>
+                      <AdminFieldHint
+                        testId={`admin-hint-skill-editor-passiveKey-${idx}`}
+                        text={t('admin.hint.skill-editor.passiveKey')}
+                      />
                     </label>
 
                     <label className="space-y-1 block min-w-0">
@@ -2454,43 +2507,61 @@ export function SkillEditorAdminBlock({ onFlash }: SkillEditorAdminBlockProps) {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 min-w-0">
-          <label className="relative block min-w-0">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="text"
-              data-testid="admin-skill-editor-sys-search"
-              value={sysSearch}
-              onChange={(e) => setSysSearch(e.target.value)}
-              placeholder={t('admin.skillEditor.sysSearchPlaceholder')}
-              className="w-full h-8 pl-8 pr-2 rounded border border-slate-700 bg-slate-900 text-xs"
+          <div className="space-y-1 min-w-0">
+            <label className="relative block min-w-0">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                data-testid="admin-skill-editor-sys-search"
+                value={sysSearch}
+                onChange={(e) => setSysSearch(e.target.value)}
+                placeholder={t('admin.skillEditor.sysSearchPlaceholder')}
+                className="w-full h-8 pl-8 pr-2 rounded border border-slate-700 bg-slate-900 text-xs"
+              />
+            </label>
+            <AdminFieldHint
+              testId="admin-hint-skill-editor-sysSearch"
+              text={t('admin.hint.skill-editor.sysSearch')}
             />
-          </label>
+          </div>
 
-          <select
-            data-testid="admin-skill-editor-sys-class-filter"
-            value={sysClassFilter}
-            onChange={(e) => setSysClassFilter(e.target.value)}
-            className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs"
-          >
-            <option value="all">{t('admin.skillEditor.filterAllClasses')}</option>
-            <option value="general">{t('skill.scope.general')}</option>
-            {MECH_CLASS_LIST.map((cls) => (
-              <option key={cls.id} value={cls.id}>
-                {getClassName(lang, cls.id)}
-              </option>
-            ))}
-          </select>
+          <div className="space-y-1 min-w-0">
+            <select
+              data-testid="admin-skill-editor-sys-class-filter"
+              value={sysClassFilter}
+              onChange={(e) => setSysClassFilter(e.target.value)}
+              className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs"
+            >
+              <option value="all">{t('admin.skillEditor.filterAllClasses')}</option>
+              <option value="general">{t('skill.scope.general')}</option>
+              {MECH_CLASS_LIST.map((cls) => (
+                <option key={cls.id} value={cls.id}>
+                  {getClassName(lang, cls.id)}
+                </option>
+              ))}
+            </select>
+            <AdminFieldHint
+              testId="admin-hint-skill-editor-sysClassFilter"
+              text={t('admin.hint.skill-editor.sysClassFilter')}
+            />
+          </div>
 
-          <select
-            data-testid="admin-skill-editor-sys-type-filter"
-            value={sysCategoryFilter}
-            onChange={(e) => setSysCategoryFilter(e.target.value)}
-            className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs"
-          >
-            <option value="all">{t('admin.skillEditor.filterAllTypes')}</option>
-            <option value="active">{t('admin.skillEditor.categoryActive')}</option>
-            <option value="passive">{t('admin.skillEditor.categoryPassive')}</option>
-          </select>
+          <div className="space-y-1 min-w-0">
+            <select
+              data-testid="admin-skill-editor-sys-type-filter"
+              value={sysCategoryFilter}
+              onChange={(e) => setSysCategoryFilter(e.target.value)}
+              className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs"
+            >
+              <option value="all">{t('admin.skillEditor.filterAllTypes')}</option>
+              <option value="active">{t('admin.skillEditor.categoryActive')}</option>
+              <option value="passive">{t('admin.skillEditor.categoryPassive')}</option>
+            </select>
+            <AdminFieldHint
+              testId="admin-hint-skill-editor-sysTypeFilter"
+              text={t('admin.hint.skill-editor.sysTypeFilter')}
+            />
+          </div>
         </div>
 
         <div className="space-y-1.5">

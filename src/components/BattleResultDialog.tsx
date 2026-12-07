@@ -9,6 +9,8 @@ import {
   getEventModifierTargetLabel,
 } from '../engine/events';
 import { isPirateIncidentId } from '../engine/pirates';
+import { sanitizeStarterSupportConfig } from '../engine/starterSupport';
+import { useGameStore } from '../store/useGameStore';
 import {
   getClassName,
   getItemInstanceName,
@@ -42,6 +44,9 @@ export function BattleResultDialog({
   onReturnHangar,
   onNextSortie,
 }: BattleResultDialogProps) {
+  const starterSupportCfg = sanitizeStarterSupportConfig(
+    useGameStore((s) => s.adminConfig?.starterSupport)
+  );
   const outcomeTitle =
     summary.outcome === 'victory'
       ? t('summary.victory')
@@ -296,6 +301,52 @@ export function BattleResultDialog({
                   );
                 })()}
 
+                {summary.starterSupport && summary.starterSupport.total > 0 && (() => {
+                  const sup = summary.starterSupport;
+                  const locale = lang === 'en' ? 'en-US' : 'vi-VN';
+                  const fmt = (n: number) => Math.round(n).toLocaleString(locale);
+                  const ratioStr = String(
+                    Number(starterSupportCfg.lossHpRatio.toFixed(2))
+                  );
+                  const winPctNum = Number(
+                    (starterSupportCfg.winExpRatio * 100).toFixed(2)
+                  );
+                  const approxWinExp =
+                    starterSupportCfg.winExpRatio > 0
+                      ? Math.round(sup.winPart / starterSupportCfg.winExpRatio)
+                      : 0;
+                  const parts: string[] = [];
+                  if (sup.lossPart > 0) {
+                    parts.push(
+                      t('summary.starterSupportLossPart', {
+                        exp: fmt(sup.lossPart),
+                        hp: fmt(sup.hpLost),
+                        ratio: ratioStr,
+                      })
+                    );
+                  }
+                  if (sup.winPart > 0) {
+                    parts.push(
+                      t('summary.starterSupportWinPart', {
+                        exp: fmt(sup.winPart),
+                        winExp: fmt(approxWinExp),
+                        pct: winPctNum,
+                      })
+                    );
+                  }
+                  if (parts.length === 0) return null;
+                  return (
+                    <div
+                      data-testid="battle-result-starter-support"
+                      className="col-span-2 rounded border border-cyan-500/35 bg-cyan-500/10 px-2.5 py-1.5 text-[12px] font-mono-nums text-cyan-200"
+                    >
+                      {t('summary.starterSupportLine', {
+                        parts: parts.join(' · '),
+                      })}
+                    </div>
+                  );
+                })()}
+
                 {(summary.outcome === 'defeat' || summary.retreated) &&
                   (summary.repairFree ||
                     (summary.repairFeeGross ?? 0) > 0 ||
@@ -457,6 +508,47 @@ export function BattleResultDialog({
                         : ''}
                     </div>
                   )}
+
+                {summary.outcome === 'victory' && summary.baseFund && (
+                  <div
+                    data-testid="battle-result-base-fund"
+                    className="col-span-2 rounded border border-cyan-500/35 bg-cyan-500/10 px-2.5 py-1.5 text-[12px] font-mono-nums text-cyan-200 break-words"
+                  >
+                    {summary.baseFund.sectorId
+                      ? t('summary.baseFundLine', {
+                          base: getSectorName(lang, summary.baseFund.sectorId),
+                          cr: Math.max(
+                            0,
+                            Math.round(summary.baseFund.cr)
+                          ).toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-US'),
+                          wp: Math.max(
+                            0,
+                            Math.round(summary.baseFund.wp)
+                          ).toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-US'),
+                          taxCr: Math.max(
+                            0,
+                            Math.round(summary.baseFund.taxCr)
+                          ).toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-US'),
+                          taxWp: Math.max(
+                            0,
+                            Math.round(summary.baseFund.taxWp)
+                          ).toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-US'),
+                        })
+                      : t('summary.baseFundNationOnlyLine', {
+                          cr: Math.max(
+                            0,
+                            Math.round(summary.baseFund.taxCr)
+                          ).toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-US'),
+                          wp: Math.max(
+                            0,
+                            Math.round(summary.baseFund.taxWp)
+                          ).toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-US'),
+                        })}
+                    {summary.baseFund.capped
+                      ? t('summary.baseFundCappedSuffix')
+                      : ''}
+                  </div>
+                )}
 
                 <div className="rounded border border-slate-800 bg-[#090D14] p-2.5 sm:p-3">
                   <div className="text-[12px] text-slate-400">
