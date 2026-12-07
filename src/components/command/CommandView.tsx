@@ -7,6 +7,7 @@ import type { TranslationKey } from '../../i18n/en';
 import { useGameStore } from '../../store/useGameStore';
 import type { AdminConfig, PilotAccount } from '../../types/game';
 import { CommandBasesTab } from './CommandBasesTab';
+import { CommandEventsTab } from './CommandEventsTab';
 import { CommandFundTab } from './CommandFundTab';
 import { CommandInboxTab } from './CommandInboxTab';
 import { CommandIntelTab } from './CommandIntelTab';
@@ -17,6 +18,7 @@ import { CommandStaffTab } from './CommandStaffTab';
 
 export type CommandTabId =
   | 'overview'
+  | 'events'
   | 'fund'
   | 'inbox'
   | 'policy'
@@ -37,6 +39,7 @@ export interface CommandTabConfig {
 
 export const COMMAND_TABS: readonly CommandTabConfig[] = [
   { id: 'overview', labelKey: 'command.tab.overview', hasContent: true },
+  { id: 'events', labelKey: 'command.tab.events', hasContent: true },
   {
     id: 'fund',
     labelKey: 'command.tab.fund',
@@ -169,6 +172,7 @@ export function CommandView() {
           {currentTabId === 'overview' && (
             <CommandOverviewTab onOpenLog={() => setActiveSubTab('log')} />
           )}
+          {currentTabId === 'events' && <CommandEventsTab />}
           {currentTabId === 'fund' && <CommandFundTab />}
           {currentTabId === 'inbox' && <CommandInboxTab />}
           {currentTabId === 'policy' && <CommandPolicyTab />}
