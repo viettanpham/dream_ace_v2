@@ -1763,6 +1763,14 @@ export interface CombatFxEvent {
   accentHex: string;
 }
 
+export interface BattleStarterSupportSummary {
+  hpLost: number;
+  lossPart: number;
+  winPart: number;
+  total: number;
+  maxLevel: number;
+}
+
 export interface BattleSummary {
   outcome: 'victory' | 'defeat';
   retreated?: boolean;
@@ -1779,6 +1787,7 @@ export interface BattleSummary {
   supportCreditPct?: number;
   eventBonusLines?: BattleRewardBonusLine[];
   eventBonusTotals?: BattleRewardBonusTotals;
+  starterSupport?: BattleStarterSupportSummary;
   repairFee?: number;
   repairFeeGross?: number;
   repairSubsidy?: number;
@@ -2307,6 +2316,16 @@ export interface FrameFxConfig {
   maxTotal: number;
 }
 
+export interface StarterSupportConfig {
+  enabled: boolean;
+  lossHpRatio: number;
+  winExpRatio: number;
+  baseLevel: number;
+  worldLevel: number;
+  worldLevelPct: number;
+  includeRetreat: boolean;
+}
+
 export interface AdminConfig {
   godMode: boolean;
   oneHitKills: boolean;
@@ -2408,6 +2427,7 @@ export interface AdminConfig {
   skillMods?: SkillModDefinition[];
   vouchers?: VoucherConfig;
   starterEvent?: StarterEventConfig;
+  starterSupport?: StarterSupportConfig;
   supplyRewards?: SupplyRewardsConfig;
   crateShop?: CrateShopConfig;
   baseSiege?: BaseSiegeConfig;

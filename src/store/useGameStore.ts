@@ -394,6 +394,13 @@ import {
   sanitizeStarterEventGranted,
 } from '../engine/starterEvent';
 import {
+  computeStarterSupportExp,
+  getStarterSupportMaxLevel,
+  isStarterSupportActive,
+  sanitizeStarterSupportConfig,
+} from '../engine/starterSupport';
+import { aggregateBattleStats } from '../engine/battleStats';
+import {
   allocateGearStats,
   applyExpToGear,
   estimateBattlesToNextLevel,
@@ -1297,7 +1304,47 @@ function finalizeBattleOutcome(
       won,
     }
   );
-  const effectiveExpGained = eventRewards.expGained;
+  const starterSupportCfg = sanitizeStarterSupportConfig(
+    state.adminConfig?.starterSupport
+  );
+  const starterSupportMaxLevel = getStarterSupportMaxLevel(starterSupportCfg);
+  const starterSupportCalc = isStarterSupportActive(
+    starterSupportCfg,
+    deployedGear.level
+  )
+    ? (() => {
+        const battleStats = aggregateBattleStats(
+          updatedUnits,
+          extraEvents,
+          battle.roundSnapshots,
+          battle.round
+        );
+        const playerStat = battleStats.units.find((u) => u.isPlayer);
+        const hpLost = playerStat ? playerStat.damageTakenHp : 0;
+        return computeStarterSupportExp(
+          {
+            hpLost,
+            won,
+            retreated,
+            winExp: rewards.expGained,
+          },
+          starterSupportCfg
+        );
+      })()
+    : null;
+  const starterSupportSummary =
+    starterSupportCalc && starterSupportCalc.total > 0
+      ? {
+          hpLost: starterSupportCalc.hpLost,
+          lossPart: starterSupportCalc.lossPart,
+          winPart: starterSupportCalc.winPart,
+          total: starterSupportCalc.total,
+          maxLevel: starterSupportMaxLevel,
+        }
+      : undefined;
+
+  const effectiveExpGained =
+    eventRewards.expGained + (starterSupportSummary?.total ?? 0);
   const effectiveCreditsGained = eventRewards.creditsGained;
   const effectiveWpGained = eventRewards.warPointsGained;
 
@@ -1887,6 +1934,9 @@ function finalizeBattleOutcome(
               eventBonusLines: eventRewards.lines,
               eventBonusTotals: eventRewards.totals,
             }
+          : {}),
+        ...(starterSupportSummary
+          ? { starterSupport: starterSupportSummary }
           : {}),
         repairFee: repairPaid,
         repairFeeGross: !won ? repairCheck.fee : 0,
@@ -8618,6 +8668,11 @@ export const useGameStore = create<GameStoreState>()(
                 ? patch.vouchers
                 : state.adminConfig.vouchers
             ),
+            starterSupport: sanitizeStarterSupportConfig(
+              patch.starterSupport !== undefined
+                ? patch.starterSupport
+                : state.adminConfig.starterSupport
+            ),
           };
           let updatedPilot =
             patch.formation &&
@@ -9049,6 +9104,9 @@ export const useGameStore = create<GameStoreState>()(
               starterEvent: sanitizeStarterEventConfig(
                 rawAdmin.starterEvent,
                 rawAdmin.vouchers as AdminConfig['vouchers']
+              ),
+              starterSupport: sanitizeStarterSupportConfig(
+                rawAdmin.starterSupport
               ),
               buffCards: sanitizeBuffCardsConfig(rawAdmin.buffCards),
               npcBuffCards: sanitizeNpcBuffCardsConfig(

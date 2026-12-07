@@ -134,6 +134,11 @@ import {
   DEFAULT_SUPPLY_REWARDS_CONFIG,
   sanitizeSupplyRewardsConfig,
 } from './supplyRewards';
+import {
+  cloneStarterSupportConfig,
+  DEFAULT_STARTER_SUPPORT_CONFIG,
+  sanitizeStarterSupportConfig,
+} from './starterSupport';
 import { sanitizePriceOverrides } from './itemPrice';
 import {
   cloneCardShopConfig,
@@ -996,6 +1001,7 @@ export function createDefaultAdminConfig(): AdminConfig {
     supplyRewards: cloneSupplyRewardsConfig(DEFAULT_SUPPLY_REWARDS_CONFIG),
     crateShop: cloneCrateShopConfig(DEFAULT_CRATE_SHOP_CONFIG),
     starterEvent: cloneStarterEventConfig(DEFAULT_STARTER_EVENT_CONFIG),
+    starterSupport: cloneStarterSupportConfig(DEFAULT_STARTER_SUPPORT_CONFIG),
     baseSiege: cloneBaseSiegeConfig(DEFAULT_BASE_SIEGE_CONFIG),
     buffCards: cloneBuffCardsConfig(DEFAULT_BUFF_CARDS_CONFIG),
     npcBuffCards: cloneNpcBuffCardsConfig(DEFAULT_NPC_BUFF_CARDS_CONFIG),
@@ -1934,6 +1940,7 @@ export function migrateSaveData(
       rawAdmin.starterEvent,
       sanitizeVoucherConfig(rawAdmin.vouchers)
     ),
+    starterSupport: sanitizeStarterSupportConfig(rawAdmin.starterSupport),
     supplyRewards: sanitizeSupplyRewardsConfig(rawAdmin.supplyRewards),
     crateShop: sanitizeCrateShopConfig(rawAdmin.crateShop),
     baseSiege: sanitizeBaseSiegeConfig(rawAdmin.baseSiege),

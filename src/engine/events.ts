@@ -25,6 +25,7 @@ import type {
   PilotEventStateEntry,
 } from '../types/game';
 import { buildAlertEvent } from './threat';
+import { buildStarterSupportEvent } from './starterSupport';
 import { sanitizeWorldTimeConfig } from './migration';
 
 const VALID_TARGETS = new Set<string>(EVENT_MODIFIER_TARGETS);
@@ -40,11 +41,16 @@ export interface EventEvalContext {
   eventState?: Record<string, PilotEventStateEntry> | null;
   pilot?:
     | (Pick<PilotAccount, 'eventState'> &
-        Partial<Pick<PilotAccount, 'baseStates' | 'worldClock'>>)
+        Partial<
+          Pick<
+            PilotAccount,
+            'baseStates' | 'worldClock' | 'gears' | 'activeGearId'
+          >
+        >)
     | null;
   adminConfig?:
     | (Pick<AdminConfig, 'events' | 'eventCaps' | 'eventTimezone'> &
-        Partial<Pick<AdminConfig, 'threat' | 'worldTime'>>)
+        Partial<Pick<AdminConfig, 'threat' | 'worldTime' | 'starterSupport'>>)
     | null;
   battleKind?: BattleKind;
   sectorId?: string | null;
@@ -696,6 +702,22 @@ export function getActiveEvents(
     );
     if (alertEv && !active.some((e) => e.id === alertEv.id)) {
       active.push(alertEv);
+    }
+  }
+  const activeGear =
+    ctx.pilot?.activeGearId && ctx.pilot?.gears
+      ? ctx.pilot.gears[ctx.pilot.activeGearId]
+      : undefined;
+  if (activeGear) {
+    const starterSupportEv = buildStarterSupportEvent(
+      ctx.adminConfig?.starterSupport,
+      activeGear.level
+    );
+    if (
+      starterSupportEv &&
+      !active.some((e) => e.id === starterSupportEv.id)
+    ) {
+      active.push(starterSupportEv);
     }
   }
   if (active.length <= 1) return active;
