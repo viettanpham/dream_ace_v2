@@ -3606,6 +3606,9 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.displaySection.notice.title': 'Thông báo',
   'admin.displaySection.notice.desc':
     'Thời gian tự đóng banner thông báo',
+  'admin.displaySection.extraInfo.title': 'Thông tin bổ sung cho người chơi',
+  'admin.displaySection.extraInfo.desc':
+    'Ẩn hoặc hiện chi tiết nội bộ (phút thật, chu kỳ sự kiện, chia quỹ, công thức) trên màn hình người chơi',
 
   'admin.campaignSection.month.title': 'Tháng chiến dịch & Mở bản đồ',
   'admin.campaignSection.month.desc':
@@ -4075,7 +4078,9 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'worldNews.security_band':
     'An ninh tại {sector} chuyển từ {fromBand} sang {toBand} ({score}).',
   'worldNews.pop_milestone':
-    'Dân số tại {sector} đạt mốc {toPct}% ({pop}).',
+    'Dân số tại {sector} tăng lên trên {toPct}% ({pop}).',
+  'worldNews.pop_milestone_down':
+    'Dân số tại {sector} giảm xuống dưới {upperBound}% ({pop}).',
   'worldNews.supply_low':
     'Tiếp tế tại {sector} giảm dưới mức thấp ({supply}%).',
   'map.raidNoticeIncoming': 'Tập kích! {sector} — còn {days} ngày tập kết',
@@ -4563,6 +4568,7 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
     'Chiến công tháng này: +{cr} CR · +{wp} WP ({n} trận)',
   'baseScreen.overview.incomeSplitLine':
     '+{monthly}/tháng · chia {base}/{nation}/{cmd}',
+  'baseScreen.overview.incomeSimpleLine': '+{monthly}/tháng',
   'baseScreen.overview.newsHeading': 'Tin tức căn cứ gần đây',
   'baseScreen.overview.noNews': 'Chưa có tin tức nào về căn cứ này.',
   'baseScreen.traitPolarity.positive': 'Đặc điểm tốt',
@@ -4780,6 +4786,8 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'command.overview.nationFundLabel': 'Quỹ quốc gia',
   'command.overview.monthlySplit': '+{gain}/tháng (chia {basePct}/{nationPct}/{commanderPct})',
   'command.overview.monthlySplitSigned': '{gain}/tháng (chia {basePct}/{nationPct}/{commanderPct})',
+  'command.overview.monthlySimple': '+{gain}/tháng',
+  'command.overview.monthlySimpleSigned': '{gain}/tháng',
   'command.overview.alliedCount': 'Căn cứ ta {count}',
   'command.overview.raidCount': 'Bị tập kích {count}',
   'command.overview.managerSeats': 'Trưởng căn cứ {occupied}/{seats} ghế',
@@ -4789,8 +4797,10 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'command.overview.emptyNews': 'Chưa có tin thế giới nào.',
   'command.bases.colBase': 'Căn cứ',
   'command.bases.colTier': 'Cấp',
+  'command.bases.colPop': 'Dân số',
   'command.bases.colSecurity': 'An ninh',
   'command.bases.colFund': 'Quỹ căn cứ',
+  'command.bases.colMonthlyIncome': 'Thu nhập/tháng',
   'command.bases.colGarrison': 'Đồn trú',
   'command.bases.colSupply': 'Tiếp tế',
   'command.bases.colManagers': 'Trưởng căn cứ',
@@ -4800,6 +4810,7 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'command.bases.buildingProgress': '{name}… còn {days} ngày',
   'command.bases.empty': 'Chưa có căn cứ phe ta nào.',
   'command.bases.fundCrWp': '{cr} CR · {wp} WP',
+  'command.bases.incomeCrWp': '+{cr} CR · +{wp} WP',
   'command.bases.statusUnderAttack': 'Đang bị tấn công',
   'command.bases.statusBesieged': 'Bị vây',
   'command.bases.statusDanger': 'Nguy hiểm',
@@ -5043,6 +5054,7 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'command.overview.vssLeaderTitle': 'Tổng chỉ huy {callsign}',
   'command.overview.vssLeaderSubtitle': 'Liên Minh VSS',
   'command.overview.vssApproval': 'Lòng dân {score} (chỉ để xem)',
+  'command.overview.vssApprovalSimple': 'Lòng dân {score}',
   'command.overview.enemyLeaderUnknown': '???',
   'command.overview.enemyLeaderNamed': '{title} {name} · {faction}',
   'command.overview.enemyLeaderMetrics':
@@ -6204,6 +6216,13 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.noticeBanner.opacityEx':
     '{x}%: nền thông báo hơi trong suốt, thấy mờ phần nội dung phía sau; 100% = đặc hoàn toàn',
   'admin.noticeBanner.resetBtn': 'Khôi phục mặc định',
+  'admin.extraInfo.toggleLabel': 'Hiện thông tin bổ sung cho người chơi',
+  'admin.hint.player-extra-info.toggle':
+    'Bật để hiện chú thích thời gian thật, chu kỳ sự kiện, tỉ lệ chia quỹ và công thức nội bộ.',
+  'admin.extraInfo.exOff':
+    'Tắt: ẩn chữ như (≈ 2 phút thật), Chu kỳ..., (chia 70/25/5), (chỉ để xem)',
+  'admin.extraInfo.exOn':
+    'Đang bật: hiện thêm (≈ N phút thật), Chu kỳ..., (chia X/Y/Z), (chỉ để xem) và công thức',
   'admin.noticeBanner.resetDone':
     'Đã khôi phục mặc định cấu hình Thông báo (5 giây, 80%).',
   'admin.hint.formation-capacities.rowMax':

@@ -34,6 +34,7 @@ import {
   getBattleRelevantEvents,
   resolveBattleActiveEvents,
 } from '../utils/eventUi';
+import { useShowAdditionalInfo } from '../utils/showAdditionalInfo';
 import { BattleEventStrip } from './BattleEventStrip';
 import { BottomSheet } from './BottomSheet';
 import { CatalogIcon } from './CatalogIcon';
@@ -220,6 +221,7 @@ export function PrestageDialog({
     [battle.sectorId, battle.kind, battle.startedAtMs, battle.activeEventIds]
   );
   const pilotForEvents = (pilot as PilotAccount | null) ?? storePilot;
+  const showAdditionalInfo = useShowAdditionalInfo();
   const battleEventRows = useMemo(() => {
     const activeEvents = resolveBattleActiveEvents({
       activeEventIds: battle.activeEventIds,
@@ -236,6 +238,7 @@ export function PrestageDialog({
       timeZone: adminConfig.eventTimezone,
       pilot: pilotForEvents,
       adminConfig,
+      showAdditionalInfo,
     });
   }, [
     battle.activeEventIds,
@@ -245,6 +248,7 @@ export function PrestageDialog({
     adminConfig,
     prestageNowMs,
     lang,
+    showAdditionalInfo,
   ]);
 
   // Multi-battle loop skips PrestageDialog completely (acts like countdown 0)

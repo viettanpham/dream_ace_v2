@@ -8,6 +8,7 @@ import {
   type RosterDomain,
 } from '../../data/characterRoster';
 import { useI18n } from '../../i18n';
+import { useShowAdditionalInfo } from '../../utils/showAdditionalInfo';
 
 const STAT_DOMAINS: readonly RosterDomain[] = [
   'military',
@@ -39,6 +40,7 @@ export function RosterOverviewTab({
   onSelectMirror,
 }: RosterOverviewTabProps) {
   const { t, lang } = useI18n();
+  const showAdditionalInfo = useShowAdditionalInfo();
 
   if (character.group === 'enemy_leader') {
     return (
@@ -55,9 +57,11 @@ export function RosterOverviewTab({
             <h3 className="text-xs font-semibold text-rose-200">
               {t('library.leader.doctrineEffectHeading')}
             </h3>
-            <span className="text-[11px] text-slate-400">
-              {t('library.leader.doctrineAdminNote')}
-            </span>
+            {showAdditionalInfo && (
+              <span className="text-[11px] text-slate-400">
+                {t('library.leader.doctrineAdminNote')}
+              </span>
+            )}
           </div>
           <p className="text-sm text-slate-100 leading-relaxed">
             {character.doctrineEffect}
@@ -249,9 +253,11 @@ export function RosterOverviewTab({
             salary: formatViNumber(character.salary),
           })}
         </div>
-        <div className="text-[11px] text-slate-400">
-          {t('library.roster.priceAdminNote')}
-        </div>
+        {showAdditionalInfo && (
+          <div className="text-[11px] text-slate-400">
+            {t('library.roster.priceAdminNote')}
+          </div>
+        )}
       </div>
 
       <p className="text-[11px] text-slate-500 leading-relaxed">

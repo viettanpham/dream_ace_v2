@@ -868,3 +868,28 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/components/__tests__/shopAndIcons.test.tsx — TEXT-FIX-1 updated WP refresh assertion from flat 25 WP to progressive free -> 10 WP pricing
 - src/components/__tests__/adminUx3b.test.tsx — TEXT-FIX-1 updated expected `shop` section count from 10 to 11 for `shop-wp-refresh`
 - src/components/__tests__/textFix1.test.tsx — TEXT-FIX-1 4 tests covering PART A wording audit, PART B optional fields round-trip & 2-row battle/salary UI, and PART C progressive WP refresh/cap/battle/month reset
+- src/types/game.ts — EVENTS-INFO-1 added optional `AdminConfig.ui.showAdditionalInfo` and `AdminConfig.wpWeekMonthsV1`
+- src/utils/showAdditionalInfo.ts — EVENTS-INFO-1 created `getShowAdditionalInfo(adminConfig)` and `useShowAdditionalInfo()` single helper for player-side extra info gating
+- src/utils/eventUi.ts — EVENTS-INFO-1 gated `(≈ N phút thật)` real-time suffix in `formatWorldCountdownText()` via `showAdditionalInfo`
+- src/utils/worldNewsFormat.ts — EVENTS-INFO-1 formatted `pop_milestone` by `direction` (`up` above `toPct%`, `down` below `upperBound%`, bucket 0 -> `dưới 10%`, never `0%`) w/ legacy `fromPct`/`toPct` fallback
+- src/data/events.ts — EVENTS-INFO-1 updated `SYS_EVENT_WP_WEEK_ID` default to `worldMonths` (3 active / 9 cooldown / repeat) + `startAfterMonths: 3`
+- src/engine/migration.ts — EVENTS-INFO-1 preserved `ui.showAdditionalInfo`, added `sanitizeWpWeekMonthsV1()` & `applyWpWeekMonthsV1Migration()` for untouched Tuần WP saves
+- src/engine/baseLife.ts — EVENTS-INFO-1 emitted `direction` param (`up`/`down`) on `pop_milestone` world news entries
+- src/store/useGameStore.ts — EVENTS-INFO-1 wired `applyWpWeekMonthsV1Migration()` & `sanitizeWpWeekMonthsV1()` in `adminUpdateConfig` and rehydrate
+- src/components/TopHud.tsx — EVENTS-INFO-1 hid `eventUi.cycleLine` and `(≈ N phút thật)` in desktop popover & mobile sheet when `showAdditionalInfo` is false
+- src/components/PrestageDialog.tsx — EVENTS-INFO-1 passed `showAdditionalInfo` from `useShowAdditionalInfo()` to `getBattleRelevantEvents()`
+- src/components/BattleScreen.tsx — EVENTS-INFO-1 passed `showAdditionalInfo` from `useShowAdditionalInfo()` to `getBattleRelevantEvents()`
+- src/components/MapView.tsx — EVENTS-INFO-1 hid `map.monthReport.salaryFormula` in month-end report when `showAdditionalInfo` is false
+- src/components/AdminPanel.tsx — EVENTS-INFO-1 added collapsed `<AdminSection id="player-extra-info">` checkbox, `AdminFieldHint`, and live `exOff`/`exOn` example
+- src/components/admin/adminSectionMeta.ts — EVENTS-INFO-1 registered `'player-extra-info'` section (`Eye`) in `'display'`
+- src/components/admin/EventsAdminBlock.tsx — EVENTS-INFO-1 forced `showAdditionalInfo: true` in Admin world-time context so Admin keeps seeing real-time hints
+- src/components/command/CommandEventsTab.tsx — EVENTS-INFO-1 hid `eventUi.cycleLine` and `(≈ N phút thật)` in upcoming wait text when `showAdditionalInfo` is false
+- src/components/command/CommandOverviewTab.tsx — EVENTS-INFO-1 hid `(chia ...)` monthly split breakdown and `(chỉ để xem)` approval suffix when `showAdditionalInfo` is false
+- src/components/command/CommandBasesTab.tsx — EVENTS-INFO-1 added `"Dân số"` column + thin health bar (`<10` red, `<30` amber, green) after `"Cấp"`, `"Thu nhập/tháng"` (`+X CR · +Y WP`), and phone card rows
+- src/components/base/BaseOverviewTab.tsx — EVENTS-INFO-1 hid `chia X/Y/Z` in base monthly income line when `showAdditionalInfo` is false
+- src/components/base/BaseForcesTab.tsx — EVENTS-INFO-1 hid `baseScreen.forces.autoRefillDefault` Admin note when `showAdditionalInfo` is false
+- src/components/library/RosterOverviewTab.tsx — EVENTS-INFO-1 hid `doctrineAdminNote` and `priceAdminNote` when `showAdditionalInfo` is false
+- src/i18n/vi.ts — EVENTS-INFO-1 added `admin.displaySection.extraInfo.*`, simple overview/base lines, `worldNews.pop_milestone_down`, and `command.bases.colPop` / `colMonthlyIncome` / `incomeCrWp`
+- src/i18n/en.ts — EVENTS-INFO-1 added matching English keys for extra-info gating, pop milestone direction, and command bases columns
+- src/components/__tests__/eventsInfo1.test.tsx — EVENTS-INFO-1 4 tests covering `showAdditionalInfo` toggle, `Tuần WP` default + migration, `pop_milestone` direction/bucket 0, and `CommandBasesTab` columns
+- src/components/__tests__/eventsMonthC.test.tsx — EVENTS-INFO-1 pinned `untilOff` test fixture explicitly to `{ kind: 'untilOff' }` + `startAfterMonths: 0`

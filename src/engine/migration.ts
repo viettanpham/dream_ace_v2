@@ -694,6 +694,9 @@ export function sanitizeAdminUiConfig(
       : {};
   return {
     bannerOpacityPct: sanitizeBannerOpacityPct(obj.bannerOpacityPct),
+    ...(typeof obj.showAdditionalInfo === 'boolean'
+      ? { showAdditionalInfo: obj.showAdditionalInfo }
+      : {}),
   };
 }
 
@@ -1057,6 +1060,7 @@ export function createDefaultAdminConfig(): AdminConfig {
     intelBagMigrated: true,
     eventsMonthV1: true,
     merchantEventsV1: true,
+    wpWeekMonthsV1: true,
     showRawI18nKeys: false,
   };
 }
@@ -1205,6 +1209,43 @@ export function applyEventsMonthV1Migration(
     events: nextEvents,
     eventCaps: cloneDefaultEventCaps(),
     eventsMonthV1: true,
+  };
+}
+
+export function sanitizeWpWeekMonthsV1(raw: unknown): boolean {
+  return raw === true;
+}
+
+export function applyWpWeekMonthsV1Migration(
+  adminConfig: AdminConfig
+): AdminConfig {
+  if (adminConfig.wpWeekMonthsV1 === true) {
+    return adminConfig;
+  }
+  const baseEvents = sanitizeGameEvents(adminConfig.events);
+  const wpTpl = SYS_EVENT_TEMPLATES.find(
+    (ev) => ev.id === SYS_EVENT_WP_WEEK_ID
+  );
+  const nextEvents: GameEvent[] = baseEvents.map((ev) => {
+    if (ev.id !== SYS_EVENT_WP_WEEK_ID || !wpTpl) {
+      return ev;
+    }
+    const noStartDelay =
+      typeof ev.startAfterMonths !== 'number' || ev.startAfterMonths <= 0;
+    const isUntouchedDefault =
+      ev.duration.kind === 'untilOff' && noStartDelay;
+    if (!isUntouchedDefault) {
+      return ev;
+    }
+    return {
+      ...cloneGameEvent(wpTpl),
+      enabled: ev.enabled,
+    };
+  });
+  return {
+    ...adminConfig,
+    events: nextEvents,
+    wpWeekMonthsV1: true,
   };
 }
 
@@ -1387,6 +1428,7 @@ export function cloneAdminConfig(
     intelBagMigrated: sanitizeIntelBagMigrated(cfg.intelBagMigrated),
     eventsMonthV1: sanitizeEventsMonthV1(cfg.eventsMonthV1),
     merchantEventsV1: sanitizeMerchantEventsV1(cfg.merchantEventsV1),
+    wpWeekMonthsV1: sanitizeWpWeekMonthsV1(cfg.wpWeekMonthsV1),
   };
 }
 
@@ -1788,6 +1830,9 @@ export function migrateV15ToV16(
                 merchantEventsV1: sanitizeMerchantEventsV1(
                   rawAdmin.merchantEventsV1
                 ),
+                wpWeekMonthsV1: sanitizeWpWeekMonthsV1(
+                  rawAdmin.wpWeekMonthsV1
+                ),
               })
             ),
             rawAdmin.prestage
@@ -2098,17 +2143,20 @@ export function migrateSaveData(
     intelBagMigrated: sanitizeIntelBagMigrated(rawAdmin.intelBagMigrated),
     eventsMonthV1: sanitizeEventsMonthV1(rawAdmin.eventsMonthV1),
     merchantEventsV1: sanitizeMerchantEventsV1(rawAdmin.merchantEventsV1),
+    wpWeekMonthsV1: sanitizeWpWeekMonthsV1(rawAdmin.wpWeekMonthsV1),
     showRawI18nKeys: Boolean(rawAdmin.showRawI18nKeys),
   };
-  const adminConfig = applyMerchantEventsV1Migration(
-    applyBannerDefaultsV1Migration(
-      applyEventsMonthV1Migration(
-        applyIntelDefaultsV2Migration(
-          applyIntelBagMigration(
-            applyDefaultSkillMaxV30(
-              applyDefaultSwitchesOn(rawBuiltAdminConfig)
-            ),
-            rawAdmin.prestage
+  const adminConfig = applyWpWeekMonthsV1Migration(
+    applyMerchantEventsV1Migration(
+      applyBannerDefaultsV1Migration(
+        applyEventsMonthV1Migration(
+          applyIntelDefaultsV2Migration(
+            applyIntelBagMigration(
+              applyDefaultSkillMaxV30(
+                applyDefaultSwitchesOn(rawBuiltAdminConfig)
+              ),
+              rawAdmin.prestage
+            )
           )
         )
       )

@@ -121,6 +121,7 @@ import {
   getBattleRelevantEvents,
   resolveBattleActiveEvents,
 } from '../utils/eventUi';
+import { useShowAdditionalInfo } from '../utils/showAdditionalInfo';
 import { CombatLogPopupSheet, PhoneUnitDetailSheet } from './BattleSheets';
 import { BattleStatsModal } from './BattleStatsModal';
 import { BattleUnitCard } from './BattleUnitCard';
@@ -592,6 +593,7 @@ export function BattleScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [battleEventAnchorKey]
   );
+  const showAdditionalInfo = useShowAdditionalInfo();
   const battleEventRows = useMemo(() => {
     if (!battle) return [];
     const activeEvents = resolveBattleActiveEvents({
@@ -609,6 +611,7 @@ export function BattleScreen() {
       timeZone: adminConfig.eventTimezone,
       pilot,
       adminConfig,
+      showAdditionalInfo,
     });
   }, [
     battle?.activeEventIds,
@@ -618,6 +621,7 @@ export function BattleScreen() {
     pilot,
     adminConfig,
     lang,
+    showAdditionalInfo,
   ]);
 
   const renderLogModeSegmented = () => (

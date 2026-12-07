@@ -45,6 +45,7 @@ import {
   getEventLocalizedName,
   getMsUntilUpcomingStart,
 } from '../utils/eventUi';
+import { useShowAdditionalInfo } from '../utils/showAdditionalInfo';
 import { BottomSheet } from './BottomSheet';
 import { CloudSaveSection } from './CloudSaveSection';
 import { EffectsSettingsPanel } from './EffectsSettingsPanel';
@@ -62,6 +63,7 @@ export function TopHud() {
   const muted = useGameStore((s) => s.muted);
   const battleViewMode = useGameStore((s) => s.battleViewMode);
   const adminConfig = useGameStore((s) => s.adminConfig);
+  const showAdditionalInfo = useShowAdditionalInfo();
   const setScreen = useGameStore((s) => s.setScreen);
   const returnToHangar = useGameStore((s) => s.returnToHangar);
   const toggleMute = useGameStore((s) => s.toggleMute);
@@ -493,7 +495,7 @@ export function TopHud() {
                                     lang,
                                     eventNowMs,
                                     eventTimezone,
-                                    { pilot, adminConfig }
+                                    { pilot, adminConfig, showAdditionalInfo }
                                   );
                                   return remText ? (
                                     <div className="text-[10px] text-slate-400">
@@ -501,7 +503,8 @@ export function TopHud() {
                                     </div>
                                   ) : null;
                                 })()}
-                                {ev.duration.kind === 'worldMonths' &&
+                                {showAdditionalInfo &&
+                                  ev.duration.kind === 'worldMonths' &&
                                   (ev.duration.cooldownMonths > 0 ||
                                     ev.duration.repeat === false) && (
                                     <div className="text-[10px] text-slate-400">
@@ -566,7 +569,7 @@ export function TopHud() {
                                         lang,
                                         eventNowMs,
                                         eventTimezone,
-                                        { pilot, adminConfig }
+                                        { pilot, adminConfig, showAdditionalInfo }
                                       )
                                     : t('eventUi.startsIn', {
                                         time: formatDurationHuman(msUntil, lang),
@@ -917,7 +920,7 @@ export function TopHud() {
                           lang,
                           eventNowMs,
                           eventTimezone,
-                          { pilot, adminConfig }
+                          { pilot, adminConfig, showAdditionalInfo }
                         );
                         return remText ? (
                           <div className="text-[11px] text-slate-400">
@@ -925,7 +928,8 @@ export function TopHud() {
                           </div>
                         ) : null;
                       })()}
-                      {ev.duration.kind === 'worldMonths' &&
+                      {showAdditionalInfo &&
+                        ev.duration.kind === 'worldMonths' &&
                         (ev.duration.cooldownMonths > 0 ||
                           ev.duration.repeat === false) && (
                           <div className="text-[11px] text-slate-400">
@@ -986,7 +990,7 @@ export function TopHud() {
                                 lang,
                                 eventNowMs,
                                 eventTimezone,
-                                { pilot, adminConfig }
+                                { pilot, adminConfig, showAdditionalInfo }
                               )
                             : t('eventUi.startsIn', {
                                 time: formatDurationHuman(msUntil, lang),

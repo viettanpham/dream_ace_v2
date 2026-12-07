@@ -3604,6 +3604,9 @@ export const EN_TRANSLATIONS = {
   'admin.displaySection.notice.title': 'Notice Banner',
   'admin.displaySection.notice.desc':
     'Auto-close duration for notice banners',
+  'admin.displaySection.extraInfo.title': 'Player Extra Info',
+  'admin.displaySection.extraInfo.desc':
+    'Show or hide internal details (real-time hints, event cycle, fund split, formulas) on player screens',
 
   'admin.campaignSection.month.title': 'Campaign Month & Unlock Sectors',
   'admin.campaignSection.month.desc':
@@ -4073,7 +4076,9 @@ export const EN_TRANSLATIONS = {
   'worldNews.security_band':
     'Security at {sector} shifted from {fromBand} to {toBand} ({score}).',
   'worldNews.pop_milestone':
-    'Population at {sector} reached {toPct}% ({pop}).',
+    'Population at {sector} rose above {toPct}% ({pop}).',
+  'worldNews.pop_milestone_down':
+    'Population at {sector} dropped below {upperBound}% ({pop}).',
   'worldNews.supply_low':
     'Supply at {sector} dropped below low threshold ({supply}%).',
   'map.raidNoticeIncoming': 'Raid! {sector} — {days} days to muster',
@@ -4561,6 +4566,7 @@ export const EN_TRANSLATIONS = {
     'Monthly battle gains: +{cr} CR · +{wp} WP ({n} battles)',
   'baseScreen.overview.incomeSplitLine':
     '+{monthly}/mo · split {base}/{nation}/{cmd}',
+  'baseScreen.overview.incomeSimpleLine': '+{monthly}/mo',
   'baseScreen.overview.newsHeading': 'Recent Base News',
   'baseScreen.overview.noNews': 'No news for this base yet.',
   'baseScreen.traitPolarity.positive': 'Positive trait',
@@ -4779,6 +4785,8 @@ export const EN_TRANSLATIONS = {
   'command.overview.nationFundLabel': 'Nation Fund',
   'command.overview.monthlySplit': '+{gain}/month (split {basePct}/{nationPct}/{commanderPct})',
   'command.overview.monthlySplitSigned': '{gain}/month (split {basePct}/{nationPct}/{commanderPct})',
+  'command.overview.monthlySimple': '+{gain}/month',
+  'command.overview.monthlySimpleSigned': '{gain}/month',
   'command.overview.alliedCount': 'Allied bases {count}',
   'command.overview.raidCount': 'Under raid {count}',
   'command.overview.managerSeats': 'Managers {occupied}/{seats} seats',
@@ -4788,8 +4796,10 @@ export const EN_TRANSLATIONS = {
   'command.overview.emptyNews': 'No world news recorded yet.',
   'command.bases.colBase': 'Base',
   'command.bases.colTier': 'Tier',
+  'command.bases.colPop': 'Population',
   'command.bases.colSecurity': 'Security',
   'command.bases.colFund': 'Base fund',
+  'command.bases.colMonthlyIncome': 'Income/mo',
   'command.bases.colGarrison': 'Garrison',
   'command.bases.colSupply': 'Supply',
   'command.bases.colManagers': 'Base Manager',
@@ -4799,6 +4809,7 @@ export const EN_TRANSLATIONS = {
   'command.bases.buildingProgress': '{name}… {days}d left',
   'command.bases.empty': 'No allied bases found.',
   'command.bases.fundCrWp': '{cr} CR · {wp} WP',
+  'command.bases.incomeCrWp': '+{cr} CR · +{wp} WP',
   'command.bases.statusUnderAttack': 'Under attack',
   'command.bases.statusBesieged': 'Besieged',
   'command.bases.statusDanger': 'Danger',
@@ -5042,6 +5053,7 @@ export const EN_TRANSLATIONS = {
   'command.overview.vssLeaderTitle': 'Commander {callsign}',
   'command.overview.vssLeaderSubtitle': 'VSS Alliance',
   'command.overview.vssApproval': 'Approval {score} (info only)',
+  'command.overview.vssApprovalSimple': 'Approval {score}',
   'command.overview.enemyLeaderUnknown': '???',
   'command.overview.enemyLeaderNamed': '{title} {name} · {faction}',
   'command.overview.enemyLeaderMetrics':
@@ -6208,6 +6220,13 @@ export const EN_TRANSLATIONS = {
   'admin.noticeBanner.opacityEx':
     '{x}%: banner background is translucent so underlying content shows faintly; 100% = fully solid',
   'admin.noticeBanner.resetBtn': 'Reset defaults',
+  'admin.extraInfo.toggleLabel': 'Show additional info to players',
+  'admin.hint.player-extra-info.toggle':
+    'When enabled, shows real-time duration hints, event cycles, fund split ratios, and internal formulas in player screens.',
+  'admin.extraInfo.exOff':
+    'Off: hides hints like (≈ 2 min real), Cycle..., (split 70/25/5), (info only)',
+  'admin.extraInfo.exOn':
+    'On: also displays (≈ N min real), Cycle..., (split X/Y/Z), (info only), and formulas',
   'admin.noticeBanner.resetDone':
     'Restored Notice Banner defaults (5s, 80%).',
   'admin.hint.formation-capacities.rowMax':

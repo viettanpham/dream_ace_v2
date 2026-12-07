@@ -5624,6 +5624,54 @@ export function AdminPanel() {
                     );
                   })()}
                 </AdminSection>
+
+                {/* 14d. Player Extra Info */}
+                <AdminSection
+                  id="player-extra-info"
+                  title={t('admin.displaySection.extraInfo.title')}
+                  description={t('admin.displaySection.extraInfo.desc')}
+                >
+                  {(() => {
+                    const enabled = Boolean(adminConfig.ui?.showAdditionalInfo);
+                    return (
+                      <div className="space-y-2">
+                        <label className="flex items-center gap-2 text-xs text-slate-200 cursor-pointer select-none">
+                          <input
+                            type="checkbox"
+                            data-testid="admin-show-additional-info-checkbox"
+                            checked={enabled}
+                            onChange={(e) => {
+                              adminUpdateConfig({
+                                ui: {
+                                  ...adminConfig.ui,
+                                  showAdditionalInfo: e.target.checked,
+                                },
+                              });
+                            }}
+                            className="h-4 w-4 accent-amber-500 cursor-pointer"
+                          />
+                          <span className="font-medium">
+                            {t('admin.extraInfo.toggleLabel')}
+                          </span>
+                        </label>
+                        <AdminFieldHint
+                          testId="admin-hint-player-extra-info-toggle"
+                          text={t('admin.hint.player-extra-info.toggle')}
+                        />
+                        <div
+                          data-testid="admin-show-additional-info-ex"
+                          className="text-[11px] text-amber-300/90 leading-snug"
+                        >
+                          {t(
+                            enabled
+                              ? 'admin.extraInfo.exOn'
+                              : 'admin.extraInfo.exOff'
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })()}
+                </AdminSection>
               </div>
           )}
 

@@ -320,7 +320,7 @@ describe('TASK LIFE-7a — BaseScreen shell + Tổng quan tab', () => {
     );
     expect(
       container.querySelector('[data-testid="base-overview-income-split"]')?.textContent
-    ).toBe(`+${expectedBaseShare.toLocaleString('vi-VN')}/tháng · chia 70/25/5`);
+    ).toBe(`+${expectedBaseShare.toLocaleString('vi-VN')}/tháng`);
 
     // News: filtered to aegis_relay (sectorId or otherId), newest 5 only -> day 7, 6, 5, 4, 3 (excludes day 1 and day 2)
     const newsItems = Array.from(

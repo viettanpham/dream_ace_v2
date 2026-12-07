@@ -831,6 +831,7 @@ export function runLifeUpdate(
             fromPct: prevPopBucket,
             toPct: nextPopBucket,
             pop: nextPop,
+            direction: nextPopBucket < prevPopBucket ? 'down' : 'up',
           },
         });
       }

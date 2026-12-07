@@ -20,6 +20,7 @@ import type {
   PilotAccount,
   SectorDefinition,
 } from '../../types/game';
+import { useShowAdditionalInfo } from '../../utils/showAdditionalInfo';
 import { formatWorldDuration } from '../../utils/worldClockView';
 import { FighterSvg } from '../FighterSvg';
 
@@ -167,6 +168,7 @@ export function BaseForcesTab({
   adminConfig,
 }: BaseForcesTabProps) {
   const { lang, t } = useI18n();
+  const showAdditionalInfo = useShowAdditionalInfo();
   const locale = lang === 'vi' ? 'vi-VN' : 'en-US';
   const recruitGarrison = useGameStore((s) => s.recruitGarrison);
   const hireSupport = useGameStore((s) => s.hireSupport);
@@ -386,15 +388,17 @@ export function BaseForcesTab({
                   : 'baseScreen.forces.autoRefillOff'
               )}
             </span>
-            <span className="text-[11px] text-slate-400">
-              (
-              {t(
-                hasAutoRefillOverride
-                  ? 'baseScreen.forces.autoRefillOverride'
-                  : 'baseScreen.forces.autoRefillDefault'
-              )}
-              )
-            </span>
+            {(hasAutoRefillOverride || showAdditionalInfo) && (
+              <span className="text-[11px] text-slate-400">
+                (
+                {t(
+                  hasAutoRefillOverride
+                    ? 'baseScreen.forces.autoRefillOverride'
+                    : 'baseScreen.forces.autoRefillDefault'
+                )}
+                )
+              </span>
+            )}
           </button>
         </div>
 

@@ -14,6 +14,7 @@ import {
 import { sanitizeNationConfig } from '../../engine/nationConfig';
 import { useI18n } from '../../i18n';
 import { useGameStore } from '../../store/useGameStore';
+import { useShowAdditionalInfo } from '../../utils/showAdditionalInfo';
 import { PilotThumbImage } from '../library/PilotThumbImage';
 import { NewsLineWithBaseChips } from './BaseLinkChip';
 import { EnemyLeaderCard } from './CommandIntelTab';
@@ -26,6 +27,7 @@ export function CommandOverviewTab({ onOpenLog }: CommandOverviewTabProps) {
   const { lang, t } = useI18n();
   const pilot = useGameStore((s) => s.pilot);
   const adminConfig = useGameStore((s) => s.adminConfig);
+  const showAdditionalInfo = useShowAdditionalInfo();
 
   const locale = lang === 'vi' ? 'vi-VN' : 'en-US';
   const lifeCfg = sanitizeBaseLifeConfig(adminConfig?.baseLife);
@@ -60,8 +62,8 @@ export function CommandOverviewTab({ onOpenLog }: CommandOverviewTabProps) {
     nodes
   );
   const monthlyNationGain = incomeSplit.nationFundEarned;
-  const monthlySplitText =
-    monthlyNationGain >= 0
+  const monthlySplitText = showAdditionalInfo
+    ? monthlyNationGain >= 0
       ? t('command.overview.monthlySplit', {
           gain: monthlyNationGain.toLocaleString(locale),
           basePct: lifeCfg.economy.splitBasePct,
@@ -73,6 +75,13 @@ export function CommandOverviewTab({ onOpenLog }: CommandOverviewTabProps) {
           basePct: lifeCfg.economy.splitBasePct,
           nationPct: lifeCfg.economy.splitNationPct,
           commanderPct: lifeCfg.economy.splitCommanderPct,
+        })
+    : monthlyNationGain >= 0
+      ? t('command.overview.monthlySimple', {
+          gain: monthlyNationGain.toLocaleString(locale),
+        })
+      : t('command.overview.monthlySimpleSigned', {
+          gain: monthlyNationGain.toLocaleString(locale),
         });
 
   const latestNews = [...(pilot.worldNews ?? [])].slice(-10).reverse();
@@ -189,7 +198,12 @@ export function CommandOverviewTab({ onOpenLog }: CommandOverviewTabProps) {
                 data-testid="overview-vss-approval"
                 className="text-xs font-mono-nums text-emerald-300 break-words"
               >
-                {t('command.overview.vssApproval', { score: vssApproval })}
+                {t(
+                  showAdditionalInfo
+                    ? 'command.overview.vssApproval'
+                    : 'command.overview.vssApprovalSimple',
+                  { score: vssApproval }
+                )}
               </div>
             </div>
           </div>

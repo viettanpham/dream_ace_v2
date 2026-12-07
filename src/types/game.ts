@@ -2470,6 +2470,7 @@ export interface AdminConfig {
   noticeDurationSec?: number;
   ui?: {
     bannerOpacityPct?: number;
+    showAdditionalInfo?: boolean;
   };
   bannerDefaultsV1?: boolean;
   logExpandedRecentRounds?: number;
@@ -2538,6 +2539,7 @@ export interface AdminConfig {
   intelBagMigrated?: boolean;
   eventsMonthV1?: boolean;
   merchantEventsV1?: boolean;
+  wpWeekMonthsV1?: boolean;
   showRawI18nKeys: boolean;
 }
 

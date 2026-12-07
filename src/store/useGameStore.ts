@@ -224,6 +224,7 @@ import {
   applyIntelBagMigration,
   applyIntelDefaultsV2Migration,
   applyMerchantEventsV1Migration,
+  applyWpWeekMonthsV1Migration,
   createDefaultAdminConfig,
   createFreshCampaignState,
   CURRENT_SAVE_VERSION,
@@ -243,6 +244,7 @@ import {
   sanitizeThreatConfig,
   sanitizeWorldClock,
   sanitizeWorldTimeConfig,
+  sanitizeWpWeekMonthsV1,
   type PersistedCampaignState,
 } from '../engine/migration';
 import {
@@ -8584,6 +8586,12 @@ export const useGameStore = create<GameStoreState>()(
                 : typeof state.adminConfig.merchantEventsV1 === 'boolean'
                   ? state.adminConfig.merchantEventsV1
                   : true,
+            wpWeekMonthsV1:
+              typeof patch.wpWeekMonthsV1 === 'boolean'
+                ? patch.wpWeekMonthsV1
+                : typeof state.adminConfig.wpWeekMonthsV1 === 'boolean'
+                  ? state.adminConfig.wpWeekMonthsV1
+                  : true,
             ...sanitizeSupplyShopExtraConfig({
               supplyShopMaxRefreshes:
                 patch.supplyShopMaxRefreshes ??
@@ -9171,6 +9179,9 @@ export const useGameStore = create<GameStoreState>()(
             const hadMerchantEventsV1 = sanitizeMerchantEventsV1(
               rawAdmin.merchantEventsV1
             );
+            const hadWpWeekMonthsV1 = sanitizeWpWeekMonthsV1(
+              rawAdmin.wpWeekMonthsV1
+            );
             state.adminConfig = {
               ...createDefaultAdminConfig(),
               ...state.adminConfig,
@@ -9308,6 +9319,7 @@ export const useGameStore = create<GameStoreState>()(
               skillMaxV30: hadSkillMaxV30,
               eventsMonthV1: hadEventsMonthV1,
               merchantEventsV1: hadMerchantEventsV1,
+              wpWeekMonthsV1: hadWpWeekMonthsV1,
               rewardMultiplier:
                 typeof state.adminConfig.rewardMultiplier === 'number' &&
                 Number.isFinite(state.adminConfig.rewardMultiplier) &&
@@ -9329,6 +9341,7 @@ export const useGameStore = create<GameStoreState>()(
             state.adminConfig = applyIntelDefaultsV2Migration(state.adminConfig);
             state.adminConfig = applyEventsMonthV1Migration(state.adminConfig);
             state.adminConfig = applyMerchantEventsV1Migration(state.adminConfig);
+            state.adminConfig = applyWpWeekMonthsV1Migration(state.adminConfig);
             state.adminConfig = applyBannerDefaultsV1Migration(state.adminConfig);
             if (!hadSwitchesOnV1 && state.pilot && typeof state.pilot === 'object') {
               state.pilot = applyDefaultAutoSuppliesOnToPilot(state.pilot);

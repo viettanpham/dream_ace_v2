@@ -366,7 +366,11 @@ describe('TASK EVENTS-MONTH-c', () => {
       createdBy: 'mods',
       priority: 90,
     };
-    const untilOffEv = cloneDefaultEvents().find((e) => e.id === 'sys_wp_week')!;
+    const untilOffEv: GameEvent = {
+      ...cloneDefaultEvents().find((e) => e.id === 'sys_wp_week')!,
+      duration: { kind: 'untilOff' },
+      startAfterMonths: 0,
+    };
 
     act(() => {
       useGameStore.getState().adminUpdateConfig({

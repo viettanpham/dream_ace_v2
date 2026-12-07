@@ -97,6 +97,7 @@ import {
 import { buildHostileBaseIntelLines } from '../engine/enemyBaseIntel';
 import { getBaseManagers } from '../engine/managers';
 import { sanitizeNationConfig } from '../engine/nationConfig';
+import { useShowAdditionalInfo } from '../utils/showAdditionalInfo';
 import { formatWorldNewsEntry } from '../utils/worldNewsFormat';
 import {
   getClassName,
@@ -427,6 +428,7 @@ export function MapView() {
   const { lang, t } = useI18n();
   const pilot = useGameStore((s) => s.pilot);
   const adminConfig = useGameStore((s) => s.adminConfig);
+  const showAdditionalInfo = useShowAdditionalInfo();
   const selectedSectorId = useGameStore((s) => s.selectedSectorId);
   const selectSector = useGameStore((s) => s.selectSector);
   const startBattle = useGameStore((s) => s.startBattle);
@@ -3766,13 +3768,15 @@ export function MapView() {
                     +{monthReport.salaryWp.toLocaleString()} WP
                   </span>
                 </div>
-                <div className="text-[11px] font-mono-nums text-slate-400">
-                  {t('map.monthReport.salaryFormula', {
-                    coef: monthReport.salaryCoef.toFixed(1),
-                    captured: monthReport.capturedSubBases,
-                    total: monthReport.totalSubBases,
-                  })}
-                </div>
+                {showAdditionalInfo && (
+                  <div className="text-[11px] font-mono-nums text-slate-400">
+                    {t('map.monthReport.salaryFormula', {
+                      coef: monthReport.salaryCoef.toFixed(1),
+                      captured: monthReport.capturedSubBases,
+                      total: monthReport.totalSubBases,
+                    })}
+                  </div>
+                )}
               </div>
 
               <div className="rounded-lg border border-slate-800 bg-[#080C15] p-3 space-y-1.5">

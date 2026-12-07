@@ -759,6 +759,13 @@ export const ADMIN_SECTION_META: Record<string, AdminSectionMetaEntry> = {
     titleKey: 'admin.displaySection.notice.title',
     descKey: 'admin.displaySection.notice.desc',
   },
+  'player-extra-info': {
+    icon: Eye,
+    group: 'display',
+    tab: 'display',
+    titleKey: 'admin.displaySection.extraInfo.title',
+    descKey: 'admin.displaySection.extraInfo.desc',
+  },
 
   // campaign / world
   'campaign-map-pack': {

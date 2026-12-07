@@ -199,7 +199,7 @@ describe('FOE-2 — Faction leaders in Tổng quan, Tình báo tab, and Map brie
       'Tổng chỉ huy Vance'
     );
     expect(container!.querySelector('[data-testid="overview-vss-approval"]')?.textContent).toBe(
-      'Lòng dân 71 (chỉ để xem)'
+      'Lòng dân 71'
     );
     expect(container!.querySelector('[data-testid="overview-enemy-leader-card-headline"]')?.textContent).toBe(
       '???'

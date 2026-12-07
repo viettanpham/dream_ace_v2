@@ -168,16 +168,23 @@ export const SYS_EVENT_TEMPLATES: readonly GameEvent[] = [
     nameVi: 'Tuần WP',
     nameEn: 'WP Week',
     descriptionVi:
-      'Tăng +100% War Points nhận được sau mỗi trận chiến cho tới khi tắt.',
+      'Tăng +100% War Points nhận được sau mỗi trận chiến. Bật 3 tháng game, nghỉ 9 tháng, bắt đầu sau 3 tháng.',
     descriptionEn:
-      'Boosts War Points earned from battles by +100% until turned off.',
+      'Boosts War Points earned from battles by +100%. Active for 3 game months, rests 9 months, starts after 3 months.',
     iconId: 'EV09',
     enabled: true,
     modifiers: [{ target: 'wp', percent: 100, side: 'player' }],
     scope: 'global',
-    duration: { kind: 'untilOff' },
+    duration: {
+      kind: 'worldMonths',
+      activeMonths: 3,
+      cooldownMonths: 9,
+      offsetMonths: 0,
+      repeat: true,
+    },
     createdBy: 'sys',
     priority: 90,
+    startAfterMonths: 3,
   },
   {
     id: SYS_EVENT_ENEMY_REINFORCE_ID,

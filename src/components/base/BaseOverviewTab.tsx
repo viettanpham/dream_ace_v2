@@ -21,6 +21,7 @@ import {
   sanitizeBaseSiegeConfig,
 } from '../../engine/baseSiege';
 import { useI18n } from '../../i18n';
+import { useShowAdditionalInfo } from '../../utils/showAdditionalInfo';
 import { formatWorldNewsEntry } from '../../utils/worldNewsFormat';
 import { PilotThumbImage, useRosterThumbLookup } from '../library/PilotThumbImage';
 
@@ -107,6 +108,7 @@ export function BaseOverviewTab({
   adminConfig,
 }: BaseOverviewTabProps) {
   const { lang, t } = useI18n();
+  const showAdditionalInfo = useShowAdditionalInfo();
   const locale = lang === 'vi' ? 'vi-VN' : 'en-US';
   const baseLifeCfg = sanitizeBaseLifeConfig(adminConfig.baseLife);
 
@@ -347,12 +349,16 @@ export function BaseOverviewTab({
             data-testid="base-overview-income-split"
             className="text-xs font-mono-nums text-slate-300 break-words"
           >
-            {t('baseScreen.overview.incomeSplitLine', {
-              monthly: baseMonthlyShare.toLocaleString(locale),
-              base: splitBase,
-              nation: splitNation,
-              cmd: splitCmd,
-            })}
+            {showAdditionalInfo
+              ? t('baseScreen.overview.incomeSplitLine', {
+                  monthly: baseMonthlyShare.toLocaleString(locale),
+                  base: splitBase,
+                  nation: splitNation,
+                  cmd: splitCmd,
+                })
+              : t('baseScreen.overview.incomeSimpleLine', {
+                  monthly: baseMonthlyShare.toLocaleString(locale),
+                })}
           </p>
         </div>
 

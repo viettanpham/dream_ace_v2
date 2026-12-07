@@ -16,6 +16,7 @@ import {
   getEventLocalizedName,
   getMsUntilUpcomingStart,
 } from '../../utils/eventUi';
+import { useShowAdditionalInfo } from '../../utils/showAdditionalInfo';
 
 interface UpcomingEntry {
   event: GameEvent;
@@ -29,7 +30,8 @@ function formatUpcomingWaitText(
   worldDay: number,
   daysPerMonth: number,
   paused: boolean,
-  lang: Language
+  lang: Language,
+  showAdditionalInfo: boolean
 ): string {
   let worldDaysUntil: number | null = null;
   if (ev.duration.kind === 'worldMonths') {
@@ -55,10 +57,12 @@ function formatUpcomingWaitText(
       ? lang === 'vi'
         ? '(đồng hồ đang dừng)'
         : '(clock paused)'
-      : lang === 'vi'
-        ? `(≈ ${formatDurationHuman(msUntil ?? 0, lang)} thật)`
-        : `(≈ ${formatDurationHuman(msUntil ?? 0, lang)} real)`;
-    return `${gamePart} ${tail}`;
+      : showAdditionalInfo
+        ? lang === 'vi'
+          ? `(≈ ${formatDurationHuman(msUntil ?? 0, lang)} thật)`
+          : `(≈ ${formatDurationHuman(msUntil ?? 0, lang)} real)`
+        : '';
+    return tail ? `${gamePart} ${tail}` : gamePart;
   }
 
   if (msUntil !== null) {
@@ -72,6 +76,7 @@ export function CommandEventsTab() {
   const { t, lang } = useI18n();
   const pilot = useGameStore((s) => s.pilot);
   const adminConfig = useGameStore((s) => s.adminConfig);
+  const showAdditionalInfo = useShowAdditionalInfo();
   const [eventNowMs, setEventNowMs] = useState(() => Date.now());
   const [endedOpen, setEndedOpen] = useState(false);
 
@@ -109,7 +114,8 @@ export function CommandEventsTab() {
           worldDay,
           daysPerMonth,
           paused,
-          lang
+          lang,
+          showAdditionalInfo
         );
         upcomingList.push({ event: ev, msUntil, waitText });
       } else if (status === 'expired') {
@@ -138,7 +144,7 @@ export function CommandEventsTab() {
       ended: endedList,
       nextUpcoming: nextEntry,
     };
-  }, [adminConfig, pilot, eventNowMs, worldDay, paused, lang]);
+  }, [adminConfig, pilot, eventNowMs, worldDay, paused, lang, showAdditionalInfo]);
 
   const hasAny = running.length > 0 || upcoming.length > 0 || ended.length > 0;
 
@@ -190,9 +196,10 @@ export function CommandEventsTab() {
                 lang,
                 eventNowMs,
                 eventTimezone,
-                { pilot, adminConfig }
+                { pilot, adminConfig, showAdditionalInfo }
               );
               const showCycleLine =
+                showAdditionalInfo &&
                 ev.duration.kind === 'worldMonths' &&
                 (ev.duration.cooldownMonths > 0 || ev.duration.repeat === false);
 

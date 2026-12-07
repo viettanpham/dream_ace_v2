@@ -28,6 +28,7 @@ import type {
   PilotEventStateEntry,
   WorldTimeConfig,
 } from '../types/game';
+import { getShowAdditionalInfo } from './showAdditionalInfo';
 import { formatWorldDuration } from './worldClockView';
 
 const WEEK_SECONDS = 7 * 86400;
@@ -160,10 +161,11 @@ export function getMsRemainingWeekly(
 
 export interface EventWorldTimeContext {
   pilot?: Partial<Pick<PilotAccount, 'worldClock'>> | null;
-  adminConfig?: Partial<Pick<AdminConfig, 'worldTime'>> | null;
+  adminConfig?: Partial<Pick<AdminConfig, 'worldTime' | 'ui'>> | null;
   worldDay?: number;
   worldTime?: Partial<WorldTimeConfig> | null;
   paused?: boolean;
+  showAdditionalInfo?: boolean;
 }
 
 function resolveWorldEvalParams(ctx?: EventWorldTimeContext | null): {
@@ -171,6 +173,7 @@ function resolveWorldEvalParams(ctx?: EventWorldTimeContext | null): {
   daysPerMonth: number;
   secondsPerDay: number;
   paused: boolean;
+  showAdditionalInfo: boolean;
 } {
   const worldDay =
     typeof ctx?.worldDay === 'number' && Number.isFinite(ctx.worldDay)
@@ -184,11 +187,18 @@ function resolveWorldEvalParams(ctx?: EventWorldTimeContext | null): {
     typeof ctx?.paused === 'boolean'
       ? ctx.paused
       : Boolean(ctx?.pilot?.worldClock?.paused);
+  const showAdditionalInfo =
+    typeof ctx?.showAdditionalInfo === 'boolean'
+      ? ctx.showAdditionalInfo
+      : ctx?.adminConfig !== undefined && ctx?.adminConfig !== null
+        ? getShowAdditionalInfo(ctx.adminConfig)
+        : true;
   return {
     worldDay,
     daysPerMonth: cfg.daysPerMonth,
     secondsPerDay,
     paused,
+    showAdditionalInfo,
   };
 }
 
@@ -226,28 +236,32 @@ function formatWorldCountdownText(
   daysPerMonth: number,
   secondsPerDay: number,
   paused: boolean,
-  lang: Language
+  lang: Language,
+  showAdditionalInfo: boolean
 ): string {
   const gamePart = formatEventWorldDays(days, daysPerMonth, lang);
   const tail = paused
     ? lang === 'vi'
       ? '(đồng hồ đang dừng)'
       : '(clock paused)'
-    : (() => {
-        const realMs = Math.max(0, days * secondsPerDay * 1000);
-        const realPart = formatDurationHuman(realMs, lang);
-        return lang === 'vi'
-          ? `(≈ ${realPart} thật)`
-          : `(≈ ${realPart} real)`;
-      })();
+    : showAdditionalInfo
+      ? (() => {
+          const realMs = Math.max(0, days * secondsPerDay * 1000);
+          const realPart = formatDurationHuman(realMs, lang);
+          return lang === 'vi'
+            ? `(≈ ${realPart} thật)`
+            : `(≈ ${realPart} real)`;
+        })()
+      : '';
+  const suffix = tail ? ` ${tail}` : '';
   if (kind === 'remaining') {
     return lang === 'vi'
-      ? `còn ${gamePart} ${tail}`
-      : `${gamePart} left ${tail}`;
+      ? `còn ${gamePart}${suffix}`
+      : `${gamePart} left${suffix}`;
   }
   return lang === 'vi'
-    ? `Bắt đầu sau ${gamePart} ${tail}`
-    : `Starts in ${gamePart} ${tail}`;
+    ? `Bắt đầu sau ${gamePart}${suffix}`
+    : `Starts in ${gamePart}${suffix}`;
 }
 
 function isNonWorldDurationPermanentlyExpired(
@@ -373,7 +387,7 @@ export function formatEventRemainingText(
 ): string {
   const entry = eventState?.[ev.id];
   const dur = ev.duration;
-  const { worldDay, daysPerMonth, secondsPerDay, paused } =
+  const { worldDay, daysPerMonth, secondsPerDay, paused, showAdditionalInfo } =
     resolveWorldEvalParams(worldCtx);
 
   if (dur.kind === 'worldMonths') {
@@ -388,7 +402,8 @@ export function formatEventRemainingText(
         daysPerMonth,
         secondsPerDay,
         paused,
-        lang
+        lang,
+        showAdditionalInfo
       );
     }
     if (phase.daysUntilStart !== null) {
@@ -398,7 +413,8 @@ export function formatEventRemainingText(
         daysPerMonth,
         secondsPerDay,
         paused,
-        lang
+        lang,
+        showAdditionalInfo
       );
     }
     return lang === 'vi' ? 'Hết hạn' : 'Expired';
@@ -420,7 +436,8 @@ export function formatEventRemainingText(
         daysPerMonth,
         secondsPerDay,
         paused,
-        lang
+        lang,
+        showAdditionalInfo
       );
     }
   }
@@ -525,8 +542,9 @@ export interface GetBattleRelevantEventsOptions {
   nowMs?: number;
   timeZone?: string;
   pilot?: Partial<Pick<PilotAccount, 'worldClock'>> | null;
-  adminConfig?: Partial<Pick<AdminConfig, 'worldTime'>> | null;
+  adminConfig?: Partial<Pick<AdminConfig, 'worldTime' | 'ui'>> | null;
   worldDay?: number;
+  showAdditionalInfo?: boolean;
 }
 
 export function getBattleRelevantEvents(
@@ -538,11 +556,15 @@ export function getBattleRelevantEvents(
   const nowMs = options?.nowMs ?? Date.now();
   const timeZone = options?.timeZone ?? DEFAULT_EVENT_TIMEZONE;
   const worldCtx: EventWorldTimeContext | undefined =
-    options?.pilot || options?.adminConfig || options?.worldDay !== undefined
+    options?.pilot ||
+    options?.adminConfig ||
+    options?.worldDay !== undefined ||
+    options?.showAdditionalInfo !== undefined
       ? {
           pilot: options?.pilot,
           adminConfig: options?.adminConfig,
           worldDay: options?.worldDay,
+          showAdditionalInfo: options?.showAdditionalInfo,
         }
       : undefined;
   const rows: BattleEventRow[] = [];

@@ -325,7 +325,7 @@ export function EventsAdminBlock({
   const secondsPerMonth = daysPerMonth * secondsPerDay;
   const worldDay = pilot.worldClock?.worldDay ?? 0;
   const worldCtx = useMemo(
-    () => ({ pilot, adminConfig }),
+    () => ({ pilot, adminConfig, showAdditionalInfo: true }),
     [pilot, adminConfig]
   );
 

@@ -50,13 +50,31 @@ export function formatWorldNewsEntry(
         score: Number(params.score ?? 0),
       });
       break;
-    case 'pop_milestone':
-      body = t('worldNews.pop_milestone', {
-        sector,
-        toPct: Number(params.toPct ?? 0),
-        pop: Number(params.pop ?? 0).toLocaleString(locale),
-      });
+    case 'pop_milestone': {
+      const fromPct =
+        typeof params.fromPct === 'number' ? params.fromPct : undefined;
+      const toPct = Number(params.toPct ?? 0);
+      const isDown =
+        params.direction === 'down' ||
+        (params.direction !== 'up' &&
+          ((fromPct !== undefined && toPct < fromPct) || toPct <= 0));
+      const pop = Number(params.pop ?? 0).toLocaleString(locale);
+      if (isDown) {
+        const upperBound = Math.min(100, Math.max(10, toPct + 10));
+        body = t('worldNews.pop_milestone_down', {
+          sector,
+          upperBound,
+          pop,
+        });
+      } else {
+        body = t('worldNews.pop_milestone', {
+          sector,
+          toPct: Math.max(10, toPct),
+          pop,
+        });
+      }
       break;
+    }
     case 'supply_low':
       body = t('worldNews.supply_low', {
         sector,

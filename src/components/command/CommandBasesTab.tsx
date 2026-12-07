@@ -3,11 +3,14 @@ import { getRosterById } from '../../data/characterRoster';
 import { getMapNodes } from '../../data/maps';
 import { getEffectiveBaseTier } from '../../engine/baseBuildingsEngine';
 import {
+  computeBaseLifeMonthlyCredits,
+  computeBaseLifeMonthlyWarPoints,
   computeBaseMonthlyUpkeep,
   getBaseGarrisonCap,
 } from '../../engine/baseEconomy';
 import { getSecurityBand } from '../../engine/baseLife';
 import { sanitizeBaseLifeConfig } from '../../engine/baseLifeConfig';
+import { getBaseModifiers } from '../../engine/baseModifiers';
 import { getBaseSiege } from '../../engine/baseSiege';
 import { getSectorFaction } from '../../engine/frontline';
 import { getBaseManagers } from '../../engine/managers';
@@ -41,6 +44,67 @@ export function CommandBasesTab() {
       const tier = life
         ? getEffectiveBaseTier(life, lifeCfg, node.baseType)
         : Math.max(1, Math.round(lifeCfg.startTierByType[node.baseType] ?? 1));
+      const mods = life
+        ? getBaseModifiers(
+            {
+              baseType: node.baseType,
+              tier: life.tier,
+              traits: life.traits,
+              buildings: life.buildings
+                .filter(
+                  (b) =>
+                    (b.doneDay === null || b.doneDay === undefined) &&
+                    b.level > 0
+                )
+                .map((b) => ({
+                  id: b.id,
+                  level: b.level,
+                  prebuilt: b.prebuilt,
+                })),
+              pop: life.pop,
+              garrison: life.garrison,
+              support: life.support,
+              effects: life.effectRows,
+            },
+            lifeCfg
+          )
+        : null;
+      const tierRow =
+        lifeCfg.tiers[Math.max(1, Math.min(lifeCfg.tiers.length, tier)) - 1] ??
+        lifeCfg.tiers[0];
+      const popCap = Math.max(
+        1,
+        Math.round(
+          (tierRow?.popCap ?? 1) * ((mods?.popCapMultPct ?? 100) / 100)
+        )
+      );
+      const pop = Math.max(
+        0,
+        Math.round(
+          life?.pop ??
+            Math.round(
+              (tierRow?.popCap ?? 1) * (lifeCfg.population.startPopPct / 100)
+            )
+        )
+      );
+      const popPctExact = (pop / popCap) * 100;
+      const popPct = Math.max(0, Math.min(100, Math.round(popPctExact)));
+      const popBarClass =
+        popPctExact < 10
+          ? 'bg-red-500'
+          : popPctExact < 30
+            ? 'bg-amber-400'
+            : 'bg-emerald-500';
+      const baseWpMult = nationCfg.switches.battleFund
+        ? (nationCfg.battleFund.baseWpMonthlyMult ?? 10)
+        : 0;
+      const monthlyCr = baseState
+        ? computeBaseLifeMonthlyCredits(node, baseState, lifeCfg)
+        : 0;
+      const monthlyWp =
+        baseState && baseWpMult > 0
+          ? computeBaseLifeMonthlyWarPoints(node, baseState, lifeCfg, baseWpMult)
+          : 0;
       const score = Math.round(life?.score ?? 0);
       const { band } = getSecurityBand(score, lifeCfg);
       const bandLabel = lang === 'en' ? band.labelEn : band.labelVi;
@@ -103,6 +167,12 @@ export function CommandBasesTab() {
         sectorId: node.id,
         name,
         tier,
+        pop,
+        popCap,
+        popPct,
+        popBarClass,
+        monthlyCr,
+        monthlyWp,
         score,
         underAttack,
         statusKind,
@@ -205,10 +275,16 @@ export function CommandBasesTab() {
                 {t('command.bases.colTier')}
               </th>
               <th className="py-2.5 px-2.5 font-medium whitespace-nowrap">
+                {t('command.bases.colPop')}
+              </th>
+              <th className="py-2.5 px-2.5 font-medium whitespace-nowrap">
                 {t('command.bases.colSecurity')}
               </th>
               <th className="py-2.5 px-2.5 font-medium text-right whitespace-nowrap">
                 {t('command.bases.colFund')}
+              </th>
+              <th className="py-2.5 px-2.5 font-medium text-right whitespace-nowrap">
+                {t('command.bases.colMonthlyIncome')}
               </th>
               <th className="py-2.5 px-2.5 font-medium text-right whitespace-nowrap">
                 {t('command.bases.colGarrison')}
@@ -243,6 +319,22 @@ export function CommandBasesTab() {
                 <td className="py-2 px-2.5 align-middle font-mono-nums text-amber-300 whitespace-nowrap">
                   ★ {row.tier}
                 </td>
+                <td
+                  data-testid={`command-base-pop-${row.sectorId}`}
+                  className="py-2 px-2.5 align-middle whitespace-nowrap"
+                >
+                  <div className="font-mono-nums text-xs text-slate-200">
+                    {row.pop.toLocaleString(locale)} /{' '}
+                    {row.popCap.toLocaleString(locale)} ({row.popPct}%)
+                  </div>
+                  <div className="mt-1 h-1 w-full rounded-full bg-slate-800 overflow-hidden">
+                    <div
+                      data-testid={`command-base-pop-bar-${row.sectorId}`}
+                      className={`h-full ${row.popBarClass}`}
+                      style={{ width: `${row.popPct}%` }}
+                    />
+                  </div>
+                </td>
                 <td className="py-2 px-2.5 align-middle whitespace-nowrap">
                   <span
                     style={{
@@ -261,6 +353,15 @@ export function CommandBasesTab() {
                   {t('command.bases.fundCrWp', {
                     cr: row.fund.toLocaleString(locale),
                     wp: row.fundWp.toLocaleString(locale),
+                  })}
+                </td>
+                <td
+                  data-testid={`command-base-income-${row.sectorId}`}
+                  className="py-2 px-2.5 align-middle text-right font-mono-nums text-slate-200 whitespace-nowrap"
+                >
+                  {t('command.bases.incomeCrWp', {
+                    cr: row.monthlyCr.toLocaleString(locale),
+                    wp: row.monthlyWp.toLocaleString(locale),
                   })}
                 </td>
                 <td className="py-2 px-2.5 align-middle text-right font-mono-nums text-slate-200 whitespace-nowrap">
@@ -352,6 +453,44 @@ export function CommandBasesTab() {
                 <div className="font-mono-nums text-slate-100">
                   {row.supply}%
                 </div>
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-1.5 pt-1 border-t border-slate-800/70 text-xs min-w-0">
+              <div
+                data-testid={`command-base-card-pop-${row.sectorId}`}
+                className="min-w-0"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-slate-400">
+                    {t('command.bases.colPop')}
+                  </span>
+                  <span className="font-mono-nums text-slate-100">
+                    {row.pop.toLocaleString(locale)} /{' '}
+                    {row.popCap.toLocaleString(locale)} ({row.popPct}%)
+                  </span>
+                </div>
+                <div className="mt-1 h-1 w-full rounded-full bg-slate-800 overflow-hidden">
+                  <div
+                    data-testid={`command-base-card-pop-bar-${row.sectorId}`}
+                    className={`h-full ${row.popBarClass}`}
+                    style={{ width: `${row.popPct}%` }}
+                  />
+                </div>
+              </div>
+              <div
+                data-testid={`command-base-card-income-${row.sectorId}`}
+                className="flex items-center justify-between gap-2"
+              >
+                <span className="text-slate-400">
+                  {t('command.bases.colMonthlyIncome')}
+                </span>
+                <span className="font-mono-nums text-slate-100">
+                  {t('command.bases.incomeCrWp', {
+                    cr: row.monthlyCr.toLocaleString(locale),
+                    wp: row.monthlyWp.toLocaleString(locale),
+                  })}
+                </span>
               </div>
             </div>
 
