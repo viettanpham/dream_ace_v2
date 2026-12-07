@@ -234,6 +234,8 @@ export function PrestageDialog({
       eventState: pilotForEvents?.eventState,
       nowMs: prestageNowMs,
       timeZone: adminConfig.eventTimezone,
+      pilot: pilotForEvents,
+      adminConfig,
     });
   }, [
     battle.activeEventIds,

@@ -788,6 +788,13 @@ export const ADMIN_SECTION_META: Record<string, AdminSectionMetaEntry> = {
     titleKey: 'admin.events.sectionTitle',
     descKey: 'admin.events.sectionDesc',
   },
+  'event-caps': {
+    icon: SlidersHorizontal,
+    group: 'world',
+    tab: 'campaign',
+    titleKey: 'admin.eventCaps.sectionTitle',
+    descKey: 'admin.eventCaps.sectionDesc',
+  },
   threat: {
     icon: ShieldAlert,
     group: 'world',

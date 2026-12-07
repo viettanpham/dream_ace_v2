@@ -475,14 +475,16 @@ export function TopHud() {
                                 </div>
                               ) : null;
                             })()}
-                            {ev.duration.kind === 'worldMonths' && (
-                              <div className="text-[10px] text-slate-400">
-                                {t('eventUi.cycleLine', {
-                                  active: ev.duration.activeMonths,
-                                  cooldown: ev.duration.cooldownMonths,
-                                })}
-                              </div>
-                            )}
+                            {ev.duration.kind === 'worldMonths' &&
+                              (ev.duration.cooldownMonths > 0 ||
+                                ev.duration.repeat === false) && (
+                                <div className="text-[10px] text-slate-400">
+                                  {t('eventUi.cycleLine', {
+                                    active: ev.duration.activeMonths,
+                                    cooldown: ev.duration.cooldownMonths,
+                                  })}
+                                </div>
+                              )}
                           </div>
                         );
                       })}
@@ -873,14 +875,16 @@ export function TopHud() {
                       </div>
                     ) : null;
                   })()}
-                  {ev.duration.kind === 'worldMonths' && (
-                    <div className="text-[11px] text-slate-400">
-                      {t('eventUi.cycleLine', {
-                        active: ev.duration.activeMonths,
-                        cooldown: ev.duration.cooldownMonths,
-                      })}
-                    </div>
-                  )}
+                  {ev.duration.kind === 'worldMonths' &&
+                    (ev.duration.cooldownMonths > 0 ||
+                      ev.duration.repeat === false) && (
+                      <div className="text-[11px] text-slate-400">
+                        {t('eventUi.cycleLine', {
+                          active: ev.duration.activeMonths,
+                          cooldown: ev.duration.cooldownMonths,
+                        })}
+                      </div>
+                    )}
                 </div>
               );
             })}

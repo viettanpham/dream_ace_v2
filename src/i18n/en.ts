@@ -3838,7 +3838,7 @@ export const EN_TRANSLATIONS = {
   // E1b: Admin CP Events + Top bar chip/panel + Toast
   'admin.events.sectionTitle': 'Events',
   'admin.events.sectionDesc':
-    'Create, toggle, edit modifiers and schedules for global events (sys templates cannot be deleted)',
+    'Create, toggle, edit modifiers and game month schedules for global events (sys templates cannot be deleted)',
   'admin.events.createBtn': 'Create New',
   'admin.events.editBtn': 'Edit',
   'admin.events.duplicateBtn': 'Duplicate',
@@ -3879,10 +3879,28 @@ export const EN_TRANSLATIONS = {
     'Scope is read-only ({scope}); keep it or reset to Global.',
   'admin.events.scopeResetGlobalBtn': 'Set to Global',
   'admin.events.durationLabel': 'Duration',
+  'admin.events.durKind.worldMonths': 'By game months',
   'admin.events.durKind.combats': 'Combats count',
   'admin.events.durKind.window': 'Time window',
   'admin.events.durKind.weekly': 'Weekly schedule',
   'admin.events.durKind.untilOff': 'Until turned off',
+  'admin.events.durKindLegacyTag': 'real-time – legacy',
+  'admin.events.legacyDurationHint': "Choose 'By game months' to switch",
+  'admin.events.wmActiveLabel': 'Active (months)',
+  'admin.events.wmCooldownLabel': 'Rest (months)',
+  'admin.events.wmCooldownHint': 'Rest starts after the active phase ends',
+  'admin.events.wmOffsetLabel': 'Starts after (months)',
+  'admin.events.wmRepeatLabel': 'Repeat',
+  'admin.events.wmCycleEx':
+    'Cycle {months} months = {days} game days ≈ {real} real (1 month = {sec}s)',
+  'admin.events.wmAlwaysOnCycleEx':
+    'Runs {months} months continuously (rest 0, repeat — 1 month = {sec}s)',
+  'admin.events.wmSingleCycleEx':
+    'Single run {months} months = {days} game days ≈ {real} real (1 month = {sec}s)',
+  'admin.events.wmSaveRunning': 'Current save: running, {time} left',
+  'admin.events.wmSaveAlwaysOn': 'Current save: running (always on)',
+  'admin.events.wmSaveStartsIn': 'Current save: starts in {time}',
+  'admin.events.wmSaveEnded': 'Current save: ended',
   'admin.events.combatsNLabel': 'Combats',
   'admin.events.combatsNEx': 'Lasts for {n} completed battles',
   'admin.events.combatsDeadlineLabel': 'Optional deadline (ms timestamp, empty = none)',
@@ -3903,6 +3921,30 @@ export const EN_TRANSLATIONS = {
   'admin.events.savedFlash': 'Saved event: {name}',
   'admin.events.deletedFlash': 'Deleted event: {name}',
   'admin.events.skippedFlash': 'Skipped event: {name}',
+  'admin.events.alwaysOnLabel': 'Always on',
+  'admin.events.winOnlyLabel': 'Win only',
+  'admin.events.winOnlyHint': 'Off = applies even on defeat',
+  'admin.events.startAfterLabel': 'Starts after (months)',
+  'admin.events.startAfterHint':
+    '0 = starts immediately; decimals allowed, max 999999999',
+  'admin.events.startAfterNowEx': 'Starts immediately (0 months = 0 game days)',
+  'admin.events.startAfterEx':
+    'Starts after {months} months = {days} game days ≈ {real} real',
+  'admin.events.startAfterSaveWaiting': 'Current save: waiting, {time} left',
+  'admin.events.startAfterSaveStarted': 'Current save: started',
+  'admin.eventCaps.sectionTitle': 'Event stacking caps',
+  'admin.eventCaps.sectionDesc':
+    'Set max / min (%) caps when multiple events stack per target',
+  'admin.eventCaps.unlimitedHint': '999999999 = unlimited (min -100..0%)',
+  'admin.eventCaps.colTarget': 'Target',
+  'admin.eventCaps.colMax': 'Max %',
+  'admin.eventCaps.colMin': 'Min %',
+  'admin.eventCaps.resetBtn': 'Reset to default',
+  'admin.eventCaps.resetFlash': 'Reset event caps to default',
+  'admin.eventCaps.liveExample':
+    '{goldenName} {goldenPct} + {nationalName} {nationalPct} = Credits {finalPct}',
+  'admin.eventCaps.liveExampleCapped':
+    '{goldenName} {goldenPct} + {nationalName} {nationalPct} = Credits {finalPct} (capped at {capPct})',
   'eventUi.chipText': '{count} events',
   'eventUi.panelTitle': 'Active Events',
   'eventUi.upcomingTitle': 'Upcoming',

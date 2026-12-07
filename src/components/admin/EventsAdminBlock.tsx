@@ -10,10 +10,16 @@ import {
   formatEventModifierPhrase,
   formatEventPercent,
   getEventModifierTargetLabel,
+  getEventStartGate,
+  getWorldMonthsPhase,
   sanitizeGameEvent,
   sanitizeGameEvents,
 } from '../../engine/events';
-import { sanitizeThreatConfig } from '../../engine/migration';
+import {
+  sanitizeThreatConfig,
+  sanitizeWorldTimeConfig,
+} from '../../engine/migration';
+import { getDerivedSecondsPerDay } from '../../engine/worldClock';
 import { useI18n } from '../../i18n';
 import { useGameStore } from '../../store/useGameStore';
 import type {
@@ -24,6 +30,7 @@ import type {
   EventModifierTarget,
   EventScope,
   GameEvent,
+  Language,
 } from '../../types/game';
 import {
   formatDurationHuman,
@@ -31,6 +38,7 @@ import {
   formatEventPreviewLine,
   formatEventRemainingText,
   formatEventScopeLabel,
+  formatEventWorldDays,
   getEventCatalogIcon,
   getEventDisplayStatus,
   getEventLocalizedName,
@@ -58,6 +66,13 @@ interface EventDraft {
   modifiers: EventModifier[];
   scope: EventScope;
   durationKind: EventDuration['kind'];
+  initialDurationKind: EventDuration['kind'];
+  wmActiveMonths: string;
+  wmCooldownMonths: string;
+  wmOffsetMonths: string;
+  wmRepeat: boolean;
+  startAfterMonths: string;
+  winOnly: boolean;
   combatsN: number;
   combatsDeadline: string;
   windowStartLocal: string;
@@ -70,6 +85,31 @@ interface EventDraft {
 
 const WEEKDAY_LABELS_VI = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'] as const;
 const WEEKDAY_LABELS_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
+
+function parseMonthsInput(raw: string): number {
+  const num = Number(raw);
+  if (!Number.isFinite(num)) return 0;
+  const clamped = Math.max(0, Math.min(999_999_999, num));
+  return Object.is(clamped, -0) ? 0 : clamped;
+}
+
+function formatNumCompact(n: number): string {
+  const rounded = Math.round(n * 1000) / 1000;
+  return Number.isFinite(rounded) ? String(rounded) : '0';
+}
+
+function formatRealDurationApprox(realSeconds: number, lang: Language): string {
+  const safe = Math.max(0, Number.isFinite(realSeconds) ? realSeconds : 0);
+  if (safe < 60) {
+    const secs = Math.max(0, Math.round(safe));
+    return lang === 'vi' ? `${secs} giây` : `${secs}s`;
+  }
+  if (safe < 7200) {
+    const mins = Math.max(1, Math.round(safe / 60));
+    return lang === 'vi' ? `${mins} phút` : `${mins}m`;
+  }
+  return formatDurationHuman(safe * 1000, lang);
+}
 
 function toDateTimeLocalValue(ms: number): string {
   if (!Number.isFinite(ms) || ms <= 0) return '';
@@ -108,6 +148,18 @@ function makeDraftFromEvent(ev: GameEvent, isNew: boolean): EventDraft {
           ? { base: ev.scope.base }
           : { region: ev.scope.region },
     durationKind: dur.kind,
+    initialDurationKind: dur.kind,
+    wmActiveMonths: dur.kind === 'worldMonths' ? String(dur.activeMonths) : '3',
+    wmCooldownMonths:
+      dur.kind === 'worldMonths' ? String(dur.cooldownMonths) : '9',
+    wmOffsetMonths: dur.kind === 'worldMonths' ? String(dur.offsetMonths) : '0',
+    wmRepeat: dur.kind === 'worldMonths' ? dur.repeat : true,
+    startAfterMonths:
+      typeof ev.startAfterMonths === 'number' &&
+      Number.isFinite(ev.startAfterMonths)
+        ? String(ev.startAfterMonths)
+        : '0',
+    winOnly: ev.winOnly === true,
     combatsN: dur.kind === 'combats' ? dur.n : 10,
     combatsDeadline:
       dur.kind === 'combats' && dur.deadlineAt ? String(dur.deadlineAt) : '',
@@ -144,7 +196,14 @@ function buildNewEventDraft(existing: readonly GameEvent[]): EventDraft {
     priority: 50,
     modifiers: [{ target: 'exp', percent: 50, side: 'player' }],
     scope: 'global',
-    durationKind: 'combats',
+    durationKind: 'worldMonths',
+    initialDurationKind: 'worldMonths',
+    wmActiveMonths: '3',
+    wmCooldownMonths: '9',
+    wmOffsetMonths: '0',
+    wmRepeat: true,
+    startAfterMonths: '0',
+    winOnly: false,
     combatsN: 10,
     combatsDeadline: '',
     windowStartLocal: toDateTimeLocalValue(now),
@@ -170,6 +229,14 @@ function makeUniqueDuplicateId(baseId: string, list: readonly GameEvent[]): stri
 
 function buildDurationFromDraft(draft: EventDraft): EventDuration {
   switch (draft.durationKind) {
+    case 'worldMonths':
+      return {
+        kind: 'worldMonths',
+        activeMonths: parseMonthsInput(draft.wmActiveMonths),
+        cooldownMonths: parseMonthsInput(draft.wmCooldownMonths),
+        offsetMonths: parseMonthsInput(draft.wmOffsetMonths),
+        repeat: draft.wmRepeat,
+      };
     case 'combats': {
       const deadlineNum = Number(draft.combatsDeadline);
       return draft.combatsDeadline.trim() &&
@@ -218,6 +285,11 @@ function draftToRawGameEvent(draft: EventDraft): Record<string, unknown> {
     modifiers: draft.modifiers,
     scope: draft.scope,
     duration: buildDurationFromDraft(draft),
+    winOnly: draft.winOnly,
+    startAfterMonths:
+      draft.durationKind === 'worldMonths'
+        ? 0
+        : parseMonthsInput(draft.startAfterMonths),
     createdBy: draft.originalId?.startsWith('sys_') ? 'sys' : draft.createdBy,
   };
 }
@@ -244,6 +316,18 @@ export function EventsAdminBlock({
   );
   const timezone = adminConfig.eventTimezone ?? DEFAULT_EVENT_TIMEZONE;
   const nowMs = Date.now();
+  const worldTimeCfg = useMemo(
+    () => sanitizeWorldTimeConfig(adminConfig.worldTime),
+    [adminConfig.worldTime]
+  );
+  const daysPerMonth = worldTimeCfg.daysPerMonth;
+  const secondsPerDay = getDerivedSecondsPerDay(worldTimeCfg);
+  const secondsPerMonth = daysPerMonth * secondsPerDay;
+  const worldDay = pilot.worldClock?.worldDay ?? 0;
+  const worldCtx = useMemo(
+    () => ({ pilot, adminConfig }),
+    [pilot, adminConfig]
+  );
 
   const [draft, setDraft] = useState<EventDraft | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
@@ -392,7 +476,8 @@ export function EventsAdminBlock({
               pilot.eventState,
               lang,
               nowMs,
-              timezone
+              timezone,
+              worldCtx
             );
             const modsText = formatEventModifiersWords(ev.modifiers, lang);
 
@@ -428,8 +513,12 @@ export function EventsAdminBlock({
                           </span>
                         )}
                       </div>
-                      <div className="text-[11px] text-slate-400 break-words">
-                        {modsText || '—'} · {remText}
+                      <div
+                        data-testid={`admin-event-row-meta-${ev.id}`}
+                        className="text-[11px] text-slate-400 break-words"
+                      >
+                        {modsText || '—'} ·{' '}
+                        {remText || t('admin.events.alwaysOnLabel')}
                       </div>
                     </div>
                   </div>
@@ -673,6 +762,24 @@ export function EventsAdminBlock({
               <AdminFieldHint
                 testId="admin-hint-events-enabled"
                 text={t('admin.hint.events.enabled')}
+              />
+            </div>
+            <div className="pt-1 space-y-1">
+              <label className="inline-flex items-center gap-1.5 text-xs text-slate-200 cursor-pointer">
+                <input
+                  type="checkbox"
+                  data-testid="admin-event-form-win-only"
+                  checked={draft.winOnly}
+                  onChange={(e) =>
+                    setDraft({ ...draft, winOnly: e.target.checked })
+                  }
+                  className="w-4 h-4 accent-amber-400"
+                />
+                <span>{t('admin.events.winOnlyLabel')}</span>
+              </label>
+              <AdminFieldHint
+                testId="admin-event-hint-win-only"
+                text={t('admin.events.winOnlyHint')}
               />
             </div>
             <div className="flex flex-wrap gap-1">
@@ -934,24 +1041,208 @@ export function EventsAdminBlock({
                 }
                 className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs text-slate-100"
               >
+                <option value="worldMonths">
+                  {t('admin.events.durKind.worldMonths')}
+                </option>
                 <option value="combats">
                   {t('admin.events.durKind.combats')}
-                </option>
-                <option value="window">
-                  {t('admin.events.durKind.window')}
-                </option>
-                <option value="weekly">
-                  {t('admin.events.durKind.weekly')}
                 </option>
                 <option value="untilOff">
                   {t('admin.events.durKind.untilOff')}
                 </option>
+                {(draft.initialDurationKind === 'weekly' ||
+                  draft.durationKind === 'weekly') && (
+                  <option value="weekly">
+                    {t('admin.events.durKind.weekly')} (
+                    {t('admin.events.durKindLegacyTag')})
+                  </option>
+                )}
+                {(draft.initialDurationKind === 'window' ||
+                  draft.durationKind === 'window') && (
+                  <option value="window">
+                    {t('admin.events.durKind.window')} (
+                    {t('admin.events.durKindLegacyTag')})
+                  </option>
+                )}
               </select>
               <AdminFieldHint
                 testId="admin-hint-events-durationKind"
                 text={t('admin.hint.events.durationKind')}
               />
+              {(draft.durationKind === 'weekly' ||
+                draft.durationKind === 'window') && (
+                <div
+                  data-testid="admin-event-legacy-duration-hint"
+                  className="text-[11px] text-amber-300 leading-snug"
+                >
+                  {t('admin.events.legacyDurationHint')}
+                </div>
+              )}
             </label>
+
+            {draft.durationKind === 'worldMonths' &&
+              (() => {
+                const activeM = parseMonthsInput(draft.wmActiveMonths);
+                const cooldownM = parseMonthsInput(draft.wmCooldownMonths);
+                const offsetM = parseMonthsInput(draft.wmOffsetMonths);
+                const phase = getWorldMonthsPhase(
+                  {
+                    kind: 'worldMonths',
+                    activeMonths: activeM,
+                    cooldownMonths: cooldownM,
+                    offsetMonths: offsetM,
+                    repeat: draft.wmRepeat,
+                  },
+                  worldDay,
+                  daysPerMonth
+                );
+                const cycleMonths =
+                  draft.wmRepeat && cooldownM > 0 ? activeM + cooldownM : activeM;
+                const cycleDaysStr = formatNumCompact(cycleMonths * daysPerMonth);
+                const cycleRealStr = formatRealDurationApprox(
+                  cycleMonths * secondsPerMonth,
+                  lang
+                );
+                const monthSecStr = formatNumCompact(secondsPerMonth);
+
+                const cycleLine =
+                  draft.wmRepeat && cooldownM <= 0
+                    ? t('admin.events.wmAlwaysOnCycleEx', {
+                        months: formatNumCompact(activeM),
+                        sec: monthSecStr,
+                      })
+                    : !draft.wmRepeat
+                      ? t('admin.events.wmSingleCycleEx', {
+                          months: formatNumCompact(activeM),
+                          days: cycleDaysStr,
+                          real: cycleRealStr,
+                          sec: monthSecStr,
+                        })
+                      : t('admin.events.wmCycleEx', {
+                          months: formatNumCompact(cycleMonths),
+                          days: cycleDaysStr,
+                          real: cycleRealStr,
+                          sec: monthSecStr,
+                        });
+
+                const saveLine = phase.active
+                  ? phase.daysLeft === null
+                    ? t('admin.events.wmSaveAlwaysOn')
+                    : t('admin.events.wmSaveRunning', {
+                        time: formatEventWorldDays(
+                          phase.daysLeft,
+                          daysPerMonth,
+                          lang
+                        ),
+                      })
+                  : phase.daysUntilStart !== null
+                    ? t('admin.events.wmSaveStartsIn', {
+                        time: formatEventWorldDays(
+                          phase.daysUntilStart,
+                          daysPerMonth,
+                          lang
+                        ),
+                      })
+                    : t('admin.events.wmSaveEnded');
+
+                return (
+                  <div
+                    data-testid="admin-event-form-world-months"
+                    className="space-y-2"
+                  >
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      <label className="space-y-1 block min-w-0">
+                        <span className="text-[11px] text-slate-300 block">
+                          {t('admin.events.wmActiveLabel')}
+                        </span>
+                        <input
+                          type="number"
+                          step="any"
+                          min={0}
+                          max={999999999}
+                          data-testid="admin-event-form-wm-active"
+                          value={draft.wmActiveMonths}
+                          onChange={(e) =>
+                            setDraft({ ...draft, wmActiveMonths: e.target.value })
+                          }
+                          className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100"
+                        />
+                      </label>
+
+                      <label className="space-y-1 block min-w-0">
+                        <span className="text-[11px] text-slate-300 block">
+                          {t('admin.events.wmCooldownLabel')}
+                        </span>
+                        <input
+                          type="number"
+                          step="any"
+                          min={0}
+                          max={999999999}
+                          data-testid="admin-event-form-wm-cooldown"
+                          value={draft.wmCooldownMonths}
+                          onChange={(e) =>
+                            setDraft({
+                              ...draft,
+                              wmCooldownMonths: e.target.value,
+                            })
+                          }
+                          className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100"
+                        />
+                        <AdminFieldHint
+                          testId="admin-event-hint-wm-cooldown"
+                          text={t('admin.events.wmCooldownHint')}
+                        />
+                      </label>
+
+                      <label className="space-y-1 block min-w-0">
+                        <span className="text-[11px] text-slate-300 block">
+                          {t('admin.events.wmOffsetLabel')}
+                        </span>
+                        <input
+                          type="number"
+                          step="any"
+                          min={0}
+                          max={999999999}
+                          data-testid="admin-event-form-wm-offset"
+                          value={draft.wmOffsetMonths}
+                          onChange={(e) =>
+                            setDraft({ ...draft, wmOffsetMonths: e.target.value })
+                          }
+                          className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100"
+                        />
+                      </label>
+                    </div>
+
+                    <label className="inline-flex items-center gap-2 text-xs text-slate-200 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        data-testid="admin-event-form-wm-repeat"
+                        checked={draft.wmRepeat}
+                        onChange={(e) =>
+                          setDraft({ ...draft, wmRepeat: e.target.checked })
+                        }
+                        className="w-4 h-4 accent-emerald-500"
+                      />
+                      <span>{t('admin.events.wmRepeatLabel')}</span>
+                    </label>
+
+                    <div className="space-y-0.5 text-[11px] leading-snug">
+                      <div
+                        data-testid="admin-event-form-wm-cycle-ex"
+                        className="text-sky-300"
+                      >
+                        {cycleLine}
+                      </div>
+                      <div
+                        data-testid="admin-event-form-wm-save-ex"
+                        className="text-amber-300"
+                      >
+                        {saveLine}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
 
             {draft.durationKind === 'combats' && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -1156,6 +1447,85 @@ export function EventsAdminBlock({
                 </div>
               </div>
             )}
+
+            {draft.durationKind !== 'worldMonths' &&
+              (() => {
+                const startM = parseMonthsInput(draft.startAfterMonths);
+                const gate = getEventStartGate(
+                  {
+                    duration: buildDurationFromDraft(draft),
+                    startAfterMonths: startM,
+                  },
+                  worldDay,
+                  daysPerMonth
+                );
+                const startExLine =
+                  startM <= 0
+                    ? t('admin.events.startAfterNowEx')
+                    : t('admin.events.startAfterEx', {
+                        months: formatNumCompact(startM),
+                        days: formatNumCompact(startM * daysPerMonth),
+                        real: formatRealDurationApprox(
+                          startM * secondsPerMonth,
+                          lang
+                        ),
+                      });
+                const startSaveLine = gate.waiting
+                  ? t('admin.events.startAfterSaveWaiting', {
+                      time: formatEventWorldDays(
+                        gate.daysUntilStart,
+                        daysPerMonth,
+                        lang
+                      ),
+                    })
+                  : t('admin.events.startAfterSaveStarted');
+
+                return (
+                  <div
+                    data-testid="admin-event-form-start-after-wrap"
+                    className="pt-2 border-t border-slate-800/70 space-y-1.5"
+                  >
+                    <label className="space-y-1 block min-w-0">
+                      <span className="text-[11px] text-slate-300 block">
+                        {t('admin.events.startAfterLabel')}
+                      </span>
+                      <input
+                        type="number"
+                        step="any"
+                        min={0}
+                        max={999999999}
+                        data-testid="admin-event-form-start-after"
+                        value={draft.startAfterMonths}
+                        onChange={(e) =>
+                          setDraft({
+                            ...draft,
+                            startAfterMonths: e.target.value,
+                          })
+                        }
+                        className="w-full sm:max-w-[220px] h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100"
+                      />
+                    </label>
+                    <AdminFieldHint
+                      testId="admin-event-hint-start-after"
+                      text={t('admin.events.startAfterHint')}
+                    />
+                    <div className="space-y-0.5 text-[11px] leading-snug">
+                      <div
+                        data-testid="admin-event-form-start-after-ex"
+                        className="text-sky-300"
+                      >
+                        {startExLine}
+                      </div>
+                      <div
+                        data-testid="admin-event-form-start-after-save"
+                        className="text-amber-300"
+                      >
+                        {startSaveLine}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
           </div>
 
           {/* Live preview */}
@@ -1172,7 +1542,8 @@ export function EventsAdminBlock({
                   pilot.eventState,
                   lang,
                   nowMs,
-                  timezone
+                  timezone,
+                  worldCtx
                 )
               : '—'}
           </div>

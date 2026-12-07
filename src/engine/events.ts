@@ -125,16 +125,13 @@ export function sanitizeEventCaps(
     const rawMax =
       typeof rec.maxPct === 'number' && Number.isFinite(rec.maxPct)
         ? Math.max(
-            DEFAULT_EVENT_CAP_MIN_PCT,
+            0,
             Math.min(DEFAULT_EVENT_CAP_MAX_PCT, rec.maxPct)
           )
         : defRule.maxPct;
     const rawMin =
       typeof rec.minPct === 'number' && Number.isFinite(rec.minPct)
-        ? Math.max(
-            DEFAULT_EVENT_CAP_MIN_PCT,
-            Math.min(DEFAULT_EVENT_CAP_MAX_PCT, rec.minPct)
-          )
+        ? Math.max(DEFAULT_EVENT_CAP_MIN_PCT, Math.min(0, rec.minPct))
         : defRule.minPct;
     out[target] = {
       minPct: Math.min(rawMin, rawMax),

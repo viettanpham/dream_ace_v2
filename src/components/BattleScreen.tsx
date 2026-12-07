@@ -607,6 +607,8 @@ export function BattleScreen() {
       eventState: pilot?.eventState,
       nowMs: battleStartNowMs,
       timeZone: adminConfig.eventTimezone,
+      pilot,
+      adminConfig,
     });
   }, [
     battle?.activeEventIds,

@@ -795,3 +795,11 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/i18n/vi.ts — EVENTS-MONTH-b added `eventUi.cycleLine` and `eventUi.winOnlyTag`
 - src/i18n/en.ts — EVENTS-MONTH-b added `eventUi.cycleLine` and `eventUi.winOnlyTag` English translations
 - src/components/__tests__/eventsMonthB.test.tsx — EVENTS-MONTH-b 3 tests covering game+real/paused text, mixed upcoming sorting (`startAfterMonths`/real-time/`worldMonths`), and chip/cycle/`winOnly`/toast reactivity on `worldDay` changes
+- src/components/TopHud.tsx — EVENTS-MONTH-c hid `eventUi.cycleLine` for always-on `worldMonths` events (`cooldownMonths <= 0 && repeat !== false`) so players see no time text
+- src/components/PrestageDialog.tsx + src/components/BattleScreen.tsx — EVENTS-MONTH-c passed `{ pilot, adminConfig }` to `getBattleRelevantEvents()` for world-month & start-gate event strips
+- src/components/admin/EventsAdminBlock.tsx — EVENTS-MONTH-c set `worldMonths` default + select order (`worldMonths`/`combats`/`untilOff`, legacy `weekly`/`window` w/ switch hint), `worldMonths` fields & live cycle/save lines, `startAfterMonths` for non-`worldMonths`, `winOnly` checkbox, and Admin list `worldCtx` + `"Luôn bật"` fallback
+- src/components/admin/EventCapsAdminBlock.tsx — EVENTS-MONTH-c added scrollable `eventCaps` table (`-100..0` min / `999999999` max), dynamic `Giờ vàng + Hỗ trợ quốc gia` Credit live example, and reset-to-default button
+- src/engine/events.ts — EVENTS-MONTH-c tightened `sanitizeEventCaps()` clamping (`minPct` `-100..0`, `maxPct` `0..999_999_999`)
+- src/components/admin/adminSectionMeta.ts + src/components/AdminPanel.tsx — EVENTS-MONTH-c registered and mounted collapsed `<AdminSection id="event-caps">` right after `events` in `campaign` tab
+- src/i18n/vi.ts + src/i18n/en.ts — EVENTS-MONTH-c added `tháng game` searchable `admin.events.sectionDesc`, `durKind.worldMonths`/legacy/worldMonths/startAfter/winOnly/`alwaysOnLabel`, and `admin.eventCaps.*` keys
+- src/components/__tests__/eventsMonthC.test.tsx — EVENTS-MONTH-c 4 tests covering `worldMonths` UI/sanitize/live lines, `startAfterMonths`+`winOnly`+Admin search, `eventCaps` clamp/live example/reset, and always-on player vs Admin labels
