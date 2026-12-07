@@ -19,6 +19,10 @@ import { DEFAULT_EVENT_TIMEZONE } from '../data/events';
 import { getActiveEvents, getEventStartGate } from '../engine/events';
 import { isAnyCheatActive } from '../engine/inventory';
 import { sanitizeWorldTimeConfig } from '../engine/migration';
+import {
+  getStarterSupportMaxLevel,
+  SYS_STARTER_SUPPORT_EVENT_ID,
+} from '../engine/starterSupport';
 import { getExpForNextLevel } from '../engine/stats';
 import { getClassName, useI18n } from '../i18n';
 import { ENABLE_ADMIN_CP, useGameStore } from '../store/useGameStore';
@@ -457,34 +461,58 @@ export function TopHud() {
                                 </span>
                               )}
                             </div>
-                            <div className="text-[11px] text-amber-200/90">
-                              {formatEventModifiersWords(ev.modifiers, lang)}
-                            </div>
-                            {(() => {
-                              const remText = formatEventRemainingText(
-                                ev,
-                                pilot.eventState,
-                                lang,
-                                eventNowMs,
-                                eventTimezone,
-                                { pilot, adminConfig }
-                              );
-                              return remText ? (
-                                <div className="text-[10px] text-slate-400">
-                                  {remText}
+                            {ev.id === SYS_STARTER_SUPPORT_EVENT_ID ? (
+                              <>
+                                <div className="text-[11px] text-slate-300 leading-snug">
+                                  {lang === 'en'
+                                    ? ev.descriptionEn || ev.descriptionVi
+                                    : ev.descriptionVi}
                                 </div>
-                              ) : null;
-                            })()}
-                            {ev.duration.kind === 'worldMonths' &&
-                              (ev.duration.cooldownMonths > 0 ||
-                                ev.duration.repeat === false) && (
-                                <div className="text-[10px] text-slate-400">
-                                  {t('eventUi.cycleLine', {
-                                    active: ev.duration.activeMonths,
-                                    cooldown: ev.duration.cooldownMonths,
+                                <div
+                                  data-testid="event-hud-starter-support-cap"
+                                  className="text-[10px] text-slate-400"
+                                >
+                                  {t('eventUi.starterSupportCapLine', {
+                                    maxLevel: getStarterSupportMaxLevel(
+                                      adminConfig.starterSupport
+                                    ),
+                                    gearLevel:
+                                      pilot.gears?.[pilot.activeGearId]?.level ?? 1,
                                   })}
                                 </div>
-                              )}
+                              </>
+                            ) : (
+                              <>
+                                <div className="text-[11px] text-amber-200/90">
+                                  {formatEventModifiersWords(ev.modifiers, lang)}
+                                </div>
+                                {(() => {
+                                  const remText = formatEventRemainingText(
+                                    ev,
+                                    pilot.eventState,
+                                    lang,
+                                    eventNowMs,
+                                    eventTimezone,
+                                    { pilot, adminConfig }
+                                  );
+                                  return remText ? (
+                                    <div className="text-[10px] text-slate-400">
+                                      {remText}
+                                    </div>
+                                  ) : null;
+                                })()}
+                                {ev.duration.kind === 'worldMonths' &&
+                                  (ev.duration.cooldownMonths > 0 ||
+                                    ev.duration.repeat === false) && (
+                                    <div className="text-[10px] text-slate-400">
+                                      {t('eventUi.cycleLine', {
+                                        active: ev.duration.activeMonths,
+                                        cooldown: ev.duration.cooldownMonths,
+                                      })}
+                                    </div>
+                                  )}
+                              </>
+                            )}
                           </div>
                         );
                       })}
@@ -857,34 +885,58 @@ export function TopHud() {
                       </span>
                     )}
                   </div>
-                  <div className="text-xs text-amber-200/90">
-                    {formatEventModifiersWords(ev.modifiers, lang)}
-                  </div>
-                  {(() => {
-                    const remText = formatEventRemainingText(
-                      ev,
-                      pilot.eventState,
-                      lang,
-                      eventNowMs,
-                      eventTimezone,
-                      { pilot, adminConfig }
-                    );
-                    return remText ? (
-                      <div className="text-[11px] text-slate-400">
-                        {remText}
+                  {ev.id === SYS_STARTER_SUPPORT_EVENT_ID ? (
+                    <>
+                      <div className="text-xs text-slate-300 leading-snug">
+                        {lang === 'en'
+                          ? ev.descriptionEn || ev.descriptionVi
+                          : ev.descriptionVi}
                       </div>
-                    ) : null;
-                  })()}
-                  {ev.duration.kind === 'worldMonths' &&
-                    (ev.duration.cooldownMonths > 0 ||
-                      ev.duration.repeat === false) && (
-                      <div className="text-[11px] text-slate-400">
-                        {t('eventUi.cycleLine', {
-                          active: ev.duration.activeMonths,
-                          cooldown: ev.duration.cooldownMonths,
+                      <div
+                        data-testid="event-hud-starter-support-cap"
+                        className="text-[11px] text-slate-400"
+                      >
+                        {t('eventUi.starterSupportCapLine', {
+                          maxLevel: getStarterSupportMaxLevel(
+                            adminConfig.starterSupport
+                          ),
+                          gearLevel:
+                            pilot.gears?.[pilot.activeGearId]?.level ?? 1,
                         })}
                       </div>
-                    )}
+                    </>
+                  ) : (
+                    <>
+                      <div className="text-xs text-amber-200/90">
+                        {formatEventModifiersWords(ev.modifiers, lang)}
+                      </div>
+                      {(() => {
+                        const remText = formatEventRemainingText(
+                          ev,
+                          pilot.eventState,
+                          lang,
+                          eventNowMs,
+                          eventTimezone,
+                          { pilot, adminConfig }
+                        );
+                        return remText ? (
+                          <div className="text-[11px] text-slate-400">
+                            {remText}
+                          </div>
+                        ) : null;
+                      })()}
+                      {ev.duration.kind === 'worldMonths' &&
+                        (ev.duration.cooldownMonths > 0 ||
+                          ev.duration.repeat === false) && (
+                          <div className="text-[11px] text-slate-400">
+                            {t('eventUi.cycleLine', {
+                              active: ev.duration.activeMonths,
+                              cooldown: ev.duration.cooldownMonths,
+                            })}
+                          </div>
+                        )}
+                    </>
+                  )}
                 </div>
               );
             })}

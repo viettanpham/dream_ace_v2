@@ -151,6 +151,10 @@ import {
   sanitizeCardShopStock,
 } from './cardShop';
 import { cloneVoiceConfig, sanitizeVoiceConfig } from './voice';
+import {
+  DEFAULT_BANNER_OPACITY_PCT,
+  sanitizeBannerOpacityPct,
+} from '../utils/bannerStyle';
 import { EMPTY_STAT_BLOCK, MECH_CLASS_LIST } from '../data/classes';
 import {
   BUILTIN_ITEM_REGISTRY_TAG,
@@ -664,13 +668,30 @@ const VALID_CLASSES = new Set<MechClassId>([
 
 const VALID_SPEEDS = new Set<BattleSpeed>(ALLOWED_BATTLE_SPEEDS);
 
-export const DEFAULT_NOTICE_DURATION_SEC = 10;
+export const DEFAULT_NOTICE_DURATION_SEC = 5;
+const OLD_DEFAULT_NOTICE_DURATION_SEC = 10;
 
 export function sanitizeNoticeDurationSec(raw: unknown): number {
   if (typeof raw !== 'number' || !Number.isFinite(raw)) {
     return DEFAULT_NOTICE_DURATION_SEC;
   }
   return Math.max(0, Math.min(120, Math.round(raw)));
+}
+
+export function sanitizeAdminUiConfig(
+  raw: unknown
+): NonNullable<AdminConfig['ui']> {
+  const obj =
+    raw && typeof raw === 'object' && !Array.isArray(raw)
+      ? (raw as Record<string, unknown>)
+      : {};
+  return {
+    bannerOpacityPct: sanitizeBannerOpacityPct(obj.bannerOpacityPct),
+  };
+}
+
+export function sanitizeBannerDefaultsV1(raw: unknown): boolean {
+  return raw === true;
 }
 
 export const DEFAULT_LOG_EXPANDED_RECENT_ROUNDS = 3;
@@ -961,6 +982,8 @@ export function createDefaultAdminConfig(): AdminConfig {
     warehouseCapacity: DEFAULT_WAREHOUSE_CAPACITY,
     ignoreFrontline: false,
     noticeDurationSec: DEFAULT_NOTICE_DURATION_SEC,
+    ui: { bannerOpacityPct: DEFAULT_BANNER_OPACITY_PCT },
+    bannerDefaultsV1: true,
     logExpandedRecentRounds: DEFAULT_LOG_EXPANDED_RECENT_ROUNDS,
     cardFramesPerRowDesktop: DEFAULT_CARD_FRAMES_PER_ROW_DESKTOP,
     cardFramesPerRowPhone: DEFAULT_CARD_FRAMES_PER_ROW_PHONE,
@@ -1174,6 +1197,24 @@ export function applyEventsMonthV1Migration(
   };
 }
 
+export function applyBannerDefaultsV1Migration(
+  adminConfig: AdminConfig
+): AdminConfig {
+  if (adminConfig.bannerDefaultsV1 === true) {
+    return adminConfig;
+  }
+  const cur = sanitizeNoticeDurationSec(adminConfig.noticeDurationSec);
+  return {
+    ...adminConfig,
+    noticeDurationSec:
+      cur === OLD_DEFAULT_NOTICE_DURATION_SEC
+        ? DEFAULT_NOTICE_DURATION_SEC
+        : cur,
+    ui: sanitizeAdminUiConfig(adminConfig.ui),
+    bannerDefaultsV1: true,
+  };
+}
+
 export function applyIntelBagMigration(
   adminConfig: AdminConfig,
   rawPrestage?: unknown
@@ -1295,6 +1336,8 @@ export function cloneAdminConfig(
     threat: cfg.threat ? cloneThreatConfig(cfg.threat) : undefined,
     baseLife: cfg.baseLife ? cloneBaseLifeConfig(cfg.baseLife) : undefined,
     nation: cfg.nation ? cloneNationConfig(cfg.nation) : undefined,
+    ui: sanitizeAdminUiConfig(cfg.ui),
+    bannerDefaultsV1: sanitizeBannerDefaultsV1(cfg.bannerDefaultsV1),
     switchesOnV1: sanitizeSwitchesOnV1(cfg.switchesOnV1),
     skillMaxV30: sanitizeSkillMaxV30(cfg.skillMaxV30),
     intelBagMigrated: sanitizeIntelBagMigrated(cfg.intelBagMigrated),
@@ -1678,22 +1721,28 @@ export function migrateV15ToV16(
       ? rawPilot.eventState
       : state.pilot.eventState
   );
-  const nextAdminWithEvents = applyEventsMonthV1Migration(
-    applyIntelDefaultsV2Migration(
-      applyIntelBagMigration(
-        applyDefaultSkillMaxV30(
-          applyDefaultSwitchesOn({
-            ...state.adminConfig,
-            events: nextEvents,
-            eventCaps: nextEventCaps,
-            eventTimezone: nextEventTimezone,
-            switchesOnV1: sanitizeSwitchesOnV1(rawAdmin.switchesOnV1),
-            skillMaxV30: sanitizeSkillMaxV30(rawAdmin.skillMaxV30),
-            intelBagMigrated: sanitizeIntelBagMigrated(rawAdmin.intelBagMigrated),
-            eventsMonthV1: sanitizeEventsMonthV1(rawAdmin.eventsMonthV1),
-          })
-        ),
-        rawAdmin.prestage
+  const nextAdminWithEvents = applyBannerDefaultsV1Migration(
+    applyEventsMonthV1Migration(
+      applyIntelDefaultsV2Migration(
+        applyIntelBagMigration(
+          applyDefaultSkillMaxV30(
+            applyDefaultSwitchesOn({
+              ...state.adminConfig,
+              events: nextEvents,
+              eventCaps: nextEventCaps,
+              eventTimezone: nextEventTimezone,
+              ui: sanitizeAdminUiConfig(rawAdmin.ui),
+              bannerDefaultsV1: sanitizeBannerDefaultsV1(
+                rawAdmin.bannerDefaultsV1
+              ),
+              switchesOnV1: sanitizeSwitchesOnV1(rawAdmin.switchesOnV1),
+              skillMaxV30: sanitizeSkillMaxV30(rawAdmin.skillMaxV30),
+              intelBagMigrated: sanitizeIntelBagMigrated(rawAdmin.intelBagMigrated),
+              eventsMonthV1: sanitizeEventsMonthV1(rawAdmin.eventsMonthV1),
+            })
+          ),
+          rawAdmin.prestage
+        )
       )
     )
   );
@@ -1890,6 +1939,8 @@ export function migrateSaveData(
         ? rawAdmin.ignoreFrontline
         : false,
     noticeDurationSec: sanitizeNoticeDurationSec(rawAdmin.noticeDurationSec),
+    ui: sanitizeAdminUiConfig(rawAdmin.ui),
+    bannerDefaultsV1: sanitizeBannerDefaultsV1(rawAdmin.bannerDefaultsV1),
     logExpandedRecentRounds: sanitizeLogExpandedRecentRounds(
       rawAdmin.logExpandedRecentRounds
     ),
@@ -1997,13 +2048,15 @@ export function migrateSaveData(
     eventsMonthV1: sanitizeEventsMonthV1(rawAdmin.eventsMonthV1),
     showRawI18nKeys: Boolean(rawAdmin.showRawI18nKeys),
   };
-  const adminConfig = applyEventsMonthV1Migration(
-    applyIntelDefaultsV2Migration(
-      applyIntelBagMigration(
-        applyDefaultSkillMaxV30(
-          applyDefaultSwitchesOn(rawBuiltAdminConfig)
-        ),
-        rawAdmin.prestage
+  const adminConfig = applyBannerDefaultsV1Migration(
+    applyEventsMonthV1Migration(
+      applyIntelDefaultsV2Migration(
+        applyIntelBagMigration(
+          applyDefaultSkillMaxV30(
+            applyDefaultSwitchesOn(rawBuiltAdminConfig)
+          ),
+          rawAdmin.prestage
+        )
       )
     )
   );

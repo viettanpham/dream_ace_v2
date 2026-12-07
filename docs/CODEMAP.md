@@ -813,3 +813,20 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/engine/migration.ts — STARTER-SUP-a populated `adminConfig.starterSupport` via `cloneStarterSupportConfig()` in defaults and `sanitizeStarterSupportConfig()` in `migrateSaveData()` (`CURRENT_SAVE_VERSION` stays 16)
 - src/store/useGameStore.ts — STARTER-SUP-a added `starterSupport` sanitizer in `adminUpdateConfig`/rehydrate and HP-only `aggregateBattleStats()` + `computeStarterSupportExp()` post-event EXP hook in `finalizeBattleOutcome()`
 - src/engine/__tests__/starterSupA.test.ts — STARTER-SUP-a 4 tests covering max-level cap/off switches, HP-lost/win/loss/retreat EXP + finalize summary, level >= 55 cutoff, and `getActiveEvents()`/`applyEventModifiersToBattleRewards()` parity
+- src/components/BattleResultDialog.tsx — BATCH-6 rendered `summary.starterSupport` line (`battle-result-starter-support`) when `total > 0`
+- src/components/TopHud.tsx — BATCH-6 desktop popover & phone `BottomSheet` row for `sys_starter_support` showing `maxLevel` + active GEAR level without time text
+- src/components/admin/StarterSupportAdminBlock.tsx — BATCH-6 collapsed `starter-support` AdminSection (switch, ratios, cap levels, `includeRetreat`, live cap/EXP examples, reset defaults)
+- src/components/admin/adminSectionMeta.ts — BATCH-6 registered `'starter-support'` (`Sparkles`) in `campaign` / `'world'`
+- src/components/AdminPanel.tsx — BATCH-6 mounted `<StarterSupportAdminBlock>` next to `events` and updated `notice-banner` with `bannerOpacityPct` input, 5s/80% examples, and reset button
+- src/components/SidebarNav.tsx — BATCH-6 applied per-item Tailwind colors on desktop/mobile nav items and moved `library` into `[data-testid="sidebar-bottom-group"]` above deploy
+- src/utils/bannerStyle.ts — BATCH-6 added `DEFAULT_BANNER_OPACITY_PCT` (`80`), `sanitizeBannerOpacityPct()`, and `getBannerBackground(opacityPct, rgb)`
+- src/types/game.ts — BATCH-6 added `AdminConfig.ui.bannerOpacityPct` and `AdminConfig.bannerDefaultsV1`
+- src/engine/migration.ts — BATCH-6 changed `DEFAULT_NOTICE_DURATION_SEC` from `10` to `5`, added `sanitizeAdminUiConfig()`, `sanitizeBannerDefaultsV1()`, and one-time `applyBannerDefaultsV1Migration()` (`10 -> 5`)
+- src/store/useGameStore.ts — BATCH-6 sanitized `noticeDurationSec`, `ui`, `bannerDefaultsV1` in `adminUpdateConfig`/rehydrate and wired `applyBannerDefaultsV1Migration()`
+- src/components/EventToastWatcher.tsx — BATCH-6 added single `setTimeout` (`noticeDurationSec * 1000`), top-center position `top-[60px] md:top-[64px]` under `TopHud`, and `getBannerBackground()` opacity
+- src/App.tsx — BATCH-6 applied `getBannerBackground()` opacity on `battleLaunchToast`
+- src/components/Notice.tsx — BATCH-6 applied `getBannerBackground()` opacity per notice tone while keeping border/text opaque
+- src/components/AutoRepeatDialogs.tsx — BATCH-6 applied `getBannerBackground()` opacity on `AutoRepeatToast`
+- src/i18n/vi.ts — BATCH-6 added `summary.starterSupport*`, `eventUi.starterSupportCapLine`, `admin.starterSupport.*`, and updated `admin.noticeDurationSec`/`admin.bannerOpacityPct`/`admin.noticeBanner.*`
+- src/i18n/en.ts — BATCH-6 added English translations matching all new/updated `vi.ts` keys
+- src/components/__tests__/batch6.test.tsx — BATCH-6 5 tests covering `BattleResultDialog` starter support, `StarterSupportAdminBlock`, `SidebarNav` colors/bottom library, `EventToastWatcher` 5s auto-dismiss + queue, and `bannerOpacityPct`/`bannerDefaultsV1`

@@ -1756,7 +1756,7 @@ export const EN_TRANSLATIONS = {
   'admin.activeSlotsExample.initial': 'Example: initial {initial} → Gear Lv.1 has {lv1} slots',
   'admin.activeSlotsExample.everyLevels': 'Example: every {every} Lv → next slot unlocks at Lv.{nextLv}',
   'admin.activeSlotsExample.max': 'Example: max {max} → reaches {cap} slots at Lv.{capLv}',
-  'admin.noticeDurationSec': 'Banner auto-close duration (sec, 0 = stay open)',
+  'admin.noticeDurationSec': 'Notification / banner auto-dismiss time (sec)',
   'admin.boxCapacity': 'Cargo Box Capacity',
   'admin.boxCapacityHint': 'Clamp 20–1000',
   'admin.warehouseCapacity': 'Warehouse Capacity',
@@ -6148,7 +6148,19 @@ export const EN_TRANSLATIONS = {
   'admin.hint.log-rounds.recent':
     'Number of most recent combat rounds expanded automatically in the battle log.',
   'admin.noticeBanner.durationEx':
-    'Banner auto-hides after {x}s (0 = auto-close off)',
+    '{x}s: notification shows for {x}s then auto-closes (× still closes immediately)',
+  'admin.noticeBanner.durationOffEx':
+    '0s: notification stays open until closed (× still closes immediately)',
+  'admin.bannerOpacityPct': 'Notification / banner background opacity (%)',
+  'admin.fieldDesc.bannerOpacityPct':
+    'Opacity of floating banner and toast backgrounds (0% = fully transparent, 100% = fully solid); text and borders stay crisp.',
+  'admin.hint.noticeBanner.opacity':
+    'Adjusts background opacity only; text, icons, and borders stay fully opaque.',
+  'admin.noticeBanner.opacityEx':
+    '{x}%: banner background is translucent so underlying content shows faintly; 100% = fully solid',
+  'admin.noticeBanner.resetBtn': 'Reset defaults',
+  'admin.noticeBanner.resetDone':
+    'Restored Notice Banner defaults (5s, 80%).',
   'admin.hint.formation-capacities.rowMax':
     'Number of ships allowed in each row during battle formation.',
   'admin.hint.formation-capacities.rowMin':
@@ -6177,6 +6189,44 @@ export const EN_TRANSLATIONS = {
     'Load Library data from the stable channel, preview channel, or a pinned tag.',
   'admin.hint.contentSource.tag':
     'Pick a specific release tag when pinning Library content to a fixed version.',
+  'summary.starterSupportLine': 'VSS Warrior Support: {parts}',
+  'summary.starterSupportLossPart': '+{exp} EXP ({hp} HP lost × {ratio})',
+  'summary.starterSupportWinPart': '+{exp} EXP (win {winExp} × {pct}%)',
+  'eventUi.starterSupportCapLine':
+    'Support up to level {maxLevel} · Active GEAR level {gearLevel}',
+  'admin.starterSupport.sectionTitle': 'VSS Warrior Support',
+  'admin.starterSupport.sectionDesc':
+    'Grant bonus EXP from HP lost and victory share while GEAR level is under the support cap.',
+  'admin.starterSupport.enabled': 'Enable VSS Warrior Support',
+  'admin.starterSupport.resetBtn': 'Reset defaults',
+  'admin.starterSupport.resetDone': 'Restored VSS Warrior Support defaults.',
+  'admin.starterSupport.lossHpRatio': 'EXP per HP lost (ratio)',
+  'admin.starterSupport.winExpPct': 'Victory bonus EXP (%)',
+  'admin.starterSupport.baseLevel': 'Base level',
+  'admin.starterSupport.worldLevel': 'World level (manual)',
+  'admin.starterSupport.worldLevelPct': 'World level % applied',
+  'admin.starterSupport.includeRetreat': 'Include on retreat',
+  'admin.hint.starterSupport.lossHpRatio':
+    'Multiplier applied to ship HP lost during combat.',
+  'admin.hint.starterSupport.winExpRatio':
+    'Extra % of base victory EXP granted on win (50 = 0.5 ratio).',
+  'admin.hint.starterSupport.baseLevel':
+    'Base level threshold for rookie support eligibility.',
+  'admin.hint.starterSupport.worldLevel':
+    'Manually entered world level added toward the support cap.',
+  'admin.hint.starterSupport.worldLevelPct':
+    'Percentage of World level added onto Base level.',
+  'admin.hint.starterSupport.includeRetreat':
+    'When checked, retreating still grants HP-lost support EXP.',
+  'admin.starterSupport.lossHpEx': '{hp} HP lost → +{exp} EXP',
+  'admin.starterSupport.winExpEx': 'Win {winExp} EXP → +{exp} EXP',
+  'admin.starterSupport.baseLevelEx': 'Base level = {base}',
+  'admin.starterSupport.worldLevelEx': 'World level {world} × {pct}% = +{bonus} levels',
+  'admin.starterSupport.worldLevelPctEx': '{world} × {pct}% = +{bonus} cap levels',
+  'admin.starterSupport.liveCapLine':
+    'Max level = {base} + {world} × {pct}% = {maxLevel} (GEAR below level {maxLevel} receives support)',
+  'admin.starterSupport.liveExpLine':
+    'Defeat losing {hp} HP → +{lossExp} EXP · Win {winExp} EXP → +{winBonus} EXP',
 } as const;
 
 export type TranslationKey = keyof typeof EN_TRANSLATIONS;

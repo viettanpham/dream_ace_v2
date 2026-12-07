@@ -216,6 +216,7 @@ import {
   sanitizeBaseSiegeConfig,
 } from '../engine/baseSiege';
 import {
+  applyBannerDefaultsV1Migration,
   applyDefaultAutoSuppliesOnToPilot,
   applyDefaultSkillMaxV30,
   applyDefaultSwitchesOn,
@@ -227,11 +228,14 @@ import {
   CURRENT_SAVE_VERSION,
   getBoxCapacity,
   migrateSaveData,
+  sanitizeAdminUiConfig,
+  sanitizeBannerDefaultsV1,
   sanitizeCardFramesPerRowDesktop,
   sanitizeCardFramesPerRowPhone,
   sanitizeEventsMonthV1,
   sanitizeFrameFxConfig,
   sanitizeLogExpandedRecentRounds,
+  sanitizeNoticeDurationSec,
   sanitizeSkillMaxV30,
   sanitizeSwitchesOnV1,
   sanitizeThreatConfig,
@@ -8617,6 +8621,22 @@ export const useGameStore = create<GameStoreState>()(
                 ? patch.logExpandedRecentRounds
                 : state.adminConfig.logExpandedRecentRounds
             ),
+            noticeDurationSec: sanitizeNoticeDurationSec(
+              patch.noticeDurationSec !== undefined
+                ? patch.noticeDurationSec
+                : state.adminConfig.noticeDurationSec
+            ),
+            ui: sanitizeAdminUiConfig(
+              patch.ui !== undefined
+                ? { ...(state.adminConfig.ui ?? {}), ...patch.ui }
+                : state.adminConfig.ui
+            ),
+            bannerDefaultsV1:
+              typeof patch.bannerDefaultsV1 === 'boolean'
+                ? patch.bannerDefaultsV1
+                : typeof state.adminConfig.bannerDefaultsV1 === 'boolean'
+                  ? state.adminConfig.bannerDefaultsV1
+                  : true,
             cardFramesPerRowDesktop: sanitizeCardFramesPerRowDesktop(
               patch.cardFramesPerRowDesktop !== undefined
                 ? patch.cardFramesPerRowDesktop
@@ -9069,6 +9089,13 @@ export const useGameStore = create<GameStoreState>()(
               logExpandedRecentRounds: sanitizeLogExpandedRecentRounds(
                 rawAdmin.logExpandedRecentRounds
               ),
+              noticeDurationSec: sanitizeNoticeDurationSec(
+                rawAdmin.noticeDurationSec
+              ),
+              ui: sanitizeAdminUiConfig(rawAdmin.ui),
+              bannerDefaultsV1: sanitizeBannerDefaultsV1(
+                rawAdmin.bannerDefaultsV1
+              ),
               cardFramesPerRowDesktop: sanitizeCardFramesPerRowDesktop(
                 rawAdmin.cardFramesPerRowDesktop
               ),
@@ -9150,6 +9177,7 @@ export const useGameStore = create<GameStoreState>()(
             state.adminConfig = applyIntelBagMigration(state.adminConfig);
             state.adminConfig = applyIntelDefaultsV2Migration(state.adminConfig);
             state.adminConfig = applyEventsMonthV1Migration(state.adminConfig);
+            state.adminConfig = applyBannerDefaultsV1Migration(state.adminConfig);
             if (!hadSwitchesOnV1 && state.pilot && typeof state.pilot === 'object') {
               state.pilot = applyDefaultAutoSuppliesOnToPilot(state.pilot);
             }

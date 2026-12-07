@@ -31,6 +31,7 @@ import { WorldClockAdminBlock } from './admin/WorldClockAdminBlock';
 import { WorldGenAdminBlock } from './admin/WorldGenAdminBlock';
 import { BaseSiegeAdminBlock } from './admin/BaseSiegeAdminBlock';
 import { StarterEventAdminBlock } from './admin/StarterEventAdminBlock';
+import { StarterSupportAdminBlock } from './admin/StarterSupportAdminBlock';
 import { EventsAdminBlock } from './admin/EventsAdminBlock';
 import { EventCapsAdminBlock } from './admin/EventCapsAdminBlock';
 import { ThreatAdminBlock } from './admin/ThreatAdminBlock';
@@ -157,6 +158,7 @@ import {
   sanitizeSupplyShopExtraConfig,
 } from '../engine/shop';
 import {
+  DEFAULT_NOTICE_DURATION_SEC,
   getBoxCapacity,
   MAX_BOX_CAPACITY,
   MAX_WAREHOUSE_CAPACITY,
@@ -169,6 +171,12 @@ import {
   sanitizeNoticeDurationSec,
   sanitizeWarehouseCapacity,
 } from '../engine/migration';
+import {
+  DEFAULT_BANNER_OPACITY_PCT,
+  MAX_BANNER_OPACITY_PCT,
+  MIN_BANNER_OPACITY_PCT,
+  sanitizeBannerOpacityPct,
+} from '../utils/bannerStyle';
 import {
   MAX_MAX_STEP2_PER_TURN,
   MIN_MAX_STEP2_PER_TURN,
@@ -5311,48 +5319,125 @@ export function AdminPanel() {
                   />
                 </AdminSection>
 
-                {/* 14c. Notice Banner Auto-Close Duration */}
+                {/* 14c. Notice Banner Auto-Close Duration & Opacity */}
                 <AdminSection
                   id="notice-banner"
                   title={t('admin.displaySection.notice.title')}
                   description={t('admin.displaySection.notice.desc')}
                 >
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {/* Notice Banner Auto-Close Duration */}
-                    <label className="space-y-1 block min-w-0">
-                      <span className="text-[11px] text-slate-300 font-medium block">
-                        {t('admin.noticeDurationSec')}
-                      </span>
-                      <span className="text-[11px] text-slate-400 leading-snug block">
-                        {t('admin.fieldDesc.noticeDurationSec')}
-                      </span>
-                      <input
-                        type="number"
-                        min={0}
-                        max={120}
-                        data-testid="admin-notice-duration-input"
-                        value={sanitizeNoticeDurationSec(adminConfig.noticeDurationSec)}
-                        onChange={(e) => {
-                          const raw =
-                            e.target.value === '' ? 0 : Number(e.target.value);
-                          adminUpdateConfig({
-                            noticeDurationSec: sanitizeNoticeDurationSec(raw),
-                          });
-                        }}
-                        className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
-                      />
-                      <div
-                        data-testid="admin-notice-duration-ex"
-                        className="text-[11px] text-amber-300/90 leading-snug"
-                      >
-                        {t('admin.noticeBanner.durationEx', {
-                          x: sanitizeNoticeDurationSec(
-                            adminConfig.noticeDurationSec
-                          ),
-                        })}
+                  {(() => {
+                    const effNoticeDurationSec = sanitizeNoticeDurationSec(
+                      adminConfig.noticeDurationSec
+                    );
+                    const effBannerOpacityPct = sanitizeBannerOpacityPct(
+                      adminConfig.ui?.bannerOpacityPct
+                    );
+                    return (
+                      <div className="space-y-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          {/* Notice Banner Auto-Close Duration */}
+                          <label className="space-y-1 block min-w-0">
+                            <span className="text-[11px] text-slate-300 font-medium block">
+                              {t('admin.noticeDurationSec')}
+                            </span>
+                            <span className="text-[11px] text-slate-400 leading-snug block">
+                              {t('admin.fieldDesc.noticeDurationSec')}
+                            </span>
+                            <input
+                              type="number"
+                              min={0}
+                              max={120}
+                              data-testid="admin-notice-duration-input"
+                              value={effNoticeDurationSec}
+                              onChange={(e) => {
+                                const raw =
+                                  e.target.value === ''
+                                    ? 0
+                                    : Number(e.target.value);
+                                adminUpdateConfig({
+                                  noticeDurationSec:
+                                    sanitizeNoticeDurationSec(raw),
+                                });
+                              }}
+                              className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
+                            />
+                            <div
+                              data-testid="admin-notice-duration-ex"
+                              className="text-[11px] text-amber-300/90 leading-snug"
+                            >
+                              {effNoticeDurationSec === 0
+                                ? t('admin.noticeBanner.durationOffEx')
+                                : t('admin.noticeBanner.durationEx', {
+                                    x: effNoticeDurationSec,
+                                  })}
+                            </div>
+                          </label>
+
+                          {/* Notice Banner Background Opacity */}
+                          <label className="space-y-1 block min-w-0">
+                            <span className="text-[11px] text-slate-300 font-medium block">
+                              {t('admin.bannerOpacityPct')}
+                            </span>
+                            <span className="text-[11px] text-slate-400 leading-snug block">
+                              {t('admin.fieldDesc.bannerOpacityPct')}
+                            </span>
+                            <input
+                              type="number"
+                              min={MIN_BANNER_OPACITY_PCT}
+                              max={MAX_BANNER_OPACITY_PCT}
+                              data-testid="admin-banner-opacity-input"
+                              value={effBannerOpacityPct}
+                              onChange={(e) => {
+                                const raw =
+                                  e.target.value === ''
+                                    ? 0
+                                    : Number(e.target.value);
+                                adminUpdateConfig({
+                                  ui: {
+                                    ...adminConfig.ui,
+                                    bannerOpacityPct:
+                                      sanitizeBannerOpacityPct(raw),
+                                  },
+                                });
+                              }}
+                              className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
+                            />
+                            <AdminFieldHint
+                              testId="admin-hint-notice-banner-opacity"
+                              text={t('admin.hint.noticeBanner.opacity')}
+                            />
+                            <div
+                              data-testid="admin-banner-opacity-ex"
+                              className="text-[11px] text-amber-300/90 leading-snug"
+                            >
+                              {t('admin.noticeBanner.opacityEx', {
+                                x: effBannerOpacityPct,
+                              })}
+                            </div>
+                          </label>
+                        </div>
+
+                        <div className="flex items-center justify-end">
+                          <button
+                            type="button"
+                            data-testid="admin-notice-banner-reset"
+                            onClick={() => {
+                              adminUpdateConfig({
+                                noticeDurationSec: DEFAULT_NOTICE_DURATION_SEC,
+                                ui: {
+                                  ...adminConfig.ui,
+                                  bannerOpacityPct: DEFAULT_BANNER_OPACITY_PCT,
+                                },
+                              });
+                            }}
+                            className="min-h-[36px] px-3 py-1.5 rounded border border-slate-700 bg-slate-800/80 hover:bg-slate-700/80 text-xs text-slate-200 cursor-pointer"
+                          >
+                            {t('admin.noticeBanner.resetBtn')}
+                          </button>
+                        </div>
                       </div>
-                    </label>
-                  </div>
+                    );
+                  })()}
                 </AdminSection>
               </div>
           )}
@@ -5458,6 +5543,18 @@ export function AdminPanel() {
                   description={t('admin.events.sectionDesc')}
                 >
                   <EventsAdminBlock
+                    adminConfig={adminConfig}
+                    adminUpdateConfig={adminUpdateConfig}
+                    onFlash={flash}
+                  />
+                </AdminSection>
+
+                <AdminSection
+                  id="starter-support"
+                  title={t('admin.starterSupport.sectionTitle')}
+                  description={t('admin.starterSupport.sectionDesc')}
+                >
+                  <StarterSupportAdminBlock
                     adminConfig={adminConfig}
                     adminUpdateConfig={adminUpdateConfig}
                     onFlash={flash}

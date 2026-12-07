@@ -1758,7 +1758,7 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.activeSlotsExample.initial': 'Ví dụ: ban đầu {initial} → Gear Lv.1 có {lv1} ô',
   'admin.activeSlotsExample.everyLevels': 'Ví dụ: mỗi {every} cấp → mở ô kế ở Lv.{nextLv}',
   'admin.activeSlotsExample.max': 'Ví dụ: tối đa {max} → đạt trần {cap} ô ở Lv.{capLv}',
-  'admin.noticeDurationSec': 'Thời gian tự đóng banner (giây, 0 = không tự đóng)',
+  'admin.noticeDurationSec': 'Thời gian tự tắt thông báo / banner (giây)',
   'admin.boxCapacity': 'Sức chứa Hòm đồ',
   'admin.boxCapacityHint': 'Giới hạn 20–1000',
   'admin.warehouseCapacity': 'Sức chứa Kho đồ',
@@ -6144,7 +6144,19 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.hint.log-rounds.recent':
     'Số vòng đấu mới nhất tự động mở rộng trong nhật ký chiến đấu.',
   'admin.noticeBanner.durationEx':
-    'Banner tự ẩn sau {x} giây (đặt 0 = tự đóng tắt)',
+    '{x} giây: thông báo hiện {x} giây rồi tự tắt (nút × vẫn đóng ngay)',
+  'admin.noticeBanner.durationOffEx':
+    '0 giây: thông báo không tự tắt (nút × vẫn đóng ngay)',
+  'admin.bannerOpacityPct': 'Độ đậm nền thông báo / banner (%)',
+  'admin.fieldDesc.bannerOpacityPct':
+    'Độ đậm của nền các thông báo và banner nổi (0% = trong suốt hoàn toàn, 100% = đặc hoàn toàn); chữ và viền vẫn rõ.',
+  'admin.hint.noticeBanner.opacity':
+    'Chỉ chỉnh độ mờ của lớp nền, không làm mờ chữ, biểu tượng hoặc viền khung.',
+  'admin.noticeBanner.opacityEx':
+    '{x}%: nền thông báo hơi trong suốt, thấy mờ phần nội dung phía sau; 100% = đặc hoàn toàn',
+  'admin.noticeBanner.resetBtn': 'Khôi phục mặc định',
+  'admin.noticeBanner.resetDone':
+    'Đã khôi phục mặc định cấu hình Thông báo (5 giây, 80%).',
   'admin.hint.formation-capacities.rowMax':
     'Số tàu được phép xếp vào mỗi hàng trong đội hình chiến đấu.',
   'admin.hint.formation-capacities.rowMin':
@@ -6173,4 +6185,42 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
     'Chọn lấy dữ liệu Thư viện từ kênh ổn định, bản thử nghiệm hay tag cố định.',
   'admin.hint.contentSource.tag':
     'Chọn mã phát hành cụ thể khi khóa Thư viện về một phiên bản cố định.',
+  'summary.starterSupportLine': 'Hỗ trợ chiến binh VSS: {parts}',
+  'summary.starterSupportLossPart': '+{exp} EXP (mất {hp} HP × {ratio})',
+  'summary.starterSupportWinPart': '+{exp} EXP (thắng {winExp} × {pct}%)',
+  'eventUi.starterSupportCapLine':
+    'Hỗ trợ tới cấp {maxLevel} · GEAR đang dùng cấp {gearLevel}',
+  'admin.starterSupport.sectionTitle': 'Hỗ trợ chiến binh VSS',
+  'admin.starterSupport.sectionDesc':
+    'Cộng thêm EXP theo máu mất và % EXP thắng cho GEAR dưới cấp hỗ trợ.',
+  'admin.starterSupport.enabled': 'Bật hỗ trợ chiến binh VSS',
+  'admin.starterSupport.resetBtn': 'Khôi phục mặc định',
+  'admin.starterSupport.resetDone': 'Đã khôi phục mặc định Hỗ trợ chiến binh VSS.',
+  'admin.starterSupport.lossHpRatio': 'EXP theo HP mất (hệ số)',
+  'admin.starterSupport.winExpPct': '% EXP thắng cộng thêm',
+  'admin.starterSupport.baseLevel': 'Cấp gốc',
+  'admin.starterSupport.worldLevel': 'Cấp thế giới (nhập tay)',
+  'admin.starterSupport.worldLevelPct': '% cấp thế giới được tính',
+  'admin.starterSupport.includeRetreat': 'Tính cả khi rút lui',
+  'admin.hint.starterSupport.lossHpRatio':
+    'Hệ số nhân trên lượng máu tàu (HP) bị mất trong trận.',
+  'admin.hint.starterSupport.winExpRatio':
+    'Phần trăm EXP gốc nhận thêm khi thắng (nhập 50 = hệ số 0,5).',
+  'admin.hint.starterSupport.baseLevel':
+    'Mức cấp nền của ngưỡng cấp tối đa được hỗ trợ.',
+  'admin.hint.starterSupport.worldLevel':
+    'Cấp thế giới nhập tay để cộng thêm vào ngưỡng hỗ trợ.',
+  'admin.hint.starterSupport.worldLevelPct':
+    'Tỷ lệ phần trăm của Cấp thế giới được cộng vào Cấp gốc.',
+  'admin.hint.starterSupport.includeRetreat':
+    'Khi bật, rút lui vẫn nhận phần EXP hỗ trợ theo máu tàu đã mất.',
+  'admin.starterSupport.lossHpEx': 'Mất {hp} HP → +{exp} EXP',
+  'admin.starterSupport.winExpEx': 'Thắng nhận {winExp} EXP → +{exp} EXP',
+  'admin.starterSupport.baseLevelEx': 'Cấp gốc = {base}',
+  'admin.starterSupport.worldLevelEx': 'Cấp thế giới {world} × {pct}% = +{bonus} cấp',
+  'admin.starterSupport.worldLevelPctEx': '{world} × {pct}% = +{bonus} cấp ngưỡng',
+  'admin.starterSupport.liveCapLine':
+    'Cấp tối đa = {base} + {world} × {pct}% = {maxLevel} (GEAR dưới cấp {maxLevel} mới được hỗ trợ)',
+  'admin.starterSupport.liveExpLine':
+    'Thua mất {hp} HP → +{lossExp} EXP · Thắng nhận {winExp} EXP → +{winBonus} EXP',
 };

@@ -2385,6 +2385,10 @@ export interface AdminConfig {
   warehouseCapacity: number;
   ignoreFrontline?: boolean;
   noticeDurationSec?: number;
+  ui?: {
+    bannerOpacityPct?: number;
+  };
+  bannerDefaultsV1?: boolean;
   logExpandedRecentRounds?: number;
   cardFramesPerRowDesktop?: number;
   cardFramesPerRowPhone?: number;

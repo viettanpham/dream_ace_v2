@@ -9,6 +9,8 @@ import {
   getEventModifierTargetLabel,
 } from '../engine/events';
 import { isPirateIncidentId } from '../engine/pirates';
+import { sanitizeStarterSupportConfig } from '../engine/starterSupport';
+import { useGameStore } from '../store/useGameStore';
 import {
   getClassName,
   getItemInstanceName,
@@ -42,6 +44,9 @@ export function BattleResultDialog({
   onReturnHangar,
   onNextSortie,
 }: BattleResultDialogProps) {
+  const starterSupportCfg = sanitizeStarterSupportConfig(
+    useGameStore((s) => s.adminConfig?.starterSupport)
+  );
   const outcomeTitle =
     summary.outcome === 'victory'
       ? t('summary.victory')
@@ -292,6 +297,52 @@ export function BattleResultDialog({
                           })}
                         </div>
                       )}
+                    </div>
+                  );
+                })()}
+
+                {summary.starterSupport && summary.starterSupport.total > 0 && (() => {
+                  const sup = summary.starterSupport;
+                  const locale = lang === 'en' ? 'en-US' : 'vi-VN';
+                  const fmt = (n: number) => Math.round(n).toLocaleString(locale);
+                  const ratioStr = String(
+                    Number(starterSupportCfg.lossHpRatio.toFixed(2))
+                  );
+                  const winPctNum = Number(
+                    (starterSupportCfg.winExpRatio * 100).toFixed(2)
+                  );
+                  const approxWinExp =
+                    starterSupportCfg.winExpRatio > 0
+                      ? Math.round(sup.winPart / starterSupportCfg.winExpRatio)
+                      : 0;
+                  const parts: string[] = [];
+                  if (sup.lossPart > 0) {
+                    parts.push(
+                      t('summary.starterSupportLossPart', {
+                        exp: fmt(sup.lossPart),
+                        hp: fmt(sup.hpLost),
+                        ratio: ratioStr,
+                      })
+                    );
+                  }
+                  if (sup.winPart > 0) {
+                    parts.push(
+                      t('summary.starterSupportWinPart', {
+                        exp: fmt(sup.winPart),
+                        winExp: fmt(approxWinExp),
+                        pct: winPctNum,
+                      })
+                    );
+                  }
+                  if (parts.length === 0) return null;
+                  return (
+                    <div
+                      data-testid="battle-result-starter-support"
+                      className="col-span-2 rounded border border-cyan-500/35 bg-cyan-500/10 px-2.5 py-1.5 text-[12px] font-mono-nums text-cyan-200"
+                    >
+                      {t('summary.starterSupportLine', {
+                        parts: parts.join(' · '),
+                      })}
                     </div>
                   );
                 })()}

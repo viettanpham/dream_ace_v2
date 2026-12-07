@@ -17,6 +17,7 @@ import { attachCloudAutosaveListeners } from './store/useCloudSaveStore';
 import { ENABLE_ADMIN_CP, useGameStore } from './store/useGameStore';
 import { useI18n } from './i18n';
 import { useBattleLayoutMode } from './utils/battleDisplay';
+import { getBannerBackground } from './utils/bannerStyle';
 import { installGlobalErrorCapture } from './utils/errorLog';
 import { attachPerfDocumentListeners } from './utils/perfPrefs';
 
@@ -36,6 +37,9 @@ function AppShell() {
   const reloadBattle = useGameStore((s) => s.reloadBattle);
   const battleSectorId = useGameStore((s) => s.battle?.sectorId);
   const battleLaunchToast = useGameStore((s) => s.battleLaunchToast);
+  const bannerOpacityPct = useGameStore(
+    (s) => s.adminConfig?.ui?.bannerOpacityPct
+  );
   const clearBattleLaunchToast = useGameStore(
     (s) => s.clearBattleLaunchToast
   );
@@ -168,7 +172,10 @@ function AppShell() {
         <div
           role="status"
           data-testid="battle-launch-toast"
-          className="fixed bottom-4 right-4 z-50 max-w-sm rounded-lg border border-amber-500/60 bg-slate-900/95 px-3.5 py-2.5 text-xs text-amber-200 shadow-lg flex items-center gap-2.5"
+          style={{
+            backgroundColor: getBannerBackground(bannerOpacityPct, '15, 23, 42'),
+          }}
+          className="fixed bottom-4 right-4 z-50 max-w-sm rounded-lg border border-amber-500/60 px-3.5 py-2.5 text-xs text-amber-200 shadow-lg flex items-center gap-2.5"
         >
           <span className="min-w-0 flex-1">
             {t(battleLaunchToast.reasonKey)}

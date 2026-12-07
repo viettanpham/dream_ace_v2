@@ -39,6 +39,74 @@ const SIDEBAR_ITEMS: Array<{
   { id: 'library', labelKey: 'sidebar.library', icon: BookOpen },
 ];
 
+const SIDEBAR_ITEM_COLORS: Record<
+  BaseTab,
+  {
+    text: string;
+    border: string;
+    bg: string;
+    hoverBg: string;
+    topBar: string;
+  }
+> = {
+  gear: {
+    text: 'text-sky-400',
+    border: 'border-sky-400/75',
+    bg: 'bg-sky-500/10',
+    hoverBg: 'hover:bg-sky-500/10',
+    topBar: 'bg-sky-400',
+  },
+  warehouse: {
+    text: 'text-orange-400',
+    border: 'border-orange-400/75',
+    bg: 'bg-orange-500/10',
+    hoverBg: 'hover:bg-orange-500/10',
+    topBar: 'bg-orange-400',
+  },
+  garage: {
+    text: 'text-amber-400',
+    border: 'border-amber-400/75',
+    bg: 'bg-amber-500/10',
+    hoverBg: 'hover:bg-amber-500/10',
+    topBar: 'bg-amber-400',
+  },
+  skill: {
+    text: 'text-fuchsia-400',
+    border: 'border-fuchsia-400/75',
+    bg: 'bg-fuchsia-500/10',
+    hoverBg: 'hover:bg-fuchsia-500/10',
+    topBar: 'bg-fuchsia-400',
+  },
+  shop: {
+    text: 'text-emerald-400',
+    border: 'border-emerald-400/75',
+    bg: 'bg-emerald-500/10',
+    hoverBg: 'hover:bg-emerald-500/10',
+    topBar: 'bg-emerald-400',
+  },
+  map: {
+    text: 'text-blue-400',
+    border: 'border-blue-400/75',
+    bg: 'bg-blue-500/10',
+    hoverBg: 'hover:bg-blue-500/10',
+    topBar: 'bg-blue-400',
+  },
+  command: {
+    text: 'text-indigo-400',
+    border: 'border-indigo-400/75',
+    bg: 'bg-indigo-500/10',
+    hoverBg: 'hover:bg-indigo-500/10',
+    topBar: 'bg-indigo-400',
+  },
+  library: {
+    text: 'text-rose-400',
+    border: 'border-rose-400/75',
+    bg: 'bg-rose-500/10',
+    hoverBg: 'hover:bg-rose-500/10',
+    topBar: 'bg-rose-400',
+  },
+};
+
 export function isCommandTabVisible(
   adminConfig?: Partial<AdminConfig> | null
 ): boolean {
@@ -64,6 +132,9 @@ export function SidebarNav() {
   const visibleItems = showCommand
     ? SIDEBAR_ITEMS
     : SIDEBAR_ITEMS.filter((item) => item.id !== 'command');
+  const desktopMainItems = visibleItems.filter((item) => item.id !== 'library');
+  const libraryItem =
+    visibleItems.find((item) => item.id === 'library') ?? null;
 
   const openInboxCount = useMemo(() => {
     if (!showCommand) return 0;
@@ -84,65 +155,68 @@ export function SidebarNav() {
   const warehouseLocked =
     isBattleActive({ screen, battle }) || autoRepeatActive;
 
+  const renderDesktopItem = (item: (typeof SIDEBAR_ITEMS)[number]) => {
+    const Icon = item.icon;
+    const colors = SIDEBAR_ITEM_COLORS[item.id];
+    const isActive = activeTab === item.id;
+    const isDisabled = item.id === 'warehouse' && warehouseLocked;
+    return (
+      <button
+        key={item.id}
+        type="button"
+        data-testid={`nav-desktop-${item.id}`}
+        disabled={isDisabled}
+        title={isDisabled ? t('sidebar.warehouseBaseOnly') : undefined}
+        onClick={() => setActiveTab(item.id)}
+        aria-current={isActive ? 'page' : undefined}
+        className={`h-11 px-3 rounded border text-left text-sm transition-colors flex items-center justify-between gap-2 whitespace-nowrap ${
+          isDisabled
+            ? 'opacity-45 cursor-not-allowed bg-transparent border-transparent text-slate-500 font-normal'
+            : isActive
+            ? `cursor-pointer font-bold ${colors.text} ${colors.border} ${colors.bg}`
+            : `cursor-pointer font-normal bg-transparent border-transparent ${colors.text} ${colors.hoverBg}`
+        }`}
+      >
+        <span className="inline-flex items-center gap-2.5 min-w-0">
+          <Icon
+            className={`w-4 h-4 shrink-0 ${
+              isDisabled ? 'text-slate-600' : colors.text
+            }`}
+          />
+          <span className="truncate">{t(item.labelKey)}</span>
+        </span>
+
+        {item.id === 'garage' && unspentPoints > 0 && (
+          <span className="font-mono-nums text-[11px] font-bold text-emerald-400">
+            +{unspentPoints}
+          </span>
+        )}
+        {item.id === 'command' && openInboxCount > 0 && (
+          <span
+            data-testid="nav-desktop-command-badge"
+            className="px-1.5 min-w-[18px] h-[18px] rounded-full bg-rose-600 text-white font-mono-nums text-[10px] font-bold inline-flex items-center justify-center shrink-0"
+          >
+            {openInboxCount}
+          </span>
+        )}
+      </button>
+    );
+  };
+
   return (
     <>
       {/* Desktop / Tablet Left Sidebar (>= 768px) */}
       <aside className="hidden md:flex shrink-0 border-r border-slate-800/90 bg-[#090D15]/95 w-44 flex-col justify-between gap-2 p-3">
         <nav className="flex flex-col gap-1.5" aria-label="Base navigation">
-          {visibleItems.map((item) => {
-            const Icon = item.icon;
-            const isActive = activeTab === item.id;
-            const isDisabled = item.id === 'warehouse' && warehouseLocked;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                data-testid={`nav-desktop-${item.id}`}
-                disabled={isDisabled}
-                title={isDisabled ? t('sidebar.warehouseBaseOnly') : undefined}
-                onClick={() => setActiveTab(item.id)}
-                aria-current={isActive ? 'page' : undefined}
-                className={`h-11 px-3 rounded border text-left text-sm font-medium transition-colors flex items-center justify-between gap-2 whitespace-nowrap ${
-                  isDisabled
-                    ? 'opacity-45 cursor-not-allowed bg-transparent border-transparent text-slate-500'
-                    : isActive
-                    ? 'cursor-pointer bg-slate-800/95 border-amber-400/75 text-slate-50 font-semibold'
-                    : 'cursor-pointer bg-transparent border-transparent text-slate-400 hover:bg-slate-900/80 hover:text-slate-100'
-                }`}
-              >
-                <span className="inline-flex items-center gap-2.5 min-w-0">
-                  <Icon
-                    className={`w-4 h-4 shrink-0 ${
-                      isDisabled
-                        ? 'text-slate-600'
-                        : isActive
-                        ? 'text-amber-400'
-                        : 'text-slate-500'
-                    }`}
-                  />
-                  <span className="truncate">{t(item.labelKey)}</span>
-                </span>
-
-                {item.id === 'garage' && unspentPoints > 0 && (
-                  <span className="font-mono-nums text-[11px] font-bold text-emerald-400">
-                    +{unspentPoints}
-                  </span>
-                )}
-                {item.id === 'command' && openInboxCount > 0 && (
-                  <span
-                    data-testid="nav-desktop-command-badge"
-                    className="px-1.5 min-w-[18px] h-[18px] rounded-full bg-rose-600 text-white font-mono-nums text-[10px] font-bold inline-flex items-center justify-center shrink-0"
-                  >
-                    {openInboxCount}
-                  </span>
-                )}
-              </button>
-            );
-          })}
+          {desktopMainItems.map(renderDesktopItem)}
         </nav>
 
-        {/* Quick Sortie Launch CTA */}
-        <div className="shrink-0 pt-3 border-t border-slate-800/80 flex items-center">
+        {/* Bottom Group: Library above Quick Sortie Launch CTA */}
+        <div
+          data-testid="sidebar-bottom-group"
+          className="shrink-0 pt-2.5 border-t border-slate-800/80 flex flex-col gap-2"
+        >
+          {libraryItem && renderDesktopItem(libraryItem)}
           <button
             type="button"
             onClick={() => startBattle()}
@@ -162,6 +236,7 @@ export function SidebarNav() {
         <div className={showCommand ? 'grid grid-cols-8' : 'grid grid-cols-7'}>
           {visibleItems.map((item) => {
             const Icon = item.icon;
+            const colors = SIDEBAR_ITEM_COLORS[item.id];
             const isActive = activeTab === item.id;
             const isDisabled = item.id === 'warehouse' && warehouseLocked;
             return (
@@ -175,14 +250,16 @@ export function SidebarNav() {
                 aria-current={isActive ? 'page' : undefined}
                 className={`relative min-w-0 min-h-[54px] py-1.5 px-0.5 flex flex-col items-center justify-center gap-0.5 transition-colors ${
                   isDisabled
-                    ? 'opacity-45 cursor-not-allowed text-slate-500'
+                    ? 'opacity-45 cursor-not-allowed text-slate-500 font-normal'
                     : isActive
-                    ? 'cursor-pointer text-amber-400 bg-amber-500/10'
-                    : 'cursor-pointer text-slate-400 active:bg-slate-800/70'
+                    ? `cursor-pointer ${colors.text} ${colors.bg}`
+                    : `cursor-pointer ${colors.text} active:bg-slate-800/70`
                 }`}
               >
                 {isActive && !isDisabled && (
-                  <span className="absolute top-0 inset-x-1 h-0.5 bg-amber-400 rounded-b" />
+                  <span
+                    className={`absolute top-0 inset-x-1 h-0.5 ${colors.topBar} rounded-b`}
+                  />
                 )}
                 <div className="relative">
                   <Icon className="w-4 h-4" />
@@ -200,7 +277,11 @@ export function SidebarNav() {
                     </span>
                   )}
                 </div>
-                <span className="text-[9px] font-semibold tracking-tight leading-tight truncate whitespace-nowrap max-w-full">
+                <span
+                  className={`text-[9px] tracking-tight leading-tight truncate whitespace-nowrap max-w-full ${
+                    isActive && !isDisabled ? 'font-bold' : 'font-normal'
+                  }`}
+                >
                   {t(item.labelKey)}
                 </span>
               </button>

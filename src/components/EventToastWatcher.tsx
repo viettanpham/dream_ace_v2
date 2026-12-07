@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { getActiveEvents } from '../engine/events';
+import { sanitizeNoticeDurationSec } from '../engine/migration';
 import { useI18n } from '../i18n';
 import { useGameStore } from '../store/useGameStore';
 import type { GameEvent } from '../types/game';
+import { getBannerBackground } from '../utils/bannerStyle';
 
 export const EVENT_TOAST_MAX_QUEUED = 3;
 
@@ -26,7 +28,8 @@ export function EventToastWatcher() {
   const battle = useGameStore((s) => s.battle);
   const pilot = useGameStore((s) => s.pilot);
   const adminConfig = useGameStore((s) => s.adminConfig);
-  const battleLaunchToast = useGameStore((s) => s.battleLaunchToast);
+  const dismissSec = sanitizeNoticeDurationSec(adminConfig.noticeDurationSec);
+  const bannerOpacityPct = adminConfig.ui?.bannerOpacityPct;
 
   const isBattleActive =
     screen === 'BATTLE' && Boolean(battle && !battle.summary);
@@ -131,6 +134,14 @@ export function EventToastWatcher() {
     setQueue(rest);
   }, [isBattleActive, visibleToast, queue]);
 
+  useEffect(() => {
+    if (isBattleActive || !visibleToast || dismissSec <= 0) return;
+    const timer = window.setTimeout(() => {
+      setVisibleToast(null);
+    }, dismissSec * 1000);
+    return () => window.clearTimeout(timer);
+  }, [isBattleActive, visibleToast, dismissSec]);
+
   if (isBattleActive || !visibleToast) return null;
 
   const eventName =
@@ -146,9 +157,10 @@ export function EventToastWatcher() {
     <div
       role="status"
       data-testid="event-toast"
-      className={`fixed ${
-        battleLaunchToast ? 'bottom-16' : 'bottom-4'
-      } right-4 z-50 max-w-sm rounded-lg border border-amber-500/60 bg-slate-900/95 px-3.5 py-2.5 text-xs text-amber-200 shadow-lg flex items-center gap-2.5`}
+      style={{
+        backgroundColor: getBannerBackground(bannerOpacityPct, '15, 23, 42'),
+      }}
+      className="fixed top-[60px] md:top-[64px] left-1/2 -translate-x-1/2 z-50 w-max max-w-[min(92vw,24rem)] rounded-lg border border-amber-500/60 px-3.5 py-2.5 text-xs text-amber-200 shadow-lg flex items-center gap-2.5 text-center"
     >
       <span className="min-w-0 flex-1">{message}</span>
       <button
