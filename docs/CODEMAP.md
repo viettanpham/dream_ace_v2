@@ -941,4 +941,5 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/components/RadarStatusBoard.tsx — BATCH-9 replaced phone status board side headers with wrapping nation names and generic fallback
 - src/components/CombatLogList.tsx — BATCH-9 updated non-compact channel filter tabs to wrapping nation names (compact 36px strip unchanged)
 - src/components/__tests__/batch9.test.tsx — BATCH-9 4 tests covering no level badge, frame-bound popup width/font scaling, nation side labels + fallback, and far-left size badge order
+- docs/SPLIT-MAP.md — REF-0 read-only split audit of the 10 largest source files (line counts, >=80L sections, split plans, risk, test lists, 46 REF steps)
 
