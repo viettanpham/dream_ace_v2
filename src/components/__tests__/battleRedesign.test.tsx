@@ -270,19 +270,30 @@ describe('3) Exit-confirm dialog when tapping logo during active battle', () => 
       root!.render(createElement(TopHud));
     });
 
-    // Slim phone battle top bar rendered
+    // Slim phone battle top bar rendered (no logo in phone battle header per TOPBAR-1)
     const phoneBar = container!.querySelector('[data-testid="tophud-phone-battle"]');
     expect(phoneBar).not.toBeNull();
+    expect(phoneBar!.querySelector('[data-testid="tophud-brand-logo"]')).toBeNull();
 
-    // Tap logo mark during battle -> MUST NOT exit immediately
-    const logoBtn = container!.querySelector(
-      '[data-testid="tophud-brand-logo"]'
-    ) as HTMLButtonElement;
-    expect(logoBtn).not.toBeNull();
+    // Open settings menu and tap DREAM ACE logo -> MUST NOT exit immediately
+    const openBrandInSettings = () => {
+      const menuBtn = container!.querySelector(
+        '[data-testid="tophud-menu-btn"]'
+      ) as HTMLButtonElement;
+      expect(menuBtn).not.toBeNull();
+      act(() => {
+        menuBtn.click();
+      });
+      const logoBtn = document.body.querySelector(
+        '[data-testid="tophud-settings-brand-logo"]'
+      ) as HTMLButtonElement;
+      expect(logoBtn).not.toBeNull();
+      act(() => {
+        logoBtn.click();
+      });
+    };
 
-    act(() => {
-      logoBtn.click();
-    });
+    openBrandInSettings();
 
     expect(useGameStore.getState().screen).toBe('BATTLE');
     const dialog = container!.querySelector('[data-testid="leave-battle-dialog"]');
@@ -299,10 +310,8 @@ describe('3) Exit-confirm dialog when tapping logo during active battle', () => 
     expect(container!.querySelector('[data-testid="leave-battle-dialog"]')).toBeNull();
     expect(useGameStore.getState().screen).toBe('BATTLE');
 
-    // Tap logo again and Confirm -> exits battle cleanly
-    act(() => {
-      logoBtn.click();
-    });
+    // Tap logo again via settings and Confirm -> exits battle cleanly
+    openBrandInSettings();
     const confirmBtn = container!.querySelector(
       '[data-testid="leave-battle-confirm"]'
     ) as HTMLButtonElement;

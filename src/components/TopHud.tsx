@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   Award,
   CalendarClock,
+  Coins,
   Home,
   LayoutGrid,
   LogOut,
@@ -55,6 +56,18 @@ import { StatBar } from './StatBar';
 
 type LeaveDestination = 'TITLE' | 'HANGAR';
 
+export function handleBrandLogoTap(opts: {
+  isBattleActive: boolean;
+  onConfirmLeaveBattle: () => void;
+  setScreen: (screen: 'TITLE') => void;
+}): void {
+  if (opts.isBattleActive) {
+    opts.onConfirmLeaveBattle();
+    return;
+  }
+  opts.setScreen('TITLE');
+}
+
 export function TopHud() {
   const { lang, t } = useI18n();
   const screen = useGameStore((s) => s.screen);
@@ -77,9 +90,11 @@ export function TopHud() {
 
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [eventPanelOpen, setEventPanelOpen] = useState(false);
+  const [expPopoverOpen, setExpPopoverOpen] = useState(false);
   const [eventNowMs, setEventNowMs] = useState(() => Date.now());
   const [clockNowMs, setClockNowMs] = useState(() => Date.now());
   const eventPopoverRef = useRef<HTMLDivElement | null>(null);
+  const expPopoverRef = useRef<HTMLDivElement | null>(null);
   const prevBattleActiveRef = useRef(isBattleActive);
   const [leaveConfirmDest, setLeaveConfirmDest] =
     useState<LeaveDestination | null>(null);
@@ -180,6 +195,30 @@ export function TopHud() {
     };
   }, [eventPanelOpen, layoutMode]);
 
+  // Dismiss mobile EXP popover on outside click or Escape
+  useEffect(() => {
+    if (!expPopoverOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (
+        expPopoverRef.current &&
+        !expPopoverRef.current.contains(e.target as Node)
+      ) {
+        setExpPopoverOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setExpPopoverOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [expPopoverOpen]);
+
   // Dismiss leave-battle dialog on Escape
   useEffect(() => {
     if (!leaveConfirmDest) return;
@@ -214,18 +253,20 @@ export function TopHud() {
     }
   };
 
-  const handleBrandTap = () => {
-    // During an active battle, tapping the logo MUST ALWAYS show confirm dialog and never exit immediately.
-    if (isBattleActive) {
-      setLeaveConfirmDest('HANGAR');
-      return;
-    }
-
-    setScreen('TITLE');
-  };
+  const handleBrandTap = () =>
+    handleBrandLogoTap({
+      isBattleActive,
+      onConfirmLeaveBattle: () => setLeaveConfirmDest('HANGAR'),
+      setScreen,
+    });
 
   const activeGear = pilot.gears[pilot.activeGearId];
   const expNeeded = getExpForNextLevel(activeGear.level);
+  const locale = lang === 'vi' ? 'vi-VN' : 'en-US';
+  const pilotDisplayName = (pilot.name || 'Vance').trim() || 'Vance';
+  const pilotInitial = pilotDisplayName.charAt(0).toUpperCase();
+  const expText = `${activeGear.exp.toLocaleString(locale)} / ${expNeeded.toLocaleString(locale)} EXP`;
+  const nextMonthText = formatNextMonth(clockView, lang);
   const cheatsActive = isAnyCheatActive(adminConfig);
   const showAdminBtn = ENABLE_ADMIN_CP;
   const effectiveDefaultMode =
@@ -239,19 +280,7 @@ export function TopHud() {
           data-testid="tophud-phone-battle"
           className="h-12 max-h-[48px] shrink-0 border-b border-slate-800/90 bg-[#0A0F18]/95 px-2 flex items-center justify-between gap-2"
         >
-          {/* Left: Compact Logo Mark (confirms before leaving battle) */}
-          <button
-            type="button"
-            data-testid="tophud-brand-logo"
-            onClick={handleBrandTap}
-            aria-label={t('battle.leaveTitle')}
-            title={t('battle.leaveTitle')}
-            className="min-w-[44px] min-h-[44px] px-2 inline-flex items-center justify-center rounded-lg border border-slate-800 bg-slate-900/90 hover:border-amber-400/60 text-amber-400 font-display text-[15px] font-bold tracking-wider shrink-0 cursor-pointer select-none"
-          >
-            DA
-          </button>
-
-          {/* Middle: Pilot Name + Active Gear */}
+          {/* Left/Middle: Pilot Name + Active Gear (no logo in phone header) */}
           <div className="flex-1 min-w-0 flex items-center justify-center gap-2 text-[13px] leading-none">
             <span className="font-semibold text-slate-100 truncate">
               {formatShortUnitName(pilot.name || 'Vance', 10)}
@@ -301,102 +330,142 @@ export function TopHud() {
             screen === 'BATTLE' ? 'h-12 max-h-[48px]' : 'min-h-[52px] md:h-14'
           } pt-safe shrink-0 border-b border-slate-800/90 bg-[#0A0F18]/95 px-2.5 sm:px-6 flex items-center justify-between gap-2 sm:gap-4`}
         >
-          {/* Left: Brand Wordmark + Mobile Pilot+Gear */}
-          <div className="flex items-center gap-2 min-w-0 overflow-hidden">
-            <button
-              type="button"
-              data-testid="tophud-brand-logo"
-              onClick={handleBrandTap}
-              className="inline-flex items-center min-h-[40px] md:min-h-0 font-display text-sm sm:text-lg md:text-xl font-bold tracking-[0.08em] md:tracking-[0.12em] text-slate-50 hover:text-amber-400 transition-colors whitespace-nowrap shrink-0 cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 rounded"
+          {/* Left: Avatar + Pilot/Gear Lv + EXP bar w/ numbers + CR + WP */}
+          <div className="flex items-center gap-2 sm:gap-3.5 min-w-0 flex-1">
+            <span
+              data-testid="tophud-pilot-avatar"
+              aria-hidden="true"
+              className="w-8 h-8 rounded-full border-2 border-amber-400/80 bg-amber-500/15 text-amber-200 font-display text-sm font-bold inline-flex items-center justify-center shrink-0 select-none"
             >
-              {t('app.title')}
-            </button>
+              {pilotInitial}
+            </span>
 
-            {/* Compact Pilot + Gear Lv on narrow non-battle screens */}
-            <div className="flex md:hidden items-center gap-1 min-w-0 text-left">
-              <span className="font-semibold text-[13px] text-slate-200 truncate max-w-[72px]">
-                {pilot.name || 'Vance'}
-              </span>
-              <span className="font-mono-nums text-[12px] font-bold text-amber-400 whitespace-nowrap">
-                {getClassName(lang, activeGear.classId).slice(0, 3).toUpperCase()}{' '}
-                {t('common.levelShort')}
-                {activeGear.level}
-              </span>
-            </div>
-          </div>
-
-          {/* Center: Desktop full info / Credits & WP */}
-          <div className="flex items-center gap-2.5 sm:gap-5 text-[13px] text-slate-300 min-w-0">
-            <div className="hidden md:flex items-center gap-2 whitespace-nowrap min-w-0">
-              <span className="text-slate-400">{t('common.pilot')}:</span>
-              <span className="font-semibold text-slate-100">
-                {pilot.name || 'Vance'}
-              </span>
-              <span className="font-mono-nums font-semibold text-amber-400">
-                [{getClassName(lang, activeGear.classId)} {t('common.levelShort')}
-                {activeGear.level}]
-              </span>
+            {/* Phone Pilot + Gear Lv + thin EXP tap bar (< md) */}
+            <div ref={expPopoverRef} className="relative flex md:hidden flex-col justify-center min-w-0">
+              <div className="flex items-center gap-1 min-w-0 leading-tight">
+                <span className="font-semibold text-[12px] text-slate-100 truncate max-w-[68px]">
+                  {pilotDisplayName}
+                </span>
+                <span className="font-mono-nums text-[11px] font-bold text-amber-400 whitespace-nowrap shrink-0">
+                  {getClassName(lang, activeGear.classId).slice(0, 3).toUpperCase()}{' '}
+                  {t('common.levelShort')}
+                  {activeGear.level}
+                </span>
+              </div>
               {screen !== 'BATTLE' && (
-                <div className="hidden lg:block w-16">
+                <button
+                  type="button"
+                  data-testid="tophud-exp-phone-btn"
+                  aria-label={expText}
+                  title={expText}
+                  aria-expanded={expPopoverOpen}
+                  onClick={() => setExpPopoverOpen((v) => !v)}
+                  className="w-20 pt-0.5 text-left cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-amber-400 rounded"
+                >
                   <StatBar
                     value={activeGear.exp}
                     max={expNeeded}
                     valueText=""
                     fillClassName="bg-amber-400"
                     trackClassName="bg-slate-800"
-                    heightClassName="h-1.5"
+                    heightClassName="h-1"
                     showTrail={false}
-                    title={`${activeGear.exp} / ${expNeeded} EXP`}
+                    title={expText}
                   />
+                </button>
+              )}
+              {expPopoverOpen && screen !== 'BATTLE' && (
+                <div
+                  data-testid="tophud-exp-popover"
+                  role="status"
+                  className="absolute left-0 top-full mt-1 px-2.5 py-1 rounded-lg border border-slate-700 bg-[#0D1420]/98 shadow-xl z-50 font-mono-nums text-[11px] text-amber-200 whitespace-nowrap"
+                >
+                  {expText}
                 </div>
               )}
             </div>
 
-            <div className="flex items-center gap-1 whitespace-nowrap">
-              <span className="hidden md:inline text-slate-400">
-                {t('common.credits')}
+            {/* Desktop/Tablet Pilot + Gear Class Lv + EXP bar w/ numbers (md+) */}
+            <div className="hidden md:flex items-center gap-2 whitespace-nowrap min-w-0">
+              <span className="font-semibold text-[13px] text-slate-100 truncate max-w-[110px]">
+                {pilotDisplayName}
               </span>
-              <span className="font-mono-nums text-[13px] font-semibold text-amber-300">
-                {pilot.credits.toLocaleString()}
+              <span className="font-mono-nums text-[13px] font-semibold text-amber-400 shrink-0">
+                {getClassName(lang, activeGear.classId)} {t('common.levelShort')}
+                {activeGear.level}
               </span>
-              <span className="text-[12px] text-slate-400">CR</span>
+              {screen !== 'BATTLE' && (
+                <div className="hidden md:flex items-center gap-2 shrink-0">
+                  <div className="w-24 xl:w-28">
+                    <StatBar
+                      value={activeGear.exp}
+                      max={expNeeded}
+                      valueText=""
+                      fillClassName="bg-amber-400"
+                      trackClassName="bg-slate-800"
+                      heightClassName="h-1.5"
+                      showTrail={false}
+                      title={expText}
+                    />
+                  </div>
+                  <span
+                    data-testid="tophud-exp-text"
+                    className="font-mono-nums text-[11px] text-slate-300 whitespace-nowrap"
+                  >
+                    {expText}
+                  </span>
+                </div>
+              )}
             </div>
 
             <div
-              className="hidden sm:flex items-center gap-1 whitespace-nowrap"
+              data-testid="tophud-credits"
+              aria-label={`${t('common.credits')}: ${pilot.credits.toLocaleString(locale)}`}
+              title={t('common.credits')}
+              className="flex items-center gap-1 whitespace-nowrap shrink-0"
+            >
+              <Coins className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+              <span className="font-mono-nums text-[13px] font-semibold text-amber-300">
+                {pilot.credits.toLocaleString(locale)}
+              </span>
+            </div>
+
+            <div
+              data-testid="tophud-war-points"
+              aria-label={`${t('common.warPoints')}: ${(pilot.warPoints ?? 0).toLocaleString(locale)}`}
               title={t('common.warPoints')}
+              className="hidden sm:flex items-center gap-1 whitespace-nowrap shrink-0"
             >
               <Award className="w-3.5 h-3.5 text-purple-400 shrink-0" />
-              <span className="font-mono-nums font-semibold text-purple-300">
-                {(pilot.warPoints ?? 0).toLocaleString()}
-              </span>
-              <span className="text-[12px] text-purple-400/80">
-                {t('common.wpShort')}
+              <span className="font-mono-nums text-[13px] font-semibold text-purple-300">
+                {(pilot.warPoints ?? 0).toLocaleString(locale)}
               </span>
             </div>
           </div>
 
-          {/* Right: World Clock Chip, Active Event Chip, Return (when in Battle), Admin, Audio & Settings Menu */}
+          {/* Right: World Clock Chip (1 line), Active Event Chip, Return (when in Battle), Admin, Audio & Settings Menu */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 relative">
             {screen !== 'BATTLE' && (
               <span
                 data-testid="tophud-world-clock"
-                title={t('worldClock.tooltip', {
-                  preset: clockView.presetName,
-                  seconds: worldTime.monthSeconds,
-                })}
+                title={
+                  nextMonthText
+                    ? `${nextMonthText} · ${t('worldClock.tooltip', {
+                        preset: clockView.presetName,
+                        seconds: worldTime.monthSeconds,
+                      })}`
+                    : t('worldClock.tooltip', {
+                        preset: clockView.presetName,
+                        seconds: worldTime.monthSeconds,
+                      })
+                }
                 className="h-7 sm:h-9 px-1.5 sm:px-2.5 rounded-lg md:rounded border border-sky-500/40 bg-sky-500/12 text-sky-200 text-[10px] sm:text-[11px] font-mono-nums inline-flex items-center whitespace-nowrap shrink-0 min-w-0"
               >
-                <span className="sm:hidden font-semibold truncate max-w-[165px]">
+                <span className="sm:hidden font-semibold truncate max-w-[130px]">
                   {phoneClockText}
                 </span>
-                <span className="hidden sm:flex flex-col justify-center leading-tight">
-                  <span className="text-[11px] font-semibold text-sky-200 whitespace-nowrap">
-                    {formatClockDateTime(clockView, lang)}
-                  </span>
-                  <span className="text-[10px] text-slate-400 font-normal whitespace-nowrap">
-                    {formatNextMonth(clockView, lang)}
-                  </span>
+                <span className="hidden sm:inline text-[11px] font-semibold text-sky-200 whitespace-nowrap">
+                  {formatClockDateTime(clockView, lang)}
                 </span>
               </span>
             )}
@@ -633,10 +702,10 @@ export function TopHud() {
               onClick={() => setSettingsOpen(true)}
               aria-label={t('mobile.settings')}
               title={t('mobile.settingsTitle')}
-              className="min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 md:h-9 md:px-2.5 flex items-center justify-center gap-1.5 rounded-lg md:rounded border border-slate-800 bg-slate-900 hover:bg-slate-800 text-slate-200 transition-colors cursor-pointer"
+              className="min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 md:h-9 md:w-9 xl:w-auto xl:px-2.5 flex items-center justify-center gap-1.5 rounded-lg md:rounded border border-slate-800 bg-slate-900 hover:bg-slate-800 text-slate-200 transition-colors cursor-pointer shrink-0"
             >
               <Settings className="w-5 h-5 md:w-4 md:h-4" />
-              <span className="hidden lg:inline text-[12px] font-semibold">
+              <span className="hidden xl:inline text-[12px] font-semibold">
                 {t('fx.sectionTitle')}
               </span>
             </button>
@@ -822,14 +891,15 @@ export function TopHud() {
 
             <button
               type="button"
+              data-testid="tophud-settings-brand-logo"
               onClick={() => {
                 setSettingsOpen(false);
-                requestExitBattle('TITLE');
+                handleBrandTap();
               }}
               className="min-h-[44px] px-3.5 rounded-lg border border-slate-800 bg-slate-900 hover:bg-slate-800 text-slate-300 text-[13px] font-medium flex items-center gap-2.5 cursor-pointer"
             >
               <Home className="w-4 h-4 text-slate-400" />
-              <span>{t('app.title')}</span>
+              <span className="font-display tracking-wider">{t('app.title')}</span>
             </button>
 
             {ENABLE_ADMIN_CP && (

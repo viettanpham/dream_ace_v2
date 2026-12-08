@@ -138,9 +138,10 @@ describe('H1a-2 — World clock UI & month report', () => {
     expect(chip.querySelector('.sm\\:hidden')?.textContent).toContain(
       'N29 T5 · 00:00 · còn 1n 14g'
     );
-    expect(chip.querySelector('.hidden.sm\\:flex')?.textContent).toContain(
-      'Tháng sau còn 1 ngày 14 giờ'
+    expect(chip.querySelector('.hidden.sm\\:inline')?.textContent).toContain(
+      '29/05/2150'
     );
+    expect(chip.title).toContain('Tháng sau còn 1 ngày 14 giờ');
 
     // Absent in standard BATTLE screen AND phone battle header
     act(() => {

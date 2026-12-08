@@ -189,14 +189,11 @@ describe('WORLD-CLOCK-UI-2 — Calendar world clock', () => {
     const phoneSpan = chip.querySelector('.sm\\:hidden') as HTMLElement;
     expect(phoneSpan.textContent).toBe('N12 T5 · 10:00 · còn 18n 14g');
 
-    const desktopLines = chip.querySelectorAll('.hidden.sm\\:flex > span');
-    expect(desktopLines).toHaveLength(2);
-    expect(desktopLines[0]?.textContent).toBe(
-      '10:00 Sáng, Thứ Sáu 12/05/2150'
-    );
-    expect(desktopLines[1]?.textContent).toBe(
-      'Tháng sau còn 18 ngày 14 giờ (~3 phút)'
-    );
+    const desktopLine = chip.querySelector('.hidden.sm\\:inline') as HTMLElement;
+    expect(desktopLine).not.toBeNull();
+    expect(desktopLine.textContent).toBe('10:00 Sáng, Thứ Sáu 12/05/2150');
+    expect(chip.textContent).not.toContain('Tháng sau còn');
+    expect(chip.title).toContain('Tháng sau còn 18 ngày 14 giờ (~3 phút)');
   });
 
   it('6) formats vi/en clock strings without Ngày/Tháng/Năm or dots and MapView renders no world clock', () => {

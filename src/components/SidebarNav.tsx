@@ -15,6 +15,7 @@ import { sanitizeNationConfig } from '../engine/nationConfig';
 import { useI18n } from '../i18n';
 import { isBattleActive, useGameStore } from '../store/useGameStore';
 import type { AdminConfig, BaseTab } from '../types/game';
+import { handleBrandLogoTap } from './TopHud';
 
 const SIDEBAR_ITEMS: Array<{
   id: BaseTab;
@@ -127,6 +128,7 @@ export function SidebarNav() {
     Boolean(s.autoRepeatSession?.active)
   );
   const setActiveTab = useGameStore((s) => s.setActiveTab);
+  const setScreen = useGameStore((s) => s.setScreen);
   const startBattle = useGameStore((s) => s.startBattle);
   const showCommand = isCommandTabVisible(adminConfig);
   const visibleItems = showCommand
@@ -224,6 +226,20 @@ export function SidebarNav() {
           >
             <Rocket className="w-4 h-4 shrink-0" />
             <span>{t('nav.deploy')}</span>
+          </button>
+          <button
+            type="button"
+            data-testid="tophud-brand-logo"
+            onClick={() =>
+              handleBrandLogoTap({
+                isBattleActive: isBattleActive({ screen, battle }),
+                onConfirmLeaveBattle: () => {},
+                setScreen,
+              })
+            }
+            className="pt-1 text-center font-display text-[11px] font-semibold tracking-widest text-slate-400 hover:text-amber-300 transition-colors cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 rounded"
+          >
+            {t('app.title')}
           </button>
         </div>
       </aside>

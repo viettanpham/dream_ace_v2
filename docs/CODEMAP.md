@@ -900,3 +900,10 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/i18n/en.ts — STAFF-UI-1 added matching English `command.staff.*` keys while keeping old keys
 - src/components/__tests__/staffUi1.test.tsx — STAFF-UI-1 4 tests covering hop groups, seat counts + 0-manager base rows, collapse/expand all `aria-expanded`, and map link navigation/focus
 - src/components/__tests__/cmd1b.test.tsx — STAFF-UI-1 updated `staff-heading-active` expectation to `Đang bổ nhiệm (1 / 2 vị trí)`
+- src/components/TopHud.tsx — TOPBAR-1 compact left block (`tophud-pilot-avatar`, gear Lv, `md+` EXP bar w/ `tophud-exp-text` + phone `tophud-exp-phone-btn`/`tophud-exp-popover`, icon-only `Coins`/`Award` CR/WP), 1-line `tophud-world-clock` w/ `formatNextMonth` in `title`, `xl`-only settings label, exported `handleBrandLogoTap`, removed header/phone-battle brand logo & wired Settings `tophud-settings-brand-logo`
+- src/components/SidebarNav.tsx — TOPBAR-1 added small `tophud-brand-logo` wordmark button under deploy in `sidebar-bottom-group` calling `handleBrandLogoTap()`
+- src/components/__tests__/topBar1.test.tsx — TOPBAR-1 4 tests covering avatar/EXP desktop+phone popover, 1-line clock + tooltip, sidebar wordmark + tap, and icon-only CR/WP
+- src/components/__tests__/battleRedesign.test.tsx — TOPBAR-1 updated phone-battle logo tap test to open Settings `tophud-settings-brand-logo` and verify no logo in `tophud-phone-battle`
+- src/components/__tests__/f2aPlus.test.tsx — TOPBAR-1 rendered `SidebarNav` alongside `TopHud` for moved `tophud-brand-logo`
+- src/components/__tests__/worldClockH1a2.test.tsx — TOPBAR-1 updated clock chip test 2 for 1-line `.hidden.sm:inline` and `formatNextMonth` in `chip.title`
+- src/components/__tests__/worldClockUi2.test.tsx — TOPBAR-1 updated clock chip test 5 for 1-line `.hidden.sm:inline` and `formatNextMonth` in `chip.title`

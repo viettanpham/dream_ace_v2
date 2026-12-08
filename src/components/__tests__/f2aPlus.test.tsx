@@ -11,6 +11,7 @@ import { BattleScreen } from '../BattleScreen';
 import { GearView } from '../GearView';
 import { QuickSellModal } from '../QuickSellModal';
 import { ShopScreen } from '../ShopScreen';
+import { SidebarNav } from '../SidebarNav';
 import { TopHud } from '../TopHud';
 
 (
@@ -521,7 +522,7 @@ describe('Task F2a+: Selling Protections, Battle Loop Toast/Stop-on-Defeat & Log
       useGameStore.setState({ adminUnlocked: false, adminPanelOpen: false });
 
       act(() => {
-        root.render(createElement(TopHud));
+        root.render(createElement('div', null, createElement(TopHud), createElement(SidebarNav)));
       });
 
       // Tapping logo goes directly to TITLE without unlocking Admin CP
