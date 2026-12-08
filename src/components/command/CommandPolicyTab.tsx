@@ -13,6 +13,7 @@ import type {
   NationPolicyEffect,
 } from '../../types/game';
 import { formatWorldDuration } from '../../utils/worldClockView';
+import { formatWorldMonthYear } from '../../utils/worldDateFormat';
 
 function PolicyEffectsList({
   effects,
@@ -68,6 +69,7 @@ export function CommandPolicyTab() {
   const inboxItems = useGameStore((s) => s.pilot.nationInbox?.items);
   const rawWorldDay = useGameStore((s) => s.pilot.worldClock?.worldDay ?? 0);
   const rawNationConfig = useGameStore((s) => s.adminConfig?.nation);
+  const worldTimeCfg = useGameStore((s) => s.adminConfig?.worldTime);
   const setPolicySlot = useGameStore((s) => s.setPolicySlot);
   const setPolicySlotAuto = useGameStore((s) => s.setPolicySlotAuto);
   const resolveInboxItem = useGameStore((s) => s.resolveInboxItem);
@@ -558,7 +560,13 @@ export function CommandPolicyTab() {
               data-testid="policy-council-next-month"
               className="text-xs text-slate-400"
             >
-              {t('command.policy.nextProposal', { month: nextProposalMonth })}
+              {t('command.policy.nextProposal', {
+                month: formatWorldMonthYear(
+                  nextProposalMonth,
+                  worldTimeCfg,
+                  lang
+                ),
+              })}
             </p>
           )}
         </section>

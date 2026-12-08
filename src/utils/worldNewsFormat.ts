@@ -1,26 +1,42 @@
+import { sanitizeWorldTimeConfig } from '../engine/migration';
 import { getSectorName } from '../i18n';
 import type { TranslationKey } from '../i18n/en';
 import type {
   BaseLifeSecurityBand,
   Language,
   WorldNewsEntry,
+  WorldTimeConfig,
 } from '../types/game';
+import { formatWorldDateFull } from './worldDateFormat';
 
 export type WorldNewsTranslateFn = (
   key: TranslationKey,
   params?: Record<string, string | number>
 ) => string;
 
-export function formatWorldNewsEntry(
+export interface FormatWorldNewsOptions {
+  lang: Language;
+  t: WorldNewsTranslateFn;
+  bands: readonly BaseLifeSecurityBand[];
+  startYear?: number;
+  worldTime?: Partial<WorldTimeConfig> | null;
+}
+
+export function formatWorldNewsParts(
   entry: WorldNewsEntry,
-  opts: {
-    lang: Language;
-    t: WorldNewsTranslateFn;
-    bands: readonly BaseLifeSecurityBand[];
-    startYear?: number;
-  }
-): string {
-  const { lang, t, bands, startYear = 2150 } = opts;
+  opts: FormatWorldNewsOptions
+): { dateText: string; bodyText: string } {
+  const { lang, t, bands } = opts;
+  const effectiveWorldTime: Partial<WorldTimeConfig> | undefined =
+    opts.worldTime !== undefined && opts.worldTime !== null
+      ? opts.startYear !== undefined && opts.worldTime.startYear === undefined
+        ? { ...opts.worldTime, startYear: opts.startYear }
+        : opts.worldTime
+      : opts.startYear !== undefined
+      ? { startYear: opts.startYear }
+      : undefined;
+  const startYear =
+    sanitizeWorldTimeConfig(effectiveWorldTime).startYear ?? 2150;
   const safeSectorName = (id: string) => {
     try {
       return getSectorName(lang, id);
@@ -31,7 +47,10 @@ export function formatWorldNewsEntry(
   const sector = safeSectorName(entry.sectorId);
   const other = entry.otherId ? safeSectorName(entry.otherId) : '';
   const params = entry.params ?? {};
-  const dayPrefix = t('map.life.intelDayPrefix', { day: entry.day });
+  const dateText =
+    typeof entry.day === 'number' && Number.isFinite(entry.day)
+      ? formatWorldDateFull(entry.day, effectiveWorldTime, lang)
+      : t('map.life.intelDayPrefix', { day: entry.day });
   const locale = lang === 'vi' ? 'vi-VN' : 'en-US';
   const bandLabel = (bandKey: unknown) => {
     const k = String(bandKey ?? '');
@@ -258,5 +277,13 @@ export function formatWorldNewsEntry(
       break;
   }
 
-  return `${dayPrefix} · ${body}`;
+  return { dateText, bodyText: body };
+}
+
+export function formatWorldNewsEntry(
+  entry: WorldNewsEntry,
+  opts: FormatWorldNewsOptions
+): string {
+  const { dateText, bodyText } = formatWorldNewsParts(entry, opts);
+  return `${dateText} · ${bodyText}`;
 }

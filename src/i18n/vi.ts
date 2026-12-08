@@ -5077,7 +5077,7 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'command.intel.leaderSectionTitle': 'Lãnh đạo phe địch',
   'command.intel.historyTitle': 'Lịch sử Chấp chính',
   'command.intel.historyEmpty': 'Chưa có lịch sử nhiệm kỳ.',
-  'command.intel.historyItem': '{name} · Tháng {from}–{to} · {reason}',
+  'command.intel.historyItem': '{name} · Nhiệm kỳ {range} · {reason}',
   'command.intel.reason.reelected': 'Tái đắc cử',
   'command.intel.reason.replaced': 'Bị thay',
   'command.intel.reason.max_terms': 'Hết giới hạn nhiệm kỳ',

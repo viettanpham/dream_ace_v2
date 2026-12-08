@@ -25,6 +25,7 @@ import { useI18n } from '../../i18n';
 import type { TranslationKey } from '../../i18n/en';
 import { useGameStore } from '../../store/useGameStore';
 import type { NationConfig, PilotAccount } from '../../types/game';
+import { formatWorldTermRange } from '../../utils/worldDateFormat';
 import { PilotThumbImage, useRosterThumbLookup } from '../library/PilotThumbImage';
 import { BaseLinkChip, safeGetSectorDisplayName } from './BaseLinkChip';
 
@@ -300,8 +301,12 @@ export function CommandIntelTab() {
                         >
                           {t('command.intel.historyItem', {
                             name: histChar?.name ?? entry.leaderId,
-                            from: entry.fromMonth,
-                            to: entry.toMonth,
+                            range: formatWorldTermRange(
+                              entry.fromMonth,
+                              entry.toMonth,
+                              adminConfig?.worldTime,
+                              lang
+                            ),
                             reason: t(reasonKey),
                           })}
                         </li>

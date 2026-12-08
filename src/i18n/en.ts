@@ -5076,7 +5076,7 @@ export const EN_TRANSLATIONS = {
   'command.intel.leaderSectionTitle': 'Enemy leadership',
   'command.intel.historyTitle': 'Consul history',
   'command.intel.historyEmpty': 'No term history recorded.',
-  'command.intel.historyItem': '{name} · M{from}–{to} · {reason}',
+  'command.intel.historyItem': '{name} · Term {range} · {reason}',
   'command.intel.reason.reelected': 'Re-elected',
   'command.intel.reason.replaced': 'Replaced',
   'command.intel.reason.max_terms': 'Term limit reached',

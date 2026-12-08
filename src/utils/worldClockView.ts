@@ -24,7 +24,7 @@ export interface WorldClockView {
   presetName: string;
 }
 
-const VI_WEEKDAYS = [
+export const VI_WEEKDAYS = [
   'Thứ Hai',
   'Thứ Ba',
   'Thứ Tư',
@@ -34,7 +34,7 @@ const VI_WEEKDAYS = [
   'Chủ Nhật',
 ] as const;
 
-const EN_WEEKDAYS = [
+export const EN_WEEKDAYS = [
   'Monday',
   'Tuesday',
   'Wednesday',
@@ -44,8 +44,39 @@ const EN_WEEKDAYS = [
   'Sunday',
 ] as const;
 
-function pad2(n: number): string {
+export function pad2(n: number): string {
   return String(Math.max(0, Math.floor(n))).padStart(2, '0');
+}
+
+export function monthNumberToYearMonth(
+  monthNumber: number,
+  startYear = 2150
+): { year: number; monthOfYear: number } {
+  const safeMonth = Math.max(1, Math.floor(monthNumber));
+  return {
+    year: startYear + Math.floor((safeMonth - 1) / 12),
+    monthOfYear: ((safeMonth - 1) % 12) + 1,
+  };
+}
+
+export function dayToMonthDayAndWeekday(
+  worldDay: number,
+  daysPerMonth: number,
+  nextMonthAtDay?: number | null
+): { dayOfMonth: number; weekdayIndex: number } {
+  const safeDpm = daysPerMonth > 0 ? daysPerMonth : 30;
+  const maxDayInMonth = Math.max(1, Math.ceil(safeDpm));
+  let rawDayOfMonth: number;
+  if (nextMonthAtDay !== null && nextMonthAtDay !== undefined) {
+    rawDayOfMonth =
+      Math.floor(worldDay - (nextMonthAtDay - safeDpm) + 1e-9) + 1;
+  } else {
+    const modDay = ((worldDay % safeDpm) + safeDpm) % safeDpm;
+    rawDayOfMonth = Math.floor(modDay + 1e-9) + 1;
+  }
+  const dayOfMonth = Math.max(1, Math.min(maxDayInMonth, rawDayOfMonth));
+  const weekdayIndex = ((Math.floor(worldDay + 1e-9) % 7) + 7) % 7;
+  return { dayOfMonth, weekdayIndex };
 }
 
 function getViDayPeriod(hour: number): string {
@@ -81,21 +112,11 @@ export function getWorldClockView(
   const month = pilot.campaignMonth ?? 1;
   const day = Math.floor(projectedClock.worldDay);
 
-  const maxDayInMonth = Math.max(1, Math.ceil(cfg.daysPerMonth));
-  const nextBoundary = projectedClock.nextMonthAtDay;
-  let rawDayOfMonth: number;
-  if (nextBoundary !== null && nextBoundary !== undefined) {
-    rawDayOfMonth =
-      Math.floor(
-        projectedClock.worldDay - (nextBoundary - cfg.daysPerMonth) + 1e-9
-      ) + 1;
-  } else {
-    const modDay =
-      ((projectedClock.worldDay % cfg.daysPerMonth) + cfg.daysPerMonth) %
-      cfg.daysPerMonth;
-    rawDayOfMonth = Math.floor(modDay + 1e-9) + 1;
-  }
-  const dayOfMonth = Math.max(1, Math.min(maxDayInMonth, rawDayOfMonth));
+  const { dayOfMonth, weekdayIndex } = dayToMonthDayAndWeekday(
+    projectedClock.worldDay,
+    cfg.daysPerMonth,
+    projectedClock.nextMonthAtDay
+  );
 
   const dayFraction = ((projectedClock.worldDay % 1) + 1) % 1;
   const totalMinutes =
@@ -103,13 +124,10 @@ export function getWorldClockView(
   const hour = Math.floor(totalMinutes / 60);
   const minute = totalMinutes % 60;
 
-  const weekdayIndex =
-    ((Math.floor(projectedClock.worldDay + 1e-9) % 7) + 7) % 7;
-
-  const startYear = cfg.startYear ?? 2150;
-  const safeMonth = Math.max(1, Math.floor(month));
-  const year = startYear + Math.floor((safeMonth - 1) / 12);
-  const monthOfYear = ((safeMonth - 1) % 12) + 1;
+  const { year, monthOfYear } = monthNumberToYearMonth(
+    month,
+    cfg.startYear ?? 2150
+  );
 
   let worldDaysToNextMonth: number | null = null;
   let secondsToNextMonth: number | null = null;
