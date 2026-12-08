@@ -1,0 +1,986 @@
+import { BALANCE_CONFIG, getMaxLevel } from '../data/balance';
+import { MECH_CLASS_LIST } from '../data/classes';
+import { SUPPLY_TEMPLATES } from '../data/consumables';
+import { getMapNodeById, getSectorById } from '../data/maps';
+import {
+  ALLY_PILOT_POOL,
+  ENEMY_ARCHETYPE_DEFS,
+  ENEMY_PREFIXES,
+} from '../data/pilots';
+import type {
+  ActiveBuffEntry,
+  AdminConfig,
+  BattleChiVienEntry,
+  BattleKind,
+  BattleLifeInfo,
+  BattleSize,
+  BattleState,
+  BuffCardKind,
+  CombatLogEntry,
+  CombatRow,
+  CombatUnit,
+  EnemyArchetype,
+  MechClassId,
+  PilotAccount,
+} from '../types/game';
+import { getSecurityBand } from './baseLife';
+import { sanitizeBaseLifeConfig } from './baseLifeConfig';
+import { getBaseModifiers } from './baseModifiers';
+import {
+  getEffectiveBattleCeiling,
+  pickEnemyArchetypesForSize,
+  pickNpcFillClasses,
+  rollBattleSize,
+  rollReinforcements,
+  sanitizeReinforcementsConfig,
+  scaleFormationConfigForSideSize,
+} from './battleSize';
+import { NPC_BUFF_CARD_KINDS, rollNpcBuffCards } from './buffCards';
+import { rollChiVienForBattle } from './chiVien';
+import { buildCombatUnit } from './combatStats';
+import { getValidEnemyTargets } from './combatTargeting';
+import { createRoundHpSnapshot, sortTurnOrder } from './combatTurnOrder';
+import { nextId, randomItem } from './combatUtil';
+import { clampEnemyLevel, rollEnemyLevelOffset } from './enemyLevel';
+import { buildEnrageActivationLogs } from './enrage';
+import { sumGearEquipmentStats, sumGearSpecialTraits } from './equipment';
+import {
+  getActiveEvents,
+  getActiveModifiers,
+  getBattleUnitEventModifiers,
+  isBattleRelevantModifier,
+  serializeEventModifiersForLog,
+} from './events';
+import {
+  assignFormationColumns,
+  autoPlaceFormation,
+  enforceFormationCapacities,
+  getRowCounts,
+  pickRowForClass,
+  sanitizeFormationConfig,
+} from './formation';
+import { getBattleOptions, pickDefaultBattle } from './frontline';
+import { generateNpcSupplies } from './npcSupply';
+import { isPirateIncidentId } from './pirates';
+import { applyPrestageBuffs, sanitizePrestageConfig } from './prestage';
+import { applyPilotBuffsToPassives, getGearPassiveBonuses } from './skills';
+import { generateNpcAllocations } from './stats';
+import { displayUnitName } from './statusEngine';
+import { applyEnemyCountBonus, applyEnemyGearBonus } from './threat';
+import {
+  createInitialBattleVoiceState,
+  deriveBattleVoiceSeed,
+  emitStartTauntVoice,
+  sanitizeVoiceConfig,
+} from './voice';
+
+export const ARCHETYPE_ROSTER_BY_SIZE: Record<number, EnemyArchetype[]> = {
+  4: ['gunship', 'drone', 'sniper', 'repair_ship'],
+  6: ['gunship', 'drone', 'gunship', 'sniper', 'repair_ship', 'sniper'],
+  8: [
+    'gunship',
+    'drone',
+    'gunship',
+    'drone',
+    'sniper',
+    'repair_ship',
+    'sniper',
+    'repair_ship',
+  ],
+};
+
+export function getEnemyArchetypeRoster(
+  size: number,
+  sectorId?: string
+): EnemyArchetype[] {
+  const safeSize = Math.max(1, Math.floor(size));
+  if (ARCHETYPE_ROSTER_BY_SIZE[safeSize]) {
+    return ARCHETYPE_ROSTER_BY_SIZE[safeSize];
+  }
+  const sector = sectorId ? getSectorById(sectorId) : undefined;
+  return pickEnemyArchetypesForSize(safeSize, sector?.hostileGarrison);
+}
+
+export function createInitialBattleState(
+  pilot: PilotAccount,
+  sectorId: string,
+  rng: () => number = Math.random,
+  squadSizeOverride?: BattleSize | null,
+  adminConfig?: Partial<AdminConfig>,
+  battleKind?: BattleKind,
+  sourceId: string | null = null,
+  rewardMult?: number,
+  nowMs?: number
+): BattleState {
+  const battleNowMs = nowMs ?? Date.now();
+  const resolvedKind: BattleKind =
+    battleKind ??
+    pickDefaultBattle(getBattleOptions(pilot, sectorId, adminConfig)) ??
+    'assault';
+  const sector = getSectorById(sectorId);
+  const battleWorldDay =
+    typeof pilot.worldClock?.worldDay === 'number' &&
+    Number.isFinite(pilot.worldClock.worldDay)
+      ? pilot.worldClock.worldDay
+      : undefined;
+  const eventCtx = {
+    pilot,
+    adminConfig,
+    battleKind: resolvedKind,
+    sectorId: sector.id,
+    nowMs: battleNowMs,
+    ...(battleWorldDay !== undefined ? { worldDay: battleWorldDay } : {}),
+  };
+  const activeEvents = getActiveEvents(eventCtx, battleNowMs);
+  const allyEventMods =
+    activeEvents.length > 0
+      ? getBattleUnitEventModifiers('player', { ...eventCtx, events: activeEvents })
+      : undefined;
+  const enemyEventMods =
+    activeEvents.length > 0
+      ? getBattleUnitEventModifiers('enemy', { ...eventCtx, events: activeEvents })
+      : undefined;
+  const formationConfig = sanitizeFormationConfig(
+    (adminConfig?.formation ?? adminConfig) as Record<string, unknown> | undefined
+  );
+  const battleCeiling = getEffectiveBattleCeiling(adminConfig);
+  const explicitOverride =
+    squadSizeOverride !== undefined && squadSizeOverride !== null
+      ? squadSizeOverride
+      : adminConfig?.battleSizeOverride ?? null;
+  const rolledSize =
+    explicitOverride !== null
+      ? (() => {
+          const clamped = Math.max(
+            1,
+            Math.min(battleCeiling, Math.floor(explicitOverride))
+          );
+          return { allies: clamped, enemies: clamped };
+        })()
+      : rollBattleSize(
+          {
+            squadSize: sector.squadSize ?? 4,
+            sizeRange:
+              adminConfig?.sectorSizeRanges?.[sector.id] ?? sector.sizeRange,
+          },
+          battleCeiling,
+          rng
+        );
+  const matchedSector = sectorId ? getMapNodeById(sectorId) : undefined;
+  let allySize: BattleSize = rolledSize.allies;
+  let enemySize: BattleSize = rolledSize.enemies;
+  let reinforcementCount = 0;
+  let reinforcementSide: 'ally' | 'enemy' | null = null;
+  if (
+    explicitOverride === null &&
+    matchedSector &&
+    (resolvedKind === 'assault' || resolvedKind === 'defend')
+  ) {
+    const reinforcementsCfg = sanitizeReinforcementsConfig(
+      adminConfig?.reinforcements
+    );
+    const rawReinf = rollReinforcements(
+      rng,
+      matchedSector.baseType,
+      reinforcementsCfg
+    );
+    if (rawReinf > 0) {
+      if (resolvedKind === 'assault') {
+        const boosted = Math.min(battleCeiling, enemySize + rawReinf);
+        reinforcementCount = Math.max(0, boosted - enemySize);
+        if (reinforcementCount > 0) {
+          enemySize = boosted;
+          reinforcementSide = 'enemy';
+        }
+      } else {
+        const boosted = Math.min(battleCeiling, allySize + rawReinf);
+        reinforcementCount = Math.max(0, boosted - allySize);
+        if (reinforcementCount > 0) {
+          allySize = boosted;
+          reinforcementSide = 'ally';
+        }
+      }
+    }
+  }
+  const enemySizeBeforeThreat = enemySize;
+  if (explicitOverride === null) {
+    const enemyCountPct = getActiveModifiers(
+      'enemyCount',
+      'enemy',
+      eventCtx
+    ).percent;
+    const minPlusOne = adminConfig?.threat?.alert?.minPlusOneShip ?? true;
+    enemySize = applyEnemyCountBonus(
+      enemySize,
+      enemyCountPct,
+      battleCeiling,
+      minPlusOne
+    );
+  }
+
+  // LIFE-4 ITEM 1: Security band battle modifiers (after REINF & THREAT, skipped on Admin override, zero rng calls)
+  const baseLifeCfg = adminConfig?.baseLife
+    ? sanitizeBaseLifeConfig(adminConfig.baseLife)
+    : null;
+  const sectorBaseRuntimeForLife = pilot.baseStates?.[sector.id];
+  const sectorLifeForBattle = sectorBaseRuntimeForLife?.life;
+  let bandEnemyGearPlus = 0;
+  if (
+    explicitOverride === null &&
+    baseLifeCfg?.switches.life &&
+    baseLifeCfg.switches.security &&
+    sectorLifeForBattle
+  ) {
+    const bandRes = getSecurityBand(sectorLifeForBattle.score, baseLifeCfg);
+    const sectorLifeMods = getBaseModifiers(
+      {
+        baseType: sector.baseType,
+        tier: sectorLifeForBattle.tier,
+        traits: sectorLifeForBattle.traits,
+        buildings: sectorLifeForBattle.buildings
+          .filter((b) => (b.doneDay === null || b.doneDay === undefined) && b.level > 0)
+          .map((b) => ({ id: b.id, level: b.level, prebuilt: b.prebuilt })),
+        pop: sectorLifeForBattle.pop,
+        effects: sectorLifeForBattle.effectRows,
+      },
+      baseLifeCfg
+    );
+    allySize = Math.max(
+      1,
+      Math.min(battleCeiling, allySize + bandRes.band.allyShips)
+    ) as BattleSize;
+    const bandEnemyShipPct =
+      bandRes.band.enemyShipPct + sectorLifeMods.enemyShipPct;
+    if (bandEnemyShipPct !== 0) {
+      enemySize = applyEnemyCountBonus(
+        enemySize,
+        bandEnemyShipPct,
+        battleCeiling,
+        true
+      ) as BattleSize;
+    }
+    bandEnemyGearPlus = bandRes.band.enemyGear;
+  }
+
+  const squadSize: BattleSize = allySize;
+  const allyFormationConfig = scaleFormationConfigForSideSize(
+    formationConfig,
+    allySize
+  );
+  const enemyFormationConfig = scaleFormationConfigForSideSize(
+    formationConfig,
+    enemySize
+  );
+  const activeGear = pilot.gears[pilot.activeGearId];
+  const classIds = MECH_CLASS_LIST.map((c) => c.id);
+
+  // 1. Player's Deployed Gear (per-Gear level, stats, equipment, passives, and 6-slot skill bar)
+  const playerEquipBonuses = sumGearEquipmentStats(
+    activeGear,
+    pilot.inventory,
+    adminConfig,
+    pilot.warehouse
+  );
+  const playerTraits = sumGearSpecialTraits(
+    activeGear,
+    pilot.inventory,
+    adminConfig,
+    pilot.warehouse
+  );
+  const playerPassives = applyPilotBuffsToPassives(
+    getGearPassiveBonuses(activeGear, adminConfig),
+    pilot.activeBuffs,
+    adminConfig
+  );
+
+  const savedFormation = Array.isArray(pilot.squadFormation)
+    ? pilot.squadFormation
+    : [];
+  const savedPlayerSlot = savedFormation.find((u) => u.isPlayer);
+
+  const playerUnit = buildCombatUnit({
+    id: 'ally_player',
+    name: pilot.name.trim() || 'Vance',
+    callsign: savedPlayerSlot?.callsign ?? 'Lead-1',
+    side: 'ally',
+    row: savedPlayerSlot?.row ?? 'front',
+    formationCol: 0,
+    hasLongRangeWeapon: Boolean(playerTraits.longRange),
+    accuracyPct: Math.min(
+      BALANCE_CONFIG.maxAccuracyPct,
+      Math.max(0, playerTraits.accuracyPct ?? 0)
+    ),
+    detectsStealth: Boolean(playerTraits.detectStealth),
+    isPlayer: true,
+    classId: activeGear.classId,
+    level: activeGear.level,
+    skillLevel: 1,
+    skillLevels: { ...activeGear.skillLevels },
+    equippedSkillIds: [...activeGear.equippedSkillBar],
+    allocatedPoints: activeGear.allocatedPoints,
+    equipmentBonuses: playerEquipBonuses,
+    specialTraits: playerTraits,
+    passives: playerPassives,
+    adminConfig,
+    eventMods: allyEventMods,
+  });
+
+  // 2. AI Ally Wingmen (matching effectiveSquadCount - 1)
+  const usedNames = new Set<string>([playerUnit.name]);
+  const usedCallsigns = new Set<string>([playerUnit.callsign]);
+  const savedWingmen = savedFormation.filter((u) => !u.isPlayer);
+  const rawAllyUnits: CombatUnit[] = [playerUnit];
+  const npcBuffLogs: CombatLogEntry[] = [];
+  const pushNpcBuffLog = (
+    unit: CombatUnit,
+    buffs: Partial<Record<BuffCardKind, ActiveBuffEntry>>
+  ) => {
+    const parts: string[] = [];
+    for (const kind of NPC_BUFF_CARD_KINDS) {
+      const entry = buffs[kind];
+      if (entry && entry.battles > 0 && entry.tier > 0) {
+        parts.push(`${kind}:${entry.tier}`);
+      }
+    }
+    if (parts.length === 0) return;
+    const actorLogName = displayUnitName(unit, 'ally');
+    npcBuffLogs.push({
+      id: nextId('log'),
+      round: 1,
+      actorName: actorLogName,
+      actorSide: unit.side,
+      actorIsPlayer: false,
+      actorIsBoss: unit.isBoss,
+      tag: 'SYSTEM',
+      templateKey: 'log.npcBuffCards',
+      params: {
+        actor: actorLogName,
+        cards: parts.join(','),
+      },
+    });
+  };
+
+  const savedTakeCount = Math.min(savedWingmen.length, Math.max(0, allySize - 1));
+  const extraNpcCount = Math.max(0, allySize - 1 - savedTakeCount);
+  const extraNpcClasses =
+    extraNpcCount > 0
+      ? pickNpcFillClasses(
+          extraNpcCount,
+          savedWingmen.slice(0, savedTakeCount).map((u) => u.classId),
+          allySize,
+          activeGear.classId
+        )
+      : [];
+  const maxLvCap = getMaxLevel();
+
+  for (let i = 0; i < allySize - 1; i++) {
+    const savedSlot = i < savedTakeCount ? savedWingmen[i] : undefined;
+    const remainingNames = ALLY_PILOT_POOL.firstNames.filter(
+      (n) => !usedNames.has(n)
+    );
+    const pilotName =
+      savedSlot?.name && !usedNames.has(savedSlot.name)
+        ? savedSlot.name
+        : remainingNames.length > 0
+        ? randomItem(remainingNames, rng)
+        : `Wingman-${i + 1}`;
+    usedNames.add(pilotName);
+
+    const remainingCallsigns = ALLY_PILOT_POOL.callsigns.filter(
+      (c) => !usedCallsigns.has(c)
+    );
+    const callsign =
+      savedSlot?.callsign && !usedCallsigns.has(savedSlot.callsign)
+        ? savedSlot.callsign
+        : remainingCallsigns.length > 0
+        ? randomItem(remainingCallsigns, rng)
+        : `Wing-${i + 1}`;
+    usedCallsigns.add(callsign);
+
+    const allyClass: MechClassId = savedSlot
+      ? savedSlot.classId
+      : extraNpcClasses[i - savedTakeCount] ?? randomItem(classIds, rng);
+    const levelJitter = savedSlot
+      ? Math.floor(rng() * 3) - 1
+      : Math.floor(rng() * 5) - 2;
+    const allyLevel = Math.min(
+      maxLvCap,
+      Math.max(1, activeGear.level + levelJitter)
+    );
+    const allyNpcBuffs = rollNpcBuffCards(
+      rng,
+      'ally',
+      allyLevel,
+      false,
+      false,
+      adminConfig
+    );
+    const defaultRowForClass: CombatRow =
+      allyClass === 'siege'
+        ? 'front'
+        : allyClass === 'support'
+        ? 'back'
+        : 'middle';
+    const allyUnit = buildCombatUnit({
+      id: savedSlot?.id ?? `ally_npc_${i + 1}`,
+      name: pilotName,
+      callsign,
+      side: 'ally',
+      row: savedSlot?.row ?? defaultRowForClass,
+      formationCol: 0,
+      isPlayer: false,
+      classId: allyClass,
+      level: allyLevel,
+      allocatedPoints: generateNpcAllocations(allyClass, allyLevel, rng),
+      npcBuffs: allyNpcBuffs,
+      adminConfig,
+      eventMods: allyEventMods,
+    });
+    pushNpcBuffLog(allyUnit, allyNpcBuffs);
+    rawAllyUnits.push(allyUnit);
+  }
+
+  // Place player squadron into the 3 rows:
+  // - If user customized their formation in Garage, keep their row choices while enforcing capacities.
+  // - Otherwise, run class-based auto-placement (Siege->front, Striker/Interceptor->middle, Support->back).
+  let allyUnits: CombatUnit[] =
+    pilot.formationCustomized && savedFormation.length > 0
+      ? enforceFormationCapacities(rawAllyUnits, allyFormationConfig)
+      : autoPlaceFormation(rawAllyUnits, allyFormationConfig);
+
+  // Optional Pilot-for-Hire: joins as an EXTRA veteran wingman placed into an open row by class preference!
+  if (pilot.hiredWingman) {
+    const hiredLv = Math.max(1, activeGear.level + pilot.hiredWingman.bonusLevel);
+    const allyRowCounts = getRowCounts(allyUnits);
+    const mercRow = pickRowForClass(
+      pilot.hiredWingman.classId,
+      allyRowCounts,
+      allyFormationConfig
+    );
+    const mercBuffs = rollNpcBuffCards(
+      rng,
+      'ally',
+      hiredLv,
+      false,
+      false,
+      adminConfig
+    );
+    const mercUnit = buildCombatUnit({
+      id: 'ally_hired_merc',
+      name: pilot.hiredWingman.callsign,
+      callsign: 'MERC',
+      side: 'ally',
+      row: mercRow,
+      formationCol: 0,
+      isPlayer: false,
+      classId: pilot.hiredWingman.classId,
+      level: hiredLv,
+      allocatedPoints: generateNpcAllocations(
+        pilot.hiredWingman.classId,
+        hiredLv,
+        rng
+      ),
+      npcBuffs: mercBuffs,
+      adminConfig,
+      eventMods: allyEventMods,
+    });
+    pushNpcBuffLog(mercUnit, mercBuffs);
+    allyUnits = assignFormationColumns([
+      ...allyUnits,
+      mercUnit,
+    ]);
+  }
+
+  // Optional Engineer Field Overcharge: +25% starting Shield on Allied wing for this battle
+  if (pilot.engineerShieldBoost) {
+    for (let i = 0; i < allyUnits.length; i++) {
+      const u = allyUnits[i];
+      const boostedMax = Math.round(u.derived.maxShield * 1.25);
+      allyUnits[i] = {
+        ...u,
+        derived: { ...u.derived, maxShield: boostedMax },
+        shield: boostedMax,
+      };
+    }
+  }
+
+  // 3. Hostile Squadron (3-row auto-placement with small random variation)
+  const roster =
+    ARCHETYPE_ROSTER_BY_SIZE[enemySize] ??
+    pickEnemyArchetypesForSize(enemySize, sector.hostileGarrison);
+  const rawEnemyUnits: CombatUnit[] = [];
+  const hasLevelOverride =
+    adminConfig?.battleLevelOffsetOverride !== undefined &&
+    adminConfig?.battleLevelOffsetOverride !== null;
+  const normalLevelKind =
+    resolvedKind === 'event' && isPirateIncidentId(sourceId)
+      ? 'pirate'
+      : resolvedKind;
+  const normalRolledOffset = hasLevelOverride
+    ? adminConfig!.battleLevelOffsetOverride!
+    : rollEnemyLevelOffset(normalLevelKind, adminConfig?.enemyLevel, rng);
+  let bossRolledOffset: number | null = null;
+  const enemyGearPlus =
+    getActiveModifiers('enemyGear', 'enemy', eventCtx).percent +
+    bandEnemyGearPlus;
+
+  for (let i = 0; i < enemySize; i++) {
+    const archetype = roster[i % roster.length];
+    const archDef = ENEMY_ARCHETYPE_DEFS[archetype];
+    const isBoss = (sector.hasBoss || Boolean(adminConfig?.forceBoss)) && i === 0;
+    const isStructure =
+      isBoss || (enemySize >= 6 && archetype === 'gunship' && i === 2);
+    const prefix = randomItem(ENEMY_PREFIXES, rng);
+    const baseName = isBoss
+      ? randomItem(archDef.bossNames, rng)
+      : isStructure
+      ? 'Defense Turret'
+      : randomItem(archDef.names, rng);
+    let effectiveLevelOffset: number;
+    if (hasLevelOverride) {
+      effectiveLevelOffset = adminConfig!.battleLevelOffsetOverride!;
+    } else if (isBoss) {
+      if (bossRolledOffset === null) {
+        bossRolledOffset = rollEnemyLevelOffset(
+          'boss',
+          adminConfig?.enemyLevel,
+          rng
+        );
+      }
+      effectiveLevelOffset = bossRolledOffset + sector.levelOffset;
+    } else {
+      effectiveLevelOffset = normalRolledOffset + sector.levelOffset;
+    }
+    const unitJitter = isBoss
+      ? 0
+      : i === 0
+      ? 0
+      : Math.floor(rng() * 2) - (effectiveLevelOffset === 0 ? 1 : 0);
+    const rawEnemyLevel = activeGear.level + effectiveLevelOffset + unitJitter;
+    const enemyLevel = hasLevelOverride
+      ? Math.max(1, rawEnemyLevel)
+      : clampEnemyLevel(rawEnemyLevel, adminConfig?.enemyLevel);
+
+    const clampedEnemyLevel = applyEnemyGearBonus(
+      Math.max(1, enemyLevel),
+      enemyGearPlus
+    );
+    const enemyNpcBuffs = rollNpcBuffCards(
+      rng,
+      'enemy',
+      clampedEnemyLevel,
+      isBoss,
+      isStructure,
+      adminConfig
+    );
+    const enemyUnit = buildCombatUnit({
+      id: `enemy_${i + 1}`,
+      name: `${prefix} ${baseName}`,
+      callsign: isBoss ? 'BOSS' : isStructure ? `Turret-${i + 1}` : `Hostile-${i + 1}`,
+      side: 'enemy',
+      row: 'front',
+      formationCol: 0,
+      hasLongRangeWeapon: archetype === 'sniper',
+      isPlayer: false,
+      classId: archDef.classId,
+      archetype,
+      isBoss,
+      isStructure,
+      level: clampedEnemyLevel,
+      allocatedPoints: generateNpcAllocations(
+        archDef.classId,
+        clampedEnemyLevel,
+        rng
+      ),
+      npcBuffs: enemyNpcBuffs,
+      adminConfig,
+      eventMods: enemyEventMods,
+    });
+    pushNpcBuffLog(enemyUnit, enemyNpcBuffs);
+    rawEnemyUnits.push(enemyUnit);
+  }
+
+  const enemyUnits: CombatUnit[] = autoPlaceFormation(
+    rawEnemyUnits,
+    enemyFormationConfig,
+    { rng, randomVariation: 0.25 }
+  );
+
+  // LIFE-4 ITEM 2: Garrison & chi viện extra tagged allies (appended AFTER all existing unit init rolls)
+  let garrisonJoined = 0;
+  let chiVienEntries: BattleChiVienEntry[] = [];
+  if (
+    baseLifeCfg?.switches.life &&
+    (baseLifeCfg.switches.garrison || baseLifeCfg.switches.chiVien)
+  ) {
+    let remainingAllySlots = Math.max(0, battleCeiling - allyUnits.length);
+    const extraSpawnSpecs: Array<{
+      sourceId: string;
+      level: number;
+      isChiVien: boolean;
+      idx: number;
+    }> = [];
+
+    if (
+      baseLifeCfg.switches.garrison &&
+      resolvedKind === 'defend' &&
+      sectorBaseRuntimeForLife?.faction === 'allied' &&
+      sectorLifeForBattle &&
+      remainingAllySlots > 0
+    ) {
+      const readyTotal =
+        Math.max(0, sectorLifeForBattle.garrison.ready) +
+        Math.max(0, sectorLifeForBattle.support.ready);
+      const joinCap = Math.max(
+        0,
+        Math.floor(baseLifeCfg.garrison.joinDefendMax)
+      );
+      garrisonJoined = Math.min(readyTotal, joinCap, remainingAllySlots);
+      remainingAllySlots -= garrisonJoined;
+      const defendMods = getBaseModifiers(
+        {
+          baseType: sector.baseType,
+          tier: sectorLifeForBattle.tier,
+          traits: sectorLifeForBattle.traits,
+          buildings: sectorLifeForBattle.buildings
+            .filter(
+              (b) =>
+                (b.doneDay === null || b.doneDay === undefined) && b.level > 0
+            )
+            .map((b) => ({ id: b.id, level: b.level, prebuilt: b.prebuilt })),
+          pop: sectorLifeForBattle.pop,
+          garrison: sectorLifeForBattle.garrison,
+          support: sectorLifeForBattle.support,
+          effects: sectorLifeForBattle.effectRows,
+        },
+        baseLifeCfg
+      );
+      const garrisonLv = Math.max(
+        1,
+        activeGear.level - 2 + defendMods.effectiveTier
+      );
+      for (let g = 0; g < garrisonJoined; g++) {
+        extraSpawnSpecs.push({
+          sourceId: sector.id,
+          level: garrisonLv,
+          isChiVien: false,
+          idx: g,
+        });
+      }
+    }
+
+    if (
+      baseLifeCfg.switches.chiVien &&
+      matchedSector &&
+      (resolvedKind === 'defend' || resolvedKind === 'assault')
+    ) {
+      const chiVienRoll = rollChiVienForBattle(
+        pilot,
+        sector.id,
+        baseLifeCfg,
+        rng
+      );
+      const arrivedCountById = new Map<string, number>();
+      for (const sender of chiVienRoll.arrivedBySender) {
+        const toAdd = Math.min(sender.count, remainingAllySlots);
+        remainingAllySlots -= toAdd;
+        arrivedCountById.set(sender.id, toAdd);
+        const senderLv = Math.max(1, activeGear.level - 2 + sender.tier);
+        for (let c = 0; c < toAdd; c++) {
+          extraSpawnSpecs.push({
+            sourceId: sender.id,
+            level: senderLv,
+            isChiVien: true,
+            idx: c,
+          });
+        }
+      }
+      chiVienEntries = chiVienRoll.entries.map((e) => {
+        if (!e.arrived) return e;
+        const actual = arrivedCountById.get(e.id) ?? 0;
+        return { id: e.id, n: actual, arrived: actual > 0 };
+      });
+    }
+
+    if (extraSpawnSpecs.length > 0) {
+      const expandedAllyFormationCfg = scaleFormationConfigForSideSize(
+        formationConfig,
+        allyUnits.length + extraSpawnSpecs.length
+      );
+      const addedAllies: CombatUnit[] = [];
+      for (let k = 0; k < extraSpawnSpecs.length; k++) {
+        const spec = extraSpawnSpecs[k];
+        const unitClass = classIds[(allyUnits.length + k) % classIds.length];
+        const allyRowCounts = getRowCounts([...allyUnits, ...addedAllies]);
+        const unitRow = pickRowForClass(
+          unitClass,
+          allyRowCounts,
+          expandedAllyFormationCfg
+        );
+        const unitBuffs = rollNpcBuffCards(
+          rng,
+          'ally',
+          spec.level,
+          false,
+          false,
+          adminConfig
+        );
+        const pilotName =
+          ALLY_PILOT_POOL.firstNames[
+            (allyUnits.length + k) % ALLY_PILOT_POOL.firstNames.length
+          ] ?? `Garrison-${k + 1}`;
+        const built = buildCombatUnit({
+          id: spec.isChiVien
+            ? `ally_chivien_${spec.sourceId}_${spec.idx + 1}`
+            : `ally_garrison_${spec.idx + 1}`,
+          name: pilotName,
+          callsign: spec.isChiVien ? `CV-${spec.idx + 1}` : `GAR-${spec.idx + 1}`,
+          side: 'ally',
+          row: unitRow,
+          formationCol: 0,
+          isPlayer: false,
+          classId: unitClass,
+          level: spec.level,
+          allocatedPoints: generateNpcAllocations(unitClass, spec.level, rng),
+          npcBuffs: unitBuffs,
+          adminConfig,
+          eventMods: allyEventMods,
+        });
+        const taggedUnit: CombatUnit = pilot.engineerShieldBoost
+          ? {
+              ...built,
+              garrisonFrom: spec.sourceId,
+              derived: {
+                ...built.derived,
+                maxShield: Math.round(built.derived.maxShield * 1.25),
+              },
+              shield: Math.round(built.derived.maxShield * 1.25),
+            }
+          : {
+              ...built,
+              garrisonFrom: spec.sourceId,
+            };
+        pushNpcBuffLog(taggedUnit, unitBuffs);
+        addedAllies.push(taggedUnit);
+      }
+      allyUnits = assignFormationColumns([...allyUnits, ...addedAllies]);
+      allySize = Math.min(battleCeiling, allyUnits.length) as BattleSize;
+    }
+  }
+
+  const battleLifeInfo: BattleLifeInfo | undefined =
+    baseLifeCfg?.switches.life &&
+    sectorLifeForBattle &&
+    (baseLifeCfg.switches.security ||
+      baseLifeCfg.switches.garrison ||
+      baseLifeCfg.switches.chiVien)
+      ? {
+          band: getSecurityBand(sectorLifeForBattle.score, baseLifeCfg).band,
+          score: Math.round(sectorLifeForBattle.score),
+          garrisonJoined,
+          chiVien: chiVienEntries,
+        }
+      : undefined;
+
+  const rawUnits = [...allyUnits, ...enemyUnits];
+  const prestageCfg = sanitizePrestageConfig(adminConfig?.prestage);
+  const prestageResult = prestageCfg.enabled
+    ? applyPrestageBuffs(rawUnits, adminConfig)
+    : { units: rawUnits, appliedByUnit: {} };
+  const units = prestageResult.units;
+  const turnOrder = sortTurnOrder(units);
+  const placedPlayer =
+    units.find((u) => u.side === 'ally' && u.isPlayer) ??
+    units.find((u) => u.side === 'ally') ??
+    allyUnits[0];
+  const initialValidEnemies = placedPlayer
+    ? getValidEnemyTargets(units, placedPlayer, 'attack')
+    : enemyUnits;
+  const firstEnemyId = initialValidEnemies[0]?.id ?? enemyUnits[0]?.id ?? null;
+
+  const openingLog: CombatLogEntry = {
+    id: nextId('log'),
+    round: 1,
+    actorName: sector.name,
+    tag: 'SYSTEM',
+    templateKey: 'log.battleStart',
+    params: {
+      sectorId: sector.id,
+      difficulty: sector.difficulty,
+    },
+  };
+
+  const baseRuntime = pilot.baseStates?.[sector.id];
+  const sectorSupply = pilot.sectorSupply?.[sector.id] ?? 100;
+  const npcSupply = generateNpcSupplies(units, {
+    kind: resolvedKind,
+    difficulty: sector.difficulty,
+    cfg: adminConfig?.npcSupply,
+    supplyMaxPerTypePerBattle: adminConfig?.supplyMaxPerTypePerBattle,
+    templates: SUPPLY_TEMPLATES,
+    rng,
+    sectorSupply,
+    ownerFaction: baseRuntime?.faction,
+    baseStatus: baseRuntime?.status,
+    eventSupplyMult: 1,
+  });
+
+  const sectorSupplyLog: CombatLogEntry | null =
+    npcSupply !== undefined
+      ? {
+          id: nextId('log'),
+          round: 1,
+          actorName: sector.name,
+          tag: 'SYSTEM',
+          templateKey: 'log.sectorSupply',
+          params: {
+            n: Math.max(0, Math.min(100, Math.round(sectorSupply))),
+          },
+        }
+      : null;
+
+  const activeEventLogs: CombatLogEntry[] = activeEvents.map((ev) => ({
+    id: nextId('log'),
+    round: 1,
+    actorName: 'SYSTEM',
+    tag: 'SYSTEM',
+    templateKey: 'log.activeEvent',
+    params: {
+      eventId: ev.id,
+      nameVi: ev.nameVi,
+      nameEn: ev.nameEn,
+      mods: serializeEventModifiersForLog(ev.modifiers),
+    },
+  }));
+
+  const reinforcementLog: CombatLogEntry | null =
+    reinforcementCount > 0 && reinforcementSide
+      ? {
+          id: nextId('log'),
+          round: 1,
+          actorName: sector.name,
+          tag: 'SYSTEM',
+          templateKey: 'log.defenderReinforcements',
+          params: {
+            n: reinforcementCount,
+            side: reinforcementSide,
+          },
+        }
+      : null;
+
+  const enemyThreatLog: CombatLogEntry | null =
+    enemySize !== enemySizeBeforeThreat || enemyGearPlus !== 0
+      ? {
+          id: nextId('log'),
+          round: 1,
+          actorName: 'SYSTEM',
+          tag: 'SYSTEM',
+          templateKey: 'log.enemyThreat',
+          params: {
+            ...(enemySize !== enemySizeBeforeThreat
+              ? { from: enemySizeBeforeThreat, to: enemySize }
+              : {}),
+            ...(enemyGearPlus !== 0 ? { gear: enemyGearPlus } : {}),
+          },
+        }
+      : null;
+
+  const battleEventItems = activeEvents
+    .map((ev) => {
+      const battleMods = ev.modifiers.filter(isBattleRelevantModifier);
+      if (battleMods.length === 0) return null;
+      return {
+        nameVi: ev.nameVi,
+        nameEn: ev.nameEn,
+        mods: serializeEventModifiersForLog(battleMods),
+      };
+    })
+    .filter(
+      (item): item is { nameVi: string; nameEn: string; mods: string } =>
+        item !== null
+    );
+
+  const battleEventsAppliedLog: CombatLogEntry | null =
+    battleEventItems.length > 0
+      ? {
+          id: nextId('log'),
+          round: 1,
+          actorName: 'SYSTEM',
+          tag: 'SYSTEM',
+          templateKey: 'log.battleEventsApplied',
+          params: {
+            eventsJson: JSON.stringify(battleEventItems),
+          },
+        }
+      : null;
+
+  const baseInitialLog = [
+    ...(sectorSupplyLog ? [sectorSupplyLog] : []),
+    openingLog,
+    ...(reinforcementLog ? [reinforcementLog] : []),
+    ...(enemyThreatLog ? [enemyThreatLog] : []),
+    ...activeEventLogs,
+    ...(battleEventsAppliedLog ? [battleEventsAppliedLog] : []),
+    ...npcBuffLogs,
+  ];
+  const initialEnrageLogs = buildEnrageActivationLogs(
+    1,
+    adminConfig,
+    baseInitialLog
+  );
+
+  const voiceSeed = deriveBattleVoiceSeed(
+    `${pilot.name}|${sector.id}|${resolvedKind}|${units
+      .map((u) => `${u.id}:${u.name}:${u.derived.maxHp}:${u.derived.attackPower}`)
+      .join(',')}`
+  );
+  const voiceConfig = sanitizeVoiceConfig(adminConfig?.voice);
+
+  const initialBattle: BattleState = {
+    sectorId: sector.id,
+    kind: resolvedKind,
+    sourceId: sourceId ?? null,
+    ...(rewardMult !== undefined ? { rewardMult } : {}),
+    deployedGearId: activeGear.classId,
+    squadSize,
+    allySize,
+    enemySize,
+    units,
+    turnOrder,
+    activeTurnIndex: 0,
+    round: 1,
+    turnCounter: 0,
+    selectedTargetId: firstEnemyId,
+    selectedAllyTargetId: placedPlayer.id,
+    lastPlayerTargetId: null,
+    autoStopNotice: null,
+    wingmanChat: null,
+    log: [...baseInitialLog, ...initialEnrageLogs],
+    events: [],
+    roundSnapshots: [createRoundHpSnapshot(1, units)],
+    popups: [],
+    fxEvents: [],
+    explodedUnitIds: [],
+    supplyByUnit: {},
+    ...(npcSupply !== undefined ? { npcSupply } : {}),
+    turnStep2Used: 0,
+    turnLockedSkillIds: [],
+    prestage: {
+      active: prestageCfg.enabled,
+      appliedByUnit: prestageResult.appliedByUnit,
+    },
+    voice: createInitialBattleVoiceState(voiceSeed, voiceConfig),
+    ...(battleLifeInfo ? { lifeInfo: battleLifeInfo } : {}),
+    ...(activeEvents.length > 0
+      ? { activeEventIds: activeEvents.map((ev) => ev.id) }
+      : {}),
+    ...(nowMs !== undefined ? { startedAtMs: nowMs } : {}),
+    ...(battleWorldDay !== undefined
+      ? { startedAtWorldDay: battleWorldDay }
+      : {}),
+    isResolving: false,
+    summary: null,
+  };
+
+  return emitStartTauntVoice(initialBattle);
+}

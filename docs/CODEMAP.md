@@ -947,4 +947,7 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/engine/combatStats.ts — REF-A move-only extraction of unit status/stat helpers, `NPC_ROLE_SKILL_PRIORITY`, `buildNpcSkillLoadout`, and `buildCombatUnit` from `combat.ts`
 - src/engine/__tests__/refA.test.ts — REF-A re-export smoke test verifying every moved symbol on `src/engine/combat.ts`
 - src/engine/combatUtil.ts — REF-B shared byte-identical helpers (`nextId` with single `uidCounter`, `randomItem`, `randomVariance`) extracted from `combat.ts`
+- src/engine/combatTargeting.ts — REF-C PART A move-only extraction of targeting (`getTargetableOpponents`, `isRangedUnit`, `isLongRangeAction`, `getValidEnemyTargets`, `getValidAllyTargets`, `getAdjacentUnits`, `hydrateFxUnits`), shield/damage (`applyShieldThenHull`, `applyDamageToUnit`, `applyShieldCracked`, interfaces), and `removeStatus` from `combat.ts`
+- src/engine/combatInit.ts — REF-C PART B move-only extraction of `ARCHETYPE_ROSTER_BY_SIZE`, `getEnemyArchetypeRoster`, and `createInitialBattleState` (+ `pushNpcBuffLog`) from `combat.ts`
+- src/engine/__tests__/refC.test.ts — REF-C re-export smoke test verifying every PART A & PART B moved symbol on `src/engine/combat.ts`
 
