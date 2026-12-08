@@ -327,9 +327,9 @@ describe('TASK LIFE-7a — BaseScreen shell + Tổng quan tab', () => {
       container.querySelectorAll('[data-testid^="base-overview-news-item-"]')
     );
     expect(newsItems.length).toBe(5);
-    expect(newsItems[0].textContent).toContain('Ngày 7');
-    expect(newsItems[4].textContent).toContain('Ngày 3');
-    expect(newsItems.some((el) => el.textContent?.includes('Ngày 1'))).toBe(false);
+    expect(newsItems[0].textContent).toContain('08/01/2150');
+    expect(newsItems[4].textContent).toContain('04/01/2150');
+    expect(newsItems.some((el) => el.textContent?.includes('02/01/2150'))).toBe(false);
     expect(newsItems.some((el) => el.textContent?.includes('other_sector_x'))).toBe(false);
   });
 });

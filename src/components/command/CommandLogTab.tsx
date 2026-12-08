@@ -98,13 +98,14 @@ export function CommandLogTab() {
             {entries.map((entry, idx) => (
               <li
                 key={`${entry.day}-${entry.kind}-${entry.sectorId}-${idx}`}
-                className="text-xs sm:text-sm text-slate-200 border-b border-slate-800/60 pb-2 last:border-b-0 last:pb-0 break-words"
+                className="min-h-[44px] sm:min-h-0 flex items-center text-xs sm:text-sm text-slate-200 border-b border-slate-800/60 py-2 sm:py-0 sm:pb-2 first:pt-0 last:border-b-0 last:pb-0 break-words min-w-0"
               >
                 <NewsLineWithBaseChips
                   entry={entry}
                   bands={lifeCfg.security.bands}
                   lang={lang}
                   t={t}
+                  worldTime={adminConfig?.worldTime}
                 />
               </li>
             ))}

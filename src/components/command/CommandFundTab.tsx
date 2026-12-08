@@ -7,6 +7,14 @@ import { useI18n } from '../../i18n';
 import type { TranslationKey } from '../../i18n/en';
 import { useGameStore } from '../../store/useGameStore';
 import type { NationLedgerEntry } from '../../types/game';
+import { formatWorldDateFull } from '../../utils/worldDateFormat';
+import {
+  getLedgerAmountTrend,
+  NEWS_KIND_STYLES,
+  NEWS_TONE_CLASSES,
+  NEWS_TREND_CLASSES,
+  NEWS_TREND_ICON,
+} from '../../utils/newsKindStyle';
 import { BaseLinkChip, safeGetSectorDisplayName } from './BaseLinkChip';
 
 const MAX_TRANSFER_AMOUNT = 999_999_999;
@@ -587,11 +595,18 @@ export function CommandFundTab() {
                   <li
                     key={row.key}
                     data-testid={`command-fund-ledger-row-${idx}`}
-                    className="py-2 first:pt-0 last:pb-0 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm min-w-0"
+                    className="min-h-[44px] sm:min-h-0 py-2 first:pt-0 last:pb-0 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm min-w-0"
                   >
-                    <div className="flex flex-wrap items-center gap-2 min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                      <span
+                        aria-hidden="true"
+                        data-testid="ledger-row-kind-icon"
+                        className={`material-symbols-outlined text-[16px] leading-none select-none shrink-0 ${NEWS_TONE_CLASSES.good}`}
+                      >
+                        {NEWS_KIND_STYLES.economy.icon}
+                      </span>
                       <span className="font-mono-nums text-xs text-slate-400 whitespace-nowrap">
-                        {t('command.fund.dayLabel', { day: row.day })}
+                        {formatWorldDateFull(row.day, worldTimeCfg, lang)}
                       </span>
                       {renderWithBaseChip(
                         sentenceKey,
@@ -599,8 +614,15 @@ export function CommandFundTab() {
                         row.sectorId
                       )}
                     </div>
-                    <span className="font-mono-nums font-semibold whitespace-nowrap text-emerald-300">
-                      {row.amountsText}
+                    <span className="inline-flex items-center gap-1 font-mono-nums font-semibold whitespace-nowrap text-emerald-300">
+                      <span
+                        aria-hidden="true"
+                        data-testid="ledger-row-trend-arrow"
+                        className={`material-symbols-outlined text-[14px] leading-none select-none shrink-0 ${NEWS_TREND_CLASSES.up}`}
+                      >
+                        {NEWS_TREND_ICON.up}
+                      </span>
+                      <span>{row.amountsText}</span>
                     </span>
                   </li>
                 );
@@ -689,16 +711,31 @@ export function CommandFundTab() {
                 entry.detail.length > 0;
               const isExpanded = Boolean(expandedSalaryKeys[row.key]);
 
+              const ledgerTrend = getLedgerAmountTrend(entry.amount);
+              const ledgerIconTone =
+                ledgerTrend === 'up'
+                  ? NEWS_TONE_CLASSES.good
+                  : ledgerTrend === 'down'
+                    ? NEWS_TONE_CLASSES.bad
+                    : NEWS_TONE_CLASSES.info;
+
               return (
                 <li
                   key={row.key}
                   data-testid={`command-fund-ledger-row-${idx}`}
-                  className="py-2 first:pt-0 last:pb-0 flex flex-col gap-1.5 text-xs sm:text-sm min-w-0"
+                  className="min-h-[44px] sm:min-h-0 py-2 first:pt-0 last:pb-0 flex flex-col justify-center gap-1.5 text-xs sm:text-sm min-w-0"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
-                    <div className="flex flex-wrap items-center gap-2 min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                      <span
+                        aria-hidden="true"
+                        data-testid="ledger-row-kind-icon"
+                        className={`material-symbols-outlined text-[16px] leading-none select-none shrink-0 ${ledgerIconTone}`}
+                      >
+                        {NEWS_KIND_STYLES.economy.icon}
+                      </span>
                       <span className="font-mono-nums text-xs text-slate-400 whitespace-nowrap">
-                        {t('command.fund.dayLabel', { day: entry.day })}
+                        {formatWorldDateFull(entry.day, worldTimeCfg, lang)}
                       </span>
                       {renderEntryText()}
                       {hasSalaryDetail && (
@@ -722,11 +759,22 @@ export function CommandFundTab() {
                       )}
                     </div>
                     <span
-                      className={`font-mono-nums font-semibold whitespace-nowrap ${
+                      className={`inline-flex items-center gap-1 font-mono-nums font-semibold whitespace-nowrap ${
                         isGain ? 'text-emerald-300' : 'text-rose-300'
                       }`}
                     >
-                      {formatSignedCrValue(entry.amount, locale)} {unit}
+                      {ledgerTrend !== null && (
+                        <span
+                          aria-hidden="true"
+                          data-testid="ledger-row-trend-arrow"
+                          className={`material-symbols-outlined text-[14px] leading-none select-none shrink-0 ${NEWS_TREND_CLASSES[ledgerTrend]}`}
+                        >
+                          {NEWS_TREND_ICON[ledgerTrend]}
+                        </span>
+                      )}
+                      <span>
+                        {formatSignedCrValue(entry.amount, locale)} {unit}
+                      </span>
                     </span>
                   </div>
                   {hasSalaryDetail && isExpanded && (

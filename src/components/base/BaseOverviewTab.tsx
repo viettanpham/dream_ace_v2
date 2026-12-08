@@ -22,7 +22,7 @@ import {
 } from '../../engine/baseSiege';
 import { useI18n } from '../../i18n';
 import { useShowAdditionalInfo } from '../../utils/showAdditionalInfo';
-import { formatWorldNewsEntry } from '../../utils/worldNewsFormat';
+import { NewsLineContent } from '../NewsLineContent';
 import { PilotThumbImage, useRosterThumbLookup } from '../library/PilotThumbImage';
 
 export interface BaseOverviewTabProps {
@@ -382,13 +382,15 @@ export function BaseOverviewTab({
                 <li
                   key={`${entry.day}-${entry.kind}-${entry.sectorId}-${idx}`}
                   data-testid={`base-overview-news-item-${idx}`}
-                  className="text-xs text-slate-200 leading-relaxed rounded border border-slate-800/80 bg-[#090E18] px-2.5 py-2 break-words"
+                  className="min-h-[44px] sm:min-h-0 flex items-center text-xs text-slate-200 leading-relaxed rounded border border-slate-800/80 bg-[#090E18] px-2.5 py-2 break-words min-w-0"
                 >
-                  {formatWorldNewsEntry(entry, {
-                    lang,
-                    t,
-                    bands: baseLifeCfg.security.bands,
-                  })}
+                  <NewsLineContent
+                    entry={entry}
+                    bands={baseLifeCfg.security.bands}
+                    lang={lang}
+                    t={t}
+                    worldTime={adminConfig?.worldTime}
+                  />
                 </li>
               ))}
             </ul>

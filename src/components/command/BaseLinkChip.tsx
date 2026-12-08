@@ -1,4 +1,3 @@
-import { Fragment } from 'react';
 import { getSecurityBand } from '../../engine/baseLife';
 import { sanitizeBaseLifeConfig } from '../../engine/baseLifeConfig';
 import { isVisible } from '../../engine/frontline';
@@ -8,11 +7,10 @@ import type {
   BaseLifeSecurityBand,
   Language,
   WorldNewsEntry,
+  WorldTimeConfig,
 } from '../../types/game';
-import {
-  formatWorldNewsEntry,
-  type WorldNewsTranslateFn,
-} from '../../utils/worldNewsFormat';
+import type { WorldNewsTranslateFn } from '../../utils/worldNewsFormat';
+import { NewsLineContent } from '../NewsLineContent';
 
 export function safeGetSectorDisplayName(
   lang: Language,
@@ -88,6 +86,7 @@ export interface NewsLineWithBaseChipsProps {
   bands: readonly BaseLifeSecurityBand[];
   lang: Language;
   t: WorldNewsTranslateFn;
+  worldTime?: Partial<WorldTimeConfig> | null;
 }
 
 export function NewsLineWithBaseChips({
@@ -95,78 +94,16 @@ export function NewsLineWithBaseChips({
   bands,
   lang,
   t,
+  worldTime,
 }: NewsLineWithBaseChipsProps) {
-  const formatted = formatWorldNewsEntry(entry, { lang, t, bands });
-
-  const rawCandidates: NameCandidate[] = [];
-  const seenIds = new Set<string>();
-  for (const id of [entry.sectorId, entry.otherId]) {
-    if (!id || seenIds.has(id)) continue;
-    seenIds.add(id);
-    const name = safeGetSectorDisplayName(lang, id);
-    if (name && formatted.includes(name)) {
-      rawCandidates.push({ id, name });
-    }
-  }
-
-  if (rawCandidates.length === 0) {
-    return <span>{formatted}</span>;
-  }
-
-  // Prefer longer base display names first so overlapping prefixes match accurately.
-  rawCandidates.sort((a, b) => b.name.length - a.name.length);
-
-  const parts: Array<{ type: 'text'; value: string } | { type: 'chip'; id: string; name: string }> = [];
-  let cursor = 0;
-
-  while (cursor < formatted.length) {
-    let bestIdx = -1;
-    let bestCandidate: NameCandidate | null = null;
-
-    for (const candidate of rawCandidates) {
-      const idx = formatted.indexOf(candidate.name, cursor);
-      if (idx === -1) continue;
-      if (
-        bestIdx === -1 ||
-        idx < bestIdx ||
-        (idx === bestIdx &&
-          bestCandidate &&
-          candidate.name.length > bestCandidate.name.length)
-      ) {
-        bestIdx = idx;
-        bestCandidate = candidate;
-      }
-    }
-
-    if (bestIdx === -1 || !bestCandidate) {
-      parts.push({ type: 'text', value: formatted.slice(cursor) });
-      break;
-    }
-
-    if (bestIdx > cursor) {
-      parts.push({ type: 'text', value: formatted.slice(cursor, bestIdx) });
-    }
-    parts.push({
-      type: 'chip',
-      id: bestCandidate.id,
-      name: bestCandidate.name,
-    });
-    cursor = bestIdx + bestCandidate.name.length;
-  }
-
   return (
-    <span className="inline-flex flex-wrap items-center gap-1 leading-relaxed">
-      {parts.map((part, idx) =>
-        part.type === 'text' ? (
-          <Fragment key={`t-${idx}`}>{part.value}</Fragment>
-        ) : (
-          <BaseLinkChip
-            key={`c-${idx}-${part.id}`}
-            sectorId={part.id}
-            label={part.name}
-          />
-        )
-      )}
-    </span>
+    <NewsLineContent
+      entry={entry}
+      bands={bands}
+      lang={lang}
+      t={t}
+      worldTime={worldTime}
+      showBaseChips
+    />
   );
 }

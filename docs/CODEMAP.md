@@ -914,3 +914,22 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/i18n/en.ts — BATCH-7 added matching English translations for `garage.*` slim summary/toggle and `gear.chooserTitle`
 - src/components/__tests__/batch7.test.tsx — BATCH-7 4 tests covering `GearChooserBar` chips/selected style, `selectActiveGear` spy + locked price, `GarageView` slim active-GEAR bar, and `Chi tiết` toggle
 - src/components/__tests__/garageCharacterU2a.test.tsx — BATCH-7 updated test 2 to click `total-stats-detail-toggle` before asserting total-stats legend/segments/detail rows
+- src/utils/worldDateFormat.ts — BATCH-8 pure `worldDayToDate`, `formatWorldDateFull`, `formatWorldMonthYear`, `formatWorldTermRange` reusing `worldClockView` math
+- src/utils/worldNewsFormat.ts — BATCH-8 added optional `opts.worldTime` and `formatWorldNewsParts()` using `formatWorldDateFull`
+- src/utils/newsKindStyle.ts — BATCH-8 added `NEWS_KIND_STYLES` (all 13 `WorldNewsKind`s), tone/trend classes, `getNewsTrend()`, `getNewsEntryStyle()`, `getLedgerAmountTrend()`
+- src/components/NewsLineContent.tsx — BATCH-8 shared news row renderer (`[kind icon]` `[grey small date]` `[text + inline trend arrow + optional BaseLinkChip]`)
+- src/components/command/BaseLinkChip.tsx — BATCH-8 delegated `NewsLineWithBaseChips` to `<NewsLineContent showBaseChips />` with `worldTime`
+- src/components/MapView.tsx — BATCH-8 switched intel news buttons to `<NewsLineContent />` and formatted `map.monthReport.title` with `formatWorldMonthYear`
+- src/components/base/BaseOverviewTab.tsx — BATCH-8 switched `base-overview-news-item-*` rows to `<NewsLineContent />` with 44px phone height
+- src/components/command/CommandOverviewTab.tsx — BATCH-8 passed `worldTime` to `NewsLineWithBaseChips` and enforced 44px phone row height
+- src/components/command/CommandLogTab.tsx — BATCH-8 passed `worldTime` to `NewsLineWithBaseChips` and enforced 44px phone row height
+- src/components/command/CommandIntelTab.tsx — BATCH-8 formatted Chấp chính leader history range with `formatWorldTermRange`
+- src/components/command/CommandPolicyTab.tsx — BATCH-8 formatted `nextProposal` month with `formatWorldMonthYear`
+- src/components/command/CommandFundTab.tsx — BATCH-8 formatted ledger row dates with `formatWorldDateFull` and added `payments` icon + colored `arrow_upward`/`arrow_downward` arrows
+- src/components/SaveTransferSection.tsx — BATCH-8 formatted import confirmation `campaignMonth` with `formatWorldMonthYear`
+- src/i18n/vi.ts — BATCH-8 updated `command.intel.historyItem` to `'Nhiệm kỳ {range}'` while preserving legacy keys
+- src/i18n/en.ts — BATCH-8 updated `command.intel.historyItem` to `'Term {range}'` while preserving legacy keys
+- src/components/__tests__/batch8.test.tsx — BATCH-8 4 tests covering `worldDateFormat`/`formatClockDateTime` parity, `pop_milestone` arrows/tones, Sổ cái arrows/tones, and `NEWS_KIND_STYLES` completeness
+- src/components/__tests__/cmd1a.test.tsx — BATCH-8 updated test-5 Nhật ký `'Ngày 1..4'` assertions to `02..05/01/2150`
+- src/components/__tests__/life7a.test.tsx — BATCH-8 updated test-3 base news `'Ngày 1/3/7'` assertions to `02/04/08/01/2150`
+- src/components/__tests__/life9.test.tsx — BATCH-8 updated test-3 intel news `'Ngày 6/25'` assertions to `07/26/01/2150`

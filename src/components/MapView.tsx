@@ -98,7 +98,8 @@ import { buildHostileBaseIntelLines } from '../engine/enemyBaseIntel';
 import { getBaseManagers } from '../engine/managers';
 import { sanitizeNationConfig } from '../engine/nationConfig';
 import { useShowAdditionalInfo } from '../utils/showAdditionalInfo';
-import { formatWorldNewsEntry } from '../utils/worldNewsFormat';
+import { formatWorldMonthYear } from '../utils/worldDateFormat';
+import { NewsLineContent } from './NewsLineContent';
 import {
   getClassName,
   getDifficultyLabel,
@@ -693,13 +694,6 @@ export function MapView() {
     const list = pilot.worldNews ?? [];
     return list.slice(-20).reverse();
   }, [lifeEnabled, pilot.worldNews]);
-
-  const formatIntelNewsText = (entry: WorldNewsEntry): string =>
-    formatWorldNewsEntry(entry, {
-      lang,
-      t,
-      bands: baseLifeCfg.security.bands,
-    });
 
   const selectedBattleOptions = getBattleOptions(
     pilot,
@@ -3632,9 +3626,15 @@ export function MapView() {
                                 onClick={() =>
                                   handleSelectSector(entry.sectorId)
                                 }
-                                className="w-full min-h-[44px] px-2.5 py-1.5 rounded border border-slate-800 bg-slate-950/70 hover:bg-slate-900 text-left text-xs text-slate-200 cursor-pointer break-words"
+                                className="w-full min-h-[44px] px-2.5 py-2 rounded border border-slate-800 bg-slate-950/70 hover:bg-slate-900 text-left text-xs text-slate-200 cursor-pointer break-words min-w-0"
                               >
-                                {formatIntelNewsText(entry)}
+                                <NewsLineContent
+                                  entry={entry}
+                                  bands={baseLifeCfg.security.bands}
+                                  lang={lang}
+                                  t={t}
+                                  worldTime={adminConfig?.worldTime}
+                                />
                               </button>
                             ))}
                           </div>
@@ -3760,7 +3760,13 @@ export function MapView() {
                 <Calendar className="w-4 h-4 shrink-0" />
                 <div>
                   <h2 className="font-display text-lg font-bold text-slate-100">
-                    {t('map.monthReport.title', { month: monthReport.newMonth })}
+                    {t('map.monthReport.title', {
+                      month: formatWorldMonthYear(
+                        monthReport.newMonth,
+                        adminConfig?.worldTime,
+                        lang
+                      ),
+                    })}
                   </h2>
                   {monthReportCount > 1 && (
                     <div

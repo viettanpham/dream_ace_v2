@@ -478,8 +478,8 @@ describe('CMD-1a — Bộ chỉ huy VSS screen', () => {
 
     const allItems = getItemsText();
     expect(allItems).toHaveLength(4);
-    expect(allItems[0]).toContain('Ngày 4');
-    expect(allItems[3]).toContain('Ngày 1');
+    expect(allItems[0]).toContain('05/01/2150');
+    expect(allItems[3]).toContain('02/01/2150');
 
     act(() => {
       (
@@ -490,7 +490,7 @@ describe('CMD-1a — Bộ chỉ huy VSS screen', () => {
     });
     const raidItems = getItemsText();
     expect(raidItems).toHaveLength(1);
-    expect(raidItems[0]).toContain('Ngày 4');
+    expect(raidItems[0]).toContain('05/01/2150');
 
     act(() => {
       (
@@ -501,7 +501,7 @@ describe('CMD-1a — Bộ chỉ huy VSS screen', () => {
     });
     const clashItems = getItemsText();
     expect(clashItems).toHaveLength(1);
-    expect(clashItems[0]).toContain('Ngày 3');
+    expect(clashItems[0]).toContain('04/01/2150');
 
     act(() => {
       (
@@ -512,6 +512,6 @@ describe('CMD-1a — Bộ chỉ huy VSS screen', () => {
     });
     const missionItems = getItemsText();
     expect(missionItems).toHaveLength(1);
-    expect(missionItems[0]).toContain('Ngày 2');
+    expect(missionItems[0]).toContain('03/01/2150');
   });
 });

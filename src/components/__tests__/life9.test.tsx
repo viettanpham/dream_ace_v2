@@ -281,13 +281,13 @@ describe('TASK LIFE-9 — Map base-life UI', () => {
     });
     expect(tensions).toEqual([85, 80, 55, 55, 30]);
 
-    // 25 worldNews items -> newest 20 rendered (Ngày 25 down to Ngày 6)
+    // 25 worldNews items -> newest 20 rendered (26/01/2150 down to 07/01/2150)
     const newsButtons = Array.from(
       container.querySelectorAll<HTMLButtonElement>('[data-testid^="map-intel-news-"]')
     );
     expect(newsButtons).toHaveLength(20);
-    expect(newsButtons[0].textContent).toContain('Ngày 25 ·');
-    expect(newsButtons[19].textContent).toContain('Ngày 6 ·');
+    expect(newsButtons[0].textContent).toContain('26/01/2150');
+    expect(newsButtons[19].textContent).toContain('07/01/2150');
 
     // Tapping a pair row selects its allied sector
     act(() => {
