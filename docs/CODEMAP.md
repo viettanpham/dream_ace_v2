@@ -946,4 +946,5 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/engine/combatTurnOrder.ts — REF-A move-only extraction of `getTeamColorRole`, `sortTurnOrder`, `createRoundHpSnapshot`, `reconcileRemainingTurnOrder`, and `buildTurnQueue` from `combat.ts`
 - src/engine/combatStats.ts — REF-A move-only extraction of unit status/stat helpers, `NPC_ROLE_SKILL_PRIORITY`, `buildNpcSkillLoadout`, and `buildCombatUnit` from `combat.ts`
 - src/engine/__tests__/refA.test.ts — REF-A re-export smoke test verifying every moved symbol on `src/engine/combat.ts`
+- src/engine/combatUtil.ts — REF-B shared byte-identical helpers (`nextId` with single `uidCounter`, `randomItem`, `randomVariance`) extracted from `combat.ts`
 

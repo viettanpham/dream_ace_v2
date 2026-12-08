@@ -27,4 +27,10 @@ describe('REF-A — combat.ts re-exports every moved symbol', () => {
     expect(typeof C.buildNpcSkillLoadout).toBe('function');
     expect(typeof C.buildCombatUnit).toBe('function');
   });
+
+  it('keeps REF-B init & roster symbols exported', () => {
+    expect(typeof C.createInitialBattleState).toBe('function');
+    expect(typeof C.getEnemyArchetypeRoster).toBe('function');
+    expect(typeof C.ARCHETYPE_ROSTER_BY_SIZE).toBe('object');
+  });
 });

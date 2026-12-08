@@ -170,6 +170,7 @@ import {
   isUnitStealthed,
   NPC_ROLE_SKILL_PRIORITY,
 } from './combatStats';
+import { nextId, randomItem, randomVariance } from './combatUtil';
 
 export { DEBUFF_TYPES, pickLidarCast };
 export {
@@ -190,21 +191,6 @@ export {
   isUnitStealthed,
   NPC_ROLE_SKILL_PRIORITY,
 };
-
-let uidCounter = 1;
-function nextId(prefix: string): string {
-  uidCounter += 1;
-  return `${prefix}_${Date.now().toString(36)}_${uidCounter}`;
-}
-
-function randomItem<T>(arr: T[], rng: () => number = Math.random): T {
-  return arr[Math.floor(rng() * arr.length)];
-}
-
-function randomVariance(rng: () => number = Math.random): number {
-  const { damageVarianceMin, damageVarianceMax } = COMBAT_FORMULAS;
-  return damageVarianceMin + rng() * (damageVarianceMax - damageVarianceMin);
-}
 
 function getSlotIndex(units: CombatUnit[], unitId: string): number {
   const target = units.find((u) => u.id === unitId);
