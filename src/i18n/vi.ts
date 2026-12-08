@@ -1904,6 +1904,13 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'battle.aiTurnShort': 'Lượt {name}',
   'battle.targetShort': 'Mục tiêu',
   'battle.skillsSheetTitle': 'Kỹ năng chủ động',
+  'battle.radioOpen': 'Kênh vô tuyến',
+  'battle.radioTitle': 'Kênh vô tuyến – Bộ chỉ huy',
+  'battle.radioTab.decisions': 'Cần quyết định',
+  'battle.radioTab.inbox': 'Hộp thư',
+  'battle.radioTab.log': 'Nhật ký',
+  'battle.radioTab.intel': 'Tình báo',
+  'battle.radioEmptyHistory': 'Chưa có thư đã xử lý.',
 
   // Tactical Battle Radar View (Targeting toast + Collapsible legend)
   'radar.invalidFrontAlive': 'Hàng trước vẫn còn sống',

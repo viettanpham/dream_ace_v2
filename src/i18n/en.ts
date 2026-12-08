@@ -1902,6 +1902,13 @@ export const EN_TRANSLATIONS = {
   'battle.aiTurnShort': '{name} acting',
   'battle.targetShort': 'Target',
   'battle.skillsSheetTitle': 'Active Skills',
+  'battle.radioOpen': 'Radio Channel',
+  'battle.radioTitle': 'Radio Channel – High Command',
+  'battle.radioTab.decisions': 'Decisions',
+  'battle.radioTab.inbox': 'Inbox',
+  'battle.radioTab.log': 'Log',
+  'battle.radioTab.intel': 'Intel',
+  'battle.radioEmptyHistory': 'No inbox history yet.',
 
   // Tactical Battle Radar View (Targeting toast + Collapsible legend)
   'radar.invalidFrontAlive': 'Front row still alive',

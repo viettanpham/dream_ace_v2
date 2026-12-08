@@ -19,6 +19,7 @@ import { useGameStore } from '../../store/useGameStore';
 import type { NationInboxItem } from '../../types/game';
 import { formatWorldDuration } from '../../utils/worldClockView';
 import { safeGetSectorDisplayName } from './BaseLinkChip';
+import { useCommandReadOnly } from './CommandReadOnlyContext';
 
 export interface BaseSituationDialogProps {
   item: NationInboxItem;
@@ -59,6 +60,7 @@ export function BaseSituationDialog({
   onClose,
 }: BaseSituationDialogProps) {
   const { lang, t } = useI18n();
+  const { inBattle } = useCommandReadOnly();
   const pilot = useGameStore((s) => s.pilot);
   const adminConfig = useGameStore((s) => s.adminConfig);
   const resolveInboxItem = useGameStore((s) => s.resolveInboxItem);
@@ -177,7 +179,7 @@ export function BaseSituationDialog({
 
   return (
     <div
-      className="fixed inset-0 z-40 bg-black/75 flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-x-hidden"
+      className={`fixed inset-0 ${inBattle ? 'z-[90]' : 'z-40'} bg-black/75 flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-x-hidden`}
       role="dialog"
       aria-modal="true"
       aria-labelledby="base-situation-title"
@@ -385,18 +387,20 @@ export function BaseSituationDialog({
             </div>
           )}
 
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            <button
-              type="button"
-              data-testid="base-situation-view-map"
-              disabled={!visible}
-              title={!visible ? t('command.chip.notVisible') : undefined}
-              onClick={handleViewOnMap}
-              className="min-h-[44px] md:min-h-[34px] px-3.5 py-1 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 disabled:opacity-45 disabled:cursor-not-allowed text-slate-200 text-xs font-medium cursor-pointer whitespace-nowrap"
-            >
-              {t('command.dialog.viewOnMap')}
-            </button>
-          </div>
+          {!inBattle && (
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <button
+                type="button"
+                data-testid="base-situation-view-map"
+                disabled={!visible}
+                title={!visible ? t('command.chip.notVisible') : undefined}
+                onClick={handleViewOnMap}
+                className="min-h-[44px] md:min-h-[34px] px-3.5 py-1 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 disabled:opacity-45 disabled:cursor-not-allowed text-slate-200 text-xs font-medium cursor-pointer whitespace-nowrap"
+              >
+                {t('command.dialog.viewOnMap')}
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </div>

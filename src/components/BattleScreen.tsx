@@ -10,6 +10,7 @@ import {
   HeartHandshake,
   Info,
   LayoutGrid,
+  Mail,
   Maximize2,
   MoreHorizontal,
   Radar,
@@ -110,6 +111,11 @@ import { BattleEventStrip } from './BattleEventStrip';
 import { BattleOverlays } from './BattleOverlays';
 import { BattlePlayerStatusBar } from './BattlePlayerStatusBar';
 import { BattleRadarView } from './BattleRadarView';
+import {
+  BattleRadioDialog,
+  countPendingRadioDecisions,
+  formatRadioBadgeCount,
+} from './BattleRadioDialog';
 import { BattleSidebarUnitPanel } from './BattleSidebarUnitPanel';
 import {
   getBattleRelevantEvents,
@@ -216,6 +222,7 @@ export function BattleScreen() {
   const fluxSkillBtnRef = useRef<HTMLButtonElement | null>(null);
   const [moreActionsOpen, setMoreActionsOpen] = useState(false);
   const [retreatConfirmOpen, setRetreatConfirmOpen] = useState(false);
+  const [radioOpen, setRadioOpen] = useState(false);
   const battleTargetSector = battle ? getSectorById(battle.sectorId) : null;
   const battleTargetBaseState = battle
     ? getBaseState(pilot, battle.sectorId)
@@ -1043,7 +1050,7 @@ export function BattleScreen() {
   // Keyboard shortcuts: A Auto/Manual, M Mute, 1 Fire, 2-7 Skills, Q Shield, Tab Cycle Enemy
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (!battle || tacticsModalOpen) return;
+      if (!battle || tacticsModalOpen || radioOpen) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const target = e.target as HTMLElement | null;
       if (
@@ -1122,6 +1129,7 @@ export function BattleScreen() {
     isPlayerTurn,
     autoBattleEnabled,
     tacticsModalOpen,
+    radioOpen,
     performPlayerAction,
     handleManualSkillTrigger,
     selectTarget,
@@ -1649,6 +1657,33 @@ export function BattleScreen() {
       </div>
     );
   };
+
+  const pendingRadioCount = countPendingRadioDecisions(pilot, adminConfig);
+  const radioBadgeText = formatRadioBadgeCount(pendingRadioCount);
+  const renderRadioButton = (phoneCompact: boolean) => (
+    <button
+      type="button"
+      data-testid="battle-radio-btn"
+      onClick={() => setRadioOpen(true)}
+      aria-label={t('battle.radioOpen')}
+      title={t('battle.radioOpen')}
+      className={`relative rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 inline-flex items-center justify-center cursor-pointer shrink-0 ${
+        phoneCompact
+          ? 'h-10 w-9 min-w-[36px]'
+          : 'h-[34px] min-h-[34px] w-[36px] min-w-[36px]'
+      }`}
+    >
+      <Mail className="w-4 h-4 shrink-0" aria-hidden="true" />
+      {radioBadgeText && (
+        <span
+          data-testid="battle-radio-badge"
+          className="absolute -top-1 -right-1 px-1 min-w-[16px] h-[16px] rounded-full bg-rose-600 text-white font-mono-nums text-[10px] font-bold leading-none inline-flex items-center justify-center pointer-events-none"
+        >
+          {radioBadgeText}
+        </span>
+      )}
+    </button>
+  );
 
   const isExtraSpeedActive = EXTRA_BATTLE_SPEEDS.includes(battleSpeed);
 
@@ -2522,6 +2557,8 @@ export function BattleScreen() {
             {/* Loop Button / Active Progress Chip (phone: icon + number or N/M + stop) */}
             {renderLoopControl(true)}
 
+            {renderRadioButton(true)}
+
             <button
               type="button"
               data-testid="battle-more-btn"
@@ -2971,6 +3008,7 @@ export function BattleScreen() {
                 </div>
 
                 <div className="flex items-center gap-1 shrink-0">
+                  {renderRadioButton(false)}
                   <button
                     type="button"
                     data-testid="battle-more-btn"
@@ -3518,6 +3556,11 @@ export function BattleScreen() {
         onOrderChange={handleSetLogOrder}
         onCloseSuppliesSheet={() => setSuppliesSheetOpen(false)}
         onUseSupply={useBattleSupply}
+      />
+
+      <BattleRadioDialog
+        open={radioOpen}
+        onClose={() => setRadioOpen(false)}
       />
     </div>
   );

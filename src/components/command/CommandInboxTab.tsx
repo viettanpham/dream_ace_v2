@@ -13,6 +13,7 @@ import {
   dispatchInboxDecision,
   type InboxDecisionButtonKind,
 } from './BaseSituationDialog';
+import { useCommandReadOnly } from './CommandReadOnlyContext';
 
 const RISK_STYLE: Record<NationRiskLevel, string> = {
   safe: 'border-emerald-500/60 bg-emerald-500/15 text-emerald-300',
@@ -20,8 +21,15 @@ const RISK_STYLE: Record<NationRiskLevel, string> = {
   danger: 'border-rose-500/60 bg-rose-500/15 text-rose-300',
 };
 
-export function CommandInboxTab() {
+export type CommandInboxTabMode = 'full' | 'decisions' | 'history';
+
+export interface CommandInboxTabProps {
+  mode?: CommandInboxTabMode;
+}
+
+export function CommandInboxTab({ mode = 'full' }: CommandInboxTabProps) {
   const { lang, t } = useI18n();
+  const { readOnly } = useCommandReadOnly();
   const pilot = useGameStore((s) => s.pilot);
   const adminConfig = useGameStore((s) => s.adminConfig);
   const resolveInboxItem = useGameStore((s) => s.resolveInboxItem);
@@ -94,17 +102,33 @@ export function CommandInboxTab() {
     }
   };
 
+  const isHistoryMode = mode === 'history';
+  const isInteractiveDecisions = !isHistoryMode && !readOnly;
+  const showOpenSection = !isHistoryMode || openItems.length > 0;
+  const showClosedSection = mode !== 'decisions' && closedItems.length > 0;
+  const closedExpanded = isHistoryMode || showClosed;
+
   return (
     <div data-testid="command-inbox-tab" className="flex flex-col gap-4 min-w-0">
-      {/* Open items */}
-      {openItems.length === 0 ? (
+      {isHistoryMode && openItems.length === 0 && closedItems.length === 0 && (
         <div
-          data-testid="command-inbox-empty"
+          data-testid="command-inbox-history-empty"
           className="rounded-lg border border-slate-800 bg-slate-900/75 p-4 text-xs sm:text-sm text-slate-400"
         >
-          {t('command.inbox.emptyOpen')}
+          {t('battle.radioEmptyHistory')}
         </div>
-      ) : (
+      )}
+
+      {/* Open items */}
+      {showOpenSection &&
+        (openItems.length === 0 ? (
+          <div
+            data-testid="command-inbox-empty"
+            className="rounded-lg border border-slate-800 bg-slate-900/75 p-4 text-xs sm:text-sm text-slate-400"
+          >
+            {t('command.inbox.emptyOpen')}
+          </div>
+        ) : (
         <div
           data-testid="command-inbox-open-list"
           className="flex flex-col gap-3 min-w-0"
@@ -149,20 +173,29 @@ export function CommandInboxTab() {
                       <span className="text-slate-600" aria-hidden="true">
                         ·
                       </span>
-                      <button
-                        type="button"
-                        data-testid={`inbox-base-chip-${item.id}`}
-                        onClick={() =>
-                          setSituationTarget({
-                            itemId: item.id,
-                            sectorId: item.sectorId!,
-                          })
-                        }
-                        style={{ borderColor: chipBorder }}
-                        className="inline-flex items-center justify-center min-h-[44px] md:min-h-[28px] px-2.5 py-1 rounded border text-xs font-medium bg-slate-950/90 text-slate-100 hover:bg-slate-800 cursor-pointer max-w-full"
-                      >
-                        <span className="truncate max-w-full">{baseName}</span>
-                      </button>
+                      {isInteractiveDecisions ? (
+                        <button
+                          type="button"
+                          data-testid={`inbox-base-chip-${item.id}`}
+                          onClick={() =>
+                            setSituationTarget({
+                              itemId: item.id,
+                              sectorId: item.sectorId!,
+                            })
+                          }
+                          style={{ borderColor: chipBorder }}
+                          className="inline-flex items-center justify-center min-h-[44px] md:min-h-[28px] px-2.5 py-1 rounded border text-xs font-medium bg-slate-950/90 text-slate-100 hover:bg-slate-800 cursor-pointer max-w-full"
+                        >
+                          <span className="truncate max-w-full">{baseName}</span>
+                        </button>
+                      ) : (
+                        <span
+                          style={{ borderColor: chipBorder }}
+                          className="inline-flex items-center justify-center px-2.5 py-1 rounded border text-xs font-medium bg-slate-950/90 text-slate-200 max-w-full"
+                        >
+                          <span className="truncate max-w-full">{baseName}</span>
+                        </span>
+                      )}
                     </Fragment>
                   )}
                   {item.amount !== undefined && (
@@ -211,40 +244,42 @@ export function CommandInboxTab() {
                 </p>
 
                 {/* 4 decision buttons */}
-                <div className="flex flex-wrap items-center gap-1.5 pt-1 min-w-0">
-                  <button
-                    type="button"
-                    data-testid={`inbox-btn-council-${item.id}`}
-                    onClick={() => handleDecision(item, 'council')}
-                    className="min-h-[44px] md:min-h-[34px] px-3 py-1 rounded border border-sky-500/60 bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 text-xs font-semibold cursor-pointer whitespace-nowrap"
-                  >
-                    {t('command.inbox.btnCouncil')}
-                  </button>
-                  <button
-                    type="button"
-                    data-testid={`inbox-btn-approve-${item.id}`}
-                    onClick={() => handleDecision(item, 'approve')}
-                    className="min-h-[44px] md:min-h-[34px] px-3 py-1 rounded border border-emerald-500/60 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 text-xs font-semibold cursor-pointer whitespace-nowrap"
-                  >
-                    {t('command.inbox.btnApprove')}
-                  </button>
-                  <button
-                    type="button"
-                    data-testid={`inbox-btn-commander-${item.id}`}
-                    onClick={() => handleDecision(item, 'commander')}
-                    className="min-h-[44px] md:min-h-[34px] px-3 py-1 rounded border border-amber-500/60 bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 text-xs font-semibold cursor-pointer whitespace-nowrap"
-                  >
-                    {t('command.inbox.btnCommander')}
-                  </button>
-                  <button
-                    type="button"
-                    data-testid={`inbox-btn-reject-${item.id}`}
-                    onClick={() => handleDecision(item, 'reject')}
-                    className="min-h-[44px] md:min-h-[34px] px-3 py-1 rounded border border-rose-500/60 bg-rose-500/15 hover:bg-rose-500/25 text-rose-200 text-xs font-semibold cursor-pointer whitespace-nowrap"
-                  >
-                    {t('command.inbox.btnReject')}
-                  </button>
-                </div>
+                {isInteractiveDecisions && (
+                  <div className="flex flex-wrap items-center gap-1.5 pt-1 min-w-0">
+                    <button
+                      type="button"
+                      data-testid={`inbox-btn-council-${item.id}`}
+                      onClick={() => handleDecision(item, 'council')}
+                      className="min-h-[44px] md:min-h-[34px] px-3 py-1 rounded border border-sky-500/60 bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 text-xs font-semibold cursor-pointer whitespace-nowrap"
+                    >
+                      {t('command.inbox.btnCouncil')}
+                    </button>
+                    <button
+                      type="button"
+                      data-testid={`inbox-btn-approve-${item.id}`}
+                      onClick={() => handleDecision(item, 'approve')}
+                      className="min-h-[44px] md:min-h-[34px] px-3 py-1 rounded border border-emerald-500/60 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 text-xs font-semibold cursor-pointer whitespace-nowrap"
+                    >
+                      {t('command.inbox.btnApprove')}
+                    </button>
+                    <button
+                      type="button"
+                      data-testid={`inbox-btn-commander-${item.id}`}
+                      onClick={() => handleDecision(item, 'commander')}
+                      className="min-h-[44px] md:min-h-[34px] px-3 py-1 rounded border border-amber-500/60 bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 text-xs font-semibold cursor-pointer whitespace-nowrap"
+                    >
+                      {t('command.inbox.btnCommander')}
+                    </button>
+                    <button
+                      type="button"
+                      data-testid={`inbox-btn-reject-${item.id}`}
+                      onClick={() => handleDecision(item, 'reject')}
+                      className="min-h-[44px] md:min-h-[34px] px-3 py-1 rounded border border-rose-500/60 bg-rose-500/15 hover:bg-rose-500/25 text-rose-200 text-xs font-semibold cursor-pointer whitespace-nowrap"
+                    >
+                      {t('command.inbox.btnReject')}
+                    </button>
+                  </div>
+                )}
 
                 {cardReason && (
                   <p
@@ -258,34 +293,36 @@ export function CommandInboxTab() {
             );
           })}
         </div>
-      )}
+        ))}
 
-      {/* Closed items collapsed section */}
-      {closedItems.length > 0 && (
+      {/* Closed items collapsed section (expanded directly in history mode) */}
+      {showClosedSection && (
         <section className="rounded-lg border border-slate-800 bg-slate-900/60 min-w-0">
-          <button
-            type="button"
-            data-testid="inbox-closed-toggle"
-            aria-expanded={showClosed}
-            onClick={() => setShowClosed((prev) => !prev)}
-            className="w-full min-h-[44px] md:min-h-[38px] px-3.5 py-2 flex items-center justify-between gap-2 text-xs sm:text-sm font-medium text-slate-300 hover:text-slate-100 hover:bg-slate-800/40 cursor-pointer"
-          >
-            <span className="inline-flex items-center gap-1.5">
-              {showClosed ? (
-                <ChevronDown className="w-4 h-4 shrink-0" aria-hidden="true" />
-              ) : (
-                <ChevronRight className="w-4 h-4 shrink-0" aria-hidden="true" />
-              )}
-              <span>
-                {t('command.inbox.closedToggle', { count: closedItems.length })}
+          {!isHistoryMode && (
+            <button
+              type="button"
+              data-testid="inbox-closed-toggle"
+              aria-expanded={showClosed}
+              onClick={() => setShowClosed((prev) => !prev)}
+              className="w-full min-h-[44px] md:min-h-[38px] px-3.5 py-2 flex items-center justify-between gap-2 text-xs sm:text-sm font-medium text-slate-300 hover:text-slate-100 hover:bg-slate-800/40 cursor-pointer"
+            >
+              <span className="inline-flex items-center gap-1.5">
+                {showClosed ? (
+                  <ChevronDown className="w-4 h-4 shrink-0" aria-hidden="true" />
+                ) : (
+                  <ChevronRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+                )}
+                <span>
+                  {t('command.inbox.closedToggle', { count: closedItems.length })}
+                </span>
               </span>
-            </span>
-          </button>
+            </button>
+          )}
 
-          {showClosed && (
+          {closedExpanded && (
             <ul
               data-testid="command-inbox-closed-list"
-              className="divide-y divide-slate-800/70 px-3.5 pb-3 min-w-0"
+              className={`divide-y divide-slate-800/70 px-3.5 pb-3 min-w-0 ${isHistoryMode ? 'pt-2' : ''}`}
             >
               {closedItems.map((item) => {
                 const kindKey =
