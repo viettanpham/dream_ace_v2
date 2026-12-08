@@ -967,4 +967,16 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/i18n/vi.ts — BR-1 added `admin.threat.globalRemovedNote` and `prestage.buffFromCaster`
 - src/i18n/en.ts — BR-1 added `admin.threat.globalRemovedNote` and `prestage.buffFromCaster`
 - src/engine/__tests__/br1.test.ts — BR-1 5 tests covering alert off, reinforce migration flag, capital no-boss/forceBoss, strongest-wins + PrestageDialog caster, and add-stack cap
+- src/types/game.ts — BR-2 added `capOverAnchor`, `mkOffsetByMk`, and optional `rangesV2Applied` to `EnemyLevelConfig` (save v16 unchanged)
+- src/engine/enemyLevel.ts — BR-2 new range defaults, `capOverAnchor: 10`, `mkOffsetByMk: [0,1,2,3]`, `getMkLevelOffset()`, `getBaseMkIndex()` (stub 0 until BR-3), `computePartyAnchorLevel()`
+- src/engine/migration.ts — BR-2 added one-time `applyEnemyLevelRangesV2Migration()` and set `rangesV2Applied: true` on `createDefaultAdminConfig()`
+- src/store/useGameStore.ts — BR-2 wired `applyEnemyLevelRangesV2Migration()` in `onRehydrateStorage`
+- src/components/admin/EnemyLevelAdminBlock.tsx — BR-2 added `capOverAnchor` and `mkOffsetByMk` (MK-0..MK-III) fields with live examples
+- src/engine/combatInit.ts — BR-2 built garrison/chi viện allies before enemies, switched enemy level formula to party anchor + holderMkOffset + `capOverAnchor` (no `sector.levelOffset`), restricted security band modifiers to patrol/pirate with non-negative `allyShips` and `+1` enemy level on last band only
+- src/components/MapView.tsx — BR-2 removed `selectedSector.levelOffset` from map enemy level estimates (uses `activeGear.level` + new ranges)
+- src/engine/baseLifeConfig.ts — BR-2 clamped security band `allyShips` to `>= 0` (defaults non-negative) and locked `enemyGear` to `1` on last band row, `0` on others
+- src/components/admin/BaseLifeAdminBlocks.tsx — BR-2 set security band `allyShips` `min={0}` with never-reduce note and replaced `enemyGear` input with read-only `+1` last-band note
+- src/i18n/vi.ts — BR-2 added enemy level `capOverAnchor`/`mkOffsetByMk` and security band `allyShips`/`enemyGear` note strings
+- src/i18n/en.ts — BR-2 added enemy level `capOverAnchor`/`mkOffsetByMk` and security band `allyShips`/`enemyGear` note strings
+- src/engine/__tests__/br2.test.ts — BR-2 5 tests covering party anchor + range/cap, enemyGear +5 peak cap, rangesV2 migration, patrol-vs-defend security band, and mocked `getBaseMkIndex`
 

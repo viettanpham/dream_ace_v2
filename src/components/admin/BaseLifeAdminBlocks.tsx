@@ -967,14 +967,14 @@ export function BaseLifeSecurityBlock({ onFlash }: BaseLifeBlockProps) {
                       className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100"
                     />
                   </td>
-                  <td className="py-1.5 px-2 min-w-[120px] align-top">
+                  <td className="py-1.5 px-2 min-w-[130px] align-top">
                     <LiveNumberInput
                       testId={`admin-baselife-band-${band.key}-allyShips`}
-                      value={band.allyShips}
-                      min={-100}
-                      max={100}
+                      value={Math.max(0, band.allyShips)}
+                      min={0}
+                      max={999999999}
                       onCommit={(val) =>
-                        updateBandField(band.key, 'allyShips', val)
+                        updateBandField(band.key, 'allyShips', Math.max(0, val))
                       }
                     />
                     <div
@@ -982,8 +982,14 @@ export function BaseLifeSecurityBlock({ onFlash }: BaseLifeBlockProps) {
                       className="text-[10px] text-orange-300 leading-snug mt-0.5 break-words"
                     >
                       {t('admin.baselife.security.bandAllyShipsEx', {
-                        ships: formatNum(Math.max(0, 4 + band.allyShips), lang, 0),
+                        ships: formatNum(4 + Math.max(0, band.allyShips), lang, 0),
                       })}
+                    </div>
+                    <div
+                      data-testid={`admin-baselife-band-${band.key}-allyShips-note`}
+                      className="text-[10px] text-slate-400 leading-snug mt-0.5 break-words"
+                    >
+                      {t('admin.baselife.security.bandAllyShipsNote')}
                     </div>
                   </td>
                   <td className="py-1.5 px-2 min-w-[125px] align-top">
@@ -1013,23 +1019,17 @@ export function BaseLifeSecurityBlock({ onFlash }: BaseLifeBlockProps) {
                       })}
                     </div>
                   </td>
-                  <td className="py-1.5 px-2 min-w-[120px] align-top">
-                    <LiveNumberInput
-                      testId={`admin-baselife-band-${band.key}-enemyGear`}
-                      value={band.enemyGear}
-                      min={-99}
-                      max={99}
-                      onCommit={(val) =>
-                        updateBandField(band.key, 'enemyGear', val)
-                      }
-                    />
+                  <td className="py-1.5 px-2 min-w-[140px] align-top">
                     <div
-                      data-testid={`admin-baselife-band-${band.key}-enemyGear-ex`}
-                      className="text-[10px] text-orange-300 leading-snug mt-0.5 break-words"
+                      data-testid={`admin-baselife-band-${band.key}-enemyGear-note`}
+                      className="text-[11px] text-slate-300 leading-snug"
                     >
-                      {t('admin.baselife.security.bandEnemyGearEx', {
-                        lv: formatNum(Math.max(1, 20 + band.enemyGear), lang, 0),
-                      })}
+                      <span className="font-mono-nums font-semibold text-amber-300 mr-1">
+                        {idx === sec.bands.length - 1 ? '+1' : '+0'}
+                      </span>
+                      <span className="text-[10px] text-slate-400 block mt-0.5 break-words">
+                        {t('admin.baselife.security.bandEnemyGearReadOnly')}
+                      </span>
                     </div>
                   </td>
                 </tr>

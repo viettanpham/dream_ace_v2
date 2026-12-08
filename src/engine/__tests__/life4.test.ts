@@ -121,11 +121,11 @@ describe('LIFE-4: security band battle modifiers, garrison/chi viện joins & po
     );
   });
 
-  it('2. band nguy_hiem_cao -> allies -2, enemies +50% and enemy GEAR +2 (and skipped on Admin battleSizeOverride)', () => {
+  it('2. band nguy_hiem_cao -> patrol gets allies unchanged (never reduced), enemies +50% and enemy GEAR +1 (skipped on assault and Admin battleSizeOverride)', () => {
     const offCfg = makeLifeCfg({ life: false, security: false });
     const onCfg = makeLifeCfg({ life: true, security: true });
     const nodes = getMapNodes();
-    // Pick a sector with base size >= 4 so allySize - 2 stays > 1 and enemy +50% is clear
+    // Pick a sector with base size >= 4 so enemy +50% is clear
     const target =
       nodes.find((n) => n.baseType === 'fortress') ??
       nodes.find((n) => n.baseType !== 'capital') ??
@@ -146,7 +146,7 @@ describe('LIFE-4: security band battle modifiers, garrison/chi viện joins & po
           ...basePilot.baseStates[target.id],
           life: {
             ...basePilot.baseStates[target.id].life!,
-            score: 95, // nguy_hiem_cao: allyShips -2, enemyShipPct +50, enemyGear +2
+            score: 95, // nguy_hiem_cao: allyShips 0, enemyShipPct +50, enemyGear +1
           },
         },
       },
@@ -158,7 +158,7 @@ describe('LIFE-4: security band battle modifiers, garrison/chi viện joins & po
       makeSeededRng(777),
       null,
       { ...makeAdminWithBaseLife(offCfg), battleLevelOffsetOverride: 0 },
-      'assault'
+      'patrol'
     );
     const bandBattle = createInitialBattleState(
       dangerPilot,
@@ -166,7 +166,7 @@ describe('LIFE-4: security band battle modifiers, garrison/chi viện joins & po
       makeSeededRng(777),
       null,
       { ...makeAdminWithBaseLife(onCfg), battleLevelOffsetOverride: 0 },
-      'assault'
+      'patrol'
     );
 
     const baseAllies = baseBattle.units.filter((u) => u.side === 'ally');
@@ -174,13 +174,34 @@ describe('LIFE-4: security band battle modifiers, garrison/chi viện joins & po
     const baseEnemies = baseBattle.units.filter((u) => u.side === 'enemy');
     const bandEnemies = bandBattle.units.filter((u) => u.side === 'enemy');
 
-    expect(bandAllies.length).toBe(Math.max(1, baseAllies.length - 2));
+    expect(bandAllies.length).toBe(baseAllies.length);
     expect(bandEnemies.length).toBe(Math.round(baseEnemies.length * 1.5));
     const baseE1 = baseEnemies.find((u) => u.id === 'enemy_1')!;
     const bandE1 = bandEnemies.find((u) => u.id === 'enemy_1')!;
-    expect(bandE1.level).toBe(baseE1.level + 2);
+    expect(bandE1.level).toBe(baseE1.level + 1);
     expect(bandBattle.lifeInfo?.band.key).toBe('nguy_hiem_cao');
     expect(bandBattle.lifeInfo?.score).toBe(95);
+
+    // Assault ignores the security band completely
+    const assaultBase = createInitialBattleState(
+      dangerPilot,
+      target.id,
+      makeSeededRng(777),
+      null,
+      { ...makeAdminWithBaseLife(offCfg), battleLevelOffsetOverride: 0 },
+      'assault'
+    );
+    const assaultWithSec = createInitialBattleState(
+      dangerPilot,
+      target.id,
+      makeSeededRng(777),
+      null,
+      { ...makeAdminWithBaseLife(onCfg), battleLevelOffsetOverride: 0 },
+      'assault'
+    );
+    expect(assaultWithSec.units.filter((u) => u.side === 'enemy').length).toBe(
+      assaultBase.units.filter((u) => u.side === 'enemy').length
+    );
 
     // When Admin battleSizeOverride is set, band effects are skipped
     const overrideAdmin: AdminConfig = {
@@ -193,7 +214,7 @@ describe('LIFE-4: security band battle modifiers, garrison/chi viện joins & po
       makeSeededRng(777),
       null,
       overrideAdmin,
-      'assault'
+      'patrol'
     );
     expect(overrideBattle.units.filter((u) => u.side === 'ally').length).toBe(4);
     expect(overrideBattle.units.filter((u) => u.side === 'enemy').length).toBe(4);

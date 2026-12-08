@@ -5504,15 +5504,18 @@ export const EN_TRANSLATIONS = {
   'admin.hint.baselife-security.bandColorHex':
     'Color: hex color (#rrggbb) used for status dots and base chip borders.',
   'admin.hint.baselife-security.bandAllyShips':
-    'Ally ships (+/-): ally ship count added or subtracted in battles at bases in this band.',
+    'Ally ships (+): ally ships added in Patrol / Pirate battles (min 0 — never reduces allied ships).',
   'admin.hint.baselife-security.bandEnemyShipPct':
-    'Enemy ships (%): percentage increase or decrease to enemy ship count in this band.',
+    'Enemy ships (%): percentage increase or decrease to enemy ships, applied only to Patrol and Pirate battles.',
   'admin.hint.baselife-security.bandEnemyGear':
-    'Enemy GEAR (+/-): GEAR level bonus or penalty applied to all enemy ships in this band.',
+    'Enemy GEAR: +1 enemy level only in the most dangerous band (Patrol and Pirate battles only).',
   'admin.baselife.security.bandMinEx': 'Score {min}–100 enters this band',
   'admin.baselife.security.bandAllyShipsEx': '4-ship battle → {ships} ally ships',
+  'admin.baselife.security.bandAllyShipsNote': 'Never reduces allied ships',
   'admin.baselife.security.bandEnemyShipPctEx': '6 enemies x {pct}% = {ships} ships',
   'admin.baselife.security.bandEnemyGearEx': 'Enemy Lv.20 → Lv.{lv} in battle',
+  'admin.baselife.security.bandEnemyGearReadOnly':
+    '+1 enemy level only in the most dangerous band',
   'admin.hint.baselife-buildings.catalogName':
     'Name VI/EN: building name shown to players in the base Buildings tab.',
   'admin.hint.baselife-buildings.maxLevel':
@@ -5588,8 +5591,18 @@ export const EN_TRANSLATIONS = {
     'Roughly {x} out of 100 battles spawn Peak-level enemies',
   'admin.enemyLevelCapOverMaxEx':
     'Max GEAR cap 100 → enemies capped at Lv.{lv}',
+  'admin.enemyLevelCapOverAnchor': 'Cap over party anchor (+)',
+  'admin.hint.enemy-level.capOverAnchor':
+    'Normal enemy level never exceeds our battle party average GEAR level + this cap (min 0). Bosses are exempt.',
+  'admin.enemyLevelCapOverAnchorEx':
+    'Anchor 72 → normal enemies capped at Lv.{capLv}',
+  'admin.enemyLevelMkOffset': 'Enemy base MK level offset',
+  'admin.hint.enemy-level.mkOffsetByMk':
+    'Added to enemy level by base MK-0/I/II/III when fighting a hostile or neutral-held base (higher MK uses the last value).',
+  'admin.enemyLevelMkOffsetEx':
+    'Anchor 72 (avg allied GEAR): Assault enemy MK-I base = {minLv}–{maxLv}, {peakPct}% up to {peakLv}; max {capLv}',
   'admin.enemyLevelRangeEx':
-    'Party Lv.20 → enemies Lv.{minLv}–{maxLv} (peak Lv.{peakLv})',
+    'Anchor Lv.72 → enemies Lv.{minLv}–{maxLv} (peak Lv.{peakLv})',
   'admin.hint.enrage.previewRound':
     'Preview round: enter a simulated round number to preview combined stats of all 3 phases.',
   'admin.hint.enrage.startRound':

@@ -958,7 +958,10 @@ export function createDefaultAdminConfig(): AdminConfig {
     forceBoss: false,
     battleLevelOffsetOverride: null,
     maxLevel: BALANCE_CONFIG.maxLevel,
-    enemyLevel: cloneEnemyLevelConfig(DEFAULT_ENEMY_LEVEL_CONFIG),
+    enemyLevel: {
+      ...cloneEnemyLevelConfig(DEFAULT_ENEMY_LEVEL_CONFIG),
+      rangesV2Applied: true,
+    },
     shopMinStock: SHOP_STOCK_CONFIG.minStockPerCategory,
     shopMaxStock: SHOP_STOCK_CONFIG.maxStockPerCategory,
     shopRarityWeights: { ...DEFAULT_ADMIN_SHOP_RARITY_WEIGHTS },
@@ -1274,6 +1277,29 @@ export function applyThreatReinforceOffMigration(
     threat: {
       ...baseThreat,
       reinforceOffApplied: true,
+    },
+  };
+}
+
+export function applyEnemyLevelRangesV2Migration(
+  adminConfig: AdminConfig
+): AdminConfig {
+  const base = sanitizeEnemyLevelConfig(adminConfig.enemyLevel);
+  if (base.rangesV2Applied === true) {
+    return adminConfig;
+  }
+  return {
+    ...adminConfig,
+    enemyLevel: {
+      ...base,
+      ranges: {
+        patrol: { ...DEFAULT_ENEMY_LEVEL_CONFIG.ranges.patrol },
+        pirate: { ...DEFAULT_ENEMY_LEVEL_CONFIG.ranges.pirate },
+        assault: { ...DEFAULT_ENEMY_LEVEL_CONFIG.ranges.assault },
+        defend: { ...DEFAULT_ENEMY_LEVEL_CONFIG.ranges.defend },
+        boss: { ...base.ranges.boss },
+      },
+      rangesV2Applied: true,
     },
   };
 }
@@ -2175,17 +2201,19 @@ export function migrateSaveData(
     wpWeekMonthsV1: sanitizeWpWeekMonthsV1(rawAdmin.wpWeekMonthsV1),
     showRawI18nKeys: Boolean(rawAdmin.showRawI18nKeys),
   };
-  const adminConfig = applyThreatReinforceOffMigration(
-    applyWpWeekMonthsV1Migration(
-      applyMerchantEventsV1Migration(
-        applyBannerDefaultsV1Migration(
-          applyEventsMonthV1Migration(
-            applyIntelDefaultsV2Migration(
-              applyIntelBagMigration(
-                applyDefaultSkillMaxV30(
-                  applyDefaultSwitchesOn(rawBuiltAdminConfig)
-                ),
-                rawAdmin.prestage
+  const adminConfig = applyEnemyLevelRangesV2Migration(
+    applyThreatReinforceOffMigration(
+      applyWpWeekMonthsV1Migration(
+        applyMerchantEventsV1Migration(
+          applyBannerDefaultsV1Migration(
+            applyEventsMonthV1Migration(
+              applyIntelDefaultsV2Migration(
+                applyIntelBagMigration(
+                  applyDefaultSkillMaxV30(
+                    applyDefaultSwitchesOn(rawBuiltAdminConfig)
+                  ),
+                  rawAdmin.prestage
+                )
               )
             )
           )

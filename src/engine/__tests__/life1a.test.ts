@@ -113,9 +113,9 @@ describe('TASK LIFE-1a — Base life config defaults & sanitizer', () => {
     const dangerBand = fixed2.security.bands.find(
       (b) => b.key === 'nguy_hiem_cao'
     )!;
-    expect(dangerBand.allyShips).toBe(-100);
+    expect(dangerBand.allyShips).toBe(0);
     expect(dangerBand.enemyShipPct).toBe(100);
-    expect(dangerBand.enemyGear).toBe(-99);
+    expect(dangerBand.enemyGear).toBe(1);
 
     const fixed3 = sanitizeBaseLifeConfig({ updateEveryDays: 3 });
     expect(fixed3.updateEveryDays).toBe(3);

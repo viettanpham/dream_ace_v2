@@ -1,9 +1,11 @@
 import { getMaxLevel } from '../data/balance';
 import type {
   BattleKind,
+  CombatUnit,
   EnemyLevelConfig,
   EnemyLevelRange,
   EnemyLevelRangeKind,
+  PilotAccount,
 } from '../types/game';
 import { isPirateIncidentId } from './pirates';
 
@@ -21,17 +23,24 @@ export const MIN_ENEMY_LEVEL_PEAK_CHANCE_PCT = 0;
 export const MAX_ENEMY_LEVEL_PEAK_CHANCE_PCT = 100;
 export const MIN_ENEMY_LEVEL_CAP_OVER_MAX = -20;
 export const MAX_ENEMY_LEVEL_CAP_OVER_MAX = 50;
+export const MIN_ENEMY_LEVEL_CAP_OVER_ANCHOR = 0;
+export const MAX_ENEMY_LEVEL_CAP_OVER_ANCHOR = 999999999;
+export const MIN_MK_LEVEL_OFFSET = -999999999;
+export const MAX_MK_LEVEL_OFFSET = 999999999;
+export const DEFAULT_MK_OFFSET_BY_MK: readonly number[] = [0, 1, 2, 3];
 
 export const DEFAULT_ENEMY_LEVEL_CONFIG: EnemyLevelConfig = {
   ranges: {
-    patrol: { min: -5, max: 3, peak: 5 },
-    pirate: { min: -3, max: 6, peak: 10 },
-    assault: { min: 1, max: 10, peak: 15 },
-    defend: { min: -3, max: 8, peak: 12 },
+    patrol: { min: -5, max: 2, peak: 2 },
+    pirate: { min: -3, max: 4, peak: 4 },
+    assault: { min: 0, max: 5, peak: 8 },
+    defend: { min: -3, max: 5, peak: 7 },
     boss: { min: 5, max: 10, peak: 12 },
   },
   peakChancePct: 10,
   enemyLevelCapOverMax: 10,
+  capOverAnchor: 10,
+  mkOffsetByMk: [...DEFAULT_MK_OFFSET_BY_MK],
 };
 
 function clampInt(
@@ -42,6 +51,24 @@ function clampInt(
 ): number {
   if (typeof raw !== 'number' || !Number.isFinite(raw)) return fallback;
   return Math.max(min, Math.min(max, Math.round(raw)));
+}
+
+function sanitizeMkOffsetByMk(raw: unknown): number[] {
+  if (!Array.isArray(raw) || raw.length === 0) {
+    return [...DEFAULT_MK_OFFSET_BY_MK];
+  }
+  const len = Math.max(DEFAULT_MK_OFFSET_BY_MK.length, raw.length);
+  const out: number[] = [];
+  for (let i = 0; i < len; i++) {
+    const fallback =
+      DEFAULT_MK_OFFSET_BY_MK[
+        Math.min(i, DEFAULT_MK_OFFSET_BY_MK.length - 1)
+      ] ?? 0;
+    out.push(
+      clampInt(raw[i], MIN_MK_LEVEL_OFFSET, MAX_MK_LEVEL_OFFSET, fallback)
+    );
+  }
+  return out;
 }
 
 function sanitizeRange(
@@ -89,6 +116,11 @@ export function cloneEnemyLevelConfig(
     },
     peakChancePct: cfg.peakChancePct,
     enemyLevelCapOverMax: cfg.enemyLevelCapOverMax,
+    capOverAnchor: cfg.capOverAnchor,
+    mkOffsetByMk: [...cfg.mkOffsetByMk],
+    ...(cfg.rangesV2Applied !== undefined
+      ? { rangesV2Applied: cfg.rangesV2Applied }
+      : {}),
   };
 }
 
@@ -137,7 +169,55 @@ export function sanitizeEnemyLevelConfig(raw?: unknown): EnemyLevelConfig {
       MAX_ENEMY_LEVEL_CAP_OVER_MAX,
       DEFAULT_ENEMY_LEVEL_CONFIG.enemyLevelCapOverMax
     ),
+    capOverAnchor: clampInt(
+      obj?.capOverAnchor,
+      MIN_ENEMY_LEVEL_CAP_OVER_ANCHOR,
+      MAX_ENEMY_LEVEL_CAP_OVER_ANCHOR,
+      DEFAULT_ENEMY_LEVEL_CONFIG.capOverAnchor
+    ),
+    mkOffsetByMk: sanitizeMkOffsetByMk(obj?.mkOffsetByMk),
+    ...(typeof obj?.rangesV2Applied === 'boolean'
+      ? { rangesV2Applied: obj.rangesV2Applied }
+      : {}),
   };
+}
+
+export function getMkLevelOffset(
+  mkIndex: number,
+  cfg?: Partial<EnemyLevelConfig> | null
+): number {
+  const safeCfg = sanitizeEnemyLevelConfig(cfg);
+  const table = safeCfg.mkOffsetByMk;
+  if (table.length === 0) return 0;
+  const idx = Math.max(0, Math.floor(Number.isFinite(mkIndex) ? mkIndex : 0));
+  return table[Math.min(idx, table.length - 1)] ?? 0;
+}
+
+export function getBaseMkIndex(
+  _pilot: Pick<PilotAccount, 'baseStates'> | null | undefined,
+  _sectorId: string
+): number {
+  // BR-3 returns the real MK from base level
+  return 0;
+}
+
+export function computePartyAnchorLevel(
+  allyUnits: readonly Pick<CombatUnit, 'side' | 'level' | 'isStructure'>[],
+  fallbackLevel: number
+): number {
+  let sum = 0;
+  let count = 0;
+  for (const unit of allyUnits) {
+    if (unit.side !== 'ally' || unit.isStructure) continue;
+    if (typeof unit.level === 'number' && Number.isFinite(unit.level)) {
+      sum += unit.level;
+      count += 1;
+    }
+  }
+  if (count === 0) {
+    return Math.max(1, Math.round(Number.isFinite(fallbackLevel) ? fallbackLevel : 1));
+  }
+  return Math.max(1, Math.round(sum / count));
 }
 
 export function resolveEnemyLevelRangeKind(

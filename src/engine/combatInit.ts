@@ -42,7 +42,14 @@ import { buildCombatUnit } from './combatStats';
 import { getValidEnemyTargets } from './combatTargeting';
 import { createRoundHpSnapshot, sortTurnOrder } from './combatTurnOrder';
 import { nextId, randomItem } from './combatUtil';
-import { clampEnemyLevel, rollEnemyLevelOffset } from './enemyLevel';
+import {
+  clampEnemyLevel,
+  computePartyAnchorLevel,
+  getBaseMkIndex,
+  getMkLevelOffset,
+  rollEnemyLevelOffset,
+  sanitizeEnemyLevelConfig,
+} from './enemyLevel';
 import { buildEnrageActivationLogs } from './enrage';
 import { sumGearEquipmentStats, sumGearSpecialTraits } from './equipment';
 import {
@@ -60,7 +67,11 @@ import {
   pickRowForClass,
   sanitizeFormationConfig,
 } from './formation';
-import { getBattleOptions, pickDefaultBattle } from './frontline';
+import {
+  getBattleOptions,
+  getSectorFaction,
+  pickDefaultBattle,
+} from './frontline';
 import { generateNpcSupplies } from './npcSupply';
 import { isPirateIncidentId } from './pirates';
 import { applyPrestageBuffs, sanitizePrestageConfig } from './prestage';
@@ -219,15 +230,19 @@ export function createInitialBattleState(
     );
   }
 
-  // LIFE-4 ITEM 1: Security band battle modifiers (after REINF & THREAT, skipped on Admin override, zero rng calls)
+  // LIFE-4 ITEM 1 / BR-2 ITEM 3: Security band battle modifiers apply ONLY to patrol & pirate events (zero rng calls)
   const baseLifeCfg = adminConfig?.baseLife
     ? sanitizeBaseLifeConfig(adminConfig.baseLife)
     : null;
   const sectorBaseRuntimeForLife = pilot.baseStates?.[sector.id];
   const sectorLifeForBattle = sectorBaseRuntimeForLife?.life;
+  const isSecurityBandBattle =
+    resolvedKind === 'patrol' ||
+    (resolvedKind === 'event' && isPirateIncidentId(sourceId));
   let bandEnemyGearPlus = 0;
   if (
     explicitOverride === null &&
+    isSecurityBandBattle &&
     baseLifeCfg?.switches.life &&
     baseLifeCfg.switches.security &&
     sectorLifeForBattle
@@ -246,9 +261,10 @@ export function createInitialBattleState(
       },
       baseLifeCfg
     );
+    const safeBandAllyShips = Math.max(0, bandRes.band.allyShips);
     allySize = Math.max(
       1,
-      Math.min(battleCeiling, allySize + bandRes.band.allyShips)
+      Math.min(battleCeiling, allySize + safeBandAllyShips)
     ) as BattleSize;
     const bandEnemyShipPct =
       bandRes.band.enemyShipPct + sectorLifeMods.enemyShipPct;
@@ -260,7 +276,10 @@ export function createInitialBattleState(
         true
       ) as BattleSize;
     }
-    bandEnemyGearPlus = bandRes.band.enemyGear;
+    const isMostDangerousBand =
+      baseLifeCfg.security.bands.length > 0 &&
+      bandRes.index === baseLifeCfg.security.bands.length - 1;
+    bandEnemyGearPlus = isMostDangerousBand ? 1 : 0;
   }
 
   const squadSize: BattleSize = allySize;
@@ -505,109 +524,7 @@ export function createInitialBattleState(
     }
   }
 
-  // 3. Hostile Squadron (3-row auto-placement with small random variation)
-  const roster =
-    ARCHETYPE_ROSTER_BY_SIZE[enemySize] ??
-    pickEnemyArchetypesForSize(enemySize, sector.hostileGarrison);
-  const rawEnemyUnits: CombatUnit[] = [];
-  const hasLevelOverride =
-    adminConfig?.battleLevelOffsetOverride !== undefined &&
-    adminConfig?.battleLevelOffsetOverride !== null;
-  const normalLevelKind =
-    resolvedKind === 'event' && isPirateIncidentId(sourceId)
-      ? 'pirate'
-      : resolvedKind;
-  const normalRolledOffset = hasLevelOverride
-    ? adminConfig!.battleLevelOffsetOverride!
-    : rollEnemyLevelOffset(normalLevelKind, adminConfig?.enemyLevel, rng);
-  let bossRolledOffset: number | null = null;
-  const enemyGearPlus =
-    getActiveModifiers('enemyGear', 'enemy', eventCtx).percent +
-    bandEnemyGearPlus;
-
-  for (let i = 0; i < enemySize; i++) {
-    const archetype = roster[i % roster.length];
-    const archDef = ENEMY_ARCHETYPE_DEFS[archetype];
-    const isBoss = isSectorBossActive(sector, adminConfig) && i === 0;
-    const isStructure =
-      isBoss || (enemySize >= 6 && archetype === 'gunship' && i === 2);
-    const prefix = randomItem(ENEMY_PREFIXES, rng);
-    const baseName = isBoss
-      ? randomItem(archDef.bossNames, rng)
-      : isStructure
-      ? 'Defense Turret'
-      : randomItem(archDef.names, rng);
-    let effectiveLevelOffset: number;
-    if (hasLevelOverride) {
-      effectiveLevelOffset = adminConfig!.battleLevelOffsetOverride!;
-    } else if (isBoss) {
-      if (bossRolledOffset === null) {
-        bossRolledOffset = rollEnemyLevelOffset(
-          'boss',
-          adminConfig?.enemyLevel,
-          rng
-        );
-      }
-      effectiveLevelOffset = bossRolledOffset + sector.levelOffset;
-    } else {
-      effectiveLevelOffset = normalRolledOffset + sector.levelOffset;
-    }
-    const unitJitter = isBoss
-      ? 0
-      : i === 0
-      ? 0
-      : Math.floor(rng() * 2) - (effectiveLevelOffset === 0 ? 1 : 0);
-    const rawEnemyLevel = activeGear.level + effectiveLevelOffset + unitJitter;
-    const enemyLevel = hasLevelOverride
-      ? Math.max(1, rawEnemyLevel)
-      : clampEnemyLevel(rawEnemyLevel, adminConfig?.enemyLevel);
-
-    const clampedEnemyLevel = applyEnemyGearBonus(
-      Math.max(1, enemyLevel),
-      enemyGearPlus
-    );
-    const enemyNpcBuffs = rollNpcBuffCards(
-      rng,
-      'enemy',
-      clampedEnemyLevel,
-      isBoss,
-      isStructure,
-      adminConfig
-    );
-    const enemyUnit = buildCombatUnit({
-      id: `enemy_${i + 1}`,
-      name: `${prefix} ${baseName}`,
-      callsign: isBoss ? 'BOSS' : isStructure ? `Turret-${i + 1}` : `Hostile-${i + 1}`,
-      side: 'enemy',
-      row: 'front',
-      formationCol: 0,
-      hasLongRangeWeapon: archetype === 'sniper',
-      isPlayer: false,
-      classId: archDef.classId,
-      archetype,
-      isBoss,
-      isStructure,
-      level: clampedEnemyLevel,
-      allocatedPoints: generateNpcAllocations(
-        archDef.classId,
-        clampedEnemyLevel,
-        rng
-      ),
-      npcBuffs: enemyNpcBuffs,
-      adminConfig,
-      eventMods: enemyEventMods,
-    });
-    pushNpcBuffLog(enemyUnit, enemyNpcBuffs);
-    rawEnemyUnits.push(enemyUnit);
-  }
-
-  const enemyUnits: CombatUnit[] = autoPlaceFormation(
-    rawEnemyUnits,
-    enemyFormationConfig,
-    { rng, randomVariation: 0.25 }
-  );
-
-  // LIFE-4 ITEM 2: Garrison & chi viện extra tagged allies (appended AFTER all existing unit init rolls)
+  // LIFE-4 ITEM 2: Garrison & chi viện extra tagged allies (created before enemy levels so party anchor includes every allied combat unit)
   let garrisonJoined = 0;
   let chiVienEntries: BattleChiVienEntry[] = [];
   if (
@@ -768,6 +685,122 @@ export function createInitialBattleState(
       allySize = Math.min(battleCeiling, allyUnits.length) as BattleSize;
     }
   }
+
+  // 3. Hostile Squadron (3-row auto-placement with small random variation)
+  const roster =
+    ARCHETYPE_ROSTER_BY_SIZE[enemySize] ??
+    pickEnemyArchetypesForSize(enemySize, sector.hostileGarrison);
+  const rawEnemyUnits: CombatUnit[] = [];
+  const safeEnemyLevelCfg = sanitizeEnemyLevelConfig(adminConfig?.enemyLevel);
+  const partyAnchor = computePartyAnchorLevel(allyUnits, activeGear.level);
+  const hasLevelOverride =
+    adminConfig?.battleLevelOffsetOverride !== undefined &&
+    adminConfig?.battleLevelOffsetOverride !== null;
+  const isPirateBattle =
+    resolvedKind === 'event' && isPirateIncidentId(sourceId);
+  const normalLevelKind = isPirateBattle ? 'pirate' : resolvedKind;
+  const normalRolledOffset = hasLevelOverride
+    ? adminConfig!.battleLevelOffsetOverride!
+    : rollEnemyLevelOffset(normalLevelKind, safeEnemyLevelCfg, rng);
+  let bossRolledOffset: number | null = null;
+  const holderFaction = getSectorFaction(pilot, sector.id);
+  const isEnemyHeldBase =
+    !isPirateBattle &&
+    resolvedKind !== 'defend' &&
+    resolvedKind !== 'patrol' &&
+    (holderFaction === 'hostile' || holderFaction === 'neutral');
+  const holderMkOffset = isEnemyHeldBase
+    ? getMkLevelOffset(getBaseMkIndex(pilot, sector.id), safeEnemyLevelCfg)
+    : 0;
+  const enemyGearPlus =
+    getActiveModifiers('enemyGear', 'enemy', eventCtx).percent +
+    bandEnemyGearPlus;
+
+  for (let i = 0; i < enemySize; i++) {
+    const archetype = roster[i % roster.length];
+    const archDef = ENEMY_ARCHETYPE_DEFS[archetype];
+    const isBoss = isSectorBossActive(sector, adminConfig) && i === 0;
+    const isStructure =
+      isBoss || (enemySize >= 6 && archetype === 'gunship' && i === 2);
+    const prefix = randomItem(ENEMY_PREFIXES, rng);
+    const baseName = isBoss
+      ? randomItem(archDef.bossNames, rng)
+      : isStructure
+      ? 'Defense Turret'
+      : randomItem(archDef.names, rng);
+    let effectiveLevelOffset: number;
+    if (hasLevelOverride) {
+      effectiveLevelOffset = adminConfig!.battleLevelOffsetOverride!;
+    } else if (isBoss) {
+      if (bossRolledOffset === null) {
+        bossRolledOffset = rollEnemyLevelOffset(
+          'boss',
+          safeEnemyLevelCfg,
+          rng
+        );
+      }
+      effectiveLevelOffset = bossRolledOffset + holderMkOffset;
+    } else {
+      effectiveLevelOffset = normalRolledOffset + holderMkOffset;
+    }
+    const unitJitter = isBoss
+      ? 0
+      : i === 0
+      ? 0
+      : Math.floor(rng() * 2) - (effectiveLevelOffset === 0 ? 1 : 0);
+    const rawEnemyLevel =
+      partyAnchor + effectiveLevelOffset + unitJitter + enemyGearPlus;
+    const clampedEnemyLevel = hasLevelOverride
+      ? applyEnemyGearBonus(
+          Math.max(1, partyAnchor + effectiveLevelOffset + unitJitter),
+          enemyGearPlus
+        )
+      : clampEnemyLevel(
+          isBoss
+            ? rawEnemyLevel
+            : Math.min(rawEnemyLevel, partyAnchor + safeEnemyLevelCfg.capOverAnchor),
+          safeEnemyLevelCfg
+        );
+    const enemyNpcBuffs = rollNpcBuffCards(
+      rng,
+      'enemy',
+      clampedEnemyLevel,
+      isBoss,
+      isStructure,
+      adminConfig
+    );
+    const enemyUnit = buildCombatUnit({
+      id: `enemy_${i + 1}`,
+      name: `${prefix} ${baseName}`,
+      callsign: isBoss ? 'BOSS' : isStructure ? `Turret-${i + 1}` : `Hostile-${i + 1}`,
+      side: 'enemy',
+      row: 'front',
+      formationCol: 0,
+      hasLongRangeWeapon: archetype === 'sniper',
+      isPlayer: false,
+      classId: archDef.classId,
+      archetype,
+      isBoss,
+      isStructure,
+      level: clampedEnemyLevel,
+      allocatedPoints: generateNpcAllocations(
+        archDef.classId,
+        clampedEnemyLevel,
+        rng
+      ),
+      npcBuffs: enemyNpcBuffs,
+      adminConfig,
+      eventMods: enemyEventMods,
+    });
+    pushNpcBuffLog(enemyUnit, enemyNpcBuffs);
+    rawEnemyUnits.push(enemyUnit);
+  }
+
+  const enemyUnits: CombatUnit[] = autoPlaceFormation(
+    rawEnemyUnits,
+    enemyFormationConfig,
+    { rng, randomVariation: 0.25 }
+  );
 
   const battleLifeInfo: BattleLifeInfo | undefined =
     baseLifeCfg?.switches.life &&

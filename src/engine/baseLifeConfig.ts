@@ -183,7 +183,7 @@ export const DEFAULT_BASE_LIFE_CONFIG: BaseLifeConfig = {
         colorHex: '#fb923c',
         allyShips: 0,
         enemyShipPct: 20,
-        enemyGear: 1,
+        enemyGear: 0,
       },
       {
         key: 'cang_thang_cao',
@@ -191,9 +191,9 @@ export const DEFAULT_BASE_LIFE_CONFIG: BaseLifeConfig = {
         labelEn: 'High Tension',
         min: 70,
         colorHex: '#f97316',
-        allyShips: -1,
+        allyShips: 0,
         enemyShipPct: 30,
-        enemyGear: 1,
+        enemyGear: 0,
       },
       {
         key: 'bi_de_doa',
@@ -201,9 +201,9 @@ export const DEFAULT_BASE_LIFE_CONFIG: BaseLifeConfig = {
         labelEn: 'Threatened',
         min: 80,
         colorHex: '#f87171',
-        allyShips: -1,
+        allyShips: 0,
         enemyShipPct: 40,
-        enemyGear: 2,
+        enemyGear: 0,
       },
       {
         key: 'nguy_hiem_cao',
@@ -211,9 +211,9 @@ export const DEFAULT_BASE_LIFE_CONFIG: BaseLifeConfig = {
         labelEn: 'High Danger',
         min: 90,
         colorHex: '#ef4444',
-        allyShips: -2,
+        allyShips: 0,
         enemyShipPct: 50,
-        enemyGear: 2,
+        enemyGear: 1,
       },
     ],
     enemyCapitalLabelVi: 'Cực kỳ nguy hiểm',
@@ -398,9 +398,9 @@ function sanitizeSecurityBand(
     labelEn: cleanString(r.labelEn, def.labelEn),
     min: clampInt(r.min, def.min, 0, 100),
     colorHex: sanitizeHexColor(r.colorHex, def.colorHex),
-    allyShips: clampInt(r.allyShips, def.allyShips, -100, 100),
+    allyShips: clampInt(r.allyShips, def.allyShips, 0, 999999999),
     enemyShipPct: clampInt(r.enemyShipPct, def.enemyShipPct, -100, 100),
-    enemyGear: clampInt(r.enemyGear, def.enemyGear, -99, 99),
+    enemyGear: clampInt(r.enemyGear, def.enemyGear, 0, 1),
   };
 }
 
@@ -423,7 +423,12 @@ function sanitizeSecurityBands(raw: unknown): BaseLifeSecurityBand[] {
     const sanitized = sanitizeSecurityBand(matched, def);
     return { ...sanitized, key: def.key };
   });
-  return bands.sort((a, b) => a.min - b.min);
+  const sorted = bands.sort((a, b) => a.min - b.min);
+  const lastIdx = sorted.length - 1;
+  return sorted.map((b, idx) => ({
+    ...b,
+    enemyGear: idx === lastIdx ? 1 : 0,
+  }));
 }
 
 function sanitizeBandKey(

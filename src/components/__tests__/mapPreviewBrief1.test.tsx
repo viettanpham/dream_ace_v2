@@ -60,12 +60,12 @@ describe('TASK BRIEF-1 — Battle preview card in the map briefing', () => {
     const pirateBand = getEnemyLevelBand('event', DEFAULT_ENEMY_LEVEL_CONFIG, {
       sourceId: 'pir_1',
     });
-    expect(pirateBand).toEqual({ min: -3, max: 6, mid: 2 });
+    expect(pirateBand).toEqual({ min: -3, max: 4, mid: 1 });
 
     const eventBand = getEnemyLevelBand('event', DEFAULT_ENEMY_LEVEL_CONFIG);
     const missionBand = getEnemyLevelBand('mission', DEFAULT_ENEMY_LEVEL_CONFIG);
-    expect(eventBand).toEqual({ min: 1, max: 10, mid: 6 });
-    expect(missionBand).toEqual({ min: 1, max: 10, mid: 6 });
+    expect(eventBand).toEqual({ min: 0, max: 5, mid: 3 });
+    expect(missionBand).toEqual({ min: 0, max: 5, mid: 3 });
   });
 
   it('3) clicking a battle option row opens its inline preview card and a second click closes it', () => {

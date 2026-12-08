@@ -27,10 +27,10 @@ describe('TASK LVL-1 — Enemy level offset & cap rules', () => {
 
   it('2) peakChancePct = 100 always returns peak', () => {
     const cfgPeak = { ...DEFAULT_ENEMY_LEVEL_CONFIG, peakChancePct: 100 };
-    expect(rollEnemyLevelOffset('patrol', cfgPeak, () => 0.99)).toBe(5);
-    expect(rollEnemyLevelOffset('pirate', cfgPeak, () => 0.5)).toBe(10);
-    expect(rollEnemyLevelOffset('assault', cfgPeak, () => 0.1)).toBe(15);
-    expect(rollEnemyLevelOffset('defend', cfgPeak, () => 0.7)).toBe(12);
+    expect(rollEnemyLevelOffset('patrol', cfgPeak, () => 0.99)).toBe(2);
+    expect(rollEnemyLevelOffset('pirate', cfgPeak, () => 0.5)).toBe(4);
+    expect(rollEnemyLevelOffset('assault', cfgPeak, () => 0.1)).toBe(8);
+    expect(rollEnemyLevelOffset('defend', cfgPeak, () => 0.7)).toBe(7);
     expect(rollEnemyLevelOffset('boss', cfgPeak, () => 0.3)).toBe(12);
   });
 

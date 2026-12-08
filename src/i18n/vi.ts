@@ -5505,15 +5505,18 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.hint.baselife-security.bandColorHex':
     'Màu: mã màu hex (#rrggbb) dùng tô chấm trạng thái và viền chip căn cứ.',
   'admin.hint.baselife-security.bandAllyShips':
-    'Tàu ta (+/-): số tàu đồng minh cộng/trừ thêm vào trận tại căn cứ ở dải an ninh này.',
+    'Tàu ta (+): số tàu đồng minh cộng thêm ở trận Tuần tra / Diệt cướp biển (tối thiểu 0 — không bao giờ trừ tàu phe ta).',
   'admin.hint.baselife-security.bandEnemyShipPct':
-    'Tàu địch (%): phần trăm tăng/giảm số lượng tàu địch khi chiến đấu tại căn cứ dải này.',
+    'Tàu địch (%): phần trăm tăng/giảm số tàu địch, chỉ áp dụng cho trận Tuần tra và Diệt cướp biển.',
   'admin.hint.baselife-security.bandEnemyGear':
-    'GEAR địch (+/-): cộng/trừ cấp GEAR của toàn bộ tàu địch khi trận diễn ra ở dải an ninh này.',
+    'GEAR địch: +1 cấp địch chỉ ở dải nguy hiểm nhất (chỉ áp dụng cho Tuần tra và Diệt cướp biển).',
   'admin.baselife.security.bandMinEx': 'Điểm {min}–100 vào dải này',
-  'admin.baselife.security.bandAllyShipsEx': 'Trận 4 tàu → còn {ships} tàu ta',
+  'admin.baselife.security.bandAllyShipsEx': 'Trận 4 tàu → {ships} tàu ta',
+  'admin.baselife.security.bandAllyShipsNote': 'Không bao giờ trừ tàu phe ta',
   'admin.baselife.security.bandEnemyShipPctEx': 'Địch 6 tàu x {pct}% = {ships} tàu',
   'admin.baselife.security.bandEnemyGearEx': 'Địch Lv.20 → vào trận Lv.{lv}',
+  'admin.baselife.security.bandEnemyGearReadOnly':
+    '+1 cấp địch chỉ ở dải nguy hiểm nhất',
   'admin.hint.baselife-buildings.catalogName':
     'Tên VI/EN: tên công trình hiển thị cho người chơi trong tab Công trình của căn cứ.',
   'admin.hint.baselife-buildings.maxLevel':
@@ -5588,8 +5591,18 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.enemyLevelPeakChanceEx':
     '100 trận có khoảng {x} trận địch ra ở cấp Đỉnh',
   'admin.enemyLevelCapOverMaxEx': 'Trần GEAR 100 → địch tối đa Lv.{lv}',
+  'admin.enemyLevelCapOverAnchor': 'Trần vượt mốc trung bình (+)',
+  'admin.hint.enemy-level.capOverAnchor':
+    'Cấp địch thường không bao giờ vượt quá mốc trung bình GEAR phe ta + số này (tối thiểu 0). Boss miễn trần này.',
+  'admin.enemyLevelCapOverAnchorEx':
+    'Mốc 72 → địch thường tối đa Lv.{capLv}',
+  'admin.enemyLevelMkOffset': 'Cộng cấp theo MK căn cứ địch',
+  'admin.hint.enemy-level.mkOffsetByMk':
+    'Cộng thêm vào cấp địch theo MK-0/I/II/III khi đánh căn cứ do địch hoặc trung lập giữ (MK cao hơn dùng ô cuối).',
+  'admin.enemyLevelMkOffsetEx':
+    'Mốc 72 (trung bình GEAR phe ta): Tấn công căn cứ địch MK-I = {minLv}–{maxLv}, {peakPct}% lên {peakLv}; tối đa {capLv}',
   'admin.enemyLevelRangeEx':
-    'Ta Lv.20 → địch Lv.{minLv}–{maxLv} (đỉnh Lv.{peakLv})',
+    'Mốc Lv.72 → địch Lv.{minLv}–{maxLv} (đỉnh Lv.{peakLv})',
   'admin.hint.enrage.previewRound':
     'Vòng xem thử: nhập số vòng giả lập để xem trước tổng chỉ số cả 3 pha cuồng nộ.',
   'admin.hint.enrage.startRound':

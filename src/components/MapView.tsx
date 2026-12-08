@@ -762,7 +762,7 @@ export function MapView() {
     adminConfig.battleLevelOffsetOverride !== null
       ? Math.max(1, activeGear.level + adminConfig.battleLevelOffsetOverride)
       : clampEnemyLevel(
-          activeGear.level + defaultLevelBand.mid + selectedSector.levelOffset,
+          activeGear.level + defaultLevelBand.mid,
           adminConfig.enemyLevel
         );
 
@@ -2066,25 +2066,19 @@ export function MapView() {
                       activeGear.level + adminConfig.battleLevelOffsetOverride!
                     )
                   : clampEnemyLevel(
-                      activeGear.level +
-                        optBand!.min +
-                        selectedSector.levelOffset,
+                      activeGear.level + optBand!.min,
                       adminConfig.enemyLevel
                     );
                 const optMaxLv = hasLevelOverride
                   ? optMinLv
                   : clampEnemyLevel(
-                      activeGear.level +
-                        optBand!.max +
-                        selectedSector.levelOffset,
+                      activeGear.level + optBand!.max,
                       adminConfig.enemyLevel
                     );
                 const optMidLv = hasLevelOverride
                   ? optMinLv
                   : clampEnemyLevel(
-                      activeGear.level +
-                        optBand!.mid +
-                        selectedSector.levelOffset,
+                      activeGear.level + optBand!.mid,
                       adminConfig.enemyLevel
                     );
                 const maxDiff = optMaxLv - activeGear.level;

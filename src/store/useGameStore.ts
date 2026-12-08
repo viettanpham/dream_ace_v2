@@ -220,6 +220,7 @@ import {
   applyDefaultAutoSuppliesOnToPilot,
   applyDefaultSkillMaxV30,
   applyDefaultSwitchesOn,
+  applyEnemyLevelRangesV2Migration,
   applyEventsMonthV1Migration,
   applyIntelBagMigration,
   applyIntelDefaultsV2Migration,
@@ -9362,6 +9363,7 @@ export const useGameStore = create<GameStoreState>()(
             state.adminConfig = applyWpWeekMonthsV1Migration(state.adminConfig);
             state.adminConfig = applyBannerDefaultsV1Migration(state.adminConfig);
             state.adminConfig = applyThreatReinforceOffMigration(state.adminConfig);
+            state.adminConfig = applyEnemyLevelRangesV2Migration(state.adminConfig);
             if (!hadSwitchesOnV1 && state.pilot && typeof state.pilot === 'object') {
               state.pilot = applyDefaultAutoSuppliesOnToPilot(state.pilot);
             }

@@ -3,12 +3,16 @@ import {
   cloneEnemyLevelConfig,
   DEFAULT_ENEMY_LEVEL_CONFIG,
   ENEMY_LEVEL_RANGE_KINDS,
+  MAX_ENEMY_LEVEL_CAP_OVER_ANCHOR,
   MAX_ENEMY_LEVEL_CAP_OVER_MAX,
   MAX_ENEMY_LEVEL_OFFSET,
   MAX_ENEMY_LEVEL_PEAK_CHANCE_PCT,
+  MAX_MK_LEVEL_OFFSET,
+  MIN_ENEMY_LEVEL_CAP_OVER_ANCHOR,
   MIN_ENEMY_LEVEL_CAP_OVER_MAX,
   MIN_ENEMY_LEVEL_OFFSET,
   MIN_ENEMY_LEVEL_PEAK_CHANCE_PCT,
+  MIN_MK_LEVEL_OFFSET,
   sanitizeEnemyLevelConfig,
 } from '../../engine/enemyLevel';
 import { useI18n } from '../../i18n';
@@ -24,6 +28,8 @@ const KIND_LABEL_KEYS = {
   boss: 'admin.enemyLevelKindBoss',
 } as const satisfies Record<EnemyLevelRangeKind, string>;
 
+const MK_LABELS = ['MK-0', 'MK-I', 'MK-II', 'MK-III'] as const;
+
 export function EnemyLevelAdminBlock() {
   const { t } = useI18n();
   const enemyLevel = useGameStore((s) => s.adminConfig.enemyLevel);
@@ -32,12 +38,18 @@ export function EnemyLevelAdminBlock() {
   const cfg = sanitizeEnemyLevelConfig(enemyLevel);
 
   const updateGlobal = (
-    patch: Partial<Pick<typeof cfg, 'peakChancePct' | 'enemyLevelCapOverMax'>>
+    patch: Partial<
+      Pick<
+        typeof cfg,
+        'peakChancePct' | 'enemyLevelCapOverMax' | 'capOverAnchor' | 'mkOffsetByMk'
+      >
+    >
   ) => {
     adminUpdateConfig({
       enemyLevel: sanitizeEnemyLevelConfig({
         ...cfg,
         ...patch,
+        rangesV2Applied: true,
       }),
     });
   };
@@ -56,9 +68,32 @@ export function EnemyLevelAdminBlock() {
             ...patch,
           },
         },
+        rangesV2Applied: true,
       }),
     });
   };
+
+  const updateMkOffset = (index: number, value: number) => {
+    const next = [...cfg.mkOffsetByMk];
+    next[index] = value;
+    updateGlobal({ mkOffsetByMk: next });
+  };
+
+  const sampleAnchor = 72;
+  const sampleMk1 = cfg.mkOffsetByMk[1] ?? cfg.mkOffsetByMk[cfg.mkOffsetByMk.length - 1] ?? 0;
+  const sampleCapLv = sampleAnchor + cfg.capOverAnchor;
+  const sampleAssaultMin = Math.min(
+    sampleCapLv,
+    Math.max(1, sampleAnchor + cfg.ranges.assault.min + sampleMk1)
+  );
+  const sampleAssaultMax = Math.min(
+    sampleCapLv,
+    Math.max(1, sampleAnchor + cfg.ranges.assault.max + sampleMk1)
+  );
+  const sampleAssaultPeak = Math.min(
+    sampleCapLv,
+    Math.max(1, sampleAnchor + cfg.ranges.assault.peak + sampleMk1)
+  );
 
   return (
     <div
@@ -79,7 +114,10 @@ export function EnemyLevelAdminBlock() {
           data-testid="admin-enemy-level-reset"
           onClick={() =>
             adminUpdateConfig({
-              enemyLevel: cloneEnemyLevelConfig(DEFAULT_ENEMY_LEVEL_CONFIG),
+              enemyLevel: {
+                ...cloneEnemyLevelConfig(DEFAULT_ENEMY_LEVEL_CONFIG),
+                rangesV2Applied: true,
+              },
             })
           }
           className="h-8 px-2.5 rounded border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer shrink-0"
@@ -89,7 +127,7 @@ export function EnemyLevelAdminBlock() {
         </button>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <label className="space-y-1 block">
           <span className="text-[11px] text-slate-400 block">
             {t('admin.enemyLevelPeakChance')}
@@ -116,6 +154,37 @@ export function EnemyLevelAdminBlock() {
             className="text-[11px] text-amber-300/90 leading-snug"
           >
             {t('admin.enemyLevelPeakChanceEx', { x: cfg.peakChancePct })}
+          </div>
+        </label>
+
+        <label className="space-y-1 block">
+          <span className="text-[11px] text-slate-400 block">
+            {t('admin.enemyLevelCapOverAnchor')}
+          </span>
+          <input
+            type="number"
+            data-testid="admin-enemy-level-cap-over-anchor"
+            min={MIN_ENEMY_LEVEL_CAP_OVER_ANCHOR}
+            max={MAX_ENEMY_LEVEL_CAP_OVER_ANCHOR}
+            step={1}
+            value={cfg.capOverAnchor}
+            onChange={(e) => {
+              const v = Number(e.target.value);
+              if (Number.isFinite(v)) updateGlobal({ capOverAnchor: v });
+            }}
+            className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
+          />
+          <AdminFieldHint
+            testId="admin-hint-enemy-level-capOverAnchor"
+            text={t('admin.hint.enemy-level.capOverAnchor')}
+          />
+          <div
+            data-testid="admin-enemy-level-cap-over-anchor-ex"
+            className="text-[11px] text-amber-300/90 leading-snug"
+          >
+            {t('admin.enemyLevelCapOverAnchorEx', {
+              capLv: sampleCapLv,
+            })}
           </div>
         </label>
 
@@ -151,6 +220,50 @@ export function EnemyLevelAdminBlock() {
         </label>
       </div>
 
+      <div className="space-y-1.5 p-2.5 rounded border border-slate-800/80 bg-slate-950/50">
+        <div className="text-[11px] font-semibold text-slate-300">
+          {t('admin.enemyLevelMkOffset')}
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          {MK_LABELS.map((mkLabel, idx) => (
+            <label key={mkLabel} className="flex items-center gap-1.5 min-w-0">
+              <span className="text-[11px] text-slate-400 w-10 shrink-0 font-mono-nums">
+                {mkLabel}
+              </span>
+              <input
+                type="number"
+                data-testid={`admin-enemy-level-mk-${idx}`}
+                min={MIN_MK_LEVEL_OFFSET}
+                max={MAX_MK_LEVEL_OFFSET}
+                step={1}
+                value={cfg.mkOffsetByMk[idx] ?? 0}
+                onChange={(e) => {
+                  const v = Number(e.target.value);
+                  if (Number.isFinite(v)) updateMkOffset(idx, v);
+                }}
+                className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
+              />
+            </label>
+          ))}
+        </div>
+        <AdminFieldHint
+          testId="admin-hint-enemy-level-mkOffsetByMk"
+          text={t('admin.hint.enemy-level.mkOffsetByMk')}
+        />
+        <div
+          data-testid="admin-enemy-level-mk-offset-ex"
+          className="text-[11px] text-amber-300/90 leading-snug"
+        >
+          {t('admin.enemyLevelMkOffsetEx', {
+            minLv: sampleAssaultMin,
+            maxLv: sampleAssaultMax,
+            peakPct: cfg.peakChancePct,
+            peakLv: sampleAssaultPeak,
+            capLv: sampleCapLv,
+          })}
+        </div>
+      </div>
+
       <AdminFieldHint
         testId="admin-hint-enemy-level-ranges"
         text={t('admin.hint.enemy-level.ranges')}
@@ -159,6 +272,11 @@ export function EnemyLevelAdminBlock() {
       <div className="space-y-2">
         {ENEMY_LEVEL_RANGE_KINDS.map((kind) => {
           const range = cfg.ranges[kind];
+          const isBossKind = kind === 'boss';
+          const clampForEx = (lv: number) =>
+            isBossKind
+              ? Math.max(1, lv)
+              : Math.min(sampleCapLv, Math.max(1, lv));
           return (
             <div
               key={kind}
@@ -201,9 +319,9 @@ export function EnemyLevelAdminBlock() {
                 className="sm:col-span-4 text-[11px] text-amber-300/90 leading-snug"
               >
                 {t('admin.enemyLevelRangeEx', {
-                  minLv: Math.max(1, 20 + range.min),
-                  maxLv: Math.max(1, 20 + range.max),
-                  peakLv: Math.max(1, 20 + range.peak),
+                  minLv: clampForEx(sampleAnchor + range.min),
+                  maxLv: clampForEx(sampleAnchor + range.max),
+                  peakLv: clampForEx(sampleAnchor + range.peak),
                 })}
               </div>
             </div>

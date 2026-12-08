@@ -2343,6 +2343,9 @@ export interface EnemyLevelConfig {
   ranges: Record<EnemyLevelRangeKind, EnemyLevelRange>;
   peakChancePct: number;
   enemyLevelCapOverMax: number;
+  capOverAnchor: number;
+  mkOffsetByMk: number[];
+  rangesV2Applied?: boolean;
 }
 
 export type ModuleDropEffectKey = StatKey | ModuleTraitKey;
