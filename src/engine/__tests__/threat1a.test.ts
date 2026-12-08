@@ -39,7 +39,7 @@ describe('TASK THREAT-1a — Enemy strength targets, threat config & pure helper
     expect(def).toEqual(DEFAULT_THREAT_CONFIG);
     expect(def.enemyCountEnabled).toBe(true);
     expect(def.enemyGearEnabled).toBe(true);
-    expect(def.alert.enabled).toBe(true);
+    expect(def.alert.enabled).toBe(false);
     expect(def.templateAdded).toBe(false);
 
     const dirty = sanitizeThreatConfig({
@@ -189,7 +189,7 @@ describe('TASK THREAT-1a — Enemy strength targets, threat config & pure helper
     expect(ev.id).toBe('sys_threat_alert_t2');
     expect(ev.nameVi).toBe('Cảnh giác mức 2');
     expect(ev.nameEn).toBe('Alert level 2');
-    expect(ev.descriptionVi).toBe('Địch tăng cường vì anh đã chiếm 3 căn cứ');
+    expect(ev.descriptionVi).toBe('Địch tăng cường vì phe ta đã chiếm 3 căn cứ');
     expect(EVENT_ICON_ID_SET.has(ev.iconId)).toBe(true);
     expect(ev.enabled).toBe(true);
     expect(ev.scope).toBe('global');
@@ -248,7 +248,7 @@ describe('TASK THREAT-1a — Enemy strength targets, threat config & pure helper
       (ev) => ev.id === SYS_EVENT_ENEMY_REINFORCE_ID
     );
     expect(added).toBeDefined();
-    expect(added!.enabled).toBe(true);
+    expect(added!.enabled).toBe(false);
     expect(added!.nameVi).toBe('Địch tăng viện');
     expect(added!.nameEn).toBe('Enemy reinforcements');
     expect(added!.modifiers).toEqual([
@@ -257,6 +257,7 @@ describe('TASK THREAT-1a — Enemy strength targets, threat config & pure helper
     ]);
     expect(added!.duration).toEqual({ kind: 'combats', n: 5 });
     expect(firstMigrated.adminConfig.threat?.templateAdded).toBe(true);
+    expect(firstMigrated.adminConfig.threat?.reinforceOffApplied).toBe(true);
 
     // Simulate user deleting sys_enemy_reinforce then migrating/loading again
     const afterDeleteSave = {

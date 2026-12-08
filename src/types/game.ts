@@ -2564,6 +2564,7 @@ export interface ThreatConfig {
   enemyGearEnabled: boolean;
   alert: ThreatAlertConfig;
   templateAdded: boolean;
+  reinforceOffApplied?: boolean;
 }
 
 export interface BaseLifeSwitchesConfig {

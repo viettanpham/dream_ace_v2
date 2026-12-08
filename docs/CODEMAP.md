@@ -950,4 +950,21 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/engine/combatTargeting.ts — REF-C PART A move-only extraction of targeting (`getTargetableOpponents`, `isRangedUnit`, `isLongRangeAction`, `getValidEnemyTargets`, `getValidAllyTargets`, `getAdjacentUnits`, `hydrateFxUnits`), shield/damage (`applyShieldThenHull`, `applyDamageToUnit`, `applyShieldCracked`, interfaces), and `removeStatus` from `combat.ts`
 - src/engine/combatInit.ts — REF-C PART B move-only extraction of `ARCHETYPE_ROSTER_BY_SIZE`, `getEnemyArchetypeRoster`, and `createInitialBattleState` (+ `pushNpcBuffLog`) from `combat.ts`
 - src/engine/__tests__/refC.test.ts — REF-C re-export smoke test verifying every PART A & PART B moved symbol on `src/engine/combat.ts`
+- src/engine/events.ts — BR-1 removed global `buildAlertEvent` (`sys_threat_alert*`) injection in `getActiveEvents()`
+- src/utils/eventUi.ts — BR-1 removed global `buildAlertEvent` resolution in `resolveBattleActiveEvents()`
+- src/engine/threat.ts — BR-1 marked global alert helpers (`countCapturedBases`, `resolveAlertTier`, `buildAlertEvent`) `@deprecated`; kept `applyEnemyCountBonus` / `applyEnemyGearBonus`
+- src/components/admin/ThreatAdminBlock.tsx — BR-1 removed global alert switch/tiers/examples, kept `enemyCountEnabled` / `enemyGearEnabled`, added per-base alert note
+- src/data/events.ts — BR-1 disabled `sys_enemy_reinforce` template (`enabled: false`) and updated `descriptionVi`/`En` to manual Admin template
+- src/types/game.ts — BR-1 added optional `ThreatConfig.reinforceOffApplied` flag (save v16 unchanged)
+- src/engine/migration.ts — BR-1 forced `alert.enabled = false` in `DEFAULT_THREAT_CONFIG`/`sanitizeThreatConfig()`/`applyDefaultSwitchesOn()`, pushed `sys_enemy_reinforce` disabled, added one-time `applyThreatReinforceOffMigration()`
+- src/store/useGameStore.ts — BR-1 wired `applyThreatReinforceOffMigration()` on store rehydration
+- src/engine/capitalGuardian.ts — BR-1 new `isSectorBossActive(sector, adminConfig)` helper returning `Boolean(adminConfig?.forceBoss)` until BR-16 capital guardian
+- src/engine/combatInit.ts — BR-1 replaced `sector.hasBoss` check with `isSectorBossActive(sector, adminConfig)`
+- src/components/MapView.tsx — BR-1 replaced all 8 `sector.hasBoss` / `selectedSector.hasBoss` reads with `isSectorBossActive()`
+- src/engine/statusEngine.ts — BR-1 strongest-wins rule in `applyStatusWithMeta()` for non-stacking finite-magnitude buffs regardless of source (`equal -> max turnsRemaining`, `weaker -> applied: false`)
+- src/engine/prestage.ts — BR-1 `applyPrestageBuffs()` sets `sourceId: caster.id`, records via `applyStatusWithMeta().applied`, and `countAppliedPrestageBuffs()` skips debuffs
+- src/components/PrestageDialog.tsx — BR-1 appended kept caster name (`prestage.buffFromCaster`) to ally pre-battle buff chips and counted kept buffs only
+- src/i18n/vi.ts — BR-1 added `admin.threat.globalRemovedNote` and `prestage.buffFromCaster`
+- src/i18n/en.ts — BR-1 added `admin.threat.globalRemovedNote` and `prestage.buffFromCaster`
+- src/engine/__tests__/br1.test.ts — BR-1 5 tests covering alert off, reinforce migration flag, capital no-boss/forceBoss, strongest-wins + PrestageDialog caster, and add-stack cap
 

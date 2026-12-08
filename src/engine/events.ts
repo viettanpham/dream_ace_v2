@@ -24,7 +24,6 @@ import type {
   PilotAccount,
   PilotEventStateEntry,
 } from '../types/game';
-import { buildAlertEvent } from './threat';
 import { buildStarterSupportEvent } from './starterSupport';
 import { sanitizeWorldTimeConfig } from './migration';
 
@@ -696,19 +695,6 @@ export function getActiveEvents(
       if (isEventActive(ev, ctx, nowMs)) {
         active.push(ev);
       }
-    }
-  }
-  const threat = ctx.adminConfig?.threat;
-  if (
-    threat &&
-    (ctx.battleKind === undefined || Boolean(threat.alert?.kinds?.[ctx.battleKind]))
-  ) {
-    const alertEv = buildAlertEvent(
-      threat,
-      ctx.pilot?.baseStates ? { baseStates: ctx.pilot.baseStates } : null
-    );
-    if (alertEv && !active.some((e) => e.id === alertEv.id)) {
-      active.push(alertEv);
     }
   }
   const activeGear =

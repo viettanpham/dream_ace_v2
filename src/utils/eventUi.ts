@@ -13,7 +13,6 @@ import {
   type EventEvalContext,
 } from '../engine/events';
 import { sanitizeWorldTimeConfig } from '../engine/migration';
-import { buildAlertEvent } from '../engine/threat';
 import { getDerivedSecondsPerDay } from '../engine/worldClock';
 import type {
   AdminConfig,
@@ -627,13 +626,6 @@ export function resolveBattleActiveEvents(params: {
     const byId = new Map<string, GameEvent>();
     for (const ev of adminConfig?.events ?? []) {
       byId.set(ev.id, ev);
-    }
-    const alertEv = buildAlertEvent(
-      adminConfig?.threat,
-      pilot?.baseStates ? { baseStates: pilot.baseStates } : null
-    );
-    if (alertEv && !byId.has(alertEv.id)) {
-      byId.set(alertEv.id, alertEv);
     }
     const resolved: GameEvent[] = [];
     for (const id of activeEventIds) {

@@ -2577,6 +2577,7 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'prestage.supplyFamily.buff': 'Buff',
   'prestage.supplyFamily.utility': 'Tiện ích',
   'prestage.buffsAppliedHeader': 'Buff đầu trận đã áp dụng: {count}',
+  'prestage.buffFromCaster': '{buff} (từ {caster})',
   'prestage.activeEventsTitle': 'SỰ KIỆN ĐANG ÁP DỤNG',
   'prestage.enemyStatusHidden': '(ẩn)',
   'prestage.enemyIntelNone': 'Không có tình báo',
@@ -4717,6 +4718,8 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.threat.kind.event': 'Sự kiện & cướp biển',
   'admin.threat.resetBtn': 'Khôi phục mặc định',
   'admin.threat.resetFlash': 'Đã khôi phục mặc định Cảnh giác & sức mạnh địch',
+  'admin.threat.globalRemovedNote':
+    'Cảnh giác toàn cục đã bỏ; Cảnh giác giờ tính theo từng căn cứ',
   'admin.events.modLevelLabel': 'Giá trị (cấp)',
   'admin.events.modLevelEx': 'Hiển thị: {phrase}',
   'admin.events.threatSwitchOffWarn':

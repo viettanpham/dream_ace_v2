@@ -224,6 +224,7 @@ import {
   applyIntelBagMigration,
   applyIntelDefaultsV2Migration,
   applyMerchantEventsV1Migration,
+  applyThreatReinforceOffMigration,
   applyWpWeekMonthsV1Migration,
   createDefaultAdminConfig,
   createFreshCampaignState,
@@ -9360,6 +9361,7 @@ export const useGameStore = create<GameStoreState>()(
             state.adminConfig = applyMerchantEventsV1Migration(state.adminConfig);
             state.adminConfig = applyWpWeekMonthsV1Migration(state.adminConfig);
             state.adminConfig = applyBannerDefaultsV1Migration(state.adminConfig);
+            state.adminConfig = applyThreatReinforceOffMigration(state.adminConfig);
             if (!hadSwitchesOnV1 && state.pilot && typeof state.pilot === 'object') {
               state.pilot = applyDefaultAutoSuppliesOnToPilot(state.pilot);
             }

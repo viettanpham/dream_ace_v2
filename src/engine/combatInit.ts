@@ -36,6 +36,7 @@ import {
   scaleFormationConfigForSideSize,
 } from './battleSize';
 import { NPC_BUFF_CARD_KINDS, rollNpcBuffCards } from './buffCards';
+import { isSectorBossActive } from './capitalGuardian';
 import { rollChiVienForBattle } from './chiVien';
 import { buildCombatUnit } from './combatStats';
 import { getValidEnemyTargets } from './combatTargeting';
@@ -527,7 +528,7 @@ export function createInitialBattleState(
   for (let i = 0; i < enemySize; i++) {
     const archetype = roster[i % roster.length];
     const archDef = ENEMY_ARCHETYPE_DEFS[archetype];
-    const isBoss = (sector.hasBoss || Boolean(adminConfig?.forceBoss)) && i === 0;
+    const isBoss = isSectorBossActive(sector, adminConfig) && i === 0;
     const isStructure =
       isBoss || (enemySize >= 6 && archetype === 'gunship' && i === 2);
     const prefix = randomItem(ENEMY_PREFIXES, rng);

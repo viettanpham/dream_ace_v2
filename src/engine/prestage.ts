@@ -18,7 +18,7 @@ import type {
 } from '../types/game';
 import { isDebuffType } from '../data/statusEffects';
 import { ALL_ENGINE_STATUS_TYPES } from '../data/statusIconMap';
-import { applyStatus } from './statusEngine';
+import { applyStatus, applyStatusWithMeta } from './statusEngine';
 import { getSkillStep } from './turnPhase';
 
 export const MIN_PRESTAGE_COUNTDOWN_SEC = 0;
@@ -165,6 +165,7 @@ export function applyPrestageBuffs(
         type: statusType,
         turnsRemaining,
         magnitude: scaled.buffMagnitude,
+        sourceId: caster.id,
         sourceSkillId: skill.id,
       };
 
@@ -172,22 +173,28 @@ export function applyPrestageBuffs(
         for (let j = 0; j < nextUnits.length; j++) {
           const ally = nextUnits[j];
           if (ally.side !== caster.side || !ally.alive) continue;
+          const res = applyStatusWithMeta(ally.statuses, statusEntry);
           nextUnits[j] = {
             ...ally,
-            statuses: addOrRefreshStatus(ally.statuses, statusEntry),
+            statuses: res.statuses,
           };
-          recordApplied(ally.id, skill.id);
+          if (res.applied) {
+            recordApplied(ally.id, skill.id);
+          }
         }
       } else if (
         skill.targetType === 'self' ||
         skill.targetType === 'single_ally'
       ) {
         const currentCaster = nextUnits[i];
+        const res = applyStatusWithMeta(currentCaster.statuses, statusEntry);
         nextUnits[i] = {
           ...currentCaster,
-          statuses: addOrRefreshStatus(currentCaster.statuses, statusEntry),
+          statuses: res.statuses,
         };
-        recordApplied(currentCaster.id, skill.id);
+        if (res.applied) {
+          recordApplied(currentCaster.id, skill.id);
+        }
       }
     }
   }
@@ -332,7 +339,7 @@ export function countAppliedPrestageBuffs(
   for (const unit of units) {
     if (!unit.alive || unit.side !== side) continue;
     for (const st of unit.statuses) {
-      if (st.turnsRemaining > 0) {
+      if (st.turnsRemaining > 0 && !st.isDebuff && !isDebuffType(st.type)) {
         count += 1;
       }
     }

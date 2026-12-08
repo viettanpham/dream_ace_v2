@@ -55,13 +55,21 @@ describe('TASK SWITCHES-ON-1 — all feature switches default ON + one-time upgr
     ).toBe(true);
     expect(DEFAULT_THREAT_CONFIG.enemyCountEnabled).toBe(true);
     expect(DEFAULT_THREAT_CONFIG.enemyGearEnabled).toBe(true);
-    expect(DEFAULT_THREAT_CONFIG.alert.enabled).toBe(true);
+    expect(DEFAULT_THREAT_CONFIG.alert.enabled).toBe(false);
     expect(DEFAULT_THREAT_CONFIG.alert.kinds.patrol).toBe(true);
     expect(DEFAULT_THREAT_CONFIG.alert.kinds.mission).toBe(true);
     expect(DEFAULT_THREAT_CONFIG.alert.kinds.event).toBe(true);
     expect(DEFAULT_CRATE_SHOP_PRICE_FACTOR.enabled).toBe(true);
     expect(DEFAULT_AUTO_SUPPLIES_CONFIG.enabled).toBe(true);
-    expect(SYS_EVENT_TEMPLATES.every((ev) => ev.enabled === true)).toBe(true);
+    expect(
+      SYS_EVENT_TEMPLATES.filter(
+        (ev) => ev.id !== SYS_EVENT_ENEMY_REINFORCE_ID
+      ).every((ev) => ev.enabled === true)
+    ).toBe(true);
+    expect(
+      SYS_EVENT_TEMPLATES.find((ev) => ev.id === SYS_EVENT_ENEMY_REINFORCE_ID)
+        ?.enabled
+    ).toBe(false);
 
     for (const input of [undefined, {}] as const) {
       expect(
@@ -79,7 +87,7 @@ describe('TASK SWITCHES-ON-1 — all feature switches default ON + one-time upgr
     const th = sanitizeThreatConfig({});
     expect(th.enemyCountEnabled).toBe(true);
     expect(th.enemyGearEnabled).toBe(true);
-    expect(th.alert.enabled).toBe(true);
+    expect(th.alert.enabled).toBe(false);
     expect(th.alert.kinds.patrol).toBe(true);
     expect(th.alert.kinds.mission).toBe(true);
     expect(th.alert.kinds.event).toBe(true);
@@ -156,7 +164,7 @@ describe('TASK SWITCHES-ON-1 — all feature switches default ON + one-time upgr
     ).toBe(true);
     expect(upgraded.threat!.enemyCountEnabled).toBe(true);
     expect(upgraded.threat!.enemyGearEnabled).toBe(true);
-    expect(upgraded.threat!.alert.enabled).toBe(true);
+    expect(upgraded.threat!.alert.enabled).toBe(false);
     expect(upgraded.threat!.alert.kinds.patrol).toBe(true);
     expect(upgraded.threat!.alert.kinds.mission).toBe(true);
     expect(upgraded.threat!.alert.kinds.event).toBe(true);
@@ -173,7 +181,7 @@ describe('TASK SWITCHES-ON-1 — all feature switches default ON + one-time upgr
     ).toBe(true);
     expect(
       upgraded.events!.find((e) => e.id === SYS_EVENT_ENEMY_REINFORCE_ID)?.enabled
-    ).toBe(true);
+    ).toBe(false);
     expect(upgraded.events!.find((e) => e.id === 'mod_owner_off')?.enabled).toBe(
       false
     );

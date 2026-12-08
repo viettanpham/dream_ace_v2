@@ -245,6 +245,53 @@ export function applyStatusWithMeta(
 
   const withoutExisting = statuses.filter((s) => getStatusKey(s) !== key);
 
+  const doesNotStack =
+    !reg || (reg.maxStacks <= 1 && reg.stackRule !== 'add');
+  const existingHasFiniteMag =
+    typeof existing.magnitude === 'number' &&
+    Number.isFinite(existing.magnitude);
+  const incomingHasFiniteMag =
+    typeof incoming.magnitude === 'number' &&
+    Number.isFinite(incoming.magnitude);
+
+  if (
+    !incoming.isDebuff &&
+    doesNotStack &&
+    existingHasFiniteMag &&
+    incomingHasFiniteMag
+  ) {
+    const existingMag = Math.abs(existing.magnitude as number);
+    const incomingMag = Math.abs(incoming.magnitude as number);
+    if (incomingMag > existingMag) {
+      return {
+        statuses: [...withoutExisting, incoming],
+        applied: true,
+        resisted: false,
+      };
+    }
+    if (incomingMag === existingMag) {
+      return {
+        statuses: [
+          ...withoutExisting,
+          {
+            ...existing,
+            turnsRemaining: Math.max(
+              existing.turnsRemaining,
+              incoming.turnsRemaining
+            ),
+          },
+        ],
+        applied: true,
+        resisted: false,
+      };
+    }
+    return {
+      statuses,
+      applied: false,
+      resisted: false,
+    };
+  }
+
   if (isSameStatusSource(existing, incoming)) {
     // Same key + same source -> refresh duration and value
     const merged: ActiveStatusEffect = {

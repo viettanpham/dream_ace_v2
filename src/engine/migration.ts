@@ -793,7 +793,7 @@ export const DEFAULT_THREAT_CONFIG: ThreatConfig = {
   enemyCountEnabled: true,
   enemyGearEnabled: true,
   alert: {
-    enabled: true,
+    enabled: false,
     tiers: [
       { minBases: 3, shipPct: 10, gearPlus: 1 },
       { minBases: 6, shipPct: 20, gearPlus: 2 },
@@ -831,6 +831,9 @@ export function cloneThreatConfig(
       kinds: { ...cfg.alert.kinds },
     },
     templateAdded: cfg.templateAdded,
+    ...(cfg.reinforceOffApplied !== undefined
+      ? { reinforceOffApplied: cfg.reinforceOffApplied }
+      : {}),
   };
 }
 
@@ -891,10 +894,7 @@ export function sanitizeThreatConfig(raw?: unknown): ThreatConfig {
     }
   }
   const alert: ThreatAlertConfig = {
-    enabled:
-      typeof rawAlert?.enabled === 'boolean'
-        ? rawAlert.enabled
-        : DEFAULT_THREAT_CONFIG.alert.enabled,
+    enabled: false,
     tiers: sanitizeThreatAlertTiers(rawAlert?.tiers),
     maxShipPct: clampInt(
       rawAlert?.maxShipPct,
@@ -934,6 +934,9 @@ export function sanitizeThreatConfig(raw?: unknown): ThreatConfig {
       typeof src.templateAdded === 'boolean'
         ? src.templateAdded
         : DEFAULT_THREAT_CONFIG.templateAdded,
+    ...(typeof src.reinforceOffApplied === 'boolean'
+      ? { reinforceOffApplied: src.reinforceOffApplied }
+      : {}),
   };
 }
 
@@ -1052,7 +1055,10 @@ export function createDefaultAdminConfig(): AdminConfig {
     eventTimezone: DEFAULT_EVENT_TIMEZONE,
     reinforcements: cloneReinforcementsConfig(DEFAULT_REINFORCEMENTS_CONFIG),
     worldTime: cloneWorldTimeConfig(DEFAULT_WORLD_TIME_CONFIG),
-    threat: cloneThreatConfig(DEFAULT_THREAT_CONFIG),
+    threat: {
+      ...cloneThreatConfig(DEFAULT_THREAT_CONFIG),
+      reinforceOffApplied: true,
+    },
     baseLife: cloneBaseLifeConfig(DEFAULT_BASE_LIFE_CONFIG),
     nation: cloneNationConfig(DEFAULT_NATION_CONFIG),
     switchesOnV1: true,
@@ -1099,7 +1105,7 @@ export function applyDefaultSwitchesOn(adminConfig: AdminConfig): AdminConfig {
     enemyGearEnabled: true,
     alert: {
       ...baseThreat.alert,
-      enabled: true,
+      enabled: false,
       kinds: {
         ...baseThreat.alert.kinds,
         patrol: true,
@@ -1120,7 +1126,9 @@ export function applyDefaultSwitchesOn(adminConfig: AdminConfig): AdminConfig {
   };
   const baseEvents = sanitizeGameEvents(adminConfig.events);
   const nextEvents: GameEvent[] = baseEvents.map((ev) =>
-    ev.createdBy === 'sys' && SYS_EVENT_ID_SET.has(ev.id)
+    ev.createdBy === 'sys' &&
+    SYS_EVENT_ID_SET.has(ev.id) &&
+    ev.id !== SYS_EVENT_ENEMY_REINFORCE_ID
       ? { ...ev, enabled: true }
       : ev
   );
@@ -1246,6 +1254,27 @@ export function applyWpWeekMonthsV1Migration(
     ...adminConfig,
     events: nextEvents,
     wpWeekMonthsV1: true,
+  };
+}
+
+export function applyThreatReinforceOffMigration(
+  adminConfig: AdminConfig
+): AdminConfig {
+  const baseThreat = sanitizeThreatConfig(adminConfig.threat);
+  if (baseThreat.reinforceOffApplied === true) {
+    return adminConfig;
+  }
+  const baseEvents = sanitizeGameEvents(adminConfig.events);
+  const nextEvents = baseEvents.map((ev) =>
+    ev.id === SYS_EVENT_ENEMY_REINFORCE_ID ? { ...ev, enabled: false } : ev
+  );
+  return {
+    ...adminConfig,
+    events: nextEvents,
+    threat: {
+      ...baseThreat,
+      reinforceOffApplied: true,
+    },
   };
 }
 
@@ -2118,7 +2147,7 @@ export function migrateSaveData(
           if (reinforceTpl) {
             migratedEvents.push({
               ...cloneGameEvent(reinforceTpl),
-              enabled: true,
+              enabled: false,
             });
           }
         }
@@ -2146,16 +2175,18 @@ export function migrateSaveData(
     wpWeekMonthsV1: sanitizeWpWeekMonthsV1(rawAdmin.wpWeekMonthsV1),
     showRawI18nKeys: Boolean(rawAdmin.showRawI18nKeys),
   };
-  const adminConfig = applyWpWeekMonthsV1Migration(
-    applyMerchantEventsV1Migration(
-      applyBannerDefaultsV1Migration(
-        applyEventsMonthV1Migration(
-          applyIntelDefaultsV2Migration(
-            applyIntelBagMigration(
-              applyDefaultSkillMaxV30(
-                applyDefaultSwitchesOn(rawBuiltAdminConfig)
-              ),
-              rawAdmin.prestage
+  const adminConfig = applyThreatReinforceOffMigration(
+    applyWpWeekMonthsV1Migration(
+      applyMerchantEventsV1Migration(
+        applyBannerDefaultsV1Migration(
+          applyEventsMonthV1Migration(
+            applyIntelDefaultsV2Migration(
+              applyIntelBagMigration(
+                applyDefaultSkillMaxV30(
+                  applyDefaultSwitchesOn(rawBuiltAdminConfig)
+                ),
+                rawAdmin.prestage
+              )
             )
           )
         )

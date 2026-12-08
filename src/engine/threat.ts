@@ -15,6 +15,7 @@ export interface ResolvedAlertTier {
 }
 
 /**
+ * @deprecated Global alert was removed in BR-1; kept only for legacy test compatibility.
  * Counts map nodes whose current faction is 'allied' while their initialFaction is not 'allied'.
  */
 export function countCapturedBases(
@@ -32,6 +33,7 @@ export function countCapturedBases(
 }
 
 /**
+ * @deprecated Global alert was removed in BR-1; kept only for legacy test compatibility.
  * Resolves the highest alert tier reached for `captured` bases (0 = none),
  * clamping shipPct and gearPlus to the configured caps.
  */
@@ -72,6 +74,7 @@ export function resolveAlertTier(
 }
 
 /**
+ * @deprecated Global alert was removed in BR-1; kept only for legacy test compatibility.
  * Builds the synthetic global Threat Alert GameEvent for the pilot's captured bases,
  * or returns null when alert is disabled or no alert tier is reached.
  */

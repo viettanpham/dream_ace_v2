@@ -45,6 +45,7 @@ import {
   getEnemyArchetypeRoster,
 } from '../engine/combat';
 import { clampEnemyLevel, getEnemyLevelBand } from '../engine/enemyLevel';
+import { isSectorBossActive } from '../engine/capitalGuardian';
 import { levelConClass } from '../utils/levelCon';
 import {
   groupBasesByHops,
@@ -752,7 +753,7 @@ export function MapView() {
     adminConfig.enemyLevel,
     {
       sourceId: selectedDefaultBattleOption?.sourceId,
-      hasBoss: selectedSector.hasBoss,
+      hasBoss: isSectorBossActive(selectedSector, adminConfig),
       forceBoss: Boolean(adminConfig.forceBoss),
     }
   );
@@ -766,10 +767,10 @@ export function MapView() {
         );
 
   const estRegular = calculateSingleEnemyReward(estimatedEnemyLevel, false);
-  const estBoss = selectedSector.hasBoss
+  const estBoss = isSectorBossActive(selectedSector, adminConfig)
     ? calculateSingleEnemyReward(estimatedEnemyLevel + 1, true)
     : null;
-  const regularCount = selectedSector.hasBoss
+  const regularCount = isSectorBossActive(selectedSector, adminConfig)
     ? Math.max(1, effectiveSquadSize - 1)
     : effectiveSquadSize;
   const estFullExp = Math.round(
@@ -1806,7 +1807,7 @@ export function MapView() {
           </div>
         )}
 
-        {selectedSector.hasBoss && !isAllied && (
+        {isSectorBossActive(selectedSector, adminConfig) && !isAllied && (
           <div className="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-300 flex items-center gap-2 font-semibold">
             <Skull className="w-4 h-4 shrink-0" />
             <span>{t('map.bossWarning')}</span>
@@ -2048,8 +2049,7 @@ export function MapView() {
                       size: optionSize,
                     });
 
-                const isBoss =
-                  selectedSector.hasBoss || Boolean(adminConfig.forceBoss);
+                const isBoss = isSectorBossActive(selectedSector, adminConfig);
                 const hasLevelOverride =
                   adminConfig.battleLevelOffsetOverride !== undefined &&
                   adminConfig.battleLevelOffsetOverride !== null;
@@ -2057,7 +2057,7 @@ export function MapView() {
                   ? null
                   : getEnemyLevelBand(opt.kind, adminConfig.enemyLevel, {
                       sourceId: opt.sourceId,
-                      hasBoss: selectedSector.hasBoss,
+                      hasBoss: isBoss,
                       forceBoss: Boolean(adminConfig.forceBoss),
                     });
                 const optMinLv = hasLevelOverride
@@ -3072,7 +3072,7 @@ export function MapView() {
                     fontSize="10"
                     fontWeight="600"
                   >
-                    {`${scale}v${scale}${sector.hasBoss ? ' · BOSS' : ''}`}
+                    {`${scale}v${scale}${isSectorBossActive(sector, adminConfig) ? ' · BOSS' : ''}`}
                   </text>
                 </g>
               );
@@ -3422,7 +3422,7 @@ export function MapView() {
                               <span className="font-mono-nums text-sky-300 font-semibold">
                                 {scale}v{scale}
                               </span>
-                              {sector.hasBoss && (
+                              {isSectorBossActive(sector, adminConfig) && (
                                 <span className="inline-flex items-center gap-0.5 text-red-400 font-semibold">
                                   · <Skull className="w-3 h-3" /> BOSS
                                 </span>

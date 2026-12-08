@@ -2574,6 +2574,7 @@ export const EN_TRANSLATIONS = {
   'prestage.supplyFamily.buff': 'Buff',
   'prestage.supplyFamily.utility': 'Utility',
   'prestage.buffsAppliedHeader': 'Pre-battle buffs applied: {count}',
+  'prestage.buffFromCaster': '{buff} (from {caster})',
   'prestage.activeEventsTitle': 'ACTIVE BATTLE EVENTS',
   'prestage.enemyStatusHidden': '(hidden)',
   'prestage.enemyIntelNone': 'No intel',
@@ -4716,6 +4717,8 @@ export const EN_TRANSLATIONS = {
   'admin.threat.kind.event': 'Events & Pirates',
   'admin.threat.resetBtn': 'Reset defaults',
   'admin.threat.resetFlash': 'Threat & Enemy Power reset to defaults',
+  'admin.threat.globalRemovedNote':
+    'Global alert removed; Alert is now tracked per base',
   'admin.events.modLevelLabel': 'Value (levels)',
   'admin.events.modLevelEx': 'Display: {phrase}',
   'admin.events.threatSwitchOffWarn':

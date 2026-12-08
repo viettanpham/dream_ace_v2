@@ -61,7 +61,7 @@ describe('TASK THREAT-1c — Threat Admin UI, Events editor enemy-only targets &
     container = null;
   });
 
-  it('1) switches write enemyCountEnabled, enemyGearEnabled, and alert.enabled to adminConfig.threat (and search finds "Cảnh giác")', () => {
+  it('1) switches write enemyCountEnabled and enemyGearEnabled to adminConfig.threat, alert UI is removed, and search finds "Cảnh giác"', () => {
     expect(ADMIN_SECTION_META.threat.tab).toBe('campaign');
     expect(ADMIN_SECTION_META.threat.group).toBe('world');
 
@@ -101,18 +101,22 @@ describe('TASK THREAT-1c — Threat Admin UI, Events editor enemy-only targets &
     const swGear = container!.querySelector<HTMLInputElement>(
       '[data-testid="admin-threat-enemy-gear-switch"]'
     )!;
-    const swAlert = container!.querySelector<HTMLInputElement>(
+    const swAlert = container!.querySelector(
       '[data-testid="admin-threat-alert-switch"]'
-    )!;
+    );
 
     expect(swCount.checked).toBe(true);
     expect(swGear.checked).toBe(true);
-    expect(swAlert.checked).toBe(true);
+    expect(swAlert).toBeNull();
+    expect(
+      container!.querySelector(
+        '[data-testid="admin-threat-global-removed-note"]'
+      )?.textContent
+    ).toBe('Cảnh giác toàn cục đã bỏ; Cảnh giác giờ tính theo từng căn cứ');
 
     act(() => {
       swCount.click();
       swGear.click();
-      swAlert.click();
     });
 
     const saved = useGameStore.getState().adminConfig.threat!;
@@ -121,79 +125,26 @@ describe('TASK THREAT-1c — Threat Admin UI, Events editor enemy-only targets &
     expect(saved.alert.enabled).toBe(false);
   });
 
-  it('2) status line shows below-tier hint initially and Mức 2 for a pilot with 7 captured bases', () => {
+  it('2) alert status & tier UI are removed and replaced by the global-removed note', () => {
     act(() => {
       root!.render(createElement(ThreatAdminBlock));
     });
 
     expect(
-      container!.querySelector('[data-testid="admin-threat-status"]')!.textContent
-    ).toContain('Chưa tới mức 1 (cần 3 căn cứ)');
-
-    const realNodes = mapsData.getMapNodes();
-    const syntheticNodes = [
-      ...realNodes.map((n) => ({ ...n, initialFaction: 'hostile' as const })),
-      {
-        ...realNodes[0],
-        id: 'syn_base_a',
-        initialFaction: 'hostile' as const,
-      },
-      {
-        ...realNodes[0],
-        id: 'syn_base_b',
-        initialFaction: 'hostile' as const,
-      },
-      {
-        ...realNodes[0],
-        id: 'syn_base_c',
-        initialFaction: 'hostile' as const,
-      },
-    ];
-    vi.spyOn(mapsData, 'getMapNodes').mockReturnValue(syntheticNodes);
-
-    const pilot = useGameStore.getState().pilot!;
-    const baseStates = { ...pilot.baseStates };
-    for (const node of syntheticNodes.slice(0, 7)) {
-      baseStates[node.id] = {
-        ...(baseStates[node.id] ?? { faction: 'hostile' }),
-        faction: 'allied',
-      };
-    }
-
-    act(() => {
-      useGameStore.setState({ pilot: { ...pilot, baseStates } });
-    });
-
+      container!.querySelector('[data-testid="admin-threat-status"]')
+    ).toBeNull();
     expect(
-      container!.querySelector('[data-testid="admin-threat-status"]')!.textContent
-    ).toBe('Anh đã chiếm 7 căn cứ → Mức 2: +20% tàu, GEAR +2');
+      container!.querySelector('[data-testid="admin-threat-add-tier"]')
+    ).toBeNull();
+    expect(
+      container!.querySelector(
+        '[data-testid="admin-threat-global-removed-note"]'
+      )?.textContent
+    ).toBe('Cảnh giác toàn cục đã bỏ; Cảnh giác giờ tính theo từng căn cứ');
+    expect(mapsData.getMapNodes().length).toBeGreaterThan(0);
   });
 
-  it('3) adding a tier row then editing minBases keeps rows sorted, and Events editor locks side to enemy with OFF warning', () => {
-    act(() => {
-      root!.render(createElement(ThreatAdminBlock));
-    });
-
-    act(() => {
-      container!
-        .querySelector<HTMLButtonElement>('[data-testid="admin-threat-add-tier"]')!
-        .click();
-    });
-
-    let tiers = useGameStore.getState().adminConfig.threat!.alert.tiers;
-    expect(tiers).toHaveLength(5);
-    expect(tiers.map((t) => t.minBases)).toEqual([3, 6, 10, 15, 18]);
-
-    const newRowMinInput = container!.querySelector<HTMLInputElement>(
-      '[data-testid="admin-threat-tier-min-4"]'
-    )!;
-    act(() => {
-      setInputValue(newRowMinInput, '4');
-    });
-
-    tiers = useGameStore.getState().adminConfig.threat!.alert.tiers;
-    expect(tiers.map((t) => t.minBases)).toEqual([3, 4, 6, 10, 15]);
-
+  it('3) Events editor locks side to enemy with OFF warning when enemyGearEnabled is OFF', () => {
     // Events editor: switch modifier target to enemyGear while enemyGearEnabled is OFF
     act(() => {
       const curThreat = useGameStore.getState().adminConfig.threat!;

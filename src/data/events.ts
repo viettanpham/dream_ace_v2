@@ -190,10 +190,10 @@ export const SYS_EVENT_TEMPLATES: readonly GameEvent[] = [
     id: SYS_EVENT_ENEMY_REINFORCE_ID,
     nameVi: 'Địch tăng viện',
     nameEn: 'Enemy reinforcements',
-    descriptionVi: 'Địch tăng quân: thêm tàu và cấp GEAR',
-    descriptionEn: 'Enemy reinforcements: more ships and higher GEAR level',
+    descriptionVi: 'Mẫu sự kiện: chỉ bật tay trong Admin',
+    descriptionEn: 'Event template: manual toggle only in Admin',
     iconId: 'EV11',
-    enabled: true,
+    enabled: false,
     modifiers: [
       { target: 'enemyCount', percent: 30, side: 'enemy' },
       { target: 'enemyGear', percent: 2, side: 'enemy' },

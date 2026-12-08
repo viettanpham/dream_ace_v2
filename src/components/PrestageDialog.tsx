@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { getActiveMap, getMapNodeById } from '../data/maps';
-import { isDebuffType } from '../data/statusEffects';
+import { getStatusKey, isDebuffType } from '../data/statusEffects';
 import { getCatalogRowForStatus } from '../data/statusIconMap';
 import {
   canSeeIntel,
@@ -165,6 +165,14 @@ export function PrestageDialog({
     () => countAppliedPrestageBuffs(battle.units, 'ally'),
     [battle.units]
   );
+
+  const unitNameById = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const u of battle.units) {
+      map.set(u.id, u.name);
+    }
+    return map;
+  }, [battle.units]);
 
   const allySupplyEntries = useMemo(
     () =>
@@ -533,13 +541,32 @@ export function PrestageDialog({
                       !isEnemy || isDebuffType(st.type)
                         ? 'bg-emerald-500/15 border border-emerald-500/40 text-emerald-200'
                         : 'bg-rose-500/15 border border-rose-500/40 text-rose-200';
+                    const casterName =
+                      !isEnemy && (st.sourceId || st.sourceName)
+                        ? (st.sourceId ? unitNameById.get(st.sourceId) : undefined) ??
+                          st.sourceName
+                        : undefined;
+                    const baseChipText = formatPrestageBuffChip(st, lang);
+                    const chipText = casterName
+                      ? t('prestage.buffFromCaster', {
+                          buff: baseChipText,
+                          caster: casterName,
+                        })
+                      : baseChipText;
+                    const baseLabel = getStatusLabel(lang, st.type);
+                    const chipTitle = casterName
+                      ? t('prestage.buffFromCaster', {
+                          buff: baseLabel,
+                          caster: casterName,
+                        })
+                      : baseLabel;
                     return (
                       <span
-                        key={st.type}
-                        title={getStatusLabel(lang, st.type)}
-                        className={`inline-flex items-center px-1.5 py-0.5 rounded text-xs font-mono-nums font-medium whitespace-nowrap ${chipTone}`}
+                        key={getStatusKey(st)}
+                        title={chipTitle}
+                        className={`inline-flex items-center px-1.5 py-0.5 rounded text-xs font-mono-nums font-medium max-w-full ${chipTone}`}
                       >
-                        {formatPrestageBuffChip(st, lang)}
+                        {chipText}
                       </span>
                     );
                   })}

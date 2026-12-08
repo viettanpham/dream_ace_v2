@@ -167,14 +167,14 @@ describe('TASK THREAT-1b — Enemy ship %, enemy GEAR +N, rewards & battle log',
     ).toBe(false);
   });
 
-  it('2) alert on + enemyCount on, 7 captured bases -> increases assault enemy count (with minPlusOne & ceiling) and emits log.enemyThreat', () => {
+  it('2) global alert never triggers with alert.enabled true; manual enemyCount event increases enemy count (with minPlusOne & ceiling) and emits log.enemyThreat', () => {
     setActiveMapPack(build8NodeTestMapPack());
     const pilot = make7CapturedPilot();
     const baseAdmin = createDefaultAdminConfig();
     const sectorId = 't_h8';
 
-    // Default tier 2 (minBases 6 -> 20%): 6 * 1.2 = 7.2 -> 7 ships (reinforcements & sys events off for deterministic base 6)
-    const adminOn: AdminConfig = {
+    // Global alert OFF for good: even with alert.enabled: true and 7 captured bases, no alert event is injected
+    const alertOnlyAdmin: AdminConfig = {
       ...baseAdmin,
       events: [],
       reinforcements: {
@@ -190,6 +190,44 @@ describe('TASK THREAT-1b — Enemy ship %, enemy GEAR +N, rewards & battle log',
           enabled: true,
         },
       },
+    };
+    const noAlertBattle = createInitialBattleState(
+      pilot,
+      sectorId,
+      mulberry32(101),
+      null,
+      alertOnlyAdmin,
+      'assault',
+      null,
+      undefined,
+      1_700_000_000_000
+    );
+    expect(noAlertBattle.enemySize).toBe(6);
+    expect(
+      noAlertBattle.activeEventIds?.some((id) => id.startsWith('sys_threat_alert'))
+    ).toBe(false);
+    expect(
+      noAlertBattle.log.some((l) => l.templateKey === 'log.enemyThreat')
+    ).toBe(false);
+
+    // Manual Admin enemyCount +20% event: 6 * 1.2 = 7.2 -> 7 ships
+    const adminOn: AdminConfig = {
+      ...alertOnlyAdmin,
+      events: [
+        {
+          id: 'mod_test_enemy_count_20',
+          nameVi: 'Tăng tàu 20%',
+          nameEn: 'Enemy +20%',
+          descriptionVi: '',
+          iconId: 'EV11',
+          enabled: true,
+          modifiers: [{ target: 'enemyCount', percent: 20, side: 'enemy' }],
+          scope: 'global',
+          duration: { kind: 'untilOff' },
+          createdBy: 'mods',
+          priority: 50,
+        },
+      ],
     };
     const b = createInitialBattleState(
       pilot,
@@ -217,12 +255,26 @@ describe('TASK THREAT-1b — Enemy ship %, enemy GEAR +N, rewards & battle log',
     // and battleSizeOverride still wins over ship bonus
     const adminSmall10: AdminConfig = {
       ...adminOn,
+      events: [
+        {
+          id: 'mod_test_enemy_count_10',
+          nameVi: 'Tăng tàu 10%',
+          nameEn: 'Enemy +10%',
+          descriptionVi: '',
+          iconId: 'EV11',
+          enabled: true,
+          modifiers: [{ target: 'enemyCount', percent: 10, side: 'enemy' }],
+          scope: 'global',
+          duration: { kind: 'untilOff' },
+          createdBy: 'mods',
+          priority: 50,
+        },
+      ],
       sectorSizeRanges: { t_h8: { fixed: 4 } },
       threat: {
         ...adminOn.threat!,
         alert: {
           ...adminOn.threat!.alert,
-          tiers: [{ minBases: 1, shipPct: 10, gearPlus: 0 }],
           minPlusOneShip: true,
         },
       },
@@ -248,7 +300,7 @@ describe('TASK THREAT-1b — Enemy ship %, enemy GEAR +N, rewards & battle log',
     expect(bOverridden.enemySize).toBe(4);
   });
 
-  it('3) enemyGear on -> every enemy unit (boss included) gets +2 GEAR level vs same seed off', () => {
+  it('3) enemyGear on with manual enemyGear event -> every enemy unit (boss included) gets +2 GEAR level vs same seed off', () => {
     setActiveMapPack(build8NodeTestMapPack());
     const pilot = make7CapturedPilot();
     const baseAdmin: AdminConfig = {
@@ -274,6 +326,21 @@ describe('TASK THREAT-1b — Enemy ship %, enemy GEAR +N, rewards & battle log',
     );
     const onAdmin: AdminConfig = {
       ...baseAdmin,
+      events: [
+        {
+          id: 'mod_test_enemy_gear_2',
+          nameVi: 'Tăng GEAR +2',
+          nameEn: 'Enemy GEAR +2',
+          descriptionVi: '',
+          iconId: 'EV11',
+          enabled: true,
+          modifiers: [{ target: 'enemyGear', percent: 2, side: 'enemy' }],
+          scope: 'global',
+          duration: { kind: 'untilOff' },
+          createdBy: 'mods',
+          priority: 50,
+        },
+      ],
       threat: {
         ...DEFAULT_THREAT_CONFIG,
         enemyCountEnabled: false,
@@ -376,7 +443,7 @@ describe('TASK THREAT-1b — Enemy ship %, enemy GEAR +N, rewards & battle log',
     ).toBe(false);
   });
 
-  it('5) reward finalize with alert level 2 and rewardSharePct 50 grants EXP x1.10 on assault and 0 on patrol', () => {
+  it('5) reward finalize never grants global alert EXP/Credit bonus even with alert.enabled true and 7 captured bases', () => {
     setActiveMapPack(build8NodeTestMapPack());
     const pilot = make7CapturedPilot();
     const baseAdmin: AdminConfig = {
@@ -450,10 +517,9 @@ describe('TASK THREAT-1b — Enemy ship %, enemy GEAR +N, rewards & battle log',
     useGameStore.getState().forceWinBattle();
     const alertSummary = useGameStore.getState().battle!.summary!;
 
-    expect(alertSummary.expGained).toBe(Math.round(baseSummary.expGained * 1.1));
-    expect(alertSummary.creditsGained).toBe(
-      Math.round(baseSummary.creditsGained * 1.1)
-    );
+    expect(alertSummary.expGained).toBe(baseSummary.expGained);
+    expect(alertSummary.creditsGained).toBe(baseSummary.creditsGained);
+    expect(alertSummary.eventBonusLines).toBeUndefined();
 
     // Patrol kind excludes alert bonus
     const patrolBase = createInitialBattleState(
