@@ -16,7 +16,6 @@ import {
   Repeat,
   ScrollText,
   Shield,
-  ShieldAlert,
   Sparkles,
   Square,
   X,
@@ -30,7 +29,6 @@ import {
   sanitizeBaseSiegeConfig,
 } from '../engine/baseSiege';
 import {
-  getEffectiveUnitSpeed,
   getTeamColorRole,
   getValidEnemyTargets,
   hasStatus,
@@ -78,8 +76,6 @@ import {
   PRIMARY_BATTLE_SPEEDS,
   readSpeechBubblesEnabled,
   resolveBattleSideLabel,
-  SIDEBAR_UNIT_PANEL_HEIGHTS,
-  SIDEBAR_UNIT_PANEL_TOTAL_HEIGHT_PX,
   SP_COLOR_TOKENS,
   SPEECH_BUBBLE_DURATION_MS,
   useBattleLayoutMode,
@@ -110,22 +106,16 @@ import {
 import { useStatusDisplaySettings } from '../utils/statusDisplayPrefs';
 import { useAutoVoucherPref } from '../utils/voucherAutoPrefs';
 import { ActionStage, resolveStageFxActorAndTargets } from './ActionStage';
-import {
-  AutoRepeatBatchSummaryModal,
-  AutoRepeatToast,
-} from './AutoRepeatDialogs';
-import { BattleMoreActionsMenu } from './BattleMoreActionsMenu';
 import { BattleEventStrip } from './BattleEventStrip';
+import { BattleOverlays } from './BattleOverlays';
+import { BattlePlayerStatusBar } from './BattlePlayerStatusBar';
 import { BattleRadarView } from './BattleRadarView';
-import { BattleResultDialog } from './BattleResultDialog';
-import { PrestageDialog } from './PrestageDialog';
+import { BattleSidebarUnitPanel } from './BattleSidebarUnitPanel';
 import {
   getBattleRelevantEvents,
   resolveBattleActiveEvents,
 } from '../utils/eventUi';
 import { useShowAdditionalInfo } from '../utils/showAdditionalInfo';
-import { CombatLogPopupSheet, PhoneUnitDetailSheet } from './BattleSheets';
-import { BattleStatsModal } from './BattleStatsModal';
 import { BattleUnitCard } from './BattleUnitCard';
 import { BattleUnitFrame, countUnitBuffDebuff } from './BattleUnitFrame';
 import { getBattleSizeClass } from '../utils/radarSizeLayout';
@@ -136,40 +126,23 @@ import {
   sanitizeFrameFxConfig,
 } from '../engine/migration';
 import { CombatLogList } from './CombatLogList';
-import { ErrorBoundary } from './ErrorBoundary';
-import { FieldSuppliesSheet } from './FieldSuppliesSheet';
 import {
   CARD_STATUS_FALLBACK_WIDTH_PX,
   FixedStatusArea,
   countStatusChipRows,
 } from './FixedStatusArea';
-import { FluxTransferPicker } from './FluxTransferPicker';
-import { LevelBadge } from './LevelBadge';
-import { PhoneSkillsSheet } from './PhoneSkillsSheet';
 import {
   RadarStatusBoard,
   readStatusBoardCollapsed,
   writeStatusBoardCollapsed,
 } from './RadarStatusBoard';
 import { SkillIcon } from './SkillIcon';
-import { StatBar } from './StatBar';
 import { TurnQueueBar } from './TurnQueueBar';
 import { TurnStepLine } from './TurnStepLine';
-import {
-  hasUsableVoucherForSummary,
-  VoucherRedeemDialog,
-} from './VoucherRedeemDialog';
+import { hasUsableVoucherForSummary } from './VoucherRedeemDialog';
 
 const REPEAT_OPTIONS: AutoRepeatLimit[] = [1, 5, 10, 20, 'infinite'];
 const ROWS_ORDER: CombatRow[] = ['front', 'middle', 'back'];
-
-function getTeamAccentVar(unit: CombatUnit): string {
-  const role = getTeamColorRole(unit);
-  if (role === 'me') return 'var(--team-me)';
-  if (role === 'ally') return 'var(--team-ally)';
-  if (role === 'boss') return 'var(--team-boss)';
-  return 'var(--team-enemy)';
-}
 
 export function BattleScreen() {
   const { lang, t } = useI18n();
@@ -2398,564 +2371,42 @@ export function BattleScreen() {
     );
   };
 
-  const renderSidebarSelectedUnit = () => {
-    const panelFixedStyle = {
-      height: `${SIDEBAR_UNIT_PANEL_TOTAL_HEIGHT_PX}px`,
-      minHeight: `${SIDEBAR_UNIT_PANEL_TOTAL_HEIGHT_PX}px`,
-      maxHeight: `${SIDEBAR_UNIT_PANEL_TOTAL_HEIGHT_PX}px`,
-    };
-
-    if (!sidebarUnit) {
-      return (
-        <div
-          data-testid="battle-selected-unit-panel"
-          data-panel-height-px={SIDEBAR_UNIT_PANEL_TOTAL_HEIGHT_PX}
-          style={panelFixedStyle}
-          className="rounded-lg border border-slate-800 bg-[#0A101B] px-2.5 py-1.5 flex items-center justify-center text-[13px] text-slate-400 text-center shrink-0 h-[240px] min-h-[240px] max-h-[240px] overflow-hidden"
-        >
-          {t('battle.noUnitSelected')}
-        </div>
-      );
-    }
-
-    const isEnemy = sidebarUnit.side === 'enemy';
-    const teamRole = getTeamColorRole(sidebarUnit);
-    const teamAccent = getTeamAccentVar(sidebarUnit);
-    const hpRatio = Math.max(
-      0,
-      Math.min(1, sidebarUnit.hp / Math.max(1, sidebarUnit.derived.maxHp))
-    );
-    const hpColor =
-      hpRatio <= 0.25
-        ? 'bg-red-500'
-        : hpRatio <= 0.55
-        ? 'bg-orange-400'
-        : 'bg-emerald-500';
-    const isBlocked =
-      isEnemy && sidebarUnit.alive && !validBasicTargetIds.has(sidebarUnit.id);
-    const isStealthed = hasStatus(sidebarUnit, 'stealth');
-    const isLocked =
-      (isEnemy && battle.selectedTargetId === sidebarUnit.id) ||
-      (!isEnemy &&
-        hasSingleAllySkill &&
-        battle.selectedAllyTargetId === sidebarUnit.id);
-    const canLockTarget =
-      sidebarUnit.alive && isEnemy && !isStealthed && canPlayerManualAct;
-    const lockBtnDisabled = !canLockTarget || isLocked;
-    const blockedLabel = isBlocked
-      ? t('battle.frontRowBlocked')
-      : t('battle.frontRowNotBlocked');
-    const lockBtnLabel = !canLockTarget
-      ? t('battle.lockTargetUnavailable')
-      : isLocked
-      ? t('battle.targetLockedBtn')
-      : t('battle.lockTargetBtn');
-
-    return (
-      <div
-        data-testid="battle-selected-unit-panel"
-        data-panel-height-px={SIDEBAR_UNIT_PANEL_TOTAL_HEIGHT_PX}
-        style={panelFixedStyle}
-        className="rounded-lg border border-slate-800 bg-[#0A101B] px-2.5 py-1.5 flex flex-col gap-1 shrink-0 h-[240px] min-h-[240px] max-h-[240px] overflow-hidden"
-      >
-        <div
-          data-testid="sidebar-unit-header"
-          style={{
-            height: `${SIDEBAR_UNIT_PANEL_HEIGHTS.headerPx}px`,
-            minHeight: `${SIDEBAR_UNIT_PANEL_HEIGHTS.headerPx}px`,
-          }}
-          className="flex items-center justify-between gap-1.5 flex-nowrap h-[32px] min-h-[32px] max-h-[32px] shrink-0 min-w-0"
-        >
-          <div className="flex items-center gap-1 flex-1 min-w-0 overflow-hidden">
-            <span
-              data-testid="sidebar-unit-side-tag"
-              className="text-[11px] font-mono-nums font-bold px-1.5 py-0.5 rounded border shrink-0 whitespace-nowrap"
-              style={{ color: teamAccent, borderColor: teamAccent }}
-            >
-              {getTeamTagLabel(lang, teamRole)}
-            </span>
-            {isEnemy && (
-              <LevelBadge
-                level={sidebarUnit.level}
-                refLevel={
-                  playerUnitForTargets?.level ??
-                  pilot.gears[battle.deployedGearId]?.level ??
-                  1
-                }
-                side={sidebarUnit.side}
-              />
-            )}
-            <span
-              data-testid="sidebar-unit-name"
-              className="font-display text-[14px] font-bold truncate min-w-0 flex-1"
-              style={{ color: sidebarUnit.alive ? teamAccent : '#94a3b8' }}
-              title={sidebarUnit.name}
-            >
-              {sidebarUnit.name}
-            </span>
-            <span
-              data-testid="sidebar-unit-lane"
-              className="text-[11px] font-mono-nums text-slate-300 truncate min-w-0 max-w-[48%] shrink"
-              title={getRowTitle(sidebarUnit.row)}
-            >
-              {getRowTitle(sidebarUnit.row)}
-            </span>
-          </div>
-
-          <div
-            data-testid="sidebar-unit-header-actions"
-            className="flex items-center gap-1 shrink-0"
-          >
-            <span
-              data-testid="sidebar-blocked-slot"
-              data-blocked={isBlocked ? 'true' : 'false'}
-              aria-disabled={!isBlocked ? 'true' : undefined}
-              title={blockedLabel}
-              aria-label={blockedLabel}
-              style={{
-                width: `${SIDEBAR_UNIT_PANEL_HEIGHTS.blockedSlotPx}px`,
-                height: `${SIDEBAR_UNIT_PANEL_HEIGHTS.blockedSlotPx}px`,
-              }}
-              className={`w-6 h-6 shrink-0 rounded border inline-flex items-center justify-center transition-colors ${
-                isBlocked
-                  ? 'border-amber-500/60 bg-amber-500/15 text-amber-400'
-                  : 'border-slate-800 bg-slate-900/60 text-slate-500 opacity-40'
-              }`}
-            >
-              <ShieldAlert className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            </span>
-
-            <button
-              type="button"
-              data-testid="sidebar-lock-target-btn"
-              data-applicable={canLockTarget ? 'true' : 'false'}
-              data-locked={isLocked ? 'true' : 'false'}
-              disabled={lockBtnDisabled}
-              aria-disabled={lockBtnDisabled ? 'true' : undefined}
-              aria-pressed={canLockTarget && isLocked ? true : undefined}
-              onClick={
-                canLockTarget && !isLocked
-                  ? () => selectTarget(sidebarUnit.id)
-                  : undefined
-              }
-              title={lockBtnLabel}
-              aria-label={lockBtnLabel}
-              style={{
-                width: `${SIDEBAR_UNIT_PANEL_HEIGHTS.lockButtonSlotPx}px`,
-                height: `${SIDEBAR_UNIT_PANEL_HEIGHTS.lockButtonSlotPx}px`,
-              }}
-              className={`w-8 h-8 shrink-0 rounded-lg inline-flex items-center justify-center transition-colors ${
-                !canLockTarget
-                  ? 'border border-slate-800 bg-slate-900/60 text-slate-500 opacity-40 cursor-default'
-                  : isLocked
-                  ? 'border border-red-500/55 bg-red-500/20 text-red-300 cursor-default'
-                  : 'bg-red-500 hover:bg-red-400 text-slate-950 cursor-pointer'
-              }`}
-            >
-              <Crosshair className="w-4 h-4 shrink-0" aria-hidden="true" />
-            </button>
-          </div>
-        </div>
-
-        <div
-          style={{
-            height: `${SIDEBAR_UNIT_PANEL_HEIGHTS.barsPx}px`,
-            minHeight: `${SIDEBAR_UNIT_PANEL_HEIGHTS.barsPx}px`,
-          }}
-          className="h-[52px] min-h-[52px] max-h-[52px] flex flex-col justify-between shrink-0 overflow-hidden"
-        >
-          <StatBar
-            label="HP"
-            value={sidebarUnit.hp}
-            max={sidebarUnit.derived.maxHp}
-            fillClassName={hpColor}
-            heightClassName="h-2"
-            instant={bypassFx}
-            compactHeader
-          />
-          <div className="grid grid-cols-2 gap-2">
-            <StatBar
-              label="SHD"
-              labelClassName="text-sky-400"
-              valueClassName="text-sky-200"
-              value={sidebarUnit.shield}
-              max={Math.max(1, sidebarUnit.derived.maxShield)}
-              valueText={`${sidebarUnit.shield}/${sidebarUnit.derived.maxShield}`}
-              fillClassName="bg-sky-400"
-              heightClassName="h-1.5"
-              instant={bypassFx}
-              compactHeader
-            />
-            <StatBar
-              label="SP"
-              labelClassName={SP_COLOR_TOKENS.textClass}
-              valueClassName={SP_COLOR_TOKENS.textClass}
-              value={sidebarUnit.sp}
-              max={Math.max(1, sidebarUnit.derived.maxSp)}
-              valueText={`${sidebarUnit.sp}/${sidebarUnit.derived.maxSp}`}
-              fillClassName={SP_COLOR_TOKENS.barFillClass}
-              heightClassName="h-1.5"
-              instant={bypassFx}
-              compactHeader
-            />
-          </div>
-        </div>
-
-        {/* Fixed-width tabular telemetry */}
-        <div
-          style={{
-            height: `${SIDEBAR_UNIT_PANEL_HEIGHTS.telemetryPx}px`,
-            minHeight: `${SIDEBAR_UNIT_PANEL_HEIGHTS.telemetryPx}px`,
-          }}
-          className="grid grid-cols-5 gap-1 text-center font-mono-nums text-[11px] leading-[16px] h-[38px] min-h-[38px] max-h-[38px] shrink-0 overflow-hidden"
-        >
-          <div className="rounded bg-slate-900/90 border border-slate-800 py-0.5 flex flex-col justify-center">
-            <div className="text-slate-400">ATK</div>
-            <div className="font-bold text-slate-100">
-              {sidebarUnit.derived.attackPower}
-            </div>
-          </div>
-          <div className="rounded bg-slate-900/90 border border-slate-800 py-0.5 flex flex-col justify-center">
-            <div className="text-slate-400">DEF</div>
-            <div className="font-bold text-slate-100">
-              {sidebarUnit.derived.defenseRating}
-            </div>
-          </div>
-          <div className="rounded bg-slate-900/90 border border-slate-800 py-0.5 flex flex-col justify-center">
-            <div className="text-slate-400">SPD</div>
-            <div className="font-bold text-sky-300">
-              {getEffectiveUnitSpeed(sidebarUnit)}
-            </div>
-          </div>
-          <div className="rounded bg-slate-900/90 border border-slate-800 py-0.5 flex flex-col justify-center">
-            <div className="text-slate-400">EVA</div>
-            <div className="font-bold text-emerald-300">
-              {sidebarUnit.derived.dodgeChance}%
-            </div>
-          </div>
-          <div className="rounded bg-slate-900/90 border border-slate-800 py-0.5 flex flex-col justify-center">
-            <div className="text-slate-400">CRT</div>
-            <div className="font-bold text-amber-300">
-              {sidebarUnit.derived.critChance}%
-            </div>
-          </div>
-        </div>
-
-        <FixedStatusArea
-          statuses={sidebarUnit.statuses}
-          rows={2}
-          scrollOverflow
-          unit={sidebarUnit}
-          unitTitle={sidebarUnit.name}
-          badgeLayout={statusSettings.badgeLayout}
-          iconMods={adminConfig.iconCatalogMods}
-          showLabels={fxSettings.showStatusLabels}
-          fallbackWidthPx={290}
-          rootTestId="sidebar-status-area"
-          chipTestIdPrefix="sidebar-status-chip"
-          emptyTestId="sidebar-status-empty"
-        />
-      </div>
-    );
-  };
-
-  const renderPlayerStatusBar = (compactOneRow: boolean) => {
-    const ownUnit = playerUnit ?? allies[0] ?? null;
-    if (!ownUnit) return null;
-
-    const isDestroyed = !ownUnit.alive;
-    const maxHp = Math.max(1, ownUnit.derived.maxHp);
-    const maxShield = Math.max(1, ownUnit.derived.maxShield);
-    const maxSp = Math.max(1, ownUnit.derived.maxSp);
-
-    const hpPct = isDestroyed
-      ? 0
-      : Math.max(0, Math.min(100, Math.round((ownUnit.hp / maxHp) * 100)));
-    const shieldOverlayPct = isDestroyed
-      ? 0
-      : Math.max(0, Math.min(100, Math.round((ownUnit.shield / maxHp) * 100)));
-    const spPct = isDestroyed
-      ? 0
-      : Math.max(0, Math.min(100, Math.round((ownUnit.sp / maxSp) * 100)));
-
-    const hpFillClass = isDestroyed
-      ? 'bg-slate-600'
-      : hpPct <= 25
-      ? 'bg-red-500'
-      : hpPct <= 55
-      ? 'bg-amber-400'
-      : 'bg-emerald-500';
-
-    if (compactOneRow) {
-      if (isDestroyed) {
-        return (
-          <div
-            data-testid="battle-player-status-bar"
-            data-collapsed="true"
-            data-destroyed="true"
-            className="shrink-0 mx-1.5 mt-1 h-[28px] max-h-[28px] min-w-0 rounded border border-slate-700 bg-slate-900/85 px-2 flex items-center gap-1.5 text-[11px] font-mono-nums text-slate-400 grayscale overflow-hidden"
-          >
-            <span
-              data-testid="battle-player-team-tag"
-              className="px-1.5 py-0.2 rounded bg-slate-800 border border-slate-600 text-slate-300 text-[10px] font-bold shrink-0"
-            >
-              {getTeamTagLabel(lang, 'me')}
-            </span>
-            <span
-              className="font-semibold truncate text-slate-400 line-through min-w-0"
-              title={t('battle.playerShipLabel')}
-            >
-              {ownUnit.name}
-            </span>
-            <span
-              data-testid="battle-player-destroyed-badge"
-              className="px-1.5 py-0.2 rounded bg-slate-800 border border-slate-600 text-slate-200 text-[10px] font-bold shrink-0"
-            >
-              {t('battle.playerDestroyed')}
-            </span>
-          </div>
-        );
+  const renderSidebarSelectedUnit = () => (
+    <BattleSidebarUnitPanel
+      sidebarUnit={sidebarUnit}
+      selectedTargetId={battle.selectedTargetId}
+      selectedAllyTargetId={battle.selectedAllyTargetId}
+      hasSingleAllySkill={hasSingleAllySkill}
+      canPlayerManualAct={canPlayerManualAct}
+      validBasicTargetIds={validBasicTargetIds}
+      refLevel={
+        playerUnitForTargets?.level ??
+        pilot.gears[battle.deployedGearId]?.level ??
+        1
       }
+      bypassFx={bypassFx}
+      badgeLayout={statusSettings.badgeLayout}
+      iconMods={adminConfig.iconCatalogMods}
+      showStatusLabels={fxSettings.showStatusLabels}
+      lang={lang}
+      getRowTitle={getRowTitle}
+      onSelectTarget={selectTarget}
+      t={t}
+    />
+  );
 
-      return (
-        <div
-          data-testid="battle-player-status-bar"
-          data-collapsed="true"
-          data-destroyed="false"
-          className="shrink-0 mx-1.5 mt-1 rounded border px-2 py-1 space-y-1 text-[11px] font-mono-nums border-emerald-500/35 bg-[#09121D] text-slate-100"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 min-w-0 shrink">
-              <span
-                className={`font-semibold truncate ${
-                  isDestroyed
-                    ? 'text-slate-400 line-through max-w-[160px]'
-                    : 'text-emerald-300 max-w-[92px]'
-                }`}
-              >
-                {ownUnit.name}
-              </span>
-              {isDestroyed && (
-                <span
-                  data-testid="battle-player-destroyed-badge"
-                  className="px-1.5 py-0.2 rounded bg-slate-800 border border-slate-600 text-slate-300 text-[10px] font-bold shrink-0"
-                >
-                  {t('battle.playerDestroyed')}
-                </span>
-              )}
-            </div>
-
-            {!isDestroyed && (
-              <>
-                <div className="flex-1 min-w-[90px] flex flex-col gap-0.5">
-                  <div
-                    data-testid="battle-player-hp-shield-bar"
-                    className="relative h-2 w-full rounded-full bg-slate-900 border border-slate-800 overflow-hidden"
-                  >
-                    <div
-                      data-testid="battle-player-hp-fill"
-                      style={{ width: `${hpPct}%` }}
-                      className={`h-full transition-all duration-200 ${hpFillClass}`}
-                    />
-                    {shieldOverlayPct > 0 && (
-                      <div
-                        data-testid="battle-player-shield-overlay"
-                        style={{ width: `${shieldOverlayPct}%` }}
-                        className="absolute inset-y-0 left-0 bg-sky-400/70 border-r border-cyan-200 transition-all duration-200"
-                      />
-                    )}
-                  </div>
-                  <div
-                    data-testid="battle-player-sp-bar"
-                    className="h-1 w-full rounded-full bg-slate-900 overflow-hidden"
-                  >
-                    <div
-                      data-testid="battle-player-sp-fill"
-                      style={{ width: `${spPct}%` }}
-                      className={`h-full transition-all duration-200 ${SP_COLOR_TOKENS.barFillClass}`}
-                    />
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-1.5 shrink-0 text-[10px]">
-                  <span data-testid="battle-player-hp-numbers" className="text-slate-200">
-                    {ownUnit.hp}/{ownUnit.derived.maxHp}
-                  </span>
-                  {ownUnit.shield > 0 && (
-                    <span data-testid="battle-player-shield-numbers" className="text-sky-300">
-                      +{ownUnit.shield}
-                    </span>
-                  )}
-                  <span
-                    data-testid="battle-player-sp-numbers"
-                    className={SP_COLOR_TOKENS.textClass}
-                  >
-                    SP {ownUnit.sp}
-                  </span>
-                </div>
-              </>
-            )}
-          </div>
-
-          <FixedStatusArea
-            statuses={isDestroyed ? [] : ownUnit.statuses}
-            rows={activePlayerRows}
-            unit={ownUnit}
-            unitTitle={ownUnit.name}
-            badgeLayout={statusSettings.badgeLayout}
-            iconMods={adminConfig.iconCatalogMods}
-            showLabels={fxSettings.showStatusLabels}
-            fallbackWidthPx={320}
-            compact
-            rootTestId="battle-player-status-effects"
-            chipTestIdPrefix="player-status-chip"
-            overflowTestId="player-status-overflow"
-          />
-        </div>
-      );
-    }
-
-    if (isDestroyed) {
-      return (
-        <div
-          data-testid="battle-player-status-bar"
-          data-collapsed="false"
-          data-destroyed="true"
-          className="shrink-0 h-[28px] max-h-[28px] min-w-0 rounded-md border border-slate-700 bg-slate-900/85 px-2.5 flex items-center gap-2 text-[12px] text-slate-400 grayscale overflow-hidden"
-        >
-          <span className="px-1.5 py-0.2 rounded bg-slate-800 border border-slate-600 text-slate-300 font-mono-nums text-[10px] font-bold shrink-0">
-            {getTeamTagLabel(lang, 'me')}
-          </span>
-          <span
-            className="font-bold truncate text-slate-400 line-through min-w-0"
-            title={t('battle.playerShipLabel')}
-          >
-            {ownUnit.name}
-          </span>
-          <span
-            data-testid="battle-player-destroyed-badge"
-            className="px-1.5 py-0.2 rounded bg-slate-800 border border-slate-600 text-slate-200 text-[10px] font-bold shrink-0"
-          >
-            {t('battle.playerDestroyed')}
-          </span>
-        </div>
-      );
-    }
-
-    const shieldBarPct = Math.max(
-      0,
-      Math.min(100, Math.round((ownUnit.shield / maxShield) * 100))
-    );
-
-    return (
-      <div
-        data-testid="battle-player-status-bar"
-        data-collapsed="false"
-        data-destroyed="false"
-        className={`shrink-0 min-w-0 rounded-lg border border-emerald-500/35 bg-[#09121D] text-slate-100 px-2 py-0.5 space-y-0.5 ${
-          activePlayerRows <= 1 ? 'max-h-[72px]' : ''
-        }`}
-      >
-        <div className="h-[22px] flex items-center gap-2 min-w-0 text-[11px]">
-          <div className="flex items-center gap-1.5 min-w-0 shrink-0 max-w-[175px]">
-            <span className="px-1.5 py-0.2 rounded bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 font-mono-nums text-[10px] font-bold shrink-0">
-              {getTeamTagLabel(lang, 'me')}
-            </span>
-            <span
-              className="font-bold truncate text-emerald-200 text-[12px]"
-              title={t('battle.playerShipLabel')}
-            >
-              {ownUnit.name}
-            </span>
-          </div>
-
-          <div className="flex-1 min-w-0 grid grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_minmax(0,0.9fr)] gap-2 items-center font-mono-nums text-[11px]">
-            {/* HP thin bar */}
-            <div className="flex items-center gap-1 min-w-0">
-              <span className="text-emerald-300 font-bold shrink-0">HP</span>
-              <div
-                data-testid="battle-player-hp-shield-bar"
-                className="relative flex-1 min-w-0 h-1.5 rounded-full bg-slate-900 border border-slate-800 overflow-hidden"
-              >
-                <div
-                  data-testid="battle-player-hp-fill"
-                  style={{ width: `${hpPct}%` }}
-                  className={`h-full transition-all duration-200 ${hpFillClass}`}
-                />
-              </div>
-              <span
-                data-testid="battle-player-hp-numbers"
-                className="text-emerald-200 shrink-0 tabular-nums"
-              >
-                {ownUnit.hp}/{ownUnit.derived.maxHp}
-              </span>
-            </div>
-
-            {/* SHD thin bar */}
-            <div className="flex items-center gap-1 min-w-0">
-              <span className="text-sky-300 font-bold shrink-0">SHD</span>
-              <div
-                data-testid="battle-player-shield-bar"
-                className="relative flex-1 min-w-0 h-1.5 rounded-full bg-slate-900 border border-slate-800 overflow-hidden"
-              >
-                {shieldBarPct > 0 && (
-                  <div
-                    data-testid="battle-player-shield-overlay"
-                    style={{ width: `${shieldBarPct}%` }}
-                    className="h-full bg-sky-400 transition-all duration-200"
-                  />
-                )}
-              </div>
-              <span
-                data-testid="battle-player-shield-numbers"
-                className="text-sky-200 shrink-0 tabular-nums"
-              >
-                {ownUnit.shield}/{maxShield}
-              </span>
-            </div>
-
-            {/* SP thin bar (orange token #EF9F27) */}
-            <div className="flex items-center gap-1 min-w-0">
-              <span className={`${SP_COLOR_TOKENS.textClass} font-bold shrink-0`}>
-                SP
-              </span>
-              <div
-                data-testid="battle-player-sp-bar"
-                className="relative flex-1 min-w-0 h-1.5 rounded-full bg-slate-900 border border-slate-800 overflow-hidden"
-              >
-                <div
-                  data-testid="battle-player-sp-fill"
-                  style={{ width: `${spPct}%` }}
-                  className={`h-full transition-all duration-200 ${SP_COLOR_TOKENS.barFillClass}`}
-                />
-              </div>
-              <span
-                data-testid="battle-player-sp-numbers"
-                className={`${SP_COLOR_TOKENS.textClass} shrink-0 tabular-nums`}
-              >
-                {ownUnit.sp}/{ownUnit.derived.maxSp}
-              </span>
-            </div>
-          </div>
-        </div>
-
-        <FixedStatusArea
-          statuses={ownUnit.statuses}
-          rows={activePlayerRows}
-          unit={ownUnit}
-          unitTitle={ownUnit.name}
-          badgeLayout={statusSettings.badgeLayout}
-          iconMods={adminConfig.iconCatalogMods}
-          showLabels={fxSettings.showStatusLabels}
-          fallbackWidthPx={440}
-          compact
-          rootTestId="battle-player-status-effects"
-          chipTestIdPrefix="player-status-chip"
-          overflowTestId="player-status-overflow"
-        />
-      </div>
-    );
-  };
+  const renderPlayerStatusBar = (compactOneRow: boolean) => (
+    <BattlePlayerStatusBar
+      compactOneRow={compactOneRow}
+      ownUnit={playerUnit ?? allies[0] ?? null}
+      activePlayerRows={activePlayerRows}
+      badgeLayout={statusSettings.badgeLayout}
+      iconMods={adminConfig.iconCatalogMods}
+      showStatusLabels={fxSettings.showStatusLabels}
+      lang={lang}
+      t={t}
+    />
+  );
 
   return (
     <div
@@ -3989,242 +3440,85 @@ export function BattleScreen() {
         </div>
       )}
 
-      {/* ==================== SHARED MORE ACTIONS ("...") MENU ==================== */}
-      <BattleMoreActionsMenu
-        menu={{
-          open: moreActionsOpen,
-          sectorLabel,
-          squadSize: battle.squadSize,
-          hasSummary: Boolean(battle.summary),
-          battleSpeed,
-          speechBubblesEnabled,
-          skipAnimations,
-          retreatConfirmOpen,
-          t,
-          onClose: closeMoreActions,
-          onSetBattleSpeed: setBattleSpeed,
-          onOpenTactics: () => setTacticsModalOpen(true),
-          onToggleSpeechBubbles: toggleSpeechBubbles,
-          onToggleSkipAnimations: toggleSkipAnimations,
-          onOpenStats: () => setStatsModalOpen(true),
-          onSetRetreatConfirmOpen: setRetreatConfirmOpen,
-          onRetreatBattle: retreatBattle,
-          onToggleAdminPanel: toggleAdminPanel,
-        }}
-      />
-
-      {/* ==================== PHONE SKILLS BOTTOM SHEET ==================== */}
-      <PhoneSkillsSheet
-        open={skillsSheetOpen}
-        playerUnit={playerUnit}
-        playerSkillIds={playerSkillIds}
-        canPlayerManualAct={canPlayerManualAct}
+      <BattleOverlays
+        battle={battle}
+        pilot={pilot}
         adminConfig={adminConfig}
-        turnLockedSkillIds={battle.turnLockedSkillIds}
         lang={lang}
         t={t}
-        onClose={() => setSkillsSheetOpen(false)}
-        onUseSkill={(skillId) => handleManualSkillTrigger(skillId)}
-      />
-
-      {/* ==================== FLUX TRANSFER COUNT PICKER ==================== */}
-      {playerUnit && (
-        <FluxTransferPicker
-          open={
-            fluxPickerOpen &&
-            canPlayerManualAct &&
-            !autoBattleEnabled &&
-            !battle.summary
-          }
-          units={battle.units}
-          actorId={playerUnit.id}
-          fluxConfig={adminConfig.fluxTransfer}
-          skillMaxLevel={adminConfig.skillMaxLevel}
-          isPhone={isPhonePortrait}
-          anchorRef={fluxSkillBtnRef}
-          t={t}
-          onCancel={() => setFluxPickerOpen(false)}
-          onConfirm={(transferCount) => {
-            setFluxPickerOpen(false);
-            performPlayerAction('skill', 'sup_flux_transfer', transferCount);
-          }}
-        />
-      )}
-
-      {/* ==================== AUTO-REPEAT PER-BATTLE TOAST ==================== */}
-      {autoRepeatToast && !showRepeatBatchSummary && (
-        <AutoRepeatToast
-          toast={autoRepeatToast}
-          lang={lang}
-          t={t}
-          onClearToast={clearAutoRepeatToast}
-        />
-      )}
-
-      {/* ==================== AUTO-REPEAT BATCH SUMMARY MODAL ==================== */}
-      <ErrorBoundary
-        variant="panel"
-        title={t('auto.repeatSummaryTitle')}
-        resetKey={showRepeatBatchSummary}
-        onClose={clearAutoRepeatSummary}
-        onReloadBattle={() => reloadBattle(battle.sectorId)}
-      >
-        {showRepeatBatchSummary && autoRepeatSession && (
-          <AutoRepeatBatchSummaryModal
-            session={autoRepeatSession}
-            deployedGearId={battle.deployedGearId}
-            autoRepeatDefeatStreakLimit={autoRepeatDefeatStreakLimit}
-            autoRepeatLimit={effectiveAutoRepeatLimit}
-            sectorId={battle.sectorId}
-            lang={lang}
-            t={t}
-            onOpenReport={() => setStatsModalOpen(true)}
-            onReturnHangar={returnToHangar}
-            onClearSummary={clearAutoRepeatSummary}
-            onStartAutoRepeat={startAutoRepeat}
-          />
-        )}
-      </ErrorBoundary>
-
-      {/* ==================== PRE-STAGE DIALOG ==================== */}
-      {battle.prestage?.active && !battle.summary && (
-        <PrestageDialog
-          battle={battle}
-          supplyRows={battleSupplyView.rows}
-          adminConfig={adminConfig}
-          autoLoopActive={Boolean(autoRepeatSession?.active)}
-          lang={lang}
-          t={t}
-          onConfirm={confirmPrestage}
-          onCancel={cancelPrestage}
-        />
-      )}
-
-      {/* ==================== VICTORY / DEFEAT / RETREAT RESULTS MODAL ==================== */}
-      <ErrorBoundary
-        variant="panel"
-        title={t('summary.victory')}
-        resetKey={Boolean(battle.summary)}
-        onClose={returnToHangar}
-        onReloadBattle={() => reloadBattle(battle.sectorId)}
-      >
-        {battle.summary &&
-          !autoRepeatSession?.active &&
-          !showRepeatBatchSummary &&
-          (!autoVoucherEnabled &&
-          !voucherSkipped &&
-          hasUsableVoucherForSummary(
-            battle.summary,
-            pilot.vouchers,
-            adminConfig
-          ) ? (
-            <VoucherRedeemDialog
-              summary={battle.summary}
-              ownedVouchers={pilot.vouchers}
-              currentCredits={pilot.credits}
-              adminConfig={adminConfig}
-              lang={lang}
-              t={t}
-              onConfirm={(sel) => redeemVouchers(sel)}
-              onSkip={() => setVoucherSkipped(true)}
-            />
-          ) : (
-            <BattleResultDialog
-              summary={battle.summary}
-              squadSize={battle.squadSize}
-              lang={lang}
-              t={t}
-              onOpenReport={() => setStatsModalOpen(true)}
-              onOpenLog={handleOpenCombatLogPopup}
-              onReturnHangar={returnToHangar}
-              onNextSortie={() => startBattle()}
-            />
-          ))}
-      </ErrorBoundary>
-
-      {/* ==================== PHONE UNIT DETAIL SHEET (full name & stats) ==================== */}
-      <ErrorBoundary
-        variant="panel"
-        title={phoneSheetUnit?.name ?? 'Unit Telemetry'}
-        resetKey={phoneUnitSheetId ?? 'none'}
-        onClose={() => setPhoneUnitSheetId(null)}
-        onReloadBattle={() => reloadBattle(battle.sectorId)}
-      >
-        <PhoneUnitDetailSheet
-          unit={phoneSheetUnit}
-          refLevel={
-            playerUnitForTargets?.level ??
-            pilot.gears[battle.deployedGearId]?.level ??
-            1
-          }
-          selectedTargetId={battle.selectedTargetId}
-          selectedAllyTargetId={battle.selectedAllyTargetId}
-          hasSingleAllySkill={hasSingleAllySkill}
-          canPlayerManualAct={canPlayerManualAct}
-          validBasicTargetIds={validBasicTargetIds}
-          onClose={() => setPhoneUnitSheetId(null)}
-          onLockEnemy={selectTarget}
-          onLockAlly={selectAllyTarget}
-        />
-      </ErrorBoundary>
-
-      {/* ==================== COMBAT LOG POPUP SHEET (NON-PAUSING) ==================== */}
-      <ErrorBoundary
-        variant="panel"
-        title={t('battle.combatLog')}
-        resetKey={logSheetOpen}
-        onClose={() => setLogSheetOpen(false)}
-        onReloadBattle={() => reloadBattle(battle.sectorId)}
-      >
-        {logSheetOpen && (
-          <CombatLogPopupSheet
-            open={logSheetOpen}
-            entries={battle.log}
-            units={battle.units}
-            channel={logChannel}
-            order={logOrder}
-            expandAll={logExpandAll}
-            expandNonce={logExpandNonce}
-            expandButtons={renderCombatLogExpandButtons(false)}
-            t={t}
-            onClose={() => setLogSheetOpen(false)}
-            onChannelChange={setLogChannel}
-            onOrderChange={handleSetLogOrder}
-          />
-        )}
-      </ErrorBoundary>
-
-      {/* ==================== FIELD SUPPLIES & TACTICS BOTTOM SHEET ==================== */}
-      <FieldSuppliesSheet
-        open={suppliesSheetOpen}
-        t={t}
-        onClose={() => setSuppliesSheetOpen(false)}
+        isPhonePortrait={isPhonePortrait}
+        sectorLabel={sectorLabel}
+        playerUnit={playerUnit}
+        playerUnitForTargets={playerUnitForTargets}
+        playerSkillIds={playerSkillIds}
+        hasSingleAllySkill={hasSingleAllySkill}
+        canPlayerManualAct={canPlayerManualAct}
+        validBasicTargetIds={validBasicTargetIds}
+        battleSpeed={battleSpeed}
+        speechBubblesEnabled={speechBubblesEnabled}
+        skipAnimations={skipAnimations}
+        autoBattleEnabled={autoBattleEnabled}
+        moreActionsOpen={moreActionsOpen}
+        retreatConfirmOpen={retreatConfirmOpen}
+        skillsSheetOpen={skillsSheetOpen}
+        fluxPickerOpen={fluxPickerOpen}
+        fluxSkillBtnRef={fluxSkillBtnRef}
+        autoRepeatToast={autoRepeatToast}
+        showRepeatBatchSummary={showRepeatBatchSummary}
+        autoRepeatSession={autoRepeatSession}
+        autoRepeatDefeatStreakLimit={autoRepeatDefeatStreakLimit}
+        effectiveAutoRepeatLimit={effectiveAutoRepeatLimit}
+        battleSupplyView={battleSupplyView}
+        autoVoucherEnabled={autoVoucherEnabled}
+        voucherSkipped={voucherSkipped}
+        phoneSheetUnit={phoneSheetUnit}
+        phoneUnitSheetId={phoneUnitSheetId}
+        logSheetOpen={logSheetOpen}
+        logChannel={logChannel}
+        logOrder={logOrder}
+        logExpandAll={logExpandAll}
+        logExpandNonce={logExpandNonce}
+        logExpandButtons={renderCombatLogExpandButtons(false)}
+        suppliesSheetOpen={suppliesSheetOpen}
+        statsModalOpen={statsModalOpen}
+        enrageState={enrageState}
+        onCloseMoreActions={closeMoreActions}
+        onSetBattleSpeed={setBattleSpeed}
         onOpenTactics={() => setTacticsModalOpen(true)}
-        onReloadBattle={() => reloadBattle(battle.sectorId)}
-        rows={battleSupplyView.rows}
-        usedThisTurn={battleSupplyView.usedThisTurn}
-        usesPerTurn={battleSupplyView.usesPerTurn}
-        hasLoadout={battleSupplyView.hasLoadout}
-        iconCatalogMods={adminConfig.iconCatalogMods}
+        onToggleSpeechBubbles={toggleSpeechBubbles}
+        onToggleSkipAnimations={toggleSkipAnimations}
+        onOpenStats={() => setStatsModalOpen(true)}
+        onCloseStats={() => setStatsModalOpen(false)}
+        onSetRetreatConfirmOpen={setRetreatConfirmOpen}
+        onRetreatBattle={retreatBattle}
+        onToggleAdminPanel={toggleAdminPanel}
+        onCloseSkillsSheet={() => setSkillsSheetOpen(false)}
+        onManualSkillTrigger={handleManualSkillTrigger}
+        onCloseFluxPicker={() => setFluxPickerOpen(false)}
+        onConfirmFluxTransfer={(transferCount) => {
+          setFluxPickerOpen(false);
+          performPlayerAction('skill', 'sup_flux_transfer', transferCount);
+        }}
+        onClearAutoRepeatToast={clearAutoRepeatToast}
+        onReturnToHangar={returnToHangar}
+        onClearAutoRepeatSummary={clearAutoRepeatSummary}
+        onStartAutoRepeat={startAutoRepeat}
+        onReloadBattle={reloadBattle}
+        onConfirmPrestage={confirmPrestage}
+        onCancelPrestage={cancelPrestage}
+        onRedeemVouchers={redeemVouchers}
+        onSkipVoucher={() => setVoucherSkipped(true)}
+        onOpenCombatLogPopup={handleOpenCombatLogPopup}
+        onNextSortie={() => startBattle()}
+        onClosePhoneUnitSheet={() => setPhoneUnitSheetId(null)}
+        onSelectTarget={selectTarget}
+        onSelectAllyTarget={selectAllyTarget}
+        onCloseLogSheet={() => setLogSheetOpen(false)}
+        onChannelChange={setLogChannel}
+        onOrderChange={handleSetLogOrder}
+        onCloseSuppliesSheet={() => setSuppliesSheetOpen(false)}
         onUseSupply={useBattleSupply}
       />
-
-      {/* ==================== LIVE PROGRESS / END-OF-BATTLE REPORT MODAL ==================== */}
-      <ErrorBoundary
-        variant="panel"
-        title={battle.summary ? t('stats.reportTitle') : t('stats.progressTitle')}
-        resetKey={statsModalOpen}
-        onClose={() => setStatsModalOpen(false)}
-        onReloadBattle={() => reloadBattle(battle.sectorId)}
-      >
-        <BattleStatsModal
-          open={statsModalOpen}
-          onClose={() => setStatsModalOpen(false)}
-          battle={battle}
-          enrageState={enrageState}
-          onOpenLog={handleOpenCombatLogPopup}
-        />
-      </ErrorBoundary>
     </div>
   );
 }
