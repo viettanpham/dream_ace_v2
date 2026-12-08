@@ -509,38 +509,38 @@
 @keyframes frame-fx-nudge {
   0% {
     opacity: 0;
-    transform: translate3d(-50%, 0px, 0);
+    transform: translate3d(-50%, 3px, 0);
   }
   16% {
     opacity: 1;
-    transform: translate3d(-50%, -3px, 0);
+    transform: translate3d(-50%, 0px, 0);
   }
   75% {
     opacity: 1;
-    transform: translate3d(-50%, -8px, 0);
+    transform: translate3d(-50%, -2px, 0);
   }
   100% {
     opacity: 0;
-    transform: translate3d(-50%, -10px, 0);
+    transform: translate3d(-50%, -3px, 0);
   }
 }
 
 @keyframes frame-fx-float {
   0% {
     opacity: 0;
-    transform: translate3d(-50%, -4px, 0) scale(0.94);
+    transform: translate3d(-50%, 4px, 0) scale(var(--frame-pop-start-scale, 1));
   }
   20% {
     opacity: 1;
-    transform: translate3d(-50%, -18px, 0) scale(1.06);
+    transform: translate3d(-50%, 0px, 0) scale(var(--frame-pop-end-scale, 1.1));
   }
   76% {
     opacity: 1;
-    transform: translate3d(-50%, -36px, 0) scale(1.04);
+    transform: translate3d(-50%, -3px, 0) scale(var(--frame-pop-end-scale, 1.1));
   }
   100% {
     opacity: 0;
-    transform: translate3d(-50%, -40px, 0) scale(0.98);
+    transform: translate3d(-50%, -4px, 0) scale(var(--frame-pop-start-scale, 1));
   }
 }
 

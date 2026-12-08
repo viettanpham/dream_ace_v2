@@ -22,7 +22,7 @@ import {
   X,
 } from 'lucide-react';
 import { BALANCE_CONFIG } from '../data/balance';
-import { getSectorById } from '../data/maps';
+import { getActiveMap, getSectorById } from '../data/maps';
 import { getScaledSkillStats, getSkillById } from '../data/skills';
 import {
   computeWinsRemaining,
@@ -71,11 +71,13 @@ import {
   evaluateRadarTargetValidity,
   EXTRA_BATTLE_SPEEDS,
   formatShortUnitName,
+  getEnemyNationName,
   MAX_DEFEAT_STREAK_LIMIT,
   MIN_DEFEAT_STREAK_LIMIT,
   PHONE_RADAR_LOG_GAP_PX,
   PRIMARY_BATTLE_SPEEDS,
   readSpeechBubblesEnabled,
+  resolveBattleSideLabel,
   SIDEBAR_UNIT_PANEL_HEIGHTS,
   SIDEBAR_UNIT_PANEL_TOTAL_HEIGHT_PX,
   SP_COLOR_TOKENS,
@@ -2004,18 +2006,34 @@ export function BattleScreen() {
     );
   };
 
+  const allyNationName = t('command.overview.vssLeaderSubtitle');
+  const enemyNationName = getEnemyNationName(
+    pilot,
+    adminConfig?.mapPack,
+    getActiveMap()
+  );
+  const allySideLabel = resolveBattleSideLabel('ally', {
+    allyNationName,
+    fallbackLabel: t('battle.tabAllies'),
+  });
+  const enemySideLabel = resolveBattleSideLabel('enemy', {
+    enemyNationName,
+    fallbackLabel: t('battle.tabEnemies'),
+  });
+
   const renderCardSideHeader = (side: 'ally' | 'enemy', withTestId = true) => (
     <div
       data-testid={withTestId ? `card-side-${side}` : undefined}
-      className="flex items-center justify-between text-[13px] px-1 min-w-0"
+      className="flex items-start justify-between gap-2 text-[13px] px-1 min-w-0"
     >
       <span
-        className="font-display text-[14px] font-bold tracking-wider uppercase truncate"
+        data-testid={`card-side-label-${side}`}
+        className="font-display text-[14px] font-bold tracking-wider uppercase leading-tight whitespace-normal break-words min-w-0"
         style={{
           color: side === 'enemy' ? 'var(--team-enemy)' : 'var(--team-ally)',
         }}
       >
-        {side === 'enemy' ? t('battle.tabEnemies') : t('battle.tabAllies')}
+        {side === 'enemy' ? enemySideLabel : allySideLabel}
       </span>
       <span className="font-mono-nums text-[12px] text-slate-400 shrink-0">
         {side === 'enemy'
@@ -3080,12 +3098,25 @@ export function BattleScreen() {
           {/* Force-Ratio Strip + 1-Row Collapsed Player Status Bar */}
           <div
             data-testid="battle-force-ratio-bar"
-            className="shrink-0 px-2 pt-1 flex items-center gap-2 text-[11px] font-mono-nums"
+            className="shrink-0 min-w-0 px-2 pt-1 flex items-center gap-1.5 text-[11px] font-mono-nums"
           >
-            <span className="font-bold text-sky-300">
+            <span
+              data-testid="battle-size-badge"
+              className="px-1.5 py-0.2 rounded bg-slate-900 border border-slate-700 font-bold text-amber-300 shrink-0"
+            >
+              {battle.allySize ?? battle.squadSize}v
+              {battle.enemySize ?? battle.squadSize}
+            </span>
+            <span
+              data-testid="battle-ally-count"
+              className="font-bold text-sky-300 shrink-0"
+            >
               {aliveAlliesCount}/{allies.length}
             </span>
-            <div className="flex-1 h-1.5 rounded-full bg-slate-900 border border-slate-800 overflow-hidden flex">
+            <div
+              data-testid="battle-force-ratio-track"
+              className="flex-1 min-w-0 h-1.5 rounded-full bg-slate-900 border border-slate-800 overflow-hidden flex"
+            >
               <div
                 style={{ width: `${allySharePct}%` }}
                 className="h-full bg-gradient-to-r from-emerald-500 to-sky-400 transition-all duration-300"
@@ -3095,7 +3126,10 @@ export function BattleScreen() {
                 className="h-full bg-gradient-to-r from-orange-500 to-red-500 transition-all duration-300"
               />
             </div>
-            <span className="font-bold text-red-400">
+            <span
+              data-testid="battle-enemy-count"
+              className="font-bold text-red-400 shrink-0"
+            >
               {aliveEnemiesCount}/{enemies.length}
             </span>
           </div>
@@ -3504,10 +3538,23 @@ export function BattleScreen() {
                 data-testid="battle-force-ratio-bar"
                 className="shrink-0 min-w-0 h-[20px] max-h-[22px] px-1 flex items-center gap-2 text-[11px] font-mono-nums"
               >
-                <span className="font-bold text-sky-300 w-9 text-left shrink-0">
+                <span
+                  data-testid="battle-size-badge"
+                  className="px-1.5 py-0.2 rounded bg-slate-900 border border-slate-700 font-bold text-amber-300 shrink-0"
+                >
+                  {battle.allySize ?? battle.squadSize}v
+                  {battle.enemySize ?? battle.squadSize}
+                </span>
+                <span
+                  data-testid="battle-ally-count"
+                  className="font-bold text-sky-300 w-9 text-left shrink-0"
+                >
                   {aliveAlliesCount}/{allies.length}
                 </span>
-                <div className="flex-1 min-w-0 h-2 rounded-full bg-slate-900 border border-slate-800 overflow-hidden flex">
+                <div
+                  data-testid="battle-force-ratio-track"
+                  className="flex-1 min-w-0 h-2 rounded-full bg-slate-900 border border-slate-800 overflow-hidden flex"
+                >
                   <div
                     style={{ width: `${allySharePct}%` }}
                     className="h-full bg-gradient-to-r from-emerald-500 to-sky-400 transition-all duration-300"
@@ -3517,11 +3564,10 @@ export function BattleScreen() {
                     className="h-full bg-gradient-to-r from-orange-500 to-red-500 transition-all duration-300"
                   />
                 </div>
-                <span className="px-1.5 py-0.2 rounded bg-slate-900 border border-slate-700 font-bold text-amber-300 shrink-0">
-                  {battle.allySize ?? battle.squadSize}v
-                  {battle.enemySize ?? battle.squadSize}
-                </span>
-                <span className="font-bold text-red-400 w-9 text-right shrink-0">
+                <span
+                  data-testid="battle-enemy-count"
+                  className="font-bold text-red-400 w-9 text-right shrink-0"
+                >
                   {aliveEnemiesCount}/{enemies.length}
                 </span>
               </div>

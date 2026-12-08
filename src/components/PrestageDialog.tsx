@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { getMapNodeById } from '../data/maps';
+import { getActiveMap, getMapNodeById } from '../data/maps';
 import { isDebuffType } from '../data/statusEffects';
 import { getCatalogRowForStatus } from '../data/statusIconMap';
 import {
@@ -29,7 +29,11 @@ import type {
   Language,
   PilotAccount,
 } from '../types/game';
-import { useBattleLayoutMode } from '../utils/battleDisplay';
+import {
+  getEnemyNationName,
+  resolveBattleSideLabel,
+  useBattleLayoutMode,
+} from '../utils/battleDisplay';
 import {
   getBattleRelevantEvents,
   resolveBattleActiveEvents,
@@ -93,6 +97,29 @@ export function PrestageDialog({
   const layoutMode = useBattleLayoutMode();
   const isPhonePortrait = layoutMode === 'phone-portrait';
   const [phoneTab, setPhoneTab] = useState<CombatSide>('ally');
+
+  const allyNationName = t('command.overview.vssLeaderSubtitle');
+  const enemyNationName = getEnemyNationName(
+    pilot as Pick<PilotAccount, 'enemyFaction'> | null,
+    adminConfig?.mapPack,
+    getActiveMap()
+  );
+  const allySideLabel = resolveBattleSideLabel('ally', {
+    allyNationName,
+    fallbackLabel: t('prestage.sideAlly'),
+  });
+  const enemySideLabel = resolveBattleSideLabel('enemy', {
+    enemyNationName,
+    fallbackLabel: t('prestage.sideEnemy'),
+  });
+  const allyTabLabel = resolveBattleSideLabel('ally', {
+    allyNationName,
+    fallbackLabel: t('prestage.tabAlly'),
+  });
+  const enemyTabLabel = resolveBattleSideLabel('enemy', {
+    enemyNationName,
+    fallbackLabel: t('prestage.tabEnemy'),
+  });
 
   const loopKey = `${autoLoopActive ? 1 : 0}:${battle.sectorId}:${battle.turnCounter}`;
   const confirmedForKeyRef = useRef<string | null>(null);
@@ -643,13 +670,14 @@ export function PrestageDialog({
         className="flex flex-col flex-1 min-h-0 min-w-0"
       >
         {!isPhonePortrait && (
-          <div className="shrink-0 flex items-center justify-between gap-2 pb-1.5 mb-2 border-b border-slate-800/80 min-w-0">
+          <div className="shrink-0 flex items-start justify-between gap-2 pb-1.5 mb-2 border-b border-slate-800/80 min-w-0">
             <span
-              className={`text-xs font-bold uppercase tracking-wider ${
+              data-testid={`prestage-side-label-${side}`}
+              className={`text-xs font-bold uppercase tracking-wider leading-tight whitespace-normal break-words min-w-0 ${
                 side === 'ally' ? 'text-emerald-300' : 'text-rose-300'
               }`}
             >
-              {side === 'ally' ? t('prestage.sideAlly') : t('prestage.sideEnemy')}
+              {side === 'ally' ? allySideLabel : enemySideLabel}
             </span>
             <span className="font-mono-nums text-xs text-slate-400 shrink-0">
               {summary.total}
@@ -718,31 +746,31 @@ export function PrestageDialog({
           {prestageEventsBlock}
         </div>
 
-        {/* Fixed tabs [Ta | Địch] */}
+        {/* Fixed tabs [Ally | Enemy] */}
         <div className="shrink-0 px-4 pb-2 border-b border-slate-800/80 grid grid-cols-2 gap-1.5">
           <button
             type="button"
             data-testid="prestage-tab-ally"
             onClick={() => setPhoneTab('ally')}
-            className={`min-h-[40px] rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+            className={`min-h-[40px] px-2 py-1 rounded-lg text-xs font-bold leading-tight whitespace-normal break-words transition-colors cursor-pointer ${
               phoneTab === 'ally'
                 ? 'bg-emerald-500/20 border border-emerald-500/60 text-emerald-200'
                 : 'bg-slate-900/70 border border-slate-800 text-slate-400'
             }`}
           >
-            {t('prestage.tabAlly')} ({allySummary.total})
+            {allyTabLabel} ({allySummary.total})
           </button>
           <button
             type="button"
             data-testid="prestage-tab-enemy"
             onClick={() => setPhoneTab('enemy')}
-            className={`min-h-[40px] rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+            className={`min-h-[40px] px-2 py-1 rounded-lg text-xs font-bold leading-tight whitespace-normal break-words transition-colors cursor-pointer ${
               phoneTab === 'enemy'
                 ? 'bg-rose-500/20 border border-rose-500/60 text-rose-200'
                 : 'bg-slate-900/70 border border-slate-800 text-slate-400'
             }`}
           >
-            {t('prestage.tabEnemy')} ({enemySummary.total})
+            {enemyTabLabel} ({enemySummary.total})
           </button>
         </div>
 
@@ -789,10 +817,10 @@ export function PrestageDialog({
           <div className="flex items-center justify-between gap-3 min-w-0 flex-wrap">
             <div
               data-testid="prestage-desktop-mix"
-              className="text-xs text-slate-400 truncate min-w-0"
+              className="text-xs text-slate-400 whitespace-normal break-words min-w-0"
             >
-              {t('prestage.tabAlly')}: {formatMixText(allySummary, lang, t)} ·{' '}
-              {t('prestage.tabEnemy')}: {formatMixText(enemySummary, lang, t)}
+              {allySideLabel}: {formatMixText(allySummary, lang, t)} ·{' '}
+              {enemySideLabel}: {formatMixText(enemySummary, lang, t)}
             </div>
             <div
               data-testid="prestage-buff-count"

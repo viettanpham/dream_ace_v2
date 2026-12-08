@@ -24,7 +24,9 @@ import {
   getCardPopupLaneKind,
   getCardPopupSymbol,
   parseCardPopupDisplay,
+  sanitizeCardPopupEndScalePct,
   sanitizeCardPopupFontSizes,
+  sanitizeCardPopupStartScalePct,
 } from '../utils/cardPopupQueue';
 import {
   createFrameFxQueueState,
@@ -87,6 +89,52 @@ export function countUnitBuffDebuff(
 
 function formatPct(value: number): string {
   return `${Number(value.toFixed(2))}%`;
+}
+
+export const FRAME_POPUP_REF_WIDTH_PX = 180;
+export const FRAME_POPUP_FALLBACK_WIDTH_PX = 160;
+
+export function computeFramePopupMetrics(
+  frameWidthPx: number,
+  baseFontPx: number,
+  startScalePct: number,
+  endScalePct: number
+): {
+  frameWidthPx: number;
+  fontPx: number;
+  maxWidthPx: number;
+  startScale: number;
+  endScale: number;
+  maxScale: number;
+} {
+  const safeWidth =
+    typeof frameWidthPx === 'number' &&
+    Number.isFinite(frameWidthPx) &&
+    frameWidthPx > 0
+      ? frameWidthPx
+      : FRAME_POPUP_FALLBACK_WIDTH_PX;
+  const safeBaseFont =
+    typeof baseFontPx === 'number' &&
+    Number.isFinite(baseFontPx) &&
+    baseFontPx > 0
+      ? baseFontPx
+      : 11;
+  const startScale = sanitizeCardPopupStartScalePct(startScalePct) / 100;
+  const endScale = sanitizeCardPopupEndScalePct(endScalePct) / 100;
+  const maxScale = Math.max(1, startScale, endScale);
+  const fontPx = Math.max(
+    1,
+    Number((safeBaseFont * (safeWidth / FRAME_POPUP_REF_WIDTH_PX)).toFixed(2))
+  );
+  const maxWidthPx = Math.max(1, Math.floor(safeWidth / maxScale));
+  return {
+    frameWidthPx: safeWidth,
+    fontPx,
+    maxWidthPx,
+    startScale,
+    endScale,
+    maxScale,
+  };
 }
 
 function getRingStyle(tone: FrameFxRingTone): CSSProperties {
@@ -182,7 +230,7 @@ function FrameRoleIcon({
 export const BattleUnitFrame = memo(function BattleUnitFrame({
   unitId,
   name,
-  level,
+  level: _level,
   classId,
   side,
   isPlayer,
@@ -226,7 +274,45 @@ export const BattleUnitFrame = memo(function BattleUnitFrame({
   const cardPopupFontMaxPx = useGameStore(
     (s) => s.adminConfig.cardPopupFontMaxPx
   );
+  const cardPopupStartScalePct = useGameStore(
+    (s) => s.adminConfig.cardPopupStartScalePct
+  );
+  const cardPopupEndScalePct = useGameStore(
+    (s) => s.adminConfig.cardPopupEndScalePct
+  );
   const iconMods = useGameStore((s) => s.adminConfig.iconCatalogMods);
+
+  const frameRef = useRef<HTMLDivElement | null>(null);
+  const [measuredFrameWidth, setMeasuredFrameWidth] = useState<number>(0);
+
+  useEffect(() => {
+    const el = frameRef.current;
+    if (!el) return;
+    const readWidth = () => {
+      const w = el.clientWidth || el.getBoundingClientRect().width;
+      if (Number.isFinite(w) && w > 0) {
+        setMeasuredFrameWidth((prev) =>
+          Math.abs(prev - w) >= 0.5 ? w : prev
+        );
+      }
+    };
+    readWidth();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver((entries) => {
+      const entry = entries[0];
+      const w =
+        entry?.contentRect?.width ||
+        el.clientWidth ||
+        el.getBoundingClientRect().width;
+      if (Number.isFinite(w) && w > 0) {
+        setMeasuredFrameWidth((prev) =>
+          Math.abs(prev - w) >= 0.5 ? w : prev
+        );
+      }
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   const fontCfg = useMemo(
     () =>
@@ -457,7 +543,7 @@ export const BattleUnitFrame = memo(function BattleUnitFrame({
     fxMode === 'float'
       ? getFrameFxDurationMs('float', cardPopupFlightMs)
       : FRAME_FX_NUDGE_MS;
-  const floatFontPx =
+  const rawFloatBaseFontPx =
     fxMode === 'float' && newestTextItem
       ? getCardPopupFontSizePx(
           newestTextItem.popup,
@@ -465,13 +551,38 @@ export const BattleUnitFrame = memo(function BattleUnitFrame({
           safeMaxHp > 0 ? safeMaxHp : undefined
         )
       : 11;
-  const floatIconPx = Math.max(
-    10,
-    Math.round((newestTextItem?.popup.tone === 'crit' ? 15 : 14) * (floatFontPx / 15))
+  const floatMetrics = computeFramePopupMetrics(
+    measuredFrameWidth,
+    rawFloatBaseFontPx,
+    cardPopupStartScalePct ?? 100,
+    cardPopupEndScalePct ?? 110
   );
+  const nudgeMetrics = computeFramePopupMetrics(
+    measuredFrameWidth,
+    11,
+    100,
+    100
+  );
+  const floatFontPx = floatMetrics.fontPx;
+  const floatIconPx = Math.max(
+    1,
+    Math.round(
+      (newestTextItem?.popup.tone === 'crit' ? 15 : 14) * (floatFontPx / 15)
+    )
+  );
+  const nudgeIconPx = Math.max(1, Math.round(nudgeMetrics.fontPx));
+  const floatMaxWidthStyle =
+    measuredFrameWidth > 0
+      ? `${floatMetrics.maxWidthPx}px`
+      : floatMetrics.maxScale > 1
+        ? `calc(100% / ${floatMetrics.maxScale})`
+        : '100%';
+  const nudgeMaxWidthStyle =
+    measuredFrameWidth > 0 ? `${nudgeMetrics.maxWidthPx}px` : '100%';
 
   return (
     <div
+      ref={frameRef}
       data-testid={`unit-frame-${unitId}`}
       data-unit-id={unitId}
       data-acting={isActiveTurn ? 'true' : 'false'}
@@ -497,9 +608,7 @@ export const BattleUnitFrame = memo(function BattleUnitFrame({
       onPointerCancel={cancelLongPress}
       onPointerLeave={cancelLongPress}
       title={name}
-      className={`relative w-full min-w-0 min-h-[44px] ${
-        fxMode === 'float' ? 'overflow-visible' : 'overflow-hidden'
-      } rounded-md border px-1.5 py-1 flex flex-col justify-between gap-0.5 select-none transition-colors ${borderClass} ${
+      className={`relative w-full min-w-0 min-h-[44px] overflow-hidden rounded-md border px-1.5 py-1 flex flex-col justify-between gap-0.5 select-none transition-colors ${borderClass} ${
         isClickable ? 'cursor-pointer' : ''
       } ${!alive ? 'opacity-40' : isStealthed ? 'border-dashed opacity-75' : frontBlocked ? 'opacity-65' : ''}`}
     >
@@ -520,15 +629,24 @@ export const BattleUnitFrame = memo(function BattleUnitFrame({
         />
       )}
 
-      {/* Nudge / Float overlay anchored at top edge (never covers own HP/SP bars) */}
+      {/* Nudge / Float overlay anchored in lower bars zone (below Line 1 name row, never covers name or row headers) */}
       {fxMode === 'nudge' && newestTextItem && (
         <span
           key={`nudge-${newestTextItem.popup.id}`}
           data-testid={`unit-frame-fx-nudge-${unitId}`}
           data-fx-slot={newestTextItem.slot}
+          data-popup-zone="bars"
+          data-frame-width-px={nudgeMetrics.frameWidthPx}
+          data-popup-font-px={nudgeMetrics.fontPx}
+          data-popup-max-width-px={nudgeMetrics.maxWidthPx}
           aria-hidden="true"
-          style={{ animationDuration: `${FRAME_FX_NUDGE_MS}ms` }}
-          className={`pointer-events-none absolute top-0 left-1/2 z-30 inline-flex items-center gap-0.5 max-w-[96%] whitespace-nowrap overflow-hidden text-[11px] font-display font-bold leading-none drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)] ${getCardPopupColorClass(
+          style={{
+            fontSize: `${nudgeMetrics.fontPx}px`,
+            maxWidth: nudgeMaxWidthStyle,
+            transformOrigin: 'center bottom',
+            animationDuration: `${FRAME_FX_NUDGE_MS}ms`,
+          }}
+          className={`pointer-events-none absolute bottom-0.5 left-1/2 z-30 inline-flex items-center gap-0.5 max-w-full whitespace-nowrap overflow-hidden font-display font-bold leading-none drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)] ${getCardPopupColorClass(
             newestTextItem.popup
           )} ${
             resolvedReducedMotion
@@ -536,7 +654,7 @@ export const BattleUnitFrame = memo(function BattleUnitFrame({
               : 'anim-frame-fx-nudge'
           }`}
         >
-          {renderPopupParts(newestTextItem, 11, true)}
+          {renderPopupParts(newestTextItem, nudgeIconPx, true)}
         </span>
       )}
 
@@ -545,25 +663,34 @@ export const BattleUnitFrame = memo(function BattleUnitFrame({
           key={`float-${newestTextItem.popup.id}`}
           data-testid={`unit-frame-fx-float-${unitId}`}
           data-fx-slot={newestTextItem.slot}
+          data-popup-zone="bars"
+          data-frame-width-px={floatMetrics.frameWidthPx}
           data-popup-font-px={floatFontPx}
+          data-popup-max-width-px={floatMetrics.maxWidthPx}
           aria-hidden="true"
-          style={{
-            fontSize: `${floatFontPx}px`,
-            animationDuration: `${floatDurationMs}ms`,
-          }}
-          className={`pointer-events-none absolute top-0 left-1/2 z-40 inline-flex items-center gap-0.5 whitespace-nowrap overflow-visible font-display font-bold leading-none drop-shadow-[0_1px_3px_rgba(0,0,0,0.98)] ${getCardPopupColorClass(
+          style={
+            {
+              fontSize: `${floatFontPx}px`,
+              maxWidth: floatMaxWidthStyle,
+              transformOrigin: 'center bottom',
+              '--frame-pop-start-scale': String(floatMetrics.startScale),
+              '--frame-pop-end-scale': String(floatMetrics.endScale),
+              animationDuration: `${floatDurationMs}ms`,
+            } as CSSProperties
+          }
+          className={`pointer-events-none absolute bottom-0.5 left-1/2 z-30 inline-flex items-center gap-0.5 max-w-full whitespace-nowrap overflow-hidden font-display font-bold leading-none drop-shadow-[0_1px_3px_rgba(0,0,0,0.98)] ${getCardPopupColorClass(
             newestTextItem.popup
           )} ${
             resolvedReducedMotion
-              ? 'anim-frame-fx-reduced -translate-x-1/2 -translate-y-4'
+              ? 'anim-frame-fx-reduced -translate-x-1/2'
               : 'anim-frame-fx-float'
           }`}
         >
-          {renderPopupParts(newestTextItem, floatIconPx, false)}
+          {renderPopupParts(newestTextItem, floatIconPx, true)}
         </span>
       )}
 
-      {/* Line 1: Ship icon on LEFT, [Lv], optional GAIN badge LEFT of name, ship name, optional LOSS badge RIGHT of name */}
+      {/* Line 1: Ship icon on LEFT, optional GAIN badge LEFT of name, ship name, optional LOSS badge RIGHT of name */}
       <div className="flex items-center gap-1 min-w-0">
         <div className="relative shrink-0 flex items-center justify-center">
           <FrameRoleIcon
@@ -579,12 +706,6 @@ export const BattleUnitFrame = memo(function BattleUnitFrame({
             />
           )}
         </div>
-        <span
-          data-testid={`unit-frame-lv-${unitId}`}
-          className="shrink-0 px-1 rounded border border-slate-700/80 bg-slate-900 font-mono-nums text-[10px] leading-[14px] text-slate-300"
-        >
-          [{level}]
-        </span>
         {fxMode === 'badges' && newestGainItem && (
           <span
             key={`gain-${newestGainItem.popup.id}`}

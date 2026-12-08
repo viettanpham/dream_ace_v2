@@ -4,14 +4,20 @@ import {
   getCatalogRowForActiveStatus,
   getStatusVisualKind,
 } from '../data/statusIconMap';
+import { getActiveMap } from '../data/maps';
 import { getTeamColorRole } from '../engine/combat';
 import { useI18n } from '../i18n';
+import { useGameStore } from '../store/useGameStore';
 import type {
   CombatRow,
   CombatUnit,
   IconCatalogModRow,
   StatusBadgeLayout,
 } from '../types/game';
+import {
+  getEnemyNationName,
+  resolveBattleSideLabel,
+} from '../utils/battleDisplay';
 import { getBattleSizeClass } from '../utils/radarSizeLayout';
 import {
   STATUS_BADGE_SAFE_PX,
@@ -209,6 +215,16 @@ export function RadarStatusBoard({
   iconMods,
 }: RadarStatusBoardProps) {
   const { lang, t } = useI18n();
+  const pilot = useGameStore((s) => s.pilot);
+  const mapPack = useGameStore((s) => s.adminConfig?.mapPack);
+  const allySideLabel = resolveBattleSideLabel('ally', {
+    allyNationName: t('command.overview.vssLeaderSubtitle'),
+    fallbackLabel: t('statusBoard.allyCol'),
+  });
+  const enemySideLabel = resolveBattleSideLabel('enemy', {
+    enemyNationName: getEnemyNationName(pilot, mapPack, getActiveMap()),
+    fallbackLabel: t('statusBoard.enemyCol'),
+  });
   const isPhone = variant === 'phone';
   const defaultChipWidthPx = isPhone
     ? BOARD_PHONE_FALLBACK_WIDTH_PX
@@ -498,8 +514,8 @@ export function RadarStatusBoard({
                   data-testid="status-board-col-ally"
                   className="flex flex-col divide-y divide-slate-800/50"
                 >
-                  <div className="px-2.5 py-0.5 bg-sky-950/20 text-[11px] font-mono-nums font-bold text-sky-300">
-                    {t('statusBoard.allyCol')} ({allyUnits.length})
+                  <div className="px-2.5 py-0.5 bg-sky-950/20 text-[11px] font-mono-nums font-bold leading-tight whitespace-normal break-words text-sky-300">
+                    {allySideLabel} ({allyUnits.length})
                   </div>
                   {allyUnits.map((unit, idx) =>
                     renderUnitRow(
@@ -520,8 +536,8 @@ export function RadarStatusBoard({
                   data-testid="status-board-col-enemy"
                   className="flex flex-col divide-y divide-slate-800/50"
                 >
-                  <div className="px-2.5 py-0.5 bg-red-950/20 text-[11px] font-mono-nums font-bold text-red-300">
-                    {t('statusBoard.enemyCol')} ({enemyUnits.length})
+                  <div className="px-2.5 py-0.5 bg-red-950/20 text-[11px] font-mono-nums font-bold leading-tight whitespace-normal break-words text-red-300">
+                    {enemySideLabel} ({enemyUnits.length})
                   </div>
                   {enemyUnits.map((unit, idx) =>
                     renderUnitRow(

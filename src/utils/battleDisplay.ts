@@ -1319,4 +1319,35 @@ export function shouldSkipRadarFloatingLabels(battleSpeed: BattleSpeed): boolean
   return battleSpeed >= RADAR_FLOATING_LABEL_SKIP_SPEED;
 }
 
+export function getEnemyNationName(
+  pilot?: { enemyFaction?: { name?: string | null } | null } | null,
+  mapPack?: { enemyFactionName?: string | null } | null,
+  activeMap?: { enemyFactionName?: string | null } | null
+): string {
+  const candidates = [
+    pilot?.enemyFaction?.name,
+    mapPack?.enemyFactionName,
+    activeMap?.enemyFactionName,
+  ];
+  for (const candidate of candidates) {
+    if (typeof candidate === 'string' && candidate.trim().length > 0) {
+      return candidate.trim();
+    }
+  }
+  return '';
+}
+
+export function resolveBattleSideLabel(
+  side: 'ally' | 'enemy',
+  opts: {
+    allyNationName?: string | null;
+    enemyNationName?: string | null;
+    fallbackLabel: string;
+  }
+): string {
+  const raw = side === 'ally' ? opts.allyNationName : opts.enemyNationName;
+  const trimmed = typeof raw === 'string' ? raw.trim() : '';
+  return trimmed.length > 0 ? trimmed : opts.fallbackLabel;
+}
+
 

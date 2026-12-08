@@ -933,3 +933,12 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/components/__tests__/cmd1a.test.tsx — BATCH-8 updated test-5 Nhật ký `'Ngày 1..4'` assertions to `02..05/01/2150`
 - src/components/__tests__/life7a.test.tsx — BATCH-8 updated test-3 base news `'Ngày 1/3/7'` assertions to `02/04/08/01/2150`
 - src/components/__tests__/life9.test.tsx — BATCH-8 updated test-3 intel news `'Ngày 6/25'` assertions to `07/26/01/2150`
+- src/components/BattleUnitFrame.tsx — BATCH-9 removed `[{level}]` badge, exported `computeFramePopupMetrics()`, measured frame width via `ResizeObserver` to bind popup `maxWidth` & proportional `fontSize` inside lower bars zone (`overflow-hidden`)
+- src/index.css — BATCH-9 kept `frame-fx-nudge`/`frame-fx-float` keyframes inside lower bars zone with POPUP-SCALE `--frame-pop-start-scale`/`--frame-pop-end-scale`
+- src/utils/battleDisplay.ts — BATCH-9 added `getEnemyNationName()` & `resolveBattleSideLabel()` for real nation side labels with generic fallback
+- src/components/BattleScreen.tsx — BATCH-9 used nation names with 2-line wrap in card side headers and moved `battle-size-badge` to far left of desktop & phone `battle-force-ratio-bar`
+- src/components/PrestageDialog.tsx — BATCH-9 replaced generic side headers/tabs/mix with wrapping nation names and generic fallback
+- src/components/RadarStatusBoard.tsx — BATCH-9 replaced phone status board side headers with wrapping nation names and generic fallback
+- src/components/CombatLogList.tsx — BATCH-9 updated non-compact channel filter tabs to wrapping nation names (compact 36px strip unchanged)
+- src/components/__tests__/batch9.test.tsx — BATCH-9 4 tests covering no level badge, frame-bound popup width/font scaling, nation side labels + fallback, and far-left size badge order
+
