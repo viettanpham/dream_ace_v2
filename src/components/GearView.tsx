@@ -24,7 +24,6 @@ import { sanitizeMaxLevel } from '../data/balance';
 import {
   EMPTY_STAT_BLOCK,
   MECH_CLASSES,
-  MECH_CLASS_LIST,
   STAT_KEYS,
 } from '../data/classes';
 import { getSupplyTemplateById } from '../data/consumables';
@@ -113,6 +112,7 @@ import { CatalogIcon } from './CatalogIcon';
 import { FighterSvg } from './FighterSvg';
 import { ClassIcon, ConsumableIcon, SlotIcon } from './GameIcons';
 import { CardVoucherPanel } from './warehouse/CardVoucherPanel';
+import { GearChooserBar } from './GearChooserBar';
 import {
   GearSlotTile,
   isEquipmentSlotKey,
@@ -195,7 +195,6 @@ export function GearView() {
   const quickSellUndo = useGameStore((s) => s.quickSellUndo);
   const autoEquipUndo = useGameStore((s) => s.autoEquipUndo);
 
-  const selectActiveGear = useGameStore((s) => s.selectActiveGear);
   const equipItem = useGameStore((s) => s.equipItem);
   const unequipSlot = useGameStore((s) => s.unequipSlot);
   const unequipInstanceEverywhere = useGameStore(
@@ -273,7 +272,6 @@ export function GearView() {
 
   const activeGear = pilot.gears[pilot.activeGearId];
   const activeClass = MECH_CLASSES[activeGear.classId];
-  const ownedGears = MECH_CLASS_LIST.filter((c) => pilot.gears[c.id].owned);
 
   const setInventoryNotice = useCallback((text: string | null) => {
     if (!text) {
@@ -1599,6 +1597,16 @@ export function GearView() {
 
   return (
     <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-3 sm:p-5 space-y-3.5 sm:space-y-4">
+      <GearChooserBar
+        onBeforeSelectOrBuy={() => {
+          setSelection(null);
+          setMobileDetailOpen(false);
+          setConfirmingUnequipSlot(null);
+          setConfirmingSellId(null);
+          setEnchantFeedback(null);
+        }}
+      />
+
       {/* ==================== DESKTOP 2-COL: Left (Paper-Doll + Stats Bar + Inventory, 7) | Right (Sticky Detail, 5) ==================== */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-4 items-start min-w-0">
         <div className="lg:col-span-7 flex flex-col gap-3.5 sm:gap-4 min-w-0">
@@ -1807,51 +1815,6 @@ export function GearView() {
                     </div>
                   )}
                 </div>
-              )}
-            </div>
-
-            {/* Owned Gears Selector (with ClassIcon) */}
-            <div className="w-full flex items-center justify-between gap-2 flex-wrap">
-              <div className="flex items-center gap-1.5 flex-wrap">
-                {ownedGears.map((cls) => {
-                  const g = pilot.gears[cls.id];
-                  const isSelected = cls.id === activeGear.classId;
-                  return (
-                    <button
-                      key={cls.id}
-                      type="button"
-                      onClick={() => {
-                        setSelection(null);
-                        setMobileDetailOpen(false);
-                        setConfirmingUnequipSlot(null);
-                        setConfirmingSellId(null);
-                        setEnchantFeedback(null);
-                        selectActiveGear(cls.id);
-                      }}
-                      className={`min-h-[44px] lg:min-h-0 lg:h-8 px-3 lg:px-2.5 rounded border text-xs font-display font-semibold transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
-                        isSelected
-                          ? 'bg-slate-800 border-amber-400/80 text-slate-50'
-                          : 'bg-slate-900/70 border-slate-800 text-slate-400 hover:text-slate-200'
-                      }`}
-                    >
-                      <ClassIcon classId={cls.id} className="w-3.5 h-3.5 shrink-0" />
-                      <span>{getClassName(lang, cls.id)}</span>
-                      <span className="font-mono-nums text-[11px] opacity-80">
-                        Lv.{g.level}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {ownedGears.length < 4 && (
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('garage')}
-                  className="min-h-[44px] lg:min-h-0 px-2 text-xs font-medium text-amber-400 hover:text-amber-300 cursor-pointer whitespace-nowrap"
-                >
-                  + Garage ({ownedGears.length}/4)
-                </button>
               )}
             </div>
 

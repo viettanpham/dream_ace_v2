@@ -907,3 +907,10 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/components/__tests__/f2aPlus.test.tsx — TOPBAR-1 rendered `SidebarNav` alongside `TopHud` for moved `tophud-brand-logo`
 - src/components/__tests__/worldClockH1a2.test.tsx — TOPBAR-1 updated clock chip test 2 for 1-line `.hidden.sm:inline` and `formatNextMonth` in `chip.title`
 - src/components/__tests__/worldClockUi2.test.tsx — TOPBAR-1 updated clock chip test 5 for 1-line `.hidden.sm:inline` and `formatNextMonth` in `chip.title`
+- src/components/GearChooserBar.tsx — BATCH-7 shared slim GEAR chip chooser (28–32px thumb, Lv, amber selected frame, lock+CR buy, phone horizontal scroll/desktop wrap)
+- src/components/GearView.tsx — BATCH-7 mounted `GearChooserBar` above the 2-col paper-doll/slot rail layout and removed the redundant inline owned-gear bar
+- src/components/GarageView.tsx — BATCH-7 slimmed `character-summary` to one compact row, replaced big roster with slim active-GEAR bar (`garage-go-gear-btn`), and gated `total-stats-section` legend/bars/details behind `Chi tiết` toggle
+- src/i18n/vi.ts — BATCH-7 added `garage.activeGearLine`, `garage.changeGearHint`, `garage.detailToggleOpen`, `garage.detailToggleClose`, and `gear.chooserTitle` while keeping old roster keys
+- src/i18n/en.ts — BATCH-7 added matching English translations for `garage.*` slim summary/toggle and `gear.chooserTitle`
+- src/components/__tests__/batch7.test.tsx — BATCH-7 4 tests covering `GearChooserBar` chips/selected style, `selectActiveGear` spy + locked price, `GarageView` slim active-GEAR bar, and `Chi tiết` toggle
+- src/components/__tests__/garageCharacterU2a.test.tsx — BATCH-7 updated test 2 to click `total-stats-detail-toggle` before asserting total-stats legend/segments/detail rows

@@ -101,11 +101,16 @@ export const EN_TRANSLATIONS = {
   'garage.selectedGear': 'Selected',
   'garage.buyGear': 'Buy Gear ({cost} CR)',
   'garage.needMoreCr': 'Need {cost} CR',
+  'garage.activeGearLine': 'Active GEAR: {name} · Lv {level}',
+  'garage.changeGearHint': 'Switch GEAR in GEAR menu',
+  'garage.detailToggleOpen': 'Details',
+  'garage.detailToggleClose': 'Hide',
   'garage.record': 'Record: {won}W / {fought}F',
   'garage.unspentPts': '+{count} Unspent Pts',
   'garage.statsSection': 'Stat Allocation — {gear} [Lv.{level}]',
 
   // Gear Wireframe View
+  'gear.chooserTitle': 'GEAR Roster ({owned}/{total})',
   'gear.slotsHeading': 'Equipment Slots',
   'gear.statsHeading': 'Stats',
   'gear.gridHeading': 'Cargo box',

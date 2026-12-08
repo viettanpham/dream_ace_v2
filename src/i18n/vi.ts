@@ -103,11 +103,16 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'garage.selectedGear': 'Đang dùng',
   'garage.buyGear': 'Mua Gear ({cost} CR)',
   'garage.needMoreCr': 'Cần {cost} CR',
+  'garage.activeGearLine': 'GEAR đang dùng: {name} · Lv {level}',
+  'garage.changeGearHint': 'Đổi GEAR ở menu GEAR',
+  'garage.detailToggleOpen': 'Chi tiết',
+  'garage.detailToggleClose': 'Thu gọn',
   'garage.record': 'Thành tích: {won}T / {fought}Trận',
   'garage.unspentPts': '+{count} điểm chưa cộng',
   'garage.statsSection': 'Phân bổ chỉ số — {gear} [Lv.{level}]',
 
   // Gear Wireframe View
+  'gear.chooserTitle': 'Danh sách GEAR ({owned}/{total})',
   'gear.slotsHeading': 'Slot trang bị',
   'gear.statsHeading': 'Chỉ số',
   'gear.gridHeading': 'Hòm đồ',
