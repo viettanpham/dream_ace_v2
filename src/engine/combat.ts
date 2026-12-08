@@ -8,10 +8,7 @@ import {
   getFluxMinPerAlly,
   getFluxPlannedAmountEach,
   getFluxTransferRule,
-  getUnlockedActiveSlots,
-  getUnlockedPassiveSlots,
   getMaxLevel,
-  sanitizeBattleRewardsConfig,
   sanitizeFluxTransferConfig,
 } from '../data/balance';
 import {
@@ -21,7 +18,6 @@ import {
   rollBattleSize,
   rollReinforcements,
   sanitizeReinforcementsConfig,
-  sanitizeRewardSoftCapUnits,
   scaleFormationConfigForSideSize,
 } from './battleSize';
 import {
@@ -37,7 +33,7 @@ import { getSecurityBand } from './baseLife';
 import { sanitizeBaseLifeConfig } from './baseLifeConfig';
 import { getBaseModifiers } from './baseModifiers';
 import { rollChiVienForBattle } from './chiVien';
-import { EMPTY_STAT_BLOCK, MECH_CLASSES, MECH_CLASS_LIST } from '../data/classes';
+import { MECH_CLASSES, MECH_CLASS_LIST } from '../data/classes';
 import { DEFAULT_FORMATION_CONFIG, FORMATION_ROWS } from '../data/formationConfig';
 import { getMapNodeById, getSectorById } from '../data/maps';
 import {
@@ -46,11 +42,9 @@ import {
   ENEMY_PREFIXES,
 } from '../data/pilots';
 import {
-  CLASS_STARTER_SKILLS,
   getEffectiveSkillCooldown,
   getScaledSkillStats,
   getSkillById,
-  SKILLS_LIST,
 } from '../data/skills';
 import { SUPPLY_TEMPLATES } from '../data/consumables';
 import {
@@ -83,10 +77,8 @@ import type {
   AdminConfig,
   BattleChiVienEntry,
   BattleEvent,
-  BattleRewardsConfig,
   BattleKind,
   BattleLifeInfo,
-  BattleRoundSnapshot,
   BattleSize,
   BattleState,
   BuffCardKind,
@@ -100,17 +92,12 @@ import type {
   FloatingPopup,
   FluxTransferConfig,
   FluxTransferLevelRule,
-  FormationConfig,
-  ItemSpecialTraits,
   MechClassId,
   PilotAccount,
   SkillDefinition,
   SpEconomyConfig,
   StatBlock,
   StatusEffectType,
-  TeamColorRole,
-  TurnQueueEntry,
-  TurnQueueView,
   UnitAnimState,
 } from '../types/game';
 import { sumGearEquipmentStats, sumGearSpecialTraits } from './equipment';
@@ -127,17 +114,11 @@ import { getBattleOptions, pickDefaultBattle } from './frontline';
 import {
   applyPilotBuffsToPassives,
   canUnitUseSkill,
-  type GearPassiveBonuses,
   getEffectiveSpCost,
   getGearPassiveBonuses,
   isSkillAllowedForClass,
-  MAX_ACTIVE_SKILL_BAR,
 } from './skills';
-import {
-  calculateDerivedStats,
-  calculateEffectiveStats,
-  generateNpcAllocations,
-} from './stats';
+import { generateNpcAllocations } from './stats';
 import {
   clampEnemyLevel,
   rollEnemyLevelOffset,
@@ -173,8 +154,42 @@ import {
 } from './prestage';
 import { LIDAR_SKILL_ID, pickLidarCast } from './lidarAuto';
 import { generateNpcSupplies } from './npcSupply';
+import {
+  createRoundHpSnapshot,
+  sortTurnOrder,
+} from './combatTurnOrder';
+import {
+  buildCombatUnit,
+  buildNpcSkillLoadout,
+  getEffectiveAttackDamageMult,
+  getEffectiveUnitDefense,
+  getEffectiveUnitDodge,
+  getEffectiveUnitSpeed,
+  getStatus,
+  hasStatus,
+  isUnitStealthed,
+  NPC_ROLE_SKILL_PRIORITY,
+} from './combatStats';
 
 export { DEBUFF_TYPES, pickLidarCast };
+export {
+  buildTurnQueue,
+  createRoundHpSnapshot,
+  getTeamColorRole,
+  reconcileRemainingTurnOrder,
+  sortTurnOrder,
+} from './combatTurnOrder';
+export {
+  buildCombatUnit,
+  buildNpcSkillLoadout,
+  getEffectiveUnitDefense,
+  getEffectiveUnitDodge,
+  getEffectiveUnitSpeed,
+  getStatus,
+  hasStatus,
+  isUnitStealthed,
+  NPC_ROLE_SKILL_PRIORITY,
+};
 
 let uidCounter = 1;
 function nextId(prefix: string): string {
@@ -199,148 +214,6 @@ function getSlotIndex(units: CombatUnit[], unitId: string): number {
   return Math.max(0, idx);
 }
 
-export function hasStatus(
-  unit: CombatUnit,
-  typeOrKey: StatusEffectType | string
-): boolean {
-  return unit.statuses.some(
-    (s) =>
-      (getStatusKey(s) === typeOrKey || s.type === typeOrKey) &&
-      s.turnsRemaining > 0
-  );
-}
-
-export function getStatus(
-  unit: CombatUnit,
-  typeOrKey: StatusEffectType | string
-): ActiveStatusEffect | undefined {
-  return unit.statuses.find(
-    (s) =>
-      (getStatusKey(s) === typeOrKey || s.type === typeOrKey) &&
-      s.turnsRemaining > 0
-  );
-}
-
-export function isUnitStealthed(unit: CombatUnit): boolean {
-  return hasStatus(unit, 'stealth');
-}
-
-export function getEffectiveUnitSpeed(unit: CombatUnit): number {
-  let speed = unit.derived.speed;
-  const spdUp = getStatus(unit, 'spd_up');
-  if (spdUp) {
-    speed *= 1 + (spdUp.magnitude ?? 0.5);
-  }
-  if (hasStatus(unit, 'slow')) {
-    speed *= 1 - BALANCE_CONFIG.slowSpeedPenalty;
-  }
-  const regMod = getStatusStatModifier(unit, 'speed');
-  if (regMod.pct !== 0 || regMod.flat !== 0) {
-    speed = speed * Math.max(0.1, 1 + regMod.pct) + regMod.flat;
-  }
-  return Math.max(1, Math.round(speed));
-}
-
-export function getEffectiveUnitDefense(
-  unit: CombatUnit,
-  formationConfig: FormationConfig = DEFAULT_FORMATION_CONFIG
-): number {
-  let def = unit.derived.defenseRating;
-  const rowMod = getRowModifier(formationConfig, unit.row);
-  def *= Math.max(0.1, 1 + rowMod.defensePct);
-  const defUp = getStatus(unit, 'def_up');
-  if (defUp) def *= 1 + (defUp.magnitude ?? 0.25);
-  const siegeDef = getStatus(unit, 'siege_defense');
-  if (siegeDef) def *= 1 + (siegeDef.magnitude ?? 0.8);
-  const defDown = getStatus(unit, 'def_down');
-  if (defDown) def *= Math.max(0.2, 1 - (defDown.magnitude ?? 0.3));
-  const regMod = getStatusStatModifier(unit, 'defense');
-  if (regMod.pct !== 0 || regMod.flat !== 0) {
-    def = def * Math.max(0.1, 1 + regMod.pct) + regMod.flat;
-  }
-  if (
-    (unit.derived.lastStandDefPct ?? 0) > 0 &&
-    unit.derived.maxHp > 0 &&
-    unit.hp / unit.derived.maxHp < 0.3
-  ) {
-    def *= 1 + (unit.derived.lastStandDefPct ?? 0) / 100;
-  }
-  return Math.max(0, Math.round(def));
-}
-
-export function getEffectiveUnitDodge(unit: CombatUnit): number {
-  // Siege Mode locks EVA to 0!
-  if (hasStatus(unit, 'siege_mode')) return 0;
-  let baseRaw = unit.derived.dodgeChance;
-  const evaUp = getStatus(unit, 'eva_up');
-  if (evaUp) {
-    baseRaw += Math.round((evaUp.magnitude ?? 0.25) * 40);
-  }
-  const flareStatuses = unit.statuses.filter(
-    (s) =>
-      s.type === 'registry_effect' &&
-      s.registryId === 'ENG_flare_dodge' &&
-      s.turnsRemaining > 0
-  );
-  const nonFlareUnit =
-    flareStatuses.length > 0
-      ? {
-          ...unit,
-          statuses: unit.statuses.filter(
-            (s) => !(s.type === 'registry_effect' && s.registryId === 'ENG_flare_dodge')
-          ),
-        }
-      : unit;
-  const regMod = getStatusStatModifier(nonFlareUnit, 'dodge');
-  if (regMod.pct !== 0 || regMod.flat !== 0) {
-    baseRaw += Math.round(regMod.pct * 100) + regMod.flat;
-  }
-  const baseDodgeWithoutFlare = Math.min(75, Math.max(0, baseRaw));
-  if (flareStatuses.length === 0) {
-    return baseDodgeWithoutFlare;
-  }
-  const flareMod = getStatusStatModifier({ statuses: flareStatuses }, 'dodge');
-  const flarePoints = Math.round(flareMod.pct * 100) + flareMod.flat;
-  return Math.min(
-    baseDodgeWithoutFlare + flarePoints,
-    Math.max(45, baseDodgeWithoutFlare)
-  );
-}
-
-function getEffectiveAttackDamageMult(
-  unit: CombatUnit,
-  isSkill: boolean
-): number {
-  let mult = 1.0;
-  const atkUp = getStatus(unit, 'atk_up');
-  if (atkUp) mult += atkUp.magnitude ?? 0.2;
-
-  const siegeMode = getStatus(unit, 'siege_mode');
-  if (siegeMode) mult += siegeMode.magnitude ?? 0.6;
-
-  const siegeDef = getStatus(unit, 'siege_defense');
-  if (siegeDef) mult -= 0.3;
-
-  if (!isSkill) {
-    const primUp = getStatus(unit, 'primary_dmg_up');
-    if (primUp) mult += primUp.magnitude ?? 0.3;
-  } else {
-    const skillUp = getStatus(unit, 'skill_dmg_up');
-    if (skillUp) mult += skillUp.magnitude ?? 0.3;
-    mult += unit.derived.passiveSkillDmgPct ?? 0;
-  }
-
-  const regMod = getStatusStatModifier(unit, 'attack');
-  if (regMod.pct !== 0 || regMod.flat !== 0) {
-    mult += regMod.pct;
-    if (regMod.flat !== 0 && unit.derived.attackPower > 0) {
-      mult += regMod.flat / unit.derived.attackPower;
-    }
-  }
-
-  return Math.max(0.35, mult);
-}
-
 function removeStatus(
   statuses: ActiveStatusEffect[],
   typeOrKey: StatusEffectType | string
@@ -348,480 +221,6 @@ function removeStatus(
   return statuses.filter(
     (s) => getStatusKey(s) !== typeOrKey && s.type !== typeOrKey
   );
-}
-
-export const NPC_ROLE_SKILL_PRIORITY: Record<MechClassId, readonly string[]> = {
-  striker: [
-    'str_hotload_shells',
-    'str_deadeye_link',
-    'str_viper_sweep',
-    'str_ordnance_amp',
-  ],
-  interceptor: [
-    'int_sabot_burst',
-    'int_snap_riposte',
-    'int_mach_surge',
-    'int_afterburn_slip',
-  ],
-  siege: [
-    'sge_anchor_protocol',
-    'sge_bastion_lock',
-    'sge_grav_bolas',
-    'sge_aegis_sunder',
-  ],
-  support: [
-    'sup_nanite_mend',
-    'sup_lidar_sweep',
-    'sup_flux_transfer',
-    'sup_war_hymn',
-  ],
-};
-
-export function buildNpcSkillLoadout(
-  classId: MechClassId,
-  level: number,
-  adminConfig?: Pick<
-    AdminConfig,
-    'skillMaxLevel' | 'passiveSlots' | 'activeSlots'
-  > | null
-): {
-  equippedSkillIds: string[];
-  equippedPassives: string[];
-  skillLevels: Record<string, number>;
-} {
-  const activeCap = getUnlockedActiveSlots(level, adminConfig?.activeSlots);
-  const unlocked = SKILLS_LIST.filter(
-    (s) =>
-      s.classScope === classId &&
-      s.category === 'normal' &&
-      s.unlockLevel <= level
-  );
-  let picked: string[] = [];
-  if (unlocked.length > 0) {
-    const unlockedIds = new Set(unlocked.map((s) => s.id));
-    const seen = new Set<string>();
-    const priorityIds = NPC_ROLE_SKILL_PRIORITY[classId] ?? [];
-    for (const id of priorityIds) {
-      if (picked.length >= activeCap) break;
-      if (unlockedIds.has(id) && !seen.has(id)) {
-        picked.push(id);
-        seen.add(id);
-      }
-    }
-    for (const skill of unlocked) {
-      if (picked.length >= activeCap) break;
-      if (!seen.has(skill.id)) {
-        picked.push(skill.id);
-        seen.add(skill.id);
-      }
-    }
-  } else {
-    picked = [...CLASS_STARTER_SKILLS[classId]].slice(0, activeCap);
-  }
-  const skillCap = getEffectiveSkillMaxLevel(adminConfig);
-  const lv = Math.min(skillCap, Math.max(1, Math.ceil(level / 5)));
-  const skillLevels: Record<string, number> = {};
-  for (const id of picked) {
-    skillLevels[id] = lv;
-  }
-
-  const passiveCap = getUnlockedPassiveSlots(level, adminConfig?.passiveSlots);
-  const unlockedPassives = SKILLS_LIST.filter(
-    (s) =>
-      s.category === 'passive' &&
-      isSkillAllowedForClass(s, classId) &&
-      s.unlockLevel <= level
-  );
-  const equippedPassives: string[] = [];
-  for (const passive of unlockedPassives) {
-    if (equippedPassives.length >= passiveCap) break;
-    equippedPassives.push(passive.id);
-    skillLevels[passive.id] = lv;
-  }
-
-  return { equippedSkillIds: picked, equippedPassives, skillLevels };
-}
-
-function clampBattleSkillLevels(
-  rawLevels: Record<string, number>,
-  skillCap: number
-): Record<string, number> {
-  const clamped: Record<string, number> = {};
-  for (const [id, lv] of Object.entries(rawLevels)) {
-    if (typeof lv === 'number' && lv >= 1) {
-      clamped[id] = Math.min(skillCap, Math.floor(lv));
-    }
-  }
-  return clamped;
-}
-
-export function buildCombatUnit(params: {
-  id: string;
-  name: string;
-  callsign: string;
-  side: CombatSide;
-  row: CombatRow;
-  formationCol?: number;
-  hasLongRangeWeapon?: boolean;
-  accuracyPct?: number;
-  detectsStealth?: boolean;
-  isPlayer: boolean;
-  classId: MechClassId;
-  archetype?: EnemyArchetype;
-  isBoss?: boolean;
-  isStructure?: boolean;
-  level: number;
-  skillLevel?: number;
-  skillLevels?: Record<string, number>;
-  equippedSkillIds?: string[];
-  allocatedPoints: StatBlock;
-  equipmentBonuses?: StatBlock;
-  specialTraits?: ItemSpecialTraits;
-  passives?: GearPassiveBonuses;
-  npcBuffs?: Partial<Record<BuffCardKind, ActiveBuffEntry>> | null;
-  adminConfig?: Partial<AdminConfig>;
-  eventMods?: BattleUnitEventModifiers;
-}): CombatUnit {
-  const skillCap = getEffectiveSkillMaxLevel(params.adminConfig);
-  const npcFallback = buildNpcSkillLoadout(
-    params.classId,
-    params.level,
-    params.adminConfig
-  );
-  const rawSkillLevels = params.skillLevels ?? npcFallback.skillLevels;
-  const effectiveSkillLevels = clampBattleSkillLevels(rawSkillLevels, skillCap);
-  const basePassives =
-    params.passives ??
-    getGearPassiveBonuses(
-      {
-        classId: params.classId,
-        level: params.level,
-        skillLevels: effectiveSkillLevels,
-        equippedPassives: npcFallback.equippedPassives,
-      },
-      params.adminConfig
-    );
-  const effectivePassives =
-    !params.isPlayer && params.npcBuffs
-      ? applyPilotBuffsToPassives(basePassives, params.npcBuffs, params.adminConfig)
-      : basePassives;
-
-  const stats = calculateEffectiveStats(
-    params.classId,
-    params.level,
-    params.allocatedPoints,
-    EMPTY_STAT_BLOCK,
-    params.equipmentBonuses ?? EMPTY_STAT_BLOCK,
-    params.specialTraits,
-    effectivePassives
-  );
-  const baseDerived = calculateDerivedStats(
-    params.classId,
-    params.level,
-    stats,
-    params.specialTraits,
-    effectivePassives,
-    params.adminConfig
-  );
-
-  const archDef = params.archetype
-    ? ENEMY_ARCHETYPE_DEFS[params.archetype]
-    : null;
-  const bossHpMult = params.isBoss ? 1.85 : 1;
-  const bossAtkMult = params.isBoss ? 1.25 : 1;
-
-  const preEventDerived = archDef
-    ? {
-        ...baseDerived,
-        maxHp: Math.round(baseDerived.maxHp * archDef.hpMult * bossHpMult),
-        maxShield: Math.round(
-          baseDerived.maxShield * archDef.shieldMult * (params.isBoss ? 1.5 : 1)
-        ),
-        attackPower: Math.round(
-          baseDerived.attackPower * archDef.attackMult * bossAtkMult
-        ),
-        speed: Math.max(1, Math.round(baseDerived.speed * archDef.speedMult)),
-      }
-    : baseDerived;
-
-  const evMods = params.eventMods;
-  const hasUnitEventMods = Boolean(
-    evMods &&
-      (evMods.hpPct !== 0 ||
-        evMods.shieldPct !== 0 ||
-        evMods.defPct !== 0 ||
-        evMods.spRegenPct !== 0 ||
-        evMods.critRatePct !== 0)
-  );
-  const derived = hasUnitEventMods && evMods
-    ? {
-        ...preEventDerived,
-        maxHp:
-          evMods.hpPct !== 0
-            ? Math.max(1, Math.round(preEventDerived.maxHp * (1 + evMods.hpPct / 100)))
-            : preEventDerived.maxHp,
-        maxShield:
-          evMods.shieldPct !== 0
-            ? Math.max(
-                0,
-                Math.round(preEventDerived.maxShield * (1 + evMods.shieldPct / 100))
-              )
-            : preEventDerived.maxShield,
-        defenseRating:
-          evMods.defPct !== 0
-            ? Math.max(
-                0,
-                Math.round(
-                  preEventDerived.defenseRating * (1 + evMods.defPct / 100)
-                )
-              )
-            : preEventDerived.defenseRating,
-        spRegenPerTurn:
-          evMods.spRegenPct !== 0
-            ? Math.max(
-                0,
-                Math.round(
-                  preEventDerived.spRegenPerTurn * (1 + evMods.spRegenPct / 100)
-                )
-              )
-            : preEventDerived.spRegenPerTurn,
-        critChance:
-          evMods.critRatePct !== 0
-            ? Math.max(
-                0,
-                Math.round(
-                  preEventDerived.critChance * (1 + evMods.critRatePct / 100) * 10
-                ) / 10
-              )
-            : preEventDerived.critChance,
-      }
-    : preEventDerived;
-
-  const activeSkillCap = params.isPlayer
-    ? MAX_ACTIVE_SKILL_BAR
-    : getUnlockedActiveSlots(params.level, params.adminConfig?.activeSlots);
-  const equippedSkillIds = (params.equippedSkillIds ?? npcFallback.equippedSkillIds)
-    .filter((id) => {
-      const sk = getSkillById(id, params.adminConfig);
-      return sk && sk.category !== 'passive' && isSkillAllowedForClass(sk, params.classId);
-    })
-    .slice(0, activeSkillCap);
-
-  return {
-    id: params.id,
-    name: params.name,
-    callsign: params.callsign,
-    side: params.side,
-    row: params.row,
-    formationCol: params.formationCol,
-    hasLongRangeWeapon: Boolean(
-      params.hasLongRangeWeapon ||
-        params.specialTraits?.longRange ||
-        params.archetype === 'sniper'
-    ),
-    accuracyPct: Math.min(
-      BALANCE_CONFIG.maxAccuracyPct,
-      Math.max(0, params.accuracyPct ?? 0)
-    ),
-    detectsStealth: Boolean(params.detectsStealth),
-    isPlayer: params.isPlayer,
-    classId: params.classId,
-    archetype: params.archetype,
-    isBoss: Boolean(params.isBoss),
-    isStructure: Boolean(params.isStructure),
-    level: params.level,
-    skillLevel: Math.min(skillCap, Math.max(1, params.skillLevel ?? 1)),
-    skillLevels: effectiveSkillLevels,
-    equippedSkillIds,
-    skillCooldowns: {},
-    usedOnceSkills: [],
-    stats,
-    derived,
-    hp: derived.maxHp,
-    shield: derived.maxShield,
-    sp: derived.maxSp,
-    isDefending: false,
-    alive: true,
-    statuses: [],
-    ...(evMods && evMods.damagePct !== 0 ? { eventDamagePct: evMods.damagePct } : {}),
-    animState: 'idle',
-  };
-}
-
-export function getTeamColorRole(unit: CombatUnit): TeamColorRole {
-  if (unit.isPlayer) return 'me';
-  if (unit.side === 'ally') return 'ally';
-  if (unit.isBoss) return 'boss';
-  return 'enemy';
-}
-
-function compareUnitTurnPriority(a: CombatUnit, b: CombatUnit): number {
-  const spdDiff = getEffectiveUnitSpeed(b) - getEffectiveUnitSpeed(a);
-  if (spdDiff !== 0) return spdDiff;
-  if (a.isPlayer !== b.isPlayer) return a.isPlayer ? -1 : 1;
-  if (a.side !== b.side) return a.side === 'ally' ? -1 : 1;
-  const baseSpdDiff = b.derived.speed - a.derived.speed;
-  if (baseSpdDiff !== 0) return baseSpdDiff;
-  return a.id.localeCompare(b.id);
-}
-
-export function sortTurnOrder(units: CombatUnit[]): string[] {
-  return units
-    .filter((u) => u.alive)
-    .sort(compareUnitTurnPriority)
-    .map((u) => u.id);
-}
-
-export function createRoundHpSnapshot(
-  round: number,
-  units: CombatUnit[]
-): BattleRoundSnapshot {
-  let allyHp = 0;
-  let allyMaxHp = 0;
-  let enemyHp = 0;
-  let enemyMaxHp = 0;
-  for (const u of units) {
-    if (u.side === 'ally') {
-      allyMaxHp += u.derived.maxHp;
-      if (u.alive) allyHp += u.hp;
-    } else {
-      enemyMaxHp += u.derived.maxHp;
-      if (u.alive) enemyHp += u.hp;
-    }
-  }
-  return {
-    round,
-    allyHp,
-    allyMaxHp,
-    allyHpPct: allyMaxHp > 0 ? Math.round((allyHp / allyMaxHp) * 1000) / 10 : 0,
-    enemyHp,
-    enemyMaxHp,
-    enemyHpPct:
-      enemyMaxHp > 0 ? Math.round((enemyHp / enemyMaxHp) * 1000) / 10 : 0,
-  };
-}
-
-/**
- * Re-sorts ONLY the units that have NOT YET ACTED in the current round
- * (indices > activeTurnIndex) by current effective Speed descending,
- * and cleanly inserts any newly summoned/revived alive units into the upcoming queue.
- */
-export function reconcileRemainingTurnOrder(
-  turnOrder: string[],
-  activeTurnIndex: number,
-  units: CombatUnit[]
-): string[] {
-  const unitMap = new Map(units.map((u) => [u.id, u]));
-  const actedAndCurrent = turnOrder.slice(0, activeTurnIndex + 1);
-  const existingIds = new Set(turnOrder);
-  const remaining = turnOrder
-    .slice(activeTurnIndex + 1)
-    .filter((id) => Boolean(unitMap.get(id)?.alive));
-
-  // Include newly summoned alive units that are not yet in turnOrder
-  for (const u of units) {
-    if (u.alive && !existingIds.has(u.id)) {
-      remaining.push(u.id);
-    }
-  }
-
-  const sortedRemaining = [...remaining].sort((idA, idB) => {
-    const a = unitMap.get(idA);
-    const b = unitMap.get(idB);
-    if (!a && !b) return idA.localeCompare(idB);
-    if (!a) return 1;
-    if (!b) return -1;
-    return compareUnitTurnPriority(a, b);
-  });
-
-  return [...actedAndCurrent, ...sortedRemaining];
-}
-
-function toTurnQueueEntry(
-  unit: CombatUnit,
-  phase: TurnQueueEntry['phase']
-): TurnQueueEntry {
-  return {
-    unitId: unit.id,
-    name: unit.name,
-    level: unit.level,
-    classId: unit.classId,
-    side: unit.side,
-    isPlayer: unit.isPlayer,
-    isBoss: Boolean(unit.isBoss),
-    teamRole: getTeamColorRole(unit),
-    effectiveSpeed: getEffectiveUnitSpeed(unit),
-    baseSpeed: unit.derived.speed,
-    isSlowed: hasStatus(unit, 'slow'),
-    isSpeedBoosted: hasStatus(unit, 'spd_up'),
-    phase,
-  };
-}
-
-/**
- * Pure conveyor turn-queue builder: returns { round, current, next }.
- * - current: living units that have NOT yet acted this round, sorted by live effective
- *   Speed DESC (deterministic tie-breakers), with the ACTING unit strictly FIRST (index 0).
- *   Units that already acted this round are excluded from current.
- * - next: ALL living units sorted by live effective Speed DESC (Round N+1 preview),
- *   including units that already acted this round in their sorted Speed slot.
- * - Dead units are excluded from both lists; newly summoned/revived alive units not yet
- *   in turnOrder are inserted into current (after acting unit) and next in Speed DESC order.
- */
-export function buildTurnQueue(battle: BattleState): TurnQueueView {
-  const unitMap = new Map(battle.units.map((u) => [u.id, u]));
-  let actingUnit: CombatUnit | null = null;
-  const upcomingUnits: CombatUnit[] = [];
-  const seenIds = new Set<string>();
-
-  for (let i = 0; i < battle.turnOrder.length; i++) {
-    const id = battle.turnOrder[i];
-    seenIds.add(id);
-    const u = unitMap.get(id);
-    if (!u || !u.alive) continue;
-    // Units with index < activeTurnIndex have already acted -> NOT in current
-    if (i < battle.activeTurnIndex) continue;
-    if (i === battle.activeTurnIndex) {
-      actingUnit = u;
-    } else {
-      upcomingUnits.push(u);
-    }
-  }
-
-  // Insert newly summoned/revived alive units not yet present in turnOrder
-  for (const u of battle.units) {
-    if (u.alive && !seenIds.has(u.id)) {
-      upcomingUnits.push(u);
-    }
-  }
-
-  // Remaining un-acted units sorted strictly by live effective Speed DESC
-  const sortedUpcomingUnits = [...upcomingUnits].sort(compareUnitTurnPriority);
-
-  // If the unit at activeTurnIndex died mid-turn, promote the next fastest un-acted living unit
-  if (!actingUnit && sortedUpcomingUnits.length > 0) {
-    actingUnit = sortedUpcomingUnits.shift()!;
-  }
-
-  const current: TurnQueueEntry[] = [];
-  if (actingUnit) {
-    current.push(toTurnQueueEntry(actingUnit, 'current'));
-  }
-  for (const u of sortedUpcomingUnits) {
-    current.push(toTurnQueueEntry(u, 'upcoming'));
-  }
-
-  // Next round: ALL living units sorted strictly by live effective Speed DESC
-  const next: TurnQueueEntry[] = battle.units
-    .filter((u) => u.alive)
-    .sort(compareUnitTurnPriority)
-    .map((u) => toTurnQueueEntry(u, 'next_round'));
-
-  return {
-    round: battle.round,
-    current,
-    next,
-  };
 }
 
 export const ARCHETYPE_ROSTER_BY_SIZE: Record<number, EnemyArchetype[]> = {
@@ -6218,186 +5617,7 @@ export function clearRevealedFlags(units: CombatUnit[]): CombatUnit[] {
   );
 }
 
-/**
- * Pure per-enemy base reward formula (before global REWARD_MULT).
- * EXP per enemy = 25 + 8 * enemyLevel (x5 for bosses)
- * Credits per enemy = 60 + 20 * enemyLevel (x5 for bosses)
- * War Points per enemy = 4 + 1 * enemyLevel (x5 for bosses)
- */
-export function calculateSingleEnemyReward(
-  enemyLevel: number,
-  isBoss = false
-): { exp: number; credits: number; warPoints: number } {
-  const lv = Math.max(1, enemyLevel);
-  const bossMult = isBoss ? BALANCE_CONFIG.bossRewardMultiplier : 1;
-  return {
-    exp:
-      (BALANCE_CONFIG.enemyExpBase + BALANCE_CONFIG.enemyExpPerLevel * lv) *
-      bossMult,
-    credits:
-      (BALANCE_CONFIG.enemyCreditsBase +
-        BALANCE_CONFIG.enemyCreditsPerLevel * lv) *
-      bossMult,
-    warPoints:
-      (BALANCE_CONFIG.warPointsPerEnemyBase +
-        BALANCE_CONFIG.warPointsPerEnemyLevel * lv) *
-      bossMult,
-  };
-}
-
-function resolveBattleRewardsInput(
-  configOrAdmin?: BattleRewardsConfig | Partial<AdminConfig> | null
-): BattleRewardsConfig {
-  if (
-    configOrAdmin &&
-    typeof configOrAdmin === 'object' &&
-    ('battleRewards' in configOrAdmin ||
-      'rewardMultiplier' in configOrAdmin ||
-      'rewardSoftCapUnits' in configOrAdmin)
-  ) {
-    return sanitizeBattleRewardsConfig(
-      (configOrAdmin as Partial<AdminConfig>).battleRewards
-    );
-  }
-  return sanitizeBattleRewardsConfig(configOrAdmin as BattleRewardsConfig | null | undefined);
-}
-
-function resolveRewardSoftCapInput(
-  configOrAdmin?: BattleRewardsConfig | Partial<AdminConfig> | null
-): number {
-  if (
-    configOrAdmin &&
-    typeof configOrAdmin === 'object' &&
-    'rewardSoftCapUnits' in configOrAdmin
-  ) {
-    return sanitizeRewardSoftCapUnits(
-      (configOrAdmin as Partial<AdminConfig>).rewardSoftCapUnits
-    );
-  }
-  return sanitizeRewardSoftCapUnits(undefined);
-}
-
-/**
- * Rebalanced Battle Rewards + War Points:
- * - Victory: 100% + national support bonus for low-level Gears (enemy WP scaled, baseCaptureBonusWp unscaled)
- * - Soft cap: enemies beyond `rewardSoftCapUnits` (default 50) count at 50%
- * - Defeat: destroyed-enemy shares (EXP/Credit/WP %), capped at defeatMaxPctOfVictory% of full victory
- * - Retreat: defeat result x retreatRewardPct%
- */
-export function calculateBattleRewards(
-  units: CombatUnit[],
-  won: boolean,
-  rewardMult: number = BALANCE_CONFIG.rewardMultDefault,
-  sectorId?: string,
-  alreadyCaptured = true,
-  battleRewardsOrAdmin?: BattleRewardsConfig | Partial<AdminConfig> | null,
-  gearLevel?: number,
-  retreated = false
-): {
-  expGained: number;
-  creditsGained: number;
-  warPointsGained: number;
-  baseCaptureBonusWp: number;
-  fullVictoryExp: number;
-  fullVictoryCredits: number;
-  fullVictoryWp: number;
-  supportExpPct: number;
-  supportCreditPct: number;
-} {
-  const cfg = resolveBattleRewardsInput(battleRewardsOrAdmin);
-  const softCapUnits = resolveRewardSoftCapInput(battleRewardsOrAdmin);
-  const enemies = units.filter((u) => u.side === 'enemy');
-
-  let fullExpRaw = 0;
-  let fullCreditsRaw = 0;
-  let fullWpRaw = 0;
-  let destroyedExpRaw = 0;
-  let destroyedCreditsRaw = 0;
-  let destroyedWpRaw = 0;
-  let destroyedIndex = 0;
-
-  for (let idx = 0; idx < enemies.length; idx++) {
-    const enemy = enemies[idx];
-    const r = calculateSingleEnemyReward(enemy.level, Boolean(enemy.isBoss));
-    const fullWeight = idx < softCapUnits ? 1 : 0.5;
-    fullExpRaw += r.exp * fullWeight;
-    fullCreditsRaw += r.credits * fullWeight;
-    fullWpRaw += r.warPoints * fullWeight;
-    if (!enemy.alive) {
-      const destroyedWeight = destroyedIndex < softCapUnits ? 1 : 0.5;
-      destroyedIndex += 1;
-      destroyedExpRaw += r.exp * destroyedWeight;
-      destroyedCreditsRaw += r.credits * destroyedWeight;
-      destroyedWpRaw += r.warPoints * destroyedWeight;
-    }
-  }
-
-  const fullVictoryExp = Math.round(fullExpRaw * rewardMult);
-  const fullVictoryCredits = Math.round(fullCreditsRaw * rewardMult);
-  const fullVictoryWp = Math.round(fullWpRaw);
-
-  let baseCaptureBonusWp = 0;
-  if (won && sectorId && !alreadyCaptured) {
-    const sector = getSectorById(sectorId);
-    baseCaptureBonusWp = BALANCE_CONFIG.warPointsBaseCaptureBonus[sector.difficulty];
-  }
-
-  if (won) {
-    const effectiveLevel =
-      typeof gearLevel === 'number' && Number.isFinite(gearLevel)
-        ? Math.max(1, Math.floor(gearLevel))
-        : cfg.supportMaxLevel + 1;
-    const bonusLevelSteps = Math.max(
-      0,
-      cfg.supportMaxLevel + 1 - effectiveLevel
-    );
-    const supportExpPct = bonusLevelSteps * cfg.supportExpPerLevelPct;
-    const supportCreditPct = bonusLevelSteps * cfg.supportCreditWpPerLevelPct;
-    const expMult = 1 + supportExpPct / 100;
-    const creditWpMult = 1 + supportCreditPct / 100;
-
-    return {
-      expGained: Math.round(
-        fullVictoryExp * BALANCE_CONFIG.victoryRewardRatio * expMult
-      ),
-      creditsGained: Math.round(
-        fullVictoryCredits * BALANCE_CONFIG.victoryRewardRatio * creditWpMult
-      ),
-      warPointsGained: Math.round(fullWpRaw * creditWpMult) + baseCaptureBonusWp,
-      baseCaptureBonusWp,
-      fullVictoryExp,
-      fullVictoryCredits,
-      fullVictoryWp,
-      supportExpPct,
-      supportCreditPct,
-    };
-  }
-
-  const rawDefeatExp =
-    destroyedExpRaw * rewardMult * (cfg.defeatExpPct / 100);
-  const rawDefeatCredits =
-    destroyedCreditsRaw * rewardMult * (cfg.defeatCreditPct / 100);
-  const rawDefeatWp = destroyedWpRaw * (cfg.defeatWpPct / 100);
-
-  const capExp = fullVictoryExp * (cfg.defeatMaxPctOfVictory / 100);
-  const capCredits = fullVictoryCredits * (cfg.defeatMaxPctOfVictory / 100);
-  const capWp = fullWpRaw * (cfg.defeatMaxPctOfVictory / 100);
-
-  const defeatExp = Math.round(Math.min(rawDefeatExp, capExp));
-  const defeatCredits = Math.round(Math.min(rawDefeatCredits, capCredits));
-  const defeatWp = Math.round(Math.min(rawDefeatWp, capWp));
-
-  const retreatMult = retreated ? cfg.retreatRewardPct / 100 : 1;
-
-  return {
-    expGained: Math.round(defeatExp * retreatMult),
-    creditsGained: Math.round(defeatCredits * retreatMult),
-    warPointsGained: Math.round(defeatWp * retreatMult),
-    baseCaptureBonusWp: 0,
-    fullVictoryExp,
-    fullVictoryCredits,
-    fullVictoryWp,
-    supportExpPct: 0,
-    supportCreditPct: 0,
-  };
-}
+export {
+  calculateSingleEnemyReward,
+  calculateBattleRewards,
+} from './combatRewards';

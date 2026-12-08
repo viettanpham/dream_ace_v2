@@ -942,4 +942,8 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/components/CombatLogList.tsx — BATCH-9 updated non-compact channel filter tabs to wrapping nation names (compact 36px strip unchanged)
 - src/components/__tests__/batch9.test.tsx — BATCH-9 4 tests covering no level badge, frame-bound popup width/font scaling, nation side labels + fallback, and far-left size badge order
 - docs/SPLIT-MAP.md — REF-0 read-only split audit of the 10 largest source files (line counts, >=80L sections, split plans, risk, test lists, 46 REF steps)
+- src/engine/combatRewards.ts — REF-A move-only extraction of `calculateSingleEnemyReward` and `calculateBattleRewards` from `combat.ts`
+- src/engine/combatTurnOrder.ts — REF-A move-only extraction of `getTeamColorRole`, `sortTurnOrder`, `createRoundHpSnapshot`, `reconcileRemainingTurnOrder`, and `buildTurnQueue` from `combat.ts`
+- src/engine/combatStats.ts — REF-A move-only extraction of unit status/stat helpers, `NPC_ROLE_SKILL_PRIORITY`, `buildNpcSkillLoadout`, and `buildCombatUnit` from `combat.ts`
+- src/engine/__tests__/refA.test.ts — REF-A re-export smoke test verifying every moved symbol on `src/engine/combat.ts`
 
