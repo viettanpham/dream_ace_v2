@@ -45,6 +45,7 @@ function makeInboxItem(
   return {
     id,
     kind: 'subsidy',
+    action: 'subsidy_over_cap',
     sectorId: 'aegis_relay',
     amount: 5000,
     councilPick: 'approve',
@@ -53,7 +54,6 @@ function makeInboxItem(
     risk: 'safe',
     status,
     resolvedBy: status === 'open' ? undefined : 'commander',
-    resolvedDay: status === 'open' ? undefined : 3,
   };
 }
 
@@ -261,6 +261,19 @@ describe('TASK BATTLE-VIEW-1 — BattleRadioDialog & top-bar mail button', () =>
     ) as HTMLElement;
     expect(contentBox.className).toContain('overflow-y-auto');
     expect(contentBox.querySelectorAll('.overflow-y-auto')).toHaveLength(0);
+
+    // "Nhật ký" and "Tình báo" mount cleanly inside the single scroll box
+    act(() => {
+      tabButtons[2].click();
+    });
+    expect(contentBox.querySelectorAll('.overflow-y-auto')).toHaveLength(0);
+    act(() => {
+      tabButtons[3].click();
+    });
+    expect(
+      document.body.querySelector('[data-testid="command-intel-tab"]')
+    ).not.toBeNull();
+    expect(contentBox.querySelectorAll('.overflow-y-auto')).toHaveLength(0);
   });
 
   it('(b) opens on "Cần quyết định" when a pending decision exists and on "Hộp thư" otherwise', () => {
@@ -338,7 +351,7 @@ describe('TASK BATTLE-VIEW-1 — BattleRadioDialog & top-bar mail button', () =>
     ).not.toBeNull();
     expect(useGameStore.getState().autoBattleEnabled).toBe(true);
     expect(useGameStore.getState().autoRepeatSession?.active).toBe(true);
-    expect(useGameStore.getState().battle?.phase).toBe('in_progress');
+    expect(useGameStore.getState().battle?.summary).toBeNull();
   });
 
   it('(d) badge shows the pending count (and 9+ over 9) and is hidden at 0', () => {

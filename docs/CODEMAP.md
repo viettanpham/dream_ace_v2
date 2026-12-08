@@ -979,4 +979,13 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/i18n/vi.ts — BR-2 added enemy level `capOverAnchor`/`mkOffsetByMk` and security band `allyShips`/`enemyGear` note strings
 - src/i18n/en.ts — BR-2 added enemy level `capOverAnchor`/`mkOffsetByMk` and security band `allyShips`/`enemyGear` note strings
 - src/engine/__tests__/br2.test.ts — BR-2 5 tests covering party anchor + range/cap, enemyGear +5 peak cap, rangesV2 migration, patrol-vs-defend security band, and mocked `getBaseMkIndex`
+- src/components/BattleRadioDialog.tsx — BATTLE-VIEW-1 4-tab high-command radio modal (`BattleRadioDialog`, `countPendingRadioDecisions()`, `formatRadioBadgeCount()`)
+- src/components/command/CommandReadOnlyContext.tsx — BATTLE-VIEW-1 context providing `readOnly` & `inBattle` flags to embedded Command tabs (`CommandReadOnlyProvider`, `useCommandReadOnly()`)
+- src/components/command/CommandInboxTab.tsx — BATTLE-VIEW-1 added `mode` (`'full'|'decisions'|'history'`) and read-only guard via `useCommandReadOnly()`
+- src/components/command/BaseLinkChip.tsx — BATTLE-VIEW-1 disabled sector navigation when `readOnly` or `inBattle` is active
+- src/components/command/BaseSituationDialog.tsx — BATTLE-VIEW-1 elevated overlay z-index (`z-[90]`) and hid map navigation button when `inBattle`
+- src/components/BattleScreen.tsx — BATTLE-VIEW-1 added `battle-radio-btn` + `battle-radio-badge` in phone/desktop top bars and mounted `<BattleRadioDialog>` (`z-[80]`) without pausing battle
+- src/i18n/vi.ts — BATTLE-VIEW-1 added `battle.radioOpen`, `battle.radioTitle`, `battle.radioTab.*`, and `battle.radioEmptyHistory`
+- src/i18n/en.ts — BATTLE-VIEW-1 added `battle.radioOpen`, `battle.radioTitle`, `battle.radioTab.*`, and `battle.radioEmptyHistory`
+- src/components/__tests__/battleRadioView1.test.tsx — BATTLE-VIEW-1 4 tests covering tabs/read-only, default tab selection, non-pausing battle button, and badge counts
 
