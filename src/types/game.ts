@@ -752,6 +752,42 @@ export interface VoucherShopListing {
   remaining: number;
 }
 
+export type ValueCardShopKind = 'credit' | 'wp';
+export type ValueCardAmountRange = [number, number];
+export type ValueCardRangeTuple5 = [
+  ValueCardAmountRange,
+  ValueCardAmountRange,
+  ValueCardAmountRange,
+  ValueCardAmountRange,
+  ValueCardAmountRange,
+];
+
+export interface ValueCardShopConfig {
+  enabled: boolean;
+  creditShop: {
+    baseRatePct: number;
+    stepFactor: number;
+    minRatePct: number;
+    sellsExp: boolean;
+    sellsCredit: boolean;
+  };
+  wpShop: {
+    rateMult: number;
+    sellsExp: boolean;
+    sellsCredit: boolean;
+  };
+  amountCredit: ValueCardRangeTuple5;
+  amountWp: ValueCardRangeTuple5;
+  expPriceWp: TierTuple5;
+  creditPerWp: number;
+  creditCardPremiumPct: number;
+}
+
+export interface ValueCardShopListing {
+  cardId: string;
+  remaining: number;
+}
+
 export type ConsumableKind =
   | 'equipment_crate'
   | 'enchant_stone'
@@ -2518,6 +2554,7 @@ export interface AdminConfig {
   priceOverrides?: Record<string, number>;
   skillMods?: SkillModDefinition[];
   vouchers?: VoucherConfig;
+  valueCardShop?: ValueCardShopConfig;
   starterEvent?: StarterEventConfig;
   starterSupport?: StarterSupportConfig;
   supplyRewards?: SupplyRewardsConfig;

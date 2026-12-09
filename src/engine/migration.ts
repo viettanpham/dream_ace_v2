@@ -239,6 +239,7 @@ import type {
   ThreatAlertConfig,
   ThreatAlertTier,
   ThreatConfig,
+  ValueCardShopListing,
   WorldClockSpeedMode,
   WorldClockState,
   WorldTimeConfig,
@@ -376,6 +377,13 @@ import {
   sanitizeVoucherConfig,
   sanitizeVoucherShopStockWp,
 } from '../data/vouchers';
+import {
+  cloneValueCardShopConfig,
+  DEFAULT_VALUE_CARD_SHOP_CONFIG,
+  rollValueCardStock,
+  sanitizeValueCardShopConfig,
+  sanitizeValueCardStock,
+} from './valueCardShop';
 import { isSkillAllowedForClass, MAX_ACTIVE_SKILL_BAR } from './skills';
 import {
   fillEmptyStarterSlotsForPilot,
@@ -650,6 +658,8 @@ export interface PersistedCampaignState {
   supplyShopStock?: SupplyShopListing[];
   supplyShopStockWp?: SupplyShopWpListing[];
   voucherShopStockWp?: import('../types/game').VoucherShopListing[];
+  valueCardStockCredit?: ValueCardShopListing[];
+  valueCardStockWp?: ValueCardShopListing[];
   cardShopStockWp?: string[];
   cardChestStockWp?: CardShopChestKind[];
   crateShopStockWp?: CrateShopListing[];
@@ -959,6 +969,7 @@ export function createDefaultAdminConfig(): AdminConfig {
     battleRewards: cloneBattleRewardsConfig(DEFAULT_BATTLE_REWARDS_CONFIG),
     battlePenalty: cloneBattlePenaltyConfig(DEFAULT_BATTLE_PENALTY_CONFIG),
     vouchers: cloneVoucherConfig(DEFAULT_VOUCHER_CONFIG),
+    valueCardShop: cloneValueCardShopConfig(DEFAULT_VALUE_CARD_SHOP_CONFIG),
     forceBoss: false,
     battleLevelOffsetOverride: null,
     maxLevel: BALANCE_CONFIG.maxLevel,
@@ -1579,6 +1590,8 @@ export function createFreshCampaignState(
     supplyShopStock: freshSupplyShopStock,
     supplyShopStockWp: freshSupplyShopStockWp,
     voucherShopStockWp: rollVoucherShopStockWp(adminConfig.vouchers, rng),
+    valueCardStockCredit: rollValueCardStock('credit', adminConfig, adminConfig, rng),
+    valueCardStockWp: rollValueCardStock('wp', adminConfig, adminConfig, rng),
     cardShopStockWp: freshCardStocks.cardShopStockWp,
     cardChestStockWp: freshCardStocks.cardChestStockWp,
     crateShopStockWp: rollCrateShopStockWp(adminConfig.crateShop, rng),
@@ -2159,6 +2172,7 @@ export function migrateSaveData(
     battleRewards: sanitizeBattleRewardsConfig(rawAdmin.battleRewards),
     battlePenalty: sanitizeBattlePenaltyConfig(rawAdmin.battlePenalty),
     vouchers: sanitizeVoucherConfig(rawAdmin.vouchers),
+    valueCardShop: sanitizeValueCardShopConfig(rawAdmin.valueCardShop),
     starterEvent: sanitizeStarterEventConfig(
       rawAdmin.starterEvent,
       sanitizeVoucherConfig(rawAdmin.vouchers)
@@ -2957,6 +2971,12 @@ export function migrateSaveData(
     const migratedCrateShopStockCredit = Array.isArray(raw.crateShopStockCredit)
       ? sanitizeCrateShopStock(raw.crateShopStockCredit)
       : [];
+    const migratedValueCardStockCredit = Array.isArray(raw.valueCardStockCredit)
+      ? sanitizeValueCardStock(raw.valueCardStockCredit, adminConfig, 'credit')
+      : rollValueCardStock('credit', adminConfig, adminConfig, rng);
+    const migratedValueCardStockWp = Array.isArray(raw.valueCardStockWp)
+      ? sanitizeValueCardStock(raw.valueCardStockWp, adminConfig, 'wp')
+      : rollValueCardStock('wp', adminConfig, adminConfig, rng);
     const migratedBlackMarketOffer = sanitizeBlackMarketMedalOffer(
       raw.blackMarketOffer
     );
@@ -2974,6 +2994,8 @@ export function migrateSaveData(
       supplyShopStock: migratedSupplyShopStock,
       supplyShopStockWp: migratedSupplyShopStockWp,
       voucherShopStockWp: migratedVoucherShopStockWp,
+      valueCardStockCredit: migratedValueCardStockCredit,
+      valueCardStockWp: migratedValueCardStockWp,
       cardShopStockWp: migratedCardShopStockWp,
       cardChestStockWp: migratedCardChestStockWp,
       crateShopStockWp: migratedCrateShopStockWp,
@@ -3194,6 +3216,8 @@ export function migrateSaveData(
     supplyShopStock: legacySupplyShopStock,
     supplyShopStockWp: legacySupplyShopStockWp,
     voucherShopStockWp: rollVoucherShopStockWp(adminConfig.vouchers, rng),
+    valueCardStockCredit: rollValueCardStock('credit', adminConfig, adminConfig, rng),
+    valueCardStockWp: rollValueCardStock('wp', adminConfig, adminConfig, rng),
     cardShopStockWp: legacyCardStocks.cardShopStockWp,
     cardChestStockWp: legacyCardStocks.cardChestStockWp,
     crateShopStockWp: [],

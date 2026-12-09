@@ -3025,6 +3025,16 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'shop.crateBuyPartialCapNotice':
     'Đã mua {qty}× {name} (đầy tối đa {cap}, -{cost} {currency}).',
   'shop.crateBuyFailed': 'Không thể mua hòm vật tư.',
+  'shop.valueCardSection': 'Thẻ EXP / Thẻ Credit ({count})',
+  'shop.valueCardEmpty':
+    'Chưa có thẻ EXP hoặc thẻ Credit trong đợt hàng này.',
+  'shop.valueCardKindCredit': 'Thẻ Credit',
+  'shop.valueCardKindExp': 'Thẻ EXP',
+  'shop.valueCardCreditDesc': 'Dùng ngay trong kho để nhận Credit',
+  'shop.valueCardExpDesc': 'Dùng ngay trong kho để nhận EXP cho Mech',
+  'shop.valueCardConfirmBuyTitle': 'Xác nhận mua Thẻ',
+  'shop.valueCardBuyNotice': 'Đã mua {qty}× {name} (-{cost} {currency}).',
+  'shop.valueCardBuyFailed': 'Không thể mua thẻ.',
 
   // Admin CP — Voucher (VOUCHER-a)
   'admin.voucher.sectionTitle': 'Voucher',
@@ -3085,6 +3095,64 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.voucher.createMaxStock': 'Kho tối đa mỗi đợt',
   'admin.voucher.createMaxStockExample': 'Ví dụ số lượng bán mỗi đợt: 1–{max} vé',
   'admin.voucher.createSubmit': 'Tạo voucher',
+
+  // Admin CP — Value Card Shop (CARD-SHOP-1)
+  'admin.valueCardShop.sectionTitle': 'Cửa hàng thẻ EXP / Credit',
+  'admin.valueCardShop.sectionDesc':
+    'Tỉ lệ xuất hiện, số lượng bán theo bậc T1–T5 và giá WP/Credit cho thẻ EXP & thẻ Credit',
+  'admin.valueCardShop.headerNote':
+    'Cấu hình bán thẻ EXP / thẻ Credit dùng ngay trong Shop Credit và Shop WP',
+  'admin.valueCardShop.reset': 'Khôi phục mặc định',
+  'admin.valueCardShop.enabled.title': 'Bật bán thẻ ở cả 2 shop',
+  'admin.valueCardShop.enabled.hint':
+    'Tắt công tắc này sẽ ẩn toàn bộ thẻ EXP / Credit ở cả Shop Credit và Shop WP',
+  'admin.valueCardShop.creditShopTitle': 'Shop Credit',
+  'admin.valueCardShop.wpShopTitle': 'Shop WP',
+  'admin.valueCardShop.sellsExp': 'Bán Thẻ EXP',
+  'admin.valueCardShop.sellsCredit': 'Bán Thẻ Credit',
+  'admin.valueCardShop.sellsHint':
+    'Thẻ Credit không có giá Credit nên mặc định chỉ bán ở Shop WP',
+  'admin.valueCardShop.baseRatePct.title': 'Tỉ lệ gốc T1 (%)',
+  'admin.valueCardShop.baseRatePct.hint':
+    'Xác suất xuất hiện của bậc T1 ở Shop Credit (0–100%)',
+  'admin.valueCardShop.stepFactor.title': 'Hệ số giảm mỗi bậc',
+  'admin.valueCardShop.stepFactor.hint':
+    'Nhân vào tỉ lệ bậc trước cho mỗi lần tăng bậc (T1 → T5)',
+  'admin.valueCardShop.minRatePct.title': 'Tỉ lệ sàn tối thiểu (%)',
+  'admin.valueCardShop.minRatePct.hint':
+    'Mức % tối thiểu trước khi nhân hệ số Shop WP',
+  'admin.valueCardShop.rateMult.title': 'Hệ số nhân Shop WP',
+  'admin.valueCardShop.rateMult.hint':
+    'Nhân từ tỉ lệ Shop Credit (trần 100%)',
+  'admin.valueCardShop.rateExample':
+    'T3 ở Shop Credit: {crRate}% · ở Shop WP: {wpRate}%',
+  'admin.valueCardShop.rateTierExample':
+    'T{tier} ở Shop Credit: {crRate}% · ở Shop WP: {wpRate}%',
+  'admin.valueCardShop.amountCreditTitle':
+    'Số lượng khi trúng — Shop Credit (T1–T5)',
+  'admin.valueCardShop.amountCreditHint':
+    'Khi trúng tỉ lệ, Shop Credit quay ngẫu nhiên trong khoảng Tối thiểu–Tối đa của từng bậc',
+  'admin.valueCardShop.amountWpTitle': 'Số lượng khi trúng — Shop WP (T1–T5)',
+  'admin.valueCardShop.amountWpHint':
+    'Shop WP quay độc lập bằng khoảng riêng bên dưới, không sao chép từ Shop Credit',
+  'admin.valueCardShop.amountExample': 'T3: {min}–{max} thẻ mỗi đợt trúng',
+  'admin.valueCardShop.minLabel': 'Tối thiểu',
+  'admin.valueCardShop.maxLabel': 'Tối đa',
+  'admin.valueCardShop.pricingTitle': 'Định giá Thẻ (T1–T5)',
+  'admin.valueCardShop.expPriceWpTitle': 'Giá WP của Thẻ EXP (T1–T5)',
+  'admin.valueCardShop.expPriceWpHint':
+    'Giá bán bằng WP cho từng bậc Thẻ EXP; giá Credit = giá WP × tỷ giá Credit/WP',
+  'admin.valueCardShop.expPriceExample': 'Thẻ EXP T2: {wp} WP hoặc {cr} CR',
+  'admin.valueCardShop.creditPerWp.title': 'Tỷ giá Credit / 1 WP',
+  'admin.valueCardShop.creditPerWp.hint':
+    'Dùng để đổi giá WP Thẻ EXP sang CR và quy đổi giá trị Thẻ Credit sang WP',
+  'admin.valueCardShop.creditPerWp.example':
+    'Thẻ EXP T2: {wp} WP hoặc {cr} CR',
+  'admin.valueCardShop.creditCardPremiumPct.title': 'Phụ phí Thẻ Credit (%)',
+  'admin.valueCardShop.creditCardPremiumPct.hint':
+    'Cộng thêm % vào giá WP khi quy đổi từ mệnh giá Thẻ Credit',
+  'admin.valueCardShop.creditCardPremiumPct.example':
+    'Thẻ Credit T3: {wp} WP',
 
   // Voucher redeem dialog & summary (VOUCHER-b)
   'voucher.redeemTitle': 'Dùng voucher?',

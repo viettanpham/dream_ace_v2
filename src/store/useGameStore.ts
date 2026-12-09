@@ -404,12 +404,20 @@ import {
   grantStarterSetToGear,
 } from '../engine/starter';
 import {
+  addOwnedCard,
   getCardDef,
   grantStarterEventPack,
   sanitizeOwnedCards,
   sanitizeStarterEventConfig,
   sanitizeStarterEventGranted,
 } from '../engine/starterEvent';
+import {
+  getValueCardPrice,
+  resolveValueCardInfoById,
+  rollValueCardStock,
+  sanitizeValueCardShopConfig,
+  sanitizeValueCardStock,
+} from '../engine/valueCardShop';
 import {
   computeStarterSupportExp,
   getStarterSupportMaxLevel,
@@ -509,6 +517,7 @@ import type {
   SummonIntelMerchantResult,
   TacticsPresetId,
   TacticsRule,
+  ValueCardShopListing,
   VoucherShopListing,
   WpMarketOffer,
 } from '../types/game';
@@ -628,6 +637,8 @@ function buildSaveSnapshotFromState(state: GameStoreState): SaveSnapshotPayload 
     supplyShopStock: state.supplyShopStock,
     supplyShopStockWp: state.supplyShopStockWp,
     voucherShopStockWp: state.voucherShopStockWp,
+    valueCardStockCredit: state.valueCardStockCredit,
+    valueCardStockWp: state.valueCardStockWp,
     cardShopStockWp: state.cardShopStockWp,
     cardChestStockWp: state.cardChestStockWp,
     crateShopStockWp: state.crateShopStockWp,
@@ -659,6 +670,8 @@ interface GameStoreState {
   supplyShopStock: SupplyShopListing[];
   supplyShopStockWp: SupplyShopWpListing[];
   voucherShopStockWp: VoucherShopListing[];
+  valueCardStockCredit?: ValueCardShopListing[];
+  valueCardStockWp?: ValueCardShopListing[];
   cardShopStockWp: string[];
   cardChestStockWp: CardShopChestKind[];
   crateShopStockWp: CrateShopListing[];
@@ -927,6 +940,22 @@ interface GameStoreState {
     id: string,
     qty: number
   ) => { ok: boolean; bought: number; reason?: string };
+  buyValueCard: (
+    cardId: string,
+    qty: number,
+    currency: 'CR' | 'WP'
+  ) => {
+    ok: boolean;
+    bought: number;
+    reason?:
+      | 'locked'
+      | 'invalid_qty'
+      | 'not_in_stock'
+      | 'sold_out'
+      | 'insufficient_wp'
+      | 'insufficient_cr'
+      | 'switch_off';
+  };
   buyCrateWp: (
     slotId: string,
     qty: number
@@ -1689,6 +1718,12 @@ function finalizeBattleOutcome(
   const refreshedVoucherShopStockWp = shouldRestock
     ? rollVoucherShopStockWp(state.adminConfig)
     : state.voucherShopStockWp;
+  const refreshedValueCardStockCredit = shouldRestock
+    ? rollValueCardStock('credit', state.adminConfig, state.adminConfig)
+    : (state.valueCardStockCredit ?? []);
+  const refreshedValueCardStockWp = shouldRestock
+    ? rollValueCardStock('wp', state.adminConfig, state.adminConfig)
+    : (state.valueCardStockWp ?? []);
   const refreshedCardStocks = shouldRestock
     ? rollCardShopStocks(nextPilot.ownedOpeningCards, state.adminConfig)
     : {
@@ -1917,6 +1952,8 @@ function finalizeBattleOutcome(
     supplyShopStock: refreshedSupplyShopStock,
     supplyShopStockWp: refreshedSupplyShopStockWp,
     voucherShopStockWp: refreshedVoucherShopStockWp,
+    valueCardStockCredit: refreshedValueCardStockCredit,
+    valueCardStockWp: refreshedValueCardStockWp,
     cardShopStockWp: refreshedCardStocks.cardShopStockWp,
     cardChestStockWp: refreshedCardStocks.cardChestStockWp,
     crateShopStockWp: refreshedCrateShopStockWp,
@@ -2312,6 +2349,8 @@ export type MonthTickStateSlice = Pick<
   | 'supplyShopStock'
   | 'supplyShopStockWp'
   | 'voucherShopStockWp'
+  | 'valueCardStockCredit'
+  | 'valueCardStockWp'
   | 'cardShopStockWp'
   | 'cardChestStockWp'
   | 'crateShopStockWp'
@@ -2370,6 +2409,12 @@ export function runMonthTick(
   const nextVoucherShopStockWp = SHOP_STOCK_CONFIG.restockOnMonthAdvance
     ? rollVoucherShopStockWp(state.adminConfig)
     : state.voucherShopStockWp;
+  const nextValueCardStockCredit = SHOP_STOCK_CONFIG.restockOnMonthAdvance
+    ? rollValueCardStock('credit', state.adminConfig, state.adminConfig)
+    : (state.valueCardStockCredit ?? []);
+  const nextValueCardStockWp = SHOP_STOCK_CONFIG.restockOnMonthAdvance
+    ? rollValueCardStock('wp', state.adminConfig, state.adminConfig)
+    : (state.valueCardStockWp ?? []);
   const nextCardStocks = SHOP_STOCK_CONFIG.restockOnMonthAdvance
     ? rollCardShopStocks(summary.pilot.ownedOpeningCards, state.adminConfig)
     : {
@@ -2416,6 +2461,8 @@ export function runMonthTick(
     supplyShopStock: nextSupplyShopStock,
     supplyShopStockWp: nextSupplyShopStockWp,
     voucherShopStockWp: nextVoucherShopStockWp,
+    valueCardStockCredit: nextValueCardStockCredit,
+    valueCardStockWp: nextValueCardStockWp,
     cardShopStockWp: nextCardStocks.cardShopStockWp,
     cardChestStockWp: nextCardStocks.cardChestStockWp,
     crateShopStockWp: nextCrateShopStockWp,
@@ -2484,6 +2531,8 @@ export const useGameStore = create<GameStoreState>()(
       supplyShopStock: initialFresh.supplyShopStock ?? [],
       supplyShopStockWp: initialFresh.supplyShopStockWp ?? [],
       voucherShopStockWp: initialFresh.voucherShopStockWp ?? [],
+      valueCardStockCredit: initialFresh.valueCardStockCredit ?? [],
+      valueCardStockWp: initialFresh.valueCardStockWp ?? [],
       cardShopStockWp: initialFresh.cardShopStockWp ?? [],
       cardChestStockWp: initialFresh.cardChestStockWp ?? [],
       crateShopStockWp: initialFresh.crateShopStockWp ?? [],
@@ -2613,6 +2662,16 @@ export const useGameStore = create<GameStoreState>()(
             SUPPLY_TEMPLATES
           );
           const startVoucherStockWp = rollVoucherShopStockWp(state.adminConfig);
+          const startValueCardStockCredit = rollValueCardStock(
+            'credit',
+            state.adminConfig,
+            state.adminConfig
+          );
+          const startValueCardStockWp = rollValueCardStock(
+            'wp',
+            state.adminConfig,
+            state.adminConfig
+          );
           const startCardStocks = rollCardShopStocks(
             fresh.pilot.ownedOpeningCards,
             state.adminConfig
@@ -2625,6 +2684,8 @@ export const useGameStore = create<GameStoreState>()(
             supplyShopStock: startSupplyStock,
             supplyShopStockWp: startSupplyStockWp,
             voucherShopStockWp: startVoucherStockWp,
+            valueCardStockCredit: startValueCardStockCredit,
+            valueCardStockWp: startValueCardStockWp,
             cardShopStockWp: startCardStocks.cardShopStockWp,
             cardChestStockWp: startCardStocks.cardChestStockWp,
             crateShopStockWp: startCrateStockWp,
@@ -2667,6 +2728,8 @@ export const useGameStore = create<GameStoreState>()(
           supplyShopStock: fresh.supplyShopStock ?? [],
           supplyShopStockWp: fresh.supplyShopStockWp ?? [],
           voucherShopStockWp: fresh.voucherShopStockWp ?? [],
+          valueCardStockCredit: fresh.valueCardStockCredit ?? [],
+          valueCardStockWp: fresh.valueCardStockWp ?? [],
           cardShopStockWp: fresh.cardShopStockWp ?? [],
           cardChestStockWp: fresh.cardChestStockWp ?? [],
           crateShopStockWp: fresh.crateShopStockWp ?? [],
@@ -4968,6 +5031,90 @@ export const useGameStore = create<GameStoreState>()(
         return { ok: true, bought };
       },
 
+      buyValueCard: (cardId, qty, currency) => {
+        const state = get();
+        if (isBattleActive(state) || state.autoRepeatSession?.active) {
+          return { ok: false, bought: 0, reason: 'locked' };
+        }
+        const safeQty = Number.isFinite(qty) ? Math.floor(qty) : 0;
+        if (safeQty <= 0) {
+          return { ok: false, bought: 0, reason: 'invalid_qty' };
+        }
+        const cfg = sanitizeValueCardShopConfig(state.adminConfig?.valueCardShop);
+        if (!cfg.enabled) {
+          return { ok: false, bought: 0, reason: 'switch_off' };
+        }
+
+        const isWp = currency === 'WP';
+        const shop = isWp ? 'wp' : 'credit';
+        const curStock = isWp
+          ? (state.valueCardStockWp ?? [])
+          : (state.valueCardStockCredit ?? []);
+        const idx = curStock.findIndex((it) => it.cardId === cardId);
+        if (idx === -1) {
+          return { ok: false, bought: 0, reason: 'not_in_stock' };
+        }
+        const listing = curStock[idx];
+        if (listing.remaining <= 0) {
+          return { ok: false, bought: 0, reason: 'sold_out' };
+        }
+
+        const info = resolveValueCardInfoById(cardId, state.adminConfig);
+        if (!info) {
+          return { ok: false, bought: 0, reason: 'not_in_stock' };
+        }
+        const shopCfg = isWp ? cfg.wpShop : cfg.creditShop;
+        const kindAllowed =
+          info.kind === 'exp' ? shopCfg.sellsExp : shopCfg.sellsCredit;
+        if (!kindAllowed) {
+          return { ok: false, bought: 0, reason: 'not_in_stock' };
+        }
+
+        const unitPrice = getValueCardPrice(
+          shop,
+          info.kind,
+          info.tier,
+          cfg,
+          state.adminConfig
+        );
+        if (unitPrice === null || unitPrice <= 0) {
+          return { ok: false, bought: 0, reason: 'not_in_stock' };
+        }
+
+        const bought = Math.min(safeQty, listing.remaining);
+        const totalCost = unitPrice * bought;
+        if (isWp) {
+          if ((state.pilot.warPoints ?? 0) < totalCost) {
+            return { ok: false, bought: 0, reason: 'insufficient_wp' };
+          }
+        } else if (state.pilot.credits < totalCost) {
+          return { ok: false, bought: 0, reason: 'insufficient_cr' };
+        }
+
+        const nextStock = curStock.map((it, i) =>
+          i === idx
+            ? { ...it, remaining: Math.max(0, it.remaining - bought) }
+            : it
+        );
+        const nextCards = addOwnedCard(state.pilot.cards, info.cardId, bought);
+
+        soundFx.playConfirm();
+        set({
+          pilot: {
+            ...state.pilot,
+            ...(isWp
+              ? { warPoints: (state.pilot.warPoints ?? 0) - totalCost }
+              : { credits: state.pilot.credits - totalCost }),
+            cards: nextCards,
+          },
+          ...(isWp
+            ? { valueCardStockWp: nextStock }
+            : { valueCardStockCredit: nextStock }),
+          hasSaveData: true,
+        });
+        return { ok: true, bought };
+      },
+
       buyCrateWp: (slotId, qty) => {
         const state = get();
         if (isBattleActive(state) || state.autoRepeatSession?.active) {
@@ -5487,6 +5634,16 @@ export const useGameStore = create<GameStoreState>()(
           SUPPLY_TEMPLATES
         );
         const nextVoucherStockWp = rollVoucherShopStockWp(state.adminConfig);
+        const nextValueCardStockCredit = rollValueCardStock(
+          'credit',
+          state.adminConfig,
+          state.adminConfig
+        );
+        const nextValueCardStockWp = rollValueCardStock(
+          'wp',
+          state.adminConfig,
+          state.adminConfig
+        );
         const nextCardStocks = rollCardShopStocks(
           state.pilot.ownedOpeningCards,
           state.adminConfig
@@ -5503,6 +5660,8 @@ export const useGameStore = create<GameStoreState>()(
           supplyShopStock: nextCreditStock,
           supplyShopStockWp: nextWpStock,
           voucherShopStockWp: nextVoucherStockWp,
+          valueCardStockCredit: nextValueCardStockCredit,
+          valueCardStockWp: nextValueCardStockWp,
           cardShopStockWp: nextCardStocks.cardShopStockWp,
           cardChestStockWp: nextCardStocks.cardChestStockWp,
           crateShopStockWp: nextCrateWpStock,
@@ -7682,6 +7841,16 @@ export const useGameStore = create<GameStoreState>()(
           SUPPLY_TEMPLATES
         );
         const nextVoucherStockWp = rollVoucherShopStockWp(state.adminConfig);
+        const nextValueCardStockCredit = rollValueCardStock(
+          'credit',
+          state.adminConfig,
+          state.adminConfig
+        );
+        const nextValueCardStockWp = rollValueCardStock(
+          'wp',
+          state.adminConfig,
+          state.adminConfig
+        );
         const nextCardStocks = rollCardShopStocks(
           state.pilot.ownedOpeningCards,
           state.adminConfig
@@ -7696,6 +7865,8 @@ export const useGameStore = create<GameStoreState>()(
           supplyShopStock: nextSupplyStock,
           supplyShopStockWp: nextSupplyStockWp,
           voucherShopStockWp: nextVoucherStockWp,
+          valueCardStockCredit: nextValueCardStockCredit,
+          valueCardStockWp: nextValueCardStockWp,
           cardShopStockWp: nextCardStocks.cardShopStockWp,
           cardChestStockWp: nextCardStocks.cardChestStockWp,
           crateShopStockWp: nextCrateWpStock,
@@ -8239,6 +8410,8 @@ export const useGameStore = create<GameStoreState>()(
           supplyShopStock: fresh.supplyShopStock ?? [],
           supplyShopStockWp: fresh.supplyShopStockWp ?? [],
           voucherShopStockWp: fresh.voucherShopStockWp ?? [],
+          valueCardStockCredit: fresh.valueCardStockCredit ?? [],
+          valueCardStockWp: fresh.valueCardStockWp ?? [],
           ...rollCardShopStocks(
             fresh.pilot.ownedOpeningCards,
             nextAdminConfig
@@ -8916,6 +9089,8 @@ export const useGameStore = create<GameStoreState>()(
             supplyShopStock: state.supplyShopStock,
             supplyShopStockWp: state.supplyShopStockWp,
             voucherShopStockWp: state.voucherShopStockWp,
+            valueCardStockCredit: state.valueCardStockCredit,
+            valueCardStockWp: state.valueCardStockWp,
             cardShopStockWp: state.cardShopStockWp,
             cardChestStockWp: state.cardChestStockWp,
             crateShopStockWp: state.crateShopStockWp,
@@ -9118,6 +9293,8 @@ export const useGameStore = create<GameStoreState>()(
         supplyShopStock: state.supplyShopStock,
         supplyShopStockWp: state.supplyShopStockWp,
         voucherShopStockWp: state.voucherShopStockWp,
+        valueCardStockCredit: state.valueCardStockCredit,
+        valueCardStockWp: state.valueCardStockWp,
         cardShopStockWp: state.cardShopStockWp,
         cardChestStockWp: state.cardChestStockWp,
         crateShopStockWp: state.crateShopStockWp,
@@ -9313,6 +9490,7 @@ export const useGameStore = create<GameStoreState>()(
               eventCaps: sanitizeEventCaps(rawAdmin.eventCaps),
               eventTimezone: sanitizeEventTimezone(rawAdmin.eventTimezone),
               crateShop: sanitizeCrateShopConfig(rawAdmin.crateShop),
+              valueCardShop: sanitizeValueCardShopConfig(rawAdmin.valueCardShop),
               threat: sanitizeThreatConfig(rawAdmin.threat),
               baseLife: sanitizeBaseLifeConfig(rawAdmin.baseLife),
               nation: sanitizeNationConfig(rawAdmin.nation),
@@ -9470,6 +9648,32 @@ export const useGameStore = create<GameStoreState>()(
             state.voucherShopStockWp = sanitizedVoucherStock;
           } else {
             state.voucherShopStockWp = rollVoucherShopStockWp(state.adminConfig.vouchers);
+          }
+          if (Array.isArray(state.valueCardStockCredit)) {
+            state.valueCardStockCredit = sanitizeValueCardStock(
+              state.valueCardStockCredit,
+              state.adminConfig,
+              'credit'
+            );
+          } else {
+            state.valueCardStockCredit = rollValueCardStock(
+              'credit',
+              state.adminConfig,
+              state.adminConfig
+            );
+          }
+          if (Array.isArray(state.valueCardStockWp)) {
+            state.valueCardStockWp = sanitizeValueCardStock(
+              state.valueCardStockWp,
+              state.adminConfig,
+              'wp'
+            );
+          } else {
+            state.valueCardStockWp = rollValueCardStock(
+              'wp',
+              state.adminConfig,
+              state.adminConfig
+            );
           }
           if (!Array.isArray(state.cardShopStockWp)) {
             state.cardShopStockWp = rollCardShopStock(

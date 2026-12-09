@@ -3023,6 +3023,15 @@ export const EN_TRANSLATIONS = {
   'shop.crateBuyPartialCapNotice':
     'Purchased {qty}× {name} (capped at {cap}, -{cost} {currency}).',
   'shop.crateBuyFailed': 'Could not purchase supply crate.',
+  'shop.valueCardSection': 'EXP / Credit Cards ({count})',
+  'shop.valueCardEmpty': 'No EXP or Credit cards in this stock rotation.',
+  'shop.valueCardKindCredit': 'Credit Card',
+  'shop.valueCardKindExp': 'EXP Card',
+  'shop.valueCardCreditDesc': 'Use from warehouse to gain Credits immediately',
+  'shop.valueCardExpDesc': 'Use from warehouse to grant EXP to a Mech',
+  'shop.valueCardConfirmBuyTitle': 'Confirm Card Purchase',
+  'shop.valueCardBuyNotice': 'Purchased {qty}× {name} (-{cost} {currency}).',
+  'shop.valueCardBuyFailed': 'Could not purchase card.',
 
   // Admin CP — Vouchers (VOUCHER-a)
   'admin.voucher.sectionTitle': 'Voucher',
@@ -3083,6 +3092,63 @@ export const EN_TRANSLATIONS = {
   'admin.voucher.createMaxStock': 'Max stock per roll',
   'admin.voucher.createMaxStockExample': 'Example rolled stock: 1–{max} vouchers',
   'admin.voucher.createSubmit': 'Create voucher',
+
+  // Admin CP — Value Card Shop (CARD-SHOP-1)
+  'admin.valueCardShop.sectionTitle': 'EXP / Credit Card Shop',
+  'admin.valueCardShop.sectionDesc':
+    'Spawn rates, T1–T5 stock ranges, and WP/Credit pricing for EXP & Credit cards',
+  'admin.valueCardShop.headerNote':
+    'Configure instant EXP / Credit card listings in Credit Shop and WP Shop',
+  'admin.valueCardShop.reset': 'Reset Defaults',
+  'admin.valueCardShop.enabled.title': 'Enable Card Shop Listings',
+  'admin.valueCardShop.enabled.hint':
+    'Turning this off hides all EXP / Credit cards from both Credit and WP shops',
+  'admin.valueCardShop.creditShopTitle': 'Credit Shop',
+  'admin.valueCardShop.wpShopTitle': 'WP Shop',
+  'admin.valueCardShop.sellsExp': 'Sell EXP Cards',
+  'admin.valueCardShop.sellsCredit': 'Sell Credit Cards',
+  'admin.valueCardShop.sellsHint':
+    'Credit cards have no Credit price and default to WP Shop only',
+  'admin.valueCardShop.baseRatePct.title': 'Base T1 Rate (%)',
+  'admin.valueCardShop.baseRatePct.hint':
+    'Spawn chance for T1 cards in Credit Shop (0–100%)',
+  'admin.valueCardShop.stepFactor.title': 'Tier Step Factor',
+  'admin.valueCardShop.stepFactor.hint':
+    'Multiplied per tier step from T1 to T5',
+  'admin.valueCardShop.minRatePct.title': 'Min Rate Floor (%)',
+  'admin.valueCardShop.minRatePct.hint':
+    'Minimum percentage floor before WP Shop multiplier',
+  'admin.valueCardShop.rateMult.title': 'WP Shop Rate Multiplier',
+  'admin.valueCardShop.rateMult.hint':
+    'Multiplies the Credit Shop rate (capped at 100%)',
+  'admin.valueCardShop.rateExample':
+    'T3 Credit Shop: {crRate}% · WP Shop: {wpRate}%',
+  'admin.valueCardShop.rateTierExample':
+    'T{tier} Credit Shop: {crRate}% · WP Shop: {wpRate}%',
+  'admin.valueCardShop.amountCreditTitle':
+    'Stock Qty Range — Credit Shop (T1–T5)',
+  'admin.valueCardShop.amountCreditHint':
+    'When rolled, Credit Shop picks a random quantity between Min–Max for each tier',
+  'admin.valueCardShop.amountWpTitle': 'Stock Qty Range — WP Shop (T1–T5)',
+  'admin.valueCardShop.amountWpHint':
+    'WP Shop rolls independently from its own ranges below',
+  'admin.valueCardShop.amountExample': 'T3: {min}–{max} cards per hit',
+  'admin.valueCardShop.minLabel': 'Min',
+  'admin.valueCardShop.maxLabel': 'Max',
+  'admin.valueCardShop.pricingTitle': 'Card Pricing (T1–T5)',
+  'admin.valueCardShop.expPriceWpTitle': 'EXP Card WP Prices (T1–T5)',
+  'admin.valueCardShop.expPriceWpHint':
+    'WP price per EXP card tier; Credit price = WP price × Credit per WP',
+  'admin.valueCardShop.expPriceExample': 'EXP Card T2: {wp} WP or {cr} CR',
+  'admin.valueCardShop.creditPerWp.title': 'Credit per 1 WP',
+  'admin.valueCardShop.creditPerWp.hint':
+    'Converts EXP card WP price to CR and Credit card value to WP',
+  'admin.valueCardShop.creditPerWp.example': 'EXP Card T2: {wp} WP or {cr} CR',
+  'admin.valueCardShop.creditCardPremiumPct.title': 'Credit Card Premium (%)',
+  'admin.valueCardShop.creditCardPremiumPct.hint':
+    'Extra % added to WP price when converting Credit card value',
+  'admin.valueCardShop.creditCardPremiumPct.example':
+    'Credit Card T3: {wp} WP',
 
   // Voucher redeem dialog & summary (VOUCHER-b)
   'voucher.redeemTitle': 'Use vouchers?',

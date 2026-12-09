@@ -556,6 +556,13 @@ export const ADMIN_SECTION_META: Record<string, AdminSectionMetaEntry> = {
     titleKey: 'admin.voucher.sectionTitle',
     descKey: 'admin.voucher.sectionDesc',
   },
+  'value-card-shop': {
+    icon: CreditCard,
+    group: 'shop-cards',
+    tab: 'shop',
+    titleKey: 'admin.valueCardShop.sectionTitle',
+    descKey: 'admin.valueCardShop.sectionDesc',
+  },
 
   // skills / skill-editor
   'skill-editor': {

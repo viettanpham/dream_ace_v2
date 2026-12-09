@@ -36,6 +36,7 @@ import { EventsAdminBlock } from './admin/EventsAdminBlock';
 import { EventCapsAdminBlock } from './admin/EventCapsAdminBlock';
 import { ThreatAdminBlock } from './admin/ThreatAdminBlock';
 import { VoucherAdminBlock } from './admin/VoucherAdminBlock';
+import { ValueCardShopAdminBlock } from './admin/ValueCardShopAdminBlock';
 import { SkillTiersAdminBlock } from './admin/SkillTiersAdminBlock';
 import { SkillEditorAdminBlock } from './admin/SkillEditorAdminBlock';
 import { CardShopAdminBlock } from './admin/CardShopAdminBlock';
@@ -2734,6 +2735,18 @@ export function AdminPanel() {
                   description={t('admin.voucher.sectionDesc')}
                 >
                   <VoucherAdminBlock
+                    adminConfig={adminConfig}
+                    adminUpdateConfig={adminUpdateConfig}
+                  />
+                </AdminSection>
+
+                {/* 5. EXP / Credit Card Shop (CARD-SHOP-1) */}
+                <AdminSection
+                  id="value-card-shop"
+                  title={t('admin.valueCardShop.sectionTitle')}
+                  description={t('admin.valueCardShop.sectionDesc')}
+                >
+                  <ValueCardShopAdminBlock
                     adminConfig={adminConfig}
                     adminUpdateConfig={adminUpdateConfig}
                   />

@@ -1000,3 +1000,18 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/components/BattleRadarView.tsx — CHAT-2 added independent `'ally'` & `'enemy'` radar speech bubble slots (`log.voice` + `wingmanChat`) with per-slot queues and >3s stale drop at high speed
 - src/engine/__tests__/voiceChat1a.test.ts — CHAT-2 updated superseded `startTaunt`/`kill` and explicit cooldown-3 test expectations
 - src/components/__tests__/voiceChat2.test.tsx — CHAT-2 5 tests covering >=5 lines & no `"Void"`, `{enemyNation}` fallback, 10x enemy skillAttack w/o cap, one-time migration, and dual radar bubbles + queue advance
+- src/types/game.ts — CARD-SHOP-1 added `ValueCardShopConfig`, `ValueCardShopListing`, and `AdminConfig.valueCardShop`
+- src/engine/starterEvent.ts — CARD-SHOP-1 exported `addOwnedCard()` to grant owned instant cards consistently
+- src/engine/valueCardShop.ts — CARD-SHOP-1 added defaults, rates (`getValueCardRatePct`), pricing (`getValueCardPrice`), independent rolling (`rollValueCardStock`), and sanitizers
+- src/engine/migration.ts — CARD-SHOP-1 wired `adminConfig.valueCardShop`, `valueCardStockCredit`, and `valueCardStockWp` defaults & migration sanitizers
+- src/store/useGameStore.ts — CARD-SHOP-1 carried `valueCardStockCredit`/`valueCardStockWp` across restock/month/refresh/persist/rehydrate and added `buyValueCard()`
+- src/components/SupplyTradeConfirm.tsx — CARD-SHOP-1 added `valueCard` confirmation preview in trade sheet
+- src/components/SupplyShopPanel.tsx — CARD-SHOP-1 rendered `value-card-credit-section` and `value-card-wp-section` with card buy rows and confirm flow
+- src/components/admin/ValueCardShopAdminBlock.tsx — CARD-SHOP-1 created admin panel block with live examples, hints, ranges, pricing, and reset
+- src/components/admin/adminSectionMeta.ts — CARD-SHOP-1 registered `'value-card-shop'` section metadata in `shop-cards`
+- src/components/AdminPanel.tsx — CARD-SHOP-1 mounted collapsed `value-card-shop` `AdminSection`
+- src/components/__tests__/adminUx3b.test.tsx — CARD-SHOP-1 updated `shop` section count expectation (11 -> 12)
+- src/i18n/vi.ts — CARD-SHOP-1 added `shop.valueCard*` and `admin.valueCardShop.*` Vietnamese strings
+- src/i18n/en.ts — CARD-SHOP-1 added `shop.valueCard*` and `admin.valueCardShop.*` English strings
+- src/engine/__tests__/cardShop1.test.ts — CARD-SHOP-1 added 4 tests covering rates, prices, seeded rolls, `buyValueCard`, and old save migration
+

@@ -125,6 +125,22 @@ export function sanitizeOwnedCards(raw: unknown): Record<string, number> {
   return clean;
 }
 
+export function addOwnedCard(
+  cards: Record<string, number> | null | undefined,
+  cardId: string,
+  qty: number
+): Record<string, number> {
+  const next = sanitizeOwnedCards(cards);
+  const def = getCardDef(cardId);
+  const addQty = Number.isFinite(qty) ? Math.floor(qty) : 0;
+  if (!def || addQty <= 0) return next;
+  next[def.id] = Math.min(
+    OWNED_CARD_MAX_QTY,
+    (next[def.id] ?? 0) + addQty
+  );
+  return next;
+}
+
 export function sanitizeStarterEventGranted(raw: unknown): string[] {
   if (!Array.isArray(raw)) return [];
   const seen = new Set<string>();
@@ -314,7 +330,7 @@ export function grantStarterEventPack(
   }
 
   const allVouchers = getAllVouchers(opts?.voucherCfgOrAdmin);
-  const nextCards = sanitizeOwnedCards(pilot.cards);
+  let nextCards = sanitizeOwnedCards(pilot.cards);
   const nextVouchers: Record<string, number> = { ...(pilot.vouchers ?? {}) };
   const nextBuffCards = sanitizePilotBuffCards(pilot.buffCards);
   let nextMedals = sanitizePilotMedals(pilot.medals);
@@ -329,10 +345,7 @@ export function grantStarterEventPack(
     if (entry.type === 'card_credit' || entry.type === 'card_exp') {
       const kind: CardKind = entry.type === 'card_credit' ? 'credit' : 'exp';
       const cardId = makeCardId(kind, entry.value);
-      nextCards[cardId] = Math.min(
-        OWNED_CARD_MAX_QTY,
-        (nextCards[cardId] ?? 0) + entry.qty
-      );
+      nextCards = addOwnedCard(nextCards, cardId, entry.qty);
       granted.push({ ...entry });
     } else if (entry.type === 'medal') {
       const parsed = parseMedalId(entry.refId);
