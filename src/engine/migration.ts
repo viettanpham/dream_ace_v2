@@ -141,6 +141,12 @@ import {
   DEFAULT_STARTER_SUPPORT_CONFIG,
   sanitizeStarterSupportConfig,
 } from './starterSupport';
+import {
+  cloneWorldLevelConfig,
+  DEFAULT_WORLD_LEVEL_CONFIG,
+  sanitizePilotWorldLevelState,
+  sanitizeWorldLevelConfig,
+} from './worldLevel';
 import { sanitizePriceOverrides } from './itemPrice';
 import {
   cloneCardShopConfig,
@@ -1060,6 +1066,7 @@ export function createDefaultAdminConfig(): AdminConfig {
     crateShop: cloneCrateShopConfig(DEFAULT_CRATE_SHOP_CONFIG),
     starterEvent: cloneStarterEventConfig(DEFAULT_STARTER_EVENT_CONFIG),
     starterSupport: cloneStarterSupportConfig(DEFAULT_STARTER_SUPPORT_CONFIG),
+    worldLevel: cloneWorldLevelConfig(DEFAULT_WORLD_LEVEL_CONFIG),
     baseSiege: cloneBaseSiegeConfig(DEFAULT_BASE_SIEGE_CONFIG),
     buffCards: cloneBuffCardsConfig(DEFAULT_BUFF_CARDS_CONFIG),
     npcBuffCards: cloneNpcBuffCardsConfig(DEFAULT_NPC_BUFF_CARDS_CONFIG),
@@ -2218,6 +2225,7 @@ export function migrateSaveData(
       sanitizeVoucherConfig(rawAdmin.vouchers)
     ),
     starterSupport: sanitizeStarterSupportConfig(rawAdmin.starterSupport),
+    worldLevel: sanitizeWorldLevelConfig(rawAdmin.worldLevel),
     supplyRewards: sanitizeSupplyRewardsConfig(rawAdmin.supplyRewards),
     crateShop: sanitizeCrateShopConfig(rawAdmin.crateShop),
     baseSiege: sanitizeBaseSiegeConfig(rawAdmin.baseSiege),
@@ -2944,6 +2952,9 @@ export function migrateSaveData(
       rawPilot.lastSecurityRolloverMonth >= 0
         ? Math.floor(rawPilot.lastSecurityRolloverMonth)
         : undefined;
+    const sanitizedWorldLevelState = sanitizePilotWorldLevelState(
+      rawPilot.worldLevelState
+    );
 
     const migratedPilot: PilotAccount = {
       name: pilotNameClean,
@@ -3031,6 +3042,9 @@ export function migrateSaveData(
         : {}),
       ...(sanitizedLastSecurityRolloverMonth !== undefined
         ? { lastSecurityRolloverMonth: sanitizedLastSecurityRolloverMonth }
+        : {}),
+      ...(sanitizedWorldLevelState !== undefined
+        ? { worldLevelState: sanitizedWorldLevelState }
         : {}),
     };
 

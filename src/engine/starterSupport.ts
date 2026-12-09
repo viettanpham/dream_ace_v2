@@ -65,21 +65,29 @@ export function sanitizeStarterSupportConfig(
 }
 
 export function getStarterSupportMaxLevel(
-  cfg?: Partial<StarterSupportConfig> | null
+  cfg?: Partial<StarterSupportConfig> | null,
+  worldLevelOverride?: number
 ): number {
   const c = sanitizeStarterSupportConfig(cfg);
   if (!c.enabled) return 0;
-  const maxLv = Math.floor(c.baseLevel + (c.worldLevel * c.worldLevelPct) / 100);
+  const effectiveWorldLevel =
+    typeof worldLevelOverride === 'number' && Number.isFinite(worldLevelOverride)
+      ? Math.max(0, worldLevelOverride)
+      : c.worldLevel;
+  const maxLv = Math.floor(
+    c.baseLevel + (effectiveWorldLevel * c.worldLevelPct) / 100
+  );
   return maxLv > 0 ? maxLv : 0;
 }
 
 export function isStarterSupportActive(
   cfg: Partial<StarterSupportConfig> | null | undefined,
-  gearLevel: number
+  gearLevel: number,
+  worldLevelOverride?: number
 ): boolean {
   const c = sanitizeStarterSupportConfig(cfg);
   if (!c.enabled) return false;
-  const maxLevel = getStarterSupportMaxLevel(c);
+  const maxLevel = getStarterSupportMaxLevel(c, worldLevelOverride);
   if (maxLevel <= 0) return false;
   const safeGearLevel = Number.isFinite(gearLevel) ? gearLevel : 0;
   return safeGearLevel < maxLevel;
@@ -130,10 +138,11 @@ export function computeStarterSupportExp(
 
 export function buildStarterSupportEvent(
   cfg: Partial<StarterSupportConfig> | null | undefined,
-  gearLevel: number
+  gearLevel: number,
+  worldLevelOverride?: number
 ): GameEvent | null {
-  if (!isStarterSupportActive(cfg, gearLevel)) return null;
-  const maxLevel = getStarterSupportMaxLevel(cfg);
+  if (!isStarterSupportActive(cfg, gearLevel, worldLevelOverride)) return null;
+  const maxLevel = getStarterSupportMaxLevel(cfg, worldLevelOverride);
   return {
     id: SYS_STARTER_SUPPORT_EVENT_ID,
     nameVi: 'Hỗ trợ chiến binh VSS',

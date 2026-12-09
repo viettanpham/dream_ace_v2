@@ -6535,4 +6535,118 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'worldNews.intel_merchant_sold_out':
     'Thương nhân tình báo đã bán hết hàng và rời đi.',
   'worldNews.intel_merchant_left': 'Thương nhân tình báo đã rời đi.',
+  'admin.worldLevel.sectionTitle': 'Cấp thế giới',
+  'admin.worldLevel.sectionDesc':
+    'Cấp chung của thế giới = trung bình cấp các quốc gia; mỗi quốc gia tính từ thời gian, đội GEAR và lãnh thổ. Dùng cho Hỗ trợ chiến binh VSS và cấp tối thiểu của địch.',
+  'admin.worldLevel.resetBtn': 'Khôi phục mặc định',
+  'admin.worldLevel.resetDone': 'Đã khôi phục mặc định Cấp thế giới.',
+  'admin.worldLevel.none': 'Không có',
+  'admin.worldLevel.liveDisabled':
+    'Cấp thế giới đang tắt: Hỗ trợ VSS dùng số nhập tay và cấp địch dùng luật BR-2 như hiện tại.',
+  'admin.worldLevel.liveRookieLine':
+    'Đang giai đoạn tân thủ (năm {year}/{startAfterYears}): chưa tính cấp thế giới',
+  'admin.worldLevel.liveActiveLine':
+    'Hiện tại: Năm {year} · Cấp thế giới {world} (phe ta {ally} · phe địch {enemy}) · địch tối thiểu cấp {floor} trong {kinds} (không quá TB đội +{gapMax}) · Hỗ trợ VSS tới cấp {supportCap}',
+  'admin.worldLevel.enabled': 'Bật Cấp thế giới',
+  'admin.hint.worldLevel.enabled':
+    'Bật để tự động tính Cấp thế giới sau giai đoạn tân thủ; tắt để giữ nguyên toàn bộ luật cũ.',
+  'admin.worldLevel.enabledExActive':
+    'Đang hoạt động: Cấp thế giới hiện là {world}.',
+  'admin.worldLevel.enabledExWaiting':
+    'Đang bật nhưng còn giai đoạn tân thủ (năm {year}/{start}): chưa áp dụng.',
+  'admin.worldLevel.enabledExOff': 'Đang tắt: không can thiệp Hỗ trợ VSS hay cấp địch.',
+  'admin.worldLevel.startAfterYears': 'Bắt đầu sau số năm',
+  'admin.hint.worldLevel.startAfterYears':
+    'Từ năm 0 đến mốc này là giai đoạn tân thủ, chưa tính Cấp thế giới.',
+  'admin.worldLevel.startAfterYearsEx':
+    'Năm 0–{start} là giai đoạn tân thủ: chưa tính, chưa hiện (hiện tại năm {currYear})',
+  'admin.worldLevel.timeBase': 'Mốc thời gian ban đầu',
+  'admin.hint.worldLevel.timeBase':
+    'Điểm nền của phần thời gian (T) ngay khi vượt mốc tân thủ.',
+  'admin.worldLevel.perYear': 'Tăng thêm mỗi năm',
+  'admin.hint.worldLevel.perYear':
+    'Số cấp cộng thêm vào phần thời gian (T) cho mỗi năm vượt mốc tân thủ.',
+  'admin.worldLevel.timeFormulaEx':
+    'Năm {year} → {base} + {perYear} × {delta} = {total}',
+  'admin.worldLevel.gearTopN': 'Top N GEAR sở hữu',
+  'admin.hint.worldLevel.gearTopN':
+    'Phe địch tạm dùng cùng số này cho tới khi có hạm đội địch',
+  'admin.worldLevel.plusGear': 'Cộng/trừ thêm vào phần GEAR',
+  'admin.hint.worldLevel.plusGear':
+    'Số cộng thêm vào TB top N GEAR (có thể nhập số âm để giảm; mỗi quốc gia vẫn không thấp hơn phần thời gian).',
+  'admin.worldLevel.gearFormulaEx':
+    'GEAR {gears} → TB {avg} {plus} = {total}',
+  'admin.worldLevel.territory.enabled': 'Tính phần lãnh thổ',
+  'admin.hint.worldLevel.territory.enabled':
+    'Khi tắt, phần lãnh thổ = 0 cho mọi quốc gia (bỏ qua số cộng cuối).',
+  'admin.worldLevel.territory.enabledEx':
+    'Phần lãnh thổ hiện tại: phe ta {ally} · phe địch {enemy}',
+  'admin.worldLevel.territory.mode': 'Cách tính lãnh thổ',
+  'admin.hint.worldLevel.territory.mode':
+    'Chọn tính theo số căn cứ chiếm được từ phe kia hoặc theo mỗi 10% lãnh thổ đang nắm giữ.',
+  'admin.worldLevel.territory.modePerBase': 'Theo số căn cứ chiếm được',
+  'admin.worldLevel.territory.modePerTenPct': 'Theo mỗi 10% lãnh thổ đang giữ',
+  'admin.worldLevel.territory.perBaseLevels': 'Cấp / 1 căn cứ chiếm',
+  'admin.hint.worldLevel.territory.perBaseLevels':
+    'Số cấp cộng thêm cho mỗi căn cứ chiếm được từ đối phương ở chế độ theo căn cứ.',
+  'admin.worldLevel.territory.perBaseEx':
+    'Phe ta chiếm {captured} căn cứ × {perBase} {plus} = {total}',
+  'admin.worldLevel.territory.perTenPctLevels': 'Cấp / mỗi 10% lãnh thổ',
+  'admin.hint.worldLevel.territory.perTenPctLevels':
+    'Số cấp cộng thêm cho mỗi mốc 10% tổng số căn cứ bản đồ mà phe đó đang giữ.',
+  'admin.worldLevel.territory.perTenPctEx':
+    'Phe ta giữ {pct}% ({buckets} mốc 10%) × {perTen} {plus} = {total}',
+  'admin.worldLevel.territory.plusFinal': 'Cộng/trừ cuối phần lãnh thổ',
+  'admin.hint.worldLevel.territory.plusFinal':
+    'Số cộng thêm vào kết quả phần lãnh thổ (có thể âm; kết quả luôn ≥ 0).',
+  'admin.worldLevel.territory.plusFinalEx':
+    'Sau cộng/trừ (không âm): phe ta {ally} · phe địch {enemy}',
+  'admin.worldLevel.weights.timePct': 'Trọng số thời gian (%)',
+  'admin.hint.worldLevel.weights.timePct':
+    'Phần trăm phần thời gian (T) đóng góp vào cấp quốc gia.',
+  'admin.worldLevel.weights.playerPct': 'Trọng số đội GEAR (%)',
+  'admin.hint.worldLevel.weights.playerPct':
+    'Phần trăm phần đội GEAR đóng góp vào cấp quốc gia.',
+  'admin.worldLevel.weights.territoryPct': 'Trọng số lãnh thổ (%)',
+  'admin.hint.worldLevel.weights.territoryPct':
+    'Phần trăm phần lãnh thổ đóng góp vào cấp quốc gia (có thể > 100%).',
+  'admin.worldLevel.weights.partEx':
+    '{base} × {pct}% = {contrib} cấp đóng góp',
+  'admin.worldLevel.neverDecrease': 'Không bao giờ giảm (giữ đỉnh)',
+  'admin.hint.worldLevel.neverDecrease':
+    'Bán GEAR / mất căn cứ không làm giảm; số cộng thêm âm vẫn giảm được nhưng không thấp hơn phần thời gian',
+  'admin.worldLevel.neverDecreaseEx':
+    'Đỉnh đã ghi nhận: TB GEAR {peakGear} · phe ta chiếm {peakAlly} · phe địch chiếm {peakEnemy}',
+  'admin.worldLevel.useForStarterSupport': 'Dùng cho Hỗ trợ chiến binh VSS',
+  'admin.hint.worldLevel.useForStarterSupport':
+    'Khi Cấp thế giới đang hoạt động, thay thế số nhập tay trong Hỗ trợ chiến binh VSS.',
+  'admin.worldLevel.useForStarterSupportEx':
+    'Hỗ trợ VSS tới cấp {cap} ({source})',
+  'admin.worldLevel.sourceAuto': 'từ Cấp thế giới {world}',
+  'admin.worldLevel.sourceManual': 'từ số nhập tay {world}',
+  'admin.worldLevel.enemyFloor.enabled': 'Bật cấp tối thiểu của địch',
+  'admin.hint.worldLevel.enemyFloor.enabled':
+    'Nâng cấp địch thường lên tối thiểu theo Cấp thế giới trong các loại trận đã chọn (không áp dụng Thủ hộ/boss).',
+  'admin.worldLevel.enemyFloor.enabledEx':
+    'Với Cấp thế giới {world}: cấp địch tối thiểu = {floor}',
+  'admin.worldLevel.enemyFloor.pct': '% Cấp thế giới làm sàn địch',
+  'admin.hint.worldLevel.enemyFloor.pct':
+    'Tỷ lệ phần trăm của Cấp thế giới làm cấp tối thiểu cho địch.',
+  'admin.worldLevel.enemyFloor.pctEx':
+    'Cấp thế giới {world} × {pct}% = cấp địch tối thiểu {floor}',
+  'admin.worldLevel.enemyFloor.gapMax': 'Trần lệch tối đa trên TB đội ta',
+  'admin.hint.worldLevel.enemyFloor.gapMax':
+    'Sàn địch không bao giờ kéo cấp địch vượt quá TB đội phe ta + mốc này.',
+  'admin.worldLevel.enemyFloor.gapMaxEx':
+    'Cấp địch tối thiểu {floor} nhưng không quá TB đội ta + {gapMax}: đội TB {anchor} → địch tối đa {capped}',
+  'admin.worldLevel.enemyFloor.kinds': 'Loại trận áp dụng sàn địch',
+  'admin.hint.worldLevel.enemyFloor.kinds':
+    'Chỉ các loại trận được tick mới áp dụng cấp tối thiểu của địch.',
+  'admin.worldLevel.enemyFloor.kindsEx': 'Đang áp dụng cho: {kinds}',
+  'admin.worldLevel.kind.assault': 'Tấn công',
+  'admin.worldLevel.kind.defend': 'Phòng thủ',
+  'admin.worldLevel.kind.patrol': 'Tuần tra',
+  'admin.worldLevel.kind.pirate': 'Diệt cướp biển',
+  'admin.worldLevel.kind.mission': 'Nhiệm vụ',
+  'admin.worldLevel.kind.event': 'Sự kiện',
 };

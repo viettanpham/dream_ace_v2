@@ -1373,6 +1373,15 @@ export interface PilotAccount {
   popFixV1Applied?: boolean;
   lastPopReportMonth?: number;
   lastSecurityRolloverMonth?: number;
+  worldLevelState?: PilotWorldLevelState;
+}
+
+export interface PilotWorldLevelState {
+  peakGearAvg: number;
+  peakAllyCaptured: number;
+  peakAllyHeldPct: number;
+  peakEnemyCaptured: number;
+  peakEnemyHeldPct: number;
 }
 
 export type ManagerStatus = 'candidate' | 'reserve' | 'active' | 'transfer';
@@ -2470,6 +2479,51 @@ export interface StarterSupportConfig {
   includeRetreat: boolean;
 }
 
+export type WorldLevelTerritoryMode = 'perBase' | 'perTenPct';
+
+export type WorldLevelEnemyFloorKind =
+  | 'assault'
+  | 'defend'
+  | 'patrol'
+  | 'pirate'
+  | 'mission'
+  | 'event';
+
+export interface WorldLevelTerritoryConfig {
+  enabled: boolean;
+  mode: WorldLevelTerritoryMode;
+  perBaseLevels: number;
+  perTenPctLevels: number;
+  plusFinal: number;
+}
+
+export interface WorldLevelWeightsConfig {
+  timePct: number;
+  playerPct: number;
+  territoryPct: number;
+}
+
+export interface WorldLevelEnemyFloorConfig {
+  enabled: boolean;
+  pct: number;
+  gapMax: number;
+  kinds: WorldLevelEnemyFloorKind[];
+}
+
+export interface WorldLevelConfig {
+  enabled: boolean;
+  startAfterYears: number;
+  timeBase: number;
+  perYear: number;
+  gearTopN: number;
+  plusGear: number;
+  territory: WorldLevelTerritoryConfig;
+  weights: WorldLevelWeightsConfig;
+  neverDecrease: boolean;
+  useForStarterSupport: boolean;
+  enemyFloor: WorldLevelEnemyFloorConfig;
+}
+
 export interface WpShopRefreshConfig {
   maxRefresh: number;
   freeRefresh: number;
@@ -2586,6 +2640,7 @@ export interface AdminConfig {
   valueCardShop?: ValueCardShopConfig;
   starterEvent?: StarterEventConfig;
   starterSupport?: StarterSupportConfig;
+  worldLevel?: WorldLevelConfig;
   supplyRewards?: SupplyRewardsConfig;
   crateShop?: CrateShopConfig;
   baseSiege?: BaseSiegeConfig;

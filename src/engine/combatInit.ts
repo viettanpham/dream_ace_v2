@@ -75,6 +75,11 @@ import {
 } from './frontline';
 import { generateNpcSupplies } from './npcSupply';
 import { isPirateIncidentId } from './pirates';
+import {
+  getWorldLevelView,
+  isBattleKindInEnemyFloor,
+  sanitizeWorldLevelConfig,
+} from './worldLevel';
 import { applyPrestageBuffs, sanitizePrestageConfig } from './prestage';
 import { applyPilotBuffsToPassives, getGearPassiveBonuses } from './skills';
 import { generateNpcAllocations } from './stats';
@@ -716,6 +721,17 @@ export function createInitialBattleState(
   const enemyGearPlus =
     getActiveModifiers('enemyGear', 'enemy', eventCtx).percent +
     bandEnemyGearPlus;
+  const safeWorldLevelCfg = sanitizeWorldLevelConfig(adminConfig?.worldLevel);
+  const worldLevelView = getWorldLevelView(pilot, adminConfig);
+  const applyWorldEnemyFloor =
+    !hasLevelOverride &&
+    worldLevelView.active &&
+    worldLevelView.enemyFloor > 0 &&
+    isBattleKindInEnemyFloor(
+      resolvedKind,
+      isPirateBattle,
+      safeWorldLevelCfg.enemyFloor.kinds
+    );
 
   for (let i = 0; i < enemySize; i++) {
     const archetype = roster[i % roster.length];
@@ -762,10 +778,20 @@ export function createInitialBattleState(
             : Math.min(rawEnemyLevel, partyAnchor + safeEnemyLevelCfg.capOverAnchor),
           safeEnemyLevelCfg
         );
+    const finalEnemyLevel =
+      applyWorldEnemyFloor && !isBoss
+        ? Math.max(
+            1,
+            Math.min(
+              Math.max(clampedEnemyLevel, worldLevelView.enemyFloor),
+              partyAnchor + safeWorldLevelCfg.enemyFloor.gapMax
+            )
+          )
+        : clampedEnemyLevel;
     const enemyNpcBuffs = rollNpcBuffCards(
       rng,
       'enemy',
-      clampedEnemyLevel,
+      finalEnemyLevel,
       isBoss,
       isStructure,
       adminConfig
@@ -783,10 +809,10 @@ export function createInitialBattleState(
       archetype,
       isBoss,
       isStructure,
-      level: clampedEnemyLevel,
+      level: finalEnemyLevel,
       allocatedPoints: generateNpcAllocations(
         archDef.classId,
-        clampedEnemyLevel,
+        finalEnemyLevel,
         rng
       ),
       npcBuffs: enemyNpcBuffs,

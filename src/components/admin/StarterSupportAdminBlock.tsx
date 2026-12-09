@@ -6,7 +6,9 @@ import {
   getStarterSupportMaxLevel,
   sanitizeStarterSupportConfig,
 } from '../../engine/starterSupport';
+import { getEffectiveStarterSupportWorldLevel } from '../../engine/worldLevel';
 import { useI18n } from '../../i18n';
+import { useGameStore } from '../../store/useGameStore';
 import type { AdminConfig, StarterSupportConfig } from '../../types/game';
 import { AdminFieldHint } from './AdminFieldHint';
 
@@ -22,6 +24,7 @@ export function StarterSupportAdminBlock({
   onFlash,
 }: StarterSupportAdminBlockProps) {
   const { lang, t } = useI18n();
+  const pilot = useGameStore((s) => s.pilot);
   const cfg = sanitizeStarterSupportConfig(adminConfig.starterSupport);
   const locale = lang === 'en' ? 'en-US' : 'vi-VN';
   const fmt = (n: number) => Math.round(n).toLocaleString(locale);
@@ -36,8 +39,13 @@ export function StarterSupportAdminBlock({
     });
   };
 
-  const maxLevel = getStarterSupportMaxLevel(cfg);
-  const worldContrib = Math.floor((cfg.worldLevel * cfg.worldLevelPct) / 100);
+  const effectiveWorldLevel = getEffectiveStarterSupportWorldLevel(
+    pilot,
+    adminConfig
+  );
+  const displayWorldLevel = effectiveWorldLevel ?? cfg.worldLevel;
+  const maxLevel = getStarterSupportMaxLevel(cfg, effectiveWorldLevel);
+  const worldContrib = Math.floor((displayWorldLevel * cfg.worldLevelPct) / 100);
   const winPct = Number((cfg.winExpRatio * 100).toFixed(2));
   const lossSample = computeStarterSupportExp(
     { hpLost: 400, won: false, retreated: false, winExp: 1260 },

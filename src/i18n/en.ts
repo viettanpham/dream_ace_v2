@@ -6537,6 +6537,121 @@ export const EN_TRANSLATIONS = {
   'worldNews.intel_merchant_sold_out':
     'Intel merchant sold out and departed.',
   'worldNews.intel_merchant_left': 'Intel merchant departed.',
+  'admin.worldLevel.sectionTitle': 'World Level',
+  'admin.worldLevel.sectionDesc':
+    'Shared world level = average of nation levels; each nation combines time, GEAR squad, and territory. Feeds VSS Warrior Support and enemy minimum level.',
+  'admin.worldLevel.resetBtn': 'Reset defaults',
+  'admin.worldLevel.resetDone': 'Restored World Level defaults.',
+  'admin.worldLevel.none': 'None',
+  'admin.worldLevel.liveDisabled':
+    'World Level is off: VSS Support uses manual value and enemies follow standard BR-2 rules.',
+  'admin.worldLevel.liveRookieLine':
+    'Rookie stage (year {year}/{startAfterYears}): world level not active yet',
+  'admin.worldLevel.liveActiveLine':
+    'Now: Year {year} · World Level {world} (allied {ally} · enemy {enemy}) · enemy floor Lv.{floor} in {kinds} (capped at party avg +{gapMax}) · VSS Support up to Lv.{supportCap}',
+  'admin.worldLevel.enabled': 'Enable World Level',
+  'admin.hint.worldLevel.enabled':
+    'Enable automatic World Level after the rookie stage; off keeps legacy behavior.',
+  'admin.worldLevel.enabledExActive':
+    'Active: current World Level is {world}.',
+  'admin.worldLevel.enabledExWaiting':
+    'Enabled but still in rookie stage (year {year}/{start}): inactive.',
+  'admin.worldLevel.enabledExOff':
+    'Off: does not modify VSS Support or enemy levels.',
+  'admin.worldLevel.startAfterYears': 'Start after years',
+  'admin.hint.worldLevel.startAfterYears':
+    'Years 0 through this threshold are the rookie stage with no World Level.',
+  'admin.worldLevel.startAfterYearsEx':
+    'Years 0–{start} are rookie stage: inactive and hidden (currently year {currYear})',
+  'admin.worldLevel.timeBase': 'Time base level',
+  'admin.hint.worldLevel.timeBase':
+    'Base value of the time component (T) once past the rookie years.',
+  'admin.worldLevel.perYear': 'Levels added per year',
+  'admin.hint.worldLevel.perYear':
+    'Levels added to the time component (T) for each year past the rookie stage.',
+  'admin.worldLevel.timeFormulaEx':
+    'Year {year} → {base} + {perYear} × {delta} = {total}',
+  'admin.worldLevel.gearTopN': 'Top N owned GEARs',
+  'admin.hint.worldLevel.gearTopN':
+    'Enemy nation temporarily mirrors this value until regular enemy fleets arrive',
+  'admin.worldLevel.plusGear': 'GEAR part flat offset',
+  'admin.hint.worldLevel.plusGear':
+    'Added to top-N GEAR average (may be negative; each nation stays at least T).',
+  'admin.worldLevel.gearFormulaEx':
+    'GEAR {gears} → avg {avg} {plus} = {total}',
+  'admin.worldLevel.territory.enabled': 'Include territory part',
+  'admin.hint.worldLevel.territory.enabled':
+    'When off, territory part is 0 for every nation (final offset ignored).',
+  'admin.worldLevel.territory.enabledEx':
+    'Current territory part: allied {ally} · enemy {enemy}',
+  'admin.worldLevel.territory.mode': 'Territory calculation mode',
+  'admin.hint.worldLevel.territory.mode':
+    'Choose between bases captured from the opposing side or every 10% of map bases held.',
+  'admin.worldLevel.territory.modePerBase': 'Per captured base',
+  'admin.worldLevel.territory.modePerTenPct': 'Per 10% territory held',
+  'admin.worldLevel.territory.perBaseLevels': 'Levels / captured base',
+  'admin.hint.worldLevel.territory.perBaseLevels':
+    'Levels added for each base captured from the opposing side.',
+  'admin.worldLevel.territory.perBaseEx':
+    'Allied captured {captured} bases × {perBase} {plus} = {total}',
+  'admin.worldLevel.territory.perTenPctLevels': 'Levels / 10% territory held',
+  'admin.hint.worldLevel.territory.perTenPctLevels':
+    'Levels added for each full 10% of total map bases currently held.',
+  'admin.worldLevel.territory.perTenPctEx':
+    'Allied holds {pct}% ({buckets} × 10%) × {perTen} {plus} = {total}',
+  'admin.worldLevel.territory.plusFinal': 'Territory final offset',
+  'admin.hint.worldLevel.territory.plusFinal':
+    'Added after territory base calculation (may be negative; result clamped >= 0).',
+  'admin.worldLevel.territory.plusFinalEx':
+    'After offset (min 0): allied {ally} · enemy {enemy}',
+  'admin.worldLevel.weights.timePct': 'Time weight (%)',
+  'admin.hint.worldLevel.weights.timePct':
+    'Percentage of time part (T) contributing to each nation value.',
+  'admin.worldLevel.weights.playerPct': 'GEAR weight (%)',
+  'admin.hint.worldLevel.weights.playerPct':
+    'Percentage of GEAR part contributing to each nation value.',
+  'admin.worldLevel.weights.territoryPct': 'Territory weight (%)',
+  'admin.hint.worldLevel.weights.territoryPct':
+    'Percentage of territory part contributing to each nation value (may exceed 100%).',
+  'admin.worldLevel.weights.partEx':
+    '{base} × {pct}% = {contrib} contributed levels',
+  'admin.worldLevel.neverDecrease': 'Never decrease (keep peaks)',
+  'admin.hint.worldLevel.neverDecrease':
+    'Selling GEAR or losing bases will not lower the level; negative offsets can still reduce it, never below time part',
+  'admin.worldLevel.neverDecreaseEx':
+    'Recorded peaks: GEAR avg {peakGear} · allied captured {peakAlly} · enemy captured {peakEnemy}',
+  'admin.worldLevel.useForStarterSupport': 'Use for VSS Warrior Support',
+  'admin.hint.worldLevel.useForStarterSupport':
+    'When active, replaces the manual world level inside VSS Warrior Support.',
+  'admin.worldLevel.useForStarterSupportEx':
+    'VSS Support up to Lv.{cap} ({source})',
+  'admin.worldLevel.sourceAuto': 'from World Level {world}',
+  'admin.worldLevel.sourceManual': 'from manual value {world}',
+  'admin.worldLevel.enemyFloor.enabled': 'Enable enemy minimum level',
+  'admin.hint.worldLevel.enemyFloor.enabled':
+    'Raises normal enemy levels to at least the world floor in selected battle kinds (bosses exempt).',
+  'admin.worldLevel.enemyFloor.enabledEx':
+    'At World Level {world}: enemy minimum = Lv.{floor}',
+  'admin.worldLevel.enemyFloor.pct': 'Enemy floor % of World Level',
+  'admin.hint.worldLevel.enemyFloor.pct':
+    'Percentage of World Level used as the minimum enemy level.',
+  'admin.worldLevel.enemyFloor.pctEx':
+    'World Level {world} × {pct}% = enemy minimum Lv.{floor}',
+  'admin.worldLevel.enemyFloor.gapMax': 'Max gap above party average',
+  'admin.hint.worldLevel.enemyFloor.gapMax':
+    'Enemy floor never pushes enemy level above allied party average + this gap.',
+  'admin.worldLevel.enemyFloor.gapMaxEx':
+    'Enemy floor {floor} capped at party avg + {gapMax}: avg {anchor} → enemy max Lv.{capped}',
+  'admin.worldLevel.enemyFloor.kinds': 'Battle kinds using enemy floor',
+  'admin.hint.worldLevel.enemyFloor.kinds':
+    'Only checked battle kinds apply the world enemy minimum level.',
+  'admin.worldLevel.enemyFloor.kindsEx': 'Applies to: {kinds}',
+  'admin.worldLevel.kind.assault': 'Assault',
+  'admin.worldLevel.kind.defend': 'Defend',
+  'admin.worldLevel.kind.patrol': 'Patrol',
+  'admin.worldLevel.kind.pirate': 'Pirate Hunt',
+  'admin.worldLevel.kind.mission': 'Mission',
+  'admin.worldLevel.kind.event': 'Event',
 } as const;
 
 export type TranslationKey = keyof typeof EN_TRANSLATIONS;

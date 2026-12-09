@@ -24,6 +24,7 @@ import {
   getStarterSupportMaxLevel,
   SYS_STARTER_SUPPORT_EVENT_ID,
 } from '../engine/starterSupport';
+import { getEffectiveStarterSupportWorldLevel } from '../engine/worldLevel';
 import { getExpForNextLevel } from '../engine/stats';
 import { getClassName, useI18n } from '../i18n';
 import { ENABLE_ADMIN_CP, useGameStore } from '../store/useGameStore';
@@ -545,7 +546,11 @@ export function TopHud() {
                                 >
                                   {t('eventUi.starterSupportCapLine', {
                                     maxLevel: getStarterSupportMaxLevel(
-                                      adminConfig.starterSupport
+                                      adminConfig.starterSupport,
+                                      getEffectiveStarterSupportWorldLevel(
+                                        pilot,
+                                        adminConfig
+                                      )
                                     ),
                                     gearLevel:
                                       pilot.gears?.[pilot.activeGearId]?.level ?? 1,
@@ -971,7 +976,11 @@ export function TopHud() {
                       >
                         {t('eventUi.starterSupportCapLine', {
                           maxLevel: getStarterSupportMaxLevel(
-                            adminConfig.starterSupport
+                            adminConfig.starterSupport,
+                            getEffectiveStarterSupportWorldLevel(
+                              pilot,
+                              adminConfig
+                            )
                           ),
                           gearLevel:
                             pilot.gears?.[pilot.activeGearId]?.level ?? 1,

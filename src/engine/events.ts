@@ -25,6 +25,7 @@ import type {
   PilotEventStateEntry,
 } from '../types/game';
 import { buildStarterSupportEvent } from './starterSupport';
+import { getEffectiveStarterSupportWorldLevel } from './worldLevel';
 import { sanitizeWorldTimeConfig } from './migration';
 
 const VALID_TARGETS = new Set<string>(EVENT_MODIFIER_TARGETS);
@@ -702,9 +703,14 @@ export function getActiveEvents(
       ? ctx.pilot.gears[ctx.pilot.activeGearId]
       : undefined;
   if (activeGear) {
+    const effectiveWorldLevel = getEffectiveStarterSupportWorldLevel(
+      ctx.pilot,
+      ctx.adminConfig
+    );
     const starterSupportEv = buildStarterSupportEvent(
       ctx.adminConfig?.starterSupport,
-      activeGear.level
+      activeGear.level,
+      effectiveWorldLevel
     );
     if (
       starterSupportEv &&

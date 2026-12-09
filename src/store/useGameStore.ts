@@ -425,6 +425,11 @@ import {
   isStarterSupportActive,
   sanitizeStarterSupportConfig,
 } from '../engine/starterSupport';
+import {
+  getEffectiveStarterSupportWorldLevel,
+  sanitizeWorldLevelConfig,
+  updateWorldLevelPeaks,
+} from '../engine/worldLevel';
 import { aggregateBattleStats } from '../engine/battleStats';
 import {
   allocateGearStats,
@@ -1368,10 +1373,18 @@ function finalizeBattleOutcome(
   const starterSupportCfg = sanitizeStarterSupportConfig(
     state.adminConfig?.starterSupport
   );
-  const starterSupportMaxLevel = getStarterSupportMaxLevel(starterSupportCfg);
+  const starterSupportWorldLevel = getEffectiveStarterSupportWorldLevel(
+    state.pilot,
+    state.adminConfig
+  );
+  const starterSupportMaxLevel = getStarterSupportMaxLevel(
+    starterSupportCfg,
+    starterSupportWorldLevel
+  );
   const starterSupportCalc = isStarterSupportActive(
     starterSupportCfg,
-    deployedGear.level
+    deployedGear.level,
+    starterSupportWorldLevel
   )
     ? (() => {
         const battleStats = aggregateBattleStats(
@@ -2143,6 +2156,19 @@ function finalizeBattleOutcome(
       ...finalizedResult,
       pilot: pilotAfterPending,
     };
+  }
+
+  if (finalizedResult.pilot) {
+    const pilotWithPeaks = updateWorldLevelPeaks(
+      finalizedResult.pilot,
+      state.adminConfig
+    );
+    if (pilotWithPeaks !== finalizedResult.pilot) {
+      finalizedResult = {
+        ...finalizedResult,
+        pilot: pilotWithPeaks,
+      };
+    }
   }
 
   return finalizedResult;
@@ -4178,9 +4204,10 @@ export const useGameStore = create<GameStoreState>()(
           false,
           { fallbackStartDay: Math.floor(state.pilot.worldClock.worldDay) }
         );
-        const pilotAfterLife = merchantRes.changed
-          ? merchantRes.pilot
-          : lifeRes.pilot;
+        const pilotAfterLife = updateWorldLevelPeaks(
+          merchantRes.changed ? merchantRes.pilot : lifeRes.pilot,
+          state.adminConfig
+        );
 
         const totalMonthsDue = Math.min(
           worldTime.maxMonthsPerTick,
@@ -9040,6 +9067,11 @@ export const useGameStore = create<GameStoreState>()(
                 ? patch.starterSupport
                 : state.adminConfig.starterSupport
             ),
+            worldLevel: sanitizeWorldLevelConfig(
+              patch.worldLevel !== undefined
+                ? patch.worldLevel
+                : state.adminConfig.worldLevel
+            ),
           };
           let updatedPilot =
             patch.formation &&
@@ -9492,6 +9524,7 @@ export const useGameStore = create<GameStoreState>()(
               starterSupport: sanitizeStarterSupportConfig(
                 rawAdmin.starterSupport
               ),
+              worldLevel: sanitizeWorldLevelConfig(rawAdmin.worldLevel),
               buffCards: sanitizeBuffCardsConfig(rawAdmin.buffCards),
               npcBuffCards: sanitizeNpcBuffCardsConfig(
                 rawAdmin.npcBuffCards as AdminConfig['npcBuffCards']

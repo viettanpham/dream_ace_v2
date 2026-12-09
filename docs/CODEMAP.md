@@ -1078,3 +1078,18 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/engine/__tests__/br9.test.ts — BR-9 added 5 tests (locked formula example, 12-month interior base, 8->5 migration & Admin edits, `tang_cuong_tuan_tra` x1.25 / 2500 penalty, `v2Enabled: false` fallback)
 - src/engine/__tests__/life2.test.ts — BR-9 pinned `cfg.security.v2Enabled = false` in legacy daily-drift test 4
 - src/engine/__tests__/popFix1.test.ts — BR-9 updated test (d) score `30 -> 40` to match new 5-band `trung_binh` (normal) threshold
+
+- src/types/game.ts — LEVEL-FLOOR-1 added `PilotWorldLevelState`, `WorldLevelConfig` (`Territory`/`Weights`/`EnemyFloor`), optional `PilotAccount.worldLevelState`, and `AdminConfig.worldLevel`
+- src/engine/worldLevel.ts — LEVEL-FLOOR-1 created pure World Level engine (`DEFAULT_WORLD_LEVEL_CONFIG`, `sanitizeWorldLevelConfig`, `sanitizePilotWorldLevelState`, `getWorldLevelView`, `updateWorldLevelPeaks`, `getEffectiveStarterSupportWorldLevel`, `isBattleKindInEnemyFloor`)
+- src/engine/starterSupport.ts — LEVEL-FLOOR-1 added optional `worldLevelOverride` to `getStarterSupportMaxLevel`, `isStarterSupportActive`, and `buildStarterSupportEvent`
+- src/engine/events.ts — LEVEL-FLOOR-1 passed `getEffectiveStarterSupportWorldLevel` into `buildStarterSupportEvent` inside `getActiveEvents`
+- src/engine/combatInit.ts — LEVEL-FLOOR-1 applied world enemy floor + `partyAnchor + gapMax` ceiling after BR-2 clamping for configured battle kinds (non-boss, no override)
+- src/engine/migration.ts — LEVEL-FLOOR-1 wired `adminConfig.worldLevel` defaults/sanitizer and optional `pilot.worldLevelState` keeping `CURRENT_SAVE_VERSION` 16
+- src/store/useGameStore.ts — LEVEL-FLOOR-1 wired `adminConfig.worldLevel` sanitizer, effective world level for starter support in `finalizeBattleOutcome`, and `updateWorldLevelPeaks` in `tickWorldClock` & `finalizeBattleOutcome`
+- src/components/TopHud.tsx — LEVEL-FLOOR-1 passed `getEffectiveStarterSupportWorldLevel` to both `getStarterSupportMaxLevel` displays
+- src/components/admin/StarterSupportAdminBlock.tsx — LEVEL-FLOOR-1 previewed live starter support cap using `getEffectiveStarterSupportWorldLevel`
+- src/components/admin/WorldLevelAdminBlock.tsx — LEVEL-FLOOR-1 created Admin block for World Level with hints and save-computed live examples on every field
+- src/components/AdminPanel.tsx — LEVEL-FLOOR-1 added collapsed `AdminSection` `id="world-level"` next to `starter-support`
+- src/i18n/vi.ts — LEVEL-FLOOR-1 added `admin.worldLevel.*` and `admin.hint.worldLevel.*` Vietnamese strings
+- src/i18n/en.ts — LEVEL-FLOOR-1 added `admin.worldLevel.*` and `admin.hint.worldLevel.*` English strings
+- src/engine/__tests__/levelFloor1.test.ts — LEVEL-FLOOR-1 added 5 tests (rookie stage, year 11 formula/cap, year 20 neverDecrease peak hold vs drop, negative offsets floor to T/0, assault floor+gapMax vs patrol unchanged)
