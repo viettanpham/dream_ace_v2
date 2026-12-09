@@ -4041,6 +4041,7 @@ export const EN_TRANSLATIONS = {
   'eventUi.startsIn': 'Starts in {time}',
   'eventUi.toastStart': 'Event started: {name}',
   'eventUi.toastEnd': 'Event ended: {name}',
+  'eventUi.toastAutoClose': 'Auto-close in {sec}s',
   'eventUi.cycleLine': 'Cycle: {active}mo on · {cooldown}mo off',
   'eventUi.winOnlyTag': 'Win only',
 

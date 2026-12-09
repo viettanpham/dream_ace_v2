@@ -1106,3 +1106,14 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/i18n/en.ts — LEVEL-FLOOR-2 added `command.overview.worldLevel*`, `prestage.worldLevelFloorLine`, and `worldNews.world_level` English strings
 - src/components/__tests__/levelFloor2.test.tsx — LEVEL-FLOOR-2 added 3 UI/store tests (tân thủ hidden, year 20 card & battle-kind gating, single-emit news + save v16)
 
+- src/utils/numberInput.ts — BATCH-10 added `formatThousands()` (dot thousand separators) and `parseThousands()` (strips spaces/dots/commas)
+- src/components/NumberTextInput.tsx — BATCH-10 added controlled `inputMode="numeric"` text input preserving caret offset and handling paste/digits
+- src/components/command/CommandFundTab.tsx — BATCH-10 switched 3 fund/exchange amount inputs to `NumberTextInput` and formatted balances/limits/previews with `formatThousands()`
+- src/components/command/BaseAidDialog.tsx — BATCH-10 switched CR/WP aid amount inputs to `NumberTextInput` and formatted balances/previews with `formatThousands()`
+- src/components/EventToastWatcher.tsx — BATCH-10 added live 1s countdown (`event-toast-countdown`) from `adminConfig.noticeDurationSec` with timer/interval cleanup
+- src/i18n/vi.ts — BATCH-10 added `eventUi.toastAutoClose` (`"Tự đóng sau {sec}s"`)
+- src/i18n/en.ts — BATCH-10 added `eventUi.toastAutoClose` (`"Auto-close in {sec}s"`)
+- src/data/mapNames.json — BATCH-10 added `starfront_vn` and `starfront_intl` (18/18/20 unique proper names each) keeping `defaultSetId: "ace_online"`
+- src/components/__tests__/batch5a.test.tsx — BATCH-10 updated `BaseAidDialog` max button value check from `'60000'` to `'60.000'`
+- src/components/__tests__/batch10.test.tsx — BATCH-10 added 5 tests (`formatThousands`/`parseThousands` & paste, banner countdown, `mapNames.json` counts, 30-base generation, Admin dropdown)
+- docs/_archive/tasks-archive-2026-12-09b.zip — BATCH-10 PART C archived 24 files from 8 older task IDs (32,201 bytes, gitignored) and removed them from `docs/tasks`

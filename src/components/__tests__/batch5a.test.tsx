@@ -136,7 +136,7 @@ describe('BATCH-5A BASE-AID-1 dialog UI', () => {
       maxCrBtn.click();
       maxWpBtn.click();
     });
-    expect(crInput.value).toBe('60000');
+    expect(crInput.value).toBe('60.000');
     expect(wpInput.value).toBe('300');
     expect(submitBtn.disabled).toBe(false);
 

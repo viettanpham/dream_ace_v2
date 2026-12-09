@@ -4,6 +4,8 @@ import { sanitizeNationConfig } from '../../engine/nationConfig';
 import { useI18n } from '../../i18n';
 import type { TranslationKey } from '../../i18n/en';
 import { useGameStore } from '../../store/useGameStore';
+import { formatThousands } from '../../utils/numberInput';
+import { NumberTextInput } from '../NumberTextInput';
 import { safeGetSectorDisplayName } from './BaseLinkChip';
 
 const MAX_AID_INPUT = 999_999_999;
@@ -14,20 +16,9 @@ export interface BaseAidDialogProps {
   onSuccess?: (message: string) => void;
 }
 
-function clampAidInput(raw: string): string {
-  if (!raw) return '';
-  const digits = raw.replace(/[^0-9]/g, '');
-  if (!digits) return '';
-  const num = Number(digits);
-  if (!Number.isFinite(num)) return '';
-  return String(Math.min(MAX_AID_INPUT, Math.floor(num)));
-}
-
-function parseAidAmount(raw: string): number {
-  if (!raw.trim()) return 0;
-  const num = Math.floor(Number(raw));
-  if (!Number.isFinite(num) || num <= 0) return 0;
-  return Math.min(MAX_AID_INPUT, num);
+function normalizeAidAmount(raw: number | null): number {
+  if (raw === null || !Number.isFinite(raw) || raw <= 0) return 0;
+  return Math.min(MAX_AID_INPUT, Math.floor(raw));
 }
 
 export function BaseAidDialog({
@@ -40,11 +31,10 @@ export function BaseAidDialog({
   const adminConfig = useGameStore((s) => s.adminConfig);
   const transferNationToBase = useGameStore((s) => s.transferNationToBase);
 
-  const [crRaw, setCrRaw] = useState('');
-  const [wpRaw, setWpRaw] = useState('');
+  const [crAmount, setCrAmount] = useState<number | null>(null);
+  const [wpAmount, setWpAmount] = useState<number | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const locale = lang === 'vi' ? 'vi-VN' : 'en-US';
   const nationCfg = useMemo(
     () => sanitizeNationConfig(adminConfig?.nation),
     [adminConfig?.nation]
@@ -61,8 +51,8 @@ export function BaseAidDialog({
   const maxCr = Math.floor((nationCr * maxPct) / 100);
   const maxWp = Math.floor((nationWp * maxPct) / 100);
 
-  const sendCr = parseAidAmount(crRaw);
-  const sendWp = parseAidAmount(wpRaw);
+  const sendCr = normalizeAidAmount(crAmount);
+  const sendWp = normalizeAidAmount(wpAmount);
   const overCap = sendCr > maxCr || sendWp > maxWp;
 
   const afterNationCr = Math.max(0, nationCr - sendCr);
@@ -84,8 +74,8 @@ export function BaseAidDialog({
       setErrorMsg(null);
       onSuccess?.(
         t('command.bases.aidConfirm', {
-          cr: res.sentCr.toLocaleString(locale),
-          wp: res.sentWp.toLocaleString(locale),
+          cr: formatThousands(res.sentCr),
+          wp: formatThousands(res.sentWp),
           base: baseName,
         })
       );
@@ -135,21 +125,21 @@ export function BaseAidDialog({
           <div className="rounded border border-slate-800 bg-slate-950/60 p-3 space-y-1 text-xs sm:text-sm font-mono-nums min-w-0">
             <div data-testid="base-aid-nation-info" className="text-amber-200 break-words">
               {t('command.aidDialog.nationFundLine', {
-                cr: nationCr.toLocaleString(locale),
-                wp: nationWp.toLocaleString(locale),
+                cr: formatThousands(nationCr),
+                wp: formatThousands(nationWp),
               })}
             </div>
             <div data-testid="base-aid-base-info" className="text-slate-200 break-words">
               {t('command.aidDialog.baseFundLine', {
-                cr: baseCr.toLocaleString(locale),
-                wp: baseWp.toLocaleString(locale),
+                cr: formatThousands(baseCr),
+                wp: formatThousands(baseWp),
               })}
             </div>
             <div data-testid="base-aid-max-info" className="text-sky-300 break-words">
               {t('command.aidDialog.maxLine', {
                 pct: maxPct,
-                cr: maxCr.toLocaleString(locale),
-                wp: maxWp.toLocaleString(locale),
+                cr: formatThousands(maxCr),
+                wp: formatThousands(maxWp),
               })}
             </div>
           </div>
@@ -163,16 +153,14 @@ export function BaseAidDialog({
                 {t('command.aidDialog.crLabel')}
               </label>
               <div className="flex items-center gap-2 min-w-0">
-                <input
+                <NumberTextInput
                   id="base-aid-cr-input"
-                  type="number"
-                  inputMode="numeric"
                   min={0}
                   max={MAX_AID_INPUT}
                   data-testid="base-aid-cr-input"
-                  value={crRaw}
-                  onChange={(e) => {
-                    setCrRaw(clampAidInput(e.target.value));
+                  value={crAmount}
+                  onChange={(val) => {
+                    setCrAmount(val);
                     if (errorMsg) setErrorMsg(null);
                   }}
                   placeholder="0"
@@ -182,7 +170,7 @@ export function BaseAidDialog({
                   type="button"
                   data-testid="base-aid-max-cr-btn"
                   onClick={() => {
-                    setCrRaw(String(Math.min(MAX_AID_INPUT, maxCr)));
+                    setCrAmount(Math.min(MAX_AID_INPUT, maxCr));
                     if (errorMsg) setErrorMsg(null);
                   }}
                   className="min-h-[44px] md:min-h-[36px] px-3 rounded border border-slate-600 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
@@ -200,16 +188,14 @@ export function BaseAidDialog({
                 {t('command.aidDialog.wpLabel')}
               </label>
               <div className="flex items-center gap-2 min-w-0">
-                <input
+                <NumberTextInput
                   id="base-aid-wp-input"
-                  type="number"
-                  inputMode="numeric"
                   min={0}
                   max={MAX_AID_INPUT}
                   data-testid="base-aid-wp-input"
-                  value={wpRaw}
-                  onChange={(e) => {
-                    setWpRaw(clampAidInput(e.target.value));
+                  value={wpAmount}
+                  onChange={(val) => {
+                    setWpAmount(val);
                     if (errorMsg) setErrorMsg(null);
                   }}
                   placeholder="0"
@@ -219,7 +205,7 @@ export function BaseAidDialog({
                   type="button"
                   data-testid="base-aid-max-wp-btn"
                   onClick={() => {
-                    setWpRaw(String(Math.min(MAX_AID_INPUT, maxWp)));
+                    setWpAmount(Math.min(MAX_AID_INPUT, maxWp));
                     if (errorMsg) setErrorMsg(null);
                   }}
                   className="min-h-[44px] md:min-h-[36px] px-3 rounded border border-slate-600 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
@@ -235,10 +221,10 @@ export function BaseAidDialog({
             className="font-mono-nums text-xs sm:text-sm text-slate-200 break-words rounded border border-slate-800/80 bg-slate-950/40 px-3 py-2"
           >
             {t('command.aidDialog.previewLine', {
-              nationCr: afterNationCr.toLocaleString(locale),
-              nationWp: afterNationWp.toLocaleString(locale),
-              baseCr: afterBaseCr.toLocaleString(locale),
-              baseWp: afterBaseWp.toLocaleString(locale),
+              nationCr: formatThousands(afterNationCr),
+              nationWp: formatThousands(afterNationWp),
+              baseCr: formatThousands(afterBaseCr),
+              baseWp: formatThousands(afterBaseWp),
             })}
           </p>
 

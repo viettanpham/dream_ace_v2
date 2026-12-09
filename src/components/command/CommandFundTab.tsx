@@ -15,14 +15,16 @@ import {
   NEWS_TREND_CLASSES,
   NEWS_TREND_ICON,
 } from '../../utils/newsKindStyle';
+import { formatThousands } from '../../utils/numberInput';
 import { BaseLinkChip, safeGetSectorDisplayName } from './BaseLinkChip';
+import { NumberTextInput } from '../NumberTextInput';
 
 const MAX_TRANSFER_AMOUNT = 999_999_999;
 
-export function formatSignedCrValue(n: number, locale: string): string {
+export function formatSignedCrValue(n: number, _locale?: string): string {
   const rounded = Math.round(n);
-  if (rounded > 0) return `+${rounded.toLocaleString(locale)}`;
-  if (rounded < 0) return `\u2212${Math.abs(rounded).toLocaleString(locale)}`;
+  if (rounded > 0) return `+${formatThousands(rounded)}`;
+  if (rounded < 0) return `\u2212${formatThousands(Math.abs(rounded))}`;
   return '0';
 }
 
@@ -63,19 +65,9 @@ export function summarizeLastMonthLedger(
   return { income, subsidy, salary };
 }
 
-function clampTransferInput(raw: string): string {
-  if (!raw) return '';
-  const digits = raw.replace(/[^0-9]/g, '');
-  if (!digits) return '';
-  const num = Number(digits);
-  if (!Number.isFinite(num)) return '';
-  return String(Math.min(MAX_TRANSFER_AMOUNT, Math.floor(num)));
-}
-
-function parseTransferAmount(raw: string): number {
-  const num = Math.floor(Number(raw));
-  if (!Number.isFinite(num) || num <= 0) return 0;
-  return Math.min(MAX_TRANSFER_AMOUNT, num);
+function normalizeTransferAmount(raw: number | null): number {
+  if (raw === null || !Number.isFinite(raw) || raw <= 0) return 0;
+  return Math.min(MAX_TRANSFER_AMOUNT, Math.floor(raw));
 }
 
 export function CommandFundTab() {
@@ -100,11 +92,11 @@ export function CommandFundTab() {
     [adminConfig?.worldTime]
   );
 
-  const [depositRaw, setDepositRaw] = useState('');
+  const [depositAmount, setDepositAmount] = useState<number | null>(null);
   const [depositReason, setDepositReason] = useState<string | null>(null);
-  const [withdrawRaw, setWithdrawRaw] = useState('');
+  const [withdrawAmount, setWithdrawAmount] = useState<number | null>(null);
   const [withdrawReason, setWithdrawReason] = useState<string | null>(null);
-  const [wpExchangeRaw, setWpExchangeRaw] = useState('');
+  const [wpExchangeAmount, setWpExchangeAmount] = useState<number | null>(null);
   const [wpExchangeReason, setWpExchangeReason] = useState<string | null>(null);
   const [expandedSalaryKeys, setExpandedSalaryKeys] = useState<
     Record<string, boolean>
@@ -157,7 +149,7 @@ export function CommandFundTab() {
         : wpBarPct >= 20
           ? 'bg-amber-400'
           : 'bg-rose-500';
-  const wpExchangeParsed = parseTransferAmount(wpExchangeRaw);
+  const wpExchangeParsed = normalizeTransferAmount(wpExchangeAmount);
   const wpExchangePreviewCr = wpExchangeParsed * wpExchangeStatus.rate;
   const wpExchangeExhausted = wpExchangeStatus.remaining <= 0;
 
@@ -253,10 +245,10 @@ export function CommandFundTab() {
   };
 
   const handleDeposit = () => {
-    const amt = parseTransferAmount(depositRaw);
+    const amt = normalizeTransferAmount(depositAmount);
     const res = transferCommanderToNation(amt);
     if (res.ok) {
-      setDepositRaw('');
+      setDepositAmount(null);
       setDepositReason(null);
     } else {
       setDepositReason(formatReason(res.reason ?? 'invalid_amount'));
@@ -264,10 +256,10 @@ export function CommandFundTab() {
   };
 
   const handleWithdraw = () => {
-    const amt = parseTransferAmount(withdrawRaw);
+    const amt = normalizeTransferAmount(withdrawAmount);
     const res = withdrawNationToCommander(amt);
     if (res.ok) {
-      setWithdrawRaw('');
+      setWithdrawAmount(null);
       setWithdrawReason(null);
     } else {
       setWithdrawReason(formatReason(res.reason ?? 'invalid_amount'));
@@ -275,10 +267,10 @@ export function CommandFundTab() {
   };
 
   const handleWpExchange = () => {
-    const amt = parseTransferAmount(wpExchangeRaw);
+    const amt = normalizeTransferAmount(wpExchangeAmount);
     const res = exchangeNationWp(amt);
     if (res.ok) {
-      setWpExchangeRaw('');
+      setWpExchangeAmount(null);
       setWpExchangeReason(null);
     } else {
       setWpExchangeReason(formatReason(res.reason ?? 'bad_amount'));
@@ -295,7 +287,7 @@ export function CommandFundTab() {
           </span>
           <span className="font-mono-nums text-xs text-slate-300">
             {t('command.fund.commanderCredits', {
-              amount: commanderCredits.toLocaleString(locale),
+              amount: formatThousands(commanderCredits),
             })}
           </span>
         </div>
@@ -304,7 +296,7 @@ export function CommandFundTab() {
           data-testid="command-fund-balance"
           className="font-mono-nums text-2xl sm:text-3xl font-bold text-amber-300 break-words"
         >
-          {nationFund.toLocaleString(locale)} CR
+          {formatThousands(nationFund)} CR
         </div>
 
         {showNationWp && (
@@ -313,7 +305,7 @@ export function CommandFundTab() {
             className="font-mono-nums text-sm sm:text-base font-semibold text-cyan-300 break-words"
           >
             {t('command.fund.wpBalanceLine', {
-              amount: nationWp.toLocaleString(locale),
+              amount: formatThousands(nationWp),
             })}
           </p>
         )}
@@ -337,15 +329,13 @@ export function CommandFundTab() {
             {t('command.fund.depositTitle')}
           </h2>
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 min-w-0">
-            <input
-              type="number"
-              inputMode="numeric"
+            <NumberTextInput
               min={1}
               max={MAX_TRANSFER_AMOUNT}
               data-testid="command-fund-deposit-input"
-              value={depositRaw}
-              onChange={(e) => {
-                setDepositRaw(clampTransferInput(e.target.value));
+              value={depositAmount}
+              onChange={(val) => {
+                setDepositAmount(val);
                 if (depositReason) setDepositReason(null);
               }}
               placeholder={t('command.fund.amountPlaceholder')}
@@ -380,15 +370,13 @@ export function CommandFundTab() {
               {t('command.fund.withdrawTitle')}
             </h2>
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 min-w-0">
-              <input
-                type="number"
-                inputMode="numeric"
+              <NumberTextInput
                 min={1}
                 max={MAX_TRANSFER_AMOUNT}
                 data-testid="command-fund-withdraw-input"
-                value={withdrawRaw}
-                onChange={(e) => {
-                  setWithdrawRaw(clampTransferInput(e.target.value));
+                value={withdrawAmount}
+                onChange={(val) => {
+                  setWithdrawAmount(val);
                   if (withdrawReason) setWithdrawReason(null);
                 }}
                 placeholder={t('command.fund.amountPlaceholder')}
@@ -409,10 +397,10 @@ export function CommandFundTab() {
               className="font-mono-nums text-xs text-slate-300 break-words"
             >
               {t('command.fund.withdrawLimitLine', {
-                limit: withdrawLimitInfo.remainingLimit.toLocaleString(locale),
+                limit: formatThousands(withdrawLimitInfo.remainingLimit),
                 pct: nationCfg.withdraw.pctPerMonth,
-                cap: nationCfg.withdraw.capPerMonth.toLocaleString(locale),
-                taken: withdrawLimitInfo.alreadyTaken.toLocaleString(locale),
+                cap: formatThousands(nationCfg.withdraw.capPerMonth),
+                taken: formatThousands(withdrawLimitInfo.alreadyTaken),
               })}
             </p>
             <p
@@ -448,8 +436,8 @@ export function CommandFundTab() {
               className="font-mono-nums text-xs sm:text-sm text-cyan-200 font-semibold break-words"
             >
               {t('command.fund.wpExchange.statusLine', {
-                remaining: wpExchangeStatus.remaining.toLocaleString(locale),
-                cap: wpExchangeStatus.cap.toLocaleString(locale),
+                remaining: formatThousands(wpExchangeStatus.remaining),
+                cap: formatThousands(wpExchangeStatus.cap),
               })}
             </span>
           </div>
@@ -470,20 +458,18 @@ export function CommandFundTab() {
             className="text-xs text-slate-400 break-words"
           >
             {t('command.fund.wpExchange.hint', {
-              rate: wpExchangeStatus.rate.toLocaleString(locale),
+              rate: formatThousands(wpExchangeStatus.rate),
             })}
           </p>
 
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 min-w-0">
-            <input
-              type="number"
-              inputMode="numeric"
+            <NumberTextInput
               min={1}
               max={MAX_TRANSFER_AMOUNT}
               data-testid="command-fund-wp-exchange-input"
-              value={wpExchangeRaw}
-              onChange={(e) => {
-                setWpExchangeRaw(clampTransferInput(e.target.value));
+              value={wpExchangeAmount}
+              onChange={(val) => {
+                setWpExchangeAmount(val);
                 if (wpExchangeReason) setWpExchangeReason(null);
               }}
               placeholder={t('command.fund.wpExchange.placeholder')}
@@ -510,8 +496,8 @@ export function CommandFundTab() {
             className="font-mono-nums text-xs text-slate-200 break-words"
           >
             {t('command.fund.wpExchange.preview', {
-              wp: wpExchangeParsed.toLocaleString(locale),
-              cr: wpExchangePreviewCr.toLocaleString(locale),
+              wp: formatThousands(wpExchangeParsed),
+              cr: formatThousands(wpExchangePreviewCr),
             })}
           </p>
 

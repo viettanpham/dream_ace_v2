@@ -37,6 +37,7 @@ export function EventToastWatcher() {
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [queue, setQueue] = useState<EventToastItem[]>([]);
   const [visibleToast, setVisibleToast] = useState<EventToastItem | null>(null);
+  const [remainingSec, setRemainingSec] = useState<number>(dismissSec);
 
   const prevActiveIdsRef = useRef<Set<string> | null>(null);
   const prevEventsMapRef = useRef<Map<string, GameEvent>>(new Map());
@@ -135,11 +136,21 @@ export function EventToastWatcher() {
   }, [isBattleActive, visibleToast, queue]);
 
   useEffect(() => {
-    if (isBattleActive || !visibleToast || dismissSec <= 0) return;
+    if (isBattleActive || !visibleToast || dismissSec <= 0) {
+      setRemainingSec(0);
+      return;
+    }
+    setRemainingSec(dismissSec);
+    const interval = window.setInterval(() => {
+      setRemainingSec((prev) => (prev > 1 ? prev - 1 : 1));
+    }, 1000);
     const timer = window.setTimeout(() => {
       setVisibleToast(null);
     }, dismissSec * 1000);
-    return () => window.clearTimeout(timer);
+    return () => {
+      window.clearInterval(interval);
+      window.clearTimeout(timer);
+    };
   }, [isBattleActive, visibleToast, dismissSec]);
 
   if (isBattleActive || !visibleToast) return null;
@@ -162,12 +173,22 @@ export function EventToastWatcher() {
       }}
       className="fixed top-[60px] md:top-[64px] left-1/2 -translate-x-1/2 z-50 w-max max-w-[min(92vw,24rem)] rounded-lg border border-amber-500/60 px-3.5 py-2.5 text-xs text-amber-200 shadow-lg flex items-center gap-2.5 text-center"
     >
-      <span className="min-w-0 flex-1">{message}</span>
+      <span className="min-w-0 flex-1 break-words">
+        {message}
+        {dismissSec > 0 && remainingSec > 0 && (
+          <span
+            data-testid="event-toast-countdown"
+            className="ml-1.5 font-mono-nums text-[11px] text-amber-300/90 whitespace-nowrap"
+          >
+            ({t('eventUi.toastAutoClose', { sec: remainingSec })})
+          </span>
+        )}
+      </span>
       <button
         type="button"
         onClick={() => setVisibleToast(null)}
         aria-label="Close"
-        className="text-slate-400 hover:text-slate-100 px-1 cursor-pointer"
+        className="text-slate-400 hover:text-slate-100 px-1 cursor-pointer shrink-0"
       >
         ×
       </button>

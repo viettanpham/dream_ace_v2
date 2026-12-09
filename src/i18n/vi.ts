@@ -4045,6 +4045,7 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'eventUi.startsIn': 'Bắt đầu sau {time}',
   'eventUi.toastStart': 'Sự kiện bắt đầu: {name}',
   'eventUi.toastEnd': 'Sự kiện kết thúc: {name}',
+  'eventUi.toastAutoClose': 'Tự đóng sau {sec}s',
   'eventUi.cycleLine': 'Chu kỳ: bật {active} tháng · nghỉ {cooldown} tháng',
   'eventUi.winOnlyTag': 'Chỉ khi thắng',
 
