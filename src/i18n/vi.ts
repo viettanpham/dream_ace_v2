@@ -6649,4 +6649,10 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.worldLevel.kind.pirate': 'Diệt cướp biển',
   'admin.worldLevel.kind.mission': 'Nhiệm vụ',
   'admin.worldLevel.kind.event': 'Sự kiện',
+  'command.overview.worldLevelTitle': 'Cấp thế giới',
+  'command.overview.worldLevelYear': '(Năm {year})',
+  'command.overview.worldLevelNations': '{allyName} {allyValue} · {enemyName} {enemyValue}',
+  'command.overview.worldLevelEnemyFloor': 'Địch trong {kinds}: tối thiểu cấp {floor}',
+  'prestage.worldLevelFloorLine': 'Cấp thế giới {worldLevel} · địch tối thiểu cấp {enemyFloor}',
+  'worldNews.world_level': 'Cấp thế giới tăng lên {level}',
 };

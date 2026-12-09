@@ -302,6 +302,12 @@ export function formatWorldNewsParts(
       }
       break;
     }
+    case 'world_level': {
+      body = t('worldNews.world_level', {
+        level: Number(params.level ?? 0),
+      });
+      break;
+    }
     default:
       body = t('map.life.intelFallback', { sector, kind: entry.kind });
       break;

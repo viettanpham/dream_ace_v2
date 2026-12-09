@@ -45,6 +45,7 @@ export const NEWS_KIND_STYLES: Record<WorldNewsKind, NewsKindStyle> = {
   policy: { icon: 'gavel', tone: 'politics' },
   enemy_leader: { icon: 'military_tech', tone: 'politics' },
   intel: { icon: 'visibility', tone: 'info' },
+  world_level: { icon: 'trending_up', tone: 'good' },
 };
 
 export function getLedgerAmountTrend(amount: number): NewsTrend {
@@ -59,6 +60,10 @@ export function getNewsTrend(
   bands: readonly BaseLifeSecurityBand[] = DEFAULT_BASE_LIFE_CONFIG.security.bands
 ): NewsTrend {
   const params = entry.params ?? {};
+
+  if (entry.kind === 'world_level') {
+    return 'up';
+  }
 
   if (entry.kind === 'pop_milestone') {
     if (params.direction === 'down') return 'down';

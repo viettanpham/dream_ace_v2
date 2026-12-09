@@ -1093,3 +1093,16 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/i18n/vi.ts — LEVEL-FLOOR-1 added `admin.worldLevel.*` and `admin.hint.worldLevel.*` Vietnamese strings
 - src/i18n/en.ts — LEVEL-FLOOR-1 added `admin.worldLevel.*` and `admin.hint.worldLevel.*` English strings
 - src/engine/__tests__/levelFloor1.test.ts — LEVEL-FLOOR-1 added 5 tests (rookie stage, year 11 formula/cap, year 20 neverDecrease peak hold vs drop, negative offsets floor to T/0, assault floor+gapMax vs patrol unchanged)
+
+- src/types/game.ts — LEVEL-FLOOR-2 added `'world_level'` to `WorldNewsKind` and optional `lastAnnounced` to `PilotWorldLevelState`
+- src/engine/worldLevel.ts — LEVEL-FLOOR-2 sanitized/preserved `lastAnnounced` and added `maybeEmitWorldLevelNews()` (`WORLD_LEVEL_NEWS_SECTOR_ID`)
+- src/engine/baseLife.ts — LEVEL-FLOOR-2 added `'world_level'` to `VALID_NEWS_KINDS`
+- src/utils/newsKindStyle.ts — LEVEL-FLOOR-2 added `world_level` entry to `NEWS_KIND_STYLES` and upward trend in `getNewsTrend()`
+- src/utils/worldNewsFormat.ts — LEVEL-FLOOR-2 formatted `'world_level'` news in `formatWorldNewsParts()`
+- src/store/useGameStore.ts — LEVEL-FLOOR-2 emitted single `'world_level'` news per `tickWorldClock()` when `worldValue` rises
+- src/components/command/CommandOverviewTab.tsx — LEVEL-FLOOR-2 rendered `"Cấp thế giới"` overview card when `getWorldLevelView().active`
+- src/components/PrestageDialog.tsx — LEVEL-FLOOR-2 showed `"Cấp thế giới {worldLevel} · địch tối thiểu cấp {enemyFloor}"` for configured `enemyFloor.kinds`
+- src/i18n/vi.ts — LEVEL-FLOOR-2 added `command.overview.worldLevel*`, `prestage.worldLevelFloorLine`, and `worldNews.world_level` Vietnamese strings
+- src/i18n/en.ts — LEVEL-FLOOR-2 added `command.overview.worldLevel*`, `prestage.worldLevelFloorLine`, and `worldNews.world_level` English strings
+- src/components/__tests__/levelFloor2.test.tsx — LEVEL-FLOOR-2 added 3 UI/store tests (tân thủ hidden, year 20 card & battle-kind gating, single-emit news + save v16)
+

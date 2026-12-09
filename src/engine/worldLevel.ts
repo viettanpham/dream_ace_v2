@@ -7,8 +7,11 @@ import type {
   WorldLevelConfig,
   WorldLevelEnemyFloorKind,
   WorldLevelTerritoryMode,
+  WorldNewsEntry,
 } from '../types/game';
 import { getSectorFaction } from './frontline';
+
+export const WORLD_LEVEL_NEWS_SECTOR_ID = 'world';
 
 export const WORLD_LEVEL_MAX_NUM = 999_999_999;
 export const WORLD_LEVEL_MIN_SIGNED = -999_999_999;
@@ -217,12 +220,19 @@ export function sanitizePilotWorldLevelState(
   const peakAllyHeldPct = clampRange(obj.peakAllyHeldPct, 0, 100, 0);
   const peakEnemyCaptured = clampRange(obj.peakEnemyCaptured, 0, WORLD_LEVEL_MAX_NUM, 0);
   const peakEnemyHeldPct = clampRange(obj.peakEnemyHeldPct, 0, 100, 0);
+  const lastAnnounced =
+    typeof obj.lastAnnounced === 'number' &&
+    Number.isFinite(obj.lastAnnounced) &&
+    obj.lastAnnounced >= 0
+      ? Math.min(WORLD_LEVEL_MAX_NUM, Math.floor(obj.lastAnnounced))
+      : undefined;
   return {
     peakGearAvg,
     peakAllyCaptured,
     peakAllyHeldPct,
     peakEnemyCaptured,
     peakEnemyHeldPct,
+    ...(lastAnnounced !== undefined ? { lastAnnounced } : {}),
   };
 }
 
@@ -489,6 +499,9 @@ export function updateWorldLevelPeaks(
     peakAllyHeldPct: Math.max(prev?.peakAllyHeldPct ?? 0, raw.allyHeldPct),
     peakEnemyCaptured: Math.max(prev?.peakEnemyCaptured ?? 0, raw.enemyCaptured),
     peakEnemyHeldPct: Math.max(prev?.peakEnemyHeldPct ?? 0, raw.enemyHeldPct),
+    ...(prev?.lastAnnounced !== undefined
+      ? { lastAnnounced: prev.lastAnnounced }
+      : {}),
   };
 
   if (
@@ -505,6 +518,59 @@ export function updateWorldLevelPeaks(
   return {
     ...pilot,
     worldLevelState: next,
+  };
+}
+
+export function maybeEmitWorldLevelNews(
+  pilot: PilotAccount,
+  adminConfig?: Partial<WorldLevelAdminInput> | null,
+  worldDay?: number,
+  newsSize = 80
+): PilotAccount {
+  const view = getWorldLevelView(pilot, adminConfig, worldDay);
+  if (!view.active || view.worldValue <= 0) {
+    return pilot;
+  }
+  const prev = sanitizePilotWorldLevelState(pilot.worldLevelState);
+  const lastAnnounced = prev?.lastAnnounced ?? 0;
+  if (view.worldValue <= lastAnnounced) {
+    return pilot;
+  }
+
+  const resolvedDay =
+    worldDay !== undefined
+      ? Math.max(0, Math.floor(worldDay))
+      : Math.max(0, Math.floor(pilot.worldClock?.worldDay ?? 0));
+  const nextState: PilotWorldLevelState = {
+    peakGearAvg: prev?.peakGearAvg ?? 0,
+    peakAllyCaptured: prev?.peakAllyCaptured ?? 0,
+    peakAllyHeldPct: prev?.peakAllyHeldPct ?? 0,
+    peakEnemyCaptured: prev?.peakEnemyCaptured ?? 0,
+    peakEnemyHeldPct: prev?.peakEnemyHeldPct ?? 0,
+    lastAnnounced: view.worldValue,
+  };
+  const entry: WorldNewsEntry = {
+    day: resolvedDay,
+    kind: 'world_level',
+    sectorId: WORLD_LEVEL_NEWS_SECTOR_ID,
+    params: { level: view.worldValue },
+  };
+  const cap =
+    typeof newsSize === 'number' && Number.isFinite(newsSize)
+      ? Math.max(0, Math.floor(newsSize))
+      : 80;
+  const merged = [...(pilot.worldNews ?? []), entry];
+  const nextWorldNews =
+    cap === 0
+      ? []
+      : merged.length > cap
+        ? merged.slice(merged.length - cap)
+        : merged;
+
+  return {
+    ...pilot,
+    worldLevelState: nextState,
+    worldNews: nextWorldNews,
   };
 }
 

@@ -1,4 +1,4 @@
-import { getMapNodes } from '../../data/maps';
+import { getActiveMap, getMapNodes } from '../../data/maps';
 import { computeMonthlyIncomeSplit } from '../../engine/baseEconomy';
 import { sanitizeBaseLifeConfig } from '../../engine/baseLifeConfig';
 import {
@@ -16,8 +16,17 @@ import {
   getBaseManagerSeats,
 } from '../../engine/managers';
 import { sanitizeNationConfig } from '../../engine/nationConfig';
+import {
+  getWorldLevelView,
+  sanitizeWorldLevelConfig,
+} from '../../engine/worldLevel';
 import { useI18n } from '../../i18n';
+import type { TranslationKey } from '../../i18n/en';
 import { useGameStore } from '../../store/useGameStore';
+import {
+  getEnemyNationName,
+  resolveBattleSideLabel,
+} from '../../utils/battleDisplay';
 import { useShowAdditionalInfo } from '../../utils/showAdditionalInfo';
 import { formatWorldDuration } from '../../utils/worldClockView';
 import { PilotThumbImage } from '../library/PilotThumbImage';
@@ -119,6 +128,26 @@ export function CommandOverviewTab({
       ? Math.max(0, Math.floor(merchantState.leaveDay) - worldDay)
       : 0;
 
+  const worldLevelCfg = sanitizeWorldLevelConfig(adminConfig?.worldLevel);
+  const worldLevelView = getWorldLevelView(pilot, adminConfig, worldDay);
+  const allyNationName = t('command.overview.vssLeaderSubtitle');
+  const enemyNationName = getEnemyNationName(
+    pilot,
+    adminConfig?.mapPack,
+    getActiveMap()
+  );
+  const allyWorldLabel = resolveBattleSideLabel('ally', {
+    allyNationName,
+    fallbackLabel: t('prestage.sideAlly'),
+  });
+  const enemyWorldLabel = resolveBattleSideLabel('enemy', {
+    enemyNationName,
+    fallbackLabel: t('prestage.sideEnemy'),
+  });
+  const enemyFloorKindsLabel = worldLevelCfg.enemyFloor.kinds
+    .map((k) => t(`admin.worldLevel.kind.${k}` as TranslationKey))
+    .join('/');
+
   return (
     <div className="flex flex-col gap-4 min-w-0">
       {/* Header banner card */}
@@ -204,6 +233,55 @@ export function CommandOverviewTab({
           </div>
         )}
       </section>
+
+      {worldLevelView.active && (
+        <section
+          data-testid="overview-world-level-card"
+          className="rounded-lg border border-slate-800 bg-slate-900/80 p-3.5 sm:p-4 flex flex-col gap-1.5 min-w-0"
+        >
+          <div className="text-xs uppercase tracking-wider text-slate-400 font-semibold">
+            {t('command.overview.worldLevelTitle')}
+          </div>
+          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 min-w-0">
+            <span
+              data-testid="overview-world-level-value"
+              className="font-mono-nums text-2xl font-bold text-amber-300"
+            >
+              {worldLevelView.worldValue}
+            </span>
+            <span
+              data-testid="overview-world-level-year"
+              className="font-mono-nums text-xs sm:text-sm text-slate-400"
+            >
+              {t('command.overview.worldLevelYear', {
+                year: worldLevelView.yearsPast,
+              })}
+            </span>
+          </div>
+          <div
+            data-testid="overview-world-level-nations"
+            className="font-mono-nums text-xs sm:text-sm text-slate-200 break-words min-w-0"
+          >
+            {t('command.overview.worldLevelNations', {
+              allyName: allyWorldLabel,
+              allyValue: worldLevelView.ally.value,
+              enemyName: enemyWorldLabel,
+              enemyValue: worldLevelView.enemy.value,
+            })}
+          </div>
+          {worldLevelView.enemyFloor > 0 && enemyFloorKindsLabel.length > 0 && (
+            <div
+              data-testid="overview-world-level-floor"
+              className="font-mono-nums text-xs text-slate-300 break-words min-w-0"
+            >
+              {t('command.overview.worldLevelEnemyFloor', {
+                kinds: enemyFloorKindsLabel,
+                floor: worldLevelView.enemyFloor,
+              })}
+            </div>
+          )}
+        </section>
+      )}
 
       {showEnemyLeaders && (
         <section

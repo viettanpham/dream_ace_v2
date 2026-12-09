@@ -525,7 +525,8 @@ export type WorldNewsKind =
   | 'managers'
   | 'policy'
   | 'enemy_leader'
-  | 'intel';
+  | 'intel'
+  | 'world_level';
 
 export interface WorldNewsEntry {
   day: number;
@@ -1382,6 +1383,7 @@ export interface PilotWorldLevelState {
   peakAllyHeldPct: number;
   peakEnemyCaptured: number;
   peakEnemyHeldPct: number;
+  lastAnnounced?: number;
 }
 
 export type ManagerStatus = 'candidate' | 'reserve' | 'active' | 'transfer';

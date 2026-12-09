@@ -6652,6 +6652,12 @@ export const EN_TRANSLATIONS = {
   'admin.worldLevel.kind.pirate': 'Pirate Hunt',
   'admin.worldLevel.kind.mission': 'Mission',
   'admin.worldLevel.kind.event': 'Event',
+  'command.overview.worldLevelTitle': 'World Level',
+  'command.overview.worldLevelYear': '(Year {year})',
+  'command.overview.worldLevelNations': '{allyName} {allyValue} · {enemyName} {enemyValue}',
+  'command.overview.worldLevelEnemyFloor': 'Enemies in {kinds}: min level {floor}',
+  'prestage.worldLevelFloorLine': 'World Level {worldLevel} · enemy min level {enemyFloor}',
+  'worldNews.world_level': 'World Level increased to {level}',
 } as const;
 
 export type TranslationKey = keyof typeof EN_TRANSLATIONS;

@@ -7,6 +7,7 @@ import {
   getBattleEnemyIntel,
   type EnemyIntelPilotSlice,
 } from '../engine/enemyFaction';
+import { isPirateIncidentId } from '../engine/pirates';
 import {
   buildAllySupplyBagSummary,
   buildEnemySupplyBagSummary,
@@ -17,6 +18,11 @@ import {
   type PrestageSideSummary,
 } from '../engine/prestage';
 import type { BattleSupplyRow } from '../engine/supplies';
+import {
+  getWorldLevelView,
+  isBattleKindInEnemyFloor,
+  sanitizeWorldLevelConfig,
+} from '../engine/worldLevel';
 import { getClassName, getSectorName, getStatusLabel } from '../i18n';
 import type { TranslationKey } from '../i18n/en';
 import { useGameStore } from '../store/useGameStore';
@@ -286,6 +292,22 @@ export function PrestageDialog({
     showAdditionalInfo,
   ]);
 
+  const isPirateBattle =
+    battleKind === 'event' && isPirateIncidentId(battle.sourceId);
+  const worldLevelCfg = sanitizeWorldLevelConfig(adminConfig?.worldLevel);
+  const worldLevelView = getWorldLevelView(
+    pilot as Partial<PilotAccount> | null,
+    adminConfig
+  );
+  const showWorldLevelLine =
+    worldLevelView.active &&
+    worldLevelView.enemyFloor > 0 &&
+    isBattleKindInEnemyFloor(
+      battleKind,
+      isPirateBattle,
+      worldLevelCfg.enemyFloor.kinds
+    );
+
   // Multi-battle loop skips PrestageDialog completely (acts like countdown 0)
   if (autoLoopActive) {
     return null;
@@ -402,6 +424,17 @@ export function PrestageDialog({
           className="text-xs text-amber-200/90 truncate"
         >
           {lifeInfoLine}
+        </div>
+      )}
+      {showWorldLevelLine && (
+        <div
+          data-testid="prestage-info-world-level"
+          className="text-xs text-amber-300/90 font-mono-nums truncate"
+        >
+          {t('prestage.worldLevelFloorLine', {
+            worldLevel: worldLevelView.worldValue,
+            enemyFloor: worldLevelView.enemyFloor,
+          })}
         </div>
       )}
     </div>

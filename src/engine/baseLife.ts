@@ -67,6 +67,7 @@ const VALID_NEWS_KINDS: ReadonlySet<WorldNewsKind> = new Set([
   'policy',
   'enemy_leader',
   'intel',
+  'world_level',
 ]);
 
 const INITIAL_OWNER_THREAT_BASELINE = 25;

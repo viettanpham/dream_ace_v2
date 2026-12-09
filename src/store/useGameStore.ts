@@ -427,6 +427,7 @@ import {
 } from '../engine/starterSupport';
 import {
   getEffectiveStarterSupportWorldLevel,
+  maybeEmitWorldLevelNews,
   sanitizeWorldLevelConfig,
   updateWorldLevelPeaks,
 } from '../engine/worldLevel';
@@ -4222,6 +4223,12 @@ export const useGameStore = create<GameStoreState>()(
             totalMonthsDue,
             Math.random
           );
+          const pilotWithWorldNews = maybeEmitWorldLevelNews(
+            applied.patch.pilot ?? pilotAfterLife,
+            state.adminConfig,
+            undefined,
+            baseLifeCfg.newsSize
+          );
           const mergedRaidNotices =
             lifeRes.raidNotices.length > 0
               ? [
@@ -4231,6 +4238,7 @@ export const useGameStore = create<GameStoreState>()(
               : applied.patch.lastRaidNotice;
           set({
             ...applied.patch,
+            pilot: pilotWithWorldNews,
             ...(mergedRaidNotices && mergedRaidNotices.length > 0
               ? { lastRaidNotice: mergedRaidNotices }
               : {}),
@@ -4242,8 +4250,14 @@ export const useGameStore = create<GameStoreState>()(
             },
           });
         } else {
+          const pilotWithWorldNews = maybeEmitWorldLevelNews(
+            pilotAfterLife,
+            state.adminConfig,
+            undefined,
+            baseLifeCfg.newsSize
+          );
           set({
-            pilot: pilotAfterLife,
+            pilot: pilotWithWorldNews,
             ...(lifeRes.raidNotices.length > 0
               ? { lastRaidNotice: lifeRes.raidNotices }
               : {}),
