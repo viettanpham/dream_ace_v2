@@ -260,7 +260,7 @@ export function VoiceAdminBlock() {
           label={t('admin.voiceMaxPerRound')}
           value={cfg.maxPerRound}
           min={0}
-          max={6}
+          max={50}
           renderExample={(n) => t('admin.voiceExMaxPerRound', { n })}
           onCommit={(v) => updateCfg({ maxPerRound: v })}
         />

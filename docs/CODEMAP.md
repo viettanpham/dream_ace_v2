@@ -988,4 +988,15 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/i18n/vi.ts — BATTLE-VIEW-1 added `battle.radioOpen`, `battle.radioTitle`, `battle.radioTab.*`, and `battle.radioEmptyHistory`
 - src/i18n/en.ts — BATTLE-VIEW-1 added `battle.radioOpen`, `battle.radioTitle`, `battle.radioTab.*`, and `battle.radioEmptyHistory`
 - src/components/__tests__/battleRadioView1.test.tsx — BATTLE-VIEW-1 4 tests covering tabs/read-only, default tab selection, non-pausing battle button, and badge counts
-
+- src/data/voiceLines.json — CHAT-2 expanded every trigger to >=5 lines for ally, player, and enemy with `{enemyNation}` placeholder and zero `"Void"` references
+- src/data/balance.ts — CHAT-2 added `VOICE_MAX_PER_ROUND_CAP = 50` and `OLD_VOICE_DEFAULTS`, raised `VOICE_DEFAULTS` (`actionCooldown: 0`, `maxPerRound: 50`, 100% action/event triggers)
+- src/types/game.ts — CHAT-2 added `enemyNation?: string` to `BattleVoiceState` and `voiceV2Applied?: boolean` to `AdminConfig`
+- src/engine/voice.ts — CHAT-2 added `formatVoiceLine()` / `resolveVoiceEnemyNation()`, `{enemyNation}` substitution w/ `"địch"` fallback, `actorId` in `log.voice` params, `isVoiceConfigEqualToOldDefaults()`, clamp 0..50, and both-sides `startTaunt`
+- src/engine/combatInit.ts — CHAT-2 passed `getEnemyNationName(...)` into `createInitialBattleVoiceState()`
+- src/engine/migration.ts — CHAT-2 added one-time `applyVoiceV2Migration()` upgrading untouched `OLD_VOICE_DEFAULTS` configs and `voiceV2Applied: true`
+- src/store/useGameStore.ts — CHAT-2 wired `applyVoiceV2Migration()` in `onRehydrateStorage` and removed redundant 28% `Math.random()` wingmanChat generation in `performAiTurn`
+- src/components/admin/VoiceAdminBlock.tsx — CHAT-2 raised `admin-voice-max-per-round` input `max` to `VOICE_MAX_PER_ROUND_CAP` (50)
+- src/utils/battleDisplay.ts — CHAT-2 added optional `extraOccupied` parameter to `computeSpeechBubbleAnchor()` for multi-bubble collision avoidance
+- src/components/BattleRadarView.tsx — CHAT-2 added independent `'ally'` & `'enemy'` radar speech bubble slots (`log.voice` + `wingmanChat`) with per-slot queues and >3s stale drop at high speed
+- src/engine/__tests__/voiceChat1a.test.ts — CHAT-2 updated superseded `startTaunt`/`kill` and explicit cooldown-3 test expectations
+- src/components/__tests__/voiceChat2.test.tsx — CHAT-2 5 tests covering >=5 lines & no `"Void"`, `{enemyNation}` fallback, 10x enemy skillAttack w/o cap, one-time migration, and dual radar bubbles + queue advance

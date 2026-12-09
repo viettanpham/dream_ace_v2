@@ -1725,6 +1725,7 @@ export interface VoiceConfig {
 export interface BattleVoiceState {
   enabled?: boolean;
   config?: VoiceConfig;
+  enemyNation?: string;
   seed: number;
   counter: number;
   unitActionCounts: Record<string, number>;
@@ -2543,6 +2544,7 @@ export interface AdminConfig {
   eventsMonthV1?: boolean;
   merchantEventsV1?: boolean;
   wpWeekMonthsV1?: boolean;
+  voiceV2Applied?: boolean;
   showRawI18nKeys: boolean;
 }
 

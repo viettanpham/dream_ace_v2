@@ -1009,7 +1009,9 @@ export function readPriceOverride(
   return intVal >= 1 ? intVal : null;
 }
 
-export const VOICE_DEFAULTS = {
+export const VOICE_MAX_PER_ROUND_CAP = 50;
+
+export const OLD_VOICE_DEFAULTS = {
   enabled: true,
   actionCooldown: 3,
   maxPerRound: 2,
@@ -1024,6 +1026,26 @@ export const VOICE_DEFAULTS = {
     lowHp: 60,
     shieldBreak: 35,
     allyDown: 40,
+    win: 100,
+    lose: 100,
+  },
+} as const;
+
+export const VOICE_DEFAULTS = {
+  enabled: true,
+  actionCooldown: 0,
+  maxPerRound: VOICE_MAX_PER_ROUND_CAP,
+  chances: {
+    startTaunt: 100,
+    skillAttack: 100,
+    skillSupport: 100,
+    supplyUse: 100,
+    kill: 100,
+    crit: 100,
+    evade: 100,
+    lowHp: 60,
+    shieldBreak: 100,
+    allyDown: 100,
     win: 100,
     lose: 100,
   },

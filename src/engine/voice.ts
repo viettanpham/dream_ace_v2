@@ -1,4 +1,9 @@
-import { VOICE_DEFAULTS } from '../data/balance';
+import {
+  OLD_VOICE_DEFAULTS,
+  VOICE_DEFAULTS,
+  VOICE_MAX_PER_ROUND_CAP,
+} from '../data/balance';
+import { getActiveMap } from '../data/maps';
 import { getSkillById } from '../data/skills';
 import { pickVoiceLine } from '../data/voiceLines';
 import type {
@@ -79,26 +84,79 @@ export function sanitizeVoiceConfig(
   return {
     enabled: typeof raw.enabled === 'boolean' ? raw.enabled : d.enabled,
     actionCooldown: clampInt(raw.actionCooldown, d.actionCooldown, 0, 10),
-    maxPerRound: clampInt(raw.maxPerRound, d.maxPerRound, 0, 6),
+    maxPerRound: clampInt(
+      raw.maxPerRound,
+      d.maxPerRound,
+      0,
+      VOICE_MAX_PER_ROUND_CAP
+    ),
     chances,
   };
+}
+
+export function isVoiceConfigEqualToOldDefaults(
+  raw?: Partial<VoiceConfig> | null
+): boolean {
+  if (!raw || typeof raw !== 'object') return false;
+  if (raw.enabled !== OLD_VOICE_DEFAULTS.enabled) return false;
+  if (raw.actionCooldown !== OLD_VOICE_DEFAULTS.actionCooldown) return false;
+  if (raw.maxPerRound !== OLD_VOICE_DEFAULTS.maxPerRound) return false;
+  if (!raw.chances || typeof raw.chances !== 'object') return false;
+  for (const trigger of VOICE_TRIGGERS) {
+    if (raw.chances[trigger] !== OLD_VOICE_DEFAULTS.chances[trigger]) {
+      return false;
+    }
+  }
+  return true;
 }
 
 export function deriveBattleVoiceSeed(seedInput: string): number {
   return hashSeed(seedInput || 'dream_ace_voice');
 }
 
+export function formatVoiceLine(
+  line: string,
+  enemyNation?: string | null
+): string {
+  const resolved =
+    typeof enemyNation === 'string' && enemyNation.trim().length > 0
+      ? enemyNation.trim()
+      : 'địch';
+  return line.replace(/\{enemyNation\}/g, resolved);
+}
+
+export function resolveVoiceEnemyNation(
+  voice?: Pick<BattleVoiceState, 'enemyNation'> | null
+): string {
+  if (voice && voice.enemyNation !== undefined) {
+    return typeof voice.enemyNation === 'string' &&
+      voice.enemyNation.trim().length > 0
+      ? voice.enemyNation.trim()
+      : 'địch';
+  }
+  const activeName = getActiveMap()?.enemyFactionName;
+  return typeof activeName === 'string' && activeName.trim().length > 0
+    ? activeName.trim()
+    : 'địch';
+}
+
 export function createInitialBattleVoiceState(
   seed: number,
-  configOrEnabled?: boolean | Partial<VoiceConfig> | null
+  configOrEnabled?: boolean | Partial<VoiceConfig> | null,
+  enemyNation?: string | null
 ): BattleVoiceState {
   const config =
     typeof configOrEnabled === 'boolean'
       ? sanitizeVoiceConfig({ enabled: configOrEnabled })
       : sanitizeVoiceConfig(configOrEnabled);
+  const normalizedNation =
+    typeof enemyNation === 'string' && enemyNation.trim().length > 0
+      ? enemyNation.trim()
+      : undefined;
   return {
     enabled: config.enabled,
     config,
+    ...(normalizedNation !== undefined ? { enemyNation: normalizedNation } : {}),
     seed: seed >>> 0,
     counter: 0,
     unitActionCounts: {},
@@ -169,10 +227,6 @@ export function emitVoice(
   const enabled = cfg?.enabled ?? voice.enabled ?? VOICE_DEFAULTS.enabled;
   if (!enabled) return state;
 
-  if (trigger === 'startTaunt' && unit.side !== 'enemy') {
-    return state;
-  }
-
   const isOutcome = trigger === 'win' || trigger === 'lose';
   if (trigger === 'win' && voice.winSpoken) return state;
   if (trigger === 'lose' && voice.loseSpoken) return state;
@@ -215,13 +269,14 @@ export function emitVoice(
 
   const speakerSide = resolveVoiceSide(unit);
   const { value: lineRoll, nextVoice: vAfterLine } = nextVoiceRand(vAfterChance);
-  const line = pickVoiceLine(trigger, speakerSide, lineRoll);
-  if (!line) {
+  const rawLine = pickVoiceLine(trigger, speakerSide, lineRoll);
+  if (!rawLine) {
     return {
       ...state,
       voice: vAfterLine,
     };
   }
+  const line = formatVoiceLine(rawLine, resolveVoiceEnemyNation(vAfterLine));
 
   const speakerLogName = displayUnitName(unit, 'ally');
   const logEntry: CombatLogEntry = {
@@ -238,6 +293,7 @@ export function emitVoice(
       actor: speakerLogName,
       line,
       trigger,
+      actorId: unit.id,
     },
   };
 
@@ -290,14 +346,30 @@ function pickRandomUnitWithVoiceRng(
 }
 
 export function emitStartTauntVoice(state: BattleState): BattleState {
-  const enemies = state.units.filter((u) => u.side === 'enemy' && u.alive);
-  if (enemies.length === 0) return state;
-  const boss = enemies.find((u) => u.isBoss);
-  if (boss) {
-    return emitVoice(state, 'startTaunt', boss);
+  let next = state;
+  const enemies = next.units.filter((u) => u.side === 'enemy' && u.alive);
+  if (enemies.length > 0) {
+    const boss = enemies.find((u) => u.isBoss);
+    if (boss) {
+      next = emitVoice(next, 'startTaunt', boss);
+    } else {
+      const picked = pickRandomUnitWithVoiceRng(next, enemies);
+      next = emitVoice(picked.state, 'startTaunt', picked.unit);
+    }
   }
-  const picked = pickRandomUnitWithVoiceRng(state, enemies);
-  return emitVoice(picked.state, 'startTaunt', picked.unit);
+
+  const allies = next.units.filter((u) => u.side === 'ally' && u.alive);
+  if (allies.length > 0) {
+    const player = allies.find((u) => u.isPlayer);
+    if (player) {
+      next = emitVoice(next, 'startTaunt', player);
+    } else {
+      const picked = pickRandomUnitWithVoiceRng(next, allies);
+      next = emitVoice(picked.state, 'startTaunt', picked.unit);
+    }
+  }
+
+  return next;
 }
 
 export function emitOutcomeVoice(state: BattleState, won: boolean): BattleState {

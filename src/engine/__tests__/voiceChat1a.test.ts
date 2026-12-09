@@ -108,25 +108,39 @@ describe('TASK CHAT-1a — NPC voice lines', () => {
     expect(
       pickVoiceLine('nonexistent' as unknown as VoiceTrigger, 'enemy', 0.2)
     ).toBeNull();
-    expect(pickVoiceLine('startTaunt', 'ally', 0.5)).toBeNull();
-    expect(pickVoiceLine('startTaunt', 'player', 0.5)).toBeNull();
+    expect(pickVoiceLine('startTaunt', 'ally', 0.5)).toBeTruthy();
+    expect(pickVoiceLine('startTaunt', 'player', 0.0)).toBe(
+      'Vào vị trí. Bắt đầu thôi.'
+    );
     expect(pickVoiceLine('startTaunt', 'enemy', 0.1)).toBe(
       'Hôm nay các ngươi không ra khỏi đây đâu!'
     );
-    expect(pickVoiceLine('kill', 'player', 0.99)).toBe('Gọn gàng.');
+    expect(pickVoiceLine('kill', 'player', 0.5)).toBe('Gọn gàng.');
+    expect(pickVoiceLine('kill', 'player', 0.99)).toBe('Dọn gọn, tiếp theo.');
   });
 
   it('2) unit cannot speak twice within 3 of its own actions', () => {
     const unit = makeUnit({ id: 'player_1', name: 'Kael', side: 'ally', isPlayer: true });
     const enemy = makeUnit({ id: 'enemy_1', name: 'Raider', side: 'enemy', isPlayer: false });
     let battle = makeBattle([unit, enemy], 1337);
+    battle = {
+      ...battle,
+      voice: createInitialBattleVoiceState(1337, { enabled: true, actionCooldown: 3 }),
+    };
 
     // Force deterministic 100%-passing chance using 'win'-free test: emit 'win' is outcome,
     // so emit until first line (using find seed or lowHp/kill/win? Let's test via multi-round or direct seed where kill/lowHp rolls < 60).
     // Seed 7 produces roll < 0.6 on counter 1; verify at least one speech occurs first:
     let spokeAtRound = 0;
     for (let s = 1; s <= 30; s++) {
-      const candidate = emitVoice(makeBattle([unit, enemy], s), 'kill', unit);
+      const candidate = emitVoice(
+        {
+          ...makeBattle([unit, enemy], s),
+          voice: createInitialBattleVoiceState(s, { enabled: true, actionCooldown: 3 }),
+        },
+        'kill',
+        unit
+      );
       if (candidate.log.length === 1) {
         battle = candidate;
         spokeAtRound = 1;

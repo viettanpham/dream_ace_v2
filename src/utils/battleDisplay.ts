@@ -407,7 +407,8 @@ export function computeSpeechBubbleAnchor(
   speakerUnitId: string,
   posMap: Map<string, PopupAnchorPoint>,
   vw: number,
-  vh: number
+  vh: number,
+  extraOccupied?: Array<{ leftPct: number; topPct: number }>
 ): { leftPct: number; topPct: number } | null {
   const speakerPos = posMap.get(speakerUnitId);
   if (!speakerPos) return null;
@@ -425,6 +426,9 @@ export function computeSpeechBubbleAnchor(
       topPct: (pos.y / safeVh) * 100,
     });
   });
+  if (extraOccupied && extraOccupied.length > 0) {
+    others.push(...extraOccupied);
+  }
 
   // Candidate offsets: directly above, higher above, slightly left/right above, or below as last resort
   const candidates = [

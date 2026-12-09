@@ -58,7 +58,6 @@ import {
   setActiveMapPack,
   validateMapPack,
 } from '../data/maps';
-import { WINGMAN_CHAT_KEYS } from '../data/pilots';
 import { SHOP_STOCK_CONFIG } from '../data/shopConfig';
 import { sanitizeStarterSetConfig } from '../data/starterConfig';
 import { getSupplyTemplateById, SUPPLY_TEMPLATES } from '../data/consumables';
@@ -226,6 +225,7 @@ import {
   applyIntelDefaultsV2Migration,
   applyMerchantEventsV1Migration,
   applyThreatReinforceOffMigration,
+  applyVoiceV2Migration,
   applyWpWeekMonthsV1Migration,
   createDefaultAdminConfig,
   createFreshCampaignState,
@@ -7185,25 +7185,7 @@ export const useGameStore = create<GameStoreState>()(
           }
         }
 
-        // Occasional AI wingman radio callout (~28% chance when animations are enabled)
-        let nextWingmanChat = workingBattle.wingmanChat ?? null;
-        if (
-          !skipVisualFx &&
-          workingActor.side === 'ally' &&
-          !workingActor.isPlayer &&
-          Math.random() < 0.28
-        ) {
-          const textKey =
-            WINGMAN_CHAT_KEYS[
-              Math.floor(Math.random() * WINGMAN_CHAT_KEYS.length)
-            ];
-          nextWingmanChat = {
-            id: `chat_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-            unitId: workingActor.id,
-            unitName: workingActor.name,
-            textKey,
-          };
-        }
+        const nextWingmanChat = workingBattle.wingmanChat ?? null;
 
         const playerNext = finalUnits.find((u) => u.isPlayer);
         const validFrontEnemies = playerNext
@@ -9364,6 +9346,7 @@ export const useGameStore = create<GameStoreState>()(
             state.adminConfig = applyBannerDefaultsV1Migration(state.adminConfig);
             state.adminConfig = applyThreatReinforceOffMigration(state.adminConfig);
             state.adminConfig = applyEnemyLevelRangesV2Migration(state.adminConfig);
+            state.adminConfig = applyVoiceV2Migration(state.adminConfig);
             if (!hadSwitchesOnV1 && state.pilot && typeof state.pilot === 'object') {
               state.pilot = applyDefaultAutoSuppliesOnToPilot(state.pilot);
             }

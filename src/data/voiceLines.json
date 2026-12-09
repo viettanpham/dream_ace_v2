@@ -1,198 +1,278 @@
 {
   "startTaunt": {
-    "ally": [],
-    "player": [],
+    "ally": [
+      "Nhận lệnh, vào vị trí chiến đấu!",
+      "Đội hình sẵn sàng, chờ hiệu lệnh.",
+      "Kiểm tra vũ khí, chuẩn bị tiếp chiến!",
+      "Hỗ trợ hai cánh, giữ đội hình!",
+      "Sẵn sàng yểm trợ, bắt đầu thôi!"
+    ],
+    "player": [
+      "Vào vị trí. Bắt đầu thôi.",
+      "Đội hình giữ vị trí. Bắt đầu tham chiến",
+      "Toàn đội chú ý, chuẩn bị khai hỏa!",
+      "Mục tiêu phía trước, giữ khoảng cách.",
+      "Không chủ quan, bắt đầu giao chiến!"
+    ],
     "enemy": [
       "Hôm nay các ngươi không ra khỏi đây đâu!",
       "Đồ bay lạc, chuẩn bị rơi đi!",
-      "Khóa mục tiêu. Nổ súng!"
+      "Khóa mục tiêu. Nổ súng!",
+      "Lệnh từ trên: không ai được sống.",
+      "Quét sạch khu vực này!"
     ]
   },
   "skillAttack": {
     "ally": [
       "Nhận này!",
       "Hỏa lực yểm trợ!",
-      "Khóa mục tiêu, bắn!"
+      "Khóa mục tiêu, bắn!",
+      "Bám mục tiêu, khai hỏa!",
+      "Dồn hỏa lực sang hướng đó!"
     ],
     "player": [
       "Khai hỏa!",
       "Tập trung hỏa lực!",
-      "Vào việc thôi!"
+      "Vào việc thôi!",
+      "Nhận lấy!",
+      "Hỏa lực dồn vào mục tiêu đó."
     ],
     "enemy": [
       "Chết đi!",
       "Cầm lấy món quà này!",
-      "Né được không?"
+      "Né được không?",
+      "Cảm nhận sức mạnh của {enemyNation}!",
+      "Bị khóa rồi, chạy đi đâu."
     ]
   },
   "skillSupport": {
     "ally": [
       "Giữ vững đội hình!",
       "Em hỗ trợ đây!",
-      "Sửa chữa nhanh!"
+      "Sửa chữa nhanh!",
+      "Bám sát nhé, tôi bọc lót cho!",
+      "Chuyển năng lượng hỗ trợ ngay!"
     ],
     "player": [
       "Giữ vững, anh em!",
       "Bơm thêm sức đây.",
-      "Đội hình, tiếp tục!"
+      "Đội hình, tiếp tục!",
+      "Bám sát, tôi che cho.",
+      "Sức mạnh đây, giữ lấy."
     ],
     "enemy": [
       "Dồn lại, đừng để chúng thắng!",
       "Chữa nhanh, tiếp tục!",
-      "Còn lâu mới hết!"
+      "Còn lâu mới hết!",
+      "Củng cố hàng ngũ!",
+      "Bọn ta không đổ đâu."
     ]
   },
   "supplyUse": {
     "ally": [
       "Dùng tạm bộ vật tư!",
       "Hồi sức, tiếp tục chiến đấu.",
-      "Dự phòng vẫn còn!"
+      "Dự phòng vẫn còn!",
+      "Nạp lại khoang, tiếp tục bám đội.",
+      "Đã tiếp tế, sẵn sàng đánh tiếp!"
     ],
     "player": [
       "Bộ vật tư, kích hoạt.",
       "Còn trụ được!",
-      "Nạp lại!"
+      "Nạp lại!",
+      "Nạp xong, đi tiếp.",
+      "Vẫn còn đủ cho cả đội."
     ],
     "enemy": [
       "Chúng ta còn nhiều lắm!",
       "Bổ sung xong, tiếp!",
-      "Đừng hy vọng!"
+      "Đừng hy vọng!",
+      "Tiếp tế đã tới!",
+      "Còn đủ để nghiền nát các ngươi."
     ]
   },
   "kill": {
     "ally": [
       "Một tên rơi!",
       "Hạ gục, tiếp theo!",
-      "Mục tiêu đã xuống!"
+      "Mục tiêu đã xuống!",
+      "Xác nhận mục tiêu bị tiêu diệt.",
+      "Đường bắn thoáng rồi, tiến lên!"
     ],
     "player": [
       "Hạ rồi!",
       "Một mục tiêu nữa.",
-      "Gọn gàng."
+      "Gọn gàng.",
+      "Một tên xuống.",
+      "Dọn gọn, tiếp theo."
     ],
     "enemy": [
       "Một con chuột ít hơn.",
       "Hạ gục kẻ yếu!",
-      "Tiếp theo là ai?"
+      "Tiếp theo là ai?",
+      "Thêm một xác nữa.",
+      "Đừng làm ta mất công."
     ]
   },
   "crit": {
     "ally": [
       "Trúng điểm yếu!",
       "Đòn hiểm!",
-      "Đúng chỗ rồi!"
+      "Đúng chỗ rồi!",
+      "Xuyên thẳng vào lõi!",
+      "Phát bắn chuẩn xác!"
     ],
     "player": [
       "Trúng ngay tim!",
       "Đúng điểm yếu!",
-      "Hoàn hảo!"
+      "Hoàn hảo!",
+      "Đúng điểm rồi.",
+      "Một phát là đủ."
     ],
     "enemy": [
       "Đau chưa?",
       "Đúng chỗ hiểm!",
-      "Nếm thử đi!"
+      "Nếm thử đi!",
+      "Trúng chỗ hiểm rồi nhé.",
+      "Vỡ vụn!"
     ]
   },
   "evade": {
     "ally": [
       "Suýt thì trúng!",
       "Trượt rồi!",
-      "Nhẹ như lông."
+      "Nhẹ như lông.",
+      "Thoát trong gang tấc!",
+      "Đổi hướng kịp lúc!"
     ],
     "player": [
       "Né được!",
       "Khá nhanh đấy.",
-      "Chưa đủ để chạm tôi."
+      "Chưa đủ để chạm tôi.",
+      "Trượt sát sạt.",
+      "Né dễ như không."
     ],
     "enemy": [
       "Chậm quá!",
       "Bắn trượt rồi!",
-      "Đừng nằm mơ!"
+      "Đừng nằm mơ!",
+      "Hụt rồi, đồ nhãi.",
+      "Đòn đó chậm lắm."
     ]
   },
   "lowHp": {
     "ally": [
       "Thân tàu sắp vỡ!",
       "Cần hỗ trợ gấp!",
-      "Báo cáo, hư hại nặng!"
+      "Báo cáo, hư hại nặng!",
+      "Giáp sắp hết, vẫn cố giữ đội hình!",
+      "Còn trụ được, đừng bỏ vị trí!"
     ],
     "player": [
       "Thân máy báo động đỏ!",
       "Chưa xong đâu...",
-      "Tình hình xấu rồi."
+      "Tình hình xấu rồi.",
+      "Nguy hiểm. Thân tàu mức critical. Cố lên nào",
+      "Còn bao nhiêu thì cố hết bấy nhiêu."
     ],
     "enemy": [
       "Không thể thua ở đây!",
       "Rút... không, chiến đấu tiếp!",
-      "Hư hại nặng!"
+      "Hư hại nặng!",
+      "Ta... chưa gục đâu!",
+      "Hư hại nặng, vẫn bắn tiếp!"
     ]
   },
   "shieldBreak": {
     "ally": [
       "Khiên vỡ rồi!",
       "Mất khiên, cẩn thận!",
-      "Khiên tắt!"
+      "Khiên tắt!",
+      "Mất lớp chắn ngoài, né đạn đi!",
+      "Khiên cạn rồi, cần yểm trợ!"
     ],
     "player": [
       "Khiên gục, che cho tôi!",
       "Mất khiên rồi.",
-      "Khiên vỡ, giữ vững!"
+      "Khiên vỡ, giữ vững!",
+      "Khiên mất rồi, có ai hỗ trợ cover cho tôi không?",
+      "Không còn khiên, cẩn thận!"
     ],
     "enemy": [
       "Khiên đã vỡ, nhưng chưa hết!",
       "Ngươi phá khiên được rồi sao?",
-      "Khiên mất, bắn bù!"
+      "Khiên mất, bắn bù!",
+      "Khiên vỡ... đánh cận chiến!",
+      "Mất khiên, mặc kệ!"
     ]
   },
   "allyDown": {
     "ally": [
       "Mất một đồng đội!",
       "Báo cáo, có người rơi!",
-      "Đừng để họ ngã vô ích!"
+      "Đừng để họ ngã vô ích!",
+      "Giữ bình tĩnh, tiếp tục bám trận!",
+      "Bọc lót cho nhau, không được vỡ đội hình!"
     ],
     "player": [
       "Không... đồng đội!",
       "Hãy báo thù cho họ.",
-      "Đội hình thiếu một người."
+      "Đội hình thiếu một người.",
+      "Giữ vững, đừng để họ hy sinh vô ích.",
+      "Bình tĩnh, tiếp tục nào, tiếp tục! Đừng để anh em hy sinh vô ích"
     ],
     "enemy": [
       "Mất một, vẫn đủ giết các ngươi.",
       "Kẻ yếu thì phải rơi.",
-      "Mặc kệ nó, tiếp tục!"
+      "Mặc kệ nó, tiếp tục!",
+      "Một kẻ ngã xuống, phi đội khác vào đi",
+      "{enemyNation} ghi công anh bạn."
     ]
   },
   "win": {
     "ally": [
       "Chiến thắng!",
       "Xong việc, về căn cứ!",
-      "Làm tốt lắm, đội trưởng!"
+      "Làm tốt lắm, đội trưởng!",
+      "Khu vực an toàn, toàn đội kiểm tra lại máy!",
+      "Trận này gọn lắm!"
     ],
     "player": [
       "Hoàn thành nhiệm vụ.",
       "Gọn gàng, mọi người.",
-      "Về căn cứ thôi."
+      "Về căn cứ thôi.",
+      "Xong. Cả đội an toàn chứ?",
+      "Làm tốt lắm, về căn cứ."
     ],
     "enemy": [
       "Các ngươi yếu quá.",
       "Đây là kết cục của kẻ cản đường.",
-      "Dọn sạch rồi."
+      "Dọn sạch rồi.",
+      "{enemyNation} không thua.",
+      "Về báo lại: khu này của chúng ta."
     ]
   },
   "lose": {
     "ally": [
       "Rút lui! Không giữ nổi!",
       "Thất bại... ghi nhận.",
-      "Hẹn lần sau."
+      "Hẹn lần sau.",
+      "Bảo toàn lực lượng, rút về điểm tập kết!",
+      "Không sao, chúng ta sẽ lấy lại!"
     ],
     "player": [
       "Rút... lần này thôi.",
       "Sẽ trở lại mạnh hơn.",
-      "Chấp nhận. Lần sau sẽ khác."
+      "Chấp nhận. Lần sau sẽ khác.",
+      "Lùi lại, giữ lại người còn sống.",
+      "Lần sau, đừng mong dễ."
     ],
     "enemy": [
       "Không thể nào...",
       "Ta sẽ trở lại!",
-      "Đủ rồi, rút!"
+      "Đủ rồi, rút!",
+      "Hôm nay thôi... rồi ta sẽ về.",
+      "Rút về tổ chức lại!"
     ]
   }
 }

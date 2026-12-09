@@ -152,7 +152,11 @@ import {
   sanitizeCardShopConfig,
   sanitizeCardShopStock,
 } from './cardShop';
-import { cloneVoiceConfig, sanitizeVoiceConfig } from './voice';
+import {
+  cloneVoiceConfig,
+  isVoiceConfigEqualToOldDefaults,
+  sanitizeVoiceConfig,
+} from './voice';
 import {
   DEFAULT_BANNER_OPACITY_PCT,
   sanitizeBannerOpacityPct,
@@ -1070,6 +1074,7 @@ export function createDefaultAdminConfig(): AdminConfig {
     eventsMonthV1: true,
     merchantEventsV1: true,
     wpWeekMonthsV1: true,
+    voiceV2Applied: true,
     showRawI18nKeys: false,
   };
 }
@@ -1301,6 +1306,22 @@ export function applyEnemyLevelRangesV2Migration(
       },
       rangesV2Applied: true,
     },
+  };
+}
+
+export function sanitizeVoiceV2Applied(raw: unknown): boolean {
+  return raw === true;
+}
+
+export function applyVoiceV2Migration(adminConfig: AdminConfig): AdminConfig {
+  if (adminConfig.voiceV2Applied === true) {
+    return adminConfig;
+  }
+  const cur = sanitizeVoiceConfig(adminConfig.voice);
+  return {
+    ...adminConfig,
+    voice: isVoiceConfigEqualToOldDefaults(cur) ? cloneVoiceConfig() : cur,
+    voiceV2Applied: true,
   };
 }
 
@@ -2199,20 +2220,23 @@ export function migrateSaveData(
     eventsMonthV1: sanitizeEventsMonthV1(rawAdmin.eventsMonthV1),
     merchantEventsV1: sanitizeMerchantEventsV1(rawAdmin.merchantEventsV1),
     wpWeekMonthsV1: sanitizeWpWeekMonthsV1(rawAdmin.wpWeekMonthsV1),
+    voiceV2Applied: sanitizeVoiceV2Applied(rawAdmin.voiceV2Applied),
     showRawI18nKeys: Boolean(rawAdmin.showRawI18nKeys),
   };
-  const adminConfig = applyEnemyLevelRangesV2Migration(
-    applyThreatReinforceOffMigration(
-      applyWpWeekMonthsV1Migration(
-        applyMerchantEventsV1Migration(
-          applyBannerDefaultsV1Migration(
-            applyEventsMonthV1Migration(
-              applyIntelDefaultsV2Migration(
-                applyIntelBagMigration(
-                  applyDefaultSkillMaxV30(
-                    applyDefaultSwitchesOn(rawBuiltAdminConfig)
-                  ),
-                  rawAdmin.prestage
+  const adminConfig = applyVoiceV2Migration(
+    applyEnemyLevelRangesV2Migration(
+      applyThreatReinforceOffMigration(
+        applyWpWeekMonthsV1Migration(
+          applyMerchantEventsV1Migration(
+            applyBannerDefaultsV1Migration(
+              applyEventsMonthV1Migration(
+                applyIntelDefaultsV2Migration(
+                  applyIntelBagMigration(
+                    applyDefaultSkillMaxV30(
+                      applyDefaultSwitchesOn(rawBuiltAdminConfig)
+                    ),
+                    rawAdmin.prestage
+                  )
                 )
               )
             )

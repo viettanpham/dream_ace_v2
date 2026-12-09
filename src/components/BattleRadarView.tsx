@@ -17,12 +17,18 @@ import {
 } from '../data/statusIconMap';
 import { getTeamColorRole, hasStatus } from '../engine/combat';
 import { getRowModifier } from '../engine/formation';
+import { displayUnitName } from '../engine/statusEngine';
+import {
+  formatVoiceLine,
+  resolveVoiceEnemyNation,
+} from '../engine/voice';
 import {
   formatStatusEffectDetail,
   getClassName,
   translate,
   useI18n,
 } from '../i18n';
+import { isVoiceLogEntry } from '../utils/combatLogFormat';
 import { useGameStore } from '../store/useGameStore';
 import type {
   ActiveStatusEffect,
@@ -165,6 +171,77 @@ export interface RowLaneRect {
 export interface RadarZoomedLaneKey {
   side: 'ally' | 'enemy';
   row: CombatRow;
+}
+
+type BubbleSlotSide = 'ally' | 'enemy';
+
+interface QueuedSpeechBubble {
+  id: string;
+  slot: BubbleSlotSide;
+  unitId?: string;
+  actorName: string;
+  actorIsPlayer?: boolean;
+  rawText: string;
+  enqueuedAt: number;
+  isVoiceLog?: boolean;
+}
+
+interface SingleBubbleSlotState {
+  active: QueuedSpeechBubble | null;
+  queue: QueuedSpeechBubble[];
+}
+
+type DualBubbleSlotState = Record<BubbleSlotSide, SingleBubbleSlotState>;
+
+const SPEECH_BUBBLE_STALE_MS = 3000;
+const HIGH_SPEED_BUBBLE_THRESHOLD: BattleSpeed = 5;
+const MAX_BUBBLE_QUEUE_PER_SLOT = 20;
+
+function enqueueSpeechBubbles(
+  prev: DualBubbleSlotState,
+  newItems: QueuedSpeechBubble[]
+): DualBubbleSlotState {
+  const next: DualBubbleSlotState = {
+    ally: { active: prev.ally.active, queue: [...prev.ally.queue] },
+    enemy: { active: prev.enemy.active, queue: [...prev.enemy.queue] },
+  };
+  for (const item of newItems) {
+    const slotState = next[item.slot];
+    if (!slotState.active) {
+      slotState.active = item;
+    } else {
+      if (slotState.queue.length >= MAX_BUBBLE_QUEUE_PER_SLOT) {
+        slotState.queue.shift();
+      }
+      slotState.queue.push(item);
+    }
+  }
+  return next;
+}
+
+function advanceBubbleSlot(
+  prev: DualBubbleSlotState,
+  slot: BubbleSlotSide,
+  expectedActiveId: string,
+  battleSpeed: BattleSpeed
+): DualBubbleSlotState {
+  const cur = prev[slot];
+  if (!cur.active || cur.active.id !== expectedActiveId) {
+    return prev;
+  }
+  const now = Date.now();
+  const isHighSpeed = battleSpeed >= HIGH_SPEED_BUBBLE_THRESHOLD;
+  const remaining = isHighSpeed
+    ? cur.queue.filter((item) => now - item.enqueuedAt <= SPEECH_BUBBLE_STALE_MS)
+    : cur.queue;
+  const [nextActive = null, ...nextQueue] = remaining;
+  return {
+    ...prev,
+    [slot]: {
+      active: nextActive,
+      queue: nextQueue,
+    },
+  };
 }
 
 export type MarkerShapeKind =
@@ -1721,9 +1798,16 @@ export function BattleRadarView({
   const [fadingDefeatIds, setFadingDefeatIds] = useState<string[]>([]);
   const [rowSlides, setRowSlides] = useState<RowSlideEffect[]>([]);
   const [hoveredTargetId, setHoveredTargetId] = useState<string | null>(null);
-  const [visibleBubbleId, setVisibleBubbleId] = useState<string | null>(
-    battle.wingmanChat?.id ?? null
-  );
+  const [bubbleSlots, setBubbleSlots] = useState<DualBubbleSlotState>({
+    ally: { active: null, queue: [] },
+    enemy: { active: null, queue: [] },
+  });
+  const seenVoiceIdsRef = useRef<Set<string>>(new Set());
+  const seenWingmanChatIdsRef = useRef<Set<string>>(new Set());
+  const initializedVoiceMountRef = useRef(false);
+  const prevBubbleBattleKeyRef = useRef<string | null>(null);
+  const battleSpeedRef = useRef<BattleSpeed>(battleSpeed);
+  battleSpeedRef.current = battleSpeed;
   const [zoomedLane, setZoomedLane] = useState<RadarZoomedLaneKey | null>(null);
 
   const effectiveZoomedLane = useMemo(() => {
@@ -1978,19 +2062,174 @@ export function BattleRadarView({
     });
   }, [floatingQueue, vfxConfig.showFloatingNumbers, skipFloatingLabelsForSpeed]);
 
-  // Auto-hide speech bubble after 1.5s cleanly even when rendered standalone
+  // Enqueue incoming voice log entries and wingmanChat into independent ally/enemy slots
   useEffect(() => {
-    const chatId = battle.wingmanChat?.id ?? null;
-    if (!chatId || !speechBubblesEnabled) {
-      setVisibleBubbleId(null);
+    const battleKey = `${battle.sectorId}:${battle.deployedGearId}:${battle.voice?.seed ?? ''}`;
+    if (
+      prevBubbleBattleKeyRef.current !== null &&
+      prevBubbleBattleKeyRef.current !== battleKey
+    ) {
+      seenVoiceIdsRef.current.clear();
+      seenWingmanChatIdsRef.current.clear();
+      initializedVoiceMountRef.current = false;
+      setBubbleSlots({
+        ally: { active: null, queue: [] },
+        enemy: { active: null, queue: [] },
+      });
+    }
+    prevBubbleBattleKeyRef.current = battleKey;
+
+    if (!speechBubblesEnabled) {
+      for (const entry of battle.log) {
+        if (isVoiceLogEntry(entry)) {
+          seenVoiceIdsRef.current.add(entry.id);
+        }
+      }
+      if (battle.wingmanChat) {
+        seenWingmanChatIdsRef.current.add(battle.wingmanChat.id);
+      }
+      initializedVoiceMountRef.current = true;
+      setBubbleSlots((prev) =>
+        prev.ally.active ||
+        prev.ally.queue.length > 0 ||
+        prev.enemy.active ||
+        prev.enemy.queue.length > 0
+          ? {
+              ally: { active: null, queue: [] },
+              enemy: { active: null, queue: [] },
+            }
+          : prev
+      );
       return;
     }
-    setVisibleBubbleId(chatId);
+
+    const now = Date.now();
+    const newItems: QueuedSpeechBubble[] = [];
+
+    if (!initializedVoiceMountRef.current) {
+      initializedVoiceMountRef.current = true;
+      const currentRoundVoice: typeof battle.log = [];
+      for (const entry of battle.log) {
+        if (!isVoiceLogEntry(entry)) continue;
+        seenVoiceIdsRef.current.add(entry.id);
+        if (entry.round === battle.round) {
+          currentRoundVoice.push(entry);
+        }
+      }
+      const allyInitial = currentRoundVoice
+        .filter((e) => e.actorSide !== 'enemy')
+        .slice(-4);
+      const enemyInitial = currentRoundVoice
+        .filter((e) => e.actorSide === 'enemy')
+        .slice(-4);
+      for (const entry of [...allyInitial, ...enemyInitial]) {
+        const slot: BubbleSlotSide =
+          entry.actorSide === 'enemy' ? 'enemy' : 'ally';
+        const rawLine = String(entry.params?.line ?? '');
+        if (!rawLine) continue;
+        const unitId =
+          typeof entry.params?.actorId === 'string'
+            ? entry.params.actorId
+            : undefined;
+        newItems.push({
+          id: entry.id,
+          slot,
+          unitId,
+          actorName: String(entry.params?.actor ?? entry.actorName ?? ''),
+          actorIsPlayer: entry.actorIsPlayer,
+          rawText: rawLine,
+          enqueuedAt: now,
+          isVoiceLog: true,
+        });
+      }
+    } else {
+      for (const entry of battle.log) {
+        if (!isVoiceLogEntry(entry) || seenVoiceIdsRef.current.has(entry.id)) {
+          continue;
+        }
+        seenVoiceIdsRef.current.add(entry.id);
+        const slot: BubbleSlotSide =
+          entry.actorSide === 'enemy' ? 'enemy' : 'ally';
+        const rawLine = String(entry.params?.line ?? '');
+        if (!rawLine) continue;
+        const unitId =
+          typeof entry.params?.actorId === 'string'
+            ? entry.params.actorId
+            : undefined;
+        newItems.push({
+          id: entry.id,
+          slot,
+          unitId,
+          actorName: String(entry.params?.actor ?? entry.actorName ?? ''),
+          actorIsPlayer: entry.actorIsPlayer,
+          rawText: rawLine,
+          enqueuedAt: now,
+          isVoiceLog: true,
+        });
+      }
+    }
+
+    if (
+      battle.wingmanChat &&
+      !seenWingmanChatIdsRef.current.has(battle.wingmanChat.id)
+    ) {
+      seenWingmanChatIdsRef.current.add(battle.wingmanChat.id);
+      newItems.push({
+        id: battle.wingmanChat.id,
+        slot: 'ally',
+        unitId: battle.wingmanChat.unitId,
+        actorName: battle.wingmanChat.unitName,
+        rawText: t(battle.wingmanChat.textKey as Parameters<typeof t>[0]),
+        enqueuedAt: now,
+      });
+    }
+
+    if (newItems.length > 0) {
+      setBubbleSlots((prev) => enqueueSpeechBubbles(prev, newItems));
+    }
+  }, [
+    battle.sectorId,
+    battle.deployedGearId,
+    battle.voice?.seed,
+    battle.round,
+    battle.log,
+    battle.wingmanChat,
+    speechBubblesEnabled,
+    t,
+  ]);
+
+  // Independent per-slot timer: each bubble stays for SPEECH_BUBBLE_DURATION_MS, then advances queue
+  const allyActiveBubbleId = bubbleSlots.ally.active?.id ?? null;
+  useEffect(() => {
+    if (!speechBubblesEnabled || !allyActiveBubbleId) return;
     const timer = window.setTimeout(() => {
-      setVisibleBubbleId((cur) => (cur === chatId ? null : cur));
+      setBubbleSlots((prev) =>
+        advanceBubbleSlot(
+          prev,
+          'ally',
+          allyActiveBubbleId,
+          battleSpeedRef.current
+        )
+      );
     }, SPEECH_BUBBLE_DURATION_MS);
     return () => window.clearTimeout(timer);
-  }, [battle.wingmanChat?.id, speechBubblesEnabled]);
+  }, [allyActiveBubbleId, speechBubblesEnabled]);
+
+  const enemyActiveBubbleId = bubbleSlots.enemy.active?.id ?? null;
+  useEffect(() => {
+    if (!speechBubblesEnabled || !enemyActiveBubbleId) return;
+    const timer = window.setTimeout(() => {
+      setBubbleSlots((prev) =>
+        advanceBubbleSlot(
+          prev,
+          'enemy',
+          enemyActiveBubbleId,
+          battleSpeedRef.current
+        )
+      );
+    }, SPEECH_BUBBLE_DURATION_MS);
+    return () => window.clearTimeout(timer);
+  }, [enemyActiveBubbleId, speechBubblesEnabled]);
 
   useEffect(() => {
     return () => {
@@ -2628,43 +2867,89 @@ export function BattleRadarView({
     hasSingleAllySkill,
   ]);
 
-  // Compact speech bubble (single short line <= 28 chars, collision-avoiding anchor, auto-hides after 1.5s, toggleable)
-  const activeBubble = useMemo(() => {
-    if (
-      !speechBubblesEnabled ||
-      !battle.wingmanChat ||
-      visibleBubbleId !== battle.wingmanChat.id
-    ) {
+  // Compact dual-slot speech bubbles (ally/player + enemy, <= 28 chars, collision-avoiding anchor, per-slot queue, toggleable)
+  const activeBubbles = useMemo(() => {
+    if (!speechBubblesEnabled) return [];
+    const resolveSlotUnit = (item: QueuedSpeechBubble | null) => {
+      if (!item) return null;
+      if (item.unitId) {
+        const exact = battle.units.find(
+          (u) => u.id === item.unitId && u.alive
+        );
+        if (exact) return exact;
+        if (!item.isVoiceLog) return null;
+      }
+      if (item.actorIsPlayer) {
+        const player = battle.units.find((u) => u.isPlayer && u.alive);
+        if (player) return player;
+      }
+      const byName = battle.units.find(
+        (u) =>
+          u.side === item.slot &&
+          u.alive &&
+          (u.name === item.actorName ||
+            displayUnitName(u, 'ally') === item.actorName)
+      );
+      if (byName) return byName;
+      if (item.isVoiceLog) {
+        return (
+          battle.units.find((u) => u.side === item.slot && u.alive) ?? null
+        );
+      }
       return null;
-    }
-    const unit = battle.units.find(
-      (u) => u.id === battle.wingmanChat?.unitId && u.alive
-    );
-    if (!unit) return null;
-    const anchor = computeSpeechBubbleAnchor(unit.id, posMap, vw, vh);
-    if (!anchor) return null;
-    const rawMsg = t(battle.wingmanChat.textKey as Parameters<typeof t>[0]);
-    const text = formatSpeechBubbleText(
-      unit.name,
-      rawMsg,
-      SPEECH_BUBBLE_MAX_CHARS
-    );
-    return {
-      id: battle.wingmanChat.id,
-      text,
-      fullText: `${unit.name}: ${rawMsg}`,
-      leftPct: anchor.leftPct,
-      topPct: anchor.topPct,
     };
+
+    const enemyNation = resolveVoiceEnemyNation(battle.voice);
+    const result: Array<{
+      id: string;
+      slot: BubbleSlotSide;
+      text: string;
+      fullText: string;
+      leftPct: number;
+      topPct: number;
+    }> = [];
+    const occupied: Array<{ leftPct: number; topPct: number }> = [];
+
+    for (const slot of ['ally', 'enemy'] as const) {
+      const item = bubbleSlots[slot].active;
+      const unit = resolveSlotUnit(item);
+      if (!item || !unit) continue;
+      const anchor = computeSpeechBubbleAnchor(
+        unit.id,
+        posMap,
+        vw,
+        vh,
+        occupied
+      );
+      if (!anchor) continue;
+      occupied.push(anchor);
+      const resolvedMsg = item.rawText.includes('{enemyNation}')
+        ? formatVoiceLine(item.rawText, enemyNation)
+        : item.rawText;
+      const text = formatSpeechBubbleText(
+        unit.name,
+        resolvedMsg,
+        SPEECH_BUBBLE_MAX_CHARS
+      );
+      result.push({
+        id: item.id,
+        slot,
+        text,
+        fullText: `${unit.name}: ${resolvedMsg}`,
+        leftPct: anchor.leftPct,
+        topPct: anchor.topPct,
+      });
+    }
+
+    return result;
   }, [
     speechBubblesEnabled,
-    battle.wingmanChat,
+    bubbleSlots,
     battle.units,
-    visibleBubbleId,
+    battle.voice,
     posMap,
     vw,
     vh,
-    t,
   ]);
 
   const getRowLabel = (row: CombatRow) =>
@@ -3678,14 +3963,16 @@ export function BattleRadarView({
         </div>
       )}
 
-      {/* Compact Single-Line Unit Speech Bubble (<= 28 chars, collision-avoiding, 1.5s auto-hide, toggleable) */}
-      {activeBubble && (
+      {/* Compact Single-Line Unit Speech Bubbles (ally/player + enemy slots, <= 28 chars, collision-avoiding, 1.5s auto-hide, toggleable) */}
+      {activeBubbles.map((bubble) => (
         <div
+          key={bubble.slot}
           data-testid="radar-speech-bubble"
-          title={activeBubble.fullText}
+          data-side={bubble.slot}
+          title={bubble.fullText}
           style={{
-            left: `${activeBubble.leftPct}%`,
-            top: `${activeBubble.topPct}%`,
+            left: `${bubble.leftPct}%`,
+            top: `${bubble.topPct}%`,
           }}
           className="pointer-events-none absolute z-30 -translate-x-1/2 max-w-[205px] rounded-md border border-sky-400/65 bg-[#071322]/94 px-2 py-0.5 shadow-md flex items-center gap-1 whitespace-nowrap"
         >
@@ -3694,10 +3981,10 @@ export function BattleRadarView({
             data-testid="radar-speech-bubble-text"
             className="text-[12px] leading-tight font-medium text-sky-100 truncate"
           >
-            {activeBubble.text}
+            {bubble.text}
           </span>
         </div>
-      )}
+      ))}
     </div>
   );
 }

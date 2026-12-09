@@ -1,7 +1,8 @@
 import { BALANCE_CONFIG, getMaxLevel } from '../data/balance';
 import { MECH_CLASS_LIST } from '../data/classes';
 import { SUPPLY_TEMPLATES } from '../data/consumables';
-import { getMapNodeById, getSectorById } from '../data/maps';
+import { getActiveMap, getMapNodeById, getSectorById } from '../data/maps';
+import { getEnemyNationName } from '../utils/battleDisplay';
 import {
   ALLY_PILOT_POOL,
   ENEMY_ARCHETYPE_DEFS,
@@ -1003,7 +1004,11 @@ export function createInitialBattleState(
       active: prestageCfg.enabled,
       appliedByUnit: prestageResult.appliedByUnit,
     },
-    voice: createInitialBattleVoiceState(voiceSeed, voiceConfig),
+    voice: createInitialBattleVoiceState(
+      voiceSeed,
+      voiceConfig,
+      getEnemyNationName(pilot, adminConfig?.mapPack, getActiveMap())
+    ),
     ...(battleLifeInfo ? { lifeInfo: battleLifeInfo } : {}),
     ...(activeEvents.length > 0
       ? { activeEventIds: activeEvents.map((ev) => ev.id) }
