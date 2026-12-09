@@ -1125,3 +1125,11 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/engine/mapGenerator.ts — BATCH-11 added `buildNameTagMap()`, `pickBaseNameForType()`, and moved `generateMapPack()` name assignment after `baseType` rolling using per-node seeded sub-rng
 - src/engine/__tests__/{formation,formationCapA,formRow1,admTune1}.test.ts — BATCH-11 updated stale `50/50/50` default expectations to `25/25/30`
 - src/components/__tests__/batch11.test.tsx — BATCH-11 added 5 tests (formation defaults & migration preservation, banner click jump vs × close, hidden-sector non-button guard, type-tagged picker & fallback, seed layout/baseType invariance)
+
+- src/components/command/BaseInfoDialog.tsx — BATCH-12 added read-only `BaseInfoDialog` (`z-[90]` in battle, single `"Đóng"` button, `canSeeIntel` / `"Chưa có tình báo"` hidden-base guard)
+- src/components/command/BaseLinkChip.tsx — BATCH-12 removed `!inBattle`/`!readOnly` gating and map jump; clicking always opens `BaseInfoDialog`
+- src/components/mapStatusBadges.ts — BATCH-12 added shared `getBaseMapStatusBadges()` helper (`pirate`, `contested`, `underAttack`, `notAdjacent`, `isVisible()` guard)
+- src/components/MapView.tsx — BATCH-12 wired SVG node markers and `map-list-card-*` status badge row to shared `getBaseMapStatusBadges()`
+- src/i18n/vi.ts — BATCH-12 added `command.infoDialog.*` and `map.statusBadge.*` Vietnamese strings
+- src/i18n/en.ts — BATCH-12 added `command.infoDialog.*` and `map.statusBadge.*` English strings
+- src/components/__tests__/batch12.test.tsx — BATCH-12 added 3 UI tests (in-battle/readOnly `BaseInfoDialog`, unseen hostile `"Chưa có tình báo"` guard, pirate map card `"Cướp biển"` badge)

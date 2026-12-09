@@ -62,7 +62,7 @@ import {
   neighbours,
   pickDefaultBattle,
 } from '../engine/frontline';
-import { getActivePirateIncidentForNode } from '../engine/pirates';
+import { getBaseMapStatusBadges } from './mapStatusBadges';
 import {
   computeBaseRepairAmount,
   computeBaseRepairCost,
@@ -2709,14 +2709,23 @@ export function MapView() {
               const tokenShape = getTokenShapeForBaseType(sector.baseType);
               const isSquare = tokenShape === 'square';
               const scale = adminConfig.battleSizeOverride ?? sector.squadSize;
-              const pirateIncident = getActivePirateIncidentForNode(
+              const statusBadges = getBaseMapStatusBadges(
                 pilot,
                 sector.id,
-                adminConfig.pirates
+                adminConfig
               );
-              const pirateMonthsLeft = pirateIncident
-                ? Math.max(1, pirateIncident.expiresMonth - pilot.campaignMonth)
-                : 0;
+              const pirateBadge = statusBadges.find((b) => b.kind === 'pirate');
+              const pirateIncident = pirateBadge?.pirateIncident ?? null;
+              const pirateMonthsLeft = pirateBadge?.pirateMonthsLeft ?? 0;
+              const isContestedBadge = statusBadges.some(
+                (b) => b.kind === 'contested'
+              );
+              const isUnderAttackBadge = statusBadges.some(
+                (b) => b.kind === 'underAttack'
+              );
+              const isNotAdjacentBadge = statusBadges.some(
+                (b) => b.kind === 'notAdjacent'
+              );
               const nodeSiege = getBaseSiege(
                 baseState,
                 sector.baseType,
@@ -2737,16 +2746,16 @@ export function MapView() {
                   key={sector.id}
                   data-testid={`map-node-${sector.id}`}
                   data-state={nodeState}
-                  opacity={nodeState === 'locked' ? 0.45 : undefined}
+                  opacity={isNotAdjacentBadge ? 0.45 : undefined}
                   onClick={() => handleSelectSector(sector.id)}
                   className={
-                    nodeState === 'locked'
+                    isNotAdjacentBadge
                       ? 'cursor-pointer opacity-45'
                       : 'cursor-pointer'
                   }
                 >
                   {/* Contested Node Orange 2px Slow Pulse Ring */}
-                  {nodeState === 'contested' &&
+                  {isContestedBadge &&
                     (isSquare ? (
                       <rect
                         data-testid={`map-node-contested-ring-${sector.id}`}
@@ -2774,7 +2783,7 @@ export function MapView() {
                     ))}
 
                   {/* Pulsing Under Attack Warning Halo */}
-                  {baseState.underAttack &&
+                  {isUnderAttackBadge &&
                     (isSquare ? (
                       <rect
                         x={pos.x - 28}
@@ -2981,7 +2990,7 @@ export function MapView() {
                   </g>
 
                   {/* Under Attack Countdown Pill (Top-Right) */}
-                  {baseState.underAttack && (
+                  {isUnderAttackBadge && (
                     <g transform={`translate(${pos.x + 18}, ${pos.y - 22})`}>
                       <rect
                         x="-18"
@@ -3472,13 +3481,75 @@ export function MapView() {
                                   · <Skull className="w-3 h-3" /> BOSS
                                 </span>
                               )}
-                              {st.underAttack && (
-                                <span className="px-1.5 py-0.5 rounded bg-red-500/20 border border-red-500/60 text-red-200 font-semibold">
-                                  {t('map.underAttack', {
-                                    months: st.attackCountdownMonths,
-                                  })}
-                                </span>
-                              )}
+                              {getBaseMapStatusBadges(
+                                pilot,
+                                sector.id,
+                                adminConfig
+                              ).map((badge) => {
+                                if (badge.kind === 'pirate') {
+                                  return (
+                                    <span
+                                      key={badge.kind}
+                                      data-testid={`map-card-pirate-${sector.id}`}
+                                      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-rose-950/80 border border-rose-500/60 text-rose-200 font-semibold"
+                                    >
+                                      <Skull
+                                        className="w-3 h-3 shrink-0"
+                                        aria-hidden="true"
+                                      />
+                                      <span>{t(badge.labelKey)}</span>
+                                    </span>
+                                  );
+                                }
+                                if (badge.kind === 'contested') {
+                                  return (
+                                    <span
+                                      key={badge.kind}
+                                      data-testid={`map-card-contested-${sector.id}`}
+                                      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-500/60 text-amber-200 font-semibold"
+                                    >
+                                      <Swords
+                                        className="w-3 h-3 shrink-0"
+                                        aria-hidden="true"
+                                      />
+                                      <span>{t(badge.labelKey)}</span>
+                                    </span>
+                                  );
+                                }
+                                if (badge.kind === 'underAttack') {
+                                  return (
+                                    <span
+                                      key={badge.kind}
+                                      data-testid={`map-card-attack-${sector.id}`}
+                                      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-red-500/20 border border-red-500/60 text-red-200 font-semibold"
+                                    >
+                                      <AlertTriangle
+                                        className="w-3 h-3 shrink-0"
+                                        aria-hidden="true"
+                                      />
+                                      <span>
+                                        {badge.attackCountdownMonths &&
+                                        badge.attackCountdownMonths > 0
+                                          ? `${t(badge.labelKey)} (${badge.attackCountdownMonths}m)`
+                                          : t(badge.labelKey)}
+                                      </span>
+                                    </span>
+                                  );
+                                }
+                                return (
+                                  <span
+                                    key={badge.kind}
+                                    data-testid={`map-card-locked-${sector.id}`}
+                                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-800/80 border border-slate-600/70 text-slate-300 font-semibold"
+                                  >
+                                    <Lock
+                                      className="w-3 h-3 shrink-0"
+                                      aria-hidden="true"
+                                    />
+                                    <span>{t(badge.labelKey)}</span>
+                                  </span>
+                                );
+                              })}
                               {st.faction === 'allied' &&
                                 st.status === 'damaged' && (
                                   <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-500/50 text-amber-200 font-semibold">
