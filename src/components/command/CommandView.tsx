@@ -1,6 +1,10 @@
 import { Landmark } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { sanitizeBaseLifeConfig } from '../../engine/baseLifeConfig';
+import {
+  isIntelMerchantPresent,
+  sanitizePilotIntelMerchant,
+} from '../../engine/intelMerchant';
 import { sanitizeNationConfig } from '../../engine/nationConfig';
 import { useI18n } from '../../i18n';
 import type { TranslationKey } from '../../i18n/en';
@@ -79,7 +83,11 @@ export const COMMAND_TABS: readonly CommandTabConfig[] = [
     hasContent: true,
     isEnabled: ({ adminConfig }) => {
       const nation = sanitizeNationConfig(adminConfig?.nation);
-      return nation.switches.enemyLeaders || nation.switches.enemyManagers;
+      return (
+        nation.switches.enemyLeaders ||
+        nation.switches.enemyManagers ||
+        nation.switches.intelMerchant
+      );
     },
   },
   { id: 'log', labelKey: 'command.tab.log', hasContent: true },
@@ -111,6 +119,14 @@ export function CommandView() {
     }
     return count;
   }, [adminConfig?.nation, pilot.nationInbox]);
+
+  const merchantPresent = useMemo(() => {
+    const nation = sanitizeNationConfig(adminConfig?.nation);
+    if (!nation.switches.intelMerchant) return false;
+    return isIntelMerchantPresent(
+      sanitizePilotIntelMerchant(pilot.intelMerchant)
+    );
+  }, [adminConfig?.nation, pilot.intelMerchant]);
 
   const currentTabId: CommandTabId = visibleTabs.some(
     (tab) => tab.id === activeSubTab
@@ -162,6 +178,13 @@ export function CommandView() {
                       {openInboxCount}
                     </span>
                   )}
+                  {tab.id === 'intel' && merchantPresent && (
+                    <span
+                      data-testid="command-tab-intel-dot"
+                      className="w-2 h-2 rounded-full bg-rose-600 shrink-0"
+                      aria-hidden="true"
+                    />
+                  )}
                 </button>
               );
             })}
@@ -170,7 +193,10 @@ export function CommandView() {
 
         <div className="min-w-0">
           {currentTabId === 'overview' && (
-            <CommandOverviewTab onOpenLog={() => setActiveSubTab('log')} />
+            <CommandOverviewTab
+              onOpenLog={() => setActiveSubTab('log')}
+              onOpenIntel={() => setActiveSubTab('intel')}
+            />
           )}
           {currentTabId === 'events' && <CommandEventsTab />}
           {currentTabId === 'fund' && <CommandFundTab />}

@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import {
   DOMAIN_COLOR,
   ENEMY_ACCENT,
@@ -19,13 +19,38 @@ import {
   type EnemyIntelLevel,
 } from '../../engine/enemyFaction';
 import { buildHostileBaseIntelLines } from '../../engine/enemyBaseIntel';
-import { getSectorFaction } from '../../engine/frontline';
-import { sanitizeNationConfig } from '../../engine/nationConfig';
+import { getActiveEvents } from '../../engine/events';
+import { getSectorFaction, isVisible } from '../../engine/frontline';
+import {
+  getSummonStatus,
+  isIntelMerchantPresent,
+  sanitizePilotIntelMerchant,
+} from '../../engine/intelMerchant';
+import {
+  sanitizeIntelMerchantConfig,
+  sanitizeNationConfig,
+} from '../../engine/nationConfig';
+import {
+  getDerivedSecondsPerDay,
+  sanitizeWorldTimeConfig,
+} from '../../engine/worldClock';
 import { useI18n } from '../../i18n';
 import type { TranslationKey } from '../../i18n/en';
 import { useGameStore } from '../../store/useGameStore';
-import type { NationConfig, PilotAccount } from '../../types/game';
+import type {
+  BuyIntelItemReason,
+  IntelMerchantItemKind,
+  IntelMerchantPayer,
+  NationConfig,
+  PilotAccount,
+} from '../../types/game';
+import {
+  formatDurationHuman,
+  formatEventWorldDays,
+  getEventLocalizedName,
+} from '../../utils/eventUi';
 import { formatWorldTermRange } from '../../utils/worldDateFormat';
+import { formatWorldDuration } from '../../utils/worldClockView';
 import { PilotThumbImage, useRosterThumbLookup } from '../library/PilotThumbImage';
 import { BaseLinkChip, safeGetSectorDisplayName } from './BaseLinkChip';
 
@@ -171,20 +196,132 @@ export function EnemyLeaderCard({
   );
 }
 
+type BuyFeedbackState =
+  | {
+      ok: true;
+      kind: IntelMerchantItemKind;
+      sectorId?: string;
+      days: number;
+    }
+  | {
+      ok: false;
+      reason: BuyIntelItemReason;
+    };
+
 export function CommandIntelTab() {
   const { lang, t } = useI18n();
   const pilot = useGameStore((s) => s.pilot);
   const adminConfig = useGameStore((s) => s.adminConfig);
+  const buyIntelItem = useGameStore((s) => s.buyIntelItem);
+  const summonIntelMerchant = useGameStore((s) => s.summonIntelMerchant);
   const getThumbUrls = useRosterThumbLookup();
+
+  const [payer, setPayer] = useState<IntelMerchantPayer>('nation');
+  const [buyFeedback, setBuyFeedback] = useState<BuyFeedbackState | null>(null);
 
   const nationCfg = useMemo(
     () => sanitizeNationConfig(adminConfig?.nation),
     [adminConfig?.nation]
   );
+  const merchantCfg = useMemo(
+    () => sanitizeIntelMerchantConfig(nationCfg.intelMerchant),
+    [nationCfg.intelMerchant]
+  );
 
+  const locale = lang === 'vi' ? 'vi-VN' : 'en-US';
+  const showMerchant = nationCfg.switches.intelMerchant;
   const showEnemyLeaders = nationCfg.switches.enemyLeaders;
   const showEnemyManagers = nationCfg.switches.enemyManagers;
   const worldDay = Math.max(0, Math.floor(pilot.worldClock?.worldDay ?? 0));
+  const worldTimeCfg = sanitizeWorldTimeConfig(adminConfig?.worldTime);
+  const secondsPerDay = getDerivedSecondsPerDay(adminConfig?.worldTime);
+
+  const merchantState = useMemo(
+    () => sanitizePilotIntelMerchant(pilot.intelMerchant),
+    [pilot.intelMerchant]
+  );
+  const merchantPresent = showMerchant && isIntelMerchantPresent(merchantState);
+  const hasNationPayer = pilot.nationWp !== undefined;
+  const effectivePayer: IntelMerchantPayer = hasNationPayer ? payer : 'commander';
+  const availCr =
+    effectivePayer === 'nation'
+      ? Math.max(0, Math.floor(pilot.nationFund ?? 0))
+      : Math.max(0, Math.floor(pilot.credits ?? 0));
+  const availWp =
+    effectivePayer === 'nation'
+      ? Math.max(0, Math.floor(pilot.nationWp ?? 0))
+      : Math.max(0, Math.floor(pilot.warPoints ?? 0));
+
+  const merchantDaysLeft =
+    merchantPresent && merchantState?.leaveDay !== undefined
+      ? Math.max(0, Math.floor(merchantState.leaveDay) - worldDay)
+      : 0;
+  const merchantRealText = pilot.worldClock?.paused
+    ? t('command.intel.merchant.clockPaused')
+    : t('command.intel.merchant.realApprox', {
+        time: formatDurationHuman(
+          merchantDaysLeft * secondsPerDay * 1000,
+          lang
+        ),
+      });
+
+  const merchantEventChips = useMemo(() => {
+    if (!showMerchant) return [];
+    const active = getActiveEvents(
+      { pilot, adminConfig, worldDay },
+      Date.now()
+    );
+    const chips: Array<{ key: string; label: string }> = [];
+    for (const ev of active) {
+      const name = getEventLocalizedName(ev, lang);
+      for (const mod of ev.modifiers) {
+        if (mod.target === 'merchantUpgradePct' && mod.percent > 0) {
+          const pct = Math.round(mod.percent * 100) / 100;
+          chips.push({
+            key: `${ev.id}-${mod.target}`,
+            label: t('command.intel.merchant.eventUpgrade', { name, pct }),
+          });
+        } else if (mod.target === 'merchantExtraItems' && mod.percent > 0) {
+          const extra = Math.round(mod.percent);
+          chips.push({
+            key: `${ev.id}-${mod.target}`,
+            label:
+              extra >= 2
+                ? t('command.intel.merchant.eventExtraRange', {
+                    name,
+                    max: extra,
+                  })
+                : t('command.intel.merchant.eventExtraExact', {
+                    name,
+                    signed: `+${extra}`,
+                  }),
+          });
+        }
+      }
+    }
+    return chips;
+  }, [showMerchant, pilot, adminConfig, worldDay, lang, t]);
+
+  const handleBuyItem = (
+    itemId: string,
+    kind: IntelMerchantItemKind,
+    sectorId?: string
+  ) => {
+    const res = buyIntelItem(itemId, effectivePayer);
+    if (res.ok) {
+      setBuyFeedback({
+        ok: true,
+        kind: res.item?.kind ?? kind,
+        sectorId: res.item?.sectorId ?? sectorId,
+        days: merchantCfg.durationDays[res.item?.kind ?? kind],
+      });
+    } else {
+      setBuyFeedback({
+        ok: false,
+        reason: res.reason ?? 'not_found',
+      });
+    }
+  };
 
   const factionName =
     pilot.enemyFaction?.name ??
@@ -232,6 +369,362 @@ export function CommandIntelTab() {
 
   return (
     <div data-testid="command-intel-tab" className="flex flex-col gap-4 min-w-0">
+      {/* Intel Merchant card (when switch ON) */}
+      {showMerchant && (
+        <section
+          data-testid="intel-merchant-card"
+          className="rounded-lg border border-amber-500/40 bg-slate-900/85 p-3.5 sm:p-4 flex flex-col gap-3 min-w-0"
+        >
+          {merchantPresent && merchantState ? (
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+                <h2
+                  data-testid="intel-merchant-header"
+                  className="text-sm sm:text-base font-bold text-amber-200 break-words"
+                >
+                  {t('command.intel.merchant.presentHeader', {
+                    worldLeft: formatWorldDuration(merchantDaysLeft, lang),
+                    realPart: merchantRealText,
+                  })}
+                </h2>
+              </div>
+
+              {merchantEventChips.length > 0 && (
+                <div
+                  data-testid="intel-merchant-events"
+                  className="flex flex-wrap items-center gap-1.5 min-w-0"
+                >
+                  {merchantEventChips.map((chip) => (
+                    <span
+                      key={chip.key}
+                      data-testid={`intel-merchant-event-${chip.key}`}
+                      className="px-2 py-0.5 rounded border border-cyan-500/40 bg-cyan-500/10 text-[11px] font-medium text-cyan-200 break-words"
+                    >
+                      {chip.label}
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              {/* Payer choice chips */}
+              <div className="flex flex-col gap-1.5 min-w-0">
+                <span className="text-[11px] uppercase tracking-wider text-slate-400">
+                  {t('command.intel.merchant.payerLabel')}
+                </span>
+                <div className="flex flex-wrap items-center gap-2 min-w-0">
+                  {hasNationPayer && (
+                    <button
+                      type="button"
+                      data-testid="intel-merchant-payer-nation"
+                      aria-pressed={effectivePayer === 'nation'}
+                      onClick={() => setPayer('nation')}
+                      className={`min-h-[44px] md:min-h-[32px] px-3 py-1.5 rounded border text-xs font-medium font-mono-nums transition-colors cursor-pointer break-words text-left max-w-full ${
+                        effectivePayer === 'nation'
+                          ? 'bg-amber-500/20 border-amber-400 text-amber-100'
+                          : 'bg-slate-950/70 border-slate-700 text-slate-300 hover:bg-slate-800/80'
+                      }`}
+                    >
+                      {t('command.intel.merchant.payerNation', {
+                        cr: Math.max(
+                          0,
+                          Math.round(pilot.nationFund ?? 0)
+                        ).toLocaleString(locale),
+                        wp: Math.max(
+                          0,
+                          Math.round(pilot.nationWp ?? 0)
+                        ).toLocaleString(locale),
+                      })}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    data-testid="intel-merchant-payer-commander"
+                    aria-pressed={effectivePayer === 'commander'}
+                    onClick={() => setPayer('commander')}
+                    className={`min-h-[44px] md:min-h-[32px] px-3 py-1.5 rounded border text-xs font-medium font-mono-nums transition-colors cursor-pointer break-words text-left max-w-full ${
+                      effectivePayer === 'commander'
+                        ? 'bg-amber-500/20 border-amber-400 text-amber-100'
+                        : 'bg-slate-950/70 border-slate-700 text-slate-300 hover:bg-slate-800/80'
+                    }`}
+                  >
+                    {t('command.intel.merchant.payerCommander', {
+                      cr: Math.max(
+                        0,
+                        Math.round(pilot.credits ?? 0)
+                      ).toLocaleString(locale),
+                      wp: Math.max(
+                        0,
+                        Math.round(pilot.warPoints ?? 0)
+                      ).toLocaleString(locale),
+                    })}
+                  </button>
+                </div>
+              </div>
+
+              {/* Item rows */}
+              <div className="flex flex-col gap-2 min-w-0">
+                {merchantState.items.map((item) => {
+                  const isLeader = item.kind === 'leader';
+                  const levelNum = item.kind === 'l3' ? 3 : 2;
+                  const sectorVis =
+                    !isLeader && item.sectorId
+                      ? isVisible(pilot, item.sectorId)
+                      : false;
+                  const rowTitle = isLeader
+                    ? t('command.intel.merchant.itemLeader')
+                    : sectorVis && item.sectorId
+                      ? t('command.intel.merchant.itemBaseVisible', {
+                          level: levelNum,
+                          name: safeGetSectorDisplayName(lang, item.sectorId),
+                        })
+                      : typeof item.hops === 'number'
+                        ? t('command.intel.merchant.itemBaseHops', {
+                            level: levelNum,
+                            hops: item.hops,
+                          })
+                        : t('command.intel.merchant.itemBaseUnknown', {
+                            level: levelNum,
+                          });
+                  const durDays = merchantCfg.durationDays[item.kind];
+                  const priceCr = Math.max(0, Math.round(item.priceCr));
+                  const priceWp = Math.max(0, Math.round(item.priceWp));
+                  const shortCr = Math.max(0, priceCr - availCr);
+                  const shortWp = Math.max(0, priceWp - availWp);
+                  const isShort = shortCr > 0 || shortWp > 0;
+                  const shortageParts: string[] = [];
+                  if (shortCr > 0) {
+                    shortageParts.push(
+                      t('command.intel.merchant.shortCr', {
+                        amount: shortCr.toLocaleString(locale),
+                      })
+                    );
+                  }
+                  if (shortWp > 0) {
+                    shortageParts.push(
+                      t('command.intel.merchant.shortWp', {
+                        amount: shortWp.toLocaleString(locale),
+                      })
+                    );
+                  }
+
+                  return (
+                    <div
+                      key={item.id}
+                      data-testid={`intel-merchant-item-${item.id}`}
+                      className={`rounded-md border p-2.5 sm:p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 min-w-0 ${
+                        item.sold
+                          ? 'border-slate-800/70 bg-slate-950/40 opacity-65'
+                          : 'border-slate-800 bg-slate-950/70'
+                      }`}
+                    >
+                      <div className="flex flex-col gap-0.5 min-w-0">
+                        <div className="text-xs sm:text-sm font-semibold text-slate-100 break-words">
+                          {rowTitle}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-slate-300 font-mono-nums">
+                          <span className="text-cyan-300">
+                            {t('command.intel.merchant.itemDuration', {
+                              days: durDays,
+                            })}
+                          </span>
+                          <span className="text-slate-600" aria-hidden="true">
+                            ·
+                          </span>
+                          <span className="text-amber-300">
+                            {t('command.intel.merchant.itemPrice', {
+                              cr: priceCr.toLocaleString(locale),
+                              wp: priceWp.toLocaleString(locale),
+                            })}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        {item.sold ? (
+                          <span
+                            data-testid={`intel-merchant-sold-${item.id}`}
+                            className="px-2.5 py-1 rounded border border-slate-700 bg-slate-900 text-xs font-medium text-slate-400"
+                          >
+                            {t('command.intel.merchant.soldBadge')}
+                          </span>
+                        ) : (
+                          <>
+                            {isShort && (
+                              <span
+                                data-testid={`intel-merchant-shortage-${item.id}`}
+                                className="text-xs text-rose-300 font-mono-nums"
+                              >
+                                {shortageParts.join(' · ')}
+                              </span>
+                            )}
+                            <button
+                              type="button"
+                              data-testid={`intel-merchant-buy-${item.id}`}
+                              disabled={isShort}
+                              onClick={() =>
+                                handleBuyItem(item.id, item.kind, item.sectorId)
+                              }
+                              className={`min-h-[44px] md:min-h-[32px] px-3.5 py-1 rounded border text-xs font-semibold transition-colors ${
+                                isShort
+                                  ? 'border-slate-700 bg-slate-900 text-slate-500 cursor-not-allowed'
+                                  : 'border-amber-400/70 bg-amber-500/20 hover:bg-amber-500/30 text-amber-100 cursor-pointer'
+                              }`}
+                            >
+                              {t('command.intel.merchant.buyBtn')}
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </>
+          ) : (
+            (() => {
+              const pauseDaysLeft =
+                merchantState?.pauseUntilDay !== undefined &&
+                merchantState.pauseUntilDay > worldDay
+                  ? merchantState.pauseUntilDay - worldDay
+                  : 0;
+              const summonStatus = merchantCfg.summon.enabled
+                ? getSummonStatus(pilot, worldDay, adminConfig)
+                : null;
+              const summonRealPart =
+                summonStatus && !summonStatus.ready
+                  ? pilot.worldClock?.paused
+                    ? t('command.intel.merchant.clockPaused')
+                    : t('command.intel.merchant.realApprox', {
+                        time: formatDurationHuman(
+                          summonStatus.daysLeft * secondsPerDay * 1000,
+                          lang
+                        ),
+                      })
+                  : '';
+              const summonWorldLeft =
+                summonStatus && !summonStatus.ready
+                  ? formatEventWorldDays(
+                      summonStatus.daysLeft,
+                      worldTimeCfg.daysPerMonth,
+                      lang
+                    )
+                  : '';
+
+              return (
+                <div className="flex flex-col gap-2.5 min-w-0">
+                  <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+                    <h2 className="text-sm sm:text-base font-bold text-slate-200 break-words">
+                      {t('command.intel.merchant.title')}
+                    </h2>
+                  </div>
+
+                  {merchantEventChips.length > 0 && (
+                    <div
+                      data-testid="intel-merchant-events"
+                      className="flex flex-wrap items-center gap-1.5 min-w-0"
+                    >
+                      {merchantEventChips.map((chip) => (
+                        <span
+                          key={chip.key}
+                          data-testid={`intel-merchant-event-${chip.key}`}
+                          className="px-2 py-0.5 rounded border border-cyan-500/40 bg-cyan-500/10 text-[11px] font-medium text-cyan-200 break-words"
+                        >
+                          {chip.label}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
+                  <p
+                    data-testid="intel-merchant-absent-wait"
+                    className="text-xs text-slate-300 break-words"
+                  >
+                    {pauseDaysLeft > 0
+                      ? t('command.intel.merchant.absentWait', {
+                          days: pauseDaysLeft,
+                        })
+                      : t('command.intel.merchant.absentAnytime')}
+                  </p>
+
+                  {summonStatus && (
+                    <div className="flex flex-wrap items-center gap-2 min-w-0">
+                      <button
+                        type="button"
+                        data-testid="intel-merchant-summon-btn"
+                        disabled={!summonStatus.ready}
+                        onClick={() => {
+                          setBuyFeedback(null);
+                          summonIntelMerchant();
+                        }}
+                        className={`min-h-[44px] md:min-h-[34px] px-3.5 py-1.5 rounded border text-xs font-semibold transition-colors break-words text-left max-w-full ${
+                          summonStatus.ready
+                            ? 'border-amber-400/70 bg-amber-500/20 hover:bg-amber-500/30 text-amber-100 cursor-pointer'
+                            : 'border-slate-700 bg-slate-900 text-slate-400 cursor-not-allowed'
+                        }`}
+                      >
+                        {summonStatus.ready
+                          ? t('command.intel.merchant.summonBtn')
+                          : t('command.intel.merchant.summonCooldown', {
+                              worldLeft: summonWorldLeft,
+                              realPart: summonRealPart,
+                            })}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })()
+          )}
+
+          {/* Buy feedback (kept visible even after last item sells out) */}
+          {buyFeedback && (
+            <div
+              data-testid="intel-merchant-feedback"
+              className={`rounded border px-2.5 py-2 text-xs flex flex-wrap items-center gap-2 min-w-0 ${
+                buyFeedback.ok
+                  ? 'border-emerald-500/40 bg-emerald-950/30 text-emerald-200'
+                  : 'border-rose-500/40 bg-rose-950/30 text-rose-300'
+              }`}
+            >
+              {buyFeedback.ok ? (
+                buyFeedback.kind === 'leader' ? (
+                  <span>
+                    {t('command.intel.merchant.boughtLeader', {
+                      days: buyFeedback.days,
+                    })}
+                  </span>
+                ) : (
+                  <>
+                    <span>
+                      {t('command.intel.merchant.boughtBase', {
+                        name: buyFeedback.sectorId
+                          ? safeGetSectorDisplayName(lang, buyFeedback.sectorId)
+                          : '?',
+                        level: buyFeedback.kind === 'l3' ? 3 : 2,
+                        days: buyFeedback.days,
+                      })}
+                    </span>
+                    {buyFeedback.sectorId && (
+                      <BaseLinkChip sectorId={buyFeedback.sectorId} />
+                    )}
+                  </>
+                )
+              ) : (
+                <span>
+                  {buyFeedback.reason === 'gone'
+                    ? t('command.intel.merchant.errGone')
+                    : buyFeedback.reason === 'not_found'
+                      ? t('command.intel.merchant.errNotFound')
+                      : buyFeedback.reason === 'sold'
+                        ? t('command.intel.merchant.errSold')
+                        : t('command.intel.merchant.errShort')}
+                </span>
+              )}
+            </div>
+          )}
+        </section>
+      )}
+
       {/* Faction name & leader card */}
       <section
         data-testid="intel-faction-section"

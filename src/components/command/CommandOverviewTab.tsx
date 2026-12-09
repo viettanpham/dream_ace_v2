@@ -7,6 +7,10 @@ import {
 } from '../../engine/enemyFaction';
 import { getSectorFaction } from '../../engine/frontline';
 import {
+  isIntelMerchantPresent,
+  sanitizePilotIntelMerchant,
+} from '../../engine/intelMerchant';
+import {
   computeMonthlyManagerSalaryTotal,
   getBaseManagers,
   getBaseManagerSeats,
@@ -15,15 +19,20 @@ import { sanitizeNationConfig } from '../../engine/nationConfig';
 import { useI18n } from '../../i18n';
 import { useGameStore } from '../../store/useGameStore';
 import { useShowAdditionalInfo } from '../../utils/showAdditionalInfo';
+import { formatWorldDuration } from '../../utils/worldClockView';
 import { PilotThumbImage } from '../library/PilotThumbImage';
 import { NewsLineWithBaseChips } from './BaseLinkChip';
 import { EnemyLeaderCard } from './CommandIntelTab';
 
 export interface CommandOverviewTabProps {
   onOpenLog: () => void;
+  onOpenIntel?: () => void;
 }
 
-export function CommandOverviewTab({ onOpenLog }: CommandOverviewTabProps) {
+export function CommandOverviewTab({
+  onOpenLog,
+  onOpenIntel,
+}: CommandOverviewTabProps) {
   const { lang, t } = useI18n();
   const pilot = useGameStore((s) => s.pilot);
   const adminConfig = useGameStore((s) => s.adminConfig);
@@ -99,6 +108,17 @@ export function CommandOverviewTab({ onOpenLog }: CommandOverviewTabProps) {
     : 0;
   const enemyLeaderIntel = showEnemyLeaders ? getEnemyLeaderIntel(pilot) : 0;
 
+  const showMerchant = nationCfg.switches.intelMerchant;
+  const merchantState = showMerchant
+    ? sanitizePilotIntelMerchant(pilot.intelMerchant)
+    : undefined;
+  const merchantPresent = showMerchant && isIntelMerchantPresent(merchantState);
+  const worldDay = Math.max(0, Math.floor(pilot.worldClock?.worldDay ?? 0));
+  const merchantDaysLeft =
+    merchantPresent && merchantState?.leaveDay !== undefined
+      ? Math.max(0, Math.floor(merchantState.leaveDay) - worldDay)
+      : 0;
+
   return (
     <div className="flex flex-col gap-4 min-w-0">
       {/* Header banner card */}
@@ -162,6 +182,27 @@ export function CommandOverviewTab({ onOpenLog }: CommandOverviewTabProps) {
             </>
           )}
         </div>
+
+        {merchantPresent && (
+          <div
+            data-testid="command-overview-merchant-line"
+            className="pt-2 border-t border-slate-800/80 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs sm:text-sm text-amber-200 min-w-0"
+          >
+            <span className="break-words">
+              {t('command.overview.merchantLine', {
+                worldLeft: formatWorldDuration(merchantDaysLeft, lang),
+              })}
+            </span>
+            <button
+              type="button"
+              data-testid="command-overview-merchant-view"
+              onClick={() => onOpenIntel?.()}
+              className="min-h-[44px] md:min-h-[28px] px-1.5 text-xs sm:text-sm font-semibold text-amber-300 hover:text-amber-100 underline underline-offset-2 cursor-pointer whitespace-nowrap"
+            >
+              → {t('command.overview.merchantViewCta')}
+            </button>
+          </div>
+        )}
       </section>
 
       {showEnemyLeaders && (
