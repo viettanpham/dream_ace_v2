@@ -9,7 +9,7 @@ import {
   getBaseGarrisonCap,
 } from '../../engine/baseEconomy';
 import { getSecurityBand } from '../../engine/baseLife';
-import { sanitizeBaseLifeConfig } from '../../engine/baseLifeConfig';
+import { getTierPopCap, sanitizeBaseLifeConfig } from '../../engine/baseLifeConfig';
 import { getBaseModifiers } from '../../engine/baseModifiers';
 import { getBaseSiege } from '../../engine/baseSiege';
 import { getSectorFaction } from '../../engine/frontline';
@@ -72,19 +72,16 @@ export function CommandBasesTab() {
       const tierRow =
         lifeCfg.tiers[Math.max(1, Math.min(lifeCfg.tiers.length, tier)) - 1] ??
         lifeCfg.tiers[0];
+      const tierPopCap = tierRow ? getTierPopCap(lifeCfg, tierRow) : 1;
       const popCap = Math.max(
         1,
-        Math.round(
-          (tierRow?.popCap ?? 1) * ((mods?.popCapMultPct ?? 100) / 100)
-        )
+        Math.round(tierPopCap * ((mods?.popCapMultPct ?? 100) / 100))
       );
       const pop = Math.max(
         0,
         Math.round(
           life?.pop ??
-            Math.round(
-              (tierRow?.popCap ?? 1) * (lifeCfg.population.startPopPct / 100)
-            )
+            Math.round(tierPopCap * (lifeCfg.population.startPopPct / 100))
         )
       );
       const popPctExact = (pop / popCap) * 100;

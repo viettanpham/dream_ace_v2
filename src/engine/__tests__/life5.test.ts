@@ -122,14 +122,14 @@ describe('LIFE-5: base economy, upkeep/subsidy/desertion, auto-refill & manual a
     cfg.economy.splitNationPct = 25;
     cfg.economy.splitCommanderPct = 5;
 
-    // Tier 2 -> incomeMultPct = 100%, popCap = 5000. Full pop (5000) -> pop factor = 1.0
+    // Tier 2 -> incomeMultPct = 100%, popCap = 1000000. Full pop (1000000) -> pop factor = 1.0
     const fullPopPilot = setOnlyAlliedBase(
       { ...createInitialPilot('SplitFull'), credits: 1000, nationFund: 200 },
       targetSector.id,
       {
         life: {
           tier: 2,
-          pop: 5000,
+          pop: 1000000,
           supply: 80,
           score: 20,
           traits: [],
@@ -165,14 +165,14 @@ describe('LIFE-5: base economy, upkeep/subsidy/desertion, auto-refill & manual a
     expect(resFull.pilot.nationFund).toBe(200 + expectedNation);
     expect(resFull.pilot.credits).toBe(1000 + expectedCmd);
 
-    // Half pop (2500 / 5000) -> pop factor = 0.5 + 0.5*0.5 = 0.75
+    // Half pop (500000 / 1000000) -> pop factor = 0.5 + 0.5*0.5 = 0.75
     const halfPopPilot = setOnlyAlliedBase(
       { ...createInitialPilot('SplitHalf'), credits: 0, nationFund: 0 },
       targetSector.id,
       {
         life: {
           tier: 2,
-          pop: 2500,
+          pop: 500000,
           supply: 80,
           score: 20,
           traits: [],

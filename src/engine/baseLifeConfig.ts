@@ -50,6 +50,23 @@ const BASE_TYPES: readonly BaseType[] = [
   'capital',
 ];
 
+export const LEGACY_TIER_POP_CAPS = [
+  2000, 5000, 12000, 25000, 60000,
+] as const;
+
+export function getTierPopCap(
+  cfg: Pick<BaseLifeConfig, 'population'>,
+  tierRow: Pick<BaseLifeTierConfig, 'popCap'> | undefined
+): number {
+  const rawCap = Math.max(0, tierRow?.popCap ?? 0);
+  const rawMult = cfg.population?.baseRatiosPopulationMultiple;
+  const mult =
+    typeof rawMult === 'number' && Number.isFinite(rawMult) && rawMult > 0
+      ? Math.min(999_999_999, rawMult)
+      : 1;
+  return Math.max(0, Math.round(rawCap * mult));
+}
+
 export const DEFAULT_BASE_LIFE_CONFIG: BaseLifeConfig = {
   switches: {
     life: true,
@@ -72,7 +89,7 @@ export const DEFAULT_BASE_LIFE_CONFIG: BaseLifeConfig = {
       slots: 2,
       garrisonStart: 2,
       garrisonCap: 4,
-      popCap: 2000,
+      popCap: 100000,
       incomeMultPct: 80,
       siegeHpMultPct: 80,
     },
@@ -82,7 +99,7 @@ export const DEFAULT_BASE_LIFE_CONFIG: BaseLifeConfig = {
       slots: 3,
       garrisonStart: 4,
       garrisonCap: 6,
-      popCap: 5000,
+      popCap: 1000000,
       incomeMultPct: 100,
       siegeHpMultPct: 100,
     },
@@ -92,7 +109,7 @@ export const DEFAULT_BASE_LIFE_CONFIG: BaseLifeConfig = {
       slots: 4,
       garrisonStart: 6,
       garrisonCap: 8,
-      popCap: 12000,
+      popCap: 3000000,
       incomeMultPct: 120,
       siegeHpMultPct: 120,
     },
@@ -102,7 +119,7 @@ export const DEFAULT_BASE_LIFE_CONFIG: BaseLifeConfig = {
       slots: 6,
       garrisonStart: 8,
       garrisonCap: 10,
-      popCap: 25000,
+      popCap: 10000000,
       incomeMultPct: 140,
       siegeHpMultPct: 150,
     },
@@ -112,7 +129,7 @@ export const DEFAULT_BASE_LIFE_CONFIG: BaseLifeConfig = {
       slots: 8,
       garrisonStart: 10,
       garrisonCap: 12,
-      popCap: 60000,
+      popCap: 100000000,
       incomeMultPct: 200,
       siegeHpMultPct: 200,
     },
@@ -132,6 +149,8 @@ export const DEFAULT_BASE_LIFE_CONFIG: BaseLifeConfig = {
     raidLossPct: 3,
     crewPerGear: 50,
     startPopPct: 50,
+    baseRatiosPopulationMultiple: 1,
+    migrationScalesWithPop: true,
   },
   security: {
     bands: [
@@ -275,6 +294,8 @@ export const DEFAULT_BASE_LIFE_CONFIG: BaseLifeConfig = {
     decayUnderAttackPerDay: 5,
     buyCostPer10: 300,
     deliveredAmount: 40,
+    passiveLevel: 50,
+    passiveRefillPerDay: 1,
   },
   economy: {
     splitBasePct: 70,
@@ -360,16 +381,25 @@ function sanitizeHexColor(raw: unknown, fallback: string): string {
 
 function sanitizeTierRow(
   raw: unknown,
-  def: BaseLifeTierConfig
+  def: BaseLifeTierConfig,
+  tierIdx: number
 ): BaseLifeTierConfig {
   const r = raw && typeof raw === 'object' ? (raw as Partial<BaseLifeTierConfig>) : {};
+  const legacyCap = LEGACY_TIER_POP_CAPS[tierIdx];
+  const rawPopCap =
+    typeof r.popCap === 'number' &&
+    Number.isFinite(r.popCap) &&
+    legacyCap !== undefined &&
+    Math.round(r.popCap) === legacyCap
+      ? def.popCap
+      : clampInt(r.popCap, def.popCap, 0);
   return {
     nameVi: cleanString(r.nameVi, def.nameVi),
     nameEn: cleanString(r.nameEn, def.nameEn),
     slots: clampInt(r.slots, def.slots, 0),
     garrisonStart: clampInt(r.garrisonStart, def.garrisonStart, 0),
     garrisonCap: clampInt(r.garrisonCap, def.garrisonCap, 0),
-    popCap: clampInt(r.popCap, def.popCap, 0),
+    popCap: rawPopCap,
     incomeMultPct: clampInt(r.incomeMultPct, def.incomeMultPct, 0),
     siegeHpMultPct: clampInt(r.siegeHpMultPct, def.siegeHpMultPct, 0),
   };
@@ -380,7 +410,7 @@ function sanitizeTiers(raw: unknown): BaseLifeTierConfig[] {
   if (!Array.isArray(raw)) {
     return defaults.map((t) => ({ ...t }));
   }
-  return defaults.map((def, idx) => sanitizeTierRow(raw[idx], def));
+  return defaults.map((def, idx) => sanitizeTierRow(raw[idx], def, idx));
 }
 
 function sanitizeSecurityBand(
@@ -526,6 +556,18 @@ export function sanitizeBaseLifeConfig(raw?: unknown): BaseLifeConfig {
     obj.population && typeof obj.population === 'object'
       ? (obj.population as Partial<BaseLifePopulationConfig>)
       : {};
+  const rawMult =
+    typeof rawPop.baseRatiosPopulationMultiple === 'number'
+      ? rawPop.baseRatiosPopulationMultiple
+      : Number(rawPop.baseRatiosPopulationMultiple);
+  const baseRatiosPopulationMultiple =
+    Number.isFinite(rawMult) && rawMult > 0
+      ? Math.min(999_999_999, rawMult)
+      : (def.population.baseRatiosPopulationMultiple ?? 1);
+  const migrationScalesWithPop =
+    typeof rawPop.migrationScalesWithPop === 'boolean'
+      ? rawPop.migrationScalesWithPop
+      : (def.population.migrationScalesWithPop ?? true);
   const population: BaseLifePopulationConfig = {
     birthPctPerDay: clampFloat(rawPop.birthPctPerDay, def.population.birthPctPerDay, 0, 100),
     deathPctPerDay: clampFloat(rawPop.deathPctPerDay, def.population.deathPctPerDay, 0, 100),
@@ -538,6 +580,8 @@ export function sanitizeBaseLifeConfig(raw?: unknown): BaseLifeConfig {
     raidLossPct: clampFloat(rawPop.raidLossPct, def.population.raidLossPct, 0, 100),
     crewPerGear: clampInt(rawPop.crewPerGear, def.population.crewPerGear, 0),
     startPopPct: clampFloat(rawPop.startPopPct, def.population.startPopPct, 0, 100),
+    baseRatiosPopulationMultiple,
+    migrationScalesWithPop,
   };
 
   const rawSec =
@@ -723,6 +767,17 @@ export function sanitizeBaseLifeConfig(raw?: unknown): BaseLifeConfig {
     ),
     buyCostPer10: clampInt(rawSupply.buyCostPer10, def.supply.buyCostPer10, 0),
     deliveredAmount: clampInt(rawSupply.deliveredAmount, def.supply.deliveredAmount, 0),
+    passiveLevel: clampInt(
+      rawSupply.passiveLevel,
+      def.supply.passiveLevel ?? 50,
+      0,
+      100
+    ),
+    passiveRefillPerDay: clampFloat(
+      rawSupply.passiveRefillPerDay,
+      def.supply.passiveRefillPerDay ?? 1,
+      0
+    ),
   };
 
   const economy = sanitizeEconomy(obj.economy);

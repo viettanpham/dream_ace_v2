@@ -17,7 +17,7 @@ import type {
   TransferNationToBaseResult,
   WorldNewsEntry,
 } from '../types/game';
-import { sanitizeBaseLifeConfig } from './baseLifeConfig';
+import { getTierPopCap, sanitizeBaseLifeConfig } from './baseLifeConfig';
 import { getBaseModifiers } from './baseModifiers';
 import { sanitizeNationConfig } from './nationConfig';
 import { appendNationLedger } from './nationInbox';
@@ -308,14 +308,15 @@ function computeBaseLifeIncomeScale(
   const tierRow =
     cfg.tiers[clamp(mods.effectiveTier, 1, cfg.tiers.length) - 1] ?? cfg.tiers[0];
   const tierIncomeMultPct = tierRow ? tierRow.incomeMultPct : 100;
+  const tierPopCap = tierRow ? getTierPopCap(cfg, tierRow) : 1;
   const popCapEff = Math.max(
     1,
-    Math.round((tierRow?.popCap ?? 1) * (mods.popCapMultPct / 100))
+    Math.round(tierPopCap * (mods.popCapMultPct / 100))
   );
   const pop =
     life !== undefined
       ? Math.max(0, life.pop)
-      : Math.round((tierRow?.popCap ?? 1) * (cfg.population.startPopPct / 100));
+      : Math.round(tierPopCap * (cfg.population.startPopPct / 100));
   const popRatio = clamp(pop / popCapEff, 0, 1);
 
   // getBaseModifiers initializes incomePct with tierRow.incomeMultPct, then adds trait & building bonuses.

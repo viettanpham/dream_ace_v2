@@ -4179,6 +4179,8 @@ export const EN_TRANSLATIONS = {
     '{sector} converted {wp} WP → {cr} CR for garrison upkeep',
   'worldNews.aid_base':
     'Nation fund sent {cr} CR + {wp} WP aid to {sector}',
+  'worldNews.pop_fix_restore':
+    'Base populations were restored after a bug fix',
   'worldNews.building_done':
     'Completed {building} level {level} at {sector}.',
   'worldNews.mission_tuan_tra':
@@ -4399,6 +4401,14 @@ export const EN_TRANSLATIONS = {
   'admin.baselife.population.startPopPct': 'Starting pop (% of cap)',
   'admin.baselife.population.startPopEx':
     'Base with {popCap} cap starts at {startPop} people',
+  'admin.baselife.population.baseRatiosPopulationMultiple':
+    'Population capacity multiplier',
+  'admin.baselife.population.multipleEx':
+    'Multiplier {mult}x: {outpostName} {outpostBase} -> {outpostCap} max pop; {capitalName} {capitalBase} -> {capitalCap}',
+  'admin.baselife.population.migrationScalesWithPop':
+    'Migration scales with current pop',
+  'admin.baselife.population.migrationLiveEx':
+    '{stationName} {pop} pop / cap {cap} · Very Safe, supply 50: {safeSign}{safeDelta} people/day · High Danger, supply 0: {dangerSign}{dangerDelta} people/day',
   'admin.baselife.population.liveExample':
     '{popCap} pop, safe, supplied: ~{sign}{netPct}%/day (~{sign}{delta} people)',
   'admin.baselife.security.bandsHeading': '8 Security Bands (0–100)',
@@ -4565,6 +4575,16 @@ export const EN_TRANSLATIONS = {
   'admin.baselife.supply.buyCostEx': 'Buying 10 supply costs {cost} CR',
   'admin.baselife.supply.deliveredAmount': 'Delivery supply gain (%)',
   'admin.baselife.supply.deliveredEx': 'Completed supply run: +{amount}%',
+  'admin.baselife.supply.passiveLevel': 'Self-maintained supply level',
+  'admin.baselife.supply.passiveLevelEx':
+    'Not under attack: supply settles at {level}; bought extra decays down to {level}',
+  'admin.baselife.supply.passiveRefillPerDay': 'Passive refill / day',
+  'admin.baselife.supply.passiveRefillEx':
+    'From 20 to {level} takes {days} days',
+  'admin.baselife.supply.passiveRefillNoFrom20Ex':
+    'Maintained level {level} ≤ 20 needs no refill from 20',
+  'admin.baselife.supply.passiveRefillZeroEx':
+    'Auto-refill = 0%/day (no passive refill below {level})',
   'admin.baselife.supply.liveExample':
     '{start}% − {decay}%/day: after 10 days {left}% left',
   'admin.baselife.economy.splitBasePct': 'Base fund (%)',
@@ -5568,8 +5588,17 @@ export const EN_TRANSLATIONS = {
     'Siege HP (%): max siege HP and shield multiplier for bases at this tier.',
   'admin.hint.baselife-tiers.startTierByType':
     'Default starting tier on new world generation for each base type (Outpost..Capital).',
+  'admin.baselife.tiers.popCapRowEx': '{base} x {mult} = {eff} pop',
   'admin.baselife.tiers.incomeRowEx': 'Base 1,000 x {pct}% = {cr} CR',
   'admin.baselife.tiers.siegeHpRowEx': 'Base 100 HP x {pct}% = {hp} siege HP',
+  'admin.hint.baselife-population.multiple':
+    'Multiplies all tier population caps across the world (default 1; must be > 0).',
+  'admin.hint.baselife-population.migrationScalesWithPop':
+    'On: departures scale with current pop, arrivals scale with open slots; off: legacy formula',
+  'admin.hint.baselife-supply.passiveLevel':
+    'When not under attack, supply refills up to this level when below and decays down only to this level when above (0 = legacy).',
+  'admin.hint.baselife-supply.passiveRefillPerDay':
+    'Supply percentage restored per peaceful day while below the self-maintained level.',
   'admin.hint.baselife-security.bandLabelVi':
     'Name (VI): security status label shown on base cards and map summary.',
   'admin.hint.baselife-security.bandMin':

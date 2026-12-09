@@ -86,7 +86,7 @@ import {
 import { getFrontierPairs } from '../engine/baseClashes';
 import { getRosterById } from '../data/characterRoster';
 import { getSecurityBand } from '../engine/baseLife';
-import { sanitizeBaseLifeConfig } from '../engine/baseLifeConfig';
+import { getTierPopCap, sanitizeBaseLifeConfig } from '../engine/baseLifeConfig';
 import { formatEffectRow, getManagerEffectRows } from '../engine/baseEffects';
 import { getBaseModifiers } from '../engine/baseModifiers';
 import {
@@ -656,7 +656,10 @@ export function MapView() {
       const { band } = getSecurityBand(score, baseLifeCfg);
       const pop =
         life?.pop ??
-        Math.round(tierRow.popCap * (baseLifeCfg.population.startPopPct / 100));
+        Math.round(
+          getTierPopCap(baseLifeCfg, tierRow) *
+            (baseLifeCfg.population.startPopPct / 100)
+        );
       const supply = Math.round(life?.supply ?? baseLifeCfg.supply.start);
       const fund = Math.round(life?.fund ?? 0);
       const ready = life?.garrison.ready ?? tierRow.garrisonStart;

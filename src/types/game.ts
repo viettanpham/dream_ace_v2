@@ -467,6 +467,7 @@ export interface BaseLifeBattleMonthState {
 export interface BaseLifeState {
   tier: number;
   pop: number;
+  popCarry?: number;
   supply: number;
   score: number;
   traits: string[];
@@ -1344,6 +1345,7 @@ export interface PilotAccount {
   enemyManagers?: PilotEnemyManagersState;
   intelMerchant?: PilotIntelMerchantState;
   wpShopRefreshCount?: number;
+  popFixV1Applied?: boolean;
 }
 
 export type ManagerStatus = 'candidate' | 'reserve' | 'active' | 'transfer';
@@ -2639,6 +2641,8 @@ export interface BaseLifePopulationConfig {
   raidLossPct: number;
   crewPerGear: number;
   startPopPct: number;
+  baseRatiosPopulationMultiple?: number;
+  migrationScalesWithPop?: boolean;
 }
 
 export type BaseLifeSecurityBandKey =
@@ -2729,6 +2733,8 @@ export interface BaseLifeSupplyConfig {
   decayUnderAttackPerDay: number;
   buyCostPer10: number;
   deliveredAmount: number;
+  passiveLevel?: number;
+  passiveRefillPerDay?: number;
 }
 
 export interface BaseLifeEconomyConfig {

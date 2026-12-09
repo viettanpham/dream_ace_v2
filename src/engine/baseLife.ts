@@ -19,7 +19,8 @@ import type {
   WorldNewsEntry,
   WorldNewsKind,
 } from '../types/game';
-import { DEFAULT_BASE_LIFE_CONFIG } from './baseLifeConfig';
+import { DEFAULT_BASE_LIFE_CONFIG, getTierPopCap } from './baseLifeConfig';
+export { getTierPopCap } from './baseLifeConfig';
 import { completeFinishedBuildingsForLife } from './baseBuildingsEngine';
 import { resolveClashesForDay } from './baseClashes';
 import { tryAutoRefillBaseGarrison } from './baseEconomy';
@@ -224,6 +225,10 @@ export function sanitizeBaseLifeState(
     typeof src.pop === 'number' && Number.isFinite(src.pop)
       ? Math.max(0, Math.round(src.pop))
       : 0;
+  const popCarry =
+    typeof src.popCarry === 'number' && Number.isFinite(src.popCarry)
+      ? clamp(src.popCarry, 0, 1)
+      : 0;
   const supply =
     typeof src.supply === 'number' && Number.isFinite(src.supply)
       ? round2(clamp(src.supply, 0, maxSupply))
@@ -307,6 +312,7 @@ export function sanitizeBaseLifeState(
   return {
     tier,
     pop,
+    popCarry,
     supply,
     score,
     traits,
@@ -544,8 +550,9 @@ export function initBaseLife(
       Math.max(1, cfg.tiers.length)
     );
     const tierRow = cfg.tiers[tier - 1] ?? cfg.tiers[0];
+    const basePopCap = getTierPopCap(cfg, tierRow);
     const startPop = Math.round(
-      tierRow.popCap * (cfg.population.startPopPct / 100)
+      basePopCap * (cfg.population.startPopPct / 100)
     );
     const nodeRng = mulberry32(hashSeedString(`${mapSeed}::${node.id}`));
     const traits = rollBaseTraits(nodeRng, cfg, node.baseType === 'capital');
@@ -600,7 +607,7 @@ export function initBaseLife(
     );
     const effectivePopCap = Math.max(
       1,
-      Math.round(tierRow.popCap * (mods.popCapMultPct / 100))
+      Math.round(basePopCap * (mods.popCapMultPct / 100))
     );
     draftLife.score = resolveVssSecurityScore(
       pilot,
@@ -654,6 +661,166 @@ export interface LifeUpdateResult {
   pilot: PilotAccount;
   news: WorldNewsEntry[];
   raidNotices?: RaidStrikeResult[];
+}
+
+// BR-9 SECURITY v2 replaces this input
+export function getOwnerViewScore(
+  life: Pick<BaseLifeState, 'score'>,
+  faction: BaseFaction
+): number {
+  return faction === 'hostile' ? 100 - life.score : life.score;
+}
+
+export interface PopulationStepParams {
+  pop: number;
+  popCarry?: number;
+  maxPop: number;
+  basePopCap: number;
+  ownerScore: number;
+  supply: number;
+  days: number;
+  cfg: BaseLifeConfig;
+  attractionPct?: number;
+  popGrowthPct?: number;
+  deathPct?: number;
+}
+
+export interface PopulationStepResult {
+  pop: number;
+  popCarry: number;
+  naturalDelta: number;
+  migrationDelta: number;
+}
+
+export function computePopulationStep(
+  params: PopulationStepParams
+): PopulationStepResult {
+  const {
+    pop,
+    popCarry = 0,
+    maxPop,
+    basePopCap,
+    ownerScore,
+    supply,
+    days,
+    cfg,
+    attractionPct = 0,
+    popGrowthPct = 0,
+    deathPct = 0,
+  } = params;
+  const safeDays = Math.max(0, days);
+  const safeMaxPop = Math.max(0, maxPop);
+  const safePop = Math.max(0, pop);
+  const safeCarry = Number.isFinite(popCarry) ? clamp(popCarry, 0, 1) : 0;
+
+  const safetyTerm = clamp(1 - ownerScore / 50, -1, 1);
+  const supplyTerm = (supply - 50) / 50;
+  const freeShare =
+    safeMaxPop > 0 ? clamp((safeMaxPop - safePop) / safeMaxPop, 0, 1) : 0;
+  const am = 1 + attractionPct / 100;
+
+  const effectiveDeathPctPerDay =
+    deathPct !== 0
+      ? cfg.population.deathPctPerDay * Math.max(0, 1 + deathPct / 100)
+      : cfg.population.deathPctPerDay;
+  const naturalDelta =
+    safePop *
+    (cfg.population.birthPctPerDay - effectiveDeathPctPerDay) *
+    (1 + popGrowthPct / 100) *
+    (safeDays / 100);
+
+  if (cfg.population.migrationScalesWithPop === false) {
+    const rawAttraction =
+      (0.5 * safetyTerm + 0.3 * supplyTerm + 0.2 * freeShare) * am;
+    const attraction = clamp(rawAttraction, -1, 1);
+    const migrationDelta =
+      Math.max(0, basePopCap) *
+      cfg.population.migrationPctPerDay *
+      attraction *
+      (safeDays / 100);
+    const nextPop = Math.round(
+      clamp(safePop + naturalDelta + migrationDelta, 0, safeMaxPop)
+    );
+    return {
+      pop: nextPop,
+      popCarry: 0,
+      naturalDelta,
+      migrationDelta,
+    };
+  }
+
+  const pull =
+    (Math.max(0, 0.5 * safetyTerm) +
+      Math.max(0, 0.3 * supplyTerm) +
+      0.2 * freeShare) *
+    am;
+  const push =
+    (Math.max(0, -0.5 * safetyTerm) + Math.max(0, -0.3 * supplyTerm)) * am;
+  const migrationDelta =
+    (cfg.population.migrationPctPerDay / 100) *
+    safeDays *
+    ((safeMaxPop - safePop) * pull - safePop * push);
+
+  const exact = clamp(
+    safePop + safeCarry + naturalDelta + migrationDelta,
+    0,
+    safeMaxPop
+  );
+  const nextPop = Math.floor(exact);
+  const nextCarry = exact - nextPop;
+  return {
+    pop: nextPop,
+    popCarry: nextCarry,
+    naturalDelta,
+    migrationDelta,
+  };
+}
+
+export function computeSupplyStep(params: {
+  supply: number;
+  underAttack: boolean;
+  days: number;
+  cfg: BaseLifeConfig;
+  supplyDecayPct: number;
+  supplyCapPlus?: number;
+}): number {
+  const {
+    supply,
+    underAttack,
+    days,
+    cfg,
+    supplyDecayPct,
+    supplyCapPlus = 0,
+  } = params;
+  const supplyCap = Math.max(0, 100 + supplyCapPlus);
+  const safeDays = Math.max(0, days);
+  const passiveLevel = clamp(cfg.supply.passiveLevel ?? 50, 0, 100);
+  const passiveRefillPerDay = Math.max(0, cfg.supply.passiveRefillPerDay ?? 1);
+
+  if (underAttack) {
+    const supplyDecay = Math.max(
+      0,
+      cfg.supply.decayUnderAttackPerDay * safeDays * (1 + supplyDecayPct / 100)
+    );
+    return round2(clamp(supply - supplyDecay, 0, supplyCap));
+  }
+
+  if (supply > passiveLevel) {
+    const supplyDecay = Math.max(
+      0,
+      cfg.supply.decayPerDay * safeDays * (1 + supplyDecayPct / 100)
+    );
+    return round2(
+      clamp(Math.max(passiveLevel, supply - supplyDecay), 0, supplyCap)
+    );
+  }
+
+  if (supply < passiveLevel) {
+    const refill = Math.max(0, passiveRefillPerDay * safeDays);
+    return round2(clamp(Math.min(passiveLevel, supply + refill), 0, supplyCap));
+  }
+
+  return round2(clamp(supply, 0, supplyCap));
 }
 
 /**
@@ -718,55 +885,38 @@ export function runLifeUpdate(
     const tierRow =
       cfg.tiers[clamp(mods.effectiveTier, 1, cfg.tiers.length) - 1] ??
       cfg.tiers[0];
-    const basePopCap = Math.max(0, tierRow.popCap);
+    const basePopCap = getTierPopCap(cfg, tierRow);
     const maxPop = Math.max(
       0,
       Math.round(basePopCap * (mods.popCapMultPct / 100))
     );
 
     // 1. Population
-    const scoreTerm = clamp(1 - lifeWithDoneBuilds.score / 50, -1, 1);
-    const supplyTerm = (lifeWithDoneBuilds.supply - 50) / 50;
-    const freeJobsShare =
-      maxPop > 0
-        ? clamp((maxPop - lifeWithDoneBuilds.pop) / maxPop, 0, 1)
-        : 0;
-    const rawAttraction =
-      (0.5 * scoreTerm + 0.3 * supplyTerm + 0.2 * freeJobsShare) *
-      (1 + mods.attractionPct / 100);
-    const attraction = clamp(rawAttraction, -1, 1);
-
-    const deathPct = mods.extra.deathPct ?? 0;
-    const effectiveDeathPctPerDay =
-      deathPct !== 0
-        ? cfg.population.deathPctPerDay * Math.max(0, 1 + deathPct / 100)
-        : cfg.population.deathPctPerDay;
-    const naturalDelta =
-      lifeWithDoneBuilds.pop *
-      (cfg.population.birthPctPerDay - effectiveDeathPctPerDay) *
-      (1 + mods.popGrowthPct / 100) *
-      (days / 100);
-    const migrationDelta =
-      basePopCap *
-      cfg.population.migrationPctPerDay *
-      attraction *
-      (days / 100);
-    const nextPop = Math.round(
-      clamp(lifeWithDoneBuilds.pop + naturalDelta + migrationDelta, 0, maxPop)
-    );
+    const ownerScore = getOwnerViewScore(lifeWithDoneBuilds, faction);
+    const popStep = computePopulationStep({
+      pop: lifeWithDoneBuilds.pop,
+      popCarry: lifeWithDoneBuilds.popCarry ?? 0,
+      maxPop,
+      basePopCap,
+      ownerScore,
+      supply: lifeWithDoneBuilds.supply,
+      days,
+      cfg,
+      attractionPct: mods.attractionPct,
+      popGrowthPct: mods.popGrowthPct,
+      deathPct: mods.extra.deathPct ?? 0,
+    });
+    const nextPop = popStep.pop;
 
     // 2. Supply
-    const decayRate = baseState.underAttack
-      ? cfg.supply.decayUnderAttackPerDay
-      : cfg.supply.decayPerDay;
-    const supplyDecay = Math.max(
-      0,
-      decayRate * days * (1 + mods.supplyDecayPct / 100)
-    );
-    const supplyCap = Math.max(0, 100 + (mods.extra.supplyCapPlus ?? 0));
-    const nextSupply = round2(
-      clamp(lifeWithDoneBuilds.supply - supplyDecay, 0, supplyCap)
-    );
+    const nextSupply = computeSupplyStep({
+      supply: lifeWithDoneBuilds.supply,
+      underAttack: baseState.underAttack,
+      days,
+      cfg,
+      supplyDecayPct: mods.supplyDecayPct,
+      supplyCapPlus: mods.extra.supplyCapPlus ?? 0,
+    });
 
     // 3. Garrison & support repairs + daily auto-refill
     const nextGarrison = repairPool(lifeWithDoneBuilds.garrison, safeDay);
@@ -776,6 +926,7 @@ export function runLifeUpdate(
       {
         ...lifeWithDoneBuilds,
         pop: nextPop,
+        popCarry: popStep.popCarry,
         supply: nextSupply,
         garrison: nextGarrison,
         support: nextSupport,

@@ -1,0 +1,11 @@
+# TASK POP-FIX-1 Report
+Items done: STEP A, STEP 0, ITEM 0 (tier popCap defaults + baseRatiosPopulationMultiple + getTierPopCap), ITEM 1 (getOwnerViewScore), ITEM 2 (migrationScalesWithPop + popCarry), ITEM 3 (passiveLevel + passiveRefillPerDay), ITEM 4 (Admin + vi/en), ITEM 5 (popFixV1Applied lift + log), TESTS & CHECKS.
+Files changed: src/types/game.ts, src/engine/baseLifeConfig.ts, src/engine/baseLife.ts, src/engine/baseClashes.ts, src/engine/baseEconomy.ts, src/engine/managers.ts, src/engine/nationPolicies.ts, src/engine/migration.ts, src/components/MapView.tsx, src/components/command/CommandBasesTab.tsx, src/components/base/BaseOverviewTab.tsx, src/components/admin/BaseLifeAdminBlocks.tsx, src/utils/worldNewsFormat.ts, src/i18n/vi.ts, src/i18n/en.ts, src/engine/__tests__/popFix1.test.ts, docs/CODEMAP.md.
+Updated assertions (old pop/popCap/hint count): src/engine/__tests__/life2.test.ts (test 3), src/engine/__tests__/life5.test.ts (test 2), src/components/__tests__/admindesc2.test.tsx (31->35).
+Tests: popFix1.test.ts 5/5 passed; life1b/life6/batch3/nat3b/eventsInfo1 passed; npx tsc --noEmit passed (0 errors). Pre-existing drift untouched in life2 (t1-2), life5 (t3-5), admindesc2 (bandAllyShips >110 chars).
+Rule — Tier caps & multiple: LEGACY_TIER_POP_CAPS, DEFAULT_BASE_LIFE_CONFIG.tiers, getTierPopCap(), sanitizeTierRow() in src/engine/baseLifeConfig.ts (+ callers in baseLife.ts, baseEconomy.ts, managers.ts, nationPolicies.ts, MapView.tsx, CommandBasesTab.tsx, BaseOverviewTab.tsx).
+Rule — Owner-view security: getOwnerViewScore() in src/engine/baseLife.ts (hostile -> 100 - life.score, BR-9 comment).
+Rule — Migration & fractional carry: computePopulationStep(), runLifeUpdate(), sanitizeBaseLifeState() in src/engine/baseLife.ts; popCarry reset in src/engine/baseClashes.ts.
+Rule — Self-maintained supply: computeSupplyStep(), runLifeUpdate() in src/engine/baseLife.ts (passiveLevel 50, passiveRefillPerDay 1).
+Rule — Old-save >=50% pop lift & Admin: migrateSaveData() / popFixV1Applied in src/engine/migration.ts + formatWorldNews() in src/utils/worldNewsFormat.ts; BaseLifeTiersBlock / BaseLifePopulationBlock / BaseLifeSupplyBlock in src/components/admin/BaseLifeAdminBlocks.tsx.
+NOT checked in a real browser

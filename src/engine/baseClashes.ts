@@ -454,6 +454,7 @@ export function resolveClashesForDay(
         updatedBase.life = {
           ...updatedBase.life,
           pop: nextPop,
+          popCarry: 0,
           garrison: {
             ...updatedBase.life.garrison,
             ready: nextGarrisonReady,

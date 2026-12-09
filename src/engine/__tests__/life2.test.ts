@@ -148,8 +148,8 @@ describe('LIFE-2: base life daily simulation, security bands, news & world tick 
     expect(safeNode).toBeDefined();
     expect(dangerNode).toBeDefined();
 
-    const safeStartPop = 2500;
-    const dangerStartPop = 2500;
+    const safeStartPop = 500000;
+    const dangerStartPop = 900000;
 
     const prepared = {
       ...basePilot,

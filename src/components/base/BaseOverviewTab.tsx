@@ -1,5 +1,6 @@
 import type {
   AdminConfig,
+  BaseFaction,
   BaseLifeConfig,
   BaseLifeState,
   BaseRuntimeState,
@@ -10,8 +11,12 @@ import type {
 import { DOMAIN_COLOR, getRosterById } from '../../data/characterRoster';
 import { computeBaseLifeMonthlyCredits } from '../../engine/baseEconomy';
 import { formatEffectRow, getManagerEffectRows } from '../../engine/baseEffects';
-import { getSecurityBand } from '../../engine/baseLife';
-import { sanitizeBaseLifeConfig } from '../../engine/baseLifeConfig';
+import {
+  computePopulationStep,
+  getOwnerViewScore,
+  getSecurityBand,
+} from '../../engine/baseLife';
+import { getTierPopCap, sanitizeBaseLifeConfig } from '../../engine/baseLifeConfig';
 import { getBaseModifiers } from '../../engine/baseModifiers';
 import { getBaseManagers } from '../../engine/managers';
 import { sanitizeNationConfig } from '../../engine/nationConfig';
@@ -40,7 +45,8 @@ function clamp(n: number, min: number, max: number): number {
 export function computeProjectedDailyPopGrowthPct(
   life: BaseLifeState,
   baseType: BaseType,
-  cfg: BaseLifeConfig
+  cfg: BaseLifeConfig,
+  faction: BaseFaction = 'allied'
 ): { maxPop: number; dailyPct: number } {
   const completedBuildings = life.buildings
     .filter((b) => (b.doneDay === null || b.doneDay === undefined) && b.level > 0)
@@ -62,30 +68,28 @@ export function computeProjectedDailyPopGrowthPct(
 
   const tierRow =
     cfg.tiers[clamp(mods.effectiveTier, 1, cfg.tiers.length) - 1] ?? cfg.tiers[0];
-  const basePopCap = Math.max(0, tierRow?.popCap ?? 0);
+  const basePopCap = getTierPopCap(cfg, tierRow);
   const maxPop = Math.max(
     0,
     Math.round(basePopCap * (mods.popCapMultPct / 100))
   );
 
-  const scoreTerm = clamp(1 - life.score / 50, -1, 1);
-  const supplyTerm = (life.supply - 50) / 50;
-  const freeJobsShare =
-    maxPop > 0 ? clamp((maxPop - life.pop) / maxPop, 0, 1) : 0;
-  const rawAttraction =
-    (0.5 * scoreTerm + 0.3 * supplyTerm + 0.2 * freeJobsShare) *
-    (1 + mods.attractionPct / 100);
-  const attraction = clamp(rawAttraction, -1, 1);
+  const ownerScore = getOwnerViewScore(life, faction);
+  const step = computePopulationStep({
+    pop: life.pop,
+    popCarry: life.popCarry ?? 0,
+    maxPop,
+    basePopCap,
+    ownerScore,
+    supply: life.supply,
+    days: 1,
+    cfg,
+    attractionPct: mods.attractionPct,
+    popGrowthPct: mods.popGrowthPct,
+    deathPct: mods.extra.deathPct ?? 0,
+  });
 
-  const naturalDelta =
-    life.pop *
-    (cfg.population.birthPctPerDay - cfg.population.deathPctPerDay) *
-    (1 + mods.popGrowthPct / 100) /
-    100;
-  const migrationDelta =
-    (basePopCap * cfg.population.migrationPctPerDay * attraction) / 100;
-
-  const dailyDelta = naturalDelta + migrationDelta;
+  const dailyDelta = step.naturalDelta + step.migrationDelta;
   const dailyPct = life.pop > 0 ? (dailyDelta / life.pop) * 100 : 0;
   return { maxPop, dailyPct };
 }
@@ -126,7 +130,8 @@ export function BaseOverviewTab({
   const { maxPop, dailyPct } = computeProjectedDailyPopGrowthPct(
     life,
     sector.baseType,
-    baseLifeCfg
+    baseLifeCfg,
+    baseState.faction
   );
   const popRateStr = formatSignedRatePct(dailyPct, locale);
 

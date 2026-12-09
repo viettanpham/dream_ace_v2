@@ -1,8 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Check, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import {
+  computePopulationStep,
+  computeSupplyStep,
+} from '../../engine/baseLife';
+import {
   cloneBaseLifeConfig,
   DEFAULT_BASE_LIFE_CONFIG,
+  getTierPopCap,
   sanitizeBaseLifeConfig,
 } from '../../engine/baseLifeConfig';
 import { useI18n } from '../../i18n';
@@ -354,6 +359,7 @@ export function BaseLifeTiersBlock({ onFlash }: BaseLifeBlockProps) {
   };
 
   const tier3 = cfg.tiers[2] ?? DEFAULT_BASE_LIFE_CONFIG.tiers[2];
+  const popMult = cfg.population.baseRatiosPopulationMultiple ?? 1;
 
   return (
     <div data-testid="admin-baselife-tiers-block" className="space-y-3 min-w-0">
@@ -367,7 +373,7 @@ export function BaseLifeTiersBlock({ onFlash }: BaseLifeBlockProps) {
             slots: tier3.slots,
             garrisonStart: tier3.garrisonStart,
             garrisonCap: tier3.garrisonCap,
-            popCap: formatNum(tier3.popCap, lang),
+            popCap: formatNum(getTierPopCap(cfg, tier3), lang),
           })}
         </div>
         <ResetSectionButton
@@ -472,14 +478,25 @@ export function BaseLifeTiersBlock({ onFlash }: BaseLifeBlockProps) {
                     onCommit={(val) => updateTierField(idx, 'garrisonCap', val)}
                   />
                 </td>
-                <td className="py-1.5 px-2 w-28">
+                <td className="py-1.5 px-2 min-w-[140px] align-top">
                   <LiveNumberInput
                     testId={`admin-baselife-tier-${idx}-popCap`}
                     value={row.popCap}
                     min={0}
-                    step={500}
+                    max={999999999}
+                    step={10000}
                     onCommit={(val) => updateTierField(idx, 'popCap', val)}
                   />
+                  <div
+                    data-testid={`admin-baselife-tier-${idx}-popCap-ex`}
+                    className="text-[10px] text-sky-300 leading-snug mt-0.5 break-words"
+                  >
+                    {t('admin.baselife.tiers.popCapRowEx', {
+                      base: formatNum(row.popCap, lang, 0),
+                      mult: formatNum(popMult, lang),
+                      eff: formatNum(getTierPopCap(cfg, row), lang, 0),
+                    })}
+                  </div>
                 </td>
                 <td className="py-1.5 px-2 min-w-[130px] align-top">
                   <LiveNumberInput
@@ -586,9 +603,44 @@ export function BaseLifeTiersBlock({ onFlash }: BaseLifeBlockProps) {
 export function BaseLifePopulationBlock({ onFlash }: BaseLifeBlockProps) {
   const { lang, t, cfg, commitConfig } = useBaseLifeConfigEditor(onFlash);
   const pop = cfg.population;
-  const tier3PopCap = cfg.tiers[2]?.popCap ?? DEFAULT_BASE_LIFE_CONFIG.tiers[2].popCap;
+  const tier1 = cfg.tiers[0] ?? DEFAULT_BASE_LIFE_CONFIG.tiers[0];
+  const tier2 = cfg.tiers[1] ?? DEFAULT_BASE_LIFE_CONFIG.tiers[1];
+  const tier3 = cfg.tiers[2] ?? DEFAULT_BASE_LIFE_CONFIG.tiers[2];
+  const tier5 = cfg.tiers[4] ?? DEFAULT_BASE_LIFE_CONFIG.tiers[4];
+  const tier3PopCap = getTierPopCap(cfg, tier3);
+  const popMult = pop.baseRatiosPopulationMultiple ?? 1;
+  const migrationScalesWithPop = pop.migrationScalesWithPop ?? true;
   const netPct = pop.birthPctPerDay - pop.deathPctPerDay + pop.migrationPctPerDay;
   const deltaPeople = Math.round((tier3PopCap * netPct) / 100);
+
+  const stationCap = Math.max(1, getTierPopCap(cfg, tier2));
+  const stationSamplePop = Math.round(stationCap * 0.4);
+  const safeMigStep = computePopulationStep({
+    pop: stationSamplePop,
+    popCarry: 0,
+    maxPop: stationCap,
+    basePopCap: stationCap,
+    ownerScore: 0,
+    supply: 50,
+    days: 1,
+    cfg,
+  });
+  const dangerMigStep = computePopulationStep({
+    pop: stationSamplePop,
+    popCarry: 0,
+    maxPop: stationCap,
+    basePopCap: stationCap,
+    ownerScore: 100,
+    supply: 0,
+    days: 1,
+    cfg,
+  });
+  const safeNetPeople = Math.round(
+    safeMigStep.naturalDelta + safeMigStep.migrationDelta
+  );
+  const dangerNetPeople = Math.round(
+    dangerMigStep.naturalDelta + dangerMigStep.migrationDelta
+  );
 
   const resetSection = () => {
     const def = cloneBaseLifeConfig(DEFAULT_BASE_LIFE_CONFIG);
@@ -777,6 +829,89 @@ export function BaseLifePopulationBlock({ onFlash }: BaseLifeBlockProps) {
             })}
           </span>
         </label>
+
+        <div className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.baselife.population.baseRatiosPopulationMultiple')}
+          </span>
+          <LiveNumberInput
+            testId="admin-baselife-pop-multiple"
+            value={popMult}
+            min={0.01}
+            max={999999999}
+            step={0.5}
+            integer={false}
+            onCommit={(val) =>
+              commitConfig({
+                ...cfg,
+                population: {
+                  ...pop,
+                  baseRatiosPopulationMultiple:
+                    val > 0 ? Math.min(999999999, val) : 1,
+                },
+              })
+            }
+          />
+          <AdminFieldHint
+            testId="admin-hint-baselife-pop-multiple"
+            text={t('admin.hint.baselife-population.multiple')}
+          />
+          <span
+            data-testid="admin-baselife-pop-multiple-ex"
+            className="text-[10px] text-lime-300 block leading-snug break-words"
+          >
+            {t('admin.baselife.population.multipleEx', {
+              mult: formatNum(popMult, lang),
+              outpostName: lang === 'en' ? tier1.nameEn : tier1.nameVi,
+              outpostBase: formatNum(tier1.popCap, lang, 0),
+              outpostCap: formatNum(getTierPopCap(cfg, tier1), lang, 0),
+              capitalName: lang === 'en' ? tier5.nameEn : tier5.nameVi,
+              capitalBase: formatNum(tier5.popCap, lang, 0),
+              capitalCap: formatNum(getTierPopCap(cfg, tier5), lang, 0),
+            })}
+          </span>
+        </div>
+
+        <div className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1.5 min-w-0 sm:col-span-2">
+          <label className="flex items-center justify-between gap-2 cursor-pointer">
+            <span className="text-[11px] font-medium text-slate-200">
+              {t('admin.baselife.population.migrationScalesWithPop')}
+            </span>
+            <input
+              type="checkbox"
+              data-testid="admin-baselife-pop-migrationScalesWithPop"
+              checked={migrationScalesWithPop}
+              onChange={(e) =>
+                commitConfig({
+                  ...cfg,
+                  population: {
+                    ...pop,
+                    migrationScalesWithPop: e.target.checked,
+                  },
+                })
+              }
+              className="w-4 h-4 accent-lime-400 cursor-pointer shrink-0"
+            />
+          </label>
+          <AdminFieldHint
+            testId="admin-hint-baselife-pop-migrationScalesWithPop"
+            text={t('admin.hint.baselife-population.migrationScalesWithPop')}
+          />
+          <span
+            data-testid="admin-baselife-pop-migration-live-ex"
+            className="text-[10px] text-lime-300 block leading-snug break-words"
+          >
+            {t('admin.baselife.population.migrationLiveEx', {
+              stationName: lang === 'en' ? tier2.nameEn : tier2.nameVi,
+              pop: formatNum(stationSamplePop, lang, 0),
+              cap: formatNum(stationCap, lang, 0),
+              safeSign: safeNetPeople >= 0 ? '+' : '−',
+              safeDelta: formatNum(Math.abs(safeNetPeople), lang, 0),
+              dangerSign: dangerNetPeople >= 0 ? '+' : '−',
+              dangerDelta: formatNum(Math.abs(dangerNetPeople), lang, 0),
+            })}
+          </span>
+        </div>
       </div>
     </div>
   );
@@ -2043,7 +2178,28 @@ export function BaseLifeSupplyBlock({ onFlash }: BaseLifeBlockProps) {
     commitConfig({ ...cfg, supply: def.supply }, t('admin.baselife.resetBtn'));
   };
 
-  const after10Days = Math.max(0, sp.start - sp.decayPerDay * 10);
+  const after10Days = computeSupplyStep({
+    supply: sp.start,
+    underAttack: false,
+    days: 10,
+    cfg,
+    supplyDecayPct: 0,
+  });
+  const passiveLevel = sp.passiveLevel ?? 50;
+  const passiveRefillPerDay = sp.passiveRefillPerDay ?? 1;
+  const passiveRefillExText =
+    passiveLevel <= 20
+      ? t('admin.baselife.supply.passiveRefillNoFrom20Ex', {
+          level: passiveLevel,
+        })
+      : passiveRefillPerDay <= 0
+      ? t('admin.baselife.supply.passiveRefillZeroEx', {
+          level: passiveLevel,
+        })
+      : t('admin.baselife.supply.passiveRefillEx', {
+          level: passiveLevel,
+          days: Math.ceil((passiveLevel - 20) / passiveRefillPerDay),
+        });
 
   return (
     <div data-testid="admin-baselife-supply-block" className="space-y-3 min-w-0">
@@ -2147,6 +2303,56 @@ export function BaseLifeSupplyBlock({ onFlash }: BaseLifeBlockProps) {
             })}
           </span>
         </label>
+
+        <div className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.baselife.supply.passiveLevel')}
+          </span>
+          <LiveNumberInput
+            testId="admin-baselife-supply-passiveLevel"
+            value={passiveLevel}
+            min={0}
+            max={100}
+            onCommit={(val) => updateSupply({ passiveLevel: val })}
+          />
+          <AdminFieldHint
+            testId="admin-hint-baselife-supply-passiveLevel"
+            text={t('admin.hint.baselife-supply.passiveLevel')}
+          />
+          <span
+            data-testid="admin-baselife-supply-passiveLevel-ex"
+            className="text-[10px] text-amber-300 block leading-snug break-words"
+          >
+            {t('admin.baselife.supply.passiveLevelEx', {
+              level: passiveLevel,
+            })}
+          </span>
+        </div>
+
+        <div className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.baselife.supply.passiveRefillPerDay')}
+          </span>
+          <LiveNumberInput
+            testId="admin-baselife-supply-passiveRefillPerDay"
+            value={passiveRefillPerDay}
+            min={0}
+            max={999999999}
+            step={0.5}
+            integer={false}
+            onCommit={(val) => updateSupply({ passiveRefillPerDay: val })}
+          />
+          <AdminFieldHint
+            testId="admin-hint-baselife-supply-passiveRefillPerDay"
+            text={t('admin.hint.baselife-supply.passiveRefillPerDay')}
+          />
+          <span
+            data-testid="admin-baselife-supply-passiveRefillPerDay-ex"
+            className="text-[10px] text-amber-300 block leading-snug break-words"
+          >
+            {passiveRefillExText}
+          </span>
+        </div>
       </div>
     </div>
   );

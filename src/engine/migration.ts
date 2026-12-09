@@ -242,15 +242,18 @@ import type {
   ValueCardShopListing,
   WorldClockSpeedMode,
   WorldClockState,
+  WorldNewsEntry,
   WorldTimeConfig,
   WpMarketOffer,
 } from '../types/game';
 import {
   cloneBaseLifeConfig,
   DEFAULT_BASE_LIFE_CONFIG,
+  getTierPopCap,
   sanitizeBaseLifeConfig,
 } from './baseLifeConfig';
 import { sanitizeBaseLifeState, sanitizeWorldNews } from './baseLife';
+import { getBaseModifiers } from './baseModifiers';
 import { sanitizePilotManagers } from './managers';
 import {
   sanitizePilotNationInbox,
@@ -1549,6 +1552,7 @@ export function createFreshCampaignState(
     consumables: [],
     vouchers: {},
     activeEnchantBonusPct: 0,
+    popFixV1Applied: true,
   };
   const { pilot: withStarterGear } = grantStarterSetToGear(
     basePilot,
@@ -2761,6 +2765,85 @@ export function migrateSaveData(
       rawPilot.worldNews,
       adminConfig.baseLife?.newsSize
     );
+    const applyPopFixV1 = rawPilot.popFixV1Applied !== true;
+    let liftedAnyBaseForPopFix = false;
+    const baseLifeCfgForPopFix = sanitizeBaseLifeConfig(adminConfig.baseLife);
+    if (applyPopFixV1) {
+      for (const sec of getMapNodes()) {
+        const st = cleanBaseStates[sec.id];
+        const life = st?.life;
+        if (!st || !life) continue;
+        const completedBuildings = life.buildings
+          .filter(
+            (b) =>
+              (b.doneDay === null || b.doneDay === undefined) && b.level > 0
+          )
+          .map((b) => ({ id: b.id, level: b.level, prebuilt: b.prebuilt }));
+        const mods = getBaseModifiers(
+          {
+            baseType: sec.baseType,
+            tier: life.tier,
+            traits: life.traits,
+            buildings: completedBuildings,
+            pop: life.pop,
+            garrison: life.garrison,
+            support: life.support,
+            effects: life.effectRows,
+          },
+          baseLifeCfgForPopFix
+        );
+        const tierRow =
+          baseLifeCfgForPopFix.tiers[
+            Math.max(
+              0,
+              Math.min(
+                baseLifeCfgForPopFix.tiers.length - 1,
+                mods.effectiveTier - 1
+              )
+            )
+          ] ?? baseLifeCfgForPopFix.tiers[0];
+        const basePopCap = getTierPopCap(baseLifeCfgForPopFix, tierRow);
+        const maxPop = Math.max(
+          0,
+          Math.round(basePopCap * (mods.popCapMultPct / 100))
+        );
+        if (maxPop > 0 && life.pop < maxPop * 0.5) {
+          cleanBaseStates[sec.id] = {
+            ...st,
+            life: {
+              ...life,
+              pop: Math.round(maxPop * 0.5),
+              popCarry: 0,
+            },
+          };
+          liftedAnyBaseForPopFix = true;
+        }
+      }
+    }
+    let nextWorldNewsAfterPopFix = sanitizedWorldNews;
+    if (liftedAnyBaseForPopFix) {
+      const newsCap = Math.max(
+        0,
+        Math.floor(adminConfig.baseLife?.newsSize ?? 100)
+      );
+      const capitalId =
+        getMapNodes().find((n) => n.baseType === 'capital')?.id ??
+        getMapNodes()[0]?.id ??
+        'vss_hq';
+      const entry: WorldNewsEntry = {
+        day: Math.max(0, Math.floor(sanitizedWorldClock.worldDay ?? 0)),
+        kind: 'economy',
+        sectorId: capitalId,
+        params: { type: 'pop_fix_restore' },
+      };
+      const mergedNews = [...(sanitizedWorldNews ?? []), entry];
+      nextWorldNewsAfterPopFix =
+        newsCap === 0
+          ? []
+          : mergedNews.length > newsCap
+            ? mergedNews.slice(mergedNews.length - newsCap)
+            : mergedNews;
+    }
     const sanitizedManagers = sanitizePilotManagers(rawPilot.managers);
     const sanitizedNationInbox = sanitizePilotNationInbox(
       rawPilot.nationInbox,
@@ -2853,8 +2936,8 @@ export function migrateSaveData(
       ...(sanitizedWpExchange !== undefined
         ? { wpExchange: sanitizedWpExchange }
         : {}),
-      ...(sanitizedWorldNews !== undefined
-        ? { worldNews: sanitizedWorldNews }
+      ...(nextWorldNewsAfterPopFix !== undefined
+        ? { worldNews: nextWorldNewsAfterPopFix }
         : {}),
       ...(sanitizedManagers !== undefined
         ? { managers: sanitizedManagers }
@@ -2883,6 +2966,7 @@ export function migrateSaveData(
       ...(sanitizedWpShopRefreshCount !== undefined
         ? { wpShopRefreshCount: sanitizedWpShopRefreshCount }
         : {}),
+      popFixV1Applied: true,
     };
 
     const migratedWithStarter =
@@ -3176,6 +3260,7 @@ export function migrateSaveData(
     ),
     formationCustomized: false,
     pirateIncidents: [],
+    popFixV1Applied: true,
   };
 
   const finalLegacyPilot =

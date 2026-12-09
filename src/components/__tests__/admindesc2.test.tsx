@@ -118,7 +118,7 @@ describe('TASK ADMIN-DESC-2 — Admin tab Căn cứ hints & live examples', () =
       k.startsWith('admin.hint.baselife-')
     );
 
-    expect(viKeys.length).toBe(31);
+    expect(viKeys.length).toBe(35);
     expect(enKeys.sort()).toEqual(viKeys.slice().sort());
 
     for (const k of viKeys) {

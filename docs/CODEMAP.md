@@ -1016,3 +1016,22 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/engine/__tests__/cardShop1.test.ts — CARD-SHOP-1 added 4 tests covering rates, prices, seeded rolls, `buyValueCard`, and old save migration
 
 docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT/archive), not in the repo.
+- src/types/game.ts — POP-FIX-1 added `BaseLifeState.popCarry`, `PilotAccount.popFixV1Applied`, `BaseLifePopulationConfig.baseRatiosPopulationMultiple`/`migrationScalesWithPop`, `BaseLifeSupplyConfig.passiveLevel`/`passiveRefillPerDay`
+- src/engine/baseLifeConfig.ts — POP-FIX-1 updated tier `popCap` defaults, added `LEGACY_TIER_POP_CAPS`, `getTierPopCap()`, `baseRatiosPopulationMultiple`, `migrationScalesWithPop`, `passiveLevel`, `passiveRefillPerDay`, and legacy-default sanitizer
+- src/engine/baseLife.ts — POP-FIX-1 added `getOwnerViewScore()`, `computePopulationStep()` (`popCarry` carry), `computeSupplyStep()` (`passiveLevel`/`passiveRefillPerDay`), and wired `getTierPopCap()`
+- src/engine/baseClashes.ts — POP-FIX-1 reset `popCarry: 0` on clash raid population loss
+- src/engine/baseEconomy.ts — POP-FIX-1 replaced direct `tierRow.popCap` read with `getTierPopCap()` in `computeBaseLifeIncomeScale()`
+- src/engine/managers.ts — POP-FIX-1 replaced direct `tierRow.popCap` read with `getTierPopCap()` in `computeBaseNeedVector()`
+- src/engine/nationPolicies.ts — POP-FIX-1 replaced direct `tierRow.popCap` read with `getTierPopCap()` in `computeFreePopRoom()`
+- src/components/MapView.tsx — POP-FIX-1 replaced direct `tierRow.popCap` fallback with `getTierPopCap()`
+- src/components/command/CommandBasesTab.tsx — POP-FIX-1 replaced direct `tierRow.popCap` reads with `getTierPopCap()`
+- src/components/base/BaseOverviewTab.tsx — POP-FIX-1 updated `computeProjectedDailyPopGrowthPct()` to use `getTierPopCap()`, `getOwnerViewScore()`, and `computePopulationStep()`
+- src/components/admin/BaseLifeAdminBlocks.tsx — POP-FIX-1 added `baseRatiosPopulationMultiple`, `migrationScalesWithPop`, `passiveLevel`, `passiveRefillPerDay` fields/hints/live examples and tier `popCap` multiple preview
+- src/engine/migration.ts — POP-FIX-1 added one-time `popFixV1Applied` >=50% base pop lift + `pop_fix_restore` world news keeping `CURRENT_SAVE_VERSION` 16
+- src/utils/worldNewsFormat.ts — POP-FIX-1 formatted `pop_fix_restore` world news string
+- src/i18n/vi.ts — POP-FIX-1 added `admin.baselife.*`, `admin.hint.baselife-*`, and `worldNews.popFixRestore` Vietnamese strings
+- src/i18n/en.ts — POP-FIX-1 added `admin.baselife.*`, `admin.hint.baselife-*`, and `worldNews.popFixRestore` English strings
+- src/engine/__tests__/popFix1.test.ts — POP-FIX-1 added 5 tests for 360d stability, supply self-maintain, migration/popCarry, legacy parity, and tier caps/multiple/migration lift
+- src/engine/__tests__/life2.test.ts — POP-FIX-1 updated test 3 pop expectations for new Trạm `popCap` 1,000,000
+- src/engine/__tests__/life5.test.ts — POP-FIX-1 updated test 2 pop expectations for new Trạm `popCap` 1,000,000
+- src/components/__tests__/admindesc2.test.tsx — POP-FIX-1 updated `admin.hint.*` count (`31 -> 35`) for 4 new BaseLife hints

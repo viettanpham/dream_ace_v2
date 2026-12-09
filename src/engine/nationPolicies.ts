@@ -16,7 +16,7 @@ import {
   registerBaseEffectProvider,
   type BaseEffectAdminConfigInput,
 } from './baseEffects';
-import { sanitizeBaseLifeConfig } from './baseLifeConfig';
+import { getTierPopCap, sanitizeBaseLifeConfig } from './baseLifeConfig';
 import { getBaseModifiers } from './baseModifiers';
 import { getSectorFaction } from './frontline';
 import { sanitizeNationConfig } from './nationConfig';
@@ -232,9 +232,10 @@ export function computeAutoPolicyPicks(
     const tierRow =
       lifeCfg.tiers[clamp(mods.effectiveTier, 1, lifeCfg.tiers.length) - 1] ??
       lifeCfg.tiers[0];
+    const basePopCap = tierRow ? getTierPopCap(lifeCfg, tierRow) : 1;
     const popCapEff = Math.max(
       1,
-      Math.round((tierRow?.popCap ?? 1) * (mods.popCapMultPct / 100))
+      Math.round(basePopCap * (mods.popCapMultPct / 100))
     );
     totalPop += Math.max(0, life.pop);
     totalPopCap += popCapEff;

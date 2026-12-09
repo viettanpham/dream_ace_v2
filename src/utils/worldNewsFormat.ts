@@ -182,6 +182,8 @@ export function formatWorldNewsParts(
           cr: Number(params.cr ?? 0).toLocaleString(locale),
           wp: Number(params.wp ?? 0).toLocaleString(locale),
         });
+      } else if (params.type === 'pop_fix_restore') {
+        body = t('worldNews.pop_fix_restore');
       } else {
         body = t('map.life.intelFallback', { sector, kind: entry.kind });
       }

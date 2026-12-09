@@ -4183,6 +4183,7 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
     '{sector} đổi {wp} WP → {cr} CR để trả lương đồn trú',
   'worldNews.aid_base':
     'Quỹ quốc gia gửi {cr} CR + {wp} WP cứu viện {sector}',
+  'worldNews.pop_fix_restore': 'Dân cư các căn cứ được phục hồi sau sửa lỗi',
   'worldNews.building_done':
     'Hoàn thành {building} cấp {level} ở {sector}.',
   'worldNews.mission_tuan_tra':
@@ -4403,6 +4404,14 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.baselife.population.startPopPct': 'Dân khởi điểm (% trần)',
   'admin.baselife.population.startPopEx':
     'Căn cứ trần {popCap} dân khởi đầu với {startPop} người',
+  'admin.baselife.population.baseRatiosPopulationMultiple':
+    'Hệ số sức chứa dân',
+  'admin.baselife.population.multipleEx':
+    'Hệ số {mult}x: {outpostName} {outpostBase} -> {outpostCap} dân tối đa; {capitalName} {capitalBase} -> {capitalCap}',
+  'admin.baselife.population.migrationScalesWithPop':
+    'Di cư theo dân hiện có',
+  'admin.baselife.population.migrationLiveEx':
+    '{stationName} {pop} dân / trần {cap} · Rất an toàn, tiếp tế 50: {safeSign}{safeDelta} người/ngày · Nguy hiểm cao, tiếp tế 0: {dangerSign}{dangerDelta} người/ngày',
   'admin.baselife.population.liveExample':
     '{popCap} dân, an toàn, đủ tiếp tế: ~{sign}{netPct}%/ngày (~{sign}{delta} người)',
   'admin.baselife.security.bandsHeading': 'Bảng 8 dải an ninh (0–100)',
@@ -4569,6 +4578,15 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.baselife.supply.buyCostEx': 'Mua 10 đơn vị tiếp tế tốn {cost} CR',
   'admin.baselife.supply.deliveredAmount': 'Lượng cộng khi giao hàng (%)',
   'admin.baselife.supply.deliveredEx': 'Hoàn thành chuyến tiếp tế: +{amount}%',
+  'admin.baselife.supply.passiveLevel': 'Mức tiếp tế tự duy trì',
+  'admin.baselife.supply.passiveLevelEx':
+    'Không bị tấn công: tiếp tế tự về {level}; mua thêm thì hao dần về {level}',
+  'admin.baselife.supply.passiveRefillPerDay': 'Tự hồi tiếp tế / ngày',
+  'admin.baselife.supply.passiveRefillEx': 'Từ 20 lên {level} mất {days} ngày',
+  'admin.baselife.supply.passiveRefillNoFrom20Ex':
+    'Mức tự duy trì {level} ≤ 20 nên không cần tự hồi từ 20',
+  'admin.baselife.supply.passiveRefillZeroEx':
+    'Tự hồi = 0%/ngày (không tự hồi khi dưới {level})',
   'admin.baselife.supply.liveExample':
     '{start}% − {decay}%/ngày: 10 ngày còn {left}%',
   'admin.baselife.economy.splitBasePct': 'Quỹ căn cứ (%)',
@@ -5571,8 +5589,17 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
     'HP vây hãm (%): hệ số nhân HP và Khiên vây hãm tối đa của căn cứ ở bậc này.',
   'admin.hint.baselife-tiers.startTierByType':
     'Bậc mặc định khi khởi tạo thế giới mới cho từng loại căn cứ (Tiền đồn..Thủ đô).',
+  'admin.baselife.tiers.popCapRowEx': '{base} x {mult} = {eff} dân',
   'admin.baselife.tiers.incomeRowEx': 'Thu nhập gốc 1.000 x {pct}% = {cr} CR',
   'admin.baselife.tiers.siegeHpRowEx': 'HP gốc 100 x {pct}% = {hp} HP vây hãm',
+  'admin.hint.baselife-population.multiple':
+    'Nhân toàn bộ trần dân số theo bậc căn cứ (mặc định 1; phải > 0).',
+  'admin.hint.baselife-population.migrationScalesWithPop':
+    'Bật: người bỏ đi theo số dân đang có, người tới theo chỗ trống; tắt: công thức cũ',
+  'admin.hint.baselife-supply.passiveLevel':
+    'Khi yên bình, tiếp tế tự hồi lên mức này nếu thấp hơn và chỉ hao xuống tới mức này (0 = tắt).',
+  'admin.hint.baselife-supply.passiveRefillPerDay':
+    'Số % tiếp tế tự hồi mỗi ngày khi căn cứ yên bình và tiếp tế đang dưới mức tự duy trì.',
   'admin.hint.baselife-security.bandLabelVi':
     'Tên (VI): nhãn tình trạng an ninh hiển thị ở thẻ căn cứ và tóm tắt bản đồ.',
   'admin.hint.baselife-security.bandMin':
