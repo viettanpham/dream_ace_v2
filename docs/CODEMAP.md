@@ -1015,3 +1015,4 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/i18n/en.ts — CARD-SHOP-1 added `shop.valueCard*` and `admin.valueCardShop.*` English strings
 - src/engine/__tests__/cardShop1.test.ts — CARD-SHOP-1 added 4 tests covering rates, prices, seeded rolls, `buyValueCard`, and old save migration
 
+docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT/archive), not in the repo.
