@@ -225,7 +225,7 @@ describe('POP-FIX-1: base population, supply, owner view, caps & migration', () 
       pop: 420000,
       popCarry: 0,
       supply: 65,
-      score: 30,
+      score: 40,
       buildings: [],
       traits: [],
       lastUpdateDay: 0,
@@ -258,7 +258,7 @@ describe('POP-FIX-1: base population, supply, owner view, caps & migration', () 
 
     // Inline exact legacy formula for 3 days
     const basePopCap = getTierPopCap(cfg, cfg.tiers[1]);
-    const scoreTerm = Math.max(-1, Math.min(1, 1 - 30 / 50));
+    const scoreTerm = Math.max(-1, Math.min(1, 1 - 40 / 50));
     const supplyTerm = (65 - 50) / 50;
     const freeShare = Math.max(0, Math.min(1, (basePopCap - 420000) / basePopCap));
     const attraction = Math.max(-1, Math.min(1, 0.5 * scoreTerm + 0.3 * supplyTerm + 0.2 * freeShare));

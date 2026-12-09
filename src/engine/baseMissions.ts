@@ -8,7 +8,11 @@ import type {
   PilotAccount,
   WorldNewsEntry,
 } from '../types/game';
-import { applySecurityJump } from './baseLife';
+import {
+  applySecurityJump,
+  isSecurityV2Enabled,
+  recordSecurityEvent,
+} from './baseLife';
 import {
   DEFAULT_BASE_LIFE_CONFIG,
   sanitizeBaseLifeConfig,
@@ -358,7 +362,8 @@ export function applyMissionBattleWin(
   pilot: PilotAccount,
   sourceId: string | null | undefined,
   cfgInput?: Partial<BaseLifeConfig> | null,
-  dayOverride?: number
+  dayOverride?: number,
+  gearCount?: number
 ): PilotAccount {
   const cfg = sanitizeBaseLifeConfig(cfgInput);
   if (!cfg.switches.missions || !sourceId) {
@@ -383,7 +388,13 @@ export function applyMissionBattleWin(
   let nextPilot = removeMissionFromBase(pilot, ownerBaseId, matched.id);
 
   if (matched.kind === 'tuan_tra') {
-    nextPilot = applySecurityJump(nextPilot, ownerBaseId, 'patrolWin', cfg);
+    nextPilot = applySecurityJump(
+      nextPilot,
+      ownerBaseId,
+      'patrolWin',
+      cfg,
+      gearCount
+    );
   } else if (matched.kind === 'ho_tong' && matched.targetId) {
     const targetId = matched.targetId;
     const targetBase = nextPilot.baseStates?.[targetId];
@@ -410,27 +421,47 @@ export function applyMissionBattleWin(
     const targetId = matched.targetId;
     const targetBase = nextPilot.baseStates?.[targetId];
     if (targetBase?.life && getSectorFaction(nextPilot, targetId) === 'hostile') {
-      const nextScore = round2(
-        clamp(targetBase.life.score + PURSUIT_HOSTILE_SCORE_DELTA, 0, 100)
-      );
       const nextReady = Math.max(0, targetBase.life.garrison.ready - 1);
-      nextPilot = {
-        ...nextPilot,
-        baseStates: {
-          ...nextPilot.baseStates,
-          [targetId]: {
-            ...targetBase,
-            life: {
-              ...targetBase.life,
-              score: nextScore,
-              garrison: {
-                ...targetBase.life.garrison,
-                ready: nextReady,
+      if (isSecurityV2Enabled(cfg)) {
+        nextPilot = {
+          ...nextPilot,
+          baseStates: {
+            ...nextPilot.baseStates,
+            [targetId]: {
+              ...targetBase,
+              life: {
+                ...targetBase.life,
+                garrison: {
+                  ...targetBase.life.garrison,
+                  ready: nextReady,
+                },
               },
             },
           },
-        },
-      };
+        };
+        nextPilot = recordSecurityEvent(nextPilot, targetId, { lost: 1 }, cfg);
+      } else {
+        const nextScore = round2(
+          clamp(targetBase.life.score + PURSUIT_HOSTILE_SCORE_DELTA, 0, 100)
+        );
+        nextPilot = {
+          ...nextPilot,
+          baseStates: {
+            ...nextPilot.baseStates,
+            [targetId]: {
+              ...targetBase,
+              life: {
+                ...targetBase.life,
+                score: nextScore,
+                garrison: {
+                  ...targetBase.life.garrison,
+                  ready: nextReady,
+                },
+              },
+            },
+          },
+        };
+      }
     }
   }
 

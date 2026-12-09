@@ -1,3 +1,4 @@
+import { LEGACY_SECURITY_BAND_LABELS } from '../engine/baseLifeConfig';
 import { sanitizeWorldTimeConfig } from '../engine/migration';
 import { getSectorName } from '../i18n';
 import type { TranslationKey } from '../i18n/en';
@@ -55,8 +56,14 @@ export function formatWorldNewsParts(
   const bandLabel = (bandKey: unknown) => {
     const k = String(bandKey ?? '');
     const found = bands.find((b) => b.key === k);
-    if (!found) return k;
-    return lang === 'en' ? found.labelEn : found.labelVi;
+    if (found) {
+      return lang === 'en' ? found.labelEn : found.labelVi;
+    }
+    const legacy = LEGACY_SECURITY_BAND_LABELS[k];
+    if (legacy) {
+      return lang === 'en' ? legacy.labelEn : legacy.labelVi;
+    }
+    return k;
   };
 
   let body: string;

@@ -29,7 +29,11 @@ import {
 } from './monthlyEconomy';
 import { applyMonthlyBaseEconomy } from './baseEconomy';
 import { refreshBaseEffects } from './baseEffects';
-import { applyMonthlyPopReportRollover, initBaseLife } from './baseLife';
+import {
+  applyMonthlyPopReportRollover,
+  applyMonthlySecurityRollover,
+  initBaseLife,
+} from './baseLife';
 import { sanitizeBaseLifeConfig } from './baseLifeConfig';
 import { runMonthlyManagersTick } from './managers';
 import { sanitizeNationConfig } from './nationConfig';
@@ -597,6 +601,13 @@ export function advanceCampaignMonth(
     });
     if (resolvedLifeCfg.switches.life) {
       nextPilotEcon = applyMonthlyPopReportRollover(
+        nextPilotEcon,
+        resolvedLifeCfg,
+        econWorldDay,
+        worldTimeCfg,
+        nextMonth - 1
+      ).pilot;
+      nextPilotEcon = applyMonthlySecurityRollover(
         nextPilotEcon,
         resolvedLifeCfg,
         econWorldDay,

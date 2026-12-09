@@ -7,6 +7,7 @@ import {
 import {
   cloneBaseLifeConfig,
   DEFAULT_BASE_LIFE_CONFIG,
+  DEFAULT_BASE_LIFE_SECURITY_V2,
   getTierPopCap,
   sanitizeBaseLifeConfig,
 } from '../../engine/baseLifeConfig';
@@ -20,6 +21,7 @@ import type {
   BaseLifePopSituationRow,
   BaseLifeSecurityBand,
   BaseLifeSecurityJumpsConfig,
+  BaseLifeSecurityV2Config,
   BaseLifeSwitchesConfig,
   BaseLifeTierConfig,
   BaseLifeTraitDef,
@@ -1179,6 +1181,35 @@ export function BaseLifeSecurityBlock({ onFlash }: BaseLifeBlockProps) {
     );
   };
 
+  const v2Enabled = sec.v2Enabled !== false;
+  const v2: BaseLifeSecurityV2Config = {
+    ...DEFAULT_BASE_LIFE_SECURITY_V2,
+    ...(sec.v2 ?? {}),
+  };
+
+  const updateV2Field = <K extends keyof BaseLifeSecurityV2Config>(
+    field: K,
+    val: BaseLifeSecurityV2Config[K]
+  ) => {
+    commitConfig({
+      ...cfg,
+      security: {
+        ...sec,
+        v2: {
+          ...v2,
+          [field]: val,
+        },
+      },
+    });
+  };
+
+  const v2ExBase = v2.baseline1Hop;
+  const v2ExGear = 6 * v2.perStationedGear;
+  const v2ExPatrol = 10 * v2.perPatrolSortie;
+  const v2ExWins = 2 * v2.perWin;
+  const v2ExEnemy = 1 * v2.perAdjacentEnemy;
+  const v2ExNet = v2ExBase + v2ExGear + v2ExPatrol + v2ExWins - v2ExEnemy;
+
   const hostilePts = 2 * sec.perHostileNeighbour;
   const garrisonDelta = -(4 * sec.calmPerGarrisonGear);
   const supplyDelta =
@@ -1196,12 +1227,22 @@ export function BaseLifeSecurityBlock({ onFlash }: BaseLifeBlockProps) {
           data-testid="admin-baselife-security-example"
           className="px-2.5 py-1.5 rounded border border-orange-500/35 bg-orange-500/10 text-xs text-orange-200 font-medium"
         >
-          {t('admin.baselife.security.liveExample', {
-            hostilePart: formatSigned(hostilePts, lang),
-            garrisonPart: formatSigned(garrisonDelta, lang),
-            supplyPart: formatSigned(supplyDelta, lang),
-            totalPart: formatSigned(totalDelta, lang),
-          })}
+          {v2Enabled
+            ? t('admin.baselife.security.v2.liveExample', {
+                base: formatNum(v2ExBase, lang, 0),
+                gear: formatNum(v2ExGear, lang, 0),
+                patrol: formatNum(v2ExPatrol, lang, 0),
+                wins: formatNum(v2ExWins, lang, 0),
+                enemy: formatNum(v2ExEnemy, lang, 0),
+                net: formatNum(v2ExNet, lang, 0),
+                carryPct: formatNum(v2.carryPct, lang, 0),
+              })
+            : t('admin.baselife.security.liveExample', {
+                hostilePart: formatSigned(hostilePts, lang),
+                garrisonPart: formatSigned(garrisonDelta, lang),
+                supplyPart: formatSigned(supplyDelta, lang),
+                totalPart: formatSigned(totalDelta, lang),
+              })}
         </div>
         <ResetSectionButton
           testId="admin-baselife-reset-security"
@@ -1210,7 +1251,270 @@ export function BaseLifeSecurityBlock({ onFlash }: BaseLifeBlockProps) {
         />
       </div>
 
-      {/* 8-row band table */}
+      {/* Security v2 toggle & monthly parameters */}
+      <div
+        data-testid="admin-baselife-sec-v2-section"
+        className="space-y-3 rounded border border-slate-800 bg-slate-950/50 p-3 min-w-0"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="min-w-0">
+            <div className="text-xs font-semibold text-slate-200">
+              {t('admin.baselife.security.v2.heading')}
+            </div>
+            <div className="text-[11px] text-slate-400">
+              {t('admin.baselife.security.v2.desc')}
+            </div>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={v2Enabled}
+            data-testid="admin-baselife-sec-v2Enabled"
+            onClick={() =>
+              commitConfig({
+                ...cfg,
+                security: {
+                  ...sec,
+                  v2Enabled: !v2Enabled,
+                  v2,
+                },
+              })
+            }
+            className={`px-3 h-8 rounded text-xs font-semibold border transition-colors shrink-0 ${
+              v2Enabled
+                ? 'border-emerald-500/60 bg-emerald-500/20 text-emerald-200'
+                : 'border-slate-700 bg-slate-900 text-slate-400'
+            }`}
+          >
+            {v2Enabled
+              ? t('admin.baselife.security.v2.switchOn')
+              : t('admin.baselife.security.v2.switchOff')}
+          </button>
+        </div>
+
+        <div
+          data-testid="admin-baselife-sec-v2-fields"
+          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 min-w-0"
+        >
+          <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+            <span className="text-[11px] font-medium text-slate-300 block">
+              {t('admin.baselife.security.v2.baseline1Hop')}
+            </span>
+            <LiveNumberInput
+              testId="admin-baselife-sec-v2-baseline1Hop"
+              value={v2.baseline1Hop}
+              min={0}
+              max={999999999}
+              onCommit={(val) => updateV2Field('baseline1Hop', val)}
+            />
+            <span className="text-[10px] text-orange-300 block leading-snug">
+              {t('admin.baselife.security.v2.baseline1HopEx', {
+                pts: formatNum(v2.baseline1Hop, lang, 0),
+              })}
+            </span>
+          </label>
+
+          <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+            <span className="text-[11px] font-medium text-slate-300 block">
+              {t('admin.baselife.security.v2.baseline2Hop')}
+            </span>
+            <LiveNumberInput
+              testId="admin-baselife-sec-v2-baseline2Hop"
+              value={v2.baseline2Hop}
+              min={0}
+              max={999999999}
+              onCommit={(val) => updateV2Field('baseline2Hop', val)}
+            />
+            <span className="text-[10px] text-orange-300 block leading-snug">
+              {t('admin.baselife.security.v2.baseline2HopEx', {
+                pts: formatNum(v2.baseline2Hop, lang, 0),
+              })}
+            </span>
+          </label>
+
+          <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+            <span className="text-[11px] font-medium text-slate-300 block">
+              {t('admin.baselife.security.v2.baseline3PlusHop')}
+            </span>
+            <LiveNumberInput
+              testId="admin-baselife-sec-v2-baseline3PlusHop"
+              value={v2.baseline3PlusHop}
+              min={0}
+              max={999999999}
+              onCommit={(val) => updateV2Field('baseline3PlusHop', val)}
+            />
+            <span className="text-[10px] text-orange-300 block leading-snug">
+              {t('admin.baselife.security.v2.baseline3PlusHopEx', {
+                pts: formatNum(v2.baseline3PlusHop, lang, 0),
+              })}
+            </span>
+          </label>
+
+          <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+            <span className="text-[11px] font-medium text-slate-300 block">
+              {t('admin.baselife.security.v2.perStationedGear')}
+            </span>
+            <LiveNumberInput
+              testId="admin-baselife-sec-v2-perStationedGear"
+              value={v2.perStationedGear}
+              min={0}
+              max={999999999}
+              onCommit={(val) => updateV2Field('perStationedGear', val)}
+            />
+            <span className="text-[10px] text-orange-300 block leading-snug">
+              {t('admin.baselife.security.v2.perStationedGearEx', {
+                pts: formatNum(6 * v2.perStationedGear, lang, 0),
+              })}
+            </span>
+          </label>
+
+          <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+            <span className="text-[11px] font-medium text-slate-300 block">
+              {t('admin.baselife.security.v2.perPatrolSortie')}
+            </span>
+            <LiveNumberInput
+              testId="admin-baselife-sec-v2-perPatrolSortie"
+              value={v2.perPatrolSortie}
+              min={0}
+              max={999999999}
+              onCommit={(val) => updateV2Field('perPatrolSortie', val)}
+            />
+            <span className="text-[10px] text-orange-300 block leading-snug">
+              {t('admin.baselife.security.v2.perPatrolSortieEx', {
+                pts: formatNum(10 * v2.perPatrolSortie, lang, 0),
+              })}
+            </span>
+          </label>
+
+          <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+            <span className="text-[11px] font-medium text-slate-300 block">
+              {t('admin.baselife.security.v2.perPirateSortie')}
+            </span>
+            <LiveNumberInput
+              testId="admin-baselife-sec-v2-perPirateSortie"
+              value={v2.perPirateSortie}
+              min={0}
+              max={999999999}
+              onCommit={(val) => updateV2Field('perPirateSortie', val)}
+            />
+            <span className="text-[10px] text-orange-300 block leading-snug">
+              {t('admin.baselife.security.v2.perPirateSortieEx', {
+                pts: formatNum(4 * v2.perPirateSortie, lang, 0),
+              })}
+            </span>
+          </label>
+
+          <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+            <span className="text-[11px] font-medium text-slate-300 block">
+              {t('admin.baselife.security.v2.perWin')}
+            </span>
+            <LiveNumberInput
+              testId="admin-baselife-sec-v2-perWin"
+              value={v2.perWin}
+              min={0}
+              max={999999999}
+              onCommit={(val) => updateV2Field('perWin', val)}
+            />
+            <span className="text-[10px] text-orange-300 block leading-snug">
+              {t('admin.baselife.security.v2.perWinEx', {
+                pts: formatNum(2 * v2.perWin, lang, 0),
+              })}
+            </span>
+          </label>
+
+          <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+            <span className="text-[11px] font-medium text-slate-300 block">
+              {t('admin.baselife.security.v2.perRaided')}
+            </span>
+            <LiveNumberInput
+              testId="admin-baselife-sec-v2-perRaided"
+              value={v2.perRaided}
+              min={0}
+              max={999999999}
+              onCommit={(val) => updateV2Field('perRaided', val)}
+            />
+            <span className="text-[10px] text-orange-300 block leading-snug">
+              {t('admin.baselife.security.v2.perRaidedEx', {
+                pts: formatNum(v2.perRaided, lang, 0),
+              })}
+            </span>
+          </label>
+
+          <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+            <span className="text-[11px] font-medium text-slate-300 block">
+              {t('admin.baselife.security.v2.perLost')}
+            </span>
+            <LiveNumberInput
+              testId="admin-baselife-sec-v2-perLost"
+              value={v2.perLost}
+              min={0}
+              max={999999999}
+              onCommit={(val) => updateV2Field('perLost', val)}
+            />
+            <span className="text-[10px] text-orange-300 block leading-snug">
+              {t('admin.baselife.security.v2.perLostEx', {
+                pts: formatNum(v2.perLost, lang, 0),
+              })}
+            </span>
+          </label>
+
+          <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+            <span className="text-[11px] font-medium text-slate-300 block">
+              {t('admin.baselife.security.v2.perAdjacentEnemy')}
+            </span>
+            <LiveNumberInput
+              testId="admin-baselife-sec-v2-perAdjacentEnemy"
+              value={v2.perAdjacentEnemy}
+              min={0}
+              max={999999999}
+              onCommit={(val) => updateV2Field('perAdjacentEnemy', val)}
+            />
+            <span className="text-[10px] text-orange-300 block leading-snug">
+              {t('admin.baselife.security.v2.perAdjacentEnemyEx', {
+                pts: formatNum(2 * v2.perAdjacentEnemy, lang, 0),
+              })}
+            </span>
+          </label>
+
+          <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+            <span className="text-[11px] font-medium text-slate-300 block">
+              {t('admin.baselife.security.v2.perPirateUnanswered')}
+            </span>
+            <LiveNumberInput
+              testId="admin-baselife-sec-v2-perPirateUnanswered"
+              value={v2.perPirateUnanswered}
+              min={0}
+              max={999999999}
+              onCommit={(val) => updateV2Field('perPirateUnanswered', val)}
+            />
+            <span className="text-[10px] text-orange-300 block leading-snug">
+              {t('admin.baselife.security.v2.perPirateUnansweredEx', {
+                pts: formatNum(v2.perPirateUnanswered, lang, 0),
+              })}
+            </span>
+          </label>
+
+          <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+            <span className="text-[11px] font-medium text-slate-300 block">
+              {t('admin.baselife.security.v2.carryPct')}
+            </span>
+            <LiveNumberInput
+              testId="admin-baselife-sec-v2-carryPct"
+              value={v2.carryPct}
+              min={0}
+              max={100}
+              onCommit={(val) => updateV2Field('carryPct', val)}
+            />
+            <span className="text-[10px] text-orange-300 block leading-snug">
+              {t('admin.baselife.security.v2.carryPctEx', {
+                pts: formatNum(Math.round((60000 * v2.carryPct) / 100), lang, 0),
+              })}
+            </span>
+          </label>
+        </div>
+      </div>
+
+      {/* 5-row band table */}
       <div className="space-y-1.5 min-w-0">
         <div>
           <div className="text-xs font-semibold text-slate-200">

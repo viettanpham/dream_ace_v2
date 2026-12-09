@@ -25,6 +25,7 @@ import type {
   BaseLifeSecurityBandKey,
   BaseLifeSecurityConfig,
   BaseLifeSecurityJumpsConfig,
+  BaseLifeSecurityV2Config,
   BaseLifeSupplyConfig,
   BaseLifeSwitchesConfig,
   BaseLifeTierConfig,
@@ -32,15 +33,50 @@ import type {
   BaseType,
 } from '../types/game';
 
+export const DEFAULT_BASE_LIFE_SECURITY_V2: BaseLifeSecurityV2Config = {
+  baseline1Hop: 20000,
+  baseline2Hop: 30000,
+  baseline3PlusHop: 40000,
+  perStationedGear: 100,
+  perPatrolSortie: 500,
+  perPirateSortie: 1500,
+  perWin: 2000,
+  perRaided: 8000,
+  perLost: 5000,
+  perAdjacentEnemy: 3000,
+  perPirateUnanswered: 5000,
+  carryPct: 50,
+};
+
+export const LEGACY_SECURITY_BAND_LABELS: Readonly<
+  Record<string, { labelVi: string; labelEn: string }>
+> = {
+  binh_thuong: { labelVi: 'Bình thường', labelEn: 'Normal' },
+  nguy_co_thap: { labelVi: 'Nguy cơ thấp', labelEn: 'Low Risk' },
+  nguy_co_cao: { labelVi: 'Nguy cơ cao', labelEn: 'High Risk' },
+  cang_thang_cao: { labelVi: 'Căng thẳng cao', labelEn: 'High Tension' },
+  bi_de_doa: { labelVi: 'Bị đe doạ', labelEn: 'Threatened' },
+};
+
+const V2_BAND_KEYS: ReadonlySet<BaseLifeSecurityBandKey> = new Set([
+  'rat_an_toan',
+  'an_toan',
+  'trung_binh',
+  'nguy_hiem',
+  'nguy_hiem_cao',
+]);
+
 const VALID_BAND_KEYS: ReadonlySet<BaseLifeSecurityBandKey> = new Set([
   'rat_an_toan',
   'an_toan',
+  'trung_binh',
+  'nguy_hiem',
+  'nguy_hiem_cao',
   'binh_thuong',
   'nguy_co_thap',
   'nguy_co_cao',
   'cang_thang_cao',
   'bi_de_doa',
-  'nguy_hiem_cao',
 ]);
 
 const BASE_TYPES: readonly BaseType[] = [
@@ -193,6 +229,9 @@ export const DEFAULT_BASE_LIFE_CONFIG: BaseLifeConfig = {
     ],
   },
   security: {
+    v2Enabled: true,
+    bandsV2Applied: true,
+    v2: { ...DEFAULT_BASE_LIFE_SECURITY_V2 },
     bands: [
       {
         key: 'rat_an_toan',
@@ -208,67 +247,37 @@ export const DEFAULT_BASE_LIFE_CONFIG: BaseLifeConfig = {
         key: 'an_toan',
         labelVi: 'An toàn',
         labelEn: 'Safe',
-        min: 10,
+        min: 20,
         colorHex: '#4ade80',
         allyShips: 1,
         enemyShipPct: -10,
         enemyGear: 0,
       },
       {
-        key: 'binh_thuong',
-        labelVi: 'Bình thường',
-        labelEn: 'Normal',
-        min: 25,
+        key: 'trung_binh',
+        labelVi: 'Trung bình',
+        labelEn: 'Moderate',
+        min: 40,
         colorHex: '#facc15',
         allyShips: 0,
         enemyShipPct: 0,
         enemyGear: 0,
       },
       {
-        key: 'nguy_co_thap',
-        labelVi: 'Nguy cơ thấp',
-        labelEn: 'Low Risk',
-        min: 40,
-        colorHex: '#fde047',
-        allyShips: 0,
-        enemyShipPct: 10,
-        enemyGear: 0,
-      },
-      {
-        key: 'nguy_co_cao',
-        labelVi: 'Nguy cơ cao',
-        labelEn: 'High Risk',
-        min: 55,
+        key: 'nguy_hiem',
+        labelVi: 'Nguy hiểm',
+        labelEn: 'Dangerous',
+        min: 60,
         colorHex: '#fb923c',
         allyShips: 0,
-        enemyShipPct: 20,
-        enemyGear: 0,
-      },
-      {
-        key: 'cang_thang_cao',
-        labelVi: 'Căng thẳng cao',
-        labelEn: 'High Tension',
-        min: 70,
-        colorHex: '#f97316',
-        allyShips: 0,
-        enemyShipPct: 30,
-        enemyGear: 0,
-      },
-      {
-        key: 'bi_de_doa',
-        labelVi: 'Bị đe doạ',
-        labelEn: 'Threatened',
-        min: 80,
-        colorHex: '#f87171',
-        allyShips: 0,
-        enemyShipPct: 40,
+        enemyShipPct: 25,
         enemyGear: 0,
       },
       {
         key: 'nguy_hiem_cao',
         labelVi: 'Nguy hiểm cao',
         labelEn: 'High Danger',
-        min: 90,
+        min: 80,
         colorHex: '#ef4444',
         allyShips: 0,
         enemyShipPct: 50,
@@ -296,9 +305,9 @@ export const DEFAULT_BASE_LIFE_CONFIG: BaseLifeConfig = {
     },
   },
   clashes: {
-    minBandKey: 'nguy_co_thap',
+    minBandKey: 'trung_binh',
     clashChanceAtMaxPct: 60,
-    raidBandKey: 'cang_thang_cao',
+    raidBandKey: 'nguy_hiem',
     raidRatioPct: 25,
     raidMin: 1,
     raidMax: 8,
@@ -371,6 +380,10 @@ export function cloneBaseLifeConfig(
     population: { ...cfg.population },
     security: {
       ...cfg.security,
+      v2: {
+        ...DEFAULT_BASE_LIFE_SECURITY_V2,
+        ...(cfg.security.v2 ?? {}),
+      },
       bands: cfg.security.bands.map((b) => ({ ...b })),
       jumps: { ...cfg.security.jumps },
     },
@@ -499,6 +512,45 @@ function sanitizeSecurityBands(raw: unknown): BaseLifeSecurityBand[] {
     ...b,
     enemyGear: idx === lastIdx ? 1 : 0,
   }));
+}
+
+function mapLegacyClashBandKey(
+  key: BaseLifeSecurityBandKey,
+  role: 'min' | 'raid'
+): BaseLifeSecurityBandKey {
+  if (V2_BAND_KEYS.has(key)) return key;
+  if (key === 'binh_thuong' || key === 'nguy_co_thap') return 'trung_binh';
+  if (key === 'nguy_co_cao' || key === 'cang_thang_cao' || key === 'bi_de_doa') {
+    return 'nguy_hiem';
+  }
+  return role === 'min' ? 'trung_binh' : 'nguy_hiem';
+}
+
+function sanitizeSecurityV2(raw: unknown): BaseLifeSecurityV2Config {
+  const def = DEFAULT_BASE_LIFE_SECURITY_V2;
+  const r =
+    raw && typeof raw === 'object'
+      ? (raw as Partial<BaseLifeSecurityV2Config>)
+      : {};
+  return {
+    baseline1Hop: clampInt(r.baseline1Hop, def.baseline1Hop, 0, 999999999),
+    baseline2Hop: clampInt(r.baseline2Hop, def.baseline2Hop, 0, 999999999),
+    baseline3PlusHop: clampInt(r.baseline3PlusHop, def.baseline3PlusHop, 0, 999999999),
+    perStationedGear: clampInt(r.perStationedGear, def.perStationedGear, 0, 999999999),
+    perPatrolSortie: clampInt(r.perPatrolSortie, def.perPatrolSortie, 0, 999999999),
+    perPirateSortie: clampInt(r.perPirateSortie, def.perPirateSortie, 0, 999999999),
+    perWin: clampInt(r.perWin, def.perWin, 0, 999999999),
+    perRaided: clampInt(r.perRaided, def.perRaided, 0, 999999999),
+    perLost: clampInt(r.perLost, def.perLost, 0, 999999999),
+    perAdjacentEnemy: clampInt(r.perAdjacentEnemy, def.perAdjacentEnemy, 0, 999999999),
+    perPirateUnanswered: clampInt(
+      r.perPirateUnanswered,
+      def.perPirateUnanswered,
+      0,
+      999999999
+    ),
+    carryPct: clampInt(r.carryPct, def.carryPct, 0, 100),
+  };
 }
 
 function sanitizeBandKey(
@@ -683,8 +735,30 @@ export function sanitizeBaseLifeConfig(raw?: unknown): BaseLifeConfig {
     rawSec.jumps && typeof rawSec.jumps === 'object'
       ? (rawSec.jumps as Partial<BaseLifeSecurityJumpsConfig>)
       : {};
+  const alreadyMigratedBandsV2 = rawSec.bandsV2Applied === true;
+  const rawBandsArr = Array.isArray(rawSec.bands) ? rawSec.bands : null;
+  const isLegacyBandsInput =
+    !alreadyMigratedBandsV2 &&
+    rawBandsArr !== null &&
+    (rawBandsArr.length !== def.security.bands.length ||
+      rawBandsArr.some(
+        (b) =>
+          !b ||
+          typeof b !== 'object' ||
+          !V2_BAND_KEYS.has((b as Partial<BaseLifeSecurityBand>).key as BaseLifeSecurityBandKey)
+      ));
+  const sanitizedBands = isLegacyBandsInput
+    ? def.security.bands.map((b) => ({ ...b }))
+    : sanitizeSecurityBands(rawSec.bands);
+
   const security: BaseLifeSecurityConfig = {
-    bands: sanitizeSecurityBands(rawSec.bands),
+    v2Enabled:
+      typeof rawSec.v2Enabled === 'boolean'
+        ? rawSec.v2Enabled
+        : (def.security.v2Enabled ?? true),
+    bandsV2Applied: true,
+    v2: sanitizeSecurityV2(rawSec.v2),
+    bands: sanitizedBands,
     enemyCapitalLabelVi: cleanString(
       rawSec.enemyCapitalLabelVi,
       def.security.enemyCapitalLabelVi
@@ -750,15 +824,27 @@ export function sanitizeBaseLifeConfig(raw?: unknown): BaseLifeConfig {
       : {};
   const raidMin = clampInt(rawClashes.raidMin, def.clashes.raidMin, 0);
   const raidMax = Math.max(raidMin, clampInt(rawClashes.raidMax, def.clashes.raidMax, 0));
+  const rawMinBandKey = sanitizeBandKey(rawClashes.minBandKey, def.clashes.minBandKey);
+  const rawRaidBandKey = sanitizeBandKey(rawClashes.raidBandKey, def.clashes.raidBandKey);
+  const minBandKey = alreadyMigratedBandsV2
+    ? rawMinBandKey
+    : isLegacyBandsInput
+      ? 'trung_binh'
+      : mapLegacyClashBandKey(rawMinBandKey, 'min');
+  const raidBandKey = alreadyMigratedBandsV2
+    ? rawRaidBandKey
+    : isLegacyBandsInput
+      ? 'nguy_hiem'
+      : mapLegacyClashBandKey(rawRaidBandKey, 'raid');
   const clashes: BaseLifeClashesConfig = {
-    minBandKey: sanitizeBandKey(rawClashes.minBandKey, def.clashes.minBandKey),
+    minBandKey,
     clashChanceAtMaxPct: clampInt(
       rawClashes.clashChanceAtMaxPct,
       def.clashes.clashChanceAtMaxPct,
       0,
       100
     ),
-    raidBandKey: sanitizeBandKey(rawClashes.raidBandKey, def.clashes.raidBandKey),
+    raidBandKey,
     raidRatioPct: clampInt(rawClashes.raidRatioPct, def.clashes.raidRatioPct, 0, 100),
     raidMin,
     raidMax,

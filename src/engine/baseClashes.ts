@@ -244,6 +244,37 @@ function applyJumpInPlace(
   const node = getMapNodeById(sectorId);
   if (bs.faction === 'neutral' || node?.baseType === 'capital') return;
 
+  if (cfg.security?.v2Enabled !== false) {
+    if (jumpKey === 'supplyDelivered') return;
+    const prevSm = prevLife.secMonth ?? {
+      patrolSorties: 0,
+      pirateSorties: 0,
+      wins: 0,
+      raided: 0,
+      lost: 0,
+      pirateUnanswered: 0,
+    };
+    const nextSm = { ...prevSm };
+    if (jumpKey === 'patrolWin') {
+      nextSm.patrolSorties += 1;
+      nextSm.wins += 1;
+    } else if (jumpKey === 'wonDefend' || jumpKey === 'skirmishWon') {
+      nextSm.wins += 1;
+    } else if (jumpKey === 'lostBattle' || jumpKey === 'skirmishLost') {
+      nextSm.lost += 1;
+    } else if (jumpKey === 'unansweredRaid') {
+      nextSm.raided += 1;
+    }
+    baseStates[sectorId] = {
+      ...bs,
+      life: {
+        ...prevLife,
+        secMonth: nextSm,
+      },
+    };
+    return;
+  }
+
   const jump = cfg.security.jumps[jumpKey] ?? 0;
   if (jump === 0) return;
 
@@ -260,7 +291,6 @@ function applyJumpInPlace(
     )
   );
   if (nextScore === prevLife.score) return;
-
   baseStates[sectorId] = {
     ...bs,
     life: {

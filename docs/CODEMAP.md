@@ -1058,3 +1058,23 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/i18n/en.ts — FOE-3b added `command.intel.merchant.*` and `command.overview.merchantLine`/`merchantViewCta` English strings
 - src/components/__tests__/foe3b.test.tsx — FOE-3b added 4 UI tests covering merchant card rows/payer/hidden base, shortage & buy flow, summon button states, and tab dot + overview link
 
+
+- src/types/game.ts — BR-9 added `BaseLifeSecMonthCounters`, optional `BaseLifeState.{security,secMonth}`, `PilotAccount.lastSecurityRolloverMonth`, `trung_binh`/`nguy_hiem` band keys, and `BaseLifeSecurityV2Config` + `v2Enabled`/`bandsV2Applied`/`v2` on `BaseLifeSecurityConfig`
+- src/engine/baseLifeConfig.ts — BR-9 added `DEFAULT_BASE_LIFE_SECURITY_V2`, 5 default security bands, `LEGACY_SECURITY_BAND_LABELS`, and one-time 8->5 band & clash key migration (`bandsV2Applied`) in `sanitizeBaseLifeConfig`
+- src/engine/baseLife.ts — BR-9 added monthly security v2 formula (`computeMonthlySecurityV2Step`, `applyMonthlySecurityRollover`, `recordSecurityEvent`, `getFleetGearAt`, `deriveScoreFromSecurity`), disabled daily drift when v2 on, updated `applySecurityJump` to count `secMonth`, and mapped `trung_binh` in `getPopulationSituationMultipliers`
+- src/engine/mapWorld.ts — BR-9 wired `applyMonthlySecurityRollover` into `advanceCampaignMonth`
+- src/engine/baseClashes.ts — BR-9 switched `applyJumpInPlace` to record `secMonth` counters when `security.v2Enabled` is on
+- src/engine/chiVien.ts — BR-9 updated `applyPostBattleGarrisonConsequences` (with `sourceId`) to count `patrolSorties`/`pirateSorties`/`wins`/`lost` per battle GEAR count in v2
+- src/engine/baseMissions.ts — BR-9 passed `gearCount` into `applySecurityJump` (`patrolWin`) and counted `truy_quet` enemy loss in `secMonth` in v2
+- src/engine/pirates.ts — BR-9 recorded `pirateUnanswered += 1` in `spawnOnMonth` for expired `pirateIncidents`
+- src/engine/migration.ts — BR-9 preserved optional `lastSecurityRolloverMonth` keeping `CURRENT_SAVE_VERSION` 16
+- src/engine/baseEffects.ts — BR-9 registered active effect keys `presencePct` and `pirateUnansweredPct` in `EFFECT_KEYS`
+- src/engine/nationConfig.ts — BR-9 updated `tang_cuong_tuan_tra` policy effects to `presencePct: 25` & `pirateUnansweredPct: -50` (and migrated legacy `securityDeltaPerUpdate` in `sanitizePolicies`)
+- src/utils/worldNewsFormat.ts — BR-9 added `LEGACY_SECURITY_BAND_LABELS` fallback in `bandLabel()` for old `security_band` news
+- src/store/useGameStore.ts — BR-9 passed `battle.sourceId`, `ourBattleGearCount`, and `adminConfig.baseLife` to battle finalize / mission win / `spawnOnMonth`
+- src/components/admin/BaseLifeAdminBlocks.tsx — BR-9 added Security v2 toggle, baseline/points/carry inputs with live examples, and v2 summary banner in `BaseLifeSecurityBlock`
+- src/i18n/vi.ts — BR-9 added `admin.baselife.security.v2.*` Vietnamese strings and updated `bandsHeading` to 5 bands
+- src/i18n/en.ts — BR-9 added `admin.baselife.security.v2.*` English strings and updated `bandsHeading` to 5 bands
+- src/engine/__tests__/br9.test.ts — BR-9 added 5 tests (locked formula example, 12-month interior base, 8->5 migration & Admin edits, `tang_cuong_tuan_tra` x1.25 / 2500 penalty, `v2Enabled: false` fallback)
+- src/engine/__tests__/life2.test.ts — BR-9 pinned `cfg.security.v2Enabled = false` in legacy daily-drift test 4
+- src/engine/__tests__/popFix1.test.ts — BR-9 updated test (d) score `30 -> 40` to match new 5-band `trung_binh` (normal) threshold

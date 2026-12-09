@@ -476,6 +476,15 @@ export interface BaseLifeLastPopMonth extends BaseLifePopMonthCounters {
   monthIndex?: number;
 }
 
+export interface BaseLifeSecMonthCounters {
+  patrolSorties: number;
+  pirateSorties: number;
+  wins: number;
+  raided: number;
+  lost: number;
+  pirateUnanswered: number;
+}
+
 export interface BaseLifeState {
   tier: number;
   pop: number;
@@ -484,6 +493,8 @@ export interface BaseLifeState {
   lastPopMonth?: BaseLifeLastPopMonth;
   supply: number;
   score: number;
+  security?: number;
+  secMonth?: BaseLifeSecMonthCounters;
   traits: string[];
   fund: number;
   fundWp?: number;
@@ -1361,6 +1372,7 @@ export interface PilotAccount {
   wpShopRefreshCount?: number;
   popFixV1Applied?: boolean;
   lastPopReportMonth?: number;
+  lastSecurityRolloverMonth?: number;
 }
 
 export type ManagerStatus = 'candidate' | 'reserve' | 'active' | 'transfer';
@@ -2684,12 +2696,14 @@ export interface BaseLifePopulationConfig {
 export type BaseLifeSecurityBandKey =
   | 'rat_an_toan'
   | 'an_toan'
+  | 'trung_binh'
+  | 'nguy_hiem'
+  | 'nguy_hiem_cao'
   | 'binh_thuong'
   | 'nguy_co_thap'
   | 'nguy_co_cao'
   | 'cang_thang_cao'
-  | 'bi_de_doa'
-  | 'nguy_hiem_cao';
+  | 'bi_de_doa';
 
 export interface BaseLifeSecurityBand {
   key: BaseLifeSecurityBandKey;
@@ -2712,7 +2726,25 @@ export interface BaseLifeSecurityJumpsConfig {
   skirmishLost: number;
 }
 
+export interface BaseLifeSecurityV2Config {
+  baseline1Hop: number;
+  baseline2Hop: number;
+  baseline3PlusHop: number;
+  perStationedGear: number;
+  perPatrolSortie: number;
+  perPirateSortie: number;
+  perWin: number;
+  perRaided: number;
+  perLost: number;
+  perAdjacentEnemy: number;
+  perPirateUnanswered: number;
+  carryPct: number;
+}
+
 export interface BaseLifeSecurityConfig {
+  v2Enabled?: boolean;
+  bandsV2Applied?: boolean;
+  v2?: BaseLifeSecurityV2Config;
   bands: BaseLifeSecurityBand[];
   enemyCapitalLabelVi: string;
   enemyCapitalLabelEn?: string;

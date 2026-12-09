@@ -210,6 +210,7 @@ describe('LIFE-2: base life daily simulation, security bands, news & world tick 
 
   it('4. security score & bands: allied base with 2 hostile neighbours & 0 garrison rises; garrison 6 lowers it', () => {
     const cfg = makeLifeCfg({ life: true, security: true });
+    cfg.security.v2Enabled = false;
     const basePilot = initBaseLife(
       useGameStore.getState().pilot,
       cfg,

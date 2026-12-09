@@ -2938,6 +2938,12 @@ export function migrateSaveData(
                 ? adminConfig.worldTime.daysPerMonth
                 : 30)
           );
+    const sanitizedLastSecurityRolloverMonth =
+      typeof rawPilot.lastSecurityRolloverMonth === 'number' &&
+      Number.isFinite(rawPilot.lastSecurityRolloverMonth) &&
+      rawPilot.lastSecurityRolloverMonth >= 0
+        ? Math.floor(rawPilot.lastSecurityRolloverMonth)
+        : undefined;
 
     const migratedPilot: PilotAccount = {
       name: pilotNameClean,
@@ -3022,6 +3028,9 @@ export function migrateSaveData(
       popFixV1Applied: true,
       ...(sanitizedLastPopReportMonth > 0
         ? { lastPopReportMonth: sanitizedLastPopReportMonth }
+        : {}),
+      ...(sanitizedLastSecurityRolloverMonth !== undefined
+        ? { lastSecurityRolloverMonth: sanitizedLastSecurityRolloverMonth }
         : {}),
     };
 

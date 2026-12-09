@@ -235,7 +235,8 @@ export const DEFAULT_NATION_CONFIG: NationConfig = {
         nameVi: 'Tăng cường tuần tra',
         nameEn: 'Stepped-up Patrols',
         effects: [
-          { key: 'securityDeltaPerUpdate', value: -2 },
+          { key: 'presencePct', value: 25 },
+          { key: 'pirateUnansweredPct', value: -50 },
           { key: 'garrisonUpkeepPct', value: 15 },
         ],
       },
@@ -536,11 +537,26 @@ function sanitizePolicies(raw: unknown): NationPoliciesConfig {
     if (!id || seen.has(id)) continue;
     seen.add(id);
     const matchedDef = defById.get(id);
+    let effects = sanitizeEffects(row.effects, matchedDef?.effects ?? []);
+    if (
+      id === 'tang_cuong_tuan_tra' &&
+      effects.some((e) => e.key === 'securityDeltaPerUpdate') &&
+      !effects.some((e) => e.key === 'presencePct' || e.key === 'pirateUnansweredPct')
+    ) {
+      effects = effects.flatMap((e) =>
+        e.key === 'securityDeltaPerUpdate'
+          ? [
+              { key: 'presencePct', value: 25 },
+              { key: 'pirateUnansweredPct', value: -50 },
+            ]
+          : [e]
+      );
+    }
     list.push({
       id,
       nameVi: cleanString(row.nameVi, matchedDef?.nameVi ?? id),
       nameEn: cleanString(row.nameEn, matchedDef?.nameEn ?? id),
-      effects: sanitizeEffects(row.effects, matchedDef?.effects ?? []),
+      effects,
     });
   }
   return { slots, list };

@@ -2,12 +2,15 @@ import { registerBattleSourceProvider } from '../data/battleKinds';
 import { getMapNodeById, SECTORS_CATALOG } from '../data/maps';
 import type {
   AdminConfig,
+  BaseLifeConfig,
   BattleSize,
   PilotAccount,
   PirateIncident,
   PiratesConfig,
   PirateSizeWeights,
 } from '../types/game';
+import { recordSecurityEvent } from './baseLife';
+import { sanitizeBaseLifeConfig } from './baseLifeConfig';
 import * as frontline from './frontline';
 
 export const PIRATE_INCIDENT_ID_PREFIX = 'pir_' as const;
@@ -229,22 +232,44 @@ export function rollIncident(
 export function spawnOnMonth(
   pilot: PilotAccount,
   cfg: Partial<PiratesConfig> = DEFAULT_PIRATES_CONFIG,
-  rng: () => number = Math.random
+  rng: () => number = Math.random,
+  baseLifeCfg?: Partial<BaseLifeConfig> | null
 ): PilotAccount {
   const resolvedCfg = sanitizePiratesConfig(cfg);
   if (!resolvedCfg.enabled) {
     return pilot;
   }
 
+  const currentMonth = Math.max(1, Math.floor(pilot.campaignMonth || 1));
+  const resolvedLifeCfg = sanitizeBaseLifeConfig(baseLifeCfg);
+  let workingPilot = pilot;
+  if (Array.isArray(pilot.pirateIncidents) && pilot.pirateIncidents.length > 0) {
+    for (const inc of pilot.pirateIncidents) {
+      if (
+        inc &&
+        typeof inc.nodeId === 'string' &&
+        Number.isFinite(inc.expiresMonth) &&
+        inc.expiresMonth <= currentMonth
+      ) {
+        workingPilot = recordSecurityEvent(
+          workingPilot,
+          inc.nodeId,
+          { pirateUnanswered: 1 },
+          resolvedLifeCfg
+        );
+      }
+    }
+  }
+
   const active = sanitizePirateIncidents(
-    pilot.pirateIncidents,
-    pilot.campaignMonth,
+    workingPilot.pirateIncidents,
+    currentMonth,
     resolvedCfg
   );
 
   if (active.length < resolvedCfg.maxActive && rng() < resolvedCfg.spawnChancePerMonth) {
     const spawned = rollIncident(
-      { ...pilot, pirateIncidents: active },
+      { ...workingPilot, pirateIncidents: active },
       resolvedCfg,
       rng
     );
@@ -254,7 +279,7 @@ export function spawnOnMonth(
   }
 
   return {
-    ...pilot,
+    ...workingPilot,
     pirateIncidents: active,
   };
 }

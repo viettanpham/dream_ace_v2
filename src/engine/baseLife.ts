@@ -9,6 +9,7 @@ import type {
   BaseLifeLastPopMonth,
   BaseLifePopMonthCounters,
   BaseLifePopSituationKey,
+  BaseLifeSecMonthCounters,
   BaseLifeSecurityBand,
   BaseLifeSecurityJumpsConfig,
   BaseLifeState,
@@ -23,7 +24,11 @@ import type {
   WorldNewsKind,
   WorldTimeConfig,
 } from '../types/game';
-import { DEFAULT_BASE_LIFE_CONFIG, getTierPopCap } from './baseLifeConfig';
+import {
+  DEFAULT_BASE_LIFE_CONFIG,
+  DEFAULT_BASE_LIFE_SECURITY_V2,
+  getTierPopCap,
+} from './baseLifeConfig';
 export { getTierPopCap } from './baseLifeConfig';
 import { completeFinishedBuildingsForLife } from './baseBuildingsEngine';
 import { resolveClashesForDay } from './baseClashes';
@@ -241,6 +246,54 @@ export function sanitizeBaseLifeState(
     typeof src.score === 'number' && Number.isFinite(src.score)
       ? round2(clamp(src.score, 0, 100))
       : NEUTRAL_BASE_SECURITY_SCORE;
+  const security =
+    typeof src.security === 'number' && Number.isFinite(src.security)
+      ? clamp(Math.round(src.security), 0, 100000)
+      : undefined;
+  const rawSecMonth =
+    src.secMonth && typeof src.secMonth === 'object'
+      ? (src.secMonth as Partial<BaseLifeSecMonthCounters>)
+      : undefined;
+  const secMonth: BaseLifeSecMonthCounters | undefined = rawSecMonth
+    ? {
+        patrolSorties:
+          typeof rawSecMonth.patrolSorties === 'number' &&
+          Number.isFinite(rawSecMonth.patrolSorties) &&
+          rawSecMonth.patrolSorties >= 0
+            ? Math.floor(rawSecMonth.patrolSorties)
+            : 0,
+        pirateSorties:
+          typeof rawSecMonth.pirateSorties === 'number' &&
+          Number.isFinite(rawSecMonth.pirateSorties) &&
+          rawSecMonth.pirateSorties >= 0
+            ? Math.floor(rawSecMonth.pirateSorties)
+            : 0,
+        wins:
+          typeof rawSecMonth.wins === 'number' &&
+          Number.isFinite(rawSecMonth.wins) &&
+          rawSecMonth.wins >= 0
+            ? Math.floor(rawSecMonth.wins)
+            : 0,
+        raided:
+          typeof rawSecMonth.raided === 'number' &&
+          Number.isFinite(rawSecMonth.raided) &&
+          rawSecMonth.raided >= 0
+            ? Math.floor(rawSecMonth.raided)
+            : 0,
+        lost:
+          typeof rawSecMonth.lost === 'number' &&
+          Number.isFinite(rawSecMonth.lost) &&
+          rawSecMonth.lost >= 0
+            ? Math.floor(rawSecMonth.lost)
+            : 0,
+        pirateUnanswered:
+          typeof rawSecMonth.pirateUnanswered === 'number' &&
+          Number.isFinite(rawSecMonth.pirateUnanswered) &&
+          rawSecMonth.pirateUnanswered >= 0
+            ? Math.floor(rawSecMonth.pirateUnanswered)
+            : 0,
+      }
+    : undefined;
   const traits = Array.isArray(src.traits)
     ? Array.from(
         new Set(
@@ -357,6 +410,8 @@ export function sanitizeBaseLifeState(
     ...(lastPopMonth !== undefined ? { lastPopMonth } : {}),
     supply,
     score,
+    ...(security !== undefined ? { security } : {}),
+    ...(secMonth !== undefined ? { secMonth } : {}),
     traits,
     fund,
     ...(fundWp !== undefined ? { fundWp } : {}),
@@ -457,6 +512,241 @@ export interface SecurityExtraEffects {
   securityCalmPct?: number;
   securityDeltaPerUpdate?: number;
   securityOffset?: number;
+  presencePct?: number;
+  pirateUnansweredPct?: number;
+}
+
+export function isSecurityV2Enabled(
+  cfg: BaseLifeConfig = DEFAULT_BASE_LIFE_CONFIG
+): boolean {
+  return cfg.security?.v2Enabled !== false;
+}
+
+export function createEmptySecMonth(): BaseLifeSecMonthCounters {
+  return {
+    patrolSorties: 0,
+    pirateSorties: 0,
+    wins: 0,
+    raided: 0,
+    lost: 0,
+    pirateUnanswered: 0,
+  };
+}
+
+/**
+ * BR-18 hook: returns fleet GEAR stationed at `sectorId`. Returns 0 until BR-18 fleets exist.
+ */
+export function getFleetGearAt(
+  _pilot: Pick<PilotAccount, 'baseStates'>,
+  _sectorId: string
+): number {
+  return 0;
+}
+
+export function initBaseSecurityFromScore(
+  score: number,
+  faction: BaseFaction,
+  baseType: BaseType
+): number {
+  if (faction === 'neutral') {
+    return 60000;
+  }
+  if (baseType === 'capital') {
+    return 100000;
+  }
+  const safeScore = clamp(Number.isFinite(score) ? score : NEUTRAL_BASE_SECURITY_SCORE, 0, 100);
+  const ownerThreat =
+    faction === 'hostile' ? clamp(100 - safeScore, 0, 100) : clamp(safeScore, 0, 100);
+  return clamp(Math.round((100 - ownerThreat) * 1000), 0, 100000);
+}
+
+export function deriveScoreFromSecurity(
+  security: number,
+  faction: BaseFaction,
+  baseType: BaseType,
+  cfg: BaseLifeConfig = DEFAULT_BASE_LIFE_CONFIG
+): number {
+  if (faction === 'neutral') {
+    return NEUTRAL_BASE_SECURITY_SCORE;
+  }
+  if (baseType === 'capital') {
+    return faction === 'allied' ? cfg.security.ourCapitalScore : 100;
+  }
+  const safeSec = clamp(Number.isFinite(security) ? security : 0, 0, 100000);
+  const ownerThreat = 100 - safeSec / 1000;
+  const vssScore = faction === 'hostile' ? 100 - ownerThreat : ownerThreat;
+  return round2(clamp(vssScore, 0, 100));
+}
+
+export function countAdjacentOpposingBases(
+  pilot: Pick<PilotAccount, 'baseStates'>,
+  sectorId: string,
+  ownerFaction: BaseFaction
+): number {
+  if (ownerFaction === 'neutral') return 0;
+  let count = 0;
+  for (const nid of neighbours(sectorId)) {
+    const nFaction = getSectorFaction(pilot, nid);
+    if (isOpposingFaction(ownerFaction, nFaction)) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
+export function getHopsToNearestOpposingBase(
+  pilot: Pick<PilotAccount, 'baseStates'>,
+  sectorId: string,
+  ownerFaction: BaseFaction
+): number {
+  if (ownerFaction === 'neutral') return Infinity;
+  const visited = new Set<string>([sectorId]);
+  const queue: Array<{ id: string; depth: number }> = [{ id: sectorId, depth: 0 }];
+  while (queue.length > 0) {
+    const cur = queue.shift()!;
+    for (const nid of neighbours(cur.id)) {
+      if (visited.has(nid)) continue;
+      visited.add(nid);
+      const nextDepth = cur.depth + 1;
+      const nFaction = getSectorFaction(pilot, nid);
+      if (isOpposingFaction(ownerFaction, nFaction)) {
+        return nextDepth;
+      }
+      queue.push({ id: nid, depth: nextDepth });
+    }
+  }
+  return Infinity;
+}
+
+export interface MonthlySecurityV2StepResult {
+  security: number;
+  score: number;
+  presence: number;
+  threat: number;
+  baseline: number;
+  hops: number;
+  adjacentEnemies: number;
+}
+
+export function computeMonthlySecurityV2Step(params: {
+  pilot: Pick<PilotAccount, 'baseStates'>;
+  sectorId: string;
+  faction: BaseFaction;
+  baseType: BaseType;
+  life: BaseLifeState;
+  cfg: BaseLifeConfig;
+  extra?: SecurityExtraEffects;
+  fleetGearOverride?: number;
+}): MonthlySecurityV2StepResult {
+  const { pilot, sectorId, faction, baseType, life, cfg, extra, fleetGearOverride } = params;
+  if (faction === 'neutral') {
+    return {
+      security: 60000,
+      score: NEUTRAL_BASE_SECURITY_SCORE,
+      presence: 0,
+      threat: 0,
+      baseline: 0,
+      hops: Infinity,
+      adjacentEnemies: 0,
+    };
+  }
+  if (baseType === 'capital') {
+    return {
+      security: 100000,
+      score: faction === 'allied' ? cfg.security.ourCapitalScore : 100,
+      presence: 100000,
+      threat: 0,
+      baseline: 100000,
+      hops: Infinity,
+      adjacentEnemies: 0,
+    };
+  }
+
+  const v2 = {
+    ...DEFAULT_BASE_LIFE_SECURITY_V2,
+    ...(cfg.security.v2 ?? {}),
+  };
+  const hops = getHopsToNearestOpposingBase(pilot, sectorId, faction);
+  const baseline =
+    hops <= 1
+      ? v2.baseline1Hop
+      : hops === 2
+        ? v2.baseline2Hop
+        : v2.baseline3PlusHop;
+  const fleetGear =
+    fleetGearOverride !== undefined
+      ? Math.max(0, fleetGearOverride)
+      : getFleetGearAt(pilot, sectorId);
+  const stationedGear =
+    Math.max(0, life.garrison.ready) +
+    Math.max(0, life.support.ready) +
+    fleetGear;
+  const sm = life.secMonth ?? createEmptySecMonth();
+
+  const rawPresence =
+    baseline +
+    stationedGear * v2.perStationedGear +
+    sm.patrolSorties * v2.perPatrolSortie +
+    sm.pirateSorties * v2.perPirateSortie +
+    sm.wins * v2.perWin;
+
+  const presenceBonusPct = (extra?.securityCalmPct ?? 0) + (extra?.presencePct ?? 0);
+  const presenceMult = Math.max(0, 1 + presenceBonusPct / 100);
+  const presence = rawPresence * presenceMult;
+
+  const offsetBonus = -(extra?.securityOffset ?? 0) * 1000;
+  const adjacentEnemies = countAdjacentOpposingBases(pilot, sectorId, faction);
+  const piratePenaltyMult = Math.max(
+    0,
+    1 + (extra?.pirateUnansweredPct ?? 0) / 100
+  );
+  const threat =
+    sm.raided * v2.perRaided +
+    sm.lost * v2.perLost +
+    adjacentEnemies * v2.perAdjacentEnemy +
+    sm.pirateUnanswered * v2.perPirateUnanswered * piratePenaltyMult;
+
+  const lastSecurity =
+    life.security !== undefined
+      ? clamp(life.security, 0, 100000)
+      : initBaseSecurityFromScore(life.score, faction, baseType);
+  const carry = (clamp(v2.carryPct, 0, 100) / 100) * lastSecurity;
+
+  let nextSecurity = clamp(
+    Math.round(presence + offsetBonus - threat + carry),
+    0,
+    100000
+  );
+
+  // Floor hook (inactive until BR-18): a base with fleet GEAR > 0 never drops below Trung bình band
+  if (fleetGear > 0) {
+    const bands =
+      cfg.security.bands.length > 0
+        ? cfg.security.bands
+        : DEFAULT_BASE_LIFE_CONFIG.security.bands;
+    const tbIdx = bands.findIndex((b) => b.key === 'trung_binh');
+    const nextBand = tbIdx >= 0 ? bands[tbIdx + 1] : undefined;
+    const dangerUpper = nextBand ? nextBand.min : 60;
+    const floorSecurity = clamp(
+      Math.round((100 - dangerUpper) * 1000) + 10,
+      0,
+      100000
+    );
+    if (nextSecurity < floorSecurity) {
+      nextSecurity = floorSecurity;
+    }
+  }
+
+  const nextScore = deriveScoreFromSecurity(nextSecurity, faction, baseType, cfg);
+  return {
+    security: nextSecurity,
+    score: nextScore,
+    presence,
+    threat,
+    baseline,
+    hops,
+    adjacentEnemies,
+  };
 }
 
 export function computeOwnerThreatDelta(
@@ -661,6 +951,21 @@ export function initBaseLife(
       true,
       mods.extra
     );
+    if (isSecurityV2Enabled(cfg)) {
+      const initSec = initBaseSecurityFromScore(
+        draftLife.score,
+        baseState.faction,
+        node.baseType
+      );
+      draftLife.security = initSec;
+      draftLife.secMonth = createEmptySecMonth();
+      draftLife.score = deriveScoreFromSecurity(
+        initSec,
+        baseState.faction,
+        node.baseType,
+        cfg
+      );
+    }
     draftLife.lastPopMilestonePct = computePopMilestoneBucket(
       draftLife.pop,
       effectivePopCap
@@ -766,7 +1071,11 @@ export function getPopulationSituationMultipliers(params: {
     const bandKey = getSecurityBand(ownerScore, cfg).band.key;
     if (bandKey === 'rat_an_toan' || bandKey === 'an_toan') {
       key = 'very_safe';
-    } else if (bandKey === 'binh_thuong' || bandKey === 'nguy_co_thap') {
+    } else if (
+      bandKey === 'trung_binh' ||
+      bandKey === 'binh_thuong' ||
+      bandKey === 'nguy_co_thap'
+    ) {
       key = 'normal';
     } else {
       key = 'danger';
@@ -1097,6 +1406,125 @@ export function applyMonthlyPopReportRollover(
   };
 }
 
+export function applyMonthlySecurityRollover(
+  pilot: PilotAccount,
+  cfg: BaseLifeConfig,
+  day: number,
+  worldTimeCfg?: Partial<WorldTimeConfig> | null,
+  explicitMonth?: number
+): { pilot: PilotAccount; news: WorldNewsEntry[] } {
+  if (!cfg.switches.life || !cfg.switches.security || !isSecurityV2Enabled(cfg)) {
+    return { pilot, news: [] };
+  }
+
+  const safeDay = Math.max(0, Math.floor(day));
+  const rawDpm = worldTimeCfg?.daysPerMonth;
+  const dpm =
+    typeof rawDpm === 'number' && Number.isFinite(rawDpm) && rawDpm > 0
+      ? rawDpm
+      : 30;
+  const completedFromDay = Math.floor((safeDay + 1e-9) / dpm);
+  const targetMonth =
+    explicitMonth !== undefined
+      ? Math.max(completedFromDay, Math.floor(explicitMonth))
+      : completedFromDay;
+  const alreadyRolled = pilot.lastSecurityRolloverMonth ?? 0;
+  if (targetMonth <= 0 || targetMonth <= alreadyRolled) {
+    return { pilot, news: [] };
+  }
+
+  let workingPilot = pilot;
+  const emittedNews: WorldNewsEntry[] = [];
+  const nodes = getMapNodes();
+
+  for (let m = alreadyRolled + 1; m <= targetMonth; m++) {
+    const nextBaseStates: Record<string, BaseRuntimeState> = {
+      ...workingPilot.baseStates,
+    };
+    for (const node of nodes) {
+      const st = nextBaseStates[node.id];
+      const life = st?.life;
+      if (!st || !life) continue;
+
+      const faction = getSectorFaction(workingPilot, node.id);
+      const mods = getBaseModifiers(
+        {
+          baseType: node.baseType,
+          tier: life.tier,
+          traits: life.traits,
+          buildings: toCompletedBuildingInputs(life.buildings),
+          pop: life.pop,
+          garrison: life.garrison,
+          support: life.support,
+          effects: life.effectRows,
+        },
+        cfg
+      );
+      const oldBand = getSecurityBand(life.score, cfg);
+      const stepRes = computeMonthlySecurityV2Step({
+        pilot: workingPilot,
+        sectorId: node.id,
+        faction,
+        baseType: node.baseType,
+        life,
+        cfg,
+        extra: mods.extra,
+      });
+      const newBand = getSecurityBand(stepRes.score, cfg);
+
+      if (faction === 'allied' && newBand.band.key !== oldBand.band.key) {
+        emittedNews.push({
+          day: safeDay,
+          kind: 'security_band',
+          sectorId: node.id,
+          params: {
+            fromBand: oldBand.band.key,
+            toBand: newBand.band.key,
+            score: Math.round(stepRes.score),
+          },
+        });
+      }
+
+      nextBaseStates[node.id] = {
+        ...st,
+        life: {
+          ...life,
+          security: stepRes.security,
+          score: stepRes.score,
+          secMonth: createEmptySecMonth(),
+        },
+      };
+    }
+
+    workingPilot = {
+      ...workingPilot,
+      baseStates: nextBaseStates,
+      lastSecurityRolloverMonth: m,
+    };
+  }
+
+  if (emittedNews.length === 0) {
+    return { pilot: workingPilot, news: [] };
+  }
+
+  const newsCap = Math.max(0, Math.floor(cfg.newsSize));
+  const merged = [...(workingPilot.worldNews ?? []), ...emittedNews];
+  const nextWorldNews =
+    newsCap === 0
+      ? []
+      : merged.length > newsCap
+        ? merged.slice(merged.length - newsCap)
+        : merged;
+
+  return {
+    pilot: {
+      ...workingPilot,
+      worldNews: nextWorldNews,
+    },
+    news: emittedNews,
+  };
+}
+
 /**
  * Pure per-update simulation step for all bases (runs only when `cfg.switches.life` is true).
  * Updates population, supply, garrison/support repairs, security score (when `switches.security`),
@@ -1229,9 +1657,32 @@ export function runLifeUpdate(
     );
 
     // 4. Security score (only when switches.security is ON)
+    const v2On = isSecurityV2Enabled(cfg);
     const oldBand = getSecurityBand(lifeWithDoneBuilds.score, cfg);
-    const nextScore = cfg.switches.security
-      ? resolveVssSecurityScore(
+    let nextSecurity = interimLife.security;
+    let nextScore = lifeWithDoneBuilds.score;
+    if (cfg.switches.security) {
+      if (v2On) {
+        // Security v2: no daily drift; lazy-init security once from current score & derive life.score
+        const resolvedSec =
+          nextSecurity !== undefined
+            ? node.baseType === 'capital' && faction !== 'neutral'
+              ? 100000
+              : clamp(nextSecurity, 0, 100000)
+            : initBaseSecurityFromScore(
+                lifeWithDoneBuilds.score,
+                faction,
+                node.baseType
+              );
+        nextSecurity = resolvedSec;
+        nextScore = deriveScoreFromSecurity(
+          resolvedSec,
+          faction,
+          node.baseType,
+          cfg
+        );
+      } else {
+        nextScore = resolveVssSecurityScore(
           initialized,
           node.id,
           node.baseType,
@@ -1240,8 +1691,9 @@ export function runLifeUpdate(
           cfg,
           false,
           mods.extra
-        )
-      : lifeWithDoneBuilds.score;
+        );
+      }
+    }
     const newBand = getSecurityBand(nextScore, cfg);
 
     // 5. News for allied bases
@@ -1251,7 +1703,11 @@ export function runLifeUpdate(
     const nextPopBucket = computePopMilestoneBucket(nextPop, maxPop);
 
     if (faction === 'allied') {
-      if (cfg.switches.security && newBand.band.key !== oldBand.band.key) {
+      if (
+        cfg.switches.security &&
+        !v2On &&
+        newBand.band.key !== oldBand.band.key
+      ) {
         emittedNews.push({
           day: safeDay,
           kind: 'security_band',
@@ -1297,6 +1753,7 @@ export function runLifeUpdate(
       life: {
         ...interimLife,
         score: nextScore,
+        ...(nextSecurity !== undefined ? { security: nextSecurity } : {}),
         lastPopMilestonePct: nextPopBucket,
       },
     };
@@ -1331,7 +1788,16 @@ export function runLifeUpdate(
   if (monthlyReportRes.news.length > 0) {
     emittedNews.push(...monthlyReportRes.news);
   }
-  const basePilotAfterCore = monthlyReportRes.pilot;
+  const monthlySecurityRes = applyMonthlySecurityRollover(
+    monthlyReportRes.pilot,
+    cfg,
+    safeDay,
+    worldTimeCfg
+  );
+  if (monthlySecurityRes.news.length > 0) {
+    emittedNews.push(...monthlySecurityRes.news);
+  }
+  const basePilotAfterCore = monthlySecurityRes.pilot;
 
   const clashRes = cfg.switches.clashes
     ? resolveClashesForDay(
@@ -1361,15 +1827,79 @@ export function runLifeUpdate(
   };
 }
 
+export function recordSecurityEvent(
+  pilot: PilotAccount,
+  sectorId: string,
+  delta: Partial<BaseLifeSecMonthCounters>,
+  cfg: BaseLifeConfig = DEFAULT_BASE_LIFE_CONFIG
+): PilotAccount {
+  if (!cfg.switches.life || !cfg.switches.security || !isSecurityV2Enabled(cfg)) {
+    return pilot;
+  }
+  const baseState = pilot.baseStates?.[sectorId];
+  const prevLife = baseState?.life;
+  if (!baseState || !prevLife) return pilot;
+
+  const node = getMapNodeById(sectorId);
+  const faction = getSectorFaction(pilot, sectorId);
+  if (faction === 'neutral' || node?.baseType === 'capital') {
+    return pilot;
+  }
+
+  const add = (n: number | undefined) =>
+    typeof n === 'number' && Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+  const dPatrol = add(delta.patrolSorties);
+  const dPirate = add(delta.pirateSorties);
+  const dWins = add(delta.wins);
+  const dRaided = add(delta.raided);
+  const dLost = add(delta.lost);
+  const dPirateUnanswered = add(delta.pirateUnanswered);
+  if (
+    dPatrol === 0 &&
+    dPirate === 0 &&
+    dWins === 0 &&
+    dRaided === 0 &&
+    dLost === 0 &&
+    dPirateUnanswered === 0
+  ) {
+    return pilot;
+  }
+
+  const prevSm = prevLife.secMonth ?? createEmptySecMonth();
+  const nextSm: BaseLifeSecMonthCounters = {
+    patrolSorties: prevSm.patrolSorties + dPatrol,
+    pirateSorties: prevSm.pirateSorties + dPirate,
+    wins: prevSm.wins + dWins,
+    raided: prevSm.raided + dRaided,
+    lost: prevSm.lost + dLost,
+    pirateUnanswered: prevSm.pirateUnanswered + dPirateUnanswered,
+  };
+
+  return {
+    ...pilot,
+    baseStates: {
+      ...pilot.baseStates,
+      [sectorId]: {
+        ...baseState,
+        life: {
+          ...prevLife,
+          secMonth: nextSm,
+        },
+      },
+    },
+  };
+}
+
 /**
- * Applies a one-shot security score jump (battle outcome, raid, patrol, supply, skirmish).
- * Used by later LIFE tasks; no-op when switches.security is OFF or on fixed-score bases.
+ * Applies a one-shot security score jump (v1) or increments monthly secMonth counters (v2).
+ * No-op when switches.security is OFF or on fixed-score bases.
  */
 export function applySecurityJump(
   pilot: PilotAccount,
   sectorId: string,
   key: keyof BaseLifeSecurityJumpsConfig,
-  cfg: BaseLifeConfig = DEFAULT_BASE_LIFE_CONFIG
+  cfg: BaseLifeConfig = DEFAULT_BASE_LIFE_CONFIG,
+  gearCount?: number
 ): PilotAccount {
   if (!cfg.switches.life || !cfg.switches.security) return pilot;
   const baseState = pilot.baseStates?.[sectorId];
@@ -1380,6 +1910,32 @@ export function applySecurityJump(
   const faction = getSectorFaction(pilot, sectorId);
   if (faction === 'neutral' || node?.baseType === 'capital') {
     return pilot;
+  }
+
+  if (isSecurityV2Enabled(cfg)) {
+    const safeGear =
+      typeof gearCount === 'number' && Number.isFinite(gearCount) && gearCount > 0
+        ? Math.floor(gearCount)
+        : 1;
+    switch (key) {
+      case 'patrolWin':
+        return recordSecurityEvent(
+          pilot,
+          sectorId,
+          { patrolSorties: safeGear, wins: 1 },
+          cfg
+        );
+      case 'wonDefend':
+      case 'skirmishWon':
+        return recordSecurityEvent(pilot, sectorId, { wins: 1 }, cfg);
+      case 'lostBattle':
+      case 'skirmishLost':
+        return recordSecurityEvent(pilot, sectorId, { lost: 1 }, cfg);
+      case 'unansweredRaid':
+        return recordSecurityEvent(pilot, sectorId, { raided: 1 }, cfg);
+      case 'supplyDelivered':
+        return pilot;
+    }
   }
 
   const jump = cfg.security.jumps[key] ?? 0;

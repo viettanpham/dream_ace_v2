@@ -4439,7 +4439,50 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
     '{stationName} {pop} dân / trần {cap} · Rất an toàn, tiếp tế 50: {safeSign}{safeDelta} người/ngày · Nguy hiểm cao, tiếp tế 0: {dangerSign}{dangerDelta} người/ngày',
   'admin.baselife.population.liveExample':
     '{stationName} {pop} dân, Bình thường: sinh +{births} · mất −{deaths} người/tháng ({sign}{netPct}%/tháng)',
-  'admin.baselife.security.bandsHeading': 'Bảng 8 dải an ninh (0–100)',
+  'admin.baselife.security.bandsHeading': 'Bảng 5 dải an ninh (0–100)',
+  'admin.baselife.security.v2.heading': 'An ninh v2 (tính hàng tháng, 0–100.000)',
+  'admin.baselife.security.v2.desc':
+    'Bật để tính An ninh theo công thức hàng tháng (hiện diện − đe doạ + mang sang); tắt để dùng kiểu trôi điểm cũ',
+  'admin.baselife.security.v2.switchOn': 'An ninh v2: BẬT',
+  'admin.baselife.security.v2.switchOff': 'An ninh v2: TẮT',
+  'admin.baselife.security.v2.liveExample':
+    'Tiền tuyến 1 căn cứ địch kề, 6 GEAR, 10 lượt tuần tra, 2 thắng: {base} + {gear} + {patrol} + {wins} − {enemy} = {net} + {carryPct}% tháng trước',
+  'admin.baselife.security.v2.baseline1Hop': 'An ninh nền (1 bước tới địch)',
+  'admin.baselife.security.v2.baseline1HopEx':
+    'Tiền tuyến giáp địch (1 bước): nền {pts} điểm/tháng',
+  'admin.baselife.security.v2.baseline2Hop': 'An ninh nền (2 bước tới địch)',
+  'admin.baselife.security.v2.baseline2HopEx':
+    'Hậu phương gần (2 bước): nền {pts} điểm/tháng',
+  'admin.baselife.security.v2.baseline3PlusHop': 'An ninh nền (3+ bước tới địch)',
+  'admin.baselife.security.v2.baseline3PlusHopEx':
+    'Nội địa sâu (3+ bước): nền {pts} điểm/tháng',
+  'admin.baselife.security.v2.perStationedGear': 'Điểm / 1 GEAR đồn trú',
+  'admin.baselife.security.v2.perStationedGearEx':
+    '6 GEAR đồn trú: +{pts} điểm/tháng',
+  'admin.baselife.security.v2.perPatrolSortie': 'Điểm / 1 lượt tuần tra',
+  'admin.baselife.security.v2.perPatrolSortieEx':
+    '10 lượt tuần tra trong tháng: +{pts} điểm/tháng',
+  'admin.baselife.security.v2.perPirateSortie': 'Điểm / 1 lượt đánh cướp biển',
+  'admin.baselife.security.v2.perPirateSortieEx':
+    '4 lượt diệt cướp biển trong tháng: +{pts} điểm/tháng',
+  'admin.baselife.security.v2.perWin': 'Điểm / 1 trận thắng tại căn cứ',
+  'admin.baselife.security.v2.perWinEx':
+    '2 trận thắng trong tháng: +{pts} điểm/tháng',
+  'admin.baselife.security.v2.perRaided': 'Phạt / 1 lần bị tập kích',
+  'admin.baselife.security.v2.perRaidedEx':
+    '1 lần bị tập kích trong tháng: −{pts} điểm/tháng',
+  'admin.baselife.security.v2.perLost': 'Phạt / 1 trận thua tại căn cứ',
+  'admin.baselife.security.v2.perLostEx':
+    '1 trận thua trong tháng: −{pts} điểm/tháng',
+  'admin.baselife.security.v2.perAdjacentEnemy': 'Phạt / 1 căn cứ địch kề',
+  'admin.baselife.security.v2.perAdjacentEnemyEx':
+    'Giáp 2 căn cứ địch: −{pts} điểm/tháng',
+  'admin.baselife.security.v2.perPirateUnanswered': 'Phạt / 1 cướp biển bỏ ngỏ',
+  'admin.baselife.security.v2.perPirateUnansweredEx':
+    '1 ổ cướp biển hết hạn không xử lý: −{pts} điểm/tháng',
+  'admin.baselife.security.v2.carryPct': 'Tỉ lệ mang sang tháng sau (%)',
+  'admin.baselife.security.v2.carryPctEx':
+    'Tháng trước 60.000 điểm → mang sang +{pts} điểm',
   'admin.baselife.security.colBand': 'Dải',
   'admin.baselife.security.colLabelVi': 'Tên (VI)',
   'admin.baselife.security.colMin': 'Từ điểm',

@@ -1544,13 +1544,20 @@ function finalizeBattleOutcome(
     state.adminConfig,
     Math.random
   );
+  const ourBattleGearCount = Math.max(
+    1,
+    updatedUnits.filter(
+      (u) => u.side === 'ally' && !u.isStructure && !u.archetype
+    ).length
+  );
   const pilotAfterLifeBattle = applyPostBattleGarrisonConsequences(
     battleFundRes.pilot,
     updatedUnits,
     battle.sectorId,
     battleKind,
     won,
-    sanitizeBaseLifeConfig(state.adminConfig.baseLife)
+    sanitizeBaseLifeConfig(state.adminConfig.baseLife),
+    battle.sourceId ?? undefined
   );
   const pilotAfterPirateClear =
     won && battleKind === 'event' && battle.sourceId
@@ -1561,7 +1568,9 @@ function finalizeBattleOutcome(
       ? applyMissionBattleWin(
           pilotAfterPirateClear,
           battle.sourceId,
-          state.adminConfig.baseLife
+          state.adminConfig.baseLife,
+          undefined,
+          ourBattleGearCount
         )
       : pilotAfterPirateClear;
   const npcSupplyCfg = sanitizeNpcSupplyConfig(state.adminConfig.npcSupply);
@@ -2378,7 +2387,12 @@ export function runMonthTick(
     state.adminConfig.worldTime
   );
   const pilotAfterPirates = ensureIdle(
-    spawnOnMonth(rawSummary.pilot, state.adminConfig.pirates, rng),
+    spawnOnMonth(
+      rawSummary.pilot,
+      state.adminConfig.pirates,
+      rng,
+      state.adminConfig.baseLife
+    ),
     state.adminConfig.pirates,
     rng,
     state.adminConfig

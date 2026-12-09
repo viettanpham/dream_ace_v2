@@ -11,10 +11,16 @@ import type {
   WorldNewsEntry,
 } from '../types/game';
 import { registerChiVienAutoPowerProvider } from './baseClashes';
-import { applySecurityJump, getSecurityBand } from './baseLife';
+import {
+  applySecurityJump,
+  getSecurityBand,
+  isSecurityV2Enabled,
+  recordSecurityEvent,
+} from './baseLife';
 import { DEFAULT_BASE_LIFE_CONFIG } from './baseLifeConfig';
 import { getBaseModifiers } from './baseModifiers';
 import { getSectorFaction, neighbours } from './frontline';
+import { isPirateIncidentId } from './pirates';
 
 export interface ChiVienCandidate {
   id: string;
@@ -326,7 +332,8 @@ export function applyPostBattleGarrisonConsequences(
   sectorId: string,
   battleKind: BattleKind,
   won: boolean,
-  cfg: BaseLifeConfig
+  cfg: BaseLifeConfig = DEFAULT_BASE_LIFE_CONFIG,
+  sourceId?: string
 ): PilotAccount {
   if (!cfg.switches.life) return pilot;
 
@@ -453,9 +460,72 @@ export function applyPostBattleGarrisonConsequences(
     ? { ...pilot, baseStates: nextBaseStates }
     : pilot;
 
-  // Apply battle security jump (lostBattle / wonDefend) when switches.security is ON
+  // Apply battle security event (v2: count in secMonth; v1: jump score) when switches.security is ON
   if (cfg.switches.security) {
-    if (!won) {
+    if (isSecurityV2Enabled(cfg)) {
+      const ourGearCount = Math.max(
+        1,
+        units.filter((u) => u.side === 'ally' && !u.isStructure && !u.archetype)
+          .length
+      );
+      const sectorFaction = getSectorFaction(updatedPilot, sectorId);
+      if (sectorFaction === 'allied') {
+        if (battleKind === 'patrol') {
+          updatedPilot = recordSecurityEvent(
+            updatedPilot,
+            sectorId,
+            {
+              patrolSorties: ourGearCount,
+              ...(won ? { wins: 1 } : { lost: 1 }),
+            },
+            cfg
+          );
+        } else if (battleKind === 'event' && isPirateIncidentId(sourceId)) {
+          updatedPilot = recordSecurityEvent(
+            updatedPilot,
+            sectorId,
+            {
+              pirateSorties: ourGearCount,
+              ...(won ? { wins: 1 } : { lost: 1 }),
+            },
+            cfg
+          );
+        } else if (battleKind === 'defend') {
+          updatedPilot = applySecurityJump(
+            updatedPilot,
+            sectorId,
+            won ? 'wonDefend' : 'lostBattle',
+            cfg,
+            ourGearCount
+          );
+        } else if (battleKind === 'mission') {
+          if (!won) {
+            updatedPilot = applySecurityJump(
+              updatedPilot,
+              sectorId,
+              'lostBattle',
+              cfg,
+              ourGearCount
+            );
+          }
+        } else {
+          updatedPilot = recordSecurityEvent(
+            updatedPilot,
+            sectorId,
+            won ? { wins: 1 } : { lost: 1 },
+            cfg
+          );
+        }
+      } else if (sectorFaction === 'hostile') {
+        // Mirror for enemy-held base: player win = enemy loss, player loss = enemy win
+        updatedPilot = recordSecurityEvent(
+          updatedPilot,
+          sectorId,
+          won ? { lost: 1 } : { wins: 1 },
+          cfg
+        );
+      }
+    } else if (!won) {
       updatedPilot = applySecurityJump(
         updatedPilot,
         sectorId,

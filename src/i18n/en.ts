@@ -4436,7 +4436,50 @@ export const EN_TRANSLATIONS = {
     '{stationName} {pop} pop / cap {cap} · Very Safe, supply 50: {safeSign}{safeDelta} people/day · High Danger, supply 0: {dangerSign}{dangerDelta} people/day',
   'admin.baselife.population.liveExample':
     '{stationName} {pop} pop, Normal: +{births} births · −{deaths} deaths/month ({sign}{netPct}%/month)',
-  'admin.baselife.security.bandsHeading': '8 Security Bands (0–100)',
+  'admin.baselife.security.bandsHeading': '5 Security Bands (0–100)',
+  'admin.baselife.security.v2.heading': 'Security v2 (monthly, 0–100,000)',
+  'admin.baselife.security.v2.desc':
+    'On: monthly formula (presence − threat + carry); off: legacy daily drift',
+  'admin.baselife.security.v2.switchOn': 'Security v2: ON',
+  'admin.baselife.security.v2.switchOff': 'Security v2: OFF',
+  'admin.baselife.security.v2.liveExample':
+    'Frontline 1 adjacent enemy, 6 GEAR, 10 patrol sorties, 2 wins: {base} + {gear} + {patrol} + {wins} − {enemy} = {net} + {carryPct}% last month',
+  'admin.baselife.security.v2.baseline1Hop': 'Baseline security (1 hop to enemy)',
+  'admin.baselife.security.v2.baseline1HopEx':
+    'Frontline (1 hop): {pts} base pts/month',
+  'admin.baselife.security.v2.baseline2Hop': 'Baseline security (2 hops to enemy)',
+  'admin.baselife.security.v2.baseline2HopEx':
+    'Near rear (2 hops): {pts} base pts/month',
+  'admin.baselife.security.v2.baseline3PlusHop': 'Baseline security (3+ hops)',
+  'admin.baselife.security.v2.baseline3PlusHopEx':
+    'Deep interior (3+ hops): {pts} base pts/month',
+  'admin.baselife.security.v2.perStationedGear': 'Points / stationed GEAR',
+  'admin.baselife.security.v2.perStationedGearEx':
+    '6 stationed GEAR: +{pts} pts/month',
+  'admin.baselife.security.v2.perPatrolSortie': 'Points / patrol sortie',
+  'admin.baselife.security.v2.perPatrolSortieEx':
+    '10 patrol sorties: +{pts} pts/month',
+  'admin.baselife.security.v2.perPirateSortie': 'Points / pirate sortie',
+  'admin.baselife.security.v2.perPirateSortieEx':
+    '4 pirate sorties: +{pts} pts/month',
+  'admin.baselife.security.v2.perWin': 'Points / base battle win',
+  'admin.baselife.security.v2.perWinEx':
+    '2 wins this month: +{pts} pts/month',
+  'admin.baselife.security.v2.perRaided': 'Penalty / raid hit',
+  'admin.baselife.security.v2.perRaidedEx':
+    '1 raid hit this month: −{pts} pts/month',
+  'admin.baselife.security.v2.perLost': 'Penalty / base battle loss',
+  'admin.baselife.security.v2.perLostEx':
+    '1 loss this month: −{pts} pts/month',
+  'admin.baselife.security.v2.perAdjacentEnemy': 'Penalty / adjacent enemy base',
+  'admin.baselife.security.v2.perAdjacentEnemyEx':
+    '2 adjacent enemy bases: −{pts} pts/month',
+  'admin.baselife.security.v2.perPirateUnanswered': 'Penalty / unanswered pirate',
+  'admin.baselife.security.v2.perPirateUnansweredEx':
+    '1 expired pirate incident: −{pts} pts/month',
+  'admin.baselife.security.v2.carryPct': 'Carryover from last month (%)',
+  'admin.baselife.security.v2.carryPctEx':
+    '60,000 last month → +{pts} pts carried',
   'admin.baselife.security.colBand': 'Band',
   'admin.baselife.security.colLabelVi': 'Label (VI)',
   'admin.baselife.security.colMin': 'Min',

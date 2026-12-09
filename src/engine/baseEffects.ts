@@ -52,6 +52,8 @@ export const EFFECT_KEYS: readonly EffectKeyMeta[] = [
   { key: 'securityOffset', labelVi: 'Điểm an ninh nền', labelEn: 'Security offset', unit: 'điểm', status: 'active' },
   { key: 'securityCalmPct', labelVi: 'Giảm bất ổn', labelEn: 'Security calming', unit: '%', status: 'active' },
   { key: 'securityDeltaPerUpdate', labelVi: 'An ninh mỗi lượt', labelEn: 'Security per update', unit: 'điểm', status: 'active' },
+  { key: 'presencePct', labelVi: 'Hiện diện an ninh', labelEn: 'Security presence', unit: '%', status: 'active' },
+  { key: 'pirateUnansweredPct', labelVi: 'Phạt cướp biển bỏ ngỏ', labelEn: 'Unanswered pirate penalty', unit: '%', status: 'active' },
   { key: 'raidWarnDaysPlus', labelVi: 'Báo trước raid thêm', labelEn: 'Extra raid warning', unit: 'ngày', status: 'active' },
   { key: 'intelRangePlus', labelVi: 'Tầm tình báo', labelEn: 'Intel range', unit: '', status: 'active' },
   { key: 'revealHidden', labelVi: 'Phát hiện ẩn', labelEn: 'Reveal hidden', unit: '', status: 'active' },
