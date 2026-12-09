@@ -58,7 +58,43 @@
         "Petra Cave",
         "Watermelon Island",
         "Routhier"
-      ]
+      ],
+      "types": {
+        "shipyard": [
+          "Blackburn Site",
+          "Orina Peninsula",
+          "Atus Beach",
+          "Slope Port",
+          "J-Ark Hangar"
+        ],
+        "fortress": [
+          "Redline",
+          "Bach Mountain Chain",
+          "The Violence Blizzard",
+          "Portsmouth Canyon"
+        ],
+        "relay": [
+          "Starlite Valley",
+          "Daisy Riverhead",
+          "Edmont Valley",
+          "Gjert Road"
+        ],
+        "colony": [
+          "Zaylope Beach",
+          "Kahlua Beach",
+          "Reynard Beach",
+          "Sunken City",
+          "Tylent Jungle"
+        ],
+        "outpost": [
+          "Stone Ruins",
+          "Nubarke Cave",
+          "Crystal Cave",
+          "Desert of Ardor",
+          "Rock's Nest Bottom",
+          "Rock's Nest Middle"
+        ]
+      }
     },
     "starfront_vn": {
       "label": "Starfront – Việt",
@@ -123,7 +159,75 @@
         "Vùng Nhiễu Từ",
         "Trạm Thương Nhân",
         "Đầm Khí Tím"
-      ]
+      ],
+      "types": {
+        "shipyard": [
+          "Cảng Bình Minh",
+          "Bến Lam Giang",
+          "Ngân Hà Bến",
+          "Cảng Bóng Ma",
+          "Cảng Tự Do",
+          "Chợ Trời Quỹ Đạo"
+        ],
+        "fortress": [
+          "Mũi Hy Vọng",
+          "Trường Sơn Cao",
+          "Đỉnh Thiên Quang",
+          "Hẻm Máu Đen",
+          "Cồn Gai Lạnh",
+          "Đỉnh Băng Đen",
+          "Cổng Hoàng Hôn"
+        ],
+        "relay": [
+          "Trạm Sao Mai",
+          "Hải Đăng Lam",
+          "Trạm Câm",
+          "Trạm Nghiên Cứu Vô Danh",
+          "Trạm Trung Lập Alpha",
+          "Trạm Trung Lập Beta",
+          "Đài Quan Sát Cũ",
+          "Trạm Thương Nhân"
+        ],
+        "colony": [
+          "Vịnh Thiên Thanh",
+          "Đồi Ánh Sáng",
+          "Thung Lũng Cầu Vồng",
+          "Quỹ Đạo Hoa Sen",
+          "Đảo Ngọc",
+          "Cánh Đồng Sao",
+          "Cửu Long Tinh Vân",
+          "Phù Sa Vân",
+          "Bãi Sao Rơi",
+          "Suối Ngân Hà",
+          "Thung Lũng Nhện",
+          "Vịnh Lệ Đen",
+          "Mặt Trăng Lam",
+          "Đảo Trôi",
+          "Ốc Đảo Băng"
+        ],
+        "outpost": [
+          "Vực Hư Không",
+          "Rãnh Tro Tàn",
+          "Bãi Xác Tàu",
+          "Đầm Bóng Tối",
+          "Vùng Tĩnh Lặng",
+          "Bãi Mảnh Vỡ",
+          "Hố Đen Nhỏ",
+          "Mê Cung Sương",
+          "Đồi Xương",
+          "Rừng Pha Lê Chết",
+          "Sao Chổi Đỏ",
+          "Tàn Tích Cổ Đại",
+          "Bãi Rác Vũ Trụ",
+          "Hang Tinh Thể",
+          "Vành Đai Mảnh Vỡ",
+          "Bãi Thiên Thạch",
+          "Thành Phố Bỏ Hoang",
+          "Mỏ Quặng Sao",
+          "Vùng Nhiễu Từ",
+          "Đầm Khí Tím"
+        ]
+      }
     },
     "starfront_intl": {
       "label": "Starfront – Quốc tế",
@@ -188,7 +292,75 @@
         "Frontier Depot",
         "Relic Orbit",
         "Violet Haze"
-      ]
+      ],
+      "types": {
+        "shipyard": [
+          "Aurora Haven",
+          "Harbor of Dawn",
+          "Helios Landing",
+          "Starlit Quay",
+          "Dread Harbor",
+          "Cold Furnace",
+          "Lyra Dock",
+          "Free Port Calloway",
+          "Frontier Depot"
+        ],
+        "fortress": [
+          "Meridian Gate",
+          "Vanguard Rise",
+          "Zephyr Crest",
+          "Argent Ridge",
+          "Hollow Spire",
+          "Obsidian Maw",
+          "Voidwatch"
+        ],
+        "relay": [
+          "Silverline",
+          "Beacon Hill",
+          "Northwind Station",
+          "Wraithlight",
+          "Black Lantern",
+          "Vega Relay",
+          "Quiet Station Alpha",
+          "Quiet Station Beta",
+          "Old Observatory"
+        ],
+        "colony": [
+          "Lumina Reach",
+          "Solace Bay",
+          "Cobalt Shore",
+          "Evergreen Orbit",
+          "Halcyon Fields",
+          "Skylark Point",
+          "Pioneer's Rest",
+          "Gloam Basin",
+          "Nomad Market",
+          "Ember Moon",
+          "Drifting Isle",
+          "Lost Colony",
+          "Meteor Garden",
+          "Ice Oasis"
+        ],
+        "outpost": [
+          "Umbra Gulf",
+          "Ashfall Rift",
+          "Gravemoor",
+          "Nyx Trench",
+          "Blightwater",
+          "Cinder Reach",
+          "Sable Drift",
+          "Ruin of Kael",
+          "Mourning Dust",
+          "Thornwake",
+          "Orion Fringe",
+          "Crystal Drift",
+          "Scrapyard Belt",
+          "Glass Cavern",
+          "Magnetic Storm Zone",
+          "Relic Orbit",
+          "Violet Haze"
+        ]
+      }
     }
   }
 }

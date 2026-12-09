@@ -4,7 +4,7 @@ export const FORMATION_ROWS: readonly CombatRow[] = ['front', 'middle', 'back'] 
 
 /**
  * Centralized 3-row formation configuration (editable in Admin CP).
- * - Row capacities default: front 50, middle 50, back 50 (max 50 per side).
+ * - Row capacities default: front 25, middle 25, back 30 (max 50 per side).
  * - Row minimums default: front 0, middle 0, back 0 (0 = no minimum target).
  * - Row modifiers default:
  *   - front:  +10% DEF, 0% damage
@@ -13,9 +13,9 @@ export const FORMATION_ROWS: readonly CombatRow[] = ['front', 'middle', 'back'] 
  */
 export const DEFAULT_FORMATION_CONFIG: FormationConfig = {
   rowCapacities: {
-    front: 50,
-    middle: 50,
-    back: 50,
+    front: 25,
+    middle: 25,
+    back: 30,
   },
   rowMinimums: {
     front: 0,

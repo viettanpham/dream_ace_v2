@@ -1117,3 +1117,11 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/components/__tests__/batch5a.test.tsx — BATCH-10 updated `BaseAidDialog` max button value check from `'60000'` to `'60.000'`
 - src/components/__tests__/batch10.test.tsx — BATCH-10 added 5 tests (`formatThousands`/`parseThousands` & paste, banner countdown, `mapNames.json` counts, 30-base generation, Admin dropdown)
 - docs/_archive/tasks-archive-2026-12-09b.zip — BATCH-10 PART C archived 24 files from 8 older task IDs (32,201 bytes, gitignored) and removed them from `docs/tasks`
+
+- src/data/formationConfig.ts — BATCH-11 updated `DEFAULT_FORMATION_CONFIG.rowCapacities` defaults to `25-25-30` (total `50`, `rowMinimums` `0-0-0`)
+- src/engine/formation.ts — BATCH-11 updated legacy migration comment in `sanitizeFormationConfig()` to `25/25/30`
+- src/components/MapView.tsx — BATCH-11 added `handleJumpToBannerSector()` making mission & `lastRaidNotice` banners clickable jump buttons (`selectSector` + `requestMapFocus`) with `isVisible()` plain-text guard
+- src/data/mapNames.json — BATCH-11 added per-type `types` tags (`outpost`/`colony`/`relay`/`fortress`/`shipyard`) for `ace_online`, `starfront_vn`, and `starfront_intl`
+- src/engine/mapGenerator.ts — BATCH-11 added `buildNameTagMap()`, `pickBaseNameForType()`, and moved `generateMapPack()` name assignment after `baseType` rolling using per-node seeded sub-rng
+- src/engine/__tests__/{formation,formationCapA,formRow1,admTune1}.test.ts — BATCH-11 updated stale `50/50/50` default expectations to `25/25/30`
+- src/components/__tests__/batch11.test.tsx — BATCH-11 added 5 tests (formation defaults & migration preservation, banner click jump vs × close, hidden-sector non-button guard, type-tagged picker & fallback, seed layout/baseType invariance)

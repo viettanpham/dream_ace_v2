@@ -484,11 +484,11 @@ describe('3-Row Formation System', () => {
       };
 
       const migrated = migrateSaveData(legacySave, CURRENT_SAVE_VERSION - 1);
-      // Old 4/4 defaults cleanly migrate to 3-row 50/50/50 defaults
+      // Old 4/4 defaults cleanly migrate to 3-row 25/25/30 defaults
       expect(migrated.adminConfig.formation.rowCapacities).toEqual({
-        front: 50,
-        middle: 50,
-        back: 50,
+        front: 25,
+        middle: 25,
+        back: 30,
       });
       expect(migrated.adminConfig.formation.maxUnitsPerSide).toBe(50);
       // Dead legacy key must not exist

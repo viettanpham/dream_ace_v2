@@ -15,11 +15,12 @@ export const MIN_GENERATED_BASES = 12;
 export const MAX_GENERATED_BASES = 50;
 export const DEFAULT_GENERATED_BASES = 20;
 
-interface MapNameSetData {
+export interface MapNameSetData {
   label: string;
   ally: string[];
   enemy: string[];
   neutral: string[];
+  types?: Partial<Record<BaseType, string[]>>;
 }
 
 const RAW_NAME_SETS = (
@@ -82,15 +83,6 @@ export function sanitizeStartLayers(raw: unknown, fallback = 0): number {
   return Math.max(0, Math.floor(raw));
 }
 
-function shuffleWithRng<T>(items: readonly T[], rng: () => number): T[] {
-  const arr = [...items];
-  for (let i = arr.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(rng() * (i + 1));
-    [arr[i], arr[j]] = [arr[j], arr[i]];
-  }
-  return arr;
-}
-
 function toRomanNumeral(num: number): string {
   const table: Array<[number, string]> = [
     [10, 'X'],
@@ -108,6 +100,103 @@ function toRomanNumeral(num: number): string {
     }
   }
   return out;
+}
+
+export function buildNameTagMap(
+  nameSet: Pick<MapNameSetData, 'types'>
+): Map<string, BaseType> {
+  const map = new Map<string, BaseType>();
+  const types = nameSet.types;
+  if (!types) return map;
+  for (const [typeKey, names] of Object.entries(types)) {
+    if (!Array.isArray(names)) continue;
+    for (const n of names) {
+      if (typeof n === 'string' && n.length > 0 && !map.has(n)) {
+        map.set(n, typeKey as BaseType);
+      }
+    }
+  }
+  return map;
+}
+
+export function pickBaseNameForType(opts: {
+  nameSet: Pick<MapNameSetData, 'ally' | 'enemy' | 'neutral' | 'types'>;
+  tagByName?: Map<string, BaseType>;
+  poolOrder: ReadonlyArray<'ally' | 'enemy' | 'neutral'>;
+  baseType: BaseType;
+  usedNames: Set<string>;
+  rng: () => number;
+  fallbackNum?: number;
+}): string {
+  const { nameSet, poolOrder, baseType, usedNames, rng, fallbackNum = 1 } = opts;
+  const tagByName = opts.tagByName ?? buildNameTagMap(nameSet);
+  const pickFrom = (candidates: string[]): string | null => {
+    if (candidates.length === 0) return null;
+    const idx = Math.floor(rng() * candidates.length);
+    return candidates[idx] ?? candidates[0];
+  };
+
+  const primaryKey = poolOrder[0] ?? 'neutral';
+  const primaryPool = nameSet[primaryKey] ?? [];
+
+  // 1. Unused name of primary pool P tagged T
+  const primaryTagged = primaryPool.filter(
+    (n) => !usedNames.has(n) && tagByName.get(n) === baseType
+  );
+  const pickedTagged = pickFrom(primaryTagged);
+  if (pickedTagged) return pickedTagged;
+
+  // 2. Else unused untagged or other-type name of primary pool P
+  const primaryUntagged = primaryPool.filter(
+    (n) => !usedNames.has(n) && !tagByName.has(n)
+  );
+  const pickedUntagged = pickFrom(primaryUntagged);
+  if (pickedUntagged) return pickedUntagged;
+
+  const primaryOtherType = primaryPool.filter(
+    (n) => !usedNames.has(n) && tagByName.get(n) !== baseType
+  );
+  const pickedOtherType = pickFrom(primaryOtherType);
+  if (pickedOtherType) return pickedOtherType;
+
+  // 3. Else other pools (same-type tags first, then untagged / any)
+  const otherKeys = poolOrder.slice(1);
+  for (const key of otherKeys) {
+    const pool = nameSet[key] ?? [];
+    const matched = pool.filter(
+      (n) => !usedNames.has(n) && tagByName.get(n) === baseType
+    );
+    const picked = pickFrom(matched);
+    if (picked) return picked;
+  }
+  for (const key of otherKeys) {
+    const pool = nameSet[key] ?? [];
+    const untagged = pool.filter((n) => !usedNames.has(n) && !tagByName.has(n));
+    const pickedUntag = pickFrom(untagged);
+    if (pickedUntag) return pickedUntag;
+
+    const anyUnused = pool.filter((n) => !usedNames.has(n));
+    const pickedAny = pickFrom(anyUnused);
+    if (pickedAny) return pickedAny;
+  }
+
+  // 4. Else "<name> II" Roman numeral fallback
+  const allBaseNames = [...nameSet.ally, ...nameSet.neutral, ...nameSet.enemy];
+  const fallbackBases = [
+    ...allBaseNames.filter((n) => tagByName.get(n) === baseType),
+    ...allBaseNames.filter((n) => tagByName.get(n) !== baseType),
+  ];
+  for (let suffix = 2; suffix < 100; suffix += 1) {
+    const roman = toRomanNumeral(suffix);
+    for (const base of fallbackBases) {
+      const candidate = `${base} ${roman}`;
+      if (!usedNames.has(candidate)) {
+        return candidate;
+      }
+    }
+  }
+
+  return `Base ${fallbackNum}`;
 }
 
 export function hashSeed(seedText: string): number {
@@ -572,88 +661,7 @@ export function generateMapPack(
     }
   }
 
-  // 5b. Assign themed names from distance-matched pools without duplicates
-  const resolvedSetId =
-    opts.nameSetId && RAW_NAME_SETS[opts.nameSetId]
-      ? opts.nameSetId
-      : DEFAULT_MAP_NAME_SET_ID;
-  const activeNameSet = RAW_NAME_SETS[resolvedSetId] ?? RAW_NAME_SETS[DEFAULT_MAP_NAME_SET_ID];
-  const nameRng = mulberry32(hashSeed(`${cleanSeed}::${count}::${resolvedSetId}`));
-  const pools: Record<'ally' | 'enemy' | 'neutral', string[]> = {
-    ally: shuffleWithRng(activeNameSet.ally, nameRng),
-    enemy: shuffleWithRng(activeNameSet.enemy, nameRng),
-    neutral: shuffleWithRng(activeNameSet.neutral, nameRng),
-  };
-  const allBaseNames = [...pools.ally, ...pools.neutral, ...pools.enemy];
-
-  const customAlliedCapName = opts.alliedCapitalName?.trim();
-  const customEnemyCapName = opts.enemyCapitalName?.trim();
-  const alliedCapName =
-    customAlliedCapName && customAlliedCapName.length > 0
-      ? customAlliedCapName
-      : lang === 'en'
-        ? 'VSS Alliance'
-        : 'Liên Minh VSS';
-  const enemyCapName =
-    customEnemyCapName && customEnemyCapName.length > 0
-      ? customEnemyCapName
-      : lang === 'en'
-        ? 'Void Sovereign Trench'
-        : 'Rãnh Void Sovereign';
-  const nodeNameByOrigIdx = new Array<string>(count);
-  nodeNameByOrigIdx[0] = alliedCapName;
-  nodeNameByOrigIdx[enemyCapitalIdx] = enemyCapName;
-  const usedNames = new Set<string>([alliedCapName, enemyCapName]);
-
-  const drawFromPool = (poolKey: 'ally' | 'enemy' | 'neutral'): string | null => {
-    const list = pools[poolKey];
-    while (list.length > 0) {
-      const candidate = list.shift()!;
-      if (!usedNames.has(candidate)) {
-        return candidate;
-      }
-    }
-    return null;
-  };
-
-  for (const origIdx of sortedIndices) {
-    if (origIdx === 0 || origIdx === enemyCapitalIdx) continue;
-    const dAlly = hops[origIdx];
-    const dEnemy = hopsFromEnemyCap[origIdx];
-    const poolOrder: Array<'ally' | 'enemy' | 'neutral'> =
-      factions[origIdx] === 'allied'
-        ? ['ally', 'neutral', 'enemy']
-        : dAlly < dEnemy - 1
-          ? ['ally', 'neutral', 'enemy']
-          : dEnemy < dAlly - 1
-            ? ['enemy', 'neutral', 'ally']
-            : ['neutral', 'ally', 'enemy'];
-
-    let picked: string | null = null;
-    for (const key of poolOrder) {
-      picked = drawFromPool(key);
-      if (picked) break;
-    }
-
-    if (!picked) {
-      for (let suffix = 2; suffix < 100 && !picked; suffix += 1) {
-        const roman = toRomanNumeral(suffix);
-        for (const base of allBaseNames) {
-          const candidate = `${base} ${roman}`;
-          if (!usedNames.has(candidate)) {
-            picked = candidate;
-            break;
-          }
-        }
-      }
-    }
-
-    const finalName = picked ?? `Base ${displayNumberByOrigIdx[origIdx]}`;
-    usedNames.add(finalName);
-    nodeNameByOrigIdx[origIdx] = finalName;
-  }
-
-  // 6. Build SectorDefinition entries
+  // 6. Build SectorDefinition entries (baseType & layout rolled BEFORE names; main rng call order unchanged)
   const maxCapitalLevel = Math.min(
     14,
     Math.max(10, Math.round(10 + ((count - 12) / 38) * 4))
@@ -695,11 +703,10 @@ export function generateMapPack(
     const ratio = baseLevel / Math.max(1, tpl.baseLevel);
     const num = displayNumberByOrigIdx[origIdx];
     const regionCode = `Sector ${String(num).padStart(2, '0')}`;
-    const name = nodeNameByOrigIdx[origIdx];
 
     return {
       id: nodeIdByOrigIdx[origIdx],
-      name,
+      name: '',
       regionCode,
       baseType,
       tokenShape: typeMeta.tokenShape,
@@ -725,6 +732,68 @@ export function generateMapPack(
       description: tpl.description,
     };
   });
+
+  // 6b. Assign type-matched names using a separate per-node seeded sub-rng
+  const resolvedSetId =
+    opts.nameSetId && RAW_NAME_SETS[opts.nameSetId]
+      ? opts.nameSetId
+      : DEFAULT_MAP_NAME_SET_ID;
+  const activeNameSet =
+    RAW_NAME_SETS[resolvedSetId] ?? RAW_NAME_SETS[DEFAULT_MAP_NAME_SET_ID];
+  const tagByName = buildNameTagMap(activeNameSet);
+
+  const customAlliedCapName = opts.alliedCapitalName?.trim();
+  const customEnemyCapName = opts.enemyCapitalName?.trim();
+  const alliedCapName =
+    customAlliedCapName && customAlliedCapName.length > 0
+      ? customAlliedCapName
+      : lang === 'en'
+        ? 'VSS Alliance'
+        : 'Liên Minh VSS';
+  const enemyCapName =
+    customEnemyCapName && customEnemyCapName.length > 0
+      ? customEnemyCapName
+      : lang === 'en'
+        ? 'Void Sovereign Trench'
+        : 'Rãnh Void Sovereign';
+
+  const usedNames = new Set<string>([alliedCapName, enemyCapName]);
+  for (let pos = 0; pos < sortedIndices.length; pos += 1) {
+    const origIdx = sortedIndices[pos];
+    const node = nodes[pos];
+    if (origIdx === 0) {
+      node.name = alliedCapName;
+      continue;
+    }
+    if (origIdx === enemyCapitalIdx) {
+      node.name = enemyCapName;
+      continue;
+    }
+    const dAlly = hops[origIdx];
+    const dEnemy = hopsFromEnemyCap[origIdx];
+    const poolOrder: Array<'ally' | 'enemy' | 'neutral'> =
+      factions[origIdx] === 'allied'
+        ? ['ally', 'neutral', 'enemy']
+        : dAlly < dEnemy - 1
+          ? ['ally', 'neutral', 'enemy']
+          : dEnemy < dAlly - 1
+            ? ['enemy', 'neutral', 'ally']
+            : ['neutral', 'ally', 'enemy'];
+    const nodeNameRng = mulberry32(
+      hashSeed(`${cleanSeed}::${count}::${resolvedSetId}::${origIdx}`)
+    );
+    const finalName = pickBaseNameForType({
+      nameSet: activeNameSet,
+      tagByName,
+      poolOrder,
+      baseType: node.baseType,
+      usedNames,
+      rng: nodeNameRng,
+      fallbackNum: displayNumberByOrigIdx[origIdx],
+    });
+    usedNames.add(finalName);
+    node.name = finalName;
+  }
 
   const lanes: MapLaneDefinition[] = edges.map(([u, v]) => {
     const fromId = nodeIdByOrigIdx[u];

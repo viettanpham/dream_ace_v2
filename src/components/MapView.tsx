@@ -451,6 +451,7 @@ export function MapView() {
   const lastRaidNotice = useGameStore((s) => s.lastRaidNotice);
   const clearRaidNotice = useGameStore((s) => s.clearRaidNotice);
   const mapFocusRequest = useGameStore((s) => s.mapFocusRequest);
+  const requestMapFocus = useGameStore((s) => s.requestMapFocus);
   const clearMapFocusRequest = useGameStore((s) => s.clearMapFocusRequest);
   const openBaseScreen = useGameStore((s) => s.openBaseScreen);
 
@@ -954,6 +955,14 @@ export function MapView() {
     selectSector(sectorId);
     setPreBattleDetailsOpen(false);
     setMobileBriefingOpen(true);
+  };
+
+  const handleJumpToBannerSector = (sectorId: string) => {
+    if (!isVisible(pilot, sectorId)) return;
+    soundFx.playClick();
+    selectSector(sectorId);
+    requestMapFocus(sectorId);
+    setPreBattleDetailsOpen(false);
   };
 
   const applyZoomDelta = (delta: number) => {
@@ -2366,21 +2375,41 @@ export function MapView() {
               <span>{t('map.activeBuffShield')}</span>
             </div>
           )}
-          {pilot.activeBonusMission && !pilot.activeBonusMission.completed && (
-            <div className="inline-flex items-center gap-1.5 rounded-lg border border-sky-500/50 bg-sky-500/12 px-3 py-1.5 text-xs text-sky-200 font-semibold">
-              <ScrollText className="w-3.5 h-3.5 text-sky-400" />
-              <span>
-                {t('map.activeMissionBanner', {
-                  sector: getSectorName(
-                    lang,
-                    pilot.activeBonusMission.targetSectorId
-                  ),
-                  cr: pilot.activeBonusMission.rewardCredits,
-                  wp: pilot.activeBonusMission.rewardWarPoints,
-                })}
-              </span>
-            </div>
-          )}
+          {pilot.activeBonusMission &&
+            !pilot.activeBonusMission.completed &&
+            (() => {
+              const targetId = pilot.activeBonusMission.targetSectorId;
+              const missionVisible = isVisible(pilot, targetId);
+              const content = (
+                <>
+                  <ScrollText className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+                  <span className="min-w-0 break-words">
+                    {t('map.activeMissionBanner', {
+                      sector: getSectorName(lang, targetId),
+                      cr: pilot.activeBonusMission.rewardCredits,
+                      wp: pilot.activeBonusMission.rewardWarPoints,
+                    })}
+                  </span>
+                </>
+              );
+              return missionVisible ? (
+                <button
+                  type="button"
+                  data-testid="map-mission-banner"
+                  onClick={() => handleJumpToBannerSector(targetId)}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-sky-500/50 bg-sky-500/12 hover:bg-sky-500/22 hover:border-sky-400/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 px-3 py-1.5 text-xs text-sky-200 font-semibold transition-colors cursor-pointer text-left max-w-full min-w-0"
+                >
+                  {content}
+                </button>
+              ) : (
+                <div
+                  data-testid="map-mission-banner"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-sky-500/50 bg-sky-500/12 px-3 py-1.5 text-xs text-sky-200 font-semibold max-w-full min-w-0"
+                >
+                  {content}
+                </div>
+              );
+            })()}
         </div>
       )}
 
@@ -2390,37 +2419,56 @@ export function MapView() {
           role="status"
           className="rounded-lg border border-red-500/60 bg-red-950/50 px-3.5 py-2 text-xs text-red-200 flex items-start justify-between gap-2"
         >
-          <div className="space-y-1 min-w-0">
-            {lastRaidNotice.map((r) => (
-              <div
-                key={r.sectorId}
-                className="flex items-center gap-1.5 font-semibold"
-              >
-                <AlertTriangle className="w-3.5 h-3.5 text-red-400 shrink-0" />
-                <span>
-                  {r.musterDaysLeft !== undefined
-                    ? t('map.raidNoticeIncoming', {
-                        sector: getSectorName(lang, r.sectorId),
-                        days: r.musterDaysLeft,
-                      })
-                    : r.flipped
-                      ? t('map.raidNoticeFlipped', {
+          <div className="space-y-1 min-w-0 flex-1">
+            {lastRaidNotice.map((r) => {
+              const raidVisible = isVisible(pilot, r.sectorId);
+              const lineContent = (
+                <>
+                  <AlertTriangle className="w-3.5 h-3.5 text-red-400 shrink-0" />
+                  <span className="min-w-0 break-words">
+                    {r.musterDaysLeft !== undefined
+                      ? t('map.raidNoticeIncoming', {
                           sector: getSectorName(lang, r.sectorId),
+                          days: r.musterDaysLeft,
                         })
-                      : r.capitalHeld
-                        ? t('map.raidNoticeCapitalHeld', {
+                      : r.flipped
+                        ? t('map.raidNoticeFlipped', {
                             sector: getSectorName(lang, r.sectorId),
                           })
-                        : t('map.raidNoticeDamaged', {
-                            sector: getSectorName(lang, r.sectorId),
-                            shieldBefore: r.shieldBefore,
-                            shieldAfter: r.shieldAfter,
-                            hpBefore: r.hpBefore,
-                            hpAfter: r.hpAfter,
-                          })}
-                </span>
-              </div>
-            ))}
+                        : r.capitalHeld
+                          ? t('map.raidNoticeCapitalHeld', {
+                              sector: getSectorName(lang, r.sectorId),
+                            })
+                          : t('map.raidNoticeDamaged', {
+                              sector: getSectorName(lang, r.sectorId),
+                              shieldBefore: r.shieldBefore,
+                              shieldAfter: r.shieldAfter,
+                              hpBefore: r.hpBefore,
+                              hpAfter: r.hpAfter,
+                            })}
+                  </span>
+                </>
+              );
+              return raidVisible ? (
+                <button
+                  key={r.sectorId}
+                  type="button"
+                  data-testid={`map-raid-notice-line-${r.sectorId}`}
+                  onClick={() => handleJumpToBannerSector(r.sectorId)}
+                  className="flex items-center gap-1.5 font-semibold text-left rounded px-1 -mx-1 py-0.5 hover:bg-red-500/20 hover:text-red-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400 transition-colors cursor-pointer max-w-full min-w-0"
+                >
+                  {lineContent}
+                </button>
+              ) : (
+                <div
+                  key={r.sectorId}
+                  data-testid={`map-raid-notice-line-${r.sectorId}`}
+                  className="flex items-center gap-1.5 font-semibold max-w-full min-w-0"
+                >
+                  {lineContent}
+                </div>
+              );
+            })}
           </div>
           <button
             type="button"

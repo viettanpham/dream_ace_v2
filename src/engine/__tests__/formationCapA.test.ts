@@ -68,11 +68,11 @@ describe('TASK FORMATION-CAP-a — Minimum ships per formation row', () => {
     expect(getRowCounts(moved.units)).toEqual({ front: 0, middle: 2, back: 0 });
   });
 
-  it('4) sanitizeFormationConfig clamps min > max to max, missing -> 0, defaults 50/50/50 total 50', () => {
+  it('4) sanitizeFormationConfig clamps min > max to max, missing -> 0, defaults 25/25/30 total 50', () => {
     expect(DEFAULT_FORMATION_CONFIG.rowCapacities).toEqual({
-      front: 50,
-      middle: 50,
-      back: 50,
+      front: 25,
+      middle: 25,
+      back: 30,
     });
     expect(DEFAULT_FORMATION_CONFIG.rowMinimums).toEqual({
       front: 0,
