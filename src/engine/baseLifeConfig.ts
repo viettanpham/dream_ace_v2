@@ -18,6 +18,8 @@ import type {
   BaseLifeConfig,
   BaseLifeEconomyConfig,
   BaseLifeGarrisonConfig,
+  BaseLifePopSituationKey,
+  BaseLifePopSituationRow,
   BaseLifePopulationConfig,
   BaseLifeSecurityBand,
   BaseLifeSecurityBandKey,
@@ -143,14 +145,52 @@ export const DEFAULT_BASE_LIFE_CONFIG: BaseLifeConfig = {
     capital: 5,
   },
   population: {
-    birthPctPerDay: 0.3,
-    deathPctPerDay: 0.1,
-    migrationPctPerDay: 0.4,
+    birthPctPerMonth: 9,
+    deathPctPerMonth: 3,
+    migrationPctPerMonth: 12,
     raidLossPct: 3,
     crewPerGear: 50,
     startPopPct: 50,
     baseRatiosPopulationMultiple: 1,
     migrationScalesWithPop: true,
+    lowSupplyBelow: 20,
+    situation: [
+      {
+        key: 'very_safe',
+        labelVi: 'Rất an toàn / An toàn',
+        labelEn: 'Very Safe / Safe',
+        birthMult: 1.2,
+        deathMult: 1,
+      },
+      {
+        key: 'normal',
+        labelVi: 'Bình thường / Nguy cơ thấp',
+        labelEn: 'Normal / Low Risk',
+        birthMult: 1,
+        deathMult: 1,
+      },
+      {
+        key: 'danger',
+        labelVi: 'Nguy cơ cao trở lên',
+        labelEn: 'High Risk & Worse',
+        birthMult: 0.7,
+        deathMult: 1.5,
+      },
+      {
+        key: 'under_attack',
+        labelVi: 'Đang bị tấn công',
+        labelEn: 'Under Attack',
+        birthMult: 0.5,
+        deathMult: 3,
+      },
+      {
+        key: 'low_supply',
+        labelVi: 'Thiếu tiếp tế',
+        labelEn: 'Low Supply',
+        birthMult: 1,
+        deathMult: 1.5,
+      },
+    ],
   },
   security: {
     bands: [
@@ -294,8 +334,8 @@ export const DEFAULT_BASE_LIFE_CONFIG: BaseLifeConfig = {
     decayUnderAttackPerDay: 5,
     buyCostPer10: 300,
     deliveredAmount: 40,
-    passiveLevel: 50,
-    passiveRefillPerDay: 1,
+    passiveLevel: 40,
+    passiveRefillPerDay: 2,
   },
   economy: {
     splitBasePct: 70,
@@ -568,20 +608,71 @@ export function sanitizeBaseLifeConfig(raw?: unknown): BaseLifeConfig {
     typeof rawPop.migrationScalesWithPop === 'boolean'
       ? rawPop.migrationScalesWithPop
       : (def.population.migrationScalesWithPop ?? true);
+  const sanitizeMonthlyRate = (
+    monthlyRaw: unknown,
+    legacyDailyRaw: unknown,
+    fallback: number
+  ): number => {
+    const m = typeof monthlyRaw === 'number' ? monthlyRaw : Number(monthlyRaw);
+    if (monthlyRaw !== undefined && monthlyRaw !== null && Number.isFinite(m)) {
+      return clampFloat(m, fallback, 0, 100);
+    }
+    const d =
+      typeof legacyDailyRaw === 'number' ? legacyDailyRaw : Number(legacyDailyRaw);
+    if (
+      legacyDailyRaw !== undefined &&
+      legacyDailyRaw !== null &&
+      Number.isFinite(d)
+    ) {
+      const converted = Math.round(d * 30 * 1e6) / 1e6;
+      return clampFloat(converted, fallback, 0, 100);
+    }
+    return fallback;
+  };
+  const defSituations: BaseLifePopSituationRow[] =
+    def.population.situation ?? [];
+  const rawSituations = Array.isArray(rawPop.situation)
+    ? (rawPop.situation as Partial<BaseLifePopSituationRow>[])
+    : [];
+  const situation: BaseLifePopSituationRow[] = defSituations.map((defRow) => {
+    const found = rawSituations.find((r) => r && r.key === defRow.key);
+    return {
+      key: defRow.key as BaseLifePopSituationKey,
+      labelVi: cleanString(found?.labelVi, defRow.labelVi),
+      labelEn: cleanString(found?.labelEn, defRow.labelEn ?? defRow.labelVi),
+      birthMult: clampFloat(found?.birthMult, defRow.birthMult, 0),
+      deathMult: clampFloat(found?.deathMult, defRow.deathMult, 0),
+    };
+  });
+  const lowSupplyBelow = clampInt(
+    rawPop.lowSupplyBelow,
+    def.population.lowSupplyBelow ?? 20,
+    0,
+    100
+  );
   const population: BaseLifePopulationConfig = {
-    birthPctPerDay: clampFloat(rawPop.birthPctPerDay, def.population.birthPctPerDay, 0, 100),
-    deathPctPerDay: clampFloat(rawPop.deathPctPerDay, def.population.deathPctPerDay, 0, 100),
-    migrationPctPerDay: clampFloat(
+    birthPctPerMonth: sanitizeMonthlyRate(
+      rawPop.birthPctPerMonth,
+      rawPop.birthPctPerDay,
+      def.population.birthPctPerMonth
+    ),
+    deathPctPerMonth: sanitizeMonthlyRate(
+      rawPop.deathPctPerMonth,
+      rawPop.deathPctPerDay,
+      def.population.deathPctPerMonth
+    ),
+    migrationPctPerMonth: sanitizeMonthlyRate(
+      rawPop.migrationPctPerMonth,
       rawPop.migrationPctPerDay,
-      def.population.migrationPctPerDay,
-      0,
-      100
+      def.population.migrationPctPerMonth
     ),
     raidLossPct: clampFloat(rawPop.raidLossPct, def.population.raidLossPct, 0, 100),
     crewPerGear: clampInt(rawPop.crewPerGear, def.population.crewPerGear, 0),
     startPopPct: clampFloat(rawPop.startPopPct, def.population.startPopPct, 0, 100),
     baseRatiosPopulationMultiple,
     migrationScalesWithPop,
+    lowSupplyBelow,
+    situation,
   };
 
   const rawSec =
@@ -769,13 +860,13 @@ export function sanitizeBaseLifeConfig(raw?: unknown): BaseLifeConfig {
     deliveredAmount: clampInt(rawSupply.deliveredAmount, def.supply.deliveredAmount, 0),
     passiveLevel: clampInt(
       rawSupply.passiveLevel,
-      def.supply.passiveLevel ?? 50,
+      def.supply.passiveLevel ?? 40,
       0,
       100
     ),
     passiveRefillPerDay: clampFloat(
       rawSupply.passiveRefillPerDay,
-      def.supply.passiveRefillPerDay ?? 1,
+      def.supply.passiveRefillPerDay ?? 2,
       0
     ),
   };

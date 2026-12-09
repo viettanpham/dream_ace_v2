@@ -4184,6 +4184,8 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'worldNews.aid_base':
     'Quỹ quốc gia gửi {cr} CR + {wp} WP cứu viện {sector}',
   'worldNews.pop_fix_restore': 'Dân cư các căn cứ được phục hồi sau sửa lỗi',
+  'worldNews.pop_monthly_report':
+    'Dân số VSS tháng {monthYear}: {total} ({pctStr}) · sinh +{born} · mất −{died} · đến +{arrived} · đi −{left}',
   'worldNews.building_done':
     'Hoàn thành {building} cấp {level} ở {sector}.',
   'worldNews.mission_tuan_tra':
@@ -4347,7 +4349,7 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
     'Thông số 5 cấp căn cứ và cấp khởi điểm theo từng loại căn cứ',
   'admin.baselifeSection.population.title': 'Dân cư',
   'admin.baselifeSection.population.desc':
-    'Tỉ lệ sinh, tử, di cư, tổn thất khi tập kích và nhân lực vận hành GEAR',
+    'Tỉ lệ sinh, mất, di cư theo tháng, hệ số tình huống, tổn thất khi tập kích và nhân lực GEAR',
   'admin.baselifeSection.security.title': 'An ninh',
   'admin.baselifeSection.security.desc':
     '8 dải an ninh, tốc độ trôi điểm và các bước nhảy điểm khi có biến cố',
@@ -4387,14 +4389,37 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.baselife.tiers.tierOption': 'Cấp {tier} — {name}',
   'admin.baselife.tiers.liveExample':
     'Cấp 3 {name}: {slots} ô công trình, {garrisonStart}/{garrisonCap} GEAR, {popCap} dân',
-  'admin.baselife.population.birthPctPerDay': 'Sinh mỗi ngày (%)',
+  'admin.baselife.population.birthPctPerMonth': 'Sinh (%/tháng)',
   'admin.baselife.population.birthEx':
-    'An toàn + đủ tiếp tế: +{pct}% dân/ngày',
-  'admin.baselife.population.deathPctPerDay': 'Tử mỗi ngày (%)',
-  'admin.baselife.population.deathEx': 'Hao hụt tự nhiên: −{pct}% dân/ngày',
-  'admin.baselife.population.migrationPctPerDay': 'Di cư mỗi ngày (%)',
+    '{stationName} {pop} dân: +{births} người/tháng ({pct}%/tháng)',
+  'admin.baselife.population.deathPctPerMonth': 'Mất (%/tháng)',
+  'admin.baselife.population.deathEx':
+    '{stationName} {pop} dân: −{deaths} người/tháng (−{pct}%/tháng)',
+  'admin.baselife.population.migrationPctPerMonth': 'Di cư (%/tháng)',
   'admin.baselife.population.migrationEx':
-    'Khi vùng yên ổn: +{pct}%/ngày (bị đe doạ có thể âm)',
+    '{stationName} {pop} dân / trần {cap}: tới {people} người/tháng ({pct}%/tháng)',
+  'admin.baselife.population.lowSupplyBelow': 'Thiếu tiếp tế dưới (%)',
+  'admin.baselife.population.lowSupplyBelowEx':
+    'Tiếp tế < {threshold}%: nhân tử vong ×{mult} (~−{deaths} người/tháng)',
+  'admin.baselife.population.hint.birthPctPerMonth':
+    'Tỉ lệ sinh gốc theo tháng (% dân hiện có; hệ thống chia /30 mỗi ngày).',
+  'admin.baselife.population.hint.deathPctPerMonth':
+    'Tỉ lệ mất tự nhiên theo tháng (% dân hiện có; hệ thống chia /30 mỗi ngày).',
+  'admin.baselife.population.hint.migrationPctPerMonth':
+    'Tỉ lệ di cư theo tháng (% chỗ trống khi thu hút hoặc % dân khi bỏ đi).',
+  'admin.baselife.population.hint.lowSupplyBelow':
+    'Dưới ngưỡng tiếp tế (%) này, căn cứ chịu thêm hệ số tử vong Thiếu tiếp tế.',
+  'admin.baselife.population.hint.situation':
+    'Hệ số nhân sinh/tử theo tình huống căn cứ; Đang bị tấn công thay dải an ninh.',
+  'admin.baselife.population.situationHeading': 'Hệ số sinh / tử theo tình huống',
+  'admin.baselife.population.situationUnderAttackEx':
+    'Đang bị tấn công ({stationName} {pop} dân): +{births} sinh, −{deaths} mất = {sign}{netPct}%/tháng',
+  'admin.baselife.population.colSituation': 'Tình huống',
+  'admin.baselife.population.colBirthMult': 'Hệ số sinh',
+  'admin.baselife.population.colDeathMult': 'Hệ số tử',
+  'admin.baselife.population.colSituationEx': 'Ví dụ / tháng',
+  'admin.baselife.population.situationRowEx': '+{births} sinh · −{deaths} mất',
+  'admin.baselife.population.situationRowLowSupplyEx': '×{deathMult} tử (~−{deaths} mất)',
   'admin.baselife.population.raidLossPct': 'Tổn thất khi bị tập kích (%)',
   'admin.baselife.population.raidLossEx':
     'Thua tập kích tại căn cứ {pop} dân: mất ~{lost} người',
@@ -4413,7 +4438,7 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.baselife.population.migrationLiveEx':
     '{stationName} {pop} dân / trần {cap} · Rất an toàn, tiếp tế 50: {safeSign}{safeDelta} người/ngày · Nguy hiểm cao, tiếp tế 0: {dangerSign}{dangerDelta} người/ngày',
   'admin.baselife.population.liveExample':
-    '{popCap} dân, an toàn, đủ tiếp tế: ~{sign}{netPct}%/ngày (~{sign}{delta} người)',
+    '{stationName} {pop} dân, Bình thường: sinh +{births} · mất −{deaths} người/tháng ({sign}{netPct}%/tháng)',
   'admin.baselife.security.bandsHeading': 'Bảng 8 dải an ninh (0–100)',
   'admin.baselife.security.colBand': 'Dải',
   'admin.baselife.security.colLabelVi': 'Tên (VI)',
@@ -4899,6 +4924,8 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'command.bases.colBase': 'Căn cứ',
   'command.bases.colTier': 'Cấp',
   'command.bases.colPop': 'Dân số',
+  'command.bases.popLastMonthTooltip':
+    'Tháng {monthYear}: dân {pop} ({pctStr}) · sinh +{born} · mất −{died} · đến +{arrived} · đi −{left}',
   'command.bases.colSecurity': 'An ninh',
   'command.bases.colFund': 'Quỹ căn cứ',
   'command.bases.colMonthlyIncome': 'Thu nhập/tháng',

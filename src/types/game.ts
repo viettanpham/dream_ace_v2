@@ -464,10 +464,24 @@ export interface BaseLifeBattleMonthState {
   n: number;
 }
 
+export interface BaseLifePopMonthCounters {
+  born: number;
+  died: number;
+  arrived: number;
+  left: number;
+}
+
+export interface BaseLifeLastPopMonth extends BaseLifePopMonthCounters {
+  endPop?: number;
+  monthIndex?: number;
+}
+
 export interface BaseLifeState {
   tier: number;
   pop: number;
   popCarry?: number;
+  popMonth?: BaseLifePopMonthCounters;
+  lastPopMonth?: BaseLifeLastPopMonth;
   supply: number;
   score: number;
   traits: string[];
@@ -1346,6 +1360,7 @@ export interface PilotAccount {
   intelMerchant?: PilotIntelMerchantState;
   wpShopRefreshCount?: number;
   popFixV1Applied?: boolean;
+  lastPopReportMonth?: number;
 }
 
 export type ManagerStatus = 'candidate' | 'reserve' | 'active' | 'transfer';
@@ -2584,6 +2599,7 @@ export interface AdminConfig {
   merchantEventsV1?: boolean;
   wpWeekMonthsV1?: boolean;
   voiceV2Applied?: boolean;
+  supplyPassiveV2Applied?: boolean;
   showRawI18nKeys: boolean;
 }
 
@@ -2634,15 +2650,35 @@ export interface BaseLifeTierConfig {
   siegeHpMultPct: number;
 }
 
+export type BaseLifePopSituationKey =
+  | 'very_safe'
+  | 'normal'
+  | 'danger'
+  | 'under_attack'
+  | 'low_supply';
+
+export interface BaseLifePopSituationRow {
+  key: BaseLifePopSituationKey;
+  labelVi: string;
+  labelEn?: string;
+  birthMult: number;
+  deathMult: number;
+}
+
 export interface BaseLifePopulationConfig {
-  birthPctPerDay: number;
-  deathPctPerDay: number;
-  migrationPctPerDay: number;
+  birthPctPerMonth: number;
+  deathPctPerMonth: number;
+  migrationPctPerMonth: number;
+  birthPctPerDay?: number;
+  deathPctPerDay?: number;
+  migrationPctPerDay?: number;
   raidLossPct: number;
   crewPerGear: number;
   startPopPct: number;
   baseRatiosPopulationMultiple?: number;
   migrationScalesWithPop?: boolean;
+  lowSupplyBelow?: number;
+  situation?: BaseLifePopSituationRow[];
 }
 
 export type BaseLifeSecurityBandKey =

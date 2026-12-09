@@ -224,6 +224,7 @@ import {
   applyIntelBagMigration,
   applyIntelDefaultsV2Migration,
   applyMerchantEventsV1Migration,
+  applySupplyPassiveV2Migration,
   applyThreatReinforceOffMigration,
   applyVoiceV2Migration,
   applyWpWeekMonthsV1Migration,
@@ -2053,7 +2054,8 @@ function finalizeBattleOutcome(
         Math.random,
         fallbackStartDay,
         state.adminConfig.baseSiege,
-        state.adminConfig.nation
+        state.adminConfig.nation,
+        state.adminConfig.worldTime
       );
       pilotAfterPending = lifeRes.pilot;
       lifeRaidNotices = lifeRes.raidNotices;
@@ -2372,7 +2374,8 @@ export function runMonthTick(
     state.adminConfig.monthlyEconomy,
     rng,
     state.adminConfig.baseLife,
-    state.adminConfig.nation
+    state.adminConfig.nation,
+    state.adminConfig.worldTime
   );
   const pilotAfterPirates = ensureIdle(
     spawnOnMonth(rawSummary.pilot, state.adminConfig.pirates, rng),
@@ -4134,7 +4137,8 @@ export const useGameStore = create<GameStoreState>()(
               Math.random,
               Math.floor(state.pilot.worldClock.worldDay),
               state.adminConfig.baseSiege,
-              state.adminConfig.nation
+              state.adminConfig.nation,
+              state.adminConfig.worldTime
             )
           : state.adminConfig.nation?.switches?.managers
             ? {
@@ -9525,6 +9529,7 @@ export const useGameStore = create<GameStoreState>()(
             state.adminConfig = applyThreatReinforceOffMigration(state.adminConfig);
             state.adminConfig = applyEnemyLevelRangesV2Migration(state.adminConfig);
             state.adminConfig = applyVoiceV2Migration(state.adminConfig);
+            state.adminConfig = applySupplyPassiveV2Migration(state.adminConfig);
             if (!hadSwitchesOnV1 && state.pilot && typeof state.pilot === 'object') {
               state.pilot = applyDefaultAutoSuppliesOnToPilot(state.pilot);
             }

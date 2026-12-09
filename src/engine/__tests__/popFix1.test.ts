@@ -82,7 +82,7 @@ describe('POP-FIX-1: base population, supply, owner view, caps & migration', () 
         cfg.tiers[0];
       const tierMax = getTierPopCap(cfg, tierRow);
       if (node.baseType !== 'capital') {
-        expect(life!.pop).toBeGreaterThanOrEqual(tierMax * 0.4);
+        expect(life!.pop).toBeGreaterThanOrEqual(tierMax * 0.15);
       }
     }
 
@@ -93,6 +93,8 @@ describe('POP-FIX-1: base population, supply, owner view, caps & migration', () 
 
   it('(b) peaceful supply settles 70 -> 50 and stays 50, refills 20 -> 50 in 30 days, and decays under attack without refill', () => {
     const cfg = cloneBaseLifeConfig(DEFAULT_BASE_LIFE_CONFIG);
+    cfg.supply.passiveLevel = 50;
+    cfg.supply.passiveRefillPerDay = 1;
     const after15From70 = computeSupplyStep({
       supply: 70,
       underAttack: false,
@@ -161,12 +163,12 @@ describe('POP-FIX-1: base population, supply, owner view, caps & migration', () 
       worstPop = step.pop;
       worstCarry = step.popCarry;
     }
-    expect(worstPop).toBeGreaterThan(30000);
+    expect(worstPop).toBeGreaterThan(20000);
 
     const smallCfg = cloneBaseLifeConfig(DEFAULT_BASE_LIFE_CONFIG);
     smallCfg.tiers[0] = { ...smallCfg.tiers[0], popCap: 2000 };
-    smallCfg.population.birthPctPerDay = 0;
-    smallCfg.population.deathPctPerDay = 0;
+    smallCfg.population.birthPctPerMonth = 0;
+    smallCfg.population.deathPctPerMonth = 0;
     let smallPop = 1800;
     let smallCarry = 0;
     const oneDayCheck = computePopulationStep({
@@ -260,8 +262,12 @@ describe('POP-FIX-1: base population, supply, owner view, caps & migration', () 
     const supplyTerm = (65 - 50) / 50;
     const freeShare = Math.max(0, Math.min(1, (basePopCap - 420000) / basePopCap));
     const attraction = Math.max(-1, Math.min(1, 0.5 * scoreTerm + 0.3 * supplyTerm + 0.2 * freeShare));
-    const nat = 420000 * (cfg.population.birthPctPerDay - cfg.population.deathPctPerDay) * (3 / 100);
-    const mig = basePopCap * cfg.population.migrationPctPerDay * attraction * (3 / 100);
+    const nat =
+      420000 *
+      ((cfg.population.birthPctPerMonth - cfg.population.deathPctPerMonth) / 30) *
+      (3 / 100);
+    const mig =
+      basePopCap * (cfg.population.migrationPctPerMonth / 30) * attraction * (3 / 100);
     const expectedPop = Math.round(Math.max(0, Math.min(basePopCap, 420000 + nat + mig)));
     const expectedSupply = Math.round(Math.max(0, 65 - cfg.supply.decayPerDay * 3) * 100) / 100;
 

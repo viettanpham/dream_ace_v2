@@ -16,6 +16,8 @@ import { AdminFieldHint } from './AdminFieldHint';
 import type {
   BaseLifeBuildingDef,
   BaseLifeConfig,
+  BaseLifePopSituationKey,
+  BaseLifePopSituationRow,
   BaseLifeSecurityBand,
   BaseLifeSecurityJumpsConfig,
   BaseLifeSwitchesConfig,
@@ -610,11 +612,69 @@ export function BaseLifePopulationBlock({ onFlash }: BaseLifeBlockProps) {
   const tier3PopCap = getTierPopCap(cfg, tier3);
   const popMult = pop.baseRatiosPopulationMultiple ?? 1;
   const migrationScalesWithPop = pop.migrationScalesWithPop ?? true;
-  const netPct = pop.birthPctPerDay - pop.deathPctPerDay + pop.migrationPctPerDay;
-  const deltaPeople = Math.round((tier3PopCap * netPct) / 100);
-
+  const stationName = lang === 'en' ? tier2.nameEn : tier2.nameVi;
   const stationCap = Math.max(1, getTierPopCap(cfg, tier2));
   const stationSamplePop = Math.round(stationCap * 0.4);
+  const situationRows: BaseLifePopSituationRow[] =
+    pop.situation && pop.situation.length > 0
+      ? pop.situation
+      : (DEFAULT_BASE_LIFE_CONFIG.population.situation ?? []);
+  const findSit = (key: BaseLifePopSituationKey) =>
+    situationRows.find((r) => r.key === key) ??
+    DEFAULT_BASE_LIFE_CONFIG.population.situation?.find((r) => r.key === key);
+
+  const normalSit = findSit('normal');
+  const normalBirthMult = Math.max(0, normalSit?.birthMult ?? 1);
+  const normalDeathMult = Math.max(0, normalSit?.deathMult ?? 1);
+  const normalBirthsMonth = Math.round(
+    stationSamplePop * (pop.birthPctPerMonth / 100) * normalBirthMult
+  );
+  const normalDeathsMonth = Math.round(
+    stationSamplePop * (pop.deathPctPerMonth / 100) * normalDeathMult
+  );
+  const netPct =
+    pop.birthPctPerMonth * normalBirthMult -
+    pop.deathPctPerMonth * normalDeathMult;
+
+  const uaSit = findSit('under_attack');
+  const uaBirthMult = Math.max(0, uaSit?.birthMult ?? 0.5);
+  const uaDeathMult = Math.max(0, uaSit?.deathMult ?? 3);
+  const uaBirthsMonth = Math.round(
+    stationSamplePop * (pop.birthPctPerMonth / 100) * uaBirthMult
+  );
+  const uaDeathsMonth = Math.round(
+    stationSamplePop * (pop.deathPctPerMonth / 100) * uaDeathMult
+  );
+  const uaNetPct =
+    pop.birthPctPerMonth * uaBirthMult - pop.deathPctPerMonth * uaDeathMult;
+
+  const lowSupplyBelow = pop.lowSupplyBelow ?? 20;
+  const lowSupplySit = findSit('low_supply');
+  const lowSupplyDeathMult = Math.max(0, lowSupplySit?.deathMult ?? 1.5);
+  const lowSupplyDeathsMonth = Math.round(
+    stationSamplePop * (pop.deathPctPerMonth / 100) * lowSupplyDeathMult
+  );
+
+  const migrationMaxPeopleMonth = Math.round(
+    (stationCap - stationSamplePop) * (pop.migrationPctPerMonth / 100)
+  );
+
+  const updateSituationRow = (
+    key: BaseLifePopSituationKey,
+    patch: Partial<BaseLifePopSituationRow>
+  ) => {
+    const nextSituation = situationRows.map((row) =>
+      row.key === key ? { ...row, ...patch } : row
+    );
+    commitConfig({
+      ...cfg,
+      population: {
+        ...pop,
+        situation: nextSituation,
+      },
+    });
+  };
+
   const safeMigStep = computePopulationStep({
     pop: stationSamplePop,
     popCarry: 0,
@@ -661,10 +721,12 @@ export function BaseLifePopulationBlock({ onFlash }: BaseLifeBlockProps) {
           className="px-2.5 py-1.5 rounded border border-lime-500/35 bg-lime-500/10 text-xs text-lime-200 font-medium"
         >
           {t('admin.baselife.population.liveExample', {
-            popCap: formatNum(tier3PopCap, lang),
+            stationName,
+            pop: formatNum(stationSamplePop, lang, 0),
+            births: formatNum(normalBirthsMonth, lang, 0),
+            deaths: formatNum(normalDeathsMonth, lang, 0),
             sign: netPct > 0 ? '+' : netPct < 0 ? '−' : '',
             netPct: formatNum(Math.abs(netPct), lang),
-            delta: formatNum(Math.abs(deltaPeople), lang),
           })}
         </div>
         <ResetSectionButton
@@ -677,78 +739,135 @@ export function BaseLifePopulationBlock({ onFlash }: BaseLifeBlockProps) {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 min-w-0">
         <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
           <span className="text-[11px] font-medium text-slate-300 block">
-            {t('admin.baselife.population.birthPctPerDay')}
+            {t('admin.baselife.population.birthPctPerMonth')}
           </span>
           <LiveNumberInput
-            testId="admin-baselife-pop-birthPctPerDay"
-            value={pop.birthPctPerDay}
+            testId="admin-baselife-pop-birthPctPerMonth"
+            value={pop.birthPctPerMonth}
             min={0}
             max={100}
-            step={0.1}
+            step={0.5}
             integer={false}
             onCommit={(val) =>
               commitConfig({
                 ...cfg,
-                population: { ...pop, birthPctPerDay: val },
+                population: { ...pop, birthPctPerMonth: val },
               })
             }
+          />
+          <AdminFieldHint
+            testId="admin-baselife-hint-pop-birthPctPerMonth"
+            text={t('admin.baselife.population.hint.birthPctPerMonth')}
           />
           <span className="text-[10px] text-lime-300 block leading-snug">
             {t('admin.baselife.population.birthEx', {
-              pct: formatNum(pop.birthPctPerDay, lang),
+              stationName,
+              pop: formatNum(stationSamplePop, lang, 0),
+              births: formatNum(normalBirthsMonth, lang, 0),
+              pct: formatNum(pop.birthPctPerMonth, lang),
             })}
           </span>
         </label>
 
         <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
           <span className="text-[11px] font-medium text-slate-300 block">
-            {t('admin.baselife.population.deathPctPerDay')}
+            {t('admin.baselife.population.deathPctPerMonth')}
           </span>
           <LiveNumberInput
-            testId="admin-baselife-pop-deathPctPerDay"
-            value={pop.deathPctPerDay}
+            testId="admin-baselife-pop-deathPctPerMonth"
+            value={pop.deathPctPerMonth}
             min={0}
             max={100}
-            step={0.1}
+            step={0.5}
             integer={false}
             onCommit={(val) =>
               commitConfig({
                 ...cfg,
-                population: { ...pop, deathPctPerDay: val },
+                population: { ...pop, deathPctPerMonth: val },
               })
             }
+          />
+          <AdminFieldHint
+            testId="admin-baselife-hint-pop-deathPctPerMonth"
+            text={t('admin.baselife.population.hint.deathPctPerMonth')}
           />
           <span className="text-[10px] text-lime-300 block leading-snug">
             {t('admin.baselife.population.deathEx', {
-              pct: formatNum(pop.deathPctPerDay, lang),
+              stationName,
+              pop: formatNum(stationSamplePop, lang, 0),
+              deaths: formatNum(normalDeathsMonth, lang, 0),
+              pct: formatNum(pop.deathPctPerMonth, lang),
             })}
           </span>
         </label>
 
         <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
           <span className="text-[11px] font-medium text-slate-300 block">
-            {t('admin.baselife.population.migrationPctPerDay')}
+            {t('admin.baselife.population.migrationPctPerMonth')}
           </span>
           <LiveNumberInput
-            testId="admin-baselife-pop-migrationPctPerDay"
-            value={pop.migrationPctPerDay}
+            testId="admin-baselife-pop-migrationPctPerMonth"
+            value={pop.migrationPctPerMonth}
             min={0}
             max={100}
-            step={0.1}
+            step={0.5}
             integer={false}
             onCommit={(val) =>
               commitConfig({
                 ...cfg,
-                population: { ...pop, migrationPctPerDay: val },
+                population: { ...pop, migrationPctPerMonth: val },
               })
             }
           />
+          <AdminFieldHint
+            testId="admin-baselife-hint-pop-migrationPctPerMonth"
+            text={t('admin.baselife.population.hint.migrationPctPerMonth')}
+          />
           <span className="text-[10px] text-lime-300 block leading-snug">
             {t('admin.baselife.population.migrationEx', {
-              pct: formatNum(pop.migrationPctPerDay, lang),
+              stationName,
+              pop: formatNum(stationSamplePop, lang, 0),
+              cap: formatNum(stationCap, lang, 0),
+              people: formatNum(Math.max(0, migrationMaxPeopleMonth), lang, 0),
+              pct: formatNum(pop.migrationPctPerMonth, lang),
             })}
           </span>
         </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.baselife.population.lowSupplyBelow')}
+          </span>
+          <LiveNumberInput
+            testId="admin-baselife-pop-lowSupplyBelow"
+            value={lowSupplyBelow}
+            min={0}
+            max={100}
+            step={1}
+            integer={true}
+            onCommit={(val) =>
+              commitConfig({
+                ...cfg,
+                population: { ...pop, lowSupplyBelow: val },
+              })
+            }
+          />
+          <AdminFieldHint
+            testId="admin-baselife-hint-pop-lowSupplyBelow"
+            text={t('admin.baselife.population.hint.lowSupplyBelow')}
+          />
+          <span
+            data-testid="admin-baselife-pop-lowSupplyBelow-ex"
+            className="text-[10px] text-lime-300 block leading-snug"
+          >
+            {t('admin.baselife.population.lowSupplyBelowEx', {
+              threshold: lowSupplyBelow,
+              mult: formatNum(lowSupplyDeathMult, lang),
+              deaths: formatNum(lowSupplyDeathsMonth, lang, 0),
+            })}
+          </span>
+        </label>
+
 
         <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
           <span className="text-[11px] font-medium text-slate-300 block">
@@ -902,7 +1021,7 @@ export function BaseLifePopulationBlock({ onFlash }: BaseLifeBlockProps) {
             className="text-[10px] text-lime-300 block leading-snug break-words"
           >
             {t('admin.baselife.population.migrationLiveEx', {
-              stationName: lang === 'en' ? tier2.nameEn : tier2.nameVi,
+              stationName,
               pop: formatNum(stationSamplePop, lang, 0),
               cap: formatNum(stationCap, lang, 0),
               safeSign: safeNetPeople >= 0 ? '+' : '−',
@@ -911,6 +1030,117 @@ export function BaseLifePopulationBlock({ onFlash }: BaseLifeBlockProps) {
               dangerDelta: formatNum(Math.abs(dangerNetPeople), lang, 0),
             })}
           </span>
+        </div>
+      </div>
+
+      {/* Situation multiplier table */}
+      <div className="space-y-1.5 min-w-0 pt-1">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div className="text-xs font-semibold text-slate-200">
+              {t('admin.baselife.population.situationHeading')}
+            </div>
+            <AdminFieldHint
+              testId="admin-baselife-hint-pop-situation"
+              text={t('admin.baselife.population.hint.situation')}
+            />
+          </div>
+          <div
+            data-testid="admin-baselife-pop-situation-example"
+            className="px-2.5 py-1 rounded border border-lime-500/30 bg-lime-500/10 text-[11px] text-lime-200 font-medium"
+          >
+            {t('admin.baselife.population.situationUnderAttackEx', {
+              stationName,
+              pop: formatNum(stationSamplePop, lang, 0),
+              births: formatNum(uaBirthsMonth, lang, 0),
+              deaths: formatNum(uaDeathsMonth, lang, 0),
+              sign: uaNetPct > 0 ? '+' : uaNetPct < 0 ? '−' : '',
+              netPct: formatNum(Math.abs(uaNetPct), lang),
+            })}
+          </div>
+        </div>
+        <div className="overflow-x-auto max-w-full rounded border border-slate-800 bg-slate-950/60">
+          <table className="w-full min-w-[560px] text-left text-xs border-collapse">
+            <thead>
+              <tr className="border-b border-slate-800 bg-slate-900/70 text-[11px] text-slate-300">
+                <th className="py-2 px-2.5 font-semibold">
+                  {t('admin.baselife.population.colSituation')}
+                </th>
+                <th className="py-2 px-2.5 font-semibold">
+                  {t('admin.baselife.population.colBirthMult')}
+                </th>
+                <th className="py-2 px-2.5 font-semibold">
+                  {t('admin.baselife.population.colDeathMult')}
+                </th>
+                <th className="py-2 px-2.5 font-semibold">
+                  {t('admin.baselife.population.colSituationEx')}
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-800/70">
+              {situationRows.map((row) => {
+                const rowBirths = Math.round(
+                  stationSamplePop *
+                    (pop.birthPctPerMonth / 100) *
+                    Math.max(0, row.birthMult)
+                );
+                const rowDeaths = Math.round(
+                  stationSamplePop *
+                    (pop.deathPctPerMonth / 100) *
+                    Math.max(0, row.deathMult)
+                );
+                return (
+                  <tr
+                    key={row.key}
+                    data-testid={`admin-baselife-pop-situation-row-${row.key}`}
+                  >
+                    <td className="py-1.5 px-2.5 text-slate-200 font-medium whitespace-nowrap">
+                      {lang === 'en' ? (row.labelEn ?? row.labelVi) : row.labelVi}
+                    </td>
+                    <td className="py-1.5 px-2.5">
+                      <LiveNumberInput
+                        testId={`admin-baselife-pop-situation-${row.key}-birthMult`}
+                        value={row.birthMult}
+                        min={0}
+                        max={999999999}
+                        step={0.1}
+                        integer={false}
+                        onCommit={(val) =>
+                          updateSituationRow(row.key, { birthMult: val })
+                        }
+                        className="w-20 h-7 px-1.5 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100"
+                      />
+                    </td>
+                    <td className="py-1.5 px-2.5">
+                      <LiveNumberInput
+                        testId={`admin-baselife-pop-situation-${row.key}-deathMult`}
+                        value={row.deathMult}
+                        min={0}
+                        max={999999999}
+                        step={0.1}
+                        integer={false}
+                        onCommit={(val) =>
+                          updateSituationRow(row.key, { deathMult: val })
+                        }
+                        className="w-20 h-7 px-1.5 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100"
+                      />
+                    </td>
+                    <td className="py-1.5 px-2.5 text-[11px] text-lime-300 font-mono-nums whitespace-nowrap">
+                      {row.key === 'low_supply'
+                        ? t('admin.baselife.population.situationRowLowSupplyEx', {
+                            deathMult: formatNum(row.deathMult, lang),
+                            deaths: formatNum(rowDeaths, lang, 0),
+                          })
+                        : t('admin.baselife.population.situationRowEx', {
+                            births: formatNum(rowBirths, lang, 0),
+                            deaths: formatNum(rowDeaths, lang, 0),
+                          })}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
       </div>
     </div>
@@ -2185,8 +2415,8 @@ export function BaseLifeSupplyBlock({ onFlash }: BaseLifeBlockProps) {
     cfg,
     supplyDecayPct: 0,
   });
-  const passiveLevel = sp.passiveLevel ?? 50;
-  const passiveRefillPerDay = sp.passiveRefillPerDay ?? 1;
+  const passiveLevel = sp.passiveLevel ?? 40;
+  const passiveRefillPerDay = sp.passiveRefillPerDay ?? 2;
   const passiveRefillExText =
     passiveLevel <= 20
       ? t('admin.baselife.supply.passiveRefillNoFrom20Ex', {

@@ -4181,6 +4181,8 @@ export const EN_TRANSLATIONS = {
     'Nation fund sent {cr} CR + {wp} WP aid to {sector}',
   'worldNews.pop_fix_restore':
     'Base populations were restored after a bug fix',
+  'worldNews.pop_monthly_report':
+    'VSS population {monthYear}: {total} ({pctStr}) · born +{born} · died −{died} · arrived +{arrived} · left −{left}',
   'worldNews.building_done':
     'Completed {building} level {level} at {sector}.',
   'worldNews.mission_tuan_tra':
@@ -4344,7 +4346,7 @@ export const EN_TRANSLATIONS = {
     'Configure 5 base tiers and starting tier per base type',
   'admin.baselifeSection.population.title': 'Population',
   'admin.baselifeSection.population.desc':
-    'Birth, death, migration, raid loss rates, and crew per GEAR',
+    'Monthly birth, death, migration rates, situation multipliers, raid loss, and crew per GEAR',
   'admin.baselifeSection.security.title': 'Security',
   'admin.baselifeSection.security.desc':
     '8 security bands, daily drift rules, and event score jumps',
@@ -4384,14 +4386,37 @@ export const EN_TRANSLATIONS = {
   'admin.baselife.tiers.tierOption': 'Tier {tier} — {name}',
   'admin.baselife.tiers.liveExample':
     'Tier 3 {name}: {slots} building slots, {garrisonStart}/{garrisonCap} GEAR, {popCap} pop',
-  'admin.baselife.population.birthPctPerDay': 'Birth rate / day (%)',
+  'admin.baselife.population.birthPctPerMonth': 'Births (%/month)',
   'admin.baselife.population.birthEx':
-    'Safe + supplied: +{pct}% pop/day',
-  'admin.baselife.population.deathPctPerDay': 'Death rate / day (%)',
-  'admin.baselife.population.deathEx': 'Natural loss: −{pct}% pop/day',
-  'admin.baselife.population.migrationPctPerDay': 'Migration / day (%)',
+    '{stationName} {pop} pop: +{births}/month ({pct}%/month)',
+  'admin.baselife.population.deathPctPerMonth': 'Deaths (%/month)',
+  'admin.baselife.population.deathEx':
+    '{stationName} {pop} pop: −{deaths}/month (−{pct}%/month)',
+  'admin.baselife.population.migrationPctPerMonth': 'Migration (%/month)',
   'admin.baselife.population.migrationEx':
-    'When calm: +{pct}%/day (can turn negative when threatened)',
+    '{stationName} {pop} pop / cap {cap}: up to {people}/month ({pct}%/month)',
+  'admin.baselife.population.lowSupplyBelow': 'Low supply below (%)',
+  'admin.baselife.population.lowSupplyBelowEx':
+    'Supply < {threshold}%: death multiplier ×{mult} (~−{deaths}/month)',
+  'admin.baselife.population.hint.birthPctPerMonth':
+    'Base monthly birth rate (% of current pop; applied as rate/30 per day).',
+  'admin.baselife.population.hint.deathPctPerMonth':
+    'Base monthly natural death rate (% of current pop; applied as rate/30 per day).',
+  'admin.baselife.population.hint.migrationPctPerMonth':
+    'Monthly migration rate (% of open slots for arrivals or % of pop for departures).',
+  'admin.baselife.population.hint.lowSupplyBelow':
+    'Below this supply (%) threshold, the base suffers the Low Supply death multiplier.',
+  'admin.baselife.population.hint.situation':
+    'Birth/death multipliers by base situation; Under Attack replaces the security band row.',
+  'admin.baselife.population.situationHeading': 'Birth / death multipliers by situation',
+  'admin.baselife.population.situationUnderAttackEx':
+    'Under attack ({stationName} {pop} pop): +{births} births, −{deaths} deaths = {sign}{netPct}%/month',
+  'admin.baselife.population.colSituation': 'Situation',
+  'admin.baselife.population.colBirthMult': 'Birth mult',
+  'admin.baselife.population.colDeathMult': 'Death mult',
+  'admin.baselife.population.colSituationEx': 'Monthly example',
+  'admin.baselife.population.situationRowEx': '+{births} births · −{deaths} deaths',
+  'admin.baselife.population.situationRowLowSupplyEx': '×{deathMult} deaths (~−{deaths})',
   'admin.baselife.population.raidLossPct': 'Raid pop loss (%)',
   'admin.baselife.population.raidLossEx':
     'Losing a raid at {pop} pop: loses ~{lost} people',
@@ -4410,7 +4435,7 @@ export const EN_TRANSLATIONS = {
   'admin.baselife.population.migrationLiveEx':
     '{stationName} {pop} pop / cap {cap} · Very Safe, supply 50: {safeSign}{safeDelta} people/day · High Danger, supply 0: {dangerSign}{dangerDelta} people/day',
   'admin.baselife.population.liveExample':
-    '{popCap} pop, safe, supplied: ~{sign}{netPct}%/day (~{sign}{delta} people)',
+    '{stationName} {pop} pop, Normal: +{births} births · −{deaths} deaths/month ({sign}{netPct}%/month)',
   'admin.baselife.security.bandsHeading': '8 Security Bands (0–100)',
   'admin.baselife.security.colBand': 'Band',
   'admin.baselife.security.colLabelVi': 'Label (VI)',
@@ -4898,6 +4923,8 @@ export const EN_TRANSLATIONS = {
   'command.bases.colBase': 'Base',
   'command.bases.colTier': 'Tier',
   'command.bases.colPop': 'Population',
+  'command.bases.popLastMonthTooltip':
+    'Month {monthYear}: pop {pop} ({pctStr}) · born +{born} · died −{died} · arrived +{arrived} · left −{left}',
   'command.bases.colSecurity': 'Security',
   'command.bases.colFund': 'Base fund',
   'command.bases.colMonthlyIncome': 'Income/mo',

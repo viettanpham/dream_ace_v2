@@ -17,6 +17,7 @@ import { getBaseManagers } from '../../engine/managers';
 import { sanitizeNationConfig } from '../../engine/nationConfig';
 import { useI18n } from '../../i18n';
 import { useGameStore } from '../../store/useGameStore';
+import { formatWorldMonthYear } from '../../utils/worldDateFormat';
 import { BaseAidDialog } from './BaseAidDialog';
 import { BaseLinkChip, safeGetSectorDisplayName } from './BaseLinkChip';
 
@@ -160,6 +161,39 @@ export function CommandBasesTab() {
         });
       }
 
+      let lastPopMonthTooltip: string | undefined;
+      if (life?.lastPopMonth) {
+        const lpm = life.lastPopMonth;
+        const endPop = lpm.endPop ?? pop;
+        const net = lpm.born - lpm.died + lpm.arrived - lpm.left;
+        const prevPop = endPop - net;
+        const pctRaw =
+          prevPop > 0
+            ? Math.round((net / prevPop) * 1000) / 10
+            : net > 0
+              ? 100
+              : 0;
+        const sign = pctRaw > 0 ? '+' : pctRaw < 0 ? '−' : '+';
+        const pctAbs = Math.abs(pctRaw).toLocaleString(locale, {
+          minimumFractionDigits: 1,
+          maximumFractionDigits: 1,
+        });
+        const monthYear = formatWorldMonthYear(
+          lpm.monthIndex ?? 1,
+          adminConfig?.worldTime,
+          lang
+        );
+        lastPopMonthTooltip = t('command.bases.popLastMonthTooltip', {
+          monthYear,
+          pop: Math.round(endPop).toLocaleString(locale),
+          pctStr: `${sign}${pctAbs}%`,
+          born: Math.round(lpm.born).toLocaleString(locale),
+          died: Math.round(lpm.died).toLocaleString(locale),
+          arrived: Math.round(lpm.arrived).toLocaleString(locale),
+          left: Math.round(lpm.left).toLocaleString(locale),
+        });
+      }
+
       return {
         sectorId: node.id,
         name,
@@ -168,6 +202,7 @@ export function CommandBasesTab() {
         popCap,
         popPct,
         popBarClass,
+        lastPopMonthTooltip,
         monthlyCr,
         monthlyWp,
         score,
@@ -318,6 +353,7 @@ export function CommandBasesTab() {
                 </td>
                 <td
                   data-testid={`command-base-pop-${row.sectorId}`}
+                  title={row.lastPopMonthTooltip}
                   className="py-2 px-2.5 align-middle whitespace-nowrap"
                 >
                   <div className="font-mono-nums text-xs text-slate-200">
@@ -456,6 +492,7 @@ export function CommandBasesTab() {
             <div className="flex flex-col gap-1.5 pt-1 border-t border-slate-800/70 text-xs min-w-0">
               <div
                 data-testid={`command-base-card-pop-${row.sectorId}`}
+                title={row.lastPopMonthTooltip}
                 className="min-w-0"
               >
                 <div className="flex items-center justify-between gap-2">

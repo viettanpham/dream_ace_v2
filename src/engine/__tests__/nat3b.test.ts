@@ -285,9 +285,9 @@ describe('TASK NAT-3b — Wire base-side effect keys (siege, garrison, supply, b
 
     // deathPct -30 increases surviving population over a 30-day life update
     const popCfg = cloneBaseLifeConfig(lifeCfg);
-    popCfg.population.birthPctPerDay = 0.05;
-    popCfg.population.deathPctPerDay = 0.5;
-    popCfg.population.migrationPctPerDay = 0;
+    popCfg.population.birthPctPerMonth = 1.5;
+    popCfg.population.deathPctPerMonth = 15;
+    popCfg.population.migrationPctPerMonth = 0;
     const initNoRows = initBaseLife(pilotNoRows, popCfg, mulberry32(45));
     const initDeath = {
       ...initNoRows,

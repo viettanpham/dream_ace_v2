@@ -29,7 +29,7 @@ import {
 } from './monthlyEconomy';
 import { applyMonthlyBaseEconomy } from './baseEconomy';
 import { refreshBaseEffects } from './baseEffects';
-import { initBaseLife } from './baseLife';
+import { applyMonthlyPopReportRollover, initBaseLife } from './baseLife';
 import { sanitizeBaseLifeConfig } from './baseLifeConfig';
 import { runMonthlyManagersTick } from './managers';
 import { sanitizeNationConfig } from './nationConfig';
@@ -51,6 +51,7 @@ import type {
   NationConfig,
   PilotAccount,
   SectorDefinition,
+  WorldTimeConfig,
 } from '../types/game';
 
 export const HIRE_WINGMAN_BASE_COST = 180;
@@ -222,7 +223,8 @@ export function advanceCampaignMonth(
   monthlyEconomyCfg?: Partial<MonthlyEconomyConfig> | null,
   rng: () => number = Math.random,
   baseLifeCfg?: Partial<BaseLifeConfig> | null,
-  nationCfg?: Partial<NationConfig> | null
+  nationCfg?: Partial<NationConfig> | null,
+  worldTimeCfg?: Partial<WorldTimeConfig> | null
 ): MonthAdvanceSummary {
   const siegeCfg = sanitizeBaseSiegeConfig(baseSiegeCfg);
   const raidEnabled = siegeCfg.raid.enabled !== false;
@@ -593,6 +595,15 @@ export function advanceCampaignMonth(
       nation: nationCfg,
       baseLife: resolvedLifeCfg,
     });
+    if (resolvedLifeCfg.switches.life) {
+      nextPilotEcon = applyMonthlyPopReportRollover(
+        nextPilotEcon,
+        resolvedLifeCfg,
+        econWorldDay,
+        worldTimeCfg,
+        nextMonth - 1
+      ).pilot;
+    }
 
     return {
       pilot: nextPilotEcon,

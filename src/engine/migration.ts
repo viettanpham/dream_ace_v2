@@ -1089,6 +1089,7 @@ export function createDefaultAdminConfig(): AdminConfig {
     merchantEventsV1: true,
     wpWeekMonthsV1: true,
     voiceV2Applied: true,
+    supplyPassiveV2Applied: true,
     showRawI18nKeys: false,
   };
 }
@@ -1336,6 +1337,41 @@ export function applyVoiceV2Migration(adminConfig: AdminConfig): AdminConfig {
     ...adminConfig,
     voice: isVoiceConfigEqualToOldDefaults(cur) ? cloneVoiceConfig() : cur,
     voiceV2Applied: true,
+  };
+}
+
+export function sanitizeSupplyPassiveV2Applied(raw: unknown): boolean {
+  return raw === true;
+}
+
+export function applySupplyPassiveV2Migration(
+  adminConfig: AdminConfig
+): AdminConfig {
+  if (adminConfig.supplyPassiveV2Applied === true) {
+    return adminConfig;
+  }
+  const baseLife = sanitizeBaseLifeConfig(adminConfig.baseLife);
+  const isOldSupplyDefaults =
+    baseLife.supply.passiveLevel === 50 &&
+    baseLife.supply.passiveRefillPerDay === 1;
+  if (!isOldSupplyDefaults) {
+    return {
+      ...adminConfig,
+      supplyPassiveV2Applied: true,
+    };
+  }
+  return {
+    ...adminConfig,
+    baseLife: {
+      ...baseLife,
+      supply: {
+        ...baseLife.supply,
+        passiveLevel: DEFAULT_BASE_LIFE_CONFIG.supply.passiveLevel ?? 40,
+        passiveRefillPerDay:
+          DEFAULT_BASE_LIFE_CONFIG.supply.passiveRefillPerDay ?? 2,
+      },
+    },
+    supplyPassiveV2Applied: true,
   };
 }
 
@@ -2239,21 +2275,26 @@ export function migrateSaveData(
     merchantEventsV1: sanitizeMerchantEventsV1(rawAdmin.merchantEventsV1),
     wpWeekMonthsV1: sanitizeWpWeekMonthsV1(rawAdmin.wpWeekMonthsV1),
     voiceV2Applied: sanitizeVoiceV2Applied(rawAdmin.voiceV2Applied),
+    supplyPassiveV2Applied: sanitizeSupplyPassiveV2Applied(
+      rawAdmin.supplyPassiveV2Applied
+    ),
     showRawI18nKeys: Boolean(rawAdmin.showRawI18nKeys),
   };
-  const adminConfig = applyVoiceV2Migration(
-    applyEnemyLevelRangesV2Migration(
-      applyThreatReinforceOffMigration(
-        applyWpWeekMonthsV1Migration(
-          applyMerchantEventsV1Migration(
-            applyBannerDefaultsV1Migration(
-              applyEventsMonthV1Migration(
-                applyIntelDefaultsV2Migration(
-                  applyIntelBagMigration(
-                    applyDefaultSkillMaxV30(
-                      applyDefaultSwitchesOn(rawBuiltAdminConfig)
-                    ),
-                    rawAdmin.prestage
+  const adminConfig = applySupplyPassiveV2Migration(
+    applyVoiceV2Migration(
+      applyEnemyLevelRangesV2Migration(
+        applyThreatReinforceOffMigration(
+          applyWpWeekMonthsV1Migration(
+            applyMerchantEventsV1Migration(
+              applyBannerDefaultsV1Migration(
+                applyEventsMonthV1Migration(
+                  applyIntelDefaultsV2Migration(
+                    applyIntelBagMigration(
+                      applyDefaultSkillMaxV30(
+                        applyDefaultSwitchesOn(rawBuiltAdminConfig)
+                      ),
+                      rawAdmin.prestage
+                    )
                   )
                 )
               )
@@ -2885,6 +2926,18 @@ export function migrateSaveData(
       rawPilot.wpShopRefreshCount !== undefined
         ? sanitizeWpShopRefreshCount(rawPilot.wpShopRefreshCount)
         : undefined;
+    const sanitizedLastPopReportMonth =
+      typeof rawPilot.lastPopReportMonth === 'number' &&
+      Number.isFinite(rawPilot.lastPopReportMonth) &&
+      rawPilot.lastPopReportMonth >= 0
+        ? Math.floor(rawPilot.lastPopReportMonth)
+        : Math.floor(
+            ((sanitizedWorldClock.worldDay ?? 0) + 1e-9) /
+              (adminConfig.worldTime?.daysPerMonth &&
+              adminConfig.worldTime.daysPerMonth > 0
+                ? adminConfig.worldTime.daysPerMonth
+                : 30)
+          );
 
     const migratedPilot: PilotAccount = {
       name: pilotNameClean,
@@ -2967,6 +3020,9 @@ export function migrateSaveData(
         ? { wpShopRefreshCount: sanitizedWpShopRefreshCount }
         : {}),
       popFixV1Applied: true,
+      ...(sanitizedLastPopReportMonth > 0
+        ? { lastPopReportMonth: sanitizedLastPopReportMonth }
+        : {}),
     };
 
     const migratedWithStarter =

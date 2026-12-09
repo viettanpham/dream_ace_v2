@@ -7,7 +7,7 @@ import type {
   WorldNewsEntry,
   WorldTimeConfig,
 } from '../types/game';
-import { formatWorldDateFull } from './worldDateFormat';
+import { formatWorldDateFull, formatWorldMonthYear } from './worldDateFormat';
 
 export type WorldNewsTranslateFn = (
   key: TranslationKey,
@@ -184,6 +184,27 @@ export function formatWorldNewsParts(
         });
       } else if (params.type === 'pop_fix_restore') {
         body = t('worldNews.pop_fix_restore');
+      } else if (params.type === 'pop_monthly_report') {
+        const monthYear = formatWorldMonthYear(
+          Number(params.monthNumber ?? 1),
+          effectiveWorldTime,
+          lang
+        );
+        const pctRaw = Number(params.pct ?? 0);
+        const sign = pctRaw > 0 ? '+' : pctRaw < 0 ? '−' : '+';
+        const pctAbs = Math.abs(pctRaw).toLocaleString(locale, {
+          minimumFractionDigits: 1,
+          maximumFractionDigits: 1,
+        });
+        body = t('worldNews.pop_monthly_report', {
+          monthYear,
+          total: Number(params.total ?? 0).toLocaleString(locale),
+          pctStr: `${sign}${pctAbs}%`,
+          born: Number(params.born ?? 0).toLocaleString(locale),
+          died: Number(params.died ?? 0).toLocaleString(locale),
+          arrived: Number(params.arrived ?? 0).toLocaleString(locale),
+          left: Number(params.left ?? 0).toLocaleString(locale),
+        });
       } else {
         body = t('map.life.intelFallback', { sector, kind: entry.kind });
       }

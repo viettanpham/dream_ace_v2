@@ -6,6 +6,9 @@ import type {
   BaseLifeBuildingState,
   BaseLifeConfig,
   BaseLifeGarrisonState,
+  BaseLifeLastPopMonth,
+  BaseLifePopMonthCounters,
+  BaseLifePopSituationKey,
   BaseLifeSecurityBand,
   BaseLifeSecurityJumpsConfig,
   BaseLifeState,
@@ -18,6 +21,7 @@ import type {
   PilotAccount,
   WorldNewsEntry,
   WorldNewsKind,
+  WorldTimeConfig,
 } from '../types/game';
 import { DEFAULT_BASE_LIFE_CONFIG, getTierPopCap } from './baseLifeConfig';
 export { getTierPopCap } from './baseLifeConfig';
@@ -309,10 +313,48 @@ export function sanitizeBaseLifeState(
       ? Math.floor(src.intelLv2Until)
       : undefined;
 
+  const sanitizePopCounters = (
+    rawVal: unknown
+  ): BaseLifePopMonthCounters | undefined => {
+    if (!rawVal || typeof rawVal !== 'object') return undefined;
+    const obj = rawVal as Partial<BaseLifePopMonthCounters>;
+    const num = (v: unknown) =>
+      typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : 0;
+    return {
+      born: num(obj.born),
+      died: num(obj.died),
+      arrived: num(obj.arrived),
+      left: num(obj.left),
+    };
+  };
+  const popMonth = sanitizePopCounters(src.popMonth);
+  const rawLastPopMonth =
+    src.lastPopMonth && typeof src.lastPopMonth === 'object'
+      ? (src.lastPopMonth as Partial<BaseLifeLastPopMonth>)
+      : undefined;
+  const baseLastPop = sanitizePopCounters(rawLastPopMonth);
+  const lastPopMonth: BaseLifeLastPopMonth | undefined = baseLastPop
+    ? {
+        ...baseLastPop,
+        ...(typeof rawLastPopMonth?.endPop === 'number' &&
+        Number.isFinite(rawLastPopMonth.endPop) &&
+        rawLastPopMonth.endPop >= 0
+          ? { endPop: Math.round(rawLastPopMonth.endPop) }
+          : {}),
+        ...(typeof rawLastPopMonth?.monthIndex === 'number' &&
+        Number.isFinite(rawLastPopMonth.monthIndex) &&
+        rawLastPopMonth.monthIndex >= 1
+          ? { monthIndex: Math.floor(rawLastPopMonth.monthIndex) }
+          : {}),
+      }
+    : undefined;
+
   return {
     tier,
     pop,
     popCarry,
+    ...(popMonth !== undefined ? { popMonth } : {}),
+    ...(lastPopMonth !== undefined ? { lastPopMonth } : {}),
     supply,
     score,
     traits,
@@ -678,6 +720,7 @@ export interface PopulationStepParams {
   basePopCap: number;
   ownerScore: number;
   supply: number;
+  underAttack?: boolean;
   days: number;
   cfg: BaseLifeConfig;
   attractionPct?: number;
@@ -688,8 +731,66 @@ export interface PopulationStepParams {
 export interface PopulationStepResult {
   pop: number;
   popCarry: number;
+  births: number;
+  deaths: number;
+  arrived: number;
+  left: number;
   naturalDelta: number;
   migrationDelta: number;
+}
+
+export function getPopulationSituationMultipliers(params: {
+  ownerScore: number;
+  supply: number;
+  underAttack?: boolean;
+  cfg: BaseLifeConfig;
+}): {
+  key: BaseLifePopSituationKey;
+  birthMult: number;
+  deathMult: number;
+  lowSupplyApplied: boolean;
+} {
+  const { ownerScore, supply, underAttack = false, cfg } = params;
+  const rows =
+    cfg.population.situation && cfg.population.situation.length > 0
+      ? cfg.population.situation
+      : (DEFAULT_BASE_LIFE_CONFIG.population.situation ?? []);
+  const findRow = (k: BaseLifePopSituationKey) =>
+    rows.find((r) => r.key === k) ??
+    DEFAULT_BASE_LIFE_CONFIG.population.situation?.find((r) => r.key === k);
+
+  let key: BaseLifePopSituationKey;
+  if (underAttack) {
+    key = 'under_attack';
+  } else {
+    const bandKey = getSecurityBand(ownerScore, cfg).band.key;
+    if (bandKey === 'rat_an_toan' || bandKey === 'an_toan') {
+      key = 'very_safe';
+    } else if (bandKey === 'binh_thuong' || bandKey === 'nguy_co_thap') {
+      key = 'normal';
+    } else {
+      key = 'danger';
+    }
+  }
+
+  const baseRow = findRow(key);
+  let birthMult = Math.max(0, baseRow?.birthMult ?? 1);
+  let deathMult = Math.max(0, baseRow?.deathMult ?? 1);
+
+  const lowSupplyBelow = cfg.population.lowSupplyBelow ?? 20;
+  const lowSupplyApplied = supply < lowSupplyBelow;
+  if (lowSupplyApplied) {
+    const lowRow = findRow('low_supply');
+    birthMult *= Math.max(0, lowRow?.birthMult ?? 1);
+    deathMult *= Math.max(0, lowRow?.deathMult ?? 1.5);
+  }
+
+  return {
+    key,
+    birthMult,
+    deathMult,
+    lowSupplyApplied,
+  };
 }
 
 export function computePopulationStep(
@@ -702,6 +803,7 @@ export function computePopulationStep(
     basePopCap,
     ownerScore,
     supply,
+    underAttack = false,
     days,
     cfg,
     attractionPct = 0,
@@ -719,15 +821,30 @@ export function computePopulationStep(
     safeMaxPop > 0 ? clamp((safeMaxPop - safePop) / safeMaxPop, 0, 1) : 0;
   const am = 1 + attractionPct / 100;
 
-  const effectiveDeathPctPerDay =
-    deathPct !== 0
-      ? cfg.population.deathPctPerDay * Math.max(0, 1 + deathPct / 100)
-      : cfg.population.deathPctPerDay;
-  const naturalDelta =
+  const sit = getPopulationSituationMultipliers({
+    ownerScore,
+    supply,
+    underAttack,
+    cfg,
+  });
+
+  const birthPctPerDay = cfg.population.birthPctPerMonth / 30;
+  const deathPctPerDay = cfg.population.deathPctPerMonth / 30;
+  const migrationPctPerDay = cfg.population.migrationPctPerMonth / 30;
+
+  const rawBirths =
     safePop *
-    (cfg.population.birthPctPerDay - effectiveDeathPctPerDay) *
-    (1 + popGrowthPct / 100) *
-    (safeDays / 100);
+    (birthPctPerDay / 100) *
+    sit.birthMult *
+    Math.max(0, 1 + popGrowthPct / 100) *
+    safeDays;
+  const rawDeaths =
+    safePop *
+    (deathPctPerDay / 100) *
+    sit.deathMult *
+    Math.max(0, 1 + deathPct / 100) *
+    safeDays;
+  const naturalDelta = rawBirths - rawDeaths;
 
   if (cfg.population.migrationScalesWithPop === false) {
     const rawAttraction =
@@ -735,7 +852,7 @@ export function computePopulationStep(
     const attraction = clamp(rawAttraction, -1, 1);
     const migrationDelta =
       Math.max(0, basePopCap) *
-      cfg.population.migrationPctPerDay *
+      migrationPctPerDay *
       attraction *
       (safeDays / 100);
     const nextPop = Math.round(
@@ -744,6 +861,10 @@ export function computePopulationStep(
     return {
       pop: nextPop,
       popCarry: 0,
+      births: rawBirths,
+      deaths: rawDeaths,
+      arrived: Math.max(0, migrationDelta),
+      left: Math.max(0, -migrationDelta),
       naturalDelta,
       migrationDelta,
     };
@@ -756,21 +877,51 @@ export function computePopulationStep(
     am;
   const push =
     (Math.max(0, -0.5 * safetyTerm) + Math.max(0, -0.3 * supplyTerm)) * am;
-  const migrationDelta =
-    (cfg.population.migrationPctPerDay / 100) *
-    safeDays *
-    ((safeMaxPop - safePop) * pull - safePop * push);
+  const rawArrived =
+    (migrationPctPerDay / 100) * safeDays * Math.max(0, safeMaxPop - safePop) * pull;
+  const rawLeft = (migrationPctPerDay / 100) * safeDays * safePop * push;
+  const migrationDelta = rawArrived - rawLeft;
 
-  const exact = clamp(
-    safePop + safeCarry + naturalDelta + migrationDelta,
-    0,
-    safeMaxPop
-  );
+  const rawExact = safePop + safeCarry + naturalDelta + migrationDelta;
+  const exact = clamp(rawExact, 0, safeMaxPop);
   const nextPop = Math.floor(exact);
   const nextCarry = exact - nextPop;
+
+  let effBirths = rawBirths;
+  let effDeaths = rawDeaths;
+  let effArrived = rawArrived;
+  let effLeft = rawLeft;
+  if (rawExact > safeMaxPop) {
+    let overflow = rawExact - safeMaxPop;
+    const trimArrived = Math.min(effArrived, overflow);
+    effArrived -= trimArrived;
+    overflow -= trimArrived;
+    if (overflow > 0) {
+      const trimBirths = Math.min(effBirths, overflow);
+      effBirths -= trimBirths;
+      overflow -= trimBirths;
+    }
+    if (overflow > 0) {
+      effLeft += overflow;
+    }
+  } else if (rawExact < 0) {
+    let underflow = -rawExact;
+    const trimLeft = Math.min(effLeft, underflow);
+    effLeft -= trimLeft;
+    underflow -= trimLeft;
+    if (underflow > 0) {
+      const trimDeaths = Math.min(effDeaths, underflow);
+      effDeaths -= trimDeaths;
+    }
+  }
+
   return {
     pop: nextPop,
     popCarry: nextCarry,
+    births: effBirths,
+    deaths: effDeaths,
+    arrived: effArrived,
+    left: effLeft,
     naturalDelta,
     migrationDelta,
   };
@@ -794,8 +945,8 @@ export function computeSupplyStep(params: {
   } = params;
   const supplyCap = Math.max(0, 100 + supplyCapPlus);
   const safeDays = Math.max(0, days);
-  const passiveLevel = clamp(cfg.supply.passiveLevel ?? 50, 0, 100);
-  const passiveRefillPerDay = Math.max(0, cfg.supply.passiveRefillPerDay ?? 1);
+  const passiveLevel = clamp(cfg.supply.passiveLevel ?? 40, 0, 100);
+  const passiveRefillPerDay = Math.max(0, cfg.supply.passiveRefillPerDay ?? 2);
 
   if (underAttack) {
     const supplyDecay = Math.max(
@@ -823,6 +974,129 @@ export function computeSupplyStep(params: {
   return round2(clamp(supply, 0, supplyCap));
 }
 
+export function applyMonthlyPopReportRollover(
+  pilot: PilotAccount,
+  cfg: BaseLifeConfig,
+  day: number,
+  worldTimeCfg?: Partial<WorldTimeConfig> | null,
+  explicitReportMonth?: number
+): { pilot: PilotAccount; news: WorldNewsEntry[] } {
+  const safeDay = Math.max(0, Math.floor(day));
+  const rawDpm = worldTimeCfg?.daysPerMonth;
+  const dpm =
+    typeof rawDpm === 'number' && Number.isFinite(rawDpm) && rawDpm > 0
+      ? rawDpm
+      : 30;
+  const completedFromDay = Math.floor((safeDay + 1e-9) / dpm);
+  const reportMonth =
+    explicitReportMonth !== undefined
+      ? Math.max(completedFromDay, Math.floor(explicitReportMonth))
+      : completedFromDay;
+  const alreadyReported = pilot.lastPopReportMonth ?? 0;
+  if (reportMonth <= 0 || reportMonth <= alreadyReported) {
+    return { pilot, news: [] };
+  }
+
+  let totalPop = 0;
+  let sumBorn = 0;
+  let sumDied = 0;
+  let sumArrived = 0;
+  let sumLeft = 0;
+  const nextBaseStates: Record<string, BaseRuntimeState> = {
+    ...pilot.baseStates,
+  };
+  let hasAnyAllied = false;
+
+  for (const node of getMapNodes()) {
+    const st = nextBaseStates[node.id];
+    const life = st?.life;
+    if (!st || !life) continue;
+    const pm = life.popMonth ?? { born: 0, died: 0, arrived: 0, left: 0 };
+    if (st.faction === 'allied') {
+      hasAnyAllied = true;
+      totalPop += life.pop;
+      sumBorn += pm.born;
+      sumDied += pm.died;
+      sumArrived += pm.arrived;
+      sumLeft += pm.left;
+    }
+    nextBaseStates[node.id] = {
+      ...st,
+      life: {
+        ...life,
+        ...(st.faction === 'allied'
+          ? {
+              lastPopMonth: {
+                born: Math.round(pm.born),
+                died: Math.round(pm.died),
+                arrived: Math.round(pm.arrived),
+                left: Math.round(pm.left),
+                endPop: Math.round(life.pop),
+                monthIndex: reportMonth,
+              },
+            }
+          : {}),
+        popMonth: { born: 0, died: 0, arrived: 0, left: 0 },
+      },
+    };
+  }
+
+  if (!hasAnyAllied) {
+    return {
+      pilot: {
+        ...pilot,
+        baseStates: nextBaseStates,
+        lastPopReportMonth: reportMonth,
+      },
+      news: [],
+    };
+  }
+
+  const net = sumBorn - sumDied + sumArrived - sumLeft;
+  const prevTotal = totalPop - net;
+  const pct =
+    prevTotal > 0
+      ? Math.round((net / prevTotal) * 1000) / 10
+      : net > 0
+        ? 100
+        : 0;
+
+  const reportEntry: WorldNewsEntry = {
+    day: safeDay,
+    kind: 'economy',
+    sectorId: 'nation',
+    params: {
+      type: 'pop_monthly_report',
+      monthNumber: reportMonth,
+      total: Math.round(totalPop),
+      pct,
+      born: Math.round(sumBorn),
+      died: Math.round(sumDied),
+      arrived: Math.round(sumArrived),
+      left: Math.round(sumLeft),
+    },
+  };
+
+  const newsCap = Math.max(0, Math.floor(cfg.newsSize));
+  const merged = [...(pilot.worldNews ?? []), reportEntry];
+  const nextWorldNews =
+    newsCap === 0
+      ? []
+      : merged.length > newsCap
+        ? merged.slice(merged.length - newsCap)
+        : merged;
+
+  return {
+    pilot: {
+      ...pilot,
+      baseStates: nextBaseStates,
+      worldNews: nextWorldNews,
+      lastPopReportMonth: reportMonth,
+    },
+    news: [reportEntry],
+  };
+}
+
 /**
  * Pure per-update simulation step for all bases (runs only when `cfg.switches.life` is true).
  * Updates population, supply, garrison/support repairs, security score (when `switches.security`),
@@ -833,7 +1107,8 @@ export function runLifeUpdate(
   cfg: BaseLifeConfig,
   day: number,
   rng: () => number = Math.random,
-  baseSiegeCfg?: Partial<BaseSiegeConfig> | null
+  baseSiegeCfg?: Partial<BaseSiegeConfig> | null,
+  worldTimeCfg?: Partial<WorldTimeConfig> | null
 ): LifeUpdateResult {
   if (!cfg.switches.life) {
     return { pilot, news: [], raidNotices: [] };
@@ -900,6 +1175,7 @@ export function runLifeUpdate(
       basePopCap,
       ownerScore,
       supply: lifeWithDoneBuilds.supply,
+      underAttack: baseState.underAttack,
       days,
       cfg,
       attractionPct: mods.attractionPct,
@@ -922,11 +1198,25 @@ export function runLifeUpdate(
     const nextGarrison = repairPool(lifeWithDoneBuilds.garrison, safeDay);
     const nextSupport = repairPool(lifeWithDoneBuilds.support, safeDay);
 
+    const prevPopMonth = lifeWithDoneBuilds.popMonth ?? {
+      born: 0,
+      died: 0,
+      arrived: 0,
+      left: 0,
+    };
+    const nextPopMonth: BaseLifePopMonthCounters = {
+      born: prevPopMonth.born + popStep.births,
+      died: prevPopMonth.died + popStep.deaths,
+      arrived: prevPopMonth.arrived + popStep.arrived,
+      left: prevPopMonth.left + popStep.left,
+    };
+
     const interimLife = tryAutoRefillBaseGarrison(
       {
         ...lifeWithDoneBuilds,
         pop: nextPop,
         popCarry: popStep.popCarry,
+        popMonth: nextPopMonth,
         supply: nextSupply,
         garrison: nextGarrison,
         support: nextSupport,
@@ -1026,11 +1316,22 @@ export function runLifeUpdate(
           : combinedNews
       : undefined;
 
-  const basePilotAfterCore: PilotAccount = {
+  const rawBasePilotAfterCore: PilotAccount = {
     ...initialized,
     baseStates: nextBaseStates,
     ...(nextWorldNews !== undefined ? { worldNews: nextWorldNews } : {}),
   };
+
+  const monthlyReportRes = applyMonthlyPopReportRollover(
+    rawBasePilotAfterCore,
+    cfg,
+    safeDay,
+    worldTimeCfg
+  );
+  if (monthlyReportRes.news.length > 0) {
+    emittedNews.push(...monthlyReportRes.news);
+  }
+  const basePilotAfterCore = monthlyReportRes.pilot;
 
   const clashRes = cfg.switches.clashes
     ? resolveClashesForDay(
@@ -1125,7 +1426,8 @@ export function advanceBaseLifeToDay(
   rng: () => number = Math.random,
   fallbackStartDay?: number,
   baseSiegeCfg?: Partial<BaseSiegeConfig> | null,
-  nationCfg?: Partial<NationConfig> | null
+  nationCfg?: Partial<NationConfig> | null,
+  worldTimeCfg?: Partial<WorldTimeConfig> | null
 ): {
   pilot: PilotAccount;
   blocksRun: number;
@@ -1254,7 +1556,8 @@ export function advanceBaseLifeToDay(
       cfg,
       lastSimulatedDay,
       rng,
-      baseSiegeCfg
+      baseSiegeCfg,
+      worldTimeCfg
     );
     currentPilot = res.pilot;
     if (

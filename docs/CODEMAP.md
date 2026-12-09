@@ -1035,3 +1035,19 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/engine/__tests__/life2.test.ts — POP-FIX-1 updated test 3 pop expectations for new Trạm `popCap` 1,000,000
 - src/engine/__tests__/life5.test.ts — POP-FIX-1 updated test 2 pop expectations for new Trạm `popCap` 1,000,000
 - src/components/__tests__/admindesc2.test.tsx — POP-FIX-1 updated `admin.hint.*` count (`31 -> 35`) for 4 new BaseLife hints
+- src/types/game.ts — POP-FIX-1b added monthly rates (`birthPctPerMonth`/`deathPctPerMonth`/`migrationPctPerMonth`), `BaseLifePopSituationKey`/`Row`, `lowSupplyBelow`, `popMonth`/`lastPopMonth`, `lastPopReportMonth`, and `supplyPassiveV2Applied`
+- src/engine/baseLifeConfig.ts — POP-FIX-1b changed population rate defaults to `9/3/12` per month, added `lowSupplyBelow: 20` + `situation` multipliers, legacy `*PerDay * 30` sanitizer fallback, and supply `40/+2` defaults
+- src/engine/baseLife.ts — POP-FIX-1b added `getPopulationSituationMultipliers()`, `applyMonthlyPopReportRollover()`, monthly `/30` + split `popGrowthPct`/`deathPct` in `computePopulationStep()`, `popMonth` accumulation, and supply `40/+2` fallback
+- src/engine/mapWorld.ts — POP-FIX-1b threaded `worldTimeCfg` into `advanceBaseLifeToDay` and called `applyMonthlyPopReportRollover` fallback in `advanceCampaignMonth`
+- src/engine/migration.ts — POP-FIX-1b preserved `lastPopReportMonth` on save load and added one-time `applySupplyPassiveV2Migration()` (`50/1 -> 40/2`) keeping `CURRENT_SAVE_VERSION` 16
+- src/store/useGameStore.ts — POP-FIX-1b passed `adminConfig.worldTime` in `tickWorldClock`/`advanceMonth` and applied `applySupplyPassiveV2Migration` on rehydrate/defaults
+- src/components/base/BaseOverviewTab.tsx — POP-FIX-1b passed `baseState.underAttack` into `computeProjectedDailyPopGrowthPct()`
+- src/components/command/CommandBasesTab.tsx — POP-FIX-1b added `lastPopMonthTooltip` (`title`) on allied base population cells
+- src/utils/worldNewsFormat.ts — POP-FIX-1b formatted `pop_monthly_report` world news entry
+- src/components/admin/BaseLifeAdminBlocks.tsx — POP-FIX-1b updated `BaseLifePopulationBlock` to monthly inputs/hints/live examples, `lowSupplyBelow`, editable situation table, and `BaseLifeSupplyBlock` `40/2` fallbacks
+- src/i18n/vi.ts — POP-FIX-1b added `worldNews.pop_monthly_report`, `command.bases.popLastMonthTooltip`, and updated `admin.baselife.population.*` Vietnamese strings
+- src/i18n/en.ts — POP-FIX-1b added `worldNews.pop_monthly_report`, `command.bases.popLastMonthTooltip`, and updated `admin.baselife.population.*` English strings
+- src/engine/__tests__/popFix1b.test.ts — POP-FIX-1b added 4 tests for `*PerDay * 30` & 30d Normal, situation multipliers, `50/1 -> 40/2` migration, and monthly report rollover
+- src/engine/__tests__/popFix1.test.ts — POP-FIX-1b pinned explicit `50/1` in test (b) and adjusted (a)/(c) thresholds for situation death multipliers
+- src/engine/__tests__/nat3b.test.ts — POP-FIX-1b updated explicit test config from `*PerDay` to `*PerMonth` (`1.5/15/0`)
+- src/engine/__tests__/life5.test.ts — POP-FIX-1b updated explicit test config from `*PerDay` to `*PerMonth` (`0/0/0`)

@@ -46,7 +46,8 @@ export function computeProjectedDailyPopGrowthPct(
   life: BaseLifeState,
   baseType: BaseType,
   cfg: BaseLifeConfig,
-  faction: BaseFaction = 'allied'
+  faction: BaseFaction = 'allied',
+  underAttack: boolean = false
 ): { maxPop: number; dailyPct: number } {
   const completedBuildings = life.buildings
     .filter((b) => (b.doneDay === null || b.doneDay === undefined) && b.level > 0)
@@ -82,6 +83,7 @@ export function computeProjectedDailyPopGrowthPct(
     basePopCap,
     ownerScore,
     supply: life.supply,
+    underAttack,
     days: 1,
     cfg,
     attractionPct: mods.attractionPct,
@@ -131,7 +133,8 @@ export function BaseOverviewTab({
     life,
     sector.baseType,
     baseLifeCfg,
-    baseState.faction
+    baseState.faction,
+    baseState.underAttack
   );
   const popRateStr = formatSignedRatePct(dailyPct, locale);
 

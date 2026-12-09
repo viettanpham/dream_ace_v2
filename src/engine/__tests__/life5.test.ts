@@ -296,9 +296,9 @@ describe('LIFE-5: base economy, upkeep/subsidy/desertion, auto-refill & manual a
     cfg.garrison.recruitCost = 1500;
     cfg.population.crewPerGear = 50;
     // Zero population drift so crew tests stay deterministic
-    cfg.population.birthPctPerDay = 0;
-    cfg.population.deathPctPerDay = 0;
-    cfg.population.migrationPctPerDay = 0;
+    cfg.population.birthPctPerMonth = 0;
+    cfg.population.deathPctPerMonth = 0;
+    cfg.population.migrationPctPerMonth = 0;
 
     const makeScenario = (
       fund: number,
