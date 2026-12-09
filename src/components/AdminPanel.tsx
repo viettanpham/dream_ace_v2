@@ -70,12 +70,14 @@ import {
   NationEnemyIntelBlock,
   NationHrBlock,
   NationInboxAutoBlock,
+  NationInitBlock,
   NationManagerEffectsBlock,
   NationPoliciesBlock,
   NationRiskBlock,
   NationSwitchesBlock,
   NationWithdrawBlock,
   NationWpExchangeBlock,
+  StarterGrantFactionFundsBlock,
 } from './admin/NationAdminBlocks';
 import {
   sanitizeBattleSizeOverride,
@@ -2061,6 +2063,14 @@ export function AdminPanel() {
                       })}
                     </div>
                   </div>
+                </AdminSection>
+
+                <AdminSection
+                  id="starter-grant-funds"
+                  title={t('admin.starterSection.grantFunds.title')}
+                  description={t('admin.starterSection.grantFunds.desc')}
+                >
+                  <StarterGrantFactionFundsBlock onFlash={flash} />
                 </AdminSection>
               </div>
           )}
@@ -6215,6 +6225,14 @@ export function AdminPanel() {
                   description={t('admin.nationSection.baseAid.desc')}
                 >
                   <NationBaseAidBlock onFlash={flash} />
+                </AdminSection>
+
+                <AdminSection
+                  id="nation-init"
+                  title={t('admin.nationSection.init.title')}
+                  description={t('admin.nationSection.init.desc')}
+                >
+                  <NationInitBlock onFlash={flash} />
                 </AdminSection>
               </AdminGroup>
             </div>

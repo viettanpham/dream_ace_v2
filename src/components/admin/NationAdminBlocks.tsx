@@ -18,25 +18,31 @@ import { sanitizeBaseLifeConfig } from '../../engine/baseLifeConfig';
 import { getWpExchangeStatus } from '../../engine/battleFund';
 import {
   cloneNationConfig,
+  cloneNationInitConfig,
   DEFAULT_INTEL_FEATURES,
   DEFAULT_NATION_CONFIG,
+  DEFAULT_NATION_INIT_CONFIG,
   INTEL_FEATURE_KEYS,
   sanitizeNationConfig,
+  sanitizeNationInitConfig,
 } from '../../engine/nationConfig';
 import { useI18n } from '../../i18n';
 import type { TranslationKey } from '../../i18n/en';
 import { useGameStore } from '../../store/useGameStore';
+import { NumberTextInput } from '../NumberTextInput';
 import { AdminFieldHint } from './AdminFieldHint';
 import { useAdminSections } from './AdminSection';
 import type {
   BattleKind,
   IntelFeatureKey,
   NationBattleFundConfig,
+  NationCentralBudgetConfig,
   NationConfig,
   NationCouncilConfig,
   NationDomain,
   NationInboxActionKey,
   NationInboxConfig,
+  NationInitConfig,
   NationIntelFeatureRow,
   NationManagersConfig,
   NationPolicyDef,
@@ -3168,4 +3174,488 @@ export function NationBaseAidBlock({ onFlash }: NationBlockProps) {
     </div>
   );
 }
+
+const DEFAULT_TIER_NAMES_VI = [
+  'Tiền đồn',
+  'Trạm',
+  'Căn cứ',
+  'Pháo đài',
+  'Thủ đô',
+] as const;
+const DEFAULT_TIER_NAMES_EN = [
+  'Outpost',
+  'Station',
+  'Base',
+  'Fortress',
+  'Capital',
+] as const;
+
+export function NationInitBlock({ onFlash }: NationBlockProps) {
+  const { lang, t, cfg, baseLifeCfg, commitConfig } =
+    useNationConfigEditor(onFlash);
+  const initCfg: NationInitConfig = sanitizeNationInitConfig(cfg.init);
+
+  const updateInit = (patch: Partial<NationInitConfig>) => {
+    commitConfig({
+      ...cfg,
+      init: sanitizeNationInitConfig({
+        ...initCfg,
+        ...patch,
+      }),
+    });
+  };
+
+  const updateCentralBudget = (patch: Partial<NationCentralBudgetConfig>) => {
+    updateInit({
+      centralBudget: {
+        ...initCfg.centralBudget,
+        ...patch,
+      },
+    });
+  };
+
+  const updateTierSeed = (idx: number, val: number) => {
+    const nextSeeds: [number, number, number, number, number] = [
+      ...initCfg.baseSeedCrByTier,
+    ];
+    nextSeeds[idx] = Math.max(0, Math.min(MAX_ADMIN_COUNT, Math.floor(val)));
+    updateInit({ baseSeedCrByTier: nextSeeds });
+  };
+
+  const resetSection = () => {
+    commitConfig(
+      {
+        ...cfg,
+        init: cloneNationInitConfig(DEFAULT_NATION_INIT_CONFIG),
+      },
+      t('admin.nation.resetBtn')
+    );
+  };
+
+  const getTierName = (idx: number): string => {
+    const row = baseLifeCfg.tiers[idx];
+    if (lang === 'en') {
+      return row?.nameEn || DEFAULT_TIER_NAMES_EN[idx];
+    }
+    return row?.nameVi || DEFAULT_TIER_NAMES_VI[idx];
+  };
+
+  const tier1Name = getTierName(0);
+  const inputCls =
+    'w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100';
+
+  return (
+    <div
+      data-testid="admin-nation-init-block"
+      className="space-y-3 min-w-0"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-[11px] text-slate-400">
+          {t('admin.nationSection.init.desc')}
+        </span>
+        <ResetSectionButton
+          testId="admin-nation-reset-init"
+          label={t('admin.nation.resetBtn')}
+          onClick={resetSection}
+        />
+      </div>
+
+      {/* Master enabled switch */}
+      <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 flex items-start justify-between gap-2.5 cursor-pointer min-w-0">
+        <div className="min-w-0">
+          <div className="text-xs font-semibold text-slate-100 leading-snug">
+            {t('admin.nation.init.enabled')}
+          </div>
+          <div className="text-[11px] text-slate-400 leading-snug">
+            {t('admin.nation.init.enabledHint')}
+          </div>
+        </div>
+        <input
+          type="checkbox"
+          data-testid="admin-nation-init-enabled"
+          checked={initCfg.enabled}
+          onChange={(e) => updateInit({ enabled: e.target.checked })}
+          className="mt-0.5 w-4 h-4 accent-emerald-400 cursor-pointer shrink-0"
+        />
+      </label>
+
+      {/* Nation starting CR & WP */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 min-w-0">
+        <div className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1.5 min-w-0">
+          <label className="block text-[11px] font-medium text-slate-300">
+            {t('admin.nation.init.nationCr')}
+          </label>
+          <AdminFieldHint
+            testId="admin-hint-nation-init-nationCr"
+            text={t('admin.hint.nation-init.nationCr')}
+          />
+          <NumberTextInput
+            data-testid="admin-nation-init-nationCr"
+            value={initCfg.nationCr}
+            max={MAX_ADMIN_COUNT}
+            onChange={(v) => updateInit({ nationCr: v ?? 0 })}
+            className={inputCls}
+          />
+          <p
+            data-testid="admin-nation-init-nationCr-ex"
+            className="text-[11px] font-mono-nums text-emerald-300 break-words"
+          >
+            {t('admin.nation.init.nationCrEx', {
+              cr: formatNum(initCfg.nationCr, lang, 0),
+            })}
+          </p>
+        </div>
+
+        <div className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1.5 min-w-0">
+          <label className="block text-[11px] font-medium text-slate-300">
+            {t('admin.nation.init.nationWp')}
+          </label>
+          <AdminFieldHint
+            testId="admin-hint-nation-init-nationWp"
+            text={t('admin.hint.nation-init.nationWp')}
+          />
+          <NumberTextInput
+            data-testid="admin-nation-init-nationWp"
+            value={initCfg.nationWp}
+            max={MAX_ADMIN_COUNT}
+            onChange={(v) => updateInit({ nationWp: v ?? 0 })}
+            className={inputCls}
+          />
+          <p
+            data-testid="admin-nation-init-nationWp-ex"
+            className="text-[11px] font-mono-nums text-emerald-300 break-words"
+          >
+            {t('admin.nation.init.nationWpEx', {
+              wp: formatNum(initCfg.nationWp, lang, 0),
+            })}
+          </p>
+        </div>
+      </div>
+
+      {/* 5 base tier seed CR inputs */}
+      <div className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-2 min-w-0">
+        <div className="text-[11px] font-medium text-slate-300">
+          {t('admin.nation.init.baseSeedTitle')}
+        </div>
+        <AdminFieldHint
+          testId="admin-hint-nation-init-baseSeed"
+          text={t('admin.hint.nation-init.baseSeed')}
+        />
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 min-w-0">
+          {[0, 1, 2, 3, 4].map((idx) => {
+            const tierName = getTierName(idx);
+            const seedVal = initCfg.baseSeedCrByTier[idx] ?? 0;
+            return (
+              <div
+                key={idx}
+                className="p-2 rounded border border-slate-800/80 bg-slate-900/50 space-y-1 min-w-0"
+              >
+                <label className="block text-[11px] font-medium text-slate-200">
+                  {t('admin.nation.init.tierLabel', {
+                    tier: idx + 1,
+                    name: tierName,
+                  })}
+                </label>
+                <NumberTextInput
+                  data-testid={`admin-nation-init-tier-${idx + 1}`}
+                  value={seedVal}
+                  max={MAX_ADMIN_COUNT}
+                  onChange={(v) => updateTierSeed(idx, v ?? 0)}
+                  className={inputCls}
+                />
+                <p
+                  data-testid={`admin-nation-init-tier-${idx + 1}-ex`}
+                  className="text-[11px] font-mono-nums text-emerald-300 break-words"
+                >
+                  {t('admin.nation.init.tierSeedEx', {
+                    name: tierName,
+                    cr: formatNum(seedVal, lang, 0),
+                  })}
+                </p>
+              </div>
+            );
+          })}
+        </div>
+        <p
+          data-testid="admin-nation-init-summary-ex"
+          className="text-[11px] font-mono-nums text-sky-300 break-words pt-1"
+        >
+          {t('admin.nation.init.summaryEx', {
+            nationCr: formatNum(initCfg.nationCr, lang, 0),
+            nationWp: formatNum(initCfg.nationWp, lang, 0),
+            tier1Name,
+            tier1Cr: formatNum(initCfg.baseSeedCrByTier[0] ?? 0, lang, 0),
+          })}
+        </p>
+      </div>
+
+      {/* Monthly Central Budget */}
+      <div className="pt-2 border-t border-slate-800 space-y-2.5 min-w-0">
+        <div className="text-xs font-semibold text-slate-200">
+          {t('admin.nation.init.centralTitle')}
+        </div>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 flex items-start justify-between gap-2.5 cursor-pointer min-w-0">
+          <div className="min-w-0">
+            <div className="text-xs font-semibold text-slate-100 leading-snug">
+              {t('admin.nation.init.centralEnabled')}
+            </div>
+            <div className="text-[11px] text-slate-400 leading-snug">
+              {t('admin.nation.init.centralEnabledHint')}
+            </div>
+          </div>
+          <input
+            type="checkbox"
+            data-testid="admin-nation-init-central-enabled"
+            checked={initCfg.centralBudget.enabled}
+            onChange={(e) =>
+              updateCentralBudget({ enabled: e.target.checked })
+            }
+            className="mt-0.5 w-4 h-4 accent-emerald-400 cursor-pointer shrink-0"
+          />
+        </label>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 min-w-0">
+          <div className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1.5 min-w-0">
+            <label className="block text-[11px] font-medium text-slate-300">
+              {t('admin.nation.init.centralCr')}
+            </label>
+            <AdminFieldHint
+              testId="admin-hint-nation-init-centralCr"
+              text={t('admin.hint.nation-init.centralCr')}
+            />
+            <NumberTextInput
+              data-testid="admin-nation-init-central-cr"
+              value={initCfg.centralBudget.cr}
+              max={MAX_ADMIN_COUNT}
+              onChange={(v) => updateCentralBudget({ cr: v ?? 0 })}
+              className={inputCls}
+            />
+            <p
+              data-testid="admin-nation-init-central-cr-ex"
+              className="text-[11px] font-mono-nums text-emerald-300 break-words"
+            >
+              {t('admin.nation.init.centralCrEx', {
+                cr: formatNum(initCfg.centralBudget.cr, lang, 0),
+              })}
+            </p>
+          </div>
+
+          <div className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1.5 min-w-0">
+            <label className="block text-[11px] font-medium text-slate-300">
+              {t('admin.nation.init.centralWp')}
+            </label>
+            <AdminFieldHint
+              testId="admin-hint-nation-init-centralWp"
+              text={t('admin.hint.nation-init.centralWp')}
+            />
+            <NumberTextInput
+              data-testid="admin-nation-init-central-wp"
+              value={initCfg.centralBudget.wp}
+              max={MAX_ADMIN_COUNT}
+              onChange={(v) => updateCentralBudget({ wp: v ?? 0 })}
+              className={inputCls}
+            />
+            <p
+              data-testid="admin-nation-init-central-wp-ex"
+              className="text-[11px] font-mono-nums text-emerald-300 break-words"
+            >
+              {t('admin.nation.init.centralWpEx', {
+                wp: formatNum(initCfg.centralBudget.wp, lang, 0),
+              })}
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function StarterGrantFactionFundsBlock({ onFlash }: NationBlockProps) {
+  const { lang, t } = useI18n();
+  const pilot = useGameStore((s) => s.pilot);
+  const adminGrantFactionFunds = useGameStore(
+    (s) => s.adminGrantFactionFunds
+  );
+
+  const [faction, setFaction] = useState<'vss' | 'enemy'>('vss');
+  const [crAmount, setCrAmount] = useState<number | null>(null);
+  const [wpAmount, setWpAmount] = useState<number | null>(null);
+  const [result, setResult] = useState<{ ok: boolean; text: string } | null>(
+    null
+  );
+
+  const factionLabel =
+    faction === 'vss'
+      ? t('admin.starterGrant.factionVss')
+      : t('admin.starterGrant.factionEnemy');
+  const currentCr =
+    faction === 'vss'
+      ? Math.max(0, Math.round(pilot.nationFund ?? 0))
+      : Math.max(0, Math.round(pilot.enemyFaction?.fundCr ?? 0));
+  const currentWp =
+    faction === 'vss'
+      ? Math.max(0, Math.round(pilot.nationWp ?? 0))
+      : Math.max(0, Math.round(pilot.enemyFaction?.fundWp ?? 0));
+
+  const safeCr = crAmount && crAmount > 0 ? Math.floor(crAmount) : 0;
+  const safeWp = wpAmount && wpAmount > 0 ? Math.floor(wpAmount) : 0;
+
+  const handleGrant = () => {
+    const res = adminGrantFactionFunds(faction, safeCr, safeWp);
+    if (!res.ok) {
+      const errText =
+        res.reason === 'no_enemy_state'
+          ? t('admin.starterGrant.errNoEnemy')
+          : t('admin.starterGrant.errInvalid');
+      setResult({ ok: false, text: errText });
+      return;
+    }
+
+    let msg: string;
+    if (safeCr > 0 && safeWp > 0) {
+      msg = t('admin.starterGrant.resultBoth', {
+        cr: formatNum(safeCr, lang, 0),
+        wp: formatNum(safeWp, lang, 0),
+        faction: factionLabel,
+      });
+    } else if (safeCr > 0) {
+      msg = t('admin.starterGrant.resultCrOnly', {
+        cr: formatNum(safeCr, lang, 0),
+        faction: factionLabel,
+      });
+    } else {
+      msg = t('admin.starterGrant.resultWpOnly', {
+        wp: formatNum(safeWp, lang, 0),
+        faction: factionLabel,
+      });
+    }
+    setResult({ ok: true, text: msg });
+    onFlash?.(msg);
+  };
+
+  const inputCls =
+    'w-full h-9 px-2.5 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100';
+
+  return (
+    <div
+      data-testid="admin-starter-grant-funds-block"
+      className="space-y-3 min-w-0"
+    >
+      <div className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1.5 min-w-0">
+        <label
+          htmlFor="admin-starter-grant-faction"
+          className="block text-[11px] font-medium text-slate-300"
+        >
+          {t('admin.starterGrant.factionLabel')}
+        </label>
+        <AdminFieldHint
+          testId="admin-hint-starter-grant-funds-faction"
+          text={t('admin.hint.starter-grant-funds.faction')}
+        />
+        <select
+          id="admin-starter-grant-faction"
+          data-testid="admin-starter-grant-faction"
+          value={faction}
+          onChange={(e) => {
+            setFaction(e.target.value === 'enemy' ? 'enemy' : 'vss');
+            setResult(null);
+          }}
+          className="w-full sm:max-w-[260px] h-9 px-2.5 rounded border border-slate-700 bg-slate-900 text-xs text-slate-100"
+        >
+          <option value="vss">{t('admin.starterGrant.factionVss')}</option>
+          <option value="enemy">{t('admin.starterGrant.factionEnemy')}</option>
+        </select>
+        <p className="text-[11px] font-mono-nums text-slate-400 break-words">
+          {faction === 'enemy' && !pilot.enemyFaction
+            ? t('admin.starterGrant.noEnemyYet')
+            : t('admin.starterGrant.currentFunds', {
+                cr: formatNum(currentCr, lang, 0),
+                wp: formatNum(currentWp, lang, 0),
+              })}
+        </p>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 min-w-0">
+        <div className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1.5 min-w-0">
+          <label className="block text-[11px] font-medium text-slate-300">
+            {t('admin.starterGrant.crLabel')}
+          </label>
+          <AdminFieldHint
+            testId="admin-hint-starter-grant-funds-cr"
+            text={t('admin.hint.starter-grant-funds.cr')}
+          />
+          <NumberTextInput
+            data-testid="admin-starter-grant-cr"
+            value={crAmount}
+            max={MAX_ADMIN_COUNT}
+            placeholder="1.000.000"
+            onChange={(v) => setCrAmount(v)}
+            className={inputCls}
+          />
+          <p
+            data-testid="admin-starter-grant-cr-ex"
+            className="text-[11px] font-mono-nums text-emerald-300 break-words"
+          >
+            {t('admin.starterGrant.crEx', {
+              cr: formatNum(safeCr, lang, 0),
+              faction: factionLabel,
+            })}
+          </p>
+        </div>
+
+        <div className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1.5 min-w-0">
+          <label className="block text-[11px] font-medium text-slate-300">
+            {t('admin.starterGrant.wpLabel')}
+          </label>
+          <AdminFieldHint
+            testId="admin-hint-starter-grant-funds-wp"
+            text={t('admin.hint.starter-grant-funds.wp')}
+          />
+          <NumberTextInput
+            data-testid="admin-starter-grant-wp"
+            value={wpAmount}
+            max={MAX_ADMIN_COUNT}
+            placeholder="5.000"
+            onChange={(v) => setWpAmount(v)}
+            className={inputCls}
+          />
+          <p
+            data-testid="admin-starter-grant-wp-ex"
+            className="text-[11px] font-mono-nums text-emerald-300 break-words"
+          >
+            {t('admin.starterGrant.wpEx', {
+              wp: formatNum(safeWp, lang, 0),
+              faction: factionLabel,
+            })}
+          </p>
+        </div>
+      </div>
+
+      <div className="space-y-2 min-w-0">
+        <button
+          type="button"
+          data-testid="admin-starter-grant-submit"
+          onClick={handleGrant}
+          className="min-h-[40px] px-4 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer"
+        >
+          <Check className="w-3.5 h-3.5" aria-hidden="true" />
+          <span>{t('admin.starterGrant.btn')}</span>
+        </button>
+
+        {result && (
+          <p
+            data-testid="admin-starter-grant-result"
+            className={`text-xs font-mono-nums break-words ${
+              result.ok ? 'text-emerald-300' : 'text-rose-300'
+            }`}
+          >
+            {result.text}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
 

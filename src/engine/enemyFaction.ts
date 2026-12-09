@@ -339,6 +339,15 @@ export function sanitizePilotEnemyFaction(
       ? Math.floor(src.leaderIntelUntil)
       : undefined;
 
+  const fundCr =
+    typeof src.fundCr === 'number' && Number.isFinite(src.fundCr)
+      ? Math.max(0, Math.round(src.fundCr))
+      : undefined;
+  const fundWp =
+    typeof src.fundWp === 'number' && Number.isFinite(src.fundWp)
+      ? Math.max(0, Math.round(src.fundWp))
+      : undefined;
+
   return {
     name,
     leaderId,
@@ -350,6 +359,8 @@ export function sanitizePilotEnemyFaction(
     startAlliedCount,
     history,
     ...(leaderIntelUntil !== undefined ? { leaderIntelUntil } : {}),
+    ...(fundCr !== undefined ? { fundCr } : {}),
+    ...(fundWp !== undefined ? { fundWp } : {}),
   };
 }
 

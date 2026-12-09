@@ -178,6 +178,7 @@ import {
 } from '../data/items';
 import {
   createInitialBaseStates,
+  getActiveMap,
   getDefaultSelectedNodeId,
   getFirstAlliedNodeId,
   getMapNodeById,
@@ -268,6 +269,7 @@ import {
 } from './nationInbox';
 import { sanitizePilotNationPolicies } from './nationPolicies';
 import {
+  initEnemyFactionState,
   sanitizePilotEnemyFaction,
   sanitizePilotEnemyManagers,
 } from './enemyFaction';
@@ -276,6 +278,7 @@ import {
   cloneNationConfig,
   DEFAULT_NATION_CONFIG,
   sanitizeNationConfig,
+  sanitizeNationInitConfig,
 } from './nationConfig';
 export {
   cloneBaseLifeConfig,
@@ -1572,7 +1575,8 @@ export function createFreshCampaignState(
   starterConfig?: StarterSetConfig,
   starterEventConfig?: AdminConfig['starterEvent'],
   voucherConfig?: AdminConfig['vouchers'],
-  crateShopConfig?: CrateShopConfig | null
+  crateShopConfig?: CrateShopConfig | null,
+  nationConfig?: NationConfig | null
 ): PersistedCampaignState {
   const adminConfig = createDefaultAdminConfig();
   if (starterConfig) {
@@ -1590,12 +1594,36 @@ export function createFreshCampaignState(
   if (crateShopConfig) {
     adminConfig.crateShop = sanitizeCrateShopConfig(crateShopConfig);
   }
+  if (nationConfig) {
+    adminConfig.nation = sanitizeNationConfig(nationConfig);
+  }
+  const initCfg = sanitizeNationInitConfig(adminConfig.nation?.init);
+  const defaultPilot = createDefaultPilotAccount(name, starterClassId, []);
+  const activeMap = getActiveMap();
   const basePilot: PilotAccount = {
-    ...createDefaultPilotAccount(name, starterClassId, []),
+    ...defaultPilot,
     consumables: [],
     vouchers: {},
     activeEnchantBonusPct: 0,
     popFixV1Applied: true,
+    ...(initCfg.enabled
+      ? {
+          nationFund: initCfg.nationCr,
+          nationWp: initCfg.nationWp,
+          nationInitApplied: true,
+          enemyFaction: {
+            ...initEnemyFactionState({
+              seed: activeMap.worldSeed ?? activeMap.mapId,
+              baseStates: defaultPilot.baseStates,
+              nationCfg: adminConfig.nation,
+              customName: activeMap.enemyFactionName,
+              month: 1,
+            }),
+            fundCr: initCfg.nationCr,
+            fundWp: initCfg.nationWp,
+          },
+        }
+      : {}),
   };
   const { pilot: withStarterGear } = grantStarterSetToGear(
     basePilot,
@@ -3002,6 +3030,9 @@ export function migrateSaveData(
         : {}),
       ...(sanitizedNationWp !== undefined
         ? { nationWp: sanitizedNationWp }
+        : {}),
+      ...(rawPilot.nationInitApplied === true
+        ? { nationInitApplied: true }
         : {}),
       ...(sanitizedWpExchange !== undefined
         ? { wpExchange: sanitizedWpExchange }

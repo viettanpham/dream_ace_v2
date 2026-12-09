@@ -1133,3 +1133,20 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/i18n/vi.ts — BATCH-12 added `command.infoDialog.*` and `map.statusBadge.*` Vietnamese strings
 - src/i18n/en.ts — BATCH-12 added `command.infoDialog.*` and `map.statusBadge.*` English strings
 - src/components/__tests__/batch12.test.tsx — BATCH-12 added 3 UI tests (in-battle/readOnly `BaseInfoDialog`, unseen hostile `"Chưa có tình báo"` guard, pirate map card `"Cướp biển"` badge)
+
+- src/types/game.ts — NATION-INIT-1 added optional `PilotAccount.nationInitApplied?`, `PilotEnemyFactionState.{fundCr?,fundWp?}`, `NationLedgerKind` `'central_budget' | 'admin_grant'`, `NationCentralBudgetConfig`, `NationInitConfig`, `NationConfig.init?`
+- src/engine/nationConfig.ts — NATION-INIT-1 added `DEFAULT_NATION_INIT_CONFIG`, `cloneNationInitConfig()`, `sanitizeNationInitConfig()` and wired `init` into `DEFAULT_NATION_CONFIG`/`cloneNationConfig()`/`sanitizeNationConfig()`
+- src/engine/nationInbox.ts — NATION-INIT-1 added `'central_budget'` and `'admin_grant'` to `VALID_LEDGER_KINDS`
+- src/engine/enemyFaction.ts — NATION-INIT-1 preserved optional `fundCr`/`fundWp` in `sanitizePilotEnemyFaction()`
+- src/engine/migration.ts — NATION-INIT-1 preserved optional `nationInitApplied` (`CURRENT_SAVE_VERSION` stays 16) and seeded `nationFund`/`nationWp`/`nationInitApplied`/`enemyFaction.{fundCr,fundWp}` in `createFreshCampaignState()` when `init.enabled`
+- src/engine/baseLife.ts — NATION-INIT-1 updated `initBaseLife()`/`runLifeUpdate()`/`advanceBaseLifeToDay()` to seed new `life.fund = baseSeedCrByTier[tier-1]` only when `pilot.nationInitApplied && init.enabled`
+- src/engine/baseEconomy.ts — NATION-INIT-1 added monthly `centralBudget` CR/WP grant + `'central_budget'` ledger entries in `applyMonthlyBaseEconomy()` when enabled and an allied capital exists
+- src/engine/mapWorld.ts — NATION-INIT-1 forwarded `nationCfg` to `initBaseLife()` in `advanceCampaignMonth()`
+- src/store/useGameStore.ts — NATION-INIT-1 forwarded `adminConfig.nation` in `startCampaign()`/`applyWorldAndResetProgress()`, seeded enemy `fundCr`/`fundWp` on reset, and added `adminGrantFactionFunds()` action
+- src/components/admin/NationAdminBlocks.tsx — NATION-INIT-1 added `NationInitBlock` (`NumberTextInput`, 5 tier seeds, central budget, live examples) and `StarterGrantFactionFundsBlock`
+- src/components/admin/adminSectionMeta.ts — NATION-INIT-1 added `ADMIN_SECTION_META` entries for `'nation-init'` and `'starter-grant-funds'`
+- src/components/AdminPanel.tsx — NATION-INIT-1 mounted collapsed `<AdminSection id="nation-init">` (tab `'nation'`) and `<AdminSection id="starter-grant-funds">` (tab `'starter'`)
+- src/i18n/vi.ts — NATION-INIT-1 added Vietnamese ledger labels (`central_budget`, `admin_grant`), Admin section/field hints, live examples, and grant feedback strings
+- src/i18n/en.ts — NATION-INIT-1 added English ledger labels (`central_budget`, `admin_grant`), Admin section/field hints, live examples, and grant feedback strings
+- src/engine/__tests__/nationInit1.test.ts — NATION-INIT-1 added 5 tests (fresh vs old-save init, `initBaseLife` tier seed guard, monthly `central_budget`, `adminGrantFactionFunds`, `sanitizeNationInitConfig`)
+

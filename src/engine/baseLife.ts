@@ -43,6 +43,7 @@ import { getBaseModifiers } from './baseModifiers';
 import { getSectorFaction, neighbours } from './frontline';
 import { processManagerTransferArrivals } from './managers';
 import { syncEnemyManagers } from './enemyFaction';
+import { sanitizeNationConfig, sanitizeNationInitConfig } from './nationConfig';
 import { expireInbox } from './nationInbox';
 import type { RaidStrikeResult } from './mapWorld';
 
@@ -859,7 +860,8 @@ export function initBaseLife(
   cfg: BaseLifeConfig = DEFAULT_BASE_LIFE_CONFIG,
   _rng?: () => number,
   seedKey?: string,
-  initDay?: number
+  initDay?: number,
+  rawNationCfg?: Partial<NationConfig> | null
 ): PilotAccount {
   const nodes = getMapNodes();
   const mapSeed = seedKey ?? getActiveMap().mapId;
@@ -867,6 +869,9 @@ export function initBaseLife(
     0,
     Math.floor(initDay !== undefined ? initDay : (pilot.worldClock?.worldDay ?? 0))
   );
+  const resolvedNationCfg = sanitizeNationConfig(rawNationCfg);
+  const initCfg = sanitizeNationInitConfig(resolvedNationCfg.init);
+  const applySeedFund = Boolean(pilot.nationInitApplied) && initCfg.enabled;
 
   let changed = false;
   const nextBaseStates: Record<string, BaseRuntimeState> = {
@@ -908,13 +913,24 @@ export function initBaseLife(
           attackFromSectorId: null,
         };
 
+    const seedFund = applySeedFund
+      ? Math.max(
+          0,
+          Math.round(
+            initCfg.baseSeedCrByTier[
+              Math.max(0, Math.min(initCfg.baseSeedCrByTier.length - 1, tier - 1))
+            ] ?? 0
+          )
+        )
+      : 0;
+
     const draftLife: BaseLifeState = {
       tier,
       pop: startPop,
       supply: round2(clamp(cfg.supply.start, 0, 100)),
       score: NEUTRAL_BASE_SECURITY_SCORE,
       traits,
-      fund: 0,
+      fund: seedFund,
       garrison: {
         ready: tierRow.garrisonStart,
         damagedUntil: [],
@@ -1537,14 +1553,15 @@ export function runLifeUpdate(
   day: number,
   rng: () => number = Math.random,
   baseSiegeCfg?: Partial<BaseSiegeConfig> | null,
-  worldTimeCfg?: Partial<WorldTimeConfig> | null
+  worldTimeCfg?: Partial<WorldTimeConfig> | null,
+  rawNationCfg?: Partial<NationConfig> | null
 ): LifeUpdateResult {
   if (!cfg.switches.life) {
     return { pilot, news: [], raidNotices: [] };
   }
 
   const safeDay = Math.max(0, Math.floor(day));
-  const initialized = initBaseLife(pilot, cfg, rng);
+  const initialized = initBaseLife(pilot, cfg, rng, undefined, undefined, rawNationCfg);
   const nodes = getMapNodes();
   const nextBaseStates: Record<string, BaseRuntimeState> = {
     ...initialized.baseStates,
@@ -2045,7 +2062,8 @@ export function advanceBaseLifeToDay(
     cfg,
     rng,
     undefined,
-    blocks > 0 ? effectiveStart : targetDay
+    blocks > 0 ? effectiveStart : targetDay,
+    nationCfg
   );
 
   if (blocks <= 0) {
@@ -2114,7 +2132,8 @@ export function advanceBaseLifeToDay(
       lastSimulatedDay,
       rng,
       baseSiegeCfg,
-      worldTimeCfg
+      worldTimeCfg,
+      nationCfg
     );
     currentPilot = res.pilot;
     if (

@@ -144,7 +144,10 @@ import {
   type ScoutMissionResult,
 } from '../engine/baseMissions';
 import { sanitizeBaseLifeConfig } from '../engine/baseLifeConfig';
-import { sanitizeNationConfig } from '../engine/nationConfig';
+import {
+  sanitizeNationConfig,
+  sanitizeNationInitConfig,
+} from '../engine/nationConfig';
 import { refreshBaseEffects } from '../engine/baseEffects';
 import {
   applyAssignManager,
@@ -156,6 +159,7 @@ import {
   processManagerTransferArrivals,
 } from '../engine/managers';
 import {
+  appendNationLedger,
   applyWithdrawNationToCommander,
   resolveInboxItem as resolveNationInboxItem,
 } from '../engine/nationInbox';
@@ -506,6 +510,7 @@ import type {
   LaunchBattleOptions,
   MapPackDefinition,
   MechClassId,
+  NationLedgerEntry,
   PaperDollSlot,
   PilotAccount,
   QuickSellFilterConfig,
@@ -794,6 +799,11 @@ interface GameStoreState {
   transferCommanderToNation: (
     amount: number
   ) => Omit<BaseEconomyActionResult, 'pilot'>;
+  adminGrantFactionFunds: (
+    faction: 'vss' | 'allied' | 'enemy',
+    cr: number,
+    wp: number
+  ) => { ok: boolean; reason?: 'invalid_amount' | 'no_enemy_state' };
   startBuild: (
     sectorId: string,
     buildingId: string,
@@ -2692,7 +2702,8 @@ export const useGameStore = create<GameStoreState>()(
             state.adminConfig.starterSet,
             state.adminConfig.starterEvent,
             state.adminConfig.vouchers,
-            state.adminConfig.crateShop
+            state.adminConfig.crateShop,
+            state.adminConfig.nation
           );
           const startSupplyStock = generateSupplyShopStock(
             getMaxGearLevel(fresh.pilot),
@@ -3695,6 +3706,84 @@ export const useGameStore = create<GameStoreState>()(
           return { ok: true, cost: res.cost };
         }
         return { ok: false, reason: res.reason };
+      },
+
+      adminGrantFactionFunds: (faction, cr, wp) => {
+        const state = get();
+        const addCr =
+          typeof cr === 'number' && Number.isFinite(cr) && cr > 0
+            ? Math.min(999_999_999, Math.floor(cr))
+            : 0;
+        const addWp =
+          typeof wp === 'number' && Number.isFinite(wp) && wp > 0
+            ? Math.min(999_999_999, Math.floor(wp))
+            : 0;
+        if (addCr <= 0 && addWp <= 0) {
+          return { ok: false, reason: 'invalid_amount' };
+        }
+
+        if (faction === 'enemy') {
+          const curEnemy = state.pilot.enemyFaction;
+          if (!curEnemy) {
+            return { ok: false, reason: 'no_enemy_state' };
+          }
+          const nextEnemy = {
+            ...curEnemy,
+            fundCr: Math.max(0, Math.round((curEnemy.fundCr ?? 0) + addCr)),
+            fundWp: Math.max(0, Math.round((curEnemy.fundWp ?? 0) + addWp)),
+          };
+          soundFx.playConfirm();
+          set({
+            pilot: {
+              ...state.pilot,
+              enemyFaction: nextEnemy,
+            },
+            hasSaveData: true,
+          });
+          return { ok: true };
+        }
+
+        const nationCfg = sanitizeNationConfig(state.adminConfig.nation);
+        const day = Math.max(
+          0,
+          Math.floor(state.pilot.worldClock?.worldDay ?? 0)
+        );
+        const entries: NationLedgerEntry[] = [];
+        if (addCr > 0) {
+          entries.push({ day, kind: 'admin_grant', amount: addCr });
+        }
+        if (addWp > 0) {
+          entries.push({
+            day,
+            kind: 'admin_grant',
+            amount: addWp,
+            currency: 'wp',
+          });
+        }
+        const nextLedger = appendNationLedger(
+          state.pilot.nationLedger,
+          entries,
+          nationCfg.ledgerSize
+        );
+        const nextNationFund = Math.max(
+          0,
+          Math.round((state.pilot.nationFund ?? 0) + addCr)
+        );
+        const nextNationWp = Math.max(
+          0,
+          Math.round((state.pilot.nationWp ?? 0) + addWp)
+        );
+        soundFx.playConfirm();
+        set({
+          pilot: {
+            ...state.pilot,
+            nationFund: nextNationFund,
+            nationWp: nextNationWp,
+            nationLedger: nextLedger,
+          },
+          hasSaveData: true,
+        });
+        return { ok: true };
       },
 
       startBuild: (sectorId, buildingId, payer = 'base') => {
@@ -8432,20 +8521,27 @@ export const useGameStore = create<GameStoreState>()(
           state.adminConfig?.starterSet,
           state.adminConfig?.starterEvent,
           state.adminConfig?.vouchers,
-          state.adminConfig?.crateShop
+          state.adminConfig?.crateShop,
+          state.adminConfig?.nation
         );
         const nextAdminConfig: AdminConfig = {
           ...state.adminConfig,
           mapPack: validated,
         };
         setRuntimeMaxLevel(nextAdminConfig.maxLevel);
-        const freshEnemyFaction = initEnemyFactionState({
-          seed: nextActiveMap.worldSeed ?? nextActiveMap.mapId,
-          baseStates: fresh.pilot.baseStates,
-          nationCfg: nextAdminConfig.nation,
-          customName: nextActiveMap.enemyFactionName,
-          month: 1,
-        });
+        const initCfg = sanitizeNationInitConfig(nextAdminConfig.nation?.init);
+        const freshEnemyFaction = {
+          ...initEnemyFactionState({
+            seed: nextActiveMap.worldSeed ?? nextActiveMap.mapId,
+            baseStates: fresh.pilot.baseStates,
+            nationCfg: nextAdminConfig.nation,
+            customName: nextActiveMap.enemyFactionName,
+            month: 1,
+          }),
+          ...(initCfg.enabled
+            ? { fundCr: initCfg.nationCr, fundWp: initCfg.nationWp }
+            : {}),
+        };
         let nextFreshPilot: PilotAccount = {
           ...fresh.pilot,
           enemyFaction: freshEnemyFaction,

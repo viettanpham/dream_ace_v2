@@ -239,7 +239,7 @@ export function advanceCampaignMonth(
     : null;
   const workingPilot =
     economyEnabled && resolvedLifeCfg?.switches.life
-      ? initBaseLife(pilot, resolvedLifeCfg)
+      ? initBaseLife(pilot, resolvedLifeCfg, undefined, undefined, undefined, nationCfg)
       : pilot;
   const income = getTotalMonthlyIncome(workingPilot);
   const nextMonth = (workingPilot.campaignMonth || 1) + 1;

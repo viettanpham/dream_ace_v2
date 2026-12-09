@@ -8,6 +8,7 @@ import type {
   NationBaseAidConfig,
   NationBattleFundConfig,
   NationBattleFundKindShare,
+  NationCentralBudgetConfig,
   NationConfig,
   NationCouncilConfig,
   NationDomain,
@@ -16,6 +17,7 @@ import type {
   NationInboxActionKey,
   NationInboxConfig,
   NationInboxKind,
+  NationInitConfig,
   NationIntelFeatureRow,
   NationIntelMerchantConfig,
   NationIntelMerchantDurationConfig,
@@ -148,6 +150,18 @@ export const DEFAULT_INTEL_MERCHANT_CONFIG: NationIntelMerchantConfig = {
     enabled: true,
     cooldownMonths: 12,
     minItems: 3,
+  },
+};
+
+export const DEFAULT_NATION_INIT_CONFIG: NationInitConfig = {
+  enabled: true,
+  nationCr: 10_000_000,
+  nationWp: 100_000,
+  baseSeedCrByTier: [100_000, 250_000, 500_000, 1_000_000, 2_000_000],
+  centralBudget: {
+    enabled: true,
+    cr: 500_000,
+    wp: 2_000,
   },
 };
 
@@ -328,6 +342,11 @@ export const DEFAULT_NATION_CONFIG: NationConfig = {
     durationDays: { ...DEFAULT_INTEL_MERCHANT_CONFIG.durationDays },
     summon: { ...DEFAULT_INTEL_MERCHANT_CONFIG.summon },
   },
+  init: {
+    ...DEFAULT_NATION_INIT_CONFIG,
+    baseSeedCrByTier: [...DEFAULT_NATION_INIT_CONFIG.baseSeedCrByTier],
+    centralBudget: { ...DEFAULT_NATION_INIT_CONFIG.centralBudget },
+  },
 };
 
 function cloneEffects(list: readonly NationPolicyEffect[]): NationPolicyEffect[] {
@@ -439,6 +458,34 @@ export function cloneNationConfig(
     })),
     intelDefaultsV2: cfg.intelDefaultsV2,
     intelMerchant: cloneIntelMerchantConfig(cfg.intelMerchant),
+    init: cloneNationInitConfig(cfg.init),
+  };
+}
+
+export function cloneNationInitConfig(
+  cfg?: NationInitConfig | null
+): NationInitConfig {
+  const src = cfg ?? DEFAULT_NATION_INIT_CONFIG;
+  const srcTiers = Array.isArray(src.baseSeedCrByTier)
+    ? src.baseSeedCrByTier
+    : DEFAULT_NATION_INIT_CONFIG.baseSeedCrByTier;
+  return {
+    enabled:
+      typeof src.enabled === 'boolean'
+        ? src.enabled
+        : DEFAULT_NATION_INIT_CONFIG.enabled,
+    nationCr: src.nationCr ?? DEFAULT_NATION_INIT_CONFIG.nationCr,
+    nationWp: src.nationWp ?? DEFAULT_NATION_INIT_CONFIG.nationWp,
+    baseSeedCrByTier: [
+      srcTiers[0] ?? DEFAULT_NATION_INIT_CONFIG.baseSeedCrByTier[0],
+      srcTiers[1] ?? DEFAULT_NATION_INIT_CONFIG.baseSeedCrByTier[1],
+      srcTiers[2] ?? DEFAULT_NATION_INIT_CONFIG.baseSeedCrByTier[2],
+      srcTiers[3] ?? DEFAULT_NATION_INIT_CONFIG.baseSeedCrByTier[3],
+      srcTiers[4] ?? DEFAULT_NATION_INIT_CONFIG.baseSeedCrByTier[4],
+    ],
+    centralBudget: {
+      ...(src.centralBudget ?? DEFAULT_NATION_INIT_CONFIG.centralBudget),
+    },
   };
 }
 
@@ -692,6 +739,38 @@ export function sanitizeIntelMerchantConfig(
         999_999_999
       ),
       minItems: clampInt(rawSummon.minItems, def.summon.minItems, 0, 999_999_999),
+    },
+  };
+}
+
+export function sanitizeNationInitConfig(raw?: unknown): NationInitConfig {
+  const def = DEFAULT_NATION_INIT_CONFIG;
+  const r =
+    raw && typeof raw === 'object' ? (raw as Partial<NationInitConfig>) : {};
+  const rawTiers = Array.isArray(r.baseSeedCrByTier) ? r.baseSeedCrByTier : [];
+  const baseSeedCrByTier: [number, number, number, number, number] = [
+    clampInt(rawTiers[0], def.baseSeedCrByTier[0], 0),
+    clampInt(rawTiers[1], def.baseSeedCrByTier[1], 0),
+    clampInt(rawTiers[2], def.baseSeedCrByTier[2], 0),
+    clampInt(rawTiers[3], def.baseSeedCrByTier[3], 0),
+    clampInt(rawTiers[4], def.baseSeedCrByTier[4], 0),
+  ];
+  const rawCentral =
+    r.centralBudget && typeof r.centralBudget === 'object'
+      ? (r.centralBudget as Partial<NationCentralBudgetConfig>)
+      : {};
+  return {
+    enabled: typeof r.enabled === 'boolean' ? r.enabled : def.enabled,
+    nationCr: clampInt(r.nationCr, def.nationCr, 0),
+    nationWp: clampInt(r.nationWp, def.nationWp, 0),
+    baseSeedCrByTier,
+    centralBudget: {
+      enabled:
+        typeof rawCentral.enabled === 'boolean'
+          ? rawCentral.enabled
+          : def.centralBudget.enabled,
+      cr: clampInt(rawCentral.cr, def.centralBudget.cr, 0),
+      wp: clampInt(rawCentral.wp, def.centralBudget.wp, 0),
     },
   };
 }
@@ -1083,5 +1162,6 @@ export function sanitizeNationConfig(raw?: unknown): NationConfig {
     intelFeatures,
     intelDefaultsV2: true,
     intelMerchant: sanitizeIntelMerchantConfig(obj.intelMerchant),
+    init: sanitizeNationInitConfig(obj.init),
   };
 }

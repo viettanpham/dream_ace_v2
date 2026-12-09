@@ -536,9 +536,26 @@ export function applyMonthlyBaseEconomy(
     };
   }
 
+  const centralCfg = nationCfg.init?.centralBudget;
+  const hasAlliedCapital = nodes.some((sector) => {
+    if (sector.baseType !== 'capital') return false;
+    const st = nextBaseStates[sector.id] ?? preTickBaseStates[sector.id];
+    return (st?.faction ?? sector.initialFaction) === 'allied';
+  });
+  const centralBudgetCr =
+    centralCfg?.enabled && hasAlliedCapital
+      ? Math.max(0, Math.round(centralCfg.cr))
+      : 0;
+  const centralBudgetWp =
+    centralCfg?.enabled && hasAlliedCapital
+      ? Math.max(0, Math.round(centralCfg.wp))
+      : 0;
+
   let nationFund = Math.max(
     0,
-    Math.round((currentNationFund || 0) + split.nationFundEarned)
+    Math.round(
+      (currentNationFund || 0) + split.nationFundEarned + centralBudgetCr
+    )
   );
   const nationFundMonthStart = nationFund;
   let subsidyRemaining = Math.max(0, Math.floor(cfg.economy.subsidyCapPerMonth));
@@ -554,7 +571,7 @@ export function applyMonthlyBaseEconomy(
   const pendingSubsidyItems: PendingSubsidyInboxDraft[] = [];
   const safeDay = Math.max(0, Math.floor(worldDay || 0));
 
-  let nationWpEarned = 0;
+  let nationWpEarned = centralBudgetWp;
   const perBaseNationWp: Record<string, number> = {};
   const baseWpMult = nationCfg.battleFund.baseWpMonthlyMult ?? 10;
   if (nationCfg.switches.battleFund && baseWpMult > 0) {
@@ -598,6 +615,22 @@ export function applyMonthlyBaseEconomy(
     }
   }
 
+  if (centralBudgetCr > 0) {
+    ledgerEntries.push({
+      day: safeDay,
+      kind: 'central_budget',
+      amount: centralBudgetCr,
+    });
+  }
+  if (centralBudgetWp > 0) {
+    ledgerEntries.push({
+      day: safeDay,
+      kind: 'central_budget',
+      amount: centralBudgetWp,
+      currency: 'wp',
+    });
+  }
+
   const perBaseNationEntries = Object.entries(split.perBaseNationCredit ?? {});
   if (perBaseNationEntries.length > 0) {
     for (const [sectorId, amount] of perBaseNationEntries) {
@@ -630,11 +663,11 @@ export function applyMonthlyBaseEconomy(
         });
       }
     }
-  } else if (nationWpEarned > 0) {
+  } else if (nationWpEarned - centralBudgetWp > 0) {
     ledgerEntries.push({
       day: safeDay,
       kind: 'income',
-      amount: nationWpEarned,
+      amount: nationWpEarned - centralBudgetWp,
       currency: 'wp',
     });
   }

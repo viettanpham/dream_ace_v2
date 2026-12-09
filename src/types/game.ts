@@ -1360,6 +1360,7 @@ export interface PilotAccount {
   eventState?: Record<string, PilotEventStateEntry>;
   nationFund?: number;
   nationWp?: number;
+  nationInitApplied?: boolean;
   wpExchange?: PilotWpExchangeState;
   worldNews?: WorldNewsEntry[];
   managers?: PilotManagersState;
@@ -1480,7 +1481,9 @@ export type NationLedgerKind =
   | 'battle_tax'
   | 'wp_exchange'
   | 'merchant'
-  | 'aid_base';
+  | 'aid_base'
+  | 'central_budget'
+  | 'admin_grant';
 
 export interface NationLedgerSalaryDetail {
   name: string;
@@ -1614,6 +1617,8 @@ export interface PilotEnemyFactionState {
   startAlliedCount: number;
   history: EnemyLeaderHistoryEntry[];
   leaderIntelUntil?: number;
+  fundCr?: number;
+  fundWp?: number;
 }
 
 export interface PilotEnemyManagersState {
@@ -3165,6 +3170,20 @@ export interface NationIntelMerchantConfig {
   summon: NationIntelMerchantSummonConfig;
 }
 
+export interface NationCentralBudgetConfig {
+  enabled: boolean;
+  cr: number;
+  wp: number;
+}
+
+export interface NationInitConfig {
+  enabled: boolean;
+  nationCr: number;
+  nationWp: number;
+  baseSeedCrByTier: [number, number, number, number, number];
+  centralBudget: NationCentralBudgetConfig;
+}
+
 export interface NationConfig {
   switches: NationSwitchesConfig;
   managers: NationManagersConfig;
@@ -3181,6 +3200,7 @@ export interface NationConfig {
   intelFeatures?: NationIntelFeatureRow[];
   intelDefaultsV2?: boolean;
   intelMerchant?: NationIntelMerchantConfig;
+  init?: NationInitConfig;
 }
 
 export interface ReinforcementsRange {

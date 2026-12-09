@@ -5108,6 +5108,8 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'command.fund.kind.wp_exchange': 'Đổi WP sang CR',
   'command.fund.kind.aid_base': 'Cứu viện khẩn cấp',
   'command.fund.kind.merchant': 'Thương nhân',
+  'command.fund.kind.central_budget': 'Ngân sách trung ương',
+  'command.fund.kind.admin_grant': 'Admin cấp',
   'command.fund.sentence.battle_tax':
     'Trận đánh ở {base}: quỹ quốc gia được bổ sung {amounts} từ chiến lợi phẩm / GEAR / thiết bị địch bỏ lại',
   'command.fund.sentence.battle_base':
@@ -5625,6 +5627,71 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.nation.wpExchange.autoCoverDeficit':
     'Căn cứ tự đổi WP để trả lương đồn trú',
   'admin.nation.wpExchange.autoCoverHint': 'Không bị hạn mức chặn',
+
+  // NATION-INIT-1 Admin Nation Init & Starter Grant Faction Funds
+  'admin.nationSection.init.title': 'Vốn khởi đầu & ngân sách trung ương',
+  'admin.nationSection.init.desc':
+    'Quỹ khởi đầu của quốc gia, quỹ ban đầu từng bậc căn cứ khi tạo/đặt lại thế giới và ngân sách trung ương hằng tháng từ thủ đô',
+  'admin.nation.init.enabled': 'Bật vốn khởi đầu cho thế giới mới',
+  'admin.nation.init.enabledHint':
+    'Chỉ áp dụng khi tạo thế giới mới hoặc đặt lại thế giới; không thay đổi bản lưu cũ.',
+  'admin.nation.init.nationCr': 'Quỹ CR khởi đầu quốc gia',
+  'admin.nation.init.nationWp': 'Quỹ WP khởi đầu quốc gia',
+  'admin.nation.init.nationCrEx':
+    'Thế giới mới: quỹ quốc gia phe ta bắt đầu {cr} CR (phe địch cũng khởi đầu {cr} CR)',
+  'admin.nation.init.nationWpEx':
+    'Thế giới mới: quỹ WP quốc gia phe ta bắt đầu {wp} WP (phe địch cũng khởi đầu {wp} WP)',
+  'admin.nation.init.baseSeedTitle': 'Vốn khởi đầu mỗi căn cứ theo bậc (CR)',
+  'admin.nation.init.tierLabel': 'Bậc {tier} — {name}',
+  'admin.nation.init.tierSeedEx':
+    'Thế giới mới: {name} bắt đầu với quỹ căn cứ {cr} CR',
+  'admin.nation.init.summaryEx':
+    'Thế giới mới: quỹ quốc gia {nationCr} CR + {nationWp} WP, {tier1Name} bắt đầu {tier1Cr} CR',
+  'admin.nation.init.centralTitle': 'Ngân sách trung ương hằng tháng',
+  'admin.nation.init.centralEnabled': 'Bật ngân sách trung ương hằng tháng',
+  'admin.nation.init.centralEnabledHint':
+    'Cộng 1 lần mỗi tháng khi phe ta còn giữ thủ đô (áp dụng cho cả bản lưu cũ).',
+  'admin.nation.init.centralCr': 'Ngân sách trung ương mỗi tháng (CR)',
+  'admin.nation.init.centralWp': 'Ngân sách trung ương mỗi tháng (WP)',
+  'admin.nation.init.centralCrEx':
+    'Mỗi tháng khi phe ta còn thủ đô: cộng +{cr} CR vào quỹ quốc gia (sổ cái: Ngân sách trung ương)',
+  'admin.nation.init.centralWpEx':
+    'Mỗi tháng khi phe ta còn thủ đô: cộng +{wp} WP vào quỹ WP quốc gia (sổ cái: Ngân sách trung ương)',
+  'admin.hint.nation-init.nationCr':
+    'Số CR cấp cho quỹ quốc gia của phe ta và phe địch ngay khi bắt đầu thế giới mới.',
+  'admin.hint.nation-init.nationWp':
+    'Số WP cấp cho quỹ WP quốc gia của phe ta và phe địch ngay khi bắt đầu thế giới mới.',
+  'admin.hint.nation-init.baseSeed':
+    'Số CR khởi đầu nạp sẵn vào quỹ mỗi căn cứ (cả hai phe) theo bậc khi thế giới mới khởi tạo.',
+  'admin.hint.nation-init.centralCr':
+    'Số CR thủ đô rót về quỹ quốc gia phe ta mỗi tháng một lần.',
+  'admin.hint.nation-init.centralWp':
+    'Số WP thủ đô rót về quỹ WP quốc gia phe ta mỗi tháng một lần.',
+  'admin.starterSection.grantFunds.title': 'Cấp vốn cho phe',
+  'admin.starterSection.grantFunds.desc':
+    'Cộng trực tiếp CR và/hoặc WP vào quỹ của Liên Minh VSS hoặc Phe địch để thử nghiệm',
+  'admin.starterGrant.factionLabel': 'Phe nhận vốn',
+  'admin.starterGrant.factionVss': 'Liên Minh VSS',
+  'admin.starterGrant.factionEnemy': 'Phe địch',
+  'admin.starterGrant.currentFunds': 'Quỹ hiện tại: {cr} CR · {wp} WP',
+  'admin.starterGrant.noEnemyYet': 'Chưa có dữ liệu phe địch trong thế giới hiện tại.',
+  'admin.starterGrant.crLabel': 'Số CR cấp thêm',
+  'admin.starterGrant.wpLabel': 'Số WP cấp thêm',
+  'admin.starterGrant.crEx': 'Nhấn Cấp sẽ cộng +{cr} CR cho {faction}',
+  'admin.starterGrant.wpEx': 'Nhấn Cấp sẽ cộng +{wp} WP cho {faction}',
+  'admin.starterGrant.btn': 'Cấp',
+  'admin.starterGrant.resultBoth': 'Đã cấp {cr} CR + {wp} WP cho {faction}',
+  'admin.starterGrant.resultCrOnly': 'Đã cấp {cr} CR cho {faction}',
+  'admin.starterGrant.resultWpOnly': 'Đã cấp {wp} WP cho {faction}',
+  'admin.starterGrant.errInvalid': 'Nhập ít nhất 1 CR hoặc 1 WP để cấp.',
+  'admin.starterGrant.errNoEnemy':
+    'Không thể cấp: chưa có dữ liệu phe địch trong bản lưu hiện tại.',
+  'admin.hint.starter-grant-funds.faction':
+    'Chọn phe nhận vốn: Liên Minh VSS sẽ ghi sổ cái "Admin cấp"; Phe địch cộng trực tiếp vào quỹ địch.',
+  'admin.hint.starter-grant-funds.cr':
+    'Số CR cộng thêm ngay lập tức (0 đến 999.999.999).',
+  'admin.hint.starter-grant-funds.wp':
+    'Số WP cộng thêm ngay lập tức (0 đến 999.999.999).',
 
   // ADMIN-DESC-1 Admin Nation Field Hints & Live Examples
   'admin.hint.nation-switches.managers':

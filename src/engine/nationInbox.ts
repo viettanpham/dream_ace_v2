@@ -71,6 +71,8 @@ const VALID_LEDGER_KINDS: ReadonlySet<NationLedgerKind> = new Set([
   'wp_exchange',
   'merchant',
   'aid_base',
+  'central_budget',
+  'admin_grant',
 ]);
 
 function clamp(n: number, min: number, max: number): number {

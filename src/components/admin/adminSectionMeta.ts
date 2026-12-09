@@ -473,6 +473,13 @@ export const ADMIN_SECTION_META: Record<string, AdminSectionMetaEntry> = {
     titleKey: 'admin.starterSection.slots.title',
     descKey: 'admin.starterSection.slots.desc',
   },
+  'starter-grant-funds': {
+    icon: HandCoins,
+    group: 'starter',
+    tab: 'starter',
+    titleKey: 'admin.starterSection.grantFunds.title',
+    descKey: 'admin.starterSection.grantFunds.desc',
+  },
 
   // shop / shop-goods
   'shop-stock': {
@@ -1054,6 +1061,13 @@ export const ADMIN_SECTION_META: Record<string, AdminSectionMetaEntry> = {
     tab: 'nation',
     titleKey: 'admin.nationSection.baseAid.title',
     descKey: 'admin.nationSection.baseAid.desc',
+  },
+  'nation-init': {
+    icon: Coins,
+    group: 'nation-fund',
+    tab: 'nation',
+    titleKey: 'admin.nationSection.init.title',
+    descKey: 'admin.nationSection.init.desc',
   },
 
   // formation / formation

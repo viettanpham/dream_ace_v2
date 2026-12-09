@@ -5107,6 +5107,8 @@ export const EN_TRANSLATIONS = {
   'command.fund.kind.wp_exchange': 'WP exchange',
   'command.fund.kind.aid_base': 'Emergency aid',
   'command.fund.kind.merchant': 'Merchant',
+  'command.fund.kind.central_budget': 'Central budget',
+  'command.fund.kind.admin_grant': 'Admin grant',
   'command.fund.sentence.battle_tax':
     'Battle at {base}: nation fund gained {amounts} from loot / GEAR / abandoned enemy gear',
   'command.fund.sentence.battle_base':
@@ -5622,6 +5624,71 @@ export const EN_TRANSLATIONS = {
   'admin.nation.wpExchange.autoCoverDeficit':
     'Bases auto-exchange WP to pay garrison upkeep',
   'admin.nation.wpExchange.autoCoverHint': 'Not restricted by monthly cap',
+
+  // NATION-INIT-1 Admin Nation Init & Starter Grant Faction Funds
+  'admin.nationSection.init.title': 'Starting Funds & Central Budget',
+  'admin.nationSection.init.desc':
+    'Initial nation funds and per-tier base seed funds on new/reset world, plus monthly central budget from capital',
+  'admin.nation.init.enabled': 'Enable starting funds for new worlds',
+  'admin.nation.init.enabledHint':
+    'Applies only on new game or world reset; never alters existing saves.',
+  'admin.nation.init.nationCr': 'Starting nation CR fund',
+  'admin.nation.init.nationWp': 'Starting nation WP fund',
+  'admin.nation.init.nationCrEx':
+    'New world: allied nation starts with {cr} CR (enemy starts with {cr} CR)',
+  'admin.nation.init.nationWpEx':
+    'New world: allied nation starts with {wp} WP (enemy starts with {wp} WP)',
+  'admin.nation.init.baseSeedTitle': 'Starting base seed fund by tier (CR)',
+  'admin.nation.init.tierLabel': 'Tier {tier} — {name}',
+  'admin.nation.init.tierSeedEx':
+    'New world: {name} starts with {cr} CR base fund',
+  'admin.nation.init.summaryEx':
+    'New world: nation fund {nationCr} CR + {nationWp} WP, {tier1Name} starts with {tier1Cr} CR',
+  'admin.nation.init.centralTitle': 'Monthly central budget',
+  'admin.nation.init.centralEnabled': 'Enable monthly central budget',
+  'admin.nation.init.centralEnabledHint':
+    'Added once per month while allied capital exists (also applies to existing saves).',
+  'admin.nation.init.centralCr': 'Monthly central budget (CR)',
+  'admin.nation.init.centralWp': 'Monthly central budget (WP)',
+  'admin.nation.init.centralCrEx':
+    'Each month with allied capital: +{cr} CR to nation fund (ledger: Central budget)',
+  'admin.nation.init.centralWpEx':
+    'Each month with allied capital: +{wp} WP to nation WP pool (ledger: Central budget)',
+  'admin.hint.nation-init.nationCr':
+    'Starting CR seeded into both allied and enemy national funds on a fresh world.',
+  'admin.hint.nation-init.nationWp':
+    'Starting WP seeded into both allied and enemy national WP pools on a fresh world.',
+  'admin.hint.nation-init.baseSeed':
+    'Starting CR seeded into each base fund (both factions) by tier when a new world initializes.',
+  'admin.hint.nation-init.centralCr':
+    'Monthly CR granted by the allied capital to the nation fund.',
+  'admin.hint.nation-init.centralWp':
+    'Monthly WP granted by the allied capital to the nation WP pool.',
+  'admin.starterSection.grantFunds.title': 'Grant Faction Funds',
+  'admin.starterSection.grantFunds.desc':
+    'Directly add CR and/or WP to the VSS Alliance or Enemy Faction funds for testing',
+  'admin.starterGrant.factionLabel': 'Target faction',
+  'admin.starterGrant.factionVss': 'VSS Alliance',
+  'admin.starterGrant.factionEnemy': 'Enemy Faction',
+  'admin.starterGrant.currentFunds': 'Current funds: {cr} CR · {wp} WP',
+  'admin.starterGrant.noEnemyYet': 'No enemy faction state exists in the current world.',
+  'admin.starterGrant.crLabel': 'CR to grant',
+  'admin.starterGrant.wpLabel': 'WP to grant',
+  'admin.starterGrant.crEx': 'Clicking Grant adds +{cr} CR to {faction}',
+  'admin.starterGrant.wpEx': 'Clicking Grant adds +{wp} WP to {faction}',
+  'admin.starterGrant.btn': 'Grant',
+  'admin.starterGrant.resultBoth': 'Granted {cr} CR + {wp} WP to {faction}',
+  'admin.starterGrant.resultCrOnly': 'Granted {cr} CR to {faction}',
+  'admin.starterGrant.resultWpOnly': 'Granted {wp} WP to {faction}',
+  'admin.starterGrant.errInvalid': 'Enter at least 1 CR or 1 WP to grant.',
+  'admin.starterGrant.errNoEnemy':
+    'Cannot grant: no enemy faction state in the current save.',
+  'admin.hint.starter-grant-funds.faction':
+    'Choose target faction: VSS Alliance writes an "Admin grant" ledger entry; Enemy Faction adds directly to enemy funds.',
+  'admin.hint.starter-grant-funds.cr':
+    'CR amount added immediately (0 to 999,999,999).',
+  'admin.hint.starter-grant-funds.wp':
+    'WP amount added immediately (0 to 999,999,999).',
 
   // ADMIN-DESC-1 Admin Nation Field Hints & Live Examples
   'admin.hint.nation-switches.managers':
