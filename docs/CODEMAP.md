@@ -1051,3 +1051,10 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/engine/__tests__/popFix1.test.ts — POP-FIX-1b pinned explicit `50/1` in test (b) and adjusted (a)/(c) thresholds for situation death multipliers
 - src/engine/__tests__/nat3b.test.ts — POP-FIX-1b updated explicit test config from `*PerDay` to `*PerMonth` (`1.5/15/0`)
 - src/engine/__tests__/life5.test.ts — POP-FIX-1b updated explicit test config from `*PerDay` to `*PerMonth` (`0/0/0`)
+- src/components/command/CommandView.tsx — FOE-3b enabled `intel` tab on `nation.switches.intelMerchant`, added `command-tab-intel-dot` when present, and passed `onOpenIntel` to `CommandOverviewTab`
+- src/components/command/CommandIntelTab.tsx — FOE-3b added `intel-merchant-card` (present rows/payer chips/shortage/buy feedback + `BaseLinkChip`, `merchantEventChips`, absent wait + `summonIntelMerchant()` cooldown button)
+- src/components/command/CommandOverviewTab.tsx — FOE-3b added `command-overview-merchant-line` with `→ Xem` button switching to the `intel` tab when merchant is present
+- src/i18n/vi.ts — FOE-3b added `command.intel.merchant.*` and `command.overview.merchantLine`/`merchantViewCta` Vietnamese strings
+- src/i18n/en.ts — FOE-3b added `command.intel.merchant.*` and `command.overview.merchantLine`/`merchantViewCta` English strings
+- src/components/__tests__/foe3b.test.tsx — FOE-3b added 4 UI tests covering merchant card rows/payer/hidden base, shortage & buy flow, summon button states, and tab dot + overview link
+

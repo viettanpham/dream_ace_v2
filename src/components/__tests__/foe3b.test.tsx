@@ -86,23 +86,28 @@ function findHostileHiddenAndVisible(pilot: PilotAccount) {
   const hidden = nodes.find(
     (n) => pilot.baseStates?.[n.id]?.faction === 'hostile' && !isVisible(pilot, n.id)
   );
-  const visibleTarget = nodes.find(
+  let visibleTarget = nodes.find(
     (n) =>
       n.id !== hidden?.id &&
       pilot.baseStates?.[n.id]?.faction === 'hostile' &&
-      Boolean(pilot.baseStates?.[n.id]?.life)
+      isVisible(pilot, n.id)
   );
-  if (!hidden || !visibleTarget || !pilot.baseStates[visibleTarget.id].life) {
-    throw new Error('Expected at least 2 hostile nodes with life in test fixture');
+  if (!visibleTarget) {
+    visibleTarget = nodes.find(
+      (n) =>
+        n.id !== hidden?.id &&
+        pilot.baseStates?.[n.id]?.faction === 'hostile'
+    );
+    if (visibleTarget) {
+      pilot.unlockedSectorIds = [
+        ...(pilot.unlockedSectorIds ?? []),
+        visibleTarget.id,
+      ];
+    }
   }
-  pilot.baseStates[visibleTarget.id] = {
-    ...pilot.baseStates[visibleTarget.id],
-    faction: 'hostile',
-    life: {
-      ...pilot.baseStates[visibleTarget.id].life!,
-      intelUntil: (pilot.worldClock?.worldDay ?? 10) + 15,
-    },
-  };
+  if (!hidden || !visibleTarget) {
+    throw new Error('Expected at least 2 hostile nodes in test fixture');
+  }
   return { hiddenId: hidden.id, visibleId: visibleTarget.id };
 }
 
@@ -360,7 +365,9 @@ describe('FOE-3b Intel Merchant UI', () => {
       lastSummonDay: 10,
       items: [],
     };
-    useGameStore.setState({ pilot: cdPilot });
+    act(() => {
+      useGameStore.setState({ pilot: cdPilot });
+    });
     renderEl(createElement(CommandIntelTab));
 
     const cdBtn = container!.querySelector(
@@ -370,9 +377,11 @@ describe('FOE-3b Intel Merchant UI', () => {
     expect(cdBtn?.textContent).toContain('Triệu tập lại sau 8 tháng 12 ngày');
 
     // summon.enabled false -> no button even when absent
-    useGameStore.setState({
-      pilot: readyPilot,
-      adminConfig: makeMerchantAdmin({ summonEnabled: false }),
+    act(() => {
+      useGameStore.setState({
+        pilot: readyPilot,
+        adminConfig: makeMerchantAdmin({ summonEnabled: false }),
+      });
     });
     renderEl(createElement(CommandIntelTab));
     expect(
@@ -389,9 +398,11 @@ describe('FOE-3b Intel Merchant UI', () => {
         { id: 'it-leader', kind: 'leader', priceCr: 500000, priceWp: 3000 },
       ],
     };
-    useGameStore.setState({
-      pilot: presentPilot,
-      adminConfig: makeMerchantAdmin({ summonEnabled: true }),
+    act(() => {
+      useGameStore.setState({
+        pilot: presentPilot,
+        adminConfig: makeMerchantAdmin({ summonEnabled: true }),
+      });
     });
     renderEl(createElement(CommandIntelTab));
     expect(
@@ -442,7 +453,9 @@ describe('FOE-3b Intel Merchant UI', () => {
       lastRollDay: 10,
       items: [],
     };
-    useGameStore.setState({ pilot: absentPilot });
+    act(() => {
+      useGameStore.setState({ pilot: absentPilot });
+    });
     renderEl(createElement(CommandView));
     expect(
       container!.querySelector('[data-testid="command-tab-intel-dot"]')
@@ -452,9 +465,11 @@ describe('FOE-3b Intel Merchant UI', () => {
     ).toBeNull();
 
     // Switch OFF even if present -> nothing rendered
-    useGameStore.setState({
-      pilot,
-      adminConfig: makeMerchantAdmin({ enabled: false }),
+    act(() => {
+      useGameStore.setState({
+        pilot,
+        adminConfig: makeMerchantAdmin({ enabled: false }),
+      });
     });
     renderEl(createElement(CommandView));
     expect(

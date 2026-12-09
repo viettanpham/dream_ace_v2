@@ -7,4 +7,4 @@
 - [x] ITEM 3 — Merchant event chips on the card (`merchantUpgradePct` / `merchantExtraItems`)
 - [x] ITEM 4 — No-merchant card (`pauseUntilDay`, `summonIntelMerchant()`, cooldown text, `summon.enabled`)
 - [x] ITEM 5 — `CommandView` tab chip dot (`command-tab-intel-dot`) + `CommandOverviewTab` present line (`→ Xem`)
-- [ ] TESTS & CHECKS — `src/components/__tests__/foe3b.test.tsx` (4 tests) + `cmd1a.test.tsx` + `npx tsc --noEmit` + `CODEMAP.md` + `FOE-3b.report.md`
+- [x] TESTS & CHECKS — `src/components/__tests__/foe3b.test.tsx` (4 tests) + `cmd1a.test.tsx` + `npx tsc --noEmit` + `CODEMAP.md` + `FOE-3b.report.md`
