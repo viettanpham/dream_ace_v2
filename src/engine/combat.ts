@@ -28,6 +28,13 @@ import {
   processRegistryTickEffects,
   tickStatusDurations,
 } from './statusEngine';
+import {
+  BOSS_STUN_RESIST_CD_ID,
+  BOSS_STUN_RESIST_ID,
+  getBossStunResistRule,
+  makeBossStunResistStatus,
+  sanitizeStunConfig,
+} from './stunConfig';
 
 export { displayUnitName };
 import {
@@ -581,8 +588,18 @@ function resolveUnitActionCore(
         skillCooldowns: decrementCooldowns(nextUnits[actorIdx].skillCooldowns),
       };
 
-  // Capture whether shield_break is active on this own turn before status tick decrements it
+  // Capture whether shield_break or stun (CC02) is active on this own turn before status tick decrements it
   const shieldBreakAtTurnStart = hasStatus(actor, 'shield_break');
+  const stunCfg = sanitizeStunConfig(adminConfig?.stun);
+  const stunnedAtTurnStart =
+    !skipTurnStartTicks &&
+    stunCfg.enabled &&
+    actor.statuses.some(
+      (s) =>
+        s.type === 'registry_effect' &&
+        s.registryId === 'CC02' &&
+        s.turnsRemaining > 0
+    );
   const shieldRegenCfg = sanitizeShieldRegenConfig(adminConfig?.shieldRegen);
 
   if (!skipTurnStartTicks) {
@@ -828,7 +845,11 @@ function resolveUnitActionCore(
     // Tick down active non-permanent status durations (99 = toggle/until-attack)
     // and grant IMM_CONTROL when a registry-only control effect expires by duration.
     const tickRes = actor.alive
-      ? tickStatusDurations(actor.statuses)
+      ? tickStatusDurations(actor.statuses, {
+          immunityTurnsAfter: stunCfg.enabled
+            ? stunCfg.immunityTurnsAfter
+            : undefined,
+        })
       : { statuses: [], expiredRegistryControls: [], expiredStatuses: [] };
     actor = {
       ...actor,
@@ -837,6 +858,7 @@ function resolveUnitActionCore(
     if (actor.alive && tickRes.expiredStatuses.length > 0) {
       for (const exp of tickRes.expiredStatuses) {
         if (exp.type === 'charging') continue;
+        if (exp.registryId === BOSS_STUN_RESIST_CD_ID) continue;
         logs.push({
           id: nextId('log'),
           round,
@@ -852,6 +874,46 @@ function resolveUnitActionCore(
         });
       }
     }
+    // Boss re-buffs "Kháng tê liệt" once cooldown has passed AND boss is not stunned
+    if (actor.alive && actor.isBoss && stunCfg.enabled) {
+      const bossRule = getBossStunResistRule(stunCfg, actor);
+      const hasBossResist = actor.statuses.some(
+        (s) => s.registryId === BOSS_STUN_RESIST_ID
+      );
+      const hasBossCd = actor.statuses.some(
+        (s) => s.registryId === BOSS_STUN_RESIST_CD_ID
+      );
+      const stillStunned = actor.statuses.some(
+        (s) =>
+          s.type === 'registry_effect' &&
+          s.registryId === 'CC02' &&
+          s.turnsRemaining > 0
+      );
+      if (
+        bossRule.maxStacks > 0 &&
+        !hasBossResist &&
+        !hasBossCd &&
+        !stunnedAtTurnStart &&
+        !stillStunned
+      ) {
+        actor = {
+          ...actor,
+          statuses: [...actor.statuses, makeBossStunResistStatus(bossRule.maxStacks)],
+        };
+        logs.push({
+          id: nextId('log'),
+          round,
+          actorName: displayUnitName(actor, 'ally'),
+          actorSide: actor.side,
+          tag: 'STATUS',
+          templateKey: 'log.bossStunResistRestored',
+          params: {
+            actor: displayUnitName(actor, 'ally'),
+            stacks: bossRule.maxStacks,
+          },
+        });
+      }
+    }
   }
   nextUnits[actorIdx] = actor;
 
@@ -863,6 +925,43 @@ function resolveUnitActionCore(
       fxEvent: null,
       destroyedUnitIds,
       soundCue: 'destroy',
+    };
+  }
+
+  // ---- STUN (CC02): unit loses its own turn ----
+  if (stunnedAtTurnStart) {
+    const actorDisplay = displayUnitName(actor, 'ally');
+    logs.push({
+      id: nextId('log'),
+      round,
+      actorName: actorDisplay,
+      actorSide: actor.side,
+      tag: 'STATUS',
+      templateKey: 'log.stunnedSkip',
+      params: {
+        actor: actorDisplay,
+      },
+    });
+    popups.push({
+      id: nextId('pop'),
+      unitId: actor.id,
+      text: 'STUNNED',
+      tone: 'status',
+    });
+    events.push({
+      id: nextId('ev'),
+      round,
+      turn: 0,
+      actorId: actor.id,
+      type: 'stunned',
+    });
+    return {
+      updatedUnits: nextUnits,
+      logEntries: logs,
+      popups,
+      fxEvent: null,
+      destroyedUnitIds,
+      soundCue: 'defend',
     };
   }
 

@@ -29,6 +29,7 @@ import type {
 } from '../types/game';
 import type { BattleUnitEventModifiers } from './events';
 import { getRowModifier } from './formation';
+import { createInitialBossStunStatuses } from './stunConfig';
 import {
   applyPilotBuffsToPassives,
   type GearPassiveBonuses,
@@ -473,7 +474,14 @@ export function buildCombatUnit(params: {
     sp: derived.maxSp,
     isDefending: false,
     alive: true,
-    statuses: [],
+    statuses: createInitialBossStunStatuses(
+      {
+        isBoss: Boolean(params.isBoss),
+        archetype: params.archetype,
+        id: params.id,
+      },
+      params.adminConfig
+    ),
     ...(evMods && evMods.damagePct !== 0 ? { eventDamagePct: evMods.damagePct } : {}),
     animState: 'idle',
   };

@@ -888,7 +888,7 @@
       "effectKind": "spec",
       "effects": [
         { "kind": "damage", "powerMultiplier": 0.7 },
-        { "kind": "apply_status", "statusId": "CC04", "duration": 1 }
+        { "kind": "apply_status", "statusId": "CC02", "duration": 1 }
       ],
       "registryTag": "sys"
     },

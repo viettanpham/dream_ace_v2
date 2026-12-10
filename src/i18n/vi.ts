@@ -572,7 +572,7 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
     'Tăng +15% sát thương cho toàn bộ đồng minh trong 3 lượt.',
   'skill.int_ion_net.name': 'Lưới ion',
   'skill.int_ion_net.desc':
-    'Gây 70% sát thương, Khóa kỹ năng mục tiêu trong 1 lượt.',
+    'Gây 70% sát thương, gây Tê liệt mục tiêu trong 1 lượt (mất lượt tiếp theo).',
   'skill.int_slow_pulse.name': 'Xung làm chậm',
   'skill.int_slow_pulse.desc':
     'Làm chậm -30% tốc độ toàn bộ kẻ địch trong 2 lượt.',
@@ -6975,4 +6975,50 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.intelMerchant.summonOffEx': 'Đang tắt nút triệu tập thương nhân.',
   'admin.intelMerchant.eventsNote':
     'Sự kiện Ngày hội do thám / Cuộc thi trinh sát chỉnh ở mục Sự kiện',
+
+  // STUN-1 (CC02 Stun + Boss Stun Resist + Admin)
+  'battle.stunnedTurn': 'Tê liệt — mất lượt',
+  'log.stunnedSkip': '{actor} bị Tê liệt — mất lượt',
+  'log.controlResistedBoss': '{target} kháng {status} (còn {remaining})',
+  'log.bossStunResistRestored': '{actor} hồi Kháng tê liệt x{stacks}',
+  'popup.stunned': 'TÊ LIỆT',
+  'popup.resist': 'KHÁNG',
+  'popup.imm_control': 'MIỄN KHỐNG CHẾ',
+  'admin.stun.sectionTitle': 'Tê liệt (CC02)',
+  'admin.stun.sectionDesc':
+    'Bật/tắt hiệu ứng Tê liệt mất lượt, miễn khống chế sau đó và kháng tê liệt cho Boss.',
+  'admin.stun.enabledLabel': 'Bật luật Tê liệt (CC02)',
+  'admin.stun.enabledDesc':
+    'Đơn vị bị Tê liệt mất lượt hành động tiếp theo; Boss khởi đầu với lớp Kháng tê liệt.',
+  'admin.stun.resetBtn': 'Đặt lại mặc định',
+  'admin.stun.immunityTurnsLabel': 'Số lượt Miễn khống chế sau Tê liệt',
+  'admin.hint.stun.immunityTurnsAfter':
+    'Số lượt tự thân mà mục tiêu được Miễn khống chế sau khi hết Tê liệt (0 = không miễn).',
+  'admin.stun.immunityTurnsEx':
+    'Hết Tê liệt → Miễn khống chế trong {turns} lượt tiếp theo (không thể bị Tê liệt liên tiếp).',
+  'admin.stun.immunityTurnsOffEx':
+    '0 lượt: không cấp Miễn khống chế sau khi hết Tê liệt.',
+  'admin.stun.bossDefaultTitle': 'Kháng tê liệt mặc định cho Boss',
+  'admin.stun.bossSummaryEx':
+    'Boss {stacks} lớp kháng: {stacks} lần Tê liệt đầu bị kháng; hết lớp thì dính được; hồi đủ {stacks} lớp sau {cooldown} lượt',
+  'admin.stun.maxStacksLabel': 'Số lớp Kháng tê liệt',
+  'admin.hint.stun.maxStacks':
+    'Số lần Tê liệt đầu tiên mà Boss tự động kháng khi bắt đầu trận (0 = không có kháng).',
+  'admin.stun.maxStacksEx':
+    'Bắt đầu trận với Kháng tê liệt x{stacks} (lần thứ {nextHit} mới dính).',
+  'admin.stun.cooldownTurnsLabel': 'Số lượt hồi Kháng tê liệt',
+  'admin.hint.stun.cooldownTurns':
+    'Số lượt tự thân của Boss sau khi cạn lớp kháng để hồi đủ lại khi không bị Tê liệt.',
+  'admin.stun.cooldownTurnsEx':
+    'Cạn lớp kháng → chờ {cooldown} lượt tự thân (và hết Tê liệt) để hồi đủ lớp.',
+  'admin.stun.perBossTitle': 'Thiết lập riêng theo từng loại Boss',
+  'admin.hint.stun.perBoss':
+    'Ghi đè số lớp kháng và thời gian hồi cho từng bossId cụ thể.',
+  'admin.stun.bossIdCol': 'Mã Boss (bossId)',
+  'admin.stun.maxStacksShort': 'Số lớp kháng',
+  'admin.stun.cooldownShort': 'Lượt hồi',
+  'admin.stun.addRowBtn': 'Thêm Boss',
+  'admin.stun.removeRowBtn': 'Xóa',
+  'admin.stun.perBossEmpty':
+    'Chưa có cấu hình riêng; mọi Boss đang dùng mức mặc định ở trên.',
 };

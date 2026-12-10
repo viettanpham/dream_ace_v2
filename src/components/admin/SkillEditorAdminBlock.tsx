@@ -215,11 +215,14 @@ export function getAllowedStatusesForTarget(
   effectTarget?: 'skill' | 'self'
 ) {
   const ally = isAllyTarget(targetType, effectTarget);
-  return STATUS_EFFECTS.filter((entry) =>
-    ally
+  return STATUS_EFFECTS.filter((entry) => {
+    if (entry.id === 'BOSS_STUN_RESIST' || entry.id === 'BOSS_STUN_RESIST_CD') {
+      return false;
+    }
+    return ally
       ? entry.polarity === 'buff' || entry.polarity === 'neutral'
-      : entry.polarity === 'debuff' || entry.polarity === 'neutral'
-  );
+      : entry.polarity === 'debuff' || entry.polarity === 'neutral';
+  });
 }
 
 export function getLearnedClassesForSkill(

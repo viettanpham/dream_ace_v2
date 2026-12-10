@@ -671,6 +671,8 @@ export function resolveSkillSpecs(
           value: mag,
           sourceId: currentActor.id,
           sourceSkillId: skill.id,
+          adminConfig: ctx?.adminConfig ?? undefined,
+          targetUnit: currentTarget,
           logContext: {
             round,
             targetName: maskedTargetName,
@@ -686,7 +688,10 @@ export function resolveSkillSpecs(
           popups.push({
             id: nextId('pop'),
             unitId: currentTarget.id,
-            text: `RESIST ${entry.nameEn}`,
+            text:
+              applyRes.resistReason === 'immunity'
+                ? 'IMM_CONTROL_RESIST'
+                : 'RESIST',
             tone: 'status',
           });
           if (applyRes.logEntry) {
@@ -697,7 +702,7 @@ export function resolveSkillSpecs(
         popups.push({
           id: nextId('pop'),
           unitId: currentTarget.id,
-          text: entry.nameEn,
+          text: entry.id === 'CC02' ? 'STUNNED' : entry.nameEn,
           tone: entry.polarity === 'buff' ? 'buff' : 'status',
         });
         logs.push({

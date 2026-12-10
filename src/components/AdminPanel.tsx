@@ -48,6 +48,7 @@ import { BattleSizeAdminBlock } from './admin/BattleSizeAdminBlock';
 import { AdminFieldHint } from './admin/AdminFieldHint';
 import { FrameFxAdminBlock } from './admin/FrameFxAdminBlock';
 import { ReinforcementsAdminBlock } from './admin/ReinforcementsAdminBlock';
+import { StunAdminBlock } from './admin/StunAdminBlock';
 import { ContentSourceAdminBlock } from './admin/ContentSourceAdminBlock';
 import {
   BaseLifeBuildingsBlock,
@@ -3364,6 +3365,18 @@ export function AdminPanel() {
                   description={t('admin.reinforcements.sectionDesc')}
                 >
                   <ReinforcementsAdminBlock
+                    adminConfig={adminConfig}
+                    adminUpdateConfig={adminUpdateConfig}
+                    t={t}
+                  />
+                </AdminSection>
+
+                <AdminSection
+                  id="stun"
+                  title={t('admin.stun.sectionTitle')}
+                  description={t('admin.stun.sectionDesc')}
+                >
+                  <StunAdminBlock
                     adminConfig={adminConfig}
                     adminUpdateConfig={adminUpdateConfig}
                     t={t}

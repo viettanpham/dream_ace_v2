@@ -632,6 +632,13 @@ export const ADMIN_SECTION_META: Record<string, AdminSectionMetaEntry> = {
     titleKey: 'admin.reinforcements.sectionTitle',
     descKey: 'admin.reinforcements.sectionDesc',
   },
+  stun: {
+    icon: ShieldAlert,
+    group: 'battle-rules',
+    tab: 'battle',
+    titleKey: 'admin.stun.sectionTitle',
+    descKey: 'admin.stun.sectionDesc',
+  },
   'turn-phase': {
     icon: Timer,
     group: 'battle-rules',

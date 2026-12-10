@@ -82,6 +82,11 @@ import {
   sanitizeSectorSizeRanges,
 } from './battleSize';
 import {
+  cloneStunConfig,
+  DEFAULT_STUN_CONFIG,
+  sanitizeStunConfig,
+} from './stunConfig';
+import {
   DEFAULT_CARD_POPUP_END_SCALE_PCT,
   DEFAULT_CARD_POPUP_FLIGHT_DIR,
   DEFAULT_CARD_POPUP_FLIGHT_MS,
@@ -1092,6 +1097,7 @@ export function createDefaultAdminConfig(): AdminConfig {
     eventCaps: cloneDefaultEventCaps(),
     eventTimezone: DEFAULT_EVENT_TIMEZONE,
     reinforcements: cloneReinforcementsConfig(DEFAULT_REINFORCEMENTS_CONFIG),
+    stun: cloneStunConfig(DEFAULT_STUN_CONFIG),
     worldTime: cloneWorldTimeConfig(DEFAULT_WORLD_TIME_CONFIG),
     threat: {
       ...cloneThreatConfig(DEFAULT_THREAT_CONFIG),
@@ -2302,6 +2308,7 @@ export function migrateSaveData(
     eventCaps: sanitizeEventCaps(rawAdmin.eventCaps),
     eventTimezone: sanitizeEventTimezone(rawAdmin.eventTimezone),
     reinforcements: sanitizeReinforcementsConfig(rawAdmin.reinforcements),
+    stun: sanitizeStunConfig(rawAdmin.stun),
     worldTime: sanitizeWorldTimeConfig(rawAdmin.worldTime),
     threat: (() => {
       const migratedThreat = sanitizeThreatConfig(rawAdmin.threat);

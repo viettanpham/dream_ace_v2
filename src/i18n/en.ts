@@ -570,7 +570,7 @@ export const EN_TRANSLATIONS = {
     'Increases Damage by +15% for all allies for 3 turns.',
   'skill.int_ion_net.name': 'Ion Net',
   'skill.int_ion_net.desc':
-    'Deals 70% damage and Silences the target for 1 turn.',
+    'Deals 70% damage and Stuns the target for 1 turn (loses next turn).',
   'skill.int_slow_pulse.name': 'Slow Pulse',
   'skill.int_slow_pulse.desc':
     'Slows all enemies by -30% Speed for 2 turns.',
@@ -6977,6 +6977,52 @@ export const EN_TRANSLATIONS = {
   'admin.intelMerchant.summonOffEx': 'Summon button is currently disabled.',
   'admin.intelMerchant.eventsNote':
     'Intel Fair / Recon Contest events are configured in the Events section',
+
+  // STUN-1 (CC02 Stun + Boss Stun Resist + Admin)
+  'battle.stunnedTurn': 'Stunned — loses turn',
+  'log.stunnedSkip': '{actor} is Stunned — loses turn',
+  'log.controlResistedBoss': '{target} resisted {status} ({remaining} left)',
+  'log.bossStunResistRestored': '{actor} restored Stun Resist x{stacks}',
+  'popup.stunned': 'STUNNED',
+  'popup.resist': 'RESIST',
+  'popup.imm_control': 'CC IMMUNE',
+  'admin.stun.sectionTitle': 'Stun (CC02)',
+  'admin.stun.sectionDesc':
+    'Toggle turn-skip Stun (CC02), post-stun control immunity, and Boss Stun Resist.',
+  'admin.stun.enabledLabel': 'Enable Stun (CC02) rule',
+  'admin.stun.enabledDesc':
+    'Stunned units lose their next turn; Bosses start battle with Stun Resist stacks.',
+  'admin.stun.resetBtn': 'Reset defaults',
+  'admin.stun.immunityTurnsLabel': 'Control immunity turns after Stun',
+  'admin.hint.stun.immunityTurnsAfter':
+    'Own turns of Control Immunity granted when Stun expires (0 = none).',
+  'admin.stun.immunityTurnsEx':
+    'After Stun expires → Control Immunity for {turns} own turn(s) (prevents chain-stun).',
+  'admin.stun.immunityTurnsOffEx':
+    '0 turns: no Control Immunity granted after Stun expires.',
+  'admin.stun.bossDefaultTitle': 'Default Boss Stun Resist',
+  'admin.stun.bossSummaryEx':
+    'Boss {stacks} resist stacks: first {stacks} Stuns resisted; vulnerable at 0; restores {stacks} stacks after {cooldown} turns',
+  'admin.stun.maxStacksLabel': 'Max Stun Resist stacks',
+  'admin.hint.stun.maxStacks':
+    'Initial Stun hits a Boss resists at battle start (0 = no resist buff).',
+  'admin.stun.maxStacksEx':
+    'Starts battle with Stun Resist x{stacks} (hit #{nextHit} lands).',
+  'admin.stun.cooldownTurnsLabel': 'Stun Resist cooldown (turns)',
+  'admin.hint.stun.cooldownTurns':
+    'Boss own turns after stacks hit 0 before restoring full stacks while not stunned.',
+  'admin.stun.cooldownTurnsEx':
+    'At 0 stacks → waits {cooldown} own turn(s) (and not stunned) to restore full stacks.',
+  'admin.stun.perBossTitle': 'Per-Boss Overrides',
+  'admin.hint.stun.perBoss':
+    'Override resist stacks and cooldown for a specific bossId.',
+  'admin.stun.bossIdCol': 'Boss ID (bossId)',
+  'admin.stun.maxStacksShort': 'Resist stacks',
+  'admin.stun.cooldownShort': 'Cooldown',
+  'admin.stun.addRowBtn': 'Add Boss',
+  'admin.stun.removeRowBtn': 'Remove',
+  'admin.stun.perBossEmpty':
+    'No per-boss overrides; all Bosses use the default values above.',
 } as const;
 
 export type TranslationKey = keyof typeof EN_TRANSLATIONS;

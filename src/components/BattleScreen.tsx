@@ -39,6 +39,7 @@ import { getEnrageState } from '../engine/enrage';
 import { getBaseState } from '../engine/mapWorld';
 import { canUnitUseSkill } from '../engine/skills';
 import { getBattleSupplyRows } from '../engine/supplies';
+import { isUnitStunned } from '../engine/stunConfig';
 import { sanitizeTurnPhaseConfig } from '../engine/turnPhase';
 import {
   getAutoStopReasonLabel,
@@ -713,12 +714,18 @@ export function BattleScreen() {
   const isPlayerCharging = Boolean(
     activeUnit?.isPlayer && activeUnit.alive && hasStatus(activeUnit, 'charging')
   );
+  const isPlayerStunned = Boolean(
+    activeUnit?.isPlayer &&
+      activeUnit.alive &&
+      isUnitStunned(activeUnit, adminConfig)
+  );
   const isPlayerTurn = Boolean(
     battle &&
       !battle.summary &&
       activeUnit?.isPlayer &&
       activeUnit.alive &&
-      !isPlayerCharging
+      !isPlayerCharging &&
+      !isPlayerStunned
   );
 
   const battleSupplyView = useMemo(
@@ -3136,7 +3143,14 @@ export function BattleScreen() {
                   {/* Turn Status + Active Locks */}
                   <div className="flex flex-wrap items-center justify-between gap-2 text-[13px] px-1">
                     <div className="font-semibold truncate">
-                      {isPlayerCharging ? (
+                      {isPlayerStunned ? (
+                        <span
+                          data-testid="battle-stunned-turn-label"
+                          className="text-rose-300"
+                        >
+                          {t('battle.stunnedTurn')}
+                        </span>
+                      ) : isPlayerCharging ? (
                         <span className="text-amber-300">
                           {t('battle.chargingTurn')}
                         </span>

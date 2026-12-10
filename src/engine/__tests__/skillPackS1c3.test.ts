@@ -232,7 +232,7 @@ describe('TASK S1c-3: 6 class spec actives + generic AI pick + status logs', () 
     const buffedAtkHit = resolveUnitAction([strBuffed, enemy1], strBuffed.id, 'attack', enemy1.id, 1, undefined, createMulberry32(77));
     expect(buffedAtkHit.updatedUnits[1].hp).toBeLessThan(baseAtkHit.updatedUnits[1].hp);
 
-    // 2c. int_ion_net: damage + CC04 Silence (swapped from unwired CC02) blocks target's active skills
+    // 2c. int_ion_net: damage + CC02 Stun skips target's next own turn
     const inter = makeUnit('p_int', 'ally', {
       classId: 'interceptor',
       equippedSkillIds: ['int_ion_net', 'int_slow_pulse'],
@@ -248,13 +248,22 @@ describe('TASK S1c-3: 6 class spec actives + generic AI pick + status logs', () 
       rng,
       'int_ion_net'
     );
-    const e1Silenced = ionRes.updatedUnits.find((u) => u.id === enemy1.id)!;
-    expect(e1Silenced.hp).toBeLessThan(1000);
-    expect(e1Silenced.statuses.some((s) => s.type === 'silence')).toBe(true);
-    expect(canUnitUseSkill(e1Silenced, 'str_hotload_shells')).toMatchObject({
-      canUse: false,
-      reason: 'silenced',
-    });
+    const e1Stunned = ionRes.updatedUnits.find((u) => u.id === enemy1.id)!;
+    expect(e1Stunned.hp).toBeLessThan(1000);
+    expect(e1Stunned.statuses.some((s) => s.registryId === 'CC02')).toBe(true);
+    const stunnedTurn = resolveUnitAction(
+      [inter, e1Stunned, enemy2],
+      e1Stunned.id,
+      'attack',
+      inter.id,
+      2,
+      undefined,
+      rng
+    );
+    expect(
+      stunnedTurn.logEntries.some((l) => l.templateKey === 'log.stunnedSkip')
+    ).toBe(true);
+    expect(stunnedTurn.updatedUnits.find((u) => u.id === inter.id)!.hp).toBe(inter.hp);
 
     // 2d. int_slow_pulse: DB05 Slow lowers speed on all enemies
     const spdBefore = getEffectiveUnitSpeed(enemy1);

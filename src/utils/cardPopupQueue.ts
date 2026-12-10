@@ -586,7 +586,7 @@ export function getCardPopupArrow(
   if (/^BURN\s+-\d+$/i.test(trimmed)) {
     return null;
   }
-  if (/^(?:(?:SIEGE|FORTRESS)\s+(?:ON|OFF)|COUNTER READY)$/i.test(trimmed)) {
+  if (/^(?:(?:SIEGE|FORTRESS)\s+(?:ON|OFF)|COUNTER READY|RESIST|IMM_CONTROL_RESIST)$/i.test(trimmed)) {
     return null;
   }
   if (/^REGEN\s+[+-]?\d+%$/i.test(trimmed)) {
@@ -618,6 +618,7 @@ export type CardPopupIconKind =
   | 'vuln'
   | 'regen'
   | 'lock'
+  | 'stunned'
   | 'counter'
   | 'flash'
   | 'stealth'
@@ -695,6 +696,9 @@ const NAMED_POPUP_TABLE: Record<
   'SHD CRACK': { key: 'popup.shd_crack', iconKind: 'shd_crack' },
   SLOW: { key: 'popup.slow', iconKind: 'slow' },
   SILENCED: { key: 'popup.silenced', iconKind: 'silenced' },
+  STUNNED: { key: 'popup.stunned', iconKind: 'stunned' },
+  RESIST: { key: 'popup.resist', iconKind: 'shield' },
+  IMM_CONTROL_RESIST: { key: 'popup.imm_control', iconKind: 'shield' },
   'REDLINE FURY!': { key: 'popup.redline_fury', iconKind: 'splash' },
   BURN: { key: 'popup.burn', iconKind: 'burn' },
   'CHARGING...': { key: 'popup.charging', iconKind: 'boost', trailingIconKind: 'boost' },
@@ -1015,6 +1019,7 @@ export function getCardPopupSymbol(
     case 'regen':
       return getCatalogRow('BF09', iconMods)?.symbol ?? 'health_cross';
     case 'lock':
+    case 'stunned':
       return getCatalogRow('CC02', iconMods)?.symbol ?? 'lock';
     case 'counter':
       return getCatalogRow('SS14', iconMods)?.symbol ?? 'undo';

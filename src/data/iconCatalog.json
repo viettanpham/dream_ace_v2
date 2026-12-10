@@ -87,6 +87,7 @@
   { "id": "CC11", "nameVi": "Lộ diện", "group": "CC", "symbol": "visibility", "color": "#EF9F27", "kind": "normal", "tag": "sys" },
   { "id": "CC12", "nameVi": "Bảo vệ", "group": "CC", "symbol": "shield_person", "color": "#378ADD", "kind": "normal", "tag": "sys" },
   { "id": "CC13", "nameVi": "Bị bắn rơi", "group": "CC", "symbol": "close", "color": "#E24B4A", "kind": "normal", "tag": "sys" },
+  { "id": "IMM01", "nameVi": "Miễn khống chế", "group": "IMM", "symbol": "lock", "color": "#94A3B8", "kind": "normal", "tag": "sys", "slashOverlay": true },
   { "id": "EV01", "nameVi": "Tấn công căn cứ", "group": "EV", "symbol": "castle", "color": "#E24B4A", "kind": "normal", "tag": "sys" },
   { "id": "EV02", "nameVi": "Phòng thủ căn cứ", "group": "EV", "symbol": "fort", "color": "#378ADD", "kind": "normal", "tag": "sys" },
   { "id": "EV03", "nameVi": "Chiếm căn cứ", "group": "EV", "symbol": "flag", "color": "#EF9F27", "kind": "normal", "tag": "sys" },

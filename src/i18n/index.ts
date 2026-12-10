@@ -1291,10 +1291,24 @@ function formatCombatLogBody(
 
     case 'log.controlResisted': {
       const registryId = p.registryId ? String(p.registryId) : undefined;
+      const statusName = getStatusDisplayName(lang, 'registry_effect', registryId);
+      if (p.remainingStacks !== undefined && p.remainingStacks !== null) {
+        return translate(lang, 'log.controlResistedBoss', {
+          target: resolveLogUnitName(lang, p.target ?? entry.actorName ?? ''),
+          status: statusName,
+          remaining: Number(p.remainingStacks),
+        });
+      }
       return translate(lang, 'log.controlResisted', {
-        status: getStatusDisplayName(lang, 'registry_effect', registryId),
+        status: statusName,
       });
     }
+
+    case 'log.bossStunResistRestored':
+      return translate(lang, 'log.bossStunResistRestored', {
+        actor: resolveLogUnitName(lang, p.actor ?? entry.actorName ?? ''),
+        stacks: Number(p.stacks ?? 1),
+      });
 
     case 'log.statusExpired': {
       const status = String(p.status ?? 'registry_effect') as StatusEffectType;
@@ -1444,6 +1458,11 @@ function formatCombatLogBody(
     case 'log.silencedBlocked':
       return translate(lang, 'log.silencedBlocked', {
         actor: resolveLogUnitName(lang, p.actor ?? ''),
+      });
+
+    case 'log.stunnedSkip':
+      return translate(lang, 'log.stunnedSkip', {
+        actor: resolveLogUnitName(lang, p.actor ?? entry.actorName ?? ''),
       });
 
     case 'log.wingmanChat': {

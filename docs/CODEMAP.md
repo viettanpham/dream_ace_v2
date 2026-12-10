@@ -1180,3 +1180,23 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/i18n/en.ts — FOE-3c updated `admin.hint.nation-switches.intelMerchant` and added `admin.nationSection.intelMerchant.*`, `admin.intelMerchant.*`, `admin.hint.intelMerchant.*`
 - src/components/__tests__/foe3c.test.tsx — FOE-3c added 3 tests (switch toggle -> `nation.switches.intelMerchant`, `basePriceCr` live price rows, weights 70/40/5 UI warning w/ engine sum=100 repair intact)
 
+- src/types/game.ts — STUN-1 added `'stunned'` `BattleEventType`, `'log.stunnedSkip'`/`'log.bossStunResistRestored'` `CombatLogTemplateKey`, `CombatUnit.bossId`, `'IMM'` `IconCatalogGroupId`, `IconCatalogRow.slashOverlay`, `StunConfig`/`StunBossResistConfig`/`AdminConfig.stun`
+- src/engine/stunConfig.ts — STUN-1 new module (`BOSS_STUN_RESIST_ID`, `BOSS_STUN_RESIST_CD_ID`, `DEFAULT_STUN_CONFIG`, `sanitizeStunConfig`, `getBossStunResistRule`, `isUnitStunned`, `createInitialBossStunStatuses`)
+- src/engine/combat.ts — STUN-1 captured `stunnedAtTurnStart` before ticks in `resolveUnitActionCore`, passed `immunityTurnsAfter`, restored boss stun resist after cooldown, skipped stunned actions w/ `log.stunnedSkip` & `'stunned'` event/popup
+- src/engine/statusEngine.ts — STUN-1 enforced `IMM_CONTROL` priority before boss resist stacks in `applyStatusWithMeta` (decrement/remove/start CD, `remainingStacks` log), added configurable `immunityTurnsAfter` in `tickStatusDurations`
+- src/engine/skillSpecs.ts — STUN-1 forwarded `adminConfig`/`targetUnit` into `applyStatusWithMeta` and emitted `STUNNED`/`RESIST`/`IMM_CONTROL_RESIST` popups
+- src/engine/combatStats.ts — STUN-1 initialized `BOSS_STUN_RESIST` stacks via `createInitialBossStunStatuses` in `buildCombatUnit`
+- src/engine/migration.ts — STUN-1 added `stun` defaults & `sanitizeStunConfig` in `createDefaultAdminConfig`/`migrateSaveData` (`CURRENT_SAVE_VERSION` stays 16)
+- src/store/useGameStore.ts — STUN-1 auto-advanced stunned player turns in `performAiTurn` (bypassing NPC supply use) and sanitized `adminConfig.stun`
+- src/components/BattleScreen.tsx — STUN-1 computed `isPlayerStunned` (excluded from `isPlayerTurn` so AUTO-off auto-advances) and rendered disabled `battle.stunnedTurn` action-bar label
+- src/data/iconCatalog.json + src/data/iconCatalog.ts — STUN-1 added single row `IMM01` (`group: 'IMM'`, `symbol: 'lock'`, `slashOverlay: true`) & preserved `slashOverlay`
+- src/data/statusEffects.ts + src/data/statusIconMap.ts — STUN-1 wired `IMM01` onto `IMM_CONTROL`, added `BOSS_STUN_RESIST`/`BOSS_STUN_RESIST_CD` entries, and formatted CC02/IMM_CONTROL/boss resist/CD chip text
+- src/components/CatalogIcon.tsx + src/components/StatusChip.tsx — STUN-1 rendered diagonal slash overlay for `slashOverlay` icons and stack badge on `BOSS_STUN_RESIST`
+- src/utils/cardPopupQueue.ts + src/utils/combatLogFormat.ts + src/i18n/index.ts — STUN-1 added `'stunned'` icon & `STUNNED`/`RESIST`/`IMM_CONTROL_RESIST` popups, plus `log.stunnedSkip`/`log.controlResistedBoss`/`log.bossStunResistRestored` formatting
+- src/data/skills.json — STUN-1 restored `int_ion_net` `apply_status` to `CC02`
+- src/components/admin/SkillEditorAdminBlock.tsx — STUN-1 excluded internal `BOSS_STUN_RESIST`/`BOSS_STUN_RESIST_CD` from `getAllowedStatusesForTarget` while keeping `CC02` selectable
+- src/components/admin/StunAdminBlock.tsx + src/components/admin/adminSectionMeta.ts + src/components/AdminPanel.tsx — STUN-1 added collapsed `<AdminSection id="stun">` (`"Tê liệt (CC02)"`) with switch, `immunityTurnsAfter`, boss defaults, and per-boss override table w/ live examples
+- src/i18n/vi.ts + src/i18n/en.ts — STUN-1 updated `skill.int_ion_net.desc` and added `battle.stunnedTurn`, `log.stunnedSkip`/`controlResistedBoss`/`bossStunResistRestored`, `popup.*`, `admin.stun.*`, `admin.hint.stun.*`
+- src/engine/__tests__/stun1.test.ts + src/engine/__tests__/skillPackS1c3.test.ts — STUN-1 added 5 unit tests and updated `int_ion_net` assertion in `skillPackS1c3.test.ts:235-266` from `silence` to `CC02`
+
+

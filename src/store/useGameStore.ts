@@ -110,6 +110,7 @@ import {
   sanitizeRewardSoftCapUnits,
   sanitizeSectorSizeRanges,
 } from '../engine/battleSize';
+import { isUnitStunned, sanitizeStunConfig } from '../engine/stunConfig';
 import {
   evaluateTurnPhaseAfterAction,
   sanitizeTurnPhaseConfig,
@@ -7478,11 +7479,13 @@ export const useGameStore = create<GameStoreState>()(
           return;
         }
 
-        // If player is mid-Charge Shot, auto-release their charged attack immediately!
+        // If player is mid-Charge Shot or Stunned (CC02), auto-resolve their turn immediately!
         const playerIsCharging =
           activeUnit.isPlayer &&
           activeUnit.statuses.some((s) => s.type === 'charging');
-        if (activeUnit.isPlayer && !playerIsCharging) return;
+        const actorIsStunned = isUnitStunned(activeUnit, state.adminConfig);
+        const playerIsStunned = activeUnit.isPlayer && actorIsStunned;
+        if (activeUnit.isPlayer && !playerIsCharging && !playerIsStunned) return;
 
         const skipVisualFx = state.skipAnimations;
         const muteSound = state.skipAnimations || state.battleSpeed >= 10;
@@ -7493,6 +7496,7 @@ export const useGameStore = create<GameStoreState>()(
         const npcCfg = sanitizeNpcSupplyConfig(state.adminConfig?.npcSupply);
         if (
           !playerIsCharging &&
+          !actorIsStunned &&
           !activeUnit.isPlayer &&
           !(activeUnit.isStructure && !activeUnit.isBoss) &&
           workingBattle.npcSupply &&
@@ -7533,7 +7537,12 @@ export const useGameStore = create<GameStoreState>()(
             _stepIdx,
             step2UsedSoFar
           ) =>
-            playerIsCharging
+            playerIsStunned
+              ? {
+                  action: 'defend',
+                  targetId: null,
+                }
+              : playerIsCharging
               ? {
                   action: 'attack',
                   targetId: workingBattle.selectedTargetId,
@@ -9056,6 +9065,9 @@ export const useGameStore = create<GameStoreState>()(
                 ? patch.reinforcements
                 : state.adminConfig.reinforcements
             ),
+            stun: sanitizeStunConfig(
+              patch.stun !== undefined ? patch.stun : state.adminConfig.stun
+            ),
             worldTime: sanitizeWorldTimeConfig(
               patch.worldTime !== undefined
                 ? patch.worldTime
@@ -9838,6 +9850,9 @@ export const useGameStore = create<GameStoreState>()(
               ),
               reinforcements: sanitizeReinforcementsConfig(
                 rawAdmin.reinforcements as AdminConfig['reinforcements']
+              ),
+              stun: sanitizeStunConfig(
+                rawAdmin.stun as AdminConfig['stun']
               ),
               worldTime: sanitizeWorldTimeConfig(rawAdmin.worldTime),
               events: sanitizeGameEvents(rawAdmin.events),

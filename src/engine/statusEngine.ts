@@ -6,6 +6,12 @@ import {
   type StatusEffectEntry,
 } from '../data/statusEffects';
 import {
+  BOSS_STUN_RESIST_ID,
+  getBossStunResistRule,
+  makeBossStunResistCdStatus,
+  sanitizeStunConfig,
+} from './stunConfig';
+import {
   CLOAKED_SHIP_LOG_TOKEN,
   type ActiveStatusEffect,
   type AdminConfig,
@@ -60,12 +66,16 @@ export interface ApplyStatusOptions {
   engineType?: StatusEffectType;
   logContext?: ApplyStatusLogContext;
   onResist?: (entry: StatusEffectEntry) => void;
+  adminConfig?: Partial<AdminConfig>;
+  targetUnit?: Pick<CombatUnit, 'isBoss' | 'bossId' | 'archetype' | 'id'>;
 }
 
 export interface ApplyStatusResult {
   statuses: ActiveStatusEffect[];
   applied: boolean;
   resisted: boolean;
+  resistReason?: 'immunity' | 'boss_resist';
+  remainingStacks?: number;
   resistedEntry?: StatusEffectEntry;
   logEntry?: CombatLogEntry;
 }
@@ -200,6 +210,7 @@ export function applyStatusWithMeta(
   );
 
   // Control immunity applies ONLY to registry-only control effects (silence unchanged).
+  // IMM_CONTROL is checked BEFORE boss resist stacks so no stack is spent while immune.
   if (isRegistryOnly && reg?.controlType) {
     const hasControlImmunity = statuses.some(
       (s) => getStatusKey(s) === IMM_CONTROL_ID && s.turnsRemaining > 0
@@ -226,9 +237,70 @@ export function applyStatusWithMeta(
         statuses,
         applied: false,
         resisted: true,
+        resistReason: 'immunity',
         resistedEntry: reg,
         logEntry,
       };
+    }
+  }
+
+  // Boss "Kháng tê liệt" buff stacks resist CC02 (only when stun is enabled).
+  if (isRegistryOnly && reg?.id === 'CC02') {
+    const stunCfg = sanitizeStunConfig(opts?.adminConfig?.stun);
+    if (stunCfg.enabled) {
+      const bossBuff = statuses.find(
+        (s) => getStatusKey(s) === BOSS_STUN_RESIST_ID && (s.stacks ?? 1) > 0
+      );
+      if (bossBuff) {
+        opts?.onResist?.(reg);
+        const curStacks = Math.max(1, Math.floor(bossBuff.stacks ?? 1));
+        const nextStacks = curStacks - 1;
+        const withoutBossBuff = statuses.filter(
+          (s) => getStatusKey(s) !== BOSS_STUN_RESIST_ID
+        );
+        let nextStatuses: ActiveStatusEffect[];
+        if (nextStacks > 0) {
+          nextStatuses = [
+            ...withoutBossBuff,
+            { ...bossBuff, stacks: nextStacks },
+          ];
+        } else {
+          const rule = getBossStunResistRule(stunCfg, opts?.targetUnit);
+          nextStatuses =
+            rule.cooldownTurns > 0
+              ? [
+                  ...withoutBossBuff,
+                  makeBossStunResistCdStatus(rule.cooldownTurns),
+                ]
+              : withoutBossBuff;
+        }
+        const logEntry: CombatLogEntry | undefined = opts?.logContext
+          ? {
+              id: opts.logContext.nextId
+                ? opts.logContext.nextId('log')
+                : `log_res_boss_${opts.logContext.round}_${reg.id}_${nextStacks}`,
+              round: opts.logContext.round,
+              actorName: opts.logContext.targetName,
+              actorSide: opts.logContext.targetSide,
+              tag: 'STATUS',
+              templateKey: 'log.controlResisted',
+              params: {
+                target: opts.logContext.targetName,
+                registryId: reg.id,
+                remainingStacks: nextStacks,
+              },
+            }
+          : undefined;
+        return {
+          statuses: nextStatuses,
+          applied: false,
+          resisted: true,
+          resistReason: 'boss_resist',
+          remainingStacks: nextStacks,
+          resistedEntry: reg,
+          logEntry,
+        };
+      }
     }
   }
 
@@ -453,7 +525,10 @@ export function getTargetHealReceivedMult(
  * When any registry-only control effect (`controlType`) expires by duration, grants
  * `IMM_CONTROL` (neutral, 1 own turn). Legacy `silence` is untouched.
  */
-export function tickStatusDurations(statuses: ActiveStatusEffect[]): {
+export function tickStatusDurations(
+  statuses: ActiveStatusEffect[],
+  options?: { immunityTurnsAfter?: number }
+): {
   statuses: ActiveStatusEffect[];
   expiredRegistryControls: StatusEffectEntry[];
   expiredStatuses: ActiveStatusEffect[];
@@ -485,9 +560,15 @@ export function tickStatusDurations(statuses: ActiveStatusEffect[]): {
   if (expiredRegistryControls.length > 0) {
     const immEntry = getStatusEntry(IMM_CONTROL_ID);
     if (immEntry) {
-      nextStatuses = applyStatus(nextStatuses, immEntry, {
-        turns: immEntry.durationTurns,
-      });
+      const immTurns =
+        options?.immunityTurnsAfter !== undefined
+          ? Math.max(0, Math.floor(options.immunityTurnsAfter))
+          : immEntry.durationTurns;
+      if (immTurns > 0) {
+        nextStatuses = applyStatus(nextStatuses, immEntry, {
+          turns: immTurns,
+        });
+      }
     }
   }
 

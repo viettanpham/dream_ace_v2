@@ -1756,6 +1756,7 @@ export interface CombatUnit {
   classId: MechClassId;
   archetype?: EnemyArchetype;
   isBoss?: boolean;
+  bossId?: string;
   isStructure?: boolean; // Turrets / structures / orbital stations (square tokens in Radar View)
   level: number;
   skillLevel: number; // fallback for NPCs
@@ -1890,6 +1891,8 @@ export type CombatLogTemplateKey =
   | 'log.scanRevealNone'
   | 'log.invincibleBlock'
   | 'log.silencedBlocked'
+  | 'log.stunnedSkip'
+  | 'log.bossStunResistRestored'
   | 'log.wingmanChat'
   | 'log.unitMovesRow'
   | 'log.invalidTarget'
@@ -2033,6 +2036,7 @@ export type BattleEventType =
   | 'defend'
   | 'status_applied'
   | 'cleanse'
+  | 'stunned'
   | 'kill';
 
 export interface BattleEventFlags {
@@ -2333,6 +2337,7 @@ export type IconCatalogGroupId =
   | 'DB'
   | 'DT'
   | 'CC'
+  | 'IMM'
   | 'EV'
   | 'RW';
 
@@ -2353,6 +2358,7 @@ export interface IconCatalogRow {
   color: string;
   kind: IconCatalogKind;
   tag: IconCatalogTag;
+  slashOverlay?: boolean;
 }
 
 export interface IconCatalogModRow {
@@ -2364,6 +2370,7 @@ export interface IconCatalogModRow {
   color?: string;
   kind?: IconCatalogKind;
   tag?: 'mods';
+  slashOverlay?: boolean;
 }
 
 export type StatusBadgeLayout = 'A' | 'B';
@@ -2701,6 +2708,7 @@ export interface AdminConfig {
   eventCaps?: Partial<Record<EventModifierTarget, EventCapRule>>;
   eventTimezone?: string;
   reinforcements?: ReinforcementsConfig;
+  stun?: StunConfig;
   worldTime?: WorldTimeConfig;
   threat?: ThreatConfig;
   baseLife?: BaseLifeConfig;
@@ -2714,6 +2722,22 @@ export interface AdminConfig {
   voiceV2Applied?: boolean;
   supplyPassiveV2Applied?: boolean;
   showRawI18nKeys: boolean;
+}
+
+export interface StunBossResistRule {
+  maxStacks: number;
+  cooldownTurns: number;
+}
+
+export interface StunBossResistConfig {
+  default: StunBossResistRule;
+  byBossId: Record<string, StunBossResistRule>;
+}
+
+export interface StunConfig {
+  enabled: boolean;
+  immunityTurnsAfter: number;
+  bossResist: StunBossResistConfig;
 }
 
 export interface ThreatAlertTier {

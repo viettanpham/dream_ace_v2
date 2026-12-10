@@ -176,7 +176,7 @@ export function CatalogIcon({
         </span>
       );
     }
-    return (
+    const baseSymbol = (
       <span
         className="material-symbols-outlined leading-none select-none"
         style={{
@@ -188,6 +188,30 @@ export function CatalogIcon({
         {row.symbol}
       </span>
     );
+    if (row.slashOverlay) {
+      return (
+        <span className="relative inline-flex items-center justify-center w-full h-full">
+          {baseSymbol}
+          <svg
+            data-testid="catalog-icon-slash"
+            viewBox="0 0 24 24"
+            className="absolute inset-0 w-full h-full pointer-events-none"
+            aria-hidden="true"
+          >
+            <line
+              x1="4"
+              y1="20"
+              x2="20"
+              y2="4"
+              stroke={iconColor}
+              strokeWidth="2.4"
+              strokeLinecap="round"
+            />
+          </svg>
+        </span>
+      );
+    }
+    return baseSymbol;
   };
 
   return (

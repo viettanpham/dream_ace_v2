@@ -137,8 +137,14 @@ export function StatusChip({
         size={size}
         badgeLayout={badgeLayout}
         turnsLeft={turnsLeft}
-        stacks={stacks}
-        allowStack={allowStack}
+        stacks={
+          status.registryId === 'BOSS_STUN_RESIST'
+            ? status.stacks ?? 1
+            : stacks
+        }
+        allowStack={
+          status.registryId === 'BOSS_STUN_RESIST' ? true : allowStack
+        }
       />
       {showLabel && (
         <span

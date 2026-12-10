@@ -1412,9 +1412,17 @@ export function parseStructuredCombatLogRow(
         faction,
         units
       );
-      const sentence = isVi
-        ? `Kháng: ${statusLabel}`
-        : `Resisted: ${statusLabel}`;
+      const hasRemaining =
+        p.remainingStacks !== undefined && p.remainingStacks !== null;
+      const rem = hasRemaining ? Number(p.remainingStacks) : null;
+      const sentence =
+        rem !== null && Number.isFinite(rem)
+          ? isVi
+            ? `${subject} kháng ${statusLabel} (còn ${rem})`
+            : `${subject} resisted ${statusLabel} (${rem} left)`
+          : isVi
+          ? `Kháng: ${statusLabel}`
+          : `Resisted: ${statusLabel}`;
       return {
         id: entry.id,
         round,
@@ -1433,6 +1441,32 @@ export function parseStructuredCombatLogRow(
         isStrong: false,
         strongTone: null,
         ...subjectAvatar,
+      };
+    }
+
+    case 'log.bossStunResistRestored': {
+      const stacks = Number(p.stacks ?? 1);
+      const sentence = isVi
+        ? `${actorFromParams} hồi Kháng tê liệt x${stacks}`
+        : `${actorFromParams} restored Stun Resist x${stacks}`;
+      return {
+        id: entry.id,
+        round,
+        turnLabel,
+        faction,
+        actorName: actorFromParams,
+        autoBadge,
+        actionKind: 'buff',
+        actionLabel: isVi ? 'Kháng tê liệt' : 'Stun Resist',
+        targetName: null,
+        valueText: `x${stacks}`,
+        valueTone: 'buff',
+        fallbackText,
+        sentence,
+        spCost: null,
+        isStrong: false,
+        strongTone: null,
+        ...avatarMeta,
       };
     }
 
@@ -1514,6 +1548,32 @@ export function parseStructuredCombatLogRow(
         actionLabel: getStatusLabel(lang, 'silence'),
         targetName: null,
         valueText: getStatusLabel(lang, 'silence'),
+        valueTone: 'debuff',
+        fallbackText,
+        sentence,
+        spCost: null,
+        isStrong: false,
+        strongTone: null,
+        ...avatarMeta,
+      };
+    }
+
+    case 'log.stunnedSkip': {
+      const sentence = isVi
+        ? `${actorFromParams} bị Tê liệt — mất lượt`
+        : `${actorFromParams} is Stunned — loses turn`;
+      const stunLabel = getStatusDisplayName(lang, 'registry_effect', 'CC02');
+      return {
+        id: entry.id,
+        round,
+        turnLabel,
+        faction,
+        actorName: actorFromParams,
+        autoBadge,
+        actionKind: 'debuff',
+        actionLabel: stunLabel,
+        targetName: null,
+        valueText: stunLabel,
         valueTone: 'debuff',
         fallbackText,
         sentence,
