@@ -1,3 +1,5 @@
+import { COMBAT_FORMULAS } from '../data/balance';
+import { MECH_CLASS_LIST } from '../data/classes';
 import { getMapNodeById, getMapNodes } from '../data/maps';
 import type {
   BaseLifeConfig,
@@ -7,12 +9,14 @@ import type {
   BaseSiegePoolMax,
   BaseSiegeRepairTierConfig,
   BaseType,
+  CombatUnit,
   PilotAccount,
 } from '../types/game';
 import {
   ALL_BASE_TYPES,
   getBaseLevel,
   getBaseMk,
+  getBaseTypeRow,
   sanitizeBaseTypesConfig,
   type BaseTypesConfigInput,
 } from './baseTypes';
@@ -49,6 +53,13 @@ export const DEFAULT_BASE_SIEGE_CONFIG: BaseSiegeConfig = {
   },
   shieldDamagePerWin: 500,
   hpDamagePerWin: 200,
+  hpCoefPct: 3,
+  hpCoefMaxPct: 30,
+  winnerWeight: 2,
+  pointValue: 30,
+  floorPct: 2,
+  capPct: 25,
+  skirmishPct: 20,
   regen: {
     idleMonths: 3,
     shieldPct: 10,
@@ -86,6 +97,18 @@ function clampInt(
   return Math.max(min, Math.min(max, Math.round(raw)));
 }
 
+function clampFloat(
+  raw: unknown,
+  fallback: number,
+  min: number,
+  max: number
+): number {
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) {
+    return fallback;
+  }
+  return Math.max(min, Math.min(max, Math.round(raw * 100) / 100));
+}
+
 function sanitizeRepairTier(
   raw: Partial<BaseSiegeRepairTierConfig> | undefined | null,
   def: BaseSiegeRepairTierConfig
@@ -113,6 +136,13 @@ export function cloneBaseSiegeConfig(cfg: BaseSiegeConfig): BaseSiegeConfig {
     byType,
     shieldDamagePerWin: cfg.shieldDamagePerWin,
     hpDamagePerWin: cfg.hpDamagePerWin,
+    hpCoefPct: cfg.hpCoefPct,
+    hpCoefMaxPct: cfg.hpCoefMaxPct,
+    winnerWeight: cfg.winnerWeight,
+    pointValue: cfg.pointValue,
+    floorPct: cfg.floorPct,
+    capPct: cfg.capPct,
+    skirmishPct: cfg.skirmishPct,
     regen: { ...cfg.regen },
     repair: {
       hp: { ...cfg.repair.hp },
@@ -157,6 +187,13 @@ export function sanitizeBaseSiegeConfig(
       100_000
     ),
     hpDamagePerWin: clampInt(raw.hpDamagePerWin, def.hpDamagePerWin, 1, 100_000),
+    hpCoefPct: clampFloat(raw.hpCoefPct, def.hpCoefPct, 0, 100),
+    hpCoefMaxPct: clampFloat(raw.hpCoefMaxPct, def.hpCoefMaxPct, 0, 100),
+    winnerWeight: clampFloat(raw.winnerWeight, def.winnerWeight, 0, 999_999_999),
+    pointValue: clampInt(raw.pointValue, def.pointValue, 0, 999_999_999),
+    floorPct: clampFloat(raw.floorPct, def.floorPct, 0, 100),
+    capPct: clampFloat(raw.capPct, def.capPct, 0, 100),
+    skirmishPct: clampFloat(raw.skirmishPct, def.skirmishPct, 0, 100),
     regen: {
       idleMonths: clampInt(rawRegen?.idleMonths, def.regen.idleMonths, 0, 12),
       shieldPct: clampInt(rawRegen?.shieldPct, def.regen.shieldPct, 0, 100),
@@ -439,27 +476,214 @@ export function getBaseSiege(
   return { shield, hp, maxShield, maxHp };
 }
 
+export interface SiegeDamageInput {
+  attackerTotalMaxHp: number;
+  winnersCount: number;
+  losersCount: number;
+  shield: number;
+  hp: number;
+  maxShield: number;
+  maxHp: number;
+  siegeDamageTakenPct?: number;
+  /** Optional output percentage scale (default 100; NPC skirmish uses cfg.skirmishPct = 20). */
+  scalePct?: number;
+}
+
+export interface SiegeDamageResult {
+  rawDamage: number;
+  shieldDamage: number;
+  hpDamage: number;
+  shield: number;
+  hp: number;
+  broken: boolean;
+}
+
+/**
+ * BR-3b helper: estimates a single GEAR's max HP at a given level without items
+ * (average class base HP + hpPerLevel * (level - 1)).
+ */
+export function estimateGearMaxHp(level: number): number {
+  const safeLv = Math.max(1, Math.floor(Number.isFinite(level) ? level : 1));
+  const avgBaseHp =
+    MECH_CLASS_LIST.reduce((acc, c) => acc + c.baseHp, 0) /
+    Math.max(1, MECH_CLASS_LIST.length);
+  return Math.max(
+    1,
+    Math.round(avgBaseHp + COMBAT_FORMULAS.hpPerLevel * (safeLv - 1))
+  );
+}
+
+/**
+ * BR-3b PART A pure siege damage formula:
+ * D = (attackerTotalMaxHp * min(hpCoefPct, hpCoefMaxPct) / 100 + (winnersCount * winnerWeight + losersCount) * pointValue) * (1 + siegeDamageTakenPct / 100)
+ * Shield first with [floorPct, capPct] % clamp; leftover D after shield reaches 0 spills into HP (capped at capPct % of maxHp).
+ * If shield is already 0, HP damage is clamped to [floorPct, capPct] % of maxHp.
+ */
+export function computeSiegeDamage(
+  input: SiegeDamageInput,
+  cfg?: BaseSiegeConfigInput
+): SiegeDamageResult {
+  const safe = sanitizeBaseSiegeConfig(cfg);
+  const attackerTotalMaxHp = Math.max(
+    0,
+    Number.isFinite(input.attackerTotalMaxHp) ? input.attackerTotalMaxHp : 0
+  );
+  const winnersCount = Math.max(
+    0,
+    Number.isFinite(input.winnersCount) ? input.winnersCount : 0
+  );
+  const losersCount = Math.max(
+    0,
+    Number.isFinite(input.losersCount) ? input.losersCount : 0
+  );
+  const maxShield = Math.max(
+    0,
+    Math.round(Number.isFinite(input.maxShield) ? input.maxShield : 0)
+  );
+  const maxHp = Math.max(
+    1,
+    Math.round(Number.isFinite(input.maxHp) ? input.maxHp : 1)
+  );
+  const curShield = Math.max(
+    0,
+    Math.min(maxShield, Math.round(Number.isFinite(input.shield) ? input.shield : 0))
+  );
+  const curHp = Math.max(
+    0,
+    Math.min(maxHp, Math.round(Number.isFinite(input.hp) ? input.hp : 0))
+  );
+  const scalePct =
+    typeof input.scalePct === 'number' && Number.isFinite(input.scalePct)
+      ? Math.max(0, input.scalePct)
+      : 100;
+
+  const effectiveHpCoefPct = Math.min(safe.hpCoefPct, safe.hpCoefMaxPct);
+  const baseD =
+    (attackerTotalMaxHp * effectiveHpCoefPct) / 100 +
+    (winnersCount * safe.winnerWeight + losersCount) * safe.pointValue;
+  const takenPct =
+    typeof input.siegeDamageTakenPct === 'number' &&
+    Number.isFinite(input.siegeDamageTakenPct)
+      ? input.siegeDamageTakenPct
+      : 0;
+  const takenMult = Math.max(0, 1 + takenPct / 100);
+  const rawD = Math.max(0, baseD * takenMult);
+
+  if (rawD <= 0 || scalePct <= 0) {
+    return {
+      rawDamage: 0,
+      shieldDamage: 0,
+      hpDamage: 0,
+      shield: curShield,
+      hp: curHp,
+      broken: curHp <= 0,
+    };
+  }
+
+  const roundedD = Math.round(rawD);
+  const minPct = Math.min(safe.floorPct, safe.capPct);
+  const maxPct = Math.max(safe.floorPct, safe.capPct);
+  const shieldFloor = maxShield > 0 ? Math.round((maxShield * minPct) / 100) : 0;
+  const shieldCap = maxShield > 0 ? Math.round((maxShield * maxPct) / 100) : 0;
+  const hpFloor = Math.round((maxHp * minPct) / 100);
+  const hpCap = Math.round((maxHp * maxPct) / 100);
+
+  let fullShieldDmg = 0;
+  let fullHpDmg = 0;
+
+  if (curShield > 0) {
+    const clampedShield = Math.max(shieldFloor, Math.min(shieldCap, roundedD));
+    fullShieldDmg = Math.min(curShield, clampedShield);
+    if (fullShieldDmg >= curShield) {
+      const leftoverD = Math.max(0, roundedD - fullShieldDmg);
+      fullHpDmg = Math.min(curHp, Math.min(hpCap, leftoverD));
+    }
+  } else {
+    const clampedHp = Math.max(hpFloor, Math.min(hpCap, roundedD));
+    fullHpDmg = Math.min(curHp, clampedHp);
+  }
+
+  let shieldDamage = fullShieldDmg;
+  let hpDamage = fullHpDmg;
+
+  if (scalePct !== 100) {
+    const scaleMult = scalePct / 100;
+    if (curShield > 0) {
+      if (fullHpDmg === 0) {
+        shieldDamage = Math.min(curShield, Math.round(fullShieldDmg * scaleMult));
+        hpDamage = 0;
+      } else {
+        const totalScaled = Math.round((fullShieldDmg + fullHpDmg) * scaleMult);
+        shieldDamage = Math.min(curShield, totalScaled);
+        const scaledHpCap = Math.round(hpCap * scaleMult);
+        hpDamage = Math.min(
+          curHp,
+          Math.min(scaledHpCap, Math.max(0, totalScaled - shieldDamage))
+        );
+      }
+    } else {
+      shieldDamage = 0;
+      hpDamage = Math.min(curHp, Math.round(fullHpDmg * scaleMult));
+    }
+  }
+
+  const nextShield = Math.max(0, curShield - shieldDamage);
+  const nextHp = Math.max(0, curHp - hpDamage);
+
+  return {
+    rawDamage: roundedD,
+    shieldDamage,
+    hpDamage,
+    shield: nextShield,
+    hp: nextHp,
+    broken: nextHp <= 0,
+  };
+}
+
+export function applySiegeDamage(
+  input: SiegeDamageInput,
+  cfg?: BaseSiegeConfigInput
+): SiegeDamageResult;
 export function applySiegeDamage(
   siege: { shield: number; hp: number },
   shieldDmg: number,
   hpDmg: number,
+  siegeDamageTakenPct?: number
+): { shield: number; hp: number; broken: boolean };
+export function applySiegeDamage(
+  inputOrSiege: SiegeDamageInput | { shield: number; hp: number },
+  cfgOrShieldDmg?: BaseSiegeConfigInput | number,
+  hpDmg?: number,
   siegeDamageTakenPct = 0
-): { shield: number; hp: number; broken: boolean } {
-  const curShield = Math.max(0, Math.round(siege.shield));
-  const curHp = Math.max(0, Math.round(siege.hp));
+): SiegeDamageResult | { shield: number; hp: number; broken: boolean } {
+  if ('attackerTotalMaxHp' in inputOrSiege) {
+    return computeSiegeDamage(
+      inputOrSiege,
+      typeof cfgOrShieldDmg === 'number' ? undefined : cfgOrShieldDmg
+    );
+  }
+
+  const curShield = Math.max(0, Math.round(inputOrSiege.shield));
+  const curHp = Math.max(0, Math.round(inputOrSiege.hp));
   const dmgMult =
     siegeDamageTakenPct !== 0 && Number.isFinite(siegeDamageTakenPct)
       ? Math.max(0, 1 + siegeDamageTakenPct / 100)
       : 1;
-  const sDmg = Math.max(0, Math.round(shieldDmg * dmgMult));
-  const hDmg = Math.max(0, Math.round(hpDmg * dmgMult));
+  const sDmg = Math.max(
+    0,
+    Math.round((typeof cfgOrShieldDmg === 'number' ? cfgOrShieldDmg : 0) * dmgMult)
+  );
+  const hDmg = Math.max(0, Math.round((hpDmg ?? 0) * dmgMult));
 
   if (curShield > 0) {
-    const nextShield = Math.max(0, curShield - sDmg);
+    const shieldDealt = Math.min(curShield, sDmg);
+    const nextShield = Math.max(0, curShield - shieldDealt);
+    const leftover = Math.max(0, sDmg - shieldDealt);
+    const nextHp = leftover > 0 ? Math.max(0, curHp - leftover) : curHp;
     return {
       shield: nextShield,
-      hp: curHp,
-      broken: curHp <= 0,
+      hp: nextHp,
+      broken: nextHp <= 0,
     };
   }
 
@@ -471,10 +695,88 @@ export function applySiegeDamage(
   };
 }
 
+export interface SiegeBattleForceInput {
+  attackerTotalMaxHp: number;
+  winnersCount: number;
+  losersCount: number;
+}
+
+/**
+ * Extracts real attacker/defender force metrics from a finished commander assault battle
+ * (our side = attackers, alive or destroyed; structures excluded).
+ */
+export function summarizeAssaultForceFromUnits(
+  units: readonly CombatUnit[]
+): SiegeBattleForceInput {
+  let attackerTotalMaxHp = 0;
+  let winnersCount = 0;
+  let losersCount = 0;
+  for (const u of units) {
+    if (!u || u.isStructure) continue;
+    if (u.side === 'ally') {
+      winnersCount += 1;
+      attackerTotalMaxHp += Math.max(
+        0,
+        Number.isFinite(u.derived?.maxHp) ? u.derived.maxHp : 0
+      );
+    } else if (u.side === 'enemy') {
+      losersCount += 1;
+    }
+  }
+  return {
+    attackerTotalMaxHp: Math.round(attackerTotalMaxHp),
+    winnersCount,
+    losersCount,
+  };
+}
+
+/**
+ * Builds SiegeDamageInput for unit-less auto-resolved battles (raid or NPC skirmish)
+ * using estimateGearMaxHp(attackerGearLevel) * attackerCount.
+ */
+export function buildAutoClashSiegeInput(params: {
+  attackerCount: number;
+  defenderCount: number;
+  attackerGearLevel: number;
+  siege: { shield: number; hp: number; maxShield: number; maxHp: number };
+  siegeDamageTakenPct?: number;
+  scalePct?: number;
+}): SiegeDamageInput {
+  const safeAttackers = Math.max(
+    1,
+    Math.floor(Number.isFinite(params.attackerCount) ? params.attackerCount : 1)
+  );
+  const safeDefenders = Math.max(
+    0,
+    Math.floor(Number.isFinite(params.defenderCount) ? params.defenderCount : 0)
+  );
+  const perGearHp = estimateGearMaxHp(params.attackerGearLevel);
+  return {
+    attackerTotalMaxHp: perGearHp * safeAttackers,
+    winnersCount: safeAttackers,
+    losersCount: safeDefenders,
+    shield: params.siege.shield,
+    hp: params.siege.hp,
+    maxShield: params.siege.maxShield,
+    maxHp: params.siege.maxHp,
+    siegeDamageTakenPct: params.siegeDamageTakenPct ?? 0,
+    scalePct: params.scalePct ?? 100,
+  };
+}
+
+export interface SiegeEstimateBattleOptions {
+  baseType?: BaseType;
+  sideSize?: number;
+  gearLevel?: number;
+  gearMaxHp?: number;
+  siegeDamageTakenPct?: number;
+}
+
 export function computeWinsToCapture(
   baseType: BaseType,
   cfg?: BaseSiegeConfigInput,
-  options?: BaseSiegeMaxOptions & { siegeHpMaxPct?: number }
+  options?: BaseSiegeMaxOptions &
+    SiegeEstimateBattleOptions & { siegeHpMaxPct?: number }
 ): number {
   const safe = sanitizeBaseSiegeConfig(cfg);
   const { maxShield, maxHp } = getBaseSiegeMax(
@@ -483,9 +785,16 @@ export function computeWinsToCapture(
     options?.siegeHpMaxPct ?? 0,
     options
   );
-  return (
-    Math.ceil(maxShield / safe.shieldDamagePerWin) +
-    Math.ceil(maxHp / safe.hpDamagePerWin)
+  return computeWinsRemaining(
+    { shield: maxShield, hp: maxHp, maxShield, maxHp },
+    safe,
+    {
+      baseType,
+      sideSize: options?.sideSize,
+      gearLevel: options?.gearLevel,
+      gearMaxHp: options?.gearMaxHp,
+      siegeDamageTakenPct: options?.siegeDamageTakenPct,
+    }
   );
 }
 
@@ -527,17 +836,88 @@ export function getBaseSiegeLabel(
 }
 
 export function computeWinsRemaining(
-  siege: { shield: number; hp: number },
-  cfg?: BaseSiegeConfigInput
+  siege: { shield: number; hp: number; maxShield?: number; maxHp?: number },
+  cfg?: BaseSiegeConfigInput,
+  estimateOpts?: SiegeEstimateBattleOptions
 ): number {
   const safeCfg = sanitizeBaseSiegeConfig(cfg);
-  const s = Math.max(0, Math.round(siege.shield));
-  const h = Math.max(0, Math.round(siege.hp));
+  let s = Math.max(0, Math.round(siege.shield));
+  let h = Math.max(0, Math.round(siege.hp));
   if (s === 0 && h === 0) return 0;
-  return (
-    Math.ceil(s / safeCfg.shieldDamagePerWin) +
-    Math.ceil(h / safeCfg.hpDamagePerWin)
+
+  const maxShield = Math.max(
+    s,
+    Math.round(
+      typeof siege.maxShield === 'number' && Number.isFinite(siege.maxShield)
+        ? siege.maxShield
+        : s
+    )
   );
+  const maxHp = Math.max(
+    1,
+    Math.max(
+      h,
+      Math.round(
+        typeof siege.maxHp === 'number' && Number.isFinite(siege.maxHp)
+          ? siege.maxHp
+          : Math.max(1, h)
+      )
+    )
+  );
+
+  const defaultSize = estimateOpts?.baseType
+    ? getBaseTypeRow(estimateOpts.baseType).battleSize
+    : 4;
+  const sideSize = Math.max(
+    1,
+    Math.floor(
+      typeof estimateOpts?.sideSize === 'number' &&
+        Number.isFinite(estimateOpts.sideSize)
+        ? estimateOpts.sideSize
+        : defaultSize
+    )
+  );
+  const gearLv = Math.max(
+    1,
+    Math.floor(
+      typeof estimateOpts?.gearLevel === 'number' &&
+        Number.isFinite(estimateOpts.gearLevel)
+        ? estimateOpts.gearLevel
+        : 1
+    )
+  );
+  const perGearHp =
+    typeof estimateOpts?.gearMaxHp === 'number' &&
+    Number.isFinite(estimateOpts.gearMaxHp) &&
+    estimateOpts.gearMaxHp > 0
+      ? estimateOpts.gearMaxHp
+      : estimateGearMaxHp(gearLv);
+  const attackerTotalMaxHp = perGearHp * sideSize;
+
+  let wins = 0;
+  const MAX_SIM = 10000;
+  while (h > 0 && wins < MAX_SIM) {
+    const res = computeSiegeDamage(
+      {
+        attackerTotalMaxHp,
+        winnersCount: sideSize,
+        losersCount: sideSize,
+        shield: s,
+        hp: h,
+        maxShield,
+        maxHp,
+        siegeDamageTakenPct: estimateOpts?.siegeDamageTakenPct ?? 0,
+      },
+      safeCfg
+    );
+    if (res.shieldDamage <= 0 && res.hpDamage <= 0) {
+      return MAX_SIM;
+    }
+    s = res.shield;
+    h = res.hp;
+    wins += 1;
+  }
+  return wins;
 }
 
 export function getSiegePct(siege: {

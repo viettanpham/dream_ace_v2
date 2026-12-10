@@ -3464,6 +3464,13 @@ export interface BaseSiegeConfig {
   byType: Record<BaseType, BaseSiegePoolMax>;
   shieldDamagePerWin: number;
   hpDamagePerWin: number;
+  hpCoefPct: number;
+  hpCoefMaxPct: number;
+  winnerWeight: number;
+  pointValue: number;
+  floorPct: number;
+  capPct: number;
+  skirmishPct: number;
   regen: BaseSiegeRegenConfig;
   repair: BaseSiegeRepairConfig;
   raid: BaseSiegeRaidConfig;

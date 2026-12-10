@@ -9,12 +9,16 @@ import {
 import { BATTLE_KIND_RULES } from '../data/battleKinds';
 import {
   applySiegeDamage,
+  buildAutoClashSiegeInput,
   computeIdleSiegeShieldRegenGain,
+  estimateGearMaxHp,
   getBaseSiege,
   getBaseSiegeDamageTakenPct,
   getBaseSiegeShieldRegenPct,
   sanitizeBaseSiegeConfig,
+  type SiegeBattleForceInput,
 } from './baseSiege';
+import { getBaseTypeRow } from './baseTypes';
 import {
   isContested,
   mergeVisibleUnlockedSectors,
@@ -321,18 +325,47 @@ export function advanceCampaignMonth(
           cur.status = 'damaged';
           cur.repairMonthsRemaining = 0;
 
+        const attackerId = cur.attackFromSectorId;
+        const attackerNode = attackerId ? getMapNodeById(attackerId) : undefined;
+        const attackerBase = attackerId ? nextBaseStates[attackerId] : undefined;
+        const attackerCount = Math.max(
+          1,
+          attackerBase?.life?.garrison.ready ??
+            attackerNode?.squadSize ??
+            getBaseTypeRow(attackerNode?.baseType ?? sector.baseType).defenseSquad
+        );
+        const defenderCount = Math.max(
+          0,
+          cur.life?.garrison.ready ??
+            sector.squadSize ??
+            getBaseTypeRow(sector.baseType).defenseSquad
+        );
+        const attackerGearLv = Math.max(
+          1,
+          pilot.gears?.[pilot.activeGearId]?.level ?? attackerNode?.baseLevel ?? 1
+        );
+
         const beforeRaid = getBaseSiege(cur, sector.baseType, siegeCfg, baseLifeCfg);
         const raidDmg = applySiegeDamage(
-          beforeRaid,
-          siegeCfg.raid.shieldDamage,
-          siegeCfg.raid.hpDamage,
-          getBaseSiegeDamageTakenPct(cur, sector.baseType, baseLifeCfg)
+          buildAutoClashSiegeInput({
+            attackerCount,
+            defenderCount,
+            attackerGearLevel: attackerGearLv,
+            siege: beforeRaid,
+            siegeDamageTakenPct: getBaseSiegeDamageTakenPct(
+              cur,
+              sector.baseType,
+              baseLifeCfg
+            ),
+            scalePct: 100,
+          }),
+          siegeCfg
         );
         const isAlliedCapital = sector.baseType === 'capital';
 
         if (isAlliedCapital) {
           cur.siegeShield = raidDmg.shield;
-          cur.siegeHp = raidDmg.broken ? 1 : raidDmg.hp;
+          cur.siegeHp = raidDmg.broken ? 1 : Math.max(1, raidDmg.hp);
           cur.siegeMaxSnapshot = {
             hp: beforeRaid.maxHp,
             shield: beforeRaid.maxShield,
@@ -919,7 +952,8 @@ export function applyBattleBaseConsequences(
   kind: BattleKind = 'assault',
   baseSiegeCfg?: Partial<BaseSiegeConfig> | null,
   nationCfg?: Partial<NationConfig> | null,
-  baseLifeCfg?: Partial<BaseLifeConfig> | null
+  baseLifeCfg?: Partial<BaseLifeConfig> | null,
+  battleForce?: SiegeBattleForceInput | null
 ): {
   pilot: PilotAccount;
   bonusMissionCredits: number;
@@ -940,12 +974,40 @@ export function applyBattleBaseConsequences(
 
   if (rule.capturesOnWin) {
     if (won && curBase.faction !== 'allied') {
-      const before = getBaseSiege(curBase, sector.baseType, siegeCfg);
+      const before = getBaseSiege(curBase, sector.baseType, siegeCfg, baseLifeCfg);
+      const fallbackSideSize = Math.max(
+        1,
+        sector.squadSize ?? getBaseTypeRow(sector.baseType).battleSize ?? 4
+      );
+      const activeGearLv = Math.max(
+        1,
+        pilot.gears?.[pilot.activeGearId]?.level ?? 1
+      );
+      const effectiveForce: SiegeBattleForceInput =
+        battleForce && battleForce.winnersCount > 0
+          ? battleForce
+          : {
+              attackerTotalMaxHp:
+                estimateGearMaxHp(activeGearLv) * fallbackSideSize,
+              winnersCount: fallbackSideSize,
+              losersCount: fallbackSideSize,
+            };
       const dmg = applySiegeDamage(
-        before,
-        siegeCfg.shieldDamagePerWin,
-        siegeCfg.hpDamagePerWin,
-        getBaseSiegeDamageTakenPct(curBase, sector.baseType)
+        {
+          attackerTotalMaxHp: effectiveForce.attackerTotalMaxHp,
+          winnersCount: effectiveForce.winnersCount,
+          losersCount: effectiveForce.losersCount,
+          shield: before.shield,
+          hp: before.hp,
+          maxShield: before.maxShield,
+          maxHp: before.maxHp,
+          siegeDamageTakenPct: getBaseSiegeDamageTakenPct(
+            curBase,
+            sector.baseType,
+            baseLifeCfg
+          ),
+        },
+        siegeCfg
       );
       siegeResult = {
         sectorId,

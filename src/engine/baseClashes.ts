@@ -14,10 +14,12 @@ import { DEFAULT_BASE_LIFE_CONFIG } from './baseLifeConfig';
 import { getBaseModifiers } from './baseModifiers';
 import {
   applySiegeDamage,
+  buildAutoClashSiegeInput,
   getBaseSiege,
   getBaseSiegeDamageTakenPct,
   sanitizeBaseSiegeConfig,
 } from './baseSiege';
+import { getBaseTypeRow } from './baseTypes';
 import { getSectorFaction, neighbours } from './frontline';
 import type { RaidStrikeResult } from './mapWorld';
 
@@ -431,11 +433,36 @@ export function resolveClashesForDay(
       });
     } else {
       const beforeRaid = getBaseSiege(updatedBase, node.baseType, siegeCfg, cfg);
+      const raidAttackerCount = Math.max(
+        1,
+        attackerState?.life?.garrison.ready ??
+          attackerNode?.squadSize ??
+          getBaseTypeRow(attackerNode?.baseType ?? node.baseType).defenseSquad
+      );
+      const raidDefenderCount = Math.max(
+        0,
+        updatedBase.life?.garrison.ready ??
+          node.squadSize ??
+          getBaseTypeRow(node.baseType).defenseSquad
+      );
+      const raidAttackerLv = Math.max(
+        1,
+        pilot.gears?.[pilot.activeGearId]?.level ?? attackerNode?.baseLevel ?? 1
+      );
       const raidDmg = applySiegeDamage(
-        beforeRaid,
-        siegeCfg.raid.shieldDamage,
-        siegeCfg.raid.hpDamage,
-        getBaseSiegeDamageTakenPct(updatedBase, node.baseType, cfg)
+        buildAutoClashSiegeInput({
+          attackerCount: raidAttackerCount,
+          defenderCount: raidDefenderCount,
+          attackerGearLevel: raidAttackerLv,
+          siege: beforeRaid,
+          siegeDamageTakenPct: getBaseSiegeDamageTakenPct(
+            updatedBase,
+            node.baseType,
+            cfg
+          ),
+          scalePct: 100,
+        }),
+        siegeCfg
       );
       const isAlliedCapital = node.baseType === 'capital';
 
@@ -447,7 +474,7 @@ export function resolveClashesForDay(
         updatedBase.status = 'damaged';
         updatedBase.repairMonthsRemaining = 0;
         updatedBase.siegeShield = raidDmg.shield;
-        updatedBase.siegeHp = raidDmg.broken ? 1 : raidDmg.hp;
+        updatedBase.siegeHp = raidDmg.broken ? 1 : Math.max(1, raidDmg.hp);
         updatedBase.siegeMaxSnapshot = {
           hp: beforeRaid.maxHp,
           shield: beforeRaid.maxShield,
@@ -665,7 +692,9 @@ export function resolveClashesForDay(
 
       const winnerId = allyWon ? pair.alliedId : pair.hostileId;
       const loserId = allyWon ? pair.hostileId : pair.alliedId;
+      const winnerNode = allyWon ? alliedNode : hostileNode;
       const loserNode = allyWon ? hostileNode : alliedNode;
+      const winnerBase = nextBaseStates[winnerId];
       const loserBase = nextBaseStates[loserId];
 
       const beforeSiege = getBaseSiege(
@@ -674,15 +703,36 @@ export function resolveClashesForDay(
         siegeCfg,
         cfg
       );
+      const skirmishAttackerCount = Math.max(
+        1,
+        winnerBase?.life?.garrison.ready ??
+          winnerNode?.squadSize ??
+          getBaseTypeRow(winnerNode?.baseType ?? 'outpost').defenseSquad
+      );
+      const skirmishDefenderCount = Math.max(
+        0,
+        loserBase?.life?.garrison.ready ??
+          loserNode?.squadSize ??
+          getBaseTypeRow(loserNode?.baseType ?? 'outpost').defenseSquad
+      );
+      const skirmishAttackerLv = Math.max(
+        1,
+        pilot.gears?.[pilot.activeGearId]?.level ?? winnerNode?.baseLevel ?? 1
+      );
       const dmg = applySiegeDamage(
-        beforeSiege,
-        cfg.clashes.skirmishSiegeShieldDmg,
-        cfg.clashes.skirmishSiegeHpDmg,
-        getBaseSiegeDamageTakenPct(
-          loserBase,
-          loserNode?.baseType ?? 'outpost',
-          cfg
-        )
+        buildAutoClashSiegeInput({
+          attackerCount: skirmishAttackerCount,
+          defenderCount: skirmishDefenderCount,
+          attackerGearLevel: skirmishAttackerLv,
+          siege: beforeSiege,
+          siegeDamageTakenPct: getBaseSiegeDamageTakenPct(
+            loserBase,
+            loserNode?.baseType ?? 'outpost',
+            cfg
+          ),
+          scalePct: siegeCfg.skirmishPct,
+        }),
+        siegeCfg
       );
       const shieldLost = Math.max(0, beforeSiege.shield - dmg.shield);
       const hpLost = Math.max(0, beforeSiege.hp - dmg.hp);

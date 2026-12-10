@@ -219,6 +219,7 @@ import {
   type BaseRepairFailureReason,
   resetAllBaseSiegePools,
   sanitizeBaseSiegeConfig,
+  summarizeAssaultForceFromUnits,
 } from '../engine/baseSiege';
 import {
   applyBannerDefaultsV1Migration,
@@ -1346,12 +1347,16 @@ function finalizeBattleOutcome(
   const deployedGearId = battle.deployedGearId;
   const deployedGear = state.pilot.gears[deployedGearId];
   const alreadyCaptured = state.pilot.capturedSectorIds.includes(battle.sectorId);
+  const assaultBattleForce = summarizeAssaultForceFromUnits(updatedUnits);
   const siegeCapturePreview = applyBattleBaseConsequences(
     state.pilot,
     battle.sectorId,
     won,
     battleKind,
-    state.adminConfig.baseSiege
+    state.adminConfig.baseSiege,
+    state.adminConfig.nation,
+    state.adminConfig.baseLife,
+    assaultBattleForce
   );
   const effectiveAlreadyCaptured =
     kindRule.capturesOnWin && siegeCapturePreview.capturedFreshly
@@ -1578,7 +1583,8 @@ function finalizeBattleOutcome(
     battleKind,
     state.adminConfig.baseSiege,
     state.adminConfig.nation,
-    state.adminConfig.baseLife
+    state.adminConfig.baseLife,
+    assaultBattleForce
   );
   const battleFundRes = applyBattleFund(
     baseConseq.pilot,

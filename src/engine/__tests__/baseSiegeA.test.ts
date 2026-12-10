@@ -26,18 +26,18 @@ beforeEach(() => {
 });
 
 describe('BASE-SIEGE-a — Base Shield & Capture HP pools', () => {
-  it('1) outpost default needs 5 won assaults (2 shield + 3 HP); 5th flips & restores full pool for new owner', () => {
-    expect(computeWinsToCapture('outpost', DEFAULT_BASE_SIEGE_CONFIG)).toBe(5);
+  it('1) outpost default needs 8 won assaults (BR-3b formula w/ spill); 8th flips & restores full pool for new owner', () => {
+    expect(computeWinsToCapture('outpost', DEFAULT_BASE_SIEGE_CONFIG)).toBe(8);
     let pilot = createFreshCampaignState('Tester', 'striker').pilot;
 
-    // Wins 1-2 chip Shield: 1000 -> 500 -> 0 (HP untouched at 600)
+    // Wins 1-3 chip Shield by 25% cap (250): 1000 -> 750 -> 500 -> 250 (HP untouched at 1500)
     const w1 = applyBattleBaseConsequences(pilot, 'border_outpost', true, 'assault');
     expect(w1.capturedFreshly).toBe(false);
     expect(w1.siegeResult).toMatchObject({
       shieldBefore: 1000,
-      shieldAfter: 500,
-      hpBefore: 600,
-      hpAfter: 600,
+      shieldAfter: 750,
+      hpBefore: 1500,
+      hpAfter: 1500,
       captured: false,
     });
     expect(w1.pilot.baseStates.border_outpost.faction).toBe('hostile');
@@ -45,51 +45,69 @@ describe('BASE-SIEGE-a — Base Shield & Capture HP pools', () => {
     const w2 = applyBattleBaseConsequences(w1.pilot, 'border_outpost', true, 'assault');
     expect(w2.capturedFreshly).toBe(false);
     expect(w2.siegeResult).toMatchObject({
-      shieldBefore: 500,
-      shieldAfter: 0,
-      hpBefore: 600,
-      hpAfter: 600,
+      shieldBefore: 750,
+      shieldAfter: 500,
+      hpBefore: 1500,
+      hpAfter: 1500,
       captured: false,
     });
 
-    // Wins 3-4 chip HP: 600 -> 400 -> 200
     const w3 = applyBattleBaseConsequences(w2.pilot, 'border_outpost', true, 'assault');
     expect(w3.capturedFreshly).toBe(false);
     expect(w3.siegeResult).toMatchObject({
-      shieldBefore: 0,
-      shieldAfter: 0,
-      hpBefore: 600,
-      hpAfter: 400,
+      shieldBefore: 500,
+      shieldAfter: 250,
+      hpBefore: 1500,
+      hpAfter: 1500,
       captured: false,
     });
 
+    // Win 4 breaks remaining 250 shield and spills 126 leftover into HP (1500 -> 1374)
     const w4 = applyBattleBaseConsequences(w3.pilot, 'border_outpost', true, 'assault');
     expect(w4.capturedFreshly).toBe(false);
     expect(w4.siegeResult).toMatchObject({
-      hpBefore: 400,
-      hpAfter: 200,
+      shieldBefore: 250,
+      shieldAfter: 0,
+      hpBefore: 1500,
+      hpAfter: 1374,
       captured: false,
     });
 
-    // 5th win breaks HP -> flips to allied damaged with FULL pool restored
-    const w5 = applyBattleBaseConsequences(w4.pilot, 'border_outpost', true, 'assault');
-    expect(w5.capturedFreshly).toBe(true);
-    expect(w5.siegeResult?.captured).toBe(true);
-    const after = getBaseState(w5.pilot, 'border_outpost');
+    // Wins 5-7 chip HP by 25% cap (375): 1374 -> 999 -> 624 -> 249
+    let curPilot = w4.pilot;
+    for (let i = 0; i < 3; i++) {
+      const prevHp = 1374 - i * 375;
+      const step = applyBattleBaseConsequences(curPilot, 'border_outpost', true, 'assault');
+      expect(step.capturedFreshly).toBe(false);
+      expect(step.siegeResult).toMatchObject({
+        shieldBefore: 0,
+        shieldAfter: 0,
+        hpBefore: prevHp,
+        hpAfter: prevHp - 375,
+        captured: false,
+      });
+      curPilot = step.pilot;
+    }
+
+    // 8th win breaks HP -> flips to allied damaged with FULL pool restored
+    const wLast = applyBattleBaseConsequences(curPilot, 'border_outpost', true, 'assault');
+    expect(wLast.capturedFreshly).toBe(true);
+    expect(wLast.siegeResult?.captured).toBe(true);
+    const after = getBaseState(wLast.pilot, 'border_outpost');
     expect(after.faction).toBe('allied');
     expect(after.status).toBe('damaged');
     expect(getBaseSiege(after, 'outpost')).toEqual({
       shield: 1000,
-      hp: 600,
+      hp: 1500,
       maxShield: 1000,
-      maxHp: 600,
+      maxHp: 1500,
     });
   });
 
   it('2) defeat and retreat leave siege pool unchanged and record lastAttackedMonth', () => {
     const pilot = createFreshCampaignState('Tester', 'striker').pilot;
     const w1 = applyBattleBaseConsequences(pilot, 'border_outpost', true, 'assault');
-    expect(w1.pilot.baseStates.border_outpost.siegeShield).toBe(500);
+    expect(w1.pilot.baseStates.border_outpost.siegeShield).toBe(750);
 
     // Defeat leaves pool unchanged
     const defeat = applyBattleBaseConsequences(
@@ -99,8 +117,8 @@ describe('BASE-SIEGE-a — Base Shield & Capture HP pools', () => {
       'assault'
     );
     expect(defeat.capturedFreshly).toBe(false);
-    expect(defeat.pilot.baseStates.border_outpost.siegeShield).toBe(500);
-    expect(defeat.pilot.baseStates.border_outpost.siegeHp).toBe(600);
+    expect(defeat.pilot.baseStates.border_outpost.siegeShield).toBe(750);
+    expect(defeat.pilot.baseStates.border_outpost.siegeHp).toBe(1500);
     expect(defeat.pilot.baseStates.border_outpost.lastAttackedMonth).toBe(
       w1.pilot.campaignMonth
     );
@@ -144,7 +162,8 @@ describe('BASE-SIEGE-a — Base Shield & Capture HP pools', () => {
         border_outpost: {
           ...pilot.baseStates.border_outpost,
           siegeShield: 850,
-          siegeHp: 580,
+          siegeHp: 1450,
+          siegeMaxSnapshot: { hp: 1500, shield: 1000 },
           lastAttackedMonth: 1,
         },
       },
@@ -154,23 +173,23 @@ describe('BASE-SIEGE-a — Base Shield & Capture HP pools', () => {
     pilot = advanceCampaignMonth(pilot).pilot;
     expect(pilot.campaignMonth).toBe(2);
     expect(pilot.baseStates.border_outpost.siegeShield).toBe(850);
-    expect(pilot.baseStates.border_outpost.siegeHp).toBe(580);
+    expect(pilot.baseStates.border_outpost.siegeHp).toBe(1450);
 
     pilot = advanceCampaignMonth(pilot).pilot;
     expect(pilot.campaignMonth).toBe(3);
     expect(pilot.baseStates.border_outpost.siegeShield).toBe(850);
-    expect(pilot.baseStates.border_outpost.siegeHp).toBe(580);
+    expect(pilot.baseStates.border_outpost.siegeHp).toBe(1450);
 
-    // Month 4 (diff 3 >= 3): +10% shield (+100 -> 950), +5% HP (+30 -> capped at 600)
+    // Month 4 (diff 3 >= 3): +10% shield (+100 -> 950), +5% HP (+75 -> capped at 1500)
     pilot = advanceCampaignMonth(pilot).pilot;
     expect(pilot.campaignMonth).toBe(4);
     expect(pilot.baseStates.border_outpost.siegeShield).toBe(950);
-    expect(pilot.baseStates.border_outpost.siegeHp).toBe(600);
+    expect(pilot.baseStates.border_outpost.siegeHp).toBe(1500);
 
     // Month 5: clamps shield at 1000 max
     pilot = advanceCampaignMonth(pilot).pilot;
     expect(pilot.baseStates.border_outpost.siegeShield).toBe(1000);
-    expect(pilot.baseStates.border_outpost.siegeHp).toBe(600);
+    expect(pilot.baseStates.border_outpost.siegeHp).toBe(1500);
   });
 
   it('4) repair actions enforce ally, full, cost, cooldown, and busy checks', () => {
@@ -192,8 +211,9 @@ describe('BASE-SIEGE-a — Base Shield & Capture HP pools', () => {
           ...s.pilot.baseStates,
           aegis_relay: {
             ...s.pilot.baseStates.aegis_relay,
-            siegeShield: 700,
-            siegeHp: 400,
+            siegeShield: 1000,
+            siegeHp: 800,
+            siegeMaxSnapshot: { hp: 1200, shield: 1500 },
           },
         },
       },
@@ -202,7 +222,7 @@ describe('BASE-SIEGE-a — Base Shield & Capture HP pools', () => {
     expect(noCred.ok).toBe(false);
     expect(noCred.reason).toBe('no_credits');
 
-    // Give enough credits -> succeeds (cost 1000 + 100*1 = 1100, heals 25% of 600 = 150 HP)
+    // Give enough credits -> succeeds (cost 1000 + 100*1 = 1100, heals 25% of 1200 = 300 HP)
     useGameStore.setState((s) => ({
       pilot: { ...s.pilot, credits: 5000 },
     }));
@@ -210,25 +230,25 @@ describe('BASE-SIEGE-a — Base Shield & Capture HP pools', () => {
     const expectedAmt = computeBaseRepairAmount('hp', 'relay');
     const hpOk = useGameStore.getState().repairBaseHp('aegis_relay');
     expect(hpOk).toEqual({ ok: true, cost: expectedCost, healed: expectedAmt });
-    expect(useGameStore.getState().pilot.baseStates.aegis_relay.siegeHp).toBe(550);
+    expect(useGameStore.getState().pilot.baseStates.aegis_relay.siegeHp).toBe(1100);
 
     // Immediate second HP repair -> cooldown
     const cd = useGameStore.getState().repairBaseHp('aegis_relay');
     expect(cd).toEqual({ ok: false, reason: 'cooldown' });
 
-    // Shield repair still independent & succeeds
+    // Shield repair still independent & succeeds (25% of 1500 = 375)
     const shOk = useGameStore.getState().repairBaseShield('aegis_relay');
     expect(shOk.ok).toBe(true);
-    expect(shOk.healed).toBe(250);
+    expect(shOk.healed).toBe(375);
 
-    // Pure applyBaseRepair after cooldown succeeds
+    // Pure applyBaseRepair after cooldown succeeds (1100 -> 1200 = +100)
     const laterPilot = {
       ...useGameStore.getState().pilot,
       campaignMonth: 5,
     };
     const pureRes = applyBaseRepair(laterPilot, 'aegis_relay', { hp: true });
     expect(pureRes.ok).toBe(true);
-    expect(pureRes.healed?.hp).toBe(50);
+    expect(pureRes.healed?.hp).toBe(100);
 
     // Busy while battle active
     useGameStore.getState().startBattle('border_outpost');
@@ -261,17 +281,18 @@ describe('BASE-SIEGE-a — Base Shield & Capture HP pools', () => {
           attackCountdownMonths: 1,
           attackFromSectorId: 'debris_belt',
           siegeShield: 0,
-          siegeHp: 300,
+          siegeHp: 500,
+          siegeMaxSnapshot: { hp: 1500, shield: 1000 },
           lastAttackedMonth: 1,
         },
       },
     };
-    // Raid #1: 300 HP - 200 = 100 HP -> still allied, status damaged
+    // Raid #1: 500 HP - 375 (25% cap) = 125 HP -> still allied, status damaged
     const r1 = advanceCampaignMonth(pilot);
     expect(r1.raidedSectorIds).toContain('border_outpost');
     expect(r1.flippedSectorIds).toEqual([]);
     expect(r1.pilot.baseStates.border_outpost.faction).toBe('allied');
-    expect(r1.pilot.baseStates.border_outpost.siegeHp).toBe(100);
+    expect(r1.pilot.baseStates.border_outpost.siegeHp).toBe(125);
 
     // Raid #2: 100 HP - 200 -> 0 -> flips to hostile, full pool, removed from capturedSectorIds, unlockedSectorIds preserved
     const r2Pilot = {
@@ -291,7 +312,7 @@ describe('BASE-SIEGE-a — Base Shield & Capture HP pools', () => {
     expect(r2.pilot.baseStates.border_outpost.faction).toBe('hostile');
     expect(r2.pilot.baseStates.border_outpost.status).toBe('damaged');
     expect(r2.pilot.baseStates.border_outpost.siegeShield).toBe(1000);
-    expect(r2.pilot.baseStates.border_outpost.siegeHp).toBe(600);
+    expect(r2.pilot.baseStates.border_outpost.siegeHp).toBe(1500);
     expect(r2.pilot.capturedSectorIds).not.toContain('border_outpost');
     expect(r2.pilot.unlockedSectorIds).toContain('debris_belt');
 
@@ -315,6 +336,7 @@ describe('BASE-SIEGE-a — Base Shield & Capture HP pools', () => {
           attackFromSectorId: 'debris_belt',
           siegeShield: 0,
           siegeHp: 50,
+          siegeMaxSnapshot: { hp: 400000, shield: 300000 },
           lastAttackedMonth: 1,
         },
       },
@@ -343,9 +365,9 @@ describe('BASE-SIEGE-a — Base Shield & Capture HP pools', () => {
     expect(outpostState.siegeHp).toBeUndefined();
     expect(getBaseSiege(outpostState, 'outpost', migrated.adminConfig.baseSiege)).toEqual({
       shield: 1000,
-      hp: 600,
+      hp: 1500,
       maxShield: 1000,
-      maxHp: 600,
+      maxHp: 1500,
     });
   });
 });
