@@ -319,15 +319,17 @@ export function advanceCampaignMonth(
       } else {
         const nextCd = Math.max(0, cur.attackCountdownMonths - 1);
         if (nextCd === 0) {
+          const attackerId = cur.attackFromSectorId;
           cur.underAttack = false;
           cur.attackCountdownMonths = 0;
           cur.attackFromSectorId = null;
           cur.status = 'damaged';
           cur.repairMonthsRemaining = 0;
 
-        const attackerId = cur.attackFromSectorId;
-        const attackerNode = attackerId ? getMapNodeById(attackerId) : undefined;
-        const attackerBase = attackerId ? nextBaseStates[attackerId] : undefined;
+          const attackerNode = attackerId ? getMapNodeById(attackerId) : undefined;
+          const attackerBase = attackerId
+            ? (nextBaseStates[attackerId] ?? getBaseState(workingPilot, attackerId))
+            : undefined;
         const attackerCount = Math.max(
           1,
           attackerBase?.life?.garrison.ready ??

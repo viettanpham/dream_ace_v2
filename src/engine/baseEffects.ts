@@ -33,6 +33,7 @@ export const EFFECT_KEYS: readonly EffectKeyMeta[] = [
   { key: 'chiVienPct', labelVi: 'Tỉ lệ chi viện', labelEn: 'Reinforcement chance', unit: '%', status: 'active' },
   { key: 'tensionRatePct', labelVi: 'Tốc độ căng thẳng', labelEn: 'Tension rate', unit: '%', status: 'active' },
   { key: 'defPct', labelVi: 'Phòng thủ căn cứ', labelEn: 'Base defense', unit: '%', status: 'active' },
+  { key: 'shieldPctBoth', labelVi: 'Khiên phòng thủ căn cứ', labelEn: 'Base shield bonus', unit: '%', status: 'active' },
   { key: 'pirateMult', labelVi: 'Hệ số cướp biển', labelEn: 'Pirate multiplier', unit: 'x', status: 'active' },
   { key: 'siegeShieldRegenPct', labelVi: 'Hồi Khiên khi bị vây', labelEn: 'Siege shield regen', unit: '%', status: 'active' },
   { key: 'siegeDamageTakenPct', labelVi: 'HP căn cứ mất khi bị vây', labelEn: 'Siege damage taken', unit: '%', status: 'active' },

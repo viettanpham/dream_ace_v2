@@ -1866,6 +1866,7 @@ export type CombatLogTag =
 
 export type CombatLogTemplateKey =
   | 'log.battleStart'
+  | 'log.baseDefenseBonus'
   | 'log.defenderReinforcements'
   | 'log.enemyThreat'
   | 'log.activeEvent'

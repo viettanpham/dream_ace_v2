@@ -811,6 +811,9 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'log.cloakedShip': 'Tàu ẩn',
   'log.battleStart':
     'Bắt đầu giao tranh tại {sector} ({difficulty}). Thứ tự lượt xếp theo Tốc độ.',
+  'log.baseDefenseBonus': '{base}: phe giữ {details}',
+  'log.baseDefenseBonus.def': 'DEF {pct}%',
+  'log.baseDefenseBonus.shield': 'khiên {pct}%',
   'log.defenderReinforcements': 'Quân tiếp viện phòng thủ: +{n} tàu ({side})',
   'log.enemyThreat': 'Địch tăng cường: {details}',
   'log.enemyThreat.ships': '{from} → {to} tàu',
@@ -3439,6 +3442,38 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.baseSiege.raidHpDamage': 'Trừ HP khi tập kích (0–100.000)',
   'admin.baseSiege.raidHpDamageEx':
     'Ví dụ khi Shield = 0 (HP {max}): 1 lần giảm còn {after} HP (~{hits} lần mất căn cứ)',
+  'admin.baseSiege.legacyUnused': 'cũ, không dùng',
+  'admin.baseSiege.formulaGroup': 'Công thức sát thương công thành (tỉ lệ theo lực lượng)',
+  'admin.baseSiege.formulaLiveSummary':
+    'Trận 8 vs 8 thắng, GEAR ~{gearHp} HP: 8 x {gearHp} x {hpCoef}% + (8 x {winW} + 8) x {ptVal} = {rawD} sát thương; căn cứ Xưởng tàu MK-I L12 ({shipShield} khiên) mất {shieldLoss} khiên',
+  'admin.baseSiege.hpCoefPct': 'Hệ số HP phe công (%)',
+  'admin.baseSiege.hpCoefPctHint': 'Tỉ lệ % trên tổng Max HP của mọi GEAR phe tấn công cộng vào sát thương gốc.',
+  'admin.baseSiege.hpCoefPctEx':
+    'Ví dụ 8 GEAR ~{gearHp} HP: phần HP = {hpPart} sát thương (dùng {effCoef}% ≤ trần {maxCoef}%)',
+  'admin.baseSiege.hpCoefMaxPct': 'Trần hệ số HP phe công (%)',
+  'admin.baseSiege.hpCoefMaxPctHint': 'Giới hạn tối đa cho hệ số HP phe công nhằm tránh tăng quá đà.',
+  'admin.baseSiege.hpCoefMaxPctEx':
+    'Ví dụ: hệ số đang hiệu lực = min({hpCoef}%, {maxCoef}%) = {effCoef}%',
+  'admin.baseSiege.winnerWeight': 'Trọng số mỗi GEAR phe thắng',
+  'admin.baseSiege.winnerWeightHint': 'Mỗi GEAR phe thắng được tính gấp bao nhiêu lần phe thua trong điểm lực lượng.',
+  'admin.baseSiege.winnerWeightEx':
+    'Ví dụ 8 vs 8: (8 x {winW} + 8) x {ptVal} = {unitPart} sát thương từ quân số',
+  'admin.baseSiege.pointValue': 'Giá trị mỗi điểm lực lượng',
+  'admin.baseSiege.pointValueHint': 'Sát thương cộng thêm cho mỗi đơn vị điểm (phe thắng x trọng số + phe thua).',
+  'admin.baseSiege.pointValueEx':
+    'Ví dụ 8 vs 8: tổng {rawD} sát thương (gồm {hpPart} từ HP + {unitPart} từ quân số)',
+  'admin.baseSiege.floorPct': 'Sát thương tối thiểu mỗi trận (% tối đa)',
+  'admin.baseSiege.floorPctHint': 'Mọi trận thắng luôn gây ít nhất tỉ lệ % này lên Khiên (hoặc HP khi hết Khiên).',
+  'admin.baseSiege.floorPctEx':
+    'Ví dụ Xưởng tàu MK-I L12 ({shipShield} khiên / {shipHp} HP): tối thiểu {minShield} khiên hoặc {minHp} HP',
+  'admin.baseSiege.capPct': 'Trần sát thương mỗi trận (% tối đa)',
+  'admin.baseSiege.capPctHint': 'Giới hạn tối đa % Khiên và % HP (kể cả sát thương tràn) bị mất trong 1 trận.',
+  'admin.baseSiege.capPctEx':
+    'Ví dụ Xưởng tàu MK-I L12 ({shipShield} khiên / {shipHp} HP): tối đa {maxShield} khiên, tràn HP tối đa {maxHp}',
+  'admin.baseSiege.skirmishPct': 'Tỉ lệ sát thương giao tranh nhỏ NPC (%)',
+  'admin.baseSiege.skirmishPctHint': 'Phần trăm sát thương công thức gốc áp dụng cho giao tranh nhỏ NPC giữa 2 căn cứ.',
+  'admin.baseSiege.skirmishPctEx':
+    'Ví dụ cùng lực lượng 8 vs 8 ({shieldLoss} khiên): giao tranh NPC gây {skirmishLoss} khiên ({pct}%)',
   'warehouse.cardSectionTitle': 'Thẻ ({count})',
   'warehouse.cardEmpty': 'Chưa sở hữu thẻ nào.',
   'warehouse.cardTargetHint': 'Thẻ EXP cộng cho Gear đang xuất chiến: {gear} (Lv.{level})',

@@ -1245,5 +1245,14 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/i18n/vi.ts — BR-3a added 10 base type labels, `baseScreen.buildings.reasonMkTooLow`, `worldNews.building_auto_expansion`, `worldNews.building_mk_up`
 - src/i18n/en.ts — BR-3a added English parity for 10 base type labels, `reasonMkTooLow`, and building news strings
 - src/engine/__tests__/baseTypesBr3a.test.ts — BR-3a 5 unit tests `(a)`–`(e)` covering siege max/capital x100, level/MK, bậc gate, monthly auto-upgrade, and old-save percent preservation & 6-type load
-
-
+- src/types/game.ts — BR-3b added 7 `BaseSiegeConfig` formula fields (`hpCoefPct`, `hpCoefMaxPct`, `winnerWeight`, `pointValue`, `floorPct`, `capPct`, `skirmishPct`) and `'log.baseDefenseBonus'` to `CombatLogTemplateKey`
+- src/engine/baseSiege.ts — BR-3b added `computeSiegeDamage()`, `estimateGearMaxHp()`, `summarizeAssaultForceFromUnits()`, `buildAutoClashSiegeInput()`, spill-over `applySiegeDamage()`, and force-scaled `computeWinsToCapture()` / `computeWinsRemaining()`
+- src/engine/mapWorld.ts — BR-3b wired real assault force & raid `buildAutoClashSiegeInput()` into `applyBattleBaseConsequences()` and `advanceCampaignMonth()` while keeping allied capital >= 1 HP
+- src/engine/baseClashes.ts — BR-3b wired `buildAutoClashSiegeInput()` + `skirmishPct` (20%) into daily raids and NPC skirmishes
+- src/store/useGameStore.ts — BR-3b passed `summarizeAssaultForceFromUnits(updatedUnits)` to `applyBattleBaseConsequences()` on assault finalize
+- src/components/{MapView,BattleScreen}.tsx — BR-3b passed baseType/sideSize/activeGearLv into `computeWinsRemaining()` keeping `"~N trận thắng"` map text
+- src/components/admin/BaseSiegeAdminBlock.tsx — BR-3b added 7 siege formula fields w/ live examples and marked 4 legacy flat fields `"cũ, không dùng"`
+- src/engine/{baseModifiers,baseEffects}.ts — BR-3b registered & aggregated `shieldPctBoth` in `EFFECT_KEYS` and `getBaseModifiers()`
+- src/engine/{combatInit,combat}.ts — BR-3b added `getBattleBaseDefenseBonus()` merging holder `defPct` & `shieldPctBoth` into battle event mods + `log.baseDefenseBonus` start log
+- src/utils/combatLogFormat.ts + src/i18n/{index,vi,en}.ts — BR-3b formatted & localized `log.baseDefenseBonus` (`"<căn cứ>: phe giữ DEF +10% · khiên +5%"`) and Admin formula labels
+- src/engine/__tests__/{baseSiegeA,baseSiegeBr3b}.test.ts — BR-3b updated stale outpost siege expectations (ITEM 0) and added 5 BR-3b unit tests `(a)`–`(e)`

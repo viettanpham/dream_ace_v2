@@ -59,6 +59,8 @@ import {
   getBattleUnitEventModifiers,
   isBattleRelevantModifier,
   serializeEventModifiersForLog,
+  ZERO_BATTLE_UNIT_EVENT_MODIFIERS,
+  type BattleUnitEventModifiers,
 } from './events';
 import {
   assignFormationColumns,
@@ -119,6 +121,71 @@ export function getEnemyArchetypeRoster(
   return pickEnemyArchetypesForSize(safeSize, sector?.hostileGarrison);
 }
 
+export interface BattleBaseDefenseBonus {
+  holderSide: 'ally' | 'enemy';
+  defPct: number;
+  shieldPct: number;
+}
+
+/**
+ * BR-3b PART B: Base defence modifiers (defPct and shieldPctBoth from traits, buildings,
+ * manager, enemy doctrine) apply to the side that HOLDS the battle base in every commander battle.
+ */
+export function getBattleBaseDefenseBonus(
+  pilot: PilotAccount,
+  sectorId: string,
+  adminConfig?: Partial<AdminConfig>
+): BattleBaseDefenseBonus | null {
+  const sector = getSectorById(sectorId);
+  const life = pilot.baseStates?.[sector.id]?.life;
+  if (!life) return null;
+  const lifeCfg = sanitizeBaseLifeConfig(adminConfig?.baseLife);
+  if (!lifeCfg.switches.life) return null;
+  const mods = getBaseModifiers(
+    {
+      baseType: sector.baseType,
+      tier: life.tier,
+      traits: life.traits,
+      buildings: life.buildings
+        .filter(
+          (b) => (b.doneDay === null || b.doneDay === undefined) && b.level > 0
+        )
+        .map((b) => ({ id: b.id, level: b.level, prebuilt: b.prebuilt })),
+      allBuildings: life.buildings,
+      pop: life.pop,
+      garrison: life.garrison,
+      support: life.support,
+      effects: life.effectRows,
+    },
+    lifeCfg,
+    adminConfig?.baseTypes
+  );
+  const defPct = Number.isFinite(mods.defPct) ? mods.defPct : 0;
+  const shieldPct = Number.isFinite(mods.shieldPctBoth)
+    ? mods.shieldPctBoth
+    : 0;
+  if (defPct === 0 && shieldPct === 0) return null;
+  const holderFaction = getSectorFaction(pilot, sector.id);
+  const holderSide: 'ally' | 'enemy' =
+    holderFaction === 'allied' ? 'ally' : 'enemy';
+  return { holderSide, defPct, shieldPct };
+}
+
+function mergeBaseDefenseIntoEventMods(
+  baseMods: BattleUnitEventModifiers | undefined,
+  bonus: BattleBaseDefenseBonus | null,
+  side: 'ally' | 'enemy'
+): BattleUnitEventModifiers | undefined {
+  if (!bonus || bonus.holderSide !== side) return baseMods;
+  if (bonus.defPct === 0 && bonus.shieldPct === 0) return baseMods;
+  const prev = baseMods ?? ZERO_BATTLE_UNIT_EVENT_MODIFIERS;
+  return {
+    ...prev,
+    defPct: prev.defPct + bonus.defPct,
+    shieldPct: prev.shieldPct + bonus.shieldPct,
+  };
+}
+
 export function createInitialBattleState(
   pilot: PilotAccount,
   sectorId: string,
@@ -150,14 +217,29 @@ export function createInitialBattleState(
     ...(battleWorldDay !== undefined ? { worldDay: battleWorldDay } : {}),
   };
   const activeEvents = getActiveEvents(eventCtx, battleNowMs);
-  const allyEventMods =
+  const rawAllyEventMods =
     activeEvents.length > 0
       ? getBattleUnitEventModifiers('player', { ...eventCtx, events: activeEvents })
       : undefined;
-  const enemyEventMods =
+  const rawEnemyEventMods =
     activeEvents.length > 0
       ? getBattleUnitEventModifiers('enemy', { ...eventCtx, events: activeEvents })
       : undefined;
+  const baseDefenseBonus = getBattleBaseDefenseBonus(
+    pilot,
+    sector.id,
+    adminConfig
+  );
+  const allyEventMods = mergeBaseDefenseIntoEventMods(
+    rawAllyEventMods,
+    baseDefenseBonus,
+    'ally'
+  );
+  const enemyEventMods = mergeBaseDefenseIntoEventMods(
+    rawEnemyEventMods,
+    baseDefenseBonus,
+    'enemy'
+  );
   const formationConfig = sanitizeFormationConfig(
     (adminConfig?.formation ?? adminConfig) as Record<string, unknown> | undefined
   );
@@ -975,9 +1057,28 @@ export function createInitialBattleState(
         }
       : null;
 
+  const baseDefenseLog: CombatLogEntry | null =
+    baseDefenseBonus &&
+    (baseDefenseBonus.defPct !== 0 || baseDefenseBonus.shieldPct !== 0)
+      ? {
+          id: nextId('log'),
+          round: 1,
+          actorName: sector.name,
+          tag: 'SYSTEM',
+          templateKey: 'log.baseDefenseBonus',
+          params: {
+            sectorId: sector.id,
+            side: baseDefenseBonus.holderSide,
+            defPct: baseDefenseBonus.defPct,
+            shieldPct: baseDefenseBonus.shieldPct,
+          },
+        }
+      : null;
+
   const baseInitialLog = [
     ...(sectorSupplyLog ? [sectorSupplyLog] : []),
     openingLog,
+    ...(baseDefenseLog ? [baseDefenseLog] : []),
     ...(reinforcementLog ? [reinforcementLog] : []),
     ...(enemyThreatLog ? [enemyThreatLog] : []),
     ...activeEventLogs,

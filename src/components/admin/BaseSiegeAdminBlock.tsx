@@ -4,8 +4,10 @@ import {
   cloneBaseSiegeConfig,
   computeBaseRepairAmount,
   computeBaseRepairCost,
+  computeSiegeDamage,
   computeWinsToCapture,
   DEFAULT_BASE_SIEGE_CONFIG,
+  getBaseSiegeMax,
   getPilotHighestGearLevel,
   sanitizeBaseSiegeConfig,
 } from '../../engine/baseSiege';
@@ -45,6 +47,10 @@ export function BaseSiegeAdminBlock({
 
   const cfg = sanitizeBaseSiegeConfig(adminConfig.baseSiege);
   const highestGearLv = getPilotHighestGearLevel(pilot);
+  const activeGearLv = Math.max(
+    1,
+    pilot.gears?.[pilot.activeGearId]?.level ?? highestGearLv
+  );
 
   const updateCfg = (next: BaseSiegeConfig) => {
     adminUpdateConfig({
@@ -57,8 +63,54 @@ export function BaseSiegeAdminBlock({
   const capitalMax = cfg.byType.capital;
   const outpostShieldWins = Math.ceil(outpostMax.maxShield / cfg.shieldDamagePerWin);
   const outpostHpWins = Math.ceil(outpostMax.maxHp / cfg.hpDamagePerWin);
-  const outpostTotalWins = computeWinsToCapture('outpost', cfg);
+  const outpostTotalWins = computeWinsToCapture('outpost', cfg, {
+    gearLevel: activeGearLv,
+  });
   const capitalShieldWins = Math.ceil(capitalMax.maxShield / cfg.shieldDamagePerWin);
+
+  const sampleSide = 8;
+  const sampleGearHp = 2000;
+  const shipyardL12 = getBaseSiegeMax('shipyard', cfg, 0, {
+    level: 12,
+    mk: 1,
+    baseTypesCfg: adminConfig.baseTypes,
+  });
+  const effHpCoef = Math.min(cfg.hpCoefPct, cfg.hpCoefMaxPct);
+  const sampleHpPart = Math.round((sampleSide * sampleGearHp * effHpCoef) / 100);
+  const sampleUnitPart = Math.round(
+    (sampleSide * cfg.winnerWeight + sampleSide) * cfg.pointValue
+  );
+  const sampleHit = computeSiegeDamage(
+    {
+      attackerTotalMaxHp: sampleSide * sampleGearHp,
+      winnersCount: sampleSide,
+      losersCount: sampleSide,
+      shield: shipyardL12.maxShield,
+      hp: shipyardL12.maxHp,
+      maxShield: shipyardL12.maxShield,
+      maxHp: shipyardL12.maxHp,
+    },
+    cfg
+  );
+  const sampleSkirmish = computeSiegeDamage(
+    {
+      attackerTotalMaxHp: sampleSide * sampleGearHp,
+      winnersCount: sampleSide,
+      losersCount: sampleSide,
+      shield: shipyardL12.maxShield,
+      hp: shipyardL12.maxHp,
+      maxShield: shipyardL12.maxShield,
+      maxHp: shipyardL12.maxHp,
+      scalePct: cfg.skirmishPct,
+    },
+    cfg
+  );
+  const minBoundPct = Math.min(cfg.floorPct, cfg.capPct);
+  const maxBoundPct = Math.max(cfg.floorPct, cfg.capPct);
+  const sampleMinShield = Math.round((shipyardL12.maxShield * minBoundPct) / 100);
+  const sampleMinHp = Math.round((shipyardL12.maxHp * minBoundPct) / 100);
+  const sampleMaxShield = Math.round((shipyardL12.maxShield * maxBoundPct) / 100);
+  const sampleMaxHp = Math.round((shipyardL12.maxHp * maxBoundPct) / 100);
 
   const repairHpAmount = computeBaseRepairAmount('hp', 'outpost', cfg);
   const repairHpCost = computeBaseRepairCost('hp', highestGearLv, cfg);
@@ -137,7 +189,10 @@ export function BaseSiegeAdminBlock({
             const row = cfg.byType[bt];
             const sWins = Math.ceil(row.maxShield / cfg.shieldDamagePerWin);
             const hWins = Math.ceil(row.maxHp / cfg.hpDamagePerWin);
-            const totalWins = computeWinsToCapture(bt, cfg);
+            const totalWins = computeWinsToCapture(bt, cfg, {
+              gearLevel: activeGearLv,
+              baseTypesCfg: adminConfig.baseTypes,
+            });
             const typeLabel = t(`admin.baseSiege.type.${bt}`);
             return (
               <div
@@ -237,15 +292,263 @@ export function BaseSiegeAdminBlock({
         </div>
       </div>
 
-      {/* 2. Per-win damage */}
-      <div className="space-y-2">
+      {/* 1b. BR-3b Formula (scales with battle forces) */}
+      <div
+        data-testid="admin-base-siege-formula-group"
+        className="space-y-2.5 rounded-lg border border-amber-500/30 bg-slate-950/70 p-3"
+      >
         <div className="text-xs font-bold text-amber-300">
-          {t('admin.baseSiege.winDamageGroup')}
+          {t('admin.baseSiege.formulaGroup')}
+        </div>
+        <div
+          data-testid="admin-base-siege-formula-summary"
+          className="text-[11px] font-mono-nums text-amber-200/95 rounded border border-amber-500/20 bg-amber-500/10 px-2.5 py-1.5 leading-snug"
+        >
+          {t('admin.baseSiege.formulaLiveSummary', {
+            gearHp: fmtLocale(sampleGearHp, lang),
+            hpCoef: effHpCoef,
+            winW: cfg.winnerWeight,
+            ptVal: fmtLocale(cfg.pointValue, lang),
+            rawD: fmtLocale(sampleHit.rawDamage, lang),
+            shipShield: fmtLocale(shipyardL12.maxShield, lang),
+            shieldLoss: fmtLocale(sampleHit.shieldDamage, lang),
+          })}
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
+          <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block">
+            <span className="text-xs font-semibold text-slate-200 block">
+              {t('admin.baseSiege.hpCoefPct')}
+            </span>
+            <input
+              type="number"
+              min={0}
+              max={100}
+              step={0.5}
+              data-testid="admin-base-siege-hpCoefPct"
+              value={cfg.hpCoefPct}
+              onChange={(e) => {
+                const raw = Number(e.target.value);
+                if (!Number.isFinite(raw)) return;
+                updateCfg({ ...cfg, hpCoefPct: raw });
+              }}
+              className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100"
+            />
+            <AdminFieldHint
+              testId="admin-hint-campaign-base-siege-hpCoefPct"
+              text={t('admin.baseSiege.hpCoefPctHint')}
+            />
+            <span className="text-[11px] font-mono-nums text-amber-200/90 block leading-snug pt-0.5">
+              {t('admin.baseSiege.hpCoefPctEx', {
+                gearHp: fmtLocale(sampleGearHp, lang),
+                hpPart: fmtLocale(sampleHpPart, lang),
+                effCoef: effHpCoef,
+                maxCoef: cfg.hpCoefMaxPct,
+              })}
+            </span>
+          </label>
+
+          <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block">
+            <span className="text-xs font-semibold text-slate-200 block">
+              {t('admin.baseSiege.hpCoefMaxPct')}
+            </span>
+            <input
+              type="number"
+              min={0}
+              max={100}
+              step={1}
+              data-testid="admin-base-siege-hpCoefMaxPct"
+              value={cfg.hpCoefMaxPct}
+              onChange={(e) => {
+                const raw = Number(e.target.value);
+                if (!Number.isFinite(raw)) return;
+                updateCfg({ ...cfg, hpCoefMaxPct: raw });
+              }}
+              className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100"
+            />
+            <AdminFieldHint
+              testId="admin-hint-campaign-base-siege-hpCoefMaxPct"
+              text={t('admin.baseSiege.hpCoefMaxPctHint')}
+            />
+            <span className="text-[11px] font-mono-nums text-amber-200/90 block leading-snug pt-0.5">
+              {t('admin.baseSiege.hpCoefMaxPctEx', {
+                hpCoef: cfg.hpCoefPct,
+                maxCoef: cfg.hpCoefMaxPct,
+                effCoef: effHpCoef,
+              })}
+            </span>
+          </label>
+
+          <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block">
+            <span className="text-xs font-semibold text-slate-200 block">
+              {t('admin.baseSiege.winnerWeight')}
+            </span>
+            <input
+              type="number"
+              min={0}
+              max={999999999}
+              step={0.5}
+              data-testid="admin-base-siege-winnerWeight"
+              value={cfg.winnerWeight}
+              onChange={(e) => {
+                const raw = Number(e.target.value);
+                if (!Number.isFinite(raw)) return;
+                updateCfg({ ...cfg, winnerWeight: raw });
+              }}
+              className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100"
+            />
+            <AdminFieldHint
+              testId="admin-hint-campaign-base-siege-winnerWeight"
+              text={t('admin.baseSiege.winnerWeightHint')}
+            />
+            <span className="text-[11px] font-mono-nums text-amber-200/90 block leading-snug pt-0.5">
+              {t('admin.baseSiege.winnerWeightEx', {
+                winW: cfg.winnerWeight,
+                ptVal: fmtLocale(cfg.pointValue, lang),
+                unitPart: fmtLocale(sampleUnitPart, lang),
+              })}
+            </span>
+          </label>
+
+          <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block">
+            <span className="text-xs font-semibold text-slate-200 block">
+              {t('admin.baseSiege.pointValue')}
+            </span>
+            <input
+              type="number"
+              min={0}
+              max={999999999}
+              step={1}
+              data-testid="admin-base-siege-pointValue"
+              value={cfg.pointValue}
+              onChange={(e) => {
+                const raw = Number(e.target.value);
+                if (!Number.isFinite(raw)) return;
+                updateCfg({ ...cfg, pointValue: raw });
+              }}
+              className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100"
+            />
+            <AdminFieldHint
+              testId="admin-hint-campaign-base-siege-pointValue"
+              text={t('admin.baseSiege.pointValueHint')}
+            />
+            <span className="text-[11px] font-mono-nums text-amber-200/90 block leading-snug pt-0.5">
+              {t('admin.baseSiege.pointValueEx', {
+                rawD: fmtLocale(sampleHit.rawDamage, lang),
+                hpPart: fmtLocale(sampleHpPart, lang),
+                unitPart: fmtLocale(sampleUnitPart, lang),
+              })}
+            </span>
+          </label>
+
+          <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block">
+            <span className="text-xs font-semibold text-slate-200 block">
+              {t('admin.baseSiege.floorPct')}
+            </span>
+            <input
+              type="number"
+              min={0}
+              max={100}
+              step={0.5}
+              data-testid="admin-base-siege-floorPct"
+              value={cfg.floorPct}
+              onChange={(e) => {
+                const raw = Number(e.target.value);
+                if (!Number.isFinite(raw)) return;
+                updateCfg({ ...cfg, floorPct: raw });
+              }}
+              className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100"
+            />
+            <AdminFieldHint
+              testId="admin-hint-campaign-base-siege-floorPct"
+              text={t('admin.baseSiege.floorPctHint')}
+            />
+            <span className="text-[11px] font-mono-nums text-amber-200/90 block leading-snug pt-0.5">
+              {t('admin.baseSiege.floorPctEx', {
+                shipShield: fmtLocale(shipyardL12.maxShield, lang),
+                shipHp: fmtLocale(shipyardL12.maxHp, lang),
+                minShield: fmtLocale(sampleMinShield, lang),
+                minHp: fmtLocale(sampleMinHp, lang),
+              })}
+            </span>
+          </label>
+
+          <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block">
+            <span className="text-xs font-semibold text-slate-200 block">
+              {t('admin.baseSiege.capPct')}
+            </span>
+            <input
+              type="number"
+              min={0}
+              max={100}
+              step={1}
+              data-testid="admin-base-siege-capPct"
+              value={cfg.capPct}
+              onChange={(e) => {
+                const raw = Number(e.target.value);
+                if (!Number.isFinite(raw)) return;
+                updateCfg({ ...cfg, capPct: raw });
+              }}
+              className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100"
+            />
+            <AdminFieldHint
+              testId="admin-hint-campaign-base-siege-capPct"
+              text={t('admin.baseSiege.capPctHint')}
+            />
+            <span className="text-[11px] font-mono-nums text-amber-200/90 block leading-snug pt-0.5">
+              {t('admin.baseSiege.capPctEx', {
+                shipShield: fmtLocale(shipyardL12.maxShield, lang),
+                shipHp: fmtLocale(shipyardL12.maxHp, lang),
+                maxShield: fmtLocale(sampleMaxShield, lang),
+                maxHp: fmtLocale(sampleMaxHp, lang),
+              })}
+            </span>
+          </label>
+
+          <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block">
+            <span className="text-xs font-semibold text-slate-200 block">
+              {t('admin.baseSiege.skirmishPct')}
+            </span>
+            <input
+              type="number"
+              min={0}
+              max={100}
+              step={1}
+              data-testid="admin-base-siege-skirmishPct"
+              value={cfg.skirmishPct}
+              onChange={(e) => {
+                const raw = Number(e.target.value);
+                if (!Number.isFinite(raw)) return;
+                updateCfg({ ...cfg, skirmishPct: raw });
+              }}
+              className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100"
+            />
+            <AdminFieldHint
+              testId="admin-hint-campaign-base-siege-skirmishPct"
+              text={t('admin.baseSiege.skirmishPctHint')}
+            />
+            <span className="text-[11px] font-mono-nums text-amber-200/90 block leading-snug pt-0.5">
+              {t('admin.baseSiege.skirmishPctEx', {
+                shieldLoss: fmtLocale(sampleHit.shieldDamage, lang),
+                skirmishLoss: fmtLocale(sampleSkirmish.shieldDamage, lang),
+                pct: cfg.skirmishPct,
+              })}
+            </span>
+          </label>
+        </div>
+      </div>
+
+      {/* 2. Per-win damage (legacy flat fields, kept for old saves) */}
+      <div className="space-y-2 opacity-75">
+        <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-slate-400">
+          <span>{t('admin.baseSiege.winDamageGroup')}</span>
+          <span className="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 text-[10px] font-normal">
+            {t('admin.baseSiege.legacyUnused')}
+          </span>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
           <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block">
-            <span className="text-xs font-semibold text-slate-200 block">
-              {t('admin.baseSiege.shieldDamagePerWin')}
+            <span className="text-xs font-semibold text-slate-300 block">
+              {t('admin.baseSiege.shieldDamagePerWin')} ({t('admin.baseSiege.legacyUnused')})
             </span>
             <input
               type="number"
@@ -275,8 +578,8 @@ export function BaseSiegeAdminBlock({
           </label>
 
           <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block">
-            <span className="text-xs font-semibold text-slate-200 block">
-              {t('admin.baseSiege.hpDamagePerWin')}
+            <span className="text-xs font-semibold text-slate-300 block">
+              {t('admin.baseSiege.hpDamagePerWin')} ({t('admin.baseSiege.legacyUnused')})
             </span>
             <input
               type="number"
@@ -729,8 +1032,8 @@ export function BaseSiegeAdminBlock({
                   raidEnabled ? '' : 'opacity-50'
                 }`}
               >
-                <span className="text-xs font-semibold text-slate-200 block">
-                  {t('admin.baseSiege.raidShieldDamage')}
+                <span className="text-xs font-semibold text-slate-300 block">
+                  {t('admin.baseSiege.raidShieldDamage')} ({t('admin.baseSiege.legacyUnused')})
                 </span>
                 <input
                   type="number"
@@ -769,8 +1072,8 @@ export function BaseSiegeAdminBlock({
                   raidEnabled ? '' : 'opacity-50'
                 }`}
               >
-                <span className="text-xs font-semibold text-slate-200 block">
-                  {t('admin.baseSiege.raidHpDamage')}
+                <span className="text-xs font-semibold text-slate-300 block">
+                  {t('admin.baseSiege.raidHpDamage')} ({t('admin.baseSiege.legacyUnused')})
                 </span>
                 <input
                   type="number"

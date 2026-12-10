@@ -68,6 +68,7 @@ import {
   computeBaseRepairCost,
   computeWinsRemaining,
   getBaseSiege,
+  getBaseSiegeDamageTakenPct,
   getBaseSiegeLabel,
   getPilotHighestGearLevel,
   getSiegePct,
@@ -1249,7 +1250,22 @@ export function MapView() {
       siegeCfg,
       curCampaignMonth
     );
-    const winsRemaining = !isAllied ? computeWinsRemaining(siege, siegeCfg) : 0;
+    const activeGearLv = Math.max(
+      1,
+      pilot.gears?.[pilot.activeGearId]?.level ?? 1
+    );
+    const winsRemaining = !isAllied
+      ? computeWinsRemaining(siege, siegeCfg, {
+          baseType: selectedSector.baseType,
+          sideSize: selectedSector.squadSize,
+          gearLevel: activeGearLv,
+          siegeDamageTakenPct: getBaseSiegeDamageTakenPct(
+            selectedBaseState,
+            selectedSector.baseType,
+            adminConfig.baseLife
+          ),
+        })
+      : 0;
     const hpBarDanger = siege.shield === 0 && siegePct.hpPct < 30;
     const siegeLabelClass: Record<BaseSiegeLabel, string> = {
       ally_held: 'border-emerald-500/50 bg-emerald-500/15 text-emerald-300',

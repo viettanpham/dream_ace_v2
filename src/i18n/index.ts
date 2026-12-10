@@ -871,6 +871,36 @@ function formatCombatLogBody(
       });
     }
 
+    case 'log.baseDefenseBonus': {
+      const sectorId = String(p.sectorId ?? '');
+      const base = sectorId ? getSectorName(lang, sectorId) : entry.actorName;
+      const fmtSigned = (n: number) => {
+        const rounded = Math.round(n * 100) / 100;
+        return rounded > 0 ? `+${rounded}` : `${rounded}`;
+      };
+      const parts: string[] = [];
+      const defVal = Number(p.defPct ?? 0);
+      const shieldVal = Number(p.shieldPct ?? 0);
+      if (Number.isFinite(defVal) && defVal !== 0) {
+        parts.push(
+          translate(lang, 'log.baseDefenseBonus.def', {
+            pct: fmtSigned(defVal),
+          })
+        );
+      }
+      if (Number.isFinite(shieldVal) && shieldVal !== 0) {
+        parts.push(
+          translate(lang, 'log.baseDefenseBonus.shield', {
+            pct: fmtSigned(shieldVal),
+          })
+        );
+      }
+      return translate(lang, 'log.baseDefenseBonus', {
+        base,
+        details: parts.join(' · '),
+      });
+    }
+
     case 'log.activeEvent': {
       const name =
         lang === 'en'

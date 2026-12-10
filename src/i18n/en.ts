@@ -809,6 +809,9 @@ export const EN_TRANSLATIONS = {
   'log.cloakedShip': 'Cloaked ship',
   'log.battleStart':
     'Engagement started at {sector} ({difficulty}). Turn order sorted by Speed.',
+  'log.baseDefenseBonus': '{base}: holder {details}',
+  'log.baseDefenseBonus.def': 'DEF {pct}%',
+  'log.baseDefenseBonus.shield': 'shield {pct}%',
   'log.defenderReinforcements': 'Defender reinforcements: +{n} ships ({side})',
   'log.enemyThreat': 'Enemy reinforcements: {details}',
   'log.enemyThreat.ships': '{from} → {to} ships',
@@ -3435,6 +3438,38 @@ export const EN_TRANSLATIONS = {
   'admin.baseSiege.raidHpDamage': 'HP damage on raid (0–100,000)',
   'admin.baseSiege.raidHpDamageEx':
     'Example at 0 Shield ({max} HP): 1 raid leaves {after} HP (~{hits} raids to lose base)',
+  'admin.baseSiege.legacyUnused': 'legacy, unused',
+  'admin.baseSiege.formulaGroup': 'Siege Damage Formula (scales with battle forces)',
+  'admin.baseSiege.formulaLiveSummary':
+    '8 vs 8 win, GEAR ~{gearHp} HP: 8 x {gearHp} x {hpCoef}% + (8 x {winW} + 8) x {ptVal} = {rawD} damage; Shipyard MK-I L12 ({shipShield} shield) loses {shieldLoss} shield',
+  'admin.baseSiege.hpCoefPct': 'Attacker HP coefficient (%)',
+  'admin.baseSiege.hpCoefPctHint': 'Percent of total Max HP across all attacking GEAR added to raw siege damage.',
+  'admin.baseSiege.hpCoefPctEx':
+    'Example 8 GEAR ~{gearHp} HP: HP term = {hpPart} damage (effective {effCoef}% ≤ cap {maxCoef}%)',
+  'admin.baseSiege.hpCoefMaxPct': 'Attacker HP coefficient cap (%)',
+  'admin.baseSiege.hpCoefMaxPctHint': 'Upper cap applied to the attacker HP coefficient.',
+  'admin.baseSiege.hpCoefMaxPctEx':
+    'Example: effective coefficient = min({hpCoef}%, {maxCoef}%) = {effCoef}%',
+  'admin.baseSiege.winnerWeight': 'Winner GEAR weight',
+  'admin.baseSiege.winnerWeightHint': 'Weight multiplier for each winning GEAR in the unit force term.',
+  'admin.baseSiege.winnerWeightEx':
+    'Example 8 vs 8: (8 x {winW} + 8) x {ptVal} = {unitPart} damage from unit counts',
+  'admin.baseSiege.pointValue': 'Damage per force point',
+  'admin.baseSiege.pointValueHint': 'Base damage per point of (winners x weight + losers).',
+  'admin.baseSiege.pointValueEx':
+    'Example 8 vs 8: total {rawD} damage ({hpPart} from HP + {unitPart} from unit counts)',
+  'admin.baseSiege.floorPct': 'Min damage per battle (% of max)',
+  'admin.baseSiege.floorPctHint': 'Every won battle deals at least this % of max Shield (or max HP when shield is 0).',
+  'admin.baseSiege.floorPctEx':
+    'Example Shipyard MK-I L12 ({shipShield} shield / {shipHp} HP): at least {minShield} shield or {minHp} HP',
+  'admin.baseSiege.capPct': 'Max damage per battle (% of max)',
+  'admin.baseSiege.capPctHint': 'Caps max % of Shield and % of HP (including spill) lost in a single battle.',
+  'admin.baseSiege.capPctEx':
+    'Example Shipyard MK-I L12 ({shipShield} shield / {shipHp} HP): at most {maxShield} shield, HP spill cap {maxHp}',
+  'admin.baseSiege.skirmishPct': 'NPC skirmish damage scale (%)',
+  'admin.baseSiege.skirmishPctHint': 'Percentage of the full siege formula applied to auto NPC skirmishes.',
+  'admin.baseSiege.skirmishPctEx':
+    'Example same 8 vs 8 force ({shieldLoss} shield): NPC skirmish deals {skirmishLoss} shield ({pct}%)',
   'warehouse.cardSectionTitle': 'Cards ({count})',
   'warehouse.cardEmpty': 'No cards owned yet.',
   'warehouse.cardTargetHint': 'EXP cards apply to deployed Gear: {gear} (Lv.{level})',

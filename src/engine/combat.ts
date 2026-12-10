@@ -141,8 +141,10 @@ export type {
 export {
   ARCHETYPE_ROSTER_BY_SIZE,
   createInitialBattleState,
+  getBattleBaseDefenseBonus,
   getEnemyArchetypeRoster,
 } from './combatInit';
+export type { BattleBaseDefenseBonus } from './combatInit';
 
 function getSlotIndex(units: CombatUnit[], unitId: string): number {
   const target = units.find((u) => u.id === unitId);

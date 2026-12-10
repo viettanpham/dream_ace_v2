@@ -303,6 +303,9 @@ export function getBaseModifiers(
         case 'defPct':
           defPct += val;
           break;
+        case 'shieldPctBoth':
+          shieldPctBoth += val;
+          break;
         case 'pirateMult':
           pirateMult *= val;
           break;

@@ -241,15 +241,25 @@ export function BattleScreen() {
     battleTargetBaseState?.faction === 'allied'
       ? 20
       : autoRepeatLimit;
+  const activeGearLv = Math.max(
+    1,
+    pilot.gears?.[pilot.activeGearId]?.level ?? 1
+  );
   const winsToCapture =
     isAssaultNonAlliedTarget && battleTargetSector && battleTargetBaseState
       ? computeWinsRemaining(
           getBaseSiege(
             battleTargetBaseState,
             battleTargetSector.baseType,
-            adminConfig.baseSiege
+            adminConfig.baseSiege,
+            adminConfig.baseLife
           ),
-          sanitizeBaseSiegeConfig(adminConfig.baseSiege)
+          sanitizeBaseSiegeConfig(adminConfig.baseSiege),
+          {
+            baseType: battleTargetSector.baseType,
+            sideSize: battleTargetSector.squadSize,
+            gearLevel: activeGearLv,
+          }
         )
       : 0;
   const battleStatusStripEnabled = sanitizeBattleStatusStripConfig(
