@@ -16,22 +16,16 @@ import type {
   IconCatalogModRow,
   Language,
   StatusBadgeLayout,
+  StatusChipSizeSetting,
 } from '../types/game';
 import {
+  DEFAULT_STATUS_CHIP_SIZE,
+  resolveStatusChipSizeSpec,
   STATUS_AREA_PAD_TOP_PX,
   STATUS_AREA_PAD_X_PX,
   STATUS_ARROW_BADGE_PX,
   STATUS_BADGE_SAFE_PX,
-  STATUS_CHIP_BAR_FRAME_PX,
-  STATUS_CHIP_CHAR_WIDTH_PX,
   STATUS_CHIP_COL_GAP_PX,
-  STATUS_CHIP_FRAME_PX,
-  STATUS_CHIP_OVERFLOW_WIDTH_PX,
-  STATUS_CHIP_PAD_LEFT_PX,
-  STATUS_CHIP_PAD_RIGHT_PX,
-  STATUS_CHIP_VALUE_FONT_PX,
-  STATUS_CHIP_VALUE_GAP_PX,
-  STATUS_ICON_SIZE_SPECS,
   STATUS_ROW_GAP_PX,
   STATUS_TURNS_BADGE_OUTSET_PX,
   useIsPhoneWidth,
@@ -50,6 +44,7 @@ interface FixedStatusAreaProps {
   unit?: CombatUnit | null;
   unitTitle?: string;
   badgeLayout?: StatusBadgeLayout;
+  chipSize?: StatusChipSizeSetting;
   iconMods?: readonly IconCatalogModRow[] | null;
   showLabels?: boolean;
   /** Default px width when DOM measurement is 0 (e.g. jsdom or initial render) */
@@ -71,29 +66,38 @@ interface FixedStatusAreaProps {
 
 export function getFixedStatusAreaHeightPx(
   rows: number,
-  compact = false
+  compact = false,
+  chipSize: StatusChipSizeSetting = DEFAULT_STATUS_CHIP_SIZE
 ): number {
   const safeRows = Math.max(0, Math.min(5, Math.round(rows)));
   if (safeRows === 0) return 0;
-  const chipPx = compact ? STATUS_CHIP_BAR_FRAME_PX : STATUS_CHIP_FRAME_PX;
-  return safeRows * (chipPx + STATUS_ROW_GAP_PX);
+  const spec = resolveStatusChipSizeSpec(compact ? 'bar' : 'sm', chipSize);
+  return safeRows * (spec.boxPx + STATUS_ROW_GAP_PX);
 }
 
-function estimateChipWidthPx(
+export function estimateStatusChipWidthPx(
   shortText: string,
   showLabels: boolean,
-  compact: boolean
+  compact: boolean,
+  chipSize: StatusChipSizeSetting = DEFAULT_STATUS_CHIP_SIZE
 ): number {
-  const iconBox = compact
-    ? STATUS_ICON_SIZE_SPECS.bar.boxPx
-    : STATUS_ICON_SIZE_SPECS.sm.boxPx;
-  const basePad = STATUS_CHIP_PAD_LEFT_PX + STATUS_CHIP_PAD_RIGHT_PX + 2;
-  if (!showLabels) return iconBox + basePad;
+  const spec = resolveStatusChipSizeSpec(compact ? 'bar' : 'sm', chipSize);
+  const basePad = spec.padLeftPx + spec.padRightPx + 2;
+  if (!showLabels) return spec.boxPx + basePad;
   const textW = Math.max(
-    STATUS_CHIP_FRAME_PX,
-    Math.round(shortText.length * STATUS_CHIP_CHAR_WIDTH_PX)
+    spec.boxPx,
+    Math.round(shortText.length * spec.charWidthPx)
   );
-  return iconBox + basePad + STATUS_CHIP_VALUE_GAP_PX + textW;
+  return spec.boxPx + basePad + spec.valueGapPx + textW;
+}
+
+export function computeStatusChipSpan(
+  chipWidthPx: number,
+  containerWidthPx: number
+): 1 | 2 {
+  const usableW = Math.max(84, containerWidthPx - STATUS_AREA_PAD_X_PX * 2);
+  const halfW = Math.floor((usableW - STATUS_CHIP_COL_GAP_PX) / 2);
+  return chipWidthPx > halfW ? 2 : 1;
 }
 
 export function countStatusChipRows(
@@ -104,6 +108,7 @@ export function countStatusChipRows(
     iconMods?: readonly IconCatalogModRow[] | null;
     showLabels?: boolean;
     compact?: boolean;
+    chipSize?: StatusChipSizeSetting;
     containerWidthPx?: number;
   }
 ): number {
@@ -113,65 +118,79 @@ export function countStatusChipRows(
     iconMods,
     showLabels = true,
     compact = false,
+    chipSize = DEFAULT_STATUS_CHIP_SIZE,
     containerWidthPx = CARD_STATUS_FALLBACK_WIDTH_PX,
   } = options;
   if (statuses.length === 0) return 0;
 
   const sorted = sortStatusEffects(statuses, iconMods);
-  const usableW = Math.max(84, containerWidthPx - STATUS_AREA_PAD_X_PX * 2);
   let row = 1;
-  let curW = 0;
+  let col = 0;
 
   for (const st of sorted) {
-    const w = estimateChipWidthPx(
+    const w = estimateStatusChipWidthPx(
       formatStatusChipShortValue(lang, st, unit, 1, false),
       showLabels,
-      compact
+      compact,
+      chipSize
     );
-    const clampedW = Math.min(usableW, w);
-    const needed = curW === 0 ? clampedW : STATUS_CHIP_COL_GAP_PX + clampedW;
-    if (curW + needed <= usableW) {
-      curW += needed;
+    const span = computeStatusChipSpan(w, containerWidthPx);
+    if (span === 2) {
+      if (col > 0) {
+        row += 1;
+      }
+      col = 2;
+    } else if (col + 1 <= 2) {
+      col += 1;
     } else {
       row += 1;
-      curW = clampedW;
+      col = 1;
     }
   }
   return row;
 }
 
+interface PackedChipItem {
+  status: ActiveStatusEffect;
+  span: 1 | 2;
+}
+
 function packStatusChips(
-  items: ReadonlyArray<{ status: ActiveStatusEffect; widthPx: number }>,
-  containerWidthPx: number,
+  items: ReadonlyArray<{ status: ActiveStatusEffect; span: 1 | 2 }>,
   maxRows: number
-): { visible: ActiveStatusEffect[]; overflowCount: number; usedRows: number } {
+): { visible: PackedChipItem[]; overflowCount: number; usedRows: number } {
   if (items.length === 0) return { visible: [], overflowCount: 0, usedRows: 0 };
 
-  const usableW = Math.max(84, containerWidthPx - STATUS_AREA_PAD_X_PX * 2);
   const safeRows = Math.max(1, Math.min(5, maxRows));
-  const overflowChipW = STATUS_CHIP_OVERFLOW_WIDTH_PX;
 
   const measureFit = (count: number, withOverflow: boolean): number | null => {
     let row = 1;
-    let curW = 0;
+    let col = 0;
 
-    const placeWidth = (w: number): boolean => {
-      const clampedW = Math.min(usableW, w);
-      const needed = curW === 0 ? clampedW : STATUS_CHIP_COL_GAP_PX + clampedW;
-      if (curW + needed <= usableW) {
-        curW += needed;
+    const placeSpan = (span: 1 | 2): boolean => {
+      if (span === 2) {
+        if (col > 0) {
+          row += 1;
+          col = 0;
+        }
+        if (row > safeRows) return false;
+        col = 2;
+        return true;
+      }
+      if (col + 1 <= 2) {
+        col += 1;
         return true;
       }
       row += 1;
       if (row > safeRows) return false;
-      curW = clampedW;
+      col = 1;
       return true;
     };
 
     for (let i = 0; i < count; i += 1) {
-      if (!placeWidth(items[i].widthPx)) return null;
+      if (!placeSpan(items[i].span)) return null;
     }
-    if (withOverflow && !placeWidth(overflowChipW)) {
+    if (withOverflow && !placeSpan(1)) {
       return null;
     }
     return row;
@@ -180,7 +199,7 @@ function packStatusChips(
   const fullRows = measureFit(items.length, false);
   if (fullRows !== null) {
     return {
-      visible: items.map((x) => x.status),
+      visible: [...items],
       overflowCount: 0,
       usedRows: fullRows,
     };
@@ -190,7 +209,7 @@ function packStatusChips(
     const used = measureFit(k, true);
     if (used !== null) {
       return {
-        visible: items.slice(0, k).map((x) => x.status),
+        visible: items.slice(0, k),
         overflowCount: items.length - k,
         usedRows: used,
       };
@@ -210,6 +229,7 @@ export function FixedStatusArea({
   unit = null,
   unitTitle,
   badgeLayout = 'B',
+  chipSize = DEFAULT_STATUS_CHIP_SIZE,
   iconMods,
   showLabels = true,
   fallbackWidthPx = CARD_STATUS_FALLBACK_WIDTH_PX,
@@ -265,24 +285,37 @@ export function FixedStatusArea({
     [statuses, iconMods]
   );
 
-  const packed = useMemo(() => {
-    const measured = sorted.map((st) => ({
-      status: st,
-      widthPx: estimateChipWidthPx(
+  const chipSpec = resolveStatusChipSizeSpec(
+    compact ? 'bar' : 'sm',
+    chipSize
+  );
+
+  const measuredItems = useMemo((): PackedChipItem[] => {
+    const widthToUse = measuredWidth > 0 ? measuredWidth : fallbackWidthPx;
+    return sorted.map((st) => {
+      const w = estimateStatusChipWidthPx(
         formatStatusChipShortValue(lang, st, unit, 1, false),
         showLabels,
-        compact
-      ),
-    }));
-    const widthToUse = measuredWidth > 0 ? measuredWidth : fallbackWidthPx;
-    return packStatusChips(measured, widthToUse, rows);
-  }, [sorted, lang, unit, showLabels, compact, measuredWidth, fallbackWidthPx, rows]);
+        compact,
+        chipSize
+      );
+      return {
+        status: st,
+        span: computeStatusChipSpan(w, widthToUse),
+      };
+    });
+  }, [sorted, lang, unit, showLabels, compact, chipSize, measuredWidth, fallbackWidthPx]);
+
+  const packed = useMemo(
+    () => packStatusChips(measuredItems, rows),
+    [measuredItems, rows]
+  );
 
   const effectiveRows = Math.max(0, Math.min(5, Math.round(rows)));
-  const heightPx = getFixedStatusAreaHeightPx(effectiveRows, compact);
+  const heightPx = getFixedStatusAreaHeightPx(effectiveRows, compact, chipSize);
   const effectiveScrollOverflow =
     scrollOverflow || (scrollOnOverflow && packed.overflowCount > 0);
-  const visibleStatuses = effectiveScrollOverflow ? sorted : packed.visible;
+  const visibleItems = effectiveScrollOverflow ? measuredItems : packed.visible;
   const overflowCount = effectiveScrollOverflow
     ? showOverflowMarkInScroll
       ? packed.overflowCount
@@ -389,6 +422,8 @@ export function FixedStatusArea({
         data-testid={rootTestId}
         data-status-area-rows={effectiveRows}
         data-status-count={sorted.length}
+        data-status-grid-cols="2"
+        data-chip-size-setting={chipSize}
         role="button"
         tabIndex={0}
         aria-label={t('statusUi.popoverTitle')}
@@ -441,14 +476,14 @@ export function FixedStatusArea({
               : STATUS_BADGE_SAFE_PX
           }px`,
         }}
-        className={`w-full min-w-0 flex flex-wrap ${
+        className={`w-full min-w-0 ${
           scrollOverflow && sorted.length === 0
-            ? 'items-center justify-center'
-            : 'content-start items-start'
+            ? 'flex items-center justify-center'
+            : 'grid grid-cols-2 content-start items-start'
         } ${
           effectiveScrollOverflow
             ? 'overflow-y-auto overflow-x-hidden tactical-scroll tactical-scroll-thin'
-            : 'overflow-visible'
+            : 'overflow-x-hidden overflow-y-visible'
         } rounded cursor-pointer hover:bg-slate-800/30 transition-colors ${className}`}
       >
         {scrollOverflow && sorted.length === 0 ? (
@@ -461,7 +496,8 @@ export function FixedStatusArea({
         ) : (
           (() => {
             const chipCounts = new Map<string, number>();
-            return visibleStatuses.map((st, idx) => {
+            return visibleItems.map((item, idx) => {
+              const st = item.status;
               const occ = chipCounts.get(st.type) ?? 0;
               chipCounts.set(st.type, occ + 1);
               return (
@@ -471,8 +507,10 @@ export function FixedStatusArea({
                   lang={lang}
                   unit={unit}
                   badgeLayout={badgeLayout}
-                  iconMods={iconMods}
                   size={compact ? 'bar' : 'sm'}
+                  chipSize={chipSize}
+                  gridSpan={item.span}
+                  iconMods={iconMods}
                   showLabel={showLabels}
                   allowStack={false}
                   stacks={1}
@@ -490,8 +528,10 @@ export function FixedStatusArea({
           <span
             data-testid={overflowTestId}
             style={{
-              height: `${compact ? STATUS_CHIP_BAR_FRAME_PX : STATUS_CHIP_FRAME_PX}px`,
-              fontSize: `${STATUS_CHIP_VALUE_FONT_PX}px`,
+              height: `${chipSpec.boxPx}px`,
+              fontSize: `${chipSpec.valueFontPx}px`,
+              gridColumn: 'span 1 / span 1',
+              justifySelf: 'start',
             }}
             className="inline-flex items-center justify-center px-1.5 rounded border border-slate-600/80 bg-slate-900 font-mono-nums font-bold text-slate-200 shrink-0"
           >

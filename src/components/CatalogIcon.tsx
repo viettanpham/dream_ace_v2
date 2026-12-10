@@ -10,13 +10,15 @@ import type {
   IconCatalogKind,
   IconCatalogRow,
   StatusBadgeLayout,
+  StatusChipSizeSetting,
   StatusEffectType,
 } from '../types/game';
 
 import {
+  DEFAULT_STATUS_CHIP_SIZE,
+  resolveStatusChipSizeSpec,
   STATUS_ARROW_BORDER_COLOR,
   STATUS_ARROW_BORDER_PX,
-  STATUS_ICON_SIZE_SPECS,
   STATUS_TURNS_BADGE_BG,
   STATUS_TURNS_BADGE_BORDER_COLOR,
   STATUS_TURNS_BADGE_BORDER_PX,
@@ -32,6 +34,7 @@ interface CatalogIconProps {
   fallbackStatusType?: StatusEffectType;
   kindOverride?: IconCatalogKind;
   size?: CatalogIconSize;
+  chipSize?: StatusChipSizeSetting;
   badgeLayout?: StatusBadgeLayout;
   turnsLeft?: number | null;
   stacks?: number;
@@ -74,6 +77,7 @@ export function CatalogIcon({
   fallbackStatusType,
   kindOverride,
   size = 'sm',
+  chipSize = DEFAULT_STATUS_CHIP_SIZE,
   badgeLayout = 'B',
   turnsLeft = null,
   stacks = 1,
@@ -82,7 +86,7 @@ export function CatalogIcon({
   showArrowBadge = true,
   className = '',
 }: CatalogIconProps) {
-  const spec = STATUS_ICON_SIZE_SPECS[size];
+  const spec = resolveStatusChipSizeSpec(size, chipSize);
   const isMini = size === 'xs';
   const kind: IconCatalogKind = kindOverride ?? row?.kind ?? 'normal';
   const baseColor = row?.color ?? '#94A3B8';

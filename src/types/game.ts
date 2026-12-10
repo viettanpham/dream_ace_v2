@@ -2375,12 +2375,15 @@ export interface IconCatalogModRow {
 
 export type StatusBadgeLayout = 'A' | 'B';
 
+export type StatusChipSizeSetting = 'small' | 'medium' | 'large';
+
 export interface StatusDisplaySettings {
   badgeLayout: StatusBadgeLayout;
   phoneRows: number;
   desktopRows: number;
   playerPhoneRows: number;
   playerDesktopRows: number;
+  statusChipSize?: StatusChipSizeSetting;
 }
 
 export type StatusDisplayDefaults = Partial<StatusDisplaySettings>;
@@ -2500,6 +2503,11 @@ export interface FrameFxConfig {
   mediumMode: FrameFxMode;
   largeMode: FrameFxMode;
   maxTotal: number;
+  fontScalePct?: number;
+}
+
+export interface BattleStatusStripConfig {
+  enabled: boolean;
 }
 
 export interface StarterSupportConfig {
@@ -2652,6 +2660,7 @@ export interface AdminConfig {
   cardFramesPerRowDesktop?: number;
   cardFramesPerRowPhone?: number;
   frameFx?: FrameFxConfig;
+  battleStatusStrip?: BattleStatusStripConfig;
   supplyLoadoutSlots?: number;
   supplyUsesPerTurn?: number;
   supplyBuffMultPct?: SupplyBuffMultPctConfig;

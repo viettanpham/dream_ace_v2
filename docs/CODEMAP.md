@@ -1198,5 +1198,26 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/components/admin/StunAdminBlock.tsx + src/components/admin/adminSectionMeta.ts + src/components/AdminPanel.tsx — STUN-1 added collapsed `<AdminSection id="stun">` (`"Tê liệt (CC02)"`) with switch, `immunityTurnsAfter`, boss defaults, and per-boss override table w/ live examples
 - src/i18n/vi.ts + src/i18n/en.ts — STUN-1 updated `skill.int_ion_net.desc` and added `battle.stunnedTurn`, `log.stunnedSkip`/`controlResistedBoss`/`bossStunResistRestored`, `popup.*`, `admin.stun.*`, `admin.hint.stun.*`
 - src/engine/__tests__/stun1.test.ts + src/engine/__tests__/skillPackS1c3.test.ts — STUN-1 added 5 unit tests and updated `int_ion_net` assertion in `skillPackS1c3.test.ts:235-266` from `silence` to `CC02`
+- src/engine/__tests__/statusRegistryS1a.test.ts — R6 pinned `reinforcements.enabled: false` and pre-BR2 assault range in test 5's `adminConfig` (test-only fix, 5/5 PASS)
+- src/types/game.ts — R6 added `StatusChipSizeSetting`, optional `StatusDisplaySettings.statusChipSize`, optional `FrameFxConfig.fontScalePct`, `BattleStatusStripConfig`, and optional `AdminConfig.battleStatusStrip`
+- src/utils/statusDisplayPrefs.ts — R6 added `DEFAULT_STATUS_CHIP_SIZE` (`'small'`), `STATUS_CHIP_SIZE_OPTIONS`, `sanitizeStatusChipSize()`, single `resolveStatusChipSizeSpec()` feeding `STATUS_ICON_SIZE_SPECS` & `getStatusChipGeometry()`
+- src/components/CatalogIcon.tsx — R6 wired optional `chipSize` prop through `resolveStatusChipSizeSpec()`
+- src/components/StatusChip.tsx — R6 wired `chipSize` and `gridSpan` (`1 | 2`) props with `data-chip-size-setting`/`data-chip-font-px`/`data-chip-span` and truncation
+- src/components/FixedStatusArea.tsx — R6 switched container to `grid-cols-2`, added `estimateStatusChipWidthPx()`/`computeStatusChipSpan()` (span 2 for wide/long chips), updated `getFixedStatusAreaHeightPx()`/`packStatusChips()` preserving `phoneRows`/`desktopRows`
+- src/components/EffectsSettingsPanel.tsx — R6 added 3-button `"Cỡ trạng thái"` (`Nhỏ`/`Vừa`/`Lớn`) selector + live example in `status-display-settings`
+- src/components/BattleUnitCard.tsx — R6 passed `statusSettings.statusChipSize` to `FixedStatusArea`
+- src/components/BattlePlayerStatusBar.tsx — R6 passed `chipSize` to `FixedStatusArea`
+- src/components/BattleSidebarUnitPanel.tsx — R6 passed `chipSize` to `FixedStatusArea`
+- src/components/RadarStatusBoard.tsx — R6 passed `chipSize` to `FixedStatusArea`
+- src/engine/migration.ts — R6 added `DEFAULT_FRAME_FX_FONT_SCALE_PCT=65`, `sanitizeFrameFxFontScalePct()` (0-100), `DEFAULT_BATTLE_STATUS_STRIP_CONFIG` (`enabled: true`), `sanitizeBattleStatusStripConfig()` (`CURRENT_SAVE_VERSION` stays 16)
+- src/store/useGameStore.ts — R6 sanitized `adminConfig.battleStatusStrip` in `adminUpdateConfig` and `importSave`
+- src/components/BattleUnitFrame.tsx — R6 scaled `computeFramePopupMetrics()` by `fontScalePct` (default 65) and anchored `nudge`/`float` overlays above Line 3 status badges (`bottom-4` when `showLine3`)
+- src/components/admin/FrameFxAdminBlock.tsx — R6 added `fontScalePct` (0-100) input with live example `"65%: chữ nổi 18 px -> 12 px"` in draft/apply/undo/import flow
+- src/components/BattleStatusStrip.tsx — R6 new 28px 1-line ellipsis strip + `isBaseAssaultOrDefenceKind()`, `resolveBattleStatusStripInfo()`, `formatBattleStatusStripText()` for base assault/defence (hidden for pirate/event/patrol/mission)
+- src/components/BattleScreen.tsx — R6 passed `chipSize` & `fxFontScalePct` and mounted `<BattleStatusStrip />` right under phone and desktop control rows
+- src/components/admin/adminSectionMeta.ts — R6 registered `'battle-status-strip'` section metadata in `display` tab
+- src/components/AdminPanel.tsx — R6 added default `statusChipSize` in `status-defaults` and collapsed `<AdminSection id="battle-status-strip">` (`"Thanh tình hình trận"`) with switch + live example
+- src/i18n/vi.ts + src/i18n/en.ts — R6 added `statusUi.chipSize*`, `admin.statusDefaultsChipSize`, `admin.fieldDesc.statusChipSize`, `admin.frameFx.fontScale*`, `admin.hint.frame-fx.fontScalePct`, `battle.statusStrip.*`, `admin.battleStatusStrip.*`
+- src/components/__tests__/r6BattleUi.test.tsx — R6 4 new tests (chip size geometry, 2-col FixedStatusArea & full-row long chip, `frameFx.fontScalePct` default 65/0-100 & card popup 14/18/27 unchanged, `BattleStatusStrip` assault/defend/pirate-hidden)
 
 

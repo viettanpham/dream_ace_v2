@@ -22,6 +22,7 @@ import { getBattleSizeClass } from '../utils/radarSizeLayout';
 import {
   STATUS_BADGE_SAFE_PX,
   STATUS_CHIP_FRAME_PX,
+  useStatusDisplaySettings,
 } from '../utils/statusDisplayPrefs';
 import {
   CARD_STATUS_FALLBACK_WIDTH_PX,
@@ -322,6 +323,12 @@ export function RadarStatusBoard({
     prioritizedAll,
   ]);
 
+  const adminStatusDefaults = useGameStore(
+    (s) => s.adminConfig.statusDisplayDefaults
+  );
+  const { settings: statusSettings } = useStatusDisplaySettings(adminStatusDefaults);
+  const activeChipSize = statusSettings.statusChipSize;
+
   const allyNeededRows = useMemo(
     () =>
       allyUnits.map((unit) =>
@@ -331,10 +338,11 @@ export function RadarStatusBoard({
           iconMods,
           showLabels: true,
           compact: false,
+          chipSize: activeChipSize,
           containerWidthPx: chipAreaWidthPx,
         })
       ),
-    [allyUnits, lang, iconMods, chipAreaWidthPx]
+    [allyUnits, lang, iconMods, activeChipSize, chipAreaWidthPx]
   );
 
   const enemyNeededRows = useMemo(
@@ -346,10 +354,11 @@ export function RadarStatusBoard({
           iconMods,
           showLabels: true,
           compact: false,
+          chipSize: activeChipSize,
           containerWidthPx: chipAreaWidthPx,
         })
       ),
-    [enemyUnits, lang, iconMods, chipAreaWidthPx]
+    [enemyUnits, lang, iconMods, activeChipSize, chipAreaWidthPx]
   );
 
   const desktopPairRows = useMemo(() => {
@@ -406,6 +415,7 @@ export function RadarStatusBoard({
           unit={unit}
           unitTitle={unit.name}
           badgeLayout={badgeLayout}
+          chipSize={activeChipSize}
           iconMods={iconMods}
           showLabels={true}
           fallbackWidthPx={chipAreaWidthPx}

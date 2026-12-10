@@ -922,6 +922,7 @@ export const BattleUnitCard = memo(function BattleUnitCard({
           unit={unit}
           unitTitle={unit.name}
           badgeLayout={statusSettings.badgeLayout}
+          chipSize={statusSettings.statusChipSize}
           iconMods={iconMods}
           showLabels={showStatusLabels}
           fallbackWidthPx={CARD_STATUS_FALLBACK_WIDTH_PX}

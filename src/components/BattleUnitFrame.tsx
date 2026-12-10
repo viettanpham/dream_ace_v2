@@ -8,6 +8,10 @@ import {
 } from 'react';
 import { Lock } from 'lucide-react';
 import { getStatusEntry, isDebuffType } from '../data/statusEffects';
+import {
+  DEFAULT_FRAME_FX_FONT_SCALE_PCT,
+  sanitizeFrameFxFontScalePct,
+} from '../engine/migration';
 import { useI18n } from '../i18n';
 import { useGameStore } from '../store/useGameStore';
 import type {
@@ -68,6 +72,7 @@ export interface BattleUnitFrameProps {
   isStealthed?: boolean;
   fxMode?: FrameFxMode;
   fxPopups?: readonly FloatingPopup[];
+  fxFontScalePct?: number;
   onSelectUnit?: (unitId: string) => void;
   onInspectUnit?: (unitId: string) => void;
 }
@@ -98,10 +103,12 @@ export function computeFramePopupMetrics(
   frameWidthPx: number,
   baseFontPx: number,
   startScalePct: number,
-  endScalePct: number
+  endScalePct: number,
+  fontScalePct: number = DEFAULT_FRAME_FX_FONT_SCALE_PCT
 ): {
   frameWidthPx: number;
   fontPx: number;
+  fontScalePct: number;
   maxWidthPx: number;
   startScale: number;
   endScale: number;
@@ -119,17 +126,28 @@ export function computeFramePopupMetrics(
     baseFontPx > 0
       ? baseFontPx
       : 11;
+  const safeFontScalePct = sanitizeFrameFxFontScalePct(fontScalePct);
   const startScale = sanitizeCardPopupStartScalePct(startScalePct) / 100;
   const endScale = sanitizeCardPopupEndScalePct(endScalePct) / 100;
   const maxScale = Math.max(1, startScale, endScale);
-  const fontPx = Math.max(
-    1,
-    Number((safeBaseFont * (safeWidth / FRAME_POPUP_REF_WIDTH_PX)).toFixed(2))
-  );
+  const fontPx =
+    safeFontScalePct <= 0
+      ? 0
+      : Math.max(
+          1,
+          Number(
+            (
+              safeBaseFont *
+              (safeFontScalePct / 100) *
+              (safeWidth / FRAME_POPUP_REF_WIDTH_PX)
+            ).toFixed(2)
+          )
+        );
   const maxWidthPx = Math.max(1, Math.floor(safeWidth / maxScale));
   return {
     frameWidthPx: safeWidth,
     fontPx,
+    fontScalePct: safeFontScalePct,
     maxWidthPx,
     startScale,
     endScale,
@@ -252,6 +270,7 @@ export const BattleUnitFrame = memo(function BattleUnitFrame({
   isStealthed = false,
   fxMode = 'off',
   fxPopups = EMPTY_FRAME_FX_POPUPS,
+  fxFontScalePct,
   onSelectUnit,
   onInspectUnit,
 }: BattleUnitFrameProps) {
@@ -279,6 +298,12 @@ export const BattleUnitFrame = memo(function BattleUnitFrame({
   );
   const cardPopupEndScalePct = useGameStore(
     (s) => s.adminConfig.cardPopupEndScalePct
+  );
+  const storeFrameFxFontScalePct = useGameStore(
+    (s) => s.adminConfig.frameFx?.fontScalePct
+  );
+  const resolvedFontScalePct = sanitizeFrameFxFontScalePct(
+    fxFontScalePct ?? storeFrameFxFontScalePct
   );
   const iconMods = useGameStore((s) => s.adminConfig.iconCatalogMods);
 
@@ -555,13 +580,15 @@ export const BattleUnitFrame = memo(function BattleUnitFrame({
     measuredFrameWidth,
     rawFloatBaseFontPx,
     cardPopupStartScalePct ?? 100,
-    cardPopupEndScalePct ?? 110
+    cardPopupEndScalePct ?? 110,
+    resolvedFontScalePct
   );
   const nudgeMetrics = computeFramePopupMetrics(
     measuredFrameWidth,
     11,
     100,
-    100
+    100,
+    resolvedFontScalePct
   );
   const floatFontPx = floatMetrics.fontPx;
   const floatIconPx = Math.max(
@@ -571,6 +598,8 @@ export const BattleUnitFrame = memo(function BattleUnitFrame({
     )
   );
   const nudgeIconPx = Math.max(1, Math.round(nudgeMetrics.fontPx));
+  // Keep floating text above Line 3 status badges (SP + ▲n / ▼n) when Line 3 is visible
+  const popupBottomClass = showLine3 ? 'bottom-4' : 'bottom-0.5';
   const floatMaxWidthStyle =
     measuredFrameWidth > 0
       ? `${floatMetrics.maxWidthPx}px`
@@ -629,13 +658,15 @@ export const BattleUnitFrame = memo(function BattleUnitFrame({
         />
       )}
 
-      {/* Nudge / Float overlay anchored in lower bars zone (below Line 1 name row, never covers name or row headers) */}
-      {fxMode === 'nudge' && newestTextItem && (
+      {/* Nudge / Float overlay anchored in bars zone (below Line 1 name row, above Line 3 status badges) */}
+      {fxMode === 'nudge' && newestTextItem && resolvedFontScalePct > 0 && (
         <span
           key={`nudge-${newestTextItem.popup.id}`}
           data-testid={`unit-frame-fx-nudge-${unitId}`}
           data-fx-slot={newestTextItem.slot}
           data-popup-zone="bars"
+          data-popup-above-status={showLine3 ? 'true' : 'false'}
+          data-popup-font-scale-pct={resolvedFontScalePct}
           data-frame-width-px={nudgeMetrics.frameWidthPx}
           data-popup-font-px={nudgeMetrics.fontPx}
           data-popup-max-width-px={nudgeMetrics.maxWidthPx}
@@ -646,7 +677,7 @@ export const BattleUnitFrame = memo(function BattleUnitFrame({
             transformOrigin: 'center bottom',
             animationDuration: `${FRAME_FX_NUDGE_MS}ms`,
           }}
-          className={`pointer-events-none absolute bottom-0.5 left-1/2 z-30 inline-flex items-center gap-0.5 max-w-full whitespace-nowrap overflow-hidden font-display font-bold leading-none drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)] ${getCardPopupColorClass(
+          className={`pointer-events-none absolute ${popupBottomClass} left-1/2 z-30 inline-flex items-center gap-0.5 max-w-full whitespace-nowrap overflow-hidden font-display font-bold leading-none drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)] ${getCardPopupColorClass(
             newestTextItem.popup
           )} ${
             resolvedReducedMotion
@@ -658,12 +689,14 @@ export const BattleUnitFrame = memo(function BattleUnitFrame({
         </span>
       )}
 
-      {fxMode === 'float' && newestTextItem && (
+      {fxMode === 'float' && newestTextItem && resolvedFontScalePct > 0 && (
         <span
           key={`float-${newestTextItem.popup.id}`}
           data-testid={`unit-frame-fx-float-${unitId}`}
           data-fx-slot={newestTextItem.slot}
           data-popup-zone="bars"
+          data-popup-above-status={showLine3 ? 'true' : 'false'}
+          data-popup-font-scale-pct={resolvedFontScalePct}
           data-frame-width-px={floatMetrics.frameWidthPx}
           data-popup-font-px={floatFontPx}
           data-popup-max-width-px={floatMetrics.maxWidthPx}
@@ -678,7 +711,7 @@ export const BattleUnitFrame = memo(function BattleUnitFrame({
               animationDuration: `${floatDurationMs}ms`,
             } as CSSProperties
           }
-          className={`pointer-events-none absolute bottom-0.5 left-1/2 z-30 inline-flex items-center gap-0.5 max-w-full whitespace-nowrap overflow-hidden font-display font-bold leading-none drop-shadow-[0_1px_3px_rgba(0,0,0,0.98)] ${getCardPopupColorClass(
+          className={`pointer-events-none absolute ${popupBottomClass} left-1/2 z-30 inline-flex items-center gap-0.5 max-w-full whitespace-nowrap overflow-hidden font-display font-bold leading-none drop-shadow-[0_1px_3px_rgba(0,0,0,0.98)] ${getCardPopupColorClass(
             newestTextItem.popup
           )} ${
             resolvedReducedMotion

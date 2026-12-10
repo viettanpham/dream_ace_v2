@@ -2184,6 +2184,12 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'statusUi.badgeLayoutLabel': 'Bố cục badge',
   'statusUi.badgeLayoutA': 'A — Mũi tên góc phải · Số lượt góc trái',
   'statusUi.badgeLayoutB': 'B — Mũi tên góc trái · Số lượt góc phải',
+  'statusUi.chipSizeLabel': 'Cỡ trạng thái',
+  'statusUi.chipSizeSmall': 'Nhỏ',
+  'statusUi.chipSizeMedium': 'Vừa',
+  'statusUi.chipSizeLarge': 'Lớn',
+  'statusUi.chipSizeExample':
+    'Ví dụ: khung {frame} px · biểu tượng {glyph} px · chữ {text} px',
   'statusUi.unitRowsLabel': 'Số hàng trạng thái',
   'statusUi.playerRowsLabel': 'Số hàng trạng thái người chơi',
   'statusUi.phoneRowsNote': 'Nhiều hàng làm trang dài hơn trên điện thoại',
@@ -2204,6 +2210,9 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
     'Giá trị mặc định cho bố cục badge và số hàng vùng trạng thái khi người chơi chưa tùy chỉnh trên thiết bị.',
   'admin.statusDefaultsReset': 'Khôi phục mặc định gốc',
   'admin.statusDefaultsBadgeLayout': 'Bố cục badge mặc định',
+  'admin.statusDefaultsChipSize': 'Cỡ trạng thái mặc định',
+  'admin.fieldDesc.statusChipSize':
+    'Cỡ chip trạng thái mặc định khi chỉ huy chưa tùy chỉnh trên thiết bị.',
   'admin.statusDefaultsPhoneRows': 'Hàng đơn vị (Điện thoại, 1–5)',
   'admin.statusDefaultsDesktopRows': 'Hàng đơn vị (Máy tính, 1–5)',
   'admin.statusDefaultsPlayerPhoneRows': 'Hàng người chơi (Điện thoại, 1–2)',
@@ -4147,6 +4156,25 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.frameFx.maxTotalLabel': 'Số chữ bay tối đa cùng lúc',
   'admin.frameFx.maxTotalExample':
     '{count} = nhiều nhất {count} chữ bay cùng lúc trên cả màn hình',
+  'admin.frameFx.fontScaleLabel': 'Tỉ lệ cỡ chữ nổi trên khung (%)',
+  'admin.frameFx.fontScaleExample': '{pct}%: chữ nổi 18 px -> {px} px',
+  'battle.statusStrip.assault':
+    'Vòng {round} · {side} · Cần thắng thêm {wins} trận để chiếm',
+  'battle.statusStrip.defend':
+    'Vòng {round} · Căn cứ {name}: khiên {shieldPct}% · HP {hpPct}%',
+  'battle.statusStrip.defenseAhead': 'Thủ đang hơn',
+  'battle.statusStrip.attackAhead': 'Công đang hơn',
+  'battle.statusStrip.even': 'Đang ngang cơ',
+  'admin.battleStatusStrip.sectionTitle': 'Thanh tình hình trận',
+  'admin.battleStatusStrip.sectionDesc':
+    'Thanh mỏng 1 dòng dưới hàng điều khiển trong trận công hoặc thủ căn cứ.',
+  'admin.battleStatusStrip.enabledLabel': 'Hiện thanh tình hình trận',
+  'admin.battleStatusStrip.enabledDesc':
+    'Hiển thị vòng đánh, bên đang hơn và số trận cần thắng thêm để chiếm (ẩn ở sự kiện, tuần tra, nhiệm vụ).',
+  'admin.battleStatusStrip.exampleOn':
+    'Ví dụ: Vòng 7 · Thủ đang hơn · Cần thắng thêm 2 trận để chiếm',
+  'admin.battleStatusStrip.exampleOff':
+    'Đang tắt: không hiện thanh tình hình dưới hàng điều khiển trận.',
   'admin.frameFx.applyBtn': 'Áp dụng',
   'admin.frameFx.undoBtn': 'Hoàn tác',
   'admin.frameFx.statusDraft':
@@ -6472,6 +6500,8 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
     'Mỗi đợt restock bày bán 1–{x} voucher này',
   'admin.hint.frame-fx.maxTotal':
     'Số khung tàu phát hiệu ứng cùng một nhịp trong trận.',
+  'admin.hint.frame-fx.fontScalePct':
+    'Tỉ lệ phần trăm (0–100%) thu phóng chữ nổi trên khung tàu; không đổi cỡ số bay trên thẻ.',
   'admin.hint.card-popup.staggerMs':
     'Khoảng chờ (mili-giây) giữa 2 popup số sát thương/hồi phục liên tiếp.',
   'admin.cardPopup.staggerMsEx':

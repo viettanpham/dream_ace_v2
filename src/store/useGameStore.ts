@@ -240,6 +240,7 @@ import {
   migrateSaveData,
   sanitizeAdminUiConfig,
   sanitizeBannerDefaultsV1,
+  sanitizeBattleStatusStripConfig,
   sanitizeCardFramesPerRowDesktop,
   sanitizeCardFramesPerRowPhone,
   sanitizeEventsMonthV1,
@@ -9336,6 +9337,14 @@ export const useGameStore = create<GameStoreState>()(
                   }
                 : state.adminConfig.frameFx
             ),
+            battleStatusStrip: sanitizeBattleStatusStripConfig(
+              patch.battleStatusStrip !== undefined
+                ? {
+                    ...(state.adminConfig.battleStatusStrip ?? {}),
+                    ...patch.battleStatusStrip,
+                  }
+                : state.adminConfig.battleStatusStrip
+            ),
             pirates: nextPirates,
             spEconomy: nextSpEconomy,
             fluxTransfer: nextFluxTransfer,
@@ -9804,6 +9813,9 @@ export const useGameStore = create<GameStoreState>()(
                 rawAdmin.cardFramesPerRowPhone
               ),
               frameFx: sanitizeFrameFxConfig(rawAdmin.frameFx),
+              battleStatusStrip: sanitizeBattleStatusStripConfig(
+                rawAdmin.battleStatusStrip
+              ),
               ...sanitizeSupplyShopConfig(rawAdmin as Partial<AdminConfig>),
               ...sanitizeSupplyShopExtraConfig(rawAdmin as Partial<AdminConfig>),
               spEconomy: sanitizeSpEconomyConfig(rawAdmin.spEconomy),

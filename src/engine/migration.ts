@@ -237,6 +237,7 @@ import type {
   ConsumableItem,
   CrateShopConfig,
   CrateShopListing,
+  BattleStatusStripConfig,
   FrameFxConfig,
   FrameFxMode,
   GameEvent,
@@ -790,10 +791,15 @@ export const FRAME_FX_MODES: readonly FrameFxMode[] = [
   'off',
 ];
 
-export const DEFAULT_FRAME_FX_CONFIG: FrameFxConfig = {
+export const DEFAULT_FRAME_FX_FONT_SCALE_PCT = 65;
+
+export const DEFAULT_FRAME_FX_CONFIG: FrameFxConfig & {
+  fontScalePct: number;
+} = {
   mediumMode: 'float',
   largeMode: 'badges',
   maxTotal: 12,
+  fontScalePct: DEFAULT_FRAME_FX_FONT_SCALE_PCT,
 };
 
 export function sanitizeFrameFxMode(
@@ -810,7 +816,20 @@ export function sanitizeFrameFxMaxTotal(raw: unknown): number {
   return sanitizePositiveIntWithDefault(raw, DEFAULT_FRAME_FX_CONFIG.maxTotal);
 }
 
-export function sanitizeFrameFxConfig(raw?: unknown): FrameFxConfig {
+export function sanitizeFrameFxFontScalePct(raw: unknown): number {
+  const parsed =
+    typeof raw === 'number'
+      ? raw
+      : typeof raw === 'string' && raw.trim() !== ''
+      ? Number(raw)
+      : NaN;
+  if (!Number.isFinite(parsed)) return DEFAULT_FRAME_FX_FONT_SCALE_PCT;
+  return Math.max(0, Math.min(100, Math.round(parsed)));
+}
+
+export function sanitizeFrameFxConfig(
+  raw?: unknown
+): FrameFxConfig & { fontScalePct: number } {
   const src =
     raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : undefined;
   return {
@@ -823,6 +842,24 @@ export function sanitizeFrameFxConfig(raw?: unknown): FrameFxConfig {
       DEFAULT_FRAME_FX_CONFIG.largeMode
     ),
     maxTotal: sanitizeFrameFxMaxTotal(src?.maxTotal),
+    fontScalePct: sanitizeFrameFxFontScalePct(src?.fontScalePct),
+  };
+}
+
+export const DEFAULT_BATTLE_STATUS_STRIP_CONFIG: BattleStatusStripConfig = {
+  enabled: true,
+};
+
+export function sanitizeBattleStatusStripConfig(
+  raw?: unknown
+): BattleStatusStripConfig {
+  const src =
+    raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : undefined;
+  return {
+    enabled:
+      typeof src?.enabled === 'boolean'
+        ? src.enabled
+        : DEFAULT_BATTLE_STATUS_STRIP_CONFIG.enabled,
   };
 }
 
@@ -1043,6 +1080,7 @@ export function createDefaultAdminConfig(): AdminConfig {
     cardFramesPerRowDesktop: DEFAULT_CARD_FRAMES_PER_ROW_DESKTOP,
     cardFramesPerRowPhone: DEFAULT_CARD_FRAMES_PER_ROW_PHONE,
     frameFx: { ...DEFAULT_FRAME_FX_CONFIG },
+    battleStatusStrip: { ...DEFAULT_BATTLE_STATUS_STRIP_CONFIG },
     supplyLoadoutSlots: DEFAULT_SUPPLY_LOADOUT_SLOTS,
     supplyUsesPerTurn: DEFAULT_SUPPLY_USES_PER_TURN,
     supplyBuffMultPct: cloneSupplyBuffMultPct(DEFAULT_SUPPLY_BUFF_MULT_PCT),
@@ -2224,6 +2262,9 @@ export function migrateSaveData(
       rawAdmin.cardFramesPerRowPhone
     ),
     frameFx: sanitizeFrameFxConfig(rawAdmin.frameFx),
+    battleStatusStrip: sanitizeBattleStatusStripConfig(
+      rawAdmin.battleStatusStrip
+    ),
     supplyLoadoutSlots: sanitizeSupplyLoadoutSlots(rawAdmin.supplyLoadoutSlots),
     supplyUsesPerTurn: sanitizeSupplyUsesPerTurn(rawAdmin.supplyUsesPerTurn),
     supplyBuffMultPct: sanitizeSupplyBuffMultPct(rawAdmin.supplyBuffMultPct),

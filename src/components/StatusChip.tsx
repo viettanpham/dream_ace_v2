@@ -12,13 +12,11 @@ import type {
   IconCatalogModRow,
   Language,
   StatusBadgeLayout,
+  StatusChipSizeSetting,
 } from '../types/game';
 import {
-  STATUS_CHIP_PAD_LEFT_PX,
-  STATUS_CHIP_PAD_RIGHT_PX,
-  STATUS_CHIP_VALUE_FONT_PX,
-  STATUS_CHIP_VALUE_GAP_PX,
-  STATUS_ICON_SIZE_SPECS,
+  DEFAULT_STATUS_CHIP_SIZE,
+  resolveStatusChipSizeSpec,
 } from '../utils/statusDisplayPrefs';
 import { CatalogIcon, type CatalogIconSize } from './CatalogIcon';
 
@@ -29,6 +27,7 @@ export interface StatusChipProps {
   badgeLayout?: StatusBadgeLayout;
   iconMods?: readonly IconCatalogModRow[] | null;
   size?: CatalogIconSize;
+  chipSize?: StatusChipSizeSetting;
   showLabel?: boolean;
   /** Engine currently does not add additive stacks; pass true only when stacked data is supplied */
   allowStack?: boolean;
@@ -36,6 +35,7 @@ export interface StatusChipProps {
   stackTurns?: readonly number[];
   testId?: string;
   labelTestId?: string;
+  gridSpan?: 1 | 2;
   className?: string;
 }
 
@@ -53,12 +53,14 @@ export function StatusChip({
   badgeLayout = 'B',
   iconMods,
   size = 'sm',
+  chipSize = DEFAULT_STATUS_CHIP_SIZE,
   showLabel = true,
   allowStack = false,
   stacks = 1,
   stackTurns,
   testId,
   labelTestId,
+  gridSpan,
   className = '',
 }: StatusChipProps) {
   const catalogRow = getCatalogRowForActiveStatus(status, iconMods);
@@ -93,7 +95,8 @@ export function StatusChip({
   const accessibleSummary = `${nameAndValue} · ${turnsText} · ${stacksText}${extraDesc}`;
 
   const isMini = size === 'xs';
-  const framePx = STATUS_ICON_SIZE_SPECS[size].boxPx;
+  const spec = resolveStatusChipSizeSpec(size, chipSize);
+  const framePx = spec.boxPx;
 
   const chipTintClass =
     visualKind === 'debuff'
@@ -102,15 +105,25 @@ export function StatusChip({
       ? 'border-emerald-500/45 bg-emerald-950/35 text-emerald-100'
       : 'border-slate-600/60 bg-slate-900/75 text-slate-200';
 
+  const gridStyle =
+    gridSpan === 2
+      ? { gridColumn: '1 / -1', justifySelf: 'start' as const }
+      : gridSpan === 1
+      ? { gridColumn: 'span 1 / span 1', justifySelf: 'start' as const }
+      : {};
+
   const chipStyle = isMini
-    ? undefined
+    ? gridSpan
+      ? gridStyle
+      : undefined
     : {
-        paddingLeft: `${STATUS_CHIP_PAD_LEFT_PX}px`,
-        paddingRight: `${STATUS_CHIP_PAD_RIGHT_PX}px`,
+        paddingLeft: `${spec.padLeftPx}px`,
+        paddingRight: `${spec.padRightPx}px`,
         paddingTop: 0,
         paddingBottom: 0,
-        gap: `${STATUS_CHIP_VALUE_GAP_PX}px`,
-        fontSize: `${STATUS_CHIP_VALUE_FONT_PX}px`,
+        gap: `${spec.valueGapPx}px`,
+        fontSize: `${spec.valueFontPx}px`,
+        ...gridStyle,
       };
 
   return (
@@ -120,11 +133,14 @@ export function StatusChip({
       data-status-kind={visualKind}
       data-badge-layout={badgeLayout}
       data-chip-size={size}
+      data-chip-size-setting={chipSize}
       data-chip-frame-px={framePx}
+      data-chip-font-px={spec.valueFontPx}
+      data-chip-span={gridSpan}
       title={accessibleSummary}
       aria-label={accessibleSummary}
       style={chipStyle}
-      className={`inline-flex items-center rounded-md border font-mono-nums leading-none shrink-0 ${
+      className={`inline-flex items-center max-w-full min-w-0 rounded-md border font-mono-nums leading-none shrink-0 ${
         isMini
           ? 'gap-1.5 pl-0.5 pr-1.5 py-0.5 text-[10px] font-semibold'
           : 'font-bold'
@@ -135,6 +151,7 @@ export function StatusChip({
         fallbackStatusType={status.type}
         kindOverride={visualKind}
         size={size}
+        chipSize={chipSize}
         badgeLayout={badgeLayout}
         turnsLeft={turnsLeft}
         stacks={
@@ -149,7 +166,7 @@ export function StatusChip({
       {showLabel && (
         <span
           data-testid={labelTestId}
-          className="whitespace-nowrap leading-none"
+          className="truncate whitespace-nowrap leading-none min-w-0"
         >
           {shortValue}
         </span>

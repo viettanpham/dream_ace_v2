@@ -3,6 +3,7 @@ import { Download, Upload } from 'lucide-react';
 import {
   FRAME_FX_MODES,
   sanitizeFrameFxConfig,
+  sanitizeFrameFxFontScalePct,
   sanitizeFrameFxMaxTotal,
 } from '../../engine/migration';
 import { useI18n } from '../../i18n';
@@ -103,6 +104,9 @@ export function FrameFxAdminBlock() {
   const [maxTotalInput, setMaxTotalInput] = useState<string>(
     String(saved.maxTotal)
   );
+  const [fontScaleInput, setFontScaleInput] = useState<string>(
+    String(saved.fontScalePct)
+  );
   const [statusKind, setStatusKind] = useState<'current' | 'applied' | 'imported'>(
     'current'
   );
@@ -112,31 +116,43 @@ export function FrameFxAdminBlock() {
   useEffect(() => {
     setDraft(saved);
     setMaxTotalInput(String(saved.maxTotal));
-  }, [saved.mediumMode, saved.largeMode, saved.maxTotal]);
+    setFontScaleInput(String(saved.fontScalePct));
+  }, [saved.mediumMode, saved.largeMode, saved.maxTotal, saved.fontScalePct]);
 
   const effectiveDraftMaxTotal =
     maxTotalInput.trim() === ''
       ? saved.maxTotal
       : sanitizeFrameFxMaxTotal(maxTotalInput);
+  const effectiveDraftFontScalePct =
+    fontScaleInput.trim() === ''
+      ? saved.fontScalePct
+      : sanitizeFrameFxFontScalePct(fontScaleInput);
 
   const isDirty =
     draft.mediumMode !== saved.mediumMode ||
     draft.largeMode !== saved.largeMode ||
     effectiveDraftMaxTotal !== saved.maxTotal ||
-    maxTotalInput.trim() !== String(saved.maxTotal);
+    maxTotalInput.trim() !== String(saved.maxTotal) ||
+    effectiveDraftFontScalePct !== saved.fontScalePct ||
+    fontScaleInput.trim() !== String(saved.fontScalePct);
 
   const handleApply = () => {
-    const nextConfig: FrameFxConfig = sanitizeFrameFxConfig({
+    const nextConfig = sanitizeFrameFxConfig({
       mediumMode: draft.mediumMode,
       largeMode: draft.largeMode,
       maxTotal:
         maxTotalInput.trim() === ''
           ? draft.maxTotal
           : Number(maxTotalInput),
+      fontScalePct:
+        fontScaleInput.trim() === ''
+          ? draft.fontScalePct
+          : Number(fontScaleInput),
     });
     adminUpdateConfig({ frameFx: nextConfig });
     setDraft(nextConfig);
     setMaxTotalInput(String(nextConfig.maxTotal));
+    setFontScaleInput(String(nextConfig.fontScalePct));
     setStatusKind('applied');
     setImportError(null);
   };
@@ -144,6 +160,7 @@ export function FrameFxAdminBlock() {
   const handleUndo = () => {
     setDraft(saved);
     setMaxTotalInput(String(saved.maxTotal));
+    setFontScaleInput(String(saved.fontScalePct));
     setStatusKind('current');
     setImportError(null);
   };
@@ -175,8 +192,10 @@ export function FrameFxAdminBlock() {
       }
       adminUpdateConfig(parsedPatch);
       if (parsedPatch.frameFx) {
-        setDraft(parsedPatch.frameFx);
-        setMaxTotalInput(String(parsedPatch.frameFx.maxTotal));
+        const sanitizedImported = sanitizeFrameFxConfig(parsedPatch.frameFx);
+        setDraft(sanitizedImported);
+        setMaxTotalInput(String(sanitizedImported.maxTotal));
+        setFontScaleInput(String(sanitizedImported.fontScalePct));
       }
       setImportError(null);
       setStatusKind('imported');
@@ -307,6 +326,45 @@ export function FrameFxAdminBlock() {
         >
           {t('admin.frameFx.maxTotalExample', {
             count: effectiveDraftMaxTotal,
+          })}
+        </div>
+      </div>
+
+      <div className="rounded border border-slate-800 bg-slate-950/60 p-2.5 space-y-1.5 min-w-0">
+        <label className="block space-y-1 min-w-0">
+          <span className="block text-xs font-medium text-slate-200">
+            {t('admin.frameFx.fontScaleLabel')}
+          </span>
+          <input
+            type="number"
+            min={0}
+            max={100}
+            step={1}
+            data-testid="frame-fx-font-scale-input"
+            value={fontScaleInput}
+            onChange={(e) => setFontScaleInput(e.target.value)}
+            onBlur={() => {
+              const sanitized =
+                fontScaleInput.trim() === ''
+                  ? saved.fontScalePct
+                  : sanitizeFrameFxFontScalePct(fontScaleInput);
+              setFontScaleInput(String(sanitized));
+              setDraft((prev) => ({ ...prev, fontScalePct: sanitized }));
+            }}
+            className="w-full max-w-[160px] rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-mono-nums text-slate-100 focus:outline-none focus:border-amber-400"
+          />
+        </label>
+        <AdminFieldHint
+          testId="admin-hint-frame-fx-fontScalePct"
+          text={t('admin.hint.frame-fx.fontScalePct')}
+        />
+        <div
+          data-testid="frame-fx-font-scale-example"
+          className="text-[11px] text-slate-400"
+        >
+          {t('admin.frameFx.fontScaleExample', {
+            pct: effectiveDraftFontScalePct,
+            px: Math.round((18 * effectiveDraftFontScalePct) / 100),
           })}
         </div>
       </div>

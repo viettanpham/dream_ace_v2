@@ -2181,6 +2181,12 @@ export const EN_TRANSLATIONS = {
   'statusUi.badgeLayoutLabel': 'Badge layout',
   'statusUi.badgeLayoutA': 'A — Arrow bottom-right · Turns bottom-left',
   'statusUi.badgeLayoutB': 'B — Arrow bottom-left · Turns bottom-right',
+  'statusUi.chipSizeLabel': 'Status chip size',
+  'statusUi.chipSizeSmall': 'Small',
+  'statusUi.chipSizeMedium': 'Medium',
+  'statusUi.chipSizeLarge': 'Large',
+  'statusUi.chipSizeExample':
+    'Example: frame {frame} px · icon {glyph} px · text {text} px',
   'statusUi.unitRowsLabel': 'Status rows',
   'statusUi.playerRowsLabel': 'Player status rows',
   'statusUi.phoneRowsNote': 'More rows make pages taller on phone',
@@ -2201,6 +2207,9 @@ export const EN_TRANSLATIONS = {
     'Default badge layout and status area rows when a player has not customized them on this device.',
   'admin.statusDefaultsReset': 'Restore built-in defaults',
   'admin.statusDefaultsBadgeLayout': 'Default badge layout',
+  'admin.statusDefaultsChipSize': 'Default status chip size',
+  'admin.fieldDesc.statusChipSize':
+    'Default status chip size when the commander has not customized it on this device.',
   'admin.statusDefaultsPhoneRows': 'Unit rows (Phone, 1–5)',
   'admin.statusDefaultsDesktopRows': 'Unit rows (Desktop, 1–5)',
   'admin.statusDefaultsPlayerPhoneRows': 'Player rows (Phone, 1–2)',
@@ -4143,6 +4152,25 @@ export const EN_TRANSLATIONS = {
   'admin.frameFx.maxTotalLabel': 'Max simultaneous floating texts',
   'admin.frameFx.maxTotalExample':
     '{count} = at most {count} floating texts at once across the screen',
+  'admin.frameFx.fontScaleLabel': 'Frame floating text scale (%)',
+  'admin.frameFx.fontScaleExample': '{pct}%: floating text 18 px -> {px} px',
+  'battle.statusStrip.assault':
+    'Round {round} · {side} · {wins} more wins to capture',
+  'battle.statusStrip.defend':
+    'Round {round} · Base {name}: shield {shieldPct}% · HP {hpPct}%',
+  'battle.statusStrip.defenseAhead': 'Defense ahead',
+  'battle.statusStrip.attackAhead': 'Attack ahead',
+  'battle.statusStrip.even': 'Even footing',
+  'admin.battleStatusStrip.sectionTitle': 'Battle status strip',
+  'admin.battleStatusStrip.sectionDesc':
+    'Thin 1-line strip below battle controls during base assault or defence battles.',
+  'admin.battleStatusStrip.enabledLabel': 'Show battle status strip',
+  'admin.battleStatusStrip.enabledDesc':
+    'Shows round, leading side, and wins needed to capture (hidden in events, patrols, and missions).',
+  'admin.battleStatusStrip.exampleOn':
+    'Example: Round 7 · Defense ahead · 2 more wins to capture',
+  'admin.battleStatusStrip.exampleOff':
+    'Off: battle status strip is hidden below battle controls.',
   'admin.frameFx.applyBtn': 'Apply',
   'admin.frameFx.undoBtn': 'Undo',
   'admin.frameFx.statusDraft':
@@ -6474,6 +6502,8 @@ export const EN_TRANSLATIONS = {
     'Each restock offers 1–{x} of this voucher',
   'admin.hint.frame-fx.maxTotal':
     'Number of ship frames allowed to play effects simultaneously in battle.',
+  'admin.hint.frame-fx.fontScalePct':
+    'Percentage (0–100%) scaling floating text on ship frames; card popup fonts stay unchanged.',
   'admin.hint.card-popup.staggerMs':
     'Delay (ms) between consecutive damage/heal popups on a frame.',
   'admin.cardPopup.staggerMsEx':

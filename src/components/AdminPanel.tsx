@@ -174,6 +174,7 @@ import {
   MAX_WAREHOUSE_CAPACITY,
   MIN_BOX_CAPACITY,
   MIN_WAREHOUSE_CAPACITY,
+  sanitizeBattleStatusStripConfig,
   sanitizeBoxCapacity,
   sanitizeCardFramesPerRowDesktop,
   sanitizeCardFramesPerRowPhone,
@@ -254,8 +255,16 @@ import {
   BUILTIN_STATUS_DISPLAY_DEFAULTS,
   clampPlayerStatusRows,
   clampStatusAreaRows,
+  DEFAULT_STATUS_CHIP_SIZE,
+  resolveStatusChipSizeSpec,
+  sanitizeStatusChipSize,
+  STATUS_CHIP_SIZE_OPTIONS,
 } from '../utils/statusDisplayPrefs';
-import type { StatusBadgeLayout, StatusDisplayDefaults } from '../types/game';
+import type {
+  StatusBadgeLayout,
+  StatusChipSizeSetting,
+  StatusDisplayDefaults,
+} from '../types/game';
 
 type AdminTab =
   | 'pilot'
@@ -4566,6 +4575,57 @@ export function AdminPanel() {
                   <FrameFxAdminBlock />
                 </AdminSection>
 
+                {/* 14e. Battle Status Strip (BATTLE-STATUS) */}
+                <AdminSection
+                  id="battle-status-strip"
+                  title={t('admin.battleStatusStrip.sectionTitle')}
+                  description={t('admin.battleStatusStrip.sectionDesc')}
+                >
+                  {(() => {
+                    const stripCfg = sanitizeBattleStatusStripConfig(
+                      adminConfig.battleStatusStrip
+                    );
+                    return (
+                      <div
+                        data-testid="admin-battle-status-strip-block"
+                        className="space-y-2 min-w-0"
+                      >
+                        <label className="p-2.5 rounded border border-slate-800 bg-slate-900/60 flex items-start justify-between gap-3 cursor-pointer">
+                          <div className="min-w-0">
+                            <div className="text-xs font-semibold text-slate-200">
+                              {t('admin.battleStatusStrip.enabledLabel')}
+                            </div>
+                            <div className="text-[11px] text-slate-400 leading-snug">
+                              {t('admin.battleStatusStrip.enabledDesc')}
+                            </div>
+                          </div>
+                          <input
+                            type="checkbox"
+                            data-testid="admin-battle-status-strip-enabled"
+                            checked={stripCfg.enabled}
+                            onChange={(e) =>
+                              adminUpdateConfig({
+                                battleStatusStrip: {
+                                  enabled: e.target.checked,
+                                },
+                              })
+                            }
+                            className="mt-0.5 h-4 w-4 accent-amber-400 shrink-0 cursor-pointer"
+                          />
+                        </label>
+                        <div
+                          data-testid="admin-battle-status-strip-example"
+                          className="text-[11px] text-slate-400 px-1 break-words"
+                        >
+                          {stripCfg.enabled
+                            ? t('admin.battleStatusStrip.exampleOn')
+                            : t('admin.battleStatusStrip.exampleOff')}
+                        </div>
+                      </div>
+                    );
+                  })()}
+                </AdminSection>
+
                 {/* 14. Card & Radar Floating Popups (>8 fields) */}
                 <AdminSection
                   id="card-popup"
@@ -5324,6 +5384,10 @@ export function AdminPanel() {
                     const effDefaults: Required<StatusDisplayDefaults> = {
                       ...BUILTIN_STATUS_DISPLAY_DEFAULTS,
                       ...(adminConfig.statusDisplayDefaults ?? {}),
+                      statusChipSize: sanitizeStatusChipSize(
+                        adminConfig.statusDisplayDefaults?.statusChipSize,
+                        DEFAULT_STATUS_CHIP_SIZE
+                      ),
                     };
                     const patchStatusDefaults = (
                       patch: Partial<StatusDisplayDefaults>
@@ -5367,7 +5431,7 @@ export function AdminPanel() {
                           </button>
                         </div>
 
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                           <label className="space-y-1 block min-w-0">
                             <span className="text-[11px] text-slate-300 font-medium block">
                               {t('admin.statusDefaultsBadgeLayout')}
@@ -5388,6 +5452,60 @@ export function AdminPanel() {
                               <option value="B">B (Default)</option>
                               <option value="A">A</option>
                             </select>
+                          </label>
+
+                          <label className="space-y-1 block min-w-0">
+                            <span className="text-[11px] text-slate-300 font-medium block">
+                              {t('admin.statusDefaultsChipSize')}
+                            </span>
+                            <span className="text-[11px] text-slate-400 leading-snug block">
+                              {t('admin.fieldDesc.statusChipSize')}
+                            </span>
+                            <select
+                              data-testid="admin-status-default-chip-size"
+                              value={sanitizeStatusChipSize(
+                                effDefaults.statusChipSize,
+                                DEFAULT_STATUS_CHIP_SIZE
+                              )}
+                              onChange={(e) =>
+                                patchStatusDefaults({
+                                  statusChipSize: sanitizeStatusChipSize(
+                                    e.target.value,
+                                    DEFAULT_STATUS_CHIP_SIZE
+                                  ) as StatusChipSizeSetting,
+                                })
+                              }
+                              className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs"
+                            >
+                              {STATUS_CHIP_SIZE_OPTIONS.map((opt) => (
+                                <option key={opt} value={opt}>
+                                  {opt === 'small'
+                                    ? t('statusUi.chipSizeSmall')
+                                    : opt === 'medium'
+                                    ? t('statusUi.chipSizeMedium')
+                                    : t('statusUi.chipSizeLarge')}
+                                </option>
+                              ))}
+                            </select>
+                            {(() => {
+                              const curSize = sanitizeStatusChipSize(
+                                effDefaults.statusChipSize,
+                                DEFAULT_STATUS_CHIP_SIZE
+                              );
+                              const spec = resolveStatusChipSizeSpec('sm', curSize);
+                              return (
+                                <div
+                                  data-testid="admin-status-default-chip-size-ex"
+                                  className="text-[11px] text-amber-300/90 leading-snug"
+                                >
+                                  {t('statusUi.chipSizeExample', {
+                                    frame: spec.boxPx,
+                                    glyph: spec.iconFontPx,
+                                    text: spec.valueFontPx,
+                                  })}
+                                </div>
+                              );
+                            })()}
                           </label>
 
                           <label className="space-y-1 block min-w-0">

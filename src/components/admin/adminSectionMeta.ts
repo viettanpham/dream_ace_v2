@@ -745,6 +745,13 @@ export const ADMIN_SECTION_META: Record<string, AdminSectionMetaEntry> = {
     titleKey: 'admin.battleSection.frameFx.title',
     descKey: 'admin.battleSection.frameFx.desc',
   },
+  'battle-status-strip': {
+    icon: Gauge,
+    group: 'display',
+    tab: 'display',
+    titleKey: 'admin.battleStatusStrip.sectionTitle',
+    descKey: 'admin.battleStatusStrip.sectionDesc',
+  },
   'card-popup': {
     icon: Type,
     group: 'display',

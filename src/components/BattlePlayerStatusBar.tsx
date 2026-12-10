@@ -5,6 +5,7 @@ import type {
   IconCatalogModRow,
   Language,
   StatusBadgeLayout,
+  StatusChipSizeSetting,
 } from '../types/game';
 import { SP_COLOR_TOKENS } from '../utils/battleDisplay';
 import { FixedStatusArea } from './FixedStatusArea';
@@ -19,6 +20,7 @@ export interface BattlePlayerStatusBarProps {
   ownUnit: CombatUnit | null;
   activePlayerRows: number;
   badgeLayout: StatusBadgeLayout;
+  chipSize?: StatusChipSizeSetting;
   iconMods?: IconCatalogModRow[];
   showStatusLabels: boolean;
   lang: Language;
@@ -30,6 +32,7 @@ export function BattlePlayerStatusBar({
   ownUnit,
   activePlayerRows,
   badgeLayout,
+  chipSize,
   iconMods,
   showStatusLabels,
   lang,
@@ -177,6 +180,7 @@ export function BattlePlayerStatusBar({
           unit={ownUnit}
           unitTitle={ownUnit.name}
           badgeLayout={badgeLayout}
+          chipSize={chipSize}
           iconMods={iconMods}
           showLabels={showStatusLabels}
           fallbackWidthPx={320}
@@ -319,6 +323,7 @@ export function BattlePlayerStatusBar({
         unit={ownUnit}
         unitTitle={ownUnit.name}
         badgeLayout={badgeLayout}
+        chipSize={chipSize}
         iconMods={iconMods}
         showLabels={showStatusLabels}
         fallbackWidthPx={440}

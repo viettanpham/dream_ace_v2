@@ -12,6 +12,7 @@ import type {
   IconCatalogModRow,
   Language,
   StatusBadgeLayout,
+  StatusChipSizeSetting,
 } from '../types/game';
 import {
   SIDEBAR_UNIT_PANEL_HEIGHTS,
@@ -45,6 +46,7 @@ export interface BattleSidebarUnitPanelProps {
   refLevel: number;
   bypassFx: boolean;
   badgeLayout: StatusBadgeLayout;
+  chipSize?: StatusChipSizeSetting;
   iconMods?: IconCatalogModRow[];
   showStatusLabels: boolean;
   lang: Language;
@@ -63,6 +65,7 @@ export function BattleSidebarUnitPanel({
   refLevel,
   bypassFx,
   badgeLayout,
+  chipSize,
   iconMods,
   showStatusLabels,
   lang,
@@ -315,6 +318,7 @@ export function BattleSidebarUnitPanel({
         unit={sidebarUnit}
         unitTitle={sidebarUnit.name}
         badgeLayout={badgeLayout}
+        chipSize={chipSize}
         iconMods={iconMods}
         showLabels={showStatusLabels}
         fallbackWidthPx={290}

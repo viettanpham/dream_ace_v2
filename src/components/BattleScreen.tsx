@@ -123,11 +123,13 @@ import {
   resolveBattleActiveEvents,
 } from '../utils/eventUi';
 import { useShowAdditionalInfo } from '../utils/showAdditionalInfo';
+import { BattleStatusStrip, isBaseAssaultOrDefenceKind } from './BattleStatusStrip';
 import { BattleUnitCard } from './BattleUnitCard';
 import { BattleUnitFrame, countUnitBuffDebuff } from './BattleUnitFrame';
 import { getBattleSizeClass } from '../utils/radarSizeLayout';
 import { EMPTY_FRAME_FX_POPUPS, selectFramePopups } from '../utils/frameFx';
 import {
+  sanitizeBattleStatusStripConfig,
   sanitizeCardFramesPerRowDesktop,
   sanitizeCardFramesPerRowPhone,
   sanitizeFrameFxConfig,
@@ -250,6 +252,15 @@ export function BattleScreen() {
           sanitizeBaseSiegeConfig(adminConfig.baseSiege)
         )
       : 0;
+  const battleStatusStripEnabled = sanitizeBattleStatusStripConfig(
+    adminConfig.battleStatusStrip
+  ).enabled;
+  const showBattleStatusStrip = Boolean(
+    battle &&
+      battleStatusStripEnabled &&
+      battleTargetSector &&
+      isBaseAssaultOrDefenceKind(battle.kind)
+  );
 
   const [loopPopoverOpen, setLoopPopoverOpen] = useState(false);
   const [selectedLoopCount, setSelectedLoopCount] =
@@ -764,6 +775,7 @@ export function BattleScreen() {
           iconMods: adminConfig.iconCatalogMods,
           showLabels: fxSettings.showStatusLabels,
           compact: false,
+          chipSize: statusSettings.statusChipSize,
           containerWidthPx: CARD_STATUS_FALLBACK_WIDTH_PX,
         });
         if (needed > maxRows) maxRows = needed;
@@ -776,6 +788,7 @@ export function BattleScreen() {
     lang,
     adminConfig.iconCatalogMods,
     fxSettings.showStatusLabels,
+    statusSettings.statusChipSize,
   ]);
 
   const [laneStatusState, setLaneStatusState] = useState<{
@@ -1945,6 +1958,7 @@ export function BattleScreen() {
         isStealthed={hasStatus(unit, 'stealth')}
         fxMode={activeFrameFxMode}
         fxPopups={frameFxPopupsMap.get(unit.id) ?? EMPTY_FRAME_FX_POPUPS}
+        fxFontScalePct={frameFxCfg.fontScalePct}
         onSelectUnit={handleFrameSelectUnit}
         onInspectUnit={handleFrameInspectUnit}
       />
@@ -2428,6 +2442,7 @@ export function BattleScreen() {
       }
       bypassFx={bypassFx}
       badgeLayout={statusSettings.badgeLayout}
+      chipSize={statusSettings.statusChipSize}
       iconMods={adminConfig.iconCatalogMods}
       showStatusLabels={fxSettings.showStatusLabels}
       lang={lang}
@@ -2443,6 +2458,7 @@ export function BattleScreen() {
       ownUnit={playerUnit ?? allies[0] ?? null}
       activePlayerRows={activePlayerRows}
       badgeLayout={statusSettings.badgeLayout}
+      chipSize={statusSettings.statusChipSize}
       iconMods={adminConfig.iconCatalogMods}
       showStatusLabels={fxSettings.showStatusLabels}
       lang={lang}
@@ -2577,6 +2593,21 @@ export function BattleScreen() {
               <MoreHorizontal className="w-5 h-5" />
             </button>
           </div>
+
+          <BattleStatusStrip
+            variant="phone"
+            enabled={battleStatusStripEnabled}
+            battleKind={battle.kind}
+            round={battle.round}
+            baseName={sectorLabel}
+            baseState={battleTargetBaseState}
+            baseType={battleTargetSector?.baseType}
+            baseSiegeCfg={adminConfig.baseSiege}
+            baseLifeCfg={adminConfig.baseLife}
+            winsToCaptureOverride={
+              isAssaultNonAlliedTarget ? winsToCapture : undefined
+            }
+          />
 
           {/* Phone Card Mode Action Stage strip (0px / null when OFF, radar mode, or summary) */}
           <ActionStage
@@ -2854,7 +2885,9 @@ export function BattleScreen() {
             <div
               data-testid="battle-main-header"
               className={`shrink-0 min-w-0 max-w-full flex flex-col gap-1.5 ${
-                activePlayerRows <= 1 && battleEventRows.length === 0
+                activePlayerRows <= 1 &&
+                battleEventRows.length === 0 &&
+                !showBattleStatusStrip
                   ? 'max-h-[150px]'
                   : ''
               }`}
@@ -3028,6 +3061,21 @@ export function BattleScreen() {
                   </button>
                 </div>
               </div>
+
+              <BattleStatusStrip
+                variant="desktop"
+                enabled={battleStatusStripEnabled}
+                battleKind={battle.kind}
+                round={battle.round}
+                baseName={sectorLabel}
+                baseState={battleTargetBaseState}
+                baseType={battleTargetSector?.baseType}
+                baseSiegeCfg={adminConfig.baseSiege}
+                baseLifeCfg={adminConfig.baseLife}
+                winsToCaptureOverride={
+                  isAssaultNonAlliedTarget ? winsToCapture : undefined
+                }
+              />
 
               {/* Compact Balance of Power Meter */}
               <div
