@@ -824,6 +824,20 @@ export const ADMIN_SECTION_META: Record<string, AdminSectionMetaEntry> = {
     titleKey: 'admin.starterSupport.sectionTitle',
     descKey: 'admin.starterSupport.sectionDesc',
   },
+  'world-level': {
+    icon: Globe,
+    group: 'world',
+    tab: 'campaign',
+    titleKey: 'admin.worldLevel.sectionTitle',
+    descKey: 'admin.worldLevel.sectionDesc',
+  },
+  'rookie-boost': {
+    icon: CreditCard,
+    group: 'world',
+    tab: 'campaign',
+    titleKey: 'admin.rookieBoost.sectionTitle',
+    descKey: 'admin.rookieBoost.sectionDesc',
+  },
   'event-caps': {
     icon: SlidersHorizontal,
     group: 'world',

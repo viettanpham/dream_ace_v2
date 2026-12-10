@@ -435,6 +435,18 @@ import {
   sanitizeWorldLevelConfig,
   updateWorldLevelPeaks,
 } from '../engine/worldLevel';
+import {
+  ROOKIE_BOOST_BANNER_MSG,
+  applyRookieBoostCard,
+  applyRookieBoostUnlockGift,
+  buyPremiumRookieCardFromPilot,
+  grantRookieBoostCardsToPilot,
+  sanitizeRookieBoostConfig,
+  stepPremiumStockOnWpRefresh,
+  stepRookieBoostOnWorldDayTick,
+  type BuyPremiumRookieCardReason,
+  type RookieBoostPreviewResult,
+} from '../engine/rookieBoost';
 import { aggregateBattleStats } from '../engine/battleStats';
 import {
   allocateGearStats,
@@ -524,6 +536,7 @@ import type {
   SupplyShopListing,
   SupplyShopRefreshState,
   SupplyShopWpListing,
+  SystemToastBanner,
   BuyIntelItemResult,
   IntelMerchantPayer,
   SummonIntelMerchantResult,
@@ -736,6 +749,8 @@ interface GameStoreState {
     count: number;
   } | null;
   mapFocusRequest: { sectorId: string; nonce: number } | null;
+  systemToastQueue: SystemToastBanner[];
+  consumeSystemToasts: () => void;
 
   // Language
   setLanguage: (lang: Language) => void;
@@ -1056,12 +1071,17 @@ interface GameStoreState {
     ok: boolean;
     reason?: 'not_found' | 'sold_out' | 'insufficient_wp';
   };
-  refreshWpMarket: () => {
+  refreshWpMarket: (rng?: () => number) => {
     ok: boolean;
     cost: number;
     reason?: 'exhausted' | 'insufficient_wp';
     used?: number;
     max?: number;
+  };
+  useRookieBoostCard: (gearId: MechClassId) => RookieBoostPreviewResult;
+  buyPremiumRookieCard: () => {
+    ok: boolean;
+    reason?: BuyPremiumRookieCardReason;
   };
   useBuffCard: (
     cardId: string,
@@ -1182,6 +1202,7 @@ interface GameStoreState {
     cardId: string,
     qty: number
   ) => { ok: boolean; cardId?: string; qty?: number };
+  adminGrantRookieBoostCards: (count: number) => { ok: boolean; added: number };
   adminUpdateConfig: (patch: Partial<AdminConfig>) => void;
   applyMapPack: (
     pack: MapPackDefinition | null
@@ -2174,15 +2195,43 @@ function finalizeBattleOutcome(
       finalizedResult.pilot,
       state.adminConfig
     );
-    if (pilotWithPeaks !== finalizedResult.pilot) {
+    const rookieTick = stepRookieBoostOnWorldDayTick(
+      pilotWithPeaks,
+      state.adminConfig
+    );
+    if (rookieTick.pilot !== finalizedResult.pilot) {
       finalizedResult = {
         ...finalizedResult,
-        pilot: pilotWithPeaks,
+        pilot: rookieTick.pilot,
+        ...(rookieTick.pushBanner
+          ? {
+              systemToastQueue: appendSystemBanner(
+                state.systemToastQueue,
+                ROOKIE_BOOST_BANNER_MSG
+              ),
+            }
+          : {}),
       };
     }
   }
 
   return finalizedResult;
+}
+
+let systemToastSeq = 0;
+
+function appendSystemBanner(
+  current: SystemToastBanner[],
+  msg: { vi: string; en: string }
+): SystemToastBanner[] {
+  systemToastSeq += 1;
+  const next: SystemToastBanner = {
+    id: `sys_${Date.now()}_${systemToastSeq}`,
+    textVi: msg.vi,
+    textEn: msg.en,
+  };
+  const combined = [...current, next];
+  return combined.length > 3 ? combined.slice(combined.length - 3) : combined;
 }
 
 const initialFresh = createFreshCampaignState('Vance', 'striker');
@@ -2617,9 +2666,16 @@ export const useGameStore = create<GameStoreState>()(
       autoRepeatSession: null,
       autoRepeatToast: null,
       battleLaunchToast: null,
+      systemToastQueue: [],
       quickSellUndo: null,
       autoEquipUndo: null,
       hasImportBackup: hasPersistedImportBackup(),
+
+      consumeSystemToasts: () => {
+        if (get().systemToastQueue.length > 0) {
+          set({ systemToastQueue: [] });
+        }
+      },
 
       setLanguage: (language) => {
         soundFx.playClick();
@@ -2917,10 +2973,24 @@ export const useGameStore = create<GameStoreState>()(
           classId,
           { voucherCfgOrAdmin: state.adminConfig }
         ).pilot;
+        const unlockGift = applyRookieBoostUnlockGift(
+          withStarterEvent,
+          state.adminConfig,
+          undefined,
+          classId
+        );
 
         set({
-          pilot: withStarterEvent,
+          pilot: unlockGift.pilot,
           hasSaveData: true,
+          ...(unlockGift.pushBanner
+            ? {
+                systemToastQueue: appendSystemBanner(
+                  state.systemToastQueue,
+                  ROOKIE_BOOST_BANNER_MSG
+                ),
+              }
+            : {}),
         });
         return { ok: true, cost };
       },
@@ -4318,6 +4388,10 @@ export const useGameStore = create<GameStoreState>()(
             undefined,
             baseLifeCfg.newsSize
           );
+          const rookieTick = stepRookieBoostOnWorldDayTick(
+            pilotWithWorldNews,
+            state.adminConfig
+          );
           const mergedRaidNotices =
             lifeRes.raidNotices.length > 0
               ? [
@@ -4327,7 +4401,15 @@ export const useGameStore = create<GameStoreState>()(
               : applied.patch.lastRaidNotice;
           set({
             ...applied.patch,
-            pilot: pilotWithWorldNews,
+            pilot: rookieTick.pilot,
+            ...(rookieTick.pushBanner
+              ? {
+                  systemToastQueue: appendSystemBanner(
+                    state.systemToastQueue,
+                    ROOKIE_BOOST_BANNER_MSG
+                  ),
+                }
+              : {}),
             ...(mergedRaidNotices && mergedRaidNotices.length > 0
               ? { lastRaidNotice: mergedRaidNotices }
               : {}),
@@ -4345,8 +4427,20 @@ export const useGameStore = create<GameStoreState>()(
             undefined,
             baseLifeCfg.newsSize
           );
+          const rookieTick = stepRookieBoostOnWorldDayTick(
+            pilotWithWorldNews,
+            state.adminConfig
+          );
           set({
-            pilot: pilotWithWorldNews,
+            pilot: rookieTick.pilot,
+            ...(rookieTick.pushBanner
+              ? {
+                  systemToastQueue: appendSystemBanner(
+                    state.systemToastQueue,
+                    ROOKIE_BOOST_BANNER_MSG
+                  ),
+                }
+              : {}),
             ...(lifeRes.raidNotices.length > 0
               ? { lastRaidNotice: lifeRes.raidNotices }
               : {}),
@@ -5946,7 +6040,7 @@ export const useGameStore = create<GameStoreState>()(
         return { ok: true };
       },
 
-      refreshWpMarket: () => {
+      refreshWpMarket: (rng = Math.random) => {
         const state = get();
         const info = getWpShopRefreshInfo(
           state.pilot.wpShopRefreshCount,
@@ -5972,12 +6066,19 @@ export const useGameStore = create<GameStoreState>()(
         }
         soundFx.playClick();
         const nextUsed = info.used + 1;
+        const pilotAfterCost: PilotAccount = {
+          ...state.pilot,
+          warPoints: state.pilot.warPoints - info.cost,
+          wpShopRefreshCount: nextUsed,
+        };
+        const stockRes = stepPremiumStockOnWpRefresh(
+          pilotAfterCost,
+          state.adminConfig,
+          undefined,
+          rng
+        );
         set({
-          pilot: {
-            ...state.pilot,
-            warPoints: state.pilot.warPoints - info.cost,
-            wpShopRefreshCount: nextUsed,
-          },
+          pilot: stockRes.pilot,
           wpMarketOffers: generateWpMarketOffers({
             shipyardBonus: hasOperationalShipyard(state.pilot),
             adminConfig: state.adminConfig,
@@ -5990,6 +6091,54 @@ export const useGameStore = create<GameStoreState>()(
           used: nextUsed,
           max: info.max,
         };
+      },
+
+      useRookieBoostCard: (gearId) => {
+        const state = get();
+        const res = applyRookieBoostCard(
+          state.pilot,
+          state.adminConfig,
+          undefined,
+          gearId
+        );
+        if (!res.ok) {
+          return {
+            ok: false,
+            reason: res.reason,
+            fromLevel: res.fromLevel,
+            toLevel: res.toLevel,
+          };
+        }
+        soundFx.playConfirm();
+        if (res.logLine) {
+          console.info(res.logLine);
+        }
+        set({
+          pilot: res.pilot,
+          hasSaveData: true,
+        });
+        return {
+          ok: true,
+          fromLevel: res.fromLevel,
+          toLevel: res.toLevel,
+        };
+      },
+
+      buyPremiumRookieCard: () => {
+        const state = get();
+        const res = buyPremiumRookieCardFromPilot(
+          state.pilot,
+          state.adminConfig
+        );
+        if (!res.ok) {
+          return { ok: false, reason: res.reason };
+        }
+        soundFx.playConfirm();
+        set({
+          pilot: res.pilot,
+          hasSaveData: true,
+        });
+        return { ok: true };
       },
 
       useBuffCard: (cardId, opts) => {
@@ -8751,6 +8900,24 @@ export const useGameStore = create<GameStoreState>()(
         return { ok: true, cardId: normalizedId, qty: amount };
       },
 
+      adminGrantRookieBoostCards: (count) => {
+        const state = get();
+        const res = grantRookieBoostCardsToPilot(state.pilot, count);
+        if (!res.changed) {
+          return { ok: false, added: 0 };
+        }
+        soundFx.playConfirm();
+        set({
+          pilot: res.pilot,
+          hasSaveData: true,
+          systemToastQueue: appendSystemBanner(
+            state.systemToastQueue,
+            ROOKIE_BOOST_BANNER_MSG
+          ),
+        });
+        return { ok: true, added: res.cardsAdded };
+      },
+
       adminUpdateConfig: (patch) => {
         set((state) => {
           const nextFormation = patch.formation
@@ -9181,6 +9348,11 @@ export const useGameStore = create<GameStoreState>()(
               patch.worldLevel !== undefined
                 ? patch.worldLevel
                 : state.adminConfig.worldLevel
+            ),
+            rookieBoost: sanitizeRookieBoostConfig(
+              patch.rookieBoost !== undefined
+                ? patch.rookieBoost
+                : state.adminConfig.rookieBoost
             ),
           };
           let updatedPilot =
@@ -9635,6 +9807,9 @@ export const useGameStore = create<GameStoreState>()(
                 rawAdmin.starterSupport
               ),
               worldLevel: sanitizeWorldLevelConfig(rawAdmin.worldLevel),
+              rookieBoost: sanitizeRookieBoostConfig(
+                rawAdmin.rookieBoost as AdminConfig['rookieBoost']
+              ),
               buffCards: sanitizeBuffCardsConfig(rawAdmin.buffCards),
               npcBuffCards: sanitizeNpcBuffCardsConfig(
                 rawAdmin.npcBuffCards as AdminConfig['npcBuffCards']
@@ -9926,6 +10101,7 @@ export const useGameStore = create<GameStoreState>()(
             resolvedLoopPrefs.defeatRule === 'stop_immediately';
           state.autoRepeatToast = null;
           state.battleLaunchToast = null;
+          state.systemToastQueue = [];
           soundFx.setMuted(state.muted);
         }
       },

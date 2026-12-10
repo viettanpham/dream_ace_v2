@@ -33,6 +33,7 @@ import { BaseSiegeAdminBlock } from './admin/BaseSiegeAdminBlock';
 import { StarterEventAdminBlock } from './admin/StarterEventAdminBlock';
 import { StarterSupportAdminBlock } from './admin/StarterSupportAdminBlock';
 import { WorldLevelAdminBlock } from './admin/WorldLevelAdminBlock';
+import { RookieBoostAdminBlock } from './admin/RookieBoostAdminBlock';
 import { EventsAdminBlock } from './admin/EventsAdminBlock';
 import { EventCapsAdminBlock } from './admin/EventCapsAdminBlock';
 import { ThreatAdminBlock } from './admin/ThreatAdminBlock';
@@ -5824,6 +5825,18 @@ export function AdminPanel() {
                   description={t('admin.worldLevel.sectionDesc')}
                 >
                   <WorldLevelAdminBlock
+                    adminConfig={adminConfig}
+                    adminUpdateConfig={adminUpdateConfig}
+                    onFlash={flash}
+                  />
+                </AdminSection>
+
+                <AdminSection
+                  id="rookie-boost"
+                  title={t('admin.rookieBoost.sectionTitle')}
+                  description={t('admin.rookieBoost.sectionDesc')}
+                >
+                  <RookieBoostAdminBlock
                     adminConfig={adminConfig}
                     adminUpdateConfig={adminUpdateConfig}
                     onFlash={flash}

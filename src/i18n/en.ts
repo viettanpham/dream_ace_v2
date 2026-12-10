@@ -6745,6 +6745,93 @@ export const EN_TRANSLATIONS = {
   'command.overview.worldLevelEnemyFloor': 'Enemies in {kinds}: min level {floor}',
   'prestage.worldLevelFloorLine': 'World Level {worldLevel} · enemy min level {enemyFloor}',
   'worldNews.world_level': 'World Level increased to {level}',
+  'rookieBoost.cardName': 'Rookie Boost Card (legendary)',
+  'rookieBoost.cardDesc':
+    'Functional module card that upgrades a GEAR to a target level.',
+  'rookieBoost.bannerAdded':
+    'Rookie Boost Card (legendary) has been added to your bag',
+  'admin.rookieBoost.sectionTitle': 'Rookie Boost Card',
+  'admin.rookieBoost.sectionDesc':
+    'Legendary card that lifts low-level GEARs toward World Level, auto-gifted on milestones/unlocks and rarely stocked in the WP shop.',
+  'admin.rookieBoost.resetBtn': 'Reset defaults',
+  'admin.rookieBoost.resetDone': 'Restored Rookie Boost Card defaults.',
+  'admin.rookieBoost.stockPresentLine':
+    'WP shop premium stock: available · {months} months left · {refreshes} refreshes left · {wp} WP + {cr} CR',
+  'admin.rookieBoost.stockEmptyLine':
+    'WP shop premium stock: not currently available.',
+  'admin.rookieBoost.ownedLine':
+    'Cards currently in commander bag: {count}',
+  'admin.rookieBoost.enabled': 'Enable Rookie Boost Card',
+  'admin.hint.rookieBoost.enabled':
+    'Enable card usage, automatic milestone/unlock gifts, and rare WP shop stock.',
+  'admin.rookieBoost.enabledExOn':
+    'Enabled: World Level {world} × {pct}% = target Lv.{target}.',
+  'admin.rookieBoost.enabledExOff':
+    'Disabled: cannot use cards, no auto-gifts, and no rare shop stock.',
+  'admin.rookieBoost.pct': '% of World Level as target level',
+  'admin.hint.rookieBoost.pct':
+    'Upgrades a GEAR to floor(World Level × %), capped by highest owned GEAR level and max level cap.',
+  'admin.rookieBoost.pctEx': 'World Level {world} × {pct}% = {target}',
+  'admin.rookieBoost.giftAtWorldLevel': 'World Level for one-time gift',
+  'admin.hint.rookieBoost.giftAtWorldLevel':
+    'When World Level first reaches this milestone, grants cards once for every allied GEAR below target level.',
+  'admin.rookieBoost.giftAtWorldLevelEx':
+    'At World Level {world} (target Lv.{target}), checks and gifts once.',
+  'admin.rookieBoost.giftPerLowGear': 'Cards gifted per low-level GEAR',
+  'admin.hint.rookieBoost.giftPerLowGear':
+    'Cards added for each owned GEAR with level < target level on the first milestone trigger.',
+  'admin.rookieBoost.giftPerLowGearEx':
+    '{gears} GEARs below target × {perGear} = {total} cards gifted.',
+  'admin.rookieBoost.unlockGiftMinWorldLevel':
+    'Min World Level for unlock gift',
+  'admin.hint.rookieBoost.unlockGiftMinWorldLevel':
+    'When unlocking a new GEAR at or above this World Level, grants bonus cards.',
+  'admin.rookieBoost.unlockGiftMinWorldLevelEx':
+    'Unlocking a GEAR at World Level ≥ {world} → +{count} cards.',
+  'admin.rookieBoost.unlockGiftCount': 'Cards gifted on GEAR unlock',
+  'admin.hint.rookieBoost.unlockGiftCount':
+    'Cards added to the commander bag whenever a new GEAR is unlocked above the threshold.',
+  'admin.rookieBoost.unlockGiftCountEx':
+    'Each eligible GEAR unlock adds +{count} cards to bag.',
+  'admin.rookieBoost.shop.enabled': 'Enable rare WP shop stock',
+  'admin.hint.rookieBoost.shop.enabled':
+    'Each WP shop refresh rolls for 1 rare card slot without changing any other shop rows.',
+  'admin.rookieBoost.shop.enabledExOn':
+    'Enabled: costs both {wp} WP and {cr} CR when available.',
+  'admin.rookieBoost.shop.enabledExOff':
+    'Disabled: WP shop refreshes will not roll the rare card.',
+  'admin.rookieBoost.shop.chancePct': 'Appearance chance per refresh (%)',
+  'admin.hint.rookieBoost.shop.chancePct':
+    'Probability per WP shop refresh (0–100, decimals supported).',
+  'admin.rookieBoost.shop.chancePctEx':
+    '{pct}% ≈ 1 time per {avg} refreshes',
+  'admin.rookieBoost.shop.chancePctZeroEx': '0% → never appears.',
+  'admin.rookieBoost.shop.priceWp': 'Price (WP)',
+  'admin.hint.rookieBoost.shop.priceWp':
+    'War Points required (both WP and CR are required to buy).',
+  'admin.rookieBoost.shop.priceWpEx':
+    'Requires {wp} WP (and {cr} CR) to buy 1 rare card.',
+  'admin.rookieBoost.shop.priceCr': 'Price (CR)',
+  'admin.hint.rookieBoost.shop.priceCr':
+    'Credits required (both WP and CR are required to buy).',
+  'admin.rookieBoost.shop.priceCrEx':
+    'Requires {cr} CR (and {wp} WP) to buy 1 rare card.',
+  'admin.rookieBoost.shop.stayMonths': 'Months before expiry',
+  'admin.hint.rookieBoost.shop.stayMonths':
+    'Rare stock disappears after this many world months.',
+  'admin.rookieBoost.shop.maxRefreshes': 'Max refreshes before expiry',
+  'admin.hint.rookieBoost.shop.maxRefreshes':
+    'Each WP shop refresh reduces remaining count by 1; removed at 0.',
+  'admin.rookieBoost.shop.stayEx':
+    'Stays {months} months or {refreshes} refreshes',
+  'admin.rookieBoost.grantTitle': 'Grant cards to commander',
+  'admin.hint.rookieBoost.grant':
+    'Directly adds N Rookie Boost Cards (legendary) to the bag and pushes a banner.',
+  'admin.rookieBoost.grantBtn': 'Grant cards',
+  'admin.rookieBoost.grantDone':
+    'Granted {count} Rookie Boost Card(s) (legendary).',
+  'admin.rookieBoost.grantEx':
+    'Grant {qty} card(s) → bag total will be {after}.',
 } as const;
 
 export type TranslationKey = keyof typeof EN_TRANSLATIONS;

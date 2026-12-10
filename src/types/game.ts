@@ -1376,6 +1376,25 @@ export interface PilotAccount {
   lastPopReportMonth?: number;
   lastSecurityRolloverMonth?: number;
   worldLevelState?: PilotWorldLevelState;
+  rookieBoostState?: PilotRookieBoostState;
+}
+
+export interface RookieBoostPremiumStock {
+  appearedDay: number;
+  expiresDay: number;
+  refreshesLeft: number;
+}
+
+export interface PilotRookieBoostState {
+  thresholdGifted?: boolean;
+  pendingUnlockPrompt?: { gearId: MechClassId };
+  premiumStock?: RookieBoostPremiumStock;
+}
+
+export interface SystemToastBanner {
+  id: string;
+  textVi: string;
+  textEn: string;
 }
 
 export interface PilotWorldLevelState {
@@ -2531,6 +2550,25 @@ export interface WorldLevelConfig {
   enemyFloor: WorldLevelEnemyFloorConfig;
 }
 
+export interface RookieBoostShopConfig {
+  enabled: boolean;
+  chancePct: number;
+  priceWp: number;
+  priceCr: number;
+  stayMonths: number;
+  maxRefreshes: number;
+}
+
+export interface RookieBoostConfig {
+  enabled: boolean;
+  pct: number;
+  giftAtWorldLevel: number;
+  giftPerLowGear: number;
+  unlockGiftMinWorldLevel: number;
+  unlockGiftCount: number;
+  shop: RookieBoostShopConfig;
+}
+
 export interface WpShopRefreshConfig {
   maxRefresh: number;
   freeRefresh: number;
@@ -2648,6 +2686,7 @@ export interface AdminConfig {
   starterEvent?: StarterEventConfig;
   starterSupport?: StarterSupportConfig;
   worldLevel?: WorldLevelConfig;
+  rookieBoost?: RookieBoostConfig;
   supplyRewards?: SupplyRewardsConfig;
   crateShop?: CrateShopConfig;
   baseSiege?: BaseSiegeConfig;

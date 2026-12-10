@@ -11,7 +11,7 @@ export const EVENT_TOAST_MAX_QUEUED = 3;
 export interface EventToastItem {
   key: string;
   eventId: string;
-  kind: 'start' | 'end';
+  kind: 'start' | 'end' | 'system';
   nameVi: string;
   nameEn: string;
 }
@@ -19,7 +19,7 @@ export interface EventToastItem {
 /**
  * Watches active events across adminConfig/pilot changes and 30s ticks.
  * - Never fires on initial mount for events already active.
- * - Queues start/end toasts during an active battle and shows after battle ends.
+ * - Queues start/end and system toasts during an active battle and shows after battle ends.
  * - Caps queue at 3 items, dropping the oldest on overflow.
  */
 export function EventToastWatcher() {
@@ -28,6 +28,8 @@ export function EventToastWatcher() {
   const battle = useGameStore((s) => s.battle);
   const pilot = useGameStore((s) => s.pilot);
   const adminConfig = useGameStore((s) => s.adminConfig);
+  const systemToastQueue = useGameStore((s) => s.systemToastQueue);
+  const consumeSystemToasts = useGameStore((s) => s.consumeSystemToasts);
   const dismissSec = sanitizeNoticeDurationSec(adminConfig.noticeDurationSec);
   const bannerOpacityPct = adminConfig.ui?.bannerOpacityPct;
 
@@ -129,6 +131,27 @@ export function EventToastWatcher() {
   }, [adminConfig, pilot, nowMs]);
 
   useEffect(() => {
+    if (systemToastQueue.length === 0) return;
+    const additions: EventToastItem[] = systemToastQueue.map((item) => {
+      seqRef.current += 1;
+      return {
+        key: `sys:${item.id}:${seqRef.current}`,
+        eventId: item.id,
+        kind: 'system',
+        nameVi: item.textVi,
+        nameEn: item.textEn,
+      };
+    });
+    setQueue((prev) => {
+      const combined = [...prev, ...additions];
+      return combined.length > EVENT_TOAST_MAX_QUEUED
+        ? combined.slice(combined.length - EVENT_TOAST_MAX_QUEUED)
+        : combined;
+    });
+    consumeSystemToasts();
+  }, [systemToastQueue, consumeSystemToasts]);
+
+  useEffect(() => {
     if (isBattleActive || visibleToast || queue.length === 0) return;
     const [next, ...rest] = queue;
     setVisibleToast(next);
@@ -160,9 +183,11 @@ export function EventToastWatcher() {
       ? visibleToast.nameVi || visibleToast.nameEn
       : visibleToast.nameEn || visibleToast.nameVi;
   const message =
-    visibleToast.kind === 'start'
-      ? t('eventUi.toastStart', { name: eventName })
-      : t('eventUi.toastEnd', { name: eventName });
+    visibleToast.kind === 'system'
+      ? eventName
+      : visibleToast.kind === 'start'
+        ? t('eventUi.toastStart', { name: eventName })
+        : t('eventUi.toastEnd', { name: eventName });
 
   return (
     <div

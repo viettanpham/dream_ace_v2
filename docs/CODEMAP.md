@@ -1150,3 +1150,15 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/i18n/en.ts — NATION-INIT-1 added English ledger labels (`central_budget`, `admin_grant`), Admin section/field hints, live examples, and grant feedback strings
 - src/engine/__tests__/nationInit1.test.ts — NATION-INIT-1 added 5 tests (fresh vs old-save init, `initBaseLife` tier seed guard, monthly `central_budget`, `adminGrantFactionFunds`, `sanitizeNationInitConfig`)
 
+- src/types/game.ts — LEVEL-FLOOR-3a added `RookieBoostConfig`, `RookieBoostShopConfig`, `RookieBoostPremiumStock`, `PilotRookieBoostState`, `SystemToastBanner`, optional `PilotAccount.rookieBoostState?` & `AdminConfig.rookieBoost?`
+- src/engine/rookieBoost.ts — LEVEL-FLOOR-3a added `ROOKIE_BOOST_CARD_ID` (`'card_rookie_boost'`), config/state sanitizers, `previewRookieBoost()`, `applyRookieBoostCard()`, threshold/unlock/admin gift helpers, and WP shop `premiumStock` roll/expiry/buy/view logic
+- src/engine/starterEvent.ts — LEVEL-FLOOR-3a preserved `'card_rookie_boost'` in `sanitizeOwnedCards()`, `addOwnedCard()`, and `getCardName()` without exposing it as a credit/exp voucher
+- src/engine/migration.ts — LEVEL-FLOOR-3a added `rookieBoost` default/sanitization and preserved optional `pilot.rookieBoostState` (save v16 unchanged)
+- src/store/useGameStore.ts — LEVEL-FLOOR-3a wired `useRookieBoostCard`, `buyPremiumRookieCard`, `adminGrantRookieBoostCards`, transient `systemToastQueue`/`consumeSystemToasts`, world-day tick threshold/expiry, `buyGear` unlock gift, and `refreshWpMarket` rare stock roll
+- src/components/EventToastWatcher.tsx — LEVEL-FLOOR-3a subscribed to transient `systemToastQueue` to render system banners through the existing 3-item battle-deferred toast queue
+- src/components/admin/RookieBoostAdminBlock.tsx — LEVEL-FLOOR-3a added Admin block with all `rookieBoost` fields, hints + live examples, `NumberTextInput` amounts, `"Tặng thẻ"` grant button, and read-only premium stock status
+- src/components/admin/adminSectionMeta.ts — LEVEL-FLOOR-3a registered `'world-level'` and `'rookie-boost'` in `ADMIN_SECTION_META` (`campaign` / `world`)
+- src/components/AdminPanel.tsx — LEVEL-FLOOR-3a mounted collapsed `<AdminSection id="rookie-boost">` right after `world-level`
+- src/i18n/vi.ts — LEVEL-FLOOR-3a added `rookieBoost.*`, `admin.rookieBoost.*`, and `admin.hint.rookieBoost.*` Vietnamese strings
+- src/i18n/en.ts — LEVEL-FLOOR-3a added `rookieBoost.*`, `admin.rookieBoost.*`, and `admin.hint.rookieBoost.*` English strings
+- src/engine/__tests__/levelFloor3a.test.ts — LEVEL-FLOOR-3a added 5 tests (preview/use & at_target, rookie stage refusal, one-time threshold gift, unlock gift >=50 vs 49, premium stock roll/30 refreshes/dual-currency buy)

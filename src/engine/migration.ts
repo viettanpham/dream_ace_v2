@@ -147,6 +147,12 @@ import {
   sanitizePilotWorldLevelState,
   sanitizeWorldLevelConfig,
 } from './worldLevel';
+import {
+  cloneRookieBoostConfig,
+  DEFAULT_ROOKIE_BOOST_CONFIG,
+  sanitizePilotRookieBoostState,
+  sanitizeRookieBoostConfig,
+} from './rookieBoost';
 import { sanitizePriceOverrides } from './itemPrice';
 import {
   cloneCardShopConfig,
@@ -1070,6 +1076,7 @@ export function createDefaultAdminConfig(): AdminConfig {
     starterEvent: cloneStarterEventConfig(DEFAULT_STARTER_EVENT_CONFIG),
     starterSupport: cloneStarterSupportConfig(DEFAULT_STARTER_SUPPORT_CONFIG),
     worldLevel: cloneWorldLevelConfig(DEFAULT_WORLD_LEVEL_CONFIG),
+    rookieBoost: cloneRookieBoostConfig(DEFAULT_ROOKIE_BOOST_CONFIG),
     baseSiege: cloneBaseSiegeConfig(DEFAULT_BASE_SIEGE_CONFIG),
     buffCards: cloneBuffCardsConfig(DEFAULT_BUFF_CARDS_CONFIG),
     npcBuffCards: cloneNpcBuffCardsConfig(DEFAULT_NPC_BUFF_CARDS_CONFIG),
@@ -2254,6 +2261,7 @@ export function migrateSaveData(
     ),
     starterSupport: sanitizeStarterSupportConfig(rawAdmin.starterSupport),
     worldLevel: sanitizeWorldLevelConfig(rawAdmin.worldLevel),
+    rookieBoost: sanitizeRookieBoostConfig(rawAdmin.rookieBoost),
     supplyRewards: sanitizeSupplyRewardsConfig(rawAdmin.supplyRewards),
     crateShop: sanitizeCrateShopConfig(rawAdmin.crateShop),
     baseSiege: sanitizeBaseSiegeConfig(rawAdmin.baseSiege),
@@ -2983,6 +2991,9 @@ export function migrateSaveData(
     const sanitizedWorldLevelState = sanitizePilotWorldLevelState(
       rawPilot.worldLevelState
     );
+    const sanitizedRookieBoostState = sanitizePilotRookieBoostState(
+      rawPilot.rookieBoostState
+    );
 
     const migratedPilot: PilotAccount = {
       name: pilotNameClean,
@@ -3076,6 +3087,9 @@ export function migrateSaveData(
         : {}),
       ...(sanitizedWorldLevelState !== undefined
         ? { worldLevelState: sanitizedWorldLevelState }
+        : {}),
+      ...(sanitizedRookieBoostState !== undefined
+        ? { rookieBoostState: sanitizedRookieBoostState }
         : {}),
     };
 

@@ -6742,4 +6742,91 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'command.overview.worldLevelEnemyFloor': 'Địch trong {kinds}: tối thiểu cấp {floor}',
   'prestage.worldLevelFloorLine': 'Cấp thế giới {worldLevel} · địch tối thiểu cấp {enemyFloor}',
   'worldNews.world_level': 'Cấp thế giới tăng lên {level}',
+  'rookieBoost.cardName': 'Thẻ nâng cấp tân binh (huyền thoại)',
+  'rookieBoost.cardDesc':
+    'Thẻ module chức năng hỗ trợ nâng cấp GEAR lên một cấp nhất định.',
+  'rookieBoost.bannerAdded':
+    'Thẻ nâng cấp tân binh (huyền thoại) đã được thêm vào hòm đồ của bạn',
+  'admin.rookieBoost.sectionTitle': 'Thẻ nâng cấp tân binh',
+  'admin.rookieBoost.sectionDesc':
+    'Thẻ huyền thoại giúp GEAR cấp thấp đuổi kịp Cấp thế giới, tự tặng theo mốc/mở khóa và mở bán hiếm trong cửa hàng WP.',
+  'admin.rookieBoost.resetBtn': 'Khôi phục mặc định',
+  'admin.rookieBoost.resetDone': 'Đã khôi phục mặc định Thẻ nâng cấp tân binh.',
+  'admin.rookieBoost.stockPresentLine':
+    'Hàng hiếm cửa hàng WP: đang mở bán · còn {months} tháng · {refreshes} lần làm mới · giá {wp} WP + {cr} CR',
+  'admin.rookieBoost.stockEmptyLine':
+    'Hàng hiếm cửa hàng WP: hiện chưa xuất hiện.',
+  'admin.rookieBoost.ownedLine':
+    'Số thẻ trong hòm đồ chỉ huy hiện tại: {count}',
+  'admin.rookieBoost.enabled': 'Bật Thẻ nâng cấp tân binh',
+  'admin.hint.rookieBoost.enabled':
+    'Bật để cho phép dùng thẻ, tự tặng thẻ theo mốc/mở khóa và mở bán hiếm trong cửa hàng WP.',
+  'admin.rookieBoost.enabledExOn':
+    'Đang bật: Cấp thế giới {world} × {pct}% = mục tiêu cấp {target}.',
+  'admin.rookieBoost.enabledExOff':
+    'Đang tắt: không thể dùng thẻ, không tự tặng và không xuất hiện hàng hiếm.',
+  'admin.rookieBoost.pct': '% Cấp thế giới làm cấp mục tiêu',
+  'admin.hint.rookieBoost.pct':
+    'Thẻ nâng GEAR lên floor(Cấp thế giới × %), không vượt quá GEAR cao nhất đang sở hữu và trần cấp tối đa.',
+  'admin.rookieBoost.pctEx': 'Cấp thế giới {world} × {pct}% = {target}',
+  'admin.rookieBoost.giftAtWorldLevel': 'Mốc Cấp thế giới tự tặng lần đầu',
+  'admin.hint.rookieBoost.giftAtWorldLevel':
+    'Khi Cấp thế giới lần đầu đạt mốc này, hệ thống tặng thẻ 1 lần cho mỗi GEAR phe ta đang thấp hơn cấp mục tiêu.',
+  'admin.rookieBoost.giftAtWorldLevelEx':
+    'Khi Cấp thế giới đạt {world} (mục tiêu cấp {target}), hệ thống kiểm tra và tặng 1 lần duy nhất.',
+  'admin.rookieBoost.giftPerLowGear': 'Số thẻ tặng / mỗi GEAR cấp thấp',
+  'admin.hint.rookieBoost.giftPerLowGear':
+    'Số thẻ cộng thêm cho từng GEAR phe ta có cấp < cấp mục tiêu khi chạm mốc lần đầu.',
+  'admin.rookieBoost.giftPerLowGearEx':
+    'Có {gears} GEAR dưới mục tiêu × {perGear} = tặng {total} thẻ.',
+  'admin.rookieBoost.unlockGiftMinWorldLevel':
+    'Cấp thế giới tối thiểu để tặng khi mở GEAR mới',
+  'admin.hint.rookieBoost.unlockGiftMinWorldLevel':
+    'Khi chỉ huy mở khóa GEAR mới lúc Cấp thế giới đạt mốc này trở lên, hệ thống tặng kèm thẻ.',
+  'admin.rookieBoost.unlockGiftMinWorldLevelEx':
+    'Mở GEAR mới khi Cấp thế giới ≥ {world} → tặng {count} thẻ.',
+  'admin.rookieBoost.unlockGiftCount': 'Số thẻ tặng khi mở GEAR mới',
+  'admin.hint.rookieBoost.unlockGiftCount':
+    'Số thẻ tặng cho chỉ huy mỗi lần mở khóa GEAR mới đủ điều kiện.',
+  'admin.rookieBoost.unlockGiftCountEx':
+    'Mỗi lần mở khóa GEAR mới đủ mốc sẽ nhận +{count} thẻ vào hòm đồ.',
+  'admin.rookieBoost.shop.enabled': 'Mở bán hiếm trong cửa hàng WP',
+  'admin.hint.rookieBoost.shop.enabled':
+    'Mỗi lần làm mới cửa hàng WP sẽ quay xác suất xuất hiện 1 suất thẻ hiếm (không ảnh hưởng các dòng hàng khác).',
+  'admin.rookieBoost.shop.enabledExOn':
+    'Đang bật: khi xuất hiện cần trả đủ {wp} WP và {cr} CR để mua 1 thẻ.',
+  'admin.rookieBoost.shop.enabledExOff':
+    'Đang tắt: làm mới cửa hàng WP sẽ không quay ra thẻ hiếm.',
+  'admin.rookieBoost.shop.chancePct': 'Tỷ lệ xuất hiện mỗi lần làm mới (%)',
+  'admin.hint.rookieBoost.shop.chancePct':
+    'Xác suất xuất hiện hàng hiếm khi làm mới cửa hàng WP (0–100, hỗ trợ số thập phân).',
+  'admin.rookieBoost.shop.chancePctEx':
+    '{pct}% ≈ 1 lần mỗi {avg} lần làm mới',
+  'admin.rookieBoost.shop.chancePctZeroEx': '0% → không bao giờ xuất hiện.',
+  'admin.rookieBoost.shop.priceWp': 'Giá bán (WP)',
+  'admin.hint.rookieBoost.shop.priceWp':
+    'Số WP cần trả (phải đủ cả WP và CR mới mua được).',
+  'admin.rookieBoost.shop.priceWpEx':
+    'Cần {wp} WP (và {cr} CR) để mua 1 thẻ hiếm.',
+  'admin.rookieBoost.shop.priceCr': 'Giá bán (CR)',
+  'admin.hint.rookieBoost.shop.priceCr':
+    'Số CR cần trả (phải đủ cả WP và CR mới mua được).',
+  'admin.rookieBoost.shop.priceCrEx':
+    'Cần {cr} CR (và {wp} WP) để mua 1 thẻ hiếm.',
+  'admin.rookieBoost.shop.stayMonths': 'Số tháng lưu lại cửa hàng',
+  'admin.hint.rookieBoost.shop.stayMonths':
+    'Hàng hiếm tự biến mất sau số tháng thế giới này kể từ ngày xuất hiện.',
+  'admin.rookieBoost.shop.maxRefreshes': 'Số lần làm mới tối đa',
+  'admin.hint.rookieBoost.shop.maxRefreshes':
+    'Mỗi lần làm mới cửa hàng WP trừ 1 lượt; về 0 thì hàng hiếm biến mất.',
+  'admin.rookieBoost.shop.stayEx':
+    'Ở lại {months} tháng hoặc {refreshes} lần làm mới',
+  'admin.rookieBoost.grantTitle': 'Tặng thẻ cho chỉ huy',
+  'admin.hint.rookieBoost.grant':
+    'Thêm trực tiếp N Thẻ nâng cấp tân binh (huyền thoại) vào hòm đồ và hiện thông báo.',
+  'admin.rookieBoost.grantBtn': 'Tặng thẻ',
+  'admin.rookieBoost.grantDone':
+    'Đã tặng {count} Thẻ nâng cấp tân binh (huyền thoại).',
+  'admin.rookieBoost.grantEx':
+    'Tặng {qty} thẻ → tổng trong hòm đồ sẽ là {after} thẻ.',
 };
