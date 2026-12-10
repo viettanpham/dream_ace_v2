@@ -22,6 +22,16 @@ const SAMPLE_BASE_SIZE_BY_TYPE: Record<BaseType, number> = {
   outpost: 4,
   colony: 4,
   relay: 4,
+  logistics_hub: 6,
+  transit_station: 4,
+  mining_station: 4,
+  research_station: 4,
+  habitat_station: 4,
+  hightech_station: 6,
+  trade_station: 4,
+  gate_station: 6,
+  fire_platform: 6,
+  medical_station: 4,
 };
 
 export function ReinforcementsAdminBlock({

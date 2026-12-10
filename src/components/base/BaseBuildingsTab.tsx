@@ -17,6 +17,7 @@ import {
 } from '../../engine/baseBuildingsEngine';
 import type { BaseEconomyPayer } from '../../engine/baseEconomy';
 import { sanitizeBaseLifeConfig } from '../../engine/baseLifeConfig';
+import { formatMkLabel } from '../../engine/baseTypes';
 import { useI18n } from '../../i18n';
 import type { TranslationKey } from '../../i18n/en';
 import { useGameStore } from '../../store/useGameStore';
@@ -122,7 +123,8 @@ function formatBuildingEffectLine(
 
 function mapBuildingReason(
   reason: BuildingCheckReason | undefined,
-  t: (key: TranslationKey, params?: Record<string, string | number>) => string
+  t: (key: TranslationKey, params?: Record<string, string | number>) => string,
+  requiredMk?: number
 ): string {
   switch (reason) {
     case 'switch_off':
@@ -135,6 +137,10 @@ function mapBuildingReason(
       return t('baseScreen.buildings.reasonMoney');
     case 'tier_too_low':
       return t('baseScreen.buildings.reasonTier');
+    case 'mk_too_low':
+      return t('baseScreen.buildings.reasonMkTooLow', {
+        mk: formatMkLabel(requiredMk ?? 1),
+      });
     case 'capital_only':
       return t('baseScreen.buildings.reasonCapitalOnly');
     case 'not_for_capital':
@@ -207,9 +213,13 @@ export function BaseBuildingsTab({
 
   const staffUsage = getStaffUsage(life, baseLifeCfg, sector.baseType);
   const effectiveTier = getEffectiveBaseTier(life, baseLifeCfg, sector.baseType);
+  const slotTier =
+    sector.baseType === 'capital'
+      ? Math.min(5, baseLifeCfg.tiers.length)
+      : effectiveTier;
   const tierIdx = Math.max(
     0,
-    Math.min(baseLifeCfg.tiers.length - 1, effectiveTier - 1)
+    Math.min(baseLifeCfg.tiers.length - 1, slotTier - 1)
   );
   const tierRow = baseLifeCfg.tiers[tierIdx] ?? baseLifeCfg.tiers[0];
   const totalSlots = Math.max(0, Math.round(tierRow?.slots ?? 0));
@@ -239,7 +249,7 @@ export function BaseBuildingsTab({
     } else {
       setResultMsg({
         ok: false,
-        text: mapBuildingReason(res.reason, t),
+        text: mapBuildingReason(res.reason, t, res.requiredMk),
       });
     }
   };
@@ -257,7 +267,7 @@ export function BaseBuildingsTab({
     } else {
       setResultMsg({
         ok: false,
-        text: mapBuildingReason(res.reason, t),
+        text: mapBuildingReason(res.reason, t, res.requiredMk),
       });
     }
   };
@@ -275,7 +285,7 @@ export function BaseBuildingsTab({
       });
       setBuildDialogOpen(false);
     } else {
-      const errText = mapBuildingReason(res.reason, t);
+      const errText = mapBuildingReason(res.reason, t, res.requiredMk);
       setDialogError(errText);
       setResultMsg({ ok: false, text: errText });
     }
@@ -552,7 +562,7 @@ export function BaseBuildingsTab({
                     data-testid={`building-upgrade-reason-${inst.id}`}
                     className="text-xs text-slate-400"
                   >
-                    {mapBuildingReason(upgradeCheck.reason, t)}
+                    {mapBuildingReason(upgradeCheck.reason, t, upgradeCheck.requiredMk)}
                   </p>
                 )}
               </div>

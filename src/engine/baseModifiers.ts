@@ -11,6 +11,11 @@ import type {
   BaseType,
 } from '../types/game';
 import { sumEffectRows } from './baseEffects';
+import {
+  getBaseMk,
+  getBaseTypeRow,
+  type BaseTypesConfigInput,
+} from './baseTypes';
 
 export interface BaseLifeBuildingInstanceInput {
   id: string;
@@ -23,6 +28,8 @@ export interface BaseLifeModifierInput {
   tier?: number;
   traits?: readonly string[];
   buildings?: readonly BaseLifeBuildingInstanceInput[];
+  /** Optional full building list (including buildings currently upgrading) for MK calculation. */
+  allBuildings?: readonly { id: string; level: number }[];
   pop?: number;
   staffAvailable?: number;
   garrison?: BaseLifeGarrisonState;
@@ -64,7 +71,8 @@ function round2(n: number): number {
  */
 export function getBaseModifiers(
   life: BaseLifeModifierInput | null | undefined,
-  cfg: BaseLifeConfig
+  cfg: BaseLifeConfig,
+  baseTypesCfg?: BaseTypesConfigInput
 ): BaseModifiers {
   const safeLife = life ?? {};
   const tierCount = Math.max(1, cfg.tiers.length);
@@ -72,8 +80,26 @@ export function getBaseModifiers(
     safeLife.tier ??
     (safeLife.baseType ? cfg.startTierByType[safeLife.baseType] : 1) ??
     1;
-  const baseTier = Math.max(1, Math.min(tierCount, Math.round(rawTier)));
-  const isCapital = safeLife.baseType === 'capital' || baseTier >= 5;
+  const legacyTier = Math.max(1, Math.min(tierCount, Math.round(rawTier)));
+  const isCapital =
+    safeLife.baseType === 'capital' ||
+    (safeLife.baseType === undefined && legacyTier >= 5);
+
+  const mkBuildings = safeLife.allBuildings ?? safeLife.buildings ?? [];
+  const mk = getBaseMk(
+    {
+      buildings: mkBuildings.map((b) => ({
+        id: b.id,
+        level: b.level,
+        doneDay: null,
+      })),
+    },
+    safeLife.baseType
+  );
+  const effectiveTier = Math.max(
+    1,
+    Math.min(Math.min(5, tierCount), mk + 1)
+  );
 
   const catalog =
     cfg.buildings?.catalog && cfg.buildings.catalog.length > 0
@@ -82,7 +108,7 @@ export function getBaseModifiers(
   const buildingMap = new Map<string, BaseLifeBuildingDef>(
     catalog.map((b) => [b.id, b])
   );
-  const prebuiltSet = new Set(getPrebuiltBuildingsForTier(baseTier, cfg));
+  const prebuiltSet = new Set(getPrebuiltBuildingsForTier(effectiveTier, cfg));
 
   const activeBuildings: Array<{
     def: BaseLifeBuildingDef;
@@ -95,7 +121,7 @@ export function getBaseModifiers(
     const def = buildingMap.get(inst.id);
     if (!def) continue;
     if (def.capitalOnly && !isCapital) continue;
-    if ((def.notForCapital || def.id === 'mo_rong') && isCapital) continue;
+    if (def.notForCapital && isCapital) continue;
 
     const clampedLevel = Math.max(
       0,
@@ -151,21 +177,7 @@ export function getBaseModifiers(
   const globalShare =
     totalStaffNeeded > 0 ? Math.min(1, staffAvailable / totalStaffNeeded) : 1;
 
-  let rawTierUp = 0;
-  for (const item of activeBuildings) {
-    const eff =
-      item.def.effectsByLevel[item.level - 1] ??
-      item.def.effectsByLevel[item.def.effectsByLevel.length - 1];
-    if (!eff || !eff.tierUp) continue;
-    const share = item.neededStaff > 0 ? globalShare : 1;
-    rawTierUp += eff.tierUp * share;
-  }
-  const tierUp = Math.floor(rawTierUp + 1e-9);
-  const effectiveTier =
-    !isCapital && tierUp > 0
-      ? Math.max(baseTier, Math.min(4, baseTier + tierUp))
-      : baseTier;
-
+  // BR-3a: tierUp effects are ignored (key kept for old configs); effectiveTier = min(5, mk + 1).
   const tierRow = cfg.tiers[effectiveTier - 1] ?? cfg.tiers[0];
 
   let incomePct = tierRow ? tierRow.incomeMultPct : 100;
@@ -300,6 +312,27 @@ export function getBaseModifiers(
         default:
           extra[key] = round2(val);
           break;
+      }
+    }
+  }
+
+  if (safeLife.baseType) {
+    const typeRow = getBaseTypeRow(safeLife.baseType, baseTypesCfg);
+    const pe = typeRow.passiveEffects;
+    if (pe) {
+      if (pe.incomePct) incomePct += pe.incomePct;
+      if (pe.popGrowthPct) popGrowthPct += pe.popGrowthPct;
+      if (pe.popCapPct) popCapMultPct += pe.popCapPct;
+      if (pe.repairFeePct) repairFeePct += pe.repairFeePct;
+      if (pe.siegeShieldRegenPct) siegeShieldRegenPct += pe.siegeShieldRegenPct;
+      if (pe.chiVienPct) chiVienPct += pe.chiVienPct;
+      if (pe.buildCostPct) {
+        extra.buildCostPct = round2((extra.buildCostPct ?? 0) + pe.buildCostPct);
+      }
+      if (pe.siegeDamageTakenPct) {
+        extra.siegeDamageTakenPct = round2(
+          (extra.siegeDamageTakenPct ?? 0) + pe.siegeDamageTakenPct
+        );
       }
     }
   }

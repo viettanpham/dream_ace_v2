@@ -1,5 +1,6 @@
 import { Shield, Swords } from 'lucide-react';
 import {
+  type BaseSiegeConfigInput,
   computeWinsRemaining,
   getBaseSiege,
   getSiegePct,
@@ -9,7 +10,6 @@ import type { TranslationKey } from '../i18n/en';
 import type {
   BaseLifeConfig,
   BaseRuntimeState,
-  BaseSiegeConfig,
   BaseType,
   BattleKind,
 } from '../types/game';
@@ -35,7 +35,7 @@ export interface ResolveBattleStatusStripInput {
   baseName: string;
   baseState: BaseRuntimeState | null | undefined;
   baseType: BaseType | null | undefined;
-  baseSiegeCfg?: Partial<BaseSiegeConfig> | null;
+  baseSiegeCfg?: BaseSiegeConfigInput;
   baseLifeCfg?: Partial<BaseLifeConfig> | null;
   winsToCaptureOverride?: number;
 }

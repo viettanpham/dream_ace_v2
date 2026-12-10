@@ -17,6 +17,7 @@ import {
   DEFAULT_BASE_LIFE_CONFIG,
   sanitizeBaseLifeConfig,
 } from './baseLifeConfig';
+import { getEffectiveBaseTier } from './baseBuildingsEngine';
 import { getSectorFaction, neighbours } from './frontline';
 import { DEFAULT_NATION_CONFIG, sanitizeNationConfig } from './nationConfig';
 import { appendNationLedger } from './nationInbox';
@@ -58,8 +59,10 @@ export function getBattleFundReceiver(
   if (alliedNeighbours.length === 0) return null;
 
   alliedNeighbours.sort((a, b) => {
-    const tierA = pilot.baseStates?.[a]?.life?.tier ?? 0;
-    const tierB = pilot.baseStates?.[b]?.life?.tier ?? 0;
+    const lifeA = pilot.baseStates?.[a]?.life;
+    const lifeB = pilot.baseStates?.[b]?.life;
+    const tierA = lifeA ? getEffectiveBaseTier(lifeA) : 0;
+    const tierB = lifeB ? getEffectiveBaseTier(lifeB) : 0;
     if (tierB !== tierA) return tierB - tierA;
 
     const levelA = getMapNodeById(a)?.baseLevel ?? 0;
@@ -278,7 +281,9 @@ export function getBaseWpExchangeCap(
     ? sanitizeBaseLifeConfig(baseLifeCfg)
     : DEFAULT_BASE_LIFE_CONFIG;
   const fallbackTier = resolvedLife.startTierByType[sector.baseType] ?? 1;
-  const tier = state?.life?.tier ?? fallbackTier;
+  const tier = state?.life
+    ? getEffectiveBaseTier(state.life, resolvedLife, sector.baseType)
+    : fallbackTier;
   const level = Math.max(0, Math.floor(sector.baseLevel || 0));
   return Math.max(
     0,

@@ -448,6 +448,10 @@ export function resolveClashesForDay(
         updatedBase.repairMonthsRemaining = 0;
         updatedBase.siegeShield = raidDmg.shield;
         updatedBase.siegeHp = raidDmg.broken ? 1 : raidDmg.hp;
+        updatedBase.siegeMaxSnapshot = {
+          hp: beforeRaid.maxHp,
+          shield: beforeRaid.maxShield,
+        };
         updatedBase.lastAttackedMonth = curMonth;
         hpAfter = updatedBase.siegeHp;
       } else if (raidDmg.broken) {
@@ -457,6 +461,10 @@ export function resolveClashesForDay(
         updatedBase.repairMonthsRemaining = 0;
         updatedBase.siegeShield = beforeRaid.maxShield;
         updatedBase.siegeHp = beforeRaid.maxHp;
+        updatedBase.siegeMaxSnapshot = {
+          hp: beforeRaid.maxHp,
+          shield: beforeRaid.maxShield,
+        };
         updatedBase.lastAttackedMonth = curMonth;
         delete updatedBase.lastRepairHpMonth;
         delete updatedBase.lastRepairShieldMonth;
@@ -467,6 +475,10 @@ export function resolveClashesForDay(
         updatedBase.repairMonthsRemaining = 0;
         updatedBase.siegeShield = raidDmg.shield;
         updatedBase.siegeHp = raidDmg.hp;
+        updatedBase.siegeMaxSnapshot = {
+          hp: beforeRaid.maxHp,
+          shield: beforeRaid.maxShield,
+        };
         updatedBase.lastAttackedMonth = curMonth;
       }
 
@@ -681,6 +693,10 @@ export function resolveClashesForDay(
           ? {
               siegeShield: dmg.shield,
               siegeHp: Math.max(1, dmg.hp),
+              siegeMaxSnapshot: {
+                hp: beforeSiege.maxHp,
+                shield: beforeSiege.maxShield,
+              },
               lastAttackedMonth: curMonth,
             }
           : {}),

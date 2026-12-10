@@ -394,7 +394,17 @@ export type BaseType =
   | 'relay'
   | 'fortress'
   | 'shipyard'
-  | 'capital';
+  | 'capital'
+  | 'logistics_hub'
+  | 'transit_station'
+  | 'mining_station'
+  | 'research_station'
+  | 'habitat_station'
+  | 'hightech_station'
+  | 'trade_station'
+  | 'gate_station'
+  | 'fire_platform'
+  | 'medical_station';
 
 export type BaseTokenShape = 'round' | 'square';
 
@@ -546,6 +556,10 @@ export interface BaseRuntimeState {
   raidDeadlineDay?: number;
   siegeShield?: number;
   siegeHp?: number;
+  siegeMaxSnapshot?: {
+    hp: number;
+    shield: number;
+  };
   lastAttackedMonth?: number;
   lastRepairHpMonth?: number;
   lastRepairShieldMonth?: number;
@@ -2661,6 +2675,7 @@ export interface AdminConfig {
   cardFramesPerRowPhone?: number;
   frameFx?: FrameFxConfig;
   battleStatusStrip?: BattleStatusStripConfig;
+  baseTypes?: BaseTypesConfig;
   supplyLoadoutSlots?: number;
   supplyUsesPerTurn?: number;
   supplyBuffMultPct?: SupplyBuffMultPctConfig;
@@ -2965,6 +2980,35 @@ export interface BaseLifeBuildingEffects {
   enemyShipPct?: number;
   shieldPctBoth?: number;
   siegeShieldRegenPct?: number;
+}
+
+export interface BaseTypePassiveEffects
+  extends Partial<BaseLifeBuildingEffects> {
+  buildCostPct?: number;
+  siegeDamageTakenPct?: number;
+}
+
+export interface BaseTypeRow {
+  id: BaseType;
+  nameVi: string;
+  nameEn: string;
+  descriptionVi: string;
+  tokenShape: BaseTokenShape;
+  battleSize: BattleSize;
+  hpL1: number;
+  shieldL1: number;
+  hpPerLevel: number;
+  shieldPerLevel: number;
+  hpPerMk: number;
+  shieldPerMk: number;
+  defenseSquad: number;
+  passiveVi: string;
+  passiveEffects: BaseTypePassiveEffects;
+}
+
+export interface BaseTypesConfig {
+  capitalMult: number;
+  rows: Record<BaseType, BaseTypeRow>;
 }
 
 export interface BaseLifeBuildingDef {

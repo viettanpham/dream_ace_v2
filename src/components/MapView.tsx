@@ -86,9 +86,11 @@ import {
 import { getFrontierPairs } from '../engine/baseClashes';
 import { getRosterById } from '../data/characterRoster';
 import { getSecurityBand } from '../engine/baseLife';
+import { getEffectiveBaseTier } from '../engine/baseBuildingsEngine';
 import { getTierPopCap, sanitizeBaseLifeConfig } from '../engine/baseLifeConfig';
 import { formatEffectRow, getManagerEffectRows } from '../engine/baseEffects';
 import { getBaseModifiers } from '../engine/baseModifiers';
+import { getBaseLevel } from '../engine/baseTypes';
 import {
   canSeeIntel,
   describeIntel,
@@ -423,6 +425,25 @@ function BaseTypeGlyph({
           strokeWidth="1.5"
         />
       );
+    case 'logistics_hub':
+    case 'hightech_station':
+    case 'gate_station':
+    case 'fire_platform':
+      // Square heavy station
+      return (
+        <g stroke={color} strokeWidth="1.6" fill="none">
+          <rect x={x - 7} y={y - 7} width="14" height="14" rx="2" />
+          <circle cx={x} cy={y} r="2.2" fill={color} />
+        </g>
+      );
+    default:
+      // Round auxiliary station
+      return (
+        <g stroke={color} strokeWidth="1.6" fill="none">
+          <circle cx={x} cy={y} r="7" />
+          <circle cx={x} cy={y} r="2" fill={color} />
+        </g>
+      );
   }
 }
 
@@ -623,13 +644,15 @@ export function MapView() {
     for (const sector of nodes) {
       const baseState = getBaseState(pilot, sector.id);
       const life = baseState.life;
-      const tier = Math.max(
-        1,
-        Math.min(
-          baseLifeCfg.tiers.length,
-          life?.tier ?? baseLifeCfg.startTierByType[sector.baseType] ?? 1
-        )
-      );
+      const tier = life
+        ? getEffectiveBaseTier(life, baseLifeCfg, sector.baseType)
+        : Math.max(
+            1,
+            Math.min(
+              baseLifeCfg.tiers.length,
+              baseLifeCfg.startTierByType[sector.baseType] ?? 1
+            )
+          );
       const tierRow = baseLifeCfg.tiers[tier - 1] ?? baseLifeCfg.tiers[0];
       const mods = life
         ? getBaseModifiers(
@@ -1376,7 +1399,9 @@ export function MapView() {
             </span>
             <span className="px-2 py-0.5 rounded border border-slate-700 bg-slate-900 font-mono-nums text-slate-200 font-bold">
               {t('common.levelShort')}
-              {selectedSector.baseLevel}
+              {selectedBaseState.life
+                ? getBaseLevel(selectedBaseState.life)
+                : selectedSector.baseLevel}
             </span>
             <span
               className={`px-2 py-0.5 rounded border font-semibold ${
@@ -2985,7 +3010,8 @@ export function MapView() {
                       fontSize="9"
                       fontWeight="700"
                     >
-                      Lv{sector.baseLevel}
+                      Lv
+                      {baseState.life ? getBaseLevel(baseState.life) : sector.baseLevel}
                     </text>
                   </g>
 
@@ -3437,7 +3463,10 @@ export function MapView() {
                                   </span>
                                   <span>·</span>
                                   <span className="font-mono-nums text-slate-200 font-semibold">
-                                    Lv{sector.baseLevel}
+                                    Lv
+                                    {st.life
+                                      ? getBaseLevel(st.life)
+                                      : sector.baseLevel}
                                   </span>
                                 </div>
                                 <h2 className="font-display text-lg font-bold text-slate-100 leading-tight mt-0.5 flex items-center gap-1.5 min-w-0">
@@ -3856,7 +3885,11 @@ export function MapView() {
           title={getSectorName(lang, selectedSector.id)}
           subtitle={`${t(
             `map.baseType.${selectedSector.baseType}` as never
-          )} · Lv${selectedSector.baseLevel}`}
+          )} · Lv${
+            selectedBaseState.life
+              ? getBaseLevel(selectedBaseState.life)
+              : selectedSector.baseLevel
+          }`}
         >
           {renderBriefingBody()}
         </BottomSheet>

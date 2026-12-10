@@ -11,6 +11,7 @@ import type {
   Language,
 } from '../types/game';
 import { getSecurityBand } from './baseLife';
+import { getEffectiveBaseTier } from './baseBuildingsEngine';
 import { sanitizeBaseLifeConfig } from './baseLifeConfig';
 import { getBaseSiege } from './baseSiege';
 import { canSeeIntel } from './enemyFaction';
@@ -33,13 +34,15 @@ export function buildHostileBaseIntelLines(
   const locale = lang === 'vi' ? 'vi-VN' : 'en-US';
   const lifeCfg: BaseLifeConfig = sanitizeBaseLifeConfig(adminCfg?.baseLife);
   const life = baseState?.life;
-  const tier = Math.max(
-    1,
-    Math.min(
-      lifeCfg.tiers.length,
-      Math.round(life?.tier ?? lifeCfg.startTierByType[baseType] ?? 1)
-    )
-  );
+  const tier = life
+    ? getEffectiveBaseTier(life, lifeCfg, baseType)
+    : Math.max(
+        1,
+        Math.min(
+          lifeCfg.tiers.length,
+          Math.round(lifeCfg.startTierByType[baseType] ?? 1)
+        )
+      );
   const tierRow = lifeCfg.tiers[tier - 1] ?? lifeCfg.tiers[0];
 
   const siegeLine = canSeeIntel('baseSiege', intelLevel, adminCfg)

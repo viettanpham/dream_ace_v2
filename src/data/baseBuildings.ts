@@ -52,12 +52,15 @@ export const DEFAULT_BASE_BUILDINGS: readonly BaseLifeBuildingDef[] = [
     id: 'mo_rong',
     nameVi: 'Mở rộng căn cứ',
     nameEn: 'Base Expansion',
-    maxLevel: 3,
+    maxLevel: 15,
     minTier: 1,
     capitalOnly: false,
-    notForCapital: true,
-    costByLevel: [3000, 6000, 12000],
-    effectsByLevel: [{ tierUp: 1 }, { tierUp: 2 }, { tierUp: 3 }],
+    notForCapital: false,
+    costByLevel: [
+      3000, 6000, 12000, 18000, 24000, 30000, 36000, 42000, 48000, 54000, 60000,
+      66000, 72000, 78000, 84000,
+    ],
+    effectsByLevel: Array.from({ length: 15 }, () => ({})),
   },
   {
     id: 'doanh_trai',
@@ -156,8 +159,21 @@ export function sanitizeBaseBuildingCatalog(raw: unknown): BaseLifeBuildingDef[]
     seen.add(id);
     const fb = byDefaultId.get(id);
 
-    const maxLevel =
-      typeof r.maxLevel === 'number' && Number.isFinite(r.maxLevel)
+    const isLegacyDefaultMoRong =
+      id === 'mo_rong' &&
+      r.maxLevel === 3 &&
+      r.notForCapital === true &&
+      Array.isArray(r.effectsByLevel) &&
+      r.effectsByLevel.some(
+        (e) =>
+          e &&
+          typeof e === 'object' &&
+          typeof (e as BaseLifeBuildingEffects).tierUp === 'number'
+      );
+
+    const maxLevel = isLegacyDefaultMoRong
+      ? 15
+      : typeof r.maxLevel === 'number' && Number.isFinite(r.maxLevel)
         ? Math.max(1, Math.round(r.maxLevel))
         : fb?.maxLevel ?? 3;
     const minTier =
@@ -176,8 +192,9 @@ export function sanitizeBaseBuildingCatalog(raw: unknown): BaseLifeBuildingDef[]
       typeof r.capitalOnly === 'boolean'
         ? r.capitalOnly
         : fb?.capitalOnly ?? false;
-    const notForCapital =
-      typeof r.notForCapital === 'boolean'
+    const notForCapital = isLegacyDefaultMoRong
+      ? false
+      : typeof r.notForCapital === 'boolean'
         ? r.notForCapital
         : fb?.notForCapital;
     const staffPerLevel =
@@ -198,9 +215,10 @@ export function sanitizeBaseBuildingCatalog(raw: unknown): BaseLifeBuildingDef[]
 
     const effectsByLevel: BaseLifeBuildingEffects[] = [];
     for (let i = 0; i < maxLevel; i++) {
-      const rawEff = Array.isArray(r.effectsByLevel)
-        ? r.effectsByLevel[i]
-        : undefined;
+      const rawEff =
+        !isLegacyDefaultMoRong && Array.isArray(r.effectsByLevel)
+          ? r.effectsByLevel[i]
+          : undefined;
       const fbEff = fb?.effectsByLevel[i] ?? {};
       effectsByLevel.push(
         rawEff && typeof rawEff === 'object'

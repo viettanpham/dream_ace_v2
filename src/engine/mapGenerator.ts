@@ -1,5 +1,9 @@
 import mapNamesData from '../data/mapNames.json';
-import { getBuiltInMapPack, validateMapPack } from '../data/maps';
+import {
+  DEFAULT_BASE_TYPE_META,
+  getBuiltInMapPack,
+  validateMapPack,
+} from '../data/maps';
 import { resolveEnemyFactionName } from './enemyFaction';
 import type {
   BaseFaction,
@@ -833,6 +837,8 @@ export function generateMapPack(
           }
         : null,
     baseTypes: {
+      ...DEFAULT_BASE_TYPE_META,
+      ...builtIn.baseTypes,
       outpost: { ...builtIn.baseTypes.outpost },
       colony: { ...builtIn.baseTypes.colony },
       relay: { ...builtIn.baseTypes.relay },

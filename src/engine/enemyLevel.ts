@@ -1,4 +1,5 @@
 import { getMaxLevel } from '../data/balance';
+import { getMapNodeById } from '../data/maps';
 import type {
   BattleKind,
   CombatUnit,
@@ -7,6 +8,7 @@ import type {
   EnemyLevelRangeKind,
   PilotAccount,
 } from '../types/game';
+import { getBaseMk } from './baseTypes';
 import { isPirateIncidentId } from './pirates';
 
 export const ENEMY_LEVEL_RANGE_KINDS: readonly EnemyLevelRangeKind[] = [
@@ -194,11 +196,13 @@ export function getMkLevelOffset(
 }
 
 export function getBaseMkIndex(
-  _pilot: Pick<PilotAccount, 'baseStates'> | null | undefined,
-  _sectorId: string
+  pilot: Pick<PilotAccount, 'baseStates'> | null | undefined,
+  sectorId: string
 ): number {
-  // BR-3 returns the real MK from base level
-  return 0;
+  const life = pilot?.baseStates?.[sectorId]?.life;
+  if (!life) return 0;
+  const node = getMapNodeById(sectorId);
+  return getBaseMk(life, node?.baseType);
 }
 
 export function computePartyAnchorLevel(

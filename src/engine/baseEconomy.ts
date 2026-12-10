@@ -19,6 +19,7 @@ import type {
 } from '../types/game';
 import { getTierPopCap, sanitizeBaseLifeConfig } from './baseLifeConfig';
 import { getBaseModifiers } from './baseModifiers';
+import { getBaseMk } from './baseTypes';
 import { sanitizeNationConfig } from './nationConfig';
 import { appendNationLedger } from './nationInbox';
 export { computeMonthlyManagerSalaryTotal } from './managers';
@@ -108,22 +109,20 @@ export function getBasePeopleUsed(
   baseType: BaseType,
   cfg: BaseLifeConfig
 ): number {
-  const tierCount = Math.max(1, cfg.tiers.length);
-  const baseTier = clamp(
-    Math.round(life.tier || cfg.startTierByType[baseType] || 1),
+  const effectiveTier = Math.max(
     1,
-    tierCount
+    Math.min(Math.min(5, cfg.tiers.length), getBaseMk(life, baseType) + 1)
   );
-  const isCapital = baseType === 'capital' || baseTier >= 5;
+  const isCapital = baseType === 'capital';
   const buildingMap = getBuildingCatalogMap(cfg);
-  const prebuiltSet = new Set(getPrebuiltBuildingsForTier(baseTier, cfg));
+  const prebuiltSet = new Set(getPrebuiltBuildingsForTier(effectiveTier, cfg));
 
   let buildingStaff = 0;
   for (const inst of toCompletedBuildingInputs(life.buildings)) {
     const def = buildingMap.get(inst.id);
     if (!def) continue;
     if (def.capitalOnly && !isCapital) continue;
-    if ((def.notForCapital || def.id === 'mo_rong') && isCapital) continue;
+    if (def.notForCapital && isCapital) continue;
     const clampedLevel = clamp(Math.round(inst.level), 0, def.maxLevel);
     if (clampedLevel <= 0) continue;
     const isPrebuilt =
@@ -300,6 +299,7 @@ function computeBaseLifeIncomeScale(
       tier: rawTier,
       traits: life?.traits ?? [],
       buildings: life ? toCompletedBuildingInputs(life.buildings) : [],
+      allBuildings: life?.buildings,
       pop: life?.pop,
       effects: life?.effectRows,
     },

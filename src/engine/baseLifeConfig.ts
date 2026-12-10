@@ -79,14 +79,9 @@ const VALID_BAND_KEYS: ReadonlySet<BaseLifeSecurityBandKey> = new Set([
   'bi_de_doa',
 ]);
 
-const BASE_TYPES: readonly BaseType[] = [
-  'outpost',
-  'relay',
-  'colony',
-  'shipyard',
-  'fortress',
-  'capital',
-];
+import { ALL_BASE_TYPES } from './baseTypes';
+
+const BASE_TYPES: readonly BaseType[] = ALL_BASE_TYPES;
 
 export const LEGACY_TIER_POP_CAPS = [
   2000, 5000, 12000, 25000, 60000,
@@ -179,6 +174,16 @@ export const DEFAULT_BASE_LIFE_CONFIG: BaseLifeConfig = {
     shipyard: 3,
     fortress: 4,
     capital: 5,
+    logistics_hub: 1,
+    transit_station: 1,
+    mining_station: 1,
+    research_station: 1,
+    habitat_station: 1,
+    hightech_station: 1,
+    trade_station: 1,
+    gate_station: 1,
+    fire_platform: 1,
+    medical_station: 1,
   },
   population: {
     birthPctPerMonth: 9,

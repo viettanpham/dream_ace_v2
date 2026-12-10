@@ -2,7 +2,7 @@ import {
   DEFAULT_BASE_BUILDINGS,
   getPrebuiltBuildingsForTier,
 } from '../data/baseBuildings';
-import { getMapNodeById } from '../data/maps';
+import { getMapNodeById, getMapNodes } from '../data/maps';
 import type {
   BaseLifeBuildingDef,
   BaseLifeBuildingState,
@@ -18,6 +18,12 @@ import {
 } from './baseEconomy';
 import { sanitizeBaseLifeConfig } from './baseLifeConfig';
 import { getBaseModifiers } from './baseModifiers';
+import {
+  formatMkLabel,
+  getBaseLevel,
+  getBaseMk,
+  getExpansionBuildingLevel,
+} from './baseTypes';
 
 export type BuildingCheckReason =
   | 'switch_off'
@@ -26,6 +32,7 @@ export type BuildingCheckReason =
   | 'capital_only'
   | 'not_for_capital'
   | 'tier_too_low'
+  | 'mk_too_low'
   | 'max_level'
   | 'build_in_progress'
   | 'no_slot'
@@ -41,6 +48,7 @@ export interface CanBuildOptions {
 export interface CanBuildResult {
   ok: boolean;
   reason?: BuildingCheckReason;
+  requiredMk?: number;
   cost: number;
   days: number;
 }
@@ -48,6 +56,7 @@ export interface CanBuildResult {
 export interface BaseBuildActionResult {
   ok: boolean;
   reason?: BuildingCheckReason;
+  requiredMk?: number;
   cost?: number;
   days?: number;
   refund?: number;
@@ -89,28 +98,20 @@ function toCompletedBuildingInputs(
 }
 
 /**
- * Returns the effective tier of a base after applying completed "Mở rộng căn cứ" upgrades (cap 4; capitals unchanged).
+ * Returns the effective tier of a base: min(5, mk + 1) for every base including the capital.
+ * Capital keeps tier 5 for building slots and capitalOnly rules at the call site.
  */
 export function getEffectiveBaseTier(
-  life: Pick<BaseLifeState, 'tier' | 'traits' | 'buildings' | 'pop' | 'garrison' | 'support'> & {
-    effectRows?: BaseLifeState['effectRows'];
-  },
-  cfg: BaseLifeConfig,
+  life: Pick<BaseLifeState, 'buildings'> &
+    Partial<
+      Pick<BaseLifeState, 'tier' | 'traits' | 'pop' | 'garrison' | 'support' | 'effectRows'>
+    >,
+  cfg?: BaseLifeConfig,
   baseType?: BaseType
 ): number {
-  return getBaseModifiers(
-    {
-      baseType,
-      tier: life.tier,
-      traits: life.traits,
-      buildings: toCompletedBuildingInputs(life.buildings),
-      pop: life.pop,
-      garrison: life.garrison,
-      support: life.support,
-      effects: life.effectRows,
-    },
-    cfg
-  ).effectiveTier;
+  const mk = getBaseMk(life, baseType);
+  const tierCap = cfg?.tiers?.length ? Math.min(5, cfg.tiers.length) : 5;
+  return Math.max(1, Math.min(tierCap, mk + 1));
 }
 
 /**
@@ -123,22 +124,17 @@ export function getStaffUsage(
 ): StaffUsageResult {
   const resolvedBaseType: BaseType =
     baseType ?? (life.tier >= 5 ? 'capital' : 'outpost');
-  const tierCount = Math.max(1, cfg.tiers.length);
-  const baseTier = clamp(
-    Math.round(life.tier || cfg.startTierByType[resolvedBaseType] || 1),
-    1,
-    tierCount
-  );
-  const isCapital = resolvedBaseType === 'capital' || baseTier >= 5;
+  const effectiveTier = getEffectiveBaseTier(life, cfg, resolvedBaseType);
+  const isCapital = resolvedBaseType === 'capital';
   const buildingMap = getCatalogMap(cfg);
-  const prebuiltSet = new Set(getPrebuiltBuildingsForTier(baseTier, cfg));
+  const prebuiltSet = new Set(getPrebuiltBuildingsForTier(effectiveTier, cfg));
 
   let needed = 0;
   for (const inst of toCompletedBuildingInputs(life.buildings)) {
     const def = buildingMap.get(inst.id);
     if (!def) continue;
     if (def.capitalOnly && !isCapital) continue;
-    if ((def.notForCapital || def.id === 'mo_rong') && isCapital) continue;
+    if (def.notForCapital && isCapital) continue;
 
     const clampedLevel = clamp(Math.round(inst.level), 0, def.maxLevel);
     if (clampedLevel <= 0) continue;
@@ -202,11 +198,12 @@ export function canBuild(
   }
 
   const baseType = options?.baseType;
-  const isCapital = baseType === 'capital' || life.tier >= 5;
+  const isCapital =
+    baseType === 'capital' || (baseType === undefined && life.tier >= 5);
   if (def.capitalOnly && !isCapital) {
     return { ok: false, reason: 'capital_only', cost: 0, days: 0 };
   }
-  if ((def.notForCapital || def.id === 'mo_rong') && isCapital) {
+  if (def.notForCapital && isCapital) {
     return { ok: false, reason: 'not_for_capital', cost: 0, days: 0 };
   }
 
@@ -216,6 +213,7 @@ export function canBuild(
       tier: life.tier,
       traits: life.traits,
       buildings: toCompletedBuildingInputs(life.buildings),
+      allBuildings: life.buildings,
       pop: life.pop,
       garrison: life.garrison,
       support: life.support,
@@ -224,7 +222,9 @@ export function canBuild(
     cfg
   );
   const effectiveTier = mods.effectiveTier;
-  if (effectiveTier < def.minTier) {
+  const tierForMinCheck =
+    def.capitalOnly && isCapital ? Math.min(5, cfg.tiers.length) : effectiveTier;
+  if (tierForMinCheck < def.minTier) {
     return { ok: false, reason: 'tier_too_low', cost: 0, days: 0 };
   }
 
@@ -265,6 +265,19 @@ export function canBuild(
         )
       : discountedDays;
 
+  // BR-3a bậc rule: target level L allowed only when ceil(L / 3) <= mk + 1.
+  const mk = getBaseMk(life, baseType);
+  const requiredBac = Math.ceil(nextLevel / 3);
+  if (requiredBac > mk + 1) {
+    return {
+      ok: false,
+      reason: 'mk_too_low',
+      requiredMk: requiredBac - 1,
+      cost,
+      days,
+    };
+  }
+
   const hasInProgress = life.buildings.some(
     (b) => b.doneDay !== null && b.doneDay !== undefined
   );
@@ -272,9 +285,11 @@ export function canBuild(
     return { ok: false, reason: 'build_in_progress', cost, days };
   }
 
-  // Only a NEW building requires a free slot (= effective tier slots)
-  if (currentLevel === 0) {
-    const tierIdx = clamp(effectiveTier, 1, cfg.tiers.length) - 1;
+  // Only a NEW building requires a free slot (= effective tier slots; capital keeps tier 5 slots;
+  // mo_rong is exempt so a full-slot base at level 10+ can never softlock MK progression).
+  if (currentLevel === 0 && buildingId !== 'mo_rong') {
+    const slotTier = isCapital ? Math.min(5, cfg.tiers.length) : effectiveTier;
+    const tierIdx = clamp(slotTier, 1, cfg.tiers.length) - 1;
     const tierSlots = Math.max(0, Math.round(cfg.tiers[tierIdx]?.slots ?? 0));
     const usedSlots = life.buildings.filter(
       (b) => b.level > 0 || (b.doneDay !== null && b.doneDay !== undefined)
@@ -308,7 +323,8 @@ export function startBaseBuild(
   buildingId: string,
   payer: BaseEconomyPayer,
   rawCfg?: Partial<BaseLifeConfig> | null,
-  dayOverride?: number
+  dayOverride?: number,
+  options?: { allowAnyFaction?: boolean }
 ): BaseBuildActionResult {
   const cfg = sanitizeBaseLifeConfig(rawCfg);
   if (!cfg.switches.buildings) {
@@ -317,7 +333,11 @@ export function startBaseBuild(
 
   const node = getMapNodeById(sectorId);
   const st = pilot.baseStates?.[sectorId];
-  if (!node || !st || st.faction !== 'allied') {
+  if (
+    !node ||
+    !st ||
+    (!options?.allowAnyFaction && st.faction !== 'allied')
+  ) {
     return { ok: false, reason: 'not_allied' };
   }
   const life = st.life;
@@ -338,6 +358,7 @@ export function startBaseBuild(
     return {
       ok: false,
       reason: check.reason,
+      ...(check.requiredMk !== undefined ? { requiredMk: check.requiredMk } : {}),
       cost: check.cost,
       days: check.days,
     };
@@ -499,6 +520,7 @@ export function completeFinishedBuildingsForLife(
   }
   const safeDay = Math.max(0, Math.floor(day));
   const buildingMap = getCatalogMap(cfg);
+  const mkBefore = getBaseMk(life);
   let changed = false;
   const news: WorldNewsEntry[] = [];
 
@@ -534,6 +556,21 @@ export function completeFinishedBuildingsForLife(
   if (!changed) {
     return { life, news };
   }
+
+  const mkAfter = getBaseMk({ buildings: nextBuildings });
+  if (mkAfter > mkBefore && isAllied) {
+    news.push({
+      day: safeDay,
+      kind: 'building',
+      sectorId,
+      params: {
+        type: 'mk_up',
+        mk: mkAfter,
+        mkLabel: formatMkLabel(mkAfter),
+      },
+    });
+  }
+
   return {
     life: {
       ...life,
@@ -541,4 +578,97 @@ export function completeFinishedBuildingsForLife(
     },
     news,
   };
+}
+
+export interface AutoExpansionResult {
+  pilot: PilotAccount;
+  startedSectorIds: string[];
+  news: WorldNewsEntry[];
+}
+
+/**
+ * BR-3a monthly auto-upgrade: for every base of BOTH factions, if level >= 10*(mk+1),
+ * "Mở rộng căn cứ" level < mk+1, no build is running, and base fund can pay,
+ * starts "Mở rộng căn cứ" via the exact same `startBaseBuild` path as a player build.
+ */
+export function runMonthlyAutoExpansionForBases(
+  pilot: PilotAccount,
+  rawCfg?: Partial<BaseLifeConfig> | null,
+  dayOverride?: number
+): AutoExpansionResult {
+  const cfg = sanitizeBaseLifeConfig(rawCfg);
+  if (!cfg.switches.buildings) {
+    return { pilot, startedSectorIds: [], news: [] };
+  }
+  const day = Math.max(
+    0,
+    Math.floor(dayOverride ?? pilot.worldClock?.worldDay ?? 0)
+  );
+  let working = pilot;
+  const startedSectorIds: string[] = [];
+  const emittedNews: WorldNewsEntry[] = [];
+
+  for (const node of getMapNodes()) {
+    const st = working.baseStates?.[node.id];
+    const life = st?.life;
+    if (!st || !life) continue;
+    if (st.faction !== 'allied' && st.faction !== 'hostile') continue;
+
+    const level = getBaseLevel(life);
+    const mk = getBaseMk(life, node.baseType);
+    const targetMk = mk + 1;
+    if (level < 10 * targetMk) continue;
+
+    const expLevel = getExpansionBuildingLevel(life);
+    if (expLevel >= targetMk) continue;
+
+    const hasInProgress = life.buildings.some(
+      (b) => b.doneDay !== null && b.doneDay !== undefined
+    );
+    if (hasInProgress) continue;
+
+    const res = startBaseBuild(
+      working,
+      node.id,
+      'mo_rong',
+      'base',
+      cfg,
+      day,
+      { allowAnyFaction: true }
+    );
+    if (!res.ok || !res.pilot) continue;
+
+    working = res.pilot;
+    startedSectorIds.push(node.id);
+    if (st.faction === 'allied') {
+      emittedNews.push({
+        day,
+        kind: 'building',
+        sectorId: node.id,
+        params: {
+          type: 'auto_expansion',
+          buildingId: 'mo_rong',
+          level: expLevel + 1,
+          cost: res.cost ?? 0,
+        },
+      });
+    }
+  }
+
+  if (emittedNews.length > 0) {
+    const newsCap = Math.max(0, Math.floor(cfg.newsSize));
+    const merged = [...(working.worldNews ?? []), ...emittedNews];
+    const nextWorldNews =
+      newsCap === 0
+        ? []
+        : merged.length > newsCap
+          ? merged.slice(merged.length - newsCap)
+          : merged;
+    working = {
+      ...working,
+      worldNews: nextWorldNews,
+    };
+  }
+
+  return { pilot: working, startedSectorIds, news: emittedNews };
 }

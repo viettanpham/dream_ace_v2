@@ -143,15 +143,27 @@ export function formatWorldNewsParts(
       });
       break;
     case 'building':
-      body = t('worldNews.building_done', {
-        building: String(
-          lang === 'en'
-            ? (params.nameEn ?? params.buildingId ?? '')
-            : (params.nameVi ?? params.buildingId ?? '')
-        ),
-        level: Number(params.level ?? 1),
-        sector,
-      });
+      if (params.type === 'auto_expansion') {
+        body = t('worldNews.building_auto_expansion', {
+          level: Number(params.level ?? 1),
+          cost: Number(params.cost ?? 0).toLocaleString(locale),
+        });
+      } else if (params.type === 'mk_up') {
+        body = t('worldNews.building_mk_up', {
+          sector,
+          mkLabel: String(params.mkLabel ?? `MK-${Number(params.mk ?? 1)}`),
+        });
+      } else {
+        body = t('worldNews.building_done', {
+          building: String(
+            lang === 'en'
+              ? (params.nameEn ?? params.buildingId ?? '')
+              : (params.nameVi ?? params.buildingId ?? '')
+          ),
+          level: Number(params.level ?? 1),
+          sector,
+        });
+      }
       break;
     case 'economy':
       if (params.type === 'desertion') {

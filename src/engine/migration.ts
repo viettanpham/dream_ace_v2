@@ -125,10 +125,14 @@ import {
 import {
   cloneBaseSiegeConfig,
   DEFAULT_BASE_SIEGE_CONFIG,
-  getBaseSiegeHpMaxPct,
-  getBaseSiegeMax,
+  getBaseSiege,
   sanitizeBaseSiegeConfig,
 } from './baseSiege';
+import {
+  cloneBaseTypesConfig,
+  DEFAULT_BASE_TYPES_CONFIG,
+  sanitizeBaseTypesConfig,
+} from './baseTypes';
 import {
   cloneModuleDropConfig,
   DEFAULT_MODULE_DROP_CONFIG,
@@ -1121,6 +1125,7 @@ export function createDefaultAdminConfig(): AdminConfig {
     worldLevel: cloneWorldLevelConfig(DEFAULT_WORLD_LEVEL_CONFIG),
     rookieBoost: cloneRookieBoostConfig(DEFAULT_ROOKIE_BOOST_CONFIG),
     baseSiege: cloneBaseSiegeConfig(DEFAULT_BASE_SIEGE_CONFIG),
+    baseTypes: cloneBaseTypesConfig(DEFAULT_BASE_TYPES_CONFIG),
     buffCards: cloneBuffCardsConfig(DEFAULT_BUFF_CARDS_CONFIG),
     npcBuffCards: cloneNpcBuffCardsConfig(DEFAULT_NPC_BUFF_CARDS_CONFIG),
     voice: cloneVoiceConfig(),
@@ -2312,6 +2317,7 @@ export function migrateSaveData(
     supplyRewards: sanitizeSupplyRewardsConfig(rawAdmin.supplyRewards),
     crateShop: sanitizeCrateShopConfig(rawAdmin.crateShop),
     baseSiege: sanitizeBaseSiegeConfig(rawAdmin.baseSiege),
+    baseTypes: sanitizeBaseTypesConfig(rawAdmin.baseTypes),
     buffCards: sanitizeBuffCardsConfig(rawAdmin.buffCards),
     npcBuffCards: sanitizeNpcBuffCardsConfig(rawAdmin.npcBuffCards),
     voice: sanitizeVoiceConfig(rawAdmin.voice as AdminConfig['voice']),
@@ -2616,18 +2622,48 @@ export function migrateSaveData(
           sec.baseType,
           adminConfig.baseLife
         );
-        const { maxShield, maxHp } = getBaseSiegeMax(
-          sec.baseType,
-          adminConfig.baseSiege,
-          getBaseSiegeHpMaxPct(cleanLife, sec.baseType, adminConfig.baseLife)
-        );
-        const cleanSiegeShield =
-          typeof rawB.siegeShield === 'number' && Number.isFinite(rawB.siegeShield)
-            ? Math.max(0, Math.min(maxShield, Math.round(rawB.siegeShield)))
+        const rawSnap = rawB.siegeMaxSnapshot;
+        const cleanRawSnap =
+          rawSnap &&
+          typeof rawSnap === 'object' &&
+          typeof rawSnap.hp === 'number' &&
+          Number.isFinite(rawSnap.hp) &&
+          rawSnap.hp > 0 &&
+          typeof rawSnap.shield === 'number' &&
+          Number.isFinite(rawSnap.shield) &&
+          rawSnap.shield >= 0
+            ? {
+                hp: Math.max(1, Math.round(rawSnap.hp)),
+                shield: Math.max(0, Math.round(rawSnap.shield)),
+              }
             : undefined;
+        const hasRawShield =
+          typeof rawB.siegeShield === 'number' && Number.isFinite(rawB.siegeShield);
+        const hasRawHp =
+          typeof rawB.siegeHp === 'number' && Number.isFinite(rawB.siegeHp);
+        const resolvedSiege =
+          hasRawShield || hasRawHp || cleanRawSnap
+            ? getBaseSiege(
+                {
+                  ...defB,
+                  ...(hasRawShield ? { siegeShield: rawB.siegeShield } : {}),
+                  ...(hasRawHp ? { siegeHp: rawB.siegeHp } : {}),
+                  ...(cleanRawSnap ? { siegeMaxSnapshot: cleanRawSnap } : {}),
+                  ...(cleanLife ? { life: cleanLife } : {}),
+                },
+                sec.baseType,
+                adminConfig.baseSiege,
+                adminConfig.baseLife,
+                adminConfig.baseTypes
+              )
+            : null;
+        const cleanSiegeShield =
+          hasRawShield && resolvedSiege ? resolvedSiege.shield : undefined;
         const cleanSiegeHp =
-          typeof rawB.siegeHp === 'number' && Number.isFinite(rawB.siegeHp)
-            ? Math.max(0, Math.min(maxHp, Math.round(rawB.siegeHp)))
+          hasRawHp && resolvedSiege ? resolvedSiege.hp : undefined;
+        const cleanSiegeMaxSnapshot =
+          resolvedSiege && (hasRawShield || hasRawHp || cleanRawSnap)
+            ? { hp: resolvedSiege.maxHp, shield: resolvedSiege.maxShield }
             : undefined;
         const cleanLastAttacked =
           typeof rawB.lastAttackedMonth === 'number' &&
@@ -2686,6 +2722,9 @@ export function migrateSaveData(
             : {}),
           ...(cleanSiegeShield !== undefined ? { siegeShield: cleanSiegeShield } : {}),
           ...(cleanSiegeHp !== undefined ? { siegeHp: cleanSiegeHp } : {}),
+          ...(cleanSiegeMaxSnapshot !== undefined
+            ? { siegeMaxSnapshot: cleanSiegeMaxSnapshot }
+            : {}),
           ...(cleanLastAttacked !== undefined
             ? { lastAttackedMonth: cleanLastAttacked }
             : {}),

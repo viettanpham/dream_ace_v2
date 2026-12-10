@@ -28,6 +28,7 @@ import {
   type MonthlyMedalCounts,
 } from './monthlyEconomy';
 import { applyMonthlyBaseEconomy } from './baseEconomy';
+import { runMonthlyAutoExpansionForBases } from './baseBuildingsEngine';
 import { refreshBaseEffects } from './baseEffects';
 import {
   applyMonthlyPopReportRollover,
@@ -297,6 +298,10 @@ export function advanceCampaignMonth(
           siegeBeforeRegen.maxHp,
           siegeBeforeRegen.hp + hpGain
         );
+        cur.siegeMaxSnapshot = {
+          hp: siegeBeforeRegen.maxHp,
+          shield: siegeBeforeRegen.maxShield,
+        };
       }
     }
 
@@ -328,6 +333,10 @@ export function advanceCampaignMonth(
         if (isAlliedCapital) {
           cur.siegeShield = raidDmg.shield;
           cur.siegeHp = raidDmg.broken ? 1 : raidDmg.hp;
+          cur.siegeMaxSnapshot = {
+            hp: beforeRaid.maxHp,
+            shield: beforeRaid.maxShield,
+          };
           cur.lastAttackedMonth = nextMonth;
           raidResults.push({
             sectorId: sector.id,
@@ -346,6 +355,10 @@ export function advanceCampaignMonth(
           cur.repairMonthsRemaining = 0;
           cur.siegeShield = beforeRaid.maxShield;
           cur.siegeHp = beforeRaid.maxHp;
+          cur.siegeMaxSnapshot = {
+            hp: beforeRaid.maxHp,
+            shield: beforeRaid.maxShield,
+          };
           cur.lastAttackedMonth = nextMonth;
           delete cur.lastRepairHpMonth;
           delete cur.lastRepairShieldMonth;
@@ -363,6 +376,10 @@ export function advanceCampaignMonth(
         } else {
           cur.siegeShield = raidDmg.shield;
           cur.siegeHp = raidDmg.hp;
+          cur.siegeMaxSnapshot = {
+            hp: beforeRaid.maxHp,
+            shield: beforeRaid.maxShield,
+          };
           cur.lastAttackedMonth = nextMonth;
           raidResults.push({
             sectorId: sector.id,
@@ -595,6 +612,13 @@ export function advanceCampaignMonth(
       );
       nextPilotEcon = emRes.pilot;
     }
+    if (resolvedLifeCfg.switches.buildings) {
+      nextPilotEcon = runMonthlyAutoExpansionForBases(
+        nextPilotEcon,
+        resolvedLifeCfg,
+        econWorldDay
+      ).pilot;
+    }
     nextPilotEcon = refreshBaseEffects(nextPilotEcon, {
       nation: nationCfg,
       baseLife: resolvedLifeCfg,
@@ -702,6 +726,14 @@ export function advanceCampaignMonth(
       baseLifeCfg
     );
     nextPilotPlain = emRes.pilot;
+  }
+  const plainLifeCfg = resolvedLifeCfg ?? (baseLifeCfg ? sanitizeBaseLifeConfig(baseLifeCfg) : null);
+  if (plainLifeCfg?.switches.buildings) {
+    nextPilotPlain = runMonthlyAutoExpansionForBases(
+      nextPilotPlain,
+      plainLifeCfg,
+      nextPilotPlain.worldClock?.worldDay ?? 0
+    ).pilot;
   }
   nextPilotPlain = refreshBaseEffects(nextPilotPlain, {
     nation: nationCfg,
@@ -936,6 +968,7 @@ export function applyBattleBaseConsequences(
           attackFromSectorId: null,
           siegeShield: before.maxShield,
           siegeHp: before.maxHp,
+          siegeMaxSnapshot: { hp: before.maxHp, shield: before.maxShield },
           lastAttackedMonth: curMonth,
           ...(curBase.life ? { life: curBase.life } : {}),
         };
@@ -945,6 +978,7 @@ export function applyBattleBaseConsequences(
           ...curBase,
           siegeShield: dmg.shield,
           siegeHp: dmg.hp,
+          siegeMaxSnapshot: { hp: before.maxHp, shield: before.maxShield },
           lastAttackedMonth: curMonth,
         };
       }

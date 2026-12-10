@@ -1219,5 +1219,31 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/components/AdminPanel.tsx — R6 added default `statusChipSize` in `status-defaults` and collapsed `<AdminSection id="battle-status-strip">` (`"Thanh tình hình trận"`) with switch + live example
 - src/i18n/vi.ts + src/i18n/en.ts — R6 added `statusUi.chipSize*`, `admin.statusDefaultsChipSize`, `admin.fieldDesc.statusChipSize`, `admin.frameFx.fontScale*`, `admin.hint.frame-fx.fontScalePct`, `battle.statusStrip.*`, `admin.battleStatusStrip.*`
 - src/components/__tests__/r6BattleUi.test.tsx — R6 4 new tests (chip size geometry, 2-col FixedStatusArea & full-row long chip, `frameFx.fontScalePct` default 65/0-100 & card popup 14/18/27 unchanged, `BattleStatusStrip` assault/defend/pirate-hidden)
+- src/types/game.ts — BR-3a expanded `BaseType` to 16 ids; added `BaseTypePassiveEffects`, `BaseTypeRow`, `BaseTypesConfig`, optional `BaseRuntimeState.siegeMaxSnapshot`, optional `AdminConfig.baseTypes`
+- src/engine/baseTypes.ts — BR-3a NEW 16-type table & helpers (`DEFAULT_BASE_TYPE_TABLE`, `DEFAULT_BASE_TYPES_CONFIG`, `sanitizeBaseTypesConfig()`, `getBaseTypeRow()`, `getBaseLevel()`, `getExpansionBuildingLevel()`, `getBaseMk()`, `formatMkLabel()`, `formatBaseSize()`)
+- src/data/maps.ts — BR-3a expanded `BASE_TYPES` & `DEFAULT_BASE_TYPE_META` to 16 types; `validateMapPackDetailed()` defaults missing 10 new types while keeping 6 legacy required
+- src/engine/mapGenerator.ts — BR-3a populated generated `MapPackDefinition.baseTypes` with all 16 entries while generator still only spawns 6 legacy types
+- src/engine/baseLifeConfig.ts — BR-3a expanded `DEFAULT_BASE_LIFE_CONFIG.startTierByType` to 16 types (new 10 = `1`)
+- src/engine/battleSize.ts — BR-3a expanded `REINFORCEMENT_BASE_TYPES` & `DEFAULT_REINFORCEMENTS_CONFIG.byBaseType` to 16 types
+- src/data/baseBuildings.ts — BR-3a updated `mo_rong` (`maxLevel: 15`, `notForCapital: false`, L1–L15 `costByLevel`, empty `effectsByLevel`) + legacy auto-upgrade in `sanitizeBaseBuildingCatalog()`
+- src/engine/baseModifiers.ts — BR-3a wired base-type `passiveEffects` & replaced `effectiveTier` with `min(5, mk + 1)` (ignoring `tierUp`, keeping `isCapital` for `capitalOnly`/`notForCapital`)
+- src/engine/baseBuildingsEngine.ts — BR-3a updated `getEffectiveBaseTier()` (`min(5, mk + 1)`), added bậc gate (`'mk_too_low'` in `canBuild()`), allowed `mo_rong` at capital & without slot, added `mk_up` news in `completeFinishedBuildingsForLife()`, and added `runMonthlyAutoExpansionForBases()`
+- src/engine/baseSiege.ts — BR-3a rewrote `getBaseSiegeMax()` by type + level + MK + `capitalMult` + `siegeHpMaxPct`, added percent-preserving `siegeMaxSnapshot` rescale in `getBaseSiege()`, updated `computeWinsToCapture()`/`computeBaseRepairAmount()`/`applyBaseRepair()`/`resetAllBaseSiegePools()`, exported `BaseSiegeConfigInput`
+- src/engine/enemyLevel.ts — BR-3a implemented `getBaseMkIndex(pilot, sectorId)` from `getBaseMk()`
+- src/engine/baseEconomy.ts — BR-3a replaced `life.tier` reads with `getEffectiveBaseTier()` / `getBaseMk()`
+- src/engine/battleFund.ts — BR-3a replaced `life.tier` reads with `getEffectiveBaseTier()`
+- src/engine/enemyBaseIntel.ts — BR-3a replaced `life.tier` reads with `getEffectiveBaseTier()`
+- src/engine/mapWorld.ts — BR-3a called `runMonthlyAutoExpansionForBases()` in `advanceCampaignMonth()` and persisted `siegeMaxSnapshot` on siege writes
+- src/engine/baseClashes.ts — BR-3a persisted `siegeMaxSnapshot` on siege writes
+- src/engine/migration.ts — BR-3a sanitized `adminConfig.baseTypes` and `baseState.siegeMaxSnapshot` + old-save siege percent rescale (`CURRENT_SAVE_VERSION` stays 16)
+- src/store/useGameStore.ts — BR-3a sanitized `adminConfig.baseTypes` in `adminUpdateConfig` and `importSave`
+- src/utils/worldNewsFormat.ts — BR-3a formatted `building` `auto_expansion` and `mk_up` news entries
+- src/components/MapView.tsx — BR-3a added SVG glyphs for 10 new base types and updated map `"Lv"` labels to `getBaseLevel(life)`
+- src/components/BattleStatusStrip.tsx — BR-3a widened `baseSiegeCfg` prop to `BaseSiegeConfigInput`
+- src/components/base/BaseBuildingsTab.tsx — BR-3a displayed `'mk_too_low'` (`"Cần MK-<n>"`) and fixed capital tier-5 slot display
+- src/components/admin/ReinforcementsAdminBlock.tsx — BR-3a expanded `SAMPLE_BASE_SIZE_BY_TYPE` to 16 types
+- src/i18n/vi.ts — BR-3a added 10 base type labels, `baseScreen.buildings.reasonMkTooLow`, `worldNews.building_auto_expansion`, `worldNews.building_mk_up`
+- src/i18n/en.ts — BR-3a added English parity for 10 base type labels, `reasonMkTooLow`, and building news strings
+- src/engine/__tests__/baseTypesBr3a.test.ts — BR-3a 5 unit tests `(a)`–`(e)` covering siege max/capital x100, level/MK, bậc gate, monthly auto-upgrade, and old-save percent preservation & 6-type load
 
 

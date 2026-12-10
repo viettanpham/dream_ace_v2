@@ -145,6 +145,7 @@ import {
   type ScoutMissionResult,
 } from '../engine/baseMissions';
 import { sanitizeBaseLifeConfig } from '../engine/baseLifeConfig';
+import { sanitizeBaseTypesConfig } from '../engine/baseTypes';
 import {
   sanitizeNationConfig,
   sanitizeNationInitConfig,
@@ -9050,6 +9051,11 @@ export const useGameStore = create<GameStoreState>()(
                 ? sanitizeEventTimezone(patch.eventTimezone)
                 : sanitizeEventTimezone(state.adminConfig.eventTimezone),
             baseSiege: nextBaseSiege,
+            baseTypes: sanitizeBaseTypesConfig(
+              patch.baseTypes !== undefined
+                ? patch.baseTypes
+                : state.adminConfig.baseTypes
+            ),
             buffCards: nextBuffCards,
             npcBuffCards: sanitizeNpcBuffCardsConfig(
               patch.npcBuffCards !== undefined
@@ -9874,6 +9880,7 @@ export const useGameStore = create<GameStoreState>()(
               valueCardShop: sanitizeValueCardShopConfig(rawAdmin.valueCardShop),
               threat: sanitizeThreatConfig(rawAdmin.threat),
               baseLife: sanitizeBaseLifeConfig(rawAdmin.baseLife),
+              baseTypes: sanitizeBaseTypesConfig(rawAdmin.baseTypes),
               nation: sanitizeNationConfig(rawAdmin.nation),
               switchesOnV1: hadSwitchesOnV1,
               skillMaxV30: hadSkillMaxV30,
