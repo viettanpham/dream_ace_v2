@@ -71,6 +71,7 @@ const SWITCH_KEYS: readonly (keyof NationSwitchesConfig)[] = [
   'enemyManagers',
   'battleFund',
   'wpExchange',
+  'intelMerchant',
 ];
 
 const DOMAIN_ORDER: readonly NationDomain[] = [

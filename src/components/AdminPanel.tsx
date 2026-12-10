@@ -80,6 +80,7 @@ import {
   NationWpExchangeBlock,
   StarterGrantFactionFundsBlock,
 } from './admin/NationAdminBlocks';
+import { NationIntelMerchantAdminBlock } from './admin/NationIntelMerchantAdminBlock';
 import {
   sanitizeBattleSizeOverride,
   sanitizeMaxUnitsPerSide,
@@ -6209,6 +6210,14 @@ export function AdminPanel() {
                   description={t('admin.nationSection.enemyIntel.desc')}
                 >
                   <NationEnemyIntelBlock onFlash={flash} />
+                </AdminSection>
+
+                <AdminSection
+                  id="nation-intel-merchant"
+                  title={t('admin.nationSection.intelMerchant.title')}
+                  description={t('admin.nationSection.intelMerchant.desc')}
+                >
+                  <NationIntelMerchantAdminBlock onFlash={flash} />
                 </AdminSection>
               </AdminGroup>
 

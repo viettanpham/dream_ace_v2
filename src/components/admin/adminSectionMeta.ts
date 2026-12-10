@@ -1053,6 +1053,13 @@ export const ADMIN_SECTION_META: Record<string, AdminSectionMetaEntry> = {
     titleKey: 'admin.nationSection.enemyIntel.title',
     descKey: 'admin.nationSection.enemyIntel.desc',
   },
+  'nation-intel-merchant': {
+    icon: Compass,
+    group: 'nation-enemy',
+    tab: 'nation',
+    titleKey: 'admin.nationSection.intelMerchant.title',
+    descKey: 'admin.nationSection.intelMerchant.desc',
+  },
 
   // nation / nation-fund
   'nation-battle-fund': {

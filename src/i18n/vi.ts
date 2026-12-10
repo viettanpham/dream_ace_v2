@@ -5715,7 +5715,7 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.hint.nation-switches.wpExchange':
     'Bật đổi WP sang CR ở Bộ chỉ huy theo trần tháng và tự đổi bù thiếu lương đồn trú.',
   'admin.hint.nation-switches.intelMerchant':
-    'Bật Thương nhân tình báo xuất hiện theo ngày, bán gói tình báo căn cứ và lãnh đạo địch.',
+    'Tắt = không có thương nhân, game như cũ',
   'admin.hint.nation-hr.seatsByTier':
     'Số trưởng căn cứ tối đa (người) có thể bổ nhiệm vào mỗi căn cứ ở từng bậc 1–5.',
   'admin.hint.nation-hr.needWeights':
@@ -6868,4 +6868,111 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'rookieBoost.premiumFailReason.none': 'Hàng hiếm không còn trong cửa hàng',
   'rookieBoost.premiumFailReason.no_wp': 'Không đủ WP',
   'rookieBoost.premiumFailReason.no_cr': 'Không đủ CR',
+  'admin.nationSection.intelMerchant.title': 'Thương nhân tình báo',
+  'admin.nationSection.intelMerchant.desc':
+    'Chỉnh tần suất xuất hiện, loại tin, giá bán và nút triệu tập Thương nhân tình báo.',
+  'admin.intelMerchant.resetDone':
+    'Đã khôi phục mặc định Thương nhân tình báo.',
+  'admin.intelMerchant.group.appear': '(a) Xuất hiện & thời gian lưu lại',
+  'admin.intelMerchant.group.types': '(b) Loại tin & thời hạn lộ thông tin',
+  'admin.intelMerchant.group.price': '(c) Giá bán tin',
+  'admin.intelMerchant.group.summon': '(d) Triệu tập thương nhân',
+  'admin.intelMerchant.appearChancePctPerDay': 'Tỷ lệ xuất hiện mỗi ngày (%)',
+  'admin.hint.intelMerchant.appearChancePctPerDay':
+    'Xác suất nền để thương nhân xuất hiện vào mỗi ngày thế giới khi đang hết thời gian nghỉ.',
+  'admin.intelMerchant.bonusPerHeldBasePct': 'Cộng thêm mỗi căn cứ đang giữ (%)',
+  'admin.hint.intelMerchant.bonusPerHeldBasePct':
+    'Phe ta giữ càng nhiều căn cứ, tỷ lệ thương nhân xuất hiện mỗi ngày càng tăng thêm.',
+  'admin.intelMerchant.bonusCapPct': 'Trần cộng thêm theo căn cứ (%)',
+  'admin.hint.intelMerchant.bonusCapPct':
+    'Mức cộng tối đa từ số căn cứ phe ta đang giữ.',
+  'admin.intelMerchant.appearEx':
+    'Chỉ huy giữ {bases} căn cứ: {base}% + {bases} × {perBase}% = {total}%/ngày (trần +{cap}%)',
+  'admin.intelMerchant.stayDays': 'Số ngày ở lại',
+  'admin.hint.intelMerchant.stayDays':
+    'Thời gian thương nhân mở sạp bán tin trước khi rời đi.',
+  'admin.intelMerchant.pauseDays': 'Số ngày nghỉ sau khi rời đi',
+  'admin.hint.intelMerchant.pauseDays':
+    'Khoảng thời gian chờ tối thiểu trước khi thương nhân có thể xuất hiện trở lại.',
+  'admin.intelMerchant.minStayAfterBattleDays':
+    'Ở tối thiểu sau khi kết thúc trận (ngày)',
+  'admin.hint.intelMerchant.minStayAfterBattleDays':
+    'Nếu đang đánh trận thì thương nhân chưa rời đi; đánh xong vẫn ở thêm ít nhất số ngày này.',
+  'admin.intelMerchant.stayEx':
+    'Ở {stay} ngày, đang đánh trận thì chưa đi, đánh xong còn ở ít nhất {minAfter} ngày, rồi nghỉ {pause} ngày',
+  'admin.intelMerchant.itemsMin': 'Số món tối thiểu mỗi đợt',
+  'admin.hint.intelMerchant.itemsMin':
+    'Số tin tình báo tối thiểu trong sạp hàng bình thường.',
+  'admin.intelMerchant.itemsMax': 'Số món tối đa mỗi đợt',
+  'admin.hint.intelMerchant.itemsMax':
+    'Số tin tình báo tối đa trong sạp hàng bình thường (chưa tính đợt cao điểm).',
+  'admin.intelMerchant.itemsEx':
+    'Đợt thường có từ {min} đến {max} món tin tình báo',
+  'admin.intelMerchant.peakChancePct': 'Tỷ lệ đợt cao điểm (%)',
+  'admin.hint.intelMerchant.peakChancePct':
+    'Xác suất đợt bán hàng có thêm nhiều tin tình báo hơn bình thường.',
+  'admin.intelMerchant.peakExtraMin': 'Số món thêm tối thiểu khi cao điểm',
+  'admin.hint.intelMerchant.peakExtraMin':
+    'Số món cộng thêm ít nhất khi gặp đợt cao điểm.',
+  'admin.intelMerchant.peakExtraMax': 'Số món thêm tối đa khi cao điểm',
+  'admin.hint.intelMerchant.peakExtraMax':
+    'Số món cộng thêm nhiều nhất khi gặp đợt cao điểm.',
+  'admin.intelMerchant.peakEx':
+    '{chance}% lần có thêm {extraMin}~{extraMax} món: tối đa {peakTotal} món',
+  'admin.intelMerchant.maxHops': 'Khoảng cách bước nối tối đa',
+  'admin.hint.intelMerchant.maxHops':
+    'Chỉ bán tin về các căn cứ địch nằm trong phạm vi số bước nối này tính từ căn cứ phe ta.',
+  'admin.intelMerchant.maxHopsEx':
+    'Chỉ rao bán tin các căn cứ địch cách phe ta tối đa {hops} bước nối',
+  'admin.intelMerchant.colType': 'Loại tin',
+  'admin.intelMerchant.colWeight': 'Trọng số (0–100)',
+  'admin.intelMerchant.colDuration': 'Số ngày lộ',
+  'admin.intelMerchant.typeL2': 'Tin cấp 2',
+  'admin.intelMerchant.typeL3': 'Tin cấp 3',
+  'admin.intelMerchant.typeLeader': 'Tin Chấp chính',
+  'admin.hint.intelMerchant.table':
+    'Trọng số quyết định tỷ lệ xuất hiện từng loại tin; số ngày lộ là thời gian hiển thị sau khi mua.',
+  'admin.intelMerchant.weightsSumOk': 'Tổng trọng số = {sum}',
+  'admin.intelMerchant.weightsSumWarn':
+    'Tổng trọng số = {sum} (khác 100 — game sẽ tự chỉnh về 100 khi chạy)',
+  'admin.intelMerchant.durationEx':
+    'Tin cấp 2 lộ {d2} ngày · Tin cấp 3 lộ {d3} ngày · Tin Chấp chính lộ {dLeader} ngày',
+  'admin.intelMerchant.shiftPerHeldBasePts':
+    'Tăng điểm tin cao cấp / căn cứ giữ',
+  'admin.hint.intelMerchant.shiftPerHeldBasePts':
+    'Mỗi căn cứ phe ta nắm giữ dịch chuyển trọng số từ Tin cấp 2 sang Tin cấp 3 và Tin Chấp chính.',
+  'admin.intelMerchant.shiftCapPts': 'Trần dịch chuyển điểm tin cao cấp',
+  'admin.hint.intelMerchant.shiftCapPts':
+    'Giới hạn tối đa số điểm dịch chuyển sang tin cao cấp.',
+  'admin.intelMerchant.shiftEx':
+    'Giữ {bases} căn cứ: tin cao cấp tăng {shift} điểm, trần {cap}',
+  'admin.intelMerchant.basePriceCr': 'Giá gốc Tin cấp 2 (CR)',
+  'admin.hint.intelMerchant.basePriceCr':
+    'Số CR để mua 1 Tin cấp 2 (Tin cấp 3 và Chấp chính nhân theo hệ số).',
+  'admin.intelMerchant.basePriceWp': 'Giá gốc Tin cấp 2 (WP)',
+  'admin.hint.intelMerchant.basePriceWp':
+    'Số WP để mua 1 Tin cấp 2 (Tin cấp 3 và Chấp chính nhân theo hệ số).',
+  'admin.intelMerchant.multL3': 'Hệ số giá Tin cấp 3',
+  'admin.hint.intelMerchant.multL3':
+    'Nhân với giá gốc để ra giá Tin cấp 3 (hỗ trợ số thập phân).',
+  'admin.intelMerchant.multLeader': 'Hệ số giá Tin Chấp chính',
+  'admin.hint.intelMerchant.multLeader':
+    'Nhân với giá gốc để ra giá Tin Chấp chính (hỗ trợ số thập phân).',
+  'admin.intelMerchant.priceRowL2': 'Tin cấp 2: {cr} CR + {wp} WP',
+  'admin.intelMerchant.priceRowL3': 'Tin cấp 3: {cr} CR + {wp} WP',
+  'admin.intelMerchant.priceRowLeader': 'Tin Chấp chính: {cr} CR + {wp} WP',
+  'admin.intelMerchant.summon.enabled': 'Bật nút Triệu tập thương nhân',
+  'admin.hint.intelMerchant.summon.enabled':
+    'Cho phép chỉ huy gọi thương nhân xuất hiện ngay theo thời gian hồi.',
+  'admin.intelMerchant.summon.cooldownMonths': 'Thời gian hồi triệu tập (tháng)',
+  'admin.hint.intelMerchant.summon.cooldownMonths':
+    'Số tháng game phải chờ trước khi có thể bấm Triệu tập lần tiếp theo.',
+  'admin.intelMerchant.summon.minItems': 'Số món tối thiểu khi triệu tập',
+  'admin.hint.intelMerchant.summon.minItems':
+    'Đảm bảo thương nhân được triệu tập luôn mang ít nhất số món tin này.',
+  'admin.intelMerchant.summonEx':
+    'Nút miễn phí, {months} tháng game mới dùng lại, luôn có ít nhất {minItems} món',
+  'admin.intelMerchant.summonOffEx': 'Đang tắt nút triệu tập thương nhân.',
+  'admin.intelMerchant.eventsNote':
+    'Sự kiện Ngày hội do thám / Cuộc thi trinh sát chỉnh ở mục Sự kiện',
 };

@@ -5712,7 +5712,7 @@ export const EN_TRANSLATIONS = {
   'admin.hint.nation-switches.wpExchange':
     'Enable Command WP-to-CR exchange up to monthly cap and garrison upkeep auto-cover.',
   'admin.hint.nation-switches.intelMerchant':
-    'Enable the periodic Intel Merchant who sells timed intel on enemy bases and leader.',
+    'Off = no intel merchant, game plays as before',
   'admin.hint.nation-hr.seatsByTier':
     'Maximum base managers assignable per allied base for each tier (1–5).',
   'admin.hint.nation-hr.needWeights':
@@ -6871,6 +6871,112 @@ export const EN_TRANSLATIONS = {
   'rookieBoost.premiumFailReason.none': 'Premium stock is no longer available',
   'rookieBoost.premiumFailReason.no_wp': 'Not enough WP',
   'rookieBoost.premiumFailReason.no_cr': 'Not enough CR',
+  'admin.nationSection.intelMerchant.title': 'Intel merchant',
+  'admin.nationSection.intelMerchant.desc':
+    'Configure spawn chance, intel types, pricing, and summon cooldown for the Intel Merchant.',
+  'admin.intelMerchant.resetDone': 'Restored Intel Merchant defaults.',
+  'admin.intelMerchant.group.appear': '(a) Appearance & stay duration',
+  'admin.intelMerchant.group.types': '(b) Intel types & reveal duration',
+  'admin.intelMerchant.group.price': '(c) Pricing',
+  'admin.intelMerchant.group.summon': '(d) Summon button',
+  'admin.intelMerchant.appearChancePctPerDay': 'Base daily spawn chance (%)',
+  'admin.hint.intelMerchant.appearChancePctPerDay':
+    'Base probability per world day for the merchant to arrive when not cooling down.',
+  'admin.intelMerchant.bonusPerHeldBasePct': 'Bonus per held base (%)',
+  'admin.hint.intelMerchant.bonusPerHeldBasePct':
+    'Additional daily spawn chance for each allied base currently held.',
+  'admin.intelMerchant.bonusCapPct': 'Max held-base bonus (%)',
+  'admin.hint.intelMerchant.bonusCapPct':
+    'Maximum extra daily spawn chance from held bases.',
+  'admin.intelMerchant.appearEx':
+    'Holding {bases} bases: {base}% + {bases} × {perBase}% = {total}%/day (cap +{cap}%)',
+  'admin.intelMerchant.stayDays': 'Stay duration (days)',
+  'admin.hint.intelMerchant.stayDays':
+    'World days the merchant remains open before departing.',
+  'admin.intelMerchant.pauseDays': 'Cooldown after leaving (days)',
+  'admin.hint.intelMerchant.pauseDays':
+    'Minimum world days before the merchant can arrive again.',
+  'admin.intelMerchant.minStayAfterBattleDays':
+    'Min stay after battle ends (days)',
+  'admin.hint.intelMerchant.minStayAfterBattleDays':
+    'Merchant waits during active battles and stays at least this many days after battle ends.',
+  'admin.intelMerchant.stayEx':
+    'Stays {stay} days, waits during battles, stays at least {minAfter} days after battle, then pauses {pause} days',
+  'admin.intelMerchant.itemsMin': 'Min items per visit',
+  'admin.hint.intelMerchant.itemsMin':
+    'Minimum number of intel listings offered on a normal visit.',
+  'admin.intelMerchant.itemsMax': 'Max items per visit',
+  'admin.hint.intelMerchant.itemsMax':
+    'Maximum number of intel listings offered on a normal visit (before peak bonus).',
+  'admin.intelMerchant.itemsEx':
+    'Normal visit offers {min} to {max} intel listings',
+  'admin.intelMerchant.peakChancePct': 'Peak visit chance (%)',
+  'admin.hint.intelMerchant.peakChancePct':
+    'Chance for a visit to carry extra intel listings.',
+  'admin.intelMerchant.peakExtraMin': 'Peak extra items (min)',
+  'admin.hint.intelMerchant.peakExtraMin':
+    'Minimum bonus listings added during a peak visit.',
+  'admin.intelMerchant.peakExtraMax': 'Peak extra items (max)',
+  'admin.hint.intelMerchant.peakExtraMax':
+    'Maximum bonus listings added during a peak visit.',
+  'admin.intelMerchant.peakEx':
+    '{chance}% of visits add {extraMin}~{extraMax} items: up to {peakTotal} items',
+  'admin.intelMerchant.maxHops': 'Max map hops',
+  'admin.hint.intelMerchant.maxHops':
+    'Only sells intel on hostile bases within this many hops from allied bases.',
+  'admin.intelMerchant.maxHopsEx':
+    'Only offers intel on hostile bases within {hops} hops of allied territory',
+  'admin.intelMerchant.colType': 'Intel type',
+  'admin.intelMerchant.colWeight': 'Weight (0–100)',
+  'admin.intelMerchant.colDuration': 'Reveal days',
+  'admin.intelMerchant.typeL2': 'Level-2 Intel',
+  'admin.intelMerchant.typeL3': 'Level-3 Intel',
+  'admin.intelMerchant.typeLeader': 'Leader Intel',
+  'admin.hint.intelMerchant.table':
+    'Weights control rarity per intel type; reveal days control how long purchased intel remains visible.',
+  'admin.intelMerchant.weightsSumOk': 'Total weight = {sum}',
+  'admin.intelMerchant.weightsSumWarn':
+    'Total weight = {sum} (not 100 — game automatically normalizes it to 100)',
+  'admin.intelMerchant.durationEx':
+    'Level-2 reveals {d2} days · Level-3 reveals {d3} days · Leader reveals {dLeader} days',
+  'admin.intelMerchant.shiftPerHeldBasePts':
+    'High-tier weight shift / held base',
+  'admin.hint.intelMerchant.shiftPerHeldBasePts':
+    'Points shifted from Level-2 toward higher-tier intel per allied base held.',
+  'admin.intelMerchant.shiftCapPts': 'Max weight shift cap (pts)',
+  'admin.hint.intelMerchant.shiftCapPts':
+    'Maximum total weight points shifted to higher-tier intel.',
+  'admin.intelMerchant.shiftEx':
+    'Holding {bases} bases: high-tier intel +{shift} pts, cap {cap}',
+  'admin.intelMerchant.basePriceCr': 'Base Level-2 price (CR)',
+  'admin.hint.intelMerchant.basePriceCr':
+    'Credits cost for Level-2 intel (Level-3 and Leader scale by multipliers).',
+  'admin.intelMerchant.basePriceWp': 'Base Level-2 price (WP)',
+  'admin.hint.intelMerchant.basePriceWp':
+    'War Points cost for Level-2 intel (Level-3 and Leader scale by multipliers).',
+  'admin.intelMerchant.multL3': 'Level-3 price multiplier',
+  'admin.hint.intelMerchant.multL3':
+    'Multiplies base price for Level-3 intel (decimals supported).',
+  'admin.intelMerchant.multLeader': 'Leader price multiplier',
+  'admin.hint.intelMerchant.multLeader':
+    'Multiplies base price for Leader intel (decimals supported).',
+  'admin.intelMerchant.priceRowL2': 'Level-2 Intel: {cr} CR + {wp} WP',
+  'admin.intelMerchant.priceRowL3': 'Level-3 Intel: {cr} CR + {wp} WP',
+  'admin.intelMerchant.priceRowLeader': 'Leader Intel: {cr} CR + {wp} WP',
+  'admin.intelMerchant.summon.enabled': 'Enable Summon merchant button',
+  'admin.hint.intelMerchant.summon.enabled':
+    'Lets the commander summon the merchant immediately when off cooldown.',
+  'admin.intelMerchant.summon.cooldownMonths': 'Summon cooldown (months)',
+  'admin.hint.intelMerchant.summon.cooldownMonths':
+    'Game months to wait between summon uses.',
+  'admin.intelMerchant.summon.minItems': 'Min items on summon',
+  'admin.hint.intelMerchant.summon.minItems':
+    'Guarantees at least this many listings when summoned.',
+  'admin.intelMerchant.summonEx':
+    'Free button, {months} game months cooldown, always at least {minItems} items',
+  'admin.intelMerchant.summonOffEx': 'Summon button is currently disabled.',
+  'admin.intelMerchant.eventsNote':
+    'Intel Fair / Recon Contest events are configured in the Events section',
 } as const;
 
 export type TranslationKey = keyof typeof EN_TRANSLATIONS;

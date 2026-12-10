@@ -1171,3 +1171,12 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/i18n/vi.ts — LEVEL-FLOOR-3b added `rookieBoost.*` Vietnamese UI strings for Hòm đồ, dialogs, and WP shop Khu Cao cấp
 - src/i18n/en.ts — LEVEL-FLOOR-3b added `rookieBoost.*` English UI strings for Warehouse, dialogs, and WP shop Premium Zone
 - src/components/__tests__/levelFloor3b.test.tsx — LEVEL-FLOOR-3b added 4 UI tests (card row + GEAR picker previews/at_target, confirm + stat points + gear tab jump, pendingUnlockPrompt `[Để sau]`/clear, WP shop Premium Zone hidden/disabled missing WP+CR)
+
+- src/components/admin/NationAdminBlocks.tsx — FOE-3c added `'intelMerchant'` to `SWITCH_KEYS` in `NationSwitchesBlock`
+- src/components/admin/NationIntelMerchantAdminBlock.tsx — FOE-3c new Admin block (`NationIntelMerchantAdminBlock`, `DecimalNumberInput`) for all `nation.intelMerchant` fields (a)-(d), `useMemo` live examples, typed `weightDraft` amber warning while keeping engine repair, reset button, and events note
+- src/components/admin/adminSectionMeta.ts — FOE-3c added `'nation-intel-merchant'` (`Compass`, `group: 'nation-enemy'`, `tab: 'nation'`) for Admin search
+- src/components/AdminPanel.tsx — FOE-3c mounted collapsed `<AdminSection id="nation-intel-merchant">` inside `nation-enemy` right after `nation-enemy-intel`
+- src/i18n/vi.ts — FOE-3c updated `admin.hint.nation-switches.intelMerchant` and added `admin.nationSection.intelMerchant.*`, `admin.intelMerchant.*`, `admin.hint.intelMerchant.*`
+- src/i18n/en.ts — FOE-3c updated `admin.hint.nation-switches.intelMerchant` and added `admin.nationSection.intelMerchant.*`, `admin.intelMerchant.*`, `admin.hint.intelMerchant.*`
+- src/components/__tests__/foe3c.test.tsx — FOE-3c added 3 tests (switch toggle -> `nation.switches.intelMerchant`, `basePriceCr` live price rows, weights 70/40/5 UI warning w/ engine sum=100 repair intact)
+
