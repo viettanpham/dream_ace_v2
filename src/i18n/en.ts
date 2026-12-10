@@ -6832,6 +6832,45 @@ export const EN_TRANSLATIONS = {
     'Granted {count} Rookie Boost Card(s) (legendary).',
   'admin.rookieBoost.grantEx':
     'Grant {qty} card(s) → bag total will be {after}.',
+  'rookieBoost.legendaryTag': 'Legendary',
+  'rookieBoost.useBtn': 'Use',
+  'rookieBoost.pickerTitle': 'Select a GEAR to upgrade',
+  'rookieBoost.pickerSubtitle': 'Rookie Boost Card (legendary)',
+  'rookieBoost.levelJump': 'Lv {from} → Lv {to}',
+  'rookieBoost.reason.at_target': 'Already at target level',
+  'rookieBoost.reason.not_active':
+    'World Level is not active yet (rookie stage)',
+  'rookieBoost.reason.switch_off': 'Rookie Boost Card feature is disabled',
+  'rookieBoost.reason.no_card': 'Commander has no cards left in bag',
+  'rookieBoost.reason.not_owned': 'Allied force does not own this GEAR',
+  'rookieBoost.confirmBody':
+    'Do you want to use this card? Integrating it into GEAR {gear} will upgrade it from Lv {from} → Lv {to}. This is a rare legendary item—confirm use?',
+  'rookieBoost.btnCancel': 'CANCEL',
+  'rookieBoost.btnConfirm': 'CONFIRM',
+  'rookieBoost.btnLater': 'Later',
+  'rookieBoost.btnClose': 'Close',
+  'rookieBoost.successHeadline': 'Upgraded {gear}: Lv {from} → Lv {to}',
+  'rookieBoost.successStatPoints': '+{points} unspent stat points',
+  'rookieBoost.btnAllocateStats': 'Allocate stats',
+  'rookieBoost.refusedPrefix': 'Cannot use card: {reason}',
+  'rookieBoost.premiumZoneTitle': 'Premium Zone',
+  'rookieBoost.premiumZoneDesc':
+    'Rare stock that appears occasionally when refreshing the WP shop',
+  'rookieBoost.premiumPriceLine': '{wp} WP + {cr} CR',
+  'rookieBoost.premiumTimeLine':
+    '{months} months left · {refreshes} refreshes left',
+  'rookieBoost.premiumBuyBtn': 'Buy',
+  'rookieBoost.missingCr': 'Need {amount} more CR',
+  'rookieBoost.missingWp': 'Need {amount} more WP',
+  'rookieBoost.premiumConfirmTitle': 'Confirm Premium Purchase',
+  'rookieBoost.premiumConfirmBody': 'Buy this card for {wp} WP + {cr} CR?',
+  'rookieBoost.premiumBoughtSuccess':
+    'Purchased Rookie Boost Card (legendary) and added it to commander bag.',
+  'rookieBoost.premiumBuyFailed': 'Purchase failed: {reason}',
+  'rookieBoost.premiumFailReason.switch_off': 'Premium shop is disabled',
+  'rookieBoost.premiumFailReason.none': 'Premium stock is no longer available',
+  'rookieBoost.premiumFailReason.no_wp': 'Not enough WP',
+  'rookieBoost.premiumFailReason.no_cr': 'Not enough CR',
 } as const;
 
 export type TranslationKey = keyof typeof EN_TRANSLATIONS;

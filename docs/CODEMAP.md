@@ -1162,3 +1162,12 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/i18n/vi.ts — LEVEL-FLOOR-3a added `rookieBoost.*`, `admin.rookieBoost.*`, and `admin.hint.rookieBoost.*` Vietnamese strings
 - src/i18n/en.ts — LEVEL-FLOOR-3a added `rookieBoost.*`, `admin.rookieBoost.*`, and `admin.hint.rookieBoost.*` English strings
 - src/engine/__tests__/levelFloor3a.test.ts — LEVEL-FLOOR-3a added 5 tests (preview/use & at_target, rookie stage refusal, one-time threshold gift, unlock gift >=50 vs 49, premium stock roll/30 refreshes/dual-currency buy)
+
+- src/store/useGameStore.ts — LEVEL-FLOOR-3b added thin `clearRookieBoostUnlockPrompt()` action clearing `pilot.rookieBoostState.pendingUnlockPrompt` (save v16 unchanged)
+- src/components/warehouse/RookieBoostDialog.tsx — LEVEL-FLOOR-3b added shared `RookieBoostDialog` (confirm text, `[HỦY]`/`[XÁC NHẬN]`/`[Để sau]`, stat-point result + `"Phân bổ chỉ số"` -> `BaseTab 'gear'`), `getRookieBoostReasonText()`, and `RookieBoostUnlockWatcher`
+- src/components/warehouse/CardVoucherPanel.tsx — LEVEL-FLOOR-3b added gold `'card_rookie_boost'` row in `warehouse-card-section`, GEAR picker `BottomSheet` with `previewRookieBoost()` previews/`at_target` state, and shared `RookieBoostDialog`
+- src/App.tsx — LEVEL-FLOOR-3b mounted `<RookieBoostUnlockWatcher />` in `AppShell` outside TITLE/battle
+- src/components/ShopScreen.tsx — LEVEL-FLOOR-3b added WP shop `"Khu Cao cấp"` gold tile (`getPremiumStockView()`, dotted WP+CR price, months/refreshes left, disabled `[Mua]` with missing WP/CR) + purchase confirm `BottomSheet` at top of WP shop
+- src/i18n/vi.ts — LEVEL-FLOOR-3b added `rookieBoost.*` Vietnamese UI strings for Hòm đồ, dialogs, and WP shop Khu Cao cấp
+- src/i18n/en.ts — LEVEL-FLOOR-3b added `rookieBoost.*` English UI strings for Warehouse, dialogs, and WP shop Premium Zone
+- src/components/__tests__/levelFloor3b.test.tsx — LEVEL-FLOOR-3b added 4 UI tests (card row + GEAR picker previews/at_target, confirm + stat points + gear tab jump, pendingUnlockPrompt `[Để sau]`/clear, WP shop Premium Zone hidden/disabled missing WP+CR)

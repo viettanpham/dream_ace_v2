@@ -13,6 +13,7 @@ import { WorldClockTicker } from './components/WorldClockTicker';
 import { HangarScreen } from './components/HangarScreen';
 import { TitleScreen } from './components/TitleScreen';
 import { TopHud } from './components/TopHud';
+import { RookieBoostUnlockWatcher } from './components/warehouse/RookieBoostDialog';
 import { attachCloudAutosaveListeners } from './store/useCloudSaveStore';
 import { ENABLE_ADMIN_CP, useGameStore } from './store/useGameStore';
 import { useI18n } from './i18n';
@@ -168,6 +169,7 @@ function AppShell() {
 
       <CloudConflictDialog />
       <UnlockCloudPinDialog />
+      <RookieBoostUnlockWatcher />
       {battleLaunchToast && (
         <div
           role="status"

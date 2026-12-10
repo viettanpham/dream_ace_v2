@@ -1,5 +1,8 @@
 import { useMemo, useState } from 'react';
 import {
+  AlertTriangle,
+  ArrowUpRight,
+  CheckCircle2,
   ChevronDown,
   ChevronUp,
   CreditCard,
@@ -33,6 +36,11 @@ import {
   parseMedalId,
   sanitizePilotMedals,
 } from '../../engine/medals';
+import { MECH_CLASS_LIST } from '../../data/classes';
+import {
+  previewRookieBoost,
+  ROOKIE_BOOST_CARD_ID,
+} from '../../engine/rookieBoost';
 import {
   getCardDef,
   getCardName,
@@ -45,10 +53,14 @@ import {
   useI18n,
 } from '../../i18n';
 import { isBattleActive, useGameStore } from '../../store/useGameStore';
-import type { BuffCardKind } from '../../types/game';
+import type { BuffCardKind, MechClassId } from '../../types/game';
 import { useAutoVoucherPref } from '../../utils/voucherAutoPrefs';
 import { BottomSheet } from '../BottomSheet';
 import { CatalogIcon } from '../CatalogIcon';
+import {
+  getRookieBoostReasonText,
+  RookieBoostDialog,
+} from './RookieBoostDialog';
 
 export const BAG_GROUPS_STORAGE_KEY = 'dreamAce.bagGroups.v1';
 
@@ -127,6 +139,9 @@ export function CardVoucherPanel() {
     wastedExp: number;
     levelsGained: number;
   } | null>(null);
+  const [rookiePickerOpen, setRookiePickerOpen] = useState(false);
+  const [rookieConfirmGearId, setRookieConfirmGearId] =
+    useState<MechClassId | null>(null);
 
   const transferLocked =
     isBattleActive({ screen, battle }) || autoRepeatActive;
@@ -206,9 +221,27 @@ export function CardVoucherPanel() {
       });
   }, [pilot.cards, lang, adminConfig]);
 
+  const rookieBoostQty = useMemo(() => {
+    const clean = sanitizeOwnedCards(pilot.cards);
+    return Math.max(0, Math.floor(clean[ROOKIE_BOOST_CARD_ID] ?? 0));
+  }, [pilot.cards]);
+
+  const ownedGearsForRookieBoost = useMemo(
+    () =>
+      MECH_CLASS_LIST.filter((cls) => pilot.gears[cls.id]?.owned).map((cls) => ({
+        classId: cls.id,
+        name: getClassName(lang, cls.id),
+        level: pilot.gears[cls.id].level,
+        preview: previewRookieBoost(pilot, adminConfig, undefined, cls.id),
+      })),
+    [pilot, adminConfig, lang]
+  );
+
+  const hasAnyCards = rookieBoostQty > 0 || ownedCardRows.length > 0;
+
   const totalOwnedCards = useMemo(
-    () => ownedCardRows.reduce((s, r) => s + r.qty, 0),
-    [ownedCardRows]
+    () => ownedCardRows.reduce((s, r) => s + r.qty, 0) + rookieBoostQty,
+    [ownedCardRows, rookieBoostQty]
   );
 
   const buffCardsCfg = useMemo(
@@ -502,14 +535,12 @@ export function CardVoucherPanel() {
         <section
           data-testid="warehouse-card-section"
           className={`rounded-lg border border-amber-500/30 bg-[#0B111C]/90 px-3 min-w-0 w-full ${
-            ownedCardRows.length > 0 || cardResultText
-              ? 'py-3 space-y-2.5'
-              : 'py-2'
+            hasAnyCards || cardResultText ? 'py-3 space-y-2.5' : 'py-2'
           }`}
         >
           <div
             className={`flex flex-wrap items-center justify-between gap-2 min-w-0 ${
-              !collapsedGroups.cards && (ownedCardRows.length > 0 || cardResultText)
+              !collapsedGroups.cards && (hasAnyCards || cardResultText)
                 ? 'pb-1.5 border-b border-slate-800/80'
                 : ''
             }`}
@@ -535,7 +566,7 @@ export function CardVoucherPanel() {
                   <ChevronUp className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden="true" />
                 )}
               </button>
-              {ownedCardRows.length === 0 && (
+              {!hasAnyCards && (
                 <span
                   data-testid="warehouse-card-empty"
                   className="text-xs text-slate-500 whitespace-normal break-words min-w-0"
@@ -558,13 +589,55 @@ export function CardVoucherPanel() {
             <div
               data-testid="bag-group-body-cards"
               className={
-                ownedCardRows.length > 0 || cardResultText
-                  ? 'space-y-2.5 min-w-0'
-                  : 'hidden'
+                hasAnyCards || cardResultText ? 'space-y-2.5 min-w-0' : 'hidden'
               }
             >
-              {ownedCardRows.length > 0 && (
+              {hasAnyCards && (
                 <div className="space-y-2 min-w-0">
+                  {rookieBoostQty > 0 && (
+                    <div
+                      data-testid={`warehouse-card-row-${ROOKIE_BOOST_CARD_ID}`}
+                      className="rounded-lg border-2 border-amber-400/75 bg-gradient-to-r from-amber-950/45 via-[#181207]/90 to-slate-950/85 px-3 py-2.5 flex flex-col gap-2 text-xs min-w-0 shadow-[0_0_12px_rgba(251,191,36,0.14)]"
+                    >
+                      <div className="flex items-start justify-between gap-2 min-w-0">
+                        <div className="flex items-start gap-2 min-w-0 flex-1">
+                          <Sparkles
+                            className="w-4 h-4 text-amber-300 shrink-0 mt-0.5"
+                            aria-hidden="true"
+                          />
+                          <div className="min-w-0 flex-1 space-y-0.5">
+                            <div className="font-bold text-amber-100 whitespace-normal break-words">
+                              {t('rookieBoost.cardName')}
+                            </div>
+                            <p className="text-[11px] text-amber-200/80 leading-snug whitespace-normal break-words">
+                              {t('rookieBoost.cardDesc')}
+                            </p>
+                          </div>
+                        </div>
+                        <span
+                          data-testid={`warehouse-card-qty-${ROOKIE_BOOST_CARD_ID}`}
+                          className="font-mono-nums font-bold text-amber-300 shrink-0"
+                        >
+                          ×{rookieBoostQty}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold border border-amber-400/50 bg-amber-500/20 text-amber-200 shrink-0">
+                          <Sparkles className="w-3 h-3 shrink-0" aria-hidden="true" />
+                          <span>{t('rookieBoost.legendaryTag')}</span>
+                        </span>
+                        <button
+                          type="button"
+                          data-testid={`warehouse-card-use-${ROOKIE_BOOST_CARD_ID}`}
+                          disabled={transferLocked}
+                          onClick={() => setRookiePickerOpen(true)}
+                          className="min-h-[44px] md:min-h-[36px] px-4 rounded-lg md:rounded bg-amber-500 hover:bg-amber-400 disabled:bg-slate-800 disabled:text-slate-500 disabled:cursor-not-allowed text-slate-950 font-bold text-xs cursor-pointer"
+                        >
+                          {t('rookieBoost.useBtn')}
+                        </button>
+                      </div>
+                    </div>
+                  )}
                   {ownedCardRows.map(({ def, name, tier, qty }) => (
                     <div
                       key={def.id}
@@ -1174,6 +1247,87 @@ export function CardVoucherPanel() {
           </div>
         )}
       </BottomSheet>
+
+      {/* Rookie Boost Card GEAR Picker (LEVEL-FLOOR-3b ITEM 1) */}
+      <BottomSheet
+        open={rookiePickerOpen}
+        onClose={() => setRookiePickerOpen(false)}
+        testId="rookie-boost-gear-picker"
+        title={t('rookieBoost.pickerTitle')}
+        subtitle={t('rookieBoost.pickerSubtitle')}
+      >
+        <div className="space-y-2 min-w-0">
+          {ownedGearsForRookieBoost.map(({ classId, name, level, preview }) => {
+            const isOk = preview.ok;
+            const isAtTarget = !isOk && preview.reason === 'at_target';
+            return (
+              <button
+                key={classId}
+                type="button"
+                data-testid={`rookie-boost-pick-${classId}`}
+                disabled={!isOk}
+                onClick={() => {
+                  setRookiePickerOpen(false);
+                  setRookieConfirmGearId(classId);
+                }}
+                className={`w-full min-h-[48px] px-3 py-2.5 rounded-lg border text-left flex flex-wrap items-center justify-between gap-2 transition-colors min-w-0 ${
+                  isOk
+                    ? 'border-amber-500/50 bg-slate-900/90 hover:border-amber-400 hover:bg-amber-950/25 text-slate-100 cursor-pointer'
+                    : 'border-slate-800 bg-slate-950/60 text-slate-500 opacity-70 cursor-not-allowed'
+                }`}
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="font-semibold text-sm break-words">
+                    {name}{' '}
+                    <span className="font-mono-nums text-xs text-slate-400">
+                      (Lv {level})
+                    </span>
+                  </div>
+                </div>
+                {isOk ? (
+                  <span
+                    data-testid={`rookie-boost-pick-preview-${classId}`}
+                    className="inline-flex items-center gap-1 text-xs font-mono-nums font-bold text-amber-300 shrink-0"
+                  >
+                    <ArrowUpRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span>
+                      {t('rookieBoost.levelJump', {
+                        from: preview.fromLevel,
+                        to: preview.toLevel,
+                      })}
+                    </span>
+                  </span>
+                ) : (
+                  <span
+                    data-testid={`rookie-boost-pick-reason-${classId}`}
+                    className="inline-flex items-center gap-1 text-xs text-slate-400 whitespace-normal break-words"
+                  >
+                    {isAtTarget ? (
+                      <CheckCircle2
+                        className="w-3.5 h-3.5 text-slate-500 shrink-0"
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <AlertTriangle
+                        className="w-3.5 h-3.5 text-amber-400 shrink-0"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span>{getRookieBoostReasonText(preview.reason, t)}</span>
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </BottomSheet>
+
+      {/* Rookie Boost Card Shared Confirm Dialog (LEVEL-FLOOR-3b ITEM 2) */}
+      <RookieBoostDialog
+        open={rookieConfirmGearId !== null}
+        gearId={rookieConfirmGearId}
+        onClose={() => setRookieConfirmGearId(null)}
+      />
     </div>
   );
 }

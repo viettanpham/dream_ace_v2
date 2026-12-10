@@ -6829,4 +6829,43 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
     'Đã tặng {count} Thẻ nâng cấp tân binh (huyền thoại).',
   'admin.rookieBoost.grantEx':
     'Tặng {qty} thẻ → tổng trong hòm đồ sẽ là {after} thẻ.',
+  'rookieBoost.legendaryTag': 'Huyền thoại',
+  'rookieBoost.useBtn': 'Dùng',
+  'rookieBoost.pickerTitle': 'Chọn GEAR để nâng cấp',
+  'rookieBoost.pickerSubtitle': 'Thẻ nâng cấp tân binh (huyền thoại)',
+  'rookieBoost.levelJump': 'Lv {from} → Lv {to}',
+  'rookieBoost.reason.at_target': 'Đã đạt mức nâng',
+  'rookieBoost.reason.not_active':
+    'Cấp thế giới chưa kích hoạt (giai đoạn tân thủ)',
+  'rookieBoost.reason.switch_off': 'Tính năng thẻ nâng cấp tân binh đang tắt',
+  'rookieBoost.reason.no_card': 'Chỉ huy không còn thẻ trong hòm đồ',
+  'rookieBoost.reason.not_owned': 'Phe ta chưa sở hữu GEAR này',
+  'rookieBoost.confirmBody':
+    'Bạn có muốn dùng thẻ này không? Khi tích hợp vào GEAR {gear}, GEAR sẽ nâng từ Lv {from} → Lv {to}. Đây là vật phẩm đặc biệt hiếm, bạn có muốn dùng không?',
+  'rookieBoost.btnCancel': 'HỦY',
+  'rookieBoost.btnConfirm': 'XÁC NHẬN',
+  'rookieBoost.btnLater': 'Để sau',
+  'rookieBoost.btnClose': 'Đóng',
+  'rookieBoost.successHeadline': 'Đã nâng {gear}: Lv {from} → Lv {to}',
+  'rookieBoost.successStatPoints': '+{points} điểm chỉ số chưa phân bổ',
+  'rookieBoost.btnAllocateStats': 'Phân bổ chỉ số',
+  'rookieBoost.refusedPrefix': 'Không thể dùng thẻ: {reason}',
+  'rookieBoost.premiumZoneTitle': 'Khu Cao cấp',
+  'rookieBoost.premiumZoneDesc':
+    'Hàng hiếm xuất hiện ngẫu nhiên khi làm mới cửa hàng WP',
+  'rookieBoost.premiumPriceLine': '{wp} WP + {cr} CR',
+  'rookieBoost.premiumTimeLine':
+    'Còn {months} tháng · còn {refreshes} lần làm mới',
+  'rookieBoost.premiumBuyBtn': 'Mua',
+  'rookieBoost.missingCr': 'Thiếu {amount} CR',
+  'rookieBoost.missingWp': 'Thiếu {amount} WP',
+  'rookieBoost.premiumConfirmTitle': 'Xác nhận mua Khu Cao cấp',
+  'rookieBoost.premiumConfirmBody': 'Mua thẻ với {wp} WP + {cr} CR?',
+  'rookieBoost.premiumBoughtSuccess':
+    'Đã mua Thẻ nâng cấp tân binh (huyền thoại) và chuyển vào hòm đồ của chỉ huy.',
+  'rookieBoost.premiumBuyFailed': 'Không thể mua thẻ: {reason}',
+  'rookieBoost.premiumFailReason.switch_off': 'Cửa hàng hiếm đang tắt',
+  'rookieBoost.premiumFailReason.none': 'Hàng hiếm không còn trong cửa hàng',
+  'rookieBoost.premiumFailReason.no_wp': 'Không đủ WP',
+  'rookieBoost.premiumFailReason.no_cr': 'Không đủ CR',
 };

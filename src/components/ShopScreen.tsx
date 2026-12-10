@@ -49,6 +49,8 @@ import {
 } from '../engine/cardShop';
 import { SUPPLY_STACK_CAP } from '../engine/supplies';
 import { getMedalLore, getMedalName, MEDAL_ICON_ID } from '../engine/medals';
+import { getPremiumStockView } from '../engine/rookieBoost';
+import { formatThousands } from '../utils/numberInput';
 import {
   formatEquipValidationReason,
   formatItemTraitsList,
@@ -161,6 +163,7 @@ export function ShopScreen() {
   const refreshShopStock = useGameStore((s) => s.refreshShopStock);
   const buyWpMarketOffer = useGameStore((s) => s.buyWpMarketOffer);
   const refreshWpMarket = useGameStore((s) => s.refreshWpMarket);
+  const buyPremiumRookieCard = useGameStore((s) => s.buyPremiumRookieCard);
   const sellItem = useGameStore((s) => s.sellItem);
   const unequipInstanceEverywhere = useGameStore(
     (s) => s.unequipInstanceEverywhere
@@ -179,6 +182,40 @@ export function ShopScreen() {
   const [noticeText, setNoticeText] = useState<string | null>(null);
   const [noticeAction, setNoticeAction] = useState<NoticeAction>('gear');
   const [mobileSheet, setMobileSheet] = useState<MobileShopSheetState>(null);
+  const [premiumConfirmOpen, setPremiumConfirmOpen] = useState(false);
+  const [premiumNotice, setPremiumNotice] = useState<{
+    text: string;
+    isError: boolean;
+  } | null>(null);
+
+  const premiumStockView = useMemo(
+    () => getPremiumStockView(pilot, adminConfig),
+    [pilot, adminConfig]
+  );
+
+  const handleConfirmBuyPremiumRookie = () => {
+    const res = buyPremiumRookieCard();
+    setPremiumConfirmOpen(false);
+    if (res.ok) {
+      setPremiumNotice({
+        text: t('rookieBoost.premiumBoughtSuccess'),
+        isError: false,
+      });
+    } else {
+      const reasonKey: TranslationKey =
+        res.reason === 'switch_off'
+          ? 'rookieBoost.premiumFailReason.switch_off'
+          : res.reason === 'no_wp'
+            ? 'rookieBoost.premiumFailReason.no_wp'
+            : res.reason === 'no_cr'
+              ? 'rookieBoost.premiumFailReason.no_cr'
+              : 'rookieBoost.premiumFailReason.none';
+      setPremiumNotice({
+        text: t('rookieBoost.premiumBuyFailed', { reason: t(reasonKey) }),
+        isError: true,
+      });
+    }
+  };
 
   const activeGear = pilot.gears[pilot.activeGearId];
   const equippedOnActive = useMemo(
@@ -848,6 +885,150 @@ export function ShopScreen() {
                 </div>
               </div>
             </div>
+
+            {/* Premium Zone ("Khu Cao cấp") — shown ONLY when premium stock is present */}
+            {premiumNotice && (
+              <div
+                role="status"
+                data-testid="shop-wp-premium-notice"
+                className={`rounded-lg border px-3.5 py-2.5 text-xs font-medium flex items-center justify-between gap-2 min-w-0 ${
+                  premiumNotice.isError
+                    ? 'border-rose-500/50 bg-rose-950/35 text-rose-200'
+                    : 'border-emerald-500/50 bg-emerald-950/35 text-emerald-200'
+                }`}
+              >
+                <span className="inline-flex items-center gap-2 min-w-0 break-words">
+                  {premiumNotice.isError ? (
+                    <AlertTriangle
+                      className="w-4 h-4 text-rose-400 shrink-0"
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <Check
+                      className="w-4 h-4 text-emerald-400 shrink-0"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span>{premiumNotice.text}</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setPremiumNotice(null)}
+                  aria-label={t('common.close')}
+                  className="text-slate-400 hover:text-slate-100 px-1.5 py-1 cursor-pointer shrink-0"
+                >
+                  ×
+                </button>
+              </div>
+            )}
+
+            {premiumStockView.present && (
+              <section
+                data-testid="shop-wp-premium-section"
+                className="rounded-lg border-2 border-amber-400/75 bg-gradient-to-r from-amber-950/45 via-[#181207]/95 to-[#0D131D]/95 p-3.5 sm:p-4 space-y-3 shadow-[0_0_16px_rgba(251,191,36,0.14)] min-w-0"
+              >
+                <div className="space-y-0.5 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Sparkles
+                      className="w-4 h-4 text-amber-300 shrink-0"
+                      aria-hidden="true"
+                    />
+                    <h2 className="font-display text-lg font-bold tracking-wide text-amber-200">
+                      {t('rookieBoost.premiumZoneTitle')}
+                    </h2>
+                  </div>
+                  <p className="text-xs text-amber-200/75 break-words">
+                    {t('rookieBoost.premiumZoneDesc')}
+                  </p>
+                </div>
+
+                <div
+                  data-testid="shop-wp-premium-tile"
+                  className="rounded-lg border border-amber-400/60 bg-[#0B1018]/90 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 min-w-0"
+                >
+                  <div className="space-y-1 min-w-0 flex-1">
+                    <div className="flex items-start gap-2 min-w-0">
+                      <Sparkles
+                        className="w-4 h-4 text-amber-300 shrink-0 mt-0.5"
+                        aria-hidden="true"
+                      />
+                      <div className="font-bold text-sm text-amber-100 break-words">
+                        {t('rookieBoost.cardName')}
+                      </div>
+                    </div>
+                    <div
+                      data-testid="shop-wp-premium-price"
+                      className="text-xs font-mono-nums font-bold text-amber-300 pl-6 break-words"
+                    >
+                      {t('rookieBoost.premiumPriceLine', {
+                        wp: formatThousands(premiumStockView.priceWp),
+                        cr: formatThousands(premiumStockView.priceCr),
+                      })}
+                    </div>
+                    <div
+                      data-testid="shop-wp-premium-time"
+                      className="inline-flex items-center gap-1.5 text-xs text-slate-300 pl-6 break-words"
+                    >
+                      <Clock
+                        className="w-3.5 h-3.5 text-amber-400 shrink-0"
+                        aria-hidden="true"
+                      />
+                      <span>
+                        {t('rookieBoost.premiumTimeLine', {
+                          months: formatThousands(premiumStockView.monthsLeft),
+                          refreshes: formatThousands(
+                            premiumStockView.refreshesLeft
+                          ),
+                        })}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col sm:items-end gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      data-testid="shop-wp-premium-buy-btn"
+                      disabled={!premiumStockView.canBuy}
+                      onClick={() => setPremiumConfirmOpen(true)}
+                      className="w-full sm:w-auto min-h-[44px] px-5 rounded-lg bg-amber-500 hover:bg-amber-400 disabled:bg-slate-800 disabled:text-slate-500 disabled:cursor-not-allowed text-slate-950 font-bold text-xs cursor-pointer"
+                    >
+                      {t('rookieBoost.premiumBuyBtn')}
+                    </button>
+                    {!premiumStockView.canBuy && (
+                      <div
+                        data-testid="shop-wp-premium-missing"
+                        className="inline-flex items-center gap-1 text-[11px] text-amber-300 font-mono-nums break-words"
+                      >
+                        <AlertTriangle
+                          className="w-3.5 h-3.5 text-amber-400 shrink-0"
+                          aria-hidden="true"
+                        />
+                        <span>
+                          {[
+                            premiumStockView.missingWp > 0
+                              ? t('rookieBoost.missingWp', {
+                                  amount: formatThousands(
+                                    premiumStockView.missingWp
+                                  ),
+                                })
+                              : null,
+                            premiumStockView.missingCr > 0
+                              ? t('rookieBoost.missingCr', {
+                                  amount: formatThousands(
+                                    premiumStockView.missingCr
+                                  ),
+                                })
+                              : null,
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </section>
+            )}
 
             {/* Section A: Rotating War Point Offers */}
             <section
@@ -2288,6 +2469,45 @@ export function ShopScreen() {
                 </div>
               );
             })()}
+        </BottomSheet>
+
+        {/* Premium Zone Purchase Confirm Dialog (LEVEL-FLOOR-3b ITEM 4) */}
+        <BottomSheet
+          open={premiumConfirmOpen && premiumStockView.present}
+          onClose={() => setPremiumConfirmOpen(false)}
+          testId="shop-wp-premium-confirm-dialog"
+          zIndexClass="z-[70]"
+          title={t('rookieBoost.premiumConfirmTitle')}
+          footer={
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <button
+                type="button"
+                data-testid="shop-wp-premium-confirm-cancel"
+                onClick={() => setPremiumConfirmOpen(false)}
+                className="min-h-[44px] px-4 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-semibold cursor-pointer"
+              >
+                {t('rookieBoost.btnCancel')}
+              </button>
+              <button
+                type="button"
+                data-testid="shop-wp-premium-confirm-ok"
+                onClick={handleConfirmBuyPremiumRookie}
+                className="min-h-[44px] px-4 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold cursor-pointer"
+              >
+                {t('rookieBoost.btnConfirm')}
+              </button>
+            </div>
+          }
+        >
+          <p
+            data-testid="shop-wp-premium-confirm-body"
+            className="text-sm text-slate-200 leading-relaxed break-words"
+          >
+            {t('rookieBoost.premiumConfirmBody', {
+              wp: formatThousands(premiumStockView.priceWp),
+              cr: formatThousands(premiumStockView.priceCr),
+            })}
+          </p>
         </BottomSheet>
       </div>
     </div>

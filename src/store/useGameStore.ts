@@ -1083,6 +1083,7 @@ interface GameStoreState {
     ok: boolean;
     reason?: BuyPremiumRookieCardReason;
   };
+  clearRookieBoostUnlockPrompt: () => void;
   useBuffCard: (
     cardId: string,
     opts?: { confirmReplace?: boolean }
@@ -6139,6 +6140,23 @@ export const useGameStore = create<GameStoreState>()(
           hasSaveData: true,
         });
         return { ok: true };
+      },
+
+      clearRookieBoostUnlockPrompt: () => {
+        const state = get();
+        const curState = state.pilot.rookieBoostState;
+        if (!curState?.pendingUnlockPrompt) return;
+        const { pendingUnlockPrompt: _cleared, ...restState } = curState;
+        const nextState =
+          Object.keys(restState).length > 0 ? restState : undefined;
+        const { rookieBoostState: _old, ...pilotBase } = state.pilot;
+        set({
+          pilot: {
+            ...pilotBase,
+            ...(nextState ? { rookieBoostState: nextState } : {}),
+          },
+          hasSaveData: true,
+        });
       },
 
       useBuffCard: (cardId, opts) => {
