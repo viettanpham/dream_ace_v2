@@ -277,11 +277,22 @@ describe('LIFE-4: security band battle modifiers, garrison/chi viện joins & po
     const tagged = garBattle.units.filter(
       (u) => u.side === 'ally' && u.garrisonFrom === alliedNode.id
     );
-    const baseAllyCount = baseBattle.units.filter((u) => u.side === 'ally').length;
     const ceiling = getEffectiveBattleCeiling(
       useGameStore.getState().adminConfig
     );
-    const expectedAdded = Math.min(4, Math.max(0, ceiling - baseAllyCount));
+    const life = pilotWithGarrison.baseStates[alliedNode.id].life!;
+    const expectedCommitted =
+      Math.ceil((life.localSquad?.ready ?? 0) * 1.0) +
+      Math.ceil(life.garrison.ready * 0.8) +
+      Math.ceil(life.support.ready * 0.7) +
+      Math.ceil((life.patrolSquad?.ready ?? 0) * 0.1);
+    const nonBaseAllyCount = garBattle.units.filter(
+      (u) => u.side === 'ally' && !u.garrisonFrom
+    ).length;
+    const expectedAdded = Math.min(
+      expectedCommitted,
+      Math.max(0, ceiling - nonBaseAllyCount)
+    );
 
     expect(tagged.length).toBe(expectedAdded);
     expect(garBattle.lifeInfo?.garrisonJoined).toBe(expectedAdded);
@@ -384,6 +395,7 @@ describe('LIFE-4: security band battle modifiers, garrison/chi viện joins & po
 
   it('5. post-battle casualties: LOST removes dead garrison & damages defend survivors; WON damages dead & charges fund', () => {
     const cfg = makeLifeCfg({ life: true, security: true, garrison: true });
+    cfg.security.v2Enabled = false;
     cfg.garrison.repairDays = 3;
     cfg.garrison.repairFee = 400;
 

@@ -1344,3 +1344,20 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/i18n/vi.ts — BR-8 added `summary.siegeCapturedTakeover/LossLine`, `takeover.*`, `captureBanner.*`, and renamed `command.tab.log` to `'Nhật ký chiến trường'`
 - src/i18n/en.ts — BR-8 added English parity for `summary.siegeCaptured*`, `takeover.*`, `captureBanner.*`, and `command.tab.log` `'Battlefield log'`
 - src/components/__tests__/takeoverBr8.test.tsx — BR-8 4 UI tests (`TakeoverStatusLine` 4 states, `MapView` intel gate, `CaptureBannerWatcher` queue/style/click, `CommandLogTab`/`BaseOverviewTab` log split)
+- src/engine/forceCommit.ts — BR-10 NEW Force Commit engine (4 groups + `fleet` row, `computeLocalSquadSize`/`computePatrolSquadSizeFromStats`/`computePatrolSquadSize`, `syncBaseSquadGrowth`, `reserveBaseGear`/`releaseBaseGear`, `applyForceCommitRowBudget`, 3 layers + `getPolicyCommitShift`, `tickForceCommitManagerAutoForDay`, `planBattleForceCommit`, `getForceCommitView`)
+- src/types/game.ts — BR-10 added `ForceCommit*` types, optional `BaseLifeState.{localSquad,patrolSquad,reservations}`, `BaseRuntimeState.forceCommit`, `PilotAccount.nationForceCommit`, `AdminConfig.forceCommit`, `BattleLifeInfo.forceRows`, `CombatUnit.forceGroup`
+- src/engine/baseTypes.ts — BR-10 added per-type `localPerMk` & `patrolTypeMult` columns and sanitizer support
+- src/engine/baseLife.ts — BR-10 initialized `localSquad`/`patrolSquad`, daily growth sync (`syncBaseSquadGrowth`) and daily manager auto shift (`tickForceCommitManagerAutoForDay`)
+- src/engine/combatInit.ts — BR-10 integrated `planBattleForceCommit` with ceiling clamp + `fillOrder`, tagged `{ garrisonFrom, forceGroup }` on both sides, restricted REINF-1 to neutral/pool-less bases, populated `lifeInfo.forceRows`
+- src/engine/chiVien.ts — BR-10 extended `applyPostBattleGarrisonConsequences` to all 4 `forceGroup` pools for both sides and released `forceRef` reservations
+- src/engine/migration.ts — BR-10 kept `CURRENT_SAVE_VERSION = 16`, sanitized `forceCommit`/`nationForceCommit`/`baseState.forceCommit`/`reservations`, and filled `localSquad`/`patrolSquad` once for old saves
+- src/store/useGameStore.ts — BR-10 wired `reserveBaseGear` at battle start and `forceRef` release on finalize/retreat
+- src/utils/worldNewsFormat.ts — BR-10 formatted `managers` `force_commit_defend` world news entry
+- src/components/admin/BaseTypesAdminBlock.tsx — BR-10 added `localPerMk` and `patrolTypeMult` columns to BR-4 base type table
+- src/components/admin/BaseLifeAdminBlocks.tsx — BR-10 added "không dùng khi Điều quân bật" hint under `joinDefendMax`
+- src/i18n/vi.ts — BR-10 added Vietnamese strings for `localPerMk`/`patrolTypeMult`, `joinDefendMax` force-commit hint, and `force_commit_defend` news
+- src/i18n/en.ts — BR-10 added English parity for `localPerMk`/`patrolTypeMult`, `joinDefendMax` force-commit hint, and `force_commit_defend` news
+- src/engine/__tests__/forceCommitBr10.test.ts — BR-10 NEW 5 tests (defend matrix + patrol formula, assault multi-base commit, rowBudget 200 + commander/managerAuto, 60->50 ceiling + fillOrder override, REINF-1 neutral-only + v16 migration)
+- src/engine/__tests__/life4.test.ts — BR-10 ITEM 6 updated test 3 expectation to Force Commit matrix & disabled `security.v2Enabled` in test 5 local fixture
+- src/components/__tests__/life7a.test.tsx — BR-10 ITEM 6 updated stale BR-3a effectiveTier/security-band/tab-count expectations
+- src/components/__tests__/life9.test.tsx — BR-10 ITEM 6 disabled default-ON `switches.life` in OFF test and updated stale effectiveTier/security-band expectations

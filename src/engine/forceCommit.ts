@@ -459,6 +459,23 @@ export function computeLocalSquadSize(
   return Math.max(0, Math.floor(row.defenseSquad) + Math.floor(row.localPerMk) * mk);
 }
 
+export function computePatrolSquadSizeFromStats(
+  baseLevel: number,
+  mk: number,
+  patrolTypeMult: number,
+  forceCommitCfg?: Partial<ForceCommitConfig> | null
+): number {
+  const cfg = sanitizeForceCommitConfig(forceCommitCfg);
+  const safeLevel = Math.max(0, Math.floor(baseLevel));
+  const safeMk = Math.max(0, Math.floor(mk));
+  const safeMult = Number.isFinite(patrolTypeMult) ? Math.max(0, patrolTypeMult) : 1;
+  const baseCount =
+    cfg.patrolBase +
+    cfg.patrolPer5Levels * Math.floor(safeLevel / 5) +
+    cfg.patrolPerMk * safeMk;
+  return Math.max(0, Math.round(baseCount * safeMult));
+}
+
 export function computePatrolSquadSize(
   sector: Pick<SectorDefinition, 'baseType' | 'baseTypeVariant'> | null | undefined,
   life: Pick<BaseLifeState, 'buildings'> | null | undefined,
@@ -466,14 +483,9 @@ export function computePatrolSquadSize(
   baseTypesCfg?: Partial<BaseTypesConfig> | null
 ): number {
   const row = getSectorBaseTypeRow(sector, baseTypesCfg);
-  const cfg = sanitizeForceCommitConfig(forceCommitCfg);
   const level = getBaseLevel(life);
   const mk = getBaseMk(life);
-  const baseCount =
-    cfg.patrolBase +
-    cfg.patrolPer5Levels * Math.floor(level / 5) +
-    cfg.patrolPerMk * mk;
-  return Math.max(0, Math.round(baseCount * row.patrolTypeMult));
+  return computePatrolSquadSizeFromStats(level, mk, row.patrolTypeMult, forceCommitCfg);
 }
 
 export function getReservedBaseGearCount(

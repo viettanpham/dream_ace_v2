@@ -82,10 +82,11 @@ describe('TASK LIFE-9 — Map base-life UI', () => {
 
   it('1) renders nothing when switches.life is OFF, and shows security chip with score (or enemy capital label) when ON', () => {
     act(() => {
+      enableLifeSwitches({ life: false, security: false });
       root.render(createElement(MapView));
     });
 
-    // Default switches OFF -> zero LIFE-9 elements rendered
+    // Switches OFF -> zero LIFE-9 elements rendered
     expect(container.querySelector('[data-testid="map-briefing-life-block"]')).toBeNull();
     expect(container.querySelector('[data-testid="map-briefing-security-chip"]')).toBeNull();
     expect(container.querySelector('[data-testid="map-briefing-life-stats"]')).toBeNull();
@@ -122,7 +123,7 @@ describe('TASK LIFE-9 — Map base-life UI', () => {
 
     const chip = container.querySelector('[data-testid="map-briefing-security-chip"]');
     expect(chip).not.toBeNull();
-    expect(chip?.textContent).toContain('Bình thường (32/100)');
+    expect(chip?.textContent).toContain('An toàn (32/100)');
 
     // Enemy capital shows configured label without numeric "/100" score
     act(() => {
@@ -166,7 +167,7 @@ describe('TASK LIFE-9 — Map base-life UI', () => {
     const statsLine = container.querySelector('[data-testid="map-briefing-life-stats"]');
     expect(statsLine).not.toBeNull();
     expect(statsLine?.textContent).toBe(
-      'Dân 12.400 · Tiếp tế 70% · Quỹ 8.500 CR · Đồn trú 6/8'
+      'Dân 12.400 · Tiếp tế 70% · Quỹ 8.500 CR · Đồn trú 6/4'
     );
     // Until LIFE-7a registers a base screen, button stays hidden
     expect(container.querySelector('[data-testid="map-enter-base-btn"]')).toBeNull();

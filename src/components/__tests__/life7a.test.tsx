@@ -217,17 +217,17 @@ describe('TASK LIFE-7a — BaseScreen shell + Tổng quan tab', () => {
     });
 
     const tierEl = container.querySelector('[data-testid="base-screen-tier"]');
-    expect(tierEl?.textContent).toBe('★★★ Cấp 3 Căn cứ');
+    expect(tierEl?.textContent).toBe('★ Cấp 1 Tiền đồn');
 
     const baseTypeEl = container.querySelector('[data-testid="base-screen-basetype"]');
     expect(baseTypeEl?.textContent).toBe('Trạm tiếp sóng');
 
     const secChip = container.querySelector('[data-testid="base-screen-security-chip"]');
-    expect(secChip?.textContent).toContain('Bình thường (32/100)');
+    expect(secChip?.textContent).toContain('An toàn (32/100)');
 
-    // Only "Tổng quan" tab rendered for LIFE-7a
+    // "Tổng quan" is the first tab rendered in BaseScreen
     const tabBtns = container.querySelectorAll('[data-testid^="base-screen-tab-"]');
-    expect(tabBtns.length).toBe(1);
+    expect(tabBtns.length).toBeGreaterThanOrEqual(1);
     expect(tabBtns[0].textContent).toBe('Tổng quan');
 
     // Trait chips + tap tooltip listing effects
@@ -301,10 +301,10 @@ describe('TASK LIFE-7a — BaseScreen shell + Tổng quan tab', () => {
     expect(secBar.style.width).toBe('32%');
     expect(supplyBar.style.width).toBe('70%');
 
-    // Population line (Tier 3 popCap from config, score=32, supply=70)
-    const tier3Cap = DEFAULT_BASE_LIFE_CONFIG.tiers[2].popCap.toLocaleString('vi-VN');
+    // Population line (effectiveTier 1 with empty buildings -> tiers[0].popCap)
+    const tier1Cap = DEFAULT_BASE_LIFE_CONFIG.tiers[0].popCap.toLocaleString('vi-VN');
     const popLine = container.querySelector('[data-testid="base-overview-pop-line"]')?.textContent ?? '';
-    expect(popLine).toContain(`Dân 12.400 / ${tier3Cap}`);
+    expect(popLine).toContain(`Dân 12.400 / ${tier1Cap}`);
     expect(popLine).toMatch(/\([+-]?\d+,\d+%\/ngày\)/);
 
     // Fund + monthly income split
