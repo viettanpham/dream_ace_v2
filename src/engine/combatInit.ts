@@ -63,6 +63,7 @@ import {
 import { buildEnrageActivationLogs } from './enrage';
 import { sumGearEquipmentStats, sumGearSpecialTraits } from './equipment';
 import {
+  computeFixedSizeAllyCap,
   hasBaseForcePool,
   planBattleForceCommit,
   sanitizeForceCommitConfig,
@@ -421,7 +422,16 @@ export function createInitialBattleState(
         );
   const matchedSector = sectorId ? getMapNodeById(sectorId) : undefined;
   const forceCommitCfg = sanitizeForceCommitConfig(adminConfig?.forceCommit);
-  const forceCommitOn = forceCommitCfg.switchOn && explicitOverride === null;
+  const hasExplicitOverride = explicitOverride !== null;
+  const isFixedSizeBattle =
+    hasExplicitOverride &&
+    resolvedKind !== 'defend' &&
+    resolvedKind !== 'assault';
+  const isDefendWithOverride =
+    hasExplicitOverride && resolvedKind === 'defend';
+  const forceCommitOn =
+    forceCommitCfg.switchOn &&
+    (!hasExplicitOverride || isFixedSizeBattle || isDefendWithOverride);
   let allySize: BattleSize = rolledSize.allies;
   let enemySize: BattleSize = rolledSize.enemies;
   let reinforcementCount = 0;
@@ -650,6 +660,14 @@ export function createInitialBattleState(
       })()
     : null;
 
+  const fixedSizeAllyCap = isFixedSizeBattle
+    ? computeFixedSizeAllyCap(
+        enemySize,
+        forceCommitCfg.fixedSizeAllyPct ?? 150,
+        battleCeiling
+      )
+    : battleCeiling;
+
   const forcePlan = autoJoinForcePlan
     ? autoJoinForcePlan
     : forceCommitOn
@@ -663,6 +681,8 @@ export function createInitialBattleState(
           adminConfig,
           rng,
           useAllySpares,
+          ...(isFixedSizeBattle ? { allyCeilingOverride: fixedSizeAllyCap } : {}),
+          ...(hasExplicitOverride ? { skipEnemyCommit: true } : {}),
         })
       : null;
 
@@ -932,7 +952,10 @@ export function createInitialBattleState(
         (baseLifeCfg.switches.garrison || baseLifeCfg.switches.chiVien)
     );
   if (shouldBuildExtraAllies) {
-    let remainingAllySlots = Math.max(0, battleCeiling - allyUnits.length);
+    const effectiveAllyCeiling = isFixedSizeBattle
+      ? fixedSizeAllyCap
+      : battleCeiling;
+    let remainingAllySlots = Math.max(0, effectiveAllyCeiling - allyUnits.length);
     const extraSpawnSpecs: Array<{
       sourceId: string;
       level: number;
@@ -1556,6 +1579,7 @@ export function createInitialBattleState(
     squadSize,
     allySize,
     enemySize,
+    ...(explicitOverride !== null ? { sizeOverride: explicitOverride } : {}),
     units,
     turnOrder,
     activeTurnIndex: 0,

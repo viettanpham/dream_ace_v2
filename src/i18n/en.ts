@@ -6112,6 +6112,11 @@ export const EN_TRANSLATIONS = {
     'Set {x} → all battle rules capped at {x}v{x}',
   'admin.battleSize.rewardSoftCapEx':
     'Battles with {next}+ enemies start reducing per-ship rewards',
+  'admin.battleSize.fixedSizeAllyPctLabel': 'Fixed-size battle ally cap (%)',
+  'admin.battleSize.fixedSizeAllyPctDesc':
+    'Applies to pirates, base missions, and size overrides (excluding Assault/Defend). Minimum 100%.',
+  'admin.battleSize.fixedSizeAllyPctEx':
+    'Enemy 8 -> ally max {cap8}; enemy 4 -> ally max {cap4}; set 100 = equal to enemy',
   'admin.battleSize.fixedEx': '{name} always fights {x}v{x}',
   'admin.battleSize.weightsEx':
     '{sz}v{sz} has weight {wt}/{total} ({pct}%) when rolling battle size',
@@ -7419,7 +7424,8 @@ export const EN_TRANSLATIONS = {
   'forceCommit.group.orbital': 'Orbital support',
   'forceCommit.group.patrol': 'Patrol squad',
   'forceCommit.group.fleet': 'Fleet',
-  'forceCommit.layer.admin': 'Admin',
+  'forceCommit.layer.admin': 'VSS',
+  'forceCommit.layer.enemyFallback': 'Enemy',
   'forceCommit.layer.nation': 'Nation',
   'forceCommit.layer.base': 'Base',
   'forceCommit.layer.commander': 'Commander',

@@ -8,6 +8,10 @@ import {
   sanitizeRewardSoftCapUnits,
   validateSectorSizeRange,
 } from '../../engine/battleSize';
+import {
+  computeFixedSizeAllyCap,
+  sanitizeForceCommitConfig,
+} from '../../engine/forceCommit';
 import type { TranslationKey } from '../../i18n/en';
 import type { AdminConfig, SectorSizeRange } from '../../types/game';
 import { AdminFieldHint } from './AdminFieldHint';
@@ -49,6 +53,8 @@ export function BattleSizeAdminBlock({
   const sectors = getMapNodes();
   const ceiling = sanitizeMaxUnitsPerSide(adminConfig.maxUnitsPerSide);
   const softCap = sanitizeRewardSoftCapUnits(adminConfig.rewardSoftCapUnits);
+  const forceCommitCfg = sanitizeForceCommitConfig(adminConfig.forceCommit);
+  const fixedSizeAllyPct = forceCommitCfg.fixedSizeAllyPct ?? 150;
   const overrides = adminConfig.sectorSizeRanges ?? {};
 
   const [selectedSectorId, setSelectedSectorId] = useState<string>(
@@ -228,6 +234,43 @@ export function BattleSizeAdminBlock({
             className="text-[11px] text-amber-300/90 leading-snug"
           >
             {t('admin.battleSize.rewardSoftCapEx', { next: softCap + 1 })}
+          </div>
+        </label>
+
+        {/* Fixed-Size Battle Ally Force Cap % (default 150, min 100) */}
+        <label className="space-y-1 block min-w-0">
+          <span className="text-[11px] text-slate-300 font-medium block">
+            {t('admin.battleSize.fixedSizeAllyPctLabel')}
+          </span>
+          <span className="text-[11px] text-slate-400 leading-snug block">
+            {t('admin.battleSize.fixedSizeAllyPctDesc')}
+          </span>
+          <input
+            type="number"
+            min={100}
+            max={999999999}
+            data-testid="admin-force-commit-fixed-size-ally-pct"
+            value={fixedSizeAllyPct}
+            onChange={(e) => {
+              const raw = Number(e.target.value);
+              if (!Number.isFinite(raw)) return;
+              adminUpdateConfig({
+                forceCommit: sanitizeForceCommitConfig({
+                  ...forceCommitCfg,
+                  fixedSizeAllyPct: raw,
+                }),
+              });
+            }}
+            className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
+          />
+          <div
+            data-testid="admin-force-commit-fixed-size-ally-pct-ex"
+            className="text-[11px] text-amber-300/90 leading-snug"
+          >
+            {t('admin.battleSize.fixedSizeAllyPctEx', {
+              cap8: computeFixedSizeAllyCap(8, fixedSizeAllyPct, ceiling),
+              cap4: computeFixedSizeAllyCap(4, fixedSizeAllyPct, ceiling),
+            })}
           </div>
         </label>
       </div>

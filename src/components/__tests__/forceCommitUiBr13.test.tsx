@@ -184,7 +184,7 @@ describe('TASK BR-13 — Force commit, auto missions & base doctrine UI', () => 
     )!;
     expect(enemyColIntel2.textContent).toContain('PHE ĐỊCH 15 GEAR (theo tình báo)');
     expect(enemyColIntel2.textContent).toContain('Quân phòng thủ');
-    expect(enemyColIntel2.textContent).toContain('10 (Admin)');
+    expect(enemyColIntel2.textContent).toContain('10 (Đế quốc Valdros)');
 
     act(() => {
       root.render(createElement(ForceCommitPanel, { view, intelLevel: 0 }));
@@ -195,7 +195,7 @@ describe('TASK BR-13 — Force commit, auto missions & base doctrine UI', () => 
     )!;
     expect(enemyColIntel0.textContent).toContain('~15 GEAR');
     expect(enemyColIntel0.textContent).not.toContain('Quân phòng thủ');
-    expect(enemyColIntel0.textContent).not.toContain('Admin');
+    expect(enemyColIntel0.textContent).not.toContain('Đế quốc Valdros');
   });
 
   it('(b) map option row "Tự điều quân" starts an auto run and the row switches to join mode', () => {

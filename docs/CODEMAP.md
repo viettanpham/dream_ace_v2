@@ -1429,3 +1429,13 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/components/admin/EventCapsAdminBlock.tsx — BR-14 updated fallback label for `SYS_EVENT_NATIONAL_SUPPORT_ID` to `'Trợ cấp quốc gia'` / `'National subsidy'`
 - src/i18n/vi.ts + src/i18n/en.ts — BR-14 added policy group, conflict, downside, enemy profile news, and Admin strings
 - src/engine/__tests__/policiesBr14.test.tsx — BR-14 NEW 5 tests (a–e: conflicts, rankMult x1.5*x1.25 ceil, posture auto-pick, enemy L1 profile + x1.25 + election news, v2 migration)
+
+- src/types/game.ts — FORCE-FIX-1 added optional `ForceCommitConfig.fixedSizeAllyPct` and `BattleState.sizeOverride` (save v16 unchanged)
+- src/engine/forceCommit.ts — FORCE-FIX-1 added `fixedSizeAllyPct: 150` (min 100), `computeFixedSizeAllyCap`, `isFixedSizeBattle`, `allyCeilingOverride`/`skipEnemyCommit` in `planBattleForceCommit`, fixed-size mission/event support in `resolveCommittingBasesBySide`, and `sizeOverride` parity in `getForceCommitView`
+- src/engine/combatInit.ts — FORCE-FIX-1 enabled base force commit on fixed-size (capped to `fixedSizeAllyCap`) and defend overrides, kept assault overrides base-free, and recorded `BattleState.sizeOverride`
+- src/components/admin/BattleSizeAdminBlock.tsx — FORCE-FIX-1 added `fixedSizeAllyPct` Admin input (`min=100`, `max=999999999`) with live example inside existing Force Commit / Battle Size block
+- src/components/PrestageDialog.tsx — FORCE-FIX-1 passed effective `sizeOverride` (`battle.sizeOverride ?? adminConfig.battleSizeOverride`) to `getForceCommitView` and `enemyFactionName` to `ForceCommitPanel`
+- src/components/ForceCommitPanel.tsx — FORCE-FIX-1 mapped `layer === 'admin'` to `"VSS"` on ally rows and enemy faction name (fallback `"Địch"`) on enemy rows, and used side-specific `battleCeiling` in stayed-home text
+- src/i18n/vi.ts + src/i18n/en.ts — FORCE-FIX-1 updated `forceCommit.layer.admin` to `"VSS"`, added `forceCommit.layer.enemyFallback` and `admin.battleSize.fixedSizeAllyPct*` strings
+- src/components/__tests__/forceCommitUiBr13.test.tsx — FORCE-FIX-1 updated enemy row admin-layer label expectation from `Admin` to enemy faction name
+- src/engine/__tests__/forceFix1.test.ts — FORCE-FIX-1 NEW 5 tests (a–e: pirate override 8->12, getForceCommitView parity, pct 100 & no-pool fallback, defend/assault overrides, VSS & enemy faction layer labels)

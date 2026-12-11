@@ -710,6 +710,7 @@ export interface ForceCommitConfig {
   patrolBase: number;
   patrolPer5Levels: number;
   patrolPerMk: number;
+  fixedSizeAllyPct?: number;
 }
 
 export interface GearRecoveryConfig {
@@ -2550,6 +2551,7 @@ export interface BattleState {
   squadSize: BattleSize;
   allySize?: number;
   enemySize?: number;
+  sizeOverride?: number | null;
   units: CombatUnit[];
   turnOrder: string[];
   activeTurnIndex: number;

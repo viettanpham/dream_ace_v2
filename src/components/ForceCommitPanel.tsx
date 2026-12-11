@@ -1,13 +1,17 @@
 import { useEffect, useState } from 'react';
+import { getActiveMap } from '../data/maps';
 import type { ForceCommitView } from '../engine/forceCommit';
 import { getSectorName, useI18n } from '../i18n';
 import type { TranslationKey } from '../i18n/en';
+import { useGameStore } from '../store/useGameStore';
 import type { BattleForceCommitRow } from '../types/game';
+import { getEnemyNationName } from '../utils/battleDisplay';
 
 export interface ForceCommitPanelProps {
   view: ForceCommitView;
   intelLevel: number;
   compact?: boolean;
+  enemyFactionName?: string | null;
 }
 
 interface BaseAggregatedRow {
@@ -38,8 +42,11 @@ export function ForceCommitPanel({
   view,
   intelLevel,
   compact = false,
+  enemyFactionName,
 }: ForceCommitPanelProps) {
   const { lang, t } = useI18n();
+  const storePilot = useGameStore((s) => s.pilot);
+  const storeMapPack = useGameStore((s) => s.adminConfig?.mapPack);
   const [expanded, setExpanded] = useState<boolean>(() => !compact);
 
   useEffect(() => {
@@ -57,11 +64,23 @@ export function ForceCommitPanel({
   const enemyAggregated =
     safeIntel === 1 ? aggregateRowsByBase(view.enemy.rows) : [];
 
+  const resolvedEnemyFactionName =
+    typeof enemyFactionName === 'string' && enemyFactionName.trim().length > 0
+      ? enemyFactionName.trim()
+      : getEnemyNationName(storePilot, storeMapPack, getActiveMap());
+
   const groupLabel = (group: BattleForceCommitRow['group']): string =>
     t(`forceCommit.group.${group}` as TranslationKey);
 
-  const layerLabel = (layer: BattleForceCommitRow['layer']): string =>
-    t(`forceCommit.layer.${layer}` as TranslationKey);
+  const layerLabel = (
+    layer: BattleForceCommitRow['layer'],
+    side: 'ally' | 'enemy'
+  ): string => {
+    if (layer === 'admin' && side === 'enemy') {
+      return resolvedEnemyFactionName || t('forceCommit.layer.enemyFallback');
+    }
+    return t(`forceCommit.layer.${layer}` as TranslationKey);
+  };
 
   return (
     <div
@@ -131,7 +150,7 @@ export function ForceCommitPanel({
                       {groupLabel(row.group)}
                     </span>
                     <span className="font-mono-nums text-slate-200 shrink-0">
-                      {row.count} ({layerLabel(row.layer)})
+                      {row.count} ({layerLabel(row.layer, 'ally')})
                     </span>
                   </div>
                 ))
@@ -148,7 +167,7 @@ export function ForceCommitPanel({
                 >
                   {t('forceCommit.panel.stayedHome', {
                     n: view.ally.stayedHome,
-                    cap: view.battleCeiling,
+                    cap: view.ally.battleCeiling,
                   })}
                 </div>
               )}
@@ -206,7 +225,7 @@ export function ForceCommitPanel({
                     >
                       {t('forceCommit.panel.stayedHome', {
                         n: view.enemy.stayedHome,
-                        cap: view.battleCeiling,
+                        cap: view.enemy.battleCeiling,
                       })}
                     </div>
                   )}
@@ -225,7 +244,7 @@ export function ForceCommitPanel({
                           {groupLabel(row.group)}
                         </span>
                         <span className="font-mono-nums text-slate-200 shrink-0">
-                          {row.count} ({layerLabel(row.layer)})
+                          {row.count} ({layerLabel(row.layer, 'enemy')})
                         </span>
                       </div>
                     ))
@@ -241,7 +260,7 @@ export function ForceCommitPanel({
                     >
                       {t('forceCommit.panel.stayedHome', {
                         n: view.enemy.stayedHome,
-                        cap: view.battleCeiling,
+                        cap: view.enemy.battleCeiling,
                       })}
                     </div>
                   )}

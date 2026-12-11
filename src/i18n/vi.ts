@@ -6115,6 +6115,11 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
     'Đặt {x} → mọi cấu hình trận không vượt quá {x}v{x}',
   'admin.battleSize.rewardSoftCapEx':
     'Trận từ {next} địch trở lên mới bắt đầu giảm thưởng mỗi tàu',
+  'admin.battleSize.fixedSizeAllyPctLabel': 'Trần phe ta trận cố định (%)',
+  'admin.battleSize.fixedSizeAllyPctDesc':
+    'Áp dụng cho cướp biển, nhiệm vụ căn cứ và ép quy mô (không gồm Tấn công/Phòng thủ). Tối thiểu 100%.',
+  'admin.battleSize.fixedSizeAllyPctEx':
+    'Địch 8 -> ta tối đa {cap8}; địch 4 -> ta tối đa {cap4}; đặt 100 = ta bằng địch',
   'admin.battleSize.fixedEx': 'Khu vực {name} luôn đánh {x}v{x}',
   'admin.battleSize.weightsEx':
     'Mốc {sz}v{sz} có trọng số {wt}/{total} ({pct}%) khi quay quy mô trận',
@@ -7417,7 +7422,8 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'forceCommit.group.orbital': 'Chi viện quỹ đạo',
   'forceCommit.group.patrol': 'Đội tuần tra',
   'forceCommit.group.fleet': 'Hạm đội',
-  'forceCommit.layer.admin': 'Admin',
+  'forceCommit.layer.admin': 'VSS',
+  'forceCommit.layer.enemyFallback': 'Địch',
   'forceCommit.layer.nation': 'Quốc gia',
   'forceCommit.layer.base': 'Căn cứ',
   'forceCommit.layer.commander': 'Chỉ huy',

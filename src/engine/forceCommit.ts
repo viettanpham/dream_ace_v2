@@ -90,6 +90,7 @@ export const DEFAULT_FORCE_COMMIT_CONFIG: ForceCommitConfig = {
   patrolBase: 4,
   patrolPer5Levels: 2,
   patrolPerMk: 6,
+  fixedSizeAllyPct: 150,
 };
 
 const VALID_GROUP_SET = new Set<string>(FORCE_COMMIT_GROUPS);
@@ -256,6 +257,10 @@ export function cloneForceCommitConfig(
     patrolBase: cfg.patrolBase,
     patrolPer5Levels: cfg.patrolPer5Levels,
     patrolPerMk: cfg.patrolPerMk,
+    fixedSizeAllyPct:
+      cfg.fixedSizeAllyPct ??
+      DEFAULT_FORCE_COMMIT_CONFIG.fixedSizeAllyPct ??
+      150,
   };
 }
 
@@ -330,6 +335,11 @@ export function sanitizeForceCommitConfig(
     DEFAULT_FORCE_COMMIT_CONFIG.patrolPerMk,
     0
   );
+  const fixedSizeAllyPct = clampInt(
+    src.fixedSizeAllyPct,
+    DEFAULT_FORCE_COMMIT_CONFIG.fixedSizeAllyPct ?? 150,
+    100
+  );
   return {
     switchOn,
     rowBudget,
@@ -339,6 +349,7 @@ export function sanitizeForceCommitConfig(
     patrolBase,
     patrolPer5Levels,
     patrolPerMk,
+    fixedSizeAllyPct,
   };
 }
 
@@ -1007,8 +1018,33 @@ export interface ForceCommitSidePlan {
 export interface BattleForceCommitPlan {
   active: boolean;
   battleCeiling: number;
+  allyCeiling?: number;
   ally: ForceCommitSidePlan;
   enemy: ForceCommitSidePlan;
+}
+
+export function computeFixedSizeAllyCap(
+  enemySize: number,
+  fixedSizeAllyPct: number,
+  battleCeiling: number
+): number {
+  const safeCeiling = Math.max(1, Math.floor(battleCeiling));
+  const safeEnemy = Math.max(1, Math.min(safeCeiling, Math.floor(enemySize)));
+  const safePct = Math.max(100, Number.isFinite(fixedSizeAllyPct) ? fixedSizeAllyPct : 150);
+  return Math.min(safeCeiling, Math.floor((safeEnemy * safePct) / 100));
+}
+
+export function isFixedSizeBattle(
+  kind: BattleKind,
+  sizeOverride: number | null | undefined
+): boolean {
+  return (
+    typeof sizeOverride === 'number' &&
+    Number.isFinite(sizeOverride) &&
+    sizeOverride > 0 &&
+    kind !== 'defend' &&
+    kind !== 'assault'
+  );
 }
 
 interface CommittingBaseRole {
@@ -1020,7 +1056,8 @@ function resolveCommittingBasesBySide(
   pilot: PilotAccount,
   sectorId: string,
   kind: BattleKind,
-  sourceId?: string | null
+  sourceId?: string | null,
+  allowFixedSizeKinds = false
 ): { ally: CommittingBaseRole[]; enemy: CommittingBaseRole[] } {
   const ally: CommittingBaseRole[] = [];
   const enemy: CommittingBaseRole[] = [];
@@ -1074,6 +1111,19 @@ function resolveCommittingBasesBySide(
     }
   } else if (isPirate) {
     if (holderFaction === 'allied' && holderHasPool) {
+      ally.push({ sectorId, column: 'pirate' });
+    }
+  } else if (allowFixedSizeKinds && holderFaction === 'allied' && holderHasPool) {
+    if (kind === 'mission') {
+      const missions = pilot.baseStates?.[sectorId]?.life?.missions;
+      const matchedMission =
+        Array.isArray(missions) && sourceId
+          ? missions.find((m) => m.id === sourceId)
+          : undefined;
+      const col: ForceCommitColumnId =
+        matchedMission?.kind === 'truy_quet' ? 'pirate' : 'patrol';
+      ally.push({ sectorId, column: col });
+    } else if (kind === 'event') {
       ally.push({ sectorId, column: 'pirate' });
     }
   }
@@ -1257,9 +1307,16 @@ export function planBattleForceCommit(params: {
   adminConfig?: Partial<AdminConfig>;
   rng?: () => number;
   useAllySpares?: boolean;
+  allyCeilingOverride?: number;
+  skipEnemyCommit?: boolean;
 }): BattleForceCommitPlan {
   const cfg = sanitizeForceCommitConfig(params.adminConfig?.forceCommit);
   const battleCeiling = getEffectiveBattleCeiling(params.adminConfig);
+  const allyCeiling =
+    typeof params.allyCeilingOverride === 'number' &&
+    Number.isFinite(params.allyCeilingOverride)
+      ? Math.max(0, Math.min(battleCeiling, Math.floor(params.allyCeilingOverride)))
+      : battleCeiling;
   const rng = params.rng ?? Math.random;
 
   if (!cfg.switchOn) {
@@ -1267,6 +1324,7 @@ export function planBattleForceCommit(params: {
     return {
       active: false,
       battleCeiling,
+      allyCeiling,
       ally: {
         hasCommittingBase: false,
         committingSectorIds: [],
@@ -1294,7 +1352,8 @@ export function planBattleForceCommit(params: {
     params.pilot,
     params.sectorId,
     params.kind,
-    params.sourceId
+    params.sourceId,
+    params.allyCeilingOverride !== undefined
   );
 
   // Pick primary base for each side's fillOrder override:
@@ -1313,7 +1372,7 @@ export function planBattleForceCommit(params: {
     bySide.ally,
     allyPrimary,
     params.allyNonBaseCount,
-    battleCeiling,
+    allyCeiling,
     cfg,
     rng,
     {
@@ -1321,23 +1380,39 @@ export function planBattleForceCommit(params: {
       adminConfig: params.adminConfig,
     }
   );
-  const enemyPlan = buildSideCommitPlan(
-    params.pilot,
-    bySide.enemy,
-    enemyPrimary,
-    params.enemyNonBaseCount ?? 0,
-    battleCeiling,
-    cfg,
-    rng,
-    {
-      useSpares: true, // Enemy bases always use spares automatically
-      adminConfig: params.adminConfig,
-    }
-  );
+  const enemyPlan: ForceCommitSidePlan = params.skipEnemyCommit
+    ? {
+        hasCommittingBase: false,
+        committingSectorIds: [],
+        rows: [],
+        specs: [],
+        totalRequested: 0,
+        totalCommitted: 0,
+        stayedHome: 0,
+        effectiveFillOrder: getEffectiveForceCommitFillOrder(
+          params.pilot,
+          enemyPrimary,
+          cfg
+        ),
+      }
+    : buildSideCommitPlan(
+        params.pilot,
+        bySide.enemy,
+        enemyPrimary,
+        params.enemyNonBaseCount ?? 0,
+        battleCeiling,
+        cfg,
+        rng,
+        {
+          useSpares: true, // Enemy bases always use spares automatically
+          adminConfig: params.adminConfig,
+        }
+      );
 
   return {
     active: allyPlan.hasCommittingBase || enemyPlan.hasCommittingBase,
     battleCeiling,
+    allyCeiling,
     ally: allyPlan,
     enemy: enemyPlan,
   };
@@ -1376,18 +1451,78 @@ function getAllyNonBaseCountEstimate(pilot: PilotAccount): number {
 }
 
 /**
- * Pure read helper for BR-13 ("Thế trận quân lực").
+ * Pure read helper for BR-13 ("Thế trận quân lực") + FORCE-FIX-1.
  * Returns both sides in full (UI applies intel filtering for enemy side).
+ * When `sizeOverride` is provided, mirrors `createInitialBattleState` exactly:
+ * - assault + override: no base forces on either side
+ * - defend + override: ally fills up to battleCeiling, enemy fixed at clamped override
+ * - fixed-size battle (patrol/pirate/mission/event + override): ally capped at
+ *   min(battleCeiling, floor(enemySize * fixedSizeAllyPct / 100)), enemy fixed at clamped override
  */
 export function getForceCommitView(
   pilot: PilotAccount,
   sectorId: string,
   kind: BattleKind,
   adminConfig?: Partial<AdminConfig>,
-  sourceId?: string | null
+  sourceId?: string | null,
+  sizeOverride?: number | null
 ): ForceCommitView {
   const cfg = sanitizeForceCommitConfig(adminConfig?.forceCommit);
+  const battleCeiling = getEffectiveBattleCeiling(adminConfig);
   const allyNonBase = getAllyNonBaseCountEstimate(pilot);
+  const cleanOverride =
+    typeof sizeOverride === 'number' &&
+    Number.isFinite(sizeOverride) &&
+    sizeOverride > 0
+      ? Math.max(1, Math.min(battleCeiling, Math.floor(sizeOverride)))
+      : null;
+
+  const effectiveFillOrder = getEffectiveForceCommitFillOrder(
+    pilot,
+    sectorId,
+    cfg
+  );
+  const effectiveManagerAuto = getEffectiveForceCommitManagerAuto(
+    pilot,
+    sectorId,
+    cfg
+  );
+
+  // Assault with explicit override: no base forces on either side (matches combatInit)
+  if (cleanOverride !== null && kind === 'assault') {
+    const emptySide = (nonBase: number): ForceCommitSideView => ({
+      hasCommittingBase: false,
+      nonBaseCount: nonBase,
+      rows: [],
+      totalRequested: 0,
+      totalInBattle: nonBase,
+      stayedHome: 0,
+      battleCeiling: cleanOverride,
+      stayedHomeTextVi: '',
+      stayedHomeTextEn: '',
+      effectiveFillOrder,
+    });
+    return {
+      switchOn: cfg.switchOn,
+      sectorId,
+      kind,
+      battleCeiling,
+      ally: emptySide(cleanOverride),
+      enemy: emptySide(cleanOverride),
+      effectiveFillOrder,
+      effectiveManagerAuto,
+    };
+  }
+
+  const fixedSize = cleanOverride !== null && kind !== 'defend';
+  const allyCap = fixedSize
+    ? computeFixedSizeAllyCap(
+        cleanOverride,
+        cfg.fixedSizeAllyPct ?? 150,
+        battleCeiling
+      )
+    : battleCeiling;
+
   const plan = planBattleForceCommit({
     pilot,
     sectorId,
@@ -1397,48 +1532,64 @@ export function getForceCommitView(
     enemyNonBaseCount: 0,
     adminConfig,
     rng: () => 0.5,
+    ...(fixedSize ? { allyCeilingOverride: allyCap } : {}),
+    ...(cleanOverride !== null ? { skipEnemyCommit: true } : {}),
   });
 
   const makeSideView = (
     sidePlan: ForceCommitSidePlan,
-    nonBaseCount: number
+    nonBaseCount: number,
+    sideCap: number
   ): ForceCommitSideView => {
     const totalInBattle = sidePlan.hasCommittingBase
       ? Math.min(plan.battleCeiling, nonBaseCount + sidePlan.totalCommitted)
-      : 0;
+      : nonBaseCount;
     const stayedHome = sidePlan.stayedHome;
     return {
       hasCommittingBase: sidePlan.hasCommittingBase,
       nonBaseCount,
       rows: sidePlan.rows,
       totalRequested: sidePlan.totalRequested,
-      totalInBattle,
+      totalInBattle: sidePlan.hasCommittingBase ? totalInBattle : 0,
       stayedHome,
-      battleCeiling: plan.battleCeiling,
+      battleCeiling: sideCap,
       stayedHomeTextVi:
         stayedHome > 0
-          ? `${stayedHome} GEAR ở nhà (đủ ${plan.battleCeiling})`
+          ? `${stayedHome} GEAR ở nhà (đủ ${sideCap})`
           : '',
       stayedHomeTextEn:
         stayedHome > 0
-          ? `${stayedHome} GEAR at home (at cap ${plan.battleCeiling})`
+          ? `${stayedHome} GEAR at home (at cap ${sideCap})`
           : '',
       effectiveFillOrder: sidePlan.effectiveFillOrder,
     };
   };
 
+  const allyView = makeSideView(plan.ally, allyNonBase, allyCap);
+  const enemyView: ForceCommitSideView =
+    cleanOverride !== null
+      ? {
+          hasCommittingBase: false,
+          nonBaseCount: cleanOverride,
+          rows: [],
+          totalRequested: 0,
+          totalInBattle: cleanOverride,
+          stayedHome: 0,
+          battleCeiling: cleanOverride,
+          stayedHomeTextVi: '',
+          stayedHomeTextEn: '',
+          effectiveFillOrder: plan.enemy.effectiveFillOrder,
+        }
+      : makeSideView(plan.enemy, 0, plan.battleCeiling);
+
   return {
     switchOn: cfg.switchOn,
     sectorId,
     kind,
-    battleCeiling: plan.battleCeiling,
-    ally: makeSideView(plan.ally, allyNonBase),
-    enemy: makeSideView(plan.enemy, 0),
-    effectiveFillOrder: getEffectiveForceCommitFillOrder(pilot, sectorId, cfg),
-    effectiveManagerAuto: getEffectiveForceCommitManagerAuto(
-      pilot,
-      sectorId,
-      cfg
-    ),
+    battleCeiling: fixedSize ? allyCap : plan.battleCeiling,
+    ally: allyView,
+    enemy: enemyView,
+    effectiveFillOrder,
+    effectiveManagerAuto,
   };
 }

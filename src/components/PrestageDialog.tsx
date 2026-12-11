@@ -922,16 +922,45 @@ export function PrestageDialog({
     pilot && 'baseStates' in pilot && pilot.baseStates
       ? (pilot as PilotAccount)
       : null;
+  const effectiveSizeOverride =
+    battle.sizeOverride !== undefined && battle.sizeOverride !== null
+      ? battle.sizeOverride
+      : adminConfig?.battleSizeOverride ?? null;
   const forceCommitView = useMemo(() => {
     if (!pilotWithBases) return null;
-    return getForceCommitView(
+    const baseView = getForceCommitView(
       pilotWithBases,
       battle.sectorId,
       battle.kind ?? 'patrol',
       adminConfig,
-      battle.sourceId
+      battle.sourceId,
+      effectiveSizeOverride
     );
-  }, [pilotWithBases, battle.sectorId, battle.kind, battle.sourceId, adminConfig]);
+    if (
+      !baseView.enemy.hasCommittingBase &&
+      effectiveSizeOverride === null &&
+      typeof battle.enemySize === 'number' &&
+      battle.enemySize > 0
+    ) {
+      return {
+        ...baseView,
+        enemy: {
+          ...baseView.enemy,
+          nonBaseCount: battle.enemySize,
+          totalInBattle: battle.enemySize,
+        },
+      };
+    }
+    return baseView;
+  }, [
+    pilotWithBases,
+    battle.sectorId,
+    battle.kind,
+    battle.sourceId,
+    battle.enemySize,
+    effectiveSizeOverride,
+    adminConfig,
+  ]);
   const forceCommitPanelBlock =
     forceCommitView &&
     forceCommitView.switchOn &&
@@ -941,6 +970,7 @@ export function PrestageDialog({
         view={forceCommitView}
         intelLevel={enemyIntelLevel}
         compact={isPhonePortrait}
+        enemyFactionName={enemyNationName}
       />
     ) : null;
 
