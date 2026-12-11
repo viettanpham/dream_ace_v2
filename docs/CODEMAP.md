@@ -1324,4 +1324,10 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/i18n/vi.ts — BR-7 added `command.fund.{kind,sentence}.evacuation` and `worldNews.{capture*,takeover_*}` Vietnamese strings
 - src/i18n/en.ts — BR-7 added English parity for `command.fund.{kind,sentence}.evacuation` and `worldNews.{capture*,takeover_*}`
 - src/engine/__tests__/baseCaptureBr7.test.ts — BR-7 5 tests (assault LOST + enemy treasuryCr + 30%/30% siege, raid loss -> nationFund +20% + ledger, takeover regen/steps/auto/early-end summary, fading DEF/EVA day 1 vs day 10 & attacker 0, allied capital guard & legacy v16 save load)
-
+- src/types/game.ts — BR-7b replaced `BaseCaptureTakeoverConfig.firstStepPct` with `chargePct` & `autoUsePct` (`stepsUsed` unchanged)
+- src/engine/baseCapture.ts — BR-7b banked takeover charges (`getTakeoverChargePct`, `getTakeoverChargesArrived`, `getTakeoverChargesAvailable`, `getTakeoverNextChargeDay`), press (`no_charge`/`already_full`), daily auto-use loop for both factions + `unusedCharges`, and updated `getTakeoverView`
+- src/utils/worldNewsFormat.ts — BR-7b appended `worldNews.takeover_unused_suffix` to `done_early`/`done_timeout` summary news when `unusedCharges > 0`
+- src/i18n/vi.ts — BR-7b added `worldNews.takeover_unused_suffix` Vietnamese string
+- src/i18n/en.ts — BR-7b added `worldNews.takeover_unused_suffix` English string
+- src/engine/__tests__/baseSiegeA.test.ts — BR-7b updated stale post-capture full-pool expectations (lines 99-101, 314-315) to BR-7 30%/30% rule
+- src/engine/__tests__/baseCaptureBr7.test.ts — BR-7b replaced old test (c) with 5 banked-charges tests (arrivals/banking, press/errors, auto-use both sides & disable, end/unusedCharges/chargePct 20, legacy firstStepPct & stepsUsed save sanitize)

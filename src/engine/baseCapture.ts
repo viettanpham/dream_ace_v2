@@ -42,7 +42,8 @@ export const DEFAULT_BASE_CAPTURE_CONFIG: BaseCaptureConfig = {
     days: 10,
     regenPctPerDay: 10,
     steps: 3,
-    firstStepPct: 20,
+    chargePct: 13.3,
+    autoUsePct: 70,
     defPct: 15,
     evaPct: 9,
   },
@@ -118,10 +119,8 @@ export function sanitizeBaseCaptureConfig(
         def.takeover.regenPctPerDay
       ),
       steps: clampNonNegInt(rawTakeover.steps, def.takeover.steps),
-      firstStepPct: clampPct(
-        rawTakeover.firstStepPct,
-        def.takeover.firstStepPct
-      ),
+      chargePct: clampPct(rawTakeover.chargePct, def.takeover.chargePct),
+      autoUsePct: clampPct(rawTakeover.autoUsePct, def.takeover.autoUsePct),
       defPct: clampNonNegNum(rawTakeover.defPct, def.takeover.defPct),
       evaPct: clampNonNegNum(rawTakeover.evaPct, def.takeover.evaPct),
     },
@@ -552,18 +551,80 @@ export function getTakeoverStepOpenDay(
 }
 
 /**
- * Super-repair percentage for step `k` (1..steps) of max HP AND of max shield.
- * Formula: firstStepPct * (steps - k + 1) / steps. Defaults (20, 3) -> 20, 13.33..., 6.66...
+ * BR-7b ITEM 2: Equal repair percentage (0-100) for every takeover super-repair charge.
  */
-export function getTakeoverStepPct(
-  stepIndex1Based: number,
-  firstStepPct: number,
+export function getTakeoverChargePct(
+  cfg?: Partial<BaseCaptureConfig> | BaseCaptureTakeoverConfig | null
+): number {
+  if (!cfg || typeof cfg !== 'object') {
+    return DEFAULT_BASE_CAPTURE_CONFIG.takeover.chargePct;
+  }
+  if ('chargePct' in cfg) {
+    return clampPct(
+      (cfg as Partial<BaseCaptureTakeoverConfig>).chargePct,
+      DEFAULT_BASE_CAPTURE_CONFIG.takeover.chargePct
+    );
+  }
+  return sanitizeBaseCaptureConfig(cfg).takeover.chargePct;
+}
+
+/**
+ * BR-7b ITEM 2: Number of charges arrived by 1-based takeover day `dayIndex` (capped 0..steps).
+ */
+export function getTakeoverChargesArrived(
+  dayIndex: number,
+  days: number,
+  steps: number
+): number {
+  const safeDays = Math.max(0, Math.floor(days));
+  const safeSteps = Math.max(0, Math.floor(steps));
+  const d = Math.floor(dayIndex);
+  if (safeDays <= 0 || safeSteps <= 0 || d < 1) return 0;
+  let arrived = 0;
+  for (let k = 1; k <= safeSteps; k++) {
+    const openDay = getTakeoverStepOpenDay(k, safeDays, safeSteps);
+    if (openDay !== null && openDay <= d) {
+      arrived += 1;
+    }
+  }
+  return Math.min(safeSteps, arrived);
+}
+
+/**
+ * BR-7b ITEM 2: Available banked charges on `dayIndex` = arrived - stepsUsed, clamped 0..steps.
+ */
+export function getTakeoverChargesAvailable(
+  dayIndex: number,
+  stepsUsed: number,
+  days: number,
   steps: number
 ): number {
   const safeSteps = Math.max(0, Math.floor(steps));
-  const k = Math.floor(stepIndex1Based);
-  if (safeSteps <= 0 || k < 1 || k > safeSteps) return 0;
-  return (Math.max(0, firstStepPct) * (safeSteps - k + 1)) / safeSteps;
+  if (safeSteps <= 0) return 0;
+  const arrived = getTakeoverChargesArrived(dayIndex, days, safeSteps);
+  const used = Math.max(0, Math.floor(stepsUsed));
+  return Math.max(0, Math.min(safeSteps, arrived - used));
+}
+
+/**
+ * BR-7b ITEM 5: 1-based takeover day index of the next charge arrival strictly after `dayIndex`, or null.
+ */
+export function getTakeoverNextChargeDay(
+  dayIndex: number,
+  days: number,
+  steps: number
+): number | null {
+  const safeDays = Math.max(0, Math.floor(days));
+  const safeSteps = Math.max(0, Math.floor(steps));
+  const d = Math.floor(dayIndex);
+  if (safeDays <= 0 || safeSteps <= 0) return null;
+  for (let k = 1; k <= safeSteps; k++) {
+    const openDay = getTakeoverStepOpenDay(k, safeDays, safeSteps);
+    if (openDay !== null && openDay > d) {
+      return openDay;
+    }
+  }
+  return null;
 }
 
 export type TakeoverRepairMode = 'player' | 'auto';
@@ -573,8 +634,8 @@ export type TakeoverRepairFailReason =
   | 'no_takeover'
   | 'not_allied'
   | 'expired'
-  | 'no_steps_left'
-  | 'not_open_yet';
+  | 'no_charge'
+  | 'already_full';
 
 export interface TakeoverRepairOptions {
   baseCaptureCfg?: Partial<BaseCaptureConfig> | null;
@@ -595,9 +656,10 @@ export interface TakeoverRepairResult {
 }
 
 /**
- * BR-7 ITEM 3: Applies the next super-repair step (stepsUsed + 1) for a base in takeover.
- * - `mode === 'player'`: requires allied base and step open today (`d >= openDay`).
- * - If both HP and shield are already at max: skipped silently (counts as used, no log).
+ * BR-7b ITEM 3: Uses 1 banked super-repair charge for a base in takeover.
+ * - Requires available > 0 (else `'no_charge'`).
+ * - `mode === 'player'`: our (allied) base only, any time while takeover is running.
+ * - If both HP and shield are already full: returns `'already_full'`, charge NOT consumed, nothing logged.
  */
 export function applyTakeoverRepairStep(
   pilot: PilotAccount,
@@ -625,18 +687,14 @@ export function applyTakeoverRepairStep(
     return { ok: false, reason: 'expired' };
   }
 
-  const nextStep = takeover.stepsUsed + 1;
-  if (nextStep > cfg.takeover.steps) {
-    return { ok: false, reason: 'no_steps_left' };
-  }
-
-  const openDay = getTakeoverStepOpenDay(
-    nextStep,
+  const available = getTakeoverChargesAvailable(
+    d,
+    takeover.stepsUsed,
     cfg.takeover.days,
     cfg.takeover.steps
   );
-  if (openDay === null || d < openDay) {
-    return { ok: false, reason: 'not_open_yet' };
+  if (available <= 0) {
+    return { ok: false, reason: 'no_charge' };
   }
 
   const sector = getMapNodeById(sectorId) ?? getSectorById(sectorId);
@@ -648,40 +706,15 @@ export function applyTakeoverRepairStep(
     opts?.baseTypesCfg,
     sector.baseTypeVariant
   );
-  const stepPct = getTakeoverStepPct(
-    nextStep,
-    cfg.takeover.firstStepPct,
-    cfg.takeover.steps
-  );
 
-  // If both HP and shield are already full, skip silently (counts as used, no log).
   if (siege.hp >= siege.maxHp && siege.shield >= siege.maxShield) {
-    const nextBase: BaseRuntimeState = {
-      ...baseState,
-      takeover: {
-        ...takeover,
-        stepsUsed: nextStep,
-      },
-    };
-    const nextPilot: PilotAccount = {
-      ...pilot,
-      baseStates: {
-        ...pilot.baseStates,
-        [sectorId]: nextBase,
-      },
-    };
-    return {
-      ok: true,
-      skipped: true,
-      pilot: nextPilot,
-      news: [],
-      step: nextStep,
-      stepPct: round2(stepPct),
-    };
+    return { ok: false, reason: 'already_full' };
   }
 
-  const hpGain = Math.round((siege.maxHp * stepPct) / 100);
-  const shieldGain = Math.round((siege.maxShield * stepPct) / 100);
+  const chargePct = getTakeoverChargePct(cfg);
+  const nextUsed = takeover.stepsUsed + 1;
+  const hpGain = Math.round((siege.maxHp * chargePct) / 100);
+  const shieldGain = Math.round((siege.maxShield * chargePct) / 100);
   const nextHp = Math.min(siege.maxHp, siege.hp + hpGain);
   const nextShield = Math.min(siege.maxShield, siege.shield + shieldGain);
 
@@ -695,7 +728,7 @@ export function applyTakeoverRepairStep(
     },
     takeover: {
       ...takeover,
-      stepsUsed: nextStep,
+      stepsUsed: nextUsed,
     },
   };
 
@@ -706,11 +739,11 @@ export function applyTakeoverRepairStep(
     params: {
       scope: 'base',
       phase: 'step',
-      step: nextStep,
+      step: nextUsed,
       totalSteps: cfg.takeover.steps,
-      hpPct: Math.round(stepPct),
-      shieldPct: Math.round(stepPct),
-      stepPct: round2(stepPct),
+      hpPct: Math.round(chargePct),
+      shieldPct: Math.round(chargePct),
+      stepPct: round2(chargePct),
       mode,
     },
   };
@@ -734,8 +767,8 @@ export function applyTakeoverRepairStep(
     skipped: false,
     pilot: nextPilot,
     news: [entry],
-    step: nextStep,
-    stepPct: round2(stepPct),
+    step: nextUsed,
+    stepPct: round2(chargePct),
   };
 }
 
@@ -746,13 +779,13 @@ export interface TakeoverDailyTickResult {
 }
 
 /**
- * BR-7 ITEM 3: Daily takeover tick called at the START of `runLifeUpdate` BEFORE clashes.
- * For each base with active `takeover`:
- * 1. Settles any unpressed step whose opening day ended (`openDay < d`) automatically (log "tự động").
- * 2. First check at start of day `d`: if HP and shield are both at max -> end now (one summary log).
- * 3. If `d > days` -> end now (one timeout summary log).
- * 4. Else apply passive daily regen (+regenPctPerDay% of max HP and max shield, clamped).
- *    For non-allied bases, auto-press any step opening today (`openDay <= d`).
+ * BR-7b ITEM 4: Daily takeover tick called at the START of `runLifeUpdate` BEFORE clashes.
+ * Order for each base with active `takeover`:
+ * 1. End if HP and shield are both full at day start (one 'nation' summary log with `unusedCharges`).
+ * 2. End on timeout (`d > days`) (one 'nation' summary log with `unusedCharges`).
+ * 3. Passive daily regen (+regenPctPerDay% of max HP and max shield, clamped).
+ * 4. Auto-use banked charges for EVERY base (both allied and hostile): while available > 0,
+ *    autoUsePct > 0, avg(HP%, shield%) < autoUsePct, and not both full -> consume 1 charge (mode 'auto').
  */
 export function tickTakeoversForDay(
   pilot: PilotAccount,
@@ -770,7 +803,7 @@ export function tickTakeoversForDay(
   const emittedNews: WorldNewsEntry[] = [];
   let changed = false;
 
-  const { days, regenPctPerDay, steps, firstStepPct } = cfg.takeover;
+  const { days, regenPctPerDay, steps, chargePct, autoUsePct } = cfg.takeover;
 
   for (const [sectorId, rawBase] of Object.entries(baseStates)) {
     const takeover = rawBase?.takeover;
@@ -801,42 +834,14 @@ export function tickTakeoversForDay(
     const maxShield = siege.maxShield;
     let stepsUsed = takeover.stepsUsed;
 
-    // 1. Auto-apply any unpressed step whose opening day has ended (openDay < d).
-    while (stepsUsed < steps) {
-      const k = stepsUsed + 1;
-      const openDay = getTakeoverStepOpenDay(k, days, steps);
-      if (openDay === null || openDay >= d) break;
-      const stepPct = getTakeoverStepPct(k, firstStepPct, steps);
-      stepsUsed = k;
-      if (curHp >= maxHp && curShield >= maxShield) {
-        // Skipped silently (counts as used, no log).
-        continue;
-      }
-      curHp = Math.min(maxHp, curHp + Math.round((maxHp * stepPct) / 100));
-      curShield = Math.min(
-        maxShield,
-        curShield + Math.round((maxShield * stepPct) / 100)
-      );
-      const stepDay = Math.max(0, takeover.startDay + openDay - 1);
-      emittedNews.push({
-        day: stepDay,
-        kind: 'takeover',
-        sectorId,
-        params: {
-          scope: 'base',
-          phase: 'step',
-          step: k,
-          totalSteps: steps,
-          hpPct: Math.round(stepPct),
-          shieldPct: Math.round(stepPct),
-          stepPct: round2(stepPct),
-          mode: 'auto',
-        },
-      });
-    }
-
-    // 2. First check: HP and shield both at max -> end takeover now with ONE summary log.
+    // 1. End if HP and shield are both full at day start (one summary log).
     if (curHp >= maxHp && curShield >= maxShield) {
+      const unusedCharges = getTakeoverChargesAvailable(
+        Math.min(d, days),
+        stepsUsed,
+        days,
+        steps
+      );
       const { takeover: _clearedTakeover, ...restBase } = rawBase;
       nextBaseStates[sectorId] = {
         ...restBase,
@@ -854,14 +859,21 @@ export function tickTakeoversForDay(
           elapsedDays: Math.max(1, d - 1),
           hpPct: 100,
           shieldPct: 100,
+          unusedCharges,
         },
       });
       changed = true;
       continue;
     }
 
-    // 3. End when d > days (timeout summary log).
+    // 2. End on timeout (d > days) (one summary log).
     if (days <= 0 || d > days) {
+      const unusedCharges = getTakeoverChargesAvailable(
+        days,
+        stepsUsed,
+        days,
+        steps
+      );
       const { takeover: _clearedTakeover, ...restBase } = rawBase;
       const hpPct = maxHp > 0 ? Math.round((curHp / maxHp) * 100) : 100;
       const shieldPct =
@@ -882,33 +894,37 @@ export function tickTakeoversForDay(
           maxDays: days,
           hpPct,
           shieldPct,
+          unusedCharges,
         },
       });
       changed = true;
       continue;
     }
 
-    // 4. Passive daily regen (+regenPctPerDay% of max HP and max shield, clamped).
+    // 3. Passive daily regen (+regenPctPerDay% of max HP and max shield, clamped).
     const hpRegen = Math.round((maxHp * regenPctPerDay) / 100);
     const shieldRegen = Math.round((maxShield * regenPctPerDay) / 100);
     curHp = Math.min(maxHp, curHp + hpRegen);
     curShield = Math.min(maxShield, curShield + shieldRegen);
 
-    // 5. Enemy (non-allied) side auto-presses any step open today (openDay <= d).
-    if (rawBase.faction !== 'allied') {
-      while (stepsUsed < steps) {
-        const k = stepsUsed + 1;
-        const openDay = getTakeoverStepOpenDay(k, days, steps);
-        if (openDay === null || openDay > d) break;
-        const stepPct = getTakeoverStepPct(k, firstStepPct, steps);
-        stepsUsed = k;
-        if (curHp >= maxHp && curShield >= maxShield) {
-          continue;
-        }
-        curHp = Math.min(maxHp, curHp + Math.round((maxHp * stepPct) / 100));
+    // 4. Local base command auto-uses banked charges (both allied and hostile) when avg(HP%, shield%) < autoUsePct.
+    if (autoUsePct > 0) {
+      const getAvgPct = (): number => {
+        const hpRatioPct = maxHp > 0 ? (curHp / maxHp) * 100 : 100;
+        const shieldRatioPct =
+          maxShield > 0 ? (curShield / maxShield) * 100 : 100;
+        return (hpRatioPct + shieldRatioPct) / 2;
+      };
+      while (
+        getTakeoverChargesAvailable(d, stepsUsed, days, steps) > 0 &&
+        !(curHp >= maxHp && curShield >= maxShield) &&
+        getAvgPct() < autoUsePct
+      ) {
+        stepsUsed += 1;
+        curHp = Math.min(maxHp, curHp + Math.round((maxHp * chargePct) / 100));
         curShield = Math.min(
           maxShield,
-          curShield + Math.round((maxShield * stepPct) / 100)
+          curShield + Math.round((maxShield * chargePct) / 100)
         );
         emittedNews.push({
           day: safeDay,
@@ -917,11 +933,11 @@ export function tickTakeoversForDay(
           params: {
             scope: 'base',
             phase: 'step',
-            step: k,
+            step: stepsUsed,
             totalSteps: steps,
-            hpPct: Math.round(stepPct),
-            shieldPct: Math.round(stepPct),
-            stepPct: round2(stepPct),
+            hpPct: Math.round(chargePct),
+            shieldPct: Math.round(chargePct),
+            stepPct: round2(chargePct),
             mode: 'auto',
           },
         });
@@ -1036,33 +1052,42 @@ export interface TakeoverView {
   daysLeft: number;
   stepsUsed: number;
   steps: number;
-  nextStepDay: number | null;
+  chargesAvailable: number;
+  chargesMax: number;
+  chargePct: number;
+  nextChargeDay: number | null;
+  autoUsePct: number;
   canPressNow: boolean;
-  nextStepPct: number;
   defPct: number;
   evaPct: number;
 }
 
 /**
- * BR-7 ITEM 5: Read helper for BR-8 UI showing takeover status, step schedule, and current fading DEF/EVA.
+ * BR-7b ITEM 5: Read helper for BR-8 UI showing takeover status, banked charges, and current fading DEF/EVA.
  */
 export function getTakeoverView(
   pilot: PilotAccount,
   sectorId: string,
   baseCaptureCfg?: Partial<BaseCaptureConfig> | null,
-  dayOverride?: number
+  dayOverride?: number,
+  baseSiegeCfg?: Partial<BaseSiegeConfig> | null,
+  baseLifeCfg?: Partial<BaseLifeConfig> | null,
+  baseTypesCfg?: Partial<BaseTypesConfig> | null
 ): TakeoverView {
   const cfg = sanitizeBaseCaptureConfig(baseCaptureCfg);
-  const { days, steps, firstStepPct } = cfg.takeover;
+  const { days, steps, chargePct, autoUsePct } = cfg.takeover;
   const inactive: TakeoverView = {
     active: false,
     dayIndex: 0,
     daysLeft: 0,
     stepsUsed: 0,
     steps,
-    nextStepDay: null,
+    chargesAvailable: 0,
+    chargesMax: steps,
+    chargePct: round2(chargePct),
+    nextChargeDay: null,
+    autoUsePct: round2(autoUsePct),
     canPressNow: false,
-    nextStepPct: 0,
     defPct: 0,
     evaPct: 0,
   };
@@ -1084,18 +1109,26 @@ export function getTakeoverView(
   const bonus = getTakeoverBattleBonus(pilot, sectorId, cfg, day);
   const daysLeft = Math.max(0, days - dayIndex + 1);
   const stepsUsed = Math.max(0, Math.min(steps, takeover.stepsUsed));
-  const nextStep = stepsUsed + 1 <= steps ? stepsUsed + 1 : null;
-  const nextStepDay =
-    nextStep !== null ? getTakeoverStepOpenDay(nextStep, days, steps) : null;
-  const nextStepPct =
-    nextStep !== null
-      ? round2(getTakeoverStepPct(nextStep, firstStepPct, steps))
-      : 0;
+  const chargesAvailable = getTakeoverChargesAvailable(
+    dayIndex,
+    stepsUsed,
+    days,
+    steps
+  );
+  const nextChargeDay = getTakeoverNextChargeDay(dayIndex, days, steps);
+
+  const sector = getMapNodeById(sectorId) ?? getSectorById(sectorId);
+  const siege = getBaseSiege(
+    baseState,
+    sector.baseType,
+    baseSiegeCfg,
+    baseLifeCfg,
+    baseTypesCfg,
+    sector.baseTypeVariant
+  );
+  const isBothFull = siege.hp >= siege.maxHp && siege.shield >= siege.maxShield;
   const canPressNow =
-    baseState.faction === 'allied' &&
-    nextStep !== null &&
-    nextStepDay !== null &&
-    dayIndex >= nextStepDay;
+    baseState.faction === 'allied' && chargesAvailable > 0 && !isBothFull;
 
   return {
     active: true,
@@ -1103,9 +1136,12 @@ export function getTakeoverView(
     daysLeft,
     stepsUsed,
     steps,
-    nextStepDay,
+    chargesAvailable,
+    chargesMax: steps,
+    chargePct: round2(chargePct),
+    nextChargeDay,
+    autoUsePct: round2(autoUsePct),
     canPressNow,
-    nextStepPct,
     defPct: bonus?.defPct ?? 0,
     evaPct: bonus?.evaPct ?? 0,
   };

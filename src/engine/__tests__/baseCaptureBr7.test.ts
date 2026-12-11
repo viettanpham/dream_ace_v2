@@ -8,13 +8,17 @@ import {
 } from '../baseBuffs';
 import {
   applyBaseOwnerChange,
+  applyTakeoverRepairStep,
   DEFAULT_BASE_CAPTURE_CONFIG,
+  getTakeoverChargePct,
+  getTakeoverChargesAvailable,
   getTakeoverStepOpenDay,
-  getTakeoverStepPct,
   getTakeoverView,
+  sanitizeBaseCaptureConfig,
+  tickTakeoversForDay,
 } from '../baseCapture';
 import { resolveClashesForDay } from '../baseClashes';
-import { initBaseLife, runLifeUpdate } from '../baseLife';
+import { initBaseLife } from '../baseLife';
 import { DEFAULT_BASE_LIFE_CONFIG } from '../baseLifeConfig';
 import { DEFAULT_BASE_SIEGE_CONFIG, getBaseSiege } from '../baseSiege';
 import { createInitialBattleState } from '../combat';
@@ -23,6 +27,8 @@ import {
   applyBattleBaseConsequences,
 } from '../mapWorld';
 import { createFreshCampaignState, migrateSaveData } from '../migration';
+import { translate } from '../../i18n';
+import { formatWorldNewsParts } from '../../utils/worldNewsFormat';
 
 function makeSeededRng(seed: number): () => number {
   let s = seed >>> 0;
@@ -187,133 +193,417 @@ describe('TASK BR-7 — Base owner change (LOST + evacuation + takeover)', () =>
     expect(evacLedger?.amount).toBe(2_000);
   });
 
-  it('(c) takeover: regen 10%/day, steps open days 1/4/7 with 20/13,3/6,7 %, unpressed step auto-applies at end of its day, full HP+shield ends takeover next day start with one summary log', () => {
+  it('(c1 / BR-7b a) charges arrive on days 1/4/7 and bank (day 5 none used = 2 available; never above 3)', () => {
     expect([1, 2, 3].map((k) => getTakeoverStepOpenDay(k, 10, 3))).toEqual([
       1, 4, 7,
     ]);
-    const pcts = [1, 2, 3].map((k) =>
-      Number(getTakeoverStepPct(k, 20, 3).toFixed(1))
-    );
-    expect(pcts).toEqual([20, 13.3, 6.7]);
+    expect(getTakeoverChargePct(DEFAULT_BASE_CAPTURE_CONFIG)).toBe(13.3);
+    expect(getTakeoverChargesAvailable(1, 0, 10, 3)).toBe(1);
+    expect(getTakeoverChargesAvailable(3, 0, 10, 3)).toBe(1);
+    expect(getTakeoverChargesAvailable(4, 0, 10, 3)).toBe(2);
+    expect(getTakeoverChargesAvailable(5, 0, 10, 3)).toBe(2);
+    expect(getTakeoverChargesAvailable(7, 0, 10, 3)).toBe(3);
+    expect(getTakeoverChargesAvailable(10, 0, 10, 3)).toBe(3);
+    expect(getTakeoverChargesAvailable(25, 0, 10, 3)).toBe(3);
+    expect(getTakeoverChargesAvailable(5, 1, 10, 3)).toBe(1);
+    expect(getTakeoverChargesAvailable(1, 1, 10, 3)).toBe(0);
 
     const fresh = createFreshCampaignState();
-    const lifeCfg: BaseLifeConfig = {
-      ...DEFAULT_BASE_LIFE_CONFIG,
-      switches: {
-        ...DEFAULT_BASE_LIFE_CONFIG.switches,
-        life: true,
-        clashes: false,
+    const targetNode = getMapNodes().find(
+      (n) => fresh.pilot.baseStates[n.id]?.faction === 'allied'
+    )!;
+    const pilotDay5: PilotAccount = {
+      ...fresh.pilot,
+      worldClock: { ...fresh.pilot.worldClock, worldDay: 14 },
+      baseStates: {
+        ...fresh.pilot.baseStates,
+        [targetNode.id]: {
+          ...fresh.pilot.baseStates[targetNode.id],
+          faction: 'allied',
+          siegeHp: 300,
+          siegeShield: 300,
+          takeover: { faction: 'allied', startDay: 10, stepsUsed: 0 },
+        },
       },
     };
-    const initialized = initBaseLife(fresh.pilot, lifeCfg, makeSeededRng(21));
-    const targetNode = getMapNodes().find(
-      (n) => initialized.baseStates[n.id]?.faction === 'hostile'
+    const view = getTakeoverView(
+      pilotDay5,
+      targetNode.id,
+      DEFAULT_BASE_CAPTURE_CONFIG,
+      14
+    );
+    expect(view.active).toBe(true);
+    expect(view.dayIndex).toBe(5);
+    expect(view.chargesAvailable).toBe(2);
+    expect(view.chargesMax).toBe(3);
+    expect(view.chargePct).toBe(13.3);
+    expect(view.nextChargeDay).toBe(7);
+    expect(view.autoUsePct).toBe(70);
+    expect(view.canPressNow).toBe(true);
+  });
+
+  it('(c2 / BR-7b b) press: consumes 1 (+13.3% HP & shield of max); 0 charges -> no_charge; both full -> already_full not consumed; enemy base player press -> not_allied', () => {
+    const fresh = createFreshCampaignState();
+    const alliedNode = getMapNodes().find(
+      (n) => fresh.pilot.baseStates[n.id]?.faction === 'allied'
+    )!;
+    const hostileNode = getMapNodes().find(
+      (n) => fresh.pilot.baseStates[n.id]?.faction === 'hostile'
     )!;
     const startDay = 10;
 
-    let pilot: PilotAccount = {
-      ...initialized,
-      worldClock: { ...initialized.worldClock, worldDay: startDay },
-      worldNews: [],
-    };
-    const capRes = applyBaseOwnerChange(
-      pilot,
-      targetNode.id,
-      'allied',
-      startDay,
-      'assault',
-      {
-        baseCaptureCfg: DEFAULT_BASE_CAPTURE_CONFIG,
-        baseSiegeCfg: DEFAULT_BASE_SIEGE_CONFIG,
-        baseLifeCfg: lifeCfg,
-        baseTypesCfg: fresh.adminConfig.baseTypes,
-        baseBuffsCfg: DEFAULT_BASE_BUFFS_CONFIG,
-        nationCfg: fresh.adminConfig.nation,
-      }
-    );
-    pilot = capRes.pilot;
-
-    const maxHp = capRes.newMaxHp;
-    const maxShield = capRes.newMaxShield;
-    expect(pilot.baseStates[targetNode.id].siegeHp).toBe(Math.round(maxHp * 0.3));
-    expect(pilot.baseStates[targetNode.id].siegeShield).toBe(
-      Math.round(maxShield * 0.3)
-    );
-
-    const viewDay1 = getTakeoverView(
-      pilot,
-      targetNode.id,
-      DEFAULT_BASE_CAPTURE_CONFIG,
-      startDay
-    );
-    expect(viewDay1.active).toBe(true);
-    expect(viewDay1.dayIndex).toBe(1);
-    expect(viewDay1.canPressNow).toBe(true);
-    expect(viewDay1.nextStepDay).toBe(1);
-    expect(viewDay1.nextStepPct).toBe(20);
-
-    // Day 2 (startDay + 1): player left step 1 unpressed on day 1 -> auto-applies (+20%) at end of day 1, then +10% regen -> 60%/60%
-    const r2 = runLifeUpdate(
-      pilot,
-      lifeCfg,
-      startDay + 1,
-      makeSeededRng(22),
+    const alliedSiege = getBaseSiege(
+      fresh.pilot.baseStates[alliedNode.id],
+      alliedNode.baseType,
       DEFAULT_BASE_SIEGE_CONFIG,
-      fresh.adminConfig.worldTime,
-      fresh.adminConfig.nation,
-      DEFAULT_BASE_BUFFS_CONFIG,
+      DEFAULT_BASE_LIFE_CONFIG,
+      fresh.adminConfig.baseTypes,
+      alliedNode.baseTypeVariant
+    );
+    const startHp = Math.round(alliedSiege.maxHp * 0.3);
+    const startShield = Math.round(alliedSiege.maxShield * 0.3);
+
+    const pilot: PilotAccount = {
+      ...fresh.pilot,
+      worldClock: { ...fresh.pilot.worldClock, worldDay: startDay },
+      worldNews: [],
+      baseStates: {
+        ...fresh.pilot.baseStates,
+        [alliedNode.id]: {
+          ...fresh.pilot.baseStates[alliedNode.id],
+          faction: 'allied',
+          siegeHp: startHp,
+          siegeShield: startShield,
+          siegeMaxSnapshot: { hp: alliedSiege.maxHp, shield: alliedSiege.maxShield },
+          takeover: { faction: 'allied', startDay, stepsUsed: 0 },
+        },
+        [hostileNode.id]: {
+          ...fresh.pilot.baseStates[hostileNode.id],
+          faction: 'hostile',
+          siegeHp: 300,
+          siegeShield: 300,
+          takeover: { faction: 'hostile', startDay, stepsUsed: 0 },
+        },
+      },
+    };
+
+    const opts = {
+      baseCaptureCfg: DEFAULT_BASE_CAPTURE_CONFIG,
+      baseSiegeCfg: DEFAULT_BASE_SIEGE_CONFIG,
+      baseLifeCfg: DEFAULT_BASE_LIFE_CONFIG,
+      baseTypesCfg: fresh.adminConfig.baseTypes,
+    };
+
+    // Enemy base player press -> 'not_allied'
+    const enemyRes = applyTakeoverRepairStep(
+      pilot,
+      hostileNode.id,
+      startDay,
+      'player',
+      opts
+    );
+    expect(enemyRes.ok).toBe(false);
+    expect(enemyRes.reason).toBe('not_allied');
+
+    // Allied base press on day 1 -> consumes 1, +13.3% max HP & max shield
+    const okRes = applyTakeoverRepairStep(
+      pilot,
+      alliedNode.id,
+      startDay,
+      'player',
+      opts
+    );
+    expect(okRes.ok).toBe(true);
+    expect(okRes.step).toBe(1);
+    expect(okRes.stepPct).toBe(13.3);
+    expect(okRes.pilot!.baseStates[alliedNode.id].takeover?.stepsUsed).toBe(1);
+    expect(okRes.pilot!.baseStates[alliedNode.id].siegeHp).toBe(
+      startHp + Math.round((alliedSiege.maxHp * 13.3) / 100)
+    );
+    expect(okRes.pilot!.baseStates[alliedNode.id].siegeShield).toBe(
+      startShield + Math.round((alliedSiege.maxShield * 13.3) / 100)
+    );
+
+    // 0 charges left on day 1 -> 'no_charge'
+    const noChargeRes = applyTakeoverRepairStep(
+      okRes.pilot!,
+      alliedNode.id,
+      startDay,
+      'player',
+      opts
+    );
+    expect(noChargeRes.ok).toBe(false);
+    expect(noChargeRes.reason).toBe('no_charge');
+
+    // Both HP & shield full on day 4 (charge 2 available) -> 'already_full', NOT consumed, nothing logged
+    const fullPilot: PilotAccount = {
+      ...okRes.pilot!,
+      worldNews: [],
+      baseStates: {
+        ...okRes.pilot!.baseStates,
+        [alliedNode.id]: {
+          ...okRes.pilot!.baseStates[alliedNode.id],
+          siegeHp: alliedSiege.maxHp,
+          siegeShield: alliedSiege.maxShield,
+        },
+      },
+    };
+    const fullView = getTakeoverView(
+      fullPilot,
+      alliedNode.id,
       DEFAULT_BASE_CAPTURE_CONFIG,
+      startDay + 3,
+      DEFAULT_BASE_SIEGE_CONFIG,
+      DEFAULT_BASE_LIFE_CONFIG,
       fresh.adminConfig.baseTypes
     );
-    pilot = r2.pilot;
-    const step1AutoLog = r2.news.find(
-      (n) =>
-        n.kind === 'takeover' &&
-        n.params?.scope === 'base' &&
-        n.params?.phase === 'step' &&
-        n.params?.step === 1 &&
-        n.params?.mode === 'auto'
-    );
-    expect(step1AutoLog).toBeTruthy();
-    expect(pilot.baseStates[targetNode.id].takeover?.stepsUsed).toBe(1);
-    expect(pilot.baseStates[targetNode.id].siegeHp).toBe(
-      Math.round(maxHp * 0.3) +
-        Math.round(maxHp * 0.2) +
-        Math.round(maxHp * 0.1)
-    );
+    expect(fullView.chargesAvailable).toBe(1);
+    expect(fullView.canPressNow).toBe(false);
 
-    // Advance days 3, 4, 5, 6:
-    // Day 3 (d=3): +10% -> 70%
-    // Day 4 (d=4): +10% -> 80% (step 2 opens on day 4)
-    // Day 5 (d=5): unpressed step 2 auto-applies (+13.33% -> 93.3%) + regen (+10% -> clamped to 100%/100%)
-    // Day 6 (d=6): first check sees HP & shield both at max -> ends takeover with ONE summary log!
-    let summaryLogs = 0;
-    for (let offset = 2; offset <= 6; offset++) {
-      const r = runLifeUpdate(
-        pilot,
-        lifeCfg,
-        startDay + offset,
-        makeSeededRng(22 + offset),
+    const fullRes = applyTakeoverRepairStep(
+      fullPilot,
+      alliedNode.id,
+      startDay + 3,
+      'player',
+      opts
+    );
+    expect(fullRes.ok).toBe(false);
+    expect(fullRes.reason).toBe('already_full');
+    expect(fullPilot.baseStates[alliedNode.id].takeover?.stepsUsed).toBe(1);
+    expect(fullPilot.worldNews).toHaveLength(0);
+  });
+
+  it('(c3 / BR-7b c) auto-use: base at 40% avg with 1 charge uses it at daily tick (both allied & enemy), base at 80% keeps it; autoUsePct 0 disables', () => {
+    const fresh = createFreshCampaignState();
+    const alliedNodes = getMapNodes().filter(
+      (n) => fresh.pilot.baseStates[n.id]?.faction === 'allied'
+    );
+    const hostileNode = getMapNodes().find(
+      (n) => fresh.pilot.baseStates[n.id]?.faction === 'hostile'
+    )!;
+    const lowAllied = alliedNodes[0];
+    const highAllied = alliedNodes[1] ?? getMapNodes().find(
+      (n) => n.id !== lowAllied.id && n.id !== hostileNode.id
+    )!;
+    const startDay = 20;
+
+    const getMax = (node: typeof lowAllied) =>
+      getBaseSiege(
+        fresh.pilot.baseStates[node.id],
+        node.baseType,
         DEFAULT_BASE_SIEGE_CONFIG,
-        fresh.adminConfig.worldTime,
-        fresh.adminConfig.nation,
-        DEFAULT_BASE_BUFFS_CONFIG,
-        DEFAULT_BASE_CAPTURE_CONFIG,
-        fresh.adminConfig.baseTypes
+        DEFAULT_BASE_LIFE_CONFIG,
+        fresh.adminConfig.baseTypes,
+        node.baseTypeVariant
       );
-      pilot = r.pilot;
-      summaryLogs += r.news.filter(
+    const lowMax = getMax(lowAllied);
+    const highMax = getMax(highAllied);
+    const enemyMax = getMax(hostileNode);
+
+    // Start at 30% -> after +10% passive regen = 40% avg (< 70%) -> uses 1 charge automatically.
+    // High base starts at 70% -> after +10% passive regen = 80% avg (>= 70%) -> keeps its charge.
+    const basePilot: PilotAccount = {
+      ...fresh.pilot,
+      worldNews: [],
+      baseStates: {
+        ...fresh.pilot.baseStates,
+        [lowAllied.id]: {
+          ...fresh.pilot.baseStates[lowAllied.id],
+          faction: 'allied',
+          siegeHp: Math.round(lowMax.maxHp * 0.3),
+          siegeShield: Math.round(lowMax.maxShield * 0.3),
+          siegeMaxSnapshot: { hp: lowMax.maxHp, shield: lowMax.maxShield },
+          takeover: { faction: 'allied', startDay, stepsUsed: 0 },
+        },
+        [hostileNode.id]: {
+          ...fresh.pilot.baseStates[hostileNode.id],
+          faction: 'hostile',
+          siegeHp: Math.round(enemyMax.maxHp * 0.3),
+          siegeShield: Math.round(enemyMax.maxShield * 0.3),
+          siegeMaxSnapshot: { hp: enemyMax.maxHp, shield: enemyMax.maxShield },
+          takeover: { faction: 'hostile', startDay, stepsUsed: 0 },
+        },
+        [highAllied.id]: {
+          ...fresh.pilot.baseStates[highAllied.id],
+          faction: 'allied',
+          siegeHp: Math.round(highMax.maxHp * 0.7),
+          siegeShield: Math.round(highMax.maxShield * 0.7),
+          siegeMaxSnapshot: { hp: highMax.maxHp, shield: highMax.maxShield },
+          takeover: { faction: 'allied', startDay, stepsUsed: 0 },
+        },
+      },
+    };
+
+    const tickDefault = tickTakeoversForDay(basePilot, startDay, {
+      baseCaptureCfg: DEFAULT_BASE_CAPTURE_CONFIG,
+      baseSiegeCfg: DEFAULT_BASE_SIEGE_CONFIG,
+      baseLifeCfg: DEFAULT_BASE_LIFE_CONFIG,
+      baseTypesCfg: fresh.adminConfig.baseTypes,
+    });
+    expect(tickDefault.pilot.baseStates[lowAllied.id].takeover?.stepsUsed).toBe(1);
+    expect(tickDefault.pilot.baseStates[hostileNode.id].takeover?.stepsUsed).toBe(1);
+    expect(tickDefault.pilot.baseStates[highAllied.id].takeover?.stepsUsed).toBe(0);
+    expect(
+      tickDefault.news.filter(
         (n) =>
           n.kind === 'takeover' &&
-          n.params?.scope === 'nation' &&
-          (n.params?.phase === 'done_early' || n.params?.phase === 'done_timeout')
-      ).length;
-    }
+          n.params?.phase === 'step' &&
+          n.params?.mode === 'auto'
+      )
+    ).toHaveLength(2);
 
-    expect(pilot.baseStates[targetNode.id].takeover).toBeUndefined();
-    expect(pilot.baseStates[targetNode.id].siegeHp).toBe(maxHp);
-    expect(pilot.baseStates[targetNode.id].siegeShield).toBe(maxShield);
-    expect(summaryLogs).toBe(1);
+    // autoUsePct: 0 disables auto-use for both allied and hostile bases
+    const tickDisabled = tickTakeoversForDay(basePilot, startDay, {
+      baseCaptureCfg: {
+        ...DEFAULT_BASE_CAPTURE_CONFIG,
+        takeover: { ...DEFAULT_BASE_CAPTURE_CONFIG.takeover, autoUsePct: 0 },
+      },
+      baseSiegeCfg: DEFAULT_BASE_SIEGE_CONFIG,
+      baseLifeCfg: DEFAULT_BASE_LIFE_CONFIG,
+      baseTypesCfg: fresh.adminConfig.baseTypes,
+    });
+    expect(tickDisabled.pilot.baseStates[lowAllied.id].takeover?.stepsUsed).toBe(0);
+    expect(tickDisabled.pilot.baseStates[hostileNode.id].takeover?.stepsUsed).toBe(0);
+    expect(tickDisabled.pilot.baseStates[highAllied.id].takeover?.stepsUsed).toBe(0);
+  });
+
+  it('(c4 / BR-7b d) end of takeover: unused charges vanish, summary has unusedCharges + text; chargePct 20 changes repair amount', () => {
+    const fresh = createFreshCampaignState();
+    const alliedNode = getMapNodes().find(
+      (n) => fresh.pilot.baseStates[n.id]?.faction === 'allied'
+    )!;
+    const startDay = 10;
+    const siege = getBaseSiege(
+      fresh.pilot.baseStates[alliedNode.id],
+      alliedNode.baseType,
+      DEFAULT_BASE_SIEGE_CONFIG,
+      DEFAULT_BASE_LIFE_CONFIG,
+      fresh.adminConfig.baseTypes,
+      alliedNode.baseTypeVariant
+    );
+
+    const cfg20 = {
+      ...DEFAULT_BASE_CAPTURE_CONFIG,
+      takeover: {
+        ...DEFAULT_BASE_CAPTURE_CONFIG.takeover,
+        chargePct: 20,
+        autoUsePct: 0,
+      },
+    };
+
+    // Press with chargePct: 20 -> +20% of max HP and max shield
+    const startHp = Math.round(siege.maxHp * 0.3);
+    const startShield = Math.round(siege.maxShield * 0.3);
+    const pilotPress: PilotAccount = {
+      ...fresh.pilot,
+      worldNews: [],
+      baseStates: {
+        ...fresh.pilot.baseStates,
+        [alliedNode.id]: {
+          ...fresh.pilot.baseStates[alliedNode.id],
+          faction: 'allied',
+          siegeHp: startHp,
+          siegeShield: startShield,
+          siegeMaxSnapshot: { hp: siege.maxHp, shield: siege.maxShield },
+          takeover: { faction: 'allied', startDay, stepsUsed: 0 },
+        },
+      },
+    };
+    const press20 = applyTakeoverRepairStep(
+      pilotPress,
+      alliedNode.id,
+      startDay,
+      'player',
+      {
+        baseCaptureCfg: cfg20,
+        baseSiegeCfg: DEFAULT_BASE_SIEGE_CONFIG,
+        baseLifeCfg: DEFAULT_BASE_LIFE_CONFIG,
+        baseTypesCfg: fresh.adminConfig.baseTypes,
+      }
+    );
+    expect(press20.ok).toBe(true);
+    expect(press20.stepPct).toBe(20);
+    expect(press20.pilot!.baseStates[alliedNode.id].siegeHp).toBe(
+      startHp + Math.round(siege.maxHp * 0.2)
+    );
+    expect(press20.pilot!.baseStates[alliedNode.id].siegeShield).toBe(
+      startShield + Math.round(siege.maxShield * 0.2)
+    );
+
+    // Timeout on day 11 (startDay + 10) with stepsUsed = 1 -> 2 unused charges vanish, summary reports unusedCharges = 2
+    const endRes = tickTakeoversForDay(press20.pilot!, startDay + 10, {
+      baseCaptureCfg: cfg20,
+      baseSiegeCfg: DEFAULT_BASE_SIEGE_CONFIG,
+      baseLifeCfg: DEFAULT_BASE_LIFE_CONFIG,
+      baseTypesCfg: fresh.adminConfig.baseTypes,
+    });
+    expect(endRes.pilot.baseStates[alliedNode.id].takeover).toBeUndefined();
+    const summary = endRes.news.find(
+      (n) =>
+        n.kind === 'takeover' &&
+        n.params?.scope === 'nation' &&
+        n.params?.phase === 'done_timeout'
+    );
+    expect(summary).toBeTruthy();
+    expect(summary?.params?.unusedCharges).toBe(2);
+
+    const formatted = formatWorldNewsParts(summary!, {
+      lang: 'vi',
+      t: (key, params) => translate('vi', key, params),
+      bands: DEFAULT_BASE_LIFE_CONFIG.security.bands,
+    });
+    expect(formatted.bodyText).toContain(' (còn 2 lượt chưa dùng)');
+
+    const viewAfter = getTakeoverView(
+      endRes.pilot,
+      alliedNode.id,
+      cfg20,
+      startDay + 10
+    );
+    expect(viewAfter.active).toBe(false);
+    expect(viewAfter.chargesAvailable).toBe(0);
+  });
+
+  it('(c5 / BR-7b e) old saved takeover {stepsUsed: 1} and old config with firstStepPct load and sanitize cleanly', () => {
+    const sanitizedCfg = sanitizeBaseCaptureConfig({
+      takeover: {
+        firstStepPct: 20,
+        steps: 3,
+        days: 10,
+      } as unknown as typeof DEFAULT_BASE_CAPTURE_CONFIG.takeover,
+    });
+    expect(sanitizedCfg.takeover.chargePct).toBe(13.3);
+    expect(sanitizedCfg.takeover.autoUsePct).toBe(70);
+    expect('firstStepPct' in sanitizedCfg.takeover).toBe(false);
+
+    const fresh = createFreshCampaignState();
+    const alliedNode = getMapNodes().find(
+      (n) => fresh.pilot.baseStates[n.id]?.faction === 'allied'
+    )!;
+    const legacySave = JSON.parse(JSON.stringify(fresh));
+    legacySave.adminConfig.baseCapture = {
+      switchOn: true,
+      takeover: {
+        switchOn: true,
+        days: 10,
+        steps: 3,
+        firstStepPct: 20,
+      },
+    };
+    legacySave.pilot.baseStates[alliedNode.id].takeover = {
+      faction: 'allied',
+      startDay: 12,
+      stepsUsed: 1,
+    };
+
+    const loaded = migrateSaveData(legacySave, 16);
+    expect(loaded.adminConfig.baseCapture?.takeover.chargePct).toBe(13.3);
+    expect(loaded.adminConfig.baseCapture?.takeover.autoUsePct).toBe(70);
+    expect(loaded.pilot.baseStates[alliedNode.id].takeover).toEqual({
+      faction: 'allied',
+      startDay: 12,
+      stepsUsed: 1,
+    });
   });
 
   it('(d) fading DEF/EVA for the holder on day 1 (+13.5% / +8.1%) and day 10 (0) and nothing for the attacker', () => {

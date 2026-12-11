@@ -6948,6 +6948,7 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
     'Xong tiếp quản {sector} sau {days} ngày: HP {hpPct}%, khiên {shieldPct}%',
   'worldNews.takeover_done_timeout':
     'Hết {days} ngày tiếp quản: HP {hpPct}%, khiên {shieldPct}%',
+  'worldNews.takeover_unused_suffix': ' (còn {count} lượt chưa dùng)',
   'rookieBoost.cardName': 'Thẻ nâng cấp tân binh (huyền thoại)',
   'rookieBoost.cardDesc':
     'Thẻ module chức năng hỗ trợ nâng cấp GEAR lên một cấp nhất định.',

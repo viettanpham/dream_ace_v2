@@ -366,18 +366,36 @@ export function formatWorldNewsParts(
           mode: modeText,
         });
       } else if (phase === 'done_early') {
-        body = t('worldNews.takeover_done_early', {
-          sector,
-          days: Number(params.elapsedDays ?? 1),
-          hpPct: Number(params.hpPct ?? 100),
-          shieldPct: Number(params.shieldPct ?? 100),
-        });
+        const unusedCharges = Math.max(
+          0,
+          Math.floor(Number(params.unusedCharges ?? 0))
+        );
+        const unusedSuffix =
+          unusedCharges > 0
+            ? t('worldNews.takeover_unused_suffix', { count: unusedCharges })
+            : '';
+        body =
+          t('worldNews.takeover_done_early', {
+            sector,
+            days: Number(params.elapsedDays ?? 1),
+            hpPct: Number(params.hpPct ?? 100),
+            shieldPct: Number(params.shieldPct ?? 100),
+          }) + unusedSuffix;
       } else {
-        body = t('worldNews.takeover_done_timeout', {
-          days: Number(params.maxDays ?? 10),
-          hpPct: Number(params.hpPct ?? 0),
-          shieldPct: Number(params.shieldPct ?? 0),
-        });
+        const unusedCharges = Math.max(
+          0,
+          Math.floor(Number(params.unusedCharges ?? 0))
+        );
+        const unusedSuffix =
+          unusedCharges > 0
+            ? t('worldNews.takeover_unused_suffix', { count: unusedCharges })
+            : '';
+        body =
+          t('worldNews.takeover_done_timeout', {
+            days: Number(params.maxDays ?? 10),
+            hpPct: Number(params.hpPct ?? 0),
+            shieldPct: Number(params.shieldPct ?? 0),
+          }) + unusedSuffix;
       }
       break;
     }

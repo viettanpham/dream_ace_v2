@@ -89,7 +89,7 @@ describe('BASE-SIEGE-a — Base Shield & Capture HP pools', () => {
       curPilot = step.pilot;
     }
 
-    // 8th win breaks HP -> flips to allied damaged with FULL pool restored
+    // 8th win breaks HP -> flips to allied damaged and starts takeover at 30%/30% of max
     const wLast = applyBattleBaseConsequences(curPilot, 'border_outpost', true, 'assault');
     expect(wLast.capturedFreshly).toBe(true);
     expect(wLast.siegeResult?.captured).toBe(true);
@@ -97,8 +97,8 @@ describe('BASE-SIEGE-a — Base Shield & Capture HP pools', () => {
     expect(after.faction).toBe('allied');
     expect(after.status).toBe('damaged');
     expect(getBaseSiege(after, 'outpost')).toEqual({
-      shield: 1000,
-      hp: 1500,
+      shield: 300,
+      hp: 450,
       maxShield: 1000,
       maxHp: 1500,
     });
@@ -294,7 +294,7 @@ describe('BASE-SIEGE-a — Base Shield & Capture HP pools', () => {
     expect(r1.pilot.baseStates.border_outpost.faction).toBe('allied');
     expect(r1.pilot.baseStates.border_outpost.siegeHp).toBe(125);
 
-    // Raid #2: 100 HP - 200 -> 0 -> flips to hostile, full pool, removed from capturedSectorIds, unlockedSectorIds preserved
+    // Raid #2: 100 HP - 200 -> 0 -> flips to hostile, starts takeover at 30%/30% of max, removed from capturedSectorIds, unlockedSectorIds preserved
     const r2Pilot = {
       ...r1.pilot,
       baseStates: {
@@ -311,8 +311,8 @@ describe('BASE-SIEGE-a — Base Shield & Capture HP pools', () => {
     expect(r2.flippedSectorIds).toContain('border_outpost');
     expect(r2.pilot.baseStates.border_outpost.faction).toBe('hostile');
     expect(r2.pilot.baseStates.border_outpost.status).toBe('damaged');
-    expect(r2.pilot.baseStates.border_outpost.siegeShield).toBe(1000);
-    expect(r2.pilot.baseStates.border_outpost.siegeHp).toBe(1500);
+    expect(r2.pilot.baseStates.border_outpost.siegeShield).toBe(300);
+    expect(r2.pilot.baseStates.border_outpost.siegeHp).toBe(450);
     expect(r2.pilot.capturedSectorIds).not.toContain('border_outpost');
     expect(r2.pilot.unlockedSectorIds).toContain('debris_belt');
 

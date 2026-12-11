@@ -652,7 +652,8 @@ export interface BaseCaptureTakeoverConfig {
   days: number;
   regenPctPerDay: number;
   steps: number;
-  firstStepPct: number;
+  chargePct: number;
+  autoUsePct: number;
   defPct: number;
   evaPct: number;
 }

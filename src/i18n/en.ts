@@ -6951,6 +6951,7 @@ export const EN_TRANSLATIONS = {
     'Finished takeover of {sector} after {days} days: HP {hpPct}%, shield {shieldPct}%',
   'worldNews.takeover_done_timeout':
     '{days}-day takeover ended: HP {hpPct}%, shield {shieldPct}%',
+  'worldNews.takeover_unused_suffix': ' ({count} unused charges left)',
   'rookieBoost.cardName': 'Rookie Boost Card (legendary)',
   'rookieBoost.cardDesc':
     'Functional module card that upgrades a GEAR to a target level.',
