@@ -587,6 +587,7 @@ export interface SectorDefinition {
   name: string;
   regionCode: string;
   baseType: BaseType;
+  baseTypeVariant?: string;
   tokenShape: BaseTokenShape;
   baseLevel: number;
   initialFaction: BaseFaction;
@@ -2994,6 +2995,7 @@ export interface BaseTypeRow {
   nameVi: string;
   nameEn: string;
   descriptionVi: string;
+  descriptionEn?: string;
   tokenShape: BaseTokenShape;
   battleSize: BattleSize;
   hpL1: number;
@@ -3003,13 +3005,22 @@ export interface BaseTypeRow {
   hpPerMk: number;
   shieldPerMk: number;
   defenseSquad: number;
+  genWeightNear: number;
+  genWeightMid: number;
+  templateFrom: BaseType;
   passiveVi: string;
   passiveEffects: BaseTypePassiveEffects;
+}
+
+export interface CustomBaseTypeRow extends Omit<BaseTypeRow, 'id'> {
+  id: string;
+  roleOf: BaseType;
 }
 
 export interface BaseTypesConfig {
   capitalMult: number;
   rows: Record<BaseType, BaseTypeRow>;
+  customRows?: CustomBaseTypeRow[];
 }
 
 export interface BaseLifeBuildingDef {

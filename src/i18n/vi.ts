@@ -3258,6 +3258,16 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
     '{layers} lớp → phe ta dự kiến có {allied} căn cứ ({breakdown}) trên tổng {total}',
   'admin.worldGen.startLayers.clampedSuffix':
     ' — bản đồ này chỉ chứa tối đa {maxLayers} lớp, đã tự hạ xuống {maxLayers}',
+  'admin.worldGen.gateCount.title': 'Số căn cứ cổng',
+  'admin.worldGen.gateCount.desc':
+    'Số căn cứ Không Gian Cổng (gate_station) đặt ngẫu nhiên trừ 2 thủ đô; mặc định 6, tối thiểu 0',
+  'admin.worldGen.gateMaxPct.title': 'Tối đa % cổng trên tổng căn cứ',
+  'admin.worldGen.gateMaxPct.desc':
+    'Giới hạn tỉ lệ % căn cứ cổng trên tổng số căn cứ (0–100%); mặc định 20%',
+  'admin.worldGen.gate.ex':
+    '{total} căn cứ: tối đa {maxGates} cổng ({pct}%) → {gates} cổng đặt ngẫu nhiên, 2 thủ đô, {others} loại khác theo trọng số',
+  'admin.worldGen.gate.clamped':
+    'Đã nhập {requested}, chỉ tạo {actual} vì tối đa {pct}% tổng số căn cứ',
   'admin.worldGen.seed.title': 'SEED',
   'admin.worldGen.seed.desc':
     'Chuỗi hạt giống xác định vị trí, tuyến nối và phân bố căn cứ',
@@ -3356,6 +3366,74 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'summary.siegeShieldLine':
     'Căn cứ: Shield {shieldBefore} -> {shieldAfter}, HP {hpAfter}',
   'summary.siegeHpLine': 'Căn cứ: Shield 0, HP {hpBefore} -> {hpAfter}',
+  'admin.campaignSection.baseTypes.title': 'Loại căn cứ',
+  'admin.campaignSection.baseTypes.desc':
+    '16 loại căn cứ: tên, mô tả vai trò, HP/khiên theo Level & MK, đội phòng thủ, trọng số sinh bản đồ và passive',
+  'admin.baseTypes.addBtn': '+ Thêm loại',
+  'admin.baseTypes.addTitle': 'Thêm loại căn cứ tùy chỉnh',
+  'admin.baseTypes.addSubmit': 'Tạo loại mới',
+  'admin.baseTypes.addCancel': 'Hủy',
+  'admin.baseTypes.addRoleLabel': 'Vai trò giống',
+  'admin.baseTypes.addRoleHint':
+    'Quy tắc chiến trường/nhà/nền giữ nguyên theo loại gốc; số liệu HP, khiên, tên và trọng số lấy từ bản sao có thể chỉnh riêng',
+  'admin.baseTypes.col.name': 'Tên',
+  'admin.baseTypes.col.desc': 'Mô tả vai trò',
+  'admin.baseTypes.col.l1': 'HP/khiên L1',
+  'admin.baseTypes.col.perLevel': '+mỗi level',
+  'admin.baseTypes.col.perMk': '+mỗi MK',
+  'admin.baseTypes.col.defSquad': 'Đội phòng thủ',
+  'admin.baseTypes.col.weights': 'Trọng số gần/giữa',
+  'admin.baseTypes.col.passive': 'Passive',
+  'admin.baseTypes.badge.capital': 'Thủ đô',
+  'admin.baseTypes.badge.custom': 'Tùy chỉnh ({role})',
+  'admin.baseTypes.editTitle': 'Chỉnh sửa: {name}',
+  'admin.baseTypes.closeEdit': 'Đóng',
+  'admin.baseTypes.restoreRow': 'Khôi phục mặc định',
+  'admin.baseTypes.deleteCustom': 'Xóa',
+  'admin.baseTypes.restoredMsg': 'Đã khôi phục mặc định: {name}',
+  'admin.baseTypes.deletedMsg': 'Đã xóa loại tùy chỉnh: {name}',
+  'admin.baseTypes.addedMsg': 'Đã thêm loại căn cứ: {name}',
+  'admin.baseTypes.capitalBanner':
+    'Thủ đô = hàng Pháo đài x {mult} (Level 12 · MK-I: {hp} HP / {shield} khiên)',
+  'admin.baseTypes.capitalCell': 'x{mult} Pháo đài',
+  'admin.baseTypes.liveSampleBanner':
+    'Level 12 · MK-I: {hp} HP / {shield} khiên',
+  'admin.baseTypes.field.nameVi': 'Tên (Tiếng Việt)',
+  'admin.baseTypes.field.nameEn': 'Tên (English)',
+  'admin.baseTypes.field.descVi': 'Mô tả vai trò (VI)',
+  'admin.baseTypes.field.descEn': 'Mô tả vai trò (EN)',
+  'admin.baseTypes.field.tokenShape': 'Hình khối trên bản đồ',
+  'admin.baseTypes.shape.round': 'Tròn (round)',
+  'admin.baseTypes.shape.square': 'Vuông (square)',
+  'admin.baseTypes.field.battleSize': 'Cỡ trận (mỗi phe)',
+  'admin.baseTypes.ex.battleSize':
+    'Trận {size}v{size} (kẹp trần trận hiện tại: {eff}v{eff})',
+  'admin.baseTypes.field.defenseSquad': 'Đội phòng thủ',
+  'admin.baseTypes.ex.defenseSquad':
+    'Tối đa {count} tàu đồn trú tham gia giữ căn cứ',
+  'admin.baseTypes.field.capitalMult': 'Hệ số nhân Thủ đô (từ Pháo đài)',
+  'admin.baseTypes.ex.capitalMult':
+    'Thủ đô = hàng Pháo đài x {mult} → L1: {hp} HP / {shield} khiên',
+  'admin.baseTypes.field.hpL1': 'HP cơ bản (Level 1)',
+  'admin.baseTypes.ex.hpL1': 'L1: {val} HP (chưa cộng thêm level/MK)',
+  'admin.baseTypes.field.shieldL1': 'Khiên cơ bản (Level 1)',
+  'admin.baseTypes.ex.shieldL1': 'L1: {val} khiên (chưa cộng thêm level/MK)',
+  'admin.baseTypes.field.hpPerLevel': '+HP mỗi level (2..9, 11..19...)',
+  'admin.baseTypes.ex.hpPerLevel': 'Level 5 · MK-0: {val} HP',
+  'admin.baseTypes.field.shieldPerLevel': '+Khiên mỗi level',
+  'admin.baseTypes.ex.shieldPerLevel': 'Level 5 · MK-0: {val} khiên',
+  'admin.baseTypes.field.hpPerMk': '+HP mỗi MK (mỗi 10 level + Mở rộng)',
+  'admin.baseTypes.ex.hpPerMk': 'Level 12 · MK-I: {val} HP',
+  'admin.baseTypes.field.shieldPerMk': '+Khiên mỗi MK',
+  'admin.baseTypes.ex.shieldPerMk': 'Level 12 · MK-I: {val} khiên',
+  'admin.baseTypes.field.genWeightNear': 'Trọng số sinh vùng gần',
+  'admin.baseTypes.ex.genWeightNear':
+    'Tỉ lệ chọn ở vùng gần: {pct}% ({w}/{total})',
+  'admin.baseTypes.field.genWeightMid': 'Trọng số sinh vùng giữa',
+  'admin.baseTypes.ex.genWeightMid':
+    'Tỉ lệ chọn ở vùng giữa: {pct}% ({w}/{total})',
+  'admin.baseTypes.field.templateFrom': 'Mẫu kinh tế gốc (templateFrom)',
+  'admin.baseTypes.field.passiveVi': 'Passive (mô tả text)',
   'admin.campaignSection.baseSiege.title': 'Căn cứ - Chiếm giữ',
   'admin.campaignSection.baseSiege.desc':
     'Shield căn cứ, HP chiếm giữ, sát thương mỗi trận thắng, tự hồi, sửa chữa và tập kích',

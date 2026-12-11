@@ -432,18 +432,33 @@ export function resolveClashesForDay(
         },
       });
     } else {
-      const beforeRaid = getBaseSiege(updatedBase, node.baseType, siegeCfg, cfg);
+      const beforeRaid = getBaseSiege(
+        updatedBase,
+        node.baseType,
+        siegeCfg,
+        cfg,
+        undefined,
+        node.baseTypeVariant
+      );
       const raidAttackerCount = Math.max(
         1,
         attackerState?.life?.garrison.ready ??
           attackerNode?.squadSize ??
-          getBaseTypeRow(attackerNode?.baseType ?? node.baseType).defenseSquad
+          getBaseTypeRow(
+            attackerNode?.baseType ?? node.baseType,
+            undefined,
+            attackerNode?.baseTypeVariant ?? node.baseTypeVariant
+          ).defenseSquad
       );
       const raidDefenderCount = Math.max(
         0,
         updatedBase.life?.garrison.ready ??
           node.squadSize ??
-          getBaseTypeRow(node.baseType).defenseSquad
+          getBaseTypeRow(
+            node.baseType,
+            undefined,
+            node.baseTypeVariant
+          ).defenseSquad
       );
       const raidAttackerLv = Math.max(
         1,
@@ -458,7 +473,9 @@ export function resolveClashesForDay(
           siegeDamageTakenPct: getBaseSiegeDamageTakenPct(
             updatedBase,
             node.baseType,
-            cfg
+            cfg,
+            undefined,
+            node.baseTypeVariant
           ),
           scalePct: 100,
         }),
@@ -654,7 +671,10 @@ export function resolveClashesForDay(
           const siege = getBaseSiege(
             alliedState,
             alliedNode?.baseType ?? 'outpost',
-            siegeCfg
+            siegeCfg,
+            undefined,
+            undefined,
+            alliedNode?.baseTypeVariant
           );
           raidNotices.push({
             sectorId: pair.alliedId,
@@ -701,19 +721,29 @@ export function resolveClashesForDay(
         loserBase,
         loserNode?.baseType ?? 'outpost',
         siegeCfg,
-        cfg
+        cfg,
+        undefined,
+        loserNode?.baseTypeVariant
       );
       const skirmishAttackerCount = Math.max(
         1,
         winnerBase?.life?.garrison.ready ??
           winnerNode?.squadSize ??
-          getBaseTypeRow(winnerNode?.baseType ?? 'outpost').defenseSquad
+          getBaseTypeRow(
+            winnerNode?.baseType ?? 'outpost',
+            undefined,
+            winnerNode?.baseTypeVariant
+          ).defenseSquad
       );
       const skirmishDefenderCount = Math.max(
         0,
         loserBase?.life?.garrison.ready ??
           loserNode?.squadSize ??
-          getBaseTypeRow(loserNode?.baseType ?? 'outpost').defenseSquad
+          getBaseTypeRow(
+            loserNode?.baseType ?? 'outpost',
+            undefined,
+            loserNode?.baseTypeVariant
+          ).defenseSquad
       );
       const skirmishAttackerLv = Math.max(
         1,
@@ -728,7 +758,9 @@ export function resolveClashesForDay(
           siegeDamageTakenPct: getBaseSiegeDamageTakenPct(
             loserBase,
             loserNode?.baseType ?? 'outpost',
-            cfg
+            cfg,
+            undefined,
+            loserNode?.baseTypeVariant
           ),
           scalePct: siegeCfg.skirmishPct,
         }),

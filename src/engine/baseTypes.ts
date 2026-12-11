@@ -6,7 +6,9 @@ import type {
   BaseTypeRow,
   BaseTypesConfig,
   BattleSize,
+  CustomBaseTypeRow,
   Language,
+  SectorDefinition,
 } from '../types/game';
 
 export type BaseTypesConfigInput = Partial<BaseTypesConfig> | null | undefined;
@@ -39,6 +41,17 @@ export const ALL_BASE_TYPES: readonly BaseType[] = [
   'medical_station',
 ] as const;
 
+export const BASE_TYPE_TEMPLATE_OPTIONS: readonly BaseType[] = [
+  'outpost',
+  'colony',
+  'relay',
+  'fortress',
+  'shipyard',
+  'capital',
+] as const;
+
+const LEGACY_TEMPLATE_SET = new Set<string>(BASE_TYPE_TEMPLATE_OPTIONS);
+
 export const DEFAULT_CAPITAL_MULT = 100;
 
 export const DEFAULT_BASE_TYPE_TABLE: Record<BaseType, BaseTypeRow> = {
@@ -56,6 +69,9 @@ export const DEFAULT_BASE_TYPE_TABLE: Record<BaseType, BaseTypeRow> = {
     hpPerMk: 300,
     shieldPerMk: 600,
     defenseSquad: 3,
+    genWeightNear: 3,
+    genWeightMid: 0,
+    templateFrom: 'outpost',
     passiveVi: 'Xây/nâng công trình −20% chi phí.',
     passiveEffects: { buildCostPct: -20 },
   },
@@ -73,6 +89,9 @@ export const DEFAULT_BASE_TYPE_TABLE: Record<BaseType, BaseTypeRow> = {
     hpPerMk: 250,
     shieldPerMk: 800,
     defenseSquad: 3,
+    genWeightNear: 2,
+    genWeightMid: 0,
+    templateFrom: 'relay',
     passiveVi:
       'Tình báo +1 căn cứ địch kề, Tuần phòng x1.5, báo đột kích sớm +1 ngày.',
     passiveEffects: {},
@@ -91,6 +110,9 @@ export const DEFAULT_BASE_TYPE_TABLE: Record<BaseType, BaseTypeRow> = {
     hpPerMk: 500,
     shieldPerMk: 600,
     defenseSquad: 4,
+    genWeightNear: 2,
+    genWeightMid: 0,
+    templateFrom: 'colony',
     passiveVi: 'Tăng dân +20%, CR tháng +10%.',
     passiveEffects: { popGrowthPct: 20, incomePct: 10 },
   },
@@ -108,6 +130,9 @@ export const DEFAULT_BASE_TYPE_TABLE: Record<BaseType, BaseTypeRow> = {
     hpPerMk: 500,
     shieldPerMk: 1000,
     defenseSquad: 6,
+    genWeightNear: 0,
+    genWeightMid: 2,
+    templateFrom: 'shipyard',
     passiveVi: 'Sửa tàu −30% giá, Bến tàu +50% hiệu quả.',
     passiveEffects: { repairFeePct: -30 },
   },
@@ -125,6 +150,9 @@ export const DEFAULT_BASE_TYPE_TABLE: Record<BaseType, BaseTypeRow> = {
     hpPerMk: 800,
     shieldPerMk: 1500,
     defenseSquad: 8,
+    genWeightNear: 0,
+    genWeightMid: 2,
+    templateFrom: 'fortress',
     passiveVi: 'Cảnh giác + Công sự x1.25, nhận sát thương vây −10%.',
     passiveEffects: { siegeDamageTakenPct: -10 },
   },
@@ -143,6 +171,9 @@ export const DEFAULT_BASE_TYPE_TABLE: Record<BaseType, BaseTypeRow> = {
     hpPerMk: 800,
     shieldPerMk: 1500,
     defenseSquad: 30,
+    genWeightNear: 0,
+    genWeightMid: 0,
+    templateFrom: 'capital',
     passiveVi: 'Ô chính sách quốc gia, Thủ hộ và hạm đội chủ lực.',
     passiveEffects: {},
   },
@@ -160,6 +191,9 @@ export const DEFAULT_BASE_TYPE_TABLE: Record<BaseType, BaseTypeRow> = {
     hpPerMk: 500,
     shieldPerMk: 800,
     defenseSquad: 4,
+    genWeightNear: 0,
+    genWeightMid: 1,
+    templateFrom: 'shipyard',
     passiveVi: 'Tiếp tế x1.5, hao tiếp tế căn cứ kề −30%, chi viện +20%.',
     passiveEffects: { chiVienPct: 20 },
   },
@@ -177,6 +211,9 @@ export const DEFAULT_BASE_TYPE_TABLE: Record<BaseType, BaseTypeRow> = {
     hpPerMk: 400,
     shieldPerMk: 700,
     defenseSquad: 4,
+    genWeightNear: 1,
+    genWeightMid: 1,
+    templateFrom: 'outpost',
     passiveVi: 'Hành quân −1 ngày/chặng, thêm −1 mỗi MK.',
     passiveEffects: {},
   },
@@ -194,6 +231,9 @@ export const DEFAULT_BASE_TYPE_TABLE: Record<BaseType, BaseTypeRow> = {
     hpPerMk: 600,
     shieldPerMk: 400,
     defenseSquad: 3,
+    genWeightNear: 1,
+    genWeightMid: 0,
+    templateFrom: 'colony',
     passiveVi: 'CR tháng +15%.',
     passiveEffects: { incomePct: 15 },
   },
@@ -211,6 +251,9 @@ export const DEFAULT_BASE_TYPE_TABLE: Record<BaseType, BaseTypeRow> = {
     hpPerMk: 250,
     shieldPerMk: 1000,
     defenseSquad: 3,
+    genWeightNear: 1,
+    genWeightMid: 0,
+    templateFrom: 'colony',
     passiveVi: 'EXP trận tại căn cứ +15%.',
     passiveEffects: {},
   },
@@ -228,6 +271,9 @@ export const DEFAULT_BASE_TYPE_TABLE: Record<BaseType, BaseTypeRow> = {
     hpPerMk: 350,
     shieldPerMk: 500,
     defenseSquad: 4,
+    genWeightNear: 1,
+    genWeightMid: 0,
+    templateFrom: 'colony',
     passiveVi: 'Trần dân +30%, hài lòng tăng, nhận tị nạn trước.',
     passiveEffects: { popCapPct: 30 },
   },
@@ -245,6 +291,9 @@ export const DEFAULT_BASE_TYPE_TABLE: Record<BaseType, BaseTypeRow> = {
     hpPerMk: 300,
     shieldPerMk: 1200,
     defenseSquad: 4,
+    genWeightNear: 0,
+    genWeightMid: 1,
+    templateFrom: 'shipyard',
     passiveVi: 'Hồi shield vây +50%, GEAR đồn trú +2 cấp.',
     passiveEffects: { siegeShieldRegenPct: 50 },
   },
@@ -262,6 +311,9 @@ export const DEFAULT_BASE_TYPE_TABLE: Record<BaseType, BaseTypeRow> = {
     hpPerMk: 400,
     shieldPerMk: 800,
     defenseSquad: 4,
+    genWeightNear: 1,
+    genWeightMid: 1,
+    templateFrom: 'colony',
     passiveVi: 'Tăng thuế và ưu đãi giá chợ.',
     passiveEffects: {},
   },
@@ -279,6 +331,9 @@ export const DEFAULT_BASE_TYPE_TABLE: Record<BaseType, BaseTypeRow> = {
     hpPerMk: 500,
     shieldPerMk: 1500,
     defenseSquad: 6,
+    genWeightNear: 0,
+    genWeightMid: 0,
+    templateFrom: 'fortress',
     passiveVi: 'Di chuyển cổng <-> cổng hoặc tới thủ đô luôn 1 ngày.',
     passiveEffects: {},
   },
@@ -296,6 +351,9 @@ export const DEFAULT_BASE_TYPE_TABLE: Record<BaseType, BaseTypeRow> = {
     hpPerMk: 800,
     shieldPerMk: 2000,
     defenseSquad: 6,
+    genWeightNear: 0,
+    genWeightMid: 1,
+    templateFrom: 'fortress',
     passiveVi: 'Không kinh tế, kỹ năng chiến đấu căn cứ x1.5.',
     passiveEffects: {},
   },
@@ -313,6 +371,9 @@ export const DEFAULT_BASE_TYPE_TABLE: Record<BaseType, BaseTypeRow> = {
     hpPerMk: 350,
     shieldPerMk: 700,
     defenseSquad: 3,
+    genWeightNear: 1,
+    genWeightMid: 0,
+    templateFrom: 'outpost',
     passiveVi: 'Sửa GEAR rẻ hơn, phi công hồi nhanh hơn.',
     passiveEffects: {},
   },
@@ -346,6 +407,8 @@ const VALID_PASSIVE_EFFECT_KEYS: readonly (keyof BaseTypePassiveEffects)[] = [
   'siegeDamageTakenPct',
 ] as const;
 
+const VALID_BASE_TYPE_SET = new Set<string>(ALL_BASE_TYPES);
+
 function clampNum(raw: unknown, fallback: number, min: number, max = 999_999_999): number {
   const n = typeof raw === 'number' ? raw : Number(raw);
   if (!Number.isFinite(n)) return fallback;
@@ -370,6 +433,90 @@ function sanitizePassiveEffects(
   return out;
 }
 
+function sanitizeBuiltInRow(
+  bt: BaseType,
+  raw: unknown,
+  def: BaseTypeRow
+): BaseTypeRow {
+  const r =
+    raw && typeof raw === 'object' && !Array.isArray(raw)
+      ? (raw as Record<string, unknown>)
+      : {};
+  const tokenShape: BaseTokenShape =
+    r.tokenShape === 'round' || r.tokenShape === 'square'
+      ? r.tokenShape
+      : def.tokenShape;
+  const battleSize = clampNum(r.battleSize, def.battleSize, 1) as BattleSize;
+  const templateFrom: BaseType =
+    typeof r.templateFrom === 'string' && LEGACY_TEMPLATE_SET.has(r.templateFrom)
+      ? (r.templateFrom as BaseType)
+      : def.templateFrom;
+  return {
+    id: bt,
+    nameVi:
+      typeof r.nameVi === 'string' && r.nameVi.trim()
+        ? r.nameVi.trim()
+        : def.nameVi,
+    nameEn:
+      typeof r.nameEn === 'string' && r.nameEn.trim()
+        ? r.nameEn.trim()
+        : def.nameEn,
+    descriptionVi:
+      typeof r.descriptionVi === 'string' && r.descriptionVi.trim()
+        ? r.descriptionVi.trim()
+        : def.descriptionVi,
+    ...(typeof r.descriptionEn === 'string' && r.descriptionEn.trim()
+      ? { descriptionEn: r.descriptionEn.trim() }
+      : {}),
+    tokenShape,
+    battleSize,
+    hpL1: clampNum(r.hpL1, def.hpL1, 1),
+    shieldL1: clampNum(r.shieldL1, def.shieldL1, 0),
+    hpPerLevel: clampNum(r.hpPerLevel, def.hpPerLevel, 0),
+    shieldPerLevel: clampNum(r.shieldPerLevel, def.shieldPerLevel, 0),
+    hpPerMk: clampNum(r.hpPerMk, def.hpPerMk, 0),
+    shieldPerMk: clampNum(r.shieldPerMk, def.shieldPerMk, 0),
+    defenseSquad: clampNum(r.defenseSquad, def.defenseSquad, 1),
+    genWeightNear: clampNum(r.genWeightNear, def.genWeightNear, 0),
+    genWeightMid: clampNum(r.genWeightMid, def.genWeightMid, 0),
+    templateFrom,
+    passiveVi:
+      typeof r.passiveVi === 'string' ? r.passiveVi : def.passiveVi,
+    passiveEffects:
+      r.passiveEffects !== undefined
+        ? sanitizePassiveEffects(r.passiveEffects, def.passiveEffects)
+        : { ...def.passiveEffects },
+  };
+}
+
+function sanitizeCustomRows(rawCustomRows: unknown): CustomBaseTypeRow[] {
+  if (!Array.isArray(rawCustomRows) || rawCustomRows.length === 0) return [];
+  const out: CustomBaseTypeRow[] = [];
+  const seen = new Set<string>();
+  for (const item of rawCustomRows) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+    const r = item as Record<string, unknown>;
+    const rawId = typeof r.id === 'string' ? r.id.trim() : '';
+    if (!rawId || VALID_BASE_TYPE_SET.has(rawId) || seen.has(rawId)) continue;
+    seen.add(rawId);
+
+    const roleOf: BaseType =
+      typeof r.roleOf === 'string' &&
+      VALID_BASE_TYPE_SET.has(r.roleOf) &&
+      r.roleOf !== 'capital'
+        ? (r.roleOf as BaseType)
+        : 'outpost';
+    const def = DEFAULT_BASE_TYPE_TABLE[roleOf];
+    const base = sanitizeBuiltInRow(roleOf, r, def);
+    out.push({
+      ...base,
+      id: rawId,
+      roleOf,
+    });
+  }
+  return out;
+}
+
 export function cloneBaseTypesConfig(
   cfg: BaseTypesConfig = DEFAULT_BASE_TYPES_CONFIG
 ): BaseTypesConfig {
@@ -381,9 +528,17 @@ export function cloneBaseTypesConfig(
       passiveEffects: { ...(src.passiveEffects ?? {}) },
     };
   }
+  const customRows =
+    Array.isArray(cfg.customRows) && cfg.customRows.length > 0
+      ? cfg.customRows.map((c) => ({
+          ...c,
+          passiveEffects: { ...(c.passiveEffects ?? {}) },
+        }))
+      : undefined;
   return {
     capitalMult: cfg.capitalMult,
     rows,
+    ...(customRows ? { customRows } : {}),
   };
 }
 
@@ -401,56 +556,70 @@ export function sanitizeBaseTypesConfig(
       : {};
   const rows = {} as Record<BaseType, BaseTypeRow>;
   for (const bt of ALL_BASE_TYPES) {
-    const def = DEFAULT_BASE_TYPE_TABLE[bt];
-    const r =
-      rawRows[bt] && typeof rawRows[bt] === 'object' && !Array.isArray(rawRows[bt])
-        ? (rawRows[bt] as Record<string, unknown>)
-        : {};
-    const tokenShape: BaseTokenShape =
-      r.tokenShape === 'round' || r.tokenShape === 'square'
-        ? r.tokenShape
-        : def.tokenShape;
-    const battleSize = clampNum(r.battleSize, def.battleSize, 1) as BattleSize;
-    rows[bt] = {
-      id: bt,
-      nameVi:
-        typeof r.nameVi === 'string' && r.nameVi.trim()
-          ? r.nameVi.trim()
-          : def.nameVi,
-      nameEn:
-        typeof r.nameEn === 'string' && r.nameEn.trim()
-          ? r.nameEn.trim()
-          : def.nameEn,
-      descriptionVi:
-        typeof r.descriptionVi === 'string' && r.descriptionVi.trim()
-          ? r.descriptionVi.trim()
-          : def.descriptionVi,
-      tokenShape,
-      battleSize,
-      hpL1: clampNum(r.hpL1, def.hpL1, 1),
-      shieldL1: clampNum(r.shieldL1, def.shieldL1, 0),
-      hpPerLevel: clampNum(r.hpPerLevel, def.hpPerLevel, 0),
-      shieldPerLevel: clampNum(r.shieldPerLevel, def.shieldPerLevel, 0),
-      hpPerMk: clampNum(r.hpPerMk, def.hpPerMk, 0),
-      shieldPerMk: clampNum(r.shieldPerMk, def.shieldPerMk, 0),
-      defenseSquad: clampNum(r.defenseSquad, def.defenseSquad, 1),
-      passiveVi:
-        typeof r.passiveVi === 'string' ? r.passiveVi : def.passiveVi,
-      passiveEffects:
-        r.passiveEffects !== undefined
-          ? sanitizePassiveEffects(r.passiveEffects, def.passiveEffects)
-          : { ...def.passiveEffects },
-    };
+    rows[bt] = sanitizeBuiltInRow(bt, rawRows[bt], DEFAULT_BASE_TYPE_TABLE[bt]);
   }
-  return { capitalMult, rows };
+  const customRows = sanitizeCustomRows(obj.customRows);
+  return {
+    capitalMult,
+    rows,
+    ...(customRows.length > 0 ? { customRows } : {}),
+  };
+}
+
+export function getCustomBaseTypeRow(
+  variantId: string | null | undefined,
+  cfg?: Partial<BaseTypesConfig> | null
+): CustomBaseTypeRow | undefined {
+  if (!variantId || !cfg?.customRows || cfg.customRows.length === 0) {
+    return undefined;
+  }
+  const cleanId = variantId.trim();
+  if (!cleanId) return undefined;
+  return cfg.customRows.find((r) => r.id === cleanId);
 }
 
 export function getBaseTypeRow(
   baseType: BaseType,
-  cfg?: Partial<BaseTypesConfig> | null
-): BaseTypeRow {
+  cfg?: Partial<BaseTypesConfig> | null,
+  variantId?: string | null
+): BaseTypeRow | CustomBaseTypeRow {
   const safe = cfg ? sanitizeBaseTypesConfig(cfg) : DEFAULT_BASE_TYPES_CONFIG;
+  if (variantId) {
+    const custom = getCustomBaseTypeRow(variantId, safe);
+    if (custom) return custom;
+  }
   return safe.rows[baseType] ?? DEFAULT_BASE_TYPE_TABLE.outpost;
+}
+
+export function getSectorBaseTypeRow(
+  sector: Pick<SectorDefinition, 'baseType' | 'baseTypeVariant'> | null | undefined,
+  cfg?: Partial<BaseTypesConfig> | null
+): BaseTypeRow | CustomBaseTypeRow {
+  if (!sector) {
+    return getBaseTypeRow('outpost', cfg);
+  }
+  return getBaseTypeRow(sector.baseType, cfg, sector.baseTypeVariant);
+}
+
+export function getBaseTypeDisplayName(
+  baseType: BaseType,
+  lang: Language = 'vi',
+  cfg?: Partial<BaseTypesConfig> | null,
+  variantId?: string | null
+): string {
+  const row = getBaseTypeRow(baseType, cfg, variantId);
+  return lang === 'en' ? row.nameEn : row.nameVi;
+}
+
+export function allocateCustomBaseTypeId(
+  cfg?: Partial<BaseTypesConfig> | null
+): string {
+  const used = new Set((cfg?.customRows ?? []).map((r) => r.id));
+  let idx = 1;
+  while (used.has(`custom_${idx}`)) {
+    idx += 1;
+  }
+  return `custom_${idx}`;
 }
 
 /**
@@ -533,9 +702,10 @@ export function formatBaseSize(
   level: number,
   mk: number,
   lang: Language = 'vi',
-  cfg?: Partial<BaseTypesConfig> | null
+  cfg?: Partial<BaseTypesConfig> | null,
+  variantId?: string | null
 ): string {
-  const row = getBaseTypeRow(type, cfg);
+  const row = getBaseTypeRow(type, cfg, variantId);
   const name = lang === 'en' ? row.nameEn : row.nameVi;
   const safeLevel = Math.max(1, Math.floor(Number.isFinite(level) ? level : 1));
   return `${name} · ${formatMkLabel(mk)} · Level ${safeLevel}`;

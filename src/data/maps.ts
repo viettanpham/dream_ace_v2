@@ -261,6 +261,9 @@ export function validateMapPackDetailed(
       name: r.name as string,
       regionCode: r.regionCode as string,
       baseType: r.baseType as BaseType,
+      ...(typeof r.baseTypeVariant === 'string' && r.baseTypeVariant.trim()
+        ? { baseTypeVariant: r.baseTypeVariant.trim() }
+        : {}),
       tokenShape: r.tokenShape as BaseTokenShape,
       baseLevel: r.baseLevel as number,
       initialFaction: r.initialFaction as BaseFaction,

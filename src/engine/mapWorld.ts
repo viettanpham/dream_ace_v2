@@ -272,7 +272,14 @@ export function advanceCampaignMonth(
     }
 
     // Monthly siege Shield/HP regen when below max and idle for >= regen.idleMonths
-    const siegeBeforeRegen = getBaseSiege(cur, sector.baseType, siegeCfg, baseLifeCfg);
+    const siegeBeforeRegen = getBaseSiege(
+      cur,
+      sector.baseType,
+      siegeCfg,
+      baseLifeCfg,
+      undefined,
+      sector.baseTypeVariant
+    );
     if (
       siegeBeforeRegen.shield < siegeBeforeRegen.maxShield ||
       siegeBeforeRegen.hp < siegeBeforeRegen.maxHp
@@ -284,7 +291,9 @@ export function advanceCampaignMonth(
         const shieldRegenBonusPct = getBaseSiegeShieldRegenPct(
           cur,
           sector.baseType,
-          baseLifeCfg
+          baseLifeCfg,
+          undefined,
+          sector.baseTypeVariant
         );
         const shieldGain = computeIdleSiegeShieldRegenGain(
           siegeBeforeRegen.maxShield,
@@ -334,20 +343,35 @@ export function advanceCampaignMonth(
           1,
           attackerBase?.life?.garrison.ready ??
             attackerNode?.squadSize ??
-            getBaseTypeRow(attackerNode?.baseType ?? sector.baseType).defenseSquad
+            getBaseTypeRow(
+              attackerNode?.baseType ?? sector.baseType,
+              undefined,
+              attackerNode?.baseTypeVariant ?? sector.baseTypeVariant
+            ).defenseSquad
         );
         const defenderCount = Math.max(
           0,
           cur.life?.garrison.ready ??
             sector.squadSize ??
-            getBaseTypeRow(sector.baseType).defenseSquad
+            getBaseTypeRow(
+              sector.baseType,
+              undefined,
+              sector.baseTypeVariant
+            ).defenseSquad
         );
         const attackerGearLv = Math.max(
           1,
           pilot.gears?.[pilot.activeGearId]?.level ?? attackerNode?.baseLevel ?? 1
         );
 
-        const beforeRaid = getBaseSiege(cur, sector.baseType, siegeCfg, baseLifeCfg);
+        const beforeRaid = getBaseSiege(
+          cur,
+          sector.baseType,
+          siegeCfg,
+          baseLifeCfg,
+          undefined,
+          sector.baseTypeVariant
+        );
         const raidDmg = applySiegeDamage(
           buildAutoClashSiegeInput({
             attackerCount,
@@ -357,7 +381,9 @@ export function advanceCampaignMonth(
             siegeDamageTakenPct: getBaseSiegeDamageTakenPct(
               cur,
               sector.baseType,
-              baseLifeCfg
+              baseLifeCfg,
+              undefined,
+              sector.baseTypeVariant
             ),
             scalePct: 100,
           }),
@@ -976,10 +1002,23 @@ export function applyBattleBaseConsequences(
 
   if (rule.capturesOnWin) {
     if (won && curBase.faction !== 'allied') {
-      const before = getBaseSiege(curBase, sector.baseType, siegeCfg, baseLifeCfg);
+      const before = getBaseSiege(
+        curBase,
+        sector.baseType,
+        siegeCfg,
+        baseLifeCfg,
+        undefined,
+        sector.baseTypeVariant
+      );
       const fallbackSideSize = Math.max(
         1,
-        sector.squadSize ?? getBaseTypeRow(sector.baseType).battleSize ?? 4
+        sector.squadSize ??
+          getBaseTypeRow(
+            sector.baseType,
+            undefined,
+            sector.baseTypeVariant
+          ).battleSize ??
+          4
       );
       const activeGearLv = Math.max(
         1,
@@ -1006,7 +1045,9 @@ export function applyBattleBaseConsequences(
           siegeDamageTakenPct: getBaseSiegeDamageTakenPct(
             curBase,
             sector.baseType,
-            baseLifeCfg
+            baseLifeCfg,
+            undefined,
+            sector.baseTypeVariant
           ),
         },
         siegeCfg

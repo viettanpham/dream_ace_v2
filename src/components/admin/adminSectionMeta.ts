@@ -882,6 +882,13 @@ export const ADMIN_SECTION_META: Record<string, AdminSectionMetaEntry> = {
     titleKey: 'admin.campaignSection.baseSiege.title',
     descKey: 'admin.campaignSection.baseSiege.desc',
   },
+  'campaign-base-types': {
+    icon: Layers,
+    group: 'world-bases',
+    tab: 'campaign',
+    titleKey: 'admin.campaignSection.baseTypes.title',
+    descKey: 'admin.campaignSection.baseTypes.desc',
+  },
   'campaign-pirates': {
     icon: Skull,
     group: 'world-bases',

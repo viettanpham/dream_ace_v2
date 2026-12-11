@@ -3254,6 +3254,16 @@ export const EN_TRANSLATIONS = {
     '{layers} layers → expected {allied} allied bases ({breakdown}) out of {total}',
   'admin.worldGen.startLayers.clampedSuffix':
     ' — this map fits at most {maxLayers} layers, lowered to {maxLayers}',
+  'admin.worldGen.gateCount.title': 'Space Gate count',
+  'admin.worldGen.gateCount.desc':
+    'Number of Space Gate (gate_station) bases placed randomly outside the 2 capitals; default 6, min 0',
+  'admin.worldGen.gateMaxPct.title': 'Max % gates of total bases',
+  'admin.worldGen.gateMaxPct.desc':
+    'Maximum percentage of gate bases out of total bases (0–100%); default 20%',
+  'admin.worldGen.gate.ex':
+    '{total} bases: max {maxGates} gates ({pct}%) → {gates} gates placed randomly, 2 capitals, {others} other types by weight',
+  'admin.worldGen.gate.clamped':
+    'Entered {requested}, only creating {actual} due to {pct}% cap of total bases',
   'admin.worldGen.seed.title': 'SEED',
   'admin.worldGen.seed.desc':
     'Seed string determining deterministic base layout, lanes, and factions',
@@ -3352,6 +3362,74 @@ export const EN_TRANSLATIONS = {
   'summary.siegeShieldLine':
     'Base: Shield {shieldBefore} -> {shieldAfter}, HP {hpAfter}',
   'summary.siegeHpLine': 'Base: Shield 0, HP {hpBefore} -> {hpAfter}',
+  'admin.campaignSection.baseTypes.title': 'Base Types',
+  'admin.campaignSection.baseTypes.desc':
+    '16 base types: names, role descriptions, Level/MK HP & shield, defense squad, map generation weights, and passives',
+  'admin.baseTypes.addBtn': '+ Add Type',
+  'admin.baseTypes.addTitle': 'Add Custom Base Type',
+  'admin.baseTypes.addSubmit': 'Create Custom Type',
+  'admin.baseTypes.addCancel': 'Cancel',
+  'admin.baseTypes.addRoleLabel': 'Same role as',
+  'admin.baseTypes.addRoleHint':
+    'Engine rules and buildings follow the chosen built-in role; HP, shield, display name, and map weights are copied into an editable custom variant',
+  'admin.baseTypes.col.name': 'Name',
+  'admin.baseTypes.col.desc': 'Role description',
+  'admin.baseTypes.col.l1': 'HP/Shield L1',
+  'admin.baseTypes.col.perLevel': '+per Level',
+  'admin.baseTypes.col.perMk': '+per MK',
+  'admin.baseTypes.col.defSquad': 'Defense squad',
+  'admin.baseTypes.col.weights': 'Weight near/mid',
+  'admin.baseTypes.col.passive': 'Passive',
+  'admin.baseTypes.badge.capital': 'Capital',
+  'admin.baseTypes.badge.custom': 'Custom ({role})',
+  'admin.baseTypes.editTitle': 'Edit: {name}',
+  'admin.baseTypes.closeEdit': 'Close',
+  'admin.baseTypes.restoreRow': 'Restore Defaults',
+  'admin.baseTypes.deleteCustom': 'Delete',
+  'admin.baseTypes.restoredMsg': 'Restored defaults: {name}',
+  'admin.baseTypes.deletedMsg': 'Deleted custom type: {name}',
+  'admin.baseTypes.addedMsg': 'Added custom base type: {name}',
+  'admin.baseTypes.capitalBanner':
+    'Capital = Fortress row x {mult} (Level 12 · MK-I: {hp} HP / {shield} shield)',
+  'admin.baseTypes.capitalCell': 'x{mult} Fortress',
+  'admin.baseTypes.liveSampleBanner':
+    'Level 12 · MK-I: {hp} HP / {shield} shield',
+  'admin.baseTypes.field.nameVi': 'Name (Vietnamese)',
+  'admin.baseTypes.field.nameEn': 'Name (English)',
+  'admin.baseTypes.field.descVi': 'Role description (VI)',
+  'admin.baseTypes.field.descEn': 'Role description (EN)',
+  'admin.baseTypes.field.tokenShape': 'Map token shape',
+  'admin.baseTypes.shape.round': 'Round',
+  'admin.baseTypes.shape.square': 'Square',
+  'admin.baseTypes.field.battleSize': 'Battle size (per side)',
+  'admin.baseTypes.ex.battleSize':
+    '{size}v{size} battle (clamped by ceiling: {eff}v{eff})',
+  'admin.baseTypes.field.defenseSquad': 'Defense squad',
+  'admin.baseTypes.ex.defenseSquad':
+    'Up to {count} garrison units defending this base',
+  'admin.baseTypes.field.capitalMult': 'Capital multiplier (from Fortress)',
+  'admin.baseTypes.ex.capitalMult':
+    'Capital = Fortress row x {mult} → L1: {hp} HP / {shield} shield',
+  'admin.baseTypes.field.hpL1': 'Base HP (Level 1)',
+  'admin.baseTypes.ex.hpL1': 'L1: {val} HP (before level/MK scaling)',
+  'admin.baseTypes.field.shieldL1': 'Base Shield (Level 1)',
+  'admin.baseTypes.ex.shieldL1': 'L1: {val} shield (before level/MK scaling)',
+  'admin.baseTypes.field.hpPerLevel': '+HP per level (2..9, 11..19...)',
+  'admin.baseTypes.ex.hpPerLevel': 'Level 5 · MK-0: {val} HP',
+  'admin.baseTypes.field.shieldPerLevel': '+Shield per level',
+  'admin.baseTypes.ex.shieldPerLevel': 'Level 5 · MK-0: {val} shield',
+  'admin.baseTypes.field.hpPerMk': '+HP per MK (every 10 levels + Expansion)',
+  'admin.baseTypes.ex.hpPerMk': 'Level 12 · MK-I: {val} HP',
+  'admin.baseTypes.field.shieldPerMk': '+Shield per MK',
+  'admin.baseTypes.ex.shieldPerMk': 'Level 12 · MK-I: {val} shield',
+  'admin.baseTypes.field.genWeightNear': 'Near-zone gen weight',
+  'admin.baseTypes.ex.genWeightNear':
+    'Near-zone pick share: {pct}% ({w}/{total})',
+  'admin.baseTypes.field.genWeightMid': 'Mid-zone gen weight',
+  'admin.baseTypes.ex.genWeightMid':
+    'Mid-zone pick share: {pct}% ({w}/{total})',
+  'admin.baseTypes.field.templateFrom': 'Economy template (templateFrom)',
+  'admin.baseTypes.field.passiveVi': 'Passive (display text)',
   'admin.campaignSection.baseSiege.title': 'Bases - Siege & Capture',
   'admin.campaignSection.baseSiege.desc':
     'Base Shield & Capture HP pools, per-win damage, monthly regen, repairs, and raid damage',

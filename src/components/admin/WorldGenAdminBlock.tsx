@@ -2,10 +2,13 @@ import { useMemo, useState } from 'react';
 import { AlertTriangle, Dices, Globe2 } from 'lucide-react';
 import {
   clampGeneratedNodeCount,
+  computeEffectiveGateCount,
   countStartLayers,
   createRandomSeedCode,
   DEFAULT_GENERATED_BASES,
   DEFAULT_MAP_NAME_SET_ID,
+  DEFAULT_WORLD_GEN_GATE_COUNT,
+  DEFAULT_WORLD_GEN_GATE_MAX_PCT,
   generateMapPack,
   getEnemyBaseNamePool,
   MAP_NAME_SETS,
@@ -40,6 +43,7 @@ export function WorldGenAdminBlock({ onFlash }: WorldGenAdminBlockProps) {
     (s) => s.applyWorldAndResetProgress
   );
   const rawNationConfig = useGameStore((s) => s.adminConfig?.nation);
+  const rawBaseTypesConfig = useGameStore((s) => s.adminConfig?.baseTypes);
   const enemyNamePool = useMemo(
     () => sanitizeNationConfig(rawNationConfig).enemy.namePool,
     [rawNationConfig]
@@ -50,6 +54,12 @@ export function WorldGenAdminBlock({ onFlash }: WorldGenAdminBlockProps) {
   );
   const [startLayersInput, setStartLayersInput] = useState(
     String(DEFAULT_WORLD_GEN_START_LAYERS)
+  );
+  const [gateCountInput, setGateCountInput] = useState(
+    String(DEFAULT_WORLD_GEN_GATE_COUNT)
+  );
+  const [gateMaxPctInput, setGateMaxPctInput] = useState(
+    String(DEFAULT_WORLD_GEN_GATE_MAX_PCT)
   );
   const [seedInput, setSeedInput] = useState('KESTREL');
   const [nameSetId, setNameSetId] = useState(DEFAULT_MAP_NAME_SET_ID);
@@ -73,7 +83,27 @@ export function WorldGenAdminBlock({ onFlash }: WorldGenAdminBlockProps) {
     startLayersInput.trim() !== '' && Number.isFinite(parsedStartLayers)
       ? sanitizeStartLayers(parsedStartLayers, DEFAULT_WORLD_GEN_START_LAYERS)
       : DEFAULT_WORLD_GEN_START_LAYERS;
+  const parsedGateCount = Number(gateCountInput);
+  const effectiveGateCount =
+    gateCountInput.trim() !== '' && Number.isFinite(parsedGateCount)
+      ? Math.max(0, Math.min(999_999_999, Math.floor(parsedGateCount)))
+      : DEFAULT_WORLD_GEN_GATE_COUNT;
+  const parsedGateMaxPct = Number(gateMaxPctInput);
+  const effectiveGateMaxPct =
+    gateMaxPctInput.trim() !== '' && Number.isFinite(parsedGateMaxPct)
+      ? Math.max(0, Math.min(100, Math.round(parsedGateMaxPct)))
+      : DEFAULT_WORLD_GEN_GATE_MAX_PCT;
   const effectiveSeed = normalizeSeedText(seedInput);
+
+  const gatePlan = useMemo(
+    () =>
+      computeEffectiveGateCount(
+        effectiveCount,
+        effectiveGateCount,
+        effectiveGateMaxPct
+      ),
+    [effectiveCount, effectiveGateCount, effectiveGateMaxPct]
+  );
 
   const previewPack = useMemo(
     () =>
@@ -87,10 +117,15 @@ export function WorldGenAdminBlock({ onFlash }: WorldGenAdminBlockProps) {
         enemyFactionName: enemyFactionInput,
         enemyNamePool,
         startLayers: effectiveStartLayers,
+        gateCount: effectiveGateCount,
+        gateMaxPct: effectiveGateMaxPct,
+        baseTypesCfg: rawBaseTypesConfig,
       }),
     [
       effectiveCount,
       effectiveStartLayers,
+      effectiveGateCount,
+      effectiveGateMaxPct,
       effectiveSeed,
       lang,
       nameSetId,
@@ -98,6 +133,7 @@ export function WorldGenAdminBlock({ onFlash }: WorldGenAdminBlockProps) {
       enemyCapitalInput,
       enemyFactionInput,
       enemyNamePool,
+      rawBaseTypesConfig,
     ]
   );
 
@@ -201,6 +237,9 @@ export function WorldGenAdminBlock({ onFlash }: WorldGenAdminBlockProps) {
       enemyFactionName: enemyFactionInput,
       enemyNamePool,
       startLayers: effectiveStartLayers,
+      gateCount: effectiveGateCount,
+      gateMaxPct: effectiveGateMaxPct,
+      baseTypesCfg: rawBaseTypesConfig,
     });
     setPending({
       pack,
@@ -308,6 +347,78 @@ export function WorldGenAdminBlock({ onFlash }: WorldGenAdminBlockProps) {
               {startLayersLiveLine}
             </span>
           </label>
+        </div>
+
+        {/* Gate count & max % */}
+        <div className="md:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-3 p-2.5 rounded border border-slate-800 bg-slate-950/60 min-w-0">
+          <label className="space-y-1 block min-w-0">
+            <span className="text-xs font-semibold text-slate-200 block">
+              {t('admin.worldGen.gateCount.title')}
+            </span>
+            <input
+              type="number"
+              min={0}
+              max={999999999}
+              step={1}
+              data-testid="world-gen-gate-count"
+              value={gateCountInput}
+              onChange={(e) => setGateCountInput(e.target.value)}
+              onBlur={() => setGateCountInput(String(effectiveGateCount))}
+              className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100"
+            />
+            <AdminFieldHint
+              testId="world-gen-gate-count-hint"
+              text={t('admin.worldGen.gateCount.desc')}
+            />
+          </label>
+
+          <label className="space-y-1 block min-w-0">
+            <span className="text-xs font-semibold text-slate-200 block">
+              {t('admin.worldGen.gateMaxPct.title')}
+            </span>
+            <input
+              type="number"
+              min={0}
+              max={100}
+              step={1}
+              data-testid="world-gen-gate-max-pct"
+              value={gateMaxPctInput}
+              onChange={(e) => setGateMaxPctInput(e.target.value)}
+              onBlur={() => setGateMaxPctInput(String(effectiveGateMaxPct))}
+              className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100"
+            />
+            <AdminFieldHint
+              testId="world-gen-gate-max-pct-hint"
+              text={t('admin.worldGen.gateMaxPct.desc')}
+            />
+          </label>
+
+          <div className="md:col-span-2 space-y-0.5 min-w-0">
+            <span
+              data-testid="world-gen-gate-example"
+              className="text-[11px] font-mono-nums text-sky-300 leading-snug block break-words"
+            >
+              {t('admin.worldGen.gate.ex', {
+                total: previewPack.nodes.length,
+                maxGates: gatePlan.maxByPct,
+                pct: gatePlan.maxPct,
+                gates: gatePlan.effective,
+                others: Math.max(0, previewPack.nodes.length - 2 - gatePlan.effective),
+              })}
+            </span>
+            {gatePlan.requested > gatePlan.effective && (
+              <span
+                data-testid="world-gen-gate-clamped"
+                className="text-[11px] font-mono-nums text-amber-300 leading-snug block break-words"
+              >
+                {t('admin.worldGen.gate.clamped', {
+                  requested: gatePlan.requested,
+                  actual: gatePlan.effective,
+                  pct: gatePlan.maxPct,
+                })}
+              </span>
+            )}
+          </div>
         </div>
 
         {/* SEED text + Random button */}

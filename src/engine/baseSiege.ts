@@ -17,6 +17,7 @@ import {
   getBaseLevel,
   getBaseMk,
   getBaseTypeRow,
+  getCustomBaseTypeRow,
   sanitizeBaseTypesConfig,
   type BaseTypesConfigInput,
 } from './baseTypes';
@@ -226,12 +227,14 @@ export function getBaseSiegeHpMaxPct(
   life: BaseLifeState | undefined | null,
   baseType: BaseType,
   baseLifeCfg?: Partial<BaseLifeConfig> | null,
-  baseTypesCfg?: BaseTypesConfigInput
+  baseTypesCfg?: BaseTypesConfigInput,
+  baseTypeVariant?: string | null
 ): number {
   if (!life?.effectRows || life.effectRows.length === 0) return 0;
   const mods = getBaseModifiers(
     {
       baseType,
+      ...(baseTypeVariant ? { baseTypeVariant } : {}),
       tier: life.tier,
       traits: life.traits,
       buildings: life.buildings
@@ -252,12 +255,14 @@ export function getBaseSiegeDamageTakenPct(
   baseState: BaseRuntimeState | undefined | null,
   baseType: BaseType,
   baseLifeCfg?: Partial<BaseLifeConfig> | null,
-  baseTypesCfg?: BaseTypesConfigInput
+  baseTypesCfg?: BaseTypesConfigInput,
+  baseTypeVariant?: string | null
 ): number {
   const life = baseState?.life;
   const mods = getBaseModifiers(
     {
       baseType,
+      ...(baseTypeVariant ? { baseTypeVariant } : {}),
       tier: life?.tier,
       traits: life?.traits,
       buildings: life
@@ -279,13 +284,16 @@ export function getBaseSiegeDamageTakenPct(
 export function getBaseSiegeShieldRegenPct(
   baseState: BaseRuntimeState | undefined | null,
   baseType: BaseType,
-  baseLifeCfg?: Partial<BaseLifeConfig> | null
+  baseLifeCfg?: Partial<BaseLifeConfig> | null,
+  baseTypesCfg?: BaseTypesConfigInput,
+  baseTypeVariant?: string | null
 ): number {
   const life = baseState?.life;
   if (!life) return 0;
   const mods = getBaseModifiers(
     {
       baseType,
+      ...(baseTypeVariant ? { baseTypeVariant } : {}),
       tier: life.tier,
       traits: life.traits,
       buildings: life.buildings
@@ -296,7 +304,8 @@ export function getBaseSiegeShieldRegenPct(
       support: life.support,
       effects: life.effectRows,
     },
-    sanitizeBaseLifeConfig(baseLifeCfg)
+    sanitizeBaseLifeConfig(baseLifeCfg),
+    baseTypesCfg
   );
   return mods.siegeShieldRegenPct;
 }
@@ -319,6 +328,7 @@ export interface BaseSiegeMaxOptions {
   mk?: number;
   life?: BaseLifeState | null;
   baseTypesCfg?: BaseTypesConfigInput;
+  baseTypeVariant?: string | null;
 }
 
 /**
@@ -377,10 +387,14 @@ export function getBaseSiegeMax(
   );
 
   const typesCfg = sanitizeBaseTypesConfig(options?.baseTypesCfg);
+  const customRow =
+    baseType !== 'capital'
+      ? getCustomBaseTypeRow(options?.baseTypeVariant, typesCfg)
+      : undefined;
   const sourceRow =
     baseType === 'capital'
       ? typesCfg.rows.fortress
-      : (typesCfg.rows[baseType] ?? typesCfg.rows.outpost);
+      : (customRow ?? typesCfg.rows[baseType] ?? typesCfg.rows.outpost);
   const mult = baseType === 'capital' ? Math.max(1, typesCfg.capitalMult) : 1;
 
   const reachedMkSteps = Math.min(safeMk, Math.floor(safeLevel / 10));
@@ -426,17 +440,20 @@ export function getBaseSiege(
   baseType: BaseType,
   cfg?: BaseSiegeConfigInput,
   baseLifeCfg?: Partial<BaseLifeConfig> | null,
-  baseTypesCfg?: BaseTypesConfigInput
+  baseTypesCfg?: BaseTypesConfigInput,
+  baseTypeVariant?: string | null
 ): { shield: number; hp: number; maxShield: number; maxHp: number } {
   const hpMaxPct = getBaseSiegeHpMaxPct(
     baseState?.life,
     baseType,
     baseLifeCfg,
-    baseTypesCfg
+    baseTypesCfg,
+    baseTypeVariant
   );
   const { maxShield, maxHp } = getBaseSiegeMax(baseType, cfg, hpMaxPct, {
     life: baseState?.life,
     baseTypesCfg,
+    baseTypeVariant,
   });
   const rawShield = baseState?.siegeShield;
   const rawHp = baseState?.siegeHp;
@@ -766,6 +783,8 @@ export function buildAutoClashSiegeInput(params: {
 
 export interface SiegeEstimateBattleOptions {
   baseType?: BaseType;
+  baseTypeVariant?: string | null;
+  baseTypesCfg?: BaseTypesConfigInput;
   sideSize?: number;
   gearLevel?: number;
   gearMaxHp?: number;
@@ -790,6 +809,8 @@ export function computeWinsToCapture(
     safe,
     {
       baseType,
+      baseTypeVariant: options?.baseTypeVariant,
+      baseTypesCfg: options?.baseTypesCfg,
       sideSize: options?.sideSize,
       gearLevel: options?.gearLevel,
       gearMaxHp: options?.gearMaxHp,
@@ -866,7 +887,11 @@ export function computeWinsRemaining(
   );
 
   const defaultSize = estimateOpts?.baseType
-    ? getBaseTypeRow(estimateOpts.baseType).battleSize
+    ? getBaseTypeRow(
+        estimateOpts.baseType,
+        estimateOpts.baseTypesCfg,
+        estimateOpts.baseTypeVariant
+      ).battleSize
     : 4;
   const sideSize = Math.max(
     1,
@@ -1022,14 +1047,16 @@ export function applyBaseRepair(
     curBase.life,
     sector.baseType,
     baseLifeCfg,
-    baseTypesCfg
+    baseTypesCfg,
+    sector.baseTypeVariant
   );
   const siege = getBaseSiege(
     curBase,
     sector.baseType,
     safeCfg,
     baseLifeCfg,
-    baseTypesCfg
+    baseTypesCfg,
+    sector.baseTypeVariant
   );
   const wantHp = Boolean(opts.hp);
   const wantShield = Boolean(opts.shield);
@@ -1076,6 +1103,7 @@ export function applyBaseRepair(
   const repairMaxOpts = {
     life: curBase.life,
     baseTypesCfg,
+    baseTypeVariant: sector.baseTypeVariant,
     siegeHpMaxPct: hpMaxPct,
   };
   const rawHpGain =
@@ -1146,9 +1174,14 @@ export function resetAllBaseSiegePools(
         existing?.life,
         sector.baseType,
         baseLifeCfg,
-        baseTypesCfg
+        baseTypesCfg,
+        sector.baseTypeVariant
       ),
-      { life: existing?.life, baseTypesCfg }
+      {
+        life: existing?.life,
+        baseTypesCfg,
+        baseTypeVariant: sector.baseTypeVariant,
+      }
     );
     if (existing) {
       nextBaseStates[sector.id] = {

@@ -2654,7 +2654,8 @@ export function migrateSaveData(
                 sec.baseType,
                 adminConfig.baseSiege,
                 adminConfig.baseLife,
-                adminConfig.baseTypes
+                adminConfig.baseTypes,
+                sec.baseTypeVariant
               )
             : null;
         const cleanSiegeShield =

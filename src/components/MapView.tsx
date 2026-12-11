@@ -91,7 +91,7 @@ import { getEffectiveBaseTier } from '../engine/baseBuildingsEngine';
 import { getTierPopCap, sanitizeBaseLifeConfig } from '../engine/baseLifeConfig';
 import { formatEffectRow, getManagerEffectRows } from '../engine/baseEffects';
 import { getBaseModifiers } from '../engine/baseModifiers';
-import { getBaseLevel } from '../engine/baseTypes';
+import { getBaseLevel, getSectorBaseTypeRow } from '../engine/baseTypes';
 import {
   canSeeIntel,
   describeIntel,
@@ -119,6 +119,7 @@ import type {
   BaseLifeConfig,
   BaseNpcRole,
   BaseRuntimeState,
+  BaseTokenShape,
   BaseType,
   MapBounds,
   MechClassId,
@@ -558,6 +559,18 @@ export function MapView() {
     }
   };
 
+  const getTypeDisplayLabel = (sec: SectorDefinition): string => {
+    const row = getSectorBaseTypeRow(sec, adminConfig.baseTypes);
+    const rowName = lang === 'en' ? row.nameEn : row.nameVi;
+    if (rowName) return rowName;
+    return t(`map.baseType.${sec.baseType}` as never);
+  };
+
+  const getSectorTokenShape = (sec: SectorDefinition): BaseTokenShape =>
+    getSectorBaseTypeRow(sec, adminConfig.baseTypes).tokenShape ??
+    sec.tokenShape ??
+    getTokenShapeForBaseType(sec.baseType);
+
   const detailPanelRef = useRef<HTMLElement | null>(null);
   const [collapsedGroups, setCollapsedGroups] =
     useState<MapListCollapsedPrefs>(() => readMapListCollapsedPrefs());
@@ -659,6 +672,9 @@ export function MapView() {
         ? getBaseModifiers(
             {
               baseType: sector.baseType,
+              ...(sector.baseTypeVariant
+                ? { baseTypeVariant: sector.baseTypeVariant }
+                : {}),
               tier: life.tier,
               traits: life.traits,
               buildings: life.buildings,
@@ -667,7 +683,8 @@ export function MapView() {
               support: life.support,
               effects: life.effectRows,
             },
-            baseLifeCfg
+            baseLifeCfg,
+            adminConfig.baseTypes
           )
         : null;
       const hiddenFromIntel = Boolean(
@@ -1241,7 +1258,14 @@ export function MapView() {
     const blockedReasonText = selectedBlockedReasonText;
 
     const siegeCfg = sanitizeBaseSiegeConfig(adminConfig.baseSiege);
-    const siege = getBaseSiege(selectedBaseState, selectedSector.baseType, siegeCfg);
+    const siege = getBaseSiege(
+      selectedBaseState,
+      selectedSector.baseType,
+      siegeCfg,
+      adminConfig.baseLife,
+      adminConfig.baseTypes,
+      selectedSector.baseTypeVariant
+    );
     const siegePct = getSiegePct(siege);
     const curCampaignMonth = Math.max(1, Math.floor(pilot.campaignMonth || 1));
     const siegeLabel = getBaseSiegeLabel(
@@ -1257,12 +1281,16 @@ export function MapView() {
     const winsRemaining = !isAllied
       ? computeWinsRemaining(siege, siegeCfg, {
           baseType: selectedSector.baseType,
+          baseTypeVariant: selectedSector.baseTypeVariant,
+          baseTypesCfg: adminConfig.baseTypes,
           sideSize: selectedSector.squadSize,
           gearLevel: activeGearLv,
           siegeDamageTakenPct: getBaseSiegeDamageTakenPct(
             selectedBaseState,
             selectedSector.baseType,
-            adminConfig.baseLife
+            adminConfig.baseLife,
+            adminConfig.baseTypes,
+            selectedSector.baseTypeVariant
           ),
         })
       : 0;
@@ -1275,8 +1303,21 @@ export function MapView() {
       neutral: 'border-slate-600/70 bg-slate-800 text-slate-300',
     };
     const highestGearLv = getPilotHighestGearLevel(pilot);
-    const hpStepAmt = computeBaseRepairAmount('hp', selectedSector.baseType, siegeCfg);
-    const shieldStepAmt = computeBaseRepairAmount('shield', selectedSector.baseType, siegeCfg);
+    const hpStepAmt = computeBaseRepairAmount('hp', selectedSector.baseType, siegeCfg, {
+      life: selectedBaseState.life,
+      baseTypesCfg: adminConfig.baseTypes,
+      baseTypeVariant: selectedSector.baseTypeVariant,
+    });
+    const shieldStepAmt = computeBaseRepairAmount(
+      'shield',
+      selectedSector.baseType,
+      siegeCfg,
+      {
+        life: selectedBaseState.life,
+        baseTypesCfg: adminConfig.baseTypes,
+        baseTypeVariant: selectedSector.baseTypeVariant,
+      }
+    );
     const hpMissing = Math.max(0, siege.maxHp - siege.hp);
     const shieldMissing = Math.max(0, siege.maxShield - siege.shield);
     const hpBtnAmt = hpMissing > 0 ? Math.min(hpMissing, hpStepAmt) : hpStepAmt;
@@ -1411,7 +1452,7 @@ export function MapView() {
               {t(`map.faction.${selectedBaseState.faction}` as never)}
             </span>
             <span className="px-2 py-0.5 rounded border border-slate-700 bg-slate-900 text-sky-300 font-semibold">
-              {t(`map.baseType.${selectedSector.baseType}` as never)}
+              {getTypeDisplayLabel(selectedSector)}
             </span>
             <span className="px-2 py-0.5 rounded border border-slate-700 bg-slate-900 font-mono-nums text-slate-200 font-bold">
               {t('common.levelShort')}
@@ -2747,7 +2788,7 @@ export function MapView() {
               const isSelected = sector.id === selectedSector.id;
               const baseState = getBaseState(pilot, sector.id);
               const ringHex = FACTION_RING_HEX[baseState.faction];
-              const tokenShape = getTokenShapeForBaseType(sector.baseType);
+              const tokenShape = getSectorTokenShape(sector);
               const isSquare = tokenShape === 'square';
               const scale = adminConfig.battleSizeOverride ?? sector.squadSize;
               const statusBadges = getBaseMapStatusBadges(
@@ -3420,7 +3461,10 @@ export function MapView() {
                         const stSiege = getBaseSiege(
                           st,
                           sector.baseType,
-                          adminConfig.baseSiege
+                          adminConfig.baseSiege,
+                          adminConfig.baseLife,
+                          adminConfig.baseTypes,
+                          sector.baseTypeVariant
                         );
                         const stBelowMax =
                           stSiege.shield < stSiege.maxShield ||
@@ -3432,8 +3476,7 @@ export function MapView() {
                         const scale =
                           adminConfig.battleSizeOverride ?? sector.squadSize;
                         const isSquare =
-                          getTokenShapeForBaseType(sector.baseType) ===
-                          'square';
+                          getSectorTokenShape(sector) === 'square';
                         const isContestedBase = isContested(pilot, sector.id);
                         const linkedText =
                           group.hop > 0
@@ -3475,7 +3518,7 @@ export function MapView() {
                                     }}
                                   />
                                   <span>
-                                    {t(`map.baseType.${sector.baseType}` as never)}
+                                    {getTypeDisplayLabel(sector)}
                                   </span>
                                   <span>·</span>
                                   <span className="font-mono-nums text-slate-200 font-semibold">
@@ -3899,9 +3942,7 @@ export function MapView() {
           open={mobileBriefingOpen}
           onClose={() => setMobileBriefingOpen(false)}
           title={getSectorName(lang, selectedSector.id)}
-          subtitle={`${t(
-            `map.baseType.${selectedSector.baseType}` as never
-          )} · Lv${
+          subtitle={`${getTypeDisplayLabel(selectedSector)} · Lv${
             selectedBaseState.life
               ? getBaseLevel(selectedBaseState.life)
               : selectedSector.baseLevel

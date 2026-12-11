@@ -1256,3 +1256,23 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/engine/{combatInit,combat}.ts — BR-3b added `getBattleBaseDefenseBonus()` merging holder `defPct` & `shieldPctBoth` into battle event mods + `log.baseDefenseBonus` start log
 - src/utils/combatLogFormat.ts + src/i18n/{index,vi,en}.ts — BR-3b formatted & localized `log.baseDefenseBonus` (`"<căn cứ>: phe giữ DEF +10% · khiên +5%"`) and Admin formula labels
 - src/engine/__tests__/{baseSiegeA,baseSiegeBr3b}.test.ts — BR-3b updated stale outpost siege expectations (ITEM 0) and added 5 BR-3b unit tests `(a)`–`(e)`
+- src/types/game.ts — BR-4 added optional `SectorDefinition.baseTypeVariant`, `BaseTypeRow.{descriptionEn,genWeightNear,genWeightMid,templateFrom}`, `CustomBaseTypeRow`, and `BaseTypesConfig.customRows`
+- src/engine/baseTypes.ts — BR-4 added 16-type near/mid generator weights + `templateFrom`, `BASE_TYPE_TEMPLATE_OPTIONS`, custom row sanitization, `getCustomBaseTypeRow()`, `getSectorBaseTypeRow()`, `getBaseTypeDisplayName()`, `allocateCustomBaseTypeId()`
+- src/data/maps.ts — BR-4 preserved optional `SectorDefinition.baseTypeVariant` in `validateMapPackDetailed()`
+- src/engine/mapGenerator.ts — BR-4 added `DEFAULT_WORLD_GEN_GATE_COUNT`/`MAX_PCT`, `computeEffectiveGateCount()`, `pickWeightedTypeForZone()` across 16 types + custom variants w/ `templateFrom` economy fallback, and random seeded gate placement
+- src/engine/baseSiege.ts — BR-4 propagated optional `baseTypeVariant` through `getBaseSiegeMax()`, `getBaseSiege()`, `computeWinsToCapture()`, `computeWinsRemaining()`, `applyBaseRepair()`, `resetAllBaseSiegePools()`
+- src/engine/baseModifiers.ts — BR-4 added optional `BaseLifeModifierInput.baseTypeVariant` forwarding into `getBaseTypeRow()` passive lookup
+- src/engine/mapWorld.ts — BR-4 forwarded `sector.baseTypeVariant` to siege & defenseSquad lookups in `advanceCampaignMonth()` and `applyBattleBaseConsequences()`
+- src/engine/baseClashes.ts — BR-4 forwarded `node.baseTypeVariant` to raid & skirmish siege and defenseSquad lookups
+- src/engine/combatInit.ts — BR-4 passed `sector.baseTypeVariant` and `adminConfig?.baseTypes` into `getBaseModifiers()` calls
+- src/engine/migration.ts — BR-4 passed `sec.baseTypeVariant` into `getBaseSiege()` rescale while keeping `CURRENT_SAVE_VERSION = 16`
+- src/store/useGameStore.ts — BR-4 passed `adminConfig.baseLife` and `adminConfig.baseTypes` into `applyBaseRepair()` and `resetAllBaseSiegePools()`
+- src/components/admin/WorldGenAdminBlock.tsx — BR-4 added `gateCount`/`gateMaxPct` fields, clamped warning & live example lines, and passed `adminConfig?.baseTypes` into `generateMapPack()`
+- src/components/admin/BaseTypesAdminBlock.tsx — BR-4 NEW collapsible Admin `"Loại căn cứ"` table (single horizontal scroll area), row inline editor w/ Level 12 MK-I live example & capital rule banner, `[Khôi phục mặc định]`, `+ Thêm loại` custom variants & `[Xóa]`
+- src/components/admin/adminSectionMeta.ts — BR-4 registered `'campaign-base-types'` section metadata under `'world-bases'` group
+- src/components/AdminPanel.tsx — BR-4 mounted `BaseTypesAdminBlock` inside `<AdminSection id="campaign-base-types">` next to `campaign-base-siege`
+- src/components/MapView.tsx — BR-4 resolved type display labels (incl. custom variants) and `tokenShape` from `getSectorBaseTypeRow(sector, adminConfig.baseTypes)`
+- src/i18n/vi.ts — BR-4 added `admin.worldGen.gate*`, `admin.campaignSection.baseTypes.*`, and `admin.baseTypes.*` Vietnamese strings
+- src/i18n/en.ts — BR-4 added English parity for `admin.worldGen.gate*`, `admin.campaignSection.baseTypes.*`, and `admin.baseTypes.*`
+- src/engine/__tests__/baseTypesGenBr4.test.tsx — BR-4 4 unit/UI tests (seeded 30-base gate & weighted gen determinism, 20% cap & 0 gates, `"Trạm X"` custom variant HP + fortress rules, `BaseTypesAdminBlock` edit updating `getBaseSiegeMax()`)
+

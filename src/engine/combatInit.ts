@@ -144,6 +144,7 @@ export function getBattleBaseDefenseBonus(
   const mods = getBaseModifiers(
     {
       baseType: sector.baseType,
+      ...(sector.baseTypeVariant ? { baseTypeVariant: sector.baseTypeVariant } : {}),
       tier: life.tier,
       traits: life.traits,
       buildings: life.buildings
@@ -339,6 +340,7 @@ export function createInitialBattleState(
     const sectorLifeMods = getBaseModifiers(
       {
         baseType: sector.baseType,
+        ...(sector.baseTypeVariant ? { baseTypeVariant: sector.baseTypeVariant } : {}),
         tier: sectorLifeForBattle.tier,
         traits: sectorLifeForBattle.traits,
         buildings: sectorLifeForBattle.buildings
@@ -347,7 +349,8 @@ export function createInitialBattleState(
         pop: sectorLifeForBattle.pop,
         effects: sectorLifeForBattle.effectRows,
       },
-      baseLifeCfg
+      baseLifeCfg,
+      adminConfig?.baseTypes
     );
     const safeBandAllyShips = Math.max(0, bandRes.band.allyShips);
     allySize = Math.max(
@@ -646,6 +649,7 @@ export function createInitialBattleState(
       const defendMods = getBaseModifiers(
         {
           baseType: sector.baseType,
+          ...(sector.baseTypeVariant ? { baseTypeVariant: sector.baseTypeVariant } : {}),
           tier: sectorLifeForBattle.tier,
           traits: sectorLifeForBattle.traits,
           buildings: sectorLifeForBattle.buildings
@@ -659,7 +663,8 @@ export function createInitialBattleState(
           support: sectorLifeForBattle.support,
           effects: sectorLifeForBattle.effectRows,
         },
-        baseLifeCfg
+        baseLifeCfg,
+        adminConfig?.baseTypes
       );
       const garrisonLv = Math.max(
         1,

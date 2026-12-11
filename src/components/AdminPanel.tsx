@@ -30,6 +30,7 @@ import { MapPackAdminBlock } from './admin/MapPackAdminBlock';
 import { WorldClockAdminBlock } from './admin/WorldClockAdminBlock';
 import { WorldGenAdminBlock } from './admin/WorldGenAdminBlock';
 import { BaseSiegeAdminBlock } from './admin/BaseSiegeAdminBlock';
+import { BaseTypesAdminBlock } from './admin/BaseTypesAdminBlock';
 import { StarterEventAdminBlock } from './admin/StarterEventAdminBlock';
 import { StarterSupportAdminBlock } from './admin/StarterSupportAdminBlock';
 import { WorldLevelAdminBlock } from './admin/WorldLevelAdminBlock';
@@ -6108,6 +6109,18 @@ export function AdminPanel() {
                   description={t('admin.campaignSection.baseSiege.desc')}
                 >
                   <BaseSiegeAdminBlock
+                    adminConfig={adminConfig}
+                    adminUpdateConfig={adminUpdateConfig}
+                    onFlash={flash}
+                  />
+                </AdminSection>
+
+                <AdminSection
+                  id="campaign-base-types"
+                  title={t('admin.campaignSection.baseTypes.title')}
+                  description={t('admin.campaignSection.baseTypes.desc')}
+                >
+                  <BaseTypesAdminBlock
                     adminConfig={adminConfig}
                     adminUpdateConfig={adminUpdateConfig}
                     onFlash={flash}

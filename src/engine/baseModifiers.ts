@@ -25,6 +25,7 @@ export interface BaseLifeBuildingInstanceInput {
 
 export interface BaseLifeModifierInput {
   baseType?: BaseType;
+  baseTypeVariant?: string;
   tier?: number;
   traits?: readonly string[];
   buildings?: readonly BaseLifeBuildingInstanceInput[];
@@ -320,7 +321,11 @@ export function getBaseModifiers(
   }
 
   if (safeLife.baseType) {
-    const typeRow = getBaseTypeRow(safeLife.baseType, baseTypesCfg);
+    const typeRow = getBaseTypeRow(
+      safeLife.baseType,
+      baseTypesCfg,
+      safeLife.baseTypeVariant
+    );
     const pe = typeRow.passiveEffects;
     if (pe) {
       if (pe.incomePct) incomePct += pe.incomePct;

@@ -4208,7 +4208,9 @@ export const useGameStore = create<GameStoreState>()(
           state.pilot,
           sectorId,
           { hp: true },
-          state.adminConfig.baseSiege
+          state.adminConfig.baseSiege,
+          state.adminConfig.baseLife,
+          state.adminConfig.baseTypes
         );
         if (!res.ok) {
           return {
@@ -4235,7 +4237,9 @@ export const useGameStore = create<GameStoreState>()(
           state.pilot,
           sectorId,
           { shield: true },
-          state.adminConfig.baseSiege
+          state.adminConfig.baseSiege,
+          state.adminConfig.baseLife,
+          state.adminConfig.baseTypes
         );
         if (!res.ok) {
           return {
@@ -8476,7 +8480,12 @@ export const useGameStore = create<GameStoreState>()(
 
       adminResetAllBaseSiege: () => {
         set((state) => ({
-          pilot: resetAllBaseSiegePools(state.pilot, state.adminConfig.baseSiege),
+          pilot: resetAllBaseSiegePools(
+            state.pilot,
+            state.adminConfig.baseSiege,
+            state.adminConfig.baseLife,
+            state.adminConfig.baseTypes
+          ),
           hasSaveData: true,
         }));
       },

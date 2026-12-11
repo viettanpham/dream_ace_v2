@@ -5,9 +5,21 @@ import {
   validateMapPack,
 } from '../data/maps';
 import { resolveEnemyFactionName } from './enemyFaction';
+import {
+  MAX_UNITS_PER_SIDE_CEILING,
+  MIN_UNITS_PER_SIDE,
+} from './battleSize';
+import {
+  ALL_BASE_TYPES,
+  getBaseTypeRow,
+  sanitizeBaseTypesConfig,
+  type BaseTypesConfigInput,
+} from './baseTypes';
 import type {
   BaseFaction,
   BaseType,
+  BaseTypeRow,
+  CustomBaseTypeRow,
   Language,
   MapBounds,
   MapLaneDefinition,
@@ -18,6 +30,8 @@ import type {
 export const MIN_GENERATED_BASES = 12;
 export const MAX_GENERATED_BASES = 50;
 export const DEFAULT_GENERATED_BASES = 20;
+export const DEFAULT_WORLD_GEN_GATE_COUNT = 6;
+export const DEFAULT_WORLD_GEN_GATE_MAX_PCT = 20;
 
 export interface MapNameSetData {
   label: string;
@@ -66,6 +80,113 @@ export interface GenerateMapPackOptions {
   enemyFactionName?: string;
   enemyNamePool?: readonly string[];
   startLayers?: number;
+  gateCount?: number;
+  gateMaxPct?: number;
+  baseTypesCfg?: BaseTypesConfigInput;
+}
+
+export interface GateCountPlan {
+  requested: number;
+  maxPct: number;
+  maxByPct: number;
+  effective: number;
+  clampedByPct: boolean;
+}
+
+export function computeEffectiveGateCount(
+  totalBases: number,
+  gateCount?: number,
+  gateMaxPct?: number
+): GateCountPlan {
+  const safeTotal = clampGeneratedNodeCount(totalBases);
+  const requested =
+    typeof gateCount === 'number' && Number.isFinite(gateCount)
+      ? Math.max(0, Math.min(999_999_999, Math.floor(gateCount)))
+      : DEFAULT_WORLD_GEN_GATE_COUNT;
+  const maxPct =
+    typeof gateMaxPct === 'number' && Number.isFinite(gateMaxPct)
+      ? Math.max(0, Math.min(100, gateMaxPct))
+      : DEFAULT_WORLD_GEN_GATE_MAX_PCT;
+  const maxByPct = Math.floor((safeTotal * maxPct) / 100);
+  const maxNonCapital = Math.max(0, safeTotal - 2);
+  const effective = Math.max(0, Math.min(requested, maxByPct, maxNonCapital));
+  return {
+    requested,
+    maxPct,
+    maxByPct,
+    effective,
+    clampedByPct: requested > maxByPct && effective < requested,
+  };
+}
+
+interface WeightedTypeCandidate {
+  baseType: BaseType;
+  baseTypeVariant?: string;
+  weight: number;
+  row: BaseTypeRow | CustomBaseTypeRow;
+}
+
+function pickWeightedTypeForZone(
+  zone: 'near' | 'mid',
+  hop: number,
+  typesCfg: ReturnType<typeof sanitizeBaseTypesConfig>,
+  rng: () => number
+): { baseType: BaseType; baseTypeVariant?: string } {
+  const candidates: WeightedTypeCandidate[] = [];
+  let totalWeight = 0;
+
+  for (const bt of ALL_BASE_TYPES) {
+    if (bt === 'capital') continue;
+    const row = typesCfg.rows[bt];
+    const w = Math.max(0, zone === 'near' ? row.genWeightNear : row.genWeightMid);
+    if (w > 0) {
+      candidates.push({ baseType: bt, weight: w, row });
+      totalWeight += w;
+    }
+  }
+
+  for (const cRow of typesCfg.customRows ?? []) {
+    if (cRow.roleOf === 'capital') continue;
+    const w = Math.max(0, zone === 'near' ? cRow.genWeightNear : cRow.genWeightMid);
+    if (w > 0) {
+      candidates.push({
+        baseType: cRow.roleOf,
+        baseTypeVariant: cRow.id,
+        weight: w,
+        row: cRow,
+      });
+      totalWeight += w;
+    }
+  }
+
+  if (totalWeight > 0 && candidates.length > 0) {
+    let roll = rng() * totalWeight;
+    for (const cand of candidates) {
+      roll -= cand.weight;
+      if (roll <= 0) {
+        return {
+          baseType: cand.baseType,
+          ...(cand.baseTypeVariant ? { baseTypeVariant: cand.baseTypeVariant } : {}),
+        };
+      }
+    }
+    const last = candidates[candidates.length - 1];
+    return {
+      baseType: last.baseType,
+      ...(last.baseTypeVariant ? { baseTypeVariant: last.baseTypeVariant } : {}),
+    };
+  }
+
+  // Fallback when all weights in this zone are 0: legacy pools
+  const fallbackPool: BaseType[] =
+    zone === 'near'
+      ? hop === 1
+        ? ['outpost', 'colony', 'outpost', 'relay']
+        : ['outpost', 'colony', 'relay']
+      : ['fortress', 'shipyard'];
+  return {
+    baseType: fallbackPool[Math.floor(rng() * fallbackPool.length)] ?? 'outpost',
+  };
 }
 
 export interface StartLayersSummary {
@@ -665,7 +786,24 @@ export function generateMapPack(
     }
   }
 
-  // 6. Build SectorDefinition entries (baseType & layout rolled BEFORE names; main rng call order unchanged)
+  // 6. Pick random gate_station positions (seeded rng, any non-capital) & weighted baseTypes
+  const typesCfg = sanitizeBaseTypesConfig(opts.baseTypesCfg);
+  const gatePlan = computeEffectiveGateCount(count, opts.gateCount, opts.gateMaxPct);
+  const nonCapitalIndices = sortedIndices.filter(
+    (idx) => idx !== 0 && idx !== enemyCapitalIdx
+  );
+  const gateIndices = new Set<number>();
+  if (gatePlan.effective > 0 && nonCapitalIndices.length > 0) {
+    const gatePool = [...nonCapitalIndices];
+    for (let i = gatePool.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(rng() * (i + 1));
+      [gatePool[i], gatePool[j]] = [gatePool[j], gatePool[i]];
+    }
+    for (let k = 0; k < Math.min(gatePlan.effective, gatePool.length); k += 1) {
+      gateIndices.add(gatePool[k]);
+    }
+  }
+
   const maxCapitalLevel = Math.min(
     14,
     Math.max(10, Math.round(10 + ((count - 12) / 38) * 4))
@@ -675,6 +813,7 @@ export function generateMapPack(
     const hop = hops[origIdx];
     const rel = maxHop > 1 ? hop / maxHop : 1;
     let baseType: BaseType;
+    let baseTypeVariant: string | undefined;
     let baseLevel: number;
 
     if (origIdx === 0) {
@@ -683,43 +822,64 @@ export function generateMapPack(
     } else if (origIdx === enemyCapitalIdx) {
       baseType = 'capital';
       baseLevel = maxCapitalLevel;
+    } else if (gateIndices.has(origIdx)) {
+      baseType = 'gate_station';
+      if (hop === 1 || rel <= 0.42) {
+        baseLevel = Math.max(
+          1,
+          Math.min(4, Math.round(1 + rel * 5 + (hop > 1 && rng() < 0.5 ? 1 : 0)))
+        );
+      } else {
+        baseLevel = Math.max(
+          5,
+          Math.min(9, Math.round(4 + rel * 4.5 + (rng() < 0.4 ? 1 : 0)))
+        );
+      }
     } else if (hop === 1 || rel <= 0.42) {
-      const nearPool: BaseType[] =
-        hop === 1
-          ? ['outpost', 'colony', 'outpost', 'relay']
-          : ['outpost', 'colony', 'relay'];
-      baseType = nearPool[Math.floor(rng() * nearPool.length)];
+      const picked = pickWeightedTypeForZone('near', hop, typesCfg, rng);
+      baseType = picked.baseType;
+      baseTypeVariant = picked.baseTypeVariant;
       baseLevel = Math.max(
         1,
         Math.min(4, Math.round(1 + rel * 5 + (hop > 1 && rng() < 0.5 ? 1 : 0)))
       );
     } else {
-      const midPool: BaseType[] = ['fortress', 'shipyard'];
-      baseType = midPool[Math.floor(rng() * midPool.length)];
+      const picked = pickWeightedTypeForZone('mid', hop, typesCfg, rng);
+      baseType = picked.baseType;
+      baseTypeVariant = picked.baseTypeVariant;
       baseLevel = Math.max(
         5,
         Math.min(9, Math.round(4 + rel * 4.5 + (rng() < 0.4 ? 1 : 0)))
       );
     }
 
-    const tpl = tplByType.get(baseType) ?? builtIn.nodes[0];
-    const typeMeta = builtIn.baseTypes[baseType];
+    const typeRow = getBaseTypeRow(baseType, typesCfg, baseTypeVariant);
+    const tpl =
+      tplByType.get(baseType) ??
+      tplByType.get(typeRow.templateFrom) ??
+      tplByType.get('outpost') ??
+      builtIn.nodes[0];
     const ratio = baseLevel / Math.max(1, tpl.baseLevel);
     const num = displayNumberByOrigIdx[origIdx];
     const regionCode = `Sector ${String(num).padStart(2, '0')}`;
+    const squadSize = Math.max(
+      MIN_UNITS_PER_SIDE,
+      Math.min(MAX_UNITS_PER_SIDE_CEILING, Math.round(typeRow.battleSize))
+    );
 
     return {
       id: nodeIdByOrigIdx[origIdx],
       name: '',
       regionCode,
       baseType,
-      tokenShape: typeMeta.tokenShape,
+      ...(baseTypeVariant ? { baseTypeVariant } : {}),
+      tokenShape: typeRow.tokenShape,
       baseLevel,
       initialFaction: factions[origIdx],
       mapPos: positions[origIdx],
       difficulty: tpl.difficulty,
       levelOffset: tpl.levelOffset,
-      squadSize: typeMeta.battleSize,
+      squadSize,
       enemyCount: tpl.enemyCount,
       hasBoss: tpl.hasBoss,
       expMultiplier: Number((tpl.expMultiplier * (0.9 + 0.1 * ratio)).toFixed(2)),
@@ -836,16 +996,20 @@ export function generateMapPack(
             months: 2,
           }
         : null,
-    baseTypes: {
-      ...DEFAULT_BASE_TYPE_META,
-      ...builtIn.baseTypes,
-      outpost: { ...builtIn.baseTypes.outpost },
-      colony: { ...builtIn.baseTypes.colony },
-      relay: { ...builtIn.baseTypes.relay },
-      fortress: { ...builtIn.baseTypes.fortress },
-      shipyard: { ...builtIn.baseTypes.shipyard },
-      capital: { ...builtIn.baseTypes.capital },
-    },
+    baseTypes: (() => {
+      const mapMeta = { ...DEFAULT_BASE_TYPE_META, ...builtIn.baseTypes };
+      for (const bt of ALL_BASE_TYPES) {
+        const r = typesCfg.rows[bt];
+        mapMeta[bt] = {
+          battleSize: Math.max(
+            MIN_UNITS_PER_SIDE,
+            Math.min(MAX_UNITS_PER_SIDE_CEILING, Math.round(r.battleSize))
+          ),
+          tokenShape: r.tokenShape,
+        };
+      }
+      return mapMeta;
+    })(),
     nodes,
     lanes,
     enemyFactionName: resolvedEnemyFactionName,
