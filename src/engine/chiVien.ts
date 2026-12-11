@@ -20,6 +20,7 @@ import {
 import { DEFAULT_BASE_LIFE_CONFIG } from './baseLifeConfig';
 import { getBaseModifiers } from './baseModifiers';
 import { getSectorFaction, neighbours } from './frontline';
+import { addBaseBuffEvent } from './baseBuffs';
 import { isPirateIncidentId } from './pirates';
 
 export interface ChiVienCandidate {
@@ -333,7 +334,8 @@ export function applyPostBattleGarrisonConsequences(
   battleKind: BattleKind,
   won: boolean,
   cfg: BaseLifeConfig = DEFAULT_BASE_LIFE_CONFIG,
-  sourceId?: string
+  sourceId?: string,
+  baseBuffsCfg?: Partial<import('../types/game').BaseBuffsConfig> | null
 ): PilotAccount {
   if (!cfg.switches.life) return pilot;
 
@@ -567,6 +569,26 @@ export function applyPostBattleGarrisonConsequences(
       ...updatedPilot,
       worldNews: capped,
     };
+  }
+
+  // BR-5 ITEM 2: Chi viện deliveries to an allied base grant B4 Tiếp tế
+  let chiVienSenders = 0;
+  for (const srcId of countsBySource.keys()) {
+    if (srcId !== sectorId) {
+      chiVienSenders += 1;
+    }
+  }
+  if (
+    chiVienSenders > 0 &&
+    updatedPilot.baseStates?.[sectorId]?.faction === 'allied'
+  ) {
+    updatedPilot = addBaseBuffEvent(
+      updatedPilot,
+      sectorId,
+      { type: 'chi_vien', count: chiVienSenders },
+      safeDay,
+      baseBuffsCfg as import('../types/game').BaseBuffsConfig | null | undefined
+    );
   }
 
   return updatedPilot;

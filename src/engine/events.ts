@@ -87,6 +87,12 @@ export interface BattleUnitEventModifiers {
   shieldPct: number;
   spRegenPct: number;
   critRatePct: number;
+  evaPct?: number;
+  speedPct?: number;
+  shieldRegenPct?: number;
+  spStartPct?: number;
+  healPct?: number;
+  damageVsPiratePct?: number;
 }
 
 export const ZERO_BATTLE_UNIT_EVENT_MODIFIERS: BattleUnitEventModifiers = {

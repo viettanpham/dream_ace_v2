@@ -1,5 +1,6 @@
 import { getMapLanes, getMapNodeById, getMapNodes } from '../data/maps';
 import type {
+  BaseBuffsConfig,
   BaseLifeBuildingState,
   BaseLifeConfig,
   BaseLifeSecurityBandKey,
@@ -10,6 +11,10 @@ import type {
   PilotAccount,
   WorldNewsEntry,
 } from '../types/game';
+import {
+  addBaseBuffEvent,
+  onBaseFactionChanged,
+} from './baseBuffs';
 import { DEFAULT_BASE_LIFE_CONFIG } from './baseLifeConfig';
 import { getBaseModifiers } from './baseModifiers';
 import {
@@ -324,7 +329,8 @@ export function resolveClashesForDay(
   day: number,
   rng: () => number = Math.random,
   baseSiegeCfg?: Partial<BaseSiegeConfig> | null,
-  chiVienPowerFn?: ChiVienAutoPowerProvider | null
+  chiVienPowerFn?: ChiVienAutoPowerProvider | null,
+  baseBuffsCfg?: Partial<BaseBuffsConfig> | null
 ): ClashResolutionResult {
   if (!cfg.switches.life || !cfg.switches.clashes) {
     return {
@@ -356,6 +362,16 @@ export function resolveClashesForDay(
     chiVienPowerFn !== undefined
       ? chiVienPowerFn
       : registeredChiVienAutoPowerProvider;
+
+  const resolvedBaseBuffsCfg = baseBuffsCfg as BaseBuffsConfig | null | undefined;
+  const applyBuffOp = (fn: (p: PilotAccount) => PilotAccount) => {
+    const res = fn({ ...pilot, baseStates: nextBaseStates });
+    if (res.baseStates !== nextBaseStates) {
+      for (const [k, v] of Object.entries(res.baseStates)) {
+        nextBaseStates[k] = v;
+      }
+    }
+  };
 
   // Phase A (ITEM 3): Auto-resolve expired raids where raidDeadlineDay <= day
   for (const node of getMapNodes()) {
@@ -422,6 +438,20 @@ export function resolveClashesForDay(
     if (allyWon) {
       nextBaseStates[node.id] = updatedBase;
       applyJumpInPlace(nextBaseStates, node.id, 'wonDefend', cfg);
+      if (chiVienBonus > 0) {
+        applyBuffOp((p) =>
+          addBaseBuffEvent(p, node.id, { type: 'chi_vien', count: 1 }, safeDay, resolvedBaseBuffsCfg)
+        );
+      }
+      applyBuffOp((p) =>
+        addBaseBuffEvent(
+          p,
+          node.id,
+          { type: 'battle', source: 'raid', holderOutcome: 'win', battleKind: 'defend' },
+          safeDay,
+          resolvedBaseBuffsCfg
+        )
+      );
       emittedNews.push({
         day: safeDay,
         kind: 'raid',
@@ -512,6 +542,7 @@ export function resolveClashesForDay(
         updatedBase.lastAttackedMonth = curMonth;
         delete updatedBase.lastRepairHpMonth;
         delete updatedBase.lastRepairShieldMonth;
+        delete updatedBase.buffs;
         shieldAfter = 0;
         hpAfter = 0;
       } else {
@@ -549,8 +580,50 @@ export function resolveClashesForDay(
       }
 
       nextBaseStates[node.id] = updatedBase;
-      if (!flipped) {
+      if (flipped) {
+        applyBuffOp((p) =>
+          onBaseFactionChanged(
+            p,
+            node.id,
+            'allied',
+            'hostile',
+            safeDay,
+            resolvedBaseBuffsCfg
+          )
+        );
+      } else {
         applyJumpInPlace(nextBaseStates, node.id, 'unansweredRaid', cfg);
+        if (chiVienBonus > 0) {
+          applyBuffOp((p) =>
+            addBaseBuffEvent(p, node.id, { type: 'chi_vien', count: 1 }, safeDay, resolvedBaseBuffsCfg)
+          );
+        }
+        applyBuffOp((p) =>
+          addBaseBuffEvent(
+            p,
+            node.id,
+            { type: 'battle', source: 'raid', holderOutcome: 'lose', battleKind: 'defend' },
+            safeDay,
+            resolvedBaseBuffsCfg
+          )
+        );
+        if (hpAfter < beforeRaid.hp && beforeRaid.maxHp > 0) {
+          applyBuffOp((p) =>
+            addBaseBuffEvent(
+              p,
+              node.id,
+              {
+                type: 'siege',
+                hpBefore: beforeRaid.hp,
+                hpAfter,
+                maxHp: beforeRaid.maxHp,
+                fromNpcClash: true,
+              },
+              safeDay,
+              resolvedBaseBuffsCfg
+            )
+          );
+        }
       }
 
       const shieldLost = Math.max(0, beforeRaid.shield - shieldAfter);
@@ -797,6 +870,42 @@ export function resolveClashesForDay(
 
       applyJumpInPlace(nextBaseStates, loserId, 'skirmishLost', cfg);
       applyJumpInPlace(nextBaseStates, winnerId, 'skirmishWon', cfg);
+      applyBuffOp((p) =>
+        addBaseBuffEvent(
+          p,
+          winnerId,
+          { type: 'battle', source: 'npc_clash', holderOutcome: 'win' },
+          safeDay,
+          resolvedBaseBuffsCfg
+        )
+      );
+      applyBuffOp((p) =>
+        addBaseBuffEvent(
+          p,
+          loserId,
+          { type: 'battle', source: 'npc_clash', holderOutcome: 'lose' },
+          safeDay,
+          resolvedBaseBuffsCfg
+        )
+      );
+      if (hpLost > 0 && beforeSiege.maxHp > 0) {
+        const hpAfterSkirmish = Math.max(1, dmg.hp);
+        applyBuffOp((p) =>
+          addBaseBuffEvent(
+            p,
+            loserId,
+            {
+              type: 'siege',
+              hpBefore: beforeSiege.hp,
+              hpAfter: hpAfterSkirmish,
+              maxHp: beforeSiege.maxHp,
+              fromNpcClash: true,
+            },
+            safeDay,
+            resolvedBaseBuffsCfg
+          )
+        );
+      }
       skirmishesResolved += 1;
 
       emittedNews.push({

@@ -260,6 +260,7 @@ export function isSystemOrKillLogEntry(entry: CombatLogEntry): boolean {
     entry.templateKey === 'log.destroyed' ||
     entry.templateKey === 'log.battleStart' ||
     entry.templateKey === 'log.baseDefenseBonus' ||
+    entry.templateKey === 'log.baseBuffs' ||
     entry.templateKey === 'log.activeEvent' ||
     entry.templateKey === 'log.battleEventsApplied' ||
     entry.templateKey === 'log.sectorSupply' ||
@@ -1663,6 +1664,7 @@ export function parseStructuredCombatLogRow(
 
     case 'log.battleStart':
     case 'log.baseDefenseBonus':
+    case 'log.baseBuffs':
     case 'log.defenderReinforcements':
     case 'log.enemyThreat':
     case 'log.activeEvent':
@@ -1692,6 +1694,7 @@ export function parseStructuredCombatLogRow(
         actorName:
           entry.templateKey === 'log.battleStart' ||
           entry.templateKey === 'log.baseDefenseBonus' ||
+          entry.templateKey === 'log.baseBuffs' ||
           entry.templateKey === 'log.defenderReinforcements' ||
           entry.templateKey === 'log.enemyThreat' ||
           entry.templateKey === 'log.activeEvent' ||

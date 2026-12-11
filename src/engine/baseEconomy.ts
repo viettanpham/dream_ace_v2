@@ -4,6 +4,7 @@ import {
 } from '../data/baseBuildings';
 import { getMapNodeById, getMapNodes } from '../data/maps';
 import type {
+  BaseBuffsConfig,
   BaseLifeBuildingDef,
   BaseLifeBuildingState,
   BaseLifeConfig,
@@ -17,6 +18,7 @@ import type {
   TransferNationToBaseResult,
   WorldNewsEntry,
 } from '../types/game';
+import { addBaseBuffEvent } from './baseBuffs';
 import { getTierPopCap, sanitizeBaseLifeConfig } from './baseLifeConfig';
 import { getBaseModifiers } from './baseModifiers';
 import { getBaseMk } from './baseTypes';
@@ -1165,7 +1167,8 @@ export function transferNationToBase(
   cr: number,
   wp: number,
   rawCfg?: Partial<BaseLifeConfig> | null,
-  rawNationCfg?: Partial<NationConfig> | null
+  rawNationCfg?: Partial<NationConfig> | null,
+  rawBaseBuffsCfg?: Partial<BaseBuffsConfig> | null
 ): TransferNationToBaseResult {
   const cfg = sanitizeBaseLifeConfig(rawCfg);
   const nationCfg = sanitizeNationConfig(rawNationCfg);
@@ -1257,25 +1260,35 @@ export function transferNationToBase(
     fundWp: Math.max(0, Math.round((st.life.fundWp ?? 0) + sendWp)),
   };
 
+  const pilotAfterAid: PilotAccount = {
+    ...pilot,
+    nationFund: Math.max(0, Math.round(nationFund - sendCr)),
+    nationWp: Math.max(0, Math.round(nationWp - sendWp)),
+    nationLedger: nextLedger,
+    worldNews: nextWorldNews,
+    baseStates: {
+      ...pilot.baseStates,
+      [sectorId]: {
+        ...st,
+        life: nextLife,
+      },
+    },
+  };
+
+  const pilotWithBuff = addBaseBuffEvent(
+    pilotAfterAid,
+    sectorId,
+    { type: 'aid' },
+    day,
+    rawBaseBuffsCfg as BaseBuffsConfig | null | undefined
+  );
+
   return {
     ok: true,
     sentCr: sendCr,
     sentWp: sendWp,
     maxCr,
     maxWp,
-    pilot: {
-      ...pilot,
-      nationFund: Math.max(0, Math.round(nationFund - sendCr)),
-      nationWp: Math.max(0, Math.round(nationWp - sendWp)),
-      nationLedger: nextLedger,
-      worldNews: nextWorldNews,
-      baseStates: {
-        ...pilot.baseStates,
-        [sectorId]: {
-          ...st,
-          life: nextLife,
-        },
-      },
-    },
+    pilot: pilotWithBuff,
   };
 }

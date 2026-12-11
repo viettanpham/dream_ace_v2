@@ -147,6 +147,12 @@ import {
 import { sanitizeBaseLifeConfig } from '../engine/baseLifeConfig';
 import { sanitizeBaseTypesConfig } from '../engine/baseTypes';
 import {
+  addBaseBuffEvent,
+  getBaseBuffMods,
+  resolvePlayerBattleHolderOutcome,
+  sanitizeBaseBuffsConfig,
+} from '../engine/baseBuffs';
+import {
   sanitizeNationConfig,
   sanitizeNationInitConfig,
 } from '../engine/nationConfig';
@@ -276,6 +282,7 @@ import {
 import {
   clearPirateIncidentById,
   ensureIdle,
+  isPirateIncidentId,
   registerPirateBattleSourceProvider,
   rollIncident,
   sanitizePirateIncidents,
@@ -1460,7 +1467,30 @@ function finalizeBattleOutcome(
 
   const effectiveExpGained =
     eventRewards.expGained + (starterSupportSummary?.total ?? 0);
-  const effectiveCreditsGained = eventRewards.creditsGained;
+  const isPirateEventBattle =
+    battleKind === 'event' && isPirateIncidentId(battle.sourceId);
+  const pirateBaseBuffMods =
+    won && isPirateEventBattle
+      ? getBaseBuffMods(
+          state.pilot,
+          battle.sectorId,
+          'pirate',
+          state.adminConfig.baseBuffs,
+          true
+        )
+      : null;
+  const pirateCreditBonusPct =
+    pirateBaseBuffMods &&
+    pirateBaseBuffMods.holderSide === 'ally' &&
+    pirateBaseBuffMods.pirateCreditPct > 0
+      ? pirateBaseBuffMods.pirateCreditPct
+      : 0;
+  const effectiveCreditsGained =
+    pirateCreditBonusPct > 0
+      ? Math.round(
+          eventRewards.creditsGained * (1 + pirateCreditBonusPct / 100)
+        )
+      : eventRewards.creditsGained;
   const effectiveWpGained = eventRewards.warPointsGained;
 
   const droppedItems = rollBattleItemDrops(
@@ -1584,7 +1614,8 @@ function finalizeBattleOutcome(
     state.adminConfig.baseSiege,
     state.adminConfig.nation,
     state.adminConfig.baseLife,
-    assaultBattleForce
+    assaultBattleForce,
+    state.adminConfig.baseBuffs
   );
   const battleFundRes = applyBattleFund(
     baseConseq.pilot,
@@ -1612,12 +1643,66 @@ function finalizeBattleOutcome(
     battleKind,
     won,
     sanitizeBaseLifeConfig(state.adminConfig.baseLife),
-    battle.sourceId ?? undefined
+    battle.sourceId ?? undefined,
+    state.adminConfig.baseBuffs
   );
+  // BR-5 ITEM 2: Record battle outcome & siege HP loss base buffs for the side holding the base
+  const pilotAfterBaseBuffs = (() => {
+    if (baseConseq.capturedFreshly) {
+      // Base changed faction -> buffs cleared & neighbour Hậu thuẫn already applied in applyBattleBaseConsequences
+      return pilotAfterLifeBattle;
+    }
+    const holderFactionBefore =
+      state.pilot.baseStates?.[battle.sectorId]?.faction ??
+      getMapNodeById(battle.sectorId)?.initialFaction ??
+      'hostile';
+    const holderOutcome = resolvePlayerBattleHolderOutcome(
+      holderFactionBefore,
+      won,
+      retreated
+    );
+    const battleDay = Math.max(
+      0,
+      Math.floor(battle.startedAtWorldDay ?? state.pilot.worldClock?.worldDay ?? 0)
+    );
+    let nextP = addBaseBuffEvent(
+      pilotAfterLifeBattle,
+      battle.sectorId,
+      {
+        type: 'battle',
+        source: isPirateEventBattle ? 'pirate' : 'player',
+        holderOutcome,
+        battleKind: isPirateEventBattle ? 'pirate' : battleKind,
+        isPirate: isPirateEventBattle,
+      },
+      battleDay,
+      state.adminConfig.baseBuffs
+    );
+    if (
+      baseConseq.siegeResult &&
+      baseConseq.siegeResult.hpAfter < baseConseq.siegeResult.hpBefore &&
+      baseConseq.siegeResult.maxHp > 0
+    ) {
+      nextP = addBaseBuffEvent(
+        nextP,
+        battle.sectorId,
+        {
+          type: 'siege',
+          hpBefore: baseConseq.siegeResult.hpBefore,
+          hpAfter: baseConseq.siegeResult.hpAfter,
+          maxHp: baseConseq.siegeResult.maxHp,
+          fromNpcClash: false,
+        },
+        battleDay,
+        state.adminConfig.baseBuffs
+      );
+    }
+    return nextP;
+  })();
   const pilotAfterPirateClear =
     won && battleKind === 'event' && battle.sourceId
-      ? clearPirateIncidentById(pilotAfterLifeBattle, battle.sourceId)
-      : pilotAfterLifeBattle;
+      ? clearPirateIncidentById(pilotAfterBaseBuffs, battle.sourceId)
+      : pilotAfterBaseBuffs;
   const pilotAfterMissionWin =
     won && battleKind === 'mission' && battle.sourceId
       ? applyMissionBattleWin(
@@ -2119,7 +2204,8 @@ function finalizeBattleOutcome(
         fallbackStartDay,
         state.adminConfig.baseSiege,
         state.adminConfig.nation,
-        state.adminConfig.worldTime
+        state.adminConfig.worldTime,
+        state.adminConfig.baseBuffs
       );
       pilotAfterPending = lifeRes.pilot;
       lifeRaidNotices = lifeRes.raidNotices;
@@ -2480,7 +2566,8 @@ export function runMonthTick(
     rng,
     state.adminConfig.baseLife,
     state.adminConfig.nation,
-    state.adminConfig.worldTime
+    state.adminConfig.worldTime,
+    state.adminConfig.baseBuffs
   );
   const pilotAfterPirates = ensureIdle(
     spawnOnMonth(
@@ -4142,7 +4229,8 @@ export const useGameStore = create<GameStoreState>()(
           cr,
           wp,
           state.adminConfig.baseLife,
-          state.adminConfig.nation
+          state.adminConfig.nation,
+          state.adminConfig.baseBuffs
         );
         if (res.ok && res.pilot) {
           soundFx.playConfirm();
@@ -4352,7 +4440,8 @@ export const useGameStore = create<GameStoreState>()(
               Math.floor(state.pilot.worldClock.worldDay),
               state.adminConfig.baseSiege,
               state.adminConfig.nation,
-              state.adminConfig.worldTime
+              state.adminConfig.worldTime,
+              state.adminConfig.baseBuffs
             )
           : state.adminConfig.nation?.switches?.managers
             ? {
@@ -8374,6 +8463,7 @@ export const useGameStore = create<GameStoreState>()(
           faction === 'allied'
             ? Array.from(new Set([...state.pilot.unlockedSectorIds, sectorId]))
             : state.pilot.unlockedSectorIds;
+        const { buffs: _clearedBuffs, ...existingWithoutBuffs } = existing;
         set({
           pilot: {
             ...state.pilot,
@@ -8382,7 +8472,9 @@ export const useGameStore = create<GameStoreState>()(
             baseStates: {
               ...state.pilot.baseStates,
               [sectorId]: {
-                ...existing,
+                ...(existing.faction !== faction
+                  ? existingWithoutBuffs
+                  : existing),
                 faction,
                 status: 'operational',
                 repairMonthsRemaining: 0,
@@ -9070,6 +9162,11 @@ export const useGameStore = create<GameStoreState>()(
               patch.baseTypes !== undefined
                 ? patch.baseTypes
                 : state.adminConfig.baseTypes
+            ),
+            baseBuffs: sanitizeBaseBuffsConfig(
+              patch.baseBuffs !== undefined
+                ? patch.baseBuffs
+                : state.adminConfig.baseBuffs
             ),
             buffCards: nextBuffCards,
             npcBuffCards: sanitizeNpcBuffCardsConfig(
@@ -9896,6 +9993,7 @@ export const useGameStore = create<GameStoreState>()(
               threat: sanitizeThreatConfig(rawAdmin.threat),
               baseLife: sanitizeBaseLifeConfig(rawAdmin.baseLife),
               baseTypes: sanitizeBaseTypesConfig(rawAdmin.baseTypes),
+              baseBuffs: sanitizeBaseBuffsConfig(rawAdmin.baseBuffs),
               nation: sanitizeNationConfig(rawAdmin.nation),
               switchesOnV1: hadSwitchesOnV1,
               skillMaxV30: hadSkillMaxV30,

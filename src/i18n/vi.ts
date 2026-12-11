@@ -814,6 +814,7 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'log.baseDefenseBonus': '{base}: phe giữ {details}',
   'log.baseDefenseBonus.def': 'DEF {pct}%',
   'log.baseDefenseBonus.shield': 'khiên {pct}%',
+  'log.baseBuffs': '{base}: {details}',
   'log.defenderReinforcements': 'Quân tiếp viện phòng thủ: +{n} tàu ({side})',
   'log.enemyThreat': 'Địch tăng cường: {details}',
   'log.enemyThreat.ships': '{from} → {to} tàu',

@@ -28,6 +28,11 @@ import { getSecurityBand } from './baseLife';
 import { sanitizeBaseLifeConfig } from './baseLifeConfig';
 import { getBaseModifiers } from './baseModifiers';
 import {
+  formatBaseBuffBattleLogDetails,
+  getBaseBuffMods,
+  type BattleBaseBuffMods,
+} from './baseBuffs';
+import {
   getEffectiveBattleCeiling,
   pickEnemyArchetypesForSize,
   pickNpcFillClasses,
@@ -187,6 +192,55 @@ function mergeBaseDefenseIntoEventMods(
   };
 }
 
+function mergeBaseBuffsIntoEventMods(
+  baseMods: BattleUnitEventModifiers | undefined,
+  buffMods: BattleBaseBuffMods | null,
+  side: 'ally' | 'enemy'
+): BattleUnitEventModifiers | undefined {
+  if (!buffMods || buffMods.holderSide !== side) return baseMods;
+  const hasAnyStat =
+    buffMods.maxHpPct !== 0 ||
+    buffMods.maxShieldPct !== 0 ||
+    buffMods.defPct !== 0 ||
+    buffMods.atkPct !== 0 ||
+    buffMods.evaPct !== 0 ||
+    buffMods.speedPct !== 0 ||
+    buffMods.shieldRegenPct !== 0 ||
+    buffMods.spStartPct !== 0 ||
+    buffMods.healPct !== 0 ||
+    buffMods.damageVsPiratePct !== 0;
+  if (!hasAnyStat) return baseMods;
+  const prev = baseMods ?? ZERO_BATTLE_UNIT_EVENT_MODIFIERS;
+  return {
+    ...prev,
+    hpPct: prev.hpPct + buffMods.maxHpPct,
+    shieldPct: prev.shieldPct + buffMods.maxShieldPct,
+    defPct: prev.defPct + buffMods.defPct,
+    damagePct: prev.damagePct + buffMods.atkPct,
+    ...(buffMods.evaPct !== 0 || prev.evaPct
+      ? { evaPct: (prev.evaPct ?? 0) + buffMods.evaPct }
+      : {}),
+    ...(buffMods.speedPct !== 0 || prev.speedPct
+      ? { speedPct: (prev.speedPct ?? 0) + buffMods.speedPct }
+      : {}),
+    ...(buffMods.shieldRegenPct !== 0 || prev.shieldRegenPct
+      ? { shieldRegenPct: (prev.shieldRegenPct ?? 0) + buffMods.shieldRegenPct }
+      : {}),
+    ...(buffMods.spStartPct !== 0 || prev.spStartPct
+      ? { spStartPct: (prev.spStartPct ?? 0) + buffMods.spStartPct }
+      : {}),
+    ...(buffMods.healPct !== 0 || prev.healPct
+      ? { healPct: (prev.healPct ?? 0) + buffMods.healPct }
+      : {}),
+    ...(buffMods.damageVsPiratePct !== 0 || prev.damageVsPiratePct
+      ? {
+          damageVsPiratePct:
+            (prev.damageVsPiratePct ?? 0) + buffMods.damageVsPiratePct,
+        }
+      : {}),
+  };
+}
+
 export function createInitialBattleState(
   pilot: PilotAccount,
   sectorId: string,
@@ -226,19 +280,31 @@ export function createInitialBattleState(
     activeEvents.length > 0
       ? getBattleUnitEventModifiers('enemy', { ...eventCtx, events: activeEvents })
       : undefined;
+  const isPirateBattle =
+    resolvedKind === 'event' && isPirateIncidentId(sourceId);
   const baseDefenseBonus = getBattleBaseDefenseBonus(
     pilot,
     sector.id,
     adminConfig
   );
-  const allyEventMods = mergeBaseDefenseIntoEventMods(
-    rawAllyEventMods,
-    baseDefenseBonus,
+  const baseBuffMods =
+    sectorId && getMapNodeById(sectorId)
+      ? getBaseBuffMods(
+          pilot,
+          sector.id,
+          isPirateBattle ? 'pirate' : resolvedKind,
+          adminConfig?.baseBuffs,
+          isPirateBattle
+        )
+      : null;
+  const allyEventMods = mergeBaseBuffsIntoEventMods(
+    mergeBaseDefenseIntoEventMods(rawAllyEventMods, baseDefenseBonus, 'ally'),
+    baseBuffMods,
     'ally'
   );
-  const enemyEventMods = mergeBaseDefenseIntoEventMods(
-    rawEnemyEventMods,
-    baseDefenseBonus,
+  const enemyEventMods = mergeBaseBuffsIntoEventMods(
+    mergeBaseDefenseIntoEventMods(rawEnemyEventMods, baseDefenseBonus, 'enemy'),
+    baseBuffMods,
     'enemy'
   );
   const formationConfig = sanitizeFormationConfig(
@@ -371,6 +437,21 @@ export function createInitialBattleState(
       baseLifeCfg.security.bands.length > 0 &&
       bandRes.index === baseLifeCfg.security.bands.length - 1;
     bandEnemyGearPlus = isMostDangerousBand ? 1 : 0;
+  }
+
+  // BR-5 ITEM 4: Hậu thuẫn grants +floor(rank/3) ships to the holder side size (clamped to battleCeiling)
+  if (explicitOverride === null && baseBuffMods && baseBuffMods.extraShips > 0) {
+    if (baseBuffMods.holderSide === 'ally') {
+      allySize = Math.max(
+        1,
+        Math.min(battleCeiling, allySize + baseBuffMods.extraShips)
+      ) as BattleSize;
+    } else {
+      enemySize = Math.max(
+        1,
+        Math.min(battleCeiling, enemySize + baseBuffMods.extraShips)
+      ) as BattleSize;
+    }
   }
 
   const squadSize: BattleSize = allySize;
@@ -789,8 +870,6 @@ export function createInitialBattleState(
   const hasLevelOverride =
     adminConfig?.battleLevelOffsetOverride !== undefined &&
     adminConfig?.battleLevelOffsetOverride !== null;
-  const isPirateBattle =
-    resolvedKind === 'event' && isPirateIncidentId(sourceId);
   const normalLevelKind = isPirateBattle ? 'pirate' : resolvedKind;
   const normalRolledOffset = hasLevelOverride
     ? adminConfig!.battleLevelOffsetOverride!
@@ -896,6 +975,7 @@ export function createInitialBattleState(
       archetype,
       isBoss,
       isStructure,
+      isPirate: isPirateBattle,
       level: finalEnemyLevel,
       allocatedPoints: generateNpcAllocations(
         archDef.classId,
@@ -1080,10 +1160,44 @@ export function createInitialBattleState(
         }
       : null;
 
+  const baseBuffsLogDetailsVi = baseBuffMods
+    ? formatBaseBuffBattleLogDetails(
+        baseBuffMods,
+        adminConfig?.baseBuffs,
+        'vi',
+        isPirateBattle
+      )
+    : '';
+  const baseBuffsLogDetailsEn = baseBuffMods
+    ? formatBaseBuffBattleLogDetails(
+        baseBuffMods,
+        adminConfig?.baseBuffs,
+        'en',
+        isPirateBattle
+      )
+    : '';
+  const baseBuffsLog: CombatLogEntry | null =
+    baseBuffMods && baseBuffsLogDetailsVi.length > 0
+      ? {
+          id: nextId('log'),
+          round: 1,
+          actorName: sector.name,
+          tag: 'SYSTEM',
+          templateKey: 'log.baseBuffs',
+          params: {
+            sectorId: sector.id,
+            side: baseBuffMods.holderSide,
+            detailsVi: baseBuffsLogDetailsVi,
+            detailsEn: baseBuffsLogDetailsEn,
+          },
+        }
+      : null;
+
   const baseInitialLog = [
     ...(sectorSupplyLog ? [sectorSupplyLog] : []),
     openingLog,
     ...(baseDefenseLog ? [baseDefenseLog] : []),
+    ...(baseBuffsLog ? [baseBuffsLog] : []),
     ...(reinforcementLog ? [reinforcementLog] : []),
     ...(enemyThreatLog ? [enemyThreatLog] : []),
     ...activeEventLogs,

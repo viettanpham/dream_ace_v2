@@ -812,6 +812,7 @@ export const EN_TRANSLATIONS = {
   'log.baseDefenseBonus': '{base}: holder {details}',
   'log.baseDefenseBonus.def': 'DEF {pct}%',
   'log.baseDefenseBonus.shield': 'shield {pct}%',
+  'log.baseBuffs': '{base}: {details}',
   'log.defenderReinforcements': 'Defender reinforcements: +{n} ships ({side})',
   'log.enemyThreat': 'Enemy reinforcements: {details}',
   'log.enemyThreat.ships': '{from} → {to} ships',

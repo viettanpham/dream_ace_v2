@@ -1275,4 +1275,23 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/i18n/vi.ts — BR-4 added `admin.worldGen.gate*`, `admin.campaignSection.baseTypes.*`, and `admin.baseTypes.*` Vietnamese strings
 - src/i18n/en.ts — BR-4 added English parity for `admin.worldGen.gate*`, `admin.campaignSection.baseTypes.*`, and `admin.baseTypes.*`
 - src/engine/__tests__/baseTypesGenBr4.test.tsx — BR-4 4 unit/UI tests (seeded 30-base gate & weighted gen determinism, 20% cap & 0 gates, `"Trạm X"` custom variant HP + fortress rules, `BaseTypesAdminBlock` edit updating `getBaseSiegeMax()`)
+- src/engine/baseBuffs.ts — BR-5 NEW base buffs B1-B7 engine (`DEFAULT_BASE_BUFFS_CONFIG`, `sanitizeBaseBuffsConfig`, `sanitizeBaseBuffsMap`, `addBaseBuffEvent`, `onBaseFactionChanged`, `applyMonthlyBaseBuffDecay`, `getBaseBuffMods`, `formatBaseBuffBattleLogDetails`, `getBaseBuffView`)
+- src/types/game.ts — BR-5 added `BaseBuff*` types, optional `BaseRuntimeState.buffs`, optional `AdminConfig.baseBuffs`, `CombatUnit.eventDamageVsPiratePct`/`isPirate`, and `log.baseBuffs`
+- src/engine/migration.ts — BR-5 sanitized `adminConfig.baseBuffs` and rebuilt `baseState.buffs` without bumping `CURRENT_SAVE_VERSION = 16`
+- src/engine/mapWorld.ts — BR-5 ran `applyMonthlyBaseBuffDecay()` at world month start, applied monthly raid buff/flip events, and called `onBaseFactionChanged()` on capture
+- src/engine/baseClashes.ts — BR-5 wired `addBaseBuffEvent()` & `onBaseFactionChanged()` into expired raids, chi viện auto-delivery, and frontier skirmishes
+- src/engine/baseLife.ts — BR-5 forwarded optional `baseBuffsCfg` through `advanceBaseLifeToDay()` -> `runLifeUpdate()` -> `resolveClashesForDay()`
+- src/engine/baseEconomy.ts — BR-5 called `addBaseBuffEvent(..., { type: 'aid' })` on successful `transferNationToBase()`
+- src/engine/chiVien.ts — BR-5 granted B4 `Tiếp tế` (`chi_vien`) in `applyPostBattleGarrisonConsequences()` when chi viện reinforced an allied base
+- src/engine/events.ts — BR-5 extended `BattleUnitEventModifiers` with optional `evaPct`, `speedPct`, `shieldRegenPct`, `spStartPct`, `healPct`, `damageVsPiratePct`
+- src/engine/combatStats.ts — BR-5 applied new base buff stat fields and `isPirate`/`eventDamageVsPiratePct` in `buildCombatUnit()`
+- src/engine/combatTargeting.ts — BR-5 added `eventDamageVsPiratePct` when targeting `isPirate` units in `resolveHit()`
+- src/engine/combatInit.ts — BR-5 merged `getBaseBuffMods()` into holder-side layer (`mergeBaseBuffsIntoEventMods`), added `Hậu thuẫn` extra ships, tagged pirate enemies, and emitted `log.baseBuffs`
+- src/store/useGameStore.ts — BR-5 wired `adminConfig.baseBuffs`, player battle/pirate/retreat/siege buff events, `Truy quét` pirate Credit bonus, and faction-change buff clearing
+- src/utils/combatLogFormat.ts — BR-5 classified `log.baseBuffs` as system battle log entry
+- src/i18n/vi.ts — BR-5 added `'log.baseBuffs'` Vietnamese template
+- src/i18n/en.ts — BR-5 added `'log.baseBuffs'` English template
+- src/i18n/index.ts — BR-5 formatted `log.baseBuffs` in `formatCombatLogMessage()`
+- src/engine/__tests__/baseBuffsBr5.test.ts — BR-5 5 unit tests covering Cảnh giác combat stats, monthly halving, N=3 idle decay trace, capture flip & NPC clash parity, and `getBaseBuffView()` reason text
+
 

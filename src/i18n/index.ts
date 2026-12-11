@@ -901,6 +901,19 @@ function formatCombatLogBody(
       });
     }
 
+    case 'log.baseBuffs': {
+      const sectorId = String(p.sectorId ?? '');
+      const base = sectorId ? getSectorName(lang, sectorId) : entry.actorName;
+      const details =
+        lang === 'en'
+          ? String(p.detailsEn ?? p.detailsVi ?? '')
+          : String(p.detailsVi ?? p.detailsEn ?? '');
+      return translate(lang, 'log.baseBuffs', {
+        base,
+        details,
+      });
+    }
+
     case 'log.activeEvent': {
       const name =
         lang === 'en'

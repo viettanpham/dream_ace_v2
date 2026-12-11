@@ -566,10 +566,13 @@ export function applyDamageToUnit(
   // Anti-Stalemate (3-phase Enrage): applies to ALL attackers and defenders
   const enrageMult = 1 + enrageState.damageUpPct / 100;
 
-  // Global Event damage modifier: applied ONCE here for attacker's side
+  // Global Event & Base Buff damage modifier: applied ONCE here for attacker's side
+  const totalEventDamagePct =
+    (curAttacker.eventDamagePct ?? 0) +
+    (curTarget.isPirate ? curAttacker.eventDamageVsPiratePct ?? 0 : 0);
   const eventDamageMult =
-    curAttacker.eventDamagePct && curAttacker.eventDamagePct !== 0
-      ? Math.max(0.1, 1 + curAttacker.eventDamagePct / 100)
+    totalEventDamagePct !== 0
+      ? Math.max(0.1, 1 + totalEventDamagePct / 100)
       : 1;
 
   let finalDamage = isOneHit

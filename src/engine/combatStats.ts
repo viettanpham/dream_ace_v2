@@ -302,6 +302,7 @@ export function buildCombatUnit(params: {
   archetype?: EnemyArchetype;
   isBoss?: boolean;
   isStructure?: boolean;
+  isPirate?: boolean;
   level: number;
   skillLevel?: number;
   skillLevels?: Record<string, number>;
@@ -377,13 +378,23 @@ export function buildCombatUnit(params: {
     : baseDerived;
 
   const evMods = params.eventMods;
+  const evEvaPct = evMods?.evaPct ?? 0;
+  const evSpeedPct = evMods?.speedPct ?? 0;
+  const evShieldRegenPct = evMods?.shieldRegenPct ?? 0;
+  const evSpStartPct = evMods?.spStartPct ?? 0;
+  const evHealPct = evMods?.healPct ?? 0;
   const hasUnitEventMods = Boolean(
     evMods &&
       (evMods.hpPct !== 0 ||
         evMods.shieldPct !== 0 ||
         evMods.defPct !== 0 ||
         evMods.spRegenPct !== 0 ||
-        evMods.critRatePct !== 0)
+        evMods.critRatePct !== 0 ||
+        evEvaPct !== 0 ||
+        evSpeedPct !== 0 ||
+        evShieldRegenPct !== 0 ||
+        evSpStartPct !== 0 ||
+        evHealPct !== 0)
   );
   const derived = hasUnitEventMods && evMods
     ? {
@@ -399,6 +410,14 @@ export function buildCombatUnit(params: {
                 Math.round(preEventDerived.maxShield * (1 + evMods.shieldPct / 100))
               )
             : preEventDerived.maxShield,
+        maxSp:
+          evSpStartPct !== 0
+            ? Math.max(1, Math.round(preEventDerived.maxSp * (1 + evSpStartPct / 100)))
+            : preEventDerived.maxSp,
+        speed:
+          evSpeedPct !== 0
+            ? Math.max(1, Math.round(preEventDerived.speed * (1 + evSpeedPct / 100)))
+            : preEventDerived.speed,
         defenseRating:
           evMods.defPct !== 0
             ? Math.max(
@@ -408,6 +427,10 @@ export function buildCombatUnit(params: {
                 )
               )
             : preEventDerived.defenseRating,
+        dodgeChance:
+          evEvaPct !== 0
+            ? Math.max(0, Number((preEventDerived.dodgeChance + evEvaPct).toFixed(2)))
+            : preEventDerived.dodgeChance,
         spRegenPerTurn:
           evMods.spRegenPct !== 0
             ? Math.max(
@@ -426,6 +449,14 @@ export function buildCombatUnit(params: {
                 ) / 10
               )
             : preEventDerived.critChance,
+        shieldRegenPctAdd:
+          evShieldRegenPct !== 0
+            ? (preEventDerived.shieldRegenPctAdd ?? 0) + evShieldRegenPct
+            : preEventDerived.shieldRegenPctAdd,
+        healPowerPct:
+          evHealPct !== 0
+            ? (preEventDerived.healPowerPct ?? 0) + evHealPct
+            : preEventDerived.healPowerPct,
       }
     : preEventDerived;
 
@@ -483,6 +514,10 @@ export function buildCombatUnit(params: {
       params.adminConfig
     ),
     ...(evMods && evMods.damagePct !== 0 ? { eventDamagePct: evMods.damagePct } : {}),
+    ...(evMods && evMods.damageVsPiratePct && evMods.damageVsPiratePct !== 0
+      ? { eventDamageVsPiratePct: evMods.damageVsPiratePct }
+      : {}),
+    ...(params.isPirate ? { isPirate: true } : {}),
     animState: 'idle',
   };
 }

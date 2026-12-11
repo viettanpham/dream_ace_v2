@@ -546,6 +546,96 @@ export interface WorldNewsEntry {
   params?: Record<string, string | number | boolean>;
 }
 
+export type BaseBuffId =
+  | 'canh_giac'
+  | 'si_khi'
+  | 'cong_su'
+  | 'tiep_te'
+  | 'hau_thuan'
+  | 'tuan_phong'
+  | 'truy_quet'
+  | string;
+
+export type BaseBuffSource =
+  | 'player'
+  | 'npc_clash'
+  | 'raid'
+  | 'pirate'
+  | 'chi_vien'
+  | 'aid'
+  | 'neighbour_lost'
+  | 'siege';
+
+export type BaseBuffOutcome = 'win' | 'draw' | 'lose';
+
+export type BaseBuffStatKey =
+  | 'maxHpPct'
+  | 'maxShieldPct'
+  | 'defPct'
+  | 'atkPct'
+  | 'evaPct'
+  | 'shieldRegenPct'
+  | 'spStartPct'
+  | 'healPct'
+  | 'shipsPer3Ranks'
+  | 'speedPct'
+  | 'damageVsPiratePct'
+  | 'pirateCreditPct';
+
+export type BaseBuffBattleKind = BattleKind | 'pirate';
+
+export interface BaseBuffStatPerRank {
+  stat: BaseBuffStatKey;
+  value: number;
+}
+
+export interface BaseBuffGainConfig {
+  win?: number;
+  draw?: number;
+  lose?: number;
+  trigger?: number;
+}
+
+export interface BaseBuffRowConfig {
+  id: BaseBuffId;
+  nameVi: string;
+  nameEn: string;
+  icon: string;
+  enabled: boolean;
+  gain: BaseBuffGainConfig;
+  perRank: BaseBuffStatPerRank[];
+  kinds: BaseBuffBattleKind[];
+  rankMax: number;
+  idleMonths: number;
+}
+
+export interface BaseBuffsConfig {
+  switchOn: boolean;
+  npcRankFactor: number;
+  buffs: BaseBuffRowConfig[];
+}
+
+export interface BaseBuffMonthLogEntry {
+  day: number;
+  source: BaseBuffSource;
+  outcome?: BaseBuffOutcome;
+  delta: number;
+}
+
+export interface BaseBuffDecayInfo {
+  from: number;
+  to: number;
+}
+
+export interface BaseBuffStateEntry {
+  rank: number;
+  idle: number;
+  monthLog: BaseBuffMonthLogEntry[];
+  decay?: BaseBuffDecayInfo;
+}
+
+export type BaseBuffsMap = Record<string, BaseBuffStateEntry>;
+
 export interface BaseRuntimeState {
   faction: BaseFaction;
   status: BaseStatus;
@@ -564,6 +654,7 @@ export interface BaseRuntimeState {
   lastRepairHpMonth?: number;
   lastRepairShieldMonth?: number;
   life?: BaseLifeState;
+  buffs?: BaseBuffsMap;
 }
 
 export interface HiredWingmanBuff {
@@ -1791,6 +1882,8 @@ export interface CombatUnit {
   revealedThisRound?: boolean;
   lastActionWasBuff?: boolean;
   eventDamagePct?: number;
+  eventDamageVsPiratePct?: number;
+  isPirate?: boolean;
   garrisonFrom?: string;
   animState: UnitAnimState;
 }
@@ -1868,6 +1961,7 @@ export type CombatLogTag =
 export type CombatLogTemplateKey =
   | 'log.battleStart'
   | 'log.baseDefenseBonus'
+  | 'log.baseBuffs'
   | 'log.defenderReinforcements'
   | 'log.enemyThreat'
   | 'log.activeEvent'
@@ -2678,6 +2772,7 @@ export interface AdminConfig {
   frameFx?: FrameFxConfig;
   battleStatusStrip?: BattleStatusStripConfig;
   baseTypes?: BaseTypesConfig;
+  baseBuffs?: BaseBuffsConfig;
   supplyLoadoutSlots?: number;
   supplyUsesPerTurn?: number;
   supplyBuffMultPct?: SupplyBuffMultPctConfig;

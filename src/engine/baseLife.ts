@@ -2,6 +2,7 @@ import { getPrebuiltBuildingsForTier } from '../data/baseBuildings';
 import { rollBaseTraits } from '../data/baseTraits';
 import { getActiveMap, getMapNodeById, getMapNodes } from '../data/maps';
 import type {
+  BaseBuffsConfig,
   BaseFaction,
   BaseLifeBuildingState,
   BaseLifeConfig,
@@ -1554,7 +1555,8 @@ export function runLifeUpdate(
   rng: () => number = Math.random,
   baseSiegeCfg?: Partial<BaseSiegeConfig> | null,
   worldTimeCfg?: Partial<WorldTimeConfig> | null,
-  rawNationCfg?: Partial<NationConfig> | null
+  rawNationCfg?: Partial<NationConfig> | null,
+  baseBuffsCfg?: Partial<BaseBuffsConfig> | null
 ): LifeUpdateResult {
   if (!cfg.switches.life) {
     return { pilot, news: [], raidNotices: [] };
@@ -1823,7 +1825,9 @@ export function runLifeUpdate(
         cfg,
         safeDay,
         rng,
-        baseSiegeCfg
+        baseSiegeCfg,
+        undefined,
+        baseBuffsCfg
       )
     : {
         pilot: basePilotAfterCore,
@@ -2001,7 +2005,8 @@ export function advanceBaseLifeToDay(
   fallbackStartDay?: number,
   baseSiegeCfg?: Partial<BaseSiegeConfig> | null,
   nationCfg?: Partial<NationConfig> | null,
-  worldTimeCfg?: Partial<WorldTimeConfig> | null
+  worldTimeCfg?: Partial<WorldTimeConfig> | null,
+  baseBuffsCfg?: Partial<BaseBuffsConfig> | null
 ): {
   pilot: PilotAccount;
   blocksRun: number;
@@ -2133,7 +2138,8 @@ export function advanceBaseLifeToDay(
       rng,
       baseSiegeCfg,
       worldTimeCfg,
-      nationCfg
+      nationCfg,
+      baseBuffsCfg
     );
     currentPilot = res.pilot;
     if (

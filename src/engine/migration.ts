@@ -134,6 +134,12 @@ import {
   sanitizeBaseTypesConfig,
 } from './baseTypes';
 import {
+  cloneBaseBuffsConfig,
+  DEFAULT_BASE_BUFFS_CONFIG,
+  sanitizeBaseBuffsConfig,
+  sanitizeBaseBuffsMap,
+} from './baseBuffs';
+import {
   cloneModuleDropConfig,
   DEFAULT_MODULE_DROP_CONFIG,
   sanitizeModuleDropConfig,
@@ -1126,6 +1132,7 @@ export function createDefaultAdminConfig(): AdminConfig {
     rookieBoost: cloneRookieBoostConfig(DEFAULT_ROOKIE_BOOST_CONFIG),
     baseSiege: cloneBaseSiegeConfig(DEFAULT_BASE_SIEGE_CONFIG),
     baseTypes: cloneBaseTypesConfig(DEFAULT_BASE_TYPES_CONFIG),
+    baseBuffs: cloneBaseBuffsConfig(DEFAULT_BASE_BUFFS_CONFIG),
     buffCards: cloneBuffCardsConfig(DEFAULT_BUFF_CARDS_CONFIG),
     npcBuffCards: cloneNpcBuffCardsConfig(DEFAULT_NPC_BUFF_CARDS_CONFIG),
     voice: cloneVoiceConfig(),
@@ -2318,6 +2325,7 @@ export function migrateSaveData(
     crateShop: sanitizeCrateShopConfig(rawAdmin.crateShop),
     baseSiege: sanitizeBaseSiegeConfig(rawAdmin.baseSiege),
     baseTypes: sanitizeBaseTypesConfig(rawAdmin.baseTypes),
+    baseBuffs: sanitizeBaseBuffsConfig(rawAdmin.baseBuffs),
     buffCards: sanitizeBuffCardsConfig(rawAdmin.buffCards),
     npcBuffCards: sanitizeNpcBuffCardsConfig(rawAdmin.npcBuffCards),
     voice: sanitizeVoiceConfig(rawAdmin.voice as AdminConfig['voice']),
@@ -2691,6 +2699,8 @@ export function migrateSaveData(
             ? Math.floor(rawB.raidDeadlineDay)
             : undefined;
 
+        const cleanBuffs = sanitizeBaseBuffsMap(rawB.buffs);
+
         cleanBaseStates[sec.id] = {
           faction:
             rawB.faction === 'allied' ||
@@ -2736,6 +2746,7 @@ export function migrateSaveData(
             ? { lastRepairShieldMonth: cleanLastRepairShield }
             : {}),
           ...(cleanLife ? { life: cleanLife } : {}),
+          ...(cleanBuffs ? { buffs: cleanBuffs } : {}),
         };
       } else {
         cleanBaseStates[sec.id] = {
