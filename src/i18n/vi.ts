@@ -5296,6 +5296,7 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'command.fund.kind.merchant': 'Thương nhân',
   'command.fund.kind.central_budget': 'Ngân sách trung ương',
   'command.fund.kind.admin_grant': 'Admin cấp',
+  'command.fund.kind.evacuation': 'Tẩu tán quỹ căn cứ',
   'command.fund.sentence.battle_tax':
     'Trận đánh ở {base}: quỹ quốc gia được bổ sung {amounts} từ chiến lợi phẩm / GEAR / thiết bị địch bỏ lại',
   'command.fund.sentence.battle_base':
@@ -5310,6 +5311,7 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'command.fund.sentence.merchant':
     'Mua tin tình báo từ thương nhân: −{amount} {unit}',
   'command.fund.sentence.hire': 'Tuyển {name}: −{amount} {unit}',
+  'command.fund.sentence.evacuation': 'Tẩu tán từ {base}: +{amount} {unit}',
   'command.fund.reserveLabel': 'dự bị',
   'command.fund.battleFrontlineLabel': 'tiền tuyến',
   'command.fund.salaryDetailsToggle': 'Chi tiết ({count})',
@@ -6930,6 +6932,22 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'command.overview.worldLevelEnemyFloor': 'Địch trong {kinds}: tối thiểu cấp {floor}',
   'prestage.worldLevelFloorLine': 'Cấp thế giới {worldLevel} · địch tối thiểu cấp {enemyFloor}',
   'worldNews.world_level': 'Cấp thế giới tăng lên {level}',
+  'worldNews.capture':
+    '{winner} chiếm {sector}: công trình −{buildingsPct}%, quỹ −{fundCrPct}% CR (tẩu tán {evacuatedCr} CR về quỹ {loser}), {wpPart}, dân −{popPct}%',
+  'worldNews.captureWpAll': 'WP quỹ mất hết',
+  'worldNews.captureWpPct': 'WP quỹ −{fundWpPct}%',
+  'worldNews.captureFactionAllied': 'Phe ta',
+  'worldNews.captureFactionHostile': 'Phe địch',
+  'worldNews.takeover_start':
+    'Bắt đầu tiếp quản {sector} (tối đa {days} ngày)',
+  'worldNews.takeover_step':
+    'Tiếp quản: sửa chữa siêu cấp {step}/{total} +{hpPct}% HP, +{shieldPct}% khiên ({mode})',
+  'worldNews.takeover_mode_player': 'chỉ huy bấm',
+  'worldNews.takeover_mode_auto': 'tự động',
+  'worldNews.takeover_done_early':
+    'Xong tiếp quản {sector} sau {days} ngày: HP {hpPct}%, khiên {shieldPct}%',
+  'worldNews.takeover_done_timeout':
+    'Hết {days} ngày tiếp quản: HP {hpPct}%, khiên {shieldPct}%',
   'rookieBoost.cardName': 'Thẻ nâng cấp tân binh (huyền thoại)',
   'rookieBoost.cardDesc':
     'Thẻ module chức năng hỗ trợ nâng cấp GEAR lên một cấp nhất định.',

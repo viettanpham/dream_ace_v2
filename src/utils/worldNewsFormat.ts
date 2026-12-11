@@ -320,6 +320,67 @@ export function formatWorldNewsParts(
       });
       break;
     }
+    case 'capture': {
+      const winner =
+        params.winnerFaction === 'allied'
+          ? t('worldNews.captureFactionAllied')
+          : t('worldNews.captureFactionHostile');
+      const loser =
+        params.loserFaction === 'allied'
+          ? t('worldNews.captureFactionAllied')
+          : t('worldNews.captureFactionHostile');
+      const fundWpPct = Number(params.fundWpPct ?? 100);
+      const wpPart =
+        params.wpLostAll || fundWpPct >= 100
+          ? t('worldNews.captureWpAll')
+          : t('worldNews.captureWpPct', { fundWpPct });
+      body = t('worldNews.capture', {
+        winner,
+        sector,
+        buildingsPct: Number(params.buildingsPct ?? 0),
+        fundCrPct: Number(params.fundCrPct ?? 0),
+        evacuatedCr: Number(params.evacuatedCr ?? 0).toLocaleString(locale),
+        loser,
+        wpPart,
+        popPct: Number(params.popPct ?? 0),
+      });
+      break;
+    }
+    case 'takeover': {
+      const phase = String(params.phase ?? '');
+      if (phase === 'start') {
+        body = t('worldNews.takeover_start', {
+          sector,
+          days: Number(params.maxDays ?? 10),
+        });
+      } else if (phase === 'step') {
+        const modeText =
+          params.mode === 'player'
+            ? t('worldNews.takeover_mode_player')
+            : t('worldNews.takeover_mode_auto');
+        body = t('worldNews.takeover_step', {
+          step: Number(params.step ?? 1),
+          total: Number(params.totalSteps ?? 3),
+          hpPct: Number(params.hpPct ?? 0),
+          shieldPct: Number(params.shieldPct ?? 0),
+          mode: modeText,
+        });
+      } else if (phase === 'done_early') {
+        body = t('worldNews.takeover_done_early', {
+          sector,
+          days: Number(params.elapsedDays ?? 1),
+          hpPct: Number(params.hpPct ?? 100),
+          shieldPct: Number(params.shieldPct ?? 100),
+        });
+      } else {
+        body = t('worldNews.takeover_done_timeout', {
+          days: Number(params.maxDays ?? 10),
+          hpPct: Number(params.hpPct ?? 0),
+          shieldPct: Number(params.shieldPct ?? 0),
+        });
+      }
+      break;
+    }
     default:
       body = t('map.life.intelFallback', { sector, kind: entry.kind });
       break;

@@ -140,6 +140,12 @@ import {
   sanitizeBaseBuffsMap,
 } from './baseBuffs';
 import {
+  cloneBaseCaptureConfig,
+  DEFAULT_BASE_CAPTURE_CONFIG,
+  sanitizeBaseCaptureConfig,
+  sanitizeBaseTakeoverState,
+} from './baseCapture';
+import {
   cloneModuleDropConfig,
   DEFAULT_MODULE_DROP_CONFIG,
   sanitizeModuleDropConfig,
@@ -1133,6 +1139,7 @@ export function createDefaultAdminConfig(): AdminConfig {
     baseSiege: cloneBaseSiegeConfig(DEFAULT_BASE_SIEGE_CONFIG),
     baseTypes: cloneBaseTypesConfig(DEFAULT_BASE_TYPES_CONFIG),
     baseBuffs: cloneBaseBuffsConfig(DEFAULT_BASE_BUFFS_CONFIG),
+    baseCapture: cloneBaseCaptureConfig(DEFAULT_BASE_CAPTURE_CONFIG),
     buffCards: cloneBuffCardsConfig(DEFAULT_BUFF_CARDS_CONFIG),
     npcBuffCards: cloneNpcBuffCardsConfig(DEFAULT_NPC_BUFF_CARDS_CONFIG),
     voice: cloneVoiceConfig(),
@@ -2326,6 +2333,7 @@ export function migrateSaveData(
     baseSiege: sanitizeBaseSiegeConfig(rawAdmin.baseSiege),
     baseTypes: sanitizeBaseTypesConfig(rawAdmin.baseTypes),
     baseBuffs: sanitizeBaseBuffsConfig(rawAdmin.baseBuffs),
+    baseCapture: sanitizeBaseCaptureConfig(rawAdmin.baseCapture),
     buffCards: sanitizeBuffCardsConfig(rawAdmin.buffCards),
     npcBuffCards: sanitizeNpcBuffCardsConfig(rawAdmin.npcBuffCards),
     voice: sanitizeVoiceConfig(rawAdmin.voice as AdminConfig['voice']),
@@ -2700,6 +2708,7 @@ export function migrateSaveData(
             : undefined;
 
         const cleanBuffs = sanitizeBaseBuffsMap(rawB.buffs);
+        const cleanTakeover = sanitizeBaseTakeoverState(rawB.takeover);
 
         cleanBaseStates[sec.id] = {
           faction:
@@ -2747,6 +2756,7 @@ export function migrateSaveData(
             : {}),
           ...(cleanLife ? { life: cleanLife } : {}),
           ...(cleanBuffs ? { buffs: cleanBuffs } : {}),
+          ...(cleanTakeover ? { takeover: cleanTakeover } : {}),
         };
       } else {
         cleanBaseStates[sec.id] = {

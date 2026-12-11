@@ -73,6 +73,7 @@ const VALID_LEDGER_KINDS: ReadonlySet<NationLedgerKind> = new Set([
   'aid_base',
   'central_budget',
   'admin_grant',
+  'evacuation',
 ]);
 
 function clamp(n: number, min: number, max: number): number {

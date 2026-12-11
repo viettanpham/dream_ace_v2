@@ -294,7 +294,8 @@ export function createInitialBattleState(
           sector.id,
           isPirateBattle ? 'pirate' : resolvedKind,
           adminConfig?.baseBuffs,
-          isPirateBattle
+          isPirateBattle,
+          adminConfig?.baseCapture
         )
       : null;
   const allyEventMods = mergeBaseBuffsIntoEventMods(

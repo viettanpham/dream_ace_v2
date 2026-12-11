@@ -347,6 +347,10 @@ export function sanitizePilotEnemyFaction(
     typeof src.fundWp === 'number' && Number.isFinite(src.fundWp)
       ? Math.max(0, Math.round(src.fundWp))
       : undefined;
+  const treasuryCr =
+    typeof src.treasuryCr === 'number' && Number.isFinite(src.treasuryCr)
+      ? Math.max(0, Math.round(src.treasuryCr))
+      : undefined;
 
   return {
     name,
@@ -361,6 +365,7 @@ export function sanitizePilotEnemyFaction(
     ...(leaderIntelUntil !== undefined ? { leaderIntelUntil } : {}),
     ...(fundCr !== undefined ? { fundCr } : {}),
     ...(fundWp !== undefined ? { fundWp } : {}),
+    ...(treasuryCr !== undefined ? { treasuryCr } : {}),
   };
 }
 

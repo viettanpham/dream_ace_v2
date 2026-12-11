@@ -536,7 +536,9 @@ export type WorldNewsKind =
   | 'policy'
   | 'enemy_leader'
   | 'intel'
-  | 'world_level';
+  | 'world_level'
+  | 'capture'
+  | 'takeover';
 
 export interface WorldNewsEntry {
   day: number;
@@ -636,6 +638,40 @@ export interface BaseBuffStateEntry {
 
 export type BaseBuffsMap = Record<string, BaseBuffStateEntry>;
 
+export interface BaseCaptureLostConfig {
+  buildingsPct: number;
+  fundCrPct: number;
+  fundWpPct: number;
+  popPct: number;
+}
+
+export interface BaseCaptureTakeoverConfig {
+  switchOn: boolean;
+  startHpPct: number;
+  startShieldPct: number;
+  days: number;
+  regenPctPerDay: number;
+  steps: number;
+  firstStepPct: number;
+  defPct: number;
+  evaPct: number;
+}
+
+export interface BaseCaptureConfig {
+  switchOn: boolean;
+  lost: BaseCaptureLostConfig;
+  lootToCapturerPct: number;
+  evacuationPct: number;
+  takeover: BaseCaptureTakeoverConfig;
+}
+
+export interface BaseTakeoverState {
+  faction: BaseFaction;
+  startDay: number;
+  stepsUsed: number;
+  lastTickDay?: number;
+}
+
 export interface BaseRuntimeState {
   faction: BaseFaction;
   status: BaseStatus;
@@ -655,6 +691,7 @@ export interface BaseRuntimeState {
   lastRepairShieldMonth?: number;
   life?: BaseLifeState;
   buffs?: BaseBuffsMap;
+  takeover?: BaseTakeoverState;
 }
 
 export interface HiredWingmanBuff {
@@ -1608,7 +1645,8 @@ export type NationLedgerKind =
   | 'merchant'
   | 'aid_base'
   | 'central_budget'
-  | 'admin_grant';
+  | 'admin_grant'
+  | 'evacuation';
 
 export interface NationLedgerSalaryDetail {
   name: string;
@@ -1744,6 +1782,7 @@ export interface PilotEnemyFactionState {
   leaderIntelUntil?: number;
   fundCr?: number;
   fundWp?: number;
+  treasuryCr?: number;
 }
 
 export interface PilotEnemyManagersState {
@@ -2773,6 +2812,7 @@ export interface AdminConfig {
   battleStatusStrip?: BattleStatusStripConfig;
   baseTypes?: BaseTypesConfig;
   baseBuffs?: BaseBuffsConfig;
+  baseCapture?: BaseCaptureConfig;
   supplyLoadoutSlots?: number;
   supplyUsesPerTurn?: number;
   supplyBuffMultPct?: SupplyBuffMultPctConfig;

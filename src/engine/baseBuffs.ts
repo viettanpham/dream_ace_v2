@@ -13,11 +13,16 @@ import type {
   BaseBuffStateEntry,
   BaseBuffStatKey,
   BaseBuffStatPerRank,
+  BaseCaptureConfig,
   BaseFaction,
   BattleKind,
   CombatSide,
   PilotAccount,
 } from '../types/game';
+import {
+  formatTakeoverEffectText,
+  getTakeoverBattleBonus,
+} from './baseCapture';
 
 export const BASE_BUFF_IDS = {
   CANH_GIAC: 'canh_giac',
@@ -902,13 +907,13 @@ export function getBaseBuffMods(
   sectorId: string | undefined | null,
   battleKind: BaseBuffBattleKind,
   baseBuffsCfg?: BaseBuffsConfig | null,
-  isPirateBattle = battleKind === 'pirate'
+  isPirateBattle = battleKind === 'pirate',
+  baseCaptureCfg?: Partial<BaseCaptureConfig> | null
 ): BattleBaseBuffMods | null {
   if (!sectorId) return null;
-  const cfg = sanitizeBaseBuffsConfig(baseBuffsCfg);
-  if (!cfg.switchOn) return null;
   const baseState = pilot.baseStates?.[sectorId];
-  if (!baseState?.buffs) return null;
+  if (!baseState) return null;
+  const cfg = sanitizeBaseBuffsConfig(baseBuffsCfg);
 
   const holderSide: CombatSide = baseState.faction === 'allied' ? 'ally' : 'enemy';
 
@@ -926,11 +931,12 @@ export function getBaseBuffMods(
   let extraShips = 0;
   const activeBuffs: ActiveBaseBuffSummaryItem[] = [];
 
-  for (const row of cfg.buffs) {
-    if (!row.enabled) continue;
-    const entry = baseState.buffs[row.id];
-    if (!entry || entry.rank <= 0) continue;
-    if (!doesBuffApplyToBattleKind(row, battleKind, isPirateBattle)) continue;
+  if (cfg.switchOn && baseState.buffs) {
+    for (const row of cfg.buffs) {
+      if (!row.enabled) continue;
+      const entry = baseState.buffs[row.id];
+      if (!entry || entry.rank <= 0) continue;
+      if (!doesBuffApplyToBattleKind(row, battleKind, isPirateBattle)) continue;
 
     const rank = entry.rank;
     const stats: Partial<Record<BaseBuffStatKey, number>> = {};
@@ -998,16 +1004,39 @@ export function getBaseBuffMods(
       }
     }
 
-    if (contributes) {
-      activeBuffs.push({
-        id: row.id,
-        nameVi: row.nameVi,
-        nameEn: row.nameEn,
-        icon: row.icon,
-        rank,
-        stats,
-      });
+      if (contributes) {
+        activeBuffs.push({
+          id: row.id,
+          nameVi: row.nameVi,
+          nameEn: row.nameEn,
+          icon: row.icon,
+          rank,
+          stats,
+        });
+      }
     }
+  }
+
+  // BR-7 ITEM 4: Fading DEF/EVA takeover buff for the holder side
+  const takeoverBonus = getTakeoverBattleBonus(
+    pilot,
+    sectorId,
+    baseCaptureCfg
+  );
+  if (takeoverBonus && (takeoverBonus.defPct > 0 || takeoverBonus.evaPct > 0)) {
+    defPct += takeoverBonus.defPct;
+    evaPct += takeoverBonus.evaPct;
+    activeBuffs.push({
+      id: 'takeover',
+      nameVi: 'Tiếp quản - Phòng thủ',
+      nameEn: 'Takeover - Defense',
+      icon: 'shield_lock',
+      rank: 0,
+      stats: {
+        ...(takeoverBonus.defPct > 0 ? { defPct: takeoverBonus.defPct } : {}),
+        ...(takeoverBonus.evaPct > 0 ? { evaPct: takeoverBonus.evaPct } : {}),
+      },
+    });
   }
 
   if (activeBuffs.length === 0) return null;
@@ -1121,6 +1150,18 @@ export function formatBaseBuffBattleLogDetails(
   const cfg = sanitizeBaseBuffsConfig(baseBuffsCfg);
   const segments: string[] = [];
   for (const item of mods.activeBuffs) {
+    if (item.id === 'takeover') {
+      const label = lang === 'en' ? item.nameEn : item.nameVi;
+      const eff = formatTakeoverEffectText(
+        item.stats.defPct ?? 0,
+        item.stats.evaPct ?? 0,
+        lang
+      );
+      if (eff) {
+        segments.push(`[${label}] ${eff}`);
+      }
+      continue;
+    }
     const row = getBaseBuffRow(cfg, item.id);
     if (!row) continue;
     const label = lang === 'en' ? row.nameEn : row.nameVi;
@@ -1323,27 +1364,54 @@ export function getBaseBuffView(
   pilot: PilotAccount,
   sectorId: string,
   lang: 'vi' | 'en' = 'vi',
-  baseBuffsCfg?: BaseBuffsConfig | null
+  baseBuffsCfg?: BaseBuffsConfig | null,
+  baseCaptureCfg?: Partial<BaseCaptureConfig> | null
 ): BaseBuffViewRow[] {
-  const cfg = sanitizeBaseBuffsConfig(baseBuffsCfg);
-  if (!cfg.switchOn) return [];
   const baseState = pilot.baseStates?.[sectorId];
-  if (!baseState?.buffs) return [];
+  if (!baseState) return [];
+  const cfg = sanitizeBaseBuffsConfig(baseBuffsCfg);
 
   const rows: BaseBuffViewRow[] = [];
-  for (const row of cfg.buffs) {
-    if (!row.enabled) continue;
-    const entry = baseState.buffs[row.id];
-    if (!entry || entry.rank <= 0) continue;
+  if (cfg.switchOn && baseState.buffs) {
+    for (const row of cfg.buffs) {
+      if (!row.enabled) continue;
+      const entry = baseState.buffs[row.id];
+      if (!entry || entry.rank <= 0) continue;
+      rows.push({
+        id: row.id,
+        name: lang === 'en' ? row.nameEn : row.nameVi,
+        icon: row.icon,
+        rank: entry.rank,
+        effectText: formatBuffStatEffects(row.perRank, entry.rank, lang),
+        reasonText: buildReasonText(entry, lang),
+      });
+    }
+  }
+
+  // BR-7 ITEM 4: Include takeover fading DEF/EVA row when active with >0 effect
+  const takeoverBonus = getTakeoverBattleBonus(
+    pilot,
+    sectorId,
+    baseCaptureCfg
+  );
+  if (takeoverBonus && (takeoverBonus.defPct > 0 || takeoverBonus.evaPct > 0)) {
     rows.push({
-      id: row.id,
-      name: lang === 'en' ? row.nameEn : row.nameVi,
-      icon: row.icon,
-      rank: entry.rank,
-      effectText: formatBuffStatEffects(row.perRank, entry.rank, lang),
-      reasonText: buildReasonText(entry, lang),
+      id: 'takeover',
+      name: lang === 'en' ? 'Takeover - Defense' : 'Tiếp quản - Phòng thủ',
+      icon: 'shield_lock',
+      rank: 0,
+      effectText: formatTakeoverEffectText(
+        takeoverBonus.defPct,
+        takeoverBonus.evaPct,
+        lang
+      ),
+      reasonText:
+        lang === 'en'
+          ? `Takeover in progress (${takeoverBonus.daysLeft} days left)`
+          : `Đang tiếp quản (còn ${takeoverBonus.daysLeft} ngày)`,
     });
   }
+
   return rows;
 }
 

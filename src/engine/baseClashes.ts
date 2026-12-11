@@ -1,6 +1,7 @@
 import { getMapLanes, getMapNodeById, getMapNodes } from '../data/maps';
 import type {
   BaseBuffsConfig,
+  BaseCaptureConfig,
   BaseLifeBuildingState,
   BaseLifeConfig,
   BaseLifeSecurityBandKey,
@@ -8,13 +9,13 @@ import type {
   BaseRuntimeState,
   BaseSiegeConfig,
   BaseType,
+  BaseTypesConfig,
+  NationConfig,
   PilotAccount,
   WorldNewsEntry,
 } from '../types/game';
-import {
-  addBaseBuffEvent,
-  onBaseFactionChanged,
-} from './baseBuffs';
+import { addBaseBuffEvent } from './baseBuffs';
+import { applyBaseOwnerChange } from './baseCapture';
 import { DEFAULT_BASE_LIFE_CONFIG } from './baseLifeConfig';
 import { getBaseModifiers } from './baseModifiers';
 import {
@@ -330,7 +331,10 @@ export function resolveClashesForDay(
   rng: () => number = Math.random,
   baseSiegeCfg?: Partial<BaseSiegeConfig> | null,
   chiVienPowerFn?: ChiVienAutoPowerProvider | null,
-  baseBuffsCfg?: Partial<BaseBuffsConfig> | null
+  baseBuffsCfg?: Partial<BaseBuffsConfig> | null,
+  baseCaptureCfg?: Partial<BaseCaptureConfig> | null,
+  nationCfg?: Partial<NationConfig> | null,
+  baseTypesCfg?: Partial<BaseTypesConfig> | null
 ): ClashResolutionResult {
   if (!cfg.switches.life || !cfg.switches.clashes) {
     return {
@@ -350,6 +354,10 @@ export function resolveClashesForDay(
   const nextBaseStates: Record<string, BaseRuntimeState> = {
     ...pilot.baseStates,
   };
+  let workingPilot: PilotAccount = {
+    ...pilot,
+    baseStates: nextBaseStates,
+  };
   const emittedNews: WorldNewsEntry[] = [];
   const raidNotices: RaidStrikeResult[] = [];
   let changed = false;
@@ -365,12 +373,13 @@ export function resolveClashesForDay(
 
   const resolvedBaseBuffsCfg = baseBuffsCfg as BaseBuffsConfig | null | undefined;
   const applyBuffOp = (fn: (p: PilotAccount) => PilotAccount) => {
-    const res = fn({ ...pilot, baseStates: nextBaseStates });
+    const res = fn({ ...workingPilot, baseStates: nextBaseStates });
     if (res.baseStates !== nextBaseStates) {
       for (const [k, v] of Object.entries(res.baseStates)) {
         nextBaseStates[k] = v;
       }
     }
+    workingPilot = { ...res, baseStates: nextBaseStates };
   };
 
   // Phase A (ITEM 3): Auto-resolve expired raids where raidDeadlineDay <= day
@@ -530,19 +539,6 @@ export function resolveClashesForDay(
         hpAfter = updatedBase.siegeHp;
       } else if (raidDmg.broken) {
         flipped = true;
-        updatedBase.faction = 'hostile';
-        updatedBase.status = 'damaged';
-        updatedBase.repairMonthsRemaining = 0;
-        updatedBase.siegeShield = beforeRaid.maxShield;
-        updatedBase.siegeHp = beforeRaid.maxHp;
-        updatedBase.siegeMaxSnapshot = {
-          hp: beforeRaid.maxHp,
-          shield: beforeRaid.maxShield,
-        };
-        updatedBase.lastAttackedMonth = curMonth;
-        delete updatedBase.lastRepairHpMonth;
-        delete updatedBase.lastRepairShieldMonth;
-        delete updatedBase.buffs;
         shieldAfter = 0;
         hpAfter = 0;
       } else {
@@ -557,7 +553,7 @@ export function resolveClashesForDay(
         updatedBase.lastAttackedMonth = curMonth;
       }
 
-      if (updatedBase.life) {
+      if (!flipped && updatedBase.life) {
         const nextPop = Math.max(
           0,
           Math.round(
@@ -581,16 +577,31 @@ export function resolveClashesForDay(
 
       nextBaseStates[node.id] = updatedBase;
       if (flipped) {
-        applyBuffOp((p) =>
-          onBaseFactionChanged(
-            p,
-            node.id,
-            'allied',
-            'hostile',
-            safeDay,
-            resolvedBaseBuffsCfg
-          )
+        workingPilot = { ...workingPilot, baseStates: nextBaseStates };
+        const capRes = applyBaseOwnerChange(
+          workingPilot,
+          node.id,
+          'hostile',
+          safeDay,
+          'npc_raid',
+          {
+            baseCaptureCfg,
+            baseSiegeCfg: siegeCfg,
+            baseLifeCfg: cfg,
+            baseTypesCfg,
+            baseBuffsCfg: resolvedBaseBuffsCfg,
+            nationCfg,
+            month: curMonth,
+            skipWorldNewsAppend: true,
+          }
         );
+        workingPilot = capRes.pilot;
+        for (const [k, v] of Object.entries(capRes.pilot.baseStates)) {
+          nextBaseStates[k] = v;
+        }
+        if (capRes.news.length > 0) {
+          emittedNews.push(...capRes.news);
+        }
       } else {
         applyJumpInPlace(nextBaseStates, node.id, 'unansweredRaid', cfg);
         if (chiVienBonus > 0) {
@@ -938,8 +949,8 @@ export function resolveClashesForDay(
   const newsCap = Math.max(0, Math.floor(cfg.newsSize));
   const combinedNews =
     emittedNews.length > 0
-      ? [...(pilot.worldNews ?? []), ...emittedNews]
-      : pilot.worldNews;
+      ? [...(workingPilot.worldNews ?? []), ...emittedNews]
+      : workingPilot.worldNews;
   const nextWorldNews =
     combinedNews !== undefined
       ? newsCap === 0
@@ -951,7 +962,7 @@ export function resolveClashesForDay(
 
   return {
     pilot: {
-      ...pilot,
+      ...workingPilot,
       baseStates: nextBaseStates,
       ...(nextWorldNews !== undefined ? { worldNews: nextWorldNews } : {}),
     },

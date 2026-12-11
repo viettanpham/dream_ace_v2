@@ -3,6 +3,7 @@ import { rollBaseTraits } from '../data/baseTraits';
 import { getActiveMap, getMapNodeById, getMapNodes } from '../data/maps';
 import type {
   BaseBuffsConfig,
+  BaseCaptureConfig,
   BaseFaction,
   BaseLifeBuildingState,
   BaseLifeConfig,
@@ -19,6 +20,7 @@ import type {
   BaseRuntimeState,
   BaseSiegeConfig,
   BaseType,
+  BaseTypesConfig,
   NationConfig,
   PilotAccount,
   WorldNewsEntry,
@@ -32,6 +34,7 @@ import {
 } from './baseLifeConfig';
 export { getTierPopCap } from './baseLifeConfig';
 import { completeFinishedBuildingsForLife } from './baseBuildingsEngine';
+import { tickTakeoversForDay } from './baseCapture';
 import { resolveClashesForDay } from './baseClashes';
 import { tryAutoRefillBaseGarrison } from './baseEconomy';
 import {
@@ -70,6 +73,8 @@ const VALID_NEWS_KINDS: ReadonlySet<WorldNewsKind> = new Set([
   'enemy_leader',
   'intel',
   'world_level',
+  'capture',
+  'takeover',
 ]);
 
 const INITIAL_OWNER_THREAT_BASELINE = 25;
@@ -1556,19 +1561,36 @@ export function runLifeUpdate(
   baseSiegeCfg?: Partial<BaseSiegeConfig> | null,
   worldTimeCfg?: Partial<WorldTimeConfig> | null,
   rawNationCfg?: Partial<NationConfig> | null,
-  baseBuffsCfg?: Partial<BaseBuffsConfig> | null
+  baseBuffsCfg?: Partial<BaseBuffsConfig> | null,
+  baseCaptureCfg?: Partial<BaseCaptureConfig> | null,
+  baseTypesCfg?: Partial<BaseTypesConfig> | null
 ): LifeUpdateResult {
   if (!cfg.switches.life) {
     return { pilot, news: [], raidNotices: [] };
   }
 
   const safeDay = Math.max(0, Math.floor(day));
-  const initialized = initBaseLife(pilot, cfg, rng, undefined, undefined, rawNationCfg);
+  const initializedRaw = initBaseLife(
+    pilot,
+    cfg,
+    rng,
+    undefined,
+    undefined,
+    rawNationCfg
+  );
+  const takeoverRes = tickTakeoversForDay(initializedRaw, safeDay, {
+    baseCaptureCfg,
+    baseSiegeCfg,
+    baseLifeCfg: cfg,
+    baseTypesCfg,
+    skipWorldNewsAppend: true,
+  });
+  const initialized = takeoverRes.pilot;
   const nodes = getMapNodes();
   const nextBaseStates: Record<string, BaseRuntimeState> = {
     ...initialized.baseStates,
   };
-  const emittedNews: WorldNewsEntry[] = [];
+  const emittedNews: WorldNewsEntry[] = [...takeoverRes.news];
 
   for (const node of nodes) {
     const baseState = initialized.baseStates[node.id];
@@ -1827,7 +1849,10 @@ export function runLifeUpdate(
         rng,
         baseSiegeCfg,
         undefined,
-        baseBuffsCfg
+        baseBuffsCfg,
+        baseCaptureCfg,
+        rawNationCfg,
+        baseTypesCfg
       )
     : {
         pilot: basePilotAfterCore,
@@ -2006,7 +2031,9 @@ export function advanceBaseLifeToDay(
   baseSiegeCfg?: Partial<BaseSiegeConfig> | null,
   nationCfg?: Partial<NationConfig> | null,
   worldTimeCfg?: Partial<WorldTimeConfig> | null,
-  baseBuffsCfg?: Partial<BaseBuffsConfig> | null
+  baseBuffsCfg?: Partial<BaseBuffsConfig> | null,
+  baseCaptureCfg?: Partial<BaseCaptureConfig> | null,
+  baseTypesCfg?: Partial<BaseTypesConfig> | null
 ): {
   pilot: PilotAccount;
   blocksRun: number;
@@ -2139,7 +2166,9 @@ export function advanceBaseLifeToDay(
       baseSiegeCfg,
       worldTimeCfg,
       nationCfg,
-      baseBuffsCfg
+      baseBuffsCfg,
+      baseCaptureCfg,
+      baseTypesCfg
     );
     currentPilot = res.pilot;
     if (

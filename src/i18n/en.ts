@@ -5295,6 +5295,7 @@ export const EN_TRANSLATIONS = {
   'command.fund.kind.merchant': 'Merchant',
   'command.fund.kind.central_budget': 'Central budget',
   'command.fund.kind.admin_grant': 'Admin grant',
+  'command.fund.kind.evacuation': 'Base fund evacuation',
   'command.fund.sentence.battle_tax':
     'Battle at {base}: nation fund gained {amounts} from loot / GEAR / abandoned enemy gear',
   'command.fund.sentence.battle_base':
@@ -5310,6 +5311,7 @@ export const EN_TRANSLATIONS = {
   'command.fund.sentence.merchant':
     'Bought intel from merchant: −{amount} {unit}',
   'command.fund.sentence.hire': 'Hired {name}: −{amount} {unit}',
+  'command.fund.sentence.evacuation': 'Evacuated from {base}: +{amount} {unit}',
   'command.fund.reserveLabel': 'reserve',
   'command.fund.battleFrontlineLabel': 'frontline',
   'command.fund.salaryDetailsToggle': 'Details ({count})',
@@ -6933,6 +6935,22 @@ export const EN_TRANSLATIONS = {
   'command.overview.worldLevelEnemyFloor': 'Enemies in {kinds}: min level {floor}',
   'prestage.worldLevelFloorLine': 'World Level {worldLevel} · enemy min level {enemyFloor}',
   'worldNews.world_level': 'World Level increased to {level}',
+  'worldNews.capture':
+    '{winner} captured {sector}: buildings −{buildingsPct}%, fund −{fundCrPct}% CR (evacuated {evacuatedCr} CR to {loser} fund), {wpPart}, pop −{popPct}%',
+  'worldNews.captureWpAll': 'all fund WP lost',
+  'worldNews.captureWpPct': 'fund WP −{fundWpPct}%',
+  'worldNews.captureFactionAllied': 'Allied',
+  'worldNews.captureFactionHostile': 'Hostile',
+  'worldNews.takeover_start':
+    'Started takeover of {sector} (up to {days} days)',
+  'worldNews.takeover_step':
+    'Takeover: super-repair {step}/{total} +{hpPct}% HP, +{shieldPct}% shield ({mode})',
+  'worldNews.takeover_mode_player': 'commander',
+  'worldNews.takeover_mode_auto': 'auto',
+  'worldNews.takeover_done_early':
+    'Finished takeover of {sector} after {days} days: HP {hpPct}%, shield {shieldPct}%',
+  'worldNews.takeover_done_timeout':
+    '{days}-day takeover ended: HP {hpPct}%, shield {shieldPct}%',
   'rookieBoost.cardName': 'Rookie Boost Card (legendary)',
   'rookieBoost.cardDesc':
     'Functional module card that upgrades a GEAR to a target level.',

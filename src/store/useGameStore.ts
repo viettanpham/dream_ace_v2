@@ -153,6 +153,10 @@ import {
   sanitizeBaseBuffsConfig,
 } from '../engine/baseBuffs';
 import {
+  applyTakeoverRepairStep,
+  type TakeoverRepairResult,
+} from '../engine/baseCapture';
+import {
   sanitizeNationConfig,
   sanitizeNationInitConfig,
 } from '../engine/nationConfig';
@@ -863,6 +867,7 @@ interface GameStoreState {
     cr: number,
     wp: number
   ) => TransferNationToBaseResult;
+  takeoverRepair: (sectorId: string) => TakeoverRepairResult;
   setPolicySlot: (slot: number, id: string | null) => PolicyActionResult;
   setPolicySlotAuto: (slot: number) => PolicyActionResult;
 
@@ -1363,7 +1368,10 @@ function finalizeBattleOutcome(
     state.adminConfig.baseSiege,
     state.adminConfig.nation,
     state.adminConfig.baseLife,
-    assaultBattleForce
+    assaultBattleForce,
+    state.adminConfig.baseBuffs,
+    state.adminConfig.baseCapture,
+    state.adminConfig.baseTypes
   );
   const effectiveAlreadyCaptured =
     kindRule.capturesOnWin && siegeCapturePreview.capturedFreshly
@@ -1476,7 +1484,8 @@ function finalizeBattleOutcome(
           battle.sectorId,
           'pirate',
           state.adminConfig.baseBuffs,
-          true
+          true,
+          state.adminConfig.baseCapture
         )
       : null;
   const pirateCreditBonusPct =
@@ -1615,7 +1624,9 @@ function finalizeBattleOutcome(
     state.adminConfig.nation,
     state.adminConfig.baseLife,
     assaultBattleForce,
-    state.adminConfig.baseBuffs
+    state.adminConfig.baseBuffs,
+    state.adminConfig.baseCapture,
+    state.adminConfig.baseTypes
   );
   const battleFundRes = applyBattleFund(
     baseConseq.pilot,
@@ -2205,7 +2216,9 @@ function finalizeBattleOutcome(
         state.adminConfig.baseSiege,
         state.adminConfig.nation,
         state.adminConfig.worldTime,
-        state.adminConfig.baseBuffs
+        state.adminConfig.baseBuffs,
+        state.adminConfig.baseCapture,
+        state.adminConfig.baseTypes
       );
       pilotAfterPending = lifeRes.pilot;
       lifeRaidNotices = lifeRes.raidNotices;
@@ -2567,7 +2580,9 @@ export function runMonthTick(
     state.adminConfig.baseLife,
     state.adminConfig.nation,
     state.adminConfig.worldTime,
-    state.adminConfig.baseBuffs
+    state.adminConfig.baseBuffs,
+    state.adminConfig.baseCapture,
+    state.adminConfig.baseTypes
   );
   const pilotAfterPirates = ensureIdle(
     spawnOnMonth(
@@ -4253,6 +4268,28 @@ export const useGameStore = create<GameStoreState>()(
         };
       },
 
+      takeoverRepair: (sectorId) => {
+        const state = get();
+        const day = Math.max(0, Math.floor(state.pilot.worldClock?.worldDay ?? 0));
+        const res = applyTakeoverRepairStep(
+          state.pilot,
+          sectorId,
+          day,
+          'player',
+          {
+            baseCaptureCfg: state.adminConfig.baseCapture,
+            baseSiegeCfg: state.adminConfig.baseSiege,
+            baseLifeCfg: state.adminConfig.baseLife,
+            baseTypesCfg: state.adminConfig.baseTypes,
+          }
+        );
+        if (res.ok && res.pilot) {
+          soundFx.playConfirm();
+          set({ pilot: res.pilot, hasSaveData: true });
+        }
+        return res;
+      },
+
       setPolicySlot: (slot, id) => {
         const state = get();
         const res = applySetPolicySlot(
@@ -4441,7 +4478,9 @@ export const useGameStore = create<GameStoreState>()(
               state.adminConfig.baseSiege,
               state.adminConfig.nation,
               state.adminConfig.worldTime,
-              state.adminConfig.baseBuffs
+              state.adminConfig.baseBuffs,
+              state.adminConfig.baseCapture,
+              state.adminConfig.baseTypes
             )
           : state.adminConfig.nation?.switches?.managers
             ? {

@@ -1308,3 +1308,20 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/i18n/vi.ts — BR-6 added `baseBuffs.*`, `admin.nation.enemyIntel.feature.baseBuffRank/Reason.*`, `command.bases.colBuff/buff*`, `prestage.baseBuffs*`, and `admin.baseBuffs.*` Vietnamese strings
 - src/i18n/en.ts — BR-6 added English parity for all BR-6 base buff UI, intel feature, and Admin keys
 - src/components/__tests__/baseBuffsBr6.test.tsx — BR-6 4 unit/UI tests (BaseBuffList showReason, hostile intel 0/1/2 + one-time saved intelFeatures migration, CommandBasesTab chip expand, Admin DEF 3->4 preview & `getBaseBuffView`)
+- src/engine/baseCapture.ts — BR-7 NEW owner-change & takeover engine (`DEFAULT_BASE_CAPTURE_CONFIG`, `sanitizeBaseCaptureConfig()`, `sanitizeBaseTakeoverState()`, `applyBaseOwnerChange()`, `getTakeoverStepOpenDay()`, `getTakeoverStepPct()`, `applyTakeoverRepairStep()`, `tickTakeoversForDay()`, `getTakeoverBattleBonus()`, `formatTakeoverEffectText()`, `getTakeoverView()`)
+- src/types/game.ts — BR-7 added `BaseCapture*Config`, `BaseTakeoverState`, optional `BaseRuntimeState.takeover`, `AdminConfig.baseCapture`, `PilotEnemyFactionState.treasuryCr`, `'capture'|'takeover'` `WorldNewsKind`, `'evacuation'` `NationLedgerKind`
+- src/engine/migration.ts — BR-7 wired `baseCapture` defaults/sanitizer and optional `BaseRuntimeState.takeover` sanitizer (`CURRENT_SAVE_VERSION` stays 16)
+- src/engine/enemyFaction.ts — BR-7 preserved optional `treasuryCr` in `sanitizePilotEnemyFaction()`
+- src/engine/nationInbox.ts — BR-7 added `'evacuation'` to `VALID_LEDGER_KINDS`
+- src/engine/mapWorld.ts — BR-7 routed assault capture (`applyBattleBaseConsequences`) and monthly raid flip (`advanceCampaignMonth`) through `applyBaseOwnerChange()`
+- src/engine/baseClashes.ts — BR-7 routed expired NPC raid flip (`resolveClashesForDay`) through `applyBaseOwnerChange()` and propagated nationFund/ledger/enemyFaction
+- src/engine/baseLife.ts — BR-7 added `'capture'|'takeover'` to `VALID_NEWS_KINDS`, ran `tickTakeoversForDay()` at start of `runLifeUpdate()` before clashes, and threaded `baseCaptureCfg`/`baseTypesCfg`
+- src/engine/baseBuffs.ts — BR-7 fed takeover fading DEF/EVA bonus via holder-side `getBaseBuffMods()`, `formatBaseBuffBattleLogDetails()`, and `getBaseBuffView()`
+- src/engine/combatInit.ts — BR-7 passed `adminConfig?.baseCapture` into `getBaseBuffMods()`
+- src/store/useGameStore.ts — BR-7 added `takeoverRepair(sectorId)` action and passed `adminConfig.baseCapture`/`baseTypes` to capture, month, life, and pirate-buff calls
+- src/utils/newsKindStyle.ts — BR-7 added `capture` and `takeover` entries to `NEWS_KIND_STYLES`
+- src/utils/worldNewsFormat.ts — BR-7 formatted `'capture'` and `'takeover'` (`start`/`step`/`done_early`/`done_timeout`) world news entries
+- src/i18n/vi.ts — BR-7 added `command.fund.{kind,sentence}.evacuation` and `worldNews.{capture*,takeover_*}` Vietnamese strings
+- src/i18n/en.ts — BR-7 added English parity for `command.fund.{kind,sentence}.evacuation` and `worldNews.{capture*,takeover_*}`
+- src/engine/__tests__/baseCaptureBr7.test.ts — BR-7 5 tests (assault LOST + enemy treasuryCr + 30%/30% siege, raid loss -> nationFund +20% + ledger, takeover regen/steps/auto/early-end summary, fading DEF/EVA day 1 vs day 10 & attacker 0, allied capital guard & legacy v16 save load)
+
