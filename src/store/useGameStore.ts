@@ -197,6 +197,7 @@ import {
   FORCE_COMMIT_GROUPS,
   releaseBaseGear,
   reserveBaseGear,
+  sanitizeBaseForceCommit,
   sanitizeForceCommitConfig,
 } from '../engine/forceCommit';
 import { buildEnrageActivationLogs } from '../engine/enrage';
@@ -548,6 +549,8 @@ import type {
   EquipmentSlot,
   EquipValidationResult,
   FloatingPopup,
+  ForceCommitManagerAutoConfig,
+  ForceCommitRowId,
   GearTacticsProfile,
   InventoryFilterState,
   ItemInstance,
@@ -845,6 +848,14 @@ interface GameStoreState {
     amount10s: number
   ) => Omit<BaseEconomyActionResult, 'pilot'>;
   setBaseAutoRefill: (sectorId: string, autoRefill: boolean) => void;
+  setBaseManagerAuto: (
+    sectorId: string,
+    partial: Partial<ForceCommitManagerAutoConfig> | null
+  ) => void;
+  setBaseFillOrder: (
+    sectorId: string,
+    order: ForceCommitRowId[] | null
+  ) => void;
   transferCommanderToNation: (
     amount: number
   ) => Omit<BaseEconomyActionResult, 'pilot'>;
@@ -3928,6 +3939,73 @@ export const useGameStore = create<GameStoreState>()(
                   autoRefill,
                 },
               },
+            },
+          },
+          hasSaveData: true,
+        });
+      },
+
+      setBaseManagerAuto: (sectorId, partial) => {
+        const state = get();
+        const baseState = state.pilot.baseStates?.[sectorId];
+        if (!baseState || baseState.faction !== 'allied' || !baseState.life) {
+          return;
+        }
+        const prevFc = baseState.forceCommit ?? {};
+        const nextRawFc = { ...prevFc };
+        if (partial === null) {
+          delete nextRawFc.managerAuto;
+        } else {
+          nextRawFc.managerAuto = {
+            ...(prevFc.managerAuto ?? {}),
+            ...partial,
+          };
+        }
+        const cleaned = sanitizeBaseForceCommit(nextRawFc);
+        const nextBaseState = { ...baseState };
+        if (cleaned) {
+          nextBaseState.forceCommit = cleaned;
+        } else {
+          delete nextBaseState.forceCommit;
+        }
+        set({
+          pilot: {
+            ...state.pilot,
+            baseStates: {
+              ...state.pilot.baseStates,
+              [sectorId]: nextBaseState,
+            },
+          },
+          hasSaveData: true,
+        });
+      },
+
+      setBaseFillOrder: (sectorId, order) => {
+        const state = get();
+        const baseState = state.pilot.baseStates?.[sectorId];
+        if (!baseState || baseState.faction !== 'allied' || !baseState.life) {
+          return;
+        }
+        const prevFc = baseState.forceCommit ?? {};
+        const nextRawFc = { ...prevFc };
+        if (order === null) {
+          delete nextRawFc.fillOrder;
+        } else {
+          nextRawFc.fillOrder = [...order];
+        }
+        const cleaned = sanitizeBaseForceCommit(nextRawFc);
+        const nextBaseState = { ...baseState };
+        if (cleaned) {
+          nextBaseState.forceCommit = cleaned;
+        } else {
+          delete nextBaseState.forceCommit;
+        }
+        set({
+          pilot: {
+            ...state.pilot,
+            baseStates: {
+              ...state.pilot.baseStates,
+              [sectorId]: nextBaseState,
             },
           },
           hasSaveData: true,

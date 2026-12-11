@@ -9,6 +9,7 @@ import {
   getEnemyIntelLevel,
   type EnemyIntelPilotSlice,
 } from '../engine/enemyFaction';
+import { getForceCommitView } from '../engine/forceCommit';
 import { sanitizeGearRecoveryConfig } from '../engine/gearRecovery';
 import { isPirateIncidentId } from '../engine/pirates';
 import {
@@ -52,6 +53,7 @@ import { BaseBuffChip, BaseBuffList } from './base/BaseBuffList';
 import { BattleEventStrip } from './BattleEventStrip';
 import { BottomSheet } from './BottomSheet';
 import { CatalogIcon } from './CatalogIcon';
+import { ForceCommitPanel } from './ForceCommitPanel';
 import { LevelBadge } from './LevelBadge';
 
 type TranslateFn = (
@@ -916,6 +918,32 @@ export function PrestageDialog({
       </div>
     ) : null;
 
+  const pilotWithBases =
+    pilot && 'baseStates' in pilot && pilot.baseStates
+      ? (pilot as PilotAccount)
+      : null;
+  const forceCommitView = useMemo(() => {
+    if (!pilotWithBases) return null;
+    return getForceCommitView(
+      pilotWithBases,
+      battle.sectorId,
+      battle.kind ?? 'patrol',
+      adminConfig,
+      battle.sourceId
+    );
+  }, [pilotWithBases, battle.sectorId, battle.kind, battle.sourceId, adminConfig]);
+  const forceCommitPanelBlock =
+    forceCommitView &&
+    forceCommitView.switchOn &&
+    (forceCommitView.ally.hasCommittingBase ||
+      forceCommitView.enemy.hasCommittingBase) ? (
+      <ForceCommitPanel
+        view={forceCommitView}
+        intelLevel={enemyIntelLevel}
+        compact={isPhonePortrait}
+      />
+    ) : null;
+
   if (isPhonePortrait) {
     return (
       <BottomSheet
@@ -947,6 +975,7 @@ export function PrestageDialog({
             {buffsHeaderText}
           </div>
           {prestageEventsBlock}
+          {forceCommitPanelBlock}
           {prestageBaseBuffsBlock}
           {prestageSpareGearLine}
         </div>
@@ -1035,6 +1064,7 @@ export function PrestageDialog({
             </div>
           </div>
           {prestageEventsBlock}
+          {forceCommitPanelBlock}
           {prestageBaseBuffsBlock}
           {prestageSpareGearLine}
         </div>

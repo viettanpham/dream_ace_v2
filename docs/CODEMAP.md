@@ -1397,3 +1397,13 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/i18n/en.ts — BR-12 added English strings `worldNews.auto_{patrol,pirate,mission}_{win,loss}`
 - src/components/__tests__/cmd1a.test.tsx — BR-12 ITEM 0 updated stale tests 1 & 3 expectations (`nation.switches` reset & `'Quyền quản lý'`)
 - src/engine/__tests__/autoMissionsBr12.test.ts — BR-12 NEW 5 tests (a–e: pirate expiry auto + fund/Truy quét, 7d Tự tuần tra + shared pool/siege pause, 50%/20% BR-11 losses, joinAutoRun mid-way, hostile Tự tuần tra + v16 old save)
+
+- src/store/useGameStore.ts — BR-13 added `setBaseManagerAuto` and `setBaseFillOrder` per-base override actions via `sanitizeBaseForceCommit`
+- src/components/ForceCommitPanel.tsx — BR-13 NEW neutral 2-col (phone collapsed) `ForceCommitPanel` w/ ally sources, stayed-home cap line, and enemy intel 0/1/2+ gating
+- src/components/PrestageDialog.tsx — BR-13 wired `ForceCommitPanel` under `prestageEventsBlock` via `getForceCommitView` and `enemyIntelLevel`
+- src/components/MapView.tsx — BR-13 added allied readiness line, `"Tự điều quân"` / join-mode toggle on patrol/pirate/mission rows, and `"Trận đang chạy (N)"` block (enemy intel >= 2, no buttons)
+- src/components/base/BaseMissionsTab.tsx — BR-13 added `"Lệnh tự động"` (`patrol`/`pirate` switches, `1/3/6 tháng`/`Không thời hạn`, `"Đặt bởi"`, `"còn N ngày"`) calling `setAutoOrder`
+- src/components/base/BaseForcesTab.tsx — BR-13 added total BR-11 readiness summary and `"Thế trận của căn cứ"` (`managerAuto` w/ live examples + shared reset, `fillOrder` ▲/▼ + shared reset)
+- src/i18n/vi.ts — BR-13 added Vietnamese strings (`forceCommit.*`, `map.optionLabel.mission`, `map.autoRun.*`, `baseScreen.missions.autoOrders.*`, `baseScreen.forces.doctrine.*`)
+- src/i18n/en.ts — BR-13 added English strings (`forceCommit.*`, `map.optionLabel.mission`, `map.autoRun.*`, `baseScreen.missions.autoOrders.*`, `baseScreen.forces.doctrine.*`)
+- src/components/__tests__/forceCommitUiBr13.test.tsx — BR-13 NEW 5 UI tests (a–e: ForceCommitPanel, map auto deploy/join, running auto run row, BaseMissionsTab auto orders, BaseForcesTab doctrine)

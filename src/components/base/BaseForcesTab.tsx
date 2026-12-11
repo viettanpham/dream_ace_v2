@@ -9,6 +9,11 @@ import {
 import { sanitizeBaseLifeConfig } from '../../engine/baseLifeConfig';
 import { getBaseModifiers } from '../../engine/baseModifiers';
 import {
+  getEffectiveForceCommitFillOrder,
+  getEffectiveForceCommitManagerAuto,
+  sanitizeForceCommitConfig,
+} from '../../engine/forceCommit';
+import {
   allocateSparesAcrossGroups,
   formatGroupReadinessText,
   getGroupReadiness,
@@ -21,6 +26,7 @@ import type {
   BaseLifeGarrisonState,
   BaseLifeState,
   BaseRuntimeState,
+  ForceCommitRowId,
   MechClassId,
   PilotAccount,
   SectorDefinition,
@@ -179,6 +185,7 @@ function RosterSlotList({
 
 export function BaseForcesTab({
   sector,
+  baseState,
   life,
   pilot,
   adminConfig,
@@ -190,6 +197,8 @@ export function BaseForcesTab({
   const hireSupport = useGameStore((s) => s.hireSupport);
   const buyBaseSupply = useGameStore((s) => s.buyBaseSupply);
   const setBaseAutoRefill = useGameStore((s) => s.setBaseAutoRefill);
+  const setBaseManagerAuto = useGameStore((s) => s.setBaseManagerAuto);
+  const setBaseFillOrder = useGameStore((s) => s.setBaseFillOrder);
 
   const [recruitResult, setRecruitResult] = useState<ActionFeedback | null>(null);
   const [supportResult, setSupportResult] = useState<ActionFeedback | null>(null);
@@ -229,20 +238,83 @@ export function BaseForcesTab({
     baseTypesCfg: adminConfig.baseTypes,
     gearRecoveryCfg: adminConfig.gearRecovery,
   });
-  const garrisonReadinessText = formatGroupReadinessText(
-    getGroupReadiness(life.garrison, {
-      currentDay: currentWorldDay,
-      spareFlying: spareAlloc.spareFlyingByGroup.garrison,
-    }),
+  const garrisonStatus = getGroupReadiness(life.garrison, {
+    currentDay: currentWorldDay,
+    spareFlying: spareAlloc.spareFlyingByGroup.garrison,
+  });
+  const supportStatus = getGroupReadiness(life.support, {
+    currentDay: currentWorldDay,
+    spareFlying: spareAlloc.spareFlyingByGroup.orbital,
+  });
+  const localStatus = getGroupReadiness(life.localSquad, {
+    currentDay: currentWorldDay,
+    spareFlying: spareAlloc.spareFlyingByGroup.local,
+  });
+  const patrolStatus = getGroupReadiness(life.patrolSquad, {
+    currentDay: currentWorldDay,
+    spareFlying: spareAlloc.spareFlyingByGroup.patrol,
+  });
+  const totalBaseReadinessText = formatGroupReadinessText(
+    {
+      ready:
+        garrisonStatus.ready +
+        supportStatus.ready +
+        localStatus.ready +
+        patrolStatus.ready,
+      total:
+        garrisonStatus.total +
+        supportStatus.total +
+        localStatus.total +
+        patrolStatus.total,
+      repairing:
+        garrisonStatus.repairing +
+        supportStatus.repairing +
+        localStatus.repairing +
+        patrolStatus.repairing,
+      resting:
+        garrisonStatus.resting +
+        supportStatus.resting +
+        localStatus.resting +
+        patrolStatus.resting,
+      spareFlying:
+        garrisonStatus.spareFlying +
+        supportStatus.spareFlying +
+        localStatus.spareFlying +
+        patrolStatus.spareFlying,
+    },
     lang
   );
-  const supportReadinessText = formatGroupReadinessText(
-    getGroupReadiness(life.support, {
-      currentDay: currentWorldDay,
-      spareFlying: spareAlloc.spareFlyingByGroup.orbital,
-    }),
-    lang
+  const garrisonReadinessText = formatGroupReadinessText(garrisonStatus, lang);
+  const supportReadinessText = formatGroupReadinessText(supportStatus, lang);
+
+  const fcCfg = sanitizeForceCommitConfig(adminConfig.forceCommit);
+  const effectiveManagerAuto = getEffectiveForceCommitManagerAuto(
+    pilot,
+    sector.id,
+    fcCfg
   );
+  const effectiveFillOrder = getEffectiveForceCommitFillOrder(
+    pilot,
+    sector.id,
+    fcCfg
+  );
+  const hasManagerAutoOverride = Boolean(
+    baseState.forceCommit?.managerAuto &&
+      Object.keys(baseState.forceCommit.managerAuto).length > 0
+  );
+  const hasFillOrderOverride = Boolean(
+    Array.isArray(baseState.forceCommit?.fillOrder) &&
+      baseState.forceCommit.fillOrder.length > 0
+  );
+  const moveFillOrder = (index: number, delta: -1 | 1) => {
+    const target = index + delta;
+    if (target < 0 || target >= effectiveFillOrder.length) return;
+    const nextOrder: ForceCommitRowId[] = [...effectiveFillOrder];
+    const tmp = nextOrder[index];
+    nextOrder[index] = nextOrder[target];
+    nextOrder[target] = tmp;
+    setBaseFillOrder(sector.id, nextOrder);
+  };
 
   const crewNeeded = Math.max(0, Math.round(baseLifeCfg.population.crewPerGear));
   const freePeople = getBaseFreePeople(life, sector.baseType, baseLifeCfg);
@@ -640,6 +712,228 @@ export function BaseForcesTab({
                 {supplyResult.text}
               </p>
             )}
+          </div>
+        </section>
+      </div>
+
+      {/* BR-13: Base Readiness summary + "Thế trận của căn cứ" */}
+      <div className="lg:col-span-2 space-y-2 min-w-0">
+        <p
+          data-testid="forces-total-readiness"
+          className="text-xs font-mono-nums text-slate-300 px-1 break-words"
+        >
+          {totalBaseReadinessText}
+        </p>
+
+        <section
+          data-testid="forces-doctrine-section"
+          className="rounded-lg border border-slate-800 bg-[#0D1320] p-4 space-y-4 min-w-0"
+        >
+          <h2 className="text-sm font-bold text-slate-100">
+            {t('baseScreen.forces.doctrine.title')}
+          </h2>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 min-w-0">
+            {/* (a) Manager auto-shift controls */}
+            <div className="rounded border border-slate-800 bg-slate-950/75 p-3 space-y-3 min-w-0">
+              <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+                <span
+                  data-testid="forces-doctrine-auto-source"
+                  className="text-[11px] text-slate-400"
+                >
+                  {t(
+                    hasManagerAutoOverride
+                      ? 'baseScreen.forces.doctrine.sourceBase'
+                      : 'baseScreen.forces.doctrine.sourceShared'
+                  )}
+                </span>
+                <button
+                  type="button"
+                  data-testid="forces-doctrine-use-shared-btn"
+                  disabled={!hasManagerAutoOverride}
+                  onClick={() => setBaseManagerAuto(sector.id, null)}
+                  className="min-h-[32px] px-2.5 py-1 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 disabled:opacity-45 disabled:cursor-not-allowed text-slate-200 text-xs font-medium cursor-pointer"
+                >
+                  {t('baseScreen.forces.doctrine.useSharedBtn')}
+                </button>
+              </div>
+
+              <div className="flex items-center justify-between gap-2 min-w-0">
+                <span className="text-xs font-semibold text-slate-200 break-words">
+                  {t('baseScreen.forces.doctrine.managerAutoSwitch')}
+                </span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={effectiveManagerAuto.enabled}
+                  data-testid="forces-doctrine-auto-switch"
+                  onClick={() =>
+                    setBaseManagerAuto(sector.id, {
+                      enabled: !effectiveManagerAuto.enabled,
+                    })
+                  }
+                  className={`min-h-[36px] px-3 py-1 rounded border text-xs font-bold cursor-pointer shrink-0 transition-colors ${
+                    effectiveManagerAuto.enabled
+                      ? 'border-slate-300 bg-slate-800 text-slate-100'
+                      : 'border-slate-700 bg-slate-900 text-slate-400'
+                  }`}
+                >
+                  {t(
+                    effectiveManagerAuto.enabled
+                      ? 'baseScreen.missions.autoOrders.on'
+                      : 'baseScreen.missions.autoOrders.off'
+                  )}
+                </button>
+              </div>
+
+              <div className="space-y-1 min-w-0">
+                <label className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-200">
+                  <span className="break-words">
+                    {t('baseScreen.forces.doctrine.thresholdLabel')}
+                  </span>
+                  <input
+                    type="number"
+                    min={0}
+                    max={100}
+                    data-testid="forces-doctrine-threshold-input"
+                    value={effectiveManagerAuto.besiegedAvgPct}
+                    onChange={(e) => {
+                      const parsed = Number(e.target.value);
+                      if (!Number.isFinite(parsed)) return;
+                      const clamped = Math.max(
+                        0,
+                        Math.min(100, Math.round(parsed))
+                      );
+                      setBaseManagerAuto(sector.id, {
+                        besiegedAvgPct: clamped,
+                      });
+                    }}
+                    className="w-24 min-h-[36px] px-2 py-1 rounded border border-slate-700 bg-slate-900 text-slate-100 text-xs font-mono-nums text-right"
+                  />
+                </label>
+                <p
+                  data-testid="forces-doctrine-threshold-example"
+                  className="text-[11px] text-slate-400 break-words"
+                >
+                  {t('baseScreen.forces.doctrine.thresholdExample', {
+                    ex: Math.max(0, effectiveManagerAuto.besiegedAvgPct - 10),
+                    pct: effectiveManagerAuto.besiegedAvgPct,
+                  })}
+                </p>
+              </div>
+
+              <div className="space-y-1 min-w-0">
+                <label className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-200">
+                  <span className="break-words">
+                    {t('baseScreen.forces.doctrine.shiftLabel')}
+                  </span>
+                  <input
+                    type="number"
+                    min={0}
+                    max={999999999}
+                    data-testid="forces-doctrine-shift-input"
+                    value={effectiveManagerAuto.shiftPoints}
+                    onChange={(e) => {
+                      const parsed = Number(e.target.value);
+                      if (!Number.isFinite(parsed)) return;
+                      const clamped = Math.max(
+                        0,
+                        Math.min(999_999_999, Math.round(parsed))
+                      );
+                      setBaseManagerAuto(sector.id, { shiftPoints: clamped });
+                    }}
+                    className="w-24 min-h-[36px] px-2 py-1 rounded border border-slate-700 bg-slate-900 text-slate-100 text-xs font-mono-nums text-right"
+                  />
+                </label>
+                <p
+                  data-testid="forces-doctrine-shift-example"
+                  className="text-[11px] text-slate-400 break-words"
+                >
+                  {t('baseScreen.forces.doctrine.shiftExample', {
+                    pts: effectiveManagerAuto.shiftPoints,
+                  })}
+                </p>
+              </div>
+            </div>
+
+            {/* (b) Fill order list with ▲ ▼ */}
+            <div className="rounded border border-slate-800 bg-slate-950/75 p-3 space-y-2.5 min-w-0">
+              <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+                <div className="min-w-0">
+                  <h3 className="text-xs font-bold text-slate-100">
+                    {t('baseScreen.forces.doctrine.fillOrderTitle')}
+                  </h3>
+                  <span
+                    data-testid="forces-doctrine-order-source"
+                    className="text-[11px] text-slate-400 block"
+                  >
+                    {t(
+                      hasFillOrderOverride
+                        ? 'baseScreen.forces.doctrine.fillOrderSourceBase'
+                        : 'baseScreen.forces.doctrine.fillOrderSourceShared'
+                    )}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  data-testid="forces-doctrine-use-shared-order-btn"
+                  disabled={!hasFillOrderOverride}
+                  onClick={() => setBaseFillOrder(sector.id, null)}
+                  className="min-h-[32px] px-2.5 py-1 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 disabled:opacity-45 disabled:cursor-not-allowed text-slate-200 text-xs font-medium cursor-pointer shrink-0"
+                >
+                  {t('baseScreen.forces.doctrine.useSharedOrderBtn')}
+                </button>
+              </div>
+
+              <ol
+                data-testid="forces-doctrine-fill-order-list"
+                className="space-y-1.5 min-w-0"
+              >
+                {effectiveFillOrder.map((rowId, idx) => {
+                  const rowLabel = t(`forceCommit.group.${rowId}` as TranslationKey);
+                  return (
+                    <li
+                      key={rowId}
+                      data-testid={`forces-fill-order-row-${rowId}`}
+                      className="flex items-center justify-between gap-2 rounded border border-slate-800 bg-slate-900/70 px-2.5 py-1.5 text-xs min-w-0"
+                    >
+                      <span className="font-medium text-slate-200 truncate">
+                        <span className="font-mono-nums text-slate-400 mr-1.5">
+                          {idx + 1}.
+                        </span>
+                        {rowLabel}
+                      </span>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          data-testid={`forces-fill-order-up-${rowId}`}
+                          aria-label={t('baseScreen.forces.doctrine.moveUpAria', {
+                            group: rowLabel,
+                          })}
+                          disabled={idx === 0}
+                          onClick={() => moveFillOrder(idx, -1)}
+                          className="min-w-[32px] min-h-[32px] px-2 rounded border border-slate-700 bg-slate-950 hover:bg-slate-800 disabled:opacity-35 disabled:cursor-not-allowed text-slate-200 text-xs cursor-pointer"
+                        >
+                          ▲
+                        </button>
+                        <button
+                          type="button"
+                          data-testid={`forces-fill-order-down-${rowId}`}
+                          aria-label={t('baseScreen.forces.doctrine.moveDownAria', {
+                            group: rowLabel,
+                          })}
+                          disabled={idx === effectiveFillOrder.length - 1}
+                          onClick={() => moveFillOrder(idx, 1)}
+                          className="min-w-[32px] min-h-[32px] px-2 rounded border border-slate-700 bg-slate-950 hover:bg-slate-800 disabled:opacity-35 disabled:cursor-not-allowed text-slate-200 text-xs cursor-pointer"
+                        >
+                          ▼
+                        </button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ol>
+            </div>
           </div>
         </section>
       </div>

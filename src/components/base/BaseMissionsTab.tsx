@@ -1,5 +1,10 @@
 import { Crosshair, Eye, Rocket, Shield, Truck } from 'lucide-react';
 import { useState } from 'react';
+import {
+  sanitizeAutoMissionsConfig,
+  sanitizeBaseAutoOrders,
+  WORLD_MONTH_DAYS_FOR_AUTO_ORDER,
+} from '../../engine/autoMissions';
 import { sanitizeBaseLifeConfig } from '../../engine/baseLifeConfig';
 import {
   ESCORT_SUPPLY_BONUS,
@@ -14,6 +19,7 @@ import type { TranslationKey } from '../../i18n/en';
 import { useGameStore } from '../../store/useGameStore';
 import type {
   AdminConfig,
+  AutoOrderKind,
   BaseLifeState,
   BaseMission,
   BaseMissionKind,
@@ -73,6 +79,7 @@ function mapScoutReason(
 
 export function BaseMissionsTab({
   sector,
+  baseState,
   life,
   pilot,
   adminConfig,
@@ -81,8 +88,12 @@ export function BaseMissionsTab({
   const startBattle = useGameStore((s) => s.startBattle);
   const doScoutMission = useGameStore((s) => s.doScoutMission);
   const openBaseScreen = useGameStore((s) => s.openBaseScreen);
+  const setAutoOrder = useGameStore((s) => s.setAutoOrder);
 
   const [resultMsg, setResultMsg] = useState<ActionFeedback | null>(null);
+  const [selectedMonthsByKind, setSelectedMonthsByKind] = useState<
+    Partial<Record<AutoOrderKind, number | null>>
+  >({});
 
   const baseLifeCfg = sanitizeBaseLifeConfig(adminConfig.baseLife);
   if (!baseLifeCfg.switches.missions) {
@@ -95,6 +106,22 @@ export function BaseMissionsTab({
     Number.isFinite(pilot.worldClock.worldDay)
       ? Math.max(0, pilot.worldClock.worldDay)
       : 0;
+
+  const autoMissionsCfg = sanitizeAutoMissionsConfig(adminConfig.autoMissions);
+  const autoOrders = sanitizeBaseAutoOrders(baseState.autoOrders, autoMissionsCfg);
+
+  const resolveSelectedMonths = (kind: AutoOrderKind): number | null => {
+    if (Object.prototype.hasOwnProperty.call(selectedMonthsByKind, kind)) {
+      return selectedMonthsByKind[kind] ?? null;
+    }
+    const untilDay = autoOrders[kind].untilDay;
+    if (untilDay === null) return null;
+    const diffDays = Math.max(1, untilDay - Math.floor(rawWorldDay));
+    const approxMonths = Math.round(diffDays / WORLD_MONTH_DAYS_FOR_AUTO_ORDER);
+    if (approxMonths <= 1) return 1;
+    if (approxMonths <= 3) return 3;
+    return 6;
+  };
 
   const sortedMissions = [...(life.missions ?? [])].sort(
     (a, b) => a.expiresDay - b.expiresDay
@@ -173,6 +200,141 @@ export function BaseMissionsTab({
           })}
         </span>
       </div>
+
+      {autoMissionsCfg.switchOn && (
+        <section
+          data-testid="base-missions-auto-orders"
+          className="rounded-lg border border-slate-800 bg-[#0D1320] p-3 sm:p-4 space-y-3 min-w-0"
+        >
+          <h2 className="text-sm font-bold text-slate-100">
+            {t('baseScreen.missions.autoOrders.title')}
+          </h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 min-w-0">
+            {(['patrol', 'pirate'] as const).map((kind) => {
+              const entry = autoOrders[kind];
+              const selectedMonths = resolveSelectedMonths(kind);
+              const remainingDays =
+                entry.untilDay !== null
+                  ? Math.max(0, Math.ceil(entry.untilDay - rawWorldDay))
+                  : 0;
+              const isTimed = entry.untilDay !== null && remainingDays > 0;
+              const durationChoices: Array<{
+                value: number | null;
+                testSuffix: string;
+                labelKey: TranslationKey;
+              }> = [
+                {
+                  value: 1,
+                  testSuffix: '1',
+                  labelKey: 'baseScreen.missions.autoOrders.dur1m',
+                },
+                {
+                  value: 3,
+                  testSuffix: '3',
+                  labelKey: 'baseScreen.missions.autoOrders.dur3m',
+                },
+                {
+                  value: 6,
+                  testSuffix: '6',
+                  labelKey: 'baseScreen.missions.autoOrders.dur6m',
+                },
+                {
+                  value: null,
+                  testSuffix: 'forever',
+                  labelKey: 'baseScreen.missions.autoOrders.durForever',
+                },
+              ];
+
+              return (
+                <div
+                  key={kind}
+                  data-testid={`auto-order-card-${kind}`}
+                  className="rounded border border-slate-800 bg-slate-950/75 p-3 space-y-2 min-w-0"
+                >
+                  <div className="flex items-center justify-between gap-2 min-w-0">
+                    <span className="text-xs font-bold text-slate-100 truncate">
+                      {t(`baseScreen.missions.autoOrders.${kind}` as TranslationKey)}
+                    </span>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={entry.on}
+                      data-testid={`auto-order-switch-${kind}`}
+                      onClick={() =>
+                        setAutoOrder(sector.id, kind, !entry.on, selectedMonths)
+                      }
+                      className={`min-h-[36px] px-3 py-1 rounded border text-xs font-bold cursor-pointer shrink-0 transition-colors ${
+                        entry.on
+                          ? 'border-slate-300 bg-slate-800 text-slate-100'
+                          : 'border-slate-700 bg-slate-900 text-slate-400'
+                      }`}
+                    >
+                      {t(
+                        entry.on
+                          ? 'baseScreen.missions.autoOrders.on'
+                          : 'baseScreen.missions.autoOrders.off'
+                      )}
+                    </button>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-300 min-w-0">
+                    <span data-testid={`auto-order-setby-${kind}`}>
+                      {t('baseScreen.missions.autoOrders.setByLabel', {
+                        who: t(
+                          `baseScreen.missions.autoOrders.setBy.${entry.setBy}` as TranslationKey
+                        ),
+                      })}
+                    </span>
+                    {isTimed && (
+                      <span
+                        data-testid={`auto-order-remaining-${kind}`}
+                        className="font-mono-nums text-slate-200"
+                      >
+                        {t('baseScreen.missions.autoOrders.remainingDays', {
+                          n: remainingDays,
+                        })}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap gap-1.5 min-w-0">
+                    {durationChoices.map((choice) => {
+                      const active = selectedMonths === choice.value;
+                      return (
+                        <button
+                          key={choice.testSuffix}
+                          type="button"
+                          aria-pressed={active}
+                          data-testid={`auto-order-dur-${kind}-${choice.testSuffix}`}
+                          onClick={() => {
+                            setSelectedMonthsByKind((prev) => ({
+                              ...prev,
+                              [kind]: choice.value,
+                            }));
+                            setAutoOrder(
+                              sector.id,
+                              kind,
+                              entry.on,
+                              choice.value
+                            );
+                          }}
+                          className={`min-h-[36px] px-2.5 py-1 rounded border text-xs font-medium cursor-pointer transition-colors ${
+                            active
+                              ? 'border-slate-300 bg-slate-800 text-slate-100'
+                              : 'border-slate-800 bg-slate-900 text-slate-400 hover:border-slate-700'
+                          }`}
+                        >
+                          {t(choice.labelKey)}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {resultMsg && (
         <div
