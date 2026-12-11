@@ -138,8 +138,8 @@ export const SYS_EVENT_TEMPLATES: readonly GameEvent[] = [
   },
   {
     id: SYS_EVENT_NATIONAL_SUPPORT_ID,
-    nameVi: 'Hỗ trợ quốc gia',
-    nameEn: 'National support',
+    nameVi: 'Trợ cấp quốc gia',
+    nameEn: 'National subsidy',
     descriptionVi:
       'Thắng trận nhận thêm +100% EXP, +200% Credit, +100% WP. Bật 9 tháng game, nghỉ 18 tháng, bắt đầu sau 3 tháng.',
     descriptionEn:

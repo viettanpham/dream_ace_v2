@@ -533,6 +533,7 @@ import type {
   NationInboxChoice,
   NationWithdrawResult,
   PolicyActionResult,
+  PolicyGroup,
   WpExchangeResult,
   BattleSummary,
   BattleViewMode,
@@ -898,8 +899,15 @@ interface GameStoreState {
     wp: number
   ) => TransferNationToBaseResult;
   takeoverRepair: (sectorId: string) => TakeoverRepairResult;
-  setPolicySlot: (slot: number, id: string | null) => PolicyActionResult;
-  setPolicySlotAuto: (slot: number) => PolicyActionResult;
+  setPolicySlot: (
+    slot: number,
+    id: string | null,
+    group?: PolicyGroup
+  ) => PolicyActionResult;
+  setPolicySlotAuto: (
+    slot: number,
+    group?: PolicyGroup
+  ) => PolicyActionResult;
 
   // 3-Row Squad Formation actions
   moveSquadUnitRow: (
@@ -4428,31 +4436,51 @@ export const useGameStore = create<GameStoreState>()(
         return res;
       },
 
-      setPolicySlot: (slot, id) => {
+      setPolicySlot: (slot, id, group) => {
         const state = get();
-        const res = applySetPolicySlot(
-          state.pilot,
-          slot,
-          id,
-          state.adminConfig.nation,
-          state.adminConfig.baseLife
-        );
+        const res = group
+          ? applySetPolicySlot(
+              state.pilot,
+              group,
+              slot,
+              id,
+              state.adminConfig.nation,
+              state.adminConfig.baseLife
+            )
+          : applySetPolicySlot(
+              state.pilot,
+              slot,
+              id,
+              state.adminConfig.nation,
+              state.adminConfig.baseLife
+            );
         if (res.ok && res.pilot) {
           soundFx.playConfirm();
           const nextPilot = refreshBaseEffects(res.pilot, state.adminConfig);
           set({ pilot: nextPilot, hasSaveData: true });
           return { ok: true };
         }
-        return { ok: false, reason: res.reason };
+        return {
+          ok: false,
+          reason: res.reason,
+          ...(res.conflictWith ? { conflictWith: res.conflictWith } : {}),
+        };
       },
 
-      setPolicySlotAuto: (slot) => {
+      setPolicySlotAuto: (slot, group) => {
         const state = get();
-        const res = applySetPolicySlotAuto(
-          state.pilot,
-          slot,
-          state.adminConfig.nation
-        );
+        const res = group
+          ? applySetPolicySlotAuto(
+              state.pilot,
+              group,
+              slot,
+              state.adminConfig.nation
+            )
+          : applySetPolicySlotAuto(
+              state.pilot,
+              slot,
+              state.adminConfig.nation
+            );
         if (res.ok && res.pilot) {
           soundFx.playConfirm();
           const nextPilot = refreshBaseEffects(res.pilot, state.adminConfig);

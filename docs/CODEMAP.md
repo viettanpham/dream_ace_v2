@@ -1407,3 +1407,25 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/i18n/vi.ts — BR-13 added Vietnamese strings (`forceCommit.*`, `map.optionLabel.mission`, `map.autoRun.*`, `baseScreen.missions.autoOrders.*`, `baseScreen.forces.doctrine.*`)
 - src/i18n/en.ts — BR-13 added English strings (`forceCommit.*`, `map.optionLabel.mission`, `map.autoRun.*`, `baseScreen.missions.autoOrders.*`, `baseScreen.forces.doctrine.*`)
 - src/components/__tests__/forceCommitUiBr13.test.tsx — BR-13 NEW 5 UI tests (a–e: ForceCommitPanel, map auto deploy/join, running auto run row, BaseMissionsTab auto orders, BaseForcesTab doctrine)
+
+- src/types/game.ts — BR-14 added `PolicyGroup`, `FleetPosture`, `PilotNationPolicySlots`, `PilotEnemyPoliciesState`, `EnemyLeaderPolicyProfile`, `NationPolicyDef` group/conflicts/downside/fleetPosture, `NationPoliciesConfig` postureSlots/domesticSlots/autoOffensiveAvgPct, `AdminConfig.policiesV2Applied`
+- src/engine/baseEffects.ts — BR-14 registered `raidWarnDays`, `rankMult_*`, `atkPctAssault`, `defPctOwnBases`, `siegeDealtPct`, `siegeTakenPct`, `commitShiftAll_*`, `commitBudgetDelta`, `securityPresencePct`, `pirateUnansweredPenaltyPct` in `EFFECT_KEYS`
+- src/engine/nationConfig.ts — BR-14 populated 8 policies (4 posture + 4 domestic), `enemy.policyProfiles` (L1–L4), updated `council.domainLikes`, `sanitizePolicies`, `sanitizeNationConfig`
+- src/engine/nationPolicies.ts — BR-14 grouped slots (`posture`+`domestic`), `policiesConflict`/`findConflictingActivePolicy`, `formatPolicyDisplayName`, `getPolicyRankMultiplier`/`getPolicyEffectSum`/`getPolicyCommitModifiers`, `computeAutoPosturePicks`, per-group council/setSlot/autoTick, enemy specialty x1.25 scaling
+- src/engine/enemyFaction.ts — BR-14 added `computeEnemyLeaderPolicies`, `buildEnemyLeaderProfileNewsParams`, enemy policy selection & election/policy news in `runMonthlyEnemyFactionTick`
+- src/engine/baseBuffs.ts — BR-14 wired multiplicative `getPolicyRankMultiplier` (ceil) into `addBaseBuffEvent`
+- src/engine/combatInit.ts — BR-14 wired `atkPctAssault` and `defPctOwnBases` via `getBattlePolicySideBonus` into holder-side battle layer
+- src/engine/baseSiege.ts — BR-14 wired `siegeDealtPct` and `siegeTakenPct` into `computeSiegeDamage`, `buildAutoClashSiegeInput`, `getBaseSiegeDamageTakenPct`
+- src/engine/forceCommit.ts — BR-14 implemented `getPolicyCommitShift` and budget-delta rescaling in `getEffectiveForceCommitPct`
+- src/engine/baseClashes.ts — BR-14 wired `raidWarnDays` in `getBaseClashExtra` and `siegeDealtPct` into raid/skirmish siege damage
+- src/engine/baseLife.ts — BR-14 added `securityPresencePct` & `pirateUnansweredPenaltyPct` lookup in `getSecurityExtraEffects`
+- src/engine/mapWorld.ts — BR-14 passed `baseSiegeCfg` to `runMonthlyPoliciesTick` and allied `siegeDealtPct` to commander assault siege damage
+- src/data/events.ts — BR-14 renamed `SYS_EVENT_NATIONAL_SUPPORT_ID` default to `'Trợ cấp quốc gia'` / `'National subsidy'`
+- src/engine/migration.ts — BR-14 added one-time `applyPoliciesV2Migration` (`policiesV2Applied`) preserving `CURRENT_SAVE_VERSION = 16`, migrating legacy 2 flat slots -> domestic, stripping `securityDeltaPerUpdate`, renaming saved default support event once
+- src/store/useGameStore.ts — BR-14 updated `setPolicySlot` and `setPolicySlotAuto` to accept optional `PolicyGroup` and return `conflictWith`
+- src/utils/worldNewsFormat.ts — BR-14 formatted policy news as `"[<nation>] <name> được áp dụng"` and enemy leader election news with specialty/never profile
+- src/components/command/CommandPolicyTab.tsx — BR-14 split active section into `"Tư thế (2 ô)"` + `"Nội chính (2 ô)"` cards with downside text, `"[<nation>] <name>"` names, and disabled `"Xung khắc với <tên>"` catalog rows
+- src/components/admin/NationAdminBlocks.tsx — BR-14 updated `NationPoliciesBlock` (`postureSlots`/`domesticSlots`/`autoOffensiveAvgPct`/group/downside) and added collapsed `nation-enemy-policy-profiles` `AdminSection`
+- src/components/admin/EventCapsAdminBlock.tsx — BR-14 updated fallback label for `SYS_EVENT_NATIONAL_SUPPORT_ID` to `'Trợ cấp quốc gia'` / `'National subsidy'`
+- src/i18n/vi.ts + src/i18n/en.ts — BR-14 added policy group, conflict, downside, enemy profile news, and Admin strings
+- src/engine/__tests__/policiesBr14.test.tsx — BR-14 NEW 5 tests (a–e: conflicts, rankMult x1.5*x1.25 ceil, posture auto-pick, enemy L1 profile + x1.25 + election news, v2 migration)

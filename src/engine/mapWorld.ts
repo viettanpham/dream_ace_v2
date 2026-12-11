@@ -48,7 +48,10 @@ import { sanitizeBaseLifeConfig } from './baseLifeConfig';
 import { runMonthlyManagersTick } from './managers';
 import { sanitizeNationConfig } from './nationConfig';
 import { appendNationLedger, createInboxItem } from './nationInbox';
-import { runMonthlyPoliciesTick } from './nationPolicies';
+import {
+  getPolicyEffectSum,
+  runMonthlyPoliciesTick,
+} from './nationPolicies';
 import {
   releaseEnemyManagersOnCapture,
   runMonthlyEnemyFactionTick,
@@ -691,7 +694,8 @@ export function advanceCampaignMonth(
         nextMonth,
         nationCfg,
         resolvedLifeCfg,
-        rng
+        rng,
+        baseSiegeCfg
       );
       nextPilotEcon = polRes.pilot;
     }
@@ -881,7 +885,8 @@ export function advanceCampaignMonth(
       nextMonth,
       nationCfg,
       baseLifeCfg,
-      rng
+      rng,
+      baseSiegeCfg
     );
     nextPilotPlain = polRes.pilot;
   }
@@ -1166,6 +1171,12 @@ export function applyBattleBaseConsequences(
             baseLifeCfg,
             undefined,
             sector.baseTypeVariant
+          ),
+          siegeDealtPct: getPolicyEffectSum(
+            pilot,
+            'allied',
+            'siegeDealtPct',
+            nationCfg
           ),
         },
         siegeCfg

@@ -115,8 +115,8 @@ export function EventCapsAdminBlock({
   const nationalName = nationalEv
     ? getEventLocalizedName(nationalEv, lang)
     : lang === 'vi'
-      ? 'Hỗ trợ quốc gia'
-      : 'National support';
+      ? 'Trợ cấp quốc gia'
+      : 'National subsidy';
   const goldenPct = goldenEv ? sumCreditsPercent(goldenEv) : 100;
   const nationalPct = nationalEv ? sumCreditsPercent(nationalEv) : 200;
   const rawCreditsTotal = goldenPct + nationalPct;

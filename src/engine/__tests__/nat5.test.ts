@@ -135,8 +135,12 @@ describe('TASK NAT-5 — National policies & council proposals', () => {
     const withPolicies: PilotAccount = {
       ...pilot,
       nationPolicies: {
-        slots: ['tong_dong_vien', 'removed_unknown_policy'],
-        manual: [false, false],
+        slots: {
+          posture: [null, null],
+          domestic: ['tong_dong_vien', 'removed_unknown_policy'],
+          manualPosture: [false, false],
+          manualDomestic: [false, false],
+        },
       },
     };
 
@@ -213,7 +217,7 @@ describe('TASK NAT-5 — National policies & council proposals', () => {
       nationCfg
     );
 
-    expect(res.pilot.nationPolicies?.slots[0]).toBe('tong_dong_vien');
+    expect(res.pilot.nationPolicies?.slots.domestic[0]).toBe('tong_dong_vien');
     for (const id of alliedIds) {
       expect(
         res.pilot.baseStates[id].life?.effectRows?.some(
@@ -257,8 +261,8 @@ describe('TASK NAT-5 — National policies & council proposals', () => {
       lifeCfg
     );
     expect(setRes.ok).toBe(true);
-    expect(setRes.pilot!.nationPolicies?.slots[0]).toBe('uu_tien_kinh_te');
-    expect(setRes.pilot!.nationPolicies?.manual[0]).toBe(true);
+    expect(setRes.pilot!.nationPolicies?.slots.domestic[0]).toBe('uu_tien_kinh_te');
+    expect(setRes.pilot!.nationPolicies?.slots.manualDomestic[0]).toBe(true);
 
     // Month tick: slot 0 stays 'uu_tien_kinh_te', slot 1 (non-manual) receives 'tong_dong_vien'
     const afterTick1 = runMonthlyPoliciesTick(
@@ -268,14 +272,14 @@ describe('TASK NAT-5 — National policies & council proposals', () => {
       lifeCfg,
       mulberry32(301)
     );
-    expect(afterTick1.pilot.nationPolicies?.slots[0]).toBe('uu_tien_kinh_te');
-    expect(afterTick1.pilot.nationPolicies?.manual[0]).toBe(true);
-    expect(afterTick1.pilot.nationPolicies?.slots[1]).toBe('tong_dong_vien');
+    expect(afterTick1.pilot.nationPolicies?.slots.domestic[0]).toBe('uu_tien_kinh_te');
+    expect(afterTick1.pilot.nationPolicies?.slots.manualDomestic[0]).toBe(true);
+    expect(afterTick1.pilot.nationPolicies?.slots.domestic[1]).toBe('tong_dong_vien');
 
     // Return slot 0 to auto -> next tick replaces slot 0 with 'tong_dong_vien' and slot 1 with 'tang_cuong_tuan_tra'
     const autoRes = applySetPolicySlotAuto(afterTick1.pilot, 0, nationCfg);
     expect(autoRes.ok).toBe(true);
-    expect(autoRes.pilot!.nationPolicies?.manual[0]).toBe(false);
+    expect(autoRes.pilot!.nationPolicies?.slots.manualDomestic[0]).toBe(false);
 
     const afterTick2 = runMonthlyPoliciesTick(
       autoRes.pilot!,
@@ -284,7 +288,7 @@ describe('TASK NAT-5 — National policies & council proposals', () => {
       lifeCfg,
       mulberry32(302)
     );
-    expect(afterTick2.pilot.nationPolicies?.slots).toEqual([
+    expect(afterTick2.pilot.nationPolicies?.slots.domestic).toEqual([
       'tong_dong_vien',
       'tang_cuong_tuan_tra',
     ]);
@@ -327,7 +331,7 @@ describe('TASK NAT-5 — National policies & council proposals', () => {
     );
     // Policy NOT applied directly while council proposal is open
     expect(tick.proposalItem).toBeDefined();
-    expect(tick.pilot.nationPolicies?.slots[0]).toBeNull();
+    expect(tick.pilot.nationPolicies?.slots.domestic[0]).toBeNull();
 
     const item = tick.proposalItem!;
     expect(item.kind).toBe('council_policy');
@@ -356,7 +360,7 @@ describe('TASK NAT-5 — National policies & council proposals', () => {
       nationCfg
     );
 
-    expect(daily.pilot.nationPolicies?.slots[0]).toBe('tong_dong_vien');
+    expect(daily.pilot.nationPolicies?.slots.domestic[0]).toBe('tong_dong_vien');
     expect(daily.pilot.nationInbox!.items[0].status).toBe('approved');
     expect(daily.pilot.nationInbox!.items[0].resolvedBy).toBe('council');
     expect(
@@ -399,8 +403,12 @@ describe('TASK NAT-5 — National policies & council proposals', () => {
     const pilotWithOldPolicy: PilotAccount = {
       ...pilot,
       nationPolicies: {
-        slots: ['uu_tien_kinh_te', null],
-        manual: [false, false],
+        slots: {
+          posture: [null, null],
+          domestic: ['uu_tien_kinh_te', null],
+          manualPosture: [false, false],
+          manualDomestic: [false, false],
+        },
       },
       managers: { byId, candidateIds: [], candidatesMonth: 1 },
     };
@@ -430,7 +438,7 @@ describe('TASK NAT-5 — National policies & council proposals', () => {
     expect(veto.ok).toBe(true);
     expect(veto.item?.status).toBe('rejected');
     expect(veto.item?.resolvedBy).toBe('commander');
-    expect(veto.pilot!.nationPolicies?.slots[0]).toBe('uu_tien_kinh_te');
+    expect(veto.pilot!.nationPolicies?.slots.domestic[0]).toBe('uu_tien_kinh_te');
     expect(
       veto.pilot!.worldNews?.some((n) => n.kind === 'policy') ?? false
     ).toBe(false);

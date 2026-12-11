@@ -543,7 +543,9 @@ export interface SecurityExtraEffects {
   securityDeltaPerUpdate?: number;
   securityOffset?: number;
   presencePct?: number;
+  securityPresencePct?: number;
   pirateUnansweredPct?: number;
+  pirateUnansweredPenaltyPct?: number;
 }
 
 export function isSecurityV2Enabled(
@@ -720,7 +722,10 @@ export function computeMonthlySecurityV2Step(params: {
     sm.pirateSorties * v2.perPirateSortie +
     sm.wins * v2.perWin;
 
-  const presenceBonusPct = (extra?.securityCalmPct ?? 0) + (extra?.presencePct ?? 0);
+  const presenceBonusPct =
+    (extra?.securityCalmPct ?? 0) +
+    (extra?.presencePct ?? 0) +
+    (extra?.securityPresencePct ?? 0);
   const presenceMult = Math.max(0, 1 + presenceBonusPct / 100);
   const presence = rawPresence * presenceMult;
 
@@ -728,7 +733,10 @@ export function computeMonthlySecurityV2Step(params: {
   const adjacentEnemies = countAdjacentOpposingBases(pilot, sectorId, faction);
   const piratePenaltyMult = Math.max(
     0,
-    1 + (extra?.pirateUnansweredPct ?? 0) / 100
+    1 +
+      ((extra?.pirateUnansweredPct ?? 0) +
+        (extra?.pirateUnansweredPenaltyPct ?? 0)) /
+        100
   );
   const threat =
     sm.raided * v2.perRaided +

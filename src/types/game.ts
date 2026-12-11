@@ -1890,13 +1890,32 @@ export interface TransferNationToBaseResult {
   maxWp: number;
 }
 
+export type PolicyGroup = 'posture' | 'domestic';
+
+export type FleetPosture = 'attack' | 'defend' | 'border' | 'reserve';
+
+export interface PilotNationPolicySlots {
+  posture: Array<string | null>;
+  domestic: Array<string | null>;
+  manualPosture: boolean[];
+  manualDomestic: boolean[];
+}
+
 export interface PilotNationPoliciesState {
-  slots: Array<string | null>;
-  manual: boolean[];
+  slots: PilotNationPolicySlots;
+  /** Legacy manual flags mirror kept optional for migration compatibility. */
+  manual?: boolean[];
   lastProposalMonth?: number;
+  /** Consecutive months with no posture trigger (for phat_trien_hoa_binh). */
+  calmPostureMonths?: number;
+  /** Last campaign month an allied base was lost (for phong_thu_chieu_sau). */
+  lastLostBaseMonth?: number;
+  /** Last campaign month an allied base was raided (for canh_gioi_bien_phong). */
+  lastRaidedMonth?: number;
 }
 
 export interface CouncilPolicyPayload {
+  group?: PolicyGroup;
   slot: number;
   from: string | null;
   to: string | null;
@@ -1909,11 +1928,14 @@ export type PolicyActionReason =
   | 'switch_off'
   | 'invalid_slot'
   | 'invalid_policy'
-  | 'duplicate_policy';
+  | 'wrong_group'
+  | 'duplicate_policy'
+  | 'conflict';
 
 export interface PolicyActionResult {
   ok: boolean;
   reason?: PolicyActionReason;
+  conflictWith?: string;
 }
 
 export type EnemyLeaderHistoryReason = 'reelected' | 'replaced' | 'max_terms';
@@ -1923,6 +1945,14 @@ export interface EnemyLeaderHistoryEntry {
   fromMonth: number;
   toMonth: number;
   reason: EnemyLeaderHistoryReason;
+}
+
+export interface PilotEnemyPoliciesState {
+  posture: Array<string | null>;
+  domestic: Array<string | null>;
+  calmPostureMonths?: number;
+  lastLostBaseMonth?: number;
+  lastRaidedMonth?: number;
 }
 
 export interface PilotEnemyFactionState {
@@ -1939,6 +1969,7 @@ export interface PilotEnemyFactionState {
   fundCr?: number;
   fundWp?: number;
   treasuryCr?: number;
+  policies?: PilotEnemyPoliciesState;
 }
 
 export interface PilotEnemyManagersState {
@@ -3058,6 +3089,7 @@ export interface AdminConfig {
   wpWeekMonthsV1?: boolean;
   voiceV2Applied?: boolean;
   supplyPassiveV2Applied?: boolean;
+  policiesV2Applied?: boolean;
   showRawI18nKeys: boolean;
 }
 
@@ -3485,11 +3517,19 @@ export interface NationPolicyDef {
   id: string;
   nameVi: string;
   nameEn: string;
+  group?: PolicyGroup;
+  conflictsWith?: string[];
+  downsideVi?: string;
+  downsideEn?: string;
+  fleetPosture?: FleetPosture;
   effects: NationPolicyEffect[];
 }
 
 export interface NationPoliciesConfig {
+  postureSlots: number;
+  domesticSlots: number;
   slots: number;
+  autoOffensiveAvgPct?: number;
   list: NationPolicyDef[];
 }
 
@@ -3505,6 +3545,12 @@ export interface NationEnemyWeightsConfig {
   fund: number;
 }
 
+export interface EnemyLeaderPolicyProfile {
+  specialty: string[];
+  never: string[];
+  specialtyMultPct?: number;
+}
+
 export interface NationEnemyConfig {
   namePool: string[];
   voidNickname: string;
@@ -3514,6 +3560,7 @@ export interface NationEnemyConfig {
   weights: NationEnemyWeightsConfig;
   fundHealthyAmount: number;
   doctrines: Record<string, NationPolicyEffect[]>;
+  policyProfiles?: Record<string, EnemyLeaderPolicyProfile>;
 }
 
 export interface NationBattleFundKindShare {

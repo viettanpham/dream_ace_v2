@@ -11,6 +11,7 @@ import type {
   BaseEffectRow,
   BaseLifeConfig,
   BaseRuntimeState,
+  BaseSiegeConfig,
   BattleKind,
   EnemyLeaderHistoryEntry,
   EnemyLeaderHistoryReason,
@@ -21,6 +22,7 @@ import type {
   PilotAccount,
   PilotEnemyFactionState,
   PilotEnemyManagersState,
+  PilotEnemyPoliciesState,
   WorldNewsEntry,
 } from '../types/game';
 import {
@@ -47,6 +49,16 @@ import {
   INTEL_FEATURE_KEYS,
   sanitizeNationConfig,
 } from './nationConfig';
+import {
+  computeAutoPolicyPicks,
+  computeAutoPosturePicks,
+  findConflictingActivePolicy,
+  getAllActiveSlotIds,
+  getPolicyGroup,
+  getPolicyMap,
+  makePolicyNewsEntry,
+  sanitizePilotEnemyPolicies,
+} from './nationPolicies';
 export { INTEL_FEATURE_KEYS };
 
 export const ENEMY_FACTION_HISTORY_CAP = 20;
@@ -213,6 +225,12 @@ export function initEnemyFactionState(
   const leaderId = nationCfg.switches.enemyLeaders
     ? pickSeededEnemyLeaderId(opts.seed)
     : null;
+  const postureSlots = Math.max(0, Math.floor(nationCfg.policies.postureSlots ?? 2));
+  const domesticSlots = Math.max(0, Math.floor(nationCfg.policies.domesticSlots ?? 2));
+  const initPolicies: PilotEnemyPoliciesState = {
+    posture: Array.from({ length: postureSlots }, () => null),
+    domestic: Array.from({ length: domesticSlots }, () => null),
+  };
 
   return {
     name,
@@ -224,6 +242,7 @@ export function initEnemyFactionState(
     startHostileCount: hostileCount,
     startAlliedCount: alliedCount,
     history: [],
+    policies: initPolicies,
   };
 }
 
@@ -352,6 +371,8 @@ export function sanitizePilotEnemyFaction(
       ? Math.max(0, Math.round(src.treasuryCr))
       : undefined;
 
+  const policies = sanitizePilotEnemyPolicies(src.policies, nationCfg);
+
   return {
     name,
     leaderId,
@@ -366,6 +387,124 @@ export function sanitizePilotEnemyFaction(
     ...(fundCr !== undefined ? { fundCr } : {}),
     ...(fundWp !== undefined ? { fundWp } : {}),
     ...(treasuryCr !== undefined ? { treasuryCr } : {}),
+    ...(policies !== undefined ? { policies } : {}),
+  };
+}
+
+/**
+ * BR-14 ITEM 4: Selects enemy posture (2 slots) + domestic (2 slots) policies
+ * using the active leader's policy profile (`specialty` first, `never` excluded,
+ * remaining slots filled by posture / domestic auto rules from the enemy perspective).
+ */
+export function computeEnemyLeaderPolicies(
+  pilot: Pick<PilotAccount, 'baseStates' | 'nationPolicies' | 'enemyFaction'>,
+  leaderId: string | null,
+  month: number,
+  rawNationCfg?: Partial<NationConfig> | null,
+  rawBaseLifeCfg?: Partial<BaseLifeConfig> | null,
+  rawBaseSiegeCfg?: Partial<BaseSiegeConfig> | null
+): PilotEnemyPoliciesState {
+  const nationCfg = sanitizeNationConfig(rawNationCfg);
+  const lifeCfg = sanitizeBaseLifeConfig(rawBaseLifeCfg);
+  const policyMap = getPolicyMap(nationCfg);
+  const postureSlots = Math.max(0, Math.floor(nationCfg.policies.postureSlots ?? 2));
+  const domesticSlots = Math.max(0, Math.floor(nationCfg.policies.domesticSlots ?? 2));
+
+  const profile = leaderId
+    ? nationCfg.enemy.policyProfiles?.[leaderId] ??
+      DEFAULT_NATION_CONFIG.enemy.policyProfiles?.[leaderId]
+    : undefined;
+  const specialtyList = profile?.specialty ?? [];
+  const neverSet = new Set<string>(profile?.never ?? []);
+
+  const postureAuto = computeAutoPosturePicks(
+    pilot,
+    month,
+    nationCfg,
+    lifeCfg,
+    rawBaseSiegeCfg,
+    'hostile'
+  );
+  const domesticAuto = computeAutoPolicyPicks(
+    pilot,
+    nationCfg,
+    lifeCfg,
+    'hostile'
+  );
+
+  const chosenAll = new Set<string>();
+  const pickIntoSlots = (
+    group: 'posture' | 'domestic',
+    slotCount: number,
+    autoPicks: string[]
+  ): Array<string | null> => {
+    const out: Array<string | null> = Array.from({ length: slotCount }, () => null);
+    const specialtyCandidates = specialtyList.filter((id) => {
+      const def = policyMap.get(id);
+      return def && getPolicyGroup(def) === group && !neverSet.has(id);
+    });
+    const combined = [...specialtyCandidates, ...autoPicks];
+    let idx = 0;
+    for (const candidate of combined) {
+      if (idx >= slotCount) break;
+      if (neverSet.has(candidate)) continue;
+      if (chosenAll.has(candidate)) continue;
+      const def = policyMap.get(candidate);
+      if (!def || getPolicyGroup(def) !== group) continue;
+      if (findConflictingActivePolicy(candidate, chosenAll, policyMap)) continue;
+      out[idx++] = candidate;
+      chosenAll.add(candidate);
+    }
+    return out;
+  };
+
+  const posture = pickIntoSlots('posture', postureSlots, postureAuto.picks);
+  const domestic = pickIntoSlots('domestic', domesticSlots, domesticAuto.picks);
+
+  return {
+    posture,
+    domestic,
+    calmPostureMonths: postureAuto.nextCalmPostureMonths,
+    ...(pilot.enemyFaction?.policies?.lastLostBaseMonth !== undefined
+      ? { lastLostBaseMonth: pilot.enemyFaction.policies.lastLostBaseMonth }
+      : {}),
+    ...(pilot.enemyFaction?.policies?.lastRaidedMonth !== undefined
+      ? { lastRaidedMonth: pilot.enemyFaction.policies.lastRaidedMonth }
+      : {}),
+  };
+}
+
+function buildEnemyLeaderProfileNewsParams(
+  leaderId: string | null,
+  nationCfg: NationConfig
+): {
+  specialtyVi: string;
+  specialtyEn: string;
+  neverVi: string;
+  neverEn: string;
+  intelLevel: number;
+} {
+  const policyMap = getPolicyMap(nationCfg);
+  const profile = leaderId
+    ? nationCfg.enemy.policyProfiles?.[leaderId] ??
+      DEFAULT_NATION_CONFIG.enemy.policyProfiles?.[leaderId]
+    : undefined;
+  const formatList = (ids: readonly string[], lang: 'vi' | 'en'): string => {
+    const names = ids
+      .map((id) => {
+        const def = policyMap.get(id);
+        return def ? (lang === 'en' ? def.nameEn : def.nameVi) : id;
+      })
+      .filter((s) => s.length > 0);
+    if (names.length === 0) return lang === 'en' ? 'none' : 'không có';
+    return names.join(', ');
+  };
+  return {
+    specialtyVi: formatList(profile?.specialty ?? [], 'vi'),
+    specialtyEn: formatList(profile?.specialty ?? [], 'en'),
+    neverVi: formatList(profile?.never ?? [], 'vi'),
+    neverEn: formatList(profile?.never ?? [], 'en'),
+    intelLevel: 0,
   };
 }
 
@@ -641,6 +780,7 @@ export function runMonthlyEnemyFactionTick(
   let justAppointed = false;
 
   // Appoint first leader if switch was just turned ON on an existing world/save
+  const news: WorldNewsEntry[] = [];
   if (!state.leaderId) {
     const firstLeaderId = pickSeededEnemyLeaderId(seedKey);
     const { hostileCount, alliedCount } = countFactionBases(pilot.baseStates);
@@ -654,6 +794,26 @@ export function runMonthlyEnemyFactionTick(
     };
     leaderChanged = firstLeaderId !== null;
     justAppointed = true;
+    if (firstLeaderId) {
+      const ch = getRosterById(firstLeaderId);
+      const profParams = buildEnemyLeaderProfileNewsParams(
+        firstLeaderId,
+        nationCfg
+      );
+      news.push({
+        day: worldDay,
+        kind: 'enemy_leader',
+        sectorId: ENEMY_LEADER_NEWS_SECTOR_ID,
+        params: {
+          outcome: 'elected',
+          factionName: state.name,
+          leaderId: firstLeaderId,
+          leaderName: ch?.name ?? firstLeaderId,
+          leaderTitle: ch?.title ?? 'Chấp chính',
+          ...profParams,
+        },
+      });
+    }
   }
 
   // ITEM 3: compute Lòng dân (0-100) for enemy & VSS
@@ -665,7 +825,6 @@ export function runMonthlyEnemyFactionTick(
   };
 
   // ITEM 2: check term completion
-  const news: WorldNewsEntry[] = [];
   const termMonths = Math.max(1, Math.floor(enemyCfg.termMonths));
   if (
     !justAppointed &&
@@ -694,6 +853,10 @@ export function runMonthlyEnemyFactionTick(
         termsServed: state.termsServed + 1,
         history: appendLeaderHistory(state.history, historyEntry),
       };
+      const profParams = buildEnemyLeaderProfileNewsParams(
+        oldLeaderId,
+        nationCfg
+      );
       news.push({
         day: worldDay,
         kind: 'enemy_leader',
@@ -705,6 +868,7 @@ export function runMonthlyEnemyFactionTick(
           leaderName: oldLeaderName,
           leaderTitle: oldLeaderTitle,
           approval: state.approval,
+          ...profParams,
         },
       });
     } else {
@@ -729,6 +893,10 @@ export function runMonthlyEnemyFactionTick(
         history: appendLeaderHistory(state.history, historyEntry),
       };
       leaderChanged = newLeaderId !== oldLeaderId;
+      const profParams = buildEnemyLeaderProfileNewsParams(
+        newLeaderId,
+        nationCfg
+      );
       news.push({
         day: worldDay,
         kind: 'enemy_leader',
@@ -742,9 +910,60 @@ export function runMonthlyEnemyFactionTick(
           oldLeaderTitle,
           newLeaderId: newLeaderId ?? '',
           newLeaderName,
+          leaderId: newLeaderId ?? '',
+          leaderName: newLeaderName,
+          ...profParams,
         },
       });
     }
+  }
+
+  // BR-14 ITEM 4: Update enemy leader's active policies (2 posture + 2 domestic)
+  let policiesChanged = false;
+  if (nationCfg.switches.policies) {
+    const prevActive = new Set(getAllActiveSlotIds(state.policies));
+    const pilotForEval: PilotAccount = { ...pilot, enemyFaction: state };
+    const nextPolicies = computeEnemyLeaderPolicies(
+      pilotForEval,
+      state.leaderId,
+      safeMonth,
+      nationCfg,
+      lifeCfg
+    );
+    const policyMap = getPolicyMap(nationCfg);
+
+    const checkGroupNews = (
+      group: 'posture' | 'domestic',
+      prevArr: Array<string | null>,
+      nextArr: Array<string | null>
+    ) => {
+      for (let i = 0; i < nextArr.length; i += 1) {
+        if (nextArr[i] !== (prevArr[i] ?? null)) {
+          policiesChanged = true;
+        }
+        const id = nextArr[i];
+        if (id && !prevActive.has(id)) {
+          const def = policyMap.get(id) ?? null;
+          news.push(
+            makePolicyNewsEntry(worldDay, def, {
+              group,
+              slot: i,
+              source: 'enemy',
+              nationNameVi: state.name,
+              nationNameEn: state.name,
+            })
+          );
+          prevActive.add(id);
+        }
+      }
+    };
+
+    checkGroupNews('posture', state.policies?.posture ?? [], nextPolicies.posture);
+    checkGroupNews('domestic', state.policies?.domestic ?? [], nextPolicies.domestic);
+    state = {
+      ...state,
+      policies: nextPolicies,
+    };
   }
 
   const nextWorldNews = appendWorldNews(pilot.worldNews, news, lifeCfg.newsSize);
@@ -754,7 +973,7 @@ export function runMonthlyEnemyFactionTick(
     ...(nextWorldNews !== undefined ? { worldNews: nextWorldNews } : {}),
   };
 
-  if (leaderChanged) {
+  if (leaderChanged || policiesChanged) {
     nextPilot = refreshBaseEffects(nextPilot, {
       nation: nationCfg,
       baseLife: lifeCfg,

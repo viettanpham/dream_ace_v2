@@ -2,7 +2,13 @@ import { useMemo, useState } from 'react';
 import { getRosterById } from '../../data/characterRoster';
 import { formatEffectRow, isEffectActive } from '../../engine/baseEffects';
 import { sanitizeNationConfig } from '../../engine/nationConfig';
-import { sanitizePilotNationPolicies } from '../../engine/nationPolicies';
+import {
+  findConflictingActivePolicy,
+  formatPolicyDisplayName,
+  getAlliedNationName,
+  getPolicyGroup,
+  sanitizePilotNationPolicies,
+} from '../../engine/nationPolicies';
 import { useI18n } from '../../i18n';
 import type { TranslationKey } from '../../i18n/en';
 import { useGameStore } from '../../store/useGameStore';
@@ -11,6 +17,7 @@ import type {
   NationInboxChoice,
   NationPolicyDef,
   NationPolicyEffect,
+  PolicyGroup,
 } from '../../types/game';
 import { formatWorldDuration } from '../../utils/worldClockView';
 import { formatWorldMonthYear } from '../../utils/worldDateFormat';
@@ -50,16 +57,32 @@ function PolicyEffectsList({
   );
 }
 
-function getPolicyDisplayName(
+function getFormattedPolicyName(
   policyId: string | null | undefined,
   policyMap: Map<string, NationPolicyDef>,
+  nationName: string,
   lang: 'vi' | 'en',
   emptyLabel: string
 ): string {
   if (!policyId) return emptyLabel;
   const def = policyMap.get(policyId);
-  if (!def) return policyId;
-  return lang === 'en' ? def.nameEn : def.nameVi;
+  if (!def) return `[${nationName}] ${policyId}`;
+  return formatPolicyDisplayName(def, nationName, lang);
+}
+
+function getDownsideText(
+  def: NationPolicyDef | undefined,
+  lang: 'vi' | 'en'
+): string {
+  if (!def) return '';
+  const text = lang === 'en' ? def.downsideEn : def.downsideVi;
+  return typeof text === 'string' ? text.trim() : '';
+}
+
+function getGridColsClass(count: number): string {
+  if (count >= 3) return 'md:grid-cols-3';
+  if (count === 2) return 'md:grid-cols-2';
+  return 'md:grid-cols-1';
 }
 
 export function CommandPolicyTab() {
@@ -87,6 +110,8 @@ export function CommandPolicyTab() {
     [rawNationConfig]
   );
 
+  const nationName = useMemo(() => getAlliedNationName(lang), [lang]);
+
   const policyMap = useMemo(() => {
     const map = new Map<string, NationPolicyDef>();
     for (const def of nationCfg.policies.list) {
@@ -100,33 +125,57 @@ export function CommandPolicyTab() {
     [nationPoliciesRaw, nationCfg]
   );
 
-  const slotCount = Math.max(0, Math.floor(nationCfg.policies.slots));
+  const postureSlotCount = Math.max(
+    0,
+    Math.floor(nationCfg.policies.postureSlots ?? 2)
+  );
+  const domesticSlotCount = Math.max(
+    0,
+    Math.floor(nationCfg.policies.domesticSlots ?? 2)
+  );
+  const totalSlotCount = postureSlotCount + domesticSlotCount;
 
-  const slots = useMemo<Array<string | null>>(() => {
-    if (sanitizedPolicies) return sanitizedPolicies.slots;
-    return Array.from({ length: slotCount }, () => null);
-  }, [sanitizedPolicies, slotCount]);
+  const postureSlots = useMemo<Array<string | null>>(() => {
+    if (sanitizedPolicies) return sanitizedPolicies.slots.posture;
+    return Array.from({ length: postureSlotCount }, () => null);
+  }, [sanitizedPolicies, postureSlotCount]);
 
-  const manualFlags = useMemo<boolean[]>(() => {
-    if (sanitizedPolicies) return sanitizedPolicies.manual;
-    return Array.from({ length: slotCount }, () => false);
-  }, [sanitizedPolicies, slotCount]);
+  const domesticSlots = useMemo<Array<string | null>>(() => {
+    if (sanitizedPolicies) return sanitizedPolicies.slots.domestic;
+    return Array.from({ length: domesticSlotCount }, () => null);
+  }, [sanitizedPolicies, domesticSlotCount]);
+
+  const manualPostureFlags = useMemo<boolean[]>(() => {
+    if (sanitizedPolicies) return sanitizedPolicies.slots.manualPosture;
+    return Array.from({ length: postureSlotCount }, () => false);
+  }, [sanitizedPolicies, postureSlotCount]);
+
+  const manualDomesticFlags = useMemo<boolean[]>(() => {
+    if (sanitizedPolicies) return sanitizedPolicies.slots.manualDomestic;
+    return Array.from({ length: domesticSlotCount }, () => false);
+  }, [sanitizedPolicies, domesticSlotCount]);
 
   const filledCount = useMemo(() => {
     let count = 0;
-    for (const id of slots) {
+    for (const id of postureSlots) {
+      if (id !== null) count += 1;
+    }
+    for (const id of domesticSlots) {
       if (id !== null) count += 1;
     }
     return count;
-  }, [slots]);
+  }, [postureSlots, domesticSlots]);
 
   const activeSet = useMemo(() => {
     const set = new Set<string>();
-    for (const id of slots) {
+    for (const id of postureSlots) {
+      if (id !== null) set.add(id);
+    }
+    for (const id of domesticSlots) {
       if (id !== null) set.add(id);
     }
     return set;
-  }, [slots]);
+  }, [postureSlots, domesticSlots]);
 
   const activeManagerCount = useMemo(() => {
     if (!managersById) return 0;
@@ -150,22 +199,41 @@ export function CommandPolicyTab() {
   const laterLabel = t('command.policy.laterTag');
   const emptyLabel = t('command.policy.emptySlot');
 
-  const applyPolicyToSlot = (slot: number, policyId: string) => {
-    const res = setPolicySlot(slot, policyId);
+  const formatConflictText = (conflictId: string): string => {
+    const conflictName = getFormattedPolicyName(
+      conflictId,
+      policyMap,
+      nationName,
+      lang,
+      emptyLabel
+    );
+    return t('command.policy.conflictWith', { name: conflictName });
+  };
+
+  const applyPolicyToSlot = (
+    slot: number,
+    policyId: string,
+    group: PolicyGroup
+  ) => {
+    const res = setPolicySlot(slot, policyId, group);
     if (res.ok) {
       setConfirmedNote(true);
       setPolicyReason(null);
     } else {
       setConfirmedNote(false);
-      const reasonKey = `command.policy.reason.${
-        res.reason ?? 'invalid_slot'
-      }` as TranslationKey;
-      setPolicyReason(t(reasonKey));
+      if (res.reason === 'conflict' && res.conflictWith) {
+        setPolicyReason(formatConflictText(res.conflictWith));
+      } else {
+        const reasonKey = `command.policy.reason.${
+          res.reason ?? 'invalid_slot'
+        }` as TranslationKey;
+        setPolicyReason(t(reasonKey));
+      }
     }
   };
 
-  const handleReturnAuto = (slot: number) => {
-    const res = setPolicySlotAuto(slot);
+  const handleReturnAuto = (slot: number, group: PolicyGroup) => {
+    const res = setPolicySlotAuto(slot, group);
     if (res.ok) {
       setPolicyReason(null);
     } else {
@@ -177,13 +245,15 @@ export function CommandPolicyTab() {
   };
 
   const handleApplyClick = (def: NationPolicyDef) => {
-    const firstEmpty = slots.findIndex((id) => id === null);
+    const group = getPolicyGroup(def);
+    const targetSlots = group === 'posture' ? postureSlots : domesticSlots;
+    const firstEmpty = targetSlots.findIndex((id) => id === null);
     if (firstEmpty >= 0) {
-      applyPolicyToSlot(firstEmpty, def.id);
+      applyPolicyToSlot(firstEmpty, def.id, group);
       return;
     }
-    if (slotCount === 0) {
-      applyPolicyToSlot(0, def.id);
+    if (targetSlots.length === 0) {
+      applyPolicyToSlot(0, def.id, group);
       return;
     }
     setPolicyReason(null);
@@ -194,9 +264,10 @@ export function CommandPolicyTab() {
   const handleConfirmReplace = () => {
     if (!replaceTarget) return;
     const targetId = replaceTarget.id;
+    const targetGroup = getPolicyGroup(replaceTarget);
     const targetSlot = selectedReplaceSlot;
     setReplaceTarget(null);
-    applyPolicyToSlot(targetSlot, targetId);
+    applyPolicyToSlot(targetSlot, targetId, targetGroup);
   };
 
   const handleCouncilDecision = (id: string, choice: NationInboxChoice) => {
@@ -208,13 +279,6 @@ export function CommandPolicyTab() {
       setCouncilReason(t(key));
     }
   };
-
-  const gridColsClass =
-    slotCount >= 3
-      ? 'md:grid-cols-3'
-      : slotCount === 2
-        ? 'md:grid-cols-2'
-        : 'md:grid-cols-1';
 
   const proposalView = useMemo(() => {
     if (!openProposal) return null;
@@ -229,8 +293,20 @@ export function CommandPolicyTab() {
       typeof rawPayload?.to === 'string' && rawPayload.to.trim().length > 0
         ? rawPayload.to.trim()
         : null;
-    const fromName = getPolicyDisplayName(fromId, policyMap, lang, emptyLabel);
-    const toName = getPolicyDisplayName(toId, policyMap, lang, emptyLabel);
+    const fromName = getFormattedPolicyName(
+      fromId,
+      policyMap,
+      nationName,
+      lang,
+      emptyLabel
+    );
+    const toName = getFormattedPolicyName(
+      toId,
+      policyMap,
+      nationName,
+      lang,
+      emptyLabel
+    );
     const votesFor =
       typeof rawPayload?.votesFor === 'number' &&
       Number.isFinite(rawPayload.votesFor)
@@ -280,7 +356,7 @@ export function CommandPolicyTab() {
           ? t('command.policy.expiryDanger')
           : t('command.policy.expiryAuto'),
     };
-  }, [openProposal, policyMap, lang, emptyLabel, rawWorldDay, t]);
+  }, [openProposal, policyMap, nationName, lang, emptyLabel, rawWorldDay, t]);
 
   const nextProposalMonth = useMemo(() => {
     const lastMonth = sanitizedPolicies?.lastProposalMonth;
@@ -291,101 +367,149 @@ export function CommandPolicyTab() {
     return lastMonth + interval;
   }, [sanitizedPolicies?.lastProposalMonth, nationCfg.council.proposeEveryMonths]);
 
+  const renderActiveGroup = (
+    group: PolicyGroup,
+    title: string,
+    groupSlots: Array<string | null>,
+    groupManual: boolean[]
+  ) => (
+    <div
+      data-testid={`policy-active-group-${group}`}
+      className="flex flex-col gap-2 min-w-0"
+    >
+      <h3 className="text-xs sm:text-sm font-semibold text-slate-300">
+        {title}
+      </h3>
+      <div
+        className={`grid grid-cols-1 ${getGridColsClass(groupSlots.length)} gap-3 min-w-0`}
+      >
+        {groupSlots.map((policyId, idx) => {
+          const def = policyId ? policyMap.get(policyId) : undefined;
+          const isManual = Boolean(groupManual[idx]);
+          const cardTitle = t('command.policy.cardTitle', { num: idx + 1 });
+
+          if (!policyId) {
+            return (
+              <article
+                key={`policy-card-${group}-${idx}`}
+                data-testid={`policy-active-card-${group}-${idx}`}
+                className="rounded-lg border border-slate-800 bg-slate-900/75 p-3.5 flex flex-col justify-between gap-2 min-w-0"
+              >
+                <h4 className="text-xs font-medium text-slate-400">
+                  {cardTitle}
+                </h4>
+                <p className="text-sm text-slate-500">{emptyLabel}</p>
+              </article>
+            );
+          }
+
+          const policyName = getFormattedPolicyName(
+            policyId,
+            policyMap,
+            nationName,
+            lang,
+            emptyLabel
+          );
+          const downsideText = getDownsideText(def, lang);
+
+          return (
+            <article
+              key={`policy-card-${group}-${idx}`}
+              data-testid={`policy-active-card-${group}-${idx}`}
+              className="rounded-lg border border-slate-800 bg-slate-900/75 p-3.5 flex flex-col justify-between gap-3 min-w-0"
+            >
+              <div className="flex flex-col gap-2 min-w-0">
+                <div className="flex items-center justify-between gap-2 min-w-0">
+                  <h4 className="text-xs font-medium text-slate-400 truncate">
+                    {cardTitle}
+                  </h4>
+                  <span
+                    data-testid={`policy-mode-chip-${group}-${idx}`}
+                    className="shrink-0 px-2 py-0.5 rounded border border-slate-700 bg-slate-800/80 text-[11px] font-medium text-slate-200"
+                  >
+                    {isManual
+                      ? t('command.policy.modeManual')
+                      : t('command.policy.modeAuto')}
+                  </span>
+                </div>
+
+                <p className="text-sm sm:text-base font-semibold text-slate-100 break-words">
+                  {policyName}
+                </p>
+
+                {def && (
+                  <PolicyEffectsList
+                    effects={def.effects}
+                    lang={lang}
+                    laterLabel={laterLabel}
+                  />
+                )}
+
+                {downsideText.length > 0 && (
+                  <p
+                    data-testid={`policy-active-downside-${group}-${idx}`}
+                    className="text-xs text-slate-400 break-words"
+                  >
+                    <span className="font-medium text-slate-300">
+                      {t('command.policy.downsideLabel')}:
+                    </span>{' '}
+                    {downsideText}
+                  </p>
+                )}
+              </div>
+
+              {isManual && (
+                <div className="pt-2 border-t border-slate-800/70">
+                  <button
+                    type="button"
+                    data-testid={`policy-return-auto-${group}-${idx}`}
+                    onClick={() => handleReturnAuto(idx, group)}
+                    className="min-h-[44px] md:min-h-[34px] px-3 py-1.5 rounded border border-slate-700 bg-slate-800/80 hover:bg-slate-800 text-xs font-medium text-slate-200 transition-colors cursor-pointer"
+                  >
+                    {t('command.policy.returnAuto')}
+                  </button>
+                </div>
+              )}
+            </article>
+          );
+        })}
+      </div>
+    </div>
+  );
+
+  const replaceSlots = useMemo(() => {
+    if (!replaceTarget) return [];
+    const group = getPolicyGroup(replaceTarget);
+    return group === 'posture' ? postureSlots : domesticSlots;
+  }, [replaceTarget, postureSlots, domesticSlots]);
+
   return (
     <div data-testid="command-policy-tab" className="flex flex-col gap-5 min-w-0">
-      {/* ITEM 1: Active policies */}
+      {/* ITEM 1: Active policies split into Posture (2 slots) and Domestic (2 slots) */}
       <section
         data-testid="policy-active-section"
-        className="flex flex-col gap-3 min-w-0"
+        className="flex flex-col gap-4 min-w-0"
       >
         <h2 className="text-sm sm:text-base font-semibold text-slate-100">
           {t('command.policy.activeTitle', {
             used: filledCount,
-            total: slotCount,
+            total: totalSlotCount,
           })}
         </h2>
 
-        <div className={`grid grid-cols-1 ${gridColsClass} gap-3 min-w-0`}>
-          {slots.map((policyId, idx) => {
-            const def = policyId ? policyMap.get(policyId) : undefined;
-            const isManual = Boolean(manualFlags[idx]);
-            const cardTitle = t('command.policy.cardTitle', { num: idx + 1 });
+        {renderActiveGroup(
+          'posture',
+          t('command.policy.groupPosture', { total: postureSlotCount }),
+          postureSlots,
+          manualPostureFlags
+        )}
 
-            if (!policyId) {
-              return (
-                <article
-                  key={`policy-card-${idx}`}
-                  data-testid={`policy-active-card-${idx}`}
-                  className="rounded-lg border border-slate-800 bg-slate-900/75 p-3.5 flex flex-col justify-between gap-2 min-w-0"
-                >
-                  <h3 className="text-xs font-medium text-slate-400">
-                    {cardTitle}
-                  </h3>
-                  <p className="text-sm text-slate-500">{emptyLabel}</p>
-                </article>
-              );
-            }
-
-            const policyName = def
-              ? lang === 'en'
-                ? def.nameEn
-                : def.nameVi
-              : policyId;
-
-            return (
-              <article
-                key={`policy-card-${idx}`}
-                data-testid={`policy-active-card-${idx}`}
-                className="rounded-lg border border-slate-800 bg-slate-900/75 p-3.5 flex flex-col justify-between gap-3 min-w-0"
-              >
-                <div className="flex flex-col gap-2 min-w-0">
-                  <div className="flex items-center justify-between gap-2 min-w-0">
-                    <h3 className="text-xs font-medium text-slate-400 truncate">
-                      {cardTitle}
-                    </h3>
-                    <span
-                      data-testid={`policy-mode-chip-${idx}`}
-                      className={`shrink-0 px-2 py-0.5 rounded border text-[11px] font-medium ${
-                        isManual
-                          ? 'border-amber-500/60 bg-amber-500/15 text-amber-300'
-                          : 'border-sky-500/50 bg-sky-500/15 text-sky-300'
-                      }`}
-                    >
-                      {isManual
-                        ? t('command.policy.modeManual')
-                        : t('command.policy.modeAuto')}
-                    </span>
-                  </div>
-
-                  <p className="text-sm sm:text-base font-semibold text-slate-100 break-words">
-                    {policyName}
-                  </p>
-
-                  {def && (
-                    <PolicyEffectsList
-                      effects={def.effects}
-                      lang={lang}
-                      laterLabel={laterLabel}
-                    />
-                  )}
-                </div>
-
-                {isManual && (
-                  <div className="pt-2 border-t border-slate-800/70">
-                    <button
-                      type="button"
-                      data-testid={`policy-return-auto-${idx}`}
-                      onClick={() => handleReturnAuto(idx)}
-                      className="min-h-[44px] md:min-h-[34px] px-3 py-1.5 rounded border border-slate-700 bg-slate-800/80 hover:bg-slate-800 text-xs font-medium text-slate-200 transition-colors cursor-pointer"
-                    >
-                      {t('command.policy.returnAuto')}
-                    </button>
-                  </div>
-                )}
-              </article>
-            );
-          })}
-        </div>
+        {renderActiveGroup(
+          'domestic',
+          t('command.policy.groupDomestic', { total: domesticSlotCount }),
+          domesticSlots,
+          manualDomesticFlags
+        )}
       </section>
 
       {/* ITEM 2: Policy catalog */}
@@ -400,7 +524,7 @@ export function CommandPolicyTab() {
         {confirmedNote && (
           <p
             data-testid="policy-manual-confirm-note"
-            className="rounded border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-200"
+            className="rounded border border-slate-700 bg-slate-900/90 px-3 py-2 text-xs text-slate-200"
           >
             {t('command.policy.manualConfirmNote')}
           </p>
@@ -409,7 +533,7 @@ export function CommandPolicyTab() {
         {policyReason && (
           <p
             data-testid="policy-action-reason"
-            className="rounded border border-rose-500/50 bg-rose-500/10 px-3 py-2 text-xs text-rose-300"
+            className="rounded border border-slate-700 bg-slate-900/90 px-3 py-2 text-xs text-slate-200"
           >
             {policyReason}
           </p>
@@ -423,7 +547,19 @@ export function CommandPolicyTab() {
           <div className="flex flex-col gap-2 min-w-0">
             {nationCfg.policies.list.map((def) => {
               const isApplied = activeSet.has(def.id);
-              const name = lang === 'en' ? def.nameEn : def.nameVi;
+              const group = getPolicyGroup(def);
+              const name = formatPolicyDisplayName(def, nationName, lang);
+              const downsideText = getDownsideText(def, lang);
+              const conflictId = isApplied
+                ? null
+                : findConflictingActivePolicy(def.id, activeSet, policyMap);
+              const conflictLabel = conflictId
+                ? formatConflictText(conflictId)
+                : null;
+              const groupTag = t(
+                `command.policy.groupTag.${group}` as TranslationKey
+              );
+
               return (
                 <div
                   key={def.id}
@@ -431,30 +567,52 @@ export function CommandPolicyTab() {
                   className="rounded-lg border border-slate-800 bg-slate-900/75 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 min-w-0"
                 >
                   <div className="flex flex-col gap-1 min-w-0 flex-1">
-                    <p className="text-sm font-semibold text-slate-100 break-words">
-                      {name}
-                    </p>
+                    <div className="flex flex-wrap items-center gap-2 min-w-0">
+                      <p className="text-sm font-semibold text-slate-100 break-words">
+                        {name}
+                      </p>
+                      <span className="px-1.5 py-0.5 rounded border border-slate-700 bg-slate-800/80 text-[11px] font-medium text-slate-300">
+                        {groupTag}
+                      </span>
+                    </div>
                     <PolicyEffectsList
                       effects={def.effects}
                       lang={lang}
                       laterLabel={laterLabel}
                     />
+                    {downsideText.length > 0 && (
+                      <p className="text-xs text-slate-400 break-words">
+                        <span className="font-medium text-slate-300">
+                          {t('command.policy.downsideLabel')}:
+                        </span>{' '}
+                        {downsideText}
+                      </p>
+                    )}
                   </div>
 
                   <div className="shrink-0 flex items-center">
                     {isApplied ? (
                       <span
                         data-testid={`policy-catalog-active-${def.id}`}
-                        className="px-2.5 py-1 rounded border border-emerald-500/50 bg-emerald-500/15 text-emerald-300 text-xs font-medium"
+                        className="px-2.5 py-1 rounded border border-slate-700 bg-slate-800 text-slate-200 text-xs font-medium"
                       >
                         {t('command.policy.currentlyApplied')}
                       </span>
+                    ) : conflictLabel ? (
+                      <button
+                        type="button"
+                        disabled
+                        data-testid={`policy-apply-btn-${def.id}`}
+                        className="min-h-[44px] md:min-h-[34px] px-3.5 py-1.5 rounded border border-slate-700 bg-slate-900 text-xs font-medium text-slate-500 cursor-not-allowed"
+                      >
+                        {conflictLabel}
+                      </button>
                     ) : (
                       <button
                         type="button"
                         data-testid={`policy-apply-btn-${def.id}`}
                         onClick={() => handleApplyClick(def)}
-                        className="min-h-[44px] md:min-h-[34px] px-3.5 py-1.5 rounded border border-amber-500/60 bg-amber-500/15 hover:bg-amber-500/25 text-xs font-semibold text-amber-200 transition-colors cursor-pointer"
+                        className="min-h-[44px] md:min-h-[34px] px-3.5 py-1.5 rounded border border-slate-600 bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-100 transition-colors cursor-pointer"
                       >
                         {t('command.policy.applyBtn')}
                       </button>
@@ -497,9 +655,7 @@ export function CommandPolicyTab() {
                   {proposalView.voterList.map((voter) => (
                     <span
                       key={voter.id}
-                      className={
-                        voter.yes ? 'text-emerald-300' : 'text-rose-300'
-                      }
+                      className="text-slate-200"
                     >
                       {voter.name} {voter.yes ? '✓' : '✗'}
                     </span>
@@ -517,7 +673,7 @@ export function CommandPolicyTab() {
               {councilReason && (
                 <p
                   data-testid="policy-council-reason"
-                  className="text-xs text-rose-300"
+                  className="text-xs text-slate-200"
                 >
                   {councilReason}
                 </p>
@@ -530,7 +686,7 @@ export function CommandPolicyTab() {
                   onClick={() =>
                     handleCouncilDecision(proposalView.item.id, 'reject')
                   }
-                  className="min-h-[44px] md:min-h-[34px] px-3.5 py-1.5 rounded border border-rose-500/60 bg-rose-500/15 hover:bg-rose-500/25 text-xs font-semibold text-rose-200 transition-colors cursor-pointer"
+                  className="min-h-[44px] md:min-h-[34px] px-3.5 py-1.5 rounded border border-slate-600 bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-100 transition-colors cursor-pointer"
                 >
                   {t('command.policy.vetoBtn')}
                 </button>
@@ -540,7 +696,7 @@ export function CommandPolicyTab() {
                   onClick={() =>
                     handleCouncilDecision(proposalView.item.id, 'approve')
                   }
-                  className="min-h-[44px] md:min-h-[34px] px-3.5 py-1.5 rounded border border-emerald-500/60 bg-emerald-500/15 hover:bg-emerald-500/25 text-xs font-semibold text-emerald-200 transition-colors cursor-pointer"
+                  className="min-h-[44px] md:min-h-[34px] px-3.5 py-1.5 rounded border border-slate-500 bg-slate-700 hover:bg-slate-600 text-xs font-semibold text-slate-100 transition-colors cursor-pointer"
                 >
                   {t('command.policy.supportBtn')}
                 </button>
@@ -572,7 +728,7 @@ export function CommandPolicyTab() {
         </section>
       )}
 
-      {/* Replace dialog when all slots are full */}
+      {/* Replace dialog when all slots in the target group are full */}
       {replaceTarget && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-3"
@@ -587,11 +743,12 @@ export function CommandPolicyTab() {
             </h3>
 
             <div className="flex flex-col gap-2 min-w-0">
-              {slots.map((policyId, idx) => {
+              {replaceSlots.map((policyId, idx) => {
                 const def = policyId ? policyMap.get(policyId) : undefined;
-                const name = getPolicyDisplayName(
+                const name = getFormattedPolicyName(
                   policyId,
                   policyMap,
+                  nationName,
                   lang,
                   emptyLabel
                 );
@@ -605,7 +762,7 @@ export function CommandPolicyTab() {
                     onClick={() => setSelectedReplaceSlot(idx)}
                     className={`w-full text-left rounded-lg border p-3 flex flex-col gap-1 transition-colors cursor-pointer min-w-0 ${
                       selected
-                        ? 'border-amber-400/80 bg-amber-500/10'
+                        ? 'border-slate-300 bg-slate-800/90'
                         : 'border-slate-800 bg-slate-950/60 hover:border-slate-700'
                     }`}
                   >
@@ -626,7 +783,7 @@ export function CommandPolicyTab() {
 
             <p
               data-testid="policy-replace-confirm-note"
-              className="rounded border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-200"
+              className="rounded border border-slate-700 bg-slate-950/70 px-3 py-2 text-xs text-slate-300"
             >
               {t('command.policy.manualConfirmNote')}
             </p>
@@ -644,7 +801,7 @@ export function CommandPolicyTab() {
                 type="button"
                 data-testid="policy-replace-confirm"
                 onClick={handleConfirmReplace}
-                className="min-h-[44px] md:min-h-[34px] px-3.5 py-1.5 rounded border border-amber-500/70 bg-amber-500/20 hover:bg-amber-500/30 text-xs font-semibold text-amber-100 cursor-pointer"
+                className="min-h-[44px] md:min-h-[34px] px-3.5 py-1.5 rounded border border-slate-500 bg-slate-700 hover:bg-slate-600 text-xs font-semibold text-slate-100 cursor-pointer"
               >
                 {t('command.policy.replaceConfirmBtn')}
               </button>

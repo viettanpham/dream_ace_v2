@@ -130,8 +130,12 @@ describe('CMD-3 — Bộ chỉ huy tab Chính sách', () => {
     const pilot = clonePilot(useGameStore.getState().pilot);
     // Slot 0 = auto, Slot 1 = empty; also verify manual chip in a second pass
     pilot.nationPolicies = {
-      slots: ['tong_dong_vien', null],
-      manual: [false, false],
+      slots: {
+        posture: [null, null],
+        domestic: ['tong_dong_vien', null],
+        manualPosture: [false, false],
+        manualDomestic: [false, false],
+      },
     };
 
     act(() => {
@@ -167,6 +171,8 @@ describe('CMD-3 — Bộ chỉ huy tab Chính sách', () => {
     adminWithLater.nation = {
       ...adminWithLater.nation!,
       policies: {
+        postureSlots: 2,
+        domesticSlots: 2,
         slots: 2,
         list: [
           ...DEFAULT_NATION_CONFIG.policies.list,
@@ -181,8 +187,12 @@ describe('CMD-3 — Bộ chỉ huy tab Chính sách', () => {
     };
     const pilotManual = clonePilot(pilot);
     pilotManual.nationPolicies = {
-      slots: ['chinh_sach_dan_cu', null],
-      manual: [true, false],
+      slots: {
+        posture: [null, null],
+        domestic: ['chinh_sach_dan_cu', null],
+        manualPosture: [false, false],
+        manualDomestic: [true, false],
+      },
     };
     act(() => {
       useGameStore.setState({ pilot: pilotManual, adminConfig: adminWithLater });
@@ -203,8 +213,12 @@ describe('CMD-3 — Bộ chỉ huy tab Chính sách', () => {
     const setPolicySlotSpy = vi.fn(() => ({ ok: true }));
     const pilot = clonePilot(useGameStore.getState().pilot);
     pilot.nationPolicies = {
-      slots: ['tong_dong_vien', null],
-      manual: [false, false],
+      slots: {
+        posture: [null, null],
+        domestic: ['tong_dong_vien', null],
+        manualPosture: [false, false],
+        manualDomestic: [false, false],
+      },
     };
 
     useGameStore.setState({
@@ -234,8 +248,12 @@ describe('CMD-3 — Bộ chỉ huy tab Chính sách', () => {
     // Now make all slots full -> clicking [Áp dụng] on another policy opens replace dialog
     const fullPilot = clonePilot(pilot);
     fullPilot.nationPolicies = {
-      slots: ['tong_dong_vien', 'uu_tien_kinh_te'],
-      manual: [false, false],
+      slots: {
+        posture: [null, null],
+        domestic: ['tong_dong_vien', 'uu_tien_kinh_te'],
+        manualPosture: [false, false],
+        manualDomestic: [false, false],
+      },
     };
     act(() => {
       useGameStore.setState({ pilot: fullPilot });
@@ -305,8 +323,12 @@ describe('CMD-3 — Bộ chỉ huy tab Chính sách', () => {
       worldDay: 10,
     };
     pilot.nationPolicies = {
-      slots: ['tong_dong_vien', null],
-      manual: [false, false],
+      slots: {
+        posture: [null, null],
+        domestic: ['tong_dong_vien', null],
+        manualPosture: [false, false],
+        manualDomestic: [false, false],
+      },
       lastProposalMonth: 3,
     };
     pilot.managers = {

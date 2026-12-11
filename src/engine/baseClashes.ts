@@ -29,6 +29,7 @@ import { getBaseTypeRow } from './baseTypes';
 import { getSectorFaction, neighbours } from './frontline';
 import { allocateSparesAcrossGroups } from './gearRecovery';
 import type { RaidStrikeResult } from './mapWorld';
+import { getPolicyEffectSum } from './nationPolicies';
 
 export interface FrontierPair {
   alliedId: string;
@@ -129,7 +130,8 @@ function getClashExtraEffects(
   return {
     pairTensionPct: mods.extra.pairTensionPct ?? 0,
     raidChancePct: mods.extra.raidChancePct ?? 0,
-    raidWarnDaysPlus: mods.extra.raidWarnDaysPlus ?? 0,
+    raidWarnDaysPlus:
+      (mods.extra.raidWarnDaysPlus ?? 0) + (mods.extra.raidWarnDays ?? 0),
   };
 }
 
@@ -538,6 +540,12 @@ export function resolveClashesForDay(
             undefined,
             node.baseTypeVariant
           ),
+          siegeDealtPct: getPolicyEffectSum(
+            pilot,
+            'hostile',
+            'siegeDealtPct',
+            nationCfg
+          ),
           scalePct: 100,
         }),
         siegeCfg
@@ -873,6 +881,12 @@ export function resolveClashesForDay(
             cfg,
             undefined,
             loserNode?.baseTypeVariant
+          ),
+          siegeDealtPct: getPolicyEffectSum(
+            pilot,
+            allyWon ? 'allied' : 'hostile',
+            'siegeDealtPct',
+            nationCfg
           ),
           scalePct: siegeCfg.skirmishPct,
         }),

@@ -5418,13 +5418,20 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'command.infoDialog.statusContested': 'Giao tranh',
   'command.infoDialog.statusPirate': 'Cướp biển',
   'command.infoDialog.statusRaid': 'Tập kích',
+  'worldNews.policy_applied': '{name} được áp dụng',
   'worldNews.policy_council':
-    'Chính sách mới: {name} (hội đồng {votesFor}/{votesAgainst})',
-  'worldNews.policy_commander': 'Chính sách mới: {name} (chỉ huy)',
-  'worldNews.policy_auto': 'Chính sách mới: {name} (tự động)',
+    '{name} được áp dụng (hội đồng {votesFor}/{votesAgainst})',
+  'worldNews.policy_commander': '{name} được áp dụng (chỉ huy)',
+  'worldNews.policy_auto': '{name} được áp dụng',
   'worldNews.policy_cleared': 'Đã gỡ chính sách ô {slot}',
   'command.tab.policy': 'Chính sách',
   'command.policy.activeTitle': 'Chính sách đang áp dụng ({used}/{total})',
+  'command.policy.groupPosture': 'Tư thế ({total} ô)',
+  'command.policy.groupDomestic': 'Nội chính ({total} ô)',
+  'command.policy.groupTag.posture': 'Tư thế',
+  'command.policy.groupTag.domestic': 'Nội chính',
+  'command.policy.downsideLabel': 'Đánh đổi',
+  'command.policy.conflictWith': 'Xung khắc với {name}',
   'command.policy.cardTitle': 'Chính sách áp dụng {num}',
   'command.policy.modeAuto': 'Tự động',
   'command.policy.modeManual': 'Chỉ huy chọn',
@@ -5443,6 +5450,8 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'command.policy.reason.switch_off': 'Tính năng chưa mở',
   'command.policy.reason.invalid_slot': 'Vị trí chính sách không hợp lệ',
   'command.policy.reason.invalid_policy': 'Chính sách không hợp lệ',
+  'command.policy.reason.wrong_group': 'Chính sách không thuộc nhóm ô này',
+  'command.policy.reason.conflict': 'Xung khắc với {name}',
   'command.policy.reason.duplicate_policy':
     'Chính sách này đang được áp dụng ở vị trí khác',
   'command.policy.councilTitle': 'Hội đồng ({count} trưởng căn cứ đang nhiệm)',
@@ -5457,6 +5466,8 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'command.policy.supportBtn': 'Ủng hộ',
   'command.policy.noProposal': 'Chưa có đề xuất',
   'command.policy.nextProposal': 'Đề xuất tiếp theo: tháng {month}',
+  'worldNews.enemy_leader_elected_profile':
+    '{faction} bầu {leader}: sở trường {specialty}, không dùng {never}',
   'worldNews.enemy_leader_reelected':
     '{faction}: {title} {leader} tái đắc cử (Lòng dân {approval})',
   'worldNews.enemy_leader_replaced':
@@ -5623,6 +5634,19 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
 
   'admin.nation.policies.slots': 'Số ô chính sách tối đa',
   'admin.nation.policies.slotsEx': '{slots} = tối đa {slots} chính sách chạy cùng lúc',
+  'admin.nation.policies.postureSlots': 'Số ô Tư thế',
+  'admin.nation.policies.postureSlotsEx': '{slots} = tối đa {slots} chính sách Tư thế chạy cùng lúc',
+  'admin.nation.policies.domesticSlots': 'Số ô Nội chính',
+  'admin.nation.policies.domesticSlotsEx': '{slots} = tối đa {slots} chính sách Nội chính chạy cùng lúc',
+  'admin.nation.policies.autoOffensiveAvgPct': 'Ngưỡng tự chọn Tổng tiến công (%)',
+  'admin.nation.policies.autoOffensiveAvgPctEx':
+    'Tự chọn Tổng tiến công khi căn cứ địch liền kề có TB HP+Khiên < {pct}%',
+  'admin.nation.policies.groupLabel': 'Nhóm',
+  'admin.nation.policies.groupPosture': 'Tư thế',
+  'admin.nation.policies.groupDomestic': 'Nội chính',
+  'admin.nation.policies.downsideViLabel': 'Mặt trái (VI)',
+  'admin.nation.policies.downsideEnLabel': 'Mặt trái (EN)',
+  'admin.nation.policies.conflictsLabel': 'Xung khắc với',
   'admin.nation.policies.colName': 'Tên (VI / EN)',
   'admin.nation.policies.colEffects': 'Hiệu lực',
   'admin.nation.policies.colActions': 'Xoá',
@@ -5633,6 +5657,14 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.nation.policies.deletePolicyLabel': 'Xoá chính sách',
   'admin.nation.policies.newPolicyVi': 'Chính sách mới {n}',
   'admin.nation.policies.newPolicyEn': 'New policy {n}',
+  'admin.nation.enemyProfiles.title': 'Hồ sơ chính sách lãnh đạo địch',
+  'admin.nation.enemyProfiles.desc':
+    'Quy định chính sách sở trường (nhân hệ số), không dùng và hệ số sở trường cho từng lãnh đạo phe địch.',
+  'admin.nation.enemyProfiles.specialty': 'Sở trường',
+  'admin.nation.enemyProfiles.never': 'Không dùng',
+  'admin.nation.enemyProfiles.multPct': 'Hệ số sở trường (%)',
+  'admin.nation.enemyProfiles.multPctEx':
+    '{pct}% = hiệu ứng chính sách sở trường nhân x{mult}',
 
   'admin.nation.council.proposeEveryMonths': 'Chu kỳ đề xuất (tháng)',
   'admin.nation.council.proposeEveryMonthsEx':

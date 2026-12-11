@@ -282,11 +282,21 @@ export function formatWorldNewsParts(
       break;
     }
     case 'policy': {
-      const name = String(
+      const rawName = String(
         lang === 'en'
           ? (params.nameEn ?? params.policyId ?? '')
           : (params.nameVi ?? params.policyId ?? '')
       );
+      const nationName = String(
+        lang === 'en'
+          ? (params.nationNameEn ?? 'VSS Alliance')
+          : (params.nationNameVi ?? 'Liên Minh VSS')
+      ).trim();
+      const name = rawName
+        ? rawName.startsWith('[')
+          ? rawName
+          : `[${nationName || (lang === 'en' ? 'VSS Alliance' : 'Liên Minh VSS')}] ${rawName}`
+        : '';
       const source = String(params.source ?? '');
       if (source === 'cleared') {
         body = t('worldNews.policy_cleared', {
@@ -298,6 +308,8 @@ export function formatWorldNewsParts(
           votesFor: Number(params.votesFor ?? 0),
           votesAgainst: Number(params.votesAgainst ?? 0),
         });
+      } else if (source === 'enemy') {
+        body = t('worldNews.policy_applied', { name });
       } else if (source === 'commander') {
         body = t('worldNews.policy_commander', { name });
       } else {
@@ -308,7 +320,35 @@ export function formatWorldNewsParts(
     case 'enemy_leader': {
       const outcome = String(params.outcome ?? '');
       const faction = String(params.factionName ?? '');
-      if (outcome === 'reelected') {
+      const hasProfile =
+        outcome === 'elected' ||
+        params.specialtyVi !== undefined ||
+        params.specialtyEn !== undefined;
+      if (hasProfile) {
+        const leader = String(
+          params.newLeaderName ??
+            params.leaderName ??
+            params.newLeaderId ??
+            params.leaderId ??
+            ''
+        );
+        const specialty = String(
+          lang === 'en'
+            ? (params.specialtyEn ?? 'none')
+            : (params.specialtyVi ?? 'không có')
+        );
+        const never = String(
+          lang === 'en'
+            ? (params.neverEn ?? 'none')
+            : (params.neverVi ?? 'không có')
+        );
+        body = t('worldNews.enemy_leader_elected_profile', {
+          faction,
+          leader,
+          specialty,
+          never,
+        });
+      } else if (outcome === 'reelected') {
         body = t('worldNews.enemy_leader_reelected', {
           faction,
           title: String(params.leaderTitle ?? 'Chấp chính'),

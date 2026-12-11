@@ -31,9 +31,10 @@ import type { TranslationKey } from '../../i18n/en';
 import { useGameStore } from '../../store/useGameStore';
 import { NumberTextInput } from '../NumberTextInput';
 import { AdminFieldHint } from './AdminFieldHint';
-import { useAdminSections } from './AdminSection';
+import { AdminSection, useAdminSections } from './AdminSection';
 import type {
   BattleKind,
+  EnemyLeaderPolicyProfile,
   IntelFeatureKey,
   NationBattleFundConfig,
   NationCentralBudgetConfig,
@@ -51,6 +52,7 @@ import type {
   NationSwitchesConfig,
   NationWithdrawConfig,
   NationWpExchangeConfig,
+  PolicyGroup,
 } from '../../types/game';
 
 interface NationBlockProps {
@@ -1370,19 +1372,30 @@ export function NationPoliciesBlock({ onFlash }: NationBlockProps) {
 
   const setPolicies = (
     nextList: NationPolicyDef[],
-    nextSlots: number = pCfg.slots,
-    nextDomainLikes?: Record<NationDomain, string[]>
+    opts?: {
+      postureSlots?: number;
+      domesticSlots?: number;
+      autoOffensiveAvgPct?: number;
+      nextDomainLikes?: Record<NationDomain, string[]>;
+    }
   ) => {
+    const nextPosture = opts?.postureSlots ?? pCfg.postureSlots ?? 2;
+    const nextDomestic = opts?.domesticSlots ?? pCfg.domesticSlots ?? 2;
+    const nextAvgPct =
+      opts?.autoOffensiveAvgPct ?? pCfg.autoOffensiveAvgPct ?? 50;
     commitConfig({
       ...cfg,
       policies: {
-        slots: nextSlots,
+        postureSlots: nextPosture,
+        domesticSlots: nextDomestic,
+        slots: nextPosture + nextDomestic,
+        autoOffensiveAvgPct: nextAvgPct,
         list: nextList,
       },
-      council: nextDomainLikes
+      council: opts?.nextDomainLikes
         ? {
             ...cfg.council,
-            domainLikes: nextDomainLikes,
+            domainLikes: opts.nextDomainLikes,
           }
         : cfg.council,
     });
@@ -1412,20 +1425,29 @@ export function NationPoliciesBlock({ onFlash }: NationBlockProps) {
       id: newId,
       nameVi: t('admin.nation.policies.newPolicyVi', { n }),
       nameEn: t('admin.nation.policies.newPolicyEn', { n }),
+      group: 'domestic',
+      conflictsWith: [],
+      downsideVi: '',
+      downsideEn: '',
       effects: [{ key: EFFECT_KEYS[0].key, value: 0 }],
     };
     setPolicies([...pCfg.list, nextPolicy]);
   };
 
   const handleDeletePolicy = (id: string) => {
-    const nextList = pCfg.list.filter((p) => p.id !== id);
+    const nextList = pCfg.list
+      .filter((p) => p.id !== id)
+      .map((p) => ({
+        ...p,
+        conflictsWith: (p.conflictsWith ?? []).filter((cid) => cid !== id),
+      }));
     const nextLikes = {} as Record<NationDomain, string[]>;
     for (const d of DOMAIN_ORDER) {
       nextLikes[d] = (cfg.council.domainLikes[d] ?? []).filter(
         (pid) => pid !== id
       );
     }
-    setPolicies(nextList, pCfg.slots, nextLikes);
+    setPolicies(nextList, { nextDomainLikes: nextLikes });
   };
 
   return (
@@ -1441,31 +1463,76 @@ export function NationPoliciesBlock({ onFlash }: NationBlockProps) {
         />
       </div>
 
-      <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block max-w-xs min-w-0">
-        <span className="text-[11px] font-medium text-slate-300 block">
-          {t('admin.nation.policies.slots')}
-        </span>
-        <LiveNumberInput
-          testId="admin-nation-policies-slots"
-          value={pCfg.slots}
-          min={0}
-          onCommit={(val) => setPolicies(pCfg.list, val)}
-        />
-        <span
-          data-testid="admin-nation-policies-slots-ex"
-          className="text-[10px] text-teal-300 block leading-snug"
-        >
-          {t('admin.nation.policies.slotsEx', {
-            slots: formatNum(pCfg.slots, lang, 0),
-          })}
-        </span>
-      </label>
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.nation.policies.postureSlots')}
+          </span>
+          <LiveNumberInput
+            testId="admin-nation-policies-postureSlots"
+            value={pCfg.postureSlots ?? 2}
+            min={0}
+            onCommit={(val) => setPolicies(pCfg.list, { postureSlots: val })}
+          />
+          <span
+            data-testid="admin-nation-policies-postureSlots-ex"
+            className="text-[10px] text-teal-300 block leading-snug"
+          >
+            {t('admin.nation.policies.postureSlotsEx', {
+              slots: formatNum(pCfg.postureSlots ?? 2, lang, 0),
+            })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.nation.policies.domesticSlots')}
+          </span>
+          <LiveNumberInput
+            testId="admin-nation-policies-domesticSlots"
+            value={pCfg.domesticSlots ?? 2}
+            min={0}
+            onCommit={(val) => setPolicies(pCfg.list, { domesticSlots: val })}
+          />
+          <span
+            data-testid="admin-nation-policies-domesticSlots-ex"
+            className="text-[10px] text-teal-300 block leading-snug"
+          >
+            {t('admin.nation.policies.domesticSlotsEx', {
+              slots: formatNum(pCfg.domesticSlots ?? 2, lang, 0),
+            })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.nation.policies.autoOffensiveAvgPct')}
+          </span>
+          <LiveNumberInput
+            testId="admin-nation-policies-autoOffensiveAvgPct"
+            value={pCfg.autoOffensiveAvgPct ?? 50}
+            min={0}
+            max={100}
+            onCommit={(val) =>
+              setPolicies(pCfg.list, { autoOffensiveAvgPct: val })
+            }
+          />
+          <span
+            data-testid="admin-nation-policies-autoOffensiveAvgPct-ex"
+            className="text-[10px] text-teal-300 block leading-snug"
+          >
+            {t('admin.nation.policies.autoOffensiveAvgPctEx', {
+              pct: formatNum(pCfg.autoOffensiveAvgPct ?? 50, lang, 0),
+            })}
+          </span>
+        </label>
+      </div>
 
       <div className="w-full overflow-x-auto rounded border border-slate-800 bg-slate-950/60">
         <table className="w-full min-w-[620px] text-left border-collapse">
           <thead>
             <tr className="border-b border-slate-800 text-[11px] text-slate-400">
-              <th className="py-2 px-2.5 font-semibold w-[220px]">
+              <th className="py-2 px-2.5 font-semibold w-[240px]">
                 {t('admin.nation.policies.colName')}
               </th>
               <th className="py-2 px-2.5 font-semibold">
@@ -1484,8 +1551,30 @@ export function NationPoliciesBlock({ onFlash }: NationBlockProps) {
                 className="align-top text-xs"
               >
                 <td className="py-2.5 px-2.5 space-y-1.5">
-                  <div className="text-[10px] font-mono text-slate-400">
-                    {policy.id}
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10px] font-mono text-slate-400">
+                      {policy.id}
+                    </span>
+                    <select
+                      data-testid={`admin-nation-policy-group-${policy.id}`}
+                      aria-label={`${policy.id} ${t('admin.nation.policies.groupLabel')}`}
+                      value={policy.group ?? 'domestic'}
+                      onChange={(e) => {
+                        const nextGroup = e.target.value as PolicyGroup;
+                        const nextList = pCfg.list.map((p) =>
+                          p.id === policy.id ? { ...p, group: nextGroup } : p
+                        );
+                        setPolicies(nextList);
+                      }}
+                      className="h-6 px-1.5 rounded border border-slate-700 bg-slate-900 text-[11px] text-slate-200"
+                    >
+                      <option value="posture">
+                        {t('admin.nation.policies.groupPosture')}
+                      </option>
+                      <option value="domestic">
+                        {t('admin.nation.policies.groupDomestic')}
+                      </option>
+                    </select>
                   </div>
                   <div className="space-y-0.5">
                     <input
@@ -1523,6 +1612,36 @@ export function NationPoliciesBlock({ onFlash }: NationBlockProps) {
                     <AdminFieldHint
                       testId={`admin-hint-nation-policies-nameEn-${policy.id}`}
                       text={t('admin.hint.nation-policies.nameEn')}
+                    />
+                  </div>
+                  <div className="space-y-0.5">
+                    <input
+                      type="text"
+                      placeholder={t('admin.nation.policies.downsideViLabel')}
+                      value={policy.downsideVi ?? ''}
+                      onChange={(e) => {
+                        const nextList = pCfg.list.map((p) =>
+                          p.id === policy.id
+                            ? { ...p, downsideVi: e.target.value }
+                            : p
+                        );
+                        setPolicies(nextList);
+                      }}
+                      className="w-full h-7 px-2 rounded border border-slate-800 bg-slate-900/70 text-[11px] text-amber-200/90"
+                    />
+                    <input
+                      type="text"
+                      placeholder={t('admin.nation.policies.downsideEnLabel')}
+                      value={policy.downsideEn ?? ''}
+                      onChange={(e) => {
+                        const nextList = pCfg.list.map((p) =>
+                          p.id === policy.id
+                            ? { ...p, downsideEn: e.target.value }
+                            : p
+                        );
+                        setPolicies(nextList);
+                      }}
+                      className="w-full h-7 px-2 rounded border border-slate-800 bg-slate-900/70 text-[11px] text-amber-200/70"
                     />
                   </div>
                 </td>
@@ -2129,8 +2248,9 @@ export function NationEnemyBlock({ onFlash }: NationBlockProps) {
 }
 
 export function NationEnemyDoctrinesBlock({ onFlash }: NationBlockProps) {
-  const { t, cfg, commitConfig } = useNationConfigEditor(onFlash);
+  const { lang, t, cfg, commitConfig } = useNationConfigEditor(onFlash);
   const leaders = getRosterGroup('enemy_leader') as RosterEnemyLeader[];
+  const policies = cfg.policies.list;
 
   const setLeaderDoctrine = (leaderId: string, rows: NationPolicyEffect[]) => {
     commitConfig({
@@ -2145,6 +2265,22 @@ export function NationEnemyDoctrinesBlock({ onFlash }: NationBlockProps) {
     });
   };
 
+  const setLeaderProfile = (
+    leaderId: string,
+    profile: EnemyLeaderPolicyProfile
+  ) => {
+    commitConfig({
+      ...cfg,
+      enemy: {
+        ...cfg.enemy,
+        policyProfiles: {
+          ...(cfg.enemy.policyProfiles ?? {}),
+          [leaderId]: profile,
+        },
+      },
+    });
+  };
+
   const resetSection = () => {
     const def = cloneNationConfig(DEFAULT_NATION_CONFIG);
     commitConfig(
@@ -2153,6 +2289,7 @@ export function NationEnemyDoctrinesBlock({ onFlash }: NationBlockProps) {
         enemy: {
           ...cfg.enemy,
           doctrines: def.enemy.doctrines,
+          policyProfiles: def.enemy.policyProfiles,
         },
       },
       t('admin.nation.resetBtn')
@@ -2228,6 +2365,130 @@ export function NationEnemyDoctrinesBlock({ onFlash }: NationBlockProps) {
           </tbody>
         </table>
       </div>
+
+      <AdminSection
+        id="nation-enemy-policy-profiles"
+        title={t('admin.nation.enemyProfiles.title')}
+        description={t('admin.nation.enemyProfiles.desc')}
+        defaultOpen={false}
+      >
+        <div className="space-y-2.5">
+          {leaders.map((leader) => {
+            const prof =
+              cfg.enemy.policyProfiles?.[leader.id] ??
+              DEFAULT_NATION_CONFIG.enemy.policyProfiles?.[leader.id] ?? {
+                specialty: [],
+                never: [],
+                specialtyMultPct: 125,
+              };
+            const multPct = prof.specialtyMultPct ?? 125;
+            const toggleList = (
+              field: 'specialty' | 'never',
+              policyId: string
+            ) => {
+              const cur = prof[field];
+              const exists = cur.includes(policyId);
+              const nextField = exists
+                ? cur.filter((id) => id !== policyId)
+                : [...cur, policyId];
+              const otherField = field === 'specialty' ? 'never' : 'specialty';
+              const nextOther = exists
+                ? prof[otherField]
+                : prof[otherField].filter((id) => id !== policyId);
+              setLeaderProfile(leader.id, {
+                ...prof,
+                [field]: nextField,
+                [otherField]: nextOther,
+              });
+            };
+            return (
+              <div
+                key={leader.id}
+                data-testid={`admin-nation-enemy-profile-${leader.id}`}
+                className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-2 text-xs"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="font-semibold text-slate-100">
+                    {leader.code} · {leader.name}
+                  </div>
+                  <label className="flex items-center gap-2 text-[11px] text-slate-300">
+                    <span>{t('admin.nation.enemyProfiles.multPct')}</span>
+                    <div className="w-24">
+                      <LiveNumberInput
+                        testId={`admin-nation-enemy-profile-mult-${leader.id}`}
+                        value={multPct}
+                        min={0}
+                        onCommit={(val) =>
+                          setLeaderProfile(leader.id, {
+                            ...prof,
+                            specialtyMultPct: val,
+                          })
+                        }
+                      />
+                    </div>
+                  </label>
+                </div>
+                <div className="text-[10px] text-teal-300">
+                  {t('admin.nation.enemyProfiles.multPctEx', {
+                    pct: formatNum(multPct, lang, 0),
+                    mult: formatNum(multPct / 100, lang, 2),
+                  })}
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                  <div className="space-y-1">
+                    <div className="text-[11px] font-medium text-slate-300">
+                      {t('admin.nation.enemyProfiles.specialty')}
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {policies.map((pol) => {
+                        const checked = prof.specialty.includes(pol.id);
+                        return (
+                          <button
+                            key={pol.id}
+                            type="button"
+                            onClick={() => toggleList('specialty', pol.id)}
+                            className={`px-2 py-0.5 rounded border text-[11px] cursor-pointer ${
+                              checked
+                                ? 'border-teal-500/60 bg-teal-500/20 text-teal-200'
+                                : 'border-slate-700 bg-slate-900 text-slate-400'
+                            }`}
+                          >
+                            {lang === 'vi' ? pol.nameVi : pol.nameEn}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                  <div className="space-y-1">
+                    <div className="text-[11px] font-medium text-slate-300">
+                      {t('admin.nation.enemyProfiles.never')}
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {policies.map((pol) => {
+                        const checked = prof.never.includes(pol.id);
+                        return (
+                          <button
+                            key={pol.id}
+                            type="button"
+                            onClick={() => toggleList('never', pol.id)}
+                            className={`px-2 py-0.5 rounded border text-[11px] cursor-pointer ${
+                              checked
+                                ? 'border-rose-500/60 bg-rose-500/20 text-rose-200'
+                                : 'border-slate-700 bg-slate-900 text-slate-400'
+                            }`}
+                          >
+                            {lang === 'vi' ? pol.nameVi : pol.nameEn}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </AdminSection>
     </div>
   );
 }

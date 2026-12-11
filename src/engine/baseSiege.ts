@@ -278,7 +278,7 @@ export function getBaseSiegeDamageTakenPct(
     sanitizeBaseLifeConfig(baseLifeCfg),
     baseTypesCfg
   );
-  return mods.extra.siegeDamageTakenPct ?? 0;
+  return (mods.extra.siegeDamageTakenPct ?? 0) + (mods.extra.siegeTakenPct ?? 0);
 }
 
 export function getBaseSiegeShieldRegenPct(
@@ -502,6 +502,8 @@ export interface SiegeDamageInput {
   maxShield: number;
   maxHp: number;
   siegeDamageTakenPct?: number;
+  siegeTakenPct?: number;
+  siegeDealtPct?: number;
   /** Optional output percentage scale (default 100; NPC skirmish uses cfg.skirmishPct = 20). */
   scalePct?: number;
 }
@@ -583,8 +585,18 @@ export function computeSiegeDamage(
     Number.isFinite(input.siegeDamageTakenPct)
       ? input.siegeDamageTakenPct
       : 0;
-  const takenMult = Math.max(0, 1 + takenPct / 100);
-  const rawD = Math.max(0, baseD * takenMult);
+  const extraTakenPct =
+    typeof input.siegeTakenPct === 'number' &&
+    Number.isFinite(input.siegeTakenPct)
+      ? input.siegeTakenPct
+      : 0;
+  const dealtPct =
+    typeof input.siegeDealtPct === 'number' &&
+    Number.isFinite(input.siegeDealtPct)
+      ? input.siegeDealtPct
+      : 0;
+  const totalMult = Math.max(0, 1 + (takenPct + extraTakenPct + dealtPct) / 100);
+  const rawD = Math.max(0, baseD * totalMult);
 
   if (rawD <= 0 || scalePct <= 0) {
     return {
@@ -757,6 +769,8 @@ export function buildAutoClashSiegeInput(params: {
   attackerGearLevel: number;
   siege: { shield: number; hp: number; maxShield: number; maxHp: number };
   siegeDamageTakenPct?: number;
+  siegeTakenPct?: number;
+  siegeDealtPct?: number;
   scalePct?: number;
 }): SiegeDamageInput {
   const safeAttackers = Math.max(
@@ -777,6 +791,8 @@ export function buildAutoClashSiegeInput(params: {
     maxShield: params.siege.maxShield,
     maxHp: params.siege.maxHp,
     siegeDamageTakenPct: params.siegeDamageTakenPct ?? 0,
+    ...(params.siegeTakenPct !== undefined ? { siegeTakenPct: params.siegeTakenPct } : {}),
+    ...(params.siegeDealtPct !== undefined ? { siegeDealtPct: params.siegeDealtPct } : {}),
     scalePct: params.scalePct ?? 100,
   };
 }

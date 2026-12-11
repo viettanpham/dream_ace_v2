@@ -21,6 +21,7 @@ import type {
   ForceCommitReservation,
   ForceCommitRow,
   ForceCommitRowId,
+  NationConfig,
   NationForceCommitOverride,
   PilotAccount,
   SectorDefinition,
@@ -33,6 +34,7 @@ import {
   getSectorBaseTypeRow,
 } from './baseTypes';
 import { getEffectiveBattleCeiling } from './battleSize';
+import { getPolicyCommitModifiers } from './nationPolicies';
 import { getSectorFaction, neighbours } from './frontline';
 import { allocateSparesAcrossGroups } from './gearRecovery';
 import { isPirateIncidentId } from './pirates';
@@ -743,15 +745,18 @@ export function releaseBaseGear(
 // ---------------------------------------------------------------------------
 
 /**
- * Policy shift hook (BR-14 fills this with active national policy adjustments).
+ * Policy shift hook (BR-14: active national policy adjustments for row/col).
  */
 export function getPolicyCommitShift(
-  _pilot: PilotAccount,
-  _sectorId: string,
-  _row: ForceCommitRowId,
-  _col: ForceCommitColumnId
+  pilot: PilotAccount,
+  sectorId: string,
+  row: ForceCommitRowId,
+  col: ForceCommitColumnId,
+  rawNationCfg?: Partial<NationConfig> | null
 ): number {
-  return 0;
+  const faction = getSectorFaction(pilot, sectorId);
+  if (faction !== 'allied' && faction !== 'hostile') return 0;
+  return getPolicyCommitModifiers(pilot, faction, row, col, rawNationCfg).shift;
 }
 
 export function getEffectiveForceCommitManagerAuto(
@@ -795,7 +800,8 @@ export function getEffectiveForceCommitPct(
   sectorId: string,
   rowId: ForceCommitRowId,
   colId: ForceCommitColumnId,
-  rawCfg?: Partial<ForceCommitConfig> | null
+  rawCfg?: Partial<ForceCommitConfig> | null,
+  rawNationCfg?: Partial<NationConfig> | null
 ): { pct: number; layer: ForceCommitLayerSource } {
   const cfg = sanitizeForceCommitConfig(rawCfg);
   const bs = pilot.baseStates?.[sectorId];
@@ -821,9 +827,17 @@ export function getEffectiveForceCommitPct(
     layer = 'admin';
   }
 
-  const shift = getPolicyCommitShift(pilot, sectorId, rowId, colId);
+  const policyMods =
+    faction === 'allied' || faction === 'hostile'
+      ? getPolicyCommitModifiers(pilot, faction, rowId, colId, rawNationCfg)
+      : { shift: 0, budgetDelta: 0 };
+  const budgetMult =
+    policyMods.budgetDelta !== 0
+      ? Math.max(0, 1 + policyMods.budgetDelta / 100)
+      : 1;
+  const rescaled = basePct * budgetMult;
   return {
-    pct: Math.max(0, Math.round(basePct + shift)),
+    pct: Math.max(0, Math.round(rescaled + policyMods.shift)),
     layer,
   };
 }

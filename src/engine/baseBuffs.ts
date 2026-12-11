@@ -17,12 +17,14 @@ import type {
   BaseFaction,
   BattleKind,
   CombatSide,
+  NationConfig,
   PilotAccount,
 } from '../types/game';
 import {
   formatTakeoverEffectText,
   getTakeoverBattleBonus,
 } from './baseCapture';
+import { getPolicyRankMultiplier } from './nationPolicies';
 
 export const BASE_BUFF_IDS = {
   CANH_GIAC: 'canh_giac',
@@ -519,7 +521,8 @@ export function addBaseBuffEvent(
   sectorId: string,
   event: BaseBuffEvent,
   day: number,
-  baseBuffsCfg?: BaseBuffsConfig | null
+  baseBuffsCfg?: BaseBuffsConfig | null,
+  nationCfg?: Partial<NationConfig> | null
 ): PilotAccount {
   const cfg = sanitizeBaseBuffsConfig(baseBuffsCfg);
   if (!cfg.switchOn) return pilot;
@@ -678,10 +681,20 @@ export function addBaseBuffEvent(
   const prevBuffs: BaseBuffsMap = baseState.buffs ? { ...baseState.buffs } : {};
   let changed = false;
 
+  const baseFaction = baseState.faction;
   for (const trig of triggers) {
     const row = getBaseBuffRow(cfg, trig.buffId);
     if (!row || !row.enabled) continue;
-    const delta = scaleBuffGain(trig.rawDelta, trig.isNpc, cfg.npcRankFactor);
+    const baseDelta = scaleBuffGain(trig.rawDelta, trig.isNpc, cfg.npcRankFactor);
+    if (baseDelta <= 0) continue;
+    const policyMult =
+      baseFaction === 'allied' || baseFaction === 'hostile'
+        ? getPolicyRankMultiplier(pilot, baseFaction, row.id, nationCfg)
+        : 1;
+    const delta =
+      policyMult === 1
+        ? baseDelta
+        : Math.max(0, Math.ceil(baseDelta * policyMult - 1e-9));
     if (delta <= 0) continue;
 
     const existing = prevBuffs[row.id];

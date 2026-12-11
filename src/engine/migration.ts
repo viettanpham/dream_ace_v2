@@ -1194,6 +1194,7 @@ export function createDefaultAdminConfig(): AdminConfig {
     wpWeekMonthsV1: true,
     voiceV2Applied: true,
     supplyPassiveV2Applied: true,
+    policiesV2Applied: true,
     showRawI18nKeys: false,
   };
 }
@@ -1476,6 +1477,124 @@ export function applySupplyPassiveV2Migration(
       },
     },
     supplyPassiveV2Applied: true,
+  };
+}
+
+export function sanitizePoliciesV2Applied(raw: unknown): boolean {
+  return raw === true;
+}
+
+const OLD_NATIONAL_SUPPORT_VI = 'Hỗ trợ quốc gia';
+const OLD_NATIONAL_SUPPORT_EN = 'National support';
+const NEW_NATIONAL_SUPPORT_VI = 'Trợ cấp quốc gia';
+const NEW_NATIONAL_SUPPORT_EN = 'National subsidy';
+
+export function applyPoliciesV2Migration(
+  adminConfig: AdminConfig
+): AdminConfig {
+  if (adminConfig.policiesV2Applied === true) {
+    return adminConfig;
+  }
+  const nation = sanitizeNationConfig(adminConfig.nation);
+  const defPolicies = DEFAULT_NATION_CONFIG.policies;
+  const defById = new Map(defPolicies.list.map((p) => [p.id, p]));
+
+  const existingById = new Map(nation.policies.list.map((p) => [p.id, p]));
+  const migratedExisting = nation.policies.list.map((row) => {
+    const defRow = defById.get(row.id);
+    let effects = row.effects.map((e) => ({ key: e.key, value: e.value }));
+    if (row.id === 'tang_cuong_tuan_tra') {
+      effects = effects.filter(
+        (e) =>
+          e.key !== 'securityDeltaPerUpdate' &&
+          e.key !== 'presencePct' &&
+          e.key !== 'pirateUnansweredPct'
+      );
+    }
+    if (defRow) {
+      const existingKeys = new Set(effects.map((e) => e.key));
+      for (const defEff of defRow.effects) {
+        if (!existingKeys.has(defEff.key)) {
+          effects.push({ key: defEff.key, value: defEff.value });
+          existingKeys.add(defEff.key);
+        }
+      }
+    }
+    return {
+      ...row,
+      group: row.group ?? defRow?.group ?? 'domestic',
+      conflictsWith:
+        Array.isArray(row.conflictsWith) && row.conflictsWith.length > 0
+          ? [...row.conflictsWith]
+          : [...(defRow?.conflictsWith ?? [])],
+      ...(row.downsideVi !== undefined
+        ? { downsideVi: row.downsideVi }
+        : defRow?.downsideVi !== undefined
+          ? { downsideVi: defRow.downsideVi }
+          : {}),
+      ...(row.downsideEn !== undefined
+        ? { downsideEn: row.downsideEn }
+        : defRow?.downsideEn !== undefined
+          ? { downsideEn: defRow.downsideEn }
+          : {}),
+      ...(row.fleetPosture !== undefined
+        ? { fleetPosture: row.fleetPosture }
+        : defRow?.fleetPosture !== undefined
+          ? { fleetPosture: defRow.fleetPosture }
+          : {}),
+      effects,
+    };
+  });
+
+  const missingDefaults = defPolicies.list
+    .filter((defRow) => !existingById.has(defRow.id))
+    .map((p) => ({
+      ...p,
+      conflictsWith: [...(p.conflictsWith ?? [])],
+      effects: p.effects.map((e) => ({ key: e.key, value: e.value })),
+    }));
+
+  const nextList = [...missingDefaults, ...migratedExisting];
+  const postureSlots =
+    nation.policies.postureSlots > 0
+      ? nation.policies.postureSlots
+      : defPolicies.postureSlots;
+  const domesticSlots =
+    nation.policies.domesticSlots > 0
+      ? nation.policies.domesticSlots
+      : defPolicies.domesticSlots;
+
+  const baseEvents = sanitizeGameEvents(adminConfig.events);
+  const nextEvents = baseEvents.map((ev) => {
+    if (ev.id !== SYS_EVENT_NATIONAL_SUPPORT_ID) return ev;
+    const renameVi = ev.nameVi === OLD_NATIONAL_SUPPORT_VI;
+    const renameEn = ev.nameEn === OLD_NATIONAL_SUPPORT_EN;
+    if (!renameVi && !renameEn) return ev;
+    return {
+      ...ev,
+      ...(renameVi ? { nameVi: NEW_NATIONAL_SUPPORT_VI } : {}),
+      ...(renameEn ? { nameEn: NEW_NATIONAL_SUPPORT_EN } : {}),
+    };
+  });
+
+  return {
+    ...adminConfig,
+    events: nextEvents,
+    nation: {
+      ...nation,
+      policies: {
+        ...nation.policies,
+        postureSlots,
+        domesticSlots,
+        slots: postureSlots + domesticSlots,
+        autoOffensiveAvgPct:
+          nation.policies.autoOffensiveAvgPct ??
+          defPolicies.autoOffensiveAvgPct ??
+          50,
+        list: nextList,
+      },
+    },
+    policiesV2Applied: true,
   };
 }
 
@@ -2419,22 +2538,25 @@ export function migrateSaveData(
     supplyPassiveV2Applied: sanitizeSupplyPassiveV2Applied(
       rawAdmin.supplyPassiveV2Applied
     ),
+    policiesV2Applied: sanitizePoliciesV2Applied(rawAdmin.policiesV2Applied),
     showRawI18nKeys: Boolean(rawAdmin.showRawI18nKeys),
   };
-  const adminConfig = applySupplyPassiveV2Migration(
-    applyVoiceV2Migration(
-      applyEnemyLevelRangesV2Migration(
-        applyThreatReinforceOffMigration(
-          applyWpWeekMonthsV1Migration(
-            applyMerchantEventsV1Migration(
-              applyBannerDefaultsV1Migration(
-                applyEventsMonthV1Migration(
-                  applyIntelDefaultsV2Migration(
-                    applyIntelBagMigration(
-                      applyDefaultSkillMaxV30(
-                        applyDefaultSwitchesOn(rawBuiltAdminConfig)
-                      ),
-                      rawAdmin.prestage
+  const adminConfig = applyPoliciesV2Migration(
+    applySupplyPassiveV2Migration(
+      applyVoiceV2Migration(
+        applyEnemyLevelRangesV2Migration(
+          applyThreatReinforceOffMigration(
+            applyWpWeekMonthsV1Migration(
+              applyMerchantEventsV1Migration(
+                applyBannerDefaultsV1Migration(
+                  applyEventsMonthV1Migration(
+                    applyIntelDefaultsV2Migration(
+                      applyIntelBagMigration(
+                        applyDefaultSkillMaxV30(
+                          applyDefaultSwitchesOn(rawBuiltAdminConfig)
+                        ),
+                        rawAdmin.prestage
+                      )
                     )
                   )
                 )

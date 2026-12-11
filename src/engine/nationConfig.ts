@@ -4,6 +4,8 @@ import {
 } from '../data/managerEffects';
 import type {
   BattleKind,
+  EnemyLeaderPolicyProfile,
+  FleetPosture,
   IntelFeatureKey,
   NationBaseAidConfig,
   NationBattleFundConfig,
@@ -32,6 +34,7 @@ import type {
   NationWithdrawConfig,
   NationWpExchangeConfig,
   NationWpExchangeQuotaRule,
+  PolicyGroup,
 } from '../types/game';
 
 const BATTLE_FUND_KINDS: readonly BattleKind[] = [
@@ -228,33 +231,138 @@ export const DEFAULT_NATION_CONFIG: NationConfig = {
   },
   ledgerSize: 50,
   policies: {
-    slots: 2,
+    postureSlots: 2,
+    domesticSlots: 2,
+    slots: 4,
+    autoOffensiveAvgPct: 50,
     list: [
+      // Tư thế (posture)
+      {
+        id: 'tong_tien_cong',
+        nameVi: 'Tổng tiến công',
+        nameEn: 'All-Out Offensive',
+        group: 'posture',
+        conflictsWith: ['phong_thu_chieu_sau', 'phat_trien_hoa_binh'],
+        downsideVi: 'Tăng rank Cảnh giác x0,75; Thu nhập căn cứ -10%',
+        downsideEn: 'Vigilance rank gain x0.75; Base income -10%',
+        fleetPosture: 'attack',
+        effects: [
+          { key: 'rankMult_si_khi', value: 150 },
+          { key: 'atkPctAssault', value: 5 },
+          { key: 'siegeDealtPct', value: 15 },
+          { key: 'commitShiftAll_assault', value: 30 },
+          { key: 'commitShiftAll_defend', value: -20 },
+          { key: 'commitShiftAll_patrol', value: -10 },
+          { key: 'rankMult_canh_giac', value: 75 },
+          { key: 'incomePct', value: -10 },
+        ],
+      },
+      {
+        id: 'phong_thu_chieu_sau',
+        nameVi: 'Phòng thủ chiều sâu',
+        nameEn: 'Defense in Depth',
+        group: 'posture',
+        conflictsWith: ['tong_tien_cong'],
+        downsideVi: 'Tăng rank Sĩ khí x0,75; ATK khi công -5%',
+        downsideEn: 'Morale rank gain x0.75; Assault ATK -5%',
+        fleetPosture: 'defend',
+        effects: [
+          { key: 'rankMult_canh_giac', value: 150 },
+          { key: 'rankMult_cong_su', value: 150 },
+          { key: 'siegeTakenPct', value: -10 },
+          { key: 'defPctOwnBases', value: 5 },
+          { key: 'commitShiftAll_defend', value: 20 },
+          { key: 'commitShiftAll_assault', value: -20 },
+          { key: 'rankMult_si_khi', value: 75 },
+          { key: 'atkPctAssault', value: -5 },
+        ],
+      },
+      {
+        id: 'canh_gioi_bien_phong',
+        nameVi: 'Cảnh giới biên phòng',
+        nameEn: 'Border Watch',
+        group: 'posture',
+        conflictsWith: [],
+        downsideVi: 'Phí duy trì đồn trú +10%',
+        downsideEn: 'Garrison upkeep +10%',
+        fleetPosture: 'border',
+        effects: [
+          { key: 'rankMult_tuan_phong', value: 125 },
+          { key: 'rankMult_canh_giac', value: 125 },
+          { key: 'raidWarnDays', value: 1 },
+          { key: 'raidChancePct', value: -10 },
+          { key: 'commitShiftAll_defend', value: 10 },
+          { key: 'commitShiftAll_assault', value: -10 },
+          { key: 'garrisonUpkeepPct', value: 10 },
+        ],
+      },
+      {
+        id: 'phat_trien_hoa_binh',
+        nameVi: 'Phát triển hòa bình',
+        nameEn: 'Peaceful Development',
+        group: 'posture',
+        conflictsWith: ['tong_tien_cong'],
+        downsideVi: 'Tăng rank Sĩ khí x0,5; ATK khi công -5%; Ngân sách huy động -30',
+        downsideEn: 'Morale rank gain x0.5; Assault ATK -5%; Commit budget -30',
+        fleetPosture: 'reserve',
+        effects: [
+          { key: 'incomePct', value: 15 },
+          { key: 'buildTimePct', value: -15 },
+          { key: 'popGrowthPct', value: 10 },
+          { key: 'tensionRatePct', value: -20 },
+          { key: 'commitBudgetDelta', value: -30 },
+          { key: 'rankMult_si_khi', value: 50 },
+          { key: 'atkPctAssault', value: -5 },
+        ],
+      },
+      // Nội chính (domestic)
       {
         id: 'tong_dong_vien',
         nameVi: 'Tổng động viên',
         nameEn: 'Total Mobilization',
+        group: 'domestic',
+        conflictsWith: [],
+        downsideVi: 'Thu nhập căn cứ -10%',
+        downsideEn: 'Base income -10%',
         effects: [
           { key: 'recruitCostPct', value: -50 },
           { key: 'incomePct', value: -10 },
+          { key: 'rankMult_canh_giac', value: 150 },
+          { key: 'rankMult_hau_thuan', value: 150 },
+          { key: 'commitBudgetDelta', value: 20 },
         ],
       },
       {
         id: 'uu_tien_kinh_te',
         nameVi: 'Ưu tiên kinh tế',
         nameEn: 'Economy First',
+        group: 'domestic',
+        conflictsWith: [],
+        downsideVi: 'Tốc độ căng thẳng +10%; Ngân sách huy động -20',
+        downsideEn: 'Tension rate +10%; Commit budget -20',
         effects: [
           { key: 'incomePct', value: 10 },
           { key: 'tensionRatePct', value: 10 },
+          { key: 'rankMult_tiep_te', value: 125 },
+          { key: 'commitBudgetDelta', value: -20 },
         ],
       },
       {
         id: 'tang_cuong_tuan_tra',
         nameVi: 'Tăng cường tuần tra',
         nameEn: 'Stepped-up Patrols',
+        group: 'domestic',
+        conflictsWith: [],
+        downsideVi: 'Phí duy trì đồn trú +15%; Huy động công -20',
+        downsideEn: 'Garrison upkeep +15%; Assault commit -20',
         effects: [
-          { key: 'presencePct', value: 25 },
-          { key: 'pirateUnansweredPct', value: -50 },
+          { key: 'rankMult_tuan_phong', value: 150 },
+          { key: 'rankMult_truy_quet', value: 150 },
+          { key: 'commitShiftAll_assault', value: -20 },
+          { key: 'commitShiftAll_patrol', value: 10 },
+          { key: 'commitShiftAll_pirate', value: 10 },
+          { key: 'securityPresencePct', value: 25 },
+          { key: 'pirateUnansweredPenaltyPct', value: -50 },
           { key: 'garrisonUpkeepPct', value: 15 },
         ],
       },
@@ -262,6 +370,10 @@ export const DEFAULT_NATION_CONFIG: NationConfig = {
         id: 'mo_cua_nhap_cu',
         nameVi: 'Mở cửa nhập cư',
         nameEn: 'Open Immigration',
+        group: 'domestic',
+        conflictsWith: [],
+        downsideVi: 'Hao tiếp tế +10%',
+        downsideEn: 'Supply decay +10%',
         effects: [
           { key: 'attractionPct', value: 50 },
           { key: 'supplyDecayPct', value: 10 },
@@ -273,11 +385,16 @@ export const DEFAULT_NATION_CONFIG: NationConfig = {
     proposeEveryMonths: 3,
     voteDays: 3,
     domainLikes: {
-      military: ['tong_dong_vien', 'tang_cuong_tuan_tra'],
-      economy: ['uu_tien_kinh_te'],
-      logistics: ['tang_cuong_tuan_tra'],
-      civil: ['mo_cua_nhap_cu'],
-      intel: ['tang_cuong_tuan_tra'],
+      military: [
+        'tong_tien_cong',
+        'phong_thu_chieu_sau',
+        'tong_dong_vien',
+        'tang_cuong_tuan_tra',
+      ],
+      economy: ['phat_trien_hoa_binh', 'uu_tien_kinh_te'],
+      logistics: ['phong_thu_chieu_sau', 'tang_cuong_tuan_tra'],
+      civil: ['phat_trien_hoa_binh', 'mo_cua_nhap_cu'],
+      intel: ['canh_gioi_bien_phong', 'tang_cuong_tuan_tra'],
     },
   },
   enemy: {
@@ -311,6 +428,28 @@ export const DEFAULT_NATION_CONFIG: NationConfig = {
         { key: 'incomePct', value: 5 },
         { key: 'defPct', value: 5 },
       ],
+    },
+    policyProfiles: {
+      'l1-varnus': {
+        specialty: ['tong_tien_cong', 'tong_dong_vien'],
+        never: ['phat_trien_hoa_binh', 'phong_thu_chieu_sau', 'mo_cua_nhap_cu'],
+        specialtyMultPct: 125,
+      },
+      'l2-seraphine': {
+        specialty: ['phong_thu_chieu_sau', 'canh_gioi_bien_phong'],
+        never: ['tong_tien_cong', 'mo_cua_nhap_cu'],
+        specialtyMultPct: 125,
+      },
+      'l3-morgana': {
+        specialty: ['uu_tien_kinh_te', 'phat_trien_hoa_binh'],
+        never: ['tong_dong_vien', 'tong_tien_cong'],
+        specialtyMultPct: 125,
+      },
+      'l4-evangeline': {
+        specialty: ['tang_cuong_tuan_tra', 'mo_cua_nhap_cu'],
+        never: [],
+        specialtyMultPct: 125,
+      },
     },
   },
   managerEffects: cloneManagerEffectsTable(DEFAULT_MANAGER_EFFECTS),
@@ -363,8 +502,28 @@ function clonePolicyList(list: readonly NationPolicyDef[]): NationPolicyDef[] {
     id: p.id,
     nameVi: p.nameVi,
     nameEn: p.nameEn,
+    ...(p.group ? { group: p.group } : {}),
+    ...(Array.isArray(p.conflictsWith) ? { conflictsWith: [...p.conflictsWith] } : {}),
+    ...(p.downsideVi !== undefined ? { downsideVi: p.downsideVi } : {}),
+    ...(p.downsideEn !== undefined ? { downsideEn: p.downsideEn } : {}),
+    ...(p.fleetPosture ? { fleetPosture: p.fleetPosture } : {}),
     effects: cloneEffects(p.effects),
   }));
+}
+
+function clonePolicyProfiles(
+  profiles?: Record<string, EnemyLeaderPolicyProfile>
+): Record<string, EnemyLeaderPolicyProfile> {
+  const src = profiles ?? DEFAULT_NATION_CONFIG.enemy.policyProfiles ?? {};
+  const out: Record<string, EnemyLeaderPolicyProfile> = {};
+  for (const [leaderId, prof] of Object.entries(src)) {
+    out[leaderId] = {
+      specialty: [...(prof.specialty ?? [])],
+      never: [...(prof.never ?? [])],
+      specialtyMultPct: prof.specialtyMultPct ?? 125,
+    };
+  }
+  return out;
 }
 
 function cloneDoctrines(
@@ -399,7 +558,13 @@ export function cloneNationConfig(
     withdraw: { ...cfg.withdraw },
     ledgerSize: cfg.ledgerSize,
     policies: {
+      postureSlots: cfg.policies.postureSlots ?? DEFAULT_NATION_CONFIG.policies.postureSlots,
+      domesticSlots: cfg.policies.domesticSlots ?? DEFAULT_NATION_CONFIG.policies.domesticSlots,
       slots: cfg.policies.slots,
+      autoOffensiveAvgPct:
+        cfg.policies.autoOffensiveAvgPct ??
+        DEFAULT_NATION_CONFIG.policies.autoOffensiveAvgPct ??
+        50,
       list: clonePolicyList(cfg.policies.list),
     },
     council: {
@@ -412,6 +577,7 @@ export function cloneNationConfig(
       namePool: [...cfg.enemy.namePool],
       weights: { ...cfg.enemy.weights },
       doctrines: cloneDoctrines(cfg.enemy.doctrines),
+      policyProfiles: clonePolicyProfiles(cfg.enemy.policyProfiles),
     },
     managerEffects: cloneManagerEffectsTable(
       cfg.managerEffects ?? DEFAULT_MANAGER_EFFECTS
@@ -569,13 +735,53 @@ function sanitizeManagerEffectRows(
   return out;
 }
 
+const VALID_POLICY_GROUPS: ReadonlySet<PolicyGroup> = new Set([
+  'posture',
+  'domestic',
+]);
+
+const VALID_FLEET_POSTURES: ReadonlySet<FleetPosture> = new Set([
+  'attack',
+  'defend',
+  'border',
+  'reserve',
+]);
+
+function sanitizeStringIdList(raw: unknown, fallback: readonly string[]): string[] {
+  if (!Array.isArray(raw)) return [...fallback];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of raw) {
+    if (typeof item !== 'string') continue;
+    const clean = item.trim();
+    if (!clean || seen.has(clean)) continue;
+    seen.add(clean);
+    out.push(clean);
+  }
+  return out;
+}
+
 function sanitizePolicies(raw: unknown): NationPoliciesConfig {
   const def = DEFAULT_NATION_CONFIG.policies;
   const r = raw && typeof raw === 'object' ? (raw as Partial<NationPoliciesConfig>) : {};
-  const slots = clampInt(r.slots, def.slots, 0);
+  const postureSlots = clampInt(r.postureSlots, def.postureSlots, 0);
+  const domesticSlots = clampInt(r.domesticSlots, def.domesticSlots, 0);
+  const slots =
+    r.slots !== undefined
+      ? clampInt(r.slots, postureSlots + domesticSlots, 0)
+      : postureSlots + domesticSlots;
+  const autoOffensiveAvgPct = clampFloat(
+    r.autoOffensiveAvgPct,
+    def.autoOffensiveAvgPct ?? 50,
+    0,
+    100
+  );
   if (!Array.isArray(r.list)) {
     return {
+      postureSlots,
+      domesticSlots,
       slots,
+      autoOffensiveAvgPct,
       list: clonePolicyList(def.list),
     };
   }
@@ -590,29 +796,43 @@ function sanitizePolicies(raw: unknown): NationPoliciesConfig {
     if (!id || seen.has(id)) continue;
     seen.add(id);
     const matchedDef = defById.get(id);
-    let effects = sanitizeEffects(row.effects, matchedDef?.effects ?? []);
-    if (
-      id === 'tang_cuong_tuan_tra' &&
-      effects.some((e) => e.key === 'securityDeltaPerUpdate') &&
-      !effects.some((e) => e.key === 'presencePct' || e.key === 'pirateUnansweredPct')
-    ) {
-      effects = effects.flatMap((e) =>
-        e.key === 'securityDeltaPerUpdate'
-          ? [
-              { key: 'presencePct', value: 25 },
-              { key: 'pirateUnansweredPct', value: -50 },
-            ]
-          : [e]
-      );
-    }
+    const effects = sanitizeEffects(row.effects, matchedDef?.effects ?? []);
+    const group: PolicyGroup =
+      typeof row.group === 'string' &&
+      VALID_POLICY_GROUPS.has(row.group as PolicyGroup)
+        ? (row.group as PolicyGroup)
+        : matchedDef?.group ?? 'domestic';
+    const conflictsWith = sanitizeStringIdList(
+      row.conflictsWith,
+      matchedDef?.conflictsWith ?? []
+    );
+    const downsideVi =
+      typeof row.downsideVi === 'string'
+        ? row.downsideVi
+        : matchedDef?.downsideVi;
+    const downsideEn =
+      typeof row.downsideEn === 'string'
+        ? row.downsideEn
+        : matchedDef?.downsideEn;
+    const fleetPosture: FleetPosture | undefined =
+      typeof row.fleetPosture === 'string' &&
+      VALID_FLEET_POSTURES.has(row.fleetPosture as FleetPosture)
+        ? (row.fleetPosture as FleetPosture)
+        : matchedDef?.fleetPosture;
+
     list.push({
       id,
       nameVi: cleanString(row.nameVi, matchedDef?.nameVi ?? id),
       nameEn: cleanString(row.nameEn, matchedDef?.nameEn ?? id),
+      group,
+      conflictsWith,
+      ...(downsideVi !== undefined ? { downsideVi } : {}),
+      ...(downsideEn !== undefined ? { downsideEn } : {}),
+      ...(fleetPosture !== undefined ? { fleetPosture } : {}),
       effects,
     });
   }
-  return { slots, list };
+  return { postureSlots, domesticSlots, slots, autoOffensiveAvgPct, list };
 }
 
 function sanitizeEnemyWeights(raw: unknown): NationEnemyWeightsConfig {
@@ -995,6 +1215,39 @@ export function sanitizeNationConfig(raw?: unknown): NationConfig {
     doctrines[leaderId.trim()] = sanitizeEffects(rawEffects, []);
   }
 
+  const policyProfiles: Record<string, EnemyLeaderPolicyProfile> = {};
+  const rawProfiles =
+    rawEnemy.policyProfiles && typeof rawEnemy.policyProfiles === 'object'
+      ? (rawEnemy.policyProfiles as Record<string, unknown>)
+      : {};
+  const defProfiles = def.enemy.policyProfiles ?? {};
+  const sanitizeOneProfile = (
+    rawProf: unknown,
+    fallback?: EnemyLeaderPolicyProfile
+  ): EnemyLeaderPolicyProfile => {
+    const p =
+      rawProf && typeof rawProf === 'object'
+        ? (rawProf as Partial<EnemyLeaderPolicyProfile>)
+        : {};
+    return {
+      specialty: sanitizeStringIdList(p.specialty, fallback?.specialty ?? []),
+      never: sanitizeStringIdList(p.never, fallback?.never ?? []),
+      specialtyMultPct: clampFloat(
+        p.specialtyMultPct,
+        fallback?.specialtyMultPct ?? 125,
+        0
+      ),
+    };
+  };
+  for (const [leaderId, defProf] of Object.entries(defProfiles)) {
+    policyProfiles[leaderId] = sanitizeOneProfile(rawProfiles[leaderId], defProf);
+  }
+  for (const [leaderId, rawProf] of Object.entries(rawProfiles)) {
+    const cleanId = leaderId.trim();
+    if (!cleanId || cleanId in policyProfiles) continue;
+    policyProfiles[cleanId] = sanitizeOneProfile(rawProf);
+  }
+
   const enemy: NationEnemyConfig = {
     namePool,
     voidNickname: cleanString(rawEnemy.voidNickname, def.enemy.voidNickname),
@@ -1013,6 +1266,7 @@ export function sanitizeNationConfig(raw?: unknown): NationConfig {
       0
     ),
     doctrines,
+    policyProfiles,
   };
 
   const rawManagerEffects =

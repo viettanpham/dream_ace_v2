@@ -318,8 +318,12 @@ describe('BR-9: SECURITY v2 monthly formula, 5 bands migration, policy & v1 fall
       baseStates,
       lastSecurityRolloverMonth: 0,
       nationPolicies: {
-        slots: ['tang_cuong_tuan_tra'],
-        manual: [true],
+        slots: {
+          posture: [null, null],
+          domestic: ['tang_cuong_tuan_tra', null],
+          manualPosture: [false, false],
+          manualDomestic: [true, false],
+        },
       },
     };
 

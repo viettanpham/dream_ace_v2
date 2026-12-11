@@ -48,6 +48,7 @@ import { NPC_BUFF_CARD_KINDS, rollNpcBuffCards } from './buffCards';
 import { isSectorBossActive } from './capitalGuardian';
 import { rollChiVienForBattle } from './chiVien';
 import { buildCombatUnit } from './combatStats';
+import { getPolicyEffectSum } from './nationPolicies';
 import { getValidEnemyTargets } from './combatTargeting';
 import { createRoundHpSnapshot, sortTurnOrder } from './combatTurnOrder';
 import { nextId, randomItem } from './combatUtil';
@@ -204,6 +205,56 @@ function mergeBaseDefenseIntoEventMods(
   };
 }
 
+export interface BattlePolicySideBonus {
+  atkPct: number;
+  defPct: number;
+}
+
+/**
+ * BR-14 ITEM 2: Computes active national policy battle bonuses for a side:
+ * - atkPctAssault: applied to the assaulting side (ally in 'assault', enemy in 'defend')
+ * - defPctOwnBases: applied to the holder side when fighting at its own base
+ */
+export function getBattlePolicySideBonus(
+  pilot: PilotAccount,
+  sectorId: string,
+  battleKind: BattleKind,
+  side: 'ally' | 'enemy',
+  adminConfig?: Partial<AdminConfig>
+): BattlePolicySideBonus {
+  const nationCfg = adminConfig?.nation;
+  const faction: 'allied' | 'hostile' = side === 'ally' ? 'allied' : 'hostile';
+  const holderFaction = getSectorFaction(pilot, sectorId);
+
+  let atkPct = 0;
+  if (
+    (side === 'ally' && battleKind === 'assault') ||
+    (side === 'enemy' && battleKind === 'defend')
+  ) {
+    atkPct = getPolicyEffectSum(pilot, faction, 'atkPctAssault', nationCfg);
+  }
+
+  let defPct = 0;
+  if (holderFaction === faction) {
+    defPct = getPolicyEffectSum(pilot, faction, 'defPctOwnBases', nationCfg);
+  }
+
+  return { atkPct, defPct };
+}
+
+function mergePolicyIntoEventMods(
+  baseMods: BattleUnitEventModifiers | undefined,
+  bonus: BattlePolicySideBonus
+): BattleUnitEventModifiers | undefined {
+  if (bonus.atkPct === 0 && bonus.defPct === 0) return baseMods;
+  const prev = baseMods ?? ZERO_BATTLE_UNIT_EVENT_MODIFIERS;
+  return {
+    ...prev,
+    damagePct: prev.damagePct + bonus.atkPct,
+    defPct: prev.defPct + bonus.defPct,
+  };
+}
+
 function mergeBaseBuffsIntoEventMods(
   baseMods: BattleUnitEventModifiers | undefined,
   buffMods: BattleBaseBuffMods | null,
@@ -312,15 +363,35 @@ export function createInitialBattleState(
           adminConfig?.baseCapture
         )
       : null;
-  const allyEventMods = mergeBaseBuffsIntoEventMods(
-    mergeBaseDefenseIntoEventMods(rawAllyEventMods, baseDefenseBonus, 'ally'),
-    baseBuffMods,
-    'ally'
+  const allyPolicyBonus = getBattlePolicySideBonus(
+    pilot,
+    sector.id,
+    resolvedKind,
+    'ally',
+    adminConfig
   );
-  const enemyEventMods = mergeBaseBuffsIntoEventMods(
-    mergeBaseDefenseIntoEventMods(rawEnemyEventMods, baseDefenseBonus, 'enemy'),
-    baseBuffMods,
-    'enemy'
+  const enemyPolicyBonus = getBattlePolicySideBonus(
+    pilot,
+    sector.id,
+    resolvedKind,
+    'enemy',
+    adminConfig
+  );
+  const allyEventMods = mergePolicyIntoEventMods(
+    mergeBaseBuffsIntoEventMods(
+      mergeBaseDefenseIntoEventMods(rawAllyEventMods, baseDefenseBonus, 'ally'),
+      baseBuffMods,
+      'ally'
+    ),
+    allyPolicyBonus
+  );
+  const enemyEventMods = mergePolicyIntoEventMods(
+    mergeBaseBuffsIntoEventMods(
+      mergeBaseDefenseIntoEventMods(rawEnemyEventMods, baseDefenseBonus, 'enemy'),
+      baseBuffMods,
+      'enemy'
+    ),
+    enemyPolicyBonus
   );
   const formationConfig = sanitizeFormationConfig(
     (adminConfig?.formation ?? adminConfig) as Record<string, unknown> | undefined

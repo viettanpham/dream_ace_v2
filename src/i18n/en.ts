@@ -5418,13 +5418,20 @@ export const EN_TRANSLATIONS = {
   'command.infoDialog.statusContested': 'Contested',
   'command.infoDialog.statusPirate': 'Pirates',
   'command.infoDialog.statusRaid': 'Raid',
+  'worldNews.policy_applied': '{name} applied',
   'worldNews.policy_council':
-    'New policy: {name} (council {votesFor}/{votesAgainst})',
-  'worldNews.policy_commander': 'New policy: {name} (commander)',
-  'worldNews.policy_auto': 'New policy: {name} (auto)',
+    '{name} applied (council {votesFor}/{votesAgainst})',
+  'worldNews.policy_commander': '{name} applied (commander)',
+  'worldNews.policy_auto': '{name} applied',
   'worldNews.policy_cleared': 'Cleared policy slot {slot}',
   'command.tab.policy': 'Policies',
   'command.policy.activeTitle': 'Active policies ({used}/{total})',
+  'command.policy.groupPosture': 'Posture ({total} slots)',
+  'command.policy.groupDomestic': 'Domestic ({total} slots)',
+  'command.policy.groupTag.posture': 'Posture',
+  'command.policy.groupTag.domestic': 'Domestic',
+  'command.policy.downsideLabel': 'Downside',
+  'command.policy.conflictWith': 'Conflicts with {name}',
   'command.policy.cardTitle': 'Active policy {num}',
   'command.policy.modeAuto': 'Auto',
   'command.policy.modeManual': 'Manual',
@@ -5443,6 +5450,8 @@ export const EN_TRANSLATIONS = {
   'command.policy.reason.switch_off': 'Feature is not enabled',
   'command.policy.reason.invalid_slot': 'Invalid policy slot',
   'command.policy.reason.invalid_policy': 'Invalid policy',
+  'command.policy.reason.wrong_group': 'Policy does not belong to this group',
+  'command.policy.reason.conflict': 'Conflicts with {name}',
   'command.policy.reason.duplicate_policy': 'This policy is already active',
   'command.policy.councilTitle': 'Council ({count} active base managers)',
   'command.policy.proposalLine':
@@ -5456,6 +5465,8 @@ export const EN_TRANSLATIONS = {
   'command.policy.supportBtn': 'Support',
   'command.policy.noProposal': 'No open proposal',
   'command.policy.nextProposal': 'Next proposal: month {month}',
+  'worldNews.enemy_leader_elected_profile':
+    '{faction} elected {leader}: specialty {specialty}, never uses {never}',
   'worldNews.enemy_leader_reelected':
     '{faction}: {title} {leader} re-elected (Approval {approval})',
   'worldNews.enemy_leader_replaced':
@@ -5620,6 +5631,19 @@ export const EN_TRANSLATIONS = {
 
   'admin.nation.policies.slots': 'Max concurrent policy slots',
   'admin.nation.policies.slotsEx': '{slots} = max {slots} active policies at once',
+  'admin.nation.policies.postureSlots': 'Posture slots',
+  'admin.nation.policies.postureSlotsEx': '{slots} = max {slots} active Posture policies at once',
+  'admin.nation.policies.domesticSlots': 'Domestic slots',
+  'admin.nation.policies.domesticSlotsEx': '{slots} = max {slots} active Domestic policies at once',
+  'admin.nation.policies.autoOffensiveAvgPct': 'Auto All-Out Offensive threshold (%)',
+  'admin.nation.policies.autoOffensiveAvgPctEx':
+    'Auto-picks All-Out Offensive when an adjacent enemy base avg(HP%, shield%) < {pct}%',
+  'admin.nation.policies.groupLabel': 'Group',
+  'admin.nation.policies.groupPosture': 'Posture',
+  'admin.nation.policies.groupDomestic': 'Domestic',
+  'admin.nation.policies.downsideViLabel': 'Downside (VI)',
+  'admin.nation.policies.downsideEnLabel': 'Downside (EN)',
+  'admin.nation.policies.conflictsLabel': 'Conflicts with',
   'admin.nation.policies.colName': 'Name (VI / EN)',
   'admin.nation.policies.colEffects': 'Effects',
   'admin.nation.policies.colActions': 'Del',
@@ -5630,6 +5654,14 @@ export const EN_TRANSLATIONS = {
   'admin.nation.policies.deletePolicyLabel': 'Delete policy',
   'admin.nation.policies.newPolicyVi': 'New policy {n}',
   'admin.nation.policies.newPolicyEn': 'New policy {n}',
+  'admin.nation.enemyProfiles.title': 'Enemy leader policy profiles',
+  'admin.nation.enemyProfiles.desc':
+    'Configure specialty policies (scaled effects), never-used policies, and specialty multiplier per enemy leader.',
+  'admin.nation.enemyProfiles.specialty': 'Specialty',
+  'admin.nation.enemyProfiles.never': 'Never used',
+  'admin.nation.enemyProfiles.multPct': 'Specialty multiplier (%)',
+  'admin.nation.enemyProfiles.multPctEx':
+    '{pct}% = specialty policy effects scaled by x{mult}',
 
   'admin.nation.council.proposeEveryMonths': 'Proposal cadence (months)',
   'admin.nation.council.proposeEveryMonthsEx':
