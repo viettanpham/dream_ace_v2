@@ -43,6 +43,12 @@ import {
   sanitizeBaseEffectRows,
   sumEffectRows,
 } from './baseEffects';
+import {
+  recoverPoolForDay,
+  recoverSpareSlotsForDay,
+  sanitizeRecoveryPool,
+  sanitizeSpareDamagedUntil,
+} from './gearRecovery';
 import { refreshBaseMissionsForDay } from './baseMissions';
 import { getBaseModifiers } from './baseModifiers';
 import {
@@ -116,20 +122,7 @@ function mulberry32(seed: number): () => number {
 }
 
 function sanitizeGarrisonState(raw: unknown): BaseLifeGarrisonState {
-  const src =
-    raw && typeof raw === 'object'
-      ? (raw as Partial<BaseLifeGarrisonState>)
-      : {};
-  const ready =
-    typeof src.ready === 'number' && Number.isFinite(src.ready)
-      ? Math.max(0, Math.round(src.ready))
-      : 0;
-  const damagedUntil = Array.isArray(src.damagedUntil)
-    ? src.damagedUntil
-        .filter((d): d is number => typeof d === 'number' && Number.isFinite(d) && d >= 0)
-        .map((d) => Math.floor(d))
-    : [];
-  return { ready, damagedUntil };
+  return sanitizeRecoveryPool(raw);
 }
 
 function sanitizeBuildingStates(raw: unknown): BaseLifeBuildingState[] {
@@ -442,6 +435,10 @@ export function sanitizeBaseLifeState(
     ...(() => {
       const cleanRes = sanitizeForceCommitReservations(src.reservations);
       return cleanRes ? { reservations: cleanRes } : {};
+    })(),
+    ...(() => {
+      const cleanSpareDmg = sanitizeSpareDamagedUntil(src.spareDamagedUntil);
+      return cleanSpareDmg ? { spareDamagedUntil: cleanSpareDmg } : {};
     })(),
     buildings: sanitizeBuildingStates(src.buildings),
     lastUpdateDay,
@@ -1034,21 +1031,7 @@ function repairPool(
   pool: BaseLifeGarrisonState,
   day: number
 ): BaseLifeGarrisonState {
-  if (pool.damagedUntil.length === 0) return pool;
-  let repaired = 0;
-  const remaining: number[] = [];
-  for (const untilDay of pool.damagedUntil) {
-    if (untilDay <= day) {
-      repaired += 1;
-    } else {
-      remaining.push(untilDay);
-    }
-  }
-  if (repaired === 0) return pool;
-  return {
-    ready: pool.ready + repaired,
-    damagedUntil: remaining,
-  };
+  return recoverPoolForDay(pool, day);
 }
 
 export interface LifeUpdateResult {
@@ -1714,19 +1697,29 @@ export function runLifeUpdate(
       left: prevPopMonth.left + popStep.left,
     };
 
+    const nextSpareDamagedUntil = recoverSpareSlotsForDay(
+      lifeWithDoneBuilds.spareDamagedUntil,
+      safeDay
+    );
+    const baseAfterRepairs: BaseLifeState = {
+      ...lifeWithDoneBuilds,
+      pop: nextPop,
+      popCarry: popStep.popCarry,
+      popMonth: nextPopMonth,
+      supply: nextSupply,
+      garrison: nextGarrison,
+      support: nextSupport,
+      ...(repairedLocal ? { localSquad: repairedLocal } : {}),
+      ...(repairedPatrol ? { patrolSquad: repairedPatrol } : {}),
+      lastUpdateDay: safeDay,
+    };
+    if (nextSpareDamagedUntil) {
+      baseAfterRepairs.spareDamagedUntil = nextSpareDamagedUntil;
+    } else {
+      delete baseAfterRepairs.spareDamagedUntil;
+    }
     const grownLife = syncBaseSquadGrowth(
-      {
-        ...lifeWithDoneBuilds,
-        pop: nextPop,
-        popCarry: popStep.popCarry,
-        popMonth: nextPopMonth,
-        supply: nextSupply,
-        garrison: nextGarrison,
-        support: nextSupport,
-        ...(repairedLocal ? { localSquad: repairedLocal } : {}),
-        ...(repairedPatrol ? { patrolSquad: repairedPatrol } : {}),
-        lastUpdateDay: safeDay,
-      },
+      baseAfterRepairs,
       node,
       forceCommitCfg,
       baseTypesCfg

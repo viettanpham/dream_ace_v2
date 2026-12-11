@@ -296,6 +296,11 @@ import {
   sanitizeForceCommitConfig,
   sanitizeNationForceCommit,
 } from './forceCommit';
+import {
+  cloneGearRecoveryConfig,
+  DEFAULT_GEAR_RECOVERY_CONFIG,
+  sanitizeGearRecoveryConfig,
+} from './gearRecovery';
 import { getBaseModifiers } from './baseModifiers';
 import { sanitizePilotManagers } from './managers';
 import {
@@ -1149,6 +1154,7 @@ export function createDefaultAdminConfig(): AdminConfig {
     baseBuffs: cloneBaseBuffsConfig(DEFAULT_BASE_BUFFS_CONFIG),
     baseCapture: cloneBaseCaptureConfig(DEFAULT_BASE_CAPTURE_CONFIG),
     forceCommit: cloneForceCommitConfig(DEFAULT_FORCE_COMMIT_CONFIG),
+    gearRecovery: cloneGearRecoveryConfig(DEFAULT_GEAR_RECOVERY_CONFIG),
     buffCards: cloneBuffCardsConfig(DEFAULT_BUFF_CARDS_CONFIG),
     npcBuffCards: cloneNpcBuffCardsConfig(DEFAULT_NPC_BUFF_CARDS_CONFIG),
     voice: cloneVoiceConfig(),
@@ -2344,6 +2350,7 @@ export function migrateSaveData(
     baseBuffs: sanitizeBaseBuffsConfig(rawAdmin.baseBuffs),
     baseCapture: sanitizeBaseCaptureConfig(rawAdmin.baseCapture),
     forceCommit: sanitizeForceCommitConfig(rawAdmin.forceCommit),
+    gearRecovery: sanitizeGearRecoveryConfig(rawAdmin.gearRecovery),
     buffCards: sanitizeBuffCardsConfig(rawAdmin.buffCards),
     npcBuffCards: sanitizeNpcBuffCardsConfig(rawAdmin.npcBuffCards),
     voice: sanitizeVoiceConfig(rawAdmin.voice as AdminConfig['voice']),

@@ -78,6 +78,22 @@ export const DEFAULT_BASE_BUILDINGS: readonly BaseLifeBuildingDef[] = [
       { supportBarracks: 5 },
     ],
   },
+  {
+    id: 'ben_gear_du_phong',
+    nameVi: 'Bến GEAR dự phòng',
+    nameEn: 'Spare GEAR Dock',
+    maxLevel: 15,
+    minTier: 1,
+    capitalOnly: false,
+    notForCapital: false,
+    costByLevel: [
+      3000, 6000, 12000, 18000, 24000, 30000, 36000, 42000, 48000, 54000,
+      60000, 66000, 72000, 78000, 84000,
+    ],
+    effectsByLevel: Array.from({ length: 15 }, (_, idx) => ({
+      spareGearSlots: idx + 1,
+    })),
+  },
 ];
 
 export const DEFAULT_PREBUILT_BY_TIER: BaseLifePrebuiltByTier = {
@@ -97,6 +113,7 @@ const BUILDING_EFFECT_KEYS: readonly (keyof BaseLifeBuildingEffects)[] = [
   'tierUp',
   'supportBarracks',
   'supportSlots',
+  'spareGearSlots',
   'incomePct',
   'popGrowthPct',
   'attractionPct',
@@ -240,6 +257,22 @@ export function sanitizeBaseBuildingCatalog(raw: unknown): BaseLifeBuildingDef[]
       effectsByLevel,
     };
     cleaned.push(row);
+  }
+
+  if (
+    cleaned.length > 0 &&
+    !seen.has('ben_gear_du_phong') &&
+    seen.has('khu_dan_cu') &&
+    seen.has('ben_tau')
+  ) {
+    const spareDef = byDefaultId.get('ben_gear_du_phong');
+    if (spareDef) {
+      cleaned.push({
+        ...spareDef,
+        costByLevel: [...spareDef.costByLevel],
+        effectsByLevel: spareDef.effectsByLevel.map((e) => ({ ...e })),
+      });
+    }
   }
 
   return cleaned.length > 0

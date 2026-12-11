@@ -349,7 +349,7 @@ describe('CMD-1a — Bộ chỉ huy VSS screen', () => {
     expect(useGameStore.getState().selectedSectorId).toBeUndefined();
   });
 
-  it('4) BaseLinkChip navigates map + selects visible sector, disables hidden sectors, and splits news names into chips', () => {
+  it('4) BaseLinkChip splits news names into chips and opens read-only BaseInfoDialog for visible and hidden sectors', () => {
     const pilot = clonePilot(useGameStore.getState().pilot);
     const nodes = getMapNodes();
     const visibleNode = nodes.find(
@@ -403,20 +403,48 @@ describe('CMD-1a — Bộ chỉ huy VSS screen', () => {
 
     expect(hiddenChip).not.toBeNull();
     expect(hiddenChip!.textContent).toBe(getSectorName('vi', hiddenNode.id));
-    expect(hiddenChip!.disabled).toBe(true);
-    expect(hiddenChip!.getAttribute('title')).toBe('Chưa thấy căn cứ này');
+    expect(hiddenChip!.disabled).toBe(false);
 
     act(() => {
       visibleChip!.click();
     });
 
-    expect(setActiveTabSpy).toHaveBeenCalledWith('map');
-    expect(selectSectorSpy).toHaveBeenCalledWith(visibleNode.id);
-    expect(setActiveTabSpy.mock.invocationCallOrder[0]).toBeLessThan(
-      selectSectorSpy.mock.invocationCallOrder[0]
+    expect(setActiveTabSpy).not.toHaveBeenCalled();
+    expect(selectSectorSpy).not.toHaveBeenCalled();
+    expect(useGameStore.getState().activeTab).toBe('command');
+
+    const visibleDialog = container!.querySelector(
+      '[data-testid="base-info-dialog"]'
     );
-    expect(useGameStore.getState().activeTab).toBe('map');
-    expect(useGameStore.getState().selectedSectorId).toBe(visibleNode.id);
+    expect(visibleDialog).not.toBeNull();
+    expect(
+      visibleDialog!.querySelector('[data-testid="base-info-title"]')?.textContent
+    ).toContain(getSectorName('vi', visibleNode.id));
+
+    const closeBtn = visibleDialog!.querySelector(
+      '[data-testid="base-info-close"]'
+    ) as HTMLButtonElement | null;
+    expect(closeBtn).not.toBeNull();
+    act(() => {
+      closeBtn!.click();
+    });
+    expect(
+      container!.querySelector('[data-testid="base-info-dialog"]')
+    ).toBeNull();
+
+    act(() => {
+      hiddenChip!.click();
+    });
+    const hiddenDialog = container!.querySelector(
+      '[data-testid="base-info-dialog"]'
+    );
+    expect(hiddenDialog).not.toBeNull();
+    expect(
+      hiddenDialog!.querySelector('[data-testid="base-info-title"]')?.textContent
+    ).toContain(getSectorName('vi', hiddenNode.id));
+    expect(
+      hiddenDialog!.querySelector('[data-testid="base-info-no-intel"]')
+    ).not.toBeNull();
   });
 
   it('5) Nhật ký orders worldNews newest first and filters by Tập kích / Xung đột / Nhiệm vụ', () => {

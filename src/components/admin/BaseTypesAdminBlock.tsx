@@ -36,6 +36,7 @@ type EditableNumericField =
   | 'defenseSquad'
   | 'localPerMk'
   | 'patrolTypeMult'
+  | 'spareSlotMult'
   | 'hpL1'
   | 'shieldL1'
   | 'hpPerLevel'
@@ -419,6 +420,9 @@ export function BaseTypesAdminBlock({
                 {t('admin.baseTypes.col.patrolTypeMult')}
               </th>
               <th className="py-2 px-2 font-semibold whitespace-nowrap">
+                {t('admin.baseTypes.col.spareSlotMult')}
+              </th>
+              <th className="py-2 px-2 font-semibold whitespace-nowrap">
                 {t('admin.baseTypes.col.weights')}
               </th>
               <th className="py-2 px-2.5 font-semibold">
@@ -480,6 +484,9 @@ export function BaseTypesAdminBlock({
                     ×{row.patrolTypeMult}
                   </td>
                   <td className="py-2 px-2 font-mono-nums whitespace-nowrap">
+                    ×{row.spareSlotMult ?? 1}
+                  </td>
+                  <td className="py-2 px-2 font-mono-nums whitespace-nowrap">
                     {isCap
                       ? '—'
                       : `${row.genWeightNear} / ${row.genWeightMid}`}
@@ -533,6 +540,9 @@ export function BaseTypesAdminBlock({
                   </td>
                   <td className="py-2 px-2 font-mono-nums whitespace-nowrap">
                     ×{row.patrolTypeMult}
+                  </td>
+                  <td className="py-2 px-2 font-mono-nums whitespace-nowrap">
+                    ×{row.spareSlotMult ?? 1}
                   </td>
                   <td className="py-2 px-2 font-mono-nums whitespace-nowrap">
                     {`${row.genWeightNear} / ${row.genWeightMid}`}
@@ -772,6 +782,29 @@ export function BaseTypesAdminBlock({
                 {t('admin.baseTypes.ex.patrolTypeMult', {
                   mult: selectedRow.patrolTypeMult,
                   total: 20 * selectedRow.patrolTypeMult,
+                })}
+              </span>
+            </label>
+
+            <label className="space-y-1 block min-w-0">
+              <span className="text-[11px] font-semibold text-slate-200 block">
+                {t('admin.baseTypes.field.spareSlotMult')}
+              </span>
+              <input
+                type="number"
+                min={0}
+                max={999999999}
+                data-testid={`admin-base-types-edit-${selectedRow.id}-spareSlotMult`}
+                value={selectedRow.spareSlotMult ?? 1}
+                onChange={(e) =>
+                  updateSelectedNumber('spareSlotMult', e.target.value, 0)
+                }
+                className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100"
+              />
+              <span className="text-[11px] font-mono-nums text-sky-300 leading-snug block">
+                {t('admin.baseTypes.ex.spareSlotMult', {
+                  mult: selectedRow.spareSlotMult ?? 1,
+                  total: 2 * (selectedRow.spareSlotMult ?? 1),
                 })}
               </span>
             </label>

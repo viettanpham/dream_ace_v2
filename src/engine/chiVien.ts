@@ -5,10 +5,12 @@ import type {
   BaseLifeGarrisonState,
   BaseLifeState,
   BaseRuntimeState,
+  BaseTypesConfig,
   BattleChiVienEntry,
   BattleKind,
   CombatUnit,
   ForceCommitGroupId,
+  GearRecoveryConfig,
   PilotAccount,
   WorldNewsEntry,
 } from '../types/game';
@@ -27,6 +29,12 @@ import {
   setBaseGroupPool,
 } from './forceCommit';
 import { getSectorFaction, neighbours } from './frontline';
+import {
+  computeEffectiveGearRepairDays,
+  recordDestroyedInPool,
+  recordDestroyedSpares,
+  sanitizeGearRecoveryConfig,
+} from './gearRecovery';
 import { addBaseBuffEvent } from './baseBuffs';
 import { isPirateIncidentId } from './pirates';
 
@@ -361,10 +369,14 @@ export function applyPostBattleGarrisonConsequences(
   cfg: BaseLifeConfig = DEFAULT_BASE_LIFE_CONFIG,
   sourceId?: string,
   baseBuffsCfg?: Partial<import('../types/game').BaseBuffsConfig> | null,
-  forceRef?: string
+  forceRef?: string,
+  gearRecoveryCfg?: Partial<GearRecoveryConfig> | null,
+  baseTypesCfg?: Partial<BaseTypesConfig> | null
 ): PilotAccount {
   const releasedPilot = forceRef ? releaseBaseGear(pilot, forceRef) : pilot;
   if (!cfg.switches.life) return releasedPilot;
+
+  const recoveryCfg = sanitizeGearRecoveryConfig(gearRecoveryCfg);
 
   interface BucketCounts {
     sourceId: string;
@@ -372,6 +384,8 @@ export function applyPostBattleGarrisonConsequences(
     forceGroup?: ForceCommitGroupId;
     dead: number;
     alive: number;
+    spareDead: number;
+    spareAlive: number;
   }
   const countsByKey = new Map<string, BucketCounts>();
   for (const u of units) {
@@ -383,8 +397,16 @@ export function applyPostBattleGarrisonConsequences(
       forceGroup: u.forceGroup,
       dead: 0,
       alive: 0,
+      spareDead: 0,
+      spareAlive: 0,
     };
-    if (u.alive) {
+    if (u.spare) {
+      if (u.alive) {
+        entry.spareAlive += 1;
+      } else {
+        entry.spareDead += 1;
+      }
+    } else if (u.alive) {
       entry.alive += 1;
     } else {
       entry.dead += 1;
@@ -406,8 +428,8 @@ export function applyPostBattleGarrisonConsequences(
     const srcId = bucket.sourceId;
     if (bucket.side === 'ally') {
       const prev = countsBySource.get(srcId) ?? { dead: 0, alive: 0 };
-      prev.dead += bucket.dead;
-      prev.alive += bucket.alive;
+      prev.dead += bucket.dead + bucket.spareDead;
+      prev.alive += bucket.alive + bucket.spareAlive;
       countsBySource.set(srcId, prev);
     }
 
@@ -419,25 +441,28 @@ export function applyPostBattleGarrisonConsequences(
     const mods = getBaseModifiers(
       {
         baseType: node?.baseType ?? 'outpost',
+        ...(node?.baseTypeVariant ? { baseTypeVariant: node.baseTypeVariant } : {}),
         tier: life.tier,
         traits: life.traits,
         buildings: toCompletedBuildingInputs(life.buildings),
         pop: life.pop,
         effects: life.effectRows,
       },
-      cfg
+      cfg,
+      baseTypesCfg
     );
 
-    const rawRepairDays = Math.max(0, cfg.garrison.repairDays - mods.repairDaysMinus);
+    const baseRepairDays = recoveryCfg.switchOn
+      ? recoveryCfg.repairDays
+      : cfg.garrison.repairDays;
     const garrisonRepairPct = mods.extra.garrisonRepairPct ?? 0;
-    const effectiveRepairDays =
-      garrisonRepairPct !== 0
-        ? Math.max(
-            1,
-            Math.round(rawRepairDays * Math.max(0, 1 - garrisonRepairPct / 100))
-          )
-        : Math.max(0, Math.round(rawRepairDays));
+    const effectiveRepairDays = computeEffectiveGearRepairDays(
+      baseRepairDays,
+      mods.repairDaysMinus,
+      garrisonRepairPct
+    );
     const repairUntilDay = safeDay + effectiveRepairDays;
+    const restUntilDay = safeDay + recoveryCfg.pilotRestDays;
     const feePerUnit = Math.max(
       0,
       Math.round(cfg.garrison.repairFee * (1 + mods.repairFeePct / 100))
@@ -450,7 +475,75 @@ export function applyPostBattleGarrisonConsequences(
     let damagedHere = 0;
     let paidHere = 0;
 
-    if (bucket.forceGroup) {
+    if (recoveryCfg.switchOn) {
+      // BR-11: Pilot always escapes (won AND lost battles). Every destroyed regular GEAR enters
+      // parallel repair + pilot rest; destroyed spare GEAR occupies its spare slot for effectiveRepairDays (no pilot rest).
+      if (bucket.dead > 0) {
+        if (bucket.forceGroup) {
+          const grp = bucket.forceGroup;
+          const res = recordDestroyedInPool(
+            getBaseGroupPool(nextLife, grp),
+            bucket.dead,
+            repairUntilDay,
+            restUntilDay
+          );
+          if (res.affected > 0) {
+            nextLife = setBaseGroupPool(nextLife, grp, res.pool);
+            damagedHere += res.affected;
+          }
+        } else {
+          let rem = bucket.dead;
+          const garRes = recordDestroyedInPool(
+            nextLife.garrison,
+            rem,
+            repairUntilDay,
+            restUntilDay
+          );
+          rem -= garRes.affected;
+          const supRes =
+            rem > 0
+              ? recordDestroyedInPool(
+                  nextLife.support,
+                  rem,
+                  repairUntilDay,
+                  restUntilDay
+                )
+              : { pool: nextLife.support, affected: 0 };
+          const affected = garRes.affected + supRes.affected;
+          if (affected > 0) {
+            nextLife = {
+              ...nextLife,
+              garrison: garRes.pool,
+              support: supRes.pool,
+            };
+            damagedHere += affected;
+          }
+        }
+      }
+
+      if (bucket.spareDead > 0) {
+        const nextSpareDamaged = recordDestroyedSpares(
+          nextLife.spareDamagedUntil,
+          bucket.spareDead,
+          repairUntilDay
+        );
+        nextLife = {
+          ...nextLife,
+          ...(nextSpareDamaged ? { spareDamagedUntil: nextSpareDamaged } : {}),
+        };
+        damagedHere += bucket.spareDead;
+      }
+
+      if (damagedHere > 0) {
+        const totalFee = damagedHere * feePerUnit;
+        const paid = Math.min(Math.max(0, nextFund), totalFee);
+        nextFund = Math.max(0, nextFund - totalFee);
+        paidHere += paid;
+        if (nextFund !== nextLife.fund) {
+          nextLife = { ...nextLife, fund: nextFund };
+        }
+      }
+    } else if (bucket.forceGroup) {
       const grp = bucket.forceGroup;
       let pool = getBaseGroupPool(nextLife, grp);
       if (!sideWon) {

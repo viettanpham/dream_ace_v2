@@ -9,6 +9,7 @@ import {
   getEnemyIntelLevel,
   type EnemyIntelPilotSlice,
 } from '../engine/enemyFaction';
+import { sanitizeGearRecoveryConfig } from '../engine/gearRecovery';
 import { isPirateIncidentId } from '../engine/pirates';
 import {
   buildAllySupplyBagSummary,
@@ -67,6 +68,7 @@ export interface PrestageDialogProps {
   t: TranslateFn;
   onConfirm: () => void;
   onCancel?: () => void;
+  onToggleSpareGear?: (use: boolean) => void;
   pilot?: EnemyIntelPilotSlice | null;
 }
 
@@ -99,9 +101,13 @@ export function PrestageDialog({
   t,
   onConfirm,
   onCancel,
+  onToggleSpareGear,
   pilot: pilotProp,
 }: PrestageDialogProps) {
   const storePilot = useGameStore((s) => s.pilot);
+  const storeSetPrestageUseSpareGear = useGameStore(
+    (s) => s.setPrestageUseSpareGear
+  );
   const pilot = pilotProp !== undefined ? pilotProp : storePilot;
   const layoutMode = useBattleLayoutMode();
   const isPhonePortrait = layoutMode === 'phone-portrait';
@@ -862,6 +868,54 @@ export function PrestageDialog({
       </div>
     ) : null;
 
+  const useSpareGear = battle.prestage?.useSpareGear !== false;
+  const activeAllySpares = useMemo(
+    () => battle.units.filter((u) => u.side === 'ally' && u.alive && u.spare),
+    [battle.units]
+  );
+  const stashedAllySpares = battle.prestage?.stashedSpareUnits ?? [];
+  const spareGearCount = useSpareGear
+    ? activeAllySpares.length
+    : stashedAllySpares.length;
+  const spareStatPct = sanitizeGearRecoveryConfig(
+    adminConfig?.gearRecovery
+  ).spareStatPct;
+  const handleToggleSpareGear = (next: boolean) => {
+    if (onToggleSpareGear) {
+      onToggleSpareGear(next);
+    } else {
+      storeSetPrestageUseSpareGear(next);
+    }
+  };
+  const prestageSpareGearLine =
+    spareGearCount > 0 ? (
+      <div
+        data-testid="prestage-spare-gear-line"
+        className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-800/70 text-xs min-w-0"
+      >
+        <span className="text-amber-200 font-medium break-words">
+          {t('prestage.spareGearLine', {
+            n: spareGearCount,
+            pct: spareStatPct,
+          })}
+        </span>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={useSpareGear}
+          data-testid="prestage-spare-gear-switch"
+          onClick={() => handleToggleSpareGear(!useSpareGear)}
+          className={`min-h-[32px] px-2.5 py-0.5 rounded border text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors shrink-0 ${
+            useSpareGear
+              ? 'border-amber-500/60 bg-amber-500/15 text-amber-200'
+              : 'border-slate-700 bg-slate-900 text-slate-400'
+          }`}
+        >
+          <span>{t('prestage.useSpareGearSwitch')}</span>
+        </button>
+      </div>
+    ) : null;
+
   if (isPhonePortrait) {
     return (
       <BottomSheet
@@ -894,6 +948,7 @@ export function PrestageDialog({
           </div>
           {prestageEventsBlock}
           {prestageBaseBuffsBlock}
+          {prestageSpareGearLine}
         </div>
 
         {/* Fixed tabs [Ally | Enemy] */}
@@ -981,6 +1036,7 @@ export function PrestageDialog({
           </div>
           {prestageEventsBlock}
           {prestageBaseBuffsBlock}
+          {prestageSpareGearLine}
         </div>
 
         {/* 2 columns Ta | Địch */}

@@ -1361,3 +1361,25 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/engine/__tests__/life4.test.ts — BR-10 ITEM 6 updated test 3 expectation to Force Commit matrix & disabled `security.v2Enabled` in test 5 local fixture
 - src/components/__tests__/life7a.test.tsx — BR-10 ITEM 6 updated stale BR-3a effectiveTier/security-band/tab-count expectations
 - src/components/__tests__/life9.test.tsx — BR-10 ITEM 6 disabled default-ON `switches.life` in OFF test and updated stale effectiveTier/security-band expectations
+- src/engine/gearRecovery.ts — BR-11 NEW lost-GEAR recovery & spare dock engine (`DEFAULT_GEAR_RECOVERY_CONFIG`, `SPARE_GEAR_BUILDING_ID`, `sanitizeRecoveryPool`, `computeEffectiveGearRepairDays`, `recoverPoolForDay`, `recoverSpareSlotsForDay`, `recordDestroyedInPool`, `dropDamagedEntryPair`, `recordDestroyedSpares`, `getGroupReadiness`, `formatGroupReadinessText`, `getBaseSpareSlotsTotal`, `getFreeSpareSlots`, `allocateSparesAcrossGroups`, `scaleDerivedStatsForSpare`, `togglePrestageSpareGear`)
+- src/types/game.ts — BR-11 added `GearRecoveryConfig`, optional `BaseLifeGarrisonState.restUntil`, `BaseLifeState.spareDamagedUntil`, `CombatUnit.spare`, `BattleForceCommitRow.spareCount`, `BaseLifeBuildingEffects.spareGearSlots`, `BaseTypeRow.spareSlotMult`, `AdminConfig.gearRecovery`, `PrestageState.{useSpareGear,stashedSpareUnits,stashedAllyForceRows,stashedTurnOrder}`
+- src/engine/chiVien.ts — BR-11 `applyPostBattleGarrisonConsequences` applies parallel repair/rest on won AND lost battles for all 4 groups (pilots never die), applies `repairDaysMinus`/`garrisonRepairPct`, and records destroyed spare GEAR to `spareDamagedUntil` without pilot rest
+- src/engine/baseLife.ts — BR-11 delegated pool sanitize/daily recovery to `sanitizeRecoveryPool`/`recoverPoolForDay` and preserved/recovered `spareDamagedUntil`
+- src/engine/baseEconomy.ts — BR-11 updated desertion to use `dropDamagedEntryPair` so `restUntil` stays aligned with `damagedUntil`
+- src/engine/nationInbox.ts — BR-11 updated desertion handler to use `dropDamagedEntryPair`
+- src/engine/baseClashes.ts — BR-11 `computeSideAutoPower` adds spare-flying garrison count to ready without altering power formula
+- src/data/baseBuildings.ts — BR-11 added building `ben_gear_du_phong` ("Bến GEAR dự phòng", maxLevel 15, `spareGearSlots: 1/lv`, cost 3k/6k/12k then +6k) and auto-appended in `sanitizeBaseBuildingCatalog`
+- src/engine/baseTypes.ts — BR-11 added `spareSlotMult` per base type (`2` shipyard/logistics_hub/transit_station/trade_station, `10` capital, `1` others)
+- src/engine/forceCommit.ts — BR-11 `planBattleForceCommit` allocates spare-flying rested pilots (`useAllySpares` option; enemy always auto), tags `spare: true`, emits `spareCount`
+- src/engine/combatInit.ts — BR-11 `createInitialBattleState` scales spare unit HP/shield/ATK/DEF by `spareStatPct`% via `scaleDerivedStatsForSpare` and tags `spare: true`
+- src/engine/migration.ts — BR-11 kept `CURRENT_SAVE_VERSION = 16`, sanitized `adminConfig.gearRecovery` and filled missing `restUntil` from `damagedUntil`
+- src/store/useGameStore.ts — BR-11 passed `gearRecovery`/`baseTypes` to `applyPostBattleGarrisonConsequences`, reserved non-spare count only, added `setPrestageUseSpareGear`
+- src/components/PrestageDialog.tsx — BR-11 added one-line `prestage-spare-gear-line` + `"Dùng GEAR dự phòng"` switch (default ON) removing ally spares when OFF
+- src/components/base/BaseForcesTab.tsx — BR-11 rendered `formatGroupReadinessText(getGroupReadiness(...))` under garrison & support headings and pilot-resting slot status
+- src/components/base/BaseBuildingsTab.tsx — BR-11 added `'spareGearSlots'` to `EFFECT_KEY_ORDER`
+- src/components/admin/BaseTypesAdminBlock.tsx — BR-11 added `spareSlotMult` column & inline editor w/ live example
+- src/i18n/vi.ts — BR-11 added Vietnamese strings for `spareSlotMult`, `spareGearSlots`, `prestage.spareGearLine`/`useSpareGearSwitch`, `statusPilotResting`
+- src/i18n/en.ts — BR-11 added English parity for `spareSlotMult`, `spareGearSlots`, `prestage.spareGearLine`/`useSpareGearSwitch`, `statusPilotResting`
+- src/components/__tests__/cmd1a.test.tsx — BR-11 ITEM 5 updated test 4 expectations only to `BASE-CHIP-INFO` `BaseInfoDialog` behavior
+- src/engine/__tests__/gearRecoveryBr11.test.tsx — BR-11 NEW 4 tests (defend LOST repair 10/rest 5 & readiness, Bến tàu L3 -3 days -> 7, shipyard L2 4 slots 85% stats & destroyed spare 10d block, old v16 save `restUntil` + PrestageDialog switch OFF)
+

@@ -3389,6 +3389,7 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.baseTypes.col.defSquad': 'Đội phòng thủ',
   'admin.baseTypes.col.localPerMk': '+Phòng thủ/MK',
   'admin.baseTypes.col.patrolTypeMult': 'Hệ số tuần tra',
+  'admin.baseTypes.col.spareSlotMult': 'Hệ số dự phòng',
   'admin.baseTypes.col.weights': 'Trọng số gần/giữa',
   'admin.baseTypes.col.passive': 'Passive',
   'admin.baseTypes.badge.capital': 'Thủ đô',
@@ -3424,6 +3425,9 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.baseTypes.field.patrolTypeMult': 'Hệ số đội tuần tra theo loại',
   'admin.baseTypes.ex.patrolTypeMult':
     'Level 10 · MK-II: 20 × {mult} = {total} GEAR đội tuần tra',
+  'admin.baseTypes.field.spareSlotMult': 'Hệ số slot GEAR dự phòng theo loại',
+  'admin.baseTypes.ex.spareSlotMult':
+    'Bến GEAR dự phòng cấp 2: 2 × {mult} = {total} slot',
   'admin.baseTypes.field.capitalMult': 'Hệ số nhân Thủ đô (từ Pháo đài)',
   'admin.baseTypes.ex.capitalMult':
     'Thủ đô = hàng Pháo đài x {mult} → L1: {hp} HP / {shield} khiên',
@@ -4950,6 +4954,7 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'baseScreen.forces.supplyHeading': 'Tiếp tế {supply}%',
   'baseScreen.forces.statusReady': 'Sẵn sàng',
   'baseScreen.forces.statusRepairing': 'Đang sửa · còn {duration}',
+  'baseScreen.forces.statusPilotResting': 'Phi công nghỉ · còn {duration}',
   'baseScreen.forces.statusEmpty': 'Trống',
   'baseScreen.forces.recruitBaseBtn': 'Tuyển thêm · {cost} CR (quỹ căn cứ)',
   'baseScreen.forces.buyCommanderBtn': 'Mua bằng ví chỉ huy',
@@ -5013,6 +5018,7 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'baseScreen.buildings.eff.tierUp': '{val} cấp căn cứ hiệu lực',
   'baseScreen.buildings.eff.supportBarracks': '{val} cấp doanh trại hỗ trợ',
   'baseScreen.buildings.eff.supportSlots': '{val} ô lực lượng hỗ trợ',
+  'baseScreen.buildings.eff.spareGearSlots': '{val} slot GEAR dự phòng',
   'baseScreen.buildings.eff.incomePct': '{val}% thu nhập căn cứ',
   'baseScreen.buildings.eff.popGrowthPct': '{val}% tốc độ tăng dân',
   'baseScreen.buildings.eff.attractionPct': '{val}% thu hút nhập cư',
@@ -7280,6 +7286,8 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'prestage.baseBuffsLine': 'Buff căn cứ · {sector} · phe hưởng: {holder}',
   'prestage.baseBuffsHolderAlly': 'Phe ta',
   'prestage.baseBuffsToggleAria': 'Mở hoặc thu gọn chi tiết buff căn cứ',
+  'prestage.spareGearLine': 'GEAR dự phòng: {n} chiếc ({pct}% chỉ số)',
+  'prestage.useSpareGearSwitch': 'Dùng GEAR dự phòng',
   'admin.campaignSection.baseBuffs.title': 'Buff căn cứ',
   'admin.campaignSection.baseBuffs.desc':
     'Buff theo từng căn cứ: tăng rank khi có trận tại căn cứ, giảm mỗi tháng',

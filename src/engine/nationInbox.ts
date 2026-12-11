@@ -22,6 +22,7 @@ import type {
 } from '../types/game';
 import { sanitizeBaseLifeConfig } from './baseLifeConfig';
 import { getSectorFaction } from './frontline';
+import { dropDamagedEntryPair } from './gearRecovery';
 import { DEFAULT_NATION_CONFIG, sanitizeNationConfig } from './nationConfig';
 
 const VALID_INBOX_KINDS: ReadonlySet<NationInboxKind> = new Set([
@@ -730,10 +731,7 @@ function applySubsidyInboxHandler(
           params: { type: 'desertion', count: 1 },
         });
       } else if (life.garrison.damagedUntil.length > 0) {
-        nextGarrison = {
-          ...life.garrison,
-          damagedUntil: life.garrison.damagedUntil.slice(1),
-        };
+        nextGarrison = dropDamagedEntryPair(life.garrison, 1);
         emittedNews.push({
           day,
           kind: 'economy',

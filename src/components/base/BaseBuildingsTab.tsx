@@ -86,6 +86,7 @@ const EFFECT_KEY_ORDER: readonly (keyof BaseLifeBuildingEffects)[] = [
   'tierUp',
   'supportBarracks',
   'supportSlots',
+  'spareGearSlots',
   'incomePct',
   'popGrowthPct',
   'attractionPct',

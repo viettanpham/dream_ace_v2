@@ -22,6 +22,7 @@ import { addBaseBuffEvent } from './baseBuffs';
 import { getTierPopCap, sanitizeBaseLifeConfig } from './baseLifeConfig';
 import { getBaseModifiers } from './baseModifiers';
 import { getBaseMk } from './baseTypes';
+import { dropDamagedEntryPair } from './gearRecovery';
 import { sanitizeNationConfig } from './nationConfig';
 import { appendNationLedger } from './nationInbox';
 export { computeMonthlyManagerSalaryTotal } from './managers';
@@ -814,10 +815,7 @@ export function applyMonthlyBaseEconomy(
           params: { type: 'desertion', count: 1 },
         });
       } else if (curLife.garrison.damagedUntil.length > 0) {
-        nextGarrison = {
-          ...curLife.garrison,
-          damagedUntil: curLife.garrison.damagedUntil.slice(1),
-        };
+        nextGarrison = dropDamagedEntryPair(curLife.garrison, 1);
         desertedSectorIds.push(sector.id);
         news.push({
           day: safeDay,

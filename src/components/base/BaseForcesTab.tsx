@@ -8,6 +8,11 @@ import {
 } from '../../engine/baseEconomy';
 import { sanitizeBaseLifeConfig } from '../../engine/baseLifeConfig';
 import { getBaseModifiers } from '../../engine/baseModifiers';
+import {
+  allocateSparesAcrossGroups,
+  formatGroupReadinessText,
+  getGroupReadiness,
+} from '../../engine/gearRecovery';
 import { getClassName, useI18n } from '../../i18n';
 import type { TranslationKey } from '../../i18n/en';
 import { useGameStore } from '../../store/useGameStore';
@@ -112,11 +117,22 @@ function RosterSlotList({
             statusText = t('baseScreen.forces.statusReady');
             statusClass = 'text-emerald-300';
           } else {
-            const untilDay = damagedList[idx - readyCount] ?? currentWorldDay;
-            const daysRemaining = Math.max(0, untilDay - currentWorldDay);
-            const duration = formatWorldDuration(daysRemaining, lang);
-            statusText = t('baseScreen.forces.statusRepairing', { duration });
-            statusClass = 'text-amber-300';
+            const damagedIdx = idx - readyCount;
+            const untilDay = damagedList[damagedIdx] ?? currentWorldDay;
+            const restDay = groupState.restUntil?.[damagedIdx] ?? untilDay;
+            const gearRepairRemaining = Math.max(0, untilDay - currentWorldDay);
+            const restRemaining = Math.max(0, restDay - currentWorldDay);
+            if (gearRepairRemaining <= 0 && restRemaining > 0) {
+              const duration = formatWorldDuration(restRemaining, lang);
+              statusText = t('baseScreen.forces.statusPilotResting', {
+                duration,
+              });
+              statusClass = 'text-sky-300';
+            } else {
+              const duration = formatWorldDuration(gearRepairRemaining, lang);
+              statusText = t('baseScreen.forces.statusRepairing', { duration });
+              statusClass = 'text-amber-300';
+            }
           }
 
           return (
@@ -208,6 +224,25 @@ export function BaseForcesTab({
   const activeGearLevel = pilot.gears[pilot.activeGearId]?.level ?? 1;
   const gearLevel = Math.max(1, activeGearLevel - 2 + mods.effectiveTier);
   const currentWorldDay = Math.max(0, Math.floor(pilot.worldClock?.worldDay ?? 0));
+  const spareAlloc = allocateSparesAcrossGroups(sector, life, currentWorldDay, {
+    baseLifeCfg,
+    baseTypesCfg: adminConfig.baseTypes,
+    gearRecoveryCfg: adminConfig.gearRecovery,
+  });
+  const garrisonReadinessText = formatGroupReadinessText(
+    getGroupReadiness(life.garrison, {
+      currentDay: currentWorldDay,
+      spareFlying: spareAlloc.spareFlyingByGroup.garrison,
+    }),
+    lang
+  );
+  const supportReadinessText = formatGroupReadinessText(
+    getGroupReadiness(life.support, {
+      currentDay: currentWorldDay,
+      spareFlying: spareAlloc.spareFlyingByGroup.orbital,
+    }),
+    lang
+  );
 
   const crewNeeded = Math.max(0, Math.round(baseLifeCfg.population.crewPerGear));
   const freePeople = getBaseFreePeople(life, sector.baseType, baseLifeCfg);
@@ -402,6 +437,13 @@ export function BaseForcesTab({
           </button>
         </div>
 
+        <p
+          data-testid="forces-garrison-readiness"
+          className="text-xs text-slate-300"
+        >
+          {garrisonReadinessText}
+        </p>
+
         <RosterSlotList
           testIdPrefix="forces-garrison"
           groupState={life.garrison}
@@ -472,6 +514,13 @@ export function BaseForcesTab({
                 cap: supportCap,
               })}
             </h2>
+
+            <p
+              data-testid="forces-support-readiness"
+              className="text-xs text-slate-300"
+            >
+              {supportReadinessText}
+            </p>
 
             <RosterSlotList
               testIdPrefix="forces-support"

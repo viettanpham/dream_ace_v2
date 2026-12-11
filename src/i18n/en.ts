@@ -3385,6 +3385,7 @@ export const EN_TRANSLATIONS = {
   'admin.baseTypes.col.defSquad': 'Defense squad',
   'admin.baseTypes.col.localPerMk': '+Local/MK',
   'admin.baseTypes.col.patrolTypeMult': 'Patrol mult',
+  'admin.baseTypes.col.spareSlotMult': 'Spare mult',
   'admin.baseTypes.col.weights': 'Weight near/mid',
   'admin.baseTypes.col.passive': 'Passive',
   'admin.baseTypes.badge.capital': 'Capital',
@@ -3420,6 +3421,9 @@ export const EN_TRANSLATIONS = {
   'admin.baseTypes.field.patrolTypeMult': 'Patrol squad type multiplier',
   'admin.baseTypes.ex.patrolTypeMult':
     'Level 10 · MK-II: 20 × {mult} = {total} patrol GEAR',
+  'admin.baseTypes.field.spareSlotMult': 'Spare GEAR slot multiplier',
+  'admin.baseTypes.ex.spareSlotMult':
+    'Spare GEAR Dock Lv.2: 2 × {mult} = {total} slots',
   'admin.baseTypes.field.capitalMult': 'Capital multiplier (from Fortress)',
   'admin.baseTypes.ex.capitalMult':
     'Capital = Fortress row x {mult} → L1: {hp} HP / {shield} shield',
@@ -4948,6 +4952,7 @@ export const EN_TRANSLATIONS = {
   'baseScreen.forces.supplyHeading': 'Supply {supply}%',
   'baseScreen.forces.statusReady': 'Ready',
   'baseScreen.forces.statusRepairing': 'Repairing · {duration} left',
+  'baseScreen.forces.statusPilotResting': 'Pilot resting · {duration} left',
   'baseScreen.forces.statusEmpty': 'Empty',
   'baseScreen.forces.recruitBaseBtn': 'Recruit · {cost} CR (base fund)',
   'baseScreen.forces.buyCommanderBtn': 'Buy with commander credits',
@@ -5011,6 +5016,7 @@ export const EN_TRANSLATIONS = {
   'baseScreen.buildings.eff.tierUp': '{val} effective base tier',
   'baseScreen.buildings.eff.supportBarracks': '{val} support barracks level',
   'baseScreen.buildings.eff.supportSlots': '{val} support force slots',
+  'baseScreen.buildings.eff.spareGearSlots': '{val} spare GEAR slots',
   'baseScreen.buildings.eff.incomePct': '{val}% base income',
   'baseScreen.buildings.eff.popGrowthPct': '{val}% population growth',
   'baseScreen.buildings.eff.attractionPct': '{val}% migration attraction',
@@ -7282,6 +7288,8 @@ export const EN_TRANSLATIONS = {
   'prestage.baseBuffsLine': 'Base buffs · {sector} · holder: {holder}',
   'prestage.baseBuffsHolderAlly': 'Allies',
   'prestage.baseBuffsToggleAria': 'Expand or collapse base buff details',
+  'prestage.spareGearLine': 'Spare GEAR: {n} ({pct}% stats)',
+  'prestage.useSpareGearSwitch': 'Use spare GEAR',
   'admin.campaignSection.baseBuffs.title': 'Base Buffs',
   'admin.campaignSection.baseBuffs.desc':
     'Per-base buffs: rank up from battles and base events, decay monthly',

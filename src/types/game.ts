@@ -434,6 +434,8 @@ export interface MapLaneDefinition {
 export interface BaseLifeGarrisonState {
   ready: number;
   damagedUntil: number[];
+  /** BR-11: parallel array (same length as damagedUntil) of worldDay when pilot finishes resting; missing on old saves = same as damagedUntil. */
+  restUntil?: number[];
 }
 
 export interface BaseLifeBuildingState {
@@ -514,6 +516,8 @@ export interface BaseLifeState {
   localSquad?: BaseLifeGarrisonState;
   patrolSquad?: BaseLifeGarrisonState;
   reservations?: ForceCommitReservation[];
+  /** BR-11: worldDay when each destroyed spare GEAR slot in Bến GEAR dự phòng finishes repair. */
+  spareDamagedUntil?: number[];
   buildings: BaseLifeBuildingState[];
   lastUpdateDay: number;
   lastPopMilestonePct?: number;
@@ -705,6 +709,13 @@ export interface ForceCommitConfig {
   patrolBase: number;
   patrolPer5Levels: number;
   patrolPerMk: number;
+}
+
+export interface GearRecoveryConfig {
+  switchOn: boolean;
+  repairDays: number;
+  pilotRestDays: number;
+  spareStatPct: number;
 }
 
 export interface NationForceCommitOverride {
@@ -1987,6 +1998,8 @@ export interface CombatUnit {
   isPirate?: boolean;
   garrisonFrom?: string;
   forceGroup?: ForceCommitGroupId;
+  /** BR-11: true when this committed base unit is flying a spare GEAR from Bến GEAR dự phòng. */
+  spare?: boolean;
   animState: UnitAnimState;
 }
 
@@ -2399,6 +2412,8 @@ export interface BattleForceCommitRow {
   group: ForceCommitRowId;
   count: number;
   layer: ForceCommitLayerSource;
+  /** BR-11: number of units in this row flying spare GEAR. */
+  spareCount?: number;
 }
 
 export interface BattleLifeInfo {
@@ -2889,6 +2904,7 @@ export interface AdminConfig {
   baseBuffs?: BaseBuffsConfig;
   baseCapture?: BaseCaptureConfig;
   forceCommit?: ForceCommitConfig;
+  gearRecovery?: GearRecoveryConfig;
   supplyLoadoutSlots?: number;
   supplyUsesPerTurn?: number;
   supplyBuffMultPct?: SupplyBuffMultPctConfig;
@@ -3183,6 +3199,7 @@ export interface BaseLifeBuildingEffects {
   tierUp?: number;
   supportBarracks?: number;
   supportSlots?: number;
+  spareGearSlots?: number;
   incomePct?: number;
   popGrowthPct?: number;
   attractionPct?: number;
@@ -3218,6 +3235,8 @@ export interface BaseTypeRow {
   defenseSquad: number;
   localPerMk: number;
   patrolTypeMult: number;
+  /** BR-11: multiplier for Bến GEAR dự phòng spareGearSlots at this base type (default 1; 2 for shipyard/logistics/transit/trade; 10 for capital). */
+  spareSlotMult?: number;
   genWeightNear: number;
   genWeightMid: number;
   templateFrom: BaseType;
@@ -3841,6 +3860,14 @@ export interface PrestageConfig {
 export interface PrestageState {
   active: boolean;
   appliedByUnit: Record<string, string[]>;
+  /** BR-11: whether allied spare GEAR join this battle (default true). */
+  useSpareGear?: boolean;
+  /** BR-11: allied spare units temporarily removed while switch is off during prestage. */
+  stashedSpareUnits?: CombatUnit[];
+  /** BR-11: original ally forceRows snapshot before spares were toggled off. */
+  stashedAllyForceRows?: BattleForceCommitRow[];
+  /** BR-11: original turnOrder snapshot before spares were toggled off. */
+  stashedTurnOrder?: string[];
 }
 
 export interface FluxTransferLevelRule {

@@ -87,6 +87,7 @@ import {
   resolveUnitAction,
   sortTurnOrder,
 } from '../engine/combat';
+import { togglePrestageSpareGear } from '../engine/gearRecovery';
 import {
   applyAutoEquipPlan,
   buildAutoEquipPlan,
@@ -1129,6 +1130,7 @@ interface GameStoreState {
   startBattle: (sectorId?: string, opts?: LaunchBattleOptions) => void;
   reloadBattle: (sectorId?: string, opts?: LaunchBattleOptions) => void;
   confirmPrestage: () => void;
+  setPrestageUseSpareGear: (use: boolean) => void;
   cancelPrestage: () => void;
   selectTarget: (unitId: string) => void;
   selectAllyTarget: (unitId: string) => void;
@@ -1662,7 +1664,9 @@ function finalizeBattleOutcome(
     sanitizeBaseLifeConfig(state.adminConfig.baseLife),
     battle.sourceId ?? undefined,
     state.adminConfig.baseBuffs,
-    battle.forceRef
+    battle.forceRef,
+    state.adminConfig.gearRecovery,
+    state.adminConfig.baseTypes
   );
   // BR-5 ITEM 2: Record battle outcome & siege HP loss base buffs for the side holding the base
   const pilotAfterBaseBuffs = (() => {
@@ -2550,15 +2554,16 @@ function launchBattleForSector(
       ...initialBattle.lifeInfo.forceRows.enemy,
     ];
     for (const row of allRows) {
+      const nonSpareCount = Math.max(0, row.count - (row.spareCount ?? 0));
       if (
-        row.count > 0 &&
+        nonSpareCount > 0 &&
         (FORCE_COMMIT_GROUPS as readonly string[]).includes(row.group)
       ) {
         pilotWithReservations = reserveBaseGear(
           pilotWithReservations,
           row.sectorId,
           row.group as (typeof FORCE_COMMIT_GROUPS)[number],
-          row.count,
+          nonSpareCount,
           initialBattle.forceRef
         );
       }
@@ -6711,12 +6716,21 @@ export const useGameStore = create<GameStoreState>()(
           battle: {
             ...battle,
             prestage: {
-              ...battle.prestage,
               active: false,
+              appliedByUnit: battle.prestage.appliedByUnit,
+              useSpareGear: battle.prestage.useSpareGear,
             },
             log: [...battle.log, confirmLog],
           },
         });
+      },
+
+      setPrestageUseSpareGear: (use) => {
+        const { battle } = get();
+        if (!battle || !battle.prestage?.active || battle.summary) return;
+        const nextBattle = togglePrestageSpareGear(battle, use);
+        if (nextBattle === battle) return;
+        set({ battle: nextBattle });
       },
 
       cancelPrestage: () => {

@@ -65,6 +65,10 @@ import {
   sanitizeForceCommitConfig,
 } from './forceCommit';
 import {
+  sanitizeGearRecoveryConfig,
+  scaleDerivedStatsForSpare,
+} from './gearRecovery';
+import {
   getActiveEvents,
   getActiveModifiers,
   getBattleUnitEventModifiers,
@@ -256,7 +260,8 @@ export function createInitialBattleState(
   battleKind?: BattleKind,
   sourceId: string | null = null,
   rewardMult?: number,
-  nowMs?: number
+  nowMs?: number,
+  useAllySpares = true
 ): BattleState {
   const battleNowMs = nowMs ?? Date.now();
   const resolvedKind: BattleKind =
@@ -493,6 +498,7 @@ export function createInitialBattleState(
     allyBandBonusShips +
     allyHauThuanShips;
 
+  const gearRecoveryCfg = sanitizeGearRecoveryConfig(adminConfig?.gearRecovery);
   const forcePlan = forceCommitOn
     ? planBattleForceCommit({
         pilot,
@@ -503,6 +509,7 @@ export function createInitialBattleState(
         enemyNonBaseCount: 0,
         adminConfig,
         rng,
+        useAllySpares,
       })
     : null;
 
@@ -773,6 +780,7 @@ export function createInitialBattleState(
       level: number;
       isChiVien: boolean;
       forceGroup?: ForceCommitGroupId;
+      spare?: boolean;
       idx: number;
     }> = [];
 
@@ -825,6 +833,7 @@ export function createInitialBattleState(
           level: lv,
           isChiVien: false,
           forceGroup: spec.group,
+          ...(spec.spare ? { spare: true } : {}),
           idx,
         });
       }
@@ -947,10 +956,17 @@ export function createInitialBattleState(
           adminConfig,
           eventMods: allyEventMods,
         });
+        const spareDerived = spec.spare
+          ? scaleDerivedStatsForSpare(built.derived, gearRecoveryCfg.spareStatPct)
+          : built.derived;
         const baseTagged: CombatUnit = {
           ...built,
+          derived: spareDerived,
+          hp: spareDerived.maxHp,
+          shield: spareDerived.maxShield,
           garrisonFrom: spec.sourceId,
           ...(spec.forceGroup ? { forceGroup: spec.forceGroup } : {}),
+          ...(spec.spare ? { spare: true } : {}),
         };
         const taggedUnit: CombatUnit = pilot.engineerShieldBoost
           ? {
@@ -1100,11 +1116,21 @@ export function createInitialBattleState(
       adminConfig,
       eventMods: enemyEventMods,
     });
+    const enemySpareDerived = enemyForceSpec?.spare
+      ? scaleDerivedStatsForSpare(
+          builtEnemyUnit.derived,
+          gearRecoveryCfg.spareStatPct
+        )
+      : builtEnemyUnit.derived;
     const enemyUnit: CombatUnit = enemyForceSpec
       ? {
           ...builtEnemyUnit,
+          derived: enemySpareDerived,
+          hp: enemySpareDerived.maxHp,
+          shield: enemySpareDerived.maxShield,
           garrisonFrom: enemyForceSpec.sectorId,
           forceGroup: enemyForceSpec.group,
+          ...(enemyForceSpec.spare ? { spare: true } : {}),
         }
       : builtEnemyUnit;
     pushNpcBuffLog(enemyUnit, enemyNpcBuffs);

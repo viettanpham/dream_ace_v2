@@ -34,6 +34,7 @@ import {
 } from './baseTypes';
 import { getEffectiveBattleCeiling } from './battleSize';
 import { getSectorFaction, neighbours } from './frontline';
+import { allocateSparesAcrossGroups } from './gearRecovery';
 import { isPirateIncidentId } from './pirates';
 
 export const FORCE_COMMIT_GROUPS: readonly ForceCommitGroupId[] = [
@@ -975,6 +976,7 @@ export interface PlannedForceUnitSpec {
   group: ForceCommitGroupId;
   layer: ForceCommitLayerSource;
   poolIndex: number;
+  spare?: boolean;
 }
 
 export interface ForceCommitSidePlan {
@@ -1090,7 +1092,11 @@ function buildSideCommitPlan(
   nonBaseCount: number,
   battleCeiling: number,
   cfg: ForceCommitConfig,
-  rng: () => number
+  rng: () => number,
+  opts?: {
+    useSpares?: boolean;
+    adminConfig?: Partial<AdminConfig>;
+  }
 ): ForceCommitSidePlan {
   const effectiveFillOrder = getEffectiveForceCommitFillOrder(
     pilot,
@@ -1115,18 +1121,36 @@ function buildSideCommitPlan(
     group: ForceCommitGroupId;
     layer: ForceCommitLayerSource;
     requested: number;
+    normalReady: number;
     indices: number[];
   }
 
   const buckets: CandidateBucket[] = [];
   let totalRequested = 0;
+  const useSpares = opts?.useSpares !== false;
+  const currentDay = Math.max(0, Math.floor(pilot.worldClock?.worldDay ?? 0));
 
   for (const role of roles) {
     const life = pilot.baseStates?.[role.sectorId]?.life;
     if (!life) continue;
+    const node = getMapNodeById(role.sectorId);
+    const spareAlloc = useSpares
+      ? allocateSparesAcrossGroups(node, life, currentDay, {
+          baseLifeCfg: opts?.adminConfig?.baseLife,
+          baseTypesCfg: opts?.adminConfig?.baseTypes,
+          gearRecoveryCfg: opts?.adminConfig?.gearRecovery,
+          fillOrder: effectiveFillOrder,
+        })
+      : null;
+
     for (const group of FORCE_COMMIT_GROUPS) {
-      const ready = Math.max(0, Math.floor(getBaseGroupPool(life, group).ready));
-      if (ready <= 0) continue;
+      const normalReady = Math.max(
+        0,
+        Math.floor(getBaseGroupPool(life, group).ready)
+      );
+      const spareReady = spareAlloc ? spareAlloc.spareFlyingByGroup[group] : 0;
+      const effectiveReady = normalReady + spareReady;
+      if (effectiveReady <= 0) continue;
       const { pct, layer } = getEffectiveForceCommitPct(
         pilot,
         role.sectorId,
@@ -1135,14 +1159,18 @@ function buildSideCommitPlan(
         cfg
       );
       if (pct <= 0) continue;
-      const requested = Math.min(ready, Math.ceil((pct / 100) * ready));
+      const requested = Math.min(
+        effectiveReady,
+        Math.ceil((pct / 100) * effectiveReady)
+      );
       if (requested <= 0) continue;
-      const indices = pickRandomPoolIndices(ready, requested, rng);
+      const indices = pickRandomPoolIndices(effectiveReady, requested, rng);
       buckets.push({
         sectorId: role.sectorId,
         group,
         layer,
         requested,
+        normalReady,
         indices,
       });
       totalRequested += requested;
@@ -1173,11 +1201,14 @@ function buildSideCommitPlan(
     if (take <= 0) continue;
     remainingSlots -= take;
     totalCommitted += take;
+    const normalTake = Math.min(bucket.normalReady, take);
+    const spareTake = Math.max(0, take - normalTake);
     rows.push({
       sectorId: bucket.sectorId,
       group: bucket.group,
       count: take,
       layer: bucket.layer,
+      ...(spareTake > 0 ? { spareCount: spareTake } : {}),
     });
     for (let i = 0; i < take; i++) {
       specs.push({
@@ -1185,6 +1216,7 @@ function buildSideCommitPlan(
         group: bucket.group,
         layer: bucket.layer,
         poolIndex: bucket.indices[i] ?? i,
+        ...(i >= normalTake ? { spare: true } : {}),
       });
     }
   }
@@ -1210,6 +1242,7 @@ export function planBattleForceCommit(params: {
   enemyNonBaseCount?: number;
   adminConfig?: Partial<AdminConfig>;
   rng?: () => number;
+  useAllySpares?: boolean;
 }): BattleForceCommitPlan {
   const cfg = sanitizeForceCommitConfig(params.adminConfig?.forceCommit);
   const battleCeiling = getEffectiveBattleCeiling(params.adminConfig);
@@ -1268,7 +1301,11 @@ export function planBattleForceCommit(params: {
     params.allyNonBaseCount,
     battleCeiling,
     cfg,
-    rng
+    rng,
+    {
+      useSpares: params.useAllySpares !== false,
+      adminConfig: params.adminConfig,
+    }
   );
   const enemyPlan = buildSideCommitPlan(
     params.pilot,
@@ -1277,7 +1314,11 @@ export function planBattleForceCommit(params: {
     params.enemyNonBaseCount ?? 0,
     battleCeiling,
     cfg,
-    rng
+    rng,
+    {
+      useSpares: true, // Enemy bases always use spares automatically
+      adminConfig: params.adminConfig,
+    }
   );
 
   return {

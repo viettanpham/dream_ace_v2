@@ -27,6 +27,7 @@ import {
 } from './baseSiege';
 import { getBaseTypeRow } from './baseTypes';
 import { getSectorFaction, neighbours } from './frontline';
+import { allocateSparesAcrossGroups } from './gearRecovery';
 import type { RaidStrikeResult } from './mapWorld';
 
 export interface FrontierPair {
@@ -220,22 +221,37 @@ export function computeSideAutoPower(
   baseType: BaseType,
   life: BaseLifeState | undefined,
   side: 'allied' | 'hostile',
-  cfg: BaseLifeConfig = DEFAULT_BASE_LIFE_CONFIG
+  cfg: BaseLifeConfig = DEFAULT_BASE_LIFE_CONFIG,
+  currentDay?: number,
+  baseTypesCfg?: Partial<BaseTypesConfig> | null,
+  baseTypeVariant?: string
 ): number {
   if (!life) return 5;
   const mods = getBaseModifiers(
     {
       baseType,
+      ...(baseTypeVariant ? { baseTypeVariant } : {}),
       tier: life.tier,
       traits: life.traits,
       buildings: toCompletedBuildingInputs(life.buildings),
       pop: life.pop,
       effects: life.effectRows,
     },
-    cfg
+    cfg,
+    baseTypesCfg
   );
+  const day =
+    typeof currentDay === 'number' && Number.isFinite(currentDay)
+      ? Math.max(0, Math.floor(currentDay))
+      : Math.max(0, Math.floor(life.lastUpdateDay ?? 0));
+  const spareGarrison = allocateSparesAcrossGroups(
+    { baseType, ...(baseTypeVariant ? { baseTypeVariant } : {}) },
+    life,
+    day,
+    { baseLifeCfg: cfg, baseTypesCfg }
+  ).spareFlyingByGroup.garrison;
   const pct = side === 'allied' ? mods.defPct : mods.enemyShipPct;
-  const power = life.garrison.ready * 10 * (1 + pct / 100) + 5;
+  const power = (life.garrison.ready + spareGarrison) * 10 * (1 + pct / 100) + 5;
   return Math.max(1, round2(power));
 }
 
@@ -408,7 +424,10 @@ export function resolveClashesForDay(
       node.baseType,
       cur.life,
       'allied',
-      cfg
+      cfg,
+      safeDay,
+      baseTypesCfg,
+      node.baseTypeVariant
     );
     const chiVienBonus =
       activeChiVienFn && cfg.switches.chiVien
@@ -429,7 +448,10 @@ export function resolveClashesForDay(
             attackerNode.baseType,
             attackerState.life,
             'hostile',
-            cfg
+            cfg,
+            safeDay,
+            baseTypesCfg,
+            attackerNode.baseTypeVariant
           )
         : 25;
 
@@ -783,13 +805,19 @@ export function resolveClashesForDay(
         alliedNode?.baseType ?? 'outpost',
         alliedState.life,
         'allied',
-        cfg
+        cfg,
+        safeDay,
+        baseTypesCfg,
+        alliedNode?.baseTypeVariant
       );
       const powerEnemy = computeSideAutoPower(
         hostileNode?.baseType ?? 'outpost',
         hostileState.life,
         'hostile',
-        cfg
+        cfg,
+        safeDay,
+        baseTypesCfg,
+        hostileNode?.baseTypeVariant
       );
       const pAllyWin = powerAlly / (powerAlly + powerEnemy);
       const allyWon = rng() < pAllyWin;
