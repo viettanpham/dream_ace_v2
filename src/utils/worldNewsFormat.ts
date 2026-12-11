@@ -237,6 +237,8 @@ export function formatWorldNewsParts(
         body = t('worldNews.manager_base_lost_recall', { name, sector });
       } else if (mType === 'enemy_withdraw') {
         body = t('worldNews.enemy_manager_withdraw', { name, sector });
+      } else if (mType === 'force_commit_defend') {
+        body = t('worldNews.manager_force_commit_defend', { sector });
       } else {
         body = t('map.life.intelFallback', { sector, kind: entry.kind });
       }

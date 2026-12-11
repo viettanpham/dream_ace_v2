@@ -511,6 +511,9 @@ export interface BaseLifeState {
   battleMonth?: BaseLifeBattleMonthState;
   garrison: BaseLifeGarrisonState;
   support: BaseLifeGarrisonState;
+  localSquad?: BaseLifeGarrisonState;
+  patrolSquad?: BaseLifeGarrisonState;
+  reservations?: ForceCommitReservation[];
   buildings: BaseLifeBuildingState[];
   lastUpdateDay: number;
   lastPopMilestonePct?: number;
@@ -673,6 +676,62 @@ export interface BaseTakeoverState {
   lastTickDay?: number;
 }
 
+export type ForceCommitGroupId = 'local' | 'garrison' | 'orbital' | 'patrol';
+export type ForceCommitRowId = ForceCommitGroupId | 'fleet';
+export type ForceCommitColumnId = 'defend' | 'assault' | 'patrol' | 'pirate';
+export type ForceCommitLayerSource = 'admin' | 'nation' | 'base' | 'commander';
+
+export interface ForceCommitRow {
+  defend: number;
+  assault: number;
+  patrol: number;
+  pirate: number;
+}
+
+export type ForceCommitMatrix = Record<ForceCommitRowId, ForceCommitRow>;
+
+export interface ForceCommitManagerAutoConfig {
+  enabled?: boolean;
+  besiegedAvgPct: number;
+  shiftPoints: number;
+}
+
+export interface ForceCommitConfig {
+  switchOn: boolean;
+  rowBudget: number;
+  rows: ForceCommitMatrix;
+  managerAuto: ForceCommitManagerAutoConfig;
+  fillOrder: ForceCommitRowId[];
+  patrolBase: number;
+  patrolPer5Levels: number;
+  patrolPerMk: number;
+}
+
+export interface NationForceCommitOverride {
+  rows?: Partial<Record<ForceCommitRowId, ForceCommitRow>>;
+  setBy: 'council' | 'commander';
+}
+
+export interface BaseForceCommitManagerAutoOverride {
+  enabled?: boolean;
+  besiegedAvgPct?: number;
+  shiftPoints?: number;
+}
+
+export interface BaseForceCommitOverride {
+  rows?: Partial<Record<ForceCommitRowId, ForceCommitRow>>;
+  setBy?: 'manager' | 'commander';
+  managerShiftActive?: boolean;
+  managerAuto?: BaseForceCommitManagerAutoOverride;
+  fillOrder?: ForceCommitRowId[];
+}
+
+export interface ForceCommitReservation {
+  ref: string;
+  group: ForceCommitGroupId;
+  count: number;
+}
+
 export interface BaseRuntimeState {
   faction: BaseFaction;
   status: BaseStatus;
@@ -693,6 +752,7 @@ export interface BaseRuntimeState {
   life?: BaseLifeState;
   buffs?: BaseBuffsMap;
   takeover?: BaseTakeoverState;
+  forceCommit?: BaseForceCommitOverride;
 }
 
 export interface HiredWingmanBuff {
@@ -1521,6 +1581,7 @@ export interface PilotAccount {
   lastSecurityRolloverMonth?: number;
   worldLevelState?: PilotWorldLevelState;
   rookieBoostState?: PilotRookieBoostState;
+  nationForceCommit?: NationForceCommitOverride;
 }
 
 export interface RookieBoostPremiumStock {
@@ -1925,6 +1986,7 @@ export interface CombatUnit {
   eventDamageVsPiratePct?: number;
   isPirate?: boolean;
   garrisonFrom?: string;
+  forceGroup?: ForceCommitGroupId;
   animState: UnitAnimState;
 }
 
@@ -2332,11 +2394,22 @@ export interface BattleChiVienEntry {
   arrived: boolean;
 }
 
+export interface BattleForceCommitRow {
+  sectorId: string;
+  group: ForceCommitRowId;
+  count: number;
+  layer: ForceCommitLayerSource;
+}
+
 export interface BattleLifeInfo {
   band: BaseLifeSecurityBand;
   score: number;
   garrisonJoined: number;
   chiVien: BattleChiVienEntry[];
+  forceRows?: {
+    ally: BattleForceCommitRow[];
+    enemy: BattleForceCommitRow[];
+  };
 }
 
 export interface BattleState {
@@ -2371,6 +2444,7 @@ export interface BattleState {
   prestage?: PrestageState;
   voice?: BattleVoiceState;
   lifeInfo?: BattleLifeInfo;
+  forceRef?: string;
   activeEventIds?: string[];
   startedAtMs?: number;
   startedAtWorldDay?: number;
@@ -2814,6 +2888,7 @@ export interface AdminConfig {
   baseTypes?: BaseTypesConfig;
   baseBuffs?: BaseBuffsConfig;
   baseCapture?: BaseCaptureConfig;
+  forceCommit?: ForceCommitConfig;
   supplyLoadoutSlots?: number;
   supplyUsesPerTurn?: number;
   supplyBuffMultPct?: SupplyBuffMultPctConfig;
@@ -3141,6 +3216,8 @@ export interface BaseTypeRow {
   hpPerMk: number;
   shieldPerMk: number;
   defenseSquad: number;
+  localPerMk: number;
+  patrolTypeMult: number;
   genWeightNear: number;
   genWeightMid: number;
   templateFrom: BaseType;

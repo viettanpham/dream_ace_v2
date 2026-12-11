@@ -21,6 +21,7 @@ import type {
   CombatRow,
   CombatUnit,
   EnemyArchetype,
+  ForceCommitGroupId,
   MechClassId,
   PilotAccount,
 } from '../types/game';
@@ -58,6 +59,11 @@ import {
 } from './enemyLevel';
 import { buildEnrageActivationLogs } from './enrage';
 import { sumGearEquipmentStats, sumGearSpecialTraits } from './equipment';
+import {
+  hasBaseForcePool,
+  planBattleForceCommit,
+  sanitizeForceCommitConfig,
+} from './forceCommit';
 import {
   getActiveEvents,
   getActiveModifiers,
@@ -335,14 +341,20 @@ export function createInitialBattleState(
           rng
         );
   const matchedSector = sectorId ? getMapNodeById(sectorId) : undefined;
+  const forceCommitCfg = sanitizeForceCommitConfig(adminConfig?.forceCommit);
+  const forceCommitOn = forceCommitCfg.switchOn && explicitOverride === null;
   let allySize: BattleSize = rolledSize.allies;
   let enemySize: BattleSize = rolledSize.enemies;
   let reinforcementCount = 0;
   let reinforcementSide: 'ally' | 'enemy' | null = null;
+  // BR-10 ITEM 4: REINF-1 applies only when the reinforced base has NO pool (e.g. neutral base) or Force Commit is OFF
+  const matchedHasForcePool =
+    matchedSector !== undefined && hasBaseForcePool(pilot, matchedSector.id);
   if (
     explicitOverride === null &&
     matchedSector &&
-    (resolvedKind === 'assault' || resolvedKind === 'defend')
+    (resolvedKind === 'assault' || resolvedKind === 'defend') &&
+    !(forceCommitOn && matchedHasForcePool)
   ) {
     const reinforcementsCfg = sanitizeReinforcementsConfig(
       adminConfig?.reinforcements
@@ -455,6 +467,58 @@ export function createInitialBattleState(
     }
   }
 
+  const savedFormation = Array.isArray(pilot.squadFormation)
+    ? pilot.squadFormation
+    : [];
+  const savedWingmen = savedFormation.filter((u) => !u.isPlayer);
+  const allyBandBonusShips =
+    explicitOverride === null &&
+    isSecurityBandBattle &&
+    baseLifeCfg?.switches.life &&
+    baseLifeCfg.switches.security &&
+    sectorLifeForBattle
+      ? Math.max(0, getSecurityBand(sectorLifeForBattle.score, baseLifeCfg).band.allyShips)
+      : 0;
+  const allyHauThuanShips =
+    explicitOverride === null &&
+    baseBuffMods &&
+    baseBuffMods.holderSide === 'ally' &&
+    baseBuffMods.extraShips > 0
+      ? baseBuffMods.extraShips
+      : 0;
+  const allyOwnNonBaseCount =
+    1 +
+    savedWingmen.length +
+    (pilot.hiredWingman ? 1 : 0) +
+    allyBandBonusShips +
+    allyHauThuanShips;
+
+  const forcePlan = forceCommitOn
+    ? planBattleForceCommit({
+        pilot,
+        sectorId: sector.id,
+        kind: resolvedKind,
+        sourceId,
+        allyNonBaseCount: allyOwnNonBaseCount,
+        enemyNonBaseCount: 0,
+        adminConfig,
+        rng,
+      })
+    : null;
+
+  if (forcePlan?.ally.hasCommittingBase) {
+    // Non-base ally units = player + saved wingmen + band/buff escorts (hired merc added separately below)
+    const nonMercOwn =
+      1 + savedWingmen.length + allyBandBonusShips + allyHauThuanShips;
+    allySize = Math.max(1, Math.min(battleCeiling, nonMercOwn)) as BattleSize;
+  }
+  if (forcePlan?.enemy.hasCommittingBase) {
+    enemySize = Math.max(
+      1,
+      Math.min(battleCeiling, forcePlan.enemy.specs.length)
+    ) as BattleSize;
+  }
+
   const squadSize: BattleSize = allySize;
   const allyFormationConfig = scaleFormationConfigForSideSize(
     formationConfig,
@@ -486,9 +550,6 @@ export function createInitialBattleState(
     adminConfig
   );
 
-  const savedFormation = Array.isArray(pilot.squadFormation)
-    ? pilot.squadFormation
-    : [];
   const savedPlayerSlot = savedFormation.find((u) => u.isPlayer);
 
   const playerUnit = buildCombatUnit({
@@ -521,7 +582,6 @@ export function createInitialBattleState(
   // 2. AI Ally Wingmen (matching effectiveSquadCount - 1)
   const usedNames = new Set<string>([playerUnit.name]);
   const usedCallsigns = new Set<string>([playerUnit.callsign]);
-  const savedWingmen = savedFormation.filter((u) => !u.isPlayer);
   const rawAllyUnits: CombatUnit[] = [playerUnit];
   const npcBuffLogs: CombatLogEntry[] = [];
   const pushNpcBuffLog = (
@@ -697,22 +757,80 @@ export function createInitialBattleState(
     }
   }
 
-  // LIFE-4 ITEM 2: Garrison & chi viện extra tagged allies (created before enemy levels so party anchor includes every allied combat unit)
+  // LIFE-4 / BR-10 ITEM 4: Force Commit + legacy garrison / chi viện extra tagged allies
   let garrisonJoined = 0;
   let chiVienEntries: BattleChiVienEntry[] = [];
-  if (
-    baseLifeCfg?.switches.life &&
-    (baseLifeCfg.switches.garrison || baseLifeCfg.switches.chiVien)
-  ) {
+  const shouldBuildExtraAllies =
+    Boolean(forcePlan?.ally.hasCommittingBase) ||
+    Boolean(
+      baseLifeCfg?.switches.life &&
+        (baseLifeCfg.switches.garrison || baseLifeCfg.switches.chiVien)
+    );
+  if (shouldBuildExtraAllies) {
     let remainingAllySlots = Math.max(0, battleCeiling - allyUnits.length);
     const extraSpawnSpecs: Array<{
       sourceId: string;
       level: number;
       isChiVien: boolean;
+      forceGroup?: ForceCommitGroupId;
       idx: number;
     }> = [];
 
-    if (
+    const resolveGarrisonUnitLevel = (srcSectorId: string): number => {
+      const srcNode = getMapNodeById(srcSectorId);
+      const srcLife = pilot.baseStates?.[srcSectorId]?.life;
+      if (!srcNode || !srcLife) return Math.max(1, activeGear.level);
+      if (baseLifeCfg) {
+        const srcMods = getBaseModifiers(
+          {
+            baseType: srcNode.baseType,
+            ...(srcNode.baseTypeVariant
+              ? { baseTypeVariant: srcNode.baseTypeVariant }
+              : {}),
+            tier: srcLife.tier,
+            traits: srcLife.traits,
+            buildings: srcLife.buildings
+              .filter(
+                (b) =>
+                  (b.doneDay === null || b.doneDay === undefined) && b.level > 0
+              )
+              .map((b) => ({ id: b.id, level: b.level, prebuilt: b.prebuilt })),
+            pop: srcLife.pop,
+            garrison: srcLife.garrison,
+            support: srcLife.support,
+            effects: srcLife.effectRows,
+          },
+          baseLifeCfg,
+          adminConfig?.baseTypes
+        );
+        return Math.max(1, activeGear.level - 2 + srcMods.effectiveTier);
+      }
+      return Math.max(1, activeGear.level - 2 + srcLife.tier);
+    };
+
+    if (forcePlan?.ally.hasCommittingBase && remainingAllySlots > 0) {
+      const toTake = Math.min(forcePlan.ally.specs.length, remainingAllySlots);
+      garrisonJoined = toTake;
+      remainingAllySlots -= toTake;
+      const levelCache = new Map<string, number>();
+      for (let idx = 0; idx < toTake; idx++) {
+        const spec = forcePlan.ally.specs[idx];
+        let lv = levelCache.get(spec.sectorId);
+        if (lv === undefined) {
+          lv = resolveGarrisonUnitLevel(spec.sectorId);
+          levelCache.set(spec.sectorId, lv);
+        }
+        extraSpawnSpecs.push({
+          sourceId: spec.sectorId,
+          level: lv,
+          isChiVien: false,
+          forceGroup: spec.group,
+          idx,
+        });
+      }
+    } else if (
+      !forceCommitOn &&
+      baseLifeCfg?.switches.life &&
       baseLifeCfg.switches.garrison &&
       resolvedKind === 'defend' &&
       sectorBaseRuntimeForLife?.faction === 'allied' &&
@@ -728,30 +846,7 @@ export function createInitialBattleState(
       );
       garrisonJoined = Math.min(readyTotal, joinCap, remainingAllySlots);
       remainingAllySlots -= garrisonJoined;
-      const defendMods = getBaseModifiers(
-        {
-          baseType: sector.baseType,
-          ...(sector.baseTypeVariant ? { baseTypeVariant: sector.baseTypeVariant } : {}),
-          tier: sectorLifeForBattle.tier,
-          traits: sectorLifeForBattle.traits,
-          buildings: sectorLifeForBattle.buildings
-            .filter(
-              (b) =>
-                (b.doneDay === null || b.doneDay === undefined) && b.level > 0
-            )
-            .map((b) => ({ id: b.id, level: b.level, prebuilt: b.prebuilt })),
-          pop: sectorLifeForBattle.pop,
-          garrison: sectorLifeForBattle.garrison,
-          support: sectorLifeForBattle.support,
-          effects: sectorLifeForBattle.effectRows,
-        },
-        baseLifeCfg,
-        adminConfig?.baseTypes
-      );
-      const garrisonLv = Math.max(
-        1,
-        activeGear.level - 2 + defendMods.effectiveTier
-      );
+      const garrisonLv = resolveGarrisonUnitLevel(sector.id);
       for (let g = 0; g < garrisonJoined; g++) {
         extraSpawnSpecs.push({
           sourceId: sector.id,
@@ -763,10 +858,14 @@ export function createInitialBattleState(
     }
 
     if (
+      baseLifeCfg?.switches.life &&
       baseLifeCfg.switches.chiVien &&
       matchedSector &&
       (resolvedKind === 'defend' || resolvedKind === 'assault')
     ) {
+      const alreadyCommittedSet = new Set(
+        forcePlan?.ally.committingSectorIds ?? []
+      );
       const chiVienRoll = rollChiVienForBattle(
         pilot,
         sector.id,
@@ -775,6 +874,7 @@ export function createInitialBattleState(
       );
       const arrivedCountById = new Map<string, number>();
       for (const sender of chiVienRoll.arrivedBySender) {
+        if (alreadyCommittedSet.has(sender.id)) continue;
         const toAdd = Math.min(sender.count, remainingAllySlots);
         remainingAllySlots -= toAdd;
         arrivedCountById.set(sender.id, toAdd);
@@ -788,11 +888,13 @@ export function createInitialBattleState(
           });
         }
       }
-      chiVienEntries = chiVienRoll.entries.map((e) => {
-        if (!e.arrived) return e;
-        const actual = arrivedCountById.get(e.id) ?? 0;
-        return { id: e.id, n: actual, arrived: actual > 0 };
-      });
+      chiVienEntries = chiVienRoll.entries
+        .filter((e) => !alreadyCommittedSet.has(e.id))
+        .map((e) => {
+          if (!e.arrived) return e;
+          const actual = arrivedCountById.get(e.id) ?? 0;
+          return { id: e.id, n: actual, arrived: actual > 0 };
+        });
     }
 
     if (extraSpawnSpecs.length > 0) {
@@ -825,9 +927,15 @@ export function createInitialBattleState(
         const built = buildCombatUnit({
           id: spec.isChiVien
             ? `ally_chivien_${spec.sourceId}_${spec.idx + 1}`
-            : `ally_garrison_${spec.idx + 1}`,
+            : spec.forceGroup
+              ? `ally_force_${spec.sourceId}_${spec.forceGroup}_${spec.idx + 1}`
+              : `ally_garrison_${spec.idx + 1}`,
           name: pilotName,
-          callsign: spec.isChiVien ? `CV-${spec.idx + 1}` : `GAR-${spec.idx + 1}`,
+          callsign: spec.isChiVien
+            ? `CV-${spec.idx + 1}`
+            : spec.forceGroup
+              ? `FC-${spec.idx + 1}`
+              : `GAR-${spec.idx + 1}`,
           side: 'ally',
           row: unitRow,
           formationCol: 0,
@@ -839,20 +947,21 @@ export function createInitialBattleState(
           adminConfig,
           eventMods: allyEventMods,
         });
+        const baseTagged: CombatUnit = {
+          ...built,
+          garrisonFrom: spec.sourceId,
+          ...(spec.forceGroup ? { forceGroup: spec.forceGroup } : {}),
+        };
         const taggedUnit: CombatUnit = pilot.engineerShieldBoost
           ? {
-              ...built,
-              garrisonFrom: spec.sourceId,
+              ...baseTagged,
               derived: {
-                ...built.derived,
-                maxShield: Math.round(built.derived.maxShield * 1.25),
+                ...baseTagged.derived,
+                maxShield: Math.round(baseTagged.derived.maxShield * 1.25),
               },
-              shield: Math.round(built.derived.maxShield * 1.25),
+              shield: Math.round(baseTagged.derived.maxShield * 1.25),
             }
-          : {
-              ...built,
-              garrisonFrom: spec.sourceId,
-            };
+          : baseTagged;
         pushNpcBuffLog(taggedUnit, unitBuffs);
         addedAllies.push(taggedUnit);
       }
@@ -963,7 +1072,11 @@ export function createInitialBattleState(
       isStructure,
       adminConfig
     );
-    const enemyUnit = buildCombatUnit({
+    const enemyForceSpec =
+      forcePlan?.enemy.hasCommittingBase && i < forcePlan.enemy.specs.length
+        ? forcePlan.enemy.specs[i]
+        : undefined;
+    const builtEnemyUnit = buildCombatUnit({
       id: `enemy_${i + 1}`,
       name: `${prefix} ${baseName}`,
       callsign: isBoss ? 'BOSS' : isStructure ? `Turret-${i + 1}` : `Hostile-${i + 1}`,
@@ -987,6 +1100,13 @@ export function createInitialBattleState(
       adminConfig,
       eventMods: enemyEventMods,
     });
+    const enemyUnit: CombatUnit = enemyForceSpec
+      ? {
+          ...builtEnemyUnit,
+          garrisonFrom: enemyForceSpec.sectorId,
+          forceGroup: enemyForceSpec.group,
+        }
+      : builtEnemyUnit;
     pushNpcBuffLog(enemyUnit, enemyNpcBuffs);
     rawEnemyUnits.push(enemyUnit);
   }
@@ -997,17 +1117,39 @@ export function createInitialBattleState(
     { rng, randomVariation: 0.25 }
   );
 
-  const battleLifeInfo: BattleLifeInfo | undefined =
-    baseLifeCfg?.switches.life &&
-    sectorLifeForBattle &&
-    (baseLifeCfg.switches.security ||
-      baseLifeCfg.switches.garrison ||
-      baseLifeCfg.switches.chiVien)
+  const forceRowsInfo =
+    forcePlan && forcePlan.active
       ? {
-          band: getSecurityBand(sectorLifeForBattle.score, baseLifeCfg).band,
-          score: Math.round(sectorLifeForBattle.score),
+          ally: forcePlan.ally.rows,
+          enemy: forcePlan.enemy.rows,
+        }
+      : undefined;
+  const forceBattleRef =
+    forceRowsInfo &&
+    (forceRowsInfo.ally.length > 0 || forceRowsInfo.enemy.length > 0)
+      ? nextId('force_battle')
+      : undefined;
+
+  const baseLifeInfoActive = Boolean(
+    baseLifeCfg?.switches.life &&
+      sectorLifeForBattle &&
+      (baseLifeCfg.switches.security ||
+        baseLifeCfg.switches.garrison ||
+        baseLifeCfg.switches.chiVien ||
+        forceRowsInfo)
+  );
+  const resolvedBandInfo =
+    sectorLifeForBattle && baseLifeCfg
+      ? getSecurityBand(sectorLifeForBattle.score, baseLifeCfg).band
+      : getSecurityBand(50, sanitizeBaseLifeConfig(adminConfig?.baseLife)).band;
+  const battleLifeInfo: BattleLifeInfo | undefined =
+    baseLifeInfoActive || forceRowsInfo
+      ? {
+          band: resolvedBandInfo,
+          score: Math.round(sectorLifeForBattle?.score ?? 50),
           garrisonJoined,
           chiVien: chiVienEntries,
+          ...(forceRowsInfo ? { forceRows: forceRowsInfo } : {}),
         }
       : undefined;
 
@@ -1257,6 +1399,7 @@ export function createInitialBattleState(
       getEnemyNationName(pilot, adminConfig?.mapPack, getActiveMap())
     ),
     ...(battleLifeInfo ? { lifeInfo: battleLifeInfo } : {}),
+    ...(forceBattleRef ? { forceRef: forceBattleRef } : {}),
     ...(activeEvents.length > 0
       ? { activeEventIds: activeEvents.map((ev) => ev.id) }
       : {}),

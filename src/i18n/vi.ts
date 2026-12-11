@@ -3387,6 +3387,8 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.baseTypes.col.perLevel': '+mỗi level',
   'admin.baseTypes.col.perMk': '+mỗi MK',
   'admin.baseTypes.col.defSquad': 'Đội phòng thủ',
+  'admin.baseTypes.col.localPerMk': '+Phòng thủ/MK',
+  'admin.baseTypes.col.patrolTypeMult': 'Hệ số tuần tra',
   'admin.baseTypes.col.weights': 'Trọng số gần/giữa',
   'admin.baseTypes.col.passive': 'Passive',
   'admin.baseTypes.badge.capital': 'Thủ đô',
@@ -3416,6 +3418,12 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.baseTypes.field.defenseSquad': 'Đội phòng thủ',
   'admin.baseTypes.ex.defenseSquad':
     'Tối đa {count} tàu đồn trú tham gia giữ căn cứ',
+  'admin.baseTypes.field.localPerMk': '+Đội phòng thủ mỗi MK',
+  'admin.baseTypes.ex.localPerMk':
+    'MK-II: {base} + {perMk} × 2 = {total} GEAR đội phòng thủ',
+  'admin.baseTypes.field.patrolTypeMult': 'Hệ số đội tuần tra theo loại',
+  'admin.baseTypes.ex.patrolTypeMult':
+    'Level 10 · MK-II: 20 × {mult} = {total} GEAR đội tuần tra',
   'admin.baseTypes.field.capitalMult': 'Hệ số nhân Thủ đô (từ Pháo đài)',
   'admin.baseTypes.ex.capitalMult':
     'Thủ đô = hàng Pháo đài x {mult} → L1: {hp} HP / {shield} khiên',
@@ -4806,6 +4814,7 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.baselife.garrison.repairDaysEx': 'Mất {days} ngày để sửa xong',
   'admin.baselife.garrison.joinDefendMax': 'Đồn trú tối đa vào trận thủ',
   'admin.baselife.garrison.joinDefendEx': 'Tối đa {n} GEAR đồn trú tham gia thủ',
+  'admin.baselife.garrison.joinDefendHint': 'không dùng khi Điều quân bật',
   'admin.baselife.garrison.supportPerBarracksLevel': 'Ô quân hỗ trợ / cấp Doanh trại',
   'admin.baselife.garrison.supportSlotsEx': 'Mỗi cấp Doanh trại mở {n} ô thuê thêm',
   'admin.baselife.garrison.supportHireCost': 'Phí thuê 1 quân hỗ trợ (CR)',
@@ -5443,6 +5452,8 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
     'Để trống: mỗi thế giới một tên, vd {name}',
   'admin.worldGen.enemyFaction.exCustom': 'Phe địch sẽ tên: {name}',
   'worldNews.enemy_manager_withdraw': 'Trưởng căn cứ địch {name} rút khỏi {sector}',
+  'worldNews.manager_force_commit_defend':
+    'Trưởng căn cứ {sector} chuyển sang ưu tiên phòng thủ',
   'command.tab.intel': 'Tình báo',
   'command.overview.vssLeaderTitle': 'Tổng chỉ huy {callsign}',
   'command.overview.vssLeaderSubtitle': 'Liên Minh VSS',

@@ -34,6 +34,8 @@ const ADDABLE_ROLE_TYPES: readonly BaseType[] = ALL_BASE_TYPES.filter(
 type EditableNumericField =
   | 'battleSize'
   | 'defenseSquad'
+  | 'localPerMk'
+  | 'patrolTypeMult'
   | 'hpL1'
   | 'shieldL1'
   | 'hpPerLevel'
@@ -411,6 +413,12 @@ export function BaseTypesAdminBlock({
                 {t('admin.baseTypes.col.defSquad')}
               </th>
               <th className="py-2 px-2 font-semibold whitespace-nowrap">
+                {t('admin.baseTypes.col.localPerMk')}
+              </th>
+              <th className="py-2 px-2 font-semibold whitespace-nowrap">
+                {t('admin.baseTypes.col.patrolTypeMult')}
+              </th>
+              <th className="py-2 px-2 font-semibold whitespace-nowrap">
                 {t('admin.baseTypes.col.weights')}
               </th>
               <th className="py-2 px-2.5 font-semibold">
@@ -466,6 +474,12 @@ export function BaseTypesAdminBlock({
                     {row.defenseSquad}
                   </td>
                   <td className="py-2 px-2 font-mono-nums whitespace-nowrap">
+                    +{row.localPerMk}
+                  </td>
+                  <td className="py-2 px-2 font-mono-nums whitespace-nowrap">
+                    ×{row.patrolTypeMult}
+                  </td>
+                  <td className="py-2 px-2 font-mono-nums whitespace-nowrap">
                     {isCap
                       ? '—'
                       : `${row.genWeightNear} / ${row.genWeightMid}`}
@@ -513,6 +527,12 @@ export function BaseTypesAdminBlock({
                   </td>
                   <td className="py-2 px-2 font-mono-nums whitespace-nowrap">
                     {row.defenseSquad}
+                  </td>
+                  <td className="py-2 px-2 font-mono-nums whitespace-nowrap">
+                    +{row.localPerMk}
+                  </td>
+                  <td className="py-2 px-2 font-mono-nums whitespace-nowrap">
+                    ×{row.patrolTypeMult}
                   </td>
                   <td className="py-2 px-2 font-mono-nums whitespace-nowrap">
                     {`${row.genWeightNear} / ${row.genWeightMid}`}
@@ -705,6 +725,53 @@ export function BaseTypesAdminBlock({
               <span className="text-[11px] font-mono-nums text-sky-300 leading-snug block">
                 {t('admin.baseTypes.ex.defenseSquad', {
                   count: selectedRow.defenseSquad,
+                })}
+              </span>
+            </label>
+
+            <label className="space-y-1 block min-w-0">
+              <span className="text-[11px] font-semibold text-slate-200 block">
+                {t('admin.baseTypes.field.localPerMk')}
+              </span>
+              <input
+                type="number"
+                min={0}
+                max={999999999}
+                data-testid={`admin-base-types-edit-${selectedRow.id}-localPerMk`}
+                value={selectedRow.localPerMk}
+                onChange={(e) =>
+                  updateSelectedNumber('localPerMk', e.target.value, 0)
+                }
+                className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100"
+              />
+              <span className="text-[11px] font-mono-nums text-sky-300 leading-snug block">
+                {t('admin.baseTypes.ex.localPerMk', {
+                  base: selectedRow.defenseSquad,
+                  perMk: selectedRow.localPerMk,
+                  total: selectedRow.defenseSquad + selectedRow.localPerMk * 2,
+                })}
+              </span>
+            </label>
+
+            <label className="space-y-1 block min-w-0">
+              <span className="text-[11px] font-semibold text-slate-200 block">
+                {t('admin.baseTypes.field.patrolTypeMult')}
+              </span>
+              <input
+                type="number"
+                min={1}
+                max={999999999}
+                data-testid={`admin-base-types-edit-${selectedRow.id}-patrolTypeMult`}
+                value={selectedRow.patrolTypeMult}
+                onChange={(e) =>
+                  updateSelectedNumber('patrolTypeMult', e.target.value, 1)
+                }
+                className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100"
+              />
+              <span className="text-[11px] font-mono-nums text-sky-300 leading-snug block">
+                {t('admin.baseTypes.ex.patrolTypeMult', {
+                  mult: selectedRow.patrolTypeMult,
+                  total: 20 * selectedRow.patrolTypeMult,
                 })}
               </span>
             </label>

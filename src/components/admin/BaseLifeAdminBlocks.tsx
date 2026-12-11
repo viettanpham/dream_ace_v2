@@ -2491,6 +2491,12 @@ export function BaseLifeGarrisonBlock({ onFlash }: BaseLifeBlockProps) {
               n: g.joinDefendMax,
             })}
           </span>
+          <span
+            data-testid="admin-baselife-garrison-joinDefendMax-hint"
+            className="text-[10px] text-amber-300/90 block leading-snug"
+          >
+            {t('admin.baselife.garrison.joinDefendHint')}
+          </span>
         </label>
 
         <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">

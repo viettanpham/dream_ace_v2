@@ -21,6 +21,7 @@ import type {
   BaseSiegeConfig,
   BaseType,
   BaseTypesConfig,
+  ForceCommitConfig,
   NationConfig,
   PilotAccount,
   WorldNewsEntry,
@@ -44,6 +45,12 @@ import {
 } from './baseEffects';
 import { refreshBaseMissionsForDay } from './baseMissions';
 import { getBaseModifiers } from './baseModifiers';
+import {
+  ensureLifeLocalAndPatrolSquads,
+  sanitizeForceCommitReservations,
+  syncBaseSquadGrowth,
+  tickForceCommitManagerAutoForDay,
+} from './forceCommit';
 import { getSectorFaction, neighbours } from './frontline';
 import { processManagerTransferArrivals } from './managers';
 import { syncEnemyManagers } from './enemyFaction';
@@ -426,6 +433,16 @@ export function sanitizeBaseLifeState(
     ...(battleMonth !== undefined ? { battleMonth } : {}),
     garrison: sanitizeGarrisonState(src.garrison),
     support: sanitizeGarrisonState(src.support),
+    ...(src.localSquad !== undefined
+      ? { localSquad: sanitizeGarrisonState(src.localSquad) }
+      : {}),
+    ...(src.patrolSquad !== undefined
+      ? { patrolSquad: sanitizeGarrisonState(src.patrolSquad) }
+      : {}),
+    ...(() => {
+      const cleanRes = sanitizeForceCommitReservations(src.reservations);
+      return cleanRes ? { reservations: cleanRes } : {};
+    })(),
     buildings: sanitizeBuildingStates(src.buildings),
     lastUpdateDay,
     ...(lastPopMilestonePct !== undefined ? { lastPopMilestonePct } : {}),
@@ -867,7 +884,9 @@ export function initBaseLife(
   _rng?: () => number,
   seedKey?: string,
   initDay?: number,
-  rawNationCfg?: Partial<NationConfig> | null
+  rawNationCfg?: Partial<NationConfig> | null,
+  forceCommitCfg?: Partial<ForceCommitConfig> | null,
+  baseTypesCfg?: Partial<BaseTypesConfig> | null
 ): PilotAccount {
   const nodes = getMapNodes();
   const mapSeed = seedKey ?? getActiveMap().mapId;
@@ -930,24 +949,29 @@ export function initBaseLife(
         )
       : 0;
 
-    const draftLife: BaseLifeState = {
-      tier,
-      pop: startPop,
-      supply: round2(clamp(cfg.supply.start, 0, 100)),
-      score: NEUTRAL_BASE_SECURITY_SCORE,
-      traits,
-      fund: seedFund,
-      garrison: {
-        ready: tierRow.garrisonStart,
-        damagedUntil: [],
+    const draftLife: BaseLifeState = ensureLifeLocalAndPatrolSquads(
+      {
+        tier,
+        pop: startPop,
+        supply: round2(clamp(cfg.supply.start, 0, 100)),
+        score: NEUTRAL_BASE_SECURITY_SCORE,
+        traits,
+        fund: seedFund,
+        garrison: {
+          ready: tierRow.garrisonStart,
+          damagedUntil: [],
+        },
+        support: {
+          ready: 0,
+          damagedUntil: [],
+        },
+        buildings,
+        lastUpdateDay: currentDay,
       },
-      support: {
-        ready: 0,
-        damagedUntil: [],
-      },
-      buildings,
-      lastUpdateDay: currentDay,
-    };
+      node,
+      forceCommitCfg,
+      baseTypesCfg
+    );
 
     const mods = getBaseModifiers(
       {
@@ -1563,7 +1587,8 @@ export function runLifeUpdate(
   rawNationCfg?: Partial<NationConfig> | null,
   baseBuffsCfg?: Partial<BaseBuffsConfig> | null,
   baseCaptureCfg?: Partial<BaseCaptureConfig> | null,
-  baseTypesCfg?: Partial<BaseTypesConfig> | null
+  baseTypesCfg?: Partial<BaseTypesConfig> | null,
+  forceCommitCfg?: Partial<ForceCommitConfig> | null
 ): LifeUpdateResult {
   if (!cfg.switches.life) {
     return { pilot, news: [], raidNotices: [] };
@@ -1576,7 +1601,9 @@ export function runLifeUpdate(
     rng,
     undefined,
     undefined,
-    rawNationCfg
+    rawNationCfg,
+    forceCommitCfg,
+    baseTypesCfg
   );
   const takeoverRes = tickTakeoversForDay(initializedRaw, safeDay, {
     baseCaptureCfg,
@@ -1664,9 +1691,15 @@ export function runLifeUpdate(
       supplyCapPlus: mods.extra.supplyCapPlus ?? 0,
     });
 
-    // 3. Garrison & support repairs + daily auto-refill
+    // 3. Garrison, support, local & patrol repairs + daily growth + auto-refill
     const nextGarrison = repairPool(lifeWithDoneBuilds.garrison, safeDay);
     const nextSupport = repairPool(lifeWithDoneBuilds.support, safeDay);
+    const repairedLocal = lifeWithDoneBuilds.localSquad
+      ? repairPool(lifeWithDoneBuilds.localSquad, safeDay)
+      : undefined;
+    const repairedPatrol = lifeWithDoneBuilds.patrolSquad
+      ? repairPool(lifeWithDoneBuilds.patrolSquad, safeDay)
+      : undefined;
 
     const prevPopMonth = lifeWithDoneBuilds.popMonth ?? {
       born: 0,
@@ -1681,7 +1714,7 @@ export function runLifeUpdate(
       left: prevPopMonth.left + popStep.left,
     };
 
-    const interimLife = tryAutoRefillBaseGarrison(
+    const grownLife = syncBaseSquadGrowth(
       {
         ...lifeWithDoneBuilds,
         pop: nextPop,
@@ -1690,8 +1723,17 @@ export function runLifeUpdate(
         supply: nextSupply,
         garrison: nextGarrison,
         support: nextSupport,
+        ...(repairedLocal ? { localSquad: repairedLocal } : {}),
+        ...(repairedPatrol ? { patrolSquad: repairedPatrol } : {}),
         lastUpdateDay: safeDay,
       },
+      node,
+      forceCommitCfg,
+      baseTypesCfg
+    );
+
+    const interimLife = tryAutoRefillBaseGarrison(
+      grownLife,
       node.baseType,
       faction === 'allied',
       safeDay,
@@ -1801,6 +1843,23 @@ export function runLifeUpdate(
     };
   }
 
+  const managerAutoRes = tickForceCommitManagerAutoForDay(
+    {
+      ...initialized,
+      baseStates: nextBaseStates,
+    },
+    safeDay,
+    {
+      forceCommitCfg,
+      baseSiegeCfg,
+      baseLifeCfg: cfg,
+      baseTypesCfg,
+    }
+  );
+  if (managerAutoRes.news.length > 0) {
+    emittedNews.push(...managerAutoRes.news);
+  }
+
   const newsCap = Math.max(0, Math.floor(cfg.newsSize));
   const combinedNews =
     emittedNews.length > 0
@@ -1816,8 +1875,7 @@ export function runLifeUpdate(
       : undefined;
 
   const rawBasePilotAfterCore: PilotAccount = {
-    ...initialized,
-    baseStates: nextBaseStates,
+    ...managerAutoRes.pilot,
     ...(nextWorldNews !== undefined ? { worldNews: nextWorldNews } : {}),
   };
 
@@ -2033,7 +2091,8 @@ export function advanceBaseLifeToDay(
   worldTimeCfg?: Partial<WorldTimeConfig> | null,
   baseBuffsCfg?: Partial<BaseBuffsConfig> | null,
   baseCaptureCfg?: Partial<BaseCaptureConfig> | null,
-  baseTypesCfg?: Partial<BaseTypesConfig> | null
+  baseTypesCfg?: Partial<BaseTypesConfig> | null,
+  forceCommitCfg?: Partial<ForceCommitConfig> | null
 ): {
   pilot: PilotAccount;
   blocksRun: number;
@@ -2095,7 +2154,9 @@ export function advanceBaseLifeToDay(
     rng,
     undefined,
     blocks > 0 ? effectiveStart : targetDay,
-    nationCfg
+    nationCfg,
+    forceCommitCfg,
+    baseTypesCfg
   );
 
   if (blocks <= 0) {
@@ -2168,7 +2229,8 @@ export function advanceBaseLifeToDay(
       nationCfg,
       baseBuffsCfg,
       baseCaptureCfg,
-      baseTypesCfg
+      baseTypesCfg,
+      forceCommitCfg
     );
     currentPilot = res.pilot;
     if (

@@ -1,0 +1,1377 @@
+import { getMapNodeById, getMapNodes } from '../data/maps';
+import type {
+  AdminConfig,
+  BaseFaction,
+  BaseForceCommitManagerAutoOverride,
+  BaseForceCommitOverride,
+  BaseLifeConfig,
+  BaseLifeGarrisonState,
+  BaseLifeState,
+  BaseRuntimeState,
+  BaseSiegeConfig,
+  BaseTypesConfig,
+  BattleForceCommitRow,
+  BattleKind,
+  ForceCommitColumnId,
+  ForceCommitConfig,
+  ForceCommitGroupId,
+  ForceCommitLayerSource,
+  ForceCommitManagerAutoConfig,
+  ForceCommitMatrix,
+  ForceCommitReservation,
+  ForceCommitRow,
+  ForceCommitRowId,
+  NationForceCommitOverride,
+  PilotAccount,
+  SectorDefinition,
+  WorldNewsEntry,
+} from '../types/game';
+import { getBaseSiege } from './baseSiege';
+import {
+  getBaseLevel,
+  getBaseMk,
+  getSectorBaseTypeRow,
+} from './baseTypes';
+import { getEffectiveBattleCeiling } from './battleSize';
+import { getSectorFaction, neighbours } from './frontline';
+import { isPirateIncidentId } from './pirates';
+
+export const FORCE_COMMIT_GROUPS: readonly ForceCommitGroupId[] = [
+  'local',
+  'garrison',
+  'orbital',
+  'patrol',
+] as const;
+
+export const FORCE_COMMIT_ROWS: readonly ForceCommitRowId[] = [
+  'local',
+  'garrison',
+  'orbital',
+  'patrol',
+  'fleet',
+] as const;
+
+export const FORCE_COMMIT_COLUMNS: readonly ForceCommitColumnId[] = [
+  'defend',
+  'assault',
+  'patrol',
+  'pirate',
+] as const;
+
+export const DEFAULT_FORCE_COMMIT_FILL_ORDER: readonly ForceCommitRowId[] = [
+  'local',
+  'fleet',
+  'garrison',
+  'orbital',
+  'patrol',
+] as const;
+
+export const DEFAULT_FORCE_COMMIT_ROWS: ForceCommitMatrix = {
+  local: { defend: 100, assault: 30, patrol: 20, pirate: 30 },
+  garrison: { defend: 80, assault: 50, patrol: 20, pirate: 30 },
+  orbital: { defend: 70, assault: 50, patrol: 30, pirate: 30 },
+  patrol: { defend: 10, assault: 20, patrol: 100, pirate: 50 },
+  fleet: { defend: 100, assault: 30, patrol: 30, pirate: 20 },
+};
+
+export const DEFAULT_FORCE_COMMIT_CONFIG: ForceCommitConfig = {
+  switchOn: true,
+  rowBudget: 180,
+  rows: DEFAULT_FORCE_COMMIT_ROWS,
+  managerAuto: {
+    enabled: true,
+    besiegedAvgPct: 70,
+    shiftPoints: 20,
+  },
+  fillOrder: [...DEFAULT_FORCE_COMMIT_FILL_ORDER],
+  patrolBase: 4,
+  patrolPer5Levels: 2,
+  patrolPerMk: 6,
+};
+
+const VALID_GROUP_SET = new Set<string>(FORCE_COMMIT_GROUPS);
+const VALID_ROW_SET = new Set<string>(FORCE_COMMIT_ROWS);
+
+function clampInt(
+  raw: unknown,
+  fallback: number,
+  min: number,
+  max = 999_999_999
+): number {
+  const n = typeof raw === 'number' ? raw : Number(raw);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(min, Math.min(max, Math.round(n)));
+}
+
+export function sumForceCommitRow(row: ForceCommitRow): number {
+  return (
+    Math.max(0, Math.round(row.defend)) +
+    Math.max(0, Math.round(row.assault)) +
+    Math.max(0, Math.round(row.patrol)) +
+    Math.max(0, Math.round(row.pirate))
+  );
+}
+
+/**
+ * Rescales a 4-column matrix row proportionally to exact sum `newBudget`.
+ * Rounds first 3 columns and fixes the last column (`pirate`) so the sum matches exactly.
+ */
+export function rescaleForceCommitRow(
+  row: ForceCommitRow,
+  newBudget: number
+): ForceCommitRow {
+  const target = Math.max(0, Math.min(999_999_999, Math.round(newBudget)));
+  if (target === 0) {
+    return { defend: 0, assault: 0, patrol: 0, pirate: 0 };
+  }
+  const d0 = Math.max(0, Number.isFinite(row.defend) ? row.defend : 0);
+  const a0 = Math.max(0, Number.isFinite(row.assault) ? row.assault : 0);
+  const p0 = Math.max(0, Number.isFinite(row.patrol) ? row.patrol : 0);
+  const r0 = Math.max(0, Number.isFinite(row.pirate) ? row.pirate : 0);
+  const oldSum = d0 + a0 + p0 + r0;
+  if (oldSum <= 0) {
+    const q = Math.floor(target / 4);
+    return {
+      defend: q,
+      assault: q,
+      patrol: q,
+      pirate: target - q * 3,
+    };
+  }
+  let defend = Math.max(0, Math.round((d0 * target) / oldSum));
+  let assault = Math.max(0, Math.round((a0 * target) / oldSum));
+  let patrol = Math.max(0, Math.round((p0 * target) / oldSum));
+  let pirate = target - (defend + assault + patrol);
+
+  if (pirate < 0) {
+    let excess = -pirate;
+    pirate = 0;
+    const cols: Array<{ key: 'defend' | 'assault' | 'patrol'; val: number }> = [
+      { key: 'patrol', val: patrol },
+      { key: 'assault', val: assault },
+      { key: 'defend', val: defend },
+    ];
+    while (excess > 0) {
+      cols.sort((x, y) => y.val - x.val);
+      if (cols[0].val <= 0) break;
+      cols[0].val -= 1;
+      excess -= 1;
+    }
+    defend = cols.find((c) => c.key === 'defend')!.val;
+    assault = cols.find((c) => c.key === 'assault')!.val;
+    patrol = cols.find((c) => c.key === 'patrol')!.val;
+  }
+
+  return { defend, assault, patrol, pirate };
+}
+
+export function rescaleForceCommitMatrix(
+  rows: ForceCommitMatrix,
+  newBudget: number
+): ForceCommitMatrix {
+  const out = {} as ForceCommitMatrix;
+  for (const rowId of FORCE_COMMIT_ROWS) {
+    out[rowId] = rescaleForceCommitRow(
+      rows[rowId] ?? DEFAULT_FORCE_COMMIT_ROWS[rowId],
+      newBudget
+    );
+  }
+  return out;
+}
+
+export function applyForceCommitRowBudget(
+  cfg: ForceCommitConfig,
+  newBudget: number
+): ForceCommitConfig {
+  const safeBudget = clampInt(newBudget, cfg.rowBudget, 0);
+  return {
+    ...cfg,
+    rowBudget: safeBudget,
+    rows: rescaleForceCommitMatrix(cfg.rows, safeBudget),
+  };
+}
+
+function sanitizeForceCommitRow(
+  raw: unknown,
+  fallback: ForceCommitRow
+): ForceCommitRow {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return { ...fallback };
+  }
+  const src = raw as Partial<ForceCommitRow>;
+  return {
+    defend: clampInt(src.defend, fallback.defend, 0),
+    assault: clampInt(src.assault, fallback.assault, 0),
+    patrol: clampInt(src.patrol, fallback.patrol, 0),
+    pirate: clampInt(src.pirate, fallback.pirate, 0),
+  };
+}
+
+export function sanitizeForceCommitFillOrder(
+  raw: unknown,
+  fallback: readonly ForceCommitRowId[] = DEFAULT_FORCE_COMMIT_FILL_ORDER
+): ForceCommitRowId[] {
+  const out: ForceCommitRowId[] = [];
+  const seen = new Set<ForceCommitRowId>();
+  if (Array.isArray(raw)) {
+    for (const item of raw) {
+      if (typeof item === 'string' && VALID_ROW_SET.has(item)) {
+        const id = item as ForceCommitRowId;
+        if (!seen.has(id)) {
+          seen.add(id);
+          out.push(id);
+        }
+      }
+    }
+  }
+  for (const id of fallback) {
+    if (!seen.has(id)) {
+      seen.add(id);
+      out.push(id);
+    }
+  }
+  return out;
+}
+
+export function cloneForceCommitConfig(
+  cfg: ForceCommitConfig = DEFAULT_FORCE_COMMIT_CONFIG
+): ForceCommitConfig {
+  const rows = {} as ForceCommitMatrix;
+  for (const id of FORCE_COMMIT_ROWS) {
+    rows[id] = { ...(cfg.rows?.[id] ?? DEFAULT_FORCE_COMMIT_ROWS[id]) };
+  }
+  return {
+    switchOn: cfg.switchOn,
+    rowBudget: cfg.rowBudget,
+    rows,
+    managerAuto: {
+      enabled: cfg.managerAuto?.enabled ?? true,
+      besiegedAvgPct: cfg.managerAuto?.besiegedAvgPct ?? 70,
+      shiftPoints: cfg.managerAuto?.shiftPoints ?? 20,
+    },
+    fillOrder: [...(cfg.fillOrder ?? DEFAULT_FORCE_COMMIT_FILL_ORDER)],
+    patrolBase: cfg.patrolBase,
+    patrolPer5Levels: cfg.patrolPer5Levels,
+    patrolPerMk: cfg.patrolPerMk,
+  };
+}
+
+export function sanitizeForceCommitConfig(
+  raw?: Partial<ForceCommitConfig> | unknown | null
+): ForceCommitConfig {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return cloneForceCommitConfig(DEFAULT_FORCE_COMMIT_CONFIG);
+  }
+  const src = raw as Partial<ForceCommitConfig>;
+  const switchOn =
+    typeof src.switchOn === 'boolean'
+      ? src.switchOn
+      : DEFAULT_FORCE_COMMIT_CONFIG.switchOn;
+  const rowBudget = clampInt(
+    src.rowBudget,
+    DEFAULT_FORCE_COMMIT_CONFIG.rowBudget,
+    0
+  );
+  const rawRows =
+    src.rows && typeof src.rows === 'object' && !Array.isArray(src.rows)
+      ? (src.rows as Partial<Record<ForceCommitRowId, unknown>>)
+      : {};
+  const rows = {} as ForceCommitMatrix;
+  for (const id of FORCE_COMMIT_ROWS) {
+    const cleanRow = sanitizeForceCommitRow(
+      rawRows[id],
+      DEFAULT_FORCE_COMMIT_ROWS[id]
+    );
+    rows[id] =
+      sumForceCommitRow(cleanRow) !== rowBudget
+        ? rescaleForceCommitRow(cleanRow, rowBudget)
+        : cleanRow;
+  }
+  const rawAuto =
+    src.managerAuto && typeof src.managerAuto === 'object'
+      ? (src.managerAuto as Partial<ForceCommitManagerAutoConfig>)
+      : {};
+  const managerAuto: ForceCommitManagerAutoConfig = {
+    enabled:
+      typeof rawAuto.enabled === 'boolean'
+        ? rawAuto.enabled
+        : DEFAULT_FORCE_COMMIT_CONFIG.managerAuto.enabled ?? true,
+    besiegedAvgPct: clampInt(
+      rawAuto.besiegedAvgPct,
+      DEFAULT_FORCE_COMMIT_CONFIG.managerAuto.besiegedAvgPct,
+      0,
+      100
+    ),
+    shiftPoints: clampInt(
+      rawAuto.shiftPoints,
+      DEFAULT_FORCE_COMMIT_CONFIG.managerAuto.shiftPoints,
+      0
+    ),
+  };
+  const fillOrder = sanitizeForceCommitFillOrder(
+    src.fillOrder,
+    DEFAULT_FORCE_COMMIT_FILL_ORDER
+  );
+  const patrolBase = clampInt(
+    src.patrolBase,
+    DEFAULT_FORCE_COMMIT_CONFIG.patrolBase,
+    0
+  );
+  const patrolPer5Levels = clampInt(
+    src.patrolPer5Levels,
+    DEFAULT_FORCE_COMMIT_CONFIG.patrolPer5Levels,
+    0
+  );
+  const patrolPerMk = clampInt(
+    src.patrolPerMk,
+    DEFAULT_FORCE_COMMIT_CONFIG.patrolPerMk,
+    0
+  );
+  return {
+    switchOn,
+    rowBudget,
+    rows,
+    managerAuto,
+    fillOrder,
+    patrolBase,
+    patrolPer5Levels,
+    patrolPerMk,
+  };
+}
+
+function sanitizePartialForceCommitRows(
+  raw: unknown
+): Partial<Record<ForceCommitRowId, ForceCommitRow>> | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const src = raw as Record<string, unknown>;
+  const out: Partial<Record<ForceCommitRowId, ForceCommitRow>> = {};
+  let hasAny = false;
+  for (const id of FORCE_COMMIT_ROWS) {
+    if (src[id] && typeof src[id] === 'object' && !Array.isArray(src[id])) {
+      out[id] = sanitizeForceCommitRow(src[id], DEFAULT_FORCE_COMMIT_ROWS[id]);
+      hasAny = true;
+    }
+  }
+  return hasAny ? out : undefined;
+}
+
+export function sanitizeNationForceCommit(
+  raw: unknown
+): NationForceCommitOverride | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const src = raw as Partial<NationForceCommitOverride>;
+  const rows = sanitizePartialForceCommitRows(src.rows);
+  if (!rows) return undefined;
+  const setBy = src.setBy === 'commander' ? 'commander' : 'council';
+  return { rows, setBy };
+}
+
+export function sanitizeBaseForceCommit(
+  raw: unknown
+): BaseForceCommitOverride | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const src = raw as Partial<BaseForceCommitOverride>;
+  const rows = sanitizePartialForceCommitRows(src.rows);
+  const setBy =
+    src.setBy === 'commander' || src.setBy === 'manager'
+      ? src.setBy
+      : undefined;
+  const managerShiftActive =
+    typeof src.managerShiftActive === 'boolean'
+      ? src.managerShiftActive
+      : undefined;
+  let managerAuto: BaseForceCommitManagerAutoOverride | undefined;
+  if (
+    src.managerAuto &&
+    typeof src.managerAuto === 'object' &&
+    !Array.isArray(src.managerAuto)
+  ) {
+    const ma = src.managerAuto as Partial<BaseForceCommitManagerAutoOverride>;
+    const cleanMa: BaseForceCommitManagerAutoOverride = {};
+    if (typeof ma.enabled === 'boolean') cleanMa.enabled = ma.enabled;
+    if (typeof ma.besiegedAvgPct === 'number' && Number.isFinite(ma.besiegedAvgPct)) {
+      cleanMa.besiegedAvgPct = clampInt(ma.besiegedAvgPct, 70, 0, 100);
+    }
+    if (typeof ma.shiftPoints === 'number' && Number.isFinite(ma.shiftPoints)) {
+      cleanMa.shiftPoints = clampInt(ma.shiftPoints, 20, 0);
+    }
+    if (Object.keys(cleanMa).length > 0) {
+      managerAuto = cleanMa;
+    }
+  }
+  const fillOrder =
+    Array.isArray(src.fillOrder) && src.fillOrder.length > 0
+      ? sanitizeForceCommitFillOrder(src.fillOrder)
+      : undefined;
+
+  if (
+    !rows &&
+    !setBy &&
+    managerShiftActive === undefined &&
+    !managerAuto &&
+    !fillOrder
+  ) {
+    return undefined;
+  }
+  return {
+    ...(rows ? { rows } : {}),
+    ...(setBy ? { setBy } : {}),
+    ...(managerShiftActive !== undefined ? { managerShiftActive } : {}),
+    ...(managerAuto ? { managerAuto } : {}),
+    ...(fillOrder ? { fillOrder } : {}),
+  };
+}
+
+export function sanitizeForceCommitReservations(
+  raw: unknown
+): ForceCommitReservation[] | undefined {
+  if (!Array.isArray(raw) || raw.length === 0) return undefined;
+  const out: ForceCommitReservation[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+    const r = item as Partial<ForceCommitReservation>;
+    const ref = typeof r.ref === 'string' ? r.ref.trim() : '';
+    const group =
+      typeof r.group === 'string' && VALID_GROUP_SET.has(r.group)
+        ? (r.group as ForceCommitGroupId)
+        : null;
+    const count =
+      typeof r.count === 'number' && Number.isFinite(r.count)
+        ? Math.max(0, Math.floor(r.count))
+        : 0;
+    if (!ref || !group || count <= 0) continue;
+    out.push({ ref, group, count });
+  }
+  return out.length > 0 ? out : undefined;
+}
+
+// ---------------------------------------------------------------------------
+// ITEM 1 — Squad sizes, growth, and shared pool reservations
+// ---------------------------------------------------------------------------
+
+export function computeLocalSquadSize(
+  sector: Pick<SectorDefinition, 'baseType' | 'baseTypeVariant'> | null | undefined,
+  life: Pick<BaseLifeState, 'buildings'> | null | undefined,
+  baseTypesCfg?: Partial<BaseTypesConfig> | null
+): number {
+  const row = getSectorBaseTypeRow(sector, baseTypesCfg);
+  const mk = getBaseMk(life);
+  return Math.max(0, Math.floor(row.defenseSquad) + Math.floor(row.localPerMk) * mk);
+}
+
+export function computePatrolSquadSize(
+  sector: Pick<SectorDefinition, 'baseType' | 'baseTypeVariant'> | null | undefined,
+  life: Pick<BaseLifeState, 'buildings'> | null | undefined,
+  forceCommitCfg?: Partial<ForceCommitConfig> | null,
+  baseTypesCfg?: Partial<BaseTypesConfig> | null
+): number {
+  const row = getSectorBaseTypeRow(sector, baseTypesCfg);
+  const cfg = sanitizeForceCommitConfig(forceCommitCfg);
+  const level = getBaseLevel(life);
+  const mk = getBaseMk(life);
+  const baseCount =
+    cfg.patrolBase +
+    cfg.patrolPer5Levels * Math.floor(level / 5) +
+    cfg.patrolPerMk * mk;
+  return Math.max(0, Math.round(baseCount * row.patrolTypeMult));
+}
+
+export function getReservedBaseGearCount(
+  life: Pick<BaseLifeState, 'reservations'> | null | undefined,
+  group: ForceCommitGroupId
+): number {
+  const res = life?.reservations;
+  if (!Array.isArray(res) || res.length === 0) return 0;
+  let sum = 0;
+  for (const r of res) {
+    if (r.group === group && r.count > 0) sum += Math.floor(r.count);
+  }
+  return sum;
+}
+
+export function getBaseGroupPool(
+  life: BaseLifeState,
+  group: ForceCommitGroupId
+): BaseLifeGarrisonState {
+  switch (group) {
+    case 'local':
+      return life.localSquad ?? { ready: 0, damagedUntil: [] };
+    case 'garrison':
+      return life.garrison;
+    case 'orbital':
+      return life.support;
+    case 'patrol':
+      return life.patrolSquad ?? { ready: 0, damagedUntil: [] };
+  }
+}
+
+export function setBaseGroupPool(
+  life: BaseLifeState,
+  group: ForceCommitGroupId,
+  pool: BaseLifeGarrisonState
+): BaseLifeState {
+  switch (group) {
+    case 'local':
+      return { ...life, localSquad: pool };
+    case 'garrison':
+      return { ...life, garrison: pool };
+    case 'orbital':
+      return { ...life, support: pool };
+    case 'patrol':
+      return { ...life, patrolSquad: pool };
+  }
+}
+
+/**
+ * Fills missing `localSquad` / `patrolSquad` once (on init or legacy save load).
+ */
+export function ensureLifeLocalAndPatrolSquads(
+  life: BaseLifeState,
+  sector: Pick<SectorDefinition, 'baseType' | 'baseTypeVariant'> | null | undefined,
+  forceCommitCfg?: Partial<ForceCommitConfig> | null,
+  baseTypesCfg?: Partial<BaseTypesConfig> | null
+): BaseLifeState {
+  if (life.localSquad && life.patrolSquad) return life;
+  const localSize = computeLocalSquadSize(sector, life, baseTypesCfg);
+  const patrolSize = computePatrolSquadSize(
+    sector,
+    life,
+    forceCommitCfg,
+    baseTypesCfg
+  );
+  return {
+    ...life,
+    localSquad: life.localSquad ?? { ready: localSize, damagedUntil: [] },
+    patrolSquad: life.patrolSquad ?? { ready: patrolSize, damagedUntil: [] },
+  };
+}
+
+/**
+ * Daily life update growth for `localSquad` and `patrolSquad`.
+ * Recomputes target from current level & MK; grows ready GEAR up to target, never shrinks ready.
+ */
+export function syncBaseSquadGrowth(
+  life: BaseLifeState,
+  sector: Pick<SectorDefinition, 'baseType' | 'baseTypeVariant'> | null | undefined,
+  forceCommitCfg?: Partial<ForceCommitConfig> | null,
+  baseTypesCfg?: Partial<BaseTypesConfig> | null
+): BaseLifeState {
+  const targetLocal = computeLocalSquadSize(sector, life, baseTypesCfg);
+  const targetPatrol = computePatrolSquadSize(
+    sector,
+    life,
+    forceCommitCfg,
+    baseTypesCfg
+  );
+
+  const curLocal = life.localSquad;
+  let nextLocal = curLocal;
+  if (!curLocal) {
+    nextLocal = { ready: targetLocal, damagedUntil: [] };
+  } else {
+    const totalLocal =
+      curLocal.ready +
+      curLocal.damagedUntil.length +
+      getReservedBaseGearCount(life, 'local');
+    if (targetLocal > totalLocal) {
+      nextLocal = {
+        ...curLocal,
+        ready: curLocal.ready + (targetLocal - totalLocal),
+      };
+    }
+  }
+
+  const curPatrol = life.patrolSquad;
+  let nextPatrol = curPatrol;
+  if (!curPatrol) {
+    nextPatrol = { ready: targetPatrol, damagedUntil: [] };
+  } else {
+    const totalPatrol =
+      curPatrol.ready +
+      curPatrol.damagedUntil.length +
+      getReservedBaseGearCount(life, 'patrol');
+    if (targetPatrol > totalPatrol) {
+      nextPatrol = {
+        ...curPatrol,
+        ready: curPatrol.ready + (targetPatrol - totalPatrol),
+      };
+    }
+  }
+
+  if (nextLocal === life.localSquad && nextPatrol === life.patrolSquad) {
+    return life;
+  }
+  return {
+    ...life,
+    localSquad: nextLocal,
+    patrolSquad: nextPatrol,
+  };
+}
+
+/**
+ * Reserves up to `n` ready GEAR from `(sectorId, group)` under `ref`.
+ * Reserved GEAR are immediately removed from `ready` so another battle/mission cannot use them.
+ */
+export function reserveBaseGear(
+  pilot: PilotAccount,
+  sectorId: string,
+  group: ForceCommitGroupId,
+  n: number,
+  ref: string
+): PilotAccount {
+  const cleanRef = ref.trim();
+  const want = Math.max(0, Math.floor(n));
+  if (!cleanRef || want <= 0) return pilot;
+  const bs = pilot.baseStates?.[sectorId];
+  const life = bs?.life;
+  if (!bs || !life) return pilot;
+
+  const pool = getBaseGroupPool(life, group);
+  const take = Math.min(Math.max(0, Math.floor(pool.ready)), want);
+  if (take <= 0) return pilot;
+
+  const nextPool: BaseLifeGarrisonState = {
+    ...pool,
+    ready: pool.ready - take,
+  };
+  const existingRes = life.reservations ?? [];
+  const nextRes: ForceCommitReservation[] = [
+    ...existingRes,
+    { ref: cleanRef, group, count: take },
+  ];
+  const nextLife: BaseLifeState = {
+    ...setBaseGroupPool(life, group, nextPool),
+    reservations: nextRes,
+  };
+  return {
+    ...pilot,
+    baseStates: {
+      ...pilot.baseStates,
+      [sectorId]: {
+        ...bs,
+        life: nextLife,
+      },
+    },
+  };
+}
+
+/**
+ * Releases reserved GEAR back to `ready`.
+ * Accepts either `(pilot, ref)` to release across all bases/groups,
+ * or `(pilot, ref, sectorId, group)` to scope to a specific base/group.
+ */
+export function releaseBaseGear(
+  pilot: PilotAccount,
+  ref: string,
+  sectorId?: string,
+  group?: ForceCommitGroupId
+): PilotAccount {
+  const cleanRef = ref.trim();
+  if (!cleanRef) return pilot;
+
+  const targetIds = sectorId
+    ? [sectorId]
+    : Object.keys(pilot.baseStates ?? {});
+  let changed = false;
+  const nextBaseStates: Record<string, BaseRuntimeState> = {
+    ...pilot.baseStates,
+  };
+
+  for (const sid of targetIds) {
+    const bs = nextBaseStates[sid];
+    const life = bs?.life;
+    const resList = life?.reservations;
+    if (!bs || !life || !Array.isArray(resList) || resList.length === 0) {
+      continue;
+    }
+    const remaining: ForceCommitReservation[] = [];
+    const returnedByGroup: Partial<Record<ForceCommitGroupId, number>> = {};
+    let removedAny = false;
+    for (const r of resList) {
+      const matchRef = r.ref === cleanRef;
+      const matchGroup = !group || r.group === group;
+      if (matchRef && matchGroup) {
+        returnedByGroup[r.group] = (returnedByGroup[r.group] ?? 0) + r.count;
+        removedAny = true;
+      } else {
+        remaining.push(r);
+      }
+    }
+    if (!removedAny) continue;
+
+    let nextLife: BaseLifeState = { ...life };
+    for (const g of FORCE_COMMIT_GROUPS) {
+      const addBack = returnedByGroup[g] ?? 0;
+      if (addBack > 0) {
+        const pool = getBaseGroupPool(nextLife, g);
+        nextLife = setBaseGroupPool(nextLife, g, {
+          ...pool,
+          ready: pool.ready + addBack,
+        });
+      }
+    }
+    if (remaining.length > 0) {
+      nextLife.reservations = remaining;
+    } else {
+      delete nextLife.reservations;
+    }
+    nextBaseStates[sid] = {
+      ...bs,
+      life: nextLife,
+    };
+    changed = true;
+  }
+
+  return changed ? { ...pilot, baseStates: nextBaseStates } : pilot;
+}
+
+// ---------------------------------------------------------------------------
+// ITEM 2 — Matrix layers, policy hook, and daily manager auto
+// ---------------------------------------------------------------------------
+
+/**
+ * Policy shift hook (BR-14 fills this with active national policy adjustments).
+ */
+export function getPolicyCommitShift(
+  _pilot: PilotAccount,
+  _sectorId: string,
+  _row: ForceCommitRowId,
+  _col: ForceCommitColumnId
+): number {
+  return 0;
+}
+
+export function getEffectiveForceCommitManagerAuto(
+  pilot: Pick<PilotAccount, 'baseStates'>,
+  sectorId: string,
+  rawCfg?: Partial<ForceCommitConfig> | null
+): Required<ForceCommitManagerAutoConfig> {
+  const cfg = sanitizeForceCommitConfig(rawCfg);
+  const baseOverride = pilot.baseStates?.[sectorId]?.forceCommit?.managerAuto;
+  return {
+    enabled:
+      baseOverride?.enabled !== undefined
+        ? baseOverride.enabled
+        : cfg.managerAuto.enabled ?? true,
+    besiegedAvgPct:
+      baseOverride?.besiegedAvgPct !== undefined
+        ? baseOverride.besiegedAvgPct
+        : cfg.managerAuto.besiegedAvgPct,
+    shiftPoints:
+      baseOverride?.shiftPoints !== undefined
+        ? baseOverride.shiftPoints
+        : cfg.managerAuto.shiftPoints,
+  };
+}
+
+export function getEffectiveForceCommitFillOrder(
+  pilot: Pick<PilotAccount, 'baseStates'>,
+  sectorId: string,
+  rawCfg?: Partial<ForceCommitConfig> | null
+): ForceCommitRowId[] {
+  const cfg = sanitizeForceCommitConfig(rawCfg);
+  const baseOrder = pilot.baseStates?.[sectorId]?.forceCommit?.fillOrder;
+  if (Array.isArray(baseOrder) && baseOrder.length > 0) {
+    return sanitizeForceCommitFillOrder(baseOrder, cfg.fillOrder);
+  }
+  return [...cfg.fillOrder];
+}
+
+export function getEffectiveForceCommitPct(
+  pilot: PilotAccount,
+  sectorId: string,
+  rowId: ForceCommitRowId,
+  colId: ForceCommitColumnId,
+  rawCfg?: Partial<ForceCommitConfig> | null
+): { pct: number; layer: ForceCommitLayerSource } {
+  const cfg = sanitizeForceCommitConfig(rawCfg);
+  const bs = pilot.baseStates?.[sectorId];
+  const faction = getSectorFaction(pilot, sectorId);
+
+  let basePct: number;
+  let layer: ForceCommitLayerSource;
+
+  const baseRow = bs?.forceCommit?.rows?.[rowId];
+  if (baseRow && typeof baseRow[colId] === 'number' && Number.isFinite(baseRow[colId])) {
+    basePct = baseRow[colId];
+    layer = bs?.forceCommit?.setBy === 'commander' ? 'commander' : 'base';
+  } else if (
+    faction === 'allied' &&
+    pilot.nationForceCommit?.rows?.[rowId] &&
+    typeof pilot.nationForceCommit.rows[rowId]![colId] === 'number' &&
+    Number.isFinite(pilot.nationForceCommit.rows[rowId]![colId])
+  ) {
+    basePct = pilot.nationForceCommit.rows[rowId]![colId];
+    layer = pilot.nationForceCommit.setBy === 'commander' ? 'commander' : 'nation';
+  } else {
+    basePct = cfg.rows[rowId][colId];
+    layer = 'admin';
+  }
+
+  const shift = getPolicyCommitShift(pilot, sectorId, rowId, colId);
+  return {
+    pct: Math.max(0, Math.round(basePct + shift)),
+    layer,
+  };
+}
+
+export interface ForceCommitManagerTickOptions {
+  forceCommitCfg?: Partial<ForceCommitConfig> | null;
+  baseSiegeCfg?: Partial<BaseSiegeConfig> | null;
+  baseLifeCfg?: Partial<BaseLifeConfig> | null;
+  baseTypesCfg?: Partial<BaseTypesConfig> | null;
+}
+
+export interface ForceCommitManagerTickResult {
+  pilot: PilotAccount;
+  news: WorldNewsEntry[];
+}
+
+/**
+ * Daily manager auto shift for BOTH factions:
+ * - Skips bases whose `baseState.forceCommit.setBy === 'commander'`.
+ * - When effective `managerAuto.enabled` is true AND base is besieged (`avg(HP%, shield%) < besiegedAvgPct`)
+ *   or under raid (`underAttack`): moves `shiftPoints` from `assault` to `defend` in every row (clamped at 0).
+ * - Logs `"Trưởng căn cứ <căn cứ> chuyển sang ưu tiên phòng thủ"` once per activation.
+ * - Otherwise removes the manager auto shift when it was active.
+ */
+export function tickForceCommitManagerAutoForDay(
+  pilot: PilotAccount,
+  day: number,
+  opts?: ForceCommitManagerTickOptions
+): ForceCommitManagerTickResult {
+  const cfg = sanitizeForceCommitConfig(opts?.forceCommitCfg);
+  if (!cfg.switchOn) return { pilot, news: [] };
+
+  const safeDay = Math.max(0, Math.floor(day));
+  const nodes = getMapNodes();
+  const nextBaseStates: Record<string, BaseRuntimeState> = {
+    ...pilot.baseStates,
+  };
+  const emittedNews: WorldNewsEntry[] = [];
+  let changed = false;
+
+  for (const node of nodes) {
+    const bs = nextBaseStates[node.id];
+    if (!bs || !bs.life) continue;
+    const faction: BaseFaction = getSectorFaction(pilot, node.id);
+    if (faction === 'neutral') continue;
+
+    // Commander-set base layer is NEVER overwritten by manager auto
+    if (bs.forceCommit?.setBy === 'commander') continue;
+
+    const autoCfg = getEffectiveForceCommitManagerAuto(pilot, node.id, cfg);
+    const siege = getBaseSiege(
+      bs,
+      node.baseType,
+      opts?.baseSiegeCfg,
+      opts?.baseLifeCfg as BaseLifeConfig | undefined,
+      opts?.baseTypesCfg,
+      node.baseTypeVariant
+    );
+    const hpPct = siege.maxHp > 0 ? (siege.hp / siege.maxHp) * 100 : 100;
+    const shieldPct =
+      siege.maxShield > 0 ? (siege.shield / siege.maxShield) * 100 : 100;
+    const avgPct = (hpPct + shieldPct) / 2;
+    const isBesiegedOrRaid =
+      Boolean(bs.underAttack) || avgPct < autoCfg.besiegedAvgPct;
+    const shouldShift = autoCfg.enabled && isBesiegedOrRaid;
+    const wasActive = Boolean(bs.forceCommit?.managerShiftActive);
+
+    if (shouldShift) {
+      const shiftedRows: Partial<Record<ForceCommitRowId, ForceCommitRow>> = {};
+      for (const rowId of FORCE_COMMIT_ROWS) {
+        const parentRow =
+          (faction === 'allied'
+            ? pilot.nationForceCommit?.rows?.[rowId]
+            : undefined) ?? cfg.rows[rowId];
+        const move = Math.min(
+          Math.max(0, Math.round(parentRow.assault)),
+          Math.max(0, Math.round(autoCfg.shiftPoints))
+        );
+        shiftedRows[rowId] = {
+          ...parentRow,
+          defend: Math.round(parentRow.defend) + move,
+          assault: Math.max(0, Math.round(parentRow.assault) - move),
+        };
+      }
+      const nextFc: BaseForceCommitOverride = {
+        ...(bs.forceCommit ?? {}),
+        rows: shiftedRows,
+        setBy: 'manager',
+        managerShiftActive: true,
+      };
+      nextBaseStates[node.id] = {
+        ...bs,
+        forceCommit: nextFc,
+      };
+      changed = true;
+      if (!wasActive) {
+        emittedNews.push({
+          day: safeDay,
+          kind: 'managers',
+          sectorId: node.id,
+          params: {
+            type: 'force_commit_defend',
+          },
+        });
+      }
+    } else if (wasActive) {
+      const rest: BaseForceCommitOverride = { ...(bs.forceCommit ?? {}) };
+      delete rest.rows;
+      delete rest.setBy;
+      delete rest.managerShiftActive;
+      const hasOtherOverrides =
+        rest.managerAuto !== undefined || rest.fillOrder !== undefined;
+      const nextBs: BaseRuntimeState = { ...bs };
+      if (hasOtherOverrides) {
+        nextBs.forceCommit = rest;
+      } else {
+        delete nextBs.forceCommit;
+      }
+      nextBaseStates[node.id] = nextBs;
+      changed = true;
+    }
+  }
+
+  return {
+    pilot: changed ? { ...pilot, baseStates: nextBaseStates } : pilot,
+    news: emittedNews,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// ITEM 3 & ITEM 4 & ITEM 5 — Who commits, ceiling/fillOrder, and view helper
+// ---------------------------------------------------------------------------
+
+/**
+ * Returns true if the base at `sectorId` belongs to a faction (allied or hostile)
+ * and has a live `life` state (pool). Neutral bases return false and keep REINF-1.
+ */
+export function hasBaseForcePool(
+  pilot: Pick<PilotAccount, 'baseStates'>,
+  sectorId: string
+): boolean {
+  const bs = pilot.baseStates?.[sectorId];
+  const faction = getSectorFaction(pilot, sectorId);
+  if (faction === 'neutral') return false;
+  return Boolean(bs?.life);
+}
+
+export interface PlannedForceUnitSpec {
+  sectorId: string;
+  group: ForceCommitGroupId;
+  layer: ForceCommitLayerSource;
+  poolIndex: number;
+}
+
+export interface ForceCommitSidePlan {
+  hasCommittingBase: boolean;
+  committingSectorIds: string[];
+  rows: BattleForceCommitRow[];
+  specs: PlannedForceUnitSpec[];
+  totalRequested: number;
+  totalCommitted: number;
+  stayedHome: number;
+  effectiveFillOrder: ForceCommitRowId[];
+}
+
+export interface BattleForceCommitPlan {
+  active: boolean;
+  battleCeiling: number;
+  ally: ForceCommitSidePlan;
+  enemy: ForceCommitSidePlan;
+}
+
+interface CommittingBaseRole {
+  sectorId: string;
+  column: ForceCommitColumnId;
+}
+
+function resolveCommittingBasesBySide(
+  pilot: PilotAccount,
+  sectorId: string,
+  kind: BattleKind,
+  sourceId?: string | null
+): { ally: CommittingBaseRole[]; enemy: CommittingBaseRole[] } {
+  const ally: CommittingBaseRole[] = [];
+  const enemy: CommittingBaseRole[] = [];
+  const holderFaction = getSectorFaction(pilot, sectorId);
+  const holderHasPool = hasBaseForcePool(pilot, sectorId);
+  const isPirate = kind === 'event' && isPirateIncidentId(sourceId);
+
+  if (kind === 'defend') {
+    if (holderHasPool) {
+      if (holderFaction === 'allied') {
+        ally.push({ sectorId, column: 'defend' });
+      } else if (holderFaction === 'hostile') {
+        enemy.push({ sectorId, column: 'defend' });
+      }
+    }
+    const attackerFaction: BaseFaction =
+      holderFaction === 'allied' ? 'hostile' : 'allied';
+    for (const nbId of neighbours(sectorId)) {
+      if (nbId === sectorId) continue;
+      if (
+        getSectorFaction(pilot, nbId) === attackerFaction &&
+        hasBaseForcePool(pilot, nbId)
+      ) {
+        if (attackerFaction === 'allied') {
+          ally.push({ sectorId: nbId, column: 'assault' });
+        } else {
+          enemy.push({ sectorId: nbId, column: 'assault' });
+        }
+      }
+    }
+  } else if (kind === 'assault') {
+    if (holderHasPool) {
+      if (holderFaction === 'hostile') {
+        enemy.push({ sectorId, column: 'defend' });
+      } else if (holderFaction === 'allied') {
+        ally.push({ sectorId, column: 'defend' });
+      }
+    }
+    for (const nbId of neighbours(sectorId)) {
+      if (nbId === sectorId) continue;
+      if (
+        getSectorFaction(pilot, nbId) === 'allied' &&
+        hasBaseForcePool(pilot, nbId)
+      ) {
+        ally.push({ sectorId: nbId, column: 'assault' });
+      }
+    }
+  } else if (kind === 'patrol') {
+    if (holderFaction === 'allied' && holderHasPool) {
+      ally.push({ sectorId, column: 'patrol' });
+    }
+  } else if (isPirate) {
+    if (holderFaction === 'allied' && holderHasPool) {
+      ally.push({ sectorId, column: 'pirate' });
+    }
+  }
+
+  return { ally, enemy };
+}
+
+function pickRandomPoolIndices(
+  ready: number,
+  count: number,
+  rng: () => number
+): number[] {
+  if (count <= 0 || ready <= 0) return [];
+  const take = Math.min(ready, count);
+  const pool: number[] = [];
+  for (let i = 0; i < ready; i++) pool.push(i);
+  for (let i = 0; i < take; i++) {
+    const j = i + Math.floor(rng() * (ready - i));
+    const tmp = pool[i];
+    pool[i] = pool[j];
+    pool[j] = tmp;
+  }
+  return pool.slice(0, take);
+}
+
+function buildSideCommitPlan(
+  pilot: PilotAccount,
+  roles: CommittingBaseRole[],
+  primarySectorId: string,
+  nonBaseCount: number,
+  battleCeiling: number,
+  cfg: ForceCommitConfig,
+  rng: () => number
+): ForceCommitSidePlan {
+  const effectiveFillOrder = getEffectiveForceCommitFillOrder(
+    pilot,
+    primarySectorId,
+    cfg
+  );
+  if (roles.length === 0) {
+    return {
+      hasCommittingBase: false,
+      committingSectorIds: [],
+      rows: [],
+      specs: [],
+      totalRequested: 0,
+      totalCommitted: 0,
+      stayedHome: 0,
+      effectiveFillOrder,
+    };
+  }
+
+  interface CandidateBucket {
+    sectorId: string;
+    group: ForceCommitGroupId;
+    layer: ForceCommitLayerSource;
+    requested: number;
+    indices: number[];
+  }
+
+  const buckets: CandidateBucket[] = [];
+  let totalRequested = 0;
+
+  for (const role of roles) {
+    const life = pilot.baseStates?.[role.sectorId]?.life;
+    if (!life) continue;
+    for (const group of FORCE_COMMIT_GROUPS) {
+      const ready = Math.max(0, Math.floor(getBaseGroupPool(life, group).ready));
+      if (ready <= 0) continue;
+      const { pct, layer } = getEffectiveForceCommitPct(
+        pilot,
+        role.sectorId,
+        group,
+        role.column,
+        cfg
+      );
+      if (pct <= 0) continue;
+      const requested = Math.min(ready, Math.ceil((pct / 100) * ready));
+      if (requested <= 0) continue;
+      const indices = pickRandomPoolIndices(ready, requested, rng);
+      buckets.push({
+        sectorId: role.sectorId,
+        group,
+        layer,
+        requested,
+        indices,
+      });
+      totalRequested += requested;
+    }
+  }
+
+  // Order buckets by effectiveFillOrder (data-driven, not hardcoded)
+  const orderRank = new Map<ForceCommitRowId, number>();
+  effectiveFillOrder.forEach((rowId, idx) => orderRank.set(rowId, idx));
+  buckets.sort((a, b) => {
+    const ra = orderRank.get(a.group) ?? 999;
+    const rb = orderRank.get(b.group) ?? 999;
+    if (ra !== rb) return ra - rb;
+    return 0;
+  });
+
+  let remainingSlots = Math.max(
+    0,
+    Math.floor(battleCeiling) - Math.max(0, Math.floor(nonBaseCount))
+  );
+  const rows: BattleForceCommitRow[] = [];
+  const specs: PlannedForceUnitSpec[] = [];
+  let totalCommitted = 0;
+
+  for (const bucket of buckets) {
+    if (remainingSlots <= 0) break;
+    const take = Math.min(bucket.requested, remainingSlots);
+    if (take <= 0) continue;
+    remainingSlots -= take;
+    totalCommitted += take;
+    rows.push({
+      sectorId: bucket.sectorId,
+      group: bucket.group,
+      count: take,
+      layer: bucket.layer,
+    });
+    for (let i = 0; i < take; i++) {
+      specs.push({
+        sectorId: bucket.sectorId,
+        group: bucket.group,
+        layer: bucket.layer,
+        poolIndex: bucket.indices[i] ?? i,
+      });
+    }
+  }
+
+  return {
+    hasCommittingBase: true,
+    committingSectorIds: roles.map((r) => r.sectorId),
+    rows,
+    specs,
+    totalRequested,
+    totalCommitted,
+    stayedHome: Math.max(0, totalRequested - totalCommitted),
+    effectiveFillOrder,
+  };
+}
+
+export function planBattleForceCommit(params: {
+  pilot: PilotAccount;
+  sectorId: string;
+  kind: BattleKind;
+  sourceId?: string | null;
+  allyNonBaseCount: number;
+  enemyNonBaseCount?: number;
+  adminConfig?: Partial<AdminConfig>;
+  rng?: () => number;
+}): BattleForceCommitPlan {
+  const cfg = sanitizeForceCommitConfig(params.adminConfig?.forceCommit);
+  const battleCeiling = getEffectiveBattleCeiling(params.adminConfig);
+  const rng = params.rng ?? Math.random;
+
+  if (!cfg.switchOn) {
+    const emptyOrder = [...cfg.fillOrder];
+    return {
+      active: false,
+      battleCeiling,
+      ally: {
+        hasCommittingBase: false,
+        committingSectorIds: [],
+        rows: [],
+        specs: [],
+        totalRequested: 0,
+        totalCommitted: 0,
+        stayedHome: 0,
+        effectiveFillOrder: emptyOrder,
+      },
+      enemy: {
+        hasCommittingBase: false,
+        committingSectorIds: [],
+        rows: [],
+        specs: [],
+        totalRequested: 0,
+        totalCommitted: 0,
+        stayedHome: 0,
+        effectiveFillOrder: emptyOrder,
+      },
+    };
+  }
+
+  const bySide = resolveCommittingBasesBySide(
+    params.pilot,
+    params.sectorId,
+    params.kind,
+    params.sourceId
+  );
+
+  // Pick primary base for each side's fillOrder override:
+  // if sectorId is in that side's roles use sectorId, else the first committing base on that side.
+  const allyPrimary =
+    bySide.ally.find((r) => r.sectorId === params.sectorId)?.sectorId ??
+    bySide.ally[0]?.sectorId ??
+    params.sectorId;
+  const enemyPrimary =
+    bySide.enemy.find((r) => r.sectorId === params.sectorId)?.sectorId ??
+    bySide.enemy[0]?.sectorId ??
+    params.sectorId;
+
+  const allyPlan = buildSideCommitPlan(
+    params.pilot,
+    bySide.ally,
+    allyPrimary,
+    params.allyNonBaseCount,
+    battleCeiling,
+    cfg,
+    rng
+  );
+  const enemyPlan = buildSideCommitPlan(
+    params.pilot,
+    bySide.enemy,
+    enemyPrimary,
+    params.enemyNonBaseCount ?? 0,
+    battleCeiling,
+    cfg,
+    rng
+  );
+
+  return {
+    active: allyPlan.hasCommittingBase || enemyPlan.hasCommittingBase,
+    battleCeiling,
+    ally: allyPlan,
+    enemy: enemyPlan,
+  };
+}
+
+export interface ForceCommitSideView {
+  hasCommittingBase: boolean;
+  nonBaseCount: number;
+  rows: BattleForceCommitRow[];
+  totalRequested: number;
+  totalInBattle: number;
+  stayedHome: number;
+  battleCeiling: number;
+  stayedHomeTextVi: string;
+  stayedHomeTextEn: string;
+  effectiveFillOrder: ForceCommitRowId[];
+}
+
+export interface ForceCommitView {
+  switchOn: boolean;
+  sectorId: string;
+  kind: BattleKind;
+  battleCeiling: number;
+  ally: ForceCommitSideView;
+  enemy: ForceCommitSideView;
+  effectiveFillOrder: ForceCommitRowId[];
+  effectiveManagerAuto: Required<ForceCommitManagerAutoConfig>;
+}
+
+function getAllyNonBaseCountEstimate(pilot: PilotAccount): number {
+  const savedWingmen = Array.isArray(pilot.squadFormation)
+    ? pilot.squadFormation.filter((u) => !u.isPlayer).length
+    : 0;
+  const hired = pilot.hiredWingman ? 1 : 0;
+  return 1 + savedWingmen + hired;
+}
+
+/**
+ * Pure read helper for BR-13 ("Thế trận quân lực").
+ * Returns both sides in full (UI applies intel filtering for enemy side).
+ */
+export function getForceCommitView(
+  pilot: PilotAccount,
+  sectorId: string,
+  kind: BattleKind,
+  adminConfig?: Partial<AdminConfig>,
+  sourceId?: string | null
+): ForceCommitView {
+  const cfg = sanitizeForceCommitConfig(adminConfig?.forceCommit);
+  const allyNonBase = getAllyNonBaseCountEstimate(pilot);
+  const plan = planBattleForceCommit({
+    pilot,
+    sectorId,
+    kind,
+    sourceId,
+    allyNonBaseCount: allyNonBase,
+    enemyNonBaseCount: 0,
+    adminConfig,
+    rng: () => 0.5,
+  });
+
+  const makeSideView = (
+    sidePlan: ForceCommitSidePlan,
+    nonBaseCount: number
+  ): ForceCommitSideView => {
+    const totalInBattle = sidePlan.hasCommittingBase
+      ? Math.min(plan.battleCeiling, nonBaseCount + sidePlan.totalCommitted)
+      : 0;
+    const stayedHome = sidePlan.stayedHome;
+    return {
+      hasCommittingBase: sidePlan.hasCommittingBase,
+      nonBaseCount,
+      rows: sidePlan.rows,
+      totalRequested: sidePlan.totalRequested,
+      totalInBattle,
+      stayedHome,
+      battleCeiling: plan.battleCeiling,
+      stayedHomeTextVi:
+        stayedHome > 0
+          ? `${stayedHome} GEAR ở nhà (đủ ${plan.battleCeiling})`
+          : '',
+      stayedHomeTextEn:
+        stayedHome > 0
+          ? `${stayedHome} GEAR at home (at cap ${plan.battleCeiling})`
+          : '',
+      effectiveFillOrder: sidePlan.effectiveFillOrder,
+    };
+  };
+
+  return {
+    switchOn: cfg.switchOn,
+    sectorId,
+    kind,
+    battleCeiling: plan.battleCeiling,
+    ally: makeSideView(plan.ally, allyNonBase),
+    enemy: makeSideView(plan.enemy, 0),
+    effectiveFillOrder: getEffectiveForceCommitFillOrder(pilot, sectorId, cfg),
+    effectiveManagerAuto: getEffectiveForceCommitManagerAuto(
+      pilot,
+      sectorId,
+      cfg
+    ),
+  };
+}

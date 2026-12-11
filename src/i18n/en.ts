@@ -3383,6 +3383,8 @@ export const EN_TRANSLATIONS = {
   'admin.baseTypes.col.perLevel': '+per Level',
   'admin.baseTypes.col.perMk': '+per MK',
   'admin.baseTypes.col.defSquad': 'Defense squad',
+  'admin.baseTypes.col.localPerMk': '+Local/MK',
+  'admin.baseTypes.col.patrolTypeMult': 'Patrol mult',
   'admin.baseTypes.col.weights': 'Weight near/mid',
   'admin.baseTypes.col.passive': 'Passive',
   'admin.baseTypes.badge.capital': 'Capital',
@@ -3412,6 +3414,12 @@ export const EN_TRANSLATIONS = {
   'admin.baseTypes.field.defenseSquad': 'Defense squad',
   'admin.baseTypes.ex.defenseSquad':
     'Up to {count} garrison units defending this base',
+  'admin.baseTypes.field.localPerMk': '+Local squad per MK',
+  'admin.baseTypes.ex.localPerMk':
+    'MK-II: {base} + {perMk} × 2 = {total} local defense GEAR',
+  'admin.baseTypes.field.patrolTypeMult': 'Patrol squad type multiplier',
+  'admin.baseTypes.ex.patrolTypeMult':
+    'Level 10 · MK-II: 20 × {mult} = {total} patrol GEAR',
   'admin.baseTypes.field.capitalMult': 'Capital multiplier (from Fortress)',
   'admin.baseTypes.ex.capitalMult':
     'Capital = Fortress row x {mult} → L1: {hp} HP / {shield} shield',
@@ -4803,6 +4811,7 @@ export const EN_TRANSLATIONS = {
   'admin.baselife.garrison.repairDaysEx': 'Takes {days} days to finish repairs',
   'admin.baselife.garrison.joinDefendMax': 'Max garrison GEAR in defense',
   'admin.baselife.garrison.joinDefendEx': 'Up to {n} garrison GEAR join defense battles',
+  'admin.baselife.garrison.joinDefendHint': 'unused when Force Commit is ON',
   'admin.baselife.garrison.supportPerBarracksLevel': 'Support slots / Barracks level',
   'admin.baselife.garrison.supportSlotsEx': 'Each Barracks level unlocks {n} support hire slots',
   'admin.baselife.garrison.supportHireCost': 'Support hire cost (CR)',
@@ -5442,6 +5451,8 @@ export const EN_TRANSLATIONS = {
     'Leave empty: each world gets a name, e.g. {name}',
   'admin.worldGen.enemyFaction.exCustom': 'Enemy faction will be named: {name}',
   'worldNews.enemy_manager_withdraw': 'Enemy manager {name} withdrew from {sector}',
+  'worldNews.manager_force_commit_defend':
+    'Base manager at {sector} shifted priority to defense',
   'command.tab.intel': 'Intel',
   'command.overview.vssLeaderTitle': 'Commander {callsign}',
   'command.overview.vssLeaderSubtitle': 'VSS Alliance',

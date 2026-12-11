@@ -3,10 +3,12 @@ import type {
   BaseLifeBuildingState,
   BaseLifeConfig,
   BaseLifeGarrisonState,
+  BaseLifeState,
   BaseRuntimeState,
   BattleChiVienEntry,
   BattleKind,
   CombatUnit,
+  ForceCommitGroupId,
   PilotAccount,
   WorldNewsEntry,
 } from '../types/game';
@@ -19,6 +21,11 @@ import {
 } from './baseLife';
 import { DEFAULT_BASE_LIFE_CONFIG } from './baseLifeConfig';
 import { getBaseModifiers } from './baseModifiers';
+import {
+  getBaseGroupPool,
+  releaseBaseGear,
+  setBaseGroupPool,
+} from './forceCommit';
 import { getSectorFaction, neighbours } from './frontline';
 import { addBaseBuffEvent } from './baseBuffs';
 import { isPirateIncidentId } from './pirates';
@@ -317,15 +324,33 @@ function deductFromPools(
   };
 }
 
+function deductFromSinglePool(
+  pool: BaseLifeGarrisonState,
+  count: number,
+  damageUntilDay: number | null
+): { pool: BaseLifeGarrisonState; affected: number } {
+  const remaining = Math.max(0, Math.floor(count));
+  if (remaining === 0) return { pool, affected: 0 };
+  const take = Math.min(Math.max(0, Math.floor(pool.ready)), remaining);
+  if (take <= 0) return { pool, affected: 0 };
+  return {
+    pool: {
+      ready: pool.ready - take,
+      damagedUntil:
+        damageUntilDay !== null
+          ? [...pool.damagedUntil, ...Array<number>(take).fill(damageUntilDay)]
+          : pool.damagedUntil,
+    },
+    affected: take,
+  };
+}
+
 /**
- * Post-battle LIFE-4 accounting (ITEM 3):
- * - Per `unit.garrisonFrom` source id, count dead & surviving tagged allied units.
- * - Battle LOST: dead units removed from ready; in 'defend' battles, surviving joined units
- *   of the defended base also become damaged (`day + repairDays - repairDaysMinus`).
- * - Battle WON: dead units become damaged (`day + repairDays - repairDaysMinus`), and each
- *   pays `repairFee * (1 + repairFeePct/100)` from that base's `fund` (floored at 0).
- * - Applies `lostBattle` (on defeat) or `wonDefend` (on defend victory) security jump.
- * - Appends a capped `'garrison'` news entry when tagged units participated or suffered losses.
+ * Post-battle LIFE-4 / BR-10 accounting:
+ * - Releases battle reservations (`forceRef`) back to `ready` before applying casualties.
+ * - Per `(unit.garrisonFrom, unit.side, unit.forceGroup)`: applies dead/damaged/fees using
+ *   the same rules as today across all 4 groups (`local`, `garrison`, `orbital`, `patrol`)
+ *   and legacy untagged garrison/support pools, for both allied and enemy sides.
  */
 export function applyPostBattleGarrisonConsequences(
   pilot: PilotAccount,
@@ -335,37 +360,62 @@ export function applyPostBattleGarrisonConsequences(
   won: boolean,
   cfg: BaseLifeConfig = DEFAULT_BASE_LIFE_CONFIG,
   sourceId?: string,
-  baseBuffsCfg?: Partial<import('../types/game').BaseBuffsConfig> | null
+  baseBuffsCfg?: Partial<import('../types/game').BaseBuffsConfig> | null,
+  forceRef?: string
 ): PilotAccount {
-  if (!cfg.switches.life) return pilot;
+  const releasedPilot = forceRef ? releaseBaseGear(pilot, forceRef) : pilot;
+  if (!cfg.switches.life) return releasedPilot;
 
-  const countsBySource = new Map<string, { dead: number; alive: number }>();
+  interface BucketCounts {
+    sourceId: string;
+    side: 'ally' | 'enemy';
+    forceGroup?: ForceCommitGroupId;
+    dead: number;
+    alive: number;
+  }
+  const countsByKey = new Map<string, BucketCounts>();
   for (const u of units) {
-    if (u.side !== 'ally' || !u.garrisonFrom) continue;
-    const entry = countsBySource.get(u.garrisonFrom) ?? { dead: 0, alive: 0 };
+    if (!u.garrisonFrom) continue;
+    const key = `${u.side}::${u.garrisonFrom}::${u.forceGroup ?? ''}`;
+    const entry = countsByKey.get(key) ?? {
+      sourceId: u.garrisonFrom,
+      side: u.side,
+      forceGroup: u.forceGroup,
+      dead: 0,
+      alive: 0,
+    };
     if (u.alive) {
       entry.alive += 1;
     } else {
       entry.dead += 1;
     }
-    countsBySource.set(u.garrisonFrom, entry);
+    countsByKey.set(key, entry);
   }
 
-  const safeDay = Math.max(0, Math.floor(pilot.worldClock?.worldDay ?? 0));
+  const safeDay = Math.max(0, Math.floor(releasedPilot.worldClock?.worldDay ?? 0));
   const nextBaseStates: Record<string, BaseRuntimeState> = {
-    ...pilot.baseStates,
+    ...releasedPilot.baseStates,
   };
   let baseChanged = false;
   let totalLost = 0;
   let totalDamaged = 0;
   let totalRepairPaid = 0;
+  const countsBySource = new Map<string, { dead: number; alive: number }>();
 
-  for (const [sourceId, counts] of countsBySource.entries()) {
-    const bs = nextBaseStates[sourceId];
+  for (const bucket of countsByKey.values()) {
+    const srcId = bucket.sourceId;
+    if (bucket.side === 'ally') {
+      const prev = countsBySource.get(srcId) ?? { dead: 0, alive: 0 };
+      prev.dead += bucket.dead;
+      prev.alive += bucket.alive;
+      countsBySource.set(srcId, prev);
+    }
+
+    const bs = nextBaseStates[srcId];
     const life = bs?.life;
     if (!bs || !life) continue;
 
-    const node = getMapNodeById(sourceId);
+    const node = getMapNodeById(srcId);
     const mods = getBaseModifiers(
       {
         baseType: node?.baseType ?? 'outpost',
@@ -393,74 +443,127 @@ export function applyPostBattleGarrisonConsequences(
       Math.round(cfg.garrison.repairFee * (1 + mods.repairFeePct / 100))
     );
 
-    let nextGarrison = life.garrison;
-    let nextSupport = life.support;
+    const sideWon = bucket.side === 'ally' ? won : !won;
+    let nextLife: BaseLifeState = life;
     let nextFund = life.fund;
+    let lostHere = 0;
+    let damagedHere = 0;
+    let paidHere = 0;
 
-    if (!won) {
-      if (counts.dead > 0) {
-        const deadRes = deductFromPools(
-          nextGarrison,
-          nextSupport,
-          counts.dead,
-          null
-        );
-        nextGarrison = deadRes.garrison;
-        nextSupport = deadRes.support;
-        totalLost += deadRes.affected;
+    if (bucket.forceGroup) {
+      const grp = bucket.forceGroup;
+      let pool = getBaseGroupPool(nextLife, grp);
+      if (!sideWon) {
+        if (bucket.dead > 0) {
+          const deadRes = deductFromSinglePool(pool, bucket.dead, null);
+          pool = deadRes.pool;
+          lostHere += deadRes.affected;
+        }
+        if (
+          battleKind === 'defend' &&
+          srcId === sectorId &&
+          bucket.alive > 0
+        ) {
+          const survRes = deductFromSinglePool(
+            pool,
+            bucket.alive,
+            repairUntilDay
+          );
+          pool = survRes.pool;
+          damagedHere += survRes.affected;
+        }
+      } else if (bucket.dead > 0) {
+        const dmgRes = deductFromSinglePool(pool, bucket.dead, repairUntilDay);
+        pool = dmgRes.pool;
+        damagedHere += dmgRes.affected;
+        const totalFee = dmgRes.affected * feePerUnit;
+        const paid = Math.min(Math.max(0, nextFund), totalFee);
+        nextFund = Math.max(0, nextFund - totalFee);
+        paidHere += paid;
       }
-      if (
-        battleKind === 'defend' &&
-        sourceId === sectorId &&
-        counts.alive > 0
-      ) {
-        const survRes = deductFromPools(
+      if (pool !== getBaseGroupPool(nextLife, grp) || nextFund !== life.fund) {
+        nextLife = {
+          ...setBaseGroupPool(nextLife, grp, pool),
+          fund: nextFund,
+        };
+      }
+    } else {
+      let nextGarrison = nextLife.garrison;
+      let nextSupport = nextLife.support;
+      if (!sideWon) {
+        if (bucket.dead > 0) {
+          const deadRes = deductFromPools(
+            nextGarrison,
+            nextSupport,
+            bucket.dead,
+            null
+          );
+          nextGarrison = deadRes.garrison;
+          nextSupport = deadRes.support;
+          lostHere += deadRes.affected;
+        }
+        if (
+          battleKind === 'defend' &&
+          srcId === sectorId &&
+          bucket.alive > 0
+        ) {
+          const survRes = deductFromPools(
+            nextGarrison,
+            nextSupport,
+            bucket.alive,
+            repairUntilDay
+          );
+          nextGarrison = survRes.garrison;
+          nextSupport = survRes.support;
+          damagedHere += survRes.affected;
+        }
+      } else if (bucket.dead > 0) {
+        const dmgRes = deductFromPools(
           nextGarrison,
           nextSupport,
-          counts.alive,
+          bucket.dead,
           repairUntilDay
         );
-        nextGarrison = survRes.garrison;
-        nextSupport = survRes.support;
-        totalDamaged += survRes.affected;
+        nextGarrison = dmgRes.garrison;
+        nextSupport = dmgRes.support;
+        damagedHere += dmgRes.affected;
+        const totalFee = dmgRes.affected * feePerUnit;
+        const paid = Math.min(Math.max(0, nextFund), totalFee);
+        nextFund = Math.max(0, nextFund - totalFee);
+        paidHere += paid;
       }
-    } else if (counts.dead > 0) {
-      const dmgRes = deductFromPools(
-        nextGarrison,
-        nextSupport,
-        counts.dead,
-        repairUntilDay
-      );
-      nextGarrison = dmgRes.garrison;
-      nextSupport = dmgRes.support;
-      totalDamaged += dmgRes.affected;
-      const totalFee = dmgRes.affected * feePerUnit;
-      const paid = Math.min(Math.max(0, nextFund), totalFee);
-      nextFund = Math.max(0, nextFund - totalFee);
-      totalRepairPaid += paid;
-    }
-
-    if (
-      nextGarrison !== life.garrison ||
-      nextSupport !== life.support ||
-      nextFund !== life.fund
-    ) {
-      nextBaseStates[sourceId] = {
-        ...bs,
-        life: {
-          ...life,
+      if (
+        nextGarrison !== nextLife.garrison ||
+        nextSupport !== nextLife.support ||
+        nextFund !== life.fund
+      ) {
+        nextLife = {
+          ...nextLife,
           fund: nextFund,
           garrison: nextGarrison,
           support: nextSupport,
-        },
+        };
+      }
+    }
+
+    if (bucket.side === 'ally') {
+      totalLost += lostHere;
+      totalDamaged += damagedHere;
+      totalRepairPaid += paidHere;
+    }
+
+    if (nextLife !== life) {
+      nextBaseStates[srcId] = {
+        ...bs,
+        life: nextLife,
       };
       baseChanged = true;
     }
   }
 
   let updatedPilot: PilotAccount = baseChanged
-    ? { ...pilot, baseStates: nextBaseStates }
-    : pilot;
+    ? { ...releasedPilot, baseStates: nextBaseStates }
+    : releasedPilot;
 
   // Apply battle security event (v2: count in secMonth; v1: jump score) when switches.security is ON
   if (cfg.switches.security) {

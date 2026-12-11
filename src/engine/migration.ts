@@ -288,6 +288,14 @@ import {
   sanitizeBaseLifeConfig,
 } from './baseLifeConfig';
 import { sanitizeBaseLifeState, sanitizeWorldNews } from './baseLife';
+import {
+  cloneForceCommitConfig,
+  DEFAULT_FORCE_COMMIT_CONFIG,
+  ensureLifeLocalAndPatrolSquads,
+  sanitizeBaseForceCommit,
+  sanitizeForceCommitConfig,
+  sanitizeNationForceCommit,
+} from './forceCommit';
 import { getBaseModifiers } from './baseModifiers';
 import { sanitizePilotManagers } from './managers';
 import {
@@ -1140,6 +1148,7 @@ export function createDefaultAdminConfig(): AdminConfig {
     baseTypes: cloneBaseTypesConfig(DEFAULT_BASE_TYPES_CONFIG),
     baseBuffs: cloneBaseBuffsConfig(DEFAULT_BASE_BUFFS_CONFIG),
     baseCapture: cloneBaseCaptureConfig(DEFAULT_BASE_CAPTURE_CONFIG),
+    forceCommit: cloneForceCommitConfig(DEFAULT_FORCE_COMMIT_CONFIG),
     buffCards: cloneBuffCardsConfig(DEFAULT_BUFF_CARDS_CONFIG),
     npcBuffCards: cloneNpcBuffCardsConfig(DEFAULT_NPC_BUFF_CARDS_CONFIG),
     voice: cloneVoiceConfig(),
@@ -2334,6 +2343,7 @@ export function migrateSaveData(
     baseTypes: sanitizeBaseTypesConfig(rawAdmin.baseTypes),
     baseBuffs: sanitizeBaseBuffsConfig(rawAdmin.baseBuffs),
     baseCapture: sanitizeBaseCaptureConfig(rawAdmin.baseCapture),
+    forceCommit: sanitizeForceCommitConfig(rawAdmin.forceCommit),
     buffCards: sanitizeBuffCardsConfig(rawAdmin.buffCards),
     npcBuffCards: sanitizeNpcBuffCardsConfig(rawAdmin.npcBuffCards),
     voice: sanitizeVoiceConfig(rawAdmin.voice as AdminConfig['voice']),
@@ -2633,11 +2643,19 @@ export function migrateSaveData(
       const rawB = rawPilot.baseStates?.[sec.id];
       const defB = defaultBases[sec.id];
       if (rawB && typeof rawB === 'object') {
-        const cleanLife = sanitizeBaseLifeState(
+        const rawCleanLife = sanitizeBaseLifeState(
           rawB.life,
           sec.baseType,
           adminConfig.baseLife
         );
+        const cleanLife = rawCleanLife
+          ? ensureLifeLocalAndPatrolSquads(
+              rawCleanLife,
+              sec,
+              adminConfig.forceCommit,
+              adminConfig.baseTypes
+            )
+          : undefined;
         const rawSnap = rawB.siegeMaxSnapshot;
         const cleanRawSnap =
           rawSnap &&
@@ -2709,6 +2727,7 @@ export function migrateSaveData(
 
         const cleanBuffs = sanitizeBaseBuffsMap(rawB.buffs);
         const cleanTakeover = sanitizeBaseTakeoverState(rawB.takeover);
+        const cleanForceCommit = sanitizeBaseForceCommit(rawB.forceCommit);
 
         cleanBaseStates[sec.id] = {
           faction:
@@ -2757,6 +2776,7 @@ export function migrateSaveData(
           ...(cleanLife ? { life: cleanLife } : {}),
           ...(cleanBuffs ? { buffs: cleanBuffs } : {}),
           ...(cleanTakeover ? { takeover: cleanTakeover } : {}),
+          ...(cleanForceCommit ? { forceCommit: cleanForceCommit } : {}),
         };
       } else {
         cleanBaseStates[sec.id] = {
@@ -2928,6 +2948,9 @@ export function migrateSaveData(
       rawPilot.activeExpBoostBattles
     );
 
+    const sanitizedNationForceCommit = sanitizeNationForceCommit(
+      rawPilot.nationForceCommit
+    );
     const sanitizedNationFund =
       typeof rawPilot.nationFund === 'number' &&
       Number.isFinite(rawPilot.nationFund)
@@ -3177,6 +3200,9 @@ export function migrateSaveData(
         : {}),
       ...(sanitizedEnemyFaction !== undefined
         ? { enemyFaction: sanitizedEnemyFaction }
+        : {}),
+      ...(sanitizedNationForceCommit !== undefined
+        ? { nationForceCommit: sanitizedNationForceCommit }
         : {}),
       ...(sanitizedEnemyManagers !== undefined
         ? { enemyManagers: sanitizedEnemyManagers }

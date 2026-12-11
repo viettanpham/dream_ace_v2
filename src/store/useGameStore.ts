@@ -180,6 +180,12 @@ import {
   applySetPolicySlotAuto,
 } from '../engine/nationPolicies';
 import { applyPostBattleGarrisonConsequences } from '../engine/chiVien';
+import {
+  FORCE_COMMIT_GROUPS,
+  releaseBaseGear,
+  reserveBaseGear,
+  sanitizeForceCommitConfig,
+} from '../engine/forceCommit';
 import { buildEnrageActivationLogs } from '../engine/enrage';
 import {
   equipItemOnGear,
@@ -1655,7 +1661,8 @@ function finalizeBattleOutcome(
     won,
     sanitizeBaseLifeConfig(state.adminConfig.baseLife),
     battle.sourceId ?? undefined,
-    state.adminConfig.baseBuffs
+    state.adminConfig.baseBuffs,
+    battle.forceRef
   );
   // BR-5 ITEM 2: Record battle outcome & siege HP loss base buffs for the side holding the base
   const pilotAfterBaseBuffs = (() => {
@@ -2218,7 +2225,8 @@ function finalizeBattleOutcome(
         state.adminConfig.worldTime,
         state.adminConfig.baseBuffs,
         state.adminConfig.baseCapture,
-        state.adminConfig.baseTypes
+        state.adminConfig.baseTypes,
+        state.adminConfig.forceCommit
       );
       pilotAfterPending = lifeRes.pilot;
       lifeRaidNotices = lifeRes.raidNotices;
@@ -2535,7 +2543,32 @@ function launchBattleForSector(
       }
     : battleState;
 
+  let pilotWithReservations = state.pilot;
+  if (initialBattle.forceRef && initialBattle.lifeInfo?.forceRows) {
+    const allRows = [
+      ...initialBattle.lifeInfo.forceRows.ally,
+      ...initialBattle.lifeInfo.forceRows.enemy,
+    ];
+    for (const row of allRows) {
+      if (
+        row.count > 0 &&
+        (FORCE_COMMIT_GROUPS as readonly string[]).includes(row.group)
+      ) {
+        pilotWithReservations = reserveBaseGear(
+          pilotWithReservations,
+          row.sectorId,
+          row.group as (typeof FORCE_COMMIT_GROUPS)[number],
+          row.count,
+          initialBattle.forceRef
+        );
+      }
+    }
+  }
+
   set({
+    ...(pilotWithReservations !== state.pilot
+      ? { pilot: pilotWithReservations }
+      : {}),
     selectedSectorId: targetSectorId,
     battle: initialBattle,
     screen: 'BATTLE',
@@ -4480,7 +4513,8 @@ export const useGameStore = create<GameStoreState>()(
               state.adminConfig.worldTime,
               state.adminConfig.baseBuffs,
               state.adminConfig.baseCapture,
-              state.adminConfig.baseTypes
+              state.adminConfig.baseTypes,
+              state.adminConfig.forceCommit
             )
           : state.adminConfig.nation?.switches?.managers
             ? {
@@ -7969,11 +8003,17 @@ export const useGameStore = create<GameStoreState>()(
 
       returnToHangar: () => {
         soundFx.playClick();
-        set({
-          battle: null,
-          screen: 'HANGAR',
-          autoRepeatSession: null,
-          autoRepeatToast: null,
+        set((state) => {
+          const released = state.battle?.forceRef
+            ? releaseBaseGear(state.pilot, state.battle.forceRef)
+            : state.pilot;
+          return {
+            ...(released !== state.pilot ? { pilot: released } : {}),
+            battle: null,
+            screen: 'HANGAR',
+            autoRepeatSession: null,
+            autoRepeatToast: null,
+          };
         });
       },
 
@@ -9151,6 +9191,10 @@ export const useGameStore = create<GameStoreState>()(
             patch.baseSiege !== undefined
               ? sanitizeBaseSiegeConfig(patch.baseSiege)
               : sanitizeBaseSiegeConfig(state.adminConfig.baseSiege);
+          const nextForceCommit =
+            patch.forceCommit !== undefined
+              ? sanitizeForceCommitConfig(patch.forceCommit)
+              : sanitizeForceCommitConfig(state.adminConfig.forceCommit);
           const nextBuffCards =
             patch.buffCards !== undefined
               ? sanitizeBuffCardsConfig(patch.buffCards)
@@ -9358,6 +9402,7 @@ export const useGameStore = create<GameStoreState>()(
                 : state.adminConfig.cardShop
             ),
             formation: nextFormation,
+            forceCommit: nextForceCommit,
             autoEquip: nextAutoEquip,
             starterSet: nextStarterSet,
             statusDisplayDefaults: nextStatusDefaults,
