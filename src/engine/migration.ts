@@ -301,6 +301,14 @@ import {
   DEFAULT_GEAR_RECOVERY_CONFIG,
   sanitizeGearRecoveryConfig,
 } from './gearRecovery';
+import {
+  cloneAutoMissionsConfig,
+  createDefaultBaseAutoOrders,
+  DEFAULT_AUTO_MISSIONS_CONFIG,
+  sanitizeAutoMissionsConfig,
+  sanitizeAutoRuns,
+  sanitizeBaseAutoOrders,
+} from './autoMissions';
 import { getBaseModifiers } from './baseModifiers';
 import { sanitizePilotManagers } from './managers';
 import {
@@ -1155,6 +1163,7 @@ export function createDefaultAdminConfig(): AdminConfig {
     baseCapture: cloneBaseCaptureConfig(DEFAULT_BASE_CAPTURE_CONFIG),
     forceCommit: cloneForceCommitConfig(DEFAULT_FORCE_COMMIT_CONFIG),
     gearRecovery: cloneGearRecoveryConfig(DEFAULT_GEAR_RECOVERY_CONFIG),
+    autoMissions: cloneAutoMissionsConfig(DEFAULT_AUTO_MISSIONS_CONFIG),
     buffCards: cloneBuffCardsConfig(DEFAULT_BUFF_CARDS_CONFIG),
     npcBuffCards: cloneNpcBuffCardsConfig(DEFAULT_NPC_BUFF_CARDS_CONFIG),
     voice: cloneVoiceConfig(),
@@ -2351,6 +2360,7 @@ export function migrateSaveData(
     baseCapture: sanitizeBaseCaptureConfig(rawAdmin.baseCapture),
     forceCommit: sanitizeForceCommitConfig(rawAdmin.forceCommit),
     gearRecovery: sanitizeGearRecoveryConfig(rawAdmin.gearRecovery),
+    autoMissions: sanitizeAutoMissionsConfig(rawAdmin.autoMissions),
     buffCards: sanitizeBuffCardsConfig(rawAdmin.buffCards),
     npcBuffCards: sanitizeNpcBuffCardsConfig(rawAdmin.npcBuffCards),
     voice: sanitizeVoiceConfig(rawAdmin.voice as AdminConfig['voice']),
@@ -2735,6 +2745,10 @@ export function migrateSaveData(
         const cleanBuffs = sanitizeBaseBuffsMap(rawB.buffs);
         const cleanTakeover = sanitizeBaseTakeoverState(rawB.takeover);
         const cleanForceCommit = sanitizeBaseForceCommit(rawB.forceCommit);
+        const cleanAutoOrders = sanitizeBaseAutoOrders(
+          rawB.autoOrders,
+          adminConfig.autoMissions
+        );
 
         cleanBaseStates[sec.id] = {
           faction:
@@ -2784,11 +2798,13 @@ export function migrateSaveData(
           ...(cleanBuffs ? { buffs: cleanBuffs } : {}),
           ...(cleanTakeover ? { takeover: cleanTakeover } : {}),
           ...(cleanForceCommit ? { forceCommit: cleanForceCommit } : {}),
+          autoOrders: cleanAutoOrders,
         };
       } else {
         cleanBaseStates[sec.id] = {
           ...defB,
           faction: capturedSectorIds.includes(sec.id) ? 'allied' : defB.faction,
+          autoOrders: createDefaultBaseAutoOrders(adminConfig.autoMissions),
         };
       }
     }
@@ -3233,6 +3249,10 @@ export function migrateSaveData(
       ...(sanitizedRookieBoostState !== undefined
         ? { rookieBoostState: sanitizedRookieBoostState }
         : {}),
+      ...(() => {
+        const cleanAutoRuns = sanitizeAutoRuns(rawPilot.autoRuns);
+        return cleanAutoRuns ? { autoRuns: cleanAutoRuns } : {};
+      })(),
     };
 
     const migratedWithStarter =

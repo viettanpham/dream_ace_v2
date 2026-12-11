@@ -2,6 +2,7 @@ import { getPrebuiltBuildingsForTier } from '../data/baseBuildings';
 import { rollBaseTraits } from '../data/baseTraits';
 import { getActiveMap, getMapNodeById, getMapNodes } from '../data/maps';
 import type {
+  AdminConfig,
   BaseBuffsConfig,
   BaseCaptureConfig,
   BaseFaction,
@@ -49,7 +50,14 @@ import {
   sanitizeRecoveryPool,
   sanitizeSpareDamagedUntil,
 } from './gearRecovery';
-import { refreshBaseMissionsForDay } from './baseMissions';
+import {
+  applyMissionBattleWin,
+  refreshBaseMissionsForDay,
+} from './baseMissions';
+import {
+  createDefaultBaseAutoOrders,
+  tickAutoMissionsForDay,
+} from './autoMissions';
 import { getBaseModifiers } from './baseModifiers';
 import {
   ensureLifeLocalAndPatrolSquads,
@@ -925,7 +933,12 @@ export function initBaseLife(
     }));
 
     const baseState: BaseRuntimeState = existing
-      ? { ...existing }
+      ? {
+          ...existing,
+          ...(existing.autoOrders
+            ? {}
+            : { autoOrders: createDefaultBaseAutoOrders() }),
+        }
       : {
           faction: node.initialFaction,
           status: 'operational',
@@ -933,6 +946,7 @@ export function initBaseLife(
           underAttack: false,
           attackCountdownMonths: 0,
           attackFromSectorId: null,
+          autoOrders: createDefaultBaseAutoOrders(),
         };
 
     const seedFund = applySeedFund
@@ -1571,7 +1585,8 @@ export function runLifeUpdate(
   baseBuffsCfg?: Partial<BaseBuffsConfig> | null,
   baseCaptureCfg?: Partial<BaseCaptureConfig> | null,
   baseTypesCfg?: Partial<BaseTypesConfig> | null,
-  forceCommitCfg?: Partial<ForceCommitConfig> | null
+  forceCommitCfg?: Partial<ForceCommitConfig> | null,
+  fullAdminConfig?: Partial<AdminConfig> | null
 ): LifeUpdateResult {
   if (!cfg.switches.life) {
     return { pilot, news: [], raidNotices: [] };
@@ -1911,16 +1926,43 @@ export function runLifeUpdate(
         raidNotices: [] as RaidStrikeResult[],
       };
 
+  const autoAdminCfg: Partial<AdminConfig> = {
+    ...(fullAdminConfig ?? {}),
+    baseLife: cfg,
+    ...(baseSiegeCfg ? { baseSiege: baseSiegeCfg as AdminConfig['baseSiege'] } : {}),
+    ...(worldTimeCfg ? { worldTime: worldTimeCfg as AdminConfig['worldTime'] } : {}),
+    ...(rawNationCfg ? { nation: rawNationCfg as AdminConfig['nation'] } : {}),
+    ...(baseBuffsCfg ? { baseBuffs: baseBuffsCfg as AdminConfig['baseBuffs'] } : {}),
+    ...(baseCaptureCfg ? { baseCapture: baseCaptureCfg as AdminConfig['baseCapture'] } : {}),
+    ...(baseTypesCfg ? { baseTypes: baseTypesCfg as AdminConfig['baseTypes'] } : {}),
+    ...(forceCommitCfg ? { forceCommit: forceCommitCfg as AdminConfig['forceCommit'] } : {}),
+  };
+
+  const autoRes = tickAutoMissionsForDay(
+    clashRes.pilot,
+    safeDay,
+    autoAdminCfg,
+    rng,
+    {
+      onApplyMissionWin: applyMissionBattleWin,
+      onSecurityJump: applySecurityJump,
+      onRecordSecurityEvent: recordSecurityEvent,
+    },
+    safeDay
+  );
+
   const finalPilot = cfg.switches.missions
-    ? refreshBaseMissionsForDay(clashRes.pilot, cfg, safeDay, rng)
-    : clashRes.pilot;
+    ? refreshBaseMissionsForDay(autoRes.pilot, cfg, safeDay, rng)
+    : autoRes.pilot;
+
+  const combinedDayNews =
+    clashRes.news.length > 0 || autoRes.news.length > 0
+      ? [...emittedNews, ...clashRes.news, ...autoRes.news]
+      : emittedNews;
 
   return {
     pilot: finalPilot,
-    news:
-      clashRes.news.length > 0
-        ? [...emittedNews, ...clashRes.news]
-        : emittedNews,
+    news: combinedDayNews,
     raidNotices: clashRes.raidNotices,
   };
 }
@@ -2085,7 +2127,8 @@ export function advanceBaseLifeToDay(
   baseBuffsCfg?: Partial<BaseBuffsConfig> | null,
   baseCaptureCfg?: Partial<BaseCaptureConfig> | null,
   baseTypesCfg?: Partial<BaseTypesConfig> | null,
-  forceCommitCfg?: Partial<ForceCommitConfig> | null
+  forceCommitCfg?: Partial<ForceCommitConfig> | null,
+  fullAdminConfig?: Partial<AdminConfig> | null
 ): {
   pilot: PilotAccount;
   blocksRun: number;
@@ -2223,7 +2266,8 @@ export function advanceBaseLifeToDay(
       baseBuffsCfg,
       baseCaptureCfg,
       baseTypesCfg,
-      forceCommitCfg
+      forceCommitCfg,
+      fullAdminConfig
     );
     currentPilot = res.pilot;
     if (

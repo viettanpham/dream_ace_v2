@@ -11,7 +11,9 @@ import {
 import type {
   ActiveBuffEntry,
   AdminConfig,
+  AutoJoinBattleOverride,
   BattleChiVienEntry,
+  BattleForceCommitRow,
   BattleKind,
   BattleLifeInfo,
   BattleSize,
@@ -261,7 +263,8 @@ export function createInitialBattleState(
   sourceId: string | null = null,
   rewardMult?: number,
   nowMs?: number,
-  useAllySpares = true
+  useAllySpares = true,
+  autoJoinOverride?: AutoJoinBattleOverride | null
 ): BattleState {
   const battleNowMs = nowMs ?? Date.now();
   const resolvedKind: BattleKind =
@@ -499,19 +502,98 @@ export function createInitialBattleState(
     allyHauThuanShips;
 
   const gearRecoveryCfg = sanitizeGearRecoveryConfig(adminConfig?.gearRecovery);
-  const forcePlan = forceCommitOn
-    ? planBattleForceCommit({
-        pilot,
-        sectorId: sector.id,
-        kind: resolvedKind,
-        sourceId,
-        allyNonBaseCount: allyOwnNonBaseCount,
-        enemyNonBaseCount: 0,
-        adminConfig,
-        rng,
-        useAllySpares,
-      })
+  const autoJoinForcePlan = autoJoinOverride
+    ? (() => {
+        const wantAllies = Math.max(
+          0,
+          Math.min(battleCeiling, Math.floor(autoJoinOverride.remainingAllies))
+        );
+        const specs: Array<{
+          sectorId: string;
+          group: ForceCommitGroupId;
+          layer: 'base';
+          poolIndex: number;
+          spare?: boolean;
+        }> = [];
+        const rows: BattleForceCommitRow[] = [];
+        let left = wantAllies;
+        for (const cg of autoJoinOverride.committedGroups) {
+          if (left <= 0) break;
+          const take = Math.min(left, Math.max(0, Math.floor(cg.total)));
+          if (take <= 0) continue;
+          const takeRegular = Math.min(
+            take,
+            Math.max(0, Math.floor(cg.regularCount))
+          );
+          const takeSpare = Math.max(0, take - takeRegular);
+          for (let idx = 0; idx < takeRegular; idx++) {
+            specs.push({
+              sectorId: sector.id,
+              group: cg.group,
+              layer: 'base',
+              poolIndex: idx,
+            });
+          }
+          for (let idx = 0; idx < takeSpare; idx++) {
+            specs.push({
+              sectorId: sector.id,
+              group: cg.group,
+              layer: 'base',
+              poolIndex: takeRegular + idx,
+              spare: true,
+            });
+          }
+          rows.push({
+            sectorId: sector.id,
+            group: cg.group,
+            count: take,
+            layer: 'base',
+            ...(takeSpare > 0 ? { spareCount: takeSpare } : {}),
+          });
+          left -= take;
+        }
+        return {
+          active: true,
+          battleCeiling,
+          ally: {
+            hasCommittingBase: true,
+            committingSectorIds: [sector.id],
+            rows,
+            specs,
+            totalRequested: wantAllies,
+            totalCommitted: specs.length,
+            stayedHome: 0,
+            effectiveFillOrder: [...forceCommitCfg.fillOrder],
+          },
+          enemy: {
+            hasCommittingBase: false,
+            committingSectorIds: [],
+            rows: [],
+            specs: [],
+            totalRequested: 0,
+            totalCommitted: 0,
+            stayedHome: 0,
+            effectiveFillOrder: [...forceCommitCfg.fillOrder],
+          },
+        };
+      })()
     : null;
+
+  const forcePlan = autoJoinForcePlan
+    ? autoJoinForcePlan
+    : forceCommitOn
+      ? planBattleForceCommit({
+          pilot,
+          sectorId: sector.id,
+          kind: resolvedKind,
+          sourceId,
+          allyNonBaseCount: allyOwnNonBaseCount,
+          enemyNonBaseCount: 0,
+          adminConfig,
+          rng,
+          useAllySpares,
+        })
+      : null;
 
   if (forcePlan?.ally.hasCommittingBase) {
     // Non-base ally units = player + saved wingmen + band/buff escorts (hired merc added separately below)
@@ -519,7 +601,12 @@ export function createInitialBattleState(
       1 + savedWingmen.length + allyBandBonusShips + allyHauThuanShips;
     allySize = Math.max(1, Math.min(battleCeiling, nonMercOwn)) as BattleSize;
   }
-  if (forcePlan?.enemy.hasCommittingBase) {
+  if (autoJoinOverride) {
+    enemySize = Math.max(
+      1,
+      Math.min(battleCeiling, Math.floor(autoJoinOverride.remainingEnemies))
+    ) as BattleSize;
+  } else if (forcePlan?.enemy.hasCommittingBase) {
     enemySize = Math.max(
       1,
       Math.min(battleCeiling, forcePlan.enemy.specs.length)
@@ -1028,7 +1115,9 @@ export function createInitialBattleState(
   for (let i = 0; i < enemySize; i++) {
     const archetype = roster[i % roster.length];
     const archDef = ENEMY_ARCHETYPE_DEFS[archetype];
-    const isBoss = isSectorBossActive(sector, adminConfig) && i === 0;
+    const isBoss = autoJoinOverride
+      ? false
+      : isSectorBossActive(sector, adminConfig) && i === 0;
     const isStructure =
       isBoss || (enemySize >= 6 && archetype === 'gunship' && i === 2);
     const prefix = randomItem(ENEMY_PREFIXES, rng);
@@ -1070,8 +1159,9 @@ export function createInitialBattleState(
             : Math.min(rawEnemyLevel, partyAnchor + safeEnemyLevelCfg.capOverAnchor),
           safeEnemyLevelCfg
         );
-    const finalEnemyLevel =
-      applyWorldEnemyFloor && !isBoss
+    const finalEnemyLevel = autoJoinOverride
+      ? Math.max(1, Math.floor(autoJoinOverride.enemyLevel))
+      : applyWorldEnemyFloor && !isBoss
         ? Math.max(
             1,
             Math.min(

@@ -4399,6 +4399,18 @@ export const EN_TRANSLATIONS = {
     'Scouting from {sector} — updated intel on neighbouring bases.',
   'worldNews.mission_truy_quet':
     'Completed strike mission from {sector} against {other}.',
+  'worldNews.auto_patrol_win':
+    'Auto patrol at {sector}: won {our}v{enemy}, lost {lost} GEAR, +{cr} CR base fund',
+  'worldNews.auto_patrol_loss':
+    'Auto patrol at {sector}: lost {our}v{enemy}, lost {lost} GEAR',
+  'worldNews.auto_pirate_win':
+    'Auto pirate hunt at {sector}: won {our}v{enemy}, lost {lost} GEAR, +{cr} CR base fund',
+  'worldNews.auto_pirate_loss':
+    'Auto pirate hunt at {sector}: lost {our}v{enemy}, lost {lost} GEAR',
+  'worldNews.auto_mission_win':
+    'Base auto sortie at {sector}: won {our}v{enemy}, lost {lost} GEAR, +{cr} CR base fund',
+  'worldNews.auto_mission_loss':
+    'Base auto sortie at {sector}: lost {our}v{enemy}, lost {lost} GEAR',
   'worldNews.manager_salary':
     'Paid salary for {count} base managers (month {m}/{year}): −{amount} CR',
   'worldNews.manager_salaryFallback': 'Paid base manager salaries: −{amount} CR',

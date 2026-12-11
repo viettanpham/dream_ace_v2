@@ -1383,3 +1383,17 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/components/__tests__/cmd1a.test.tsx — BR-11 ITEM 5 updated test 4 expectations only to `BASE-CHIP-INFO` `BaseInfoDialog` behavior
 - src/engine/__tests__/gearRecoveryBr11.test.tsx — BR-11 NEW 4 tests (defend LOST repair 10/rest 5 & readiness, Bến tàu L3 -3 days -> 7, shipyard L2 4 slots 85% stats & destroyed spare 10d block, old v16 save `restUntil` + PrestageDialog switch OFF)
 
+- src/engine/autoMissions.ts — BR-12 NEW auto missions engine (`DEFAULT_AUTO_MISSIONS_CONFIG`, `sanitizeAutoMissionsConfig`, `sanitizeBaseAutoOrders`, `setBaseAutoOrder`, `tickAutoOrdersForDay`, `startAutoMissionRun`, `getAutoRunView`, `finalizeAutoMissionRun`, `advanceAutoRunsToWorldDay`, `tickAutoMissionsForDay`, `cancelAutoRunForJoin`)
+- src/types/game.ts — BR-12 added `'auto'` to `BaseBuffSource`, `AutoMissionsConfig`, `BaseAutoOrdersState`, `AutoMissionRun`, `AutoRunViewItem`, `AutoJoinBattleOverride`, optional `BaseRuntimeState.autoOrders`, `PilotAccount.autoRuns`, `AdminConfig.autoMissions`
+- src/engine/baseBuffs.ts — BR-12 added `'auto'` source support to `VALID_BASE_BUFF_SOURCES` and `getBaseBuffView` reason label (non-NPC full rank gain)
+- src/engine/migration.ts — BR-12 kept `CURRENT_SAVE_VERSION = 16`, sanitized `adminConfig.autoMissions`, filled default `autoOrders` once for old saves, preserved `pilot.autoRuns`
+- src/engine/baseMissions.ts — BR-12 `refreshBaseMissionsForDay` preserves missions owned by an active `pilot.autoRuns` entry
+- src/engine/pirates.ts — BR-12 `spawnOnMonth` launches auto pirate run on expiry when enabled/ordered/ready GEAR available, falling back to `pirateUnanswered` otherwise
+- src/engine/baseLife.ts — BR-12 wired `tickAutoMissionsForDay` in `runLifeUpdate` before `refreshBaseMissionsForDay` and defaulted `autoOrders` in `initBaseLife`
+- src/engine/combatInit.ts — BR-12 added optional `autoJoinOverride` to `createInitialBattleState` for `joinAutoRun` remaining units & rolled `enemyLevel`
+- src/store/useGameStore.ts — BR-12 wired `advanceAutoRunsToWorldDay` in `tickWorldClock`, passed `adminConfig` to `advanceBaseLifeToDay`/`spawnOnMonth`, added `startAutoRun`/`setAutoOrder`/`joinAutoRun`
+- src/utils/worldNewsFormat.ts — BR-12 formatted `missionKind === 'auto_run'` auto patrol/pirate/mission win/loss news lines
+- src/i18n/vi.ts — BR-12 added Vietnamese strings `worldNews.auto_{patrol,pirate,mission}_{win,loss}`
+- src/i18n/en.ts — BR-12 added English strings `worldNews.auto_{patrol,pirate,mission}_{win,loss}`
+- src/components/__tests__/cmd1a.test.tsx — BR-12 ITEM 0 updated stale tests 1 & 3 expectations (`nation.switches` reset & `'Quyền quản lý'`)
+- src/engine/__tests__/autoMissionsBr12.test.ts — BR-12 NEW 5 tests (a–e: pirate expiry auto + fund/Truy quét, 7d Tự tuần tra + shared pool/siege pause, 50%/20% BR-11 losses, joinAutoRun mid-way, hostile Tự tuần tra + v16 old save)

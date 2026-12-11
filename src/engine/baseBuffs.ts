@@ -39,6 +39,7 @@ const VALID_BUFF_SOURCES: ReadonlySet<BaseBuffSource> = new Set([
   'npc_clash',
   'raid',
   'pirate',
+  'auto',
   'chi_vien',
   'aid',
   'neighbour_lost',
@@ -442,7 +443,7 @@ export function getBaseBuffRow(
 export type BaseBuffEvent =
   | {
       type: 'battle';
-      source: 'player' | 'npc_clash' | 'raid' | 'pirate';
+      source: 'player' | 'npc_clash' | 'raid' | 'pirate' | 'auto';
       holderOutcome: BaseBuffOutcome;
       battleKind?: BattleKind | 'pirate';
       isPirate?: boolean;
@@ -1235,7 +1236,8 @@ function buildReasonText(
       item.source === 'player' ||
       item.source === 'npc_clash' ||
       item.source === 'raid' ||
-      item.source === 'pirate'
+      item.source === 'pirate' ||
+      item.source === 'auto'
     ) {
       battleEntries.push(item);
     } else if (item.source === 'siege') {
@@ -1282,17 +1284,16 @@ function buildReasonText(
           : `${total} trận`;
     }
 
-    const bySource: Partial<Record<'player' | 'npc_clash' | 'raid' | 'pirate', number>> = {};
+    const bySource: Partial<
+      Record<'player' | 'npc_clash' | 'raid' | 'pirate' | 'auto', number>
+    > = {};
     for (const e of battleEntries) {
-      const s = e.source as 'player' | 'npc_clash' | 'raid' | 'pirate';
+      const s = e.source as 'player' | 'npc_clash' | 'raid' | 'pirate' | 'auto';
       bySource[s] = (bySource[s] ?? 0) + 1;
     }
-    const sourceOrder: Array<'player' | 'npc_clash' | 'raid' | 'pirate'> = [
-      'player',
-      'npc_clash',
-      'raid',
-      'pirate',
-    ];
+    const sourceOrder: Array<
+      'player' | 'npc_clash' | 'raid' | 'pirate' | 'auto'
+    > = ['player', 'npc_clash', 'raid', 'pirate', 'auto'];
     const sourceParts: string[] = [];
     for (const s of sourceOrder) {
       const count = bySource[s] ?? 0;
@@ -1320,6 +1321,12 @@ function buildReasonText(
           lang === 'en'
             ? `${count} pirate ${count === 1 ? 'battle' : 'battles'}`
             : `${count} trận cướp biển`
+        );
+      } else if (s === 'auto') {
+        sourceParts.push(
+          lang === 'en'
+            ? `${count} auto ${count === 1 ? 'mission' : 'missions'}`
+            : `${count} trận tự điều quân`
         );
       }
     }

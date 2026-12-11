@@ -11,6 +11,11 @@ import type {
 } from '../types/game';
 import { recordSecurityEvent } from './baseLife';
 import { sanitizeBaseLifeConfig } from './baseLifeConfig';
+import {
+  sanitizeAutoMissionsConfig,
+  sanitizeBaseAutoOrders,
+  startAutoMissionRun,
+} from './autoMissions';
 import * as frontline from './frontline';
 
 export const PIRATE_INCIDENT_ID_PREFIX = 'pir_' as const;
@@ -233,7 +238,8 @@ export function spawnOnMonth(
   pilot: PilotAccount,
   cfg: Partial<PiratesConfig> = DEFAULT_PIRATES_CONFIG,
   rng: () => number = Math.random,
-  baseLifeCfg?: Partial<BaseLifeConfig> | null
+  baseLifeCfg?: Partial<BaseLifeConfig> | null,
+  adminConfig?: Partial<AdminConfig> | null
 ): PilotAccount {
   const resolvedCfg = sanitizePiratesConfig(cfg);
   if (!resolvedCfg.enabled) {
@@ -241,7 +247,16 @@ export function spawnOnMonth(
   }
 
   const currentMonth = Math.max(1, Math.floor(pilot.campaignMonth || 1));
-  const resolvedLifeCfg = sanitizeBaseLifeConfig(baseLifeCfg);
+  const resolvedLifeCfg = sanitizeBaseLifeConfig(
+    baseLifeCfg ?? adminConfig?.baseLife
+  );
+  const autoCfg = sanitizeAutoMissionsConfig(adminConfig?.autoMissions);
+  const effectiveAdmin: Partial<AdminConfig> = {
+    ...(adminConfig ?? {}),
+    baseLife: resolvedLifeCfg,
+    pirates: resolvedCfg,
+    autoMissions: autoCfg,
+  };
   let workingPilot = pilot;
   if (Array.isArray(pilot.pirateIncidents) && pilot.pirateIncidents.length > 0) {
     for (const inc of pilot.pirateIncidents) {
@@ -251,12 +266,36 @@ export function spawnOnMonth(
         Number.isFinite(inc.expiresMonth) &&
         inc.expiresMonth <= currentMonth
       ) {
-        workingPilot = recordSecurityEvent(
-          workingPilot,
-          inc.nodeId,
-          { pirateUnanswered: 1 },
-          resolvedLifeCfg
-        );
+        let launchedAuto = false;
+        if (autoCfg.switchOn) {
+          const bs = workingPilot.baseStates?.[inc.nodeId];
+          const orders = sanitizeBaseAutoOrders(bs?.autoOrders, autoCfg);
+          if (bs?.life && orders.pirate.on) {
+            const started = startAutoMissionRun(
+              workingPilot,
+              {
+                kind: 'pirate',
+                sectorId: inc.nodeId,
+                sourceId: inc.id,
+                sizeOverride: inc.size,
+              },
+              effectiveAdmin,
+              rng
+            );
+            if (started.ok) {
+              workingPilot = started.pilot;
+              launchedAuto = true;
+            }
+          }
+        }
+        if (!launchedAuto) {
+          workingPilot = recordSecurityEvent(
+            workingPilot,
+            inc.nodeId,
+            { pirateUnanswered: 1 },
+            resolvedLifeCfg
+          );
+        }
       }
     }
   }

@@ -4402,6 +4402,18 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
     'Trinh sát từ {sector} — cập nhật tình báo các căn cứ lân cận.',
   'worldNews.mission_truy_quet':
     'Hoàn thành truy quét từ {sector} vào {other}.',
+  'worldNews.auto_patrol_win':
+    'Tự tuần tra tại {sector}: thắng {our}v{enemy}, mất {lost} GEAR, +{cr} CR quỹ căn cứ',
+  'worldNews.auto_patrol_loss':
+    'Tự tuần tra tại {sector}: thua {our}v{enemy}, mất {lost} GEAR',
+  'worldNews.auto_pirate_win':
+    'Tự diệt cướp biển tại {sector}: thắng {our}v{enemy}, mất {lost} GEAR, +{cr} CR quỹ căn cứ',
+  'worldNews.auto_pirate_loss':
+    'Tự diệt cướp biển tại {sector}: thua {our}v{enemy}, mất {lost} GEAR',
+  'worldNews.auto_mission_win':
+    'Căn cứ tự điều quân tại {sector}: thắng {our}v{enemy}, mất {lost} GEAR, +{cr} CR quỹ căn cứ',
+  'worldNews.auto_mission_loss':
+    'Căn cứ tự điều quân tại {sector}: thua {our}v{enemy}, mất {lost} GEAR',
   'worldNews.manager_salary':
     'Trả lương {count} trưởng căn cứ (tháng {m}/{year}): −{amount} CR',
   'worldNews.manager_salaryFallback': 'Trả lương trưởng căn cứ: −{amount} CR',

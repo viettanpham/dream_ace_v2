@@ -1,0 +1,1569 @@
+import { BALANCE_CONFIG } from '../data/balance';
+import { getMapNodeById, getMapNodes, getSectorById } from '../data/maps';
+import type {
+  AdminConfig,
+  AutoMissionCommittedGroup,
+  AutoMissionKind,
+  AutoMissionRun,
+  AutoMissionsConfig,
+  AutoOrderKind,
+  AutoOrderSetBy,
+  AutoRunViewItem,
+  BaseAutoOrderEntry,
+  BaseAutoOrdersState,
+  BaseFaction,
+  BaseLifeConfig,
+  BaseLifeGarrisonState,
+  BaseLifeState,
+  BaseMission,
+  BaseMissionKind,
+  BaseRuntimeState,
+  ForceCommitColumnId,
+  ForceCommitGroupId,
+  PilotAccount,
+  WorldNewsEntry,
+} from '../types/game';
+import { addBaseBuffEvent } from './baseBuffs';
+import { sanitizeBaseLifeConfig } from './baseLifeConfig';
+import { getBaseModifiers } from './baseModifiers';
+import { getBaseSiege } from './baseSiege';
+import { applyBattleFund } from './battleFund';
+import { getEffectiveBattleCeiling, rollBattleSize } from './battleSize';
+import { calculateSingleEnemyReward } from './combatRewards';
+import {
+  clampEnemyLevel,
+  rollEnemyLevelOffset,
+  sanitizeEnemyLevelConfig,
+} from './enemyLevel';
+import {
+  getEffectiveForceCommitFillOrder,
+  getEffectiveForceCommitManagerAuto,
+  getEffectiveForceCommitPct,
+  releaseBaseGear,
+  reserveBaseGear,
+  sanitizeForceCommitConfig,
+} from './forceCommit';
+import { getSectorFaction } from './frontline';
+import {
+  allocateSparesAcrossGroups,
+  computeEffectiveGearRepairDays,
+  recordDestroyedInPool,
+  recordDestroyedSpares,
+  sanitizeGearRecoveryConfig,
+} from './gearRecovery';
+import { applyEnemyCountBonus } from './threat';
+
+export const AUTO_MISSIONS_MAX = 999_999_999;
+export const WORLD_MONTH_DAYS_FOR_AUTO_ORDER = 30;
+
+export const DEFAULT_AUTO_MISSIONS_CONFIG: AutoMissionsConfig = {
+  switchOn: true,
+  autoPatrolEveryDays: 7,
+  rounds: 5,
+  hoursPerRound: 2,
+  lossPctLoser: 50,
+  lossPctWinner: 20,
+  defaultAutoPatrolOn: true,
+};
+
+const AUTO_GROUPS: readonly ForceCommitGroupId[] = [
+  'local',
+  'garrison',
+  'orbital',
+  'patrol',
+];
+
+let autoRunSeq = 1;
+
+function clampInt(
+  raw: unknown,
+  fallback: number,
+  min = 0,
+  max = AUTO_MISSIONS_MAX
+): number {
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) return fallback;
+  return Math.max(min, Math.min(max, Math.round(raw)));
+}
+
+function round2(n: number): number {
+  return Math.round(n * 100) / 100;
+}
+
+export function cloneAutoMissionsConfig(
+  cfg: AutoMissionsConfig = DEFAULT_AUTO_MISSIONS_CONFIG
+): AutoMissionsConfig {
+  return {
+    switchOn: Boolean(cfg.switchOn),
+    autoPatrolEveryDays: cfg.autoPatrolEveryDays,
+    rounds: cfg.rounds,
+    hoursPerRound: cfg.hoursPerRound,
+    lossPctLoser: cfg.lossPctLoser,
+    lossPctWinner: cfg.lossPctWinner,
+    defaultAutoPatrolOn: Boolean(cfg.defaultAutoPatrolOn),
+  };
+}
+
+export function sanitizeAutoMissionsConfig(
+  raw?: Partial<AutoMissionsConfig> | null
+): AutoMissionsConfig {
+  const def = DEFAULT_AUTO_MISSIONS_CONFIG;
+  if (!raw || typeof raw !== 'object') {
+    return cloneAutoMissionsConfig(def);
+  }
+  return {
+    switchOn: typeof raw.switchOn === 'boolean' ? raw.switchOn : def.switchOn,
+    autoPatrolEveryDays: clampInt(
+      raw.autoPatrolEveryDays,
+      def.autoPatrolEveryDays,
+      0,
+      AUTO_MISSIONS_MAX
+    ),
+    rounds: clampInt(raw.rounds, def.rounds, 0, AUTO_MISSIONS_MAX),
+    hoursPerRound: clampInt(
+      raw.hoursPerRound,
+      def.hoursPerRound,
+      0,
+      AUTO_MISSIONS_MAX
+    ),
+    lossPctLoser: clampInt(raw.lossPctLoser, def.lossPctLoser, 0, 100),
+    lossPctWinner: clampInt(raw.lossPctWinner, def.lossPctWinner, 0, 100),
+    defaultAutoPatrolOn:
+      typeof raw.defaultAutoPatrolOn === 'boolean'
+        ? raw.defaultAutoPatrolOn
+        : def.defaultAutoPatrolOn,
+  };
+}
+
+function sanitizeAutoOrderSetBy(raw: unknown): AutoOrderSetBy {
+  if (raw === 'commander' || raw === 'manager' || raw === 'default') {
+    return raw;
+  }
+  return 'default';
+}
+
+function sanitizeAutoOrderEntry(
+  raw: unknown,
+  defaultOn: boolean
+): BaseAutoOrderEntry {
+  if (!raw || typeof raw !== 'object') {
+    return { on: defaultOn, untilDay: null, setBy: 'default' };
+  }
+  const obj = raw as Partial<BaseAutoOrderEntry>;
+  const on = typeof obj.on === 'boolean' ? obj.on : defaultOn;
+  const untilDay =
+    typeof obj.untilDay === 'number' &&
+    Number.isFinite(obj.untilDay) &&
+    obj.untilDay >= 0
+      ? Math.floor(obj.untilDay)
+      : null;
+  const setBy = sanitizeAutoOrderSetBy(obj.setBy);
+  return { on, untilDay, setBy };
+}
+
+export function createDefaultBaseAutoOrders(
+  cfg?: Partial<AutoMissionsConfig> | null
+): BaseAutoOrdersState {
+  const safeCfg = sanitizeAutoMissionsConfig(cfg);
+  return {
+    patrol: {
+      on: safeCfg.defaultAutoPatrolOn,
+      untilDay: null,
+      setBy: 'default',
+    },
+    pirate: {
+      on: true,
+      untilDay: null,
+      setBy: 'default',
+    },
+  };
+}
+
+export function sanitizeBaseAutoOrders(
+  raw: unknown,
+  cfg?: Partial<AutoMissionsConfig> | null
+): BaseAutoOrdersState {
+  const safeCfg = sanitizeAutoMissionsConfig(cfg);
+  if (!raw || typeof raw !== 'object') {
+    return createDefaultBaseAutoOrders(safeCfg);
+  }
+  const obj = raw as Partial<BaseAutoOrdersState>;
+  const lastAutoPatrolDay =
+    typeof obj.lastAutoPatrolDay === 'number' &&
+    Number.isFinite(obj.lastAutoPatrolDay) &&
+    obj.lastAutoPatrolDay >= 0
+      ? Math.floor(obj.lastAutoPatrolDay)
+      : undefined;
+  return {
+    patrol: sanitizeAutoOrderEntry(obj.patrol, safeCfg.defaultAutoPatrolOn),
+    pirate: sanitizeAutoOrderEntry(obj.pirate, true),
+    ...(lastAutoPatrolDay !== undefined ? { lastAutoPatrolDay } : {}),
+  };
+}
+
+function isValidGroupId(raw: unknown): raw is ForceCommitGroupId {
+  return (
+    raw === 'local' ||
+    raw === 'garrison' ||
+    raw === 'orbital' ||
+    raw === 'patrol'
+  );
+}
+
+export function sanitizeAutoRuns(raw: unknown): AutoMissionRun[] | undefined {
+  if (!Array.isArray(raw) || raw.length === 0) return undefined;
+  const out: AutoMissionRun[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const obj = item as Partial<AutoMissionRun>;
+    if (typeof obj.id !== 'string' || !obj.id.trim()) continue;
+    if (typeof obj.sectorId !== 'string' || !obj.sectorId.trim()) continue;
+    if (obj.faction !== 'allied' && obj.faction !== 'hostile') continue;
+    if (
+      obj.kind !== 'patrol' &&
+      obj.kind !== 'pirate' &&
+      obj.kind !== 'mission'
+    ) {
+      continue;
+    }
+    if (typeof obj.forceRef !== 'string' || !obj.forceRef.trim()) continue;
+    const committedGroups: AutoMissionCommittedGroup[] = Array.isArray(
+      obj.committedGroups
+    )
+      ? obj.committedGroups
+          .filter((g) => g && typeof g === 'object' && isValidGroupId(g.group))
+          .map((g) => {
+            const regularCount = Math.max(0, Math.floor(Number(g.regularCount) || 0));
+            const spareCount = Math.max(0, Math.floor(Number(g.spareCount) || 0));
+            return {
+              group: g.group,
+              regularCount,
+              spareCount,
+              total: regularCount + spareCount,
+            };
+          })
+          .filter((g) => g.total > 0)
+      : [];
+    const ourStart = Math.max(1, Math.floor(Number(obj.ourStart) || 1));
+    const enemyStart = Math.max(1, Math.floor(Number(obj.enemyStart) || 1));
+    const rounds = Math.max(1, Math.floor(Number(obj.rounds) || 5));
+    const round = Math.max(0, Math.min(rounds, Math.floor(Number(obj.round) || 0)));
+    const hoursPerRound = Math.max(
+      1,
+      Math.floor(Number(obj.hoursPerRound) || 2)
+    );
+    const startedAtWorldDay =
+      typeof obj.startedAtWorldDay === 'number' &&
+      Number.isFinite(obj.startedAtWorldDay)
+        ? Math.max(0, obj.startedAtWorldDay)
+        : 0;
+    const nextRoundWorldDay =
+      typeof obj.nextRoundWorldDay === 'number' &&
+      Number.isFinite(obj.nextRoundWorldDay)
+        ? Math.max(startedAtWorldDay, obj.nextRoundWorldDay)
+        : startedAtWorldDay + hoursPerRound / 24;
+    const ourTotalLosses = Math.max(
+      0,
+      Math.min(ourStart, Math.floor(Number(obj.ourTotalLosses) || 0))
+    );
+    const enemyTotalLosses = Math.max(
+      0,
+      Math.min(enemyStart, Math.floor(Number(obj.enemyTotalLosses) || 0))
+    );
+    const ourLeft = Math.max(
+      0,
+      Math.min(ourStart, Math.floor(Number(obj.ourLeft) ?? ourStart))
+    );
+    const enemyLeft = Math.max(
+      0,
+      Math.min(enemyStart, Math.floor(Number(obj.enemyLeft) ?? enemyStart))
+    );
+    const missionKind: BaseMissionKind | undefined =
+      obj.missionKind === 'tuan_tra' ||
+      obj.missionKind === 'ho_tong' ||
+      obj.missionKind === 'truy_quet' ||
+      obj.missionKind === 'trinh_sat'
+        ? obj.missionKind
+        : undefined;
+
+    out.push({
+      id: obj.id,
+      sectorId: obj.sectorId,
+      faction: obj.faction,
+      kind: obj.kind,
+      sourceId: typeof obj.sourceId === 'string' ? obj.sourceId : null,
+      ...(missionKind ? { missionKind } : {}),
+      forceRef: obj.forceRef,
+      committedGroups,
+      ourStart,
+      enemyStart,
+      enemyLevel: Math.max(1, Math.round(Number(obj.enemyLevel) || 1)),
+      rewardMult:
+        typeof obj.rewardMult === 'number' &&
+        Number.isFinite(obj.rewardMult) &&
+        obj.rewardMult > 0
+          ? obj.rewardMult
+          : BALANCE_CONFIG.rewardMultDefault,
+      won: Boolean(obj.won),
+      ourTotalLosses,
+      enemyTotalLosses,
+      round,
+      rounds,
+      hoursPerRound,
+      startedAtWorldDay,
+      nextRoundWorldDay,
+      ourLeft,
+      enemyLeft,
+      startedDay: Math.max(0, Math.floor(Number(obj.startedDay) || 0)),
+    });
+  }
+  return out.length > 0 ? out : undefined;
+}
+
+// ---------------------------------------------------------------------------
+// Pool helpers
+// ---------------------------------------------------------------------------
+
+function getGroupPool(
+  life: BaseLifeState,
+  group: ForceCommitGroupId
+): BaseLifeGarrisonState {
+  switch (group) {
+    case 'local':
+      return life.localSquad ?? { ready: 0, damagedUntil: [], restUntil: [] };
+    case 'garrison':
+      return life.garrison;
+    case 'orbital':
+      return life.support;
+    case 'patrol':
+      return life.patrolSquad ?? { ready: 0, damagedUntil: [], restUntil: [] };
+  }
+}
+
+function setGroupPool(
+  life: BaseLifeState,
+  group: ForceCommitGroupId,
+  pool: BaseLifeGarrisonState
+): BaseLifeState {
+  switch (group) {
+    case 'local':
+      return { ...life, localSquad: pool };
+    case 'garrison':
+      return { ...life, garrison: pool };
+    case 'orbital':
+      return { ...life, support: pool };
+    case 'patrol':
+      return { ...life, patrolSquad: pool };
+  }
+}
+
+function toCompletedBuildingInputs(
+  buildings: BaseLifeState['buildings']
+): Array<{ id: string; level: number; prebuilt?: boolean }> {
+  return buildings
+    .filter((b) => (b.doneDay === null || b.doneDay === undefined) && b.level > 0)
+    .map((b) => ({ id: b.id, level: b.level, prebuilt: b.prebuilt }));
+}
+
+// ---------------------------------------------------------------------------
+// ITEM 1 & ITEM 4 — Per-base auto orders & manager besiege pause
+// ---------------------------------------------------------------------------
+
+export function setBaseAutoOrder(
+  pilot: PilotAccount,
+  sectorId: string,
+  kind: AutoOrderKind,
+  on: boolean,
+  months: number | null,
+  cfg?: Partial<AutoMissionsConfig> | null
+): PilotAccount {
+  const bs = pilot.baseStates?.[sectorId];
+  if (!bs) return pilot;
+  const currentDay = Math.max(0, Math.floor(pilot.worldClock?.worldDay ?? 0));
+  const untilDay =
+    months !== null &&
+    typeof months === 'number' &&
+    Number.isFinite(months) &&
+    months > 0
+      ? currentDay + Math.round(months) * WORLD_MONTH_DAYS_FOR_AUTO_ORDER
+      : null;
+
+  const prevOrders = sanitizeBaseAutoOrders(bs.autoOrders, cfg);
+  const nextOrders: BaseAutoOrdersState = {
+    ...prevOrders,
+    [kind]: {
+      on: Boolean(on),
+      untilDay,
+      setBy: 'commander',
+    },
+  };
+
+  return {
+    ...pilot,
+    baseStates: {
+      ...pilot.baseStates,
+      [sectorId]: {
+        ...bs,
+        autoOrders: nextOrders,
+      },
+    },
+  };
+}
+
+/**
+ * Expires timed auto orders whose `untilDay <= day` back to defaults, AND
+ * enforces BR-12 manager rule: when besieged (BR-10 managerAuto condition),
+ * manager turns Tự tuần tra OFF until siege is over (`setBy: 'manager'`),
+ * NEVER overriding a commander choice (`setBy: 'commander'`).
+ */
+export function tickAutoOrdersForDay(
+  pilot: PilotAccount,
+  day: number,
+  adminConfig?: Partial<AdminConfig> | null
+): PilotAccount {
+  const safeDay = Math.max(0, Math.floor(day));
+  const autoCfg = sanitizeAutoMissionsConfig(adminConfig?.autoMissions);
+  const fcCfg = sanitizeForceCommitConfig(adminConfig?.forceCommit);
+  const baseLifeCfg = sanitizeBaseLifeConfig(adminConfig?.baseLife);
+  const nodes = getMapNodes();
+
+  let changed = false;
+  const nextBaseStates: Record<string, BaseRuntimeState> = {
+    ...pilot.baseStates,
+  };
+
+  for (const node of nodes) {
+    const bs = nextBaseStates[node.id];
+    if (!bs) continue;
+    const faction: BaseFaction = getSectorFaction(pilot, node.id);
+    if (faction === 'neutral') continue;
+
+    const prevOrders = sanitizeBaseAutoOrders(bs.autoOrders, autoCfg);
+    let patrol = { ...prevOrders.patrol };
+    let pirate = { ...prevOrders.pirate };
+    let rowChanged = !bs.autoOrders;
+
+    if (patrol.untilDay !== null && safeDay >= patrol.untilDay) {
+      patrol = {
+        on: autoCfg.defaultAutoPatrolOn,
+        untilDay: null,
+        setBy: 'default',
+      };
+      rowChanged = true;
+    }
+    if (pirate.untilDay !== null && safeDay >= pirate.untilDay) {
+      pirate = {
+        on: true,
+        untilDay: null,
+        setBy: 'default',
+      };
+      rowChanged = true;
+    }
+
+    // Manager besiege pause for Tự tuần tra (never overrides commander)
+    if (fcCfg.switchOn && bs.life && patrol.setBy !== 'commander') {
+      const autoMgr = getEffectiveForceCommitManagerAuto(
+        pilot,
+        node.id,
+        fcCfg
+      );
+      const siege = getBaseSiege(
+        bs,
+        node.baseType,
+        adminConfig?.baseSiege,
+        baseLifeCfg,
+        adminConfig?.baseTypes,
+        node.baseTypeVariant
+      );
+      const hpPct = siege.maxHp > 0 ? (siege.hp / siege.maxHp) * 100 : 100;
+      const shieldPct =
+        siege.maxShield > 0 ? (siege.shield / siege.maxShield) * 100 : 100;
+      const avgPct = (hpPct + shieldPct) / 2;
+      const isBesieged =
+        Boolean(bs.underAttack) || avgPct < autoMgr.besiegedAvgPct;
+      const shouldPause = autoMgr.enabled && isBesieged;
+
+      if (shouldPause) {
+        if (patrol.on || patrol.setBy !== 'manager') {
+          patrol = { on: false, untilDay: null, setBy: 'manager' };
+          rowChanged = true;
+        }
+      } else if (patrol.setBy === 'manager') {
+        patrol = {
+          on: autoCfg.defaultAutoPatrolOn,
+          untilDay: null,
+          setBy: 'default',
+        };
+        rowChanged = true;
+      }
+    }
+
+    if (rowChanged) {
+      nextBaseStates[node.id] = {
+        ...bs,
+        autoOrders: {
+          ...prevOrders,
+          patrol,
+          pirate,
+        },
+      };
+      changed = true;
+    }
+  }
+
+  if (!changed) return pilot;
+  return {
+    ...pilot,
+    baseStates: nextBaseStates,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// ITEM 2 — Start Auto Run (BR-10 reserve, BR-2 enemy roll, NPC clash power roll)
+// ---------------------------------------------------------------------------
+
+export type AutoMissionRef =
+  | {
+      kind: 'patrol';
+      sectorId: string;
+      sourceId?: string | null;
+      rewardMult?: number;
+    }
+  | {
+      kind: 'pirate';
+      sectorId: string;
+      sourceId?: string | null;
+      sizeOverride?: number;
+      rewardMult?: number;
+    }
+  | {
+      kind: 'mission';
+      sectorId: string;
+      sourceId: string;
+      rewardMult?: number;
+    };
+
+export interface StartAutoRunResult {
+  ok: boolean;
+  reason?:
+    | 'switch_off'
+    | 'invalid_base'
+    | 'no_life'
+    | 'no_ready_gear'
+    | 'already_running'
+    | 'invalid_mission';
+  pilot: PilotAccount;
+  run?: AutoMissionRun;
+}
+
+/**
+ * Same power formula as `computeSideAutoPower` in `baseClashes.ts`,
+ * evaluated on the committed GEAR count for an auto mission.
+ */
+export function computeAutoCommittedPower(
+  sectorId: string,
+  life: BaseLifeState,
+  faction: 'allied' | 'hostile',
+  committedCount: number,
+  baseLifeCfg: BaseLifeConfig,
+  adminConfig?: Partial<AdminConfig> | null
+): number {
+  const node = getMapNodeById(sectorId);
+  if (!node) return Math.max(1, round2(committedCount * 10 + 5));
+  const mods = getBaseModifiers(
+    {
+      baseType: node.baseType,
+      ...(node.baseTypeVariant ? { baseTypeVariant: node.baseTypeVariant } : {}),
+      tier: life.tier,
+      traits: life.traits,
+      buildings: toCompletedBuildingInputs(life.buildings),
+      pop: life.pop,
+      effects: life.effectRows,
+    },
+    baseLifeCfg,
+    adminConfig?.baseTypes
+  );
+  const pct = faction === 'allied' ? mods.defPct : mods.enemyShipPct;
+  const power = Math.max(0, committedCount) * 10 * (1 + pct / 100) + 5;
+  return Math.max(1, round2(power));
+}
+
+export function computeAutoEnemyPower(enemyCount: number): number {
+  return Math.max(1, round2(Math.max(0, enemyCount) * 10 + 5));
+}
+
+function getSecurityBandIndexAndRow(
+  score: number,
+  cfg: BaseLifeConfig
+): { index: number; enemyShipPct: number; isMostDangerous: boolean } {
+  const bands = cfg.security.bands;
+  if (!Array.isArray(bands) || bands.length === 0) {
+    return { index: 0, enemyShipPct: 0, isMostDangerous: false };
+  }
+  const safe = Math.max(0, Math.min(100, Number.isFinite(score) ? score : 0));
+  let idx = 0;
+  for (let i = 0; i < bands.length; i++) {
+    if (safe >= bands[i].min) idx = i;
+    else break;
+  }
+  return {
+    index: idx,
+    enemyShipPct: bands[idx]?.enemyShipPct ?? 0,
+    isMostDangerous: idx === bands.length - 1,
+  };
+}
+
+function computeCommittedGroupsForAuto(
+  pilot: PilotAccount,
+  sectorId: string,
+  column: ForceCommitColumnId,
+  day: number,
+  adminConfig?: Partial<AdminConfig> | null
+): AutoMissionCommittedGroup[] {
+  const bs = pilot.baseStates?.[sectorId];
+  const life = bs?.life;
+  const node = getMapNodeById(sectorId);
+  if (!bs || !life || !node) return [];
+
+  const fcCfg = sanitizeForceCommitConfig(adminConfig?.forceCommit);
+  const baseLifeCfg = sanitizeBaseLifeConfig(adminConfig?.baseLife);
+  const fillOrder = getEffectiveForceCommitFillOrder(pilot, sectorId, fcCfg);
+  const spareAlloc = allocateSparesAcrossGroups(node, life, day, {
+    baseLifeCfg,
+    baseTypesCfg: adminConfig?.baseTypes,
+    gearRecoveryCfg: adminConfig?.gearRecovery,
+    fillOrder,
+  });
+
+  const orderedGroups: ForceCommitGroupId[] = [];
+  for (const row of fillOrder) {
+    if (row !== 'fleet' && !orderedGroups.includes(row)) {
+      orderedGroups.push(row);
+    }
+  }
+  for (const g of AUTO_GROUPS) {
+    if (!orderedGroups.includes(g)) orderedGroups.push(g);
+  }
+
+  const committed: AutoMissionCommittedGroup[] = [];
+  for (const group of orderedGroups) {
+    const pool = getGroupPool(life, group);
+    const regularAvail = Math.max(0, Math.floor(pool.ready));
+    const spareAvail = Math.max(0, spareAlloc.spareFlyingByGroup[group] ?? 0);
+    const totalAvail = regularAvail + spareAvail;
+    if (totalAvail <= 0) continue;
+
+    const { pct } = getEffectiveForceCommitPct(
+      pilot,
+      sectorId,
+      group,
+      column,
+      fcCfg
+    );
+    if (pct <= 0) continue;
+
+    const want = Math.min(totalAvail, Math.ceil((totalAvail * pct) / 100));
+    if (want <= 0) continue;
+    const regularCount = Math.min(regularAvail, want);
+    const spareCount = Math.min(spareAvail, want - regularCount);
+    const total = regularCount + spareCount;
+    if (total > 0) {
+      committed.push({ group, regularCount, spareCount, total });
+    }
+  }
+
+  return committed;
+}
+
+export function startAutoMissionRun(
+  pilot: PilotAccount,
+  ref: AutoMissionRef,
+  adminConfig?: Partial<AdminConfig> | null,
+  rng: () => number = Math.random,
+  opts?: {
+    worldDayFloat?: number;
+    markLastAutoPatrol?: boolean;
+  }
+): StartAutoRunResult {
+  const autoCfg = sanitizeAutoMissionsConfig(adminConfig?.autoMissions);
+  if (!autoCfg.switchOn) {
+    return { ok: false, reason: 'switch_off', pilot };
+  }
+
+  const sectorId = ref.sectorId;
+  const node = getMapNodeById(sectorId);
+  const bs = pilot.baseStates?.[sectorId];
+  if (!node || !bs) {
+    return { ok: false, reason: 'invalid_base', pilot };
+  }
+  const faction = getSectorFaction(pilot, sectorId);
+  if (faction !== 'allied' && faction !== 'hostile') {
+    return { ok: false, reason: 'invalid_base', pilot };
+  }
+  const life = bs.life;
+  if (!life) {
+    return { ok: false, reason: 'no_life', pilot };
+  }
+
+  // Prevent duplicate run for the same sourceId (mission or pirate incident)
+  if (
+    ref.sourceId &&
+    (pilot.autoRuns ?? []).some((r) => r.sourceId === ref.sourceId)
+  ) {
+    return { ok: false, reason: 'already_running', pilot };
+  }
+
+  // Validate mission if kind === 'mission'
+  let matchedMission: BaseMission | undefined;
+  if (ref.kind === 'mission') {
+    matchedMission = life.missions?.find((m) => m.id === ref.sourceId);
+    if (!matchedMission || matchedMission.kind === 'trinh_sat') {
+      return { ok: false, reason: 'invalid_mission', pilot };
+    }
+  }
+
+  const worldDayFloat =
+    typeof opts?.worldDayFloat === 'number' && Number.isFinite(opts.worldDayFloat)
+      ? Math.max(0, opts.worldDayFloat)
+      : Math.max(0, pilot.worldClock?.worldDay ?? 0);
+  const currentDay = Math.floor(worldDayFloat);
+
+  const column: ForceCommitColumnId =
+    ref.kind === 'pirate' ? 'pirate' : 'patrol';
+  const committedGroups = computeCommittedGroupsForAuto(
+    pilot,
+    sectorId,
+    column,
+    currentDay,
+    adminConfig
+  );
+  const ourStart = committedGroups.reduce((acc, g) => acc + g.total, 0);
+  if (ourStart <= 0) {
+    return { ok: false, reason: 'no_ready_gear', pilot };
+  }
+
+  const runId = `auto_${ref.kind}_${sectorId}_${currentDay}_${autoRunSeq++}`;
+  const forceRef = `auto:${runId}`;
+
+  // Reserve regular GEAR from each group using BR-10 reserveBaseGear
+  let workingPilot = pilot;
+  for (const cg of committedGroups) {
+    if (cg.regularCount > 0) {
+      workingPilot = reserveBaseGear(
+        workingPilot,
+        sectorId,
+        cg.group,
+        cg.regularCount,
+        forceRef
+      );
+    }
+  }
+
+  // Roll enemy count & level using BR-2 rules (security band only)
+  const sector = getSectorById(sectorId);
+  const battleCeiling = getEffectiveBattleCeiling(adminConfig ?? undefined);
+  const baseLifeCfg = sanitizeBaseLifeConfig(adminConfig?.baseLife);
+  const enemyLevelCfg = sanitizeEnemyLevelConfig(adminConfig?.enemyLevel);
+  const matchedIncident =
+    ref.kind === 'pirate' && ref.sourceId
+      ? (pilot.pirateIncidents ?? []).find((inc) => inc.id === ref.sourceId)
+      : undefined;
+
+  let enemyStart: number;
+  if (ref.kind === 'pirate' && ref.sizeOverride && ref.sizeOverride > 0) {
+    enemyStart = Math.max(1, Math.min(battleCeiling, Math.floor(ref.sizeOverride)));
+  } else if (matchedIncident) {
+    enemyStart = Math.max(
+      1,
+      Math.min(battleCeiling, Math.floor(matchedIncident.size))
+    );
+  } else {
+    enemyStart = rollBattleSize(
+      {
+        squadSize: sector.squadSize ?? 4,
+        sizeRange:
+          adminConfig?.sectorSizeRanges?.[sector.id] ?? sector.sizeRange,
+      },
+      battleCeiling,
+      rng
+    ).enemies;
+  }
+
+  const mods = getBaseModifiers(
+    {
+      baseType: node.baseType,
+      ...(node.baseTypeVariant ? { baseTypeVariant: node.baseTypeVariant } : {}),
+      tier: life.tier,
+      traits: life.traits,
+      buildings: toCompletedBuildingInputs(life.buildings),
+      pop: life.pop,
+      effects: life.effectRows,
+    },
+    baseLifeCfg,
+    adminConfig?.baseTypes
+  );
+
+  let bandEnemyGearPlus = 0;
+  if (baseLifeCfg.switches.life && baseLifeCfg.switches.security) {
+    const band = getSecurityBandIndexAndRow(life.score, baseLifeCfg);
+    const bandEnemyShipPct = band.enemyShipPct + mods.enemyShipPct;
+    if (bandEnemyShipPct !== 0) {
+      enemyStart = applyEnemyCountBonus(
+        enemyStart,
+        bandEnemyShipPct,
+        battleCeiling,
+        true
+      );
+    }
+    bandEnemyGearPlus = band.isMostDangerous ? 1 : 0;
+  }
+  enemyStart = Math.max(1, Math.floor(enemyStart));
+
+  const activeGearLevel =
+    workingPilot.gears[workingPilot.activeGearId]?.level ?? 1;
+  const anchorLevel = Math.max(1, activeGearLevel - 2 + mods.effectiveTier);
+  const levelKind = ref.kind === 'pirate' ? 'pirate' : 'patrol';
+  const offset = rollEnemyLevelOffset(levelKind, enemyLevelCfg, rng);
+  const enemyLevel = clampEnemyLevel(
+    anchorLevel + offset + bandEnemyGearPlus,
+    enemyLevelCfg
+  );
+
+  // Outcome roll using the NPC clash power ratio (seeded)
+  const ourPower = computeAutoCommittedPower(
+    sectorId,
+    life,
+    faction,
+    ourStart,
+    baseLifeCfg,
+    adminConfig
+  );
+  const enemyPower = computeAutoEnemyPower(enemyStart);
+  const winProb = ourPower / (ourPower + enemyPower);
+  const won = rng() < winProb;
+
+  const loserPct = autoCfg.lossPctLoser;
+  const winnerPct = autoCfg.lossPctWinner;
+  const ourTotalLosses = won
+    ? Math.min(ourStart, Math.floor((ourStart * winnerPct) / 100))
+    : Math.min(ourStart, Math.ceil((ourStart * loserPct) / 100));
+  const enemyTotalLosses = won
+    ? Math.min(enemyStart, Math.ceil((enemyStart * loserPct) / 100))
+    : Math.min(enemyStart, Math.floor((enemyStart * winnerPct) / 100));
+
+  const rounds = Math.max(1, autoCfg.rounds);
+  const hoursPerRound = Math.max(1, autoCfg.hoursPerRound);
+  const rewardMult =
+    ref.rewardMult ??
+    (ref.kind === 'pirate'
+      ? Math.max(0.1, adminConfig?.pirates?.rewardMult ?? 1.25)
+      : BALANCE_CONFIG.rewardMultDefault);
+
+  const run: AutoMissionRun = {
+    id: runId,
+    sectorId,
+    faction,
+    kind: ref.kind,
+    sourceId: ref.sourceId ?? null,
+    ...(matchedMission ? { missionKind: matchedMission.kind } : {}),
+    forceRef,
+    committedGroups,
+    ourStart,
+    enemyStart,
+    enemyLevel,
+    rewardMult,
+    won,
+    ourTotalLosses,
+    enemyTotalLosses,
+    round: 0,
+    rounds,
+    hoursPerRound,
+    startedAtWorldDay: worldDayFloat,
+    nextRoundWorldDay: worldDayFloat + hoursPerRound / 24,
+    ourLeft: ourStart,
+    enemyLeft: enemyStart,
+    startedDay: currentDay,
+  };
+
+  const nextAutoRuns = [...(workingPilot.autoRuns ?? []), run];
+  let nextBaseStates = workingPilot.baseStates;
+  if (opts?.markLastAutoPatrol) {
+    const curBs = nextBaseStates[sectorId];
+    if (curBs) {
+      const prevOrders = sanitizeBaseAutoOrders(curBs.autoOrders, autoCfg);
+      nextBaseStates = {
+        ...nextBaseStates,
+        [sectorId]: {
+          ...curBs,
+          autoOrders: {
+            ...prevOrders,
+            lastAutoPatrolDay: currentDay,
+          },
+        },
+      };
+    }
+  }
+
+  return {
+    ok: true,
+    pilot: {
+      ...workingPilot,
+      baseStates: nextBaseStates,
+      autoRuns: nextAutoRuns,
+    },
+    run,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// ITEM 2 — Progress View
+// ---------------------------------------------------------------------------
+
+export function getAutoRunView(
+  pilot: Pick<PilotAccount, 'autoRuns'>,
+  sectorId?: string
+): AutoRunViewItem[] {
+  const runs = pilot.autoRuns ?? [];
+  const filtered = sectorId
+    ? runs.filter((r) => r.sectorId === sectorId)
+    : runs;
+  return filtered.map((r) => ({
+    id: r.id,
+    sectorId: r.sectorId,
+    kind: r.kind,
+    ourStart: r.ourStart,
+    enemyStart: r.enemyStart,
+    round: r.round,
+    rounds: r.rounds,
+    ourLeft: r.ourLeft,
+    enemyLeft: r.enemyLeft,
+    ...(r.round >= r.rounds ? { outcome: r.won ? 'win' : 'loss' } : {}),
+  }));
+}
+
+// ---------------------------------------------------------------------------
+// ITEM 3 — Finalize Auto Run (release, BR-11 losses, fund split w/o pilot, buffs, log)
+// ---------------------------------------------------------------------------
+
+function computeAutoRewardValue(
+  enemyStart: number,
+  enemyLevel: number,
+  rewardMult: number,
+  adminConfig?: Partial<AdminConfig> | null
+): { valueCr: number; valueWp: number } {
+  const softCapUnits = 6;
+  const single = calculateSingleEnemyReward(enemyLevel, false);
+  let rawCr = 0;
+  let rawWp = 0;
+  for (let i = 0; i < enemyStart; i++) {
+    const weight = i < softCapUnits ? 1 : 0.5;
+    rawCr += single.credits * weight;
+    rawWp += single.warPoints * weight;
+  }
+  return {
+    valueCr: Math.round(rawCr * rewardMult),
+    valueWp: Math.round(rawWp),
+  };
+}
+
+function applyAutoRunBr11Losses(
+  pilot: PilotAccount,
+  run: AutoMissionRun,
+  finishDay: number,
+  adminConfig?: Partial<AdminConfig> | null
+): PilotAccount {
+  if (run.ourTotalLosses <= 0) return pilot;
+  const bs = pilot.baseStates?.[run.sectorId];
+  const life = bs?.life;
+  const node = getMapNodeById(run.sectorId);
+  if (!bs || !life || !node) return pilot;
+
+  const baseLifeCfg = sanitizeBaseLifeConfig(adminConfig?.baseLife);
+  const recoveryCfg = sanitizeGearRecoveryConfig(adminConfig?.gearRecovery);
+  const mods = getBaseModifiers(
+    {
+      baseType: node.baseType,
+      ...(node.baseTypeVariant ? { baseTypeVariant: node.baseTypeVariant } : {}),
+      tier: life.tier,
+      traits: life.traits,
+      buildings: toCompletedBuildingInputs(life.buildings),
+      pop: life.pop,
+      garrison: life.garrison,
+      support: life.support,
+      effects: life.effectRows,
+    },
+    baseLifeCfg,
+    adminConfig?.baseTypes
+  );
+
+  const garrisonRepairPct = mods.extra.garrisonRepairPct ?? 0;
+  const effRepairDays = computeEffectiveGearRepairDays(
+    recoveryCfg.repairDays,
+    mods.repairDaysMinus,
+    garrisonRepairPct
+  );
+  const repairUntilDay = finishDay + effRepairDays;
+  const restUntilDay = finishDay + recoveryCfg.pilotRestDays;
+
+  let remainingLosses = run.ourTotalLosses;
+  let nextLife: BaseLifeState = { ...life };
+  let regularAffected = 0;
+  let spareAffected = 0;
+
+  // First apply losses to regular committed GEAR across groups (never permanently removed)
+  for (const cg of run.committedGroups) {
+    if (remainingLosses <= 0) break;
+    if (cg.regularCount <= 0) continue;
+    const want = Math.min(remainingLosses, cg.regularCount);
+    const pool = getGroupPool(nextLife, cg.group);
+    const rec = recordDestroyedInPool(pool, want, repairUntilDay, restUntilDay);
+    nextLife = setGroupPool(nextLife, cg.group, rec.pool);
+    regularAffected += rec.affected;
+    remainingLosses -= rec.affected;
+  }
+
+  // Overflow hits spare GEAR slots (blocks slot for effRepairDays, no pilot rest)
+  if (remainingLosses > 0) {
+    const spareCommitted = run.committedGroups.reduce(
+      (acc, cg) => acc + cg.spareCount,
+      0
+    );
+    const takeSpare = Math.min(remainingLosses, spareCommitted);
+    if (takeSpare > 0) {
+      const nextSpares = recordDestroyedSpares(
+        nextLife.spareDamagedUntil,
+        takeSpare,
+        repairUntilDay
+      );
+      if (nextSpares) {
+        nextLife = { ...nextLife, spareDamagedUntil: nextSpares };
+      }
+      spareAffected += takeSpare;
+      remainingLosses -= takeSpare;
+    }
+  }
+
+  // Deduct normal repair fee from base fund (never touches commander credits)
+  const totalAffected = regularAffected + spareAffected;
+  if (totalAffected > 0) {
+    const repairFeeBase = Math.max(
+      0,
+      Math.round(baseLifeCfg.garrison.repairFee)
+    );
+    const feeMult = Math.max(0, 1 + mods.repairFeePct / 100);
+    const totalFee = Math.round(totalAffected * repairFeeBase * feeMult);
+    if (totalFee > 0) {
+      nextLife = {
+        ...nextLife,
+        fund: Math.max(0, nextLife.fund - totalFee),
+      };
+    }
+  }
+
+  return {
+    ...pilot,
+    baseStates: {
+      ...pilot.baseStates,
+      [run.sectorId]: {
+        ...bs,
+        life: nextLife,
+      },
+    },
+  };
+}
+
+export interface AutoRunFinalizeHooks {
+  onApplyMissionWin?: (
+    pilot: PilotAccount,
+    sourceId: string,
+    cfg: BaseLifeConfig,
+    day: number,
+    gearCount: number
+  ) => PilotAccount;
+  onSecurityJump?: (
+    pilot: PilotAccount,
+    sectorId: string,
+    jumpKey: keyof BaseLifeConfig['security']['jumps'],
+    cfg: BaseLifeConfig,
+    gearCount?: number
+  ) => PilotAccount;
+  onRecordSecurityEvent?: (
+    pilot: PilotAccount,
+    sectorId: string,
+    delta: { won?: number; lost?: number; patrol?: number },
+    cfg: BaseLifeConfig
+  ) => PilotAccount;
+}
+
+export function finalizeAutoMissionRun(
+  pilot: PilotAccount,
+  run: AutoMissionRun,
+  finishDay: number,
+  adminConfig?: Partial<AdminConfig> | null,
+  rng: () => number = Math.random,
+  hooks?: AutoRunFinalizeHooks
+): { pilot: PilotAccount; news: WorldNewsEntry[]; baseCr: number } {
+  const safeDay = Math.max(0, Math.floor(finishDay));
+  const baseLifeCfg = sanitizeBaseLifeConfig(adminConfig?.baseLife);
+
+  // 1. Release reserved GEAR back to ready pools
+  let nextPilot = releaseBaseGear(pilot, run.forceRef, run.sectorId);
+
+  // 2. Apply BR-11 losses (repair + rest parallel, never permanently removed)
+  nextPilot = applyAutoRunBr11Losses(nextPilot, run, safeDay, adminConfig);
+
+  // 3. Clear mission / pirate incident like a player win/loss
+  if (run.kind === 'pirate') {
+    if (run.sourceId && Array.isArray(nextPilot.pirateIncidents)) {
+      nextPilot = {
+        ...nextPilot,
+        pirateIncidents: nextPilot.pirateIncidents.filter(
+          (inc) => inc.id !== run.sourceId
+        ),
+      };
+    }
+    if (hooks?.onRecordSecurityEvent) {
+      nextPilot = hooks.onRecordSecurityEvent(
+        nextPilot,
+        run.sectorId,
+        run.won ? { won: 1 } : { lost: 1 },
+        baseLifeCfg
+      );
+    }
+  } else if (run.kind === 'mission' && run.sourceId) {
+    if (run.won && hooks?.onApplyMissionWin) {
+      nextPilot = hooks.onApplyMissionWin(
+        nextPilot,
+        run.sourceId,
+        baseLifeCfg,
+        safeDay,
+        run.ourStart
+      );
+    } else {
+      // Remove mission from base on loss (or fallback if no hook)
+      const bs = nextPilot.baseStates?.[run.sectorId];
+      if (bs?.life?.missions) {
+        const remaining = bs.life.missions.filter((m) => m.id !== run.sourceId);
+        const nextLife = { ...bs.life };
+        if (remaining.length > 0) nextLife.missions = remaining;
+        else delete nextLife.missions;
+        nextPilot = {
+          ...nextPilot,
+          baseStates: {
+            ...nextPilot.baseStates,
+            [run.sectorId]: {
+              ...bs,
+              life: nextLife,
+            },
+          },
+        };
+      }
+      if (!run.won && hooks?.onRecordSecurityEvent) {
+        nextPilot = hooks.onRecordSecurityEvent(
+          nextPilot,
+          run.sectorId,
+          { lost: 1 },
+          baseLifeCfg
+        );
+      }
+    }
+  } else if (run.kind === 'patrol' && run.won && hooks?.onSecurityJump) {
+    nextPilot = hooks.onSecurityJump(
+      nextPilot,
+      run.sectorId,
+      'patrolWin',
+      baseLifeCfg,
+      run.ourStart
+    );
+  }
+
+  // 4. WIN money via applyBattleFund with NO pilot share (base + nation shares only)
+  let baseCr = 0;
+  if (run.won) {
+    const { valueCr, valueWp } = computeAutoRewardValue(
+      run.enemyStart,
+      run.enemyLevel,
+      run.rewardMult,
+      adminConfig
+    );
+    if (run.faction === 'allied') {
+      const fundKind: 'patrol' | 'event' | 'mission' =
+        run.kind === 'pirate'
+          ? 'event'
+          : run.kind === 'mission'
+            ? 'mission'
+            : 'patrol';
+      const bfRes = applyBattleFund(
+        nextPilot,
+        {
+          won: true,
+          retreated: false,
+          kind: fundKind,
+          sectorId: run.sectorId,
+          valueCr,
+          valueWp,
+        },
+        adminConfig,
+        rng
+      );
+      nextPilot = bfRes.pilot;
+      baseCr = bfRes.summary?.cr ?? 0;
+    } else {
+      // Hostile base gets a base fund share directly (no commander/pilot share)
+      const bs = nextPilot.baseStates?.[run.sectorId];
+      if (bs?.life) {
+        const hostileShareCr = Math.round(valueCr * 0.25);
+        baseCr = hostileShareCr;
+        nextPilot = {
+          ...nextPilot,
+          baseStates: {
+            ...nextPilot.baseStates,
+            [run.sectorId]: {
+              ...bs,
+              life: {
+                ...bs.life,
+                fund: bs.life.fund + hostileShareCr,
+              },
+            },
+          },
+        };
+      }
+    }
+  }
+
+  // 5. Base buffs via addBaseBuffEvent (source 'auto': patrol win -> Tuần phòng, pirate win -> Truy quét, Cảnh giác / Sĩ khí)
+  const isPirate = run.kind === 'pirate';
+  const buffBattleKind = isPirate
+    ? 'pirate'
+    : run.kind === 'patrol' || run.missionKind === 'tuan_tra'
+      ? 'patrol'
+      : 'mission';
+  nextPilot = addBaseBuffEvent(
+    nextPilot,
+    run.sectorId,
+    {
+      type: 'battle',
+      source: 'auto',
+      battleKind: buffBattleKind,
+      holderOutcome: run.won ? 'win' : 'lose',
+      isPirate,
+    },
+    safeDay,
+    adminConfig?.baseBuffs
+  );
+
+  // 6. News line in base log (allied bases, or visible log entry)
+  const news: WorldNewsEntry[] = [];
+  if (run.faction === 'allied') {
+    news.push({
+      day: safeDay,
+      kind: 'mission',
+      sectorId: run.sectorId,
+      params: {
+        missionKind: 'auto_run',
+        autoKind: run.kind,
+        won: run.won,
+        ourStart: run.ourStart,
+        enemyStart: run.enemyStart,
+        ourLosses: run.ourTotalLosses,
+        baseCr,
+      },
+    });
+  }
+
+  return { pilot: nextPilot, news, baseCr };
+}
+
+// ---------------------------------------------------------------------------
+// ITEM 2 — Advance Rounds (world hours) & Daily Triggers (Tự tuần tra + Expiries)
+// ---------------------------------------------------------------------------
+
+export interface AdvanceAutoRunsResult {
+  pilot: PilotAccount;
+  news: WorldNewsEntry[];
+  changed: boolean;
+}
+
+/**
+ * Advances all active `pilot.autoRuns` up to `worldDayFloat` (ticks 1 round per `hoursPerRound` world hours)
+ * and finalizes any run reaching `round >= rounds`.
+ */
+export function advanceAutoRunsToWorldDay(
+  pilot: PilotAccount,
+  worldDayFloat: number,
+  adminConfig?: Partial<AdminConfig> | null,
+  rng: () => number = Math.random,
+  hooks?: AutoRunFinalizeHooks
+): AdvanceAutoRunsResult {
+  const runs = pilot.autoRuns;
+  if (!Array.isArray(runs) || runs.length === 0) {
+    return { pilot, news: [], changed: false };
+  }
+
+  const safeWorldDay = Math.max(0, Number.isFinite(worldDayFloat) ? worldDayFloat : 0);
+  const stillActive: AutoMissionRun[] = [];
+  const finishedRuns: AutoMissionRun[] = [];
+  let changed = false;
+
+  for (const run of runs) {
+    let cur = run;
+    while (
+      cur.round < cur.rounds &&
+      safeWorldDay + 1e-9 >= cur.nextRoundWorldDay
+    ) {
+      const nextRound = cur.round + 1;
+      const ourLostSoFar = Math.round(
+        (cur.ourTotalLosses * nextRound) / cur.rounds
+      );
+      const enemyLostSoFar = Math.round(
+        (cur.enemyTotalLosses * nextRound) / cur.rounds
+      );
+      cur = {
+        ...cur,
+        round: nextRound,
+        nextRoundWorldDay: cur.nextRoundWorldDay + cur.hoursPerRound / 24,
+        ourLeft: Math.max(0, cur.ourStart - ourLostSoFar),
+        enemyLeft: Math.max(0, cur.enemyStart - enemyLostSoFar),
+      };
+      changed = true;
+    }
+
+    if (cur.round >= cur.rounds) {
+      finishedRuns.push(cur);
+      changed = true;
+    } else {
+      stillActive.push(cur);
+    }
+  }
+
+  if (!changed) {
+    return { pilot, news: [], changed: false };
+  }
+
+  let nextPilot: PilotAccount = {
+    ...pilot,
+    ...(stillActive.length > 0 ? { autoRuns: stillActive } : { autoRuns: undefined }),
+  };
+  if (stillActive.length === 0) {
+    delete nextPilot.autoRuns;
+  }
+
+  const emittedNews: WorldNewsEntry[] = [];
+  const finishDay = Math.floor(safeWorldDay);
+  for (const finished of finishedRuns) {
+    const res = finalizeAutoMissionRun(
+      nextPilot,
+      finished,
+      finishDay,
+      adminConfig,
+      rng,
+      hooks
+    );
+    nextPilot = res.pilot;
+    if (res.news.length > 0) {
+      emittedNews.push(...res.news);
+    }
+  }
+
+  return { pilot: nextPilot, news: emittedNews, changed: true };
+}
+
+/**
+ * Daily auto-mission triggers (called from `runLifeUpdate` & `spawnOnMonth`):
+ * 1. Expires timed auto orders & applies manager besiege pause for Tự tuần tra.
+ * 2. Launches auto runs for expiring combat missions (instead of silent drop).
+ * 3. Launches auto runs for expiring pirate incidents (instead of unanswered penalty).
+ * 4. Launches per-base Tự tuần tra every `autoPatrolEveryDays` for BOTH allied & hostile bases.
+ * 5. Advances all active auto runs to `worldDayFloat` (or `day`).
+ */
+export function tickAutoMissionsForDay(
+  pilot: PilotAccount,
+  day: number,
+  adminConfig?: Partial<AdminConfig> | null,
+  rng: () => number = Math.random,
+  hooks?: AutoRunFinalizeHooks,
+  worldDayFloatOverride?: number
+): AdvanceAutoRunsResult {
+  const autoCfg = sanitizeAutoMissionsConfig(adminConfig?.autoMissions);
+  if (!autoCfg.switchOn) {
+    return { pilot, news: [], changed: false };
+  }
+
+  const safeDay = Math.max(0, Math.floor(day));
+  const worldDayFloat =
+    typeof worldDayFloatOverride === 'number' &&
+    Number.isFinite(worldDayFloatOverride)
+      ? Math.max(safeDay, worldDayFloatOverride)
+      : safeDay;
+
+  let workingPilot = tickAutoOrdersForDay(pilot, safeDay, adminConfig);
+  let changed = workingPilot !== pilot;
+  const emittedNews: WorldNewsEntry[] = [];
+
+  // 1. Expiring base combat missions -> start auto run instead of silent drop
+  const nodes = getMapNodes();
+  for (const node of nodes) {
+    const bs = workingPilot.baseStates?.[node.id];
+    const missions = bs?.life?.missions;
+    if (!bs || !missions || missions.length === 0) continue;
+    for (const m of missions) {
+      if (m.expiresDay > safeDay) continue;
+      if (m.kind === 'trinh_sat') continue;
+      const started = startAutoMissionRun(
+        workingPilot,
+        {
+          kind: 'mission',
+          sectorId: node.id,
+          sourceId: m.id,
+        },
+        adminConfig,
+        rng,
+        { worldDayFloat }
+      );
+      if (started.ok) {
+        workingPilot = started.pilot;
+        changed = true;
+      }
+    }
+  }
+
+  // 2. Expiring pirate incidents -> start auto run instead of unanswered penalty
+  const currentMonth = Math.max(1, Math.floor(workingPilot.campaignMonth || 1));
+  if (
+    Array.isArray(workingPilot.pirateIncidents) &&
+    workingPilot.pirateIncidents.length > 0
+  ) {
+    const incidentsSnapshot = [...workingPilot.pirateIncidents];
+    for (const inc of incidentsSnapshot) {
+      if (
+        !inc ||
+        typeof inc.nodeId !== 'string' ||
+        !Number.isFinite(inc.expiresMonth) ||
+        inc.expiresMonth > currentMonth
+      ) {
+        continue;
+      }
+      const bs = workingPilot.baseStates?.[inc.nodeId];
+      if (!bs?.life) continue;
+      const orders = sanitizeBaseAutoOrders(bs.autoOrders, autoCfg);
+      if (!orders.pirate.on) continue;
+
+      const started = startAutoMissionRun(
+        workingPilot,
+        {
+          kind: 'pirate',
+          sectorId: inc.nodeId,
+          sourceId: inc.id,
+          sizeOverride: inc.size,
+        },
+        adminConfig,
+        rng,
+        { worldDayFloat }
+      );
+      if (started.ok) {
+        // Remove the expired incident from active list now that auto run owns it
+        workingPilot = {
+          ...started.pilot,
+          pirateIncidents: (started.pilot.pirateIncidents ?? []).filter(
+            (x) => x.id !== inc.id
+          ),
+        };
+        changed = true;
+      }
+    }
+  }
+
+  // 3. Per-base Tự tuần tra every `autoPatrolEveryDays` for BOTH factions
+  const everyDays = Math.max(1, autoCfg.autoPatrolEveryDays);
+  if (safeDay > 0) {
+    for (const node of nodes) {
+      const bs = workingPilot.baseStates?.[node.id];
+      if (!bs?.life) continue;
+      const faction = getSectorFaction(workingPilot, node.id);
+      if (faction !== 'allied' && faction !== 'hostile') continue;
+
+      const orders = sanitizeBaseAutoOrders(bs.autoOrders, autoCfg);
+      if (!orders.patrol.on) continue;
+
+      const due =
+        orders.lastAutoPatrolDay !== undefined
+          ? safeDay - orders.lastAutoPatrolDay >= everyDays
+          : safeDay % everyDays === 0;
+      if (!due) continue;
+
+      const started = startAutoMissionRun(
+        workingPilot,
+        { kind: 'patrol', sectorId: node.id },
+        adminConfig,
+        rng,
+        { worldDayFloat, markLastAutoPatrol: true }
+      );
+      if (started.ok) {
+        workingPilot = started.pilot;
+        changed = true;
+      }
+    }
+  }
+
+  // 4. Advance any active auto runs up to `worldDayFloat`
+  const adv = advanceAutoRunsToWorldDay(
+    workingPilot,
+    worldDayFloat,
+    adminConfig,
+    rng,
+    hooks
+  );
+  if (adv.changed) {
+    workingPilot = adv.pilot;
+    changed = true;
+  }
+  if (adv.news.length > 0) {
+    emittedNews.push(...adv.news);
+  }
+
+  // Append emitted news to pilot.worldNews (capped by baseLifeCfg.newsSize)
+  if (emittedNews.length > 0) {
+    const baseLifeCfg = sanitizeBaseLifeConfig(adminConfig?.baseLife);
+    const newsCap = Math.max(0, Math.floor(baseLifeCfg.newsSize));
+    const combined = [...(workingPilot.worldNews ?? []), ...emittedNews];
+    const nextWorldNews =
+      newsCap === 0
+        ? []
+        : combined.length > newsCap
+          ? combined.slice(combined.length - newsCap)
+          : combined;
+    workingPilot = {
+      ...workingPilot,
+      worldNews: nextWorldNews,
+    };
+  }
+
+  return { pilot: workingPilot, news: emittedNews, changed };
+}
+
+/**
+ * ITEM 4 helper: Cancels an unfinished allied auto run and releases its BR-10 reservation,
+ * returning the updated pilot and the cancelled run so `joinAutoRun` can launch a real battle
+ * with the remaining units on both sides.
+ */
+export function cancelAutoRunForJoin(
+  pilot: PilotAccount,
+  runId: string
+): { ok: boolean; pilot: PilotAccount; run?: AutoMissionRun } {
+  const runs = pilot.autoRuns ?? [];
+  const target = runs.find((r) => r.id === runId);
+  if (!target) return { ok: false, pilot };
+  if (target.faction !== 'allied') return { ok: false, pilot };
+  if (target.round >= target.rounds) return { ok: false, pilot };
+
+  const remainingRuns = runs.filter((r) => r.id !== runId);
+  let nextPilot = releaseBaseGear(pilot, target.forceRef, target.sectorId);
+  if (remainingRuns.length > 0) {
+    nextPilot = { ...nextPilot, autoRuns: remainingRuns };
+  } else {
+    const rest = { ...nextPilot };
+    delete rest.autoRuns;
+    nextPilot = rest;
+  }
+
+  return { ok: true, pilot: nextPilot, run: target };
+}

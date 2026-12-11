@@ -123,7 +123,19 @@ import {
   pickFluxAutoCount,
   sanitizeFluxAutoConfig,
 } from '../engine/fluxAuto';
-import { advanceBaseLifeToDay } from '../engine/baseLife';
+import {
+  advanceBaseLifeToDay,
+  applySecurityJump,
+  recordSecurityEvent,
+} from '../engine/baseLife';
+import {
+  advanceAutoRunsToWorldDay,
+  cancelAutoRunForJoin,
+  setBaseAutoOrder,
+  startAutoMissionRun,
+  type AutoMissionRef,
+  type StartAutoRunResult,
+} from '../engine/autoMissions';
 import {
   buyBaseSupply as applyBuyBaseSupply,
   hireBaseSupport,
@@ -1129,6 +1141,14 @@ interface GameStoreState {
   // Battle actions
   startBattle: (sectorId?: string, opts?: LaunchBattleOptions) => void;
   reloadBattle: (sectorId?: string, opts?: LaunchBattleOptions) => void;
+  startAutoRun: (missionRef: AutoMissionRef) => StartAutoRunResult;
+  setAutoOrder: (
+    sectorId: string,
+    kind: 'patrol' | 'pirate',
+    on: boolean,
+    months: number | null
+  ) => void;
+  joinAutoRun: (runId: string) => boolean;
   confirmPrestage: () => void;
   setPrestageUseSpareGear: (use: boolean) => void;
   cancelPrestage: () => void;
@@ -2230,7 +2250,8 @@ function finalizeBattleOutcome(
         state.adminConfig.baseBuffs,
         state.adminConfig.baseCapture,
         state.adminConfig.baseTypes,
-        state.adminConfig.forceCommit
+        state.adminConfig.forceCommit,
+        state.adminConfig
       );
       pilotAfterPending = lifeRes.pilot;
       lifeRaidNotices = lifeRes.raidNotices;
@@ -2627,7 +2648,8 @@ export function runMonthTick(
       rawSummary.pilot,
       state.adminConfig.pirates,
       rng,
-      state.adminConfig.baseLife
+      state.adminConfig.baseLife,
+      state.adminConfig
     ),
     state.adminConfig.pirates,
     rng,
@@ -4519,7 +4541,8 @@ export const useGameStore = create<GameStoreState>()(
               state.adminConfig.baseBuffs,
               state.adminConfig.baseCapture,
               state.adminConfig.baseTypes,
-              state.adminConfig.forceCommit
+              state.adminConfig.forceCommit,
+              state.adminConfig
             )
           : state.adminConfig.nation?.switches?.managers
             ? {
@@ -4537,16 +4560,45 @@ export const useGameStore = create<GameStoreState>()(
                 raidNotices: [],
               }
             : { pilot: pilotWithClock, blocksRun: 0, news: [], raidNotices: [] };
-        const merchantRes = advanceIntelMerchantToDay(
+        const autoTickRes = advanceAutoRunsToWorldDay(
           lifeRes.pilot,
-          Math.floor(lifeRes.pilot.worldClock.worldDay),
+          lifeRes.pilot.worldClock.worldDay,
+          state.adminConfig,
+          Math.random,
+          {
+            onApplyMissionWin: applyMissionBattleWin,
+            onSecurityJump: applySecurityJump,
+            onRecordSecurityEvent: recordSecurityEvent,
+          }
+        );
+        const pilotAfterAutoTick: PilotAccount = (() => {
+          if (!autoTickRes.changed) return lifeRes.pilot;
+          if (autoTickRes.news.length === 0) return autoTickRes.pilot;
+          const newsCap = Math.max(0, Math.floor(baseLifeCfg.newsSize));
+          const combined = [
+            ...(autoTickRes.pilot.worldNews ?? []),
+            ...autoTickRes.news,
+          ];
+          return {
+            ...autoTickRes.pilot,
+            worldNews:
+              newsCap === 0
+                ? []
+                : combined.length > newsCap
+                  ? combined.slice(combined.length - newsCap)
+                  : combined,
+          };
+        })();
+        const merchantRes = advanceIntelMerchantToDay(
+          pilotAfterAutoTick,
+          Math.floor(pilotAfterAutoTick.worldClock.worldDay),
           state.adminConfig,
           Math.random,
           false,
           { fallbackStartDay: Math.floor(state.pilot.worldClock.worldDay) }
         );
         const pilotAfterLife = updateWorldLevelPeaks(
-          merchantRes.changed ? merchantRes.pilot : lifeRes.pilot,
+          merchantRes.changed ? merchantRes.pilot : pilotAfterAutoTick,
           state.adminConfig
         );
 
@@ -6699,6 +6751,114 @@ export const useGameStore = create<GameStoreState>()(
 
       reloadBattle: (sectorId, opts) => {
         launchBattleForSector(get(), set, sectorId, opts);
+      },
+
+      startAutoRun: (missionRef) => {
+        const state = get();
+        const res = startAutoMissionRun(
+          state.pilot,
+          missionRef,
+          state.adminConfig,
+          Math.random
+        );
+        if (res.ok && res.pilot !== state.pilot) {
+          set({ pilot: res.pilot, hasSaveData: true });
+        }
+        return res;
+      },
+
+      setAutoOrder: (sectorId, kind, on, months) => {
+        const state = get();
+        const nextPilot = setBaseAutoOrder(
+          state.pilot,
+          sectorId,
+          kind,
+          on,
+          months,
+          state.adminConfig.autoMissions
+        );
+        if (nextPilot !== state.pilot) {
+          set({ pilot: nextPilot, hasSaveData: true });
+        }
+      },
+
+      joinAutoRun: (runId) => {
+        const state = get();
+        if (isBattleActive(state)) return false;
+        const cancelled = cancelAutoRunForJoin(state.pilot, runId);
+        if (!cancelled.ok || !cancelled.run) return false;
+        const run = cancelled.run;
+        const battleKind: BattleKind =
+          run.kind === 'pirate'
+            ? 'event'
+            : run.kind === 'mission'
+              ? 'mission'
+              : 'patrol';
+        const sourceId: string | null =
+          run.kind === 'pirate'
+            ? run.sourceId ?? `pir_join_${run.id}`
+            : run.kind === 'mission'
+              ? run.sourceId ?? null
+              : null;
+        const rewardMult =
+          run.kind === 'pirate'
+            ? sanitizePiratesConfig(state.adminConfig.pirates).rewardMult
+            : undefined;
+        const battleState = createInitialBattleState(
+          cancelled.pilot,
+          run.sectorId,
+          Math.random,
+          null,
+          state.adminConfig,
+          battleKind,
+          sourceId,
+          rewardMult,
+          undefined,
+          true,
+          {
+            remainingAllies: Math.max(0, run.ourLeft),
+            remainingEnemies: Math.max(1, run.enemyLeft),
+            enemyLevel: run.enemyLevel,
+            committedGroups: run.committedGroups,
+          }
+        );
+
+        let pilotWithReservations = cancelled.pilot;
+        if (battleState.forceRef && battleState.lifeInfo?.forceRows) {
+          const allRows = [
+            ...battleState.lifeInfo.forceRows.ally,
+            ...battleState.lifeInfo.forceRows.enemy,
+          ];
+          for (const row of allRows) {
+            const nonSpareCount = Math.max(
+              0,
+              row.count - (row.spareCount ?? 0)
+            );
+            if (
+              nonSpareCount > 0 &&
+              (FORCE_COMMIT_GROUPS as readonly string[]).includes(row.group)
+            ) {
+              pilotWithReservations = reserveBaseGear(
+                pilotWithReservations,
+                row.sectorId,
+                row.group as (typeof FORCE_COMMIT_GROUPS)[number],
+                nonSpareCount,
+                battleState.forceRef
+              );
+            }
+          }
+        }
+
+        soundFx.playConfirm();
+        set({
+          pilot: pilotWithReservations,
+          selectedSectorId: run.sectorId,
+          battle: battleState,
+          screen: 'BATTLE',
+          hasSaveData: true,
+          battleLaunchToast: null,
+        });
+        return true;
       },
 
       confirmPrestage: () => {

@@ -199,6 +199,11 @@ export function refreshBaseMissionsForDay(
     safeDay > 0 && safeDay % MISSION_OFFER_INTERVAL_DAYS === 0;
   const nextExpiry = safeDay + MISSION_LIFETIME_DAYS;
   const usedIds = collectUsedMissionIds(pilot);
+  const activeAutoMissionIds = new Set(
+    (pilot.autoRuns ?? [])
+      .filter((r) => r.kind === 'mission' && typeof r.sourceId === 'string')
+      .map((r) => r.sourceId as string)
+  );
   const nodes = getMapNodes();
 
   let changed = false;
@@ -227,7 +232,9 @@ export function refreshBaseMissionsForDay(
       continue;
     }
 
-    const activeMissions = prevMissions.filter((m) => m.expiresDay > safeDay);
+    const activeMissions = prevMissions.filter(
+      (m) => m.expiresDay > safeDay || activeAutoMissionIds.has(m.id)
+    );
     const droppedExpired = activeMissions.length !== prevMissions.length;
     const alreadyRolledToday = activeMissions.some(
       (m) => m.expiresDay >= nextExpiry

@@ -246,7 +246,29 @@ export function formatWorldNewsParts(
     }
     case 'mission': {
       const mKind = String(params.missionKind ?? '');
-      if (mKind === 'tuan_tra') {
+      if (mKind === 'auto_run') {
+        const autoKind = String(params.autoKind ?? 'patrol');
+        const won = Boolean(params.won);
+        const our = Number(params.ourStart ?? 0);
+        const enemy = Number(params.enemyStart ?? 0);
+        const lost = Number(params.ourLosses ?? 0);
+        const cr = Math.round(Number(params.baseCr ?? 0)).toLocaleString(
+          lang === 'en' ? 'en-US' : 'vi-VN'
+        );
+        const key =
+          autoKind === 'pirate'
+            ? won
+              ? 'worldNews.auto_pirate_win'
+              : 'worldNews.auto_pirate_loss'
+            : autoKind === 'mission'
+              ? won
+                ? 'worldNews.auto_mission_win'
+                : 'worldNews.auto_mission_loss'
+              : won
+                ? 'worldNews.auto_patrol_win'
+                : 'worldNews.auto_patrol_loss';
+        body = t(key, { sector, our, enemy, lost, cr });
+      } else if (mKind === 'tuan_tra') {
         body = t('worldNews.mission_tuan_tra', { sector });
       } else if (mKind === 'ho_tong') {
         body = t('worldNews.mission_ho_tong', { sector, other });

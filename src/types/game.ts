@@ -570,6 +570,7 @@ export type BaseBuffSource =
   | 'npc_clash'
   | 'raid'
   | 'pirate'
+  | 'auto'
   | 'chi_vien'
   | 'aid'
   | 'neighbour_lost'
@@ -718,6 +719,86 @@ export interface GearRecoveryConfig {
   spareStatPct: number;
 }
 
+export interface AutoMissionsConfig {
+  switchOn: boolean;
+  autoPatrolEveryDays: number;
+  rounds: number;
+  hoursPerRound: number;
+  lossPctLoser: number;
+  lossPctWinner: number;
+  defaultAutoPatrolOn: boolean;
+}
+
+export type AutoOrderKind = 'patrol' | 'pirate';
+export type AutoOrderSetBy = 'default' | 'commander' | 'manager';
+
+export interface BaseAutoOrderEntry {
+  on: boolean;
+  untilDay: number | null;
+  setBy: AutoOrderSetBy;
+}
+
+export interface BaseAutoOrdersState {
+  patrol: BaseAutoOrderEntry;
+  pirate: BaseAutoOrderEntry;
+  lastAutoPatrolDay?: number;
+}
+
+export type AutoMissionKind = 'patrol' | 'pirate' | 'mission';
+
+export interface AutoMissionCommittedGroup {
+  group: ForceCommitGroupId;
+  regularCount: number;
+  spareCount: number;
+  total: number;
+}
+
+export interface AutoMissionRun {
+  id: string;
+  sectorId: string;
+  faction: 'allied' | 'hostile';
+  kind: AutoMissionKind;
+  sourceId?: string | null;
+  missionKind?: BaseMissionKind;
+  forceRef: string;
+  committedGroups: AutoMissionCommittedGroup[];
+  ourStart: number;
+  enemyStart: number;
+  enemyLevel: number;
+  rewardMult: number;
+  won: boolean;
+  ourTotalLosses: number;
+  enemyTotalLosses: number;
+  round: number;
+  rounds: number;
+  hoursPerRound: number;
+  startedAtWorldDay: number;
+  nextRoundWorldDay: number;
+  ourLeft: number;
+  enemyLeft: number;
+  startedDay: number;
+}
+
+export interface AutoRunViewItem {
+  id: string;
+  sectorId: string;
+  kind: AutoMissionKind;
+  ourStart: number;
+  enemyStart: number;
+  round: number;
+  rounds: number;
+  ourLeft: number;
+  enemyLeft: number;
+  outcome?: 'win' | 'loss';
+}
+
+export interface AutoJoinBattleOverride {
+  remainingAllies: number;
+  remainingEnemies: number;
+  enemyLevel: number;
+  committedGroups: AutoMissionCommittedGroup[];
+}
+
 export interface NationForceCommitOverride {
   rows?: Partial<Record<ForceCommitRowId, ForceCommitRow>>;
   setBy: 'council' | 'commander';
@@ -764,6 +845,7 @@ export interface BaseRuntimeState {
   buffs?: BaseBuffsMap;
   takeover?: BaseTakeoverState;
   forceCommit?: BaseForceCommitOverride;
+  autoOrders?: BaseAutoOrdersState;
 }
 
 export interface HiredWingmanBuff {
@@ -1593,6 +1675,7 @@ export interface PilotAccount {
   worldLevelState?: PilotWorldLevelState;
   rookieBoostState?: PilotRookieBoostState;
   nationForceCommit?: NationForceCommitOverride;
+  autoRuns?: AutoMissionRun[];
 }
 
 export interface RookieBoostPremiumStock {
@@ -2905,6 +2988,7 @@ export interface AdminConfig {
   baseCapture?: BaseCaptureConfig;
   forceCommit?: ForceCommitConfig;
   gearRecovery?: GearRecoveryConfig;
+  autoMissions?: AutoMissionsConfig;
   supplyLoadoutSlots?: number;
   supplyUsesPerTurn?: number;
   supplyBuffMultPct?: SupplyBuffMultPctConfig;

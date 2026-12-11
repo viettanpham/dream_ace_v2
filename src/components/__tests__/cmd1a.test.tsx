@@ -60,7 +60,9 @@ function makeAdmin(overrides?: {
     nation: {
       ...DEFAULT_NATION_CONFIG,
       switches: {
-        ...DEFAULT_NATION_CONFIG.switches,
+        ...(Object.fromEntries(
+          Object.keys(DEFAULT_NATION_CONFIG.switches).map((k) => [k, false])
+        ) as unknown as typeof DEFAULT_NATION_CONFIG.switches),
         managers: overrides?.managers ?? false,
       },
     },
@@ -338,7 +340,7 @@ describe('CMD-1a — Bộ chỉ huy VSS screen', () => {
       `command-base-row-${highDangerId}`
     );
     expect(rows[0].textContent).toContain('(72)');
-    expect(rows[0].textContent).toContain('Phó quan');
+    expect(rows[0].textContent).toContain('Quyền quản lý');
     expect(rows[0].textContent).toContain('còn 4 ngày');
 
     // Row click must NOT navigate or select anything; only BaseLinkChip does.
