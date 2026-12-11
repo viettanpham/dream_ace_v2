@@ -47,7 +47,7 @@ export const NEWS_KIND_STYLES: Record<WorldNewsKind, NewsKindStyle> = {
   intel: { icon: 'visibility', tone: 'info' },
   world_level: { icon: 'trending_up', tone: 'good' },
   capture: { icon: 'flag', tone: 'warn' },
-  takeover: { icon: 'shield_lock', tone: 'info' },
+  takeover: { icon: 'construction', tone: 'info' },
 };
 
 export function getLedgerAmountTrend(amount: number): NewsTrend {

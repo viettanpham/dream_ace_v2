@@ -3,6 +3,7 @@ import { getMaxLevel } from '../data/balance';
 import { STAT_KEYS } from '../data/classes';
 import { RARITY_META } from '../data/items';
 import { getEffectiveItemStats } from '../engine/equipment';
+import { sanitizeBaseCaptureConfig } from '../engine/baseCapture';
 import {
   formatEventPercent,
   formatSignedEventNumber,
@@ -44,8 +45,10 @@ export function BattleResultDialog({
   onReturnHangar,
   onNextSortie,
 }: BattleResultDialogProps) {
+  const adminConfig = useGameStore((s) => s.adminConfig);
+  const pilot = useGameStore((s) => s.pilot);
   const starterSupportCfg = sanitizeStarterSupportConfig(
-    useGameStore((s) => s.adminConfig?.starterSupport)
+    adminConfig?.starterSupport
   );
   const outcomeTitle =
     summary.outcome === 'victory'
@@ -157,30 +160,88 @@ export function BattleResultDialog({
                 </div>
               )}
 
-              {summary.siegeResult && (
-                <div
-                  data-testid="battle-result-siege-line"
-                  className={`rounded border px-3.5 py-2 text-[13px] font-semibold font-mono-nums ${
-                    summary.siegeResult.captured
-                      ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300'
-                      : 'border-sky-500/40 bg-sky-500/10 text-sky-200'
-                  }`}
-                >
-                  {summary.siegeResult.captured
-                    ? t('summary.siegeCaptured')
-                    : summary.siegeResult.shieldBefore !==
-                        summary.siegeResult.shieldAfter
+              {summary.siegeResult && (() => {
+                const sr = summary.siegeResult;
+                if (sr.captured) {
+                  const captureCfg = sanitizeBaseCaptureConfig(
+                    adminConfig?.baseCapture
+                  );
+                  const takeoverActive =
+                    captureCfg.switchOn && captureCfg.takeover.switchOn;
+                  const hpPct = takeoverActive
+                    ? Math.round(captureCfg.takeover.startHpPct)
+                    : 100;
+                  const shieldPct = takeoverActive
+                    ? Math.round(captureCfg.takeover.startShieldPct)
+                    : 100;
+                  const sectorName = getSectorName(lang, sr.sectorId);
+                  const captureNews = [...(pilot.worldNews ?? [])]
+                    .reverse()
+                    .find(
+                      (n) => n.kind === 'capture' && n.sectorId === sr.sectorId
+                    );
+                  const locale = lang === 'vi' ? 'vi-VN' : 'en-US';
+                  const p = captureNews?.params;
+                  const buildingsPct = Number(
+                    p?.buildingsPct ?? captureCfg.lost.buildingsPct
+                  );
+                  const lostCr = Number(p?.lostCr ?? 0);
+                  const lostPop = Number(p?.lostPop ?? 0);
+                  const fundWpPct = Number(
+                    p?.fundWpPct ?? captureCfg.lost.fundWpPct
+                  );
+                  const wpPart =
+                    p?.wpLostAll || fundWpPct >= 100
+                      ? t('worldNews.captureWpAll')
+                      : t('worldNews.captureWpPct', { fundWpPct });
+
+                  return (
+                    <div
+                      data-testid="battle-result-siege-line"
+                      className="rounded border border-emerald-500/40 bg-emerald-500/10 px-3.5 py-2 text-[13px] text-emerald-300 space-y-1 min-w-0"
+                    >
+                      <div className="font-semibold font-mono-nums break-words">
+                        {t('summary.siegeCapturedTakeover', {
+                          sector: sectorName,
+                          hpPct,
+                          shieldPct,
+                        })}
+                      </div>
+                      {captureNews && (
+                        <div
+                          data-testid="battle-result-siege-loss-line"
+                          className="text-xs font-mono-nums text-emerald-200/90 break-words"
+                        >
+                          {t('summary.siegeCapturedLossLine', {
+                            buildingsPct,
+                            lostCr: lostCr.toLocaleString(locale),
+                            wpPart,
+                            lostPop: lostPop.toLocaleString(locale),
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  );
+                }
+
+                return (
+                  <div
+                    data-testid="battle-result-siege-line"
+                    className="rounded border border-sky-500/40 bg-sky-500/10 px-3.5 py-2 text-[13px] font-semibold font-mono-nums text-sky-200 break-words"
+                  >
+                    {sr.shieldBefore !== sr.shieldAfter
                       ? t('summary.siegeShieldLine', {
-                          shieldBefore: summary.siegeResult.shieldBefore,
-                          shieldAfter: summary.siegeResult.shieldAfter,
-                          hpAfter: summary.siegeResult.hpAfter,
+                          shieldBefore: sr.shieldBefore,
+                          shieldAfter: sr.shieldAfter,
+                          hpAfter: sr.hpAfter,
                         })
                       : t('summary.siegeHpLine', {
-                          hpBefore: summary.siegeResult.hpBefore,
-                          hpAfter: summary.siegeResult.hpAfter,
+                          hpBefore: sr.hpBefore,
+                          hpAfter: sr.hpAfter,
                         })}
-                </div>
-              )}
+                  </div>
+                );
+              })()}
             </div>
 
             {/* RIGHT column (desktop) / Middle-lower sections (phone): rewards, combat tally, drops */}

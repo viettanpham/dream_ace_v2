@@ -105,6 +105,7 @@ import { sanitizeNationConfig } from '../engine/nationConfig';
 import { useShowAdditionalInfo } from '../utils/showAdditionalInfo';
 import { formatWorldMonthYear } from '../utils/worldDateFormat';
 import { BaseBuffList } from './base/BaseBuffList';
+import { TakeoverStatusLine } from './base/TakeoverStatusLine';
 import { NewsLineContent } from './NewsLineContent';
 import {
   getClassName,
@@ -1595,6 +1596,25 @@ export function MapView() {
                 );
               })()}
             </div>
+          );
+        })()}
+
+        {(() => {
+          const canShowTakeover =
+            isAllied ||
+            canSeeIntel(
+              'baseBuffRank',
+              getEnemyIntelLevel(pilot, selectedSector.id),
+              adminConfig
+            );
+          if (!canShowTakeover) return null;
+          return (
+            <TakeoverStatusLine
+              sectorId={selectedSector.id}
+              showButton={isAllied}
+              className="rounded-lg border border-amber-500/30 bg-[#080C15] px-2.5 py-2"
+              testId="map-briefing-takeover-block"
+            />
           );
         })()}
 

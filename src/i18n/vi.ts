@@ -3364,6 +3364,10 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
 
   // BASE-SIEGE-a
   'summary.siegeCaptured': 'Đã chiếm căn cứ!',
+  'summary.siegeCapturedTakeover':
+    'Chiếm được {sector}! Bắt đầu tiếp quản: HP {hpPct}%, khiên {shieldPct}%',
+  'summary.siegeCapturedLossLine':
+    'Mất khi đổi chủ: công trình −{buildingsPct}%, quỹ −{lostCr} CR, {wpPart}, dân −{lostPop}',
   'summary.siegeShieldLine':
     'Căn cứ: Shield {shieldBefore} -> {shieldAfter}, HP {hpAfter}',
   'summary.siegeHpLine': 'Căn cứ: Shield 0, HP {hpBefore} -> {hpAfter}',
@@ -5135,7 +5139,7 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'command.tab.events': 'Sự kiện',
   'command.tab.bases': 'Căn cứ',
   'command.tab.staff': 'Nhân sự',
-  'command.tab.log': 'Nhật ký',
+  'command.tab.log': 'Nhật ký chiến trường',
   'command.events.running': 'Đang chạy ({count})',
   'command.events.upcoming': 'Sắp tới ({count})',
   'command.events.ended': 'Đã qua ({count})',
@@ -6949,6 +6953,20 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'worldNews.takeover_done_timeout':
     'Hết {days} ngày tiếp quản: HP {hpPct}%, khiên {shieldPct}%',
   'worldNews.takeover_unused_suffix': ' (còn {count} lượt chưa dùng)',
+  'takeover.statusPrefix': 'Đang tiếp quản (còn {days} ngày)',
+  'takeover.badgeLabel': 'Tiếp quản',
+  'takeover.repairBtnReady':
+    'Sửa chữa siêu cấp (còn {available}/{max} lượt · +{pct}% HP, +{pct}% khiên)',
+  'takeover.repairBtnNext':
+    'Sửa chữa siêu cấp (hết lượt · lượt tiếp theo ngày {nextDay}, còn {leftDays} ngày)',
+  'takeover.repairBtnFull': 'Sửa chữa siêu cấp (căn cứ đã đầy)',
+  'takeover.autoUseHint':
+    'Tự dùng 1 lượt khi HP và khiên trung bình dưới {pct}%',
+  'takeover.repairFlash': 'Đã sửa chữa siêu cấp (còn {available}/{max} lượt)',
+  'captureBanner.alliedWon':
+    '{nation} đã giành lại {sector} thành công và bắt đầu tiếp quản căn cứ',
+  'captureBanner.enemyWon':
+    '{nation} đã chiếm đóng {sector} thành công và bắt đầu tiếp quản căn cứ',
   'rookieBoost.cardName': 'Thẻ nâng cấp tân binh (huyền thoại)',
   'rookieBoost.cardDesc':
     'Thẻ module chức năng hỗ trợ nâng cấp GEAR lên một cấp nhất định.',

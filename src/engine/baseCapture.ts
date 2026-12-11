@@ -258,6 +258,7 @@ export function applyBaseOwnerChange(
 
   let nextLife = curBase?.life;
   let lostCr = 0;
+  let lostPop = 0;
   let evacuatedCr = 0;
   let lootCr = 0;
   let nextNationFund = pilot.nationFund;
@@ -300,6 +301,7 @@ export function applyBaseOwnerChange(
       0,
       Math.round((oldPop * (100 - cfg.lost.popPct)) / 100)
     );
+    lostPop = Math.max(0, oldPop - keptPop);
 
     nextLife = {
       ...nextLife,
@@ -467,10 +469,12 @@ export function applyBaseOwnerChange(
         cause,
         buildingsPct: cfg.lost.buildingsPct,
         fundCrPct: cfg.lost.fundCrPct,
+        lostCr,
         evacuatedCr,
         fundWpPct: cfg.lost.fundWpPct,
         wpLostAll: cfg.lost.fundWpPct >= 100,
         popPct: cfg.lost.popPct,
+        lostPop,
       },
     });
     if (takeoverActive) {

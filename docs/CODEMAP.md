@@ -1331,3 +1331,16 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/i18n/en.ts — BR-7b added `worldNews.takeover_unused_suffix` English string
 - src/engine/__tests__/baseSiegeA.test.ts — BR-7b updated stale post-capture full-pool expectations (lines 99-101, 314-315) to BR-7 30%/30% rule
 - src/engine/__tests__/baseCaptureBr7.test.ts — BR-7b replaced old test (c) with 5 banked-charges tests (arrivals/banking, press/errors, auto-use both sides & disable, end/unusedCharges/chargePct 20, legacy firstStepPct & stepsUsed save sanitize)
+- src/engine/baseCapture.ts — BR-8 added `lostCr` & `lostPop` params to emitted `'capture'` `WorldNewsEntry`
+- src/components/base/TakeoverStatusLine.tsx — BR-8 NEW takeover status & banked super-repair charge line/button (`TakeoverStatusLine`, 4 button states, `autoUsePct` hint, press flash, 360px wrap)
+- src/components/MapView.tsx — BR-8 mounted `TakeoverStatusLine` (`map-briefing-takeover-block`, allied w/ button, enemy/neutral gated by `baseBuffRank` intel w/o button)
+- src/components/base/BaseScreen.tsx — BR-8 mounted `TakeoverStatusLine` (`base-screen-takeover-block`) at bottom of `base-screen-header`
+- src/components/command/CommandBasesTab.tsx — BR-8 mounted `TakeoverStatusLine` under base name in desktop table rows & phone cards
+- src/components/BattleResultDialog.tsx — BR-8 updated `siegeResult.captured` block with takeover start HP/shield line & real `'capture'` news loss summary
+- src/components/CaptureBannerWatcher.tsx — BR-8 NEW capture notification banner watcher (`CaptureBannerWatcher`, battle queue, `noticeDurationSec`/`bannerOpacityPct`, `military_tech`/`crisis_alert`, intel-gated map jump)
+- src/App.tsx — BR-8 mounted `<CaptureBannerWatcher />` next to `<EventToastWatcher />`
+- src/utils/newsKindStyle.ts — BR-8 set `NEWS_KIND_STYLES.takeover.icon` to `'construction'`
+- src/components/command/CommandLogTab.tsx — BR-8 hid `takeover` entries with `params.scope !== 'nation'` in battlefield log tab & filter
+- src/i18n/vi.ts — BR-8 added `summary.siegeCapturedTakeover/LossLine`, `takeover.*`, `captureBanner.*`, and renamed `command.tab.log` to `'Nhật ký chiến trường'`
+- src/i18n/en.ts — BR-8 added English parity for `summary.siegeCaptured*`, `takeover.*`, `captureBanner.*`, and `command.tab.log` `'Battlefield log'`
+- src/components/__tests__/takeoverBr8.test.tsx — BR-8 4 UI tests (`TakeoverStatusLine` 4 states, `MapView` intel gate, `CaptureBannerWatcher` queue/style/click, `CommandLogTab`/`BaseOverviewTab` log split)

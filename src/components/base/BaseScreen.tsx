@@ -13,6 +13,7 @@ import { BaseBuildingsTab } from './BaseBuildingsTab';
 import { BaseForcesTab } from './BaseForcesTab';
 import { BaseMissionsTab } from './BaseMissionsTab';
 import { BaseOverviewTab } from './BaseOverviewTab';
+import { TakeoverStatusLine } from './TakeoverStatusLine';
 
 registerBaseScreen(true);
 
@@ -339,6 +340,13 @@ export function BaseScreen() {
               )}
             </div>
           )}
+
+          <TakeoverStatusLine
+            sectorId={sector.id}
+            showButton={true}
+            className="pt-1.5 border-t border-slate-800/70"
+            testId="base-screen-takeover-block"
+          />
         </header>
 
         {/* Sub-tabs row */}

@@ -1,0 +1,252 @@
+import { useEffect, useRef, useState } from 'react';
+import { getActiveMap } from '../data/maps';
+import { getEnemyIntelLevel } from '../engine/enemyFaction';
+import { sanitizeNoticeDurationSec } from '../engine/migration';
+import { getSectorName, useI18n } from '../i18n';
+import { useGameStore } from '../store/useGameStore';
+import type { BaseFaction, WorldNewsEntry } from '../types/game';
+import { getBannerBackground } from '../utils/bannerStyle';
+import { getEnemyNationName } from '../utils/battleDisplay';
+
+export const CAPTURE_BANNER_MAX_QUEUED = 5;
+
+export interface CaptureBannerItem {
+  key: string;
+  sectorId: string;
+  winnerFaction: BaseFaction;
+}
+
+function sameNewsEntry(a: WorldNewsEntry, b: WorldNewsEntry): boolean {
+  if (a === b) return true;
+  return (
+    a.day === b.day &&
+    a.kind === b.kind &&
+    a.sectorId === b.sectorId &&
+    a.otherId === b.otherId &&
+    a.params?.winnerFaction === b.params?.winnerFaction &&
+    a.params?.cause === b.params?.cause
+  );
+}
+
+function findAppendedNews(
+  prev: readonly WorldNewsEntry[],
+  next: readonly WorldNewsEntry[]
+): WorldNewsEntry[] {
+  if (next.length === 0) return [];
+  if (prev.length === 0) return [...next];
+  const maxOverlap = Math.min(prev.length, next.length);
+  for (let len = maxOverlap; len >= 1; len--) {
+    let matches = true;
+    for (let i = 0; i < len; i++) {
+      if (!sameNewsEntry(prev[prev.length - len + i], next[i])) {
+        matches = false;
+        break;
+      }
+    }
+    if (matches) {
+      return next.slice(len);
+    }
+  }
+  return [...next];
+}
+
+/**
+ * BR-8 ITEM 4: Watches `pilot.worldNews` for NEW 'capture' entries (both sides, any cause),
+ * queues during active battles, and shows a timed banner matching EventToastWatcher size/opacity/countdown.
+ */
+export function CaptureBannerWatcher() {
+  const { lang, t } = useI18n();
+  const screen = useGameStore((s) => s.screen);
+  const battle = useGameStore((s) => s.battle);
+  const pilot = useGameStore((s) => s.pilot);
+  const adminConfig = useGameStore((s) => s.adminConfig);
+  const selectSector = useGameStore((s) => s.selectSector);
+  const requestMapFocus = useGameStore((s) => s.requestMapFocus);
+  const setScreen = useGameStore((s) => s.setScreen);
+  const setActiveTab = useGameStore((s) => s.setActiveTab);
+  const openBaseScreen = useGameStore((s) => s.openBaseScreen);
+
+  const dismissSec = sanitizeNoticeDurationSec(adminConfig.noticeDurationSec);
+  const bannerOpacityPct = adminConfig.ui?.bannerOpacityPct;
+  const isBattleActive =
+    screen === 'BATTLE' && Boolean(battle && !battle.summary);
+
+  const [queue, setQueue] = useState<CaptureBannerItem[]>([]);
+  const [visibleItem, setVisibleItem] = useState<CaptureBannerItem | null>(
+    null
+  );
+  const [remainingSec, setRemainingSec] = useState<number>(dismissSec);
+
+  const prevNewsRef = useRef<WorldNewsEntry[] | null>(null);
+  const seqRef = useRef(0);
+
+  useEffect(() => {
+    const currentNews = pilot.worldNews ?? [];
+    if (prevNewsRef.current === null) {
+      prevNewsRef.current = [...currentNews];
+      return;
+    }
+
+    const appended = findAppendedNews(prevNewsRef.current, currentNews);
+    prevNewsRef.current = [...currentNews];
+
+    const additions: CaptureBannerItem[] = [];
+    for (const entry of appended) {
+      if (entry.kind !== 'capture') continue;
+      seqRef.current += 1;
+      const wfRaw = entry.params?.winnerFaction;
+      const winnerFaction: BaseFaction =
+        wfRaw === 'allied' || wfRaw === 'hostile' || wfRaw === 'neutral'
+          ? wfRaw
+          : 'hostile';
+      additions.push({
+        key: `capture:${entry.day}:${entry.sectorId}:${seqRef.current}`,
+        sectorId: entry.sectorId,
+        winnerFaction,
+      });
+    }
+
+    if (additions.length > 0) {
+      setQueue((prev) => {
+        const combined = [...prev, ...additions];
+        return combined.length > CAPTURE_BANNER_MAX_QUEUED
+          ? combined.slice(combined.length - CAPTURE_BANNER_MAX_QUEUED)
+          : combined;
+      });
+    }
+  }, [pilot.worldNews]);
+
+  useEffect(() => {
+    if (isBattleActive || visibleItem || queue.length === 0) return;
+    const [next, ...rest] = queue;
+    setVisibleItem(next);
+    setQueue(rest);
+  }, [isBattleActive, visibleItem, queue]);
+
+  useEffect(() => {
+    if (isBattleActive || !visibleItem || dismissSec <= 0) {
+      setRemainingSec(0);
+      return;
+    }
+    setRemainingSec(dismissSec);
+    const interval = window.setInterval(() => {
+      setRemainingSec((prev) => (prev > 1 ? prev - 1 : 1));
+    }, 1000);
+    const timer = window.setTimeout(() => {
+      setVisibleItem(null);
+    }, dismissSec * 1000);
+    return () => {
+      window.clearInterval(interval);
+      window.clearTimeout(timer);
+    };
+  }, [isBattleActive, visibleItem, dismissSec]);
+
+  if (isBattleActive || !visibleItem) return null;
+
+  const isOurBanner = visibleItem.winnerFaction === 'allied';
+  const ourNationName =
+    t('command.overview.vssLeaderSubtitle') || 'Liên Minh VSS';
+  const enemyNationName =
+    getEnemyNationName(pilot, adminConfig?.mapPack, getActiveMap()) ||
+    t('worldNews.captureFactionHostile');
+  const nationName = isOurBanner ? ourNationName : enemyNationName;
+
+  let sectorName = visibleItem.sectorId;
+  try {
+    sectorName = getSectorName(lang, visibleItem.sectorId);
+  } catch {
+    sectorName = visibleItem.sectorId;
+  }
+
+  const baseFaction = pilot.baseStates?.[visibleItem.sectorId]?.faction;
+  const intelLevel = getEnemyIntelLevel(pilot, visibleItem.sectorId);
+  const isBaseVisible = baseFaction === 'allied' || intelLevel >= 1;
+
+  const template = t(
+    isOurBanner ? 'captureBanner.alliedWon' : 'captureBanner.enemyWon',
+    {
+      nation: nationName,
+      sector: '__SECTOR__',
+    }
+  );
+  const parts = template.split('__SECTOR__');
+  const iconName = isOurBanner ? 'military_tech' : 'crisis_alert';
+
+  const handleBannerClick = () => {
+    if (!isBaseVisible) return;
+    openBaseScreen(null);
+    selectSector(visibleItem.sectorId);
+    requestMapFocus(visibleItem.sectorId);
+    setScreen('HANGAR');
+    setActiveTab('map');
+    setVisibleItem(null);
+  };
+
+  return (
+    <div
+      role="status"
+      data-testid="capture-banner"
+      data-winner={visibleItem.winnerFaction}
+      onClick={isBaseVisible ? handleBannerClick : undefined}
+      style={{
+        backgroundColor: getBannerBackground(
+          bannerOpacityPct,
+          isOurBanner ? '6, 78, 59' : '154, 52, 18'
+        ),
+      }}
+      className={`fixed top-[60px] md:top-[64px] left-1/2 -translate-x-1/2 z-[51] w-max max-w-[min(92vw,24rem)] rounded-lg border px-3.5 py-2.5 text-xs shadow-lg flex items-center gap-2.5 text-left ${
+        isOurBanner
+          ? 'border-emerald-400/80 text-emerald-50'
+          : 'border-orange-400/80 text-orange-50'
+      } ${isBaseVisible ? 'cursor-pointer hover:brightness-110' : 'cursor-default'}`}
+    >
+      <span
+        data-testid="capture-banner-icon"
+        aria-hidden="true"
+        className={`material-symbols-outlined text-[18px] leading-none select-none shrink-0 ${
+          isOurBanner ? 'text-emerald-300' : 'text-orange-200'
+        }`}
+      >
+        {iconName}
+      </span>
+
+      <span className="min-w-0 flex-1 break-words leading-snug">
+        {parts[0]}
+        <span
+          data-testid="capture-banner-sector"
+          className={
+            isBaseVisible
+              ? 'font-bold underline decoration-current/60'
+              : 'font-semibold text-slate-400'
+          }
+        >
+          {sectorName}
+        </span>
+        {parts.slice(1).join(sectorName)}
+        {dismissSec > 0 && remainingSec > 0 && (
+          <span
+            data-testid="capture-banner-countdown"
+            className={`ml-1.5 font-mono-nums text-[11px] whitespace-nowrap ${
+              isOurBanner ? 'text-emerald-200/90' : 'text-orange-200/90'
+            }`}
+          >
+            ({t('eventUi.toastAutoClose', { sec: remainingSec })})
+          </span>
+        )}
+      </span>
+
+      <button
+        type="button"
+        data-testid="capture-banner-close"
+        onClick={(e) => {
+          e.stopPropagation();
+          setVisibleItem(null);
+        }}
+        aria-label="Close"
+        className="text-white/75 hover:text-white px-1 cursor-pointer shrink-0"
+      >
+        ×
+      </button>
+    </div>
+  );
+}

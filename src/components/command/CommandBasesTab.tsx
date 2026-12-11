@@ -20,6 +20,7 @@ import { useI18n } from '../../i18n';
 import { useGameStore } from '../../store/useGameStore';
 import { formatWorldMonthYear } from '../../utils/worldDateFormat';
 import { BaseBuffChip, BaseBuffList } from '../base/BaseBuffList';
+import { TakeoverStatusLine } from '../base/TakeoverStatusLine';
 import { BaseAidDialog } from './BaseAidDialog';
 import { BaseLinkChip, safeGetSectorDisplayName } from './BaseLinkChip';
 
@@ -362,6 +363,12 @@ export function CommandBasesTab() {
                     <td className="py-2 px-3 align-middle">
                       <BaseLinkChip sectorId={row.sectorId} label={row.name} />
                       {renderStatusChips(row)}
+                      <TakeoverStatusLine
+                        sectorId={row.sectorId}
+                        showButton={true}
+                        className="mt-1.5 max-w-[260px]"
+                        testId={`command-base-takeover-${row.sectorId}`}
+                      />
                     </td>
                     <td className="py-2 px-2.5 align-middle font-mono-nums text-amber-300 whitespace-nowrap">
                       ★ {row.tier}
@@ -525,6 +532,12 @@ export function CommandBasesTab() {
                 </span>
               </div>
             </div>
+
+            <TakeoverStatusLine
+              sectorId={row.sectorId}
+              showButton={true}
+              testId={`command-base-card-takeover-${row.sectorId}`}
+            />
 
             <div className="grid grid-cols-3 gap-2 pt-1 border-t border-slate-800/70 text-xs">
               <div className="min-w-0">

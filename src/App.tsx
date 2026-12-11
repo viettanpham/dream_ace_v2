@@ -8,6 +8,7 @@ import {
   UnlockCloudPinDialog,
 } from './components/CloudSaveDialogs';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { CaptureBannerWatcher } from './components/CaptureBannerWatcher';
 import { EventToastWatcher } from './components/EventToastWatcher';
 import { WorldClockTicker } from './components/WorldClockTicker';
 import { HangarScreen } from './components/HangarScreen';
@@ -193,6 +194,7 @@ function AppShell() {
         </div>
       )}
       <EventToastWatcher />
+      <CaptureBannerWatcher />
       <WorldClockTicker />
     </div>
   );

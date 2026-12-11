@@ -3360,6 +3360,10 @@ export const EN_TRANSLATIONS = {
 
   // BASE-SIEGE-a
   'summary.siegeCaptured': 'Base captured!',
+  'summary.siegeCapturedTakeover':
+    'Captured {sector}! Takeover started: HP {hpPct}%, shield {shieldPct}%',
+  'summary.siegeCapturedLossLine':
+    'Owner-change loss: buildings −{buildingsPct}%, fund −{lostCr} CR, {wpPart}, pop −{lostPop}',
   'summary.siegeShieldLine':
     'Base: Shield {shieldBefore} -> {shieldAfter}, HP {hpAfter}',
   'summary.siegeHpLine': 'Base: Shield 0, HP {hpBefore} -> {hpAfter}',
@@ -5134,7 +5138,7 @@ export const EN_TRANSLATIONS = {
   'command.tab.events': 'Events',
   'command.tab.bases': 'Bases',
   'command.tab.staff': 'Staff',
-  'command.tab.log': 'Log',
+  'command.tab.log': 'Battlefield log',
   'command.events.running': 'Running ({count})',
   'command.events.upcoming': 'Upcoming ({count})',
   'command.events.ended': 'Ended ({count})',
@@ -6952,6 +6956,20 @@ export const EN_TRANSLATIONS = {
   'worldNews.takeover_done_timeout':
     '{days}-day takeover ended: HP {hpPct}%, shield {shieldPct}%',
   'worldNews.takeover_unused_suffix': ' ({count} unused charges left)',
+  'takeover.statusPrefix': 'Takeover ({days}d left)',
+  'takeover.badgeLabel': 'Takeover',
+  'takeover.repairBtnReady':
+    'Super-repair ({available}/{max} charges left · +{pct}% HP, +{pct}% shield)',
+  'takeover.repairBtnNext':
+    'Super-repair (0 charges · next on day {nextDay}, in {leftDays}d)',
+  'takeover.repairBtnFull': 'Super-repair (base already full)',
+  'takeover.autoUseHint':
+    'Auto-uses 1 charge when avg HP & shield fall below {pct}%',
+  'takeover.repairFlash': 'Super-repair applied ({available}/{max} charges left)',
+  'captureBanner.alliedWon':
+    '{nation} recaptured {sector} and started base takeover',
+  'captureBanner.enemyWon':
+    '{nation} captured {sector} and started base takeover',
   'rookieBoost.cardName': 'Rookie Boost Card (legendary)',
   'rookieBoost.cardDesc':
     'Functional module card that upgrades a GEAR to a target level.',

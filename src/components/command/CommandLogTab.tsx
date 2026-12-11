@@ -32,8 +32,12 @@ const MISSION_NEWS_KINDS: ReadonlySet<WorldNewsKind> = new Set(['mission']);
 
 export function matchesCommandLogFilter(
   kind: WorldNewsKind,
-  filter: CommandLogFilter
+  filter: CommandLogFilter,
+  entry?: { kind: WorldNewsKind; params?: Record<string, string | number | boolean> }
 ): boolean {
+  if (kind === 'takeover' && entry && entry.params?.scope !== 'nation') {
+    return false;
+  }
   if (filter === 'all') return true;
   if (filter === 'raid') return RAID_NEWS_KINDS.has(kind);
   if (filter === 'clash') return CLASH_NEWS_KINDS.has(kind);
@@ -58,7 +62,13 @@ export function CommandLogTab() {
         : raw.length > newsCap
           ? raw.slice(raw.length - newsCap)
           : raw;
-    return [...capped].reverse().filter((e) => matchesCommandLogFilter(e.kind, filter));
+    return [...capped]
+      .reverse()
+      .filter(
+        (e) =>
+          (e.kind !== 'takeover' || e.params?.scope === 'nation') &&
+          matchesCommandLogFilter(e.kind, filter, e)
+      );
   }, [pilot.worldNews, newsCap, filter]);
 
   return (
