@@ -29,6 +29,7 @@ import { BattlePenaltyAdminBlock } from './admin/BattlePenaltyAdminBlock';
 import { MapPackAdminBlock } from './admin/MapPackAdminBlock';
 import { WorldClockAdminBlock } from './admin/WorldClockAdminBlock';
 import { WorldGenAdminBlock } from './admin/WorldGenAdminBlock';
+import { BaseBuffsAdminBlock } from './admin/BaseBuffsAdminBlock';
 import { BaseSiegeAdminBlock } from './admin/BaseSiegeAdminBlock';
 import { BaseTypesAdminBlock } from './admin/BaseTypesAdminBlock';
 import { StarterEventAdminBlock } from './admin/StarterEventAdminBlock';
@@ -6109,6 +6110,18 @@ export function AdminPanel() {
                   description={t('admin.campaignSection.baseSiege.desc')}
                 >
                   <BaseSiegeAdminBlock
+                    adminConfig={adminConfig}
+                    adminUpdateConfig={adminUpdateConfig}
+                    onFlash={flash}
+                  />
+                </AdminSection>
+
+                <AdminSection
+                  id="campaign-base-buffs"
+                  title={t('admin.campaignSection.baseBuffs.title')}
+                  description={t('admin.campaignSection.baseBuffs.desc')}
+                >
+                  <BaseBuffsAdminBlock
                     adminConfig={adminConfig}
                     adminUpdateConfig={adminUpdateConfig}
                     onFlash={flash}

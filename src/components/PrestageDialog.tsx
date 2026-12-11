@@ -2,9 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { getActiveMap, getMapNodeById } from '../data/maps';
 import { getStatusKey, isDebuffType } from '../data/statusEffects';
 import { getCatalogRowForStatus } from '../data/statusIconMap';
+import { getBaseBuffView } from '../engine/baseBuffs';
 import {
   canSeeIntel,
   getBattleEnemyIntel,
+  getEnemyIntelLevel,
   type EnemyIntelPilotSlice,
 } from '../engine/enemyFaction';
 import { isPirateIncidentId } from '../engine/pirates';
@@ -45,6 +47,7 @@ import {
   resolveBattleActiveEvents,
 } from '../utils/eventUi';
 import { useShowAdditionalInfo } from '../utils/showAdditionalInfo';
+import { BaseBuffChip, BaseBuffList } from './base/BaseBuffList';
 import { BattleEventStrip } from './BattleEventStrip';
 import { BottomSheet } from './BottomSheet';
 import { CatalogIcon } from './CatalogIcon';
@@ -103,6 +106,9 @@ export function PrestageDialog({
   const layoutMode = useBattleLayoutMode();
   const isPhonePortrait = layoutMode === 'phone-portrait';
   const [phoneTab, setPhoneTab] = useState<CombatSide>('ally');
+  const [showBaseBuffDetails, setShowBaseBuffDetails] = useState<boolean>(
+    () => !isPhonePortrait
+  );
 
   const allyNationName = t('command.overview.vssLeaderSubtitle');
   const enemyNationName = getEnemyNationName(
@@ -773,6 +779,89 @@ export function PrestageDialog({
       </div>
     ) : null;
 
+  const holderFaction =
+    pilotForEvents?.baseStates?.[battle.sectorId]?.faction ??
+    getMapNodeById(battle.sectorId)?.initialFaction ??
+    'neutral';
+  const holderIsAlly = holderFaction === 'allied';
+  const holderIntelLevel =
+    !holderIsAlly && pilotForEvents
+      ? getEnemyIntelLevel(pilotForEvents, battle.sectorId)
+      : 3;
+  const canShowBaseBuffRanks =
+    holderIsAlly ||
+    (holderIntelLevel >= 1 &&
+      canSeeIntel('baseBuffRank', holderIntelLevel, adminConfig));
+  const showBaseBuffReasons =
+    holderIsAlly ||
+    (holderIntelLevel >= 1 &&
+      canSeeIntel('baseBuffReason', holderIntelLevel, adminConfig));
+  const baseBuffRows =
+    pilotForEvents && canShowBaseBuffRanks
+      ? getBaseBuffView(
+          pilotForEvents,
+          battle.sectorId,
+          lang,
+          adminConfig?.baseBuffs
+        )
+      : [];
+  const baseHolderLabel = holderIsAlly
+    ? t('prestage.baseBuffsHolderAlly')
+    : enemySideLabel;
+  const prestageBaseBuffsBlock =
+    baseBuffRows.length > 0 ? (
+      <div
+        data-testid="prestage-base-buffs-block"
+        className="pt-1 border-t border-slate-800/70 space-y-1 min-w-0"
+      >
+        <div className="flex flex-wrap items-center gap-1.5 min-w-0 text-xs">
+          <span
+            data-testid="prestage-base-buffs-summary"
+            className="font-medium text-slate-200 break-words"
+          >
+            {t('prestage.baseBuffsLine', {
+              sector: getSectorName(lang, battle.sectorId),
+              holder: baseHolderLabel,
+            })}
+          </span>
+          <div className="flex flex-wrap items-center gap-1 min-w-0">
+            {baseBuffRows.slice(0, 3).map((b) => (
+              <BaseBuffChip
+                key={b.id}
+                row={b}
+                testId={`prestage-base-buff-chip-${b.id}`}
+              />
+            ))}
+            {baseBuffRows.length > 3 && (
+              <span className="inline-flex items-center px-1.5 py-0.5 rounded border border-slate-700/80 bg-slate-950/80 text-slate-200 text-[11px] font-medium">
+                +{baseBuffRows.length - 3}
+              </span>
+            )}
+          </div>
+          <button
+            type="button"
+            data-testid="prestage-base-buffs-toggle"
+            aria-expanded={showBaseBuffDetails}
+            aria-label={t('prestage.baseBuffsToggleAria')}
+            onClick={() => setShowBaseBuffDetails((prev) => !prev)}
+            className="inline-flex items-center justify-center w-6 h-6 rounded border border-slate-700/80 bg-slate-900/90 hover:bg-slate-800 text-slate-200 text-xs cursor-pointer shrink-0"
+          >
+            {showBaseBuffDetails ? '▾' : '▸'}
+          </button>
+        </div>
+        {showBaseBuffDetails && (
+          <div className="max-h-36 overflow-y-auto tactical-scroll min-w-0">
+            <BaseBuffList
+              rows={baseBuffRows}
+              showReason={showBaseBuffReasons}
+              compact
+              testId="prestage-base-buffs-list"
+            />
+          </div>
+        )}
+      </div>
+    ) : null;
+
   if (isPhonePortrait) {
     return (
       <BottomSheet
@@ -804,6 +893,7 @@ export function PrestageDialog({
             {buffsHeaderText}
           </div>
           {prestageEventsBlock}
+          {prestageBaseBuffsBlock}
         </div>
 
         {/* Fixed tabs [Ally | Enemy] */}
@@ -890,6 +980,7 @@ export function PrestageDialog({
             </div>
           </div>
           {prestageEventsBlock}
+          {prestageBaseBuffsBlock}
         </div>
 
         {/* 2 columns Ta | Địch */}

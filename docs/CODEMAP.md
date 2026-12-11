@@ -1293,5 +1293,18 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/i18n/en.ts — BR-5 added `'log.baseBuffs'` English template
 - src/i18n/index.ts — BR-5 formatted `log.baseBuffs` in `formatCombatLogMessage()`
 - src/engine/__tests__/baseBuffsBr5.test.ts — BR-5 5 unit tests covering Cảnh giác combat stats, monthly halving, N=3 idle decay trace, capture flip & NPC clash parity, and `getBaseBuffView()` reason text
-
-
+- src/components/base/BaseBuffList.tsx — BR-6 NEW neutral shared `BaseBuffList` & `BaseBuffChip` components (`[name Rrank] effect`, optional `↳ reason`, Material Symbol icon, 360px wrap, empty label `"Chưa có buff căn cứ"`)
+- src/types/game.ts — BR-6 extended `IntelFeatureKey` with `'baseBuffRank' | 'baseBuffReason'` and added optional `NationConfig.intelBaseBuffRowsAdded`
+- src/engine/nationConfig.ts — BR-6 added `'baseBuffRank'` (minLv 1) & `'baseBuffReason'` (minLv 2) to `INTEL_FEATURE_KEYS`/`DEFAULT_INTEL_FEATURES` w/ one-time `intelBaseBuffRowsAdded` append in `sanitizeNationConfig()`
+- src/components/admin/NationAdminBlocks.tsx — BR-6 preserved `intelBaseBuffRowsAdded: true` on Admin intel feature edits in `NationEnemyIntelBlock`
+- src/engine/enemyBaseIntel.ts — BR-6 extended `HostileBaseIntelLines` & `buildHostileBaseIntelLines()` with intel-gated `baseBuffRows` & `baseBuffShowReason`
+- src/components/MapView.tsx — BR-6 rendered allied `"Buff căn cứ (N)"` inside `map-briefing-life-block` and intel-gated hostile/neutral base buffs inside `map-briefing-hostile-intel-lines`
+- src/components/command/CommandBasesTab.tsx — BR-6 added `"Buff"` column after Security (3 chips + `+N`, `"—"`) + single-row expandable `BaseBuffList` detail on desktop table & phone cards
+- src/components/PrestageDialog.tsx — BR-6 rendered intel-gated holder base buffs line + chips + toggle (`prestage-base-buffs-block`, desktop open / phone closed default) under `prestageEventsBlock`
+- src/components/base/BaseOverviewTab.tsx — BR-6 added `"Buff căn cứ"` block (`BaseBuffList` w/ `showReason` & empty text) under supply bar in left column
+- src/components/admin/BaseBuffsAdminBlock.tsx — BR-6 NEW `"Buff căn cứ"` Admin block (switchOn, `npcRankFactor`, per-buff table & inline row edit w/ live R3 preview & `[Khôi phục mặc định]`)
+- src/components/admin/adminSectionMeta.ts — BR-6 registered `'campaign-base-buffs'` section metadata under `'world-bases'`
+- src/components/AdminPanel.tsx — BR-6 mounted collapsed `<AdminSection id="campaign-base-buffs">` w/ `BaseBuffsAdminBlock` after `'campaign-base-siege'`
+- src/i18n/vi.ts — BR-6 added `baseBuffs.*`, `admin.nation.enemyIntel.feature.baseBuffRank/Reason.*`, `command.bases.colBuff/buff*`, `prestage.baseBuffs*`, and `admin.baseBuffs.*` Vietnamese strings
+- src/i18n/en.ts — BR-6 added English parity for all BR-6 base buff UI, intel feature, and Admin keys
+- src/components/__tests__/baseBuffsBr6.test.tsx — BR-6 4 unit/UI tests (BaseBuffList showReason, hostile intel 0/1/2 + one-time saved intelFeatures migration, CommandBasesTab chip expand, Admin DEF 3->4 preview & `getBaseBuffView`)

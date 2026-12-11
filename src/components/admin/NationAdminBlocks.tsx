@@ -2246,6 +2246,7 @@ export function NationEnemyIntelBlock({ onFlash }: NationBlockProps) {
         ...cfg,
         intelFeatures: nextRows,
         intelDefaultsV2: true,
+        intelBaseBuffRowsAdded: true,
       },
       flashMsg
     );

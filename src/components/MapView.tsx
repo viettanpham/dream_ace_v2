@@ -98,11 +98,13 @@ import {
   getEnemyIntelLevel,
   getHostileBaseManagers,
 } from '../engine/enemyFaction';
+import { getBaseBuffView } from '../engine/baseBuffs';
 import { buildHostileBaseIntelLines } from '../engine/enemyBaseIntel';
 import { getBaseManagers } from '../engine/managers';
 import { sanitizeNationConfig } from '../engine/nationConfig';
 import { useShowAdditionalInfo } from '../utils/showAdditionalInfo';
 import { formatWorldMonthYear } from '../utils/worldDateFormat';
+import { BaseBuffList } from './base/BaseBuffList';
 import { NewsLineContent } from './NewsLineContent';
 import {
   getClassName,
@@ -1566,6 +1568,32 @@ export function MapView() {
                   })}
                 </div>
               )}
+
+              {isAllied && (() => {
+                const alliedBuffRows = getBaseBuffView(
+                  pilot,
+                  selectedSector.id,
+                  lang,
+                  adminConfig.baseBuffs
+                );
+                return (
+                  <div
+                    data-testid="map-briefing-base-buffs"
+                    className="pt-1.5 border-t border-slate-800/70 space-y-1 min-w-0"
+                  >
+                    <div className="text-xs font-semibold text-slate-200">
+                      {t('baseBuffs.titleCount', { count: alliedBuffRows.length })}
+                    </div>
+                    <BaseBuffList
+                      rows={alliedBuffRows}
+                      showReason={true}
+                      compact
+                      emptyLabel={true}
+                      testId="map-briefing-base-buffs-list"
+                    />
+                  </div>
+                );
+              })()}
             </div>
           );
         })()}
@@ -1683,22 +1711,29 @@ export function MapView() {
           return null;
         })()}
 
-        {selectedBaseState.faction === 'hostile' && (() => {
-          const hostileIntelLevel = getEnemyIntelLevel(pilot, selectedSector.id);
+        {(selectedBaseState.faction === 'hostile' ||
+          selectedBaseState.faction === 'neutral') && (() => {
+          const enemyIntelLevel = getEnemyIntelLevel(pilot, selectedSector.id);
           const lines = buildHostileBaseIntelLines(
             selectedBaseState,
             selectedSector.baseType,
-            hostileIntelLevel,
+            enemyIntelLevel,
             adminConfig,
             lang,
-            t
+            t,
+            getBaseBuffView(pilot, selectedSector.id, lang, adminConfig.baseBuffs)
           );
-          if (
-            !lines.siegeLine &&
-            !lines.buildingsLine &&
-            !lines.garrisonLine &&
-            !lines.securityLine
-          ) {
+          const showHostileTextLines = selectedBaseState.faction === 'hostile';
+          const hasHostileText =
+            showHostileTextLines &&
+            Boolean(
+              lines.siegeLine ||
+                lines.buildingsLine ||
+                lines.garrisonLine ||
+                lines.securityLine
+            );
+          const hasBuffLines = lines.baseBuffRows.length > 0;
+          if (!hasHostileText && !hasBuffLines) {
             return null;
           }
           return (
@@ -1706,7 +1741,7 @@ export function MapView() {
               data-testid="map-briefing-hostile-intel-lines"
               className="rounded-lg border border-slate-800/90 bg-[#080C15] p-2.5 space-y-1 text-xs text-slate-300 min-w-0"
             >
-              {lines.siegeLine && (
+              {showHostileTextLines && lines.siegeLine && (
                 <div
                   data-testid="map-briefing-intel-baseSiege"
                   className="font-mono-nums break-words"
@@ -1714,7 +1749,7 @@ export function MapView() {
                   {lines.siegeLine}
                 </div>
               )}
-              {lines.buildingsLine && (
+              {showHostileTextLines && lines.buildingsLine && (
                 <div
                   data-testid="map-briefing-intel-baseBuildings"
                   className="break-words"
@@ -1722,7 +1757,7 @@ export function MapView() {
                   {lines.buildingsLine}
                 </div>
               )}
-              {lines.garrisonLine && (
+              {showHostileTextLines && lines.garrisonLine && (
                 <div
                   data-testid="map-briefing-intel-baseGarrison"
                   className="font-mono-nums break-words"
@@ -1730,12 +1765,30 @@ export function MapView() {
                   {lines.garrisonLine}
                 </div>
               )}
-              {lines.securityLine && (
+              {showHostileTextLines && lines.securityLine && (
                 <div
                   data-testid="map-briefing-intel-baseSecurity"
                   className="break-words"
                 >
                   {lines.securityLine}
+                </div>
+              )}
+              {hasBuffLines && (
+                <div
+                  data-testid="map-briefing-intel-baseBuffs"
+                  className={`${
+                    hasHostileText ? 'pt-1.5 border-t border-slate-800/70' : ''
+                  } space-y-1 min-w-0`}
+                >
+                  <div className="text-xs font-semibold text-slate-200">
+                    {t('baseBuffs.titleCount', { count: lines.baseBuffRows.length })}
+                  </div>
+                  <BaseBuffList
+                    rows={lines.baseBuffRows}
+                    showReason={lines.baseBuffShowReason}
+                    compact
+                    testId="map-briefing-hostile-base-buffs-list"
+                  />
                 </div>
               )}
             </div>

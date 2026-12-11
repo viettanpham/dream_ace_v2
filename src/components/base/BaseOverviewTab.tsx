@@ -18,6 +18,7 @@ import {
 } from '../../engine/baseLife';
 import { getTierPopCap, sanitizeBaseLifeConfig } from '../../engine/baseLifeConfig';
 import { getBaseModifiers } from '../../engine/baseModifiers';
+import { getBaseBuffView } from '../../engine/baseBuffs';
 import { getBaseManagers } from '../../engine/managers';
 import { sanitizeNationConfig } from '../../engine/nationConfig';
 import {
@@ -29,6 +30,7 @@ import { useI18n } from '../../i18n';
 import { useShowAdditionalInfo } from '../../utils/showAdditionalInfo';
 import { NewsLineContent } from '../NewsLineContent';
 import { PilotThumbImage, useRosterThumbLookup } from '../library/PilotThumbImage';
+import { BaseBuffList } from './BaseBuffList';
 
 export interface BaseOverviewTabProps {
   sector: SectorDefinition;
@@ -294,6 +296,23 @@ export function BaseOverviewTab({
               style={{ width: `${safeSupply}%` }}
             />
           </div>
+        </div>
+
+        {/* Buff căn cứ */}
+        <div
+          data-testid="base-overview-buffs"
+          className="pt-2 border-t border-slate-800/80 space-y-1.5 min-w-0"
+        >
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+            {t('baseBuffs.title')}
+          </h3>
+          <BaseBuffList
+            rows={getBaseBuffView(pilot, sector.id, lang, adminConfig.baseBuffs)}
+            showReason={true}
+            compact
+            emptyLabel={true}
+            testId="base-overview-buffs-list"
+          />
         </div>
 
         {/* Dân cư */}

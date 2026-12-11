@@ -7209,4 +7209,96 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.stun.removeRowBtn': 'Xóa',
   'admin.stun.perBossEmpty':
     'Chưa có cấu hình riêng; mọi Boss đang dùng mức mặc định ở trên.',
+
+  // BR-6: Base buffs UI & Admin
+  'baseBuffs.empty': 'Chưa có buff căn cứ',
+  'baseBuffs.title': 'Buff căn cứ',
+  'baseBuffs.titleCount': 'Buff căn cứ ({count})',
+  'admin.nation.enemyIntel.feature.baseBuffRank.name': 'Buff căn cứ địch: rank',
+  'admin.nation.enemyIntel.feature.baseBuffRank.short': 'buff căn cứ (rank)',
+  'admin.nation.enemyIntel.feature.baseBuffRank.hint':
+    'Hiện danh sách buff căn cứ địch, cấp rank và hiệu ứng chỉ số của từng buff.',
+  'admin.nation.enemyIntel.feature.baseBuffRank.ex':
+    'Tình báo cấp {level}+: thấy buff căn cứ địch và rank (VD: [Cảnh giác R3] +15% HP…)',
+  'admin.nation.enemyIntel.feature.baseBuffReason.name': 'Buff căn cứ địch: lý do',
+  'admin.nation.enemyIntel.feature.baseBuffReason.short': 'buff căn cứ (lý do)',
+  'admin.nation.enemyIntel.feature.baseBuffReason.hint':
+    'Hiện dòng lý do vì sao buff căn cứ địch có rank đó (số trận, chi viện, hư hại…).',
+  'admin.nation.enemyIntel.feature.baseBuffReason.ex':
+    'Tình báo cấp {level}+: thấy dòng lý do dưới mỗi buff căn cứ địch',
+  'command.bases.colBuff': 'Buff',
+  'command.bases.buffLinePrefix': 'Buff:',
+  'command.bases.buffMoreAria': 'Xem chi tiết {count} buff căn cứ',
+  'prestage.baseBuffsLine': 'Buff căn cứ · {sector} · phe hưởng: {holder}',
+  'prestage.baseBuffsHolderAlly': 'Phe ta',
+  'prestage.baseBuffsToggleAria': 'Mở hoặc thu gọn chi tiết buff căn cứ',
+  'admin.campaignSection.baseBuffs.title': 'Buff căn cứ',
+  'admin.campaignSection.baseBuffs.desc':
+    'Buff theo từng căn cứ: tăng rank khi có trận tại căn cứ, giảm mỗi tháng',
+  'admin.baseBuffs.switchOnLabel': 'Bật buff căn cứ',
+  'admin.baseBuffs.switchOnDesc':
+    'Cho phép các căn cứ tích lũy rank buff khi xảy ra trận đánh hoặc sự kiện, và áp dụng hiệu ứng trong trận.',
+  'admin.baseBuffs.npcRankFactorLabel': 'Hệ số rank trận NPC',
+  'admin.hint.baseBuffs.npcRankFactor':
+    'Hệ số nhân cho lượng rank tăng từ trận NPC giao tranh hoặc tập kích NPC (làm tròn lên, 0 = không tăng).',
+  'admin.baseBuffs.npcRankFactorEx':
+    '1: trận NPC giao tranh thua tại căn cứ -> Cảnh giác +3 như trận chỉ huy; 0,5 -> +2 (làm tròn lên). Hiện tại ({factor}): +{scaled}',
+  'admin.baseBuffs.colName': 'Tên',
+  'admin.baseBuffs.colEnabled': 'Bật',
+  'admin.baseBuffs.colGain': 'Tăng rank khi',
+  'admin.baseBuffs.colPerRank': 'Hiệu ứng mỗi rank',
+  'admin.baseBuffs.colDecay': 'Giảm',
+  'admin.baseBuffs.colRankMax': 'Rank tối đa',
+  'admin.baseBuffs.rankMaxUnlimited': '0 = không giới hạn',
+  'admin.baseBuffs.decayMonthly': 'Mỗi tháng chia đôi',
+  'admin.baseBuffs.decayIdle': 'Chia đôi sau {months} tháng không có sự kiện',
+  'admin.baseBuffs.gainWin': 'Thắng',
+  'admin.baseBuffs.gainDraw': 'Hòa/rút',
+  'admin.baseBuffs.gainLose': 'Thua',
+  'admin.baseBuffs.gainTrigger': 'Kích hoạt',
+  'admin.baseBuffs.trigger.canh_giac': 'Trận tại căn cứ',
+  'admin.baseBuffs.trigger.si_khi': 'Thắng trận tại căn cứ',
+  'admin.baseBuffs.trigger.cong_su': 'Mất ≥ 10% HP công thành',
+  'admin.baseBuffs.trigger.tiep_te': 'Nhận chi viện / viện trợ',
+  'admin.baseBuffs.trigger.hau_thuan': 'Căn cứ kề thất thủ',
+  'admin.baseBuffs.trigger.tuan_phong': 'Thắng tuần tra tại căn cứ',
+  'admin.baseBuffs.trigger.truy_quet': 'Thắng cướp biển tại căn cứ',
+  'admin.baseBuffs.trigger.custom': 'Theo sự kiện kích hoạt',
+  'admin.baseBuffs.enabledLabel': 'Bật buff này',
+  'admin.baseBuffs.gainSectionLabel': 'Tăng rank khi (số rank mỗi lần)',
+  'admin.baseBuffs.perRankSectionLabel': 'Hiệu ứng mỗi rank (chỉ số + giá trị)',
+  'admin.baseBuffs.addStatBtn': '+ Thêm chỉ số',
+  'admin.baseBuffs.removeStatBtn': 'Xóa',
+  'admin.baseBuffs.idleMonthsLabel': 'Số tháng không có sự kiện trước khi chia đôi',
+  'admin.baseBuffs.rankMaxLabel': 'Rank tối đa (0 = không giới hạn)',
+  'admin.baseBuffs.livePreviewEmpty': 'R3: chưa có chỉ số hiệu ứng',
+  'admin.baseBuffs.resetRowBtn': 'Khôi phục mặc định',
+  'admin.hint.baseBuffs.gain':
+    'Số rank buff tăng thêm khi điều kiện xảy ra (0..999999999).',
+  'admin.hint.baseBuffs.perRankPct':
+    'Phần trăm cộng thêm mỗi rank cho chỉ số này (0..100).',
+  'admin.hint.baseBuffs.perRankCount':
+    'Số lượng cộng thêm theo mốc 3 rank (0..999999999).',
+  'admin.hint.baseBuffs.idleMonths':
+    'Số tháng liên tiếp không có sự kiện tăng rank trước khi chia đôi (0 = mỗi tháng chia đôi).',
+  'admin.hint.baseBuffs.rankMax':
+    'Rank tối đa mỗi căn cứ có thể đạt cho buff này (0 = không giới hạn).',
+  'admin.baseBuffs.gainEx': 'Kích hoạt điều kiện này -> +{val} rank',
+  'admin.baseBuffs.idleMonthsEx':
+    '{months} tháng không có sự kiện -> rank hiện tại giảm còn một nửa',
+  'admin.baseBuffs.idleMonthsZeroEx': '0 -> mỗi tháng chia đôi bất kể hoạt động',
+  'admin.baseBuffs.rankMaxEx': 'Trần tối đa R{max} (0 = không giới hạn)',
+  'admin.baseBuffs.stat.maxHpPct': 'HP tối đa (%)',
+  'admin.baseBuffs.stat.maxShieldPct': 'Khiên tối đa (%)',
+  'admin.baseBuffs.stat.defPct': 'DEF (%)',
+  'admin.baseBuffs.stat.atkPct': 'Công (%)',
+  'admin.baseBuffs.stat.evaPct': 'Né (%)',
+  'admin.baseBuffs.stat.shieldRegenPct': 'Hồi khiên (%)',
+  'admin.baseBuffs.stat.spStartPct': 'SP đầu trận (%)',
+  'admin.baseBuffs.stat.healPct': 'Hồi phục (%)',
+  'admin.baseBuffs.stat.shipsPer3Ranks': 'Tàu / 3 rank',
+  'admin.baseBuffs.stat.speedPct': 'Tốc độ (%)',
+  'admin.baseBuffs.stat.damageVsPiratePct': 'Công vs cướp biển (%)',
+  'admin.baseBuffs.stat.pirateCreditPct': 'Credit cướp biển (%)',
 };
+

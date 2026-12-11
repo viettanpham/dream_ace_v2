@@ -7211,6 +7211,98 @@ export const EN_TRANSLATIONS = {
   'admin.stun.removeRowBtn': 'Remove',
   'admin.stun.perBossEmpty':
     'No per-boss overrides; all Bosses use the default values above.',
+
+  // BR-6: Base buffs UI & Admin
+  'baseBuffs.empty': 'No base buffs',
+  'baseBuffs.title': 'Base buffs',
+  'baseBuffs.titleCount': 'Base buffs ({count})',
+  'admin.nation.enemyIntel.feature.baseBuffRank.name': 'Enemy base buffs: ranks',
+  'admin.nation.enemyIntel.feature.baseBuffRank.short': 'base buffs (ranks)',
+  'admin.nation.enemyIntel.feature.baseBuffRank.hint':
+    'Shows the enemy base buff list, ranks, and stat effects.',
+  'admin.nation.enemyIntel.feature.baseBuffRank.ex':
+    'Intel Lv.{level}+: shows enemy base buffs and ranks (e.g. [Alertness R3] +15% HP…)',
+  'admin.nation.enemyIntel.feature.baseBuffReason.name': 'Enemy base buffs: reasons',
+  'admin.nation.enemyIntel.feature.baseBuffReason.short': 'base buffs (reasons)',
+  'admin.nation.enemyIntel.feature.baseBuffReason.hint':
+    'Shows the breakdown reason line under each enemy base buff (battles, aid, siege…).',
+  'admin.nation.enemyIntel.feature.baseBuffReason.ex':
+    'Intel Lv.{level}+: shows the reason line under each enemy base buff',
+  'command.bases.colBuff': 'Buffs',
+  'command.bases.buffLinePrefix': 'Buffs:',
+  'command.bases.buffMoreAria': 'View details for all {count} base buffs',
+  'prestage.baseBuffsLine': 'Base buffs · {sector} · holder: {holder}',
+  'prestage.baseBuffsHolderAlly': 'Allies',
+  'prestage.baseBuffsToggleAria': 'Expand or collapse base buff details',
+  'admin.campaignSection.baseBuffs.title': 'Base Buffs',
+  'admin.campaignSection.baseBuffs.desc':
+    'Per-base buffs: rank up from battles and base events, decay monthly',
+  'admin.baseBuffs.switchOnLabel': 'Enable base buffs',
+  'admin.baseBuffs.switchOnDesc':
+    'Allow bases to gain buff ranks from battles and events, and apply their effects in battle.',
+  'admin.baseBuffs.npcRankFactorLabel': 'NPC battle rank factor',
+  'admin.hint.baseBuffs.npcRankFactor':
+    'Multiplier applied to rank gained from NPC skirmishes or NPC raids (rounded up, 0 = none).',
+  'admin.baseBuffs.npcRankFactorEx':
+    '1: NPC skirmish loss at base -> Alertness +3 like commander battle; 0.5 -> +2 (rounded up). Current ({factor}): +{scaled}',
+  'admin.baseBuffs.colName': 'Name',
+  'admin.baseBuffs.colEnabled': 'On',
+  'admin.baseBuffs.colGain': 'Rank gain trigger',
+  'admin.baseBuffs.colPerRank': 'Effect per rank',
+  'admin.baseBuffs.colDecay': 'Decay',
+  'admin.baseBuffs.colRankMax': 'Max rank',
+  'admin.baseBuffs.rankMaxUnlimited': '0 = unlimited',
+  'admin.baseBuffs.decayMonthly': 'Halves every month',
+  'admin.baseBuffs.decayIdle': 'Halves after {months} idle month(s)',
+  'admin.baseBuffs.gainWin': 'Win',
+  'admin.baseBuffs.gainDraw': 'Draw/retreat',
+  'admin.baseBuffs.gainLose': 'Lose',
+  'admin.baseBuffs.gainTrigger': 'Trigger',
+  'admin.baseBuffs.trigger.canh_giac': 'Battle at base',
+  'admin.baseBuffs.trigger.si_khi': 'Battle win at base',
+  'admin.baseBuffs.trigger.cong_su': 'Lose ≥ 10% siege HP',
+  'admin.baseBuffs.trigger.tiep_te': 'Reinforcement / aid',
+  'admin.baseBuffs.trigger.hau_thuan': 'Neighbour base lost',
+  'admin.baseBuffs.trigger.tuan_phong': 'Patrol win at base',
+  'admin.baseBuffs.trigger.truy_quet': 'Pirate win at base',
+  'admin.baseBuffs.trigger.custom': 'Per trigger event',
+  'admin.baseBuffs.enabledLabel': 'Enable this buff',
+  'admin.baseBuffs.gainSectionLabel': 'Rank gain per trigger',
+  'admin.baseBuffs.perRankSectionLabel': 'Effect per rank (stat + value)',
+  'admin.baseBuffs.addStatBtn': '+ Add stat',
+  'admin.baseBuffs.removeStatBtn': 'Remove',
+  'admin.baseBuffs.idleMonthsLabel': 'Idle months before halving',
+  'admin.baseBuffs.rankMaxLabel': 'Max rank (0 = unlimited)',
+  'admin.baseBuffs.livePreviewEmpty': 'R3: no stat effects configured',
+  'admin.baseBuffs.resetRowBtn': 'Restore default',
+  'admin.hint.baseBuffs.gain':
+    'Rank amount added when this trigger fires (0..999999999).',
+  'admin.hint.baseBuffs.perRankPct':
+    'Percentage bonus added per rank for this stat (0..100).',
+  'admin.hint.baseBuffs.perRankCount':
+    'Ship count bonus added per 3 ranks (0..999999999).',
+  'admin.hint.baseBuffs.idleMonths':
+    'Consecutive idle months without rank gain before halving (0 = halve every month).',
+  'admin.hint.baseBuffs.rankMax':
+    'Maximum rank cap per base for this buff (0 = unlimited).',
+  'admin.baseBuffs.gainEx': 'When triggered -> +{val} rank(s)',
+  'admin.baseBuffs.idleMonthsEx':
+    '{months} idle month(s) -> current rank halves',
+  'admin.baseBuffs.idleMonthsZeroEx': '0 -> halves every month regardless of activity',
+  'admin.baseBuffs.rankMaxEx': 'Cap at R{max} (0 = unlimited)',
+  'admin.baseBuffs.stat.maxHpPct': 'Max HP (%)',
+  'admin.baseBuffs.stat.maxShieldPct': 'Max shield (%)',
+  'admin.baseBuffs.stat.defPct': 'DEF (%)',
+  'admin.baseBuffs.stat.atkPct': 'ATK (%)',
+  'admin.baseBuffs.stat.evaPct': 'EVA (%)',
+  'admin.baseBuffs.stat.shieldRegenPct': 'Shield regen (%)',
+  'admin.baseBuffs.stat.spStartPct': 'Starting SP (%)',
+  'admin.baseBuffs.stat.healPct': 'Heal (%)',
+  'admin.baseBuffs.stat.shipsPer3Ranks': 'Ships / 3 ranks',
+  'admin.baseBuffs.stat.speedPct': 'Speed (%)',
+  'admin.baseBuffs.stat.damageVsPiratePct': 'ATK vs pirates (%)',
+  'admin.baseBuffs.stat.pirateCreditPct': 'Pirate Credits (%)',
 } as const;
 
 export type TranslationKey = keyof typeof EN_TRANSLATIONS;
+

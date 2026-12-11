@@ -9,7 +9,9 @@ import type {
   BaseRuntimeState,
   BaseType,
   Language,
+  PilotAccount,
 } from '../types/game';
+import { getBaseBuffView, type BaseBuffViewRow } from './baseBuffs';
 import { getSecurityBand } from './baseLife';
 import { getEffectiveBaseTier } from './baseBuildingsEngine';
 import { sanitizeBaseLifeConfig } from './baseLifeConfig';
@@ -21,15 +23,21 @@ export interface HostileBaseIntelLines {
   buildingsLine: string | null;
   garrisonLine: string | null;
   securityLine: string | null;
+  baseBuffRows: BaseBuffViewRow[];
+  baseBuffShowReason: boolean;
 }
 
 export function buildHostileBaseIntelLines(
   baseState: BaseRuntimeState | undefined | null,
   baseType: BaseType,
   intelLevel: number,
-  adminCfg: Pick<AdminConfig, 'nation' | 'baseSiege' | 'baseLife'> | null | undefined,
+  adminCfg:
+    | Pick<AdminConfig, 'nation' | 'baseSiege' | 'baseLife' | 'baseBuffs'>
+    | null
+    | undefined,
   lang: Language,
-  t: (key: TranslationKey, params?: Record<string, string | number>) => string
+  t: (key: TranslationKey, params?: Record<string, string | number>) => string,
+  rawBaseBuffRows?: BaseBuffViewRow[]
 ): HostileBaseIntelLines {
   const locale = lang === 'vi' ? 'vi-VN' : 'en-US';
   const lifeCfg: BaseLifeConfig = sanitizeBaseLifeConfig(adminCfg?.baseLife);
@@ -129,10 +137,30 @@ export function buildHostileBaseIntelLines(
       })()
     : null;
 
+  const canSeeBaseBuffRank =
+    intelLevel >= 1 && canSeeIntel('baseBuffRank', intelLevel, adminCfg);
+  const baseBuffShowReason =
+    canSeeBaseBuffRank &&
+    intelLevel >= 1 &&
+    canSeeIntel('baseBuffReason', intelLevel, adminCfg);
+  const baseBuffRows = canSeeBaseBuffRank
+    ? rawBaseBuffRows ??
+      (baseState
+        ? getBaseBuffView(
+            { baseStates: { __sector: baseState } } as unknown as PilotAccount,
+            '__sector',
+            lang,
+            adminCfg?.baseBuffs
+          )
+        : [])
+    : [];
+
   return {
     siegeLine,
     buildingsLine,
     garrisonLine,
     securityLine,
+    baseBuffRows,
+    baseBuffShowReason,
   };
 }

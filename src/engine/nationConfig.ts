@@ -65,6 +65,8 @@ export const INTEL_FEATURE_KEYS: readonly IntelFeatureKey[] = [
   'baseBuildings',
   'baseGarrison',
   'baseSecurity',
+  'baseBuffRank',
+  'baseBuffReason',
 ];
 
 const INTEL_FEATURE_KEY_SET = new Set<string>(INTEL_FEATURE_KEYS);
@@ -84,6 +86,8 @@ export const DEFAULT_INTEL_FEATURES: readonly NationIntelFeatureRow[] = [
   { key: 'baseBuildings', minLevel: 2, enabled: true },
   { key: 'baseGarrison', minLevel: 3, enabled: true },
   { key: 'baseSecurity', minLevel: 3, enabled: true },
+  { key: 'baseBuffRank', minLevel: 1, enabled: true },
+  { key: 'baseBuffReason', minLevel: 2, enabled: true },
 ];
 
 const DEFAULT_INTEL_FEATURE_BY_KEY = new Map<
@@ -336,6 +340,7 @@ export const DEFAULT_NATION_CONFIG: NationConfig = {
   },
   intelFeatures: DEFAULT_INTEL_FEATURES.map((r) => ({ ...r })),
   intelDefaultsV2: true,
+  intelBaseBuffRowsAdded: true,
   intelMerchant: {
     ...DEFAULT_INTEL_MERCHANT_CONFIG,
     weights: { ...DEFAULT_INTEL_MERCHANT_CONFIG.weights },
@@ -457,6 +462,7 @@ export function cloneNationConfig(
       enabled: r.enabled,
     })),
     intelDefaultsV2: cfg.intelDefaultsV2,
+    intelBaseBuffRowsAdded: cfg.intelBaseBuffRowsAdded,
     intelMerchant: cloneIntelMerchantConfig(cfg.intelMerchant),
     init: cloneNationInitConfig(cfg.init),
   };
@@ -1144,6 +1150,15 @@ export function sanitizeNationConfig(raw?: unknown): NationConfig {
       const enabled = typeof r.enabled === 'boolean' ? r.enabled : defRow.enabled;
       intelFeatures.push({ key, minLevel, enabled });
     }
+    if (obj.intelBaseBuffRowsAdded !== true) {
+      for (const k of ['baseBuffRank', 'baseBuffReason'] as const) {
+        if (!seenKeys.has(k)) {
+          const defRow = DEFAULT_INTEL_FEATURE_BY_KEY.get(k)!;
+          intelFeatures.push({ ...defRow });
+          seenKeys.add(k);
+        }
+      }
+    }
   }
 
   return {
@@ -1161,6 +1176,7 @@ export function sanitizeNationConfig(raw?: unknown): NationConfig {
     baseAid,
     intelFeatures,
     intelDefaultsV2: true,
+    intelBaseBuffRowsAdded: true,
     intelMerchant: sanitizeIntelMerchantConfig(obj.intelMerchant),
     init: sanitizeNationInitConfig(obj.init),
   };

@@ -3343,7 +3343,9 @@ export type IntelFeatureKey =
   | 'baseGarrison'
   | 'baseSiege'
   | 'baseBuildings'
-  | 'baseSecurity';
+  | 'baseSecurity'
+  | 'baseBuffRank'
+  | 'baseBuffReason';
 
 export interface NationIntelFeatureRow {
   key: IntelFeatureKey;
@@ -3422,6 +3424,7 @@ export interface NationConfig {
   baseAid?: NationBaseAidConfig;
   intelFeatures?: NationIntelFeatureRow[];
   intelDefaultsV2?: boolean;
+  intelBaseBuffRowsAdded?: boolean;
   intelMerchant?: NationIntelMerchantConfig;
   init?: NationInitConfig;
 }
