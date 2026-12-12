@@ -482,6 +482,15 @@ export function BaseForcesTab({
       data-testid="base-forces-tab"
       className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start min-w-0"
     >
+      <p
+        data-testid="base-forces-wallet-line"
+        className="lg:col-span-2 text-xs text-amber-200 font-mono-nums"
+      >
+        {t('baseScreen.forces.commanderWalletLine', {
+          amount: pilot.credits.toLocaleString(locale),
+        })}
+      </p>
+
       {/* Garrison section */}
       <section
         data-testid="forces-garrison-section"
@@ -568,7 +577,9 @@ export function BaseForcesTab({
               onClick={() => handleRecruit('commander')}
               className="min-h-[44px] px-3 py-1.5 rounded-lg border border-sky-500/50 bg-sky-500/15 hover:bg-sky-500/25 disabled:border-slate-800 disabled:bg-slate-900/70 disabled:text-slate-500 text-sky-200 text-xs font-semibold cursor-pointer disabled:cursor-not-allowed"
             >
-              {t('baseScreen.forces.buyCommanderBtn')}
+              {t('baseScreen.forces.buyCommanderBtn', {
+                cost: recruitCost.toLocaleString(locale),
+              })}
             </button>
           </div>
 
@@ -646,7 +657,9 @@ export function BaseForcesTab({
                   onClick={() => handleHireSupport('commander')}
                   className="min-h-[44px] px-3 py-1.5 rounded-lg border border-sky-500/50 bg-sky-500/15 hover:bg-sky-500/25 disabled:border-slate-800 disabled:bg-slate-900/70 disabled:text-slate-500 text-sky-200 text-xs font-semibold cursor-pointer disabled:cursor-not-allowed"
                 >
-                  {t('baseScreen.forces.buyCommanderBtn')}
+                  {t('baseScreen.forces.buyCommanderBtn', {
+                    cost: supportCost.toLocaleString(locale),
+                  })}
                 </button>
               </div>
 
@@ -713,7 +726,9 @@ export function BaseForcesTab({
                 onClick={() => handleBuySupply('commander')}
                 className="min-h-[44px] px-3 py-1.5 rounded-lg border border-sky-500/50 bg-sky-500/15 hover:bg-sky-500/25 disabled:border-slate-800 disabled:bg-slate-900/70 disabled:text-slate-500 text-sky-200 text-xs font-semibold cursor-pointer disabled:cursor-not-allowed"
               >
-                {t('baseScreen.forces.buyCommanderBtn')}
+                {t('baseScreen.forces.buyCommanderBtn', {
+                  cost: supplyCost.toLocaleString(locale),
+                })}
               </button>
             </div>
 

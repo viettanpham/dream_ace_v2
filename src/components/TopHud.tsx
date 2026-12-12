@@ -38,6 +38,7 @@ import {
   formatNextMonth,
   formatWorldDuration,
   getWorldClockView,
+  pad2,
 } from '../utils/worldClockView';
 import {
   formatShortUnitName,
@@ -99,11 +100,15 @@ export function TopHud() {
   const [upcomingSectionExpanded, setUpcomingSectionExpanded] = useState(false);
   const [nationBuffPanelOpen, setNationBuffPanelOpen] = useState(false);
   const [expPopoverOpen, setExpPopoverOpen] = useState(false);
+  const [creditsClickOpen, setCreditsClickOpen] = useState(false);
+  const [creditsHoverOpen, setCreditsHoverOpen] = useState(false);
   const [eventNowMs, setEventNowMs] = useState(() => Date.now());
   const [clockNowMs, setClockNowMs] = useState(() => Date.now());
   const eventPopoverRef = useRef<HTMLDivElement | null>(null);
   const nationBuffPopoverRef = useRef<HTMLDivElement | null>(null);
   const expPopoverRef = useRef<HTMLDivElement | null>(null);
+  const creditsTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const creditsPopoverRef = useRef<HTMLDivElement | null>(null);
   const prevBattleActiveRef = useRef(isBattleActive);
   const [leaveConfirmDest, setLeaveConfirmDest] =
     useState<LeaveDestination | null>(null);
@@ -142,6 +147,8 @@ export function TopHud() {
   const worldTime = sanitizeWorldTimeConfig(adminConfig.worldTime);
   const clockView = getWorldClockView(pilot, worldTime, clockNowMs, lang);
   const compactClock = formatClockCompact(clockView, lang);
+  const fullClockText = formatClockDateTime(clockView, lang);
+  const narrowDesktopClockText = `${pad2(clockView.hour)}:${pad2(clockView.minute)} · ${pad2(clockView.dayOfMonth)}/${pad2(clockView.monthOfYear)}/${clockView.year}`;
   const phoneClockText = clockView.paused
     ? `${compactClock} · ${t('worldClock.pausedShort')}`
     : clockView.worldDaysToNextMonth !== null
@@ -268,6 +275,36 @@ export function TopHud() {
       window.removeEventListener('keydown', onKeyDown);
     };
   }, [expPopoverOpen]);
+
+  const isCreditsInfoOpen = creditsClickOpen || creditsHoverOpen;
+
+  // Dismiss commander wallet popover on outside click or Escape
+  useEffect(() => {
+    if (!isCreditsInfoOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target as Node;
+      if (
+        creditsTriggerRef.current?.contains(target) ||
+        creditsPopoverRef.current?.contains(target)
+      ) {
+        return;
+      }
+      setCreditsClickOpen(false);
+      setCreditsHoverOpen(false);
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setCreditsClickOpen(false);
+        setCreditsHoverOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [isCreditsInfoOpen]);
 
   // Dismiss leave-battle dialog on Escape
   useEffect(() => {
@@ -412,12 +449,12 @@ export function TopHud() {
         /* STANDARD TOP BAR (Hangar / Shop / Tablet & PC Battle) */
         <header
           data-testid="tophud-standard"
-          className={`${
+          className={`relative ${
             screen === 'BATTLE' ? 'h-12 max-h-[48px]' : 'min-h-[52px] md:h-14'
           } pt-safe shrink-0 border-b border-slate-800/90 bg-[#0A0F18]/95 px-2.5 sm:px-6 flex items-center justify-between gap-2 sm:gap-4`}
         >
           {/* Left: Avatar + Pilot/Gear Lv + EXP bar w/ numbers + CR + WP */}
-          <div className="flex items-center gap-2 sm:gap-3.5 min-w-0 flex-1">
+          <div className="flex items-center gap-2 sm:gap-3.5 min-w-0 flex-1 overflow-hidden">
             <span
               data-testid="tophud-pilot-avatar"
               aria-hidden="true"
@@ -472,17 +509,20 @@ export function TopHud() {
             </div>
 
             {/* Desktop/Tablet Pilot + Gear Class Lv + EXP bar w/ numbers (md+) */}
-            <div className="hidden md:flex items-center gap-2 whitespace-nowrap min-w-0">
-              <span className="font-semibold text-[13px] text-slate-100 truncate max-w-[110px]">
+            <div className="hidden md:flex items-center gap-2 whitespace-nowrap min-w-0 overflow-hidden">
+              <span className="font-semibold text-[13px] text-slate-100 truncate max-w-[110px] min-w-0">
                 {pilotDisplayName}
               </span>
-              <span className="font-mono-nums text-[13px] font-semibold text-amber-400 shrink-0">
+              <span className="font-mono-nums text-[13px] font-semibold text-amber-400 truncate min-w-0">
                 {getClassName(lang, activeGear.classId)} {t('common.levelShort')}
                 {activeGear.level}
               </span>
               {screen !== 'BATTLE' && (
-                <div className="hidden md:flex items-center gap-2 shrink-0">
-                  <div className="w-24 xl:w-28">
+                <div
+                  title={expText}
+                  className="hidden md:flex items-center gap-2 shrink-0"
+                >
+                  <div className="w-24 xl:w-28" title={expText}>
                     <StatBar
                       value={activeGear.exp}
                       max={expNeeded}
@@ -496,7 +536,7 @@ export function TopHud() {
                   </div>
                   <span
                     data-testid="tophud-exp-text"
-                    className="font-mono-nums text-[11px] text-slate-300 whitespace-nowrap"
+                    className="hidden xl:inline font-mono-nums text-[11px] text-slate-300 whitespace-nowrap"
                   >
                     {expText}
                   </span>
@@ -504,17 +544,38 @@ export function TopHud() {
               )}
             </div>
 
-            <div
+            <button
+              ref={creditsTriggerRef}
+              type="button"
               data-testid="tophud-credits"
-              aria-label={`${t('common.credits')}: ${pilot.credits.toLocaleString(locale)}`}
-              title={t('common.credits')}
-              className="flex items-center gap-1 whitespace-nowrap shrink-0"
+              aria-expanded={isCreditsInfoOpen}
+              aria-label={t('tophud.creditsWalletAria', {
+                amount: pilot.credits.toLocaleString(locale),
+              })}
+              title={t('tophud.creditsWalletTooltip', {
+                amount: pilot.credits.toLocaleString(locale),
+              })}
+              onMouseEnter={() => {
+                if (layoutMode !== 'phone-portrait') {
+                  setCreditsHoverOpen(true);
+                }
+              }}
+              onMouseLeave={() => {
+                if (layoutMode !== 'phone-portrait') {
+                  setCreditsHoverOpen(false);
+                }
+              }}
+              onClick={() => {
+                setCreditsHoverOpen(false);
+                setCreditsClickOpen((v) => !v);
+              }}
+              className="flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer bg-transparent border-0 p-0 text-left focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-amber-400 rounded"
             >
               <Coins className="w-3.5 h-3.5 text-amber-400 shrink-0" />
               <span className="font-mono-nums text-[13px] font-semibold text-amber-300">
                 {pilot.credits.toLocaleString(locale)}
               </span>
-            </div>
+            </button>
 
             <div
               data-testid="tophud-war-points"
@@ -528,6 +589,18 @@ export function TopHud() {
               </span>
             </div>
           </div>
+          {isCreditsInfoOpen && (
+            <div
+              ref={creditsPopoverRef}
+              data-testid="tophud-credits-popover"
+              role="status"
+              className="absolute left-3 sm:left-48 top-full mt-1 px-2.5 py-1 rounded-lg border border-slate-700 bg-[#0D1420]/98 shadow-xl z-50 font-mono-nums text-[11px] text-amber-200 whitespace-nowrap"
+            >
+              {t('tophud.creditsWalletTooltip', {
+                amount: pilot.credits.toLocaleString(locale),
+              })}
+            </div>
+          )}
 
           {/* Right: World Clock Chip (1 line), Active Event Chip, Return (when in Battle), Admin, Audio & Settings Menu */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 relative">
@@ -535,22 +608,28 @@ export function TopHud() {
               data-testid="tophud-world-clock"
               title={
                 nextMonthText
-                  ? `${nextMonthText} · ${t('worldClock.tooltip', {
+                  ? `${fullClockText} · ${nextMonthText} · ${t('worldClock.tooltip', {
                       preset: clockView.presetName,
                       seconds: worldTime.monthSeconds,
                     })}`
-                  : t('worldClock.tooltip', {
+                  : `${fullClockText} · ${t('worldClock.tooltip', {
                       preset: clockView.presetName,
                       seconds: worldTime.monthSeconds,
-                    })
+                    })}`
               }
               className="h-7 sm:h-9 px-1.5 sm:px-2.5 rounded-lg md:rounded border border-sky-500/40 bg-sky-500/12 text-sky-200 text-[10px] sm:text-[11px] font-mono-nums inline-flex items-center whitespace-nowrap shrink-0 min-w-0"
             >
               <span className="sm:hidden font-semibold truncate max-w-[130px]">
                 {phoneClockText}
               </span>
-              <span className="hidden sm:inline text-[11px] font-semibold text-sky-200 whitespace-nowrap">
-                {formatClockDateTime(clockView, lang)}
+              <span
+                data-testid="tophud-clock-compact"
+                className="hidden sm:max-xl:inline text-[11px] font-semibold text-sky-200 whitespace-nowrap"
+              >
+                {narrowDesktopClockText}
+              </span>
+              <span className="hidden sm:inline sm:max-xl:hidden text-[11px] font-semibold text-sky-200 whitespace-nowrap">
+                {fullClockText}
               </span>
             </span>
             {nationBuffView.totalCount > 0 && (
@@ -566,13 +645,16 @@ export function TopHud() {
                   aria-label={t('tophud.nationBuffsChip', {
                     count: nationBuffView.totalCount,
                   })}
+                  title={t('tophud.nationBuffsChip', {
+                    count: nationBuffView.totalCount,
+                  })}
                   className="h-8 md:h-9 px-2 sm:px-2.5 rounded-lg md:rounded border border-sky-500/50 bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 text-[12px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                 >
                   <Shield className="w-3.5 h-3.5 text-sky-300 shrink-0" />
-                  <span className="sm:hidden font-mono-nums font-bold">
+                  <span className="xl:hidden font-mono-nums font-bold">
                     {nationBuffView.totalCount}
                   </span>
-                  <span className="hidden sm:inline font-mono-nums">
+                  <span className="hidden xl:inline font-mono-nums">
                     {t('tophud.nationBuffsChip', {
                       count: nationBuffView.totalCount,
                     })}

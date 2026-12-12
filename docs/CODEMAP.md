@@ -1480,3 +1480,7 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/i18n/index.ts — BASE-UI-1 updated `getSectorDesc()` to fall back to `map.baseTypeDesc.<baseType>` instead of English `node.description`
 - src/i18n/vi.ts + src/i18n/en.ts — BASE-UI-1 added symmetric `baseScreen.overview.*`, `baseScreen.missions.autoOrders.*`, `map.autoRun.*`, `map.life.autoOrderChip*`, `battle.alliedIntroSummary`/`preBattleForceSummary`, and 16 `map.baseTypeDesc.*` keys
 - src/components/__tests__/baseUi1.test.tsx — BASE-UI-1 NEW 7 UI tests (1–7: overview location/view-map, summary lines, missions strip/states, auto-run hours/[i], briefing auto-order chip, enter-base closes briefing, allied/non-allied intro)
+- src/components/TopHud.tsx — TOPHUD-FIX-2 added left-cluster `overflow-hidden` + truncation, <1280px (`sm:max-xl`) compact clock / count-only nation buffs / hidden `tophud-exp-text`, and `tophud-credits` hover/click/tap wallet popover + `aria-label`
+- src/components/base/BaseForcesTab.tsx — TOPHUD-FIX-2 added `base-forces-wallet-line` (`Ví chỉ huy: <credits> CR`) above buy sections and `{cost}` parameter on all 3 `buyCommanderBtn` wallet buttons
+- src/i18n/vi.ts + src/i18n/en.ts — TOPHUD-FIX-2 added `tophud.creditsWalletTooltip`/`tophud.creditsWalletAria`, `baseScreen.forces.commanderWalletLine`, and `{cost}` in `baseScreen.forces.buyCommanderBtn`
+- src/components/__tests__/topHudFix2.test.tsx — TOPHUD-FIX-2 NEW 5 UI tests (1–5: <1280px narrow header, >=1280px header, credits wallet tooltip/popover, wallet button CR prices, wallet line)
