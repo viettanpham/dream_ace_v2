@@ -282,7 +282,13 @@ export function getSectorDesc(lang: Language, sectorId: string): string {
     return translate(lang, key);
   }
   const node = getMapNodeById(sectorId);
-  if (node?.description) return node.description;
+  if (node?.baseType) {
+    const typeDescKey = `map.baseTypeDesc.${node.baseType}` as TranslationKey;
+    if (hasStaticTranslation(lang, typeDescKey)) {
+      return translate(lang, typeDescKey);
+    }
+  }
+  if (lang !== 'vi' && node?.description) return node.description;
   return translate(lang, key);
 }
 

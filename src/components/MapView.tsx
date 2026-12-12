@@ -109,6 +109,7 @@ import { getBaseManagers } from '../engine/managers';
 import {
   getAutoRunView,
   sanitizeAutoMissionsConfig,
+  sanitizeBaseAutoOrders,
   type AutoMissionRef,
 } from '../engine/autoMissions';
 import {
@@ -611,6 +612,10 @@ export function MapView() {
     ok: boolean;
   } | null>(null);
   const [autoRunFeedback, setAutoRunFeedback] = useState<string | null>(null);
+  const [autoRunInfoKey, setAutoRunInfoKey] = useState<string | null>(null);
+  const [hoveredAutoRunInfoKey, setHoveredAutoRunInfoKey] = useState<
+    string | null
+  >(null);
   const [monthReport, setMonthReport] = useState<MonthAdvanceSummary | null>(null);
   const [monthReportCount, setMonthReportCount] = useState(1);
   const [intelOpen, setIntelOpen] = useState(false);
@@ -647,6 +652,13 @@ export function MapView() {
     return t(`map.baseType.${sec.baseType}` as never);
   };
 
+  const getCleanBaseTypeLabel = (sec: SectorDefinition): string => {
+    const row = getSectorBaseTypeRow(sec, adminConfig.baseTypes);
+    const rowName = lang === 'en' ? row.nameEn : row.nameVi;
+    if (rowName) return rowName;
+    return t(`prestage.baseType.${sec.baseType}` as TranslationKey);
+  };
+
   const getSectorTokenShape = (sec: SectorDefinition): BaseTokenShape =>
     getSectorBaseTypeRow(sec, adminConfig.baseTypes).tokenShape ??
     sec.tokenShape ??
@@ -659,6 +671,8 @@ export function MapView() {
   useEffect(() => {
     setRepairFeedback(null);
     setAutoRunFeedback(null);
+    setAutoRunInfoKey(null);
+    setHoveredAutoRunInfoKey(null);
     if (detailPanelRef.current) {
       detailPanelRef.current.scrollTop = 0;
     }
@@ -1726,7 +1740,15 @@ export function MapView() {
                     <button
                       type="button"
                       data-testid="map-enter-base-btn"
-                      onClick={() => openBaseScreen(selectedSector.id)}
+                      onClick={() => {
+                        setMobileBriefingOpen(false);
+                        setAutoRunInfoKey(null);
+                        setHoveredAutoRunInfoKey(null);
+                        setPreBattleDetailsOpen(false);
+                        setExpandedOption(null);
+                        setIntelOpen(false);
+                        openBaseScreen(selectedSector.id);
+                      }}
                       className="min-h-[44px] px-3 rounded-lg border border-teal-500/50 bg-teal-500/15 hover:bg-teal-500/25 text-teal-200 text-xs font-semibold cursor-pointer shrink-0"
                     >
                       {t('map.life.enterBaseBtn')}
@@ -1734,6 +1756,47 @@ export function MapView() {
                   )}
                 </div>
               )}
+
+              {isAllied && (() => {
+                const autoCfg = sanitizeAutoMissionsConfig(
+                  adminConfig.autoMissions
+                );
+                if (!autoCfg.switchOn) return null;
+                const orders = sanitizeBaseAutoOrders(
+                  selectedBaseState.autoOrders,
+                  autoCfg
+                );
+                const activeOrders = (['patrol', 'pirate'] as const)
+                  .map((k) => orders[k])
+                  .filter((o) => o.on);
+                if (activeOrders.length === 0) return null;
+                const worldDayNow =
+                  typeof pilot.worldClock?.worldDay === 'number' &&
+                  Number.isFinite(pilot.worldClock.worldDay)
+                    ? Math.max(0, pilot.worldClock.worldDay)
+                    : 0;
+                const timedDays = activeOrders
+                  .filter((o) => o.untilDay !== null)
+                  .map((o) =>
+                    Math.max(0, Math.ceil((o.untilDay as number) - worldDayNow))
+                  );
+                const autoOrderChipText =
+                  timedDays.length > 0
+                    ? t('map.life.autoOrderChipDays', {
+                        n: Math.max(...timedDays),
+                      })
+                    : t('map.life.autoOrderChipForever');
+                return (
+                  <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                    <span
+                      data-testid="map-briefing-auto-order-chip"
+                      className="inline-flex items-center px-2.5 py-1 rounded border border-slate-700 bg-slate-950/90 text-xs font-medium text-slate-200 font-mono-nums"
+                    >
+                      {autoOrderChipText}
+                    </span>
+                  </div>
+                );
+              })()}
 
               {isAllied && (
                 <div
@@ -2166,14 +2229,30 @@ export function MapView() {
           data-testid="prebattle-intro"
           className="rounded-lg border border-slate-800/90 bg-[#080C15] p-2.5 space-y-2"
         >
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-[13px] text-slate-200 font-medium truncate">
-              {t('battle.preBattleSummary', {
-                region: getSectorRegion(lang, selectedSector.id),
-                difficulty: getDifficultyLabel(lang, selectedSector.difficulty),
-                size: effectiveSquadSize,
-                level: estimatedEnemyLevel,
-              })}
+          <div className="flex items-center justify-between gap-2 min-w-0">
+            <p className="text-[13px] text-slate-200 font-medium break-words min-w-0">
+              {isAllied
+                ? t('battle.alliedIntroSummary', {
+                    baseType: getCleanBaseTypeLabel(selectedSector),
+                    level: selectedBaseState.life
+                      ? getBaseLevel(selectedBaseState.life)
+                      : selectedSector.baseLevel,
+                  })
+                : defaultForceDisplay.hasForceCommit
+                  ? t('battle.preBattleForceSummary', {
+                      ally: defaultForceDisplay.allyText,
+                      enemy: defaultForceDisplay.enemyText,
+                      level: estimatedEnemyLevel,
+                    })
+                  : t('battle.preBattleSummary', {
+                      region: getSectorRegion(lang, selectedSector.id),
+                      difficulty: getDifficultyLabel(
+                        lang,
+                        selectedSector.difficulty
+                      ),
+                      size: effectiveSquadSize,
+                      level: estimatedEnemyLevel,
+                    })}
             </p>
             <button
               type="button"
@@ -2439,9 +2518,19 @@ export function MapView() {
 
         {/* Available Battle Options ("Trận có thể đánh") */}
         {(() => {
-          const autoMissionsSwitchOn = sanitizeAutoMissionsConfig(
+          const autoMissionsCfg = sanitizeAutoMissionsConfig(
             adminConfig.autoMissions
-          ).switchOn;
+          );
+          const autoMissionsSwitchOn = autoMissionsCfg.switchOn;
+          const autoTotalHours = Math.max(
+            0,
+            autoMissionsCfg.rounds * autoMissionsCfg.hoursPerRound
+          );
+          const rawWorldDayNow =
+            typeof pilot.worldClock?.worldDay === 'number' &&
+            Number.isFinite(pilot.worldClock.worldDay)
+              ? Math.max(0, pilot.worldClock.worldDay)
+              : 0;
           const activeAutoRuns = getAutoRunView(
             pilot,
             selectedSector.id
@@ -2662,6 +2751,9 @@ export function MapView() {
                       const optionBtnHeight = isPhone
                         ? 'min-h-[44px]'
                         : 'min-h-[36px]';
+                      const isAutoInfoOpen =
+                        autoRunInfoKey === optionKey ||
+                        hoveredAutoRunInfoKey === optionKey;
 
                       return (
                         <div key={optionKey}>
@@ -2727,32 +2819,86 @@ export function MapView() {
                               {!matchingAutoRun &&
                                 supportsAuto &&
                                 autoMissionRef && (
-                                  <button
-                                    type="button"
-                                    data-testid={`map-option-auto-${opt.kind}`}
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      const res = startAutoRun(autoMissionRef);
-                                      if (res.ok) {
-                                        setAutoRunFeedback(null);
-                                      } else {
-                                        const reasonKey =
-                                          `map.autoRun.reason.${res.reason ?? 'no_ready_gear'}` as TranslationKey;
-                                        setAutoRunFeedback(
-                                          t('map.autoRun.failReason', {
-                                            reason: t(reasonKey),
-                                          })
+                                  <div
+                                    className="inline-flex items-center gap-1 shrink-0"
+                                    onMouseEnter={() => {
+                                      if (!isPhone) {
+                                        setHoveredAutoRunInfoKey(optionKey);
+                                      }
+                                    }}
+                                    onMouseLeave={() => {
+                                      if (!isPhone) {
+                                        setHoveredAutoRunInfoKey((cur) =>
+                                          cur === optionKey ? null : cur
                                         );
                                       }
                                     }}
-                                    onKeyDown={(e) => e.stopPropagation()}
-                                    className={`${optionBtnHeight} px-3 rounded-md border border-slate-600 bg-slate-800 hover:bg-slate-700 text-slate-100 font-bold text-xs inline-flex items-center justify-center gap-1 shrink-0 cursor-pointer whitespace-nowrap`}
                                   >
-                                    <span>{t('map.autoRun.autoDeployBtn')}</span>
-                                  </button>
+                                    <button
+                                      type="button"
+                                      data-testid={`map-option-auto-${opt.kind}`}
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        const res = startAutoRun(autoMissionRef);
+                                        if (res.ok) {
+                                          setAutoRunFeedback(null);
+                                        } else {
+                                          const reasonKey =
+                                            `map.autoRun.reason.${res.reason ?? 'no_ready_gear'}` as TranslationKey;
+                                          setAutoRunFeedback(
+                                            t('map.autoRun.failReason', {
+                                              reason: t(reasonKey),
+                                            })
+                                          );
+                                        }
+                                      }}
+                                      onKeyDown={(e) => e.stopPropagation()}
+                                      className={`${optionBtnHeight} px-3 rounded-md border border-slate-600 bg-slate-800 hover:bg-slate-700 text-slate-100 font-bold text-xs inline-flex items-center justify-center gap-1 shrink-0 cursor-pointer whitespace-nowrap`}
+                                    >
+                                      <span>
+                                        {t('map.autoRun.autoDeployBtnHours', {
+                                          hours: autoTotalHours,
+                                        })}
+                                      </span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      data-testid={`map-option-auto-info-${opt.kind}`}
+                                      aria-label={t('map.autoRun.infoBtnAria')}
+                                      aria-expanded={isAutoInfoOpen}
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        setAutoRunInfoKey((cur) =>
+                                          cur === optionKey ? null : optionKey
+                                        );
+                                      }}
+                                      onKeyDown={(e) => e.stopPropagation()}
+                                      className={`${
+                                        isPhone
+                                          ? 'min-h-[44px] min-w-[44px]'
+                                          : 'min-h-[36px] min-w-[36px]'
+                                      } rounded-md border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-300 inline-flex items-center justify-center shrink-0 cursor-pointer`}
+                                    >
+                                      <Info className="w-4 h-4 shrink-0" />
+                                    </button>
+                                  </div>
                                 )}
                             </div>
                           </div>
+                          {!matchingAutoRun &&
+                            supportsAuto &&
+                            autoMissionRef &&
+                            isAutoInfoOpen && (
+                              <p
+                                data-testid={`map-option-auto-info-box-${opt.kind}`}
+                                onClick={(e) => e.stopPropagation()}
+                                className="mt-1 rounded border border-slate-700/80 bg-slate-900/90 px-2.5 py-2 text-xs text-slate-200 leading-relaxed break-words"
+                              >
+                                {t('map.autoRun.infoText', {
+                                  hours: autoTotalHours,
+                                })}
+                              </p>
+                            )}
                     {isExpanded && (
                       <div
                         data-testid={`map-option-preview-${opt.kind}`}
@@ -2847,21 +2993,59 @@ export function MapView() {
               {t('map.autoRun.runningHeader', { n: activeAutoRuns.length })}
             </div>
             <div className="space-y-1.5 min-w-0">
-              {activeAutoRuns.map((run) => (
+              {activeAutoRuns.map((run) => {
+                const rawRun = (pilot.autoRuns ?? []).find(
+                  (r) => r.id === run.id
+                );
+                let hoursLeft: number | null = null;
+                if (
+                  rawRun &&
+                  typeof rawRun.nextRoundWorldDay === 'number' &&
+                  Number.isFinite(rawRun.nextRoundWorldDay) &&
+                  typeof rawRun.hoursPerRound === 'number' &&
+                  Number.isFinite(rawRun.hoursPerRound) &&
+                  rawRun.hoursPerRound > 0
+                ) {
+                  const hoursToNext = Math.max(
+                    0,
+                    (rawRun.nextRoundWorldDay - rawWorldDayNow) * 24
+                  );
+                  const remRoundsAfterNext = Math.max(
+                    0,
+                    rawRun.rounds - rawRun.round - 1
+                  );
+                  const rawTotalHours =
+                    hoursToNext + remRoundsAfterNext * rawRun.hoursPerRound;
+                  hoursLeft = Math.max(
+                    1,
+                    Math.ceil(Math.max(0, rawTotalHours - 1e-6))
+                  );
+                }
+                return (
                 <div
                   key={run.id}
                   data-testid={`map-running-autorun-${run.id}`}
                   className="flex flex-wrap items-center justify-between gap-2 rounded border border-slate-800/90 bg-slate-950/80 px-2.5 py-2 min-w-0"
                 >
                   <span className="text-xs text-slate-200 font-mono-nums break-words min-w-0">
-                    {t('map.autoRun.runningRow', {
-                      kind: t(`map.autoRun.kind.${run.kind}` as TranslationKey),
-                      our: run.ourStart,
-                      enemy: run.enemyStart,
-                      round: run.round,
-                      rounds: run.rounds,
-                      enemyLeft: run.enemyLeft,
-                    })}
+                    {hoursLeft !== null
+                      ? t('map.autoRun.runningRowHours', {
+                          kind: t(`map.autoRun.kind.${run.kind}` as TranslationKey),
+                          our: run.ourStart,
+                          enemy: run.enemyStart,
+                          round: run.round,
+                          rounds: run.rounds,
+                          hours: hoursLeft,
+                          enemyLeft: run.enemyLeft,
+                        })
+                      : t('map.autoRun.runningRow', {
+                          kind: t(`map.autoRun.kind.${run.kind}` as TranslationKey),
+                          our: run.ourStart,
+                          enemy: run.enemyStart,
+                          round: run.round,
+                          rounds: run.rounds,
+                          enemyLeft: run.enemyLeft,
+                        })}
                   </span>
                   {isAllied && (
                     <button
@@ -2880,7 +3064,8 @@ export function MapView() {
                     </button>
                   )}
                 </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         )}
@@ -4490,7 +4675,11 @@ export function MapView() {
       <div className="lg:hidden">
         <BottomSheet
           open={mobileBriefingOpen}
-          onClose={() => setMobileBriefingOpen(false)}
+          onClose={() => {
+            setMobileBriefingOpen(false);
+            setAutoRunInfoKey(null);
+            setHoveredAutoRunInfoKey(null);
+          }}
           title={getSectorName(lang, selectedSector.id)}
           subtitle={`${getTypeDisplayLabel(selectedSector)} · Lv${
             selectedBaseState.life

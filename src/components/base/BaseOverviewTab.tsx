@@ -8,8 +8,18 @@ import type {
   PilotAccount,
   SectorDefinition,
 } from '../../types/game';
+import { DEFAULT_BASE_BUILDINGS } from '../../data/baseBuildings';
 import { DOMAIN_COLOR, getRosterById } from '../../data/characterRoster';
-import { computeBaseLifeMonthlyCredits } from '../../engine/baseEconomy';
+import { getMapNodes } from '../../data/maps';
+import {
+  sanitizeAutoMissionsConfig,
+  sanitizeBaseAutoOrders,
+} from '../../engine/autoMissions';
+import { getEffectiveBaseTier } from '../../engine/baseBuildingsEngine';
+import {
+  computeBaseLifeMonthlyCredits,
+  getBaseGarrisonCap,
+} from '../../engine/baseEconomy';
 import { formatEffectRow, getManagerEffectRows } from '../../engine/baseEffects';
 import {
   computePopulationStep,
@@ -19,6 +29,11 @@ import {
 import { getTierPopCap, sanitizeBaseLifeConfig } from '../../engine/baseLifeConfig';
 import { getBaseModifiers } from '../../engine/baseModifiers';
 import { getBaseBuffView } from '../../engine/baseBuffs';
+import {
+  getSectorFaction,
+  isContested,
+  neighbours,
+} from '../../engine/frontline';
 import { getBaseManagers } from '../../engine/managers';
 import { sanitizeNationConfig } from '../../engine/nationConfig';
 import {
@@ -26,8 +41,12 @@ import {
   getSiegePct,
   sanitizeBaseSiegeConfig,
 } from '../../engine/baseSiege';
-import { useI18n } from '../../i18n';
+import { getSectorName, useI18n } from '../../i18n';
+import type { TranslationKey } from '../../i18n/en';
+import { useGameStore } from '../../store/useGameStore';
+import { groupBasesByHops } from '../../utils/baseListGroups';
 import { useShowAdditionalInfo } from '../../utils/showAdditionalInfo';
+import { formatWorldDuration } from '../../utils/worldClockView';
 import { NewsLineContent } from '../NewsLineContent';
 import { PilotThumbImage, useRosterThumbLookup } from '../library/PilotThumbImage';
 import { BaseBuffList } from './BaseBuffList';
@@ -117,8 +136,17 @@ export function BaseOverviewTab({
 }: BaseOverviewTabProps) {
   const { lang, t } = useI18n();
   const showAdditionalInfo = useShowAdditionalInfo();
+  const openBaseScreen = useGameStore((s) => s.openBaseScreen);
+  const setActiveTab = useGameStore((s) => s.setActiveTab);
+  const selectSector = useGameStore((s) => s.selectSector);
+  const requestMapFocus = useGameStore((s) => s.requestMapFocus);
   const locale = lang === 'vi' ? 'vi-VN' : 'en-US';
   const baseLifeCfg = sanitizeBaseLifeConfig(adminConfig.baseLife);
+  const rawWorldDay =
+    typeof pilot.worldClock?.worldDay === 'number' &&
+    Number.isFinite(pilot.worldClock.worldDay)
+      ? Math.max(0, pilot.worldClock.worldDay)
+      : 0;
 
   // Left column values
   const siegeCfg = sanitizeBaseSiegeConfig(adminConfig.baseSiege);
@@ -185,11 +213,236 @@ export function BaseOverviewTab({
         .filter((x): x is NonNullable<typeof x> => Boolean(x))
     : [];
 
-  const gridEl = (
-    <div
-      data-testid="base-overview-tab"
-      className="grid grid-cols-1 lg:grid-cols-2 gap-4 min-w-0"
+  // Location card: current base + neighbour chips with faction, fighting state, and hop count
+  const mapNodes = getMapNodes();
+  const alliedNodeIds = mapNodes
+    .filter((n) => getSectorFaction(pilot, n.id) === 'allied')
+    .map((n) => n.id);
+  const capitalHomeIds = mapNodes
+    .filter(
+      (n) =>
+        n.baseType === 'capital' && getSectorFaction(pilot, n.id) === 'allied'
+    )
+    .map((n) => n.id);
+  const homeIds = capitalHomeIds.length > 0 ? capitalHomeIds : alliedNodeIds;
+  const hopGroups = groupBasesByHops(
+    mapNodes.map((n) => ({ id: n.id, name: getSectorName(lang, n.id) })),
+    neighbours,
+    homeIds,
+    () => true
+  );
+  const hopById = new Map<string, number>();
+  for (const grp of hopGroups) {
+    for (const id of grp.ids) {
+      hopById.set(id, grp.hop);
+    }
+  }
+  const locationIds = [
+    sector.id,
+    ...neighbours(sector.id).filter((id) => id !== sector.id),
+  ];
+
+  const handleViewOnMap = () => {
+    openBaseScreen(null);
+    setActiveTab('map');
+    selectSector(sector.id);
+    requestMapFocus(sector.id);
+  };
+
+  // Summary line 1: Forces
+  const garrisonReady = Math.max(0, Math.floor(life.garrison.ready));
+  const garrisonRepairing = (life.garrison.damagedUntil ?? []).length;
+  const garrisonOccupied = garrisonReady + garrisonRepairing;
+  const garrisonCap = getBaseGarrisonCap(life, sector.baseType, baseLifeCfg);
+  const summaryForcesText = t('baseScreen.overview.summaryForces', {
+    occupied: garrisonOccupied,
+    cap: garrisonCap,
+    ready: garrisonReady,
+    repairing: garrisonRepairing,
+  });
+
+  // Summary line 2: Auto missions
+  const autoMissionsCfg = sanitizeAutoMissionsConfig(adminConfig.autoMissions);
+  const autoOrders = sanitizeBaseAutoOrders(baseState.autoOrders, autoMissionsCfg);
+  const activeOrderParts: string[] = [];
+  if (autoMissionsCfg.switchOn) {
+    for (const kind of ['patrol', 'pirate'] as const) {
+      const entry = autoOrders[kind];
+      if (!entry.on) continue;
+      const orderLabel = t(
+        `baseScreen.missions.autoOrders.${kind}` as TranslationKey
+      );
+      if (entry.untilDay === null) {
+        activeOrderParts.push(
+          t('baseScreen.overview.summaryAutoOrderForever', {
+            label: orderLabel,
+          })
+        );
+      } else {
+        const remDays = Math.max(0, Math.ceil(entry.untilDay - rawWorldDay));
+        activeOrderParts.push(
+          t('baseScreen.overview.summaryAutoOrderTimed', {
+            label: orderLabel,
+            days: remDays,
+          })
+        );
+      }
+    }
+  }
+  const summaryAutoText = t('baseScreen.overview.summaryAuto', {
+    detail:
+      activeOrderParts.length > 0
+        ? activeOrderParts.join(', ')
+        : t('baseScreen.overview.summaryAutoOff'),
+  });
+
+  // Summary line 3: Buildings
+  const effectiveTier = getEffectiveBaseTier(life, baseLifeCfg, sector.baseType);
+  const slotTier =
+    sector.baseType === 'capital'
+      ? Math.min(5, baseLifeCfg.tiers.length)
+      : effectiveTier;
+  const tierIdx = Math.max(
+    0,
+    Math.min(baseLifeCfg.tiers.length - 1, slotTier - 1)
+  );
+  const tierRow = baseLifeCfg.tiers[tierIdx] ?? baseLifeCfg.tiers[0];
+  const totalBuildSlots = Math.max(0, Math.round(tierRow?.slots ?? 0));
+  const usedBuildSlots = life.buildings.filter(
+    (b) => b.level > 0 || (b.doneDay !== null && b.doneDay !== undefined)
+  ).length;
+  const buildingCatalog =
+    baseLifeCfg.buildings.catalog.length > 0
+      ? baseLifeCfg.buildings.catalog
+      : DEFAULT_BASE_BUILDINGS;
+  const buildingCatalogMap = new Map(buildingCatalog.map((d) => [d.id, d]));
+  const inProgressBuilding = life.buildings.find(
+    (b) => b.doneDay !== null && b.doneDay !== undefined
+  );
+  const buildingStatusDetail = inProgressBuilding
+    ? (() => {
+        const def = buildingCatalogMap.get(inProgressBuilding.id);
+        const bName = def
+          ? lang === 'en'
+            ? def.nameEn
+            : def.nameVi
+          : inProgressBuilding.id;
+        const remDays = Math.max(
+          0,
+          (inProgressBuilding.doneDay ?? rawWorldDay) - rawWorldDay
+        );
+        return t('baseScreen.overview.summaryBuildingActive', {
+          name: bName,
+          duration: formatWorldDuration(remDays, lang),
+        });
+      })()
+    : t('baseScreen.overview.summaryBuildingNone');
+  const summaryBuildingsText = t('baseScreen.overview.summaryBuildings', {
+    used: usedBuildSlots,
+    total: totalBuildSlots,
+    building: buildingStatusDetail,
+  });
+
+  const locationCardEl = (
+    <section
+      data-testid="base-overview-location-card"
+      className="rounded-lg border border-slate-800 bg-[#0D1320] p-4 space-y-3 min-w-0"
     >
+      <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+        <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+          {t('baseScreen.overview.locationHeading')}
+        </h2>
+        <button
+          type="button"
+          data-testid="base-overview-view-map"
+          onClick={handleViewOnMap}
+          className="min-h-[44px] md:min-h-[34px] px-3 py-1.5 rounded border border-sky-500/50 bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 text-xs font-semibold cursor-pointer whitespace-nowrap"
+        >
+          {t('command.dialog.viewOnMap')}
+        </button>
+      </div>
+
+      <div
+        data-testid="base-overview-location-chips"
+        className="flex flex-wrap items-center gap-2 min-w-0"
+      >
+        {locationIds.map((id) => {
+          const isCurrent = id === sector.id;
+          const bs = pilot.baseStates?.[id];
+          const faction = getSectorFaction(pilot, id);
+          const factionText = t(
+            `baseScreen.overview.factionShort.${faction}` as TranslationKey
+          );
+          const isFighting = Boolean(bs?.underAttack) || isContested(pilot, id);
+          const hop = hopById.get(id) ?? -1;
+          const hopText =
+            hop >= 0 ? t('baseScreen.overview.hopCount', { hop }) : '—';
+          return (
+            <span
+              key={id}
+              data-testid={`base-overview-location-chip-${id}`}
+              className={`inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded border px-2.5 py-1.5 text-xs min-w-0 break-words ${
+                isCurrent
+                  ? 'border-sky-400/70 bg-sky-500/10 text-slate-100 font-semibold'
+                  : 'border-slate-700/90 bg-slate-950/75 text-slate-200'
+              }`}
+            >
+              <span className="truncate max-w-full">
+                {getSectorName(lang, id)}
+              </span>
+              {isCurrent && (
+                <span className="text-sky-300 font-normal">
+                  ({t('baseScreen.overview.currentTag')})
+                </span>
+              )}
+              <span className="text-slate-600" aria-hidden="true">
+                ·
+              </span>
+              <span className="text-slate-300">{factionText}</span>
+              {isFighting && (
+                <>
+                  <span className="text-slate-600" aria-hidden="true">
+                    ·
+                  </span>
+                  <span className="text-rose-300 font-semibold">
+                    {t('baseScreen.overview.fightingTag')}
+                  </span>
+                </>
+              )}
+              <span className="text-slate-600" aria-hidden="true">
+                ·
+              </span>
+              <span className="font-mono-nums text-slate-400">{hopText}</span>
+            </span>
+          );
+        })}
+      </div>
+
+      <div
+        data-testid="base-overview-summary"
+        className="pt-2 border-t border-slate-800/80 space-y-1 text-xs text-slate-200 min-w-0"
+      >
+        <p
+          data-testid="base-overview-summary-forces"
+          className="font-mono-nums break-words"
+        >
+          {summaryForcesText}
+        </p>
+        <p data-testid="base-overview-summary-auto" className="break-words">
+          {summaryAutoText}
+        </p>
+        <p
+          data-testid="base-overview-summary-buildings"
+          className="font-mono-nums break-words"
+        >
+          {summaryBuildingsText}
+        </p>
+      </div>
+    </section>
+  );
+
+  const gridEl = (
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 min-w-0">
       {/* Left column: Khiên, HP, An ninh, Tiếp tế, Dân */}
       <section
         data-testid="base-overview-left"
@@ -427,48 +680,50 @@ export function BaseOverviewTab({
     </div>
   );
 
-  if (!showManagerLine) {
-    return gridEl;
-  }
-
   return (
-    <div className="flex flex-col gap-3 min-w-0">
-      <div
-        data-testid="base-overview-manager-line"
-        className="rounded-lg border border-slate-800 bg-[#0D1320] px-3.5 py-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-200 min-w-0"
-      >
-        <span className="font-semibold text-slate-400 shrink-0">
-          {t('baseScreen.overview.managerPrefix')}
-        </span>
-        {baseManagers.length === 0 ? (
-          <span className="text-slate-300">
-            {t('baseScreen.overview.managerDeputy')}
+    <div
+      data-testid="base-overview-tab"
+      className="flex flex-col gap-3 min-w-0"
+    >
+      {showManagerLine && (
+        <div
+          data-testid="base-overview-manager-line"
+          className="rounded-lg border border-slate-800 bg-[#0D1320] px-3.5 py-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-200 min-w-0"
+        >
+          <span className="font-semibold text-slate-400 shrink-0">
+            {t('baseScreen.overview.managerPrefix')}
           </span>
-        ) : (
-          baseManagers.map((item, idx) => (
-            <span
-              key={item.char.id}
-              data-testid={`base-overview-manager-item-${item.char.id}`}
-              className="inline-flex items-center gap-1.5 min-w-0 break-words"
-            >
-              {idx > 0 && (
-                <span className="text-slate-600" aria-hidden="true">
-                  ·
-                </span>
-              )}
-              <PilotThumbImage
-                urls={getThumbUrls(item.char.id)}
-                alt={item.char.name}
-                code={item.char.code}
-                accentColor={DOMAIN_COLOR[item.char.domain]}
-                fallbackMode="silhouette"
-                containerClassName="w-6 h-6 shrink-0 rounded-full overflow-hidden border border-slate-700/80 bg-slate-900 inline-flex items-center justify-center"
-              />
-              <span className="break-words">{item.summary}</span>
+          {baseManagers.length === 0 ? (
+            <span className="text-slate-300">
+              {t('baseScreen.overview.managerDeputy')}
             </span>
-          ))
-        )}
-      </div>
+          ) : (
+            baseManagers.map((item, idx) => (
+              <span
+                key={item.char.id}
+                data-testid={`base-overview-manager-item-${item.char.id}`}
+                className="inline-flex items-center gap-1.5 min-w-0 break-words"
+              >
+                {idx > 0 && (
+                  <span className="text-slate-600" aria-hidden="true">
+                    ·
+                  </span>
+                )}
+                <PilotThumbImage
+                  urls={getThumbUrls(item.char.id)}
+                  alt={item.char.name}
+                  code={item.char.code}
+                  accentColor={DOMAIN_COLOR[item.char.domain]}
+                  fallbackMode="silhouette"
+                  containerClassName="w-6 h-6 shrink-0 rounded-full overflow-hidden border border-slate-700/80 bg-slate-900 inline-flex items-center justify-center"
+                />
+                <span className="break-words">{item.summary}</span>
+              </span>
+            ))
+          )}
+        </div>
+      )}
+      {locationCardEl}
       {gridEl}
     </div>
   );

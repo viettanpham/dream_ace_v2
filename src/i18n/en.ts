@@ -1274,6 +1274,38 @@ export const EN_TRANSLATIONS = {
   'map.baseType.gate_station': 'Space Gate (6v6)',
   'map.baseType.fire_platform': 'Fire Platform (6v6)',
   'map.baseType.medical_station': 'Medical Station (4v4)',
+  'map.baseTypeDesc.outpost':
+    'Outer watch outpost that detects early incursions and sustains border patrols.',
+  'map.baseTypeDesc.colony':
+    'Civilian colony with residential sectors and steady production infrastructure requiring regular defense.',
+  'map.baseTypeDesc.relay':
+    'Relay station maintaining tactical communications and extending radar coverage across the sector.',
+  'map.baseTypeDesc.fortress':
+    'Heavily fortified bastion guarding a key junction with layered defenses and heavy firepower.',
+  'map.baseTypeDesc.shipyard':
+    'Mecha fabrication and repair yard providing frontline maintenance capacity for extended campaigns.',
+  'map.baseTypeDesc.capital':
+    'Command capital coordinating regional logistics, national policy, and core fleet operations.',
+  'map.baseTypeDesc.logistics_hub':
+    'Logistics hub stockpiling supplies and ordnance while routing convoys to neighboring bases.',
+  'map.baseTypeDesc.transit_station':
+    'Transit station streamlining fleet movement and refueling squadrons along the corridor.',
+  'map.baseTypeDesc.mining_station':
+    'Mining station extracting rare ores from nearby belts to feed defense industry production.',
+  'map.baseTypeDesc.research_station':
+    'Research station developing mecha systems, sensor suites, and combat equipment upgrades.',
+  'map.baseTypeDesc.habitat_station':
+    'Orbital habitat station supporting civilian population growth and reserve manpower.',
+  'map.baseTypeDesc.hightech_station':
+    'High-tech station manufacturing precision components and control cores for combat units.',
+  'map.baseTypeDesc.trade_station':
+    'Trade station linking commercial lanes and generating steady credit revenue for the sector.',
+  'map.baseTypeDesc.gate_station':
+    'Space gate anchoring long-range jump corridors and serving as a strategic regional gateway.',
+  'map.baseTypeDesc.fire_platform':
+    'Orbital fire platform mounting point-defense batteries and interceptors to deny approach lanes.',
+  'map.baseTypeDesc.medical_station':
+    'Medical station treating injured pilots and accelerating crew recovery after engagements.',
   'map.faction.allied': 'Allied',
   'map.faction.hostile': 'Hostile',
   'map.faction.neutral': 'Neutral',
@@ -1930,6 +1962,8 @@ export const EN_TRANSLATIONS = {
   'battle.detailsShow': 'Details',
   'battle.detailsHide': 'Hide details',
   'battle.preBattleSummary': '{region} · {difficulty} · {size}v{size} · ~Lv.{level}',
+  'battle.alliedIntroSummary': '{baseType} · Lv{level}',
+  'battle.preBattleForceSummary': 'Ally {ally} · Enemy {enemy} · ~Lv.{level}',
   'battle.yourTurnShort': 'Commander turn',
   'battle.aiTurnShort': '{name} acting',
   'battle.targetShort': 'Target',
@@ -5303,6 +5337,23 @@ export const EN_TRANSLATIONS = {
   'command.staff.reason.not_hired': 'Not yet hired',
   'baseScreen.overview.managerPrefix': 'Base Manager:',
   'baseScreen.overview.managerDeputy': 'Acting Manager (no manager assigned)',
+  'baseScreen.overview.locationHeading': 'Location',
+  'baseScreen.overview.currentTag': 'current',
+  'baseScreen.overview.factionShort.allied': 'Allied',
+  'baseScreen.overview.factionShort.hostile': 'Hostile',
+  'baseScreen.overview.factionShort.neutral': 'Neutral',
+  'baseScreen.overview.fightingTag': 'fighting',
+  'baseScreen.overview.hopCount': '{hop} hops',
+  'baseScreen.overview.summaryForces':
+    'Forces: garrison {occupied}/{cap} · ready {ready} · repairing {repairing}',
+  'baseScreen.overview.summaryAuto': 'Auto missions: {detail}',
+  'baseScreen.overview.summaryAutoOff': 'off',
+  'baseScreen.overview.summaryAutoOrderTimed': '{label} ({days}d left)',
+  'baseScreen.overview.summaryAutoOrderForever': '{label} (unlimited)',
+  'baseScreen.overview.summaryBuildings':
+    'Buildings: slots {used}/{total} · {building}',
+  'baseScreen.overview.summaryBuildingActive': 'building {name} ({duration} left)',
+  'baseScreen.overview.summaryBuildingNone': 'no active construction',
   'command.tab.fund': 'Nation Fund',
   'command.tab.inbox': 'Inbox',
   'command.fund.balanceLabel': 'Nation Fund Balance',
@@ -7484,11 +7535,19 @@ export const EN_TRANSLATIONS = {
   'forceCommit.layer.commander': 'Commander',
   'forceCommit.layer.fleet': 'Fleet',
   'map.autoRun.autoDeployBtn': 'Auto-deploy',
+  'map.autoRun.autoDeployBtnHours': 'Auto-deploy (~{hours}h)',
+  'map.autoRun.infoBtnAria': 'Auto-deploy info',
+  'map.autoRun.infoText':
+    'Auto-deploy resolves the battle across rounds over ~{hours}h of world time. Commander can join or cancel anytime.',
   'map.autoRun.runningTag': 'Auto-deploying',
   'map.autoRun.joinDeployBtn': 'Deploy (join battle)',
   'map.autoRun.runningHeader': 'Running auto battles ({n})',
   'map.autoRun.runningRow':
     '⚔ {kind} · {our}v{enemy} · round {round}/{rounds} · {enemyLeft} enemy left',
+  'map.autoRun.runningRowHours':
+    '⚔ {kind} · {our}v{enemy} · round {round}/{rounds} · {hours}h left · {enemyLeft} enemy left',
+  'map.life.autoOrderChipDays': 'Auto orders: {n}d left',
+  'map.life.autoOrderChipForever': 'Auto orders: indefinite',
   'map.autoRun.joinBtn': 'Deploy',
   'map.autoRun.kind.patrol': 'Auto patrol',
   'map.autoRun.kind.pirate': 'Auto pirate hunt',
@@ -7516,6 +7575,15 @@ export const EN_TRANSLATIONS = {
   'baseScreen.missions.autoOrders.setBy.manager': 'Base manager',
   'baseScreen.missions.autoOrders.setBy.default': 'Default',
   'baseScreen.missions.autoOrders.remainingDays': '{n}d left',
+  'baseScreen.missions.autoOrders.activeStrip': 'Auto running: {list}',
+  'baseScreen.missions.autoOrders.noneActiveStrip':
+    'No auto orders are currently enabled',
+  'baseScreen.missions.autoOrders.stateOn': 'Enabled',
+  'baseScreen.missions.autoOrders.stateOff': 'Disabled',
+  'baseScreen.missions.autoOrders.runningCount': 'Active sorties: {n}',
+  'baseScreen.missions.autoOrders.standby': 'Standby',
+  'baseScreen.missions.autoOrders.lastRunDay': 'Last run: day {day}',
+  'baseScreen.missions.autoOrders.lastRunNever': 'Last run: not yet run',
   'baseScreen.forces.doctrine.title': 'Base force doctrine',
   'baseScreen.forces.doctrine.managerAutoSwitch':
     'Manager auto-shifts to defense',

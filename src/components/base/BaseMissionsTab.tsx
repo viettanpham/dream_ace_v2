@@ -201,14 +201,36 @@ export function BaseMissionsTab({
         </span>
       </div>
 
-      {autoMissionsCfg.switchOn && (
+      {autoMissionsCfg.switchOn && (() => {
+        const activeOrderKinds = (['patrol', 'pirate'] as const).filter(
+          (k) => autoOrders[k].on
+        );
+        const activeOrderNames = activeOrderKinds.map((k) =>
+          t(`baseScreen.missions.autoOrders.${k}` as TranslationKey)
+        );
+        const baseAutoRuns = (pilot.autoRuns ?? []).filter(
+          (r) => r.sectorId === sector.id && r.round < r.rounds
+        );
+        return (
         <section
           data-testid="base-missions-auto-orders"
           className="rounded-lg border border-slate-800 bg-[#0D1320] p-3 sm:p-4 space-y-3 min-w-0"
         >
-          <h2 className="text-sm font-bold text-slate-100">
-            {t('baseScreen.missions.autoOrders.title')}
-          </h2>
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 min-w-0">
+            <h2 className="text-sm font-bold text-slate-100">
+              {t('baseScreen.missions.autoOrders.title')}
+            </h2>
+            <p
+              data-testid="base-missions-auto-strip"
+              className="text-xs text-slate-200 font-medium break-words"
+            >
+              {activeOrderNames.length > 0
+                ? t('baseScreen.missions.autoOrders.activeStrip', {
+                    list: activeOrderNames.join(', '),
+                  })
+                : t('baseScreen.missions.autoOrders.noneActiveStrip')}
+            </p>
+          </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3 min-w-0">
             {(['patrol', 'pirate'] as const).map((kind) => {
               const entry = autoOrders[kind];
@@ -218,6 +240,11 @@ export function BaseMissionsTab({
                   ? Math.max(0, Math.ceil(entry.untilDay - rawWorldDay))
                   : 0;
               const isTimed = entry.untilDay !== null && remainingDays > 0;
+              const runningCount = baseAutoRuns.filter(
+                (r) => r.kind === kind
+              ).length;
+              const lastRunDay =
+                kind === 'patrol' ? autoOrders.lastAutoPatrolDay : undefined;
               const durationChoices: Array<{
                 value: number | null;
                 testSuffix: string;
@@ -252,9 +279,23 @@ export function BaseMissionsTab({
                   className="rounded border border-slate-800 bg-slate-950/75 p-3 space-y-2 min-w-0"
                 >
                   <div className="flex items-center justify-between gap-2 min-w-0">
-                    <span className="text-xs font-bold text-slate-100 truncate">
-                      {t(`baseScreen.missions.autoOrders.${kind}` as TranslationKey)}
-                    </span>
+                    <div className="flex flex-wrap items-center gap-2 min-w-0">
+                      <span className="text-xs font-bold text-slate-100 truncate">
+                        {t(`baseScreen.missions.autoOrders.${kind}` as TranslationKey)}
+                      </span>
+                      <span
+                        data-testid={`auto-order-state-${kind}`}
+                        className={`text-[11px] font-semibold ${
+                          entry.on ? 'text-teal-300' : 'text-slate-400'
+                        }`}
+                      >
+                        {t(
+                          entry.on
+                            ? 'baseScreen.missions.autoOrders.stateOn'
+                            : 'baseScreen.missions.autoOrders.stateOff'
+                        )}
+                      </span>
+                    </div>
                     <button
                       type="button"
                       role="switch"
@@ -263,7 +304,7 @@ export function BaseMissionsTab({
                       onClick={() =>
                         setAutoOrder(sector.id, kind, !entry.on, selectedMonths)
                       }
-                      className={`min-h-[36px] px-3 py-1 rounded border text-xs font-bold cursor-pointer shrink-0 transition-colors ${
+                      className={`min-h-[44px] sm:min-h-[36px] px-3 py-1 rounded border text-xs font-bold cursor-pointer shrink-0 transition-colors ${
                         entry.on
                           ? 'border-slate-300 bg-slate-800 text-slate-100'
                           : 'border-slate-700 bg-slate-900 text-slate-400'
@@ -278,6 +319,26 @@ export function BaseMissionsTab({
                   </div>
 
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-300 min-w-0">
+                    <span
+                      data-testid={`auto-order-running-${kind}`}
+                      className={runningCount > 0 ? 'text-amber-300 font-medium' : 'text-slate-300'}
+                    >
+                      {runningCount > 0
+                        ? t('baseScreen.missions.autoOrders.runningCount', {
+                            n: runningCount,
+                          })
+                        : t('baseScreen.missions.autoOrders.standby')}
+                    </span>
+                    <span
+                      data-testid={`auto-order-lastrun-${kind}`}
+                      className="text-slate-400 font-mono-nums"
+                    >
+                      {typeof lastRunDay === 'number'
+                        ? t('baseScreen.missions.autoOrders.lastRunDay', {
+                            day: lastRunDay + 1,
+                          })
+                        : t('baseScreen.missions.autoOrders.lastRunNever')}
+                    </span>
                     <span data-testid={`auto-order-setby-${kind}`}>
                       {t('baseScreen.missions.autoOrders.setByLabel', {
                         who: t(
@@ -318,7 +379,7 @@ export function BaseMissionsTab({
                               choice.value
                             );
                           }}
-                          className={`min-h-[36px] px-2.5 py-1 rounded border text-xs font-medium cursor-pointer transition-colors ${
+                          className={`min-h-[44px] sm:min-h-[36px] px-2.5 py-1 rounded border text-xs font-medium cursor-pointer transition-colors ${
                             active
                               ? 'border-slate-300 bg-slate-800 text-slate-100'
                               : 'border-slate-800 bg-slate-900 text-slate-400 hover:border-slate-700'
@@ -334,7 +395,8 @@ export function BaseMissionsTab({
             })}
           </div>
         </section>
-      )}
+        );
+      })()}
 
       {resultMsg && (
         <div

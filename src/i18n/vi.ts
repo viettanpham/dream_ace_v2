@@ -1276,6 +1276,38 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'map.baseType.gate_station': 'Cổng không gian (6v6)',
   'map.baseType.fire_platform': 'Trạm hỏa lực (6v6)',
   'map.baseType.medical_station': 'Trạm quân y (4v4)',
+  'map.baseTypeDesc.outpost':
+    'Tiền đồn canh gác vòng ngoài, phát hiện sớm các đợt xâm nhập và giữ nhịp tuần tra biên giới.',
+  'map.baseTypeDesc.colony':
+    'Thuộc địa dân sự với khu dân cư và hạ tầng sản xuất ổn định, cần lực lượng bảo vệ thường trực.',
+  'map.baseTypeDesc.relay':
+    'Trạm tiếp sóng duy trì liên lạc chiến thuật và mở rộng tầm quét radar trên toàn tuyến.',
+  'map.baseTypeDesc.fortress':
+    'Pháo đài kiên cố bảo vệ nút giao trọng yếu, sở hữu hệ thống phòng thủ và hỏa lực dày đặc.',
+  'map.baseTypeDesc.shipyard':
+    'Xưởng đóng và sửa chữa cơ giáp, cung cấp năng lực bảo dưỡng trực tiếp cho chiến dịch dài ngày.',
+  'map.baseTypeDesc.capital':
+    'Thủ phủ đầu não điều phối hậu cần, chính sách và lực lượng chủ lực của toàn khu vực.',
+  'map.baseTypeDesc.logistics_hub':
+    'Trung tâm hậu cần tập kết vật tư, đạn dược và điều phối tiếp vận giữa các căn cứ lân cận.',
+  'map.baseTypeDesc.transit_station':
+    'Trạm trung chuyển giúp rút ngắn hành trình cơ động và tiếp nhiên liệu cho các phi đội đi qua.',
+  'map.baseTypeDesc.mining_station':
+    'Trạm khai khoáng khai thác quặng hiếm từ vành đai thiên thạch để nuôi công nghiệp quốc phòng.',
+  'map.baseTypeDesc.research_station':
+    'Trạm nghiên cứu phát triển công nghệ cơ giáp, cảm biến và cải tiến trang bị chiến đấu.',
+  'map.baseTypeDesc.habitat_station':
+    'Trạm dân cư trên quỹ đạo cung cấp nhân lực dự bị và nơi trú ẩn an toàn cho hậu phương.',
+  'map.baseTypeDesc.hightech_station':
+    'Trạm công nghệ cao chế tạo linh kiện chính xác và lõi điều khiển cho các tổ hợp tác chiến.',
+  'map.baseTypeDesc.trade_station':
+    'Trạm thương mại kết nối tuyến giao thương và tạo nguồn thu tín dụng ổn định cho căn cứ.',
+  'map.baseTypeDesc.gate_station':
+    'Cổng không gian mở hành lang nhảy bước tầm xa, giữ vai trò cửa ngõ chiến lược giữa các khu vực.',
+  'map.baseTypeDesc.fire_platform':
+    'Trạm hỏa lực đặt pháo phòng không và tên lửa đánh chặn nhằm khống chế tuyến tiếp cận.',
+  'map.baseTypeDesc.medical_station':
+    'Trạm quân y tiếp nhận phi công bị thương và hỗ trợ phục hồi thể trạng sau giao tranh.',
   'map.faction.allied': 'Phe ta',
   'map.faction.hostile': 'Phe địch',
   'map.faction.neutral': 'Trung lập',
@@ -1932,6 +1964,8 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'battle.detailsShow': 'Chi tiết',
   'battle.detailsHide': 'Ẩn chi tiết',
   'battle.preBattleSummary': '{region} · {difficulty} · {size}v{size} · ~Lv.{level}',
+  'battle.alliedIntroSummary': '{baseType} · Lv{level}',
+  'battle.preBattleForceSummary': 'Ta {ally} · Địch {enemy} · ~Lv.{level}',
   'battle.yourTurnShort': 'Lượt của chỉ huy',
   'battle.aiTurnShort': 'Lượt {name}',
   'battle.targetShort': 'Mục tiêu',
@@ -5304,6 +5338,23 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'command.staff.reason.not_hired': 'Chưa được tuyển',
   'baseScreen.overview.managerPrefix': 'Trưởng căn cứ:',
   'baseScreen.overview.managerDeputy': 'Quyền quản lý (chưa có trưởng căn cứ)',
+  'baseScreen.overview.locationHeading': 'Vị trí',
+  'baseScreen.overview.currentTag': 'căn cứ này',
+  'baseScreen.overview.factionShort.allied': 'Ta',
+  'baseScreen.overview.factionShort.hostile': 'Địch',
+  'baseScreen.overview.factionShort.neutral': 'Trung lập',
+  'baseScreen.overview.fightingTag': 'đang giao tranh',
+  'baseScreen.overview.hopCount': '{hop} chặng',
+  'baseScreen.overview.summaryForces':
+    'Lực lượng: đồn trú {occupied}/{cap} · sẵn sàng {ready} · đang sửa {repairing}',
+  'baseScreen.overview.summaryAuto': 'Nhiệm vụ tự động: {detail}',
+  'baseScreen.overview.summaryAutoOff': 'đang tắt',
+  'baseScreen.overview.summaryAutoOrderTimed': '{label} (còn {days} ngày)',
+  'baseScreen.overview.summaryAutoOrderForever': '{label} (không thời hạn)',
+  'baseScreen.overview.summaryBuildings':
+    'Công trình: ô xây {used}/{total} · {building}',
+  'baseScreen.overview.summaryBuildingActive': 'đang xây {name} (còn {duration})',
+  'baseScreen.overview.summaryBuildingNone': 'không có công trình đang xây',
   'command.tab.fund': 'Quỹ quốc gia',
   'command.tab.inbox': 'Hộp thư',
   'command.fund.balanceLabel': 'Quỹ quốc gia hiện có',
@@ -7482,11 +7533,19 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'forceCommit.layer.commander': 'Chỉ huy',
   'forceCommit.layer.fleet': 'Hạm đội',
   'map.autoRun.autoDeployBtn': 'Tự điều quân',
+  'map.autoRun.autoDeployBtnHours': 'Tự điều quân (~{hours} giờ)',
+  'map.autoRun.infoBtnAria': 'Giải thích tự điều quân',
+  'map.autoRun.infoText':
+    'Tự điều quân sẽ chia trận thành nhiều lượt đánh tự động trong ~{hours} giờ thế giới. Chỉ huy có thể vào trận hoặc hủy bất cứ lúc nào.',
   'map.autoRun.runningTag': 'Đang tự điều quân',
   'map.autoRun.joinDeployBtn': 'Xuất kích (vào trận)',
   'map.autoRun.runningHeader': 'Trận đang chạy ({n})',
   'map.autoRun.runningRow':
     '⚔ {kind} · {our}v{enemy} · lượt {round}/{rounds} · còn {enemyLeft} địch',
+  'map.autoRun.runningRowHours':
+    '⚔ {kind} · {our}v{enemy} · lượt {round}/{rounds} · còn {hours} giờ · còn {enemyLeft} địch',
+  'map.life.autoOrderChipDays': 'Lệnh tự động: còn {n} ngày',
+  'map.life.autoOrderChipForever': 'Lệnh tự động: không thời hạn',
   'map.autoRun.joinBtn': 'Xuất kích',
   'map.autoRun.kind.patrol': 'Tự tuần tra',
   'map.autoRun.kind.pirate': 'Tự diệt cướp biển',
@@ -7514,6 +7573,15 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'baseScreen.missions.autoOrders.setBy.manager': 'Trưởng căn cứ',
   'baseScreen.missions.autoOrders.setBy.default': 'Mặc định',
   'baseScreen.missions.autoOrders.remainingDays': 'còn {n} ngày',
+  'baseScreen.missions.autoOrders.activeStrip': 'Đang chạy tự động: {list}',
+  'baseScreen.missions.autoOrders.noneActiveStrip':
+    'Chưa có lệnh tự động nào đang bật',
+  'baseScreen.missions.autoOrders.stateOn': 'Đang bật',
+  'baseScreen.missions.autoOrders.stateOff': 'Đang tắt',
+  'baseScreen.missions.autoOrders.runningCount': 'Đang xuất kích: {n} trận',
+  'baseScreen.missions.autoOrders.standby': 'Đang chờ',
+  'baseScreen.missions.autoOrders.lastRunDay': 'Lần gần nhất: ngày {day}',
+  'baseScreen.missions.autoOrders.lastRunNever': 'Lần gần nhất: chưa chạy',
   'baseScreen.forces.doctrine.title': 'Thế trận của căn cứ',
   'baseScreen.forces.doctrine.managerAutoSwitch':
     'Trưởng căn cứ tự chuyển sang thủ',
