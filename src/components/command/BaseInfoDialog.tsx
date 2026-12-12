@@ -38,6 +38,9 @@ export function BaseInfoDialog({ sectorId, onClose }: BaseInfoDialogProps) {
   const { inBattle } = useCommandReadOnly();
   const pilot = useGameStore((s) => s.pilot);
   const adminConfig = useGameStore((s) => s.adminConfig);
+  const setActiveTab = useGameStore((s) => s.setActiveTab);
+  const selectSector = useGameStore((s) => s.selectSector);
+  const requestMapFocus = useGameStore((s) => s.requestMapFocus);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -275,6 +278,14 @@ export function BaseInfoDialog({ sectorId, onClose }: BaseInfoDialogProps) {
   }, [isAllied, node, baseState, intelLevel, adminConfig, lang, t, faction, pilot, sectorId]);
 
   const showHeaderMetadata = isAllied || visible;
+
+  const handleViewOnMap = () => {
+    if (!visible || inBattle) return;
+    onClose();
+    setActiveTab('map');
+    selectSector(sectorId);
+    requestMapFocus(sectorId);
+  };
 
   return (
     <div
@@ -564,16 +575,37 @@ export function BaseInfoDialog({ sectorId, onClose }: BaseInfoDialogProps) {
           )}
         </div>
 
-        {/* Footer: single Close button only */}
-        <div className="px-4 py-3 sm:px-5 border-t border-slate-800/80 bg-[#0B111C] flex items-center justify-end min-w-0">
-          <button
-            type="button"
-            data-testid="base-info-close"
-            onClick={onClose}
-            className="min-h-[44px] md:min-h-[34px] px-4 py-1.5 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-100 text-xs font-semibold cursor-pointer whitespace-nowrap"
-          >
-            {t('command.dialog.close')}
-          </button>
+        {/* Footer */}
+        <div className="px-4 py-3 sm:px-5 border-t border-slate-800/80 bg-[#0B111C] flex flex-col items-end gap-1.5 min-w-0">
+          <div className="flex flex-wrap items-center justify-end gap-2 w-full min-w-0">
+            {!inBattle && (
+              <button
+                type="button"
+                data-testid="base-info-view-map"
+                disabled={!visible}
+                onClick={handleViewOnMap}
+                className="min-h-[44px] md:min-h-[34px] px-4 py-1.5 rounded border border-sky-500/50 bg-sky-500/15 hover:bg-sky-500/25 disabled:opacity-45 disabled:cursor-not-allowed text-sky-200 text-xs font-semibold cursor-pointer whitespace-nowrap"
+              >
+                {t('command.dialog.viewOnMap')}
+              </button>
+            )}
+            <button
+              type="button"
+              data-testid="base-info-close"
+              onClick={onClose}
+              className="min-h-[44px] md:min-h-[34px] px-4 py-1.5 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-100 text-xs font-semibold cursor-pointer whitespace-nowrap"
+            >
+              {t('command.dialog.close')}
+            </button>
+          </div>
+          {!inBattle && !visible && (
+            <p
+              data-testid="base-info-not-visible-note"
+              className="text-xs text-slate-400 text-right"
+            >
+              {t('command.infoDialog.notVisibleOnMap')}
+            </p>
+          )}
         </div>
       </div>
     </div>

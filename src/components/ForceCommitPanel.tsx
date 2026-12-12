@@ -1,11 +1,43 @@
 import { useEffect, useState } from 'react';
 import { getActiveMap } from '../data/maps';
+import { canSeeIntel } from '../engine/enemyFaction';
 import type { ForceCommitView } from '../engine/forceCommit';
 import { getSectorName, useI18n } from '../i18n';
 import type { TranslationKey } from '../i18n/en';
 import { useGameStore } from '../store/useGameStore';
-import type { BattleForceCommitRow } from '../types/game';
+import type { AdminConfig, BattleForceCommitRow } from '../types/game';
 import { getEnemyNationName } from '../utils/battleDisplay';
+
+export interface EnemyForceIntelFormat {
+  mode: 'unknown' | 'approx' | 'exact';
+  text: string;
+}
+
+/**
+ * Formats an enemy force count according to intel level:
+ * - intel <= 0: low intel -> '?'
+ * - intel >= 1 and exact garrison intel unavailable: approx '~N'
+ * - baseGarrison intel unlocked (intel >= 3 by default): exact 'N'
+ */
+export function formatEnemyForceByIntel(
+  enemyCount: number,
+  intelLevel: number,
+  adminConfig?: Pick<AdminConfig, 'nation'> | null,
+  obeyIntel = true
+): EnemyForceIntelFormat {
+  const safeCount = Math.max(0, Math.round(enemyCount));
+  if (!obeyIntel) {
+    return { mode: 'exact', text: String(safeCount) };
+  }
+  const safeIntel = Math.max(0, Math.floor(intelLevel));
+  if (safeIntel <= 0) {
+    return { mode: 'unknown', text: '?' };
+  }
+  if (canSeeIntel('baseGarrison', safeIntel, adminConfig)) {
+    return { mode: 'exact', text: String(safeCount) };
+  }
+  return { mode: 'approx', text: `~${safeCount}` };
+}
 
 export interface ForceCommitPanelProps {
   view: ForceCommitView;

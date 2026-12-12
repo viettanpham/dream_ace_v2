@@ -1439,3 +1439,9 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/i18n/vi.ts + src/i18n/en.ts — FORCE-FIX-1 updated `forceCommit.layer.admin` to `"VSS"`, added `forceCommit.layer.enemyFallback` and `admin.battleSize.fixedSizeAllyPct*` strings
 - src/components/__tests__/forceCommitUiBr13.test.tsx — FORCE-FIX-1 updated enemy row admin-layer label expectation from `Admin` to enemy faction name
 - src/engine/__tests__/forceFix1.test.ts — FORCE-FIX-1 NEW 5 tests (a–e: pirate override 8->12, getForceCommitView parity, pct 100 & no-pool fallback, defend/assault overrides, VSS & enemy faction layer labels)
+
+- src/components/command/BaseInfoDialog.tsx — MAP-BOX-2 added `handleViewOnMap` / `"Xem trên bản đồ"` footer button when `!inBattle`, disabled with reason when `!visible`
+- src/components/ForceCommitPanel.tsx — MAP-BOX-2 exported `formatEnemyForceByIntel()` helper (`?` at intel <= 0, `~N` approx, exact `N` when `baseGarrison` unlocked)
+- src/components/MapView.tsx — MAP-BOX-2 replaced legacy garrison icons with `"Lực lượng căn cứ"` real 4-group pool/enemy intel box (`basePoolReadiness`) and wired `resolveMapBattleForceDisplay()` + `getForceCommitView()` into all battle buttons & expected-enemy line
+- src/i18n/vi.ts + src/i18n/en.ts — MAP-BOX-2 added `command.infoDialog.notVisibleOnMap`, `map.baseForcesTitle`, `map.baseForces.enemy*`, `map.*BtnForces`, `map.optionLabelForces.*`, `map.forcePairSummary`, `map.enemyUnknownLabel`
+- src/components/__tests__/mapBox2.test.tsx — MAP-BOX-2 NEW 5 UI tests (a–e: BaseInfoDialog view-on-map/hidden/inBattle, map base force groups vs legacy icons, `"Ta N · Địch ~M"` & `"Địch ?"` button/estimate parity)

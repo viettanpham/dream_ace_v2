@@ -95,9 +95,14 @@ import { getBaseLevel, getSectorBaseTypeRow } from '../engine/baseTypes';
 import {
   canSeeIntel,
   describeIntel,
+  getBattleEnemyIntel,
   getEnemyIntelLevel,
   getHostileBaseManagers,
 } from '../engine/enemyFaction';
+import {
+  getForceCommitView,
+  hasBaseForcePool,
+} from '../engine/forceCommit';
 import { getBaseBuffView } from '../engine/baseBuffs';
 import { buildHostileBaseIntelLines } from '../engine/enemyBaseIntel';
 import { getBaseManagers } from '../engine/managers';
@@ -116,6 +121,9 @@ import { useShowAdditionalInfo } from '../utils/showAdditionalInfo';
 import { formatWorldMonthYear } from '../utils/worldDateFormat';
 import { BaseBuffList } from './base/BaseBuffList';
 import { TakeoverStatusLine } from './base/TakeoverStatusLine';
+import {
+  formatEnemyForceByIntel,
+} from './ForceCommitPanel';
 import { NewsLineContent } from './NewsLineContent';
 import {
   getClassName,
@@ -128,12 +136,14 @@ import {
 import type { TranslationKey } from '../i18n/en';
 import { isBattleActive, useGameStore } from '../store/useGameStore';
 import type {
+  AdminConfig,
   BaseFaction,
   BaseLifeConfig,
   BaseNpcRole,
   BaseRuntimeState,
   BaseTokenShape,
   BaseType,
+  BattleKind,
   MapBounds,
   MechClassId,
   PilotAccount,
@@ -145,6 +155,61 @@ import { useBattleLayoutMode } from '../utils/battleDisplay';
 import { soundFx } from '../utils/sound';
 import { BottomSheet } from './BottomSheet';
 import { FighterSvg } from './FighterSvg';
+
+function resolveMapBattleForceDisplay(
+  pilot: PilotAccount,
+  sectorId: string,
+  kind: BattleKind,
+  adminConfig: AdminConfig,
+  sourceId: string | null | undefined,
+  sizeOverride: number | null | undefined,
+  fallbackSize: number
+): {
+  allyText: string;
+  enemyText: string;
+  enemyNumeric: number;
+  hasForceCommit: boolean;
+} {
+  const effectiveOverride = sizeOverride ?? adminConfig.battleSizeOverride ?? null;
+  const view = getForceCommitView(
+    pilot,
+    sectorId,
+    kind,
+    adminConfig,
+    sourceId,
+    effectiveOverride
+  );
+  const hasCommit =
+    view.switchOn &&
+    (view.ally.hasCommittingBase || view.enemy.hasCommittingBase);
+  if (!hasCommit) {
+    return {
+      allyText: String(fallbackSize),
+      enemyText: String(fallbackSize),
+      enemyNumeric: fallbackSize,
+      hasForceCommit: false,
+    };
+  }
+  const hasCleanOverride =
+    typeof effectiveOverride === 'number' &&
+    Number.isFinite(effectiveOverride) &&
+    effectiveOverride > 0;
+  const allyN = view.ally.hasCommittingBase
+    ? view.ally.totalInBattle
+    : fallbackSize;
+  const enemyM =
+    view.enemy.hasCommittingBase || hasCleanOverride
+      ? view.enemy.totalInBattle
+      : fallbackSize;
+  const intel = getBattleEnemyIntel(pilot, sectorId, kind);
+  const fmt = formatEnemyForceByIntel(enemyM, intel, adminConfig, true);
+  return {
+    allyText: String(allyN),
+    enemyText: fmt.text,
+    enemyNumeric: enemyM,
+    hasForceCommit: true,
+  };
+}
 
 export const MAP_VIEWBOX_WIDTH = 840;
 export const MAP_VIEWBOX_HEIGHT = 310;
@@ -792,25 +857,49 @@ export function MapView() {
 
   const effectiveSquadSize =
     adminConfig.battleSizeOverride ?? selectedSector.squadSize;
-  const deployCtaLabel =
-    selectedDefaultBattleKind === 'defend' ||
-    (selectedDefaultBattleKind === null && selectedBaseState.underAttack)
-      ? t('map.defendBtn', { size: effectiveSquadSize })
-      : selectedDefaultBattleKind === 'patrol' ||
-        (selectedDefaultBattleKind === null &&
-          selectedBaseState.faction === 'allied')
-      ? t('map.patrolBtn', { size: effectiveSquadSize })
-      : t('map.assaultBtn', { size: effectiveSquadSize });
-  const topDeployCtaLabel = `${getSectorName(
-    lang,
-    selectedSector.id
-  )} · ${deployCtaLabel}`;
-  const selectedDropConfig = DROP_CONFIG[selectedSector.difficulty];
   const selectedDefaultBattleOption = selectedDefaultBattleKind
     ? selectedBattleOptions.find(
         (opt) => opt.allowed && opt.kind === selectedDefaultBattleKind
       )
     : undefined;
+  const resolvedDefaultKind: BattleKind =
+    selectedDefaultBattleKind === 'defend' ||
+    (selectedDefaultBattleKind === null && selectedBaseState.underAttack)
+      ? 'defend'
+      : selectedDefaultBattleKind === 'patrol' ||
+        (selectedDefaultBattleKind === null &&
+          selectedBaseState.faction === 'allied')
+      ? 'patrol'
+      : selectedDefaultBattleKind ?? 'assault';
+  const defaultForceDisplay = resolveMapBattleForceDisplay(
+    pilot,
+    selectedSector.id,
+    resolvedDefaultKind,
+    adminConfig,
+    selectedDefaultBattleOption?.sourceId ?? null,
+    selectedDefaultBattleOption?.sizeOverride ?? adminConfig.battleSizeOverride,
+    selectedDefaultBattleOption?.sizeOverride ?? effectiveSquadSize
+  );
+  const deployCtaLabel =
+    resolvedDefaultKind === 'defend'
+      ? t('map.defendBtnForces', {
+          ally: defaultForceDisplay.allyText,
+          enemy: defaultForceDisplay.enemyText,
+        })
+      : resolvedDefaultKind === 'patrol'
+      ? t('map.patrolBtnForces', {
+          ally: defaultForceDisplay.allyText,
+          enemy: defaultForceDisplay.enemyText,
+        })
+      : t('map.assaultBtnForces', {
+          ally: defaultForceDisplay.allyText,
+          enemy: defaultForceDisplay.enemyText,
+        });
+  const topDeployCtaLabel = `${getSectorName(
+    lang,
+    selectedSector.id
+  )} · ${deployCtaLabel}`;
+  const selectedDropConfig = DROP_CONFIG[selectedSector.difficulty];
   const defaultLevelBand = getEnemyLevelBand(
     selectedDefaultBattleKind ?? 'assault',
     adminConfig.enemyLevel,
@@ -1270,6 +1359,79 @@ export function MapView() {
     const isAllied = selectedBaseState.faction === 'allied';
     const isDamaged = selectedBaseState.status === 'damaged';
     const isRepairing = selectedBaseState.status === 'repairing';
+    const baseHasForcePool = hasBaseForcePool(pilot, selectedSector.id);
+    const alliedLifeForPool = isAllied ? selectedBaseState.life : undefined;
+    const basePoolReadiness = (() => {
+      if (!alliedLifeForPool) return null;
+      const worldDayNow = Math.max(
+        0,
+        Math.floor(pilot.worldClock?.worldDay ?? 0)
+      );
+      const spareAlloc = allocateSparesAcrossGroups(
+        selectedSector,
+        alliedLifeForPool,
+        worldDayNow,
+        {
+          baseLifeCfg,
+          baseTypesCfg: adminConfig.baseTypes,
+          gearRecoveryCfg: adminConfig.gearRecovery,
+        }
+      );
+      const defs = [
+        {
+          group: 'local' as const,
+          state: alliedLifeForPool.localSquad,
+          spare: spareAlloc.spareFlyingByGroup.local,
+        },
+        {
+          group: 'garrison' as const,
+          state: alliedLifeForPool.garrison,
+          spare: spareAlloc.spareFlyingByGroup.garrison,
+        },
+        {
+          group: 'orbital' as const,
+          state: alliedLifeForPool.support,
+          spare: spareAlloc.spareFlyingByGroup.orbital,
+        },
+        {
+          group: 'patrol' as const,
+          state: alliedLifeForPool.patrolSquad,
+          spare: spareAlloc.spareFlyingByGroup.patrol,
+        },
+      ];
+      let readySum = 0;
+      let totalSum = 0;
+      let repairingSum = 0;
+      let restingSum = 0;
+      const groups: Array<{
+        group: 'local' | 'garrison' | 'orbital' | 'patrol';
+        ready: number;
+        total: number;
+      }> = [];
+      for (const g of defs) {
+        if (!g.state) continue;
+        const r = getGroupReadiness(g.state, {
+          currentDay: worldDayNow,
+          spareFlying: g.spare,
+        });
+        readySum += r.ready;
+        totalSum += r.total;
+        repairingSum += r.repairing;
+        restingSum += r.resting;
+        if (r.total > 0) {
+          groups.push({ group: g.group, ready: r.ready, total: r.total });
+        }
+      }
+      return {
+        groups,
+        readinessText: t('map.autoRun.readinessLine', {
+          ready: readySum,
+          total: totalSum,
+          repairing: repairingSum,
+          resting: restingSum,
+        }),
+      };
+    })();
 
     const defaultBattleKind = selectedDefaultBattleKind;
     const canDeploy = selectedCanDeploy;
@@ -1506,7 +1668,10 @@ export function MapView() {
             </span>
             <span>·</span>
             <span className="font-mono-nums text-sky-300 font-semibold">
-              {effectiveSquadSize}v{effectiveSquadSize}
+              {t('map.forcePairSummary', {
+                ally: defaultForceDisplay.allyText,
+                enemy: defaultForceDisplay.enemyText,
+              })}
             </span>
           </div>
         </div>
@@ -2039,46 +2204,124 @@ export function MapView() {
           )}
         </div>
 
-        {/* Stationed Fleet (Garrison) as small ship icons */}
-        <div className="rounded-lg border border-slate-800 bg-[#080C15] p-3 space-y-2">
-          <div className="text-xs font-semibold text-slate-200 flex items-center gap-1.5">
-            <Shield className="w-3.5 h-3.5 text-sky-400" />
-            <span>{t('map.garrisonTitle')}</span>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {garrisonList.map((spec, idx) => (
-              <div
-                key={`${spec.classId}-${idx}`}
-                className="inline-flex items-center gap-1.5 rounded border border-slate-800 bg-slate-950/90 px-2 py-1"
-              >
-                <FighterSvg
-                  classId={spec.classId}
-                  side={isAllied ? 'ally' : 'enemy'}
-                  size="sm"
-                  className="w-7 h-5 shrink-0"
-                />
-                <div className="text-[11px] leading-tight">
-                  <div className="font-semibold text-slate-200 flex items-center gap-1">
-                    <span>{getClassName(lang, spec.classId)}</span>
-                    <span className="font-mono-nums text-sky-300">
-                      ×{spec.count}
+        {/* Base Forces (when hasBaseForcePool) or Legacy Stationed Fleet Icons */}
+        {baseHasForcePool ? (
+          <div
+            data-testid="map-base-forces-box"
+            className="rounded-lg border border-slate-800 bg-[#080C15] p-3 space-y-1.5 min-w-0"
+          >
+            <div className="text-xs font-semibold text-slate-200 flex items-center gap-1.5">
+              <Shield className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+              <span>{t('map.baseForcesTitle')}</span>
+            </div>
+            {isAllied ? (
+              <div className="space-y-1 min-w-0">
+                {(basePoolReadiness?.groups ?? []).map((row) => (
+                  <div
+                    key={row.group}
+                    data-testid={`map-base-force-row-${row.group}`}
+                    className="flex items-center justify-between gap-2 text-xs text-slate-200 min-w-0"
+                  >
+                    <span className="truncate">
+                      {t(`forceCommit.group.${row.group}` as TranslationKey)}{' '}
+                    </span>
+                    <span className="font-mono-nums font-semibold text-sky-300 shrink-0">
+                      {row.ready}/{row.total}
                     </span>
                   </div>
-                  {spec.isBoss && (
-                    <span className="text-[9px] font-bold uppercase text-orange-400">
-                      BOSS
-                    </span>
-                  )}
-                  {spec.isStructure && (
-                    <span className="text-[9px] font-bold uppercase text-slate-400">
-                      {t('battle.structureTag')}
-                    </span>
-                  )}
-                </div>
+                ))}
               </div>
-            ))}
+            ) : (
+              (() => {
+                const enemyKind = defaultBattleKind ?? 'assault';
+                const enemyIntel = getBattleEnemyIntel(
+                  pilot,
+                  selectedSector.id,
+                  enemyKind
+                );
+                const enemyView = getForceCommitView(
+                  pilot,
+                  selectedSector.id,
+                  enemyKind,
+                  adminConfig,
+                  selectedDefaultBattleOption?.sourceId ?? null,
+                  selectedDefaultBattleOption?.sizeOverride ??
+                    adminConfig.battleSizeOverride
+                );
+                const enemyTotal =
+                  enemyView.switchOn &&
+                  (enemyView.enemy.hasCommittingBase ||
+                    enemyView.ally.hasCommittingBase) &&
+                  enemyView.enemy.totalInBattle > 0
+                    ? enemyView.enemy.totalInBattle
+                    : effectiveSquadSize;
+                const fmt = formatEnemyForceByIntel(
+                  enemyTotal,
+                  enemyIntel,
+                  adminConfig,
+                  true
+                );
+                const enemyLine =
+                  fmt.mode === 'unknown'
+                    ? t('map.baseForces.enemyUnknown')
+                    : fmt.mode === 'approx'
+                    ? t('map.baseForces.enemyApprox', { n: enemyTotal })
+                    : t('map.baseForces.enemyExact', { n: enemyTotal });
+                return (
+                  <div
+                    data-testid="map-base-forces-enemy-summary"
+                    className="text-xs font-mono-nums text-slate-200 break-words"
+                  >
+                    {enemyLine}
+                  </div>
+                );
+              })()
+            )}
           </div>
-        </div>
+        ) : (
+          <div
+            data-testid="map-garrison-legacy-box"
+            className="rounded-lg border border-slate-800 bg-[#080C15] p-3 space-y-2"
+          >
+            <div className="text-xs font-semibold text-slate-200 flex items-center gap-1.5">
+              <Shield className="w-3.5 h-3.5 text-sky-400" />
+              <span>{t('map.garrisonTitle')}</span>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {garrisonList.map((spec, idx) => (
+                <div
+                  key={`${spec.classId}-${idx}`}
+                  className="inline-flex items-center gap-1.5 rounded border border-slate-800 bg-slate-950/90 px-2 py-1"
+                >
+                  <FighterSvg
+                    classId={spec.classId}
+                    side={isAllied ? 'ally' : 'enemy'}
+                    size="sm"
+                    className="w-7 h-5 shrink-0"
+                  />
+                  <div className="text-[11px] leading-tight">
+                    <div className="font-semibold text-slate-200 flex items-center gap-1">
+                      <span>{getClassName(lang, spec.classId)}</span>
+                      <span className="font-mono-nums text-sky-300">
+                        ×{spec.count}
+                      </span>
+                    </div>
+                    {spec.isBoss && (
+                      <span className="text-[9px] font-bold uppercase text-orange-400">
+                        BOSS
+                      </span>
+                    )}
+                    {spec.isStructure && (
+                      <span className="text-[9px] font-bold uppercase text-slate-400">
+                        {t('battle.structureTag')}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Monthly Income & Repair Status */}
         <div className="rounded-lg border border-slate-800 bg-[#080C15] p-3 space-y-2">
@@ -2168,8 +2411,14 @@ export function MapView() {
         <div className="divide-y divide-slate-800/80 border-y border-slate-800/80 text-xs">
           <div className="py-2 flex items-center justify-between gap-2">
             <span className="text-slate-400">{t('map.enemyEstimate')}</span>
-            <span className="font-mono-nums font-semibold text-slate-100">
-              {effectiveSquadSize} × ~{t('common.levelShort')}
+            <span
+              data-testid="map-enemy-estimate-value"
+              className="font-mono-nums font-semibold text-slate-100"
+            >
+              {defaultForceDisplay.enemyText === '?'
+                ? t('map.enemyUnknownLabel')
+                : defaultForceDisplay.enemyText}{' '}
+              × ~{t('common.levelShort')}
               {estimatedEnemyLevel}
             </span>
           </div>
@@ -2200,63 +2449,7 @@ export function MapView() {
           const enemyIntelLvl = getEnemyIntelLevel(pilot, selectedSector.id);
           const showRunningAutoRuns =
             activeAutoRuns.length > 0 && (isAllied || enemyIntelLvl >= 2);
-          const baseLifeState = isAllied ? selectedBaseState.life : undefined;
-          let baseReadinessText: string | null = null;
-          if (baseLifeState) {
-            const worldDayNow = Math.max(
-              0,
-              Math.floor(pilot.worldClock?.worldDay ?? 0)
-            );
-            const spareAlloc = allocateSparesAcrossGroups(
-              selectedSector,
-              baseLifeState,
-              worldDayNow,
-              {
-                baseLifeCfg,
-                baseTypesCfg: adminConfig.baseTypes,
-                gearRecoveryCfg: adminConfig.gearRecovery,
-              }
-            );
-            const groupEntries = [
-              {
-                state: baseLifeState.garrison,
-                spare: spareAlloc.spareFlyingByGroup.garrison,
-              },
-              {
-                state: baseLifeState.support,
-                spare: spareAlloc.spareFlyingByGroup.orbital,
-              },
-              {
-                state: baseLifeState.localSquad,
-                spare: spareAlloc.spareFlyingByGroup.local,
-              },
-              {
-                state: baseLifeState.patrolSquad,
-                spare: spareAlloc.spareFlyingByGroup.patrol,
-              },
-            ];
-            let readySum = 0;
-            let totalSum = 0;
-            let repairingSum = 0;
-            let restingSum = 0;
-            for (const g of groupEntries) {
-              if (!g.state) continue;
-              const r = getGroupReadiness(g.state, {
-                currentDay: worldDayNow,
-                spareFlying: g.spare,
-              });
-              readySum += r.ready;
-              totalSum += r.total;
-              repairingSum += r.repairing;
-              restingSum += r.resting;
-            }
-            baseReadinessText = t('map.autoRun.readinessLine', {
-              ready: readySum,
-              total: totalSum,
-              repairing: repairingSum,
-              resting: restingSum,
-            });
-          }
+          const baseReadinessText = basePoolReadiness?.readinessText ?? null;
 
           return (
             <>
@@ -2310,12 +2503,26 @@ export function MapView() {
                               (m) => m.id === opt.sourceId
                             )
                           : undefined;
+                      const optForce = resolveMapBattleForceDisplay(
+                        pilot,
+                        selectedSector.id,
+                        opt.kind,
+                        adminConfig,
+                        opt.sourceId ?? null,
+                        opt.sizeOverride ?? adminConfig.battleSizeOverride,
+                        optionSize
+                      );
+                      const optForceSummary = t('map.forcePairSummary', {
+                        ally: optForce.allyText,
+                        enemy: optForce.enemyText,
+                      });
                       const rowLabel = opt.labelKey
-                        ? `${t(opt.labelKey as TranslationKey)} ${optionSize}v${optionSize}`
+                        ? `${t(opt.labelKey as TranslationKey)} (${optForceSummary})`
                         : missionMatch
-                        ? `${t(`baseScreen.missions.kind.${missionMatch.kind}` as TranslationKey)} ${optionSize}v${optionSize}`
-                        : t(`map.optionLabel.${opt.kind}` as TranslationKey, {
-                            size: optionSize,
+                        ? `${t(`baseScreen.missions.kind.${missionMatch.kind}` as TranslationKey)} (${optForceSummary})`
+                        : t(`map.optionLabelForces.${opt.kind}` as TranslationKey, {
+                            ally: optForce.allyText,
+                            enemy: optForce.enemyText,
                           });
 
                       const isBoss = isSectorBossActive(
