@@ -7496,6 +7496,104 @@ export const EN_TRANSLATIONS = {
   'baseScreen.forces.doctrine.useSharedOrderBtn': 'Use shared order',
   'baseScreen.forces.doctrine.moveUpAria': 'Move {group} up',
   'baseScreen.forces.doctrine.moveDownAria': 'Move {group} down',
+  'tophud.nationBuffsChip': 'National Buffs ({count})',
+  'nationBuffs.popoverTitle': 'National Buffs & Policies',
+  'nationBuffs.noneActive': 'No active buffs',
+  'prestage.nationBuffsLabel': 'National buffs:',
+  'worldNews.nationBuff_on': '[{nation}] {buff} active (R{rank})',
+  'worldNews.nationBuff_off': '[{nation}] {buff} ended',
+  'worldNews.nationBuff_change': '[{nation}] {buff} R{from} → R{to}',
+  'admin.campaignSection.nationBuffs.title': 'National Buffs (BR-15)',
+  'admin.campaignSection.nationBuffs.desc':
+    'Capital Guard, National Support, Momentum, Vengeance (commander), and global cost/time floor.',
+  'admin.nationBuffs.switchOnLabel': 'Enable National Buffs system',
+  'admin.nationBuffs.switchOnDesc':
+    'Applies Capital Guard, National Support, Momentum (both factions), and Vengeance (commander).',
+  'admin.nationBuffs.resetBtn': 'Reset defaults',
+  'admin.nationBuffs.resetDone': 'Reset National Buffs to defaults.',
+  'admin.nationBuffs.floorGroupTitle': 'Global cost / duration reduction floor',
+  'admin.nationBuffs.floorPct': 'Minimum remaining floor (%)',
+  'admin.nationBuffs.floorPctEx':
+    'Example: total −140% on a 10-day repair leaves {days} day; recruiting at 1,500 CR costs {cost} CR ({pct}% floor).',
+  'admin.nationBuffs.guardGroupTitle': 'Capital Guard (per capital)',
+  'admin.nationBuffs.guard.triggerAvgPct': 'Trigger avg(HP%, shield%) threshold (%)',
+  'admin.nationBuffs.guard.triggerAvgPctEx':
+    'Example: checked daily; when capital avg(HP%, shield%) < {pct}% -> turns on at R1.',
+  'admin.nationBuffs.guard.rankMax': 'Max rank',
+  'admin.nationBuffs.guard.rankMaxEx':
+    'Example: max R{max} -> defending capital GEAR gain +{defMax}% DEF.',
+  'admin.nationBuffs.guard.gainDefend': 'Rank gain per defense battle',
+  'admin.nationBuffs.guard.gainDefendEx':
+    'Example: each defense battle at capital adds +{val} rank.',
+  'admin.nationBuffs.guard.gainLost': 'Rank gain on lost capital battle',
+  'admin.nationBuffs.guard.gainLostEx':
+    'Example: losing a battle at capital turns on R{val} or adds +{val} rank.',
+  'admin.nationBuffs.guard.defFirstPct': 'R1 DEF bonus (%)',
+  'admin.nationBuffs.guard.defFirstPctEx':
+    'Example: R1 grants +{val}% DEF to holder GEAR at capital.',
+  'admin.nationBuffs.guard.defPerRankPct': 'Extra DEF per rank from R2 (%)',
+  'admin.nationBuffs.guard.defPerRankPctEx':
+    'Example: +{val}% per rank -> R7 grants +{r7}% DEF.',
+  'admin.nationBuffs.guard.alertRankMult': 'Alert rank gain multiplier (%)',
+  'admin.nationBuffs.guard.alertRankMultEx':
+    'Example: {val}% -> Alert rank gain at capital multiplies by x{mult}.',
+  'admin.nationBuffs.guard.repairTimePct': 'Capital GEAR repair time at R1 (%)',
+  'admin.nationBuffs.guard.repairTimePctEx':
+    'Example: at R1 capital GEAR repair time is {val}%.',
+  'admin.nationBuffs.guard.repairExtraPer5Pct': 'Extra repair reduction per 5 ranks (%)',
+  'admin.nationBuffs.guard.repairExtraPer5PctEx':
+    'Example: each 5 ranks adds {val}% -> at R5 reaches {r5}%.',
+  'admin.nationBuffs.guard.repairMaxPct': 'Repair reduction cap (%)',
+  'admin.nationBuffs.guard.repairMaxPctEx':
+    'Example: Capital Guard repair time reduction will not exceed {val}%.',
+  'admin.nationBuffs.supportGroupTitle': 'National Support (faction-wide)',
+  'admin.nationBuffs.support.rankMax': 'Max rank (base threshold)',
+  'admin.nationBuffs.support.rankMaxEx':
+    'Example: holding {max} bases -> R1; holding 1 base (capital only) -> R{max}.',
+  'admin.nationBuffs.support.recruitPctPerRank': 'Recruit / hire cost per rank (%)',
+  'admin.nationBuffs.support.recruitPctPerRankEx':
+    'Example: {val}% per rank -> at R{max}, 1,500 CR recruit costs {atMax} CR (after floor).',
+  'admin.nationBuffs.support.repairTimePctPerRank': 'Repair time per rank (%)',
+  'admin.nationBuffs.support.repairTimePctPerRankEx':
+    'Example: {val}% per rank -> at R{max}, 10-day repair takes {atMax} days (after floor).',
+  'admin.nationBuffs.support.frontFundPctPerRank': 'Frontline national funding per rank (%)',
+  'admin.nationBuffs.support.frontFundPctPerRankEx':
+    'Example: +{val}% per rank -> at R{max}, frontline subsidy & aid gain +{total}%.',
+  'admin.nationBuffs.support.hauThuanGainPctPerRank': 'Rear Support rank gain per rank (%)',
+  'admin.nationBuffs.support.hauThuanGainPctPerRankEx':
+    'Example: +{val}% per rank -> at R{max}, Rear Support rank gain +{total}%.',
+  'admin.nationBuffs.momentumGroupTitle': 'Momentum (faction-wide)',
+  'admin.nationBuffs.momentum.rankMax': 'Max rank',
+  'admin.nationBuffs.momentum.rankMaxEx':
+    'Example: {max} captures reach R{max} (+{total}% assault ATK).',
+  'admin.nationBuffs.momentum.atkPctPerRank': 'Assault ATK per rank (%)',
+  'admin.nationBuffs.momentum.atkPctPerRankEx':
+    'Example: +{val}% per rank -> R3 grants +{r3}% ATK in assault battles.',
+  'admin.nationBuffs.momentum.idleMonths': 'Idle months before halving',
+  'admin.nationBuffs.momentum.idleMonthsEx':
+    'Example: {months} consecutive months without capturing a base halves rank.',
+  'admin.nationBuffs.revengeGroupTitle': 'Vengeance (commander only)',
+  'admin.nationBuffs.revenge.rankMax': 'Max loss streak',
+  'admin.nationBuffs.revenge.rankMaxEx':
+    'Example: up to {max} consecutive losses/retreats (a win resets to 0).',
+  'admin.nationBuffs.revenge.cmdAtkPct': 'Commander GEAR ATK per rank (%)',
+  'admin.nationBuffs.revenge.cmdAtkPctEx':
+    'Example: +{val}% per rank -> at R{max}, commander gets +{total}% ATK.',
+  'admin.nationBuffs.revenge.cmdHpPct': 'Commander GEAR max HP per rank (%)',
+  'admin.nationBuffs.revenge.cmdHpPctEx':
+    'Example: +{val}% per rank -> at R{max}, commander gets +{total}% max HP.',
+  'admin.nationBuffs.revenge.cmdExpPct': 'Commander EXP per rank (%)',
+  'admin.nationBuffs.revenge.cmdExpPctEx':
+    'Example: +{val}% per rank -> at R{max}, commander gets +{total}% EXP.',
+  'admin.nationBuffs.revenge.sideAtkPct': 'Allied unit ATK per rank (%)',
+  'admin.nationBuffs.revenge.sideAtkPctEx':
+    'Example: +{val}% per rank -> at R{max}, allied units get +{total}% ATK.',
+  'admin.nationBuffs.revenge.sideHpPct': 'Allied unit max HP per rank (%)',
+  'admin.nationBuffs.revenge.sideHpPctEx':
+    'Example: +{val}% per rank -> at R{max}, allied units get +{total}% max HP.',
+  'admin.nationBuffs.revenge.sideExpPct': 'Allied unit EXP per rank (%)',
+  'admin.nationBuffs.revenge.sideExpPctEx':
+    'Example: +{val}% per rank -> at R{max}, allied units get +{total}% EXP.',
 } as const;
 
 export type TranslationKey = keyof typeof EN_TRANSLATIONS;

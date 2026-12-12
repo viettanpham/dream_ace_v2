@@ -9,10 +9,12 @@ import type {
   ForceCommitRowId,
   GearRecoveryConfig,
   Language,
+  NationBuffsConfig,
   SectorDefinition,
 } from '../types/game';
 import { DEFAULT_BASE_BUILDINGS } from '../data/baseBuildings';
 import { getSectorBaseTypeRow } from './baseTypes';
+import { applyReductionFloor } from './nationBuffs';
 
 export const GEAR_RECOVERY_MAX = 999_999_999;
 export const SPARE_GEAR_BUILDING_ID = 'ben_gear_du_phong';
@@ -117,20 +119,25 @@ export function sanitizeSpareDamagedUntil(raw: unknown): number[] | undefined {
 }
 
 /**
- * Computes effective GEAR repair days after base reductions (`repairDaysMinus` from Bến tàu / effects
- * and `garrisonRepairPct` from managers).
+ * Computes effective GEAR repair days after base reductions (`repairDaysMinus` from Bến tàu / effects,
+ * `garrisonRepairPct` from managers, and `extraRepairPct` signed % from Nation Buffs).
+ * All % reductions add first, then pass through the BR-15 global floor (never 0 when base > 0).
  */
 export function computeEffectiveGearRepairDays(
   baseRepairDays: number,
   repairDaysMinus = 0,
-  garrisonRepairPct = 0
+  garrisonRepairPct = 0,
+  extraRepairPct = 0,
+  nationBuffsCfg?: Partial<NationBuffsConfig> | null
 ): number {
   const safeBase = Math.max(0, Math.round(baseRepairDays));
   const rawRepairDays = Math.max(0, safeBase - repairDaysMinus);
-  if (garrisonRepairPct !== 0) {
+  if (rawRepairDays <= 0) return 0;
+  const totalPct = -garrisonRepairPct + extraRepairPct;
+  if (totalPct !== 0) {
     return Math.max(
       1,
-      Math.round(rawRepairDays * Math.max(0, 1 - garrisonRepairPct / 100))
+      Math.round(applyReductionFloor(rawRepairDays, totalPct, nationBuffsCfg))
     );
   }
   return Math.max(0, Math.round(rawRepairDays));

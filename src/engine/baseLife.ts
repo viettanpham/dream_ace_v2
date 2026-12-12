@@ -37,6 +37,10 @@ import {
 export { getTierPopCap } from './baseLifeConfig';
 import { completeFinishedBuildingsForLife } from './baseBuildingsEngine';
 import { tickTakeoversForDay } from './baseCapture';
+import {
+  checkDailyCapitalGuardTrigger,
+  getSupportRecruitCostPct,
+} from './nationBuffs';
 import { resolveClashesForDay } from './baseClashes';
 import { tryAutoRefillBaseGarrison } from './baseEconomy';
 import {
@@ -96,6 +100,7 @@ const VALID_NEWS_KINDS: ReadonlySet<WorldNewsKind> = new Set([
   'world_level',
   'capture',
   'takeover',
+  'nation_buff',
 ]);
 
 const INITIAL_OWNER_THREAT_BASELINE = 25;
@@ -1618,12 +1623,24 @@ export function runLifeUpdate(
     baseTypesCfg,
     skipWorldNewsAppend: true,
   });
-  const initialized = takeoverRes.pilot;
+  const guardDailyRes = checkDailyCapitalGuardTrigger(
+    takeoverRes.pilot,
+    safeDay,
+    fullAdminConfig?.nationBuffs,
+    baseSiegeCfg,
+    cfg,
+    baseTypesCfg,
+    { skipWorldNewsAppend: true }
+  );
+  const initialized = guardDailyRes.pilot;
   const nodes = getMapNodes();
   const nextBaseStates: Record<string, BaseRuntimeState> = {
     ...initialized.baseStates,
   };
-  const emittedNews: WorldNewsEntry[] = [...takeoverRes.news];
+  const emittedNews: WorldNewsEntry[] = [
+    ...takeoverRes.news,
+    ...guardDailyRes.news,
+  ];
 
   for (const node of nodes) {
     const baseState = initialized.baseStates[node.id];
@@ -1748,12 +1765,18 @@ export function runLifeUpdate(
       baseTypesCfg
     );
 
+    const supportRecruitPct =
+      faction === 'allied'
+        ? getSupportRecruitCostPct(pilot, 'allied', fullAdminConfig?.nationBuffs)
+        : 0;
     const interimLife = tryAutoRefillBaseGarrison(
       grownLife,
       node.baseType,
       faction === 'allied',
       safeDay,
-      cfg
+      cfg,
+      supportRecruitPct,
+      fullAdminConfig?.nationBuffs
     );
 
     // 4. Security score (only when switches.security is ON)
@@ -1926,7 +1949,8 @@ export function runLifeUpdate(
         baseBuffsCfg,
         baseCaptureCfg,
         rawNationCfg,
-        baseTypesCfg
+        baseTypesCfg,
+        fullAdminConfig?.nationBuffs
       )
     : {
         pilot: basePilotAfterCore,

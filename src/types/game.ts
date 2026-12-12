@@ -545,7 +545,8 @@ export type WorldNewsKind =
   | 'intel'
   | 'world_level'
   | 'capture'
-  | 'takeover';
+  | 'takeover'
+  | 'nation_buff';
 
 export interface WorldNewsEntry {
   day: number;
@@ -1677,6 +1678,99 @@ export interface PilotAccount {
   rookieBoostState?: PilotRookieBoostState;
   nationForceCommit?: NationForceCommitOverride;
   autoRuns?: AutoMissionRun[];
+  nationBuffs?: PilotNationBuffsState;
+  revengeStreak?: number;
+}
+
+export type NationBuffId = 'guard' | 'support' | 'momentum' | 'revenge';
+
+export interface NationGuardBuffConfig {
+  triggerAvgPct: number;
+  gainDefend: number;
+  gainLost: number;
+  rankMax: number;
+  defFirstPct: number;
+  defPerRankPct: number;
+  alertRankMult: number;
+  repairTimePct: number;
+  repairExtraPer5Pct: number;
+  repairMaxPct: number;
+}
+
+export interface NationSupportBuffConfig {
+  rankMax: number;
+  recruitPctPerRank: number;
+  repairTimePctPerRank: number;
+  frontFundPctPerRank: number;
+  hauThuanGainPctPerRank: number;
+}
+
+export interface NationMomentumBuffConfig {
+  rankMax: number;
+  atkPctPerRank: number;
+  idleMonths: number;
+}
+
+export interface NationRevengeBuffConfig {
+  rankMax: number;
+  cmdAtkPct: number;
+  cmdHpPct: number;
+  cmdExpPct: number;
+  sideAtkPct: number;
+  sideHpPct: number;
+  sideExpPct: number;
+}
+
+export interface NationBuffsConfig {
+  switchOn: boolean;
+  floorPct: number;
+  guard: NationGuardBuffConfig;
+  support: NationSupportBuffConfig;
+  momentum: NationMomentumBuffConfig;
+  revenge: NationRevengeBuffConfig;
+}
+
+export interface NationGuardBuffState {
+  rank: number;
+  battleThisMonth: boolean;
+}
+
+export interface NationSupportBuffState {
+  rank: number;
+}
+
+export interface NationMomentumBuffState {
+  rank: number;
+  idle: number;
+  capturedThisMonth?: boolean;
+}
+
+export interface FactionNationBuffsState {
+  guard: NationGuardBuffState;
+  support: NationSupportBuffState;
+  momentum: NationMomentumBuffState;
+}
+
+export interface PilotNationBuffsState {
+  ally: FactionNationBuffsState;
+  enemy: FactionNationBuffsState;
+}
+
+export interface NationBuffViewRow {
+  id: string;
+  kind: 'buff' | 'policy';
+  faction: 'allied' | 'hostile';
+  name: string;
+  rank: number;
+  effectText: string;
+}
+
+export interface NationBuffsView {
+  allyNationName: string;
+  enemyNationName: string;
+  allyRows: NationBuffViewRow[];
+  enemyRows: NationBuffViewRow[];
+  totalCount: number;
 }
 
 export interface RookieBoostPremiumStock {
@@ -3022,6 +3116,7 @@ export interface AdminConfig {
   forceCommit?: ForceCommitConfig;
   gearRecovery?: GearRecoveryConfig;
   autoMissions?: AutoMissionsConfig;
+  nationBuffs?: NationBuffsConfig;
   supplyLoadoutSlots?: number;
   supplyUsesPerTurn?: number;
   supplyBuffMultPct?: SupplyBuffMultPctConfig;

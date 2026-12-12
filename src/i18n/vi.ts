@@ -7494,5 +7494,103 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'baseScreen.forces.doctrine.useSharedOrderBtn': 'Dùng thứ tự chung',
   'baseScreen.forces.doctrine.moveUpAria': 'Đưa {group} lên trên',
   'baseScreen.forces.doctrine.moveDownAria': 'Đưa {group} xuống dưới',
+  'tophud.nationBuffsChip': 'Buff quốc gia ({count})',
+  'nationBuffs.popoverTitle': 'Buff quốc gia & Chính sách',
+  'nationBuffs.noneActive': 'Chưa có buff hoạt động',
+  'prestage.nationBuffsLabel': 'Buff quốc gia:',
+  'worldNews.nationBuff_on': '[{nation}] {buff} bật (R{rank})',
+  'worldNews.nationBuff_off': '[{nation}] {buff} tắt',
+  'worldNews.nationBuff_change': '[{nation}] {buff} R{from} → R{to}',
+  'admin.campaignSection.nationBuffs.title': 'Buff quốc gia (BR-15)',
+  'admin.campaignSection.nationBuffs.desc':
+    'Thủ vệ Thủ đô, Hỗ trợ Quốc gia, Khí thế, Phục thù (chỉ huy) và sàn giảm tối thiểu toàn game.',
+  'admin.nationBuffs.switchOnLabel': 'Bật hệ thống Buff quốc gia',
+  'admin.nationBuffs.switchOnDesc':
+    'Áp dụng Thủ vệ Thủ đô, Hỗ trợ Quốc gia, Khí thế (cả 2 phe) và Phục thù (chỉ huy).',
+  'admin.nationBuffs.resetBtn': 'Khôi phục mặc định',
+  'admin.nationBuffs.resetDone': 'Đã khôi phục mặc định Buff quốc gia.',
+  'admin.nationBuffs.floorGroupTitle': 'Sàn giảm chi phí / thời gian toàn game',
+  'admin.nationBuffs.floorPct': 'Sàn tối thiểu còn lại (%)',
+  'admin.nationBuffs.floorPctEx':
+    'Ví dụ: tổng giảm −140% trên 10 ngày sửa còn {days} ngày; chiêu mộ 1.500 CR còn {cost} CR (sàn {pct}%).',
+  'admin.nationBuffs.guardGroupTitle': 'Thủ vệ Thủ đô (theo từng thủ đô)',
+  'admin.nationBuffs.guard.triggerAvgPct': 'Ngưỡng bật theo TB HP% & khiên% (%)',
+  'admin.nationBuffs.guard.triggerAvgPctEx':
+    'Ví dụ: kiểm tra mỗi ngày, khi TB(HP%, khiên%) thủ đô < {pct}% -> tự bật R1.',
+  'admin.nationBuffs.guard.rankMax': 'Bậc tối đa',
+  'admin.nationBuffs.guard.rankMaxEx':
+    'Ví dụ: tối đa R{max} -> phòng thủ GEAR tại thủ đô +{defMax}% DEF.',
+  'admin.nationBuffs.guard.gainDefend': 'Cộng bậc mỗi trận thủ',
+  'admin.nationBuffs.guard.gainDefendEx':
+    'Ví dụ: mỗi trận phòng thủ thủ đô cộng +{val} bậc.',
+  'admin.nationBuffs.guard.gainLost': 'Cộng bậc khi thua tại thủ đô',
+  'admin.nationBuffs.guard.gainLostEx':
+    'Ví dụ: địch thắng 1 trận tại thủ đô phe ta -> bật ngay R{val} hoặc cộng +{val} bậc.',
+  'admin.nationBuffs.guard.defFirstPct': 'DEF cộng ở R1 (%)',
+  'admin.nationBuffs.guard.defFirstPctEx':
+    'Ví dụ: R1 cộng +{val}% DEF cho GEAR phe giữ thủ đô.',
+  'admin.nationBuffs.guard.defPerRankPct': 'DEF cộng thêm mỗi bậc từ R2 (%)',
+  'admin.nationBuffs.guard.defPerRankPctEx':
+    'Ví dụ: +{val}% mỗi bậc -> tại R7 đạt +{r7}% DEF.',
+  'admin.nationBuffs.guard.alertRankMult': 'Hệ số tăng bậc Cảnh giác (%)',
+  'admin.nationBuffs.guard.alertRankMultEx':
+    'Ví dụ: {val}% -> bậc Cảnh giác tại thủ đô tăng x{mult}.',
+  'admin.nationBuffs.guard.repairTimePct': 'Giảm thời gian sửa GEAR tại thủ đô R1 (%)',
+  'admin.nationBuffs.guard.repairTimePctEx':
+    'Ví dụ: tại R1 thời gian sửa GEAR ở thủ đô {val}%.',
+  'admin.nationBuffs.guard.repairExtraPer5Pct': 'Giảm thêm mỗi 5 bậc (%)',
+  'admin.nationBuffs.guard.repairExtraPer5PctEx':
+    'Ví dụ: mỗi 5 bậc cộng thêm {val}% -> tại R5 đạt {r5}%.',
+  'admin.nationBuffs.guard.repairMaxPct': 'Trần giảm thời gian sửa (%)',
+  'admin.nationBuffs.guard.repairMaxPctEx':
+    'Ví dụ: thời gian sửa từ Thủ vệ không giảm vượt quá {val}%.',
+  'admin.nationBuffs.supportGroupTitle': 'Hỗ trợ Quốc gia (toàn phe)',
+  'admin.nationBuffs.support.rankMax': 'Bậc tối đa (ngưỡng căn cứ)',
+  'admin.nationBuffs.support.rankMaxEx':
+    'Ví dụ: còn {max} căn cứ -> R1; còn 1 căn cứ (chỉ thủ đô) -> R{max}.',
+  'admin.nationBuffs.support.recruitPctPerRank': 'Giảm phí chiêu mộ / thuê mỗi bậc (%)',
+  'admin.nationBuffs.support.recruitPctPerRankEx':
+    'Ví dụ: {val}% mỗi bậc -> tại R{max} chiêu mộ 1.500 CR còn {atMax} CR (qua sàn).',
+  'admin.nationBuffs.support.repairTimePctPerRank': 'Giảm thời gian sửa mỗi bậc (%)',
+  'admin.nationBuffs.support.repairTimePctPerRankEx':
+    'Ví dụ: {val}% mỗi bậc -> tại R{max} sửa 10 ngày còn {atMax} ngày (qua sàn).',
+  'admin.nationBuffs.support.frontFundPctPerRank': 'Tăng tiền quốc gia cho tiền tuyến mỗi bậc (%)',
+  'admin.nationBuffs.support.frontFundPctPerRankEx':
+    'Ví dụ: +{val}% mỗi bậc -> tại R{max} trợ cấp / viện trợ căn cứ tiền tuyến +{total}%.',
+  'admin.nationBuffs.support.hauThuanGainPctPerRank': 'Tăng tốc độ lên bậc Hậu thuẫn mỗi bậc (%)',
+  'admin.nationBuffs.support.hauThuanGainPctPerRankEx':
+    'Ví dụ: +{val}% mỗi bậc -> tại R{max} bậc Hậu thuẫn tăng +{total}%.',
+  'admin.nationBuffs.momentumGroupTitle': 'Khí thế (toàn phe)',
+  'admin.nationBuffs.momentum.rankMax': 'Bậc tối đa',
+  'admin.nationBuffs.momentum.rankMaxEx':
+    'Ví dụ: chiếm {max} căn cứ đạt R{max} (+{total}% ATK khi công).',
+  'admin.nationBuffs.momentum.atkPctPerRank': 'ATK cộng mỗi bậc trong trận công (%)',
+  'admin.nationBuffs.momentum.atkPctPerRankEx':
+    'Ví dụ: +{val}% mỗi bậc -> tại R3 cộng +{r3}% ATK trong trận công.',
+  'admin.nationBuffs.momentum.idleMonths': 'Số tháng không chiếm để giảm một nửa',
+  'admin.nationBuffs.momentum.idleMonthsEx':
+    'Ví dụ: {months} tháng liên tiếp không chiếm được căn cứ -> bậc giảm một nửa.',
+  'admin.nationBuffs.revengeGroupTitle': 'Phục thù (riêng chỉ huy)',
+  'admin.nationBuffs.revenge.rankMax': 'Chuỗi thua tối đa',
+  'admin.nationBuffs.revenge.rankMaxEx':
+    'Ví dụ: chỉ huy thua/rút tối đa {max} trận liên tiếp (thắng về 0).',
+  'admin.nationBuffs.revenge.cmdAtkPct': 'ATK GEAR chỉ huy mỗi bậc (%)',
+  'admin.nationBuffs.revenge.cmdAtkPctEx':
+    'Ví dụ: +{val}% mỗi bậc -> tại R{max} chỉ huy nhận +{total}% ATK.',
+  'admin.nationBuffs.revenge.cmdHpPct': 'HP tối đa GEAR chỉ huy mỗi bậc (%)',
+  'admin.nationBuffs.revenge.cmdHpPctEx':
+    'Ví dụ: +{val}% mỗi bậc -> tại R{max} chỉ huy nhận +{total}% HP tối đa.',
+  'admin.nationBuffs.revenge.cmdExpPct': 'EXP chỉ huy mỗi bậc (%)',
+  'admin.nationBuffs.revenge.cmdExpPctEx':
+    'Ví dụ: +{val}% mỗi bậc -> tại R{max} chỉ huy nhận +{total}% EXP.',
+  'admin.nationBuffs.revenge.sideAtkPct': 'ATK đồng đội phe ta mỗi bậc (%)',
+  'admin.nationBuffs.revenge.sideAtkPctEx':
+    'Ví dụ: +{val}% mỗi bậc -> tại R{max} đơn vị phe ta nhận +{total}% ATK.',
+  'admin.nationBuffs.revenge.sideHpPct': 'HP tối đa đồng đội phe ta mỗi bậc (%)',
+  'admin.nationBuffs.revenge.sideHpPctEx':
+    'Ví dụ: +{val}% mỗi bậc -> tại R{max} đơn vị phe ta nhận +{total}% HP tối đa.',
+  'admin.nationBuffs.revenge.sideExpPct': 'EXP đồng đội phe ta mỗi bậc (%)',
+  'admin.nationBuffs.revenge.sideExpPctEx':
+    'Ví dụ: +{val}% mỗi bậc -> tại R{max} đơn vị phe ta nhận +{total}% EXP.',
 };
 

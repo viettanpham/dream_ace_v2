@@ -11,6 +11,7 @@ import {
   Radar,
   Rocket,
   Settings,
+  Shield,
   Sliders,
   Sparkles,
   Volume2,
@@ -20,6 +21,7 @@ import { DEFAULT_EVENT_TIMEZONE } from '../data/events';
 import { getActiveEvents, getEventStartGate } from '../engine/events';
 import { isAnyCheatActive } from '../engine/inventory';
 import { sanitizeWorldTimeConfig } from '../engine/migration';
+import { getNationBuffView } from '../engine/nationBuffs';
 import {
   getStarterSupportMaxLevel,
   SYS_STARTER_SUPPORT_EVENT_ID,
@@ -91,10 +93,12 @@ export function TopHud() {
 
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [eventPanelOpen, setEventPanelOpen] = useState(false);
+  const [nationBuffPanelOpen, setNationBuffPanelOpen] = useState(false);
   const [expPopoverOpen, setExpPopoverOpen] = useState(false);
   const [eventNowMs, setEventNowMs] = useState(() => Date.now());
   const [clockNowMs, setClockNowMs] = useState(() => Date.now());
   const eventPopoverRef = useRef<HTMLDivElement | null>(null);
+  const nationBuffPopoverRef = useRef<HTMLDivElement | null>(null);
   const expPopoverRef = useRef<HTMLDivElement | null>(null);
   const prevBattleActiveRef = useRef(isBattleActive);
   const [leaveConfirmDest, setLeaveConfirmDest] =
@@ -166,11 +170,22 @@ export function TopHud() {
     return list.sort((a, b) => a.msUntil - b.msUntil);
   }, [activeEvents, adminConfig, pilot, eventNowMs, worldDay]);
 
+  const nationBuffView = useMemo(
+    () => getNationBuffView(pilot, adminConfig, lang),
+    [pilot, adminConfig, lang]
+  );
+
   useEffect(() => {
     if (activeEvents.length === 0 && eventPanelOpen) {
       setEventPanelOpen(false);
     }
   }, [activeEvents.length, eventPanelOpen]);
+
+  useEffect(() => {
+    if (nationBuffView.totalCount === 0 && nationBuffPanelOpen) {
+      setNationBuffPanelOpen(false);
+    }
+  }, [nationBuffView.totalCount, nationBuffPanelOpen]);
 
   // Dismiss desktop event popover on outside click or Escape
   useEffect(() => {
@@ -195,6 +210,30 @@ export function TopHud() {
       window.removeEventListener('keydown', onKeyDown);
     };
   }, [eventPanelOpen, layoutMode]);
+
+  // Dismiss desktop nation-buff popover on outside click or Escape
+  useEffect(() => {
+    if (!nationBuffPanelOpen || layoutMode === 'phone-portrait') return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (
+        nationBuffPopoverRef.current &&
+        !nationBuffPopoverRef.current.contains(e.target as Node)
+      ) {
+        setNationBuffPanelOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setNationBuffPanelOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [nationBuffPanelOpen, layoutMode]);
 
   // Dismiss mobile EXP popover on outside click or Escape
   useEffect(() => {
@@ -295,11 +334,30 @@ export function TopHud() {
 
           {/* Right: Active Events Chip (if any) + Menu Button */}
           <div className="flex items-center gap-1.5 shrink-0">
+            {nationBuffView.totalCount > 0 && (
+              <button
+                type="button"
+                data-testid="tophud-nation-buffs-chip"
+                onClick={() => {
+                  setEventPanelOpen(false);
+                  setNationBuffPanelOpen((v) => !v);
+                }}
+                aria-expanded={nationBuffPanelOpen}
+                aria-label={t('tophud.nationBuffsChip', {
+                  count: nationBuffView.totalCount,
+                })}
+                className="h-8 px-2 inline-flex items-center gap-1 rounded-lg border border-sky-500/50 bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 text-[12px] font-mono-nums font-bold shrink-0 cursor-pointer"
+              >
+                <Shield className="w-3.5 h-3.5 text-sky-300 shrink-0" />
+                <span>{nationBuffView.totalCount}</span>
+              </button>
+            )}
             {activeEvents.length > 0 && (
               <button
                 type="button"
                 data-testid="tophud-event-chip"
                 onClick={() => {
+                  setNationBuffPanelOpen(false);
                   setEventNowMs(Date.now());
                   setEventPanelOpen((v) => !v);
                 }}
@@ -470,12 +528,106 @@ export function TopHud() {
                 </span>
               </span>
             )}
+            {nationBuffView.totalCount > 0 && (
+              <div ref={nationBuffPopoverRef} className="relative">
+                <button
+                  type="button"
+                  data-testid="tophud-nation-buffs-chip"
+                  onClick={() => {
+                    setEventPanelOpen(false);
+                    setNationBuffPanelOpen((v) => !v);
+                  }}
+                  aria-expanded={nationBuffPanelOpen}
+                  aria-label={t('tophud.nationBuffsChip', {
+                    count: nationBuffView.totalCount,
+                  })}
+                  className="h-8 md:h-9 px-2 sm:px-2.5 rounded-lg md:rounded border border-sky-500/50 bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 text-[12px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                >
+                  <Shield className="w-3.5 h-3.5 text-sky-300 shrink-0" />
+                  <span className="sm:hidden font-mono-nums font-bold">
+                    {nationBuffView.totalCount}
+                  </span>
+                  <span className="hidden sm:inline font-mono-nums">
+                    {t('tophud.nationBuffsChip', {
+                      count: nationBuffView.totalCount,
+                    })}
+                  </span>
+                </button>
+
+                {nationBuffPanelOpen && layoutMode !== 'phone-portrait' && (
+                  <div
+                    role="dialog"
+                    aria-label={t('nationBuffs.popoverTitle')}
+                    data-testid="tophud-nation-buffs-popover"
+                    className="absolute right-0 top-full mt-2 w-[min(36rem,92vw)] rounded-xl border border-slate-700 bg-[#0D1420]/98 p-3 shadow-2xl z-50 space-y-2.5"
+                  >
+                    <div className="text-xs font-bold uppercase tracking-wider text-sky-300 flex items-center gap-1.5">
+                      <Shield className="w-3.5 h-3.5" />
+                      <span>{t('nationBuffs.popoverTitle')}</span>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-72 overflow-y-auto">
+                      {[
+                        {
+                          key: 'ally',
+                          nation: nationBuffView.allyNationName,
+                          rows: nationBuffView.allyRows,
+                        },
+                        {
+                          key: 'enemy',
+                          nation: nationBuffView.enemyNationName,
+                          rows: nationBuffView.enemyRows,
+                        },
+                      ].map((col) => (
+                        <div
+                          key={col.key}
+                          data-testid={`nation-buffs-col-${col.key}`}
+                          className="space-y-1.5 min-w-0"
+                        >
+                          <div className="text-[11px] font-bold text-slate-200 border-b border-slate-800 pb-1 truncate">
+                            {col.nation}
+                          </div>
+                          {col.rows.length === 0 ? (
+                            <div className="text-[11px] text-slate-500">
+                              {t('nationBuffs.noneActive')}
+                            </div>
+                          ) : (
+                            col.rows.map((row) => (
+                              <div
+                                key={`${col.key}-${row.id}`}
+                                className="p-2 rounded-lg border border-slate-800 bg-slate-900/70 space-y-0.5"
+                              >
+                                <div className="flex items-center justify-between gap-1.5">
+                                  <span className="text-[11px] font-semibold text-slate-100 break-words">
+                                    {row.name}
+                                  </span>
+                                  {row.kind === 'buff' && row.rank > 0 && (
+                                    <span className="font-mono-nums text-[10px] font-bold text-sky-300 shrink-0">
+                                      R{row.rank}
+                                    </span>
+                                  )}
+                                </div>
+                                {row.effectText && (
+                                  <div className="text-[10px] text-slate-300 leading-snug break-words">
+                                    {row.effectText}
+                                  </div>
+                                )}
+                              </div>
+                            ))
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
             {activeEvents.length > 0 && (
               <div ref={eventPopoverRef} className="relative">
                 <button
                   type="button"
                   data-testid="tophud-event-chip"
                   onClick={() => {
+                    setNationBuffPanelOpen(false);
                     setEventNowMs(Date.now());
                     setEventPanelOpen((v) => !v);
                   }}
@@ -1087,6 +1239,72 @@ export function TopHud() {
           </div>
         </BottomSheet>
       )}
+
+      {/* Mobile Portrait Nation Buffs BottomSheet (stacked columns by faction name) */}
+      {nationBuffPanelOpen &&
+        layoutMode === 'phone-portrait' &&
+        nationBuffView.totalCount > 0 && (
+          <BottomSheet
+            open={nationBuffPanelOpen}
+            onClose={() => setNationBuffPanelOpen(false)}
+            title={t('nationBuffs.popoverTitle')}
+            testId="tophud-nation-buffs-popover"
+            size="large"
+          >
+            <div className="px-4 py-3 space-y-3">
+              {[
+                {
+                  key: 'ally',
+                  nation: nationBuffView.allyNationName,
+                  rows: nationBuffView.allyRows,
+                },
+                {
+                  key: 'enemy',
+                  nation: nationBuffView.enemyNationName,
+                  rows: nationBuffView.enemyRows,
+                },
+              ].map((col) => (
+                <div
+                  key={col.key}
+                  data-testid={`nation-buffs-col-${col.key}`}
+                  className="space-y-1.5"
+                >
+                  <div className="text-xs font-bold text-slate-200 border-b border-slate-800 pb-1">
+                    {col.nation}
+                  </div>
+                  {col.rows.length === 0 ? (
+                    <div className="text-xs text-slate-500">
+                      {t('nationBuffs.noneActive')}
+                    </div>
+                  ) : (
+                    col.rows.map((row) => (
+                      <div
+                        key={`${col.key}-${row.id}`}
+                        className="p-2.5 rounded-lg border border-slate-800 bg-slate-900/70 space-y-0.5"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-semibold text-slate-100 break-words">
+                            {row.name}
+                          </span>
+                          {row.kind === 'buff' && row.rank > 0 && (
+                            <span className="font-mono-nums text-[11px] font-bold text-sky-300 shrink-0">
+                              R{row.rank}
+                            </span>
+                          )}
+                        </div>
+                        {row.effectText && (
+                          <div className="text-[11px] text-slate-300 leading-snug break-words">
+                            {row.effectText}
+                          </div>
+                        )}
+                      </div>
+                    ))
+                  )}
+                </div>
+              ))}
+            </div>
+          </BottomSheet>
+        )}
     </>
   );
 }

@@ -21,8 +21,9 @@ import type {
   WorldNewsEntry,
 } from '../types/game';
 import { sanitizeBaseLifeConfig } from './baseLifeConfig';
-import { getSectorFaction } from './frontline';
+import { getSectorFaction, isFrontlineForFaction } from './frontline';
 import { dropDamagedEntryPair } from './gearRecovery';
+import { getSupportFrontFundPct } from './nationBuffs';
 import { DEFAULT_NATION_CONFIG, sanitizeNationConfig } from './nationConfig';
 
 const VALID_INBOX_KINDS: ReadonlySet<NationInboxKind> = new Set([
@@ -711,7 +712,14 @@ function applySubsidyInboxHandler(
 
   if (sectorId && baseState?.life && getSectorFaction(pilot, sectorId) === 'allied') {
     const life = baseState.life;
-    const totalAvailable = Math.max(0, Math.round(life.fund)) + paid;
+    const frontBonus =
+      paidFromNation > 0 && isFrontlineForFaction(pilot, sectorId, 'allied')
+        ? Math.round(
+            paidFromNation * (getSupportFrontFundPct(pilot, 'allied') / 100)
+          )
+        : 0;
+    const totalAvailable =
+      Math.max(0, Math.round(life.fund)) + paid + frontBonus;
     const stillShort = totalAvailable < deficit;
     const nextFund = Math.max(0, totalAvailable - deficit);
 

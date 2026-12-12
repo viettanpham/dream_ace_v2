@@ -307,6 +307,7 @@ export function BaseBuildingsTab({
         baseType: sector.baseType,
         payer: 'base',
         commanderCredits: pilot.credits,
+        nationBuffsCfg: adminConfig.nationBuffs,
       });
       if (!baseCheck.ok && baseCheck.reason && HIDDEN_DIALOG_REASONS.has(baseCheck.reason)) {
         return null;
@@ -315,6 +316,7 @@ export function BaseBuildingsTab({
         baseType: sector.baseType,
         payer: 'commander',
         commanderCredits: pilot.credits,
+        nationBuffsCfg: adminConfig.nationBuffs,
       });
       return { def, baseCheck, cmdCheck };
     })
@@ -498,6 +500,7 @@ export function BaseBuildingsTab({
               baseType: sector.baseType,
               payer: 'base',
               commanderCredits: pilot.credits,
+              nationBuffsCfg: adminConfig.nationBuffs,
             }
           );
           const isMaxLevel =

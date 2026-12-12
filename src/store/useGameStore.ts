@@ -173,6 +173,13 @@ import {
   sanitizeNationConfig,
   sanitizeNationInitConfig,
 } from '../engine/nationConfig';
+import {
+  getRevengeBattleBonus,
+  isCapitalSector,
+  recordCapitalDefenceBattle,
+  recordCommanderBattleRevenge,
+  sanitizeNationBuffsConfig,
+} from '../engine/nationBuffs';
 import { refreshBaseEffects } from '../engine/baseEffects';
 import {
   applyAssignManager,
@@ -1418,7 +1425,8 @@ function finalizeBattleOutcome(
     assaultBattleForce,
     state.adminConfig.baseBuffs,
     state.adminConfig.baseCapture,
-    state.adminConfig.baseTypes
+    state.adminConfig.baseTypes,
+    state.adminConfig.nationBuffs
   );
   const effectiveAlreadyCaptured =
     kindRule.capturesOnWin && siegeCapturePreview.capturedFreshly
@@ -1426,6 +1434,10 @@ function finalizeBattleOutcome(
       : true;
   const effectiveRewardMult =
     state.adminConfig.rewardMultiplier * (battle.rewardMult ?? 1);
+  const revengeRewardBonus = getRevengeBattleBonus(
+    state.pilot,
+    state.adminConfig.nationBuffs
+  );
 
   const rewards = calculateBattleRewards(
     updatedUnits,
@@ -1435,7 +1447,8 @@ function finalizeBattleOutcome(
     effectiveAlreadyCaptured,
     state.adminConfig,
     deployedGear.level,
-    retreated
+    retreated,
+    revengeRewardBonus.cmdExpPct
   );
   // Active EXP buff card multiplier
   const activeBuffsBeforeBattle = sanitizePilotActiveBuffs(
@@ -1673,7 +1686,8 @@ function finalizeBattleOutcome(
     assaultBattleForce,
     state.adminConfig.baseBuffs,
     state.adminConfig.baseCapture,
-    state.adminConfig.baseTypes
+    state.adminConfig.baseTypes,
+    state.adminConfig.nationBuffs
   );
   const battleFundRes = applyBattleFund(
     baseConseq.pilot,
@@ -1694,70 +1708,106 @@ function finalizeBattleOutcome(
       (u) => u.side === 'ally' && !u.isStructure && !u.archetype
     ).length
   );
+  const baseLifeSanitized = sanitizeBaseLifeConfig(state.adminConfig.baseLife);
   const pilotAfterLifeBattle = applyPostBattleGarrisonConsequences(
     battleFundRes.pilot,
     updatedUnits,
     battle.sectorId,
     battleKind,
     won,
-    sanitizeBaseLifeConfig(state.adminConfig.baseLife),
+    baseLifeSanitized,
     battle.sourceId ?? undefined,
     state.adminConfig.baseBuffs,
     battle.forceRef,
     state.adminConfig.gearRecovery,
-    state.adminConfig.baseTypes
+    state.adminConfig.baseTypes,
+    state.adminConfig.nationBuffs
   );
-  // BR-5 ITEM 2: Record battle outcome & siege HP loss base buffs for the side holding the base
+  // BR-5 ITEM 2 + BR-15 ITEM 2 & ITEM 5: Record Capital Guard, base buffs, and chỉ huy Revenge streak
   const pilotAfterBaseBuffs = (() => {
-    if (baseConseq.capturedFreshly) {
-      // Base changed faction -> buffs cleared & neighbour Hậu thuẫn already applied in applyBattleBaseConsequences
-      return pilotAfterLifeBattle;
-    }
-    const holderFactionBefore =
-      state.pilot.baseStates?.[battle.sectorId]?.faction ??
-      getMapNodeById(battle.sectorId)?.initialFaction ??
-      'hostile';
-    const holderOutcome = resolvePlayerBattleHolderOutcome(
-      holderFactionBefore,
-      won,
-      retreated
-    );
     const battleDay = Math.max(
       0,
       Math.floor(battle.startedAtWorldDay ?? state.pilot.worldClock?.worldDay ?? 0)
     );
-    let nextP = addBaseBuffEvent(
-      pilotAfterLifeBattle,
-      battle.sectorId,
-      {
-        type: 'battle',
-        source: isPirateEventBattle ? 'pirate' : 'player',
-        holderOutcome,
-        battleKind: isPirateEventBattle ? 'pirate' : battleKind,
-        isPirate: isPirateEventBattle,
-      },
-      battleDay,
-      state.adminConfig.baseBuffs
-    );
-    if (
-      baseConseq.siegeResult &&
-      baseConseq.siegeResult.hpAfter < baseConseq.siegeResult.hpBefore &&
-      baseConseq.siegeResult.maxHp > 0
-    ) {
+    let nextP = pilotAfterLifeBattle;
+
+    if (!baseConseq.capturedFreshly) {
+      const holderFactionBefore =
+        state.pilot.baseStates?.[battle.sectorId]?.faction ??
+        getMapNodeById(battle.sectorId)?.initialFaction ??
+        'hostile';
+      // BR-15 ITEM 2: Thủ vệ Thủ đô defence battle at a capital (before addBaseBuffEvent so alertRankMult applies immediately)
+      if (
+        !isPirateEventBattle &&
+        isCapitalSector(battle.sectorId) &&
+        ((holderFactionBefore === 'allied' && battleKind === 'defend') ||
+          (holderFactionBefore === 'hostile' && battleKind === 'assault'))
+      ) {
+        const defenderWon = holderFactionBefore === 'allied' ? won : !won;
+        nextP = recordCapitalDefenceBattle(
+          nextP,
+          battle.sectorId,
+          holderFactionBefore,
+          defenderWon,
+          battleDay,
+          state.adminConfig.nationBuffs,
+          { newsSize: baseLifeSanitized.newsSize }
+        ).pilot;
+      }
+
+      const holderOutcome = resolvePlayerBattleHolderOutcome(
+        holderFactionBefore,
+        won,
+        retreated
+      );
       nextP = addBaseBuffEvent(
         nextP,
         battle.sectorId,
         {
-          type: 'siege',
-          hpBefore: baseConseq.siegeResult.hpBefore,
-          hpAfter: baseConseq.siegeResult.hpAfter,
-          maxHp: baseConseq.siegeResult.maxHp,
-          fromNpcClash: false,
+          type: 'battle',
+          source: isPirateEventBattle ? 'pirate' : 'player',
+          holderOutcome,
+          battleKind: isPirateEventBattle ? 'pirate' : battleKind,
+          isPirate: isPirateEventBattle,
         },
         battleDay,
-        state.adminConfig.baseBuffs
+        state.adminConfig.baseBuffs,
+        state.adminConfig.nation,
+        state.adminConfig.nationBuffs
       );
+      if (
+        baseConseq.siegeResult &&
+        baseConseq.siegeResult.hpAfter < baseConseq.siegeResult.hpBefore &&
+        baseConseq.siegeResult.maxHp > 0
+      ) {
+        nextP = addBaseBuffEvent(
+          nextP,
+          battle.sectorId,
+          {
+            type: 'siege',
+            hpBefore: baseConseq.siegeResult.hpBefore,
+            hpAfter: baseConseq.siegeResult.hpAfter,
+            maxHp: baseConseq.siegeResult.maxHp,
+            fromNpcClash: false,
+          },
+          battleDay,
+          state.adminConfig.baseBuffs,
+          state.adminConfig.nation,
+          state.adminConfig.nationBuffs
+        );
+      }
     }
+
+    // BR-15 ITEM 5: Phục thù (chỉ huy battles only; never BR-12 auto runs)
+    nextP = recordCommanderBattleRevenge(
+      nextP,
+      won,
+      battle.sectorId,
+      battleDay,
+      state.adminConfig.nationBuffs,
+      { newsSize: baseLifeSanitized.newsSize }
+    ).pilot;
+
     return nextP;
   })();
   const pilotAfterPirateClear =
@@ -2660,7 +2710,8 @@ export function runMonthTick(
     state.adminConfig.worldTime,
     state.adminConfig.baseBuffs,
     state.adminConfig.baseCapture,
-    state.adminConfig.baseTypes
+    state.adminConfig.baseTypes,
+    state.adminConfig.nationBuffs
   );
   const pilotAfterPirates = ensureIdle(
     spawnOnMonth(
@@ -3886,7 +3937,8 @@ export const useGameStore = create<GameStoreState>()(
           state.pilot,
           sectorId,
           payer,
-          state.adminConfig.baseLife
+          state.adminConfig.baseLife,
+          state.adminConfig.nationBuffs
         );
         if (res.ok && res.pilot) {
           soundFx.playConfirm();
@@ -3902,7 +3954,8 @@ export const useGameStore = create<GameStoreState>()(
           state.pilot,
           sectorId,
           payer,
-          state.adminConfig.baseLife
+          state.adminConfig.baseLife,
+          state.adminConfig.nationBuffs
         );
         if (res.ok && res.pilot) {
           soundFx.playConfirm();
@@ -3919,7 +3972,8 @@ export const useGameStore = create<GameStoreState>()(
           sectorId,
           payer,
           amount10s,
-          state.adminConfig.baseLife
+          state.adminConfig.baseLife,
+          state.adminConfig.nationBuffs
         );
         if (res.ok && res.pilot) {
           soundFx.playConfirm();
@@ -4121,7 +4175,9 @@ export const useGameStore = create<GameStoreState>()(
           sectorId,
           buildingId,
           payer,
-          state.adminConfig.baseLife
+          state.adminConfig.baseLife,
+          undefined,
+          { nationBuffsCfg: state.adminConfig.nationBuffs }
         );
         if (res.ok && res.pilot) {
           soundFx.playConfirm();
@@ -4391,7 +4447,8 @@ export const useGameStore = create<GameStoreState>()(
           wp,
           state.adminConfig.baseLife,
           state.adminConfig.nation,
-          state.adminConfig.baseBuffs
+          state.adminConfig.baseBuffs,
+          state.adminConfig.nationBuffs
         );
         if (res.ok && res.pilot) {
           soundFx.playConfirm();
@@ -4876,7 +4933,12 @@ export const useGameStore = create<GameStoreState>()(
 
       hireWingmanAtBase: (sectorId, classId = 'interceptor') => {
         const state = get();
-        const res = hirePilotForNextBattle(state.pilot, sectorId, classId);
+        const res = hirePilotForNextBattle(
+          state.pilot,
+          sectorId,
+          classId,
+          state.adminConfig.nationBuffs
+        );
         if (res.ok) {
           soundFx.playConfirm();
           set({ pilot: res.pilot, hasSaveData: true });
@@ -9531,6 +9593,11 @@ export const useGameStore = create<GameStoreState>()(
                 ? patch.baseBuffs
                 : state.adminConfig.baseBuffs
             ),
+            nationBuffs: sanitizeNationBuffsConfig(
+              patch.nationBuffs !== undefined
+                ? patch.nationBuffs
+                : state.adminConfig.nationBuffs
+            ),
             buffCards: nextBuffCards,
             npcBuffCards: sanitizeNpcBuffCardsConfig(
               patch.npcBuffCards !== undefined
@@ -10358,6 +10425,11 @@ export const useGameStore = create<GameStoreState>()(
               baseLife: sanitizeBaseLifeConfig(rawAdmin.baseLife),
               baseTypes: sanitizeBaseTypesConfig(rawAdmin.baseTypes),
               baseBuffs: sanitizeBaseBuffsConfig(rawAdmin.baseBuffs),
+              nationBuffs: sanitizeNationBuffsConfig(
+                rawAdmin.nationBuffs as
+                  | Partial<import('../types/game').NationBuffsConfig>
+                  | undefined
+              ),
               nation: sanitizeNationConfig(rawAdmin.nation),
               switchesOnV1: hadSwitchesOnV1,
               skillMaxV30: hadSkillMaxV30,

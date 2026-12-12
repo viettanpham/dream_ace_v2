@@ -25,6 +25,12 @@ import {
 } from './baseBuffs';
 import { applyBaseOwnerChange } from './baseCapture';
 import {
+  applyReductionFloor,
+  getSupportRecruitCostPct,
+  recordCapitalDefenceBattle,
+  tickMonthlyNationBuffs,
+} from './nationBuffs';
+import {
   isContested,
   mergeVisibleUnlockedSectors,
   neighbours,
@@ -68,6 +74,7 @@ import type {
   BonusMissionState,
   MechClassId,
   MonthlyEconomyConfig,
+  NationBuffsConfig,
   NationConfig,
   PilotAccount,
   SectorDefinition,
@@ -77,8 +84,16 @@ import type {
 export const HIRE_WINGMAN_BASE_COST = 180;
 export const ENGINEER_OVERCHARGE_COST = 120;
 
-export function getHireWingmanCost(sector: SectorDefinition): number {
-  return HIRE_WINGMAN_BASE_COST + sector.baseLevel * 20;
+export function getHireWingmanCost(
+  sector: SectorDefinition,
+  pilot?: Pick<PilotAccount, 'nationBuffs' | 'baseStates'> | null,
+  nationBuffsCfg?: Partial<NationBuffsConfig> | null
+): number {
+  const baseCost = HIRE_WINGMAN_BASE_COST + sector.baseLevel * 20;
+  if (!pilot) return baseCost;
+  const supportPct = getSupportRecruitCostPct(pilot, 'allied', nationBuffsCfg);
+  if (supportPct === 0) return baseCost;
+  return Math.max(0, Math.round(applyReductionFloor(baseCost, supportPct, nationBuffsCfg)));
 }
 
 export function getBaseState(
@@ -247,7 +262,8 @@ export function advanceCampaignMonth(
   worldTimeCfg?: Partial<WorldTimeConfig> | null,
   baseBuffsCfg?: Partial<BaseBuffsConfig> | null,
   baseCaptureCfg?: Partial<BaseCaptureConfig> | null,
-  baseTypesCfg?: Partial<BaseTypesConfig> | null
+  baseTypesCfg?: Partial<BaseTypesConfig> | null,
+  nationBuffsCfg?: Partial<NationBuffsConfig> | null
 ): MonthAdvanceSummary {
   const siegeCfg = sanitizeBaseSiegeConfig(baseSiegeCfg);
   const raidEnabled = siegeCfg.raid.enabled !== false;
@@ -261,10 +277,21 @@ export function advanceCampaignMonth(
       ? initBaseLife(pilot, resolvedLifeCfg, undefined, undefined, undefined, nationCfg)
       : pilot;
   // BR-5 ITEM 3: Apply monthly base buff decay at world month start
-  const workingPilot = applyMonthlyBaseBuffDecay(
+  const workingPilotAfterBaseBuffs = applyMonthlyBaseBuffDecay(
     workingPilotRaw,
     baseBuffsCfg as BaseBuffsConfig | null | undefined
   );
+  // BR-15: Apply monthly national buff decay & support floor at world month start
+  const monthStartDay = Math.max(
+    0,
+    Math.floor(workingPilotAfterBaseBuffs.worldClock?.worldDay ?? 0)
+  );
+  const workingPilot = tickMonthlyNationBuffs(
+    workingPilotAfterBaseBuffs,
+    monthStartDay,
+    nationBuffsCfg,
+    { newsSize: resolvedLifeCfg?.newsSize }
+  ).pilot;
   const income = getTotalMonthlyIncome(workingPilot);
   const nextMonth = (workingPilot.campaignMonth || 1) + 1;
   const preTickBaseStates: Record<string, BaseRuntimeState> = {};
@@ -494,6 +521,7 @@ export function advanceCampaignMonth(
           baseTypesCfg,
           baseBuffsCfg,
           nationCfg,
+          nationBuffsCfg,
           month: nextMonth,
         }
       );
@@ -591,7 +619,9 @@ export function advanceCampaignMonth(
       econWorldDay,
       resolvedLifeCfg,
       allNodes,
-      nationCfg
+      nationCfg,
+      workingPilotAfterFlips,
+      nationBuffsCfg
     );
     const newsCap = Math.max(0, Math.floor(resolvedLifeCfg.newsSize));
     let nextWorldNews = workingPilotAfterFlips.worldNews;
@@ -752,6 +782,15 @@ export function advanceCampaignMonth(
           // Already handled by applyBaseOwnerChange above (buffs reset + neighbour Hậu thuẫn).
           continue;
         } else {
+          nextPilotEcon = recordCapitalDefenceBattle(
+            nextPilotEcon,
+            rr.sectorId,
+            'allied',
+            false,
+            econWorldDay,
+            nationBuffsCfg,
+            { newsSize: resolvedLifeCfg?.newsSize }
+          ).pilot;
           nextPilotEcon = addBaseBuffEvent(
             nextPilotEcon,
             rr.sectorId,
@@ -762,7 +801,9 @@ export function advanceCampaignMonth(
               battleKind: 'defend',
             },
             econWorldDay,
-            baseBuffsCfg as BaseBuffsConfig | null | undefined
+            baseBuffsCfg as BaseBuffsConfig | null | undefined,
+            nationCfg,
+            nationBuffsCfg
           );
           if (rr.hpAfter < rr.hpBefore && rr.maxHp > 0) {
             nextPilotEcon = addBaseBuffEvent(
@@ -849,6 +890,14 @@ export function advanceCampaignMonth(
         // Already handled by applyBaseOwnerChange above (buffs reset + neighbour Hậu thuẫn).
         continue;
       } else {
+        nextPilotPlain = recordCapitalDefenceBattle(
+          nextPilotPlain,
+          rr.sectorId,
+          'allied',
+          false,
+          plainWorldDay,
+          nationBuffsCfg
+        ).pilot;
         nextPilotPlain = addBaseBuffEvent(
           nextPilotPlain,
           rr.sectorId,
@@ -859,7 +908,9 @@ export function advanceCampaignMonth(
             battleKind: 'defend',
           },
           plainWorldDay,
-          baseBuffsCfg as BaseBuffsConfig | null | undefined
+          baseBuffsCfg as BaseBuffsConfig | null | undefined,
+          nationCfg,
+          nationBuffsCfg
         );
         if (rr.hpAfter < rr.hpBefore && rr.maxHp > 0) {
           nextPilotPlain = addBaseBuffEvent(
@@ -951,7 +1002,8 @@ const MERC_CALLSIGNS: Record<MechClassId, string> = {
 export function hirePilotForNextBattle(
   pilot: PilotAccount,
   sectorId: string,
-  classId: MechClassId = 'interceptor'
+  classId: MechClassId = 'interceptor',
+  nationBuffsCfg?: Partial<NationBuffsConfig> | null
 ): BaseActionResult {
   const sector = getSectorById(sectorId);
   const st = getBaseState(pilot, sector.id);
@@ -964,7 +1016,7 @@ export function hirePilotForNextBattle(
   if (pilot.hiredWingman) {
     return { ok: false, reason: 'already_active', pilot };
   }
-  const cost = getHireWingmanCost(sector);
+  const cost = getHireWingmanCost(sector, pilot, nationBuffsCfg);
   if (pilot.credits < cost) {
     return { ok: false, reason: 'insufficient_credits', pilot };
   }
@@ -1104,7 +1156,8 @@ export function applyBattleBaseConsequences(
   battleForce?: SiegeBattleForceInput | null,
   baseBuffsCfg?: Partial<BaseBuffsConfig> | null,
   baseCaptureCfg?: Partial<BaseCaptureConfig> | null,
-  baseTypesCfg?: Partial<BaseTypesConfig> | null
+  baseTypesCfg?: Partial<BaseTypesConfig> | null,
+  nationBuffsCfg?: Partial<NationBuffsConfig> | null
 ): {
   pilot: PilotAccount;
   bonusMissionCredits: number;
@@ -1274,6 +1327,7 @@ export function applyBattleBaseConsequences(
         baseTypesCfg,
         baseBuffsCfg,
         nationCfg,
+        nationBuffsCfg,
         month: curMonth,
       }
     );

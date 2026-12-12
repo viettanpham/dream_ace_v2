@@ -77,7 +77,8 @@ export function calculateBattleRewards(
   alreadyCaptured = true,
   battleRewardsOrAdmin?: BattleRewardsConfig | Partial<AdminConfig> | null,
   gearLevel?: number,
-  retreated = false
+  retreated = false,
+  extraExpPct = 0
 ): {
   expGained: number;
   creditsGained: number;
@@ -138,7 +139,11 @@ export function calculateBattleRewards(
     );
     const supportExpPct = bonusLevelSteps * cfg.supportExpPerLevelPct;
     const supportCreditPct = bonusLevelSteps * cfg.supportCreditWpPerLevelPct;
-    const expMult = 1 + supportExpPct / 100;
+    const bonusExpPct =
+      typeof extraExpPct === 'number' && Number.isFinite(extraExpPct)
+        ? Math.max(0, extraExpPct)
+        : 0;
+    const expMult = 1 + (supportExpPct + bonusExpPct) / 100;
     const creditWpMult = 1 + supportCreditPct / 100;
 
     return {
@@ -173,9 +178,13 @@ export function calculateBattleRewards(
   const defeatWp = Math.round(Math.min(rawDefeatWp, capWp));
 
   const retreatMult = retreated ? cfg.retreatRewardPct / 100 : 1;
+  const bonusDefeatExpMult =
+    typeof extraExpPct === 'number' && Number.isFinite(extraExpPct) && extraExpPct > 0
+      ? 1 + extraExpPct / 100
+      : 1;
 
   return {
-    expGained: Math.round(defeatExp * retreatMult),
+    expGained: Math.round(defeatExp * retreatMult * bonusDefeatExpMult),
     creditsGained: Math.round(defeatCredits * retreatMult),
     warPointsGained: Math.round(defeatWp * retreatMult),
     baseCaptureBonusWp: 0,

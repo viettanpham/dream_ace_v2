@@ -10,12 +10,14 @@ import type {
   BaseSiegeConfig,
   BaseType,
   BaseTypesConfig,
+  NationBuffsConfig,
   NationConfig,
   PilotAccount,
   WorldNewsEntry,
 } from '../types/game';
 import { addBaseBuffEvent } from './baseBuffs';
 import { applyBaseOwnerChange } from './baseCapture';
+import { recordCapitalDefenceBattle } from './nationBuffs';
 import { DEFAULT_BASE_LIFE_CONFIG } from './baseLifeConfig';
 import { getBaseModifiers } from './baseModifiers';
 import {
@@ -352,7 +354,8 @@ export function resolveClashesForDay(
   baseBuffsCfg?: Partial<BaseBuffsConfig> | null,
   baseCaptureCfg?: Partial<BaseCaptureConfig> | null,
   nationCfg?: Partial<NationConfig> | null,
-  baseTypesCfg?: Partial<BaseTypesConfig> | null
+  baseTypesCfg?: Partial<BaseTypesConfig> | null,
+  nationBuffsCfg?: Partial<NationBuffsConfig> | null
 ): ClashResolutionResult {
   if (!cfg.switches.life || !cfg.switches.clashes) {
     return {
@@ -482,9 +485,24 @@ export function resolveClashesForDay(
           node.id,
           { type: 'battle', source: 'raid', holderOutcome: 'win', battleKind: 'defend' },
           safeDay,
-          resolvedBaseBuffsCfg
+          resolvedBaseBuffsCfg,
+          nationCfg,
+          nationBuffsCfg
         )
       );
+      const guardWinRes = recordCapitalDefenceBattle(
+        { ...workingPilot, baseStates: nextBaseStates },
+        node.id,
+        'allied',
+        true,
+        safeDay,
+        nationBuffsCfg,
+        { skipWorldNewsAppend: true }
+      );
+      if (guardWinRes.pilot.nationBuffs) {
+        workingPilot = { ...workingPilot, nationBuffs: guardWinRes.pilot.nationBuffs };
+      }
+      if (guardWinRes.news.length > 0) emittedNews.push(...guardWinRes.news);
       emittedNews.push({
         day: safeDay,
         kind: 'raid',
@@ -621,6 +639,7 @@ export function resolveClashesForDay(
             baseTypesCfg,
             baseBuffsCfg: resolvedBaseBuffsCfg,
             nationCfg,
+            nationBuffsCfg,
             month: curMonth,
             skipWorldNewsAppend: true,
           }
@@ -634,9 +653,22 @@ export function resolveClashesForDay(
         }
       } else {
         applyJumpInPlace(nextBaseStates, node.id, 'unansweredRaid', cfg);
+        const guardLossRes = recordCapitalDefenceBattle(
+          { ...workingPilot, baseStates: nextBaseStates },
+          node.id,
+          'allied',
+          false,
+          safeDay,
+          nationBuffsCfg,
+          { skipWorldNewsAppend: true }
+        );
+        if (guardLossRes.pilot.nationBuffs) {
+          workingPilot = { ...workingPilot, nationBuffs: guardLossRes.pilot.nationBuffs };
+        }
+        if (guardLossRes.news.length > 0) emittedNews.push(...guardLossRes.news);
         if (chiVienBonus > 0) {
           applyBuffOp((p) =>
-            addBaseBuffEvent(p, node.id, { type: 'chi_vien', count: 1 }, safeDay, resolvedBaseBuffsCfg)
+            addBaseBuffEvent(p, node.id, { type: 'chi_vien', count: 1 }, safeDay, resolvedBaseBuffsCfg, nationCfg, nationBuffsCfg)
           );
         }
         applyBuffOp((p) =>
@@ -645,7 +677,9 @@ export function resolveClashesForDay(
             node.id,
             { type: 'battle', source: 'raid', holderOutcome: 'lose', battleKind: 'defend' },
             safeDay,
-            resolvedBaseBuffsCfg
+            resolvedBaseBuffsCfg,
+            nationCfg,
+            nationBuffsCfg
           )
         );
         if (hpAfter < beforeRaid.hp && beforeRaid.maxHp > 0) {
@@ -923,13 +957,44 @@ export function resolveClashesForDay(
 
       applyJumpInPlace(nextBaseStates, loserId, 'skirmishLost', cfg);
       applyJumpInPlace(nextBaseStates, winnerId, 'skirmishWon', cfg);
+      const winnerFaction: 'allied' | 'hostile' = allyWon ? 'allied' : 'hostile';
+      const loserFaction: 'allied' | 'hostile' = allyWon ? 'hostile' : 'allied';
+      const skWinGuard = recordCapitalDefenceBattle(
+        { ...workingPilot, baseStates: nextBaseStates },
+        winnerId,
+        winnerFaction,
+        true,
+        safeDay,
+        nationBuffsCfg,
+        { skipWorldNewsAppend: true }
+      );
+      if (skWinGuard.pilot.nationBuffs) {
+        workingPilot = { ...workingPilot, nationBuffs: skWinGuard.pilot.nationBuffs };
+      }
+      if (skWinGuard.news.length > 0) emittedNews.push(...skWinGuard.news);
+      const skLoseGuard = recordCapitalDefenceBattle(
+        { ...workingPilot, baseStates: nextBaseStates },
+        loserId,
+        loserFaction,
+        false,
+        safeDay,
+        nationBuffsCfg,
+        { skipWorldNewsAppend: true }
+      );
+      if (skLoseGuard.pilot.nationBuffs) {
+        workingPilot = { ...workingPilot, nationBuffs: skLoseGuard.pilot.nationBuffs };
+      }
+      if (skLoseGuard.news.length > 0) emittedNews.push(...skLoseGuard.news);
+
       applyBuffOp((p) =>
         addBaseBuffEvent(
           p,
           winnerId,
           { type: 'battle', source: 'npc_clash', holderOutcome: 'win' },
           safeDay,
-          resolvedBaseBuffsCfg
+          resolvedBaseBuffsCfg,
+          nationCfg,
+          nationBuffsCfg
         )
       );
       applyBuffOp((p) =>
@@ -938,7 +1003,9 @@ export function resolveClashesForDay(
           loserId,
           { type: 'battle', source: 'npc_clash', holderOutcome: 'lose' },
           safeDay,
-          resolvedBaseBuffsCfg
+          resolvedBaseBuffsCfg,
+          nationCfg,
+          nationBuffsCfg
         )
       );
       if (hpLost > 0 && beforeSiege.maxHp > 0) {

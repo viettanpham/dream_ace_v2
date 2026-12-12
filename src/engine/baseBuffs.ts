@@ -17,6 +17,7 @@ import type {
   BaseFaction,
   BattleKind,
   CombatSide,
+  NationBuffsConfig,
   NationConfig,
   PilotAccount,
 } from '../types/game';
@@ -24,6 +25,10 @@ import {
   formatTakeoverEffectText,
   getTakeoverBattleBonus,
 } from './baseCapture';
+import {
+  getGuardAlertRankMult,
+  getSupportHauThuanRankMult,
+} from './nationBuffs';
 import { getPolicyRankMultiplier } from './nationPolicies';
 
 export const BASE_BUFF_IDS = {
@@ -522,7 +527,8 @@ export function addBaseBuffEvent(
   event: BaseBuffEvent,
   day: number,
   baseBuffsCfg?: BaseBuffsConfig | null,
-  nationCfg?: Partial<NationConfig> | null
+  nationCfg?: Partial<NationConfig> | null,
+  nationBuffsCfg?: Partial<NationBuffsConfig> | null
 ): PilotAccount {
   const cfg = sanitizeBaseBuffsConfig(baseBuffsCfg);
   if (!cfg.switchOn) return pilot;
@@ -691,10 +697,28 @@ export function addBaseBuffEvent(
       baseFaction === 'allied' || baseFaction === 'hostile'
         ? getPolicyRankMultiplier(pilot, baseFaction, row.id, nationCfg)
         : 1;
+    let nationBuffMult = 1;
+    if (baseFaction === 'allied' || baseFaction === 'hostile') {
+      if (row.id === BASE_BUFF_IDS.CANH_GIAC) {
+        nationBuffMult *= getGuardAlertRankMult(
+          pilot,
+          sectorId,
+          baseFaction,
+          nationBuffsCfg
+        );
+      } else if (row.id === BASE_BUFF_IDS.HAU_THUAN) {
+        nationBuffMult *= getSupportHauThuanRankMult(
+          pilot,
+          baseFaction,
+          nationBuffsCfg
+        );
+      }
+    }
+    const totalMult = policyMult * nationBuffMult;
     const delta =
-      policyMult === 1
+      totalMult === 1
         ? baseDelta
-        : Math.max(0, Math.ceil(baseDelta * policyMult - 1e-9));
+        : Math.max(0, Math.ceil(baseDelta * totalMult - 1e-9));
     if (delta <= 0) continue;
 
     const existing = prevBuffs[row.id];
@@ -758,7 +782,9 @@ export function onBaseFactionChanged(
   previousFaction: BaseFaction,
   newFaction: BaseFaction,
   day: number,
-  baseBuffsCfg?: BaseBuffsConfig | null
+  baseBuffsCfg?: BaseBuffsConfig | null,
+  nationCfg?: Partial<NationConfig> | null,
+  nationBuffsCfg?: Partial<NationBuffsConfig> | null
 ): PilotAccount {
   if (previousFaction === newFaction) return pilot;
   let nextPilot = clearBaseBuffs(pilot, sectorId);
@@ -773,7 +799,9 @@ export function onBaseFactionChanged(
         nid,
         { type: 'neighbour_lost', lostSectorId: sectorId },
         day,
-        baseBuffsCfg
+        baseBuffsCfg,
+        nationCfg,
+        nationBuffsCfg
       );
     }
   }

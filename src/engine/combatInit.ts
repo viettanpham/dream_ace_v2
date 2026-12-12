@@ -48,6 +48,10 @@ import { NPC_BUFF_CARD_KINDS, rollNpcBuffCards } from './buffCards';
 import { isSectorBossActive } from './capitalGuardian';
 import { rollChiVienForBattle } from './chiVien';
 import { buildCombatUnit } from './combatStats';
+import {
+  getNationBuffsBattleSideBonus,
+  type NationBuffsBattleSideBonus,
+} from './nationBuffs';
 import { getPolicyEffectSum } from './nationPolicies';
 import { getValidEnemyTargets } from './combatTargeting';
 import { createRoundHpSnapshot, sortTurnOrder } from './combatTurnOrder';
@@ -256,6 +260,22 @@ function mergePolicyIntoEventMods(
   };
 }
 
+function mergeNationBuffsIntoEventMods(
+  baseMods: BattleUnitEventModifiers | undefined,
+  bonus: NationBuffsBattleSideBonus
+): BattleUnitEventModifiers | undefined {
+  if (bonus.atkPct === 0 && bonus.defPct === 0 && bonus.hpPct === 0) {
+    return baseMods;
+  }
+  const prev = baseMods ?? ZERO_BATTLE_UNIT_EVENT_MODIFIERS;
+  return {
+    ...prev,
+    damagePct: prev.damagePct + bonus.atkPct,
+    defPct: prev.defPct + bonus.defPct,
+    hpPct: prev.hpPct + bonus.hpPct,
+  };
+}
+
 function mergeBaseBuffsIntoEventMods(
   baseMods: BattleUnitEventModifiers | undefined,
   buffMods: BattleBaseBuffMods | null,
@@ -378,7 +398,7 @@ export function createInitialBattleState(
     'enemy',
     adminConfig
   );
-  const allyEventMods = mergePolicyIntoEventMods(
+  const allyBaseEventMods = mergePolicyIntoEventMods(
     mergeBaseBuffsIntoEventMods(
       mergeBaseDefenseIntoEventMods(rawAllyEventMods, baseDefenseBonus, 'ally'),
       baseBuffMods,
@@ -386,13 +406,71 @@ export function createInitialBattleState(
     ),
     allyPolicyBonus
   );
-  const enemyEventMods = mergePolicyIntoEventMods(
+  const playerNationBuffBonus = getNationBuffsBattleSideBonus(
+    pilot,
+    sector.id,
+    resolvedKind,
+    'ally',
+    {
+      forPlayerUnit: true,
+      nationBuffsCfg: adminConfig?.nationBuffs,
+    }
+  );
+  const allySideNationBuffBonus = getNationBuffsBattleSideBonus(
+    pilot,
+    sector.id,
+    resolvedKind,
+    'ally',
+    {
+      forPlayerUnit: false,
+      nationBuffsCfg: adminConfig?.nationBuffs,
+    }
+  );
+  const enemyNationBuffBonus = getNationBuffsBattleSideBonus(
+    pilot,
+    sector.id,
+    resolvedKind,
+    'enemy',
+    {
+      forPlayerUnit: false,
+      isCapitalGuardian: false,
+      nationBuffsCfg: adminConfig?.nationBuffs,
+    }
+  );
+  const enemyGuardianNationBuffBonus = getNationBuffsBattleSideBonus(
+    pilot,
+    sector.id,
+    resolvedKind,
+    'enemy',
+    {
+      forPlayerUnit: false,
+      isCapitalGuardian: true,
+      nationBuffsCfg: adminConfig?.nationBuffs,
+    }
+  );
+  const playerEventMods = mergeNationBuffsIntoEventMods(
+    allyBaseEventMods,
+    playerNationBuffBonus
+  );
+  const allyEventMods = mergeNationBuffsIntoEventMods(
+    allyBaseEventMods,
+    allySideNationBuffBonus
+  );
+  const enemyBaseEventMods = mergePolicyIntoEventMods(
     mergeBaseBuffsIntoEventMods(
       mergeBaseDefenseIntoEventMods(rawEnemyEventMods, baseDefenseBonus, 'enemy'),
       baseBuffMods,
       'enemy'
     ),
     enemyPolicyBonus
+  );
+  const enemyEventMods = mergeNationBuffsIntoEventMods(
+    enemyBaseEventMods,
+    enemyNationBuffBonus
+  );
+  const enemyGuardianEventMods = mergeNationBuffsIntoEventMods(
+    enemyBaseEventMods,
+    enemyGuardianNationBuffBonus
   );
   const formationConfig = sanitizeFormationConfig(
     (adminConfig?.formation ?? adminConfig) as Record<string, unknown> | undefined
@@ -761,7 +839,7 @@ export function createInitialBattleState(
     specialTraits: playerTraits,
     passives: playerPassives,
     adminConfig,
-    eventMods: allyEventMods,
+    eventMods: playerEventMods,
   });
 
   // 2. AI Ally Wingmen (matching effectiveSquadCount - 1)
@@ -1298,7 +1376,10 @@ export function createInitialBattleState(
       ),
       npcBuffs: enemyNpcBuffs,
       adminConfig,
-      eventMods: enemyEventMods,
+      eventMods:
+        sector.baseType === 'capital' && (isBoss || isStructure)
+          ? enemyGuardianEventMods
+          : enemyEventMods,
     });
     const enemySpareDerived = enemyForceSpec?.spare
       ? scaleDerivedStatsForSpare(

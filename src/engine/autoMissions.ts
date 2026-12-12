@@ -51,6 +51,10 @@ import {
   recordDestroyedSpares,
   sanitizeGearRecoveryConfig,
 } from './gearRecovery';
+import {
+  applyReductionFloor,
+  getNationBuffsRepairTimePct,
+} from './nationBuffs';
 import { applyEnemyCountBonus } from './threat';
 
 export const AUTO_MISSIONS_MAX = 999_999_999;
@@ -996,10 +1000,18 @@ function applyAutoRunBr11Losses(
   );
 
   const garrisonRepairPct = mods.extra.garrisonRepairPct ?? 0;
+  const nationRepairPct = getNationBuffsRepairTimePct(
+    pilot,
+    run.sectorId,
+    'allied',
+    adminConfig?.nationBuffs
+  );
   const effRepairDays = computeEffectiveGearRepairDays(
     recoveryCfg.repairDays,
     mods.repairDaysMinus,
-    garrisonRepairPct
+    garrisonRepairPct,
+    nationRepairPct,
+    adminConfig?.nationBuffs
   );
   const repairUntilDay = finishDay + effRepairDays;
   const restUntilDay = finishDay + recoveryCfg.pilotRestDays;
@@ -1049,8 +1061,17 @@ function applyAutoRunBr11Losses(
       0,
       Math.round(baseLifeCfg.garrison.repairFee)
     );
-    const feeMult = Math.max(0, 1 + mods.repairFeePct / 100);
-    const totalFee = Math.round(totalAffected * repairFeeBase * feeMult);
+    const feePerUnit =
+      mods.repairFeePct !== 0
+        ? Math.round(
+            applyReductionFloor(
+              repairFeeBase,
+              mods.repairFeePct,
+              adminConfig?.nationBuffs
+            )
+          )
+        : repairFeeBase;
+    const totalFee = Math.round(totalAffected * feePerUnit);
     if (totalFee > 0) {
       nextLife = {
         ...nextLife,

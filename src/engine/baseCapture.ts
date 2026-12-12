@@ -11,11 +11,13 @@ import type {
   BaseSiegeConfig,
   BaseTakeoverState,
   BaseTypesConfig,
+  NationBuffsConfig,
   NationConfig,
   PilotAccount,
   WorldNewsEntry,
 } from '../types/game';
 import { onBaseFactionChanged } from './baseBuffs';
+import { onNationBuffsBaseOwnerChange } from './nationBuffs';
 import { sanitizeBaseLifeConfig } from './baseLifeConfig';
 import { getBaseSiege, sanitizeBaseSiegeConfig } from './baseSiege';
 import { getBaseLevel, getBaseMk } from './baseTypes';
@@ -174,6 +176,7 @@ export interface BaseOwnerChangeOptions {
   baseTypesCfg?: Partial<BaseTypesConfig> | null;
   baseBuffsCfg?: Partial<BaseBuffsConfig> | null;
   nationCfg?: Partial<NationConfig> | null;
+  nationBuffsCfg?: Partial<NationBuffsConfig> | null;
   month?: number;
   /** Caller appends returned `news` into `pilot.worldNews` itself. */
   skipWorldNewsAppend?: boolean;
@@ -509,14 +512,35 @@ export function applyBaseOwnerChange(
     ...(nextWorldNews !== undefined ? { worldNews: nextWorldNews } : {}),
   };
 
-  // (d) Trigger BR-5 buffs reset + neighbour Hậu thuẫn
+  // (d) Trigger BR-15 national buffs (momentum +1 / loss -> 0, support jump on loss)
+  // Run BEFORE BR-5 neighbour Hậu thuẫn so newly jumped Support rank applies to Hậu thuẫn gain!
+  const nbRes = onNationBuffsBaseOwnerChange(
+    nextPilot,
+    sectorId,
+    prevFaction,
+    newFaction,
+    safeDay,
+    opts?.nationBuffsCfg,
+    {
+      newsSize: lifeCfg.newsSize,
+      skipWorldNewsAppend: opts?.skipWorldNewsAppend,
+    }
+  );
+  nextPilot = nbRes.pilot;
+  if (nbRes.news.length > 0) {
+    emittedNews.push(...nbRes.news);
+  }
+
+  // (e) Trigger BR-5 buffs reset + neighbour Hậu thuẫn
   nextPilot = onBaseFactionChanged(
     nextPilot,
     sectorId,
     prevFaction,
     newFaction,
     safeDay,
-    opts?.baseBuffsCfg as BaseBuffsConfig | null | undefined
+    opts?.baseBuffsCfg as BaseBuffsConfig | null | undefined,
+    opts?.nationCfg,
+    opts?.nationBuffsCfg
   );
 
   return {

@@ -11,6 +11,7 @@ import {
 } from '../engine/enemyFaction';
 import { getForceCommitView } from '../engine/forceCommit';
 import { sanitizeGearRecoveryConfig } from '../engine/gearRecovery';
+import { getBattleActingNationBuffs } from '../engine/nationBuffs';
 import { isPirateIncidentId } from '../engine/pirates';
 import {
   buildAllySupplyBagSummary,
@@ -787,6 +788,37 @@ export function PrestageDialog({
       </div>
     ) : null;
 
+  const actingNationBuffChips = pilotForEvents
+    ? getBattleActingNationBuffs(
+        pilotForEvents,
+        battle.sectorId,
+        battle.kind ?? 'assault',
+        adminConfig,
+        lang
+      )
+    : [];
+  const prestageNationBuffsLine =
+    actingNationBuffChips.length > 0 ? (
+      <div
+        data-testid="prestage-nation-buffs-line"
+        className="flex flex-wrap items-center gap-1.5 min-w-0 text-xs pt-0.5"
+      >
+        <span className="font-semibold text-slate-300 shrink-0">
+          {t('prestage.nationBuffsLabel')}
+        </span>
+        {actingNationBuffChips.map((chip) => (
+          <span
+            key={chip.id}
+            data-testid={`prestage-nation-buff-chip-${chip.id}`}
+            title={chip.effectText}
+            className="px-1.5 py-0.5 rounded border border-sky-500/40 bg-sky-500/12 text-sky-200 text-[11px] font-medium whitespace-nowrap"
+          >
+            {chip.label}
+          </span>
+        ))}
+      </div>
+    ) : null;
+
   const holderFaction =
     pilotForEvents?.baseStates?.[battle.sectorId]?.faction ??
     getMapNodeById(battle.sectorId)?.initialFaction ??
@@ -1005,6 +1037,7 @@ export function PrestageDialog({
             {buffsHeaderText}
           </div>
           {prestageEventsBlock}
+          {prestageNationBuffsLine}
           {forceCommitPanelBlock}
           {prestageBaseBuffsBlock}
           {prestageSpareGearLine}
@@ -1094,6 +1127,7 @@ export function PrestageDialog({
             </div>
           </div>
           {prestageEventsBlock}
+          {prestageNationBuffsLine}
           {forceCommitPanelBlock}
           {prestageBaseBuffsBlock}
           {prestageSpareGearLine}

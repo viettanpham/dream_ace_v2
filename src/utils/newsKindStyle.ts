@@ -48,6 +48,7 @@ export const NEWS_KIND_STYLES: Record<WorldNewsKind, NewsKindStyle> = {
   world_level: { icon: 'trending_up', tone: 'good' },
   capture: { icon: 'flag', tone: 'warn' },
   takeover: { icon: 'construction', tone: 'info' },
+  nation_buff: { icon: 'shield', tone: 'politics' },
 };
 
 export function getLedgerAmountTrend(amount: number): NewsTrend {
@@ -159,6 +160,16 @@ export function getNewsEntryStyle(
       return { icon: base.icon, tone: 'good' };
     }
     return { icon: base.icon, tone: 'bad' };
+  }
+
+  if (entry.kind === 'nation_buff') {
+    if (params.phase === 'off') {
+      return { icon: base.icon, tone: 'warn' };
+    }
+    if (params.faction === 'allied') {
+      return { icon: base.icon, tone: 'good' };
+    }
+    return { icon: base.icon, tone: 'politics' };
   }
 
   return base;

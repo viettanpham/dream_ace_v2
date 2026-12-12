@@ -11,6 +11,7 @@ import type {
   BaseLifeState,
   BaseRuntimeState,
   BaseType,
+  NationBuffsConfig,
   NationConfig,
   NationLedgerEntry,
   PilotAccount,
@@ -22,7 +23,13 @@ import { addBaseBuffEvent } from './baseBuffs';
 import { getTierPopCap, sanitizeBaseLifeConfig } from './baseLifeConfig';
 import { getBaseModifiers } from './baseModifiers';
 import { getBaseMk } from './baseTypes';
+import { isFrontlineForFaction } from './frontline';
 import { dropDamagedEntryPair } from './gearRecovery';
+import {
+  applyReductionFloor,
+  getSupportFrontFundPct,
+  getSupportRecruitCostPct,
+} from './nationBuffs';
 import { sanitizeNationConfig } from './nationConfig';
 import { appendNationLedger } from './nationInbox';
 export { computeMonthlyManagerSalaryTotal } from './managers';
@@ -195,34 +202,76 @@ export function getBaseGarrisonCap(
 export function getEffectiveRecruitCost(
   life: BaseLifeState,
   baseType: BaseType,
-  cfg: BaseLifeConfig
+  cfg: BaseLifeConfig,
+  extraRecruitPct = 0,
+  nationBuffsCfg?: Partial<NationBuffsConfig> | null
 ): number {
   const baseCost = Math.max(0, cfg.garrison.recruitCost);
-  if (!life.effectRows || life.effectRows.length === 0) {
-    return Math.round(baseCost);
+  let modsPct = 0;
+  if (life.effectRows && life.effectRows.length > 0) {
+    const mods = getBaseModifiers(
+      {
+        baseType,
+        tier: life.tier,
+        traits: life.traits,
+        buildings: toCompletedBuildingInputs(life.buildings),
+        pop: life.pop,
+        effects: life.effectRows,
+      },
+      cfg
+    );
+    modsPct = mods.extra.recruitCostPct ?? 0;
   }
-  const mods = getBaseModifiers(
-    {
-      baseType,
-      tier: life.tier,
-      traits: life.traits,
-      buildings: toCompletedBuildingInputs(life.buildings),
-      pop: life.pop,
-      effects: life.effectRows,
-    },
-    cfg
-  );
-  const pct = mods.extra.recruitCostPct ?? 0;
+  const totalPct = modsPct + extraRecruitPct;
   return Math.max(
     0,
-    Math.round(pct !== 0 ? baseCost * Math.max(0, 1 + pct / 100) : baseCost)
+    Math.round(
+      totalPct !== 0
+        ? applyReductionFloor(baseCost, totalPct, nationBuffsCfg)
+        : baseCost
+    )
+  );
+}
+
+export function getEffectiveSupportHireCost(
+  life: BaseLifeState,
+  baseType: BaseType,
+  cfg: BaseLifeConfig,
+  extraRecruitPct = 0,
+  nationBuffsCfg?: Partial<NationBuffsConfig> | null
+): number {
+  const baseCost = Math.max(0, cfg.garrison.supportHireCost);
+  let modsPct = 0;
+  if (life.effectRows && life.effectRows.length > 0) {
+    const mods = getBaseModifiers(
+      {
+        baseType,
+        tier: life.tier,
+        traits: life.traits,
+        buildings: toCompletedBuildingInputs(life.buildings),
+        pop: life.pop,
+        effects: life.effectRows,
+      },
+      cfg
+    );
+    modsPct = mods.extra.recruitCostPct ?? 0;
+  }
+  const totalPct = modsPct + extraRecruitPct;
+  return Math.max(
+    0,
+    Math.round(
+      totalPct !== 0
+        ? applyReductionFloor(baseCost, totalPct, nationBuffsCfg)
+        : baseCost
+    )
   );
 }
 
 export function getEffectiveSupplyBundleCost(
   life: BaseLifeState,
   baseType: BaseType,
-  cfg: BaseLifeConfig
+  cfg: BaseLifeConfig,
+  nationBuffsCfg?: Partial<NationBuffsConfig> | null
 ): number {
   const baseCost = Math.max(0, cfg.supply.buyCostPer10);
   if (!life.effectRows || life.effectRows.length === 0) {
@@ -242,7 +291,9 @@ export function getEffectiveSupplyBundleCost(
   const pct = mods.extra.supplyCostPct ?? 0;
   return Math.max(
     0,
-    Math.round(pct !== 0 ? baseCost * Math.max(0, 1 + pct / 100) : baseCost)
+    Math.round(
+      pct !== 0 ? applyReductionFloor(baseCost, pct, nationBuffsCfg) : baseCost
+    )
   );
 }
 
@@ -510,10 +561,18 @@ export function applyMonthlyBaseEconomy(
   worldDay: number,
   rawCfg?: Partial<BaseLifeConfig> | null,
   nodes: readonly SectorDefinition[] = getMapNodes(),
-  rawNationCfg?: Partial<NationConfig> | null
+  rawNationCfg?: Partial<NationConfig> | null,
+  pilotForBuffs?: PilotAccount | null,
+  rawNationBuffsCfg?: Partial<NationBuffsConfig> | null
 ): MonthlyBaseEconomyResult {
   const cfg = sanitizeBaseLifeConfig(rawCfg);
   const nationCfg = sanitizeNationConfig(rawNationCfg);
+  const alliedFrontFundPct = pilotForBuffs
+    ? getSupportFrontFundPct(pilotForBuffs, 'allied', rawNationBuffsCfg)
+    : 0;
+  const frontCheckPilot = pilotForBuffs
+    ? { ...pilotForBuffs, baseStates: postTickBaseStates }
+    : null;
   const useHybridSubsidy = Boolean(nationCfg.switches.subsidyInbox);
   const wpExCfg = nationCfg.wpExchange;
   const wpRate = Math.max(0, Math.round(wpExCfg.rateCrPerWp));
@@ -747,6 +806,12 @@ export function applyMonthlyBaseEconomy(
         nationFund -= deficit;
         subsidyPaid += deficit;
         upkeepPaid += availableFund + deficit;
+        const frontBonus =
+          alliedFrontFundPct > 0 &&
+          frontCheckPilot &&
+          isFrontlineForFaction(frontCheckPilot, sector.id, 'allied')
+            ? Math.round(deficit * (alliedFrontFundPct / 100))
+            : 0;
         if (deficit > 0) {
           ledgerEntries.push({
             day: safeDay,
@@ -759,7 +824,7 @@ export function applyMonthlyBaseEconomy(
           ...cur,
           life: {
             ...curLife,
-            fund: 0,
+            fund: frontBonus,
           },
         };
       } else {
@@ -789,7 +854,15 @@ export function applyMonthlyBaseEconomy(
     nationFund -= subsidy;
     subsidyRemaining -= subsidy;
     subsidyPaid += subsidy;
-    upkeepPaid += availableFund + subsidy;
+    const frontBonus =
+      subsidy > 0 &&
+      alliedFrontFundPct > 0 &&
+      frontCheckPilot &&
+      isFrontlineForFaction(frontCheckPilot, sector.id, 'allied')
+        ? Math.round(subsidy * (alliedFrontFundPct / 100))
+        : 0;
+    const effectiveSubsidy = subsidy + frontBonus;
+    upkeepPaid += availableFund + Math.min(deficit, effectiveSubsidy);
     if (subsidy > 0) {
       ledgerEntries.push({
         day: safeDay,
@@ -798,7 +871,8 @@ export function applyMonthlyBaseEconomy(
         sectorId: sector.id,
       });
     }
-    const stillShort = deficit - subsidy > 0;
+    const stillShort = deficit - effectiveSubsidy > 0;
+    const leftoverFund = Math.max(0, effectiveSubsidy - deficit);
 
     let nextGarrison = curLife.garrison;
     if (stillShort) {
@@ -830,7 +904,7 @@ export function applyMonthlyBaseEconomy(
       ...cur,
       life: {
         ...curLife,
-        fund: 0,
+        fund: leftoverFund,
         garrison: nextGarrison,
       },
     };
@@ -864,7 +938,9 @@ export function tryAutoRefillBaseGarrison(
   baseType: BaseType,
   isAllied: boolean,
   day: number,
-  cfg: BaseLifeConfig
+  cfg: BaseLifeConfig,
+  extraRecruitPct = 0,
+  nationBuffsCfg?: Partial<NationBuffsConfig> | null
 ): BaseLifeState {
   const autoRefillEnabled =
     typeof life.autoRefill === 'boolean'
@@ -892,7 +968,13 @@ export function tryAutoRefillBaseGarrison(
     return life;
   }
 
-  const cost = getEffectiveRecruitCost(life, baseType, cfg);
+  const cost = getEffectiveRecruitCost(
+    life,
+    baseType,
+    cfg,
+    extraRecruitPct,
+    nationBuffsCfg
+  );
   if (life.fund < cost) {
     return life;
   }
@@ -920,7 +1002,8 @@ export function recruitBaseGarrison(
   pilot: PilotAccount,
   sectorId: string,
   payer: BaseEconomyPayer,
-  rawCfg?: Partial<BaseLifeConfig> | null
+  rawCfg?: Partial<BaseLifeConfig> | null,
+  rawNationBuffsCfg?: Partial<NationBuffsConfig> | null
 ): BaseEconomyActionResult {
   const cfg = sanitizeBaseLifeConfig(rawCfg);
   if (!cfg.switches.economy || !cfg.switches.garrison) {
@@ -947,7 +1030,18 @@ export function recruitBaseGarrison(
     return { ok: false, reason: 'no_crew' };
   }
 
-  const cost = getEffectiveRecruitCost(life, node.baseType, cfg);
+  const supportRecruitPct = getSupportRecruitCostPct(
+    pilot,
+    'allied',
+    rawNationBuffsCfg
+  );
+  const cost = getEffectiveRecruitCost(
+    life,
+    node.baseType,
+    cfg,
+    supportRecruitPct,
+    rawNationBuffsCfg
+  );
   if (payer === 'base') {
     if (life.fund < cost) return { ok: false, reason: 'not_enough_money' };
   } else {
@@ -987,7 +1081,8 @@ export function hireBaseSupport(
   pilot: PilotAccount,
   sectorId: string,
   payer: BaseEconomyPayer,
-  rawCfg?: Partial<BaseLifeConfig> | null
+  rawCfg?: Partial<BaseLifeConfig> | null,
+  rawNationBuffsCfg?: Partial<NationBuffsConfig> | null
 ): BaseEconomyActionResult {
   const cfg = sanitizeBaseLifeConfig(rawCfg);
   if (!cfg.switches.economy || !cfg.switches.garrison) {
@@ -1014,7 +1109,18 @@ export function hireBaseSupport(
     return { ok: false, reason: 'no_crew' };
   }
 
-  const cost = Math.max(0, Math.round(cfg.garrison.supportHireCost));
+  const supportRecruitPct = getSupportRecruitCostPct(
+    pilot,
+    'allied',
+    rawNationBuffsCfg
+  );
+  const cost = getEffectiveSupportHireCost(
+    life,
+    node.baseType,
+    cfg,
+    supportRecruitPct,
+    rawNationBuffsCfg
+  );
   if (payer === 'base') {
     if (life.fund < cost) return { ok: false, reason: 'not_enough_money' };
   } else {
@@ -1055,7 +1161,8 @@ export function buyBaseSupply(
   sectorId: string,
   payer: BaseEconomyPayer,
   amount10s: number,
-  rawCfg?: Partial<BaseLifeConfig> | null
+  rawCfg?: Partial<BaseLifeConfig> | null,
+  rawNationBuffsCfg?: Partial<NationBuffsConfig> | null
 ): BaseEconomyActionResult {
   const cfg = sanitizeBaseLifeConfig(rawCfg);
   if (!cfg.switches.economy) {
@@ -1081,7 +1188,9 @@ export function buyBaseSupply(
     return { ok: false, reason: 'cap_reached' };
   }
 
-  const cost = bundles * getEffectiveSupplyBundleCost(life, node.baseType, cfg);
+  const cost =
+    bundles *
+    getEffectiveSupplyBundleCost(life, node.baseType, cfg, rawNationBuffsCfg);
   if (payer === 'base') {
     if (life.fund < cost) return { ok: false, reason: 'not_enough_money' };
   } else {
@@ -1166,7 +1275,8 @@ export function transferNationToBase(
   wp: number,
   rawCfg?: Partial<BaseLifeConfig> | null,
   rawNationCfg?: Partial<NationConfig> | null,
-  rawBaseBuffsCfg?: Partial<BaseBuffsConfig> | null
+  rawBaseBuffsCfg?: Partial<BaseBuffsConfig> | null,
+  rawNationBuffsCfg?: Partial<NationBuffsConfig> | null
 ): TransferNationToBaseResult {
   const cfg = sanitizeBaseLifeConfig(rawCfg);
   const nationCfg = sanitizeNationConfig(rawNationCfg);
@@ -1252,10 +1362,18 @@ export function transferNationToBase(
         ? mergedNews.slice(mergedNews.length - newsCap)
         : mergedNews;
 
+  const frontFundPct = isFrontlineForFaction(pilot, sectorId, 'allied')
+    ? getSupportFrontFundPct(pilot, 'allied', rawNationBuffsCfg)
+    : 0;
+  const creditedCr =
+    frontFundPct > 0 ? Math.round(sendCr * (1 + frontFundPct / 100)) : sendCr;
+  const creditedWp =
+    frontFundPct > 0 ? Math.round(sendWp * (1 + frontFundPct / 100)) : sendWp;
+
   const nextLife: BaseLifeState = {
     ...st.life,
-    fund: Math.max(0, Math.round(st.life.fund + sendCr)),
-    fundWp: Math.max(0, Math.round((st.life.fundWp ?? 0) + sendWp)),
+    fund: Math.max(0, Math.round(st.life.fund + creditedCr)),
+    fundWp: Math.max(0, Math.round((st.life.fundWp ?? 0) + creditedWp)),
   };
 
   const pilotAfterAid: PilotAccount = {
@@ -1278,7 +1396,9 @@ export function transferNationToBase(
     sectorId,
     { type: 'aid' },
     day,
-    rawBaseBuffsCfg as BaseBuffsConfig | null | undefined
+    rawBaseBuffsCfg as BaseBuffsConfig | null | undefined,
+    rawNationCfg,
+    rawNationBuffsCfg
   );
 
   return {

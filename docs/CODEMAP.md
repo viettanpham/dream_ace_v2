@@ -1445,3 +1445,23 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/components/MapView.tsx — MAP-BOX-2 replaced legacy garrison icons with `"Lực lượng căn cứ"` real 4-group pool/enemy intel box (`basePoolReadiness`) and wired `resolveMapBattleForceDisplay()` + `getForceCommitView()` into all battle buttons & expected-enemy line
 - src/i18n/vi.ts + src/i18n/en.ts — MAP-BOX-2 added `command.infoDialog.notVisibleOnMap`, `map.baseForcesTitle`, `map.baseForces.enemy*`, `map.*BtnForces`, `map.optionLabelForces.*`, `map.forcePairSummary`, `map.enemyUnknownLabel`
 - src/components/__tests__/mapBox2.test.tsx — MAP-BOX-2 NEW 5 UI tests (a–e: BaseInfoDialog view-on-map/hidden/inBattle, map base force groups vs legacy icons, `"Ta N · Địch ~M"` & `"Địch ?"` button/estimate parity)
+- src/engine/nationBuffs.ts — BR-15 NEW national buffs engine (`DEFAULT_NATION_BUFFS_CONFIG`, `sanitizeNationBuffsConfig`, `applyReductionFloor`, `halveNationBuffRank`, `recallFleetsToCapital`, `recordCapitalDefenceBattle`, `checkDailyCapitalGuardTrigger`, `syncSupportRankUpward`, `onNationBuffsBaseOwnerChange`, `recordCommanderBattleRevenge`, `tickMonthlyNationBuffs`, `getNationBuffsBattleSideBonus`, `getNationBuffView`, `getBattleActingNationBuffs`)
+- src/types/game.ts — BR-15 added `'nation_buff'` `WorldNewsKind`, `NationBuffId`, `NationBuffsConfig`, `PilotNationBuffsState`, `NationBuffsView`, optional `PilotAccount.{nationBuffs,revengeStreak}`, `AdminConfig.nationBuffs`
+- src/engine/frontline.ts — BR-15 exported `isHostileFrontline()` and `isFrontlineForFaction()`
+- src/engine/migration.ts — BR-15 added `adminConfig.nationBuffs` default/sanitizer and preserved optional `pilot.{nationBuffs,revengeStreak}` (save v16 unchanged)
+- src/engine/baseBuffs.ts — BR-15 wired `getGuardAlertRankMult()` (capital Cảnh giác) and `getSupportHauThuanRankMult()` (Hậu thuẫn) into `addBaseBuffEvent()` / `onBaseFactionChanged()`
+- src/engine/baseCapture.ts — BR-15 wired `onNationBuffsBaseOwnerChange()` into `applyBaseOwnerChange()`
+- src/engine/baseClashes.ts — BR-15 wired `recordCapitalDefenceBattle()` on capital raid clashes and passed `nationBuffsCfg` through `resolveClashesForDay()`
+- src/engine/baseLife.ts — BR-15 added `'nation_buff'` to `VALID_NEWS_KINDS`, wired `checkDailyCapitalGuardTrigger()` and `getSupportRecruitCostPct()` in daily loop
+- src/engine/mapWorld.ts — BR-15 wired `tickMonthlyNationBuffs()`, `applyMonthlyBaseEconomy()`, `recordCapitalDefenceBattle()`, and `applyReductionFloor()` in `getHireWingmanCost()`/`hirePilotForNextBattle()`
+- src/engine/combatInit.ts — BR-15 merged `getNationBuffsBattleSideBonus()` into player/ally/enemy/capital-guardian battle mods
+- src/engine/combatRewards.ts — BR-15 added `extraExpPct` parameter to `calculateBattleRewards()` for Phục thù EXP bonus
+- src/engine/gearRecovery.ts + src/engine/chiVien.ts + src/engine/autoMissions.ts — BR-15 wired `applyReductionFloor()` and `getNationBuffsRepairTimePct()` into GEAR repair days and repair fee
+- src/engine/baseEconomy.ts + src/engine/nationInbox.ts + src/engine/baseBuildingsEngine.ts — BR-15 wired `applyReductionFloor()`, Support recruit/supply discounts, and frontline Support fund bonus (subsidy + base aid) into economy & building cost/time
+- src/store/useGameStore.ts — BR-15 wired Phục thù streak/EXP, capital defence guard tracking, `runMonthTick`, recruit/hire/supply/build/aid/wingman actions, and `adminUpdateConfig`/`onRehydrateStorage`
+- src/utils/newsKindStyle.ts + src/utils/worldNewsFormat.ts + src/components/CaptureBannerWatcher.tsx — BR-15 added `'nation_buff'` news style, formatting, and banner toast watching
+- src/components/TopHud.tsx + src/components/PrestageDialog.tsx — BR-15 added `tophud-nation-buffs-chip` + 2-col desktop / stacked phone popover and one-line `prestage-nation-buffs-line`
+- src/components/base/BaseForcesTab.tsx + src/components/base/BaseBuildingsTab.tsx — BR-15 passed `adminConfig.nationBuffs` to effective cost/build previews
+- src/components/admin/NationBuffsAdminBlock.tsx + src/components/AdminPanel.tsx — BR-15 NEW collapsed `AdminSection id="campaign-nation-buffs"` with live examples under every numeric field
+- src/i18n/vi.ts + src/i18n/en.ts — BR-15 added `nationBuffs.*`, `news.nationBuff*`, and `admin.nationBuffs.*` strings
+- src/engine/__tests__/nationBuffsBr15.test.tsx — BR-15 NEW 5 tests (a–e: Thủ vệ Thủ đô, Hỗ trợ Quốc gia, Khí thế, Phục thù + auto-run ignore, 10% global floor)

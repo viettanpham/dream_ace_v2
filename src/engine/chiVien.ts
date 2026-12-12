@@ -11,6 +11,7 @@ import type {
   CombatUnit,
   ForceCommitGroupId,
   GearRecoveryConfig,
+  NationBuffsConfig,
   PilotAccount,
   WorldNewsEntry,
 } from '../types/game';
@@ -36,6 +37,10 @@ import {
   sanitizeGearRecoveryConfig,
 } from './gearRecovery';
 import { addBaseBuffEvent } from './baseBuffs';
+import {
+  applyReductionFloor,
+  getNationBuffsRepairTimePct,
+} from './nationBuffs';
 import { isPirateIncidentId } from './pirates';
 
 export interface ChiVienCandidate {
@@ -371,7 +376,8 @@ export function applyPostBattleGarrisonConsequences(
   baseBuffsCfg?: Partial<import('../types/game').BaseBuffsConfig> | null,
   forceRef?: string,
   gearRecoveryCfg?: Partial<GearRecoveryConfig> | null,
-  baseTypesCfg?: Partial<BaseTypesConfig> | null
+  baseTypesCfg?: Partial<BaseTypesConfig> | null,
+  nationBuffsCfg?: Partial<NationBuffsConfig> | null
 ): PilotAccount {
   const releasedPilot = forceRef ? releaseBaseGear(pilot, forceRef) : pilot;
   if (!cfg.switches.life) return releasedPilot;
@@ -456,16 +462,33 @@ export function applyPostBattleGarrisonConsequences(
       ? recoveryCfg.repairDays
       : cfg.garrison.repairDays;
     const garrisonRepairPct = mods.extra.garrisonRepairPct ?? 0;
+    const sideFaction = bucket.side === 'ally' ? 'allied' : 'hostile';
+    const nationRepairPct = getNationBuffsRepairTimePct(
+      releasedPilot,
+      srcId,
+      sideFaction,
+      nationBuffsCfg
+    );
     const effectiveRepairDays = computeEffectiveGearRepairDays(
       baseRepairDays,
       mods.repairDaysMinus,
-      garrisonRepairPct
+      garrisonRepairPct,
+      nationRepairPct,
+      nationBuffsCfg
     );
     const repairUntilDay = safeDay + effectiveRepairDays;
     const restUntilDay = safeDay + recoveryCfg.pilotRestDays;
     const feePerUnit = Math.max(
       0,
-      Math.round(cfg.garrison.repairFee * (1 + mods.repairFeePct / 100))
+      Math.round(
+        mods.repairFeePct !== 0
+          ? applyReductionFloor(
+              cfg.garrison.repairFee,
+              mods.repairFeePct,
+              nationBuffsCfg
+            )
+          : cfg.garrison.repairFee
+      )
     );
 
     const sideWon = bucket.side === 'ally' ? won : !won;
@@ -783,7 +806,9 @@ export function applyPostBattleGarrisonConsequences(
       sectorId,
       { type: 'chi_vien', count: chiVienSenders },
       safeDay,
-      baseBuffsCfg as import('../types/game').BaseBuffsConfig | null | undefined
+      baseBuffsCfg as import('../types/game').BaseBuffsConfig | null | undefined,
+      undefined,
+      nationBuffsCfg
     );
   }
 

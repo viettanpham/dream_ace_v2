@@ -90,6 +90,30 @@ export function isAlliedFrontline(
   );
 }
 
+/**
+ * Hostile frontline node: hostile AND at least 1 neighbour is allied or neutral.
+ */
+export function isHostileFrontline(
+  pilot: Pick<PilotAccount, 'baseStates'>,
+  id: string
+): boolean {
+  if (getSectorFaction(pilot, id) !== 'hostile') return false;
+  return neighbours(id).some((nid) => getSectorFaction(pilot, nid) !== 'hostile');
+}
+
+/**
+ * Frontline check for a warring faction ('allied' or 'hostile').
+ */
+export function isFrontlineForFaction(
+  pilot: Pick<PilotAccount, 'baseStates'>,
+  id: string,
+  faction: 'allied' | 'hostile'
+): boolean {
+  return faction === 'allied'
+    ? isAlliedFrontline(pilot, id)
+    : isHostileFrontline(pilot, id);
+}
+
 function getAlliedIntelExtra(
   pilot: Pick<PilotAccount, 'baseStates'>,
   id: string

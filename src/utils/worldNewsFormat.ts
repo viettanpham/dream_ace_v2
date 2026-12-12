@@ -1,13 +1,18 @@
+import { getActiveMap } from '../data/maps';
 import { LEGACY_SECURITY_BAND_LABELS } from '../engine/baseLifeConfig';
 import { sanitizeWorldTimeConfig } from '../engine/migration';
+import { getNationBuffBaseLabel } from '../engine/nationBuffs';
+import { getAlliedNationName } from '../engine/nationPolicies';
 import { getSectorName } from '../i18n';
 import type { TranslationKey } from '../i18n/en';
 import type {
   BaseLifeSecurityBand,
   Language,
+  NationBuffId,
   WorldNewsEntry,
   WorldTimeConfig,
 } from '../types/game';
+import { getEnemyNationName } from './battleDisplay';
 import { formatWorldDateFull, formatWorldMonthYear } from './worldDateFormat';
 
 export type WorldNewsTranslateFn = (
@@ -460,6 +465,52 @@ export function formatWorldNewsParts(
             hpPct: Number(params.hpPct ?? 0),
             shieldPct: Number(params.shieldPct ?? 0),
           }) + unusedSuffix;
+      }
+      break;
+    }
+    case 'nation_buff': {
+      const rawBuffId = String(params.buffId ?? 'guard');
+      const buffId: NationBuffId =
+        rawBuffId === 'support' ||
+        rawBuffId === 'momentum' ||
+        rawBuffId === 'revenge'
+          ? rawBuffId
+          : 'guard';
+      const buff = getNationBuffBaseLabel(buffId, lang);
+      const isAllied = params.faction !== 'hostile';
+      const nation = isAllied
+        ? String(
+            lang === 'en'
+              ? (params.nationNameEn ?? getAlliedNationName('en'))
+              : (params.nationNameVi ?? getAlliedNationName('vi'))
+          )
+        : String(
+            lang === 'en'
+              ? (params.nationNameEn ??
+                  getEnemyNationName(undefined, undefined, getActiveMap()) ??
+                  t('worldNews.captureFactionHostile'))
+              : (params.nationNameVi ??
+                  getEnemyNationName(undefined, undefined, getActiveMap()) ??
+                  t('worldNews.captureFactionHostile'))
+          );
+      const phase = String(params.phase ?? 'on');
+      const fromRank = Number(params.fromRank ?? 0);
+      const toRank = Number(params.toRank ?? 0);
+      if (phase === 'off') {
+        body = t('worldNews.nationBuff_off', { nation, buff });
+      } else if (phase === 'change') {
+        body = t('worldNews.nationBuff_change', {
+          nation,
+          buff,
+          from: fromRank,
+          to: toRank,
+        });
+      } else {
+        body = t('worldNews.nationBuff_on', {
+          nation,
+          buff,
+          rank: toRank,
+        });
       }
       break;
     }

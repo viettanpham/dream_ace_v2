@@ -2,9 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import { getActiveMap } from '../data/maps';
 import { getEnemyIntelLevel } from '../engine/enemyFaction';
 import { sanitizeNoticeDurationSec } from '../engine/migration';
+import { getNationBuffBaseLabel } from '../engine/nationBuffs';
 import { getSectorName, useI18n } from '../i18n';
 import { useGameStore } from '../store/useGameStore';
-import type { BaseFaction, WorldNewsEntry } from '../types/game';
+import type {
+  BaseFaction,
+  NationBuffId,
+  WorldNewsEntry,
+} from '../types/game';
 import { getBannerBackground } from '../utils/bannerStyle';
 import { getEnemyNationName } from '../utils/battleDisplay';
 
@@ -12,8 +17,13 @@ export const CAPTURE_BANNER_MAX_QUEUED = 5;
 
 export interface CaptureBannerItem {
   key: string;
+  kind?: 'capture' | 'nation_buff';
   sectorId: string;
   winnerFaction: BaseFaction;
+  buffId?: NationBuffId;
+  buffPhase?: 'on' | 'change' | 'off';
+  fromRank?: number;
+  toRank?: number;
 }
 
 function sameNewsEntry(a: WorldNewsEntry, b: WorldNewsEntry): boolean {
@@ -24,7 +34,11 @@ function sameNewsEntry(a: WorldNewsEntry, b: WorldNewsEntry): boolean {
     a.sectorId === b.sectorId &&
     a.otherId === b.otherId &&
     a.params?.winnerFaction === b.params?.winnerFaction &&
-    a.params?.cause === b.params?.cause
+    a.params?.cause === b.params?.cause &&
+    a.params?.buffId === b.params?.buffId &&
+    a.params?.faction === b.params?.faction &&
+    a.params?.phase === b.params?.phase &&
+    a.params?.toRank === b.params?.toRank
   );
 }
 
@@ -92,18 +106,45 @@ export function CaptureBannerWatcher() {
 
     const additions: CaptureBannerItem[] = [];
     for (const entry of appended) {
-      if (entry.kind !== 'capture') continue;
-      seqRef.current += 1;
-      const wfRaw = entry.params?.winnerFaction;
-      const winnerFaction: BaseFaction =
-        wfRaw === 'allied' || wfRaw === 'hostile' || wfRaw === 'neutral'
-          ? wfRaw
-          : 'hostile';
-      additions.push({
-        key: `capture:${entry.day}:${entry.sectorId}:${seqRef.current}`,
-        sectorId: entry.sectorId,
-        winnerFaction,
-      });
+      if (entry.kind === 'capture') {
+        seqRef.current += 1;
+        const wfRaw = entry.params?.winnerFaction;
+        const winnerFaction: BaseFaction =
+          wfRaw === 'allied' || wfRaw === 'hostile' || wfRaw === 'neutral'
+            ? wfRaw
+            : 'hostile';
+        additions.push({
+          key: `capture:${entry.day}:${entry.sectorId}:${seqRef.current}`,
+          kind: 'capture',
+          sectorId: entry.sectorId,
+          winnerFaction,
+        });
+      } else if (entry.kind === 'nation_buff') {
+        seqRef.current += 1;
+        const fRaw = entry.params?.faction;
+        const winnerFaction: BaseFaction =
+          fRaw === 'hostile' ? 'hostile' : 'allied';
+        const rawBuffId = String(entry.params?.buffId ?? 'guard');
+        const buffId: NationBuffId =
+          rawBuffId === 'support' ||
+          rawBuffId === 'momentum' ||
+          rawBuffId === 'revenge'
+            ? rawBuffId
+            : 'guard';
+        const pRaw = String(entry.params?.phase ?? 'on');
+        const buffPhase: 'on' | 'change' | 'off' =
+          pRaw === 'off' || pRaw === 'change' ? pRaw : 'on';
+        additions.push({
+          key: `nation_buff:${entry.day}:${buffId}:${seqRef.current}`,
+          kind: 'nation_buff',
+          sectorId: entry.sectorId ?? '',
+          winnerFaction,
+          buffId,
+          buffPhase,
+          fromRank: Number(entry.params?.fromRank ?? 0),
+          toRank: Number(entry.params?.toRank ?? 0),
+        });
+      }
     }
 
     if (additions.length > 0) {
@@ -143,6 +184,7 @@ export function CaptureBannerWatcher() {
 
   if (isBattleActive || !visibleItem) return null;
 
+  const isNationBuffBanner = visibleItem.kind === 'nation_buff';
   const isOurBanner = visibleItem.winnerFaction === 'allied';
   const ourNationName =
     t('command.overview.vssLeaderSubtitle') || 'Liên Minh VSS';
@@ -152,28 +194,61 @@ export function CaptureBannerWatcher() {
   const nationName = isOurBanner ? ourNationName : enemyNationName;
 
   let sectorName = visibleItem.sectorId;
-  try {
-    sectorName = getSectorName(lang, visibleItem.sectorId);
-  } catch {
-    sectorName = visibleItem.sectorId;
+  if (visibleItem.sectorId) {
+    try {
+      sectorName = getSectorName(lang, visibleItem.sectorId);
+    } catch {
+      sectorName = visibleItem.sectorId;
+    }
   }
 
-  const baseFaction = pilot.baseStates?.[visibleItem.sectorId]?.faction;
-  const intelLevel = getEnemyIntelLevel(pilot, visibleItem.sectorId);
-  const isBaseVisible = baseFaction === 'allied' || intelLevel >= 1;
-
-  const template = t(
-    isOurBanner ? 'captureBanner.alliedWon' : 'captureBanner.enemyWon',
-    {
-      nation: nationName,
-      sector: '__SECTOR__',
-    }
+  const baseFaction = visibleItem.sectorId
+    ? pilot.baseStates?.[visibleItem.sectorId]?.faction
+    : undefined;
+  const intelLevel = visibleItem.sectorId
+    ? getEnemyIntelLevel(pilot, visibleItem.sectorId)
+    : 0;
+  const isBaseVisible = Boolean(
+    visibleItem.sectorId && (baseFaction === 'allied' || intelLevel >= 1)
   );
-  const parts = template.split('__SECTOR__');
-  const iconName = isOurBanner ? 'military_tech' : 'crisis_alert';
+
+  const nationBuffText = isNationBuffBanner
+    ? (() => {
+        const buff = getNationBuffBaseLabel(visibleItem.buffId ?? 'guard', lang);
+        if (visibleItem.buffPhase === 'off') {
+          return t('worldNews.nationBuff_off', { nation: nationName, buff });
+        }
+        if (visibleItem.buffPhase === 'change') {
+          return t('worldNews.nationBuff_change', {
+            nation: nationName,
+            buff,
+            from: visibleItem.fromRank ?? 0,
+            to: visibleItem.toRank ?? 0,
+          });
+        }
+        return t('worldNews.nationBuff_on', {
+          nation: nationName,
+          buff,
+          rank: visibleItem.toRank ?? 1,
+        });
+      })()
+    : '';
+
+  const template = isNationBuffBanner
+    ? ''
+    : t(isOurBanner ? 'captureBanner.alliedWon' : 'captureBanner.enemyWon', {
+        nation: nationName,
+        sector: '__SECTOR__',
+      });
+  const parts = isNationBuffBanner ? [] : template.split('__SECTOR__');
+  const iconName = isNationBuffBanner
+    ? 'shield'
+    : isOurBanner
+      ? 'military_tech'
+      : 'crisis_alert';
 
   const handleBannerClick = () => {
-    if (!isBaseVisible) return;
+    if (!isBaseVisible || !visibleItem.sectorId) return;
     openBaseScreen(null);
     selectSector(visibleItem.sectorId);
     requestMapFocus(visibleItem.sectorId);
@@ -186,6 +261,7 @@ export function CaptureBannerWatcher() {
     <div
       role="status"
       data-testid="capture-banner"
+      data-kind={visibleItem.kind ?? 'capture'}
       data-winner={visibleItem.winnerFaction}
       onClick={isBaseVisible ? handleBannerClick : undefined}
       style={{
@@ -211,18 +287,24 @@ export function CaptureBannerWatcher() {
       </span>
 
       <span className="min-w-0 flex-1 break-words leading-snug">
-        {parts[0]}
-        <span
-          data-testid="capture-banner-sector"
-          className={
-            isBaseVisible
-              ? 'font-bold underline decoration-current/60'
-              : 'font-semibold text-slate-400'
-          }
-        >
-          {sectorName}
-        </span>
-        {parts.slice(1).join(sectorName)}
+        {isNationBuffBanner ? (
+          <span data-testid="capture-banner-nation-buff">{nationBuffText}</span>
+        ) : (
+          <>
+            {parts[0]}
+            <span
+              data-testid="capture-banner-sector"
+              className={
+                isBaseVisible
+                  ? 'font-bold underline decoration-current/60'
+                  : 'font-semibold text-slate-400'
+              }
+            >
+              {sectorName}
+            </span>
+            {parts.slice(1).join(sectorName)}
+          </>
+        )}
         {dismissSec > 0 && remainingSec > 0 && (
           <span
             data-testid="capture-banner-countdown"

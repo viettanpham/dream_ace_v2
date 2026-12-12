@@ -5,6 +5,9 @@ import {
   getBaseFreePeople,
   getBaseGarrisonCap,
   getBaseSupportCap,
+  getEffectiveRecruitCost,
+  getEffectiveSupplyBundleCost,
+  getEffectiveSupportHireCost,
 } from '../../engine/baseEconomy';
 import { sanitizeBaseLifeConfig } from '../../engine/baseLifeConfig';
 import { getBaseModifiers } from '../../engine/baseModifiers';
@@ -18,6 +21,7 @@ import {
   formatGroupReadinessText,
   getGroupReadiness,
 } from '../../engine/gearRecovery';
+import { getSupportRecruitCostPct } from '../../engine/nationBuffs';
 import { getClassName, useI18n } from '../../i18n';
 import type { TranslationKey } from '../../i18n/en';
 import { useGameStore } from '../../store/useGameStore';
@@ -328,7 +332,18 @@ export function BaseForcesTab({
   const garrisonOccupied =
     Math.max(0, Math.floor(life.garrison.ready)) +
     life.garrison.damagedUntil.length;
-  const recruitCost = Math.max(0, Math.round(baseLifeCfg.garrison.recruitCost));
+  const supportRecruitPct = getSupportRecruitCostPct(
+    pilot,
+    'allied',
+    adminConfig.nationBuffs
+  );
+  const recruitCost = getEffectiveRecruitCost(
+    life,
+    sector.baseType,
+    baseLifeCfg,
+    supportRecruitPct,
+    adminConfig.nationBuffs
+  );
 
   const recruitSharedReason = !forcesSwitchOn
     ? t('baseScreen.forces.reasonSwitchOff')
@@ -370,9 +385,12 @@ export function BaseForcesTab({
   const supportOccupied =
     Math.max(0, Math.floor(life.support.ready)) +
     life.support.damagedUntil.length;
-  const supportCost = Math.max(
-    0,
-    Math.round(baseLifeCfg.garrison.supportHireCost)
+  const supportCost = getEffectiveSupportHireCost(
+    life,
+    sector.baseType,
+    baseLifeCfg,
+    supportRecruitPct,
+    adminConfig.nationBuffs
   );
 
   const supportSharedReason = !forcesSwitchOn
@@ -401,7 +419,12 @@ export function BaseForcesTab({
 
   // Section 3: Supply
   const safeSupply = Math.max(0, Math.min(100, Math.round(life.supply)));
-  const supplyCost = Math.max(0, Math.round(baseLifeCfg.supply.buyCostPer10));
+  const supplyCost = getEffectiveSupplyBundleCost(
+    life,
+    sector.baseType,
+    baseLifeCfg,
+    adminConfig.nationBuffs
+  );
   const supplySharedReason = !economySwitchOn
     ? t('baseScreen.forces.reasonSwitchOff')
     : life.supply >= 100

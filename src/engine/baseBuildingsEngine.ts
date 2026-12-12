@@ -9,6 +9,7 @@ import type {
   BaseLifeConfig,
   BaseLifeState,
   BaseType,
+  NationBuffsConfig,
   PilotAccount,
   WorldNewsEntry,
 } from '../types/game';
@@ -24,6 +25,7 @@ import {
   getBaseMk,
   getExpansionBuildingLevel,
 } from './baseTypes';
+import { applyReductionFloor } from './nationBuffs';
 
 export type BuildingCheckReason =
   | 'switch_off'
@@ -43,6 +45,7 @@ export interface CanBuildOptions {
   baseType?: BaseType;
   payer?: BaseEconomyPayer;
   commanderCredits?: number;
+  nationBuffsCfg?: Partial<NationBuffsConfig> | null;
 }
 
 export interface CanBuildResult {
@@ -244,7 +247,7 @@ export function canBuild(
     0,
     Math.round(
       buildCostPct !== 0
-        ? rawCost * Math.max(0, 1 + buildCostPct / 100)
+        ? applyReductionFloor(rawCost, buildCostPct, options?.nationBuffsCfg)
         : rawCost
     )
   );
@@ -261,7 +264,13 @@ export function canBuild(
     buildTimePct !== 0
       ? Math.max(
           1,
-          Math.round(discountedDays * Math.max(0, 1 + buildTimePct / 100))
+          Math.round(
+            applyReductionFloor(
+              discountedDays,
+              buildTimePct,
+              options?.nationBuffsCfg
+            )
+          )
         )
       : discountedDays;
 
@@ -324,7 +333,10 @@ export function startBaseBuild(
   payer: BaseEconomyPayer,
   rawCfg?: Partial<BaseLifeConfig> | null,
   dayOverride?: number,
-  options?: { allowAnyFaction?: boolean }
+  options?: {
+    allowAnyFaction?: boolean;
+    nationBuffsCfg?: Partial<NationBuffsConfig> | null;
+  }
 ): BaseBuildActionResult {
   const cfg = sanitizeBaseLifeConfig(rawCfg);
   if (!cfg.switches.buildings) {
@@ -353,6 +365,7 @@ export function startBaseBuild(
     baseType: node.baseType,
     payer,
     commanderCredits: pilot.credits,
+    nationBuffsCfg: options?.nationBuffsCfg,
   });
   if (!check.ok) {
     return {

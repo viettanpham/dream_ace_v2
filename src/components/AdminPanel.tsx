@@ -30,6 +30,7 @@ import { MapPackAdminBlock } from './admin/MapPackAdminBlock';
 import { WorldClockAdminBlock } from './admin/WorldClockAdminBlock';
 import { WorldGenAdminBlock } from './admin/WorldGenAdminBlock';
 import { BaseBuffsAdminBlock } from './admin/BaseBuffsAdminBlock';
+import { NationBuffsAdminBlock } from './admin/NationBuffsAdminBlock';
 import { BaseSiegeAdminBlock } from './admin/BaseSiegeAdminBlock';
 import { BaseTypesAdminBlock } from './admin/BaseTypesAdminBlock';
 import { StarterEventAdminBlock } from './admin/StarterEventAdminBlock';
@@ -6124,6 +6125,19 @@ export function AdminPanel() {
                   <BaseBuffsAdminBlock
                     adminConfig={adminConfig}
                     adminUpdateConfig={adminUpdateConfig}
+                    onFlash={flash}
+                  />
+                </AdminSection>
+
+                <AdminSection
+                  id="campaign-nation-buffs"
+                  title={t('admin.campaignSection.nationBuffs.title')}
+                  description={t('admin.campaignSection.nationBuffs.desc')}
+                >
+                  <NationBuffsAdminBlock
+                    adminConfig={adminConfig}
+                    adminUpdateConfig={adminUpdateConfig}
+                    t={t}
                     onFlash={flash}
                   />
                 </AdminSection>

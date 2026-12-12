@@ -318,6 +318,13 @@ import {
 } from './nationInbox';
 import { sanitizePilotNationPolicies } from './nationPolicies';
 import {
+  cloneNationBuffsConfig,
+  DEFAULT_NATION_BUFFS_CONFIG,
+  sanitizeNationBuffsConfig,
+  sanitizePilotNationBuffs,
+  sanitizeRevengeStreak,
+} from './nationBuffs';
+import {
   initEnemyFactionState,
   sanitizePilotEnemyFaction,
   sanitizePilotEnemyManagers,
@@ -1164,6 +1171,7 @@ export function createDefaultAdminConfig(): AdminConfig {
     forceCommit: cloneForceCommitConfig(DEFAULT_FORCE_COMMIT_CONFIG),
     gearRecovery: cloneGearRecoveryConfig(DEFAULT_GEAR_RECOVERY_CONFIG),
     autoMissions: cloneAutoMissionsConfig(DEFAULT_AUTO_MISSIONS_CONFIG),
+    nationBuffs: cloneNationBuffsConfig(DEFAULT_NATION_BUFFS_CONFIG),
     buffCards: cloneBuffCardsConfig(DEFAULT_BUFF_CARDS_CONFIG),
     npcBuffCards: cloneNpcBuffCardsConfig(DEFAULT_NPC_BUFF_CARDS_CONFIG),
     voice: cloneVoiceConfig(),
@@ -2480,6 +2488,7 @@ export function migrateSaveData(
     forceCommit: sanitizeForceCommitConfig(rawAdmin.forceCommit),
     gearRecovery: sanitizeGearRecoveryConfig(rawAdmin.gearRecovery),
     autoMissions: sanitizeAutoMissionsConfig(rawAdmin.autoMissions),
+    nationBuffs: sanitizeNationBuffsConfig(rawAdmin.nationBuffs),
     buffCards: sanitizeBuffCardsConfig(rawAdmin.buffCards),
     npcBuffCards: sanitizeNpcBuffCardsConfig(rawAdmin.npcBuffCards),
     voice: sanitizeVoiceConfig(rawAdmin.voice as AdminConfig['voice']),
@@ -3222,6 +3231,14 @@ export function migrateSaveData(
       rawPilot.nationPolicies,
       adminConfig.nation
     );
+    const sanitizedNationBuffs = sanitizePilotNationBuffs(
+      rawPilot.nationBuffs,
+      adminConfig.nationBuffs
+    );
+    const sanitizedRevengeStreak = sanitizeRevengeStreak(
+      rawPilot.revengeStreak,
+      adminConfig.nationBuffs
+    );
     const enemyFactionSeed =
       adminConfig.mapPack?.worldSeed ??
       adminConfig.mapPack?.mapId ??
@@ -3342,6 +3359,12 @@ export function migrateSaveData(
         : {}),
       ...(sanitizedNationPolicies !== undefined
         ? { nationPolicies: sanitizedNationPolicies }
+        : {}),
+      ...(sanitizedNationBuffs !== undefined
+        ? { nationBuffs: sanitizedNationBuffs }
+        : {}),
+      ...(sanitizedRevengeStreak !== undefined
+        ? { revengeStreak: sanitizedRevengeStreak }
         : {}),
       ...(sanitizedEnemyFaction !== undefined
         ? { enemyFaction: sanitizedEnemyFaction }
