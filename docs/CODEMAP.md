@@ -1465,3 +1465,9 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/components/admin/NationBuffsAdminBlock.tsx + src/components/AdminPanel.tsx — BR-15 NEW collapsed `AdminSection id="campaign-nation-buffs"` with live examples under every numeric field
 - src/i18n/vi.ts + src/i18n/en.ts — BR-15 added `nationBuffs.*`, `news.nationBuff*`, and `admin.nationBuffs.*` strings
 - src/engine/__tests__/nationBuffsBr15.test.tsx — BR-15 NEW 5 tests (a–e: Thủ vệ Thủ đô, Hỗ trợ Quốc gia, Khí thế, Phục thù + auto-run ignore, 10% global floor)
+- src/types/game.ts — INBOX-FIX-1 optional `NationInboxItem.{resolvedDay,resolvedChoice,resolvedPayer}` fields (save v16 unchanged)
+- src/engine/nationInbox.ts — INBOX-FIX-1 `resolveInboxItem()` / `expireInbox()` store `resolvedDay`/`resolvedChoice`/`resolvedPayer` & `sanitizePilotNationInbox()` preserves optional fields
+- src/components/command/CommandReadOnlyContext.tsx — INBOX-FIX-1 optional `isCommander` field on `CommandReadOnlyContextValue`
+- src/components/command/CommandInboxTab.tsx — INBOX-FIX-1 `council_policy` open card (`parseCouncilPolicyItem`, risk/A→B/Được-Mất/votes/deadline/conflict/2 buttons), subsidy `"Nguồn chi"` payer selector (`commander` only when commander), and single-open clickable history (`expandedClosedId`)
+- src/i18n/vi.ts + src/i18n/en.ts — INBOX-FIX-1 symmetric `command.inbox.*` policy card, payer selector (`Nguồn chi`), and history detail strings
+- src/components/__tests__/inboxFix1.test.tsx — INBOX-FIX-1 NEW 5 UI tests (a–e: policy card, subsidy selector, non-commander hides Ví chỉ huy, commander_wallet approve, clickable history toggle & Kết quả)

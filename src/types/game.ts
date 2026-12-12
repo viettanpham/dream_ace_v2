@@ -1866,6 +1866,9 @@ export interface NationInboxItem {
   councilAmount?: number;
   status: NationInboxStatus;
   resolvedBy?: NationInboxResolvedBy;
+  resolvedDay?: number;
+  resolvedChoice?: NationInboxChoice;
+  resolvedPayer?: ManagerActionPayer;
 }
 
 export interface PilotNationInboxState {

@@ -61,6 +61,18 @@ const VALID_RESOLVED_BY: ReadonlySet<NationInboxResolvedBy> = new Set([
   'system',
 ]);
 
+const VALID_INBOX_CHOICES: ReadonlySet<NationInboxChoice> = new Set([
+  'approve',
+  'partial',
+  'commander_wallet',
+  'reject',
+]);
+
+const VALID_INBOX_PAYERS: ReadonlySet<ManagerActionPayer> = new Set([
+  'nation',
+  'commander',
+]);
+
 const VALID_LEDGER_KINDS: ReadonlySet<NationLedgerKind> = new Set([
   'income',
   'subsidy_auto',
@@ -288,6 +300,18 @@ export function sanitizePilotNationInbox(
       it.payload && typeof it.payload === 'object' && !Array.isArray(it.payload)
         ? { ...(it.payload as Record<string, unknown>) }
         : undefined;
+    const resolvedDay =
+      typeof it.resolvedDay === 'number' && Number.isFinite(it.resolvedDay)
+        ? Math.max(0, Math.floor(it.resolvedDay))
+        : undefined;
+    const resolvedChoice =
+      it.resolvedChoice && VALID_INBOX_CHOICES.has(it.resolvedChoice)
+        ? it.resolvedChoice
+        : undefined;
+    const resolvedPayer =
+      it.resolvedPayer && VALID_INBOX_PAYERS.has(it.resolvedPayer)
+        ? it.resolvedPayer
+        : undefined;
 
     seen.add(id);
     cleaned.push({
@@ -304,6 +328,9 @@ export function sanitizePilotNationInbox(
       ...(councilAmount !== undefined ? { councilAmount } : {}),
       status,
       ...(resolvedBy !== undefined ? { resolvedBy } : {}),
+      ...(resolvedDay !== undefined ? { resolvedDay } : {}),
+      ...(resolvedChoice !== undefined ? { resolvedChoice } : {}),
+      ...(resolvedPayer !== undefined ? { resolvedPayer } : {}),
     });
   }
 
@@ -518,10 +545,22 @@ export function resolveInboxItem(
     }
   }
 
+  const resolvedPayer: ManagerActionPayer | undefined =
+    effectiveChoice === 'reject'
+      ? undefined
+      : effectiveChoice === 'commander_wallet' || payer === 'commander'
+        ? 'commander'
+        : payer === 'nation' || item.kind === 'subsidy'
+          ? 'nation'
+          : undefined;
+
   const updatedItem: NationInboxItem = {
     ...item,
     status: nextStatus,
     resolvedBy,
+    resolvedDay: day,
+    resolvedChoice: effectiveChoice,
+    ...(resolvedPayer !== undefined ? { resolvedPayer } : {}),
   };
   const nextRawItems = [...(nextPilot.nationInbox?.items ?? items)];
   const targetIdx = nextRawItems.findIndex((i) => i.id === id);
@@ -584,6 +623,7 @@ export function expireInbox(
                 ...i,
                 status: 'expired' as const,
                 resolvedBy: 'system' as const,
+                resolvedDay: safeDay,
               }
             : i
         ),
@@ -618,6 +658,7 @@ export function expireInbox(
                 ...i,
                 status: 'expired' as const,
                 resolvedBy: 'system' as const,
+                resolvedDay: safeDay,
               }
             : i
         ),
