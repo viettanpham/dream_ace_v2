@@ -4222,6 +4222,8 @@ export const EN_TRANSLATIONS = {
   'eventUi.chipText': '{count} events',
   'eventUi.panelTitle': 'Active Events',
   'eventUi.upcomingTitle': 'Upcoming',
+  'eventUi.activeSectionTitle': 'Active ({count})',
+  'eventUi.upcomingSectionTitle': 'Upcoming ({count})',
   'eventUi.noneActive': 'No active events right now.',
   'eventUi.remainingCombats': '{n} battles left',
   'eventUi.remainingTime': '{time} left',

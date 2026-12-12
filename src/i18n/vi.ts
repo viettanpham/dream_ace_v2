@@ -4226,6 +4226,8 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'eventUi.chipText': '{count} sự kiện',
   'eventUi.panelTitle': 'Sự kiện đang diễn ra',
   'eventUi.upcomingTitle': 'Sắp diễn ra',
+  'eventUi.activeSectionTitle': 'Đang diễn ra ({count})',
+  'eventUi.upcomingSectionTitle': 'Sắp diễn ra ({count})',
   'eventUi.noneActive': 'Hiện không có sự kiện nào đang chạy.',
   'eventUi.remainingCombats': 'còn {n} trận',
   'eventUi.remainingTime': 'còn {time}',
