@@ -1495,3 +1495,8 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/components/base/BaseBuildingsTab.tsx — BASE-UI-2b added `getBuildDialogDescription()` & `mo_rong` fallback replacing `"—"` / unclear lines with plain descriptions + examples
 - src/i18n/vi.ts + src/i18n/en.ts — BASE-UI-2b added symmetric `baseScreen.forces.fillPct*`, `map.autoRun.noReadyGearDisabled`, `baseScreen.missions.history.*`, and `baseScreen.buildings.desc.*`
 - src/components/__tests__/baseUi2b.test.tsx — BASE-UI-2b NEW 5 tests (1–5: fillPct clamp+skip, 70% floor + getForceCommitView, auto disabled at 0 ready + Ta N, history keeps 10, building desc keys + dialog)
+- src/components/base/BaseLocationMiniMap.tsx — BASE-UI-2c NEW inline SVG mini map (fixed `viewBox` width 560, centre box `"Căn cứ này · <phe>"`, up to 6 nearest directional neighbours w/ dashed fighting lanes, >=44px phone tap targets opening `BaseInfoDialog`, `"và N căn cứ khác"`, hint + `[Xem trên bản đồ]`)
+- src/components/base/BaseOverviewTab.tsx — BASE-UI-2c replaced chip row in `locationCardEl` with `<BaseLocationMiniMap />`
+- src/components/command/BaseInfoDialog.tsx — BASE-UI-2c closed `BaseScreen` via `openBaseScreen(null)` in `handleViewOnMap()` and used `z-[60]` when `!inBattle`
+- src/i18n/vi.ts + src/i18n/en.ts — BASE-UI-2c added symmetric `baseScreen.overview.miniMap*` strings
+- src/components/__tests__/baseUi2c.test.tsx — BASE-UI-2c NEW 5 tests (1–5: centre box, neighbour boxes/state text, fighting dashed lane, click opens BaseInfoDialog, >6 shows `"và N căn cứ khác"`)

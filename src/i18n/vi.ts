@@ -5352,6 +5352,15 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'baseScreen.overview.factionShort.neutral': 'Trung lập',
   'baseScreen.overview.fightingTag': 'đang giao tranh',
   'baseScreen.overview.hopCount': '{hop} chặng',
+  'baseScreen.overview.miniMapThisBase': 'Căn cứ này · {faction}',
+  'baseScreen.overview.miniMapThisBaseFighting':
+    'Căn cứ này · {faction} · {fighting}',
+  'baseScreen.overview.miniMapNeighbourMeta': '{faction} · {hop}',
+  'baseScreen.overview.miniMapNeighbourMetaFighting':
+    '{faction} · {hop} · {fighting}',
+  'baseScreen.overview.miniMapMore': 'và {count} căn cứ khác',
+  'baseScreen.overview.miniMapHint': 'Bấm vào một căn cứ để xem thông tin',
+  'baseScreen.overview.miniMapAria': 'Bản đồ vị trí thu nhỏ của {name}',
   'baseScreen.overview.summaryForces':
     'Lực lượng: đồn trú {occupied}/{cap} · sẵn sàng {ready} · đang sửa {repairing}',
   'baseScreen.overview.summaryAuto': 'Nhiệm vụ tự động: {detail}',

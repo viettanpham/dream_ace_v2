@@ -5351,6 +5351,15 @@ export const EN_TRANSLATIONS = {
   'baseScreen.overview.factionShort.neutral': 'Neutral',
   'baseScreen.overview.fightingTag': 'fighting',
   'baseScreen.overview.hopCount': '{hop} hops',
+  'baseScreen.overview.miniMapThisBase': 'This base · {faction}',
+  'baseScreen.overview.miniMapThisBaseFighting':
+    'This base · {faction} · {fighting}',
+  'baseScreen.overview.miniMapNeighbourMeta': '{faction} · {hop}',
+  'baseScreen.overview.miniMapNeighbourMetaFighting':
+    '{faction} · {hop} · {fighting}',
+  'baseScreen.overview.miniMapMore': 'and {count} more bases',
+  'baseScreen.overview.miniMapHint': 'Click a base to view details',
+  'baseScreen.overview.miniMapAria': 'Mini location map for {name}',
   'baseScreen.overview.summaryForces':
     'Forces: garrison {occupied}/{cap} · ready {ready} · repairing {repairing}',
   'baseScreen.overview.summaryAuto': 'Auto missions: {detail}',

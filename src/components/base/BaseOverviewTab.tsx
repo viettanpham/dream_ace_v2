@@ -31,7 +31,6 @@ import { getBaseModifiers } from '../../engine/baseModifiers';
 import { getBaseBuffView } from '../../engine/baseBuffs';
 import {
   getSectorFaction,
-  isContested,
   neighbours,
 } from '../../engine/frontline';
 import { getBaseManagers } from '../../engine/managers';
@@ -50,6 +49,7 @@ import { formatWorldDuration } from '../../utils/worldClockView';
 import { NewsLineContent } from '../NewsLineContent';
 import { PilotThumbImage, useRosterThumbLookup } from '../library/PilotThumbImage';
 import { BaseBuffList } from './BaseBuffList';
+import { BaseLocationMiniMap } from './BaseLocationMiniMap';
 
 export interface BaseOverviewTabProps {
   sector: SectorDefinition;
@@ -237,10 +237,7 @@ export function BaseOverviewTab({
       hopById.set(id, grp.hop);
     }
   }
-  const locationIds = [
-    sector.id,
-    ...neighbours(sector.id).filter((id) => id !== sector.id),
-  ];
+  const neighbourIds = neighbours(sector.id).filter((id) => id !== sector.id);
 
   const handleViewOnMap = () => {
     openBaseScreen(null);
@@ -348,75 +345,17 @@ export function BaseOverviewTab({
       data-testid="base-overview-location-card"
       className="rounded-lg border border-slate-800 bg-[#0D1320] p-4 space-y-3 min-w-0"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-          {t('baseScreen.overview.locationHeading')}
-        </h2>
-        <button
-          type="button"
-          data-testid="base-overview-view-map"
-          onClick={handleViewOnMap}
-          className="min-h-[44px] md:min-h-[34px] px-3 py-1.5 rounded border border-sky-500/50 bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 text-xs font-semibold cursor-pointer whitespace-nowrap"
-        >
-          {t('command.dialog.viewOnMap')}
-        </button>
-      </div>
+      <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+        {t('baseScreen.overview.locationHeading')}
+      </h2>
 
-      <div
-        data-testid="base-overview-location-chips"
-        className="flex flex-wrap items-center gap-2 min-w-0"
-      >
-        {locationIds.map((id) => {
-          const isCurrent = id === sector.id;
-          const bs = pilot.baseStates?.[id];
-          const faction = getSectorFaction(pilot, id);
-          const factionText = t(
-            `baseScreen.overview.factionShort.${faction}` as TranslationKey
-          );
-          const isFighting = Boolean(bs?.underAttack) || isContested(pilot, id);
-          const hop = hopById.get(id) ?? -1;
-          const hopText =
-            hop >= 0 ? t('baseScreen.overview.hopCount', { hop }) : '—';
-          return (
-            <span
-              key={id}
-              data-testid={`base-overview-location-chip-${id}`}
-              className={`inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded border px-2.5 py-1.5 text-xs min-w-0 break-words ${
-                isCurrent
-                  ? 'border-sky-400/70 bg-sky-500/10 text-slate-100 font-semibold'
-                  : 'border-slate-700/90 bg-slate-950/75 text-slate-200'
-              }`}
-            >
-              <span className="truncate max-w-full">
-                {getSectorName(lang, id)}
-              </span>
-              {isCurrent && (
-                <span className="text-sky-300 font-normal">
-                  ({t('baseScreen.overview.currentTag')})
-                </span>
-              )}
-              <span className="text-slate-600" aria-hidden="true">
-                ·
-              </span>
-              <span className="text-slate-300">{factionText}</span>
-              {isFighting && (
-                <>
-                  <span className="text-slate-600" aria-hidden="true">
-                    ·
-                  </span>
-                  <span className="text-rose-300 font-semibold">
-                    {t('baseScreen.overview.fightingTag')}
-                  </span>
-                </>
-              )}
-              <span className="text-slate-600" aria-hidden="true">
-                ·
-              </span>
-              <span className="font-mono-nums text-slate-400">{hopText}</span>
-            </span>
-          );
-        })}
-      </div>
+      <BaseLocationMiniMap
+        sector={sector}
+        pilot={pilot}
+        neighbourIds={neighbourIds}
+        hopById={hopById}
+        onViewOnMap={handleViewOnMap}
+      />
 
       <div
         data-testid="base-overview-summary"

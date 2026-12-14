@@ -41,6 +41,7 @@ export function BaseInfoDialog({ sectorId, onClose }: BaseInfoDialogProps) {
   const setActiveTab = useGameStore((s) => s.setActiveTab);
   const selectSector = useGameStore((s) => s.selectSector);
   const requestMapFocus = useGameStore((s) => s.requestMapFocus);
+  const openBaseScreen = useGameStore((s) => s.openBaseScreen);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -282,6 +283,7 @@ export function BaseInfoDialog({ sectorId, onClose }: BaseInfoDialogProps) {
   const handleViewOnMap = () => {
     if (!visible || inBattle) return;
     onClose();
+    openBaseScreen(null);
     setActiveTab('map');
     selectSector(sectorId);
     requestMapFocus(sectorId);
@@ -289,7 +291,7 @@ export function BaseInfoDialog({ sectorId, onClose }: BaseInfoDialogProps) {
 
   return (
     <div
-      className={`fixed inset-0 ${inBattle ? 'z-[90]' : 'z-40'} bg-black/75 flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-x-hidden`}
+      className={`fixed inset-0 ${inBattle ? 'z-[90]' : 'z-[60]'} bg-black/75 flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-x-hidden`}
       role="dialog"
       aria-modal="true"
       aria-labelledby="base-info-title"
