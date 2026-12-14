@@ -7734,5 +7734,25 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.nationBuffs.revenge.sideExpPct': 'EXP đồng đội phe ta mỗi bậc (%)',
   'admin.nationBuffs.revenge.sideExpPctEx':
     'Ví dụ: +{val}% mỗi bậc -> tại R{max} đơn vị phe ta nhận +{total}% EXP.',
+
+  // BR-18a: VSS regular fleets
+  'fleets.role.defend': 'Thủ',
+  'fleets.role.assault': 'Công',
+  'fleets.role.patrol': 'Tuần tra',
+  'fleets.role.pirate': 'Cướp',
+  'fleets.role.reserve': 'Dự bị',
+  'fleets.flagship.cruiser': 'Tuần dương hạm',
+  'fleets.flagship.battleship': 'Thiết giáp hạm',
+  'fleets.flagship.carrier': 'Tàu sân bay',
+  'fleets.status.capital': 'Đóng quân tại thủ đô',
+  'fleets.status.moving': 'Đang hành quân → {base} (còn {days} ngày)',
+  'fleets.status.atBase': 'Đang ở căn cứ {base}',
+  'fleets.status.inBattle': 'Đang trong trận tại {base}',
+  'fleets.baseRoleLabel': 'Hạm đội {role} VSS-{base}',
+  'fleets.pool.title': 'Kho hạm đội thủ đô',
+  'fleets.pool.cap': 'Giới hạn kho',
+  'fleets.pool.inFleets': 'Trong hạm đội',
+  'fleets.pool.reserve': 'Dự bị thủ đô',
 };
+
 

@@ -1,0 +1,1530 @@
+import { getMapNodeById, getMapNodes } from '../data/maps';
+import type {
+  AdminConfig,
+  BaseFaction,
+  BaseLifeGarrisonState,
+  CombatUnit,
+  Fleet,
+  FleetFaction,
+  FleetFlagshipConfig,
+  FleetRole,
+  FleetStatus,
+  FleetsConfig,
+  ForceCommitColumnId,
+  ForceCommitRow,
+  Language,
+  PilotAccount,
+  PilotFleetsState,
+} from '../types/game';
+import { getBaseMk } from './baseTypes';
+import { getSectorFaction, neighbours } from './frontline';
+import {
+  computeEffectiveGearRepairDays,
+  getGroupReadiness,
+  recordDestroyedInPool,
+  recoverPoolForDay,
+  sanitizeGearRecoveryConfig,
+  sanitizeRecoveryPool,
+} from './gearRecovery';
+import { getSupportRepairTimePct } from './nationBuffs';
+
+export const FLEETS_MAX_NUM = 999_999_999;
+
+export const DEFAULT_FLEET_NAME_POOL_VSS: readonly string[] = [
+  'Phoenix',
+  'Hope',
+  'LightSpeed',
+  'Rescue',
+  'Vanguard',
+  'Sniper',
+  'Aegis',
+  'Valkyrie',
+  'Nova',
+  'Tempest',
+  'Guardian',
+  'Comet',
+  'Aurora',
+  'Bastion',
+];
+
+export const DEFAULT_FLEET_NAME_POOL_ENEMY: readonly string[] = [
+  'Abyss',
+  'Eclipse',
+  'Shade',
+  'Reaper',
+  'Hollow',
+  'Wraith',
+  'Vortex',
+  'Obsidian',
+  'Dread',
+  'Phantom',
+  'Ruin',
+  'Scourge',
+  'Onyx',
+  'Blight',
+];
+
+export const DEFAULT_FLEET_FLAGSHIPS: readonly FleetFlagshipConfig[] = [
+  {
+    id: 'cruiser',
+    nameVi: 'Tuần dương hạm',
+    nameEn: 'Cruiser',
+    gearCap: 20,
+    hpPct: 0,
+    defPct: 0,
+    repairSpeedPct: 0,
+    extraDaysPerHop: 0,
+  },
+  {
+    id: 'battleship',
+    nameVi: 'Thiết giáp hạm',
+    nameEn: 'Battleship',
+    gearCap: 20,
+    hpPct: 10,
+    defPct: 5,
+    repairSpeedPct: 0,
+    extraDaysPerHop: 1,
+  },
+  {
+    id: 'carrier',
+    nameVi: 'Tàu sân bay',
+    nameEn: 'Carrier',
+    gearCap: 30,
+    hpPct: 0,
+    defPct: -5,
+    repairSpeedPct: 25,
+    extraDaysPerHop: 0,
+  },
+];
+
+export const DEFAULT_FLEET_MISSION_PCT: ForceCommitRow = {
+  defend: 100,
+  assault: 30,
+  patrol: 30,
+  pirate: 20,
+};
+
+export const DEFAULT_FLEETS_CONFIG: FleetsConfig = {
+  switchOn: true,
+  startFleets: 5,
+  startGearPerFleet: 20,
+  capitalPoolBase: 100,
+  capitalPoolPerMk: 20,
+  travelDaysPerHop: 3,
+  flagshipChangeDays: 5,
+  namePoolVss: [...DEFAULT_FLEET_NAME_POOL_VSS],
+  namePoolEnemy: [...DEFAULT_FLEET_NAME_POOL_ENEMY],
+  flagships: DEFAULT_FLEET_FLAGSHIPS.map((f) => ({ ...f })),
+};
+
+const VALID_ROLES = new Set<FleetRole>([
+  'defend',
+  'assault',
+  'patrol',
+  'pirate',
+  'reserve',
+]);
+const VALID_STATUSES = new Set<FleetStatus>([
+  'capital',
+  'moving',
+  'at_base',
+  'in_battle',
+]);
+
+function clampInt(
+  val: unknown,
+  fallback: number,
+  min = 0,
+  max = FLEETS_MAX_NUM
+): number {
+  if (typeof val !== 'number' || !Number.isFinite(val)) return fallback;
+  return Math.max(min, Math.min(max, Math.floor(val)));
+}
+
+function clampSignedNum(
+  val: unknown,
+  fallback: number,
+  min = -100,
+  max = FLEETS_MAX_NUM
+): number {
+  if (typeof val !== 'number' || !Number.isFinite(val)) return fallback;
+  return Math.max(min, Math.min(max, val));
+}
+
+function clampPct(val: unknown, fallback: number): number {
+  if (typeof val !== 'number' || !Number.isFinite(val)) return fallback;
+  return Math.max(0, Math.min(100, Math.round(val)));
+}
+
+export function cloneFleetsConfig(
+  cfg: FleetsConfig = DEFAULT_FLEETS_CONFIG
+): FleetsConfig {
+  return {
+    switchOn: cfg.switchOn,
+    startFleets: cfg.startFleets,
+    startGearPerFleet: cfg.startGearPerFleet,
+    capitalPoolBase: cfg.capitalPoolBase,
+    capitalPoolPerMk: cfg.capitalPoolPerMk,
+    travelDaysPerHop: cfg.travelDaysPerHop,
+    flagshipChangeDays: cfg.flagshipChangeDays,
+    namePoolVss: [...cfg.namePoolVss],
+    namePoolEnemy: [...cfg.namePoolEnemy],
+    flagships: cfg.flagships.map((f) => ({ ...f })),
+  };
+}
+
+export function sanitizeFleetsConfig(
+  raw?: Partial<FleetsConfig> | null
+): FleetsConfig {
+  const def = DEFAULT_FLEETS_CONFIG;
+  if (!raw || typeof raw !== 'object') {
+    return cloneFleetsConfig(def);
+  }
+
+  const sanitizeNamePool = (arr: unknown, fallback: readonly string[]): string[] => {
+    if (!Array.isArray(arr)) return [...fallback];
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const item of arr) {
+      if (typeof item !== 'string') continue;
+      const clean = item.trim();
+      if (!clean || seen.has(clean.toLowerCase())) continue;
+      seen.add(clean.toLowerCase());
+      out.push(clean);
+    }
+    return out.length > 0 ? out : [...fallback];
+  };
+
+  let flagships: FleetFlagshipConfig[];
+  if (Array.isArray(raw.flagships) && raw.flagships.length > 0) {
+    const seen = new Set<string>();
+    flagships = [];
+    for (const row of raw.flagships) {
+      if (!row || typeof row !== 'object') continue;
+      const id = typeof row.id === 'string' ? row.id.trim() : '';
+      if (!id || seen.has(id)) continue;
+      seen.add(id);
+      const base = DEFAULT_FLEET_FLAGSHIPS.find((d) => d.id === id);
+      flagships.push({
+        id,
+        nameVi:
+          typeof row.nameVi === 'string' && row.nameVi.trim().length > 0
+            ? row.nameVi.trim()
+            : base?.nameVi ?? id,
+        ...(typeof row.nameEn === 'string' && row.nameEn.trim().length > 0
+          ? { nameEn: row.nameEn.trim() }
+          : base?.nameEn
+          ? { nameEn: base.nameEn }
+          : {}),
+        gearCap: clampInt(row.gearCap, base?.gearCap ?? 20, 1),
+        hpPct: clampSignedNum(row.hpPct, base?.hpPct ?? 0, -90, 999),
+        defPct: clampSignedNum(row.defPct, base?.defPct ?? 0, -90, 999),
+        repairSpeedPct: clampSignedNum(
+          row.repairSpeedPct,
+          base?.repairSpeedPct ?? 0,
+          -90,
+          100
+        ),
+        extraDaysPerHop: clampInt(row.extraDaysPerHop, base?.extraDaysPerHop ?? 0, 0),
+      });
+    }
+    if (flagships.length === 0) {
+      flagships = DEFAULT_FLEET_FLAGSHIPS.map((f) => ({ ...f }));
+    }
+  } else {
+    flagships = DEFAULT_FLEET_FLAGSHIPS.map((f) => ({ ...f }));
+  }
+
+  return {
+    switchOn: raw.switchOn !== undefined ? Boolean(raw.switchOn) : def.switchOn,
+    startFleets: clampInt(raw.startFleets, def.startFleets, 0),
+    startGearPerFleet: clampInt(raw.startGearPerFleet, def.startGearPerFleet, 0),
+    capitalPoolBase: clampInt(raw.capitalPoolBase, def.capitalPoolBase, 0),
+    capitalPoolPerMk: clampInt(raw.capitalPoolPerMk, def.capitalPoolPerMk, 0),
+    travelDaysPerHop: clampInt(raw.travelDaysPerHop, def.travelDaysPerHop, 0),
+    flagshipChangeDays: clampInt(raw.flagshipChangeDays, def.flagshipChangeDays, 0),
+    namePoolVss: sanitizeNamePool(raw.namePoolVss, def.namePoolVss),
+    namePoolEnemy: sanitizeNamePool(raw.namePoolEnemy, def.namePoolEnemy),
+    flagships,
+  };
+}
+
+export function getFlagshipConfig(
+  flagshipId: string | null | undefined,
+  cfg?: Partial<FleetsConfig> | null
+): FleetFlagshipConfig {
+  const safe = sanitizeFleetsConfig(cfg);
+  return (
+    safe.flagships.find((f) => f.id === flagshipId) ??
+    safe.flagships[0] ??
+    DEFAULT_FLEET_FLAGSHIPS[0]
+  );
+}
+
+export function getFleetShortName(name: string): string {
+  const clean = name.trim();
+  const stripped = clean.replace(/^(VSS|Void)-/i, '').trim();
+  return stripped.length > 0 ? stripped : clean;
+}
+
+export function formatFleetNamePrefix(faction: FleetFaction): string {
+  return faction === 'ally' ? 'VSS-' : 'Void-';
+}
+
+export function fleetTotalGear(fleet: Pick<Fleet, 'pool'>): number {
+  return (
+    Math.max(0, Math.floor(fleet.pool.ready)) +
+    (Array.isArray(fleet.pool.damagedUntil) ? fleet.pool.damagedUntil.length : 0)
+  );
+}
+
+export function getCapitalSectorIdForFaction(
+  pilot: Pick<PilotAccount, 'baseStates'> | null | undefined,
+  faction: FleetFaction
+): string | null {
+  const targetBaseFaction: BaseFaction = faction === 'ally' ? 'allied' : 'hostile';
+  const nodes = getMapNodes();
+  const capitals = nodes.filter((n) => n.baseType === 'capital');
+  const heldCapital = capitals.find((c) => {
+    const f = pilot?.baseStates?.[c.id]?.faction ?? c.initialFaction;
+    return f === targetBaseFaction;
+  });
+  if (heldCapital) return heldCapital.id;
+  const initialCapital = capitals.find((c) => c.initialFaction === targetBaseFaction);
+  return initialCapital?.id ?? capitals[0]?.id ?? nodes[0]?.id ?? null;
+}
+
+export function getCapitalMkForFaction(
+  pilot: Pick<PilotAccount, 'baseStates'> | null | undefined,
+  faction: FleetFaction
+): number {
+  const capitalId = getCapitalSectorIdForFaction(pilot, faction);
+  if (!capitalId) return 0;
+  return getBaseMk(pilot?.baseStates?.[capitalId]?.life);
+}
+
+export function getCapitalPoolCap(
+  pilot: Pick<PilotAccount, 'baseStates'> | null | undefined,
+  faction: FleetFaction,
+  cfg?: Partial<FleetsConfig> | null
+): number {
+  const safe = sanitizeFleetsConfig(cfg);
+  const mk = getCapitalMkForFaction(pilot, faction);
+  return Math.max(0, safe.capitalPoolBase + safe.capitalPoolPerMk * mk);
+}
+
+function pickUniqueFleetName(
+  faction: FleetFaction,
+  usedNames: Set<string>,
+  cfg: FleetsConfig,
+  rng: () => number,
+  preferredRaw?: string
+): string {
+  const prefix = formatFleetNamePrefix(faction);
+  if (preferredRaw && preferredRaw.trim().length > 0) {
+    const trimmed = preferredRaw.trim();
+    const withPrefix = /^(VSS|Void)-/i.test(trimmed)
+      ? trimmed
+      : `${prefix}${trimmed}`;
+    if (!usedNames.has(withPrefix.toLowerCase())) {
+      usedNames.add(withPrefix.toLowerCase());
+      return withPrefix;
+    }
+  }
+  const pool = faction === 'ally' ? cfg.namePoolVss : cfg.namePoolEnemy;
+  const candidates = pool
+    .map((n) => `${prefix}${n}`)
+    .filter((full) => !usedNames.has(full.toLowerCase()));
+  if (candidates.length > 0) {
+    const idx = Math.min(
+      candidates.length - 1,
+      Math.max(0, Math.floor(rng() * candidates.length))
+    );
+    const chosen = candidates[idx];
+    usedNames.add(chosen.toLowerCase());
+    return chosen;
+  }
+  const baseName = pool[0] ?? 'Fleet';
+  let suffix = 2;
+  while (suffix < 10_000) {
+    const candidate = `${prefix}${baseName}-${suffix}`;
+    if (!usedNames.has(candidate.toLowerCase())) {
+      usedNames.add(candidate.toLowerCase());
+      return candidate;
+    }
+    suffix += 1;
+  }
+  return `${prefix}${baseName}-${Date.now()}`;
+}
+
+export function createInitialPilotFleets(
+  pilot: Pick<PilotAccount, 'baseStates'> | null | undefined,
+  rawCfg?: Partial<FleetsConfig> | null,
+  rng: () => number = Math.random
+): PilotFleetsState {
+  const cfg = sanitizeFleetsConfig(rawCfg);
+  const defaultFlagship = cfg.flagships[0]?.id ?? 'cruiser';
+  const defaultCap = cfg.flagships[0]?.gearCap ?? 20;
+
+  const buildFaction = (faction: FleetFaction): { fleets: Fleet[]; reserve: number; cap: number } => {
+    const capitalId = getCapitalSectorIdForFaction(pilot, faction) ?? '';
+    const cap = getCapitalPoolCap(pilot, faction, cfg);
+    const usedNames = new Set<string>();
+    const fleets: Fleet[] = [];
+    let remainingPool = cap;
+
+    for (let i = 0; i < cfg.startFleets; i++) {
+      const gearHere = Math.min(
+        remainingPool,
+        defaultCap,
+        Math.max(0, cfg.startGearPerFleet)
+      );
+      remainingPool = Math.max(0, remainingPool - gearHere);
+      const name = pickUniqueFleetName(faction, usedNames, cfg, rng);
+      fleets.push({
+        id: `fleet_${faction}_${i + 1}`,
+        name,
+        faction,
+        flagship: defaultFlagship,
+        role: 'reserve',
+        status: 'capital',
+        locationId: capitalId,
+        pool: {
+          ready: gearHere,
+          damagedUntil: [],
+          restUntil: [],
+        },
+        missionPct: { ...DEFAULT_FLEET_MISSION_PCT },
+        autoOrders: true,
+        admiralId: null,
+      });
+    }
+
+    return { fleets, reserve: remainingPool, cap };
+  };
+
+  const allyInit = buildFaction('ally');
+  const enemyInit = buildFaction('enemy');
+  return {
+    ally: allyInit.fleets,
+    enemy: enemyInit.fleets,
+    reserve: {
+      ally: allyInit.reserve,
+      enemy: enemyInit.reserve,
+    },
+    lastPoolCap: {
+      ally: allyInit.cap,
+      enemy: enemyInit.cap,
+    },
+  };
+}
+
+function sanitizeSingleFleet(
+  raw: unknown,
+  faction: FleetFaction,
+  fallbackLocationId: string,
+  cfg: FleetsConfig
+): Fleet | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const obj = raw as Record<string, unknown>;
+  const id =
+    typeof obj.id === 'string' && obj.id.trim().length > 0
+      ? obj.id.trim()
+      : `fleet_${faction}_${Math.random().toString(36).slice(2, 8)}`;
+  const name =
+    typeof obj.name === 'string' && obj.name.trim().length > 0
+      ? obj.name.trim()
+      : `${formatFleetNamePrefix(faction)}Fleet`;
+  const flagship =
+    typeof obj.flagship === 'string' &&
+    cfg.flagships.some((f) => f.id === obj.flagship)
+      ? obj.flagship
+      : cfg.flagships[0]?.id ?? 'cruiser';
+  const role: FleetRole = VALID_ROLES.has(obj.role as FleetRole)
+    ? (obj.role as FleetRole)
+    : 'reserve';
+  const status: FleetStatus = VALID_STATUSES.has(obj.status as FleetStatus)
+    ? (obj.status as FleetStatus)
+    : 'capital';
+  const locationId =
+    typeof obj.locationId === 'string' && obj.locationId.trim().length > 0
+      ? obj.locationId.trim()
+      : fallbackLocationId;
+  const targetId =
+    typeof obj.targetId === 'string' && obj.targetId.trim().length > 0
+      ? obj.targetId.trim()
+      : undefined;
+  const etaDay =
+    typeof obj.etaDay === 'number' && Number.isFinite(obj.etaDay)
+      ? Math.max(0, Math.floor(obj.etaDay))
+      : undefined;
+  const rawPct =
+    obj.missionPct && typeof obj.missionPct === 'object'
+      ? (obj.missionPct as Partial<ForceCommitRow>)
+      : undefined;
+  const missionPct: ForceCommitRow = {
+    defend: clampPct(rawPct?.defend, DEFAULT_FLEET_MISSION_PCT.defend),
+    assault: clampPct(rawPct?.assault, DEFAULT_FLEET_MISSION_PCT.assault),
+    patrol: clampPct(rawPct?.patrol, DEFAULT_FLEET_MISSION_PCT.patrol),
+    pirate: clampPct(rawPct?.pirate, DEFAULT_FLEET_MISSION_PCT.pirate),
+  };
+  const pool = sanitizeRecoveryPool(obj.pool);
+  const autoOrders = obj.autoOrders !== undefined ? Boolean(obj.autoOrders) : true;
+  const admiralId =
+    typeof obj.admiralId === 'string' && obj.admiralId.trim().length > 0
+      ? obj.admiralId.trim()
+      : null;
+  const flagshipChangeUntil =
+    typeof obj.flagshipChangeUntil === 'number' &&
+    Number.isFinite(obj.flagshipChangeUntil)
+      ? Math.max(0, Math.floor(obj.flagshipChangeUntil))
+      : undefined;
+  const pendingFlagship =
+    typeof obj.pendingFlagship === 'string' &&
+    cfg.flagships.some((f) => f.id === obj.pendingFlagship)
+      ? obj.pendingFlagship
+      : undefined;
+  const preBattleStatus =
+    obj.preBattleStatus === 'capital' || obj.preBattleStatus === 'at_base'
+      ? obj.preBattleStatus
+      : undefined;
+
+  return {
+    id,
+    name,
+    faction,
+    flagship,
+    role,
+    status,
+    locationId,
+    ...(targetId !== undefined ? { targetId } : {}),
+    ...(etaDay !== undefined ? { etaDay } : {}),
+    pool,
+    missionPct,
+    autoOrders,
+    admiralId,
+    ...(flagshipChangeUntil !== undefined ? { flagshipChangeUntil } : {}),
+    ...(pendingFlagship !== undefined ? { pendingFlagship } : {}),
+    ...(preBattleStatus !== undefined ? { preBattleStatus } : {}),
+  };
+}
+
+export function sanitizePilotFleets(
+  raw: unknown,
+  pilot?: Pick<PilotAccount, 'baseStates'> | null,
+  rawCfg?: Partial<FleetsConfig> | null,
+  rng: () => number = Math.random
+): PilotFleetsState {
+  const cfg = sanitizeFleetsConfig(rawCfg);
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return createInitialPilotFleets(pilot, cfg, rng);
+  }
+  const obj = raw as Record<string, unknown>;
+  const allyCapital = getCapitalSectorIdForFaction(pilot, 'ally') ?? '';
+  const enemyCapital = getCapitalSectorIdForFaction(pilot, 'enemy') ?? '';
+  const allyList = Array.isArray(obj.ally)
+    ? obj.ally
+        .map((f) => sanitizeSingleFleet(f, 'ally', allyCapital, cfg))
+        .filter((f): f is Fleet => f !== null)
+    : [];
+  const enemyList = Array.isArray(obj.enemy)
+    ? obj.enemy
+        .map((f) => sanitizeSingleFleet(f, 'enemy', enemyCapital, cfg))
+        .filter((f): f is Fleet => f !== null)
+    : [];
+  const rawReserve =
+    obj.reserve && typeof obj.reserve === 'object'
+      ? (obj.reserve as Record<string, unknown>)
+      : {};
+  const allyInFleets = allyList.reduce((s, f) => s + fleetTotalGear(f), 0);
+  const enemyInFleets = enemyList.reduce((s, f) => s + fleetTotalGear(f), 0);
+  const allyCap = getCapitalPoolCap(pilot, 'ally', cfg);
+  const enemyCap = getCapitalPoolCap(pilot, 'enemy', cfg);
+
+  const allyReserve = clampInt(
+    rawReserve.ally,
+    Math.max(0, allyCap - allyInFleets),
+    0
+  );
+  const enemyReserve = clampInt(
+    rawReserve.enemy,
+    Math.max(0, enemyCap - enemyInFleets),
+    0
+  );
+
+  const rawLastCap =
+    obj.lastPoolCap && typeof obj.lastPoolCap === 'object'
+      ? (obj.lastPoolCap as Record<string, unknown>)
+      : {};
+  const lastAllyCap = clampInt(
+    rawLastCap.ally,
+    Math.max(allyCap, allyInFleets + allyReserve),
+    0
+  );
+  const lastEnemyCap = clampInt(
+    rawLastCap.enemy,
+    Math.max(enemyCap, enemyInFleets + enemyReserve),
+    0
+  );
+
+  return {
+    ally: allyList,
+    enemy: enemyList,
+    reserve: {
+      ally: allyReserve,
+      enemy: enemyReserve,
+    },
+    lastPoolCap: {
+      ally: lastAllyCap,
+      enemy: lastEnemyCap,
+    },
+  };
+}
+
+/**
+ * Ensures `pilot.fleets` exists and applies free reserve growth whenever a faction's
+ * capital pool cap rises (e.g. capital MK upgraded from MK-0 to MK-I -> reserve +20).
+ */
+export function syncCapitalFleetPoolForCapGrowth(
+  pilot: PilotAccount,
+  rawCfg?: Partial<FleetsConfig> | null,
+  rng: () => number = Math.random
+): PilotAccount {
+  const cfg = sanitizeFleetsConfig(rawCfg);
+  const baseFleets = pilot.fleets
+    ? pilot.fleets
+    : createInitialPilotFleets(pilot, cfg, rng);
+
+  let changed = !pilot.fleets;
+  const nextReserve = { ...baseFleets.reserve };
+  const prevCaps = baseFleets.lastPoolCap ?? {
+    ally:
+      baseFleets.ally.reduce((s, f) => s + fleetTotalGear(f), 0) +
+      baseFleets.reserve.ally,
+    enemy:
+      baseFleets.enemy.reduce((s, f) => s + fleetTotalGear(f), 0) +
+      baseFleets.reserve.enemy,
+  };
+  const nextLastCaps = { ...prevCaps };
+
+  for (const faction of ['ally', 'enemy'] as const) {
+    const capNow = getCapitalPoolCap(pilot, faction, cfg);
+    if (capNow > nextLastCaps[faction]) {
+      const diff = capNow - nextLastCaps[faction];
+      nextReserve[faction] = Math.max(0, nextReserve[faction] + diff);
+      nextLastCaps[faction] = capNow;
+      changed = true;
+    }
+  }
+
+  if (!changed) return pilot;
+  return {
+    ...pilot,
+    fleets: {
+      ...baseFleets,
+      reserve: nextReserve,
+      lastPoolCap: nextLastCaps,
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// ITEM 2: Travel Helper & Fleet Actions
+// ---------------------------------------------------------------------------
+
+/**
+ * Simple BFS hop count from `fromSectorId` to `targetSectorId` through own bases (not captured).
+ * Returns `null` if unreachable or if target is not owned by the faction.
+ */
+export function computeFleetTravelHops(
+  pilot: PilotAccount,
+  faction: FleetFaction,
+  fromSectorId: string,
+  targetSectorId: string
+): number | null {
+  const ownBaseFaction: BaseFaction = faction === 'ally' ? 'allied' : 'hostile';
+  if (getSectorFaction(pilot, targetSectorId) !== ownBaseFaction) {
+    return null;
+  }
+  if (fromSectorId === targetSectorId) return 0;
+
+  const visited = new Set<string>([fromSectorId]);
+  const queue: Array<{ id: string; dist: number }> = [{ id: fromSectorId, dist: 0 }];
+
+  while (queue.length > 0) {
+    const cur = queue.shift()!;
+    for (const nb of neighbours(cur.id)) {
+      if (visited.has(nb)) continue;
+      if (getSectorFaction(pilot, nb) !== ownBaseFaction) continue;
+      if (nb === targetSectorId) {
+        return cur.dist + 1;
+      }
+      visited.add(nb);
+      queue.push({ id: nb, dist: cur.dist + 1 });
+    }
+  }
+  return null;
+}
+
+export function computeFleetTravelDays(
+  hops: number,
+  flagshipId: string,
+  rawCfg?: Partial<FleetsConfig> | null
+): number {
+  const cfg = sanitizeFleetsConfig(rawCfg);
+  const fs = getFlagshipConfig(flagshipId, cfg);
+  const safeHops = Math.max(0, Math.floor(hops));
+  return safeHops * Math.max(0, cfg.travelDaysPerHop + fs.extraDaysPerHop);
+}
+
+export interface FleetActionResult {
+  ok: boolean;
+  reason?: string;
+  pilot: PilotAccount;
+  fleet?: Fleet;
+}
+
+function findFleetInState(
+  fleets: PilotFleetsState,
+  fleetId: string
+): { faction: FleetFaction; index: number; fleet: Fleet } | null {
+  const allyIdx = fleets.ally.findIndex((f) => f.id === fleetId);
+  if (allyIdx >= 0) return { faction: 'ally', index: allyIdx, fleet: fleets.ally[allyIdx] };
+  const enemyIdx = fleets.enemy.findIndex((f) => f.id === fleetId);
+  if (enemyIdx >= 0) return { faction: 'enemy', index: enemyIdx, fleet: fleets.enemy[enemyIdx] };
+  return null;
+}
+
+function updateFleetInPilot(
+  pilot: PilotAccount,
+  faction: FleetFaction,
+  fleetId: string,
+  updater: (f: Fleet) => Fleet
+): { pilot: PilotAccount; fleet: Fleet | undefined } {
+  const state = pilot.fleets;
+  if (!state) return { pilot, fleet: undefined };
+  let updated: Fleet | undefined;
+  const list = state[faction].map((f) => {
+    if (f.id !== fleetId) return f;
+    updated = updater(f);
+    return updated;
+  });
+  if (!updated) return { pilot, fleet: undefined };
+  return {
+    pilot: {
+      ...pilot,
+      fleets: {
+        ...state,
+        [faction]: list,
+      },
+    },
+    fleet: updated,
+  };
+}
+
+export function createFleet(
+  pilot: PilotAccount,
+  faction: FleetFaction,
+  opts: { name?: string; flagship?: string; gearFromReserve?: number } = {},
+  rawCfg?: Partial<FleetsConfig> | null,
+  rng: () => number = Math.random
+): FleetActionResult {
+  const cfg = sanitizeFleetsConfig(rawCfg);
+  const synced = syncCapitalFleetPoolForCapGrowth(pilot, cfg, rng);
+  const fleetsState = synced.fleets!;
+  const capitalId = getCapitalSectorIdForFaction(synced, faction);
+  if (!capitalId) {
+    return { ok: false, reason: 'no_capital', pilot: synced };
+  }
+  const fs = getFlagshipConfig(opts.flagship, cfg);
+  const wantGear = clampInt(opts.gearFromReserve, 0, 0);
+  if (wantGear > fleetsState.reserve[faction]) {
+    return { ok: false, reason: 'insufficient_reserve', pilot: synced };
+  }
+  if (wantGear > fs.gearCap) {
+    return { ok: false, reason: 'exceeds_flagship_cap', pilot: synced };
+  }
+
+  const usedNames = new Set(
+    fleetsState[faction].map((f) => f.name.toLowerCase())
+  );
+  const name = pickUniqueFleetName(faction, usedNames, cfg, rng, opts.name);
+  const newFleet: Fleet = {
+    id: `fleet_${faction}_${Date.now().toString(36)}_${Math.floor(rng() * 10000)}`,
+    name,
+    faction,
+    flagship: fs.id,
+    role: 'reserve',
+    status: 'capital',
+    locationId: capitalId,
+    pool: {
+      ready: wantGear,
+      damagedUntil: [],
+      restUntil: [],
+    },
+    missionPct: { ...DEFAULT_FLEET_MISSION_PCT },
+    autoOrders: true,
+    admiralId: null,
+  };
+
+  return {
+    ok: true,
+    fleet: newFleet,
+    pilot: {
+      ...synced,
+      fleets: {
+        ...fleetsState,
+        [faction]: [...fleetsState[faction], newFleet],
+        reserve: {
+          ...fleetsState.reserve,
+          [faction]: fleetsState.reserve[faction] - wantGear,
+        },
+      },
+    },
+  };
+}
+
+export function moveGear(
+  pilot: PilotAccount,
+  faction: FleetFaction,
+  from: 'reserve' | string,
+  to: 'reserve' | string,
+  amount: number,
+  rawCfg?: Partial<FleetsConfig> | null
+): FleetActionResult {
+  const cfg = sanitizeFleetsConfig(rawCfg);
+  const synced = syncCapitalFleetPoolForCapGrowth(pilot, cfg);
+  const fleetsState = synced.fleets!;
+  const n = Math.floor(amount);
+  if (!Number.isFinite(n) || n <= 0) {
+    return { ok: false, reason: 'invalid_amount', pilot: synced };
+  }
+  if (from === to) {
+    return { ok: false, reason: 'same_endpoint', pilot: synced };
+  }
+
+  let nextReserve = fleetsState.reserve[faction];
+  const nextList = fleetsState[faction].map((f) => ({
+    ...f,
+    pool: {
+      ready: f.pool.ready,
+      damagedUntil: [...f.pool.damagedUntil],
+      restUntil: [...(f.pool.restUntil ?? f.pool.damagedUntil)],
+    },
+  }));
+
+  const fromFleet =
+    from === 'reserve' ? null : nextList.find((f) => f.id === from) ?? null;
+  const toFleet =
+    to === 'reserve' ? null : nextList.find((f) => f.id === to) ?? null;
+
+  if (from !== 'reserve' && !fromFleet) {
+    return { ok: false, reason: 'source_not_found', pilot: synced };
+  }
+  if (to !== 'reserve' && !toFleet) {
+    return { ok: false, reason: 'target_not_found', pilot: synced };
+  }
+  if (fromFleet && (fromFleet.status === 'moving' || fromFleet.status === 'in_battle')) {
+    return { ok: false, reason: 'source_busy', pilot: synced };
+  }
+  if (toFleet && (toFleet.status === 'moving' || toFleet.status === 'in_battle')) {
+    return { ok: false, reason: 'target_busy', pilot: synced };
+  }
+
+  if (from === 'reserve') {
+    if (nextReserve < n) {
+      return { ok: false, reason: 'insufficient_reserve', pilot: synced };
+    }
+  } else if (fromFleet!.pool.ready < n) {
+    return { ok: false, reason: 'insufficient_ready_gear', pilot: synced };
+  }
+
+  if (toFleet) {
+    const fs = getFlagshipConfig(toFleet.flagship, cfg);
+    const totalAfter = fleetTotalGear(toFleet) + n;
+    if (totalAfter > fs.gearCap) {
+      return { ok: false, reason: 'exceeds_flagship_cap', pilot: synced };
+    }
+  }
+
+  if (from === 'reserve') {
+    nextReserve -= n;
+  } else {
+    fromFleet!.pool.ready -= n;
+  }
+  if (to === 'reserve') {
+    nextReserve += n;
+  } else {
+    toFleet!.pool.ready += n;
+  }
+
+  return {
+    ok: true,
+    fleet: toFleet ?? fromFleet ?? undefined,
+    pilot: {
+      ...synced,
+      fleets: {
+        ...fleetsState,
+        [faction]: nextList,
+        reserve: {
+          ...fleetsState.reserve,
+          [faction]: nextReserve,
+        },
+      },
+    },
+  };
+}
+
+export function renameFleet(
+  pilot: PilotAccount,
+  fleetId: string,
+  newName: string
+): FleetActionResult {
+  const synced = syncCapitalFleetPoolForCapGrowth(pilot);
+  const found = findFleetInState(synced.fleets!, fleetId);
+  if (!found) return { ok: false, reason: 'not_found', pilot: synced };
+  const clean = newName.trim();
+  if (!clean) return { ok: false, reason: 'empty_name', pilot: synced };
+  const duplicate = synced.fleets![found.faction].some(
+    (f) => f.id !== fleetId && f.name.toLowerCase() === clean.toLowerCase()
+  );
+  if (duplicate) return { ok: false, reason: 'duplicate_name', pilot: synced };
+
+  const res = updateFleetInPilot(synced, found.faction, fleetId, (f) => ({
+    ...f,
+    name: clean,
+  }));
+  return { ok: true, pilot: res.pilot, fleet: res.fleet };
+}
+
+export function setRole(
+  pilot: PilotAccount,
+  fleetId: string,
+  role: FleetRole
+): FleetActionResult {
+  const synced = syncCapitalFleetPoolForCapGrowth(pilot);
+  const found = findFleetInState(synced.fleets!, fleetId);
+  if (!found) return { ok: false, reason: 'not_found', pilot: synced };
+  if (!VALID_ROLES.has(role)) return { ok: false, reason: 'invalid_role', pilot: synced };
+
+  const res = updateFleetInPilot(synced, found.faction, fleetId, (f) => ({
+    ...f,
+    role,
+  }));
+  return { ok: true, pilot: res.pilot, fleet: res.fleet };
+}
+
+export function setMissionPct(
+  pilot: PilotAccount,
+  fleetId: string,
+  patch: Partial<ForceCommitRow>
+): FleetActionResult {
+  const synced = syncCapitalFleetPoolForCapGrowth(pilot);
+  const found = findFleetInState(synced.fleets!, fleetId);
+  if (!found) return { ok: false, reason: 'not_found', pilot: synced };
+
+  const res = updateFleetInPilot(synced, found.faction, fleetId, (f) => ({
+    ...f,
+    missionPct: {
+      defend: clampPct(patch.defend, f.missionPct.defend),
+      assault: clampPct(patch.assault, f.missionPct.assault),
+      patrol: clampPct(patch.patrol, f.missionPct.patrol),
+      pirate: clampPct(patch.pirate, f.missionPct.pirate),
+    },
+  }));
+  return { ok: true, pilot: res.pilot, fleet: res.fleet };
+}
+
+export function setAutoOrders(
+  pilot: PilotAccount,
+  fleetId: string,
+  autoOrders: boolean
+): FleetActionResult {
+  const synced = syncCapitalFleetPoolForCapGrowth(pilot);
+  const found = findFleetInState(synced.fleets!, fleetId);
+  if (!found) return { ok: false, reason: 'not_found', pilot: synced };
+
+  const res = updateFleetInPilot(synced, found.faction, fleetId, (f) => ({
+    ...f,
+    autoOrders: Boolean(autoOrders),
+  }));
+  return { ok: true, pilot: res.pilot, fleet: res.fleet };
+}
+
+/**
+ * Changes flagship of a fleet. ONLY allowed while the fleet is at its capital.
+ * Takes `flagshipChangeDays` (default 5); fleet stays at capital meanwhile.
+ */
+export function changeFlagship(
+  pilot: PilotAccount,
+  fleetId: string,
+  newFlagshipId: string,
+  currentDay?: number,
+  rawCfg?: Partial<FleetsConfig> | null
+): FleetActionResult {
+  const cfg = sanitizeFleetsConfig(rawCfg);
+  const synced = syncCapitalFleetPoolForCapGrowth(pilot, cfg);
+  const found = findFleetInState(synced.fleets!, fleetId);
+  if (!found) return { ok: false, reason: 'not_found', pilot: synced };
+  const fleet = found.fleet;
+  const capitalId = getCapitalSectorIdForFaction(synced, found.faction);
+  if (fleet.status !== 'capital' || (capitalId && fleet.locationId !== capitalId)) {
+    return { ok: false, reason: 'must_be_at_capital', pilot: synced };
+  }
+  const targetFs = cfg.flagships.find((f) => f.id === newFlagshipId);
+  if (!targetFs) {
+    return { ok: false, reason: 'invalid_flagship', pilot: synced };
+  }
+  if (fleet.flagship === targetFs.id && !fleet.pendingFlagship) {
+    return { ok: false, reason: 'same_flagship', pilot: synced };
+  }
+
+  const today = Math.max(
+    0,
+    Math.floor(currentDay ?? synced.worldClock?.worldDay ?? 0)
+  );
+  const days = Math.max(0, Math.floor(cfg.flagshipChangeDays));
+  if (days === 0) {
+    const res = updateFleetInPilot(synced, found.faction, fleetId, (f) => ({
+      ...f,
+      flagship: targetFs.id,
+      flagshipChangeUntil: undefined,
+      pendingFlagship: undefined,
+    }));
+    return { ok: true, pilot: res.pilot, fleet: res.fleet };
+  }
+
+  const res = updateFleetInPilot(synced, found.faction, fleetId, (f) => ({
+    ...f,
+    status: 'capital',
+    pendingFlagship: targetFs.id,
+    flagshipChangeUntil: today + days,
+  }));
+  return { ok: true, pilot: res.pilot, fleet: res.fleet };
+}
+
+/**
+ * Orders a fleet to move to `targetSectorId` with `role`.
+ * Travel time = hops * (travelDaysPerHop + flagship.extraDaysPerHop) through own bases.
+ * Moving fleets cannot fight.
+ */
+export function orderMove(
+  pilot: PilotAccount,
+  fleetId: string,
+  targetSectorId: string,
+  role: FleetRole,
+  currentDay?: number,
+  rawCfg?: Partial<FleetsConfig> | null
+): FleetActionResult {
+  const cfg = sanitizeFleetsConfig(rawCfg);
+  const synced = syncCapitalFleetPoolForCapGrowth(pilot, cfg);
+  const found = findFleetInState(synced.fleets!, fleetId);
+  if (!found) return { ok: false, reason: 'not_found', pilot: synced };
+  const fleet = found.fleet;
+  if (fleet.status === 'in_battle') {
+    return { ok: false, reason: 'in_battle', pilot: synced };
+  }
+  if (fleet.status === 'moving') {
+    return { ok: false, reason: 'already_moving', pilot: synced };
+  }
+  if (fleet.flagshipChangeUntil !== undefined) {
+    return { ok: false, reason: 'changing_flagship', pilot: synced };
+  }
+  if (!VALID_ROLES.has(role)) {
+    return { ok: false, reason: 'invalid_role', pilot: synced };
+  }
+
+  const hops = computeFleetTravelHops(
+    synced,
+    found.faction,
+    fleet.locationId,
+    targetSectorId
+  );
+  if (hops === null) {
+    return { ok: false, reason: 'unreachable', pilot: synced };
+  }
+
+  const capitalId = getCapitalSectorIdForFaction(synced, found.faction);
+  if (hops === 0) {
+    const res = updateFleetInPilot(synced, found.faction, fleetId, (f) => ({
+      ...f,
+      role,
+      status: targetSectorId === capitalId ? 'capital' : 'at_base',
+      targetId: undefined,
+      etaDay: undefined,
+    }));
+    return { ok: true, pilot: res.pilot, fleet: res.fleet };
+  }
+
+  const today = Math.max(
+    0,
+    Math.floor(currentDay ?? synced.worldClock?.worldDay ?? 0)
+  );
+  const travelDays = computeFleetTravelDays(hops, fleet.flagship, cfg);
+  const res = updateFleetInPilot(synced, found.faction, fleetId, (f) => ({
+    ...f,
+    role,
+    status: 'moving',
+    targetId: targetSectorId,
+    etaDay: today + travelDays,
+  }));
+  return { ok: true, pilot: res.pilot, fleet: res.fleet };
+}
+
+/**
+ * Daily world tick for all fleets:
+ * 1. Syncs capital pool cap growth (free reserve increase when capital MK rises).
+ * 2. Recovers repaired/rested GEAR in each fleet's pool (BR-11).
+ * 3. Completes finished flagship changes (`day >= flagshipChangeUntil`).
+ * 4. Completes finished fleet travel (`day >= etaDay`) -> arrives `at_base` (or `capital`) with its role.
+ */
+export function tickFleetsForDay(
+  pilot: PilotAccount,
+  currentDay: number,
+  adminConfig?: Partial<AdminConfig> | null
+): PilotAccount {
+  const cfg = sanitizeFleetsConfig(adminConfig?.fleets);
+  const synced = syncCapitalFleetPoolForCapGrowth(pilot, cfg);
+  const state = synced.fleets;
+  if (!state) return synced;
+
+  const safeDay = Math.max(0, Math.floor(currentDay));
+  let changed = synced !== pilot;
+  const nextReserve = { ...state.reserve };
+
+  const processFaction = (faction: FleetFaction): Fleet[] => {
+    const capitalId = getCapitalSectorIdForFaction(synced, faction);
+    const ownBaseFaction: BaseFaction = faction === 'ally' ? 'allied' : 'hostile';
+    return state[faction].map((fleet) => {
+      let next = fleet;
+
+      // 1. BR-11 daily pool recovery
+      const recoveredPool = recoverPoolForDay(next.pool, safeDay);
+      if (recoveredPool !== next.pool) {
+        next = { ...next, pool: recoveredPool };
+        changed = true;
+      }
+
+      // 2. Flagship change completion
+      if (
+        next.flagshipChangeUntil !== undefined &&
+        safeDay >= next.flagshipChangeUntil
+      ) {
+        const nextFlagship = next.pendingFlagship ?? next.flagship;
+        const fs = getFlagshipConfig(nextFlagship, cfg);
+        let nextPool = next.pool;
+        const overflow = Math.max(0, fleetTotalGear(next) - fs.gearCap);
+        if (overflow > 0 && nextPool.ready > 0) {
+          const returnToReserve = Math.min(nextPool.ready, overflow);
+          nextPool = { ...nextPool, ready: nextPool.ready - returnToReserve };
+          nextReserve[faction] += returnToReserve;
+        }
+        next = {
+          ...next,
+          flagship: nextFlagship,
+          pool: nextPool,
+          flagshipChangeUntil: undefined,
+          pendingFlagship: undefined,
+        };
+        changed = true;
+      }
+
+      // 3. Movement arrival
+      if (
+        next.status === 'moving' &&
+        next.etaDay !== undefined &&
+        safeDay >= next.etaDay
+      ) {
+        const dest = next.targetId ?? capitalId ?? next.locationId;
+        const destStillOwned =
+          dest.length > 0 && getSectorFaction(synced, dest) === ownBaseFaction;
+        const finalLoc = destStillOwned ? dest : capitalId ?? next.locationId;
+        const nextStatus: FleetStatus =
+          finalLoc === capitalId ? 'capital' : 'at_base';
+        next = {
+          ...next,
+          locationId: finalLoc,
+          status: nextStatus,
+          targetId: undefined,
+          etaDay: undefined,
+        };
+        changed = true;
+      }
+
+      return next;
+    });
+  };
+
+  const nextAlly = processFaction('ally');
+  const nextEnemy = processFaction('enemy');
+  if (!changed) return pilot;
+  return {
+    ...synced,
+    fleets: {
+      ...state,
+      ally: nextAlly,
+      enemy: nextEnemy,
+      reserve: nextReserve,
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// ITEM 3: Battle Participation & Post-Battle Settlement Helpers
+// ---------------------------------------------------------------------------
+
+/**
+ * Returns fleets of `faction` stationed at `sectorId` that can join battle force commit:
+ * - status must be 'at_base' OR 'capital' (moving / in_battle fleets NEVER fight).
+ */
+export function getEligibleFleetsForSector(
+  pilot: Pick<PilotAccount, 'baseStates' | 'fleets'>,
+  faction: FleetFaction,
+  sectorId: string,
+  rawCfg?: Partial<FleetsConfig> | null
+): Fleet[] {
+  const cfg = sanitizeFleetsConfig(rawCfg);
+  if (!cfg.switchOn) return [];
+  const list = pilot.fleets?.[faction];
+  if (!Array.isArray(list) || list.length === 0) return [];
+  return list.filter(
+    (f) =>
+      f.locationId === sectorId &&
+      (f.status === 'at_base' || f.status === 'capital') &&
+      Math.max(0, Math.floor(f.pool.ready)) > 0
+  );
+}
+
+export function findFleetById(
+  pilot: Pick<PilotAccount, 'fleets'> | null | undefined,
+  fleetId: string | null | undefined
+): Fleet | null {
+  if (!pilot?.fleets || !fleetId) return null;
+  return (
+    pilot.fleets.ally.find((f) => f.id === fleetId) ??
+    pilot.fleets.enemy.find((f) => f.id === fleetId) ??
+    null
+  );
+}
+
+/**
+ * Marks participating fleets as `'in_battle'` while preserving their pre-battle status
+ * (`'capital'` or `'at_base'`) so battle end restores it accurately.
+ */
+export function markFleetsInBattle(
+  pilot: PilotAccount,
+  fleetIds: readonly string[]
+): PilotAccount {
+  if (!pilot.fleets || fleetIds.length === 0) return pilot;
+  const idSet = new Set(fleetIds);
+  let changed = false;
+
+  const markList = (list: Fleet[]): Fleet[] =>
+    list.map((f) => {
+      if (!idSet.has(f.id)) return f;
+      if (f.status !== 'capital' && f.status !== 'at_base') return f;
+      changed = true;
+      return {
+        ...f,
+        preBattleStatus: f.status,
+        status: 'in_battle',
+      };
+    });
+
+  const nextAlly = markList(pilot.fleets.ally);
+  const nextEnemy = markList(pilot.fleets.enemy);
+  if (!changed) return pilot;
+  return {
+    ...pilot,
+    fleets: {
+      ...pilot.fleets,
+      ally: nextAlly,
+      enemy: nextEnemy,
+    },
+  };
+}
+
+export interface FleetBattleLossSummary {
+  pilot: PilotAccount;
+  damagedByFleetId: Record<string, number>;
+}
+
+/**
+ * Settles fleet status (`in_battle` -> restored `'capital'`/`'at_base'`) and records
+ * destroyed fleet GEAR into each fleet's own BR-11 pool (carrier `repairSpeedPct` shortens repair).
+ */
+export function settlePostBattleFleetLosses(
+  pilot: PilotAccount,
+  units: readonly CombatUnit[],
+  currentDay: number,
+  adminConfig?: Partial<AdminConfig> | null,
+  fleetIdsInBattle?: readonly string[]
+): FleetBattleLossSummary {
+  if (!pilot.fleets) {
+    return { pilot, damagedByFleetId: {} };
+  }
+  const fleetsCfg = sanitizeFleetsConfig(adminConfig?.fleets);
+  const recoveryCfg = sanitizeGearRecoveryConfig(adminConfig?.gearRecovery);
+  const safeDay = Math.max(0, Math.floor(currentDay));
+
+  const deadByFleet = new Map<string, number>();
+  const touchedFleetIds = new Set<string>(fleetIdsInBattle ?? []);
+  for (const u of units) {
+    if (u.forceGroup !== 'fleet' || !u.fleetId) continue;
+    touchedFleetIds.add(u.fleetId);
+    if (!u.alive) {
+      deadByFleet.set(u.fleetId, (deadByFleet.get(u.fleetId) ?? 0) + 1);
+    }
+  }
+
+  if (touchedFleetIds.size === 0) {
+    return { pilot, damagedByFleetId: {} };
+  }
+
+  const damagedByFleetId: Record<string, number> = {};
+  let changed = false;
+
+  const settleList = (faction: FleetFaction, list: Fleet[]): Fleet[] => {
+    const capitalId = getCapitalSectorIdForFaction(pilot, faction);
+    const nationFaction: 'allied' | 'hostile' = faction === 'ally' ? 'allied' : 'hostile';
+    const nationRepairPct = getSupportRepairTimePct(
+      pilot,
+      nationFaction,
+      adminConfig?.nationBuffs
+    );
+    return list.map((fleet) => {
+      if (!touchedFleetIds.has(fleet.id) && fleet.status !== 'in_battle') {
+        return fleet;
+      }
+      const dead = deadByFleet.get(fleet.id) ?? 0;
+      let nextPool = fleet.pool;
+
+      if (dead > 0 && recoveryCfg.switchOn) {
+        const fs = getFlagshipConfig(fleet.flagship, fleetsCfg);
+        const effectiveRepairDays = computeEffectiveGearRepairDays(
+          recoveryCfg.repairDays,
+          0,
+          fs.repairSpeedPct,
+          nationRepairPct,
+          adminConfig?.nationBuffs
+        );
+        const repairUntilDay = safeDay + effectiveRepairDays;
+        const restUntilDay = safeDay + recoveryCfg.pilotRestDays;
+        const res = recordDestroyedInPool(
+          nextPool,
+          dead,
+          repairUntilDay,
+          restUntilDay
+        );
+        if (res.affected > 0) {
+          nextPool = res.pool;
+          damagedByFleetId[fleet.id] = res.affected;
+        }
+      }
+
+      const restoredStatus: FleetStatus =
+        fleet.status === 'in_battle'
+          ? fleet.preBattleStatus ??
+            (fleet.locationId === capitalId ? 'capital' : 'at_base')
+          : fleet.status;
+
+      changed = true;
+      return {
+        ...fleet,
+        status: restoredStatus,
+        preBattleStatus: undefined,
+        pool: nextPool,
+      };
+    });
+  };
+
+  const nextAlly = settleList('ally', pilot.fleets.ally);
+  const nextEnemy = settleList('enemy', pilot.fleets.enemy);
+  if (!changed) {
+    return { pilot, damagedByFleetId };
+  }
+  return {
+    pilot: {
+      ...pilot,
+      fleets: {
+        ...pilot.fleets,
+        ally: nextAlly,
+        enemy: nextEnemy,
+      },
+    },
+    damagedByFleetId,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// ITEM 4: Read Helpers for UI (BR-21)
+// ---------------------------------------------------------------------------
+
+const ROLE_LABEL_VI: Record<FleetRole, string> = {
+  defend: 'Phòng thủ',
+  assault: 'Tấn công',
+  patrol: 'Tuần tra',
+  pirate: 'Truy quét',
+  reserve: 'Dự bị',
+};
+
+const ROLE_LABEL_EN: Record<FleetRole, string> = {
+  defend: 'Defend',
+  assault: 'Assault',
+  patrol: 'Patrol',
+  pirate: 'Pirate Hunt',
+  reserve: 'Reserve',
+};
+
+export interface FleetViewRow {
+  id: string;
+  name: string;
+  shortName: string;
+  flagship: string;
+  flagshipName: string;
+  admiral: string | null;
+  role: FleetRole;
+  status: FleetStatus;
+  statusText: string;
+  deployedLabel: string | null;
+  locationId: string;
+  targetId?: string;
+  etaDay?: number;
+  ready: number;
+  total: number;
+  repairing: number;
+  resting: number;
+  missionPctLive: string;
+  autoOrders: boolean;
+  flagshipChangeUntil?: number;
+}
+
+export interface CapitalPoolView {
+  faction: FleetFaction;
+  capitalId: string | null;
+  capitalMk: number;
+  cap: number;
+  inFleets: number;
+  reserve: number;
+}
+
+function getMissionColumnForRole(role: FleetRole): ForceCommitColumnId {
+  if (role === 'assault') return 'assault';
+  if (role === 'patrol') return 'patrol';
+  if (role === 'pirate') return 'pirate';
+  return 'defend';
+}
+
+export function getFleetView(
+  pilot: PilotAccount,
+  faction: FleetFaction,
+  adminConfig?: Partial<AdminConfig> | null,
+  lang: Language = 'vi'
+): FleetViewRow[] {
+  const cfg = sanitizeFleetsConfig(adminConfig?.fleets);
+  const synced = syncCapitalFleetPoolForCapGrowth(pilot, cfg);
+  const list = synced.fleets?.[faction] ?? [];
+  const today = Math.max(0, Math.floor(synced.worldClock?.worldDay ?? 0));
+  const prefix = formatFleetNamePrefix(faction);
+
+  return list.map((fleet) => {
+    const fs = getFlagshipConfig(fleet.flagship, cfg);
+    const flagshipName = lang === 'en' ? fs.nameEn ?? fs.nameVi : fs.nameVi;
+    const locNode = getMapNodeById(fleet.locationId);
+    const locName = locNode?.name ?? fleet.locationId;
+    const targetNode = fleet.targetId ? getMapNodeById(fleet.targetId) : undefined;
+    const targetName = targetNode?.name ?? fleet.targetId ?? '';
+
+    const readiness = getGroupReadiness(fleet.pool, { currentDay: today });
+    const ready = readiness.ready;
+    const total = readiness.total;
+    const repairing = readiness.repairing;
+    const resting = readiness.resting;
+
+    let statusText: string;
+    if (fleet.status === 'capital') {
+      statusText =
+        lang === 'en' ? 'Stationed at capital' : 'Đóng quân tại thủ đô';
+    } else if (fleet.status === 'moving') {
+      const daysLeft = Math.max(0, (fleet.etaDay ?? today) - today);
+      statusText =
+        lang === 'en'
+          ? `Moving → ${targetName} (${daysLeft}d left)`
+          : `Đang hành quân → ${targetName} (còn ${daysLeft} ngày)`;
+    } else if (fleet.status === 'in_battle') {
+      statusText =
+        lang === 'en'
+          ? `In battle at ${locName}`
+          : `Đang trong trận tại ${locName}`;
+    } else {
+      statusText =
+        lang === 'en'
+          ? `Stationed at ${locName}`
+          : `Đang ở căn cứ ${locName}`;
+    }
+
+    const roleLabel =
+      lang === 'en' ? ROLE_LABEL_EN[fleet.role] : ROLE_LABEL_VI[fleet.role];
+    const deployedLabel =
+      fleet.status === 'at_base'
+        ? lang === 'en'
+          ? `${roleLabel} Fleet ${prefix}${locName}`
+          : `Hạm đội ${roleLabel.toLowerCase()} ${prefix}${locName}`
+        : null;
+
+    const col = getMissionColumnForRole(fleet.role);
+    const pct = fleet.missionPct[col];
+    const liveCount = Math.min(ready, Math.ceil((pct / 100) * ready));
+    const colLabel = lang === 'en' ? ROLE_LABEL_EN[col] : ROLE_LABEL_VI[col];
+    const missionPctLive = `${colLabel} ${pct}% -> ${liveCount}/${total} GEAR`;
+
+    return {
+      id: fleet.id,
+      name: fleet.name,
+      shortName: getFleetShortName(fleet.name),
+      flagship: fleet.flagship,
+      flagshipName,
+      admiral: fleet.admiralId,
+      role: fleet.role,
+      status: fleet.status,
+      statusText,
+      deployedLabel,
+      locationId: fleet.locationId,
+      ...(fleet.targetId !== undefined ? { targetId: fleet.targetId } : {}),
+      ...(fleet.etaDay !== undefined ? { etaDay: fleet.etaDay } : {}),
+      ready,
+      total,
+      repairing,
+      resting,
+      missionPctLive,
+      autoOrders: fleet.autoOrders,
+      ...(fleet.flagshipChangeUntil !== undefined
+        ? { flagshipChangeUntil: fleet.flagshipChangeUntil }
+        : {}),
+    };
+  });
+}
+
+export function getCapitalPoolView(
+  pilot: PilotAccount,
+  faction: FleetFaction,
+  adminConfig?: Partial<AdminConfig> | null
+): CapitalPoolView {
+  const cfg = sanitizeFleetsConfig(adminConfig?.fleets);
+  const synced = syncCapitalFleetPoolForCapGrowth(pilot, cfg);
+  const capitalId = getCapitalSectorIdForFaction(synced, faction);
+  const capitalMk = getCapitalMkForFaction(synced, faction);
+  const cap = getCapitalPoolCap(synced, faction, cfg);
+  const list = synced.fleets?.[faction] ?? [];
+  const inFleets = list.reduce((sum, f) => sum + fleetTotalGear(f), 0);
+  const reserve = synced.fleets?.reserve?.[faction] ?? 0;
+
+  return {
+    faction,
+    capitalId,
+    capitalMk,
+    cap,
+    inFleets,
+    reserve,
+  };
+}

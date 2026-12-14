@@ -191,6 +191,11 @@ import {
   syncGuardianOverlordModes,
   type GrantGuardianRewardResult,
 } from '../engine/capitalGuardian';
+import {
+  markFleetsInBattle,
+  sanitizeFleetsConfig,
+  settlePostBattleFleetLosses,
+} from '../engine/fleets';
 import { refreshBaseEffects } from '../engine/baseEffects';
 import {
   applyAssignManager,
@@ -1740,13 +1745,32 @@ function finalizeBattleOutcome(
     state.adminConfig.baseTypes,
     state.adminConfig.nationBuffs
   );
+  // BR-18a ITEM 3: Settle fleet losses to each fleet's BR-11 pool and clear in_battle status
+  const battleFleetIds = Array.from(
+    new Set(
+      updatedUnits
+        .map((u) => (u.forceGroup === 'fleet' ? u.fleetId : undefined))
+        .filter((id): id is string => Boolean(id))
+    )
+  );
+  const battleSettlementDay = Math.max(
+    0,
+    Math.floor(battle.startedAtWorldDay ?? state.pilot.worldClock?.worldDay ?? 0)
+  );
+  const pilotAfterFleetSettlement =
+    battleFleetIds.length > 0
+      ? settlePostBattleFleetLosses(
+          pilotAfterLifeBattle,
+          updatedUnits,
+          battleSettlementDay,
+          state.adminConfig,
+          battleFleetIds
+        ).pilot
+      : pilotAfterLifeBattle;
   // BR-5 ITEM 2 + BR-15 ITEM 2 & ITEM 5: Record Capital Guard, base buffs, and chỉ huy Revenge streak
   const pilotAfterBaseBuffs = (() => {
-    const battleDay = Math.max(
-      0,
-      Math.floor(battle.startedAtWorldDay ?? state.pilot.worldClock?.worldDay ?? 0)
-    );
-    let nextP = pilotAfterLifeBattle;
+    const battleDay = battleSettlementDay;
+    let nextP = pilotAfterFleetSettlement;
 
     if (!baseConseq.capturedFreshly) {
       const holderFactionBefore =
@@ -2693,6 +2717,19 @@ function launchBattleForSector(
         );
       }
     }
+  }
+  const launchFleetIds = Array.from(
+    new Set(
+      initialBattle.units
+        .map((u) => (u.forceGroup === 'fleet' ? u.fleetId : undefined))
+        .filter((id): id is string => Boolean(id))
+    )
+  );
+  if (launchFleetIds.length > 0) {
+    pilotWithReservations = markFleetsInBattle(
+      pilotWithReservations,
+      launchFleetIds
+    );
   }
 
   set({
@@ -7095,6 +7132,19 @@ export const useGameStore = create<GameStoreState>()(
             }
           }
         }
+        const joinFleetIds = Array.from(
+          new Set(
+            battleState.units
+              .map((u) => (u.forceGroup === 'fleet' ? u.fleetId : undefined))
+              .filter((id): id is string => Boolean(id))
+          )
+        );
+        if (joinFleetIds.length > 0) {
+          pilotWithReservations = markFleetsInBattle(
+            pilotWithReservations,
+            joinFleetIds
+          );
+        }
 
         soundFx.playConfirm();
         set({
@@ -7145,10 +7195,32 @@ export const useGameStore = create<GameStoreState>()(
         const { battle } = state;
         if (!battle || !battle.prestage?.active || battle.summary) return;
         soundFx.playClick();
+        let restoredPilot = battle.forceRef
+          ? releaseBaseGear(state.pilot, battle.forceRef)
+          : state.pilot;
+        const cancelFleetIds = Array.from(
+          new Set(
+            battle.units
+              .map((u) => (u.forceGroup === 'fleet' ? u.fleetId : undefined))
+              .filter((id): id is string => Boolean(id))
+          )
+        );
+        if (cancelFleetIds.length > 0) {
+          restoredPilot = settlePostBattleFleetLosses(
+            restoredPilot,
+            [],
+            Math.max(0, Math.floor(state.pilot.worldClock?.worldDay ?? 0)),
+            state.adminConfig,
+            cancelFleetIds
+          ).pilot;
+        }
+        const pilotPatch =
+          restoredPilot !== state.pilot ? { pilot: restoredPilot } : {};
         if (state.autoRepeatSession?.active) {
           const stopReason: AutoStopReason =
             state.autoRepeatSession.stopReason ?? 'cancelled';
           set({
+            ...pilotPatch,
             battle: null,
             screen: 'HANGAR',
             activeTab: 'map',
@@ -7162,6 +7234,7 @@ export const useGameStore = create<GameStoreState>()(
           return;
         }
         set({
+          ...pilotPatch,
           battle: null,
           screen: 'HANGAR',
           activeTab: 'map',
@@ -8564,9 +8637,27 @@ export const useGameStore = create<GameStoreState>()(
       returnToHangar: () => {
         soundFx.playClick();
         set((state) => {
-          const released = state.battle?.forceRef
+          let released = state.battle?.forceRef
             ? releaseBaseGear(state.pilot, state.battle.forceRef)
             : state.pilot;
+          if (state.battle && !state.battle.summary) {
+            const exitFleetIds = Array.from(
+              new Set(
+                state.battle.units
+                  .map((u) => (u.forceGroup === 'fleet' ? u.fleetId : undefined))
+                  .filter((id): id is string => Boolean(id))
+              )
+            );
+            if (exitFleetIds.length > 0) {
+              released = settlePostBattleFleetLosses(
+                released,
+                [],
+                Math.max(0, Math.floor(state.pilot.worldClock?.worldDay ?? 0)),
+                state.adminConfig,
+                exitFleetIds
+              ).pilot;
+            }
+          }
           return {
             ...(released !== state.pilot ? { pilot: released } : {}),
             battle: null,
@@ -9839,6 +9930,11 @@ export const useGameStore = create<GameStoreState>()(
                 ? patch.capitalGuardian
                 : state.adminConfig.capitalGuardian
             ),
+            fleets: sanitizeFleetsConfig(
+              patch.fleets !== undefined
+                ? patch.fleets
+                : state.adminConfig.fleets
+            ),
             buffCards: nextBuffCards,
             npcBuffCards: sanitizeNpcBuffCardsConfig(
               patch.npcBuffCards !== undefined
@@ -10679,6 +10775,11 @@ export const useGameStore = create<GameStoreState>()(
               capitalGuardian: sanitizeCapitalGuardianConfig(
                 rawAdmin.capitalGuardian as
                   | Partial<import('../types/game').CapitalGuardianConfig>
+                  | undefined
+              ),
+              fleets: sanitizeFleetsConfig(
+                rawAdmin.fleets as
+                  | Partial<import('../types/game').FleetsConfig>
                   | undefined
               ),
               nation: sanitizeNationConfig(rawAdmin.nation),

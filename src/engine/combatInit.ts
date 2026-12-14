@@ -24,7 +24,7 @@ import type {
   CombatRow,
   CombatUnit,
   EnemyArchetype,
-  ForceCommitGroupId,
+  ForceCommitRowId,
   MechClassId,
   PilotAccount,
 } from '../types/game';
@@ -73,12 +73,18 @@ import {
   sanitizeEnemyLevelConfig,
 } from './enemyLevel';
 import { buildEnrageActivationLogs } from './enrage';
+import {
+  findFleetById,
+  getFlagshipConfig,
+  getFleetShortName,
+} from './fleets';
 import { sumGearEquipmentStats, sumGearSpecialTraits } from './equipment';
 import {
   computeFixedSizeAllyCap,
   hasBaseForcePool,
   planBattleForceCommit,
   sanitizeForceCommitConfig,
+  type PlannedForceUnitSpec,
 } from './forceCommit';
 import {
   sanitizeGearRecoveryConfig,
@@ -715,13 +721,7 @@ export function createInitialBattleState(
           0,
           Math.min(battleCeiling, Math.floor(autoJoinOverride.remainingAllies))
         );
-        const specs: Array<{
-          sectorId: string;
-          group: ForceCommitGroupId;
-          layer: 'base';
-          poolIndex: number;
-          spare?: boolean;
-        }> = [];
+        const specs: PlannedForceUnitSpec[] = [];
         const rows: BattleForceCommitRow[] = [];
         let left = wantAllies;
         for (const cg of autoJoinOverride.committedGroups) {
@@ -1093,8 +1093,10 @@ export function createInitialBattleState(
       sourceId: string;
       level: number;
       isChiVien: boolean;
-      forceGroup?: ForceCommitGroupId | 'royal';
+      forceGroup?: ForceCommitRowId | 'royal';
       spare?: boolean;
+      fleetId?: string;
+      fleetName?: string;
       idx: number;
     }> = [];
 
@@ -1148,6 +1150,8 @@ export function createInitialBattleState(
           isChiVien: false,
           forceGroup: spec.group,
           ...(spec.spare ? { spare: true } : {}),
+          ...(spec.fleetId ? { fleetId: spec.fleetId } : {}),
+          ...(spec.fleetName ? { fleetName: spec.fleetName } : {}),
           idx,
         });
       }
@@ -1262,6 +1266,7 @@ export function createInitialBattleState(
         allyUnits.length + extraSpawnSpecs.length
       );
       const addedAllies: CombatUnit[] = [];
+      const usedAllyFleetPilotNames = new Set<string>();
       for (let k = 0; k < extraSpawnSpecs.length; k++) {
         const spec = extraSpawnSpecs[k];
         const unitClass = classIds[(allyUnits.length + k) % classIds.length];
@@ -1279,26 +1284,49 @@ export function createInitialBattleState(
           false,
           adminConfig
         );
-        const pilotName =
-          ALLY_PILOT_POOL.firstNames[
-            (allyUnits.length + k) % ALLY_PILOT_POOL.firstNames.length
-          ] ?? `Garrison-${k + 1}`;
+        const isFleetSpec = spec.forceGroup === 'fleet' && Boolean(spec.fleetId);
+        const fleetRec = isFleetSpec && spec.fleetId
+          ? findFleetById(pilot, spec.fleetId)
+          : null;
+        let pilotName: string;
+        if (isFleetSpec) {
+          const unusedNames = ALLY_PILOT_POOL.firstNames.filter(
+            (n) => !usedAllyFleetPilotNames.has(n)
+          );
+          const namePool =
+            unusedNames.length > 0 ? unusedNames : ALLY_PILOT_POOL.firstNames;
+          const chosenPilot = randomItem(namePool, rng);
+          usedAllyFleetPilotNames.add(chosenPilot);
+          const shortFleet = getFleetShortName(
+            fleetRec?.name ?? spec.fleetName ?? 'Fleet'
+          );
+          pilotName = `${shortFleet}_${chosenPilot}`;
+        } else {
+          pilotName =
+            ALLY_PILOT_POOL.firstNames[
+              (allyUnits.length + k) % ALLY_PILOT_POOL.firstNames.length
+            ] ?? `Garrison-${k + 1}`;
+        }
         const built = buildCombatUnit({
           id: spec.isChiVien
             ? `ally_chivien_${spec.sourceId}_${spec.idx + 1}`
             : spec.forceGroup === 'royal'
               ? `ally_royal_${spec.sourceId}_${spec.idx + 1}`
-              : spec.forceGroup
-                ? `ally_force_${spec.sourceId}_${spec.forceGroup}_${spec.idx + 1}`
-                : `ally_garrison_${spec.idx + 1}`,
+              : isFleetSpec
+                ? `ally_fleet_${spec.fleetId}_${spec.idx + 1}`
+                : spec.forceGroup
+                  ? `ally_force_${spec.sourceId}_${spec.forceGroup}_${spec.idx + 1}`
+                  : `ally_garrison_${spec.idx + 1}`,
           name: pilotName,
           callsign: spec.isChiVien
             ? `CV-${spec.idx + 1}`
             : spec.forceGroup === 'royal'
               ? `ROYAL-${spec.idx + 1}`
-              : spec.forceGroup
-                ? `FC-${spec.idx + 1}`
-                : `GAR-${spec.idx + 1}`,
+              : isFleetSpec
+                ? `FLT-${spec.idx + 1}`
+                : spec.forceGroup
+                  ? `FC-${spec.idx + 1}`
+                  : `GAR-${spec.idx + 1}`,
           side: 'ally',
           row: unitRow,
           formationCol: 0,
@@ -1313,13 +1341,40 @@ export function createInitialBattleState(
         const spareDerived = spec.spare
           ? scaleDerivedStatsForSpare(built.derived, gearRecoveryCfg.spareStatPct)
           : built.derived;
+        const finalDerived = isFleetSpec
+          ? (() => {
+              const fsCfg = getFlagshipConfig(
+                fleetRec?.flagship ?? 'cruiser',
+                adminConfig?.fleets
+              );
+              return {
+                ...spareDerived,
+                maxHp: Math.max(
+                  1,
+                  Math.round(
+                    spareDerived.maxHp * Math.max(0.1, 1 + fsCfg.hpPct / 100)
+                  )
+                ),
+                defenseRating: Math.max(
+                  0,
+                  Math.round(
+                    spareDerived.defenseRating *
+                      Math.max(0.1, 1 + fsCfg.defPct / 100)
+                  )
+                ),
+              };
+            })()
+          : spareDerived;
         const baseTagged: CombatUnit = {
           ...built,
-          derived: spareDerived,
-          hp: spareDerived.maxHp,
-          shield: spareDerived.maxShield,
-          ...(spec.forceGroup !== 'royal' ? { garrisonFrom: spec.sourceId } : {}),
+          derived: finalDerived,
+          hp: finalDerived.maxHp,
+          shield: finalDerived.maxShield,
+          ...(spec.forceGroup !== 'royal' && spec.forceGroup !== 'fleet'
+            ? { garrisonFrom: spec.sourceId }
+            : {}),
           ...(spec.forceGroup ? { forceGroup: spec.forceGroup } : {}),
+          ...(isFleetSpec && spec.fleetId ? { fleetId: spec.fleetId } : {}),
           ...(spec.spare ? { spare: true } : {}),
         };
         const taggedUnit: CombatUnit = pilot.engineerShieldBoost
@@ -1349,8 +1404,10 @@ export function createInitialBattleState(
   );
   type EnemySpawnSpec = {
     sectorId: string;
-    group: ForceCommitGroupId | 'royal';
+    group: ForceCommitRowId | 'royal';
     spare?: boolean;
+    fleetId?: string;
+    fleetName?: string;
   };
   let enemySpawnSpecs: Array<EnemySpawnSpec | undefined> | null = null;
   if (hasEnemyRoyal && capitalDefense) {
@@ -1367,6 +1424,8 @@ export function createInitialBattleState(
           sectorId: s.sectorId,
           group: s.group,
           ...(s.spare ? { spare: true } : {}),
+          ...(s.fleetId ? { fleetId: s.fleetId } : {}),
+          ...(s.fleetName ? { fleetName: s.fleetName } : {}),
         })
       );
       let insertAt = 0;
@@ -1439,6 +1498,8 @@ export function createInitialBattleState(
     );
 
   let enemyRoyalCounter = 0;
+  let enemyFleetCounter = 0;
+  const usedEnemyFleetPilotNames = new Set<string>();
   for (let i = 0; i < enemySize; i++) {
     const enemyForceSpec = enemySpawnSpecs
       ? enemySpawnSpecs[i]
@@ -1446,24 +1507,48 @@ export function createInitialBattleState(
         ? forcePlan.enemy.specs[i]
         : undefined;
     const isEnemyRoyal = enemyForceSpec?.group === 'royal';
+    const isEnemyFleet =
+      enemyForceSpec?.group === 'fleet' && Boolean(enemyForceSpec.fleetId);
     if (isEnemyRoyal) {
       enemyRoyalCounter += 1;
+    }
+    if (isEnemyFleet) {
+      enemyFleetCounter += 1;
     }
     const archetype = roster[i % roster.length];
     const archDef = ENEMY_ARCHETYPE_DEFS[archetype];
     const isBoss =
-      autoJoinOverride || isEnemyRoyal
+      autoJoinOverride || isEnemyRoyal || isEnemyFleet
         ? false
         : isSectorBossActive(sector, adminConfig) && i === 0;
-    const isStructure = isEnemyRoyal
+    const isStructure = isEnemyRoyal || isEnemyFleet
       ? false
       : isBoss || (enemySize >= 6 && archetype === 'gunship' && i === 2);
+    const enemyFleetRec =
+      isEnemyFleet && enemyForceSpec?.fleetId
+        ? findFleetById(pilot, enemyForceSpec.fleetId)
+        : null;
     const prefix = randomItem(ENEMY_PREFIXES, rng);
     const baseName = isBoss
       ? randomItem(archDef.bossNames, rng)
       : isStructure
       ? 'Defense Turret'
       : randomItem(archDef.names, rng);
+    const enemyUnitName = isEnemyFleet
+      ? (() => {
+          const unusedNames = ALLY_PILOT_POOL.firstNames.filter(
+            (n) => !usedEnemyFleetPilotNames.has(n)
+          );
+          const namePool =
+            unusedNames.length > 0 ? unusedNames : ALLY_PILOT_POOL.firstNames;
+          const chosenPilot = randomItem(namePool, rng);
+          usedEnemyFleetPilotNames.add(chosenPilot);
+          const shortFleet = getFleetShortName(
+            enemyFleetRec?.name ?? enemyForceSpec?.fleetName ?? 'Fleet'
+          );
+          return `${shortFleet}_${chosenPilot}`;
+        })()
+      : `${prefix} ${baseName}`;
     let effectiveLevelOffset: number;
     if (hasLevelOverride) {
       effectiveLevelOffset = adminConfig!.battleLevelOffsetOverride!;
@@ -1519,15 +1604,21 @@ export function createInitialBattleState(
       adminConfig
     );
     const builtEnemyUnit = buildCombatUnit({
-      id: isEnemyRoyal ? `enemy_royal_${enemyRoyalCounter}` : `enemy_${i + 1}`,
-      name: `${prefix} ${baseName}`,
+      id: isEnemyRoyal
+        ? `enemy_royal_${enemyRoyalCounter}`
+        : isEnemyFleet
+          ? `enemy_fleet_${enemyForceSpec?.fleetId}_${enemyFleetCounter}`
+          : `enemy_${i + 1}`,
+      name: enemyUnitName,
       callsign: isBoss
         ? 'BOSS'
         : isEnemyRoyal
           ? `ROYAL-${enemyRoyalCounter}`
-          : isStructure
-            ? `Turret-${i + 1}`
-            : `Hostile-${i + 1}`,
+          : isEnemyFleet
+            ? `FLT-${enemyFleetCounter}`
+            : isStructure
+              ? `Turret-${i + 1}`
+              : `Hostile-${i + 1}`,
       side: 'enemy',
       row: 'front',
       formationCol: 0,
@@ -1557,16 +1648,43 @@ export function createInitialBattleState(
           gearRecoveryCfg.spareStatPct
         )
       : builtEnemyUnit.derived;
+    const enemyFinalDerived = isEnemyFleet
+      ? (() => {
+          const fsCfg = getFlagshipConfig(
+            enemyFleetRec?.flagship ?? 'cruiser',
+            adminConfig?.fleets
+          );
+          return {
+            ...enemySpareDerived,
+            maxHp: Math.max(
+              1,
+              Math.round(
+                enemySpareDerived.maxHp * Math.max(0.1, 1 + fsCfg.hpPct / 100)
+              )
+            ),
+            defenseRating: Math.max(
+              0,
+              Math.round(
+                enemySpareDerived.defenseRating *
+                  Math.max(0.1, 1 + fsCfg.defPct / 100)
+              )
+            ),
+          };
+        })()
+      : enemySpareDerived;
     const enemyUnit: CombatUnit = enemyForceSpec
       ? {
           ...builtEnemyUnit,
-          derived: enemySpareDerived,
-          hp: enemySpareDerived.maxHp,
-          shield: enemySpareDerived.maxShield,
-          ...(enemyForceSpec.group !== 'royal'
+          derived: enemyFinalDerived,
+          hp: enemyFinalDerived.maxHp,
+          shield: enemyFinalDerived.maxShield,
+          ...(enemyForceSpec.group !== 'royal' && enemyForceSpec.group !== 'fleet'
             ? { garrisonFrom: enemyForceSpec.sectorId }
             : {}),
           forceGroup: enemyForceSpec.group,
+          ...(isEnemyFleet && enemyForceSpec.fleetId
+            ? { fleetId: enemyForceSpec.fleetId }
+            : {}),
           ...(enemyForceSpec.spare ? { spare: true } : {}),
         }
       : builtEnemyUnit;

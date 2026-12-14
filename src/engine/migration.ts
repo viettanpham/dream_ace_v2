@@ -337,6 +337,13 @@ import {
   sanitizePilotCapitalGuardians,
 } from './capitalGuardian';
 import {
+  cloneFleetsConfig,
+  createInitialPilotFleets,
+  DEFAULT_FLEETS_CONFIG,
+  sanitizeFleetsConfig,
+  sanitizePilotFleets,
+} from './fleets';
+import {
   initEnemyFactionState,
   sanitizePilotEnemyFaction,
   sanitizePilotEnemyManagers,
@@ -1186,6 +1193,7 @@ export function createDefaultAdminConfig(): AdminConfig {
     nationBuffs: cloneNationBuffsConfig(DEFAULT_NATION_BUFFS_CONFIG),
     capitalDefense: cloneCapitalDefenseConfig(DEFAULT_CAPITAL_DEFENSE_CONFIG),
     capitalGuardian: cloneCapitalGuardianConfig(DEFAULT_CAPITAL_GUARDIAN_CONFIG),
+    fleets: cloneFleetsConfig(DEFAULT_FLEETS_CONFIG),
     buffCards: cloneBuffCardsConfig(DEFAULT_BUFF_CARDS_CONFIG),
     npcBuffCards: cloneNpcBuffCardsConfig(DEFAULT_NPC_BUFF_CARDS_CONFIG),
     voice: cloneVoiceConfig(),
@@ -1841,6 +1849,11 @@ export function createFreshCampaignState(
     vouchers: {},
     activeEnchantBonusPct: 0,
     popFixV1Applied: true,
+    fleets: createInitialPilotFleets(
+      { baseStates: defaultPilot.baseStates },
+      adminConfig.fleets,
+      rng
+    ),
     ...(initCfg.enabled
       ? {
           nationFund: initCfg.nationCr,
@@ -2505,6 +2518,7 @@ export function migrateSaveData(
     nationBuffs: sanitizeNationBuffsConfig(rawAdmin.nationBuffs),
     capitalDefense: sanitizeCapitalDefenseConfig(rawAdmin.capitalDefense),
     capitalGuardian: sanitizeCapitalGuardianConfig(rawAdmin.capitalGuardian),
+    fleets: sanitizeFleetsConfig(rawAdmin.fleets),
     buffCards: sanitizeBuffCardsConfig(rawAdmin.buffCards),
     npcBuffCards: sanitizeNpcBuffCardsConfig(rawAdmin.npcBuffCards),
     voice: sanitizeVoiceConfig(rawAdmin.voice as AdminConfig['voice']),
@@ -3260,6 +3274,12 @@ export function migrateSaveData(
     const sanitizedCapitalGuardians = sanitizePilotCapitalGuardians(
       rawPilot.capitalGuardians
     );
+    const sanitizedFleets = sanitizePilotFleets(
+      rawPilot.fleets,
+      { baseStates: cleanBaseStates },
+      adminConfig.fleets,
+      rng
+    );
     const enemyFactionSeed =
       adminConfig.mapPack?.worldSeed ??
       adminConfig.mapPack?.mapId ??
@@ -3390,6 +3410,7 @@ export function migrateSaveData(
       ...(sanitizedCapitalGuardians !== undefined
         ? { capitalGuardians: sanitizedCapitalGuardians }
         : {}),
+      fleets: sanitizedFleets,
       ...(sanitizedEnemyFaction !== undefined
         ? { enemyFaction: sanitizedEnemyFaction }
         : {}),

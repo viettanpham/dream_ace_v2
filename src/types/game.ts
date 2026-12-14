@@ -686,7 +686,12 @@ export interface BaseTakeoverState {
 export type ForceCommitGroupId = 'local' | 'garrison' | 'orbital' | 'patrol';
 export type ForceCommitRowId = ForceCommitGroupId | 'fleet';
 export type ForceCommitColumnId = 'defend' | 'assault' | 'patrol' | 'pirate';
-export type ForceCommitLayerSource = 'admin' | 'nation' | 'base' | 'commander';
+export type ForceCommitLayerSource =
+  | 'admin'
+  | 'nation'
+  | 'base'
+  | 'commander'
+  | 'fleet';
 
 export interface ForceCommitRow {
   defend: number;
@@ -1693,6 +1698,67 @@ export interface PilotAccount {
   nationBuffs?: PilotNationBuffsState;
   revengeStreak?: number;
   capitalGuardians?: Record<string, PilotCapitalGuardianState>;
+  fleets?: PilotFleetsState;
+}
+
+export type FleetFaction = 'ally' | 'enemy';
+export type FleetRole = 'defend' | 'assault' | 'patrol' | 'pirate' | 'reserve';
+export type FleetStatus = 'capital' | 'moving' | 'at_base' | 'in_battle';
+
+export interface FleetFlagshipConfig {
+  id: string;
+  nameVi: string;
+  nameEn?: string;
+  gearCap: number;
+  hpPct: number;
+  defPct: number;
+  repairSpeedPct: number;
+  extraDaysPerHop: number;
+}
+
+export interface FleetsConfig {
+  switchOn: boolean;
+  startFleets: number;
+  startGearPerFleet: number;
+  capitalPoolBase: number;
+  capitalPoolPerMk: number;
+  travelDaysPerHop: number;
+  flagshipChangeDays: number;
+  namePoolVss: string[];
+  namePoolEnemy: string[];
+  flagships: FleetFlagshipConfig[];
+}
+
+export interface Fleet {
+  id: string;
+  name: string;
+  faction: FleetFaction;
+  flagship: string;
+  role: FleetRole;
+  status: FleetStatus;
+  locationId: string;
+  targetId?: string;
+  etaDay?: number;
+  pool: BaseLifeGarrisonState;
+  missionPct: ForceCommitRow;
+  autoOrders: boolean;
+  admiralId: string | null;
+  flagshipChangeUntil?: number;
+  pendingFlagship?: string;
+  preBattleStatus?: 'capital' | 'at_base';
+}
+
+export interface PilotFleetsState {
+  ally: Fleet[];
+  enemy: Fleet[];
+  reserve: {
+    ally: number;
+    enemy: number;
+  };
+  lastPoolCap?: {
+    ally: number;
+    enemy: number;
+  };
 }
 
 export type NationBuffId = 'guard' | 'support' | 'momentum' | 'revenge';
@@ -2377,7 +2443,9 @@ export interface CombatUnit {
   eventDamageVsPiratePct?: number;
   isPirate?: boolean;
   garrisonFrom?: string;
-  forceGroup?: ForceCommitGroupId | 'royal';
+  forceGroup?: ForceCommitGroupId | 'royal' | 'fleet';
+  /** BR-18a: id of the regular fleet that spawned this unit. */
+  fleetId?: string;
   /** BR-11: true when this committed base unit is flying a spare GEAR from Bến GEAR dự phòng. */
   spare?: boolean;
   /** BR-16b: true for the Capital Guardian SHIP unit ("[Thủ hộ <tên quốc gia>]"). */
@@ -2806,6 +2874,9 @@ export interface BattleForceCommitRow {
   layer: ForceCommitLayerSource;
   /** BR-11: number of units in this row flying spare GEAR. */
   spareCount?: number;
+  /** BR-18a: fleet metadata when group === 'fleet'. */
+  fleetId?: string;
+  fleetName?: string;
 }
 
 export interface BattleLifeInfo {
@@ -3308,6 +3379,7 @@ export interface AdminConfig {
   nationBuffs?: NationBuffsConfig;
   capitalDefense?: CapitalDefenseConfig;
   capitalGuardian?: CapitalGuardianConfig;
+  fleets?: FleetsConfig;
   supplyLoadoutSlots?: number;
   supplyUsesPerTurn?: number;
   supplyBuffMultPct?: SupplyBuffMultPctConfig;

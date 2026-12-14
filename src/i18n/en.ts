@@ -7736,6 +7736,25 @@ export const EN_TRANSLATIONS = {
   'admin.nationBuffs.revenge.sideExpPct': 'Allied unit EXP per rank (%)',
   'admin.nationBuffs.revenge.sideExpPctEx':
     'Example: +{val}% per rank -> at R{max}, allied units get +{total}% EXP.',
+
+  // BR-18a: VSS regular fleets
+  'fleets.role.defend': 'Defend',
+  'fleets.role.assault': 'Assault',
+  'fleets.role.patrol': 'Patrol',
+  'fleets.role.pirate': 'Pirate',
+  'fleets.role.reserve': 'Reserve',
+  'fleets.flagship.cruiser': 'Cruiser',
+  'fleets.flagship.battleship': 'Battleship',
+  'fleets.flagship.carrier': 'Carrier',
+  'fleets.status.capital': 'Stationed at capital',
+  'fleets.status.moving': 'In transit → {base} ({days}d left)',
+  'fleets.status.atBase': 'Stationed at {base}',
+  'fleets.status.inBattle': 'In battle at {base}',
+  'fleets.baseRoleLabel': '{role} Fleet VSS-{base}',
+  'fleets.pool.title': 'Capital fleet pool',
+  'fleets.pool.cap': 'Pool cap',
+  'fleets.pool.inFleets': 'In fleets',
+  'fleets.pool.reserve': 'Capital reserve',
 } as const;
 
 export type TranslationKey = keyof typeof EN_TRANSLATIONS;

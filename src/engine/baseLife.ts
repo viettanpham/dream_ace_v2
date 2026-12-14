@@ -70,6 +70,7 @@ import {
   tickForceCommitManagerAutoForDay,
 } from './forceCommit';
 import { getSectorFaction, neighbours } from './frontline';
+import { getEligibleFleetsForSector, tickFleetsForDay } from './fleets';
 import { processManagerTransferArrivals } from './managers';
 import { syncEnemyManagers } from './enemyFaction';
 import { sanitizeNationConfig, sanitizeNationInitConfig } from './nationConfig';
@@ -572,13 +573,18 @@ export function createEmptySecMonth(): BaseLifeSecMonthCounters {
 }
 
 /**
- * BR-18 hook: returns fleet GEAR stationed at `sectorId`. Returns 0 until BR-18 fleets exist.
+ * BR-18a: returns ready fleet GEAR stationed at `sectorId` for its owner faction.
  */
 export function getFleetGearAt(
-  _pilot: Pick<PilotAccount, 'baseStates'>,
-  _sectorId: string
+  pilot: Pick<PilotAccount, 'baseStates' | 'fleets'>,
+  sectorId: string
 ): number {
-  return 0;
+  if (!pilot.fleets) return 0;
+  const owner = getSectorFaction(pilot, sectorId);
+  if (owner === 'neutral') return 0;
+  const faction = owner === 'allied' ? 'ally' : 'enemy';
+  const eligible = getEligibleFleetsForSector(pilot, faction, sectorId);
+  return eligible.reduce((sum, f) => sum + Math.max(0, f.pool.ready), 0);
 }
 
 export function initBaseSecurityFromScore(
@@ -1883,11 +1889,17 @@ export function runLifeUpdate(
     };
   }
 
-  const managerAutoRes = tickForceCommitManagerAutoForDay(
+  const fleetTickedPilot = tickFleetsForDay(
     {
       ...initialized,
       baseStates: nextBaseStates,
     },
+    safeDay,
+    fullAdminConfig
+  );
+
+  const managerAutoRes = tickForceCommitManagerAutoForDay(
+    fleetTickedPilot,
     safeDay,
     {
       forceCommitCfg,

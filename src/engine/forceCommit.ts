@@ -12,6 +12,7 @@ import type {
   BaseTypesConfig,
   BattleForceCommitRow,
   BattleKind,
+  FleetFaction,
   ForceCommitColumnId,
   ForceCommitConfig,
   ForceCommitGroupId,
@@ -36,6 +37,7 @@ import {
 import { getEffectiveBattleCeiling } from './battleSize';
 import { getPolicyCommitModifiers } from './nationPolicies';
 import { getSectorFaction, neighbours } from './frontline';
+import { getEligibleFleetsForSector } from './fleets';
 import { allocateSparesAcrossGroups } from './gearRecovery';
 import { isPirateIncidentId } from './pirates';
 
@@ -1019,21 +1021,28 @@ export function tickForceCommitManagerAutoForDay(
  * and has a live `life` state (pool). Neutral bases return false and keep REINF-1.
  */
 export function hasBaseForcePool(
-  pilot: Pick<PilotAccount, 'baseStates'>,
-  sectorId: string
+  pilot: Pick<PilotAccount, 'baseStates' | 'fleets'>,
+  sectorId: string,
+  fleetsCfg?: Partial<import('../types/game').FleetsConfig> | null
 ): boolean {
   const bs = pilot.baseStates?.[sectorId];
   const faction = getSectorFaction(pilot, sectorId);
   if (faction === 'neutral') return false;
-  return Boolean(bs?.life);
+  if (bs?.life) return true;
+  const fleetFaction: FleetFaction = faction === 'allied' ? 'ally' : 'enemy';
+  return getEligibleFleetsForSector(pilot, fleetFaction, sectorId, fleetsCfg).some(
+    (f) => f.pool.ready > 0
+  );
 }
 
 export interface PlannedForceUnitSpec {
   sectorId: string;
-  group: ForceCommitGroupId;
+  group: ForceCommitRowId;
   layer: ForceCommitLayerSource;
   poolIndex: number;
   spare?: boolean;
+  fleetId?: string;
+  fleetName?: string;
 }
 
 export interface ForceCommitSidePlan {
@@ -1089,12 +1098,13 @@ function resolveCommittingBasesBySide(
   sectorId: string,
   kind: BattleKind,
   sourceId?: string | null,
-  allowFixedSizeKinds = false
+  allowFixedSizeKinds = false,
+  fleetsCfg?: Partial<import('../types/game').FleetsConfig> | null
 ): { ally: CommittingBaseRole[]; enemy: CommittingBaseRole[] } {
   const ally: CommittingBaseRole[] = [];
   const enemy: CommittingBaseRole[] = [];
   const holderFaction = getSectorFaction(pilot, sectorId);
-  const holderHasPool = hasBaseForcePool(pilot, sectorId);
+  const holderHasPool = hasBaseForcePool(pilot, sectorId, fleetsCfg);
   const isPirate = kind === 'event' && isPirateIncidentId(sourceId);
 
   if (kind === 'defend') {
@@ -1111,7 +1121,7 @@ function resolveCommittingBasesBySide(
       if (nbId === sectorId) continue;
       if (
         getSectorFaction(pilot, nbId) === attackerFaction &&
-        hasBaseForcePool(pilot, nbId)
+        hasBaseForcePool(pilot, nbId, fleetsCfg)
       ) {
         if (attackerFaction === 'allied') {
           ally.push({ sectorId: nbId, column: 'assault' });
@@ -1132,7 +1142,7 @@ function resolveCommittingBasesBySide(
       if (nbId === sectorId) continue;
       if (
         getSectorFaction(pilot, nbId) === 'allied' &&
-        hasBaseForcePool(pilot, nbId)
+        hasBaseForcePool(pilot, nbId, fleetsCfg)
       ) {
         ally.push({ sectorId: nbId, column: 'assault' });
       }
@@ -1192,6 +1202,7 @@ function buildSideCommitPlan(
   opts?: {
     useSpares?: boolean;
     adminConfig?: Partial<AdminConfig>;
+    faction?: FleetFaction;
   }
 ): ForceCommitSidePlan {
   const effectiveFillOrder = getEffectiveForceCommitFillOrder(
@@ -1214,68 +1225,117 @@ function buildSideCommitPlan(
 
   interface CandidateBucket {
     sectorId: string;
-    group: ForceCommitGroupId;
+    group: ForceCommitRowId;
     layer: ForceCommitLayerSource;
     requested: number;
     normalReady: number;
     indices: number[];
+    fleetId?: string;
+    fleetName?: string;
   }
 
   const buckets: CandidateBucket[] = [];
   let totalRequested = 0;
   const useSpares = opts?.useSpares !== false;
   const currentDay = Math.max(0, Math.floor(pilot.worldClock?.worldDay ?? 0));
+  const faction: FleetFaction = opts?.faction ?? 'ally';
 
   for (const role of roles) {
     const life = pilot.baseStates?.[role.sectorId]?.life;
-    if (!life) continue;
-    const node = getMapNodeById(role.sectorId);
-    const spareAlloc = useSpares
-      ? allocateSparesAcrossGroups(node, life, currentDay, {
-          baseLifeCfg: opts?.adminConfig?.baseLife,
-          baseTypesCfg: opts?.adminConfig?.baseTypes,
-          gearRecoveryCfg: opts?.adminConfig?.gearRecovery,
-          fillOrder: effectiveFillOrder,
-        })
-      : null;
+    if (life) {
+      const node = getMapNodeById(role.sectorId);
+      const spareAlloc = useSpares
+        ? allocateSparesAcrossGroups(node, life, currentDay, {
+            baseLifeCfg: opts?.adminConfig?.baseLife,
+            baseTypesCfg: opts?.adminConfig?.baseTypes,
+            gearRecoveryCfg: opts?.adminConfig?.gearRecovery,
+            fillOrder: effectiveFillOrder,
+          })
+        : null;
 
-    for (const group of FORCE_COMMIT_GROUPS) {
-      const normalReady = Math.max(
-        0,
-        Math.floor(getBaseGroupPool(life, group).ready)
-      );
-      const spareReady = spareAlloc ? spareAlloc.spareFlyingByGroup[group] : 0;
-      const effectiveReady = normalReady + spareReady;
-      if (effectiveReady <= 0) continue;
-      const sourceFillPct = getEffectiveForceCommitFillPct(
-        pilot,
-        role.sectorId,
-        group
-      );
-      if (sourceFillPct <= 0) continue;
-      const sourceCap = Math.floor((effectiveReady * sourceFillPct) / 100);
-      if (sourceCap <= 0) continue;
-      const { pct, layer } = getEffectiveForceCommitPct(
-        pilot,
-        role.sectorId,
-        group,
-        role.column,
-        cfg
-      );
+      for (const group of FORCE_COMMIT_GROUPS) {
+        const normalReady = Math.max(
+          0,
+          Math.floor(getBaseGroupPool(life, group).ready)
+        );
+        const spareReady = spareAlloc ? spareAlloc.spareFlyingByGroup[group] : 0;
+        const effectiveReady = normalReady + spareReady;
+        if (effectiveReady <= 0) continue;
+        const sourceFillPct = getEffectiveForceCommitFillPct(
+          pilot,
+          role.sectorId,
+          group
+        );
+        if (sourceFillPct <= 0) continue;
+        const sourceCap = Math.floor((effectiveReady * sourceFillPct) / 100);
+        if (sourceCap <= 0) continue;
+        const { pct, layer } = getEffectiveForceCommitPct(
+          pilot,
+          role.sectorId,
+          group,
+          role.column,
+          cfg
+        );
+        if (pct <= 0) continue;
+        const requested = Math.min(
+          sourceCap,
+          Math.ceil((pct / 100) * effectiveReady)
+        );
+        if (requested <= 0) continue;
+        const indices = pickRandomPoolIndices(effectiveReady, requested, rng);
+        buckets.push({
+          sectorId: role.sectorId,
+          group,
+          layer,
+          requested,
+          normalReady,
+          indices,
+        });
+        totalRequested += requested;
+      }
+    }
+
+    // BR-18a ITEM 3: Eligible stationed fleets join force commit as row 'fleet'
+    // using their own missionPct (priority fleet > base > nation > Admin).
+    const eligibleFleets = getEligibleFleetsForSector(
+      pilot,
+      faction,
+      role.sectorId,
+      opts?.adminConfig?.fleets
+    );
+    for (const fleet of eligibleFleets) {
+      const ready = Math.max(0, Math.floor(fleet.pool.ready));
+      if (ready <= 0) continue;
+      const rawFleetPct = fleet.missionPct?.[role.column];
+      let pct: number;
+      let layer: ForceCommitLayerSource;
+      if (typeof rawFleetPct === 'number' && Number.isFinite(rawFleetPct)) {
+        pct = Math.max(0, Math.min(100, Math.round(rawFleetPct)));
+        layer = 'fleet';
+      } else {
+        const fallback = getEffectiveForceCommitPct(
+          pilot,
+          role.sectorId,
+          'fleet',
+          role.column,
+          cfg
+        );
+        pct = fallback.pct;
+        layer = fallback.layer;
+      }
       if (pct <= 0) continue;
-      const requested = Math.min(
-        sourceCap,
-        Math.ceil((pct / 100) * effectiveReady)
-      );
+      const requested = Math.min(ready, Math.ceil((pct / 100) * ready));
       if (requested <= 0) continue;
-      const indices = pickRandomPoolIndices(effectiveReady, requested, rng);
+      const indices = pickRandomPoolIndices(ready, requested, rng);
       buckets.push({
         sectorId: role.sectorId,
-        group,
+        group: 'fleet',
         layer,
         requested,
-        normalReady,
+        normalReady: ready,
         indices,
+        fleetId: fleet.id,
+        fleetName: fleet.name,
       });
       totalRequested += requested;
     }
@@ -1313,6 +1373,8 @@ function buildSideCommitPlan(
       count: take,
       layer: bucket.layer,
       ...(spareTake > 0 ? { spareCount: spareTake } : {}),
+      ...(bucket.fleetId ? { fleetId: bucket.fleetId } : {}),
+      ...(bucket.fleetName ? { fleetName: bucket.fleetName } : {}),
     });
     for (let i = 0; i < take; i++) {
       specs.push({
@@ -1321,6 +1383,8 @@ function buildSideCommitPlan(
         layer: bucket.layer,
         poolIndex: bucket.indices[i] ?? i,
         ...(i >= normalTake ? { spare: true } : {}),
+        ...(bucket.fleetId ? { fleetId: bucket.fleetId } : {}),
+        ...(bucket.fleetName ? { fleetName: bucket.fleetName } : {}),
       });
     }
   }
@@ -1393,7 +1457,8 @@ export function planBattleForceCommit(params: {
     params.sectorId,
     params.kind,
     params.sourceId,
-    params.allyCeilingOverride !== undefined
+    params.allyCeilingOverride !== undefined,
+    params.adminConfig?.fleets
   );
 
   // Pick primary base for each side's fillOrder override:
@@ -1418,6 +1483,7 @@ export function planBattleForceCommit(params: {
     {
       useSpares: params.useAllySpares !== false,
       adminConfig: params.adminConfig,
+      faction: 'ally',
     }
   );
   const enemyPlan: ForceCommitSidePlan = params.skipEnemyCommit
@@ -1446,6 +1512,7 @@ export function planBattleForceCommit(params: {
         {
           useSpares: true, // Enemy bases always use spares automatically
           adminConfig: params.adminConfig,
+          faction: 'enemy',
         }
       );
 
