@@ -514,6 +514,16 @@ export function formatWorldNewsParts(
       }
       break;
     }
+    case 'guardian_killed': {
+      const nation = String(
+        lang === 'en'
+          ? (params.nationEn ?? params.nationVi ?? '')
+          : (params.nationVi ?? params.nationEn ?? '')
+      );
+      const capital = String(params.capitalName ?? sector);
+      body = t('worldNews.guardian_killed', { nation, capital });
+      break;
+    }
     default:
       body = t('map.life.intelFallback', { sector, kind: entry.kind });
       break;

@@ -38,6 +38,11 @@ import {
 
 export { displayUnitName };
 import {
+  computeGuardianPerTargetPower,
+  pickGuardianMultiTargets,
+  sanitizeCapitalGuardianConfig,
+} from './capitalGuardian';
+import {
   hasSpecTeamBuffActive,
   isControlOrDebuffSpecSkill,
   isTeamBuffSpecSkill,
@@ -2949,6 +2954,102 @@ function resolveUnitActionCore(
     sp: actor.sp + spGain,
     animState: 'attacking',
   };
+
+  // BR-16b: Capital Guardian Đa mục tiêu basic attack
+  if (actor.isGuardian) {
+    const guardianCfg = sanitizeCapitalGuardianConfig(adminConfig?.capitalGuardian);
+    if (guardianCfg.switchOn) {
+      const nextAttackCount = (actor.guardianAttackCount ?? 0) + 1;
+      nextUnits[actorIdx] = {
+        ...nextUnits[actorIdx],
+        guardianAttackCount: nextAttackCount,
+      };
+      const livingEnemies = nextUnits.filter(
+        (u) => u.alive && u.side !== actor.side
+      );
+      const multiTargets = pickGuardianMultiTargets(
+        livingEnemies,
+        nextAttackCount,
+        guardianCfg,
+        rng
+      );
+      if (multiTargets.length === 0) {
+        return {
+          updatedUnits: nextUnits,
+          logEntries: logs,
+          popups,
+          fxEvent: null,
+          destroyedUnitIds,
+          soundCue: 'laser',
+        };
+      }
+      const dmgMult = getEffectiveAttackDamageMult(nextUnits[actorIdx], false);
+      const totalPower = actor.derived.attackPower * 2.15 * dmgMult;
+      const perTargetPower = computeGuardianPerTargetPower(
+        totalPower,
+        multiTargets.length,
+        guardianCfg
+      );
+      const firstTarget = multiTargets[0];
+      const firstTargetSlotIdx = getSlotIndex(units, firstTarget.id);
+
+      for (let hitIdx = 0; hitIdx < multiTargets.length; hitIdx++) {
+        if (!nextUnits[actorIdx].alive) break;
+        const t = multiTargets[hitIdx];
+        const tIdx = nextUnits.findIndex((u) => u.id === t.id);
+        if (tIdx === -1 || !nextUnits[tIdx].alive) continue;
+        events.push({
+          id: nextId('ev'),
+          round,
+          turn: 0,
+          actorId: actor.id,
+          targetId: t.id,
+          type: 'attack',
+        });
+        const res = applyDamageToUnit(
+          nextUnits,
+          nextUnits[actorIdx],
+          nextUnits[tIdx],
+          perTargetPower,
+          {
+            round,
+            actionMeta: {
+              skillId: '',
+              hitIndex: hitIdx + 1,
+              totalHits: multiTargets.length,
+            },
+            tag: 'ATTACK',
+            adminConfig,
+            rng,
+            events,
+          }
+        );
+        nextUnits[actorIdx] = res.attackerAfter;
+        nextUnits[tIdx] = res.targetAfter;
+        logs.push(...res.logs);
+        popups.push(...res.popups);
+        if (res.destroyed) destroyedUnitIds.push(t.id);
+        if (res.counteredAttackerKilled) destroyedUnitIds.push(actor.id);
+      }
+
+      return {
+        updatedUnits: nextUnits,
+        logEntries: logs,
+        popups,
+        fxEvent: {
+          id: nextId('fx'),
+          kind: 'laser',
+          fromSide: actor.side,
+          fromSlotIndex,
+          toSide: firstTarget.side,
+          toSlotIndices: multiTargets.map((t) => getSlotIndex(units, t.id)),
+          accentHex: actor.side === 'ally' ? '#38BDF8' : '#F97316',
+        },
+        destroyedUnitIds,
+        soundCue: destroyedUnitIds.length > 0 ? 'destroy' : 'laser',
+      };
+    }
+  }
 
   const opponents = getValidEnemyTargets(nextUnits, nextUnits[actorIdx], 'attack');
   const chosenTarget = opponents.find((u) => u.id === targetId) ?? opponents[0];

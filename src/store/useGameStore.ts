@@ -184,6 +184,13 @@ import {
   onCapitalDefenseRoundStart,
   sanitizeCapitalDefenseConfig,
 } from '../engine/capitalDefense';
+import {
+  applyPostBattleCapitalGuardianState,
+  grantGuardianReward,
+  sanitizeCapitalGuardianConfig,
+  syncGuardianOverlordModes,
+  type GrantGuardianRewardResult,
+} from '../engine/capitalGuardian';
 import { refreshBaseEffects } from '../engine/baseEffects';
 import {
   applyAssignManager,
@@ -1283,6 +1290,7 @@ interface GameStoreState {
     qty: number
   ) => { ok: boolean; cardId?: string; qty?: number };
   adminGrantRookieBoostCards: (count: number) => { ok: boolean; added: number };
+  adminGrantGuardianReward: (multiplier?: number) => GrantGuardianRewardResult;
   adminUpdateConfig: (patch: Partial<AdminConfig>) => void;
   applyMapPack: (
     pack: MapPackDefinition | null
@@ -1955,7 +1963,25 @@ function finalizeBattleOutcome(
       }
     }
   }
-  const nextPilot: PilotAccount = pilotAfterSupplyRewards;
+  const guardianPostRes = applyPostBattleCapitalGuardianState(
+    pilotAfterSupplyRewards,
+    {
+      sectorId: battle.sectorId,
+      kind: battleKind,
+      units: updatedUnits,
+      sourceId: battle.sourceId,
+    },
+    state.adminConfig
+  );
+  if (
+    guardianPostRes.rewardResult &&
+    guardianPostRes.rewardResult.logEntries.length > 0
+  ) {
+    for (const entry of guardianPostRes.rewardResult.logEntries) {
+      supplyRewardLogs.push({ ...entry, round: battle.round });
+    }
+  }
+  const nextPilot: PilotAccount = guardianPostRes.pilot;
   const unlockedSectorId =
     nextUnlockedSectors.find(
       (id) => !state.pilot.unlockedSectorIds.includes(id)
@@ -2720,7 +2746,8 @@ export function runMonthTick(
     state.adminConfig.baseBuffs,
     state.adminConfig.baseCapture,
     state.adminConfig.baseTypes,
-    state.adminConfig.nationBuffs
+    state.adminConfig.nationBuffs,
+    state.adminConfig.capitalGuardian
   );
   const pilotAfterPirates = ensureIdle(
     spawnOnMonth(
@@ -7526,6 +7553,15 @@ export const useGameStore = create<GameStoreState>()(
           if (capRes.popups.length > 0) {
             nextPopups = [...nextPopups, ...capRes.popups];
           }
+          const ovSync = syncGuardianOverlordModes(
+            finalUnits,
+            nextRound,
+            get().adminConfig
+          );
+          finalUnits = ovSync.units;
+          if (ovSync.logs.length > 0) {
+            nextLog = [...nextLog, ...ovSync.logs];
+          }
           nextTurnOrder = sortTurnOrder(finalUnits);
           const firstAliveIdx = nextTurnOrder.findIndex((id) =>
             finalUnits.some((u) => u.id === id && u.alive)
@@ -7988,6 +8024,15 @@ export const useGameStore = create<GameStoreState>()(
           if (capRes.popups.length > 0) {
             nextPopups = [...nextPopups, ...capRes.popups];
           }
+          const ovSync = syncGuardianOverlordModes(
+            finalUnits,
+            nextRound,
+            get().adminConfig
+          );
+          finalUnits = ovSync.units;
+          if (ovSync.logs.length > 0) {
+            nextLog = [...nextLog, ...ovSync.logs];
+          }
           nextTurnOrder = sortTurnOrder(finalUnits);
           const firstAliveIdx = nextTurnOrder.findIndex((id) =>
             finalUnits.some((u) => u.id === id && u.alive)
@@ -8097,6 +8142,15 @@ export const useGameStore = create<GameStoreState>()(
             }
             if (capRes.popups.length > 0) {
               nextPopups = [...nextPopups, ...capRes.popups];
+            }
+            const ovSync = syncGuardianOverlordModes(
+              nextUnits,
+              nextRound,
+              get().adminConfig
+            );
+            nextUnits = ovSync.units;
+            if (ovSync.logs.length > 0) {
+              nextLog = [...nextLog, ...ovSync.logs];
             }
             nextTurnOrder = sortTurnOrder(nextUnits);
             finalTurnIndex = Math.max(
@@ -8315,6 +8369,15 @@ export const useGameStore = create<GameStoreState>()(
           }
           if (capRes.popups.length > 0) {
             nextPopups = [...nextPopups, ...capRes.popups];
+          }
+          const ovSync = syncGuardianOverlordModes(
+            finalUnits,
+            nextRound,
+            get().adminConfig
+          );
+          finalUnits = ovSync.units;
+          if (ovSync.logs.length > 0) {
+            nextLog = [...nextLog, ...ovSync.logs];
           }
           nextTurnOrder = sortTurnOrder(finalUnits);
           const firstAliveIdx = nextTurnOrder.findIndex((id) =>
@@ -9630,6 +9693,19 @@ export const useGameStore = create<GameStoreState>()(
         return { ok: true, added: res.cardsAdded };
       },
 
+      adminGrantGuardianReward: (multiplier) => {
+        const state = get();
+        const res = grantGuardianReward(
+          state.pilot,
+          state.adminConfig.capitalGuardian,
+          multiplier,
+          Math.random,
+          state.adminConfig
+        );
+        set({ pilot: res.pilot });
+        return res;
+      },
+
       adminUpdateConfig: (patch) => {
         set((state) => {
           const nextFormation = patch.formation
@@ -9757,6 +9833,11 @@ export const useGameStore = create<GameStoreState>()(
               patch.capitalDefense !== undefined
                 ? patch.capitalDefense
                 : state.adminConfig.capitalDefense
+            ),
+            capitalGuardian: sanitizeCapitalGuardianConfig(
+              patch.capitalGuardian !== undefined
+                ? patch.capitalGuardian
+                : state.adminConfig.capitalGuardian
             ),
             buffCards: nextBuffCards,
             npcBuffCards: sanitizeNpcBuffCardsConfig(
@@ -10593,6 +10674,11 @@ export const useGameStore = create<GameStoreState>()(
               capitalDefense: sanitizeCapitalDefenseConfig(
                 rawAdmin.capitalDefense as
                   | Partial<import('../types/game').CapitalDefenseConfig>
+                  | undefined
+              ),
+              capitalGuardian: sanitizeCapitalGuardianConfig(
+                rawAdmin.capitalGuardian as
+                  | Partial<import('../types/game').CapitalGuardianConfig>
                   | undefined
               ),
               nation: sanitizeNationConfig(rawAdmin.nation),

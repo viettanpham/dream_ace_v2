@@ -878,6 +878,8 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'log.capitalDefenseStart': 'Thủ đô {capital} · {steps}',
   'log.capitalSkillCast':
     'Thủ đô {capital}: [{skill}] gây {damage} sát thương lên {targets} mục tiêu',
+  'log.guardianOverlordMode': '{actor} kích hoạt {mode} — {text}',
+  'log.guardianRewardSkipped': 'Phần thưởng {item} chưa có trong game — bỏ qua',
   'log.buffApplied': '{actor} kích hoạt {skill} (-{spCost} SP).',
   'log.stanceToggle': '{actor} chuyển trạng thái {skill}: {state}.',
   'log.charging': '{actor} bắt đầu tụ năng {skill} — sẽ tự khai hỏa vào lượt sau!',
@@ -7639,6 +7641,7 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'prestage.nationBuffsLabel': 'Buff quốc gia:',
   'worldNews.nationBuff_on': '[{nation}] {buff} bật (R{rank})',
   'worldNews.nationBuff_off': '[{nation}] {buff} tắt',
+  'worldNews.guardian_killed': 'Thủ hộ {nation} đã bị hạ tại {capital}',
   'worldNews.nationBuff_change': '[{nation}] {buff} R{from} → R{to}',
   'admin.campaignSection.nationBuffs.title': 'Buff quốc gia (BR-15)',
   'admin.campaignSection.nationBuffs.desc':

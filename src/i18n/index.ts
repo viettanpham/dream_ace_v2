@@ -1454,6 +1454,18 @@ function formatCombatLogBody(
         targets: Number(p.targets ?? 0),
       });
 
+    case 'log.guardianOverlordMode':
+      return translate(lang, 'log.guardianOverlordMode', {
+        actor: String(p.actorName ?? entry.actorName ?? ''),
+        mode: String(p.modeName ?? ''),
+        text: String(lang === 'en' ? (p.modeTextEn ?? p.modeTextVi ?? '') : (p.modeTextVi ?? '')),
+      });
+
+    case 'log.guardianRewardSkipped':
+      return translate(lang, 'log.guardianRewardSkipped', {
+        item: String(p.itemName ?? ''),
+      });
+
     case 'log.buffApplied': {
       const skillId = String(p.skillId ?? 'gen_hull_brace');
       return translate(lang, 'log.buffApplied', {

@@ -546,7 +546,8 @@ export type WorldNewsKind =
   | 'world_level'
   | 'capture'
   | 'takeover'
-  | 'nation_buff';
+  | 'nation_buff'
+  | 'guardian_killed';
 
 export interface WorldNewsEntry {
   day: number;
@@ -1691,6 +1692,7 @@ export interface PilotAccount {
   autoRuns?: AutoMissionRun[];
   nationBuffs?: PilotNationBuffsState;
   revengeStreak?: number;
+  capitalGuardians?: Record<string, PilotCapitalGuardianState>;
 }
 
 export type NationBuffId = 'guard' | 'support' | 'momentum' | 'revenge';
@@ -1805,6 +1807,95 @@ export interface BattleCapitalDefenseState {
   lastSkill19Round: number | null;
   /** Highest round already processed by capitalDefense.onRoundStart. */
   lastProcessedRound: number;
+}
+
+export type CapitalGuardianOverlordModeId = 'silver' | 'golden' | 'god';
+
+export interface CapitalGuardianMultiConfig {
+  maxTargets: number;
+  minSharePct: number;
+}
+
+export interface CapitalGuardianFrenzyConfig {
+  startRound: number;
+  firstPct: number;
+  everyRounds: number;
+  perStackPct: number;
+  maxStacks: number;
+}
+
+export interface CapitalGuardianOverlordStepConfig {
+  id: CapitalGuardianOverlordModeId;
+  nameVi: string;
+  belowHpPct: number;
+  atkPct: number;
+  evaPct: number;
+  defPct?: number;
+  critPct?: number;
+  critDmgPct?: number;
+}
+
+export interface CapitalGuardianModeText {
+  vi: string;
+  en: string;
+}
+
+export interface CapitalGuardianRewardBoxEntry {
+  id: string;
+  amount: number;
+}
+
+export interface CapitalGuardianRewardConfig {
+  currency: {
+    cr: number;
+    wp: number;
+    finalMultiple: number;
+  };
+  cards: {
+    expCards: number;
+    creditCards: number;
+    wpCards: number;
+    tier: 'highest' | number;
+    finalMultiple: number;
+  };
+  skillRolls: {
+    rolls: number;
+    chancePct: number;
+    finalMultiple: number;
+  };
+  boxes: {
+    finalMultiple: number;
+    list: CapitalGuardianRewardBoxEntry[];
+  };
+}
+
+export interface CapitalGuardianConfig {
+  switchOn: boolean;
+  appearBelowPct: number;
+  withdrawAtPct: number;
+  levelBonusMin: number;
+  levelBonusMax: number;
+  levelBonusCapital: number;
+  hpMult: number;
+  shieldMult: number;
+  atkMult: number;
+  repairPctPerMonth: number;
+  rebuildMonths: number;
+  rebuildMaxCutPct: number;
+  multi: CapitalGuardianMultiConfig;
+  frenzy: CapitalGuardianFrenzyConfig;
+  overlord: CapitalGuardianOverlordStepConfig[];
+  modeTexts: Record<CapitalGuardianOverlordModeId, CapitalGuardianModeText>;
+  reward: CapitalGuardianRewardConfig;
+}
+
+export interface PilotCapitalGuardianState {
+  hp: number;
+  shield: number;
+  maxHp?: number;
+  maxShield?: number;
+  present: boolean;
+  rebuildUntilMonth?: number;
 }
 
 export interface NationGuardBuffState {
@@ -2289,6 +2380,14 @@ export interface CombatUnit {
   forceGroup?: ForceCommitGroupId | 'royal';
   /** BR-11: true when this committed base unit is flying a spare GEAR from Bến GEAR dự phòng. */
   spare?: boolean;
+  /** BR-16b: true for the Capital Guardian SHIP unit ("[Thủ hộ <tên quốc gia>]"). */
+  isGuardian?: boolean;
+  /** BR-16b: display class override (e.g. "Mẫu hạm"). */
+  displayClassLabel?: string;
+  /** BR-16b: number of attacks performed by this guardian during the current battle (for Đa mục tiêu). */
+  guardianAttackCount?: number;
+  /** BR-16b: active OVER LORD mode ('silver' | 'golden' | 'god' | null). */
+  guardianOverlordMode?: CapitalGuardianOverlordModeId | null;
   animState: UnitAnimState;
 }
 
@@ -2426,7 +2525,9 @@ export type CombatLogTemplateKey =
   | 'log.baseSiegeHpDamaged'
   | 'log.baseSiegeCaptured'
   | 'log.capitalDefenseStart'
-  | 'log.capitalSkillCast';
+  | 'log.capitalSkillCast'
+  | 'log.guardianOverlordMode'
+  | 'log.guardianRewardSkipped';
 
 export interface CombatLogEntry {
   id: string;
@@ -3206,6 +3307,7 @@ export interface AdminConfig {
   autoMissions?: AutoMissionsConfig;
   nationBuffs?: NationBuffsConfig;
   capitalDefense?: CapitalDefenseConfig;
+  capitalGuardian?: CapitalGuardianConfig;
   supplyLoadoutSlots?: number;
   supplyUsesPerTurn?: number;
   supplyBuffMultPct?: SupplyBuffMultPctConfig;

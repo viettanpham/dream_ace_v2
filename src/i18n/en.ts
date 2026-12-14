@@ -876,6 +876,8 @@ export const EN_TRANSLATIONS = {
   'log.capitalDefenseStart': 'Capital {capital} · {steps}',
   'log.capitalSkillCast':
     'Capital {capital}: [{skill}] deals {damage} damage to {targets} targets',
+  'log.guardianOverlordMode': '{actor} activates {mode} — {text}',
+  'log.guardianRewardSkipped': 'Reward {item} is not in the game yet — skipped',
   'log.buffApplied': '{actor} activated {skill} (-{spCost} SP).',
   'log.stanceToggle': '{actor} switched {skill} {state}.',
   'log.charging': '{actor} begins charging {skill} — impact imminent next turn!',
@@ -7641,6 +7643,7 @@ export const EN_TRANSLATIONS = {
   'prestage.nationBuffsLabel': 'National buffs:',
   'worldNews.nationBuff_on': '[{nation}] {buff} active (R{rank})',
   'worldNews.nationBuff_off': '[{nation}] {buff} ended',
+  'worldNews.guardian_killed': 'Guardian of {nation} was destroyed at {capital}',
   'worldNews.nationBuff_change': '[{nation}] {buff} R{from} → R{to}',
   'admin.campaignSection.nationBuffs.title': 'National Buffs (BR-15)',
   'admin.campaignSection.nationBuffs.desc':

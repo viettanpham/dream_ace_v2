@@ -276,6 +276,8 @@ export function isSystemOrKillLogEntry(entry: CombatLogEntry): boolean {
     entry.templateKey === 'log.baseSiegeHpDamaged' ||
     entry.templateKey === 'log.baseSiegeCaptured' ||
     entry.templateKey === 'log.capitalDefenseStart' ||
+    entry.templateKey === 'log.guardianOverlordMode' ||
+    entry.templateKey === 'log.guardianRewardSkipped' ||
     entry.templateKey === 'log.invalidTarget' ||
     entry.templateKey === 'log.autoRepeatStopped'
   );
@@ -1708,6 +1710,8 @@ export function parseStructuredCombatLogRow(
     case 'log.baseSiegeHpDamaged':
     case 'log.baseSiegeCaptured':
     case 'log.capitalDefenseStart':
+    case 'log.guardianOverlordMode':
+    case 'log.guardianRewardSkipped':
     case 'log.retreat':
     case 'log.wingmanChat':
     default: {
@@ -1737,7 +1741,8 @@ export function parseStructuredCombatLogRow(
           entry.templateKey === 'log.baseSiegeDamaged' ||
           entry.templateKey === 'log.baseSiegeHpDamaged' ||
           entry.templateKey === 'log.baseSiegeCaptured' ||
-          entry.templateKey === 'log.capitalDefenseStart'
+          entry.templateKey === 'log.capitalDefenseStart' ||
+          entry.templateKey === 'log.guardianRewardSkipped'
             ? translate(lang, 'log.actionSystem')
             : actorFromParams,
         autoBadge,

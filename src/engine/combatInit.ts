@@ -46,7 +46,14 @@ import {
   scaleFormationConfigForSideSize,
 } from './battleSize';
 import { NPC_BUFF_CARD_KINDS, rollNpcBuffCards } from './buffCards';
-import { isSectorBossActive } from './capitalGuardian';
+import {
+  computeCapitalGuardianLevel,
+  evaluateCapitalGuardianPresence,
+  getCapitalGuardianUnitName,
+  GUARDIAN_DISPLAY_CLASS_LABEL,
+  isSectorBossActive,
+  syncGuardianOverlordModes,
+} from './capitalGuardian';
 import { rollChiVienForBattle } from './chiVien';
 import { buildCombatUnit } from './combatStats';
 import {
@@ -1567,6 +1574,107 @@ export function createInitialBattleState(
     rawEnemyUnits.push(enemyUnit);
   }
 
+  // BR-16b: Capital Guardian ("[Thủ hộ <tên quốc gia>]") spawn check
+  const guardianPresence = evaluateCapitalGuardianPresence({
+    pilot,
+    sector,
+    kind: resolvedKind,
+    sourceId,
+    adminConfig,
+  });
+  let guardianSpawned = false;
+  if (guardianPresence.shouldSpawn) {
+    const guardianCfg = guardianPresence.cfg;
+    const guardianLevel = computeCapitalGuardianLevel(
+      [...allyUnits, ...rawEnemyUnits],
+      guardianCfg,
+      rng
+    );
+    const guardianName = getCapitalGuardianUnitName(
+      guardianPresence.holderSide,
+      pilot,
+      adminConfig
+    );
+    const guardianZeroPassives = getGearPassiveBonuses(
+      {
+        classId: 'siege',
+        level: guardianLevel,
+        skillLevels: {},
+        equippedPassives: [],
+      },
+      adminConfig
+    );
+    const builtGuardian = buildCombatUnit({
+      id: `capital_guardian_${sector.id}`,
+      name: guardianName,
+      callsign: 'MẪU HẠM',
+      side: guardianPresence.holderSide,
+      row: 'front',
+      formationCol: 0,
+      isPlayer: false,
+      isBoss: false,
+      classId: 'siege',
+      level: guardianLevel,
+      allocatedPoints: generateNpcAllocations('siege', guardianLevel, rng),
+      equippedSkillIds: [],
+      skillLevels: {},
+      passives: guardianZeroPassives,
+      npcBuffs: undefined,
+      eventMods: undefined,
+      adminConfig,
+    });
+    const scaledMaxHp = Math.max(
+      1,
+      Math.round(builtGuardian.derived.maxHp * guardianCfg.hpMult)
+    );
+    const scaledMaxShield = Math.max(
+      0,
+      Math.round(builtGuardian.derived.maxShield * guardianCfg.shieldMult)
+    );
+    const scaledAttackPower = Math.max(
+      1,
+      Math.round(builtGuardian.derived.attackPower * guardianCfg.atkMult)
+    );
+    const storedGuardian = guardianPresence.stored;
+    const hasStoredHp = Boolean(storedGuardian && storedGuardian.hp > 0);
+    const initialGuardianHp = hasStoredHp
+      ? Math.max(1, Math.min(scaledMaxHp, Math.round(storedGuardian!.hp)))
+      : scaledMaxHp;
+    const initialGuardianShield = hasStoredHp
+      ? Math.max(0, Math.min(scaledMaxShield, Math.round(storedGuardian!.shield)))
+      : scaledMaxShield;
+
+    const guardianUnit: CombatUnit = {
+      ...builtGuardian,
+      derived: {
+        ...builtGuardian.derived,
+        maxHp: scaledMaxHp,
+        maxShield: scaledMaxShield,
+        attackPower: scaledAttackPower,
+      },
+      hp: initialGuardianHp,
+      shield: initialGuardianShield,
+      isGuardian: true,
+      displayClassLabel: GUARDIAN_DISPLAY_CLASS_LABEL,
+      guardianAttackCount: 0,
+      guardianOverlordMode: null,
+    };
+
+    if (guardianPresence.holderSide === 'enemy') {
+      rawEnemyUnits.push(guardianUnit);
+    } else {
+      const nextFrontCol =
+        allyUnits
+          .filter((u) => u.row === 'front')
+          .reduce((maxCol, u) => Math.max(maxCol, u.formationCol ?? 0), -1) + 1;
+      allyUnits.push({
+        ...guardianUnit,
+        formationCol: nextFrontCol,
+      });
+    }
+    guardianSpawned = true;
+  }
+
   const enemyUnits: CombatUnit[] = autoPlaceFormation(
     rawEnemyUnits,
     enemyFormationConfig,
@@ -1614,7 +1722,13 @@ export function createInitialBattleState(
   const prestageResult = prestageCfg.enabled
     ? applyPrestageBuffs(rawUnits, adminConfig)
     : { units: rawUnits, appliedByUnit: {} };
-  const units = prestageResult.units;
+  const initialOverlordSync = syncGuardianOverlordModes(
+    prestageResult.units,
+    1,
+    adminConfig
+  );
+  const units = initialOverlordSync.units;
+  const initialGuardianOverlordLogs = initialOverlordSync.logs;
   const turnOrder = sortTurnOrder(units);
   const placedPlayer =
     units.find((u) => u.side === 'ally' && u.isPlayer) ??
@@ -1846,7 +1960,7 @@ export function createInitialBattleState(
     lastPlayerTargetId: null,
     autoStopNotice: null,
     wingmanChat: null,
-    log: [...baseInitialLog, ...initialEnrageLogs],
+    log: [...baseInitialLog, ...initialEnrageLogs, ...initialGuardianOverlordLogs],
     events: [],
     roundSnapshots: [createRoundHpSnapshot(1, units)],
     popups: [],
@@ -1876,6 +1990,7 @@ export function createInitialBattleState(
       : {}),
     ...(capitalDefense ? { capitalDefense } : {}),
     ...(capitalDefense?.guardianCall ? { capitalGuardianCall: true } : {}),
+    ...(guardianSpawned ? { guardianPresent: true } : {}),
     isResolving: false,
     summary: null,
   };

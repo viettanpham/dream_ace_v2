@@ -331,6 +331,12 @@ import {
   sanitizeCapitalDefenseConfig,
 } from './capitalDefense';
 import {
+  cloneCapitalGuardianConfig,
+  DEFAULT_CAPITAL_GUARDIAN_CONFIG,
+  sanitizeCapitalGuardianConfig,
+  sanitizePilotCapitalGuardians,
+} from './capitalGuardian';
+import {
   initEnemyFactionState,
   sanitizePilotEnemyFaction,
   sanitizePilotEnemyManagers,
@@ -1179,6 +1185,7 @@ export function createDefaultAdminConfig(): AdminConfig {
     autoMissions: cloneAutoMissionsConfig(DEFAULT_AUTO_MISSIONS_CONFIG),
     nationBuffs: cloneNationBuffsConfig(DEFAULT_NATION_BUFFS_CONFIG),
     capitalDefense: cloneCapitalDefenseConfig(DEFAULT_CAPITAL_DEFENSE_CONFIG),
+    capitalGuardian: cloneCapitalGuardianConfig(DEFAULT_CAPITAL_GUARDIAN_CONFIG),
     buffCards: cloneBuffCardsConfig(DEFAULT_BUFF_CARDS_CONFIG),
     npcBuffCards: cloneNpcBuffCardsConfig(DEFAULT_NPC_BUFF_CARDS_CONFIG),
     voice: cloneVoiceConfig(),
@@ -2497,6 +2504,7 @@ export function migrateSaveData(
     autoMissions: sanitizeAutoMissionsConfig(rawAdmin.autoMissions),
     nationBuffs: sanitizeNationBuffsConfig(rawAdmin.nationBuffs),
     capitalDefense: sanitizeCapitalDefenseConfig(rawAdmin.capitalDefense),
+    capitalGuardian: sanitizeCapitalGuardianConfig(rawAdmin.capitalGuardian),
     buffCards: sanitizeBuffCardsConfig(rawAdmin.buffCards),
     npcBuffCards: sanitizeNpcBuffCardsConfig(rawAdmin.npcBuffCards),
     voice: sanitizeVoiceConfig(rawAdmin.voice as AdminConfig['voice']),
@@ -3249,6 +3257,9 @@ export function migrateSaveData(
       rawPilot.revengeStreak,
       adminConfig.nationBuffs
     );
+    const sanitizedCapitalGuardians = sanitizePilotCapitalGuardians(
+      rawPilot.capitalGuardians
+    );
     const enemyFactionSeed =
       adminConfig.mapPack?.worldSeed ??
       adminConfig.mapPack?.mapId ??
@@ -3375,6 +3386,9 @@ export function migrateSaveData(
         : {}),
       ...(sanitizedRevengeStreak !== undefined
         ? { revengeStreak: sanitizedRevengeStreak }
+        : {}),
+      ...(sanitizedCapitalGuardians !== undefined
+        ? { capitalGuardians: sanitizedCapitalGuardians }
         : {}),
       ...(sanitizedEnemyFaction !== undefined
         ? { enemyFaction: sanitizedEnemyFaction }

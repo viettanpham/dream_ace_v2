@@ -16,6 +16,12 @@ import type {
   UnitAnimState,
 } from '../types/game';
 import {
+  getGuardianFrenzyAtkPct,
+  getGuardianOverlordBonuses,
+  sanitizeCapitalGuardianConfig,
+  syncGuardianOverlordModes,
+} from './capitalGuardian';
+import {
   getEffectiveUnitDefense,
   getEffectiveUnitDodge,
   getStatus,
@@ -457,11 +463,30 @@ export function applyDamageToUnit(
 
   const isOneHit = Boolean(options.adminConfig?.oneHitKills && curAttacker.isPlayer);
 
+  const guardianCfg =
+    curAttacker.isGuardian || curTarget.isGuardian
+      ? sanitizeCapitalGuardianConfig(options.adminConfig?.capitalGuardian)
+      : null;
+  const targetOverlord =
+    guardianCfg && curTarget.isGuardian
+      ? getGuardianOverlordBonuses(curTarget, guardianCfg)
+      : null;
+  const attackerOverlord =
+    guardianCfg && curAttacker.isGuardian
+      ? getGuardianOverlordBonuses(curAttacker, guardianCfg)
+      : null;
+  const guardianFrenzyAtkPct =
+    guardianCfg && curAttacker.isGuardian
+      ? getGuardianFrenzyAtkPct(options.round, guardianCfg)
+      : 0;
+
   // Check Barrel Roll (evade_all) or standard Dodge
   const forceDodge = !isOneHit && !hasSureHit && hasStatus(curTarget, 'evade_all');
   const effectiveDodge = Math.max(
     0,
-    getEffectiveUnitDodge(curTarget) - (curAttacker.accuracyPct ?? 0)
+    getEffectiveUnitDodge(curTarget) +
+      (targetOverlord?.evaPct ?? 0) -
+      (curAttacker.accuracyPct ?? 0)
   );
   if (forceDodge || (!isOneHit && !hasSureHit && rng() * 100 < effectiveDodge)) {
     popups.push({
@@ -516,7 +541,7 @@ export function applyDamageToUnit(
 
   const critCalc = computeCritWithOverflow(
     curAttacker.derived.critChance,
-    (options.bonusCrit ?? 0) + statusCritPts,
+    (options.bonusCrit ?? 0) + statusCritPts + (attackerOverlord?.critPct ?? 0),
     enrageState.critRateUpPct,
     enrageState.critOverflowRatio
   );
@@ -532,9 +557,15 @@ export function applyDamageToUnit(
         0.85,
         (options.defensePierce ?? 0) + curAttacker.derived.armorPiercePct / 100
       );
+  const targetGuardianDefMult =
+    targetOverlord && targetOverlord.defPct > 0
+      ? 1 + targetOverlord.defPct / 100
+      : 1;
   const effectiveDefenseAfterPierce = Math.max(
     0,
-    getEffectiveUnitDefense(curTarget, formationConfig) * (1 - totalPierce)
+    getEffectiveUnitDefense(curTarget, formationConfig) *
+      targetGuardianDefMult *
+      (1 - totalPierce)
   );
   const effectiveDefense = Math.max(
     0,
@@ -566,6 +597,12 @@ export function applyDamageToUnit(
   // Anti-Stalemate (3-phase Enrage): applies to ALL attackers and defenders
   const enrageMult = 1 + enrageState.damageUpPct / 100;
 
+  // BR-16b: Capital Guardian Cuồng bạo + OVER LORD ATK bonus
+  const guardianAtkMult =
+    guardianFrenzyAtkPct > 0 || (attackerOverlord?.atkPct ?? 0) > 0
+      ? 1 + (guardianFrenzyAtkPct + (attackerOverlord?.atkPct ?? 0)) / 100
+      : 1;
+
   // Global Event & Base Buff damage modifier: applied ONCE here for attacker's side
   const totalEventDamagePct =
     (curAttacker.eventDamagePct ?? 0) +
@@ -583,6 +620,7 @@ export function applyDamageToUnit(
           rowDamageMult *
           vulnMult *
           enrageMult *
+          guardianAtkMult *
           (eventDamageMult !== 1 ? eventDamageMult : 1) *
           randomVariance(rng)
       );
@@ -590,7 +628,10 @@ export function applyDamageToUnit(
     const critMult =
       COMBAT_FORMULAS.critDamageMultiplier +
       (curAttacker.derived.critDamagePct ?? 0) / 100 +
-      (enrageState.critDamageUpPct + critCalc.overflowCritDamagePct) / 100;
+      (enrageState.critDamageUpPct +
+        critCalc.overflowCritDamagePct +
+        (attackerOverlord?.critDmgPct ?? 0)) /
+        100;
     finalDamage = Math.round(finalDamage * critMult);
   }
   if (
@@ -768,20 +809,34 @@ export function applyDamageToUnit(
     }
   }
 
+  let targetAfter: CombatUnit = {
+    ...curTarget,
+    shield: nextShield,
+    hp: nextHp,
+    alive: !destroyed,
+    isDefending: destroyed ? false : curTarget.isDefending,
+    statuses: nextStatuses,
+    ...(nextHitsSinceOwnTurn !== undefined
+      ? { hitsSinceOwnTurn: nextHitsSinceOwnTurn }
+      : {}),
+    animState: anim,
+  };
+
+  if (targetAfter.isGuardian) {
+    const overlordSync = syncGuardianOverlordModes(
+      [targetAfter],
+      options.round,
+      options.adminConfig
+    );
+    targetAfter = overlordSync.units[0] ?? targetAfter;
+    if (overlordSync.logs.length > 0) {
+      logs.push(...overlordSync.logs);
+    }
+  }
+
   return {
     attackerAfter: curAttacker,
-    targetAfter: {
-      ...curTarget,
-      shield: nextShield,
-      hp: nextHp,
-      alive: !destroyed,
-      isDefending: destroyed ? false : curTarget.isDefending,
-      statuses: nextStatuses,
-      ...(nextHitsSinceOwnTurn !== undefined
-        ? { hitsSinceOwnTurn: nextHitsSinceOwnTurn }
-        : {}),
-      animState: anim,
-    },
+    targetAfter,
     logs,
     popups,
     destroyed,

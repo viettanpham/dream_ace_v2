@@ -101,6 +101,7 @@ const VALID_NEWS_KINDS: ReadonlySet<WorldNewsKind> = new Set([
   'capture',
   'takeover',
   'nation_buff',
+  'guardian_killed',
 ]);
 
 const INITIAL_OWNER_THREAT_BASELINE = 25;

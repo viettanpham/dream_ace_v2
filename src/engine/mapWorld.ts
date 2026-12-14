@@ -30,6 +30,7 @@ import {
   recordCapitalDefenceBattle,
   tickMonthlyNationBuffs,
 } from './nationBuffs';
+import { tickCapitalGuardiansForMonth } from './capitalGuardian';
 import {
   isContested,
   mergeVisibleUnlockedSectors,
@@ -72,6 +73,7 @@ import type {
   BaseTypesConfig,
   BattleKind,
   BonusMissionState,
+  CapitalGuardianConfig,
   MechClassId,
   MonthlyEconomyConfig,
   NationBuffsConfig,
@@ -263,7 +265,8 @@ export function advanceCampaignMonth(
   baseBuffsCfg?: Partial<BaseBuffsConfig> | null,
   baseCaptureCfg?: Partial<BaseCaptureConfig> | null,
   baseTypesCfg?: Partial<BaseTypesConfig> | null,
-  nationBuffsCfg?: Partial<NationBuffsConfig> | null
+  nationBuffsCfg?: Partial<NationBuffsConfig> | null,
+  capitalGuardianCfg?: Partial<CapitalGuardianConfig> | null
 ): MonthAdvanceSummary {
   const siegeCfg = sanitizeBaseSiegeConfig(baseSiegeCfg);
   const raidEnabled = siegeCfg.raid.enabled !== false;
@@ -286,14 +289,22 @@ export function advanceCampaignMonth(
     0,
     Math.floor(workingPilotAfterBaseBuffs.worldClock?.worldDay ?? 0)
   );
-  const workingPilot = tickMonthlyNationBuffs(
+  const workingPilotAfterNationBuffs = tickMonthlyNationBuffs(
     workingPilotAfterBaseBuffs,
     monthStartDay,
     nationBuffsCfg,
     { newsSize: resolvedLifeCfg?.newsSize }
   ).pilot;
+  const nextMonth = (workingPilotAfterNationBuffs.campaignMonth || 1) + 1;
+  // BR-16b: Monthly guardian repair (+10%) & silent rebuild completion (TOP SECRET, zero news)
+  const workingPilot = tickCapitalGuardiansForMonth(
+    workingPilotAfterNationBuffs,
+    nextMonth,
+    capitalGuardianCfg
+      ? { capitalGuardian: capitalGuardianCfg as CapitalGuardianConfig }
+      : undefined
+  );
   const income = getTotalMonthlyIncome(workingPilot);
-  const nextMonth = (workingPilot.campaignMonth || 1) + 1;
   const preTickBaseStates: Record<string, BaseRuntimeState> = {};
   const nextBaseStates: Record<string, BaseRuntimeState> = {};
   const repairedSectorIds: string[] = [];
