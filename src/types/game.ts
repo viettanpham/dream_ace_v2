@@ -818,12 +818,22 @@ export interface BaseForceCommitOverride {
   managerShiftActive?: boolean;
   managerAuto?: BaseForceCommitManagerAutoOverride;
   fillOrder?: ForceCommitRowId[];
+  fillPct?: Partial<Record<ForceCommitRowId, number>>;
 }
 
 export interface ForceCommitReservation {
   ref: string;
   group: ForceCommitGroupId;
   count: number;
+}
+
+export interface BaseAutoRunHistoryEntry {
+  day: number;
+  kind: AutoMissionKind;
+  missionKind?: BaseMissionKind;
+  won: boolean;
+  shipsLost: number;
+  baseCr: number;
 }
 
 export interface BaseRuntimeState {
@@ -848,6 +858,7 @@ export interface BaseRuntimeState {
   takeover?: BaseTakeoverState;
   forceCommit?: BaseForceCommitOverride;
   autoOrders?: BaseAutoOrdersState;
+  autoRunHistory?: BaseAutoRunHistoryEntry[];
 }
 
 export interface HiredWingmanBuff {

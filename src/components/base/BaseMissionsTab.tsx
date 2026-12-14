@@ -500,6 +500,91 @@ export function BaseMissionsTab({
           })}
         </div>
       )}
+
+      {/* Lịch sử nhiệm vụ (N) */}
+      {(() => {
+        const autoRunHistory = Array.isArray(baseState.autoRunHistory)
+          ? baseState.autoRunHistory
+          : [];
+        return (
+          <section
+            data-testid="base-missions-history"
+            className="rounded-lg border border-slate-800 bg-[#0D1320] p-3 sm:p-4 space-y-2.5 min-w-0"
+          >
+            <h2
+              data-testid="base-missions-history-heading"
+              className="text-sm font-bold text-slate-100"
+            >
+              {t('baseScreen.missions.history.title', {
+                count: autoRunHistory.length,
+              })}
+            </h2>
+            {autoRunHistory.length === 0 ? (
+              <p
+                data-testid="base-missions-history-empty"
+                className="text-xs text-slate-400"
+              >
+                {t('baseScreen.missions.history.empty')}
+              </p>
+            ) : (
+              <ul
+                data-testid="base-missions-history-list"
+                className="space-y-1.5 min-w-0"
+              >
+                {autoRunHistory.map((item, idx) => {
+                  const kindLabel = item.missionKind
+                    ? t(
+                        `baseScreen.missions.kind.${item.missionKind}` as TranslationKey
+                      )
+                    : t(`map.autoRun.kind.${item.kind}` as TranslationKey);
+                  const resultLabel = t(
+                    item.won
+                      ? 'baseScreen.missions.history.won'
+                      : 'baseScreen.missions.history.lost'
+                  );
+                  return (
+                    <li
+                      key={`${item.day}-${item.kind}-${idx}`}
+                      data-testid={`base-missions-history-row-${idx}`}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded border border-slate-800/80 bg-slate-950/75 px-2.5 py-1.5 text-xs min-w-0"
+                    >
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0">
+                        <span className="font-mono-nums text-slate-400">
+                          {t('baseScreen.missions.history.dayLabel', {
+                            day: item.day + 1,
+                          })}
+                        </span>
+                        <span className="font-semibold text-slate-100">
+                          {kindLabel}
+                        </span>
+                        <span
+                          className={`font-semibold ${
+                            item.won ? 'text-emerald-300' : 'text-rose-300'
+                          }`}
+                        >
+                          {resultLabel}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 font-mono-nums text-[11px] shrink-0">
+                        <span className="text-slate-300">
+                          {t('baseScreen.missions.history.shipsLost', {
+                            n: item.shipsLost,
+                          })}
+                        </span>
+                        <span className="text-amber-300 font-semibold">
+                          {t('baseScreen.missions.history.baseCr', {
+                            cr: item.baseCr.toLocaleString(locale),
+                          })}
+                        </span>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+        );
+      })()}
     </div>
   );
 }

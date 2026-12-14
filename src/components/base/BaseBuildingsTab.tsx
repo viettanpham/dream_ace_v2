@@ -101,9 +101,15 @@ const EFFECT_KEY_ORDER: readonly (keyof BaseLifeBuildingEffects)[] = [
 
 function formatBuildingEffectLine(
   effect: BaseLifeBuildingEffects | undefined,
-  t: (key: TranslationKey, params?: Record<string, string | number>) => string
+  t: (key: TranslationKey, params?: Record<string, string | number>) => string,
+  buildingId?: string
 ): string {
-  if (!effect) return '—';
+  if (!effect) {
+    if (buildingId === 'mo_rong') {
+      return t('baseScreen.buildings.desc.mo_rong');
+    }
+    return '—';
+  }
   const parts: string[] = [];
   for (const key of EFFECT_KEY_ORDER) {
     const val = effect[key];
@@ -119,7 +125,27 @@ function formatBuildingEffectLine(
     const i18nKey = `baseScreen.buildings.eff.${key}` as TranslationKey;
     parts.push(t(i18nKey, { val: signedVal(val) }));
   }
-  return parts.length > 0 ? parts.join(' · ') : '—';
+  if (parts.length > 0) return parts.join(' · ');
+  if (buildingId === 'mo_rong') {
+    return t('baseScreen.buildings.desc.mo_rong');
+  }
+  return '—';
+}
+
+function getBuildDialogDescription(
+  def: BaseLifeBuildingDef,
+  t: (key: TranslationKey, params?: Record<string, string | number>) => string
+): string {
+  switch (def.id) {
+    case 'mo_rong':
+      return t('baseScreen.buildings.desc.mo_rong');
+    case 'doanh_trai':
+      return t('baseScreen.buildings.desc.doanh_trai');
+    case 'ben_gear_du_phong':
+      return t('baseScreen.buildings.desc.ben_gear_du_phong');
+    default:
+      return formatBuildingEffectLine(def.effectsByLevel[0], t, def.id);
+  }
 }
 
 function mapBuildingReason(
@@ -489,7 +515,7 @@ export function BaseBuildingsTab({
                   Math.min(inst.level, def.effectsByLevel.length) - 1
                 ]
               : undefined;
-          const effectLine = formatBuildingEffectLine(currentEffect, t);
+          const effectLine = formatBuildingEffectLine(currentEffect, t, inst.id);
 
           const upgradeCheck = canBuild(
             life,
@@ -620,10 +646,7 @@ export function BaseBuildingsTab({
               <ul className="space-y-2.5 min-w-0">
                 {dialogEntries.map(({ def, baseCheck, cmdCheck }) => {
                   const rowName = getBuildingName(def, def.id);
-                  const rowEffect = formatBuildingEffectLine(
-                    def.effectsByLevel[0],
-                    t
-                  );
+                  const rowEffect = getBuildDialogDescription(def, t);
                   const sharedBlocked =
                     !baseCheck.ok &&
                     baseCheck.reason !== 'not_enough_money' &&
@@ -665,7 +688,10 @@ export function BaseBuildingsTab({
                         </span>
                       </div>
 
-                      <p className="text-xs text-slate-300 break-words">
+                      <p
+                        data-testid={`build-dialog-desc-${def.id}`}
+                        className="text-xs text-slate-300 break-words"
+                      >
                         {rowEffect}
                       </p>
 

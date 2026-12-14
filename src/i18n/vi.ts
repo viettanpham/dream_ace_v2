@@ -5092,6 +5092,12 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'baseScreen.buildings.eff.enemyShipPct': '{val}% tàu địch',
   'baseScreen.buildings.eff.shieldPctBoth': '{val}% khiên hai bên',
   'baseScreen.buildings.eff.siegeShieldRegenPct': '{val}% hồi khiên siege',
+  'baseScreen.buildings.desc.mo_rong':
+    'Mở khoá cấp MK và tăng HP/khiên cùng quân tại chỗ của căn cứ. Ví dụ: MK-I cần căn cứ đạt Lv10 và Mở rộng cấp 1 (MK k cần Lv ≥ 10k và Mở rộng ≥ k).',
+  'baseScreen.buildings.desc.doanh_trai':
+    '+1 cấp doanh trại hỗ trợ: cho phép căn cứ thuê thêm một đội hỗ trợ. Ví dụ: xây cấp 1 cho thuê thêm 1 đội hỗ trợ, lên cấp 2 thuê thêm đội nữa.',
+  'baseScreen.buildings.desc.ben_gear_du_phong':
+    '+1 chỗ GEAR dự phòng: giữ thêm một GEAR chờ sửa hoặc thay thế khi tác chiến. Ví dụ: cấp 1 giữ thêm 1 GEAR dự bị chờ sửa/thay thế tại căn cứ.',
   'baseScreen.tab.missions': 'Nhiệm vụ',
   'baseScreen.missions.headerCount': 'Nhiệm vụ ({count}/{max})',
   'baseScreen.missions.empty':
@@ -7558,6 +7564,8 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'map.autoRun.reason.invalid_base': 'Căn cứ không hợp lệ',
   'map.autoRun.reason.no_life': 'Căn cứ chưa sẵn sàng lực lượng',
   'map.autoRun.reason.no_ready_gear': 'Không đủ GEAR sẵn sàng để điều quân',
+  'map.autoRun.noReadyGearDisabled':
+    'Không có GEAR sẵn sàng (đang sửa / phi công nghỉ)',
   'map.autoRun.reason.already_running': 'Nhiệm vụ này đang tự điều quân rồi',
   'map.autoRun.reason.invalid_mission': 'Không tìm thấy nhiệm vụ hợp lệ',
   'baseScreen.missions.autoOrders.title': 'Lệnh tự động',
@@ -7583,6 +7591,13 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'baseScreen.missions.autoOrders.standby': 'Đang chờ',
   'baseScreen.missions.autoOrders.lastRunDay': 'Lần gần nhất: ngày {day}',
   'baseScreen.missions.autoOrders.lastRunNever': 'Lần gần nhất: chưa chạy',
+  'baseScreen.missions.history.title': 'Lịch sử nhiệm vụ ({count})',
+  'baseScreen.missions.history.empty': 'Chưa có nhiệm vụ tự động nào',
+  'baseScreen.missions.history.dayLabel': 'Ngày {day}',
+  'baseScreen.missions.history.won': 'Thắng',
+  'baseScreen.missions.history.lost': 'Thua',
+  'baseScreen.missions.history.shipsLost': 'Mất {n} tàu',
+  'baseScreen.missions.history.baseCr': '+{cr} CR quỹ căn cứ',
   'baseScreen.forces.doctrine.title': 'Thế trận của căn cứ',
   'baseScreen.forces.doctrine.managerAutoSwitch':
     'Trưởng căn cứ tự chuyển sang thủ',
@@ -7601,6 +7616,9 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'baseScreen.forces.doctrine.useSharedOrderBtn': 'Dùng thứ tự chung',
   'baseScreen.forces.doctrine.moveUpAria': 'Đưa {group} lên trên',
   'baseScreen.forces.doctrine.moveDownAria': 'Đưa {group} xuống dưới',
+  'baseScreen.forces.doctrine.fillPctLabel': 'Dùng tối đa',
+  'baseScreen.forces.doctrine.fillPctAria': 'Dùng tối đa % cho {group}',
+  'baseScreen.forces.doctrine.fillPctExample': 'Sẵn sàng 20 → dùng tối đa {take}',
   'tophud.nationBuffsChip': 'Buff quốc gia ({count})',
   'tophud.creditsWalletTooltip': 'Ví chỉ huy: {amount} CR',
   'tophud.creditsWalletAria': 'Ví chỉ huy (Credits): {amount} CR',

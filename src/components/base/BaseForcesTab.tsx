@@ -12,7 +12,9 @@ import {
 import { sanitizeBaseLifeConfig } from '../../engine/baseLifeConfig';
 import { getBaseModifiers } from '../../engine/baseModifiers';
 import {
+  FORCE_COMMIT_ROWS,
   getEffectiveForceCommitFillOrder,
+  getEffectiveForceCommitFillPct,
   getEffectiveForceCommitManagerAuto,
   sanitizeForceCommitConfig,
 } from '../../engine/forceCommit';
@@ -203,6 +205,7 @@ export function BaseForcesTab({
   const setBaseAutoRefill = useGameStore((s) => s.setBaseAutoRefill);
   const setBaseManagerAuto = useGameStore((s) => s.setBaseManagerAuto);
   const setBaseFillOrder = useGameStore((s) => s.setBaseFillOrder);
+  const setBaseFillPct = useGameStore((s) => s.setBaseFillPct);
 
   const [recruitResult, setRecruitResult] = useState<ActionFeedback | null>(null);
   const [supportResult, setSupportResult] = useState<ActionFeedback | null>(null);
@@ -302,13 +305,19 @@ export function BaseForcesTab({
     sector.id,
     fcCfg
   );
+  const hasFillPctOverride = FORCE_COMMIT_ROWS.some((id) => {
+    const v = baseState.forceCommit?.fillPct?.[id];
+    return typeof v === 'number' && v !== 100;
+  });
   const hasManagerAutoOverride = Boolean(
-    baseState.forceCommit?.managerAuto &&
-      Object.keys(baseState.forceCommit.managerAuto).length > 0
+    (baseState.forceCommit?.managerAuto &&
+      Object.keys(baseState.forceCommit.managerAuto).length > 0) ||
+      hasFillPctOverride
   );
   const hasFillOrderOverride = Boolean(
-    Array.isArray(baseState.forceCommit?.fillOrder) &&
-      baseState.forceCommit.fillOrder.length > 0
+    (Array.isArray(baseState.forceCommit?.fillOrder) &&
+      baseState.forceCommit.fillOrder.length > 0) ||
+      hasFillPctOverride
   );
   const moveFillOrder = (index: number, delta: -1 | 1) => {
     const target = index + delta;
@@ -929,43 +938,85 @@ export function BaseForcesTab({
               >
                 {effectiveFillOrder.map((rowId, idx) => {
                   const rowLabel = t(`forceCommit.group.${rowId}` as TranslationKey);
+                  const rowPct = getEffectiveForceCommitFillPct(
+                    pilot,
+                    sector.id,
+                    rowId
+                  );
+                  const exampleTake = Math.floor((20 * rowPct) / 100);
                   return (
                     <li
                       key={rowId}
                       data-testid={`forces-fill-order-row-${rowId}`}
-                      className="flex items-center justify-between gap-2 rounded border border-slate-800 bg-slate-900/70 px-2.5 py-1.5 text-xs min-w-0"
+                      className="rounded border border-slate-800 bg-slate-900/70 px-2.5 py-1.5 text-xs space-y-1 min-w-0"
                     >
-                      <span className="font-medium text-slate-200 truncate">
-                        <span className="font-mono-nums text-slate-400 mr-1.5">
-                          {idx + 1}.
+                      <div className="flex items-center justify-between gap-2 min-w-0">
+                        <span className="font-medium text-slate-200 truncate">
+                          <span className="font-mono-nums text-slate-400 mr-1.5">
+                            {idx + 1}.
+                          </span>
+                          {rowLabel}
                         </span>
-                        {rowLabel}
-                      </span>
-                      <div className="flex items-center gap-1 shrink-0">
-                        <button
-                          type="button"
-                          data-testid={`forces-fill-order-up-${rowId}`}
-                          aria-label={t('baseScreen.forces.doctrine.moveUpAria', {
-                            group: rowLabel,
-                          })}
-                          disabled={idx === 0}
-                          onClick={() => moveFillOrder(idx, -1)}
-                          className="min-w-[32px] min-h-[32px] px-2 rounded border border-slate-700 bg-slate-950 hover:bg-slate-800 disabled:opacity-35 disabled:cursor-not-allowed text-slate-200 text-xs cursor-pointer"
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            data-testid={`forces-fill-order-up-${rowId}`}
+                            aria-label={t('baseScreen.forces.doctrine.moveUpAria', {
+                              group: rowLabel,
+                            })}
+                            disabled={idx === 0}
+                            onClick={() => moveFillOrder(idx, -1)}
+                            className="min-w-[32px] min-h-[32px] px-2 rounded border border-slate-700 bg-slate-950 hover:bg-slate-800 disabled:opacity-35 disabled:cursor-not-allowed text-slate-200 text-xs cursor-pointer"
+                          >
+                            ▲
+                          </button>
+                          <button
+                            type="button"
+                            data-testid={`forces-fill-order-down-${rowId}`}
+                            aria-label={t('baseScreen.forces.doctrine.moveDownAria', {
+                              group: rowLabel,
+                            })}
+                            disabled={idx === effectiveFillOrder.length - 1}
+                            onClick={() => moveFillOrder(idx, 1)}
+                            className="min-w-[32px] min-h-[32px] px-2 rounded border border-slate-700 bg-slate-950 hover:bg-slate-800 disabled:opacity-35 disabled:cursor-not-allowed text-slate-200 text-xs cursor-pointer"
+                          >
+                            ▼
+                          </button>
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2 min-w-0 pl-4">
+                        <label className="inline-flex items-center gap-1.5 text-[11px] text-slate-300">
+                          <span>{t('baseScreen.forces.doctrine.fillPctLabel')}</span>
+                          <input
+                            type="number"
+                            min={0}
+                            max={100}
+                            data-testid={`forces-fill-pct-input-${rowId}`}
+                            aria-label={t('baseScreen.forces.doctrine.fillPctAria', {
+                              group: rowLabel,
+                            })}
+                            value={rowPct}
+                            onChange={(e) => {
+                              const parsed = Number(e.target.value);
+                              if (!Number.isFinite(parsed)) return;
+                              const clamped = Math.max(
+                                0,
+                                Math.min(100, Math.round(parsed))
+                              );
+                              setBaseFillPct(sector.id, rowId, clamped);
+                            }}
+                            className="w-16 min-h-[28px] px-1.5 py-0.5 rounded border border-slate-700 bg-slate-950 text-slate-100 text-[11px] font-mono-nums text-right"
+                          />
+                          <span>%</span>
+                        </label>
+                        <span
+                          data-testid={`forces-fill-pct-example-${rowId}`}
+                          className="text-[11px] text-slate-400 font-mono-nums"
                         >
-                          ▲
-                        </button>
-                        <button
-                          type="button"
-                          data-testid={`forces-fill-order-down-${rowId}`}
-                          aria-label={t('baseScreen.forces.doctrine.moveDownAria', {
-                            group: rowLabel,
+                          {t('baseScreen.forces.doctrine.fillPctExample', {
+                            take: exampleTake,
                           })}
-                          disabled={idx === effectiveFillOrder.length - 1}
-                          onClick={() => moveFillOrder(idx, 1)}
-                          className="min-w-[32px] min-h-[32px] px-2 rounded border border-slate-700 bg-slate-950 hover:bg-slate-800 disabled:opacity-35 disabled:cursor-not-allowed text-slate-200 text-xs cursor-pointer"
-                        >
-                          ▼
-                        </button>
+                        </span>
                       </div>
                     </li>
                   );

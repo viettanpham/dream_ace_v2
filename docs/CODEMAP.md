@@ -1484,3 +1484,14 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/components/base/BaseForcesTab.tsx — TOPHUD-FIX-2 added `base-forces-wallet-line` (`Ví chỉ huy: <credits> CR`) above buy sections and `{cost}` parameter on all 3 `buyCommanderBtn` wallet buttons
 - src/i18n/vi.ts + src/i18n/en.ts — TOPHUD-FIX-2 added `tophud.creditsWalletTooltip`/`tophud.creditsWalletAria`, `baseScreen.forces.commanderWalletLine`, and `{cost}` in `baseScreen.forces.buyCommanderBtn`
 - src/components/__tests__/topHudFix2.test.tsx — TOPHUD-FIX-2 NEW 5 UI tests (1–5: <1280px narrow header, >=1280px header, credits wallet tooltip/popover, wallet button CR prices, wallet line)
+- src/types/game.ts — BASE-UI-2b added optional `BaseForceCommitOverride.fillPct`, `BaseAutoRunHistoryEntry`, and `BaseRuntimeState.autoRunHistory`
+- src/engine/forceCommit.ts — BASE-UI-2b added `fillPct` sanitization, `getEffectiveForceCommitFillPct()`, `floor(effectiveReady * pct / 100)` cap in `buildSideCommitPlan()`, and allied pool commit for `mission` in `resolveCommittingBasesBySide()`
+- src/engine/autoMissions.ts — BASE-UI-2b wired `fillPct` into exported `computeCommittedGroupsForAuto()`, added `MAX_AUTO_RUN_HISTORY=10`/`sanitizeAutoRunHistory()`, and prepended `autoRunHistory` in `finalizeAutoMissionRun()`
+- src/engine/migration.ts — BASE-UI-2b preserved and sanitized optional `BaseRuntimeState.autoRunHistory` in `migrateSaveData()` (`CURRENT_SAVE_VERSION` = 16)
+- src/store/useGameStore.ts — BASE-UI-2b added `setBaseFillPct()` and cleared `fillPct` on `setBaseManagerAuto(..., null)` / `setBaseFillOrder(..., null)` reset
+- src/components/base/BaseForcesTab.tsx — BASE-UI-2b added per-row `forces-fill-pct-input-*` (`Dùng tối đa [%]`) and live example `forces-fill-pct-example-*`
+- src/components/MapView.tsx — BASE-UI-2b disabled `[Tự điều quân]` w/ reason at 0 ready GEAR (`map-option-auto-disabled-reason-*`) and showed real `Ta N` for missions/patrols
+- src/components/base/BaseMissionsTab.tsx — BASE-UI-2b rendered newest-first `"Lịch sử nhiệm vụ (N)"` (`base-missions-history`) + empty state
+- src/components/base/BaseBuildingsTab.tsx — BASE-UI-2b added `getBuildDialogDescription()` & `mo_rong` fallback replacing `"—"` / unclear lines with plain descriptions + examples
+- src/i18n/vi.ts + src/i18n/en.ts — BASE-UI-2b added symmetric `baseScreen.forces.fillPct*`, `map.autoRun.noReadyGearDisabled`, `baseScreen.missions.history.*`, and `baseScreen.buildings.desc.*`
+- src/components/__tests__/baseUi2b.test.tsx — BASE-UI-2b NEW 5 tests (1–5: fillPct clamp+skip, 70% floor + getForceCommitView, auto disabled at 0 ready + Ta N, history keeps 10, building desc keys + dialog)

@@ -864,6 +864,11 @@ interface GameStoreState {
     sectorId: string,
     order: ForceCommitRowId[] | null
   ) => void;
+  setBaseFillPct: (
+    sectorId: string,
+    rowId: ForceCommitRowId,
+    pct: number
+  ) => void;
   transferCommanderToNation: (
     amount: number
   ) => Omit<BaseEconomyActionResult, 'pilot'>;
@@ -4017,6 +4022,7 @@ export const useGameStore = create<GameStoreState>()(
         const nextRawFc = { ...prevFc };
         if (partial === null) {
           delete nextRawFc.managerAuto;
+          delete nextRawFc.fillPct;
         } else {
           nextRawFc.managerAuto = {
             ...(prevFc.managerAuto ?? {}),
@@ -4052,8 +4058,50 @@ export const useGameStore = create<GameStoreState>()(
         const nextRawFc = { ...prevFc };
         if (order === null) {
           delete nextRawFc.fillOrder;
+          delete nextRawFc.fillPct;
         } else {
           nextRawFc.fillOrder = [...order];
+        }
+        const cleaned = sanitizeBaseForceCommit(nextRawFc);
+        const nextBaseState = { ...baseState };
+        if (cleaned) {
+          nextBaseState.forceCommit = cleaned;
+        } else {
+          delete nextBaseState.forceCommit;
+        }
+        set({
+          pilot: {
+            ...state.pilot,
+            baseStates: {
+              ...state.pilot.baseStates,
+              [sectorId]: nextBaseState,
+            },
+          },
+          hasSaveData: true,
+        });
+      },
+
+      setBaseFillPct: (sectorId, rowId, pct) => {
+        const state = get();
+        const baseState = state.pilot.baseStates?.[sectorId];
+        if (!baseState || baseState.faction !== 'allied' || !baseState.life) {
+          return;
+        }
+        const clamped = Number.isFinite(pct)
+          ? Math.max(0, Math.min(100, Math.round(pct)))
+          : 100;
+        const prevFc = baseState.forceCommit ?? {};
+        const nextFillPct = { ...(prevFc.fillPct ?? {}) };
+        if (clamped === 100) {
+          delete nextFillPct[rowId];
+        } else {
+          nextFillPct[rowId] = clamped;
+        }
+        const nextRawFc = { ...prevFc };
+        if (Object.keys(nextFillPct).length > 0) {
+          nextRawFc.fillPct = nextFillPct;
+        } else {
+          delete nextRawFc.fillPct;
         }
         const cleaned = sanitizeBaseForceCommit(nextRawFc);
         const nextBaseState = { ...baseState };

@@ -417,13 +417,32 @@ export function sanitizeBaseForceCommit(
     Array.isArray(src.fillOrder) && src.fillOrder.length > 0
       ? sanitizeForceCommitFillOrder(src.fillOrder)
       : undefined;
+  let fillPct: Partial<Record<ForceCommitRowId, number>> | undefined;
+  if (
+    src.fillPct &&
+    typeof src.fillPct === 'object' &&
+    !Array.isArray(src.fillPct)
+  ) {
+    const rawPct = src.fillPct as Record<string, unknown>;
+    const cleanPct: Partial<Record<ForceCommitRowId, number>> = {};
+    for (const id of FORCE_COMMIT_ROWS) {
+      const val = rawPct[id];
+      if (typeof val === 'number' && Number.isFinite(val)) {
+        cleanPct[id] = clampInt(val, 100, 0, 100);
+      }
+    }
+    if (Object.keys(cleanPct).length > 0) {
+      fillPct = cleanPct;
+    }
+  }
 
   if (
     !rows &&
     !setBy &&
     managerShiftActive === undefined &&
     !managerAuto &&
-    !fillOrder
+    !fillOrder &&
+    !fillPct
   ) {
     return undefined;
   }
@@ -433,6 +452,7 @@ export function sanitizeBaseForceCommit(
     ...(managerShiftActive !== undefined ? { managerShiftActive } : {}),
     ...(managerAuto ? { managerAuto } : {}),
     ...(fillOrder ? { fillOrder } : {}),
+    ...(fillPct ? { fillPct } : {}),
   };
 }
 
@@ -806,6 +826,18 @@ export function getEffectiveForceCommitFillOrder(
   return [...cfg.fillOrder];
 }
 
+export function getEffectiveForceCommitFillPct(
+  pilot: Pick<PilotAccount, 'baseStates'>,
+  sectorId: string,
+  rowId: ForceCommitRowId
+): number {
+  const raw = pilot.baseStates?.[sectorId]?.forceCommit?.fillPct?.[rowId];
+  if (typeof raw === 'number' && Number.isFinite(raw)) {
+    return clampInt(raw, 100, 0, 100);
+  }
+  return 100;
+}
+
 export function getEffectiveForceCommitPct(
   pilot: PilotAccount,
   sectorId: string,
@@ -1113,17 +1145,17 @@ function resolveCommittingBasesBySide(
     if (holderFaction === 'allied' && holderHasPool) {
       ally.push({ sectorId, column: 'pirate' });
     }
+  } else if (holderFaction === 'allied' && holderHasPool && kind === 'mission') {
+    const missions = pilot.baseStates?.[sectorId]?.life?.missions;
+    const matchedMission =
+      Array.isArray(missions) && sourceId
+        ? missions.find((m) => m.id === sourceId)
+        : undefined;
+    const col: ForceCommitColumnId =
+      matchedMission?.kind === 'truy_quet' ? 'pirate' : 'patrol';
+    ally.push({ sectorId, column: col });
   } else if (allowFixedSizeKinds && holderFaction === 'allied' && holderHasPool) {
-    if (kind === 'mission') {
-      const missions = pilot.baseStates?.[sectorId]?.life?.missions;
-      const matchedMission =
-        Array.isArray(missions) && sourceId
-          ? missions.find((m) => m.id === sourceId)
-          : undefined;
-      const col: ForceCommitColumnId =
-        matchedMission?.kind === 'truy_quet' ? 'pirate' : 'patrol';
-      ally.push({ sectorId, column: col });
-    } else if (kind === 'event') {
+    if (kind === 'event') {
       ally.push({ sectorId, column: 'pirate' });
     }
   }
@@ -1215,6 +1247,14 @@ function buildSideCommitPlan(
       const spareReady = spareAlloc ? spareAlloc.spareFlyingByGroup[group] : 0;
       const effectiveReady = normalReady + spareReady;
       if (effectiveReady <= 0) continue;
+      const sourceFillPct = getEffectiveForceCommitFillPct(
+        pilot,
+        role.sectorId,
+        group
+      );
+      if (sourceFillPct <= 0) continue;
+      const sourceCap = Math.floor((effectiveReady * sourceFillPct) / 100);
+      if (sourceCap <= 0) continue;
       const { pct, layer } = getEffectiveForceCommitPct(
         pilot,
         role.sectorId,
@@ -1224,7 +1264,7 @@ function buildSideCommitPlan(
       );
       if (pct <= 0) continue;
       const requested = Math.min(
-        effectiveReady,
+        sourceCap,
         Math.ceil((pct / 100) * effectiveReady)
       );
       if (requested <= 0) continue;

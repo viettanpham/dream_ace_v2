@@ -11,6 +11,7 @@ import type {
   AutoRunViewItem,
   BaseAutoOrderEntry,
   BaseAutoOrdersState,
+  BaseAutoRunHistoryEntry,
   BaseFaction,
   BaseLifeConfig,
   BaseLifeGarrisonState,
@@ -37,6 +38,7 @@ import {
 } from './enemyLevel';
 import {
   getEffectiveForceCommitFillOrder,
+  getEffectiveForceCommitFillPct,
   getEffectiveForceCommitManagerAuto,
   getEffectiveForceCommitPct,
   releaseBaseGear,
@@ -616,7 +618,7 @@ function getSecurityBandIndexAndRow(
   };
 }
 
-function computeCommittedGroupsForAuto(
+export function computeCommittedGroupsForAuto(
   pilot: PilotAccount,
   sectorId: string,
   column: ForceCommitColumnId,
@@ -655,6 +657,10 @@ function computeCommittedGroupsForAuto(
     const spareAvail = Math.max(0, spareAlloc.spareFlyingByGroup[group] ?? 0);
     const totalAvail = regularAvail + spareAvail;
     if (totalAvail <= 0) continue;
+    const sourceFillPct = getEffectiveForceCommitFillPct(pilot, sectorId, group);
+    if (sourceFillPct <= 0) continue;
+    const sourceCap = Math.floor((totalAvail * sourceFillPct) / 100);
+    if (sourceCap <= 0) continue;
 
     const { pct } = getEffectiveForceCommitPct(
       pilot,
@@ -665,7 +671,7 @@ function computeCommittedGroupsForAuto(
     );
     if (pct <= 0) continue;
 
-    const want = Math.min(totalAvail, Math.ceil((totalAvail * pct) / 100));
+    const want = Math.min(sourceCap, Math.ceil((totalAvail * pct) / 100));
     if (want <= 0) continue;
     const regularCount = Math.min(regularAvail, want);
     const spareCount = Math.min(spareAvail, want - regularCount);
@@ -1115,6 +1121,59 @@ export interface AutoRunFinalizeHooks {
   ) => PilotAccount;
 }
 
+export const MAX_AUTO_RUN_HISTORY = 10;
+
+export function sanitizeAutoRunHistory(
+  raw: unknown
+): BaseAutoRunHistoryEntry[] | undefined {
+  if (!Array.isArray(raw) || raw.length === 0) return undefined;
+  const out: BaseAutoRunHistoryEntry[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+    const e = item as Partial<BaseAutoRunHistoryEntry>;
+    if (
+      e.kind !== 'patrol' &&
+      e.kind !== 'pirate' &&
+      e.kind !== 'mission'
+    ) {
+      continue;
+    }
+    const day =
+      typeof e.day === 'number' && Number.isFinite(e.day) && e.day >= 0
+        ? Math.floor(e.day)
+        : 0;
+    const missionKind: BaseMissionKind | undefined =
+      e.missionKind === 'tuan_tra' ||
+      e.missionKind === 'ho_tong' ||
+      e.missionKind === 'trinh_sat' ||
+      e.missionKind === 'truy_quet'
+        ? e.missionKind
+        : undefined;
+    const shipsLost =
+      typeof e.shipsLost === 'number' &&
+      Number.isFinite(e.shipsLost) &&
+      e.shipsLost >= 0
+        ? Math.floor(e.shipsLost)
+        : 0;
+    const baseCr =
+      typeof e.baseCr === 'number' &&
+      Number.isFinite(e.baseCr) &&
+      e.baseCr >= 0
+        ? Math.round(e.baseCr)
+        : 0;
+    out.push({
+      day,
+      kind: e.kind,
+      ...(missionKind ? { missionKind } : {}),
+      won: Boolean(e.won),
+      shipsLost,
+      baseCr,
+    });
+    if (out.length >= MAX_AUTO_RUN_HISTORY) break;
+  }
+  return out.length > 0 ? out : undefined;
+}
+
 export function finalizeAutoMissionRun(
   pilot: PilotAccount,
   run: AutoMissionRun,
@@ -1289,6 +1348,33 @@ export function finalizeAutoMissionRun(
         baseCr,
       },
     });
+  }
+
+  // 7. Record per-base autoRunHistory (newest first, keep last 10)
+  const historyBs = nextPilot.baseStates?.[run.sectorId];
+  if (historyBs) {
+    const entry: BaseAutoRunHistoryEntry = {
+      day: safeDay,
+      kind: run.kind,
+      ...(run.missionKind ? { missionKind: run.missionKind } : {}),
+      won: Boolean(run.won),
+      shipsLost: Math.max(0, Math.floor(run.ourTotalLosses)),
+      baseCr: Math.max(0, Math.round(baseCr)),
+    };
+    const prevHistory = Array.isArray(historyBs.autoRunHistory)
+      ? historyBs.autoRunHistory
+      : [];
+    const nextHistory = [entry, ...prevHistory].slice(0, MAX_AUTO_RUN_HISTORY);
+    nextPilot = {
+      ...nextPilot,
+      baseStates: {
+        ...nextPilot.baseStates,
+        [run.sectorId]: {
+          ...historyBs,
+          autoRunHistory: nextHistory,
+        },
+      },
+    };
   }
 
   return { pilot: nextPilot, news, baseCr };

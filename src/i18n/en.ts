@@ -5090,6 +5090,12 @@ export const EN_TRANSLATIONS = {
   'baseScreen.buildings.eff.enemyShipPct': '{val}% enemy ships',
   'baseScreen.buildings.eff.shieldPctBoth': '{val}% both-side shields',
   'baseScreen.buildings.eff.siegeShieldRegenPct': '{val}% siege shield regen',
+  'baseScreen.buildings.desc.mo_rong':
+    'Unlocks MK tiers and raises base HP/shield and local garrison. Example: MK-I requires base Lv10 and Expansion Lv1 (MK k needs Lv ≥ 10k and Expansion ≥ k).',
+  'baseScreen.buildings.desc.doanh_trai':
+    '+1 support barracks level: lets the base hire one more support team. Example: Lv1 lets the base hire 1 extra support team, Lv2 adds another.',
+  'baseScreen.buildings.desc.ben_gear_du_phong':
+    '+1 spare GEAR slot: keeps one more GEAR waiting for repair or replacement. Example: Lv1 holds 1 extra reserve GEAR ready to swap in or repair.',
   'baseScreen.tab.missions': 'Missions',
   'baseScreen.missions.headerCount': 'Missions ({count}/{max})',
   'baseScreen.missions.empty':
@@ -7560,6 +7566,8 @@ export const EN_TRANSLATIONS = {
   'map.autoRun.reason.invalid_base': 'Invalid base',
   'map.autoRun.reason.no_life': 'Base forces are unavailable',
   'map.autoRun.reason.no_ready_gear': 'No ready GEAR available to deploy',
+  'map.autoRun.noReadyGearDisabled':
+    'No ready GEAR (repairing / pilot resting)',
   'map.autoRun.reason.already_running': 'This mission is already auto-running',
   'map.autoRun.reason.invalid_mission': 'Valid mission not found',
   'baseScreen.missions.autoOrders.title': 'Auto orders',
@@ -7585,6 +7593,13 @@ export const EN_TRANSLATIONS = {
   'baseScreen.missions.autoOrders.standby': 'Standby',
   'baseScreen.missions.autoOrders.lastRunDay': 'Last run: day {day}',
   'baseScreen.missions.autoOrders.lastRunNever': 'Last run: not yet run',
+  'baseScreen.missions.history.title': 'Mission history ({count})',
+  'baseScreen.missions.history.empty': 'No auto missions completed yet',
+  'baseScreen.missions.history.dayLabel': 'Day {day}',
+  'baseScreen.missions.history.won': 'Won',
+  'baseScreen.missions.history.lost': 'Lost',
+  'baseScreen.missions.history.shipsLost': 'Lost {n} ships',
+  'baseScreen.missions.history.baseCr': '+{cr} CR to base',
   'baseScreen.forces.doctrine.title': 'Base force doctrine',
   'baseScreen.forces.doctrine.managerAutoSwitch':
     'Manager auto-shifts to defense',
@@ -7603,6 +7618,9 @@ export const EN_TRANSLATIONS = {
   'baseScreen.forces.doctrine.useSharedOrderBtn': 'Use shared order',
   'baseScreen.forces.doctrine.moveUpAria': 'Move {group} up',
   'baseScreen.forces.doctrine.moveDownAria': 'Move {group} down',
+  'baseScreen.forces.doctrine.fillPctLabel': 'Use max',
+  'baseScreen.forces.doctrine.fillPctAria': 'Max % to use for {group}',
+  'baseScreen.forces.doctrine.fillPctExample': 'Ready 20 → use max {take}',
   'tophud.nationBuffsChip': 'National Buffs ({count})',
   'tophud.creditsWalletTooltip': 'Commander wallet: {amount} CR',
   'tophud.creditsWalletAria': 'Commander wallet (Credits): {amount} CR',

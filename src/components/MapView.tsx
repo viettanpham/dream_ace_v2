@@ -107,6 +107,7 @@ import { getBaseBuffView } from '../engine/baseBuffs';
 import { buildHostileBaseIntelLines } from '../engine/enemyBaseIntel';
 import { getBaseManagers } from '../engine/managers';
 import {
+  computeCommittedGroupsForAuto,
   getAutoRunView,
   sanitizeAutoMissionsConfig,
   sanitizeBaseAutoOrders,
@@ -145,6 +146,7 @@ import type {
   BaseTokenShape,
   BaseType,
   BattleKind,
+  ForceCommitColumnId,
   MapBounds,
   MechClassId,
   PilotAccount,
@@ -2754,6 +2756,26 @@ export function MapView() {
                       const isAutoInfoOpen =
                         autoRunInfoKey === optionKey ||
                         hoveredAutoRunInfoKey === optionKey;
+                      const autoReadyCount =
+                        !matchingAutoRun && supportsAuto && autoMissionRef
+                          ? computeCommittedGroupsForAuto(
+                              pilot,
+                              selectedSector.id,
+                              (autoMissionRef.kind === 'pirate'
+                                ? 'pirate'
+                                : 'patrol') as ForceCommitColumnId,
+                              Math.max(
+                                0,
+                                Math.floor(pilot.worldClock?.worldDay ?? 0)
+                              ),
+                              adminConfig
+                            ).reduce((acc, g) => acc + g.total, 0)
+                          : 0;
+                      const autoNoReadyGear =
+                        !matchingAutoRun &&
+                        supportsAuto &&
+                        Boolean(autoMissionRef) &&
+                        autoReadyCount <= 0;
 
                       return (
                         <div key={optionKey}>
@@ -2837,8 +2859,10 @@ export function MapView() {
                                     <button
                                       type="button"
                                       data-testid={`map-option-auto-${opt.kind}`}
+                                      disabled={autoNoReadyGear}
                                       onClick={(e) => {
                                         e.stopPropagation();
+                                        if (autoNoReadyGear) return;
                                         const res = startAutoRun(autoMissionRef);
                                         if (res.ok) {
                                           setAutoRunFeedback(null);
@@ -2853,7 +2877,7 @@ export function MapView() {
                                         }
                                       }}
                                       onKeyDown={(e) => e.stopPropagation()}
-                                      className={`${optionBtnHeight} px-3 rounded-md border border-slate-600 bg-slate-800 hover:bg-slate-700 text-slate-100 font-bold text-xs inline-flex items-center justify-center gap-1 shrink-0 cursor-pointer whitespace-nowrap`}
+                                      className={`${optionBtnHeight} px-3 rounded-md border border-slate-600 bg-slate-800 hover:bg-slate-700 disabled:opacity-45 disabled:cursor-not-allowed text-slate-100 font-bold text-xs inline-flex items-center justify-center gap-1 shrink-0 cursor-pointer whitespace-nowrap`}
                                     >
                                       <span>
                                         {t('map.autoRun.autoDeployBtnHours', {
@@ -2885,6 +2909,14 @@ export function MapView() {
                                 )}
                             </div>
                           </div>
+                          {autoNoReadyGear && (
+                            <p
+                              data-testid={`map-option-auto-disabled-reason-${opt.kind}`}
+                              className="mt-1 px-1 text-[11px] text-amber-300/90 break-words"
+                            >
+                              {t('map.autoRun.noReadyGearDisabled')}
+                            </p>
+                          )}
                           {!matchingAutoRun &&
                             supportsAuto &&
                             autoMissionRef &&
@@ -2910,7 +2942,9 @@ export function MapView() {
                           </span>
                           <span className="text-slate-100 font-mono-nums">
                             {t('map.preview.shipsLv', {
-                              size: optionSize,
+                              size: optForce.hasForceCommit
+                                ? optForce.allyText
+                                : optionSize,
                               level: activeGear.level,
                             })}
                           </span>

@@ -306,6 +306,7 @@ import {
   createDefaultBaseAutoOrders,
   DEFAULT_AUTO_MISSIONS_CONFIG,
   sanitizeAutoMissionsConfig,
+  sanitizeAutoRunHistory,
   sanitizeAutoRuns,
   sanitizeBaseAutoOrders,
 } from './autoMissions';
@@ -2880,6 +2881,7 @@ export function migrateSaveData(
           rawB.autoOrders,
           adminConfig.autoMissions
         );
+        const cleanAutoRunHistory = sanitizeAutoRunHistory(rawB.autoRunHistory);
 
         cleanBaseStates[sec.id] = {
           faction:
@@ -2930,6 +2932,7 @@ export function migrateSaveData(
           ...(cleanTakeover ? { takeover: cleanTakeover } : {}),
           ...(cleanForceCommit ? { forceCommit: cleanForceCommit } : {}),
           autoOrders: cleanAutoOrders,
+          ...(cleanAutoRunHistory ? { autoRunHistory: cleanAutoRunHistory } : {}),
         };
       } else {
         cleanBaseStates[sec.id] = {
