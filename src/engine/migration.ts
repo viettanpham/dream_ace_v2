@@ -326,6 +326,11 @@ import {
   sanitizeRevengeStreak,
 } from './nationBuffs';
 import {
+  cloneCapitalDefenseConfig,
+  DEFAULT_CAPITAL_DEFENSE_CONFIG,
+  sanitizeCapitalDefenseConfig,
+} from './capitalDefense';
+import {
   initEnemyFactionState,
   sanitizePilotEnemyFaction,
   sanitizePilotEnemyManagers,
@@ -1173,6 +1178,7 @@ export function createDefaultAdminConfig(): AdminConfig {
     gearRecovery: cloneGearRecoveryConfig(DEFAULT_GEAR_RECOVERY_CONFIG),
     autoMissions: cloneAutoMissionsConfig(DEFAULT_AUTO_MISSIONS_CONFIG),
     nationBuffs: cloneNationBuffsConfig(DEFAULT_NATION_BUFFS_CONFIG),
+    capitalDefense: cloneCapitalDefenseConfig(DEFAULT_CAPITAL_DEFENSE_CONFIG),
     buffCards: cloneBuffCardsConfig(DEFAULT_BUFF_CARDS_CONFIG),
     npcBuffCards: cloneNpcBuffCardsConfig(DEFAULT_NPC_BUFF_CARDS_CONFIG),
     voice: cloneVoiceConfig(),
@@ -2490,6 +2496,7 @@ export function migrateSaveData(
     gearRecovery: sanitizeGearRecoveryConfig(rawAdmin.gearRecovery),
     autoMissions: sanitizeAutoMissionsConfig(rawAdmin.autoMissions),
     nationBuffs: sanitizeNationBuffsConfig(rawAdmin.nationBuffs),
+    capitalDefense: sanitizeCapitalDefenseConfig(rawAdmin.capitalDefense),
     buffCards: sanitizeBuffCardsConfig(rawAdmin.buffCards),
     npcBuffCards: sanitizeNpcBuffCardsConfig(rawAdmin.npcBuffCards),
     voice: sanitizeVoiceConfig(rawAdmin.voice as AdminConfig['voice']),

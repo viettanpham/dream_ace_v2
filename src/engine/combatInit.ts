@@ -12,6 +12,7 @@ import type {
   ActiveBuffEntry,
   AdminConfig,
   AutoJoinBattleOverride,
+  BattleCapitalDefenseState,
   BattleChiVienEntry,
   BattleForceCommitRow,
   BattleKind,
@@ -116,6 +117,11 @@ import {
   emitStartTauntVoice,
   sanitizeVoiceConfig,
 } from './voice';
+import {
+  buildCapitalDefenseStartLog,
+  evaluateCapitalDefenseAtBattleStart,
+  onCapitalDefenseRoundStart,
+} from './capitalDefense';
 
 export const ARCHETYPE_ROSTER_BY_SIZE: Record<number, EnemyArchetype[]> = {
   4: ['gunship', 'drone', 'sniper', 'repair_ship'],
@@ -207,6 +213,26 @@ function mergeBaseDefenseIntoEventMods(
     ...prev,
     defPct: prev.defPct + bonus.defPct,
     shieldPct: prev.shieldPct + bonus.shieldPct,
+  };
+}
+
+function mergeCapitalDefenseIntoEventMods(
+  baseMods: BattleUnitEventModifiers | undefined,
+  capitalDefense: BattleCapitalDefenseState | null,
+  side: 'ally' | 'enemy'
+): BattleUnitEventModifiers | undefined {
+  if (
+    !capitalDefense ||
+    !capitalDefense.active ||
+    capitalDefense.holderSide !== side ||
+    capitalDefense.defPct === 0
+  ) {
+    return baseMods;
+  }
+  const prev = baseMods ?? ZERO_BATTLE_UNIT_EVENT_MODIFIERS;
+  return {
+    ...prev,
+    defPct: prev.defPct + capitalDefense.defPct,
   };
 }
 
@@ -398,13 +424,24 @@ export function createInitialBattleState(
     'enemy',
     adminConfig
   );
-  const allyBaseEventMods = mergePolicyIntoEventMods(
-    mergeBaseBuffsIntoEventMods(
-      mergeBaseDefenseIntoEventMods(rawAllyEventMods, baseDefenseBonus, 'ally'),
-      baseBuffMods,
-      'ally'
+  const capitalDefense = evaluateCapitalDefenseAtBattleStart({
+    pilot,
+    sector,
+    kind: resolvedKind,
+    sourceId,
+    adminConfig,
+  });
+  const allyBaseEventMods = mergeCapitalDefenseIntoEventMods(
+    mergePolicyIntoEventMods(
+      mergeBaseBuffsIntoEventMods(
+        mergeBaseDefenseIntoEventMods(rawAllyEventMods, baseDefenseBonus, 'ally'),
+        baseBuffMods,
+        'ally'
+      ),
+      allyPolicyBonus
     ),
-    allyPolicyBonus
+    capitalDefense,
+    'ally'
   );
   const playerNationBuffBonus = getNationBuffsBattleSideBonus(
     pilot,
@@ -456,13 +493,17 @@ export function createInitialBattleState(
     allyBaseEventMods,
     allySideNationBuffBonus
   );
-  const enemyBaseEventMods = mergePolicyIntoEventMods(
-    mergeBaseBuffsIntoEventMods(
-      mergeBaseDefenseIntoEventMods(rawEnemyEventMods, baseDefenseBonus, 'enemy'),
-      baseBuffMods,
-      'enemy'
+  const enemyBaseEventMods = mergeCapitalDefenseIntoEventMods(
+    mergePolicyIntoEventMods(
+      mergeBaseBuffsIntoEventMods(
+        mergeBaseDefenseIntoEventMods(rawEnemyEventMods, baseDefenseBonus, 'enemy'),
+        baseBuffMods,
+        'enemy'
+      ),
+      enemyPolicyBonus
     ),
-    enemyPolicyBonus
+    capitalDefense,
+    'enemy'
   );
   const enemyEventMods = mergeNationBuffsIntoEventMods(
     enemyBaseEventMods,
@@ -1020,10 +1061,16 @@ export function createInitialBattleState(
     }
   }
 
-  // LIFE-4 / BR-10 ITEM 4: Force Commit + legacy garrison / chi viện extra tagged allies
+  // LIFE-4 / BR-10 ITEM 4 / BR-16a ITEM 2: Force Commit + Royal Reinforcements + legacy garrison / chi viện
   let garrisonJoined = 0;
   let chiVienEntries: BattleChiVienEntry[] = [];
+  const hasAllyRoyal = Boolean(
+    capitalDefense?.active &&
+      capitalDefense.holderSide === 'ally' &&
+      capitalDefense.royalExtraGear > 0
+  );
   const shouldBuildExtraAllies =
+    hasAllyRoyal ||
     Boolean(forcePlan?.ally.hasCommittingBase) ||
     Boolean(
       baseLifeCfg?.switches.life &&
@@ -1033,12 +1080,13 @@ export function createInitialBattleState(
     const effectiveAllyCeiling = isFixedSizeBattle
       ? fixedSizeAllyCap
       : battleCeiling;
-    let remainingAllySlots = Math.max(0, effectiveAllyCeiling - allyUnits.length);
+    const maxExtraAllySlots = Math.max(0, effectiveAllyCeiling - allyUnits.length);
+    let remainingAllySlots = maxExtraAllySlots;
     const extraSpawnSpecs: Array<{
       sourceId: string;
       level: number;
       isChiVien: boolean;
-      forceGroup?: ForceCommitGroupId;
+      forceGroup?: ForceCommitGroupId | 'royal';
       spare?: boolean;
       idx: number;
     }> = [];
@@ -1125,6 +1173,42 @@ export function createInitialBattleState(
       }
     }
 
+    // BR-16a ITEM 2: Viện binh hoàng gia for allied capital holder (royal right after local inside battle ceiling)
+    if (hasAllyRoyal && capitalDefense && maxExtraAllySlots > 0) {
+      const allyRoyalAnchor = computePartyAnchorLevel(allyUnits, activeGear.level);
+      const allyRoyalLevel = Math.max(
+        1,
+        allyRoyalAnchor + capitalDefense.royalLevelPlus
+      );
+      let insertAt = 0;
+      for (let sIdx = 0; sIdx < extraSpawnSpecs.length; sIdx++) {
+        if (extraSpawnSpecs[sIdx].forceGroup === 'local') {
+          insertAt = sIdx + 1;
+        }
+      }
+      const royalSpecs = Array.from(
+        { length: capitalDefense.royalExtraGear },
+        (_, rIdx) => ({
+          sourceId: sector.id,
+          level: allyRoyalLevel,
+          isChiVien: false,
+          forceGroup: 'royal' as const,
+          idx: rIdx,
+        })
+      );
+      extraSpawnSpecs.splice(insertAt, 0, ...royalSpecs);
+      if (extraSpawnSpecs.length > maxExtraAllySlots) {
+        extraSpawnSpecs.length = maxExtraAllySlots;
+      }
+      remainingAllySlots = Math.max(0, maxExtraAllySlots - extraSpawnSpecs.length);
+      capitalDefense.royalSpawnedCount = extraSpawnSpecs.filter(
+        (s) => s.forceGroup === 'royal'
+      ).length;
+      garrisonJoined = extraSpawnSpecs.filter(
+        (s) => !s.isChiVien && s.forceGroup !== 'royal'
+      ).length;
+    }
+
     if (
       baseLifeCfg?.switches.life &&
       baseLifeCfg.switches.chiVien &&
@@ -1195,15 +1279,19 @@ export function createInitialBattleState(
         const built = buildCombatUnit({
           id: spec.isChiVien
             ? `ally_chivien_${spec.sourceId}_${spec.idx + 1}`
-            : spec.forceGroup
-              ? `ally_force_${spec.sourceId}_${spec.forceGroup}_${spec.idx + 1}`
-              : `ally_garrison_${spec.idx + 1}`,
+            : spec.forceGroup === 'royal'
+              ? `ally_royal_${spec.sourceId}_${spec.idx + 1}`
+              : spec.forceGroup
+                ? `ally_force_${spec.sourceId}_${spec.forceGroup}_${spec.idx + 1}`
+                : `ally_garrison_${spec.idx + 1}`,
           name: pilotName,
           callsign: spec.isChiVien
             ? `CV-${spec.idx + 1}`
-            : spec.forceGroup
-              ? `FC-${spec.idx + 1}`
-              : `GAR-${spec.idx + 1}`,
+            : spec.forceGroup === 'royal'
+              ? `ROYAL-${spec.idx + 1}`
+              : spec.forceGroup
+                ? `FC-${spec.idx + 1}`
+                : `GAR-${spec.idx + 1}`,
           side: 'ally',
           row: unitRow,
           formationCol: 0,
@@ -1223,7 +1311,7 @@ export function createInitialBattleState(
           derived: spareDerived,
           hp: spareDerived.maxHp,
           shield: spareDerived.maxShield,
-          garrisonFrom: spec.sourceId,
+          ...(spec.forceGroup !== 'royal' ? { garrisonFrom: spec.sourceId } : {}),
           ...(spec.forceGroup ? { forceGroup: spec.forceGroup } : {}),
           ...(spec.spare ? { spare: true } : {}),
         };
@@ -1246,12 +1334,71 @@ export function createInitialBattleState(
   }
 
   // 3. Hostile Squadron (3-row auto-placement with small random variation)
+  const hasEnemyRoyal = Boolean(
+    !autoJoinOverride &&
+      capitalDefense?.active &&
+      capitalDefense.holderSide === 'enemy' &&
+      capitalDefense.royalExtraGear > 0
+  );
+  type EnemySpawnSpec = {
+    sectorId: string;
+    group: ForceCommitGroupId | 'royal';
+    spare?: boolean;
+  };
+  let enemySpawnSpecs: Array<EnemySpawnSpec | undefined> | null = null;
+  if (hasEnemyRoyal && capitalDefense) {
+    const royalSpecs: EnemySpawnSpec[] = Array.from(
+      { length: capitalDefense.royalExtraGear },
+      () => ({
+        sectorId: sector.id,
+        group: 'royal' as const,
+      })
+    );
+    if (forcePlan?.enemy.hasCommittingBase) {
+      const combined: Array<EnemySpawnSpec | undefined> = forcePlan.enemy.specs.map(
+        (s) => ({
+          sectorId: s.sectorId,
+          group: s.group,
+          ...(s.spare ? { spare: true } : {}),
+        })
+      );
+      let insertAt = 0;
+      for (let sIdx = 0; sIdx < combined.length; sIdx++) {
+        if (combined[sIdx]?.group === 'local') {
+          insertAt = sIdx + 1;
+        }
+      }
+      combined.splice(insertAt, 0, ...royalSpecs);
+      if (combined.length > battleCeiling) {
+        combined.length = battleCeiling;
+      }
+      enemySpawnSpecs = combined;
+      enemySize = Math.max(1, Math.min(battleCeiling, combined.length)) as BattleSize;
+    } else {
+      const combined: Array<EnemySpawnSpec | undefined> = [
+        ...Array.from({ length: enemySize }, () => undefined),
+        ...royalSpecs,
+      ];
+      if (combined.length > battleCeiling) {
+        combined.length = battleCeiling;
+      }
+      enemySpawnSpecs = combined;
+      enemySize = Math.max(1, Math.min(battleCeiling, combined.length)) as BattleSize;
+    }
+    capitalDefense.royalSpawnedCount = enemySpawnSpecs.filter(
+      (s) => s?.group === 'royal'
+    ).length;
+  }
+
   const roster =
     ARCHETYPE_ROSTER_BY_SIZE[enemySize] ??
     pickEnemyArchetypesForSize(enemySize, sector.hostileGarrison);
   const rawEnemyUnits: CombatUnit[] = [];
   const safeEnemyLevelCfg = sanitizeEnemyLevelConfig(adminConfig?.enemyLevel);
-  const partyAnchor = computePartyAnchorLevel(allyUnits, activeGear.level);
+  const partyAnchor = computePartyAnchorLevel(
+    allyUnits.filter((u) => u.forceGroup !== 'royal'),
+    activeGear.level
+  );
   const hasLevelOverride =
     adminConfig?.battleLevelOffsetOverride !== undefined &&
     adminConfig?.battleLevelOffsetOverride !== null;
@@ -1284,14 +1431,26 @@ export function createInitialBattleState(
       safeWorldLevelCfg.enemyFloor.kinds
     );
 
+  let enemyRoyalCounter = 0;
   for (let i = 0; i < enemySize; i++) {
+    const enemyForceSpec = enemySpawnSpecs
+      ? enemySpawnSpecs[i]
+      : forcePlan?.enemy.hasCommittingBase && i < forcePlan.enemy.specs.length
+        ? forcePlan.enemy.specs[i]
+        : undefined;
+    const isEnemyRoyal = enemyForceSpec?.group === 'royal';
+    if (isEnemyRoyal) {
+      enemyRoyalCounter += 1;
+    }
     const archetype = roster[i % roster.length];
     const archDef = ENEMY_ARCHETYPE_DEFS[archetype];
-    const isBoss = autoJoinOverride
+    const isBoss =
+      autoJoinOverride || isEnemyRoyal
+        ? false
+        : isSectorBossActive(sector, adminConfig) && i === 0;
+    const isStructure = isEnemyRoyal
       ? false
-      : isSectorBossActive(sector, adminConfig) && i === 0;
-    const isStructure =
-      isBoss || (enemySize >= 6 && archetype === 'gunship' && i === 2);
+      : isBoss || (enemySize >= 6 && archetype === 'gunship' && i === 2);
     const prefix = randomItem(ENEMY_PREFIXES, rng);
     const baseName = isBoss
       ? randomItem(archDef.bossNames, rng)
@@ -1331,17 +1490,19 @@ export function createInitialBattleState(
             : Math.min(rawEnemyLevel, partyAnchor + safeEnemyLevelCfg.capOverAnchor),
           safeEnemyLevelCfg
         );
-    const finalEnemyLevel = autoJoinOverride
-      ? Math.max(1, Math.floor(autoJoinOverride.enemyLevel))
-      : applyWorldEnemyFloor && !isBoss
-        ? Math.max(
-            1,
-            Math.min(
-              Math.max(clampedEnemyLevel, worldLevelView.enemyFloor),
-              partyAnchor + safeWorldLevelCfg.enemyFloor.gapMax
+    const finalEnemyLevel = isEnemyRoyal
+      ? Math.max(1, partyAnchor + (capitalDefense?.royalLevelPlus ?? 0))
+      : autoJoinOverride
+        ? Math.max(1, Math.floor(autoJoinOverride.enemyLevel))
+        : applyWorldEnemyFloor && !isBoss
+          ? Math.max(
+              1,
+              Math.min(
+                Math.max(clampedEnemyLevel, worldLevelView.enemyFloor),
+                partyAnchor + safeWorldLevelCfg.enemyFloor.gapMax
+              )
             )
-          )
-        : clampedEnemyLevel;
+          : clampedEnemyLevel;
     const enemyNpcBuffs = rollNpcBuffCards(
       rng,
       'enemy',
@@ -1350,14 +1511,16 @@ export function createInitialBattleState(
       isStructure,
       adminConfig
     );
-    const enemyForceSpec =
-      forcePlan?.enemy.hasCommittingBase && i < forcePlan.enemy.specs.length
-        ? forcePlan.enemy.specs[i]
-        : undefined;
     const builtEnemyUnit = buildCombatUnit({
-      id: `enemy_${i + 1}`,
+      id: isEnemyRoyal ? `enemy_royal_${enemyRoyalCounter}` : `enemy_${i + 1}`,
       name: `${prefix} ${baseName}`,
-      callsign: isBoss ? 'BOSS' : isStructure ? `Turret-${i + 1}` : `Hostile-${i + 1}`,
+      callsign: isBoss
+        ? 'BOSS'
+        : isEnemyRoyal
+          ? `ROYAL-${enemyRoyalCounter}`
+          : isStructure
+            ? `Turret-${i + 1}`
+            : `Hostile-${i + 1}`,
       side: 'enemy',
       row: 'front',
       formationCol: 0,
@@ -1393,7 +1556,9 @@ export function createInitialBattleState(
           derived: enemySpareDerived,
           hp: enemySpareDerived.maxHp,
           shield: enemySpareDerived.maxShield,
-          garrisonFrom: enemyForceSpec.sectorId,
+          ...(enemyForceSpec.group !== 'royal'
+            ? { garrisonFrom: enemyForceSpec.sectorId }
+            : {}),
           forceGroup: enemyForceSpec.group,
           ...(enemyForceSpec.spare ? { spare: true } : {}),
         }
@@ -1627,9 +1792,19 @@ export function createInitialBattleState(
         }
       : null;
 
+  const capitalDefenseStartLog =
+    capitalDefense && capitalDefense.active
+      ? buildCapitalDefenseStartLog(
+          capitalDefense,
+          adminConfig?.capitalDefense,
+          1
+        )
+      : null;
+
   const baseInitialLog = [
     ...(sectorSupplyLog ? [sectorSupplyLog] : []),
     openingLog,
+    ...(capitalDefenseStartLog ? [capitalDefenseStartLog] : []),
     ...(baseDefenseLog ? [baseDefenseLog] : []),
     ...(baseBuffsLog ? [baseBuffsLog] : []),
     ...(reinforcementLog ? [reinforcementLog] : []),
@@ -1699,9 +1874,48 @@ export function createInitialBattleState(
     ...(battleWorldDay !== undefined
       ? { startedAtWorldDay: battleWorldDay }
       : {}),
+    ...(capitalDefense ? { capitalDefense } : {}),
+    ...(capitalDefense?.guardianCall ? { capitalGuardianCall: true } : {}),
     isResolving: false,
     summary: null,
   };
 
-  return emitStartTauntVoice(initialBattle);
+  let readyBattle = initialBattle;
+  if (readyBattle.capitalDefense?.skillsEnabled) {
+    const r1 = onCapitalDefenseRoundStart(readyBattle, {
+      round: 1,
+      adminConfig,
+      rng,
+    });
+    readyBattle = {
+      ...readyBattle,
+      units: r1.units,
+      capitalDefense: r1.capitalDefense,
+      ...(r1.logs.length > 0 ? { log: [...readyBattle.log, ...r1.logs] } : {}),
+      ...(r1.events.length > 0
+        ? { events: [...readyBattle.events, ...r1.events] }
+        : {}),
+      ...(r1.popups.length > 0
+        ? { popups: [...readyBattle.popups, ...r1.popups] }
+        : {}),
+      roundSnapshots: [createRoundHpSnapshot(1, r1.units)],
+    };
+    if (r1.killedUnitIds.length > 0) {
+      const nextOrder = sortTurnOrder(readyBattle.units);
+      const firstAlive = nextOrder.findIndex((id) =>
+        readyBattle.units.some((u) => u.id === id && u.alive)
+      );
+      const firstAliveEnemy = readyBattle.units.find(
+        (u) => u.side === 'enemy' && u.alive
+      );
+      readyBattle = {
+        ...readyBattle,
+        turnOrder: nextOrder,
+        activeTurnIndex: Math.max(0, firstAlive),
+        selectedTargetId: firstAliveEnemy?.id ?? null,
+      };
+    }
+  }
+
+  return emitStartTauntVoice(readyBattle);
 }

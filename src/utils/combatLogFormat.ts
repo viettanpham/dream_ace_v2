@@ -275,6 +275,7 @@ export function isSystemOrKillLogEntry(entry: CombatLogEntry): boolean {
     entry.templateKey === 'log.baseSiegeDamaged' ||
     entry.templateKey === 'log.baseSiegeHpDamaged' ||
     entry.templateKey === 'log.baseSiegeCaptured' ||
+    entry.templateKey === 'log.capitalDefenseStart' ||
     entry.templateKey === 'log.invalidTarget' ||
     entry.templateKey === 'log.autoRepeatStopped'
   );
@@ -1662,6 +1663,29 @@ export function parseStructuredCombatLogRow(
       };
     }
 
+    case 'log.capitalSkillCast': {
+      const dmgNum =
+        typeof entry.params.damage === 'number' ? entry.params.damage : null;
+      return {
+        id: entry.id,
+        round,
+        turnLabel,
+        faction,
+        actorName: entry.actorName || String(entry.params.capital ?? ''),
+        autoBadge,
+        actionKind: 'skill',
+        actionLabel: `[${String(entry.params.skill ?? '')}]`,
+        targetName: null,
+        valueText: dmgNum !== null ? `-${dmgNum.toLocaleString()}` : null,
+        valueTone: 'damage',
+        fallbackText,
+        sentence: fallbackText,
+        spCost: null,
+        isStrong: true,
+        strongTone: 'heavy',
+        ...avatarMeta,
+      };
+    }
     case 'log.battleStart':
     case 'log.baseDefenseBonus':
     case 'log.baseBuffs':
@@ -1683,6 +1707,7 @@ export function parseStructuredCombatLogRow(
     case 'log.baseSiegeDamaged':
     case 'log.baseSiegeHpDamaged':
     case 'log.baseSiegeCaptured':
+    case 'log.capitalDefenseStart':
     case 'log.retreat':
     case 'log.wingmanChat':
     default: {
@@ -1711,7 +1736,8 @@ export function parseStructuredCombatLogRow(
           entry.templateKey === 'log.supplyDropLost' ||
           entry.templateKey === 'log.baseSiegeDamaged' ||
           entry.templateKey === 'log.baseSiegeHpDamaged' ||
-          entry.templateKey === 'log.baseSiegeCaptured'
+          entry.templateKey === 'log.baseSiegeCaptured' ||
+          entry.templateKey === 'log.capitalDefenseStart'
             ? translate(lang, 'log.actionSystem')
             : actorFromParams,
         autoBadge,

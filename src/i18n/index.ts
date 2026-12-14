@@ -1440,6 +1440,20 @@ function formatCombatLogBody(
         sector: getSectorName(lang, String(p.sectorId ?? '')),
       });
 
+    case 'log.capitalDefenseStart':
+      return translate(lang, 'log.capitalDefenseStart', {
+        capital: String(p.capital ?? entry.actorName ?? ''),
+        steps: String(p.steps ?? ''),
+      });
+
+    case 'log.capitalSkillCast':
+      return translate(lang, 'log.capitalSkillCast', {
+        capital: String(p.capital ?? entry.actorName ?? ''),
+        skill: String(p.skill ?? ''),
+        damage: Number(p.damage ?? 0),
+        targets: Number(p.targets ?? 0),
+      });
+
     case 'log.buffApplied': {
       const skillId = String(p.skillId ?? 'gen_hull_brace');
       return translate(lang, 'log.buffApplied', {

@@ -1500,3 +1500,13 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/components/command/BaseInfoDialog.tsx — BASE-UI-2c closed `BaseScreen` via `openBaseScreen(null)` in `handleViewOnMap()` and used `z-[60]` when `!inBattle`
 - src/i18n/vi.ts + src/i18n/en.ts — BASE-UI-2c added symmetric `baseScreen.overview.miniMap*` strings
 - src/components/__tests__/baseUi2c.test.tsx — BASE-UI-2c NEW 5 tests (1–5: centre box, neighbour boxes/state text, fighting dashed lane, click opens BaseInfoDialog, >6 shows `"và N căn cứ khác"`)
+- src/engine/capitalDefense.ts — BR-16a NEW capital defense engine (`DEFAULT_CAPITAL_DEFENSE_CONFIG`, `sanitizeCapitalDefenseConfig()`, `evaluateCapitalDefenseAtBattleStart()`, `buildCapitalDefenseStartLog()`, `onRoundStart()`/`onCapitalDefenseRoundStart()` for skills #19 & #20 + Enhanced form + per-hit current-HP cap)
+- src/types/game.ts — BR-16a added `CapitalDefenseConfig`, `BattleCapitalDefenseState`, `CombatUnit.forceGroup` `'royal'`, `BattleState.{capitalDefense,capitalGuardianCall,guardianPresent}`, `AdminConfig.capitalDefense`, and `log.capitalDefenseStart`/`log.capitalSkillCast`
+- src/engine/migration.ts — BR-16a initialized and sanitized optional `adminConfig.capitalDefense` (`CURRENT_SAVE_VERSION` stays 16)
+- src/engine/chiVien.ts — BR-16a skipped `forceGroup === 'royal'` units in `settlePostBattleReinforcements()`
+- src/engine/combatInit.ts — BR-16a wired `evaluateCapitalDefenseAtBattleStart()`, `mergeCapitalDefenseIntoEventMods()` (+DEF for Tử thủ), Viện binh hoàng gia (`forceGroup: 'royal'` right after `local` inside battle ceiling at anchor + `levelPlus`), `capitalGuardianCall`, start log, and round-1 `onCapitalDefenseRoundStart()`
+- src/store/useGameStore.ts — BR-16a wired `onCapitalDefenseRoundStart()` into all round-wrap sites (`performPlayerAction`, `performAutoPlayerTurn`, `performAiTurn` dead-skip & wrap) and `sanitizeCapitalDefenseConfig()` into admin updates/rehydrate
+- src/utils/combatLogFormat.ts — BR-16a formatted `log.capitalDefenseStart` (`actionKind: 'system'`) and `log.capitalSkillCast` (`actionKind: 'skill'`)
+- src/i18n/index.ts + src/i18n/vi.ts + src/i18n/en.ts — BR-16a formatted and translated `log.capitalDefenseStart` and `log.capitalSkillCast`
+- src/engine/__tests__/capitalDefenseBr16a.test.ts — BR-16a NEW 4 tests ((a) 65%/41%/25% thresholds + royal + DEF + capitalGuardianCall, (b) #19 cooldown/pierce/unavoidable/30% cap, (c) #20 55% + Enhanced 2x/cd2/85%/40%, (d) patrol/pirate excluded + enemy capital symmetry)
+

@@ -875,6 +875,9 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'log.baseSiegeHpDamaged':
     'Căn cứ {sector}: Shield 0, HP {hpBefore} -> {hpAfter}',
   'log.baseSiegeCaptured': 'Đã chiếm căn cứ {sector}!',
+  'log.capitalDefenseStart': 'Thủ đô {capital} · {steps}',
+  'log.capitalSkillCast':
+    'Thủ đô {capital}: [{skill}] gây {damage} sát thương lên {targets} mục tiêu',
   'log.buffApplied': '{actor} kích hoạt {skill} (-{spCost} SP).',
   'log.stanceToggle': '{actor} chuyển trạng thái {skill}: {state}.',
   'log.charging': '{actor} bắt đầu tụ năng {skill} — sẽ tự khai hỏa vào lượt sau!',

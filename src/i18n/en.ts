@@ -873,6 +873,9 @@ export const EN_TRANSLATIONS = {
   'log.baseSiegeHpDamaged':
     'Base {sector}: Shield 0, HP {hpBefore} -> {hpAfter}',
   'log.baseSiegeCaptured': 'Base captured: {sector}!',
+  'log.capitalDefenseStart': 'Capital {capital} · {steps}',
+  'log.capitalSkillCast':
+    'Capital {capital}: [{skill}] deals {damage} damage to {targets} targets',
   'log.buffApplied': '{actor} activated {skill} (-{spCost} SP).',
   'log.stanceToggle': '{actor} switched {skill} {state}.',
   'log.charging': '{actor} begins charging {skill} — impact imminent next turn!',

@@ -395,7 +395,7 @@ export function applyPostBattleGarrisonConsequences(
   }
   const countsByKey = new Map<string, BucketCounts>();
   for (const u of units) {
-    if (!u.garrisonFrom) continue;
+    if (!u.garrisonFrom || u.forceGroup === 'royal') continue;
     const key = `${u.side}::${u.garrisonFrom}::${u.forceGroup ?? ''}`;
     const entry = countsByKey.get(key) ?? {
       sourceId: u.garrisonFrom,

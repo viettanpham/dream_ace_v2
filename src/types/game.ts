@@ -1741,6 +1741,72 @@ export interface NationBuffsConfig {
   revenge: NationRevengeBuffConfig;
 }
 
+export type CapitalDefenseStepId = 'bao_dong_do' | 'vien_binh' | 'tu_thu';
+
+export interface CapitalDefenseStepConfig {
+  id: CapitalDefenseStepId;
+  nameVi: string;
+  belowAvgPct: number;
+  effect?: 'capital_skills';
+  extraGear?: number;
+  levelPlus?: number;
+  defPct?: number;
+  guardian?: boolean;
+}
+
+export interface CapitalDefenseSkill19Config {
+  chancePct: number;
+  cooldownRounds: number;
+  perTier: number;
+  perLevel: number;
+}
+
+export interface CapitalDefenseSkill20Config {
+  chancePct: number;
+  chancePerTier: number;
+  perTier: number;
+  perLevel: number;
+}
+
+export interface CapitalDefenseEnhancedConfig {
+  effectMult: number;
+  cooldown19: number;
+  chancePlus20: number;
+  perHitCapPct: number;
+}
+
+export interface CapitalDefenseConfig {
+  switchOn: boolean;
+  kinds: BattleKind[];
+  steps: CapitalDefenseStepConfig[];
+  capitalTier: number;
+  perHitCapPct: number;
+  skill19: CapitalDefenseSkill19Config;
+  skill20: CapitalDefenseSkill20Config;
+  enhanced: CapitalDefenseEnhancedConfig;
+}
+
+export interface BattleCapitalDefenseState {
+  active: boolean;
+  sectorId: string;
+  capitalName: string;
+  holderSide: CombatSide;
+  avgPct: number;
+  capitalTier: number;
+  capitalLevel: number;
+  activeStepIds: CapitalDefenseStepId[];
+  skillsEnabled: boolean;
+  royalExtraGear: number;
+  royalLevelPlus: number;
+  royalSpawnedCount: number;
+  defPct: number;
+  guardianCall: boolean;
+  /** Round number when skill #19 last fired (null = never fired yet). */
+  lastSkill19Round: number | null;
+  /** Highest round already processed by capitalDefense.onRoundStart. */
+  lastProcessedRound: number;
+}
+
 export interface NationGuardBuffState {
   rank: number;
   battleThisMonth: boolean;
@@ -2220,7 +2286,7 @@ export interface CombatUnit {
   eventDamageVsPiratePct?: number;
   isPirate?: boolean;
   garrisonFrom?: string;
-  forceGroup?: ForceCommitGroupId;
+  forceGroup?: ForceCommitGroupId | 'royal';
   /** BR-11: true when this committed base unit is flying a spare GEAR from Bến GEAR dự phòng. */
   spare?: boolean;
   animState: UnitAnimState;
@@ -2358,7 +2424,9 @@ export type CombatLogTemplateKey =
   | 'log.supplyDropLost'
   | 'log.baseSiegeDamaged'
   | 'log.baseSiegeHpDamaged'
-  | 'log.baseSiegeCaptured';
+  | 'log.baseSiegeCaptured'
+  | 'log.capitalDefenseStart'
+  | 'log.capitalSkillCast';
 
 export interface CombatLogEntry {
   id: string;
@@ -2687,6 +2755,12 @@ export interface BattleState {
   activeEventIds?: string[];
   startedAtMs?: number;
   startedAtWorldDay?: number;
+  /** BR-16a: Capital defense thresholds & skill #19/#20 runtime state. */
+  capitalDefense?: BattleCapitalDefenseState;
+  /** BR-16a -> BR-16b: Set true when capital starts below Tử thủ threshold (<30%). */
+  capitalGuardianCall?: boolean;
+  /** BR-16b: Set true while capital Thủ hộ is alive/present; triggers Enhanced skills #19/#20. */
+  guardianPresent?: boolean;
   isResolving: boolean;
   summary: BattleSummary | null;
 }
@@ -3131,6 +3205,7 @@ export interface AdminConfig {
   gearRecovery?: GearRecoveryConfig;
   autoMissions?: AutoMissionsConfig;
   nationBuffs?: NationBuffsConfig;
+  capitalDefense?: CapitalDefenseConfig;
   supplyLoadoutSlots?: number;
   supplyUsesPerTurn?: number;
   supplyBuffMultPct?: SupplyBuffMultPctConfig;

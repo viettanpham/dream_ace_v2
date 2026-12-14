@@ -180,6 +180,10 @@ import {
   recordCommanderBattleRevenge,
   sanitizeNationBuffsConfig,
 } from '../engine/nationBuffs';
+import {
+  onCapitalDefenseRoundStart,
+  sanitizeCapitalDefenseConfig,
+} from '../engine/capitalDefense';
 import { refreshBaseEffects } from '../engine/baseEffects';
 import {
   applyAssignManager,
@@ -7364,7 +7368,7 @@ export const useGameStore = create<GameStoreState>()(
         );
 
         const nextTurnCounter = battle.turnCounter + 1;
-        const nextEvents = [
+        let nextEvents = [
           ...battle.events,
           ...stampTurnEvents(resolution.events, nextTurnCounter),
         ].slice(-5000);
@@ -7383,7 +7387,7 @@ export const useGameStore = create<GameStoreState>()(
         });
         nextLog = voicedAfterAction.log;
         const nextVoice = voicedAfterAction.voice;
-        const nextPopups = skipVisualFx
+        let nextPopups = skipVisualFx
           ? []
           : [...battle.popups, ...resolution.popups].slice(-18);
         const nextFx = skipVisualFx
@@ -7493,6 +7497,7 @@ export const useGameStore = create<GameStoreState>()(
         let finalUnits = resolution.updatedUnits;
         let nextTurnOrder = reconciledOrder;
         let finalTurnIndex = nextIndex;
+        let nextCapitalDefense = battle.capitalDefense;
         const nextRound = wrappedRound ? battle.round + 1 : battle.round;
         let nextSnapshots = appendRoundSnapshot(
           battle.roundSnapshots,
@@ -7501,6 +7506,26 @@ export const useGameStore = create<GameStoreState>()(
         );
         if (wrappedRound) {
           finalUnits = clearRevealedFlags(resolution.updatedUnits);
+          const capRes = onCapitalDefenseRoundStart(
+            {
+              units: finalUnits,
+              capitalDefense: nextCapitalDefense,
+              guardianPresent: battle.guardianPresent,
+              round: nextRound,
+            },
+            { round: nextRound, adminConfig: get().adminConfig }
+          );
+          finalUnits = capRes.units;
+          nextCapitalDefense = capRes.capitalDefense;
+          if (capRes.logs.length > 0) {
+            nextLog = [...nextLog, ...capRes.logs];
+          }
+          if (capRes.events.length > 0) {
+            nextEvents = [...nextEvents, ...capRes.events];
+          }
+          if (capRes.popups.length > 0) {
+            nextPopups = [...nextPopups, ...capRes.popups];
+          }
           nextTurnOrder = sortTurnOrder(finalUnits);
           const firstAliveIdx = nextTurnOrder.findIndex((id) =>
             finalUnits.some((u) => u.id === id && u.alive)
@@ -7530,6 +7555,9 @@ export const useGameStore = create<GameStoreState>()(
           battle: {
             ...battle,
             units: finalUnits,
+            ...(nextCapitalDefense !== undefined
+              ? { capitalDefense: nextCapitalDefense }
+              : {}),
             voice: nextVoice,
             supplyByUnit: nextSupplyByUnit,
             turnCounter: nextTurnCounter,
@@ -7860,7 +7888,7 @@ export const useGameStore = create<GameStoreState>()(
         );
 
         const nextTurnCounter = battle.turnCounter + 1;
-        const nextEvents = [
+        let nextEvents = [
           ...battle.events,
           ...stampTurnEvents(resolution.events, nextTurnCounter),
         ].slice(-5000);
@@ -7883,7 +7911,7 @@ export const useGameStore = create<GameStoreState>()(
         });
         nextLog = voicedAfterAuto.log;
         const nextVoice = voicedAfterAuto.voice;
-        const nextPopups = skipVisualFx
+        let nextPopups = skipVisualFx
           ? []
           : [...battle.popups, ...resolution.popups].slice(-18);
         const nextFx = skipVisualFx
@@ -7931,6 +7959,7 @@ export const useGameStore = create<GameStoreState>()(
         let finalUnits = resolution.updatedUnits;
         let nextTurnOrder = reconciledOrder;
         let finalTurnIndex = nextIndex;
+        let nextCapitalDefense = battle.capitalDefense;
         const nextRound = wrappedRound ? battle.round + 1 : battle.round;
         let nextSnapshots = appendRoundSnapshot(
           battle.roundSnapshots,
@@ -7939,6 +7968,26 @@ export const useGameStore = create<GameStoreState>()(
         );
         if (wrappedRound) {
           finalUnits = clearRevealedFlags(resolution.updatedUnits);
+          const capRes = onCapitalDefenseRoundStart(
+            {
+              units: finalUnits,
+              capitalDefense: nextCapitalDefense,
+              guardianPresent: battle.guardianPresent,
+              round: nextRound,
+            },
+            { round: nextRound, adminConfig: get().adminConfig }
+          );
+          finalUnits = capRes.units;
+          nextCapitalDefense = capRes.capitalDefense;
+          if (capRes.logs.length > 0) {
+            nextLog = [...nextLog, ...capRes.logs];
+          }
+          if (capRes.events.length > 0) {
+            nextEvents = [...nextEvents, ...capRes.events];
+          }
+          if (capRes.popups.length > 0) {
+            nextPopups = [...nextPopups, ...capRes.popups];
+          }
           nextTurnOrder = sortTurnOrder(finalUnits);
           const firstAliveIdx = nextTurnOrder.findIndex((id) =>
             finalUnits.some((u) => u.id === id && u.alive)
@@ -7975,6 +8024,9 @@ export const useGameStore = create<GameStoreState>()(
           battle: {
             ...battle,
             units: finalUnits,
+            ...(nextCapitalDefense !== undefined
+              ? { capitalDefense: nextCapitalDefense }
+              : {}),
             voice: nextVoice,
             supplyByUnit: nextSupplyByUnit,
             turnCounter: nextTurnCounter,
@@ -8019,8 +8071,33 @@ export const useGameStore = create<GameStoreState>()(
           let nextUnits = battle.units;
           let nextTurnOrder = battle.turnOrder;
           let finalTurnIndex = nextIndex;
+          let nextCapitalDefense = battle.capitalDefense;
+          let nextLog = battle.log;
+          let nextEvents = battle.events;
+          let nextPopups = battle.popups;
+          const nextRound = wrappedRound ? battle.round + 1 : battle.round;
           if (wrappedRound) {
             nextUnits = clearRevealedFlags(battle.units);
+            const capRes = onCapitalDefenseRoundStart(
+              {
+                units: nextUnits,
+                capitalDefense: nextCapitalDefense,
+                guardianPresent: battle.guardianPresent,
+                round: nextRound,
+              },
+              { round: nextRound, adminConfig: get().adminConfig }
+            );
+            nextUnits = capRes.units;
+            nextCapitalDefense = capRes.capitalDefense;
+            if (capRes.logs.length > 0) {
+              nextLog = [...nextLog, ...capRes.logs];
+            }
+            if (capRes.events.length > 0) {
+              nextEvents = [...nextEvents, ...capRes.events];
+            }
+            if (capRes.popups.length > 0) {
+              nextPopups = [...nextPopups, ...capRes.popups];
+            }
             nextTurnOrder = sortTurnOrder(nextUnits);
             finalTurnIndex = Math.max(
               0,
@@ -8033,9 +8110,15 @@ export const useGameStore = create<GameStoreState>()(
             battle: {
               ...battle,
               units: nextUnits,
+              ...(nextCapitalDefense !== undefined
+                ? { capitalDefense: nextCapitalDefense }
+                : {}),
+              log: nextLog,
+              events: nextEvents,
+              popups: nextPopups,
               turnOrder: nextTurnOrder,
               activeTurnIndex: finalTurnIndex,
-              round: wrappedRound ? battle.round + 1 : battle.round,
+              round: nextRound,
               turnStep2Used: 0,
               turnLockedSkillIds: [],
             },
@@ -8130,7 +8213,7 @@ export const useGameStore = create<GameStoreState>()(
         );
 
         const nextTurnCounter = workingBattle.turnCounter + 1;
-        const nextEvents = [
+        let nextEvents = [
           ...workingBattle.events,
           ...stampTurnEvents(npcSupplyEvents, nextTurnCounter),
           ...stampTurnEvents(resolution.events, nextTurnCounter),
@@ -8153,7 +8236,7 @@ export const useGameStore = create<GameStoreState>()(
         });
         nextLog = voicedAfterAi.log;
         const nextVoice = voicedAfterAi.voice;
-        const nextPopups = skipVisualFx
+        let nextPopups = skipVisualFx
           ? []
           : [...workingBattle.popups, ...resolution.popups].slice(-18);
         const nextFx = skipVisualFx
@@ -8202,6 +8285,7 @@ export const useGameStore = create<GameStoreState>()(
         let finalUnits = resolution.updatedUnits;
         let nextTurnOrder = reconciledOrder;
         let finalTurnIndex = nextIndex;
+        let nextCapitalDefense = workingBattle.capitalDefense;
         const nextRound = wrappedRound
           ? workingBattle.round + 1
           : workingBattle.round;
@@ -8212,6 +8296,26 @@ export const useGameStore = create<GameStoreState>()(
         );
         if (wrappedRound) {
           finalUnits = clearRevealedFlags(resolution.updatedUnits);
+          const capRes = onCapitalDefenseRoundStart(
+            {
+              units: finalUnits,
+              capitalDefense: nextCapitalDefense,
+              guardianPresent: workingBattle.guardianPresent,
+              round: nextRound,
+            },
+            { round: nextRound, adminConfig: get().adminConfig }
+          );
+          finalUnits = capRes.units;
+          nextCapitalDefense = capRes.capitalDefense;
+          if (capRes.logs.length > 0) {
+            nextLog = [...nextLog, ...capRes.logs];
+          }
+          if (capRes.events.length > 0) {
+            nextEvents = [...nextEvents, ...capRes.events];
+          }
+          if (capRes.popups.length > 0) {
+            nextPopups = [...nextPopups, ...capRes.popups];
+          }
           nextTurnOrder = sortTurnOrder(finalUnits);
           const firstAliveIdx = nextTurnOrder.findIndex((id) =>
             finalUnits.some((u) => u.id === id && u.alive)
@@ -8249,6 +8353,9 @@ export const useGameStore = create<GameStoreState>()(
           battle: {
             ...workingBattle,
             units: finalUnits,
+            ...(nextCapitalDefense !== undefined
+              ? { capitalDefense: nextCapitalDefense }
+              : {}),
             voice: nextVoice,
             supplyByUnit: workingBattle.supplyByUnit,
             npcSupply: workingBattle.npcSupply,
@@ -9646,6 +9753,11 @@ export const useGameStore = create<GameStoreState>()(
                 ? patch.nationBuffs
                 : state.adminConfig.nationBuffs
             ),
+            capitalDefense: sanitizeCapitalDefenseConfig(
+              patch.capitalDefense !== undefined
+                ? patch.capitalDefense
+                : state.adminConfig.capitalDefense
+            ),
             buffCards: nextBuffCards,
             npcBuffCards: sanitizeNpcBuffCardsConfig(
               patch.npcBuffCards !== undefined
@@ -10476,6 +10588,11 @@ export const useGameStore = create<GameStoreState>()(
               nationBuffs: sanitizeNationBuffsConfig(
                 rawAdmin.nationBuffs as
                   | Partial<import('../types/game').NationBuffsConfig>
+                  | undefined
+              ),
+              capitalDefense: sanitizeCapitalDefenseConfig(
+                rawAdmin.capitalDefense as
+                  | Partial<import('../types/game').CapitalDefenseConfig>
                   | undefined
               ),
               nation: sanitizeNationConfig(rawAdmin.nation),
