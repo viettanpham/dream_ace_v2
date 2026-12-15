@@ -1,0 +1,688 @@
+{
+  "version": 1,
+  "recruitNamePools": {
+    "ally": [
+      "Lukas Vance",
+      "Elena Corvus",
+      "Marcus Hale",
+      "Nadia Sterling",
+      "Soren Mercer",
+      "Clara Vane",
+      "Viktor Shaw",
+      "Freya Lindholm",
+      "Dante Reyes",
+      "Iris Novak",
+      "Julian Cross",
+      "Tessa Orlov",
+      "Caleb Drake",
+      "Maya Solis",
+      "Owen Bennett",
+      "Sera Kestrel",
+      "Liam Thorne",
+      "Nora Caldwell",
+      "Adrian Frost",
+      "Zoe Halcyon"
+    ],
+    "enemy": [
+      "Kaelen Vex",
+      "Vespera Draven",
+      "Malakor Bane",
+      "Nyx Morvane",
+      "Draven Korr",
+      "Sable Thorne",
+      "Vorin Dusk",
+      "Lyra Noctis",
+      "Thane Krall",
+      "Orla Shadow",
+      "Raze Valen",
+      "Mirek Ash",
+      "Cinder Vael",
+      "Soren Dread",
+      "Kira Voidborn",
+      "Zarek Grim",
+      "Talia Rusk",
+      "Bram Obsidian",
+      "Vexa Hollow",
+      "Corvus Blight"
+    ]
+  },
+  "classes": [
+    {
+      "classId": "dot_kich",
+      "nameVi": "Đột kích",
+      "nameEn": "Raider",
+      "scopeTags": ["fleet"],
+      "effects": [
+        {
+          "key": "atkPct",
+          "value": 8,
+          "scope": "fleet",
+          "when": "assaultEnemyBase"
+        },
+        {
+          "key": "siegeDamagePct",
+          "value": 10,
+          "scope": "fleet",
+          "when": "assaultEnemyBase"
+        }
+      ],
+      "personality": {
+        "prefer": ["assault"]
+      }
+    },
+    {
+      "classId": "phao_dai_di_dong",
+      "nameVi": "Pháo đài di động",
+      "nameEn": "Mobile Fortress",
+      "scopeTags": ["fleet"],
+      "effects": [
+        {
+          "key": "hpPct",
+          "value": 8,
+          "scope": "fleet",
+          "when": "always"
+        },
+        {
+          "key": "shieldPct",
+          "value": 8,
+          "scope": "fleet",
+          "when": "always"
+        }
+      ],
+      "personality": {
+        "prefer": ["defend"],
+        "avoid": "retreat_early"
+      }
+    },
+    {
+      "classId": "lao_tuong",
+      "nameVi": "Lão tướng",
+      "nameEn": "Veteran",
+      "scopeTags": ["fleet"],
+      "effects": [
+        {
+          "key": "fleetGearLevelPlus",
+          "value": 2,
+          "scope": "fleet",
+          "when": "always"
+        },
+        {
+          "key": "atkPct",
+          "value": 10,
+          "scope": "fleet",
+          "when": "fromRound:6"
+        }
+      ],
+      "personality": {
+        "prefer": ["defend", "assault"],
+        "avoid": "outnumbered"
+      }
+    },
+    {
+      "classId": "thong_soai",
+      "nameVi": "Thống soái",
+      "nameEn": "Grand Marshal",
+      "scopeTags": ["fleet", "side"],
+      "effects": [
+        {
+          "key": "rallyDaysDelta",
+          "value": -1,
+          "scope": "fleet",
+          "when": "always"
+        },
+        {
+          "key": "defPct",
+          "value": 10,
+          "scope": "side",
+          "when": "always"
+        }
+      ],
+      "personality": {
+        "prefer": ["reserve", "defend"],
+        "stayCapital": true
+      }
+    },
+    {
+      "classId": "can_ve",
+      "nameVi": "Cận vệ",
+      "nameEn": "Royal Guard",
+      "scopeTags": ["fleet", "commander"],
+      "effects": [
+        {
+          "key": "atkPct",
+          "value": 20,
+          "scope": "fleet",
+          "when": "always"
+        },
+        {
+          "key": "defPct",
+          "value": 10,
+          "scope": "fleet",
+          "when": "always"
+        },
+        {
+          "key": "critDmgPct",
+          "value": 30,
+          "scope": "fleet",
+          "when": "always"
+        }
+      ],
+      "personality": {
+        "prefer": ["defend"],
+        "followCommander": true
+      }
+    },
+    {
+      "classId": "ranger",
+      "nameVi": "Ranger",
+      "nameEn": "Ranger",
+      "scopeTags": ["fleet"],
+      "effects": [
+        {
+          "key": "evaPct",
+          "value": 8,
+          "scope": "fleet",
+          "when": "always"
+        },
+        {
+          "key": "atkPct",
+          "value": 100,
+          "scope": "fleet",
+          "when": "round1"
+        },
+        {
+          "key": "atkPct",
+          "value": 10,
+          "scope": "fleet",
+          "when": "fromRound:2"
+        }
+      ],
+      "personality": {
+        "prefer": ["patrol", "assault"]
+      }
+    },
+    {
+      "classId": "xa_thu",
+      "nameVi": "Xạ thủ",
+      "nameEn": "Marksman",
+      "scopeTags": ["fleet"],
+      "effects": [
+        {
+          "key": "accuracyPct",
+          "value": 5,
+          "scope": "fleet",
+          "when": "always"
+        },
+        {
+          "key": "critPct",
+          "value": 5,
+          "scope": "fleet",
+          "when": "always"
+        },
+        {
+          "key": "critDmgPct",
+          "value": 20,
+          "scope": "fleet",
+          "when": "always"
+        }
+      ],
+      "personality": {
+        "prefer": ["patrol", "pirate"]
+      }
+    },
+    {
+      "classId": "la_chan_nang_luong",
+      "nameVi": "Lá chắn năng lượng",
+      "nameEn": "Energy Aegis",
+      "scopeTags": ["side"],
+      "effects": [
+        {
+          "key": "maxShieldPct",
+          "value": 10,
+          "scope": "side",
+          "when": "rounds:1-50"
+        },
+        {
+          "key": "shieldRegenPct",
+          "value": 10,
+          "scope": "side",
+          "when": "rounds:1-50"
+        },
+        {
+          "key": "maxShieldPct",
+          "value": -10,
+          "scope": "side",
+          "when": "fromRound:51"
+        },
+        {
+          "key": "shieldRegenPct",
+          "value": 30,
+          "scope": "side",
+          "when": "fromRound:51"
+        }
+      ],
+      "personality": {
+        "prefer": ["defend"]
+      }
+    },
+    {
+      "classId": "tho_san_tien_thuong",
+      "nameVi": "Thợ săn tiền thưởng",
+      "nameEn": "Bounty Hunter",
+      "scopeTags": ["fleet", "base"],
+      "effects": [
+        {
+          "key": "atkPct",
+          "value": 30,
+          "scope": "fleet",
+          "when": "vsPirates"
+        },
+        {
+          "key": "creditRewardPct",
+          "value": 20,
+          "scope": "fleet",
+          "when": "vsPirates"
+        },
+        {
+          "key": "truyQuetRankBonusPct",
+          "value": 20,
+          "scope": "base",
+          "when": "vsPirates"
+        }
+      ],
+      "personality": {
+        "prefer": ["pirate", "assault"]
+      }
+    },
+    {
+      "classId": "than_toc",
+      "nameVi": "Thần tốc",
+      "nameEn": "Blitz",
+      "scopeTags": ["fleet"],
+      "effects": [
+        {
+          "key": "travelDaysPerHopDelta",
+          "value": -1,
+          "scope": "fleet",
+          "when": "always"
+        },
+        {
+          "key": "subGateFactorBonusPct",
+          "value": 50,
+          "scope": "fleet",
+          "when": "always"
+        }
+      ],
+      "personality": {
+        "prefer": ["defend", "patrol"]
+      }
+    },
+    {
+      "classId": "nguoi_truyen_lua",
+      "nameVi": "Người truyền lửa",
+      "nameEn": "Torchbearer",
+      "scopeTags": ["side", "base"],
+      "effects": [
+        {
+          "key": "spStartPct",
+          "value": 10,
+          "scope": "side",
+          "when": "always"
+        },
+        {
+          "key": "atkPct",
+          "value": 5,
+          "scope": "side",
+          "when": "always"
+        },
+        {
+          "key": "defPct",
+          "value": 5,
+          "scope": "side",
+          "when": "always"
+        },
+        {
+          "key": "siKhiRankPerWin",
+          "value": 1,
+          "scope": "base",
+          "when": "always"
+        }
+      ],
+      "personality": {
+        "prefer": ["defend", "assault"]
+      }
+    },
+    {
+      "classId": "hau_can_ham_doi",
+      "nameVi": "Hậu cần hạm đội",
+      "nameEn": "Fleet Logistics",
+      "scopeTags": ["fleet"],
+      "effects": [
+        {
+          "key": "supplyUsePct",
+          "value": -30,
+          "scope": "fleet",
+          "when": "always"
+        },
+        {
+          "key": "gearRepairSpeedPct",
+          "value": 50,
+          "scope": "fleet",
+          "when": "always"
+        }
+      ],
+      "personality": {
+        "prefer": ["defend", "reserve"]
+      }
+    },
+    {
+      "classId": "bong_ma",
+      "nameVi": "Bóng ma",
+      "nameEn": "Phantom",
+      "scopeTags": ["fleet"],
+      "effects": [
+        {
+          "key": "hideMoveBelowIntel",
+          "value": 3,
+          "scope": "fleet",
+          "when": "always",
+          "noRecruitScale": true
+        },
+        {
+          "key": "evaPct",
+          "value": 30,
+          "scope": "fleet",
+          "when": "round1"
+        },
+        {
+          "key": "atkPct",
+          "value": 30,
+          "scope": "fleet",
+          "when": "round1"
+        },
+        {
+          "key": "critDmgPct",
+          "value": 50,
+          "scope": "fleet",
+          "when": "round1"
+        },
+        {
+          "key": "atkPct",
+          "value": 15,
+          "scope": "fleet",
+          "when": "fromRound:2"
+        }
+      ],
+      "personality": {
+        "prefer": ["assault", "patrol"]
+      }
+    },
+    {
+      "classId": "quan_su",
+      "nameVi": "Quân sư",
+      "nameEn": "Strategist",
+      "scopeTags": ["side"],
+      "effects": [
+        {
+          "key": "atkPct",
+          "value": 20,
+          "scope": "side",
+          "when": "twoPlusFleets"
+        },
+        {
+          "key": "defPct",
+          "value": 5,
+          "scope": "side",
+          "when": "twoPlusFleets"
+        },
+        {
+          "key": "evaPct",
+          "value": 3,
+          "scope": "side",
+          "when": "twoPlusFleets"
+        }
+      ],
+      "personality": {
+        "prefer": ["assault", "defend"],
+        "joinOtherFleets": true
+      }
+    },
+    {
+      "classId": "huan_luyen",
+      "nameVi": "Huấn luyện",
+      "nameEn": "Drillmaster",
+      "scopeTags": ["fleet"],
+      "effects": [
+        {
+          "key": "newGearAvgLevelPlus",
+          "value": 3,
+          "scope": "fleet",
+          "when": "always"
+        },
+        {
+          "key": "accuracyPct",
+          "value": 5,
+          "scope": "fleet",
+          "when": "always"
+        },
+        {
+          "key": "evaPct",
+          "value": 5,
+          "scope": "fleet",
+          "when": "always"
+        },
+        {
+          "key": "gearLevelGrowthMonths",
+          "value": 3,
+          "scope": "fleet",
+          "when": "always",
+          "noRecruitScale": true
+        }
+      ],
+      "personality": {
+        "prefer": ["reserve"]
+      }
+    },
+    {
+      "classId": "cuu_ho",
+      "nameVi": "Cứu hộ",
+      "nameEn": "Rescue",
+      "scopeTags": ["fleet"],
+      "effects": [
+        {
+          "key": "pilotRestPct",
+          "value": -30,
+          "scope": "fleet",
+          "when": "always"
+        },
+        {
+          "key": "chiVienSupplyPct",
+          "value": 30,
+          "scope": "fleet",
+          "when": "always"
+        }
+      ],
+      "personality": {
+        "prefer": ["defend", "patrol"]
+      }
+    },
+    {
+      "classId": "phong_toa",
+      "nameVi": "Phong tỏa",
+      "nameEn": "Blockade",
+      "scopeTags": ["side", "fleet"],
+      "effects": [
+        {
+          "key": "enemyShieldRegenPct",
+          "value": -50,
+          "scope": "side",
+          "when": "enemyBaseBesiegedByFleet"
+        },
+        {
+          "key": "enemySpeedPct",
+          "value": -10,
+          "scope": "side",
+          "when": "enemyBaseBesiegedByFleet"
+        },
+        {
+          "key": "atkPct",
+          "value": 15,
+          "scope": "side",
+          "when": "enemyBaseBesiegedByFleet"
+        },
+        {
+          "key": "atkPct",
+          "value": 5,
+          "scope": "side",
+          "when": "ourBaseBesieged"
+        },
+        {
+          "key": "defPct",
+          "value": 5,
+          "scope": "side",
+          "when": "ourBaseBesieged"
+        },
+        {
+          "key": "atkPct",
+          "value": 30,
+          "scope": "fleet",
+          "when": "ourBaseBesieged:firstRounds:10"
+        },
+        {
+          "key": "evaPct",
+          "value": 5,
+          "scope": "fleet",
+          "when": "ourBaseBesieged:firstRounds:10"
+        },
+        {
+          "key": "speedPct",
+          "value": 10,
+          "scope": "fleet",
+          "when": "ourBaseBesieged:firstRounds:10"
+        }
+      ],
+      "personality": {
+        "prefer": ["assault", "defend"]
+      }
+    },
+    {
+      "classId": "trinh_sat",
+      "nameVi": "Trinh sát",
+      "nameEn": "Recon",
+      "scopeTags": ["nation", "fleet"],
+      "effects": [
+        {
+          "key": "intelRange2Plus",
+          "value": 1,
+          "scope": "nation",
+          "when": "always"
+        },
+        {
+          "key": "intelRange1Plus",
+          "value": 2,
+          "scope": "nation",
+          "when": "always"
+        },
+        {
+          "key": "evaPct",
+          "value": 5,
+          "scope": "fleet",
+          "when": "always"
+        }
+      ],
+      "personality": {
+        "prefer": ["patrol"]
+      }
+    },
+    {
+      "classId": "cong_binh",
+      "nameVi": "Công binh",
+      "nameEn": "Combat Engineer",
+      "scopeTags": ["base"],
+      "effects": [
+        {
+          "key": "baseSiegeRegenPct",
+          "value": 30,
+          "scope": "base",
+          "when": "always"
+        },
+        {
+          "key": "baseBuildSpeedPct",
+          "value": 20,
+          "scope": "base",
+          "when": "always"
+        },
+        {
+          "key": "baseRepairPct",
+          "value": 50,
+          "scope": "base",
+          "when": "always"
+        }
+      ],
+      "personality": {
+        "prefer": ["defend", "reserve"]
+      }
+    },
+    {
+      "classId": "phan_cong",
+      "nameVi": "Phản công",
+      "nameEn": "Counterstrike",
+      "scopeTags": ["side", "fleet"],
+      "effects": [
+        {
+          "key": "atkPct",
+          "value": 10,
+          "scope": "side",
+          "when": "always",
+          "stack": { "max": 5, "per": "loss_at_base" }
+        },
+        {
+          "key": "defPct",
+          "value": 5,
+          "scope": "side",
+          "when": "always",
+          "stack": { "max": 5, "per": "loss_at_base" }
+        },
+        {
+          "key": "atkPct",
+          "value": 20,
+          "scope": "fleet",
+          "when": "always",
+          "stack": { "max": 3, "per": "loss_at_base" }
+        },
+        {
+          "key": "critDmgPct",
+          "value": 30,
+          "scope": "fleet",
+          "when": "always",
+          "stack": { "max": 3, "per": "loss_at_base" }
+        }
+      ],
+      "personality": {
+        "prefer": ["defend", "assault"]
+      }
+    }
+  ],
+  "legendary": [
+    { "id": "A01", "name": "Dorian Wolfe", "sex": "M", "age": 38, "classId": "dot_kich" },
+    { "id": "A02", "name": "Magnus Steiner", "sex": "M", "age": 46, "classId": "phao_dai_di_dong" },
+    { "id": "A03", "name": "Roland Kerr", "sex": "M", "age": 54, "classId": "lao_tuong" },
+    { "id": "A04", "name": "Aldric Thorne", "sex": "M", "age": 51, "classId": "thong_soai" },
+    { "id": "A05", "name": "Kai Arden", "sex": "M", "age": 34, "classId": "can_ve" },
+    { "id": "A06", "name": "Scarlett Storm", "sex": "F", "age": 31, "classId": "ranger" },
+    { "id": "A07", "name": "Ophelia Wren", "sex": "F", "age": 29, "classId": "xa_thu" },
+    { "id": "A08", "name": "Helena Grey", "sex": "F", "age": 41, "classId": "la_chan_nang_luong" },
+    { "id": "A09", "name": "Luna Hawke", "sex": "F", "age": 33, "classId": "tho_san_tien_thuong" },
+    { "id": "A10", "name": "Rin Kisaragi", "sex": "F", "age": 28, "classId": "than_toc" },
+    { "id": "A11", "name": "Aurelia Bright", "sex": "F", "age": 36, "classId": "nguoi_truyen_lua" },
+    { "id": "A12", "name": "Cassia Lowell", "sex": "F", "age": 42, "classId": "hau_can_ham_doi" },
+    { "id": "A13", "name": "Elara Quinn", "sex": "F", "age": 30, "classId": "bong_ma" },
+    { "id": "A14", "name": "Margaux Duval", "sex": "F", "age": 44, "classId": "quan_su" },
+    { "id": "A15", "name": "Lily Hart", "sex": "F", "age": 37, "classId": "huan_luyen" },
+    { "id": "A16", "name": "Sylvie Marchand", "sex": "F", "age": 35, "classId": "cuu_ho" },
+    { "id": "A17", "name": "Irina Kraal", "sex": "F", "age": 40, "classId": "phong_toa" },
+    { "id": "A18", "name": "Hana Mizuki", "sex": "F", "age": 27, "classId": "trinh_sat" },
+    { "id": "A19", "name": "Bianca Rossi", "sex": "F", "age": 39, "classId": "cong_binh" },
+    { "id": "A20", "name": "Imogen Frost", "sex": "F", "age": 43, "classId": "phan_cong" }
+  ]
+}

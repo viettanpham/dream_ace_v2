@@ -111,6 +111,9 @@ function getRosterBadgeMeta(
   if (character.group === 'enemy_leader') {
     return { label: archonLabel, color: ENEMY_ACCENT };
   }
+  if (character.group === 'admiral') {
+    return { label: character.classNameVi, color: DOMAIN_COLOR.military };
+  }
   return {
     label: DOMAIN_LABEL[character.domain][lang],
     color: DOMAIN_COLOR[character.domain],
@@ -290,7 +293,7 @@ export function LibraryView() {
       intel: 0,
     };
     for (const entry of managerDomainPool) {
-      if (entry.character.group === 'enemy_leader') continue;
+      if (entry.character.group === 'enemy_leader' || entry.character.group === 'admiral') continue;
       counts[entry.character.domain] += 1;
     }
     return counts;
@@ -320,7 +323,11 @@ export function LibraryView() {
         c.code,
         c.title,
         c.id,
-        c.group === 'enemy_leader' ? c.doctrine : DOMAIN_LABEL[c.domain][lang],
+        c.group === 'enemy_leader'
+          ? c.doctrine
+          : c.group === 'admiral'
+            ? c.classNameVi
+            : DOMAIN_LABEL[c.domain][lang],
       ];
       return fields.some((f) => f.toLowerCase().includes(q));
     });

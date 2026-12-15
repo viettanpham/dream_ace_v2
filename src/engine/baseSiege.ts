@@ -23,6 +23,7 @@ import {
 } from './baseTypes';
 import { sanitizeBaseLifeConfig } from './baseLifeConfig';
 import { getBaseModifiers } from './baseModifiers';
+import { getBaseAdmiralMods } from './admirals';
 
 export type BaseSiegeConfigInput =
   | (Omit<Partial<BaseSiegeConfig>, 'byType'> & {
@@ -286,10 +287,11 @@ export function getBaseSiegeShieldRegenPct(
   baseType: BaseType,
   baseLifeCfg?: Partial<BaseLifeConfig> | null,
   baseTypesCfg?: BaseTypesConfigInput,
-  baseTypeVariant?: string | null
+  baseTypeVariant?: string | null,
+  admiralBaseRegenPct = 0
 ): number {
   const life = baseState?.life;
-  if (!life) return 0;
+  if (!life) return admiralBaseRegenPct;
   const mods = getBaseModifiers(
     {
       baseType,
@@ -307,7 +309,7 @@ export function getBaseSiegeShieldRegenPct(
     sanitizeBaseLifeConfig(baseLifeCfg),
     baseTypesCfg
   );
-  return mods.siegeShieldRegenPct;
+  return mods.siegeShieldRegenPct + admiralBaseRegenPct;
 }
 
 export function computeIdleSiegeShieldRegenGain(
@@ -728,6 +730,7 @@ export interface SiegeBattleForceInput {
   attackerTotalMaxHp: number;
   winnersCount: number;
   losersCount: number;
+  siegeDealtBonusPct?: number;
 }
 
 /**
@@ -998,7 +1001,10 @@ export function computeBaseRepairAmount(
   kind: 'hp' | 'shield',
   baseType: BaseType,
   cfg?: BaseSiegeConfigInput,
-  options?: BaseSiegeMaxOptions & { siegeHpMaxPct?: number }
+  options?: BaseSiegeMaxOptions & {
+    siegeHpMaxPct?: number;
+    admiralBaseRepairPct?: number;
+  }
 ): number {
   const safe = sanitizeBaseSiegeConfig(cfg);
   const { maxShield, maxHp } = getBaseSiegeMax(
@@ -1009,7 +1015,8 @@ export function computeBaseRepairAmount(
   );
   const maxVal = kind === 'hp' ? maxHp : maxShield;
   const pct = safe.repair[kind].amountPct;
-  return Math.max(1, Math.round((maxVal * pct) / 100));
+  const admMult = Math.max(0.1, 1 + (options?.admiralBaseRepairPct ?? 0) / 100);
+  return Math.max(1, Math.round(((maxVal * pct) / 100) * admMult));
 }
 
 export type BaseRepairFailureReason =
@@ -1116,11 +1123,13 @@ export function applyBaseRepair(
     return { ok: false, reason: 'no_credits', pilot, cost };
   }
 
+  const admBaseMods = getBaseAdmiralMods(pilot, sectorId);
   const repairMaxOpts = {
     life: curBase.life,
     baseTypesCfg,
     baseTypeVariant: sector.baseTypeVariant,
     siegeHpMaxPct: hpMaxPct,
+    admiralBaseRepairPct: admBaseMods.baseRepairPct,
   };
   const rawHpGain =
     hpMissing > 0

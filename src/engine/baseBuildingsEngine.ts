@@ -28,6 +28,7 @@ import {
   getExpansionBuildingLevel,
 } from './baseTypes';
 import { applyReductionFloor } from './nationBuffs';
+import { getBaseAdmiralMods } from './admirals';
 
 export type BuildingCheckReason =
   | 'switch_off'
@@ -49,6 +50,7 @@ export interface CanBuildOptions {
   commanderCredits?: number;
   nationBuffsCfg?: Partial<NationBuffsConfig> | null;
   travelCfg?: Partial<TravelConfig> | null;
+  admiralBuildTimePct?: number;
 }
 
 export interface CanBuildResult {
@@ -268,7 +270,8 @@ export function canBuild(
     buildsStarted < discountFirstN
       ? Math.max(1, Math.round(baseDays * (cfg.buildings.discountPct / 100)))
       : baseDays;
-  const buildTimePct = mods.extra.buildTimePct ?? 0;
+  const buildTimePct =
+    (mods.extra.buildTimePct ?? 0) + (options?.admiralBuildTimePct ?? 0);
   const days =
     buildTimePct !== 0
       ? Math.max(
@@ -370,11 +373,14 @@ export function startBaseBuild(
     0,
     Math.floor(dayOverride ?? pilot.worldClock?.worldDay ?? 0)
   );
+  const admBaseMods = getBaseAdmiralMods(pilot, sectorId);
   const check = canBuild(life, buildingId, cfg, day, {
     baseType: node.baseType,
     payer,
     commanderCredits: pilot.credits,
     nationBuffsCfg: options?.nationBuffsCfg,
+    admiralBuildTimePct:
+      admBaseMods.baseBuildSpeedPct > 0 ? -admBaseMods.baseBuildSpeedPct : 0,
   });
   if (!check.ok) {
     return {

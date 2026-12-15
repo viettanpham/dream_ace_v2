@@ -78,6 +78,12 @@ import {
   getFlagshipConfig,
   getFleetShortName,
 } from './fleets';
+import {
+  applyBattleAdmiralEffectsToUnit,
+  computeBattleAdmiralPlan,
+  getScaledEffectValue,
+  resolveFleetAdmiral,
+} from './admirals';
 import { sumGearEquipmentStats, sumGearSpecialTraits } from './equipment';
 import {
   computeFixedSizeAllyCap,
@@ -1307,6 +1313,20 @@ export function createInitialBattleState(
               (allyUnits.length + k) % ALLY_PILOT_POOL.firstNames.length
             ] ?? `Garrison-${k + 1}`;
         }
+        const allyFleetExtraLevel = (() => {
+          if (!isFleetSpec || !fleetRec) return 0;
+          let bonus = Math.max(0, Math.floor(fleetRec.gearLevelBonus ?? 0));
+          const adm = resolveFleetAdmiral(pilot, fleetRec, adminConfig?.admirals);
+          if (adm) {
+            for (const eff of adm.classDef.effects) {
+              if (eff.key === 'fleetGearLevelBonus') {
+                bonus += Math.round(getScaledEffectValue(eff, adm));
+              }
+            }
+          }
+          return bonus;
+        })();
+        const allyUnitLevel = Math.max(1, spec.level + allyFleetExtraLevel);
         const built = buildCombatUnit({
           id: spec.isChiVien
             ? `ally_chivien_${spec.sourceId}_${spec.idx + 1}`
@@ -1332,8 +1352,8 @@ export function createInitialBattleState(
           formationCol: 0,
           isPlayer: false,
           classId: unitClass,
-          level: spec.level,
-          allocatedPoints: generateNpcAllocations(unitClass, spec.level, rng),
+          level: allyUnitLevel,
+          allocatedPoints: generateNpcAllocations(unitClass, allyUnitLevel, rng),
           npcBuffs: unitBuffs,
           adminConfig,
           eventMods: allyEventMods,
@@ -1603,6 +1623,20 @@ export function createInitialBattleState(
       isStructure,
       adminConfig
     );
+    const enemyFleetExtraLevel = (() => {
+      if (!isEnemyFleet || !enemyFleetRec) return 0;
+      let bonus = Math.max(0, Math.floor(enemyFleetRec.gearLevelBonus ?? 0));
+      const adm = resolveFleetAdmiral(pilot, enemyFleetRec, adminConfig?.admirals);
+      if (adm) {
+        for (const eff of adm.classDef.effects) {
+          if (eff.key === 'fleetGearLevelBonus') {
+            bonus += Math.round(getScaledEffectValue(eff, adm));
+          }
+        }
+      }
+      return bonus;
+    })();
+    const effectiveEnemyLevel = Math.max(1, finalEnemyLevel + enemyFleetExtraLevel);
     const builtEnemyUnit = buildCombatUnit({
       id: isEnemyRoyal
         ? `enemy_royal_${enemyRoyalCounter}`
@@ -1629,10 +1663,10 @@ export function createInitialBattleState(
       isBoss,
       isStructure,
       isPirate: isPirateBattle,
-      level: finalEnemyLevel,
+      level: effectiveEnemyLevel,
       allocatedPoints: generateNpcAllocations(
         archDef.classId,
-        finalEnemyLevel,
+        effectiveEnemyLevel,
         rng
       ),
       npcBuffs: enemyNpcBuffs,
@@ -1835,7 +1869,33 @@ export function createInitialBattleState(
         }
       : undefined;
 
-  const rawUnits = [...allyUnits, ...enemyUnits];
+  // BR-20: Compute and apply Fleet Admiral buffs/debuffs (scoped to own fleet or whole side in THIS battle)
+  const participatingAllyFleetIds = Array.from(
+    new Set(
+      allyUnits
+        .map((u) => (u.forceGroup === 'fleet' ? u.fleetId : undefined))
+        .filter((id): id is string => Boolean(id))
+    )
+  );
+  const participatingEnemyFleetIds = Array.from(
+    new Set(
+      enemyUnits
+        .map((u) => (u.forceGroup === 'fleet' ? u.fleetId : undefined))
+        .filter((id): id is string => Boolean(id))
+    )
+  );
+  const battleAdmiralPlan = computeBattleAdmiralPlan({
+    pilot,
+    sectorId: sector.id,
+    battleKind: resolvedKind,
+    isPirateBattle,
+    allyFleetIds: participatingAllyFleetIds,
+    enemyFleetIds: participatingEnemyFleetIds,
+    adminConfig,
+  });
+  const rawUnits = [...allyUnits, ...enemyUnits].map((u) =>
+    applyBattleAdmiralEffectsToUnit(u, battleAdmiralPlan)
+  );
   const prestageCfg = sanitizePrestageConfig(adminConfig?.prestage);
   const prestageResult = prestageCfg.enabled
     ? applyPrestageBuffs(rawUnits, adminConfig)
@@ -2109,6 +2169,10 @@ export function createInitialBattleState(
     ...(capitalDefense ? { capitalDefense } : {}),
     ...(capitalDefense?.guardianCall ? { capitalGuardianCall: true } : {}),
     ...(guardianSpawned ? { guardianPresent: true } : {}),
+    ...(battleAdmiralPlan.context.allyFleetIds.length > 0 ||
+    battleAdmiralPlan.context.enemyFleetIds.length > 0
+      ? { admiralContext: battleAdmiralPlan.context }
+      : {}),
     isResolving: false,
     summary: null,
   };

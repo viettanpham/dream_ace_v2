@@ -7808,6 +7808,20 @@ export const EN_TRANSLATIONS = {
   'guardian.result.rewardSkillChestActive': 'Active Skill Card Chest',
   'guardian.result.rewardSkillChestPassive': 'Passive Skill Card Chest',
   'guardian.result.rewardSkippedNote': 'Not yet in game (skipped): {items}',
+  'admirals.displayName': 'Admiral {name} · Specialty: {className}',
+  'admirals.groupLabel': 'Fleet Admiral',
+  'admirals.tier.legendary': 'Legendary',
+  'admirals.tier.recruit': 'Recruit',
+  'admirals.scope.fleet': 'Own Fleet',
+  'admirals.scope.side': 'Whole Side (in battle)',
+  'admirals.scope.base': 'Posted Base',
+  'admirals.scope.nation': 'Nation-wide',
+  'admirals.scope.commander': 'Follows Commander',
+  'admirals.err.disabled': 'Fleet Admirals system is disabled.',
+  'admirals.err.notFound': 'Admiral or fleet not found.',
+  'admirals.err.alreadyAssigned': 'This admiral is already assigned to another fleet.',
+  'admirals.err.insufficientFund': 'Insufficient national fund CR to recruit an admiral.',
+  'admirals.err.invalidClass': 'Invalid admiral specialty class.',
 } as const;
 
 export type TranslationKey = keyof typeof EN_TRANSLATIONS;

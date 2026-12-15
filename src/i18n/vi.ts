@@ -7806,6 +7806,20 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'guardian.result.rewardSkillChestActive': 'Rương thẻ Kỹ năng Chủ động',
   'guardian.result.rewardSkillChestPassive': 'Rương thẻ Kỹ năng Bị động',
   'guardian.result.rewardSkippedNote': 'Chưa có trong game (bỏ qua): {items}',
+  'admirals.displayName': 'Đô đốc {name} · Chuyên môn: {className}',
+  'admirals.groupLabel': 'Đô đốc hạm đội',
+  'admirals.tier.legendary': 'Huyền thoại',
+  'admirals.tier.recruit': 'Tuyển dụng',
+  'admirals.scope.fleet': 'Hạm đội',
+  'admirals.scope.side': 'Toàn phe (tại trận)',
+  'admirals.scope.base': 'Căn cứ đóng quân',
+  'admirals.scope.nation': 'Toàn quốc gia',
+  'admirals.scope.commander': 'Theo chỉ huy',
+  'admirals.err.disabled': 'Hệ thống Đô đốc đang tắt.',
+  'admirals.err.notFound': 'Không tìm thấy Đô đốc hoặc Hạm đội.',
+  'admirals.err.alreadyAssigned': 'Đô đốc này đã được bổ nhiệm cho hạm đội khác.',
+  'admirals.err.insufficientFund': 'Quỹ quốc gia không đủ CR để tuyển Đô đốc.',
+  'admirals.err.invalidClass': 'Chuyên môn Đô đốc không hợp lệ.',
 };
 
 

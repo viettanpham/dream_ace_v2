@@ -1702,6 +1702,10 @@ export interface PilotAccount {
   fleets?: PilotFleetsState;
   fleetLog?: FleetLogEntry[];
   gearTransfers?: BaseGearTransfer[];
+  /** BR-20: Fleet admirals (20 legendary VSS slots + recruit pool + Phản công loss stacks + Huấn luyện month tracker). */
+  admirals?: PilotAdmiralsState;
+  /** BR-20: Last/next sector fought by the chỉ huy (used by Cận vệ / Kai Arden personality). */
+  lastBattleSectorId?: string;
 }
 
 export type FleetFaction = 'ally' | 'enemy';
@@ -1811,6 +1815,110 @@ export interface Fleet {
   flagshipChangeUntil?: number;
   pendingFlagship?: string;
   preBattleStatus?: 'capital' | 'at_base';
+  /** BR-20: Cumulative GEAR level bonus granted by Huấn luyện admiral training (3/6 world months). */
+  gearLevelBonus?: number;
+}
+
+export type AdmiralEffectScope = 'fleet' | 'side' | 'base' | 'nation' | 'commander';
+
+export type AdmiralEffectWhen =
+  | 'always'
+  | 'round1'
+  | 'fromRound:2'
+  | 'fromRound:6'
+  | 'rounds:1-50'
+  | 'fromRound:51'
+  | 'firstRounds:10'
+  | 'vsPirates'
+  | 'assaultEnemyBase'
+  | 'ourBaseBesieged'
+  | 'ourBaseBesieged:firstRounds:10'
+  | 'enemyBaseBesiegedByFleet'
+  | 'twoPlusFleets';
+
+export interface AdmiralEffectStackRule {
+  max: number;
+  per: 'loss_at_base';
+}
+
+export interface AdmiralEffectDef {
+  key: string;
+  value: number;
+  scope: AdmiralEffectScope;
+  when: AdmiralEffectWhen;
+  stack?: AdmiralEffectStackRule;
+  noRecruitScale?: boolean;
+}
+
+export interface AdmiralPersonalityDef {
+  prefer: FleetRole[];
+  avoid?: 'retreat_early' | 'outnumbered';
+  stayCapital?: boolean;
+  followCommander?: boolean;
+  joinOtherFleets?: boolean;
+}
+
+export interface AdmiralClassDef {
+  classId: string;
+  nameVi: string;
+  nameEn: string;
+  scopeTags: AdmiralEffectScope[];
+  effects: AdmiralEffectDef[];
+  personality: AdmiralPersonalityDef;
+}
+
+export interface LegendaryAdmiralDef {
+  id: string;
+  name: string;
+  sex: 'M' | 'F';
+  age: number;
+  classId: string;
+}
+
+export interface AdmiralsConfig {
+  switchOn: boolean;
+  recruitBuffPct: number;
+  recruitCost: number;
+  trainingMonthsLegendary: number;
+  trainingMonthsRecruit: number;
+}
+
+export interface PilotLegendaryAdmiralSlot {
+  fleetId: string | null;
+}
+
+export interface PilotRecruitAdmiral {
+  id: string;
+  name: string;
+  classId: string;
+  faction: FleetFaction;
+  fleetId: string | null;
+}
+
+export interface PilotAdmiralsState {
+  legendary: Record<string, PilotLegendaryAdmiralSlot>;
+  recruits: PilotRecruitAdmiral[];
+  /** BR-20 Phản công: loss stack count per sectorId (`"<faction>:<sectorId>"` or `"<sectorId>"`). */
+  counterAttackStacks?: Record<string, number>;
+  /** BR-20 Huấn luyện: last world month a fleet received a +1 GEAR level training tick. */
+  lastTrainingMonthByFleet?: Record<string, number>;
+}
+
+export interface ActiveBattleAdmiralEffect {
+  classId: string;
+  key: string;
+  value: number;
+  when: AdmiralEffectWhen;
+  sourceAdmiralId: string;
+  scope: 'fleet' | 'side';
+  stacks?: number;
+}
+
+export interface BattleAdmiralContext {
+  allyFleetIds: string[];
+  enemyFleetIds: string[];
+  creditBonusPct: number;
+  siegeDamageBonusPct: number;
 }
 
 export interface PilotFleetsState {
@@ -2521,6 +2629,10 @@ export interface CombatUnit {
   guardianAttackCount?: number;
   /** BR-16b: active OVER LORD mode ('silver' | 'golden' | 'god' | null). */
   guardianOverlordMode?: CapitalGuardianOverlordModeId | null;
+  /** BR-20: pre-resolved admiral battle effects active for this unit (own fleet + side + opponent blockade debuffs). */
+  admiralEffects?: ActiveBattleAdmiralEffect[];
+  /** BR-20: base maxShield before round-dependent shield cap shifts (e.g. Lá chắn năng lượng rounds 1-50 vs 51+). */
+  baseMaxShieldBeforeRoundMod?: number;
   animState: UnitAnimState;
 }
 
@@ -3013,6 +3125,8 @@ export interface BattleState {
   capitalGuardianCall?: boolean;
   /** BR-16b: Set true while capital Thủ hộ is alive/present; triggers Enhanced skills #19/#20. */
   guardianPresent?: boolean;
+  /** BR-20: Runtime summary of fleet admirals present in this battle. */
+  admiralContext?: BattleAdmiralContext;
   isResolving: boolean;
   summary: BattleSummary | null;
 }
@@ -3461,6 +3575,7 @@ export interface AdminConfig {
   capitalGuardian?: CapitalGuardianConfig;
   fleets?: FleetsConfig;
   travel?: TravelConfig;
+  admirals?: AdmiralsConfig;
   supplyLoadoutSlots?: number;
   supplyUsesPerTurn?: number;
   supplyBuffMultPct?: SupplyBuffMultPctConfig;

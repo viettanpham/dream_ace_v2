@@ -100,6 +100,21 @@ export function RosterOverviewTab({
   }
 
   const mirror = getMirror(character.id);
+  if (character.group === 'admiral') {
+    return (
+      <div className="space-y-4" data-testid="library-roster-overview-tab">
+        <section className="space-y-1.5">
+          <h3 className="text-xs font-semibold text-slate-400">
+            {t('library.roster.originHeading')}
+          </h3>
+          <p className="text-sm text-slate-200 leading-relaxed">
+            {character.origin}
+          </p>
+        </section>
+      </div>
+    );
+  }
+
   const isEnemy = character.group === 'enemy_manager';
   const statNames = lang === 'vi' ? ROSTER.statOrder : STAT_LABELS_EN;
 

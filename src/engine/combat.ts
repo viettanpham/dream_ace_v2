@@ -81,6 +81,7 @@ import {
   sanitizeShieldCrackedTurns,
   sanitizeShieldRegenConfig,
 } from './shieldRegen';
+import { syncUnitRoundShieldCapForAdmiral } from './admirals';
 import {
   evaluateTurnPhaseAfterAction,
   sanitizeTurnPhaseConfig,
@@ -610,6 +611,7 @@ function resolveUnitActionCore(
   const shieldRegenCfg = sanitizeShieldRegenConfig(adminConfig?.shieldRegen);
 
   if (!skipTurnStartTicks) {
+    actor = syncUnitRoundShieldCapForAdmiral(actor, round);
     if (actor.derived.spRegenPerTurn > 0) {
       actor = {
         ...actor,
@@ -619,7 +621,7 @@ function resolveUnitActionCore(
 
     // Passive per-turn Shield Regeneration (next to SP regen, before status tick)
     if (shieldRegenCfg.enabled) {
-      const shieldRegen = computeShieldRegen(actor, shieldRegenCfg);
+      const shieldRegen = computeShieldRegen(actor, shieldRegenCfg, round);
       if (shieldRegen.amount > 0) {
         actor = {
           ...actor,

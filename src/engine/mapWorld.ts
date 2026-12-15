@@ -1236,12 +1236,13 @@ export function applyBattleBaseConsequences(
             undefined,
             sector.baseTypeVariant
           ),
-          siegeDealtPct: getPolicyEffectSum(
-            pilot,
-            'allied',
-            'siegeDealtPct',
-            nationCfg
-          ),
+          siegeDealtPct:
+            getPolicyEffectSum(
+              pilot,
+              'allied',
+              'siegeDealtPct',
+              nationCfg
+            ) + (effectiveForce.siegeDealtBonusPct ?? 0),
         },
         siegeCfg
       );

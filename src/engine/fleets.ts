@@ -27,6 +27,7 @@ import { getEnemyIntelLevel } from './enemyFaction';
 import { getSectorFaction, neighbours } from './frontline';
 import {
   computeEffectiveGearRepairDays,
+  computeEffectivePilotRestDays,
   getGroupReadiness,
   recordDestroyedInPool,
   recoverPoolForDay,
@@ -35,6 +36,12 @@ import {
 } from './gearRecovery';
 import { getSupportRepairTimePct } from './nationBuffs';
 import { computeRoute, sanitizeTravelLegs } from './travel';
+import {
+  autoAssignAdmiralForFleet,
+  getFleetRecoveryAdmiralMods,
+  getRallyDaysDeltaForFaction,
+  isFleetMovementHiddenByAdmiral,
+} from './admirals';
 
 export const FLEETS_MAX_NUM = 999_999_999;
 
@@ -612,6 +619,12 @@ function sanitizeSingleFleet(
       ? obj.orderedBy
       : undefined;
   const recallHomeAfterLeg = obj.recallHomeAfterLeg === true ? true : undefined;
+  const gearLevelBonus =
+    typeof obj.gearLevelBonus === 'number' &&
+    Number.isFinite(obj.gearLevelBonus) &&
+    obj.gearLevelBonus > 0
+      ? Math.floor(obj.gearLevelBonus)
+      : undefined;
 
   return {
     id,
@@ -621,6 +634,7 @@ function sanitizeSingleFleet(
     role,
     status,
     locationId,
+    ...(gearLevelBonus !== undefined ? { gearLevelBonus } : {}),
     ...(targetId !== undefined ? { targetId } : {}),
     ...(etaDay !== undefined ? { etaDay } : {}),
     ...(route !== undefined ? { route } : {}),
@@ -855,7 +869,13 @@ function updateFleetInPilot(
 export function createFleet(
   pilot: PilotAccount,
   faction: FleetFaction,
-  opts: { name?: string; flagship?: string; gearFromReserve?: number } = {},
+  opts: {
+    name?: string;
+    flagship?: string;
+    gearFromReserve?: number;
+    adminConfig?: Partial<AdminConfig> | null;
+    autoAssignAdmiral?: boolean;
+  } = {},
   rawCfg?: Partial<FleetsConfig> | null,
   rng: () => number = Math.random
 ): FleetActionResult {
@@ -897,20 +917,38 @@ export function createFleet(
     admiralId: null,
   };
 
-  return {
-    ok: true,
-    fleet: newFleet,
-    pilot: {
-      ...synced,
-      fleets: {
-        ...fleetsState,
-        [faction]: [...fleetsState[faction], newFleet],
-        reserve: {
-          ...fleetsState.reserve,
-          [faction]: fleetsState.reserve[faction] - wantGear,
-        },
+  let nextPilot: PilotAccount = {
+    ...synced,
+    fleets: {
+      ...fleetsState,
+      [faction]: [...fleetsState[faction], newFleet],
+      reserve: {
+        ...fleetsState.reserve,
+        [faction]: fleetsState.reserve[faction] - wantGear,
       },
     },
+  };
+  let finalFleet = newFleet;
+
+  // BR-20 ITEM 3: Auto-assign an admiral on fleet creation (free legendary first, else recruit)
+  if (opts.autoAssignAdmiral !== false) {
+    const autoRes = autoAssignAdmiralForFleet(
+      nextPilot,
+      newFleet.id,
+      opts.adminConfig,
+      { rng }
+    );
+    if (autoRes.ok) {
+      nextPilot = autoRes.pilot;
+      finalFleet =
+        nextPilot.fleets?.[faction].find((f) => f.id === newFleet.id) ?? newFleet;
+    }
+  }
+
+  return {
+    ok: true,
+    fleet: finalFleet,
+    pilot: nextPilot,
   };
 }
 
@@ -1420,8 +1458,41 @@ export function recallFleet(
   if (fleet.flagshipChangeUntil !== undefined) {
     return { ok: false, reason: 'changing_flagship', pilot: synced };
   }
+  const rallyDelta = getRallyDaysDeltaForFaction(
+    synced,
+    found.faction,
+    opts?.adminConfig?.admirals
+  );
+
   if (fleet.status !== 'moving') {
-    return orderMove(synced, fleetId, capitalId, 'reserve', currentDay, cfg, opts);
+    const moveRes = orderMove(synced, fleetId, capitalId, 'reserve', currentDay, cfg, opts);
+    if (
+      rallyDelta < 0 &&
+      moveRes.ok &&
+      moveRes.fleet &&
+      moveRes.fleet.status === 'moving' &&
+      Array.isArray(moveRes.fleet.route) &&
+      moveRes.fleet.route.length > 0
+    ) {
+      const saveDays = Math.abs(Math.round(rallyDelta));
+      const adjustedLegs = moveRes.fleet.route.map((l) => ({ ...l }));
+      let rem = saveDays;
+      for (let i = adjustedLegs.length - 1; i >= 0 && rem > 0; i--) {
+        const canTrim = Math.max(0, adjustedLegs[i].days - 1);
+        const trim = Math.min(canTrim, rem);
+        adjustedLegs[i].days -= trim;
+        rem -= trim;
+      }
+      const adjTotal = adjustedLegs.reduce((sum, l) => sum + l.days, 0);
+      const startDay = moveRes.fleet.moveStartDay ?? Math.max(0, Math.floor(currentDay ?? synced.worldClock?.worldDay ?? 0));
+      const upd = updateFleetInPilot(moveRes.pilot, found.faction, fleetId, (f) => ({
+        ...f,
+        route: adjustedLegs,
+        etaDay: startDay + adjTotal,
+      }));
+      return { ok: true, fleet: upd.fleet, pilot: upd.pilot };
+    }
+    return moveRes;
   }
 
   const today = Math.max(
@@ -1532,6 +1603,15 @@ export function recallFleet(
       };
     }
 
+    if (rallyDelta < 0 && newLegs.length > 0) {
+      let rem = Math.abs(Math.round(rallyDelta));
+      for (let i = newLegs.length - 1; i >= 0 && rem > 0; i--) {
+        const canTrim = Math.max(0, newLegs[i].days - 1);
+        const trim = Math.min(canTrim, rem);
+        newLegs[i] = { ...newLegs[i], days: newLegs[i].days - trim };
+        rem -= trim;
+      }
+    }
     const totalDays = newLegs.reduce((sum, l) => sum + l.days, 0);
     const targetId = homeRoute ? capitalId : anchor;
     const recallHomeAfterLeg = homeRoute ? undefined : true;
@@ -1682,25 +1762,35 @@ export function tickFleetsForDayWithEvents(
       textEn: `${arrivedFleet.name} arrived at ${baseEn} (${roleEn})`,
     });
 
-    // BR-18b ITEM 3: Enemy fleet arrives at an enemy base -> news kind 'fleet' if intel >= 1
+    // BR-18b ITEM 3 + BR-20 Bóng ma: Enemy fleet arrives at an enemy base -> news kind 'fleet' if intel >= 1 and not hidden by Bóng ma (< intel 3)
     if (
       faction === 'enemy' &&
       finalLoc.length > 0 &&
-      getSectorFaction(synced, finalLoc) === 'hostile' &&
-      getEnemyIntelLevel(intelCheckPilot, finalLoc) >= 1
+      getSectorFaction(synced, finalLoc) === 'hostile'
     ) {
-      emittedNews.push({
-        day: safeDay,
-        kind: 'fleet',
-        sectorId: finalLoc,
-        params: {
-          type: 'enemy_reinforce',
-          nationVi: enemyNationName,
-          nationEn: enemyNationName,
-          fleetId: arrivedFleet.id,
-          fleetName: arrivedFleet.name,
-        },
-      });
+      const arrivalIntel = getEnemyIntelLevel(intelCheckPilot, finalLoc);
+      if (
+        arrivalIntel >= 1 &&
+        !isFleetMovementHiddenByAdmiral(
+          arrivedFleet,
+          intelCheckPilot,
+          arrivalIntel,
+          adminConfig?.admirals
+        )
+      ) {
+        emittedNews.push({
+          day: safeDay,
+          kind: 'fleet',
+          sectorId: finalLoc,
+          params: {
+            type: 'enemy_reinforce',
+            nationVi: enemyNationName,
+            nationEn: enemyNationName,
+            fleetId: arrivedFleet.id,
+            fleetName: arrivedFleet.name,
+          },
+        });
+      }
     }
   };
 
@@ -2117,15 +2207,25 @@ export function settlePostBattleFleetLosses(
 
       if (dead > 0 && recoveryCfg.switchOn) {
         const fs = getFlagshipConfig(fleet.flagship, fleetsCfg);
+        const admRecovery = getFleetRecoveryAdmiralMods(
+          pilot,
+          fleet,
+          adminConfig?.admirals
+        );
         const effectiveRepairDays = computeEffectiveGearRepairDays(
           recoveryCfg.repairDays,
           0,
-          fs.repairSpeedPct,
+          fs.repairSpeedPct + admRecovery.gearRepairSpeedPct,
           nationRepairPct,
           adminConfig?.nationBuffs
         );
+        const effectiveRestDays = computeEffectivePilotRestDays(
+          recoveryCfg.pilotRestDays,
+          admRecovery.pilotRestPct,
+          adminConfig?.nationBuffs
+        );
         const repairUntilDay = safeDay + effectiveRepairDays;
-        const restUntilDay = safeDay + recoveryCfg.pilotRestDays;
+        const restUntilDay = safeDay + effectiveRestDays;
         const res = recordDestroyedInPool(
           nextPool,
           dead,

@@ -1,6 +1,6 @@
 import rawRosterJson from './characterRoster.json';
 
-export type RosterGroup = 'vss_manager' | 'enemy_leader' | 'enemy_manager';
+export type RosterGroup = 'vss_manager' | 'enemy_leader' | 'enemy_manager' | 'admiral';
 
 export type RosterDomain = 'military' | 'economy' | 'logistics' | 'civil' | 'intel';
 
@@ -47,12 +47,20 @@ export interface RosterEnemyLeader extends RosterBaseCharacter {
   doctrineEffect: string;
 }
 
+export interface RosterAdmiral extends RosterBaseCharacter {
+  group: 'admiral';
+  classId: string;
+  classNameVi: string;
+  avatarPlaceholder?: boolean;
+}
+
 export type RosterManagerCharacter = RosterVssManager | RosterEnemyManager;
 
 export type RosterCharacter =
   | RosterVssManager
   | RosterEnemyManager
-  | RosterEnemyLeader;
+  | RosterEnemyLeader
+  | RosterAdmiral;
 
 export interface CharacterRosterData {
   version: number;
@@ -82,6 +90,7 @@ export const GROUP_LABEL: Record<RosterGroup, string> = {
   vss_manager: 'Trưởng căn cứ VSS',
   enemy_leader: 'Lãnh đạo phe địch',
   enemy_manager: 'Trưởng căn cứ phe địch',
+  admiral: 'Đô đốc hạm đội',
 };
 
 export const ENEMY_ACCENT = '#DC2626';
@@ -96,6 +105,11 @@ for (const character of ROSTER.characters) {
   }
 }
 
+export function getRosterGroup(group: 'admiral'): RosterAdmiral[];
+export function getRosterGroup(
+  group: 'vss_manager' | 'enemy_leader' | 'enemy_manager'
+): (RosterVssManager | RosterEnemyLeader | RosterEnemyManager)[];
+export function getRosterGroup(group: RosterGroup): RosterCharacter[];
 export function getRosterGroup(group: RosterGroup): RosterCharacter[] {
   return ROSTER.characters.filter((c) => c.group === group);
 }

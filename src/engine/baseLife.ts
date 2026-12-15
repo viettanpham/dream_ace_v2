@@ -74,6 +74,10 @@ import {
   getEligibleFleetsForSector,
   tickFleetsForDayWithEvents,
 } from './fleets';
+import {
+  getBaseAdmiralMods,
+  tickAdmiralTrainingForMonth,
+} from './admirals';
 import { runDailyFleetCommandPass } from './fleetCommand';
 import { tickGearTransfersForDay } from './travel';
 import { processManagerTransferArrivals } from './managers';
@@ -1717,13 +1721,18 @@ export function runLifeUpdate(
     });
     const nextPop = popStep.pop;
 
-    // 2. Supply
+    // 2. Supply (BR-20 Hậu cần hạm đội reduces base supply consumption)
+    const admBaseMods = getBaseAdmiralMods(
+      initialized,
+      node.id,
+      fullAdminConfig?.admirals
+    );
     const nextSupply = computeSupplyStep({
       supply: lifeWithDoneBuilds.supply,
       underAttack: baseState.underAttack,
       days,
       cfg,
-      supplyDecayPct: mods.supplyDecayPct,
+      supplyDecayPct: mods.supplyDecayPct + admBaseMods.supplyUsePct,
       supplyCapPlus: mods.extra.supplyCapPlus ?? 0,
     });
 
@@ -1969,7 +1978,13 @@ export function runLifeUpdate(
   if (monthlySecurityRes.news.length > 0) {
     emittedNews.push(...monthlySecurityRes.news);
   }
-  const basePilotAfterCore = monthlySecurityRes.pilot;
+  const daysPerMonth = Math.max(1, worldTimeCfg?.daysPerMonth ?? 30);
+  const completedWorldMonths = Math.floor((safeDay + 1e-9) / daysPerMonth);
+  const basePilotAfterCore = tickAdmiralTrainingForMonth(
+    monthlySecurityRes.pilot,
+    completedWorldMonths,
+    fullAdminConfig
+  );
 
   const clashRes = cfg.switches.clashes
     ? resolveClashesForDay(

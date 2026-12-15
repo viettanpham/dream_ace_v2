@@ -32,6 +32,7 @@ import {
   type BaseEffectAdminConfigInput,
 } from './baseEffects';
 import { sanitizeBaseLifeConfig } from './baseLifeConfig';
+import { getAdmiralIntelBonusForSector } from './admirals';
 import {
   getSectorFaction,
   isHiddenIntelRevealed,
@@ -1009,7 +1010,12 @@ export interface EnemyIntelDescription {
 }
 
 export type EnemyIntelPilotSlice = Pick<PilotAccount, 'baseStates'> &
-  Partial<Pick<PilotAccount, 'unlockedSectorIds' | 'worldClock' | 'enemyFaction'>>;
+  Partial<
+    Pick<
+      PilotAccount,
+      'unlockedSectorIds' | 'worldClock' | 'enemyFaction' | 'fleets' | 'admirals'
+    >
+  >;
 
 /**
  * Returns the intel level (0..3) the player currently has on `sectorId`:
@@ -1019,6 +1025,7 @@ export type EnemyIntelPilotSlice = Pick<PilotAccount, 'baseStates'> &
  * - 1 = visible.
  * - 2 = visible and (`life.intelLv2Until >= worldDay` OR at least one allied neighbour).
  * - 3 = covered by an allied base's `revealHidden` range (`isHiddenIntelRevealed`).
+ * - BR-20 Trinh sát admiral posted at an allied base adds +2 (adjacent) / +1 (2 hops), clamped to 3.
  */
 export function getEnemyIntelLevel(
   pilot: EnemyIntelPilotSlice,
@@ -1045,25 +1052,31 @@ export function getEnemyIntelLevel(
     worldClock: pilot.worldClock,
   };
 
+  let baseLevel: EnemyIntelLevel;
   if (!isVisible(frontlinePilot, sectorId)) {
-    return 0;
-  }
-
-  if (isHiddenIntelRevealed(pilot, sectorId)) {
+    baseLevel = 0;
+  } else if (isHiddenIntelRevealed(pilot, sectorId)) {
     return 3;
+  } else {
+    const intelLv2Until = life?.intelLv2Until;
+    if (
+      (typeof intelLv2Until === 'number' &&
+        Number.isFinite(intelLv2Until) &&
+        intelLv2Until >= worldDay) ||
+      neighbours(sectorId).some((nid) => getSectorFaction(pilot, nid) === 'allied')
+    ) {
+      baseLevel = 2;
+    } else {
+      baseLevel = 1;
+    }
   }
 
-  const intelLv2Until = life?.intelLv2Until;
-  if (
-    (typeof intelLv2Until === 'number' &&
-      Number.isFinite(intelLv2Until) &&
-      intelLv2Until >= worldDay) ||
-    neighbours(sectorId).some((nid) => getSectorFaction(pilot, nid) === 'allied')
-  ) {
-    return 2;
+  const admiralBonus = getAdmiralIntelBonusForSector(pilot, sectorId);
+  if (admiralBonus > 0) {
+    return Math.min(3, baseLevel + admiralBonus) as EnemyIntelLevel;
   }
 
-  return 1;
+  return baseLevel;
 }
 
 /**

@@ -39,6 +39,7 @@ import {
 } from './skills';
 import { calculateDerivedStats, calculateEffectiveStats } from './stats';
 import { getStatusKey, getStatusStatModifier } from './statusEngine';
+import { getUnitAdmiralRoundMods } from './admirals';
 
 export function hasStatus(
   unit: CombatUnit,
@@ -66,7 +67,7 @@ export function isUnitStealthed(unit: CombatUnit): boolean {
   return hasStatus(unit, 'stealth');
 }
 
-export function getEffectiveUnitSpeed(unit: CombatUnit): number {
+export function getEffectiveUnitSpeed(unit: CombatUnit, round = 1): number {
   let speed = unit.derived.speed;
   const spdUp = getStatus(unit, 'spd_up');
   if (spdUp) {
@@ -79,12 +80,17 @@ export function getEffectiveUnitSpeed(unit: CombatUnit): number {
   if (regMod.pct !== 0 || regMod.flat !== 0) {
     speed = speed * Math.max(0.1, 1 + regMod.pct) + regMod.flat;
   }
+  const admMods = getUnitAdmiralRoundMods(unit, round, true, { dynamicOnly: true });
+  if (admMods.speedPct !== 0) {
+    speed *= Math.max(0.1, 1 + admMods.speedPct / 100);
+  }
   return Math.max(1, Math.round(speed));
 }
 
 export function getEffectiveUnitDefense(
   unit: CombatUnit,
-  formationConfig: FormationConfig = DEFAULT_FORMATION_CONFIG
+  formationConfig: FormationConfig = DEFAULT_FORMATION_CONFIG,
+  round = 1
 ): number {
   let def = unit.derived.defenseRating;
   const rowMod = getRowModifier(formationConfig, unit.row);
@@ -99,6 +105,10 @@ export function getEffectiveUnitDefense(
   if (regMod.pct !== 0 || regMod.flat !== 0) {
     def = def * Math.max(0.1, 1 + regMod.pct) + regMod.flat;
   }
+  const admMods = getUnitAdmiralRoundMods(unit, round, true, { dynamicOnly: true });
+  if (admMods.defPct !== 0) {
+    def *= Math.max(0.1, 1 + admMods.defPct / 100);
+  }
   if (
     (unit.derived.lastStandDefPct ?? 0) > 0 &&
     unit.derived.maxHp > 0 &&
@@ -109,10 +119,14 @@ export function getEffectiveUnitDefense(
   return Math.max(0, Math.round(def));
 }
 
-export function getEffectiveUnitDodge(unit: CombatUnit): number {
+export function getEffectiveUnitDodge(unit: CombatUnit, round = 1): number {
   // Siege Mode locks EVA to 0!
   if (hasStatus(unit, 'siege_mode')) return 0;
   let baseRaw = unit.derived.dodgeChance;
+  const admMods = getUnitAdmiralRoundMods(unit, round, true, { dynamicOnly: true });
+  if (admMods.evaAdd !== 0) {
+    baseRaw += admMods.evaAdd;
+  }
   const evaUp = getStatus(unit, 'eva_up');
   if (evaUp) {
     baseRaw += Math.round((evaUp.magnitude ?? 0.25) * 40);

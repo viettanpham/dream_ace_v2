@@ -351,6 +351,13 @@ import {
   sanitizeTravelConfig,
 } from './travel';
 import {
+  cloneAdmiralsConfig,
+  DEFAULT_ADMIRALS_CONFIG,
+  ensureStartingFleetAdmirals,
+  sanitizeAdmiralsConfig,
+  sanitizePilotAdmiralsState,
+} from './admirals';
+import {
   initEnemyFactionState,
   sanitizePilotEnemyFaction,
   sanitizePilotEnemyManagers,
@@ -1202,6 +1209,7 @@ export function createDefaultAdminConfig(): AdminConfig {
     capitalGuardian: cloneCapitalGuardianConfig(DEFAULT_CAPITAL_GUARDIAN_CONFIG),
     fleets: cloneFleetsConfig(DEFAULT_FLEETS_CONFIG),
     travel: cloneTravelConfig(DEFAULT_TRAVEL_CONFIG),
+    admirals: cloneAdmiralsConfig(DEFAULT_ADMIRALS_CONFIG),
     buffCards: cloneBuffCardsConfig(DEFAULT_BUFF_CARDS_CONFIG),
     npcBuffCards: cloneNpcBuffCardsConfig(DEFAULT_NPC_BUFF_CARDS_CONFIG),
     voice: cloneVoiceConfig(),
@@ -1881,8 +1889,13 @@ export function createFreshCampaignState(
         }
       : {}),
   };
-  const { pilot: withStarterGear } = grantStarterSetToGear(
+  const pilotWithStartingAdmirals = ensureStartingFleetAdmirals(
     basePilot,
+    adminConfig,
+    rng
+  );
+  const { pilot: withStarterGear } = grantStarterSetToGear(
+    pilotWithStartingAdmirals,
     starterClassId,
     adminConfig.starterSet ?? DEFAULT_STARTER_SET_CONFIG,
     rng
@@ -2528,6 +2541,7 @@ export function migrateSaveData(
     capitalGuardian: sanitizeCapitalGuardianConfig(rawAdmin.capitalGuardian),
     fleets: sanitizeFleetsConfig(rawAdmin.fleets),
     travel: sanitizeTravelConfig(rawAdmin.travel),
+    admirals: sanitizeAdmiralsConfig(rawAdmin.admirals),
     buffCards: sanitizeBuffCardsConfig(rawAdmin.buffCards),
     npcBuffCards: sanitizeNpcBuffCardsConfig(rawAdmin.npcBuffCards),
     voice: sanitizeVoiceConfig(rawAdmin.voice as AdminConfig['voice']),
@@ -3296,6 +3310,12 @@ export function migrateSaveData(
     const sanitizedGearTransfers = sanitizePilotGearTransfers(
       rawPilot.gearTransfers
     );
+    const sanitizedAdmirals = sanitizePilotAdmiralsState(rawPilot.admirals);
+    const sanitizedLastBattleSectorId =
+      typeof rawPilot.lastBattleSectorId === 'string' &&
+      rawPilot.lastBattleSectorId.trim().length > 0
+        ? rawPilot.lastBattleSectorId.trim()
+        : undefined;
     const enemyFactionSeed =
       adminConfig.mapPack?.worldSeed ??
       adminConfig.mapPack?.mapId ??
@@ -3431,6 +3451,12 @@ export function migrateSaveData(
       ...(sanitizedGearTransfers !== undefined
         ? { gearTransfers: sanitizedGearTransfers }
         : {}),
+      ...(sanitizedAdmirals !== undefined
+        ? { admirals: sanitizedAdmirals }
+        : {}),
+      ...(sanitizedLastBattleSectorId !== undefined
+        ? { lastBattleSectorId: sanitizedLastBattleSectorId }
+        : {}),
       ...(sanitizedEnemyFaction !== undefined
         ? { enemyFaction: sanitizedEnemyFaction }
         : {}),
@@ -3465,14 +3491,19 @@ export function migrateSaveData(
       })(),
     };
 
+    const migratedPilotWithAdmirals =
+      rawPilot.admirals === undefined
+        ? ensureStartingFleetAdmirals(migratedPilot, adminConfig, rng)
+        : migratedPilot;
+
     const migratedWithStarter =
       version < 9 && adminConfig.starterSet?.enabled
         ? fillEmptyStarterSlotsForPilot(
-            migratedPilot,
+            migratedPilotWithAdmirals,
             adminConfig.starterSet,
             rng
           ).pilot
-        : migratedPilot;
+        : migratedPilotWithAdmirals;
     const finalMigratedPilot = ensureIdle(
       migratedWithStarter,
       adminConfig.pirates,

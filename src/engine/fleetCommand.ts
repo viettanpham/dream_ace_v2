@@ -31,6 +31,11 @@ import {
 } from './nationBuffs';
 import { getActivePolicyEntriesForSide, getPolicyGroup } from './nationPolicies';
 import { computeRoute } from './travel';
+import {
+  getAdmiralPersonalityOrderScore,
+  isCanVeCommanderFollower,
+  isFleetMovementHiddenByAdmiral,
+} from './admirals';
 
 export type FleetPosture = 'defend' | 'attack' | 'border' | 'reserve';
 
@@ -219,9 +224,11 @@ function pickNearestEligibleFleet(
   faction: FleetFaction,
   candidates: readonly Fleet[],
   targetSectorId: string,
-  adminConfig?: Partial<AdminConfig> | null
+  adminConfig?: Partial<AdminConfig> | null,
+  role?: FleetRole,
+  capitalId?: string | null
 ): { fleet: Fleet; travelCost: number } | null {
-  let best: { fleet: Fleet; travelCost: number } | null = null;
+  let best: { fleet: Fleet; travelCost: number; score: number } | null = null;
   for (const fleet of candidates) {
     const route = computeRoute(
       pilot,
@@ -236,18 +243,32 @@ function pickNearestEligibleFleet(
         ? route.totalDays
         : computeFleetTravelHops(pilot, faction, fleet.locationId, targetSectorId);
     if (travelCost === null) continue;
+    const score = role
+      ? getAdmiralPersonalityOrderScore(
+          pilot,
+          fleet,
+          role,
+          targetSectorId,
+          capitalId ?? null,
+          adminConfig?.admirals
+        )
+      : 0;
     if (
       !best ||
-      travelCost < best.travelCost ||
-      (travelCost === best.travelCost && fleet.pool.ready > best.fleet.pool.ready) ||
-      (travelCost === best.travelCost &&
+      score > best.score ||
+      (score === best.score && travelCost < best.travelCost) ||
+      (score === best.score &&
+        travelCost === best.travelCost &&
+        fleet.pool.ready > best.fleet.pool.ready) ||
+      (score === best.score &&
+        travelCost === best.travelCost &&
         fleet.pool.ready === best.fleet.pool.ready &&
         fleet.id.localeCompare(best.fleet.id) < 0)
     ) {
-      best = { fleet, travelCost };
+      best = { fleet, travelCost, score };
     }
   }
-  return best;
+  return best ? { fleet: best.fleet, travelCost: best.travelCost } : null;
 }
 
 function issueAutoOrder(
@@ -414,6 +435,30 @@ export function runDailyFleetCommandForFaction(
     );
   }
 
+  // BR-20 ITEM 3: Cận vệ (Kai Arden) follows chỉ huy to their last/next battle base (allied only)
+  if (faction === 'ally' && curPilot.lastBattleSectorId) {
+    const commanderBase = curPilot.lastBattleSectorId;
+    if (getSectorFaction(curPilot, commanderBase) === 'allied') {
+      for (const fleet of getUnassignedAuto()) {
+        if (!isCanVeCommanderFollower(curPilot, fleet, adminConfig?.admirals)) {
+          continue;
+        }
+        const res = issueAutoOrder(
+          curPilot,
+          faction,
+          fleet.id,
+          commanderBase,
+          'defend',
+          safeDay,
+          'defend',
+          adminConfig
+        );
+        curPilot = res.pilot;
+        assignedIds.add(fleet.id);
+      }
+    }
+  }
+
   const activePostures = getActiveFleetPosturesForFaction(
     curPilot,
     faction,
@@ -446,7 +491,9 @@ export function runDailyFleetCommandForFaction(
           faction,
           getUnassignedAuto(),
           base.sectorId,
-          adminConfig
+          adminConfig,
+          'defend',
+          capitalId
         );
         if (!pick) continue;
         const res = issueAutoOrder(
@@ -532,7 +579,9 @@ export function runDailyFleetCommandForFaction(
             faction,
             getUnassignedAuto(),
             capitalId,
-            adminConfig
+            adminConfig,
+            'reserve',
+            capitalId
           );
           if (pick) {
             const res = issueAutoOrder(
@@ -594,7 +643,9 @@ export function runDailyFleetCommandForFaction(
             faction,
             remaining,
             targetId,
-            adminConfig
+            adminConfig,
+            'patrol',
+            capitalId
           );
           if (!pick) continue;
           const res = issueAutoOrder(
@@ -686,7 +737,8 @@ export interface EnemyFleetMoveViewRow {
  */
 export function getEnemyFleetMovesView(
   pilot: PilotAccount,
-  lang: Language = 'vi'
+  lang: Language = 'vi',
+  adminConfig?: Partial<AdminConfig> | null
 ): EnemyFleetMoveViewRow[] {
   const enemyFleets = pilot.fleets?.enemy ?? [];
   if (enemyFleets.length === 0) return [];
@@ -697,6 +749,16 @@ export function getEnemyFleetMovesView(
     if (fleet.status !== 'moving' || !fleet.targetId) continue;
     const intel = getEnemyIntelLevel(pilot, fleet.targetId);
     if (intel <= 0) continue;
+    if (
+      isFleetMovementHiddenByAdmiral(
+        fleet,
+        pilot,
+        intel,
+        adminConfig?.admirals
+      )
+    ) {
+      continue;
+    }
     const targetName = getFleetSectorDisplayName(fleet.targetId, lang);
 
     if (intel === 1) {

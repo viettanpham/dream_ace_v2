@@ -230,6 +230,7 @@ export function sanitizePilotGearTransfers(
 export interface FleetTravelMods {
   perHopDays: number;
   subGateFactorPlus: number;
+  subGateFactorMult?: number;
 }
 
 export type TravelUnitLike = Partial<
@@ -237,7 +238,9 @@ export type TravelUnitLike = Partial<
 >;
 
 export type TravelModsProvider = (
-  fleet?: TravelUnitLike | null
+  fleet?: TravelUnitLike | null,
+  pilot?: Pick<PilotAccount, 'admirals'> | null,
+  adminConfig?: Partial<AdminConfig> | null
 ) => Partial<FleetTravelMods> | null | undefined;
 
 // Hoisted var avoids ESM TDZ if BR-20 registers a provider during module initialization.
@@ -251,11 +254,15 @@ export function registerTravelModsProvider(
 }
 
 /**
- * BR-20 admiral travel hook. Returns { perHopDays: 0, subGateFactorPlus: 0 } until BR-20 registers a provider.
+ * BR-20 admiral travel hook. Returns { perHopDays: 0, subGateFactorPlus: 0, subGateFactorMult: 1 } until BR-20 registers a provider.
  */
-export function getTravelMods(fleet?: TravelUnitLike | null): FleetTravelMods {
+export function getTravelMods(
+  fleet?: TravelUnitLike | null,
+  pilot?: Pick<PilotAccount, 'admirals'> | null,
+  adminConfig?: Partial<AdminConfig> | null
+): FleetTravelMods {
   if (travelModsProvider) {
-    const custom = travelModsProvider(fleet);
+    const custom = travelModsProvider(fleet, pilot, adminConfig);
     return {
       perHopDays:
         typeof custom?.perHopDays === 'number' && Number.isFinite(custom.perHopDays)
@@ -266,9 +273,15 @@ export function getTravelMods(fleet?: TravelUnitLike | null): FleetTravelMods {
         Number.isFinite(custom.subGateFactorPlus)
           ? custom.subGateFactorPlus
           : 0,
+      subGateFactorMult:
+        typeof custom?.subGateFactorMult === 'number' &&
+        Number.isFinite(custom.subGateFactorMult) &&
+        custom.subGateFactorMult > 0
+          ? custom.subGateFactorMult
+          : 1,
     };
   }
-  return { perHopDays: 0, subGateFactorPlus: 0 };
+  return { perHopDays: 0, subGateFactorPlus: 0, subGateFactorMult: 1 };
 }
 
 function resolveFlagshipExtraDays(
@@ -361,15 +374,16 @@ export function computeShortestMapHops(
  * When leaving an own `transit_station`, subtracts `transitBaseMinus + transitPerMkMinus * MK`.
  */
 export function computeFlightEdgeDays(
-  pilot: Pick<PilotAccount, 'baseStates'>,
+  pilot: Pick<PilotAccount, 'baseStates' | 'admirals'>,
   fromSectorId: string,
   unit?: TravelUnitLike | null,
   rawTravelCfg?: Partial<TravelConfig> | null,
-  fleetsCfg?: Partial<FleetsConfig> | null
+  fleetsCfg?: Partial<FleetsConfig> | null,
+  adminConfig?: Partial<AdminConfig> | null
 ): number {
   const cfg = sanitizeTravelConfig(rawTravelCfg);
   const flagshipExtra = resolveFlagshipExtraDays(unit?.flagship, fleetsCfg);
-  const admiralMods = getTravelMods(unit);
+  const admiralMods = getTravelMods(unit, pilot, adminConfig);
   let days = cfg.daysPerHop + flagshipExtra + admiralMods.perHopDays;
 
   if (cfg.switchOn) {
@@ -390,12 +404,13 @@ export function computeFlightEdgeDays(
  * Computes gate or sub-gate edge between two distinct own bases, or null if not both gated.
  */
 export function computeGateEdge(
-  pilot: Pick<PilotAccount, 'baseStates'>,
+  pilot: Pick<PilotAccount, 'baseStates' | 'admirals'>,
   fromSectorId: string,
   toSectorId: string,
   unit?: TravelUnitLike | null,
   rawTravelCfg?: Partial<TravelConfig> | null,
-  baseLifeCfg?: Pick<BaseLifeConfig, 'buildings'> | null
+  baseLifeCfg?: Pick<BaseLifeConfig, 'buildings'> | null,
+  adminConfig?: Partial<AdminConfig> | null
 ): { kind: 'gate' | 'subgate'; days: number } | null {
   if (fromSectorId === toSectorId) return null;
   const cfg = sanitizeTravelConfig(rawTravelCfg);
@@ -419,14 +434,16 @@ export function computeGateEdge(
   const mapHops = computeShortestMapHops(fromSectorId, toSectorId);
   if (mapHops === null || mapHops <= 0) return null;
   const normalFlightDays = mapHops * cfg.daysPerHop;
-  const admiralMods = getTravelMods(unit);
+  const admiralMods = getTravelMods(unit, pilot, adminConfig);
+  const subMult = admiralMods.subGateFactorMult ?? 1;
 
   const subFactorFor = (sectorId: string): number => {
     const mk = getBaseMk(pilot.baseStates?.[sectorId]?.life);
     return (
-      cfg.subGateBaseFactor +
-      cfg.subGatePerMkFactor * mk +
-      admiralMods.subGateFactorPlus
+      (cfg.subGateBaseFactor +
+        cfg.subGatePerMkFactor * mk +
+        admiralMods.subGateFactorPlus) *
+      subMult
     );
   };
 
@@ -451,7 +468,7 @@ export function computeGateEdge(
  * Minimizes totalDays, breaking ties by fewer legs.
  */
 export function computeRoute(
-  pilot: Pick<PilotAccount, 'baseStates'>,
+  pilot: Pick<PilotAccount, 'baseStates' | 'admirals'>,
   faction: FleetFaction,
   fromSectorId: string,
   toSectorId: string,
@@ -510,7 +527,8 @@ export function computeRoute(
       u,
       unit,
       travelCfg,
-      adminConfig?.fleets
+      adminConfig?.fleets,
+      adminConfig
     );
     for (const nb of neighbours(u)) {
       if (!ownSet.has(nb)) continue;
@@ -530,7 +548,8 @@ export function computeRoute(
           v,
           unit,
           travelCfg,
-          adminConfig?.baseLife
+          adminConfig?.baseLife,
+          adminConfig
         );
         if (gateEdge) {
           edges.push({

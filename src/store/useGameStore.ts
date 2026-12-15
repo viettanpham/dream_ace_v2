@@ -198,6 +198,10 @@ import {
   settlePostBattleFleetLosses,
 } from '../engine/fleets';
 import { sanitizeTravelConfig } from '../engine/travel';
+import {
+  recordBattleOutcomeForAdmirals,
+  sanitizeAdmiralsConfig,
+} from '../engine/admirals';
 import { refreshBaseEffects } from '../engine/baseEffects';
 import {
   applyAssignManager,
@@ -1437,7 +1441,14 @@ function finalizeBattleOutcome(
   const deployedGearId = battle.deployedGearId;
   const deployedGear = state.pilot.gears[deployedGearId];
   const alreadyCaptured = state.pilot.capturedSectorIds.includes(battle.sectorId);
-  const assaultBattleForce = summarizeAssaultForceFromUnits(updatedUnits);
+  const rawAssaultBattleForce = summarizeAssaultForceFromUnits(updatedUnits);
+  const assaultBattleForce =
+    (battle.admiralContext?.siegeDamageBonusPct ?? 0) !== 0
+      ? {
+          ...rawAssaultBattleForce,
+          siegeDealtBonusPct: battle.admiralContext!.siegeDamageBonusPct,
+        }
+      : rawAssaultBattleForce;
   const siegeCapturePreview = applyBattleBaseConsequences(
     state.pilot,
     battle.sectorId,
@@ -1578,10 +1589,15 @@ function finalizeBattleOutcome(
     pirateBaseBuffMods.pirateCreditPct > 0
       ? pirateBaseBuffMods.pirateCreditPct
       : 0;
+  const admiralCreditBonusPct =
+    won && (battle.admiralContext?.creditBonusPct ?? 0) > 0
+      ? battle.admiralContext!.creditBonusPct
+      : 0;
+  const totalCreditBonusPct = pirateCreditBonusPct + admiralCreditBonusPct;
   const effectiveCreditsGained =
-    pirateCreditBonusPct > 0
+    totalCreditBonusPct > 0
       ? Math.round(
-          eventRewards.creditsGained * (1 + pirateCreditBonusPct / 100)
+          eventRewards.creditsGained * (1 + totalCreditBonusPct / 100)
         )
       : eventRewards.creditsGained;
   const effectiveWpGained = eventRewards.warPointsGained;
@@ -1694,6 +1710,7 @@ function finalizeBattleOutcome(
     activeBuffs: nextActiveBuffs,
     activeExpBoostBattles: undefined,
     eventState: nextEventState,
+    lastBattleSectorId: battle.sectorId,
   };
   const basePilotBeforeConsequences = pilotWithBaseRewards;
   const totalCreditsGained = effectiveCreditsGained;
@@ -1769,10 +1786,16 @@ function finalizeBattleOutcome(
           battleFleetIds
         ).pilot
       : pilotAfterLifeBattle;
+  const pilotAfterAdmiralOutcome = recordBattleOutcomeForAdmirals(
+    pilotAfterFleetSettlement,
+    battle.sectorId,
+    won ? 'ally' : 'enemy',
+    state.adminConfig.admirals
+  );
   // BR-5 ITEM 2 + BR-15 ITEM 2 & ITEM 5: Record Capital Guard, base buffs, and chỉ huy Revenge streak
   const pilotAfterBaseBuffs = (() => {
     const battleDay = battleSettlementDay;
-    let nextP = pilotAfterFleetSettlement;
+    let nextP = pilotAfterAdmiralOutcome;
 
     if (!baseConseq.capturedFreshly) {
       const holderFactionBefore =
@@ -9962,6 +9985,11 @@ export const useGameStore = create<GameStoreState>()(
                 ? patch.travel
                 : state.adminConfig.travel
             ),
+            admirals: sanitizeAdmiralsConfig(
+              patch.admirals !== undefined
+                ? patch.admirals
+                : state.adminConfig.admirals
+            ),
             buffCards: nextBuffCards,
             npcBuffCards: sanitizeNpcBuffCardsConfig(
               patch.npcBuffCards !== undefined
@@ -10812,6 +10840,11 @@ export const useGameStore = create<GameStoreState>()(
               travel: sanitizeTravelConfig(
                 rawAdmin.travel as
                   | Partial<import('../types/game').TravelConfig>
+                  | undefined
+              ),
+              admirals: sanitizeAdmiralsConfig(
+                rawAdmin.admirals as
+                  | Partial<import('../types/game').AdmiralsConfig>
                   | undefined
               ),
               nation: sanitizeNationConfig(rawAdmin.nation),

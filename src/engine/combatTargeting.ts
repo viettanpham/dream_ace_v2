@@ -21,6 +21,7 @@ import {
   sanitizeCapitalGuardianConfig,
   syncGuardianOverlordModes,
 } from './capitalGuardian';
+import { getUnitAdmiralRoundMods } from './admirals';
 import {
   getEffectiveUnitDefense,
   getEffectiveUnitDodge,
@@ -480,13 +481,20 @@ export function applyDamageToUnit(
       ? getGuardianFrenzyAtkPct(options.round, guardianCfg)
       : 0;
 
+  const attackerAdmMods = getUnitAdmiralRoundMods(
+    curAttacker,
+    options.round,
+    Boolean(curTarget.isPirate),
+    { dynamicOnly: true }
+  );
+
   // Check Barrel Roll (evade_all) or standard Dodge
   const forceDodge = !isOneHit && !hasSureHit && hasStatus(curTarget, 'evade_all');
   const effectiveDodge = Math.max(
     0,
-    getEffectiveUnitDodge(curTarget) +
+    getEffectiveUnitDodge(curTarget, options.round) +
       (targetOverlord?.evaPct ?? 0) -
-      (curAttacker.accuracyPct ?? 0)
+      ((curAttacker.accuracyPct ?? 0) + attackerAdmMods.accuracyAdd)
   );
   if (forceDodge || (!isOneHit && !hasSureHit && rng() * 100 < effectiveDodge)) {
     popups.push({
@@ -541,7 +549,10 @@ export function applyDamageToUnit(
 
   const critCalc = computeCritWithOverflow(
     curAttacker.derived.critChance,
-    (options.bonusCrit ?? 0) + statusCritPts + (attackerOverlord?.critPct ?? 0),
+    (options.bonusCrit ?? 0) +
+      statusCritPts +
+      (attackerOverlord?.critPct ?? 0) +
+      attackerAdmMods.critChanceAdd,
     enrageState.critRateUpPct,
     enrageState.critOverflowRatio
   );
@@ -563,7 +574,7 @@ export function applyDamageToUnit(
       : 1;
   const effectiveDefenseAfterPierce = Math.max(
     0,
-    getEffectiveUnitDefense(curTarget, formationConfig) *
+    getEffectiveUnitDefense(curTarget, formationConfig, options.round) *
       targetGuardianDefMult *
       (1 - totalPierce)
   );
@@ -612,6 +623,12 @@ export function applyDamageToUnit(
       ? Math.max(0.1, 1 + totalEventDamagePct / 100)
       : 1;
 
+  // BR-20: Admiral ATK multiplier (own fleet / whole side in this battle / round-gated)
+  const admiralAtkMult =
+    attackerAdmMods.atkPct !== 0
+      ? Math.max(0.1, 1 + attackerAdmMods.atkPct / 100)
+      : 1;
+
   let finalDamage = isOneHit
     ? 99999
     : Math.round(
@@ -621,6 +638,7 @@ export function applyDamageToUnit(
           vulnMult *
           enrageMult *
           guardianAtkMult *
+          admiralAtkMult *
           (eventDamageMult !== 1 ? eventDamageMult : 1) *
           randomVariance(rng)
       );
@@ -630,7 +648,8 @@ export function applyDamageToUnit(
       (curAttacker.derived.critDamagePct ?? 0) / 100 +
       (enrageState.critDamageUpPct +
         critCalc.overflowCritDamagePct +
-        (attackerOverlord?.critDmgPct ?? 0)) /
+        (attackerOverlord?.critDmgPct ?? 0) +
+        attackerAdmMods.critDmgPct) /
         100;
     finalDamage = Math.round(finalDamage * critMult);
   }

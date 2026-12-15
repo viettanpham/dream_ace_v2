@@ -144,6 +144,26 @@ export function computeEffectiveGearRepairDays(
 }
 
 /**
+ * Computes effective pilot rest days after signed % modifiers (e.g. BR-20 Cứu hộ -30% rest time),
+ * respecting the BR-15 global reduction floor (never 0 when base > 0).
+ */
+export function computeEffectivePilotRestDays(
+  baseRestDays: number,
+  pilotRestPct = 0,
+  nationBuffsCfg?: Partial<NationBuffsConfig> | null
+): number {
+  const safeBase = Math.max(0, Math.round(baseRestDays));
+  if (safeBase <= 0) return 0;
+  if (pilotRestPct !== 0) {
+    return Math.max(
+      1,
+      Math.round(applyReductionFloor(safeBase, pilotRestPct, nationBuffsCfg))
+    );
+  }
+  return safeBase;
+}
+
+/**
  * Moves entries back to `ready` once BOTH `damagedUntil[i] <= day` AND `restUntil[i] <= day`.
  */
 export function recoverPoolForDay(

@@ -30,6 +30,7 @@ import {
   getSupportHauThuanRankMult,
 } from './nationBuffs';
 import { getPolicyRankMultiplier } from './nationPolicies';
+import { getBaseAdmiralMods } from './admirals';
 
 export const BASE_BUFF_IDS = {
   CANH_GIAC: 'canh_giac',
@@ -573,11 +574,14 @@ export function addBaseBuffEvent(
     }
 
     if (event.holderOutcome === 'win') {
+      const admBaseMods = getBaseAdmiralMods(pilot, sectorId);
       const siKhi = getBaseBuffRow(cfg, BASE_BUFF_IDS.SI_KHI);
       if (siKhi && siKhi.enabled) {
         triggers.push({
           buffId: siKhi.id,
-          rawDelta: siKhi.gain.win ?? siKhi.gain.trigger ?? 1,
+          rawDelta:
+            (siKhi.gain.win ?? siKhi.gain.trigger ?? 1) +
+            admBaseMods.siKhiRankPerWin,
           source: event.source,
           outcome: 'win',
           isNpc,
@@ -600,9 +604,19 @@ export function addBaseBuffEvent(
       if (isPirate) {
         const truyQuet = getBaseBuffRow(cfg, BASE_BUFF_IDS.TRUY_QUET);
         if (truyQuet && truyQuet.enabled) {
+          const baseTruyQuetDelta = truyQuet.gain.win ?? truyQuet.gain.trigger ?? 2;
+          const boostedTruyQuetDelta =
+            admBaseMods.truyQuetRankBonusPct > 0
+              ? Number(
+                  (
+                    baseTruyQuetDelta *
+                    (1 + admBaseMods.truyQuetRankBonusPct / 100)
+                  ).toFixed(4)
+                )
+              : baseTruyQuetDelta;
           triggers.push({
             buffId: truyQuet.id,
-            rawDelta: truyQuet.gain.win ?? truyQuet.gain.trigger ?? 2,
+            rawDelta: boostedTruyQuetDelta,
             source: event.source,
             outcome: 'win',
             isNpc,
