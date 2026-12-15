@@ -7770,6 +7770,18 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'fleets.enemyMove.unknown': 'hạm đội không rõ → {base}',
   'fleets.enemyMove.known': '{fleet} → {base} (còn {days} ngày)',
 
+  // BR-19: Hành quân, Cổng phụ không gian & chuyển GEAR căn cứ
+  'travel.leg.flight': 'bay {days} ngày',
+  'travel.leg.gate': 'cổng {days} ngày',
+  'travel.leg.subgate': 'cổng phụ {days} ngày',
+  'travel.lostRoute': 'Mất đường hành quân, dừng tại {base}',
+  'travel.orderedBy.commander': 'Chỉ huy',
+  'travel.orderedBy.auto': 'Bộ Tư lệnh',
+  'travel.gearTransferLabel': '{count} GEAR ({group})',
+  'travel.subGate.name': 'Cổng phụ không gian',
+  'travel.subGate.desc':
+    'Cho phép hạm đội và GEAR nhảy cổng giữa các căn cứ có cổng của phe ta (nhanh gấp 5 lần + 1 lần mỗi MK).',
+
   // BR-17: Thủ hộ battle UI
   'guardian.classLabel': 'Mẫu hạm',
   'guardian.radarLabel': 'Thủ hộ',

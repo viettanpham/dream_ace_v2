@@ -197,6 +197,7 @@ import {
   sanitizeFleetsConfig,
   settlePostBattleFleetLosses,
 } from '../engine/fleets';
+import { sanitizeTravelConfig } from '../engine/travel';
 import { refreshBaseEffects } from '../engine/baseEffects';
 import {
   applyAssignManager,
@@ -9956,6 +9957,11 @@ export const useGameStore = create<GameStoreState>()(
                 ? patch.fleets
                 : state.adminConfig.fleets
             ),
+            travel: sanitizeTravelConfig(
+              patch.travel !== undefined
+                ? patch.travel
+                : state.adminConfig.travel
+            ),
             buffCards: nextBuffCards,
             npcBuffCards: sanitizeNpcBuffCardsConfig(
               patch.npcBuffCards !== undefined
@@ -10801,6 +10807,11 @@ export const useGameStore = create<GameStoreState>()(
               fleets: sanitizeFleetsConfig(
                 rawAdmin.fleets as
                   | Partial<import('../types/game').FleetsConfig>
+                  | undefined
+              ),
+              travel: sanitizeTravelConfig(
+                rawAdmin.travel as
+                  | Partial<import('../types/game').TravelConfig>
                   | undefined
               ),
               nation: sanitizeNationConfig(rawAdmin.nation),

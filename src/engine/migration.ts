@@ -345,6 +345,12 @@ import {
   sanitizePilotFleets,
 } from './fleets';
 import {
+  cloneTravelConfig,
+  DEFAULT_TRAVEL_CONFIG,
+  sanitizePilotGearTransfers,
+  sanitizeTravelConfig,
+} from './travel';
+import {
   initEnemyFactionState,
   sanitizePilotEnemyFaction,
   sanitizePilotEnemyManagers,
@@ -1195,6 +1201,7 @@ export function createDefaultAdminConfig(): AdminConfig {
     capitalDefense: cloneCapitalDefenseConfig(DEFAULT_CAPITAL_DEFENSE_CONFIG),
     capitalGuardian: cloneCapitalGuardianConfig(DEFAULT_CAPITAL_GUARDIAN_CONFIG),
     fleets: cloneFleetsConfig(DEFAULT_FLEETS_CONFIG),
+    travel: cloneTravelConfig(DEFAULT_TRAVEL_CONFIG),
     buffCards: cloneBuffCardsConfig(DEFAULT_BUFF_CARDS_CONFIG),
     npcBuffCards: cloneNpcBuffCardsConfig(DEFAULT_NPC_BUFF_CARDS_CONFIG),
     voice: cloneVoiceConfig(),
@@ -2520,6 +2527,7 @@ export function migrateSaveData(
     capitalDefense: sanitizeCapitalDefenseConfig(rawAdmin.capitalDefense),
     capitalGuardian: sanitizeCapitalGuardianConfig(rawAdmin.capitalGuardian),
     fleets: sanitizeFleetsConfig(rawAdmin.fleets),
+    travel: sanitizeTravelConfig(rawAdmin.travel),
     buffCards: sanitizeBuffCardsConfig(rawAdmin.buffCards),
     npcBuffCards: sanitizeNpcBuffCardsConfig(rawAdmin.npcBuffCards),
     voice: sanitizeVoiceConfig(rawAdmin.voice as AdminConfig['voice']),
@@ -3285,6 +3293,9 @@ export function migrateSaveData(
       rawPilot.fleetLog,
       adminConfig.fleets?.fleetLogSize
     );
+    const sanitizedGearTransfers = sanitizePilotGearTransfers(
+      rawPilot.gearTransfers
+    );
     const enemyFactionSeed =
       adminConfig.mapPack?.worldSeed ??
       adminConfig.mapPack?.mapId ??
@@ -3417,6 +3428,9 @@ export function migrateSaveData(
         : {}),
       fleets: sanitizedFleets,
       ...(sanitizedFleetLog !== undefined ? { fleetLog: sanitizedFleetLog } : {}),
+      ...(sanitizedGearTransfers !== undefined
+        ? { gearTransfers: sanitizedGearTransfers }
+        : {}),
       ...(sanitizedEnemyFaction !== undefined
         ? { enemyFaction: sanitizedEnemyFaction }
         : {}),

@@ -1701,12 +1701,55 @@ export interface PilotAccount {
   capitalGuardians?: Record<string, PilotCapitalGuardianState>;
   fleets?: PilotFleetsState;
   fleetLog?: FleetLogEntry[];
+  gearTransfers?: BaseGearTransfer[];
 }
 
 export type FleetFaction = 'ally' | 'enemy';
 export type FleetRole = 'defend' | 'assault' | 'patrol' | 'pirate' | 'reserve';
 export type FleetStatus = 'capital' | 'moving' | 'at_base' | 'in_battle';
 export type FleetLogKind = 'order_cmd' | 'order_auto' | 'arrive' | 'battle';
+export type TravelLegKind = 'flight' | 'gate' | 'subgate';
+export type TravelOrderSource = 'commander' | 'auto';
+
+export interface TravelConfig {
+  switchOn: boolean;
+  daysPerHop: number;
+  transitBaseMinus: number;
+  transitPerMkMinus: number;
+  minDaysPerHop: number;
+  gateTypeDays: number;
+  subGateBaseFactor: number;
+  subGatePerMkFactor: number;
+  subGateCost: number;
+}
+
+export interface TravelLeg {
+  from: string;
+  to: string;
+  kind: TravelLegKind;
+  days: number;
+}
+
+export interface TravelRoute {
+  legs: TravelLeg[];
+  totalDays: number;
+}
+
+export interface BaseGearTransfer {
+  id: string;
+  faction: FleetFaction;
+  fromSectorId: string;
+  toSectorId: string;
+  group: ForceCommitGroupId;
+  count: number;
+  locationId: string;
+  route: TravelLeg[];
+  currentLegIndex: number;
+  legStartDay: number;
+  moveStartDay: number;
+  etaDay: number;
+  orderedBy: TravelOrderSource;
+}
 
 export interface FleetLogEntry {
   day: number;
@@ -1755,6 +1798,12 @@ export interface Fleet {
   locationId: string;
   targetId?: string;
   etaDay?: number;
+  route?: TravelLeg[];
+  currentLegIndex?: number;
+  legStartDay?: number;
+  moveStartDay?: number;
+  orderedBy?: TravelOrderSource;
+  recallHomeAfterLeg?: boolean;
   pool: BaseLifeGarrisonState;
   missionPct: ForceCommitRow;
   autoOrders: boolean;
@@ -3411,6 +3460,7 @@ export interface AdminConfig {
   capitalDefense?: CapitalDefenseConfig;
   capitalGuardian?: CapitalGuardianConfig;
   fleets?: FleetsConfig;
+  travel?: TravelConfig;
   supplyLoadoutSlots?: number;
   supplyUsesPerTurn?: number;
   supplyBuffMultPct?: SupplyBuffMultPctConfig;
@@ -3717,6 +3767,7 @@ export interface BaseLifeBuildingEffects {
   enemyShipPct?: number;
   shieldPctBoth?: number;
   siegeShieldRegenPct?: number;
+  subGate?: number;
 }
 
 export interface BaseTypePassiveEffects

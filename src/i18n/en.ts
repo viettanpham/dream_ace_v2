@@ -7772,6 +7772,18 @@ export const EN_TRANSLATIONS = {
   'fleets.enemyMove.unknown': 'unknown fleet → {base}',
   'fleets.enemyMove.known': '{fleet} → {base} ({days}d left)',
 
+  // BR-19: Marching, Subspace Aux Gate & base GEAR transfers
+  'travel.leg.flight': 'flight {days}d',
+  'travel.leg.gate': 'gate {days}d',
+  'travel.leg.subgate': 'sub-gate {days}d',
+  'travel.lostRoute': 'Lost marching route, halted at {base}',
+  'travel.orderedBy.commander': 'Commander',
+  'travel.orderedBy.auto': 'High Command',
+  'travel.gearTransferLabel': '{count} GEAR ({group})',
+  'travel.subGate.name': 'Subspace Aux Gate',
+  'travel.subGate.desc':
+    'Allows allied fleets and GEAR to gate-jump between gated allied bases (5x faster + 1x per MK).',
+
   // BR-17: Capital guardian battle UI
   'guardian.classLabel': 'Mothership',
   'guardian.radarLabel': 'Guardian',

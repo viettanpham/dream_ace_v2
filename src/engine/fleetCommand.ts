@@ -30,6 +30,7 @@ import {
   registerRecallFleetsToCapitalHandler,
 } from './nationBuffs';
 import { getActivePolicyEntriesForSide, getPolicyGroup } from './nationPolicies';
+import { computeRoute } from './travel';
 
 export type FleetPosture = 'defend' | 'attack' | 'border' | 'reserve';
 
@@ -217,26 +218,33 @@ function pickNearestEligibleFleet(
   pilot: PilotAccount,
   faction: FleetFaction,
   candidates: readonly Fleet[],
-  targetSectorId: string
-): { fleet: Fleet; hops: number } | null {
-  let best: { fleet: Fleet; hops: number } | null = null;
+  targetSectorId: string,
+  adminConfig?: Partial<AdminConfig> | null
+): { fleet: Fleet; travelCost: number } | null {
+  let best: { fleet: Fleet; travelCost: number } | null = null;
   for (const fleet of candidates) {
-    const hops = computeFleetTravelHops(
+    const route = computeRoute(
       pilot,
       faction,
       fleet.locationId,
-      targetSectorId
+      targetSectorId,
+      fleet,
+      adminConfig
     );
-    if (hops === null) continue;
+    const travelCost =
+      route !== null
+        ? route.totalDays
+        : computeFleetTravelHops(pilot, faction, fleet.locationId, targetSectorId);
+    if (travelCost === null) continue;
     if (
       !best ||
-      hops < best.hops ||
-      (hops === best.hops && fleet.pool.ready > best.fleet.pool.ready) ||
-      (hops === best.hops &&
+      travelCost < best.travelCost ||
+      (travelCost === best.travelCost && fleet.pool.ready > best.fleet.pool.ready) ||
+      (travelCost === best.travelCost &&
         fleet.pool.ready === best.fleet.pool.ready &&
         fleet.id.localeCompare(best.fleet.id) < 0)
     ) {
-      best = { fleet, hops };
+      best = { fleet, travelCost };
     }
   }
   return best;
@@ -271,6 +279,7 @@ function issueAutoOrder(
     reasonEn: reason.en,
     reasonKey,
     logSize: cfg.fleetLogSize,
+    adminConfig,
   };
 
   if (fleet.locationId === targetSectorId) {
@@ -333,7 +342,13 @@ export function recallAutoFleetsForCapitalGuard(
     const available = currentList.filter(
       (f) => !reserved.has(f.id) && isFleetEligibleForAutoCommand(f)
     );
-    const pick = pickNearestEligibleFleet(curPilot, faction, available, capitalId);
+    const pick = pickNearestEligibleFleet(
+      curPilot,
+      faction,
+      available,
+      capitalId,
+      adminConfig
+    );
     if (!pick) break;
     const res = issueAutoOrder(
       curPilot,
@@ -430,7 +445,8 @@ export function runDailyFleetCommandForFaction(
           curPilot,
           faction,
           getUnassignedAuto(),
-          base.sectorId
+          base.sectorId,
+          adminConfig
         );
         if (!pick) continue;
         const res = issueAutoOrder(
@@ -454,22 +470,28 @@ export function runDailyFleetCommandForFaction(
       const target = getWeakestAdjacentEnemyTarget(curPilot, faction, adminConfig);
       if (!target) continue;
       for (const fleet of getUnassignedAuto()) {
-        let bestStaging: { sectorId: string; hops: number } | null = null;
+        let bestStaging: { sectorId: string; cost: number } | null = null;
         for (const stagingId of target.ownStagingSectorIds) {
-          const hops = computeFleetTravelHops(
+          const route = computeRoute(
             curPilot,
             faction,
             fleet.locationId,
-            stagingId
+            stagingId,
+            fleet,
+            adminConfig
           );
-          if (hops === null) continue;
+          const cost =
+            route !== null
+              ? route.totalDays
+              : computeFleetTravelHops(curPilot, faction, fleet.locationId, stagingId);
+          if (cost === null) continue;
           if (
             !bestStaging ||
-            hops < bestStaging.hops ||
-            (hops === bestStaging.hops &&
+            cost < bestStaging.cost ||
+            (cost === bestStaging.cost &&
               stagingId.localeCompare(bestStaging.sectorId) < 0)
           ) {
-            bestStaging = { sectorId: stagingId, hops };
+            bestStaging = { sectorId: stagingId, cost };
           }
         }
         if (!bestStaging) continue;
@@ -509,7 +531,8 @@ export function runDailyFleetCommandForFaction(
             curPilot,
             faction,
             getUnassignedAuto(),
-            capitalId
+            capitalId,
+            adminConfig
           );
           if (pick) {
             const res = issueAutoOrder(
@@ -570,7 +593,8 @@ export function runDailyFleetCommandForFaction(
             curPilot,
             faction,
             remaining,
-            targetId
+            targetId,
+            adminConfig
           );
           if (!pick) continue;
           const res = issueAutoOrder(

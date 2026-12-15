@@ -75,6 +75,7 @@ import {
   tickFleetsForDayWithEvents,
 } from './fleets';
 import { runDailyFleetCommandPass } from './fleetCommand';
+import { tickGearTransfersForDay } from './travel';
 import { processManagerTransferArrivals } from './managers';
 import { syncEnemyManagers } from './enemyFaction';
 import { sanitizeNationConfig, sanitizeNationInitConfig } from './nationConfig';
@@ -1906,8 +1907,13 @@ export function runLifeUpdate(
   if (fleetTickRes.news.length > 0) {
     emittedNews.push(...fleetTickRes.news);
   }
-  const fleetCommandedPilot = runDailyFleetCommandPass(
+  const afterGearTransfers = tickGearTransfersForDay(
     fleetTickRes.pilot,
+    safeDay,
+    fullAdminConfig
+  );
+  const fleetCommandedPilot = runDailyFleetCommandPass(
+    afterGearTransfers,
     safeDay,
     fullAdminConfig
   );

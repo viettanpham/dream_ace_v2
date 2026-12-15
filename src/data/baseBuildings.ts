@@ -94,7 +94,20 @@ export const DEFAULT_BASE_BUILDINGS: readonly BaseLifeBuildingDef[] = [
       spareGearSlots: idx + 1,
     })),
   },
+  {
+    id: 'cong_phu_khong_gian',
+    nameVi: 'Cổng phụ không gian',
+    nameEn: 'Subspace Aux Gate',
+    maxLevel: 1,
+    minTier: 1,
+    capitalOnly: false,
+    notForCapital: false,
+    costByLevel: [20000],
+    effectsByLevel: [{ subGate: 1 }],
+  },
 ];
+
+export const SUB_GATE_BUILDING_ID = 'cong_phu_khong_gian';
 
 export const DEFAULT_PREBUILT_BY_TIER: BaseLifePrebuiltByTier = {
   '1': ['khu_dan_cu'],
@@ -124,6 +137,7 @@ const BUILDING_EFFECT_KEYS: readonly (keyof BaseLifeBuildingEffects)[] = [
   'enemyShipPct',
   'shieldPctBoth',
   'siegeShieldRegenPct',
+  'subGate',
 ];
 
 function sanitizeBuildingEffects(raw: unknown): BaseLifeBuildingEffects {
@@ -271,6 +285,22 @@ export function sanitizeBaseBuildingCatalog(raw: unknown): BaseLifeBuildingDef[]
         ...spareDef,
         costByLevel: [...spareDef.costByLevel],
         effectsByLevel: spareDef.effectsByLevel.map((e) => ({ ...e })),
+      });
+    }
+  }
+
+  if (
+    cleaned.length > 0 &&
+    !seen.has('cong_phu_khong_gian') &&
+    seen.has('khu_dan_cu') &&
+    seen.has('ben_tau')
+  ) {
+    const subGateDef = byDefaultId.get('cong_phu_khong_gian');
+    if (subGateDef) {
+      cleaned.push({
+        ...subGateDef,
+        costByLevel: [...subGateDef.costByLevel],
+        effectsByLevel: subGateDef.effectsByLevel.map((e) => ({ ...e })),
       });
     }
   }

@@ -17,6 +17,8 @@ import type {
   Language,
   PilotAccount,
   PilotFleetsState,
+  TravelLeg,
+  TravelOrderSource,
   WorldNewsEntry,
 } from '../types/game';
 import { getEnemyNationName } from '../utils/battleDisplay';
@@ -32,6 +34,7 @@ import {
   sanitizeRecoveryPool,
 } from './gearRecovery';
 import { getSupportRepairTimePct } from './nationBuffs';
+import { computeRoute, sanitizeTravelLegs } from './travel';
 
 export const FLEETS_MAX_NUM = 999_999_999;
 
@@ -589,6 +592,26 @@ function sanitizeSingleFleet(
     obj.preBattleStatus === 'capital' || obj.preBattleStatus === 'at_base'
       ? obj.preBattleStatus
       : undefined;
+  const route = sanitizeTravelLegs(obj.route);
+  const currentLegIndex =
+    route &&
+    typeof obj.currentLegIndex === 'number' &&
+    Number.isFinite(obj.currentLegIndex)
+      ? Math.max(0, Math.min(route.length - 1, Math.floor(obj.currentLegIndex)))
+      : undefined;
+  const legStartDay =
+    typeof obj.legStartDay === 'number' && Number.isFinite(obj.legStartDay)
+      ? Math.max(0, Math.floor(obj.legStartDay))
+      : undefined;
+  const moveStartDay =
+    typeof obj.moveStartDay === 'number' && Number.isFinite(obj.moveStartDay)
+      ? Math.max(0, Math.floor(obj.moveStartDay))
+      : undefined;
+  const orderedBy: TravelOrderSource | undefined =
+    obj.orderedBy === 'commander' || obj.orderedBy === 'auto'
+      ? obj.orderedBy
+      : undefined;
+  const recallHomeAfterLeg = obj.recallHomeAfterLeg === true ? true : undefined;
 
   return {
     id,
@@ -600,6 +623,12 @@ function sanitizeSingleFleet(
     locationId,
     ...(targetId !== undefined ? { targetId } : {}),
     ...(etaDay !== undefined ? { etaDay } : {}),
+    ...(route !== undefined ? { route } : {}),
+    ...(currentLegIndex !== undefined ? { currentLegIndex } : {}),
+    ...(legStartDay !== undefined ? { legStartDay } : {}),
+    ...(moveStartDay !== undefined ? { moveStartDay } : {}),
+    ...(orderedBy !== undefined ? { orderedBy } : {}),
+    ...(recallHomeAfterLeg !== undefined ? { recallHomeAfterLeg } : {}),
     pool,
     missionPct,
     autoOrders,
@@ -1004,6 +1033,7 @@ export interface FleetOrderOptions {
   reasonEn?: string;
   reasonKey?: string;
   logSize?: number;
+  adminConfig?: Partial<AdminConfig> | null;
 }
 
 function makeOrderLogEntry(
@@ -1222,9 +1252,9 @@ export function changeFlagship(
 }
 
 /**
- * Orders a fleet to move to `targetSectorId` with `role`.
- * Travel time = hops * (travelDaysPerHop + flagship.extraDaysPerHop) through own bases.
- * Moving fleets cannot fight.
+ * Orders a fleet to move to `targetSectorId` with `role` using BR-19 smart routing
+ * (`computeRoute` over flight, transit-station, gate, and sub-gate edges).
+ * Moving fleets cannot fight and cannot be intercepted.
  */
 export function orderMove(
   pilot: PilotAccount,
@@ -1253,17 +1283,24 @@ export function orderMove(
     return { ok: false, reason: 'invalid_role', pilot: synced };
   }
 
-  const hops = computeFleetTravelHops(
+  const effectiveAdminCfg: Partial<AdminConfig> = {
+    ...(opts?.adminConfig ?? {}),
+    fleets: cfg,
+  };
+  const route = computeRoute(
     synced,
     found.faction,
     fleet.locationId,
-    targetSectorId
+    targetSectorId,
+    fleet,
+    effectiveAdminCfg
   );
-  if (hops === null) {
+  if (!route) {
     return { ok: false, reason: 'unreachable', pilot: synced };
   }
 
   const isAuto = opts?.source === 'auto';
+  const orderedBy: TravelOrderSource = isAuto ? 'auto' : 'commander';
   const today = Math.max(
     0,
     Math.floor(currentDay ?? synced.worldClock?.worldDay ?? 0)
@@ -1278,13 +1315,19 @@ export function orderMove(
   );
   const capitalId = getCapitalSectorIdForFaction(synced, found.faction);
 
-  if (hops === 0) {
+  if (route.legs.length === 0) {
     const res = updateFleetInPilot(synced, found.faction, fleetId, (f) => ({
       ...f,
       role,
       status: targetSectorId === capitalId ? 'capital' : 'at_base',
       targetId: undefined,
       etaDay: undefined,
+      route: undefined,
+      currentLegIndex: undefined,
+      legStartDay: undefined,
+      moveStartDay: undefined,
+      orderedBy: undefined,
+      recallHomeAfterLeg: undefined,
       ...(isAuto ? {} : { autoOrders: false }),
     }));
     const nextPilot: PilotAccount = {
@@ -1298,13 +1341,18 @@ export function orderMove(
     return { ok: true, pilot: nextPilot, fleet: res.fleet };
   }
 
-  const travelDays = computeFleetTravelDays(hops, fleet.flagship, cfg);
   const res = updateFleetInPilot(synced, found.faction, fleetId, (f) => ({
     ...f,
     role,
     status: 'moving',
     targetId: targetSectorId,
-    etaDay: today + travelDays,
+    etaDay: today + route.totalDays,
+    route: route.legs,
+    currentLegIndex: 0,
+    legStartDay: today,
+    moveStartDay: today,
+    orderedBy,
+    recallHomeAfterLeg: undefined,
     ...(isAuto ? {} : { autoOrders: false }),
   }));
   const nextPilot: PilotAccount = {
@@ -1318,9 +1366,38 @@ export function orderMove(
   return { ok: true, pilot: nextPilot, fleet: res.fleet };
 }
 
+function makeLostRouteLogEntry(
+  day: number,
+  faction: FleetFaction,
+  fleet: Fleet,
+  stopSectorId: string
+): FleetLogEntry {
+  const stopVi = getFleetSectorDisplayName(stopSectorId, 'vi');
+  const stopEn = getFleetSectorDisplayName(stopSectorId, 'en');
+  return {
+    day,
+    faction,
+    fleetId: fleet.id,
+    kind: 'arrive',
+    params: {
+      lostRoute: true,
+      fleetName: fleet.name,
+      sectorId: stopSectorId,
+      baseNameVi: stopVi,
+      baseNameEn: stopEn,
+      role: fleet.role,
+    },
+    textVi: `Mất đường hành quân, dừng tại ${stopVi}`,
+    textEn: `Lost marching route, halted at ${stopEn}`,
+  };
+}
+
 /**
- * BR-18b ITEM 2: Recalls a fleet back to its faction's capital as role `'reserve'`.
- * Simple travel using BR-18a helper (BR-19 refines). Manual recall sets `autoOrders = false` and logs.
+ * BR-18b / BR-19 ITEM 3: Recalls a fleet back to its faction's capital as role `'reserve'`.
+ * - Stationary fleet: routes directly to capital via `orderMove`.
+ * - Moving on a `'flight'` leg: turns back to the leg's start base, then routes home from there.
+ * - Moving on a `'gate'` / `'subgate'` leg: finishes the jump first, then routes home from the exit base.
+ * Manual recall sets `autoOrders = false` and logs the order.
  */
 export function recallFleet(
   pilot: PilotAccount,
@@ -1333,9 +1410,203 @@ export function recallFleet(
   const synced = syncCapitalFleetPoolForCapGrowth(pilot, cfg);
   const found = findFleetInState(synced.fleets!, fleetId);
   if (!found) return { ok: false, reason: 'not_found', pilot: synced };
+  const fleet = found.fleet;
   const capitalId = getCapitalSectorIdForFaction(synced, found.faction);
   if (!capitalId) return { ok: false, reason: 'no_capital', pilot: synced };
-  return orderMove(synced, fleetId, capitalId, 'reserve', currentDay, cfg, opts);
+
+  if (fleet.status === 'in_battle') {
+    return { ok: false, reason: 'in_battle', pilot: synced };
+  }
+  if (fleet.flagshipChangeUntil !== undefined) {
+    return { ok: false, reason: 'changing_flagship', pilot: synced };
+  }
+  if (fleet.status !== 'moving') {
+    return orderMove(synced, fleetId, capitalId, 'reserve', currentDay, cfg, opts);
+  }
+
+  const today = Math.max(
+    0,
+    Math.floor(currentDay ?? synced.worldClock?.worldDay ?? 0)
+  );
+  const isAuto = opts?.source === 'auto';
+  const orderedBy: TravelOrderSource = isAuto ? 'auto' : 'commander';
+  const ownBaseFaction: BaseFaction =
+    found.faction === 'ally' ? 'allied' : 'hostile';
+  const effectiveAdminCfg: Partial<AdminConfig> = {
+    ...(opts?.adminConfig ?? {}),
+    fleets: cfg,
+  };
+
+  const curLegIdx =
+    Array.isArray(fleet.route) && fleet.route.length > 0
+      ? Math.max(0, Math.min(fleet.route.length - 1, fleet.currentLegIndex ?? 0))
+      : 0;
+  const curLegStart = fleet.legStartDay ?? fleet.moveStartDay ?? today;
+  const curLeg: TravelLeg =
+    Array.isArray(fleet.route) && fleet.route.length > 0
+      ? fleet.route[curLegIdx]
+      : {
+          from: fleet.locationId,
+          to: fleet.targetId ?? capitalId,
+          kind: 'flight',
+          days: Math.max(1, (fleet.etaDay ?? today + 1) - curLegStart),
+        };
+
+  const orderLog = makeOrderLogEntry(
+    today,
+    found.faction,
+    fleet,
+    capitalId,
+    'reserve',
+    opts
+  );
+  const extraLogs: FleetLogEntry[] = [orderLog];
+
+  if (curLeg.kind === 'flight') {
+    const elapsed = Math.max(0, Math.min(curLeg.days, today - curLegStart));
+    const anchor =
+      getSectorFaction(synced, curLeg.from) === ownBaseFaction
+        ? curLeg.from
+        : getSectorFaction(synced, curLeg.to) === ownBaseFaction
+          ? curLeg.to
+          : capitalId;
+    const returnLeg: TravelLeg | null =
+      elapsed > 0 && anchor === curLeg.from
+        ? {
+            from: curLeg.to,
+            to: anchor,
+            kind: 'flight',
+            days: elapsed,
+          }
+        : null;
+    const homeRoute =
+      anchor === capitalId
+        ? { legs: [] as TravelLeg[], totalDays: 0 }
+        : computeRoute(
+            synced,
+            found.faction,
+            anchor,
+            capitalId,
+            fleet,
+            effectiveAdminCfg
+          );
+
+    const newLegs: TravelLeg[] = [];
+    if (returnLeg) newLegs.push(returnLeg);
+    if (homeRoute && homeRoute.legs.length > 0) {
+      newLegs.push(...homeRoute.legs);
+    }
+
+    if (newLegs.length === 0) {
+      const nextStatus: FleetStatus =
+        anchor === capitalId ? 'capital' : 'at_base';
+      if (anchor !== capitalId && !homeRoute) {
+        extraLogs.push(makeLostRouteLogEntry(today, found.faction, fleet, anchor));
+      }
+      const res = updateFleetInPilot(synced, found.faction, fleetId, (f) => ({
+        ...f,
+        role: 'reserve',
+        status: nextStatus,
+        locationId: anchor,
+        targetId: undefined,
+        etaDay: undefined,
+        route: undefined,
+        currentLegIndex: undefined,
+        legStartDay: undefined,
+        moveStartDay: undefined,
+        orderedBy: undefined,
+        recallHomeAfterLeg: undefined,
+        ...(isAuto ? {} : { autoOrders: false }),
+      }));
+      return {
+        ok: true,
+        fleet: res.fleet,
+        pilot: {
+          ...res.pilot,
+          fleetLog: appendFleetLog(
+            res.pilot.fleetLog,
+            extraLogs,
+            opts?.logSize ?? cfg.fleetLogSize
+          ),
+        },
+      };
+    }
+
+    const totalDays = newLegs.reduce((sum, l) => sum + l.days, 0);
+    const targetId = homeRoute ? capitalId : anchor;
+    const recallHomeAfterLeg = homeRoute ? undefined : true;
+    const res = updateFleetInPilot(synced, found.faction, fleetId, (f) => ({
+      ...f,
+      role: 'reserve',
+      status: 'moving',
+      targetId,
+      etaDay: today + totalDays,
+      route: newLegs,
+      currentLegIndex: 0,
+      legStartDay: today,
+      moveStartDay: today,
+      orderedBy,
+      recallHomeAfterLeg,
+      ...(isAuto ? {} : { autoOrders: false }),
+    }));
+    return {
+      ok: true,
+      fleet: res.fleet,
+      pilot: {
+        ...res.pilot,
+        fleetLog: appendFleetLog(
+          res.pilot.fleetLog,
+          extraLogs,
+          opts?.logSize ?? cfg.fleetLogSize
+        ),
+      },
+    };
+  }
+
+  // Gate or sub-gate leg: finish the jump first, then route home from jump exit.
+  const jumpEnd = curLeg.to;
+  const homeRoute =
+    jumpEnd === capitalId
+      ? { legs: [] as TravelLeg[], totalDays: 0 }
+      : computeRoute(
+          synced,
+          found.faction,
+          jumpEnd,
+          capitalId,
+          fleet,
+          effectiveAdminCfg
+        );
+  const newLegs: TravelLeg[] = [curLeg, ...(homeRoute?.legs ?? [])];
+  const etaDay = curLegStart + curLeg.days + (homeRoute?.totalDays ?? 0);
+  const targetId = homeRoute ? capitalId : jumpEnd;
+  const recallHomeAfterLeg = homeRoute ? undefined : true;
+
+  const res = updateFleetInPilot(synced, found.faction, fleetId, (f) => ({
+    ...f,
+    role: 'reserve',
+    status: 'moving',
+    targetId,
+    etaDay,
+    route: newLegs,
+    currentLegIndex: 0,
+    legStartDay: curLegStart,
+    moveStartDay: f.moveStartDay ?? curLegStart,
+    orderedBy,
+    recallHomeAfterLeg,
+    ...(isAuto ? {} : { autoOrders: false }),
+  }));
+  return {
+    ok: true,
+    fleet: res.fleet,
+    pilot: {
+      ...res.pilot,
+      fleetLog: appendFleetLog(
+        res.pilot.fleetLog,
+        extraLogs,
+        opts?.logSize ?? cfg.fleetLogSize
+      ),
+    },
+  };
 }
 
 export interface TickFleetsResult {
@@ -1348,9 +1619,9 @@ export interface TickFleetsResult {
  * 1. Syncs capital pool cap growth (free reserve increase when capital MK rises).
  * 2. Recovers repaired/rested GEAR in each fleet's pool (BR-11).
  * 3. Completes finished flagship changes (`day >= flagshipChangeUntil`).
- * 4. Completes finished fleet travel (`day >= etaDay`) -> arrives `at_base` (or `capital`) with its role,
- *    appends `'arrive'` entry to `pilot.fleetLog`, and if enemy arrives at a base with intel >= 1,
- *    emits WorldNews kind `'fleet'` ("<tên phe địch> tăng viện tới <căn cứ>").
+ * 4. Steps BR-19 multi-leg movement routes, re-routing when a base ahead is captured
+ *    (or halting at the last own base with "Mất đường hành quân, dừng tại <căn cứ>"),
+ *    and settles arrivals + enemy reinforcement WorldNews.
  */
 export function tickFleetsForDayWithEvents(
   pilot: PilotAccount,
@@ -1368,6 +1639,10 @@ export function tickFleetsForDayWithEvents(
   const nextReserve = { ...state.reserve };
   const newLogEntries: FleetLogEntry[] = [];
   const emittedNews: WorldNewsEntry[] = [];
+  const effectiveAdminCfg: Partial<AdminConfig> = {
+    ...(adminConfig ?? {}),
+    fleets: cfg,
+  };
 
   const intelCheckPilot: PilotAccount = {
     ...synced,
@@ -1385,6 +1660,67 @@ export function tickFleetsForDayWithEvents(
     synced.enemyFaction?.name?.trim() ||
     getEnemyNationName(undefined, undefined, getActiveMap()) ||
     'Đế chế Void';
+
+  const emitArrival = (faction: FleetFaction, arrivedFleet: Fleet, finalLoc: string) => {
+    const baseVi = getFleetSectorDisplayName(finalLoc, 'vi');
+    const baseEn = getFleetSectorDisplayName(finalLoc, 'en');
+    const roleVi = getFleetRoleLabel(arrivedFleet.role, 'vi');
+    const roleEn = getFleetRoleLabel(arrivedFleet.role, 'en');
+    newLogEntries.push({
+      day: safeDay,
+      faction,
+      fleetId: arrivedFleet.id,
+      kind: 'arrive',
+      params: {
+        fleetName: arrivedFleet.name,
+        sectorId: finalLoc,
+        baseNameVi: baseVi,
+        baseNameEn: baseEn,
+        role: arrivedFleet.role,
+      },
+      textVi: `${arrivedFleet.name} đã đến ${baseVi} (${roleVi})`,
+      textEn: `${arrivedFleet.name} arrived at ${baseEn} (${roleEn})`,
+    });
+
+    // BR-18b ITEM 3: Enemy fleet arrives at an enemy base -> news kind 'fleet' if intel >= 1
+    if (
+      faction === 'enemy' &&
+      finalLoc.length > 0 &&
+      getSectorFaction(synced, finalLoc) === 'hostile' &&
+      getEnemyIntelLevel(intelCheckPilot, finalLoc) >= 1
+    ) {
+      emittedNews.push({
+        day: safeDay,
+        kind: 'fleet',
+        sectorId: finalLoc,
+        params: {
+          type: 'enemy_reinforce',
+          nationVi: enemyNationName,
+          nationEn: enemyNationName,
+          fleetId: arrivedFleet.id,
+          fleetName: arrivedFleet.name,
+        },
+      });
+    }
+  };
+
+  const clearRouteFields = (
+    fleetObj: Fleet,
+    finalLoc: string,
+    capitalId: string | null
+  ): Fleet => ({
+    ...fleetObj,
+    locationId: finalLoc,
+    status: finalLoc === capitalId ? 'capital' : 'at_base',
+    targetId: undefined,
+    etaDay: undefined,
+    route: undefined,
+    currentLegIndex: undefined,
+    legStartDay: undefined,
+    moveStartDay: undefined,
+    orderedBy: undefined,
+    recallHomeAfterLeg: undefined,
+  });
 
   const processFaction = (faction: FleetFaction): Fleet[] => {
     const capitalId = getCapitalSectorIdForFaction(synced, faction);
@@ -1423,66 +1759,171 @@ export function tickFleetsForDayWithEvents(
         changed = true;
       }
 
-      // 3. Movement arrival
-      if (
-        next.status === 'moving' &&
-        next.etaDay !== undefined &&
-        safeDay >= next.etaDay
-      ) {
-        const dest = next.targetId ?? capitalId ?? next.locationId;
-        const destStillOwned =
-          dest.length > 0 && getSectorFaction(synced, dest) === ownBaseFaction;
-        const finalLoc = destStillOwned ? dest : capitalId ?? next.locationId;
-        const nextStatus: FleetStatus =
-          finalLoc === capitalId ? 'capital' : 'at_base';
-        next = {
-          ...next,
-          locationId: finalLoc,
-          status: nextStatus,
-          targetId: undefined,
-          etaDay: undefined,
-        };
-        changed = true;
+      // 3. Movement progression (BR-19 multi-leg route + captured-base re-route)
+      if (next.status === 'moving') {
+        if (Array.isArray(next.route) && next.route.length > 0) {
+          let route = next.route;
+          let legIdx = Math.max(
+            0,
+            Math.min(route.length - 1, next.currentLegIndex ?? 0)
+          );
+          let legStart = next.legStartDay ?? next.moveStartDay ?? safeDay;
+          let locationId = next.locationId;
+          let targetId = next.targetId ?? route[route.length - 1].to;
+          let etaDay =
+            next.etaDay ??
+            legStart + route.slice(legIdx).reduce((s, l) => s + l.days, 0);
+          let recallHomeAfterLeg = next.recallHomeAfterLeg;
+          let legChanged = false;
 
-        const baseVi = getFleetSectorDisplayName(finalLoc, 'vi');
-        const baseEn = getFleetSectorDisplayName(finalLoc, 'en');
-        const roleVi = getFleetRoleLabel(next.role, 'vi');
-        const roleEn = getFleetRoleLabel(next.role, 'en');
-        newLogEntries.push({
-          day: safeDay,
-          faction,
-          fleetId: next.id,
-          kind: 'arrive',
-          params: {
-            fleetName: next.name,
-            sectorId: finalLoc,
-            baseNameVi: baseVi,
-            baseNameEn: baseEn,
-            role: next.role,
-          },
-          textVi: `${next.name} đã đến ${baseVi} (${roleVi})`,
-          textEn: `${next.name} arrived at ${baseEn} (${roleEn})`,
-        });
+          // 3a. Advance completed legs whose destination is still owned
+          while (legIdx < route.length) {
+            const leg = route[legIdx];
+            const legFinish = legStart + leg.days;
+            if (safeDay < legFinish) break;
+            if (getSectorFaction(synced, leg.to) !== ownBaseFaction) break;
+            legStart = legFinish;
+            locationId = leg.to;
+            legIdx += 1;
+            legChanged = true;
+          }
 
-        // BR-18b ITEM 3: Enemy fleet arrives at an enemy base -> news kind 'fleet' if intel >= 1
-        if (
-          faction === 'enemy' &&
-          finalLoc.length > 0 &&
-          getSectorFaction(synced, finalLoc) === 'hostile' &&
-          getEnemyIntelLevel(intelCheckPilot, finalLoc) >= 1
-        ) {
-          emittedNews.push({
-            day: safeDay,
-            kind: 'fleet',
-            sectorId: finalLoc,
-            params: {
-              type: 'enemy_reinforce',
-              nationVi: enemyNationName,
-              nationEn: enemyNationName,
-              fleetId: next.id,
-              fleetName: next.name,
-            },
-          });
+          // 3b. All legs finished
+          if (legIdx >= route.length) {
+            if (recallHomeAfterLeg && capitalId && locationId !== capitalId) {
+              const homeRoute = computeRoute(
+                synced,
+                faction,
+                locationId,
+                capitalId,
+                next,
+                effectiveAdminCfg
+              );
+              if (homeRoute && homeRoute.legs.length > 0) {
+                next = {
+                  ...next,
+                  locationId,
+                  targetId: capitalId,
+                  route: homeRoute.legs,
+                  currentLegIndex: 0,
+                  legStartDay: safeDay,
+                  etaDay: safeDay + homeRoute.totalDays,
+                  recallHomeAfterLeg: undefined,
+                };
+                changed = true;
+                return next;
+              }
+              const stopLoc =
+                getSectorFaction(synced, locationId) === ownBaseFaction
+                  ? locationId
+                  : capitalId;
+              next = clearRouteFields(next, stopLoc, capitalId);
+              changed = true;
+              newLogEntries.push(
+                makeLostRouteLogEntry(safeDay, faction, next, stopLoc)
+              );
+              return next;
+            }
+
+            const finalLoc =
+              getSectorFaction(synced, locationId) === ownBaseFaction
+                ? locationId
+                : capitalId ?? locationId;
+            next = clearRouteFields(next, finalLoc, capitalId);
+            changed = true;
+            emitArrival(faction, next, finalLoc);
+            return next;
+          }
+
+          // 3c. Check if any remaining leg's destination was captured before we pass it
+          const remainingLegs = route.slice(legIdx);
+          const hasCapturedAhead = remainingLegs.some(
+            (l) => getSectorFaction(synced, l.to) !== ownBaseFaction
+          );
+          if (hasCapturedAhead) {
+            legChanged = true;
+            const curLeg = route[legIdx];
+            const curToOwned =
+              getSectorFaction(synced, curLeg.to) === ownBaseFaction;
+            const curFromOwned =
+              getSectorFaction(synced, curLeg.from) === ownBaseFaction;
+            let rerouted = false;
+
+            if (curToOwned) {
+              const tail = computeRoute(
+                synced,
+                faction,
+                curLeg.to,
+                targetId,
+                next,
+                effectiveAdminCfg
+              );
+              if (tail) {
+                route = [curLeg, ...tail.legs];
+                legIdx = 0;
+                etaDay = legStart + curLeg.days + tail.totalDays;
+                rerouted = true;
+              }
+            }
+
+            if (!rerouted && curFromOwned) {
+              const fresh = computeRoute(
+                synced,
+                faction,
+                curLeg.from,
+                targetId,
+                next,
+                effectiveAdminCfg
+              );
+              if (fresh && fresh.legs.length > 0) {
+                route = fresh.legs;
+                legIdx = 0;
+                legStart = safeDay;
+                locationId = curLeg.from;
+                etaDay = safeDay + fresh.totalDays;
+                rerouted = true;
+              }
+            }
+
+            if (!rerouted) {
+              const stopLoc = curFromOwned
+                ? curLeg.from
+                : getSectorFaction(synced, locationId) === ownBaseFaction
+                  ? locationId
+                  : capitalId ?? locationId;
+              next = clearRouteFields(next, stopLoc, capitalId);
+              changed = true;
+              newLogEntries.push(
+                makeLostRouteLogEntry(safeDay, faction, next, stopLoc)
+              );
+              return next;
+            }
+          }
+
+          if (legChanged) {
+            next = {
+              ...next,
+              locationId,
+              targetId,
+              etaDay,
+              route,
+              currentLegIndex: legIdx,
+              legStartDay: legStart,
+              ...(recallHomeAfterLeg !== undefined
+                ? { recallHomeAfterLeg }
+                : { recallHomeAfterLeg: undefined }),
+            };
+            changed = true;
+          }
+        } else if (next.etaDay !== undefined && safeDay >= next.etaDay) {
+          // Legacy moving fleet without a stored route array
+          const dest = next.targetId ?? capitalId ?? next.locationId;
+          const destStillOwned =
+            dest.length > 0 && getSectorFaction(synced, dest) === ownBaseFaction;
+          const finalLoc = destStillOwned ? dest : capitalId ?? next.locationId;
+          next = clearRouteFields(next, finalLoc, capitalId);
+          changed = true;
+          emitArrival(faction, next, finalLoc);
         }
       }
 

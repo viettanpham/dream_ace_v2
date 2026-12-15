@@ -1,6 +1,7 @@
 import {
   DEFAULT_BASE_BUILDINGS,
   getPrebuiltBuildingsForTier,
+  SUB_GATE_BUILDING_ID,
 } from '../data/baseBuildings';
 import { getMapNodeById, getMapNodes } from '../data/maps';
 import type {
@@ -11,6 +12,7 @@ import type {
   BaseType,
   NationBuffsConfig,
   PilotAccount,
+  TravelConfig,
   WorldNewsEntry,
 } from '../types/game';
 import {
@@ -46,6 +48,7 @@ export interface CanBuildOptions {
   payer?: BaseEconomyPayer;
   commanderCredits?: number;
   nationBuffsCfg?: Partial<NationBuffsConfig> | null;
+  travelCfg?: Partial<TravelConfig> | null;
 }
 
 export interface CanBuildResult {
@@ -238,10 +241,16 @@ export function canBuild(
   }
 
   const nextLevel = currentLevel + 1;
-  const rawCost =
+  const catalogRawCost =
     def.costByLevel[nextLevel - 1] ??
     def.costByLevel[def.costByLevel.length - 1] ??
     0;
+  const rawCost =
+    buildingId === SUB_GATE_BUILDING_ID &&
+    typeof options?.travelCfg?.subGateCost === 'number' &&
+    Number.isFinite(options.travelCfg.subGateCost)
+      ? Math.max(0, Math.round(options.travelCfg.subGateCost))
+      : catalogRawCost;
   const buildCostPct = mods.extra.buildCostPct ?? 0;
   const cost = Math.max(
     0,
