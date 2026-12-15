@@ -270,15 +270,36 @@ export function applyReductionFloor(
   return Math.max(floorVal, reducedVal);
 }
 
+export type RecallFleetsToCapitalHandler = (
+  pilot: PilotAccount,
+  faction: 'allied' | 'hostile',
+  sectorId: string,
+  currentDay?: number
+) => PilotAccount;
+
+// Hoisted `var` without initializer avoids ESM circular-import TDZ if fleetCommand registers before this module finishes evaluating.
+// eslint-disable-next-line no-var
+var recallFleetsHandler: RecallFleetsToCapitalHandler | null | undefined;
+
+export function registerRecallFleetsToCapitalHandler(
+  handler: RecallFleetsToCapitalHandler | null
+): void {
+  recallFleetsHandler = handler;
+}
+
 /**
- * ITEM 2 — BR-18 hook stub (returns nothing now; BR-18 fills fleet recall).
+ * ITEM 2 — BR-18 hook: delegates to registered BR-18b fleet recall handler when loaded.
  */
 export function recallFleetsToCapital(
-  _pilot: PilotAccount,
-  _faction: 'allied' | 'hostile',
-  _sectorId: string
-): void {
-  // Intentionally empty in BR-15; BR-18 implements fleet recall to capital.
+  pilot: PilotAccount,
+  faction: 'allied' | 'hostile',
+  sectorId: string,
+  currentDay?: number
+): PilotAccount {
+  if (recallFleetsHandler) {
+    return recallFleetsHandler(pilot, faction, sectorId, currentDay);
+  }
+  return pilot;
 }
 
 function factionKey(faction: 'allied' | 'hostile'): 'ally' | 'enemy' {
@@ -671,9 +692,7 @@ export function recordCapitalDefenceBattle(
     return { pilot, news: [] };
   }
 
-  if (prevRank === 0 && nextRank > 0) {
-    recallFleetsToCapital(pilot, holderFaction, sectorId);
-  }
+  const turnedOnGuard = prevRank === 0 && nextRank > 0;
 
   const nextState: PilotNationBuffsState = {
     ...state,
@@ -701,6 +720,9 @@ export function recordCapitalDefenceBattle(
     ...pilot,
     nationBuffs: nextState,
   };
+  if (turnedOnGuard) {
+    nextPilot = recallFleetsToCapital(nextPilot, holderFaction, sectorId, day);
+  }
   if (!opts?.skipWorldNewsAppend && news.length > 0) {
     nextPilot = appendNationBuffNews(nextPilot, news, opts?.newsSize);
   }
@@ -727,6 +749,10 @@ export function checkDailyCapitalGuardTrigger(
   let nextState = state;
   let changed = false;
   const news: WorldNewsEntry[] = [];
+  const recalledCapitals: Array<{
+    holder: 'allied' | 'hostile';
+    sectorId: string;
+  }> = [];
 
   for (const node of getMapNodes()) {
     if (node.baseType !== 'capital') continue;
@@ -751,7 +777,7 @@ export function checkDailyCapitalGuardTrigger(
 
     if (avgPct < cfg.guard.triggerAvgPct) {
       const nextRank = Math.min(cfg.guard.rankMax, 1);
-      recallFleetsToCapital(pilot, holder, node.id);
+      recalledCapitals.push({ holder, sectorId: node.id });
       nextState = {
         ...nextState,
         [key]: {
@@ -781,6 +807,14 @@ export function checkDailyCapitalGuardTrigger(
     ...pilot,
     nationBuffs: nextState,
   };
+  for (const target of recalledCapitals) {
+    nextPilot = recallFleetsToCapital(
+      nextPilot,
+      target.holder,
+      target.sectorId,
+      day
+    );
+  }
   if (!opts?.skipWorldNewsAppend && news.length > 0) {
     nextPilot = appendNationBuffNews(nextPilot, news, opts?.newsSize);
   }

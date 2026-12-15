@@ -341,6 +341,7 @@ import {
   createInitialPilotFleets,
   DEFAULT_FLEETS_CONFIG,
   sanitizeFleetsConfig,
+  sanitizePilotFleetLog,
   sanitizePilotFleets,
 } from './fleets';
 import {
@@ -3280,6 +3281,10 @@ export function migrateSaveData(
       adminConfig.fleets,
       rng
     );
+    const sanitizedFleetLog = sanitizePilotFleetLog(
+      rawPilot.fleetLog,
+      adminConfig.fleets?.fleetLogSize
+    );
     const enemyFactionSeed =
       adminConfig.mapPack?.worldSeed ??
       adminConfig.mapPack?.mapId ??
@@ -3411,6 +3416,7 @@ export function migrateSaveData(
         ? { capitalGuardians: sanitizedCapitalGuardians }
         : {}),
       fleets: sanitizedFleets,
+      ...(sanitizedFleetLog !== undefined ? { fleetLog: sanitizedFleetLog } : {}),
       ...(sanitizedEnemyFaction !== undefined
         ? { enemyFaction: sanitizedEnemyFaction }
         : {}),

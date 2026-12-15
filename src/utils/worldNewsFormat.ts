@@ -524,6 +524,18 @@ export function formatWorldNewsParts(
       body = t('worldNews.guardian_killed', { nation, capital });
       break;
     }
+    case 'fleet': {
+      const fallbackNation =
+        getEnemyNationName(undefined, undefined, getActiveMap()) ??
+        t('worldNews.captureFactionHostile');
+      const nation = String(
+        lang === 'en'
+          ? (params.nationEn ?? params.nationVi ?? fallbackNation)
+          : (params.nationVi ?? params.nationEn ?? fallbackNation)
+      );
+      body = t('worldNews.fleet_enemy_reinforce', { nation, sector });
+      break;
+    }
     default:
       body = t('map.life.intelFallback', { sector, kind: entry.kind });
       break;

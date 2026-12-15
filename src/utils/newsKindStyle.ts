@@ -50,6 +50,7 @@ export const NEWS_KIND_STYLES: Record<WorldNewsKind, NewsKindStyle> = {
   takeover: { icon: 'construction', tone: 'info' },
   nation_buff: { icon: 'shield', tone: 'politics' },
   guardian_killed: { icon: 'military_tech', tone: 'warn' },
+  fleet: { icon: 'sailing', tone: 'warn' },
 };
 
 export function getLedgerAmountTrend(amount: number): NewsTrend {

@@ -7642,6 +7642,7 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'worldNews.nationBuff_on': '[{nation}] {buff} bật (R{rank})',
   'worldNews.nationBuff_off': '[{nation}] {buff} tắt',
   'worldNews.guardian_killed': 'Thủ hộ {nation} đã bị hạ tại {capital}',
+  'worldNews.fleet_enemy_reinforce': '{nation} tăng viện tới {sector}',
   'worldNews.nationBuff_change': '[{nation}] {buff} R{from} → R{to}',
   'admin.campaignSection.nationBuffs.title': 'Buff quốc gia (BR-15)',
   'admin.campaignSection.nationBuffs.desc':
@@ -7753,6 +7754,21 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'fleets.pool.cap': 'Giới hạn kho',
   'fleets.pool.inFleets': 'Trong hạm đội',
   'fleets.pool.reserve': 'Dự bị thủ đô',
+
+  // BR-18b: Bộ Tư lệnh, lệnh chỉ huy, hành quân & nhật ký hạm đội
+  'fleets.log.orderAuto': 'Bộ Tư lệnh tự điều {fleet} → {base} ({role}): {reason}',
+  'fleets.log.orderCmd': 'Lệnh chỉ huy: {fleet} → {base} ({role})',
+  'fleets.log.orderCmdMissionPct': 'Lệnh chỉ huy: {fleet} chỉnh tỉ lệ tham chiến ({summary})',
+  'fleets.log.arrive': '{fleet} đã đến {base} ({role})',
+  'fleets.log.battle': '{fleet} tham chiến tại {base} (tổn thất {losses} GEAR)',
+  'fleets.reason.capitalGuard': 'Thủ vệ Thủ đô',
+  'fleets.reason.defend': 'Phòng thủ chiều sâu',
+  'fleets.reason.attack': 'Tổng tiến công',
+  'fleets.reason.border': 'Cảnh giới biên phòng',
+  'fleets.reason.reserve': 'Phát triển hòa bình',
+  'fleets.reason.noPosture': 'Không có chủ trương',
+  'fleets.enemyMove.unknown': 'hạm đội không rõ → {base}',
+  'fleets.enemyMove.known': '{fleet} → {base} (còn {days} ngày)',
 
   // BR-17: Thủ hộ battle UI
   'guardian.classLabel': 'Mẫu hạm',

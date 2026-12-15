@@ -70,7 +70,11 @@ import {
   tickForceCommitManagerAutoForDay,
 } from './forceCommit';
 import { getSectorFaction, neighbours } from './frontline';
-import { getEligibleFleetsForSector, tickFleetsForDay } from './fleets';
+import {
+  getEligibleFleetsForSector,
+  tickFleetsForDayWithEvents,
+} from './fleets';
+import { runDailyFleetCommandPass } from './fleetCommand';
 import { processManagerTransferArrivals } from './managers';
 import { syncEnemyManagers } from './enemyFaction';
 import { sanitizeNationConfig, sanitizeNationInitConfig } from './nationConfig';
@@ -103,6 +107,7 @@ const VALID_NEWS_KINDS: ReadonlySet<WorldNewsKind> = new Set([
   'takeover',
   'nation_buff',
   'guardian_killed',
+  'fleet',
 ]);
 
 const INITIAL_OWNER_THREAT_BASELINE = 25;
@@ -1889,17 +1894,26 @@ export function runLifeUpdate(
     };
   }
 
-  const fleetTickedPilot = tickFleetsForDay(
+  const fleetTickRes = tickFleetsForDayWithEvents(
     {
       ...initialized,
       baseStates: nextBaseStates,
     },
     safeDay,
+    fullAdminConfig,
+    { skipWorldNewsAppend: true }
+  );
+  if (fleetTickRes.news.length > 0) {
+    emittedNews.push(...fleetTickRes.news);
+  }
+  const fleetCommandedPilot = runDailyFleetCommandPass(
+    fleetTickRes.pilot,
+    safeDay,
     fullAdminConfig
   );
 
   const managerAutoRes = tickForceCommitManagerAutoForDay(
-    fleetTickedPilot,
+    fleetCommandedPilot,
     safeDay,
     {
       forceCommitCfg,

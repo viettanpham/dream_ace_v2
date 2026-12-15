@@ -1,4 +1,4 @@
-import { getMapNodeById, getMapNodes } from '../data/maps';
+import { getActiveMap, getMapNodeById, getMapNodes } from '../data/maps';
 import type {
   AdminConfig,
   BaseFaction,
@@ -7,6 +7,8 @@ import type {
   Fleet,
   FleetFaction,
   FleetFlagshipConfig,
+  FleetLogEntry,
+  FleetLogKind,
   FleetRole,
   FleetStatus,
   FleetsConfig,
@@ -15,8 +17,11 @@ import type {
   Language,
   PilotAccount,
   PilotFleetsState,
+  WorldNewsEntry,
 } from '../types/game';
+import { getEnemyNationName } from '../utils/battleDisplay';
 import { getBaseMk } from './baseTypes';
+import { getEnemyIntelLevel } from './enemyFaction';
 import { getSectorFaction, neighbours } from './frontline';
 import {
   computeEffectiveGearRepairDays,
@@ -106,6 +111,9 @@ export const DEFAULT_FLEET_MISSION_PCT: ForceCommitRow = {
 
 export const DEFAULT_FLEETS_CONFIG: FleetsConfig = {
   switchOn: true,
+  autoCommandOn: true,
+  guardFleets: 2,
+  fleetLogSize: 100,
   startFleets: 5,
   startGearPerFleet: 20,
   capitalPoolBase: 100,
@@ -129,6 +137,12 @@ const VALID_STATUSES = new Set<FleetStatus>([
   'moving',
   'at_base',
   'in_battle',
+]);
+const VALID_LOG_KINDS = new Set<FleetLogKind>([
+  'order_cmd',
+  'order_auto',
+  'arrive',
+  'battle',
 ]);
 
 function clampInt(
@@ -161,6 +175,9 @@ export function cloneFleetsConfig(
 ): FleetsConfig {
   return {
     switchOn: cfg.switchOn,
+    autoCommandOn: cfg.autoCommandOn,
+    guardFleets: cfg.guardFleets,
+    fleetLogSize: cfg.fleetLogSize,
     startFleets: cfg.startFleets,
     startGearPerFleet: cfg.startGearPerFleet,
     capitalPoolBase: cfg.capitalPoolBase,
@@ -237,6 +254,12 @@ export function sanitizeFleetsConfig(
 
   return {
     switchOn: raw.switchOn !== undefined ? Boolean(raw.switchOn) : def.switchOn,
+    autoCommandOn:
+      raw.autoCommandOn !== undefined
+        ? Boolean(raw.autoCommandOn)
+        : def.autoCommandOn,
+    guardFleets: clampInt(raw.guardFleets, def.guardFleets, 0),
+    fleetLogSize: clampInt(raw.fleetLogSize, def.fleetLogSize, 0),
     startFleets: clampInt(raw.startFleets, def.startFleets, 0),
     startGearPerFleet: clampInt(raw.startGearPerFleet, def.startGearPerFleet, 0),
     capitalPoolBase: clampInt(raw.capitalPoolBase, def.capitalPoolBase, 0),
@@ -247,6 +270,84 @@ export function sanitizeFleetsConfig(
     namePoolEnemy: sanitizeNamePool(raw.namePoolEnemy, def.namePoolEnemy),
     flagships,
   };
+}
+
+export function getFleetRoleLabel(role: FleetRole, lang: Language = 'vi'): string {
+  return lang === 'en' ? ROLE_LABEL_EN[role] : ROLE_LABEL_VI[role];
+}
+
+export function getFleetSectorDisplayName(
+  sectorId: string,
+  _lang: Language = 'vi'
+): string {
+  const node = getMapNodeById(sectorId);
+  if (!node) return sectorId;
+  return node.name;
+}
+
+export function appendFleetLog(
+  existing: readonly FleetLogEntry[] | undefined,
+  additions: readonly FleetLogEntry[],
+  maxSize: number = DEFAULT_FLEETS_CONFIG.fleetLogSize
+): FleetLogEntry[] {
+  const safeCap = Math.max(0, Math.floor(maxSize));
+  const combined = [...(existing ?? []), ...additions];
+  if (safeCap === 0) return [];
+  if (combined.length <= safeCap) return combined;
+  return combined.slice(combined.length - safeCap);
+}
+
+export function sanitizePilotFleetLog(
+  raw: unknown,
+  maxSize: number = DEFAULT_FLEETS_CONFIG.fleetLogSize
+): FleetLogEntry[] | undefined {
+  if (raw === undefined || raw === null) return undefined;
+  if (!Array.isArray(raw)) return [];
+  const clean: FleetLogEntry[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const obj = item as Record<string, unknown>;
+    const faction: FleetFaction | null =
+      obj.faction === 'ally' || obj.faction === 'enemy' ? obj.faction : null;
+    const kind =
+      typeof obj.kind === 'string' && VALID_LOG_KINDS.has(obj.kind as FleetLogKind)
+        ? (obj.kind as FleetLogKind)
+        : null;
+    const fleetId = typeof obj.fleetId === 'string' ? obj.fleetId.trim() : '';
+    if (!faction || !kind || !fleetId) continue;
+    const day =
+      typeof obj.day === 'number' && Number.isFinite(obj.day)
+        ? Math.max(0, Math.floor(obj.day))
+        : 0;
+    const params: Record<string, string | number | boolean> = {};
+    if (obj.params && typeof obj.params === 'object' && !Array.isArray(obj.params)) {
+      for (const [k, v] of Object.entries(obj.params as Record<string, unknown>)) {
+        if (
+          typeof v === 'string' ||
+          (typeof v === 'number' && Number.isFinite(v)) ||
+          typeof v === 'boolean'
+        ) {
+          params[k] = v;
+        }
+      }
+    }
+    clean.push({
+      day,
+      faction,
+      fleetId,
+      kind,
+      params,
+      ...(typeof obj.textVi === 'string' && obj.textVi.length > 0
+        ? { textVi: obj.textVi }
+        : {}),
+      ...(typeof obj.textEn === 'string' && obj.textEn.length > 0
+        ? { textEn: obj.textEn }
+        : {}),
+    });
+  }
+  const safeCap = Math.max(0, Math.floor(maxSize));
+  if (safeCap === 0) return [];
+  return clean.length > safeCap ? clean.slice(clean.length - safeCap) : clean;
 }
 
 export function getFlagshipConfig(
@@ -897,42 +998,159 @@ export function renameFleet(
   return { ok: true, pilot: res.pilot, fleet: res.fleet };
 }
 
+export interface FleetOrderOptions {
+  source?: 'commander' | 'auto';
+  reasonVi?: string;
+  reasonEn?: string;
+  reasonKey?: string;
+  logSize?: number;
+}
+
+function makeOrderLogEntry(
+  day: number,
+  faction: FleetFaction,
+  fleet: Fleet,
+  targetSectorId: string,
+  role: FleetRole,
+  opts?: FleetOrderOptions
+): FleetLogEntry {
+  const isAuto = opts?.source === 'auto';
+  const baseVi = getFleetSectorDisplayName(targetSectorId, 'vi');
+  const baseEn = getFleetSectorDisplayName(targetSectorId, 'en');
+  const roleVi = getFleetRoleLabel(role, 'vi');
+  const roleEn = getFleetRoleLabel(role, 'en');
+  if (isAuto) {
+    const reasonVi = opts?.reasonVi ?? 'Chủ trương quốc gia';
+    const reasonEn = opts?.reasonEn ?? 'National posture';
+    return {
+      day,
+      faction,
+      fleetId: fleet.id,
+      kind: 'order_auto',
+      params: {
+        fleetName: fleet.name,
+        sectorId: targetSectorId,
+        baseNameVi: baseVi,
+        baseNameEn: baseEn,
+        role,
+        reasonVi,
+        reasonEn,
+        ...(opts?.reasonKey ? { reasonKey: opts.reasonKey } : {}),
+      },
+      textVi: `Bộ Tư lệnh tự điều ${fleet.name} → ${baseVi} (${roleVi}): ${reasonVi}`,
+      textEn: `High Command ordered ${fleet.name} → ${baseEn} (${roleEn}): ${reasonEn}`,
+    };
+  }
+  return {
+    day,
+    faction,
+    fleetId: fleet.id,
+    kind: 'order_cmd',
+    params: {
+      fleetName: fleet.name,
+      sectorId: targetSectorId,
+      baseNameVi: baseVi,
+      baseNameEn: baseEn,
+      role,
+    },
+    textVi: `Lệnh chỉ huy: ${fleet.name} → ${baseVi} (${roleVi})`,
+    textEn: `Commander order: ${fleet.name} → ${baseEn} (${roleEn})`,
+  };
+}
+
 export function setRole(
   pilot: PilotAccount,
   fleetId: string,
-  role: FleetRole
+  role: FleetRole,
+  currentDay?: number,
+  rawCfg?: Partial<FleetsConfig> | null,
+  opts?: FleetOrderOptions
 ): FleetActionResult {
-  const synced = syncCapitalFleetPoolForCapGrowth(pilot);
+  const cfg = sanitizeFleetsConfig(rawCfg);
+  const synced = syncCapitalFleetPoolForCapGrowth(pilot, cfg);
   const found = findFleetInState(synced.fleets!, fleetId);
   if (!found) return { ok: false, reason: 'not_found', pilot: synced };
   if (!VALID_ROLES.has(role)) return { ok: false, reason: 'invalid_role', pilot: synced };
 
+  const isAuto = opts?.source === 'auto';
+  const today = Math.max(
+    0,
+    Math.floor(currentDay ?? synced.worldClock?.worldDay ?? 0)
+  );
+  const logEntry = makeOrderLogEntry(
+    today,
+    found.faction,
+    found.fleet,
+    found.fleet.targetId ?? found.fleet.locationId,
+    role,
+    opts
+  );
   const res = updateFleetInPilot(synced, found.faction, fleetId, (f) => ({
     ...f,
     role,
+    ...(isAuto ? {} : { autoOrders: false }),
   }));
-  return { ok: true, pilot: res.pilot, fleet: res.fleet };
+  const nextPilot: PilotAccount = {
+    ...res.pilot,
+    fleetLog: appendFleetLog(
+      res.pilot.fleetLog,
+      [logEntry],
+      opts?.logSize ?? cfg.fleetLogSize
+    ),
+  };
+  return { ok: true, pilot: nextPilot, fleet: res.fleet };
 }
 
 export function setMissionPct(
   pilot: PilotAccount,
   fleetId: string,
-  patch: Partial<ForceCommitRow>
+  patch: Partial<ForceCommitRow>,
+  currentDay?: number,
+  rawCfg?: Partial<FleetsConfig> | null
 ): FleetActionResult {
-  const synced = syncCapitalFleetPoolForCapGrowth(pilot);
+  const cfg = sanitizeFleetsConfig(rawCfg);
+  const synced = syncCapitalFleetPoolForCapGrowth(pilot, cfg);
   const found = findFleetInState(synced.fleets!, fleetId);
   if (!found) return { ok: false, reason: 'not_found', pilot: synced };
 
+  const nextPct: ForceCommitRow = {
+    defend: clampPct(patch.defend, found.fleet.missionPct.defend),
+    assault: clampPct(patch.assault, found.fleet.missionPct.assault),
+    patrol: clampPct(patch.patrol, found.fleet.missionPct.patrol),
+    pirate: clampPct(patch.pirate, found.fleet.missionPct.pirate),
+  };
+  const today = Math.max(
+    0,
+    Math.floor(currentDay ?? synced.worldClock?.worldDay ?? 0)
+  );
+  const summaryVi = `Thủ ${nextPct.defend}% / Công ${nextPct.assault}% / Tuần tra ${nextPct.patrol}% / Cướp ${nextPct.pirate}%`;
+  const summaryEn = `Def ${nextPct.defend}% / Atk ${nextPct.assault}% / Pat ${nextPct.patrol}% / Pir ${nextPct.pirate}%`;
+  const logEntry: FleetLogEntry = {
+    day: today,
+    faction: found.faction,
+    fleetId: found.fleet.id,
+    kind: 'order_cmd',
+    params: {
+      action: 'mission_pct',
+      fleetName: found.fleet.name,
+      defend: nextPct.defend,
+      assault: nextPct.assault,
+      patrol: nextPct.patrol,
+      pirate: nextPct.pirate,
+    },
+    textVi: `Lệnh chỉ huy: ${found.fleet.name} chỉnh tỉ lệ tham chiến (${summaryVi})`,
+    textEn: `Commander order: ${found.fleet.name} updated commit % (${summaryEn})`,
+  };
+
   const res = updateFleetInPilot(synced, found.faction, fleetId, (f) => ({
     ...f,
-    missionPct: {
-      defend: clampPct(patch.defend, f.missionPct.defend),
-      assault: clampPct(patch.assault, f.missionPct.assault),
-      patrol: clampPct(patch.patrol, f.missionPct.patrol),
-      pirate: clampPct(patch.pirate, f.missionPct.pirate),
-    },
+    missionPct: nextPct,
   }));
-  return { ok: true, pilot: res.pilot, fleet: res.fleet };
+  const nextPilot: PilotAccount = {
+    ...res.pilot,
+    fleetLog: appendFleetLog(res.pilot.fleetLog, [logEntry], cfg.fleetLogSize),
+  };
+  return { ok: true, pilot: nextPilot, fleet: res.fleet };
 }
 
 export function setAutoOrders(
@@ -1014,7 +1232,8 @@ export function orderMove(
   targetSectorId: string,
   role: FleetRole,
   currentDay?: number,
-  rawCfg?: Partial<FleetsConfig> | null
+  rawCfg?: Partial<FleetsConfig> | null,
+  opts?: FleetOrderOptions
 ): FleetActionResult {
   const cfg = sanitizeFleetsConfig(rawCfg);
   const synced = syncCapitalFleetPoolForCapGrowth(pilot, cfg);
@@ -1044,7 +1263,21 @@ export function orderMove(
     return { ok: false, reason: 'unreachable', pilot: synced };
   }
 
+  const isAuto = opts?.source === 'auto';
+  const today = Math.max(
+    0,
+    Math.floor(currentDay ?? synced.worldClock?.worldDay ?? 0)
+  );
+  const logEntry = makeOrderLogEntry(
+    today,
+    found.faction,
+    fleet,
+    targetSectorId,
+    role,
+    opts
+  );
   const capitalId = getCapitalSectorIdForFaction(synced, found.faction);
+
   if (hops === 0) {
     const res = updateFleetInPilot(synced, found.faction, fleetId, (f) => ({
       ...f,
@@ -1052,14 +1285,19 @@ export function orderMove(
       status: targetSectorId === capitalId ? 'capital' : 'at_base',
       targetId: undefined,
       etaDay: undefined,
+      ...(isAuto ? {} : { autoOrders: false }),
     }));
-    return { ok: true, pilot: res.pilot, fleet: res.fleet };
+    const nextPilot: PilotAccount = {
+      ...res.pilot,
+      fleetLog: appendFleetLog(
+        res.pilot.fleetLog,
+        [logEntry],
+        opts?.logSize ?? cfg.fleetLogSize
+      ),
+    };
+    return { ok: true, pilot: nextPilot, fleet: res.fleet };
   }
 
-  const today = Math.max(
-    0,
-    Math.floor(currentDay ?? synced.worldClock?.worldDay ?? 0)
-  );
   const travelDays = computeFleetTravelDays(hops, fleet.flagship, cfg);
   const res = updateFleetInPilot(synced, found.faction, fleetId, (f) => ({
     ...f,
@@ -1067,30 +1305,86 @@ export function orderMove(
     status: 'moving',
     targetId: targetSectorId,
     etaDay: today + travelDays,
+    ...(isAuto ? {} : { autoOrders: false }),
   }));
-  return { ok: true, pilot: res.pilot, fleet: res.fleet };
+  const nextPilot: PilotAccount = {
+    ...res.pilot,
+    fleetLog: appendFleetLog(
+      res.pilot.fleetLog,
+      [logEntry],
+      opts?.logSize ?? cfg.fleetLogSize
+    ),
+  };
+  return { ok: true, pilot: nextPilot, fleet: res.fleet };
 }
 
 /**
- * Daily world tick for all fleets:
+ * BR-18b ITEM 2: Recalls a fleet back to its faction's capital as role `'reserve'`.
+ * Simple travel using BR-18a helper (BR-19 refines). Manual recall sets `autoOrders = false` and logs.
+ */
+export function recallFleet(
+  pilot: PilotAccount,
+  fleetId: string,
+  currentDay?: number,
+  rawCfg?: Partial<FleetsConfig> | null,
+  opts?: FleetOrderOptions
+): FleetActionResult {
+  const cfg = sanitizeFleetsConfig(rawCfg);
+  const synced = syncCapitalFleetPoolForCapGrowth(pilot, cfg);
+  const found = findFleetInState(synced.fleets!, fleetId);
+  if (!found) return { ok: false, reason: 'not_found', pilot: synced };
+  const capitalId = getCapitalSectorIdForFaction(synced, found.faction);
+  if (!capitalId) return { ok: false, reason: 'no_capital', pilot: synced };
+  return orderMove(synced, fleetId, capitalId, 'reserve', currentDay, cfg, opts);
+}
+
+export interface TickFleetsResult {
+  pilot: PilotAccount;
+  news: WorldNewsEntry[];
+}
+
+/**
+ * Daily world tick for all fleets (with emitted WorldNews entries for enemy reinforcements):
  * 1. Syncs capital pool cap growth (free reserve increase when capital MK rises).
  * 2. Recovers repaired/rested GEAR in each fleet's pool (BR-11).
  * 3. Completes finished flagship changes (`day >= flagshipChangeUntil`).
- * 4. Completes finished fleet travel (`day >= etaDay`) -> arrives `at_base` (or `capital`) with its role.
+ * 4. Completes finished fleet travel (`day >= etaDay`) -> arrives `at_base` (or `capital`) with its role,
+ *    appends `'arrive'` entry to `pilot.fleetLog`, and if enemy arrives at a base with intel >= 1,
+ *    emits WorldNews kind `'fleet'` ("<tên phe địch> tăng viện tới <căn cứ>").
  */
-export function tickFleetsForDay(
+export function tickFleetsForDayWithEvents(
   pilot: PilotAccount,
   currentDay: number,
-  adminConfig?: Partial<AdminConfig> | null
-): PilotAccount {
+  adminConfig?: Partial<AdminConfig> | null,
+  opts?: { skipWorldNewsAppend?: boolean }
+): TickFleetsResult {
   const cfg = sanitizeFleetsConfig(adminConfig?.fleets);
   const synced = syncCapitalFleetPoolForCapGrowth(pilot, cfg);
   const state = synced.fleets;
-  if (!state) return synced;
+  if (!state) return { pilot: synced, news: [] };
 
   const safeDay = Math.max(0, Math.floor(currentDay));
   let changed = synced !== pilot;
   const nextReserve = { ...state.reserve };
+  const newLogEntries: FleetLogEntry[] = [];
+  const emittedNews: WorldNewsEntry[] = [];
+
+  const intelCheckPilot: PilotAccount = {
+    ...synced,
+    worldClock: synced.worldClock
+      ? { ...synced.worldClock, worldDay: safeDay }
+      : {
+          worldDay: safeDay,
+          lastTickAt: null,
+          speedMode: 'normal',
+          secondsPerDay: 300,
+          paused: false,
+        },
+  };
+  const enemyNationName =
+    synced.enemyFaction?.name?.trim() ||
+    getEnemyNationName(undefined, undefined, getActiveMap()) ||
+    'Đế chế Void';
 
   const processFaction = (faction: FleetFaction): Fleet[] => {
     const capitalId = getCapitalSectorIdForFaction(synced, faction);
@@ -1149,6 +1443,47 @@ export function tickFleetsForDay(
           etaDay: undefined,
         };
         changed = true;
+
+        const baseVi = getFleetSectorDisplayName(finalLoc, 'vi');
+        const baseEn = getFleetSectorDisplayName(finalLoc, 'en');
+        const roleVi = getFleetRoleLabel(next.role, 'vi');
+        const roleEn = getFleetRoleLabel(next.role, 'en');
+        newLogEntries.push({
+          day: safeDay,
+          faction,
+          fleetId: next.id,
+          kind: 'arrive',
+          params: {
+            fleetName: next.name,
+            sectorId: finalLoc,
+            baseNameVi: baseVi,
+            baseNameEn: baseEn,
+            role: next.role,
+          },
+          textVi: `${next.name} đã đến ${baseVi} (${roleVi})`,
+          textEn: `${next.name} arrived at ${baseEn} (${roleEn})`,
+        });
+
+        // BR-18b ITEM 3: Enemy fleet arrives at an enemy base -> news kind 'fleet' if intel >= 1
+        if (
+          faction === 'enemy' &&
+          finalLoc.length > 0 &&
+          getSectorFaction(synced, finalLoc) === 'hostile' &&
+          getEnemyIntelLevel(intelCheckPilot, finalLoc) >= 1
+        ) {
+          emittedNews.push({
+            day: safeDay,
+            kind: 'fleet',
+            sectorId: finalLoc,
+            params: {
+              type: 'enemy_reinforce',
+              nationVi: enemyNationName,
+              nationEn: enemyNationName,
+              fleetId: next.id,
+              fleetName: next.name,
+            },
+          });
+        }
       }
 
       return next;
@@ -1157,8 +1492,11 @@ export function tickFleetsForDay(
 
   const nextAlly = processFaction('ally');
   const nextEnemy = processFaction('enemy');
-  if (!changed) return pilot;
-  return {
+  if (!changed && newLogEntries.length === 0 && emittedNews.length === 0) {
+    return { pilot, news: [] };
+  }
+
+  let nextPilot: PilotAccount = {
     ...synced,
     fleets: {
       ...state,
@@ -1166,7 +1504,43 @@ export function tickFleetsForDay(
       enemy: nextEnemy,
       reserve: nextReserve,
     },
+    ...(newLogEntries.length > 0
+      ? {
+          fleetLog: appendFleetLog(
+            synced.fleetLog,
+            newLogEntries,
+            cfg.fleetLogSize
+          ),
+        }
+      : {}),
   };
+
+  if (!opts?.skipWorldNewsAppend && emittedNews.length > 0) {
+    const newsCap = Math.max(
+      0,
+      Math.floor(adminConfig?.baseLife?.newsSize ?? 120)
+    );
+    const combined = [...(nextPilot.worldNews ?? []), ...emittedNews];
+    nextPilot = {
+      ...nextPilot,
+      worldNews:
+        newsCap === 0
+          ? []
+          : combined.length > newsCap
+            ? combined.slice(combined.length - newsCap)
+            : combined,
+    };
+  }
+
+  return { pilot: nextPilot, news: emittedNews };
+}
+
+export function tickFleetsForDay(
+  pilot: PilotAccount,
+  currentDay: number,
+  adminConfig?: Partial<AdminConfig> | null
+): PilotAccount {
+  return tickFleetsForDayWithEvents(pilot, currentDay, adminConfig).pilot;
 }
 
 // ---------------------------------------------------------------------------
@@ -1282,6 +1656,7 @@ export function settlePostBattleFleetLosses(
   }
 
   const damagedByFleetId: Record<string, number> = {};
+  const battleLogs: FleetLogEntry[] = [];
   let changed = false;
 
   const settleList = (faction: FleetFaction, list: Fleet[]): Fleet[] => {
@@ -1328,6 +1703,25 @@ export function settlePostBattleFleetLosses(
             (fleet.locationId === capitalId ? 'capital' : 'at_base')
           : fleet.status;
 
+      const losses = damagedByFleetId[fleet.id] ?? 0;
+      const baseVi = getFleetSectorDisplayName(fleet.locationId, 'vi');
+      const baseEn = getFleetSectorDisplayName(fleet.locationId, 'en');
+      battleLogs.push({
+        day: safeDay,
+        faction,
+        fleetId: fleet.id,
+        kind: 'battle',
+        params: {
+          fleetName: fleet.name,
+          sectorId: fleet.locationId,
+          baseNameVi: baseVi,
+          baseNameEn: baseEn,
+          losses,
+        },
+        textVi: `${fleet.name} tham chiến tại ${baseVi} (tổn thất ${losses} GEAR)`,
+        textEn: `${fleet.name} fought at ${baseEn} (${losses} GEAR damaged)`,
+      });
+
       changed = true;
       return {
         ...fleet,
@@ -1351,6 +1745,15 @@ export function settlePostBattleFleetLosses(
         ally: nextAlly,
         enemy: nextEnemy,
       },
+      ...(battleLogs.length > 0
+        ? {
+            fleetLog: appendFleetLog(
+              pilot.fleetLog,
+              battleLogs,
+              fleetsCfg.fleetLogSize
+            ),
+          }
+        : {}),
     },
     damagedByFleetId,
   };

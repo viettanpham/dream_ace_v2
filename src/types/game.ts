@@ -547,7 +547,8 @@ export type WorldNewsKind =
   | 'capture'
   | 'takeover'
   | 'nation_buff'
-  | 'guardian_killed';
+  | 'guardian_killed'
+  | 'fleet';
 
 export interface WorldNewsEntry {
   day: number;
@@ -1699,11 +1700,23 @@ export interface PilotAccount {
   revengeStreak?: number;
   capitalGuardians?: Record<string, PilotCapitalGuardianState>;
   fleets?: PilotFleetsState;
+  fleetLog?: FleetLogEntry[];
 }
 
 export type FleetFaction = 'ally' | 'enemy';
 export type FleetRole = 'defend' | 'assault' | 'patrol' | 'pirate' | 'reserve';
 export type FleetStatus = 'capital' | 'moving' | 'at_base' | 'in_battle';
+export type FleetLogKind = 'order_cmd' | 'order_auto' | 'arrive' | 'battle';
+
+export interface FleetLogEntry {
+  day: number;
+  faction: FleetFaction;
+  fleetId: string;
+  kind: FleetLogKind;
+  params: Record<string, string | number | boolean>;
+  textVi?: string;
+  textEn?: string;
+}
 
 export interface FleetFlagshipConfig {
   id: string;
@@ -1718,6 +1731,9 @@ export interface FleetFlagshipConfig {
 
 export interface FleetsConfig {
   switchOn: boolean;
+  autoCommandOn: boolean;
+  guardFleets: number;
+  fleetLogSize: number;
   startFleets: number;
   startGearPerFleet: number;
   capitalPoolBase: number;

@@ -7644,6 +7644,7 @@ export const EN_TRANSLATIONS = {
   'worldNews.nationBuff_on': '[{nation}] {buff} active (R{rank})',
   'worldNews.nationBuff_off': '[{nation}] {buff} ended',
   'worldNews.guardian_killed': 'Guardian of {nation} was destroyed at {capital}',
+  'worldNews.fleet_enemy_reinforce': '{nation} reinforced {sector}',
   'worldNews.nationBuff_change': '[{nation}] {buff} R{from} → R{to}',
   'admin.campaignSection.nationBuffs.title': 'National Buffs (BR-15)',
   'admin.campaignSection.nationBuffs.desc':
@@ -7755,6 +7756,21 @@ export const EN_TRANSLATIONS = {
   'fleets.pool.cap': 'Pool cap',
   'fleets.pool.inFleets': 'In fleets',
   'fleets.pool.reserve': 'Capital reserve',
+
+  // BR-18b: High Command, commander orders, transit & fleet log
+  'fleets.log.orderAuto': 'High Command ordered {fleet} → {base} ({role}): {reason}',
+  'fleets.log.orderCmd': 'Commander order: {fleet} → {base} ({role})',
+  'fleets.log.orderCmdMissionPct': 'Commander order: {fleet} updated commit % ({summary})',
+  'fleets.log.arrive': '{fleet} arrived at {base} ({role})',
+  'fleets.log.battle': '{fleet} fought at {base} ({losses} GEAR damaged)',
+  'fleets.reason.capitalGuard': 'Capital Guard',
+  'fleets.reason.defend': 'Defense in Depth',
+  'fleets.reason.attack': 'Total Offensive',
+  'fleets.reason.border': 'Border Alert',
+  'fleets.reason.reserve': 'Peaceful Development',
+  'fleets.reason.noPosture': 'No active posture',
+  'fleets.enemyMove.unknown': 'unknown fleet → {base}',
+  'fleets.enemyMove.known': '{fleet} → {base} ({days}d left)',
 
   // BR-17: Capital guardian battle UI
   'guardian.classLabel': 'Mothership',
