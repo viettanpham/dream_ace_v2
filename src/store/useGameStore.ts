@@ -186,6 +186,7 @@ import {
 } from '../engine/capitalDefense';
 import {
   applyPostBattleCapitalGuardianState,
+  getCapitalGuardianUnitName,
   grantGuardianReward,
   sanitizeCapitalGuardianConfig,
   syncGuardianOverlordModes,
@@ -2005,6 +2006,25 @@ function finalizeBattleOutcome(
       supplyRewardLogs.push({ ...entry, round: battle.round });
     }
   }
+  const killedEnemyGuardianUnit = guardianPostRes.enemyGuardianKilled
+    ? updatedUnits.find((u) => u.isGuardian && u.side === 'enemy')
+    : undefined;
+  const guardianKillSummary =
+    guardianPostRes.enemyGuardianKilled && guardianPostRes.rewardResult
+      ? {
+          guardianName:
+            killedEnemyGuardianUnit?.name ??
+            getCapitalGuardianUnitName(
+              'enemy',
+              guardianPostRes.pilot,
+              state.adminConfig
+            ),
+          ...guardianPostRes.rewardResult.granted,
+          ...(guardianPostRes.rewardResult.skippedNames.length > 0
+            ? { skippedNames: guardianPostRes.rewardResult.skippedNames }
+            : {}),
+        }
+      : undefined;
   const nextPilot: PilotAccount = guardianPostRes.pilot;
   const unlockedSectorId =
     nextUnlockedSectors.find(
@@ -2354,6 +2374,7 @@ function finalizeBattleOutcome(
         ...(missionSupplyDrop ? { missionSupplyDrop } : {}),
         ...(baseConseq.siegeResult ? { siegeResult: baseConseq.siegeResult } : {}),
         ...(battleFundRes.summary ? { baseFund: battleFundRes.summary } : {}),
+        ...(guardianKillSummary ? { guardianKill: guardianKillSummary } : {}),
       },
     },
   };

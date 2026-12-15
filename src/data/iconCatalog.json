@@ -104,6 +104,7 @@
   { "id": "EV14", "nameVi": "Do thám", "group": "EV", "symbol": "sensors", "color": "#7F77DD", "kind": "normal", "tag": "sys" },
   { "id": "EV15", "nameVi": "Điểm hồi sinh", "group": "EV", "symbol": "pin_drop", "color": "#378ADD", "kind": "normal", "tag": "sys" },
   { "id": "EV16", "nameVi": "Nhiệm vụ ngày", "group": "EV", "symbol": "task_alt", "color": "#1D9E75", "kind": "normal", "tag": "sys" },
+  { "id": "EV17", "nameVi": "Mẫu hạm", "group": "EV", "symbol": "sailing", "color": "#38BDF8", "kind": "normal", "tag": "sys" },
   { "id": "RW01", "nameVi": "Credits (CR)", "group": "RW", "symbol": "paid", "color": "#EF9F27", "kind": "normal", "tag": "sys" },
   { "id": "RW02", "nameVi": "Kinh nghiệm (EXP)", "group": "RW", "symbol": "stars", "color": "#1D9E75", "kind": "normal", "tag": "sys" },
   { "id": "RW03", "nameVi": "War Points (WP)", "group": "RW", "symbol": "workspace_premium", "color": "#7F77DD", "kind": "normal", "tag": "sys" },

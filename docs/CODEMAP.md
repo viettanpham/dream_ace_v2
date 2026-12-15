@@ -1532,3 +1532,15 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/store/useGameStore.ts — BR-18a wired `markFleetsInBattle()`, `settlePostBattleFleetLosses()` (battle finalize + prestage cancel/exit), and `sanitizeFleetsConfig()`
 - src/i18n/vi.ts + src/i18n/en.ts — BR-18a added symmetric `fleets.*` role, flagship, status, and capital pool labels
 - src/engine/__tests__/fleetsBr18a.test.ts — BR-18a NEW 5 tests ((a) 5x20 init + MK-I reserve +20, (b) 3-hop move +9/+12d & arrival, (c) defend force commit local>fleet & own missionPct override, (d) Phoenix_<pilot> names & fleet BR-11 loss pool, (e) changeFlagship capital-only 5 days)
+
+- src/utils/guardianDisplay.ts — BR-17 NEW pure guardian UI helpers (`getGuardianClassSymbol()`, `getGuardianClassLabel()`, `getGuardianNextMultiTargetCount()`, `getGuardianFrenzyDisplay()`, `getGuardianOverlordModeName()`, `getGuardianOverlordModeText()`, `getGuardianModeGlowStyle()`, `getGuardianModeAccentColor()`, `buildGuardianChips()`)
+- src/components/GuardianBanner.tsx — BR-17 NEW queued 3s non-blocking OVER LORD banner (`GuardianBanner`, log + mode transition deduplication)
+- src/data/iconCatalog.json — BR-17 added `EV17` (`sailing`) Material Symbol for `"Mẫu hạm"`
+- src/components/BattleUnitCard.tsx + src/components/BattleUnitFrame.tsx + src/components/BattleScreen.tsx — BR-17 tall 2-row 1-col guardian card/frame (`row-span-2`), 3 vertical chips, mode glow, 2-col desktop card lane (`card-unit-grid-${side}-${row}`), and `GuardianBanner` mount
+- src/components/RadarBlip.tsx + src/components/BattleRadarView.tsx — BR-17 `'guardian'` radar marker (1.5x double ring, `"Thủ hộ"` label + mode text) and desktop hover/tap / phone `BottomSheet` detail box (`radar-guardian-detail`)
+- src/components/BattleStatsModal.tsx — BR-17 labelled `isGuardian` rows `"Mẫu hạm"` (`getUnitClassLabel()`) across overview, units tab, and charts
+- src/components/PrestageDialog.tsx — BR-17 capital defense step line (`prestage-capital-defense-line`) with intel >= 1 gating for enemy steps and always-shown `"Thủ hộ xuất trận"`
+- src/types/game.ts + src/store/useGameStore.ts + src/components/BattleResultDialog.tsx — BR-17 added `BattleGuardianKillSummary` (`summary.guardianKill`) and `"Hạ gục [Thủ hộ ...]!"` reward block (`battle-result-guardian-reward`)
+- src/i18n/vi.ts + src/i18n/en.ts — BR-17 bilingual `guardian.*` UI strings
+- src/components/__tests__/guardianBattleUiBr17.test.tsx — BR-17 NEW 4 tests ((a) 2-row 1-col card + 3 chips, (b) `'guardian'` radar marker + detail box, (c) queued GOLDEN MODE banner + flavour, (d) PrestageDialog 25% capital step line)
+

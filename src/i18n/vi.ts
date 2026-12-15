@@ -7753,6 +7753,31 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'fleets.pool.cap': 'Giới hạn kho',
   'fleets.pool.inFleets': 'Trong hạm đội',
   'fleets.pool.reserve': 'Dự bị thủ đô',
+
+  // BR-17: Thủ hộ battle UI
+  'guardian.classLabel': 'Mẫu hạm',
+  'guardian.radarLabel': 'Thủ hộ',
+  'guardian.chip.multiTarget': 'Đa mục tiêu ×{count}',
+  'guardian.chip.frenzy': 'Cuồng bạo R{stacks} +{pct}% công',
+  'guardian.chip.overlord': 'OVER LORD · {mode}',
+  'guardian.detail.hpPct': 'HP {pct}%',
+  'guardian.detail.shieldPct': 'Khiên {pct}%',
+  'guardian.detail.spPct': 'SP {pct}%',
+  'guardian.detail.close': 'Đóng',
+  'guardian.banner.title': 'OVER LORD · {mode}',
+  'guardian.prestage.capitalPrefix': 'Thủ đô {name}',
+  'guardian.prestage.stepRedAlert': 'Báo động đỏ',
+  'guardian.prestage.stepRoyalReinforce': 'Viện binh hoàng gia (+{count} GEAR)',
+  'guardian.prestage.stepLastStand': 'Tử thủ',
+  'guardian.prestage.stepGuardian': 'Thủ hộ xuất trận',
+  'guardian.result.killTitle': 'Hạ gục {name}!',
+  'guardian.result.rewardCr': 'Credits (CR)',
+  'guardian.result.rewardWp': 'Chiến công (WP)',
+  'guardian.result.rewardExpCard': 'Thẻ EXP',
+  'guardian.result.rewardCreditCard': 'Thẻ Credit',
+  'guardian.result.rewardSkillChestActive': 'Rương thẻ Kỹ năng Chủ động',
+  'guardian.result.rewardSkillChestPassive': 'Rương thẻ Kỹ năng Bị động',
+  'guardian.result.rewardSkippedNote': 'Chưa có trong game (bỏ qua): {items}',
 };
 
 

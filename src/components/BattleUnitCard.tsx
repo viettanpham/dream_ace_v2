@@ -40,6 +40,12 @@ import {
 } from '../utils/cardPopupQueue';
 import { useStatusDisplaySettings } from '../utils/statusDisplayPrefs';
 import {
+  buildGuardianChips,
+  getGuardianClassLabel,
+  getGuardianClassSymbol,
+  getGuardianModeGlowStyle,
+} from '../utils/guardianDisplay';
+import {
   CARD_STATUS_FALLBACK_WIDTH_PX,
   FixedStatusArea,
 } from './FixedStatusArea';
@@ -62,6 +68,7 @@ interface BattleUnitCardProps {
   stageFxRole?: 'attacker' | 'target' | null;
   stageFxColor?: string | null;
   stageFxKey?: string | null;
+  round?: number;
   onSelect?: () => void;
   onInspect?: () => void;
 }
@@ -242,12 +249,18 @@ export const BattleUnitCard = memo(function BattleUnitCard({
   stageFxRole = null,
   stageFxColor = null,
   stageFxKey = null,
+  round,
   onSelect,
   onInspect,
 }: BattleUnitCardProps) {
   const { lang, t } = useI18n();
   const [fxSettings] = useFxSettings();
   const battleSpeed = useGameStore((s) => s.battleSpeed);
+  const storeRound = useGameStore((s) => s.battle?.round ?? 1);
+  const capitalGuardianCfg = useGameStore(
+    (s) => s.adminConfig.capitalGuardian
+  );
+  const effectiveRound = round ?? storeRound;
   const adminStatusDefaults = useGameStore(
     (s) => s.adminConfig.statusDisplayDefaults
   );
@@ -497,18 +510,34 @@ export const BattleUnitCard = memo(function BattleUnitCard({
       ? 'bg-orange-400'
       : 'bg-emerald-500';
 
+  const isGuardian = Boolean(unit.isGuardian);
+  const guardianMode = isGuardian ? (unit.guardianOverlordMode ?? null) : null;
+  const guardianGlowStyle = isGuardian
+    ? getGuardianModeGlowStyle(guardianMode)
+    : undefined;
+
   const rowStyle: React.CSSProperties = isActiveTurn
     ? {
         borderColor: 'var(--turn-active)',
         backgroundColor: '#151E2E',
+        ...(guardianGlowStyle?.boxShadow
+          ? { boxShadow: guardianGlowStyle.boxShadow }
+          : {}),
+        ...(isGuardian ? { gridRow: 'span 2' } : {}),
       }
     : isTargeted
     ? {
         borderColor: isEnemy ? 'var(--team-enemy)' : 'var(--team-me)',
         backgroundColor: isEnemy ? '#1B1218' : '#0F1E1A',
+        ...(guardianGlowStyle?.boxShadow
+          ? { boxShadow: guardianGlowStyle.boxShadow }
+          : {}),
+        ...(isGuardian ? { gridRow: 'span 2' } : {}),
       }
     : {
         borderColor: teamVars.border,
+        ...(guardianGlowStyle ?? {}),
+        ...(isGuardian ? { gridRow: 'span 2' } : {}),
       };
 
   const rowClass = isActiveTurn
@@ -547,9 +576,17 @@ export const BattleUnitCard = memo(function BattleUnitCard({
   };
 
   const isClickable = (canTarget && Boolean(onSelect)) || Boolean(onInspect);
-  const roleLabel = unit.archetype
+  const roleLabel = isGuardian
+    ? getGuardianClassLabel(unit, lang)
+    : unit.archetype
     ? getArchetypeLabel(lang, unit.archetype)
     : getClassName(lang, unit.classId);
+  const guardianSymbol = isGuardian
+    ? getGuardianClassSymbol(iconMods)
+    : null;
+  const guardianChips = isGuardian
+    ? buildGuardianChips(unit, effectiveRound, capitalGuardianCfg, lang)
+    : [];
 
   return (
     <div
@@ -557,6 +594,8 @@ export const BattleUnitCard = memo(function BattleUnitCard({
       data-testid={`unit-row-${unit.id}`}
       data-unit-id={unit.id}
       data-unit-collapsed="false"
+      data-guardian={isGuardian ? 'true' : undefined}
+      data-guardian-mode={isGuardian ? (guardianMode ?? 'none') : undefined}
       data-acting={isActiveTurn ? 'true' : 'false'}
       data-targeted={isTargeted ? 'true' : 'false'}
       data-reduced-motion={resolvedReducedMotion ? 'true' : 'false'}
@@ -580,11 +619,14 @@ export const BattleUnitCard = memo(function BattleUnitCard({
       onPointerCancel={cancelLongPress}
       onPointerLeave={cancelLongPress}
       style={rowStyle}
-      className={`relative w-full min-w-0 overflow-hidden rounded-lg border px-2 py-1 flex flex-col gap-1 transition-colors select-none ${rowClass} ${
-        isClickable ? 'cursor-pointer' : ''
-      } ${isStealthed ? 'border-dashed opacity-75' : ''} ${
-        frontBlocked ? 'opacity-65' : ''
-      } ${getAnimClass(unit, skipCardMotion)}`}
+      className={`relative w-full min-w-0 overflow-hidden rounded-lg border px-2 py-1 flex flex-col gap-1 transition-colors select-none ${
+        isGuardian ? 'row-span-2 min-h-[116px] h-full justify-between' : ''
+      } ${rowClass} ${isClickable ? 'cursor-pointer' : ''} ${
+        isStealthed ? 'border-dashed opacity-75' : ''
+      } ${frontBlocked ? 'opacity-65' : ''} ${getAnimClass(
+        unit,
+        skipCardMotion
+      )}`}
     >
       {/* Action Stage card highlight: attacker glows ~0.6s, target border flashes in tone color ~0.6s */}
       {!skipAnimations && stageFxRole && stageFxKey && (
@@ -771,148 +813,322 @@ export const BattleUnitCard = memo(function BattleUnitCard({
           </div>
         )}
 
-      <div className="flex items-center gap-2 min-w-0">
-        {/* 1. Role / Team Shape Icon */}
-        <div className="relative shrink-0">
-          <RoleBadgeSvg
-            classId={unit.classId}
-            side={unit.side}
-            isPlayer={unit.isPlayer}
-            isBoss={unit.isBoss}
-            color={teamVars.accent}
-          />
-          {frontBlocked && (
-            <span
-              data-testid={`unit-row-lock-${unit.id}`}
-              title={t('radar.invalidFrontAlive')}
-              className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-[#070B12] border border-amber-400 flex items-center justify-center"
-            >
-              <Lock className="w-2.5 h-2.5 text-amber-300" />
-            </span>
-          )}
-        </div>
+      {isGuardian ? (
+        <div
+          data-testid={`guardian-card-body-${unit.id}`}
+          className="flex flex-col gap-1.5 min-w-0 w-full"
+        >
+          {/* Header: Carrier icon badge + full name "[Thủ hộ <tên quốc gia>]" + "Mẫu hạm" class + Lv + Info */}
+          <div className="flex items-start justify-between gap-1.5 min-w-0">
+            <div className="flex items-start gap-1.5 min-w-0 flex-1">
+              <div className="relative shrink-0 w-7 h-7 rounded-md border border-sky-400/55 bg-slate-900/90 flex items-center justify-center">
+                <span
+                  data-testid={`guardian-class-icon-${unit.id}`}
+                  className="material-symbols-outlined text-[18px] leading-none select-none"
+                  style={{ color: teamVars.accent }}
+                  aria-hidden="true"
+                >
+                  {guardianSymbol}
+                </span>
+                {frontBlocked && (
+                  <span
+                    data-testid={`unit-row-lock-${unit.id}`}
+                    title={t('radar.invalidFrontAlive')}
+                    className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-[#070B12] border border-amber-400 flex items-center justify-center"
+                  >
+                    <Lock className="w-2.5 h-2.5 text-amber-300" />
+                  </span>
+                )}
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-1 min-w-0">
+                  <span
+                    data-testid={`guardian-card-name-${unit.id}`}
+                    title={unit.name}
+                    style={{
+                      color: isActiveTurn ? 'var(--turn-active-text)' : teamVars.accent,
+                    }}
+                    className="text-[13px] font-bold leading-tight break-words min-w-0"
+                  >
+                    {unit.name}
+                  </span>
+                  {isTargeted && (
+                    <Crosshair
+                      className={`w-3.5 h-3.5 shrink-0 ${
+                        isEnemy ? 'text-red-400' : 'text-emerald-400'
+                      }`}
+                      aria-hidden="true"
+                    />
+                  )}
+                </div>
+                <div
+                  data-testid={`guardian-card-class-${unit.id}`}
+                  className="mt-0.5 flex items-center gap-1 text-[12px] text-slate-300 font-mono-nums leading-tight min-w-0"
+                >
+                  <span
+                    className="material-symbols-outlined text-[13px] leading-none text-sky-300 shrink-0 select-none"
+                    aria-hidden="true"
+                  >
+                    {guardianSymbol}
+                  </span>
+                  <span className="truncate">{roleLabel}</span>
+                  <span className="text-slate-400 shrink-0">
+                    · {t('common.levelShort')}
+                    {unit.level}
+                  </span>
+                </div>
+              </div>
+            </div>
 
-        {/* 2. Short Name + Class & Level */}
-        <div className="w-[96px] xl:w-[116px] shrink-0 min-w-0">
-          <div className="flex items-center gap-1 min-w-0">
-            {unit.isBoss && (
-              <Skull
-                className="w-3.5 h-3.5 shrink-0"
-                style={{ color: 'var(--team-boss)' }}
-              />
-            )}
-            <span
-              title={unit.name}
-              style={{
-                color: isActiveTurn ? 'var(--turn-active-text)' : teamVars.accent,
-              }}
-              className="text-[13px] font-bold leading-tight whitespace-nowrap truncate"
-            >
-              {shortName}
-            </span>
-            {isTargeted && (
-              <Crosshair
-                className={`w-3.5 h-3.5 shrink-0 ${
-                  isEnemy ? 'text-red-400' : 'text-emerald-400'
-                }`}
-                aria-hidden="true"
-              />
-            )}
-            {unit.isPlayer && autoActive && (
-              <span className="text-[11px] font-mono-nums font-bold text-emerald-300 shrink-0">
-                {t('auto.badge')}
-              </span>
-            )}
-          </div>
-          <div className="text-[12px] text-slate-400 font-mono-nums leading-tight truncate">
-            {roleLabel} · {t('common.levelShort')}
-            {unit.level}
-          </div>
-        </div>
-
-        {/* 3. Fixed-Width Tabular HP Bar + Shield & SP Bars (zero layout shift via scaleX) */}
-        <div className="flex-1 min-w-0 space-y-1">
-          {/* HP line */}
-          <div className="flex items-center gap-1 min-w-0">
-            <div className="flex-1 min-w-[20px] h-2 rounded-full bg-slate-900 border border-slate-800/90 overflow-hidden">
-              <div
-                className={`h-full w-full ${hpBarColor}`}
-                style={{
-                  transform: `scaleX(${hpRatio})`,
-                  transformOrigin: 'left center',
+            {onInspect && (
+              <button
+                type="button"
+                data-testid={`unit-row-info-${unit.id}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onInspect();
                 }}
-              />
-            </div>
-            <span className="w-[58px] text-right font-mono-nums text-[12px] font-semibold text-slate-200 shrink-0">
-              {unit.hp}/{unit.derived.maxHp}
-            </span>
+                aria-label={t('battle.inspectUnit')}
+                title={t('battle.inspectUnit')}
+                className="min-w-[44px] min-h-[44px] rounded-md border border-slate-700/80 bg-slate-900/90 hover:bg-slate-800 text-slate-300 hover:text-sky-300 inline-flex items-center justify-center cursor-pointer shrink-0"
+              >
+                <Info className="w-4 h-4" />
+              </button>
+            )}
           </div>
 
-          {/* Shield + SP compact dual bars */}
-          <div className="grid grid-cols-2 gap-1 items-center min-w-0">
+          {/* Normal HP / Shield / SP bars */}
+          <div className="w-full min-w-0 space-y-1">
             <div className="flex items-center gap-1 min-w-0">
-              <div className="flex-1 min-w-[14px] h-1.5 rounded-full bg-slate-900 overflow-hidden">
+              <div className="flex-1 min-w-[20px] h-2 rounded-full bg-slate-900 border border-slate-800/90 overflow-hidden">
                 <div
-                  className={`h-full w-full ${
-                    shieldBroken ? 'bg-red-500/60' : 'bg-sky-400'
-                  }`}
+                  className={`h-full w-full ${hpBarColor}`}
                   style={{
-                    transform: `scaleX(${
-                      unit.derived.maxShield > 0 ? shdRatio : 0
-                    })`,
+                    transform: `scaleX(${hpRatio})`,
                     transformOrigin: 'left center',
                   }}
                 />
               </div>
-              <span
-                className={`w-[28px] text-right font-mono-nums text-[12px] shrink-0 ${
-                  shieldBroken ? 'text-red-300 line-through' : 'text-sky-300'
+              <span className="text-right font-mono-nums text-[12px] font-semibold text-slate-200 shrink-0">
+                {unit.hp}/{unit.derived.maxHp}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 gap-1 items-center min-w-0">
+              <div className="flex items-center gap-1 min-w-0">
+                <div className="flex-1 min-w-[14px] h-1.5 rounded-full bg-slate-900 overflow-hidden">
+                  <div
+                    className={`h-full w-full ${
+                      shieldBroken ? 'bg-red-500/60' : 'bg-sky-400'
+                    }`}
+                    style={{
+                      transform: `scaleX(${
+                        unit.derived.maxShield > 0 ? shdRatio : 0
+                      })`,
+                      transformOrigin: 'left center',
+                    }}
+                  />
+                </div>
+                <span
+                  className={`text-right font-mono-nums text-[12px] shrink-0 ${
+                    shieldBroken ? 'text-red-300 line-through' : 'text-sky-300'
+                  }`}
+                >
+                  {unit.shield}
+                </span>
+              </div>
+
+              <div className="flex items-center gap-1 min-w-0">
+                <div className="flex-1 min-w-[14px] h-1.5 rounded-full bg-slate-900 overflow-hidden">
+                  <div
+                    data-testid={`unit-row-sp-fill-${unit.id}`}
+                    className={`h-full w-full ${SP_COLOR_TOKENS.barFillClass}`}
+                    style={{
+                      transform: `scaleX(${unit.derived.maxSp > 0 ? spRatio : 0})`,
+                      transformOrigin: 'left center',
+                    }}
+                  />
+                </div>
+                <span
+                  data-testid={`unit-row-sp-value-${unit.id}`}
+                  className={`text-right font-mono-nums text-[12px] shrink-0 ${SP_COLOR_TOKENS.textClass}`}
+                >
+                  {unit.sp}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* 3 Guardian Chips STACKED VERTICALLY */}
+          <div
+            data-testid={`guardian-chips-${unit.id}`}
+            className="flex flex-col items-stretch gap-1 w-full min-w-0"
+          >
+            {guardianChips.map((chip) => (
+              <div
+                key={chip.kind}
+                data-testid={`guardian-chip-${chip.kind}-${unit.id}`}
+                className={`w-full min-w-0 rounded border px-1.5 py-0.5 text-[11px] font-semibold leading-tight truncate ${
+                  chip.kind === 'overlord'
+                    ? chip.mode === 'god'
+                      ? 'border-slate-100/80 bg-slate-100/15 text-white'
+                      : chip.mode === 'golden'
+                      ? 'border-amber-400/80 bg-amber-500/15 text-amber-200'
+                      : 'border-slate-300/80 bg-slate-300/15 text-slate-100'
+                    : chip.kind === 'frenzy'
+                    ? 'border-orange-400/60 bg-orange-950/50 text-orange-200'
+                    : 'border-sky-400/55 bg-sky-950/50 text-sky-200'
                 }`}
               >
-                {unit.shield}
+                {chip.text}
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : (
+        <div className="flex items-center gap-2 min-w-0">
+          {/* 1. Role / Team Shape Icon */}
+          <div className="relative shrink-0">
+            <RoleBadgeSvg
+              classId={unit.classId}
+              side={unit.side}
+              isPlayer={unit.isPlayer}
+              isBoss={unit.isBoss}
+              color={teamVars.accent}
+            />
+            {frontBlocked && (
+              <span
+                data-testid={`unit-row-lock-${unit.id}`}
+                title={t('radar.invalidFrontAlive')}
+                className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-[#070B12] border border-amber-400 flex items-center justify-center"
+              >
+                <Lock className="w-2.5 h-2.5 text-amber-300" />
               </span>
-            </div>
+            )}
+          </div>
 
+          {/* 2. Short Name + Class & Level */}
+          <div className="w-[96px] xl:w-[116px] shrink-0 min-w-0">
             <div className="flex items-center gap-1 min-w-0">
-              <div className="flex-1 min-w-[14px] h-1.5 rounded-full bg-slate-900 overflow-hidden">
+              {unit.isBoss && (
+                <Skull
+                  className="w-3.5 h-3.5 shrink-0"
+                  style={{ color: 'var(--team-boss)' }}
+                />
+              )}
+              <span
+                title={unit.name}
+                style={{
+                  color: isActiveTurn ? 'var(--turn-active-text)' : teamVars.accent,
+                }}
+                className="text-[13px] font-bold leading-tight whitespace-nowrap truncate"
+              >
+                {shortName}
+              </span>
+              {isTargeted && (
+                <Crosshair
+                  className={`w-3.5 h-3.5 shrink-0 ${
+                    isEnemy ? 'text-red-400' : 'text-emerald-400'
+                  }`}
+                  aria-hidden="true"
+                />
+              )}
+              {unit.isPlayer && autoActive && (
+                <span className="text-[11px] font-mono-nums font-bold text-emerald-300 shrink-0">
+                  {t('auto.badge')}
+                </span>
+              )}
+            </div>
+            <div className="text-[12px] text-slate-400 font-mono-nums leading-tight truncate">
+              {roleLabel} · {t('common.levelShort')}
+              {unit.level}
+            </div>
+          </div>
+
+          {/* 3. Fixed-Width Tabular HP Bar + Shield & SP Bars (zero layout shift via scaleX) */}
+          <div className="flex-1 min-w-0 space-y-1">
+            {/* HP line */}
+            <div className="flex items-center gap-1 min-w-0">
+              <div className="flex-1 min-w-[20px] h-2 rounded-full bg-slate-900 border border-slate-800/90 overflow-hidden">
                 <div
-                  data-testid={`unit-row-sp-fill-${unit.id}`}
-                  className={`h-full w-full ${SP_COLOR_TOKENS.barFillClass}`}
+                  className={`h-full w-full ${hpBarColor}`}
                   style={{
-                    transform: `scaleX(${unit.derived.maxSp > 0 ? spRatio : 0})`,
+                    transform: `scaleX(${hpRatio})`,
                     transformOrigin: 'left center',
                   }}
                 />
               </div>
-              <span
-                data-testid={`unit-row-sp-value-${unit.id}`}
-                className={`w-[24px] text-right font-mono-nums text-[12px] shrink-0 ${SP_COLOR_TOKENS.textClass}`}
-              >
-                {unit.sp}
+              <span className="w-[58px] text-right font-mono-nums text-[12px] font-semibold text-slate-200 shrink-0">
+                {unit.hp}/{unit.derived.maxHp}
               </span>
             </div>
+
+            {/* Shield + SP compact dual bars */}
+            <div className="grid grid-cols-2 gap-1 items-center min-w-0">
+              <div className="flex items-center gap-1 min-w-0">
+                <div className="flex-1 min-w-[14px] h-1.5 rounded-full bg-slate-900 overflow-hidden">
+                  <div
+                    className={`h-full w-full ${
+                      shieldBroken ? 'bg-red-500/60' : 'bg-sky-400'
+                    }`}
+                    style={{
+                      transform: `scaleX(${
+                        unit.derived.maxShield > 0 ? shdRatio : 0
+                      })`,
+                      transformOrigin: 'left center',
+                    }}
+                  />
+                </div>
+                <span
+                  className={`w-[28px] text-right font-mono-nums text-[12px] shrink-0 ${
+                    shieldBroken ? 'text-red-300 line-through' : 'text-sky-300'
+                  }`}
+                >
+                  {unit.shield}
+                </span>
+              </div>
+
+              <div className="flex items-center gap-1 min-w-0">
+                <div className="flex-1 min-w-[14px] h-1.5 rounded-full bg-slate-900 overflow-hidden">
+                  <div
+                    data-testid={`unit-row-sp-fill-${unit.id}`}
+                    className={`h-full w-full ${SP_COLOR_TOKENS.barFillClass}`}
+                    style={{
+                      transform: `scaleX(${unit.derived.maxSp > 0 ? spRatio : 0})`,
+                      transformOrigin: 'left center',
+                    }}
+                  />
+                </div>
+                <span
+                  data-testid={`unit-row-sp-value-${unit.id}`}
+                  className={`w-[24px] text-right font-mono-nums text-[12px] shrink-0 ${SP_COLOR_TOKENS.textClass}`}
+                >
+                  {unit.sp}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* 4. >=44px Info Button */}
+          <div className="shrink-0 flex items-center gap-1">
+            {onInspect && (
+              <button
+                type="button"
+                data-testid={`unit-row-info-${unit.id}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onInspect();
+                }}
+                aria-label={t('battle.inspectUnit')}
+                title={t('battle.inspectUnit')}
+                className="min-w-[44px] min-h-[44px] rounded-md border border-slate-700/80 bg-slate-900/90 hover:bg-slate-800 text-slate-300 hover:text-sky-300 inline-flex items-center justify-center cursor-pointer shrink-0"
+              >
+                <Info className="w-4 h-4" />
+              </button>
+            )}
           </div>
         </div>
-
-        {/* 4. >=44px Info Button */}
-        <div className="shrink-0 flex items-center gap-1">
-          {onInspect && (
-            <button
-              type="button"
-              data-testid={`unit-row-info-${unit.id}`}
-              onClick={(e) => {
-                e.stopPropagation();
-                onInspect();
-              }}
-              aria-label={t('battle.inspectUnit')}
-              title={t('battle.inspectUnit')}
-              className="min-w-[44px] min-h-[44px] rounded-md border border-slate-700/80 bg-slate-900/90 hover:bg-slate-800 text-slate-300 hover:text-sky-300 inline-flex items-center justify-center cursor-pointer shrink-0"
-            >
-              <Info className="w-4 h-4" />
-            </button>
-          )}
-        </div>
-      </div>
+      )}
 
       {/* Dynamic Status Area (omitted when statusRows === 0) */}
       {effectiveStatusRows > 0 && (

@@ -2692,6 +2692,21 @@ export interface BattleSummary {
     captured: boolean;
   };
   baseFund?: BattleFundSummary;
+  guardianKill?: BattleGuardianKillSummary;
+}
+
+export interface BattleGuardianKillSummary {
+  guardianName: string;
+  cr: number;
+  wp: number;
+  expCardId: string | null;
+  expCards: number;
+  creditVoucherId: string | null;
+  creditCards: number;
+  skillRollsTotal: number;
+  skillChestsActive: number;
+  skillChestsPassive: number;
+  skippedNames?: string[];
 }
 
 export interface BattleFundSummary {

@@ -16,10 +16,17 @@ import { useI18n } from '../i18n';
 import { useGameStore } from '../store/useGameStore';
 import type {
   ActiveStatusEffect,
+  CapitalGuardianOverlordModeId,
   FloatingPopup,
   FrameFxMode,
   MechClassId,
 } from '../types/game';
+import {
+  buildGuardianChips,
+  getGuardianClassLabel,
+  getGuardianClassSymbol,
+  getGuardianModeGlowStyle,
+} from '../utils/guardianDisplay';
 import { usePrefersReducedMotion } from '../utils/battleDisplay';
 import { resolveReducedMotion, useFxSettings } from '../utils/battleVfx';
 import {
@@ -55,6 +62,11 @@ export interface BattleUnitFrameProps {
   side: 'ally' | 'enemy';
   isPlayer: boolean;
   isBoss?: boolean;
+  isGuardian?: boolean;
+  displayClassLabel?: string;
+  guardianAttackCount?: number;
+  guardianOverlordMode?: CapitalGuardianOverlordModeId | null;
+  round?: number;
   alive: boolean;
   hp: number;
   maxHp: number;
@@ -248,11 +260,16 @@ function FrameRoleIcon({
 export const BattleUnitFrame = memo(function BattleUnitFrame({
   unitId,
   name,
-  level: _level,
+  level,
   classId,
   side,
   isPlayer,
   isBoss = false,
+  isGuardian = false,
+  displayClassLabel,
+  guardianAttackCount = 0,
+  guardianOverlordMode = null,
+  round,
   alive,
   hp,
   maxHp,
@@ -276,6 +293,11 @@ export const BattleUnitFrame = memo(function BattleUnitFrame({
 }: BattleUnitFrameProps) {
   const { lang, t } = useI18n();
   const [fxSettings] = useFxSettings();
+  const storeRound = useGameStore((s) => s.battle?.round ?? 1);
+  const capitalGuardianCfg = useGameStore(
+    (s) => s.adminConfig.capitalGuardian
+  );
+  const effectiveRound = round ?? storeRound;
   const osReducedMotion = usePrefersReducedMotion();
   const resolvedReducedMotion = resolveReducedMotion(
     fxSettings.reducedMotionMode,
@@ -609,11 +631,43 @@ export const BattleUnitFrame = memo(function BattleUnitFrame({
   const nudgeMaxWidthStyle =
     measuredFrameWidth > 0 ? `${nudgeMetrics.maxWidthPx}px` : '100%';
 
+  const guardianGlowStyle = isGuardian
+    ? getGuardianModeGlowStyle(guardianOverlordMode)
+    : undefined;
+  const guardianSymbol = isGuardian
+    ? getGuardianClassSymbol(iconMods)
+    : null;
+  const guardianClassText = isGuardian
+    ? getGuardianClassLabel({ isGuardian: true, displayClassLabel }, lang)
+    : null;
+  const guardianChips = isGuardian
+    ? buildGuardianChips(
+        {
+          isGuardian: true,
+          guardianAttackCount,
+          guardianOverlordMode,
+        },
+        effectiveRound,
+        capitalGuardianCfg,
+        lang
+      )
+    : [];
+  const frameStyle: CSSProperties | undefined = isGuardian
+    ? {
+        gridRow: 'span 2',
+        ...(guardianGlowStyle ?? {}),
+      }
+    : undefined;
+
   return (
     <div
       ref={frameRef}
       data-testid={`unit-frame-${unitId}`}
       data-unit-id={unitId}
+      data-guardian={isGuardian ? 'true' : undefined}
+      data-guardian-mode={
+        isGuardian ? (guardianOverlordMode ?? 'none') : undefined
+      }
       data-acting={isActiveTurn ? 'true' : 'false'}
       data-targeted={isTargeted ? 'true' : 'false'}
       data-selected={isSelected ? 'true' : 'false'}
@@ -637,7 +691,10 @@ export const BattleUnitFrame = memo(function BattleUnitFrame({
       onPointerCancel={cancelLongPress}
       onPointerLeave={cancelLongPress}
       title={name}
-      className={`relative w-full min-w-0 min-h-[44px] overflow-hidden rounded-md border px-1.5 py-1 flex flex-col justify-between gap-0.5 select-none transition-colors ${borderClass} ${
+      style={frameStyle}
+      className={`relative w-full min-w-0 ${
+        isGuardian ? 'row-span-2 min-h-[96px] h-full' : 'min-h-[44px]'
+      } overflow-hidden rounded-md border px-1.5 py-1 flex flex-col justify-between gap-0.5 select-none transition-colors ${borderClass} ${
         isClickable ? 'cursor-pointer' : ''
       } ${!alive ? 'opacity-40' : isStealthed ? 'border-dashed opacity-75' : frontBlocked ? 'opacity-65' : ''}`}
     >
@@ -726,12 +783,23 @@ export const BattleUnitFrame = memo(function BattleUnitFrame({
       {/* Line 1: Ship icon on LEFT, optional GAIN badge LEFT of name, ship name, optional LOSS badge RIGHT of name */}
       <div className="flex items-center gap-1 min-w-0">
         <div className="relative shrink-0 flex items-center justify-center">
-          <FrameRoleIcon
-            classId={classId}
-            side={side}
-            isPlayer={isPlayer}
-            color={iconColor}
-          />
+          {isGuardian ? (
+            <span
+              data-testid={`unit-frame-guardian-icon-${unitId}`}
+              className="material-symbols-outlined text-[15px] leading-none select-none"
+              style={{ color: iconColor }}
+              aria-hidden="true"
+            >
+              {guardianSymbol}
+            </span>
+          ) : (
+            <FrameRoleIcon
+              classId={classId}
+              side={side}
+              isPlayer={isPlayer}
+              color={iconColor}
+            />
+          )}
           {alive && frontBlocked && (
             <Lock
               className="w-2.5 h-2.5 text-amber-300 absolute -bottom-0.5 -right-0.5 bg-[#070B12] rounded-full"
@@ -780,6 +848,19 @@ export const BattleUnitFrame = memo(function BattleUnitFrame({
           </span>
         )}
       </div>
+
+      {isGuardian && guardianClassText && (
+        <div
+          data-testid={`unit-frame-guardian-class-${unitId}`}
+          className="flex items-center gap-1 text-[10px] text-slate-300 font-mono-nums leading-tight min-w-0"
+        >
+          <span className="truncate">{guardianClassText}</span>
+          <span className="text-slate-400 shrink-0">
+            · {t('common.levelShort')}
+            {level}
+          </span>
+        </div>
+      )}
 
       {/* Line 2: Horizontal stacked HP + Shield bar (no tick/translucency/overlay) + HP% */}
       <div className="flex items-center gap-1 min-w-0">
@@ -838,6 +919,32 @@ export const BattleUnitFrame = memo(function BattleUnitFrame({
               ▼{debuffCount}
             </span>
           )}
+        </div>
+      )}
+
+      {isGuardian && guardianChips.length > 0 && (
+        <div
+          data-testid={`unit-frame-guardian-chips-${unitId}`}
+          className="flex flex-col items-stretch gap-0.5 w-full min-w-0"
+        >
+          {guardianChips.map((chip) => (
+            <div
+              key={chip.kind}
+              className={`w-full min-w-0 rounded border px-1 py-0.5 text-[10px] font-semibold leading-tight truncate ${
+                chip.kind === 'overlord'
+                  ? chip.mode === 'god'
+                    ? 'border-slate-100/80 bg-slate-100/15 text-white'
+                    : chip.mode === 'golden'
+                    ? 'border-amber-400/80 bg-amber-500/15 text-amber-200'
+                    : 'border-slate-300/80 bg-slate-300/15 text-slate-100'
+                  : chip.kind === 'frenzy'
+                  ? 'border-orange-400/60 bg-orange-950/50 text-orange-200'
+                  : 'border-sky-400/55 bg-sky-950/50 text-sky-200'
+              }`}
+            >
+              {chip.text}
+            </div>
+          ))}
         </div>
       )}
     </div>

@@ -7755,6 +7755,31 @@ export const EN_TRANSLATIONS = {
   'fleets.pool.cap': 'Pool cap',
   'fleets.pool.inFleets': 'In fleets',
   'fleets.pool.reserve': 'Capital reserve',
+
+  // BR-17: Capital guardian battle UI
+  'guardian.classLabel': 'Mothership',
+  'guardian.radarLabel': 'Guardian',
+  'guardian.chip.multiTarget': 'Multi-target ×{count}',
+  'guardian.chip.frenzy': 'Frenzy R{stacks} +{pct}% ATK',
+  'guardian.chip.overlord': 'OVER LORD · {mode}',
+  'guardian.detail.hpPct': 'HP {pct}%',
+  'guardian.detail.shieldPct': 'Shield {pct}%',
+  'guardian.detail.spPct': 'SP {pct}%',
+  'guardian.detail.close': 'Close',
+  'guardian.banner.title': 'OVER LORD · {mode}',
+  'guardian.prestage.capitalPrefix': 'Capital {name}',
+  'guardian.prestage.stepRedAlert': 'Red Alert',
+  'guardian.prestage.stepRoyalReinforce': 'Royal Reinforcements (+{count} GEAR)',
+  'guardian.prestage.stepLastStand': 'Last Stand',
+  'guardian.prestage.stepGuardian': 'Guardian Deployed',
+  'guardian.result.killTitle': 'Destroyed {name}!',
+  'guardian.result.rewardCr': 'Credits (CR)',
+  'guardian.result.rewardWp': 'War Points (WP)',
+  'guardian.result.rewardExpCard': 'EXP Card',
+  'guardian.result.rewardCreditCard': 'Credit Voucher',
+  'guardian.result.rewardSkillChestActive': 'Active Skill Card Chest',
+  'guardian.result.rewardSkillChestPassive': 'Passive Skill Card Chest',
+  'guardian.result.rewardSkippedNote': 'Not yet in game (skipped): {items}',
 } as const;
 
 export type TranslationKey = keyof typeof EN_TRANSLATIONS;

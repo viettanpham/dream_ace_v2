@@ -12,7 +12,10 @@ import {
 import { isPirateIncidentId } from '../engine/pirates';
 import { sanitizeStarterSupportConfig } from '../engine/starterSupport';
 import { useGameStore } from '../store/useGameStore';
+import { parseBuffCardId } from '../data/buffCards';
+import { getVoucherById } from '../data/vouchers';
 import {
+  getBuffCardName,
   getClassName,
   getItemInstanceName,
   getRarityLabel,
@@ -610,6 +613,98 @@ export function BattleResultDialog({
                       : ''}
                   </div>
                 )}
+
+                {summary.guardianKill && (() => {
+                  const gk = summary.guardianKill;
+                  const numLoc = lang === 'vi' ? 'vi-VN' : 'en-US';
+                  const parsedExp = gk.expCardId
+                    ? parseBuffCardId(gk.expCardId)
+                    : null;
+                  const expLabel = parsedExp
+                    ? getBuffCardName(lang, parsedExp.kind, parsedExp.tier)
+                    : t('guardian.result.rewardExpCard');
+                  const creditVoucher = gk.creditVoucherId
+                    ? getVoucherById(gk.creditVoucherId, adminConfig)
+                    : undefined;
+                  const creditLabel = creditVoucher
+                    ? `${t('guardian.result.rewardCreditCard')} (${creditVoucher.value.toLocaleString(numLoc)} CR)`
+                    : t('guardian.result.rewardCreditCard');
+                  const rows: Array<{ key: string; label: string; amount: string }> = [];
+                  if (gk.cr > 0) {
+                    rows.push({
+                      key: 'cr',
+                      label: t('guardian.result.rewardCr'),
+                      amount: `+${gk.cr.toLocaleString(numLoc)} CR`,
+                    });
+                  }
+                  if (gk.wp > 0) {
+                    rows.push({
+                      key: 'wp',
+                      label: t('guardian.result.rewardWp'),
+                      amount: `+${gk.wp.toLocaleString(numLoc)} WP`,
+                    });
+                  }
+                  if (gk.expCards > 0) {
+                    rows.push({
+                      key: 'expCards',
+                      label: expLabel,
+                      amount: `×${gk.expCards.toLocaleString(numLoc)}`,
+                    });
+                  }
+                  if (gk.creditCards > 0) {
+                    rows.push({
+                      key: 'creditCards',
+                      label: creditLabel,
+                      amount: `×${gk.creditCards.toLocaleString(numLoc)}`,
+                    });
+                  }
+                  if (gk.skillChestsActive > 0) {
+                    rows.push({
+                      key: 'skillChestsActive',
+                      label: t('guardian.result.rewardSkillChestActive'),
+                      amount: `×${gk.skillChestsActive.toLocaleString(numLoc)}`,
+                    });
+                  }
+                  if (gk.skillChestsPassive > 0) {
+                    rows.push({
+                      key: 'skillChestsPassive',
+                      label: t('guardian.result.rewardSkillChestPassive'),
+                      amount: `×${gk.skillChestsPassive.toLocaleString(numLoc)}`,
+                    });
+                  }
+                  return (
+                    <div
+                      data-testid="battle-result-guardian-reward"
+                      className="col-span-2 rounded border border-amber-400/50 bg-amber-500/10 p-2.5 sm:p-3 space-y-1.5 min-w-0"
+                    >
+                      <div className="text-[13px] font-bold text-amber-200 break-words">
+                        {t('guardian.result.killTitle', { name: gk.guardianName })}
+                      </div>
+                      {rows.length > 0 && (
+                        <ul className="space-y-1 text-[12px] font-mono-nums">
+                          {rows.map((r) => (
+                            <li
+                              key={r.key}
+                              className="flex items-center justify-between gap-2 text-slate-100"
+                            >
+                              <span className="truncate text-slate-300">{r.label}</span>
+                              <span className="font-semibold text-amber-300 whitespace-nowrap shrink-0">
+                                {r.amount}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                      {gk.skippedNames && gk.skippedNames.length > 0 && (
+                        <div className="text-[11px] text-slate-400 break-words">
+                          {t('guardian.result.rewardSkippedNote', {
+                            items: gk.skippedNames.join(', '),
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
 
                 <div className="rounded border border-slate-800 bg-[#090D14] p-2.5 sm:p-3">
                   <div className="text-[12px] text-slate-400">

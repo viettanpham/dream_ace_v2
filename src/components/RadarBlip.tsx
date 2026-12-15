@@ -1,4 +1,7 @@
 import { memo } from 'react';
+import { useI18n } from '../i18n';
+import type { CapitalGuardianOverlordModeId } from '../types/game';
+import { getGuardianModeAccentColor } from '../utils/guardianDisplay';
 import {
   getDiamondPoints,
   getFortressPoints,
@@ -13,6 +16,9 @@ export interface RadarBlipProps {
   shape: MarkerShapeKind;
   alive: boolean;
   isPlayer: boolean;
+  side?: 'ally' | 'enemy';
+  guardianMode?: CapitalGuardianOverlordModeId | null;
+  guardianModeLabel?: string | null;
   x: number;
   y: number;
   radius: number;
@@ -26,6 +32,7 @@ export interface RadarBlipProps {
   reducedMotion: boolean;
   shieldLabel: string;
   nameTagWidth: number;
+  onHover?: (unitId: string | null) => void;
   onTap: (unitId: string) => void;
 }
 
@@ -46,6 +53,9 @@ export const RadarBlip = memo(function RadarBlip({
   shape,
   alive,
   isPlayer,
+  side = 'enemy',
+  guardianMode = null,
+  guardianModeLabel = null,
   x,
   y,
   radius,
@@ -59,8 +69,10 @@ export const RadarBlip = memo(function RadarBlip({
   reducedMotion,
   shieldLabel,
   nameTagWidth,
+  onHover,
   onTap,
 }: RadarBlipProps) {
+  const { t } = useI18n();
   const titleText = `${name} · HP ${hp}/${maxHp} · ${shieldLabel} ${shield}/${maxShield}`;
 
   if (!alive) {
@@ -70,6 +82,7 @@ export const RadarBlip = memo(function RadarBlip({
         data-testid={`radar-blip-${id}`}
         data-unit-id={id}
         data-unit-down="true"
+        data-marker-shape={shape}
         data-visual-radius={radius}
         transform={`translate(${x}, ${y})`}
         opacity={0.5}
@@ -94,6 +107,9 @@ export const RadarBlip = memo(function RadarBlip({
   const hitSize = Math.max(24, radius * 2 + 6);
   const bracketOuter = radius + 4.5;
   const bracketArm = Math.max(3, Math.round(radius * 0.4));
+  const modeAccent = getGuardianModeAccentColor(guardianMode);
+  const guardianRingColor =
+    modeAccent ?? (side === 'ally' ? '#38bdf8' : '#f97316');
 
   return (
     <g
@@ -112,6 +128,10 @@ export const RadarBlip = memo(function RadarBlip({
       tabIndex={0}
       aria-label={titleText}
       onClick={() => onTap(id)}
+      onMouseEnter={onHover ? () => onHover(id) : undefined}
+      onMouseLeave={onHover ? () => onHover(null) : undefined}
+      onFocus={onHover ? () => onHover(id) : undefined}
+      onBlur={onHover ? () => onHover(null) : undefined}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
@@ -214,29 +234,88 @@ export const RadarBlip = memo(function RadarBlip({
           strokeLinejoin="miter"
         />
       )}
+      {shape === 'guardian' && (
+        <g data-testid={`radar-blip-shape-${id}`}>
+          <circle
+            data-testid={`radar-guardian-double-ring-outer-${id}`}
+            cx="0"
+            cy="0"
+            r={radius + 2.5}
+            fill="none"
+            stroke={guardianRingColor}
+            strokeWidth="1.8"
+          />
+          <circle
+            data-testid={`radar-guardian-double-ring-inner-${id}`}
+            cx="0"
+            cy="0"
+            r={radius}
+            fill={fill}
+            stroke={guardianRingColor}
+            strokeWidth="2.2"
+          />
+        </g>
+      )}
 
-      {isPlayer && (
-        <g transform={`translate(0, ${radius + 2})`}>
+      {shape === 'guardian' ? (
+        <g transform={`translate(0, ${radius + 4})`}>
           <rect
-            x={-nameTagWidth / 2}
+            x={-Math.max(36, nameTagWidth / 2)}
             y="0"
-            width={nameTagWidth}
-            height="10"
-            rx="2.5"
+            width={Math.max(72, nameTagWidth)}
+            height={guardianModeLabel ? '22' : '12'}
+            rx="3"
             fill="rgba(5, 10, 18, 0.92)"
           />
           <text
-            data-testid="radar-blip-player-name"
+            data-testid={`radar-guardian-label-${id}`}
             x="0"
-            y="7.6"
+            y="9"
             textAnchor="middle"
-            fontSize="8"
+            fontSize="8.5"
             fontWeight="700"
-            fill={isActor ? '#fef08a' : '#f1f5f9'}
+            fill="#f8fafc"
           >
-            {shortName}
+            {t('guardian.radarLabel')}
           </text>
+          {guardianModeLabel && (
+            <text
+              data-testid={`radar-guardian-mode-text-${id}`}
+              x="0"
+              y="19"
+              textAnchor="middle"
+              fontSize="7.5"
+              fontWeight="700"
+              fill={modeAccent ?? '#fde68a'}
+            >
+              {guardianModeLabel}
+            </text>
+          )}
         </g>
+      ) : (
+        isPlayer && (
+          <g transform={`translate(0, ${radius + 2})`}>
+            <rect
+              x={-nameTagWidth / 2}
+              y="0"
+              width={nameTagWidth}
+              height="10"
+              rx="2.5"
+              fill="rgba(5, 10, 18, 0.92)"
+            />
+            <text
+              data-testid="radar-blip-player-name"
+              x="0"
+              y="7.6"
+              textAnchor="middle"
+              fontSize="8"
+              fontWeight="700"
+              fill={isActor ? '#fef08a' : '#f1f5f9'}
+            >
+              {shortName}
+            </text>
+          </g>
+        )
       )}
     </g>
   );

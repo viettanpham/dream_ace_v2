@@ -112,6 +112,7 @@ import { BattleEventStrip } from './BattleEventStrip';
 import { BattleOverlays } from './BattleOverlays';
 import { BattlePlayerStatusBar } from './BattlePlayerStatusBar';
 import { BattleRadarView } from './BattleRadarView';
+import { GuardianBanner } from './GuardianBanner';
 import {
   BattleRadioDialog,
   countPendingRadioDecisions,
@@ -1951,6 +1952,11 @@ export function BattleScreen() {
         side={unit.side}
         isPlayer={unit.isPlayer}
         isBoss={Boolean(unit.isBoss)}
+        isGuardian={Boolean(unit.isGuardian)}
+        displayClassLabel={unit.displayClassLabel}
+        guardianAttackCount={unit.guardianAttackCount}
+        guardianOverlordMode={unit.guardianOverlordMode}
+        round={battle.round}
         alive={unit.alive}
         hp={unit.hp}
         maxHp={unit.derived.maxHp}
@@ -2024,6 +2030,7 @@ export function BattleScreen() {
         stageFxRole={stageFxRole}
         stageFxColor={stageFxRole === 'target' ? latestCardFxToneColor : null}
         stageFxKey={latestCardFx?.id ?? null}
+        round={battle.round}
         onSelect={
           isEnemy
             ? () => {
@@ -2298,6 +2305,15 @@ export function BattleScreen() {
               </div>
             );
           })()
+        ) : rowUnits.some((u) => u.isGuardian) && !compact ? (
+          <div
+            data-testid={`card-unit-grid-${side}-${row}`}
+            className="grid grid-cols-2 gap-1 min-w-0 items-stretch"
+          >
+            {[...rowUnits]
+              .sort((a, b) => Number(Boolean(b.isGuardian)) - Number(Boolean(a.isGuardian)))
+              .map((u) => renderCardUnit(u, compact, laneStatusRows[row]))}
+          </div>
         ) : (
           <div className="space-y-1 min-w-0">
             {rowUnits.map((u) => renderCardUnit(u, compact, laneStatusRows[row]))}
@@ -2679,6 +2695,10 @@ export function BattleScreen() {
               />
             </div>
           )}
+          <GuardianBanner
+            battle={battle}
+            capitalGuardianCfg={adminConfig?.capitalGuardian}
+          />
           {renderPlayerStatusBar(true)}
 
           {/* Safety Pause Notice (when Auto paused on Low HP / Boss / Elite) */}
@@ -3134,6 +3154,10 @@ export function BattleScreen() {
                   lang={lang}
                 />
               )}
+              <GuardianBanner
+                battle={battle}
+                capitalGuardianCfg={adminConfig?.capitalGuardian}
+              />
 
               {/* Player Own Ship Status Bar (directly under Balance of Power) */}
               {renderPlayerStatusBar(false)}

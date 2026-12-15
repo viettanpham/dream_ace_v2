@@ -44,6 +44,7 @@ import type {
   UnitBattleStats,
 } from '../types/game';
 import { buildLiveBattleProgress } from '../utils/combatLogFormat';
+import { getGuardianClassLabel } from '../utils/guardianDisplay';
 
 export type StatsTab = 'overview' | 'units' | 'charts';
 
@@ -148,6 +149,19 @@ export function BattleStatsModal({
     () => new Map(stats.units.map((u) => [u.unitId, u])),
     [stats.units]
   );
+
+  const combatUnitById = useMemo(
+    () => new Map((battle?.units ?? []).map((u) => [u.id, u])),
+    [battle?.units]
+  );
+
+  const getUnitClassLabel = (u: UnitBattleStats): string => {
+    const cu = combatUnitById.get(u.unitId);
+    if (cu?.isGuardian) {
+      return getGuardianClassLabel(cu, lang);
+    }
+    return getClassName(lang, u.classId);
+  };
 
   const sortedUnits = useMemo(() => {
     return [...stats.units].sort((a, b) => {
@@ -606,7 +620,7 @@ export function BattleStatsModal({
                                         {u.name}
                                       </div>
                                       <div className="text-[10px] text-slate-500">
-                                        {getClassName(lang, u.classId)}
+                                        {getUnitClassLabel(u)}
                                       </div>
                                     </div>
                                   </div>
@@ -1210,7 +1224,7 @@ export function BattleStatsModal({
                                       <span
                                         className="text-xs font-bold shrink-0"
                                         style={{ color: accent }}
-                                        title={getClassName(lang, u.classId)}
+                                        title={getUnitClassLabel(u)}
                                       >
                                         {getClassBadgeSymbol(u.classId)}
                                       </span>
@@ -1225,7 +1239,7 @@ export function BattleStatsModal({
                                           {u.name}
                                         </div>
                                         <div className="text-[10px] text-slate-500">
-                                          {getClassName(lang, u.classId)}
+                                          {getUnitClassLabel(u)}
                                         </div>
                                       </div>
                                     </div>
@@ -1402,9 +1416,8 @@ export function BattleStatsModal({
                           type="button"
                           onClick={() =>
                             setTooltipInfo(
-                              `${u.name}: ${val.toLocaleString()} (${getClassName(
-                                lang,
-                                u.classId
+                              `${u.name}: ${val.toLocaleString()} (${getUnitClassLabel(
+                                u
                               )})`
                             )
                           }

@@ -4,6 +4,10 @@ import { getStatusKey, isDebuffType } from '../data/statusEffects';
 import { getCatalogRowForStatus } from '../data/statusIconMap';
 import { getBaseBuffView } from '../engine/baseBuffs';
 import {
+  evaluateCapitalDefenseAtBattleStart,
+  sanitizeCapitalDefenseConfig,
+} from '../engine/capitalDefense';
+import {
   canSeeIntel,
   getBattleEnemyIntel,
   getEnemyIntelLevel,
@@ -1006,6 +1010,105 @@ export function PrestageDialog({
       />
     ) : null;
 
+  const capitalSector = getMapNodeById(battle.sectorId);
+  const capitalDefState = useMemo(() => {
+    if (battle.capitalDefense?.active) return battle.capitalDefense;
+    if (!capitalSector || capitalSector.baseType !== 'capital' || isPirateBattle) {
+      return null;
+    }
+    if (pilot && 'baseStates' in pilot && pilot.baseStates) {
+      return evaluateCapitalDefenseAtBattleStart({
+        pilot: pilot as PilotAccount,
+        sector: capitalSector,
+        kind: battleKind,
+        sourceId: battle.sourceId,
+        adminConfig,
+      });
+    }
+    return null;
+  }, [
+    battle.capitalDefense,
+    battle.sourceId,
+    battleKind,
+    capitalSector,
+    isPirateBattle,
+    pilot,
+    adminConfig,
+  ]);
+  const hasGuardianOnField = useMemo(
+    () => battle.units.some((u) => u.isGuardian),
+    [battle.units]
+  );
+  const capitalDefenseLineText = useMemo(() => {
+    if (
+      !capitalSector ||
+      capitalSector.baseType !== 'capital' ||
+      isPirateBattle
+    ) {
+      return null;
+    }
+    const isEnemyCapital =
+      (capitalDefState?.holderSide ?? (holderIsAlly ? 'ally' : 'enemy')) ===
+      'enemy';
+    const canSeeSteps = !isEnemyCapital || holderIntelLevel >= 1;
+    const stepLabels: string[] = [];
+    if (canSeeSteps && capitalDefState?.active) {
+      const capCfg = sanitizeCapitalDefenseConfig(adminConfig?.capitalDefense);
+      for (const step of capCfg.steps) {
+        if (!capitalDefState.activeStepIds.includes(step.id)) continue;
+        if (step.id === 'bao_dong_do') {
+          stepLabels.push(
+            lang === 'en' ? t('guardian.prestage.stepRedAlert') : step.nameVi
+          );
+        } else if (step.id === 'vien_binh') {
+          const count =
+            capitalDefState.royalSpawnedCount > 0
+              ? capitalDefState.royalSpawnedCount
+              : capitalDefState.royalExtraGear;
+          stepLabels.push(
+            count > 0
+              ? t('guardian.prestage.stepRoyalReinforce', { count })
+              : step.nameVi
+          );
+        } else if (step.id === 'tu_thu') {
+          stepLabels.push(
+            lang === 'en' ? t('guardian.prestage.stepLastStand') : step.nameVi
+          );
+        }
+      }
+    }
+    if (hasGuardianOnField) {
+      stepLabels.push(t('guardian.prestage.stepGuardian'));
+    }
+    if (stepLabels.length === 0) return null;
+    const capName =
+      getSectorName(lang, battle.sectorId) ||
+      capitalDefState?.capitalName ||
+      capitalSector.name;
+    return `${t('guardian.prestage.capitalPrefix', {
+      name: capName,
+    })} · ${stepLabels.join(' · ')}`;
+  }, [
+    adminConfig?.capitalDefense,
+    battle.sectorId,
+    capitalDefState,
+    capitalSector,
+    hasGuardianOnField,
+    holderIntelLevel,
+    holderIsAlly,
+    isPirateBattle,
+    lang,
+    t,
+  ]);
+  const prestageCapitalDefenseLine = capitalDefenseLineText ? (
+    <div
+      data-testid="prestage-capital-defense-line"
+      className="text-xs font-medium text-amber-200 whitespace-normal break-words pt-0.5 min-w-0"
+    >
+      {capitalDefenseLineText}
+    </div>
+  ) : null;
+
   if (isPhonePortrait) {
     return (
       <BottomSheet
@@ -1037,6 +1140,7 @@ export function PrestageDialog({
             {buffsHeaderText}
           </div>
           {prestageEventsBlock}
+          {prestageCapitalDefenseLine}
           {prestageNationBuffsLine}
           {forceCommitPanelBlock}
           {prestageBaseBuffsBlock}
@@ -1127,6 +1231,7 @@ export function PrestageDialog({
             </div>
           </div>
           {prestageEventsBlock}
+          {prestageCapitalDefenseLine}
           {prestageNationBuffsLine}
           {forceCommitPanelBlock}
           {prestageBaseBuffsBlock}
