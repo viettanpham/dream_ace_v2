@@ -581,6 +581,7 @@ import type {
   EquipValidationResult,
   FloatingPopup,
   ForceCommitManagerAutoConfig,
+  ForceCommitRow,
   ForceCommitRowId,
   GearTacticsProfile,
   InventoryFilterState,
@@ -897,6 +898,10 @@ interface GameStoreState {
     sectorId: string,
     rowId: ForceCommitRowId,
     pct: number
+  ) => void;
+  setBaseForceCommitRows: (
+    sectorId: string,
+    rows: Partial<Record<ForceCommitRowId, ForceCommitRow>> | null
   ) => void;
   transferCommanderToNation: (
     amount: number
@@ -4262,6 +4267,42 @@ export const useGameStore = create<GameStoreState>()(
           nextRawFc.fillPct = nextFillPct;
         } else {
           delete nextRawFc.fillPct;
+        }
+        const cleaned = sanitizeBaseForceCommit(nextRawFc);
+        const nextBaseState = { ...baseState };
+        if (cleaned) {
+          nextBaseState.forceCommit = cleaned;
+        } else {
+          delete nextBaseState.forceCommit;
+        }
+        set({
+          pilot: {
+            ...state.pilot,
+            baseStates: {
+              ...state.pilot.baseStates,
+              [sectorId]: nextBaseState,
+            },
+          },
+          hasSaveData: true,
+        });
+      },
+
+      setBaseForceCommitRows: (sectorId, rows) => {
+        const state = get();
+        const baseState = state.pilot.baseStates?.[sectorId];
+        if (!baseState || baseState.faction !== 'allied' || !baseState.life) {
+          return;
+        }
+        const prevFc = baseState.forceCommit ?? {};
+        const nextRawFc = { ...prevFc };
+        if (rows === null) {
+          delete nextRawFc.rows;
+          delete nextRawFc.setBy;
+          delete nextRawFc.managerShiftActive;
+        } else {
+          nextRawFc.rows = rows;
+          nextRawFc.setBy = 'commander';
+          delete nextRawFc.managerShiftActive;
         }
         const cleaned = sanitizeBaseForceCommit(nextRawFc);
         const nextBaseState = { ...baseState };

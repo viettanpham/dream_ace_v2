@@ -26,12 +26,21 @@ import { sanitizeNationConfig } from '../../engine/nationConfig';
 import { getSectorName, useI18n } from '../../i18n';
 import type { TranslationKey } from '../../i18n/en';
 import { useGameStore } from '../../store/useGameStore';
-import type { BaseLifeTraitDef, BaseLifeTraitEffects } from '../../types/game';
+import type {
+  BaseLifeTraitDef,
+  BaseLifeTraitEffects,
+  WorldNewsEntry,
+} from '../../types/game';
 import { formatWorldDuration } from '../../utils/worldClockView';
 import { registerBaseScreen } from '../MapView';
+import { NewsLineContent } from '../NewsLineContent';
+import { BaseActionsSection } from './BaseActionsSection';
 import { BaseBuffChip, BaseBuffList } from './BaseBuffList';
 import { BaseBuildingsTab } from './BaseBuildingsTab';
-import { BaseForcesTab } from './BaseForcesTab';
+import {
+  BaseForcesSection,
+  computeForcesPoolSummary,
+} from './BaseForcesSection';
 import {
   BaseHistoryChart,
   formatBaseFundSummary,
@@ -61,13 +70,51 @@ export type BaseScreenSectionId =
   | 'buffs'
   | 'fund'
   | 'overview_info'
-  | 'forces_old'
-  | 'buildings_old'
-  | 'missions_old';
+  | 'forces'
+  | 'buildings'
+  | 'actions'
+  | 'log';
+
+type BaseLogFilterId = 'all' | 'battle' | 'takeover' | 'auto' | 'building';
+
+const BASE_LOG_FILTERS: readonly BaseLogFilterId[] = [
+  'all',
+  'battle',
+  'takeover',
+  'auto',
+  'building',
+];
+
+function matchesBaseLogFilter(
+  entry: WorldNewsEntry,
+  filter: BaseLogFilterId
+): boolean {
+  switch (filter) {
+    case 'all':
+      return true;
+    case 'battle':
+      return (
+        entry.kind === 'skirmish' ||
+        entry.kind === 'raid' ||
+        entry.kind === 'guardian_killed'
+      );
+    case 'takeover':
+      return entry.kind === 'takeover' || entry.kind === 'capture';
+    case 'auto':
+      return (
+        entry.kind === 'mission' ||
+        entry.kind === 'managers' ||
+        Boolean(entry.params?.auto)
+      );
+    case 'building':
+      return entry.kind === 'building';
+  }
+}
 
 const DEFAULT_OPEN_SECTION_IDS: ReadonlySet<BaseScreenSectionId> = new Set([
   'active_ops',
-  'forces_old',
+  'forces',
+  'actions',
 ]);
 
 const TRAIT_NUMERIC_EFFECT_KEYS: readonly (keyof Omit<
@@ -126,6 +173,8 @@ export function BaseScreen() {
     readBaseSectionPrefs()
   );
   const [openTraitId, setOpenTraitId] = useState<string | null>(null);
+  const [showAllBuildings, setShowAllBuildings] = useState(false);
+  const [logFilter, setLogFilter] = useState<BaseLogFilterId>('all');
 
   useEffect(() => {
     registerBaseScreen(true);
@@ -148,6 +197,8 @@ export function BaseScreen() {
 
   useEffect(() => {
     setOpenTraitId(null);
+    setShowAllBuildings(false);
+    setLogFilter('all');
   }, [openBaseScreenId]);
 
   useEffect(() => {
@@ -262,6 +313,9 @@ export function BaseScreen() {
   const inProgressBuilding = life.buildings.find(
     (b) => b.doneDay !== null && b.doneDay !== undefined
   );
+  const runningAutoRunsCount = (pilot.autoRuns ?? []).filter(
+    (r) => r.sectorId === sector.id && r.round < r.rounds
+  ).length;
   const activeOpsItems: string[] = [];
   if (baseState.underAttack) {
     activeOpsItems.push(t('baseScreen.v2.activeOps.underAttack'));
@@ -277,6 +331,11 @@ export function BaseScreen() {
   if (activeAutoCount > 0) {
     activeOpsItems.push(
       t('baseScreen.v2.activeOps.autoCount', { count: activeAutoCount })
+    );
+  }
+  if (runningAutoRunsCount > 0) {
+    activeOpsItems.push(
+      t('baseScreen.v2.ops.runningAutoHeading', { count: runningAutoRunsCount })
     );
   }
   if (inProgressBuilding) {
@@ -298,6 +357,7 @@ export function BaseScreen() {
     );
   }
   const hasActiveOps = activeOpsItems.length > 0;
+  const showActiveOpsSection = hasActiveOps || baseLifeCfg.switches.missions;
 
   // Manager summary
   const nationCfg = sanitizeNationConfig(adminConfig.nation);
@@ -380,22 +440,48 @@ export function BaseScreen() {
     newsCount: Math.min(5, baseNewsCount),
   });
 
-  // Legacy summaries
-  const garrisonReady = Math.max(0, Math.floor(life.garrison.ready));
-  const garrisonRepairing = (life.garrison.damagedUntil ?? []).length;
-  const forcesSummary = `${garrisonReady} (${garrisonRepairing})`;
+  // Forces pool summary
+  const forcesPool = computeForcesPoolSummary(
+    sector,
+    life,
+    Math.floor(rawWorldDay),
+    adminConfig
+  );
+  const forcesSummary = t('baseScreen.v2.forces.summary', {
+    ready: forcesPool.ready,
+    mission: forcesPool.mission,
+    repair: forcesPool.repairing,
+    spare: forcesPool.spare,
+  });
 
   const visibleSectionIds: BaseScreenSectionId[] = [
-    ...(hasActiveOps ? (['active_ops'] as const) : []),
+    ...(showActiveOpsSection ? (['active_ops'] as const) : []),
     'manager',
     'history',
     'buffs',
     'fund',
     'overview_info',
-    'forces_old',
-    'buildings_old',
-    ...(baseLifeCfg.switches.missions ? (['missions_old'] as const) : []),
+    'forces',
+    'buildings',
+    'actions',
+    'log',
   ];
+
+  // Base log entries sorted newest first
+  const allBaseLogsNewest = (pilot.worldNews ?? [])
+    .map((entry, idx) => ({ entry, idx }))
+    .filter(
+      ({ entry }) =>
+        entry.sectorId === sector.id || entry.otherId === sector.id
+    )
+    .sort((a, b) => {
+      if (b.entry.day !== a.entry.day) return b.entry.day - a.entry.day;
+      return b.idx - a.idx;
+    })
+    .map(({ entry }) => entry);
+  const filteredBaseLogs = allBaseLogsNewest.filter((entry) =>
+    matchesBaseLogFilter(entry, logFilter)
+  );
 
   const isSectionOpen = (id: BaseScreenSectionId): boolean => {
     const saved = sectionPrefs[id];
@@ -668,26 +754,41 @@ export function BaseScreen() {
             </button>
           </div>
 
-          {/* 1. Nhiệm vụ / trận đang chạy (conditional, default open when any) */}
-          {hasActiveOps && (
+          {/* 1. Nhiệm vụ / trận đang chạy */}
+          {showActiveOpsSection && (
             <BaseSection
               id="active_ops"
               title={t('baseScreen.v2.section.activeOps')}
-              summary={activeOpsItems[0]}
+              summary={
+                activeOpsItems[0] ?? t('baseScreen.v2.ops.summaryNone')
+              }
               isOpen={isSectionOpen('active_ops')}
               onToggle={() => handleToggleSection('active_ops')}
               tone={0}
             >
-              <ul className="space-y-1.5 text-xs text-slate-200">
-                {activeOpsItems.map((line, i) => (
-                  <li
-                    key={i}
-                    className="rounded border border-slate-800/80 bg-[#090E18] px-2.5 py-1.5 break-words"
-                  >
-                    {line}
-                  </li>
-                ))}
-              </ul>
+              <div className="space-y-3 min-w-0">
+                {activeOpsItems.length > 0 && (
+                  <ul className="space-y-1.5 text-xs text-slate-200">
+                    {activeOpsItems.map((line, i) => (
+                      <li
+                        key={i}
+                        className="rounded border border-slate-800/80 bg-[#090E18] px-2.5 py-1.5 break-words"
+                      >
+                        {line}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {baseLifeCfg.switches.missions && (
+                  <BaseMissionsTab
+                    sector={sector}
+                    baseState={baseState}
+                    life={life}
+                    pilot={pilot}
+                    adminConfig={adminConfig}
+                  />
+                )}
+              </div>
             </BaseSection>
           )}
 
@@ -778,16 +879,16 @@ export function BaseScreen() {
             />
           </BaseSection>
 
-          {/* 7. Lực lượng (cũ) — default open */}
+          {/* 7. Lực lượng — default open */}
           <BaseSection
-            id="forces_old"
-            title={t('baseScreen.v2.section.forcesOld')}
+            id="forces"
+            title={t('baseScreen.v2.section.forces')}
             summary={forcesSummary}
-            isOpen={isSectionOpen('forces_old')}
-            onToggle={() => handleToggleSection('forces_old')}
+            isOpen={isSectionOpen('forces')}
+            onToggle={() => handleToggleSection('forces')}
             tone={2}
           >
-            <BaseForcesTab
+            <BaseForcesSection
               sector={sector}
               baseState={baseState}
               life={life}
@@ -798,41 +899,204 @@ export function BaseScreen() {
 
           {/* 8. Công trình */}
           <BaseSection
-            id="buildings_old"
+            id="buildings"
             title={t('baseScreen.v2.section.buildings')}
             summary={`${usedBuildSlotsCount(life)}/${totalBuildSlotsLabel(life, baseLifeCfg, sector.baseType)}`}
-            isOpen={isSectionOpen('buildings_old')}
-            onToggle={() => handleToggleSection('buildings_old')}
+            isOpen={isSectionOpen('buildings')}
+            onToggle={() => handleToggleSection('buildings')}
             tone={3}
           >
-            <BaseBuildingsTab
+            <div className="space-y-3 min-w-0">
+              <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+                <ul
+                  data-testid="base-buildings-summary-list"
+                  className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 w-full min-w-0"
+                >
+                  {buildingCatalog
+                    .filter((def) =>
+                      sector.baseType === 'capital'
+                        ? !def.notForCapital
+                        : !def.capitalOnly
+                    )
+                    .map((def) => {
+                      const inst = life.buildings.find((b) => b.id === def.id);
+                      const curLevel = inst?.level ?? 0;
+                      const maxLevel = def.maxLevel;
+                      const name = lang === 'en' ? def.nameEn : def.nameVi;
+                      const isRunning =
+                        inst?.doneDay !== null && inst?.doneDay !== undefined;
+                      const nextLevel = Math.min(maxLevel, curLevel + 1);
+                      const requiredMk = Math.max(
+                        0,
+                        Math.ceil(nextLevel / 3) - 1
+                      );
+                      const isMkLocked =
+                        !isRunning && curLevel < maxLevel && requiredMk > baseMk;
+                      let line: string;
+                      if (isRunning && inst) {
+                        const remDays = Math.max(
+                          0,
+                          (inst.doneDay ?? rawWorldDay) - rawWorldDay
+                        );
+                        line = t('baseScreen.v2.buildings.summaryLineActive', {
+                          name,
+                          level: curLevel,
+                          max: maxLevel,
+                          duration: formatWorldDuration(remDays, lang),
+                        });
+                      } else if (isMkLocked) {
+                        line = t('baseScreen.v2.buildings.summaryLineLocked', {
+                          name,
+                          level: curLevel,
+                          max: maxLevel,
+                          mk: formatMkLabel(requiredMk),
+                        });
+                      } else {
+                        line = t('baseScreen.v2.buildings.summaryLineOk', {
+                          name,
+                          level: curLevel,
+                          max: maxLevel,
+                        });
+                      }
+                      return (
+                        <li
+                          key={def.id}
+                          data-testid={`base-building-summary-${def.id}`}
+                          className={`rounded border px-2.5 py-1.5 text-xs font-mono-nums break-words ${
+                            isRunning
+                              ? 'border-amber-500/40 bg-amber-500/10 text-amber-100'
+                              : isMkLocked
+                                ? 'border-slate-800 bg-[#090E18] text-slate-400'
+                                : 'border-slate-800 bg-[#090E18] text-slate-200'
+                          }`}
+                        >
+                          {line}
+                        </li>
+                      );
+                    })}
+                </ul>
+                <button
+                  type="button"
+                  data-testid="base-buildings-toggle-all"
+                  aria-expanded={showAllBuildings}
+                  onClick={() => setShowAllBuildings((prev) => !prev)}
+                  className="min-h-[44px] sm:min-h-[36px] px-3.5 py-1.5 rounded border border-teal-500/50 bg-teal-500/15 hover:bg-teal-500/25 text-teal-100 text-xs font-semibold cursor-pointer"
+                >
+                  {t(
+                    showAllBuildings
+                      ? 'baseScreen.v2.buildings.hideAllBtn'
+                      : 'baseScreen.v2.buildings.showAllBtn'
+                  )}
+                </button>
+              </div>
+
+              {showAllBuildings && (
+                <div data-testid="base-buildings-full" className="pt-2 border-t border-slate-800/80 min-w-0">
+                  <BaseBuildingsTab
+                    sector={sector}
+                    baseState={baseState}
+                    life={life}
+                    pilot={pilot}
+                    adminConfig={adminConfig}
+                  />
+                </div>
+              )}
+            </div>
+          </BaseSection>
+
+          {/* 9. Hành động căn cứ / quốc gia */}
+          <BaseSection
+            id="actions"
+            title={t('baseScreen.v2.section.actions')}
+            summary={t('baseScreen.v2.actions.summary')}
+            isOpen={isSectionOpen('actions')}
+            onToggle={() => handleToggleSection('actions')}
+            tone={0}
+          >
+            <BaseActionsSection
               sector={sector}
               baseState={baseState}
               life={life}
               pilot={pilot}
               adminConfig={adminConfig}
+              onFocusOps={() => {
+                setSectionPrefs((prev) => {
+                  const next: BaseSectionPrefs = { ...prev, active_ops: true };
+                  writeBaseSectionPrefs(next);
+                  return next;
+                });
+              }}
             />
           </BaseSection>
 
-          {/* 9. Nhiệm vụ */}
-          {baseLifeCfg.switches.missions && (
-            <BaseSection
-              id="missions_old"
-              title={t('baseScreen.v2.section.missions')}
-              summary={activeAutoCount > 0 ? t('baseScreen.v2.activeOps.autoCount', { count: activeAutoCount }) : ''}
-              isOpen={isSectionOpen('missions_old')}
-              onToggle={() => handleToggleSection('missions_old')}
-              tone={0}
-            >
-              <BaseMissionsTab
-                sector={sector}
-                baseState={baseState}
-                life={life}
-                pilot={pilot}
-                adminConfig={adminConfig}
-              />
-            </BaseSection>
-          )}
+          {/* 10. Log căn cứ */}
+          <BaseSection
+            id="log"
+            title={t('baseScreen.v2.section.log')}
+            summary={t('baseScreen.v2.log.summary', {
+              count: allBaseLogsNewest.length,
+            })}
+            isOpen={isSectionOpen('log')}
+            onToggle={() => handleToggleSection('log')}
+            tone={1}
+          >
+            <div data-testid="base-log-section" className="space-y-3 min-w-0">
+              <div
+                data-testid="base-log-filters"
+                className="flex flex-wrap gap-1.5 min-w-0"
+              >
+                {BASE_LOG_FILTERS.map((filterId) => {
+                  const active = logFilter === filterId;
+                  return (
+                    <button
+                      key={filterId}
+                      type="button"
+                      aria-pressed={active}
+                      data-testid={`base-log-filter-${filterId}`}
+                      onClick={() => setLogFilter(filterId)}
+                      className={`min-h-[44px] sm:min-h-[34px] px-3 py-1 rounded border text-xs font-semibold cursor-pointer transition-colors ${
+                        active
+                          ? 'border-slate-300 bg-slate-800 text-slate-100'
+                          : 'border-slate-800 bg-slate-900 text-slate-400 hover:border-slate-700'
+                      }`}
+                    >
+                      {t(`baseScreen.v2.log.filter.${filterId}` as TranslationKey)}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {filteredBaseLogs.length === 0 ? (
+                <p
+                  data-testid="base-log-empty"
+                  className="text-xs text-slate-400"
+                >
+                  {t('baseScreen.v2.log.empty')}
+                </p>
+              ) : (
+                <ul
+                  data-testid="base-log-list"
+                  className="space-y-1.5 min-w-0"
+                >
+                  {filteredBaseLogs.map((entry, idx) => (
+                    <li
+                      key={`${entry.day}-${entry.kind}-${entry.sectorId}-${idx}`}
+                      data-testid={`base-log-item-${idx}`}
+                      className="min-h-[44px] sm:min-h-0 flex items-center text-xs text-slate-200 leading-relaxed rounded border border-slate-800/80 bg-[#090E18] px-2.5 py-2 break-words min-w-0"
+                    >
+                      <NewsLineContent
+                        entry={entry}
+                        bands={baseLifeCfg.security.bands}
+                        lang={lang}
+                        t={t}
+                        worldTime={adminConfig?.worldTime}
+                      />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </BaseSection>
         </div>
       </main>
     </div>

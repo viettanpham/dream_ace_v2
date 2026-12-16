@@ -14,6 +14,7 @@ export interface BaseAidDialogProps {
   sectorId: string;
   onClose: () => void;
   onSuccess?: (message: string) => void;
+  zClassName?: string;
 }
 
 function normalizeAidAmount(raw: number | null): number {
@@ -25,6 +26,7 @@ export function BaseAidDialog({
   sectorId,
   onClose,
   onSuccess,
+  zClassName = 'z-40',
 }: BaseAidDialogProps) {
   const { lang, t } = useI18n();
   const pilot = useGameStore((s) => s.pilot);
@@ -87,7 +89,7 @@ export function BaseAidDialog({
 
   return (
     <div
-      className="fixed inset-0 z-40 bg-black/75 flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-x-hidden"
+      className={`fixed inset-0 ${zClassName} bg-black/75 flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-x-hidden`}
       role="dialog"
       aria-modal="true"
       aria-labelledby="base-aid-title"

@@ -1,6 +1,7 @@
 import { Crosshair, Eye, Rocket, Shield, Truck } from 'lucide-react';
 import { useState } from 'react';
 import {
+  getAutoRunView,
   sanitizeAutoMissionsConfig,
   sanitizeBaseAutoOrders,
   WORLD_MONTH_DAYS_FOR_AUTO_ORDER,
@@ -89,6 +90,8 @@ export function BaseMissionsTab({
   const doScoutMission = useGameStore((s) => s.doScoutMission);
   const openBaseScreen = useGameStore((s) => s.openBaseScreen);
   const setAutoOrder = useGameStore((s) => s.setAutoOrder);
+  const startAutoRun = useGameStore((s) => s.startAutoRun);
+  const joinAutoRun = useGameStore((s) => s.joinAutoRun);
 
   const [resultMsg, setResultMsg] = useState<ActionFeedback | null>(null);
   const [selectedMonthsByKind, setSelectedMonthsByKind] = useState<
@@ -187,6 +190,35 @@ export function BaseMissionsTab({
     }
   };
 
+  const runningAutoRuns = getAutoRunView(pilot, sector.id).filter(
+    (r) => r.round < r.rounds
+  );
+
+  const handleAutoDispatchMission = (mission: BaseMission) => {
+    const res = startAutoRun({
+      kind: 'mission',
+      sectorId: sector.id,
+      sourceId: mission.id,
+    });
+    if (res.ok) {
+      setResultMsg({
+        ok: true,
+        text: t('baseScreen.v2.ops.autoDispatchDone', {
+          kind: t(`baseScreen.missions.kind.${mission.kind}` as TranslationKey),
+        }),
+      });
+    } else {
+      setResultMsg({
+        ok: false,
+        text: t('baseScreen.v2.ops.autoDispatchFail', {
+          reason: t(
+            `map.autoRun.reason.${res.reason ?? 'no_ready_gear'}` as TranslationKey
+          ),
+        }),
+      });
+    }
+  };
+
   return (
     <div data-testid="base-missions-tab" className="space-y-4 min-w-0">
       <div className="rounded-lg border border-slate-800 bg-[#0D1320] p-3 sm:p-4 flex flex-wrap items-center justify-between gap-2 min-w-0">
@@ -200,6 +232,52 @@ export function BaseMissionsTab({
           })}
         </span>
       </div>
+
+      {runningAutoRuns.length > 0 && (
+        <section
+          data-testid="base-missions-running-auto"
+          className="rounded-lg border border-amber-500/40 bg-[#0D1320] p-3 sm:p-4 space-y-2 min-w-0"
+        >
+          <h2 className="text-xs font-bold uppercase tracking-wider text-amber-200">
+            {t('baseScreen.v2.ops.runningAutoHeading', {
+              count: runningAutoRuns.length,
+            })}
+          </h2>
+          <div className="space-y-2 min-w-0">
+            {runningAutoRuns.map((run) => (
+              <div
+                key={run.id}
+                data-testid={`base-running-autorun-row-${run.id}`}
+                className="flex flex-wrap items-center justify-between gap-2 rounded border border-slate-800 bg-slate-950/75 px-3 py-2 text-xs min-w-0"
+              >
+                <span className="text-slate-100 font-mono-nums break-words min-w-0">
+                  {t('baseScreen.v2.ops.runningAutoLine', {
+                    kind: t(`map.autoRun.kind.${run.kind}` as TranslationKey),
+                    round: run.round,
+                    rounds: run.rounds,
+                    our: run.ourLeft,
+                    ourStart: run.ourStart,
+                    enemy: run.enemyLeft,
+                    enemyStart: run.enemyStart,
+                  })}
+                </span>
+                <button
+                  type="button"
+                  data-testid={`base-running-autorun-join-${run.id}`}
+                  onClick={() => {
+                    joinAutoRun(run.id);
+                    openBaseScreen(null);
+                  }}
+                  className="min-h-[44px] sm:min-h-[36px] px-3 rounded bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
+                >
+                  <Rocket className="w-3.5 h-3.5 shrink-0" />
+                  <span>{t('baseScreen.v2.ops.deployAutoRunBtn')}</span>
+                </button>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {autoMissionsCfg.switchOn && (() => {
         const activeOrderKinds = (['patrol', 'pirate'] as const).filter(
@@ -484,15 +562,27 @@ export function BaseMissionsTab({
                       )}
                     </>
                   ) : (
-                    <button
-                      type="button"
-                      data-testid={`base-mission-action-${mission.id}`}
-                      onClick={() => handleDeployMission(mission.id)}
-                      className="min-h-[44px] px-3.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer w-full sm:w-auto self-start"
-                    >
-                      <Rocket className="w-3.5 h-3.5 shrink-0" />
-                      <span>{t('baseScreen.missions.deployBtn')}</span>
-                    </button>
+                    <div className="flex flex-wrap items-center gap-2 min-w-0">
+                      <button
+                        type="button"
+                        data-testid={`base-mission-action-${mission.id}`}
+                        onClick={() => handleDeployMission(mission.id)}
+                        className="min-h-[44px] px-3.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                      >
+                        <Rocket className="w-3.5 h-3.5 shrink-0" />
+                        <span>{t('baseScreen.missions.deployBtn')}</span>
+                      </button>
+                      {autoMissionsCfg.switchOn && (
+                        <button
+                          type="button"
+                          data-testid={`base-mission-auto-${mission.id}`}
+                          onClick={() => handleAutoDispatchMission(mission)}
+                          className="min-h-[44px] px-3 rounded-lg border border-slate-600 bg-slate-800 hover:bg-slate-700 text-slate-100 font-bold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                        >
+                          <span>{t('baseScreen.v2.ops.autoDispatchBtn')}</span>
+                        </button>
+                      )}
+                    </div>
                   )}
                 </div>
               </div>
