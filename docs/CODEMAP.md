@@ -1650,3 +1650,6 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/engine/autoMissions.ts — CAPITAL-1a forwarded `mkFloor`/`capitalScaled` into `getBaseModifiers` calls
 - src/store/useGameStore.ts — CAPITAL-1a added `applyCapitalScaleToCurrentWorld()` store action
 - src/engine/__tests__/capitalScale1a.test.ts — CAPITAL-1a NEW 6 tests (scaled new-world capital + skill #19 built level, legacy capital unchanged, Khu dân cư +60% + % effects unchanged, chi viện unscaled keep threshold, fleets ceiling vs reserve, sparse `pickRandomPoolIndices`)
+
+- src/engine/__tests__/testCapitalScaleHelper.ts — CAPITAL-1a-FIX shared test helper (`withoutCapitalScaleConfig`, `withoutCapitalScaleAdmin`, `unscaleCapitalLives`)
+- src/engine/__tests__/fleetsBr18a.test.ts — CAPITAL-1a-FIX updated test (a) to pass `withoutCapitalScaleConfig()` into `initBaseLife` for legacy MK-1 pool/reserve assertion

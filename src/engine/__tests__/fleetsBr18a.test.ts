@@ -3,6 +3,7 @@ import { getMapNodes } from '../../data/maps';
 import { ALLY_PILOT_POOL } from '../../data/pilots';
 import type { PilotAccount } from '../../types/game';
 import { initBaseLife } from '../baseLife';
+import { withoutCapitalScaleConfig } from './testCapitalScaleHelper';
 import { createInitialBattleState } from '../combatInit';
 import {
   changeFlagship,
@@ -87,7 +88,7 @@ describe('BR-18a: VSS regular fleets', () => {
     expect(enemyPoolMk0).toMatchObject({ cap: 100, inFleets: 100, reserve: 0, capitalMk: 0 });
 
     // Upgrade allied capital to MK-I (baseLevel >= 10 and mo_rong level >= 1)
-    const pilotWithLife = initBaseLife(pilot);
+    const pilotWithLife = initBaseLife(pilot, withoutCapitalScaleConfig());
     const capState = pilotWithLife.baseStates[allyCapital!];
     const mk1Pilot: PilotAccount = {
       ...pilotWithLife,
