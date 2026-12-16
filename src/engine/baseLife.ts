@@ -6,9 +6,12 @@ import type {
   BaseBuffsConfig,
   BaseCaptureConfig,
   BaseFaction,
+  BaseHistoryDayPoint,
+  BaseHistoryMonthPoint,
   BaseLifeBuildingState,
   BaseLifeConfig,
   BaseLifeGarrisonState,
+  BaseLifeHistory,
   BaseLifeLastPopMonth,
   BaseLifePopMonthCounters,
   BaseLifePopSituationKey,
@@ -41,7 +44,10 @@ import {
   checkDailyCapitalGuardTrigger,
   getSupportRecruitCostPct,
 } from './nationBuffs';
-import { resolveClashesForDay } from './baseClashes';
+import {
+  computeBaseSiegePctForHistory,
+  resolveClashesForDay,
+} from './baseClashes';
 import { tryAutoRefillBaseGarrison } from './baseEconomy';
 import {
   refreshBaseEffects,
@@ -242,6 +248,119 @@ function sanitizeBaseMissions(raw: unknown): BaseMission[] | undefined {
     });
   }
   return out.length > 0 ? out : undefined;
+}
+
+export const BASE_HISTORY_DAYS_CAP = 30;
+export const BASE_HISTORY_MONTHS_CAP = 6;
+
+export function sanitizeBaseLifeHistory(
+  raw: unknown
+): BaseLifeHistory | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const src = raw as Partial<BaseLifeHistory>;
+  const dayMap = new Map<number, BaseHistoryDayPoint>();
+  if (Array.isArray(src.days)) {
+    for (const item of src.days) {
+      if (!item || typeof item !== 'object') continue;
+      const p = item as Partial<BaseHistoryDayPoint>;
+      if (
+        typeof p.day !== 'number' ||
+        !Number.isFinite(p.day) ||
+        p.day < 0 ||
+        typeof p.hpPct !== 'number' ||
+        !Number.isFinite(p.hpPct) ||
+        typeof p.shieldPct !== 'number' ||
+        !Number.isFinite(p.shieldPct)
+      ) {
+        continue;
+      }
+      const day = Math.floor(p.day);
+      dayMap.set(day, {
+        day,
+        hpPct: round2(clamp(p.hpPct, 0, 100)),
+        shieldPct: round2(clamp(p.shieldPct, 0, 100)),
+      });
+    }
+  }
+  const days = Array.from(dayMap.values())
+    .sort((a, b) => a.day - b.day)
+    .slice(-BASE_HISTORY_DAYS_CAP);
+
+  const monthMap = new Map<number, BaseHistoryMonthPoint>();
+  if (Array.isArray(src.months)) {
+    for (const item of src.months) {
+      if (!item || typeof item !== 'object') continue;
+      const p = item as Partial<BaseHistoryMonthPoint>;
+      if (
+        typeof p.month !== 'number' ||
+        !Number.isFinite(p.month) ||
+        p.month < 1
+      ) {
+        continue;
+      }
+      const month = Math.floor(p.month);
+      const crIn =
+        typeof p.crIn === 'number' && Number.isFinite(p.crIn)
+          ? Math.max(0, Math.round(p.crIn))
+          : 0;
+      const crOut =
+        typeof p.crOut === 'number' && Number.isFinite(p.crOut)
+          ? Math.max(0, Math.round(p.crOut))
+          : 0;
+      const wpIn =
+        typeof p.wpIn === 'number' && Number.isFinite(p.wpIn)
+          ? Math.max(0, Math.round(p.wpIn))
+          : 0;
+      monthMap.set(month, { month, crIn, crOut, wpIn });
+    }
+  }
+  const months = Array.from(monthMap.values())
+    .sort((a, b) => a.month - b.month)
+    .slice(-BASE_HISTORY_MONTHS_CAP);
+
+  if (days.length === 0 && months.length === 0) return undefined;
+  return { days, months };
+}
+
+export function appendBaseHistoryDay(
+  prev: BaseLifeHistory | undefined,
+  point: BaseHistoryDayPoint
+): BaseLifeHistory {
+  const safeDay = Math.max(0, Math.floor(point.day));
+  const nextPoint: BaseHistoryDayPoint = {
+    day: safeDay,
+    hpPct: round2(clamp(point.hpPct, 0, 100)),
+    shieldPct: round2(clamp(point.shieldPct, 0, 100)),
+  };
+  const existing = Array.isArray(prev?.days) ? prev!.days : [];
+  const filtered = existing.filter((d) => d.day !== safeDay);
+  filtered.push(nextPoint);
+  filtered.sort((a, b) => a.day - b.day);
+  return {
+    days: filtered.slice(-BASE_HISTORY_DAYS_CAP),
+    months: Array.isArray(prev?.months) ? prev!.months : [],
+  };
+}
+
+export function appendBaseHistoryMonth(
+  prev: BaseLifeHistory | undefined,
+  point: BaseHistoryMonthPoint
+): BaseLifeHistory {
+  const safeMonth = Math.max(1, Math.floor(point.month));
+  const nextPoint: BaseHistoryMonthPoint = {
+    month: safeMonth,
+    crIn: Math.max(0, Math.round(point.crIn)),
+    crOut: Math.max(0, Math.round(point.crOut)),
+    wpIn: Math.max(0, Math.round(point.wpIn)),
+  };
+  const existing = Array.isArray(prev?.months) ? prev!.months : [];
+  const filtered = existing.filter((m) => m.month !== safeMonth);
+  filtered.push(nextPoint);
+  filtered.sort((a, b) => a.month - b.month);
+  return {
+    days: Array.isArray(prev?.days) ? prev!.days : [],
+    months: filtered.slice(-BASE_HISTORY_MONTHS_CAP),
+  };
 }
 
 export function sanitizeBaseLifeState(
@@ -474,6 +593,10 @@ export function sanitizeBaseLifeState(
     ...(intelUntil !== undefined ? { intelUntil } : {}),
     ...(intelLv2Until !== undefined ? { intelLv2Until } : {}),
     ...(effectRows !== undefined ? { effectRows } : {}),
+    ...(() => {
+      const cleanHistory = sanitizeBaseLifeHistory(src.history);
+      return cleanHistory ? { history: cleanHistory } : {};
+    })(),
   };
 }
 
@@ -2031,9 +2154,43 @@ export function runLifeUpdate(
     safeDay
   );
 
-  const finalPilot = cfg.switches.missions
+  const postMissionPilot = cfg.switches.missions
     ? refreshBaseMissionsForDay(autoRes.pilot, cfg, safeDay, rng)
     : autoRes.pilot;
+
+  // BR-23: Record daily HP% & Shield% history snapshot (last 30 days, both factions)
+  let historyUpdatedStates: Record<string, BaseRuntimeState> | null = null;
+  for (const node of getMapNodes()) {
+    const st = postMissionPilot.baseStates?.[node.id];
+    if (!st?.life) continue;
+    const fac = getSectorFaction(postMissionPilot, node.id);
+    if (fac !== 'allied' && fac !== 'hostile') continue;
+    const pct = computeBaseSiegePctForHistory(
+      st,
+      node.baseType,
+      baseSiegeCfg,
+      cfg,
+      baseTypesCfg,
+      node.baseTypeVariant
+    );
+    if (!historyUpdatedStates) {
+      historyUpdatedStates = { ...postMissionPilot.baseStates };
+    }
+    historyUpdatedStates[node.id] = {
+      ...st,
+      life: {
+        ...st.life,
+        history: appendBaseHistoryDay(st.life.history, {
+          day: safeDay,
+          hpPct: pct.hpPct,
+          shieldPct: pct.shieldPct,
+        }),
+      },
+    };
+  }
+  const finalPilot: PilotAccount = historyUpdatedStates
+    ? { ...postMissionPilot, baseStates: historyUpdatedStates }
+    : postMissionPilot;
 
   const combinedDayNews =
     clashRes.news.length > 0 || autoRes.news.length > 0

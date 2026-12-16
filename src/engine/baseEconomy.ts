@@ -67,6 +67,12 @@ export interface PendingSubsidyInboxDraft {
   councilAmount: number;
 }
 
+export interface BaseMonthlyHistoryDelta {
+  crIn: number;
+  crOut: number;
+  wpIn: number;
+}
+
 export interface MonthlyBaseEconomyResult {
   baseStates: Record<string, BaseRuntimeState>;
   nationFund: number;
@@ -83,6 +89,7 @@ export interface MonthlyBaseEconomyResult {
   ledgerEntries?: NationLedgerEntry[];
   pendingSubsidyItems?: PendingSubsidyInboxDraft[];
   nationFundMonthStart?: number;
+  perBaseHistory?: Record<string, BaseMonthlyHistoryDelta>;
 }
 
 function clamp(n: number, min: number, max: number): number {
@@ -584,11 +591,21 @@ export function applyMonthlyBaseEconomy(
   const nextBaseStates: Record<string, BaseRuntimeState> = {
     ...postTickBaseStates,
   };
+  const perBaseHistory: Record<string, BaseMonthlyHistoryDelta> = {};
+  const ensureHist = (sectorId: string): BaseMonthlyHistoryDelta => {
+    if (!perBaseHistory[sectorId]) {
+      perBaseHistory[sectorId] = { crIn: 0, crOut: 0, wpIn: 0 };
+    }
+    return perBaseHistory[sectorId];
+  };
 
   // Apply base shares to life.fund
   for (const [sectorId, share] of Object.entries(split.perBaseFundCredit)) {
     const cur = nextBaseStates[sectorId];
     if (!cur || !cur.life) continue;
+    if (share > 0) {
+      ensureHist(sectorId).crIn += Math.round(share);
+    }
     nextBaseStates[sectorId] = {
       ...cur,
       life: {
@@ -666,6 +683,7 @@ export function applyMonthlyBaseEconomy(
         perBaseNationWp[sector.id] = (perBaseNationWp[sector.id] ?? 0) + taxWp;
       }
       if (baseWp > 0) {
+        ensureHist(sector.id).wpIn += Math.round(baseWp);
         nextBaseStates[sector.id] = {
           ...cur,
           life: {
@@ -745,6 +763,7 @@ export function applyMonthlyBaseEconomy(
 
     if (life.fund >= upkeep) {
       upkeepPaid += upkeep;
+      ensureHist(sector.id).crOut += upkeep;
       nextBaseStates[sector.id] = {
         ...cur,
         life: {
@@ -766,6 +785,7 @@ export function applyMonthlyBaseEconomy(
       if (useWp > 0) {
         const gainedCr = useWp * wpRate;
         availableFund += gainedCr;
+        ensureHist(sector.id).crIn += gainedCr;
         curLife = {
           ...curLife,
           fund: availableFund,
@@ -786,6 +806,7 @@ export function applyMonthlyBaseEconomy(
 
     if (availableFund >= upkeep) {
       upkeepPaid += upkeep;
+      ensureHist(sector.id).crOut += upkeep;
       nextBaseStates[sector.id] = {
         ...cur,
         life: {
@@ -812,6 +833,8 @@ export function applyMonthlyBaseEconomy(
           isFrontlineForFaction(frontCheckPilot, sector.id, 'allied')
             ? Math.round(deficit * (alliedFrontFundPct / 100))
             : 0;
+        ensureHist(sector.id).crIn += deficit + frontBonus;
+        ensureHist(sector.id).crOut += availableFund + deficit;
         if (deficit > 0) {
           ledgerEntries.push({
             day: safeDay,
@@ -830,6 +853,7 @@ export function applyMonthlyBaseEconomy(
       } else {
         // Defer garrison desertion until the inbox item closes
         upkeepPaid += availableFund;
+        ensureHist(sector.id).crOut += availableFund;
         const councilAmount = Math.min(
           deficit,
           Math.max(0, Math.floor(nationFund - reserve))
@@ -862,7 +886,10 @@ export function applyMonthlyBaseEconomy(
         ? Math.round(subsidy * (alliedFrontFundPct / 100))
         : 0;
     const effectiveSubsidy = subsidy + frontBonus;
-    upkeepPaid += availableFund + Math.min(deficit, effectiveSubsidy);
+    const paidFromUpkeep = availableFund + Math.min(deficit, effectiveSubsidy);
+    upkeepPaid += paidFromUpkeep;
+    ensureHist(sector.id).crIn += effectiveSubsidy;
+    ensureHist(sector.id).crOut += paidFromUpkeep;
     if (subsidy > 0) {
       ledgerEntries.push({
         day: safeDay,
@@ -926,6 +953,7 @@ export function applyMonthlyBaseEconomy(
     ledgerEntries,
     pendingSubsidyItems,
     nationFundMonthStart,
+    perBaseHistory,
   };
 }
 

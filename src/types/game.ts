@@ -527,6 +527,26 @@ export interface BaseLifeState {
   intelUntil?: number;
   intelLv2Until?: number;
   effectRows?: BaseEffectRow[];
+  /** BR-23: Rolling 30-day & 6-month base history (optional; old saves start empty). */
+  history?: BaseLifeHistory;
+}
+
+export interface BaseHistoryDayPoint {
+  day: number;
+  hpPct: number;
+  shieldPct: number;
+}
+
+export interface BaseHistoryMonthPoint {
+  month: number;
+  crIn: number;
+  crOut: number;
+  wpIn: number;
+}
+
+export interface BaseLifeHistory {
+  days: BaseHistoryDayPoint[];
+  months: BaseHistoryMonthPoint[];
 }
 
 export type WorldNewsKind =

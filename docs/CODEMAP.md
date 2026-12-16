@@ -1587,3 +1587,15 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/store/useGameStore.ts — BR-22 added transient `libraryTarget`/`commandTabRequest` + `openLibraryEntry()`/`clearLibraryTarget()`/`openCommandSubTab()`/`clearCommandTabRequest()`
 - src/i18n/{vi,en}.ts — BR-22 added `library.subtab.admiralsCount` & `library.admiral.*` strings and updated `command.fleet.admirals.profileHint`
 - src/components/__tests__/libraryAdmiralsBr22.test.tsx — BR-22 NEW 3 tests ((a) count 20 + silhouettes + Đô đốc tuyển allied-only, (b) profile buffs + fleet link, (c) Bộ Tư lệnh `[Hồ sơ]` deep link)
+
+- src/types/game.ts — BR-23 added optional `BaseHistoryDayPoint`/`BaseHistoryMonthPoint`/`BaseLifeHistory` on `BaseLifeState` (save v16 unchanged)
+- src/engine/baseClashes.ts — BR-23 exported `computeBaseSiegePctForHistory()` reusing existing `getBaseSiege` import to avoid circular TDZ
+- src/engine/baseLife.ts — BR-23 added `BASE_HISTORY_DAYS_CAP` (30), `BASE_HISTORY_MONTHS_CAP` (6), `sanitizeBaseLifeHistory()`, `appendBaseHistoryDay()`, `appendBaseHistoryMonth()`, and daily HP%/Shield% capture in `runLifeUpdate()` for both factions
+- src/engine/baseEconomy.ts — BR-23 exported `BaseMonthlyHistoryDelta` and computed per-base `crIn`/`crOut`/`wpIn` in `applyMonthlyBaseEconomy()`
+- src/engine/mapWorld.ts — BR-23 added `recordMonthlyHistoryOnPilot()` writing 6-month ring entries in `advanceCampaignMonth()` for both factions
+- src/components/base/BaseSection.tsx — BR-23 NEW collapsible `BaseSection` row (`[-]`/`[+]`, click/Enter toggle, `localStorage` `dreamAce.baseScreen.sections.v1` w/ `try/catch`, 4 neutral background tones)
+- src/components/base/BaseHistoryChart.tsx — BR-23 NEW inline SVG `BaseHistoryChart` (labelled `HP%` solid & `Khiên%` dashed lines), `formatBaseHistorySummary()`, `formatBaseFundSummary()`, and `BaseFundCharts` (latest month bars + 6m trend SVG)
+- src/components/base/BaseOverviewTab.tsx — BR-23 decomposed into reusable `BaseManagerSectionContent`, `BaseFundBlock`, `BaseLocationAndStatusContent`, `resolveBaseManagersView()`, `getBaseAutoActionsLog()` and removed tab wrapper
+- src/components/base/BaseScreen.tsx — BR-23 replaced 4-tab bar with fixed header (`formatBaseSize`, faction text, HP/Shield bars, `TakeoverStatusLine`), `[Thu gọn tất cả]`/`[Mở rộng tất cả]` toolbar, and collapsible `BaseSection`s (`active_ops`, `manager`, `history`, `buffs`, `fund`, `overview_info`, `forces_old`, `buildings_old`, `missions_old`)
+- src/i18n/{vi,en}.ts — BR-23 added symmetric `baseScreen.v2.*` UI, chart, manager, history, and fund strings
+- src/components/__tests__/baseScreenV2Br23.test.tsx — BR-23 NEW 4 tests ((a) sections toggle/remember & collapse/expand all, (b) 30d/6m history ring both factions, (c) chart/fund summary & manager actions, (d) all old testids preserved)

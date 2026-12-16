@@ -57,6 +57,36 @@ export function registerChiVienAutoPowerProvider(
   registeredChiVienAutoPowerProvider = provider;
 }
 
+export function computeBaseSiegePctForHistory(
+  baseState: BaseRuntimeState,
+  baseType: BaseType,
+  baseSiegeCfg?: Partial<BaseSiegeConfig> | null,
+  baseLifeCfg?: Partial<BaseLifeConfig> | null,
+  baseTypesCfg?: Partial<BaseTypesConfig> | null,
+  variantId?: string | null
+): { hpPct: number; shieldPct: number } {
+  const siege = getBaseSiege(
+    baseState,
+    baseType,
+    baseSiegeCfg,
+    baseLifeCfg,
+    baseTypesCfg,
+    variantId
+  );
+  const hpPct =
+    siege.maxHp > 0
+      ? Math.max(0, Math.min(100, Math.round((siege.hp / siege.maxHp) * 100)))
+      : 0;
+  const shieldPct =
+    siege.maxShield > 0
+      ? Math.max(
+          0,
+          Math.min(100, Math.round((siege.shield / siege.maxShield) * 100))
+        )
+      : 0;
+  return { hpPct, shieldPct };
+}
+
 export interface ClashResolutionResult {
   pilot: PilotAccount;
   news: WorldNewsEntry[];

@@ -43,10 +43,17 @@ import {
   medalCountsToPilotMap,
   type MonthlyMedalCounts,
 } from './monthlyEconomy';
-import { applyMonthlyBaseEconomy } from './baseEconomy';
+import {
+  applyMonthlyBaseEconomy,
+  computeBaseLifeMonthlyCredits,
+  computeBaseLifeMonthlyWarPoints,
+  computeBaseMonthlyUpkeep,
+  type BaseMonthlyHistoryDelta,
+} from './baseEconomy';
 import { runMonthlyAutoExpansionForBases } from './baseBuildingsEngine';
 import { refreshBaseEffects } from './baseEffects';
 import {
+  appendBaseHistoryMonth,
   applyMonthlyPopReportRollover,
   applyMonthlySecurityRollover,
   initBaseLife,
@@ -835,6 +842,17 @@ export function advanceCampaignMonth(
       }
     }
 
+    const completedMonth = Math.max(1, nextMonth - 1);
+    nextPilotEcon = recordMonthlyHistoryOnPilot(
+      nextPilotEcon,
+      completedMonth,
+      allNodes,
+      resolvedLifeCfg,
+      resolvedNationCfg,
+      true,
+      econRes.perBaseHistory
+    );
+
     return {
       pilot: nextPilotEcon,
       newMonth: nextMonth,
@@ -983,6 +1001,15 @@ export function advanceCampaignMonth(
     baseLife: baseLifeCfg,
   });
 
+  nextPilotPlain = recordMonthlyHistoryOnPilot(
+    nextPilotPlain,
+    Math.max(1, nextMonth - 1),
+    allNodes,
+    plainLifeCfg,
+    sanitizeNationConfig(nationCfg),
+    economyEnabled
+  );
+
   return {
     pilot: nextPilotPlain,
     newMonth: nextMonth,
@@ -1001,6 +1028,70 @@ export function advanceCampaignMonth(
     ...(managerSalaryPaid !== undefined ? { managerSalaryPaid } : {}),
     ...(managersLeftIds !== undefined ? { managersLeftIds } : {}),
   };
+}
+
+function recordMonthlyHistoryOnPilot(
+  pilot: PilotAccount,
+  month: number,
+  allNodes: readonly SectorDefinition[],
+  lifeCfg: ReturnType<typeof sanitizeBaseLifeConfig> | null,
+  nationCfg: ReturnType<typeof sanitizeNationConfig>,
+  economyEnabled: boolean,
+  alliedDeltas?: Record<string, BaseMonthlyHistoryDelta>
+): PilotAccount {
+  let updated: Record<string, BaseRuntimeState> | null = null;
+  const splitBasePct = lifeCfg
+    ? Math.max(0, Math.min(100, lifeCfg.economy.splitBasePct))
+    : 0;
+  const baseWpMult = nationCfg.battleFund.baseWpMonthlyMult ?? 10;
+  const taxWpPct = Math.max(0, Math.min(100, nationCfg.battleFund.taxWpPct));
+
+  for (const node of allNodes) {
+    const st = pilot.baseStates?.[node.id];
+    if (!st?.life) continue;
+    if (st.faction !== 'allied' && st.faction !== 'hostile') continue;
+
+    let crIn = 0;
+    let crOut = 0;
+    let wpIn = 0;
+    if (st.faction === 'allied' && alliedDeltas) {
+      const d = alliedDeltas[node.id];
+      if (d) {
+        crIn = d.crIn;
+        crOut = d.crOut;
+        wpIn = d.wpIn;
+      }
+    } else if (st.faction === 'hostile' && economyEnabled && lifeCfg) {
+      if (st.status === 'operational') {
+        const totalCr = computeBaseLifeMonthlyCredits(node, st, lifeCfg);
+        crIn = Math.max(0, Math.round((totalCr * splitBasePct) / 100));
+        if (nationCfg.switches.battleFund && baseWpMult > 0) {
+          const wp = computeBaseLifeMonthlyWarPoints(node, st, lifeCfg, baseWpMult);
+          const taxWp = Math.round((wp * taxWpPct) / 100);
+          wpIn = Math.max(0, wp - taxWp);
+        }
+      }
+      crOut = computeBaseMonthlyUpkeep(st.life, lifeCfg);
+    }
+
+    if (!updated) {
+      updated = { ...pilot.baseStates };
+    }
+    updated[node.id] = {
+      ...st,
+      life: {
+        ...st.life,
+        history: appendBaseHistoryMonth(st.life.history, {
+          month,
+          crIn,
+          crOut,
+          wpIn,
+        }),
+      },
+    };
+  }
+
+  return updated ? { ...pilot, baseStates: updated } : pilot;
 }
 
 const MERC_CALLSIGNS: Record<MechClassId, string> = {
