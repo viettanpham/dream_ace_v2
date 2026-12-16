@@ -138,6 +138,7 @@ import {
   DEFAULT_BASE_BUFFS_CONFIG,
   sanitizeBaseBuffsConfig,
   sanitizeBaseBuffsMap,
+  sanitizeBaseTangVienState,
 } from './baseBuffs';
 import {
   cloneBaseCaptureConfig,
@@ -2927,6 +2928,7 @@ export function migrateSaveData(
             : undefined;
 
         const cleanBuffs = sanitizeBaseBuffsMap(rawB.buffs);
+        const cleanTangVien = sanitizeBaseTangVienState(rawB.tangVien);
         const cleanTakeover = sanitizeBaseTakeoverState(rawB.takeover);
         const cleanForceCommit = sanitizeBaseForceCommit(rawB.forceCommit);
         const cleanAutoOrders = sanitizeBaseAutoOrders(
@@ -2981,6 +2983,7 @@ export function migrateSaveData(
             : {}),
           ...(cleanLife ? { life: cleanLife } : {}),
           ...(cleanBuffs ? { buffs: cleanBuffs } : {}),
+          ...(cleanTangVien ? { tangVien: cleanTangVien } : {}),
           ...(cleanTakeover ? { takeover: cleanTakeover } : {}),
           ...(cleanForceCommit ? { forceCommit: cleanForceCommit } : {}),
           autoOrders: cleanAutoOrders,

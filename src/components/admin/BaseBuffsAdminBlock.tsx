@@ -1,7 +1,9 @@
 import { Fragment, useState } from 'react';
 import {
   DEFAULT_BASE_BUFF_ROWS,
+  DEFAULT_TANG_VIEN_CONFIG,
   sanitizeBaseBuffsConfig,
+  sanitizeTangVienConfig,
 } from '../../engine/baseBuffs';
 import { useI18n } from '../../i18n';
 import type { TranslationKey } from '../../i18n/en';
@@ -305,6 +307,59 @@ export function BaseBuffsAdminBlock({
       t('admin.baseBuffs.resetRowBtn')
     );
   };
+
+  const tvCfg = sanitizeTangVienConfig(cfg.tangVien);
+
+  const handleTangVienToggle = (enabled: boolean) => {
+    commit({
+      ...cfg,
+      tangVien: {
+        ...tvCfg,
+        enabled,
+      },
+    });
+  };
+
+  const handleTangVienIntField = (
+    field: 'maxStacks' | 'gearMin' | 'gearMax',
+    rawValue: string
+  ) => {
+    if (rawValue === '') return;
+    const parsed = Number(rawValue);
+    if (!Number.isFinite(parsed)) return;
+    const nextVal = Math.min(MAX_NUM_FIELD, Math.max(0, Math.floor(parsed)));
+    const nextTv = {
+      ...tvCfg,
+      [field]: nextVal,
+    };
+    if (field === 'gearMin' && nextTv.gearMax < nextTv.gearMin) {
+      nextTv.gearMax = nextTv.gearMin;
+    } else if (field === 'gearMax' && nextTv.gearMax < nextTv.gearMin) {
+      nextTv.gearMin = nextTv.gearMax;
+    }
+    commit({
+      ...cfg,
+      tangVien: nextTv,
+    });
+  };
+
+  const handleResetTangVien = () => {
+    commit(
+      {
+        ...cfg,
+        tangVien: { ...DEFAULT_TANG_VIEN_CONFIG },
+      },
+      t('admin.baseBuffs.tangVien.resetBtn')
+    );
+  };
+
+  const tvSampleStacks = tvCfg.maxStacks > 0 ? Math.min(3, tvCfg.maxStacks) : 0;
+  const tvMinTotal = tvSampleStacks * tvCfg.gearMin;
+  const tvMaxTotal = tvSampleStacks * tvCfg.gearMax;
+  const tvRangeText =
+    tvMinTotal === tvMaxTotal
+      ? String(tvMinTotal)
+      : `${tvMinTotal}-${tvMaxTotal}`;
 
   const scaledExample =
     cfg.npcRankFactor > 0 ? Math.ceil(3 * cfg.npcRankFactor) : 0;
@@ -756,6 +811,160 @@ export function BaseBuffsAdminBlock({
             })}
           </tbody>
         </table>
+      </div>
+
+      {/* TANGVIEN-1 ITEM 4: Tăng viện settings */}
+      <div
+        data-testid="admin-base-buffs-tang-vien"
+        className="rounded border border-slate-800 bg-slate-900/60 p-3 space-y-3 min-w-0"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+          <div className="text-xs font-semibold text-amber-300">
+            {t('admin.baseBuffs.tangVien.title')}
+          </div>
+          <button
+            type="button"
+            data-testid="admin-base-buffs-tang-vien-reset"
+            onClick={handleResetTangVien}
+            className="px-2 py-1 rounded border border-slate-700 bg-slate-950/80 hover:bg-slate-800 text-[11px] text-slate-200 cursor-pointer"
+          >
+            {t('admin.baseBuffs.tangVien.resetBtn')}
+          </button>
+        </div>
+
+        <label className="p-2.5 rounded border border-slate-800/80 bg-slate-950/60 flex items-start justify-between gap-3 cursor-pointer min-w-0">
+          <div className="min-w-0">
+            <div className="text-xs font-semibold text-slate-200">
+              {t('admin.baseBuffs.tangVien.switchLabel')}
+            </div>
+            <div className="text-[11px] text-slate-400 leading-snug">
+              {t('admin.baseBuffs.tangVien.switchDesc')}
+            </div>
+          </div>
+          <input
+            type="checkbox"
+            data-testid="admin-tang-vien-switch"
+            checked={tvCfg.enabled}
+            onChange={(e) => handleTangVienToggle(e.target.checked)}
+            className="mt-0.5 w-4 h-4 accent-amber-500 shrink-0"
+          />
+        </label>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 min-w-0">
+          <div className="space-y-1 rounded border border-slate-800/80 bg-slate-950/60 p-2.5 min-w-0">
+            <label
+              htmlFor="admin-tang-vien-max-stacks-input"
+              className="block text-xs font-medium text-slate-200"
+            >
+              {t('admin.baseBuffs.tangVien.maxStacksLabel')}
+            </label>
+            <input
+              id="admin-tang-vien-max-stacks-input"
+              type="number"
+              data-testid="admin-tang-vien-max-stacks"
+              min={0}
+              max={MAX_NUM_FIELD}
+              step={1}
+              value={tvCfg.maxStacks}
+              onChange={(e) =>
+                handleTangVienIntField('maxStacks', e.target.value)
+              }
+              className="w-full max-w-[180px] h-8 px-2 rounded bg-slate-900 border border-slate-700 text-xs font-mono-nums text-slate-100"
+            />
+            <AdminFieldHint
+              testId="admin-hint-tang-vien-max-stacks"
+              text={t('admin.baseBuffs.tangVien.maxStacksHint')}
+            />
+            <p
+              data-testid="admin-tang-vien-max-stacks-ex"
+              className="text-[11px] text-emerald-300 leading-snug break-words"
+            >
+              {t('admin.baseBuffs.tangVien.maxStacksEx', {
+                max: tvCfg.maxStacks,
+              })}
+            </p>
+          </div>
+
+          <div className="space-y-1 rounded border border-slate-800/80 bg-slate-950/60 p-2.5 min-w-0">
+            <label
+              htmlFor="admin-tang-vien-gear-min-input"
+              className="block text-xs font-medium text-slate-200"
+            >
+              {t('admin.baseBuffs.tangVien.gearMinLabel')}
+            </label>
+            <input
+              id="admin-tang-vien-gear-min-input"
+              type="number"
+              data-testid="admin-tang-vien-gear-min"
+              min={0}
+              max={MAX_NUM_FIELD}
+              step={1}
+              value={tvCfg.gearMin}
+              onChange={(e) =>
+                handleTangVienIntField('gearMin', e.target.value)
+              }
+              className="w-full max-w-[180px] h-8 px-2 rounded bg-slate-900 border border-slate-700 text-xs font-mono-nums text-slate-100"
+            />
+            <AdminFieldHint
+              testId="admin-hint-tang-vien-gear-min"
+              text={t('admin.baseBuffs.tangVien.gearMinHint')}
+            />
+            <p
+              data-testid="admin-tang-vien-gear-min-ex"
+              className="text-[11px] text-emerald-300 leading-snug break-words"
+            >
+              {t('admin.baseBuffs.tangVien.gearMinEx', {
+                sampleStacks: tvSampleStacks,
+                minTotal: tvMinTotal,
+              })}
+            </p>
+          </div>
+
+          <div className="space-y-1 rounded border border-slate-800/80 bg-slate-950/60 p-2.5 min-w-0">
+            <label
+              htmlFor="admin-tang-vien-gear-max-input"
+              className="block text-xs font-medium text-slate-200"
+            >
+              {t('admin.baseBuffs.tangVien.gearMaxLabel')}
+            </label>
+            <input
+              id="admin-tang-vien-gear-max-input"
+              type="number"
+              data-testid="admin-tang-vien-gear-max"
+              min={0}
+              max={MAX_NUM_FIELD}
+              step={1}
+              value={tvCfg.gearMax}
+              onChange={(e) =>
+                handleTangVienIntField('gearMax', e.target.value)
+              }
+              className="w-full max-w-[180px] h-8 px-2 rounded bg-slate-900 border border-slate-700 text-xs font-mono-nums text-slate-100"
+            />
+            <AdminFieldHint
+              testId="admin-hint-tang-vien-gear-max"
+              text={t('admin.baseBuffs.tangVien.gearMaxHint')}
+            />
+            <p
+              data-testid="admin-tang-vien-gear-max-ex"
+              className="text-[11px] text-emerald-300 leading-snug break-words"
+            >
+              {t('admin.baseBuffs.tangVien.gearMaxEx', {
+                sampleStacks: tvSampleStacks,
+                maxTotal: tvMaxTotal,
+              })}
+            </p>
+          </div>
+        </div>
+
+        <p
+          data-testid="admin-tang-vien-summary-ex"
+          className="text-xs text-emerald-300 bg-slate-950/70 border border-slate-800/80 rounded px-2.5 py-2 leading-snug break-words"
+        >
+          {t('admin.baseBuffs.tangVien.summaryEx', {
+            sampleStacks: tvSampleStacks,
+            range: tvRangeText,
+          })}
+        </p>
       </div>
     </div>
   );

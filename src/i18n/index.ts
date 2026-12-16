@@ -920,6 +920,42 @@ function formatCombatLogBody(
       });
     }
 
+    case 'log.tangVien': {
+      const sectorId = String(p.sectorId ?? '');
+      const base = sectorId ? getSectorName(lang, sectorId) : entry.actorName;
+      const tangVienSide = String(p.tangVienSide ?? 'hostile');
+      const sideLabel =
+        lang === 'en'
+          ? tangVienSide === 'pirate'
+            ? 'Pirates'
+            : tangVienSide === 'allied'
+              ? 'Allies'
+              : 'Enemy'
+          : tangVienSide === 'pirate'
+            ? 'Cướp biển'
+            : tangVienSide === 'allied'
+              ? 'Phe ta'
+              : 'Địch';
+      const stacks = Math.max(0, Math.floor(Number(p.stacks ?? 0)));
+      const added = Math.max(0, Math.floor(Number(p.added ?? 0)));
+      const trimmed = Math.max(0, Math.floor(Number(p.trimmed ?? 0)));
+      if (trimmed > 0) {
+        return translate(lang, 'log.tangVienTrimmed', {
+          base,
+          side: sideLabel,
+          stacks,
+          added,
+          trimmed,
+        });
+      }
+      return translate(lang, 'log.tangVien', {
+        base,
+        side: sideLabel,
+        stacks,
+        added,
+      });
+    }
+
     case 'log.activeEvent': {
       const name =
         lang === 'en'

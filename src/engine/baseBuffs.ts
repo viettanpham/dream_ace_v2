@@ -15,11 +15,15 @@ import type {
   BaseBuffStatPerRank,
   BaseCaptureConfig,
   BaseFaction,
+  BaseTangVienLogEntry,
+  BaseTangVienState,
   BattleKind,
   CombatSide,
   NationBuffsConfig,
   NationConfig,
   PilotAccount,
+  TangVienConfig,
+  TangVienSide,
 } from '../types/game';
 import {
   formatTakeoverEffectText,
@@ -40,7 +44,27 @@ export const BASE_BUFF_IDS = {
   HAU_THUAN: 'hau_thuan',
   TUAN_PHONG: 'tuan_phong',
   TRUY_QUET: 'truy_quet',
+  TANG_VIEN: 'tang_vien',
 } as const;
+
+const VALID_TANG_VIEN_SIDES: ReadonlySet<TangVienSide> = new Set([
+  'allied',
+  'hostile',
+  'pirate',
+]);
+
+const TANG_VIEN_SIDE_ORDER: readonly TangVienSide[] = [
+  'hostile',
+  'pirate',
+  'allied',
+];
+
+export const DEFAULT_TANG_VIEN_CONFIG: TangVienConfig = {
+  enabled: true,
+  maxStacks: 5,
+  gearMin: 1,
+  gearMax: 2,
+};
 
 const VALID_BUFF_SOURCES: ReadonlySet<BaseBuffSource> = new Set([
   'player',
@@ -194,6 +218,7 @@ export const DEFAULT_BASE_BUFFS_CONFIG: BaseBuffsConfig = {
   switchOn: true,
   npcRankFactor: 1,
   buffs: DEFAULT_BASE_BUFF_ROWS.map(cloneBaseBuffRow),
+  tangVien: { ...DEFAULT_TANG_VIEN_CONFIG },
 };
 
 function cloneBaseBuffRow(row: BaseBuffRowConfig): BaseBuffRowConfig {
@@ -218,6 +243,7 @@ export function cloneBaseBuffsConfig(
     switchOn: cfg.switchOn,
     npcRankFactor: cfg.npcRankFactor,
     buffs: cfg.buffs.map(cloneBaseBuffRow),
+    tangVien: sanitizeTangVienConfig(cfg.tangVien),
   };
 }
 
@@ -335,6 +361,82 @@ function sanitizeBaseBuffRow(
   };
 }
 
+export function sanitizeTangVienConfig(raw?: unknown): TangVienConfig {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return { ...DEFAULT_TANG_VIEN_CONFIG };
+  }
+  const obj = raw as Record<string, unknown>;
+  const enabled =
+    typeof obj.enabled === 'boolean'
+      ? obj.enabled
+      : DEFAULT_TANG_VIEN_CONFIG.enabled;
+  const maxStacks = Math.min(
+    999_999_999,
+    sanitizeNonNegInt(obj.maxStacks, DEFAULT_TANG_VIEN_CONFIG.maxStacks)
+  );
+  const gearMin = Math.min(
+    999_999_999,
+    sanitizeNonNegInt(obj.gearMin, DEFAULT_TANG_VIEN_CONFIG.gearMin)
+  );
+  const rawMax = Math.min(
+    999_999_999,
+    sanitizeNonNegInt(obj.gearMax, DEFAULT_TANG_VIEN_CONFIG.gearMax)
+  );
+  const gearMax = Math.max(gearMin, rawMax);
+  return { enabled, maxStacks, gearMin, gearMax };
+}
+
+export function sanitizeBaseTangVienState(
+  raw?: unknown
+): BaseTangVienState | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return undefined;
+  }
+  const obj = raw as Record<string, unknown>;
+  const stacks: Partial<Record<TangVienSide, number>> = {};
+  if (obj.stacks && typeof obj.stacks === 'object' && !Array.isArray(obj.stacks)) {
+    for (const [k, v] of Object.entries(obj.stacks as Record<string, unknown>)) {
+      if (!VALID_TANG_VIEN_SIDES.has(k as TangVienSide)) continue;
+      const n = sanitizeNonNegInt(v, 0);
+      if (n > 0) {
+        stacks[k as TangVienSide] = n;
+      }
+    }
+  }
+  const monthLog: BaseTangVienLogEntry[] = [];
+  if (Array.isArray(obj.monthLog)) {
+    for (const item of obj.monthLog) {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+      const m = item as Record<string, unknown>;
+      const source = m.source as BaseBuffSource;
+      const winnerSide = m.winnerSide as TangVienSide;
+      const loserSide = m.loserSide as TangVienSide;
+      if (!VALID_BUFF_SOURCES.has(source)) continue;
+      if (!VALID_TANG_VIEN_SIDES.has(winnerSide)) continue;
+      if (!VALID_TANG_VIEN_SIDES.has(loserSide)) continue;
+      const day = sanitizeNonNegInt(m.day, 0);
+      const delta = sanitizeNonNegInt(m.delta, 0);
+      const battleKind =
+        typeof m.battleKind === 'string' &&
+        VALID_BATTLE_KINDS.has(m.battleKind as BaseBuffBattleKind)
+          ? (m.battleKind as BaseBuffBattleKind)
+          : undefined;
+      monthLog.push({
+        day,
+        source,
+        ...(battleKind ? { battleKind } : {}),
+        winnerSide,
+        loserSide,
+        delta,
+      });
+    }
+  }
+  if (Object.keys(stacks).length === 0 && monthLog.length === 0) {
+    return undefined;
+  }
+  return { stacks, monthLog };
+}
+
 export function sanitizeBaseBuffsConfig(raw?: unknown): BaseBuffsConfig {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     return cloneBaseBuffsConfig(DEFAULT_BASE_BUFFS_CONFIG);
@@ -382,6 +484,7 @@ export function sanitizeBaseBuffsConfig(raw?: unknown): BaseBuffsConfig {
     switchOn: typeof obj.switchOn === 'boolean' ? obj.switchOn : true,
     npcRankFactor: sanitizeNonNegNum(obj.npcRankFactor, 1),
     buffs,
+    tangVien: sanitizeTangVienConfig(obj.tangVien),
   };
 }
 
@@ -510,9 +613,177 @@ export function clearBaseBuffs(
   sectorId: string
 ): PilotAccount {
   const baseState = pilot.baseStates?.[sectorId];
-  if (!baseState || !baseState.buffs) return pilot;
+  if (!baseState || (!baseState.buffs && !baseState.tangVien)) return pilot;
   const nextBase = { ...baseState };
   delete nextBase.buffs;
+  delete nextBase.tangVien;
+  return {
+    ...pilot,
+    baseStates: {
+      ...pilot.baseStates,
+      [sectorId]: nextBase,
+    },
+  };
+}
+
+export interface TangVienInfo {
+  side: TangVienSide;
+  stacks: number;
+  gearRange: [number, number];
+}
+
+export function getTangVienStacks(
+  pilot: Pick<PilotAccount, 'baseStates'>,
+  sectorId: string,
+  side: TangVienSide,
+  baseBuffsCfg?: BaseBuffsConfig | null
+): number {
+  const cfg = sanitizeBaseBuffsConfig(baseBuffsCfg);
+  const tvCfg = sanitizeTangVienConfig(cfg.tangVien);
+  if (!cfg.switchOn || !tvCfg.enabled || tvCfg.maxStacks <= 0) return 0;
+  const raw = pilot.baseStates?.[sectorId]?.tangVien?.stacks?.[side] ?? 0;
+  if (!Number.isFinite(raw) || raw <= 0) return 0;
+  return Math.min(tvCfg.maxStacks, Math.floor(raw));
+}
+
+export function getTangVienInfo(
+  pilot: Pick<PilotAccount, 'baseStates'>,
+  baseId: string,
+  baseBuffsCfg?: BaseBuffsConfig | null,
+  preferredSide?: TangVienSide
+): TangVienInfo | null {
+  const cfg = sanitizeBaseBuffsConfig(baseBuffsCfg);
+  const tvCfg = sanitizeTangVienConfig(cfg.tangVien);
+  if (!cfg.switchOn || !tvCfg.enabled || tvCfg.maxStacks <= 0) return null;
+  const tvState = pilot.baseStates?.[baseId]?.tangVien;
+  if (!tvState) return null;
+
+  const pickSide = (): { side: TangVienSide; stacks: number } | null => {
+    if (preferredSide) {
+      const s = getTangVienStacks(pilot, baseId, preferredSide, cfg);
+      return s > 0 ? { side: preferredSide, stacks: s } : null;
+    }
+    let best: { side: TangVienSide; stacks: number } | null = null;
+    for (const side of TANG_VIEN_SIDE_ORDER) {
+      const s = getTangVienStacks(pilot, baseId, side, cfg);
+      if (s > 0 && (!best || s > best.stacks)) {
+        best = { side, stacks: s };
+      }
+    }
+    return best;
+  };
+
+  const chosen = pickSide();
+  if (!chosen) return null;
+  return {
+    side: chosen.side,
+    stacks: chosen.stacks,
+    gearRange: [
+      chosen.stacks * tvCfg.gearMin,
+      chosen.stacks * tvCfg.gearMax,
+    ],
+  };
+}
+
+export function rollTangVienExtraGear(
+  stacks: number,
+  baseBuffsCfg?: BaseBuffsConfig | null,
+  rng: () => number = Math.random
+): number {
+  const cfg = sanitizeBaseBuffsConfig(baseBuffsCfg);
+  const tvCfg = sanitizeTangVienConfig(cfg.tangVien);
+  if (!cfg.switchOn || !tvCfg.enabled || tvCfg.maxStacks <= 0) return 0;
+  const count = Math.min(tvCfg.maxStacks, Math.max(0, Math.floor(stacks)));
+  if (count <= 0) return 0;
+  const min = tvCfg.gearMin;
+  const max = Math.max(min, tvCfg.gearMax);
+  const span = max - min + 1;
+  let total = 0;
+  for (let i = 0; i < count; i++) {
+    const roll = span <= 1 ? min : min + Math.floor(Math.max(0, Math.min(0.9999999, rng())) * span);
+    total += roll;
+  }
+  return total;
+}
+
+export function recordTangVienBattleOutcome(
+  pilot: PilotAccount,
+  sectorId: string,
+  opts: {
+    winnerSide: TangVienSide;
+    loserSide: TangVienSide;
+    source: BaseBuffSource;
+    battleKind?: BaseBuffBattleKind;
+    day: number;
+  },
+  baseBuffsCfg?: BaseBuffsConfig | null
+): PilotAccount {
+  const cfg = sanitizeBaseBuffsConfig(baseBuffsCfg);
+  const tvCfg = sanitizeTangVienConfig(cfg.tangVien);
+  if (!cfg.switchOn || !tvCfg.enabled || tvCfg.maxStacks <= 0) return pilot;
+  const baseState = pilot.baseStates?.[sectorId];
+  if (!baseState) return pilot;
+  const { winnerSide, loserSide, source, battleKind } = opts;
+  if (winnerSide === loserSide) return pilot;
+
+  const safeDay =
+    typeof opts.day === 'number' && Number.isFinite(opts.day)
+      ? Math.max(0, Math.floor(opts.day))
+      : Math.max(0, Math.floor(pilot.worldClock?.worldDay ?? 0));
+
+  const prev = baseState.tangVien;
+  const nextStacks: Partial<Record<TangVienSide, number>> = {
+    ...(prev?.stacks ?? {}),
+  };
+  let nextLog: BaseTangVienLogEntry[] = [...(prev?.monthLog ?? [])];
+  let changed = false;
+
+  // 1. If the losing side had stacks here, clear its stacks and its source log lines
+  if ((nextStacks[loserSide] ?? 0) > 0) {
+    delete nextStacks[loserSide];
+    nextLog = nextLog.filter((e) => e.winnerSide !== loserSide);
+    changed = true;
+  }
+
+  // 2. If the winning side is an opponent of the base holder (allied vs hostile/pirate, hostile vs allied/pirate),
+  //    it gains +1 stack (cap maxStacks)
+  const holderFaction = baseState.faction;
+  const winnerIsOpponent = winnerSide !== holderFaction;
+  if (winnerIsOpponent) {
+    const cur = Math.max(0, Math.floor(nextStacks[winnerSide] ?? 0));
+    const capped = Math.min(tvCfg.maxStacks, cur + 1);
+    const delta = capped - cur;
+    if (capped > 0) {
+      nextStacks[winnerSide] = capped;
+      if (delta > 0) {
+        nextLog.push({
+          day: safeDay,
+          source,
+          ...(battleKind ? { battleKind } : {}),
+          winnerSide,
+          loserSide,
+          delta,
+        });
+        changed = true;
+      } else if (cur !== capped) {
+        changed = true;
+      }
+    }
+  }
+
+  if (!changed) return pilot;
+
+  const hasAny = Object.keys(nextStacks).length > 0;
+  const nextBase = { ...baseState };
+  if (hasAny) {
+    nextBase.tangVien = {
+      stacks: nextStacks,
+      monthLog: nextLog,
+    };
+  } else {
+    delete nextBase.tangVien;
+  }
+
   return {
     ...pilot,
     baseStates: {
@@ -696,7 +967,45 @@ export function addBaseBuffEvent(
     }
   }
 
-  if (triggers.length === 0) return pilot;
+  const applyTangVienForBattle = (targetPilot: PilotAccount): PilotAccount => {
+    if (event.type !== 'battle') return targetPilot;
+    if (event.holderOutcome === 'draw') return targetPilot;
+    const holderFaction = targetPilot.baseStates?.[sectorId]?.faction;
+    if (!holderFaction) return targetPilot;
+    const isPirate = Boolean(
+      event.isPirate ||
+        event.battleKind === 'pirate' ||
+        event.source === 'pirate'
+    );
+    const opponentSide: TangVienSide = isPirate
+      ? 'pirate'
+      : holderFaction === 'allied'
+        ? 'hostile'
+        : 'allied';
+    const holderSide: TangVienSide =
+      holderFaction === 'allied' ? 'allied' : 'hostile';
+    if (opponentSide === holderSide) return targetPilot;
+    const winnerSide =
+      event.holderOutcome === 'lose' ? opponentSide : holderSide;
+    const loserSide =
+      event.holderOutcome === 'lose' ? holderSide : opponentSide;
+    return recordTangVienBattleOutcome(
+      targetPilot,
+      sectorId,
+      {
+        winnerSide,
+        loserSide,
+        source: event.source,
+        battleKind: event.battleKind,
+        day: safeDay,
+      },
+      cfg
+    );
+  };
+
+  if (triggers.length === 0) {
+    return applyTangVienForBattle(pilot);
+  }
 
   const prevBuffs: BaseBuffsMap = baseState.buffs ? { ...baseState.buffs } : {};
   let changed = false;
@@ -757,18 +1066,20 @@ export function addBaseBuffEvent(
     changed = true;
   }
 
-  if (!changed) return pilot;
+  const pilotAfterBuffs = changed
+    ? {
+        ...pilot,
+        baseStates: {
+          ...pilot.baseStates,
+          [sectorId]: {
+            ...baseState,
+            buffs: prevBuffs,
+          },
+        },
+      }
+    : pilot;
 
-  return {
-    ...pilot,
-    baseStates: {
-      ...pilot.baseStates,
-      [sectorId]: {
-        ...baseState,
-        buffs: prevBuffs,
-      },
-    },
-  };
+  return applyTangVienForBattle(pilotAfterBuffs);
 }
 
 /**
@@ -844,70 +1155,86 @@ export function applyMonthlyBaseBuffDecay(
   const nextBaseStates: typeof baseStates = { ...baseStates };
 
   for (const [sectorId, baseState] of Object.entries(baseStates)) {
-    if (!baseState?.buffs) continue;
-    const entries = Object.entries(baseState.buffs);
-    if (entries.length === 0) continue;
+    if (!baseState) continue;
+    const hasBuffs = Boolean(baseState.buffs && Object.keys(baseState.buffs).length > 0);
+    const hasTangVienLog = Boolean(baseState.tangVien && baseState.tangVien.monthLog.length > 0);
+    if (!hasBuffs && !hasTangVienLog) continue;
 
-    const nextBuffs: BaseBuffsMap = {};
-    for (const [buffId, entry] of entries) {
-      if (!entry || entry.rank <= 0) continue;
-      const row = getBaseBuffRow(cfg, buffId);
-      const idleMonths = row ? Math.max(0, Math.floor(row.idleMonths)) : 0;
+    let updatedBase = { ...baseState };
 
-      if (idleMonths <= 0) {
-        const nextRank = halveBaseBuffRank(entry.rank);
-        if (nextRank > 0) {
-          nextBuffs[buffId] = {
-            rank: nextRank,
-            idle: 0,
-            monthLog: [],
-            decay: { from: entry.rank, to: nextRank },
-          };
-        }
-        anyChanged = true;
-      } else {
-        const hadEventThisMonth = Array.isArray(entry.monthLog) && entry.monthLog.length > 0;
-        if (hadEventThisMonth) {
-          nextBuffs[buffId] = {
-            rank: entry.rank,
-            idle: 0,
-            monthLog: [],
-          };
-          anyChanged = true;
-        } else {
-          const nextIdle = Math.max(0, Math.floor(entry.idle ?? 0)) + 1;
-          if (nextIdle >= idleMonths) {
-            const nextRank = halveBaseBuffRank(entry.rank);
-            if (nextRank > 0) {
-              nextBuffs[buffId] = {
-                rank: nextRank,
-                idle: 0,
-                monthLog: [],
-                decay: { from: entry.rank, to: nextRank },
-              };
-            }
-          } else {
+    if (hasBuffs && baseState.buffs) {
+      const entries = Object.entries(baseState.buffs);
+      const nextBuffs: BaseBuffsMap = {};
+      for (const [buffId, entry] of entries) {
+        if (!entry || entry.rank <= 0) continue;
+        const row = getBaseBuffRow(cfg, buffId);
+        const idleMonths = row ? Math.max(0, Math.floor(row.idleMonths)) : 0;
+
+        if (idleMonths <= 0) {
+          const nextRank = halveBaseBuffRank(entry.rank);
+          if (nextRank > 0) {
             nextBuffs[buffId] = {
-              rank: entry.rank,
-              idle: nextIdle,
+              rank: nextRank,
+              idle: 0,
               monthLog: [],
+              decay: { from: entry.rank, to: nextRank },
             };
           }
           anyChanged = true;
+        } else {
+          const hadEventThisMonth = Array.isArray(entry.monthLog) && entry.monthLog.length > 0;
+          if (hadEventThisMonth) {
+            nextBuffs[buffId] = {
+              rank: entry.rank,
+              idle: 0,
+              monthLog: [],
+            };
+            anyChanged = true;
+          } else {
+            const nextIdle = Math.max(0, Math.floor(entry.idle ?? 0)) + 1;
+            if (nextIdle >= idleMonths) {
+              const nextRank = halveBaseBuffRank(entry.rank);
+              if (nextRank > 0) {
+                nextBuffs[buffId] = {
+                  rank: nextRank,
+                  idle: 0,
+                  monthLog: [],
+                  decay: { from: entry.rank, to: nextRank },
+                };
+              }
+            } else {
+              nextBuffs[buffId] = {
+                rank: entry.rank,
+                idle: nextIdle,
+                monthLog: [],
+              };
+            }
+            anyChanged = true;
+          }
         }
+      }
+
+      if (Object.keys(nextBuffs).length > 0) {
+        updatedBase.buffs = nextBuffs;
+      } else {
+        delete updatedBase.buffs;
       }
     }
 
-    if (Object.keys(nextBuffs).length > 0) {
-      nextBaseStates[sectorId] = {
-        ...baseState,
-        buffs: nextBuffs,
-      };
-    } else {
-      const cleaned = { ...baseState };
-      delete cleaned.buffs;
-      nextBaseStates[sectorId] = cleaned;
+    if (hasTangVienLog && baseState.tangVien) {
+      const hasStacks = Object.values(baseState.tangVien.stacks).some((v) => (v ?? 0) > 0);
+      if (hasStacks) {
+        updatedBase.tangVien = {
+          stacks: { ...baseState.tangVien.stacks },
+          monthLog: [],
+        };
+      } else {
+        delete updatedBase.tangVien;
+      }
+      anyChanged = true;
     }
+
+    nextBaseStates[sectorId] = updatedBase;
   }
 
   if (!anyChanged) return pilot;
@@ -1474,7 +1801,131 @@ export function getBaseBuffView(
     });
   }
 
+  // TANGVIEN-1 ITEM 3: Include Tăng viện row(s) in existing base buff list display path
+  const tvCfg = sanitizeTangVienConfig(cfg.tangVien);
+  if (cfg.switchOn && tvCfg.enabled && tvCfg.maxStacks > 0 && baseState.tangVien) {
+    let emittedTangVien = 0;
+    for (const side of TANG_VIEN_SIDE_ORDER) {
+      const stacks = getTangVienStacks(pilot, sectorId, side, cfg);
+      if (stacks <= 0) continue;
+      const minG = stacks * tvCfg.gearMin;
+      const maxG = stacks * tvCfg.gearMax;
+      const effectText =
+        minG === maxG ? `+${minG} GEAR` : `+${minG}~${maxG} GEAR`;
+      const rowId: BaseBuffId =
+        emittedTangVien === 0 ? BASE_BUFF_IDS.TANG_VIEN : `tang_vien_${side}`;
+      emittedTangVien += 1;
+      rows.push({
+        id: rowId,
+        name: lang === 'en' ? 'Reinforcements' : 'Tăng viện',
+        icon: 'group_add',
+        rank: stacks,
+        effectText,
+        reasonText: formatTangVienReasonText(
+          side,
+          baseState.tangVien.monthLog,
+          stacks,
+          lang
+        ),
+      });
+    }
+  }
+
   return rows;
+}
+
+export function formatTangVienReasonText(
+  side: TangVienSide,
+  monthLog: readonly BaseTangVienLogEntry[],
+  stacks: number,
+  lang: 'vi' | 'en' = 'vi'
+): string {
+  const sideLabel =
+    lang === 'en'
+      ? side === 'pirate'
+        ? 'Pirates'
+        : side === 'allied'
+          ? 'Allies'
+          : 'Enemy'
+      : side === 'pirate'
+        ? 'cướp biển'
+        : side === 'allied'
+          ? 'phe ta'
+          : 'địch';
+  const buffLabel = lang === 'en' ? 'Reinforcements' : 'Tăng viện';
+  const entries = (Array.isArray(monthLog) ? monthLog : []).filter(
+    (e) => e.winnerSide === side && e.delta > 0
+  );
+  if (entries.length === 0) {
+    return `${sideLabel} +${stacks} ${buffLabel}`;
+  }
+
+  type KindKey = 'patrol' | 'pirate' | 'raid' | 'npc_clash' | 'defend' | 'assault' | 'mission' | 'other';
+  const counts = new Map<KindKey, number>();
+  let totalDelta = 0;
+  for (const e of entries) {
+    totalDelta += e.delta;
+    let key: KindKey = 'other';
+    if (e.battleKind === 'pirate' || e.source === 'pirate') key = 'pirate';
+    else if (e.battleKind === 'patrol') key = 'patrol';
+    else if (e.source === 'raid') key = 'raid';
+    else if (e.source === 'npc_clash') key = 'npc_clash';
+    else if (e.battleKind === 'defend') key = 'defend';
+    else if (e.battleKind === 'assault') key = 'assault';
+    else if (e.battleKind === 'mission') key = 'mission';
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+
+  const labelFor = (key: KindKey, count: number): string => {
+    if (lang === 'en') {
+      switch (key) {
+        case 'patrol':
+          return `${count} patrol ${count === 1 ? 'battle' : 'battles'}`;
+        case 'pirate':
+          return `${count} pirate ${count === 1 ? 'battle' : 'battles'}`;
+        case 'raid':
+          return `${count} ${count === 1 ? 'raid' : 'raids'}`;
+        case 'npc_clash':
+          return `${count} ${count === 1 ? 'skirmish' : 'skirmishes'}`;
+        case 'defend':
+          return `${count} defense ${count === 1 ? 'battle' : 'battles'}`;
+        case 'assault':
+          return `${count} assault ${count === 1 ? 'battle' : 'battles'}`;
+        case 'mission':
+          return `${count} mission ${count === 1 ? 'battle' : 'battles'}`;
+        default:
+          return `${count} ${count === 1 ? 'battle' : 'battles'}`;
+      }
+    }
+    switch (key) {
+      case 'patrol':
+        return `${count} trận tuần tra`;
+      case 'pirate':
+        return `${count} trận cướp biển`;
+      case 'raid':
+        return `${count} trận tập kích`;
+      case 'npc_clash':
+        return `${count} trận giao tranh`;
+      case 'defend':
+        return `${count} trận phòng thủ`;
+      case 'assault':
+        return `${count} trận công kích`;
+      case 'mission':
+        return `${count} trận nhiệm vụ`;
+      default:
+        return `${count} trận`;
+    }
+  };
+
+  const parts: string[] = [];
+  for (const [k, c] of counts.entries()) {
+    parts.push(labelFor(k, c));
+  }
+  const shownGain = Math.min(stacks, Math.max(1, totalDelta));
+  if (lang === 'en') {
+    return `Lost ${parts.join(', ')}: ${sideLabel} +${shownGain} ${buffLabel}`;
+  }
+  return `Thua ${parts.join(', ')}: ${sideLabel} +${shownGain} ${buffLabel}`;
 }
 
 export function getSectorDisplayNameForBuffLog(sectorId: string): string {

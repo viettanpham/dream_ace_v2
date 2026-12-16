@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { getActiveMap, getMapNodeById } from '../data/maps';
 import { getStatusKey, isDebuffType } from '../data/statusEffects';
 import { getCatalogRowForStatus } from '../data/statusIconMap';
-import { getBaseBuffView } from '../engine/baseBuffs';
+import { getBaseBuffView, getTangVienInfo } from '../engine/baseBuffs';
 import {
   evaluateCapitalDefenseAtBattleStart,
   sanitizeCapitalDefenseConfig,
@@ -852,48 +852,97 @@ export function PrestageDialog({
   const baseHolderLabel = holderIsAlly
     ? t('prestage.baseBuffsHolderAlly')
     : enemySideLabel;
+  const enemyTangVienInfo =
+    pilotForEvents && (holderIsAlly || canShowBaseBuffRanks)
+      ? getTangVienInfo(
+          pilotForEvents,
+          battle.sectorId,
+          adminConfig?.baseBuffs,
+          isPirateBattle ? 'pirate' : 'hostile'
+        )
+      : null;
+  const allyTangVienInfo = pilotForEvents
+    ? getTangVienInfo(
+        pilotForEvents,
+        battle.sectorId,
+        adminConfig?.baseBuffs,
+        'allied'
+      )
+    : null;
+  const formatTangVienRange = (range: [number, number]): string =>
+    range[0] === range[1] ? String(range[0]) : `${range[0]}-${range[1]}`;
+
   const prestageBaseBuffsBlock =
-    baseBuffRows.length > 0 ? (
+    baseBuffRows.length > 0 || enemyTangVienInfo || allyTangVienInfo ? (
       <div
         data-testid="prestage-base-buffs-block"
         className="pt-1 border-t border-slate-800/70 space-y-1 min-w-0"
       >
-        <div className="flex flex-wrap items-center gap-1.5 min-w-0 text-xs">
-          <span
-            data-testid="prestage-base-buffs-summary"
-            className="font-medium text-slate-200 break-words"
+        {baseBuffRows.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5 min-w-0 text-xs">
+            <span
+              data-testid="prestage-base-buffs-summary"
+              className="font-medium text-slate-200 break-words"
+            >
+              {t('prestage.baseBuffsLine', {
+                sector: getSectorName(lang, battle.sectorId),
+                holder: baseHolderLabel,
+              })}
+            </span>
+            <div className="flex flex-wrap items-center gap-1 min-w-0">
+              {baseBuffRows.slice(0, 3).map((b) => (
+                <BaseBuffChip
+                  key={b.id}
+                  row={b}
+                  testId={`prestage-base-buff-chip-${b.id}`}
+                />
+              ))}
+              {baseBuffRows.length > 3 && (
+                <span className="inline-flex items-center px-1.5 py-0.5 rounded border border-slate-700/80 bg-slate-950/80 text-slate-200 text-[11px] font-medium">
+                  +{baseBuffRows.length - 3}
+                </span>
+              )}
+            </div>
+            <button
+              type="button"
+              data-testid="prestage-base-buffs-toggle"
+              aria-expanded={showBaseBuffDetails}
+              aria-label={t('prestage.baseBuffsToggleAria')}
+              onClick={() => setShowBaseBuffDetails((prev) => !prev)}
+              className="inline-flex items-center justify-center w-6 h-6 rounded border border-slate-700/80 bg-slate-900/90 hover:bg-slate-800 text-slate-200 text-xs cursor-pointer shrink-0"
+            >
+              {showBaseBuffDetails ? '▾' : '▸'}
+            </button>
+          </div>
+        )}
+        {enemyTangVienInfo && (
+          <div
+            data-testid="prestage-tang-vien-line"
+            className="text-xs font-medium text-amber-300 break-words"
           >
-            {t('prestage.baseBuffsLine', {
-              sector: getSectorName(lang, battle.sectorId),
-              holder: baseHolderLabel,
-            })}
-          </span>
-          <div className="flex flex-wrap items-center gap-1 min-w-0">
-            {baseBuffRows.slice(0, 3).map((b) => (
-              <BaseBuffChip
-                key={b.id}
-                row={b}
-                testId={`prestage-base-buff-chip-${b.id}`}
-              />
-            ))}
-            {baseBuffRows.length > 3 && (
-              <span className="inline-flex items-center px-1.5 py-0.5 rounded border border-slate-700/80 bg-slate-950/80 text-slate-200 text-[11px] font-medium">
-                +{baseBuffRows.length - 3}
-              </span>
+            {t(
+              enemyTangVienInfo.side === 'pirate'
+                ? 'prestage.tangVienPirateLine'
+                : 'prestage.tangVienEnemyLine',
+              {
+                stacks: enemyTangVienInfo.stacks,
+                range: formatTangVienRange(enemyTangVienInfo.gearRange),
+              }
             )}
           </div>
-          <button
-            type="button"
-            data-testid="prestage-base-buffs-toggle"
-            aria-expanded={showBaseBuffDetails}
-            aria-label={t('prestage.baseBuffsToggleAria')}
-            onClick={() => setShowBaseBuffDetails((prev) => !prev)}
-            className="inline-flex items-center justify-center w-6 h-6 rounded border border-slate-700/80 bg-slate-900/90 hover:bg-slate-800 text-slate-200 text-xs cursor-pointer shrink-0"
+        )}
+        {allyTangVienInfo && (
+          <div
+            data-testid="prestage-tang-vien-ally-line"
+            className="text-xs font-medium text-emerald-300 break-words"
           >
-            {showBaseBuffDetails ? '▾' : '▸'}
-          </button>
-        </div>
-        {showBaseBuffDetails && (
+            {t('prestage.tangVienAllyLine', {
+              stacks: allyTangVienInfo.stacks,
+              range: formatTangVienRange(allyTangVienInfo.gearRange),
+            })}
+          </div>
+        )}
+        {showBaseBuffDetails && baseBuffRows.length > 0 && (
           <div className="max-h-36 overflow-y-auto tactical-scroll min-w-0">
             <BaseBuffList
               rows={baseBuffRows}

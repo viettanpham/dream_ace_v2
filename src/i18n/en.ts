@@ -813,6 +813,9 @@ export const EN_TRANSLATIONS = {
   'log.baseDefenseBonus.def': 'DEF {pct}%',
   'log.baseDefenseBonus.shield': 'shield {pct}%',
   'log.baseBuffs': '{base}: {details}',
+  'log.tangVien': '{base}: {side} Reinforcements x{stacks} (+{added} GEAR)',
+  'log.tangVienTrimmed':
+    '{base}: {side} Reinforcements x{stacks} (+{added} GEAR, {trimmed} trimmed by battle ceiling)',
   'log.defenderReinforcements': 'Defender reinforcements: +{n} ships ({side})',
   'log.enemyThreat': 'Enemy reinforcements: {details}',
   'log.enemyThreat.ships': '{from} → {to} ships',
@@ -7463,6 +7466,12 @@ export const EN_TRANSLATIONS = {
   'prestage.baseBuffsLine': 'Base buffs · {sector} · holder: {holder}',
   'prestage.baseBuffsHolderAlly': 'Allies',
   'prestage.baseBuffsToggleAria': 'Expand or collapse base buff details',
+  'prestage.tangVienEnemyLine':
+    'Enemy has Reinforcements x{stacks}: +{range} extra GEAR',
+  'prestage.tangVienPirateLine':
+    'Pirates have Reinforcements x{stacks}: +{range} extra GEAR',
+  'prestage.tangVienAllyLine':
+    'Allies have Reinforcements x{stacks}: +{range} extra GEAR',
   'prestage.spareGearLine': 'Spare GEAR: {n} ({pct}% stats)',
   'prestage.useSpareGearSwitch': 'Use spare GEAR',
   'admin.campaignSection.baseBuffs.title': 'Base Buffs',
@@ -7506,6 +7515,28 @@ export const EN_TRANSLATIONS = {
   'admin.baseBuffs.rankMaxLabel': 'Max rank (0 = unlimited)',
   'admin.baseBuffs.livePreviewEmpty': 'R3: no stat effects configured',
   'admin.baseBuffs.resetRowBtn': 'Restore default',
+  'admin.baseBuffs.tangVien.title': 'Reinforcements (extra GEAR from losses at a base)',
+  'admin.baseBuffs.tangVien.switchLabel': 'Enable Reinforcements',
+  'admin.baseBuffs.tangVien.switchDesc':
+    'Losing a battle at a base grants the winning side +1 Reinforcements stack there; winning a battle there clears the opposing stacks.',
+  'admin.baseBuffs.tangVien.maxStacksLabel': 'Max stacks',
+  'admin.baseBuffs.tangVien.maxStacksHint':
+    'Maximum Reinforcements stacks per side at a single base (0..999999999).',
+  'admin.baseBuffs.tangVien.maxStacksEx':
+    'Capped at x{max}: additional losses stay at x{max}',
+  'admin.baseBuffs.tangVien.gearMinLabel': 'Min extra GEAR per stack',
+  'admin.baseBuffs.tangVien.gearMinHint':
+    'Minimum extra GEAR rolled per Reinforcements stack at battle start (0..999999999).',
+  'admin.baseBuffs.tangVien.gearMinEx':
+    '{sampleStacks} stacks add at least +{minTotal} GEAR',
+  'admin.baseBuffs.tangVien.gearMaxLabel': 'Max extra GEAR per stack',
+  'admin.baseBuffs.tangVien.gearMaxHint':
+    'Maximum extra GEAR rolled per Reinforcements stack at battle start (0..999999999, ≥ min).',
+  'admin.baseBuffs.tangVien.gearMaxEx':
+    '{sampleStacks} stacks add up to +{maxTotal} GEAR',
+  'admin.baseBuffs.tangVien.summaryEx':
+    'Lose {sampleStacks} battles at Tân Hải: enemy Reinforcements x{sampleStacks} = +{range} GEAR in every battle at Tân Hải; win 1 battle there to clear it',
+  'admin.baseBuffs.tangVien.resetBtn': 'Restore default',
   'admin.hint.baseBuffs.gain':
     'Rank amount added when this trigger fires (0..999999999).',
   'admin.hint.baseBuffs.perRankPct':

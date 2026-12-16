@@ -586,6 +586,7 @@ export type BaseBuffId =
   | 'hau_thuan'
   | 'tuan_phong'
   | 'truy_quet'
+  | 'tang_vien'
   | string;
 
 export type BaseBuffSource =
@@ -642,10 +643,20 @@ export interface BaseBuffRowConfig {
   idleMonths: number;
 }
 
+export type TangVienSide = 'allied' | 'hostile' | 'pirate';
+
+export interface TangVienConfig {
+  enabled: boolean;
+  maxStacks: number;
+  gearMin: number;
+  gearMax: number;
+}
+
 export interface BaseBuffsConfig {
   switchOn: boolean;
   npcRankFactor: number;
   buffs: BaseBuffRowConfig[];
+  tangVien?: TangVienConfig;
 }
 
 export interface BaseBuffMonthLogEntry {
@@ -668,6 +679,20 @@ export interface BaseBuffStateEntry {
 }
 
 export type BaseBuffsMap = Record<string, BaseBuffStateEntry>;
+
+export interface BaseTangVienLogEntry {
+  day: number;
+  source: BaseBuffSource;
+  battleKind?: BaseBuffBattleKind;
+  winnerSide: TangVienSide;
+  loserSide: TangVienSide;
+  delta: number;
+}
+
+export interface BaseTangVienState {
+  stacks: Partial<Record<TangVienSide, number>>;
+  monthLog: BaseTangVienLogEntry[];
+}
 
 export interface BaseCaptureLostConfig {
   buildingsPct: number;
@@ -882,6 +907,7 @@ export interface BaseRuntimeState {
   lastRepairShieldMonth?: number;
   life?: BaseLifeState;
   buffs?: BaseBuffsMap;
+  tangVien?: BaseTangVienState;
   takeover?: BaseTakeoverState;
   forceCommit?: BaseForceCommitOverride;
   autoOrders?: BaseAutoOrdersState;
@@ -2730,6 +2756,7 @@ export type CombatLogTemplateKey =
   | 'log.battleStart'
   | 'log.baseDefenseBonus'
   | 'log.baseBuffs'
+  | 'log.tangVien'
   | 'log.defenderReinforcements'
   | 'log.enemyThreat'
   | 'log.activeEvent'

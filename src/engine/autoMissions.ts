@@ -24,7 +24,11 @@ import type {
   PilotAccount,
   WorldNewsEntry,
 } from '../types/game';
-import { addBaseBuffEvent } from './baseBuffs';
+import {
+  addBaseBuffEvent,
+  getTangVienStacks,
+  rollTangVienExtraGear,
+} from './baseBuffs';
 import { sanitizeBaseLifeConfig } from './baseLifeConfig';
 import { getBaseModifiers } from './baseModifiers';
 import { getBaseSiege } from './baseSiege';
@@ -838,12 +842,48 @@ export function startAutoMissionRun(
     enemyLevelCfg
   );
 
+  // TANGVIEN-1 ITEM 2: Count Tăng viện extra GEAR (trimmed by battleCeiling) into auto mission force & power
+  const enemyTvSide =
+    ref.kind === 'pirate'
+      ? 'pirate'
+      : faction === 'allied'
+        ? 'hostile'
+        : 'allied';
+  const enemyTvStacks = getTangVienStacks(
+    workingPilot,
+    sectorId,
+    enemyTvSide,
+    adminConfig?.baseBuffs
+  );
+  if (enemyTvStacks > 0) {
+    const enemyTvExtra = rollTangVienExtraGear(
+      enemyTvStacks,
+      adminConfig?.baseBuffs,
+      rng
+    );
+    if (enemyTvExtra > 0) {
+      enemyStart = Math.min(battleCeiling, enemyStart + enemyTvExtra);
+    }
+  }
+  const ownTvSide = faction === 'allied' ? 'allied' : 'hostile';
+  const ownTvStacks = getTangVienStacks(
+    workingPilot,
+    sectorId,
+    ownTvSide,
+    adminConfig?.baseBuffs
+  );
+  const ownTvExtra =
+    ownTvStacks > 0
+      ? rollTangVienExtraGear(ownTvStacks, adminConfig?.baseBuffs, rng)
+      : 0;
+  const effectiveOurCount = Math.min(battleCeiling, ourStart + ownTvExtra);
+
   // Outcome roll using the NPC clash power ratio (seeded)
   const ourPower = computeAutoCommittedPower(
     sectorId,
     life,
     faction,
-    ourStart,
+    effectiveOurCount,
     baseLifeCfg,
     adminConfig
   );

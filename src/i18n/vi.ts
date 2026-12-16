@@ -815,6 +815,9 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'log.baseDefenseBonus.def': 'DEF {pct}%',
   'log.baseDefenseBonus.shield': 'khiên {pct}%',
   'log.baseBuffs': '{base}: {details}',
+  'log.tangVien': '{base}: {side} Tăng viện x{stacks} (+{added} GEAR)',
+  'log.tangVienTrimmed':
+    '{base}: {side} Tăng viện x{stacks} (+{added} GEAR, cắt {trimmed} do trần trận)',
   'log.defenderReinforcements': 'Quân tiếp viện phòng thủ: +{n} tàu ({side})',
   'log.enemyThreat': 'Địch tăng cường: {details}',
   'log.enemyThreat.ships': '{from} → {to} tàu',
@@ -7461,6 +7464,10 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'prestage.baseBuffsLine': 'Buff căn cứ · {sector} · phe hưởng: {holder}',
   'prestage.baseBuffsHolderAlly': 'Phe ta',
   'prestage.baseBuffsToggleAria': 'Mở hoặc thu gọn chi tiết buff căn cứ',
+  'prestage.tangVienEnemyLine': 'Địch có Tăng viện x{stacks}: thêm {range} GEAR',
+  'prestage.tangVienPirateLine':
+    'Cướp biển có Tăng viện x{stacks}: thêm {range} GEAR',
+  'prestage.tangVienAllyLine': 'Phe ta có Tăng viện x{stacks}: thêm {range} GEAR',
   'prestage.spareGearLine': 'GEAR dự phòng: {n} chiếc ({pct}% chỉ số)',
   'prestage.useSpareGearSwitch': 'Dùng GEAR dự phòng',
   'admin.campaignSection.baseBuffs.title': 'Buff căn cứ',
@@ -7504,6 +7511,28 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.baseBuffs.rankMaxLabel': 'Rank tối đa (0 = không giới hạn)',
   'admin.baseBuffs.livePreviewEmpty': 'R3: chưa có chỉ số hiệu ứng',
   'admin.baseBuffs.resetRowBtn': 'Khôi phục mặc định',
+  'admin.baseBuffs.tangVien.title': 'Tăng viện (cộng GEAR theo trận thua tại căn cứ)',
+  'admin.baseBuffs.tangVien.switchLabel': 'Bật Tăng viện',
+  'admin.baseBuffs.tangVien.switchDesc':
+    'Thua trận tại một căn cứ sẽ giúp bên thắng nhận +1 tầng Tăng viện ở căn cứ đó; bên còn lại thắng 1 trận tại đó sẽ xóa sạch tầng.',
+  'admin.baseBuffs.tangVien.maxStacksLabel': 'Số tầng tối đa',
+  'admin.baseBuffs.tangVien.maxStacksHint':
+    'Số tầng Tăng viện tối đa mỗi bên tích được tại một căn cứ (0..999999999).',
+  'admin.baseBuffs.tangVien.maxStacksEx':
+    'Tối đa x{max}: thua thêm cũng giữ nguyên mức x{max}',
+  'admin.baseBuffs.tangVien.gearMinLabel': 'GEAR thêm tối thiểu mỗi tầng',
+  'admin.baseBuffs.tangVien.gearMinHint':
+    'Số GEAR cộng thêm ít nhất cho mỗi tầng Tăng viện ở đầu trận (0..999999999).',
+  'admin.baseBuffs.tangVien.gearMinEx':
+    '{sampleStacks} tầng nhận tối thiểu +{minTotal} GEAR',
+  'admin.baseBuffs.tangVien.gearMaxLabel': 'GEAR thêm tối đa mỗi tầng',
+  'admin.baseBuffs.tangVien.gearMaxHint':
+    'Số GEAR cộng thêm nhiều nhất cho mỗi tầng Tăng viện ở đầu trận (0..999999999, ≥ tối thiểu).',
+  'admin.baseBuffs.tangVien.gearMaxEx':
+    '{sampleStacks} tầng nhận tối đa +{maxTotal} GEAR',
+  'admin.baseBuffs.tangVien.summaryEx':
+    'Thua {sampleStacks} trận ở Tân Hải: địch Tăng viện x{sampleStacks} = thêm {range} GEAR ở mọi trận tại Tân Hải; ta thắng 1 trận ở đó thì mất hết',
+  'admin.baseBuffs.tangVien.resetBtn': 'Khôi phục mặc định',
   'admin.hint.baseBuffs.gain':
     'Số rank buff tăng thêm khi điều kiện xảy ra (0..999999999).',
   'admin.hint.baseBuffs.perRankPct':

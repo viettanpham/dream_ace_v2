@@ -15,7 +15,11 @@ import type {
   PilotAccount,
   WorldNewsEntry,
 } from '../types/game';
-import { addBaseBuffEvent } from './baseBuffs';
+import {
+  addBaseBuffEvent,
+  getTangVienStacks,
+  rollTangVienExtraGear,
+} from './baseBuffs';
 import { applyBaseOwnerChange } from './baseCapture';
 import { recordCapitalDefenceBattle } from './nationBuffs';
 import { DEFAULT_BASE_LIFE_CONFIG } from './baseLifeConfig';
@@ -476,8 +480,28 @@ export function resolveClashesForDay(
             )
           )
         : 0;
-    const powerAlly = baseAllyPower + chiVienBonus;
-    const powerEnemy =
+    const tvAlliedStacks = getTangVienStacks(
+      workingPilot,
+      node.id,
+      'allied',
+      resolvedBaseBuffsCfg
+    );
+    const tvAlliedExtra =
+      tvAlliedStacks > 0
+        ? rollTangVienExtraGear(tvAlliedStacks, resolvedBaseBuffsCfg, rng)
+        : 0;
+    const tvHostileStacks = getTangVienStacks(
+      workingPilot,
+      node.id,
+      'hostile',
+      resolvedBaseBuffsCfg
+    );
+    const tvHostileExtra =
+      tvHostileStacks > 0
+        ? rollTangVienExtraGear(tvHostileStacks, resolvedBaseBuffsCfg, rng)
+        : 0;
+    const powerAlly = baseAllyPower + chiVienBonus + tvAlliedExtra * 10;
+    const baseEnemyPower =
       attackerNode && attackerState?.life
         ? computeSideAutoPower(
             attackerNode.baseType,
@@ -489,6 +513,7 @@ export function resolveClashesForDay(
             attackerNode.baseTypeVariant
           )
         : 25;
+    const powerEnemy = baseEnemyPower + tvHostileExtra * 10;
 
     const pAllyWin = powerAlly / (powerAlly + powerEnemy);
     const allyWon = rng() < pAllyWin;
@@ -873,7 +898,7 @@ export function resolveClashesForDay(
       // Otherwise resolve SKIRMISH immediately (no combat engine)
       const alliedNode = getMapNodeById(pair.alliedId);
       const hostileNode = getMapNodeById(pair.hostileId);
-      const powerAlly = computeSideAutoPower(
+      const basePowerAlly = computeSideAutoPower(
         alliedNode?.baseType ?? 'outpost',
         alliedState.life,
         'allied',
@@ -882,7 +907,7 @@ export function resolveClashesForDay(
         baseTypesCfg,
         alliedNode?.baseTypeVariant
       );
-      const powerEnemy = computeSideAutoPower(
+      const basePowerEnemy = computeSideAutoPower(
         hostileNode?.baseType ?? 'outpost',
         hostileState.life,
         'hostile',
@@ -891,6 +916,36 @@ export function resolveClashesForDay(
         baseTypesCfg,
         hostileNode?.baseTypeVariant
       );
+      const tvAllyOnHostileStacks = getTangVienStacks(
+        workingPilot,
+        pair.hostileId,
+        'allied',
+        resolvedBaseBuffsCfg
+      );
+      const tvAllyExtra =
+        tvAllyOnHostileStacks > 0
+          ? rollTangVienExtraGear(
+              tvAllyOnHostileStacks,
+              resolvedBaseBuffsCfg,
+              rng
+            )
+          : 0;
+      const tvHostileOnAlliedStacks = getTangVienStacks(
+        workingPilot,
+        pair.alliedId,
+        'hostile',
+        resolvedBaseBuffsCfg
+      );
+      const tvHostileExtra =
+        tvHostileOnAlliedStacks > 0
+          ? rollTangVienExtraGear(
+              tvHostileOnAlliedStacks,
+              resolvedBaseBuffsCfg,
+              rng
+            )
+          : 0;
+      const powerAlly = basePowerAlly + tvAllyExtra * 10;
+      const powerEnemy = basePowerEnemy + tvHostileExtra * 10;
       const pAllyWin = powerAlly / (powerAlly + powerEnemy);
       const allyWon = rng() < pAllyWin;
 

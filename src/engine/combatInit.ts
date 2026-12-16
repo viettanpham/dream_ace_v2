@@ -34,6 +34,8 @@ import { getBaseModifiers } from './baseModifiers';
 import {
   formatBaseBuffBattleLogDetails,
   getBaseBuffMods,
+  getTangVienStacks,
+  rollTangVienExtraGear,
   type BattleBaseBuffMods,
 } from './baseBuffs';
 import {
@@ -1074,7 +1076,30 @@ export function createInitialBattleState(
     }
   }
 
-  // LIFE-4 / BR-10 ITEM 4 / BR-16a ITEM 2: Force Commit + Royal Reinforcements + legacy garrison / chi viện
+  // TANGVIEN-1 ITEM 2: Roll Tăng viện extra GEAR per side at battle start (respecting battleCeiling)
+  const enemyTvSide = isPirateBattle ? 'pirate' : 'hostile';
+  const enemyTvStacks =
+    explicitOverride === null && !autoJoinOverride
+      ? getTangVienStacks(pilot, sector.id, enemyTvSide, adminConfig?.baseBuffs)
+      : 0;
+  const enemyTvRolled =
+    enemyTvStacks > 0
+      ? rollTangVienExtraGear(enemyTvStacks, adminConfig?.baseBuffs, rng)
+      : 0;
+  const allyTvStacks =
+    explicitOverride === null && !autoJoinOverride
+      ? getTangVienStacks(pilot, sector.id, 'allied', adminConfig?.baseBuffs)
+      : 0;
+  const allyTvRolled =
+    allyTvStacks > 0
+      ? rollTangVienExtraGear(allyTvStacks, adminConfig?.baseBuffs, rng)
+      : 0;
+  let allyTvAdded = 0;
+  let allyTvTrimmed = 0;
+  let enemyTvAdded = 0;
+  let enemyTvTrimmed = 0;
+
+  // LIFE-4 / BR-10 ITEM 4 / BR-16a ITEM 2 / TANGVIEN-1 ITEM 2: Force Commit + Royal Reinforcements + Tăng viện + legacy garrison / chi viện
   let garrisonJoined = 0;
   let chiVienEntries: BattleChiVienEntry[] = [];
   const hasAllyRoyal = Boolean(
@@ -1084,6 +1109,7 @@ export function createInitialBattleState(
   );
   const shouldBuildExtraAllies =
     hasAllyRoyal ||
+    allyTvRolled > 0 ||
     Boolean(forcePlan?.ally.hasCommittingBase) ||
     Boolean(
       baseLifeCfg?.switches.life &&
@@ -1099,6 +1125,7 @@ export function createInitialBattleState(
       sourceId: string;
       level: number;
       isChiVien: boolean;
+      isTangVien?: boolean;
       forceGroup?: ForceCommitRowId | 'royal';
       spare?: boolean;
       fleetId?: string;
@@ -1266,6 +1293,23 @@ export function createInitialBattleState(
         });
     }
 
+    // TANGVIEN-1 ITEM 2: Append allied Tăng viện extra GEAR (same level rules as normal units, trimmed by ceiling)
+    if (allyTvRolled > 0) {
+      allyTvAdded = Math.min(allyTvRolled, remainingAllySlots);
+      allyTvTrimmed = Math.max(0, allyTvRolled - allyTvAdded);
+      remainingAllySlots -= allyTvAdded;
+      const allyTvLevel = resolveGarrisonUnitLevel(sector.id);
+      for (let t = 0; t < allyTvAdded; t++) {
+        extraSpawnSpecs.push({
+          sourceId: sector.id,
+          level: allyTvLevel,
+          isChiVien: false,
+          isTangVien: true,
+          idx: t,
+        });
+      }
+    }
+
     if (extraSpawnSpecs.length > 0) {
       const expandedAllyFormationCfg = scaleFormationConfigForSideSize(
         formationConfig,
@@ -1330,23 +1374,27 @@ export function createInitialBattleState(
         const built = buildCombatUnit({
           id: spec.isChiVien
             ? `ally_chivien_${spec.sourceId}_${spec.idx + 1}`
-            : spec.forceGroup === 'royal'
-              ? `ally_royal_${spec.sourceId}_${spec.idx + 1}`
-              : isFleetSpec
-                ? `ally_fleet_${spec.fleetId}_${spec.idx + 1}`
-                : spec.forceGroup
-                  ? `ally_force_${spec.sourceId}_${spec.forceGroup}_${spec.idx + 1}`
-                  : `ally_garrison_${spec.idx + 1}`,
+            : spec.isTangVien
+              ? `ally_tangvien_${spec.sourceId}_${spec.idx + 1}`
+              : spec.forceGroup === 'royal'
+                ? `ally_royal_${spec.sourceId}_${spec.idx + 1}`
+                : isFleetSpec
+                  ? `ally_fleet_${spec.fleetId}_${spec.idx + 1}`
+                  : spec.forceGroup
+                    ? `ally_force_${spec.sourceId}_${spec.forceGroup}_${spec.idx + 1}`
+                    : `ally_garrison_${spec.idx + 1}`,
           name: pilotName,
           callsign: spec.isChiVien
             ? `CV-${spec.idx + 1}`
-            : spec.forceGroup === 'royal'
-              ? `ROYAL-${spec.idx + 1}`
-              : isFleetSpec
-                ? `FLT-${spec.idx + 1}`
-                : spec.forceGroup
-                  ? `FC-${spec.idx + 1}`
-                  : `GAR-${spec.idx + 1}`,
+            : spec.isTangVien
+              ? `TV-${spec.idx + 1}`
+              : spec.forceGroup === 'royal'
+                ? `ROYAL-${spec.idx + 1}`
+                : isFleetSpec
+                  ? `FLT-${spec.idx + 1}`
+                  : spec.forceGroup
+                    ? `FC-${spec.idx + 1}`
+                    : `GAR-${spec.idx + 1}`,
           side: 'ally',
           row: unitRow,
           formationCol: 0,
@@ -1390,7 +1438,9 @@ export function createInitialBattleState(
           derived: finalDerived,
           hp: finalDerived.maxHp,
           shield: finalDerived.maxShield,
-          ...(spec.forceGroup !== 'royal' && spec.forceGroup !== 'fleet'
+          ...(spec.forceGroup !== 'royal' &&
+          spec.forceGroup !== 'fleet' &&
+          !spec.isTangVien
             ? { garrisonFrom: spec.sourceId }
             : {}),
           ...(spec.forceGroup ? { forceGroup: spec.forceGroup } : {}),
@@ -1474,6 +1524,34 @@ export function createInitialBattleState(
     capitalDefense.royalSpawnedCount = enemySpawnSpecs.filter(
       (s) => s?.group === 'royal'
     ).length;
+  }
+
+  // TANGVIEN-1 ITEM 2: Append enemy/pirate Tăng viện extra GEAR (normal enemy level rules, trimmed by battleCeiling)
+  if (enemyTvRolled > 0) {
+    const baseSpecs: Array<EnemySpawnSpec | undefined> = enemySpawnSpecs
+      ? [...enemySpawnSpecs]
+      : forcePlan?.enemy.hasCommittingBase
+        ? forcePlan.enemy.specs.map((s) => ({
+            sectorId: s.sectorId,
+            group: s.group,
+            ...(s.spare ? { spare: true } : {}),
+            ...(s.fleetId ? { fleetId: s.fleetId } : {}),
+            ...(s.fleetName ? { fleetName: s.fleetName } : {}),
+          }))
+        : Array.from({ length: enemySize }, () => undefined);
+    const maxAdd = Math.max(0, battleCeiling - baseSpecs.length);
+    enemyTvAdded = Math.min(enemyTvRolled, maxAdd);
+    enemyTvTrimmed = Math.max(0, enemyTvRolled - enemyTvAdded);
+    if (enemyTvAdded > 0) {
+      for (let t = 0; t < enemyTvAdded; t++) {
+        baseSpecs.push(undefined);
+      }
+      enemySpawnSpecs = baseSpecs;
+      enemySize = Math.max(
+        1,
+        Math.min(battleCeiling, baseSpecs.length)
+      ) as BattleSize;
+    }
   }
 
   const roster =
@@ -2093,12 +2171,51 @@ export function createInitialBattleState(
         )
       : null;
 
+  const tangVienLogs: CombatLogEntry[] = [];
+  if (enemyTvRolled > 0) {
+    tangVienLogs.push({
+      id: nextId('log'),
+      round: 1,
+      actorName: sector.name,
+      tag: 'SYSTEM',
+      templateKey: 'log.tangVien',
+      params: {
+        sectorId: sector.id,
+        side: 'enemy',
+        tangVienSide: enemyTvSide,
+        stacks: enemyTvStacks,
+        added: enemyTvAdded,
+        rolled: enemyTvRolled,
+        trimmed: enemyTvTrimmed,
+      },
+    });
+  }
+  if (allyTvRolled > 0) {
+    tangVienLogs.push({
+      id: nextId('log'),
+      round: 1,
+      actorName: sector.name,
+      tag: 'SYSTEM',
+      templateKey: 'log.tangVien',
+      params: {
+        sectorId: sector.id,
+        side: 'ally',
+        tangVienSide: 'allied',
+        stacks: allyTvStacks,
+        added: allyTvAdded,
+        rolled: allyTvRolled,
+        trimmed: allyTvTrimmed,
+      },
+    });
+  }
+
   const baseInitialLog = [
     ...(sectorSupplyLog ? [sectorSupplyLog] : []),
     openingLog,
     ...(capitalDefenseStartLog ? [capitalDefenseStartLog] : []),
     ...(baseDefenseLog ? [baseDefenseLog] : []),
     ...(baseBuffsLog ? [baseBuffsLog] : []),
+    ...tangVienLogs,
     ...(reinforcementLog ? [reinforcementLog] : []),
     ...(enemyThreatLog ? [enemyThreatLog] : []),
     ...activeEventLogs,

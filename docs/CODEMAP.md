@@ -1614,3 +1614,17 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/components/__tests__/life7c.test.tsx — BASE-TESTFIX-1 updated tests 1–3 to open `base-section-toggle-buildings` + `base-buildings-toggle-all` and align BR-3a 2-slot / `customNotForCapitalId` fixtures
 - src/components/__tests__/life8b.test.tsx — BASE-TESTFIX-1 updated tests 1–2 to check `base-missions-tab` and open `base-section-toggle-active_ops`
 - src/components/__tests__/forceCommitUiBr13.test.tsx — BASE-TESTFIX-1 updated test (c) expected `runningRowHours` string to include `còn 50 giờ`
+
+- src/types/game.ts — TANGVIEN-1 added `'tang_vien'` to `BaseBuffId`, `TangVienSide`, `TangVienConfig`, `BaseBuffsConfig.tangVien`, `BaseTangVienLogEntry`, `BaseTangVienState`, `BaseRuntimeState.tangVien`, and `'log.tangVien'` to `CombatLogTemplateKey`
+- src/engine/migration.ts — TANGVIEN-1 wired `sanitizeBaseTangVienState` into pilot `baseStates` rebuild (`CURRENT_SAVE_VERSION` stays 16)
+- src/engine/baseBuffs.ts — TANGVIEN-1 added `DEFAULT_TANG_VIEN_CONFIG`, `sanitizeTangVienConfig`, `sanitizeBaseTangVienState`, `getTangVienStacks`, `getTangVienInfo`, `rollTangVienExtraGear`, `recordTangVienBattleOutcome`, `formatTangVienReasonText`, monthly log clear in `applyMonthlyBaseBuffDecay`, ownership clear in `clearBaseBuffs`, and `[Tăng viện Rk] +min~max GEAR` rows in `getBaseBuffView`
+- src/engine/combatInit.ts — TANGVIEN-1 spawns ally/enemy/pirate Tăng viện extra GEAR at battle start (same level rules, trimmed by `battleCeiling`) and emits `log.tangVien` with trimmed count
+- src/engine/autoMissions.ts — TANGVIEN-1 counts Tăng viện extra GEAR (trimmed by `battleCeiling`) into auto mission `enemyStart` and `ourPower`
+- src/engine/baseClashes.ts — TANGVIEN-1 counts Tăng viện extra GEAR as power (`+10/GEAR`) in expired raids and frontier NPC skirmishes
+- src/utils/combatLogFormat.ts — TANGVIEN-1 registered `'log.tangVien'` as a system combat log entry
+- src/i18n/index.ts — TANGVIEN-1 formatted `'log.tangVien'` (both normal and ceiling-trimmed variants) in `vi` and `en`
+- src/components/PrestageDialog.tsx — TANGVIEN-1 renders `prestage-tang-vien-line` (`Địch có Tăng viện x3: thêm 3-6 GEAR`) in existing `prestageBaseBuffsBlock`
+- src/components/admin/BaseBuffsAdminBlock.tsx — TANGVIEN-1 added Tăng viện switch, `maxStacks`/`gearMin`/`gearMax` inputs (0..999999999) w/ per-field & Tân Hải live examples and reset inside existing base-buffs Admin block
+- src/i18n/vi.ts — TANGVIEN-1 added `log.tangVien*`, `prestage.tangVien*`, and `admin.baseBuffs.tangVien.*` Vietnamese strings
+- src/i18n/en.ts — TANGVIEN-1 added `log.tangVien*`, `prestage.tangVien*`, and `admin.baseBuffs.tangVien.*` English strings
+- src/engine/__tests__/tangvien1.test.ts — TANGVIEN-1 NEW 4 tests (loss stack + cap 5 + source log, other-side win + ownership clear, extra GEAR range + ceiling trim log, pirate independent stacks + spawns)
