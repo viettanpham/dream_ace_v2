@@ -1,6 +1,7 @@
 import { Landmark } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { sanitizeBaseLifeConfig } from '../../engine/baseLifeConfig';
+import { sanitizeFleetsConfig } from '../../engine/fleets';
 import {
   isIntelMerchantPresent,
   sanitizePilotIntelMerchant,
@@ -12,6 +13,7 @@ import { useGameStore } from '../../store/useGameStore';
 import type { AdminConfig, PilotAccount } from '../../types/game';
 import { CommandBasesTab } from './CommandBasesTab';
 import { CommandEventsTab } from './CommandEventsTab';
+import { CommandFleetTab } from './CommandFleetTab';
 import { CommandFundTab } from './CommandFundTab';
 import { CommandInboxTab } from './CommandInboxTab';
 import { CommandIntelTab } from './CommandIntelTab';
@@ -27,6 +29,7 @@ export type CommandTabId =
   | 'inbox'
   | 'policy'
   | 'bases'
+  | 'fleet'
   | 'staff'
   | 'intel'
   | 'log';
@@ -70,6 +73,13 @@ export const COMMAND_TABS: readonly CommandTabConfig[] = [
     },
   },
   { id: 'bases', labelKey: 'command.tab.bases', hasContent: true },
+  {
+    id: 'fleet',
+    labelKey: 'command.tab.fleet',
+    hasContent: true,
+    isEnabled: ({ adminConfig }) =>
+      sanitizeFleetsConfig(adminConfig?.fleets).switchOn,
+  },
   {
     id: 'staff',
     labelKey: 'command.tab.staff',
@@ -203,6 +213,7 @@ export function CommandView() {
           {currentTabId === 'inbox' && <CommandInboxTab />}
           {currentTabId === 'policy' && <CommandPolicyTab />}
           {currentTabId === 'bases' && <CommandBasesTab />}
+          {currentTabId === 'fleet' && <CommandFleetTab />}
           {currentTabId === 'staff' && <CommandStaffTab />}
           {currentTabId === 'intel' && <CommandIntelTab />}
           {currentTabId === 'log' && <CommandLogTab />}

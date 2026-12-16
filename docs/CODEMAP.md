@@ -1568,3 +1568,12 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/engine/baseBuffs.ts + baseSiege.ts + mapWorld.ts + baseBuildingsEngine.ts + baseLife.ts — BR-20 wired Người truyền lửa/Thợ săn tiền thưởng buff ranks, Đột kích siege dealt bonus, Công binh build/repair/regen, Hậu cần supply use, and Huấn luyện monthly training tick
 - src/types/game.ts + src/engine/migration.ts + src/store/useGameStore.ts + src/i18n/{vi,en}.ts — BR-20 added Admiral types, optional `PilotAccount.{admirals,lastBattleSectorId}`, `Fleet.gearLevelBonus`, `AdminConfig.admirals` (save v16 unchanged), battle reward/outcome hooks, and bilingual `admirals.*` strings
 - src/engine/__tests__/admiralsBr20.test.ts — BR-20 NEW 5 tests ((a) Ranger R1 +100% / R2+ +10% own fleet only, (b) Thống soái present-only +10% DEF & non-stacking recruits +5%, (c) Phản công 2-loss stacks + win reset, (d) recruit 50% / 10.000 CR + 10% floor / display name, (e) Thần tốc 5 hops = 10d & Trinh sát +2 adjacent intel)
+
+- src/components/command/CommandView.tsx — BR-21 added `'fleet'` (`command.tab.fleet`) right after `'bases'` in `COMMAND_TABS` & rendered `CommandFleetTab`
+- src/components/command/CommandFleetTab.tsx — BR-21 NEW Bộ Tư lệnh tab (summary line, labelled status bar, collapse/expand all, 5 `localStorage`-persisted collapsible sections)
+- src/components/command/CommandFleetCard.tsx — BR-21 NEW fleet card (admiral specialty, flagship, readiness, `<BaseLinkChip>` status, `Tự điều` switch, expand details & actions)
+- src/components/command/CommandFleetDialogs.tsx — BR-21 NEW action dialogs (`MoveFleetDialog` w/ route preview, `ChangeRoleDialog`, `TransferGearDialog`, `ChangeAdmiralDialog`, `ChangeFlagshipDialog`, `RenameFleetDialog`, `MissionPctDialog`, `CreateFleetDialog`, `AssignAdmiralToFleetDialog`)
+- src/components/command/CommandFleetSections.tsx — BR-21 NEW `MarchingSection` (moves + recall + `Phe địch theo tình báo`), `ReserveSection`, `AdmiralsSection` (`Tuyển`/`Bổ nhiệm`/`Hồ sơ` waiting BR-22), `FleetLogSection` (4 filter chips)
+- src/components/command/fleetUiHelpers.ts — BR-21 NEW `localStorage` section persistence, admiral effect formatting, allied base & fleet name helpers
+- src/i18n/{vi,en}.ts — BR-21 added `command.tab.fleet` and bilingual `command.fleet.*` keys
+- src/components/__tests__/commandFleetTabBr21.test.tsx — BR-21 NEW 4 UI tests ((a) summary/bar/5 cards, (b) `Điều tới căn cứ` route preview + `orderMove` + `Tự điều TẮT`, (c) marching progress/recall + enemy intel 0/1, (d) log filter chips)
