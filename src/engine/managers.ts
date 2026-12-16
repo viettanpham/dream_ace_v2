@@ -24,7 +24,8 @@ import {
   type BaseEffectAdminConfigInput,
 } from './baseEffects';
 import { getBaseModifiers } from './baseModifiers';
-import { getTierPopCap, sanitizeBaseLifeConfig } from './baseLifeConfig';
+import { sanitizeBaseLifeConfig } from './baseLifeConfig';
+import { getBaseEffectivePopCap } from './capitalScale';
 import { getSectorFaction, neighbours } from './frontline';
 import { sanitizeNationConfig } from './nationConfig';
 import { appendNationLedger } from './nationInbox';
@@ -716,16 +717,19 @@ export function computeBaseManagerNeeds(
         buildings: completedBuildings,
         pop: life.pop,
         effects: life.effectRows,
+        mkFloor: life.mkFloor,
+        capitalScaled: life.capitalScaled,
       },
       lifeCfg
     );
-    const tierRow =
-      lifeCfg.tiers[clamp(mods.effectiveTier, 1, lifeCfg.tiers.length) - 1] ??
-      lifeCfg.tiers[0];
-    const basePopCap = tierRow ? getTierPopCap(lifeCfg, tierRow) : 100000;
     const popCapEff = Math.max(
       1,
-      Math.round(basePopCap * (mods.popCapMultPct / 100))
+      getBaseEffectivePopCap(
+        life,
+        node?.baseType ?? 'outpost',
+        lifeCfg,
+        mods.popCapMultPct
+      )
     );
     const popRatio = clamp(life.pop / popCapEff, 0, 1);
     civil = (1 - popRatio) * 10;

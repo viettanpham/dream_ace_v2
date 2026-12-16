@@ -160,6 +160,8 @@ function getClashExtraEffects(
       garrison: life.garrison,
       support: life.support,
       effects: life.effectRows,
+      mkFloor: life.mkFloor,
+      capitalScaled: life.capitalScaled,
     },
     cfg
   );
@@ -274,6 +276,8 @@ export function computeSideAutoPower(
       buildings: toCompletedBuildingInputs(life.buildings),
       pop: life.pop,
       effects: life.effectRows,
+      mkFloor: life.mkFloor,
+      capitalScaled: life.capitalScaled,
     },
     cfg,
     baseTypesCfg

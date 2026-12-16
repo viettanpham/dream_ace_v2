@@ -674,10 +674,10 @@ export function allocateCustomBaseTypeId(
 }
 
 /**
- * Base level = sum of levels of all COMPLETED buildings (min 1).
- * A building currently under construction still counts its already-completed `level`.
+ * Sum of levels of all COMPLETED buildings (min 1), ignoring any `mkFloor`.
+ * Used ONLY by capital defense skills #19/#20 so their strength stays unchanged on scaled capitals.
  */
-export function getBaseLevel(
+export function getBuiltBaseLevel(
   life: Pick<BaseLifeState, 'buildings'> | null | undefined
 ): number {
   const buildings = life?.buildings;
@@ -688,6 +688,25 @@ export function getBaseLevel(
     if (b.level > 0) sum += Math.floor(b.level);
   }
   return Math.max(1, sum);
+}
+
+/**
+ * Base level = max(sum of levels of all COMPLETED buildings, (life.mkFloor ?? 0) * 10), min 1.
+ * A building currently under construction still counts its already-completed `level`.
+ */
+export function getBaseLevel(
+  life:
+    | (Pick<BaseLifeState, 'buildings'> & Partial<Pick<BaseLifeState, 'mkFloor'>>)
+    | null
+    | undefined
+): number {
+  const built = getBuiltBaseLevel(life);
+  const rawFloor = life?.mkFloor;
+  const floorLevel =
+    typeof rawFloor === 'number' && Number.isFinite(rawFloor) && rawFloor > 0
+      ? Math.floor(rawFloor) * 10
+      : 0;
+  return Math.max(built, floorLevel);
 }
 
 /**
@@ -708,16 +727,25 @@ export function getExpansionBuildingLevel(
 }
 
 /**
- * Base MK = largest k >= 0 such that baseLevel >= 10 * k AND completed "Mở rộng căn cứ" level >= k.
+ * Base MK = max(computed MK from baseLevel & mo_rong, life.mkFloor ?? 0).
  */
 export function getBaseMk(
-  life: Pick<BaseLifeState, 'buildings'> | null | undefined,
+  life:
+    | (Pick<BaseLifeState, 'buildings'> & Partial<Pick<BaseLifeState, 'mkFloor'>>)
+    | null
+    | undefined,
   _baseType?: BaseType
 ): number {
   const level = getBaseLevel(life);
   const expLevel = getExpansionBuildingLevel(life);
   const byLevel = Math.floor(level / 10);
-  return Math.max(0, Math.min(byLevel, expLevel));
+  const computed = Math.max(0, Math.min(byLevel, expLevel));
+  const rawFloor = life?.mkFloor;
+  const floor =
+    typeof rawFloor === 'number' && Number.isFinite(rawFloor) && rawFloor > 0
+      ? Math.floor(rawFloor)
+      : 0;
+  return Math.max(computed, floor);
 }
 
 const ROMAN_MK_LABELS: readonly string[] = [

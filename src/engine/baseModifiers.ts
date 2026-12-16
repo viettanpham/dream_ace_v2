@@ -36,6 +36,9 @@ export interface BaseLifeModifierInput {
   garrison?: BaseLifeGarrisonState;
   support?: BaseLifeGarrisonState;
   effects?: readonly BaseEffectRow[];
+  /** CAPITAL-1a: Optional MK floor forwarded to getBaseMk so effectiveTier sees scaled capital MK. */
+  mkFloor?: number;
+  capitalScaled?: boolean;
 }
 
 export interface BaseModifiers {
@@ -94,6 +97,7 @@ export function getBaseModifiers(
         level: b.level,
         doneDay: null,
       })),
+      ...(safeLife.mkFloor !== undefined ? { mkFloor: safeLife.mkFloor } : {}),
     },
     safeLife.baseType
   );

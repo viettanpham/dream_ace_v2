@@ -529,6 +529,10 @@ export interface BaseLifeState {
   effectRows?: BaseEffectRow[];
   /** BR-23: Rolling 30-day & 6-month base history (optional; old saves start empty). */
   history?: BaseLifeHistory;
+  /** CAPITAL-1a: Set true at world creation on capital nodes when capitalScale.enabled is true. */
+  capitalScaled?: boolean;
+  /** CAPITAL-1a: Minimum MK index floor preserved even if the capital is captured. */
+  mkFloor?: number;
 }
 
 export interface BaseHistoryDayPoint {
@@ -1831,6 +1835,10 @@ export interface FleetsConfig {
   startGearPerFleet: number;
   capitalPoolBase: number;
   capitalPoolPerMk: number;
+  /** CAPITAL-1a: Allocation ceiling base for total faction fleets + reserve GEAR (checked only, never turned into GEAR). */
+  capitalAllocBase?: number;
+  /** CAPITAL-1a: Allocation ceiling added per capital MK (checked only, never turned into GEAR). */
+  capitalAllocPerMk?: number;
   travelDaysPerHop: number;
   flagshipChangeDays: number;
   namePoolVss: string[];
@@ -4031,6 +4039,18 @@ export interface BaseLifeTraitsConfig {
   table: BaseLifeTraitDef[];
 }
 
+export interface BaseLifeCapitalScaleConfig {
+  enabled: boolean;
+  slotMult: number;
+  slotMax: number;
+  gearMult: number;
+  buildingCapacityMult: number;
+  /** Capital storage amount (supply / materials) reserved for PHẦN 2 storage buildings. */
+  storageCap: number;
+  popCap: number;
+  mkBelowMax: number;
+}
+
 export interface BaseLifeConfig {
   switches: BaseLifeSwitchesConfig;
   updateEveryDays: 1 | 3;
@@ -4047,6 +4067,7 @@ export interface BaseLifeConfig {
   economy: BaseLifeEconomyConfig;
   buildings: BaseLifeBuildingsConfig;
   traits: BaseLifeTraitsConfig;
+  capitalScale?: BaseLifeCapitalScaleConfig;
 }
 
 export type NationRiskLevel = 'safe' | 'medium' | 'danger';

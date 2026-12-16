@@ -15,7 +15,7 @@ import type {
   SectorDefinition,
 } from '../types/game';
 import { getBaseSiege, getSiegePct } from './baseSiege';
-import { getBaseLevel } from './baseTypes';
+import { getBuiltBaseLevel } from './baseTypes';
 import { applyShieldThenHull } from './combatTargeting';
 import { isPirateIncidentId } from './pirates';
 import { getSectorFaction } from './frontline';
@@ -253,7 +253,7 @@ export function evaluateCapitalDefenseAtBattleStart(
   if (activeSteps.length === 0) return null;
 
   const baseState = pilot.baseStates?.[sector.id];
-  const capitalLevel = getBaseLevel(baseState?.life);
+  const capitalLevel = getBuiltBaseLevel(baseState?.life);
 
   const hasBaoDongDo = activeSteps.some(
     (s) => s.id === 'bao_dong_do' || s.effect === 'capital_skills'

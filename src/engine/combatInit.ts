@@ -207,6 +207,8 @@ export function getBattleBaseDefenseBonus(
       garrison: life.garrison,
       support: life.support,
       effects: life.effectRows,
+      mkFloor: life.mkFloor,
+      capitalScaled: life.capitalScaled,
     },
     lifeCfg,
     adminConfig?.baseTypes
@@ -656,6 +658,8 @@ export function createInitialBattleState(
           .map((b) => ({ id: b.id, level: b.level, prebuilt: b.prebuilt })),
         pop: sectorLifeForBattle.pop,
         effects: sectorLifeForBattle.effectRows,
+        mkFloor: sectorLifeForBattle.mkFloor,
+        capitalScaled: sectorLifeForBattle.capitalScaled,
       },
       baseLifeCfg,
       adminConfig?.baseTypes
@@ -1156,6 +1160,8 @@ export function createInitialBattleState(
             garrison: srcLife.garrison,
             support: srcLife.support,
             effects: srcLife.effectRows,
+            mkFloor: srcLife.mkFloor,
+            capitalScaled: srcLife.capitalScaled,
           },
           baseLifeCfg,
           adminConfig?.baseTypes

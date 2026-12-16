@@ -127,8 +127,13 @@ import {
 import {
   advanceBaseLifeToDay,
   applySecurityJump,
+  initBaseLife,
   recordSecurityEvent,
 } from '../engine/baseLife';
+import {
+  getBaseEffectivePopCap,
+  getCapitalMkFloor,
+} from '../engine/capitalScale';
 import {
   advanceAutoRunsToWorldDay,
   cancelAutoRunForJoin,
@@ -550,6 +555,8 @@ import type {
   AutoSafetyConfig,
   AutoStopReason,
   BaseFaction,
+  BaseLifeState,
+  BaseRuntimeState,
   BaseTab,
   BattleEvent,
   BlackMarketMedalOffer,
@@ -1347,6 +1354,9 @@ interface GameStoreState {
         error: string;
       };
   undoSaveImport: () => { ok: boolean; error?: string };
+
+  // CAPITAL-1a: opt-in capital scaling for existing worlds (UI button wired in CAPITAL-1b)
+  applyCapitalScaleToCurrentWorld: () => number;
 }
 
 function findNextAliveTurnIndex(
@@ -4444,6 +4454,72 @@ export const useGameStore = create<GameStoreState>()(
           ...(res.cost !== undefined ? { cost: res.cost } : {}),
           ...(res.days !== undefined ? { days: res.days } : {}),
         };
+      },
+
+      applyCapitalScaleToCurrentWorld: () => {
+        const state = get();
+        const cfg = sanitizeBaseLifeConfig(state.adminConfig.baseLife);
+        const basePilot = initBaseLife(
+          state.pilot,
+          cfg,
+          undefined,
+          undefined,
+          undefined,
+          state.adminConfig.nation,
+          state.adminConfig.forceCommit,
+          state.adminConfig.baseTypes
+        );
+        const mkFloor = getCapitalMkFloor(cfg);
+        const floorTier = Math.max(
+          1,
+          Math.min(5, Math.max(1, cfg.tiers.length), mkFloor + 1)
+        );
+        const nextBaseStates: Record<string, BaseRuntimeState> = {
+          ...basePilot.baseStates,
+        };
+        let count = 0;
+
+        for (const node of getMapNodes()) {
+          if (node.baseType !== 'capital') continue;
+          const st = nextBaseStates[node.id];
+          const life = st?.life;
+          if (!st || !life) continue;
+          const candidateLife: BaseLifeState = {
+            ...life,
+            capitalScaled: true,
+            mkFloor,
+            tier: Math.max(life.tier, floorTier),
+          };
+          const newCap = getBaseEffectivePopCap(
+            candidateLife,
+            node.baseType,
+            cfg,
+            100
+          );
+          const minPop = Math.round(
+            newCap * (cfg.population.startPopPct / 100)
+          );
+          const nextPop = life.pop < minPop ? minPop : life.pop;
+          nextBaseStates[node.id] = {
+            ...st,
+            life: {
+              ...candidateLife,
+              pop: nextPop,
+            },
+          };
+          count += 1;
+        }
+
+        if (count > 0) {
+          set({
+            pilot: {
+              ...basePilot,
+              baseStates: nextBaseStates,
+            },
+            hasSaveData: true,
+          });
+        }
+        return count;
       },
 
       cancelBuild: (sectorId, buildingId) => {

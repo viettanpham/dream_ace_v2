@@ -1173,22 +1173,25 @@ function resolveCommittingBasesBySide(
   return { ally, enemy };
 }
 
-function pickRandomPoolIndices(
+export function pickRandomPoolIndices(
   ready: number,
   count: number,
   rng: () => number
 ): number[] {
   if (count <= 0 || ready <= 0) return [];
   const take = Math.min(ready, count);
-  const pool: number[] = [];
-  for (let i = 0; i < ready; i++) pool.push(i);
+  const swapped = new Map<number, number>();
+  const out: number[] = [];
   for (let i = 0; i < take; i++) {
     const j = i + Math.floor(rng() * (ready - i));
-    const tmp = pool[i];
-    pool[i] = pool[j];
-    pool[j] = tmp;
+    const valI = swapped.get(i) ?? i;
+    const valJ = swapped.get(j) ?? j;
+    out.push(valJ);
+    if (j !== i) {
+      swapped.set(j, valI);
+    }
   }
-  return pool.slice(0, take);
+  return out;
 }
 
 function buildSideCommitPlan(

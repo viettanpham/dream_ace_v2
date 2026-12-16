@@ -5,6 +5,7 @@ import type {
   BaseLifeGarrisonState,
   BaseLifeState,
   BaseRuntimeState,
+  BaseType,
   BaseTypesConfig,
   BattleChiVienEntry,
   BattleKind,
@@ -22,8 +23,13 @@ import {
   isSecurityV2Enabled,
   recordSecurityEvent,
 } from './baseLife';
+import {
+  getBaseGarrisonCap,
+  getBaseUnscaledGarrisonCap,
+} from './baseEconomy';
 import { DEFAULT_BASE_LIFE_CONFIG } from './baseLifeConfig';
 import { getBaseModifiers } from './baseModifiers';
+import { isCapitalScaled } from './capitalScale';
 import {
   getBaseGroupPool,
   releaseBaseGear,
@@ -96,6 +102,23 @@ export function computeChiVienChancePct(
     (params.viaRelay ? cfg.chiVien.relayBonusPct : 0) +
     (Number.isFinite(params.traitChiVienPct) ? params.traitChiVienPct : 0);
   return clamp(Math.round(raw * 100) / 100, 0, 100);
+}
+
+/**
+ * CAPITAL-1a: computes a sender's chi viện keep threshold.
+ * Uses `getBaseGarrisonCap`, except a scaled capital uses its UNSCALED cap
+ * so it keeps sending chi viện just like an unscaled capital.
+ */
+export function getChiVienKeepThreshold(
+  life: BaseLifeState,
+  baseType: BaseType,
+  cfg: BaseLifeConfig = DEFAULT_BASE_LIFE_CONFIG
+): number {
+  const cap = Math.max(1, getBaseGarrisonCap(life, baseType, cfg));
+  const keepCap = isCapitalScaled(life, baseType, cfg)
+    ? Math.max(1, getBaseUnscaledGarrisonCap(life, baseType, cfg))
+    : cap;
+  return (keepCap * cfg.chiVien.keepPct) / 100;
 }
 
 /**
@@ -174,19 +197,17 @@ export function getChiVienCandidates(
         buildings: toCompletedBuildingInputs(senderLife.buildings),
         pop: senderLife.pop,
         effects: senderLife.effectRows,
+        mkFloor: senderLife.mkFloor,
+        capitalScaled: senderLife.capitalScaled,
       },
       cfg
     );
-    const tierIdx = clamp(mods.effectiveTier, 1, cfg.tiers.length) - 1;
-    const tierRow = cfg.tiers[tierIdx] ?? cfg.tiers[0];
-    const garrisonCapPct = mods.extra.garrisonCapPct ?? 0;
-    const scaledTierCap =
-      garrisonCapPct !== 0
-        ? Math.round(tierRow.garrisonCap * Math.max(0, 1 + garrisonCapPct / 100))
-        : tierRow.garrisonCap;
-    const cap = Math.max(1, scaledTierCap + Math.round(mods.garrisonCapPlus));
+    const keepThreshold = getChiVienKeepThreshold(
+      senderLife,
+      senderNode.baseType,
+      cfg
+    );
     const ready = Math.max(0, Math.floor(senderLife.garrison.ready));
-    const keepThreshold = (cap * cfg.chiVien.keepPct) / 100;
     if (ready <= keepThreshold) continue;
 
     let send = Math.floor((ready * cfg.chiVien.sendPct) / 100);
@@ -270,6 +291,8 @@ export function computeChiVienAutoPower(
             buildings: toCompletedBuildingInputs(life.buildings),
             pop: life.pop,
             effects: life.effectRows,
+            mkFloor: life.mkFloor,
+            capitalScaled: life.capitalScaled,
           },
           cfg
         )
@@ -453,6 +476,8 @@ export function applyPostBattleGarrisonConsequences(
         buildings: toCompletedBuildingInputs(life.buildings),
         pop: life.pop,
         effects: life.effectRows,
+        mkFloor: life.mkFloor,
+        capitalScaled: life.capitalScaled,
       },
       cfg,
       baseTypesCfg

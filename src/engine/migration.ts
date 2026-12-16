@@ -285,9 +285,9 @@ import type {
 import {
   cloneBaseLifeConfig,
   DEFAULT_BASE_LIFE_CONFIG,
-  getTierPopCap,
   sanitizeBaseLifeConfig,
 } from './baseLifeConfig';
+import { getBaseEffectivePopCap } from './capitalScale';
 import { sanitizeBaseLifeState, sanitizeWorldNews } from './baseLife';
 import {
   cloneForceCommitConfig,
@@ -3218,23 +3218,16 @@ export function migrateSaveData(
             garrison: life.garrison,
             support: life.support,
             effects: life.effectRows,
+            mkFloor: life.mkFloor,
+            capitalScaled: life.capitalScaled,
           },
           baseLifeCfgForPopFix
         );
-        const tierRow =
-          baseLifeCfgForPopFix.tiers[
-            Math.max(
-              0,
-              Math.min(
-                baseLifeCfgForPopFix.tiers.length - 1,
-                mods.effectiveTier - 1
-              )
-            )
-          ] ?? baseLifeCfgForPopFix.tiers[0];
-        const basePopCap = getTierPopCap(baseLifeCfgForPopFix, tierRow);
-        const maxPop = Math.max(
-          0,
-          Math.round(basePopCap * (mods.popCapMultPct / 100))
+        const maxPop = getBaseEffectivePopCap(
+          life,
+          sec.baseType,
+          baseLifeCfgForPopFix,
+          mods.popCapMultPct
         );
         if (maxPop > 0 && life.pop < maxPop * 0.5) {
           cleanBaseStates[sec.id] = {

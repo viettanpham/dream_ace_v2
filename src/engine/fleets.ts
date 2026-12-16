@@ -119,6 +119,9 @@ export const DEFAULT_FLEET_MISSION_PCT: ForceCommitRow = {
   pirate: 20,
 };
 
+export const DEFAULT_CAPITAL_ALLOC_BASE = 100_000_000;
+export const DEFAULT_CAPITAL_ALLOC_PER_MK = 100_000;
+
 export const DEFAULT_FLEETS_CONFIG: FleetsConfig = {
   switchOn: true,
   autoCommandOn: true,
@@ -128,6 +131,8 @@ export const DEFAULT_FLEETS_CONFIG: FleetsConfig = {
   startGearPerFleet: 20,
   capitalPoolBase: 100,
   capitalPoolPerMk: 20,
+  capitalAllocBase: DEFAULT_CAPITAL_ALLOC_BASE,
+  capitalAllocPerMk: DEFAULT_CAPITAL_ALLOC_PER_MK,
   travelDaysPerHop: 3,
   flagshipChangeDays: 5,
   namePoolVss: [...DEFAULT_FLEET_NAME_POOL_VSS],
@@ -192,6 +197,8 @@ export function cloneFleetsConfig(
     startGearPerFleet: cfg.startGearPerFleet,
     capitalPoolBase: cfg.capitalPoolBase,
     capitalPoolPerMk: cfg.capitalPoolPerMk,
+    capitalAllocBase: cfg.capitalAllocBase ?? DEFAULT_CAPITAL_ALLOC_BASE,
+    capitalAllocPerMk: cfg.capitalAllocPerMk ?? DEFAULT_CAPITAL_ALLOC_PER_MK,
     travelDaysPerHop: cfg.travelDaysPerHop,
     flagshipChangeDays: cfg.flagshipChangeDays,
     namePoolVss: [...cfg.namePoolVss],
@@ -274,6 +281,18 @@ export function sanitizeFleetsConfig(
     startGearPerFleet: clampInt(raw.startGearPerFleet, def.startGearPerFleet, 0),
     capitalPoolBase: clampInt(raw.capitalPoolBase, def.capitalPoolBase, 0),
     capitalPoolPerMk: clampInt(raw.capitalPoolPerMk, def.capitalPoolPerMk, 0),
+    capitalAllocBase: clampInt(
+      raw.capitalAllocBase,
+      DEFAULT_CAPITAL_ALLOC_BASE,
+      0,
+      Number.MAX_SAFE_INTEGER
+    ),
+    capitalAllocPerMk: clampInt(
+      raw.capitalAllocPerMk,
+      DEFAULT_CAPITAL_ALLOC_PER_MK,
+      0,
+      Number.MAX_SAFE_INTEGER
+    ),
     travelDaysPerHop: clampInt(raw.travelDaysPerHop, def.travelDaysPerHop, 0),
     flagshipChangeDays: clampInt(raw.flagshipChangeDays, def.flagshipChangeDays, 0),
     namePoolVss: sanitizeNamePool(raw.namePoolVss, def.namePoolVss),
@@ -414,6 +433,10 @@ export function getCapitalMkForFaction(
   return getBaseMk(pilot?.baseStates?.[capitalId]?.life);
 }
 
+/**
+ * Real reserve GEAR pool granted by the capital (today's rule: capitalPoolBase + capitalPoolPerMk * MK).
+ * Start fleets draw from this, the rest stays in reserve, and MK growth grants only the delta.
+ */
 export function getCapitalPoolCap(
   pilot: Pick<PilotAccount, 'baseStates'> | null | undefined,
   faction: FleetFaction,
@@ -422,6 +445,22 @@ export function getCapitalPoolCap(
   const safe = sanitizeFleetsConfig(cfg);
   const mk = getCapitalMkForFaction(pilot, faction);
   return Math.max(0, safe.capitalPoolBase + safe.capitalPoolPerMk * mk);
+}
+
+/**
+ * CAPITAL-1a allocation ceiling: max total GEAR a faction's fleets + reserve may hold.
+ * Checked on growth/allocation/transfers, NEVER turned into free reserve GEAR.
+ */
+export function getCapitalAllocCeiling(
+  pilot: Pick<PilotAccount, 'baseStates'> | null | undefined,
+  faction: FleetFaction,
+  cfg?: Partial<FleetsConfig> | null
+): number {
+  const safe = sanitizeFleetsConfig(cfg);
+  const mk = getCapitalMkForFaction(pilot, faction);
+  const base = safe.capitalAllocBase ?? DEFAULT_CAPITAL_ALLOC_BASE;
+  const perMk = safe.capitalAllocPerMk ?? DEFAULT_CAPITAL_ALLOC_PER_MK;
+  return Math.max(0, base + perMk * mk);
 }
 
 function pickUniqueFleetName(
@@ -480,9 +519,10 @@ export function createInitialPilotFleets(
   const buildFaction = (faction: FleetFaction): { fleets: Fleet[]; reserve: number; cap: number } => {
     const capitalId = getCapitalSectorIdForFaction(pilot, faction) ?? '';
     const cap = getCapitalPoolCap(pilot, faction, cfg);
+    const allocCeiling = getCapitalAllocCeiling(pilot, faction, cfg);
     const usedNames = new Set<string>();
     const fleets: Fleet[] = [];
-    let remainingPool = cap;
+    let remainingPool = Math.min(cap, allocCeiling);
 
     for (let i = 0; i < cfg.startFleets; i++) {
       const gearHere = Math.min(
@@ -755,7 +795,14 @@ export function syncCapitalFleetPoolForCapGrowth(
     const capNow = getCapitalPoolCap(pilot, faction, cfg);
     if (capNow > nextLastCaps[faction]) {
       const diff = capNow - nextLastCaps[faction];
-      nextReserve[faction] = Math.max(0, nextReserve[faction] + diff);
+      const allocCeiling = getCapitalAllocCeiling(pilot, faction, cfg);
+      const inFleets = baseFleets[faction].reduce(
+        (s, f) => s + fleetTotalGear(f),
+        0
+      );
+      const room = Math.max(0, allocCeiling - (inFleets + nextReserve[faction]));
+      const grant = Math.min(diff, room);
+      nextReserve[faction] = Math.max(0, nextReserve[faction] + grant);
       nextLastCaps[faction] = capNow;
       changed = true;
     }
@@ -894,6 +941,12 @@ export function createFleet(
   if (wantGear > fs.gearCap) {
     return { ok: false, reason: 'exceeds_flagship_cap', pilot: synced };
   }
+  const totalFactionGear =
+    fleetsState[faction].reduce((s, f) => s + fleetTotalGear(f), 0) +
+    fleetsState.reserve[faction];
+  if (wantGear > 0 && totalFactionGear > getCapitalAllocCeiling(synced, faction, cfg)) {
+    return { ok: false, reason: 'exceeds_alloc_ceiling', pilot: synced };
+  }
 
   const usedNames = new Set(
     fleetsState[faction].map((f) => f.name.toLowerCase())
@@ -1013,6 +1066,12 @@ export function moveGear(
     if (totalAfter > fs.gearCap) {
       return { ok: false, reason: 'exceeds_flagship_cap', pilot: synced };
     }
+  }
+  const totalFactionGear =
+    fleetsState[faction].reduce((s, f) => s + fleetTotalGear(f), 0) +
+    fleetsState.reserve[faction];
+  if (totalFactionGear > getCapitalAllocCeiling(synced, faction, cfg)) {
+    return { ok: false, reason: 'exceeds_alloc_ceiling', pilot: synced };
   }
 
   if (from === 'reserve') {
@@ -2348,6 +2407,7 @@ export interface CapitalPoolView {
   capitalId: string | null;
   capitalMk: number;
   cap: number;
+  allocCeiling: number;
   inFleets: number;
   reserve: number;
 }
@@ -2459,6 +2519,7 @@ export function getCapitalPoolView(
   const capitalId = getCapitalSectorIdForFaction(synced, faction);
   const capitalMk = getCapitalMkForFaction(synced, faction);
   const cap = getCapitalPoolCap(synced, faction, cfg);
+  const allocCeiling = getCapitalAllocCeiling(synced, faction, cfg);
   const list = synced.fleets?.[faction] ?? [];
   const inFleets = list.reduce((sum, f) => sum + fleetTotalGear(f), 0);
   const reserve = synced.fleets?.reserve?.[faction] ?? 0;
@@ -2468,6 +2529,7 @@ export function getCapitalPoolView(
     capitalId,
     capitalMk,
     cap,
+    allocCeiling,
     inFleets,
     reserve,
   };

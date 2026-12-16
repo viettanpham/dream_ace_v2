@@ -1628,3 +1628,25 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/i18n/vi.ts — TANGVIEN-1 added `log.tangVien*`, `prestage.tangVien*`, and `admin.baseBuffs.tangVien.*` Vietnamese strings
 - src/i18n/en.ts — TANGVIEN-1 added `log.tangVien*`, `prestage.tangVien*`, and `admin.baseBuffs.tangVien.*` English strings
 - src/engine/__tests__/tangvien1.test.ts — TANGVIEN-1 NEW 4 tests (loss stack + cap 5 + source log, other-side win + ownership clear, extra GEAR range + ceiling trim log, pirate independent stacks + spawns)
+
+- src/engine/capitalScale.ts — CAPITAL-1a NEW pure helpers (`isCapitalScaled`, `getCapitalMkMax`, `getCapitalMkFloor`, `getCapitalStorageCap`, `getBaseBuildSlots`, `getBaseEffectivePopCap`)
+- src/types/game.ts — CAPITAL-1a added `BaseLifeCapitalScaleConfig`, `BaseLifeConfig.capitalScale`, `BaseLifeState.capitalScaled`/`mkFloor`, and `FleetsConfig.capitalAllocBase`/`capitalAllocPerMk`
+- src/engine/baseLifeConfig.ts — CAPITAL-1a added `DEFAULT_BASE_LIFE_CAPITAL_SCALE` and `sanitizeCapitalScaleConfig` wired into `DEFAULT_BASE_LIFE_CONFIG`, `cloneBaseLifeConfig`, `sanitizeBaseLifeConfig`
+- src/engine/baseTypes.ts — CAPITAL-1a added `getBuiltBaseLevel`, applied `mkFloor` floor in `getBaseMk` and `mkFloor * 10` floor in `getBaseLevel`
+- src/engine/capitalDefense.ts — CAPITAL-1a switched `capitalLevel` (skills #19/#20) to `getBuiltBaseLevel`
+- src/engine/baseModifiers.ts — CAPITAL-1a forwarded optional `mkFloor`/`capitalScaled` into `BaseLifeModifierInput` and `getBaseMk`
+- src/engine/baseBuildingsEngine.ts — CAPITAL-1a used `getBaseBuildSlots` in `canStartBuild` and forwarded `mkFloor`/`capitalScaled` through `getEffectiveBaseTier`, `canStartBuild`, and `completeFinishedBuildings` (`mkAfter`)
+- src/engine/baseSiege.ts — CAPITAL-1a forwarded `mkFloor`/`capitalScaled` into `getBaseModifiers` calls
+- src/engine/baseEconomy.ts — CAPITAL-1a added `getBaseUnscaledGarrisonCap`, scaled `getBaseGarrisonCap` (`gearMult`) and `getBaseSupportCap` (`buildingCapacityMult`), replaced income pop cap with `getBaseEffectivePopCap`, and forwarded `mkFloor`
+- src/engine/chiVien.ts — CAPITAL-1a exported `getChiVienKeepThreshold` (uses `getBaseGarrisonCap`, unscaled cap for scaled capitals) and forwarded `mkFloor`
+- src/engine/nationPolicies.ts — CAPITAL-1a skipped scaled capitals in `totalPop`/`totalPopCap` and used `getBaseEffectivePopCap`
+- src/engine/managers.ts — CAPITAL-1a replaced `basePopCap` with `getBaseEffectivePopCap` and forwarded `mkFloor`
+- src/engine/migration.ts — CAPITAL-1a replaced pop-fix `basePopCap` with `getBaseEffectivePopCap` and forwarded `mkFloor` (`CURRENT_SAVE_VERSION` stays 16)
+- src/engine/baseLife.ts — CAPITAL-1a preserved `capitalScaled`/`mkFloor` in `sanitizeBaseLifeState`, set scaled capital `mkFloor`/tier 5/pop/garrison in `initBaseLife`, and replaced pop-cap sites with `getBaseEffectivePopCap`
+- src/engine/fleets.ts — CAPITAL-1a split allocation ceiling (`getCapitalAllocCeiling`, `capitalAllocBase` 100M + `capitalAllocPerMk` 100k*MK, checked only) from real reserve pool (`getCapitalPoolCap`, `100 + 20*MK`)
+- src/engine/forceCommit.ts — CAPITAL-1a exported & rewrote `pickRandomPoolIndices` as sparse partial Fisher-Yates (`Map`) with exact legacy RNG output
+- src/engine/combatInit.ts — CAPITAL-1a forwarded `mkFloor`/`capitalScaled` into `getBaseModifiers` calls
+- src/engine/baseClashes.ts — CAPITAL-1a forwarded `mkFloor`/`capitalScaled` into `getBaseModifiers` calls
+- src/engine/autoMissions.ts — CAPITAL-1a forwarded `mkFloor`/`capitalScaled` into `getBaseModifiers` calls
+- src/store/useGameStore.ts — CAPITAL-1a added `applyCapitalScaleToCurrentWorld()` store action
+- src/engine/__tests__/capitalScale1a.test.ts — CAPITAL-1a NEW 6 tests (scaled new-world capital + skill #19 built level, legacy capital unchanged, Khu dân cư +60% + % effects unchanged, chi viện unscaled keep threshold, fleets ceiling vs reserve, sparse `pickRandomPoolIndices`)

@@ -245,6 +245,7 @@ export function getBaseSiegeHpMaxPct(
       garrison: life.garrison,
       support: life.support,
       effects: life.effectRows,
+      ...(life.mkFloor !== undefined ? { mkFloor: life.mkFloor } : {}),
     },
     sanitizeBaseLifeConfig(baseLifeCfg),
     baseTypesCfg
@@ -275,6 +276,7 @@ export function getBaseSiegeDamageTakenPct(
       garrison: life?.garrison,
       support: life?.support,
       effects: life?.effectRows,
+      ...(life?.mkFloor !== undefined ? { mkFloor: life.mkFloor } : {}),
     },
     sanitizeBaseLifeConfig(baseLifeCfg),
     baseTypesCfg
@@ -305,6 +307,7 @@ export function getBaseSiegeShieldRegenPct(
       garrison: life.garrison,
       support: life.support,
       effects: life.effectRows,
+      ...(life.mkFloor !== undefined ? { mkFloor: life.mkFloor } : {}),
     },
     sanitizeBaseLifeConfig(baseLifeCfg),
     baseTypesCfg

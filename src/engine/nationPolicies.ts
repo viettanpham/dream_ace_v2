@@ -22,9 +22,10 @@ import {
   registerBaseEffectProvider,
   type BaseEffectAdminConfigInput,
 } from './baseEffects';
-import { getTierPopCap, sanitizeBaseLifeConfig } from './baseLifeConfig';
+import { sanitizeBaseLifeConfig } from './baseLifeConfig';
 import { getBaseModifiers } from './baseModifiers';
 import { getBaseSiege, getSiegePct } from './baseSiege';
+import { getBaseEffectivePopCap, isCapitalScaled } from './capitalScale';
 import { getSectorFaction, neighbours } from './frontline';
 import { sanitizeNationConfig } from './nationConfig';
 import {
@@ -535,6 +536,10 @@ export function computeAutoPolicyPicks(
     securitySum += clamp(Number.isFinite(life.score) ? life.score : 0, 0, 100);
     securityCount += 1;
 
+    if (isCapitalScaled(life, node.baseType, lifeCfg)) {
+      continue;
+    }
+
     const completedBuildings = (life.buildings ?? [])
       .filter((b) => b.level > 0)
       .map((b) => ({ id: b.id, level: b.level }));
@@ -546,16 +551,14 @@ export function computeAutoPolicyPicks(
         buildings: completedBuildings,
         pop: life.pop,
         effects: life.effectRows,
+        mkFloor: life.mkFloor,
+        capitalScaled: life.capitalScaled,
       },
       lifeCfg
     );
-    const tierRow =
-      lifeCfg.tiers[clamp(mods.effectiveTier, 1, lifeCfg.tiers.length) - 1] ??
-      lifeCfg.tiers[0];
-    const basePopCap = tierRow ? getTierPopCap(lifeCfg, tierRow) : 1;
     const popCapEff = Math.max(
       1,
-      Math.round(basePopCap * (mods.popCapMultPct / 100))
+      getBaseEffectivePopCap(life, node.baseType, lifeCfg, mods.popCapMultPct)
     );
     totalPop += Math.max(0, life.pop);
     totalPopCap += popCapEff;

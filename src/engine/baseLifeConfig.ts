@@ -13,6 +13,7 @@ import {
 } from '../data/baseTraits';
 import type {
   BaseLifeBuildingsConfig,
+  BaseLifeCapitalScaleConfig,
   BaseLifeChiVienConfig,
   BaseLifeClashesConfig,
   BaseLifeConfig,
@@ -370,7 +371,61 @@ export const DEFAULT_BASE_LIFE_CONFIG: BaseLifeConfig = {
     chanceNonePct: 30,
     table: cloneBaseTraitsTable(DEFAULT_BASE_TRAITS),
   },
+  capitalScale: {
+    enabled: true,
+    slotMult: 10,
+    slotMax: 1000,
+    gearMult: 100_000,
+    buildingCapacityMult: 10_000,
+    storageCap: 100_000_000_000,
+    popCap: 100_000_000_000,
+    mkBelowMax: 1,
+  },
 };
+
+export const DEFAULT_BASE_LIFE_CAPITAL_SCALE: BaseLifeCapitalScaleConfig = {
+  enabled: true,
+  slotMult: 10,
+  slotMax: 1000,
+  gearMult: 100_000,
+  buildingCapacityMult: 10_000,
+  storageCap: 100_000_000_000,
+  popCap: 100_000_000_000,
+  mkBelowMax: 1,
+};
+
+export function sanitizeCapitalScaleConfig(
+  raw?: unknown
+): BaseLifeCapitalScaleConfig {
+  const def = DEFAULT_BASE_LIFE_CAPITAL_SCALE;
+  if (!raw || typeof raw !== 'object') {
+    return { ...def };
+  }
+  const r = raw as Partial<BaseLifeCapitalScaleConfig>;
+  const nonNeg = (val: unknown, fallback: number): number => {
+    const n = typeof val === 'number' ? val : Number(val);
+    if (!Number.isFinite(n)) return fallback;
+    return Math.max(0, Math.round(n));
+  };
+  const nonNegFloat = (val: unknown, fallback: number): number => {
+    const n = typeof val === 'number' ? val : Number(val);
+    if (!Number.isFinite(n)) return fallback;
+    return Math.max(0, n);
+  };
+  return {
+    enabled: typeof r.enabled === 'boolean' ? r.enabled : def.enabled,
+    slotMult: nonNegFloat(r.slotMult, def.slotMult),
+    slotMax: nonNeg(r.slotMax, def.slotMax),
+    gearMult: nonNegFloat(r.gearMult, def.gearMult),
+    buildingCapacityMult: nonNegFloat(
+      r.buildingCapacityMult,
+      def.buildingCapacityMult
+    ),
+    storageCap: nonNeg(r.storageCap, def.storageCap),
+    popCap: nonNeg(r.popCap, def.popCap),
+    mkBelowMax: nonNeg(r.mkBelowMax, def.mkBelowMax),
+  };
+}
 
 export function cloneBaseLifeConfig(
   cfg: BaseLifeConfig = DEFAULT_BASE_LIFE_CONFIG
@@ -406,6 +461,7 @@ export function cloneBaseLifeConfig(
       ...cfg.traits,
       table: cloneBaseTraitsTable(cfg.traits.table),
     },
+    capitalScale: sanitizeCapitalScaleConfig(cfg.capitalScale),
   };
 }
 
@@ -1008,5 +1064,6 @@ export function sanitizeBaseLifeConfig(raw?: unknown): BaseLifeConfig {
     economy,
     buildings,
     traits,
+    capitalScale: sanitizeCapitalScaleConfig(obj.capitalScale),
   };
 }

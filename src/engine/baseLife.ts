@@ -36,8 +36,10 @@ import {
   DEFAULT_BASE_LIFE_CONFIG,
   DEFAULT_BASE_LIFE_SECURITY_V2,
   getTierPopCap,
+  sanitizeCapitalScaleConfig,
 } from './baseLifeConfig';
 export { getTierPopCap } from './baseLifeConfig';
+import { getBaseEffectivePopCap, getCapitalMkFloor } from './capitalScale';
 import { completeFinishedBuildingsForLife } from './baseBuildingsEngine';
 import { tickTakeoversForDay } from './baseCapture';
 import {
@@ -554,6 +556,15 @@ export function sanitizeBaseLifeState(
       }
     : undefined;
 
+  const capitalScaled =
+    typeof src.capitalScaled === 'boolean' ? src.capitalScaled : undefined;
+  const mkFloor =
+    typeof src.mkFloor === 'number' &&
+    Number.isFinite(src.mkFloor) &&
+    src.mkFloor >= 0
+      ? Math.floor(src.mkFloor)
+      : undefined;
+
   return {
     tier,
     pop,
@@ -593,6 +604,8 @@ export function sanitizeBaseLifeState(
     ...(intelUntil !== undefined ? { intelUntil } : {}),
     ...(intelLv2Until !== undefined ? { intelLv2Until } : {}),
     ...(effectRows !== undefined ? { effectRows } : {}),
+    ...(capitalScaled !== undefined ? { capitalScaled } : {}),
+    ...(mkFloor !== undefined ? { mkFloor } : {}),
     ...(() => {
       const cleanHistory = sanitizeBaseLifeHistory(src.history);
       return cleanHistory ? { history: cleanHistory } : {};
@@ -1061,20 +1074,24 @@ export function initBaseLife(
     ...pilot.baseStates,
   };
 
+  const capitalScaleCfg = sanitizeCapitalScaleConfig(cfg.capitalScale);
+  const capitalMkFloor = getCapitalMkFloor(cfg);
+
   for (const node of nodes) {
     const existing = nextBaseStates[node.id];
     if (existing?.life) continue;
 
-    const tier = clamp(
-      cfg.startTierByType[node.baseType] ?? 1,
-      1,
-      Math.max(1, cfg.tiers.length)
-    );
+    const scaleThisCapital =
+      node.baseType === 'capital' && capitalScaleCfg.enabled;
+    const mkFloor = scaleThisCapital ? capitalMkFloor : undefined;
+    const tier = scaleThisCapital
+      ? clamp(capitalMkFloor + 1, 1, Math.min(5, Math.max(1, cfg.tiers.length)))
+      : clamp(
+          cfg.startTierByType[node.baseType] ?? 1,
+          1,
+          Math.max(1, cfg.tiers.length)
+        );
     const tierRow = cfg.tiers[tier - 1] ?? cfg.tiers[0];
-    const basePopCap = getTierPopCap(cfg, tierRow);
-    const startPop = Math.round(
-      basePopCap * (cfg.population.startPopPct / 100)
-    );
     const nodeRng = mulberry32(hashSeedString(`${mapSeed}::${node.id}`));
     const traits = rollBaseTraits(nodeRng, cfg, node.baseType === 'capital');
     const prebuiltIds = getPrebuiltBuildingsForTier(tier, cfg);
@@ -1084,6 +1101,23 @@ export function initBaseLife(
       doneDay: null,
       prebuilt: true,
     }));
+
+    const basePopCap = scaleThisCapital
+      ? getBaseEffectivePopCap(
+          {
+            tier,
+            buildings,
+            capitalScaled: true,
+            mkFloor,
+          },
+          node.baseType,
+          cfg,
+          100
+        )
+      : getTierPopCap(cfg, tierRow);
+    const startPop = Math.round(
+      basePopCap * (cfg.population.startPopPct / 100)
+    );
 
     const baseState: BaseRuntimeState = existing
       ? {
@@ -1131,6 +1165,9 @@ export function initBaseLife(
         },
         buildings,
         lastUpdateDay: currentDay,
+        ...(scaleThisCapital
+          ? { capitalScaled: true, mkFloor }
+          : {}),
       },
       node,
       forceCommitCfg,
@@ -1145,12 +1182,14 @@ export function initBaseLife(
         buildings: toCompletedBuildingInputs(draftLife.buildings),
         pop: draftLife.pop,
         effects: draftLife.effectRows,
+        mkFloor: draftLife.mkFloor,
+        capitalScaled: draftLife.capitalScaled,
       },
       cfg
     );
     const effectivePopCap = Math.max(
       1,
-      Math.round(basePopCap * (mods.popCapMultPct / 100))
+      getBaseEffectivePopCap(draftLife, node.baseType, cfg, mods.popCapMultPct)
     );
     draftLife.score = resolveVssSecurityScore(
       pilot,
@@ -1654,6 +1693,8 @@ export function applyMonthlySecurityRollover(
           garrison: life.garrison,
           support: life.support,
           effects: life.effectRows,
+          mkFloor: life.mkFloor,
+          capitalScaled: life.capitalScaled,
         },
         cfg
       );
@@ -1813,17 +1854,23 @@ export function runLifeUpdate(
         garrison: lifeWithDoneBuilds.garrison,
         support: lifeWithDoneBuilds.support,
         effects: lifeWithDoneBuilds.effectRows,
+        mkFloor: lifeWithDoneBuilds.mkFloor,
+        capitalScaled: lifeWithDoneBuilds.capitalScaled,
       },
       cfg
     );
 
-    const tierRow =
-      cfg.tiers[clamp(mods.effectiveTier, 1, cfg.tiers.length) - 1] ??
-      cfg.tiers[0];
-    const basePopCap = getTierPopCap(cfg, tierRow);
-    const maxPop = Math.max(
-      0,
-      Math.round(basePopCap * (mods.popCapMultPct / 100))
+    const basePopCap = getBaseEffectivePopCap(
+      lifeWithDoneBuilds,
+      node.baseType,
+      cfg,
+      100
+    );
+    const maxPop = getBaseEffectivePopCap(
+      lifeWithDoneBuilds,
+      node.baseType,
+      cfg,
+      mods.popCapMultPct
     );
 
     // 1. Population

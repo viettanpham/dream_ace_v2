@@ -27,6 +27,7 @@ import {
   getBaseMk,
   getExpansionBuildingLevel,
 } from './baseTypes';
+import { getBaseBuildSlots } from './capitalScale';
 import { applyReductionFloor } from './nationBuffs';
 import { getBaseAdmiralMods } from './admirals';
 
@@ -112,7 +113,10 @@ function toCompletedBuildingInputs(
 export function getEffectiveBaseTier(
   life: Pick<BaseLifeState, 'buildings'> &
     Partial<
-      Pick<BaseLifeState, 'tier' | 'traits' | 'pop' | 'garrison' | 'support' | 'effectRows'>
+      Pick<
+        BaseLifeState,
+        'tier' | 'traits' | 'pop' | 'garrison' | 'support' | 'effectRows' | 'mkFloor' | 'capitalScaled'
+      >
     >,
   cfg?: BaseLifeConfig,
   baseType?: BaseType
@@ -226,6 +230,10 @@ export function canBuild(
       garrison: life.garrison,
       support: life.support,
       effects: life.effectRows,
+      ...(life.mkFloor !== undefined ? { mkFloor: life.mkFloor } : {}),
+      ...(life.capitalScaled !== undefined
+        ? { capitalScaled: life.capitalScaled }
+        : {}),
     },
     cfg
   );
@@ -306,12 +314,12 @@ export function canBuild(
     return { ok: false, reason: 'build_in_progress', cost, days };
   }
 
-  // Only a NEW building requires a free slot (= effective tier slots; capital keeps tier 5 slots;
+  // Only a NEW building requires a free slot (= getBaseBuildSlots; capitalScale scales slots for new-world capitals;
   // mo_rong is exempt so a full-slot base at level 10+ can never softlock MK progression).
   if (currentLevel === 0 && buildingId !== 'mo_rong') {
-    const slotTier = isCapital ? Math.min(5, cfg.tiers.length) : effectiveTier;
-    const tierIdx = clamp(slotTier, 1, cfg.tiers.length) - 1;
-    const tierSlots = Math.max(0, Math.round(cfg.tiers[tierIdx]?.slots ?? 0));
+    const resolvedBaseType: BaseType =
+      baseType ?? (isCapital ? 'capital' : 'outpost');
+    const tierSlots = getBaseBuildSlots(life, resolvedBaseType, cfg);
     const usedSlots = life.buildings.filter(
       (b) => b.level > 0 || (b.doneDay !== null && b.doneDay !== undefined)
     ).length;
@@ -585,7 +593,10 @@ export function completeFinishedBuildingsForLife(
     return { life, news };
   }
 
-  const mkAfter = getBaseMk({ buildings: nextBuildings });
+  const mkAfter = getBaseMk({
+    buildings: nextBuildings,
+    ...(life.mkFloor !== undefined ? { mkFloor: life.mkFloor } : {}),
+  });
   if (mkAfter > mkBefore && isAllied) {
     news.push({
       day: safeDay,

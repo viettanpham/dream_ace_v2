@@ -20,9 +20,13 @@ import type {
   WorldNewsEntry,
 } from '../types/game';
 import { addBaseBuffEvent } from './baseBuffs';
-import { getTierPopCap, sanitizeBaseLifeConfig } from './baseLifeConfig';
+import {
+  sanitizeBaseLifeConfig,
+  sanitizeCapitalScaleConfig,
+} from './baseLifeConfig';
 import { getBaseModifiers } from './baseModifiers';
 import { getBaseMk } from './baseTypes';
+import { getBaseEffectivePopCap, isCapitalScaled } from './capitalScale';
 import { isFrontlineForFaction } from './frontline';
 import { dropDamagedEntryPair } from './gearRecovery';
 import {
@@ -179,6 +183,35 @@ export function getBaseFreePeople(
   return Math.max(0, Math.round(life.pop) - getBasePeopleUsed(life, baseType, cfg));
 }
 
+export function getBaseUnscaledGarrisonCap(
+  life: BaseLifeState,
+  baseType: BaseType,
+  cfg: BaseLifeConfig
+): number {
+  const mods = getBaseModifiers(
+    {
+      baseType,
+      tier: life.tier,
+      traits: life.traits,
+      buildings: toCompletedBuildingInputs(life.buildings),
+      pop: life.pop,
+      effects: life.effectRows,
+      mkFloor: life.mkFloor,
+      capitalScaled: life.capitalScaled,
+    },
+    cfg
+  );
+  const tierRow =
+    cfg.tiers[clamp(mods.effectiveTier, 1, cfg.tiers.length) - 1] ?? cfg.tiers[0];
+  const tierCap = tierRow?.garrisonCap ?? 0;
+  const garrisonCapPct = mods.extra.garrisonCapPct ?? 0;
+  const scaledTierCap =
+    garrisonCapPct !== 0
+      ? Math.round(tierCap * Math.max(0, 1 + garrisonCapPct / 100))
+      : tierCap;
+  return Math.max(0, Math.round(scaledTierCap + mods.garrisonCapPlus));
+}
+
 export function getBaseGarrisonCap(
   life: BaseLifeState,
   baseType: BaseType,
@@ -192,6 +225,8 @@ export function getBaseGarrisonCap(
       buildings: toCompletedBuildingInputs(life.buildings),
       pop: life.pop,
       effects: life.effectRows,
+      mkFloor: life.mkFloor,
+      capitalScaled: life.capitalScaled,
     },
     cfg
   );
@@ -199,6 +234,13 @@ export function getBaseGarrisonCap(
     cfg.tiers[clamp(mods.effectiveTier, 1, cfg.tiers.length) - 1] ?? cfg.tiers[0];
   const tierCap = tierRow?.garrisonCap ?? 0;
   const garrisonCapPct = mods.extra.garrisonCapPct ?? 0;
+  if (isCapitalScaled(life, baseType, cfg)) {
+    const cs = sanitizeCapitalScaleConfig(cfg.capitalScale);
+    const raw =
+      (tierCap * Math.max(0, 1 + garrisonCapPct / 100) + mods.garrisonCapPlus) *
+      cs.gearMult;
+    return Math.max(0, Math.round(raw));
+  }
   const scaledTierCap =
     garrisonCapPct !== 0
       ? Math.round(tierCap * Math.max(0, 1 + garrisonCapPct / 100))
@@ -337,10 +379,15 @@ export function getBaseSupportCap(
       buildings: toCompletedBuildingInputs(life.buildings),
       pop: life.pop,
       effects: life.effectRows,
+      mkFloor: life.mkFloor,
+      capitalScaled: life.capitalScaled,
     },
     cfg
   );
-  return Math.max(0, Math.floor(mods.supportSlots + 1e-9));
+  const mult = isCapitalScaled(life, baseType, cfg)
+    ? sanitizeCapitalScaleConfig(cfg.capitalScale).buildingCapacityMult
+    : 1;
+  return Math.max(0, Math.floor(mods.supportSlots * mult + 1e-9));
 }
 
 /**
@@ -363,21 +410,36 @@ function computeBaseLifeIncomeScale(
       allBuildings: life?.buildings,
       pop: life?.pop,
       effects: life?.effectRows,
+      mkFloor: life?.mkFloor,
+      capitalScaled: life?.capitalScaled,
     },
     cfg
   );
   const tierRow =
     cfg.tiers[clamp(mods.effectiveTier, 1, cfg.tiers.length) - 1] ?? cfg.tiers[0];
   const tierIncomeMultPct = tierRow ? tierRow.incomeMultPct : 100;
-  const tierPopCap = tierRow ? getTierPopCap(cfg, tierRow) : 1;
   const popCapEff = Math.max(
     1,
-    Math.round(tierPopCap * (mods.popCapMultPct / 100))
+    getBaseEffectivePopCap(
+      life ?? { tier: rawTier, buildings: [] },
+      sector.baseType,
+      cfg,
+      mods.popCapMultPct
+    )
+  );
+  const basePopCap = Math.max(
+    1,
+    getBaseEffectivePopCap(
+      life ?? { tier: rawTier, buildings: [] },
+      sector.baseType,
+      cfg,
+      100
+    )
   );
   const pop =
     life !== undefined
       ? Math.max(0, life.pop)
-      : Math.round(tierPopCap * (cfg.population.startPopPct / 100));
+      : Math.round(basePopCap * (cfg.population.startPopPct / 100));
   const popRatio = clamp(pop / popCapEff, 0, 1);
 
   // getBaseModifiers initializes incomePct with tierRow.incomeMultPct, then adds trait & building bonuses.
@@ -459,6 +521,8 @@ export function computeMonthlyIncomeSplit(
           buildings: toCompletedBuildingInputs(st.life.buildings),
           pop: st.life.pop,
           effects: st.life.effectRows,
+          mkFloor: st.life.mkFloor,
+          capitalScaled: st.life.capitalScaled,
         },
         cfg
       );
@@ -528,6 +592,8 @@ export function computeBaseMonthlyUpkeep(
         buildings: toCompletedBuildingInputs(life.buildings),
         pop: life.pop,
         effects: life.effectRows,
+        mkFloor: life.mkFloor,
+        capitalScaled: life.capitalScaled,
       },
       cfg
     );
