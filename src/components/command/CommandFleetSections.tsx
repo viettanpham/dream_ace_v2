@@ -12,6 +12,7 @@ import { recallFleet, type CapitalPoolView } from '../../engine/fleets';
 import { getMovesView } from '../../engine/travel';
 import { useI18n } from '../../i18n';
 import type { TranslationKey } from '../../i18n/en';
+import { useGameStore } from '../../store/useGameStore';
 import type {
   AdminConfig,
   FleetLogEntry,
@@ -327,6 +328,7 @@ export function AdmiralsSection({
     classes[0]?.classId ?? 'dot_kich'
   );
   const [recruitError, setRecruitError] = useState<string | null>(null);
+  const openLibraryEntry = useGameStore((s) => s.openLibraryEntry);
 
   const recruitCost = useMemo(
     () => getEffectiveAdmiralRecruitCost(pilot, adminConfig),
@@ -460,9 +462,9 @@ export function AdmiralsSection({
                 <button
                   type="button"
                   data-testid={`admiral-profile-btn-${item.resolved.id}`}
-                  disabled
+                  onClick={() => openLibraryEntry('admiral', item.resolved.id)}
                   title={t('command.fleet.admirals.profileHint')}
-                  className="min-h-[44px] md:min-h-[30px] px-2.5 py-1 rounded border border-slate-800 bg-slate-950 text-slate-500 text-xs font-medium inline-flex items-center gap-1 opacity-55 cursor-not-allowed"
+                  className="min-h-[44px] md:min-h-[30px] px-2.5 py-1 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-100 text-xs font-medium inline-flex items-center gap-1 cursor-pointer transition-colors"
                 >
                   <BookOpen className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   <span>{t('command.fleet.admirals.profileBtn')}</span>

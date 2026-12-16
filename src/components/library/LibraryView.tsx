@@ -56,10 +56,11 @@ import {
   getPilotThumbFallbackUrls,
   getRosterThumbFallbackUrls,
 } from './PilotThumbImage';
+import { AdmiralsTab } from './AdmiralsTab';
 import { RosterOverviewTab } from './RosterOverviewTab';
 import { StoryReader } from './StoryReader';
 
-type LibrarySectionTab = 'pilots' | 'managers' | 'enemy';
+type LibrarySectionTab = 'pilots' | 'managers' | 'enemy' | 'admirals';
 type RightDetailTab = 'overview' | 'story' | 'gallery';
 type RoleFilterKey = 'all_filter' | PersonaRoleCategory;
 type DomainFilterKey = 'all' | RosterDomain;
@@ -153,18 +154,44 @@ export function LibraryView() {
   const { status, library, release, stale, error, reload } = usePilotLibrary();
   const wideView = useGameStore((s) => s.libraryWideView);
   const setWideView = useGameStore((s) => s.setLibraryWideView);
+  const libraryTarget = useGameStore((s) => s.libraryTarget);
+  const clearLibraryTarget = useGameStore((s) => s.clearLibraryTarget);
 
-  const [sectionTab, setSectionTab] = useState<LibrarySectionTab>('pilots');
+  const [sectionTab, setSectionTab] = useState<LibrarySectionTab>(() => {
+    const tgt = useGameStore.getState().libraryTarget;
+    if (!tgt) return 'pilots';
+    if (tgt.group === 'admiral') return 'admirals';
+    if (tgt.group === 'vss_manager') return 'managers';
+    if (tgt.group === 'enemy_leader' || tgt.group === 'enemy_manager') return 'enemy';
+    return 'pilots';
+  });
   const [leftCollapsed, setLeftCollapsed] = useState(false);
   const [rightCollapsed, setRightCollapsed] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [roleFilter, setRoleFilter] = useState<RoleFilterKey>('all_filter');
   const [domainFilter, setDomainFilter] = useState<DomainFilterKey>('all');
   const [enemyGroupFilter, setEnemyGroupFilter] = useState<EnemyGroupFilterKey>('all');
-  const [selectedPilotId, setSelectedPilotId] = useState<string | null>(null);
-  const [selectedManagerId, setSelectedManagerId] = useState<string | null>(null);
-  const [selectedEnemyId, setSelectedEnemyId] = useState<string | null>(null);
-  const [mobileShowDetail, setMobileShowDetail] = useState(false);
+  const [selectedPilotId, setSelectedPilotId] = useState<string | null>(() => {
+    const tgt = useGameStore.getState().libraryTarget;
+    return tgt?.group === 'pilot' ? tgt.id : null;
+  });
+  const [selectedManagerId, setSelectedManagerId] = useState<string | null>(() => {
+    const tgt = useGameStore.getState().libraryTarget;
+    return tgt?.group === 'vss_manager' ? tgt.id : null;
+  });
+  const [selectedEnemyId, setSelectedEnemyId] = useState<string | null>(() => {
+    const tgt = useGameStore.getState().libraryTarget;
+    return tgt?.group === 'enemy_leader' || tgt?.group === 'enemy_manager'
+      ? tgt.id
+      : null;
+  });
+  const [selectedAdmiralId, setSelectedAdmiralId] = useState<string | null>(() => {
+    const tgt = useGameStore.getState().libraryTarget;
+    return tgt?.group === 'admiral' ? tgt.id : null;
+  });
+  const [mobileShowDetail, setMobileShowDetail] = useState(() =>
+    Boolean(useGameStore.getState().libraryTarget)
+  );
 
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [activeImageAssetId, setActiveImageAssetId] = useState<string | null>(null);
@@ -187,6 +214,32 @@ export function LibraryView() {
 
   const mobileSwipeStartRef = useRef<{ x: number; y: number } | null>(null);
   const mobileLastSwipeAtRef = useRef(0);
+
+  useEffect(() => {
+    if (!libraryTarget) return;
+    setSearchQuery('');
+    setDomainFilter('all');
+    setEnemyGroupFilter('all');
+    setRightTab('overview');
+    if (libraryTarget.group === 'admiral') {
+      setSectionTab('admirals');
+      setSelectedAdmiralId(libraryTarget.id);
+    } else if (libraryTarget.group === 'vss_manager') {
+      setSectionTab('managers');
+      setSelectedManagerId(libraryTarget.id);
+    } else if (
+      libraryTarget.group === 'enemy_leader' ||
+      libraryTarget.group === 'enemy_manager'
+    ) {
+      setSectionTab('enemy');
+      setSelectedEnemyId(libraryTarget.id);
+    } else {
+      setSectionTab('pilots');
+      setSelectedPilotId(libraryTarget.id);
+    }
+    setMobileShowDetail(true);
+    clearLibraryTarget();
+  }, [libraryTarget, clearLibraryTarget]);
 
   useEffect(() => {
     return () => {
@@ -227,6 +280,11 @@ export function LibraryView() {
   const enemyManagers = useMemo(
     () => enemyEntries.filter((r) => r.group === 'enemy_manager'),
     [enemyEntries],
+  );
+
+  const admiralEntries = useMemo(
+    () => allRosterEntries.filter((r) => r.group === 'admiral'),
+    [allRosterEntries],
   );
 
   const roleCounts = useMemo(() => {
@@ -342,7 +400,7 @@ export function LibraryView() {
   ]);
 
   const activeRosterEntry: RosterLibraryEntry | null = useMemo(() => {
-    if (sectionTab === 'pilots') return null;
+    if (sectionTab === 'pilots' || sectionTab === 'admirals') return null;
     const pool = sectionTab === 'enemy' ? enemyEntries : vssManagers;
     const desiredId = sectionTab === 'enemy' ? selectedEnemyId : selectedManagerId;
     if (filteredRoster.length === 0) return pool[0] ?? null;
@@ -642,6 +700,20 @@ export function LibraryView() {
             }`}
           >
             {t('library.subtab.enemyCount', { count: enemyEntries.length })}
+          </button>
+
+          <button
+            type="button"
+            data-testid="library-subtab-admirals"
+            aria-current={sectionTab === 'admirals' ? 'page' : undefined}
+            onClick={() => handleSwitchSectionTab('admirals')}
+            className={`min-h-[44px] lg:min-h-0 px-3 py-1.5 rounded-md text-xs font-semibold border whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+              sectionTab === 'admirals'
+                ? 'bg-amber-500/15 text-amber-300 border-amber-400/50'
+                : 'bg-slate-900/70 text-slate-300 border-slate-800 hover:border-slate-700 hover:text-slate-100'
+            }`}
+          >
+            {t('library.subtab.admiralsCount', { count: admiralEntries.length })}
           </button>
 
           <button
@@ -2272,7 +2344,7 @@ export function LibraryView() {
     );
   };
 
-  if (status === 'loading' && !library) {
+  if (status === 'loading' && !library && sectionTab !== 'admirals') {
     return (
       <div
         data-testid="library-loading"
@@ -2300,7 +2372,7 @@ export function LibraryView() {
     );
   }
 
-  if (status === 'error' && !library) {
+  if (status === 'error' && !library && sectionTab !== 'admirals') {
     return (
       <div
         data-testid="library-error"
@@ -2334,7 +2406,11 @@ export function LibraryView() {
   }
 
   const hasActiveCharacter =
-    sectionTab === 'pilots' ? Boolean(activePilot) : Boolean(activeRosterEntry);
+    sectionTab === 'pilots'
+      ? Boolean(activePilot)
+      : sectionTab === 'admirals'
+        ? true
+        : Boolean(activeRosterEntry);
 
   const activeViewerGroup: ViewerCharacterGroup =
     sectionTab === 'pilots'
@@ -2357,8 +2433,22 @@ export function LibraryView() {
         </div>
       )}
 
-      {/* Desktop >= 1024px */}
-      <div className="hidden lg:flex flex-1 min-h-0 overflow-hidden">
+      {sectionTab === 'admirals' ? (
+        <AdmiralsTab
+          admiralRosterEntries={admiralEntries}
+          release={release}
+          selectedAdmiralId={selectedAdmiralId}
+          mobileShowDetail={mobileShowDetail}
+          onSelectAdmiral={(id, openMobile) => {
+            setSelectedAdmiralId(id);
+            if (openMobile) setMobileShowDetail(true);
+          }}
+          onBackToList={() => setMobileShowDetail(false)}
+        />
+      ) : (
+        <>
+          {/* Desktop >= 1024px */}
+          <div className="hidden lg:flex flex-1 min-h-0 overflow-hidden">
         {leftCollapsed ? (
           <aside
             data-testid="library-left-rail"
@@ -2481,6 +2571,8 @@ export function LibraryView() {
           renderMobileDetail()
         )}
       </div>
+        </>
+      )}
 
       {wideView && (
         <button

@@ -1577,3 +1577,13 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/components/command/fleetUiHelpers.ts — BR-21 NEW `localStorage` section persistence, admiral effect formatting, allied base & fleet name helpers
 - src/i18n/{vi,en}.ts — BR-21 added `command.tab.fleet` and bilingual `command.fleet.*` keys
 - src/components/__tests__/commandFleetTabBr21.test.tsx — BR-21 NEW 4 UI tests ((a) summary/bar/5 cards, (b) `Điều tới căn cứ` route preview + `orderMove` + `Tự điều TẮT`, (c) marching progress/recall + enemy intel 0/1, (d) log filter chips)
+
+- src/components/library/AdmiralsTab.tsx — BR-22 NEW `"Đô đốc"` subtab UI (`AdmiralsTab`, `getAdmiralExpectedCdnFilename()`, 20 legendary cards w/ silhouette placeholders, `"Đô đốc tuyển"` 20-class 50% buff rows excluding enemy recruits, profile panel)
+- src/components/library/LibraryView.tsx — BR-22 added `'admirals'` (`library-subtab-admirals`, count 20), offline bypass for admirals tab, `libraryTarget` deep-link handler, and `<AdmiralsTab />` mount
+- src/components/library/RosterOverviewTab.tsx — BR-22 replaced BR-20 stub for `character.group === 'admiral'` with full admiral profile (specialty, sex/age, fleet link via `openCommandSubTab('fleet', id)`, plain-text scoped buffs, personality, description)
+- src/components/command/CommandFleetSections.tsx — BR-22 enabled `admiral-profile-btn-<id>` in `AdmiralsSection` calling `openLibraryEntry('admiral', id)`
+- src/components/command/CommandView.tsx — BR-22 consumed `commandTabRequest` (`clearCommandTabRequest()`) on mount & update to focus requested subtab `'fleet'`
+- src/components/command/fleetUiHelpers.ts — BR-22 fixed `gearLevelGrowthMonths` interval display in `buildAdmiralEffectsLines()` (divide base months by scale)
+- src/store/useGameStore.ts — BR-22 added transient `libraryTarget`/`commandTabRequest` + `openLibraryEntry()`/`clearLibraryTarget()`/`openCommandSubTab()`/`clearCommandTabRequest()`
+- src/i18n/{vi,en}.ts — BR-22 added `library.subtab.admiralsCount` & `library.admiral.*` strings and updated `command.fleet.admirals.profileHint`
+- src/components/__tests__/libraryAdmiralsBr22.test.tsx — BR-22 NEW 3 tests ((a) count 20 + silhouettes + Đô đốc tuyển allied-only, (b) profile buffs + fleet link, (c) Bộ Tư lệnh `[Hồ sơ]` deep link)

@@ -1,5 +1,5 @@
 import { Landmark } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { sanitizeBaseLifeConfig } from '../../engine/baseLifeConfig';
 import { sanitizeFleetsConfig } from '../../engine/fleets';
 import {
@@ -107,7 +107,22 @@ export function CommandView() {
   const { t } = useI18n();
   const pilot = useGameStore((s) => s.pilot);
   const adminConfig = useGameStore((s) => s.adminConfig);
-  const [activeSubTab, setActiveSubTab] = useState<CommandTabId>('overview');
+  const commandTabRequest = useGameStore((s) => s.commandTabRequest);
+  const clearCommandTabRequest = useGameStore((s) => s.clearCommandTabRequest);
+  const [activeSubTab, setActiveSubTab] = useState<CommandTabId>(() => {
+    const req = useGameStore.getState().commandTabRequest?.tab;
+    return COMMAND_TABS.some((tab) => tab.id === req)
+      ? (req as CommandTabId)
+      : 'overview';
+  });
+
+  useEffect(() => {
+    if (!commandTabRequest) return;
+    if (COMMAND_TABS.some((tab) => tab.id === commandTabRequest.tab)) {
+      setActiveSubTab(commandTabRequest.tab as CommandTabId);
+    }
+    clearCommandTabRequest();
+  }, [commandTabRequest, clearCommandTabRequest]);
 
   const visibleTabs = useMemo(
     () =>

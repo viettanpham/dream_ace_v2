@@ -254,6 +254,16 @@ export function formatAdmiralEffectText(
   const scope = scopeLabel(eff.scope, lang);
   const when = whenLabel(eff.when, lang);
 
+  const growthMonths =
+    eff.key === 'gearLevelGrowthMonths'
+      ? Math.max(
+          1,
+          admiral.tier === 'recruit'
+            ? Math.round(eff.value / Math.max(0.1, admiral.scale))
+            : Math.round(eff.value)
+        )
+      : Math.round(v);
+
   const labelMapVi: Record<string, string> = {
     atkPct: `${formatSigned(v, '%')} Công`,
     defPct: `${formatSigned(v, '%')} Thủ`,
@@ -287,7 +297,7 @@ export function formatAdmiralEffectText(
     chiVienSupplyPct: `${formatSigned(v, '%')} quân chi viện`,
     siKhiRankPerWin: `${formatSigned(Math.round(v))} bậc Sĩ khí khi thắng`,
     truyQuetRankBonusPct: `x${(1 + v / 100).toFixed(2)} Truy quét`,
-    gearLevelGrowthMonths: `Mỗi ${Math.round(v)} tháng +1 Lv GEAR hạm đội`,
+    gearLevelGrowthMonths: `Mỗi ${growthMonths} tháng +1 Lv GEAR hạm đội`,
     newGearAvgLevelPlus: `GEAR mới gia nhập +${Math.round(v)} Lv`,
   };
 
@@ -324,7 +334,7 @@ export function formatAdmiralEffectText(
     chiVienSupplyPct: `${formatSigned(v, '%')} reinforcement troops`,
     siKhiRankPerWin: `${formatSigned(Math.round(v))} Morale rank on win`,
     truyQuetRankBonusPct: `x${(1 + v / 100).toFixed(2)} Pirate Hunt`,
-    gearLevelGrowthMonths: `Every ${Math.round(v)} mo +1 fleet GEAR Lv`,
+    gearLevelGrowthMonths: `Every ${growthMonths} mo +1 fleet GEAR Lv`,
     newGearAvgLevelPlus: `New GEAR joins at +${Math.round(v)} Lv`,
   };
 

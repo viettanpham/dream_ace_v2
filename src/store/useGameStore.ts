@@ -45,6 +45,7 @@ import {
   skipEventForPilot,
 } from '../engine/events';
 import { BATTLE_KIND_RULES } from '../data/battleKinds';
+import type { RosterGroup } from '../data/characterRoster';
 import { sanitizeAutoEquipConfig } from '../data/autoEquipConfig';
 import { EMPTY_STAT_BLOCK, MECH_CLASS_LIST } from '../data/classes';
 import { EQUIPMENT_SLOTS, SHOP_CONFIG } from '../data/items';
@@ -816,6 +817,8 @@ interface GameStoreState {
     count: number;
   } | null;
   mapFocusRequest: { sectorId: string; nonce: number } | null;
+  libraryTarget: { group: RosterGroup | 'pilot'; id: string; nonce: number } | null;
+  commandTabRequest: { tab: string; fleetId?: string; nonce: number } | null;
   systemToastQueue: SystemToastBanner[];
   consumeSystemToasts: () => void;
 
@@ -826,6 +829,10 @@ interface GameStoreState {
   setScreen: (screen: ScreenState) => void;
   setActiveTab: (tab: BaseTab) => void;
   setLibraryWideView: (wide: boolean) => void;
+  openLibraryEntry: (group: RosterGroup | 'pilot', id: string) => void;
+  clearLibraryTarget: () => void;
+  openCommandSubTab: (tab: string, fleetId?: string) => void;
+  clearCommandTabRequest: () => void;
   openBaseScreen: (sectorId: string | null) => void;
   setShopSubTab: (subTab: ShopSubTab) => void;
   openWarPointShop: () => void;
@@ -3018,6 +3025,8 @@ export const useGameStore = create<GameStoreState>()(
       pendingDays: 0,
       lastMonthTicks: null,
       mapFocusRequest: null,
+      libraryTarget: null,
+      commandTabRequest: null,
       autoRepeatLimit: 20,
       autoRepeatDefeatRule: initialDeviceLoopPrefs.defeatRule,
       autoRepeatDefeatStreakLimit: initialDeviceLoopPrefs.defeatStreakLimit,
@@ -3080,6 +3089,44 @@ export const useGameStore = create<GameStoreState>()(
       setLibraryWideView: (libraryWideView) => {
         set({ libraryWideView });
       },
+
+      openLibraryEntry: (group, id) => {
+        const state = get();
+        if (isBattleActive(state)) return;
+        soundFx.playClick();
+        set({
+          screen: 'HANGAR',
+          activeTab: 'library',
+          libraryWideView: false,
+          openBaseScreenId: null,
+          libraryTarget: {
+            group,
+            id,
+            nonce: (state.libraryTarget?.nonce ?? 0) + 1,
+          },
+        });
+      },
+
+      clearLibraryTarget: () => set({ libraryTarget: null }),
+
+      openCommandSubTab: (tab, fleetId) => {
+        const state = get();
+        if (isBattleActive(state)) return;
+        soundFx.playClick();
+        set({
+          screen: 'HANGAR',
+          activeTab: 'command',
+          libraryWideView: false,
+          openBaseScreenId: null,
+          commandTabRequest: {
+            tab,
+            ...(fleetId ? { fleetId } : {}),
+            nonce: (state.commandTabRequest?.nonce ?? 0) + 1,
+          },
+        });
+      },
+
+      clearCommandTabRequest: () => set({ commandTabRequest: null }),
 
       openBaseScreen: (openBaseScreenId) => {
         set({ openBaseScreenId });

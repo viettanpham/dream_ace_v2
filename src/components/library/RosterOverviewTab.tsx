@@ -1,14 +1,19 @@
-import { ArrowLeftRight } from 'lucide-react';
+import { ArrowLeftRight, ExternalLink } from 'lucide-react';
 import {
   DOMAIN_COLOR,
   ENEMY_ACCENT,
   ROSTER,
   getMirror,
+  type RosterAdmiral,
   type RosterCharacter,
   type RosterDomain,
 } from '../../data/characterRoster';
+import { resolveAdmiralById, type ResolvedAdmiral } from '../../engine/admirals';
 import { useI18n } from '../../i18n';
+import type { TranslationKey } from '../../i18n/en';
+import { useGameStore } from '../../store/useGameStore';
 import { useShowAdditionalInfo } from '../../utils/showAdditionalInfo';
+import { buildAdmiralEffectsLines } from '../command/fleetUiHelpers';
 
 const STAT_DOMAINS: readonly RosterDomain[] = [
   'military',
@@ -30,17 +35,56 @@ function formatViNumber(value: number): string {
   return new Intl.NumberFormat('vi-VN').format(value);
 }
 
+function buildPersonalityLines(
+  resolved: ResolvedAdmiral,
+  character: RosterAdmiral,
+  t: (key: TranslationKey, params?: Record<string, string | number>) => string
+): string[] {
+  const lines: string[] = [];
+  const p = resolved.classDef.personality;
+  if (p.prefer.length > 0) {
+    const roles = p.prefer
+      .map((r) => t(`command.fleet.role.${r}` as TranslationKey))
+      .join(' / ');
+    lines.push(t('library.admiral.personalityPrefer', { roles }));
+  }
+  if (p.stayCapital) lines.push(t('library.admiral.personalityStayCapital'));
+  if (p.followCommander) lines.push(t('library.admiral.personalityFollowCmd'));
+  if (p.joinOtherFleets) lines.push(t('library.admiral.personalityJoinFleets'));
+  if (p.avoid) {
+    const avoidKey = `library.admiral.avoid.${p.avoid}` as TranslationKey;
+    const translatedAvoid = t(avoidKey);
+    const avoidLabel = translatedAvoid === avoidKey ? p.avoid : translatedAvoid;
+    lines.push(t('library.admiral.personalityAvoid', { avoid: avoidLabel }));
+  }
+  if (
+    lines.length === 0 &&
+    character.personality &&
+    character.personality.trim().length > 0
+  ) {
+    lines.push(character.personality);
+  }
+  return lines;
+}
+
 export interface RosterOverviewTabProps {
   character: RosterCharacter;
   onSelectMirror?: (target: RosterCharacter) => void;
+  admiralOverride?: ResolvedAdmiral | null;
+  onOpenFleetCommand?: (fleetId: string) => void;
 }
 
 export function RosterOverviewTab({
   character,
   onSelectMirror,
+  admiralOverride,
+  onOpenFleetCommand,
 }: RosterOverviewTabProps) {
   const { t, lang } = useI18n();
   const showAdditionalInfo = useShowAdditionalInfo();
+  const pilot = useGameStore((s) => s.pilot);
+  const adminConfig = useGameStore((s) => s.adminConfig);
+  const openCommandSubTab = useGameStore((s) => s.openCommandSubTab);
 
   if (character.group === 'enemy_leader') {
     return (
@@ -101,13 +145,133 @@ export function RosterOverviewTab({
 
   const mirror = getMirror(character.id);
   if (character.group === 'admiral') {
+    const resolved =
+      admiralOverride ??
+      resolveAdmiralById(pilot, character.code, adminConfig?.admirals);
+    const className = resolved
+      ? lang === 'en'
+        ? resolved.classDef.nameEn
+        : resolved.classDef.nameVi
+      : character.classNameVi;
+    const buffLines = resolved ? buildAdmiralEffectsLines(resolved, lang) : [];
+    const personalityLines = resolved
+      ? buildPersonalityLines(resolved, character, t)
+      : [character.personality].filter(Boolean);
+    const assignedFleet = resolved?.fleetId
+      ? (pilot.fleets?.ally ?? []).find((f) => f.id === resolved.fleetId) ?? null
+      : null;
+    const sexLabel =
+      character.sex === 'F'
+        ? t('library.admiral.sexF')
+        : t('library.admiral.sexM');
+
     return (
-      <div className="space-y-4" data-testid="library-roster-overview-tab">
-        <section className="space-y-1.5">
+      <div
+        className="space-y-4 min-w-0"
+        data-testid="library-roster-overview-tab"
+      >
+        <div
+          data-testid="admiral-profile-identity"
+          className="rounded-lg border border-slate-800/90 bg-slate-950/60 p-3 space-y-1.5 min-w-0"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300">
+            <span className="font-semibold text-amber-200">
+              {t('library.admiral.specialtyLine', { className })}
+            </span>
+            {character.age > 0 && (
+              <span className="font-mono-nums text-slate-400">
+                {t('library.admiral.sexAgeLine', {
+                  sex: sexLabel,
+                  age: character.age,
+                })}
+              </span>
+            )}
+          </div>
+          {resolved?.tier === 'recruit' && (
+            <div className="text-[11px] text-slate-400">
+              {t('library.admiral.recruitBadge', {
+                pct: Math.round(resolved.scale * 100),
+              })}
+            </div>
+          )}
+        </div>
+
+        <section
+          data-testid="admiral-profile-fleet-section"
+          className="space-y-1.5 min-w-0"
+        >
           <h3 className="text-xs font-semibold text-slate-400">
-            {t('library.roster.originHeading')}
+            {t('library.admiral.currentFleetHeading')}
           </h3>
-          <p className="text-sm text-slate-200 leading-relaxed">
+          {assignedFleet ? (
+            <button
+              type="button"
+              data-testid="admiral-profile-fleet-link"
+              onClick={() => {
+                if (onOpenFleetCommand) {
+                  onOpenFleetCommand(assignedFleet.id);
+                } else {
+                  openCommandSubTab('fleet', assignedFleet.id);
+                }
+              }}
+              className="w-full min-h-[44px] md:min-h-[36px] px-3 py-2 rounded-lg border border-sky-500/45 bg-sky-500/10 hover:bg-sky-500/20 text-xs sm:text-sm font-semibold text-sky-200 flex items-center justify-between gap-2 text-left cursor-pointer transition-colors"
+            >
+              <span className="truncate">{assignedFleet.name}</span>
+              <span className="inline-flex items-center gap-1 text-[11px] text-sky-300 shrink-0 whitespace-nowrap">
+                <span>{t('library.admiral.goToFleetCommand')}</span>
+                <ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              </span>
+            </button>
+          ) : (
+            <div
+              data-testid="admiral-profile-fleet-free"
+              className="rounded-lg border border-slate-800/80 bg-slate-950/60 px-3 py-2 text-xs text-emerald-300 font-medium"
+            >
+              {t('library.admiral.statusFree')}
+            </div>
+          )}
+        </section>
+
+        <section
+          data-testid="admiral-profile-buffs"
+          className="space-y-1.5 min-w-0"
+        >
+          <h3 className="text-xs font-semibold text-slate-400">
+            {t('library.admiral.buffsHeading')}
+          </h3>
+          <ul className="space-y-1.5 rounded-lg border border-slate-800/90 bg-slate-900/55 p-3 text-xs text-slate-100 leading-relaxed">
+            {buffLines.map((line, idx) => (
+              <li key={`${character.id}-adm-buff-${idx}`} className="break-words">
+                {line}
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section
+          data-testid="admiral-profile-personality"
+          className="space-y-1.5 min-w-0"
+        >
+          <h3 className="text-xs font-semibold text-slate-400">
+            {t('library.admiral.personalityHeading')}
+          </h3>
+          <div className="rounded-lg border border-slate-800/90 bg-slate-950/60 px-3 py-2.5 space-y-1 text-xs sm:text-sm text-slate-200 leading-relaxed">
+            {personalityLines.map((line, idx) => (
+              <p key={`${character.id}-pers-${idx}`} className="break-words">
+                {line}
+              </p>
+            ))}
+          </div>
+        </section>
+
+        <section
+          data-testid="admiral-profile-description"
+          className="space-y-1.5 min-w-0"
+        >
+          <h3 className="text-xs font-semibold text-slate-400">
+            {t('library.admiral.descriptionHeading')}
+          </h3>
+          <p className="text-xs sm:text-sm text-slate-200 leading-relaxed break-words">
             {character.origin}
           </p>
         </section>
