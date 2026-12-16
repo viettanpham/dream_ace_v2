@@ -36,13 +36,18 @@ function setBuildingSwitch(opts: {
   buildingsEnabled?: boolean;
   customCapitalOnlyId?: boolean;
   customHighMinTierId?: boolean;
+  customNotForCapitalId?: boolean;
 } = {}): void {
   const baseLife = cloneBaseLifeConfig(DEFAULT_BASE_LIFE_CONFIG);
   baseLife.switches.life = true;
   baseLife.switches.economy = true;
   baseLife.switches.buildings = opts.buildingsEnabled ?? true;
 
-  if (opts.customCapitalOnlyId || opts.customHighMinTierId) {
+  if (
+    opts.customCapitalOnlyId ||
+    opts.customHighMinTierId ||
+    opts.customNotForCapitalId
+  ) {
     const extra = [...DEFAULT_BASE_BUILDINGS];
     if (opts.customCapitalOnlyId) {
       extra.push({
@@ -66,6 +71,19 @@ function setBuildingSwitch(opts: {
         capitalOnly: false,
         costByLevel: [4000],
         effectsByLevel: [{ defPct: 15 }],
+      });
+    }
+    if (opts.customNotForCapitalId) {
+      extra.push({
+        id: 'tien_don_ngoai_vi',
+        nameVi: 'Tiền đồn ngoại vi',
+        nameEn: 'Frontier Outpost',
+        maxLevel: 1,
+        minTier: 1,
+        capitalOnly: false,
+        notForCapital: true,
+        costByLevel: [4000],
+        effectsByLevel: [{ defPct: 10 }],
       });
     }
     baseLife.buildings.catalog = extra;
@@ -105,6 +123,31 @@ function openBuildingsTab(
   }));
 }
 
+function ensureSectionOpen(container: HTMLElement, sectionId: string): void {
+  const toggle = container.querySelector(
+    `[data-testid="base-section-toggle-${sectionId}"]`
+  ) as HTMLButtonElement | null;
+  expect(toggle).not.toBeNull();
+  if (toggle && toggle.getAttribute('aria-expanded') !== 'true') {
+    act(() => {
+      toggle.click();
+    });
+  }
+}
+
+function ensureBuildingsFullOpen(container: HTMLElement): void {
+  ensureSectionOpen(container, 'buildings');
+  if (!container.querySelector('[data-testid="base-buildings-full"]')) {
+    const showAllBtn = container.querySelector(
+      '[data-testid="base-buildings-toggle-all"]'
+    ) as HTMLButtonElement | null;
+    expect(showAllBtn).not.toBeNull();
+    act(() => {
+      showAllBtn?.click();
+    });
+  }
+}
+
 describe('TASK LIFE-7c — BaseScreen "Công trình" tab', () => {
   let container: HTMLDivElement;
   let root: Root;
@@ -119,6 +162,7 @@ describe('TASK LIFE-7c — BaseScreen "Công trình" tab', () => {
       buildingsEnabled: true,
       customCapitalOnlyId: true,
       customHighMinTierId: true,
+      customNotForCapitalId: true,
     });
 
     container = document.createElement('div');
@@ -143,13 +187,11 @@ describe('TASK LIFE-7c — BaseScreen "Công trình" tab', () => {
       root.render(createElement(BaseScreen));
     });
 
-    const tabBtn = container.querySelector(
-      '[data-testid="base-screen-tab-buildings"]'
+    const buildingsToggle = container.querySelector(
+      '[data-testid="base-section-toggle-buildings"]'
     ) as HTMLButtonElement | null;
-    expect(tabBtn?.textContent).toBe('Công trình');
-    act(() => {
-      tabBtn?.click();
-    });
+    expect(buildingsToggle?.textContent).toContain('Công trình');
+    ensureBuildingsFullOpen(container);
 
     // Staff line & slots line & built prebuilt card
     expect(
@@ -157,13 +199,13 @@ describe('TASK LIFE-7c — BaseScreen "Công trình" tab', () => {
     ).toBe('Nhân sự: 400 / 11.800 dân đang làm việc');
     expect(
       container.querySelector('[data-testid="buildings-slots-line"]')?.textContent
-    ).toBe('Ô xây: 1/3');
+    ).toBe('Ô xây: 1/2');
     expect(
       container.querySelector('[data-testid="building-prebuilt-tag-khu_dan_cu"]')
         ?.textContent
     ).toBe('Có sẵn');
 
-    // Click "+ Xây" on empty slot #1 -> dialog hides capitalOnly & minTier > 2
+    // Click "+ Xây" on empty slot #1 -> dialog hides capitalOnly & minTier > 1
     act(() => {
       (
         container.querySelector(
@@ -181,26 +223,23 @@ describe('TASK LIFE-7c — BaseScreen "Công trình" tab', () => {
       container.querySelector('[data-testid="build-dialog-row-mo_rong"]')
     ).not.toBeNull();
     expect(
+      container.querySelector('[data-testid="build-dialog-row-tien_don_ngoai_vi"]')
+    ).not.toBeNull();
+    expect(
       container.querySelector('[data-testid="build-dialog-row-vien_nghien_cuu"]')
     ).toBeNull();
     expect(
       container.querySelector('[data-testid="build-dialog-row-phao_hang_nang"]')
     ).toBeNull();
 
-    // Capital hides not_for_capital ('mo_rong') and allows capitalOnly ('vien_nghien_cuu')
+    // Capital hides not_for_capital ('tien_don_ngoai_vi') and allows capitalOnly ('vien_nghien_cuu')
     act(() => {
       openBuildingsTab('iron_citadel', {
         tier: 5,
         buildings: [],
       });
     });
-    act(() => {
-      (
-        container.querySelector(
-          '[data-testid="base-screen-tab-buildings"]'
-        ) as HTMLButtonElement
-      ).click();
-    });
+    ensureBuildingsFullOpen(container);
     act(() => {
       (
         container.querySelector(
@@ -212,7 +251,7 @@ describe('TASK LIFE-7c — BaseScreen "Công trình" tab', () => {
       container.querySelector('[data-testid="build-dialog-row-vien_nghien_cuu"]')
     ).not.toBeNull();
     expect(
-      container.querySelector('[data-testid="build-dialog-row-mo_rong"]')
+      container.querySelector('[data-testid="build-dialog-row-tien_don_ngoai_vi"]')
     ).toBeNull();
 
     // Switch OFF -> single line, no buttons
@@ -241,13 +280,7 @@ describe('TASK LIFE-7c — BaseScreen "Công trình" tab', () => {
       );
       root.render(createElement(BaseScreen));
     });
-    act(() => {
-      (
-        container.querySelector(
-          '[data-testid="base-screen-tab-buildings"]'
-        ) as HTMLButtonElement
-      ).click();
-    });
+    ensureBuildingsFullOpen(container);
 
     act(() => {
       (
@@ -296,13 +329,7 @@ describe('TASK LIFE-7c — BaseScreen "Công trình" tab', () => {
       );
       root.render(createElement(BaseScreen));
     });
-    act(() => {
-      (
-        container.querySelector(
-          '[data-testid="base-screen-tab-buildings"]'
-        ) as HTMLButtonElement
-      ).click();
-    });
+    ensureBuildingsFullOpen(container);
 
     // Start ben_tau (3000 CR) paid from commander wallet: 6000 -> 3000
     act(() => {
@@ -322,9 +349,9 @@ describe('TASK LIFE-7c — BaseScreen "Công trình" tab', () => {
     expect(useGameStore.getState().pilot.credits).toBe(3000);
     expect(
       container.querySelector('[data-testid="buildings-slots-line"]')?.textContent
-    ).toBe('Ô xây: 2/4');
+    ).toBe('Ô xây: 2/2');
 
-    // Cancel refunds 50% (1500 CR) back to commander wallet: 3000 -> 4500, slot freed (1/4)
+    // Cancel refunds 50% (1500 CR) back to commander wallet: 3000 -> 4500, slot freed (1/2)
     act(() => {
       (
         container.querySelector(
@@ -339,7 +366,7 @@ describe('TASK LIFE-7c — BaseScreen "Công trình" tab', () => {
     ).toBeNull();
     expect(
       container.querySelector('[data-testid="buildings-slots-line"]')?.textContent
-    ).toBe('Ô xây: 1/4');
+    ).toBe('Ô xây: 1/2');
     expect(
       container.querySelector('[data-testid="building-empty-add-btn-1"]')
     ).not.toBeNull();

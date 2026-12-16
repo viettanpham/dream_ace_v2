@@ -47,6 +47,18 @@ function enableLifeSwitches(): void {
   }));
 }
 
+function ensureSectionOpen(container: HTMLElement, sectionId: string): void {
+  const toggle = container.querySelector(
+    `[data-testid="base-section-toggle-${sectionId}"]`
+  ) as HTMLButtonElement | null;
+  expect(toggle).not.toBeNull();
+  if (toggle && toggle.getAttribute('aria-expanded') !== 'true') {
+    act(() => {
+      toggle.click();
+    });
+  }
+}
+
 describe('TASK LIFE-7a — BaseScreen shell + Tổng quan tab', () => {
   let container: HTMLDivElement;
   let root: Root;
@@ -225,10 +237,15 @@ describe('TASK LIFE-7a — BaseScreen shell + Tổng quan tab', () => {
     const secChip = container.querySelector('[data-testid="base-screen-security-chip"]');
     expect(secChip?.textContent).toContain('An toàn (32/100)');
 
-    // "Tổng quan" is the first tab rendered in BaseScreen
-    const tabBtns = container.querySelectorAll('[data-testid^="base-screen-tab-"]');
-    expect(tabBtns.length).toBeGreaterThanOrEqual(1);
-    expect(tabBtns[0].textContent).toBe('Tổng quan');
+    // Collapsible sections replaced the old tab bar ("Vị trí, an ninh & tin tức" + "Quỹ căn cứ" hold Tổng quan content)
+    const sectionToggles = container.querySelectorAll('[data-testid^="base-section-toggle-"]');
+    expect(sectionToggles.length).toBeGreaterThanOrEqual(1);
+    expect(
+      container.querySelector('[data-testid="base-section-toggle-overview_info"]')?.textContent
+    ).toContain('Vị trí, an ninh & tin tức');
+    expect(
+      container.querySelector('[data-testid="base-section-toggle-fund"]')?.textContent
+    ).toContain('Quỹ căn cứ');
 
     // Trait chips + tap tooltip listing effects
     const traitChip = container.querySelector(
@@ -289,6 +306,9 @@ describe('TASK LIFE-7a — BaseScreen shell + Tổng quan tab', () => {
       }));
       root.render(createElement(BaseScreen));
     });
+
+    ensureSectionOpen(container, 'overview_info');
+    ensureSectionOpen(container, 'fund');
 
     // Bars widths match siege / security / supply
     const shieldBar = container.querySelector('[data-testid="base-overview-shield-bar"]') as HTMLElement;

@@ -1608,3 +1608,9 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/components/base/BaseActionsSection.tsx — BR-24 NEW `Hành động căn cứ` & `Hành động quốc gia` (`BaseActionsSection`, 8 >=44px wrapped buttons: support mission, hire garrison, `moveBaseGear` dialog w/ `computeRoute`, repair/takeover panel, `orderMove` call fleet, reserve `createFleet`+`orderMove`, mercenary disabled stub, `BaseAidDialog`)
 - src/components/base/BaseScreen.tsx — BR-24 removed `forces_old`/`buildings_old`/`missions_old`; wired `active_ops`, `forces`, `buildings` (summary lines + `[Xem tất cả]` `BaseBuildingsTab` toggle), `actions`, and `log` (`BaseLogFilterId`, `matchesBaseLogFilter` newest-first w/ 5 filters)
 - src/components/__tests__/baseScreenV2Br24.test.tsx — BR-24 NEW 4 tests ((a) forces table + `Theo` + base-layer editor, (b) `Gọi hạm đội tới` + `Điều quân`, (c) log filter `Tiếp quản`, (d) old `(cũ)` sections removed & old testids preserved)
+
+- src/components/__tests__/life7a.test.tsx — BASE-TESTFIX-1 updated tests 2–3 to check/open `base-section-toggle-{overview_info,fund}` instead of removed `base-screen-tab-*`
+- src/components/__tests__/life7b.test.tsx — BASE-TESTFIX-1 updated tests 1–3 to open `base-section-toggle-forces` and use MK-2 building fixtures (`effectiveTier=3`, `cap=8`, `Lv.7`)
+- src/components/__tests__/life7c.test.tsx — BASE-TESTFIX-1 updated tests 1–3 to open `base-section-toggle-buildings` + `base-buildings-toggle-all` and align BR-3a 2-slot / `customNotForCapitalId` fixtures
+- src/components/__tests__/life8b.test.tsx — BASE-TESTFIX-1 updated tests 1–2 to check `base-missions-tab` and open `base-section-toggle-active_ops`
+- src/components/__tests__/forceCommitUiBr13.test.tsx — BASE-TESTFIX-1 updated test (c) expected `runningRowHours` string to include `còn 50 giờ`

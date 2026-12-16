@@ -25,7 +25,10 @@ function makeLifeState(overrides: Partial<BaseLifeState> = {}): BaseLifeState {
     fund: 8500,
     garrison: { ready: 4, damagedUntil: [8, 10] }, // 6/8 occupied
     support: { ready: 1, damagedUntil: [] },
-    buildings: [],
+    buildings: [
+      { id: 'mo_rong', level: 10, doneDay: null },
+      { id: 'ben_gear_du_phong', level: 10, doneDay: null },
+    ],
     lastUpdateDay: 5,
     ...overrides,
   };
@@ -100,6 +103,18 @@ function openForcesTabForAegis(
   }));
 }
 
+function ensureSectionOpen(container: HTMLElement, sectionId: string): void {
+  const toggle = container.querySelector(
+    `[data-testid="base-section-toggle-${sectionId}"]`
+  ) as HTMLButtonElement | null;
+  expect(toggle).not.toBeNull();
+  if (toggle && toggle.getAttribute('aria-expanded') !== 'true') {
+    act(() => {
+      toggle.click();
+    });
+  }
+}
+
 describe('TASK LIFE-7b — BaseScreen "Quân" tab', () => {
   let container: HTMLDivElement;
   let root: Root;
@@ -131,20 +146,21 @@ describe('TASK LIFE-7b — BaseScreen "Quân" tab', () => {
         {
           tier: 3,
           garrison: { ready: 4, damagedUntil: [8, 10] }, // worldDay 5 -> 3 ngày, 5 ngày; 2 empty
-          buildings: [], // no doanh_trai yet
+          buildings: [
+            { id: 'mo_rong', level: 10, doneDay: null },
+            { id: 'ben_gear_du_phong', level: 10, doneDay: null },
+          ], // no doanh_trai yet
         },
         { worldDay: 5, gearLevel: 6 } // level = max(1, 6 - 2 + 3) = 7
       );
       root.render(createElement(BaseScreen));
     });
 
-    const forcesTabBtn = container.querySelector(
-      '[data-testid="base-screen-tab-forces"]'
+    const forcesToggle = container.querySelector(
+      '[data-testid="base-section-toggle-forces"]'
     ) as HTMLButtonElement | null;
-    expect(forcesTabBtn?.textContent).toBe('Quân');
-    act(() => {
-      forcesTabBtn?.click();
-    });
+    expect(forcesToggle?.textContent).toContain('Lực lượng');
+    ensureSectionOpen(container, 'forces');
 
     expect(
       container.querySelector('[data-testid="forces-garrison-heading"]')?.textContent
@@ -168,7 +184,11 @@ describe('TASK LIFE-7b — BaseScreen "Quân" tab', () => {
         {
           tier: 3,
           support: { ready: 1, damagedUntil: [] },
-          buildings: [{ id: 'doanh_trai', level: 1, doneDay: null }],
+          buildings: [
+            { id: 'doanh_trai', level: 1, doneDay: null },
+            { id: 'mo_rong', level: 10, doneDay: null },
+            { id: 'ben_gear_du_phong', level: 9, doneDay: null },
+          ],
         },
         { worldDay: 5, gearLevel: 6 }
       );
@@ -198,13 +218,7 @@ describe('TASK LIFE-7b — BaseScreen "Quân" tab', () => {
       );
       root.render(createElement(BaseScreen));
     });
-    act(() => {
-      (
-        container.querySelector(
-          '[data-testid="base-screen-tab-forces"]'
-        ) as HTMLButtonElement
-      ).click();
-    });
+    ensureSectionOpen(container, 'forces');
 
     // Cap reached + supply full
     expect(
@@ -306,7 +320,11 @@ describe('TASK LIFE-7b — BaseScreen "Quân" tab', () => {
           fund: 8500,
           garrison: { ready: 4, damagedUntil: [] },
           support: { ready: 0, damagedUntil: [] },
-          buildings: [{ id: 'doanh_trai', level: 2, doneDay: null }],
+          buildings: [
+            { id: 'doanh_trai', level: 2, doneDay: null },
+            { id: 'mo_rong', level: 10, doneDay: null },
+            { id: 'ben_gear_du_phong', level: 8, doneDay: null },
+          ],
         },
         { credits: 6000 }
       );
@@ -319,13 +337,7 @@ describe('TASK LIFE-7b — BaseScreen "Quân" tab', () => {
     act(() => {
       root.render(createElement(BaseScreen));
     });
-    act(() => {
-      (
-        container.querySelector(
-          '[data-testid="base-screen-tab-forces"]'
-        ) as HTMLButtonElement
-      ).click();
-    });
+    ensureSectionOpen(container, 'forces');
 
     // Config-driven button prices
     expect(

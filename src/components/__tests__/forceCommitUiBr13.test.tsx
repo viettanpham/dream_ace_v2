@@ -298,7 +298,7 @@ describe('TASK BR-13 — Force commit, auto missions & base doctrine UI', () => 
     );
     expect(runningBlock?.textContent).toContain('Trận đang chạy (1)');
     expect(runningBlock?.textContent).toContain(
-      '⚔ Tự tuần tra · 4v3 · lượt 3/5 · còn 2 địch'
+      '⚔ Tự tuần tra · 4v3 · lượt 3/5 · còn 50 giờ · còn 2 địch'
     );
 
     const joinBtn = container.querySelector<HTMLButtonElement>(

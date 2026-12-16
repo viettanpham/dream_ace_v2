@@ -39,11 +39,24 @@ function setMissionsSwitch(enabled: boolean): void {
   useGameStore.getState().adminUpdateConfig({ baseLife });
 }
 
+function ensureSectionOpen(container: HTMLElement, sectionId: string): void {
+  const toggle = container.querySelector(
+    `[data-testid="base-section-toggle-${sectionId}"]`
+  ) as HTMLButtonElement | null;
+  expect(toggle).not.toBeNull();
+  if (toggle && toggle.getAttribute('aria-expanded') !== 'true') {
+    act(() => {
+      toggle.click();
+    });
+  }
+}
+
 describe('TASK LIFE-8b — BaseScreen "Nhiệm vụ" tab & MapView intel line', () => {
   let container: HTMLDivElement | null = null;
   let root: Root | null = null;
 
   beforeEach(() => {
+    localStorage.clear();
     useGameStore.getState().resetCampaign();
     useGameStore.getState().startCampaign('MissionUiTester', 'striker');
     useGameStore.setState({
@@ -110,7 +123,7 @@ describe('TASK LIFE-8b — BaseScreen "Nhiệm vụ" tab & MapView intel line', 
       root!.render(createElement(BaseScreen));
     });
     expect(
-      container!.querySelector('[data-testid="base-screen-tab-missions"]')
+      container!.querySelector('[data-testid="base-missions-tab"]')
     ).toBeNull();
 
     setMissionsSwitch(true);
@@ -118,14 +131,12 @@ describe('TASK LIFE-8b — BaseScreen "Nhiệm vụ" tab & MapView intel line', 
       root!.render(createElement(BaseScreen));
     });
 
-    const missionsTabBtn = container!.querySelector(
-      '[data-testid="base-screen-tab-missions"]'
-    ) as HTMLButtonElement;
-    expect(missionsTabBtn).not.toBeNull();
-
-    act(() => {
-      missionsTabBtn.click();
-    });
+    const activeOpsToggle = container!.querySelector(
+      '[data-testid="base-section-toggle-active_ops"]'
+    ) as HTMLButtonElement | null;
+    expect(activeOpsToggle).not.toBeNull();
+    expect(activeOpsToggle?.textContent).toContain('Nhiệm vụ / trận đang chạy');
+    ensureSectionOpen(container!, 'active_ops');
 
     expect(
       container!.querySelector('[data-testid="base-missions-count"]')?.textContent
@@ -211,12 +222,7 @@ describe('TASK LIFE-8b — BaseScreen "Nhiệm vụ" tab & MapView intel line', 
     act(() => {
       root!.render(createElement(BaseScreen));
     });
-    const missionsTabBtn = container!.querySelector(
-      '[data-testid="base-screen-tab-missions"]'
-    ) as HTMLButtonElement;
-    act(() => {
-      missionsTabBtn.click();
-    });
+    ensureSectionOpen(container!, 'active_ops');
 
     const scoutBtnDisabled = container!.querySelector(
       '[data-testid="base-mission-action-bm_scout_ui"]'
