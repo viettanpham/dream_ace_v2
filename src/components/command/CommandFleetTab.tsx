@@ -375,6 +375,8 @@ export function CommandFleetTab() {
         onToggle={toggleSection}
       >
         <ReserveSection
+          pilot={effectivePilot}
+          adminConfig={adminConfig}
           poolView={poolView}
           hasEligibleFleet={Boolean(firstStationaryFleet)}
           onCreateFleet={() => setCreateOpen(true)}

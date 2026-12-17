@@ -199,9 +199,12 @@ import {
   type GrantGuardianRewardResult,
 } from '../engine/capitalGuardian';
 import {
+  createInitialPilotFleets,
+  hireNationalGear as applyHireNationalGear,
   markFleetsInBattle,
   sanitizeFleetsConfig,
   settlePostBattleFleetLosses,
+  type HireNationalGearResult,
 } from '../engine/fleets';
 import { sanitizeTravelConfig } from '../engine/travel';
 import {
@@ -887,6 +890,9 @@ interface GameStoreState {
     sectorId: string,
     payer: BaseEconomyPayer
   ) => Omit<BaseEconomyActionResult, 'pilot'>;
+  hireNationalGear: (
+    amount: number
+  ) => Omit<HireNationalGearResult, 'pilot'>;
   buyBaseSupply: (
     sectorId: string,
     payer: BaseEconomyPayer,
@@ -4143,6 +4149,33 @@ export const useGameStore = create<GameStoreState>()(
           return { ok: true, cost: res.cost };
         }
         return { ok: false, reason: res.reason };
+      },
+
+      hireNationalGear: (amount) => {
+        const state = get();
+        const res = applyHireNationalGear(
+          state.pilot,
+          'ally',
+          amount,
+          state.adminConfig,
+          { source: 'commander' }
+        );
+        if (res.ok) {
+          soundFx.playConfirm();
+          set({ pilot: res.pilot, hasSaveData: true });
+          return {
+            ok: true,
+            hired: res.hired,
+            cost: res.cost,
+            unitPrice: res.unitPrice,
+          };
+        }
+        return {
+          ok: false,
+          reason: res.reason,
+          cost: res.cost,
+          unitPrice: res.unitPrice,
+        };
       },
 
       buyBaseSupply: (sectorId, payer, amount10s) => {
@@ -9672,6 +9705,10 @@ export const useGameStore = create<GameStoreState>()(
           worldClock: resetWorldClock(),
           enemyFaction: nextEnemyFaction,
           enemyManagers: undefined,
+          fleets: createInitialPilotFleets(
+            { baseStates: nextBaseStates },
+            state.adminConfig?.fleets
+          ),
         };
         if (state.adminConfig?.nation?.switches?.enemyManagers) {
           nextPilot = syncEnemyManagers(
@@ -9769,6 +9806,10 @@ export const useGameStore = create<GameStoreState>()(
         let nextFreshPilot: PilotAccount = {
           ...fresh.pilot,
           enemyFaction: freshEnemyFaction,
+          fleets: createInitialPilotFleets(
+            fresh.pilot,
+            nextAdminConfig.fleets
+          ),
         };
         if (nextAdminConfig.nation?.switches?.enemyManagers) {
           nextFreshPilot = syncEnemyManagers(

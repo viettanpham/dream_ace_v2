@@ -1826,6 +1826,21 @@ export interface FleetFlagshipConfig {
   extraDaysPerHop: number;
 }
 
+export type RegularForceKind = 'base' | 'national' | 'commander';
+
+export interface FleetHireForceMultConfig {
+  base: number;
+  national: number;
+  commander: number;
+}
+
+export interface FleetHireConfig {
+  enabled: boolean;
+  forceMult: FleetHireForceMultConfig;
+  aiHireEnabled: boolean;
+  aiKeepFundPct: number;
+}
+
 export interface FleetsConfig {
   switchOn: boolean;
   autoCommandOn: boolean;
@@ -1844,6 +1859,8 @@ export interface FleetsConfig {
   namePoolVss: string[];
   namePoolEnemy: string[];
   flagships: FleetFlagshipConfig[];
+  /** FLEET-HIRE-1: Regular GEAR hiring rules (shared force multipliers + AI monthly hiring). */
+  hire?: FleetHireConfig;
 }
 
 export interface Fleet {
@@ -1985,6 +2002,11 @@ export interface PilotFleetsState {
   lastPoolCap?: {
     ally: number;
     enemy: number;
+  };
+  /** FLEET-HIRE-1: Last completed world month each faction ran AI regular GEAR hiring. */
+  lastAiHireMonth?: {
+    ally?: number;
+    enemy?: number;
   };
 }
 

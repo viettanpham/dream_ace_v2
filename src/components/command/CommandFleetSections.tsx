@@ -8,7 +8,14 @@ import {
   getEnemyFleetMovesView,
   getFleetLogView,
 } from '../../engine/fleetCommand';
-import { recallFleet, type CapitalPoolView } from '../../engine/fleets';
+import {
+  getFactionNationFund,
+  getRegularGearPrice,
+  recallFleet,
+  sanitizeFleetHireConfig,
+  sanitizeFleetsConfig,
+  type CapitalPoolView,
+} from '../../engine/fleets';
 import { getMovesView } from '../../engine/travel';
 import { useI18n } from '../../i18n';
 import type { TranslationKey } from '../../i18n/en';
@@ -254,17 +261,57 @@ export function MarchingSection({
 }
 
 export function ReserveSection({
+  pilot,
+  adminConfig,
   poolView,
   hasEligibleFleet,
   onCreateFleet,
   onReinforceFleet,
 }: {
+  pilot: PilotAccount;
+  adminConfig: AdminConfig;
   poolView: CapitalPoolView;
   hasEligibleFleet: boolean;
   onCreateFleet: () => void;
   onReinforceFleet: () => void;
 }) {
-  const { t } = useI18n();
+  const { lang, t } = useI18n();
+  const locale = lang === 'vi' ? 'vi-VN' : 'en-US';
+  const hireNationalGearAction = useGameStore((s) => s.hireNationalGear);
+  const [hireAmountInput, setHireAmountInput] = useState('10');
+
+  const fleetsCfg = sanitizeFleetsConfig(adminConfig.fleets);
+  const hireCfg = sanitizeFleetHireConfig(fleetsCfg.hire);
+  const parsedAmount = Number(hireAmountInput);
+  const amountValid =
+    hireAmountInput.trim() !== '' &&
+    Number.isFinite(parsedAmount) &&
+    Number.isInteger(parsedAmount) &&
+    parsedAmount >= 1;
+  const previewAmount = amountValid ? parsedAmount : 0;
+  const unitPrice = getRegularGearPrice('national', adminConfig);
+  const totalCost = previewAmount * unitPrice;
+  const nationFund = getFactionNationFund(pilot, 'ally');
+  const currentTotal = poolView.inFleets + poolView.reserve;
+  const reserveAfter = poolView.reserve + previewAmount;
+  const totalAfter = currentTotal + previewAmount;
+  const ceiling = poolView.allocCeiling;
+
+  let disabledReason: string | null = null;
+  if (!fleetsCfg.switchOn || !hireCfg.enabled) {
+    disabledReason = t('command.fleet.reserve.hireDisabled');
+  } else if (!amountValid) {
+    disabledReason = t('command.fleet.reserve.hireInvalid');
+  } else if (totalAfter > ceiling) {
+    disabledReason = t('command.fleet.reserve.hireOverCeiling');
+  } else if (nationFund < totalCost) {
+    disabledReason = t('command.fleet.reserve.hireNoFunds');
+  }
+
+  const handleHire = () => {
+    if (disabledReason !== null || !amountValid) return;
+    hireNationalGearAction(parsedAmount);
+  };
 
   return (
     <div className="space-y-3 text-xs sm:text-sm min-w-0">
@@ -285,6 +332,58 @@ export function ReserveSection({
         <span className="font-mono-nums text-slate-300">
           {t('fleets.pool.inFleets')}: {poolView.inFleets}/{poolView.cap}
         </span>
+      </div>
+
+      {/* FLEET-HIRE-1: Tuyển GEAR chính quy (tại Thủ đô) */}
+      <div
+        data-testid="reserve-hire-row"
+        className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-2 min-w-0"
+      >
+        <div className="text-xs font-semibold text-slate-100">
+          {t('command.fleet.reserve.hireTitle')}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            type="number"
+            min={1}
+            max={999_999_999}
+            step={1}
+            data-testid="reserve-hire-amount-input"
+            value={hireAmountInput}
+            onChange={(e) => setHireAmountInput(e.target.value)}
+            className="w-28 min-h-[44px] md:min-h-[34px] px-2.5 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100"
+          />
+          <button
+            type="button"
+            data-testid="reserve-hire-btn"
+            disabled={disabledReason !== null}
+            onClick={handleHire}
+            className="min-h-[44px] md:min-h-[34px] px-3 py-1.5 rounded border border-emerald-500/60 bg-emerald-500/15 hover:bg-emerald-500/25 disabled:opacity-40 disabled:cursor-not-allowed text-emerald-100 text-xs font-semibold cursor-pointer"
+          >
+            {t('command.fleet.reserve.hireBtn')}
+          </button>
+          {disabledReason && (
+            <span
+              data-testid="reserve-hire-disabled-reason"
+              className="text-xs text-rose-300 font-medium"
+            >
+              {disabledReason}
+            </span>
+          )}
+        </div>
+        <div
+          data-testid="reserve-hire-live-line"
+          className="text-[11px] font-mono-nums text-sky-300 leading-snug break-words"
+        >
+          {t('command.fleet.reserve.hireLiveLine', {
+            amount: previewAmount.toLocaleString(locale),
+            price: unitPrice.toLocaleString(locale),
+            cost: totalCost.toLocaleString(locale),
+            reserveAfter: reserveAfter.toLocaleString(locale),
+            totalAfter: totalAfter.toLocaleString(locale),
+            ceiling: ceiling.toLocaleString(locale),
+          })}
+        </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-2">

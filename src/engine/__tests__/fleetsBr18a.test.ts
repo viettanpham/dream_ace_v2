@@ -61,13 +61,13 @@ describe('BR-18a: VSS regular fleets', () => {
     expect(allyCapital).toBeTruthy();
     expect(enemyCapital).toBeTruthy();
 
-    expect(pilot.fleets?.ally).toHaveLength(5);
-    expect(pilot.fleets?.enemy).toHaveLength(5);
+    expect(pilot.fleets?.ally).toHaveLength(10);
+    expect(pilot.fleets?.enemy).toHaveLength(10);
 
     const allyNames = new Set(pilot.fleets!.ally.map((f) => f.name));
     const enemyNames = new Set(pilot.fleets!.enemy.map((f) => f.name));
-    expect(allyNames.size).toBe(5);
-    expect(enemyNames.size).toBe(5);
+    expect(allyNames.size).toBe(10);
+    expect(enemyNames.size).toBe(10);
 
     for (const f of pilot.fleets!.ally) {
       expect(f.pool.ready).toBe(20);
@@ -83,9 +83,9 @@ describe('BR-18a: VSS regular fleets', () => {
     }
 
     const allyPoolMk0 = getCapitalPoolView(pilot, 'ally', admin);
-    expect(allyPoolMk0).toMatchObject({ cap: 100, inFleets: 100, reserve: 0, capitalMk: 0 });
+    expect(allyPoolMk0).toMatchObject({ cap: 100, inFleets: 200, reserve: 0, capitalMk: 0 });
     const enemyPoolMk0 = getCapitalPoolView(pilot, 'enemy', admin);
-    expect(enemyPoolMk0).toMatchObject({ cap: 100, inFleets: 100, reserve: 0, capitalMk: 0 });
+    expect(enemyPoolMk0).toMatchObject({ cap: 100, inFleets: 200, reserve: 0, capitalMk: 0 });
 
     // Upgrade allied capital to MK-I (baseLevel >= 10 and mo_rong level >= 1)
     const pilotWithLife = initBaseLife(pilot, withoutCapitalScaleConfig());
@@ -109,7 +109,7 @@ describe('BR-18a: VSS regular fleets', () => {
     };
     const synced = syncCapitalFleetPoolForCapGrowth(mk1Pilot, admin.fleets);
     const allyPoolMk1 = getCapitalPoolView(synced, 'ally', admin);
-    expect(allyPoolMk1).toMatchObject({ cap: 120, inFleets: 100, reserve: 20, capitalMk: 1 });
+    expect(allyPoolMk1).toMatchObject({ cap: 120, inFleets: 200, reserve: 0, capitalMk: 1 });
   });
 
   it('(b) orderMove 3 hops -> moving, eta +9 days (battleship +3 more), arrives at_base with role', () => {

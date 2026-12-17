@@ -1653,3 +1653,19 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 
 - src/engine/__tests__/testCapitalScaleHelper.ts — CAPITAL-1a-FIX shared test helper (`withoutCapitalScaleConfig`, `withoutCapitalScaleAdmin`, `unscaleCapitalLives`)
 - src/engine/__tests__/fleetsBr18a.test.ts — CAPITAL-1a-FIX updated test (a) to pass `withoutCapitalScaleConfig()` into `initBaseLife` for legacy MK-1 pool/reserve assertion
+
+- src/types/game.ts — FLEET-HIRE-1 added `RegularForceKind`, `FleetHireForceMultConfig`, `FleetHireConfig`, optional `FleetsConfig.hire`, and optional `PilotFleetsState.lastAiHireMonth`
+- src/engine/fleets.ts — FLEET-HIRE-1 removed free MK reserve GEAR, set `startFleets` default 10, added `DEFAULT_FLEET_HIRE_CONFIG`/`sanitizeFleetHireConfig`/`getRegularGearPrice`/`getFactionNationFund`/`hireNationalGear`, preserved `lastAiHireMonth` in `sanitizePilotFleets`
+- src/engine/fleetCommand.ts — FLEET-HIRE-1 added `runMonthlyAiFleetHireForFaction` & `runMonthlyAiFleetHirePass` (hooked into `runDailyFleetCommandPass`)
+- src/store/useGameStore.ts — FLEET-HIRE-1 added `hireNationalGear(amount)` store action and rebuilt initial fleets with `adminConfig.fleets` on world reroll
+- src/components/admin/FleetHireAdminBlock.tsx — FLEET-HIRE-1 NEW Admin block for `fleetsConfig.hire` toggles, force multipliers, and `aiKeepFundPct` with live examples
+- src/components/AdminPanel.tsx — FLEET-HIRE-1 wired `FleetHireAdminBlock` inside collapsed-by-default `AdminSection` (`nation-fleet-hire`)
+- src/components/admin/WorldGenAdminBlock.tsx — FLEET-HIRE-1 added `startFleets` (10) & `startGearPerFleet` (20) reroll fields with live example
+- src/components/command/CommandFleetSections.tsx — FLEET-HIRE-1 added "Tuyển GEAR chính quy (tại Thủ đô)" hire row with live cost/reserve/ceiling line & disabled reason in `ReserveSection`
+- src/components/command/CommandFleetTab.tsx — FLEET-HIRE-1 passed `pilot` & `adminConfig` to `ReserveSection`
+- src/i18n/vi.ts — FLEET-HIRE-1 added VI keys for `admin.fleetHire.*`, `command.fleet.reserve.hire*`, and `admin.worldGen.startFleets*`
+- src/i18n/en.ts — FLEET-HIRE-1 added EN keys for `admin.fleetHire.*`, `command.fleet.reserve.hire*`, and `admin.worldGen.startFleets*`
+- src/engine/__tests__/fleetHire1.test.ts — FLEET-HIRE-1 NEW 4 tests (10x20 start + 0 reserve + no MK free GEAR, `hireNationalGear`, monthly AI hire 30% keep / half spendable, disabled no-op)
+- src/engine/__tests__/fleetsBr18a.test.ts — FLEET-HIRE-1 updated expected start fleets (10x20) and 0 free MK-I reserve in test (a)
+- src/engine/__tests__/capitalScale1a.test.ts — FLEET-HIRE-1 updated expected start fleet total (200) and reserve (0) in test 5
+- src/components/__tests__/commandFleetTabBr21.test.tsx — FLEET-HIRE-1 updated expected start fleet count (10 / 200 GEAR) in test (a)

@@ -249,8 +249,8 @@ describe('CAPITAL-1a — Capital scale (engine)', () => {
       makeSeededRng(42)
     );
     const inFleets = fleetsState.ally.reduce((s, f) => s + f.pool.ready, 0);
-    expect(inFleets + fleetsState.reserve.ally).toBe(380);
-    expect(fleetsState.reserve.ally).toBe(280);
+    expect(inFleets + fleetsState.reserve.ally).toBe(200);
+    expect(fleetsState.reserve.ally).toBe(0);
   });
 
   it('6) pickRandomPoolIndices matches legacy output for 3 seeds and handles ready=1,000,000 quickly', () => {

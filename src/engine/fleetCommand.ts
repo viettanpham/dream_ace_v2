@@ -15,14 +15,21 @@ import { getBaseSiege, getSiegePct } from './baseSiege';
 import { getEnemyIntelLevel } from './enemyFaction';
 import {
   computeFleetTravelHops,
+  fleetTotalGear,
+  getCapitalAllocCeiling,
   getCapitalSectorIdForFaction,
+  getFactionNationFund,
   getFleetSectorDisplayName,
+  getRegularGearPrice,
+  hireNationalGear,
   orderMove,
   recallFleet,
+  sanitizeFleetHireConfig,
   sanitizeFleetsConfig,
   setRole,
   syncCapitalFleetPoolForCapGrowth,
 } from './fleets';
+import { sanitizeWorldTimeConfig } from './worldClock';
 import { getEffectiveForceCommitManagerAuto } from './forceCommit';
 import { getSectorFaction, neighbours } from './frontline';
 import {
@@ -692,7 +699,107 @@ export function runDailyFleetCommandForFaction(
 }
 
 /**
- * Runs the daily Bộ Tư lệnh pass for both factions (`'ally'` and `'enemy'`).
+ * FLEET-HIRE-1 ITEM 3: Monthly AI regular GEAR hiring for one faction.
+ * Player side ('ally') only runs when Bộ Tư lệnh tự điều (`autoCommandOn`) is ON;
+ * enemy side runs whenever fleets & hire & aiHireEnabled are ON.
+ * Once per completed world month, if below allocation ceiling and fund > keep (aiKeepFundPct% of fund),
+ * spends half of (fund - keep) on national regular GEAR and logs it in fleetLog.
+ */
+export function runMonthlyAiFleetHireForFaction(
+  pilot: PilotAccount,
+  faction: FleetFaction,
+  currentDay: number,
+  adminConfig?: Partial<AdminConfig> | null
+): PilotAccount {
+  const fleetsCfg = sanitizeFleetsConfig(adminConfig?.fleets);
+  const hireCfg = sanitizeFleetHireConfig(fleetsCfg.hire);
+
+  if (!fleetsCfg.switchOn || !hireCfg.enabled || !hireCfg.aiHireEnabled) {
+    return pilot;
+  }
+  if (faction === 'ally' && !fleetsCfg.autoCommandOn) {
+    return pilot;
+  }
+
+  const safeDay = Math.max(0, Math.floor(currentDay));
+  const daysPerMonth = Math.max(
+    1,
+    sanitizeWorldTimeConfig(adminConfig?.worldTime).daysPerMonth
+  );
+  const completedWorldMonths = Math.floor((safeDay + 1e-9) / daysPerMonth);
+  const prevMonth = pilot.fleets?.lastAiHireMonth?.[faction] ?? 0;
+  if (completedWorldMonths <= prevMonth) {
+    return pilot;
+  }
+
+  const synced = syncCapitalFleetPoolForCapGrowth(pilot, fleetsCfg);
+  const fleetsState = synced.fleets;
+  if (!fleetsState) return pilot;
+
+  const inFleets = fleetsState[faction].reduce(
+    (sum, f) => sum + fleetTotalGear(f),
+    0
+  );
+  const reserve = fleetsState.reserve[faction];
+  const allocCeiling = getCapitalAllocCeiling(synced, faction, fleetsCfg);
+  const room = Math.max(0, allocCeiling - (inFleets + reserve));
+  if (room <= 0) return pilot;
+
+  const fund = getFactionNationFund(synced, faction);
+  const keep = Math.ceil((fund * hireCfg.aiKeepFundPct) / 100);
+  const spendable = fund - keep;
+  if (spendable <= 0) return pilot;
+
+  const budget = Math.floor(spendable / 2);
+  const unitPrice = getRegularGearPrice('national', adminConfig);
+  if (unitPrice <= 0 || budget < unitPrice) return pilot;
+
+  const qty = Math.min(room, Math.floor(budget / unitPrice));
+  if (qty < 1) return pilot;
+
+  const hiredRes = hireNationalGear(synced, faction, qty, adminConfig, {
+    source: 'auto',
+    currentDay: safeDay,
+  });
+  if (!hiredRes.ok || !hiredRes.pilot.fleets) return pilot;
+
+  return {
+    ...hiredRes.pilot,
+    fleets: {
+      ...hiredRes.pilot.fleets,
+      lastAiHireMonth: {
+        ...(hiredRes.pilot.fleets.lastAiHireMonth ?? {}),
+        [faction]: completedWorldMonths,
+      },
+    },
+  };
+}
+
+/**
+ * Runs the monthly AI regular GEAR hiring pass for both factions (`'ally'` and `'enemy'`).
+ */
+export function runMonthlyAiFleetHirePass(
+  pilot: PilotAccount,
+  currentDay: number,
+  adminConfig?: Partial<AdminConfig> | null
+): PilotAccount {
+  const afterAlly = runMonthlyAiFleetHireForFaction(
+    pilot,
+    'ally',
+    currentDay,
+    adminConfig
+  );
+  return runMonthlyAiFleetHireForFaction(
+    afterAlly,
+    'enemy',
+    currentDay,
+    adminConfig
+  );
+}
+
+/**
+ * Runs the daily Bộ Tư lệnh pass for both factions (`'ally'` and `'enemy'`),
+ * plus monthly AI regular GEAR hiring (FLEET-HIRE-1).
  */
 export function runDailyFleetCommandPass(
   pilot: PilotAccount,
@@ -705,12 +812,13 @@ export function runDailyFleetCommandPass(
     currentDay,
     adminConfig
   );
-  return runDailyFleetCommandForFaction(
+  const afterEnemy = runDailyFleetCommandForFaction(
     afterAlly,
     'enemy',
     currentDay,
     adminConfig
   );
+  return runMonthlyAiFleetHirePass(afterEnemy, currentDay, adminConfig);
 }
 
 // ---------------------------------------------------------------------------

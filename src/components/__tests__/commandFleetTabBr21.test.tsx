@@ -192,16 +192,16 @@ describe('TASK BR-21 — CommandFleetTab ("Bộ Tư lệnh") UI', () => {
     expect(tab).not.toBeNull();
 
     const summary = container!.querySelector('[data-testid="fleet-summary-line"]');
-    expect(summary?.textContent).toContain('5 hạm đội chính quy');
-    expect(summary?.textContent).toContain('100/100 GEAR');
+    expect(summary?.textContent).toContain('10 hạm đội chính quy');
+    expect(summary?.textContent).toContain('200/100 GEAR');
 
     const labels = container!.querySelector('[data-testid="fleet-status-labels"]');
-    expect(labels?.textContent).toContain('Tại thủ đô: 5');
+    expect(labels?.textContent).toContain('Tại thủ đô: 10');
 
     const allyFleets = useGameStore.getState().pilot.fleets!.ally;
-    expect(allyFleets.length).toBe(5);
+    expect(allyFleets.length).toBe(10);
     const cards = container!.querySelectorAll('[data-testid^="fleet-card-"]');
-    expect(cards.length).toBe(5);
+    expect(cards.length).toBe(10);
 
     for (const f of allyFleets) {
       const card = container!.querySelector(`[data-testid="fleet-card-${f.id}"]`);

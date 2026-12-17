@@ -17,6 +17,7 @@ import {
   normalizeSeedText,
   sanitizeStartLayers,
 } from '../../engine/mapGenerator';
+import { sanitizeFleetsConfig } from '../../engine/fleets';
 import { sanitizeNationConfig } from '../../engine/nationConfig';
 import { useI18n } from '../../i18n';
 import { useGameStore } from '../../store/useGameStore';
@@ -42,8 +43,14 @@ export function WorldGenAdminBlock({ onFlash }: WorldGenAdminBlockProps) {
   const applyWorldAndResetProgress = useGameStore(
     (s) => s.applyWorldAndResetProgress
   );
+  const adminUpdateConfig = useGameStore((s) => s.adminUpdateConfig);
   const rawNationConfig = useGameStore((s) => s.adminConfig?.nation);
   const rawBaseTypesConfig = useGameStore((s) => s.adminConfig?.baseTypes);
+  const rawFleetsConfig = useGameStore((s) => s.adminConfig?.fleets);
+  const safeFleetsConfig = useMemo(
+    () => sanitizeFleetsConfig(rawFleetsConfig),
+    [rawFleetsConfig]
+  );
   const enemyNamePool = useMemo(
     () => sanitizeNationConfig(rawNationConfig).enemy.namePool,
     [rawNationConfig]
@@ -60,6 +67,12 @@ export function WorldGenAdminBlock({ onFlash }: WorldGenAdminBlockProps) {
   );
   const [gateMaxPctInput, setGateMaxPctInput] = useState(
     String(DEFAULT_WORLD_GEN_GATE_MAX_PCT)
+  );
+  const [startFleetsInput, setStartFleetsInput] = useState(
+    String(safeFleetsConfig.startFleets)
+  );
+  const [startGearPerFleetInput, setStartGearPerFleetInput] = useState(
+    String(safeFleetsConfig.startGearPerFleet)
   );
   const [seedInput, setSeedInput] = useState('KESTREL');
   const [nameSetId, setNameSetId] = useState(DEFAULT_MAP_NAME_SET_ID);
@@ -93,6 +106,20 @@ export function WorldGenAdminBlock({ onFlash }: WorldGenAdminBlockProps) {
     gateMaxPctInput.trim() !== '' && Number.isFinite(parsedGateMaxPct)
       ? Math.max(0, Math.min(100, Math.round(parsedGateMaxPct)))
       : DEFAULT_WORLD_GEN_GATE_MAX_PCT;
+  const parsedStartFleets = Number(startFleetsInput);
+  const effectiveStartFleets =
+    startFleetsInput.trim() !== '' && Number.isFinite(parsedStartFleets)
+      ? Math.max(0, Math.min(999_999_999, Math.floor(parsedStartFleets)))
+      : safeFleetsConfig.startFleets;
+  const parsedStartGearPerFleet = Number(startGearPerFleetInput);
+  const effectiveStartGearPerFleet =
+    startGearPerFleetInput.trim() !== '' &&
+    Number.isFinite(parsedStartGearPerFleet)
+      ? Math.max(0, Math.min(999_999_999, Math.floor(parsedStartGearPerFleet)))
+      : safeFleetsConfig.startGearPerFleet;
+  const effectiveStartGearTotal =
+    effectiveStartFleets * effectiveStartGearPerFleet;
+  const locale = lang === 'vi' ? 'vi-VN' : 'en-US';
   const effectiveSeed = normalizeSeedText(seedInput);
 
   const gatePlan = useMemo(
@@ -254,6 +281,14 @@ export function WorldGenAdminBlock({ onFlash }: WorldGenAdminBlockProps) {
     if (pending.resetProgress && resetConfirmText.trim() !== 'RESET') {
       return;
     }
+
+    adminUpdateConfig({
+      fleets: sanitizeFleetsConfig({
+        ...safeFleetsConfig,
+        startFleets: effectiveStartFleets,
+        startGearPerFleet: effectiveStartGearPerFleet,
+      }),
+    });
 
     const res = pending.resetProgress
       ? applyWorldAndResetProgress(pending.pack)
@@ -419,6 +454,81 @@ export function WorldGenAdminBlock({ onFlash }: WorldGenAdminBlockProps) {
               </span>
             )}
           </div>
+        </div>
+
+        {/* FLEET-HIRE-1: Starting regular fleets & GEAR per fleet */}
+        <div className="md:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-3 p-2.5 rounded border border-slate-800 bg-slate-950/60 min-w-0">
+          <label className="space-y-1 block min-w-0">
+            <span className="text-xs font-semibold text-slate-200 block">
+              {t('admin.worldGen.startFleets.title')}
+            </span>
+            <input
+              type="number"
+              min={0}
+              max={999999999}
+              step={1}
+              data-testid="world-gen-start-fleets"
+              value={startFleetsInput}
+              onChange={(e) => setStartFleetsInput(e.target.value)}
+              onBlur={() => {
+                setStartFleetsInput(String(effectiveStartFleets));
+                adminUpdateConfig({
+                  fleets: sanitizeFleetsConfig({
+                    ...safeFleetsConfig,
+                    startFleets: effectiveStartFleets,
+                    startGearPerFleet: effectiveStartGearPerFleet,
+                  }),
+                });
+              }}
+              className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100"
+            />
+            <span
+              data-testid="world-gen-start-fleets-example"
+              className="text-[11px] font-mono-nums text-sky-300 leading-snug block break-words"
+            >
+              {t('admin.worldGen.startFleets.ex', {
+                fleets: effectiveStartFleets.toLocaleString(locale),
+                gear: effectiveStartGearPerFleet.toLocaleString(locale),
+                total: effectiveStartGearTotal.toLocaleString(locale),
+              })}
+            </span>
+          </label>
+
+          <label className="space-y-1 block min-w-0">
+            <span className="text-xs font-semibold text-slate-200 block">
+              {t('admin.worldGen.startGearPerFleet.title')}
+            </span>
+            <input
+              type="number"
+              min={0}
+              max={999999999}
+              step={1}
+              data-testid="world-gen-start-gear-per-fleet"
+              value={startGearPerFleetInput}
+              onChange={(e) => setStartGearPerFleetInput(e.target.value)}
+              onBlur={() => {
+                setStartGearPerFleetInput(String(effectiveStartGearPerFleet));
+                adminUpdateConfig({
+                  fleets: sanitizeFleetsConfig({
+                    ...safeFleetsConfig,
+                    startFleets: effectiveStartFleets,
+                    startGearPerFleet: effectiveStartGearPerFleet,
+                  }),
+                });
+              }}
+              className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100"
+            />
+            <span
+              data-testid="world-gen-start-gear-per-fleet-example"
+              className="text-[11px] font-mono-nums text-sky-300 leading-snug block break-words"
+            >
+              {t('admin.worldGen.startFleets.ex', {
+                fleets: effectiveStartFleets.toLocaleString(locale),
+                gear: effectiveStartGearPerFleet.toLocaleString(locale),
+                total: effectiveStartGearTotal.toLocaleString(locale),
+              })}
+            </span>
+          </label>
         </div>
 
         {/* SEED text + Random button */}

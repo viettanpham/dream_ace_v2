@@ -2,11 +2,13 @@ import { getActiveMap, getMapNodeById, getMapNodes } from '../data/maps';
 import type {
   AdminConfig,
   BaseFaction,
+  BaseLifeConfig,
   BaseLifeGarrisonState,
   CombatUnit,
   Fleet,
   FleetFaction,
   FleetFlagshipConfig,
+  FleetHireConfig,
   FleetLogEntry,
   FleetLogKind,
   FleetRole,
@@ -17,11 +19,13 @@ import type {
   Language,
   PilotAccount,
   PilotFleetsState,
+  RegularForceKind,
   TravelLeg,
   TravelOrderSource,
   WorldNewsEntry,
 } from '../types/game';
 import { getEnemyNationName } from '../utils/battleDisplay';
+import { sanitizeBaseLifeConfig } from './baseLifeConfig';
 import { getBaseMk } from './baseTypes';
 import { getEnemyIntelLevel } from './enemyFaction';
 import { getSectorFaction, neighbours } from './frontline';
@@ -122,12 +126,23 @@ export const DEFAULT_FLEET_MISSION_PCT: ForceCommitRow = {
 export const DEFAULT_CAPITAL_ALLOC_BASE = 100_000_000;
 export const DEFAULT_CAPITAL_ALLOC_PER_MK = 100_000;
 
+export const DEFAULT_FLEET_HIRE_CONFIG: FleetHireConfig = {
+  enabled: true,
+  forceMult: {
+    base: 1,
+    national: 2,
+    commander: 3,
+  },
+  aiHireEnabled: true,
+  aiKeepFundPct: 30,
+};
+
 export const DEFAULT_FLEETS_CONFIG: FleetsConfig = {
   switchOn: true,
   autoCommandOn: true,
   guardFleets: 2,
   fleetLogSize: 100,
-  startFleets: 5,
+  startFleets: 10,
   startGearPerFleet: 20,
   capitalPoolBase: 100,
   capitalPoolPerMk: 20,
@@ -138,6 +153,12 @@ export const DEFAULT_FLEETS_CONFIG: FleetsConfig = {
   namePoolVss: [...DEFAULT_FLEET_NAME_POOL_VSS],
   namePoolEnemy: [...DEFAULT_FLEET_NAME_POOL_ENEMY],
   flagships: DEFAULT_FLEET_FLAGSHIPS.map((f) => ({ ...f })),
+  hire: {
+    enabled: DEFAULT_FLEET_HIRE_CONFIG.enabled,
+    forceMult: { ...DEFAULT_FLEET_HIRE_CONFIG.forceMult },
+    aiHireEnabled: DEFAULT_FLEET_HIRE_CONFIG.aiHireEnabled,
+    aiKeepFundPct: DEFAULT_FLEET_HIRE_CONFIG.aiKeepFundPct,
+  },
 };
 
 const VALID_ROLES = new Set<FleetRole>([
@@ -185,6 +206,56 @@ function clampPct(val: unknown, fallback: number): number {
   return Math.max(0, Math.min(100, Math.round(val)));
 }
 
+function clampNonNegNum(
+  val: unknown,
+  fallback: number,
+  max = FLEETS_MAX_NUM
+): number {
+  if (typeof val !== 'number' || !Number.isFinite(val)) return fallback;
+  return Math.max(0, Math.min(max, val));
+}
+
+export function cloneFleetHireConfig(
+  cfg: FleetHireConfig = DEFAULT_FLEET_HIRE_CONFIG
+): FleetHireConfig {
+  return {
+    enabled: cfg.enabled,
+    forceMult: {
+      base: cfg.forceMult.base,
+      national: cfg.forceMult.national,
+      commander: cfg.forceMult.commander,
+    },
+    aiHireEnabled: cfg.aiHireEnabled,
+    aiKeepFundPct: cfg.aiKeepFundPct,
+  };
+}
+
+export function sanitizeFleetHireConfig(
+  raw?: Partial<FleetHireConfig> | null
+): FleetHireConfig {
+  const def = DEFAULT_FLEET_HIRE_CONFIG;
+  if (!raw || typeof raw !== 'object') {
+    return cloneFleetHireConfig(def);
+  }
+  const rawMult =
+    raw.forceMult && typeof raw.forceMult === 'object'
+      ? (raw.forceMult as unknown as Record<string, unknown>)
+      : {};
+  return {
+    enabled: raw.enabled !== undefined ? Boolean(raw.enabled) : def.enabled,
+    forceMult: {
+      base: clampNonNegNum(rawMult.base, def.forceMult.base),
+      national: clampNonNegNum(rawMult.national, def.forceMult.national),
+      commander: clampNonNegNum(rawMult.commander, def.forceMult.commander),
+    },
+    aiHireEnabled:
+      raw.aiHireEnabled !== undefined
+        ? Boolean(raw.aiHireEnabled)
+        : def.aiHireEnabled,
+    aiKeepFundPct: clampPct(raw.aiKeepFundPct, def.aiKeepFundPct),
+  };
+}
+
 export function cloneFleetsConfig(
   cfg: FleetsConfig = DEFAULT_FLEETS_CONFIG
 ): FleetsConfig {
@@ -204,6 +275,7 @@ export function cloneFleetsConfig(
     namePoolVss: [...cfg.namePoolVss],
     namePoolEnemy: [...cfg.namePoolEnemy],
     flagships: cfg.flagships.map((f) => ({ ...f })),
+    hire: cloneFleetHireConfig(cfg.hire ?? DEFAULT_FLEET_HIRE_CONFIG),
   };
 }
 
@@ -298,7 +370,31 @@ export function sanitizeFleetsConfig(
     namePoolVss: sanitizeNamePool(raw.namePoolVss, def.namePoolVss),
     namePoolEnemy: sanitizeNamePool(raw.namePoolEnemy, def.namePoolEnemy),
     flagships,
+    hire: sanitizeFleetHireConfig(raw.hire),
   };
+}
+
+/**
+ * Shared regular GEAR price rule across all regular forces (FLEET-HIRE-1):
+ * price = garrison.recruitCost (default 1,500) * fleets.hire.forceMult[force]
+ * (base = 1,500, national = 3,000, commander = 4,500).
+ */
+export function getRegularGearPrice(
+  force: RegularForceKind,
+  cfg?:
+    | Partial<AdminConfig>
+    | {
+        fleets?: Partial<FleetsConfig> | null;
+        baseLife?: Partial<BaseLifeConfig> | null;
+      }
+    | null
+): number {
+  const baseLifeCfg = sanitizeBaseLifeConfig(cfg?.baseLife);
+  const fleetsCfg = sanitizeFleetsConfig(cfg?.fleets);
+  const hireCfg = sanitizeFleetHireConfig(fleetsCfg.hire);
+  const basePrice = Math.max(0, baseLifeCfg.garrison.recruitCost);
+  const mult = hireCfg.forceMult[force] ?? 1;
+  return Math.max(0, Math.round(basePrice * mult));
 }
 
 export function getFleetRoleLabel(role: FleetRole, lang: Language = 'vi'): string {
@@ -518,19 +614,20 @@ export function createInitialPilotFleets(
 
   const buildFaction = (faction: FleetFaction): { fleets: Fleet[]; reserve: number; cap: number } => {
     const capitalId = getCapitalSectorIdForFaction(pilot, faction) ?? '';
-    const cap = getCapitalPoolCap(pilot, faction, cfg);
     const allocCeiling = getCapitalAllocCeiling(pilot, faction, cfg);
     const usedNames = new Set<string>();
     const fleets: Fleet[] = [];
-    let remainingPool = Math.min(cap, allocCeiling);
+    let remainingCeiling = allocCeiling;
+    let totalInFleets = 0;
 
     for (let i = 0; i < cfg.startFleets; i++) {
       const gearHere = Math.min(
-        remainingPool,
+        remainingCeiling,
         defaultCap,
         Math.max(0, cfg.startGearPerFleet)
       );
-      remainingPool = Math.max(0, remainingPool - gearHere);
+      remainingCeiling = Math.max(0, remainingCeiling - gearHere);
+      totalInFleets += gearHere;
       const name = pickUniqueFleetName(faction, usedNames, cfg, rng);
       fleets.push({
         id: `fleet_${faction}_${i + 1}`,
@@ -551,7 +648,7 @@ export function createInitialPilotFleets(
       });
     }
 
-    return { fleets, reserve: remainingPool, cap };
+    return { fleets, reserve: 0, cap: totalInFleets };
   };
 
   const allyInit = buildFaction('ally');
@@ -722,19 +819,8 @@ export function sanitizePilotFleets(
       : {};
   const allyInFleets = allyList.reduce((s, f) => s + fleetTotalGear(f), 0);
   const enemyInFleets = enemyList.reduce((s, f) => s + fleetTotalGear(f), 0);
-  const allyCap = getCapitalPoolCap(pilot, 'ally', cfg);
-  const enemyCap = getCapitalPoolCap(pilot, 'enemy', cfg);
-
-  const allyReserve = clampInt(
-    rawReserve.ally,
-    Math.max(0, allyCap - allyInFleets),
-    0
-  );
-  const enemyReserve = clampInt(
-    rawReserve.enemy,
-    Math.max(0, enemyCap - enemyInFleets),
-    0
-  );
+  const allyReserve = clampInt(rawReserve.ally, 0, 0);
+  const enemyReserve = clampInt(rawReserve.enemy, 0, 0);
 
   const rawLastCap =
     obj.lastPoolCap && typeof obj.lastPoolCap === 'object'
@@ -742,14 +828,38 @@ export function sanitizePilotFleets(
       : {};
   const lastAllyCap = clampInt(
     rawLastCap.ally,
-    Math.max(allyCap, allyInFleets + allyReserve),
+    allyInFleets + allyReserve,
     0
   );
   const lastEnemyCap = clampInt(
     rawLastCap.enemy,
-    Math.max(enemyCap, enemyInFleets + enemyReserve),
+    enemyInFleets + enemyReserve,
     0
   );
+
+  const rawLastAiHire =
+    obj.lastAiHireMonth && typeof obj.lastAiHireMonth === 'object'
+      ? (obj.lastAiHireMonth as Record<string, unknown>)
+      : null;
+  const lastAiHireAlly =
+    rawLastAiHire &&
+    typeof rawLastAiHire.ally === 'number' &&
+    Number.isFinite(rawLastAiHire.ally)
+      ? Math.max(0, Math.floor(rawLastAiHire.ally))
+      : undefined;
+  const lastAiHireEnemy =
+    rawLastAiHire &&
+    typeof rawLastAiHire.enemy === 'number' &&
+    Number.isFinite(rawLastAiHire.enemy)
+      ? Math.max(0, Math.floor(rawLastAiHire.enemy))
+      : undefined;
+  const lastAiHireMonth =
+    lastAiHireAlly !== undefined || lastAiHireEnemy !== undefined
+      ? {
+          ...(lastAiHireAlly !== undefined ? { ally: lastAiHireAlly } : {}),
+          ...(lastAiHireEnemy !== undefined ? { enemy: lastAiHireEnemy } : {}),
+        }
+      : undefined;
 
   return {
     ally: allyList,
@@ -762,60 +872,25 @@ export function sanitizePilotFleets(
       ally: lastAllyCap,
       enemy: lastEnemyCap,
     },
+    ...(lastAiHireMonth !== undefined ? { lastAiHireMonth } : {}),
   };
 }
 
 /**
- * Ensures `pilot.fleets` exists and applies free reserve growth whenever a faction's
- * capital pool cap rises (e.g. capital MK upgraded from MK-0 to MK-I -> reserve +20).
+ * Ensures `pilot.fleets` exists.
+ * FLEET-HIRE-1: Capital MK growth no longer grants free reserve GEAR;
+ * old saves keep whatever reserve and lastPoolCap they already have.
  */
 export function syncCapitalFleetPoolForCapGrowth(
   pilot: PilotAccount,
   rawCfg?: Partial<FleetsConfig> | null,
   rng: () => number = Math.random
 ): PilotAccount {
+  if (pilot.fleets) return pilot;
   const cfg = sanitizeFleetsConfig(rawCfg);
-  const baseFleets = pilot.fleets
-    ? pilot.fleets
-    : createInitialPilotFleets(pilot, cfg, rng);
-
-  let changed = !pilot.fleets;
-  const nextReserve = { ...baseFleets.reserve };
-  const prevCaps = baseFleets.lastPoolCap ?? {
-    ally:
-      baseFleets.ally.reduce((s, f) => s + fleetTotalGear(f), 0) +
-      baseFleets.reserve.ally,
-    enemy:
-      baseFleets.enemy.reduce((s, f) => s + fleetTotalGear(f), 0) +
-      baseFleets.reserve.enemy,
-  };
-  const nextLastCaps = { ...prevCaps };
-
-  for (const faction of ['ally', 'enemy'] as const) {
-    const capNow = getCapitalPoolCap(pilot, faction, cfg);
-    if (capNow > nextLastCaps[faction]) {
-      const diff = capNow - nextLastCaps[faction];
-      const allocCeiling = getCapitalAllocCeiling(pilot, faction, cfg);
-      const inFleets = baseFleets[faction].reduce(
-        (s, f) => s + fleetTotalGear(f),
-        0
-      );
-      const room = Math.max(0, allocCeiling - (inFleets + nextReserve[faction]));
-      const grant = Math.min(diff, room);
-      nextReserve[faction] = Math.max(0, nextReserve[faction] + grant);
-      nextLastCaps[faction] = capNow;
-      changed = true;
-    }
-  }
-
-  if (!changed) return pilot;
   return {
     ...pilot,
-    fleets: {
-      ...baseFleets,
-      reserve: nextReserve,
-      lastPoolCap: nextLastCaps,
-    },
+    fleets: createInitialPilotFleets(pilot, cfg, rng),
   };
 }
 
@@ -2534,3 +2609,143 @@ export function getCapitalPoolView(
     reserve,
   };
 }
+
+export type HireNationalGearReason =
+  | 'disabled'
+  | 'invalid_amount'
+  | 'over_ceiling'
+  | 'no_funds';
+
+export interface HireNationalGearResult {
+  ok: boolean;
+  reason?: HireNationalGearReason;
+  pilot: PilotAccount;
+  hired?: number;
+  cost?: number;
+  unitPrice?: number;
+}
+
+/** Reads the faction's national treasury CR (ally: pilot.nationFund, enemy: pilot.enemyFaction?.fundCr). */
+export function getFactionNationFund(
+  pilot: Pick<PilotAccount, 'nationFund' | 'enemyFaction'> | null | undefined,
+  faction: FleetFaction
+): number {
+  if (!pilot) return 0;
+  const raw =
+    faction === 'ally' ? pilot.nationFund : pilot.enemyFaction?.fundCr;
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) return 0;
+  return Math.max(0, Math.round(raw));
+}
+
+/**
+ * FLEET-HIRE-1: Hire regular GEAR into the faction's capital reserve using national funds.
+ * Checks hire.enabled, integer amount >= 1, allocation ceiling (inFleets + reserve + amount <= allocCeiling),
+ * and national fund >= amount * unitPrice.
+ */
+export function hireNationalGear(
+  pilot: PilotAccount,
+  faction: FleetFaction,
+  amount: number,
+  adminConfig?: Partial<AdminConfig> | null,
+  opts?: {
+    source?: TravelOrderSource;
+    currentDay?: number;
+  }
+): HireNationalGearResult {
+  const fleetsCfg = sanitizeFleetsConfig(adminConfig?.fleets);
+  const hireCfg = sanitizeFleetHireConfig(fleetsCfg.hire);
+
+  if (!fleetsCfg.switchOn || !hireCfg.enabled) {
+    return { ok: false, reason: 'disabled', pilot };
+  }
+
+  if (
+    typeof amount !== 'number' ||
+    !Number.isFinite(amount) ||
+    !Number.isInteger(amount) ||
+    amount < 1
+  ) {
+    return { ok: false, reason: 'invalid_amount', pilot };
+  }
+
+  const synced = syncCapitalFleetPoolForCapGrowth(pilot, fleetsCfg);
+  const fleetsState = synced.fleets!;
+  const inFleets = fleetsState[faction].reduce(
+    (sum, f) => sum + fleetTotalGear(f),
+    0
+  );
+  const currentReserve = fleetsState.reserve[faction];
+  const allocCeiling = getCapitalAllocCeiling(synced, faction, fleetsCfg);
+
+  if (inFleets + currentReserve + amount > allocCeiling) {
+    return { ok: false, reason: 'over_ceiling', pilot };
+  }
+
+  const unitPrice = getRegularGearPrice('national', adminConfig);
+  const cost = amount * unitPrice;
+  const currentFund = getFactionNationFund(synced, faction);
+
+  if (currentFund < cost) {
+    return { ok: false, reason: 'no_funds', pilot, unitPrice, cost };
+  }
+
+  const nextFund = Math.max(0, currentFund - cost);
+  const nextReserve = currentReserve + amount;
+  const day =
+    opts?.currentDay !== undefined
+      ? Math.max(0, Math.floor(opts.currentDay))
+      : Math.max(0, Math.floor(synced.worldClock?.worldDay ?? 0));
+  const kind: FleetLogKind =
+    opts?.source === 'auto' ? 'order_auto' : 'order_cmd';
+
+  const logEntry: FleetLogEntry = {
+    day,
+    faction,
+    fleetId: faction === 'ally' ? 'capital_ally' : 'capital_enemy',
+    kind,
+    params: {
+      action: 'hire_national_gear',
+      amount,
+      unitPrice,
+      cost,
+      reserveAfter: nextReserve,
+    },
+    textVi: `Tuyển ${amount} GEAR chính quy · −${cost.toLocaleString('vi-VN')} CR`,
+    textEn: `Hired ${amount} regular GEAR · −${cost.toLocaleString('en-US')} CR`,
+  };
+
+  const nextPilot: PilotAccount = {
+    ...synced,
+    ...(faction === 'ally'
+      ? { nationFund: nextFund }
+      : {
+          enemyFaction: synced.enemyFaction
+            ? {
+                ...synced.enemyFaction,
+                fundCr: nextFund,
+              }
+            : synced.enemyFaction,
+        }),
+    fleets: {
+      ...fleetsState,
+      reserve: {
+        ...fleetsState.reserve,
+        [faction]: nextReserve,
+      },
+    },
+    fleetLog: appendFleetLog(
+      synced.fleetLog,
+      [logEntry],
+      fleetsCfg.fleetLogSize
+    ),
+  };
+
+  return {
+    ok: true,
+    pilot: nextPilot,
+    hired: amount,
+    cost,
+    unitPrice,
+  };
+}
+
