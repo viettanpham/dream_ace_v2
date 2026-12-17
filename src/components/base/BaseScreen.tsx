@@ -11,6 +11,7 @@ import { computeBaseLifeMonthlyCredits } from '../../engine/baseEconomy';
 import { getSecurityBand } from '../../engine/baseLife';
 import { sanitizeBaseLifeConfig } from '../../engine/baseLifeConfig';
 import { getBaseModifiers } from '../../engine/baseModifiers';
+import { getBaseBuildSlots } from '../../engine/capitalScale';
 import {
   getBaseSiege,
   getSiegePct,
@@ -901,7 +902,7 @@ export function BaseScreen() {
           <BaseSection
             id="buildings"
             title={t('baseScreen.v2.section.buildings')}
-            summary={`${usedBuildSlotsCount(life)}/${totalBuildSlotsLabel(life, baseLifeCfg, sector.baseType)}`}
+            summary={`${usedBuildSlotsCount(life).toLocaleString(locale)}/${totalBuildSlotsLabel(life, baseLifeCfg, sector.baseType).toLocaleString(locale)}`}
             isOpen={isSectionOpen('buildings')}
             onToggle={() => handleToggleSection('buildings')}
             tone={3}
@@ -1114,15 +1115,7 @@ function totalBuildSlotsLabel(
   cfg: ReturnType<typeof sanitizeBaseLifeConfig>,
   baseType: Parameters<typeof getBaseMk>[1]
 ): number {
-  const level = getBaseLevel(life);
-  const mk = getBaseMk(life, baseType);
-  const estTier = Math.max(1, Math.min(cfg.tiers.length, Math.max(life.tier, mk + 1, level >= 10 ? 2 : 1)));
-  const slotTier =
-    baseType === 'capital'
-      ? Math.min(5, cfg.tiers.length)
-      : Math.max(1, Math.min(cfg.tiers.length, Math.max(life.tier, estTier)));
-  const row = cfg.tiers[slotTier - 1] ?? cfg.tiers[0];
-  return Math.max(0, Math.round(row?.slots ?? 0));
+  return getBaseBuildSlots(life, baseType ?? 'outpost', cfg);
 }
 
 type BaseScreenLifeArg =

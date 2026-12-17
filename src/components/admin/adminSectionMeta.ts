@@ -921,6 +921,13 @@ export const ADMIN_SECTION_META: Record<string, AdminSectionMetaEntry> = {
     titleKey: 'admin.baselifeSection.tiers.title',
     descKey: 'admin.baselifeSection.tiers.desc',
   },
+  'baselife-capital-scale': {
+    icon: Landmark,
+    group: 'baselife-tiers',
+    tab: 'baselife',
+    titleKey: 'admin.baselifeSection.capitalScale.title',
+    descKey: 'admin.baselifeSection.capitalScale.desc',
+  },
 
   // baselife / baselife-population
   'baselife-population': {

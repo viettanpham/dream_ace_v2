@@ -20,7 +20,6 @@ import {
   sanitizeAutoMissionsConfig,
   sanitizeBaseAutoOrders,
 } from '../../engine/autoMissions';
-import { getEffectiveBaseTier } from '../../engine/baseBuildingsEngine';
 import { getBaseBuffView } from '../../engine/baseBuffs';
 import {
   computeBaseLifeMonthlyCredits,
@@ -32,8 +31,12 @@ import {
   getOwnerViewScore,
   getSecurityBand,
 } from '../../engine/baseLife';
-import { getTierPopCap, sanitizeBaseLifeConfig } from '../../engine/baseLifeConfig';
+import { sanitizeBaseLifeConfig } from '../../engine/baseLifeConfig';
 import { getBaseModifiers } from '../../engine/baseModifiers';
+import {
+  getBaseBuildSlots,
+  getBaseEffectivePopCap,
+} from '../../engine/capitalScale';
 import {
   getBaseSiege,
   getSiegePct,
@@ -99,12 +102,12 @@ export function computeProjectedDailyPopGrowthPct(
     cfg
   );
 
-  const tierRow =
-    cfg.tiers[clamp(mods.effectiveTier, 1, cfg.tiers.length) - 1] ?? cfg.tiers[0];
-  const basePopCap = getTierPopCap(cfg, tierRow);
-  const maxPop = Math.max(
-    0,
-    Math.round(basePopCap * (mods.popCapMultPct / 100))
+  const basePopCap = getBaseEffectivePopCap(life, baseType, cfg, 100);
+  const maxPop = getBaseEffectivePopCap(
+    life,
+    baseType,
+    cfg,
+    mods.popCapMultPct
   );
 
   const ownerScore = getOwnerViewScore(life, faction);
@@ -675,17 +678,7 @@ export function BaseLocationAndStatusContent({
   });
 
   // Summary line 3: Buildings
-  const effectiveTier = getEffectiveBaseTier(life, baseLifeCfg, sector.baseType);
-  const slotTier =
-    sector.baseType === 'capital'
-      ? Math.min(5, baseLifeCfg.tiers.length)
-      : effectiveTier;
-  const tierIdx = Math.max(
-    0,
-    Math.min(baseLifeCfg.tiers.length - 1, slotTier - 1)
-  );
-  const tierRow = baseLifeCfg.tiers[tierIdx] ?? baseLifeCfg.tiers[0];
-  const totalBuildSlots = Math.max(0, Math.round(tierRow?.slots ?? 0));
+  const totalBuildSlots = getBaseBuildSlots(life, sector.baseType, baseLifeCfg);
   const usedBuildSlots = life.buildings.filter(
     (b) => b.level > 0 || (b.doneDay !== null && b.doneDay !== undefined)
   ).length;
@@ -716,8 +709,8 @@ export function BaseLocationAndStatusContent({
       })()
     : t('baseScreen.overview.summaryBuildingNone');
   const summaryBuildingsText = t('baseScreen.overview.summaryBuildings', {
-    used: usedBuildSlots,
-    total: totalBuildSlots,
+    used: usedBuildSlots.toLocaleString(locale),
+    total: totalBuildSlots.toLocaleString(locale),
     building: buildingStatusDetail,
   });
 

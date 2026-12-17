@@ -102,6 +102,8 @@ interface RosterSlotListProps {
   currentWorldDay: number;
 }
 
+const MAX_ROSTER_ROWS = 50;
+
 function RosterSlotList({
   testIdPrefix,
   groupState,
@@ -111,14 +113,39 @@ function RosterSlotList({
   currentWorldDay,
 }: RosterSlotListProps) {
   const { lang, t } = useI18n();
+  const locale = lang === 'vi' ? 'vi-VN' : 'en-US';
   const readyCount = Math.max(0, Math.floor(groupState.ready));
   const damagedList = groupState.damagedUntil ?? [];
   const occupiedCount = readyCount + damagedList.length;
   const totalSlots = Math.max(cap, occupiedCount);
+  const emptyCount = Math.max(0, totalSlots - occupiedCount);
+
+  const visibleCount = Math.min(totalSlots, MAX_ROSTER_ROWS);
+  const visibleOccupied = Math.min(occupiedCount, visibleCount);
+  const visibleEmpty = Math.max(0, visibleCount - visibleOccupied);
+  const hiddenGear = Math.max(0, occupiedCount - visibleOccupied);
+  const hiddenEmpty = Math.max(0, emptyCount - visibleEmpty);
+
+  const summaryParts: string[] = [];
+  if (hiddenGear > 0) {
+    summaryParts.push(
+      t('baseScreen.forces.summaryMoreGear', {
+        count: hiddenGear.toLocaleString(locale),
+      })
+    );
+  }
+  if (hiddenEmpty > 0) {
+    summaryParts.push(
+      t('baseScreen.forces.summaryMoreEmpty', {
+        count: hiddenEmpty.toLocaleString(locale),
+      })
+    );
+  }
 
   return (
-    <ul data-testid={`${testIdPrefix}-list`} className="space-y-1.5 min-w-0">
-      {Array.from({ length: totalSlots }, (_, idx) => {
+    <div className="space-y-1.5 min-w-0">
+      <ul data-testid={`${testIdPrefix}-list`} className="space-y-1.5 min-w-0">
+        {Array.from({ length: visibleCount }, (_, idx) => {
         if (idx < occupiedCount) {
           const classId = classPool[idx % classPool.length];
           const isReady = idx < readyCount;
@@ -185,7 +212,18 @@ function RosterSlotList({
           </li>
         );
       })}
-    </ul>
+      </ul>
+      {summaryParts.length > 0 && (
+        <p
+          data-testid={`${testIdPrefix}-summary`}
+          className="text-xs text-slate-400 font-mono-nums break-words"
+        >
+          {t('baseScreen.forces.summaryPrefix', {
+            details: summaryParts.join(' · '),
+          })}
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -511,8 +549,8 @@ export function BaseForcesTab({
             className="text-sm font-bold text-slate-100"
           >
             {t('baseScreen.forces.garrisonHeading', {
-              count: garrisonOccupied,
-              cap: garrisonCap,
+              count: garrisonOccupied.toLocaleString(locale),
+              cap: garrisonCap.toLocaleString(locale),
             })}
           </h2>
 
@@ -625,8 +663,8 @@ export function BaseForcesTab({
               className="text-sm font-bold text-slate-100"
             >
               {t('baseScreen.forces.supportHeading', {
-                count: supportOccupied,
-                cap: supportCap,
+                count: supportOccupied.toLocaleString(locale),
+                cap: supportCap.toLocaleString(locale),
               })}
             </h2>
 

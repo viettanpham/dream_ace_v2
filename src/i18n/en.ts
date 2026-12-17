@@ -4871,6 +4871,41 @@ export const EN_TRANSLATIONS = {
   'admin.baselifeSection.traits.title': 'Location Traits',
   'admin.baselifeSection.traits.desc':
     'Configure the 20-row traits table, max traits per base and chance of none.',
+  'admin.baselifeSection.capitalScale.title': 'Capital Scale',
+  'admin.baselifeSection.capitalScale.desc':
+    'Scale build slots, garrison, population, starting MK and capacities for new-world capitals.',
+  'admin.baselife.capitalScale.enabledLabel': 'Enable capital scale',
+  'admin.baselife.capitalScale.enabledDesc':
+    'Apply scaled capital rules when generating a new world.',
+  'admin.baselife.capitalScale.slotMult': 'Capital build-slot multiplier',
+  'admin.baselife.capitalScale.slotMultEx':
+    'Capital slots = {base} × {mult} = {total} (max {max})',
+  'admin.baselife.capitalScale.slotMax': 'Maximum build slots',
+  'admin.baselife.capitalScale.slotMaxEx':
+    'Capital slot ceiling: {max} slots ({base} × {mult} → {total})',
+  'admin.baselife.capitalScale.gearMult': 'Capital garrison multiplier',
+  'admin.baselife.capitalScale.gearMultEx':
+    'Max garrison GEAR = {base} × {mult} = {total}',
+  'admin.baselife.capitalScale.popCap': 'Capital max population',
+  'admin.baselife.capitalScale.popCapEx': 'Max population {cap}',
+  'admin.baselife.capitalScale.mkBelowMax': 'MK tiers below maximum',
+  'admin.baselife.capitalScale.mkBelowMaxEx':
+    'Capital MK = max MK {mkMax} − {below} = {mkLabel} · Level {level}',
+  'admin.baselife.capitalScale.buildingCapacityMult':
+    'Building capacity multiplier',
+  'admin.baselife.capitalScale.buildingCapacityMultEx':
+    'Building capacity ×{mult}: Barracks L5 = 5 → {scaled}',
+  'admin.baselife.capitalScale.storageCap': 'Capital storage capacity',
+  'admin.baselife.capitalScale.storageCapEx':
+    'Capital storage {cap}: used when storage buildings arrive in PART 2',
+  'admin.baselife.capitalScale.note': 'Applies to newly created worlds only',
+  'admin.baselife.capitalScale.applyBtn': 'Apply to current world',
+  'admin.baselife.capitalScale.confirmTitle': 'Apply capital scale?',
+  'admin.baselife.capitalScale.confirmBody':
+    'Update capitals in the current world using the active capital scale settings.',
+  'admin.baselife.capitalScale.confirmYes': 'Confirm apply',
+  'admin.baselife.capitalScale.confirmNo': 'Cancel',
+  'admin.baselife.capitalScale.applyResult': 'Applied to {count} capitals',
   'admin.baselife.garrison.upkeepPerGearMonth': 'Upkeep / 1 GEAR / month (CR)',
   'admin.baselife.garrison.upkeepEx': '{cost} CR per GEAR per month',
   'admin.baselife.garrison.recruitCost': 'Recruit cost per GEAR (CR)',
@@ -5060,6 +5095,7 @@ export const EN_TRANSLATIONS = {
   'baseScreen.buildings.inProgressText': 'Building · {duration} left',
   'baseScreen.buildings.cancelBtn': 'Cancel (50% refund)',
   'baseScreen.buildings.emptySlotTitle': 'Slot #{index} · Empty',
+  'baseScreen.buildings.emptySlotsCardTitle': '{count} empty slots left',
   'baseScreen.buildings.emptyAddBtn': '+ Build',
   'baseScreen.buildings.dialogTitle': 'Choose building to construct',
   'baseScreen.buildings.dialogClose': 'Close',
@@ -8168,6 +8204,9 @@ export const EN_TRANSLATIONS = {
   'admin.worldGen.startFleets.title': 'Starting Fleets',
   'admin.worldGen.startGearPerFleet.title': 'GEAR per Fleet',
   'admin.worldGen.startFleets.ex': '{fleets} × {gear} = {total} GEAR per side',
+  'baseScreen.forces.summaryMoreGear': '{count} more GEAR',
+  'baseScreen.forces.summaryMoreEmpty': '{count} empty slots',
+  'baseScreen.forces.summaryPrefix': '… and {details}',
 } as const;
 
 

@@ -56,6 +56,7 @@ import { StunAdminBlock } from './admin/StunAdminBlock';
 import { ContentSourceAdminBlock } from './admin/ContentSourceAdminBlock';
 import {
   BaseLifeBuildingsBlock,
+  BaseLifeCapitalScaleBlock,
   BaseLifeChiVienBlock,
   BaseLifeClashesBlock,
   BaseLifeEconomyBlock,
@@ -6192,6 +6193,14 @@ export function AdminPanel() {
                   description={t('admin.baselifeSection.tiers.desc')}
                 >
                   <BaseLifeTiersBlock onFlash={flash} />
+                </AdminSection>
+
+                <AdminSection
+                  id="baselife-capital-scale"
+                  title={t('admin.baselifeSection.capitalScale.title')}
+                  description={t('admin.baselifeSection.capitalScale.desc')}
+                >
+                  <BaseLifeCapitalScaleBlock onFlash={flash} />
                 </AdminSection>
               </AdminGroup>
 

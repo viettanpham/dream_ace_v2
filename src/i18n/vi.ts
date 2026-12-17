@@ -4874,6 +4874,41 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.baselifeSection.traits.title': 'Đặc điểm vị trí',
   'admin.baselifeSection.traits.desc':
     'Bảng 20 đặc điểm địa hình, giới hạn mỗi căn cứ và tỉ lệ không có.',
+  'admin.baselifeSection.capitalScale.title': 'Hệ số thủ đô',
+  'admin.baselifeSection.capitalScale.desc':
+    'Nhân ô xây, đồn trú, dân số, MK khởi điểm và sức chứa cho thủ đô thế giới mới.',
+  'admin.baselife.capitalScale.enabledLabel': 'Bật hệ số thủ đô',
+  'admin.baselife.capitalScale.enabledDesc':
+    'Áp dụng quy mô mở rộng riêng cho thủ đô khi khởi tạo thế giới mới.',
+  'admin.baselife.capitalScale.slotMult': 'Hệ số ô xây thủ đô',
+  'admin.baselife.capitalScale.slotMultEx':
+    'Ô xây thủ đô = {base} × {mult} = {total} (tối đa {max})',
+  'admin.baselife.capitalScale.slotMax': 'Số ô xây tối đa',
+  'admin.baselife.capitalScale.slotMaxEx':
+    'Giới hạn trần ô xây thủ đô: {max} ô ({base} × {mult} → {total})',
+  'admin.baselife.capitalScale.gearMult': 'Hệ số đồn trú thủ đô',
+  'admin.baselife.capitalScale.gearMultEx':
+    'GEAR đồn trú tối đa = {base} × {mult} = {total}',
+  'admin.baselife.capitalScale.popCap': 'Dân số tối đa thủ đô',
+  'admin.baselife.capitalScale.popCapEx': 'Dân số tối đa {cap}',
+  'admin.baselife.capitalScale.mkBelowMax': 'Số bậc MK dưới mức tối đa',
+  'admin.baselife.capitalScale.mkBelowMaxEx':
+    'MK thủ đô = MK tối đa {mkMax} − {below} = {mkLabel} · Level {level}',
+  'admin.baselife.capitalScale.buildingCapacityMult':
+    'Hệ số sức chứa công trình',
+  'admin.baselife.capitalScale.buildingCapacityMultEx':
+    'Sức chứa công trình ×{mult}: Doanh trại tự do L5 = 5 → {scaled}',
+  'admin.baselife.capitalScale.storageCap': 'Sức chứa kho thủ đô',
+  'admin.baselife.capitalScale.storageCapEx':
+    'Sức chứa kho thủ đô {cap}: dùng khi có công trình kho ở PHẦN 2',
+  'admin.baselife.capitalScale.note': 'Chỉ áp cho thế giới mới tạo',
+  'admin.baselife.capitalScale.applyBtn': 'Áp dụng cho thế giới hiện tại',
+  'admin.baselife.capitalScale.confirmTitle': 'Áp dụng hệ số thủ đô?',
+  'admin.baselife.capitalScale.confirmBody':
+    'Áp dụng quy mô thủ đô hiện tại cho toàn bộ thủ đô trong thế giới đang chơi.',
+  'admin.baselife.capitalScale.confirmYes': 'Xác nhận áp dụng',
+  'admin.baselife.capitalScale.confirmNo': 'Huỷ',
+  'admin.baselife.capitalScale.applyResult': 'Đã áp cho {count} thủ đô',
   'admin.baselife.garrison.upkeepPerGearMonth': 'Bảo trì / 1 GEAR / tháng (CR)',
   'admin.baselife.garrison.upkeepEx': '{cost} CR mỗi GEAR mỗi tháng',
   'admin.baselife.garrison.recruitCost': 'Phí tuyển 1 GEAR (CR)',
@@ -5062,6 +5097,7 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'baseScreen.buildings.inProgressText': 'Đang xây · còn {duration}',
   'baseScreen.buildings.cancelBtn': 'Huỷ (hoàn 50%)',
   'baseScreen.buildings.emptySlotTitle': 'Ô #{index} · Trống',
+  'baseScreen.buildings.emptySlotsCardTitle': 'Còn {count} ô trống',
   'baseScreen.buildings.emptyAddBtn': '+ Xây',
   'baseScreen.buildings.dialogTitle': 'Chọn công trình để xây',
   'baseScreen.buildings.dialogClose': 'Đóng',
@@ -8164,6 +8200,9 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.worldGen.startFleets.title': 'Số hạm đội ban đầu',
   'admin.worldGen.startGearPerFleet.title': 'GEAR mỗi hạm đội',
   'admin.worldGen.startFleets.ex': '{fleets} × {gear} = {total} GEAR mỗi phe',
+  'baseScreen.forces.summaryMoreGear': '{count} GEAR khác',
+  'baseScreen.forces.summaryMoreEmpty': '{count} chỗ trống',
+  'baseScreen.forces.summaryPrefix': '… và {details}',
 };
 
 

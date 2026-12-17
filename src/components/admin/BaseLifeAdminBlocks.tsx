@@ -6,16 +6,21 @@ import {
 } from '../../engine/baseLife';
 import {
   cloneBaseLifeConfig,
+  DEFAULT_BASE_LIFE_CAPITAL_SCALE,
   DEFAULT_BASE_LIFE_CONFIG,
   DEFAULT_BASE_LIFE_SECURITY_V2,
   getTierPopCap,
   sanitizeBaseLifeConfig,
+  sanitizeCapitalScaleConfig,
 } from '../../engine/baseLifeConfig';
+import { formatMkLabel } from '../../engine/baseTypes';
+import { getCapitalMkFloor, getCapitalMkMax } from '../../engine/capitalScale';
 import { useI18n } from '../../i18n';
 import { useGameStore } from '../../store/useGameStore';
 import { AdminFieldHint } from './AdminFieldHint';
 import type {
   BaseLifeBuildingDef,
+  BaseLifeCapitalScaleConfig,
   BaseLifeConfig,
   BaseLifePopSituationKey,
   BaseLifePopSituationRow,
@@ -3816,6 +3821,322 @@ export function BaseLifeTraitsBlock({ onFlash }: BaseLifeBlockProps) {
           </tbody>
         </table>
       </div>
+    </div>
+  );
+}
+
+export function BaseLifeCapitalScaleBlock({ onFlash }: BaseLifeBlockProps) {
+  const { lang, t, cfg, commitConfig } = useBaseLifeConfigEditor(onFlash);
+  const applyCapitalScaleToCurrentWorld = useGameStore(
+    (s) => s.applyCapitalScaleToCurrentWorld
+  );
+  const cs = sanitizeCapitalScaleConfig(cfg.capitalScale);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [appliedCount, setAppliedCount] = useState<number | null>(null);
+
+  const updateField = <K extends keyof BaseLifeCapitalScaleConfig>(
+    key: K,
+    val: BaseLifeCapitalScaleConfig[K]
+  ) => {
+    commitConfig({
+      ...cfg,
+      capitalScale: sanitizeCapitalScaleConfig({
+        ...cs,
+        [key]: val,
+      }),
+    });
+  };
+
+  const resetSection = () => {
+    commitConfig(
+      {
+        ...cfg,
+        capitalScale: { ...DEFAULT_BASE_LIFE_CAPITAL_SCALE },
+      },
+      t('admin.baselife.resetBtn')
+    );
+  };
+
+  const tiers = cfg.tiers ?? DEFAULT_BASE_LIFE_CONFIG.tiers;
+  const maxTierSlots = tiers.reduce(
+    (acc, row) => Math.max(acc, Math.max(0, Math.round(row?.slots ?? 0))),
+    0
+  );
+  const tierCap = Math.min(5, Math.max(1, tiers.length));
+  const capitalTierRow = tiers[tierCap - 1] ?? tiers[0];
+  const baseGarrisonCap = Math.max(0, Math.round(capitalTierRow?.garrisonCap ?? 12));
+  const scaledSlots = Math.min(
+    cs.slotMax,
+    Math.round(maxTierSlots * cs.slotMult)
+  );
+  const scaledGarrison = Math.round(baseGarrisonCap * cs.gearMult);
+  const mkMax = getCapitalMkMax(cfg);
+  const mkFloor = getCapitalMkFloor(cfg);
+  const mkLabel = formatMkLabel(mkFloor);
+  const mkLevel = mkFloor > 0 ? mkFloor * 10 : 1;
+  const scaledBuildingCap = Math.round(5 * cs.buildingCapacityMult);
+
+  const handleConfirmApply = () => {
+    const count = applyCapitalScaleToCurrentWorld();
+    setConfirmOpen(false);
+    setAppliedCount(count);
+    onFlash?.(t('admin.baselife.capitalScale.applyResult', { count }));
+  };
+
+  return (
+    <div
+      data-testid="admin-baselife-capitalScale-block"
+      className="space-y-3 min-w-0"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 flex items-start justify-between gap-3 cursor-pointer flex-1 min-w-[220px]">
+          <div className="min-w-0">
+            <div className="text-xs font-semibold text-slate-100 leading-snug">
+              {t('admin.baselife.capitalScale.enabledLabel')}
+            </div>
+            <div className="text-[11px] text-slate-400 leading-snug">
+              {t('admin.baselife.capitalScale.enabledDesc')}
+            </div>
+          </div>
+          <input
+            type="checkbox"
+            data-testid="admin-baselife-capitalScale-enabled"
+            checked={cs.enabled}
+            onChange={(e) => updateField('enabled', e.target.checked)}
+            className="mt-0.5 w-4 h-4 accent-teal-400 cursor-pointer shrink-0"
+          />
+        </label>
+
+        <ResetSectionButton
+          testId="admin-baselife-reset-capitalScale"
+          label={t('admin.baselife.resetBtn')}
+          onClick={resetSection}
+        />
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 min-w-0">
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.baselife.capitalScale.slotMult')}
+          </span>
+          <LiveNumberInput
+            testId="admin-baselife-capitalScale-slotMult"
+            value={cs.slotMult}
+            min={0}
+            step={0.5}
+            integer={false}
+            onCommit={(val) => updateField('slotMult', val)}
+          />
+          <span
+            data-testid="admin-baselife-capitalScale-slotMult-ex"
+            className="text-[10px] text-teal-300 block leading-snug font-mono-nums break-words"
+          >
+            {t('admin.baselife.capitalScale.slotMultEx', {
+              base: formatNum(maxTierSlots, lang, 0),
+              mult: formatNum(cs.slotMult, lang, 2),
+              total: formatNum(scaledSlots, lang, 0),
+              max: formatNum(cs.slotMax, lang, 0),
+            })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.baselife.capitalScale.slotMax')}
+          </span>
+          <LiveNumberInput
+            testId="admin-baselife-capitalScale-slotMax"
+            value={cs.slotMax}
+            min={0}
+            onCommit={(val) => updateField('slotMax', val)}
+          />
+          <span
+            data-testid="admin-baselife-capitalScale-slotMax-ex"
+            className="text-[10px] text-teal-300 block leading-snug font-mono-nums break-words"
+          >
+            {t('admin.baselife.capitalScale.slotMaxEx', {
+              max: formatNum(cs.slotMax, lang, 0),
+              base: formatNum(maxTierSlots, lang, 0),
+              mult: formatNum(cs.slotMult, lang, 2),
+              total: formatNum(scaledSlots, lang, 0),
+            })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.baselife.capitalScale.gearMult')}
+          </span>
+          <LiveNumberInput
+            testId="admin-baselife-capitalScale-gearMult"
+            value={cs.gearMult}
+            min={0}
+            integer={false}
+            onCommit={(val) => updateField('gearMult', val)}
+          />
+          <span
+            data-testid="admin-baselife-capitalScale-gearMult-ex"
+            className="text-[10px] text-teal-300 block leading-snug font-mono-nums break-words"
+          >
+            {t('admin.baselife.capitalScale.gearMultEx', {
+              base: formatNum(baseGarrisonCap, lang, 0),
+              mult: formatNum(cs.gearMult, lang, 2),
+              total: formatNum(scaledGarrison, lang, 0),
+            })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.baselife.capitalScale.popCap')}
+          </span>
+          <LiveNumberInput
+            testId="admin-baselife-capitalScale-popCap"
+            value={cs.popCap}
+            min={0}
+            onCommit={(val) => updateField('popCap', val)}
+          />
+          <span
+            data-testid="admin-baselife-capitalScale-popCap-ex"
+            className="text-[10px] text-teal-300 block leading-snug font-mono-nums break-words"
+          >
+            {t('admin.baselife.capitalScale.popCapEx', {
+              cap: formatNum(cs.popCap, lang, 0),
+            })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.baselife.capitalScale.mkBelowMax')}
+          </span>
+          <LiveNumberInput
+            testId="admin-baselife-capitalScale-mkBelowMax"
+            value={cs.mkBelowMax}
+            min={0}
+            onCommit={(val) => updateField('mkBelowMax', val)}
+          />
+          <span
+            data-testid="admin-baselife-capitalScale-mkBelowMax-ex"
+            className="text-[10px] text-teal-300 block leading-snug font-mono-nums break-words"
+          >
+            {t('admin.baselife.capitalScale.mkBelowMaxEx', {
+              mkMax: formatNum(mkMax, lang, 0),
+              below: formatNum(cs.mkBelowMax, lang, 0),
+              mkLabel,
+              level: formatNum(mkLevel, lang, 0),
+            })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.baselife.capitalScale.buildingCapacityMult')}
+          </span>
+          <LiveNumberInput
+            testId="admin-baselife-capitalScale-buildingCapacityMult"
+            value={cs.buildingCapacityMult}
+            min={0}
+            integer={false}
+            onCommit={(val) => updateField('buildingCapacityMult', val)}
+          />
+          <span
+            data-testid="admin-baselife-capitalScale-buildingCapacityMult-ex"
+            className="text-[10px] text-teal-300 block leading-snug font-mono-nums break-words"
+          >
+            {t('admin.baselife.capitalScale.buildingCapacityMultEx', {
+              mult: formatNum(cs.buildingCapacityMult, lang, 2),
+              scaled: formatNum(scaledBuildingCap, lang, 0),
+            })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0 sm:col-span-2 lg:col-span-3">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.baselife.capitalScale.storageCap')}
+          </span>
+          <LiveNumberInput
+            testId="admin-baselife-capitalScale-storageCap"
+            value={cs.storageCap}
+            min={0}
+            onCommit={(val) => updateField('storageCap', val)}
+          />
+          <span
+            data-testid="admin-baselife-capitalScale-storageCap-ex"
+            className="text-[10px] text-teal-300 block leading-snug font-mono-nums break-words"
+          >
+            {t('admin.baselife.capitalScale.storageCapEx', {
+              cap: formatNum(cs.storageCap, lang, 0),
+            })}
+          </span>
+        </label>
+      </div>
+
+      <p
+        data-testid="admin-baselife-capitalScale-note"
+        className="text-[11px] text-slate-400 leading-snug"
+      >
+        {t('admin.baselife.capitalScale.note')}
+      </p>
+
+      <div className="flex flex-wrap items-center gap-3 min-w-0">
+        <button
+          type="button"
+          data-testid="admin-baselife-capitalScale-apply-btn"
+          onClick={() => setConfirmOpen(true)}
+          className="min-h-[44px] px-3.5 rounded-lg border border-amber-500/50 bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 text-xs font-semibold cursor-pointer"
+        >
+          {t('admin.baselife.capitalScale.applyBtn')}
+        </button>
+
+        {appliedCount !== null && (
+          <span
+            data-testid="admin-baselife-capitalScale-apply-result"
+            className="text-xs font-medium text-emerald-300 font-mono-nums"
+          >
+            {t('admin.baselife.capitalScale.applyResult', {
+              count: appliedCount.toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-US'),
+            })}
+          </span>
+        )}
+      </div>
+
+      {confirmOpen && (
+        <div
+          data-testid="admin-baselife-capitalScale-confirm-dialog"
+          role="dialog"
+          aria-modal="true"
+          aria-label={t('admin.baselife.capitalScale.confirmTitle')}
+          className="fixed inset-0 z-[70] bg-black/75 flex items-center justify-center p-4"
+        >
+          <div className="w-full max-w-md rounded-lg border border-slate-700 bg-[#0D1320] p-4 space-y-3 min-w-0">
+            <h3 className="text-sm font-bold text-slate-100">
+              {t('admin.baselife.capitalScale.confirmTitle')}
+            </h3>
+            <p className="text-xs text-slate-300 leading-relaxed">
+              {t('admin.baselife.capitalScale.confirmBody')}
+            </p>
+            <div className="flex flex-wrap justify-end gap-2">
+              <button
+                type="button"
+                data-testid="admin-baselife-capitalScale-confirm-no"
+                onClick={() => setConfirmOpen(false)}
+                className="min-h-[44px] px-3 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-xs font-semibold text-slate-200 cursor-pointer"
+              >
+                {t('admin.baselife.capitalScale.confirmNo')}
+              </button>
+              <button
+                type="button"
+                data-testid="admin-baselife-capitalScale-confirm-yes"
+                onClick={handleConfirmApply}
+                className="min-h-[44px] px-3 rounded-lg border border-amber-500/60 bg-amber-500/20 hover:bg-amber-500/30 text-xs font-semibold text-amber-200 cursor-pointer"
+              >
+                {t('admin.baselife.capitalScale.confirmYes')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

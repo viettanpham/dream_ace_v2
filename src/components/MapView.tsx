@@ -88,9 +88,11 @@ import { getFrontierPairs } from '../engine/baseClashes';
 import { getRosterById } from '../data/characterRoster';
 import { getSecurityBand } from '../engine/baseLife';
 import { getEffectiveBaseTier } from '../engine/baseBuildingsEngine';
-import { getTierPopCap, sanitizeBaseLifeConfig } from '../engine/baseLifeConfig';
+import { getBaseGarrisonCap } from '../engine/baseEconomy';
+import { sanitizeBaseLifeConfig } from '../engine/baseLifeConfig';
 import { formatEffectRow, getManagerEffectRows } from '../engine/baseEffects';
 import { getBaseModifiers } from '../engine/baseModifiers';
+import { getBaseEffectivePopCap } from '../engine/capitalScale';
 import { getBaseLevel, getSectorBaseTypeRow } from '../engine/baseTypes';
 import {
   canSeeIntel,
@@ -794,16 +796,21 @@ export function MapView() {
       const visibleOnMap = isVisible(pilot, sector.id);
       const score = resolveNodeSecurityScore(sector, baseState, baseLifeCfg);
       const { band } = getSecurityBand(score, baseLifeCfg);
+      const basePopCap = getBaseEffectivePopCap(
+        life,
+        sector.baseType,
+        baseLifeCfg,
+        100
+      );
       const pop =
         life?.pop ??
-        Math.round(
-          getTierPopCap(baseLifeCfg, tierRow) *
-            (baseLifeCfg.population.startPopPct / 100)
-        );
+        Math.round(basePopCap * (baseLifeCfg.population.startPopPct / 100));
       const supply = Math.round(life?.supply ?? baseLifeCfg.supply.start);
       const fund = Math.round(life?.fund ?? 0);
       const ready = life?.garrison.ready ?? tierRow.garrisonStart;
-      const cap = tierRow.garrisonCap + (mods?.garrisonCapPlus ?? 0);
+      const cap = life
+        ? getBaseGarrisonCap(life, sector.baseType, baseLifeCfg)
+        : tierRow.garrisonCap + (mods?.garrisonCapPlus ?? 0);
 
       nodeVisuals.set(sector.id, {
         score,
@@ -1809,8 +1816,8 @@ export function MapView() {
                     pop: info.pop.toLocaleString(numLocale),
                     supply: info.supply,
                     fund: info.fund.toLocaleString(numLocale),
-                    ready: info.ready,
-                    cap: info.cap,
+                    ready: info.ready.toLocaleString(numLocale),
+                    cap: info.cap.toLocaleString(numLocale),
                   })}
                 </div>
               )}

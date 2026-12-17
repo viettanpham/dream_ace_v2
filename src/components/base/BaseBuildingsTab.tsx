@@ -12,12 +12,12 @@ import { DEFAULT_BASE_BUILDINGS } from '../../data/baseBuildings';
 import {
   type BuildingCheckReason,
   canBuild,
-  getEffectiveBaseTier,
   getStaffUsage,
 } from '../../engine/baseBuildingsEngine';
 import type { BaseEconomyPayer } from '../../engine/baseEconomy';
 import { sanitizeBaseLifeConfig } from '../../engine/baseLifeConfig';
 import { formatMkLabel } from '../../engine/baseTypes';
+import { getBaseBuildSlots } from '../../engine/capitalScale';
 import { useI18n } from '../../i18n';
 import type { TranslationKey } from '../../i18n/en';
 import { useGameStore } from '../../store/useGameStore';
@@ -239,23 +239,13 @@ export function BaseBuildingsTab({
   );
 
   const staffUsage = getStaffUsage(life, baseLifeCfg, sector.baseType);
-  const effectiveTier = getEffectiveBaseTier(life, baseLifeCfg, sector.baseType);
-  const slotTier =
-    sector.baseType === 'capital'
-      ? Math.min(5, baseLifeCfg.tiers.length)
-      : effectiveTier;
-  const tierIdx = Math.max(
-    0,
-    Math.min(baseLifeCfg.tiers.length - 1, slotTier - 1)
-  );
-  const tierRow = baseLifeCfg.tiers[tierIdx] ?? baseLifeCfg.tiers[0];
-  const totalSlots = Math.max(0, Math.round(tierRow?.slots ?? 0));
+  const totalSlots = getBaseBuildSlots(life, sector.baseType, baseLifeCfg);
 
   const slottedBuildings = life.buildings.filter(
     (b) => b.level > 0 || (b.doneDay !== null && b.doneDay !== undefined)
   );
   const usedSlots = slottedBuildings.length;
-  const cardCount = Math.max(totalSlots, slottedBuildings.length);
+  const emptySlots = Math.max(0, totalSlots - usedSlots);
 
   const rawWorldDay = pilot.worldClock?.worldDay ?? 0;
   const floorWorldDay = Math.max(0, Math.floor(rawWorldDay));
@@ -375,8 +365,8 @@ export function BaseBuildingsTab({
             className="font-mono-nums text-teal-300 font-semibold shrink-0"
           >
             {t('baseScreen.buildings.slotsLine', {
-              used: usedSlots,
-              total: totalSlots,
+              used: usedSlots.toLocaleString(locale),
+              total: totalSlots.toLocaleString(locale),
             })}
           </span>
         </div>
@@ -398,34 +388,7 @@ export function BaseBuildingsTab({
         data-testid="buildings-slots-grid"
         className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 min-w-0"
       >
-        {Array.from({ length: cardCount }, (_, idx) => {
-          const inst: BaseLifeBuildingState | undefined = slottedBuildings[idx];
-
-          // Empty slot
-          if (!inst) {
-            return (
-              <div
-                key={`empty-${idx}`}
-                data-testid={`building-empty-slot-${idx}`}
-                className="rounded-lg border border-dashed border-slate-700/80 bg-[#090E18] p-4 flex flex-col items-center justify-center gap-2.5 min-h-[140px] min-w-0"
-              >
-                <span className="text-xs text-slate-500 font-medium">
-                  {t('baseScreen.buildings.emptySlotTitle', { index: idx + 1 })}
-                </span>
-                <button
-                  type="button"
-                  data-testid={`building-empty-add-btn-${idx}`}
-                  onClick={() => {
-                    setDialogError(null);
-                    setBuildDialogOpen(true);
-                  }}
-                  className="min-h-[44px] px-4 rounded-lg border border-teal-500/50 bg-teal-500/15 hover:bg-teal-500/25 text-teal-200 text-xs font-semibold cursor-pointer"
-                >
-                  {t('baseScreen.buildings.emptyAddBtn')}
-                </button>
-              </div>
-            );
-          }
+        {slottedBuildings.map((inst) => {
 
           const def = catalogMap.get(inst.id);
           const name = getBuildingName(def, inst.id);
@@ -599,6 +562,47 @@ export function BaseBuildingsTab({
             </div>
           );
         })}
+
+        {emptySlots > 0 && (
+          <div
+            data-testid="building-empty-slots-card"
+            role="button"
+            tabIndex={0}
+            onClick={() => {
+              setDialogError(null);
+              setBuildDialogOpen(true);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                setDialogError(null);
+                setBuildDialogOpen(true);
+              }
+            }}
+            className="rounded-lg border border-dashed border-slate-700/80 bg-[#090E18] hover:border-teal-500/50 p-4 flex flex-col items-center justify-center gap-2.5 min-h-[140px] min-w-0 cursor-pointer"
+          >
+            <span
+              data-testid="building-empty-slots-text"
+              className="text-xs text-slate-300 font-medium font-mono-nums text-center break-words"
+            >
+              {t('baseScreen.buildings.emptySlotsCardTitle', {
+                count: emptySlots.toLocaleString(locale),
+              })}
+            </span>
+            <button
+              type="button"
+              data-testid={`building-empty-add-btn-${usedSlots}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                setDialogError(null);
+                setBuildDialogOpen(true);
+              }}
+              className="min-h-[44px] px-4 rounded-lg border border-teal-500/50 bg-teal-500/15 hover:bg-teal-500/25 text-teal-200 text-xs font-semibold cursor-pointer"
+            >
+              {t('baseScreen.buildings.emptyAddBtn')}
+            </button>
+          </div>
+        )}
       </div>
 
       {/* "+ Xây" selection dialog */}

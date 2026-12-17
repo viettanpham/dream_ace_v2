@@ -1669,3 +1669,16 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/engine/__tests__/fleetsBr18a.test.ts — FLEET-HIRE-1 updated expected start fleets (10x20) and 0 free MK-I reserve in test (a)
 - src/engine/__tests__/capitalScale1a.test.ts — FLEET-HIRE-1 updated expected start fleet total (200) and reserve (0) in test 5
 - src/components/__tests__/commandFleetTabBr21.test.tsx — FLEET-HIRE-1 updated expected start fleet count (10 / 200 GEAR) in test (a)
+- src/components/base/BaseForcesTab.tsx — CAPITAL-1b capped `RosterSlotList` at 50 rows (occupied first, then empty) + `"… và N GEAR khác · M chỗ trống"` summary line + `.toLocaleString(locale)` headings
+- src/components/base/BaseBuildingsTab.tsx — CAPITAL-1b switched `totalSlots` to `getBaseBuildSlots` and replaced N empty cards with one clickable dashed `"Còn N ô trống"` card
+- src/components/base/BaseOverviewTab.tsx — CAPITAL-1b switched `computeProjectedDailyPopGrowthPct` & `totalBuildSlots` (`BaseLocationAndStatusContent`) to `getBaseEffectivePopCap` & `getBaseBuildSlots`
+- src/components/base/BaseScreen.tsx — CAPITAL-1b switched `totalBuildSlotsLabel` to `getBaseBuildSlots` with locale formatting
+- src/components/command/CommandBasesTab.tsx — CAPITAL-1b switched `popCap`/`pop` base calculation to `getBaseEffectivePopCap`
+- src/components/command/BaseInfoDialog.tsx — CAPITAL-1b switched `popCap`/`pop` base calculation to `getBaseEffectivePopCap`
+- src/components/MapView.tsx — CAPITAL-1b switched `nodeVisuals` popCap & garrisonCap to `getBaseEffectivePopCap` & `getBaseGarrisonCap` + locale formatting in briefing
+- src/components/admin/BaseLifeAdminBlocks.tsx — CAPITAL-1b added `BaseLifeCapitalScaleBlock` with live examples for all `capitalScale` fields, note line, confirm modal, and `applyCapitalScaleToCurrentWorld()` action
+- src/components/admin/adminSectionMeta.ts — CAPITAL-1b registered `baselife-capital-scale` section metadata
+- src/components/AdminPanel.tsx — CAPITAL-1b mounted `BaseLifeCapitalScaleBlock` inside collapsed `AdminSection` (`baselife-capital-scale`) under Base Life
+- src/i18n/vi.ts — CAPITAL-1b added VI keys for `baseScreen.forces.summary*`, `baseScreen.buildings.emptySlotsCardTitle`, `admin.baselifeSection.capitalScale.*`, `admin.baselife.capitalScale.*`
+- src/i18n/en.ts — CAPITAL-1b added EN keys for `baseScreen.forces.summary*`, `baseScreen.buildings.emptySlotsCardTitle`, `admin.baselifeSection.capitalScale.*`, `admin.baselife.capitalScale.*`
+- src/components/__tests__/capitalScaleUi1b.test.tsx — CAPITAL-1b NEW 4 tests (50-row roster cap + summary, equal 80 slots across Công trình & Tổng quan, dashed card opens build dialog, Admin button confirm & result)

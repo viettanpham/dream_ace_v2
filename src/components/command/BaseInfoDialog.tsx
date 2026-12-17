@@ -9,8 +9,9 @@ import {
   getBaseGarrisonCap,
 } from '../../engine/baseEconomy';
 import { getSecurityBand } from '../../engine/baseLife';
-import { getTierPopCap, sanitizeBaseLifeConfig } from '../../engine/baseLifeConfig';
+import { sanitizeBaseLifeConfig } from '../../engine/baseLifeConfig';
 import { getBaseModifiers } from '../../engine/baseModifiers';
+import { getBaseEffectivePopCap } from '../../engine/capitalScale';
 import { getBaseSiege } from '../../engine/baseSiege';
 import { buildHostileBaseIntelLines } from '../../engine/enemyBaseIntel';
 import {
@@ -154,16 +155,18 @@ export function BaseInfoDialog({ sectorId, onClose }: BaseInfoDialogProps) {
           lifeCfg
         )
       : null;
-    const tierPopCap = tierRow ? getTierPopCap(lifeCfg, tierRow) : 1;
-    const popCap = Math.max(
-      1,
-      Math.round(tierPopCap * ((mods?.popCapMultPct ?? 100) / 100))
+    const basePopCap = getBaseEffectivePopCap(life, baseType, lifeCfg, 100);
+    const popCap = getBaseEffectivePopCap(
+      life,
+      baseType,
+      lifeCfg,
+      mods?.popCapMultPct ?? 100
     );
     const pop = Math.max(
       0,
       Math.round(
         life?.pop ??
-          Math.round(tierPopCap * (lifeCfg.population.startPopPct / 100))
+          Math.round(basePopCap * (lifeCfg.population.startPopPct / 100))
       )
     );
     const baseFund = Math.max(0, Math.round(life?.fund ?? 0));
