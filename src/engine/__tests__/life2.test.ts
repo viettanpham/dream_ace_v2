@@ -18,6 +18,7 @@ import {
   migrateSaveData,
 } from '../migration';
 import { useGameStore } from '../../store/useGameStore';
+import { withoutCapitalScaleConfig } from './testCapitalScaleHelper';
 
 function makeLifeCfg(
   overrides?: Partial<BaseLifeConfig['switches']>
@@ -31,6 +32,7 @@ function makeLifeCfg(
 
 describe('LIFE-2: base life daily simulation, security bands, news & world tick wiring', () => {
   beforeEach(() => {
+    useGameStore.getState().resetCampaign();
     useGameStore.getState().startCampaign('Tester', 'striker');
   });
 
@@ -38,9 +40,22 @@ describe('LIFE-2: base life daily simulation, security bands, news & world tick 
     expect(CURRENT_SAVE_VERSION).toBe(16);
     const store = useGameStore.getState();
     const t0 = 1_700_000_000_000;
+    const allOffCfg = cloneBaseLifeConfig(DEFAULT_BASE_LIFE_CONFIG);
+    allOffCfg.switches = {
+      life: false,
+      security: false,
+      clashes: false,
+      garrison: false,
+      chiVien: false,
+      economy: false,
+      buildings: false,
+      missions: false,
+      traits: false,
+    };
     useGameStore.setState((s) => ({
       pilot: {
         ...s.pilot,
+        nationFund: undefined,
         worldClock: {
           ...s.pilot.worldClock,
           worldDay: 0,
@@ -52,7 +67,7 @@ describe('LIFE-2: base life daily simulation, security bands, news & world tick 
       },
       adminConfig: {
         ...s.adminConfig,
-        baseLife: cloneBaseLifeConfig(DEFAULT_BASE_LIFE_CONFIG),
+        baseLife: allOffCfg,
       },
     }));
 
@@ -75,7 +90,9 @@ describe('LIFE-2: base life daily simulation, security bands, news & world tick 
   });
 
   it('2. initBaseLife sets tier/garrison/pop from BaseType, stable traits for same seed, and migration preserves fields', () => {
-    const cfg = makeLifeCfg({ life: true, security: true, traits: true });
+    const cfg = withoutCapitalScaleConfig(
+      makeLifeCfg({ life: true, security: true, traits: true })
+    );
     const pilot = useGameStore.getState().pilot;
 
     const initA = initBaseLife(pilot, cfg, undefined, 'seed-alpha-42');
@@ -134,7 +151,7 @@ describe('LIFE-2: base life daily simulation, security bands, news & world tick 
   });
 
   it('3. population grows in a safe supplied base and drops in a nguy_hiem_cao base (plus supply decay & garrison repair)', () => {
-    const cfg = makeLifeCfg({ life: true, security: false });
+    const cfg = makeLifeCfg({ life: true, security: false, garrison: false });
     cfg.newsSize = 5;
     const basePilot = initBaseLife(
       useGameStore.getState().pilot,
@@ -162,6 +179,10 @@ describe('LIFE-2: base life daily simulation, security bands, news & world tick 
           life: {
             ...basePilot.baseStates[safeNode.id].life!,
             tier: 2,
+            buildings: [
+              { id: 'mo_rong', level: 1, doneDay: null },
+              { id: 'doanh_trai', level: 9, doneDay: null },
+            ],
             pop: safeStartPop,
             supply: 90,
             score: 8, // rat_an_toan

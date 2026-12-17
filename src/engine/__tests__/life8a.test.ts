@@ -68,7 +68,16 @@ describe('TASK LIFE-8a — Base mission board engine', () => {
 
   it('1) offers appear every 5 world days, never exceed 3 per base, and OFF makes 0 extra RNG rolls', () => {
     const basePilot = createDefaultPilotAccount('MissionsOffOn', 'striker');
-    const offCfg = makeCfg({ missions: false });
+    const offCfg = makeCfg({
+      missions: false,
+      security: false,
+      clashes: false,
+      garrison: false,
+      chiVien: false,
+      economy: false,
+      buildings: false,
+      traits: false,
+    });
     const onCfg = makeCfg({ missions: true });
 
     const initializedOff = initBaseLife(basePilot, offCfg, makeSeededRng(11));
@@ -80,12 +89,14 @@ describe('TASK LIFE-8a — Base mission board engine', () => {
     expect(offRngCalls).toBe(0);
     expect(offRes.pilot.baseStates.aegis_relay.life?.missions).toBeUndefined();
 
+    const noAutoAdmin = { autoMissions: { switchOn: false } } as unknown as import('../../types/game').AdminConfig;
+
     // Non-multiple of 5 (day 4) emits no offers
-    const day4 = runLifeUpdate(initializedOff, onCfg, 4, makeSeededRng(21));
+    const day4 = runLifeUpdate(initializedOff, onCfg, 4, makeSeededRng(21), undefined, undefined, undefined, undefined, undefined, undefined, undefined, noAutoAdmin);
     expect(day4.pilot.baseStates.aegis_relay.life?.missions).toBeUndefined();
 
     // Day 5 tops up allied bases with life to <= 3 offers expiring on day 15
-    const day5 = runLifeUpdate(day4.pilot, onCfg, 5, makeSeededRng(22));
+    const day5 = runLifeUpdate(day4.pilot, onCfg, 5, makeSeededRng(22), undefined, undefined, undefined, undefined, undefined, undefined, undefined, noAutoAdmin);
     const offersDay5 = day5.pilot.baseStates.aegis_relay.life?.missions ?? [];
     expect(offersDay5.length).toBeGreaterThan(0);
     expect(offersDay5.length).toBeLessThanOrEqual(3);
@@ -97,13 +108,13 @@ describe('TASK LIFE-8a — Base mission board engine', () => {
     }
 
     // Re-running on same day 5 does not regenerate or exceed 3
-    const day5Repeat = runLifeUpdate(day5.pilot, onCfg, 5, makeSeededRng(23));
+    const day5Repeat = runLifeUpdate(day5.pilot, onCfg, 5, makeSeededRng(23), undefined, undefined, undefined, undefined, undefined, undefined, undefined, noAutoAdmin);
     expect(day5Repeat.pilot.baseStates.aegis_relay.life?.missions).toEqual(
       offersDay5
     );
 
     // Day 15 drops expired (expiresDay <= 15) and generates fresh offers expiring day 25
-    const day15 = runLifeUpdate(day5.pilot, onCfg, 15, makeSeededRng(24));
+    const day15 = runLifeUpdate(day5.pilot, onCfg, 15, makeSeededRng(24), undefined, undefined, undefined, undefined, undefined, undefined, undefined, noAutoAdmin);
     const offersDay15 = day15.pilot.baseStates.aegis_relay.life?.missions ?? [];
     expect(offersDay15.length).toBeLessThanOrEqual(3);
     expect(offersDay15.every((m) => m.expiresDay === 25)).toBe(true);
@@ -111,6 +122,7 @@ describe('TASK LIFE-8a — Base mission board engine', () => {
 
   it('2) patrol win lowers base score and removes mission; loss keeps mission; provider & options respect switch', () => {
     const cfg = makeCfg({ missions: true });
+    cfg.security.v2Enabled = false;
     const patrolMission: BaseMission = {
       id: 'bm_patrol_1',
       kind: 'tuan_tra',
@@ -215,6 +227,7 @@ describe('TASK LIFE-8a — Base mission board engine', () => {
 
   it('3) escort win raises target supply & lowers threat; pursuit win drops hostile score -15 & garrison.ready -1', () => {
     const cfg = makeCfg({ missions: true });
+    cfg.security.v2Enabled = false;
     let pilot = initBaseLife(
       createDefaultPilotAccount('EscortPursuit', 'striker'),
       cfg,

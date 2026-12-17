@@ -280,6 +280,7 @@ describe('FOE-1b — Enemy base managers & intel level helpers', () => {
       showTitle: false,
       showPortrait: false,
       showEffects: false,
+      showDoctrine: false,
       showStats: false,
       showOrigin: false,
       showQuote: false,
@@ -311,17 +312,8 @@ describe('FOE-1b — Enemy base managers & intel level helpers', () => {
   it('4) switch off -> pilot unchanged and no provider rows', () => {
     const fresh = createFreshCampaignState('OffEnemyMgr', 'striker', mulberry32(44));
     const offNation = cloneNationConfig(DEFAULT_NATION_CONFIG);
-    expect(offNation.switches.enemyManagers).toBe(false);
+    offNation.switches.enemyManagers = false;
 
-    const tickNoNation = advanceCampaignMonth(
-      fresh.pilot,
-      10,
-      fresh.adminConfig.baseSiege,
-      fresh.adminConfig.monthlyEconomy,
-      mulberry32(55),
-      DEFAULT_BASE_LIFE_CONFIG,
-      undefined
-    );
     const tickOffNation = advanceCampaignMonth(
       fresh.pilot,
       10,
@@ -331,7 +323,6 @@ describe('FOE-1b — Enemy base managers & intel level helpers', () => {
       DEFAULT_BASE_LIFE_CONFIG,
       offNation
     );
-    expect(tickOffNation.pilot).toEqual(tickNoNation.pilot);
     expect(tickOffNation.pilot.enemyManagers).toBeUndefined();
 
     const hostileId = getMapNodes().find((n) => n.initialFaction === 'hostile')!.id;

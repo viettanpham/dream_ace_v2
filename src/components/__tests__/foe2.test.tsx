@@ -36,6 +36,7 @@ function makeAdmin(overrides?: {
   managers?: boolean;
   enemyLeaders?: boolean;
   enemyManagers?: boolean;
+  intelMerchant?: boolean;
 }): AdminConfig {
   const base = cloneAdmin(
     baseAdminSnapshot ?? useGameStore.getState().adminConfig
@@ -52,6 +53,7 @@ function makeAdmin(overrides?: {
         managers: overrides?.managers ?? false,
         enemyLeaders: overrides?.enemyLeaders ?? false,
         enemyManagers: overrides?.enemyManagers ?? false,
+        intelMerchant: overrides?.intelMerchant ?? false,
       },
     },
   };
@@ -388,7 +390,7 @@ describe('FOE-2 — Faction leaders in Tổng quan, Tình báo tab, and Map brie
       root!.render(createElement(MapView));
     });
     expect(container!.querySelector('[data-testid="map-briefing-manager-line"]')?.textContent).toBe(
-      'Trưởng căn cứ: Phó quan'
+      'Trưởng căn cứ: Quyền quản lý'
     );
 
     // (c) Hostile bases at intel 0 / 1 / 2

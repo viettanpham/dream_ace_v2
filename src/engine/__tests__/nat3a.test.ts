@@ -196,6 +196,9 @@ describe('TASK NAT-3a — Base effect sources: cached effectRows feeding getBase
     lifeCfg.switches.life = true;
     const nationCfg = cloneNationConfig(DEFAULT_NATION_CONFIG);
     nationCfg.switches.managers = false;
+    nationCfg.switches.enemyLeaders = false;
+    nationCfg.switches.enemyManagers = false;
+    nationCfg.switches.policies = false;
 
     const baseA = getAlliedSectorId();
     const initialized = initBaseLife(fresh.pilot, lifeCfg, mulberry32(34));

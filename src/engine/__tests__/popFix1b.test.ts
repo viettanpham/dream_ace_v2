@@ -16,6 +16,7 @@ import {
   applySupplyPassiveV2Migration,
   createFreshCampaignState,
 } from '../migration';
+import { withoutCapitalScaleConfig } from './testCapitalScaleHelper';
 
 function makeSeededRng(seed: number): () => number {
   let a = seed >>> 0;
@@ -53,7 +54,7 @@ function setupIsolatedBase(
   };
   cfg.population.migrationPctPerMonth = migrationPctPerMonth;
 
-  const targetNode = getMapNodes().find((n) => n.baseType === 'colony')!;
+  const targetNode = getMapNodes().find((n) => n.baseType === 'relay')!;
   const prepared = initBaseLife(fresh.pilot, cfg, rng, 'p1b', 0);
   const baseStates: Record<string, BaseRuntimeState> = { ...prepared.baseStates };
   for (const n of getMapNodes()) {
@@ -71,7 +72,10 @@ function setupIsolatedBase(
           popCarry: 0,
           score,
           supply,
-          buildings: [],
+          buildings: [
+            { id: 'mo_rong', level: 1, doneDay: null },
+            { id: 'doanh_trai', level: 9, doneDay: null },
+          ],
           traits: [],
           lastUpdateDay: 0,
           popMonth: { born: 0, died: 0, arrived: 0, left: 0 },
@@ -113,7 +117,7 @@ describe('POP-FIX-1b: monthly population rates, situation multipliers, monthly r
     const startPop = 100000;
     const { pilot: initPilot, cfg, nodeId } = setupIsolatedBase(
       startPop,
-      30, // Bình thường band
+      50, // Trung bình (Normal) band
       50,
       false,
       0
@@ -243,14 +247,19 @@ describe('POP-FIX-1b: monthly population rates, situation multipliers, monthly r
   it('(d) month rollover writes one nation report line with born/died/arrived/left matching pop delta and resets counters', () => {
     const rng = makeSeededRng(42);
     const fresh = createFreshCampaignState('Monthly', 'striker', rng);
-    const cfg = cloneBaseLifeConfig(DEFAULT_BASE_LIFE_CONFIG);
+    const cfg = withoutCapitalScaleConfig(
+      cloneBaseLifeConfig(DEFAULT_BASE_LIFE_CONFIG)
+    );
     cfg.switches = {
       ...cfg.switches,
       life: true,
       security: false,
       clashes: false,
       garrison: false,
+      chiVien: false,
+      economy: false,
       buildings: false,
+      missions: false,
       traits: false,
     };
 
@@ -267,15 +276,50 @@ describe('POP-FIX-1b: monthly population rates, situation multipliers, monthly r
       0
     );
 
+    const noExtraAutoAdmin = {
+      autoMissions: { switchOn: false },
+      forceCommit: { switchOn: false },
+      fleets: { switchOn: false },
+    } as unknown as import('../../types/game').AdminConfig;
+
     for (let day = 1; day <= 29; day++) {
-      pilot = runLifeUpdate(pilot, cfg, day, rng).pilot;
+      pilot = runLifeUpdate(
+        pilot,
+        cfg,
+        day,
+        rng,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        noExtraAutoAdmin
+      ).pilot;
     }
     const popReportOrDailyBeforeRollover = (pilot.worldNews ?? []).filter(
-      (e) => e.kind !== 'pop_milestone' && e.kind !== 'supply_low'
+      (e) =>
+        e.kind !== 'pop_milestone' &&
+        e.kind !== 'supply_low' &&
+        e.kind !== 'managers'
     );
     expect(popReportOrDailyBeforeRollover.length).toBe(0);
 
-    pilot = runLifeUpdate(pilot, cfg, 30, rng).pilot;
+    pilot = runLifeUpdate(
+      pilot,
+      cfg,
+      30,
+      rng,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      noExtraAutoAdmin
+    ).pilot;
 
     const reports = (pilot.worldNews ?? []).filter(
       (e) => e.params?.type === 'pop_monthly_report'

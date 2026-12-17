@@ -10,6 +10,7 @@ import {
 import { DEFAULT_BASE_LIFE_CONFIG } from '../baseLifeConfig';
 import {
   computeBaseRepairAmount,
+  computeWinsRemaining,
   computeWinsToCapture,
   getBaseSiege,
   getBaseSiegeMax,
@@ -74,7 +75,13 @@ describe('BR-3a: 16 base types, level/MK, gate & bậc, base HP/shield', () => {
     // Wins to capture & repair amount use the new max
     expect(
       computeWinsToCapture('shipyard', undefined, { level: 12, mk: 1 })
-    ).toBe(Math.ceil(6000 / 500) + Math.ceil(4500 / 200));
+    ).toBe(
+      computeWinsRemaining(
+        { shield: 6000, hp: 4500, maxShield: 6000, maxHp: 4500 },
+        undefined,
+        { baseType: 'shipyard' }
+      )
+    );
     expect(
       computeBaseRepairAmount('hp', 'shipyard', undefined, { level: 12, mk: 1 })
     ).toBe(Math.round(4500 * 0.25));

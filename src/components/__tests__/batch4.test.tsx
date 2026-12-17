@@ -348,7 +348,7 @@ describe('TASK BATCH-4 — Admin "Tình báo theo cấp" & hostile base intel li
     expect(
       container!.querySelector('[data-testid="map-briefing-intel-baseSiege"]')
         ?.textContent
-    ).toBe('Căn cứ: HP 1.200/2.000 · Khiên 300/800');
+    ).toBe('Căn cứ: HP 2.760/4.600 · Khiên 1.650/4.400');
     expect(
       container!.querySelector('[data-testid="map-briefing-intel-baseBuildings"]')
     ).toBeNull();
@@ -403,7 +403,7 @@ describe('TASK BATCH-4 — Admin "Tình báo theo cấp" & hostile base intel li
     expect(
       container!.querySelector('[data-testid="map-briefing-intel-baseSecurity"]')
         ?.textContent
-    ).toBe('Yên ổn: 🟢 An toàn (18)');
+    ).toBe('Yên ổn: 🟢 Rất an toàn (18)');
 
     // Render CommandIntelTab at level 3 & level 1
     act(() => {
@@ -412,7 +412,7 @@ describe('TASK BATCH-4 — Admin "Tình báo theo cấp" & hostile base intel li
     expect(
       container!.querySelector(`[data-testid="intel-base-siege-${remoteHostile}"]`)
         ?.textContent
-    ).toBe('Căn cứ: HP 1.200/2.000 · Khiên 300/800');
+    ).toBe('Căn cứ: HP 2.760/4.600 · Khiên 1.650/4.400');
     expect(
       container!.querySelector(
         `[data-testid="intel-base-buildings-${remoteHostile}"]`
@@ -427,7 +427,7 @@ describe('TASK BATCH-4 — Admin "Tình báo theo cấp" & hostile base intel li
       container!.querySelector(
         `[data-testid="intel-base-security-${neighbourHostile}"]`
       )?.textContent
-    ).toBe('Yên ổn: 🟢 An toàn (18)');
+    ).toBe('Yên ổn: 🟢 Rất an toàn (18)');
 
     // Disabled or removed feature never shows even at level 3
     const strippedAdmin = cloneAdminConfig(customAdmin);

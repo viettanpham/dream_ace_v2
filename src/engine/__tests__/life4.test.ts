@@ -446,7 +446,11 @@ describe('LIFE-4: security band battle modifiers, garrison/chi viện joins & po
       targetNode.id,
       'defend',
       true,
-      cfg
+      cfg,
+      undefined,
+      undefined,
+      undefined,
+      { switchOn: false, repairDays: cfg.garrison.repairDays }
     );
     const winLife = afterWin.baseStates[targetNode.id].life!;
     expect(winLife.garrison.ready).toBe(2);
@@ -462,7 +466,11 @@ describe('LIFE-4: security band battle modifiers, garrison/chi viện joins & po
       targetNode.id,
       'defend',
       false,
-      cfg
+      cfg,
+      undefined,
+      undefined,
+      undefined,
+      { switchOn: false, repairDays: cfg.garrison.repairDays }
     );
     const lossLife = afterLoss.baseStates[targetNode.id].life!;
     expect(lossLife.garrison.ready).toBe(1);

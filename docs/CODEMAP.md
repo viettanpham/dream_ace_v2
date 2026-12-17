@@ -1682,3 +1682,16 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/i18n/vi.ts — CAPITAL-1b added VI keys for `baseScreen.forces.summary*`, `baseScreen.buildings.emptySlotsCardTitle`, `admin.baselifeSection.capitalScale.*`, `admin.baselife.capitalScale.*`
 - src/i18n/en.ts — CAPITAL-1b added EN keys for `baseScreen.forces.summary*`, `baseScreen.buildings.emptySlotsCardTitle`, `admin.baselifeSection.capitalScale.*`, `admin.baselife.capitalScale.*`
 - src/components/__tests__/capitalScaleUi1b.test.tsx — CAPITAL-1b NEW 4 tests (50-row roster cap + summary, equal 80 slots across Công trình & Tổng quan, dashed card opens build dialog, Admin button confirm & result)
+- src/engine/__tests__/baseTypesBr3a.test.ts — TESTFIX-2 updated test (a) to compute expected capture wins via `computeWinsRemaining` (GEAR attacker power)
+- src/engine/__tests__/bfunda.test.ts — TESTFIX-2 updated test 3 to reset fixture `nationFund: 0, nationWp: 0` before battle fund assertions
+- src/engine/__tests__/life2.test.ts — TESTFIX-2 reset store in `beforeEach`, disabled all `DEFAULT_BASE_LIFE_CONFIG` switches in test 1, passed `withoutCapitalScaleConfig()` in test 2, and added `mo_rong` L1 + `doanh_trai` L9 in test 3
+- src/engine/__tests__/life4.test.ts — TESTFIX-2 passed explicit `{ switchOn: false, repairDays: cfg.garrison.repairDays }` in test 5
+- src/engine/__tests__/life8a.test.ts — TESTFIX-2 turned off non-mission switches + `autoMissions` in test 1 and disabled `security.v2Enabled` in tests 2–3
+- src/engine/__tests__/popFix1.test.ts — TESTFIX-2 added `mo_rong` L1 + `doanh_trai` L9 for tier-2 fixture in test (d)
+- src/engine/__tests__/popFix1b.test.ts — TESTFIX-2 used `relay` + `mo_rong` L1 + `doanh_trai` L9 + `score: 50` in test (a), and `withoutCapitalScaleConfig()` + explicit switch-offs + `'managers'` news filter in test (d)
+- src/engine/__tests__/nat3a.test.ts — TESTFIX-2 disabled `enemyLeaders`/`enemyManagers`/`policies` alongside `managers` in test 3
+- src/engine/__tests__/nat3b.test.ts — TESTFIX-2 computed dynamic `getBaseSiegeMax`/`getBaseSiege` shield regen in test 1 and passed `repairDays` in test 2
+- src/engine/__tests__/foe1a.test.ts — TESTFIX-2 disabled `enemyLeaders`/`policies` in test 1 & 4 fixtures, compared two deterministic all-switches-OFF ticks in test 2, and updated leader profile news assertions in test 4
+- src/engine/__tests__/foe1b.test.ts — TESTFIX-2 added `showDoctrine: false` in test 3 and disabled `enemyManagers` explicitly in test 4
+- src/components/__tests__/batch4.test.tsx — TESTFIX-2 updated test 3 hostile siege HP/shield (`4.600`/`4.400`) and security label (`Rất an toàn (18)`)
+- src/components/__tests__/foe2.test.tsx — TESTFIX-2 disabled `intelMerchant` in test 1 and updated fallback label to `'Quyền quản lý'` in test 3

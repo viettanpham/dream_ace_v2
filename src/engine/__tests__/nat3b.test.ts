@@ -17,6 +17,7 @@ import {
 import {
   applySiegeDamage,
   cloneBaseSiegeConfig,
+  computeIdleSiegeShieldRegenGain,
   DEFAULT_BASE_SIEGE_CONFIG,
   getBaseSiege,
   getBaseSiegeDamageTakenPct,
@@ -76,6 +77,7 @@ describe('TASK NAT-3b — Wire base-side effect keys (siege, garrison, supply, b
       status: 'operational' as const,
       siegeShield: 400,
       siegeHp: 600,
+      siegeMaxSnapshot: undefined,
       lastAttackedMonth: 0,
       life: makeLife(),
     };
@@ -105,9 +107,11 @@ describe('TASK NAT-3b — Wire base-side effect keys (siege, garrison, supply, b
     const dmgHp = applySiegeDamage({ shield: 0, hp: 600 }, 200, 100, dmgPct);
     expect(dmgHp.hp).toBe(515); // 600 - 85
 
-    // siegeHpMaxPct +15 raises maxHp (600 -> 690)
+    // siegeHpMaxPct +15 raises maxHp relative to current baseTypes maxHp
     const siegeWithHp = getBaseSiege(baseWithM01, allied.baseType, siegeCfg, lifeCfg);
-    expect(siegeWithHp.maxHp).toBe(Math.round(siegeCfg.byType[allied.baseType].maxHp * 1.15));
+    expect(siegeWithHp.maxHp).toBe(
+      getBaseSiegeMax(allied.baseType, siegeCfg, 15).maxHp
+    );
 
     // Idle shield regen: 0 rows gives +250 (400 -> 650); +10% siegeShieldRegenPct gives +275 (400 -> 675)
     const pilotNoRows: PilotAccount = {
@@ -136,8 +140,14 @@ describe('TASK NAT-3b — Wire base-side effect keys (siege, garrison, supply, b
       mulberry32(42),
       lifeCfg
     );
-    expect(resNoRows.pilot.baseStates[allied.id].siegeShield).toBe(650);
-    expect(resWithM01.pilot.baseStates[allied.id].siegeShield).toBe(675);
+    const beforeNoRows = getBaseSiege(baseNoRows, allied.baseType, siegeCfg, lifeCfg);
+    const beforeWithM01 = getBaseSiege(baseWithM01, allied.baseType, siegeCfg, lifeCfg);
+    expect(resNoRows.pilot.baseStates[allied.id].siegeShield).toBe(
+      beforeNoRows.shield + computeIdleSiegeShieldRegenGain(beforeNoRows.maxShield, 25, 0)
+    );
+    expect(resWithM01.pilot.baseStates[allied.id].siegeShield).toBe(
+      beforeWithM01.shield + computeIdleSiegeShieldRegenGain(beforeWithM01.maxShield, 25, 10)
+    );
   });
 
   it('2) garrisonCapPct 20 on cap 8 -> 10 (and garrisonRepairPct shortens repair days, min 1)', () => {
@@ -182,7 +192,11 @@ describe('TASK NAT-3b — Wire base-side effect keys (siege, garrison, supply, b
       allied.id,
       'defend',
       true,
-      lifeCfg
+      lifeCfg,
+      undefined,
+      undefined,
+      undefined,
+      { repairDays: lifeCfg.garrison.repairDays }
     );
     expect(afterNoRows.baseStates[allied.id].life!.garrison.damagedUntil).toEqual([15]);
 
@@ -205,7 +219,11 @@ describe('TASK NAT-3b — Wire base-side effect keys (siege, garrison, supply, b
       allied.id,
       'defend',
       true,
-      lifeCfg
+      lifeCfg,
+      undefined,
+      undefined,
+      undefined,
+      { repairDays: lifeCfg.garrison.repairDays }
     );
     expect(afterRepair20.baseStates[allied.id].life!.garrison.damagedUntil).toEqual([14]);
   });

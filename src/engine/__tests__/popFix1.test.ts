@@ -226,7 +226,10 @@ describe('POP-FIX-1: base population, supply, owner view, caps & migration', () 
       popCarry: 0,
       supply: 65,
       score: 40,
-      buildings: [],
+      buildings: [
+        { id: 'mo_rong', level: 1, doneDay: null },
+        { id: 'doanh_trai', level: 9, doneDay: null },
+      ],
       traits: [],
       lastUpdateDay: 0,
     };

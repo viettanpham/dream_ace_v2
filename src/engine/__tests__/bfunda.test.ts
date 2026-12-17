@@ -291,6 +291,8 @@ describe('TASK BATTLE-FUND-a — Battle fund payout, tax, WP pots & ledger', () 
 
     const pilot: PilotAccount = {
       ...fresh.pilot,
+      nationFund: 0,
+      nationWp: 0,
       baseStates: {
         ...fresh.pilot.baseStates,
         [targetNode.id]: {

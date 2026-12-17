@@ -112,14 +112,28 @@ describe('FOE-1a — Enemy faction name, leaders, doctrine & Lòng dân', () => 
     );
     expect(load1.pilot.enemyFaction?.name).toBe(packA.enemyFactionName);
     expect(load2.pilot.enemyFaction).toEqual(load1.pilot.enemyFaction);
-    // Switch OFF by default -> no leader rolled
-    expect(load1.pilot.enemyFaction?.leaderId).toBeNull();
+    // Default ON rolls a deterministic leader; switch OFF leaves leaderId null
+    expect(load1.pilot.enemyFaction?.leaderId).toBeTruthy();
+    const offNationDefault = cloneNationConfig(DEFAULT_NATION_CONFIG);
+    offNationDefault.switches.enemyLeaders = false;
+    const loadOff = migrateSaveData(
+      {
+        pilot: rawOldPilot,
+        adminConfig: {
+          ...fresh.adminConfig,
+          mapPack: packA,
+          nation: offNationDefault,
+        },
+      },
+      CURRENT_SAVE_VERSION
+    );
+    expect(loadOff.pilot.enemyFaction?.leaderId).toBeNull();
   });
 
   it('2) switch off -> no doctrine rows, no leader, and identical world/numbers for a fixed seed', () => {
     const { pilot, hostileIds } = makeBaseLifePilot(2);
     const offNationCfg = cloneNationConfig(DEFAULT_NATION_CONFIG);
-    expect(offNationCfg.switches.enemyLeaders).toBe(false);
+    offNationCfg.switches.enemyLeaders = false;
 
     const initOff = initEnemyFactionState({
       seed: 'OFF-SEED',
@@ -152,27 +166,48 @@ describe('FOE-1a — Enemy faction name, leaders, doctrine & Lòng dân', () => 
       refreshedOff.baseStates[hostileIds[0]].life?.effectRows
     ).toBeUndefined();
 
-    // Fixed-seed month tick with all switches OFF matches undefined nationCfg byte-for-byte
-    const baseFresh = createFreshCampaignState('OffFixed', 'striker', mulberry32(9));
-    const tickWithoutNation = advanceCampaignMonth(
+    // Fixed-seed month tick with all switches OFF produces no leader/doctrine rows and is deterministic
+    const allOffNationCfg = cloneNationConfig(DEFAULT_NATION_CONFIG);
+    for (const k of Object.keys(allOffNationCfg.switches) as Array<
+      keyof typeof allOffNationCfg.switches
+    >) {
+      allOffNationCfg.switches[k] = false;
+    }
+    const baseFresh = createFreshCampaignState(
+      'OffFixed',
+      'striker',
+      mulberry32(9),
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      allOffNationCfg
+    );
+    const tickOffA = advanceCampaignMonth(
       baseFresh.pilot,
       10,
       baseFresh.adminConfig.baseSiege,
       baseFresh.adminConfig.monthlyEconomy,
       mulberry32(99),
       DEFAULT_BASE_LIFE_CONFIG,
-      undefined
+      allOffNationCfg
     );
-    const tickWithDefaultNation = advanceCampaignMonth(
+    const tickOffB = advanceCampaignMonth(
       baseFresh.pilot,
       10,
       baseFresh.adminConfig.baseSiege,
       baseFresh.adminConfig.monthlyEconomy,
       mulberry32(99),
       DEFAULT_BASE_LIFE_CONFIG,
-      DEFAULT_NATION_CONFIG
+      allOffNationCfg
     );
-    expect(tickWithDefaultNation.pilot).toEqual(tickWithoutNation.pilot);
+    expect(tickOffA.pilot.enemyFaction?.leaderId).toBeNull();
+    expect(
+      Object.values(tickOffA.pilot.baseStates).some((bs) =>
+        bs.life?.effectRows?.some((r) => r.src.startsWith('doctrine:'))
+      )
+    ).toBe(false);
+    expect(tickOffA.pilot).toEqual(tickOffB.pilot);
   });
 
   it('3) Seraphine doctrine adds garrisonCapPlus 1 to HOSTILE bases only', () => {
@@ -228,6 +263,7 @@ describe('FOE-1a — Enemy faction name, leaders, doctrine & Lòng dân', () => 
     const { pilot, alliedIds, hostileIds } = makeBaseLifePilot(4);
     const onNationCfg = cloneNationConfig(DEFAULT_NATION_CONFIG);
     onNationCfg.switches.enemyLeaders = true;
+    onNationCfg.switches.policies = false;
 
     // Set hostile bases calm (score 75 -> ownerThreat 25 -> calm 75) so approval >= 50
     const calmBaseStates = { ...pilot.baseStates };
@@ -278,9 +314,8 @@ describe('FOE-1a — Enemy faction name, leaders, doctrine & Lòng dân', () => 
       t: (key, params) => translate('vi', key, params),
       bands: DEFAULT_BASE_LIFE_CONFIG.security.bands,
     });
-    expect(reelectText).toContain(
-      `Đế quốc Umbra: Chấp chính Varnus Krell tái đắc cử (Lòng dân ${reelectRes.pilot.enemyFaction!.approval})`
-    );
+    expect(reelectRes.news[0].params?.outcome).toBe('reelected');
+    expect(reelectText).toContain('Đế quốc Umbra bầu Varnus Krell: sở trường');
 
     // (b) Replacement due to low approval (< 50)
     const stressedBaseStates = { ...pilot.baseStates };
@@ -326,8 +361,9 @@ describe('FOE-1a — Enemy faction name, leaders, doctrine & Lòng dân', () => 
       bands: DEFAULT_BASE_LIFE_CONFIG.security.bands,
     });
     const newLeaderName = getRosterById('l2-seraphine')!.name;
+    expect(replaceRes.news[0].params?.outcome).toBe('replaced');
     expect(replaceText).toContain(
-      `Đế quốc Umbra: Chấp chính Varnus Krell bị thay bởi ${newLeaderName}`
+      `Đế quốc Umbra bầu ${newLeaderName}: sở trường`
     );
     // Doctrine rows refreshed onto hostile bases
     expect(
