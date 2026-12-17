@@ -1695,3 +1695,8 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/engine/__tests__/foe1b.test.ts — TESTFIX-2 added `showDoctrine: false` in test 3 and disabled `enemyManagers` explicitly in test 4
 - src/components/__tests__/batch4.test.tsx — TESTFIX-2 updated test 3 hostile siege HP/shield (`4.600`/`4.400`) and security label (`Rất an toàn (18)`)
 - src/components/__tests__/foe2.test.tsx — TESTFIX-2 disabled `intelMerchant` in test 1 and updated fallback label to `'Quyền quản lý'` in test 3
+- src/engine/pilotLibrary.ts — CONTENT-URL-1 added `{ mode: 'url'; url }` to `ContentSourceChoice`, `isValidHttpUrl`/`extractUrlFolderBase` in `getContentSourceChoice`/`resolveRelease`, exported `joinReleaseUrl`, and `?t=<time>` cache-buster manifest load in `loadLibrary`
+- src/components/admin/ContentSourceAdminBlock.tsx — CONTENT-URL-1 added 4th radio "Link danh sách (manifest)", URL input, live example line, and Save/Reload load counts/error feedback
+- src/i18n/vi.ts — CONTENT-URL-1 added VI keys for `admin.systemSection.contentSource.modeUrl`/`url*`
+- src/i18n/en.ts — CONTENT-URL-1 added EN keys for `admin.systemSection.contentSource.modeUrl`/`url*`
+- src/components/__tests__/contentSourceAdmin.test.tsx — CONTENT-URL-1 added 3 tests (url save/invalid fallback, resolveRelease folder base, relative+absolute imageUrl + cache-buster + UI counts)

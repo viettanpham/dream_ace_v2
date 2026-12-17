@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import {
+  extractUrlFolderBase,
   getContentSourceChoice,
+  isValidHttpUrl,
   loadChannel,
+  loadPilotLibrary,
   readPilotLibrarySnapshot,
   setContentSourceChoice,
   triggerPilotLibraryReload,
@@ -29,7 +32,12 @@ function getReleaseCounts(
   snapshot: PilotLibrarySnapshot | null,
 ): { pilots: number; images: number; chapters: number } | null {
   const matchesSnapshot =
-    snapshot && entry && snapshot.release.releaseTag === entry.releaseTag;
+    snapshot &&
+    entry &&
+    snapshot.release.releaseTag === entry.releaseTag &&
+    (entry.releaseTag !== 'url' ||
+      !entry.releaseManifestUrl ||
+      snapshot.release.releaseManifestUrl === entry.releaseManifestUrl);
   const counts = entry?.counts;
   const snapCounts = matchesSnapshot ? snapshot.library.counts : undefined;
 
@@ -129,6 +137,17 @@ function resolveReleaseFromChannels(
 ): ChannelReleaseEntry | null {
   if (choice.mode === 'auto') return stable ?? preview ?? null;
   if (choice.mode === 'preview') return preview ?? null;
+  if (choice.mode === 'url') {
+    if (!isValidHttpUrl(choice.url)) return null;
+    const folderBase = extractUrlFolderBase(choice.url);
+    return {
+      releaseTag: 'url',
+      releaseCommitSha: '',
+      releaseManifestUrl: choice.url.trim(),
+      releaseBaseUrl: folderBase,
+      rawReleaseBaseUrl: folderBase,
+    };
+  }
   return merged.find((r) => r.releaseTag === choice.tag) ?? null;
 }
 
@@ -141,17 +160,21 @@ export function ContentSourceAdminBlock({
   const initialSnapshot = useMemo(() => readPilotLibrarySnapshot(), []);
 
   const [savedChoice, setSavedChoice] = useState<ContentSourceChoice>(initialChoice);
-  const [draftMode, setDraftMode] = useState<'auto' | 'preview' | 'tag'>(
+  const [draftMode, setDraftMode] = useState<'auto' | 'preview' | 'tag' | 'url'>(
     initialChoice.mode,
   );
   const [selectedTag, setSelectedTag] = useState<string>(
     initialChoice.mode === 'tag' ? initialChoice.tag : '',
+  );
+  const [manifestUrl, setManifestUrl] = useState<string>(
+    initialChoice.mode === 'url' ? initialChoice.url : '',
   );
 
   const [stableChannel, setStableChannel] = useState<ContentChannelData | null>(null);
   const [previewChannel, setPreviewChannel] = useState<ContentChannelData | null>(null);
   const [snapshot, setSnapshot] = useState<PilotLibrarySnapshot | null>(initialSnapshot);
   const [channelsFailed, setChannelsFailed] = useState(false);
+  const [urlCheckOk, setUrlCheckOk] = useState<boolean | null>(null);
   const [checking, setChecking] = useState(false);
   const [checkMessage, setCheckMessage] = useState<string | null>(null);
   const [checkTone, setCheckTone] = useState<'ok' | 'new' | 'err'>('ok');
@@ -210,7 +233,9 @@ export function ContentSourceAdminBlock({
   }, [savedChoice, stableChannel, previewChannel, mergedReleases, snapshot]);
 
   const isStale = Boolean(
-    (channelsFailed && snapshot) || snapshot?.library.stale,
+    (savedChoice.mode !== 'url' && channelsFailed && snapshot) ||
+      (savedChoice.mode === 'url' && urlCheckOk === false && snapshot) ||
+      snapshot?.library.stale,
   );
 
   const currentCounts = useMemo(
@@ -223,16 +248,21 @@ export function ContentSourceAdminBlock({
       ? t('admin.systemSection.contentSource.modePreview')
       : savedChoice.mode === 'tag'
         ? t('admin.systemSection.contentSource.modeTag')
-        : t('admin.systemSection.contentSource.modeAuto');
+        : savedChoice.mode === 'url'
+          ? t('admin.systemSection.contentSource.modeUrl')
+          : t('admin.systemSection.contentSource.modeAuto');
 
   const draftChoice: ContentSourceChoice = useMemo(() => {
     if (draftMode === 'preview') return { mode: 'preview' };
+    if (draftMode === 'url') {
+      return { mode: 'url', url: manifestUrl.trim() };
+    }
     if (draftMode === 'tag') {
       const tag = selectedTag.trim() || mergedReleases[0]?.releaseTag || '';
       return { mode: 'tag', tag };
     }
     return { mode: 'auto' };
-  }, [draftMode, selectedTag, mergedReleases]);
+  }, [draftMode, selectedTag, manifestUrl, mergedReleases]);
 
   const draftRelease = useMemo(
     () =>
@@ -252,6 +282,11 @@ export function ContentSourceAdminBlock({
 
   const liveDetail = useMemo(() => {
     const tag =
+      (draftChoice.mode === 'url'
+        ? draftRelease?.releaseBaseUrl ||
+          draftChoice.url ||
+          t('admin.systemSection.contentSource.modeUrl')
+        : '') ||
       draftRelease?.releaseTag ||
       (draftChoice.mode === 'tag' ? draftChoice.tag : '') ||
       (draftMode === 'preview'
@@ -284,7 +319,48 @@ export function ContentSourceAdminBlock({
     return parts.join(' · ');
   };
 
+  const loadManifestUrlAndReport = async (rawUrl: string) => {
+    const cleanUrl = rawUrl.trim();
+    if (!isValidHttpUrl(cleanUrl)) {
+      setUrlCheckOk(false);
+      setCheckTone('err');
+      setCheckMessage(t('admin.systemSection.contentSource.urlInvalidError'));
+      return;
+    }
+    setChecking(true);
+    setCheckMessage(null);
+    const result = await loadPilotLibrary(
+      { mode: 'url', url: cleanUrl },
+      { fetchFn, bypassMemoryCache: true },
+    );
+    if (!mountedRef.current) return;
+    setChecking(false);
+    setSnapshot(readPilotLibrarySnapshot());
+    if (result.status === 'ready' && !result.stale && result.library) {
+      setUrlCheckOk(true);
+      setCheckTone('ok');
+      setCheckMessage(
+        t('admin.systemSection.contentSource.urlLoadedCounts', {
+          pilots: result.library.counts.pilots,
+          images: result.library.counts.images,
+        }),
+      );
+    } else {
+      setUrlCheckOk(false);
+      setCheckTone('err');
+      setCheckMessage(
+        t('admin.systemSection.contentSource.urlLoadError', {
+          error: result.error || 'Unknown error',
+        }),
+      );
+    }
+  };
+
   const handleCheckUpdates = async () => {
+    if (draftMode === 'url') {
+      await loadManifestUrlAndReport(manifestUrl);
+      return;
+    }
     const baselineTag = currentRelease?.releaseTag ?? null;
     setChecking(true);
     setCheckMessage(null);
@@ -320,6 +396,27 @@ export function ContentSourceAdminBlock({
   };
 
   const handleApply = () => {
+    if (draftMode === 'url') {
+      const cleanUrl = manifestUrl.trim();
+      if (!isValidHttpUrl(cleanUrl)) {
+        setUrlCheckOk(false);
+        setCheckTone('err');
+        setCheckMessage(t('admin.systemSection.contentSource.urlInvalidError'));
+        return;
+      }
+      const urlChoice: ContentSourceChoice = { mode: 'url', url: cleanUrl };
+      setContentSourceChoice(urlChoice);
+      setSavedChoice(urlChoice);
+      triggerPilotLibraryReload();
+      onFlash?.(
+        t('admin.systemSection.contentSource.appliedFlash', {
+          label: cleanUrl,
+        }),
+      );
+      void loadManifestUrlAndReport(cleanUrl);
+      return;
+    }
+
     const choiceToSave: ContentSourceChoice =
       draftMode === 'tag'
         ? {
@@ -511,6 +608,44 @@ export function ContentSourceAdminBlock({
             text={t('admin.hint.contentSource.tag')}
           />
         </div>
+
+        <div className="p-2.5 rounded border border-slate-800 bg-slate-900/60 space-y-2 min-w-0">
+          <label className="min-h-[36px] flex items-center gap-2.5 cursor-pointer min-w-0">
+            <input
+              type="radio"
+              name="admin-content-source-mode"
+              value="url"
+              data-testid="admin-content-source-radio-url"
+              checked={draftMode === 'url'}
+              onChange={() => setDraftMode('url')}
+              className="w-4 h-4 accent-amber-500 shrink-0"
+            />
+            <span className="text-xs font-medium text-slate-100 break-words min-w-0">
+              {t('admin.systemSection.contentSource.modeUrl')}
+            </span>
+          </label>
+
+          <input
+            type="url"
+            aria-label={t('admin.systemSection.contentSource.urlInputLabel')}
+            data-testid="admin-content-source-url-input"
+            value={manifestUrl}
+            placeholder={t('admin.systemSection.contentSource.urlInputPlaceholder')}
+            onChange={(e) => {
+              setManifestUrl(e.target.value);
+              setDraftMode('url');
+            }}
+            className="w-full min-w-0 max-w-full h-10 px-2.5 rounded border border-slate-700 bg-slate-950 text-xs font-mono-nums text-slate-100 placeholder:text-slate-500"
+          />
+
+          <p
+            data-testid="admin-content-source-url-example"
+            className="text-[11px] font-mono-nums text-sky-300 leading-snug break-all"
+          >
+            {t('admin.systemSection.contentSource.urlLiveExample')}
+          </p>
+        </div>
+
         <AdminFieldHint
           testId="admin-hint-contentSource-mode"
           text={t('admin.hint.contentSource.mode')}

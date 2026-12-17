@@ -8,6 +8,10 @@ import {
   CONTENT_SOURCE_STORAGE_KEY,
   clearPilotLibraryMemoryCache,
   getContentSourceChoice,
+  imageUrl,
+  loadLibrary,
+  resolveRelease,
+  setContentSourceChoice,
   subscribePilotLibraryReload,
 } from '../../engine/pilotLibrary';
 import { useGameStore } from '../../store/useGameStore';
@@ -222,5 +226,187 @@ describe('CHAR-6 — ContentSourceAdminBlock', () => {
       container!.querySelector('[data-testid="admin-content-source-check-msg"]')
         ?.textContent,
     ).toBe('Có bản mới: v4.2-assets-r4.2');
+  });
+
+  it('4) CONTENT-URL-1: url choice is saved and read back, invalid url falls back to auto and UI shows error', async () => {
+    const manifestUrl =
+      'https://raw.githubusercontent.com/viettanpham/starfront-assets/dream-ace-v2/starfront-world-assets/manifest.json';
+    setContentSourceChoice({ mode: 'url', url: `  ${manifestUrl}  ` });
+    expect(getContentSourceChoice()).toEqual({ mode: 'url', url: manifestUrl });
+
+    for (const badUrl of ['', 'not-a-url', 'ftp://files.example/manifest.json']) {
+      localStorage.setItem(
+        CONTENT_SOURCE_STORAGE_KEY,
+        JSON.stringify({ mode: 'url', url: badUrl }),
+      );
+      expect(getContentSourceChoice()).toEqual({ mode: 'auto' });
+    }
+
+    localStorage.clear();
+    installChannelFetch();
+    await act(async () => {
+      root!.render(createElement(ContentSourceAdminBlock));
+    });
+    await flushAsync();
+
+    const urlRadio = container!.querySelector<HTMLInputElement>(
+      '[data-testid="admin-content-source-radio-url"]',
+    )!;
+    const urlInput = container!.querySelector<HTMLInputElement>(
+      '[data-testid="admin-content-source-url-input"]',
+    )!;
+    expect(urlRadio).toBeTruthy();
+    expect(urlInput).toBeTruthy();
+    expect(
+      container!.querySelector('[data-testid="admin-content-source-url-example"]')
+        ?.textContent,
+    ).toContain('v2/sakura/01.webp');
+
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        'value',
+      )?.set;
+      setter?.call(urlInput, 'invalid-link');
+      urlInput.dispatchEvent(new Event('input', { bubbles: true }));
+      urlInput.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    expect(urlRadio.checked).toBe(true);
+
+    await act(async () => {
+      container!
+        .querySelector<HTMLButtonElement>('[data-testid="admin-content-source-apply-btn"]')!
+        .click();
+    });
+    expect(
+      container!.querySelector('[data-testid="admin-content-source-check-msg"]')
+        ?.textContent,
+    ).toContain('Link sai');
+    expect(getContentSourceChoice()).toEqual({ mode: 'auto' });
+  });
+
+  it('5) CONTENT-URL-1: resolveRelease in url mode returns folder as base without reading channels', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    const url =
+      'https://raw.githubusercontent.com/viettanpham/starfront-assets/dream-ace-v2/starfront-world-assets/manifest.json';
+
+    const release = await resolveRelease({ mode: 'url', url });
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(release).toEqual({
+      releaseTag: 'url',
+      releaseCommitSha: '',
+      releaseManifestUrl: url,
+      releaseBaseUrl:
+        'https://raw.githubusercontent.com/viettanpham/starfront-assets/dream-ace-v2/starfront-world-assets',
+      rawReleaseBaseUrl:
+        'https://raw.githubusercontent.com/viettanpham/starfront-assets/dream-ace-v2/starfront-world-assets',
+    });
+  });
+
+  it('6) CONTENT-URL-1: relative and absolute image paths build right address, cache-busts manifest, and shows counts', async () => {
+    const folder =
+      'https://raw.githubusercontent.com/viettanpham/starfront-assets/dream-ace-v2/starfront-world-assets';
+    const manifestUrl = `${folder}/manifest.json`;
+    const fetchedUrls: string[] = [];
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      fetchedUrls.push(url);
+      if (url.startsWith(`${manifestUrl}?t=`)) {
+        return makeJsonResponse({
+          entries: {
+            profiles: 'profiles/index.json',
+            galleries: 'galleries/index.json',
+          },
+        });
+      }
+      if (url === `${folder}/profiles/index.json`) {
+        return makeJsonResponse({
+          entries: [
+            {
+              pilotId: 'sakura',
+              displayName: 'Sakura',
+              fullName: 'Sakura',
+              profilePath: 'profiles/sakura.json',
+              galleryPath: 'galleries/sakura.json',
+            },
+          ],
+        });
+      }
+      if (url === `${folder}/profiles/sakura.json`) {
+        return makeJsonResponse({
+          pilotId: 'sakura',
+          displayName: 'Sakura',
+          fullName: 'Sakura',
+          gender: 'female',
+        });
+      }
+      if (url === `${folder}/galleries/sakura.json`) {
+        return makeJsonResponse({
+          images: [
+            {
+              assetId: 'img-rel',
+              order: 1,
+              category: 'portrait',
+              width: 512,
+              height: 512,
+              cdnStatus: 'VERIFIED',
+              cdnPath: 'v2/sakura/01.webp',
+            },
+            {
+              assetId: 'img-abs',
+              order: 2,
+              category: 'portrait',
+              width: 512,
+              height: 512,
+              cdnStatus: 'VERIFIED',
+              cdnPath: 'https://cdn.other.example/hero/02.webp',
+            },
+          ],
+        });
+      }
+      return makeJsonResponse({}, false, 404);
+    });
+
+    const release = await resolveRelease({ mode: 'url', url: manifestUrl });
+    const lib = await loadLibrary(release);
+    expect(fetchedUrls.some((u) => u.startsWith(`${manifestUrl}?t=`))).toBe(true);
+    expect(lib.counts.pilots).toBe(1);
+    expect(lib.counts.images).toBe(2);
+
+    const [relImg, absImg] = lib.pilots[0].images;
+    expect(imageUrl(release, relImg, 'full')).toBe(`${folder}/v2/sakura/01.webp`);
+    expect(imageUrl(release, absImg, 'full')).toBe(
+      'https://cdn.other.example/hero/02.webp',
+    );
+
+    await act(async () => {
+      root!.render(createElement(ContentSourceAdminBlock));
+    });
+    await flushAsync();
+
+    const urlInput = container!.querySelector<HTMLInputElement>(
+      '[data-testid="admin-content-source-url-input"]',
+    )!;
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        'value',
+      )?.set;
+      setter?.call(urlInput, manifestUrl);
+      urlInput.dispatchEvent(new Event('input', { bubbles: true }));
+      urlInput.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await act(async () => {
+      container!
+        .querySelector<HTMLButtonElement>('[data-testid="admin-content-source-apply-btn"]')!
+        .click();
+    });
+    await flushAsync();
+
+    expect(
+      container!.querySelector('[data-testid="admin-content-source-check-msg"]')
+        ?.textContent,
+    ).toBe('Đọc được 1 phi công · 2 ảnh');
   });
 });

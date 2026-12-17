@@ -3965,6 +3965,18 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
     'Tự động – bản ổn định mới nhất',
   'admin.systemSection.contentSource.modePreview': 'Bản thử (preview)',
   'admin.systemSection.contentSource.modeTag': 'Chọn bản cụ thể',
+  'admin.systemSection.contentSource.modeUrl': 'Link danh sách (manifest)',
+  'admin.systemSection.contentSource.urlInputLabel': 'Địa chỉ file manifest.json',
+  'admin.systemSection.contentSource.urlInputPlaceholder':
+    'https://.../manifest.json',
+  'admin.systemSection.contentSource.urlLiveExample':
+    'https://raw.githubusercontent.com/viettanpham/starfront-assets/dream-ace-v2/starfront-world-assets/manifest.json → ảnh lấy theo đường dẫn trong file, ví dụ v2/sakura/01.webp',
+  'admin.systemSection.contentSource.urlLoadedCounts':
+    'Đọc được {pilots} phi công · {images} ảnh',
+  'admin.systemSection.contentSource.urlInvalidError':
+    'Link sai: vui lòng nhập địa chỉ http:// hoặc https:// hợp lệ.',
+  'admin.systemSection.contentSource.urlLoadError':
+    'Không tải được danh sách: {error}',
   'admin.systemSection.contentSource.selectLabel': 'Danh sách bản phát hành',
   'admin.systemSection.contentSource.selectPlaceholder':
     'Chưa có danh sách bản phát hành',

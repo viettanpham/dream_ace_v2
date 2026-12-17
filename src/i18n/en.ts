@@ -3961,6 +3961,18 @@ export const EN_TRANSLATIONS = {
     'Auto – latest stable release',
   'admin.systemSection.contentSource.modePreview': 'Preview channel',
   'admin.systemSection.contentSource.modeTag': 'Specific release',
+  'admin.systemSection.contentSource.modeUrl': 'Manifest link (URL)',
+  'admin.systemSection.contentSource.urlInputLabel': 'Manifest JSON URL',
+  'admin.systemSection.contentSource.urlInputPlaceholder':
+    'https://.../manifest.json',
+  'admin.systemSection.contentSource.urlLiveExample':
+    'https://raw.githubusercontent.com/viettanpham/starfront-assets/dream-ace-v2/starfront-world-assets/manifest.json → images load by path in file, e.g. v2/sakura/01.webp',
+  'admin.systemSection.contentSource.urlLoadedCounts':
+    'Loaded {pilots} pilots · {images} images',
+  'admin.systemSection.contentSource.urlInvalidError':
+    'Invalid link: please enter a valid http:// or https:// URL.',
+  'admin.systemSection.contentSource.urlLoadError':
+    'Could not load manifest: {error}',
   'admin.systemSection.contentSource.selectLabel': 'Release history',
   'admin.systemSection.contentSource.selectPlaceholder':
     'No releases loaded',

@@ -54,7 +54,8 @@ export interface ContentChannelData extends ChannelReleaseEntry {
 export type ContentSourceChoice =
   | { mode: 'auto' }
   | { mode: 'preview' }
-  | { mode: 'tag'; tag: string };
+  | { mode: 'tag'; tag: string }
+  | { mode: 'url'; url: string };
 
 export type PilotImageSize = 'square' | 'card' | 'full';
 
@@ -237,16 +238,60 @@ function sanitizeCounts(value: unknown): Record<string, number> | undefined {
   return out;
 }
 
+export function isValidHttpUrl(raw: string): boolean {
+  const trimmed = raw.trim();
+  if (!trimmed || /\s/.test(trimmed)) return false;
+  try {
+    const parsed = new URL(trimmed);
+    return (
+      (parsed.protocol === 'http:' || parsed.protocol === 'https:') &&
+      Boolean(parsed.hostname)
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function extractUrlFolderBase(rawUrl: string): string {
+  const trimmed = rawUrl.trim();
+  try {
+    const parsed = new URL(trimmed);
+    const lastSlash = parsed.pathname.lastIndexOf('/');
+    const folderPath = lastSlash >= 0 ? parsed.pathname.slice(0, lastSlash) : '';
+    return normalizeBaseUrl(`${parsed.origin}${folderPath}`);
+  } catch {
+    const clean = trimmed.split(/[?#]/)[0];
+    const lastSlash = clean.lastIndexOf('/');
+    return lastSlash > 8 ? normalizeBaseUrl(clean.slice(0, lastSlash)) : clean;
+  }
+}
+
+function withCacheBuster(url: string, timeMs: number = Date.now()): string {
+  try {
+    const parsed = new URL(url);
+    parsed.searchParams.set('t', String(timeMs));
+    return parsed.toString();
+  } catch {
+    const sep = url.includes('?') ? '&' : '?';
+    return `${url}${sep}t=${timeMs}`;
+  }
+}
+
 function normalizeBaseUrl(url: string): string {
   return url.replace(/\/+$/, '');
 }
 
-function joinReleaseUrl(baseUrl: string, relativeOrAbsolutePath: string): string {
+export function joinReleaseUrl(
+  baseUrl: string,
+  relativeOrAbsolutePath: string,
+): string {
   if (/^https?:\/\//i.test(relativeOrAbsolutePath)) {
     return relativeOrAbsolutePath;
   }
   const cleanBase = normalizeBaseUrl(baseUrl);
-  const cleanPath = relativeOrAbsolutePath.replace(/^\/+/, '');
+  const cleanPath = relativeOrAbsolutePath
+    .replace(/^(?:\.\/)+/, '')
+    .replace(/^\/+/, '');
   return cleanBase ? `${cleanBase}/${cleanPath}` : cleanPath;
 }
 
@@ -362,6 +407,20 @@ export async function resolveRelease(
   if (choice.mode === 'preview') {
     const preview = await loadChannel('preview', fetchFn);
     return toReleaseEntry(preview);
+  }
+  if (choice.mode === 'url') {
+    const cleanUrl = typeof choice.url === 'string' ? choice.url.trim() : '';
+    if (!isValidHttpUrl(cleanUrl)) {
+      throw new Error('Manifest URL must be a valid http(s) URL');
+    }
+    const folderBase = extractUrlFolderBase(cleanUrl);
+    return {
+      releaseTag: 'url',
+      releaseCommitSha: '',
+      releaseManifestUrl: cleanUrl,
+      releaseBaseUrl: folderBase,
+      rawReleaseBaseUrl: folderBase,
+    };
   }
 
   const targetTag = choice.tag.trim();
@@ -797,6 +856,13 @@ export function getContentSourceChoice(): ContentSourceChoice {
     if (parsed.mode === 'tag' && typeof parsed.tag === 'string' && parsed.tag.trim()) {
       return { mode: 'tag', tag: parsed.tag.trim() };
     }
+    if (
+      parsed.mode === 'url' &&
+      typeof parsed.url === 'string' &&
+      isValidHttpUrl(parsed.url)
+    ) {
+      return { mode: 'url', url: parsed.url.trim() };
+    }
     return { mode: 'auto' };
   } catch {
     return { mode: 'auto' };
@@ -806,7 +872,9 @@ export function getContentSourceChoice(): ContentSourceChoice {
 export function setContentSourceChoice(choice: ContentSourceChoice): void {
   try {
     if (typeof localStorage === 'undefined') return;
-    localStorage.setItem(CONTENT_SOURCE_STORAGE_KEY, JSON.stringify(choice));
+    const normalized: ContentSourceChoice =
+      choice.mode === 'url' ? { mode: 'url', url: choice.url.trim() } : choice;
+    localStorage.setItem(CONTENT_SOURCE_STORAGE_KEY, JSON.stringify(normalized));
   } catch {
     // ignore storage errors
   }
@@ -827,15 +895,21 @@ export async function loadLibrary(
       : fetchOrOptions;
   const fetchFn = opts.fetchFn ?? getDefaultFetch();
 
-  if (!opts.bypassMemoryCache && release.releaseTag) {
+  const isUrlMode = release.releaseTag === 'url';
+
+  if (!opts.bypassMemoryCache && release.releaseTag && !isUrlMode) {
     const cached = memoryLibraryCache.get(release.releaseTag);
     if (cached) return cached;
   }
 
   try {
-    const manifestPath = release.releaseManifestUrl
+    const rawManifestPath = release.releaseManifestUrl
       ? release.releaseManifestUrl
       : 'manifest.json';
+    const manifestPath =
+      isUrlMode && isValidHttpUrl(rawManifestPath)
+        ? withCacheBuster(rawManifestPath)
+        : rawManifestPath;
     const manifestRaw = await fetchReleaseJson(release, manifestPath, fetchFn);
     if (!isRecord(manifestRaw) || !isRecord(manifestRaw.entries)) {
       throw new Error('Invalid release manifest');
@@ -969,7 +1043,7 @@ export async function loadLibrary(
       counts,
       ...(storyEmptyState ? { storyEmptyState } : {}),
     };
-    if (release.releaseTag) {
+    if (release.releaseTag && !isUrlMode) {
       memoryLibraryCache.set(release.releaseTag, result);
     }
     writePilotLibrarySnapshot(release, result);
