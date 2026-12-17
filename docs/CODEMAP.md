@@ -1700,3 +1700,20 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/i18n/vi.ts — CONTENT-URL-1 added VI keys for `admin.systemSection.contentSource.modeUrl`/`url*`
 - src/i18n/en.ts — CONTENT-URL-1 added EN keys for `admin.systemSection.contentSource.modeUrl`/`url*`
 - src/components/__tests__/contentSourceAdmin.test.tsx — CONTENT-URL-1 added 3 tests (url save/invalid fallback, resolveRelease folder base, relative+absolute imageUrl + cache-buster + UI counts)
+- src/types/game.ts — FOE-ECON-1 added `BaseGarrisonIncomingEntry`, `garrison.incoming`, `BaseLifeGarrisonConfig.marchDaysPerHop`, `EnemyFundLedgerEntry`, `PilotEnemyFactionState.fund`/`fundLedger`, `NationEnemyEconomyConfig`
+- src/engine/gearRecovery.ts — FOE-ECON-1 added `getIncomingGarrisonCount`, `addIncomingGarrison`, and daily arrival + sanitization for `garrison.incoming`
+- src/engine/baseLifeConfig.ts — FOE-ECON-1 added `garrison.marchDaysPerHop` (default 3)
+- src/engine/nationConfig.ts — FOE-ECON-1 added `DEFAULT_NATION_ENEMY_ECONOMY`, `cloneEnemyEconomyConfig`, `sanitizeEnemyEconomyConfig` on `nation.enemy.economy`
+- src/engine/enemyFaction.ts — FOE-ECON-1 sanitized `enemyFaction.fund`/`fundLedger` (last 20), exported `getEnemyLeaderDoctrineKey`/`getEnemyEconomyReservePct`/`getEnemyDoctrineIncomePct`, updated `computeFactionApprovals` enemy fund term
+- src/engine/baseEconomy.ts — FOE-ECON-1 added `findFactionCapitalId`, `computeRecruitTravelDays`, faction params on income/recruit/supply helpers, `registerEnemySpendHook`, and `applyMonthlyEnemyEconomy`
+- src/engine/baseLife.ts — FOE-ECON-1 wired `computeRecruitTravelDays` into daily `tryAutoRefillBaseGarrison`
+- src/engine/mapWorld.ts — FOE-ECON-1 wired `applyMonthlyEnemyEconomy` into `advanceCampaignMonth` before `runMonthlyEnemyFactionTick`
+- src/engine/battleFund.ts — FOE-ECON-1 added faction + BFS fallback to `getBattleFundReceiver` and exported `applyEnemyBattleFund`
+- src/engine/baseClashes.ts — FOE-ECON-1 wired `applyEnemyBattleFund` on auto-lose raid resolutions (deterministic rng)
+- src/store/useGameStore.ts — FOE-ECON-1 passed `adminConfig.travel` to `recruitBaseGarrison` and wired `applyEnemyBattleFund` on enemy battle wins
+- src/components/admin/NationAdminBlocks.tsx — FOE-ECON-1 added `NationEnemyEconomyBlock` with switches, fields, and live examples
+- src/components/admin/adminSectionMeta.ts — FOE-ECON-1 registered `nation-enemy-economy` under group `nation-enemy`
+- src/components/AdminPanel.tsx — FOE-ECON-1 mounted `AdminSection` `"Kinh tế phe địch"` (`nation-enemy-economy`) under group `"Phe địch"`
+- src/i18n/vi.ts — FOE-ECON-1 added VI keys for `admin.nationSection.enemyEconomy.*` and `admin.nation.enemyEconomy.*`
+- src/i18n/en.ts — FOE-ECON-1 added EN keys for `admin.nationSection.enemyEconomy.*` and `admin.nation.enemyEconomy.*`
+- src/engine/__tests__/foeEcon1.test.ts — FOE-ECON-1 NEW 5 tests covering hostile split/ledger/battleFund/approval, upkeep/subsidy/reserve/desertion, recruit travel (both factions), Morgana +15% income, switch-off + fixed-seed VSS + save v16

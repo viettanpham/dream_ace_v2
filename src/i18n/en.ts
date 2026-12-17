@@ -8219,6 +8219,43 @@ export const EN_TRANSLATIONS = {
   'baseScreen.forces.summaryMoreGear': '{count} more GEAR',
   'baseScreen.forces.summaryMoreEmpty': '{count} empty slots',
   'baseScreen.forces.summaryPrefix': '… and {details}',
+
+  // FOE-ECON-1: Enemy Economy
+  'admin.nationSection.enemyEconomy.title': 'Enemy Economy',
+  'admin.nationSection.enemyEconomy.desc':
+    'Hostile base income, upkeep, doctrine reserve %, auto garrison/supply spending, and recruit travel days',
+  'admin.nation.enemyEconomy.enabled': 'Enable Enemy Economy',
+  'admin.nation.enemyEconomy.enabledHint':
+    'Off = hostile bases remain identical to before (no monthly income, upkeep, or AI spending).',
+  'admin.nation.enemyEconomy.battleFundEnabled': 'Enemy Battle Fund',
+  'admin.nation.enemyEconomy.battleFundHint':
+    'When the hostile side wins a base defense or raid, the nearest hostile base receives battle fund shares.',
+  'admin.nation.enemyEconomy.incomeMultPct': 'Enemy Income Multiplier (%)',
+  'admin.nation.enemyEconomy.incomeMultEx':
+    'Hostile base earns 1,000 CR/month × {pct}% → {base} base fund, {nation} enemy treasury',
+  'admin.nation.enemyEconomy.reserveTitle': 'Treasury Reserve by Leader Doctrine (%)',
+  'admin.nation.enemyEconomy.reserveNote':
+    'Total Mobilization policy reduces reserve by 10 percentage points while active (min 0%).',
+  'admin.nation.enemyEconomy.reserve.hieu_chien': 'Belligerent (Varnus)',
+  'admin.nation.enemyEconomy.reserve.phong_thu': 'Defensive (Seraphine)',
+  'admin.nation.enemyEconomy.reserve.kinh_te': 'Economic (Morgana)',
+  'admin.nation.enemyEconomy.reserve.can_bang': 'Balanced (Evangeline)',
+  'admin.nation.enemyEconomy.reserveEx':
+    'Keep {pct}% reserve: with 50,000 treasury, spend up to {spendable}',
+  'admin.nation.enemyEconomy.refillMaxPerMonth': 'Max Garrison Recruits / Base / Month',
+  'admin.nation.enemyEconomy.refillMaxUnlimitedEx':
+    '0 = unlimited (recruits up to cap while fund & crew allow)',
+  'admin.nation.enemyEconomy.refillMaxLimitedEx':
+    'Each hostile base recruits at most {max} garrison GEAR per month',
+  'admin.nation.enemyEconomy.supplyBuyBelow': 'Buy Supply When Below (%)',
+  'admin.nation.enemyEconomy.supplyBuyBelowEx':
+    'Below {pct}% supply, hostile base buys +10 bundles until ≥ {pct}%',
+  'admin.nation.enemyEconomy.marchDaysPerHop': 'March Days per Hop (Recruits, Both Factions)',
+  'admin.nation.enemyEconomy.marchInstantEx':
+    '0 = newly recruited garrison GEAR are ready immediately at all bases',
+  'admin.nation.enemyEconomy.marchDaysEx':
+    'Base 2 hops from Capital: recruits arrive after {days} days (Capital is instant)',
+  'admin.nation.enemyEconomy.resetBtn': 'Reset to Defaults',
 } as const;
 
 

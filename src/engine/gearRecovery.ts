@@ -79,6 +79,45 @@ export function sanitizeGearRecoveryConfig(
  * Sanitizes a base group pool (`BaseLifeGarrisonState`) while preserving parallel
  * `(damagedUntil, restUntil)` entries. Old saves without `restUntil` get `restUntil[i] = damagedUntil[i]`.
  */
+export function getIncomingGarrisonCount(
+  pool: Pick<BaseLifeGarrisonState, 'incoming'> | null | undefined
+): number {
+  if (!pool?.incoming || pool.incoming.length === 0) return 0;
+  let total = 0;
+  for (const entry of pool.incoming) {
+    if (entry && typeof entry.count === 'number' && entry.count > 0) {
+      total += Math.floor(entry.count);
+    }
+  }
+  return total;
+}
+
+export function addIncomingGarrison(
+  pool: BaseLifeGarrisonState,
+  count: number,
+  arriveDay: number
+): BaseLifeGarrisonState {
+  const safeCount = Math.floor(count);
+  if (!Number.isFinite(safeCount) || safeCount <= 0) return pool;
+  const safeArrive = Math.max(0, Math.floor(arriveDay));
+  const map = new Map<number, number>();
+  if (Array.isArray(pool.incoming)) {
+    for (const item of pool.incoming) {
+      if (!item || typeof item.count !== 'number' || item.count <= 0) continue;
+      const d = Math.max(0, Math.floor(item.arriveDay));
+      map.set(d, (map.get(d) ?? 0) + Math.floor(item.count));
+    }
+  }
+  map.set(safeArrive, (map.get(safeArrive) ?? 0) + safeCount);
+  const nextIncoming = Array.from(map.entries())
+    .sort((a, b) => a[0] - b[0])
+    .map(([d, c]) => ({ count: c, arriveDay: d }));
+  return {
+    ...pool,
+    incoming: nextIncoming,
+  };
+}
+
 export function sanitizeRecoveryPool(raw: unknown): BaseLifeGarrisonState {
   const src =
     raw && typeof raw === 'object'
@@ -105,7 +144,36 @@ export function sanitizeRecoveryPool(raw: unknown): BaseLifeGarrisonState {
     damagedUntil.push(cleanD);
     restUntil.push(cleanR);
   }
-  return { ready, damagedUntil, restUntil };
+  const incomingMap = new Map<number, number>();
+  if (Array.isArray(src.incoming)) {
+    for (const item of src.incoming) {
+      if (!item || typeof item !== 'object') continue;
+      const count =
+        typeof item.count === 'number' && Number.isFinite(item.count)
+          ? Math.floor(item.count)
+          : 0;
+      const arriveDay =
+        typeof item.arriveDay === 'number' &&
+        Number.isFinite(item.arriveDay) &&
+        item.arriveDay >= 0
+          ? Math.floor(item.arriveDay)
+          : -1;
+      if (count <= 0 || arriveDay < 0) continue;
+      incomingMap.set(arriveDay, (incomingMap.get(arriveDay) ?? 0) + count);
+    }
+  }
+  const incoming =
+    incomingMap.size > 0
+      ? Array.from(incomingMap.entries())
+          .sort((a, b) => a[0] - b[0])
+          .map(([arriveDay, count]) => ({ count, arriveDay }))
+      : undefined;
+  return {
+    ready,
+    damagedUntil,
+    restUntil,
+    ...(incoming ? { incoming } : {}),
+  };
 }
 
 export function sanitizeSpareDamagedUntil(raw: unknown): number[] | undefined {
@@ -170,8 +238,10 @@ export function recoverPoolForDay(
   pool: BaseLifeGarrisonState,
   day: number
 ): BaseLifeGarrisonState {
-  if (pool.damagedUntil.length === 0) return pool;
   const safeDay = Math.max(0, Math.floor(day));
+  const hasIncoming = Array.isArray(pool.incoming) && pool.incoming.length > 0;
+  if (pool.damagedUntil.length === 0 && !hasIncoming) return pool;
+
   let recovered = 0;
   const nextDamaged: number[] = [];
   const nextRest: number[] = [];
@@ -185,13 +255,37 @@ export function recoverPoolForDay(
       nextRest.push(r);
     }
   }
-  if (recovered === 0 && pool.restUntil?.length === pool.damagedUntil.length) {
+
+  let arrived = 0;
+  let nextIncoming: Array<{ count: number; arriveDay: number }> | undefined;
+  if (hasIncoming) {
+    const remaining: Array<{ count: number; arriveDay: number }> = [];
+    for (const item of pool.incoming!) {
+      if (!item || item.count <= 0) continue;
+      if (item.arriveDay <= safeDay) {
+        arrived += Math.floor(item.count);
+      } else {
+        remaining.push({ count: Math.floor(item.count), arriveDay: Math.floor(item.arriveDay) });
+      }
+    }
+    if (remaining.length > 0) {
+      nextIncoming = remaining;
+    }
+  }
+
+  if (
+    recovered === 0 &&
+    arrived === 0 &&
+    pool.restUntil?.length === pool.damagedUntil.length &&
+    (!hasIncoming || nextIncoming?.length === pool.incoming?.length)
+  ) {
     return pool;
   }
   return {
-    ready: pool.ready + recovered,
+    ready: pool.ready + recovered + arrived,
     damagedUntil: nextDamaged,
     restUntil: nextRest,
+    ...(nextIncoming ? { incoming: nextIncoming } : {}),
   };
 }
 

@@ -431,11 +431,18 @@ export interface MapLaneDefinition {
   to: string;
 }
 
+export interface BaseGarrisonIncomingEntry {
+  count: number;
+  arriveDay: number;
+}
+
 export interface BaseLifeGarrisonState {
   ready: number;
   damagedUntil: number[];
   /** BR-11: parallel array (same length as damagedUntil) of worldDay when pilot finishes resting; missing on old saves = same as damagedUntil. */
   restUntil?: number[];
+  /** FOE-ECON-1: newly recruited garrison GEAR marching from own capital (optional; old saves omit). */
+  incoming?: BaseGarrisonIncomingEntry[];
 }
 
 export interface BaseLifeBuildingState {
@@ -2536,6 +2543,14 @@ export interface PilotEnemyPoliciesState {
   lastRaidedMonth?: number;
 }
 
+export interface EnemyFundLedgerEntry {
+  month: number;
+  income: number;
+  upkeep: number;
+  spent: number;
+  subsidy: number;
+}
+
 export interface PilotEnemyFactionState {
   name: string;
   leaderId: string | null;
@@ -2547,6 +2562,10 @@ export interface PilotEnemyFactionState {
   startAlliedCount: number;
   history: EnemyLeaderHistoryEntry[];
   leaderIntelUntil?: number;
+  /** FOE-ECON-1: Enemy national treasury fund (CR, >= 0). */
+  fund?: number;
+  /** FOE-ECON-1: Last 20 monthly enemy economy ledger entries. */
+  fundLedger?: EnemyFundLedgerEntry[];
   fundCr?: number;
   fundWp?: number;
   treasuryCr?: number;
@@ -3910,6 +3929,8 @@ export interface BaseLifeGarrisonConfig {
   supportPerBarracksLevel: number;
   supportHireCost: number;
   supportUpkeepMonth: number;
+  /** FOE-ECON-1: days per hop for recruited garrison GEAR marching from own capital (default 3; 0 = instant). */
+  marchDaysPerHop?: number;
 }
 
 export interface BaseLifeChiVienConfig {
@@ -4198,6 +4219,28 @@ export interface EnemyLeaderPolicyProfile {
   specialtyMultPct?: number;
 }
 
+export type EnemyDoctrineReserveKey =
+  | 'hieu_chien'
+  | 'phong_thu'
+  | 'kinh_te'
+  | 'can_bang';
+
+export interface NationEnemyEconomyReservePct {
+  hieu_chien: number;
+  phong_thu: number;
+  kinh_te: number;
+  can_bang: number;
+}
+
+export interface NationEnemyEconomyConfig {
+  enabled: boolean;
+  incomeMultPct: number;
+  reservePctByDoctrine: NationEnemyEconomyReservePct;
+  refillMaxPerMonth: number;
+  supplyBuyBelow: number;
+  battleFundEnabled: boolean;
+}
+
 export interface NationEnemyConfig {
   namePool: string[];
   voidNickname: string;
@@ -4208,6 +4251,7 @@ export interface NationEnemyConfig {
   fundHealthyAmount: number;
   doctrines: Record<string, NationPolicyEffect[]>;
   policyProfiles?: Record<string, EnemyLeaderPolicyProfile>;
+  economy?: NationEnemyEconomyConfig;
 }
 
 export interface NationBattleFundKindShare {

@@ -333,6 +333,7 @@ export const DEFAULT_BASE_LIFE_CONFIG: BaseLifeConfig = {
     supportPerBarracksLevel: 2,
     supportHireCost: 1000,
     supportUpkeepMonth: 150,
+    marchDaysPerHop: 3,
   },
   chiVien: {
     sendPct: 30,
@@ -963,6 +964,11 @@ export function sanitizeBaseLifeConfig(raw?: unknown): BaseLifeConfig {
     supportUpkeepMonth: clampInt(
       rawGarrison.supportUpkeepMonth,
       def.garrison.supportUpkeepMonth,
+      0
+    ),
+    marchDaysPerHop: clampInt(
+      rawGarrison.marchDaysPerHop,
+      def.garrison.marchDaysPerHop ?? 3,
       0
     ),
   };

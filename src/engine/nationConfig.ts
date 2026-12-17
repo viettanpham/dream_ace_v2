@@ -15,6 +15,8 @@ import type {
   NationCouncilConfig,
   NationDomain,
   NationEnemyConfig,
+  NationEnemyEconomyConfig,
+  NationEnemyEconomyReservePct,
   NationEnemyWeightsConfig,
   NationInboxActionKey,
   NationInboxConfig,
@@ -451,6 +453,19 @@ export const DEFAULT_NATION_CONFIG: NationConfig = {
         specialtyMultPct: 125,
       },
     },
+    economy: {
+      enabled: true,
+      incomeMultPct: 100,
+      reservePctByDoctrine: {
+        hieu_chien: 10,
+        phong_thu: 25,
+        kinh_te: 30,
+        can_bang: 20,
+      },
+      refillMaxPerMonth: 0,
+      supplyBuyBelow: 50,
+      battleFundEnabled: true,
+    },
   },
   managerEffects: cloneManagerEffectsTable(DEFAULT_MANAGER_EFFECTS),
   battleFund: {
@@ -578,6 +593,7 @@ export function cloneNationConfig(
       weights: { ...cfg.enemy.weights },
       doctrines: cloneDoctrines(cfg.enemy.doctrines),
       policyProfiles: clonePolicyProfiles(cfg.enemy.policyProfiles),
+      economy: cloneEnemyEconomyConfig(cfg.enemy.economy),
     },
     managerEffects: cloneManagerEffectsTable(
       cfg.managerEffects ?? DEFAULT_MANAGER_EFFECTS
@@ -833,6 +849,69 @@ function sanitizePolicies(raw: unknown): NationPoliciesConfig {
     });
   }
   return { postureSlots, domesticSlots, slots, autoOffensiveAvgPct, list };
+}
+
+export const DEFAULT_NATION_ENEMY_ECONOMY: NationEnemyEconomyConfig = {
+  enabled: true,
+  incomeMultPct: 100,
+  reservePctByDoctrine: {
+    hieu_chien: 10,
+    phong_thu: 25,
+    kinh_te: 30,
+    can_bang: 20,
+  },
+  refillMaxPerMonth: 0,
+  supplyBuyBelow: 50,
+  battleFundEnabled: true,
+};
+
+export function cloneEnemyEconomyConfig(
+  cfg: NationEnemyEconomyConfig | undefined
+): NationEnemyEconomyConfig {
+  const src = cfg ?? DEFAULT_NATION_ENEMY_ECONOMY;
+  const r = src.reservePctByDoctrine ?? DEFAULT_NATION_ENEMY_ECONOMY.reservePctByDoctrine;
+  return {
+    enabled: src.enabled,
+    incomeMultPct: src.incomeMultPct,
+    reservePctByDoctrine: {
+      hieu_chien: r.hieu_chien,
+      phong_thu: r.phong_thu,
+      kinh_te: r.kinh_te,
+      can_bang: r.can_bang,
+    },
+    refillMaxPerMonth: src.refillMaxPerMonth,
+    supplyBuyBelow: src.supplyBuyBelow,
+    battleFundEnabled: src.battleFundEnabled,
+  };
+}
+
+export function sanitizeEnemyEconomyConfig(raw: unknown): NationEnemyEconomyConfig {
+  const def = DEFAULT_NATION_ENEMY_ECONOMY;
+  const r =
+    raw && typeof raw === 'object'
+      ? (raw as Partial<NationEnemyEconomyConfig>)
+      : {};
+  const rawRes =
+    r.reservePctByDoctrine && typeof r.reservePctByDoctrine === 'object'
+      ? (r.reservePctByDoctrine as Partial<NationEnemyEconomyReservePct>)
+      : {};
+  const reservePctByDoctrine: NationEnemyEconomyReservePct = {
+    hieu_chien: clampInt(rawRes.hieu_chien, def.reservePctByDoctrine.hieu_chien, 0, 100),
+    phong_thu: clampInt(rawRes.phong_thu, def.reservePctByDoctrine.phong_thu, 0, 100),
+    kinh_te: clampInt(rawRes.kinh_te, def.reservePctByDoctrine.kinh_te, 0, 100),
+    can_bang: clampInt(rawRes.can_bang, def.reservePctByDoctrine.can_bang, 0, 100),
+  };
+  return {
+    enabled: typeof r.enabled === 'boolean' ? r.enabled : def.enabled,
+    incomeMultPct: clampInt(r.incomeMultPct, def.incomeMultPct, 0),
+    reservePctByDoctrine,
+    refillMaxPerMonth: clampInt(r.refillMaxPerMonth, def.refillMaxPerMonth, 0),
+    supplyBuyBelow: clampInt(r.supplyBuyBelow, def.supplyBuyBelow, 0, 100),
+    battleFundEnabled:
+      typeof r.battleFundEnabled === 'boolean'
+        ? r.battleFundEnabled
+        : def.battleFundEnabled,
+  };
 }
 
 function sanitizeEnemyWeights(raw: unknown): NationEnemyWeightsConfig {
@@ -1267,6 +1346,7 @@ export function sanitizeNationConfig(raw?: unknown): NationConfig {
     ),
     doctrines,
     policyProfiles,
+    economy: sanitizeEnemyEconomyConfig(rawEnemy.economy),
   };
 
   const rawManagerEffects =

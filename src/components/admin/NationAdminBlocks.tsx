@@ -21,6 +21,7 @@ import {
   cloneNationInitConfig,
   DEFAULT_INTEL_FEATURES,
   DEFAULT_NATION_CONFIG,
+  DEFAULT_NATION_ENEMY_ECONOMY,
   DEFAULT_NATION_INIT_CONFIG,
   INTEL_FEATURE_KEYS,
   sanitizeNationConfig,
@@ -34,6 +35,7 @@ import { AdminFieldHint } from './AdminFieldHint';
 import { AdminSection, useAdminSections } from './AdminSection';
 import type {
   BattleKind,
+  EnemyDoctrineReserveKey,
   EnemyLeaderPolicyProfile,
   IntelFeatureKey,
   NationBattleFundConfig,
@@ -41,6 +43,7 @@ import type {
   NationConfig,
   NationCouncilConfig,
   NationDomain,
+  NationEnemyEconomyConfig,
   NationInboxActionKey,
   NationInboxConfig,
   NationInitConfig,
@@ -3916,6 +3919,299 @@ export function StarterGrantFactionFundsBlock({ onFlash }: NationBlockProps) {
             {result.text}
           </p>
         )}
+      </div>
+    </div>
+  );
+}
+
+// ---------- FOE-ECON-1 ITEM 5: Kinh tế phe địch ----------
+
+const ENEMY_ECONOMY_DOCTRINE_KEYS: readonly EnemyDoctrineReserveKey[] = [
+  'hieu_chien',
+  'phong_thu',
+  'kinh_te',
+  'can_bang',
+];
+
+export function NationEnemyEconomyBlock({ onFlash }: NationBlockProps) {
+  const { lang, t, cfg, baseLifeCfg, commitConfig } =
+    useNationConfigEditor(onFlash);
+  const adminUpdateConfig = useGameStore((s) => s.adminUpdateConfig);
+  const econ: NationEnemyEconomyConfig =
+    cfg.enemy.economy ?? DEFAULT_NATION_ENEMY_ECONOMY;
+  const marchDays = baseLifeCfg.garrison.marchDaysPerHop ?? 3;
+
+  const updateEconomy = (
+    patch: Partial<NationEnemyEconomyConfig>,
+    flashMsg?: string
+  ) => {
+    commitConfig(
+      {
+        ...cfg,
+        enemy: {
+          ...cfg.enemy,
+          economy: {
+            ...econ,
+            ...patch,
+            reservePctByDoctrine: {
+              ...econ.reservePctByDoctrine,
+              ...(patch.reservePctByDoctrine ?? {}),
+            },
+          },
+        },
+      },
+      flashMsg
+    );
+  };
+
+  const updateMarchDays = (days: number) => {
+    const safeDays = Math.max(0, Math.min(MAX_ADMIN_COUNT, Math.floor(days)));
+    adminUpdateConfig({
+      baseLife: {
+        ...baseLifeCfg,
+        garrison: {
+          ...baseLifeCfg.garrison,
+          marchDaysPerHop: safeDays,
+        },
+      },
+    });
+  };
+
+  const handleReset = () => {
+    commitConfig(
+      {
+        ...cfg,
+        enemy: {
+          ...cfg.enemy,
+          economy: {
+            ...DEFAULT_NATION_ENEMY_ECONOMY,
+            reservePctByDoctrine: {
+              ...DEFAULT_NATION_ENEMY_ECONOMY.reservePctByDoctrine,
+            },
+          },
+        },
+      },
+      t('admin.nation.enemyEconomy.resetBtn')
+    );
+    adminUpdateConfig({
+      baseLife: {
+        ...baseLifeCfg,
+        garrison: {
+          ...baseLifeCfg.garrison,
+          marchDaysPerHop: 3,
+        },
+      },
+    });
+  };
+
+  const sampleTotal = Math.round((1000 * econ.incomeMultPct) / 100);
+  const splitBasePct = baseLifeCfg.economy.splitBasePct;
+  const sampleBaseShare = Math.round((sampleTotal * splitBasePct) / 100);
+  const sampleNationShare = Math.max(0, sampleTotal - sampleBaseShare);
+
+  return (
+    <div
+      data-testid="admin-nation-enemy-economy-block"
+      className="space-y-3 min-w-0 w-full"
+    >
+      {/* Master & Battle Fund toggles */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <div className="p-2.5 rounded border border-slate-800 bg-slate-950/60 flex items-start justify-between gap-2 min-w-0">
+          <div className="min-w-0 space-y-0.5">
+            <div className="text-xs font-semibold text-slate-100">
+              {t('admin.nation.enemyEconomy.enabled')}
+            </div>
+            <p className="text-[11px] text-slate-400 leading-snug break-words">
+              {t('admin.nation.enemyEconomy.enabledHint')}
+            </p>
+          </div>
+          <input
+            type="checkbox"
+            data-testid="admin-enemy-econ-enabled"
+            checked={econ.enabled}
+            onChange={(e) => updateEconomy({ enabled: e.target.checked })}
+            className="w-4 h-4 mt-0.5 accent-emerald-500 cursor-pointer shrink-0"
+          />
+        </div>
+
+        <div className="p-2.5 rounded border border-slate-800 bg-slate-950/60 flex items-start justify-between gap-2 min-w-0">
+          <div className="min-w-0 space-y-0.5">
+            <div className="text-xs font-semibold text-slate-100">
+              {t('admin.nation.enemyEconomy.battleFundEnabled')}
+            </div>
+            <p className="text-[11px] text-slate-400 leading-snug break-words">
+              {t('admin.nation.enemyEconomy.battleFundHint')}
+            </p>
+          </div>
+          <input
+            type="checkbox"
+            data-testid="admin-enemy-econ-battle-fund"
+            checked={econ.battleFundEnabled}
+            onChange={(e) =>
+              updateEconomy({ battleFundEnabled: e.target.checked })
+            }
+            className="w-4 h-4 mt-0.5 accent-emerald-500 cursor-pointer shrink-0"
+          />
+        </div>
+      </div>
+
+      {/* Income mult, refill max, supply threshold, recruit march days */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1.5 min-w-0 block">
+          <span className="text-[11px] font-semibold text-slate-200 block">
+            {t('admin.nation.enemyEconomy.incomeMultPct')}
+          </span>
+          <LiveNumberInput
+            testId="admin-enemy-econ-income-mult"
+            value={econ.incomeMultPct}
+            min={0}
+            max={MAX_ADMIN_COUNT}
+            onCommit={(v) => updateEconomy({ incomeMultPct: v })}
+          />
+          <p
+            data-testid="admin-enemy-econ-income-mult-ex"
+            className="text-[11px] font-mono-nums text-emerald-300 leading-snug break-words"
+          >
+            {t('admin.nation.enemyEconomy.incomeMultEx', {
+              pct: formatNum(econ.incomeMultPct, lang, 0),
+              base: formatNum(sampleBaseShare, lang, 0),
+              nation: formatNum(sampleNationShare, lang, 0),
+            })}
+          </p>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1.5 min-w-0 block">
+          <span className="text-[11px] font-semibold text-slate-200 block">
+            {t('admin.nation.enemyEconomy.refillMaxPerMonth')}
+          </span>
+          <LiveNumberInput
+            testId="admin-enemy-econ-refill-max"
+            value={econ.refillMaxPerMonth}
+            min={0}
+            max={MAX_ADMIN_COUNT}
+            onCommit={(v) => updateEconomy({ refillMaxPerMonth: v })}
+          />
+          <p
+            data-testid="admin-enemy-econ-refill-max-ex"
+            className="text-[11px] font-mono-nums text-emerald-300 leading-snug break-words"
+          >
+            {econ.refillMaxPerMonth <= 0
+              ? t('admin.nation.enemyEconomy.refillMaxUnlimitedEx')
+              : t('admin.nation.enemyEconomy.refillMaxLimitedEx', {
+                  max: formatNum(econ.refillMaxPerMonth, lang, 0),
+                })}
+          </p>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1.5 min-w-0 block">
+          <span className="text-[11px] font-semibold text-slate-200 block">
+            {t('admin.nation.enemyEconomy.supplyBuyBelow')}
+          </span>
+          <LiveNumberInput
+            testId="admin-enemy-econ-supply-below"
+            value={econ.supplyBuyBelow}
+            min={0}
+            max={100}
+            onCommit={(v) => updateEconomy({ supplyBuyBelow: v })}
+          />
+          <p
+            data-testid="admin-enemy-econ-supply-below-ex"
+            className="text-[11px] font-mono-nums text-emerald-300 leading-snug break-words"
+          >
+            {t('admin.nation.enemyEconomy.supplyBuyBelowEx', {
+              pct: formatNum(econ.supplyBuyBelow, lang, 0),
+            })}
+          </p>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1.5 min-w-0 block">
+          <span className="text-[11px] font-semibold text-slate-200 block">
+            {t('admin.nation.enemyEconomy.marchDaysPerHop')}
+          </span>
+          <LiveNumberInput
+            testId="admin-enemy-econ-march-days"
+            value={marchDays}
+            min={0}
+            max={MAX_ADMIN_COUNT}
+            onCommit={updateMarchDays}
+          />
+          <p
+            data-testid="admin-enemy-econ-march-days-ex"
+            className="text-[11px] font-mono-nums text-emerald-300 leading-snug break-words"
+          >
+            {marchDays <= 0
+              ? t('admin.nation.enemyEconomy.marchInstantEx')
+              : t('admin.nation.enemyEconomy.marchDaysEx', {
+                  days: formatNum(marchDays * 2, lang, 0),
+                })}
+          </p>
+        </label>
+      </div>
+
+      {/* Reserve % by doctrine */}
+      <div className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-2 min-w-0">
+        <div>
+          <div className="text-xs font-semibold text-slate-100">
+            {t('admin.nation.enemyEconomy.reserveTitle')}
+          </div>
+          <p className="text-[11px] text-slate-400 leading-snug">
+            {t('admin.nation.enemyEconomy.reserveNote')}
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          {ENEMY_ECONOMY_DOCTRINE_KEYS.map((key) => {
+            const pct = econ.reservePctByDoctrine[key];
+            const spendable = Math.max(
+              0,
+              50000 - Math.floor((50000 * pct) / 100)
+            );
+            return (
+              <label key={key} className="space-y-1 min-w-0 block">
+                <span className="text-[11px] font-medium text-slate-200 block">
+                  {t(
+                    `admin.nation.enemyEconomy.reserve.${key}` as TranslationKey
+                  )}
+                </span>
+                <LiveNumberInput
+                  testId={`admin-enemy-econ-reserve-${key}`}
+                  value={pct}
+                  min={0}
+                  max={100}
+                  onCommit={(v) =>
+                    updateEconomy({
+                      reservePctByDoctrine: {
+                        ...econ.reservePctByDoctrine,
+                        [key]: v,
+                      },
+                    })
+                  }
+                />
+                <p
+                  data-testid={`admin-enemy-econ-reserve-${key}-ex`}
+                  className="text-[11px] font-mono-nums text-rose-300 leading-snug break-words"
+                >
+                  {t('admin.nation.enemyEconomy.reserveEx', {
+                    pct: formatNum(pct, lang, 0),
+                    spendable: formatNum(spendable, lang, 0),
+                  })}
+                </p>
+              </label>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="flex justify-end">
+        <button
+          type="button"
+          data-testid="admin-enemy-econ-reset"
+          onClick={handleReset}
+          className="min-h-[36px] px-3 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-xs font-medium text-slate-200 inline-flex items-center gap-1.5 cursor-pointer"
+        >
+          <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+          <span>{t('admin.nation.enemyEconomy.resetBtn')}</span>
+        </button>
       </div>
     </div>
   );

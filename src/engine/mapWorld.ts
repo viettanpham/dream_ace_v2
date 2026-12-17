@@ -45,6 +45,7 @@ import {
 } from './monthlyEconomy';
 import {
   applyMonthlyBaseEconomy,
+  applyMonthlyEnemyEconomy,
   computeBaseLifeMonthlyCredits,
   computeBaseLifeMonthlyWarPoints,
   computeBaseMonthlyUpkeep,
@@ -746,6 +747,19 @@ export function advanceCampaignMonth(
         baseSiegeCfg
       );
       nextPilotEcon = polRes.pilot;
+    }
+    const foeEconRes = applyMonthlyEnemyEconomy(
+      nextPilotEcon,
+      preTickBaseStates,
+      nextMonth,
+      econWorldDay,
+      resolvedLifeCfg,
+      nationCfg,
+      allNodes,
+      nationBuffsCfg
+    );
+    if (foeEconRes.changed) {
+      nextPilotEcon = foeEconRes.pilot;
     }
     if (nationCfg?.switches?.enemyLeaders) {
       const foeRes = runMonthlyEnemyFactionTick(

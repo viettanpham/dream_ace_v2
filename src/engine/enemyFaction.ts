@@ -13,6 +13,8 @@ import type {
   BaseRuntimeState,
   BaseSiegeConfig,
   BattleKind,
+  EnemyDoctrineReserveKey,
+  EnemyFundLedgerEntry,
   EnemyLeaderHistoryEntry,
   EnemyLeaderHistoryReason,
   IntelFeatureKey,
@@ -63,6 +65,7 @@ import {
 export { INTEL_FEATURE_KEYS };
 
 export const ENEMY_FACTION_HISTORY_CAP = 20;
+export const ENEMY_FUND_LEDGER_CAP = 20;
 const ENEMY_LEADER_NEWS_SECTOR_ID = 'enemy_hq';
 const INITIAL_OWNER_THREAT_FALLBACK = 25;
 
@@ -372,6 +375,44 @@ export function sanitizePilotEnemyFaction(
       ? Math.max(0, Math.round(src.treasuryCr))
       : undefined;
 
+  const fund =
+    typeof src.fund === 'number' && Number.isFinite(src.fund)
+      ? Math.max(0, Math.round(src.fund))
+      : undefined;
+
+  let fundLedger: EnemyFundLedgerEntry[] | undefined;
+  if (Array.isArray(src.fundLedger)) {
+    const cleanLedger: EnemyFundLedgerEntry[] = [];
+    for (const item of src.fundLedger) {
+      if (!item || typeof item !== 'object') continue;
+      const row = item as Partial<EnemyFundLedgerEntry>;
+      if (typeof row.month !== 'number' || !Number.isFinite(row.month)) continue;
+      cleanLedger.push({
+        month: Math.max(0, Math.floor(row.month)),
+        income:
+          typeof row.income === 'number' && Number.isFinite(row.income)
+            ? Math.max(0, Math.round(row.income))
+            : 0,
+        upkeep:
+          typeof row.upkeep === 'number' && Number.isFinite(row.upkeep)
+            ? Math.max(0, Math.round(row.upkeep))
+            : 0,
+        spent:
+          typeof row.spent === 'number' && Number.isFinite(row.spent)
+            ? Math.max(0, Math.round(row.spent))
+            : 0,
+        subsidy:
+          typeof row.subsidy === 'number' && Number.isFinite(row.subsidy)
+            ? Math.max(0, Math.round(row.subsidy))
+            : 0,
+      });
+    }
+    fundLedger =
+      cleanLedger.length > ENEMY_FUND_LEDGER_CAP
+        ? cleanLedger.slice(cleanLedger.length - ENEMY_FUND_LEDGER_CAP)
+        : cleanLedger;
+  }
+
   const policies = sanitizePilotEnemyPolicies(src.policies, nationCfg);
 
   return {
@@ -385,6 +426,8 @@ export function sanitizePilotEnemyFaction(
     startAlliedCount,
     history,
     ...(leaderIntelUntil !== undefined ? { leaderIntelUntil } : {}),
+    ...(fund !== undefined ? { fund } : {}),
+    ...(fundLedger !== undefined ? { fundLedger } : {}),
     ...(fundCr !== undefined ? { fundCr } : {}),
     ...(fundWp !== undefined ? { fundWp } : {}),
     ...(treasuryCr !== undefined ? { treasuryCr } : {}),
@@ -522,6 +565,70 @@ export function getActiveEnemyLeaderId(
   return isValidEnemyLeaderId(id) ? id.trim() : null;
 }
 
+const LEADER_DOCTRINE_RESERVE_MAP: Record<string, EnemyDoctrineReserveKey> = {
+  'l1-varnus': 'hieu_chien',
+  'l2-seraphine': 'phong_thu',
+  'l3-morgana': 'kinh_te',
+  'l4-evangeline': 'can_bang',
+};
+
+/**
+ * Maps an enemy leader roster ID to its economy reserve doctrine key.
+ */
+export function getEnemyLeaderDoctrineKey(
+  leaderId: string | null | undefined
+): EnemyDoctrineReserveKey {
+  if (!leaderId) return 'can_bang';
+  return LEADER_DOCTRINE_RESERVE_MAP[leaderId.trim()] ?? 'can_bang';
+}
+
+/**
+ * Returns the active enemy reserve percentage (0..100).
+ * Uses the active leader's doctrine row; if enemy policy `tong_dong_vien`
+ * (Tổng động viên) is active, subtracts 10 percentage points (floor 0).
+ */
+export function getEnemyEconomyReservePct(
+  pilot: Pick<PilotAccount, 'enemyFaction'>,
+  rawNationCfg?: Partial<NationConfig> | null
+): number {
+  const nationCfg = sanitizeNationConfig(rawNationCfg);
+  const econ = nationCfg.enemy.economy;
+  const leaderId = getActiveEnemyLeaderId(pilot, nationCfg);
+  const key = getEnemyLeaderDoctrineKey(leaderId);
+  const basePct = econ?.reservePctByDoctrine?.[key] ?? 20;
+  const policies = pilot.enemyFaction?.policies;
+  const hasTotalMob =
+    Boolean(policies?.posture?.includes('tong_dong_vien')) ||
+    Boolean(policies?.domestic?.includes('tong_dong_vien'));
+  return clamp(Math.round(basePct - (hasTotalMob ? 10 : 0)), 0, 100);
+}
+
+/**
+ * Returns the active enemy leader's doctrine `incomePct` bonus (e.g. Morgana +15).
+ */
+export function getEnemyDoctrineIncomePct(
+  pilot: Pick<PilotAccount, 'enemyFaction'>,
+  rawNationCfg?: Partial<NationConfig> | null
+): number {
+  const nationCfg = sanitizeNationConfig(rawNationCfg);
+  const leaderId = getActiveEnemyLeaderId(pilot, nationCfg);
+  if (!leaderId) return 0;
+  const effects = nationCfg.enemy.doctrines[leaderId];
+  if (!Array.isArray(effects)) return 0;
+  let total = 0;
+  for (const eff of effects) {
+    if (
+      eff &&
+      eff.key === 'incomePct' &&
+      typeof eff.value === 'number' &&
+      Number.isFinite(eff.value)
+    ) {
+      total += eff.value;
+    }
+  }
+  return total;
+}
+
 /**
  * ITEM 2: Base-effect provider `'doctrine'`.
  * Applies the active enemy leader's doctrine rows (`src: 'doctrine:<id>'`)
@@ -626,7 +733,8 @@ export function computeFactionApprovals(
   enemyFaction: Pick<
     PilotEnemyFactionState,
     'startHostileCount' | 'startAlliedCount'
-  >,
+  > &
+    Partial<Pick<PilotEnemyFactionState, 'fund'>>,
   rawNationCfg?: Partial<NationConfig> | null
 ): DualApprovalResult {
   const nationCfg = sanitizeNationConfig(rawNationCfg);
@@ -666,13 +774,21 @@ export function computeFactionApprovals(
 
   const startHostile = Math.max(0, Math.floor(enemyFaction.startHostileCount));
   const startAllied = Math.max(0, Math.floor(enemyFaction.startAlliedCount));
+  const healthyAmount = enemyCfg.fundHealthyAmount;
 
   const enemyAvgThreat =
     hostileCount > 0 ? hostileThreatSum / hostileCount : 100;
   const enemyCalm = clamp(100 - enemyAvgThreat, 0, 100);
   const enemyWar = clamp(50 + 10 * (hostileCount - startHostile), 0, 100);
-  const enemyFund =
-    startHostile > 0
+  const useEnemyEconomyFund =
+    Boolean(enemyCfg.economy?.enabled) &&
+    typeof enemyFaction.fund === 'number' &&
+    Number.isFinite(enemyFaction.fund);
+  const enemyFund = useEnemyEconomyFund
+    ? healthyAmount > 0
+      ? clamp((100 * Math.max(0, enemyFaction.fund!)) / healthyAmount, 0, 100)
+      : 100
+    : startHostile > 0
       ? clamp((100 * hostileCount) / startHostile, 0, 100)
       : hostileCount > 0
         ? 100
@@ -687,7 +803,6 @@ export function computeFactionApprovals(
   const vssAvgThreat = alliedCount > 0 ? alliedThreatSum / alliedCount : 100;
   const vssCalm = clamp(100 - vssAvgThreat, 0, 100);
   const vssWar = clamp(50 + 10 * (alliedCount - startAllied), 0, 100);
-  const healthyAmount = enemyCfg.fundHealthyAmount;
   const nationFund = Math.max(0, Number(pilot.nationFund ?? 0) || 0);
   const vssFund =
     healthyAmount > 0 ? clamp((100 * nationFund) / healthyAmount, 0, 100) : 100;

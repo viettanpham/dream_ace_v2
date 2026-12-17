@@ -96,6 +96,7 @@ import {
 } from '../engine/autoEquip';
 import {
   applyBattleFund,
+  applyEnemyBattleFund,
   applyExchangeNationWp,
 } from '../engine/battleFund';
 import {
@@ -260,6 +261,7 @@ import {
 import {
   type BattleOptionReasonKey,
   getBattleOptions,
+  getSectorFaction,
   isVisible,
   mergeVisibleUnlockedSectors,
   pickDefaultBattle,
@@ -1771,6 +1773,25 @@ function finalizeBattleOutcome(
     state.adminConfig,
     Math.random
   );
+  const pilotAfterBattleFund =
+    !won &&
+    ((battleKind === 'assault' &&
+      getSectorFaction(battleFundRes.pilot, battle.sectorId) === 'hostile') ||
+      battleKind === 'defend')
+      ? applyEnemyBattleFund(
+          battleFundRes.pilot,
+          {
+            sectorId: battle.sectorId,
+            kind: battleKind,
+            valueCr: rewards.fullVictoryCredits,
+            valueWp: rewards.fullVictoryWp,
+            won: true,
+            retreated: false,
+          },
+          state.adminConfig,
+          Math.random
+        ).pilot
+      : battleFundRes.pilot;
   const ourBattleGearCount = Math.max(
     1,
     updatedUnits.filter(
@@ -1779,7 +1800,7 @@ function finalizeBattleOutcome(
   );
   const baseLifeSanitized = sanitizeBaseLifeConfig(state.adminConfig.baseLife);
   const pilotAfterLifeBattle = applyPostBattleGarrisonConsequences(
-    battleFundRes.pilot,
+    pilotAfterBattleFund,
     updatedUnits,
     battle.sectorId,
     battleKind,
@@ -4124,7 +4145,8 @@ export const useGameStore = create<GameStoreState>()(
           sectorId,
           payer,
           state.adminConfig.baseLife,
-          state.adminConfig.nationBuffs
+          state.adminConfig.nationBuffs,
+          state.adminConfig.travel
         );
         if (res.ok && res.pilot) {
           soundFx.playConfirm();

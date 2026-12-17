@@ -18,6 +18,7 @@ import {
   sanitizeBaseLifeConfig,
 } from './baseLifeConfig';
 import { getEffectiveBaseTier } from './baseBuildingsEngine';
+import { initEnemyFactionState } from './enemyFaction';
 import { getSectorFaction, neighbours } from './frontline';
 import { DEFAULT_NATION_CONFIG, sanitizeNationConfig } from './nationConfig';
 import { appendNationLedger } from './nationInbox';
@@ -36,29 +37,11 @@ export interface ApplyBattleFundResult {
   summary?: BattleFundSummary;
 }
 
-/**
- * Resolves which allied base receives battle-fund payouts after post-battle
- * consequences:
- * 1) `sectorId` itself if allied
- * 2) Otherwise the allied neighbour with highest `life.tier`, then highest
- *    map `baseLevel`, then deterministic ascending `id`
- * 3) `null` if no allied neighbour exists
- */
-export function getBattleFundReceiver(
+function sortReceiverCandidates(
   pilot: Pick<PilotAccount, 'baseStates'>,
-  sectorId: string
-): string | null {
-  if (!sectorId) return null;
-  if (getSectorFaction(pilot, sectorId) === 'allied') {
-    return sectorId;
-  }
-
-  const alliedNeighbours = neighbours(sectorId).filter(
-    (nid) => getSectorFaction(pilot, nid) === 'allied'
-  );
-  if (alliedNeighbours.length === 0) return null;
-
-  alliedNeighbours.sort((a, b) => {
+  candidates: string[]
+): string[] {
+  return [...candidates].sort((a, b) => {
     const lifeA = pilot.baseStates?.[a]?.life;
     const lifeB = pilot.baseStates?.[b]?.life;
     const tierA = lifeA ? getEffectiveBaseTier(lifeA) : 0;
@@ -71,8 +54,61 @@ export function getBattleFundReceiver(
 
     return a.localeCompare(b);
   });
+}
 
-  return alliedNeighbours[0];
+/**
+ * Resolves which base of `faction` receives battle-fund payouts after post-battle
+ * consequences:
+ * 1) `sectorId` itself if owned by `faction`
+ * 2) Otherwise the direct neighbour of `faction` with highest `life.tier`, then
+ *    highest map `baseLevel`, then deterministic ascending `id`
+ * 3) For `faction === 'hostile'`, falls back to BFS nearest hostile base on the map
+ *    (so enemy raid victories always credit the nearest hostile base)
+ * 4) `null` if no matching base exists
+ */
+export function getBattleFundReceiver(
+  pilot: Pick<PilotAccount, 'baseStates'>,
+  sectorId: string,
+  faction: 'allied' | 'hostile' = 'allied'
+): string | null {
+  if (!sectorId) return null;
+  if (getSectorFaction(pilot, sectorId) === faction) {
+    return sectorId;
+  }
+
+  const directMatches = neighbours(sectorId).filter(
+    (nid) => getSectorFaction(pilot, nid) === faction
+  );
+  if (directMatches.length > 0) {
+    return sortReceiverCandidates(pilot, directMatches)[0];
+  }
+
+  if (faction !== 'hostile') return null;
+
+  // BFS nearest hostile base by map hop distance
+  const visited = new Set<string>([sectorId]);
+  let frontier: string[] = [sectorId];
+  while (frontier.length > 0) {
+    const nextFrontier: string[] = [];
+    const foundAtLayer: string[] = [];
+    for (const u of frontier) {
+      for (const nb of neighbours(u)) {
+        if (visited.has(nb)) continue;
+        visited.add(nb);
+        if (getSectorFaction(pilot, nb) === faction) {
+          foundAtLayer.push(nb);
+        } else {
+          nextFrontier.push(nb);
+        }
+      }
+    }
+    if (foundAtLayer.length > 0) {
+      return sortReceiverCandidates(pilot, foundAtLayer)[0];
+    }
+    frontier = nextFrontier;
+  }
+
+  return null;
 }
 
 /**
@@ -254,6 +290,166 @@ export function applyBattleFund(
 
   return {
     pilot: nextPilot,
+    summary: {
+      sectorId: summarySectorId,
+      cr: baseCr,
+      wp: baseWp,
+      taxCr,
+      taxWp,
+      capped,
+    },
+  };
+}
+
+/**
+ * FOE-ECON-1 ITEM 4: Mirror of `applyBattleFund` for hostile battle victories
+ * (failed player assault on a hostile base, or enemy victory in a raid/defend).
+ * Credits the nearest hostile base (`life.fund` + `life.fundWp`) and enemy
+ * nation treasury (`enemyFaction.fund`) using the exact same share/tax/cap rules.
+ */
+export function applyEnemyBattleFund(
+  pilot: PilotAccount,
+  input: ApplyBattleFundInput,
+  adminCfg?: Pick<AdminConfig, 'nation' | 'baseLife'> | null,
+  rng: () => number = Math.random
+): ApplyBattleFundResult {
+  const nationCfg = sanitizeNationConfig(adminCfg?.nation);
+  const baseLifeCfg = sanitizeBaseLifeConfig(adminCfg?.baseLife);
+  const enemyEcon = nationCfg.enemy.economy;
+
+  if (
+    !nationCfg.switches.battleFund ||
+    !baseLifeCfg.switches.economy ||
+    !enemyEcon?.enabled ||
+    !enemyEcon.battleFundEnabled ||
+    !input.won ||
+    input.retreated
+  ) {
+    return { pilot };
+  }
+
+  const bfCfg = nationCfg.battleFund;
+  const share = bfCfg.shareByKind[input.kind] ?? bfCfg.shareByKind.assault;
+  const safeValCr =
+    typeof input.valueCr === 'number' && Number.isFinite(input.valueCr)
+      ? Math.max(0, input.valueCr)
+      : 0;
+  const safeValWp =
+    typeof input.valueWp === 'number' && Number.isFinite(input.valueWp)
+      ? Math.max(0, input.valueWp)
+      : 0;
+
+  const crPct =
+    share.crMin === share.crMax
+      ? share.crMin
+      : share.crMin + clampUnitRng(rng) * (share.crMax - share.crMin);
+  const wpPct =
+    share.wpMin === share.wpMax
+      ? share.wpMin
+      : share.wpMin + clampUnitRng(rng) * (share.wpMax - share.wpMin);
+
+  const rawCr = Math.round(safeValCr * (crPct / 100));
+  const rawWp = Math.round(safeValWp * (wpPct / 100));
+
+  const currentMonth = Math.max(1, Math.floor(pilot.campaignMonth || 1));
+
+  const receiverId = getBattleFundReceiver(pilot, input.sectorId, 'hostile');
+  const receiverBase: BaseRuntimeState | undefined = receiverId
+    ? pilot.baseStates?.[receiverId]
+    : undefined;
+  const receiverLife: BaseLifeState | undefined = receiverBase?.life;
+
+  let baseCr = 0;
+  let baseWp = 0;
+  let taxCr = 0;
+  let taxWp = 0;
+  let capped = false;
+  let summarySectorId: string | null = null;
+  let nextBaseStates = pilot.baseStates;
+
+  if (receiverId && receiverBase && receiverLife) {
+    const prevBm = receiverLife.battleMonth;
+    const bm =
+      prevBm && prevBm.month === currentMonth
+        ? prevBm
+        : { month: currentMonth, cr: 0, wp: 0, n: 0 };
+
+    const capCr = bfCfg.capCrPerBaseMonth;
+    const capWp = bfCfg.capWpPerBaseMonth;
+    const paidCr =
+      capCr > 0 ? Math.min(rawCr, Math.max(0, capCr - bm.cr)) : rawCr;
+    const paidWp =
+      capWp > 0 ? Math.min(rawWp, Math.max(0, capWp - bm.wp)) : rawWp;
+    capped = (capCr > 0 && paidCr < rawCr) || (capWp > 0 && paidWp < rawWp);
+
+    taxCr = Math.round(paidCr * (bfCfg.taxCrPct / 100));
+    taxWp = Math.round(paidWp * (bfCfg.taxWpPct / 100));
+    baseCr = paidCr - taxCr;
+    baseWp = paidWp - taxWp;
+    summarySectorId = receiverId;
+
+    const nextLife: BaseLifeState = {
+      ...receiverLife,
+      fund: receiverLife.fund + baseCr,
+      fundWp: (receiverLife.fundWp ?? 0) + baseWp,
+      battleMonth: {
+        month: currentMonth,
+        cr: bm.cr + paidCr,
+        wp: bm.wp + paidWp,
+        n: bm.n + 1,
+      },
+    };
+    nextBaseStates = {
+      ...pilot.baseStates,
+      [receiverId]: {
+        ...receiverBase,
+        life: nextLife,
+      },
+    };
+  } else {
+    taxCr = rawCr;
+    taxWp = rawWp;
+    baseCr = 0;
+    baseWp = 0;
+    capped = false;
+    summarySectorId = null;
+  }
+
+  let nextEnemyFaction = pilot.enemyFaction;
+  if (taxCr !== 0 || taxWp !== 0) {
+    const baseFoe =
+      pilot.enemyFaction ??
+      initEnemyFactionState({
+        seed: pilot.name || 'DEFAULT_WORLD',
+        baseStates: nextBaseStates,
+        nationCfg,
+        month: currentMonth,
+      });
+    const prevFund = Math.max(
+      0,
+      Math.round(baseFoe.fund ?? baseFoe.fundCr ?? 0)
+    );
+    const updatedFund = Math.max(0, Math.round(prevFund + taxCr));
+    const updatedWp =
+      taxWp !== 0
+        ? Math.max(0, Math.round((baseFoe.fundWp ?? 0) + taxWp))
+        : baseFoe.fundWp;
+    nextEnemyFaction = {
+      ...baseFoe,
+      fund: updatedFund,
+      ...(baseFoe.fundCr !== undefined ? { fundCr: updatedFund } : {}),
+      ...(updatedWp !== undefined ? { fundWp: updatedWp } : {}),
+    };
+  }
+
+  return {
+    pilot: {
+      ...pilot,
+      baseStates: nextBaseStates,
+      ...(nextEnemyFaction !== undefined
+        ? { enemyFaction: nextEnemyFaction }
+        : {}),
+    },
     summary: {
       sectorId: summarySectorId,
       cr: baseCr,

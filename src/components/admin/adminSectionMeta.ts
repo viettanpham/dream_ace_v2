@@ -1081,6 +1081,13 @@ export const ADMIN_SECTION_META: Record<string, AdminSectionMetaEntry> = {
     titleKey: 'admin.nationSection.enemyDoctrines.title',
     descKey: 'admin.nationSection.enemyDoctrines.desc',
   },
+  'nation-enemy-economy': {
+    icon: Coins,
+    group: 'nation-enemy',
+    tab: 'nation',
+    titleKey: 'admin.nationSection.enemyEconomy.title',
+    descKey: 'admin.nationSection.enemyEconomy.desc',
+  },
   'nation-enemy-intel': {
     icon: Eye,
     group: 'nation-enemy',

@@ -8215,6 +8215,43 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'baseScreen.forces.summaryMoreGear': '{count} GEAR khác',
   'baseScreen.forces.summaryMoreEmpty': '{count} chỗ trống',
   'baseScreen.forces.summaryPrefix': '… và {details}',
+
+  // FOE-ECON-1: Kinh tế phe địch
+  'admin.nationSection.enemyEconomy.title': 'Kinh tế phe địch',
+  'admin.nationSection.enemyEconomy.desc':
+    'Thu nhập căn cứ địch, phí duy trì, dự trữ theo học thuyết, tự tuyển đồn trú, tiếp tế và ngày hành quân tuyển mới',
+  'admin.nation.enemyEconomy.enabled': 'Bật kinh tế phe địch',
+  'admin.nation.enemyEconomy.enabledHint':
+    'Tắt = căn cứ địch giữ nguyên như trước (không thu nhập/duy trì/chi tiêu tự động).',
+  'admin.nation.enemyEconomy.battleFundEnabled': 'Thưởng quỹ trận cho phe địch',
+  'admin.nation.enemyEconomy.battleFundHint':
+    'Khi phe địch thắng phòng thủ hoặc đánh thắng cuộc đột kích, căn cứ địch gần nhất nhận quỹ trận.',
+  'admin.nation.enemyEconomy.incomeMultPct': 'Hệ số thu nhập phe địch (%)',
+  'admin.nation.enemyEconomy.incomeMultEx':
+    'Căn cứ địch thu 1.000 CR/tháng × {pct}% → {base} quỹ căn cứ, {nation} ngân khố địch',
+  'admin.nation.enemyEconomy.reserveTitle': 'Dự trữ ngân khố theo học thuyết lãnh đạo (%)',
+  'admin.nation.enemyEconomy.reserveNote':
+    'Chính sách Tổng động viên trừ thêm 10 điểm % khi đang bật (tối thiểu 0%).',
+  'admin.nation.enemyEconomy.reserve.hieu_chien': 'Hiếu chiến (Varnus)',
+  'admin.nation.enemyEconomy.reserve.phong_thu': 'Phòng thủ (Seraphine)',
+  'admin.nation.enemyEconomy.reserve.kinh_te': 'Kinh tế (Morgana)',
+  'admin.nation.enemyEconomy.reserve.can_bang': 'Cân bằng (Evangeline)',
+  'admin.nation.enemyEconomy.reserveEx':
+    'Giữ dự trữ {pct}%: ngân khố 50.000 thì chỉ chi tới {spendable}',
+  'admin.nation.enemyEconomy.refillMaxPerMonth': 'Tối đa tuyển đồn trú / căn cứ / tháng',
+  'admin.nation.enemyEconomy.refillMaxUnlimitedEx':
+    '0 = không giới hạn (tuyển tối đa tới trần nếu còn quỹ và dân)',
+  'admin.nation.enemyEconomy.refillMaxLimitedEx':
+    'Mỗi căn cứ địch tuyển tối đa {max} GEAR đồn trú mỗi tháng',
+  'admin.nation.enemyEconomy.supplyBuyBelow': 'Mua tiếp tế khi dưới (%)',
+  'admin.nation.enemyEconomy.supplyBuyBelowEx':
+    'Khi tiếp tế dưới {pct}%, căn cứ địch mua từng gói +10 cho tới ≥ {pct}%',
+  'admin.nation.enemyEconomy.marchDaysPerHop': 'Ngày hành quân mỗi bước (tuyển mới, cả 2 phe)',
+  'admin.nation.enemyEconomy.marchInstantEx':
+    '0 = GEAR tuyển mới sẵn sàng ngay lập tức tại mọi căn cứ',
+  'admin.nation.enemyEconomy.marchDaysEx':
+    'Căn cứ cách Thủ đô 2 bước: GEAR tuyển mới đến sau {days} ngày (Thủ đô sẵn sàng ngay)',
+  'admin.nation.enemyEconomy.resetBtn': 'Đặt lại mặc định',
 };
 
 

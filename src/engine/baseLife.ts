@@ -50,7 +50,10 @@ import {
   computeBaseSiegePctForHistory,
   resolveClashesForDay,
 } from './baseClashes';
-import { tryAutoRefillBaseGarrison } from './baseEconomy';
+import {
+  computeRecruitTravelDays,
+  tryAutoRefillBaseGarrison,
+} from './baseEconomy';
 import {
   refreshBaseEffects,
   sanitizeBaseEffectRows,
@@ -1961,6 +1964,16 @@ export function runLifeUpdate(
       faction === 'allied'
         ? getSupportRecruitCostPct(pilot, 'allied', fullAdminConfig?.nationBuffs)
         : 0;
+    const autoRefillTravelDays =
+      faction === 'allied'
+        ? computeRecruitTravelDays(
+            initialized,
+            node.id,
+            'allied',
+            cfg,
+            fullAdminConfig?.travel
+          )
+        : 0;
     const interimLife = tryAutoRefillBaseGarrison(
       grownLife,
       node.baseType,
@@ -1968,7 +1981,8 @@ export function runLifeUpdate(
       safeDay,
       cfg,
       supportRecruitPct,
-      fullAdminConfig?.nationBuffs
+      fullAdminConfig?.nationBuffs,
+      autoRefillTravelDays
     );
 
     // 4. Security score (only when switches.security is ON)

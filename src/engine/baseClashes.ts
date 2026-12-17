@@ -21,6 +21,7 @@ import {
   rollTangVienExtraGear,
 } from './baseBuffs';
 import { applyBaseOwnerChange } from './baseCapture';
+import { applyEnemyBattleFund } from './battleFund';
 import { recordCapitalDefenceBattle } from './nationBuffs';
 import { DEFAULT_BASE_LIFE_CONFIG } from './baseLifeConfig';
 import { getBaseModifiers } from './baseModifiers';
@@ -35,6 +36,7 @@ import { getBaseTypeRow } from './baseTypes';
 import { getSectorFaction, neighbours } from './frontline';
 import { allocateSparesAcrossGroups } from './gearRecovery';
 import type { RaidStrikeResult } from './mapWorld';
+import { sanitizeNationConfig } from './nationConfig';
 import { getPolicyEffectSum } from './nationPolicies';
 
 export interface FrontierPair {
@@ -757,6 +759,29 @@ export function resolveClashesForDay(
               resolvedBaseBuffsCfg
             )
           );
+        }
+      }
+
+      const foeBattleFundRes = applyEnemyBattleFund(
+        { ...workingPilot, baseStates: nextBaseStates },
+        {
+          sectorId: node.id,
+          kind: 'defend',
+          valueCr: Math.max(0, node.monthlyCredits),
+          valueWp: Math.max(0, node.monthlyWarPoints),
+          won: true,
+          retreated: false,
+        },
+        { nation: sanitizeNationConfig(nationCfg), baseLife: cfg },
+        () => 0.5
+      );
+      if (foeBattleFundRes.summary) {
+        Object.assign(nextBaseStates, foeBattleFundRes.pilot.baseStates);
+        if (foeBattleFundRes.pilot.enemyFaction) {
+          workingPilot = {
+            ...workingPilot,
+            enemyFaction: foeBattleFundRes.pilot.enemyFaction,
+          };
         }
       }
 

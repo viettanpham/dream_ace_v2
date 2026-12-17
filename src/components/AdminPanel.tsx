@@ -74,6 +74,7 @@ import {
   NationCouncilBlock,
   NationEnemyBlock,
   NationEnemyDoctrinesBlock,
+  NationEnemyEconomyBlock,
   NationEnemyIntelBlock,
   NationHrBlock,
   NationInboxAutoBlock,
@@ -6383,6 +6384,14 @@ export function AdminPanel() {
                   description={t('admin.nationSection.enemyDoctrines.desc')}
                 >
                   <NationEnemyDoctrinesBlock onFlash={flash} />
+                </AdminSection>
+
+                <AdminSection
+                  id="nation-enemy-economy"
+                  title={t('admin.nationSection.enemyEconomy.title')}
+                  description={t('admin.nationSection.enemyEconomy.desc')}
+                >
+                  <NationEnemyEconomyBlock onFlash={flash} />
                 </AdminSection>
 
                 <AdminSection
