@@ -1756,3 +1756,8 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/components/__tests__/supplyLoadoutBarCsUi.test.tsx — GEAR-UX-2 updated Test 1 assertion from `'Sửa chữa T1'` to `'Sửa chữa'` + `supply-tier-badge-desktop-0` `'T1'`
 - src/components/__tests__/gearPaperDollU2c1.test.tsx — GEAR-UX-2 updated Test 2 desktop rail order to 4+3 equipment slots + `gear-ext-locked-collapsed` (phone 12 slots unchanged)
 - src/components/__tests__/gearUx2.test.tsx — GEAR-UX-2 NEW 4 tests covering `SupplyLoadoutBar`, `GearSocketRow`, `GearSlotTile`, collapsed desktop Ext 1-5 tile, and center-column `gear-stats-bar` placement
+- src/components/GarageView.tsx — CHAR-STATS-1 rebuilt derived combat stats panel into collapsible compact grouped slim rows (`Sinh tồn`, `Tấn công`, `Năng lượng và tốc độ`, conditional `Bị động`), 16px frameless catalog icons via `DerivedStatIcon`, 3-col desktop / 2-col phone (`garage-derived-toggle`, `garage-derived-panel`)
+- src/i18n/vi.ts — CHAR-STATS-1 renamed `derived.speed` to `Tốc độ đi (speed)` and added `derived.group.*` + missing `derived.*` stat labels
+- src/i18n/en.ts — CHAR-STATS-1 renamed `derived.speed` to `Move speed (speed)` and added `derived.group.*` + missing `derived.*` stat labels
+- src/components/__tests__/gearRadarRad1b.test.tsx — CHAR-STATS-1 updated Test 3 `garage-derived-accuracy` unequipped assertion from `null` to `'Chính xác' + '0%'`
+- src/components/__tests__/charStats1.test.tsx — CHAR-STATS-1 NEW 3 tests covering `Tốc độ đi (speed)`/`Move speed (speed)`, grouped layout & phone collapse, and 0-value passive row hiding

@@ -129,7 +129,11 @@ describe('TASK RAD1b — GEAR live Radar tile + Accuracy / Stealth UI text', () 
     act(() => {
       root!.render(createElement(GarageView));
     });
-    expect(container!.querySelector('[data-testid="garage-derived-accuracy"]')).toBeNull();
+    const baseGarageAcc = container!.querySelector(
+      '[data-testid="garage-derived-accuracy"]'
+    );
+    expect(baseGarageAcc?.textContent).toContain('Chính xác');
+    expect(baseGarageAcc?.textContent).toContain('0%');
     expect(container!.querySelector('[data-testid="garage-stealth-detect-chip"]')).toBeNull();
 
     const hunter = generateItemInstance(
