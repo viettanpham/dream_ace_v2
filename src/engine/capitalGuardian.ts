@@ -11,6 +11,7 @@ import type {
   CombatLogEntry,
   CombatSide,
   CombatUnit,
+  Language,
   PilotAccount,
   PilotCapitalGuardianState,
   SectorDefinition,
@@ -76,7 +77,7 @@ export const DEFAULT_CAPITAL_GUARDIAN_OVERLORD_STEPS: readonly CapitalGuardianOv
     },
   ];
 
-export const DEFAULT_CAPITAL_GUARDIAN_MODE_TEXTS: Record<
+export const OLD_CAPITAL_GUARDIAN_MODE_TEXTS: Record<
   CapitalGuardianOverlordModeId,
   CapitalGuardianModeText
 > = {
@@ -91,6 +92,24 @@ export const DEFAULT_CAPITAL_GUARDIAN_MODE_TEXTS: Record<
   god: {
     vi: 'GOD MODE: ánh sáng trắng thiên thần, Thủ hộ bước vào trận chiến cuối cùng.',
     en: 'GOD MODE: angelic white light surrounds the Guardian entering its final battle.',
+  },
+};
+
+export const DEFAULT_CAPITAL_GUARDIAN_MODE_TEXTS: Record<
+  CapitalGuardianOverlordModeId,
+  CapitalGuardianModeText
+> = {
+  silver: {
+    vi: 'Chế độ SILVER: tàu Thủ hộ được bọc một lớp năng lượng sáng và sắc như bạc... Nhìn rất đẹp, nhưng là vẻ đẹp đến nao lòng giữa cảnh thủ đô đang bị công phá...',
+    en: 'SILVER mode: the guardian ship is wrapped in a bright, razor-sharp layer of silver-like energy... A beautiful sight, a heartbreaking beauty while the capital is under assault...',
+  },
+  golden: {
+    vi: 'Chế độ GOLDEN: tàu Thủ hộ đã bị thiệt hại rất nặng nề, tuy nhiên đã đủ thời gian để các power core chạy hết công suất. Lớp năng lượng bảo vệ ngoài tàu chuyển từ màu bạc sang ánh vàng rực rỡ như ánh sáng bầu trời... Năng lượng cấp cho vũ khí và động cơ tăng mạnh... Các chiến binh, hãy cùng sát cánh với ta — Thủ hộ {nation}!',
+    en: 'GOLDEN mode: the guardian ship has taken heavy damage, but the power cores have had time to reach full output. The protective energy layer shifts from silver to a radiant gold like the light of the sky... Power to weapons and engines surges... Warriors, stand beside us — Guardian of {nation}!',
+  },
+  god: {
+    vi: 'GOD MODE — chế độ tử thủ cuối cùng. Thủ hộ {nation} đã hứng chịu thiệt hại quá lớn, các power core quyết định bật chế độ OVERLOAD... Lớp năng lượng từ màu vàng rực rỡ chuyển về gần như ánh sáng trắng — ánh sáng thiên thần, mọi chức năng của Thủ hộ {nation} chạy overload toàn bộ... Quyết chiến, quyết tử vì quốc gia... Bầu trời tăm tối, nơi mọi hy vọng dần tan, không một tia sáng nào le lói... Trên bầu trời, Thủ hộ {nation} bật chế độ cuối cùng [GOD MODE], tỏa sáng rực rỡ như thiên thần để truyền hy vọng tới mọi người dân...',
+    en: 'GOD MODE — the final last stand. The Guardian of {nation} has taken too much damage and its power cores decide to go OVERLOAD... The golden energy shifts to almost white — the light of an angel; every function of the Guardian of {nation} runs at full overload... Fight to the death for the nation... In the darkest sky, where hope fades and no light remains... the Guardian of {nation} activates its final mode [GOD MODE], shining like an angel to bring hope to every citizen...',
   },
 };
 
@@ -283,16 +302,13 @@ export function sanitizeCapitalGuardianConfig(
     id: CapitalGuardianOverlordModeId
   ): CapitalGuardianModeText => {
     const base = def.modeTexts[id];
+    const oldDefault = OLD_CAPITAL_GUARDIAN_MODE_TEXTS[id];
     const src = rawModeTexts?.[id];
+    const viTrim = typeof src?.vi === 'string' ? src.vi.trim() : '';
+    const enTrim = typeof src?.en === 'string' ? src.en.trim() : '';
     return {
-      vi:
-        typeof src?.vi === 'string' && src.vi.trim().length > 0
-          ? src.vi.trim()
-          : base.vi,
-      en:
-        typeof src?.en === 'string' && src.en.trim().length > 0
-          ? src.en.trim()
-          : base.en,
+      vi: viTrim.length > 0 && viTrim !== oldDefault.vi ? viTrim : base.vi,
+      en: enTrim.length > 0 && enTrim !== oldDefault.en ? enTrim : base.en,
     };
   };
 
@@ -633,6 +649,30 @@ export function computeCapitalGuardianLevel(
   return Math.max(1, highest + randomBonus + capBonus);
 }
 
+export function extractGuardianNationName(
+  actorName?: string | null
+): string | null {
+  if (!actorName) return null;
+  const trimmed = actorName.trim();
+  const match = /^\[?(?:Thủ hộ|Guardian(?:\s+of)?)\s+([^\]]+)\]?$/i.exec(
+    trimmed
+  );
+  if (!match) return null;
+  const extracted = match[1].trim();
+  return extracted.length > 0 ? extracted : null;
+}
+
+export function formatGuardianModeText(
+  template: string,
+  lang: Language,
+  nationName?: string | null
+): string {
+  const fallback = lang === 'en' ? 'the nation' : 'quốc gia';
+  const resolved =
+    nationName && nationName.trim().length > 0 ? nationName.trim() : fallback;
+  return template.replace(/\{nation\}/g, resolved);
+}
+
 export function getCapitalGuardianUnitName(
   holderSide: CombatSide,
   pilot?: PilotAccount | null,
@@ -787,6 +827,12 @@ export function syncGuardianOverlordModes(
     changed = true;
     if (nextMode !== null && step) {
       const modeText = cfg.modeTexts[nextMode];
+      const nationName = extractGuardianNationName(unit.name);
+      const alliedVi = getAlliedNationName('vi');
+      const nationNameEn =
+        unit.side === 'ally' && nationName === alliedVi
+          ? getAlliedNationName('en')
+          : nationName;
       logs.push({
         id: `guardian_overlord_${unit.id}_${nextMode}_r${round}_${Math.random()
           .toString(36)
@@ -799,8 +845,8 @@ export function syncGuardianOverlordModes(
         params: {
           actorName: unit.name,
           modeName: step.nameVi,
-          modeTextVi: modeText.vi,
-          modeTextEn: modeText.en,
+          modeTextVi: formatGuardianModeText(modeText.vi, 'vi', nationName),
+          modeTextEn: formatGuardianModeText(modeText.en, 'en', nationNameEn),
         },
       });
     }

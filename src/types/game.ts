@@ -3419,6 +3419,7 @@ export interface SpEconomyConfig {
   regenPerSpirit: number;
   classFactor: Record<MechClassId, number>;
   costLevelPct: number;
+  spCostMult: number;
 }
 
 export interface SupplyLimitMultConfig {

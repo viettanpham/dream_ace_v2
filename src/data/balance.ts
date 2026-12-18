@@ -255,6 +255,7 @@ export const DEFAULT_SP_ECONOMY_CONFIG: SpEconomyConfig = {
     support: 1.3,
   },
   costLevelPct: 0.02,
+  spCostMult: 3,
 };
 
 export function cloneSpEconomyConfig(cfg: SpEconomyConfig): SpEconomyConfig {
@@ -262,6 +263,7 @@ export function cloneSpEconomyConfig(cfg: SpEconomyConfig): SpEconomyConfig {
     regenPerSpirit: cfg.regenPerSpirit,
     classFactor: { ...cfg.classFactor },
     costLevelPct: cfg.costLevelPct,
+    spCostMult: cfg.spCostMult ?? DEFAULT_SP_ECONOMY_CONFIG.spCostMult,
   };
 }
 
@@ -307,6 +309,12 @@ export function sanitizeSpEconomyConfig(raw: unknown): SpEconomyConfig {
       0,
       0.1,
       DEFAULT_SP_ECONOMY_CONFIG.costLevelPct
+    ),
+    spCostMult: clampSpNum(
+      obj.spCostMult,
+      0.1,
+      999_999_999,
+      DEFAULT_SP_ECONOMY_CONFIG.spCostMult
     ),
   };
 }

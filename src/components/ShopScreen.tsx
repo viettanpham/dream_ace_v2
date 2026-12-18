@@ -29,6 +29,7 @@ import {
   getSkillById,
   getSkillCardPrice,
 } from '../data/skills';
+import { getEffectiveSpCost } from '../engine/skills';
 import {
   getEffectiveItemStats,
   getGearEquippedInstances,
@@ -1568,7 +1569,12 @@ export function ShopScreen() {
                           </div>
 
                           <span className="font-mono-nums text-xs font-bold text-amber-400 shrink-0">
-                            {skill.spCost} SP
+                            {getEffectiveSpCost(
+                              skill,
+                              { level: pilot.gears[card.classId]?.level ?? 1 },
+                              adminConfig
+                            )}{' '}
+                            SP
                           </span>
                         </div>
 
@@ -2434,7 +2440,15 @@ export function ShopScreen() {
                       {t('common.reqLevel', { level: skill.unlockLevel })}
                     </span>
                     <span className="text-amber-400 font-bold">
-                      {skill.spCost} SP
+                      {getEffectiveSpCost(
+                        skill,
+                        {
+                          level:
+                            pilot.gears[activeWpCard.classId]?.level ?? 1,
+                        },
+                        adminConfig
+                      )}{' '}
+                      SP
                     </span>
                   </div>
                   {isOwned ? (

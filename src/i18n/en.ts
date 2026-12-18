@@ -1862,6 +1862,7 @@ export const EN_TRANSLATIONS = {
   'admin.spEconomyNextBattleHint': 'Applies from next battle',
   'admin.spEconomyRegenPerSpirit': 'SP regen / SPIRIT (0–2)',
   'admin.spEconomyCostLevelPct': 'Skill SP cost / level (0–0.1)',
+  'admin.spEconomySpCostMult': 'Skill SP cost multiplier (spCostMult)',
   'admin.spEconomyClassFactor': '{cls} factor (0.1–3)',
   'admin.fluxTransferTitle': 'Flux Transfer (5 levels)',
   'admin.fluxTransferColLevel': 'Lv',
@@ -6353,6 +6354,8 @@ export const EN_TRANSLATIONS = {
     'Bonus SP regenerated at the start of each turn per point of SPIRIT.',
   'admin.hint.sp-economy.costLevelPct':
     'Skill SP cost scaling per character level above Lv.1.',
+  'admin.hint.sp-economy.spCostMult':
+    'Multiplies the SP cost of all skills. 1 = original cost, 3 = 3x cost. Applies from next battle.',
   'admin.hint.sp-economy.classFactor':
     'Class SP factors (6 classes): multiply skill SP cost and SP thresholds for each ship class.',
   'admin.hint.sp-economy.fluxMinPerLevel':
@@ -6369,6 +6372,8 @@ export const EN_TRANSLATIONS = {
     'Maximum turns a scan reveals a stealthed enemy target.',
   'admin.spEconomy.regenPerSpiritEx': 'SPIRIT 50 x {x} = +{gain} SP per turn',
   'admin.spEconomy.costLevelPctEx': 'A 20 SP skill at Lv.21 costs +{add} SP',
+  'admin.spEconomy.spCostMultEx':
+    '40 SP skill, Lv.10, mult {mult}: 40 × {lvFactor} × {mult} = {cost} SP ({pct}% of 580 SP bar)',
   'admin.spEconomy.classFactorEx': 'A 20 SP skill costs {cost} SP on this class',
   'admin.spEconomy.fluxMinPerLevelEx':
     'Flux L3 sends at least 3 x {x} = {total} SP/ally',

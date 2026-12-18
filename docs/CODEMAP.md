@@ -1717,3 +1717,16 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/i18n/vi.ts — FOE-ECON-1 added VI keys for `admin.nationSection.enemyEconomy.*` and `admin.nation.enemyEconomy.*`
 - src/i18n/en.ts — FOE-ECON-1 added EN keys for `admin.nationSection.enemyEconomy.*` and `admin.nation.enemyEconomy.*`
 - src/engine/__tests__/foeEcon1.test.ts — FOE-ECON-1 NEW 5 tests covering hostile split/ledger/battleFund/approval, upkeep/subsidy/reserve/desertion, recruit travel (both factions), Morgana +15% income, switch-off + fixed-seed VSS + save v16
+- src/types/game.ts — BATCH-13 added `SpEconomyConfig.spCostMult`
+- src/data/balance.ts — BATCH-13 `DEFAULT_SP_ECONOMY_CONFIG.spCostMult: 3`, `cloneSpEconomyConfig`, `sanitizeSpEconomyConfig` (min `0.1`, max `999_999_999`)
+- src/engine/skills.ts — BATCH-13 updated `getEffectiveSpCost` (`Math.max(1, Math.round(spCost * (1 + costLevelPct*(lv-1)) * spCostMult))`; toggles/`0` stay `0`)
+- src/engine/tactics.ts — BATCH-13 routed `createPresetTactics` `my_sp_gte` rules through `getEffectiveSpCost`
+- src/store/useGameStore.ts — BATCH-13 passed `adminConfig` & `gear.level` to `createPresetTactics`
+- src/components/AutoTacticsModal.tsx — BATCH-13 routed skill chip & dropdown SP labels through `getEffectiveSpCost`
+- src/components/ShopScreen.tsx — BATCH-13 routed WP opening card SP labels through `getEffectiveSpCost`
+- src/components/AdminPanel.tsx — BATCH-13 added `spCostMult` field (`admin-sp-cost-mult`), `AdminFieldHint`, and live example in `sp-economy`
+- src/i18n/{vi,en}.ts — BATCH-13 added `admin.spEconomySpCostMult`, `admin.hint.sp-economy.spCostMult`, `admin.spEconomy.spCostMultEx`
+- src/engine/capitalGuardian.ts — BATCH-13 new `DEFAULT_CAPITAL_GUARDIAN_MODE_TEXTS`, `OLD_CAPITAL_GUARDIAN_MODE_TEXTS` upgrade in `sanitizeModeText`, `extractGuardianNationName`/`formatGuardianModeText`, `{nation}` interpolation in `syncGuardianOverlordModes`
+- src/utils/guardianDisplay.ts — BATCH-13 `{nation}` token resolution in `getGuardianOverlordModeText`
+- src/components/GuardianBanner.tsx — BATCH-13 passed guardian nation fallback & added `max-h-36 overflow-y-auto break-words` on `guardian-banner-flavour`
+- src/engine/__tests__/batch13.test.ts — BATCH-13 NEW 4 tests (`getEffectiveSpCost` `spCostMult` 3 vs 1, toggle/`0` cost, old save default 3, new Thủ hộ texts + upgrade/edit)

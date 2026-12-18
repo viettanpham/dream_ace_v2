@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import { getCatalogRow } from '../data/iconCatalog';
 import {
+  formatGuardianModeText,
   GUARDIAN_DISPLAY_CLASS_LABEL,
   sanitizeCapitalGuardianConfig,
 } from '../engine/capitalGuardian';
@@ -91,11 +92,13 @@ export function getGuardianOverlordModeName(
 export function getGuardianOverlordModeText(
   mode: CapitalGuardianOverlordModeId,
   lang: Language,
-  cfg?: Partial<CapitalGuardianConfig> | null
+  cfg?: Partial<CapitalGuardianConfig> | null,
+  nationName?: string | null
 ): string {
   const cleanCfg = sanitizeCapitalGuardianConfig(cfg);
   const entry = cleanCfg.modeTexts[mode];
-  return lang === 'en' ? entry.en : entry.vi;
+  const raw = lang === 'en' ? entry.en : entry.vi;
+  return formatGuardianModeText(raw, lang, nationName);
 }
 
 export function getGuardianModeGlowStyle(

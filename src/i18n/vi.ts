@@ -1864,6 +1864,7 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.spEconomyNextBattleHint': 'Áp dụng từ trận sau',
   'admin.spEconomyRegenPerSpirit': 'Hồi SP / điểm SPIRIT (0–2)',
   'admin.spEconomyCostLevelPct': 'Tăng SP chiêu / cấp (0–0.1)',
+  'admin.spEconomySpCostMult': 'Hệ số tiêu hao SP (spCostMult)',
   'admin.spEconomyClassFactor': 'Hệ số {cls} (0.1–3)',
   'admin.fluxTransferTitle': 'Truyền SP (Flux Transfer — 5 cấp)',
   'admin.fluxTransferColLevel': 'Cấp',
@@ -6355,6 +6356,8 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
     'Lượng SP hồi thêm đầu mỗi lượt ứng với mỗi điểm chỉ số SPIRIT.',
   'admin.hint.sp-economy.costLevelPct':
     'Mức tăng chi phí SP của kỹ năng theo từng cấp nhân vật so với Lv.1.',
+  'admin.hint.sp-economy.spCostMult':
+    'Nhân chi phí SP của mọi kỹ năng. 1 = như cũ, 3 = tốn gấp 3. Áp dụng từ trận sau.',
   'admin.hint.sp-economy.classFactor':
     'Hệ số lớp tàu (6 lớp): nhân chi phí SP kỹ năng và ngưỡng SP riêng cho tàu thuộc lớp đó.',
   'admin.hint.sp-economy.fluxMinPerLevel':
@@ -6371,6 +6374,8 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
     'Số lượt lớn nhất thiết bị quét giữ hiệu ứng lộ tàng hình cho mục tiêu.',
   'admin.spEconomy.regenPerSpiritEx': 'SPIRIT 50 x {x} = +{gain} SP hồi mỗi lượt',
   'admin.spEconomy.costLevelPctEx': 'Chiêu 20 SP ở Lv.21 tăng thêm {add} SP',
+  'admin.spEconomy.spCostMultEx':
+    'Kỹ năng 40 SP, cấp 10, hệ số {mult}: 40 × {lvFactor} × {mult} = {cost} SP ({pct}% thanh SP 580)',
   'admin.spEconomy.classFactorEx': 'Chiêu 20 SP trên lớp này tốn {cost} SP',
   'admin.spEconomy.fluxMinPerLevelEx':
     'Flux L3 truyền tối thiểu 3 x {x} = {total} SP/người',

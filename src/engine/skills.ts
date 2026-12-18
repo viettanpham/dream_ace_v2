@@ -802,8 +802,13 @@ export function getEffectiveSpCost(
   );
   if (isToggleActive) return 0;
   const cfg = sanitizeSpEconomyConfig(admin?.spEconomy);
-  return Math.round(
-    skill.spCost * (1 + cfg.costLevelPct * Math.max(0, unit.level - 1))
+  return Math.max(
+    1,
+    Math.round(
+      skill.spCost *
+        (1 + cfg.costLevelPct * Math.max(0, unit.level - 1)) *
+        cfg.spCostMult
+    )
   );
 }
 

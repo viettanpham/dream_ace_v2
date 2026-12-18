@@ -53,7 +53,11 @@ import {
   DEFAULT_FLUX_AUTO_CONFIG,
   sanitizeFluxAutoConfig,
 } from './fluxAuto';
-import { canUnitUseSkill, isSkillAllowedForClass } from './skills';
+import {
+  canUnitUseSkill,
+  getEffectiveSpCost,
+  isSkillAllowedForClass,
+} from './skills';
 import {
   getSpecPrimaryBuffEngineType,
   hasSpecTeamBuffActive,
@@ -343,7 +347,9 @@ export function createDefaultTacticsForClass(
 export function createPresetTactics(
   classId: MechClassId,
   presetId: TacticsPresetId,
-  equippedSkillBar: string[] = []
+  equippedSkillBar: string[] = [],
+  adminConfig?: Pick<AdminConfig, 'spEconomy'> | null,
+  gearLevel: number = 1
 ): GearTacticsProfile {
   if (presetId === 'class_default') {
     return createDefaultTacticsForClass(classId);
@@ -459,7 +465,14 @@ export function createPresetTactics(
       rules.push(
         makeRule(
           createRuleId('bal'),
-          { kind: 'my_sp_gte', value: firstControlDebuffSpec.spCost },
+          {
+            kind: 'my_sp_gte',
+            value: getEffectiveSpCost(
+              firstControlDebuffSpec,
+              { level: gearLevel },
+              adminConfig
+            ),
+          },
           { type: 'skill', skillId: firstControlDebuffSpec.id },
           'highest_atk_enemy'
         )
@@ -469,7 +482,14 @@ export function createPresetTactics(
       rules.push(
         makeRule(
           createRuleId('bal'),
-          { kind: 'my_sp_gte', value: firstOffense.spCost },
+          {
+            kind: 'my_sp_gte',
+            value: getEffectiveSpCost(
+              firstOffense,
+              { level: gearLevel },
+              adminConfig
+            ),
+          },
           { type: 'skill', skillId: firstOffense.id },
           'lowest_hp_enemy'
         )
@@ -510,7 +530,14 @@ export function createPresetTactics(
       rules.push(
         makeRule(
           createRuleId('foc'),
-          { kind: 'my_sp_gte', value: firstOffense.spCost },
+          {
+            kind: 'my_sp_gte',
+            value: getEffectiveSpCost(
+              firstOffense,
+              { level: gearLevel },
+              adminConfig
+            ),
+          },
           { type: 'skill', skillId: firstOffense.id },
           'enemy_support_first'
         )

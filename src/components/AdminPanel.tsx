@@ -3658,6 +3658,7 @@ export function AdminPanel() {
                     const updateSp = (patch: {
                       regenPerSpirit?: number;
                       costLevelPct?: number;
+                      spCostMult?: number;
                       classFactor?: Partial<typeof spCfg.classFactor>;
                     }) => {
                       adminUpdateConfig({
@@ -3746,6 +3747,63 @@ export function AdminPanel() {
                               })}
                             </div>
                           </label>
+
+                          {(() => {
+                            const lvFactorNum = Number(
+                              (1 + spCfg.costLevelPct * 9).toFixed(2)
+                            );
+                            const exCost = Math.max(
+                              1,
+                              Math.round(
+                                40 *
+                                  (1 + spCfg.costLevelPct * 9) *
+                                  spCfg.spCostMult
+                              )
+                            );
+                            const exPct = Math.round((exCost / 580) * 100);
+                            const multText =
+                              lang === 'vi'
+                                ? String(spCfg.spCostMult).replace('.', ',')
+                                : String(spCfg.spCostMult);
+                            const lvFactorText =
+                              lang === 'vi'
+                                ? String(lvFactorNum).replace('.', ',')
+                                : String(lvFactorNum);
+                            return (
+                              <label className="space-y-1 block">
+                                <span className="text-[11px] text-slate-400 block">
+                                  {t('admin.spEconomySpCostMult')}
+                                </span>
+                                <input
+                                  type="number"
+                                  data-testid="admin-sp-cost-mult"
+                                  min={0.1}
+                                  max={999999999}
+                                  step={0.1}
+                                  value={spCfg.spCostMult}
+                                  onChange={(e) =>
+                                    updateSp({ spCostMult: Number(e.target.value) })
+                                  }
+                                  className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
+                                />
+                                <AdminFieldHint
+                                  testId="admin-hint-sp-economy-spCostMult"
+                                  text={t('admin.hint.sp-economy.spCostMult')}
+                                />
+                                <div
+                                  data-testid="admin-sp-cost-mult-ex"
+                                  className="text-[11px] text-amber-300/90 leading-snug"
+                                >
+                                  {t('admin.spEconomy.spCostMultEx', {
+                                    mult: multText,
+                                    lvFactor: lvFactorText,
+                                    cost: exCost,
+                                    pct: exPct,
+                                  })}
+                                </div>
+                              </label>
+                            );
+                          })()}
 
                           {MECH_CLASS_LIST.map((cls) => (
                             <label key={cls.id} className="space-y-1 block">

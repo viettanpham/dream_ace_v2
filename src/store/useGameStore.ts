@@ -3772,7 +3772,9 @@ export const useGameStore = create<GameStoreState>()(
         const preset = createPresetTactics(
           gear.classId,
           presetId,
-          gear.equippedSkillBar
+          gear.equippedSkillBar,
+          state.adminConfig,
+          gear.level
         );
         get().setActiveGearTactics({
           ...preset,

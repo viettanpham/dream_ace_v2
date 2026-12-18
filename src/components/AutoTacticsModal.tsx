@@ -17,7 +17,7 @@ import {
   getUnlockedActiveSlots,
 } from '../data/balance';
 import { getSkillById } from '../data/skills';
-import { getSkillsForClass } from '../engine/skills';
+import { getEffectiveSpCost, getSkillsForClass } from '../engine/skills';
 import {
   createDefaultSimpleTactics,
   MAX_PRIORITY_SKILLS,
@@ -155,6 +155,7 @@ export function AutoTacticsModal() {
   const open = useGameStore((s) => s.tacticsModalOpen);
   const pilot = useGameStore((s) => s.pilot);
   const skillMods = useGameStore((s) => s.adminConfig.skillMods);
+  const spEconomy = useGameStore((s) => s.adminConfig.spEconomy);
   const activeSlotsConfig = useGameStore((s) => s.adminConfig.activeSlots);
   const setTacticsModalOpen = useGameStore((s) => s.setTacticsModalOpen);
   const loadTacticsPreset = useGameStore((s) => s.loadTacticsPreset);
@@ -811,7 +812,7 @@ export function AutoTacticsModal() {
                           </span>
                         ) : (
                           <span className="font-mono-nums text-[10px] text-amber-300 shrink-0">
-                            {sk.spCost}SP
+                            {getEffectiveSpCost(sk, activeGear, { spEconomy })}SP
                           </span>
                         )}
                       </button>
@@ -1425,7 +1426,11 @@ export function AutoTacticsModal() {
                                   activeGear.equippedSkillBar.includes(sk.id);
                                 return (
                                   <option key={sk.id} value={`skill:${sk.id}`}>
-                                    {getSkillName(sk, lang)} ({sk.spCost} SP)
+                                    {getSkillName(sk, lang)} (
+                                    {getEffectiveSpCost(sk, activeGear, {
+                                      spEconomy,
+                                    })}{' '}
+                                    SP)
                                     {onBar ? '' : ` ${t('auto.notOnBar')}`}
                                   </option>
                                 );

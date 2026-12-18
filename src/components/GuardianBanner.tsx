@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { sanitizeCapitalGuardianConfig } from '../engine/capitalGuardian';
+import {
+  extractGuardianNationName,
+  sanitizeCapitalGuardianConfig,
+} from '../engine/capitalGuardian';
 import { useI18n } from '../i18n';
 import { useGameStore } from '../store/useGameStore';
 import type {
@@ -73,17 +76,18 @@ export function GuardianBanner({
 
       const modeName = String(entry.params?.modeName ?? '').trim() || 'SILVER MODE';
       const modeId = inferModeIdFromName(modeName, cfg);
+      const actorName = String(entry.params?.actorName ?? entry.actorName ?? '');
+      const nation = extractGuardianNationName(actorName);
       const flavour =
         lang === 'en'
           ? String(
               entry.params?.modeTextEn ??
-                getGuardianOverlordModeText(modeId, 'en', cfg)
+                getGuardianOverlordModeText(modeId, 'en', cfg, nation)
             )
           : String(
               entry.params?.modeTextVi ??
-                getGuardianOverlordModeText(modeId, 'vi', cfg)
+                getGuardianOverlordModeText(modeId, 'vi', cfg, nation)
             );
-      const actorName = String(entry.params?.actorName ?? entry.actorName ?? '');
       if (actorName) {
         loggedActorModes.add(`${actorName}:${modeId}`);
       }
@@ -111,7 +115,12 @@ export function GuardianBanner({
         ) {
           const modeName =
             getGuardianOverlordModeName(curMode, cfg) ?? 'SILVER MODE';
-          const flavour = getGuardianOverlordModeText(curMode, lang, cfg);
+          const flavour = getGuardianOverlordModeText(
+            curMode,
+            lang,
+            cfg,
+            extractGuardianNationName(u.name)
+          );
           seqRef.current += 1;
           additions.push({
             id: `gb_unit_${u.id}_${curMode}_${seqRef.current}`,
@@ -177,7 +186,7 @@ export function GuardianBanner({
         </div>
         <div
           data-testid="guardian-banner-flavour"
-          className="mt-0.5 text-[12px] leading-snug text-slate-200"
+          className="mt-0.5 max-h-36 overflow-y-auto break-words pointer-events-auto text-[12px] leading-snug text-slate-200"
         >
           {active.flavour}
         </div>
