@@ -1743,3 +1743,7 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/engine/__tests__/muster1a.test.ts — MUSTER-1a NEW 5 tests (assault rules A/B/C + fortress, defend `applyToEnemyAttack`, muster order validation/clamping/cut/layer, `distributeMusterTotal`, `getMusterView` parity + spares OFF trim)
 - src/components/GearView.tsx — BUG-GEAR-SCROLL-1 fixed desktop sticky detail max-h (`lg:max-h-[calc(100dvh-6.5rem)] lg:overflow-y-auto`) and removed trailing `<div className="lg:hidden">` BottomSheet wrapper
 - src/components/__tests__/gearScrollFix1.test.tsx — BUG-GEAR-SCROLL-1 NEW 2 regression tests for single outer scroller, bounded sticky detail height, and single cargo scroll container
+- src/utils/gearCompare.ts — GEAR-UX-1 NEW `compareItemStats`, `StatCompareKind`, `StatCompareRow` (base+affixes+enchant union sorted better/worse -> lost -> new -> same)
+- src/components/GearView.tsx — GEAR-UX-1 removed right-panel compare block and replaced bottom `gear-stats-bar` preview deltas with two-card + 4-col item compare table
+- src/i18n/{vi,en}.ts — GEAR-UX-1 added `gear.compare.*` keys for header cards, power/refShopPrice, table columns, and diff wording
+- src/utils/__tests__/gearCompare.test.ts + src/components/__tests__/gearUx1.test.tsx — GEAR-UX-1 NEW 4 tests (a-d) covering `compareItemStats`, diff words/marks, removed right-panel compare, and empty slot handling
