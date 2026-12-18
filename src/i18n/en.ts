@@ -5180,6 +5180,9 @@ export const EN_TRANSLATIONS = {
   'baseScreen.missions.reasonNoMission': 'Mission is no longer active',
   'map.life.intelHostileLine':
     'Intel: Garrison {ready} GEAR · Score {score}/100 · {days}d left',
+  'map.life.hostileFundBandLine': 'Base fund: {band}',
+  'map.life.hostileFundExactLine':
+    'Base fund: {cr} CR · garrison {ready}/{cap}',
   'admin.threat.sectionTitle': 'Threat & Enemy Power',
   'admin.threat.sectionDesc':
     'Enemies scale with captured bases, plus two shared event modifiers',
@@ -5690,6 +5693,14 @@ export const EN_TRANSLATIONS = {
   'command.intel.baseGarrisonLine': 'Garrison: {count} ships',
   'command.intel.baseGarrisonLineOne': 'Garrison: 1 ship',
   'command.intel.baseSecurityLine': 'Security: {emoji} {label} ({score})',
+  'command.intel.treasuryBand.abundant': 'Abundant',
+  'command.intel.treasuryBand.steady': 'Steady',
+  'command.intel.treasuryBand.depleted': 'Depleted',
+  'command.intel.treasuryUnknown': 'Treasury: ???',
+  'command.intel.treasuryBandLine': 'Treasury: {band}',
+  'command.intel.treasuryExactLine': 'Treasury: {cr} CR',
+  'command.intel.treasuryExactWithDeltaLine':
+    'Treasury: {cr} CR · last month {net}',
   'command.intel.merchant.title': 'Intel Merchant',
   'command.intel.merchant.presentHeader':
     'Intel Merchant · {worldLeft} left ({realPart})',

@@ -98,6 +98,7 @@ import {
   canSeeIntel,
   describeIntel,
   getBattleEnemyIntel,
+  getEnemyFundBand,
   getEnemyIntelLevel,
   getHostileBaseManagers,
 } from '../engine/enemyFaction';
@@ -1903,6 +1904,61 @@ export function MapView() {
               className="text-xs text-slate-400 font-mono-nums leading-snug break-words"
             >
               {t('map.life.intelHostileLine', { ready, score, days })}
+            </div>
+          );
+        })()}
+
+        {(() => {
+          const nationCfg = sanitizeNationConfig(adminConfig.nation);
+          if (
+            selectedBaseState.faction !== 'hostile' ||
+            !nationCfg.enemy.economy?.enabled
+          ) {
+            return null;
+          }
+          const enemyIntelLevel = getEnemyIntelLevel(pilot, selectedSector.id);
+          if (enemyIntelLevel < 2) return null;
+          const numLocale = lang === 'vi' ? 'vi-VN' : 'en-US';
+          const info = baseLifeMapMemo.nodeVisuals.get(selectedSector.id);
+          const baseFund = Math.max(
+            0,
+            Math.round(info ? info.fund : selectedBaseState.life?.fund ?? 0)
+          );
+          const healthyAmount = nationCfg.enemy.fundHealthyAmount ?? 50000;
+          let lineText: string;
+          if (enemyIntelLevel === 2) {
+            const band = getEnemyFundBand(baseFund, healthyAmount * 0.1);
+            lineText = t('map.life.hostileFundBandLine', {
+              band: t(`command.intel.treasuryBand.${band}` as TranslationKey),
+            });
+          } else {
+            const ready = info
+              ? info.ready
+              : Math.max(
+                  0,
+                  Math.round(selectedBaseState.life?.garrison.ready ?? 0)
+                );
+            const cap = info
+              ? info.cap
+              : selectedBaseState.life
+                ? getBaseGarrisonCap(
+                    selectedBaseState.life,
+                    selectedSector.baseType,
+                    baseLifeCfg
+                  )
+                : 0;
+            lineText = t('map.life.hostileFundExactLine', {
+              cr: baseFund.toLocaleString(numLocale),
+              ready: ready.toLocaleString(numLocale),
+              cap: cap.toLocaleString(numLocale),
+            });
+          }
+          return (
+            <div
+              data-testid="map-briefing-enemy-fund-line"
+              className="text-xs text-slate-300 font-mono-nums leading-snug break-words min-w-0"
+            >
+              {lineText}
             </div>
           );
         })()}

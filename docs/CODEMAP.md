@@ -1730,3 +1730,9 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/utils/guardianDisplay.ts — BATCH-13 `{nation}` token resolution in `getGuardianOverlordModeText`
 - src/components/GuardianBanner.tsx — BATCH-13 passed guardian nation fallback & added `max-h-36 overflow-y-auto break-words` on `guardian-banner-flavour`
 - src/engine/__tests__/batch13.test.ts — BATCH-13 NEW 4 tests (`getEffectiveSpCost` `spCostMult` 3 vs 1, toggle/`0` cost, old save default 3, new Thủ hộ texts + upgrade/edit)
+- src/engine/enemyFaction.ts — FOE-ECON-2 added `EnemyFundBand`, `getEnemyFundBand`, and `getLastEnemyFundLedgerNet`
+- src/components/command/CommandIntelTab.tsx — FOE-ECON-2 rendered `intel-enemy-treasury` under enemy leader card (level 0-1 `???`, 2 band vs `fundHealthyAmount`, 3 exact CR + last-month ledger net, gated by `nation.enemy.economy.enabled`)
+- src/components/MapView.tsx — FOE-ECON-2 rendered `map-briefing-enemy-fund-line` next to `map-briefing-intel-line` on hostile bases (level 2 band vs `fundHealthyAmount * 0.1`, level 3 exact CR + `ready/cap`, hidden for 0-1 or switch off)
+- src/i18n/vi.ts — FOE-ECON-2 added VI keys `command.intel.treasury*` and `map.life.hostileFund*`
+- src/i18n/en.ts — FOE-ECON-2 added EN keys `command.intel.treasury*` and `map.life.hostileFund*`
+- src/components/__tests__/foeEcon2.test.tsx — FOE-ECON-2 NEW 3 tests (level 2 bands, level 3 exact numbers, level 0-1 `???`/hidden + switch-off gating)

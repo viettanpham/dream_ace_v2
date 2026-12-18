@@ -5181,6 +5181,8 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'baseScreen.missions.reasonNoMission': 'Nhiệm vụ không còn hiệu lực',
   'map.life.intelHostileLine':
     'Tình báo: Đồn trú {ready} GEAR · Điểm {score}/100 · còn {days} ngày',
+  'map.life.hostileFundBandLine': 'Quỹ căn cứ: {band}',
+  'map.life.hostileFundExactLine': 'Quỹ căn cứ: {cr} CR · đồn trú {ready}/{cap}',
   'admin.threat.sectionTitle': 'Cảnh giác & sức mạnh địch',
   'admin.threat.sectionDesc':
     'Địch mạnh lên theo số căn cứ phe ta chiếm, và hai chỉ số dùng chung cho sự kiện',
@@ -5691,6 +5693,14 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'command.intel.baseGarrisonLine': 'Đồn trú: {count} tàu',
   'command.intel.baseGarrisonLineOne': 'Đồn trú: 1 tàu',
   'command.intel.baseSecurityLine': 'Yên ổn: {emoji} {label} ({score})',
+  'command.intel.treasuryBand.abundant': 'Dồi dào',
+  'command.intel.treasuryBand.steady': 'Ổn định',
+  'command.intel.treasuryBand.depleted': 'Cạn kiệt',
+  'command.intel.treasuryUnknown': 'Ngân khố: ???',
+  'command.intel.treasuryBandLine': 'Ngân khố: {band}',
+  'command.intel.treasuryExactLine': 'Ngân khố: {cr} CR',
+  'command.intel.treasuryExactWithDeltaLine':
+    'Ngân khố: {cr} CR · tháng trước {net}',
   'command.intel.merchant.title': 'Thương nhân tình báo',
   'command.intel.merchant.presentHeader':
     'Thương nhân tình báo · còn {worldLeft} ({realPart})',

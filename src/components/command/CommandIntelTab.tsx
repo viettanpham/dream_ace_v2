@@ -12,9 +12,11 @@ import {
   computeFactionApprovals,
   describeIntel,
   getActiveEnemyLeaderId,
+  getEnemyFundBand,
   getEnemyIntelLevel,
   getEnemyLeaderIntel,
   getHostileBaseManagers,
+  getLastEnemyFundLedgerNet,
   resolveEnemyFactionName,
   type EnemyIntelLevel,
 } from '../../engine/enemyFaction';
@@ -759,57 +761,102 @@ export function CommandIntelTab() {
         </div>
 
         {showEnemyLeaders && (
-          <>
-            <EnemyLeaderCard
-              pilot={pilot}
-              nationCfg={nationCfg}
-              intelLevel={leaderIntel}
-              showBio
-              testId="intel-leader-card"
-            />
+          <EnemyLeaderCard
+            pilot={pilot}
+            nationCfg={nationCfg}
+            intelLevel={leaderIntel}
+            showBio
+            testId="intel-leader-card"
+          />
+        )}
 
-            {leaderIntel >= 1 && (
+        {nationCfg.enemy.economy?.enabled &&
+          (() => {
+            const enemyFund = Math.max(
+              0,
+              Math.round(pilot.enemyFaction?.fund ?? 0)
+            );
+            const healthyAmount = nationCfg.enemy.fundHealthyAmount ?? 50000;
+            let treasuryText: string;
+            if (leaderIntel <= 1) {
+              treasuryText = t('command.intel.treasuryUnknown');
+            } else if (leaderIntel === 2) {
+              const band = getEnemyFundBand(enemyFund, healthyAmount);
+              treasuryText = t('command.intel.treasuryBandLine', {
+                band: t(
+                  `command.intel.treasuryBand.${band}` as TranslationKey
+                ),
+              });
+            } else {
+              const net = getLastEnemyFundLedgerNet(
+                pilot.enemyFaction?.fundLedger
+              );
+              const cr = enemyFund.toLocaleString(locale);
+              if (net === null) {
+                treasuryText = t('command.intel.treasuryExactLine', { cr });
+              } else {
+                const signedNet =
+                  net > 0
+                    ? `+${net.toLocaleString(locale)}`
+                    : net < 0
+                      ? `-${Math.abs(net).toLocaleString(locale)}`
+                      : '0';
+                treasuryText = t('command.intel.treasuryExactWithDeltaLine', {
+                  cr,
+                  net: signedNet,
+                });
+              }
+            }
+            return (
               <div
-                data-testid="intel-leader-history"
-                className="pt-2 border-t border-slate-800/80 flex flex-col gap-2 min-w-0"
+                data-testid="intel-enemy-treasury"
+                className="rounded border border-slate-800/80 bg-slate-950/60 px-3 py-2 text-xs font-mono-nums text-slate-200 break-words min-w-0"
               >
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-300">
-                  {t('command.intel.historyTitle')}
-                </h3>
-                {leaderHistory.length === 0 ? (
-                  <p className="text-xs text-slate-400">
-                    {t('command.intel.historyEmpty')}
-                  </p>
-                ) : (
-                  <ul className="flex flex-col gap-1.5 min-w-0">
-                    {leaderHistory.map((entry, idx) => {
-                      const histChar = getRosterById(entry.leaderId);
-                      const reasonKey =
-                        `command.intel.reason.${entry.reason}` as TranslationKey;
-                      return (
-                        <li
-                          key={`${entry.leaderId}-${entry.fromMonth}-${entry.toMonth}-${idx}`}
-                          data-testid={`intel-history-item-${idx}`}
-                          className="text-xs text-slate-200 rounded border border-slate-800/70 bg-slate-950/50 px-2.5 py-1.5 break-words"
-                        >
-                          {t('command.intel.historyItem', {
-                            name: histChar?.name ?? entry.leaderId,
-                            range: formatWorldTermRange(
-                              entry.fromMonth,
-                              entry.toMonth,
-                              adminConfig?.worldTime,
-                              lang
-                            ),
-                            reason: t(reasonKey),
-                          })}
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
+                {treasuryText}
               </div>
+            );
+          })()}
+
+        {showEnemyLeaders && leaderIntel >= 1 && (
+          <div
+            data-testid="intel-leader-history"
+            className="pt-2 border-t border-slate-800/80 flex flex-col gap-2 min-w-0"
+          >
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-300">
+              {t('command.intel.historyTitle')}
+            </h3>
+            {leaderHistory.length === 0 ? (
+              <p className="text-xs text-slate-400">
+                {t('command.intel.historyEmpty')}
+              </p>
+            ) : (
+              <ul className="flex flex-col gap-1.5 min-w-0">
+                {leaderHistory.map((entry, idx) => {
+                  const histChar = getRosterById(entry.leaderId);
+                  const reasonKey =
+                    `command.intel.reason.${entry.reason}` as TranslationKey;
+                  return (
+                    <li
+                      key={`${entry.leaderId}-${entry.fromMonth}-${entry.toMonth}-${idx}`}
+                      data-testid={`intel-history-item-${idx}`}
+                      className="text-xs text-slate-200 rounded border border-slate-800/70 bg-slate-950/50 px-2.5 py-1.5 break-words"
+                    >
+                      {t('command.intel.historyItem', {
+                        name: histChar?.name ?? entry.leaderId,
+                        range: formatWorldTermRange(
+                          entry.fromMonth,
+                          entry.toMonth,
+                          adminConfig?.worldTime,
+                          lang
+                        ),
+                        reason: t(reasonKey),
+                      })}
+                    </li>
+                  );
+                })}
+              </ul>
             )}
-          </>
+          </div>
         )}
       </section>
 

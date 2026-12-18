@@ -1690,3 +1690,33 @@ export function enemyManagerBaseEffectProvider(
 
 registerBaseEffectProvider('enemyManagers', enemyManagerBaseEffectProvider);
 
+export type EnemyFundBand = 'abundant' | 'steady' | 'depleted';
+
+export function getEnemyFundBand(
+  fund: number,
+  healthyAmount: number
+): EnemyFundBand {
+  const safeFund = Number.isFinite(fund) ? Math.max(0, fund) : 0;
+  const safeHealthy = Number.isFinite(healthyAmount)
+    ? Math.max(0, healthyAmount)
+    : 0;
+  if (safeHealthy <= 0) {
+    return safeFund > 0 ? 'abundant' : 'steady';
+  }
+  if (safeFund >= safeHealthy * 1.5) return 'abundant';
+  if (safeFund >= safeHealthy * 0.5) return 'steady';
+  return 'depleted';
+}
+
+export function getLastEnemyFundLedgerNet(
+  ledger?: readonly EnemyFundLedgerEntry[] | null
+): number | null {
+  if (!Array.isArray(ledger) || ledger.length === 0) return null;
+  const last = ledger[ledger.length - 1];
+  if (!last || typeof last !== 'object') return null;
+  const income = Number.isFinite(last.income) ? last.income : 0;
+  const subsidy = Number.isFinite(last.subsidy) ? last.subsidy : 0;
+  const upkeep = Number.isFinite(last.upkeep) ? last.upkeep : 0;
+  const spent = Number.isFinite(last.spent) ? last.spent : 0;
+  return Math.round(income + subsidy - upkeep - spent);
+}
