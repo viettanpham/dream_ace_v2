@@ -3380,7 +3380,7 @@ export function GearView() {
         </div>
 
         {/* Inline Detail Panel (Desktop >= lg, Sticky Right Column) */}
-        <section className="hidden lg:flex lg:col-span-5 lg:sticky lg:top-4 self-start max-h-[calc(100dvh-2rem)] overflow-y-auto tactical-scroll rounded-lg border border-slate-800/90 bg-[#0C121D]/95 p-4 flex-col justify-between gap-3">
+        <section className="hidden lg:flex lg:col-span-5 lg:sticky lg:top-4 self-start lg:max-h-[calc(100dvh-6.5rem)] lg:overflow-y-auto tactical-scroll rounded-lg border border-slate-800/90 bg-[#0C121D]/95 p-4 flex-col justify-between gap-3">
           <div className="flex items-center justify-between gap-2">
             <h2 className="font-display text-lg font-bold tracking-wide text-slate-100">
               {t('gear.detailHeading')}
@@ -3401,37 +3401,35 @@ export function GearView() {
       </div>
 
       {/* Mobile Bottom Sheet for Item Detail / Compare / Enchant (< lg) */}
-      <div className="lg:hidden">
-        <BottomSheet
-          open={
-            mobileDetailOpen &&
-            (Boolean(activeDetailInstance) || selection?.kind === 'slot')
-          }
-          onClose={() => {
-            setMobileDetailOpen(false);
-            setConfirmingUnequipSlot(null);
-            setConfirmingSellId(null);
-          }}
-          title={
-            activeDetailInstance
-              ? getItemInstanceName(lang, activeDetailInstance, true)
-              : selection?.kind === 'slot'
-              ? getSlotLabel(lang, selection.slot)
-              : t('gear.detailHeading')
-          }
-          subtitle={
-            activeDetailInstance
-              ? activeDetailOwnerGear
-                ? t('common.equippedOnGear', {
-                    gear: getClassName(lang, activeDetailOwnerGear),
-                  })
-                : t('gear.inCargo')
-              : undefined
-          }
-        >
-          {renderDetailContent()}
-        </BottomSheet>
-      </div>
+      <BottomSheet
+        open={
+          mobileDetailOpen &&
+          (Boolean(activeDetailInstance) || selection?.kind === 'slot')
+        }
+        onClose={() => {
+          setMobileDetailOpen(false);
+          setConfirmingUnequipSlot(null);
+          setConfirmingSellId(null);
+        }}
+        title={
+          activeDetailInstance
+            ? getItemInstanceName(lang, activeDetailInstance, true)
+            : selection?.kind === 'slot'
+            ? getSlotLabel(lang, selection.slot)
+            : t('gear.detailHeading')
+        }
+        subtitle={
+          activeDetailInstance
+            ? activeDetailOwnerGear
+              ? t('common.equippedOnGear', {
+                  gear: getClassName(lang, activeDetailOwnerGear),
+                })
+              : t('gear.inCargo')
+            : undefined
+        }
+      >
+        {renderDetailContent()}
+      </BottomSheet>
 
       {/* Auto-Equip Preview Modal */}
       <AutoEquipModal

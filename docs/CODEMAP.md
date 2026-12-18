@@ -1741,3 +1741,5 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/engine/combatInit.ts — MUSTER-1a added `musterOrder?: MusterOrder | null` last param to `createInitialBattleState` and forwarded to `planBattleForceCommit`
 - src/store/useGameStore.ts — MUSTER-1a forwarded `opts.muster` / active `autoRepeatSession.muster` in `launchBattleForSector` and stored `muster` on `autoRepeatSession` in `startAutoRepeat`
 - src/engine/__tests__/muster1a.test.ts — MUSTER-1a NEW 5 tests (assault rules A/B/C + fortress, defend `applyToEnemyAttack`, muster order validation/clamping/cut/layer, `distributeMusterTotal`, `getMusterView` parity + spares OFF trim)
+- src/components/GearView.tsx — BUG-GEAR-SCROLL-1 fixed desktop sticky detail max-h (`lg:max-h-[calc(100dvh-6.5rem)] lg:overflow-y-auto`) and removed trailing `<div className="lg:hidden">` BottomSheet wrapper
+- src/components/__tests__/gearScrollFix1.test.tsx — BUG-GEAR-SCROLL-1 NEW 2 regression tests for single outer scroller, bounded sticky detail height, and single cargo scroll container
