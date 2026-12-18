@@ -2723,6 +2723,14 @@ function launchBattleForSector(
 
   const effectiveSizeOverride =
     validation.sizeOverride ?? state.adminConfig.battleSizeOverride;
+  const effectiveMuster =
+    opts?.muster !== undefined
+      ? opts.muster
+      : state.autoRepeatSession?.active &&
+          validation.kind === 'assault' &&
+          state.autoRepeatSession.muster?.targetSectorId === targetSectorId
+        ? state.autoRepeatSession.muster
+        : undefined;
   const battleState = createInitialBattleState(
     state.pilot,
     targetSectorId,
@@ -2731,7 +2739,11 @@ function launchBattleForSector(
     state.adminConfig,
     validation.kind,
     validation.sourceId,
-    validation.rewardMult
+    validation.rewardMult,
+    undefined,
+    undefined,
+    undefined,
+    effectiveMuster
   );
   soundFx.playConfirm();
 
@@ -4030,6 +4042,12 @@ export const useGameStore = create<GameStoreState>()(
           }
         }
 
+        const sessionMuster =
+          resolvedKind === 'assault' &&
+          opts?.muster &&
+          opts.muster.targetSectorId === chosenSector
+            ? opts.muster
+            : undefined;
         soundFx.playConfirm();
         set({
           autoRepeatLimit: chosenLimit,
@@ -4041,6 +4059,7 @@ export const useGameStore = create<GameStoreState>()(
             sectorId: chosenSector,
             kind: resolvedKind,
             sourceId: resolvedSourceId,
+            ...(sessionMuster ? { muster: sessionMuster } : {}),
             completedRuns: 0,
             wins: 0,
             consecutiveDefeats: 0,
@@ -4058,6 +4077,7 @@ export const useGameStore = create<GameStoreState>()(
           get().startBattle(chosenSector, {
             kind: resolvedKind,
             sourceId: resolvedSourceId,
+            ...(sessionMuster ? { muster: sessionMuster } : {}),
           });
         } else if (state.battle.prestage?.active) {
           get().confirmPrestage();

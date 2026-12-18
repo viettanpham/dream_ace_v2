@@ -765,6 +765,16 @@ export interface ForceCommitManagerAutoConfig {
   shiftPoints: number;
 }
 
+export type AssaultSizeRule = 'A' | 'B' | 'C';
+
+export interface ForceCommitMusterConfig {
+  dialogOn: boolean;
+  assaultRule: AssaultSizeRule;
+  assaultAllyPct: number;
+  bigBaseTypes: BaseType[];
+  applyToEnemyAttack: boolean;
+}
+
 export interface ForceCommitConfig {
   switchOn: boolean;
   rowBudget: number;
@@ -775,6 +785,7 @@ export interface ForceCommitConfig {
   patrolPer5Levels: number;
   patrolPerMk: number;
   fixedSizeAllyPct?: number;
+  muster?: ForceCommitMusterConfig;
 }
 
 export interface GearRecoveryConfig {
@@ -1584,9 +1595,22 @@ export type BattleKind =
   | 'mission'
   | 'event';
 
+export interface MusterRow {
+  sectorId: string;
+  group: ForceCommitRowId;
+  fleetId?: string;
+  count: number;
+}
+
+export interface MusterOrder {
+  targetSectorId: string;
+  rows: MusterRow[];
+}
+
 export interface LaunchBattleOptions {
   kind?: BattleKind;
   sourceId?: string | null;
+  muster?: MusterOrder;
 }
 
 export type AutoStopReason =
@@ -1615,6 +1639,7 @@ export interface AutoRepeatSession {
   sectorId: string;
   kind?: BattleKind;
   sourceId?: string | null;
+  muster?: MusterOrder;
   completedRuns: number;
   wins: number;
   consecutiveDefeats?: number;

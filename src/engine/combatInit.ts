@@ -26,6 +26,7 @@ import type {
   EnemyArchetype,
   ForceCommitRowId,
   MechClassId,
+  MusterOrder,
   PilotAccount,
 } from '../types/game';
 import { getSecurityBand } from './baseLife';
@@ -385,7 +386,8 @@ export function createInitialBattleState(
   rewardMult?: number,
   nowMs?: number,
   useAllySpares = true,
-  autoJoinOverride?: AutoJoinBattleOverride | null
+  autoJoinOverride?: AutoJoinBattleOverride | null,
+  musterOrder?: MusterOrder | null
 ): BattleState {
   const battleNowMs = nowMs ?? Date.now();
   const resolvedKind: BattleKind =
@@ -821,6 +823,7 @@ export function createInitialBattleState(
           useAllySpares,
           ...(isFixedSizeBattle ? { allyCeilingOverride: fixedSizeAllyCap } : {}),
           ...(hasExplicitOverride ? { skipEnemyCommit: true } : {}),
+          ...(musterOrder ? { musterOrder } : {}),
         })
       : null;
 

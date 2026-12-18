@@ -1736,3 +1736,8 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/i18n/vi.ts — FOE-ECON-2 added VI keys `command.intel.treasury*` and `map.life.hostileFund*`
 - src/i18n/en.ts — FOE-ECON-2 added EN keys `command.intel.treasury*` and `map.life.hostileFund*`
 - src/components/__tests__/foeEcon2.test.tsx — FOE-ECON-2 NEW 3 tests (level 2 bands, level 3 exact numbers, level 0-1 `???`/hidden + switch-off gating)
+- src/types/game.ts — MUSTER-1a added `AssaultSizeRule`, `ForceCommitMusterConfig`, `ForceCommitConfig.muster`, `MusterRow`, `MusterOrder`, `LaunchBattleOptions.muster`, `AutoRepeatSession.muster`
+- src/engine/forceCommit.ts — MUSTER-1a added `DEFAULT_FORCE_COMMIT_MUSTER_CONFIG`, `sanitizeForceCommitMusterConfig`, `getAssaultAttackerCap`, assault/defend attacker capping in `planBattleForceCommit`/`getForceCommitView`, `buildMusterAllyPlan`, `getMusterView`, `distributeMusterTotal`
+- src/engine/combatInit.ts — MUSTER-1a added `musterOrder?: MusterOrder | null` last param to `createInitialBattleState` and forwarded to `planBattleForceCommit`
+- src/store/useGameStore.ts — MUSTER-1a forwarded `opts.muster` / active `autoRepeatSession.muster` in `launchBattleForSector` and stored `muster` on `autoRepeatSession` in `startAutoRepeat`
+- src/engine/__tests__/muster1a.test.ts — MUSTER-1a NEW 5 tests (assault rules A/B/C + fortress, defend `applyToEnemyAttack`, muster order validation/clamping/cut/layer, `distributeMusterTotal`, `getMusterView` parity + spares OFF trim)
