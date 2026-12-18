@@ -44,6 +44,7 @@ import type {
   UnitBattleStats,
 } from '../types/game';
 import { buildLiveBattleProgress } from '../utils/combatLogFormat';
+import { getGuardianClassLabel } from '../utils/guardianDisplay';
 
 export type StatsTab = 'overview' | 'units' | 'charts';
 
@@ -148,6 +149,19 @@ export function BattleStatsModal({
     () => new Map(stats.units.map((u) => [u.unitId, u])),
     [stats.units]
   );
+
+  const combatUnitById = useMemo(
+    () => new Map((battle?.units ?? []).map((u) => [u.id, u])),
+    [battle?.units]
+  );
+
+  const getUnitClassLabel = (u: UnitBattleStats): string => {
+    const cu = combatUnitById.get(u.unitId);
+    if (cu?.isGuardian) {
+      return getGuardianClassLabel(cu, lang);
+    }
+    return getClassName(lang, u.classId);
+  };
 
   const sortedUnits = useMemo(() => {
     return [...stats.units].sort((a, b) => {
@@ -606,12 +620,19 @@ export function BattleStatsModal({
                                         {u.name}
                                       </div>
                                       <div className="text-[10px] text-slate-500">
-                                        {getClassName(lang, u.classId)}
+                                        {getUnitClassLabel(u)}
                                       </div>
                                     </div>
                                   </div>
                                   <div className="py-2.5 px-3 text-right font-mono-nums font-semibold text-red-300">
-                                    {u.damageDealt.toLocaleString()}
+                                    <div>{u.damageDealt.toLocaleString()}</div>
+                                    {u.dotDamage > 0 && (
+                                      <div className="text-[10px] font-normal text-slate-400 leading-tight">
+                                        {t('stats.inclDot', {
+                                          n: u.dotDamage.toLocaleString(),
+                                        })}
+                                      </div>
+                                    )}
                                   </div>
                                   <div className="py-2.5 px-3 text-right font-mono-nums text-emerald-300">
                                     {u.healingDone.toLocaleString()}
@@ -873,33 +894,65 @@ export function BattleStatsModal({
                   <div className="text-xs font-semibold text-slate-400">
                     {t('stats.damageDealt')} / {t('stats.damageTaken')}
                   </div>
-                  <div className="flex items-center justify-between text-xs font-mono-nums">
+                  <div className="flex items-start justify-between gap-2 text-xs font-mono-nums">
                     <span className="text-sky-300 font-semibold">
                       {t('stats.teamAlly')}
                     </span>
-                    <span className="text-slate-100">
-                      <strong className="text-amber-300">
-                        {liveProgress.allyDamageDealt.toLocaleString()}
-                      </strong>{' '}
-                      /{' '}
-                      <span className="text-red-300">
-                        {liveProgress.allyDamageTaken.toLocaleString()}
+                    <div className="text-right">
+                      <span className="text-slate-100">
+                        <strong className="text-amber-300">
+                          {liveProgress.allyDamageDealt.toLocaleString()}
+                        </strong>{' '}
+                        /{' '}
+                        <span className="text-red-300">
+                          {liveProgress.allyDamageTaken.toLocaleString()}
+                        </span>
                       </span>
-                    </span>
+                      {liveProgress.allyDotDamage > 0 && (
+                        <div className="text-[10px] text-slate-400 leading-tight">
+                          {t('stats.inclDot', {
+                            n: liveProgress.allyDotDamage.toLocaleString(),
+                          })}
+                        </div>
+                      )}
+                      {liveProgress.allyDotDamageUnattributed > 0 && (
+                        <div className="text-[10px] text-slate-400 leading-tight">
+                          {t('stats.dotUnknownSource', {
+                            n: liveProgress.allyDotDamageUnattributed.toLocaleString(),
+                          })}
+                        </div>
+                      )}
+                    </div>
                   </div>
-                  <div className="flex items-center justify-between text-xs font-mono-nums">
+                  <div className="flex items-start justify-between gap-2 text-xs font-mono-nums">
                     <span className="text-red-300 font-semibold">
                       {t('stats.teamEnemy')}
                     </span>
-                    <span className="text-slate-100">
-                      <strong className="text-amber-300">
-                        {liveProgress.enemyDamageDealt.toLocaleString()}
-                      </strong>{' '}
-                      /{' '}
-                      <span className="text-red-300">
-                        {liveProgress.enemyDamageTaken.toLocaleString()}
+                    <div className="text-right">
+                      <span className="text-slate-100">
+                        <strong className="text-amber-300">
+                          {liveProgress.enemyDamageDealt.toLocaleString()}
+                        </strong>{' '}
+                        /{' '}
+                        <span className="text-red-300">
+                          {liveProgress.enemyDamageTaken.toLocaleString()}
+                        </span>
                       </span>
-                    </span>
+                      {liveProgress.enemyDotDamage > 0 && (
+                        <div className="text-[10px] text-slate-400 leading-tight">
+                          {t('stats.inclDot', {
+                            n: liveProgress.enemyDotDamage.toLocaleString(),
+                          })}
+                        </div>
+                      )}
+                      {liveProgress.enemyDotDamageUnattributed > 0 && (
+                        <div className="text-[10px] text-slate-400 leading-tight">
+                          {t('stats.dotUnknownSource', {
+                            n: liveProgress.enemyDotDamageUnattributed.toLocaleString(),
+                          })}
+                        </div>
+                      )}
+                    </div>
                   </div>
                 </div>
 
@@ -968,9 +1021,18 @@ export function BattleStatsModal({
                               {u.name}
                             </span>
                           </span>
-                          <span className="font-mono-nums font-bold text-red-300 shrink-0">
-                            {u.damageDealt.toLocaleString()} DMG
-                          </span>
+                          <div className="text-right font-mono-nums shrink-0">
+                            <div className="font-bold text-red-300">
+                              {u.damageDealt.toLocaleString()} DMG
+                            </div>
+                            {u.dotDamage > 0 && (
+                              <div className="text-[10px] font-normal text-slate-400 leading-tight">
+                                {t('stats.inclDot', {
+                                  n: u.dotDamage.toLocaleString(),
+                                })}
+                              </div>
+                            )}
+                          </div>
                         </div>
                       ))}
                     </div>
@@ -1162,7 +1224,7 @@ export function BattleStatsModal({
                                       <span
                                         className="text-xs font-bold shrink-0"
                                         style={{ color: accent }}
-                                        title={getClassName(lang, u.classId)}
+                                        title={getUnitClassLabel(u)}
                                       >
                                         {getClassBadgeSymbol(u.classId)}
                                       </span>
@@ -1177,12 +1239,19 @@ export function BattleStatsModal({
                                           {u.name}
                                         </div>
                                         <div className="text-[10px] text-slate-500">
-                                          {getClassName(lang, u.classId)}
+                                          {getUnitClassLabel(u)}
                                         </div>
                                       </div>
                                     </div>
                                     <div className="py-2.5 px-2 font-mono-nums font-semibold text-amber-300">
-                                      {u.damageDealt.toLocaleString()}
+                                      <div>{u.damageDealt.toLocaleString()}</div>
+                                      {u.dotDamage > 0 && (
+                                        <div className="text-[10px] font-normal text-slate-400 leading-tight">
+                                          {t('stats.inclDot', {
+                                            n: u.dotDamage.toLocaleString(),
+                                          })}
+                                        </div>
+                                      )}
                                     </div>
                                     <div className="py-2.5 px-2 font-mono-nums text-slate-200">
                                       {u.damageTakenTotal.toLocaleString()}
@@ -1347,9 +1416,8 @@ export function BattleStatsModal({
                           type="button"
                           onClick={() =>
                             setTooltipInfo(
-                              `${u.name}: ${val.toLocaleString()} (${getClassName(
-                                lang,
-                                u.classId
+                              `${u.name}: ${val.toLocaleString()} (${getUnitClassLabel(
+                                u
                               )})`
                             )
                           }

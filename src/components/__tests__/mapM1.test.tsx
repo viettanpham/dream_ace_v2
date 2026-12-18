@@ -63,6 +63,7 @@ afterEach(() => {
     container.remove();
     container = null;
   }
+  document.body.innerHTML = '';
   vi.restoreAllMocks();
 });
 
@@ -136,12 +137,14 @@ describe('TASK MAP-M1 — Phone map layout vs Desktop unchanged', () => {
     expect(infoBtn).not.toBeNull();
     expect(infoBtn.className).toContain('w-10');
     expect(infoBtn.className).toContain('h-10');
-    expect(container!.querySelector('[data-testid="map-info-subtitle"]')).toBeNull();
+    expect(
+      document.body.querySelector('[data-testid="map-info-subtitle"]')
+    ).toBeNull();
 
     act(() => {
       infoBtn.click();
     });
-    const infoSubtitle = container!.querySelector(
+    const infoSubtitle = document.body.querySelector(
       '[data-testid="map-info-subtitle"]'
     );
     expect(infoSubtitle).not.toBeNull();

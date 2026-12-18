@@ -290,11 +290,11 @@ describe('TASK CS3b — Shop tab "Vật tư" + Admin CP block "Cửa hàng vật
       root!.render(createElement(AdminPanel));
     });
 
-    const battleTabBtn = container!.querySelector(
-      '[data-testid="admin-tab-battle"]'
+    const shopTabBtn = container!.querySelector(
+      '[data-testid="admin-tab-shop"]'
     ) as HTMLButtonElement;
     act(() => {
-      battleTabBtn.click();
+      shopTabBtn.click();
     });
 
     const sec = container!.querySelector('[data-testid="admin-supply-shop-section"]');

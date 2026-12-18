@@ -2,7 +2,10 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Clapperboard, Grid, Info, Play, RotateCcw, Sparkles, Tag } from 'lucide-react';
 import { useI18n } from '../i18n';
 import { useGameStore } from '../store/useGameStore';
-import type { StatusBadgeLayout } from '../types/game';
+import type {
+  StatusBadgeLayout,
+  StatusChipSizeSetting,
+} from '../types/game';
 import { useActionStageEnabled } from '../utils/actionStagePrefs';
 import { usePrefersReducedMotion } from '../utils/battleDisplay';
 import {
@@ -12,7 +15,12 @@ import {
   type BattleEffectsMode,
   type ReducedMotionSetting,
 } from '../utils/battleVfx';
-import { useStatusDisplaySettings } from '../utils/statusDisplayPrefs';
+import {
+  DEFAULT_STATUS_CHIP_SIZE,
+  resolveStatusChipSizeSpec,
+  STATUS_CHIP_SIZE_OPTIONS,
+  useStatusDisplaySettings,
+} from '../utils/statusDisplayPrefs';
 import { getNextPerfMode, usePerfMode, type PerfMode } from '../utils/perfPrefs';
 import { StageProjectile, StageToken } from './ActionStage';
 import { IconCatalogPreviewModal } from './IconCatalogPreviewModal';
@@ -338,6 +346,57 @@ export function EffectsSettingsPanel({ compact = false }: EffectsSettingsPanelPr
               );
             })}
           </div>
+        </div>
+
+        {/* Chip Size: small | medium | large */}
+        <div className="space-y-1.5">
+          <div className="text-[12px] font-semibold text-slate-300">
+            {t('statusUi.chipSizeLabel')}
+          </div>
+          <div className="grid grid-cols-3 gap-1.5">
+            {STATUS_CHIP_SIZE_OPTIONS.map((sizeOpt: StatusChipSizeSetting) => {
+              const activeSize =
+                statusSettings.statusChipSize ?? DEFAULT_STATUS_CHIP_SIZE;
+              const selected = activeSize === sizeOpt;
+              return (
+                <button
+                  key={sizeOpt}
+                  type="button"
+                  data-testid={`status-chip-size-${sizeOpt}`}
+                  aria-pressed={selected}
+                  onClick={() => updateStatusOverride({ statusChipSize: sizeOpt })}
+                  className={`min-h-[36px] px-2.5 py-1.5 rounded-lg border text-center text-[12px] font-semibold cursor-pointer transition-colors ${
+                    selected
+                      ? 'border-sky-400 bg-sky-500/20 text-sky-100'
+                      : 'border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-800'
+                  }`}
+                >
+                  {sizeOpt === 'small'
+                    ? t('statusUi.chipSizeSmall')
+                    : sizeOpt === 'medium'
+                    ? t('statusUi.chipSizeMedium')
+                    : t('statusUi.chipSizeLarge')}
+                </button>
+              );
+            })}
+          </div>
+          {(() => {
+            const activeSize =
+              statusSettings.statusChipSize ?? DEFAULT_STATUS_CHIP_SIZE;
+            const spec = resolveStatusChipSizeSpec('sm', activeSize);
+            return (
+              <p
+                data-testid="status-chip-size-example"
+                className="text-[11px] text-amber-300/90 leading-snug"
+              >
+                {t('statusUi.chipSizeExample', {
+                  frame: spec.boxPx,
+                  glyph: spec.iconFontPx,
+                  text: spec.valueFontPx,
+                })}
+              </p>
+            );
+          })()}
         </div>
 
         {/* Unit Status Area Rows (1..5), phone & desktop remembered separately */}

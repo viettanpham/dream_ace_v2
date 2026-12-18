@@ -24,6 +24,7 @@ import {
 } from '../engine/saveExport';
 import { getClassName, useI18n } from '../i18n';
 import { useGameStore } from '../store/useGameStore';
+import { formatWorldMonthYear } from '../utils/worldDateFormat';
 
 interface PendingConfirmImport {
   envelope: SaveExportEnvelope;
@@ -63,6 +64,7 @@ export function SaveTransferSection() {
   const { lang, t } = useI18n();
   const screen = useGameStore((s) => s.screen);
   const battle = useGameStore((s) => s.battle);
+  const worldTimeCfg = useGameStore((s) => s.adminConfig?.worldTime);
   const hasImportBackup = useGameStore((s) => s.hasImportBackup);
   const exportSaveStateSnapshot = useGameStore((s) => s.exportSaveStateSnapshot);
   const importSaveFromEnvelope = useGameStore((s) => s.importSaveFromEnvelope);
@@ -651,7 +653,11 @@ export function SaveTransferSection() {
                     wins: pendingConfirm.summary.totalWins,
                     captured: pendingConfirm.summary.capturedSectorsCount,
                     total: pendingConfirm.summary.totalSectorsCount,
-                    month: pendingConfirm.summary.campaignMonth,
+                    month: formatWorldMonthYear(
+                      pendingConfirm.summary.campaignMonth,
+                      worldTimeCfg,
+                      lang
+                    ),
                   })}
                 </div>
               </div>

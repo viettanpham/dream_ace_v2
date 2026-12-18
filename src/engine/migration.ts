@@ -42,7 +42,15 @@ import {
 import {
   cloneDefaultEventCaps,
   cloneDefaultEvents,
+  cloneGameEvent,
   DEFAULT_EVENT_TIMEZONE,
+  SYS_EVENT_ENEMY_REINFORCE_ID,
+  SYS_EVENT_GOLDEN_HOUR_ID,
+  SYS_EVENT_INTEL_FESTIVAL_ID,
+  SYS_EVENT_NATIONAL_SUPPORT_ID,
+  SYS_EVENT_SCOUT_CONTEST_ID,
+  SYS_EVENT_TEMPLATES,
+  SYS_EVENT_WP_WEEK_ID,
 } from '../data/events';
 import {
   sanitizeEventCaps,
@@ -74,15 +82,30 @@ import {
   sanitizeSectorSizeRanges,
 } from './battleSize';
 import {
+  cloneStunConfig,
+  DEFAULT_STUN_CONFIG,
+  sanitizeStunConfig,
+} from './stunConfig';
+import {
   DEFAULT_CARD_POPUP_END_SCALE_PCT,
+  DEFAULT_CARD_POPUP_FLIGHT_DIR,
   DEFAULT_CARD_POPUP_FLIGHT_MS,
+  DEFAULT_CARD_POPUP_FONT_MAX_PX,
+  DEFAULT_CARD_POPUP_FONT_MIN_PX,
+  DEFAULT_CARD_POPUP_FONT_NORMAL_PX,
+  DEFAULT_CARD_POPUP_LANE_MAP,
+  DEFAULT_CARD_POPUP_LANES_ENABLED,
   DEFAULT_CARD_POPUP_MAX_CONCURRENT,
   DEFAULT_CARD_POPUP_STAGGER_MS,
   DEFAULT_CARD_POPUP_START_SCALE_PCT,
   DEFAULT_CARD_POPUP_ZONE_HEIGHT_PCT,
   DEFAULT_CARD_POPUP_ZONE_WIDTH_PCT,
   sanitizeCardPopupEndScalePct,
+  sanitizeCardPopupFlightDir,
   sanitizeCardPopupFlightMs,
+  sanitizeCardPopupFontSizes,
+  sanitizeCardPopupLaneMap,
+  sanitizeCardPopupLanesEnabled,
   sanitizeCardPopupMaxConcurrent,
   sanitizeCardPopupStaggerMs,
   sanitizeCardPopupStartScalePct,
@@ -102,9 +125,27 @@ import {
 import {
   cloneBaseSiegeConfig,
   DEFAULT_BASE_SIEGE_CONFIG,
-  getBaseSiegeMax,
+  getBaseSiege,
   sanitizeBaseSiegeConfig,
 } from './baseSiege';
+import {
+  cloneBaseTypesConfig,
+  DEFAULT_BASE_TYPES_CONFIG,
+  sanitizeBaseTypesConfig,
+} from './baseTypes';
+import {
+  cloneBaseBuffsConfig,
+  DEFAULT_BASE_BUFFS_CONFIG,
+  sanitizeBaseBuffsConfig,
+  sanitizeBaseBuffsMap,
+  sanitizeBaseTangVienState,
+} from './baseBuffs';
+import {
+  cloneBaseCaptureConfig,
+  DEFAULT_BASE_CAPTURE_CONFIG,
+  sanitizeBaseCaptureConfig,
+  sanitizeBaseTakeoverState,
+} from './baseCapture';
 import {
   cloneModuleDropConfig,
   DEFAULT_MODULE_DROP_CONFIG,
@@ -117,6 +158,23 @@ import {
   DEFAULT_SUPPLY_REWARDS_CONFIG,
   sanitizeSupplyRewardsConfig,
 } from './supplyRewards';
+import {
+  cloneStarterSupportConfig,
+  DEFAULT_STARTER_SUPPORT_CONFIG,
+  sanitizeStarterSupportConfig,
+} from './starterSupport';
+import {
+  cloneWorldLevelConfig,
+  DEFAULT_WORLD_LEVEL_CONFIG,
+  sanitizePilotWorldLevelState,
+  sanitizeWorldLevelConfig,
+} from './worldLevel';
+import {
+  cloneRookieBoostConfig,
+  DEFAULT_ROOKIE_BOOST_CONFIG,
+  sanitizePilotRookieBoostState,
+  sanitizeRookieBoostConfig,
+} from './rookieBoost';
 import { sanitizePriceOverrides } from './itemPrice';
 import {
   cloneCardShopConfig,
@@ -128,7 +186,15 @@ import {
   sanitizeCardShopConfig,
   sanitizeCardShopStock,
 } from './cardShop';
-import { cloneVoiceConfig, sanitizeVoiceConfig } from './voice';
+import {
+  cloneVoiceConfig,
+  isVoiceConfigEqualToOldDefaults,
+  sanitizeVoiceConfig,
+} from './voice';
+import {
+  DEFAULT_BANNER_OPACITY_PCT,
+  sanitizeBannerOpacityPct,
+} from '../utils/bannerStyle';
 import { EMPTY_STAT_BLOCK, MECH_CLASS_LIST } from '../data/classes';
 import {
   BUILTIN_ITEM_REGISTRY_TAG,
@@ -140,6 +206,7 @@ import {
 } from '../data/items';
 import {
   createInitialBaseStates,
+  getActiveMap,
   getDefaultSelectedNodeId,
   getFirstAlliedNodeId,
   getMapNodeById,
@@ -176,8 +243,10 @@ import {
 } from '../data/shopConfig';
 import type {
   AdminConfig,
+  BaseLifeConfig,
   BaseRuntimeState,
   BattleSize,
+  BattleKind,
   BattleSpeed,
   BattleViewMode,
   BlackMarketMedalOffer,
@@ -185,12 +254,17 @@ import type {
   ConsumableItem,
   CrateShopConfig,
   CrateShopListing,
+  BattleStatusStripConfig,
+  FrameFxConfig,
+  FrameFxMode,
+  GameEvent,
   GearUnit,
   InventoryFilterState,
   ItemInstance,
   ItemLevelsConfig,
   Language,
   MechClassId,
+  NationConfig,
   PilotAccount,
   QuickSellFilterConfig,
   ShopItemListing,
@@ -198,10 +272,112 @@ import type {
   SupplyShopListing,
   SupplyShopRefreshState,
   SupplyShopWpListing,
+  ThreatAlertConfig,
+  ThreatAlertTier,
+  ThreatConfig,
+  ValueCardShopListing,
   WorldClockSpeedMode,
   WorldClockState,
+  WorldNewsEntry,
+  WorldTimeConfig,
   WpMarketOffer,
 } from '../types/game';
+import {
+  cloneBaseLifeConfig,
+  DEFAULT_BASE_LIFE_CONFIG,
+  sanitizeBaseLifeConfig,
+} from './baseLifeConfig';
+import { getBaseEffectivePopCap } from './capitalScale';
+import { sanitizeBaseLifeState, sanitizeWorldNews } from './baseLife';
+import {
+  cloneForceCommitConfig,
+  DEFAULT_FORCE_COMMIT_CONFIG,
+  ensureLifeLocalAndPatrolSquads,
+  sanitizeBaseForceCommit,
+  sanitizeForceCommitConfig,
+  sanitizeNationForceCommit,
+} from './forceCommit';
+import {
+  cloneGearRecoveryConfig,
+  DEFAULT_GEAR_RECOVERY_CONFIG,
+  sanitizeGearRecoveryConfig,
+} from './gearRecovery';
+import {
+  cloneAutoMissionsConfig,
+  createDefaultBaseAutoOrders,
+  DEFAULT_AUTO_MISSIONS_CONFIG,
+  sanitizeAutoMissionsConfig,
+  sanitizeAutoRunHistory,
+  sanitizeAutoRuns,
+  sanitizeBaseAutoOrders,
+} from './autoMissions';
+import { getBaseModifiers } from './baseModifiers';
+import { sanitizePilotManagers } from './managers';
+import {
+  sanitizePilotNationInbox,
+  sanitizePilotNationLedger,
+  sanitizePilotNationWithdraw,
+} from './nationInbox';
+import { sanitizePilotNationPolicies } from './nationPolicies';
+import {
+  cloneNationBuffsConfig,
+  DEFAULT_NATION_BUFFS_CONFIG,
+  sanitizeNationBuffsConfig,
+  sanitizePilotNationBuffs,
+  sanitizeRevengeStreak,
+} from './nationBuffs';
+import {
+  cloneCapitalDefenseConfig,
+  DEFAULT_CAPITAL_DEFENSE_CONFIG,
+  sanitizeCapitalDefenseConfig,
+} from './capitalDefense';
+import {
+  cloneCapitalGuardianConfig,
+  DEFAULT_CAPITAL_GUARDIAN_CONFIG,
+  sanitizeCapitalGuardianConfig,
+  sanitizePilotCapitalGuardians,
+} from './capitalGuardian';
+import {
+  cloneFleetsConfig,
+  createInitialPilotFleets,
+  DEFAULT_FLEETS_CONFIG,
+  sanitizeFleetsConfig,
+  sanitizePilotFleetLog,
+  sanitizePilotFleets,
+} from './fleets';
+import {
+  cloneTravelConfig,
+  DEFAULT_TRAVEL_CONFIG,
+  sanitizePilotGearTransfers,
+  sanitizeTravelConfig,
+} from './travel';
+import {
+  cloneAdmiralsConfig,
+  DEFAULT_ADMIRALS_CONFIG,
+  ensureStartingFleetAdmirals,
+  sanitizeAdmiralsConfig,
+  sanitizePilotAdmiralsState,
+} from './admirals';
+import {
+  initEnemyFactionState,
+  sanitizePilotEnemyFaction,
+  sanitizePilotEnemyManagers,
+} from './enemyFaction';
+import { sanitizePilotIntelMerchant } from './intelMerchant';
+import {
+  cloneNationConfig,
+  DEFAULT_NATION_CONFIG,
+  sanitizeNationConfig,
+  sanitizeNationInitConfig,
+} from './nationConfig';
+export {
+  cloneBaseLifeConfig,
+  DEFAULT_BASE_LIFE_CONFIG,
+  sanitizeBaseLifeConfig,
+  cloneNationConfig,
+  DEFAULT_NATION_CONFIG,
+  sanitizeNationConfig,
+};
 import {
   cloneAutoEquipConfig,
   DEFAULT_AUTO_EQUIP_CONFIG,
@@ -271,6 +447,9 @@ import {
   DEFAULT_SUPPLY_WP_PRICE_DIVISOR,
   cloneCrateShopConfig,
   DEFAULT_CRATE_SHOP_CONFIG,
+  DEFAULT_CRATE_SHOP_PRICE_FACTOR,
+  DEFAULT_WP_SHOP_REFRESH_CONFIG,
+  cloneWpShopRefreshConfig,
   generateCategorizedShopStock,
   generateSupplyShopStock,
   generateSupplyShopStockWp,
@@ -290,6 +469,8 @@ import {
   sanitizeSupplyShopRefresh,
   sanitizeSupplyShopStock,
   sanitizeSupplyShopStockWp,
+  sanitizeWpShopRefreshConfig,
+  sanitizeWpShopRefreshCount,
 } from './shop';
 import {
   cloneVoucherConfig,
@@ -298,6 +479,13 @@ import {
   sanitizeVoucherConfig,
   sanitizeVoucherShopStockWp,
 } from '../data/vouchers';
+import {
+  cloneValueCardShopConfig,
+  DEFAULT_VALUE_CARD_SHOP_CONFIG,
+  rollValueCardStock,
+  sanitizeValueCardShopConfig,
+  sanitizeValueCardStock,
+} from './valueCardShop';
 import { isSkillAllowedForClass, MAX_ACTIVE_SKILL_BAR } from './skills';
 import {
   fillEmptyStarterSlotsForPilot,
@@ -349,7 +537,8 @@ import {
   createDefaultWorldClock,
 } from './stats';
 import { createDefaultTacticsForClass, sanitizeGearTactics } from './tactics';
-import { ALLOWED_BATTLE_SPEEDS } from '../utils/battleDisplay';
+import { sanitizeAutoSuppliesConfig } from './supplyAi';
+import { ALLOWED_BATTLE_SPEEDS } from '../data/balance';
 import { sanitizeStatusDisplayDefaults } from '../utils/statusDisplayPrefs';
 import {
   DEFAULT_RADAR_POPUP_BIG_MAX_UNITS,
@@ -394,8 +583,78 @@ export const WORLD_CLOCK_SPEED_PRESETS: Record<
   normal: 180,
   slow: 600,
 };
-export const MIN_WORLD_CLOCK_SECONDS_PER_DAY = 10;
+export const MIN_WORLD_CLOCK_SECONDS_PER_DAY = 0.05;
 export const MAX_WORLD_CLOCK_SECONDS_PER_DAY = 86400;
+
+export const DEFAULT_WORLD_TIME_CONFIG: WorldTimeConfig = {
+  monthSeconds: 300,
+  daysPerMonth: 30,
+  maxCatchUpDays: 90,
+  maxMonthsPerTick: 3,
+  pauseInBattle: false,
+  tickSeconds: 5,
+  startYear: 2150,
+  calendarV2: true,
+};
+
+export function cloneWorldTimeConfig(
+  cfg: WorldTimeConfig = DEFAULT_WORLD_TIME_CONFIG
+): WorldTimeConfig {
+  return { ...cfg };
+}
+
+export function sanitizeWorldTimeConfig(raw: unknown): WorldTimeConfig {
+  if (!raw || typeof raw !== 'object') {
+    return cloneWorldTimeConfig(DEFAULT_WORLD_TIME_CONFIG);
+  }
+  const obj = raw as Record<string, unknown>;
+  const hasCalendarV2 = obj.calendarV2 === true;
+  const monthSeconds =
+    typeof obj.monthSeconds === 'number' && Number.isFinite(obj.monthSeconds)
+      ? Math.min(999_999_999, Math.max(1, obj.monthSeconds))
+      : DEFAULT_WORLD_TIME_CONFIG.monthSeconds;
+  const rawDaysPerMonth =
+    typeof obj.daysPerMonth === 'number' && Number.isFinite(obj.daysPerMonth)
+      ? Math.min(999_999_999, Math.max(0.1, obj.daysPerMonth))
+      : DEFAULT_WORLD_TIME_CONFIG.daysPerMonth;
+  const rawMaxCatchUpDays =
+    typeof obj.maxCatchUpDays === 'number' && Number.isFinite(obj.maxCatchUpDays)
+      ? Math.min(999_999_999, Math.max(0, obj.maxCatchUpDays))
+      : DEFAULT_WORLD_TIME_CONFIG.maxCatchUpDays;
+  const daysPerMonth = hasCalendarV2
+    ? rawDaysPerMonth
+    : DEFAULT_WORLD_TIME_CONFIG.daysPerMonth;
+  const maxCatchUpDays =
+    !hasCalendarV2 && rawMaxCatchUpDays === 30 ? 90 : rawMaxCatchUpDays;
+  const maxMonthsPerTick =
+    typeof obj.maxMonthsPerTick === 'number' &&
+    Number.isFinite(obj.maxMonthsPerTick)
+      ? Math.min(999_999_999, Math.max(1, Math.floor(obj.maxMonthsPerTick)))
+      : DEFAULT_WORLD_TIME_CONFIG.maxMonthsPerTick;
+  const pauseInBattle =
+    typeof obj.pauseInBattle === 'boolean'
+      ? obj.pauseInBattle
+      : DEFAULT_WORLD_TIME_CONFIG.pauseInBattle;
+  const tickSeconds =
+    typeof obj.tickSeconds === 'number' && Number.isFinite(obj.tickSeconds)
+      ? Math.min(999_999_999, Math.max(1, obj.tickSeconds))
+      : DEFAULT_WORLD_TIME_CONFIG.tickSeconds;
+  const startYear =
+    typeof obj.startYear === 'number' && Number.isFinite(obj.startYear)
+      ? Math.min(999_999_999, Math.max(1, Math.floor(obj.startYear)))
+      : (DEFAULT_WORLD_TIME_CONFIG.startYear ?? 2150);
+
+  return {
+    monthSeconds,
+    daysPerMonth,
+    maxCatchUpDays,
+    maxMonthsPerTick,
+    pauseInBattle,
+    tickSeconds,
+    startYear,
+    calendarV2: true,
+  };
+}
 
 export function sanitizeBoxCapacity(raw: unknown): number {
   if (typeof raw !== 'number' || !Number.isFinite(raw)) {
@@ -470,12 +729,28 @@ export function sanitizeWorldClock(raw: unknown): WorldClockState {
 
   const paused = typeof obj.paused === 'boolean' ? obj.paused : false;
 
+  const nextMonthAtDay =
+    typeof obj.nextMonthAtDay === 'number' &&
+    Number.isFinite(obj.nextMonthAtDay) &&
+    obj.nextMonthAtDay >= 0
+      ? obj.nextMonthAtDay
+      : null;
+
+  const lastSimDay =
+    typeof obj.lastSimDay === 'number' &&
+    Number.isFinite(obj.lastSimDay) &&
+    obj.lastSimDay >= 0
+      ? obj.lastSimDay
+      : null;
+
   return {
     worldDay,
     lastTickAt,
     speedMode,
     secondsPerDay,
     paused,
+    nextMonthAtDay,
+    lastSimDay,
   };
 }
 
@@ -485,6 +760,8 @@ export interface PersistedCampaignState {
   supplyShopStock?: SupplyShopListing[];
   supplyShopStockWp?: SupplyShopWpListing[];
   voucherShopStockWp?: import('../types/game').VoucherShopListing[];
+  valueCardStockCredit?: ValueCardShopListing[];
+  valueCardStockWp?: ValueCardShopListing[];
   cardShopStockWp?: string[];
   cardChestStockWp?: CardShopChestKind[];
   crateShopStockWp?: CrateShopListing[];
@@ -514,13 +791,33 @@ const VALID_CLASSES = new Set<MechClassId>([
 
 const VALID_SPEEDS = new Set<BattleSpeed>(ALLOWED_BATTLE_SPEEDS);
 
-export const DEFAULT_NOTICE_DURATION_SEC = 10;
+export const DEFAULT_NOTICE_DURATION_SEC = 5;
+const OLD_DEFAULT_NOTICE_DURATION_SEC = 10;
 
 export function sanitizeNoticeDurationSec(raw: unknown): number {
   if (typeof raw !== 'number' || !Number.isFinite(raw)) {
     return DEFAULT_NOTICE_DURATION_SEC;
   }
   return Math.max(0, Math.min(120, Math.round(raw)));
+}
+
+export function sanitizeAdminUiConfig(
+  raw: unknown
+): NonNullable<AdminConfig['ui']> {
+  const obj =
+    raw && typeof raw === 'object' && !Array.isArray(raw)
+      ? (raw as Record<string, unknown>)
+      : {};
+  return {
+    bannerOpacityPct: sanitizeBannerOpacityPct(obj.bannerOpacityPct),
+    ...(typeof obj.showAdditionalInfo === 'boolean'
+      ? { showAdditionalInfo: obj.showAdditionalInfo }
+      : {}),
+  };
+}
+
+export function sanitizeBannerDefaultsV1(raw: unknown): boolean {
+  return raw === true;
 }
 
 export const DEFAULT_LOG_EXPANDED_RECENT_ROUNDS = 3;
@@ -564,6 +861,237 @@ export function sanitizeCardFramesPerRowPhone(raw: unknown): number {
   return sanitizePositiveIntWithDefault(raw, DEFAULT_CARD_FRAMES_PER_ROW_PHONE);
 }
 
+export const FRAME_FX_MODES: readonly FrameFxMode[] = [
+  'float',
+  'badges',
+  'nudge',
+  'flash',
+  'off',
+];
+
+export const DEFAULT_FRAME_FX_FONT_SCALE_PCT = 65;
+
+export const DEFAULT_FRAME_FX_CONFIG: FrameFxConfig & {
+  fontScalePct: number;
+} = {
+  mediumMode: 'float',
+  largeMode: 'badges',
+  maxTotal: 12,
+  fontScalePct: DEFAULT_FRAME_FX_FONT_SCALE_PCT,
+};
+
+export function sanitizeFrameFxMode(
+  raw: unknown,
+  fallback: FrameFxMode
+): FrameFxMode {
+  return typeof raw === 'string' &&
+    (FRAME_FX_MODES as readonly string[]).includes(raw)
+    ? (raw as FrameFxMode)
+    : fallback;
+}
+
+export function sanitizeFrameFxMaxTotal(raw: unknown): number {
+  return sanitizePositiveIntWithDefault(raw, DEFAULT_FRAME_FX_CONFIG.maxTotal);
+}
+
+export function sanitizeFrameFxFontScalePct(raw: unknown): number {
+  const parsed =
+    typeof raw === 'number'
+      ? raw
+      : typeof raw === 'string' && raw.trim() !== ''
+      ? Number(raw)
+      : NaN;
+  if (!Number.isFinite(parsed)) return DEFAULT_FRAME_FX_FONT_SCALE_PCT;
+  return Math.max(0, Math.min(100, Math.round(parsed)));
+}
+
+export function sanitizeFrameFxConfig(
+  raw?: unknown
+): FrameFxConfig & { fontScalePct: number } {
+  const src =
+    raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : undefined;
+  return {
+    mediumMode: sanitizeFrameFxMode(
+      src?.mediumMode,
+      DEFAULT_FRAME_FX_CONFIG.mediumMode
+    ),
+    largeMode: sanitizeFrameFxMode(
+      src?.largeMode,
+      DEFAULT_FRAME_FX_CONFIG.largeMode
+    ),
+    maxTotal: sanitizeFrameFxMaxTotal(src?.maxTotal),
+    fontScalePct: sanitizeFrameFxFontScalePct(src?.fontScalePct),
+  };
+}
+
+export const DEFAULT_BATTLE_STATUS_STRIP_CONFIG: BattleStatusStripConfig = {
+  enabled: true,
+};
+
+export function sanitizeBattleStatusStripConfig(
+  raw?: unknown
+): BattleStatusStripConfig {
+  const src =
+    raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : undefined;
+  return {
+    enabled:
+      typeof src?.enabled === 'boolean'
+        ? src.enabled
+        : DEFAULT_BATTLE_STATUS_STRIP_CONFIG.enabled,
+  };
+}
+
+export const DEFAULT_THREAT_CONFIG: ThreatConfig = {
+  enemyCountEnabled: true,
+  enemyGearEnabled: true,
+  alert: {
+    enabled: false,
+    tiers: [
+      { minBases: 3, shipPct: 10, gearPlus: 1 },
+      { minBases: 6, shipPct: 20, gearPlus: 2 },
+      { minBases: 10, shipPct: 30, gearPlus: 3 },
+      { minBases: 15, shipPct: 50, gearPlus: 4 },
+    ],
+    maxShipPct: 100,
+    maxGearPlus: 6,
+    minPlusOneShip: true,
+    rewardSharePct: 50,
+    kinds: {
+      assault: true,
+      defend: true,
+      patrol: true,
+      mission: true,
+      event: true,
+    },
+  },
+  templateAdded: false,
+};
+
+export function cloneThreatConfig(
+  cfg: ThreatConfig = DEFAULT_THREAT_CONFIG
+): ThreatConfig {
+  return {
+    enemyCountEnabled: cfg.enemyCountEnabled,
+    enemyGearEnabled: cfg.enemyGearEnabled,
+    alert: {
+      enabled: cfg.alert.enabled,
+      tiers: cfg.alert.tiers.map((row) => ({ ...row })),
+      maxShipPct: cfg.alert.maxShipPct,
+      maxGearPlus: cfg.alert.maxGearPlus,
+      minPlusOneShip: cfg.alert.minPlusOneShip,
+      rewardSharePct: cfg.alert.rewardSharePct,
+      kinds: { ...cfg.alert.kinds },
+    },
+    templateAdded: cfg.templateAdded,
+    ...(cfg.reinforceOffApplied !== undefined
+      ? { reinforceOffApplied: cfg.reinforceOffApplied }
+      : {}),
+  };
+}
+
+function clampInt(raw: unknown, min: number, max: number, fallback: number): number {
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) return fallback;
+  return Math.max(min, Math.min(max, Math.round(raw)));
+}
+
+function sanitizeThreatAlertTiers(raw: unknown): ThreatAlertTier[] {
+  if (!Array.isArray(raw)) {
+    return DEFAULT_THREAT_CONFIG.alert.tiers.map((row) => ({ ...row }));
+  }
+  const byMinBases = new Map<number, ThreatAlertTier>();
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const rec = item as Record<string, unknown>;
+    if (typeof rec.minBases !== 'number' || !Number.isFinite(rec.minBases)) {
+      continue;
+    }
+    const minBases = Math.max(1, Math.round(rec.minBases));
+    const shipPct = clampInt(rec.shipPct, 0, 100, 0);
+    const gearPlus = clampInt(rec.gearPlus, 0, 999999999, 0);
+    byMinBases.delete(minBases);
+    byMinBases.set(minBases, { minBases, shipPct, gearPlus });
+  }
+  return Array.from(byMinBases.values())
+    .sort((a, b) => a.minBases - b.minBases)
+    .slice(0, 10);
+}
+
+const THREAT_BATTLE_KINDS: readonly BattleKind[] = [
+  'assault',
+  'defend',
+  'patrol',
+  'mission',
+  'event',
+];
+
+export function sanitizeThreatConfig(raw?: unknown): ThreatConfig {
+  if (!raw || typeof raw !== 'object') {
+    return cloneThreatConfig(DEFAULT_THREAT_CONFIG);
+  }
+  const src = raw as Record<string, unknown>;
+  const rawAlert =
+    src.alert && typeof src.alert === 'object'
+      ? (src.alert as Record<string, unknown>)
+      : undefined;
+  const rawKinds =
+    rawAlert?.kinds && typeof rawAlert.kinds === 'object'
+      ? (rawAlert.kinds as Record<string, unknown>)
+      : undefined;
+  const kinds = { ...DEFAULT_THREAT_CONFIG.alert.kinds };
+  if (rawKinds) {
+    for (const k of THREAT_BATTLE_KINDS) {
+      if (typeof rawKinds[k] === 'boolean') {
+        kinds[k] = rawKinds[k] as boolean;
+      }
+    }
+  }
+  const alert: ThreatAlertConfig = {
+    enabled: false,
+    tiers: sanitizeThreatAlertTiers(rawAlert?.tiers),
+    maxShipPct: clampInt(
+      rawAlert?.maxShipPct,
+      0,
+      100,
+      DEFAULT_THREAT_CONFIG.alert.maxShipPct
+    ),
+    maxGearPlus: clampInt(
+      rawAlert?.maxGearPlus,
+      0,
+      999999999,
+      DEFAULT_THREAT_CONFIG.alert.maxGearPlus
+    ),
+    minPlusOneShip:
+      typeof rawAlert?.minPlusOneShip === 'boolean'
+        ? rawAlert.minPlusOneShip
+        : DEFAULT_THREAT_CONFIG.alert.minPlusOneShip,
+    rewardSharePct: clampInt(
+      rawAlert?.rewardSharePct,
+      0,
+      100,
+      DEFAULT_THREAT_CONFIG.alert.rewardSharePct
+    ),
+    kinds,
+  };
+  return {
+    enemyCountEnabled:
+      typeof src.enemyCountEnabled === 'boolean'
+        ? src.enemyCountEnabled
+        : DEFAULT_THREAT_CONFIG.enemyCountEnabled,
+    enemyGearEnabled:
+      typeof src.enemyGearEnabled === 'boolean'
+        ? src.enemyGearEnabled
+        : DEFAULT_THREAT_CONFIG.enemyGearEnabled,
+    alert,
+    templateAdded:
+      typeof src.templateAdded === 'boolean'
+        ? src.templateAdded
+        : DEFAULT_THREAT_CONFIG.templateAdded,
+    ...(typeof src.reinforceOffApplied === 'boolean'
+      ? { reinforceOffApplied: src.reinforceOffApplied }
+      : {}),
+  };
+}
+
 export function createDefaultAdminConfig(): AdminConfig {
   return {
     godMode: false,
@@ -579,14 +1107,19 @@ export function createDefaultAdminConfig(): AdminConfig {
     battleRewards: cloneBattleRewardsConfig(DEFAULT_BATTLE_REWARDS_CONFIG),
     battlePenalty: cloneBattlePenaltyConfig(DEFAULT_BATTLE_PENALTY_CONFIG),
     vouchers: cloneVoucherConfig(DEFAULT_VOUCHER_CONFIG),
+    valueCardShop: cloneValueCardShopConfig(DEFAULT_VALUE_CARD_SHOP_CONFIG),
     forceBoss: false,
     battleLevelOffsetOverride: null,
     maxLevel: BALANCE_CONFIG.maxLevel,
-    enemyLevel: cloneEnemyLevelConfig(DEFAULT_ENEMY_LEVEL_CONFIG),
+    enemyLevel: {
+      ...cloneEnemyLevelConfig(DEFAULT_ENEMY_LEVEL_CONFIG),
+      rangesV2Applied: true,
+    },
     shopMinStock: SHOP_STOCK_CONFIG.minStockPerCategory,
     shopMaxStock: SHOP_STOCK_CONFIG.maxStockPerCategory,
     shopRarityWeights: { ...DEFAULT_ADMIN_SHOP_RARITY_WEIGHTS },
     shopPriceMultiplier: 1.0,
+    wpRefresh: cloneWpShopRefreshConfig(DEFAULT_WP_SHOP_REFRESH_CONFIG),
     formation: cloneFormationConfig(DEFAULT_FORMATION_CONFIG),
     autoEquip: cloneAutoEquipConfig(DEFAULT_AUTO_EQUIP_CONFIG),
     starterSet: cloneStarterSetConfig(DEFAULT_STARTER_SET_CONFIG),
@@ -598,6 +1131,12 @@ export function createDefaultAdminConfig(): AdminConfig {
     cardPopupZoneHeightPct: DEFAULT_CARD_POPUP_ZONE_HEIGHT_PCT,
     cardPopupStartScalePct: DEFAULT_CARD_POPUP_START_SCALE_PCT,
     cardPopupEndScalePct: DEFAULT_CARD_POPUP_END_SCALE_PCT,
+    cardPopupLanesEnabled: DEFAULT_CARD_POPUP_LANES_ENABLED,
+    cardPopupFlightDir: DEFAULT_CARD_POPUP_FLIGHT_DIR,
+    cardPopupLaneMap: { ...DEFAULT_CARD_POPUP_LANE_MAP },
+    cardPopupFontMinPx: DEFAULT_CARD_POPUP_FONT_MIN_PX,
+    cardPopupFontNormalPx: DEFAULT_CARD_POPUP_FONT_NORMAL_PX,
+    cardPopupFontMaxPx: DEFAULT_CARD_POPUP_FONT_MAX_PX,
     radarPopupStartScalePct: DEFAULT_RADAR_POPUP_START_SCALE_PCT,
     radarPopupSmallScalePct: DEFAULT_RADAR_POPUP_SMALL_SCALE_PCT,
     radarPopupLargeScalePct: DEFAULT_RADAR_POPUP_LARGE_SCALE_PCT,
@@ -613,9 +1152,13 @@ export function createDefaultAdminConfig(): AdminConfig {
     warehouseCapacity: DEFAULT_WAREHOUSE_CAPACITY,
     ignoreFrontline: false,
     noticeDurationSec: DEFAULT_NOTICE_DURATION_SEC,
+    ui: { bannerOpacityPct: DEFAULT_BANNER_OPACITY_PCT },
+    bannerDefaultsV1: true,
     logExpandedRecentRounds: DEFAULT_LOG_EXPANDED_RECENT_ROUNDS,
     cardFramesPerRowDesktop: DEFAULT_CARD_FRAMES_PER_ROW_DESKTOP,
     cardFramesPerRowPhone: DEFAULT_CARD_FRAMES_PER_ROW_PHONE,
+    frameFx: { ...DEFAULT_FRAME_FX_CONFIG },
+    battleStatusStrip: { ...DEFAULT_BATTLE_STATUS_STRIP_CONFIG },
     supplyLoadoutSlots: DEFAULT_SUPPLY_LOADOUT_SLOTS,
     supplyUsesPerTurn: DEFAULT_SUPPLY_USES_PER_TURN,
     supplyBuffMultPct: cloneSupplyBuffMultPct(DEFAULT_SUPPLY_BUFF_MULT_PCT),
@@ -652,7 +1195,22 @@ export function createDefaultAdminConfig(): AdminConfig {
     supplyRewards: cloneSupplyRewardsConfig(DEFAULT_SUPPLY_REWARDS_CONFIG),
     crateShop: cloneCrateShopConfig(DEFAULT_CRATE_SHOP_CONFIG),
     starterEvent: cloneStarterEventConfig(DEFAULT_STARTER_EVENT_CONFIG),
+    starterSupport: cloneStarterSupportConfig(DEFAULT_STARTER_SUPPORT_CONFIG),
+    worldLevel: cloneWorldLevelConfig(DEFAULT_WORLD_LEVEL_CONFIG),
+    rookieBoost: cloneRookieBoostConfig(DEFAULT_ROOKIE_BOOST_CONFIG),
     baseSiege: cloneBaseSiegeConfig(DEFAULT_BASE_SIEGE_CONFIG),
+    baseTypes: cloneBaseTypesConfig(DEFAULT_BASE_TYPES_CONFIG),
+    baseBuffs: cloneBaseBuffsConfig(DEFAULT_BASE_BUFFS_CONFIG),
+    baseCapture: cloneBaseCaptureConfig(DEFAULT_BASE_CAPTURE_CONFIG),
+    forceCommit: cloneForceCommitConfig(DEFAULT_FORCE_COMMIT_CONFIG),
+    gearRecovery: cloneGearRecoveryConfig(DEFAULT_GEAR_RECOVERY_CONFIG),
+    autoMissions: cloneAutoMissionsConfig(DEFAULT_AUTO_MISSIONS_CONFIG),
+    nationBuffs: cloneNationBuffsConfig(DEFAULT_NATION_BUFFS_CONFIG),
+    capitalDefense: cloneCapitalDefenseConfig(DEFAULT_CAPITAL_DEFENSE_CONFIG),
+    capitalGuardian: cloneCapitalGuardianConfig(DEFAULT_CAPITAL_GUARDIAN_CONFIG),
+    fleets: cloneFleetsConfig(DEFAULT_FLEETS_CONFIG),
+    travel: cloneTravelConfig(DEFAULT_TRAVEL_CONFIG),
+    admirals: cloneAdmiralsConfig(DEFAULT_ADMIRALS_CONFIG),
     buffCards: cloneBuffCardsConfig(DEFAULT_BUFF_CARDS_CONFIG),
     npcBuffCards: cloneNpcBuffCardsConfig(DEFAULT_NPC_BUFF_CARDS_CONFIG),
     voice: cloneVoiceConfig(),
@@ -667,7 +1225,606 @@ export function createDefaultAdminConfig(): AdminConfig {
     eventCaps: cloneDefaultEventCaps(),
     eventTimezone: DEFAULT_EVENT_TIMEZONE,
     reinforcements: cloneReinforcementsConfig(DEFAULT_REINFORCEMENTS_CONFIG),
+    stun: cloneStunConfig(DEFAULT_STUN_CONFIG),
+    worldTime: cloneWorldTimeConfig(DEFAULT_WORLD_TIME_CONFIG),
+    threat: {
+      ...cloneThreatConfig(DEFAULT_THREAT_CONFIG),
+      reinforceOffApplied: true,
+    },
+    baseLife: cloneBaseLifeConfig(DEFAULT_BASE_LIFE_CONFIG),
+    nation: cloneNationConfig(DEFAULT_NATION_CONFIG),
+    switchesOnV1: true,
+    skillMaxV30: true,
+    intelBagMigrated: true,
+    eventsMonthV1: true,
+    merchantEventsV1: true,
+    wpWeekMonthsV1: true,
+    voiceV2Applied: true,
+    supplyPassiveV2Applied: true,
+    policiesV2Applied: true,
     showRawI18nKeys: false,
+  };
+}
+
+const SYS_EVENT_ID_SET = new Set<string>([
+  SYS_EVENT_GOLDEN_HOUR_ID,
+  SYS_EVENT_NATIONAL_SUPPORT_ID,
+  SYS_EVENT_WP_WEEK_ID,
+  SYS_EVENT_ENEMY_REINFORCE_ID,
+  SYS_EVENT_INTEL_FESTIVAL_ID,
+  SYS_EVENT_SCOUT_CONTEST_ID,
+]);
+
+export function sanitizeSwitchesOnV1(raw: unknown): boolean {
+  return raw === true;
+}
+
+export function applyDefaultSwitchesOn(adminConfig: AdminConfig): AdminConfig {
+  if (adminConfig.switchesOnV1 === true) {
+    return adminConfig;
+  }
+  const baseNation = sanitizeNationConfig(adminConfig.nation);
+  const nextNation: NationConfig = {
+    ...baseNation,
+    switches: { ...DEFAULT_NATION_CONFIG.switches },
+  };
+  const baseLife = sanitizeBaseLifeConfig(adminConfig.baseLife);
+  const nextBaseLife: BaseLifeConfig = {
+    ...baseLife,
+    switches: { ...DEFAULT_BASE_LIFE_CONFIG.switches },
+  };
+  const baseThreat = sanitizeThreatConfig(adminConfig.threat);
+  const nextThreat: ThreatConfig = {
+    ...baseThreat,
+    enemyCountEnabled: true,
+    enemyGearEnabled: true,
+    alert: {
+      ...baseThreat.alert,
+      enabled: false,
+      kinds: {
+        ...baseThreat.alert.kinds,
+        patrol: true,
+        mission: true,
+        event: true,
+      },
+    },
+  };
+  const baseCrateShop = sanitizeCrateShopConfig(adminConfig.crateShop);
+  const nextCrateShop: CrateShopConfig = {
+    ...baseCrateShop,
+    priceFactor: {
+      creditPct:
+        baseCrateShop.priceFactor?.creditPct ??
+        DEFAULT_CRATE_SHOP_PRICE_FACTOR.creditPct,
+      enabled: true,
+    },
+  };
+  const baseEvents = sanitizeGameEvents(adminConfig.events);
+  const nextEvents: GameEvent[] = baseEvents.map((ev) =>
+    ev.createdBy === 'sys' &&
+    SYS_EVENT_ID_SET.has(ev.id) &&
+    ev.id !== SYS_EVENT_ENEMY_REINFORCE_ID
+      ? { ...ev, enabled: true }
+      : ev
+  );
+  const rawAutoSupplies = (adminConfig as unknown as Record<string, unknown>)
+    .autoSupplies;
+  const upgradedAutoSupplies =
+    rawAutoSupplies !== undefined
+      ? {
+          ...sanitizeAutoSuppliesConfig(rawAutoSupplies),
+          enabled: true,
+        }
+      : undefined;
+  return {
+    ...adminConfig,
+    ...(upgradedAutoSupplies !== undefined
+      ? { autoSupplies: upgradedAutoSupplies }
+      : {}),
+    nation: nextNation,
+    baseLife: nextBaseLife,
+    threat: nextThreat,
+    crateShop: nextCrateShop,
+    events: nextEvents,
+    switchesOnV1: true,
+  };
+}
+
+export function sanitizeSkillMaxV30(raw: unknown): boolean {
+  return raw === true;
+}
+
+export function applyDefaultSkillMaxV30(adminConfig: AdminConfig): AdminConfig {
+  if (adminConfig.skillMaxV30 === true) {
+    return adminConfig;
+  }
+  const cur = sanitizeSkillMaxLevel(adminConfig.skillMaxLevel);
+  return {
+    ...adminConfig,
+    skillMaxLevel: cur === 5 ? DEFAULT_SKILL_MAX_LEVEL : cur,
+    skillMaxV30: true,
+  };
+}
+
+export function sanitizeIntelBagMigrated(raw: unknown): boolean {
+  return raw === true;
+}
+
+export function sanitizeEventsMonthV1(raw: unknown): boolean {
+  return raw === true;
+}
+
+export function applyEventsMonthV1Migration(
+  adminConfig: AdminConfig
+): AdminConfig {
+  if (adminConfig.eventsMonthV1 === true) {
+    return adminConfig;
+  }
+  const baseEvents = sanitizeGameEvents(adminConfig.events);
+  const goldenTpl = SYS_EVENT_TEMPLATES.find(
+    (ev) => ev.id === SYS_EVENT_GOLDEN_HOUR_ID
+  );
+  const nationalTpl = SYS_EVENT_TEMPLATES.find(
+    (ev) => ev.id === SYS_EVENT_NATIONAL_SUPPORT_ID
+  );
+  let hasNational = false;
+  const nextEvents: GameEvent[] = baseEvents.map((ev) => {
+    if (ev.id === SYS_EVENT_GOLDEN_HOUR_ID && goldenTpl) {
+      return {
+        ...cloneGameEvent(goldenTpl),
+        enabled: ev.enabled,
+      };
+    }
+    if (ev.id === SYS_EVENT_NATIONAL_SUPPORT_ID) {
+      hasNational = true;
+      return ev;
+    }
+    return ev;
+  });
+  if (!hasNational && nationalTpl) {
+    nextEvents.push({
+      ...cloneGameEvent(nationalTpl),
+      enabled: true,
+    });
+  }
+  return {
+    ...adminConfig,
+    events: nextEvents,
+    eventCaps: cloneDefaultEventCaps(),
+    eventsMonthV1: true,
+  };
+}
+
+export function sanitizeWpWeekMonthsV1(raw: unknown): boolean {
+  return raw === true;
+}
+
+export function applyWpWeekMonthsV1Migration(
+  adminConfig: AdminConfig
+): AdminConfig {
+  if (adminConfig.wpWeekMonthsV1 === true) {
+    return adminConfig;
+  }
+  const baseEvents = sanitizeGameEvents(adminConfig.events);
+  const wpTpl = SYS_EVENT_TEMPLATES.find(
+    (ev) => ev.id === SYS_EVENT_WP_WEEK_ID
+  );
+  const nextEvents: GameEvent[] = baseEvents.map((ev) => {
+    if (ev.id !== SYS_EVENT_WP_WEEK_ID || !wpTpl) {
+      return ev;
+    }
+    const noStartDelay =
+      typeof ev.startAfterMonths !== 'number' || ev.startAfterMonths <= 0;
+    const isUntouchedDefault =
+      ev.duration.kind === 'untilOff' && noStartDelay;
+    if (!isUntouchedDefault) {
+      return ev;
+    }
+    return {
+      ...cloneGameEvent(wpTpl),
+      enabled: ev.enabled,
+    };
+  });
+  return {
+    ...adminConfig,
+    events: nextEvents,
+    wpWeekMonthsV1: true,
+  };
+}
+
+export function applyThreatReinforceOffMigration(
+  adminConfig: AdminConfig
+): AdminConfig {
+  const baseThreat = sanitizeThreatConfig(adminConfig.threat);
+  if (baseThreat.reinforceOffApplied === true) {
+    return adminConfig;
+  }
+  const baseEvents = sanitizeGameEvents(adminConfig.events);
+  const nextEvents = baseEvents.map((ev) =>
+    ev.id === SYS_EVENT_ENEMY_REINFORCE_ID ? { ...ev, enabled: false } : ev
+  );
+  return {
+    ...adminConfig,
+    events: nextEvents,
+    threat: {
+      ...baseThreat,
+      reinforceOffApplied: true,
+    },
+  };
+}
+
+export function applyEnemyLevelRangesV2Migration(
+  adminConfig: AdminConfig
+): AdminConfig {
+  const base = sanitizeEnemyLevelConfig(adminConfig.enemyLevel);
+  if (base.rangesV2Applied === true) {
+    return adminConfig;
+  }
+  return {
+    ...adminConfig,
+    enemyLevel: {
+      ...base,
+      ranges: {
+        patrol: { ...DEFAULT_ENEMY_LEVEL_CONFIG.ranges.patrol },
+        pirate: { ...DEFAULT_ENEMY_LEVEL_CONFIG.ranges.pirate },
+        assault: { ...DEFAULT_ENEMY_LEVEL_CONFIG.ranges.assault },
+        defend: { ...DEFAULT_ENEMY_LEVEL_CONFIG.ranges.defend },
+        boss: { ...base.ranges.boss },
+      },
+      rangesV2Applied: true,
+    },
+  };
+}
+
+export function sanitizeVoiceV2Applied(raw: unknown): boolean {
+  return raw === true;
+}
+
+export function applyVoiceV2Migration(adminConfig: AdminConfig): AdminConfig {
+  if (adminConfig.voiceV2Applied === true) {
+    return adminConfig;
+  }
+  const cur = sanitizeVoiceConfig(adminConfig.voice);
+  return {
+    ...adminConfig,
+    voice: isVoiceConfigEqualToOldDefaults(cur) ? cloneVoiceConfig() : cur,
+    voiceV2Applied: true,
+  };
+}
+
+export function sanitizeSupplyPassiveV2Applied(raw: unknown): boolean {
+  return raw === true;
+}
+
+export function applySupplyPassiveV2Migration(
+  adminConfig: AdminConfig
+): AdminConfig {
+  if (adminConfig.supplyPassiveV2Applied === true) {
+    return adminConfig;
+  }
+  const baseLife = sanitizeBaseLifeConfig(adminConfig.baseLife);
+  const isOldSupplyDefaults =
+    baseLife.supply.passiveLevel === 50 &&
+    baseLife.supply.passiveRefillPerDay === 1;
+  if (!isOldSupplyDefaults) {
+    return {
+      ...adminConfig,
+      supplyPassiveV2Applied: true,
+    };
+  }
+  return {
+    ...adminConfig,
+    baseLife: {
+      ...baseLife,
+      supply: {
+        ...baseLife.supply,
+        passiveLevel: DEFAULT_BASE_LIFE_CONFIG.supply.passiveLevel ?? 40,
+        passiveRefillPerDay:
+          DEFAULT_BASE_LIFE_CONFIG.supply.passiveRefillPerDay ?? 2,
+      },
+    },
+    supplyPassiveV2Applied: true,
+  };
+}
+
+export function sanitizePoliciesV2Applied(raw: unknown): boolean {
+  return raw === true;
+}
+
+const OLD_NATIONAL_SUPPORT_VI = 'Hỗ trợ quốc gia';
+const OLD_NATIONAL_SUPPORT_EN = 'National support';
+const NEW_NATIONAL_SUPPORT_VI = 'Trợ cấp quốc gia';
+const NEW_NATIONAL_SUPPORT_EN = 'National subsidy';
+
+export function applyPoliciesV2Migration(
+  adminConfig: AdminConfig
+): AdminConfig {
+  if (adminConfig.policiesV2Applied === true) {
+    return adminConfig;
+  }
+  const nation = sanitizeNationConfig(adminConfig.nation);
+  const defPolicies = DEFAULT_NATION_CONFIG.policies;
+  const defById = new Map(defPolicies.list.map((p) => [p.id, p]));
+
+  const existingById = new Map(nation.policies.list.map((p) => [p.id, p]));
+  const migratedExisting = nation.policies.list.map((row) => {
+    const defRow = defById.get(row.id);
+    let effects = row.effects.map((e) => ({ key: e.key, value: e.value }));
+    if (row.id === 'tang_cuong_tuan_tra') {
+      effects = effects.filter(
+        (e) =>
+          e.key !== 'securityDeltaPerUpdate' &&
+          e.key !== 'presencePct' &&
+          e.key !== 'pirateUnansweredPct'
+      );
+    }
+    if (defRow) {
+      const existingKeys = new Set(effects.map((e) => e.key));
+      for (const defEff of defRow.effects) {
+        if (!existingKeys.has(defEff.key)) {
+          effects.push({ key: defEff.key, value: defEff.value });
+          existingKeys.add(defEff.key);
+        }
+      }
+    }
+    return {
+      ...row,
+      group: row.group ?? defRow?.group ?? 'domestic',
+      conflictsWith:
+        Array.isArray(row.conflictsWith) && row.conflictsWith.length > 0
+          ? [...row.conflictsWith]
+          : [...(defRow?.conflictsWith ?? [])],
+      ...(row.downsideVi !== undefined
+        ? { downsideVi: row.downsideVi }
+        : defRow?.downsideVi !== undefined
+          ? { downsideVi: defRow.downsideVi }
+          : {}),
+      ...(row.downsideEn !== undefined
+        ? { downsideEn: row.downsideEn }
+        : defRow?.downsideEn !== undefined
+          ? { downsideEn: defRow.downsideEn }
+          : {}),
+      ...(row.fleetPosture !== undefined
+        ? { fleetPosture: row.fleetPosture }
+        : defRow?.fleetPosture !== undefined
+          ? { fleetPosture: defRow.fleetPosture }
+          : {}),
+      effects,
+    };
+  });
+
+  const missingDefaults = defPolicies.list
+    .filter((defRow) => !existingById.has(defRow.id))
+    .map((p) => ({
+      ...p,
+      conflictsWith: [...(p.conflictsWith ?? [])],
+      effects: p.effects.map((e) => ({ key: e.key, value: e.value })),
+    }));
+
+  const nextList = [...missingDefaults, ...migratedExisting];
+  const postureSlots =
+    nation.policies.postureSlots > 0
+      ? nation.policies.postureSlots
+      : defPolicies.postureSlots;
+  const domesticSlots =
+    nation.policies.domesticSlots > 0
+      ? nation.policies.domesticSlots
+      : defPolicies.domesticSlots;
+
+  const baseEvents = sanitizeGameEvents(adminConfig.events);
+  const nextEvents = baseEvents.map((ev) => {
+    if (ev.id !== SYS_EVENT_NATIONAL_SUPPORT_ID) return ev;
+    const renameVi = ev.nameVi === OLD_NATIONAL_SUPPORT_VI;
+    const renameEn = ev.nameEn === OLD_NATIONAL_SUPPORT_EN;
+    if (!renameVi && !renameEn) return ev;
+    return {
+      ...ev,
+      ...(renameVi ? { nameVi: NEW_NATIONAL_SUPPORT_VI } : {}),
+      ...(renameEn ? { nameEn: NEW_NATIONAL_SUPPORT_EN } : {}),
+    };
+  });
+
+  return {
+    ...adminConfig,
+    events: nextEvents,
+    nation: {
+      ...nation,
+      policies: {
+        ...nation.policies,
+        postureSlots,
+        domesticSlots,
+        slots: postureSlots + domesticSlots,
+        autoOffensiveAvgPct:
+          nation.policies.autoOffensiveAvgPct ??
+          defPolicies.autoOffensiveAvgPct ??
+          50,
+        list: nextList,
+      },
+    },
+    policiesV2Applied: true,
+  };
+}
+
+export function sanitizeMerchantEventsV1(raw: unknown): boolean {
+  return raw === true;
+}
+
+export function applyMerchantEventsV1Migration(
+  adminConfig: AdminConfig
+): AdminConfig {
+  if (adminConfig.merchantEventsV1 === true) {
+    return adminConfig;
+  }
+  const baseEvents = sanitizeGameEvents(adminConfig.events);
+  const existingIds = new Set(baseEvents.map((ev) => ev.id));
+  const nextEvents = [...baseEvents];
+  for (const sysId of [
+    SYS_EVENT_INTEL_FESTIVAL_ID,
+    SYS_EVENT_SCOUT_CONTEST_ID,
+  ]) {
+    if (existingIds.has(sysId)) continue;
+    const tpl = SYS_EVENT_TEMPLATES.find((ev) => ev.id === sysId);
+    if (tpl) {
+      nextEvents.push({
+        ...cloneGameEvent(tpl),
+        enabled: true,
+      });
+    }
+  }
+  return {
+    ...adminConfig,
+    events: nextEvents,
+    merchantEventsV1: true,
+  };
+}
+
+export function applyBannerDefaultsV1Migration(
+  adminConfig: AdminConfig
+): AdminConfig {
+  if (adminConfig.bannerDefaultsV1 === true) {
+    return adminConfig;
+  }
+  const cur = sanitizeNoticeDurationSec(adminConfig.noticeDurationSec);
+  return {
+    ...adminConfig,
+    noticeDurationSec:
+      cur === OLD_DEFAULT_NOTICE_DURATION_SEC
+        ? DEFAULT_NOTICE_DURATION_SEC
+        : cur,
+    ui: sanitizeAdminUiConfig(adminConfig.ui),
+    bannerDefaultsV1: true,
+  };
+}
+
+export function applyIntelBagMigration(
+  adminConfig: AdminConfig,
+  rawPrestage?: unknown
+): AdminConfig {
+  if (adminConfig.intelBagMigrated === true) {
+    return adminConfig;
+  }
+  const baseNation = sanitizeNationConfig(adminConfig.nation);
+  const srcPrestage =
+    rawPrestage && typeof rawPrestage === 'object' && !Array.isArray(rawPrestage)
+      ? (rawPrestage as Record<string, unknown>)
+      : adminConfig.prestage && typeof adminConfig.prestage === 'object'
+        ? (adminConfig.prestage as unknown as Record<string, unknown>)
+        : {};
+
+  const parseOldLevel = (rawVal: unknown): number | undefined => {
+    const n = Number(rawVal);
+    return Number.isFinite(n) ? Math.round(n) : undefined;
+  };
+  const hintVal = parseOldLevel(srcPrestage.enemyBagHintLevel);
+  const countVal = parseOldLevel(srcPrestage.enemyBagCountLevel);
+
+  const curRows = baseNation.intelFeatures ?? [];
+  const nextRows = curRows.map((row) => {
+    if (row.key === 'bagRecovery' && hintVal !== undefined) {
+      if (hintVal >= 4) {
+        return { ...row, enabled: false };
+      }
+      return {
+        ...row,
+        minLevel: Math.max(1, Math.min(3, hintVal)) as 1 | 2 | 3,
+        enabled: true,
+      };
+    }
+    if (row.key === 'bagFull' && countVal !== undefined) {
+      if (countVal >= 4) {
+        return { ...row, enabled: false };
+      }
+      return {
+        ...row,
+        minLevel: Math.max(1, Math.min(3, countVal)) as 1 | 2 | 3,
+        enabled: true,
+      };
+    }
+    return row;
+  });
+
+  return {
+    ...adminConfig,
+    nation: {
+      ...baseNation,
+      intelFeatures: nextRows,
+    },
+    intelBagMigrated: true,
+  };
+}
+
+export function applyIntelDefaultsV2Migration(
+  adminConfig: AdminConfig
+): AdminConfig {
+  if (adminConfig.nation?.intelDefaultsV2 === true) {
+    return adminConfig;
+  }
+  const upgradedNation = sanitizeNationConfig(adminConfig.nation);
+  return {
+    ...adminConfig,
+    nation: upgradedNation,
+  };
+}
+
+export function applyDefaultAutoSuppliesOnToPilot(
+  pilot: PilotAccount
+): PilotAccount {
+  if (!pilot?.gears || typeof pilot.gears !== 'object') return pilot;
+  let changed = false;
+  const nextGears = { ...pilot.gears };
+  for (const cls of MECH_CLASS_LIST) {
+    const gear = nextGears[cls.id];
+    if (!gear?.tactics?.simple) continue;
+    const curAuto = sanitizeAutoSuppliesConfig(gear.tactics.simple.autoSupplies);
+    if (!curAuto.enabled) {
+      nextGears[cls.id] = {
+        ...gear,
+        tactics: {
+          ...gear.tactics,
+          simple: {
+            ...gear.tactics.simple,
+            autoSupplies: {
+              ...curAuto,
+              enabled: true,
+            },
+          },
+        },
+      };
+      changed = true;
+    }
+  }
+  return changed ? { ...pilot, gears: nextGears } : pilot;
+}
+
+export function cloneAdminConfig(
+  cfg: AdminConfig = createDefaultAdminConfig()
+): AdminConfig {
+  return {
+    ...cfg,
+    enrage: cfg.enrage ? cloneEnrageConfig(cfg.enrage) : undefined,
+    battleRewards: cfg.battleRewards
+      ? cloneBattleRewardsConfig(cfg.battleRewards)
+      : undefined,
+    battlePenalty: cfg.battlePenalty
+      ? cloneBattlePenaltyConfig(cfg.battlePenalty)
+      : undefined,
+    vouchers: cfg.vouchers ? cloneVoucherConfig(cfg.vouchers) : undefined,
+    formation: cloneFormationConfig(cfg.formation),
+    autoEquip: cfg.autoEquip ? cloneAutoEquipConfig(cfg.autoEquip) : undefined,
+    starterSet: cfg.starterSet ? cloneStarterSetConfig(cfg.starterSet) : undefined,
+    crateShop: cfg.crateShop ? cloneCrateShopConfig(cfg.crateShop) : undefined,
+    events: Array.isArray(cfg.events) ? cfg.events.map(cloneGameEvent) : undefined,
+    threat: cfg.threat ? cloneThreatConfig(cfg.threat) : undefined,
+    baseLife: cfg.baseLife ? cloneBaseLifeConfig(cfg.baseLife) : undefined,
+    nation: cfg.nation ? cloneNationConfig(cfg.nation) : undefined,
+    ui: sanitizeAdminUiConfig(cfg.ui),
+    bannerDefaultsV1: sanitizeBannerDefaultsV1(cfg.bannerDefaultsV1),
+    switchesOnV1: sanitizeSwitchesOnV1(cfg.switchesOnV1),
+    skillMaxV30: sanitizeSkillMaxV30(cfg.skillMaxV30),
+    intelBagMigrated: sanitizeIntelBagMigrated(cfg.intelBagMigrated),
+    eventsMonthV1: sanitizeEventsMonthV1(cfg.eventsMonthV1),
+    merchantEventsV1: sanitizeMerchantEventsV1(cfg.merchantEventsV1),
+    wpWeekMonthsV1: sanitizeWpWeekMonthsV1(cfg.wpWeekMonthsV1),
   };
 }
 
@@ -678,7 +1835,8 @@ export function createFreshCampaignState(
   starterConfig?: StarterSetConfig,
   starterEventConfig?: AdminConfig['starterEvent'],
   voucherConfig?: AdminConfig['vouchers'],
-  crateShopConfig?: CrateShopConfig | null
+  crateShopConfig?: CrateShopConfig | null,
+  nationConfig?: NationConfig | null
 ): PersistedCampaignState {
   const adminConfig = createDefaultAdminConfig();
   if (starterConfig) {
@@ -696,14 +1854,49 @@ export function createFreshCampaignState(
   if (crateShopConfig) {
     adminConfig.crateShop = sanitizeCrateShopConfig(crateShopConfig);
   }
+  if (nationConfig) {
+    adminConfig.nation = sanitizeNationConfig(nationConfig);
+  }
+  const initCfg = sanitizeNationInitConfig(adminConfig.nation?.init);
+  const defaultPilot = createDefaultPilotAccount(name, starterClassId, []);
+  const activeMap = getActiveMap();
   const basePilot: PilotAccount = {
-    ...createDefaultPilotAccount(name, starterClassId, []),
+    ...defaultPilot,
     consumables: [],
     vouchers: {},
     activeEnchantBonusPct: 0,
+    popFixV1Applied: true,
+    fleets: createInitialPilotFleets(
+      { baseStates: defaultPilot.baseStates },
+      adminConfig.fleets,
+      rng
+    ),
+    ...(initCfg.enabled
+      ? {
+          nationFund: initCfg.nationCr,
+          nationWp: initCfg.nationWp,
+          nationInitApplied: true,
+          enemyFaction: {
+            ...initEnemyFactionState({
+              seed: activeMap.worldSeed ?? activeMap.mapId,
+              baseStates: defaultPilot.baseStates,
+              nationCfg: adminConfig.nation,
+              customName: activeMap.enemyFactionName,
+              month: 1,
+            }),
+            fundCr: initCfg.nationCr,
+            fundWp: initCfg.nationWp,
+          },
+        }
+      : {}),
   };
-  const { pilot: withStarterGear } = grantStarterSetToGear(
+  const pilotWithStartingAdmirals = ensureStartingFleetAdmirals(
     basePilot,
+    adminConfig,
+    rng
+  );
+  const { pilot: withStarterGear } = grantStarterSetToGear(
+    pilotWithStartingAdmirals,
     starterClassId,
     adminConfig.starterSet ?? DEFAULT_STARTER_SET_CONFIG,
     rng
@@ -742,6 +1935,8 @@ export function createFreshCampaignState(
     supplyShopStock: freshSupplyShopStock,
     supplyShopStockWp: freshSupplyShopStockWp,
     voucherShopStockWp: rollVoucherShopStockWp(adminConfig.vouchers, rng),
+    valueCardStockCredit: rollValueCardStock('credit', adminConfig, adminConfig, rng),
+    valueCardStockWp: rollValueCardStock('wp', adminConfig, adminConfig, rng),
     cardShopStockWp: freshCardStocks.cardShopStockWp,
     cardChestStockWp: freshCardStocks.cardChestStockWp,
     crateShopStockWp: rollCrateShopStockWp(adminConfig.crateShop, rng),
@@ -792,7 +1987,7 @@ function sanitizeGearSkills(
       if (!skill && !isModId) continue;
       // Strictly strip any cross-class skill when definition is active!
       if (skill && !isSkillAllowedForClass(skill, classId)) continue;
-      // Sanity clamp 1..20 only; never lower stored levels when admin cap drops.
+      // Sanity clamp 1..MAX_SKILL_MAX_LEVEL only; never lower stored levels when admin cap drops.
       const lv = Math.max(
         1,
         Math.min(MAX_SKILL_MAX_LEVEL, Math.floor(Number(rawLv) || 1))
@@ -1047,18 +2242,46 @@ export function migrateV15ToV16(
       ? rawPilot.eventState
       : state.pilot.eventState
   );
+  const nextAdminWithEvents = applyMerchantEventsV1Migration(
+    applyBannerDefaultsV1Migration(
+      applyEventsMonthV1Migration(
+        applyIntelDefaultsV2Migration(
+          applyIntelBagMigration(
+            applyDefaultSkillMaxV30(
+              applyDefaultSwitchesOn({
+                ...state.adminConfig,
+                events: nextEvents,
+                eventCaps: nextEventCaps,
+                eventTimezone: nextEventTimezone,
+                ui: sanitizeAdminUiConfig(rawAdmin.ui),
+                bannerDefaultsV1: sanitizeBannerDefaultsV1(
+                  rawAdmin.bannerDefaultsV1
+                ),
+                switchesOnV1: sanitizeSwitchesOnV1(rawAdmin.switchesOnV1),
+                skillMaxV30: sanitizeSkillMaxV30(rawAdmin.skillMaxV30),
+                intelBagMigrated: sanitizeIntelBagMigrated(rawAdmin.intelBagMigrated),
+                eventsMonthV1: sanitizeEventsMonthV1(rawAdmin.eventsMonthV1),
+                merchantEventsV1: sanitizeMerchantEventsV1(
+                  rawAdmin.merchantEventsV1
+                ),
+                wpWeekMonthsV1: sanitizeWpWeekMonthsV1(
+                  rawAdmin.wpWeekMonthsV1
+                ),
+              })
+            ),
+            rawAdmin.prestage
+          )
+        )
+      )
+    )
+  );
   return {
     ...state,
     pilot: {
       ...state.pilot,
       eventState: nextEventState,
     },
-    adminConfig: {
-      ...state.adminConfig,
-      events: nextEvents,
-      eventCaps: nextEventCaps,
-      eventTimezone: nextEventTimezone,
-    },
+    adminConfig: nextAdminWithEvents,
   };
 }
 
@@ -1109,7 +2332,9 @@ export function migrateSaveData(
     Math.min(10, Math.floor(Number(rawAdmin.shopMaxStock) || defAdmin.shopMaxStock))
   );
   const rawWeights = rawAdmin.shopRarityWeights;
-  const adminConfig: AdminConfig = {
+  const hadSwitchesOnV1 = sanitizeSwitchesOnV1(rawAdmin.switchesOnV1);
+  const hadSkillMaxV30 = sanitizeSkillMaxV30(rawAdmin.skillMaxV30);
+  const rawBuiltAdminConfig: AdminConfig = {
     godMode: Boolean(rawAdmin.godMode),
     oneHitKills: Boolean(rawAdmin.oneHitKills),
     alwaysWin: Boolean(rawAdmin.alwaysWin),
@@ -1166,6 +2391,7 @@ export function migrateSaveData(
       rawAdmin.shopPriceMultiplier > 0
         ? rawAdmin.shopPriceMultiplier
         : 1.0,
+    wpRefresh: sanitizeWpShopRefreshConfig(rawAdmin.wpRefresh),
     formation: sanitizeFormationConfig(rawAdmin as Record<string, unknown>),
     autoEquip: sanitizeAutoEquipConfig(rawAdmin.autoEquip),
     starterSet: sanitizeStarterSetConfig(rawAdmin.starterSet),
@@ -1192,6 +2418,25 @@ export function migrateSaveData(
     cardPopupEndScalePct: sanitizeCardPopupEndScalePct(
       rawAdmin.cardPopupEndScalePct
     ),
+    cardPopupLanesEnabled: sanitizeCardPopupLanesEnabled(
+      rawAdmin.cardPopupLanesEnabled
+    ),
+    cardPopupFlightDir: sanitizeCardPopupFlightDir(
+      rawAdmin.cardPopupFlightDir
+    ),
+    cardPopupLaneMap: sanitizeCardPopupLaneMap(rawAdmin.cardPopupLaneMap),
+    ...(() => {
+      const f = sanitizeCardPopupFontSizes({
+        minPx: rawAdmin.cardPopupFontMinPx,
+        normalPx: rawAdmin.cardPopupFontNormalPx,
+        maxPx: rawAdmin.cardPopupFontMaxPx,
+      });
+      return {
+        cardPopupFontMinPx: f.fontMinPx,
+        cardPopupFontNormalPx: f.fontNormalPx,
+        cardPopupFontMaxPx: f.fontMaxPx,
+      };
+    })(),
     radarPopupStartScalePct: sanitizeRadarPopupStartScalePct(
       rawAdmin.radarPopupStartScalePct
     ),
@@ -1224,6 +2469,8 @@ export function migrateSaveData(
         ? rawAdmin.ignoreFrontline
         : false,
     noticeDurationSec: sanitizeNoticeDurationSec(rawAdmin.noticeDurationSec),
+    ui: sanitizeAdminUiConfig(rawAdmin.ui),
+    bannerDefaultsV1: sanitizeBannerDefaultsV1(rawAdmin.bannerDefaultsV1),
     logExpandedRecentRounds: sanitizeLogExpandedRecentRounds(
       rawAdmin.logExpandedRecentRounds
     ),
@@ -1232,6 +2479,10 @@ export function migrateSaveData(
     ),
     cardFramesPerRowPhone: sanitizeCardFramesPerRowPhone(
       rawAdmin.cardFramesPerRowPhone
+    ),
+    frameFx: sanitizeFrameFxConfig(rawAdmin.frameFx),
+    battleStatusStrip: sanitizeBattleStatusStripConfig(
+      rawAdmin.battleStatusStrip
     ),
     supplyLoadoutSlots: sanitizeSupplyLoadoutSlots(rawAdmin.supplyLoadoutSlots),
     supplyUsesPerTurn: sanitizeSupplyUsesPerTurn(rawAdmin.supplyUsesPerTurn),
@@ -1269,13 +2520,29 @@ export function migrateSaveData(
     battleRewards: sanitizeBattleRewardsConfig(rawAdmin.battleRewards),
     battlePenalty: sanitizeBattlePenaltyConfig(rawAdmin.battlePenalty),
     vouchers: sanitizeVoucherConfig(rawAdmin.vouchers),
+    valueCardShop: sanitizeValueCardShopConfig(rawAdmin.valueCardShop),
     starterEvent: sanitizeStarterEventConfig(
       rawAdmin.starterEvent,
       sanitizeVoucherConfig(rawAdmin.vouchers)
     ),
+    starterSupport: sanitizeStarterSupportConfig(rawAdmin.starterSupport),
+    worldLevel: sanitizeWorldLevelConfig(rawAdmin.worldLevel),
+    rookieBoost: sanitizeRookieBoostConfig(rawAdmin.rookieBoost),
     supplyRewards: sanitizeSupplyRewardsConfig(rawAdmin.supplyRewards),
     crateShop: sanitizeCrateShopConfig(rawAdmin.crateShop),
     baseSiege: sanitizeBaseSiegeConfig(rawAdmin.baseSiege),
+    baseTypes: sanitizeBaseTypesConfig(rawAdmin.baseTypes),
+    baseBuffs: sanitizeBaseBuffsConfig(rawAdmin.baseBuffs),
+    baseCapture: sanitizeBaseCaptureConfig(rawAdmin.baseCapture),
+    forceCommit: sanitizeForceCommitConfig(rawAdmin.forceCommit),
+    gearRecovery: sanitizeGearRecoveryConfig(rawAdmin.gearRecovery),
+    autoMissions: sanitizeAutoMissionsConfig(rawAdmin.autoMissions),
+    nationBuffs: sanitizeNationBuffsConfig(rawAdmin.nationBuffs),
+    capitalDefense: sanitizeCapitalDefenseConfig(rawAdmin.capitalDefense),
+    capitalGuardian: sanitizeCapitalGuardianConfig(rawAdmin.capitalGuardian),
+    fleets: sanitizeFleetsConfig(rawAdmin.fleets),
+    travel: sanitizeTravelConfig(rawAdmin.travel),
+    admirals: sanitizeAdmiralsConfig(rawAdmin.admirals),
     buffCards: sanitizeBuffCardsConfig(rawAdmin.buffCards),
     npcBuffCards: sanitizeNpcBuffCardsConfig(rawAdmin.npcBuffCards),
     voice: sanitizeVoiceConfig(rawAdmin.voice as AdminConfig['voice']),
@@ -1292,12 +2559,77 @@ export function migrateSaveData(
     ),
     cardShop: sanitizeCardShopConfig(rawAdmin.cardShop),
     mapPack: sanitizedMapPack,
-    events: sanitizeGameEvents(rawAdmin.events),
+    events: (() => {
+      const migratedEvents = sanitizeGameEvents(rawAdmin.events);
+      const migratedThreat = sanitizeThreatConfig(rawAdmin.threat);
+      if (!migratedThreat.templateAdded) {
+        if (!migratedEvents.some((ev) => ev.id === SYS_EVENT_ENEMY_REINFORCE_ID)) {
+          const reinforceTpl = SYS_EVENT_TEMPLATES.find(
+            (ev) => ev.id === SYS_EVENT_ENEMY_REINFORCE_ID
+          );
+          if (reinforceTpl) {
+            migratedEvents.push({
+              ...cloneGameEvent(reinforceTpl),
+              enabled: false,
+            });
+          }
+        }
+      }
+      return migratedEvents;
+    })(),
     eventCaps: sanitizeEventCaps(rawAdmin.eventCaps),
     eventTimezone: sanitizeEventTimezone(rawAdmin.eventTimezone),
     reinforcements: sanitizeReinforcementsConfig(rawAdmin.reinforcements),
+    stun: sanitizeStunConfig(rawAdmin.stun),
+    worldTime: sanitizeWorldTimeConfig(rawAdmin.worldTime),
+    threat: (() => {
+      const migratedThreat = sanitizeThreatConfig(rawAdmin.threat);
+      if (!migratedThreat.templateAdded) {
+        migratedThreat.templateAdded = true;
+      }
+      return migratedThreat;
+    })(),
+    baseLife: sanitizeBaseLifeConfig(rawAdmin.baseLife),
+    nation: sanitizeNationConfig(rawAdmin.nation),
+    switchesOnV1: hadSwitchesOnV1,
+    skillMaxV30: hadSkillMaxV30,
+    intelBagMigrated: sanitizeIntelBagMigrated(rawAdmin.intelBagMigrated),
+    eventsMonthV1: sanitizeEventsMonthV1(rawAdmin.eventsMonthV1),
+    merchantEventsV1: sanitizeMerchantEventsV1(rawAdmin.merchantEventsV1),
+    wpWeekMonthsV1: sanitizeWpWeekMonthsV1(rawAdmin.wpWeekMonthsV1),
+    voiceV2Applied: sanitizeVoiceV2Applied(rawAdmin.voiceV2Applied),
+    supplyPassiveV2Applied: sanitizeSupplyPassiveV2Applied(
+      rawAdmin.supplyPassiveV2Applied
+    ),
+    policiesV2Applied: sanitizePoliciesV2Applied(rawAdmin.policiesV2Applied),
     showRawI18nKeys: Boolean(rawAdmin.showRawI18nKeys),
   };
+  const adminConfig = applyPoliciesV2Migration(
+    applySupplyPassiveV2Migration(
+      applyVoiceV2Migration(
+        applyEnemyLevelRangesV2Migration(
+          applyThreatReinforceOffMigration(
+            applyWpWeekMonthsV1Migration(
+              applyMerchantEventsV1Migration(
+                applyBannerDefaultsV1Migration(
+                  applyEventsMonthV1Migration(
+                    applyIntelDefaultsV2Migration(
+                      applyIntelBagMigration(
+                        applyDefaultSkillMaxV30(
+                          applyDefaultSwitchesOn(rawBuiltAdminConfig)
+                        ),
+                        rawAdmin.prestage
+                      )
+                    )
+                  )
+                )
+              )
+            )
+          )
+        )
+      )
+    )
+  );
 
   const rawInvFilter = (raw.inventoryFilterState ?? {}) as Partial<InventoryFilterState>;
   const inventoryFilterState: InventoryFilterState = {
@@ -1415,7 +2747,22 @@ export function migrateSaveData(
             adminConfig.supplyLoadoutSlots ?? DEFAULT_SUPPLY_LOADOUT_SLOTS
           ),
           extenders: sanitizeGearExtenders(rawGear.extenders),
-          tactics: sanitizeGearTactics(cls.id, rawGear.tactics),
+          tactics: (() => {
+            const sanitizedTactics = sanitizeGearTactics(cls.id, rawGear.tactics);
+            if (!hadSwitchesOnV1 && sanitizedTactics.simple) {
+              return {
+                ...sanitizedTactics,
+                simple: {
+                  ...sanitizedTactics.simple,
+                  autoSupplies: {
+                    ...sanitizeAutoSuppliesConfig(sanitizedTactics.simple.autoSupplies),
+                    enabled: true,
+                  },
+                },
+              };
+            }
+            return sanitizedTactics;
+          })(),
           battlesWon: Math.max(0, Number(rawGear.battlesWon) || 0),
           battlesFought: Math.max(0, Number(rawGear.battlesFought) || 0),
         };
@@ -1498,17 +2845,62 @@ export function migrateSaveData(
       const rawB = rawPilot.baseStates?.[sec.id];
       const defB = defaultBases[sec.id];
       if (rawB && typeof rawB === 'object') {
-        const { maxShield, maxHp } = getBaseSiegeMax(
+        const rawCleanLife = sanitizeBaseLifeState(
+          rawB.life,
           sec.baseType,
-          adminConfig.baseSiege
+          adminConfig.baseLife
         );
-        const cleanSiegeShield =
-          typeof rawB.siegeShield === 'number' && Number.isFinite(rawB.siegeShield)
-            ? Math.max(0, Math.min(maxShield, Math.round(rawB.siegeShield)))
+        const cleanLife = rawCleanLife
+          ? ensureLifeLocalAndPatrolSquads(
+              rawCleanLife,
+              sec,
+              adminConfig.forceCommit,
+              adminConfig.baseTypes
+            )
+          : undefined;
+        const rawSnap = rawB.siegeMaxSnapshot;
+        const cleanRawSnap =
+          rawSnap &&
+          typeof rawSnap === 'object' &&
+          typeof rawSnap.hp === 'number' &&
+          Number.isFinite(rawSnap.hp) &&
+          rawSnap.hp > 0 &&
+          typeof rawSnap.shield === 'number' &&
+          Number.isFinite(rawSnap.shield) &&
+          rawSnap.shield >= 0
+            ? {
+                hp: Math.max(1, Math.round(rawSnap.hp)),
+                shield: Math.max(0, Math.round(rawSnap.shield)),
+              }
             : undefined;
+        const hasRawShield =
+          typeof rawB.siegeShield === 'number' && Number.isFinite(rawB.siegeShield);
+        const hasRawHp =
+          typeof rawB.siegeHp === 'number' && Number.isFinite(rawB.siegeHp);
+        const resolvedSiege =
+          hasRawShield || hasRawHp || cleanRawSnap
+            ? getBaseSiege(
+                {
+                  ...defB,
+                  ...(hasRawShield ? { siegeShield: rawB.siegeShield } : {}),
+                  ...(hasRawHp ? { siegeHp: rawB.siegeHp } : {}),
+                  ...(cleanRawSnap ? { siegeMaxSnapshot: cleanRawSnap } : {}),
+                  ...(cleanLife ? { life: cleanLife } : {}),
+                },
+                sec.baseType,
+                adminConfig.baseSiege,
+                adminConfig.baseLife,
+                adminConfig.baseTypes,
+                sec.baseTypeVariant
+              )
+            : null;
+        const cleanSiegeShield =
+          hasRawShield && resolvedSiege ? resolvedSiege.shield : undefined;
         const cleanSiegeHp =
-          typeof rawB.siegeHp === 'number' && Number.isFinite(rawB.siegeHp)
-            ? Math.max(0, Math.min(maxHp, Math.round(rawB.siegeHp)))
+          hasRawHp && resolvedSiege ? resolvedSiege.hp : undefined;
+        const cleanSiegeMaxSnapshot =
+          resolvedSiege && (hasRawShield || hasRawHp || cleanRawSnap)
+            ? { hp: resolvedSiege.maxHp, shield: resolvedSiege.maxShield }
             : undefined;
         const cleanLastAttacked =
           typeof rawB.lastAttackedMonth === 'number' &&
@@ -1528,6 +2920,22 @@ export function migrateSaveData(
           rawB.lastRepairShieldMonth >= 1
             ? Math.floor(rawB.lastRepairShieldMonth)
             : undefined;
+        const cleanRaidDeadlineDay =
+          typeof rawB.raidDeadlineDay === 'number' &&
+          Number.isFinite(rawB.raidDeadlineDay) &&
+          rawB.raidDeadlineDay >= 0
+            ? Math.floor(rawB.raidDeadlineDay)
+            : undefined;
+
+        const cleanBuffs = sanitizeBaseBuffsMap(rawB.buffs);
+        const cleanTangVien = sanitizeBaseTangVienState(rawB.tangVien);
+        const cleanTakeover = sanitizeBaseTakeoverState(rawB.takeover);
+        const cleanForceCommit = sanitizeBaseForceCommit(rawB.forceCommit);
+        const cleanAutoOrders = sanitizeBaseAutoOrders(
+          rawB.autoOrders,
+          adminConfig.autoMissions
+        );
+        const cleanAutoRunHistory = sanitizeAutoRunHistory(rawB.autoRunHistory);
 
         cleanBaseStates[sec.id] = {
           faction:
@@ -1556,8 +2964,14 @@ export function migrateSaveData(
             Boolean(getMapNodeById(rawB.attackFromSectorId))
               ? rawB.attackFromSectorId
               : null,
+          ...(cleanRaidDeadlineDay !== undefined
+            ? { raidDeadlineDay: cleanRaidDeadlineDay }
+            : {}),
           ...(cleanSiegeShield !== undefined ? { siegeShield: cleanSiegeShield } : {}),
           ...(cleanSiegeHp !== undefined ? { siegeHp: cleanSiegeHp } : {}),
+          ...(cleanSiegeMaxSnapshot !== undefined
+            ? { siegeMaxSnapshot: cleanSiegeMaxSnapshot }
+            : {}),
           ...(cleanLastAttacked !== undefined
             ? { lastAttackedMonth: cleanLastAttacked }
             : {}),
@@ -1567,11 +2981,19 @@ export function migrateSaveData(
           ...(cleanLastRepairShield !== undefined
             ? { lastRepairShieldMonth: cleanLastRepairShield }
             : {}),
+          ...(cleanLife ? { life: cleanLife } : {}),
+          ...(cleanBuffs ? { buffs: cleanBuffs } : {}),
+          ...(cleanTangVien ? { tangVien: cleanTangVien } : {}),
+          ...(cleanTakeover ? { takeover: cleanTakeover } : {}),
+          ...(cleanForceCommit ? { forceCommit: cleanForceCommit } : {}),
+          autoOrders: cleanAutoOrders,
+          ...(cleanAutoRunHistory ? { autoRunHistory: cleanAutoRunHistory } : {}),
         };
       } else {
         cleanBaseStates[sec.id] = {
           ...defB,
           faction: capturedSectorIds.includes(sec.id) ? 'allied' : defB.faction,
+          autoOrders: createDefaultBaseAutoOrders(adminConfig.autoMissions),
         };
       }
     }
@@ -1738,6 +3160,208 @@ export function migrateSaveData(
       rawPilot.activeExpBoostBattles
     );
 
+    const sanitizedNationForceCommit = sanitizeNationForceCommit(
+      rawPilot.nationForceCommit
+    );
+    const sanitizedNationFund =
+      typeof rawPilot.nationFund === 'number' &&
+      Number.isFinite(rawPilot.nationFund)
+        ? Math.round(rawPilot.nationFund)
+        : undefined;
+    const sanitizedNationWp =
+      typeof rawPilot.nationWp === 'number' &&
+      Number.isFinite(rawPilot.nationWp)
+        ? Math.max(0, Math.round(rawPilot.nationWp))
+        : undefined;
+    const rawWpEx =
+      rawPilot.wpExchange && typeof rawPilot.wpExchange === 'object'
+        ? (rawPilot.wpExchange as Partial<{ month: unknown; usedWp: unknown }>)
+        : undefined;
+    const sanitizedWpExchange =
+      rawWpEx &&
+      typeof rawWpEx.month === 'number' &&
+      Number.isFinite(rawWpEx.month)
+        ? {
+            month: Math.max(0, Math.floor(rawWpEx.month)),
+            usedWp:
+              typeof rawWpEx.usedWp === 'number' &&
+              Number.isFinite(rawWpEx.usedWp)
+                ? Math.max(0, Math.round(rawWpEx.usedWp))
+                : 0,
+          }
+        : undefined;
+    const sanitizedWorldNews = sanitizeWorldNews(
+      rawPilot.worldNews,
+      adminConfig.baseLife?.newsSize
+    );
+    const applyPopFixV1 = rawPilot.popFixV1Applied !== true;
+    let liftedAnyBaseForPopFix = false;
+    const baseLifeCfgForPopFix = sanitizeBaseLifeConfig(adminConfig.baseLife);
+    if (applyPopFixV1) {
+      for (const sec of getMapNodes()) {
+        const st = cleanBaseStates[sec.id];
+        const life = st?.life;
+        if (!st || !life) continue;
+        const completedBuildings = life.buildings
+          .filter(
+            (b) =>
+              (b.doneDay === null || b.doneDay === undefined) && b.level > 0
+          )
+          .map((b) => ({ id: b.id, level: b.level, prebuilt: b.prebuilt }));
+        const mods = getBaseModifiers(
+          {
+            baseType: sec.baseType,
+            tier: life.tier,
+            traits: life.traits,
+            buildings: completedBuildings,
+            pop: life.pop,
+            garrison: life.garrison,
+            support: life.support,
+            effects: life.effectRows,
+            mkFloor: life.mkFloor,
+            capitalScaled: life.capitalScaled,
+          },
+          baseLifeCfgForPopFix
+        );
+        const maxPop = getBaseEffectivePopCap(
+          life,
+          sec.baseType,
+          baseLifeCfgForPopFix,
+          mods.popCapMultPct
+        );
+        if (maxPop > 0 && life.pop < maxPop * 0.5) {
+          cleanBaseStates[sec.id] = {
+            ...st,
+            life: {
+              ...life,
+              pop: Math.round(maxPop * 0.5),
+              popCarry: 0,
+            },
+          };
+          liftedAnyBaseForPopFix = true;
+        }
+      }
+    }
+    let nextWorldNewsAfterPopFix = sanitizedWorldNews;
+    if (liftedAnyBaseForPopFix) {
+      const newsCap = Math.max(
+        0,
+        Math.floor(adminConfig.baseLife?.newsSize ?? 100)
+      );
+      const capitalId =
+        getMapNodes().find((n) => n.baseType === 'capital')?.id ??
+        getMapNodes()[0]?.id ??
+        'vss_hq';
+      const entry: WorldNewsEntry = {
+        day: Math.max(0, Math.floor(sanitizedWorldClock.worldDay ?? 0)),
+        kind: 'economy',
+        sectorId: capitalId,
+        params: { type: 'pop_fix_restore' },
+      };
+      const mergedNews = [...(sanitizedWorldNews ?? []), entry];
+      nextWorldNewsAfterPopFix =
+        newsCap === 0
+          ? []
+          : mergedNews.length > newsCap
+            ? mergedNews.slice(mergedNews.length - newsCap)
+            : mergedNews;
+    }
+    const sanitizedManagers = sanitizePilotManagers(rawPilot.managers);
+    const sanitizedNationInbox = sanitizePilotNationInbox(
+      rawPilot.nationInbox,
+      adminConfig.nation?.inbox?.historySize
+    );
+    const sanitizedNationWithdraw = sanitizePilotNationWithdraw(
+      rawPilot.nationWithdraw
+    );
+    const sanitizedNationLedger = sanitizePilotNationLedger(
+      rawPilot.nationLedger,
+      adminConfig.nation?.ledgerSize
+    );
+    const sanitizedNationPolicies = sanitizePilotNationPolicies(
+      rawPilot.nationPolicies,
+      adminConfig.nation
+    );
+    const sanitizedNationBuffs = sanitizePilotNationBuffs(
+      rawPilot.nationBuffs,
+      adminConfig.nationBuffs
+    );
+    const sanitizedRevengeStreak = sanitizeRevengeStreak(
+      rawPilot.revengeStreak,
+      adminConfig.nationBuffs
+    );
+    const sanitizedCapitalGuardians = sanitizePilotCapitalGuardians(
+      rawPilot.capitalGuardians
+    );
+    const sanitizedFleets = sanitizePilotFleets(
+      rawPilot.fleets,
+      { baseStates: cleanBaseStates },
+      adminConfig.fleets,
+      rng
+    );
+    const sanitizedFleetLog = sanitizePilotFleetLog(
+      rawPilot.fleetLog,
+      adminConfig.fleets?.fleetLogSize
+    );
+    const sanitizedGearTransfers = sanitizePilotGearTransfers(
+      rawPilot.gearTransfers
+    );
+    const sanitizedAdmirals = sanitizePilotAdmiralsState(rawPilot.admirals);
+    const sanitizedLastBattleSectorId =
+      typeof rawPilot.lastBattleSectorId === 'string' &&
+      rawPilot.lastBattleSectorId.trim().length > 0
+        ? rawPilot.lastBattleSectorId.trim()
+        : undefined;
+    const enemyFactionSeed =
+      adminConfig.mapPack?.worldSeed ??
+      adminConfig.mapPack?.mapId ??
+      pilotNameClean;
+    const sanitizedEnemyFaction = sanitizePilotEnemyFaction(
+      rawPilot.enemyFaction,
+      {
+        seed: enemyFactionSeed,
+        baseStates: cleanBaseStates,
+        nationCfg: adminConfig.nation,
+        customName: adminConfig.mapPack?.enemyFactionName,
+        month: migratedCampaignMonth,
+        rollIfMissing: true,
+      }
+    );
+    const sanitizedEnemyManagers = sanitizePilotEnemyManagers(
+      rawPilot.enemyManagers
+    );
+    const sanitizedIntelMerchant = sanitizePilotIntelMerchant(
+      rawPilot.intelMerchant
+    );
+    const sanitizedWpShopRefreshCount =
+      rawPilot.wpShopRefreshCount !== undefined
+        ? sanitizeWpShopRefreshCount(rawPilot.wpShopRefreshCount)
+        : undefined;
+    const sanitizedLastPopReportMonth =
+      typeof rawPilot.lastPopReportMonth === 'number' &&
+      Number.isFinite(rawPilot.lastPopReportMonth) &&
+      rawPilot.lastPopReportMonth >= 0
+        ? Math.floor(rawPilot.lastPopReportMonth)
+        : Math.floor(
+            ((sanitizedWorldClock.worldDay ?? 0) + 1e-9) /
+              (adminConfig.worldTime?.daysPerMonth &&
+              adminConfig.worldTime.daysPerMonth > 0
+                ? adminConfig.worldTime.daysPerMonth
+                : 30)
+          );
+    const sanitizedLastSecurityRolloverMonth =
+      typeof rawPilot.lastSecurityRolloverMonth === 'number' &&
+      Number.isFinite(rawPilot.lastSecurityRolloverMonth) &&
+      rawPilot.lastSecurityRolloverMonth >= 0
+        ? Math.floor(rawPilot.lastSecurityRolloverMonth)
+        : undefined;
+    const sanitizedWorldLevelState = sanitizePilotWorldLevelState(
+      rawPilot.worldLevelState
+    );
+    const sanitizedRookieBoostState = sanitizePilotRookieBoostState(
+      rawPilot.rookieBoostState
+    );
+
     const migratedPilot: PilotAccount = {
       name: pilotNameClean,
       credits: migratedCredits,
@@ -1779,16 +3403,103 @@ export function migrateSaveData(
       formationCustomized,
       pirateIncidents: sanitizedPirateIncidents,
       eventState: sanitizePilotEventState(rawPilot.eventState),
+      ...(sanitizedNationFund !== undefined
+        ? { nationFund: sanitizedNationFund }
+        : {}),
+      ...(sanitizedNationWp !== undefined
+        ? { nationWp: sanitizedNationWp }
+        : {}),
+      ...(rawPilot.nationInitApplied === true
+        ? { nationInitApplied: true }
+        : {}),
+      ...(sanitizedWpExchange !== undefined
+        ? { wpExchange: sanitizedWpExchange }
+        : {}),
+      ...(nextWorldNewsAfterPopFix !== undefined
+        ? { worldNews: nextWorldNewsAfterPopFix }
+        : {}),
+      ...(sanitizedManagers !== undefined
+        ? { managers: sanitizedManagers }
+        : {}),
+      ...(sanitizedNationInbox !== undefined
+        ? { nationInbox: sanitizedNationInbox }
+        : {}),
+      ...(sanitizedNationWithdraw !== undefined
+        ? { nationWithdraw: sanitizedNationWithdraw }
+        : {}),
+      ...(sanitizedNationLedger !== undefined
+        ? { nationLedger: sanitizedNationLedger }
+        : {}),
+      ...(sanitizedNationPolicies !== undefined
+        ? { nationPolicies: sanitizedNationPolicies }
+        : {}),
+      ...(sanitizedNationBuffs !== undefined
+        ? { nationBuffs: sanitizedNationBuffs }
+        : {}),
+      ...(sanitizedRevengeStreak !== undefined
+        ? { revengeStreak: sanitizedRevengeStreak }
+        : {}),
+      ...(sanitizedCapitalGuardians !== undefined
+        ? { capitalGuardians: sanitizedCapitalGuardians }
+        : {}),
+      fleets: sanitizedFleets,
+      ...(sanitizedFleetLog !== undefined ? { fleetLog: sanitizedFleetLog } : {}),
+      ...(sanitizedGearTransfers !== undefined
+        ? { gearTransfers: sanitizedGearTransfers }
+        : {}),
+      ...(sanitizedAdmirals !== undefined
+        ? { admirals: sanitizedAdmirals }
+        : {}),
+      ...(sanitizedLastBattleSectorId !== undefined
+        ? { lastBattleSectorId: sanitizedLastBattleSectorId }
+        : {}),
+      ...(sanitizedEnemyFaction !== undefined
+        ? { enemyFaction: sanitizedEnemyFaction }
+        : {}),
+      ...(sanitizedNationForceCommit !== undefined
+        ? { nationForceCommit: sanitizedNationForceCommit }
+        : {}),
+      ...(sanitizedEnemyManagers !== undefined
+        ? { enemyManagers: sanitizedEnemyManagers }
+        : {}),
+      ...(sanitizedIntelMerchant !== undefined
+        ? { intelMerchant: sanitizedIntelMerchant }
+        : {}),
+      ...(sanitizedWpShopRefreshCount !== undefined
+        ? { wpShopRefreshCount: sanitizedWpShopRefreshCount }
+        : {}),
+      popFixV1Applied: true,
+      ...(sanitizedLastPopReportMonth > 0
+        ? { lastPopReportMonth: sanitizedLastPopReportMonth }
+        : {}),
+      ...(sanitizedLastSecurityRolloverMonth !== undefined
+        ? { lastSecurityRolloverMonth: sanitizedLastSecurityRolloverMonth }
+        : {}),
+      ...(sanitizedWorldLevelState !== undefined
+        ? { worldLevelState: sanitizedWorldLevelState }
+        : {}),
+      ...(sanitizedRookieBoostState !== undefined
+        ? { rookieBoostState: sanitizedRookieBoostState }
+        : {}),
+      ...(() => {
+        const cleanAutoRuns = sanitizeAutoRuns(rawPilot.autoRuns);
+        return cleanAutoRuns ? { autoRuns: cleanAutoRuns } : {};
+      })(),
     };
+
+    const migratedPilotWithAdmirals =
+      rawPilot.admirals === undefined
+        ? ensureStartingFleetAdmirals(migratedPilot, adminConfig, rng)
+        : migratedPilot;
 
     const migratedWithStarter =
       version < 9 && adminConfig.starterSet?.enabled
         ? fillEmptyStarterSlotsForPilot(
-            migratedPilot,
+            migratedPilotWithAdmirals,
             adminConfig.starterSet,
             rng
           ).pilot
-        : migratedPilot;
+        : migratedPilotWithAdmirals;
     const finalMigratedPilot = ensureIdle(
       migratedWithStarter,
       adminConfig.pirates,
@@ -1867,6 +3578,12 @@ export function migrateSaveData(
     const migratedCrateShopStockCredit = Array.isArray(raw.crateShopStockCredit)
       ? sanitizeCrateShopStock(raw.crateShopStockCredit)
       : [];
+    const migratedValueCardStockCredit = Array.isArray(raw.valueCardStockCredit)
+      ? sanitizeValueCardStock(raw.valueCardStockCredit, adminConfig, 'credit')
+      : rollValueCardStock('credit', adminConfig, adminConfig, rng);
+    const migratedValueCardStockWp = Array.isArray(raw.valueCardStockWp)
+      ? sanitizeValueCardStock(raw.valueCardStockWp, adminConfig, 'wp')
+      : rollValueCardStock('wp', adminConfig, adminConfig, rng);
     const migratedBlackMarketOffer = sanitizeBlackMarketMedalOffer(
       raw.blackMarketOffer
     );
@@ -1884,6 +3601,8 @@ export function migrateSaveData(
       supplyShopStock: migratedSupplyShopStock,
       supplyShopStockWp: migratedSupplyShopStockWp,
       voucherShopStockWp: migratedVoucherShopStockWp,
+      valueCardStockCredit: migratedValueCardStockCredit,
+      valueCardStockWp: migratedValueCardStockWp,
       cardShopStockWp: migratedCardShopStockWp,
       cardChestStockWp: migratedCardChestStockWp,
       crateShopStockWp: migratedCrateShopStockWp,
@@ -2064,6 +3783,7 @@ export function migrateSaveData(
     ),
     formationCustomized: false,
     pirateIncidents: [],
+    popFixV1Applied: true,
   };
 
   const finalLegacyPilot =
@@ -2104,6 +3824,8 @@ export function migrateSaveData(
     supplyShopStock: legacySupplyShopStock,
     supplyShopStockWp: legacySupplyShopStockWp,
     voucherShopStockWp: rollVoucherShopStockWp(adminConfig.vouchers, rng),
+    valueCardStockCredit: rollValueCardStock('credit', adminConfig, adminConfig, rng),
+    valueCardStockWp: rollValueCardStock('wp', adminConfig, adminConfig, rng),
     cardShopStockWp: legacyCardStocks.cardShopStockWp,
     cardChestStockWp: legacyCardStocks.cardChestStockWp,
     crateShopStockWp: [],

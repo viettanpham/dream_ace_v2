@@ -222,8 +222,8 @@ describe('TASK ENRAGE-2b — Crit overflow + compact header chip', () => {
     const defCfg = createDefaultAdminConfig();
     expect(getEnrageState(19, defCfg).latestPhase).toBeNull();
     expect(getEnrageState(22, defCfg).latestPhase).toBe('rage');
-    expect(getEnrageState(55, defCfg).latestPhase).toBe('frenzy');
-    expect(getEnrageState(120, defCfg).latestPhase).toBe('berserker');
+    expect(getEnrageState(27, defCfg).latestPhase).toBe('frenzy');
+    expect(getEnrageState(35, defCfg).latestPhase).toBe('berserker');
 
     const swapped: AdminConfig = {
       ...defCfg,
@@ -245,7 +245,7 @@ describe('TASK ENRAGE-2b — Crit overflow + compact header chip', () => {
     expect(getEnrageState(90, swapped).latestPhase).toBe('rage');
   });
 
-  it('4) header chip hides when inactive and renders only active phases icons and numbers at rounds 22, 55, 120', () => {
+  it('4) header chip hides when inactive and renders only active phases icons and numbers at rounds 22, 27, 35', () => {
     container = document.createElement('div');
     document.body.appendChild(container);
     root = createRoot(container);
@@ -272,32 +272,32 @@ describe('TASK ENRAGE-2b — Crit overflow + compact header chip', () => {
 
     const chip22 = renderRound(22)!;
     expect(chip22.textContent).toContain('Cuồng nộ');
-    expect(chip22.textContent).toContain('x1');
-    expect(chip22.textContent).toContain('-5%');
+    expect(chip22.textContent).toContain('x3');
+    expect(chip22.textContent).toContain('-15%');
     expect(chip22.querySelector('[data-enrage-icon="BS05"]')).not.toBeNull();
     expect(chip22.querySelector('[data-enrage-icon="BF02"]')).toBeNull();
     expect(chip22.querySelector('[data-enrage-icon="SS04"]')).toBeNull();
 
-    const chip55 = renderRound(55)!;
-    expect(chip55.textContent).toContain('Frenzy');
-    expect(chip55.textContent).toContain('x10');
-    expect(chip55.textContent).toContain('-40%');
-    expect(chip55.textContent).toContain('+20%');
-    expect(chip55.querySelector('[data-enrage-icon="BS05"]')).not.toBeNull();
-    expect(chip55.querySelector('[data-enrage-icon="BF02"]')).not.toBeNull();
-    expect(chip55.querySelector('[data-enrage-icon="SS04"]')).toBeNull();
+    const chip27 = renderRound(27)!;
+    expect(chip27.textContent).toContain('Frenzy');
+    expect(chip27.textContent).toContain('x11');
+    expect(chip27.textContent).toContain('-40%');
+    expect(chip27.textContent).toContain('+30%');
+    expect(chip27.querySelector('[data-enrage-icon="BS05"]')).not.toBeNull();
+    expect(chip27.querySelector('[data-enrage-icon="BF02"]')).not.toBeNull();
+    expect(chip27.querySelector('[data-enrage-icon="SS04"]')).toBeNull();
 
-    const chip120 = renderRound(120, 'phone')!;
-    expect(chip120.textContent).toContain('Berserker');
-    expect(chip120.textContent).toContain('x28');
-    expect(chip120.textContent).toContain('-50%');
-    expect(chip120.textContent).toContain('+150%');
-    expect(chip120.textContent).toContain('+9%');
-    expect(chip120.textContent).toContain('+30%');
-    expect(chip120.querySelector('[data-enrage-icon="BS05"]')).not.toBeNull();
-    expect(chip120.querySelector('[data-enrage-icon="BF02"]')).not.toBeNull();
-    expect(chip120.querySelector('[data-enrage-icon="SS04"]')).not.toBeNull();
-    expect(chip120.querySelector('[data-enrage-icon="SS05"]')).not.toBeNull();
+    const chip35 = renderRound(35, 'phone')!;
+    expect(chip35.textContent).toContain('Berserker');
+    expect(chip35.textContent).toContain('x33');
+    expect(chip35.textContent).toContain('-80%');
+    expect(chip35.textContent).toContain('+110%');
+    expect(chip35.textContent).toContain('+18%');
+    expect(chip35.textContent).toContain('+60%');
+    expect(chip35.querySelector('[data-enrage-icon="BS05"]')).not.toBeNull();
+    expect(chip35.querySelector('[data-enrage-icon="BF02"]')).not.toBeNull();
+    expect(chip35.querySelector('[data-enrage-icon="SS04"]')).not.toBeNull();
+    expect(chip35.querySelector('[data-enrage-icon="SS05"]')).not.toBeNull();
   });
 
   it('5) clicking the header chip opens the detail box listing 3 phases, stacks/max, numbers, and next stack round', () => {
@@ -312,7 +312,7 @@ describe('TASK ENRAGE-2b — Crit overflow + compact header chip', () => {
     act(() => {
       root!.render(
         createElement(TurnQueueBar, {
-          battle: makeBattle(units, 55),
+          battle: makeBattle(units, 27),
           battleSpeed: 1,
           skipAnimations: false,
           variant: 'phone',
@@ -321,7 +321,7 @@ describe('TASK ENRAGE-2b — Crit overflow + compact header chip', () => {
     });
 
     expect(
-      container.querySelector('[data-testid="turn-queue-enrage-detail"]')
+      document.querySelector('[data-testid="turn-queue-enrage-detail"]')
     ).toBeNull();
 
     const chip = container.querySelector(
@@ -331,16 +331,16 @@ describe('TASK ENRAGE-2b — Crit overflow + compact header chip', () => {
       chip.click();
     });
 
-    const detail = container.querySelector(
+    const detail = document.querySelector(
       '[data-testid="turn-queue-enrage-detail"]'
     );
     expect(detail).not.toBeNull();
     expect(detail!.textContent).toContain('Cuồng nộ: 8 tầng (thủ -40%)');
-    expect(detail!.textContent).toContain('8/10');
-    expect(detail!.textContent).toContain('Tầng kế tiếp tại vòng 60');
-    expect(detail!.textContent).toContain('Frenzy: 2 tầng (+20% sát thương)');
-    expect(detail!.textContent).toContain('2/20');
-    expect(detail!.textContent).toContain('0/10');
-    expect(detail!.textContent).toContain('Tầng kế tiếp tại vòng 100');
+    expect(detail!.textContent).toContain('8/100');
+    expect(detail!.textContent).toContain('Tầng kế tiếp tại vòng 28');
+    expect(detail!.textContent).toContain('Frenzy: 3 tầng (+30% sát thương)');
+    expect(detail!.textContent).toContain('3/100');
+    expect(detail!.textContent).toContain('0/100');
+    expect(detail!.textContent).toContain('Tầng kế tiếp tại vòng 30');
   });
 });

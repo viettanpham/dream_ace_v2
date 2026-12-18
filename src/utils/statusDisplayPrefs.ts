@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type {
   StatusBadgeLayout,
+  StatusChipSizeSetting,
   StatusDisplayDefaults,
   StatusDisplaySettings,
 } from '../types/game';
@@ -10,6 +11,14 @@ export const STATUS_DISPLAY_STORAGE_KEY = 'dreamAce.status.v1';
 export const PHONE_MAX_WIDTH_PX = 640;
 
 export type StatusChipSizeVariant = 'xs' | 'bar' | 'sm' | 'md' | 'lg';
+
+export const DEFAULT_STATUS_CHIP_SIZE: StatusChipSizeSetting = 'small';
+
+export const STATUS_CHIP_SIZE_OPTIONS: readonly StatusChipSizeSetting[] = [
+  'small',
+  'medium',
+  'large',
+];
 
 export const STATUS_CHIP_FRAME_PX = 32;
 export const STATUS_CHIP_BAR_FRAME_PX = 28;
@@ -51,6 +60,11 @@ export interface StatusIconSizeSpec {
   boxPx: number;
   iconFontPx: number;
   lucideSizePx: number;
+  valueFontPx: number;
+  charWidthPx: number;
+  padLeftPx: number;
+  padRightPx: number;
+  valueGapPx: number;
   arrowBoxPx: number;
   arrowFontPx: number;
   turnsFontPx: number;
@@ -59,70 +73,141 @@ export interface StatusIconSizeSpec {
   stackFontPx: number;
 }
 
+const MINI_XS_SPEC: StatusIconSizeSpec = {
+  boxPx: 20,
+  iconFontPx: 12,
+  lucideSizePx: 12,
+  valueFontPx: 10,
+  charWidthPx: 6,
+  padLeftPx: 2,
+  padRightPx: 6,
+  valueGapPx: 6,
+  arrowBoxPx: 9,
+  arrowFontPx: 7,
+  turnsFontPx: 8,
+  turnsClockPx: 7,
+  turnsOutsetPx: 0,
+  stackFontPx: 8,
+};
+
+interface ChipSizeScalePreset {
+  framePx: number;
+  barFramePx: number;
+  glyphPx: number;
+  valueFontPx: number;
+  charWidthPx: number;
+  padLeftPx: number;
+  padRightPx: number;
+  valueGapPx: number;
+  arrowBoxPx: number;
+  arrowFontPx: number;
+  turnsFontPx: number;
+  turnsClockPx: number;
+  turnsOutsetPx: number;
+  stackFontPx: number;
+}
+
+const STATUS_CHIP_SIZE_PRESETS: Record<StatusChipSizeSetting, ChipSizeScalePreset> = {
+  // Compact default (~30px frame, ~26px bar, 16px glyph, 11px value text <= 12px unit name)
+  small: {
+    framePx: 30,
+    barFramePx: 26,
+    glyphPx: 16,
+    valueFontPx: 11,
+    charWidthPx: 6.6,
+    padLeftPx: 5,
+    padRightPx: 7,
+    valueGapPx: 6,
+    arrowBoxPx: 13,
+    arrowFontPx: 11,
+    turnsFontPx: 10,
+    turnsClockPx: 9,
+    turnsOutsetPx: STATUS_TURNS_BADGE_OUTSET_PX,
+    stackFontPx: 9,
+  },
+  // Legacy baseline (32px frame, 28px bar, 20px glyph, 13px value text)
+  medium: {
+    framePx: STATUS_CHIP_FRAME_PX,
+    barFramePx: STATUS_CHIP_BAR_FRAME_PX,
+    glyphPx: STATUS_CHIP_GLYPH_PX,
+    valueFontPx: STATUS_CHIP_VALUE_FONT_PX,
+    charWidthPx: STATUS_CHIP_CHAR_WIDTH_PX,
+    padLeftPx: STATUS_CHIP_PAD_LEFT_PX,
+    padRightPx: STATUS_CHIP_PAD_RIGHT_PX,
+    valueGapPx: STATUS_CHIP_VALUE_GAP_PX,
+    arrowBoxPx: STATUS_ARROW_BADGE_PX,
+    arrowFontPx: STATUS_ARROW_GLYPH_PX,
+    turnsFontPx: STATUS_TURNS_BADGE_FONT_PX,
+    turnsClockPx: STATUS_TURNS_BADGE_CLOCK_PX,
+    turnsOutsetPx: STATUS_TURNS_BADGE_OUTSET_PX,
+    stackFontPx: 10,
+  },
+  // ~15% larger than medium (37px frame, 32px bar, 23px glyph, 15px value text)
+  large: {
+    framePx: 37,
+    barFramePx: 32,
+    glyphPx: 23,
+    valueFontPx: 15,
+    charWidthPx: 9.0,
+    padLeftPx: 7,
+    padRightPx: 9,
+    valueGapPx: 9,
+    arrowBoxPx: 16,
+    arrowFontPx: 13,
+    turnsFontPx: 12,
+    turnsClockPx: 11,
+    turnsOutsetPx: STATUS_TURNS_BADGE_OUTSET_PX,
+    stackFontPx: 11,
+  },
+};
+
+export function sanitizeStatusChipSize(
+  value: unknown,
+  fallback: StatusChipSizeSetting = DEFAULT_STATUS_CHIP_SIZE
+): StatusChipSizeSetting {
+  if (value === 'small' || value === 'medium' || value === 'large') {
+    return value;
+  }
+  return fallback;
+}
+
+/**
+ * Single source-of-truth resolver feeding STATUS_ICON_SIZE_SPECS, getStatusChipGeometry,
+ * CatalogIcon, StatusChip, and FixedStatusArea.
+ */
+export function resolveStatusChipSizeSpec(
+  variant: StatusChipSizeVariant,
+  chipSize: StatusChipSizeSetting = DEFAULT_STATUS_CHIP_SIZE
+): StatusIconSizeSpec {
+  if (variant === 'xs') return MINI_XS_SPEC;
+  const preset = STATUS_CHIP_SIZE_PRESETS[sanitizeStatusChipSize(chipSize)];
+  return {
+    boxPx: variant === 'bar' ? preset.barFramePx : preset.framePx,
+    iconFontPx: preset.glyphPx,
+    lucideSizePx: preset.glyphPx,
+    valueFontPx: preset.valueFontPx,
+    charWidthPx: preset.charWidthPx,
+    padLeftPx: preset.padLeftPx,
+    padRightPx: preset.padRightPx,
+    valueGapPx: preset.valueGapPx,
+    arrowBoxPx: preset.arrowBoxPx,
+    arrowFontPx: preset.arrowFontPx,
+    turnsFontPx: preset.turnsFontPx,
+    turnsClockPx: preset.turnsClockPx,
+    turnsOutsetPx: preset.turnsOutsetPx,
+    stackFontPx: preset.stackFontPx,
+  };
+}
+
 export const STATUS_ICON_SIZE_SPECS: Record<
   StatusChipSizeVariant,
   StatusIconSizeSpec
 > = {
-  // Mini 20px icon-only chip size for radar markers (G4a-3a)
-  xs: {
-    boxPx: 20,
-    iconFontPx: 12,
-    lucideSizePx: 12,
-    arrowBoxPx: 9,
-    arrowFontPx: 7,
-    turnsFontPx: 8,
-    turnsClockPx: 7,
-    turnsOutsetPx: 0,
-    stackFontPx: 8,
-  },
-  // Player bar strip size (28px frame, 20px glyph)
-  bar: {
-    boxPx: STATUS_CHIP_BAR_FRAME_PX,
-    iconFontPx: STATUS_CHIP_GLYPH_PX,
-    lucideSizePx: STATUS_CHIP_GLYPH_PX,
-    arrowBoxPx: STATUS_ARROW_BADGE_PX,
-    arrowFontPx: STATUS_ARROW_GLYPH_PX,
-    turnsFontPx: STATUS_TURNS_BADGE_FONT_PX,
-    turnsClockPx: STATUS_TURNS_BADGE_CLOCK_PX,
-    turnsOutsetPx: STATUS_TURNS_BADGE_OUTSET_PX,
-    stackFontPx: 10,
-  },
-  // Standard card & sidebar & legend chip size (32px frame, 20px glyph)
-  sm: {
-    boxPx: STATUS_CHIP_FRAME_PX,
-    iconFontPx: STATUS_CHIP_GLYPH_PX,
-    lucideSizePx: STATUS_CHIP_GLYPH_PX,
-    arrowBoxPx: STATUS_ARROW_BADGE_PX,
-    arrowFontPx: STATUS_ARROW_GLYPH_PX,
-    turnsFontPx: STATUS_TURNS_BADGE_FONT_PX,
-    turnsClockPx: STATUS_TURNS_BADGE_CLOCK_PX,
-    turnsOutsetPx: STATUS_TURNS_BADGE_OUTSET_PX,
-    stackFontPx: 10,
-  },
-  // Popover & detail sheet size (32px frame, 20px glyph)
-  md: {
-    boxPx: STATUS_CHIP_FRAME_PX,
-    iconFontPx: STATUS_CHIP_GLYPH_PX,
-    lucideSizePx: STATUS_CHIP_GLYPH_PX,
-    arrowBoxPx: STATUS_ARROW_BADGE_PX,
-    arrowFontPx: STATUS_ARROW_GLYPH_PX,
-    turnsFontPx: STATUS_TURNS_BADGE_FONT_PX,
-    turnsClockPx: STATUS_TURNS_BADGE_CLOCK_PX,
-    turnsOutsetPx: STATUS_TURNS_BADGE_OUTSET_PX,
-    stackFontPx: 10,
-  },
-  // Icon catalog preview ("Bảng icon") size (32px frame, 20px glyph)
-  lg: {
-    boxPx: STATUS_CHIP_FRAME_PX,
-    iconFontPx: STATUS_CHIP_GLYPH_PX,
-    lucideSizePx: STATUS_CHIP_GLYPH_PX,
-    arrowBoxPx: STATUS_ARROW_BADGE_PX,
-    arrowFontPx: STATUS_ARROW_GLYPH_PX,
-    turnsFontPx: STATUS_TURNS_BADGE_FONT_PX,
-    turnsClockPx: STATUS_TURNS_BADGE_CLOCK_PX,
-    turnsOutsetPx: STATUS_TURNS_BADGE_OUTSET_PX,
-    stackFontPx: 10,
-  },
+  xs: resolveStatusChipSizeSpec('xs', 'medium'),
+  bar: resolveStatusChipSizeSpec('bar', 'medium'),
+  sm: resolveStatusChipSizeSpec('sm', 'medium'),
+  md: resolveStatusChipSizeSpec('md', 'medium'),
+  lg: resolveStatusChipSizeSpec('lg', 'medium'),
 };
 
 export interface StatusGeometryRect {
@@ -146,15 +231,18 @@ export function rectsIntersect(
 
 export function getStatusChipGeometry(
   size: Exclude<StatusChipSizeVariant, 'xs'>,
-  badgeLayout: StatusBadgeLayout
+  badgeLayout: StatusBadgeLayout,
+  chipSize: StatusChipSizeSetting = 'medium'
 ): {
   framePx: number;
+  glyphPx: number;
+  valueFontPx: number;
   glyphBox: StatusGeometryRect;
   turnsBadgeBox: StatusGeometryRect;
   arrowBadgeBox: StatusGeometryRect;
   stackBadgeBox: StatusGeometryRect;
 } {
-  const spec = STATUS_ICON_SIZE_SPECS[size];
+  const spec = resolveStatusChipSizeSpec(size, chipSize);
   const framePx = spec.boxPx;
   const outset = spec.turnsOutsetPx;
   const glyphMargin = (framePx - spec.iconFontPx) / 2;
@@ -184,6 +272,8 @@ export function getStatusChipGeometry(
 
   return {
     framePx,
+    glyphPx: spec.iconFontPx,
+    valueFontPx: spec.valueFontPx,
     glyphBox,
     turnsBadgeBox: makeCenteredRect(
       turnsCx,
@@ -212,6 +302,7 @@ export const BUILTIN_STATUS_DISPLAY_DEFAULTS: StatusDisplaySettings = {
   desktopRows: 3,
   playerPhoneRows: 1,
   playerDesktopRows: 1,
+  statusChipSize: DEFAULT_STATUS_CHIP_SIZE,
 };
 
 export interface StatusDisplayOverride {
@@ -220,6 +311,7 @@ export interface StatusDisplayOverride {
   desktopRows?: number;
   playerPhoneRows?: number;
   playerDesktopRows?: number;
+  statusChipSize?: StatusChipSizeSetting;
 }
 
 export function clampStatusAreaRows(value: unknown, fallback = 2): number {
@@ -280,6 +372,13 @@ export function sanitizeStatusDisplayDefaults(
       obj.playerDesktopRows,
       BUILTIN_STATUS_DISPLAY_DEFAULTS.playerDesktopRows
     );
+  }
+  if (
+    obj.statusChipSize === 'small' ||
+    obj.statusChipSize === 'medium' ||
+    obj.statusChipSize === 'large'
+  ) {
+    out.statusChipSize = obj.statusChipSize;
   }
   return Object.keys(out).length > 0 ? out : undefined;
 }
@@ -348,6 +447,13 @@ export function readStatusDisplayOverride(): StatusDisplayOverride {
         BUILTIN_STATUS_DISPLAY_DEFAULTS.playerDesktopRows
       );
     }
+    if (
+      parsed.statusChipSize === 'small' ||
+      parsed.statusChipSize === 'medium' ||
+      parsed.statusChipSize === 'large'
+    ) {
+      out.statusChipSize = parsed.statusChipSize;
+    }
     return out;
   } catch {
     return {};
@@ -384,6 +490,13 @@ export function writeStatusDisplayOverride(next: StatusDisplayOverride): void {
         next.playerDesktopRows,
         BUILTIN_STATUS_DISPLAY_DEFAULTS.playerDesktopRows
       );
+    }
+    if (
+      next.statusChipSize === 'small' ||
+      next.statusChipSize === 'medium' ||
+      next.statusChipSize === 'large'
+    ) {
+      clean.statusChipSize = next.statusChipSize;
     }
 
     if (Object.keys(clean).length === 0) {
@@ -452,6 +565,11 @@ export function resolveEffectiveStatusDisplaySettings(
     player.playerDesktopRows ??
     admin.playerDesktopRows ??
     BUILTIN_STATUS_DISPLAY_DEFAULTS.playerDesktopRows;
+  const rawChipSize =
+    player.statusChipSize ??
+    admin.statusChipSize ??
+    BUILTIN_STATUS_DISPLAY_DEFAULTS.statusChipSize ??
+    DEFAULT_STATUS_CHIP_SIZE;
 
   return {
     badgeLayout: sanitizeStatusBadgeLayout(
@@ -474,6 +592,7 @@ export function resolveEffectiveStatusDisplaySettings(
       rawPlayerDesktopRows,
       BUILTIN_STATUS_DISPLAY_DEFAULTS.playerDesktopRows
     ),
+    statusChipSize: sanitizeStatusChipSize(rawChipSize, DEFAULT_STATUS_CHIP_SIZE),
   };
 }
 

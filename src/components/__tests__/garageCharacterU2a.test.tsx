@@ -170,6 +170,16 @@ describe('TASK U2a — Character tab (GarageView)', () => {
     expect(totalSection).not.toBeNull();
     expect(totalSection!.textContent).toContain('Tổng chỉ số');
 
+    const detailToggle = container!.querySelector<HTMLButtonElement>(
+      '[data-testid="total-stats-detail-toggle"]'
+    )!;
+    expect(detailToggle).not.toBeNull();
+    expect(detailToggle.getAttribute('aria-expanded')).toBe('false');
+    act(() => {
+      detailToggle.click();
+    });
+    expect(detailToggle.getAttribute('aria-expanded')).toBe('true');
+
     const legend = container!.querySelector(
       '[data-testid="total-stats-legend"]'
     )!;

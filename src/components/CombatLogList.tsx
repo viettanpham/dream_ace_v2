@@ -23,11 +23,16 @@ import {
   Terminal,
   Zap,
 } from 'lucide-react';
+import { getActiveMap } from '../data/maps';
 import { useI18n } from '../i18n';
 import { sanitizeLogExpandedRecentRounds } from '../engine/migration';
 import { useGameStore } from '../store/useGameStore';
 import type { CombatLogEntry, CombatUnit, MechClassId } from '../types/game';
-import { SP_COLOR_TOKENS } from '../utils/battleDisplay';
+import {
+  getEnemyNationName,
+  resolveBattleSideLabel,
+  SP_COLOR_TOKENS,
+} from '../utils/battleDisplay';
 import {
   filterCombatLogEntries,
   groupCombatLogEntriesByRound,
@@ -329,6 +334,16 @@ export function CombatLogList({
   className = '',
 }: CombatLogListProps) {
   const { lang, t } = useI18n();
+  const pilot = useGameStore((s) => s.pilot);
+  const mapPack = useGameStore((s) => s.adminConfig?.mapPack);
+  const allySideLabel = resolveBattleSideLabel('ally', {
+    allyNationName: t('command.overview.vssLeaderSubtitle'),
+    fallbackLabel: t('log.filter.ally'),
+  });
+  const enemySideLabel = resolveBattleSideLabel('enemy', {
+    enemyNationName: getEnemyNationName(pilot, mapPack, getActiveMap()),
+    fallbackLabel: t('log.filter.enemy'),
+  });
   const iconMods = useGameStore((s) => s.adminConfig.iconCatalogMods);
   const expandedRecentRounds = sanitizeLogExpandedRecentRounds(
     useGameStore((s) => s.adminConfig.logExpandedRecentRounds)
@@ -648,22 +663,31 @@ export function CombatLogList({
         data-testid="combat-log-filters"
         role="tablist"
         aria-label={t('battle.combatLog')}
-        className={`shrink-0 border-b border-slate-800/90 bg-[#090E17] flex items-center justify-between gap-0.5 flex-nowrap ${
+        className={`shrink-0 border-b border-slate-800/90 bg-[#090E17] flex items-center justify-between gap-0.5 ${
           isCompact
-            ? 'h-[36px] min-h-[36px] max-h-[36px] px-1'
-            : 'px-3 py-1.5'
+            ? 'flex-nowrap h-[36px] min-h-[36px] max-h-[36px] px-1'
+            : 'flex-wrap gap-y-1 px-3 py-1.5'
         }`}
       >
-        <div className="flex items-center gap-0.5 min-w-0 flex-nowrap">
+        <div
+          className={`flex items-center gap-0.5 min-w-0 ${
+            isCompact ? 'flex-nowrap' : 'flex-wrap'
+          }`}
+        >
           {CHANNELS.map((ch) => {
             const isSelected = activeChannel === ch;
-            const fullLabel = t(`log.filter.${ch}` as const);
+            const fullLabel =
+              ch === 'ally'
+                ? allySideLabel
+                : ch === 'enemy'
+                  ? enemySideLabel
+                  : t(`log.filter.${ch}` as const);
             const displayLabel = isCompact
               ? ch === 'ally'
                 ? t('log.filter.allyShort')
                 : ch === 'enemy'
-                ? t('log.filter.enemyShort')
-                : fullLabel
+                  ? t('log.filter.enemyShort')
+                  : fullLabel
               : fullLabel;
             return (
               <button
@@ -676,8 +700,10 @@ export function CombatLogList({
                 data-testid={`combat-log-filter-${ch}`}
                 onClick={() => setChannel(ch)}
                 className={`${
-                  isCompact ? 'px-1 py-0.5 text-[10px]' : 'px-2 py-0.5 text-[11px]'
-                } rounded font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                  isCompact
+                    ? 'px-1 py-0.5 text-[10px] whitespace-nowrap shrink-0'
+                    : 'px-2 py-0.5 text-[11px] leading-tight whitespace-normal break-words text-left'
+                } rounded font-semibold transition-colors cursor-pointer ${
                   isSelected
                     ? ch === 'ally'
                       ? 'bg-sky-500/25 text-sky-200 border border-sky-400/60'

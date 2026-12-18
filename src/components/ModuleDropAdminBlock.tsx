@@ -15,6 +15,7 @@ import {
 import { useI18n } from '../i18n';
 import { useGameStore } from '../store/useGameStore';
 import type { ModuleDropConfig, ModuleDropEffectKey } from '../types/game';
+import { AdminFieldHint } from './admin/AdminFieldHint';
 
 function toFactorPctString(factor: number): string {
   return String(Math.round(factor * 10000) / 100);
@@ -189,6 +190,18 @@ export function ModuleDropAdminBlock() {
                 : 'border-rose-500 text-rose-300'
             }`}
           />
+          <AdminFieldHint
+            testId="admin-hint-shop-module-drop-factorPct"
+            text={t('admin.hint.shop-module-drop.factorPct')}
+          />
+          <span
+            data-testid="admin-module-drop-factor-ex"
+            className="text-[11px] text-slate-400 leading-snug block font-mono-nums"
+          >
+            {t('admin.moduleDrop.factorPctEx', {
+              x: factorPctDraft.trim() || '0',
+            })}
+          </span>
         </label>
 
         <label className="space-y-1 block">
@@ -212,6 +225,18 @@ export function ModuleDropAdminBlock() {
                 : 'border-rose-500 text-rose-300'
             }`}
           />
+          <AdminFieldHint
+            testId="admin-hint-shop-module-drop-shopCount"
+            text={t('admin.hint.shop-module-drop.shopCount')}
+          />
+          <span
+            data-testid="admin-module-drop-shop-count-ex"
+            className="text-[11px] text-slate-400 leading-snug block font-mono-nums"
+          >
+            {t('admin.moduleDrop.shopCountEx', {
+              x: shopCountDraft.trim() || '0',
+            })}
+          </span>
         </label>
       </div>
 
@@ -219,6 +244,10 @@ export function ModuleDropAdminBlock() {
         <div className="text-[11px] font-semibold text-slate-300">
           {t('admin.moduleDropStatGroup')}
         </div>
+        <AdminFieldHint
+          testId="admin-hint-shop-module-drop-statWeights"
+          text={t('admin.hint.shop-module-drop.statWeights')}
+        />
         <div className="grid grid-cols-2 sm:grid-cols-6 gap-2">
           {MODULE_DROP_STAT_KEYS.map((key) => {
             const valid = parsedWeights[key] !== null;
@@ -248,6 +277,14 @@ export function ModuleDropAdminBlock() {
                       : 'border-rose-500 text-rose-300'
                   }`}
                 />
+                <span
+                  data-testid={`admin-module-drop-weight-${key}-ex`}
+                  className="text-[11px] text-slate-400 leading-snug block font-mono-nums"
+                >
+                  {t('admin.moduleDrop.statWeightEx', {
+                    x: weightDrafts[key].trim() || '0',
+                  })}
+                </span>
               </label>
             );
           })}
@@ -258,6 +295,10 @@ export function ModuleDropAdminBlock() {
         <div className="text-[11px] font-semibold text-slate-300">
           {t('admin.moduleDropTraitGroup')}
         </div>
+        <AdminFieldHint
+          testId="admin-hint-shop-module-drop-traitWeights"
+          text={t('admin.hint.shop-module-drop.traitWeights')}
+        />
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
           {MODULE_DROP_TRAIT_KEYS.map((key) => {
             const valid = parsedWeights[key] !== null;
@@ -287,6 +328,14 @@ export function ModuleDropAdminBlock() {
                       : 'border-rose-500 text-rose-300'
                   }`}
                 />
+                <span
+                  data-testid={`admin-module-drop-weight-${key}-ex`}
+                  className="text-[11px] text-slate-400 leading-snug block font-mono-nums"
+                >
+                  {t('admin.moduleDrop.traitWeightEx', {
+                    x: weightDrafts[key].trim() || '0',
+                  })}
+                </span>
               </label>
             );
           })}

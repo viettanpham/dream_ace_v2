@@ -92,7 +92,14 @@ export function getCardDef(id: string): CardDef | null {
   };
 }
 
+const ROOKIE_BOOST_SPECIAL_CARD_ID = 'card_rookie_boost';
+
 export function getCardName(id: string, lang: Language): string {
+  if (id === ROOKIE_BOOST_SPECIAL_CARD_ID) {
+    return lang === 'vi'
+      ? 'Thẻ nâng cấp tân binh (huyền thoại)'
+      : 'Rookie Boost Card (legendary)';
+  }
   const def = getCardDef(id);
   if (!def) return id;
   const locale = lang === 'vi' ? 'vi-VN' : 'en-US';
@@ -111,8 +118,10 @@ export function sanitizeOwnedCards(raw: unknown): Record<string, number> {
   }
   const clean: Record<string, number> = {};
   for (const [id, qty] of Object.entries(raw as Record<string, unknown>)) {
-    const def = getCardDef(id);
-    if (!def) continue;
+    const trimmed = id.trim();
+    const isSpecial = trimmed === ROOKIE_BOOST_SPECIAL_CARD_ID;
+    const def = isSpecial ? null : getCardDef(trimmed);
+    if (!isSpecial && !def) continue;
     const n = typeof qty === 'number' ? qty : Number(qty);
     if (!Number.isFinite(n)) continue;
     const cleanQty = Math.min(
@@ -120,9 +129,28 @@ export function sanitizeOwnedCards(raw: unknown): Record<string, number> {
       Math.max(0, Math.floor(n))
     );
     if (cleanQty <= 0) continue;
-    clean[def.id] = cleanQty;
+    clean[isSpecial ? ROOKIE_BOOST_SPECIAL_CARD_ID : def!.id] = cleanQty;
   }
   return clean;
+}
+
+export function addOwnedCard(
+  cards: Record<string, number> | null | undefined,
+  cardId: string,
+  qty: number
+): Record<string, number> {
+  const next = sanitizeOwnedCards(cards);
+  const trimmed = typeof cardId === 'string' ? cardId.trim() : '';
+  const isSpecial = trimmed === ROOKIE_BOOST_SPECIAL_CARD_ID;
+  const def = isSpecial ? null : getCardDef(trimmed);
+  const addQty = Number.isFinite(qty) ? Math.floor(qty) : 0;
+  if ((!isSpecial && !def) || addQty <= 0) return next;
+  const targetId = isSpecial ? ROOKIE_BOOST_SPECIAL_CARD_ID : def!.id;
+  next[targetId] = Math.min(
+    OWNED_CARD_MAX_QTY,
+    (next[targetId] ?? 0) + addQty
+  );
+  return next;
 }
 
 export function sanitizeStarterEventGranted(raw: unknown): string[] {
@@ -314,7 +342,7 @@ export function grantStarterEventPack(
   }
 
   const allVouchers = getAllVouchers(opts?.voucherCfgOrAdmin);
-  const nextCards = sanitizeOwnedCards(pilot.cards);
+  let nextCards = sanitizeOwnedCards(pilot.cards);
   const nextVouchers: Record<string, number> = { ...(pilot.vouchers ?? {}) };
   const nextBuffCards = sanitizePilotBuffCards(pilot.buffCards);
   let nextMedals = sanitizePilotMedals(pilot.medals);
@@ -329,10 +357,7 @@ export function grantStarterEventPack(
     if (entry.type === 'card_credit' || entry.type === 'card_exp') {
       const kind: CardKind = entry.type === 'card_credit' ? 'credit' : 'exp';
       const cardId = makeCardId(kind, entry.value);
-      nextCards[cardId] = Math.min(
-        OWNED_CARD_MAX_QTY,
-        (nextCards[cardId] ?? 0) + entry.qty
-      );
+      nextCards = addOwnedCard(nextCards, cardId, entry.qty);
       granted.push({ ...entry });
     } else if (entry.type === 'medal') {
       const parsed = parseMedalId(entry.refId);

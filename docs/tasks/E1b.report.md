@@ -1,8 +1,0 @@
-# Báo cáo TASK E1b — Admin CP "Sự kiện" + Chip/Panel HUD + Toast
-
-- ITEM 1: Thêm `AdminSection` mặc định gập `"Sự kiện"` (`id="events"`) trong `src/components/AdminPanel.tsx` + `src/components/admin/EventsAdminBlock.tsx` (danh sách icon `EVENT_ICON_IDS`, toggle bật/tắt, chip trạng thái, `Tạo mới`/`Sửa`/`Nhân bản`/`Xóa`/`Bỏ qua sự kiện`, bảo vệ `sys_*`, form `sanitizeGameEvent`, live examples & live preview).
-- ITEM 2: Thêm chip `tophud-event-chip` trong `src/components/TopHud.tsx` (ẩn khi 0 sự kiện, hiện `icon + N sự kiện` desktop / `icon + N` phone), popover desktop & `BottomSheet` phone (`event-hud-popover`) liệt kê sự kiện đang chạy + sắp diễn ra (`"Bắt đầu sau ..."`), làm mới mỗi 30s và khi kết thúc trận.
-- ITEM 3: Thêm `src/components/EventToastWatcher.tsx` gắn trong `src/App.tsx` (`event-toast` cùng style `battleLaunchToast`, hàng đợi khi trận đang chạy tối đa 3 toast, không báo khi load lần đầu).
-- Files thay đổi: `src/utils/eventUi.ts`, `src/components/admin/EventsAdminBlock.tsx`, `src/components/AdminPanel.tsx`, `src/components/TopHud.tsx`, `src/components/EventToastWatcher.tsx`, `src/App.tsx`, `src/i18n/vi.ts`, `src/i18n/en.ts`, `src/components/__tests__/e1bEventsUi.test.tsx`, `docs/CODEMAP.md`, `docs/tasks/E1b.{md,progress.md,report.md}`.
-- Kiểm thử: `npx vitest run --reporter=dot src/components/__tests__/e1bEventsUi.test.tsx src/engine/__tests__/eventsE1a.test.tsx src/components/__tests__/admUi2.test.tsx src/components/__tests__/topHudDeclutter.test.tsx` PASS (4 files / 17 tests) + `npx tsc --noEmit` PASS.
-- Ghi chú: NOT checked in a real browser (chip fit at 360px).

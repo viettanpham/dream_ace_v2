@@ -141,17 +141,17 @@ describe('TASK U2c-1 — GEAR 12-slot paper-doll', () => {
       'radar',
       'cpu',
       'armor',
-      'ext2',
-      'ext4',
     ]);
     expect(getOrder('gear-rail-right')).toEqual([
       'sub_weapon',
       'accessory',
       'engine',
-      'ext1',
-      'ext3',
-      'ext5',
     ]);
+    const collapsedExt = container!.querySelector(
+      '[data-testid="gear-ext-locked-collapsed"]'
+    );
+    expect(collapsedExt).not.toBeNull();
+    expect(collapsedExt?.textContent).toContain('Ext 1-5');
     expect(getOrder('gear-phone-left')).toEqual([
       'main_weapon',
       'radar',

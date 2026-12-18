@@ -10,18 +10,15 @@ import {
   Check,
   ChevronDown,
   ChevronUp,
-  Lock,
   Minus,
   Plus,
   Radar,
   RotateCcw,
-  ShoppingCart,
 } from 'lucide-react';
-import { BALANCE_CONFIG, getGarageUnlockCost } from '../data/balance';
+import { BALANCE_CONFIG } from '../data/balance';
 import {
   EMPTY_STAT_BLOCK,
   MECH_CLASSES,
-  MECH_CLASS_LIST,
   STAT_KEYS,
 } from '../data/classes';
 import {
@@ -39,15 +36,11 @@ import {
 import {
   calculateDerivedStats,
   calculateEffectiveStats,
-  calculateGearPowerRating,
   getExpForNextLevel,
   getTotalSpentPoints,
 } from '../engine/stats';
 import {
-  getClassCode,
-  getClassDesc,
   getClassName,
-  getClassRole,
   getStatDesc,
   getStatLabel,
   getStatShort,
@@ -55,7 +48,7 @@ import {
 } from '../i18n';
 import type { TranslationKey } from '../i18n/en';
 import { useGameStore } from '../store/useGameStore';
-import type { MechClassId, StatBlock, StatKey } from '../types/game';
+import type { StatBlock, StatKey } from '../types/game';
 import { soundFx } from '../utils/sound';
 import { BottomSheet } from './BottomSheet';
 import { FighterSvg } from './FighterSvg';
@@ -130,12 +123,12 @@ export function GarageView() {
   const pilot = useGameStore((s) => s.pilot);
   const adminConfig = useGameStore((s) => s.adminConfig);
   const setPilotName = useGameStore((s) => s.setPilotName);
-  const selectActiveGear = useGameStore((s) => s.selectActiveGear);
-  const buyGear = useGameStore((s) => s.buyGear);
+  const setActiveTab = useGameStore((s) => s.setActiveTab);
   const commitStatAllocations = useGameStore((s) => s.commitStatAllocations);
   const resetStatAllocations = useGameStore((s) => s.resetStatAllocations);
 
   const [pending, setPending] = useState<StatBlock>({ ...EMPTY_STAT_BLOCK });
+  const [showStatDetails, setShowStatDetails] = useState(false);
   const [expandedStatKey, setExpandedStatKey] = useState<StatKey | null>(null);
   const [sheetStatKey, setSheetStatKey] = useState<StatKey | null>(null);
 
@@ -178,26 +171,10 @@ export function GarageView() {
     };
   }, [clearHoldTimers]);
 
-  const ownedCount = MECH_CLASS_LIST.filter(
-    (c) => pilot.gears[c.id].owned
-  ).length;
-  const nextGearPrice = getGarageUnlockCost(ownedCount);
-
   const pendingTotal = STAT_KEYS.reduce((sum, key) => sum + pending[key], 0);
   const remainingPoints = activeGear.unspentPoints - pendingTotal;
   const spentTotal = getTotalSpentPoints(activeGear.allocatedPoints);
 
-  const activePower = useMemo(
-    () =>
-      calculateGearPowerRating(
-        activeGear,
-        pilot.inventory,
-        adminConfig,
-        pilot.warehouse,
-        pilot.activeBuffs
-      ),
-    [activeGear, pilot.inventory, adminConfig, pilot.warehouse, pilot.activeBuffs]
-  );
   const activeNextExp = getExpForNextLevel(activeGear.level);
 
   const equipBonuses = useMemo(
@@ -392,24 +369,6 @@ export function GarageView() {
     }
   };
 
-  const handleSelectGear = (classId: MechClassId) => {
-    clearHoldTimers();
-    setPending({ ...EMPTY_STAT_BLOCK });
-    setExpandedStatKey(null);
-    setSheetStatKey(null);
-    selectActiveGear(classId);
-  };
-
-  const handleBuyGear = (classId: MechClassId) => {
-    clearHoldTimers();
-    const res = buyGear(classId);
-    if (res.ok) {
-      setPending({ ...EMPTY_STAT_BLOCK });
-      setExpandedStatKey(null);
-      setSheetStatKey(null);
-    }
-  };
-
   const handleConfirmAllocation = () => {
     clearHoldTimers();
     if (pendingTotal <= 0) return;
@@ -522,9 +481,9 @@ export function GarageView() {
   const sheetEntry = sheetStatKey ? statBreakdown[sheetStatKey] : null;
 
   return (
-    <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-4 sm:p-5 space-y-4">
+    <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-3 sm:p-4 space-y-3">
       {/* Header + Pilot Callsign & Shared Wallet */}
-      <div className="rounded-lg border border-slate-800/90 bg-[#0C121D]/95 p-4 flex flex-wrap items-center justify-between gap-4">
+      <div className="rounded-lg border border-slate-800/90 bg-[#0C121D]/95 px-3.5 py-3 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-bold tracking-wide text-slate-100">
             {t('garage.title')}
@@ -564,71 +523,42 @@ export function GarageView() {
         </div>
       </div>
 
-      {/* ACTIVE GEAR CHARACTER SUMMARY */}
+      {/* ACTIVE GEAR CHARACTER SUMMARY (single compact row) */}
       <section
         data-testid="character-summary"
-        className="rounded-lg border border-slate-800/90 bg-[#0C121D]/95 p-4 space-y-3"
+        className="rounded-lg border border-slate-800/90 bg-[#0C121D]/95 px-3.5 py-3"
       >
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-12 h-12 rounded-lg border border-slate-800 bg-[#080C14] flex items-center justify-center shrink-0">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 min-w-0">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            <div className="w-9 h-9 rounded-lg border border-slate-800 bg-[#080C14] flex items-center justify-center shrink-0">
               <FighterSvg
                 classId={activeGear.classId}
                 side="ally"
                 facing="right"
                 size="sm"
-                className="w-10 h-10"
+                className="w-7 h-7"
               />
             </div>
 
-            <div className="min-w-0">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                {t('garage.summaryTitle')}
-              </div>
-              <div className="flex flex-wrap items-center gap-2 mt-0.5">
-                <h2 className="font-display text-xl font-bold text-slate-100 leading-none truncate">
-                  {activeGearDisplayName}
-                </h2>
-                <span className="inline-flex items-center gap-1 rounded border border-slate-700 bg-slate-900 px-2 py-0.5 text-xs font-semibold text-slate-200">
-                  <ClassIcon
-                    classId={activeGear.classId}
-                    className="w-3.5 h-3.5 shrink-0"
-                  />
-                  <span>{getClassName(lang, activeGear.classId)}</span>
-                </span>
-              </div>
-              <div className="text-xs text-slate-400 mt-1 truncate">
-                {getClassCode(lang, activeGear.classId)} ·{' '}
-                {getClassRole(lang, activeGear.classId)}
-              </div>
-            </div>
-          </div>
+            <h2 className="font-display text-lg font-bold text-slate-100 leading-none truncate">
+              {activeGearDisplayName}
+            </h2>
 
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-            <span className="rounded border border-amber-400/40 bg-amber-500/10 px-2.5 py-1 font-mono-nums text-sm font-bold text-amber-300">
+            <span className="inline-flex items-center gap-1 rounded border border-slate-700 bg-slate-900 px-2 py-0.5 text-xs font-semibold text-slate-200 shrink-0">
+              <ClassIcon
+                classId={activeGear.classId}
+                className="w-3.5 h-3.5 shrink-0"
+              />
+              <span>{getClassName(lang, activeGear.classId)}</span>
+            </span>
+
+            <span className="rounded border border-amber-400/40 bg-amber-500/10 px-2 py-0.5 font-mono-nums text-xs font-bold text-amber-300 shrink-0">
               {t('common.levelShort')}
               {activeGear.level}
             </span>
-            {activeGear.unspentPoints > 0 ? (
-              <span
-                data-testid="summary-unspent-points"
-                className="rounded border border-sky-400/40 bg-sky-500/10 px-2.5 py-1 font-mono-nums text-xs font-semibold text-sky-300"
-              >
-                {t('garage.unspentPts', { count: activeGear.unspentPoints })}
-              </span>
-            ) : (
-              <span
-                data-testid="summary-unspent-points"
-                className="rounded border border-slate-700 bg-slate-900 px-2.5 py-1 text-xs text-slate-400"
-              >
-                {t('garage.allAllocated')}
-              </span>
-            )}
           </div>
-        </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-3 pt-2 border-t border-slate-800/80 items-center">
-          <div className="md:col-span-6">
+          <div className="flex-1 min-w-[170px] sm:max-w-[260px]">
             <StatBar
               label={t('garage.expToNext')}
               value={activeGear.exp}
@@ -641,317 +571,244 @@ export function GarageView() {
             />
           </div>
 
-          <div className="md:col-span-6 flex flex-wrap items-center justify-between md:justify-end gap-4 text-xs font-mono-nums">
-            <div>
-              <span className="text-slate-400">{t('common.power')}: </span>
-              <span className="font-bold text-sky-300">{activePower}</span>
-            </div>
-            <div className="text-slate-300">
-              {t('garage.record', {
-                won: activeGear.battlesWon,
-                fought: activeGear.battlesFought,
-              })}
-            </div>
+          <div className="shrink-0">
+            {activeGear.unspentPoints > 0 ? (
+              <span
+                data-testid="summary-unspent-points"
+                className="inline-block rounded border border-sky-400/40 bg-sky-500/10 px-2.5 py-1 font-mono-nums text-xs font-semibold text-sky-300"
+              >
+                {t('garage.unspentPts', { count: activeGear.unspentPoints })}
+              </span>
+            ) : (
+              <span
+                data-testid="summary-unspent-points"
+                className="inline-block rounded border border-slate-700 bg-slate-900 px-2.5 py-1 text-xs text-slate-400"
+              >
+                {t('garage.allAllocated')}
+              </span>
+            )}
           </div>
         </div>
       </section>
 
-      {/* TOTAL STATS WITH SOURCE BREAKDOWN */}
+      {/* SLIM ACTIVE GEAR LINE (roster moved to GEAR tab) */}
+      <div
+        data-testid="garage-active-gear-bar"
+        className="rounded-lg border border-slate-800/90 bg-[#0C121D]/95 px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 min-w-0"
+      >
+        <div className="text-xs text-slate-300 min-w-0">
+          <span className="font-semibold text-slate-100">
+            {t('garage.activeGearLine', {
+              name: getClassName(lang, activeGear.classId),
+              level: activeGear.level,
+            })}
+          </span>
+          <span className="text-slate-400"> · {t('garage.changeGearHint')}</span>
+        </div>
+        <button
+          type="button"
+          data-testid="garage-go-gear-btn"
+          onClick={() => setActiveTab('gear')}
+          className="min-h-[44px] sm:min-h-0 sm:h-7 px-3 rounded border border-amber-400/50 bg-amber-500/10 hover:bg-amber-500/20 text-xs font-semibold text-amber-300 transition-colors cursor-pointer shrink-0"
+        >
+          {t('sidebar.gear')}
+        </button>
+      </div>
+
+      {/* TOTAL STATS WITH COLLAPSIBLE SOURCE BREAKDOWN */}
       <section
         data-testid="total-stats-section"
-        className="rounded-lg border border-slate-800/90 bg-[#0C121D]/95 p-4 space-y-3"
+        className="rounded-lg border border-slate-800/90 bg-[#0C121D]/95 p-3.5 space-y-2.5"
       >
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="font-display text-xl font-bold tracking-wide text-slate-100">
-            {t('garage.totalStatsTitle')}
-          </h2>
-          <span className="text-xs text-slate-400">
-            {t('garage.totalStatsHint')}
-          </span>
-        </div>
-
-        {/* 5-Source Color + Label Legend (non-green, non-red) */}
-        <div
-          data-testid="total-stats-legend"
-          className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pb-2 border-b border-slate-800/80 text-xs"
-        >
-          {STAT_SOURCES.map((src) => (
-            <div key={src.key} className="inline-flex items-center gap-1.5">
-              <span
-                className="w-3 h-3 rounded-xs shrink-0"
-                style={{ backgroundColor: src.color }}
-                aria-hidden="true"
-              />
-              <span className="text-slate-200 font-medium">
-                {t(src.labelKey)}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-baseline gap-2 min-w-0">
+            <h2 className="font-display text-lg sm:text-xl font-bold tracking-wide text-slate-100">
+              {t('garage.totalStatsTitle')}
+            </h2>
+            {showStatDetails && (
+              <span className="text-xs text-slate-400">
+                {t('garage.totalStatsHint')}
               </span>
-            </div>
-          ))}
+            )}
+          </div>
+
+          <button
+            type="button"
+            data-testid="total-stats-detail-toggle"
+            aria-expanded={showStatDetails}
+            onClick={() => {
+              soundFx.playClick();
+              setShowStatDetails((v) => !v);
+            }}
+            className="min-h-[44px] sm:min-h-0 sm:h-8 px-3 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 inline-flex items-center gap-1.5 text-xs font-semibold text-slate-200 transition-colors cursor-pointer shrink-0"
+          >
+            <span>
+              {showStatDetails
+                ? t('garage.detailToggleClose')
+                : t('garage.detailToggleOpen')}
+            </span>
+            {showStatDetails ? (
+              <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
+            ) : (
+              <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
+            )}
+          </button>
         </div>
 
-        {/* 6 Stat Rows */}
-        <div className="space-y-2">
-          {STAT_KEYS.map((key) => {
-            const entry = statBreakdown[key];
-            const isExpanded = !isPhone && expandedStatKey === key;
-            const positiveSources = STAT_SOURCES.filter(
-              (src) => entry[src.key] > 0
-            );
-            const statShort = getStatShort(lang, key);
-            const statLabel = getStatLabel(lang, key);
-            const formula = formatBreakdownFormula(entry);
-
-            return (
-              <div
-                key={key}
-                className="rounded-lg border border-slate-800/90 bg-[#080C14]/90 overflow-hidden"
-              >
-                <button
-                  type="button"
-                  data-testid={`total-stat-row-${key}`}
-                  aria-expanded={!isPhone ? isExpanded : undefined}
-                  onClick={() => handleToggleBreakdownRow(key)}
-                  className="w-full min-h-[44px] px-3 py-2.5 text-left hover:bg-slate-900/70 transition-colors cursor-pointer space-y-2"
+        {!showStatDetails ? (
+          <div
+            data-testid="total-stats-compact"
+            className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2"
+          >
+            {STAT_KEYS.map((key) => {
+              const entry = statBreakdown[key];
+              return (
+                <div
+                  key={key}
+                  className="rounded border border-slate-800/90 bg-[#080C14]/90 px-2.5 py-1.5 flex items-center justify-between gap-2 min-w-0"
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-baseline gap-2 min-w-0">
-                      <span className="font-mono-nums text-xs font-bold text-slate-400 w-9 shrink-0">
-                        {statShort}
-                      </span>
-                      <span className="text-sm font-semibold text-slate-100 truncate">
-                        {statLabel}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center gap-2 shrink-0">
-                      <span
-                        data-testid={`total-stat-value-${key}`}
-                        className="font-mono-nums text-base font-bold text-slate-100"
-                      >
-                        {entry.total}
-                      </span>
-                      {!isPhone &&
-                        (isExpanded ? (
-                          <ChevronUp className="w-4 h-4 text-slate-400" />
-                        ) : (
-                          <ChevronDown className="w-4 h-4 text-slate-400" />
-                        ))}
-                    </div>
+                  <div className="min-w-0 truncate">
+                    <span className="font-mono-nums text-[11px] font-bold text-slate-400">
+                      {getStatShort(lang, key)}
+                    </span>
+                    <span className="ml-1.5 text-xs text-slate-300">
+                      {getStatLabel(lang, key)}
+                    </span>
                   </div>
-
-                  {/* Segmented Source Bar (positive sources only; numbers inside segments) */}
-                  <div
-                    data-testid={`total-stat-bar-${key}`}
-                    className="w-full h-5 rounded bg-slate-900/95 border border-slate-800 flex items-stretch overflow-hidden gap-px"
+                  <span
+                    data-testid={`total-stat-value-${key}`}
+                    className="font-mono-nums text-sm font-bold text-slate-100 shrink-0"
                   >
-                    {positiveSources.map((src) => {
-                      const val = entry[src.key];
-                      const srcLabel = t(src.labelKey);
-                      return (
-                        <div
-                          key={src.key}
-                          data-testid={`total-stat-seg-${key}-${src.key}`}
-                          aria-label={`${srcLabel}: ${val}`}
-                          title={`${srcLabel}: ${val}`}
-                          style={{
-                            backgroundColor: src.color,
-                            flexGrow: val,
-                            flexBasis: '0%',
-                            minWidth: '24px',
-                          }}
-                          className="flex items-center justify-center px-1 font-mono-nums text-[11px] font-bold text-slate-950 leading-none select-none overflow-hidden"
-                        >
-                          <span className="truncate">{val}</span>
+                    {entry.total}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <>
+            {/* 5-Source Color + Label Legend (non-green, non-red) */}
+            <div
+              data-testid="total-stats-legend"
+              className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pb-2 border-b border-slate-800/80 text-xs"
+            >
+              {STAT_SOURCES.map((src) => (
+                <div key={src.key} className="inline-flex items-center gap-1.5">
+                  <span
+                    className="w-3 h-3 rounded-xs shrink-0"
+                    style={{ backgroundColor: src.color }}
+                    aria-hidden="true"
+                  />
+                  <span className="text-slate-200 font-medium">
+                    {t(src.labelKey)}
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            {/* 6 Stat Rows */}
+            <div className="space-y-2">
+              {STAT_KEYS.map((key) => {
+                const entry = statBreakdown[key];
+                const isExpanded = !isPhone && expandedStatKey === key;
+                const positiveSources = STAT_SOURCES.filter(
+                  (src) => entry[src.key] > 0
+                );
+                const statShort = getStatShort(lang, key);
+                const statLabel = getStatLabel(lang, key);
+                const formula = formatBreakdownFormula(entry);
+
+                return (
+                  <div
+                    key={key}
+                    className="rounded-lg border border-slate-800/90 bg-[#080C14]/90 overflow-hidden"
+                  >
+                    <button
+                      type="button"
+                      data-testid={`total-stat-row-${key}`}
+                      aria-expanded={!isPhone ? isExpanded : undefined}
+                      onClick={() => handleToggleBreakdownRow(key)}
+                      className="w-full min-h-[44px] px-3 py-2.5 text-left hover:bg-slate-900/70 transition-colors cursor-pointer space-y-2"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-baseline gap-2 min-w-0">
+                          <span className="font-mono-nums text-xs font-bold text-slate-400 w-9 shrink-0">
+                            {statShort}
+                          </span>
+                          <span className="text-sm font-semibold text-slate-100 truncate">
+                            {statLabel}
+                          </span>
                         </div>
-                      );
-                    })}
-                  </div>
-                </button>
 
-                {isExpanded && (
-                  <div
-                    data-testid={`total-stat-detail-${key}`}
-                    className="px-3 py-2.5 border-t border-slate-800/80 bg-[#0A101B] space-y-1.5 text-xs"
-                  >
-                    <div className="font-mono-nums text-slate-200 font-medium break-words">
-                      {formula}
-                    </div>
-                    {entry.other < 0 && (
-                      <div className="text-[11px] text-slate-400">
-                        {t('garage.breakdownNegativeNote', {
-                          source: t('garage.source.other'),
-                          val: entry.other,
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span
+                            data-testid={`total-stat-value-${key}`}
+                            className="font-mono-nums text-base font-bold text-slate-100"
+                          >
+                            {entry.total}
+                          </span>
+                          {!isPhone &&
+                            (isExpanded ? (
+                              <ChevronUp className="w-4 h-4 text-slate-400" />
+                            ) : (
+                              <ChevronDown className="w-4 h-4 text-slate-400" />
+                            ))}
+                        </div>
+                      </div>
+
+                      {/* Segmented Source Bar (positive sources only; numbers inside segments) */}
+                      <div
+                        data-testid={`total-stat-bar-${key}`}
+                        className="w-full h-5 rounded bg-slate-900/95 border border-slate-800 flex items-stretch overflow-hidden gap-px"
+                      >
+                        {positiveSources.map((src) => {
+                          const val = entry[src.key];
+                          const srcLabel = t(src.labelKey);
+                          return (
+                            <div
+                              key={src.key}
+                              data-testid={`total-stat-seg-${key}-${src.key}`}
+                              aria-label={`${srcLabel}: ${val}`}
+                              title={`${srcLabel}: ${val}`}
+                              style={{
+                                backgroundColor: src.color,
+                                flexGrow: val,
+                                flexBasis: '0%',
+                                minWidth: '24px',
+                              }}
+                              className="flex items-center justify-center px-1 font-mono-nums text-[11px] font-bold text-slate-950 leading-none select-none overflow-hidden"
+                            >
+                              <span className="truncate">{val}</span>
+                            </div>
+                          );
                         })}
                       </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </section>
+                    </button>
 
-      {/* OWNED & LOCKED GEARS ROSTER (4 Cards) */}
-      <section className="space-y-2.5">
-        <div className="flex items-center justify-between px-0.5">
-          <h2 className="font-display text-lg font-bold tracking-wide text-slate-100">
-            {t('garage.rosterTitle', { owned: ownedCount })}
-          </h2>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3.5">
-          {MECH_CLASS_LIST.map((cls) => {
-            const gear = pilot.gears[cls.id];
-            const isSelected = pilot.activeGearId === cls.id;
-            const power = calculateGearPowerRating(
-              gear,
-              pilot.inventory,
-              adminConfig,
-              pilot.warehouse,
-              pilot.activeBuffs
-            );
-            const nextExp = getExpForNextLevel(gear.level);
-            const canAfford = pilot.credits >= nextGearPrice;
-
-            return (
-              <div
-                key={cls.id}
-                className={`rounded-lg border p-4 flex flex-col justify-between gap-3 transition-colors ${
-                  !gear.owned
-                    ? 'border-slate-800/80 bg-[#0A0F18]/80 opacity-90'
-                    : isSelected
-                    ? 'border-amber-400/90 bg-slate-900/95 shadow-[0_0_0_1px_rgba(251,191,36,0.25)]'
-                    : 'border-slate-800/90 bg-[#0C121D]/95 hover:border-slate-700'
-                }`}
-              >
-                <div className="space-y-2.5">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5">
-                        <ClassIcon
-                          classId={cls.id}
-                          className="w-4 h-4 shrink-0"
-                        />
-                        <h3 className="font-display text-xl font-bold text-slate-100 leading-none truncate">
-                          {getClassName(lang, cls.id)}
-                        </h3>
-                      </div>
-                      <div className="text-[11px] text-slate-400 mt-1 truncate">
-                        {getClassCode(lang, cls.id)} ·{' '}
-                        {getClassRole(lang, cls.id)}
-                      </div>
-                    </div>
-
-                    {gear.owned ? (
-                      <span className="font-mono-nums text-xs font-bold text-amber-400 shrink-0">
-                        {t('common.levelShort')}
-                        {gear.level}
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 text-[11px] text-slate-500 shrink-0">
-                        <Lock className="w-3 h-3" />
-                        <span>{t('common.locked')}</span>
-                      </span>
-                    )}
-                  </div>
-
-                  {/* Fighter Preview */}
-                  <div className="relative py-1 flex items-center justify-center">
-                    <div
-                      className={gear.owned ? '' : 'opacity-45 grayscale'}
-                    >
-                      <FighterSvg
-                        classId={cls.id}
-                        side="ally"
-                        facing="right"
-                        size="sm"
-                        heroHover={isSelected}
-                        className="w-24 h-24"
-                      />
-                    </div>
-                  </div>
-
-                  <p className="text-[11px] text-slate-400 leading-relaxed line-clamp-2">
-                    {getClassDesc(lang, cls.id)}
-                  </p>
-
-                  {/* Metrics: Power, EXP, Record, Unspent Pts */}
-                  <div className="space-y-1.5 pt-2 border-t border-slate-800/80 text-xs">
-                    <div className="flex items-center justify-between font-mono-nums">
-                      <span className="text-slate-400">{t('common.power')}</span>
-                      <span className="font-bold text-sky-300">{power}</span>
-                    </div>
-
-                    {gear.owned && (
-                      <>
-                        <StatBar
-                          label="EXP"
-                          value={gear.exp}
-                          max={nextExp}
-                          valueText={`${gear.exp} / ${nextExp}`}
-                          valueClassName="text-slate-400"
-                          fillClassName="bg-amber-400"
-                          heightClassName="h-1.5"
-                          showTrail={false}
-                        />
-
-                        <div className="flex items-center justify-between text-[11px] font-mono-nums pt-0.5">
-                          <span className="text-slate-400">
-                            {t('garage.record', {
-                              won: gear.battlesWon,
-                              fought: gear.battlesFought,
-                            })}
-                          </span>
-                          {gear.unspentPoints > 0 && (
-                            <span className="text-emerald-400 font-semibold">
-                              +{gear.unspentPoints} pts
-                            </span>
-                          )}
+                    {isExpanded && (
+                      <div
+                        data-testid={`total-stat-detail-${key}`}
+                        className="px-3 py-2.5 border-t border-slate-800/80 bg-[#0A101B] space-y-1.5 text-xs"
+                      >
+                        <div className="font-mono-nums text-slate-200 font-medium break-words">
+                          {formula}
                         </div>
-                      </>
+                        {entry.other < 0 && (
+                          <div className="text-[11px] text-slate-400">
+                            {t('garage.breakdownNegativeNote', {
+                              source: t('garage.source.other'),
+                              val: entry.other,
+                            })}
+                          </div>
+                        )}
+                      </div>
                     )}
                   </div>
-                </div>
-
-                {/* Action Button: Select (if owned) or Buy (if locked) */}
-                {gear.owned ? (
-                  <button
-                    type="button"
-                    onClick={() => handleSelectGear(cls.id)}
-                    className={`w-full min-h-[44px] px-3 rounded-lg text-sm sm:text-xs font-semibold transition-colors cursor-pointer ${
-                      isSelected
-                        ? 'bg-amber-500/20 border border-amber-400 text-amber-300'
-                        : 'bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100'
-                    }`}
-                  >
-                    {isSelected
-                      ? t('garage.selectedGear')
-                      : t('garage.selectGear')}
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    disabled={!canAfford}
-                    onClick={() => handleBuyGear(cls.id)}
-                    className="w-full min-h-[44px] px-3 inline-flex items-center justify-center gap-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 disabled:bg-slate-800 disabled:text-slate-500 disabled:cursor-not-allowed text-slate-950 font-semibold text-sm sm:text-xs transition-colors cursor-pointer"
-                  >
-                    <ShoppingCart className="w-4 h-4" />
-                    <span>
-                      {canAfford
-                        ? t('garage.buyGear', {
-                            cost: nextGearPrice.toLocaleString(),
-                          })
-                        : t('garage.needMoreCr', {
-                            cost: nextGearPrice.toLocaleString(),
-                          })}
-                    </span>
-                  </button>
-                )}
-              </div>
-            );
-          })}
-        </div>
+                );
+              })}
+            </div>
+          </>
+        )}
       </section>
 
       {/* 3-ROW SQUAD FORMATION EDITOR */}

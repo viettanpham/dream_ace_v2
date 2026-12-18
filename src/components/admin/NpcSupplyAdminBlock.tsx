@@ -12,6 +12,7 @@ import {
 } from '../../engine/npcSupply';
 import { useI18n } from '../../i18n';
 import { useGameStore } from '../../store/useGameStore';
+import { AdminFieldHint } from './AdminFieldHint';
 
 interface NpcSupplyAdminBlockProps {
   flash?: (msg: string) => void;
@@ -24,6 +25,10 @@ interface DraftNumberFieldProps {
   min: number;
   max: number;
   step?: number;
+  hintText: string;
+  hintTestId: string;
+  exampleTestId: string;
+  renderExample: (liveVal: number) => string;
   onCommit: (nextVal: number) => void;
 }
 
@@ -34,6 +39,10 @@ function DraftNumberField({
   min,
   max,
   step = 1,
+  hintText,
+  hintTestId,
+  exampleTestId,
+  renderExample,
   onCommit,
 }: DraftNumberFieldProps) {
   const [draft, setDraft] = useState(String(value));
@@ -42,14 +51,21 @@ function DraftNumberField({
     setDraft(String(value));
   }, [value]);
 
+  const trimmed = draft.trim();
+  const parsed = Number(trimmed);
+  const liveVal =
+    trimmed !== '' && Number.isFinite(parsed)
+      ? Math.max(min, Math.min(max, parsed))
+      : value;
+
   const commit = (rawStr: string) => {
-    const trimmed = rawStr.trim();
-    const parsed = Number(trimmed);
-    if (trimmed === '' || !Number.isFinite(parsed)) {
+    const rawTrimmed = rawStr.trim();
+    const rawParsed = Number(rawTrimmed);
+    if (rawTrimmed === '' || !Number.isFinite(rawParsed)) {
       setDraft(String(value));
       return;
     }
-    const clamped = Math.max(min, Math.min(max, parsed));
+    const clamped = Math.max(min, Math.min(max, rawParsed));
     setDraft(String(clamped));
     onCommit(clamped);
   };
@@ -74,6 +90,13 @@ function DraftNumberField({
         }}
         className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
       />
+      <AdminFieldHint testId={hintTestId} text={hintText} />
+      <span
+        data-testid={exampleTestId}
+        className="text-[11px] text-amber-300/90 leading-snug font-mono-nums block"
+      >
+        {renderExample(liveVal)}
+      </span>
     </label>
   );
 }
@@ -134,35 +157,47 @@ export function NpcSupplyAdminBlock({ flash }: NpcSupplyAdminBlockProps) {
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-        <label className="flex items-center justify-between gap-3 px-2.5 py-2 rounded border border-slate-800 bg-slate-900/70 cursor-pointer">
-          <span className="text-xs text-slate-200">
-            {t('admin.npcSupplyEnabled')}
-          </span>
-          <input
-            type="checkbox"
-            data-testid="admin-npc-supply-enabled"
-            checked={cfg.enabled}
-            onChange={(e) => updateNpcCfg({ enabled: e.target.checked })}
-            className="w-4 h-4 accent-amber-400 cursor-pointer shrink-0"
+        <div className="space-y-1">
+          <label className="flex items-center justify-between gap-3 px-2.5 py-2 rounded border border-slate-800 bg-slate-900/70 cursor-pointer">
+            <span className="text-xs text-slate-200">
+              {t('admin.npcSupplyEnabled')}
+            </span>
+            <input
+              type="checkbox"
+              data-testid="admin-npc-supply-enabled"
+              checked={cfg.enabled}
+              onChange={(e) => updateNpcCfg({ enabled: e.target.checked })}
+              className="w-4 h-4 accent-amber-400 cursor-pointer shrink-0"
+            />
+          </label>
+          <AdminFieldHint
+            testId="admin-hint-npc-supply-enabled"
+            text={t('admin.hint.npc-supply.enabled')}
           />
-        </label>
+        </div>
 
-        <label className="flex items-center justify-between gap-3 px-2.5 py-2 rounded border border-slate-800 bg-slate-900/70 cursor-pointer">
-          <span className="text-xs text-slate-200">
-            {t('admin.npcSupplyEmergencyEnabled')}
-          </span>
-          <input
-            type="checkbox"
-            data-testid="admin-npc-supply-emergency-enabled"
-            checked={cfg.emergency.enabled}
-            onChange={(e) =>
-              updateNpcCfg({
-                emergency: { ...cfg.emergency, enabled: e.target.checked },
-              })
-            }
-            className="w-4 h-4 accent-amber-400 cursor-pointer shrink-0"
+        <div className="space-y-1">
+          <label className="flex items-center justify-between gap-3 px-2.5 py-2 rounded border border-slate-800 bg-slate-900/70 cursor-pointer">
+            <span className="text-xs text-slate-200">
+              {t('admin.npcSupplyEmergencyEnabled')}
+            </span>
+            <input
+              type="checkbox"
+              data-testid="admin-npc-supply-emergency-enabled"
+              checked={cfg.emergency.enabled}
+              onChange={(e) =>
+                updateNpcCfg({
+                  emergency: { ...cfg.emergency, enabled: e.target.checked },
+                })
+              }
+              className="w-4 h-4 accent-amber-400 cursor-pointer shrink-0"
+            />
+          </label>
+          <AdminFieldHint
+            testId="admin-hint-npc-supply-emergencyEnabled"
+            text={t('admin.hint.npc-supply.emergencyEnabled')}
           />
-        </label>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -172,6 +207,10 @@ export function NpcSupplyAdminBlock({ flash }: NpcSupplyAdminBlockProps) {
           value={cfg.qtyMin}
           min={MIN_NPC_SUPPLY_QTY}
           max={MAX_NPC_SUPPLY_QTY}
+          hintText={t('admin.hint.npc-supply.qtyMin')}
+          hintTestId="admin-hint-npc-supply-qtyMin"
+          exampleTestId="admin-npc-supply-qty-min-ex"
+          renderExample={(x) => t('admin.npcSupply.qtyMinEx', { x })}
           onCommit={(v) => updateNpcCfg({ qtyMin: v })}
         />
         <DraftNumberField
@@ -180,6 +219,10 @@ export function NpcSupplyAdminBlock({ flash }: NpcSupplyAdminBlockProps) {
           value={cfg.qtyMax}
           min={MIN_NPC_SUPPLY_QTY}
           max={MAX_NPC_SUPPLY_QTY}
+          hintText={t('admin.hint.npc-supply.qtyMax')}
+          hintTestId="admin-hint-npc-supply-qtyMax"
+          exampleTestId="admin-npc-supply-qty-max-ex"
+          renderExample={(x) => t('admin.npcSupply.qtyMaxEx', { x })}
           onCommit={(v) => updateNpcCfg({ qtyMax: v })}
         />
         <DraftNumberField
@@ -188,6 +231,10 @@ export function NpcSupplyAdminBlock({ flash }: NpcSupplyAdminBlockProps) {
           value={maxPerType}
           min={MIN_SUPPLY_MAX_PER_TYPE_PER_BATTLE}
           max={MAX_SUPPLY_MAX_PER_TYPE_PER_BATTLE}
+          hintText={t('admin.hint.npc-supply.maxPerType')}
+          hintTestId="admin-hint-npc-supply-maxPerType"
+          exampleTestId="admin-npc-supply-max-per-type-ex"
+          renderExample={(x) => t('admin.npcSupply.maxPerTypeEx', { x })}
           onCommit={(v) =>
             adminUpdateConfig({
               supplyMaxPerTypePerBattle:
@@ -201,6 +248,10 @@ export function NpcSupplyAdminBlock({ flash }: NpcSupplyAdminBlockProps) {
           value={cfg.typesMin}
           min={MIN_NPC_SUPPLY_TYPES}
           max={MAX_NPC_SUPPLY_TYPES}
+          hintText={t('admin.hint.npc-supply.typesMin')}
+          hintTestId="admin-hint-npc-supply-typesMin"
+          exampleTestId="admin-npc-supply-types-min-ex"
+          renderExample={(x) => t('admin.npcSupply.typesMinEx', { x })}
           onCommit={(v) => updateNpcCfg({ typesMin: v })}
         />
         <DraftNumberField
@@ -209,6 +260,10 @@ export function NpcSupplyAdminBlock({ flash }: NpcSupplyAdminBlockProps) {
           value={cfg.typesMax}
           min={MIN_NPC_SUPPLY_TYPES}
           max={MAX_NPC_SUPPLY_TYPES}
+          hintText={t('admin.hint.npc-supply.typesMax')}
+          hintTestId="admin-hint-npc-supply-typesMax"
+          exampleTestId="admin-npc-supply-types-max-ex"
+          renderExample={(x) => t('admin.npcSupply.typesMaxEx', { x })}
           onCommit={(v) => updateNpcCfg({ typesMax: v })}
         />
         <DraftNumberField
@@ -217,6 +272,10 @@ export function NpcSupplyAdminBlock({ flash }: NpcSupplyAdminBlockProps) {
           value={emptyMobPct}
           min={0}
           max={100}
+          hintText={t('admin.hint.npc-supply.emptyMobPct')}
+          hintTestId="admin-hint-npc-supply-emptyMobPct"
+          exampleTestId="admin-npc-supply-empty-mob-pct-ex"
+          renderExample={(x) => t('admin.npcSupply.emptyMobPctEx', { x })}
           onCommit={(v) =>
             updateNpcCfg({
               noSupplyChance: {
@@ -232,6 +291,10 @@ export function NpcSupplyAdminBlock({ flash }: NpcSupplyAdminBlockProps) {
           value={cfg.thresholds.hp}
           min={0}
           max={100}
+          hintText={t('admin.hint.npc-supply.threshHp')}
+          hintTestId="admin-hint-npc-supply-threshHp"
+          exampleTestId="admin-npc-supply-thresh-hp-ex"
+          renderExample={(x) => t('admin.npcSupply.threshHpEx', { x })}
           onCommit={(v) =>
             updateNpcCfg({ thresholds: { ...cfg.thresholds, hp: v } })
           }
@@ -242,6 +305,10 @@ export function NpcSupplyAdminBlock({ flash }: NpcSupplyAdminBlockProps) {
           value={cfg.thresholds.shield}
           min={0}
           max={100}
+          hintText={t('admin.hint.npc-supply.threshShield')}
+          hintTestId="admin-hint-npc-supply-threshShield"
+          exampleTestId="admin-npc-supply-thresh-shield-ex"
+          renderExample={(x) => t('admin.npcSupply.threshShieldEx', { x })}
           onCommit={(v) =>
             updateNpcCfg({ thresholds: { ...cfg.thresholds, shield: v } })
           }
@@ -252,6 +319,10 @@ export function NpcSupplyAdminBlock({ flash }: NpcSupplyAdminBlockProps) {
           value={cfg.thresholds.sp}
           min={0}
           max={100}
+          hintText={t('admin.hint.npc-supply.threshSp')}
+          hintTestId="admin-hint-npc-supply-threshSp"
+          exampleTestId="admin-npc-supply-thresh-sp-ex"
+          renderExample={(x) => t('admin.npcSupply.threshSpEx', { x })}
           onCommit={(v) =>
             updateNpcCfg({ thresholds: { ...cfg.thresholds, sp: v } })
           }
@@ -262,6 +333,12 @@ export function NpcSupplyAdminBlock({ flash }: NpcSupplyAdminBlockProps) {
           value={cfg.sector.drainPerBattle}
           min={0}
           max={100}
+          hintText={t('admin.hint.npc-supply.drain')}
+          hintTestId="admin-hint-npc-supply-drain"
+          exampleTestId="admin-npc-supply-drain-ex"
+          renderExample={(x) =>
+            t('admin.npcSupply.drainEx', { rem: Math.max(0, 100 - x) })
+          }
           onCommit={(v) =>
             updateNpcCfg({
               sector: { ...cfg.sector, drainPerBattle: v },
@@ -274,6 +351,10 @@ export function NpcSupplyAdminBlock({ flash }: NpcSupplyAdminBlockProps) {
           value={cfg.sector.regenPerMonth}
           min={0}
           max={100}
+          hintText={t('admin.hint.npc-supply.regen')}
+          hintTestId="admin-hint-npc-supply-regen"
+          exampleTestId="admin-npc-supply-regen-ex"
+          renderExample={(x) => t('admin.npcSupply.regenEx', { x })}
           onCommit={(v) =>
             updateNpcCfg({
               sector: { ...cfg.sector, regenPerMonth: v },

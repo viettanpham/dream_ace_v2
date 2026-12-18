@@ -400,8 +400,20 @@ describe('TASK S1a — Status effect registry, applyStatus, DoT, control immunit
     vi.spyOn(Math, 'random').mockImplementation(rng);
 
     const campaign = createFreshCampaignState('Vance', 'striker');
+    const baseAdmin = createDefaultAdminConfig();
     const adminConfig = {
-      ...createDefaultAdminConfig(),
+      ...baseAdmin,
+      reinforcements: {
+        ...baseAdmin.reinforcements!,
+        enabled: false,
+      },
+      enemyLevel: {
+        ...baseAdmin.enemyLevel!,
+        ranges: {
+          ...baseAdmin.enemyLevel!.ranges,
+          assault: { min: 1, max: 10, peak: 15 },
+        },
+      },
       prestage: { enabled: true, countdownSec: 3 },
     };
     const battle = createInitialBattleState(

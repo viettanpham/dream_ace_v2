@@ -1,4 +1,4 @@
-import { RefreshCw, Ticket } from 'lucide-react';
+import { CreditCard, RefreshCw, Ticket } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import {
   getSupplyTemplateById,
@@ -16,7 +16,13 @@ import {
   sanitizeSupplyShopRefresh,
   sanitizeSupplyShopRefreshBaseCost,
 } from '../engine/shop';
+import { getCardName, type CardKind } from '../engine/starterEvent';
 import { getSupplyStockCount, SUPPLY_STACK_CAP } from '../engine/supplies';
+import {
+  getValueCardPrice,
+  resolveValueCardInfoById,
+  resolveValueCardShopConfig,
+} from '../engine/valueCardShop';
 import { useI18n } from '../i18n';
 import type { TranslationKey } from '../i18n/en';
 import { isBattleActive, useGameStore } from '../store/useGameStore';
@@ -26,6 +32,7 @@ import type {
   SupplyShopListing,
   SupplyShopWpListing,
   SupplyTemplate,
+  ValueCardShopListing,
   VoucherDef,
   VoucherShopListing,
 } from '../types/game';
@@ -35,6 +42,7 @@ import { formatSupplyEffectSummary, getSupplyName } from './SupplyLoadoutBar';
 import {
   SupplyTradeConfirm,
   type SupplyTradeConfirmCrate,
+  type SupplyTradeConfirmValueCard,
   type SupplyTradeConfirmVoucher,
 } from './SupplyTradeConfirm';
 
@@ -71,6 +79,17 @@ interface VoucherListingRow {
   unitPrice: number;
 }
 
+interface ValueCardListingRow {
+  cardId: string;
+  kind: CardKind;
+  tier: number;
+  name: string;
+  desc: string;
+  remaining: number;
+  owned: number;
+  unitPrice: number;
+}
+
 export function SupplyShopPanel({ onNotice }: SupplyShopPanelProps) {
   const { lang, t } = useI18n();
   const credits = useGameStore((s) => s.pilot.credits);
@@ -79,9 +98,12 @@ export function SupplyShopPanel({ onNotice }: SupplyShopPanelProps) {
   const gears = useGameStore((s) => s.pilot.gears);
   const consumables = useGameStore((s) => s.pilot.consumables);
   const ownedVouchers = useGameStore((s) => s.pilot.vouchers);
+  const ownedCards = useGameStore((s) => s.pilot.cards);
   const supplyShopStock = useGameStore((s) => s.supplyShopStock);
   const supplyShopStockWp = useGameStore((s) => s.supplyShopStockWp);
   const voucherShopStockWp = useGameStore((s) => s.voucherShopStockWp);
+  const valueCardStockCredit = useGameStore((s) => s.valueCardStockCredit);
+  const valueCardStockWp = useGameStore((s) => s.valueCardStockWp);
   const crateShopStockWp = useGameStore((s) => s.crateShopStockWp);
   const crateShopStockCredit = useGameStore((s) => s.crateShopStockCredit);
   const supplyShopRefresh = useGameStore((s) => s.supplyShopRefresh);
@@ -96,6 +118,7 @@ export function SupplyShopPanel({ onNotice }: SupplyShopPanelProps) {
   const buySupply = useGameStore((s) => s.buySupply);
   const buySupplyWp = useGameStore((s) => s.buySupplyWp);
   const buyVoucher = useGameStore((s) => s.buyVoucher);
+  const buyValueCard = useGameStore((s) => s.buyValueCard);
   const buyCrateWp = useGameStore((s) => s.buyCrateWp);
   const buyCrateCredit = useGameStore((s) => s.buyCrateCredit);
   const refreshSupplyShop = useGameStore((s) => s.refreshSupplyShop);
@@ -111,6 +134,7 @@ export function SupplyShopPanel({ onNotice }: SupplyShopPanelProps) {
     template?: SupplyTemplate;
     voucher?: SupplyTradeConfirmVoucher;
     crate?: SupplyTradeConfirmCrate;
+    valueCard?: SupplyTradeConfirmValueCard;
     qty: number;
     unitPrice: number;
     wpSlotId?: string;
@@ -192,6 +216,65 @@ export function SupplyShopPanel({ onNotice }: SupplyShopPanelProps) {
     }
     return rows;
   }, [voucherShopStockWp, ownedVouchers, adminConfig, lang, t]);
+
+  const valueCardCfg = useMemo(
+    () => resolveValueCardShopConfig(adminConfig),
+    [adminConfig]
+  );
+
+  const buildValueCardRows = (
+    shop: 'credit' | 'wp',
+    stock: readonly ValueCardShopListing[] | undefined
+  ): ValueCardListingRow[] => {
+    if (!valueCardCfg.enabled) return [];
+    const sellsExp =
+      shop === 'credit'
+        ? valueCardCfg.creditShop.sellsExp
+        : valueCardCfg.wpShop.sellsExp;
+    const sellsCredit =
+      shop === 'credit'
+        ? valueCardCfg.creditShop.sellsCredit
+        : valueCardCfg.wpShop.sellsCredit;
+    const rows: ValueCardListingRow[] = [];
+    for (const listing of stock ?? []) {
+      const info = resolveValueCardInfoById(listing.cardId, adminConfig);
+      if (!info) continue;
+      if (info.kind === 'exp' && !sellsExp) continue;
+      if (info.kind === 'credit' && !sellsCredit) continue;
+      const unitPrice = getValueCardPrice(
+        shop,
+        info.kind,
+        info.tier,
+        valueCardCfg,
+        adminConfig
+      );
+      if (unitPrice === null) continue;
+      rows.push({
+        cardId: info.cardId,
+        kind: info.kind,
+        tier: info.tier,
+        name: getCardName(info.cardId, lang),
+        desc:
+          info.kind === 'credit'
+            ? t('shop.valueCardCreditDesc')
+            : t('shop.valueCardExpDesc'),
+        remaining: Math.max(0, Math.floor(listing.remaining)),
+        owned: Math.max(0, Math.floor(ownedCards?.[info.cardId] ?? 0)),
+        unitPrice,
+      });
+    }
+    return rows;
+  };
+
+  const valueCardCreditRows = useMemo<ValueCardListingRow[]>(
+    () => buildValueCardRows('credit', valueCardStockCredit),
+    [valueCardStockCredit, ownedCards, valueCardCfg, adminConfig, lang, t]
+  );
+
+  const valueCardWpRows = useMemo<ValueCardListingRow[]>(
+    () => buildValueCardRows('wp', valueCardStockWp),
+    [valueCardStockWp, ownedCards, valueCardCfg, adminConfig, lang, t]
+  );
 
   const crateCfg = useMemo(
     () => sanitizeCrateShopConfig(adminConfig?.crateShop),
@@ -489,10 +572,40 @@ export function SupplyShopPanel({ onNotice }: SupplyShopPanelProps) {
     }
   };
 
+  const handleBuyValueCard = (
+    card: SupplyTradeConfirmValueCard,
+    qty: number,
+    unitPrice: number,
+    currency: 'CR' | 'WP'
+  ) => {
+    const res = buyValueCard(card.cardId, qty, currency);
+    if (res.ok && res.bought > 0) {
+      onNotice?.(
+        t('shop.valueCardBuyNotice', {
+          qty: res.bought,
+          name: card.name,
+          cost: (res.bought * unitPrice).toLocaleString(),
+          currency,
+        })
+      );
+    } else {
+      onNotice?.(t('shop.valueCardBuyFailed'));
+    }
+  };
+
   const handleConfirmTrade = () => {
     if (!pendingTrade) return;
     const trade = pendingTrade;
     setPendingTrade(null);
+    if (trade.valueCard) {
+      handleBuyValueCard(
+        trade.valueCard,
+        trade.qty,
+        trade.unitPrice,
+        trade.currency
+      );
+      return;
+    }
     if (trade.crate) {
       handleBuyCrate(trade.crate, trade.qty, trade.currency);
       return;
@@ -829,6 +942,231 @@ export function SupplyShopPanel({ onNotice }: SupplyShopPanelProps) {
     );
   };
 
+  const renderValueCardSection = (
+    rows: ValueCardListingRow[],
+    currency: 'CR' | 'WP',
+    testIdPrefix: string
+  ) => {
+    const isWp = currency === 'WP';
+    const balance = isWp ? warPoints : credits;
+    const shortMsg = isWp
+      ? t('shop.supplyShortWp')
+      : t('shop.supplyShortCredits');
+    const borderTone = isWp ? 'border-purple-500/35' : 'border-amber-500/35';
+    const headingTone = isWp ? 'text-purple-300' : 'text-amber-300';
+    const iconBoxTone = isWp
+      ? 'border-purple-500/40 text-purple-300'
+      : 'border-amber-500/40 text-amber-300';
+    const badgeTone = isWp
+      ? 'bg-purple-950/60 border-purple-500/30 text-purple-200'
+      : 'bg-amber-950/60 border-amber-500/30 text-amber-200';
+    const btnTone = isWp
+      ? 'border-purple-500/50 bg-purple-500/15 hover:bg-purple-500/25 text-purple-200'
+      : 'border-amber-500/50 bg-amber-500/15 hover:bg-amber-500/25 text-amber-200';
+
+    return (
+      <section
+        data-testid={`${testIdPrefix}-section`}
+        className={`rounded-lg border ${borderTone} bg-[#0D131D]/95 p-3 space-y-2 min-w-0`}
+      >
+        <h2
+          className={`text-xs font-display font-bold uppercase tracking-wider ${headingTone}`}
+        >
+          {t('shop.valueCardSection', { count: rows.length })}
+        </h2>
+
+        {rows.length === 0 ? (
+          <p
+            data-testid={`${testIdPrefix}-empty`}
+            className="text-sm text-slate-400 py-1 px-0.5"
+          >
+            {t('shop.valueCardEmpty')}
+          </p>
+        ) : (
+          <div className="divide-y divide-slate-800/80">
+            {rows.map((row) => {
+              const {
+                cardId,
+                kind,
+                tier,
+                name,
+                desc,
+                remaining,
+                owned,
+                unitPrice,
+              } = row;
+              const isSoldOut = remaining <= 0;
+              const maxQty = Math.max(
+                0,
+                Math.min(
+                  remaining,
+                  unitPrice > 0
+                    ? Math.floor(Math.max(0, balance) / unitPrice)
+                    : remaining
+                )
+              );
+              const maxDisabledReason = isLocked
+                ? t('supply.lockedHint')
+                : maxQty > 0
+                  ? null
+                  : isSoldOut
+                    ? t('shop.supplySoldOut')
+                    : shortMsg;
+              const rowReason = isSoldOut
+                ? t('shop.supplySoldOut')
+                : isLocked
+                  ? t('supply.lockedHint')
+                  : balance < unitPrice
+                    ? shortMsg
+                    : null;
+
+              return (
+                <div
+                  key={cardId}
+                  data-testid={`${testIdPrefix}-row-${cardId}`}
+                  data-sold-out={isSoldOut ? 'true' : 'false'}
+                  className={`py-2.5 first:pt-1 last:pb-1 flex flex-col sm:flex-row sm:items-center justify-between gap-2 min-w-0 ${
+                    isSoldOut ? 'opacity-50' : ''
+                  }`}
+                >
+                  <div className="flex items-start sm:items-center gap-2.5 min-w-0">
+                    <div
+                      className={`shrink-0 w-9 h-9 rounded border bg-[#080B14] flex items-center justify-center ${iconBoxTone}`}
+                    >
+                      <CreditCard className="w-4 h-4" aria-hidden="true" />
+                    </div>
+
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                        <span className="text-sm md:text-xs font-semibold text-slate-100 truncate">
+                          {name}
+                        </span>
+                        <span
+                          className={`text-[10px] font-mono-nums px-1.5 py-0.5 rounded border shrink-0 ${badgeTone}`}
+                        >
+                          T{tier} ·{' '}
+                          {kind === 'credit'
+                            ? t('shop.valueCardKindCredit')
+                            : t('shop.valueCardKindExp')}
+                        </span>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] font-mono-nums">
+                        <span className={`font-semibold ${headingTone}`}>
+                          {unitPrice.toLocaleString()} {currency}
+                        </span>
+                        <span
+                          data-testid={`${testIdPrefix}-remaining-${cardId}`}
+                          className={
+                            isSoldOut ? 'text-rose-300' : 'text-sky-300'
+                          }
+                        >
+                          {t('shop.supplyRemaining', { count: remaining })}
+                        </span>
+                        <span
+                          data-testid={`${testIdPrefix}-owned-${cardId}`}
+                          className="text-slate-400"
+                        >
+                          {t('shop.supplyOwned', { count: owned })}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col sm:items-end gap-1 min-w-0 max-w-full shrink-0">
+                    <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                      {VOUCHER_BUY_QUANTITIES.map((qty) => {
+                        const disabledReason = isSoldOut
+                          ? t('shop.supplySoldOut')
+                          : isLocked
+                            ? t('supply.lockedHint')
+                            : qty > remaining
+                              ? t('shop.supplyOverRemaining', {
+                                  count: remaining,
+                                })
+                              : unitPrice * qty > balance
+                                ? shortMsg
+                                : null;
+                        const totalPrice = unitPrice * qty;
+                        return (
+                          <button
+                            key={qty}
+                            type="button"
+                            data-testid={`${testIdPrefix}-buy-${cardId}-${qty}`}
+                            disabled={Boolean(disabledReason)}
+                            title={disabledReason ?? undefined}
+                            onClick={() =>
+                              setPendingTrade({
+                                mode: 'buy',
+                                currency,
+                                valueCard: {
+                                  cardId,
+                                  kind,
+                                  tier,
+                                  name,
+                                  desc,
+                                },
+                                qty,
+                                unitPrice,
+                              })
+                            }
+                            className={`min-h-[38px] md:min-h-[32px] px-2.5 py-1 rounded border disabled:border-slate-700 disabled:bg-slate-900 disabled:text-slate-500 disabled:cursor-not-allowed text-xs font-mono-nums font-semibold transition-colors cursor-pointer flex flex-col items-center justify-center leading-tight ${btnTone}`}
+                          >
+                            <span>x{qty}</span>
+                            <span className="text-[10px] font-normal opacity-85">
+                              {totalPrice.toLocaleString()} {currency}
+                            </span>
+                          </button>
+                        );
+                      })}
+                      <button
+                        type="button"
+                        data-testid={`${testIdPrefix}-buy-${cardId}-max`}
+                        disabled={Boolean(maxDisabledReason)}
+                        title={maxDisabledReason ?? undefined}
+                        onClick={() =>
+                          setPendingTrade({
+                            mode: 'buy',
+                            currency,
+                            valueCard: {
+                              cardId,
+                              kind,
+                              tier,
+                              name,
+                              desc,
+                            },
+                            qty: maxQty,
+                            unitPrice,
+                          })
+                        }
+                        className={`min-h-[38px] md:min-h-[32px] px-2.5 py-1 rounded border disabled:border-slate-700 disabled:bg-slate-900 disabled:text-slate-500 disabled:cursor-not-allowed text-xs font-mono-nums font-semibold transition-colors cursor-pointer flex flex-col items-center justify-center leading-tight ${btnTone}`}
+                      >
+                        <span>{t('shop.supplyMaxBtn', { qty: maxQty })}</span>
+                        <span className="text-[10px] font-normal opacity-85">
+                          {(maxQty * unitPrice).toLocaleString()} {currency}
+                        </span>
+                      </button>
+                    </div>
+                    {rowReason && (
+                      <span
+                        data-testid={`${testIdPrefix}-reason-${cardId}`}
+                        className={`text-[11px] ${
+                          isSoldOut ? 'text-rose-300' : 'text-slate-400'
+                        }`}
+                      >
+                        {rowReason}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+    );
+  };
+
   return (
     <div data-testid="supply-shop-panel" className="space-y-4 min-w-0">
       {/* Top refresh bar */}
@@ -919,6 +1257,9 @@ export function SupplyShopPanel({ onNotice }: SupplyShopPanelProps) {
           </div>
         )}
       </section>
+
+      {/* Value Card Credit Area */}
+      {renderValueCardSection(valueCardCreditRows, 'CR', 'value-card-credit')}
 
       {/* WP Area */}
       <section
@@ -1121,6 +1462,9 @@ export function SupplyShopPanel({ onNotice }: SupplyShopPanelProps) {
         )}
       </section>
 
+      {/* Value Card WP Area */}
+      {renderValueCardSection(valueCardWpRows, 'WP', 'value-card-wp')}
+
       {/* Sell Back */}
       {ownedRows.length > 0 && (
         <section
@@ -1195,6 +1539,7 @@ export function SupplyShopPanel({ onNotice }: SupplyShopPanelProps) {
         template={pendingTrade?.template ?? null}
         voucher={pendingTrade?.voucher ?? null}
         crate={pendingTrade?.crate ?? null}
+        valueCard={pendingTrade?.valueCard ?? null}
         qty={pendingTrade?.qty ?? 1}
         unitPrice={pendingTrade?.unitPrice ?? 0}
         credits={pendingTrade?.currency === 'WP' ? warPoints : credits}

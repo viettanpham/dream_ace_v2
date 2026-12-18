@@ -16,7 +16,7 @@ export const AUTO_SUPPLIES_MIN_PCT = 5;
 export const AUTO_SUPPLIES_MAX_PCT = 90;
 
 export const DEFAULT_AUTO_SUPPLIES_CONFIG: AutoSuppliesConfig = {
-  enabled: false,
+  enabled: true,
   hpBelowPct: 35,
   shieldBelowPct: 25,
   spBelowPct: 20,

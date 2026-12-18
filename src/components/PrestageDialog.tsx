@@ -1,8 +1,25 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { getMapNodeById } from '../data/maps';
+import { getActiveMap, getMapNodeById } from '../data/maps';
+import { getStatusKey, isDebuffType } from '../data/statusEffects';
 import { getCatalogRowForStatus } from '../data/statusIconMap';
+import { getBaseBuffView, getTangVienInfo } from '../engine/baseBuffs';
+import {
+  evaluateCapitalDefenseAtBattleStart,
+  sanitizeCapitalDefenseConfig,
+} from '../engine/capitalDefense';
+import {
+  canSeeIntel,
+  getBattleEnemyIntel,
+  getEnemyIntelLevel,
+  type EnemyIntelPilotSlice,
+} from '../engine/enemyFaction';
+import { getForceCommitView } from '../engine/forceCommit';
+import { sanitizeGearRecoveryConfig } from '../engine/gearRecovery';
+import { getBattleActingNationBuffs } from '../engine/nationBuffs';
+import { isPirateIncidentId } from '../engine/pirates';
 import {
   buildAllySupplyBagSummary,
+  buildEnemySupplyBagSummary,
   buildPrestageSummary,
   countAppliedPrestageBuffs,
   formatPrestageBuffChip,
@@ -10,8 +27,14 @@ import {
   type PrestageSideSummary,
 } from '../engine/prestage';
 import type { BattleSupplyRow } from '../engine/supplies';
+import {
+  getWorldLevelView,
+  isBattleKindInEnemyFloor,
+  sanitizeWorldLevelConfig,
+} from '../engine/worldLevel';
 import { getClassName, getSectorName, getStatusLabel } from '../i18n';
 import type { TranslationKey } from '../i18n/en';
+import { useGameStore } from '../store/useGameStore';
 import type {
   AdminConfig,
   BattleKind,
@@ -19,10 +42,23 @@ import type {
   CombatSide,
   CombatUnit,
   Language,
+  PilotAccount,
 } from '../types/game';
-import { useBattleLayoutMode } from '../utils/battleDisplay';
+import {
+  getEnemyNationName,
+  resolveBattleSideLabel,
+  useBattleLayoutMode,
+} from '../utils/battleDisplay';
+import {
+  getBattleRelevantEvents,
+  resolveBattleActiveEvents,
+} from '../utils/eventUi';
+import { useShowAdditionalInfo } from '../utils/showAdditionalInfo';
+import { BaseBuffChip, BaseBuffList } from './base/BaseBuffList';
+import { BattleEventStrip } from './BattleEventStrip';
 import { BottomSheet } from './BottomSheet';
 import { CatalogIcon } from './CatalogIcon';
+import { ForceCommitPanel } from './ForceCommitPanel';
 import { LevelBadge } from './LevelBadge';
 
 type TranslateFn = (
@@ -39,6 +75,8 @@ export interface PrestageDialogProps {
   t: TranslateFn;
   onConfirm: () => void;
   onCancel?: () => void;
+  onToggleSpareGear?: (use: boolean) => void;
+  pilot?: EnemyIntelPilotSlice | null;
 }
 
 const KIND_BADGE_CLASSES: Record<BattleKind, string> = {
@@ -70,10 +108,43 @@ export function PrestageDialog({
   t,
   onConfirm,
   onCancel,
+  onToggleSpareGear,
+  pilot: pilotProp,
 }: PrestageDialogProps) {
+  const storePilot = useGameStore((s) => s.pilot);
+  const storeSetPrestageUseSpareGear = useGameStore(
+    (s) => s.setPrestageUseSpareGear
+  );
+  const pilot = pilotProp !== undefined ? pilotProp : storePilot;
   const layoutMode = useBattleLayoutMode();
   const isPhonePortrait = layoutMode === 'phone-portrait';
   const [phoneTab, setPhoneTab] = useState<CombatSide>('ally');
+  const [showBaseBuffDetails, setShowBaseBuffDetails] = useState<boolean>(
+    () => !isPhonePortrait
+  );
+
+  const allyNationName = t('command.overview.vssLeaderSubtitle');
+  const enemyNationName = getEnemyNationName(
+    pilot as Pick<PilotAccount, 'enemyFaction'> | null,
+    adminConfig?.mapPack,
+    getActiveMap()
+  );
+  const allySideLabel = resolveBattleSideLabel('ally', {
+    allyNationName,
+    fallbackLabel: t('prestage.sideAlly'),
+  });
+  const enemySideLabel = resolveBattleSideLabel('enemy', {
+    enemyNationName,
+    fallbackLabel: t('prestage.sideEnemy'),
+  });
+  const allyTabLabel = resolveBattleSideLabel('ally', {
+    allyNationName,
+    fallbackLabel: t('prestage.tabAlly'),
+  });
+  const enemyTabLabel = resolveBattleSideLabel('enemy', {
+    enemyNationName,
+    fallbackLabel: t('prestage.tabEnemy'),
+  });
 
   const loopKey = `${autoLoopActive ? 1 : 0}:${battle.sectorId}:${battle.turnCounter}`;
   const confirmedForKeyRef = useRef<string | null>(null);
@@ -101,7 +172,7 @@ export function PrestageDialog({
   );
 
   const enemySummary = useMemo(
-    () => buildPrestageSummary(battle.units, 'enemy', false),
+    () => buildPrestageSummary(battle.units, 'enemy', true),
     [battle.units]
   );
 
@@ -120,6 +191,14 @@ export function PrestageDialog({
     [battle.units]
   );
 
+  const unitNameById = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const u of battle.units) {
+      map.set(u.id, u.name);
+    }
+    return map;
+  }, [battle.units]);
+
   const allySupplyEntries = useMemo(
     () =>
       buildAllySupplyBagSummary(battle.units, battle.supplyByUnit, supplyRows),
@@ -137,12 +216,116 @@ export function PrestageDialog({
     [allySupplyEntries, t]
   );
 
+  const enemyIntelLevel = useMemo(
+    () => getBattleEnemyIntel(pilot, battle.sectorId, battle.kind),
+    [pilot, battle.sectorId, battle.kind]
+  );
+
+  const enemyBagSummary = useMemo(
+    () => buildEnemySupplyBagSummary(battle.units, battle.supplyByUnit),
+    [battle.units, battle.supplyByUnit]
+  );
+
+  const showEnemyBagFull = canSeeIntel('bagFull', enemyIntelLevel, adminConfig);
+  const showEnemyBagRecovery = canSeeIntel(
+    'bagRecovery',
+    enemyIntelLevel,
+    adminConfig
+  );
+
+  const enemyBagFullText = useMemo(
+    () =>
+      enemyBagSummary.entries
+        .map(
+          (entry) =>
+            `${t(`prestage.supplyFamily.${entry.family}` as TranslationKey)} T${entry.tier} x${entry.count}`
+        )
+        .join(' · '),
+    [enemyBagSummary.entries, t]
+  );
+
+  const enemyBagRecoveryText = useMemo(() => {
+    const groups: string[] = [];
+    if (enemyBagSummary.hpCount > 0) {
+      groups.push(
+        `${t('prestage.enemyBagRecovery.hp')} ${enemyBagSummary.hpCount}`
+      );
+    }
+    if (enemyBagSummary.shieldCount > 0) {
+      groups.push(
+        `${t('prestage.enemyBagRecovery.shield')} ${enemyBagSummary.shieldCount}`
+      );
+    }
+    if (enemyBagSummary.spCount > 0) {
+      groups.push(
+        `${t('prestage.enemyBagRecovery.sp')} ${enemyBagSummary.spCount}`
+      );
+    }
+    if (enemyBagSummary.otherCount > 0) {
+      groups.push(
+        `${t('prestage.enemyBagRecovery.other')} ${enemyBagSummary.otherCount}`
+      );
+    }
+    return groups.join(' · ');
+  }, [enemyBagSummary, t]);
+
   const refLevel =
     allySummary.commander?.level ??
     allyUnits[0]?.level ??
     1;
 
   const iconMods = adminConfig.iconCatalogMods;
+  const battleKind: BattleKind = battle.kind ?? 'assault';
+  const prestageNowMs = useMemo(
+    () => battle.startedAtMs ?? Date.now(),
+    [battle.sectorId, battle.kind, battle.startedAtMs, battle.activeEventIds]
+  );
+  const pilotForEvents = (pilot as PilotAccount | null) ?? storePilot;
+  const showAdditionalInfo = useShowAdditionalInfo();
+  const battleEventRows = useMemo(() => {
+    const activeEvents = resolveBattleActiveEvents({
+      activeEventIds: battle.activeEventIds,
+      pilot: pilotForEvents,
+      adminConfig,
+      battleKind,
+      sectorId: battle.sectorId,
+      nowMs: prestageNowMs,
+    });
+    return getBattleRelevantEvents(activeEvents, 'player', {
+      lang,
+      eventState: pilotForEvents?.eventState,
+      nowMs: prestageNowMs,
+      timeZone: adminConfig.eventTimezone,
+      pilot: pilotForEvents,
+      adminConfig,
+      showAdditionalInfo,
+    });
+  }, [
+    battle.activeEventIds,
+    battle.sectorId,
+    battleKind,
+    pilotForEvents,
+    adminConfig,
+    prestageNowMs,
+    lang,
+    showAdditionalInfo,
+  ]);
+
+  const isPirateBattle =
+    battleKind === 'event' && isPirateIncidentId(battle.sourceId);
+  const worldLevelCfg = sanitizeWorldLevelConfig(adminConfig?.worldLevel);
+  const worldLevelView = getWorldLevelView(
+    pilot as Partial<PilotAccount> | null,
+    adminConfig
+  );
+  const showWorldLevelLine =
+    worldLevelView.active &&
+    worldLevelView.enemyFloor > 0 &&
+    isBattleKindInEnemyFloor(
+      battleKind,
+      isPirateBattle,
+      worldLevelCfg.enemyFloor.kinds
+    );
 
   // Multi-battle loop skips PrestageDialog completely (acts like countdown 0)
   if (autoLoopActive) {
@@ -188,7 +371,6 @@ export function PrestageDialog({
     </div>
   );
 
-  const battleKind: BattleKind = battle.kind ?? 'assault';
   const kindLabel = t(`battle.kind.${battleKind}` as TranslationKey);
   const sectorNode = battle.sectorId
     ? getMapNodeById(battle.sectorId)
@@ -203,6 +385,30 @@ export function PrestageDialog({
       : battleKind === 'defend'
       ? t('prestage.headerSubDefend', { baseName })
       : kindLabel;
+
+  const lifeInfoLine = useMemo(() => {
+    const info = battle.lifeInfo;
+    if (!info) return null;
+    const bandLabel = lang === 'vi' ? info.band.labelVi : info.band.labelEn;
+    const parts: string[] = [
+      t('prestage.lifeStatus', { band: bandLabel, score: info.score }),
+    ];
+    if (info.garrisonJoined > 0) {
+      parts.push(t('prestage.lifeGarrison', { n: info.garrisonJoined }));
+    }
+    if (info.chiVien.length > 0) {
+      const items = info.chiVien
+        .map((c) => {
+          const name = getSectorName(lang, c.id);
+          return c.arrived
+            ? t('prestage.lifeChiVienArrived', { base: name, n: c.n })
+            : t('prestage.lifeChiVienMissed', { base: name });
+        })
+        .join(', ');
+      parts.push(t('prestage.lifeChiVien', { list: items }));
+    }
+    return parts.join(' · ');
+  }, [battle.lifeInfo, lang, t]);
 
   const infoHeaderBlock = (
     <div className="space-y-0.5 min-w-0">
@@ -231,6 +437,25 @@ export function PrestageDialog({
       >
         {headerSubLine}
       </div>
+      {lifeInfoLine && (
+        <div
+          data-testid="prestage-info-life"
+          className="text-xs text-amber-200/90 truncate"
+        >
+          {lifeInfoLine}
+        </div>
+      )}
+      {showWorldLevelLine && (
+        <div
+          data-testid="prestage-info-world-level"
+          className="text-xs text-amber-300/90 font-mono-nums truncate"
+        >
+          {t('prestage.worldLevelFloorLine', {
+            worldLevel: worldLevelView.worldValue,
+            enemyFloor: worldLevelView.enemyFloor,
+          })}
+        </div>
+      )}
     </div>
   );
 
@@ -239,13 +464,43 @@ export function PrestageDialog({
       return (
         <div
           data-testid="prestage-enemy-intel-strip"
-          className="shrink-0 mt-2 pt-2 border-t border-slate-800/80 flex items-center justify-between gap-2 text-xs text-slate-400 min-w-0"
+          className="shrink-0 mt-2 pt-2 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400 min-w-0"
         >
-          <span className="font-semibold text-slate-300 shrink-0">
-            {t('prestage.supplyBagTitle')}:
-          </span>
-          <span className="truncate text-slate-400">
-            {t('prestage.enemyIntelNone')}
+          <div className="min-w-0 flex-1 break-words">
+            <span className="font-semibold text-slate-300">
+              {t('prestage.enemyBagTitle')}:{' '}
+            </span>
+            {showEnemyBagFull ? (
+              enemyBagSummary.totalCount > 0 ? (
+                <span className="font-mono-nums text-amber-200">
+                  {enemyBagFullText}
+                </span>
+              ) : (
+                <span className="text-slate-200">
+                  {t('prestage.enemyBagEmpty')}
+                </span>
+              )
+            ) : showEnemyBagRecovery ? (
+              enemyBagRecoveryText.length > 0 ? (
+                <span className="font-mono-nums text-slate-200">
+                  {enemyBagRecoveryText}
+                </span>
+              ) : (
+                <span className="text-slate-200">
+                  {t('prestage.enemyBagEmpty')}
+                </span>
+              )
+            ) : (
+              <span className="text-slate-400">
+                {t('prestage.enemyIntelNone')}
+              </span>
+            )}
+          </div>
+          <span
+            data-testid="prestage-enemy-intel-chip"
+            className="inline-flex items-center px-1.5 py-0.5 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-300 shrink-0 whitespace-nowrap"
+          >
+            {t('prestage.enemyIntelLevelChip', { level: enemyIntelLevel })}
           </span>
         </div>
       );
@@ -286,9 +541,9 @@ export function PrestageDialog({
             unit.derived.maxSp > 0
               ? Math.max(0, Math.min(100, Math.round((unit.sp / unit.derived.maxSp) * 100)))
               : 0;
-          const activeStatuses = isEnemy
-            ? []
-            : unit.statuses.filter((st) => st.turnsRemaining > 0);
+          const activeStatuses = unit.statuses.filter(
+            (st) => st.turnsRemaining > 0
+          );
 
           return (
             <div
@@ -328,30 +583,50 @@ export function PrestageDialog({
                   </div>
                 </div>
               </div>
-              {!isEnemy && activeStatuses.length > 0 && (
+              {activeStatuses.length > 0 && (
                 <div
                   data-testid={`prestage-unit-buffs-${unit.id}`}
                   className="mt-1.5 flex items-center flex-wrap gap-1.5 min-w-0"
                 >
-                  {activeStatuses.map((st) => (
-                    <span
-                      key={st.type}
-                      title={getStatusLabel(lang, st.type)}
-                      className="inline-flex items-center px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/40 text-xs font-mono-nums font-medium text-emerald-200 whitespace-nowrap"
-                    >
-                      {formatPrestageBuffChip(st, lang)}
-                    </span>
-                  ))}
+                  {activeStatuses.map((st) => {
+                    const chipTone =
+                      !isEnemy || isDebuffType(st.type)
+                        ? 'bg-emerald-500/15 border border-emerald-500/40 text-emerald-200'
+                        : 'bg-rose-500/15 border border-rose-500/40 text-rose-200';
+                    const casterName =
+                      !isEnemy && (st.sourceId || st.sourceName)
+                        ? (st.sourceId ? unitNameById.get(st.sourceId) : undefined) ??
+                          st.sourceName
+                        : undefined;
+                    const baseChipText = formatPrestageBuffChip(st, lang);
+                    const chipText = casterName
+                      ? t('prestage.buffFromCaster', {
+                          buff: baseChipText,
+                          caster: casterName,
+                        })
+                      : baseChipText;
+                    const baseLabel = getStatusLabel(lang, st.type);
+                    const chipTitle = casterName
+                      ? t('prestage.buffFromCaster', {
+                          buff: baseLabel,
+                          caster: casterName,
+                        })
+                      : baseLabel;
+                    return (
+                      <span
+                        key={getStatusKey(st)}
+                        title={chipTitle}
+                        className={`inline-flex items-center px-1.5 py-0.5 rounded text-xs font-mono-nums font-medium max-w-full ${chipTone}`}
+                      >
+                        {chipText}
+                      </span>
+                    );
+                  })}
                 </div>
               )}
             </div>
           );
         })}
-        {isEnemy && (
-          <div className="pt-1 text-xs text-slate-500">
-            {t('prestage.enemyStatusHidden')}
-          </div>
-        )}
       </div>
     );
   };
@@ -431,29 +706,32 @@ export function PrestageDialog({
             </div>
 
             <div className="flex items-center flex-wrap gap-1.5 text-xs min-w-0">
-              {isEnemy ? (
-                <span className="text-slate-500">
-                  {t('prestage.enemyStatusHidden')}
-                </span>
-              ) : cls.statuses.length === 0 ? (
+              {cls.statuses.length === 0 ? (
                 <span className="text-slate-500">—</span>
               ) : (
-                cls.statuses.map((st) => (
-                  <span
-                    key={st.type}
-                    className="inline-flex items-center gap-1 text-emerald-200 font-mono-nums"
-                  >
-                    <CatalogIcon
-                      row={getCatalogRowForStatus(st.type, iconMods)}
-                      fallbackStatusType={st.type}
-                      size="xs"
-                      showBadges={false}
-                      showArrowBadge={false}
-                    />
-                    <span>{getStatusLabel(lang, st.type)}</span>
-                    <span>×{st.count}</span>
-                  </span>
-                ))
+                cls.statuses.map((st) => {
+                  const groupedChipClass = !isEnemy
+                    ? 'inline-flex items-center gap-1 text-emerald-200 font-mono-nums'
+                    : isDebuffType(st.type)
+                    ? 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/40 text-emerald-200 font-mono-nums'
+                    : 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-rose-500/15 border border-rose-500/40 text-rose-200 font-mono-nums';
+                  return (
+                    <span
+                      key={st.type}
+                      className={groupedChipClass}
+                    >
+                      <CatalogIcon
+                        row={getCatalogRowForStatus(st.type, iconMods)}
+                        fallbackStatusType={st.type}
+                        size="xs"
+                        showBadges={false}
+                        showArrowBadge={false}
+                      />
+                      <span>{getStatusLabel(lang, st.type)}</span>
+                      <span>×{st.count}</span>
+                    </span>
+                  );
+                })
               )}
             </div>
           </div>
@@ -471,13 +749,14 @@ export function PrestageDialog({
         className="flex flex-col flex-1 min-h-0 min-w-0"
       >
         {!isPhonePortrait && (
-          <div className="shrink-0 flex items-center justify-between gap-2 pb-1.5 mb-2 border-b border-slate-800/80 min-w-0">
+          <div className="shrink-0 flex items-start justify-between gap-2 pb-1.5 mb-2 border-b border-slate-800/80 min-w-0">
             <span
-              className={`text-xs font-bold uppercase tracking-wider ${
+              data-testid={`prestage-side-label-${side}`}
+              className={`text-xs font-bold uppercase tracking-wider leading-tight whitespace-normal break-words min-w-0 ${
                 side === 'ally' ? 'text-emerald-300' : 'text-rose-300'
               }`}
             >
-              {side === 'ally' ? t('prestage.sideAlly') : t('prestage.sideEnemy')}
+              {side === 'ally' ? allySideLabel : enemySideLabel}
             </span>
             <span className="font-mono-nums text-xs text-slate-400 shrink-0">
               {summary.total}
@@ -495,6 +774,389 @@ export function PrestageDialog({
   const buffsHeaderText = t('prestage.buffsAppliedHeader', {
     count: totalAllyBuffs,
   });
+
+  const prestageEventsBlock =
+    battleEventRows.length > 0 ? (
+      <div
+        data-testid="prestage-events-block"
+        className="pt-1 space-y-1 min-w-0"
+      >
+        <div className="text-xs font-bold uppercase tracking-wider text-slate-300">
+          {t('prestage.activeEventsTitle')}
+        </div>
+        <BattleEventStrip
+          rows={battleEventRows}
+          compact={isPhonePortrait}
+          lang={lang}
+        />
+      </div>
+    ) : null;
+
+  const actingNationBuffChips = pilotForEvents
+    ? getBattleActingNationBuffs(
+        pilotForEvents,
+        battle.sectorId,
+        battle.kind ?? 'assault',
+        adminConfig,
+        lang
+      )
+    : [];
+  const prestageNationBuffsLine =
+    actingNationBuffChips.length > 0 ? (
+      <div
+        data-testid="prestage-nation-buffs-line"
+        className="flex flex-wrap items-center gap-1.5 min-w-0 text-xs pt-0.5"
+      >
+        <span className="font-semibold text-slate-300 shrink-0">
+          {t('prestage.nationBuffsLabel')}
+        </span>
+        {actingNationBuffChips.map((chip) => (
+          <span
+            key={chip.id}
+            data-testid={`prestage-nation-buff-chip-${chip.id}`}
+            title={chip.effectText}
+            className="px-1.5 py-0.5 rounded border border-sky-500/40 bg-sky-500/12 text-sky-200 text-[11px] font-medium whitespace-nowrap"
+          >
+            {chip.label}
+          </span>
+        ))}
+      </div>
+    ) : null;
+
+  const holderFaction =
+    pilotForEvents?.baseStates?.[battle.sectorId]?.faction ??
+    getMapNodeById(battle.sectorId)?.initialFaction ??
+    'neutral';
+  const holderIsAlly = holderFaction === 'allied';
+  const holderIntelLevel =
+    !holderIsAlly && pilotForEvents
+      ? getEnemyIntelLevel(pilotForEvents, battle.sectorId)
+      : 3;
+  const canShowBaseBuffRanks =
+    holderIsAlly ||
+    (holderIntelLevel >= 1 &&
+      canSeeIntel('baseBuffRank', holderIntelLevel, adminConfig));
+  const showBaseBuffReasons =
+    holderIsAlly ||
+    (holderIntelLevel >= 1 &&
+      canSeeIntel('baseBuffReason', holderIntelLevel, adminConfig));
+  const baseBuffRows =
+    pilotForEvents && canShowBaseBuffRanks
+      ? getBaseBuffView(
+          pilotForEvents,
+          battle.sectorId,
+          lang,
+          adminConfig?.baseBuffs
+        )
+      : [];
+  const baseHolderLabel = holderIsAlly
+    ? t('prestage.baseBuffsHolderAlly')
+    : enemySideLabel;
+  const enemyTangVienInfo =
+    pilotForEvents && (holderIsAlly || canShowBaseBuffRanks)
+      ? getTangVienInfo(
+          pilotForEvents,
+          battle.sectorId,
+          adminConfig?.baseBuffs,
+          isPirateBattle ? 'pirate' : 'hostile'
+        )
+      : null;
+  const allyTangVienInfo = pilotForEvents
+    ? getTangVienInfo(
+        pilotForEvents,
+        battle.sectorId,
+        adminConfig?.baseBuffs,
+        'allied'
+      )
+    : null;
+  const formatTangVienRange = (range: [number, number]): string =>
+    range[0] === range[1] ? String(range[0]) : `${range[0]}-${range[1]}`;
+
+  const prestageBaseBuffsBlock =
+    baseBuffRows.length > 0 || enemyTangVienInfo || allyTangVienInfo ? (
+      <div
+        data-testid="prestage-base-buffs-block"
+        className="pt-1 border-t border-slate-800/70 space-y-1 min-w-0"
+      >
+        {baseBuffRows.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5 min-w-0 text-xs">
+            <span
+              data-testid="prestage-base-buffs-summary"
+              className="font-medium text-slate-200 break-words"
+            >
+              {t('prestage.baseBuffsLine', {
+                sector: getSectorName(lang, battle.sectorId),
+                holder: baseHolderLabel,
+              })}
+            </span>
+            <div className="flex flex-wrap items-center gap-1 min-w-0">
+              {baseBuffRows.slice(0, 3).map((b) => (
+                <BaseBuffChip
+                  key={b.id}
+                  row={b}
+                  testId={`prestage-base-buff-chip-${b.id}`}
+                />
+              ))}
+              {baseBuffRows.length > 3 && (
+                <span className="inline-flex items-center px-1.5 py-0.5 rounded border border-slate-700/80 bg-slate-950/80 text-slate-200 text-[11px] font-medium">
+                  +{baseBuffRows.length - 3}
+                </span>
+              )}
+            </div>
+            <button
+              type="button"
+              data-testid="prestage-base-buffs-toggle"
+              aria-expanded={showBaseBuffDetails}
+              aria-label={t('prestage.baseBuffsToggleAria')}
+              onClick={() => setShowBaseBuffDetails((prev) => !prev)}
+              className="inline-flex items-center justify-center w-6 h-6 rounded border border-slate-700/80 bg-slate-900/90 hover:bg-slate-800 text-slate-200 text-xs cursor-pointer shrink-0"
+            >
+              {showBaseBuffDetails ? '▾' : '▸'}
+            </button>
+          </div>
+        )}
+        {enemyTangVienInfo && (
+          <div
+            data-testid="prestage-tang-vien-line"
+            className="text-xs font-medium text-amber-300 break-words"
+          >
+            {t(
+              enemyTangVienInfo.side === 'pirate'
+                ? 'prestage.tangVienPirateLine'
+                : 'prestage.tangVienEnemyLine',
+              {
+                stacks: enemyTangVienInfo.stacks,
+                range: formatTangVienRange(enemyTangVienInfo.gearRange),
+              }
+            )}
+          </div>
+        )}
+        {allyTangVienInfo && (
+          <div
+            data-testid="prestage-tang-vien-ally-line"
+            className="text-xs font-medium text-emerald-300 break-words"
+          >
+            {t('prestage.tangVienAllyLine', {
+              stacks: allyTangVienInfo.stacks,
+              range: formatTangVienRange(allyTangVienInfo.gearRange),
+            })}
+          </div>
+        )}
+        {showBaseBuffDetails && baseBuffRows.length > 0 && (
+          <div className="max-h-36 overflow-y-auto tactical-scroll min-w-0">
+            <BaseBuffList
+              rows={baseBuffRows}
+              showReason={showBaseBuffReasons}
+              compact
+              testId="prestage-base-buffs-list"
+            />
+          </div>
+        )}
+      </div>
+    ) : null;
+
+  const useSpareGear = battle.prestage?.useSpareGear !== false;
+  const activeAllySpares = useMemo(
+    () => battle.units.filter((u) => u.side === 'ally' && u.alive && u.spare),
+    [battle.units]
+  );
+  const stashedAllySpares = battle.prestage?.stashedSpareUnits ?? [];
+  const spareGearCount = useSpareGear
+    ? activeAllySpares.length
+    : stashedAllySpares.length;
+  const spareStatPct = sanitizeGearRecoveryConfig(
+    adminConfig?.gearRecovery
+  ).spareStatPct;
+  const handleToggleSpareGear = (next: boolean) => {
+    if (onToggleSpareGear) {
+      onToggleSpareGear(next);
+    } else {
+      storeSetPrestageUseSpareGear(next);
+    }
+  };
+  const prestageSpareGearLine =
+    spareGearCount > 0 ? (
+      <div
+        data-testid="prestage-spare-gear-line"
+        className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-800/70 text-xs min-w-0"
+      >
+        <span className="text-amber-200 font-medium break-words">
+          {t('prestage.spareGearLine', {
+            n: spareGearCount,
+            pct: spareStatPct,
+          })}
+        </span>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={useSpareGear}
+          data-testid="prestage-spare-gear-switch"
+          onClick={() => handleToggleSpareGear(!useSpareGear)}
+          className={`min-h-[32px] px-2.5 py-0.5 rounded border text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors shrink-0 ${
+            useSpareGear
+              ? 'border-amber-500/60 bg-amber-500/15 text-amber-200'
+              : 'border-slate-700 bg-slate-900 text-slate-400'
+          }`}
+        >
+          <span>{t('prestage.useSpareGearSwitch')}</span>
+        </button>
+      </div>
+    ) : null;
+
+  const pilotWithBases =
+    pilot && 'baseStates' in pilot && pilot.baseStates
+      ? (pilot as PilotAccount)
+      : null;
+  const effectiveSizeOverride =
+    battle.sizeOverride !== undefined && battle.sizeOverride !== null
+      ? battle.sizeOverride
+      : adminConfig?.battleSizeOverride ?? null;
+  const forceCommitView = useMemo(() => {
+    if (!pilotWithBases) return null;
+    const baseView = getForceCommitView(
+      pilotWithBases,
+      battle.sectorId,
+      battle.kind ?? 'patrol',
+      adminConfig,
+      battle.sourceId,
+      effectiveSizeOverride
+    );
+    if (
+      !baseView.enemy.hasCommittingBase &&
+      effectiveSizeOverride === null &&
+      typeof battle.enemySize === 'number' &&
+      battle.enemySize > 0
+    ) {
+      return {
+        ...baseView,
+        enemy: {
+          ...baseView.enemy,
+          nonBaseCount: battle.enemySize,
+          totalInBattle: battle.enemySize,
+        },
+      };
+    }
+    return baseView;
+  }, [
+    pilotWithBases,
+    battle.sectorId,
+    battle.kind,
+    battle.sourceId,
+    battle.enemySize,
+    effectiveSizeOverride,
+    adminConfig,
+  ]);
+  const forceCommitPanelBlock =
+    forceCommitView &&
+    forceCommitView.switchOn &&
+    (forceCommitView.ally.hasCommittingBase ||
+      forceCommitView.enemy.hasCommittingBase) ? (
+      <ForceCommitPanel
+        view={forceCommitView}
+        intelLevel={enemyIntelLevel}
+        compact={isPhonePortrait}
+        enemyFactionName={enemyNationName}
+      />
+    ) : null;
+
+  const capitalSector = getMapNodeById(battle.sectorId);
+  const capitalDefState = useMemo(() => {
+    if (battle.capitalDefense?.active) return battle.capitalDefense;
+    if (!capitalSector || capitalSector.baseType !== 'capital' || isPirateBattle) {
+      return null;
+    }
+    if (pilot && 'baseStates' in pilot && pilot.baseStates) {
+      return evaluateCapitalDefenseAtBattleStart({
+        pilot: pilot as PilotAccount,
+        sector: capitalSector,
+        kind: battleKind,
+        sourceId: battle.sourceId,
+        adminConfig,
+      });
+    }
+    return null;
+  }, [
+    battle.capitalDefense,
+    battle.sourceId,
+    battleKind,
+    capitalSector,
+    isPirateBattle,
+    pilot,
+    adminConfig,
+  ]);
+  const hasGuardianOnField = useMemo(
+    () => battle.units.some((u) => u.isGuardian),
+    [battle.units]
+  );
+  const capitalDefenseLineText = useMemo(() => {
+    if (
+      !capitalSector ||
+      capitalSector.baseType !== 'capital' ||
+      isPirateBattle
+    ) {
+      return null;
+    }
+    const isEnemyCapital =
+      (capitalDefState?.holderSide ?? (holderIsAlly ? 'ally' : 'enemy')) ===
+      'enemy';
+    const canSeeSteps = !isEnemyCapital || holderIntelLevel >= 1;
+    const stepLabels: string[] = [];
+    if (canSeeSteps && capitalDefState?.active) {
+      const capCfg = sanitizeCapitalDefenseConfig(adminConfig?.capitalDefense);
+      for (const step of capCfg.steps) {
+        if (!capitalDefState.activeStepIds.includes(step.id)) continue;
+        if (step.id === 'bao_dong_do') {
+          stepLabels.push(
+            lang === 'en' ? t('guardian.prestage.stepRedAlert') : step.nameVi
+          );
+        } else if (step.id === 'vien_binh') {
+          const count =
+            capitalDefState.royalSpawnedCount > 0
+              ? capitalDefState.royalSpawnedCount
+              : capitalDefState.royalExtraGear;
+          stepLabels.push(
+            count > 0
+              ? t('guardian.prestage.stepRoyalReinforce', { count })
+              : step.nameVi
+          );
+        } else if (step.id === 'tu_thu') {
+          stepLabels.push(
+            lang === 'en' ? t('guardian.prestage.stepLastStand') : step.nameVi
+          );
+        }
+      }
+    }
+    if (hasGuardianOnField) {
+      stepLabels.push(t('guardian.prestage.stepGuardian'));
+    }
+    if (stepLabels.length === 0) return null;
+    const capName =
+      getSectorName(lang, battle.sectorId) ||
+      capitalDefState?.capitalName ||
+      capitalSector.name;
+    return `${t('guardian.prestage.capitalPrefix', {
+      name: capName,
+    })} · ${stepLabels.join(' · ')}`;
+  }, [
+    adminConfig?.capitalDefense,
+    battle.sectorId,
+    capitalDefState,
+    capitalSector,
+    hasGuardianOnField,
+    holderIntelLevel,
+    holderIsAlly,
+    isPirateBattle,
+    lang,
+    t,
+  ]);
+  const prestageCapitalDefenseLine = capitalDefenseLineText ? (
+    <div
+      data-testid="prestage-capital-defense-line"
+      className="text-xs font-medium text-amber-200 whitespace-normal break-words pt-0.5 min-w-0"
+    >
+      {capitalDefenseLineText}
+    </div>
+  ) : null;
 
   if (isPhonePortrait) {
     return (
@@ -526,33 +1188,39 @@ export function PrestageDialog({
           >
             {buffsHeaderText}
           </div>
+          {prestageEventsBlock}
+          {prestageCapitalDefenseLine}
+          {prestageNationBuffsLine}
+          {forceCommitPanelBlock}
+          {prestageBaseBuffsBlock}
+          {prestageSpareGearLine}
         </div>
 
-        {/* Fixed tabs [Ta | Địch] */}
+        {/* Fixed tabs [Ally | Enemy] */}
         <div className="shrink-0 px-4 pb-2 border-b border-slate-800/80 grid grid-cols-2 gap-1.5">
           <button
             type="button"
             data-testid="prestage-tab-ally"
             onClick={() => setPhoneTab('ally')}
-            className={`min-h-[40px] rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+            className={`min-h-[40px] px-2 py-1 rounded-lg text-xs font-bold leading-tight whitespace-normal break-words transition-colors cursor-pointer ${
               phoneTab === 'ally'
                 ? 'bg-emerald-500/20 border border-emerald-500/60 text-emerald-200'
                 : 'bg-slate-900/70 border border-slate-800 text-slate-400'
             }`}
           >
-            {t('prestage.tabAlly')} ({allySummary.total})
+            {allyTabLabel} ({allySummary.total})
           </button>
           <button
             type="button"
             data-testid="prestage-tab-enemy"
             onClick={() => setPhoneTab('enemy')}
-            className={`min-h-[40px] rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+            className={`min-h-[40px] px-2 py-1 rounded-lg text-xs font-bold leading-tight whitespace-normal break-words transition-colors cursor-pointer ${
               phoneTab === 'enemy'
                 ? 'bg-rose-500/20 border border-rose-500/60 text-rose-200'
                 : 'bg-slate-900/70 border border-slate-800 text-slate-400'
             }`}
           >
-            {t('prestage.tabEnemy')} ({enemySummary.total})
+            {enemyTabLabel} ({enemySummary.total})
           </button>
         </div>
 
@@ -599,10 +1267,10 @@ export function PrestageDialog({
           <div className="flex items-center justify-between gap-3 min-w-0 flex-wrap">
             <div
               data-testid="prestage-desktop-mix"
-              className="text-xs text-slate-400 truncate min-w-0"
+              className="text-xs text-slate-400 whitespace-normal break-words min-w-0"
             >
-              {t('prestage.tabAlly')}: {formatMixText(allySummary, lang, t)} ·{' '}
-              {t('prestage.tabEnemy')}: {formatMixText(enemySummary, lang, t)}
+              {allySideLabel}: {formatMixText(allySummary, lang, t)} ·{' '}
+              {enemySideLabel}: {formatMixText(enemySummary, lang, t)}
             </div>
             <div
               data-testid="prestage-buff-count"
@@ -611,6 +1279,12 @@ export function PrestageDialog({
               {buffsHeaderText}
             </div>
           </div>
+          {prestageEventsBlock}
+          {prestageCapitalDefenseLine}
+          {prestageNationBuffsLine}
+          {forceCommitPanelBlock}
+          {prestageBaseBuffsBlock}
+          {prestageSpareGearLine}
         </div>
 
         {/* 2 columns Ta | Địch */}

@@ -1,6 +1,0 @@
-# TASK F2b-2g Report
-- ITEM 1: Thêm `FxSettings.minimalFxOnLarge` (mặc định ON, lưu `dreamAce.fx.v2`, toggle `battle-toggle-minimal-fx-large` trong `EffectsSettingsPanel`); khi `sizeClass === 'large'` và đang bật, `resolveEffectiveVfxConfig` tắt `showProjectiles` / `showDecorativeParticles` / `showAmbientSweep`, giữ `showMainImpactOrHeal` và `showFloatingNumbers`; `small`/`medium` và `ActionStage` giữ nguyên.
-- ITEM 2: Khi `sizeClass === 'large'`, hàng đợi nhãn nổi radar giữ tối đa 4 nhãn cùng lúc (`LARGE_RADAR_MAX_FLOATING_LABELS = 4`, nhãn thứ 5 bỏ nhãn cũ nhất qua `activeOrder`) và rút gọn số `>= 1000` thành 1 chữ số thập phân + `k` qua `formatCompactFloatingNumberText()` (`"-1200"` -> `"-1.2k"`, `"+850"` giữ nguyên); `small`/`medium` và card popup queue giữ nguyên.
-- Files changed: `src/utils/battleVfx.ts`, `src/components/EffectsSettingsPanel.tsx`, `src/components/BattleRadarView.tsx`, `src/i18n/vi.ts`, `src/i18n/en.ts`, `src/components/__tests__/fxLargeF2b2g.test.tsx`, `docs/CODEMAP.md`, `docs/tasks/F2b-2g.*`.
-- Tests & Checks: PASS (`4/4` test files = `27/27` tests trong `fxLargeF2b2g.test.tsx`, `battleVfxG3a.test.tsx`, `radarLargeF2b2c.test.tsx`, `g4bSActionStage.test.tsx` + `npx tsc --noEmit` PASS).
-- Browser check: NOT checked in a real browser.

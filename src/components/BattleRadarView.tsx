@@ -17,12 +17,18 @@ import {
 } from '../data/statusIconMap';
 import { getTeamColorRole, hasStatus } from '../engine/combat';
 import { getRowModifier } from '../engine/formation';
+import { displayUnitName } from '../engine/statusEngine';
+import {
+  formatVoiceLine,
+  resolveVoiceEnemyNation,
+} from '../engine/voice';
 import {
   formatStatusEffectDetail,
   getClassName,
   translate,
   useI18n,
 } from '../i18n';
+import { isVoiceLogEntry } from '../utils/combatLogFormat';
 import { useGameStore } from '../store/useGameStore';
 import type {
   ActiveStatusEffect,
@@ -104,6 +110,13 @@ import {
   resolveRadarPopupConfig,
 } from '../utils/radarPopup';
 import {
+  buildGuardianChips,
+  getGuardianClassLabel,
+  getGuardianClassSymbol,
+  getGuardianModeAccentColor,
+  getGuardianOverlordModeName,
+} from '../utils/guardianDisplay';
+import {
   BattleUnitFrame,
   countUnitBuffDebuff,
 } from './BattleUnitFrame';
@@ -112,6 +125,7 @@ import {
   type ManualAimLineSpec,
   type RowSlideEffect,
 } from './BattleVfxOverlay';
+import { BottomSheet } from './BottomSheet';
 import { CatalogIcon } from './CatalogIcon';
 import { RadarBlip } from './RadarBlip';
 import { StatusChip } from './StatusChip';
@@ -167,11 +181,83 @@ export interface RadarZoomedLaneKey {
   row: CombatRow;
 }
 
+type BubbleSlotSide = 'ally' | 'enemy';
+
+interface QueuedSpeechBubble {
+  id: string;
+  slot: BubbleSlotSide;
+  unitId?: string;
+  actorName: string;
+  actorIsPlayer?: boolean;
+  rawText: string;
+  enqueuedAt: number;
+  isVoiceLog?: boolean;
+}
+
+interface SingleBubbleSlotState {
+  active: QueuedSpeechBubble | null;
+  queue: QueuedSpeechBubble[];
+}
+
+type DualBubbleSlotState = Record<BubbleSlotSide, SingleBubbleSlotState>;
+
+const SPEECH_BUBBLE_STALE_MS = 3000;
+const HIGH_SPEED_BUBBLE_THRESHOLD: BattleSpeed = 5;
+const MAX_BUBBLE_QUEUE_PER_SLOT = 20;
+
+function enqueueSpeechBubbles(
+  prev: DualBubbleSlotState,
+  newItems: QueuedSpeechBubble[]
+): DualBubbleSlotState {
+  const next: DualBubbleSlotState = {
+    ally: { active: prev.ally.active, queue: [...prev.ally.queue] },
+    enemy: { active: prev.enemy.active, queue: [...prev.enemy.queue] },
+  };
+  for (const item of newItems) {
+    const slotState = next[item.slot];
+    if (!slotState.active) {
+      slotState.active = item;
+    } else {
+      if (slotState.queue.length >= MAX_BUBBLE_QUEUE_PER_SLOT) {
+        slotState.queue.shift();
+      }
+      slotState.queue.push(item);
+    }
+  }
+  return next;
+}
+
+function advanceBubbleSlot(
+  prev: DualBubbleSlotState,
+  slot: BubbleSlotSide,
+  expectedActiveId: string,
+  battleSpeed: BattleSpeed
+): DualBubbleSlotState {
+  const cur = prev[slot];
+  if (!cur.active || cur.active.id !== expectedActiveId) {
+    return prev;
+  }
+  const now = Date.now();
+  const isHighSpeed = battleSpeed >= HIGH_SPEED_BUBBLE_THRESHOLD;
+  const remaining = isHighSpeed
+    ? cur.queue.filter((item) => now - item.enqueuedAt <= SPEECH_BUBBLE_STALE_MS)
+    : cur.queue;
+  const [nextActive = null, ...nextQueue] = remaining;
+  return {
+    ...prev,
+    [slot]: {
+      active: nextActive,
+      queue: nextQueue,
+    },
+  };
+}
+
 export type MarkerShapeKind =
   | 'player-hex'
   | 'ally-circle'
   | 'enemy-diamond'
-  | 'boss-fortress';
+  | 'boss-fortress'
+  | 'guardian';
 
 const STAR_DOTS = [
   { x: 12, y: 16, r: 1.1, delay: '0s' },
@@ -199,6 +285,7 @@ function getTeamHex(role: TeamColorRole): string {
 }
 
 export function getMarkerShape(unit: CombatUnit): MarkerShapeKind {
+  if (unit.isGuardian) return 'guardian';
   if (unit.side === 'ally') {
     return unit.isPlayer ? 'player-hex' : 'ally-circle';
   }
@@ -852,6 +939,9 @@ interface RadarUnitMarkerProps {
   animationsSkipped: boolean;
   hoverTooltip: string;
   autoBadgeText: string;
+  guardianLabel?: string;
+  guardianModeLabel?: string | null;
+  guardianModeAccent?: string | null;
   formatStatusTooltip: (st: ActiveStatusEffect, unit?: CombatUnit) => string;
   onMarkerRef: (unitId: string, el: SVGGElement | null) => void;
   onHoverUnit: (unitId: string | null) => void;
@@ -885,6 +975,9 @@ const RadarUnitMarker = memo(function RadarUnitMarker({
   animationsSkipped,
   hoverTooltip,
   autoBadgeText,
+  guardianLabel = 'Thủ hộ',
+  guardianModeLabel = null,
+  guardianModeAccent = null,
   formatStatusTooltip,
   onMarkerRef,
   onHoverUnit,
@@ -940,10 +1033,10 @@ const RadarUnitMarker = memo(function RadarUnitMarker({
       ? Math.min(6, Math.min(effectiveHitW, effectiveHitH) / 4)
       : hitSize / 2;
 
-  const effectiveShowNamePlate = !isMedium || showNamePlate;
+  const effectiveShowNamePlate = Boolean(unit.isGuardian) || !isMedium || showNamePlate;
   const effectiveShowMiniChips = !isMedium && showMiniChips;
   const namePlateOffsetY =
-    isMedium && laneBottom !== undefined
+    isMedium && laneBottom !== undefined && !unit.isGuardian
       ? Math.min(ringOuterRadius + 4, Math.max(0, laneBottom - y - 12))
       : ringOuterRadius + 4;
 
@@ -1348,8 +1441,39 @@ const RadarUnitMarker = memo(function RadarUnitMarker({
             </g>
           )}
 
-          {/* Center Role Icon or small dim Down X */}
-          {unit.alive ? (
+          {shape === 'guardian' && (
+            <g>
+              <circle
+                data-testid={`radar-guardian-double-ring-outer-${unit.id}`}
+                cx="0"
+                cy="0"
+                r={shapeRadius + 2.5}
+                fill="none"
+                stroke={guardianModeAccent ?? teamHex}
+                strokeWidth="2"
+              />
+              <circle
+                data-testid={`radar-guardian-double-ring-inner-${unit.id}`}
+                cx="0"
+                cy="0"
+                r={Math.max(4, shapeRadius - 1.2)}
+                fill={unit.alive ? '#0a1622' : '#0b1019'}
+                stroke={isActive ? '#fef08a' : (guardianModeAccent ?? teamHex)}
+                strokeWidth="2.1"
+              />
+            </g>
+          )}
+
+          {/* Center Role Icon / Guardian big dot or small dim Down X */}
+          {shape === 'guardian' && unit.alive ? (
+            <circle
+              data-testid={`radar-guardian-dot-${unit.id}`}
+              cx="0"
+              cy="0"
+              r={Math.max(4.5, Number((shapeRadius * 0.48).toFixed(1)))}
+              fill={guardianModeAccent ?? teamHex}
+            />
+          ) : unit.alive ? (
             <ClassCenterIcon
               classId={unit.classId}
               isStructure={unit.isStructure}
@@ -1399,34 +1523,71 @@ const RadarUnitMarker = memo(function RadarUnitMarker({
           )}
         </g>
 
-        {/* Under the marker: 1-line truncated Name Plate + max 3 icon-only 20px mini chips + "+N" (medium: featured units only, no mini chip row) */}
+        {/* Under the marker: Guardian label + mode text OR 1-line Name Plate */}
         {(effectiveShowNamePlate ||
           (effectiveShowMiniChips && statusLayout.visible.length > 0)) && (
           <g transform={`translate(0, ${namePlateOffsetY})`}>
-            {effectiveShowNamePlate && (
-              <>
-                <title>{unit.name}</title>
-                <rect
-                  x={-barW / 2 - 4}
-                  y="0"
-                  width={barW + 8}
-                  height="12"
-                  rx="3"
-                  fill="rgba(5, 10, 18, 0.9)"
-                />
-                <text
-                  data-testid="radar-unit-name"
-                  x="0"
-                  y="8.8"
-                  textAnchor="middle"
-                  fontSize="9.5"
-                  fontWeight="700"
-                  fill={isActive ? '#fef08a' : '#f1f5f9'}
-                >
-                  {shortName}
-                </text>
-              </>
-            )}
+            {effectiveShowNamePlate &&
+              (shape === 'guardian' ? (
+                <>
+                  <title>{unit.name}</title>
+                  <rect
+                    x={-Math.max(40, barW / 2 + 6)}
+                    y="0"
+                    width={Math.max(80, barW + 12)}
+                    height={guardianModeLabel ? '23' : '13'}
+                    rx="3"
+                    fill="rgba(5, 10, 18, 0.92)"
+                  />
+                  <text
+                    data-testid={`radar-guardian-label-${unit.id}`}
+                    x="0"
+                    y="9.5"
+                    textAnchor="middle"
+                    fontSize="9.5"
+                    fontWeight="700"
+                    fill={isActive ? '#fef08a' : '#f8fafc'}
+                  >
+                    {guardianLabel}
+                  </text>
+                  {guardianModeLabel && (
+                    <text
+                      data-testid={`radar-guardian-mode-text-${unit.id}`}
+                      x="0"
+                      y="20"
+                      textAnchor="middle"
+                      fontSize="8"
+                      fontWeight="700"
+                      fill={guardianModeAccent ?? '#fde68a'}
+                    >
+                      {guardianModeLabel}
+                    </text>
+                  )}
+                </>
+              ) : (
+                <>
+                  <title>{unit.name}</title>
+                  <rect
+                    x={-barW / 2 - 4}
+                    y="0"
+                    width={barW + 8}
+                    height="12"
+                    rx="3"
+                    fill="rgba(5, 10, 18, 0.9)"
+                  />
+                  <text
+                    data-testid="radar-unit-name"
+                    x="0"
+                    y="8.8"
+                    textAnchor="middle"
+                    fontSize="9.5"
+                    fontWeight="700"
+                    fill={isActive ? '#fef08a' : '#f1f5f9'}
+                  >
+                    {shortName}
+                  </text>
+                </>
+              ))}
 
             {/* Up to 3 icon-only 20px mini chips (+N when more); suppressed in crowded >=4-unit lanes and medium class */}
             {effectiveShowMiniChips && statusLayout.visible.length > 0 && (
@@ -1621,6 +1782,9 @@ export function BattleRadarView({
     (s) => s.adminConfig.statusDisplayDefaults
   );
   const formationConfig = useGameStore((s) => s.adminConfig.formation);
+  const capitalGuardianCfg = useGameStore(
+    (s) => s.adminConfig.capitalGuardian
+  );
   const iconMods = useGameStore((s) => s.adminConfig.iconCatalogMods);
   const adminPopupFlightMs = useGameStore(
     (s) => s.adminConfig.cardPopupFlightMs
@@ -1721,9 +1885,17 @@ export function BattleRadarView({
   const [fadingDefeatIds, setFadingDefeatIds] = useState<string[]>([]);
   const [rowSlides, setRowSlides] = useState<RowSlideEffect[]>([]);
   const [hoveredTargetId, setHoveredTargetId] = useState<string | null>(null);
-  const [visibleBubbleId, setVisibleBubbleId] = useState<string | null>(
-    battle.wingmanChat?.id ?? null
-  );
+  const [tappedGuardianId, setTappedGuardianId] = useState<string | null>(null);
+  const [bubbleSlots, setBubbleSlots] = useState<DualBubbleSlotState>({
+    ally: { active: null, queue: [] },
+    enemy: { active: null, queue: [] },
+  });
+  const seenVoiceIdsRef = useRef<Set<string>>(new Set());
+  const seenWingmanChatIdsRef = useRef<Set<string>>(new Set());
+  const initializedVoiceMountRef = useRef(false);
+  const prevBubbleBattleKeyRef = useRef<string | null>(null);
+  const battleSpeedRef = useRef<BattleSpeed>(battleSpeed);
+  battleSpeedRef.current = battleSpeed;
   const [zoomedLane, setZoomedLane] = useState<RadarZoomedLaneKey | null>(null);
 
   const effectiveZoomedLane = useMemo(() => {
@@ -1978,19 +2150,174 @@ export function BattleRadarView({
     });
   }, [floatingQueue, vfxConfig.showFloatingNumbers, skipFloatingLabelsForSpeed]);
 
-  // Auto-hide speech bubble after 1.5s cleanly even when rendered standalone
+  // Enqueue incoming voice log entries and wingmanChat into independent ally/enemy slots
   useEffect(() => {
-    const chatId = battle.wingmanChat?.id ?? null;
-    if (!chatId || !speechBubblesEnabled) {
-      setVisibleBubbleId(null);
+    const battleKey = `${battle.sectorId}:${battle.deployedGearId}:${battle.voice?.seed ?? ''}`;
+    if (
+      prevBubbleBattleKeyRef.current !== null &&
+      prevBubbleBattleKeyRef.current !== battleKey
+    ) {
+      seenVoiceIdsRef.current.clear();
+      seenWingmanChatIdsRef.current.clear();
+      initializedVoiceMountRef.current = false;
+      setBubbleSlots({
+        ally: { active: null, queue: [] },
+        enemy: { active: null, queue: [] },
+      });
+    }
+    prevBubbleBattleKeyRef.current = battleKey;
+
+    if (!speechBubblesEnabled) {
+      for (const entry of battle.log) {
+        if (isVoiceLogEntry(entry)) {
+          seenVoiceIdsRef.current.add(entry.id);
+        }
+      }
+      if (battle.wingmanChat) {
+        seenWingmanChatIdsRef.current.add(battle.wingmanChat.id);
+      }
+      initializedVoiceMountRef.current = true;
+      setBubbleSlots((prev) =>
+        prev.ally.active ||
+        prev.ally.queue.length > 0 ||
+        prev.enemy.active ||
+        prev.enemy.queue.length > 0
+          ? {
+              ally: { active: null, queue: [] },
+              enemy: { active: null, queue: [] },
+            }
+          : prev
+      );
       return;
     }
-    setVisibleBubbleId(chatId);
+
+    const now = Date.now();
+    const newItems: QueuedSpeechBubble[] = [];
+
+    if (!initializedVoiceMountRef.current) {
+      initializedVoiceMountRef.current = true;
+      const currentRoundVoice: typeof battle.log = [];
+      for (const entry of battle.log) {
+        if (!isVoiceLogEntry(entry)) continue;
+        seenVoiceIdsRef.current.add(entry.id);
+        if (entry.round === battle.round) {
+          currentRoundVoice.push(entry);
+        }
+      }
+      const allyInitial = currentRoundVoice
+        .filter((e) => e.actorSide !== 'enemy')
+        .slice(-4);
+      const enemyInitial = currentRoundVoice
+        .filter((e) => e.actorSide === 'enemy')
+        .slice(-4);
+      for (const entry of [...allyInitial, ...enemyInitial]) {
+        const slot: BubbleSlotSide =
+          entry.actorSide === 'enemy' ? 'enemy' : 'ally';
+        const rawLine = String(entry.params?.line ?? '');
+        if (!rawLine) continue;
+        const unitId =
+          typeof entry.params?.actorId === 'string'
+            ? entry.params.actorId
+            : undefined;
+        newItems.push({
+          id: entry.id,
+          slot,
+          unitId,
+          actorName: String(entry.params?.actor ?? entry.actorName ?? ''),
+          actorIsPlayer: entry.actorIsPlayer,
+          rawText: rawLine,
+          enqueuedAt: now,
+          isVoiceLog: true,
+        });
+      }
+    } else {
+      for (const entry of battle.log) {
+        if (!isVoiceLogEntry(entry) || seenVoiceIdsRef.current.has(entry.id)) {
+          continue;
+        }
+        seenVoiceIdsRef.current.add(entry.id);
+        const slot: BubbleSlotSide =
+          entry.actorSide === 'enemy' ? 'enemy' : 'ally';
+        const rawLine = String(entry.params?.line ?? '');
+        if (!rawLine) continue;
+        const unitId =
+          typeof entry.params?.actorId === 'string'
+            ? entry.params.actorId
+            : undefined;
+        newItems.push({
+          id: entry.id,
+          slot,
+          unitId,
+          actorName: String(entry.params?.actor ?? entry.actorName ?? ''),
+          actorIsPlayer: entry.actorIsPlayer,
+          rawText: rawLine,
+          enqueuedAt: now,
+          isVoiceLog: true,
+        });
+      }
+    }
+
+    if (
+      battle.wingmanChat &&
+      !seenWingmanChatIdsRef.current.has(battle.wingmanChat.id)
+    ) {
+      seenWingmanChatIdsRef.current.add(battle.wingmanChat.id);
+      newItems.push({
+        id: battle.wingmanChat.id,
+        slot: 'ally',
+        unitId: battle.wingmanChat.unitId,
+        actorName: battle.wingmanChat.unitName,
+        rawText: t(battle.wingmanChat.textKey as Parameters<typeof t>[0]),
+        enqueuedAt: now,
+      });
+    }
+
+    if (newItems.length > 0) {
+      setBubbleSlots((prev) => enqueueSpeechBubbles(prev, newItems));
+    }
+  }, [
+    battle.sectorId,
+    battle.deployedGearId,
+    battle.voice?.seed,
+    battle.round,
+    battle.log,
+    battle.wingmanChat,
+    speechBubblesEnabled,
+    t,
+  ]);
+
+  // Independent per-slot timer: each bubble stays for SPEECH_BUBBLE_DURATION_MS, then advances queue
+  const allyActiveBubbleId = bubbleSlots.ally.active?.id ?? null;
+  useEffect(() => {
+    if (!speechBubblesEnabled || !allyActiveBubbleId) return;
     const timer = window.setTimeout(() => {
-      setVisibleBubbleId((cur) => (cur === chatId ? null : cur));
+      setBubbleSlots((prev) =>
+        advanceBubbleSlot(
+          prev,
+          'ally',
+          allyActiveBubbleId,
+          battleSpeedRef.current
+        )
+      );
     }, SPEECH_BUBBLE_DURATION_MS);
     return () => window.clearTimeout(timer);
-  }, [battle.wingmanChat?.id, speechBubblesEnabled]);
+  }, [allyActiveBubbleId, speechBubblesEnabled]);
+
+  const enemyActiveBubbleId = bubbleSlots.enemy.active?.id ?? null;
+  useEffect(() => {
+    if (!speechBubblesEnabled || !enemyActiveBubbleId) return;
+    const timer = window.setTimeout(() => {
+      setBubbleSlots((prev) =>
+        advanceBubbleSlot(
+          prev,
+          'enemy',
+          enemyActiveBubbleId,
+          battleSpeedRef.current
+        )
+      );
+    }, SPEECH_BUBBLE_DURATION_MS);
+    return () => window.clearTimeout(timer);
+  }, [enemyActiveBubbleId, speechBubblesEnabled]);
 
   useEffect(() => {
     return () => {
@@ -2237,7 +2564,10 @@ export function BattleRadarView({
         if (lane?.isZoomStrip || lane?.isZoomed) continue;
 
         const stats = largeLaneStatsMap.get(laneKey);
-        const tokenRadius = stats?.radius ?? 12;
+        const baseTokenRadius = stats?.radius ?? 12;
+        const tokenRadius = u.isGuardian
+          ? Number((baseTokenRadius * 1.5).toFixed(1))
+          : baseTokenRadius;
         const barW = stats
           ? Math.min(50, Math.max(28, Math.floor(stats.slotW - 4)))
           : 44;
@@ -2262,13 +2592,16 @@ export function BattleRadarView({
             lane?.w
           )
         : null;
-      const tokenRadius = computeLaneTokenRadius(
+      const baseTokenRadius = computeLaneTokenRadius(
         isLandscape,
         lane,
         countInLane,
         battle.squadSize,
         sizeClass
       );
+      const tokenRadius = u.isGuardian
+        ? Number((baseTokenRadius * 1.5).toFixed(1))
+        : baseTokenRadius;
       const ringOuterRadius = computeUnitRingArcs(
         u,
         tokenRadius,
@@ -2489,6 +2822,12 @@ export function BattleRadarView({
     const unit = ctx.battle.units.find((u) => u.id === unitId);
     if (!unit || !unit.alive) return;
 
+    if (unit.isGuardian) {
+      setTappedGuardianId((prev) => (prev === unit.id ? null : unit.id));
+    } else {
+      setTappedGuardianId(null);
+    }
+
     const isEnemy = unit.side === 'enemy';
     const isEnemySelected = ctx.battle.selectedTargetId === unit.id;
     const isAllySelected = ctx.battle.selectedAllyTargetId === unit.id;
@@ -2628,43 +2967,89 @@ export function BattleRadarView({
     hasSingleAllySkill,
   ]);
 
-  // Compact speech bubble (single short line <= 28 chars, collision-avoiding anchor, auto-hides after 1.5s, toggleable)
-  const activeBubble = useMemo(() => {
-    if (
-      !speechBubblesEnabled ||
-      !battle.wingmanChat ||
-      visibleBubbleId !== battle.wingmanChat.id
-    ) {
+  // Compact dual-slot speech bubbles (ally/player + enemy, <= 28 chars, collision-avoiding anchor, per-slot queue, toggleable)
+  const activeBubbles = useMemo(() => {
+    if (!speechBubblesEnabled) return [];
+    const resolveSlotUnit = (item: QueuedSpeechBubble | null) => {
+      if (!item) return null;
+      if (item.unitId) {
+        const exact = battle.units.find(
+          (u) => u.id === item.unitId && u.alive
+        );
+        if (exact) return exact;
+        if (!item.isVoiceLog) return null;
+      }
+      if (item.actorIsPlayer) {
+        const player = battle.units.find((u) => u.isPlayer && u.alive);
+        if (player) return player;
+      }
+      const byName = battle.units.find(
+        (u) =>
+          u.side === item.slot &&
+          u.alive &&
+          (u.name === item.actorName ||
+            displayUnitName(u, 'ally') === item.actorName)
+      );
+      if (byName) return byName;
+      if (item.isVoiceLog) {
+        return (
+          battle.units.find((u) => u.side === item.slot && u.alive) ?? null
+        );
+      }
       return null;
-    }
-    const unit = battle.units.find(
-      (u) => u.id === battle.wingmanChat?.unitId && u.alive
-    );
-    if (!unit) return null;
-    const anchor = computeSpeechBubbleAnchor(unit.id, posMap, vw, vh);
-    if (!anchor) return null;
-    const rawMsg = t(battle.wingmanChat.textKey as Parameters<typeof t>[0]);
-    const text = formatSpeechBubbleText(
-      unit.name,
-      rawMsg,
-      SPEECH_BUBBLE_MAX_CHARS
-    );
-    return {
-      id: battle.wingmanChat.id,
-      text,
-      fullText: `${unit.name}: ${rawMsg}`,
-      leftPct: anchor.leftPct,
-      topPct: anchor.topPct,
     };
+
+    const enemyNation = resolveVoiceEnemyNation(battle.voice);
+    const result: Array<{
+      id: string;
+      slot: BubbleSlotSide;
+      text: string;
+      fullText: string;
+      leftPct: number;
+      topPct: number;
+    }> = [];
+    const occupied: Array<{ leftPct: number; topPct: number }> = [];
+
+    for (const slot of ['ally', 'enemy'] as const) {
+      const item = bubbleSlots[slot].active;
+      const unit = resolveSlotUnit(item);
+      if (!item || !unit) continue;
+      const anchor = computeSpeechBubbleAnchor(
+        unit.id,
+        posMap,
+        vw,
+        vh,
+        occupied
+      );
+      if (!anchor) continue;
+      occupied.push(anchor);
+      const resolvedMsg = item.rawText.includes('{enemyNation}')
+        ? formatVoiceLine(item.rawText, enemyNation)
+        : item.rawText;
+      const text = formatSpeechBubbleText(
+        unit.name,
+        resolvedMsg,
+        SPEECH_BUBBLE_MAX_CHARS
+      );
+      result.push({
+        id: item.id,
+        slot,
+        text,
+        fullText: `${unit.name}: ${resolvedMsg}`,
+        leftPct: anchor.leftPct,
+        topPct: anchor.topPct,
+      });
+    }
+
+    return result;
   }, [
     speechBubblesEnabled,
-    battle.wingmanChat,
+    bubbleSlots,
     battle.units,
-    visibleBubbleId,
+    battle.voice,
     posMap,
     vw,
     vh,
-    t,
   ]);
 
   const getRowLabel = (row: CombatRow) =>
@@ -3154,6 +3539,11 @@ export function BattleRadarView({
                               side={unit.side}
                               isPlayer={unit.isPlayer}
                               isBoss={Boolean(unit.isBoss)}
+                              isGuardian={Boolean(unit.isGuardian)}
+                              displayClassLabel={unit.displayClassLabel}
+                              guardianAttackCount={unit.guardianAttackCount}
+                              guardianOverlordMode={unit.guardianOverlordMode}
+                              round={battle.round}
                               alive={unit.alive}
                               hp={unit.hp}
                               maxHp={unit.derived.maxHp}
@@ -3237,6 +3627,13 @@ export function BattleRadarView({
                   battle.selectedAllyTargetId === unit.id));
             const isSelectedUnit = unit.alive && selectedUnitId === unit.id;
 
+            const guardianModeLabel = unit.isGuardian
+              ? getGuardianOverlordModeName(
+                  unit.guardianOverlordMode,
+                  capitalGuardianCfg
+                )
+              : null;
+
             return (
               <RadarBlip
                 key={unit.id}
@@ -3246,6 +3643,9 @@ export function BattleRadarView({
                 shape={getMarkerShape(unit)}
                 alive={unit.alive}
                 isPlayer={unit.isPlayer}
+                side={unit.side}
+                guardianMode={unit.guardianOverlordMode}
+                guardianModeLabel={guardianModeLabel}
                 x={pos.x}
                 y={pos.y}
                 radius={ringMeta.tokenRadius}
@@ -3259,6 +3659,7 @@ export function BattleRadarView({
                 reducedMotion={vfxConfig.reducedMotion || animationsSkipped}
                 shieldLabel={shieldLabel}
                 nameTagWidth={ringMeta.barW}
+                onHover={setHoveredTargetId}
                 onTap={handleTokenTap}
               />
             );
@@ -3278,11 +3679,21 @@ export function BattleRadarView({
               battle.selectedAllyTargetId === unit.id);
           const isSelectedUnit = selectedUnitId === unit.id;
           const showNamePlate =
+            Boolean(unit.isGuardian) ||
             !renderAsMedium ||
             unit.isPlayer ||
             isActive ||
             isSelectedUnit ||
             isTargeted;
+          const guardianModeLabel = unit.isGuardian
+            ? getGuardianOverlordModeName(
+                unit.guardianOverlordMode,
+                capitalGuardianCfg
+              )
+            : null;
+          const guardianModeAccent = unit.isGuardian
+            ? getGuardianModeAccentColor(unit.guardianOverlordMode)
+            : null;
 
           const validity = isEnemy
             ? enemyValidityMap.get(unit.id)
@@ -3299,10 +3710,11 @@ export function BattleRadarView({
             ? 180
             : 0;
 
-          const hoverTooltip = `${unit.name} (${getClassName(
-            lang,
-            unit.classId
-          )}) · ${getRowLabel(unit.row)} · HP ${unit.hp}/${
+          const hoverTooltip = `${unit.name} (${
+            unit.isGuardian
+              ? getGuardianClassLabel(unit, lang)
+              : getClassName(lang, unit.classId)
+          }) · ${getRowLabel(unit.row)} · HP ${unit.hp}/${
             unit.derived.maxHp
           } · SHD ${unit.shield}/${unit.derived.maxShield} · SP ${unit.sp}/${
             unit.derived.maxSp
@@ -3341,6 +3753,9 @@ export function BattleRadarView({
               animationsSkipped={animationsSkipped}
               hoverTooltip={hoverTooltip}
               autoBadgeText={autoBadgeText}
+              guardianLabel={t('guardian.radarLabel')}
+              guardianModeLabel={guardianModeLabel}
+              guardianModeAccent={guardianModeAccent}
               formatStatusTooltip={formatStatusTooltip}
               onMarkerRef={registerMarkerRef}
               onHoverUnit={setHoveredTargetId}
@@ -3678,14 +4093,16 @@ export function BattleRadarView({
         </div>
       )}
 
-      {/* Compact Single-Line Unit Speech Bubble (<= 28 chars, collision-avoiding, 1.5s auto-hide, toggleable) */}
-      {activeBubble && (
+      {/* Compact Single-Line Unit Speech Bubbles (ally/player + enemy slots, <= 28 chars, collision-avoiding, 1.5s auto-hide, toggleable) */}
+      {activeBubbles.map((bubble) => (
         <div
+          key={bubble.slot}
           data-testid="radar-speech-bubble"
-          title={activeBubble.fullText}
+          data-side={bubble.slot}
+          title={bubble.fullText}
           style={{
-            left: `${activeBubble.leftPct}%`,
-            top: `${activeBubble.topPct}%`,
+            left: `${bubble.leftPct}%`,
+            top: `${bubble.topPct}%`,
           }}
           className="pointer-events-none absolute z-30 -translate-x-1/2 max-w-[205px] rounded-md border border-sky-400/65 bg-[#071322]/94 px-2 py-0.5 shadow-md flex items-center gap-1 whitespace-nowrap"
         >
@@ -3694,10 +4111,164 @@ export function BattleRadarView({
             data-testid="radar-speech-bubble-text"
             className="text-[12px] leading-tight font-medium text-sky-100 truncate"
           >
-            {activeBubble.text}
+            {bubble.text}
           </span>
         </div>
-      )}
+      ))}
+
+      {/* Guardian Radar Detail Box (popover on desktop/hover, BottomSheet on phone) */}
+      {(() => {
+        const activeDetailId = tappedGuardianId ?? hoveredTargetId;
+        const detailGuardian = activeDetailId
+          ? battle.units.find((u) => u.id === activeDetailId && u.isGuardian)
+          : undefined;
+        if (!detailGuardian) return null;
+
+        const hpPct =
+          detailGuardian.derived.maxHp > 0
+            ? Math.max(
+                0,
+                Math.min(
+                  100,
+                  Math.round(
+                    (Math.max(0, detailGuardian.hp) / detailGuardian.derived.maxHp) *
+                      100
+                  )
+                )
+              )
+            : 0;
+        const shdPct =
+          detailGuardian.derived.maxShield > 0
+            ? Math.max(
+                0,
+                Math.min(
+                  100,
+                  Math.round(
+                    (Math.max(0, detailGuardian.shield) /
+                      detailGuardian.derived.maxShield) *
+                      100
+                  )
+                )
+              )
+            : 0;
+        const spPct =
+          detailGuardian.derived.maxSp > 0
+            ? Math.max(
+                0,
+                Math.min(
+                  100,
+                  Math.round(
+                    (Math.max(0, detailGuardian.sp) / detailGuardian.derived.maxSp) *
+                      100
+                  )
+                )
+              )
+            : 0;
+        const guardianClassText = getGuardianClassLabel(detailGuardian, lang);
+        const guardianSymbol = getGuardianClassSymbol(iconMods);
+        const chips = buildGuardianChips(
+          detailGuardian,
+          battle.round,
+          capitalGuardianCfg,
+          lang
+        );
+
+        const detailContent = (
+          <div
+            data-testid="radar-guardian-detail-content"
+            className="space-y-2 text-[12px] text-slate-200"
+          >
+            <div className="flex items-center gap-1.5 text-slate-300 font-mono-nums">
+              <span
+                className="material-symbols-outlined text-[15px] leading-none text-sky-300 select-none shrink-0"
+                aria-hidden="true"
+              >
+                {guardianSymbol}
+              </span>
+              <span>
+                {guardianClassText} · {t('common.levelShort')}
+                {detailGuardian.level}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-3 gap-1.5 font-mono-nums text-[12px]">
+              <div className="rounded border border-emerald-500/40 bg-emerald-950/35 px-1.5 py-1 text-center text-emerald-200">
+                {t('guardian.detail.hpPct', { pct: hpPct })}
+              </div>
+              <div className="rounded border border-sky-500/40 bg-sky-950/35 px-1.5 py-1 text-center text-sky-200">
+                {t('guardian.detail.shieldPct', { pct: shdPct })}
+              </div>
+              <div className="rounded border border-amber-500/40 bg-amber-950/35 px-1.5 py-1 text-center text-amber-200">
+                {t('guardian.detail.spPct', { pct: spPct })}
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-1">
+              {chips.map((chip) => (
+                <div
+                  key={chip.kind}
+                  className={`rounded border px-2 py-0.5 text-[11px] font-semibold ${
+                    chip.kind === 'overlord'
+                      ? chip.mode === 'god'
+                        ? 'border-slate-100/80 bg-slate-100/15 text-white'
+                        : chip.mode === 'golden'
+                        ? 'border-amber-400/80 bg-amber-500/15 text-amber-200'
+                        : 'border-slate-300/80 bg-slate-300/15 text-slate-100'
+                      : chip.kind === 'frenzy'
+                      ? 'border-orange-400/60 bg-orange-950/50 text-orange-200'
+                      : 'border-sky-400/55 bg-sky-950/50 text-sky-200'
+                  }`}
+                >
+                  {chip.text}
+                </div>
+              ))}
+            </div>
+          </div>
+        );
+
+        if (!isLandscape) {
+          return (
+            <BottomSheet
+              open={true}
+              onClose={() => {
+                setTappedGuardianId(null);
+                setHoveredTargetId(null);
+              }}
+              title={detailGuardian.name}
+              subtitle={`${guardianClassText} · ${t('common.levelShort')}${detailGuardian.level}`}
+              testId="radar-guardian-detail"
+            >
+              {detailContent}
+            </BottomSheet>
+          );
+        }
+
+        return (
+          <div
+            data-testid="radar-guardian-detail"
+            className={`${
+              tappedGuardianId ? 'pointer-events-auto' : 'pointer-events-none'
+            } absolute top-2 left-2 z-40 w-[264px] max-w-[calc(100%-1rem)] rounded-lg border border-slate-600/90 bg-[#070E1A]/96 p-2.5 shadow-2xl space-y-2`}
+          >
+            <div className="flex items-start justify-between gap-2 border-b border-slate-800 pb-1.5">
+              <span className="text-[13px] font-bold text-slate-100 leading-tight break-words min-w-0">
+                {detailGuardian.name}
+              </span>
+              {tappedGuardianId && (
+                <button
+                  type="button"
+                  onClick={() => setTappedGuardianId(null)}
+                  aria-label={t('guardian.detail.close')}
+                  className="min-w-[28px] min-h-[28px] rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-300 inline-flex items-center justify-center shrink-0 cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+            {detailContent}
+          </div>
+        );
+      })()}
     </div>
   );
 }

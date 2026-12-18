@@ -77,11 +77,10 @@ export const BALANCE_CONFIG = {
   enchantPriceCostFactor: 0.14,
   enchantLevelCostStep: 0.45,
 
-  // ---- Gear Skill System (Default cap 5, configurable 1-20, +10% effect/level, hard max 9-slot active bar) ----
+  // ---- Gear Skill System (Default cap 30, configurable 1+, +10% effect/level, hard max 9-slot active bar) ----
   /** @deprecated Use ACTIVE_SLOTS_HARD_MAX (9) as ceiling and getUnlockedActiveSlots() per Gear. */
   maxEquippedActiveSkills: ACTIVE_SLOTS_HARD_MAX,
-  skillMaxLevel: 5,
-  skillMaxLevelHardCap: 20,
+  skillMaxLevel: 30,
   skillEffectScalePerLevel: 0.1, // +10% effect per level above Lv1
   skillLevelReqStep: 4, // Gear level needed for skill Lv n = unlockLevel + 4 * (n - 1)
   skillLearnBaseCost: {
@@ -179,20 +178,20 @@ export const BALANCE_CONFIG = {
 export const DEFAULT_ENRAGE_CONFIG = {
   rage: {
     startRound: 20,
-    everyRounds: 5,
-    maxStacks: 10,
+    everyRounds: 1,
+    maxStacks: 100,
     value: 5,
   },
   frenzy: {
-    startRound: 50,
-    everyRounds: 5,
-    maxStacks: 20,
+    startRound: 25,
+    everyRounds: 1,
+    maxStacks: 100,
     value: 10,
   },
   berserker: {
-    startRound: 100,
-    everyRounds: 10,
-    maxStacks: 10,
+    startRound: 30,
+    everyRounds: 1,
+    maxStacks: 100,
     critRatePct: 3,
     critDamagePct: 10,
     critOverflowRatio: 2,
@@ -256,6 +255,7 @@ export const DEFAULT_SP_ECONOMY_CONFIG: SpEconomyConfig = {
     support: 1.3,
   },
   costLevelPct: 0.02,
+  spCostMult: 3,
 };
 
 export function cloneSpEconomyConfig(cfg: SpEconomyConfig): SpEconomyConfig {
@@ -263,6 +263,7 @@ export function cloneSpEconomyConfig(cfg: SpEconomyConfig): SpEconomyConfig {
     regenPerSpirit: cfg.regenPerSpirit,
     classFactor: { ...cfg.classFactor },
     costLevelPct: cfg.costLevelPct,
+    spCostMult: cfg.spCostMult ?? DEFAULT_SP_ECONOMY_CONFIG.spCostMult,
   };
 }
 
@@ -308,6 +309,12 @@ export function sanitizeSpEconomyConfig(raw: unknown): SpEconomyConfig {
       0,
       0.1,
       DEFAULT_SP_ECONOMY_CONFIG.costLevelPct
+    ),
+    spCostMult: clampSpNum(
+      obj.spCostMult,
+      0.1,
+      999_999_999,
+      DEFAULT_SP_ECONOMY_CONFIG.spCostMult
     ),
   };
 }
@@ -364,8 +371,9 @@ export function computeLidarDetectCount(
   skillMaxLevel: number = BALANCE_CONFIG.skillMaxLevel
 ): number {
   const cfg = sanitizeStealthConfig(stealthCfg);
-  const maxLv = Math.max(1, Math.round(skillMaxLevel));
-  const lv = Math.max(1, Math.min(maxLv, Math.round(skillLevel || 1)));
+  const maxLv = sanitizeSkillMaxLevel(skillMaxLevel);
+  const safeLv = Number.isFinite(skillLevel) ? skillLevel : 1;
+  const lv = Math.max(1, Math.min(maxLv, Math.round(safeLv || 1)));
   if (maxLv <= 1) return Math.round(cfg.lidarDetectMin);
   return Math.round(
     cfg.lidarDetectMin +
@@ -448,17 +456,18 @@ export function sanitizeFluxTransferConfig(
   };
 }
 
-function getClampedFluxSkillLevel(
+export function getClampedFluxSkillLevel(
   skillLevel: number,
   skillMaxLevel: number = DEFAULT_SKILL_MAX_LEVEL
 ): number {
   const maxLv = sanitizeSkillMaxLevel(skillMaxLevel);
-  return Math.max(1, Math.min(maxLv, Math.floor(skillLevel || 1)));
+  const safeLv = Number.isFinite(skillLevel) ? skillLevel : 1;
+  return Math.max(1, Math.min(maxLv, Math.floor(safeLv || 1)));
 }
 
 export const DEFAULT_SKILL_MAX_LEVEL = BALANCE_CONFIG.skillMaxLevel;
 export const MIN_SKILL_MAX_LEVEL = 1;
-export const MAX_SKILL_MAX_LEVEL = BALANCE_CONFIG.skillMaxLevelHardCap;
+export const MAX_SKILL_MAX_LEVEL = 999999999;
 export const DEFAULT_PASSIVE_SCALE_AFTER_5 = 0.5;
 export const DEFAULT_RESTORE_PCT_CAP = 0.8;
 export const MIN_RESTORE_PCT_CAP = 0.1;
@@ -680,7 +689,10 @@ export function getSkillUpgradeBaseCostForTargetLevel(targetLevel: number): numb
   }
   const lastCost = table[table.length - 1];
   const extraLevels = idx - (table.length - 1);
-  return Math.round(lastCost * Math.pow(1.8, extraLevels));
+  const raw = lastCost * Math.pow(1.8, extraLevels);
+  return Number.isFinite(raw)
+    ? Math.min(Number.MAX_SAFE_INTEGER, Math.round(raw))
+    : Number.MAX_SAFE_INTEGER;
 }
 
 export function getSkillUpgradeCost(
@@ -700,7 +712,10 @@ export function getSkillPurchaseCost(
   const base = BALANCE_CONFIG.skillLearnBaseCost[category] + unlockLevel * 18;
   if (targetLevel <= 1) return base;
   const stepCost = getSkillUpgradeBaseCostForTargetLevel(targetLevel);
-  return Math.round(stepCost + unlockLevel * 20);
+  const raw = stepCost + unlockLevel * 20;
+  return Number.isFinite(raw)
+    ? Math.min(Number.MAX_SAFE_INTEGER, Math.round(raw))
+    : Number.MAX_SAFE_INTEGER;
 }
 
 let runtimeMaxLevel: number = BALANCE_CONFIG.maxLevel;
@@ -1002,7 +1017,9 @@ export function readPriceOverride(
   return intVal >= 1 ? intVal : null;
 }
 
-export const VOICE_DEFAULTS = {
+export const VOICE_MAX_PER_ROUND_CAP = 50;
+
+export const OLD_VOICE_DEFAULTS = {
   enabled: true,
   actionCooldown: 3,
   maxPerRound: 2,
@@ -1022,3 +1039,58 @@ export const VOICE_DEFAULTS = {
   },
 } as const;
 
+export const VOICE_DEFAULTS = {
+  enabled: true,
+  actionCooldown: 0,
+  maxPerRound: VOICE_MAX_PER_ROUND_CAP,
+  chances: {
+    startTaunt: 100,
+    skillAttack: 100,
+    skillSupport: 100,
+    supplyUse: 100,
+    kill: 100,
+    crit: 100,
+    evade: 100,
+    lowHp: 60,
+    shieldBreak: 100,
+    allyDown: 100,
+    win: 100,
+    lose: 100,
+  },
+} as const;
+
+export const ALLOWED_BATTLE_SPEEDS: BattleSpeed[] = [
+  1, 2, 3, 5, 10, 12, 15, 20, 30,
+];
+
+export const MIN_DEFEAT_STREAK_LIMIT = 1;
+export const MAX_DEFEAT_STREAK_LIMIT = 99;
+export const DEFAULT_DEFEAT_STREAK_LIMIT = 3;
+
+export function clampDefeatStreakLimit(
+  raw: unknown,
+  fallback: number = DEFAULT_DEFEAT_STREAK_LIMIT
+): number {
+  const safeFallback = Math.max(
+    MIN_DEFEAT_STREAK_LIMIT,
+    Math.min(MAX_DEFEAT_STREAK_LIMIT, Math.round(fallback))
+  );
+  if (typeof raw === 'number') {
+    if (!Number.isFinite(raw)) return safeFallback;
+    return Math.max(
+      MIN_DEFEAT_STREAK_LIMIT,
+      Math.min(MAX_DEFEAT_STREAK_LIMIT, Math.round(raw))
+    );
+  }
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (!trimmed) return safeFallback;
+    const parsed = Number(trimmed);
+    if (!Number.isFinite(parsed)) return safeFallback;
+    return Math.max(
+      MIN_DEFEAT_STREAK_LIMIT,
+      Math.min(MAX_DEFEAT_STREAK_LIMIT, Math.round(parsed))
+    );
+  }
+  return safeFallback;
+}

@@ -991,10 +991,10 @@ describe('11. Battle Skill Mechanics (SP, CD, Once-Per-Battle, Silence, Siege, C
     );
     const enemy = battle.units.find((u) => u.side === 'enemy')!;
     let units = battle.units.map((u) =>
-      u.isPlayer ? { ...u, sp: 100, derived: { ...u.derived, maxSp: 120 } } : u
+      u.isPlayer ? { ...u, sp: 400, derived: { ...u.derived, maxSp: 400 } } : u
     );
 
-    // 1) Cast Viper Strafe (SP 18, CD 3)
+    // 1) Cast Viper Strafe (SP 18 -> 85 with spCostMult=3 at Lv30, CD 3)
     const cast1 = resolveUnitAction(
       units,
       'ally_player',
@@ -1006,9 +1006,9 @@ describe('11. Battle Skill Mechanics (SP, CD, Once-Per-Battle, Silence, Siege, C
       'str_viper_sweep'
     );
     units = cast1.updatedUnits;
-    // (TEST-FIX / B1): start-of-turn SP regen (+13) minus level-scaled Viper Sweep SP (28) -> 85
+    // Start-of-turn SP regen (+13, clamped at maxSp 400) minus Viper Sweep SP (85) -> 315
     const pAfter1 = units.find((u) => u.isPlayer)!;
-    expect(pAfter1.sp).toBe(85);
+    expect(pAfter1.sp).toBe(315);
     expect(pAfter1.skillCooldowns['str_viper_sweep']).toBe(3);
     expect(canUnitUseSkill(pAfter1, 'str_viper_sweep').canUse).toBe(false);
     expect(canUnitUseSkill(pAfter1, 'str_viper_sweep').reason).toBe(
@@ -1067,7 +1067,7 @@ describe('11. Battle Skill Mechanics (SP, CD, Once-Per-Battle, Silence, Siege, C
       SECTORS_CATALOG[0].id
     );
     let siegeUnits = siegeBattle.units.map((u) =>
-      u.isPlayer ? { ...u, sp: 50 } : u
+      u.isPlayer ? { ...u, sp: 100, derived: { ...u.derived, maxSp: 120 } } : u
     );
 
     siegeUnits = resolveUnitAction(
@@ -1080,10 +1080,10 @@ describe('11. Battle Skill Mechanics (SP, CD, Once-Per-Battle, Silence, Siege, C
       () => 0.99,
       'sge_anchor_protocol'
     ).updatedUnits;
-    // (TEST-FIX / B1): start-of-turn SP regen (+11) minus level-scaled Siege Mode SP (18) -> 43
+    // Start-of-turn SP regen (+11) minus Siege Mode SP (53 with spCostMult=3 at Lv25) -> 58
     const pSiegeOn = siegeUnits.find((u) => u.isPlayer)!;
     expect(hasStatus(pSiegeOn, 'siege_mode')).toBe(true);
-    expect(pSiegeOn.sp).toBe(43);
+    expect(pSiegeOn.sp).toBe(58);
     expect(canUnitUseSkill(pSiegeOn, 'sge_thermal_mask').reason).toBe(
       'blocked_by_siege'
     );
@@ -1099,10 +1099,10 @@ describe('11. Battle Skill Mechanics (SP, CD, Once-Per-Battle, Silence, Siege, C
       () => 0.99,
       'sge_anchor_protocol'
     ).updatedUnits;
-    // (TEST-FIX / spEconomy): start-of-turn SP regen (+11) with 0 SP cost toggle off -> 43 + 11 = 54
+    // Start-of-turn SP regen (+11) with 0 SP cost toggle off -> 58 + 11 = 69
     const pSiegeOff = siegeUnits.find((u) => u.isPlayer)!;
     expect(hasStatus(pSiegeOff, 'siege_mode')).toBe(false);
-    expect(pSiegeOff.sp).toBe(54); // 0 SP to turn off
+    expect(pSiegeOff.sp).toBe(69); // 0 SP to turn off
     expect(canUnitUseSkill(pSiegeOff, 'sge_thermal_mask').canUse).toBe(true);
 
     // B) Charge Shot (2-turn execution)
@@ -1113,7 +1113,11 @@ describe('11. Battle Skill Mechanics (SP, CD, Once-Per-Battle, Silence, Siege, C
     const strBattle = createInitialBattleState(strPilot, SECTORS_CATALOG[0].id);
     const strEnemy = strBattle.units.find((u) => u.side === 'enemy')!;
     let strUnits = strBattle.units.map((u) =>
-      u.isPlayer ? { ...u, sp: 50 } : u.id === strEnemy.id ? { ...u, hp: 999, shield: 0 } : u
+      u.isPlayer
+        ? { ...u, sp: 100, derived: { ...u.derived, maxSp: 100 } }
+        : u.id === strEnemy.id
+        ? { ...u, hp: 999, shield: 0 }
+        : u
     );
 
     // Turn 1: starts charging
@@ -1151,7 +1155,7 @@ describe('11. Battle Skill Mechanics (SP, CD, Once-Per-Battle, Silence, Siege, C
     const supBattle = createInitialBattleState(supPilot, SECTORS_CATALOG[0].id);
     let supUnits = supBattle.units.map((u) =>
       u.isPlayer
-        ? { ...u, sp: 40 }
+        ? { ...u, sp: 120, derived: { ...u.derived, maxSp: 120 } }
         : u.side === 'enemy'
         ? { ...u, statuses: [{ type: 'stealth' as const, turnsRemaining: 2 }] }
         : u
@@ -1182,7 +1186,7 @@ describe('11. Battle Skill Mechanics (SP, CD, Once-Per-Battle, Silence, Siege, C
     const attackerEnemy = intBattle.units.find((u) => u.side === 'enemy')!;
     let intUnits = intBattle.units.map((u) =>
       u.isPlayer
-        ? { ...u, sp: 40 }
+        ? { ...u, sp: 120, derived: { ...u.derived, maxSp: 120 } }
         : u.id === attackerEnemy.id
         ? { ...u, hp: 500, shield: 0 }
         : u
@@ -1374,10 +1378,20 @@ describe('13. Auto Tactics chooseAction (Priority, Conditions, Selectors, Fallba
       'sup_war_hymn',
       'gen_hull_brace',
     ];
+    const baseAdminConfig = createDefaultAdminConfig();
+    const noReinfConfig = {
+      ...baseAdminConfig,
+      reinforcements: {
+        ...baseAdminConfig.reinforcements!,
+        enabled: false,
+      },
+    };
     const battle = createInitialBattleState(
       pilot,
       SECTORS_CATALOG[0].id,
-      createSequenceRng([0.1, 0.35, 0.6, 0.85])
+      createSequenceRng([0.1, 0.35, 0.6, 0.85]),
+      null,
+      noReinfConfig
     );
 
     const units = battle.units.map((u, idx) => {
@@ -1507,6 +1521,8 @@ describe('13. Auto Tactics chooseAction (Priority, Conditions, Selectors, Fallba
 
     const actorWithCd: CombatUnit = {
       ...actor,
+      sp: 100,
+      derived: { ...actor.derived, maxSp: 100 },
       skillCooldowns: { sup_war_hymn: 2 },
     };
     const res = chooseAction(state, actorWithCd, tactics, () => 0.5);
@@ -1817,11 +1833,11 @@ describe('15. Auto Safety Stops & Auto-Repeat Stop Conditions', () => {
     expect(bossStop.shouldStopAuto).toBe(true);
     expect(bossStop.reason).toBe('boss_present');
 
-    // (TEST-FIX / B1): Lv30 str_skyfall_protocol costs 95 SP with costLevelPct = 0.02
+    // Lv30 str_skyfall_protocol costs 284 SP under default spCostMult = 3
     const eliteReadyActor: CombatUnit = {
       ...player,
-      sp: 120,
-      derived: { ...player.derived, maxSp: 120 },
+      sp: 300,
+      derived: { ...player.derived, maxSp: 300 },
     };
     const eliteStop = evaluateAutoSafety(battle, eliteReadyActor, {
       ...baseSafety,

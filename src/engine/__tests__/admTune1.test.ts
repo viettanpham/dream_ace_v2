@@ -52,18 +52,18 @@ describe('TASK ADM-TUNE-1 — skillCardPriceMult (10 / max 999999999) & formatio
     expect(migratedDefault.adminConfig.skillCardPriceMult).toBe(10);
   });
 
-  it('3) DEFAULT_FORMATION_CONFIG & fresh sanitizeFormationConfig return 50/50/50 and auto-arrange places all 8 attackers in middle', () => {
+  it('3) DEFAULT_FORMATION_CONFIG & fresh sanitizeFormationConfig return 25/25/30 and auto-arrange places all 8 attackers in middle', () => {
     expect(DEFAULT_FORMATION_CONFIG.rowCapacities).toEqual({
-      front: 50,
-      middle: 50,
-      back: 50,
+      front: 25,
+      middle: 25,
+      back: 30,
     });
     expect(DEFAULT_FORMATION_CONFIG.maxUnitsPerSide).toBe(50);
 
     expect(sanitizeFormationConfig(undefined).rowCapacities).toEqual({
-      front: 50,
-      middle: 50,
-      back: 50,
+      front: 25,
+      middle: 25,
+      back: 30,
     });
 
     const eightAttackers: Array<{ id: string; classId: MechClassId }> = [

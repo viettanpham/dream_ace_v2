@@ -331,19 +331,31 @@ describe('ShopScreen & SkillView — Shop Stock, WP Market, and Wrapped Tab Icon
     );
     expect(cardsSection?.textContent).toContain('Card Owned');
 
-    // Paid WP refresh deducts SHOP_STOCK_CONFIG.wpRefreshCostWp (25 WP)
+    // Free WP refresh (#1..#10 cost 0 WP, show remaining free 10/10 -> 9/10)
     const wpRefreshBtn = container!.querySelector(
       '[data-testid="shop-wp-refresh-btn"]'
     ) as HTMLButtonElement;
-    expect(wpRefreshBtn.textContent).toContain(
-      `${SHOP_STOCK_CONFIG.wpRefreshCostWp} WP`
-    );
+    expect(wpRefreshBtn.textContent).toContain('10/10');
     act(() => {
       wpRefreshBtn.click();
     });
-    expect(useGameStore.getState().pilot.warPoints).toBe(
-      300 - SHOP_STOCK_CONFIG.wpRefreshCostWp
-    );
+    expect(useGameStore.getState().pilot.warPoints).toBe(300);
+    expect(useGameStore.getState().pilot.wpShopRefreshCount).toBe(1);
+
+    // At used = 10 (#11), paid WP refresh costs 10 WP and shows 10/30
+    act(() => {
+      useGameStore.setState((s) => ({
+        ...s,
+        pilot: { ...s.pilot, wpShopRefreshCount: 10 },
+      }));
+    });
+    expect(wpRefreshBtn.textContent).toContain('10 WP');
+    expect(wpRefreshBtn.textContent).toContain('10/30');
+    act(() => {
+      wpRefreshBtn.click();
+    });
+    expect(useGameStore.getState().pilot.warPoints).toBe(290);
+    expect(useGameStore.getState().pilot.wpShopRefreshCount).toBe(11);
   });
 
   it('renders icons on all ShopScreen and SkillView tab rows without overflow-x-auto horizontal scrolling', () => {

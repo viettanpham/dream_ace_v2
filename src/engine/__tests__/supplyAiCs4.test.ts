@@ -295,7 +295,7 @@ describe('TASK CS4 — Auto Supplies AI & Modal', () => {
     });
 
     expect(container.querySelector('[data-testid="auto-supplies-section"]')).not.toBeNull();
-    expect(container.querySelector('[data-testid="auto-supplies-hp-input"]')).toBeNull();
+    expect(container.querySelector('[data-testid="auto-supplies-hp-input"]')).not.toBeNull();
 
     const toggle = container.querySelector('[data-testid="auto-supplies-toggle"]') as HTMLButtonElement;
     act(() => {
@@ -303,6 +303,17 @@ describe('TASK CS4 — Auto Supplies AI & Modal', () => {
     });
 
     expect(applySpy).toHaveBeenCalledWith({
+      autoSupplies: {
+        ...DEFAULT_AUTO_SUPPLIES_CONFIG,
+        enabled: false,
+      },
+    });
+
+    act(() => {
+      toggle.click();
+    });
+
+    expect(applySpy).toHaveBeenLastCalledWith({
       autoSupplies: {
         ...DEFAULT_AUTO_SUPPLIES_CONFIG,
         enabled: true,

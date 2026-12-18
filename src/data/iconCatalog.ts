@@ -36,6 +36,7 @@ const VALID_GROUPS = new Set<IconCatalogGroupId>([
   'DB',
   'DT',
   'CC',
+  'IMM',
   'EV',
   'RW',
 ]);
@@ -56,6 +57,7 @@ export const ICON_CATALOG_GROUPS: readonly IconCatalogGroupInfo[] = [
   { id: 'DB', nameVi: 'Debuff chỉ số' },
   { id: 'DT', nameVi: 'Sát thương theo lượt (DoT)' },
   { id: 'CC', nameVi: 'Khống chế & đặc biệt' },
+  { id: 'IMM', nameVi: 'Miễn khống chế' },
   { id: 'EV', nameVi: 'Sự kiện & nhiệm vụ' },
   { id: 'RW', nameVi: 'Phần thưởng & kinh tế' },
 ] as const;
@@ -171,6 +173,8 @@ export function validateIconCatalogRow(raw: unknown): IconCatalogRow {
     );
   }
 
+  const slashOverlay = obj.slashOverlay === true ? true : undefined;
+
   if (hasLayers) {
     const layers = validateLayers(obj.layers, id);
     return {
@@ -181,6 +185,7 @@ export function validateIconCatalogRow(raw: unknown): IconCatalogRow {
       color,
       kind,
       tag,
+      ...(slashOverlay ? { slashOverlay: true } : {}),
     };
   }
 
@@ -193,6 +198,7 @@ export function validateIconCatalogRow(raw: unknown): IconCatalogRow {
     color,
     kind,
     tag,
+    ...(slashOverlay ? { slashOverlay: true } : {}),
   };
 }
 
@@ -269,6 +275,11 @@ export function getCatalog(mods?: readonly IconCatalogModRow[] | null): IconCata
           ? assertValidHexColor(rawMod.color, id, 'color')
           : base.color;
 
+      const nextSlashOverlay =
+        rawMod.slashOverlay !== undefined
+          ? rawMod.slashOverlay === true
+          : base.slashOverlay === true;
+
       if (rawMod.layers !== undefined) {
         const layers = validateLayers(rawMod.layers, id);
         result[existingIdx] = {
@@ -279,6 +290,7 @@ export function getCatalog(mods?: readonly IconCatalogModRow[] | null): IconCata
           color: nextColor,
           kind: base.kind,
           tag: 'mods',
+          ...(nextSlashOverlay ? { slashOverlay: true } : {}),
         };
       } else if (rawMod.symbol !== undefined) {
         const symbol = assertValidSymbol(rawMod.symbol, id, 'symbol');
@@ -290,6 +302,7 @@ export function getCatalog(mods?: readonly IconCatalogModRow[] | null): IconCata
           color: nextColor,
           kind: base.kind,
           tag: 'mods',
+          ...(nextSlashOverlay ? { slashOverlay: true } : {}),
         };
       } else {
         result[existingIdx] = {
@@ -297,6 +310,7 @@ export function getCatalog(mods?: readonly IconCatalogModRow[] | null): IconCata
           nameVi: nextNameVi,
           color: nextColor,
           tag: 'mods',
+          ...(nextSlashOverlay ? { slashOverlay: true } : {}),
         };
       }
     } else {

@@ -5,6 +5,7 @@ import type {
   AdminConfig,
   GearUnit,
   InventoryFilterState,
+  InventorySlotFilter,
   ItemInstance,
   ItemRarity,
   MechClassId,
@@ -122,6 +123,15 @@ export interface InventoryEntryView {
   displayName: string;
 }
 
+export function isConsumableSlotFilter(slot: InventorySlotFilter): boolean {
+  return (
+    slot === 'consumables' ||
+    slot === 'supplies' ||
+    slot === 'chests' ||
+    slot === 'cards'
+  );
+}
+
 /**
  * Pure inventory filter + sort pipeline.
  */
@@ -143,7 +153,7 @@ export function filterAndSortInventory(
     const item = inventory[idx];
     if (
       filter.slot !== 'all' &&
-      filter.slot !== 'consumables' &&
+      !isConsumableSlotFilter(filter.slot) &&
       item.slot !== filter.slot
     ) {
       continue;

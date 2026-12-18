@@ -15,6 +15,8 @@ import type {
   Language,
   MechClassId,
 } from '../types/game';
+import { useGameStore } from '../store/useGameStore';
+import { getBannerBackground } from '../utils/bannerStyle';
 import { ErrorBoundary } from './ErrorBoundary';
 
 type TranslateFn = (
@@ -34,15 +36,23 @@ export function AutoRepeatToast({
   t,
   onClearToast,
 }: AutoRepeatToastProps) {
+  const bannerOpacityPct = useGameStore(
+    (s) => s.adminConfig?.ui?.bannerOpacityPct
+  );
+  const bgRgb = toast.outcome === 'victory' ? '11, 24, 20' : '27, 19, 11';
+
   return (
     <div
       role="status"
       aria-live="polite"
       data-testid="battle-loop-toast"
+      style={{
+        backgroundColor: getBannerBackground(bannerOpacityPct, bgRgb),
+      }}
       className={`fixed top-14 left-1/2 -translate-x-1/2 z-50 w-[min(94vw,480px)] rounded-lg border px-3 py-2 shadow-2xl flex items-center justify-between gap-2 text-[12px] font-medium backdrop-blur-sm ${
         toast.outcome === 'victory'
-          ? 'border-emerald-400/70 bg-[#0B1814]/95 text-emerald-100'
-          : 'border-amber-400/70 bg-[#1B130B]/95 text-amber-100'
+          ? 'border-emerald-400/70 text-emerald-100'
+          : 'border-amber-400/70 text-amber-100'
       }`}
     >
       <div className="flex items-center gap-2 min-w-0">

@@ -69,11 +69,17 @@ describe('TASK ST-A2 — Lidar auto & NPC Support step-2 rule', () => {
       isPlayer: false,
       statuses: [{ type: 'stealth', turnsRemaining: 2 }],
     });
-    const actor60 = makeUnit('p1', 'ally', { sp: 60 });
-    const actor40 = makeUnit('p1', 'ally', { sp: 40 });
+    const actor60 = makeUnit('p1', 'ally', {
+      sp: 180,
+      derived: { ...makeUnit('tmp', 'ally').derived, maxSp: 300 },
+    });
+    const actor40 = makeUnit('p1', 'ally', {
+      sp: 120,
+      derived: { ...makeUnit('tmp', 'ally').derived, maxSp: 300 },
+    });
     const actor30LowReserve = makeUnit('p1', 'ally', {
-      sp: 30,
-      derived: { ...makeUnit('tmp', 'ally').derived, maxSp: 60 },
+      sp: 90,
+      derived: { ...makeUnit('tmp', 'ally').derived, maxSp: 180 },
     });
 
     expect(
@@ -94,7 +100,7 @@ describe('TASK ST-A2 — Lidar auto & NPC Support step-2 rule', () => {
       )
     ).toBe(false);
 
-    // 30/60 = 50% SP, but 30 - 20 = 10 < 14 (sup_nanite_mend SP cost)
+    // 90/180 = 50% SP, but 90 - 60 = 30 < 42 (sup_nanite_mend SP cost under spCostMult=3)
     expect(
       pickLidarCast(
         [actor30LowReserve, stealthedEnemy],

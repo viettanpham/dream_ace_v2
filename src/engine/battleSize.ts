@@ -20,7 +20,7 @@ import type {
 export const MIN_UNITS_PER_SIDE = 1;
 export const MAX_UNITS_PER_SIDE_CEILING = 50;
 export const DEFAULT_MAX_UNITS_PER_SIDE = 50;
-export const DEFAULT_REWARD_SOFT_CAP_UNITS = 16;
+export const DEFAULT_REWARD_SOFT_CAP_UNITS = 50;
 export const WIDE_SIZE_MAX_RATIO = 1.5;
 
 export const DEFAULT_SIZE_WEIGHTS: Readonly<Record<number, number>> = {
@@ -666,6 +666,16 @@ export const REINFORCEMENT_BASE_TYPES: readonly BaseType[] = [
   'outpost',
   'colony',
   'relay',
+  'logistics_hub',
+  'transit_station',
+  'mining_station',
+  'research_station',
+  'habitat_station',
+  'hightech_station',
+  'trade_station',
+  'gate_station',
+  'fire_platform',
+  'medical_station',
 ] as const;
 
 export const DEFAULT_REINFORCEMENTS_CONFIG: ReinforcementsConfig = {
@@ -677,6 +687,16 @@ export const DEFAULT_REINFORCEMENTS_CONFIG: ReinforcementsConfig = {
     outpost: { min: 1, max: 4 },
     colony: { min: 1, max: 4 },
     relay: { min: 1, max: 4 },
+    logistics_hub: { min: 1, max: 4 },
+    transit_station: { min: 1, max: 4 },
+    mining_station: { min: 1, max: 4 },
+    research_station: { min: 1, max: 4 },
+    habitat_station: { min: 1, max: 4 },
+    hightech_station: { min: 1, max: 4 },
+    trade_station: { min: 1, max: 4 },
+    gate_station: { min: 1, max: 4 },
+    fire_platform: { min: 1, max: 4 },
+    medical_station: { min: 1, max: 4 },
   },
 };
 

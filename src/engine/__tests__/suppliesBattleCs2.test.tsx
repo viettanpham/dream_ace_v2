@@ -303,12 +303,12 @@ describe('TASK CS2 — Battle Supply Use, Cooldowns, Stock & Sheet', () => {
       );
     });
 
-    expect(container.textContent).toContain('Dùng 0/1 lượt này');
-    expect(container.textContent).toContain('x5');
-    expect(container.textContent).toContain('0/10 trận');
-    expect(container.textContent).toContain('Ô trống — chọn ở GEAR > Túi vật tư');
+    expect(document.body.textContent).toContain('Dùng 0/1 lượt này');
+    expect(document.body.textContent).toContain('x5');
+    expect(document.body.textContent).toContain('0/10 trận');
+    expect(document.body.textContent).toContain('Ô trống — chọn ở GEAR > Túi vật tư');
 
-    const useBtn = container.querySelector<HTMLButtonElement>(
+    const useBtn = document.body.querySelector<HTMLButtonElement>(
       '[data-testid="supply-use-btn-sup_hp_t2"]'
     );
     expect(useBtn).not.toBeNull();
@@ -334,8 +334,8 @@ describe('TASK CS2 — Battle Supply Use, Cooldowns, Stock & Sheet', () => {
         })
       );
     });
-    expect(container.textContent).toContain('Chưa mang vật tư');
-    expect(container.textContent).toContain('Ô trống — chọn ở GEAR > Túi vật tư');
+    expect(document.body.textContent).toContain('Chưa mang vật tư');
+    expect(document.body.textContent).toContain('Ô trống — chọn ở GEAR > Túi vật tư');
 
     // BattleScreen badge count visible when > 0, hidden when 0
     act(() => {

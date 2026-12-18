@@ -1,5 +1,6 @@
 import { SKILLS_LIST } from '../data/skills';
 import type { CombatUnit, ShieldRegenConfig, StatusEffectType } from '../types/game';
+import { getUnitAdmiralRoundMods } from './admirals';
 import { getStatusStatModifier } from './statusEngine';
 
 export const DEFAULT_SHIELD_REGEN_CONFIG: ShieldRegenConfig = {
@@ -120,7 +121,8 @@ export function computeShieldRegenPct(
 
 export function computeShieldRegen(
   unit: CombatUnit,
-  cfg?: ShieldRegenConfig | null
+  cfg?: ShieldRegenConfig | null,
+  round = 1
 ): ShieldRegenResult {
   const resolved = cfg ?? DEFAULT_SHIELD_REGEN_CONFIG;
   const maxShield = unit.derived?.maxShield ?? 0;
@@ -153,9 +155,16 @@ export function computeShieldRegen(
     resolved,
     (unit.derived?.shieldRegenPctAdd ?? 0) + statusRegenAdd
   );
+  const admShieldRegenPct = getUnitAdmiralRoundMods(unit, round, true, {
+    dynamicOnly: true,
+  }).shieldRegenPct;
+  const admMult = Math.max(0, 1 + admShieldRegenPct / 100);
   const base = Math.round((maxShield * regenPct) / 100);
   const room = Math.max(0, maxShield - Math.max(0, unit.shield));
-  const amount = Math.min(room, Math.max(0, Math.round((base * multPct) / 100)));
+  const amount = Math.min(
+    room,
+    Math.max(0, Math.round(((base * multPct) / 100) * admMult))
+  );
 
   return { amount, multPct, hits, reason };
 }

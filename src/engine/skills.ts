@@ -160,7 +160,10 @@ export function getSkillWpLearnOrUpgradeCost(
   const creditCost = getSkillLearnOrUpgradeCost(skill, targetSkillLevel);
   const wpFactor = sanitizeSkillWpCostFactor(admin?.skillWpCostFactor);
   const cardMult = sanitizeSkillCardPriceMult(admin?.skillCardPriceMult);
-  return Math.max(1, Math.ceil(creditCost * wpFactor * cardMult));
+  const raw = creditCost * wpFactor * cardMult;
+  return Number.isFinite(raw)
+    ? Math.min(Number.MAX_SAFE_INTEGER, Math.max(1, Math.ceil(raw)))
+    : Number.MAX_SAFE_INTEGER;
 }
 
 /**
@@ -799,8 +802,13 @@ export function getEffectiveSpCost(
   );
   if (isToggleActive) return 0;
   const cfg = sanitizeSpEconomyConfig(admin?.spEconomy);
-  return Math.round(
-    skill.spCost * (1 + cfg.costLevelPct * Math.max(0, unit.level - 1))
+  return Math.max(
+    1,
+    Math.round(
+      skill.spCost *
+        (1 + cfg.costLevelPct * Math.max(0, unit.level - 1)) *
+        cfg.spCostMult
+    )
   );
 }
 

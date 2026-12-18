@@ -335,7 +335,8 @@ describe('TASK S1c-2: Generic skill effect specs & Support skills', () => {
     const sup = makeUnit('p_sup', 'ally', {
       hp: 650,
       shield: 450,
-      sp: 100,
+      sp: 250,
+      derived: { ...makeUnit('tmp', 'ally').derived, maxSp: 250 },
       equippedSkillIds: ['sup_healing_field', 'sup_energize_target'],
       skillLevels: { sup_healing_field: 1, sup_energize_target: 1 },
     });

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { useI18n } from '../i18n';
+import { useGameStore } from '../store/useGameStore';
+import { getBannerBackground } from '../utils/bannerStyle';
 
 export type NoticeTone = 'info' | 'success' | 'warning';
 
@@ -118,25 +120,29 @@ const TONE_STYLES: Record<
   NoticeTone,
   {
     container: string;
+    bgRgb: string;
     actionBtn: string;
     closeBtn: string;
     progressBar: string;
   }
 > = {
   warning: {
-    container: 'border-amber-400/60 bg-amber-500/15 text-amber-100',
+    container: 'border-amber-400/60 text-amber-100',
+    bgRgb: '38, 28, 12',
     actionBtn: 'bg-amber-400 hover:bg-amber-300 text-slate-950',
     closeBtn: 'text-amber-300 hover:text-white',
     progressBar: 'bg-amber-400',
   },
   info: {
-    container: 'border-sky-400/60 bg-sky-500/15 text-sky-100',
+    container: 'border-sky-400/60 text-sky-100',
+    bgRgb: '12, 32, 48',
     actionBtn: 'bg-sky-400 hover:bg-sky-300 text-slate-950',
     closeBtn: 'text-sky-300 hover:text-white',
     progressBar: 'bg-sky-400',
   },
   success: {
-    container: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-200',
+    container: 'border-emerald-500/40 text-emerald-200',
+    bgRgb: '12, 36, 26',
     actionBtn: 'bg-emerald-400 hover:bg-emerald-300 text-slate-950',
     closeBtn: 'text-emerald-300 hover:text-white',
     progressBar: 'bg-emerald-400',
@@ -152,6 +158,9 @@ export function Notice({
   testId,
 }: NoticeProps) {
   const { t } = useI18n();
+  const bannerOpacityPct = useGameStore(
+    (s) => s.adminConfig?.ui?.bannerOpacityPct
+  );
   const styles = TONE_STYLES[tone];
 
   const pauseReasonsRef = useRef({
@@ -209,6 +218,9 @@ export function Notice({
       onTouchCancel={() => {
         pauseReasonsRef.current.touch = false;
         syncPauseState();
+      }}
+      style={{
+        backgroundColor: getBannerBackground(bannerOpacityPct, styles.bgRgb),
       }}
       className={`relative h-[44px] w-full overflow-hidden rounded-lg border px-2.5 flex items-center justify-between gap-2 text-xs select-none ${styles.container}`}
     >

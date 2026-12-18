@@ -55,6 +55,8 @@ export const EN_TRANSLATIONS = {
   'sidebar.skill': 'Skill',
   'sidebar.shop': 'Shop',
   'sidebar.map': 'Map',
+  'sidebar.command': 'Command',
+  'sidebar.library': 'Library',
 
   // Title / Pilot Creation
   'title.savedPilot': 'Saved Pilot:',
@@ -99,14 +101,20 @@ export const EN_TRANSLATIONS = {
   'garage.selectedGear': 'Selected',
   'garage.buyGear': 'Buy Gear ({cost} CR)',
   'garage.needMoreCr': 'Need {cost} CR',
+  'garage.activeGearLine': 'Active GEAR: {name} · Lv {level}',
+  'garage.changeGearHint': 'Switch GEAR in GEAR menu',
+  'garage.detailToggleOpen': 'Details',
+  'garage.detailToggleClose': 'Hide',
   'garage.record': 'Record: {won}W / {fought}F',
   'garage.unspentPts': '+{count} Unspent Pts',
   'garage.statsSection': 'Stat Allocation — {gear} [Lv.{level}]',
 
   // Gear Wireframe View
+  'gear.chooserTitle': 'GEAR Roster ({owned}/{total})',
   'gear.slotsHeading': 'Equipment Slots',
   'gear.statsHeading': 'Stats',
   'gear.gridHeading': 'Cargo box',
+  'gear.boxAlmostFull': 'Cargo box nearly full',
   'gear.detailHeading': 'Details & Stat Comparison',
   'gear.emptyDetailTitle': 'Select a ship part to inspect',
   'gear.emptyDetailDesc':
@@ -131,6 +139,19 @@ export const EN_TRANSLATIONS = {
   'gear.swapEmptyList': 'No matching equipment in cargo',
   'gear.emptySlotDetailTitle': 'Empty Slot: {slot}',
   'gear.emptySlotDetailDesc': 'Pick a matching module from cargo to equip in {slot}.',
+  'gear.compare.equippedHeader': 'Equipped: {name}',
+  'gear.compare.equippedEmpty': 'Equipped: Empty slot',
+  'gear.compare.viewedHeader': 'Viewing: {name}',
+  'gear.compare.refShopPrice': 'Ref. shop price: {price} CR',
+  'gear.compare.colStat': 'Stat',
+  'gear.compare.colEquipped': 'Equipped',
+  'gear.compare.colViewed': 'Viewing',
+  'gear.compare.colDiff': 'Diff',
+  'gear.compare.better': '▲ +{delta} · better',
+  'gear.compare.worse': '▼ −{delta} · worse',
+  'gear.compare.lost': '○ lost if swapped',
+  'gear.compare.new': '● new',
+  'gear.compare.same': '=',
 
   // Item Traits
   'trait.crit': '+{val}% Crit',
@@ -388,7 +409,7 @@ export const EN_TRANSLATIONS = {
     'Overclocks bomb bay guidance, increasing Skill damage by +30% for 3 turns.',
   'skill.str_deadeye_link.name': 'Deadeye Telemetry',
   'skill.str_deadeye_link.desc':
-    'Locks predictive fire-control: your next 2 attacks cannot be dodged.',
+    'Locks predictive fire-control: the commander\'s next 2 attacks cannot be dodged.',
   'skill.str_viper_sweep.name': 'Viper Strafe Run',
   'skill.str_viper_sweep.desc':
     'Sweeps across up to 3 enemy craft, dealing 60% damage to each target.',
@@ -562,7 +583,7 @@ export const EN_TRANSLATIONS = {
     'Increases Damage by +15% for all allies for 3 turns.',
   'skill.int_ion_net.name': 'Ion Net',
   'skill.int_ion_net.desc':
-    'Deals 70% damage and Silences the target for 1 turn.',
+    'Deals 70% damage and Stuns the target for 1 turn (loses next turn).',
   'skill.int_slow_pulse.name': 'Slow Pulse',
   'skill.int_slow_pulse.desc':
     'Slows all enemies by -30% Speed for 2 turns.',
@@ -622,6 +643,8 @@ export const EN_TRANSLATIONS = {
   'slot.module': 'Module',
   'slot.extender': 'Extender {n}',
   'slot.lockedSoon': 'Soon',
+  'slot.emptyShort': 'Empty',
+  'slot.extCollapsedSoon': 'Ext 1-5 · Soon',
   'slotShort.main_weapon': 'MAIN',
   'slotShort.sub_weapon': 'SUB',
   'slotShort.armor': 'HULL',
@@ -714,12 +737,12 @@ export const EN_TRANSLATIONS = {
   // Battle Screen
   'battle.round': 'Round {round}',
   'battle.turnOrder': 'Turn Order (Speed)',
-  'battle.youSuffix': '{name} (You)',
+  'battle.youSuffix': '{name} (Commander)',
   'battle.alliedWing': 'Allied Wing',
   'battle.operational': '{alive} / {total} Active',
   'battle.hostileWing': 'Hostile Wing · {sector}',
   'battle.activeCount': '{alive} / {total} Hostiles',
-  'battle.yourTurn': 'Your Turn — Lock target and choose command or skill',
+  'battle.yourTurn': 'Commander Turn — Lock target and choose command or skill',
   'battle.chargingTurn': 'Solar Capacitor charged — Auto-firing...',
   'battle.concluded': 'Engagement Concluded',
   'battle.aiTurn': 'AI Acting:',
@@ -784,6 +807,10 @@ export const EN_TRANSLATIONS = {
   'summary.supplyDropLine': 'Supply received: {name} x{qty}',
   'summary.supplyDropLostOnlyLine': 'Supply storage full, lost {name} x{lost}',
   'summary.supplyDropOverflow': ' (bag full, lost {lost})',
+  'summary.baseFundLine':
+    'Base {base} received +{cr} CR · +{wp} WP · nation tax +{taxCr} CR · +{taxWp} WP',
+  'summary.baseFundNationOnlyLine': 'Nation received +{cr} CR · +{wp} WP',
+  'summary.baseFundCappedSuffix': ' · monthly cap reached',
   'summary.battlesToNext': '~{count} wins to Lv.{next}',
   'summary.maxLevelReached': 'Max Level (Lv.{level})',
   'summary.sectorUnlocked': 'Unlocked Sector: {sector}',
@@ -794,12 +821,24 @@ export const EN_TRANSLATIONS = {
   'summary.nextSortie': 'Next Sortie',
 
   // Combat Log Templates
+  'log.cloakedShip': 'Cloaked ship',
   'log.battleStart':
     'Engagement started at {sector} ({difficulty}). Turn order sorted by Speed.',
+  'log.baseDefenseBonus': '{base}: holder {details}',
+  'log.baseDefenseBonus.def': 'DEF {pct}%',
+  'log.baseDefenseBonus.shield': 'shield {pct}%',
+  'log.baseBuffs': '{base}: {details}',
+  'log.tangVien': '{base}: {side} Reinforcements x{stacks} (+{added} GEAR)',
+  'log.tangVienTrimmed':
+    '{base}: {side} Reinforcements x{stacks} (+{added} GEAR, {trimmed} trimmed by battle ceiling)',
   'log.defenderReinforcements': 'Defender reinforcements: +{n} ships ({side})',
+  'log.enemyThreat': 'Enemy reinforcements: {details}',
+  'log.enemyThreat.ships': '{from} → {to} ships',
+  'log.enemyThreat.gear': 'GEAR {gear}',
   'log.reinforcementSide.enemy': 'enemy side',
   'log.reinforcementSide.ally': 'allied side',
   'log.activeEvent': 'Active event: {name} ({summary})',
+  'log.battleEventsApplied': 'Active battle events: {summary}',
   'log.sectorSupply': 'Area supplies: {n}%',
   'log.npcBuffCards': '{actor} uses buff cards: {cards}',
   'log.enragePhaseActivated': 'Round {round}: {phase} activated',
@@ -852,6 +891,11 @@ export const EN_TRANSLATIONS = {
   'log.baseSiegeHpDamaged':
     'Base {sector}: Shield 0, HP {hpBefore} -> {hpAfter}',
   'log.baseSiegeCaptured': 'Base captured: {sector}!',
+  'log.capitalDefenseStart': 'Capital {capital} · {steps}',
+  'log.capitalSkillCast':
+    'Capital {capital}: [{skill}] deals {damage} damage to {targets} targets',
+  'log.guardianOverlordMode': '{actor} activates {mode} — {text}',
+  'log.guardianRewardSkipped': 'Reward {item} is not in the game yet — skipped',
   'log.buffApplied': '{actor} activated {skill} (-{spCost} SP).',
   'log.stanceToggle': '{actor} switched {skill} {state}.',
   'log.charging': '{actor} begins charging {skill} — impact imminent next turn!',
@@ -889,7 +933,7 @@ export const EN_TRANSLATIONS = {
   'auto.tacticsBtn': 'Auto Tactics',
   'auto.tacticsTitle': 'Auto Tactics · {gear}',
   'auto.tacticsSubtitle':
-    'Rules run top to bottom on your turn. First matching usable rule fires; fallback attacks lowest-HP enemy.',
+    'Rules run top to bottom on the commander\'s turn. First matching usable rule fires; fallback attacks lowest-HP enemy.',
   'auto.rulesCount': '{count} / {max} Rules',
   'auto.addRule': 'Add Rule',
   'auto.emptyRules':
@@ -917,7 +961,7 @@ export const EN_TRANSLATIONS = {
   'auto.safetyAutoRetreat': 'Auto-retreat if my HP <',
   'auto.pausedNotice': 'Auto paused: {reason}',
   'auto.autoTurnRunning': 'AUTO active — evaluating {gear} tactics...',
-  'auto.manualPendingNote': 'Manual takes effect on your next turn.',
+  'auto.manualPendingNote': 'Manual takes effect on the commander\'s next turn.',
   'auto.repeatLabel': 'Repeat',
   'auto.repeat1': '1x',
   'auto.repeat5': '5x',
@@ -1081,6 +1125,8 @@ export const EN_TRANSLATIONS = {
   'stats.teamAlly': 'Allied Wing',
   'stats.teamEnemy': 'Hostile Fleet',
   'stats.damageDealt': 'Damage Dealt',
+  'stats.inclDot': 'incl. DoT: {n}',
+  'stats.dotUnknownSource': 'DoT, unknown source: {n}',
   'stats.damageTaken': 'Damage Taken',
   'stats.hpDamage': 'HP DMG',
   'stats.shieldAbsorbed': 'Shield Absorbed',
@@ -1241,6 +1287,48 @@ export const EN_TRANSLATIONS = {
   'map.baseType.fortress': 'Fortress (6v6)',
   'map.baseType.shipyard': 'Shipyard (6v6)',
   'map.baseType.capital': 'Capital (8v8 + Boss)',
+  'map.baseType.logistics_hub': 'Logistics Hub (6v6)',
+  'map.baseType.transit_station': 'Transit Station (4v4)',
+  'map.baseType.mining_station': 'Mining Station (4v4)',
+  'map.baseType.research_station': 'Research Station (4v4)',
+  'map.baseType.habitat_station': 'Habitat Station (4v4)',
+  'map.baseType.hightech_station': 'High-Tech Station (6v6)',
+  'map.baseType.trade_station': 'Trade Station (4v4)',
+  'map.baseType.gate_station': 'Space Gate (6v6)',
+  'map.baseType.fire_platform': 'Fire Platform (6v6)',
+  'map.baseType.medical_station': 'Medical Station (4v4)',
+  'map.baseTypeDesc.outpost':
+    'Outer watch outpost that detects early incursions and sustains border patrols.',
+  'map.baseTypeDesc.colony':
+    'Civilian colony with residential sectors and steady production infrastructure requiring regular defense.',
+  'map.baseTypeDesc.relay':
+    'Relay station maintaining tactical communications and extending radar coverage across the sector.',
+  'map.baseTypeDesc.fortress':
+    'Heavily fortified bastion guarding a key junction with layered defenses and heavy firepower.',
+  'map.baseTypeDesc.shipyard':
+    'Mecha fabrication and repair yard providing frontline maintenance capacity for extended campaigns.',
+  'map.baseTypeDesc.capital':
+    'Command capital coordinating regional logistics, national policy, and core fleet operations.',
+  'map.baseTypeDesc.logistics_hub':
+    'Logistics hub stockpiling supplies and ordnance while routing convoys to neighboring bases.',
+  'map.baseTypeDesc.transit_station':
+    'Transit station streamlining fleet movement and refueling squadrons along the corridor.',
+  'map.baseTypeDesc.mining_station':
+    'Mining station extracting rare ores from nearby belts to feed defense industry production.',
+  'map.baseTypeDesc.research_station':
+    'Research station developing mecha systems, sensor suites, and combat equipment upgrades.',
+  'map.baseTypeDesc.habitat_station':
+    'Orbital habitat station supporting civilian population growth and reserve manpower.',
+  'map.baseTypeDesc.hightech_station':
+    'High-tech station manufacturing precision components and control cores for combat units.',
+  'map.baseTypeDesc.trade_station':
+    'Trade station linking commercial lanes and generating steady credit revenue for the sector.',
+  'map.baseTypeDesc.gate_station':
+    'Space gate anchoring long-range jump corridors and serving as a strategic regional gateway.',
+  'map.baseTypeDesc.fire_platform':
+    'Orbital fire platform mounting point-defense batteries and interceptors to deny approach lanes.',
+  'map.baseTypeDesc.medical_station':
+    'Medical station treating injured pilots and accelerating crew recovery after engagements.',
   'map.faction.allied': 'Allied',
   'map.faction.hostile': 'Hostile',
   'map.faction.neutral': 'Neutral',
@@ -1262,7 +1350,15 @@ export const EN_TRANSLATIONS = {
   'map.legendPirates': 'Pirates',
   'map.pirateBadgeTitle': 'Pirates {size}v{size} · {months} mo left',
   'map.nodeChipContested': 'Contested',
+  'map.statusBadge.pirate': 'Pirates',
+  'map.statusBadge.contested': 'Contested',
+  'map.statusBadge.underAttack': 'Raid',
+  'map.statusBadge.notAdjacent': 'Not adjacent',
   'map.garrisonTitle': 'Stationed Fleet (Garrison)',
+  'map.baseForcesTitle': 'Base forces',
+  'map.baseForces.enemyExact': '{n} GEAR (by intel)',
+  'map.baseForces.enemyApprox': '~{n} GEAR (by intel)',
+  'map.baseForces.enemyUnknown': 'Enemy ? (by intel)',
   'map.incomeTitle': 'Monthly Income & Status',
   'map.incomeZeroDamaged': '0 CR / 0 WP — Base is Damaged. Repair required.',
   'map.incomeZeroHostile': 'Capture this base to claim monthly income.',
@@ -1291,11 +1387,21 @@ export const EN_TRANSLATIONS = {
   'map.defendBtn': 'Defend Base ({size}v{size})',
   'map.assaultBtn': 'Assault Base ({size}v{size})',
   'map.patrolBtn': 'Patrol Sortie ({size}v{size})',
+  'map.forcePairSummary': 'Ally {ally} · Enemy {enemy}',
+  'map.defendBtnForces': 'Defend Base (Ally {ally} · Enemy {enemy})',
+  'map.assaultBtnForces': 'Assault Base (Ally {ally} · Enemy {enemy})',
+  'map.patrolBtnForces': 'Patrol Sortie (Ally {ally} · Enemy {enemy})',
   'map.briefingOptionsTitle': 'Available Battles',
   'map.optionLabel.assault': 'Assault {size}v{size}',
   'map.optionLabel.defend': 'Defend {size}v{size}',
   'map.optionLabel.patrol': 'Patrol {size}v{size}',
   'map.optionLabel.event': 'Event {size}v{size}',
+  'map.optionLabelForces.assault': 'Assault (Ally {ally} · Enemy {enemy})',
+  'map.optionLabelForces.defend': 'Defend (Ally {ally} · Enemy {enemy})',
+  'map.optionLabelForces.patrol': 'Patrol (Ally {ally} · Enemy {enemy})',
+  'map.optionLabelForces.event': 'Event (Ally {ally} · Enemy {enemy})',
+  'map.optionLabelForces.mission': 'Mission (Ally {ally} · Enemy {enemy})',
+  'map.enemyUnknownLabel': 'Enemy ?',
   'map.battle.pirates': 'Clear Pirates',
   'map.briefingReason.notFrontline':
     'Not adjacent to allied territory — capture an adjacent base first',
@@ -1353,6 +1459,9 @@ export const EN_TRANSLATIONS = {
   'inv.searchPlaceholder': 'Search items by name...',
   'inv.tabAll': 'All',
   'inv.tabConsumables': 'Consumables',
+  'inv.tabSupplies': 'Supplies',
+  'inv.tabChests': 'Chests',
+  'inv.tabCardsVouchers': 'Cards & vouchers',
   'inv.filtersBtn': 'Filters',
   'inv.filtersReset': 'Reset filters',
   'inv.filterRarity': 'Rarity',
@@ -1416,8 +1525,16 @@ export const EN_TRANSLATIONS = {
   'inv.showingCount': 'Showing {shown} / {total} items',
   'inv.noMatch': 'No items match current search & filters.',
   'inv.enchantBonusReady': 'Enchant Stone ready: +{pct}% success on next attempt',
+  'inv.enchantBonusTag': 'Stone +{pct}%',
   'inv.expBoostActive': 'EXP Boost active: +50% EXP ({battles} battle(s) left)',
+  'inv.expBoostTag': 'EXP ×{battles}',
   'inv.consumablesEmpty': 'No consumables yet. Purchase Crates, Enchant Stones, Respec Tokens, or EXP Boosts in the War Point Market.',
+  'inv.suppliesEmpty': 'No supplies yet.',
+  'inv.chestsEmpty': 'No chests or crates yet.',
+  'inv.supplyGroupHp': 'Repair Kits',
+  'inv.supplyGroupSp': 'SP Energy Packs',
+  'inv.supplyGroupShield': 'Shields',
+  'inv.supplyGroupOther': 'Other',
   'inv.consumableUseBtn': 'Use',
   'inv.consumableOpenBtn': 'Open Crate',
   'inv.consumableOpenItemBtn': 'Open',
@@ -1426,7 +1543,7 @@ export const EN_TRANSLATIONS = {
   'inv.consumableSupplyCrateFeedback': 'Received: {items}',
   'inv.consumableSupplyCrateLostPart': ' (storage full, lost: {lostItems})',
   'inv.consumableSupplyCrateEmpty': 'Supply crate yielded no eligible supplies.',
-  'inv.consumableSkillChestAllOwned': 'You already own all cards of this kind.',
+  'inv.consumableSkillChestAllOwned': 'The commander already owns all cards of this kind.',
   'inv.consumableSkillChestFeedback': 'Received card: {skill} ({kind})',
   'inv.consumableSkillChestKindActive': 'Active',
   'inv.consumableSkillChestKindPassive': 'Passive',
@@ -1435,8 +1552,11 @@ export const EN_TRANSLATIONS = {
   'inv.consumableExpFeedback': 'EXP Boost activated (+50% EXP for {battles} battles).',
   'inv.consumableUseFailed': 'Cannot use this consumable right now.',
   'inv.supplyAddToBagBtn': 'Put in Supply Bag',
+  'inv.supplyAddBagShort': '+ Bag',
   'inv.supplyInBagLabel': 'In Bag',
   'inv.supplySellOneBtn': 'Sell',
+  'bag.collapseAll': 'Collapse all',
+  'bag.expandAll': 'Expand all',
   'inv.supplyBagFullNotice': 'Supply bag is full ({max} slots).',
   'inv.supplyBagDuplicateFamilyNotice': 'Supply bag already holds a supply of this family.',
   'inv.supplyAddedToBagNotice': 'Added {name} to Supply Bag.',
@@ -1595,7 +1715,7 @@ export const EN_TRANSLATIONS = {
   'qs.noMatchHint': 'No unprotected items match all selected filters.',
   'qs.confirmBtn': 'Sell {count} items (+{credits} CR)',
   'qs.confirmTitle': 'Confirm Quick Sell',
-  'qs.confirmPrompt': 'Sell {count} selected items for +{credits} CR? You will have 5 seconds to undo.',
+  'qs.confirmPrompt': 'Sell {count} selected items for +{credits} CR? Undo is available for 5 seconds.',
   'qs.confirmExecute': 'Confirm Sell',
   'qs.cancelBtn': 'Cancel',
   'qs.undoToast': 'Quick-sold {count} parts (+{credits} CR).',
@@ -1615,7 +1735,9 @@ export const EN_TRANSLATIONS = {
   'shop.tabWpShort': 'WP ({count})',
   'shop.wpRotatingTitle': 'Rotating War Point Offers',
   'shop.wpRotatingDesc': 'Random 3–10 tactical crates & consumables. Restocks after battles, monthly, or via manual WP refresh.',
-  'shop.wpRefreshBtn': 'Refresh ({cost} WP)',
+  'shop.wpRefreshFreeBtn': 'Refresh (free {left}/{free})',
+  'shop.wpRefreshBtn': 'Refresh ({cost} WP) · {used}/{max}',
+  'shop.wpRefreshExhausted': 'Out of refreshes ({max}/{max})',
   'shop.wpRefreshedMsg': 'War Point Market refreshed with new rotating offers!',
   'shop.wpOpeningCardsTitle': 'Class Skill Opening Cards',
   'shop.wpOpeningCardsEmpty': 'No skill cards available today. New cards may appear after each battle.',
@@ -1635,9 +1757,47 @@ export const EN_TRANSLATIONS = {
   'admin.tab.shop': 'Shop',
   'admin.tab.skills': 'Skills',
   'admin.tab.battle': 'Battle',
+  'admin.tab.display': 'Effects & display',
   'admin.tab.campaign': 'Campaign',
+  'admin.tab.baselife': 'Bases',
+  'admin.tab.nation': 'Nation',
   'admin.tab.formation': 'Formation',
   'admin.tab.system': 'System',
+  'admin.group.battle-rules': 'Battle Rules',
+  'admin.group.battle-resources': 'Battle Resources',
+  'admin.group.battle-rewards': 'Rewards & Penalties',
+  'admin.group.battle-npc': 'NPC',
+  'admin.group.skill-editor': 'Skill Editor',
+  'admin.group.skill-slots': 'Skill Slots & Tiers',
+  'admin.group.shop-goods': 'Goods & Pricing',
+  'admin.group.shop-supply': 'Supplies',
+  'admin.group.shop-cards': 'Cards & Vouchers',
+  'admin.group.world': 'World',
+  'admin.group.world-bases': 'Bases & Skirmishes',
+  'admin.group.baselife-switches': 'Switches & Updates',
+  'admin.group.baselife-tiers': 'Base Tiers',
+  'admin.group.baselife-population': 'Population',
+  'admin.group.baselife-security': 'Security & Clashes',
+  'admin.group.baselife-garrison': 'Garrison & Reinforcements',
+  'admin.group.baselife-economy': 'Supply & Economy',
+  'admin.group.baselife-buildings': 'Buildings & Traits',
+  'admin.group.nation-switches': 'Switches',
+  'admin.group.nation-managers': 'Managers & HR',
+  'admin.group.nation-inbox': 'Treasury & Inbox',
+  'admin.group.nation-policies': 'Policies & Council',
+  'admin.group.nation-enemy': 'Enemy Faction',
+  'admin.group.nation-fund': 'Battle Rewards & WP Exchange',
+  'admin.group.display': 'Effects & Display',
+  'admin.group.tools': 'Test Tools',
+  'admin.group.system': 'System',
+  'admin.group.pilot': 'Pilot & Gear',
+  'admin.group.items': 'Items',
+  'admin.group.starter': 'Starter Set',
+  'admin.group.formation': 'Formation',
+  'admin.group.count': '{count} items',
+  'admin.search.placeholder': 'Search sections… (e.g. shield, price, popup)',
+  'admin.search.empty': 'No matching sections',
+  'admin.search.clear': 'Clear search',
   'admin.targetGear': 'Target Gear',
   'admin.itemsReqLevel': 'Req. Level',
   'admin.itemsRollQuality': 'Roll Quality (%)',
@@ -1671,8 +1831,8 @@ export const EN_TRANSLATIONS = {
   'admin.skillsUnlockAllLv1': 'Unlock All Skills (Lv1)',
   'admin.skillsGrantCards': 'Grant All Opening Cards',
   'admin.skillsResetCd': 'Reset Battle Cooldowns & SP',
-  'admin.skillMaxLevel': 'Max Skill Level (1–20)',
-  'admin.skillMaxLevelExample': 'Skills scale up to Lv{max}; upgrading to Lv{max} costs {cost} Credits',
+  'admin.skillMaxLevel': 'Max Skill Level',
+  'admin.skillMaxLevelExample': 'Max level {max}: skills can be learned up to Lv.{max}',
   'admin.passiveScaleAfter5': 'Passive Scale > Lv5 (0–1)',
   'admin.passiveScaleAfter5Example': 'Passive +5%/lv: Lv5 = 25%, Lv10 = {value}%',
   'admin.restorePctCap': 'Heal/Shield % Cap (0.1–1)',
@@ -1690,7 +1850,7 @@ export const EN_TRANSLATIONS = {
   'admin.activeSlotsExample.initial': 'Example: initial {initial} → Gear Lv.1 has {lv1} slots',
   'admin.activeSlotsExample.everyLevels': 'Example: every {every} Lv → next slot unlocks at Lv.{nextLv}',
   'admin.activeSlotsExample.max': 'Example: max {max} → reaches {cap} slots at Lv.{capLv}',
-  'admin.noticeDurationSec': 'Banner auto-close duration (sec, 0 = stay open)',
+  'admin.noticeDurationSec': 'Notification / banner auto-dismiss time (sec)',
   'admin.boxCapacity': 'Cargo Box Capacity',
   'admin.boxCapacityHint': 'Clamp 20–1000',
   'admin.warehouseCapacity': 'Warehouse Capacity',
@@ -1717,6 +1877,7 @@ export const EN_TRANSLATIONS = {
   'admin.spEconomyNextBattleHint': 'Applies from next battle',
   'admin.spEconomyRegenPerSpirit': 'SP regen / SPIRIT (0–2)',
   'admin.spEconomyCostLevelPct': 'Skill SP cost / level (0–0.1)',
+  'admin.spEconomySpCostMult': 'Skill SP cost multiplier (spCostMult)',
   'admin.spEconomyClassFactor': '{cls} factor (0.1–3)',
   'admin.fluxTransferTitle': 'Flux Transfer (5 levels)',
   'admin.fluxTransferColLevel': 'Lv',
@@ -1825,10 +1986,19 @@ export const EN_TRANSLATIONS = {
   'battle.detailsShow': 'Details',
   'battle.detailsHide': 'Hide details',
   'battle.preBattleSummary': '{region} · {difficulty} · {size}v{size} · ~Lv.{level}',
-  'battle.yourTurnShort': 'Your turn',
+  'battle.alliedIntroSummary': '{baseType} · Lv{level}',
+  'battle.preBattleForceSummary': 'Ally {ally} · Enemy {enemy} · ~Lv.{level}',
+  'battle.yourTurnShort': 'Commander turn',
   'battle.aiTurnShort': '{name} acting',
   'battle.targetShort': 'Target',
   'battle.skillsSheetTitle': 'Active Skills',
+  'battle.radioOpen': 'Radio Channel',
+  'battle.radioTitle': 'Radio Channel – High Command',
+  'battle.radioTab.decisions': 'Decisions',
+  'battle.radioTab.inbox': 'Inbox',
+  'battle.radioTab.log': 'Log',
+  'battle.radioTab.intel': 'Intel',
+  'battle.radioEmptyHistory': 'No inbox history yet.',
 
   // Tactical Battle Radar View (Targeting toast + Collapsible legend)
   'radar.invalidFrontAlive': 'Front row still alive',
@@ -1844,7 +2014,7 @@ export const EN_TRANSLATIONS = {
   'radar.legendExposed': 'Exposed row (targetable)',
   'radar.legendProtected': 'Protected row (dashed)',
   'radar.legendEmpty': 'Empty row',
-  'radar.legendAllyShape': 'Hex / Circle: Player & Allies',
+  'radar.legendAllyShape': 'Hex / Circle: Commander & Allies',
   'radar.legendEnemyShape': 'Diamond / Octagon: Enemy & Boss',
   'radar.legendDown': 'Grey X: Down (untargetable)',
 
@@ -1961,7 +2131,7 @@ export const EN_TRANSLATIONS = {
 
   // G3d: Detailed status values, round-grouped log, player status bar & layout stability
   'battle.playerDestroyed': 'Destroyed',
-  'battle.playerShipLabel': 'Your Ship',
+  'battle.playerShipLabel': 'Commander\'s Ship',
   'log.roundHeader': 'Round {round}',
   'log.roundEntriesCount': '{count} entries',
   'log.spCostTag': '-{cost} SP',
@@ -2097,6 +2267,12 @@ export const EN_TRANSLATIONS = {
   'statusUi.badgeLayoutLabel': 'Badge layout',
   'statusUi.badgeLayoutA': 'A — Arrow bottom-right · Turns bottom-left',
   'statusUi.badgeLayoutB': 'B — Arrow bottom-left · Turns bottom-right',
+  'statusUi.chipSizeLabel': 'Status chip size',
+  'statusUi.chipSizeSmall': 'Small',
+  'statusUi.chipSizeMedium': 'Medium',
+  'statusUi.chipSizeLarge': 'Large',
+  'statusUi.chipSizeExample':
+    'Example: frame {frame} px · icon {glyph} px · text {text} px',
   'statusUi.unitRowsLabel': 'Status rows',
   'statusUi.playerRowsLabel': 'Player status rows',
   'statusUi.phoneRowsNote': 'More rows make pages taller on phone',
@@ -2117,6 +2293,9 @@ export const EN_TRANSLATIONS = {
     'Default badge layout and status area rows when a player has not customized them on this device.',
   'admin.statusDefaultsReset': 'Restore built-in defaults',
   'admin.statusDefaultsBadgeLayout': 'Default badge layout',
+  'admin.statusDefaultsChipSize': 'Default status chip size',
+  'admin.fieldDesc.statusChipSize':
+    'Default status chip size when the commander has not customized it on this device.',
   'admin.statusDefaultsPhoneRows': 'Unit rows (Phone, 1–5)',
   'admin.statusDefaultsDesktopRows': 'Unit rows (Desktop, 1–5)',
   'admin.statusDefaultsPlayerPhoneRows': 'Player rows (Phone, 1–2)',
@@ -2132,6 +2311,43 @@ export const EN_TRANSLATIONS = {
   'admin.cardPopupStartScalePct': 'Card popup start scale (%)',
   'admin.cardPopupEndScalePct': 'Card popup center scale (%)',
   'admin.cardPopupScaleExample': 'Example: {base}px -> {scaled}px (small card: {smallBase}px -> {smallScaled}px)',
+  'admin.cardPopupLanesEnabled': 'Position by type (6 zones)',
+  'admin.cardPopupLanesExample':
+    'Example: On -> {hpLoss} · {buff}; Off -> random center zone.',
+  'admin.cardPopupFlightDirLabel': 'Text flight direction',
+  'admin.cardPopupFlightDirOut': 'From center out',
+  'admin.cardPopupFlightDirOutHint': 'Text spawns from the ship and flies out to its zone',
+  'admin.cardPopupFlightDirIn': 'From edge in',
+  'admin.cardPopupFlightDirInHint': 'Text flies from the card edge into its zone, as before',
+  'admin.cardPopupFlightDirOutExample':
+    'Selected: From center out — HP loss starts at card center and flies to {slot}',
+  'admin.cardPopupFlightDirInExample':
+    'Selected: From edge in — HP loss starts at card edge and flies to {slot}',
+  'admin.cardPopupFlightDirDisabledNote': 'Only active when Position by type is enabled',
+  'admin.cardPopupLaneTableExample':
+    'Example: HP loss -> {hpLoss} · Buff -> {buff}',
+  'admin.cardPopupLaneKind.hpLoss': 'HP loss / Crit',
+  'admin.cardPopupLaneKind.hpGain': 'HP gain',
+  'admin.cardPopupLaneKind.shieldLoss': 'Shield loss',
+  'admin.cardPopupLaneKind.shieldGain': 'Shield gain',
+  'admin.cardPopupLaneKind.buff': 'Buff',
+  'admin.cardPopupLaneKind.debuff': 'Debuff',
+  'admin.cardPopupSlot.z1': 'Zone 1 top-left',
+  'admin.cardPopupSlot.z2': 'Zone 2 center-left',
+  'admin.cardPopupSlot.z3': 'Zone 3 bottom-left',
+  'admin.cardPopupSlot.z4': 'Zone 4 top-right',
+  'admin.cardPopupSlot.z5L': 'Zone 5 left',
+  'admin.cardPopupSlot.z5R': 'Zone 5 right',
+  'admin.cardPopupSlot.z6L': 'Zone 6 left',
+  'admin.cardPopupSlot.z6R': 'Zone 6 right',
+  'admin.cardPopupSlot.random': 'Random (legacy)',
+  'admin.cardPopupFontMinPx': 'Min font size (px, >= 6)',
+  'admin.cardPopupFontNormalPx': 'Normal font size (px, >= 6)',
+  'admin.cardPopupFontMaxPx': 'Max font size (px, >= 6)',
+  'admin.cardPopupFontMinExample': 'Example: <=3% HP loss -> {px}px text',
+  'admin.cardPopupFontNormalExample': 'Example: 10% HP loss / no number -> {px}px text',
+  'admin.cardPopupFontMaxExample': 'Example: 30% HP loss -> {px}px text',
+  'admin.cardPopupResetDefaults': 'Reset to defaults',
   'admin.radarPopupSubtitle':
     'Radar floating labels (reuses flight duration above): start scale %, final scales for small vs crowded battles, and alive-unit threshold.',
   'admin.radarPopupStartScalePct': 'Radar: Start scale (%, 20–300)',
@@ -2437,6 +2653,14 @@ export const EN_TRANSLATIONS = {
   'admin.prestageEnabled': 'Pre-stage gate at battle start (free buffs & wait)',
   'admin.prestageCountdownSec': 'Pre-stage auto-engage countdown (sec)',
   'admin.prestageGroupFromSize': 'Group Pre-stage when side exceeds (GEARs)',
+  'admin.prestageEnemyBagHintLevel': 'Intel level to see enemy supply bag hint',
+  'admin.prestageEnemyBagHintEx': 'Intel Lv.{level}+: shows whether enemy carries supplies',
+  'admin.prestageEnemyBagHintNeverEx': 'Level 4: never show enemy supply bag hint',
+  'admin.prestageEnemyBagCountLevel': 'Intel level to see enemy supply use count',
+  'admin.prestageEnemyBagCountEx': 'Intel Lv.{level}+: shows total supply uses',
+  'admin.prestageEnemyBagCountNeverEx': 'Level 4: never show enemy supply use count',
+  'admin.prestageIntelMovedNote':
+    'Moved to Nation > Enemy Faction > Intel by level',
   'prestage.title': 'Battle Prep',
   'prestage.overviewDesktop': 'Overview: ALLY {ally} GEAR | ENEMY {enemy} GEAR',
   'prestage.overviewPhone': 'Allies {ally} | Enemies {enemy}',
@@ -2456,8 +2680,20 @@ export const EN_TRANSLATIONS = {
   'prestage.supplyFamily.buff': 'Buff',
   'prestage.supplyFamily.utility': 'Utility',
   'prestage.buffsAppliedHeader': 'Pre-battle buffs applied: {count}',
+  'prestage.buffFromCaster': '{buff} (from {caster})',
+  'prestage.activeEventsTitle': 'ACTIVE BATTLE EVENTS',
   'prestage.enemyStatusHidden': '(hidden)',
   'prestage.enemyIntelNone': 'No intel',
+  'prestage.enemyBagTitle': 'Enemy Supply Bag',
+  'prestage.enemyBagEmpty': 'no supplies carried',
+  'prestage.enemyBagRecovery.hp': 'HP',
+  'prestage.enemyBagRecovery.shield': 'Shield',
+  'prestage.enemyBagRecovery.sp': 'SP',
+  'prestage.enemyBagRecovery.other': 'Other',
+  'prestage.enemyBagUsesLeft': '{count} uses left',
+  'prestage.enemyBagHasSupplies': 'carrying supplies',
+  'prestage.enemyBagNone': 'none carried',
+  'prestage.enemyIntelLevelChip': 'Intel Lv.{level}',
   'prestage.confirm': 'Engage',
   'prestage.confirmCountdown': 'Engage ({sec}s)',
   'prestage.cancel': 'Cancel',
@@ -2470,6 +2706,16 @@ export const EN_TRANSLATIONS = {
   'prestage.baseType.fortress': 'Fortress',
   'prestage.baseType.shipyard': 'Shipyard',
   'prestage.baseType.capital': 'Capital',
+  'prestage.baseType.logistics_hub': 'Logistics Hub',
+  'prestage.baseType.transit_station': 'Transit Station',
+  'prestage.baseType.mining_station': 'Mining Station',
+  'prestage.baseType.research_station': 'Research Station',
+  'prestage.baseType.habitat_station': 'Habitat Station',
+  'prestage.baseType.hightech_station': 'High-Tech Station',
+  'prestage.baseType.trade_station': 'Trade Station',
+  'prestage.baseType.gate_station': 'Space Gate',
+  'prestage.baseType.fire_platform': 'Fire Platform',
+  'prestage.baseType.medical_station': 'Medical Station',
   'admin.npcSupplyTitle': 'NPC Supplies & Area Supply',
   'admin.npcSupplyHint': 'Applies from next battle',
   'admin.npcSupplyEnabled': 'Enable NPC battle supplies',
@@ -2738,6 +2984,10 @@ export const EN_TRANSLATIONS = {
     'Auto-engage countdown seconds while waiting in the prep dialog',
   'admin.fieldDesc.prestageGroupFromSize':
     'Group unit rows by ship class when either side reaches this size',
+  'admin.fieldDesc.prestageEnemyBagHintLevel':
+    'Minimum intel level (0–4, 4 = never) to see whether enemies carry supplies',
+  'admin.fieldDesc.prestageEnemyBagCountLevel':
+    'Minimum intel level (0–4, 4 = never) to see total enemy supply uses',
   'admin.fieldDesc.rewardMultiplier':
     'Choose 1x, 2x, 5x, or 10x multiplier for victory rewards',
   'admin.fieldDesc.statusBadgeLayout':
@@ -2882,6 +3132,15 @@ export const EN_TRANSLATIONS = {
   'shop.crateBuyPartialCapNotice':
     'Purchased {qty}× {name} (capped at {cap}, -{cost} {currency}).',
   'shop.crateBuyFailed': 'Could not purchase supply crate.',
+  'shop.valueCardSection': 'EXP / Credit Cards ({count})',
+  'shop.valueCardEmpty': 'No EXP or Credit cards in this stock rotation.',
+  'shop.valueCardKindCredit': 'Credit Card',
+  'shop.valueCardKindExp': 'EXP Card',
+  'shop.valueCardCreditDesc': 'Use from warehouse to gain Credits immediately',
+  'shop.valueCardExpDesc': 'Use from warehouse to grant EXP to a Mech',
+  'shop.valueCardConfirmBuyTitle': 'Confirm Card Purchase',
+  'shop.valueCardBuyNotice': 'Purchased {qty}× {name} (-{cost} {currency}).',
+  'shop.valueCardBuyFailed': 'Could not purchase card.',
 
   // Admin CP — Vouchers (VOUCHER-a)
   'admin.voucher.sectionTitle': 'Voucher',
@@ -2943,6 +3202,63 @@ export const EN_TRANSLATIONS = {
   'admin.voucher.createMaxStockExample': 'Example rolled stock: 1–{max} vouchers',
   'admin.voucher.createSubmit': 'Create voucher',
 
+  // Admin CP — Value Card Shop (CARD-SHOP-1)
+  'admin.valueCardShop.sectionTitle': 'EXP / Credit Card Shop',
+  'admin.valueCardShop.sectionDesc':
+    'Spawn rates, T1–T5 stock ranges, and WP/Credit pricing for EXP & Credit cards',
+  'admin.valueCardShop.headerNote':
+    'Configure instant EXP / Credit card listings in Credit Shop and WP Shop',
+  'admin.valueCardShop.reset': 'Reset Defaults',
+  'admin.valueCardShop.enabled.title': 'Enable Card Shop Listings',
+  'admin.valueCardShop.enabled.hint':
+    'Turning this off hides all EXP / Credit cards from both Credit and WP shops',
+  'admin.valueCardShop.creditShopTitle': 'Credit Shop',
+  'admin.valueCardShop.wpShopTitle': 'WP Shop',
+  'admin.valueCardShop.sellsExp': 'Sell EXP Cards',
+  'admin.valueCardShop.sellsCredit': 'Sell Credit Cards',
+  'admin.valueCardShop.sellsHint':
+    'Credit cards have no Credit price and default to WP Shop only',
+  'admin.valueCardShop.baseRatePct.title': 'Base T1 Rate (%)',
+  'admin.valueCardShop.baseRatePct.hint':
+    'Spawn chance for T1 cards in Credit Shop (0–100%)',
+  'admin.valueCardShop.stepFactor.title': 'Tier Step Factor',
+  'admin.valueCardShop.stepFactor.hint':
+    'Multiplied per tier step from T1 to T5',
+  'admin.valueCardShop.minRatePct.title': 'Min Rate Floor (%)',
+  'admin.valueCardShop.minRatePct.hint':
+    'Minimum percentage floor before WP Shop multiplier',
+  'admin.valueCardShop.rateMult.title': 'WP Shop Rate Multiplier',
+  'admin.valueCardShop.rateMult.hint':
+    'Multiplies the Credit Shop rate (capped at 100%)',
+  'admin.valueCardShop.rateExample':
+    'T3 Credit Shop: {crRate}% · WP Shop: {wpRate}%',
+  'admin.valueCardShop.rateTierExample':
+    'T{tier} Credit Shop: {crRate}% · WP Shop: {wpRate}%',
+  'admin.valueCardShop.amountCreditTitle':
+    'Stock Qty Range — Credit Shop (T1–T5)',
+  'admin.valueCardShop.amountCreditHint':
+    'When rolled, Credit Shop picks a random quantity between Min–Max for each tier',
+  'admin.valueCardShop.amountWpTitle': 'Stock Qty Range — WP Shop (T1–T5)',
+  'admin.valueCardShop.amountWpHint':
+    'WP Shop rolls independently from its own ranges below',
+  'admin.valueCardShop.amountExample': 'T3: {min}–{max} cards per hit',
+  'admin.valueCardShop.minLabel': 'Min',
+  'admin.valueCardShop.maxLabel': 'Max',
+  'admin.valueCardShop.pricingTitle': 'Card Pricing (T1–T5)',
+  'admin.valueCardShop.expPriceWpTitle': 'EXP Card WP Prices (T1–T5)',
+  'admin.valueCardShop.expPriceWpHint':
+    'WP price per EXP card tier; Credit price = WP price × Credit per WP',
+  'admin.valueCardShop.expPriceExample': 'EXP Card T2: {wp} WP or {cr} CR',
+  'admin.valueCardShop.creditPerWp.title': 'Credit per 1 WP',
+  'admin.valueCardShop.creditPerWp.hint':
+    'Converts EXP card WP price to CR and Credit card value to WP',
+  'admin.valueCardShop.creditPerWp.example': 'EXP Card T2: {wp} WP or {cr} CR',
+  'admin.valueCardShop.creditCardPremiumPct.title': 'Credit Card Premium (%)',
+  'admin.valueCardShop.creditCardPremiumPct.hint':
+    'Extra % added to WP price when converting Credit card value',
+  'admin.valueCardShop.creditCardPremiumPct.example':
+    'Credit Card T3: {wp} WP',
+
   // Voucher redeem dialog & summary (VOUCHER-b)
   'voucher.redeemTitle': 'Use vouchers?',
   'voucher.redeemSubtitle':
@@ -3002,6 +3318,25 @@ export const EN_TRANSLATIONS = {
     'Total generated bases; map dimensions scale automatically with count',
   'admin.worldGen.nodeCount.ex':
     '{nodes} bases · ~{lanes} lanes · {contested} contested at start',
+  'admin.worldGen.startLayers.title': 'Allied starting defense layers',
+  'admin.worldGen.startLayers.desc':
+    'Number of allied base rings held around the home base at start; 0 = home base only as before',
+  'admin.worldGen.startLayers.homePart': '{count} home',
+  'admin.worldGen.startLayers.layerPart': '{count} layer {layer}',
+  'admin.worldGen.startLayers.ex':
+    '{layers} layers → expected {allied} allied bases ({breakdown}) out of {total}',
+  'admin.worldGen.startLayers.clampedSuffix':
+    ' — this map fits at most {maxLayers} layers, lowered to {maxLayers}',
+  'admin.worldGen.gateCount.title': 'Space Gate count',
+  'admin.worldGen.gateCount.desc':
+    'Number of Space Gate (gate_station) bases placed randomly outside the 2 capitals; default 6, min 0',
+  'admin.worldGen.gateMaxPct.title': 'Max % gates of total bases',
+  'admin.worldGen.gateMaxPct.desc':
+    'Maximum percentage of gate bases out of total bases (0–100%); default 20%',
+  'admin.worldGen.gate.ex':
+    '{total} bases: max {maxGates} gates ({pct}%) → {gates} gates placed randomly, 2 capitals, {others} other types by weight',
+  'admin.worldGen.gate.clamped':
+    'Entered {requested}, only creating {actual} due to {pct}% cap of total bases',
   'admin.worldGen.seed.title': 'SEED',
   'admin.worldGen.seed.desc':
     'Seed string determining deterministic base layout, lanes, and factions',
@@ -3018,7 +3353,7 @@ export const EN_TRANSLATIONS = {
   'admin.worldGen.createBtn': 'Create World',
   'admin.worldGen.confirmTitle': 'Confirm World Creation',
   'admin.worldGen.confirmQuestion':
-    'Do you want to RESET the world to {seed} with {count} bases?',
+    'RESET the world to {seed} with {count} bases?',
   'admin.worldGen.resetWarning': 'Erases all GEARs, items, credits, and EXP',
   'admin.worldGen.resetTypeHint': 'Type RESET to confirm erasing progress:',
   'admin.worldGen.confirmBtn': 'Confirm',
@@ -3097,9 +3432,93 @@ export const EN_TRANSLATIONS = {
 
   // BASE-SIEGE-a
   'summary.siegeCaptured': 'Base captured!',
+  'summary.siegeCapturedTakeover':
+    'Captured {sector}! Takeover started: HP {hpPct}%, shield {shieldPct}%',
+  'summary.siegeCapturedLossLine':
+    'Owner-change loss: buildings −{buildingsPct}%, fund −{lostCr} CR, {wpPart}, pop −{lostPop}',
   'summary.siegeShieldLine':
     'Base: Shield {shieldBefore} -> {shieldAfter}, HP {hpAfter}',
   'summary.siegeHpLine': 'Base: Shield 0, HP {hpBefore} -> {hpAfter}',
+  'admin.campaignSection.baseTypes.title': 'Base Types',
+  'admin.campaignSection.baseTypes.desc':
+    '16 base types: names, role descriptions, Level/MK HP & shield, defense squad, map generation weights, and passives',
+  'admin.baseTypes.addBtn': '+ Add Type',
+  'admin.baseTypes.addTitle': 'Add Custom Base Type',
+  'admin.baseTypes.addSubmit': 'Create Custom Type',
+  'admin.baseTypes.addCancel': 'Cancel',
+  'admin.baseTypes.addRoleLabel': 'Same role as',
+  'admin.baseTypes.addRoleHint':
+    'Engine rules and buildings follow the chosen built-in role; HP, shield, display name, and map weights are copied into an editable custom variant',
+  'admin.baseTypes.col.name': 'Name',
+  'admin.baseTypes.col.desc': 'Role description',
+  'admin.baseTypes.col.l1': 'HP/Shield L1',
+  'admin.baseTypes.col.perLevel': '+per Level',
+  'admin.baseTypes.col.perMk': '+per MK',
+  'admin.baseTypes.col.defSquad': 'Defense squad',
+  'admin.baseTypes.col.localPerMk': '+Local/MK',
+  'admin.baseTypes.col.patrolTypeMult': 'Patrol mult',
+  'admin.baseTypes.col.spareSlotMult': 'Spare mult',
+  'admin.baseTypes.col.weights': 'Weight near/mid',
+  'admin.baseTypes.col.passive': 'Passive',
+  'admin.baseTypes.badge.capital': 'Capital',
+  'admin.baseTypes.badge.custom': 'Custom ({role})',
+  'admin.baseTypes.editTitle': 'Edit: {name}',
+  'admin.baseTypes.closeEdit': 'Close',
+  'admin.baseTypes.restoreRow': 'Restore Defaults',
+  'admin.baseTypes.deleteCustom': 'Delete',
+  'admin.baseTypes.restoredMsg': 'Restored defaults: {name}',
+  'admin.baseTypes.deletedMsg': 'Deleted custom type: {name}',
+  'admin.baseTypes.addedMsg': 'Added custom base type: {name}',
+  'admin.baseTypes.capitalBanner':
+    'Capital = Fortress row x {mult} (Level 12 · MK-I: {hp} HP / {shield} shield)',
+  'admin.baseTypes.capitalCell': 'x{mult} Fortress',
+  'admin.baseTypes.liveSampleBanner':
+    'Level 12 · MK-I: {hp} HP / {shield} shield',
+  'admin.baseTypes.field.nameVi': 'Name (Vietnamese)',
+  'admin.baseTypes.field.nameEn': 'Name (English)',
+  'admin.baseTypes.field.descVi': 'Role description (VI)',
+  'admin.baseTypes.field.descEn': 'Role description (EN)',
+  'admin.baseTypes.field.tokenShape': 'Map token shape',
+  'admin.baseTypes.shape.round': 'Round',
+  'admin.baseTypes.shape.square': 'Square',
+  'admin.baseTypes.field.battleSize': 'Battle size (per side)',
+  'admin.baseTypes.ex.battleSize':
+    '{size}v{size} battle (clamped by ceiling: {eff}v{eff})',
+  'admin.baseTypes.field.defenseSquad': 'Defense squad',
+  'admin.baseTypes.ex.defenseSquad':
+    'Up to {count} garrison units defending this base',
+  'admin.baseTypes.field.localPerMk': '+Local squad per MK',
+  'admin.baseTypes.ex.localPerMk':
+    'MK-II: {base} + {perMk} × 2 = {total} local defense GEAR',
+  'admin.baseTypes.field.patrolTypeMult': 'Patrol squad type multiplier',
+  'admin.baseTypes.ex.patrolTypeMult':
+    'Level 10 · MK-II: 20 × {mult} = {total} patrol GEAR',
+  'admin.baseTypes.field.spareSlotMult': 'Spare GEAR slot multiplier',
+  'admin.baseTypes.ex.spareSlotMult':
+    'Spare GEAR Dock Lv.2: 2 × {mult} = {total} slots',
+  'admin.baseTypes.field.capitalMult': 'Capital multiplier (from Fortress)',
+  'admin.baseTypes.ex.capitalMult':
+    'Capital = Fortress row x {mult} → L1: {hp} HP / {shield} shield',
+  'admin.baseTypes.field.hpL1': 'Base HP (Level 1)',
+  'admin.baseTypes.ex.hpL1': 'L1: {val} HP (before level/MK scaling)',
+  'admin.baseTypes.field.shieldL1': 'Base Shield (Level 1)',
+  'admin.baseTypes.ex.shieldL1': 'L1: {val} shield (before level/MK scaling)',
+  'admin.baseTypes.field.hpPerLevel': '+HP per level (2..9, 11..19...)',
+  'admin.baseTypes.ex.hpPerLevel': 'Level 5 · MK-0: {val} HP',
+  'admin.baseTypes.field.shieldPerLevel': '+Shield per level',
+  'admin.baseTypes.ex.shieldPerLevel': 'Level 5 · MK-0: {val} shield',
+  'admin.baseTypes.field.hpPerMk': '+HP per MK (every 10 levels + Expansion)',
+  'admin.baseTypes.ex.hpPerMk': 'Level 12 · MK-I: {val} HP',
+  'admin.baseTypes.field.shieldPerMk': '+Shield per MK',
+  'admin.baseTypes.ex.shieldPerMk': 'Level 12 · MK-I: {val} shield',
+  'admin.baseTypes.field.genWeightNear': 'Near-zone gen weight',
+  'admin.baseTypes.ex.genWeightNear':
+    'Near-zone pick share: {pct}% ({w}/{total})',
+  'admin.baseTypes.field.genWeightMid': 'Mid-zone gen weight',
+  'admin.baseTypes.ex.genWeightMid':
+    'Mid-zone pick share: {pct}% ({w}/{total})',
+  'admin.baseTypes.field.templateFrom': 'Economy template (templateFrom)',
+  'admin.baseTypes.field.passiveVi': 'Passive (display text)',
   'admin.campaignSection.baseSiege.title': 'Bases - Siege & Capture',
   'admin.campaignSection.baseSiege.desc':
     'Base Shield & Capture HP pools, per-win damage, monthly regen, repairs, and raid damage',
@@ -3117,6 +3536,16 @@ export const EN_TRANSLATIONS = {
   'admin.baseSiege.type.fortress': 'Fortress',
   'admin.baseSiege.type.shipyard': 'Shipyard',
   'admin.baseSiege.type.capital': 'Capital',
+  'admin.baseSiege.type.logistics_hub': 'Logistics Hub',
+  'admin.baseSiege.type.transit_station': 'Transit Station',
+  'admin.baseSiege.type.mining_station': 'Mining Station',
+  'admin.baseSiege.type.research_station': 'Research Station',
+  'admin.baseSiege.type.habitat_station': 'Habitat Station',
+  'admin.baseSiege.type.hightech_station': 'High-Tech Station',
+  'admin.baseSiege.type.trade_station': 'Trade Station',
+  'admin.baseSiege.type.gate_station': 'Space Gate',
+  'admin.baseSiege.type.fire_platform': 'Fire Platform',
+  'admin.baseSiege.type.medical_station': 'Medical Station',
   'admin.baseSiege.maxShield': 'Max Shield (1–100,000)',
   'admin.baseSiege.maxHp': 'Max HP (1–100,000)',
   'admin.baseSiege.typeRowEx':
@@ -3165,12 +3594,49 @@ export const EN_TRANSLATIONS = {
   'admin.baseSiege.repairShieldCostPerLvEx':
     'Example: Lv.1 costs {c1} CR · Lv.10 costs {c10} CR',
   'admin.baseSiege.raidGroup': 'Enemy Raid Damage',
+  'admin.baseSiege.raidEnabled': 'Enemy raids on our bases (monthly)',
+  'admin.baseSiege.raidEnabledOnEx':
+    'On: each month enemies may warn an adjacent allied base, then deal {shield} shield / {hp} HP damage after 2 months.',
+  'admin.baseSiege.raidEnabledOffEx':
+    'Off: enemies do not raid allied bases, and any active raid warning is cancelled.',
   'admin.baseSiege.raidShieldDamage': 'Shield damage on raid (0–100,000)',
   'admin.baseSiege.raidShieldDamageEx':
     'Example Outpost ({max} Shield): 1 raid leaves {after} Shield',
   'admin.baseSiege.raidHpDamage': 'HP damage on raid (0–100,000)',
   'admin.baseSiege.raidHpDamageEx':
     'Example at 0 Shield ({max} HP): 1 raid leaves {after} HP (~{hits} raids to lose base)',
+  'admin.baseSiege.legacyUnused': 'legacy, unused',
+  'admin.baseSiege.formulaGroup': 'Siege Damage Formula (scales with battle forces)',
+  'admin.baseSiege.formulaLiveSummary':
+    '8 vs 8 win, GEAR ~{gearHp} HP: 8 x {gearHp} x {hpCoef}% + (8 x {winW} + 8) x {ptVal} = {rawD} damage; Shipyard MK-I L12 ({shipShield} shield) loses {shieldLoss} shield',
+  'admin.baseSiege.hpCoefPct': 'Attacker HP coefficient (%)',
+  'admin.baseSiege.hpCoefPctHint': 'Percent of total Max HP across all attacking GEAR added to raw siege damage.',
+  'admin.baseSiege.hpCoefPctEx':
+    'Example 8 GEAR ~{gearHp} HP: HP term = {hpPart} damage (effective {effCoef}% ≤ cap {maxCoef}%)',
+  'admin.baseSiege.hpCoefMaxPct': 'Attacker HP coefficient cap (%)',
+  'admin.baseSiege.hpCoefMaxPctHint': 'Upper cap applied to the attacker HP coefficient.',
+  'admin.baseSiege.hpCoefMaxPctEx':
+    'Example: effective coefficient = min({hpCoef}%, {maxCoef}%) = {effCoef}%',
+  'admin.baseSiege.winnerWeight': 'Winner GEAR weight',
+  'admin.baseSiege.winnerWeightHint': 'Weight multiplier for each winning GEAR in the unit force term.',
+  'admin.baseSiege.winnerWeightEx':
+    'Example 8 vs 8: (8 x {winW} + 8) x {ptVal} = {unitPart} damage from unit counts',
+  'admin.baseSiege.pointValue': 'Damage per force point',
+  'admin.baseSiege.pointValueHint': 'Base damage per point of (winners x weight + losers).',
+  'admin.baseSiege.pointValueEx':
+    'Example 8 vs 8: total {rawD} damage ({hpPart} from HP + {unitPart} from unit counts)',
+  'admin.baseSiege.floorPct': 'Min damage per battle (% of max)',
+  'admin.baseSiege.floorPctHint': 'Every won battle deals at least this % of max Shield (or max HP when shield is 0).',
+  'admin.baseSiege.floorPctEx':
+    'Example Shipyard MK-I L12 ({shipShield} shield / {shipHp} HP): at least {minShield} shield or {minHp} HP',
+  'admin.baseSiege.capPct': 'Max damage per battle (% of max)',
+  'admin.baseSiege.capPctHint': 'Caps max % of Shield and % of HP (including spill) lost in a single battle.',
+  'admin.baseSiege.capPctEx':
+    'Example Shipyard MK-I L12 ({shipShield} shield / {shipHp} HP): at most {maxShield} shield, HP spill cap {maxHp}',
+  'admin.baseSiege.skirmishPct': 'NPC skirmish damage scale (%)',
+  'admin.baseSiege.skirmishPctHint': 'Percentage of the full siege formula applied to auto NPC skirmishes.',
+  'admin.baseSiege.skirmishPctEx':
+    'Example same 8 vs 8 force ({shieldLoss} shield): NPC skirmish deals {skirmishLoss} shield ({pct}%)',
   'warehouse.cardSectionTitle': 'Cards ({count})',
   'warehouse.cardEmpty': 'No cards owned yet.',
   'warehouse.cardTargetHint': 'EXP cards apply to deployed Gear: {gear} (Lv.{level})',
@@ -3186,7 +3652,7 @@ export const EN_TRANSLATIONS = {
   'warehouse.cardMaxLevel': '{gear} is already at max level (Lv.{level}).',
   'warehouse.cardWasteConfirmTitle': 'Confirm EXP Card Use?',
   'warehouse.cardWasteConfirmBody':
-    'This card only applies {applied}/{card} EXP; the excess will be discarded. Use anyway?',
+    'Only {applied} EXP needed to reach the cap (card grants {card} EXP); {wasted} EXP will be lost. Use anyway?',
   'warehouse.cardWasteBatchNote': '{cards} card(s) · +{levels} level(s)',
   'warehouse.cardWasteUseBtn': 'Use',
   'warehouse.cardWasteCancelBtn': 'Cancel',
@@ -3317,6 +3783,7 @@ export const EN_TRANSLATIONS = {
   'shop.blackMarketBoughtMsg':
     'Purchased {name} from the Black Market for {price} CR — open Warehouse to redeem.',
   'map.monthReport.title': 'Month {month} Report',
+  'map.monthReport.monthsElapsed': '{count} months elapsed',
   'map.monthReport.sectorIncome': 'Sector income',
   'map.monthReport.capitalSalary': 'Capital salary',
   'map.monthReport.salaryFormula':
@@ -3418,6 +3885,9 @@ export const EN_TRANSLATIONS = {
   'admin.pilotSection.currency.desc':
     'Set or add pilot Credits and War Points balances directly',
 
+  'admin.itemsSection.capacity.title': 'Box & Warehouse Capacity',
+  'admin.itemsSection.capacity.desc':
+    'Maximum slot capacity for Inventory Box and Warehouse',
   'admin.itemsSection.generator.title': 'Test Item Generator',
   'admin.itemsSection.generator.desc':
     'Spawn gear by slot, tier, rarity, required level, or bulk-fill inventory for testing',
@@ -3438,6 +3908,9 @@ export const EN_TRANSLATIONS = {
   'admin.shopSection.stock.title': 'Stock, Price & Rarity Weights',
   'admin.shopSection.stock.desc':
     'Adjust shop stock counts, Credit price multiplier, rarity roll weights, and restock',
+  'admin.shopSection.wpRefresh.title': 'WP Market Refresh',
+  'admin.shopSection.wpRefresh.desc':
+    'Monthly refresh cap, free monthly refreshes, base paid WP cost, and step increase per refresh',
   'admin.shopSection.forceAdd.title': 'Force-Add Item to Shop',
   'admin.shopSection.forceAdd.desc':
     'Insert a custom equipment piece directly into the current Credit shop lineup',
@@ -3448,6 +3921,16 @@ export const EN_TRANSLATIONS = {
   'admin.skillsSection.actions.title': 'Skill & Opening Card Actions',
   'admin.skillsSection.actions.desc':
     'Unlock all skills for the selected Gear, grant opening cards, and reset battle cooldowns',
+  'admin.skillsSection.limits.title': 'Skill Limits',
+  'admin.skillsSection.limits.desc':
+    'Max upgrade level, passive growth after Lv.5, and per-cast restore % cap',
+
+  'admin.displaySection.notice.title': 'Notice Banner',
+  'admin.displaySection.notice.desc':
+    'Auto-close duration for notice banners',
+  'admin.displaySection.extraInfo.title': 'Player Extra Info',
+  'admin.displaySection.extraInfo.desc':
+    'Show or hide internal details (real-time hints, event cycle, fund split, formulas) on player screens',
 
   'admin.campaignSection.month.title': 'Campaign Month & Unlock Sectors',
   'admin.campaignSection.month.desc':
@@ -3478,6 +3961,48 @@ export const EN_TRANSLATIONS = {
   'admin.systemSection.inspector.title': 'Live State Inspector',
   'admin.systemSection.inspector.desc':
     'View a live JSON snapshot of pilot state, shops, active battle, and adminConfig',
+  'admin.systemSection.contentSource.title': 'Content Source (Library)',
+  'admin.systemSection.contentSource.desc':
+    'Choose CDN release for pilot art and stories; applies locally on this device.',
+  'admin.systemSection.contentSource.currentHeading': 'Active source',
+  'admin.systemSection.contentSource.sourceLabel': 'Source',
+  'admin.systemSection.contentSource.tagLabel': 'Tag',
+  'admin.systemSection.contentSource.commitLabel': 'Commit',
+  'admin.systemSection.contentSource.dateLabel': 'Date',
+  'admin.systemSection.contentSource.countsLabel': 'Counts',
+  'admin.systemSection.contentSource.countsValue':
+    '{pilots} pilots · {images} images · {chapters} chapters',
+  'admin.systemSection.contentSource.staleBadge': 'Using cached snapshot',
+  'admin.systemSection.contentSource.modeAuto':
+    'Auto – latest stable release',
+  'admin.systemSection.contentSource.modePreview': 'Preview channel',
+  'admin.systemSection.contentSource.modeTag': 'Specific release',
+  'admin.systemSection.contentSource.modeUrl': 'Manifest link (URL)',
+  'admin.systemSection.contentSource.urlInputLabel': 'Manifest JSON URL',
+  'admin.systemSection.contentSource.urlInputPlaceholder':
+    'https://.../manifest.json',
+  'admin.systemSection.contentSource.urlLiveExample':
+    'https://raw.githubusercontent.com/viettanpham/starfront-assets/dream-ace-v2/starfront-world-assets/manifest.json → images load by path in file, e.g. v2/sakura/01.webp',
+  'admin.systemSection.contentSource.urlLoadedCounts':
+    'Loaded {pilots} pilots · {images} images',
+  'admin.systemSection.contentSource.urlInvalidError':
+    'Invalid link: please enter a valid http:// or https:// URL.',
+  'admin.systemSection.contentSource.urlLoadError':
+    'Could not load manifest: {error}',
+  'admin.systemSection.contentSource.selectLabel': 'Release history',
+  'admin.systemSection.contentSource.selectPlaceholder':
+    'No releases loaded',
+  'admin.systemSection.contentSource.checkBtn': 'Check for updates',
+  'admin.systemSection.contentSource.checkingBtn': 'Checking...',
+  'admin.systemSection.contentSource.applyBtn': 'Apply',
+  'admin.systemSection.contentSource.upToDate': 'Already up to date',
+  'admin.systemSection.contentSource.newVersion': 'New version available: {tag}',
+  'admin.systemSection.contentSource.checkError': 'Could not reach CDN channels.',
+  'admin.systemSection.contentSource.appliedFlash':
+    'Applied content source: {label}',
+  'admin.systemSection.contentSource.liveExample': 'Selected: {detail}',
+  'admin.systemSection.contentSource.liveDetailWithCounts':
+    '{tag} · {pilots} pilots · {images} images',
 
   'admin.fieldDesc.setLevel':
     'Immediately set the target Gear level within the allowed level cap',
@@ -3657,7 +4182,7 @@ export const EN_TRANSLATIONS = {
   // E1b: Admin CP Events + Top bar chip/panel + Toast
   'admin.events.sectionTitle': 'Events',
   'admin.events.sectionDesc':
-    'Create, toggle, edit modifiers and schedules for global events (sys templates cannot be deleted)',
+    'Create, toggle, edit modifiers and game month schedules for global events (sys templates cannot be deleted)',
   'admin.events.createBtn': 'Create New',
   'admin.events.editBtn': 'Edit',
   'admin.events.duplicateBtn': 'Duplicate',
@@ -3698,10 +4223,28 @@ export const EN_TRANSLATIONS = {
     'Scope is read-only ({scope}); keep it or reset to Global.',
   'admin.events.scopeResetGlobalBtn': 'Set to Global',
   'admin.events.durationLabel': 'Duration',
+  'admin.events.durKind.worldMonths': 'By game months',
   'admin.events.durKind.combats': 'Combats count',
   'admin.events.durKind.window': 'Time window',
   'admin.events.durKind.weekly': 'Weekly schedule',
   'admin.events.durKind.untilOff': 'Until turned off',
+  'admin.events.durKindLegacyTag': 'real-time – legacy',
+  'admin.events.legacyDurationHint': "Choose 'By game months' to switch",
+  'admin.events.wmActiveLabel': 'Active (months)',
+  'admin.events.wmCooldownLabel': 'Rest (months)',
+  'admin.events.wmCooldownHint': 'Rest starts after the active phase ends',
+  'admin.events.wmOffsetLabel': 'Starts after (months)',
+  'admin.events.wmRepeatLabel': 'Repeat',
+  'admin.events.wmCycleEx':
+    'Cycle {months} months = {days} game days ≈ {real} real (1 month = {sec}s)',
+  'admin.events.wmAlwaysOnCycleEx':
+    'Runs {months} months continuously (rest 0, repeat — 1 month = {sec}s)',
+  'admin.events.wmSingleCycleEx':
+    'Single run {months} months = {days} game days ≈ {real} real (1 month = {sec}s)',
+  'admin.events.wmSaveRunning': 'Current save: running, {time} left',
+  'admin.events.wmSaveAlwaysOn': 'Current save: running (always on)',
+  'admin.events.wmSaveStartsIn': 'Current save: starts in {time}',
+  'admin.events.wmSaveEnded': 'Current save: ended',
   'admin.events.combatsNLabel': 'Combats',
   'admin.events.combatsNEx': 'Lasts for {n} completed battles',
   'admin.events.combatsDeadlineLabel': 'Optional deadline (ms timestamp, empty = none)',
@@ -3722,16 +4265,44 @@ export const EN_TRANSLATIONS = {
   'admin.events.savedFlash': 'Saved event: {name}',
   'admin.events.deletedFlash': 'Deleted event: {name}',
   'admin.events.skippedFlash': 'Skipped event: {name}',
+  'admin.events.alwaysOnLabel': 'Always on',
+  'admin.events.winOnlyLabel': 'Win only',
+  'admin.events.winOnlyHint': 'Off = applies even on defeat',
+  'admin.events.startAfterLabel': 'Starts after (months)',
+  'admin.events.startAfterHint':
+    '0 = starts immediately; decimals allowed, max 999999999',
+  'admin.events.startAfterNowEx': 'Starts immediately (0 months = 0 game days)',
+  'admin.events.startAfterEx':
+    'Starts after {months} months = {days} game days ≈ {real} real',
+  'admin.events.startAfterSaveWaiting': 'Current save: waiting, {time} left',
+  'admin.events.startAfterSaveStarted': 'Current save: started',
+  'admin.eventCaps.sectionTitle': 'Event stacking caps',
+  'admin.eventCaps.sectionDesc':
+    'Set max / min (%) caps when multiple events stack per target',
+  'admin.eventCaps.unlimitedHint': '999999999 = unlimited (min -100..0%)',
+  'admin.eventCaps.colTarget': 'Target',
+  'admin.eventCaps.colMax': 'Max %',
+  'admin.eventCaps.colMin': 'Min %',
+  'admin.eventCaps.resetBtn': 'Reset to default',
+  'admin.eventCaps.resetFlash': 'Reset event caps to default',
+  'admin.eventCaps.liveExample':
+    '{goldenName} {goldenPct} + {nationalName} {nationalPct} = Credits {finalPct}',
+  'admin.eventCaps.liveExampleCapped':
+    '{goldenName} {goldenPct} + {nationalName} {nationalPct} = Credits {finalPct} (capped at {capPct})',
   'eventUi.chipText': '{count} events',
   'eventUi.panelTitle': 'Active Events',
   'eventUi.upcomingTitle': 'Upcoming',
+  'eventUi.activeSectionTitle': 'Active ({count})',
+  'eventUi.upcomingSectionTitle': 'Upcoming ({count})',
   'eventUi.noneActive': 'No active events right now.',
   'eventUi.remainingCombats': '{n} battles left',
   'eventUi.remainingTime': '{time} left',
-  'eventUi.untilOff': 'Until off',
   'eventUi.startsIn': 'Starts in {time}',
   'eventUi.toastStart': 'Event started: {name}',
   'eventUi.toastEnd': 'Event ended: {name}',
+  'eventUi.toastAutoClose': 'Auto-close in {sec}s',
+  'eventUi.cycleLine': 'Cycle: {active}mo on · {cooldown}mo off',
+  'eventUi.winOnlyTag': 'Win only',
 
   // REINF-1: Admin CP Defender Reinforcements
   'admin.reinforcements.sectionTitle': 'Defender Reinforcements',
@@ -3754,6 +4325,3970 @@ export const EN_TRANSLATIONS = {
   'admin.reinforcements.baseType.outpost': 'Outpost',
   'admin.reinforcements.baseType.colony': 'Colony',
   'admin.reinforcements.baseType.relay': 'Relay',
+  'admin.reinforcements.baseType.logistics_hub': 'Logistics Hub',
+  'admin.reinforcements.baseType.transit_station': 'Transit Station',
+  'admin.reinforcements.baseType.mining_station': 'Mining Station',
+  'admin.reinforcements.baseType.research_station': 'Research Station',
+  'admin.reinforcements.baseType.habitat_station': 'Habitat Station',
+  'admin.reinforcements.baseType.hightech_station': 'High-Tech Station',
+  'admin.reinforcements.baseType.trade_station': 'Trade Station',
+  'admin.reinforcements.baseType.gate_station': 'Space Gate',
+  'admin.reinforcements.baseType.fire_platform': 'Fire Platform',
+  'admin.reinforcements.baseType.medical_station': 'Medical Station',
+
+  // H1a-2: World Clock
+  'worldClock.pausedShort': '⏸ Paused',
+  'worldClock.pausedLong': '⏸ Clock paused',
+  'worldClock.nextMonthEta': 'Next month: in {eta}',
+  'worldClock.remainingShort': 'in {dur}',
+  'worldClock.tooltip': 'World speed: {preset} (1 month = {seconds}s)',
+  'worldClock.customPreset': 'Custom',
+  'admin.worldClock.sectionTitle': 'World Clock',
+  'admin.worldClock.sectionDesc':
+    'World time speed, pause toggle, offline catch-up limits, and tick interval',
+  'admin.worldClock.currentSummary':
+    'Current world speed is {preset} with 1 month = {seconds}s',
+  'admin.worldClock.monthSecondsLabel': 'Seconds per 1 month',
+  'admin.worldClock.currentPresetHint': '(current: {preset})',
+  'admin.worldClock.monthSecondsEx':
+    '1 month = {seconds}s = {minutes} real min = {days} world days',
+  'admin.worldClock.presetsTitle': 'Speed presets (click to fill input)',
+  'admin.worldClock.secondsUnit': '{seconds}s',
+  'admin.worldClock.applyBtn': 'Confirm change',
+  'admin.worldClock.confirmTitle': 'Confirm world speed change',
+  'admin.worldClock.confirmQuestion':
+    'Change world speed to {preset} (1 month = {seconds}s)?',
+  'admin.worldClock.confirmOk': 'Confirm',
+  'admin.worldClock.confirmCancel': 'Cancel',
+  'admin.worldClock.appliedFlash':
+    'Updated world speed: {preset} (1 month = {seconds}s)',
+  'admin.worldClock.pausedLabel': 'Pause',
+  'admin.worldClock.pausedExOn':
+    'Clock is paused — days and months do not advance',
+  'admin.worldClock.pausedExOff': 'Clock is running in real time',
+  'admin.worldClock.daysPerMonthLabel': 'World days per month',
+  'admin.worldClock.daysPerMonthEx':
+    '1 month = {days} days = {seconds} real s → 1 day = {secPerDay}s, 1 hour = {secPerHour}s',
+  'admin.worldClock.maxCatchUpDaysLabel': 'Max catch-up days (maxCatchUpDays)',
+  'admin.worldClock.maxCatchUpDaysEx':
+    '{days} days = {months} offline catch-up months',
+  'admin.worldClock.maxMonthsPerTickLabel':
+    'Max months per tick (maxMonthsPerTick)',
+  'admin.worldClock.maxMonthsPerTickEx':
+    'Each sync triggers at most {months} month advances',
+  'admin.worldClock.tickSecondsLabel': 'Clock tick interval (seconds)',
+  'admin.worldClock.tickSecondsEx': 'Background ticker syncs every {seconds}s',
+  'admin.worldClock.startYearLabel': 'Start year',
+  'admin.worldClock.startYearEx': 'Month 1 = Year {year1}; Month 13 = Year {year13}',
+  'admin.worldClock.pauseInBattleLabel': 'Pause clock during battle',
+  'admin.worldClock.pauseInBattleExOn':
+    'In battle: clock pauses until battle ends',
+  'admin.worldClock.pauseInBattleExOff':
+    'In battle: days still advance; month ticks queue until battle ends',
+
+  // POPUP-FRAME-1: Ship frame floating effects & Battle Effects Admin
+  'admin.battleSection.frameFx.title': 'Battle Effects',
+  'admin.battleSection.frameFx.desc':
+    'Floating text and border flash modes for medium/large ship frames; preview before applying.',
+  'admin.frameFx.mediumTitle': 'Ship frames — medium battle',
+  'admin.frameFx.largeTitle': 'Ship frames — large battle',
+  'admin.frameFx.inUseTag': 'In use',
+  'admin.frameFx.mode.float.label': 'Float above frame',
+  'admin.frameFx.mode.float.desc':
+    'Like cards, largest text, may overlap adjacent frames',
+  'admin.frameFx.mode.badges.label': 'Side badges',
+  'admin.frameFx.mode.badges.desc':
+    'Gain left of name, loss right of name, compact',
+  'admin.frameFx.mode.nudge.label': 'Top-edge nudge',
+  'admin.frameFx.mode.nudge.desc': 'Rises a few px then fades',
+  'admin.frameFx.mode.flash.label': 'Border flash only',
+  'admin.frameFx.mode.flash.desc': 'No text',
+  'admin.frameFx.mode.off.label': 'Off',
+  'admin.frameFx.mode.off.desc': 'No floating effects on ship frames',
+  'admin.frameFx.maxTotalLabel': 'Max simultaneous floating texts',
+  'admin.frameFx.maxTotalExample':
+    '{count} = at most {count} floating texts at once across the screen',
+  'admin.frameFx.fontScaleLabel': 'Frame floating text scale (%)',
+  'admin.frameFx.fontScaleExample': '{pct}%: floating text 18 px -> {px} px',
+  'battle.statusStrip.assault':
+    'Round {round} · {side} · {wins} more wins to capture',
+  'battle.statusStrip.defend':
+    'Round {round} · Base {name}: shield {shieldPct}% · HP {hpPct}%',
+  'battle.statusStrip.defenseAhead': 'Defense ahead',
+  'battle.statusStrip.attackAhead': 'Attack ahead',
+  'battle.statusStrip.even': 'Even footing',
+  'admin.battleStatusStrip.sectionTitle': 'Battle status strip',
+  'admin.battleStatusStrip.sectionDesc':
+    'Thin 1-line strip below battle controls during base assault or defence battles.',
+  'admin.battleStatusStrip.enabledLabel': 'Show battle status strip',
+  'admin.battleStatusStrip.enabledDesc':
+    'Shows round, leading side, and wins needed to capture (hidden in events, patrols, and missions).',
+  'admin.battleStatusStrip.exampleOn':
+    'Example: Round 7 · Defense ahead · 2 more wins to capture',
+  'admin.battleStatusStrip.exampleOff':
+    'Off: battle status strip is hidden below battle controls.',
+  'admin.frameFx.applyBtn': 'Apply',
+  'admin.frameFx.undoBtn': 'Undo',
+  'admin.frameFx.statusDraft':
+    'Previewing draft: Medium "{medium}" · Large "{large}" · Max {max} (unsaved)',
+  'admin.frameFx.statusApplied':
+    'Applied: Medium "{medium}" · Large "{large}" · Max {max}',
+  'admin.frameFx.statusCurrent':
+    'Active: Medium "{medium}" · Large "{large}" · Max {max}',
+  'admin.frameFx.statusImported':
+    'Loaded and applied preset: Medium "{medium}" · Large "{large}" · Max {max}',
+  'admin.frameFx.exportBtn': 'Save effect preset',
+  'admin.frameFx.importBtn': 'Load effect preset',
+  'admin.frameFx.importInvalid':
+    'Invalid effect preset file. No changes were applied.',
+  'worldNews.security_band':
+    'Security at {sector} shifted from {fromBand} to {toBand} ({score}).',
+  'worldNews.pop_milestone':
+    'Population at {sector} rose above {toPct}% ({pop}).',
+  'worldNews.pop_milestone_down':
+    'Population at {sector} dropped below {upperBound}% ({pop}).',
+  'worldNews.supply_low':
+    'Supply at {sector} dropped below low threshold ({supply}%).',
+  'map.raidNoticeIncoming': 'Raid! {sector} — {days} days to muster',
+  'worldNews.raid_started':
+    'Raid! {sector} (from {other}) — {days} days to muster.',
+  'worldNews.raid_auto_win':
+    'Raid at {sector}: auto-resolved — allies held the base.',
+  'worldNews.raid_auto_lose':
+    'Raid at {sector}: auto-resolved — allies lost (−{shieldLost} shield).',
+  'worldNews.skirmish_win':
+    'Skirmish between {sector} and {other}: allied victory.',
+  'worldNews.skirmish_lose':
+    'Skirmish between {sector} and {other}: allied defeat (−{shieldLost} shield).',
+  'worldNews.garrison_battle':
+    'Garrison at {sector}: {damaged} damaged, {lost} GEAR lost.',
+  'worldNews.garrison_desertion':
+    'Insufficient upkeep funds at {sector}: 1 GEAR deserted.',
+  'worldNews.wp_autocover':
+    '{sector} converted {wp} WP → {cr} CR for garrison upkeep',
+  'worldNews.aid_base':
+    'Nation fund sent {cr} CR + {wp} WP aid to {sector}',
+  'worldNews.pop_fix_restore':
+    'Base populations were restored after a bug fix',
+  'worldNews.pop_monthly_report':
+    'VSS population {monthYear}: {total} ({pctStr}) · born +{born} · died −{died} · arrived +{arrived} · left −{left}',
+  'worldNews.building_done':
+    'Completed {building} level {level} at {sector}.',
+  'worldNews.building_auto_expansion':
+    'Base manager auto-upgraded Base Expansion to Lv{level} (−{cost} CR base fund)',
+  'worldNews.building_mk_up': '{sector} reached {mkLabel}',
+  'worldNews.mission_tuan_tra':
+    'Completed patrol mission around {sector}.',
+  'worldNews.mission_ho_tong':
+    'Completed supply escort from {sector} to {other}.',
+  'worldNews.mission_trinh_sat':
+    'Scouting from {sector} — updated intel on neighbouring bases.',
+  'worldNews.mission_truy_quet':
+    'Completed strike mission from {sector} against {other}.',
+  'worldNews.auto_patrol_win':
+    'Auto patrol at {sector}: won {our}v{enemy}, lost {lost} GEAR, +{cr} CR base fund',
+  'worldNews.auto_patrol_loss':
+    'Auto patrol at {sector}: lost {our}v{enemy}, lost {lost} GEAR',
+  'worldNews.auto_pirate_win':
+    'Auto pirate hunt at {sector}: won {our}v{enemy}, lost {lost} GEAR, +{cr} CR base fund',
+  'worldNews.auto_pirate_loss':
+    'Auto pirate hunt at {sector}: lost {our}v{enemy}, lost {lost} GEAR',
+  'worldNews.auto_mission_win':
+    'Base auto sortie at {sector}: won {our}v{enemy}, lost {lost} GEAR, +{cr} CR base fund',
+  'worldNews.auto_mission_loss':
+    'Base auto sortie at {sector}: lost {our}v{enemy}, lost {lost} GEAR',
+  'worldNews.manager_salary':
+    'Paid salary for {count} base managers (month {m}/{year}): −{amount} CR',
+  'worldNews.manager_salaryFallback': 'Paid base manager salaries: −{amount} CR',
+  'worldNews.manager_unpaid_leave': '{name} left due to unpaid salary.',
+  'worldNews.manager_base_lost_recall':
+    '{name} returned to reserve after losing {sector}.',
+  'prestage.lifeStatus': 'Status: {band} ({score}/100)',
+  'prestage.lifeGarrison': 'Garrison {n} GEAR',
+  'prestage.lifeChiVien': 'Reinforcements: {list}',
+  'prestage.lifeChiVienArrived': '{base} {n} (arrived)',
+  'prestage.lifeChiVienMissed': '{base} too late',
+  'library.title': 'Library',
+  'library.subtab.pilots': 'Pilots',
+  'library.subtab.pilotsCount': 'Pilots · {count}',
+  'library.subtab.managersCount': 'Base Managers · {count}',
+  'library.subtab.enemyCount': 'Enemy · {count}',
+  'library.subtab.admiralsCount': 'Admirals ({count})',
+  'library.subtab.gear': 'GEAR',
+  'library.subtab.map': 'Map',
+  'library.comingSoon': 'Soon',
+  'library.collapseList': 'Collapse list',
+  'library.expandList': 'Expand list',
+  'library.collapseDetail': 'Collapse profile',
+  'library.expandDetail': 'Expand profile',
+  'library.searchPlaceholder': 'Search name, code, role...',
+  'library.searchRosterPlaceholder': 'Search name, code, title...',
+  'library.filterAll': 'All',
+  'library.imageCount': '{count} img',
+  'library.storyBadge': 'STORY',
+  'library.noMatch': 'No matching pilots found.',
+  'library.noMatchCharacter': 'No matching characters found.',
+  'library.fullscreen': 'Fullscreen',
+  'library.zoomIn': 'Zoom in',
+  'library.zoomOut': 'Zoom out',
+  'library.prevImage': 'Previous image',
+  'library.nextImage': 'Next image',
+  'library.scrollLeft': 'Scroll left',
+  'library.scrollRight': 'Scroll right',
+  'library.noImages': 'No verified images yet',
+  'library.noImagesBadge': 'Images soon',
+  'library.noImagesSoon': 'Images coming soon',
+  'library.personaCode': 'Persona {code}',
+  'library.callsignLabel': 'Callsign: {callsign}',
+  'library.tab.overview': 'Overview',
+  'library.tab.story': 'Story · {count}',
+  'library.tab.gallery': 'Gallery · {count}',
+  'library.tab.upcomingHint': 'Detailed view will arrive in the next update.',
+  'library.personaHeading': 'Persona Profile',
+  'library.personaNote': 'Not applied in battle',
+  'library.personaMissing': 'No persona stat sheet for this pilot yet.',
+  'library.traitsHeading': 'Talents',
+  'library.traitPassive': 'Passive',
+  'library.traitActive': 'Active',
+  'library.infoHeading': 'Character Info',
+  'library.info.fullName': 'Full name',
+  'library.info.personaCode': 'Persona code',
+  'library.info.role': 'Role',
+  'library.info.gender': 'Gender',
+  'library.info.origin': 'Origin',
+  'library.info.personality': 'Personality',
+  'library.info.callsign': 'Callsign',
+  'library.enemy.all': 'All',
+  'library.enemy.leaders': 'Leaders',
+  'library.enemy.managers': 'Base Managers',
+  'library.enemy.archonChip': 'Archon',
+  'library.roster.tabProfile': 'Profile',
+  'library.roster.roleHeading': 'Base role',
+  'library.roster.bestAtHeading': 'Best assignment',
+  'library.roster.buffsHeading': 'Base buffs',
+  'library.roster.weaknessHeading': 'Weakness',
+  'library.roster.statsHeading': 'Stats',
+  'library.roster.statsScaleNote': '0–10 scale',
+  'library.roster.originHeading': 'Origin',
+  'library.roster.personalityHeading': 'Personality',
+  'library.roster.hireSalaryLine': 'Hire {hire} CR · Salary {salary} CR/mo',
+  'library.roster.priceAdminNote': 'Default price, configurable in Admin',
+  'library.roster.noCombatFooter': 'Base managers only affect base numbers and have no combat skills',
+  'library.roster.mirrorVssLink': 'Mirror: {code} {name}',
+  'library.roster.mirrorEnemyLink': 'Enemy counterpart: {code} {name}',
+  'library.leader.doctrineLabel': 'Doctrine: {doctrine}',
+  'library.leader.doctrineEffectHeading': 'Faction effect',
+  'library.leader.doctrineAdminNote': 'default, configurable in Admin',
+  'library.leader.termLine': '12 world-month term · re-elected by Popular Support · max 3 consecutive terms',
+  'library.loading': 'Loading pilot library...',
+  'library.errorTitle': 'Failed to load pilot library.',
+  'library.retry': 'Retry',
+  'library.staleNotice': 'Using saved snapshot',
+  'library.backToList': 'Back to list',
+  'library.wideView': 'Wide view',
+  'library.shrinkView': 'Shrink',
+  'library.exitWideView': 'Exit wide view',
+  'library.close': 'Close',
+  'library.story.startReading': 'Start reading',
+  'library.story.continueReading': 'Continue · Chapter {chapter}',
+  'library.story.chapterMeta': '{words} words · ~{minutes} min read',
+  'library.story.chapterNum': 'Chapter {chapter}',
+  'library.story.statusProvisional': 'Provisional',
+  'library.story.statusApproved': 'Approved',
+  'library.story.statusInProgress': 'In progress',
+  'library.story.empty': 'This character’s story is currently in development.',
+  'library.story.prevChapter': 'Previous chapter',
+  'library.story.nextChapter': 'Next chapter',
+  'library.story.loadingChapter': 'Loading chapter content...',
+  'library.story.loadError': 'Failed to load this chapter.',
+  'library.story.fontSmaller': 'A-',
+  'library.story.fontLarger': 'A+',
+  'library.story.fontSmallerAria': 'Decrease font size',
+  'library.story.fontLargerAria': 'Increase font size',
+  'library.story.sceneLabel': 'Scene',
+  'library.gallery.empty': 'No images in this category yet.',
+  'library.viewer.autoplay': 'Autoplay',
+  'library.viewer.pause': 'Pause',
+  'library.viewer.intervalSec': '{sec}s',
+  'library.viewer.intervalAria': 'Slideshow interval',
+  'library.viewer.shuffle': 'Shuffle',
+  'library.viewer.pilotsBtn': 'Characters ({count})',
+  'library.viewer.pilotsTitle': 'Characters',
+  'library.viewer.selectAllPilots': 'Select all ({count})',
+  'library.viewer.currentPilotOnly': 'Current character only',
+  'library.viewer.selectGroup': 'Select group',
+  'library.viewer.group.pilot': 'Pilots',
+  'library.viewer.group.vss_manager': 'VSS Base Managers',
+  'library.viewer.group.enemy_leader': 'Enemy Leaders',
+  'library.viewer.group.enemy_manager': 'Enemy Base Managers',
+  'library.viewer.playingFooter': 'Playing: {pilots} characters · {images} images',
+  'library.viewer.fitFrame': 'Fit',
+  'library.viewer.zoomOut': 'Zoom out',
+  'library.viewer.zoomIn': 'Zoom in',
+  'library.viewer.hideUi': 'Hide UI',
+  'library.viewer.showUi': 'Show UI',
+  'library.viewer.infoBtn': 'Image info',
+  'library.viewer.infoTitle': 'Image Info',
+  'library.viewer.infoPilot': 'Character',
+  'library.viewer.infoCategory': 'Category / Title',
+  'library.viewer.infoOriginalSize': 'Original size',
+  'library.viewer.infoCurrentZoom': 'Current zoom',
+  'library.viewer.zoomFitLabel': 'Fit ({pct}%)',
+  'library.viewer.emptyPlaylist': 'No character images selected.',
+  'library.viewer.menuOpen': 'Open menu',
+  'library.viewer.menuClose': 'Close menu',
+  'library.viewer.resetChip': '{pct}% · Reset',
+  'library.viewer.resetZoom': 'Reset',
+  'library.autoSlide.play': 'Play slideshow',
+  'library.autoSlide.pause': 'Pause slideshow',
+  'library.autoSlide.on': 'Auto',
+  'library.autoSlide.off': 'Paused',
+  'admin.baselifeSection.switches.title': 'Master Switches',
+  'admin.baselifeSection.switches.desc':
+    'Toggle base-life features and set world-day update cadence',
+  'admin.baselifeSection.tiers.title': 'Base Tiers',
+  'admin.baselifeSection.tiers.desc':
+    'Configure 5 base tiers and starting tier per base type',
+  'admin.baselifeSection.population.title': 'Population',
+  'admin.baselifeSection.population.desc':
+    'Monthly birth, death, migration rates, situation multipliers, raid loss, and crew per GEAR',
+  'admin.baselifeSection.security.title': 'Security',
+  'admin.baselifeSection.security.desc':
+    '8 security bands, daily drift rules, and event score jumps',
+  'admin.baselifeSection.clashes.title': 'Clashes',
+  'admin.baselifeSection.clashes.desc':
+    'Frontier skirmish thresholds, raid chances, and siege damage',
+  'admin.baselife.resetBtn': 'Reset defaults',
+  'admin.baselife.switchHintOff': 'Off = game as before',
+  'admin.baselife.switches.life': 'Base life (master)',
+  'admin.baselife.switches.security': 'Security score & bands',
+  'admin.baselife.switches.clashes': 'Clashes & raids',
+  'admin.baselife.switches.garrison': 'Base garrison',
+  'admin.baselife.switches.chiVien': 'Base reinforcements',
+  'admin.baselife.switches.economy': 'Taxes & base treasury',
+  'admin.baselife.switches.buildings': 'Base buildings',
+  'admin.baselife.switches.missions': 'Base missions',
+  'admin.baselife.switches.traits': 'Location traits',
+  'admin.baselife.updateEveryDaysLabel': 'Life update cadence',
+  'admin.baselife.updateEvery1Day': 'Every 1 day',
+  'admin.baselife.updateEvery3Days': 'Every 3 days',
+  'admin.baselife.updateEveryEx':
+    'Current: updates every {days} world day(s)',
+  'admin.baselife.maxCatchUpDaysLabel': 'Max catch-up days',
+  'admin.baselife.maxCatchUpDaysEx':
+    'After long absence: simulate at most {days} catch-up days',
+  'admin.baselife.newsSizeLabel': 'Max news history entries',
+  'admin.baselife.newsSizeEx': 'Keep at most {count} latest world news items',
+  'admin.baselife.tiers.colTier': 'Tier',
+  'admin.baselife.tiers.colNameVi': 'Name (VI)',
+  'admin.baselife.tiers.colSlots': 'Slots',
+  'admin.baselife.tiers.colGarrisonStart': 'Garrison start',
+  'admin.baselife.tiers.colGarrisonCap': 'Garrison cap',
+  'admin.baselife.tiers.colPopCap': 'Pop cap',
+  'admin.baselife.tiers.colIncomeMultPct': 'Income (%)',
+  'admin.baselife.tiers.colSiegeHpMultPct': 'Siege HP (%)',
+  'admin.baselife.tiers.startTierTitle': 'Starting tier by base type',
+  'admin.baselife.tiers.tierOption': 'Tier {tier} — {name}',
+  'admin.baselife.tiers.liveExample':
+    'Tier 3 {name}: {slots} building slots, {garrisonStart}/{garrisonCap} GEAR, {popCap} pop',
+  'admin.baselife.population.birthPctPerMonth': 'Births (%/month)',
+  'admin.baselife.population.birthEx':
+    '{stationName} {pop} pop: +{births}/month ({pct}%/month)',
+  'admin.baselife.population.deathPctPerMonth': 'Deaths (%/month)',
+  'admin.baselife.population.deathEx':
+    '{stationName} {pop} pop: −{deaths}/month (−{pct}%/month)',
+  'admin.baselife.population.migrationPctPerMonth': 'Migration (%/month)',
+  'admin.baselife.population.migrationEx':
+    '{stationName} {pop} pop / cap {cap}: up to {people}/month ({pct}%/month)',
+  'admin.baselife.population.lowSupplyBelow': 'Low supply below (%)',
+  'admin.baselife.population.lowSupplyBelowEx':
+    'Supply < {threshold}%: death multiplier ×{mult} (~−{deaths}/month)',
+  'admin.baselife.population.hint.birthPctPerMonth':
+    'Base monthly birth rate (% of current pop; applied as rate/30 per day).',
+  'admin.baselife.population.hint.deathPctPerMonth':
+    'Base monthly natural death rate (% of current pop; applied as rate/30 per day).',
+  'admin.baselife.population.hint.migrationPctPerMonth':
+    'Monthly migration rate (% of open slots for arrivals or % of pop for departures).',
+  'admin.baselife.population.hint.lowSupplyBelow':
+    'Below this supply (%) threshold, the base suffers the Low Supply death multiplier.',
+  'admin.baselife.population.hint.situation':
+    'Birth/death multipliers by base situation; Under Attack replaces the security band row.',
+  'admin.baselife.population.situationHeading': 'Birth / death multipliers by situation',
+  'admin.baselife.population.situationUnderAttackEx':
+    'Under attack ({stationName} {pop} pop): +{births} births, −{deaths} deaths = {sign}{netPct}%/month',
+  'admin.baselife.population.colSituation': 'Situation',
+  'admin.baselife.population.colBirthMult': 'Birth mult',
+  'admin.baselife.population.colDeathMult': 'Death mult',
+  'admin.baselife.population.colSituationEx': 'Monthly example',
+  'admin.baselife.population.situationRowEx': '+{births} births · −{deaths} deaths',
+  'admin.baselife.population.situationRowLowSupplyEx': '×{deathMult} deaths (~−{deaths})',
+  'admin.baselife.population.raidLossPct': 'Raid pop loss (%)',
+  'admin.baselife.population.raidLossEx':
+    'Losing a raid at {pop} pop: loses ~{lost} people',
+  'admin.baselife.population.crewPerGear': 'Crew / 1 GEAR',
+  'admin.baselife.population.crewEx':
+    '6 garrison GEAR require {crew} crew',
+  'admin.baselife.population.startPopPct': 'Starting pop (% of cap)',
+  'admin.baselife.population.startPopEx':
+    'Base with {popCap} cap starts at {startPop} people',
+  'admin.baselife.population.baseRatiosPopulationMultiple':
+    'Population capacity multiplier',
+  'admin.baselife.population.multipleEx':
+    'Multiplier {mult}x: {outpostName} {outpostBase} -> {outpostCap} max pop; {capitalName} {capitalBase} -> {capitalCap}',
+  'admin.baselife.population.migrationScalesWithPop':
+    'Migration scales with current pop',
+  'admin.baselife.population.migrationLiveEx':
+    '{stationName} {pop} pop / cap {cap} · Very Safe, supply 50: {safeSign}{safeDelta} people/day · High Danger, supply 0: {dangerSign}{dangerDelta} people/day',
+  'admin.baselife.population.liveExample':
+    '{stationName} {pop} pop, Normal: +{births} births · −{deaths} deaths/month ({sign}{netPct}%/month)',
+  'admin.baselife.security.bandsHeading': '5 Security Bands (0–100)',
+  'admin.baselife.security.v2.heading': 'Security v2 (monthly, 0–100,000)',
+  'admin.baselife.security.v2.desc':
+    'On: monthly formula (presence − threat + carry); off: legacy daily drift',
+  'admin.baselife.security.v2.switchOn': 'Security v2: ON',
+  'admin.baselife.security.v2.switchOff': 'Security v2: OFF',
+  'admin.baselife.security.v2.liveExample':
+    'Frontline 1 adjacent enemy, 6 GEAR, 10 patrol sorties, 2 wins: {base} + {gear} + {patrol} + {wins} − {enemy} = {net} + {carryPct}% last month',
+  'admin.baselife.security.v2.baseline1Hop': 'Baseline security (1 hop to enemy)',
+  'admin.baselife.security.v2.baseline1HopEx':
+    'Frontline (1 hop): {pts} base pts/month',
+  'admin.baselife.security.v2.baseline2Hop': 'Baseline security (2 hops to enemy)',
+  'admin.baselife.security.v2.baseline2HopEx':
+    'Near rear (2 hops): {pts} base pts/month',
+  'admin.baselife.security.v2.baseline3PlusHop': 'Baseline security (3+ hops)',
+  'admin.baselife.security.v2.baseline3PlusHopEx':
+    'Deep interior (3+ hops): {pts} base pts/month',
+  'admin.baselife.security.v2.perStationedGear': 'Points / stationed GEAR',
+  'admin.baselife.security.v2.perStationedGearEx':
+    '6 stationed GEAR: +{pts} pts/month',
+  'admin.baselife.security.v2.perPatrolSortie': 'Points / patrol sortie',
+  'admin.baselife.security.v2.perPatrolSortieEx':
+    '10 patrol sorties: +{pts} pts/month',
+  'admin.baselife.security.v2.perPirateSortie': 'Points / pirate sortie',
+  'admin.baselife.security.v2.perPirateSortieEx':
+    '4 pirate sorties: +{pts} pts/month',
+  'admin.baselife.security.v2.perWin': 'Points / base battle win',
+  'admin.baselife.security.v2.perWinEx':
+    '2 wins this month: +{pts} pts/month',
+  'admin.baselife.security.v2.perRaided': 'Penalty / raid hit',
+  'admin.baselife.security.v2.perRaidedEx':
+    '1 raid hit this month: −{pts} pts/month',
+  'admin.baselife.security.v2.perLost': 'Penalty / base battle loss',
+  'admin.baselife.security.v2.perLostEx':
+    '1 loss this month: −{pts} pts/month',
+  'admin.baselife.security.v2.perAdjacentEnemy': 'Penalty / adjacent enemy base',
+  'admin.baselife.security.v2.perAdjacentEnemyEx':
+    '2 adjacent enemy bases: −{pts} pts/month',
+  'admin.baselife.security.v2.perPirateUnanswered': 'Penalty / unanswered pirate',
+  'admin.baselife.security.v2.perPirateUnansweredEx':
+    '1 expired pirate incident: −{pts} pts/month',
+  'admin.baselife.security.v2.carryPct': 'Carryover from last month (%)',
+  'admin.baselife.security.v2.carryPctEx':
+    '60,000 last month → +{pts} pts carried',
+  'admin.baselife.security.colBand': 'Band',
+  'admin.baselife.security.colLabelVi': 'Label (VI)',
+  'admin.baselife.security.colMin': 'Min',
+  'admin.baselife.security.colColorHex': 'Color',
+  'admin.baselife.security.colAllyShips': 'Ally ships (+/-)',
+  'admin.baselife.security.colEnemyShipPct': 'Enemy ships (%)',
+  'admin.baselife.security.colEnemyGear': 'Enemy GEAR (+/-)',
+  'admin.baselife.security.driftHeading': 'Security drift per update',
+  'admin.baselife.security.enemyCapitalLabelVi': 'Enemy capital label (VI)',
+  'admin.baselife.security.enemyCapitalLabelEx':
+    'Enemy capitals display as "{label}"',
+  'admin.baselife.security.ourCapitalScore': 'Allied capital fixed score',
+  'admin.baselife.security.ourCapitalScoreEx':
+    'Our capital stays at {score}/100',
+  'admin.baselife.security.perHostileNeighbour': 'Per hostile neighbour',
+  'admin.baselife.security.perHostileNeighbourEx':
+    '2 hostile neighbours: +{pts} score/update',
+  'admin.baselife.security.strongNeighbourMult':
+    'Fortress / capital multiplier',
+  'admin.baselife.security.strongNeighbourMultEx':
+    '1 adjacent hostile fortress: +{pts} score/update',
+  'admin.baselife.security.calmPerGarrisonGear': 'Calm per garrison GEAR',
+  'admin.baselife.security.calmPerGarrisonGearEx':
+    '4 garrison GEAR: −{pts} score/update',
+  'admin.baselife.security.supplyGoodAt': 'Good supply threshold (%)',
+  'admin.baselife.security.supplyGoodAtEx':
+    'Supply >= {pct}% counts as well-supplied',
+  'admin.baselife.security.supplyGoodCalm': 'Calm when well-supplied',
+  'admin.baselife.security.supplyGoodCalmEx':
+    'Supply >= {at}%: −{pts} score/update',
+  'admin.baselife.security.supplyBadBelow': 'Low supply threshold (%)',
+  'admin.baselife.security.supplyBadBelowEx':
+    'Supply < {pct}% increases unrest',
+  'admin.baselife.security.supplyBadStress': 'Stress when low supply',
+  'admin.baselife.security.supplyBadStressEx':
+    'Supply < {below}%: +{pts} score/update',
+  'admin.baselife.security.jumpsHeading': 'Event security jumps',
+  'admin.baselife.security.jump.lostBattle': 'Lost base battle',
+  'admin.baselife.security.jump.unansweredRaid': 'Unanswered raid',
+  'admin.baselife.security.jump.wonDefend': 'Won defense',
+  'admin.baselife.security.jump.patrolWin': 'Patrol win',
+  'admin.baselife.security.jump.supplyDelivered': 'Supply delivered',
+  'admin.baselife.security.jump.skirmishWon': 'Skirmish won',
+  'admin.baselife.security.jump.skirmishLost': 'Skirmish lost',
+  'admin.baselife.security.jumpEx': 'On event: {signed} security score',
+  'admin.baselife.security.liveExample':
+    'Base bordering 2 enemy bases, 4 garrison GEAR, 80 supply: {hostilePart} {garrisonPart} {supplyPart} = {totalPart} pts/update',
+  'admin.baselife.clashes.minBandKey': 'Minimum clash band',
+  'admin.baselife.clashes.minBandEx':
+    'Frontier skirmishes trigger at "{band}" or worse',
+  'admin.baselife.clashes.clashChanceAtMaxPct':
+    'Clash chance at max danger (%)',
+  'admin.baselife.clashes.clashChanceEx':
+    'At 100 danger: {pct}% clash chance per frontier pair',
+  'admin.baselife.clashes.raidBandKey': 'Minimum raid band',
+  'admin.baselife.clashes.raidBandEx':
+    'Raids can launch starting at "{band}"',
+  'admin.baselife.clashes.raidRatioPct': 'Raid ratio (%)',
+  'admin.baselife.clashes.raidRatioEx':
+    'Up to {pct}% of frontier clashes become raids',
+  'admin.baselife.clashes.raidMin': 'Min concurrent raids',
+  'admin.baselife.clashes.raidMinEx': 'At least {n} raid(s) when triggered',
+  'admin.baselife.clashes.raidMax': 'Max concurrent raids',
+  'admin.baselife.clashes.raidMaxEx': 'Capped at {n} concurrent raid(s)',
+  'admin.baselife.clashes.musterDays': 'Raid muster days',
+  'admin.baselife.clashes.musterDaysEx':
+    'Warn {days} day(s) before raid strikes',
+  'admin.baselife.clashes.skirmishesPerUpdate': 'Max skirmishes per update',
+  'admin.baselife.clashes.skirmishesEx':
+    'Process up to {n} frontier pairs per update',
+  'admin.baselife.clashes.skirmishSiegeShieldDmg':
+    'Siege shield dmg / skirmish',
+  'admin.baselife.clashes.shieldDmgEx':
+    'Skirmish loser takes {dmg} siege shield damage',
+  'admin.baselife.clashes.skirmishSiegeHpDmg': 'Siege HP dmg / skirmish',
+  'admin.baselife.clashes.hpDmgEx':
+    'Skirmish loser takes {dmg} siege HP damage',
+  'admin.baselife.clashes.liveExample':
+    '{pairs} frontier pairs x {ratio}% = up to {cap} raids; {days}-day muster',
+  'map.life.securityScore': '{label} ({score}/100)',
+  'map.life.statsLine':
+    'Pop {pop} · Supply {supply}% · Fund {fund} CR · Garrison {ready}/{cap}',
+  'map.life.enterBaseBtn': 'Enter base',
+  'map.life.intelTitle': 'Battlefield Intel',
+  'map.life.intelHotPairsTitle': 'Hot frontier pairs',
+  'map.life.intelHotPairLine': '{allied} ↔ {hostile} · Tension {tension}',
+  'map.life.intelNoPairs': 'No frontier pairs yet.',
+  'map.life.intelNewsTitle': 'Recent news',
+  'map.life.intelNoNews': 'No base life news yet.',
+  'map.life.intelDayPrefix': 'Day {day}',
+  'map.life.intelFallback': '{sector}: {kind}',
+  'map.life.tensionToggle': 'Show tension lines',
+  'map.life.skirmishLineWin':
+    'Skirmish at {sector} ↔ {other}: allied win, enemy −1 GEAR',
+  'map.life.skirmishLineLose':
+    'Skirmish at {sector} ↔ {other}: allied defeat (−{shieldLost} shield)',
+  'admin.baselifeSection.garrison.title': 'Garrison',
+  'admin.baselifeSection.garrison.desc':
+    'Configure upkeep, auto-refill, repair and hired support garrison.',
+  'admin.baselifeSection.chivien.title': 'Reinforcements',
+  'admin.baselifeSection.chivien.desc':
+    'Configure dispatch/keep shares and reinforcement arrival chances.',
+  'admin.baselifeSection.supply.title': 'Supply',
+  'admin.baselifeSection.supply.desc':
+    'Configure starting supply, daily decay, buying and delivery.',
+  'admin.baselifeSection.economy.title': 'Income Split',
+  'admin.baselifeSection.economy.desc':
+    'Configure 3-way income split (must sum to 100%) and monthly subsidy cap.',
+  'admin.baselifeSection.buildings.title': 'Buildings',
+  'admin.baselifeSection.buildings.desc':
+    'Configure build time, staffing, building catalog and prebuilt buildings per tier.',
+  'admin.baselifeSection.traits.title': 'Location Traits',
+  'admin.baselifeSection.traits.desc':
+    'Configure the 20-row traits table, max traits per base and chance of none.',
+  'admin.baselifeSection.capitalScale.title': 'Capital Scale',
+  'admin.baselifeSection.capitalScale.desc':
+    'Scale build slots, garrison, population, starting MK and capacities for new-world capitals.',
+  'admin.baselife.capitalScale.enabledLabel': 'Enable capital scale',
+  'admin.baselife.capitalScale.enabledDesc':
+    'Apply scaled capital rules when generating a new world.',
+  'admin.baselife.capitalScale.slotMult': 'Capital build-slot multiplier',
+  'admin.baselife.capitalScale.slotMultEx':
+    'Capital slots = {base} × {mult} = {total} (max {max})',
+  'admin.baselife.capitalScale.slotMax': 'Maximum build slots',
+  'admin.baselife.capitalScale.slotMaxEx':
+    'Capital slot ceiling: {max} slots ({base} × {mult} → {total})',
+  'admin.baselife.capitalScale.gearMult': 'Capital garrison multiplier',
+  'admin.baselife.capitalScale.gearMultEx':
+    'Max garrison GEAR = {base} × {mult} = {total}',
+  'admin.baselife.capitalScale.popCap': 'Capital max population',
+  'admin.baselife.capitalScale.popCapEx': 'Max population {cap}',
+  'admin.baselife.capitalScale.mkBelowMax': 'MK tiers below maximum',
+  'admin.baselife.capitalScale.mkBelowMaxEx':
+    'Capital MK = max MK {mkMax} − {below} = {mkLabel} · Level {level}',
+  'admin.baselife.capitalScale.buildingCapacityMult':
+    'Building capacity multiplier',
+  'admin.baselife.capitalScale.buildingCapacityMultEx':
+    'Building capacity ×{mult}: Barracks L5 = 5 → {scaled}',
+  'admin.baselife.capitalScale.storageCap': 'Capital storage capacity',
+  'admin.baselife.capitalScale.storageCapEx':
+    'Capital storage {cap}: used when storage buildings arrive in PART 2',
+  'admin.baselife.capitalScale.note': 'Applies to newly created worlds only',
+  'admin.baselife.capitalScale.applyBtn': 'Apply to current world',
+  'admin.baselife.capitalScale.confirmTitle': 'Apply capital scale?',
+  'admin.baselife.capitalScale.confirmBody':
+    'Update capitals in the current world using the active capital scale settings.',
+  'admin.baselife.capitalScale.confirmYes': 'Confirm apply',
+  'admin.baselife.capitalScale.confirmNo': 'Cancel',
+  'admin.baselife.capitalScale.applyResult': 'Applied to {count} capitals',
+  'admin.baselife.garrison.upkeepPerGearMonth': 'Upkeep / 1 GEAR / month (CR)',
+  'admin.baselife.garrison.upkeepEx': '{cost} CR per GEAR per month',
+  'admin.baselife.garrison.recruitCost': 'Recruit cost per GEAR (CR)',
+  'admin.baselife.garrison.recruitEx': 'Recruiting 1 new GEAR costs {cost} CR',
+  'admin.baselife.garrison.autoRefill': 'Auto-refill garrison',
+  'admin.baselife.garrison.autoRefillOn': 'Auto-refill: On',
+  'admin.baselife.garrison.autoRefillOff': 'Auto-refill: Off',
+  'admin.baselife.garrison.refillEveryDays': 'Auto-refill interval (days)',
+  'admin.baselife.garrison.refillDaysEx': 'Restores +1 GEAR every {days} days when below cap',
+  'admin.baselife.garrison.repairFee': 'Repair fee per GEAR (CR)',
+  'admin.baselife.garrison.repairFeeEx': 'Repairing 1 damaged GEAR costs {cost} CR',
+  'admin.baselife.garrison.repairDays': 'Repair duration (days)',
+  'admin.baselife.garrison.repairDaysEx': 'Takes {days} days to finish repairs',
+  'admin.baselife.garrison.joinDefendMax': 'Max garrison GEAR in defense',
+  'admin.baselife.garrison.joinDefendEx': 'Up to {n} garrison GEAR join defense battles',
+  'admin.baselife.garrison.joinDefendHint': 'unused when Force Commit is ON',
+  'admin.baselife.garrison.supportPerBarracksLevel': 'Support slots / Barracks level',
+  'admin.baselife.garrison.supportSlotsEx': 'Each Barracks level unlocks {n} support hire slots',
+  'admin.baselife.garrison.supportHireCost': 'Support hire cost (CR)',
+  'admin.baselife.garrison.supportHireEx': 'Hiring 1 support unit costs {cost} CR',
+  'admin.baselife.garrison.supportUpkeepMonth': 'Support upkeep / month (CR)',
+  'admin.baselife.garrison.supportUpkeepEx': 'Maintaining 1 support unit: {cost} CR/month',
+  'admin.baselife.garrison.liveExample':
+    '8 GEAR x {cost} CR = {total} CR/month garrison upkeep',
+  'admin.baselife.chivien.sendPct': 'Garrison dispatch share (%)',
+  'admin.baselife.chivien.sendEx': 'Can dispatch up to {pct}% of ready GEAR',
+  'admin.baselife.chivien.keepPct': 'Minimum home reserve (%)',
+  'admin.baselife.chivien.keepEx': 'Always keep at least {pct}% at source base',
+  'admin.baselife.chivien.baseChancePct': 'Base arrival chance (%)',
+  'admin.baselife.chivien.baseChanceEx': 'Base {pct}% chance to arrive on time',
+  'admin.baselife.chivien.perExtraHopPct': 'Penalty per extra hop (%)',
+  'admin.baselife.chivien.perExtraHopEx': 'Each extra hop subtracts {pct}%',
+  'admin.baselife.chivien.perDangerBandPct': 'Penalty per danger band (%)',
+  'admin.baselife.chivien.perDangerBandEx': 'Each worse security band subtracts {pct}%',
+  'admin.baselife.chivien.relayBonusPct': 'Relay Station bonus (%)',
+  'admin.baselife.chivien.relayBonusEx': 'Passing a Relay Station adds {pct}%',
+  'admin.baselife.chivien.capitalHops': 'Capital reinforcement reach (hops)',
+  'admin.baselife.chivien.capitalHopsEx': 'Capital reinforces bases within {hops} hops',
+  'admin.baselife.chivien.liveExample':
+    '1-hop neighbor, Normal security, with Relay Station: {base}% + {relay}% = {total}% on time',
+  'admin.baselife.supply.start': 'Starting supply (%)',
+  'admin.baselife.supply.startEx': 'New bases start at {pct}% supply',
+  'admin.baselife.supply.decayPerDay': 'Normal daily decay (%)',
+  'admin.baselife.supply.decayPerDayEx': 'Loses {pct}% per peaceful day',
+  'admin.baselife.supply.decayUnderAttackPerDay': 'Under-attack daily decay (%)',
+  'admin.baselife.supply.decayAttackEx': 'Loses {pct}%/day while under raid',
+  'admin.baselife.supply.buyCostPer10': 'Cost per 10 supply units (CR)',
+  'admin.baselife.supply.buyCostEx': 'Buying 10 supply costs {cost} CR',
+  'admin.baselife.supply.deliveredAmount': 'Delivery supply gain (%)',
+  'admin.baselife.supply.deliveredEx': 'Completed supply run: +{amount}%',
+  'admin.baselife.supply.passiveLevel': 'Self-maintained supply level',
+  'admin.baselife.supply.passiveLevelEx':
+    'Not under attack: supply settles at {level}; bought extra decays down to {level}',
+  'admin.baselife.supply.passiveRefillPerDay': 'Passive refill / day',
+  'admin.baselife.supply.passiveRefillEx':
+    'From 20 to {level} takes {days} days',
+  'admin.baselife.supply.passiveRefillNoFrom20Ex':
+    'Maintained level {level} ≤ 20 needs no refill from 20',
+  'admin.baselife.supply.passiveRefillZeroEx':
+    'Auto-refill = 0%/day (no passive refill below {level})',
+  'admin.baselife.supply.liveExample':
+    '{start}% − {decay}%/day: after 10 days {left}% left',
+  'admin.baselife.economy.splitBasePct': 'Base fund (%)',
+  'admin.baselife.economy.splitNationPct': 'Nation (%)',
+  'admin.baselife.economy.splitCommanderPct': 'Commander wallet (%)',
+  'admin.baselife.economy.splitFieldEx': '{pct}% of income goes here',
+  'admin.baselife.economy.subsidyCapPerMonth': 'Monthly nation subsidy cap (CR)',
+  'admin.baselife.economy.subsidyCapEx': 'Nation covers deficits up to {cap} CR/month',
+  'admin.baselife.economy.sumError':
+    'All 3 shares must sum to 100% (currently: {sum}%).',
+  'admin.baselife.economy.saveBtn': 'Save income split',
+  'admin.baselife.economy.savedFlash': 'Saved income split',
+  'admin.baselife.economy.liveExample':
+    '1,000 CR → {base} base fund · {nation} nation · {cmd} commander',
+  'admin.baselife.buildings.baseBuildDays': 'Base build days',
+  'admin.baselife.buildings.baseBuildDaysEx': 'Takes {days} days at full staffing',
+  'admin.baselife.buildings.discountFirstN': 'Discounted first N buildings',
+  'admin.baselife.buildings.discountFirstNEx': 'First {n} buildings per base',
+  'admin.baselife.buildings.discountPct': 'First-building time discount (%)',
+  'admin.baselife.buildings.discountPctEx': 'Reduces build time by {pct}%',
+  'admin.baselife.buildings.staffPerLevel': 'Default staff / level',
+  'admin.baselife.buildings.staffPerLevelEx': 'Requires {staff} workers per level',
+  'admin.baselife.buildings.liveExampleDiscounted':
+    'Configured: first {firstN} buildings take {discounted} days ({keepPct}% of {base}), from #{nextN} onward {base} days',
+  'admin.baselife.buildings.liveExampleFlat':
+    'Configured: all buildings take {base} days',
+  'admin.baselife.buildings.catalogHeading': 'Building catalog',
+  'admin.baselife.buildings.colName': 'Building name (VI / EN)',
+  'admin.baselife.buildings.colMaxLevel': 'Max lvl',
+  'admin.baselife.buildings.colMinTier': 'Min tier',
+  'admin.baselife.buildings.colCapitalOnly': 'Capital only',
+  'admin.baselife.buildings.colCostByLevel': 'Cost per level (CR)',
+  'admin.baselife.buildings.colStaff': 'Staff / lvl',
+  'admin.baselife.buildings.prebuiltHeading': 'Prebuilt buildings by tier',
+  'admin.baselife.buildings.prebuiltCount': '{count} prebuilt',
+  'admin.baselife.traits.oldMapNote':
+    'Traits already rolled for existing bases stay unchanged; new table applies to new maps',
+  'admin.baselife.traits.maxPerBase': 'Max traits / base',
+  'admin.baselife.traits.maxPerBaseEx': 'Each base rolls up to {n} traits',
+  'admin.baselife.traits.chanceNonePct': 'Chance of no traits (%)',
+  'admin.baselife.traits.chanceNoneEx': '{pct}% of bases roll zero traits',
+  'admin.baselife.traits.addRowBtn': 'Add trait',
+  'admin.baselife.traits.colNameVi': 'Name (VI)',
+  'admin.baselife.traits.colNameEn': 'Name (EN)',
+  'admin.baselife.traits.colPolarity': 'Good / Bad',
+  'admin.baselife.traits.colWeight': 'Weight',
+  'admin.baselife.traits.colEffects': 'Numeric effects',
+  'admin.baselife.traits.colDelete': 'Remove',
+  'admin.baselife.traits.positiveLabel': 'Good',
+  'admin.baselife.traits.negativeLabel': 'Bad',
+  'admin.baselife.traits.hiddenFromIntel': 'Hide intel',
+  'admin.baselife.traits.newVi': 'New trait',
+  'admin.baselife.traits.newEn': 'New Trait',
+  'admin.baselife.traits.eff.defPct': 'DEF %',
+  'admin.baselife.traits.eff.enemyShipPct': 'Enemy ships %',
+  'admin.baselife.traits.eff.pirateMult': 'Pirate x',
+  'admin.baselife.traits.eff.incomePct': 'Income %',
+  'admin.baselife.traits.eff.supplyDecayPct': 'Supply decay %',
+  'admin.baselife.traits.eff.popGrowthPct': 'Pop growth %',
+  'admin.baselife.traits.eff.attractionPct': 'Attraction %',
+  'admin.baselife.traits.eff.repairSpeedPct': 'Repair spd %',
+  'admin.baselife.traits.eff.chiVienPct': 'Reinforce %',
+  'admin.baselife.traits.eff.tensionRatePct': 'Tension rate %',
+  'admin.baselife.traits.eff.shieldPctBoth': 'Both shield %',
+  'admin.baselife.traits.eff.siegeShieldRegenPct': 'Siege shield regen %',
+  'admin.baselife.traits.eff.garrisonCapPlus': 'Garrison cap +',
+  'baseScreen.backToMap': '← Map',
+  'baseScreen.tierBadge': 'Tier {tier} {name}',
+  'baseScreen.tab.overview': 'Overview',
+  'baseScreen.overview.statusHeading': 'Base Status',
+  'baseScreen.overview.securityLabel': 'Security',
+  'baseScreen.overview.supplyLabel': 'Supply',
+  'baseScreen.overview.popLine': 'Pop {pop} / {cap} ({rate}/day)',
+  'baseScreen.overview.fundHeading': 'Base Treasury',
+  'baseScreen.overview.fundAmount': 'Base fund {fund} CR',
+  'baseScreen.overview.fundAmountWithWp': 'Fund: {fund} CR · {wp} WP',
+  'baseScreen.overview.battleMonthLine':
+    'Monthly battle gains: +{cr} CR · +{wp} WP ({n} battles)',
+  'baseScreen.overview.incomeSplitLine':
+    '+{monthly}/mo · split {base}/{nation}/{cmd}',
+  'baseScreen.overview.incomeSimpleLine': '+{monthly}/mo',
+  'baseScreen.overview.newsHeading': 'Recent Base News',
+  'baseScreen.overview.noNews': 'No news for this base yet.',
+  'baseScreen.traitPolarity.positive': 'Positive trait',
+  'baseScreen.traitPolarity.negative': 'Negative trait',
+  'baseScreen.traitNoEffects': 'No numeric bonus',
+  'baseScreen.tab.forces': 'Forces',
+  'baseScreen.forces.garrisonHeading': 'Garrison {count}/{cap}',
+  'baseScreen.forces.supportHeading': 'Support Forces {count}/{cap}',
+  'baseScreen.forces.supplyHeading': 'Supply {supply}%',
+  'baseScreen.forces.statusReady': 'Ready',
+  'baseScreen.forces.statusRepairing': 'Repairing · {duration} left',
+  'baseScreen.forces.statusPilotResting': 'Pilot resting · {duration} left',
+  'baseScreen.forces.statusEmpty': 'Empty',
+  'baseScreen.forces.recruitBaseBtn': 'Recruit · {cost} CR (base fund)',
+  'baseScreen.forces.buyCommanderBtn': 'Buy with commander credits · {cost} CR',
+  'baseScreen.forces.commanderWalletLine': 'Commander wallet: {amount} CR',
+  'baseScreen.forces.hireBaseBtn': 'Hire · {cost} CR (base fund)',
+  'baseScreen.forces.buySupplyBaseBtn': 'Buy +10% · {cost} CR (base fund)',
+  'baseScreen.forces.autoRefillLabel': 'Auto-refill',
+  'baseScreen.forces.autoRefillOn': 'On',
+  'baseScreen.forces.autoRefillOff': 'Off',
+  'baseScreen.forces.autoRefillOverride': 'Base override',
+  'baseScreen.forces.autoRefillDefault': 'Admin default',
+  'baseScreen.forces.reasonSwitchOff': 'Base economy switch is off',
+  'baseScreen.forces.reasonCapReached': 'At full roster cap',
+  'baseScreen.forces.reasonSupplyFull': 'Supply already at 100%',
+  'baseScreen.forces.reasonNoCrew': 'Not enough crew (need {need} pop)',
+  'baseScreen.forces.reasonNoMoney': 'Not enough credits',
+  'baseScreen.forces.reasonNoMoneyBase': 'Base fund has not enough credits',
+  'baseScreen.forces.reasonNoMoneyCmd': 'Commander wallet has not enough credits',
+  'baseScreen.forces.resultRecruitOk': 'Recruited 1 GEAR',
+  'baseScreen.forces.resultSupportOk': 'Hired 1 support GEAR',
+  'baseScreen.forces.resultSupplyOk': 'Bought +10% supply',
+  'baseScreen.forces.slotLevel': 'Lv.{level}',
+  'baseScreen.forces.slotNumber': 'Slot #{index}',
+  'baseScreen.tab.buildings': 'Buildings',
+  'baseScreen.buildings.switchOff': 'Base buildings switch is off',
+  'baseScreen.buildings.staffLine':
+    'Staffing: {needed} / {available} civilians working',
+  'baseScreen.buildings.slotsLine': 'Slots: {used}/{total}',
+  'baseScreen.buildings.levelBadge': 'Lv {level}/{max}',
+  'baseScreen.buildings.prebuiltTag': 'Prebuilt',
+  'baseScreen.buildings.cardStaff': 'Staff {allocated}/{needed}',
+  'baseScreen.buildings.upgradeBtn': 'Upgrade · {cost} CR · {days}d',
+  'baseScreen.buildings.maxLevelBtn': 'Max level reached',
+  'baseScreen.buildings.inProgressText': 'Building · {duration} left',
+  'baseScreen.buildings.cancelBtn': 'Cancel (50% refund)',
+  'baseScreen.buildings.emptySlotTitle': 'Slot #{index} · Empty',
+  'baseScreen.buildings.emptySlotsCardTitle': '{count} empty slots left',
+  'baseScreen.buildings.emptyAddBtn': '+ Build',
+  'baseScreen.buildings.dialogTitle': 'Choose building to construct',
+  'baseScreen.buildings.dialogClose': 'Close',
+  'baseScreen.buildings.dialogEmpty': 'No available buildings.',
+  'baseScreen.buildings.rowCostDays': '{cost} CR · {days}d',
+  'baseScreen.buildings.buildBaseBtn': 'Build with base fund',
+  'baseScreen.buildings.buildCmdBtn': 'Build with commander wallet',
+  'baseScreen.buildings.resultStarted': 'Started building {name}',
+  'baseScreen.buildings.resultCancelled': 'Cancelled {name} (50% refunded)',
+  'baseScreen.buildings.reasonSwitchOff': 'Base buildings switch is off',
+  'baseScreen.buildings.reasonNoSlot': 'No free build slots',
+  'baseScreen.buildings.reasonOneAtATime': 'Another build is already in progress',
+  'baseScreen.buildings.reasonMoney': 'Not enough credits',
+  'baseScreen.buildings.reasonMoneyBase': 'Base fund has not enough credits',
+  'baseScreen.buildings.reasonMoneyCmd': 'Commander wallet has not enough credits',
+  'baseScreen.buildings.reasonTier': 'Base tier too low',
+  'baseScreen.buildings.reasonMkTooLow': 'Requires {mk}',
+  'baseScreen.buildings.reasonCapitalOnly': 'Capital only',
+  'baseScreen.buildings.reasonNotForCapital': 'Not available for Capital',
+  'baseScreen.buildings.reasonMaxLevel': 'Max level reached',
+  'baseScreen.buildings.reasonUnknown': 'Unknown building',
+  'baseScreen.buildings.eff.popCapPct': '{val}% population cap',
+  'baseScreen.buildings.eff.repairFeePct': '{val}% repair fee',
+  'baseScreen.buildings.eff.repairDays': '{val} repair days',
+  'baseScreen.buildings.eff.supplyDecayPct': '{val}% supply decay',
+  'baseScreen.buildings.eff.tierUp': '{val} effective base tier',
+  'baseScreen.buildings.eff.supportBarracks': '{val} support barracks level',
+  'baseScreen.buildings.eff.supportSlots': '{val} support force slots',
+  'baseScreen.buildings.eff.spareGearSlots': '{val} spare GEAR slots',
+  'baseScreen.buildings.eff.incomePct': '{val}% base income',
+  'baseScreen.buildings.eff.popGrowthPct': '{val}% population growth',
+  'baseScreen.buildings.eff.attractionPct': '{val}% migration attraction',
+  'baseScreen.buildings.eff.garrisonCapPlus': '{val} garrison cap',
+  'baseScreen.buildings.eff.chiVienPct': '{val}% reinforcement chance',
+  'baseScreen.buildings.eff.tensionRatePct': '{val}% tension rate',
+  'baseScreen.buildings.eff.defPct': '{val}% base defense',
+  'baseScreen.buildings.eff.enemyShipPct': '{val}% enemy ships',
+  'baseScreen.buildings.eff.shieldPctBoth': '{val}% both-side shields',
+  'baseScreen.buildings.eff.siegeShieldRegenPct': '{val}% siege shield regen',
+  'baseScreen.buildings.desc.mo_rong':
+    'Unlocks MK tiers and raises base HP/shield and local garrison. Example: MK-I requires base Lv10 and Expansion Lv1 (MK k needs Lv ≥ 10k and Expansion ≥ k).',
+  'baseScreen.buildings.desc.doanh_trai':
+    '+1 support barracks level: lets the base hire one more support team. Example: Lv1 lets the base hire 1 extra support team, Lv2 adds another.',
+  'baseScreen.buildings.desc.ben_gear_du_phong':
+    '+1 spare GEAR slot: keeps one more GEAR waiting for repair or replacement. Example: Lv1 holds 1 extra reserve GEAR ready to swap in or repair.',
+  'baseScreen.tab.missions': 'Missions',
+  'baseScreen.missions.headerCount': 'Missions ({count}/{max})',
+  'baseScreen.missions.empty':
+    'No missions available. The mission board refreshes every 5 world days.',
+  'baseScreen.missions.kind.tuan_tra': 'Patrol',
+  'baseScreen.missions.kind.ho_tong': 'Supply Escort',
+  'baseScreen.missions.kind.trinh_sat': 'Scouting',
+  'baseScreen.missions.kind.truy_quet': 'Strike',
+  'baseScreen.missions.effect.tuan_tra':
+    'Battle {size} vs {size} · Security {jump}',
+  'baseScreen.missions.effect.ho_tong': 'Deliver +{amount} supply to {target}',
+  'baseScreen.missions.effect.trinh_sat':
+    'Costs {cost} CR from base fund · reveals neighbour intel for {days} days',
+  'baseScreen.missions.effect.truy_quet':
+    'Battle {size} vs {size} vs {target} · enemy score −{scoreDrop}, garrison −1',
+  'baseScreen.missions.reward': 'Reward {credits} CR + {wp} WP',
+  'baseScreen.missions.expires': 'Expires in {duration}',
+  'baseScreen.missions.deployBtn': 'Deploy',
+  'baseScreen.missions.executeBtn': 'Execute',
+  'baseScreen.missions.insufficientFund': 'Insufficient base fund',
+  'baseScreen.missions.scoutSuccess':
+    'Scouted — revealed neighbouring base intel for {days} days.',
+  'baseScreen.missions.reasonSwitchOff': 'Base missions switch is off',
+  'baseScreen.missions.reasonNoMission': 'Mission is no longer active',
+  'map.life.intelHostileLine':
+    'Intel: Garrison {ready} GEAR · Score {score}/100 · {days}d left',
+  'map.life.hostileFundBandLine': 'Base fund: {band}',
+  'map.life.hostileFundExactLine':
+    'Base fund: {cr} CR · garrison {ready}/{cap}',
+  'admin.threat.sectionTitle': 'Threat & Enemy Power',
+  'admin.threat.sectionDesc':
+    'Enemies scale with captured bases, plus two shared event modifiers',
+  'admin.threat.enemyCountEnabled': 'Enemy ships (%)',
+  'admin.threat.enemyGearEnabled': 'Enemy GEAR level (+N)',
+  'admin.threat.offSkipsEvents': 'Off = all events with this stat are skipped',
+  'admin.threat.alertEnabled': 'Alert scaling',
+  'admin.threat.statusActive':
+    'Captured {captured} base(s) → Level {level}: +{shipPct}% ships, GEAR +{gearPlus}',
+  'admin.threat.statusBelow': 'Below Level 1 (need {min} captured bases)',
+  'admin.threat.statusNoTiers': 'No alert tiers configured',
+  'admin.threat.tiersTitle': 'Alert tiers',
+  'admin.threat.colMinBases': 'From … bases',
+  'admin.threat.colShipPct': '+% ships',
+  'admin.threat.colGearPlus': '+GEAR',
+  'admin.threat.colExample': 'Live example',
+  'admin.threat.tierExample': '6 ships → {out} ships',
+  'admin.threat.removeTier': 'Delete',
+  'admin.threat.addTier': '+ Add tier',
+  'admin.threat.maxShipPct': 'Max ship bonus %',
+  'admin.threat.maxShipPctEx': 'Cap: 6 ships → {out} ships',
+  'admin.threat.maxGearPlus': 'Max GEAR +',
+  'admin.threat.maxGearPlusEx': 'GEAR Lv.10 + {plus} → Lv.{out}',
+  'admin.threat.minPlusOneShip': 'Always add at least 1 ship when % > 0',
+  'admin.threat.minPlusOneShipEx': '4 ships +10% → {out} ships',
+  'admin.threat.rewardSharePct': 'Reward share (%)',
+  'admin.threat.rewardSharePctEx': '+20% ships → +{share}% EXP and Credits',
+  'admin.threat.kindsTitle': 'Battle kinds affected by Alert',
+  'admin.threat.kind.assault': 'Assault',
+  'admin.threat.kind.defend': 'Defend',
+  'admin.threat.kind.patrol': 'Patrol',
+  'admin.threat.kind.mission': 'Mission',
+  'admin.threat.kind.event': 'Events & Pirates',
+  'admin.threat.resetBtn': 'Reset defaults',
+  'admin.threat.resetFlash': 'Threat & Enemy Power reset to defaults',
+  'admin.threat.globalRemovedNote':
+    'Global alert removed; Alert is now tracked per base',
+  'admin.events.modLevelLabel': 'Value (levels)',
+  'admin.events.modLevelEx': 'Display: {phrase}',
+  'admin.events.threatSwitchOffWarn':
+    'This stat is currently OFF in Threat & Enemy Power',
+  'admin.nationSection.switches.title': 'Nation Switches',
+  'admin.nationSection.switches.desc':
+    'Toggle individual Nation systems on or off (all off = current game)',
+  'admin.nationSection.hr.title': 'Seats & HR',
+  'admin.nationSection.hr.desc':
+    'Seats per tier, candidate pool, reserve salary, and manager auto-assign',
+  'admin.nationSection.managerEffects.title': 'Base Manager Effects',
+  'admin.nationSection.managerEffects.desc':
+    'Edit effect rows for all 20 VSS and mirrored enemy managers',
+  'admin.nation.resetBtn': 'Reset defaults',
+  'admin.nation.switchHintOff': 'Off = current game behavior',
+  'admin.nation.switches.managers': 'VSS Base Managers',
+  'admin.nation.switches.hr': 'HR Hiring & Transfers',
+  'admin.nation.switches.subsidyInbox': 'Approval Inbox',
+  'admin.nation.switches.withdraw': 'Nation Fund Withdrawal',
+  'admin.nation.switches.policies': 'National Policies',
+  'admin.nation.switches.council': 'Council Proposals',
+  'admin.nation.switches.enemyLeaders': 'Enemy Leaders',
+  'admin.nation.switches.enemyManagers': 'Enemy Base Managers',
+  'admin.nation.switches.battleFund': 'Battle Rewards to Base',
+  'admin.nation.switches.wpExchange': 'Exchange WP → CR',
+  'admin.nation.switches.intelMerchant': 'Intel Merchant',
+  'admin.nation.switches.battleFundNeedsEconomy':
+    'Requires Base Economy ON (Admin > Base > Switches)',
+  'admin.nation.hr.seatsTitle': 'Seats per base tier',
+  'admin.nation.hr.seatsEx': 'Capital {capital} seats, other bases {other} seat(s)',
+  'admin.nation.hr.seatsExMixed':
+    'Tier 1→5: {t1}/{t2}/{t3}/{t4}/{t5} seats (Capital {t5})',
+  'admin.nation.hr.candidatesPerMonth': 'New candidates per month',
+  'admin.nation.hr.candidatesPerMonthEx': '{n} new candidates generated each month',
+  'admin.nation.hr.reserveSalaryPct': 'Reserve salary (%)',
+  'admin.nation.hr.reserveSalaryPctEx':
+    'Reserve gets {pct}%: Gideon {full} → {pay} CR/month',
+  'admin.nation.hr.transferDays': 'Transfer days',
+  'admin.nation.hr.transferDaysEx': 'Transfer takes {days} world day(s)',
+  'admin.nation.hr.unpaidMonthsToLeave': 'Unpaid months to leave',
+  'admin.nation.hr.unpaidMonthsToLeaveEx':
+    'Out of funds: after {months} unpaid month(s), managers resign',
+  'admin.nation.hr.autoAssign': 'Auto-assign open seats',
+  'admin.nation.hr.autoAssignOnHint':
+    'On = monthly tick fills empty seats automatically by need weights',
+  'admin.nation.hr.autoAssignOffHint': 'Off = manual assignment only',
+  'admin.nation.hr.autoHireKeepFundPct': 'Reserve fund kept on auto-hire (%)',
+  'admin.nation.hr.autoHireKeepFundPctEx':
+    '100,000 CR fund: keep {keep} CR ({pct}%), spend up to {spend} CR',
+  'admin.nation.hr.needWeightsTitle': 'Need weights by domain',
+  'admin.nation.hr.needWeightEx': 'Weight {val} → {share}% priority share',
+  'admin.nation.managerEffects.enemyMirrorNote':
+    'Enemy managers use the effects of their VSS counterpart (E01 = M01)',
+  'admin.nation.managerEffects.count': '{count} VSS managers',
+  'admin.nation.managerEffects.laterTag': 'later (Part 2)',
+  'admin.nation.managerEffects.addBtn': '+ Add',
+  'admin.nation.managerEffects.deleteLabel': 'Delete effect row',
+  'admin.nation.managerEffects.empty': 'No effect rows configured',
+  'command.title': 'VSS High Command',
+  'command.tab.overview': 'Overview',
+  'command.tab.events': 'Events',
+  'command.tab.bases': 'Bases',
+  'command.tab.staff': 'Staff',
+  'command.tab.log': 'Battlefield log',
+  'command.events.running': 'Running ({count})',
+  'command.events.upcoming': 'Upcoming ({count})',
+  'command.events.ended': 'Ended ({count})',
+  'command.events.nextLine': 'Next event: {name} in {wait}',
+  'command.events.startsIn': 'Starts in {wait}',
+  'command.events.empty': 'No events yet',
+  'command.overview.banner': 'Commander-in-Chief · {commander} · VSS Alliance',
+  'command.overview.nationFundLabel': 'Nation Fund',
+  'command.overview.monthlySplit': '+{gain}/month (split {basePct}/{nationPct}/{commanderPct})',
+  'command.overview.monthlySplitSigned': '{gain}/month (split {basePct}/{nationPct}/{commanderPct})',
+  'command.overview.monthlySimple': '+{gain}/month',
+  'command.overview.monthlySimpleSigned': '{gain}/month',
+  'command.overview.alliedCount': 'Allied bases {count}',
+  'command.overview.raidCount': 'Under raid {count}',
+  'command.overview.managerSeats': 'Managers {occupied}/{seats} seats',
+  'command.overview.managerSalary': 'Payroll {amount} CR/month',
+  'command.overview.recentNewsTitle': 'Latest World News',
+  'command.overview.seeAll': 'See all',
+  'command.overview.emptyNews': 'No world news recorded yet.',
+  'command.bases.colBase': 'Base',
+  'command.bases.colTier': 'Tier',
+  'command.bases.colPop': 'Population',
+  'command.bases.popLastMonthTooltip':
+    'Month {monthYear}: pop {pop} ({pctStr}) · born +{born} · died −{died} · arrived +{arrived} · left −{left}',
+  'command.bases.colSecurity': 'Security',
+  'command.bases.colFund': 'Base fund',
+  'command.bases.colMonthlyIncome': 'Income/mo',
+  'command.bases.colGarrison': 'Garrison',
+  'command.bases.colSupply': 'Supply',
+  'command.bases.colManagers': 'Base Manager',
+  'command.bases.colBuilding': 'Constructing',
+  'command.bases.colAction': 'Action',
+  'command.bases.deputy': 'Acting Manager',
+  'command.bases.buildingProgress': '{name}… {days}d left',
+  'command.bases.empty': 'No allied bases found.',
+  'command.bases.fundCrWp': '{cr} CR · {wp} WP',
+  'command.bases.incomeCrWp': '+{cr} CR · +{wp} WP',
+  'command.bases.statusUnderAttack': 'Under attack',
+  'command.bases.statusBesieged': 'Besieged',
+  'command.bases.statusDanger': 'Danger',
+  'command.bases.aidBtn': 'Emergency aid',
+  'command.bases.aidConfirm': 'Sent {cr} CR · {wp} WP emergency aid to {base}.',
+  'command.aidDialog.title': 'Emergency aid for base {base}',
+  'command.aidDialog.nationFundLine': 'Nation fund: {cr} CR · {wp} WP',
+  'command.aidDialog.baseFundLine': 'Base currently holds: {cr} CR · {wp} WP',
+  'command.aidDialog.maxLine':
+    'Max per aid: {pct}% of current fund = {cr} CR · {wp} WP',
+  'command.aidDialog.crLabel': 'CR',
+  'command.aidDialog.wpLabel': 'WP',
+  'command.aidDialog.maxBtn': 'Max',
+  'command.aidDialog.previewLine':
+    'After send: nation fund left {nationCr} CR · {nationWp} WP — base has {baseCr} CR · {baseWp} WP',
+  'command.aidDialog.overCap': 'Exceeds per-aid limit ({pct}%)',
+  'command.aidDialog.submitBtn': 'Send aid',
+  'command.aidDialog.cancelBtn': 'Cancel',
+  'command.aidDialog.reason.switch_off': 'Base economy is turned off',
+  'command.aidDialog.reason.not_allied': 'Base is no longer allied',
+  'command.aidDialog.reason.invalid_amount': 'Enter at least 1 CR or 1 WP to send',
+  'command.aidDialog.reason.no_money': 'Insufficient nation CR or WP',
+  'command.aidDialog.reason.over_cap': 'Exceeds per-aid limit ({pct}%)',
+  'command.log.filter.all': 'All',
+  'command.log.filter.raid': 'Raids',
+  'command.log.filter.clash': 'Clashes',
+  'command.log.filter.mission': 'Missions',
+  'command.log.empty': 'No matching log entries.',
+  'command.chip.notVisible': 'Base not yet scouted',
+  'command.staff.autoAssign': 'Auto-assign',
+  'command.staff.autoOn': 'On',
+  'command.staff.autoOff': 'Off',
+  'command.staff.groupActive': 'Active ({count})',
+  'command.staff.groupReserve': 'Reserve ({count})',
+  'command.staff.activeHeader': 'Assigned ({count} / {seats} seats)',
+  'command.staff.hopGroup0': 'Capital - {nation}',
+  'command.staff.hopGroupN': '{n} bases {k} hops from capital',
+  'command.staff.baseSeats': '{base} assigned {assigned}/{seats} seats',
+  'command.staff.baseMissing': 'missing {missing} seats',
+  'command.staff.reserveGroup': 'Reserve ({count})',
+  'command.staff.collapseAll': 'Collapse all',
+  'command.staff.expandAll': 'Expand all',
+  'command.staff.groupCandidates': 'Candidates this month ({count})',
+  'command.staff.emptyGroup': 'No managers in this group.',
+  'command.staff.showMore': 'Show more ({count})',
+  'command.staff.showLess': 'Show less',
+  'command.staff.stationedAt': 'At: {base} · Fit {fit}%',
+  'command.staff.inTransfer': 'En route to {base} · {days}d left',
+  'command.staff.salaryMonth': 'Salary {amount} CR/month',
+  'command.staff.laterTag': 'Not yet active',
+  'command.staff.stat.military': 'Military',
+  'command.staff.stat.economy': 'Economy',
+  'command.staff.stat.logistics': 'Logistics',
+  'command.staff.stat.civil': 'Civil',
+  'command.staff.stat.intel': 'Intel',
+  'command.staff.payerLabel': 'Pay from',
+  'command.staff.payerNation': 'Nation Fund',
+  'command.staff.payerCommander': 'Commander Wallet',
+  'command.staff.btnHire': 'Hire · {cost} CR',
+  'command.staff.btnAssign': 'Assign…',
+  'command.staff.btnTransfer': 'Transfer…',
+  'command.staff.btnRecall': 'Recall to reserve',
+  'command.staff.btnLock': 'Lock',
+  'command.staff.btnUnlock': 'Unlock',
+  'command.staff.btnDismiss': 'Dismiss',
+  'command.staff.lockedBadge': 'Locked',
+  'command.staff.pickerTitle': 'Select base to assign · {name}',
+  'command.staff.pickerClose': 'Close',
+  'command.staff.pickerEmpty': 'No allied bases available.',
+  'command.staff.seatEmpty': 'empty seat',
+  'command.staff.seatReplaceable': 'replaceable',
+  'command.staff.seatCurrent': 'currently here',
+  'command.staff.pickerRow': '{base} · {seat} · Fit {fit}%',
+  'command.staff.bestFit': 'Best fit {fit}%',
+  'command.staff.reason.switch_off': 'Feature is not enabled',
+  'command.staff.reason.not_allied': 'Base is not allied',
+  'command.staff.reason.no_money': 'Insufficient funds',
+  'command.staff.reason.seat_full_locked': 'Seats full and locked',
+  'command.staff.reason.in_transfer': 'In transit',
+  'command.staff.reason.invalid_manager': 'Invalid manager',
+  'command.staff.reason.already_hired': 'Already hired',
+  'command.staff.reason.not_hired': 'Not yet hired',
+  'baseScreen.overview.managerPrefix': 'Base Manager:',
+  'baseScreen.overview.managerDeputy': 'Acting Manager (no manager assigned)',
+  'baseScreen.overview.locationHeading': 'Location',
+  'baseScreen.overview.currentTag': 'current',
+  'baseScreen.overview.factionShort.allied': 'Allied',
+  'baseScreen.overview.factionShort.hostile': 'Hostile',
+  'baseScreen.overview.factionShort.neutral': 'Neutral',
+  'baseScreen.overview.fightingTag': 'fighting',
+  'baseScreen.overview.hopCount': '{hop} hops',
+  'baseScreen.overview.miniMapThisBase': 'This base · {faction}',
+  'baseScreen.overview.miniMapThisBaseFighting':
+    'This base · {faction} · {fighting}',
+  'baseScreen.overview.miniMapNeighbourMeta': '{faction} · {hop}',
+  'baseScreen.overview.miniMapNeighbourMetaFighting':
+    '{faction} · {hop} · {fighting}',
+  'baseScreen.overview.miniMapMore': 'and {count} more bases',
+  'baseScreen.overview.miniMapHint': 'Click a base to view details',
+  'baseScreen.overview.miniMapAria': 'Mini location map for {name}',
+  'baseScreen.overview.summaryForces':
+    'Forces: garrison {occupied}/{cap} · ready {ready} · repairing {repairing}',
+  'baseScreen.overview.summaryAuto': 'Auto missions: {detail}',
+  'baseScreen.overview.summaryAutoOff': 'off',
+  'baseScreen.overview.summaryAutoOrderTimed': '{label} ({days}d left)',
+  'baseScreen.overview.summaryAutoOrderForever': '{label} (unlimited)',
+  'baseScreen.overview.summaryBuildings':
+    'Buildings: slots {used}/{total} · {building}',
+  'baseScreen.overview.summaryBuildingActive': 'building {name} ({duration} left)',
+  'baseScreen.overview.summaryBuildingNone': 'no active construction',
+  'command.tab.fund': 'Nation Fund',
+  'command.tab.inbox': 'Inbox',
+  'command.fund.balanceLabel': 'Nation Fund Balance',
+  'command.fund.wpBalanceLine': 'Nation WP Fund: {amount} WP',
+  'command.fund.commanderCredits': 'Commander wallet: {amount} CR',
+  'command.fund.lastMonthLine':
+    'Last month: {income} base income · {subsidy} subsidies · {salary} staff payroll',
+  'command.fund.depositTitle': 'Deposit from Commander Wallet',
+  'command.fund.depositBtn': 'Deposit from Wallet',
+  'command.fund.withdrawTitle': 'Withdraw to Commander Wallet',
+  'command.fund.withdrawBtn': 'Withdraw to Wallet',
+  'command.fund.amountPlaceholder': 'Enter CR amount',
+  'command.fund.withdrawLimitLine':
+    'Monthly withdraw left {limit} CR ({pct}% fund, cap {cap}) · withdrawn {taken}',
+  'command.fund.wpNote': 'Nation WP cannot be withdrawn',
+  'command.fund.wpExchange.title': 'Exchange WP → CR',
+  'command.fund.wpExchange.statusLine': 'Exchangeable: {remaining} / {cap} WP',
+  'command.fund.wpExchange.hint':
+    'Cap = sum of held allied bases · resets monthly · 1 WP = {rate} CR',
+  'command.fund.wpExchange.placeholder': 'Enter WP amount',
+  'command.fund.wpExchange.preview': '{wp} WP → {cr} CR',
+  'command.fund.wpExchange.btn': 'Exchange',
+  'command.fund.wpExchange.exhausted': 'Monthly limit reached — come back next month',
+  'command.fund.ledgerTitle': 'Recent ledger ({count})',
+  'command.fund.ledgerEmpty': 'No nation fund ledger entries yet.',
+  'command.fund.dayLabel': 'Day {day}',
+  'command.fund.kind.income': 'Base income',
+  'command.fund.kind.subsidy_auto': 'Auto subsidy',
+  'command.fund.kind.subsidy_inbox': 'Approved subsidy',
+  'command.fund.kind.salary': 'Staff payroll',
+  'command.fund.kind.hire': 'Hire manager',
+  'command.fund.kind.deposit': 'Commander deposit',
+  'command.fund.kind.withdraw': 'Commander withdraw',
+  'command.fund.kind.battle_tax': 'Battle tax',
+  'command.fund.kind.wp_exchange': 'WP exchange',
+  'command.fund.kind.aid_base': 'Emergency aid',
+  'command.fund.kind.merchant': 'Merchant',
+  'command.fund.kind.central_budget': 'Central budget',
+  'command.fund.kind.admin_grant': 'Admin grant',
+  'command.fund.kind.evacuation': 'Base fund evacuation',
+  'command.fund.sentence.battle_tax':
+    'Battle at {base}: nation fund gained {amounts} from loot / GEAR / abandoned enemy gear',
+  'command.fund.sentence.battle_base':
+    'Battle at {base}: base fund gained {amounts} from loot / GEAR / abandoned enemy gear',
+  'command.fund.sentence.salary':
+    'Paid salary for {count} base managers (month {m}/{year}): −{amount} CR',
+  'command.fund.sentence.subsidy_auto':
+    'Nation subsidized {base}: −{amount} {unit}',
+  'command.fund.sentence.income':
+    '{base} contributed to nation fund: +{amount} {unit}',
+  'command.fund.sentence.aid_base':
+    'Nation sent emergency aid to {base}: −{amount} {unit}',
+  'command.fund.sentence.merchant':
+    'Bought intel from merchant: −{amount} {unit}',
+  'command.fund.sentence.hire': 'Hired {name}: −{amount} {unit}',
+  'command.fund.sentence.evacuation': 'Evacuated from {base}: +{amount} {unit}',
+  'command.fund.reserveLabel': 'reserve',
+  'command.fund.battleFrontlineLabel': 'frontline',
+  'command.fund.salaryDetailsToggle': 'Details ({count})',
+  'command.fund.reason.switch_off': 'Feature is not enabled',
+  'command.fund.reason.invalid_amount': 'Invalid amount',
+  'command.fund.reason.not_enough_money': 'Insufficient commander CR',
+  'command.fund.reason.no_money': 'Insufficient nation fund CR',
+  'command.fund.reason.limit_exceeded': 'Exceeds monthly withdraw limit',
+  'command.fund.reason.no_wp': 'Nation WP fund is empty',
+  'command.fund.reason.bad_amount': 'Invalid WP amount',
+  'command.fund.reason.cap_reached': 'Monthly limit reached — come back next month',
+  'command.inbox.emptyOpen': 'No open requests waiting for review.',
+  'command.inbox.kind.subsidy': 'Subsidy request',
+  'command.inbox.kind.council_policy': 'Council proposal',
+  'command.inbox.councilPickPrefix': 'Council recommends:',
+  'command.inbox.pick.partial': 'Approve {amount}',
+  'command.inbox.pick.approve': 'Approve full',
+  'command.inbox.pick.reject': 'Reject',
+  'command.inbox.deadlineRemaining': 'Deadline: {duration} left',
+  'command.inbox.deadlineDue': 'Deadline: due now',
+  'command.inbox.risk.safe': 'Safe',
+  'command.inbox.risk.medium': 'Medium',
+  'command.inbox.risk.danger': 'Danger',
+  'command.inbox.expiryRule.auto': 'On expiry: council auto-decides',
+  'command.inbox.expiryRule.danger': 'On expiry: no action, waits for commander',
+  'command.inbox.btnCouncil': 'Follow council',
+  'command.inbox.btnApprove': 'Approve full',
+  'command.inbox.btnCommander': 'Commander pays',
+  'command.inbox.btnReject': 'Reject',
+  'command.inbox.closedToggle': 'Resolved ({count})',
+  'command.inbox.status.approved': 'Approved',
+  'command.inbox.status.rejected': 'Rejected',
+  'command.inbox.status.expired': 'Expired',
+  'command.inbox.status.auto': 'Auto',
+  'command.inbox.resolvedBy.commander': 'Commander',
+  'command.inbox.resolvedBy.council': 'Council',
+  'command.inbox.resolvedBy.system': 'System',
+  'command.inbox.reason.not_found': 'Request not found',
+  'command.inbox.reason.already_closed': 'Request already closed',
+  'command.inbox.reason.no_money': 'Insufficient CR to pay',
+  'command.inbox.reason.not_allied': 'Base is no longer allied',
+  'command.inbox.reason.invalid_choice': 'Invalid choice',
+  'command.inbox.policyTitleWithSlot': 'Council proposal · {group} (slot {slot})',
+  'command.inbox.policyTitleNoSlot': 'Council proposal · {group}',
+  'command.inbox.policyRunning': 'Currently active: {name}',
+  'command.inbox.policyPropose': 'Council proposes: {name}',
+  'command.inbox.policyEmptySlot': 'empty slot',
+  'command.inbox.policyClearSlot': 'clear slot',
+  'command.inbox.policyGain': 'Gains: {text}',
+  'command.inbox.policyLoss': 'Trade-off: {text}',
+  'command.inbox.policyVotes': 'Council: {forCount} for · {againstCount} against',
+  'command.inbox.policyDeadlineRemaining': 'Time left {duration}',
+  'command.inbox.policyDeadlineDue': 'Due now',
+  'command.inbox.policyConflictReason': 'Conflict: {name} is active',
+  'command.inbox.btnPolicyApprove': 'Approve',
+  'command.inbox.btnPolicyReject': 'Reject',
+  'command.inbox.payer.label': 'Paying fund',
+  'command.inbox.payer.nation': 'Nation fund',
+  'command.inbox.payer.commander': 'Commander wallet',
+  'command.inbox.payer.chosen': 'Source: {source}',
+  'command.inbox.history.policySummaryTitle':
+    'Policy change · {slotLabel}: {from} → {to}',
+  'command.inbox.history.policySummaryNoSlot': 'Policy change: {from} → {to}',
+  'command.inbox.history.slotLabel': '{group} slot {slot}',
+  'command.inbox.history.proposedAt': 'Proposed at {created} · deadline {deadline}',
+  'command.inbox.history.policyContent': 'Content: {slotLabel}, from {from} to {to}',
+  'command.inbox.history.policyContentNoSlot': 'Content: from {from} to {to}',
+  'command.inbox.history.councilVotes':
+    'Council votes: {forCount} for · {againstCount} against',
+  'command.inbox.history.voteYes': 'for',
+  'command.inbox.history.voteNo': 'against',
+  'command.inbox.history.resultLine': 'Outcome: {who} · {when} · {outcome}',
+  'command.inbox.history.outcomeChanged': 'changed to {target}',
+  'command.inbox.history.outcomeKept': 'kept unchanged',
+  'command.inbox.history.subsidyAmount': 'Amount: {amount}',
+  'command.inbox.history.subsidyBase': 'Base: {base}',
+  'command.inbox.history.subsidyDecision': 'Decision: {who} · {when}',
+  'command.inbox.history.subsidyPayer': 'Paying fund: {payer}',
+  'command.dialog.title': 'Base situation · {base}',
+  'command.dialog.close': 'Close',
+  'command.dialog.viewOnMap': 'View on map',
+  'command.dialog.sectionEconomy': 'Economy',
+  'command.dialog.baseFund': 'Base fund: {amount} CR',
+  'command.dialog.monthlyIncome': 'Monthly income (base): {amount} CR',
+  'command.dialog.monthlyUpkeep': 'Monthly upkeep: {amount} CR',
+  'command.dialog.deficit': 'This month deficit: {amount} CR',
+  'command.dialog.garrison': 'Garrison: {ready}/{cap}',
+  'command.dialog.supply': 'Supply: {pct}%',
+  'command.dialog.sectionSecurity': 'Security',
+  'command.dialog.sectionClash': 'Clashes & Raids',
+  'command.dialog.activeRaid': 'Under raid from {other} · {duration} left',
+  'command.dialog.activeRaidNoDeadline': 'Under raid from {other}',
+  'command.dialog.noClash': 'No active clash',
+  'command.dialog.frontierTension':
+    'Frontier tension with {other}: {tension} ({chance}% clash chance)',
+  'command.dialog.sectionManager': 'Base Manager',
+  'command.infoDialog.title': 'Base info · {base}',
+  'command.infoDialog.sectionOverview': 'Overview',
+  'command.infoDialog.baseType': 'Type',
+  'command.infoDialog.level': 'Level',
+  'command.infoDialog.faction': 'Faction',
+  'command.infoDialog.population': 'Population: {pop}/{cap}',
+  'command.infoDialog.siege':
+    'Defenses: Shield {shield}/{maxShield} · HP {hp}/{maxHp}',
+  'command.infoDialog.noIntel': 'No intel available',
+  'command.infoDialog.noStatus': 'Stable',
+  'command.infoDialog.sectionIntel': 'Intel',
+  'command.infoDialog.noManager': 'Unknown',
+  'command.infoDialog.statusContested': 'Contested',
+  'command.infoDialog.statusPirate': 'Pirates',
+  'command.infoDialog.statusRaid': 'Raid',
+  'command.infoDialog.notVisibleOnMap': 'This base is not yet visible on the map',
+  'worldNews.policy_applied': '{name} applied',
+  'worldNews.policy_council':
+    '{name} applied (council {votesFor}/{votesAgainst})',
+  'worldNews.policy_commander': '{name} applied (commander)',
+  'worldNews.policy_auto': '{name} applied',
+  'worldNews.policy_cleared': 'Cleared policy slot {slot}',
+  'command.tab.policy': 'Policies',
+  'command.policy.activeTitle': 'Active policies ({used}/{total})',
+  'command.policy.groupPosture': 'Posture ({total} slots)',
+  'command.policy.groupDomestic': 'Domestic ({total} slots)',
+  'command.policy.groupTag.posture': 'Posture',
+  'command.policy.groupTag.domestic': 'Domestic',
+  'command.policy.downsideLabel': 'Downside',
+  'command.policy.conflictWith': 'Conflicts with {name}',
+  'command.policy.cardTitle': 'Active policy {num}',
+  'command.policy.modeAuto': 'Auto',
+  'command.policy.modeManual': 'Manual',
+  'command.policy.returnAuto': 'Return to auto',
+  'command.policy.emptySlot': 'Empty',
+  'command.policy.laterTag': 'Not yet active',
+  'command.policy.catalogTitle': 'Select policy',
+  'command.policy.catalogEmpty': 'No policies configured',
+  'command.policy.currentlyApplied': 'Active',
+  'command.policy.applyBtn': 'Apply',
+  'command.policy.replaceTitle': 'Replace which policy?',
+  'command.policy.replaceConfirmBtn': 'Confirm replace',
+  'command.policy.replaceCancelBtn': 'Cancel',
+  'command.policy.manualConfirmNote':
+    'Chosen by the commander — it will no longer auto-switch',
+  'command.policy.reason.switch_off': 'Feature is not enabled',
+  'command.policy.reason.invalid_slot': 'Invalid policy slot',
+  'command.policy.reason.invalid_policy': 'Invalid policy',
+  'command.policy.reason.wrong_group': 'Policy does not belong to this group',
+  'command.policy.reason.conflict': 'Conflicts with {name}',
+  'command.policy.reason.duplicate_policy': 'This policy is already active',
+  'command.policy.councilTitle': 'Council ({count} active base managers)',
+  'command.policy.proposalLine':
+    'Proposal: {from} → {to} · {votesFor} for / {votesAgainst} against · {remaining}',
+  'command.policy.remainingTime': '{duration} left',
+  'command.policy.remainingDue': 'due now',
+  'command.policy.expiryAuto':
+    'If expired without action: council result applies',
+  'command.policy.expiryDanger': 'If expired: no action taken',
+  'command.policy.vetoBtn': 'Veto',
+  'command.policy.supportBtn': 'Support',
+  'command.policy.noProposal': 'No open proposal',
+  'command.policy.nextProposal': 'Next proposal: month {month}',
+  'worldNews.enemy_leader_elected_profile':
+    '{faction} elected {leader}: specialty {specialty}, never uses {never}',
+  'worldNews.enemy_leader_reelected':
+    '{faction}: {title} {leader} re-elected (Approval {approval})',
+  'worldNews.enemy_leader_replaced':
+    '{faction}: {title} {oldLeader} replaced by {newLeader}',
+  'admin.worldGen.enemyFaction.title': 'Enemy faction name',
+  'admin.worldGen.enemyFaction.desc':
+    'Leave empty to roll from the name pool by seed ("The Void" nickname stays unchanged)',
+  'admin.worldGen.enemyFaction.random': 'Pick random enemy faction name',
+  'admin.worldGen.enemyCapital.random': 'Random name',
+  'admin.worldGen.enemyFaction.exEmpty':
+    'Leave empty: each world gets a name, e.g. {name}',
+  'admin.worldGen.enemyFaction.exCustom': 'Enemy faction will be named: {name}',
+  'worldNews.enemy_manager_withdraw': 'Enemy manager {name} withdrew from {sector}',
+  'worldNews.manager_force_commit_defend':
+    'Base manager at {sector} shifted priority to defense',
+  'command.tab.intel': 'Intel',
+  'command.overview.vssLeaderTitle': 'Commander {callsign}',
+  'command.overview.vssLeaderSubtitle': 'VSS Alliance',
+  'command.overview.vssApproval': 'Approval {score} (info only)',
+  'command.overview.vssApprovalSimple': 'Approval {score}',
+  'command.overview.enemyLeaderUnknown': '???',
+  'command.overview.enemyLeaderNamed': '{title} {name} · {faction}',
+  'command.overview.enemyLeaderMetrics':
+    'Approval {approval} · Term {term}/{max} · {months}m left',
+  'command.overview.enemyFactionUnknown': 'Enemy faction · ???',
+  'command.intel.factionLabel': 'Enemy faction',
+  'command.intel.leaderSectionTitle': 'Enemy leadership',
+  'command.intel.historyTitle': 'Consul history',
+  'command.intel.historyEmpty': 'No term history recorded.',
+  'command.intel.historyItem': '{name} · Term {range} · {reason}',
+  'command.intel.reason.reelected': 'Re-elected',
+  'command.intel.reason.replaced': 'Replaced',
+  'command.intel.reason.max_terms': 'Term limit reached',
+  'command.intel.basesTitle': 'Known hostile bases ({count})',
+  'command.intel.basesEmpty': 'No hostile bases within intel range.',
+  'command.intel.scoutDays': 'Intel: {days}d left',
+  'command.intel.noManager': 'No base manager seated',
+  'command.intel.levelBadge': 'Intel Lv.{level}',
+  'command.intel.baseSiegeLine':
+    'Base: HP {hp}/{maxHp} · Shield {shield}/{maxShield}',
+  'command.intel.baseBuildingsLine': 'Buildings: {list}',
+  'command.intel.baseBuildingsNone': 'None',
+  'command.intel.baseGarrisonLine': 'Garrison: {count} ships',
+  'command.intel.baseGarrisonLineOne': 'Garrison: 1 ship',
+  'command.intel.baseSecurityLine': 'Security: {emoji} {label} ({score})',
+  'command.intel.treasuryBand.abundant': 'Abundant',
+  'command.intel.treasuryBand.steady': 'Steady',
+  'command.intel.treasuryBand.depleted': 'Depleted',
+  'command.intel.treasuryUnknown': 'Treasury: ???',
+  'command.intel.treasuryBandLine': 'Treasury: {band}',
+  'command.intel.treasuryExactLine': 'Treasury: {cr} CR',
+  'command.intel.treasuryExactWithDeltaLine':
+    'Treasury: {cr} CR · last month {net}',
+  'command.intel.merchant.title': 'Intel Merchant',
+  'command.intel.merchant.presentHeader':
+    'Intel Merchant · {worldLeft} left ({realPart})',
+  'command.intel.merchant.realApprox': '≈ {time} real',
+  'command.intel.merchant.clockPaused': 'clock paused',
+  'command.intel.merchant.payerLabel': 'Payment source',
+  'command.intel.merchant.payerNation': 'Nation fund · {cr} CR · {wp} WP',
+  'command.intel.merchant.payerCommander': 'Commander · {cr} CR · {wp} WP',
+  'command.intel.merchant.itemBaseVisible': 'Lv.{level} Intel · {name}',
+  'command.intel.merchant.itemBaseHops':
+    'Lv.{level} Intel · enemy base {hops} hops away',
+  'command.intel.merchant.itemBaseUnknown': 'Lv.{level} Intel · enemy base',
+  'command.intel.merchant.itemLeader': 'Consul Intel (enemy leader)',
+  'command.intel.merchant.itemDuration': 'reveals for {days}d',
+  'command.intel.merchant.itemPrice': '{cr} CR + {wp} WP',
+  'command.intel.merchant.buyBtn': 'Buy',
+  'command.intel.merchant.soldBadge': 'Sold',
+  'command.intel.merchant.shortCr': 'Short {amount} CR',
+  'command.intel.merchant.shortWp': 'Short {amount} WP',
+  'command.intel.merchant.boughtBase':
+    'Revealed {name} (Lv.{level}, {days}d)',
+  'command.intel.merchant.boughtLeader': 'Revealed enemy leader ({days}d)',
+  'command.intel.merchant.errGone': 'Merchant has already left.',
+  'command.intel.merchant.errNotFound': 'Intel listing no longer exists.',
+  'command.intel.merchant.errSold': 'Already sold.',
+  'command.intel.merchant.errShort': 'Insufficient funds.',
+  'command.intel.merchant.eventUpgrade': '{name}: +{pct}% higher-tier intel',
+  'command.intel.merchant.eventExtraRange': '{name}: +1~{max} items',
+  'command.intel.merchant.eventExtraExact': '{name}: {signed} items',
+  'command.intel.merchant.absentWait': 'May appear in ~{days}d',
+  'command.intel.merchant.absentAnytime': 'May appear at any time',
+  'command.intel.merchant.summonBtn': 'Emergency summon merchant (free)',
+  'command.intel.merchant.summonCooldown':
+    'Summon again in {worldLeft} ({realPart})',
+  'command.overview.merchantLine': 'Intel merchant is here · {worldLeft} left',
+  'command.overview.merchantViewCta': 'View',
+  'map.briefing.managerLine': 'Base manager: {text}',
+  'map.briefing.managerDeputy': 'Acting Manager',
+  'map.briefing.managerUnknown': '???',
+  'map.briefing.managerNone': 'No base manager seated',
+  // NAT-10b Admin Nation Part 2
+  'admin.nationSection.inboxAuto.title': 'Auto Subsidies & Inbox',
+  'admin.nationSection.inboxAuto.desc':
+    'Auto-approved subsidy cap, fund reserve, inbox deadlines, and history size.',
+  'admin.nationSection.inboxRisk.title': 'Inbox Risk Levels',
+  'admin.nationSection.inboxRisk.desc':
+    'Assign Safe / Medium / Danger risk levels for all 12 inbox action types.',
+  'admin.nationSection.withdraw.title': 'Withdraw & Ledger',
+  'admin.nationSection.withdraw.desc':
+    'Monthly national fund withdraw cap to commander wallet and ledger length.',
+  'admin.nationSection.policies.title': 'National Policies',
+  'admin.nationSection.policies.desc':
+    'Maximum concurrent policy slots and editable policy catalog with effects.',
+  'admin.nationSection.council.title': 'Council',
+  'admin.nationSection.council.desc':
+    'Proposal cadence, voting duration, and preferred policies per manager domain.',
+  'admin.nationSection.enemyFaction.title': 'Enemy Faction — Names & Terms',
+  'admin.nationSection.enemyFaction.desc':
+    'Random faction name pool, void nickname, term limits, and approval weights.',
+  'admin.nationSection.enemyDoctrines.title': 'Enemy Leader Doctrines',
+  'admin.nationSection.enemyDoctrines.desc':
+    'Active effects applied to hostile bases while each enemy leader holds power.',
+  'admin.nationSection.enemyIntel.title': 'Intel by level',
+  'admin.nationSection.enemyIntel.desc':
+    'Configure what intel levels 1, 2, and 3 reveal about hostile bases, managers, leaders, and supply bags.',
+
+  'admin.nation.inboxAuto.bannerEx':
+    'Fund 100,000: auto-approve up to {autoMax}, always keep {reserve}',
+  'admin.nation.inboxAuto.autoMaxPct': 'Max auto-approve (% of fund)',
+  'admin.nation.inboxAuto.autoMaxPctEx':
+    '{pct}% of fund → 100,000 fund auto-approves up to {amount} CR',
+  'admin.nation.inboxAuto.reservePct': 'Always keep reserve (% of fund)',
+  'admin.nation.inboxAuto.reservePctEx':
+    'Keep {pct}% → 100,000 fund always reserves {amount} CR',
+  'admin.nation.inboxAuto.deadlineSubsidy': 'Inbox deadline: subsidy request (days)',
+  'admin.nation.inboxAuto.deadlineCouncil': 'Inbox deadline: council proposal (days)',
+  'admin.nation.inboxAuto.deadlineEx':
+    '{days} world day(s) before request expires',
+  'admin.nation.inboxAuto.historySize': 'Inbox history size',
+  'admin.nation.inboxAuto.historySizeEx':
+    'Keep up to {n} most recent resolved requests',
+
+  'admin.nation.inboxRisk.ruleLine':
+    'Safe/Medium: council decides on expiry · Danger: no action on expiry',
+  'admin.nation.inboxRisk.colAction': 'Action',
+  'admin.nation.inboxRisk.colLevel': 'Risk level',
+  'admin.nation.inboxRisk.colExpiry': 'On expiry',
+  'admin.nation.inboxRisk.safe': 'Safe',
+  'admin.nation.inboxRisk.medium': 'Medium',
+  'admin.nation.inboxRisk.danger': 'Danger',
+  'admin.nation.inboxRisk.expiryCouncil': 'Council decides',
+  'admin.nation.inboxRisk.expiryNothing': 'No action',
+  'admin.nation.inboxRisk.action.subsidy_over_cap': 'Subsidy over auto cap',
+  'admin.nation.inboxRisk.action.evacuate_base': 'Evacuate base',
+  'admin.nation.inboxRisk.action.refugee_relocation': 'Refugee relocation',
+  'admin.nation.inboxRisk.action.counter_offensive': 'Border counter-offensive',
+  'admin.nation.inboxRisk.action.tax_change': 'Base tax change',
+  'admin.nation.inboxRisk.action.transfer_over_cap': 'Transfer over cap',
+  'admin.nation.inboxRisk.action.council_policy': 'Council policy proposal',
+  'admin.nation.inboxRisk.action.general_offensive': 'General offensive',
+  'admin.nation.inboxRisk.action.abandon_base': 'Abandon base',
+  'admin.nation.inboxRisk.action.national_policy_change': 'Emergency policy change',
+  'admin.nation.inboxRisk.action.peace_truce': 'Temporary truce',
+  'admin.nation.inboxRisk.action.spend_over_half_fund': 'Spend over 50% of nation fund',
+
+  'admin.nation.withdraw.bannerEx':
+    'Fund 500,000 x {pct}% = {monthly}/month, cap {cap}',
+  'admin.nation.withdraw.pctPerMonth': 'Monthly withdraw limit (% of fund)',
+  'admin.nation.withdraw.pctPerMonthEx':
+    '500,000 fund x {pct}% = {monthly} CR/month (up to cap)',
+  'admin.nation.withdraw.capPerMonth': 'Monthly withdraw cap (CR)',
+  'admin.nation.withdraw.capPerMonthEx':
+    'Never withdraw more than {cap} CR per month',
+  'admin.nation.withdraw.ledgerSize': 'Ledger history size',
+  'admin.nation.withdraw.ledgerSizeEx':
+    'Store up to {n} most recent treasury entries',
+
+  'admin.nation.policies.slots': 'Max concurrent policy slots',
+  'admin.nation.policies.slotsEx': '{slots} = max {slots} active policies at once',
+  'admin.nation.policies.postureSlots': 'Posture slots',
+  'admin.nation.policies.postureSlotsEx': '{slots} = max {slots} active Posture policies at once',
+  'admin.nation.policies.domesticSlots': 'Domestic slots',
+  'admin.nation.policies.domesticSlotsEx': '{slots} = max {slots} active Domestic policies at once',
+  'admin.nation.policies.autoOffensiveAvgPct': 'Auto All-Out Offensive threshold (%)',
+  'admin.nation.policies.autoOffensiveAvgPctEx':
+    'Auto-picks All-Out Offensive when an adjacent enemy base avg(HP%, shield%) < {pct}%',
+  'admin.nation.policies.groupLabel': 'Group',
+  'admin.nation.policies.groupPosture': 'Posture',
+  'admin.nation.policies.groupDomestic': 'Domestic',
+  'admin.nation.policies.downsideViLabel': 'Downside (VI)',
+  'admin.nation.policies.downsideEnLabel': 'Downside (EN)',
+  'admin.nation.policies.conflictsLabel': 'Conflicts with',
+  'admin.nation.policies.colName': 'Name (VI / EN)',
+  'admin.nation.policies.colEffects': 'Effects',
+  'admin.nation.policies.colActions': 'Del',
+  'admin.nation.policies.nameViLabel': 'Vietnamese name',
+  'admin.nation.policies.nameEnLabel': 'English name',
+  'admin.nation.policies.emptyEffects': 'No effects configured',
+  'admin.nation.policies.addPolicyBtn': '+ Add policy',
+  'admin.nation.policies.deletePolicyLabel': 'Delete policy',
+  'admin.nation.policies.newPolicyVi': 'New policy {n}',
+  'admin.nation.policies.newPolicyEn': 'New policy {n}',
+  'admin.nation.enemyProfiles.title': 'Enemy leader policy profiles',
+  'admin.nation.enemyProfiles.desc':
+    'Configure specialty policies (scaled effects), never-used policies, and specialty multiplier per enemy leader.',
+  'admin.nation.enemyProfiles.specialty': 'Specialty',
+  'admin.nation.enemyProfiles.never': 'Never used',
+  'admin.nation.enemyProfiles.multPct': 'Specialty multiplier (%)',
+  'admin.nation.enemyProfiles.multPctEx':
+    '{pct}% = specialty policy effects scaled by x{mult}',
+
+  'admin.nation.council.proposeEveryMonths': 'Proposal cadence (months)',
+  'admin.nation.council.proposeEveryMonthsEx':
+    '{months} = council proposes every {months} month(s)',
+  'admin.nation.council.voteDays': 'Voting duration (days)',
+  'admin.nation.council.voteDaysEx':
+    '{days} = proposal stays open for {days} world day(s)',
+  'admin.nation.council.likesTitle': 'Preferred policies by manager domain',
+  'admin.nation.council.domainCol': 'Domain',
+
+  'admin.nation.enemy.namePoolTitle': 'Enemy name pool ({count})',
+  'admin.nation.enemy.namePoolPlaceholder': 'Enter new faction name…',
+  'admin.nation.enemy.addNameBtn': '+ Add name',
+  'admin.nation.enemy.removeNameLabel': 'Remove name',
+  'admin.nation.enemy.minOneNameNote': 'At least 1 name must remain in the pool.',
+  'admin.nation.enemy.voidNickname': 'Default nickname (when unrevealed)',
+  'admin.nation.enemy.termMonths': 'Term length (months)',
+  'admin.nation.enemy.termMonthsEx': '{months} = each term lasts {months} month(s)',
+  'admin.nation.enemy.maxTerms': 'Max consecutive terms',
+  'admin.nation.enemy.maxTermsEx':
+    '{terms} = max {terms} consecutive terms before replacement',
+  'admin.nation.enemy.approvalThreshold': 'Re-election approval threshold',
+  'admin.nation.enemy.approvalThresholdEx':
+    'Approval ≥ {threshold}: re-elected · < {threshold}: replaced',
+  'admin.nation.enemy.weightsTitle': 'Enemy approval weights (must sum to 100%)',
+  'admin.nation.enemy.weightCalm': 'Calm (%)',
+  'admin.nation.enemy.weightCalmEx': 'Calm contributes {pct}% of approval score',
+  'admin.nation.enemy.weightWar': 'War (%)',
+  'admin.nation.enemy.weightWarEx': 'War contributes {pct}% of approval score',
+  'admin.nation.enemy.weightFund': 'Fund (%)',
+  'admin.nation.enemy.weightFundEx': 'Fund contributes {pct}% of approval score',
+  'admin.nation.enemy.weightsLiveEx':
+    'Calm 70 x {calm}% + war 40 x {war}% + fund 80 x {fund}% = {score} {op} {threshold}: {result}',
+  'admin.nation.enemy.resultReelect': 're-elected',
+  'admin.nation.enemy.resultReplace': 'replaced',
+  'admin.nation.enemy.weightsSumError':
+    'Weights must sum to 100% (currently {sum}%) — save disabled',
+  'admin.nation.enemy.fundHealthyAmount': 'Healthy enemy fund amount (CR)',
+  'admin.nation.enemy.fundHealthyAmountEx':
+    'Fund at {amount} CR = max fund score (100)',
+  'admin.nation.enemy.saveBtn': 'Save',
+  'admin.nation.enemy.savedFlash': 'Enemy faction settings saved',
+
+  'admin.nation.enemyDoctrines.colLeader': 'Leader & doctrine',
+  'admin.nation.enemyDoctrines.colEffects': 'Doctrine effects',
+  'admin.nation.enemyDoctrines.empty': 'No doctrine effects configured',
+
+  'admin.nation.enemyIntel.levelLabel': 'Lv. {level}',
+  'admin.nation.enemyIntel.enableLabel': 'On',
+  'admin.nation.enemyIntel.removeBtn': 'Remove',
+  'admin.nation.enemyIntel.addPlaceholder': '+ Add item',
+  'admin.nation.enemyIntel.resetBtn': 'Restore defaults',
+  'admin.nation.enemyIntel.rowDisabledEx':
+    'Disabled → hidden at all intel levels',
+  'admin.nation.enemyIntel.emptyRows':
+    'No items in table. Use "+ Add item" or "Restore defaults".',
+  'admin.nation.enemyIntel.summaryLine':
+    'Lv.1 sees: {lv1} · Lv.2 adds: {lv2} · Lv.3 adds: {lv3}',
+  'admin.nation.enemyIntel.summaryNone': 'none',
+  'admin.nation.enemyIntel.feature.mgrName.name': 'Base manager name',
+  'admin.nation.enemyIntel.feature.mgrName.short': 'manager name',
+  'admin.nation.enemyIntel.feature.mgrName.hint':
+    'Shows the hostile base manager name and code instead of masked label.',
+  'admin.nation.enemyIntel.feature.mgrName.ex':
+    'Intel Lv.{level}+: shows hostile base manager real name',
+  'admin.nation.enemyIntel.feature.mgrPortrait.name': 'Base manager portrait',
+  'admin.nation.enemyIntel.feature.mgrPortrait.short': 'portrait',
+  'admin.nation.enemyIntel.feature.mgrPortrait.hint':
+    'Shows the hostile base manager portrait when unlocked.',
+  'admin.nation.enemyIntel.feature.mgrPortrait.ex':
+    'Intel Lv.{level}+: shows enemy manager portrait',
+  'admin.nation.enemyIntel.feature.mgrEffects.name': 'Base manager effects',
+  'admin.nation.enemyIntel.feature.mgrEffects.short': 'manager effects',
+  'admin.nation.enemyIntel.feature.mgrEffects.hint':
+    'Shows the active governance effects granted by the enemy manager.',
+  'admin.nation.enemyIntel.feature.mgrEffects.ex':
+    'Intel Lv.{level}+: shows enemy manager effects (e.g. +10% income)',
+  'admin.nation.enemyIntel.feature.mgrStats.name': 'Stats',
+  'admin.nation.enemyIntel.feature.mgrStats.short': 'stats',
+  'admin.nation.enemyIntel.feature.mgrStats.hint':
+    'Shows detailed capability stats for the enemy manager.',
+  'admin.nation.enemyIntel.feature.mgrStats.ex':
+    'Intel Lv.{level}+: shows enemy manager detailed stats',
+  'admin.nation.enemyIntel.feature.mgrOrigin.name': 'Origin',
+  'admin.nation.enemyIntel.feature.mgrOrigin.short': 'origin',
+  'admin.nation.enemyIntel.feature.mgrOrigin.hint':
+    'Shows origin lore for hostile managers and leaders.',
+  'admin.nation.enemyIntel.feature.mgrOrigin.ex':
+    'Intel Lv.{level}+: shows enemy character origin background',
+  'admin.nation.enemyIntel.feature.mgrQuote.name': 'Quote',
+  'admin.nation.enemyIntel.feature.mgrQuote.short': 'quote',
+  'admin.nation.enemyIntel.feature.mgrQuote.hint':
+    'Shows the character quote of hostile managers and leaders.',
+  'admin.nation.enemyIntel.feature.mgrQuote.ex':
+    'Intel Lv.{level}+: shows enemy character signature quote',
+  'admin.nation.enemyIntel.feature.leaderDoctrine.name': 'Leader doctrine',
+  'admin.nation.enemyIntel.feature.leaderDoctrine.short': 'leader doctrine',
+  'admin.nation.enemyIntel.feature.leaderDoctrine.hint':
+    'Shows the doctrine title and active bonuses of the ruling enemy leader.',
+  'admin.nation.enemyIntel.feature.leaderDoctrine.ex':
+    'Intel Lv.{level}+: shows enemy leader doctrine on map and Intel tab',
+  'admin.nation.enemyIntel.feature.leaderApproval.name': 'Approval + term left',
+  'admin.nation.enemyIntel.feature.leaderApproval.short': 'approval + term',
+  'admin.nation.enemyIntel.feature.leaderApproval.hint':
+    'Shows public approval rating and remaining months in the enemy leader term.',
+  'admin.nation.enemyIntel.feature.leaderApproval.ex':
+    'Intel Lv.{level}+: shows approval (%) and remaining term months',
+  'admin.nation.enemyIntel.feature.bagRecovery.name':
+    'Supply bag: heal/shield/SP + Other',
+  'admin.nation.enemyIntel.feature.bagRecovery.short': 'supply bag (groups)',
+  'admin.nation.enemyIntel.feature.bagRecovery.hint':
+    'Shows grouped pre-battle enemy supply counts (Heal / Shield / SP / Other).',
+  'admin.nation.enemyIntel.feature.bagRecovery.ex':
+    'Intel Lv.{level}+: shows "Enemy supply bag: Heal 2 · Shield 1 · Other 1"',
+  'admin.nation.enemyIntel.feature.bagFull.name': 'Full supply bag',
+  'admin.nation.enemyIntel.feature.bagFull.short': 'full supply bag',
+  'admin.nation.enemyIntel.feature.bagFull.hint':
+    'Shows exact enemy supply breakdown by family and tier before battle.',
+  'admin.nation.enemyIntel.feature.bagFull.ex':
+    'Intel Lv.{level}+: shows per-family and per-tier enemy supply list (T1, T2…)',
+  'admin.nation.enemyIntel.feature.baseSiege.name': 'Base HP + shield',
+  'admin.nation.enemyIntel.feature.baseSiege.short': 'HP/shield',
+  'admin.nation.enemyIntel.feature.baseSiege.hint':
+    'Shows current/max siege HP and shield of the hostile base.',
+  'admin.nation.enemyIntel.feature.baseSiege.ex':
+    'Intel Lv.{level}+: shows "Base: HP 1,200/2,000 · Shield 300/800"',
+  'admin.nation.enemyIntel.feature.baseBuildings.name': 'Built structures',
+  'admin.nation.enemyIntel.feature.baseBuildings.short': 'buildings',
+  'admin.nation.enemyIntel.feature.baseBuildings.hint':
+    'Shows up to 4 built structures in the hostile base.',
+  'admin.nation.enemyIntel.feature.baseBuildings.ex':
+    'Intel Lv.{level}+: shows "Buildings: Housing, Shipyard…"',
+  'admin.nation.enemyIntel.feature.baseGarrison.name': 'Garrison (fleet ships)',
+  'admin.nation.enemyIntel.feature.baseGarrison.short': 'garrison',
+  'admin.nation.enemyIntel.feature.baseGarrison.hint':
+    'Shows total garrison ships defending the hostile base.',
+  'admin.nation.enemyIntel.feature.baseGarrison.ex':
+    'Intel Lv.{level}+: shows "Garrison: 6 ships"',
+  'admin.nation.enemyIntel.feature.baseSecurity.name': 'Security level',
+  'admin.nation.enemyIntel.feature.baseSecurity.short': 'security',
+  'admin.nation.enemyIntel.feature.baseSecurity.hint':
+    'Shows security status band and score of the hostile base.',
+  'admin.nation.enemyIntel.feature.baseSecurity.ex':
+    'Intel Lv.{level}+: shows "Security: 🟢 Safe (28)"',
+
+  // BATTLE-FUND-d Admin Nation Battle Fund
+  'admin.nationSection.battleFund.title': 'Battle Rewards to Base',
+  'admin.nationSection.battleFund.desc':
+    'CR/WP payout min~max share per battle kind, nation tax rate, and monthly base caps',
+  'admin.nation.battleFund.kindCol': 'Battle Kind',
+  'admin.nation.battleFund.crMinCol': 'CR min (%)',
+  'admin.nation.battleFund.crMaxCol': 'CR max (%)',
+  'admin.nation.battleFund.wpMinCol': 'WP min (%)',
+  'admin.nation.battleFund.wpMaxCol': 'WP max (%)',
+  'admin.nation.battleFund.kind.assault': 'Assault',
+  'admin.nation.battleFund.kind.defend': 'Defend',
+  'admin.nation.battleFund.kind.patrol': 'Patrol',
+  'admin.nation.battleFund.kind.mission': 'Mission',
+  'admin.nation.battleFund.kind.event': 'Event',
+  'admin.nation.battleFund.fixedHint': 'Fixed value: enter the same number in both boxes',
+  'admin.nation.battleFund.taxCrPct': 'Nation CR tax (%)',
+  'admin.nation.battleFund.taxWpPct': 'Nation WP tax (%)',
+  'admin.nation.battleFund.taxEx':
+    'Sample 5,520 CR + 144 WP (100%): nation {taxCr} CR + {taxWp} WP, base keeps {baseCr} CR + {baseWp} WP',
+  'admin.nation.battleFund.capCrPerBaseMonth': 'Monthly CR cap / base',
+  'admin.nation.battleFund.capWpPerBaseMonth': 'Monthly WP cap / base',
+  'admin.nation.battleFund.capHint': '0 = unlimited',
+  'admin.nation.battleFund.capEx':
+    'Monthly cap per base: CR {crLimit} · WP {wpLimit}',
+  'admin.nation.battleFund.capUnlimited': 'unlimited',
+  'admin.nation.battleFund.sampleHeader':
+    'Sample battle (6 enemies Lv.20, 2x rewards = 5,520 CR + 144 WP):',
+  'admin.nation.battleFund.sampleFixed':
+    '{kind} {min}~{max}% → base {baseCr} CR + {baseWp} WP, nation {taxCr} CR + {taxWp} WP',
+  'admin.nation.battleFund.sampleRange':
+    '{kind} {crMin}~{crMax}% → base {baseCrMin} ~ {baseCrMax} CR · {wpMin}~{wpMax}% WP → {baseWpMin} ~ {baseWpMax} WP',
+  'admin.nation.battleFund.softCapNote':
+    'Enemy-count reward soft cap (default 50) is configured in Battle Size',
+  'admin.nation.battleFund.gotoBattleSizeBtn': 'Open Battle Size',
+  'admin.nation.battleFund.baseWpMonthlyMult': 'Base monthly WP multiplier',
+  'admin.nation.battleFund.baseWpHint': '0 = disable base monthly WP income',
+  'admin.nation.battleFund.baseWpEx':
+    'Small base receives 12 WP/month x{mult} = {totalWp} WP: base {baseWp}, nation {taxWp}',
+
+  // BATTLE-FUND-d Admin Nation WP Exchange
+  'admin.nationSection.wpExchange.title': 'Exchange WP → CR',
+  'admin.nationSection.wpExchange.desc':
+    'WP→CR rate, normal/capital base quotas, total cap ratio, and garrison deficit auto-cover',
+  'admin.nation.wpExchange.rateCrPerWp': 'Exchange rate (CR per 1 WP)',
+  'admin.nation.wpExchange.rateEx': '100 WP → {cr} CR',
+  'admin.nation.wpExchange.baseTypeCol': 'Base type',
+  'admin.nation.wpExchange.baseCol': 'Base',
+  'admin.nation.wpExchange.perLevelCol': 'Per level',
+  'admin.nation.wpExchange.perTierCol': 'Per tier',
+  'admin.nation.wpExchange.rowNormal': 'Normal base',
+  'admin.nation.wpExchange.rowCapital': 'Capital',
+  'admin.nation.wpExchange.normalEx':
+    'Normal base Lv.2 Outpost tier: {base} + 2x{perLevel} + 1x{perTier} = {wp} WP/mo = {cr} CR',
+  'admin.nation.wpExchange.capitalEx':
+    'Capital Lv.3 Tier 5: {base} + 3x{perLevel} + 5x{perTier} = {wp} WP/mo = {cr} CR',
+  'admin.nation.wpExchange.totalCapRatio': 'Total cap ratio',
+  'admin.nation.wpExchange.totalCapRatioEx':
+    'Current cap: {rawCap} WP x {ratio} = {scaledCap} WP',
+
+  // BASE-AID-1 Admin Nation Base Aid
+  'admin.nationSection.baseAid.title': 'Base Aid',
+  'admin.nationSection.baseAid.desc':
+    'Max % of current nation fund (CR & WP) sent per emergency aid transfer to a base',
+  'admin.nation.baseAid.maxPctOfFund':
+    'Max per aid (% of current nation fund)',
+  'admin.nation.baseAid.maxPctEx':
+    'With 200,000 CR and 1,000 WP nation fund: max per transfer is {maxCr} CR and {maxWp} WP',
+  'admin.nation.wpExchange.autoCoverDeficit':
+    'Bases auto-exchange WP to pay garrison upkeep',
+  'admin.nation.wpExchange.autoCoverHint': 'Not restricted by monthly cap',
+
+  // NATION-INIT-1 Admin Nation Init & Starter Grant Faction Funds
+  'admin.nationSection.init.title': 'Starting Funds & Central Budget',
+  'admin.nationSection.init.desc':
+    'Initial nation funds and per-tier base seed funds on new/reset world, plus monthly central budget from capital',
+  'admin.nation.init.enabled': 'Enable starting funds for new worlds',
+  'admin.nation.init.enabledHint':
+    'Applies only on new game or world reset; never alters existing saves.',
+  'admin.nation.init.nationCr': 'Starting nation CR fund',
+  'admin.nation.init.nationWp': 'Starting nation WP fund',
+  'admin.nation.init.nationCrEx':
+    'New world: allied nation starts with {cr} CR (enemy starts with {cr} CR)',
+  'admin.nation.init.nationWpEx':
+    'New world: allied nation starts with {wp} WP (enemy starts with {wp} WP)',
+  'admin.nation.init.baseSeedTitle': 'Starting base seed fund by tier (CR)',
+  'admin.nation.init.tierLabel': 'Tier {tier} — {name}',
+  'admin.nation.init.tierSeedEx':
+    'New world: {name} starts with {cr} CR base fund',
+  'admin.nation.init.summaryEx':
+    'New world: nation fund {nationCr} CR + {nationWp} WP, {tier1Name} starts with {tier1Cr} CR',
+  'admin.nation.init.centralTitle': 'Monthly central budget',
+  'admin.nation.init.centralEnabled': 'Enable monthly central budget',
+  'admin.nation.init.centralEnabledHint':
+    'Added once per month while allied capital exists (also applies to existing saves).',
+  'admin.nation.init.centralCr': 'Monthly central budget (CR)',
+  'admin.nation.init.centralWp': 'Monthly central budget (WP)',
+  'admin.nation.init.centralCrEx':
+    'Each month with allied capital: +{cr} CR to nation fund (ledger: Central budget)',
+  'admin.nation.init.centralWpEx':
+    'Each month with allied capital: +{wp} WP to nation WP pool (ledger: Central budget)',
+  'admin.hint.nation-init.nationCr':
+    'Starting CR seeded into both allied and enemy national funds on a fresh world.',
+  'admin.hint.nation-init.nationWp':
+    'Starting WP seeded into both allied and enemy national WP pools on a fresh world.',
+  'admin.hint.nation-init.baseSeed':
+    'Starting CR seeded into each base fund (both factions) by tier when a new world initializes.',
+  'admin.hint.nation-init.centralCr':
+    'Monthly CR granted by the allied capital to the nation fund.',
+  'admin.hint.nation-init.centralWp':
+    'Monthly WP granted by the allied capital to the nation WP pool.',
+  'admin.starterSection.grantFunds.title': 'Grant Faction Funds',
+  'admin.starterSection.grantFunds.desc':
+    'Directly add CR and/or WP to the VSS Alliance or Enemy Faction funds for testing',
+  'admin.starterGrant.factionLabel': 'Target faction',
+  'admin.starterGrant.factionVss': 'VSS Alliance',
+  'admin.starterGrant.factionEnemy': 'Enemy Faction',
+  'admin.starterGrant.currentFunds': 'Current funds: {cr} CR · {wp} WP',
+  'admin.starterGrant.noEnemyYet': 'No enemy faction state exists in the current world.',
+  'admin.starterGrant.crLabel': 'CR to grant',
+  'admin.starterGrant.wpLabel': 'WP to grant',
+  'admin.starterGrant.crEx': 'Clicking Grant adds +{cr} CR to {faction}',
+  'admin.starterGrant.wpEx': 'Clicking Grant adds +{wp} WP to {faction}',
+  'admin.starterGrant.btn': 'Grant',
+  'admin.starterGrant.resultBoth': 'Granted {cr} CR + {wp} WP to {faction}',
+  'admin.starterGrant.resultCrOnly': 'Granted {cr} CR to {faction}',
+  'admin.starterGrant.resultWpOnly': 'Granted {wp} WP to {faction}',
+  'admin.starterGrant.errInvalid': 'Enter at least 1 CR or 1 WP to grant.',
+  'admin.starterGrant.errNoEnemy':
+    'Cannot grant: no enemy faction state in the current save.',
+  'admin.hint.starter-grant-funds.faction':
+    'Choose target faction: VSS Alliance writes an "Admin grant" ledger entry; Enemy Faction adds directly to enemy funds.',
+  'admin.hint.starter-grant-funds.cr':
+    'CR amount added immediately (0 to 999,999,999).',
+  'admin.hint.starter-grant-funds.wp':
+    'WP amount added immediately (0 to 999,999,999).',
+
+  // ADMIN-DESC-1 Admin Nation Field Hints & Live Examples
+  'admin.hint.nation-switches.managers':
+    'Enable VSS base managers assigned to allied bases and applying their effects.',
+  'admin.hint.nation-switches.hr':
+    'Enable monthly candidate recruitment, reserve pay, and transfers between bases.',
+  'admin.hint.nation-switches.subsidyInbox':
+    'Enable the approval inbox for over-cap subsidies and emergency proposals.',
+  'admin.hint.nation-switches.withdraw':
+    'Allow withdrawing CR from the National Fund to personal wallet within monthly limits.',
+  'admin.hint.nation-switches.policies':
+    'Enable national policy slots applying effects across all allied bases.',
+  'admin.hint.nation-switches.council':
+    'Enable periodic council proposals and votes on national policies.',
+  'admin.hint.nation-switches.enemyLeaders':
+    'Enable enemy leaders with terms, public approval, and doctrines on enemy bases.',
+  'admin.hint.nation-switches.enemyManagers':
+    'Enable enemy base managers stationed at enemy bases and the intel fog layer.',
+  'admin.hint.nation-switches.battleFund':
+    'Share CR/WP victory battle rewards to base funds and pay national taxes.',
+  'admin.hint.nation-switches.wpExchange':
+    'Enable Command WP-to-CR exchange up to monthly cap and garrison upkeep auto-cover.',
+  'admin.hint.nation-switches.intelMerchant':
+    'Off = no intel merchant, game plays as before',
+  'admin.hint.nation-hr.seatsByTier':
+    'Maximum base managers assignable per allied base for each tier (1–5).',
+  'admin.hint.nation-hr.needWeights':
+    'Domain priority weights when auto-assigning base managers to vacant seats.',
+  'admin.hint.nation-policies.nameVi':
+    'Vietnamese policy name shown in the Command Center Policies tab.',
+  'admin.hint.nation-policies.nameEn':
+    'English policy name shown when the player switches language to English.',
+  'admin.hint.nation-council.domainLikes':
+    'The council prioritizes proposing and voting yes on checked policies.',
+  'admin.hint.nation-enemy-faction.namePool':
+    'Add names to the pool for random enemy leader naming on world generation.',
+  'admin.hint.nation-enemy-faction.voidNickname':
+    'Masked enemy alias shown until intel reveals the true leader name.',
+  'admin.hint.nation-battle-fund.shareByKind':
+    'Percentage (%) of victory CR/WP rewards routed to the base fund (random min–max).',
+  'admin.hint.nation-battle-fund.taxCrPct':
+    'Percentage (%) taken from the base CR share and paid to the National Fund.',
+  'admin.hint.nation-battle-fund.taxWpPct':
+    'Percentage (%) taken from the base WP share and paid to the national WP pool.',
+  'admin.hint.nation-battle-fund.capCrPerBaseMonth':
+    'Maximum CR a base can receive from battle rewards per month (0 = unlimited).',
+  'admin.hint.nation-battle-fund.capWpPerBaseMonth':
+    'Maximum WP a base can receive from battle rewards per month (0 = unlimited).',
+  'admin.hint.nation-battle-fund.baseWpMonthlyMult':
+    'Multiplier on each allied base monthly WP output split between base WP fund and national WP tax (0 = off).',
+  'admin.hint.nation-wp-exchange.rateCrPerWp':
+    'CR gained per 1 WP when exchanging at Command or auto-covering upkeep.',
+  'admin.hint.nation-wp-exchange.quotaTable':
+    'Monthly WP quota per base = Base + Level x PerLevel + Tier x PerTier.',
+  'admin.hint.nation-wp-exchange.totalCapRatio':
+    'Multiplier applied to the combined monthly WP exchange cap across all allied bases.',
+  'admin.hint.nation-base-aid.maxPctOfFund':
+    'Maximum percent of the current nation fund allowed in one emergency aid transfer to a base.',
+  'admin.nation.managerEffects.liveRowEx':
+    'At assigned base: {effect} ({result})',
+  'admin.nation.policies.liveRowEx':
+    'For every allied base: {effect} ({result})',
+
+  // ADMIN-DESC-2 Admin BaseLife Field Hints & Live Examples
+  'admin.hint.baselife-switches.life':
+    'Master switch enabling base population, security, garrison, economy, and building systems.',
+  'admin.hint.baselife-switches.security':
+    'Enable 0–100 security scores per base and band modifiers for ships and enemy GEAR.',
+  'admin.hint.baselife-switches.clashes':
+    'Enable border clashes and raids requiring base defense battles.',
+  'admin.hint.baselife-switches.garrison':
+    'Enable garrison GEAR squads, monthly upkeep, repair, and defense deployment.',
+  'admin.hint.baselife-switches.chiVien':
+    'Allow nearby allied bases to send reinforcing squads during base defense.',
+  'admin.hint.baselife-switches.economy':
+    'Enable monthly base CR income, 3-way fund split, and garrison salary payments.',
+  'admin.hint.baselife-switches.buildings':
+    'Allow constructing and upgrading buildings inside each allied base.',
+  'admin.hint.baselife-switches.missions':
+    'Enable base missions (patrols, supply runs, and counter-strikes).',
+  'admin.hint.baselife-switches.traits':
+    'Assign permanent location traits to bases for specialized stat modifiers.',
+  'admin.hint.baselife-tiers.nameVi':
+    'Name (VI): tier display name shown on the map and base screen.',
+  'admin.hint.baselife-tiers.tierCaps':
+    'Slots / Initial garrison / Garrison cap / Pop cap: starting counts and capacity limits per tier.',
+  'admin.hint.baselife-tiers.incomeMultPct':
+    'Income (%): monthly CR income multiplier for bases at this tier.',
+  'admin.hint.baselife-tiers.siegeHpMultPct':
+    'Siege HP (%): max siege HP and shield multiplier for bases at this tier.',
+  'admin.hint.baselife-tiers.startTierByType':
+    'Default starting tier on new world generation for each base type (Outpost..Capital).',
+  'admin.baselife.tiers.popCapRowEx': '{base} x {mult} = {eff} pop',
+  'admin.baselife.tiers.incomeRowEx': 'Base 1,000 x {pct}% = {cr} CR',
+  'admin.baselife.tiers.siegeHpRowEx': 'Base 100 HP x {pct}% = {hp} siege HP',
+  'admin.hint.baselife-population.multiple':
+    'Multiplies all tier population caps across the world (default 1; must be > 0).',
+  'admin.hint.baselife-population.migrationScalesWithPop':
+    'On: departures scale with current pop, arrivals scale with open slots; off: legacy formula',
+  'admin.hint.baselife-supply.passiveLevel':
+    'When not under attack, supply refills up to this level when below and decays down only to this level when above (0 = legacy).',
+  'admin.hint.baselife-supply.passiveRefillPerDay':
+    'Supply percentage restored per peaceful day while below the self-maintained level.',
+  'admin.hint.baselife-security.bandLabelVi':
+    'Name (VI): security status label shown on base cards and map summary.',
+  'admin.hint.baselife-security.bandMin':
+    'Min score: lowest unrest threshold (0–100) for a base to enter this security band.',
+  'admin.hint.baselife-security.bandColorHex':
+    'Color: hex color (#rrggbb) used for status dots and base chip borders.',
+  'admin.hint.baselife-security.bandAllyShips':
+    'Ally ships (+): ally ships added in Patrol / Pirate battles (min 0 — never reduces allied ships).',
+  'admin.hint.baselife-security.bandEnemyShipPct':
+    'Enemy ships (%): percentage increase or decrease to enemy ships, applied only to Patrol and Pirate battles.',
+  'admin.hint.baselife-security.bandEnemyGear':
+    'Enemy GEAR: +1 enemy level only in the most dangerous band (Patrol and Pirate battles only).',
+  'admin.baselife.security.bandMinEx': 'Score {min}–100 enters this band',
+  'admin.baselife.security.bandAllyShipsEx': '4-ship battle → {ships} ally ships',
+  'admin.baselife.security.bandAllyShipsNote': 'Never reduces allied ships',
+  'admin.baselife.security.bandEnemyShipPctEx': '6 enemies x {pct}% = {ships} ships',
+  'admin.baselife.security.bandEnemyGearEx': 'Enemy Lv.20 → Lv.{lv} in battle',
+  'admin.baselife.security.bandEnemyGearReadOnly':
+    '+1 enemy level only in the most dangerous band',
+  'admin.hint.baselife-buildings.catalogName':
+    'Name VI/EN: building name shown to players in the base Buildings tab.',
+  'admin.hint.baselife-buildings.maxLevel':
+    'Max level: highest upgrade level available for this building.',
+  'admin.hint.baselife-buildings.minTier':
+    'Min base tier: lowest base tier required to unlock this building.',
+  'admin.hint.baselife-buildings.capitalOnly':
+    'Capital only: when enabled, this building can only be constructed at the Capital.',
+  'admin.hint.baselife-buildings.costByLevel':
+    'Cost by level: base-fund CR spent to construct or upgrade to that level.',
+  'admin.hint.baselife-buildings.staffPerLevel':
+    'Staff/level: population required per level; blank uses the default staff value.',
+  'admin.hint.baselife-buildings.prebuiltByTier':
+    'Check boxes to start bases at each tier with that building already at Lv.1.',
+  'admin.baselife.buildings.minTierRowEx': 'Unlocks at base Tier {tier}',
+  'admin.baselife.buildings.costRowEx': 'Build L{lv} costs {cr} base CR',
+  'admin.baselife.buildings.staffRowEx': 'Lv.2 needs 2 x {each} = {total} pop',
+  'admin.hint.baselife-traits.namePolarity':
+    'Name VI/EN & Polarity: display names and green (Positive) or red (Negative) tag.',
+  'admin.hint.baselife-traits.weight':
+    'Weight: random selection weight when assigning traits on new world generation.',
+  'admin.hint.baselife-traits.effects':
+    'Effects: permanent base stat modifiers (Def, Enemy, Pirate, Income, Supply, Pop, Repair, Reinf, Shield, Slots).',
+  'admin.hint.baselife-traits.hiddenFromIntel':
+    'Hide intel: when enabled, hides this trait name and effects from enemy intel.',
+  'admin.baselife.traits.weightRowEx':
+    'Weight {w} / total {total} → {pct}% chance',
+  'admin.baselife.traits.effectRowEx': 'Applied to bases with trait: {effect}',
+  'admin.baselife.traits.effectRowEmpty': 'No stat modifiers set',
+
+  // ADMIN-DESC-3a Admin Battle (Part 1) Field Hints & Live Examples
+  'admin.hint.battle-size.sectorSelect':
+    'Select a map sector to view or customize its battle size rule.',
+  'admin.hint.battle-size.mode':
+    'Choose how ship counts are picked: sector default, fixed, weighted, or wide range.',
+  'admin.hint.battle-size.fixedSize':
+    'Force the selected sector to always battle with this exact ship count per side.',
+  'admin.hint.battle-size.weights':
+    'Ship count entries and random selection weights for battles in this sector.',
+  'admin.hint.battle-size.wide':
+    'Separate random ship count ranges for Allies and Enemies in this sector.',
+  'admin.battleSize.overrideSetEx': 'All battles are currently forced to {x}v{x}',
+  'admin.battleSize.overrideEmptyEx':
+    'Blank = sector default; enter {max} → all battles {max}v{max}',
+  'admin.battleSize.ceilingEx':
+    'Set {x} → all battle rules capped at {x}v{x}',
+  'admin.battleSize.rewardSoftCapEx':
+    'Battles with {next}+ enemies start reducing per-ship rewards',
+  'admin.battleSize.fixedSizeAllyPctLabel': 'Fixed-size battle ally cap (%)',
+  'admin.battleSize.fixedSizeAllyPctDesc':
+    'Applies to pirates, base missions, and size overrides (excluding Assault/Defend). Minimum 100%.',
+  'admin.battleSize.fixedSizeAllyPctEx':
+    'Enemy 8 -> ally max {cap8}; enemy 4 -> ally max {cap4}; set 100 = equal to enemy',
+  'admin.battleSize.fixedEx': '{name} always fights {x}v{x}',
+  'admin.battleSize.weightsEx':
+    '{sz}v{sz} has weight {wt}/{total} ({pct}%) when rolling battle size',
+  'admin.battleSize.wideEx':
+    'This sector spawns {aMin}–{aMax} ally ships vs {eMin}–{eMax} enemies',
+  'admin.hint.reinforcements.rangeByBaseType':
+    'Random bonus reinforcing ships (+Min to +Max) added for the defending side per base type.',
+  'admin.turnPhaseMaxStep2Ex':
+    'Set {x} → use up to {x} buff skill(s) before the main attack each turn',
+  'admin.prestageCountdownEx':
+    'Pre-stage auto-starts battle after {x}s if no action is taken',
+  'admin.prestageGroupFromSizeEx':
+    'Battles of {x}v{x}+ automatically group units by ship class',
+  'admin.battleLevelOffsetEmptyEx':
+    'Blank = use the per-battle-type table below',
+  'admin.battleLevelOffsetSetEx':
+    'Party Lv.20 + offset {off} → enemy enters at Lv.{lv}',
+  'admin.hint.enemy-level.peakChancePct':
+    'Probability for enemy squads to roll the Peak level instead of the Min–Max range.',
+  'admin.hint.enemy-level.capOverMax':
+    "Maximum levels enemies may exceed the player's max GEAR level cap.",
+  'admin.hint.enemy-level.ranges':
+    'Minimum, maximum, and Peak level offsets relative to your party level per battle type.',
+  'admin.enemyLevelPeakChanceEx':
+    'Roughly {x} out of 100 battles spawn Peak-level enemies',
+  'admin.enemyLevelCapOverMaxEx':
+    'Max GEAR cap 100 → enemies capped at Lv.{lv}',
+  'admin.enemyLevelCapOverAnchor': 'Cap over party anchor (+)',
+  'admin.hint.enemy-level.capOverAnchor':
+    'Normal enemy level never exceeds our battle party average GEAR level + this cap (min 0). Bosses are exempt.',
+  'admin.enemyLevelCapOverAnchorEx':
+    'Anchor 72 → normal enemies capped at Lv.{capLv}',
+  'admin.enemyLevelMkOffset': 'Enemy base MK level offset',
+  'admin.hint.enemy-level.mkOffsetByMk':
+    'Added to enemy level by base MK-0/I/II/III when fighting a hostile or neutral-held base (higher MK uses the last value).',
+  'admin.enemyLevelMkOffsetEx':
+    'Anchor 72 (avg allied GEAR): Assault enemy MK-I base = {minLv}–{maxLv}, {peakPct}% up to {peakLv}; max {capLv}',
+  'admin.enemyLevelRangeEx':
+    'Anchor Lv.72 → enemies Lv.{minLv}–{maxLv} (peak Lv.{peakLv})',
+  'admin.hint.enrage.previewRound':
+    'Preview round: enter a simulated round number to preview combined stats of all 3 phases.',
+  'admin.hint.enrage.startRound':
+    'First combat round when this enrage phase begins stacking.',
+  'admin.hint.enrage.everyRounds':
+    'Number of rounds between each additional stack of this enrage phase.',
+  'admin.hint.enrage.maxStacks':
+    'Maximum stacks this enrage phase can accumulate during a battle.',
+  'admin.hint.enrage.rageValue':
+    'Defense percentage reduced per Rage stack for both sides.',
+  'admin.hint.enrage.frenzyValue':
+    'Damage dealt percentage increased per Frenzy stack for both sides.',
+  'admin.hint.enrage.critStats':
+    'Crit rate and crit damage percentages gained per Berserker stack.',
+  'admin.hint.enrage.critOverflowRatio':
+    'Portion of crit rate above 100% converted into bonus crit damage.',
+  'admin.hint.sp-economy.regenPerSpirit':
+    'Bonus SP regenerated at the start of each turn per point of SPIRIT.',
+  'admin.hint.sp-economy.costLevelPct':
+    'Skill SP cost scaling per character level above Lv.1.',
+  'admin.hint.sp-economy.spCostMult':
+    'Multiplies the SP cost of all skills. 1 = original cost, 3 = 3x cost. Applies from next battle.',
+  'admin.hint.sp-economy.classFactor':
+    'Class SP factors (6 classes): multiply skill SP cost and SP thresholds for each ship class.',
+  'admin.hint.sp-economy.fluxMinPerLevel':
+    'Minimum SP transferred to each ally per Flux Transfer level.',
+  'admin.hint.sp-economy.fluxAllyBelowPct':
+    'Only prioritize allies whose current SP percentage is below this threshold.',
+  'admin.hint.sp-economy.fluxKeepSelfPct':
+    'Minimum SP percentage a Support unit keeps for itself when casting Flux Transfer.',
+  'admin.hint.sp-economy.fluxTable':
+    'L1–L5 table: recipient count, % SP transferred, and % SP fee at each skill level.',
+  'admin.hint.sp-economy.lidarDetectMin':
+    'Minimum turns a scan reveals a stealthed enemy target.',
+  'admin.hint.sp-economy.lidarDetectMax':
+    'Maximum turns a scan reveals a stealthed enemy target.',
+  'admin.spEconomy.regenPerSpiritEx': 'SPIRIT 50 x {x} = +{gain} SP per turn',
+  'admin.spEconomy.costLevelPctEx': 'A 20 SP skill at Lv.21 costs +{add} SP',
+  'admin.spEconomy.spCostMultEx':
+    '40 SP skill, Lv.10, mult {mult}: 40 × {lvFactor} × {mult} = {cost} SP ({pct}% of 580 SP bar)',
+  'admin.spEconomy.classFactorEx': 'A 20 SP skill costs {cost} SP on this class',
+  'admin.spEconomy.fluxMinPerLevelEx':
+    'Flux L3 sends at least 3 x {x} = {total} SP/ally',
+  'admin.spEconomy.fluxAllyBelowPctEx':
+    'Allies below {x}% SP are prioritized for transfer',
+  'admin.spEconomy.fluxKeepSelfPctEx':
+    'Support with 100 max SP → always keeps at least {x} SP',
+  'admin.spEconomy.fluxRowEx':
+    'L{lv}: split {pct}% SP across {targets} allies ({fee}% fee)',
+  'admin.spEconomy.lidarMinEx':
+    'Stealthed enemy revealed for at least {x} turn(s)',
+  'admin.spEconomy.lidarMaxEx':
+    'Stealthed enemy revealed for up to {x} turn(s)',
+  'admin.hint.shield-regen.enabled':
+    'Enable automatic start-of-turn shield regeneration scaling with SPIRIT.',
+  'admin.hint.shield-regen.baseFormula':
+    'Base / SPIRIT / Cap: base shield regen rate, bonus per SPIRIT point, and max regen cap per turn.',
+  'admin.hint.shield-regen.notHitMult':
+    'Regen rate multiplier when the ship took no hits since the previous regen.',
+  'admin.hint.shield-regen.hitPenalty':
+    'Hit penalty / Floor: regen % lost per hit taken and the minimum floor multiplier.',
+  'admin.hint.shield-regen.restartTurns':
+    'Turns a ship must wait before shield regen resumes after shield break.',
+  'admin.hint.shield-regen.aegisSunder':
+    'Shield damage multiplier specifically for the Aegis Sunder skill.',
+  'admin.hint.shield-regen.shieldCrackedMult':
+    'Skill shield damage multiplier while the target has Shield Cracked.',
+  'admin.hint.shield-regen.shieldCrackedTurns':
+    'Duration in turns of Shield Cracked after the target shield breaks.',
+  'admin.shieldRegen.notHitMultEx':
+    '10% base x {x}% = {res}% shield if not hit',
+  'admin.shieldRegen.restartTurnsEx':
+    'After shield break, wait {x} turn(s) before regen resumes',
+  'admin.shieldRegen.aegisSunderEx':
+    '1,000 shield dmg hit deals {dmg} shield dmg',
+  'admin.shieldRegen.crackedMultEx':
+    '1,000 dmg skill vs cracked shield deals {dmg}',
+  'admin.shieldRegen.crackedTurnsEx':
+    'Shield-broken enemy suffers Shield Cracked for {x} turn(s)',
+  'admin.hint.supply-economy.maxUses':
+    'Maximum total times a single ship can use supplies in one battle.',
+  'admin.hint.supply-economy.spPriceMult':
+    'Price multiplier applied to SP-restoring supplies in the supply shop.',
+  'admin.hint.supply-economy.scanCount':
+    'Maximum stealthed enemy ships revealed per Scanner supply activation.',
+  'admin.hint.supply-economy.buffMult':
+    'Percentage multiplier for ATK, DEF, and Crit buffs granted by combat supplies.',
+  'admin.hint.supply-economy.limitMult':
+    'Per-side, per-battle-type multiplier for max supply uses per battle.',
+  'admin.supplyEconomy.maxUsesEx':
+    'One ship can use supplies up to {x} time(s) per battle',
+  'admin.supplyEconomy.spPriceMultEx':
+    'Base 100 CR SP supply → sold for {price} CR',
+  'admin.supplyEconomy.scanCountEx':
+    'One scan reveals up to {x} enemy target(s)',
+  'admin.supplyEconomy.limitMultEx':
+    'Base {base} uses x {mult} = {total} use(s)',
+  'admin.battleRewards.defeatExpEx':
+    '1,000 EXP victory → defeat awards {x} EXP',
+  'admin.battleRewards.defeatCreditEx':
+    '1,000 CR victory → defeat awards {x} CR',
+  'admin.battleRewards.defeatWpEx':
+    '100 WP victory → defeat awards {x} WP',
+  'admin.battleRewards.retreatRewardEx':
+    '100 CR defeat reward → retreat keeps {x} CR',
+  'admin.rewardMultEx': 'Base 1,000 CR win → receive {cr} CR',
+  'admin.hint.supply-rewards.tiers':
+    'Minimum and maximum supply tiers eligible to drop randomly.',
+  'admin.hint.supply-rewards.source':
+    'Drop probability and min/max stack quantity for each reward source.',
+  'admin.hint.supply-rewards.crate':
+    'Number of distinct supply types and quantity per type inside a Supply Crate.',
+  'admin.hint.npc-supply.enabled':
+    'Allow allied and enemy NPC ships to carry and use supplies in battle.',
+  'admin.hint.npc-supply.emergencyEnabled':
+    'Allow NPCs to call emergency resupply mid-battle when out or critical.',
+  'admin.hint.npc-supply.qtyMin':
+    'Minimum quantity of each supply type carried by an NPC into battle.',
+  'admin.hint.npc-supply.qtyMax':
+    'Maximum quantity of each supply type carried by an NPC into battle.',
+  'admin.hint.npc-supply.maxPerType':
+    'Max times an NPC can use the same supply type in one battle.',
+  'admin.hint.npc-supply.typesMin':
+    'Minimum distinct supply types issued to each NPC.',
+  'admin.hint.npc-supply.typesMax':
+    'Maximum distinct supply types issued to each NPC.',
+  'admin.hint.npc-supply.emptyMobPct':
+    'Chance non-Boss enemies enter battle with an empty supply pack.',
+  'admin.hint.npc-supply.threshHp':
+    'Remaining HP % below which NPCs auto-use HP healing supplies.',
+  'admin.hint.npc-supply.threshShield':
+    'Remaining Shield % below which NPCs auto-use shield supplies.',
+  'admin.hint.npc-supply.threshSp':
+    'Remaining SP % below which NPCs auto-use SP supplies.',
+  'admin.hint.npc-supply.drain':
+    'Sector supply stock drained per battle when issuing supplies to NPCs.',
+  'admin.hint.npc-supply.regen':
+    'Sector supply stock automatically restored at the start of each month.',
+  'admin.npcSupply.qtyMinEx': 'NPC carries at least {x} of each type',
+  'admin.npcSupply.qtyMaxEx': 'NPC carries up to {x} of each type',
+  'admin.npcSupply.maxPerTypeEx': 'One NPC uses up to {x} time(s)/type/battle',
+  'admin.npcSupply.typesMinEx': 'Each NPC gets at least {x} supply type(s)',
+  'admin.npcSupply.typesMaxEx': 'Each NPC gets at most {x} supply type(s)',
+  'admin.npcSupply.emptyMobPctEx':
+    '~{x} out of 100 normal enemies spawn without supplies',
+  'admin.npcSupply.threshHpEx': 'HP drops below {x}% → NPC auto-uses heal',
+  'admin.npcSupply.threshShieldEx':
+    'Shield drops below {x}% → NPC auto-uses shield item',
+  'admin.npcSupply.threshSpEx': 'SP drops below {x}% → NPC auto-uses SP item',
+  'admin.npcSupply.drainEx': '100-pt sector stock becomes {rem} after 1 battle',
+  'admin.npcSupply.regenEx': 'Each new month restores +{x} stock point(s)',
+  'admin.hint.npc-buff-cards.enabled':
+    'Enable random start-of-battle buff cards for NPC ships on both sides.',
+  'admin.hint.npc-buff-cards.includeStructure':
+    'Allow forts and defense structures to receive start-of-battle buff cards.',
+  'admin.hint.npc-buff-cards.allyChance':
+    'Probability each allied NPC ship activates buff cards upon entering battle.',
+  'admin.hint.npc-buff-cards.enemyChance':
+    'Probability each enemy NPC ship activates buff cards upon entering battle.',
+  'admin.hint.npc-buff-cards.minLevel':
+    'Minimum GEAR level required before NPCs can roll start-of-battle buff cards.',
+  'admin.hint.npc-buff-cards.maxTier':
+    'Highest buff card tier (T1–T5) NPCs can roll in battle.',
+  'admin.hint.npc-buff-cards.levelPerTier':
+    'GEAR levels required to raise the NPC buff card tier cap by +1 tier.',
+  'admin.hint.npc-buff-cards.maxKindsPerUnit':
+    'Maximum distinct buff card types a single NPC ship can hold at once.',
+  'admin.hint.npc-buff-cards.kinds':
+    'Select which buff types NPCs are allowed to roll upon entering battle.',
+  'admin.hint.voice-lines.enabled':
+    'Show short pilot speech bubbles when triggers fire during battle.',
+  'admin.hint.voice-lines.cooldown':
+    'Minimum actions before the same ship can trigger another voice line.',
+  'admin.hint.voice-lines.maxPerRound':
+    'Maximum total voice lines allowed across all ships in a single round.',
+  'admin.hint.voice-lines.chances':
+    'Trigger percentage chance for a pilot voice line when each combat event occurs.',
+  'admin.hint.campaign-world-clock.monthSeconds':
+    'Real-world seconds per month: 120s = 2 real minutes per in-game month.',
+  'admin.hint.campaign-world-clock.daysPerMonth':
+    'Calendar days mapped to 1 campaign month; set 30 → 30 days per month.',
+  'admin.hint.campaign-world-clock.maxCatchUpDays':
+    'Maximum world days simulated offline on return; set 90 → up to 90 days caught up.',
+  'admin.hint.campaign-world-clock.maxMonthsPerTick':
+    'Maximum months settled per clock tick; set 3 → at most 3 months at once.',
+  'admin.hint.campaign-world-clock.tickSeconds':
+    'Interval between clock syncs and saves; set 5 → updates every 5 seconds.',
+  'admin.hint.campaign-world-clock.startYear':
+    'Starting calendar year shown at Month 1; e.g. set 2150.',
+  'admin.campaignMonthEx':
+    'Enter {x} and click Set Month → campaign jumps to Month {x}',
+  'admin.hint.events.actions':
+    'Rename and edit any event; create new, duplicate, delete custom events, or skip the current run.',
+  'admin.hint.events.listToggle':
+    'ON/OFF toggles any event immediately; row buttons edit, duplicate, delete, or skip.',
+  'admin.hint.events.id':
+    'Unique identifier for saving state (sys_ templates lock ID, but can still be renamed).',
+  'admin.hint.events.priority':
+    'Higher priority appears first; e.g. 90 ranks above priority 50 events.',
+  'admin.hint.events.nameVi':
+    'Vietnamese display name on cards and lists; any event can be renamed.',
+  'admin.hint.events.nameEn':
+    'English display name when using English UI; any event can be renamed.',
+  'admin.hint.events.descVi':
+    'Short Vietnamese description of the effect; editable for every event.',
+  'admin.hint.events.descEn':
+    'Short English description shown in the event detail tooltip.',
+  'admin.hint.events.icon':
+    'Pick the icon and accent color shown in the HUD chip and toast.',
+  'admin.hint.events.enabled':
+    'Allow this event to take effect whenever within its active schedule.',
+  'admin.hint.events.modTarget':
+    'Choose affected stat or reward (EXP, Credit, WP, shop price, ATK/HP/Shield, enemy lvl/count).',
+  'admin.hint.events.modPercent':
+    'No cap: the number entered applies directly (+50 gives x1.5, -20 gives x0.8).',
+  'admin.hint.events.modSide':
+    'Target side (Player, Enemy, or Both; enemy level/count locks to Enemy).',
+  'admin.hint.events.durationKind':
+    'How the event ends: battle count, date window, weekly schedule, or manual toggle.',
+  'admin.hint.events.combatsN':
+    'Active battles before turning off; e.g. 5 applies for 5 battles.',
+  'admin.hint.events.combatsDeadline':
+    'Optional max expiry timestamp (ms); leave blank to count battles only.',
+  'admin.hint.events.windowStart':
+    'Start date and time when this window event becomes active (local time).',
+  'admin.hint.events.windowEnd':
+    'End date and time when this window event expires (local time).',
+  'admin.hint.events.weeklyDays':
+    'Select weekdays on which this recurring event automatically activates.',
+  'admin.hint.events.weeklyStart':
+    'Daily start time (HH:mm); e.g. 20:00 activates at 8:00 PM.',
+  'admin.hint.events.weeklyLength':
+    'Duration in minutes per daily occurrence; e.g. 120 min = 2 hours.',
+  'admin.hint.threat.alertEnabled':
+    'Auto-boost enemy fleet size and GEAR levels based on captured allied bases.',
+  'admin.hint.threat.tierMinBases':
+    'From ... bases: minimum allied bases needed to trigger this tier; e.g. 3 bases.',
+  'admin.hint.threat.tierShipPct':
+    '+% Ships: extra enemy ship percentage at this tier; e.g. +20% turns 6 into 7 ships.',
+  'admin.hint.threat.tierGearPlus':
+    '+GEAR: extra levels added to all enemy units; e.g. +2 turns Lv.20 into Lv.22.',
+  'admin.hint.threat.maxShipPct':
+    'Max enemy ship count bonus %; e.g. 50% caps a 6-ship battle at 9 enemies.',
+  'admin.hint.threat.maxGearPlus':
+    'Max extra GEAR levels added to enemies; e.g. 5 caps the bonus at +5 levels.',
+  'admin.hint.threat.minPlusOneShip':
+    'Guarantee at least +1 enemy ship whenever bonus > 0% would round to 0.',
+  'admin.hint.threat.rewardSharePct':
+    'Extra EXP/Credit % gained from extra enemy count; 50% of +20% ships → +10%.',
+  'admin.hint.threat.kinds':
+    'Check which battle types are affected by Threat Alert enemy scaling.',
+  'admin.threat.tierMinBasesEx': 'Hold ≥ {x} base(s) to trigger',
+  'admin.threat.tierGearPlusEx': 'Lv.20 enemy → Lv.{lv}',
+  'admin.hint.campaign-base-siege.maxShield':
+    'Maximum siege Shield for this base type (e.g. 1000): must break to 0 before damaging base HP.',
+  'admin.hint.campaign-base-siege.maxHp':
+    'Maximum siege HP for this base type (e.g. 1000): reduce to 0 to capture or lose control.',
+  'admin.hint.campaign-base-siege.shieldDamagePerWin':
+    'Enemy base Shield removed per win; e.g. 400 vs 1000 Shield takes 3 victories to break.',
+  'admin.hint.campaign-base-siege.hpDamagePerWin':
+    'Enemy base HP removed per win once Shield is 0; e.g. 400 vs 1000 HP takes 3 victories.',
+  'admin.hint.campaign-base-siege.regenIdleMonths':
+    'Quiet months before a base auto-regenerates; e.g. 1 starts recovery after 1 peaceful month.',
+  'admin.hint.campaign-base-siege.regenShieldPct':
+    'Percentage of max Shield recovered per quiet month; e.g. 25% of 1000 restores 250/month.',
+  'admin.hint.campaign-base-siege.regenHpPct':
+    'Percentage of max HP recovered per quiet month; e.g. 15% of 1000 restores 150 HP/month.',
+  'admin.hint.campaign-base-siege.repairCooldown':
+    'Cooldown in months between base Credit repairs; e.g. 1 waits until the next campaign month.',
+  'admin.hint.campaign-base-siege.repairHpPct':
+    'Percentage of max HP restored per HP repair; e.g. 50% on a 1000 HP outpost restores +500 HP.',
+  'admin.hint.campaign-base-siege.repairHpCostBase':
+    'Flat Credit base fee per HP repair; e.g. 200 CR added before the highest GEAR level scaling.',
+  'admin.hint.campaign-base-siege.repairHpCostPerLv':
+    'Extra Credits per highest GEAR level for HP repair; e.g. 40 at Lv.10 + 200 base = 600 CR.',
+  'admin.hint.campaign-base-siege.repairShieldPct':
+    'Percentage of max Shield restored per repair; e.g. 50% on 1000 Shield restores +500 Shield.',
+  'admin.hint.campaign-base-siege.repairShieldCostBase':
+    'Flat Credit base fee per Shield repair; e.g. 150 CR added before GEAR level scaling.',
+  'admin.hint.campaign-base-siege.repairShieldCostPerLv':
+    'Extra Credits per highest GEAR level for Shield repair; e.g. 30 at Lv.10 + 150 base = 450 CR.',
+  'admin.hint.campaign-base-siege.raidEnabled':
+    'Enable or disable monthly enemy raids that chip Shield and HP on allied bases.',
+  'admin.hint.campaign-base-siege.raidShieldDamage':
+    'Allied base Shield lost per raid hit; e.g. 300 against 1000 Shield leaves 700.',
+  'admin.hint.campaign-base-siege.raidHpDamage':
+    'Allied base HP lost per raid once Shield is 0; e.g. 300 vs 1000 HP breaks in 4 raids.',
+  'admin.hint.campaign-pirates.enabled':
+    'Enable pirate incidents that spawn randomly near allied bases for bonus battles.',
+  'admin.hint.campaign-pirates.ensureIdle':
+    'Automatically spawn 1 new pirate incident whenever the map has zero active raids.',
+  'admin.hint.campaign-pirates.maxActive':
+    'Cap active pirate incidents on the map at once; e.g. 3 limits the map to 3 spots.',
+  'admin.hint.campaign-pirates.spawnChance':
+    'Monthly probability (0.0–1.0) to spawn 1 extra pirate spot; e.g. 0.3 = 30%/month.',
+  'admin.hint.campaign-pirates.expiryMonths':
+    'Months a pirate spot lasts before despawning; e.g. 3 spawned in Month 1 expires Month 4.',
+  'admin.hint.campaign-pirates.rewardMult':
+    'Multiplier for EXP, CR, and WP on pirate wins; e.g. 1.5 turns 1,000 CR into 1,500 CR.',
+  'admin.hint.campaign-pirates.sizeWeights':
+    'Roll weight for this battle size (4v4/6v6/8v8); e.g. weight 50 of 100 total gives 50%.',
+  'admin.pirates.maxActiveEx': 'Map holds at most {x} active pirate spot(s) at once',
+  'admin.pirates.spawnChanceEx': 'Rate {x} → ~{pct}% chance to spawn each month',
+  'admin.pirates.expiryMonthsEx': 'Appears in Month 1 → expires in Month {endMonth}',
+  'admin.pirates.rewardMultEx': 'Normal 1,000 CR battle → pirate win pays {cr} CR',
+  'admin.pirates.sizeWeightEx': 'Weight {w}/{total} → {pct}% chance for {sz}v{sz}',
+  'admin.hint.skill-editor.id':
+    'Unique skill mod identifier created by admin (no spaces, ASCII letters/numbers).',
+  'admin.hint.skill-editor.classScope':
+    'Choose the GEAR class allowed to learn and use this skill.',
+  'admin.hint.skill-editor.category':
+    'Choose Active (cast manually in battle) or Passive (always-on bonus).',
+  'admin.hint.skill-editor.nameVi':
+    'Vietnamese skill name shown to players on cards and combat logs.',
+  'admin.hint.skill-editor.nameEn':
+    'English skill name shown when the game language is switched to English.',
+  'admin.hint.skill-editor.descVi':
+    'Short Vietnamese description explaining what the skill does.',
+  'admin.hint.skill-editor.descEn':
+    'Short English description displayed inside the skill detail panel.',
+  'admin.hint.skill-editor.iconSearch':
+    'Quickly filter available skill icons by keyword.',
+  'admin.hint.skill-editor.targetType':
+    'Select target scope: self, single ally/enemy, row, or full squad.',
+  'admin.hint.skill-editor.effectKind':
+    'Choose effect action: deal damage, restore HP/Shield/SP, or apply status.',
+  'admin.hint.skill-editor.effectTarget':
+    'Choose who receives this effect: the skill target or self.',
+  'admin.hint.skill-editor.statusId':
+    'Select the buff or debuff status effect applied by this skill.',
+  'admin.hint.skill-editor.passiveKey':
+    'Choose the GEAR stat boosted when this passive skill is equipped.',
+  'admin.hint.skill-editor.sysSearch':
+    'Filter system skills in the admin list by name or ID.',
+  'admin.hint.skill-editor.sysClassFilter':
+    'Filter system skills by GEAR class or General scope.',
+  'admin.hint.skill-editor.sysTypeFilter':
+    'Filter system skills by Active or Passive category.',
+  'admin.hint.skill-tiers.creditCount':
+    'Number of early-tier skills in this group unlocked with Credits.',
+  'admin.hint.skill-tiers.cardCount':
+    'Number of mid-tier skills in this group unlocked using Skill Cards.',
+  'admin.passiveSlotsEveryLevelsEx':
+    'Every +{x} levels unlocks +1 slot → next slot opens at GEAR Lv.{nextLv}',
+  'admin.pilot.setLevelEx':
+    'Click Apply → selected Gear immediately switches to Lv.{x}',
+  'admin.pilot.maxLevelEx':
+    'Caps all Gears at a maximum of Lv.{x}',
+  'admin.pilot.addExpEx':
+    'Click +{x} → adds {x} EXP to the selected Gear',
+  'admin.pilot.statPointsEx':
+    'Click Set = {x} pts or +{x} to add unspent stat points',
+  'admin.pilot.creditsEx':
+    'Click Set = {x} CR or +CR to add {x} CR to wallet',
+  'admin.pilot.wpEx':
+    'Click Set = {x} WP or +WP to add {x} WP to wallet',
+  'admin.hint.items-generator.slot':
+    'Choose the equipment slot to generate (Weapon, Armor, Engine, etc.).',
+  'admin.hint.items-generator.tier':
+    'Choose item tier (T1–T4); higher tiers have stronger base stats.',
+  'admin.hint.items-generator.rarity':
+    'Choose rarity (Common → Mythic) to control substat count.',
+  'admin.hint.items-generator.qty':
+    'Number of equipment items generated per Generate click.',
+  'admin.items.boxCapacityEx':
+    'Box holds up to {x} items ({used}/{x} slots used)',
+  'admin.items.warehouseCapacityEx':
+    'Warehouse holds up to {x} items ({used}/{x} slots used)',
+  'admin.items.genReqLevelEx':
+    'Generated items require at least GEAR Lv.{x} to equip',
+  'admin.items.genQualityEx':
+    'Rolled substats land around {x}% of that tier max',
+  'admin.items.genQtyEx':
+    'Each click generates {x} item(s) into Inventory',
+  // ADMIN-DESC-6: starter-event
+  'admin.hint.starter-event.enabled':
+    'Automatically grants the starter pack (Cards, Vouchers, Buffs, Supplies) on start or new Gear.',
+  'admin.hint.starter-event.menuBuffKind':
+    'Choose the buff card kind to append to the starter pack.',
+  'admin.hint.starter-event.menuBuffTier':
+    'Choose the buff card tier before clicking + to add to the pack.',
+  'admin.hint.starter-event.menuSupply':
+    'Choose the supply item to append to the starter pack.',
+  'admin.hint.starter-event.entryType':
+    'Choose the reward group for this row (Credit/EXP Card, Medal, Voucher, Buff, or Supply).',
+  'admin.hint.starter-event.entryValue':
+    'Choose the specific denomination, card tier, or supply item granted on this row.',
+  'admin.hint.starter-event.entryQty':
+    'Quantity of this row item granted per starter pack.',
+  // ADMIN-DESC-6: starter-slots
+  'admin.hint.starter-slots.template':
+    'Item template: Choose the equipment template granted for this Starter slot.',
+  'admin.hint.starter-slots.level':
+    'Level: Required/item level of this slot when granting the Starter set.',
+  'admin.hint.starter-slots.quality':
+    'Quality (%): Roll quality percentage of the Starter gear stats for this slot.',
+  'admin.starterSlots.levelEx':
+    'Gear in this slot is created at Lv.{x}',
+  'admin.starterSlots.qualityEx':
+    'Rolled substats reach {x}% of the template max',
+  // ADMIN-DESC-7a: shop-stock
+  'admin.hint.shop-stock.minStock':
+    'Minimum equipment items stocked on each shop restock.',
+  'admin.hint.shop-stock.maxStock':
+    'Maximum equipment items stocked on each shop restock.',
+  'admin.shopStock.minStockEx':
+    'Each restock has at least {x} equipment item(s)',
+  'admin.shopStock.maxStockEx':
+    'Each restock has at most {x} equipment item(s)',
+  'admin.shopStock.priceMultEx':
+    'Base price 1,000 CR item → sold in shop for {val} CR',
+  'admin.shopStock.rarityWeightEx':
+    'Weight {x} sets the roll chance for this rarity',
+  // TEXT-FIX-1 C4: shop-wp-refresh
+  'admin.hint.shop-wp-refresh.maxRefresh':
+    'Maximum manual WP Market refreshes allowed per world month.',
+  'admin.hint.shop-wp-refresh.freeRefresh':
+    'Number of free (0 WP) WP Market refreshes at the start of each world month.',
+  'admin.hint.shop-wp-refresh.basePrice':
+    'WP cost of the first paid refresh right after free refreshes run out.',
+  'admin.hint.shop-wp-refresh.stepPrice':
+    'Extra WP added to the price for each consecutive paid refresh in the month.',
+  'admin.wpRefresh.maxRefresh': 'Max refreshes / month',
+  'admin.wpRefresh.freeRefresh': 'Free refreshes per month',
+  'admin.wpRefresh.basePrice': 'First paid refresh cost (WP)',
+  'admin.wpRefresh.stepPrice': 'Step increase per refresh (WP)',
+  'admin.wpRefresh.maxExPaid':
+    'Max {max}/month · total #{paidStart}–#{max} = {total} WP',
+  'admin.wpRefresh.maxExFreeOnly':
+    'Max {max}/month · all free (0 WP)',
+  'admin.wpRefresh.freeEx': 'First {free} free, refresh #{next}+ costs WP',
+  'admin.wpRefresh.freeExNone': 'No free refreshes · refresh #1 is paid',
+  'admin.wpRefresh.baseEx15': '15th refresh of the month: {cost} WP',
+  'admin.wpRefresh.stepEx': '#{n1}: {c1} WP → #{n2}: {c2} WP (+{step} WP)',
+  // ADMIN-DESC-7a: price-table
+  'admin.hint.price-table.search':
+    'Quickly filter supplies or skill cards in the price table.',
+  'admin.hint.price-table.overrideCr':
+    'Override price (CR): Force a fixed purchase price (CR) instead of the default formula; leave blank to use default.',
+  'admin.hint.price-table.overrideWp':
+    'Override price (WP): Force a fixed purchase price (WP) instead of the default formula; leave blank to use default.',
+  // ADMIN-DESC-7a: shop-module-drop
+  'admin.hint.shop-module-drop.factorPct':
+    'Chance to drop an upgrade module instead of regular gear after a win.',
+  'admin.hint.shop-module-drop.shopCount':
+    'Fixed number of extra modules stocked on each shop restock.',
+  'admin.hint.shop-module-drop.statWeights':
+    'Roll weights for modules boosting these core stat groups.',
+  'admin.hint.shop-module-drop.traitWeights':
+    'Roll weights for modules carrying these special trait effects.',
+  'admin.moduleDrop.factorPctEx':
+    'At {x}%, roughly {x} of every 100 drops are modules',
+  'admin.moduleDrop.shopCountEx':
+    'Each shop restock adds {x} module(s)',
+  'admin.moduleDrop.statWeightEx':
+    'Weight {x} of total sets the roll chance for this stat',
+  'admin.moduleDrop.traitWeightEx':
+    'Weight {x} of total sets the roll chance for this trait',
+  // ADMIN-DESC-7a: shop-force-add
+  'admin.hint.shop-force-add.selectors':
+    'Choose the slot, template, tier, and rarity of the item to force-add to the shop.',
+  // ADMIN-DESC-7a: supply-shop
+  'admin.hint.supply-shop.minTypes':
+    'Minimum supply types stocked per Credit shop restock.',
+  'admin.hint.supply-shop.maxTypes':
+    'Maximum supply types stocked per Credit shop restock.',
+  'admin.hint.supply-shop.minQty':
+    'Minimum stock quantity per supply type on restock.',
+  'admin.hint.supply-shop.maxQty':
+    'Maximum stock quantity per supply type on restock.',
+  'admin.hint.supply-shop.maxRefreshes':
+    'Maximum CR shop refreshes allowed per cycle.',
+  'admin.hint.supply-shop.refreshBaseCost':
+    'Initial CR fee for the first supply shop refresh.',
+  'admin.hint.supply-shop.wpPriceDivisor':
+    'Divisor converting CR price to WP price in the WP Market.',
+  'admin.hint.supply-shop.wpMinTier':
+    'Lowest supply tier eligible to appear in the WP Market.',
+  'admin.hint.supply-shop.wpDupWeight':
+    'Weight adjusting how often duplicate supply types appear in the WP Market.',
+  'admin.hint.supply-shop.wpMaxCopies':
+    'Maximum slots the same supply type can take in one WP Market restock.',
+  'admin.supplyShop.minTypesEx':
+    'Credit shop stocks at least {x} supply type(s) per restock',
+  'admin.supplyShop.maxTypesEx':
+    'Credit shop stocks at most {x} supply type(s) per restock',
+  'admin.supplyShop.minQtyEx':
+    'Each supply slot holds at least {x} item(s)',
+  'admin.supplyShop.maxQtyEx':
+    'Each supply slot holds at most {x} item(s)',
+  'admin.supplyShop.maxRefreshesEx':
+    'Player can refresh the supply shop up to {x} time(s)',
+  'admin.supplyShop.refreshBaseCostEx':
+    'First shop refresh costs {x} CR',
+  'admin.supplyShop.wpPriceDivisorEx':
+    '1,000 CR item → converts to about {val} WP',
+  'admin.supplyShop.wpMinTierEx':
+    'WP Market only stocks supplies from tier T{x} up',
+  'admin.supplyShop.wpDupWeightEx':
+    'Weight {x} adjusts same-type repeat chance in WP Market',
+  'admin.supplyShop.wpMaxCopiesEx':
+    'Same supply type appears in at most {x} WP Market slot(s)',
+  'admin.hint.crate-shop.chancePct':
+    'Chance each empty shop slot rolls a Supply Crate on restock.',
+  'admin.hint.crate-shop.maxSlots':
+    'Number of shop slots that can roll Supply Crates per restock.',
+  'admin.hint.crate-shop.maxPerSlot':
+    'Random crate quantity inside each rolled Supply Crate slot.',
+  'admin.hint.crate-shop.price':
+    'Fixed price for 1 Supply Crate on the WP or Credit shop counter.',
+  'admin.hint.crate-shop.factorEnabled':
+    'Auto-calculate Credit crate price as a percentage of estimated crate value.',
+  'admin.hint.crate-shop.factorPct':
+    'Percentage multiplied by expected crate value to set the Credit price.',
+  'admin.hint.card-shop.enabled':
+    'Enable the Skill Card shelf sold for War Points in the WP Market.',
+  'admin.hint.card-shop.baseRatePct':
+    'Base appear chance of skill unlock cards unlocked at level 1.',
+  'admin.hint.card-shop.stepPct':
+    'Percentage drop in appear chance for each unlock-level step.',
+  'admin.hint.card-shop.stepLevels':
+    'Number of skill unlock levels per appear-chance drop step.',
+  'admin.hint.card-shop.minRatePct':
+    'Minimum appear chance so high-level skill cards can still roll.',
+  'admin.hint.card-shop.chestsEnabled':
+    'Allow skill chests that open multiple random skill cards to appear.',
+  'admin.hint.card-shop.chestFactor':
+    'Multiplier applied to base card rate to determine chest drop chance.',
+  'admin.hint.card-shop.chestPriceMult':
+    'WP price multiplier relative to total value of cards inside the chest.',
+  'admin.hint.buff-cards.battlesPerCard':
+    'Number of battles buffed each time 1 buff card is activated.',
+  'admin.hint.buff-cards.maxStackBattles':
+    'Total buff battles that can stack for the same card kind.',
+  'admin.hint.buff-cards.priceMult':
+    'Multiplier applied to base WP price across all buff cards.',
+  'admin.hint.buff-cards.shopRates':
+    'T1 buff card appear rate, per-tier drop, and minimum floor rate.',
+  'admin.hint.buff-cards.tablePercent':
+    'Stat bonus percent (or +EXP%) granted by each buff card tier.',
+  'admin.hint.buff-cards.tableWp':
+    'Base WP price before multiplier for each buff card tier.',
+  'admin.hint.buff-cards.giftSelect':
+    'Select which buff card kind and tier to grant into pilot inventory.',
+  'admin.hint.buff-cards.giftQty':
+    'Number of buff cards added to inventory when clicking Grant Card.',
+  'admin.hint.card-tiers-medals.expValues':
+    'EXP gained when using EXP Cards of tier T1–T5.',
+  'admin.hint.card-tiers-medals.expMaxLevels':
+    'Gear level threshold that still receives full EXP from T1–T5 cards.',
+  'admin.hint.card-tiers-medals.creditValues':
+    'Credits gained when using Credit Cards of tier T1–T5.',
+  'admin.hint.card-tiers-medals.previewWastePct':
+    'Warning threshold for EXP overflow when a card exceeds level cap.',
+  'admin.hint.card-tiers-medals.showMonthReport':
+    'Toggle the monthly WP salary & medal summary popup at month start.',
+  'admin.hint.card-tiers-medals.medalWp':
+    'War Points received when redeeming Medals of tier T1–T5.',
+  'admin.hint.card-tiers-medals.bmWeights':
+    'Roll weight for each Medal tier when the Black Market opens.',
+  'admin.hint.card-tiers-medals.blackMarket':
+    'Medal spawn chance in Black Market and CR price per 1 WP value.',
+  'admin.hint.card-tiers-medals.salaryFormula':
+    'Formula parameters for monthly WP salary by held allied bases.',
+  'admin.hint.card-tiers-medals.medalDrops':
+    'Monthly medal rewards dropped by home base and sub-bases.',
+  'admin.hint.card-tiers-medals.tierUnlock':
+    'Map % or captured-base count required to unlock T3–T5 medal drops.',
+  'admin.hint.vouchers.createKind':
+    'Select whether the new voucher redeems for Credit or EXP.',
+  'admin.hint.vouchers.createFields':
+    'Voucher value granted, roll weight, and stock cap per restock.',
+  'admin.hint.vouchers.tableWeight':
+    'Roll weight of this voucher appearing in the WP Market (0 = off).',
+  'admin.hint.vouchers.tableMaxStock':
+    'Max quantity of this voucher purchasable in one restock.',
+  'admin.voucher.tableMaxStockEx':
+    'Each restock offers 1–{x} of this voucher',
+  'admin.hint.frame-fx.maxTotal':
+    'Number of ship frames allowed to play effects simultaneously in battle.',
+  'admin.hint.frame-fx.fontScalePct':
+    'Percentage (0–100%) scaling floating text on ship frames; card popup fonts stay unchanged.',
+  'admin.hint.card-popup.staggerMs':
+    'Delay (ms) between consecutive damage/heal popups on a frame.',
+  'admin.cardPopup.staggerMsEx':
+    '2 simultaneous popups stagger by {x} ms',
+  'admin.hint.card-popup.flightMs':
+    'Total duration (ms) each popup flies before fading out.',
+  'admin.cardPopup.flightMsEx':
+    'Each popup stays visible for {x} ms',
+  'admin.hint.card-popup.maxConcurrent':
+    'Number of concurrent popups shown on one ship frame.',
+  'admin.cardPopup.maxConcurrentEx':
+    'Shows up to {x} concurrent popups per ship frame',
+  'admin.hint.card-popup.zoneWidthPct':
+    'Width ratio of the popup spawn zone relative to the card.',
+  'admin.cardPopup.zoneWidthEx':
+    '200px wide card → popup zone {px}px wide',
+  'admin.hint.card-popup.zoneHeightPct':
+    'Height ratio of the popup spawn zone relative to the card.',
+  'admin.cardPopup.zoneHeightEx':
+    '100px tall card → popup zone {px}px tall',
+  'admin.hint.card-popup.startScalePct':
+    'Initial popup scale relative to base font size on spawn.',
+  'admin.hint.card-popup.endScalePct':
+    'Final popup scale at end of flight before fading.',
+  'admin.hint.card-popup.lanesEnabled':
+    'Routes HP, Shield, Buff, and Debuff popups into dedicated fixed zones.',
+  'admin.hint.card-popup.laneMap':
+    'Choose the fixed card zone where each popup category spawns.',
+  'admin.hint.card-popup.fontMinPx':
+    'Smallest popup font size (px) when ship cards shrink.',
+  'admin.hint.card-popup.fontNormalPx':
+    'Default popup font size (px) on normal-sized cards.',
+  'admin.hint.card-popup.fontMaxPx':
+    'Large popup font size (px) for crits and high values.',
+  'admin.hint.card-popup.radarStartScalePct':
+    'Initial percentage scale of popups on the 2D radar grid on spawn.',
+  'admin.cardPopup.radarStartScaleEx':
+    '14px base → radar popup spawns at {px}px',
+  'admin.hint.card-popup.radarSmallScalePct':
+    'Final radar popup percentage scale in high-unit-count battles.',
+  'admin.cardPopup.radarSmallScaleEx':
+    '14px base → large battle shrinks popup to {px}px',
+  'admin.hint.card-popup.radarLargeScalePct':
+    'Final radar popup percentage scale in smaller battles.',
+  'admin.cardPopup.radarLargeScaleEx':
+    '14px base → small battle scales popup to {px}px',
+  'admin.hint.card-popup.radarBigMaxUnits':
+    'Unit-count threshold for large radar popups; higher counts use small scale.',
+  'admin.cardPopup.radarBigMaxUnitsEx':
+    'Battles with {x} or fewer ships use large popups',
+  'admin.hint.card-frames.desktop':
+    'Number of ship card frames arranged per row on desktop screens.',
+  'admin.hint.card-frames.phone':
+    'Number of ship card frames arranged per row on mobile screens.',
+  'admin.statusDefaults.rowsEx':
+    'Shows {x} row(s) of status badges before compact collapse',
+  'admin.hint.log-rounds.recent':
+    'Number of most recent combat rounds expanded automatically in the battle log.',
+  'admin.noticeBanner.durationEx':
+    '{x}s: notification shows for {x}s then auto-closes (× still closes immediately)',
+  'admin.noticeBanner.durationOffEx':
+    '0s: notification stays open until closed (× still closes immediately)',
+  'admin.bannerOpacityPct': 'Notification / banner background opacity (%)',
+  'admin.fieldDesc.bannerOpacityPct':
+    'Opacity of floating banner and toast backgrounds (0% = fully transparent, 100% = fully solid); text and borders stay crisp.',
+  'admin.hint.noticeBanner.opacity':
+    'Adjusts background opacity only; text, icons, and borders stay fully opaque.',
+  'admin.noticeBanner.opacityEx':
+    '{x}%: banner background is translucent so underlying content shows faintly; 100% = fully solid',
+  'admin.noticeBanner.resetBtn': 'Reset defaults',
+  'admin.extraInfo.toggleLabel': 'Show additional info to players',
+  'admin.hint.player-extra-info.toggle':
+    'When enabled, shows real-time duration hints, event cycles, fund split ratios, and internal formulas in player screens.',
+  'admin.extraInfo.exOff':
+    'Off: hides hints like (≈ 2 min real), Cycle..., (split 70/25/5), (info only)',
+  'admin.extraInfo.exOn':
+    'On: also displays (≈ N min real), Cycle..., (split X/Y/Z), (info only), and formulas',
+  'admin.noticeBanner.resetDone':
+    'Restored Notice Banner defaults (5s, 80%).',
+  'admin.hint.formation-capacities.rowMax':
+    'Number of ships allowed in each row during battle formation.',
+  'admin.hint.formation-capacities.rowMin':
+    'Minimum ships required in this row before auto-filling other rows.',
+  'admin.hint.formation-modifiers.def':
+    'Percentage modifier to Defense for ships placed in this row.',
+  'admin.formation.modDefEx':
+    'Base DEF 100 → Front {f}, Mid {m}, Back {b}',
+  'admin.hint.formation-modifiers.dmg':
+    'Percentage modifier to attack damage dealt by ships in this row.',
+  'admin.formation.modDmgEx':
+    '1,000 DMG attack → Front {f}, Mid {m}, Back {b} DMG',
+  'admin.hint.formation-modifiers.rangedDmg':
+    'Percentage modifier to incoming ranged damage on ships in this row.',
+  'admin.formation.modRangedEx':
+    '1,000 ranged DMG taken → Front {f}, Mid {m}, Back {b} DMG',
+  'admin.liveBattle.skipRoundEx':
+    'Click Skip → fast-forwards battle to Round {x}',
+  'admin.hint.supply-give-test.item':
+    'Select a Supply Crate or battle supply item to add directly to inventory.',
+  'admin.hint.supply-give-test.qty':
+    'Quantity of items granted per Give click.',
+  'admin.hint.system-save.importJson':
+    'Paste previously exported save JSON here, then click Import save to restore.',
+  'admin.hint.contentSource.mode':
+    'Load Library data from the stable channel, preview channel, or a pinned tag.',
+  'admin.hint.contentSource.tag':
+    'Pick a specific release tag when pinning Library content to a fixed version.',
+  'summary.starterSupportLine': 'VSS Warrior Support: {parts}',
+  'summary.starterSupportLossPart': '+{exp} EXP ({hp} HP lost × {ratio})',
+  'summary.starterSupportWinPart': '+{exp} EXP (win {winExp} × {pct}%)',
+  'eventUi.starterSupportCapLine':
+    'Support up to level {maxLevel} · Active GEAR level {gearLevel}',
+  'admin.starterSupport.sectionTitle': 'VSS Warrior Support',
+  'admin.starterSupport.sectionDesc':
+    'Grant bonus EXP from HP lost and victory share while GEAR level is under the support cap.',
+  'admin.starterSupport.enabled': 'Enable VSS Warrior Support',
+  'admin.starterSupport.resetBtn': 'Reset defaults',
+  'admin.starterSupport.resetDone': 'Restored VSS Warrior Support defaults.',
+  'admin.starterSupport.lossHpRatio': 'EXP per HP lost (ratio)',
+  'admin.starterSupport.winExpPct': 'Victory bonus EXP (%)',
+  'admin.starterSupport.baseLevel': 'Base level',
+  'admin.starterSupport.worldLevel': 'World level (manual)',
+  'admin.starterSupport.worldLevelPct': 'World level % applied',
+  'admin.starterSupport.includeRetreat': 'Include on retreat',
+  'admin.hint.starterSupport.lossHpRatio':
+    'Multiplier applied to ship HP lost during combat.',
+  'admin.hint.starterSupport.winExpRatio':
+    'Extra % of base victory EXP granted on win (50 = 0.5 ratio).',
+  'admin.hint.starterSupport.baseLevel':
+    'Base level threshold for rookie support eligibility.',
+  'admin.hint.starterSupport.worldLevel':
+    'Manually entered world level added toward the support cap.',
+  'admin.hint.starterSupport.worldLevelPct':
+    'Percentage of World level added onto Base level.',
+  'admin.hint.starterSupport.includeRetreat':
+    'When checked, retreating still grants HP-lost support EXP.',
+  'admin.starterSupport.lossHpEx': '{hp} HP lost → +{exp} EXP',
+  'admin.starterSupport.winExpEx': 'Win {winExp} EXP → +{exp} EXP',
+  'admin.starterSupport.baseLevelEx': 'Base level = {base}',
+  'admin.starterSupport.worldLevelEx': 'World level {world} × {pct}% = +{bonus} levels',
+  'admin.starterSupport.worldLevelPctEx': '{world} × {pct}% = +{bonus} cap levels',
+  'admin.starterSupport.liveCapLine':
+    'Max level = {base} + {world} × {pct}% = {maxLevel} (GEAR below level {maxLevel} receives support)',
+  'admin.starterSupport.liveExpLine':
+    'Defeat losing {hp} HP → +{lossExp} EXP · Win {winExp} EXP → +{winBonus} EXP',
+  'worldNews.intel_merchant_arrived':
+    'Intel merchant arrived (staying {days} days)',
+  'worldNews.intel_merchant_sold_out':
+    'Intel merchant sold out and departed.',
+  'worldNews.intel_merchant_left': 'Intel merchant departed.',
+  'admin.worldLevel.sectionTitle': 'World Level',
+  'admin.worldLevel.sectionDesc':
+    'Shared world level = average of nation levels; each nation combines time, GEAR squad, and territory. Feeds VSS Warrior Support and enemy minimum level.',
+  'admin.worldLevel.resetBtn': 'Reset defaults',
+  'admin.worldLevel.resetDone': 'Restored World Level defaults.',
+  'admin.worldLevel.none': 'None',
+  'admin.worldLevel.liveDisabled':
+    'World Level is off: VSS Support uses manual value and enemies follow standard BR-2 rules.',
+  'admin.worldLevel.liveRookieLine':
+    'Rookie stage (year {year}/{startAfterYears}): world level not active yet',
+  'admin.worldLevel.liveActiveLine':
+    'Now: Year {year} · World Level {world} (allied {ally} · enemy {enemy}) · enemy floor Lv.{floor} in {kinds} (capped at party avg +{gapMax}) · VSS Support up to Lv.{supportCap}',
+  'admin.worldLevel.enabled': 'Enable World Level',
+  'admin.hint.worldLevel.enabled':
+    'Enable automatic World Level after the rookie stage; off keeps legacy behavior.',
+  'admin.worldLevel.enabledExActive':
+    'Active: current World Level is {world}.',
+  'admin.worldLevel.enabledExWaiting':
+    'Enabled but still in rookie stage (year {year}/{start}): inactive.',
+  'admin.worldLevel.enabledExOff':
+    'Off: does not modify VSS Support or enemy levels.',
+  'admin.worldLevel.startAfterYears': 'Start after years',
+  'admin.hint.worldLevel.startAfterYears':
+    'Years 0 through this threshold are the rookie stage with no World Level.',
+  'admin.worldLevel.startAfterYearsEx':
+    'Years 0–{start} are rookie stage: inactive and hidden (currently year {currYear})',
+  'admin.worldLevel.timeBase': 'Time base level',
+  'admin.hint.worldLevel.timeBase':
+    'Base value of the time component (T) once past the rookie years.',
+  'admin.worldLevel.perYear': 'Levels added per year',
+  'admin.hint.worldLevel.perYear':
+    'Levels added to the time component (T) for each year past the rookie stage.',
+  'admin.worldLevel.timeFormulaEx':
+    'Year {year} → {base} + {perYear} × {delta} = {total}',
+  'admin.worldLevel.gearTopN': 'Top N owned GEARs',
+  'admin.hint.worldLevel.gearTopN':
+    'Enemy nation temporarily mirrors this value until regular enemy fleets arrive',
+  'admin.worldLevel.plusGear': 'GEAR part flat offset',
+  'admin.hint.worldLevel.plusGear':
+    'Added to top-N GEAR average (may be negative; each nation stays at least T).',
+  'admin.worldLevel.gearFormulaEx':
+    'GEAR {gears} → avg {avg} {plus} = {total}',
+  'admin.worldLevel.territory.enabled': 'Include territory part',
+  'admin.hint.worldLevel.territory.enabled':
+    'When off, territory part is 0 for every nation (final offset ignored).',
+  'admin.worldLevel.territory.enabledEx':
+    'Current territory part: allied {ally} · enemy {enemy}',
+  'admin.worldLevel.territory.mode': 'Territory calculation mode',
+  'admin.hint.worldLevel.territory.mode':
+    'Choose between bases captured from the opposing side or every 10% of map bases held.',
+  'admin.worldLevel.territory.modePerBase': 'Per captured base',
+  'admin.worldLevel.territory.modePerTenPct': 'Per 10% territory held',
+  'admin.worldLevel.territory.perBaseLevels': 'Levels / captured base',
+  'admin.hint.worldLevel.territory.perBaseLevels':
+    'Levels added for each base captured from the opposing side.',
+  'admin.worldLevel.territory.perBaseEx':
+    'Allied captured {captured} bases × {perBase} {plus} = {total}',
+  'admin.worldLevel.territory.perTenPctLevels': 'Levels / 10% territory held',
+  'admin.hint.worldLevel.territory.perTenPctLevels':
+    'Levels added for each full 10% of total map bases currently held.',
+  'admin.worldLevel.territory.perTenPctEx':
+    'Allied holds {pct}% ({buckets} × 10%) × {perTen} {plus} = {total}',
+  'admin.worldLevel.territory.plusFinal': 'Territory final offset',
+  'admin.hint.worldLevel.territory.plusFinal':
+    'Added after territory base calculation (may be negative; result clamped >= 0).',
+  'admin.worldLevel.territory.plusFinalEx':
+    'After offset (min 0): allied {ally} · enemy {enemy}',
+  'admin.worldLevel.weights.timePct': 'Time weight (%)',
+  'admin.hint.worldLevel.weights.timePct':
+    'Percentage of time part (T) contributing to each nation value.',
+  'admin.worldLevel.weights.playerPct': 'GEAR weight (%)',
+  'admin.hint.worldLevel.weights.playerPct':
+    'Percentage of GEAR part contributing to each nation value.',
+  'admin.worldLevel.weights.territoryPct': 'Territory weight (%)',
+  'admin.hint.worldLevel.weights.territoryPct':
+    'Percentage of territory part contributing to each nation value (may exceed 100%).',
+  'admin.worldLevel.weights.partEx':
+    '{base} × {pct}% = {contrib} contributed levels',
+  'admin.worldLevel.neverDecrease': 'Never decrease (keep peaks)',
+  'admin.hint.worldLevel.neverDecrease':
+    'Selling GEAR or losing bases will not lower the level; negative offsets can still reduce it, never below time part',
+  'admin.worldLevel.neverDecreaseEx':
+    'Recorded peaks: GEAR avg {peakGear} · allied captured {peakAlly} · enemy captured {peakEnemy}',
+  'admin.worldLevel.useForStarterSupport': 'Use for VSS Warrior Support',
+  'admin.hint.worldLevel.useForStarterSupport':
+    'When active, replaces the manual world level inside VSS Warrior Support.',
+  'admin.worldLevel.useForStarterSupportEx':
+    'VSS Support up to Lv.{cap} ({source})',
+  'admin.worldLevel.sourceAuto': 'from World Level {world}',
+  'admin.worldLevel.sourceManual': 'from manual value {world}',
+  'admin.worldLevel.enemyFloor.enabled': 'Enable enemy minimum level',
+  'admin.hint.worldLevel.enemyFloor.enabled':
+    'Raises normal enemy levels to at least the world floor in selected battle kinds (bosses exempt).',
+  'admin.worldLevel.enemyFloor.enabledEx':
+    'At World Level {world}: enemy minimum = Lv.{floor}',
+  'admin.worldLevel.enemyFloor.pct': 'Enemy floor % of World Level',
+  'admin.hint.worldLevel.enemyFloor.pct':
+    'Percentage of World Level used as the minimum enemy level.',
+  'admin.worldLevel.enemyFloor.pctEx':
+    'World Level {world} × {pct}% = enemy minimum Lv.{floor}',
+  'admin.worldLevel.enemyFloor.gapMax': 'Max gap above party average',
+  'admin.hint.worldLevel.enemyFloor.gapMax':
+    'Enemy floor never pushes enemy level above allied party average + this gap.',
+  'admin.worldLevel.enemyFloor.gapMaxEx':
+    'Enemy floor {floor} capped at party avg + {gapMax}: avg {anchor} → enemy max Lv.{capped}',
+  'admin.worldLevel.enemyFloor.kinds': 'Battle kinds using enemy floor',
+  'admin.hint.worldLevel.enemyFloor.kinds':
+    'Only checked battle kinds apply the world enemy minimum level.',
+  'admin.worldLevel.enemyFloor.kindsEx': 'Applies to: {kinds}',
+  'admin.worldLevel.kind.assault': 'Assault',
+  'admin.worldLevel.kind.defend': 'Defend',
+  'admin.worldLevel.kind.patrol': 'Patrol',
+  'admin.worldLevel.kind.pirate': 'Pirate Hunt',
+  'admin.worldLevel.kind.mission': 'Mission',
+  'admin.worldLevel.kind.event': 'Event',
+  'command.overview.worldLevelTitle': 'World Level',
+  'command.overview.worldLevelYear': '(Year {year})',
+  'command.overview.worldLevelNations': '{allyName} {allyValue} · {enemyName} {enemyValue}',
+  'command.overview.worldLevelEnemyFloor': 'Enemies in {kinds}: min level {floor}',
+  'prestage.worldLevelFloorLine': 'World Level {worldLevel} · enemy min level {enemyFloor}',
+  'worldNews.world_level': 'World Level increased to {level}',
+  'worldNews.capture':
+    '{winner} captured {sector}: buildings −{buildingsPct}%, fund −{fundCrPct}% CR (evacuated {evacuatedCr} CR to {loser} fund), {wpPart}, pop −{popPct}%',
+  'worldNews.captureWpAll': 'all fund WP lost',
+  'worldNews.captureWpPct': 'fund WP −{fundWpPct}%',
+  'worldNews.captureFactionAllied': 'Allied',
+  'worldNews.captureFactionHostile': 'Hostile',
+  'worldNews.takeover_start':
+    'Started takeover of {sector} (up to {days} days)',
+  'worldNews.takeover_step':
+    'Takeover: super-repair {step}/{total} +{hpPct}% HP, +{shieldPct}% shield ({mode})',
+  'worldNews.takeover_mode_player': 'commander',
+  'worldNews.takeover_mode_auto': 'auto',
+  'worldNews.takeover_done_early':
+    'Finished takeover of {sector} after {days} days: HP {hpPct}%, shield {shieldPct}%',
+  'worldNews.takeover_done_timeout':
+    '{days}-day takeover ended: HP {hpPct}%, shield {shieldPct}%',
+  'worldNews.takeover_unused_suffix': ' ({count} unused charges left)',
+  'takeover.statusPrefix': 'Takeover ({days}d left)',
+  'takeover.badgeLabel': 'Takeover',
+  'takeover.repairBtnReady':
+    'Super-repair ({available}/{max} charges left · +{pct}% HP, +{pct}% shield)',
+  'takeover.repairBtnNext':
+    'Super-repair (0 charges · next on day {nextDay}, in {leftDays}d)',
+  'takeover.repairBtnFull': 'Super-repair (base already full)',
+  'takeover.autoUseHint':
+    'Auto-uses 1 charge when avg HP & shield fall below {pct}%',
+  'takeover.repairFlash': 'Super-repair applied ({available}/{max} charges left)',
+  'captureBanner.alliedWon':
+    '{nation} recaptured {sector} and started base takeover',
+  'captureBanner.enemyWon':
+    '{nation} captured {sector} and started base takeover',
+  'rookieBoost.cardName': 'Rookie Boost Card (legendary)',
+  'rookieBoost.cardDesc':
+    'Functional module card that upgrades a GEAR to a target level.',
+  'rookieBoost.bannerAdded':
+    'Rookie Boost Card (legendary) has been added to your bag',
+  'admin.rookieBoost.sectionTitle': 'Rookie Boost Card',
+  'admin.rookieBoost.sectionDesc':
+    'Legendary card that lifts low-level GEARs toward World Level, auto-gifted on milestones/unlocks and rarely stocked in the WP shop.',
+  'admin.rookieBoost.resetBtn': 'Reset defaults',
+  'admin.rookieBoost.resetDone': 'Restored Rookie Boost Card defaults.',
+  'admin.rookieBoost.stockPresentLine':
+    'WP shop premium stock: available · {months} months left · {refreshes} refreshes left · {wp} WP + {cr} CR',
+  'admin.rookieBoost.stockEmptyLine':
+    'WP shop premium stock: not currently available.',
+  'admin.rookieBoost.ownedLine':
+    'Cards currently in commander bag: {count}',
+  'admin.rookieBoost.enabled': 'Enable Rookie Boost Card',
+  'admin.hint.rookieBoost.enabled':
+    'Enable card usage, automatic milestone/unlock gifts, and rare WP shop stock.',
+  'admin.rookieBoost.enabledExOn':
+    'Enabled: World Level {world} × {pct}% = target Lv.{target}.',
+  'admin.rookieBoost.enabledExOff':
+    'Disabled: cannot use cards, no auto-gifts, and no rare shop stock.',
+  'admin.rookieBoost.pct': '% of World Level as target level',
+  'admin.hint.rookieBoost.pct':
+    'Upgrades a GEAR to floor(World Level × %), capped by highest owned GEAR level and max level cap.',
+  'admin.rookieBoost.pctEx': 'World Level {world} × {pct}% = {target}',
+  'admin.rookieBoost.giftAtWorldLevel': 'World Level for one-time gift',
+  'admin.hint.rookieBoost.giftAtWorldLevel':
+    'When World Level first reaches this milestone, grants cards once for every allied GEAR below target level.',
+  'admin.rookieBoost.giftAtWorldLevelEx':
+    'At World Level {world} (target Lv.{target}), checks and gifts once.',
+  'admin.rookieBoost.giftPerLowGear': 'Cards gifted per low-level GEAR',
+  'admin.hint.rookieBoost.giftPerLowGear':
+    'Cards added for each owned GEAR with level < target level on the first milestone trigger.',
+  'admin.rookieBoost.giftPerLowGearEx':
+    '{gears} GEARs below target × {perGear} = {total} cards gifted.',
+  'admin.rookieBoost.unlockGiftMinWorldLevel':
+    'Min World Level for unlock gift',
+  'admin.hint.rookieBoost.unlockGiftMinWorldLevel':
+    'When unlocking a new GEAR at or above this World Level, grants bonus cards.',
+  'admin.rookieBoost.unlockGiftMinWorldLevelEx':
+    'Unlocking a GEAR at World Level ≥ {world} → +{count} cards.',
+  'admin.rookieBoost.unlockGiftCount': 'Cards gifted on GEAR unlock',
+  'admin.hint.rookieBoost.unlockGiftCount':
+    'Cards added to the commander bag whenever a new GEAR is unlocked above the threshold.',
+  'admin.rookieBoost.unlockGiftCountEx':
+    'Each eligible GEAR unlock adds +{count} cards to bag.',
+  'admin.rookieBoost.shop.enabled': 'Enable rare WP shop stock',
+  'admin.hint.rookieBoost.shop.enabled':
+    'Each WP shop refresh rolls for 1 rare card slot without changing any other shop rows.',
+  'admin.rookieBoost.shop.enabledExOn':
+    'Enabled: costs both {wp} WP and {cr} CR when available.',
+  'admin.rookieBoost.shop.enabledExOff':
+    'Disabled: WP shop refreshes will not roll the rare card.',
+  'admin.rookieBoost.shop.chancePct': 'Appearance chance per refresh (%)',
+  'admin.hint.rookieBoost.shop.chancePct':
+    'Probability per WP shop refresh (0–100, decimals supported).',
+  'admin.rookieBoost.shop.chancePctEx':
+    '{pct}% ≈ 1 time per {avg} refreshes',
+  'admin.rookieBoost.shop.chancePctZeroEx': '0% → never appears.',
+  'admin.rookieBoost.shop.priceWp': 'Price (WP)',
+  'admin.hint.rookieBoost.shop.priceWp':
+    'War Points required (both WP and CR are required to buy).',
+  'admin.rookieBoost.shop.priceWpEx':
+    'Requires {wp} WP (and {cr} CR) to buy 1 rare card.',
+  'admin.rookieBoost.shop.priceCr': 'Price (CR)',
+  'admin.hint.rookieBoost.shop.priceCr':
+    'Credits required (both WP and CR are required to buy).',
+  'admin.rookieBoost.shop.priceCrEx':
+    'Requires {cr} CR (and {wp} WP) to buy 1 rare card.',
+  'admin.rookieBoost.shop.stayMonths': 'Months before expiry',
+  'admin.hint.rookieBoost.shop.stayMonths':
+    'Rare stock disappears after this many world months.',
+  'admin.rookieBoost.shop.maxRefreshes': 'Max refreshes before expiry',
+  'admin.hint.rookieBoost.shop.maxRefreshes':
+    'Each WP shop refresh reduces remaining count by 1; removed at 0.',
+  'admin.rookieBoost.shop.stayEx':
+    'Stays {months} months or {refreshes} refreshes',
+  'admin.rookieBoost.grantTitle': 'Grant cards to commander',
+  'admin.hint.rookieBoost.grant':
+    'Directly adds N Rookie Boost Cards (legendary) to the bag and pushes a banner.',
+  'admin.rookieBoost.grantBtn': 'Grant cards',
+  'admin.rookieBoost.grantDone':
+    'Granted {count} Rookie Boost Card(s) (legendary).',
+  'admin.rookieBoost.grantEx':
+    'Grant {qty} card(s) → bag total will be {after}.',
+  'rookieBoost.legendaryTag': 'Legendary',
+  'rookieBoost.useBtn': 'Use',
+  'rookieBoost.pickerTitle': 'Select a GEAR to upgrade',
+  'rookieBoost.pickerSubtitle': 'Rookie Boost Card (legendary)',
+  'rookieBoost.levelJump': 'Lv {from} → Lv {to}',
+  'rookieBoost.reason.at_target': 'Already at target level',
+  'rookieBoost.reason.not_active':
+    'World Level is not active yet (rookie stage)',
+  'rookieBoost.reason.switch_off': 'Rookie Boost Card feature is disabled',
+  'rookieBoost.reason.no_card': 'Commander has no cards left in bag',
+  'rookieBoost.reason.not_owned': 'Allied force does not own this GEAR',
+  'rookieBoost.confirmBody':
+    'Do you want to use this card? Integrating it into GEAR {gear} will upgrade it from Lv {from} → Lv {to}. This is a rare legendary item—confirm use?',
+  'rookieBoost.btnCancel': 'CANCEL',
+  'rookieBoost.btnConfirm': 'CONFIRM',
+  'rookieBoost.btnLater': 'Later',
+  'rookieBoost.btnClose': 'Close',
+  'rookieBoost.successHeadline': 'Upgraded {gear}: Lv {from} → Lv {to}',
+  'rookieBoost.successStatPoints': '+{points} unspent stat points',
+  'rookieBoost.btnAllocateStats': 'Allocate stats',
+  'rookieBoost.refusedPrefix': 'Cannot use card: {reason}',
+  'rookieBoost.premiumZoneTitle': 'Premium Zone',
+  'rookieBoost.premiumZoneDesc':
+    'Rare stock that appears occasionally when refreshing the WP shop',
+  'rookieBoost.premiumPriceLine': '{wp} WP + {cr} CR',
+  'rookieBoost.premiumTimeLine':
+    '{months} months left · {refreshes} refreshes left',
+  'rookieBoost.premiumBuyBtn': 'Buy',
+  'rookieBoost.missingCr': 'Need {amount} more CR',
+  'rookieBoost.missingWp': 'Need {amount} more WP',
+  'rookieBoost.premiumConfirmTitle': 'Confirm Premium Purchase',
+  'rookieBoost.premiumConfirmBody': 'Buy this card for {wp} WP + {cr} CR?',
+  'rookieBoost.premiumBoughtSuccess':
+    'Purchased Rookie Boost Card (legendary) and added it to commander bag.',
+  'rookieBoost.premiumBuyFailed': 'Purchase failed: {reason}',
+  'rookieBoost.premiumFailReason.switch_off': 'Premium shop is disabled',
+  'rookieBoost.premiumFailReason.none': 'Premium stock is no longer available',
+  'rookieBoost.premiumFailReason.no_wp': 'Not enough WP',
+  'rookieBoost.premiumFailReason.no_cr': 'Not enough CR',
+  'admin.nationSection.intelMerchant.title': 'Intel merchant',
+  'admin.nationSection.intelMerchant.desc':
+    'Configure spawn chance, intel types, pricing, and summon cooldown for the Intel Merchant.',
+  'admin.intelMerchant.resetDone': 'Restored Intel Merchant defaults.',
+  'admin.intelMerchant.group.appear': '(a) Appearance & stay duration',
+  'admin.intelMerchant.group.types': '(b) Intel types & reveal duration',
+  'admin.intelMerchant.group.price': '(c) Pricing',
+  'admin.intelMerchant.group.summon': '(d) Summon button',
+  'admin.intelMerchant.appearChancePctPerDay': 'Base daily spawn chance (%)',
+  'admin.hint.intelMerchant.appearChancePctPerDay':
+    'Base probability per world day for the merchant to arrive when not cooling down.',
+  'admin.intelMerchant.bonusPerHeldBasePct': 'Bonus per held base (%)',
+  'admin.hint.intelMerchant.bonusPerHeldBasePct':
+    'Additional daily spawn chance for each allied base currently held.',
+  'admin.intelMerchant.bonusCapPct': 'Max held-base bonus (%)',
+  'admin.hint.intelMerchant.bonusCapPct':
+    'Maximum extra daily spawn chance from held bases.',
+  'admin.intelMerchant.appearEx':
+    'Holding {bases} bases: {base}% + {bases} × {perBase}% = {total}%/day (cap +{cap}%)',
+  'admin.intelMerchant.stayDays': 'Stay duration (days)',
+  'admin.hint.intelMerchant.stayDays':
+    'World days the merchant remains open before departing.',
+  'admin.intelMerchant.pauseDays': 'Cooldown after leaving (days)',
+  'admin.hint.intelMerchant.pauseDays':
+    'Minimum world days before the merchant can arrive again.',
+  'admin.intelMerchant.minStayAfterBattleDays':
+    'Min stay after battle ends (days)',
+  'admin.hint.intelMerchant.minStayAfterBattleDays':
+    'Merchant waits during active battles and stays at least this many days after battle ends.',
+  'admin.intelMerchant.stayEx':
+    'Stays {stay} days, waits during battles, stays at least {minAfter} days after battle, then pauses {pause} days',
+  'admin.intelMerchant.itemsMin': 'Min items per visit',
+  'admin.hint.intelMerchant.itemsMin':
+    'Minimum number of intel listings offered on a normal visit.',
+  'admin.intelMerchant.itemsMax': 'Max items per visit',
+  'admin.hint.intelMerchant.itemsMax':
+    'Maximum number of intel listings offered on a normal visit (before peak bonus).',
+  'admin.intelMerchant.itemsEx':
+    'Normal visit offers {min} to {max} intel listings',
+  'admin.intelMerchant.peakChancePct': 'Peak visit chance (%)',
+  'admin.hint.intelMerchant.peakChancePct':
+    'Chance for a visit to carry extra intel listings.',
+  'admin.intelMerchant.peakExtraMin': 'Peak extra items (min)',
+  'admin.hint.intelMerchant.peakExtraMin':
+    'Minimum bonus listings added during a peak visit.',
+  'admin.intelMerchant.peakExtraMax': 'Peak extra items (max)',
+  'admin.hint.intelMerchant.peakExtraMax':
+    'Maximum bonus listings added during a peak visit.',
+  'admin.intelMerchant.peakEx':
+    '{chance}% of visits add {extraMin}~{extraMax} items: up to {peakTotal} items',
+  'admin.intelMerchant.maxHops': 'Max map hops',
+  'admin.hint.intelMerchant.maxHops':
+    'Only sells intel on hostile bases within this many hops from allied bases.',
+  'admin.intelMerchant.maxHopsEx':
+    'Only offers intel on hostile bases within {hops} hops of allied territory',
+  'admin.intelMerchant.colType': 'Intel type',
+  'admin.intelMerchant.colWeight': 'Weight (0–100)',
+  'admin.intelMerchant.colDuration': 'Reveal days',
+  'admin.intelMerchant.typeL2': 'Level-2 Intel',
+  'admin.intelMerchant.typeL3': 'Level-3 Intel',
+  'admin.intelMerchant.typeLeader': 'Leader Intel',
+  'admin.hint.intelMerchant.table':
+    'Weights control rarity per intel type; reveal days control how long purchased intel remains visible.',
+  'admin.intelMerchant.weightsSumOk': 'Total weight = {sum}',
+  'admin.intelMerchant.weightsSumWarn':
+    'Total weight = {sum} (not 100 — game automatically normalizes it to 100)',
+  'admin.intelMerchant.durationEx':
+    'Level-2 reveals {d2} days · Level-3 reveals {d3} days · Leader reveals {dLeader} days',
+  'admin.intelMerchant.shiftPerHeldBasePts':
+    'High-tier weight shift / held base',
+  'admin.hint.intelMerchant.shiftPerHeldBasePts':
+    'Points shifted from Level-2 toward higher-tier intel per allied base held.',
+  'admin.intelMerchant.shiftCapPts': 'Max weight shift cap (pts)',
+  'admin.hint.intelMerchant.shiftCapPts':
+    'Maximum total weight points shifted to higher-tier intel.',
+  'admin.intelMerchant.shiftEx':
+    'Holding {bases} bases: high-tier intel +{shift} pts, cap {cap}',
+  'admin.intelMerchant.basePriceCr': 'Base Level-2 price (CR)',
+  'admin.hint.intelMerchant.basePriceCr':
+    'Credits cost for Level-2 intel (Level-3 and Leader scale by multipliers).',
+  'admin.intelMerchant.basePriceWp': 'Base Level-2 price (WP)',
+  'admin.hint.intelMerchant.basePriceWp':
+    'War Points cost for Level-2 intel (Level-3 and Leader scale by multipliers).',
+  'admin.intelMerchant.multL3': 'Level-3 price multiplier',
+  'admin.hint.intelMerchant.multL3':
+    'Multiplies base price for Level-3 intel (decimals supported).',
+  'admin.intelMerchant.multLeader': 'Leader price multiplier',
+  'admin.hint.intelMerchant.multLeader':
+    'Multiplies base price for Leader intel (decimals supported).',
+  'admin.intelMerchant.priceRowL2': 'Level-2 Intel: {cr} CR + {wp} WP',
+  'admin.intelMerchant.priceRowL3': 'Level-3 Intel: {cr} CR + {wp} WP',
+  'admin.intelMerchant.priceRowLeader': 'Leader Intel: {cr} CR + {wp} WP',
+  'admin.intelMerchant.summon.enabled': 'Enable Summon merchant button',
+  'admin.hint.intelMerchant.summon.enabled':
+    'Lets the commander summon the merchant immediately when off cooldown.',
+  'admin.intelMerchant.summon.cooldownMonths': 'Summon cooldown (months)',
+  'admin.hint.intelMerchant.summon.cooldownMonths':
+    'Game months to wait between summon uses.',
+  'admin.intelMerchant.summon.minItems': 'Min items on summon',
+  'admin.hint.intelMerchant.summon.minItems':
+    'Guarantees at least this many listings when summoned.',
+  'admin.intelMerchant.summonEx':
+    'Free button, {months} game months cooldown, always at least {minItems} items',
+  'admin.intelMerchant.summonOffEx': 'Summon button is currently disabled.',
+  'admin.intelMerchant.eventsNote':
+    'Intel Fair / Recon Contest events are configured in the Events section',
+
+  // STUN-1 (CC02 Stun + Boss Stun Resist + Admin)
+  'battle.stunnedTurn': 'Stunned — loses turn',
+  'log.stunnedSkip': '{actor} is Stunned — loses turn',
+  'log.controlResistedBoss': '{target} resisted {status} ({remaining} left)',
+  'log.bossStunResistRestored': '{actor} restored Stun Resist x{stacks}',
+  'popup.stunned': 'STUNNED',
+  'popup.resist': 'RESIST',
+  'popup.imm_control': 'CC IMMUNE',
+  'admin.stun.sectionTitle': 'Stun (CC02)',
+  'admin.stun.sectionDesc':
+    'Toggle turn-skip Stun (CC02), post-stun control immunity, and Boss Stun Resist.',
+  'admin.stun.enabledLabel': 'Enable Stun (CC02) rule',
+  'admin.stun.enabledDesc':
+    'Stunned units lose their next turn; Bosses start battle with Stun Resist stacks.',
+  'admin.stun.resetBtn': 'Reset defaults',
+  'admin.stun.immunityTurnsLabel': 'Control immunity turns after Stun',
+  'admin.hint.stun.immunityTurnsAfter':
+    'Own turns of Control Immunity granted when Stun expires (0 = none).',
+  'admin.stun.immunityTurnsEx':
+    'After Stun expires → Control Immunity for {turns} own turn(s) (prevents chain-stun).',
+  'admin.stun.immunityTurnsOffEx':
+    '0 turns: no Control Immunity granted after Stun expires.',
+  'admin.stun.bossDefaultTitle': 'Default Boss Stun Resist',
+  'admin.stun.bossSummaryEx':
+    'Boss {stacks} resist stacks: first {stacks} Stuns resisted; vulnerable at 0; restores {stacks} stacks after {cooldown} turns',
+  'admin.stun.maxStacksLabel': 'Max Stun Resist stacks',
+  'admin.hint.stun.maxStacks':
+    'Initial Stun hits a Boss resists at battle start (0 = no resist buff).',
+  'admin.stun.maxStacksEx':
+    'Starts battle with Stun Resist x{stacks} (hit #{nextHit} lands).',
+  'admin.stun.cooldownTurnsLabel': 'Stun Resist cooldown (turns)',
+  'admin.hint.stun.cooldownTurns':
+    'Boss own turns after stacks hit 0 before restoring full stacks while not stunned.',
+  'admin.stun.cooldownTurnsEx':
+    'At 0 stacks → waits {cooldown} own turn(s) (and not stunned) to restore full stacks.',
+  'admin.stun.perBossTitle': 'Per-Boss Overrides',
+  'admin.hint.stun.perBoss':
+    'Override resist stacks and cooldown for a specific bossId.',
+  'admin.stun.bossIdCol': 'Boss ID (bossId)',
+  'admin.stun.maxStacksShort': 'Resist stacks',
+  'admin.stun.cooldownShort': 'Cooldown',
+  'admin.stun.addRowBtn': 'Add Boss',
+  'admin.stun.removeRowBtn': 'Remove',
+  'admin.stun.perBossEmpty':
+    'No per-boss overrides; all Bosses use the default values above.',
+
+  // BR-6: Base buffs UI & Admin
+  'baseBuffs.empty': 'No base buffs',
+  'baseBuffs.title': 'Base buffs',
+  'baseBuffs.titleCount': 'Base buffs ({count})',
+  'admin.nation.enemyIntel.feature.baseBuffRank.name': 'Enemy base buffs: ranks',
+  'admin.nation.enemyIntel.feature.baseBuffRank.short': 'base buffs (ranks)',
+  'admin.nation.enemyIntel.feature.baseBuffRank.hint':
+    'Shows the enemy base buff list, ranks, and stat effects.',
+  'admin.nation.enemyIntel.feature.baseBuffRank.ex':
+    'Intel Lv.{level}+: shows enemy base buffs and ranks (e.g. [Alertness R3] +15% HP…)',
+  'admin.nation.enemyIntel.feature.baseBuffReason.name': 'Enemy base buffs: reasons',
+  'admin.nation.enemyIntel.feature.baseBuffReason.short': 'base buffs (reasons)',
+  'admin.nation.enemyIntel.feature.baseBuffReason.hint':
+    'Shows the breakdown reason line under each enemy base buff (battles, aid, siege…).',
+  'admin.nation.enemyIntel.feature.baseBuffReason.ex':
+    'Intel Lv.{level}+: shows the reason line under each enemy base buff',
+  'command.bases.colBuff': 'Buffs',
+  'command.bases.buffLinePrefix': 'Buffs:',
+  'command.bases.buffMoreAria': 'View details for all {count} base buffs',
+  'prestage.baseBuffsLine': 'Base buffs · {sector} · holder: {holder}',
+  'prestage.baseBuffsHolderAlly': 'Allies',
+  'prestage.baseBuffsToggleAria': 'Expand or collapse base buff details',
+  'prestage.tangVienEnemyLine':
+    'Enemy has Reinforcements x{stacks}: +{range} extra GEAR',
+  'prestage.tangVienPirateLine':
+    'Pirates have Reinforcements x{stacks}: +{range} extra GEAR',
+  'prestage.tangVienAllyLine':
+    'Allies have Reinforcements x{stacks}: +{range} extra GEAR',
+  'prestage.spareGearLine': 'Spare GEAR: {n} ({pct}% stats)',
+  'prestage.useSpareGearSwitch': 'Use spare GEAR',
+  'admin.campaignSection.baseBuffs.title': 'Base Buffs',
+  'admin.campaignSection.baseBuffs.desc':
+    'Per-base buffs: rank up from battles and base events, decay monthly',
+  'admin.baseBuffs.switchOnLabel': 'Enable base buffs',
+  'admin.baseBuffs.switchOnDesc':
+    'Allow bases to gain buff ranks from battles and events, and apply their effects in battle.',
+  'admin.baseBuffs.npcRankFactorLabel': 'NPC battle rank factor',
+  'admin.hint.baseBuffs.npcRankFactor':
+    'Multiplier applied to rank gained from NPC skirmishes or NPC raids (rounded up, 0 = none).',
+  'admin.baseBuffs.npcRankFactorEx':
+    '1: NPC skirmish loss at base -> Alertness +3 like commander battle; 0.5 -> +2 (rounded up). Current ({factor}): +{scaled}',
+  'admin.baseBuffs.colName': 'Name',
+  'admin.baseBuffs.colEnabled': 'On',
+  'admin.baseBuffs.colGain': 'Rank gain trigger',
+  'admin.baseBuffs.colPerRank': 'Effect per rank',
+  'admin.baseBuffs.colDecay': 'Decay',
+  'admin.baseBuffs.colRankMax': 'Max rank',
+  'admin.baseBuffs.rankMaxUnlimited': '0 = unlimited',
+  'admin.baseBuffs.decayMonthly': 'Halves every month',
+  'admin.baseBuffs.decayIdle': 'Halves after {months} idle month(s)',
+  'admin.baseBuffs.gainWin': 'Win',
+  'admin.baseBuffs.gainDraw': 'Draw/retreat',
+  'admin.baseBuffs.gainLose': 'Lose',
+  'admin.baseBuffs.gainTrigger': 'Trigger',
+  'admin.baseBuffs.trigger.canh_giac': 'Battle at base',
+  'admin.baseBuffs.trigger.si_khi': 'Battle win at base',
+  'admin.baseBuffs.trigger.cong_su': 'Lose ≥ 10% siege HP',
+  'admin.baseBuffs.trigger.tiep_te': 'Reinforcement / aid',
+  'admin.baseBuffs.trigger.hau_thuan': 'Neighbour base lost',
+  'admin.baseBuffs.trigger.tuan_phong': 'Patrol win at base',
+  'admin.baseBuffs.trigger.truy_quet': 'Pirate win at base',
+  'admin.baseBuffs.trigger.custom': 'Per trigger event',
+  'admin.baseBuffs.enabledLabel': 'Enable this buff',
+  'admin.baseBuffs.gainSectionLabel': 'Rank gain per trigger',
+  'admin.baseBuffs.perRankSectionLabel': 'Effect per rank (stat + value)',
+  'admin.baseBuffs.addStatBtn': '+ Add stat',
+  'admin.baseBuffs.removeStatBtn': 'Remove',
+  'admin.baseBuffs.idleMonthsLabel': 'Idle months before halving',
+  'admin.baseBuffs.rankMaxLabel': 'Max rank (0 = unlimited)',
+  'admin.baseBuffs.livePreviewEmpty': 'R3: no stat effects configured',
+  'admin.baseBuffs.resetRowBtn': 'Restore default',
+  'admin.baseBuffs.tangVien.title': 'Reinforcements (extra GEAR from losses at a base)',
+  'admin.baseBuffs.tangVien.switchLabel': 'Enable Reinforcements',
+  'admin.baseBuffs.tangVien.switchDesc':
+    'Losing a battle at a base grants the winning side +1 Reinforcements stack there; winning a battle there clears the opposing stacks.',
+  'admin.baseBuffs.tangVien.maxStacksLabel': 'Max stacks',
+  'admin.baseBuffs.tangVien.maxStacksHint':
+    'Maximum Reinforcements stacks per side at a single base (0..999999999).',
+  'admin.baseBuffs.tangVien.maxStacksEx':
+    'Capped at x{max}: additional losses stay at x{max}',
+  'admin.baseBuffs.tangVien.gearMinLabel': 'Min extra GEAR per stack',
+  'admin.baseBuffs.tangVien.gearMinHint':
+    'Minimum extra GEAR rolled per Reinforcements stack at battle start (0..999999999).',
+  'admin.baseBuffs.tangVien.gearMinEx':
+    '{sampleStacks} stacks add at least +{minTotal} GEAR',
+  'admin.baseBuffs.tangVien.gearMaxLabel': 'Max extra GEAR per stack',
+  'admin.baseBuffs.tangVien.gearMaxHint':
+    'Maximum extra GEAR rolled per Reinforcements stack at battle start (0..999999999, ≥ min).',
+  'admin.baseBuffs.tangVien.gearMaxEx':
+    '{sampleStacks} stacks add up to +{maxTotal} GEAR',
+  'admin.baseBuffs.tangVien.summaryEx':
+    'Lose {sampleStacks} battles at Tân Hải: enemy Reinforcements x{sampleStacks} = +{range} GEAR in every battle at Tân Hải; win 1 battle there to clear it',
+  'admin.baseBuffs.tangVien.resetBtn': 'Restore default',
+  'admin.hint.baseBuffs.gain':
+    'Rank amount added when this trigger fires (0..999999999).',
+  'admin.hint.baseBuffs.perRankPct':
+    'Percentage bonus added per rank for this stat (0..100).',
+  'admin.hint.baseBuffs.perRankCount':
+    'Ship count bonus added per 3 ranks (0..999999999).',
+  'admin.hint.baseBuffs.idleMonths':
+    'Consecutive idle months without rank gain before halving (0 = halve every month).',
+  'admin.hint.baseBuffs.rankMax':
+    'Maximum rank cap per base for this buff (0 = unlimited).',
+  'admin.baseBuffs.gainEx': 'When triggered -> +{val} rank(s)',
+  'admin.baseBuffs.idleMonthsEx':
+    '{months} idle month(s) -> current rank halves',
+  'admin.baseBuffs.idleMonthsZeroEx': '0 -> halves every month regardless of activity',
+  'admin.baseBuffs.rankMaxEx': 'Cap at R{max} (0 = unlimited)',
+  'admin.baseBuffs.stat.maxHpPct': 'Max HP (%)',
+  'admin.baseBuffs.stat.maxShieldPct': 'Max shield (%)',
+  'admin.baseBuffs.stat.defPct': 'DEF (%)',
+  'admin.baseBuffs.stat.atkPct': 'ATK (%)',
+  'admin.baseBuffs.stat.evaPct': 'EVA (%)',
+  'admin.baseBuffs.stat.shieldRegenPct': 'Shield regen (%)',
+  'admin.baseBuffs.stat.spStartPct': 'Starting SP (%)',
+  'admin.baseBuffs.stat.healPct': 'Heal (%)',
+  'admin.baseBuffs.stat.shipsPer3Ranks': 'Ships / 3 ranks',
+  'admin.baseBuffs.stat.speedPct': 'Speed (%)',
+  'admin.baseBuffs.stat.damageVsPiratePct': 'ATK vs pirates (%)',
+  'admin.baseBuffs.stat.pirateCreditPct': 'Pirate Credits (%)',
+
+  // BR-13 — ForceCommitPanel, Map auto runs, Base auto orders & doctrine
+  'map.optionLabel.mission': 'Mission {size}v{size}',
+  'forceCommit.panel.title': 'Force commitment',
+  'forceCommit.panel.allyHeader': 'ALLY {n} GEAR',
+  'forceCommit.panel.enemyHeader': 'ENEMY {n} GEAR (by intel)',
+  'forceCommit.panel.enemyHeaderApprox': 'ENEMY ~{n} GEAR (by intel)',
+  'forceCommit.panel.cmdEscorts': 'Commander + escorts',
+  'forceCommit.panel.enemyApprox': '~{n} GEAR',
+  'forceCommit.panel.noBaseForces': 'No base forces committed',
+  'forceCommit.panel.stayedHome': '{n} GEAR at home (at cap {cap})',
+  'forceCommit.panel.toggleAria': 'Expand or collapse force commitment',
+  'forceCommit.group.local': 'Local forces',
+  'forceCommit.group.garrison': 'Defense garrison',
+  'forceCommit.group.orbital': 'Orbital support',
+  'forceCommit.group.patrol': 'Patrol squad',
+  'forceCommit.group.fleet': 'Fleet',
+  'forceCommit.layer.admin': 'VSS',
+  'forceCommit.layer.enemyFallback': 'Enemy',
+  'forceCommit.layer.nation': 'Nation',
+  'forceCommit.layer.base': 'Base',
+  'forceCommit.layer.commander': 'Commander',
+  'forceCommit.layer.fleet': 'Fleet',
+  'map.autoRun.autoDeployBtn': 'Auto-deploy',
+  'map.autoRun.autoDeployBtnHours': 'Auto-deploy (~{hours}h)',
+  'map.autoRun.infoBtnAria': 'Auto-deploy info',
+  'map.autoRun.infoText':
+    'Auto-deploy resolves the battle across rounds over ~{hours}h of world time. Commander can join or cancel anytime.',
+  'map.autoRun.runningTag': 'Auto-deploying',
+  'map.autoRun.joinDeployBtn': 'Deploy (join battle)',
+  'map.autoRun.runningHeader': 'Running auto battles ({n})',
+  'map.autoRun.runningRow':
+    '⚔ {kind} · {our}v{enemy} · round {round}/{rounds} · {enemyLeft} enemy left',
+  'map.autoRun.runningRowHours':
+    '⚔ {kind} · {our}v{enemy} · round {round}/{rounds} · {hours}h left · {enemyLeft} enemy left',
+  'map.life.autoOrderChipDays': 'Auto orders: {n}d left',
+  'map.life.autoOrderChipForever': 'Auto orders: indefinite',
+  'map.autoRun.joinBtn': 'Deploy',
+  'map.autoRun.kind.patrol': 'Auto patrol',
+  'map.autoRun.kind.pirate': 'Auto pirate hunt',
+  'map.autoRun.kind.mission': 'Auto mission',
+  'map.autoRun.readinessLine':
+    'Ready {ready}/{total} · Repairing {repairing} · Pilots resting {resting}',
+  'map.autoRun.failReason': 'Cannot auto-deploy: {reason}',
+  'map.autoRun.reason.switch_off': 'Auto missions are disabled',
+  'map.autoRun.reason.invalid_base': 'Invalid base',
+  'map.autoRun.reason.no_life': 'Base forces are unavailable',
+  'map.autoRun.reason.no_ready_gear': 'No ready GEAR available to deploy',
+  'map.autoRun.noReadyGearDisabled':
+    'No ready GEAR (repairing / pilot resting)',
+  'map.autoRun.reason.already_running': 'This mission is already auto-running',
+  'map.autoRun.reason.invalid_mission': 'Valid mission not found',
+  'baseScreen.missions.autoOrders.title': 'Auto orders',
+  'baseScreen.missions.autoOrders.patrol': 'Auto patrol',
+  'baseScreen.missions.autoOrders.pirate': 'Auto pirate hunt',
+  'baseScreen.missions.autoOrders.on': 'ON',
+  'baseScreen.missions.autoOrders.off': 'OFF',
+  'baseScreen.missions.autoOrders.dur1m': '1 mo',
+  'baseScreen.missions.autoOrders.dur3m': '3 mo',
+  'baseScreen.missions.autoOrders.dur6m': '6 mo',
+  'baseScreen.missions.autoOrders.durForever': 'Indefinite',
+  'baseScreen.missions.autoOrders.setByLabel': 'Set by: {who}',
+  'baseScreen.missions.autoOrders.setBy.commander': 'Commander',
+  'baseScreen.missions.autoOrders.setBy.manager': 'Base manager',
+  'baseScreen.missions.autoOrders.setBy.default': 'Default',
+  'baseScreen.missions.autoOrders.remainingDays': '{n}d left',
+  'baseScreen.missions.autoOrders.activeStrip': 'Auto running: {list}',
+  'baseScreen.missions.autoOrders.noneActiveStrip':
+    'No auto orders are currently enabled',
+  'baseScreen.missions.autoOrders.stateOn': 'Enabled',
+  'baseScreen.missions.autoOrders.stateOff': 'Disabled',
+  'baseScreen.missions.autoOrders.runningCount': 'Active sorties: {n}',
+  'baseScreen.missions.autoOrders.standby': 'Standby',
+  'baseScreen.missions.autoOrders.lastRunDay': 'Last run: day {day}',
+  'baseScreen.missions.autoOrders.lastRunNever': 'Last run: not yet run',
+  'baseScreen.missions.history.title': 'Mission history ({count})',
+  'baseScreen.missions.history.empty': 'No auto missions completed yet',
+  'baseScreen.missions.history.dayLabel': 'Day {day}',
+  'baseScreen.missions.history.won': 'Won',
+  'baseScreen.missions.history.lost': 'Lost',
+  'baseScreen.missions.history.shipsLost': 'Lost {n} ships',
+  'baseScreen.missions.history.baseCr': '+{cr} CR to base',
+  'baseScreen.forces.doctrine.title': 'Base force doctrine',
+  'baseScreen.forces.doctrine.managerAutoSwitch':
+    'Manager auto-shifts to defense',
+  'baseScreen.forces.doctrine.thresholdLabel': 'When base drops below ...%',
+  'baseScreen.forces.doctrine.thresholdExample':
+    'Example: base at {ex}% HP+shield (< {pct}%) -> manager triggers defense shift',
+  'baseScreen.forces.doctrine.shiftLabel': 'Shift ... points to defense',
+  'baseScreen.forces.doctrine.shiftExample':
+    'Example: base at 60% HP+shield -> manager shifts {pts} pts from assault to defense',
+  'baseScreen.forces.doctrine.sourceBase': 'Using base override',
+  'baseScreen.forces.doctrine.sourceShared': 'Using shared setting',
+  'baseScreen.forces.doctrine.useSharedBtn': 'Use shared setting',
+  'baseScreen.forces.doctrine.fillOrderTitle': 'Force fill order',
+  'baseScreen.forces.doctrine.fillOrderSourceBase': 'Using base fill order',
+  'baseScreen.forces.doctrine.fillOrderSourceShared': 'Using shared fill order',
+  'baseScreen.forces.doctrine.useSharedOrderBtn': 'Use shared order',
+  'baseScreen.forces.doctrine.moveUpAria': 'Move {group} up',
+  'baseScreen.forces.doctrine.moveDownAria': 'Move {group} down',
+  'baseScreen.forces.doctrine.fillPctLabel': 'Use max',
+  'baseScreen.forces.doctrine.fillPctAria': 'Max % to use for {group}',
+  'baseScreen.forces.doctrine.fillPctExample': 'Ready 20 → use max {take}',
+  'tophud.nationBuffsChip': 'National Buffs ({count})',
+  'tophud.creditsWalletTooltip': 'Commander wallet: {amount} CR',
+  'tophud.creditsWalletAria': 'Commander wallet (Credits): {amount} CR',
+  'nationBuffs.popoverTitle': 'National Buffs & Policies',
+  'nationBuffs.noneActive': 'No active buffs',
+  'prestage.nationBuffsLabel': 'National buffs:',
+  'worldNews.nationBuff_on': '[{nation}] {buff} active (R{rank})',
+  'worldNews.nationBuff_off': '[{nation}] {buff} ended',
+  'worldNews.guardian_killed': 'Guardian of {nation} was destroyed at {capital}',
+  'worldNews.fleet_enemy_reinforce': '{nation} reinforced {sector}',
+  'worldNews.nationBuff_change': '[{nation}] {buff} R{from} → R{to}',
+  'admin.campaignSection.nationBuffs.title': 'National Buffs (BR-15)',
+  'admin.campaignSection.nationBuffs.desc':
+    'Capital Guard, National Support, Momentum, Vengeance (commander), and global cost/time floor.',
+  'admin.nationBuffs.switchOnLabel': 'Enable National Buffs system',
+  'admin.nationBuffs.switchOnDesc':
+    'Applies Capital Guard, National Support, Momentum (both factions), and Vengeance (commander).',
+  'admin.nationBuffs.resetBtn': 'Reset defaults',
+  'admin.nationBuffs.resetDone': 'Reset National Buffs to defaults.',
+  'admin.nationBuffs.floorGroupTitle': 'Global cost / duration reduction floor',
+  'admin.nationBuffs.floorPct': 'Minimum remaining floor (%)',
+  'admin.nationBuffs.floorPctEx':
+    'Example: total −140% on a 10-day repair leaves {days} day; recruiting at 1,500 CR costs {cost} CR ({pct}% floor).',
+  'admin.nationBuffs.guardGroupTitle': 'Capital Guard (per capital)',
+  'admin.nationBuffs.guard.triggerAvgPct': 'Trigger avg(HP%, shield%) threshold (%)',
+  'admin.nationBuffs.guard.triggerAvgPctEx':
+    'Example: checked daily; when capital avg(HP%, shield%) < {pct}% -> turns on at R1.',
+  'admin.nationBuffs.guard.rankMax': 'Max rank',
+  'admin.nationBuffs.guard.rankMaxEx':
+    'Example: max R{max} -> defending capital GEAR gain +{defMax}% DEF.',
+  'admin.nationBuffs.guard.gainDefend': 'Rank gain per defense battle',
+  'admin.nationBuffs.guard.gainDefendEx':
+    'Example: each defense battle at capital adds +{val} rank.',
+  'admin.nationBuffs.guard.gainLost': 'Rank gain on lost capital battle',
+  'admin.nationBuffs.guard.gainLostEx':
+    'Example: losing a battle at capital turns on R{val} or adds +{val} rank.',
+  'admin.nationBuffs.guard.defFirstPct': 'R1 DEF bonus (%)',
+  'admin.nationBuffs.guard.defFirstPctEx':
+    'Example: R1 grants +{val}% DEF to holder GEAR at capital.',
+  'admin.nationBuffs.guard.defPerRankPct': 'Extra DEF per rank from R2 (%)',
+  'admin.nationBuffs.guard.defPerRankPctEx':
+    'Example: +{val}% per rank -> R7 grants +{r7}% DEF.',
+  'admin.nationBuffs.guard.alertRankMult': 'Alert rank gain multiplier (%)',
+  'admin.nationBuffs.guard.alertRankMultEx':
+    'Example: {val}% -> Alert rank gain at capital multiplies by x{mult}.',
+  'admin.nationBuffs.guard.repairTimePct': 'Capital GEAR repair time at R1 (%)',
+  'admin.nationBuffs.guard.repairTimePctEx':
+    'Example: at R1 capital GEAR repair time is {val}%.',
+  'admin.nationBuffs.guard.repairExtraPer5Pct': 'Extra repair reduction per 5 ranks (%)',
+  'admin.nationBuffs.guard.repairExtraPer5PctEx':
+    'Example: each 5 ranks adds {val}% -> at R5 reaches {r5}%.',
+  'admin.nationBuffs.guard.repairMaxPct': 'Repair reduction cap (%)',
+  'admin.nationBuffs.guard.repairMaxPctEx':
+    'Example: Capital Guard repair time reduction will not exceed {val}%.',
+  'admin.nationBuffs.supportGroupTitle': 'National Support (faction-wide)',
+  'admin.nationBuffs.support.rankMax': 'Max rank (base threshold)',
+  'admin.nationBuffs.support.rankMaxEx':
+    'Example: holding {max} bases -> R1; holding 1 base (capital only) -> R{max}.',
+  'admin.nationBuffs.support.recruitPctPerRank': 'Recruit / hire cost per rank (%)',
+  'admin.nationBuffs.support.recruitPctPerRankEx':
+    'Example: {val}% per rank -> at R{max}, 1,500 CR recruit costs {atMax} CR (after floor).',
+  'admin.nationBuffs.support.repairTimePctPerRank': 'Repair time per rank (%)',
+  'admin.nationBuffs.support.repairTimePctPerRankEx':
+    'Example: {val}% per rank -> at R{max}, 10-day repair takes {atMax} days (after floor).',
+  'admin.nationBuffs.support.frontFundPctPerRank': 'Frontline national funding per rank (%)',
+  'admin.nationBuffs.support.frontFundPctPerRankEx':
+    'Example: +{val}% per rank -> at R{max}, frontline subsidy & aid gain +{total}%.',
+  'admin.nationBuffs.support.hauThuanGainPctPerRank': 'Rear Support rank gain per rank (%)',
+  'admin.nationBuffs.support.hauThuanGainPctPerRankEx':
+    'Example: +{val}% per rank -> at R{max}, Rear Support rank gain +{total}%.',
+  'admin.nationBuffs.momentumGroupTitle': 'Momentum (faction-wide)',
+  'admin.nationBuffs.momentum.rankMax': 'Max rank',
+  'admin.nationBuffs.momentum.rankMaxEx':
+    'Example: {max} captures reach R{max} (+{total}% assault ATK).',
+  'admin.nationBuffs.momentum.atkPctPerRank': 'Assault ATK per rank (%)',
+  'admin.nationBuffs.momentum.atkPctPerRankEx':
+    'Example: +{val}% per rank -> R3 grants +{r3}% ATK in assault battles.',
+  'admin.nationBuffs.momentum.idleMonths': 'Idle months before halving',
+  'admin.nationBuffs.momentum.idleMonthsEx':
+    'Example: {months} consecutive months without capturing a base halves rank.',
+  'admin.nationBuffs.revengeGroupTitle': 'Vengeance (commander only)',
+  'admin.nationBuffs.revenge.rankMax': 'Max loss streak',
+  'admin.nationBuffs.revenge.rankMaxEx':
+    'Example: up to {max} consecutive losses/retreats (a win resets to 0).',
+  'admin.nationBuffs.revenge.cmdAtkPct': 'Commander GEAR ATK per rank (%)',
+  'admin.nationBuffs.revenge.cmdAtkPctEx':
+    'Example: +{val}% per rank -> at R{max}, commander gets +{total}% ATK.',
+  'admin.nationBuffs.revenge.cmdHpPct': 'Commander GEAR max HP per rank (%)',
+  'admin.nationBuffs.revenge.cmdHpPctEx':
+    'Example: +{val}% per rank -> at R{max}, commander gets +{total}% max HP.',
+  'admin.nationBuffs.revenge.cmdExpPct': 'Commander EXP per rank (%)',
+  'admin.nationBuffs.revenge.cmdExpPctEx':
+    'Example: +{val}% per rank -> at R{max}, commander gets +{total}% EXP.',
+  'admin.nationBuffs.revenge.sideAtkPct': 'Allied unit ATK per rank (%)',
+  'admin.nationBuffs.revenge.sideAtkPctEx':
+    'Example: +{val}% per rank -> at R{max}, allied units get +{total}% ATK.',
+  'admin.nationBuffs.revenge.sideHpPct': 'Allied unit max HP per rank (%)',
+  'admin.nationBuffs.revenge.sideHpPctEx':
+    'Example: +{val}% per rank -> at R{max}, allied units get +{total}% max HP.',
+  'admin.nationBuffs.revenge.sideExpPct': 'Allied unit EXP per rank (%)',
+  'admin.nationBuffs.revenge.sideExpPctEx':
+    'Example: +{val}% per rank -> at R{max}, allied units get +{total}% EXP.',
+
+  // BR-18a: VSS regular fleets
+  'fleets.role.defend': 'Defend',
+  'fleets.role.assault': 'Assault',
+  'fleets.role.patrol': 'Patrol',
+  'fleets.role.pirate': 'Pirate',
+  'fleets.role.reserve': 'Reserve',
+  'fleets.flagship.cruiser': 'Cruiser',
+  'fleets.flagship.battleship': 'Battleship',
+  'fleets.flagship.carrier': 'Carrier',
+  'fleets.status.capital': 'Stationed at capital',
+  'fleets.status.moving': 'In transit → {base} ({days}d left)',
+  'fleets.status.atBase': 'Stationed at {base}',
+  'fleets.status.inBattle': 'In battle at {base}',
+  'fleets.baseRoleLabel': '{role} Fleet VSS-{base}',
+  'fleets.pool.title': 'Capital fleet pool',
+  'fleets.pool.cap': 'Pool cap',
+  'fleets.pool.inFleets': 'In fleets',
+  'fleets.pool.reserve': 'Capital reserve',
+
+  // BR-18b: High Command, commander orders, transit & fleet log
+  'fleets.log.orderAuto': 'High Command ordered {fleet} → {base} ({role}): {reason}',
+  'fleets.log.orderCmd': 'Commander order: {fleet} → {base} ({role})',
+  'fleets.log.orderCmdMissionPct': 'Commander order: {fleet} updated commit % ({summary})',
+  'fleets.log.arrive': '{fleet} arrived at {base} ({role})',
+  'fleets.log.battle': '{fleet} fought at {base} ({losses} GEAR damaged)',
+  'fleets.reason.capitalGuard': 'Capital Guard',
+  'fleets.reason.defend': 'Defense in Depth',
+  'fleets.reason.attack': 'Total Offensive',
+  'fleets.reason.border': 'Border Alert',
+  'fleets.reason.reserve': 'Peaceful Development',
+  'fleets.reason.noPosture': 'No active posture',
+  'fleets.enemyMove.unknown': 'unknown fleet → {base}',
+  'fleets.enemyMove.known': '{fleet} → {base} ({days}d left)',
+
+  // BR-19: Marching, Subspace Aux Gate & base GEAR transfers
+  'travel.leg.flight': 'flight {days}d',
+  'travel.leg.gate': 'gate {days}d',
+  'travel.leg.subgate': 'sub-gate {days}d',
+  'travel.lostRoute': 'Lost marching route, halted at {base}',
+  'travel.orderedBy.commander': 'Commander',
+  'travel.orderedBy.auto': 'High Command',
+  'travel.gearTransferLabel': '{count} GEAR ({group})',
+  'travel.subGate.name': 'Subspace Aux Gate',
+  'travel.subGate.desc':
+    'Allows allied fleets and GEAR to gate-jump between gated allied bases (5x faster + 1x per MK).',
+
+  // BR-17: Capital guardian battle UI
+  'guardian.classLabel': 'Mothership',
+  'guardian.radarLabel': 'Guardian',
+  'guardian.chip.multiTarget': 'Multi-target ×{count}',
+  'guardian.chip.frenzy': 'Frenzy R{stacks} +{pct}% ATK',
+  'guardian.chip.overlord': 'OVER LORD · {mode}',
+  'guardian.detail.hpPct': 'HP {pct}%',
+  'guardian.detail.shieldPct': 'Shield {pct}%',
+  'guardian.detail.spPct': 'SP {pct}%',
+  'guardian.detail.close': 'Close',
+  'guardian.banner.title': 'OVER LORD · {mode}',
+  'guardian.prestage.capitalPrefix': 'Capital {name}',
+  'guardian.prestage.stepRedAlert': 'Red Alert',
+  'guardian.prestage.stepRoyalReinforce': 'Royal Reinforcements (+{count} GEAR)',
+  'guardian.prestage.stepLastStand': 'Last Stand',
+  'guardian.prestage.stepGuardian': 'Guardian Deployed',
+  'guardian.result.killTitle': 'Destroyed {name}!',
+  'guardian.result.rewardCr': 'Credits (CR)',
+  'guardian.result.rewardWp': 'War Points (WP)',
+  'guardian.result.rewardExpCard': 'EXP Card',
+  'guardian.result.rewardCreditCard': 'Credit Voucher',
+  'guardian.result.rewardSkillChestActive': 'Active Skill Card Chest',
+  'guardian.result.rewardSkillChestPassive': 'Passive Skill Card Chest',
+  'guardian.result.rewardSkippedNote': 'Not yet in game (skipped): {items}',
+  'admirals.displayName': 'Admiral {name} · Specialty: {className}',
+  'admirals.groupLabel': 'Fleet Admiral',
+  'admirals.tier.legendary': 'Legendary',
+  'admirals.tier.recruit': 'Recruit',
+  'admirals.scope.fleet': 'Own Fleet',
+  'admirals.scope.side': 'Whole Side (in battle)',
+  'admirals.scope.base': 'Posted Base',
+  'admirals.scope.nation': 'Nation-wide',
+  'admirals.scope.commander': 'Follows Commander',
+  'admirals.err.disabled': 'Fleet Admirals system is disabled.',
+  'admirals.err.notFound': 'Admiral or fleet not found.',
+  'admirals.err.alreadyAssigned': 'This admiral is already assigned to another fleet.',
+  'admirals.err.insufficientFund': 'Insufficient national fund CR to recruit an admiral.',
+  'admirals.err.invalidClass': 'Invalid admiral specialty class.',
+
+  // BR-21: High Command tab UI
+  'command.tab.fleet': 'High Command',
+  'command.fleet.title': 'Fleet High Command',
+  'command.fleet.summaryLine':
+    '{fleets} regular fleets · {inFleets}/{cap} GEAR ({ready} ready) · Reserve: {reserve} · Marching: {moving} · Free admirals: {freeAdmirals}',
+  'command.fleet.statusBarLabel': 'Fleet status breakdown',
+  'command.fleet.statusCount.capital': 'At capital: {count}',
+  'command.fleet.statusCount.atBase': 'At base: {count}',
+  'command.fleet.statusCount.moving': 'Marching: {count}',
+  'command.fleet.statusCount.inBattle': 'In battle: {count}',
+  'command.fleet.collapseAll': 'Collapse all',
+  'command.fleet.expandAll': 'Expand all',
+  'command.fleet.section.regular': 'Regular fleets ({count})',
+  'command.fleet.section.marching': 'Marching ({count})',
+  'command.fleet.section.reserve': 'Reserve ({reserve} GEAR)',
+  'command.fleet.section.admirals': 'Admirals ({assigned}/{total})',
+  'command.fleet.section.log': 'Log ({count})',
+  'command.fleet.disabled': 'Regular fleets system is disabled in Admin config.',
+  'command.fleet.createBtn': '+ Create fleet',
+  'command.fleet.noAdmiral': 'No admiral assigned',
+  'command.fleet.gearSummary': '{ready}/{total} GEAR',
+  'command.fleet.role.defend': 'Defend',
+  'command.fleet.role.assault': 'Assault',
+  'command.fleet.role.patrol': 'Patrol',
+  'command.fleet.role.pirate': 'Pirate Hunt',
+  'command.fleet.role.reserve': 'Reserve',
+  'command.fleet.roleLabel': 'Role: {role}',
+  'command.fleet.autoOn': 'Auto ON',
+  'command.fleet.autoOff': 'Auto OFF',
+  'command.fleet.expandDetails': 'Details & Orders',
+  'command.fleet.collapseDetails': 'Collapse',
+  'command.fleet.readinessLine': 'Ready: {ready} · Repairing: {repairing} · Resting: {resting}',
+  'command.fleet.avgLevelLine': 'Average GEAR level: Lv.{level}',
+  'command.fleet.admiralBuffsTitle': 'Admiral buffs',
+  'command.fleet.noAdmiralBuffs': 'No active buffs (no admiral assigned)',
+  'command.fleet.missionPctTitle': 'Live mission commit %',
+  'command.fleet.missionPctRow': '{role} {pct}% → {count}/{total} GEAR',
+  'command.fleet.pendingFlagship': 'Changing flagship → {name} (done day {day})',
+  'command.fleet.statusPrefix.capital': 'Stationed at capital',
+  'command.fleet.statusPrefix.atBase': 'Stationed at',
+  'command.fleet.statusPrefix.moving': 'Marching →',
+  'command.fleet.statusSuffix.moving': '({days}d left)',
+  'command.fleet.statusPrefix.inBattle': 'In battle at',
+  'command.fleet.btn.move': 'Deploy to base',
+  'command.fleet.btn.role': 'Change role',
+  'command.fleet.btn.recall': 'Recall to capital',
+  'command.fleet.btn.transferGear': 'Transfer GEAR',
+  'command.fleet.btn.admiral': 'Change admiral',
+  'command.fleet.btn.flagship': 'Change flagship',
+  'command.fleet.btn.rename': 'Rename',
+  'command.fleet.btn.missionPct': 'Edit commit %',
+  'command.fleet.flagshipCapitalNote': 'takes {days} days · capital only',
+  'command.fleet.dialog.moveTitle': 'Deploy {name} to base',
+  'command.fleet.dialog.targetBase': 'Own allied base',
+  'command.fleet.dialog.assignRole': 'Role on arrival',
+  'command.fleet.dialog.routePreview': 'Total march time: {days} days',
+  'command.fleet.dialog.routeAlreadyThere': 'Fleet is already at this base (0 days)',
+  'command.fleet.dialog.routeUnreachable': 'No marching route to this base',
+  'command.fleet.dialog.roleTitle': 'Change role · {name}',
+  'command.fleet.dialog.gearTitle': 'Transfer GEAR · {name}',
+  'command.fleet.dialog.fromSource': 'From',
+  'command.fleet.dialog.toTarget': 'To',
+  'command.fleet.dialog.gearAmount': 'GEAR count',
+  'command.fleet.dialog.reserveOption': 'Capital reserve ({count} GEAR)',
+  'command.fleet.dialog.admiralTitle': 'Change admiral · {name}',
+  'command.fleet.dialog.unassignAdmiral': 'Unassign admiral (leave empty)',
+  'command.fleet.dialog.flagshipTitle': 'Change flagship · {name}',
+  'command.fleet.dialog.flagshipDaysHint': 'Changing flagship at the capital takes {days} days.',
+  'command.fleet.dialog.renameTitle': 'Rename fleet',
+  'command.fleet.dialog.missionPctTitle': 'Edit commit % · {name}',
+  'command.fleet.dialog.createTitle': 'Create new fleet',
+  'command.fleet.dialog.fleetName': 'Fleet name',
+  'command.fleet.dialog.suggestName': 'Random suggestion',
+  'command.fleet.dialog.flagship': 'Flagship',
+  'command.fleet.dialog.admiral': 'Admiral',
+  'command.fleet.dialog.autoAdmiral': 'Auto-assign available admiral',
+  'command.fleet.dialog.noAdmiralOption': 'Leave unassigned',
+  'command.fleet.dialog.gearFromReserve': 'GEAR from reserve (max {max})',
+  'command.fleet.dialog.confirm': 'Confirm',
+  'command.fleet.dialog.cancel': 'Cancel',
+  'command.fleet.emptyFleets': 'No regular fleets yet.',
+  'command.fleet.marching.empty': 'No fleets or GEAR transfers currently marching.',
+  'command.fleet.marching.kindFleet': 'Fleet',
+  'command.fleet.marching.kindTransfer': 'Base GEAR transfer',
+  'command.fleet.marching.etaRemain': '{days}d {hours}h left',
+  'command.fleet.marching.etaArrival': 'Arrival: {date}',
+  'command.fleet.marching.orderedBy': 'Order: {by}',
+  'command.fleet.marching.orderedAuto': 'High Command (auto)',
+  'command.fleet.marching.recall': 'Recall',
+  'command.fleet.marching.enemyTitle': 'Enemy forces (by intel)',
+  'command.fleet.reserve.desc':
+    'Reserve at capital {capital} (MK {mk}): {reserve} reserve GEAR · {inFleets}/{cap} GEAR in fleets.',
+  'command.fleet.reserve.newFleet': 'Form new fleet',
+  'command.fleet.reserve.reinforceFleet': 'Reinforce fleet',
+  'command.fleet.admirals.recruitBtn': 'Recruit admiral ({cost} CR)',
+  'command.fleet.admirals.assignBtn': 'Assign',
+  'command.fleet.admirals.profileBtn': 'Dossier',
+  'command.fleet.admirals.profileHint': 'Open Admiral dossier in Library',
+  'library.admiral.specialtyLine': 'Specialty: {className}',
+  'library.admiral.statusFree': 'Available',
+  'library.admiral.legendaryHeading': '20 Legendary Admirals',
+  'library.admiral.legendarySub':
+    'Legendary VSS Coalition admirals — 100% buff potency',
+  'library.admiral.recruitsHeading': 'Recruit Admirals',
+  'library.admiral.recruitsSub':
+    '20 recruit classes — buffs scaled to {pct}% and currently recruited allied admirals',
+  'library.admiral.sexAgeLine': '{sex} · Age {age}',
+  'library.admiral.sexM': 'Male',
+  'library.admiral.sexF': 'Female',
+  'library.admiral.classHeading': 'Specialty Class',
+  'library.admiral.buffsHeading': 'Admiral Buffs',
+  'library.admiral.personalityHeading': 'Personality & Command',
+  'library.admiral.descriptionHeading': 'Description & Origin',
+  'library.admiral.currentFleetHeading': 'Current Fleet',
+  'library.admiral.goToFleetCommand': 'Open in Fleet Command',
+  'library.admiral.backToGrid': 'Back to Admirals',
+  'library.admiral.recruitRowNone': 'No recruit admirals of this class yet',
+  'library.admiral.recruitBadge': 'Recruit · {pct}%',
+  'library.admiral.legendaryBadge': 'Legendary · {code}',
+  'library.admiral.classArtHidden': 'Class avatar · Face hidden',
+  'library.admiral.personalityFollowCmd':
+    'Always follows the Commander to the active battle sector',
+  'library.admiral.personalityStayCapital':
+    'Prioritizes holding and defending the capital',
+  'library.admiral.personalityJoinFleets':
+    'Prefers coordinating at bases with 2+ friendly fleets',
+  'library.admiral.personalityPrefer': 'Preferred roles: {roles}',
+  'library.admiral.personalityAvoid': 'Avoids: {avoid}',
+  'library.admiral.avoid.retreat_early': 'early retreat',
+  'library.admiral.avoid.outnumbered': 'heavily outnumbered fights',
+  'command.fleet.admirals.freeStatus': 'Free',
+  'command.fleet.admirals.assignedTo': 'Fleet: {fleet}',
+  'command.fleet.admirals.classLabel': 'Select specialty class',
+  'command.fleet.admirals.assignDialogTitle': 'Assign {name}',
+  'command.fleet.admirals.pickFleet': 'Select fleet',
+  'command.fleet.log.empty': 'No log entries match the active filters.',
+  'command.fleet.log.filter.order_cmd': 'Commander Orders',
+  'command.fleet.log.filter.order_auto': 'Auto Command',
+  'command.fleet.log.filter.arrive': 'Marching',
+  'command.fleet.log.filter.battle': 'Battles',
+  'command.fleet.error.generic': 'Action could not be completed ({reason}).',
+  'command.fleet.error.noFleetTarget': 'No eligible fleet available to reinforce.',
+  'baseScreen.v2.factionAllied': 'Allied Starfront (VSS)',
+  'baseScreen.v2.collapseAll': 'Collapse all',
+  'baseScreen.v2.expandAll': 'Expand all',
+  'baseScreen.v2.section.activeOps': 'Active Missions / Battles',
+  'baseScreen.v2.section.manager': 'Base Manager',
+  'baseScreen.v2.section.history': '30-Day Trend',
+  'baseScreen.v2.section.buffs': 'Base Buffs',
+  'baseScreen.v2.section.fund': 'Base Treasury',
+  'baseScreen.v2.section.overviewInfo': 'Location, Security & News',
+  'baseScreen.v2.section.forcesOld': 'Forces (Legacy)',
+  'baseScreen.v2.section.buildings': 'Buildings',
+  'baseScreen.v2.section.missions': 'Missions',
+  'baseScreen.v2.activeOps.underAttack': 'Under siege / active attack',
+  'baseScreen.v2.activeOps.raidCountdown': 'Raid countdown: {months} month(s)',
+  'baseScreen.v2.activeOps.pirate': 'Pirate incident active at this base',
+  'baseScreen.v2.activeOps.autoCount': '{count} auto-order(s) active',
+  'baseScreen.v2.manager.deputySummary': 'Acting Deputy',
+  'baseScreen.v2.manager.buffCount': '{count} buff(s)',
+  'baseScreen.v2.manager.changeBtn': 'Change manager',
+  'baseScreen.v2.manager.profileHint': 'Open manager profile',
+  'baseScreen.v2.manager.buffsHeading': 'Active Effects & Capabilities',
+  'baseScreen.v2.manager.quirkLabel': 'Quirk / Weakness:',
+  'baseScreen.v2.manager.personalityLabel': 'Personality:',
+  'baseScreen.v2.manager.monthsInOffice': 'Months in office: {months}',
+  'baseScreen.v2.manager.autoActionsHeading': 'Last 3 Auto Actions',
+  'baseScreen.v2.manager.autoActionsEmpty': 'No recent automated actions logged.',
+  'baseScreen.v2.manager.switchOffNote': 'Base managers switch is turned off.',
+  'baseScreen.v2.history.empty': 'No data yet',
+  'baseScreen.v2.history.summary': 'HP {hp}% ({delta}% / {days}d)',
+  'baseScreen.v2.history.hpLabel': 'HP%',
+  'baseScreen.v2.history.shieldLabel': 'Shield%',
+  'baseScreen.v2.history.dayTick': 'D{day}',
+  'baseScreen.v2.history.ariaLabel': 'Last 30 days HP% and Shield% chart',
+  'baseScreen.v2.buffs.moreChips': '+{count}',
+  'baseScreen.v2.fund.summary': 'Fund {cr} CR · {delta} / mo',
+  'baseScreen.v2.fund.wpLine': '{wp} WP base fund',
+  'baseScreen.v2.fund.thisMonthInOut': 'Latest Month In / Out',
+  'baseScreen.v2.fund.inLabel': 'In: {amount} CR',
+  'baseScreen.v2.fund.outLabel': 'Out: {amount} CR',
+  'baseScreen.v2.fund.wpInLabel': 'WP in: +{amount} WP',
+  'baseScreen.v2.fund.trendHeading': '6-Month Trend',
+  'baseScreen.v2.fund.monthTick': 'M{month}',
+  'baseScreen.v2.fund.legendIn': 'CR In',
+  'baseScreen.v2.fund.legendOut': 'CR Out',
+  'baseScreen.v2.overviewInfo.summary': 'Security {score}/100 · Supply {supply}% · {newsCount} news',
+  'baseScreen.v2.section.forces': 'Forces',
+  'baseScreen.v2.section.actions': 'Base / Nation Actions',
+  'baseScreen.v2.section.log': 'Base Log',
+  'baseScreen.v2.forces.summary': 'Ready {ready} · On mission {mission} · Repairing {repair} · Spare {spare}',
+  'baseScreen.v2.forces.poolBarTitle': 'GEAR Allocation Overview',
+  'baseScreen.v2.forces.pool.ready': 'Ready: {n}',
+  'baseScreen.v2.forces.pool.mission': 'On mission: {n}',
+  'baseScreen.v2.forces.pool.repairing': 'Repairing: {n}',
+  'baseScreen.v2.forces.pool.spare': 'Reserve/Spare: {n}',
+  'baseScreen.v2.forces.commitTitle': 'Force Commit Table',
+  'baseScreen.v2.forces.priorityRule': 'Priority: Fleet > Base > Nation > Admin',
+  'baseScreen.v2.forces.editBaseBtn': 'Edit base ratios',
+  'baseScreen.v2.forces.resetDefaultBtn': 'Reset to default',
+  'baseScreen.v2.forces.editFleetBtn': 'Edit fleet ratios',
+  'baseScreen.v2.forces.col.group': 'Group / Fleet',
+  'baseScreen.v2.forces.col.defend': 'Defend',
+  'baseScreen.v2.forces.col.assault': 'Assault',
+  'baseScreen.v2.forces.col.patrol': 'Patrol',
+  'baseScreen.v2.forces.col.pirate': 'Pirate Hunt',
+  'baseScreen.v2.forces.theoLabel': 'By {layer}',
+  'baseScreen.v2.forces.cellValue': '{pct}% ({count})',
+  'baseScreen.v2.forces.layer.admin': 'Admin',
+  'baseScreen.v2.forces.layer.nation': 'Nation',
+  'baseScreen.v2.forces.layer.base': 'Base',
+  'baseScreen.v2.forces.layer.commander': 'Commander',
+  'baseScreen.v2.forces.layer.fleet': 'Fleet',
+  'baseScreen.v2.forces.rowGroup.local': 'Base Defense Squad ({n})',
+  'baseScreen.v2.forces.rowGroup.garrison': 'Garrison Squad ({n})',
+  'baseScreen.v2.forces.rowGroup.orbital': 'Orbital Squad ({n})',
+  'baseScreen.v2.forces.rowGroup.patrol': 'Patrol Squad ({n})',
+  'baseScreen.v2.forces.fleetRowTitle': 'Fleet {name} ({count}) · Admiral {admiral} · role {role} · {flagship}',
+  'baseScreen.v2.forces.noAdmiral': 'None',
+  'baseScreen.v2.forces.editorTitle': 'Edit Base Ratios (Commander Layer)',
+  'baseScreen.v2.forces.editorBudgetNote': 'Row sum: {sum}% / Budget {budget}%. If total differs from {budget}%, saving automatically rescales proportionally.',
+  'baseScreen.v2.forces.editorSave': 'Save base ratios',
+  'baseScreen.v2.forces.editorCancel': 'Close',
+  'baseScreen.v2.forces.noFleets': 'No fleets currently stationed at this base.',
+  'baseScreen.v2.ops.summaryNone': 'No active ops or auto orders',
+  'baseScreen.v2.ops.runningAutoHeading': 'Running Auto Missions ({count})',
+  'baseScreen.v2.ops.runningAutoLine': '{kind} · Round {round}/{rounds} · Allies {our}/{ourStart} vs Enemy {enemy}/{enemyStart}',
+  'baseScreen.v2.ops.deployAutoRunBtn': 'Deploy',
+  'baseScreen.v2.ops.autoDispatchBtn': 'Auto Dispatch',
+  'baseScreen.v2.ops.autoDispatchDone': 'Started auto mission ({kind}).',
+  'baseScreen.v2.ops.autoDispatchFail': 'Cannot auto dispatch ({reason}).',
+  'baseScreen.v2.buildings.summaryLineLocked': '{name} · Lv.{level}/{max} · Requires {mk}',
+  'baseScreen.v2.buildings.summaryLineActive': '{name} · Lv.{level}/{max} · Building ({duration} left)',
+  'baseScreen.v2.buildings.summaryLineOk': '{name} · Lv.{level}/{max}',
+  'baseScreen.v2.buildings.showAllBtn': 'View all',
+  'baseScreen.v2.buildings.hideAllBtn': 'Collapse list',
+  'baseScreen.v2.actions.summary': 'Base & Nation',
+  'baseScreen.v2.actions.baseHeading': 'Base Actions',
+  'baseScreen.v2.actions.nationHeading': 'Nation Actions',
+  'baseScreen.v2.actions.supportMission': 'Support Mission',
+  'baseScreen.v2.actions.hireGarrison': 'Hire Garrison GEAR',
+  'baseScreen.v2.actions.moveGear': 'Transfer GEAR',
+  'baseScreen.v2.actions.repair': 'Repair / Rebuild',
+  'baseScreen.v2.actions.callFleet': 'Call Fleet Here',
+  'baseScreen.v2.actions.reserveFleet': 'Reserve Forces',
+  'baseScreen.v2.actions.mercenary': 'National Mercenaries',
+  'baseScreen.v2.actions.comingSoon': 'Coming soon',
+  'baseScreen.v2.actions.emergencyAid': 'Emergency Aid',
+  'baseScreen.v2.actions.moveGearTitle': 'Transfer GEAR from {base}',
+  'baseScreen.v2.actions.moveGearTarget': 'Target Allied Base',
+  'baseScreen.v2.actions.moveGearGroup': 'Force Group',
+  'baseScreen.v2.actions.moveGearCount': 'Count (ready: {ready})',
+  'baseScreen.v2.actions.moveGearRouteDays': 'Estimated route: {days} day(s)',
+  'baseScreen.v2.actions.moveGearNoRoute': 'No valid route available.',
+  'baseScreen.v2.actions.moveGearSubmit': 'Confirm Transfer',
+  'baseScreen.v2.actions.moveGearSuccess': 'Dispatched {count} GEAR to {target} ({days} day(s)).',
+  'baseScreen.v2.actions.moveGearFail': 'Cannot transfer GEAR ({reason}).',
+  'baseScreen.v2.actions.callFleetTitle': 'Call Fleet to {base}',
+  'baseScreen.v2.actions.callFleetSelect': 'Select Allied Fleet',
+  'baseScreen.v2.actions.callFleetRole': 'Assigned Role',
+  'baseScreen.v2.actions.callFleetSubmit': 'Dispatch Fleet',
+  'baseScreen.v2.actions.callFleetEmpty': 'No other allied fleets available.',
+  'baseScreen.v2.actions.callFleetSuccess': 'Ordered {fleet} to {base}.',
+  'baseScreen.v2.actions.callFleetFail': 'Cannot dispatch fleet ({reason}).',
+  'baseScreen.v2.actions.reserveTitle': 'Deploy Capital Reserve to {base}',
+  'baseScreen.v2.actions.reserveAvailable': 'Capital reserve available: {n} GEAR',
+  'baseScreen.v2.actions.reserveFleetName': 'New Fleet Name',
+  'baseScreen.v2.actions.reserveFlagship': 'Flagship',
+  'baseScreen.v2.actions.reserveGearCount': 'GEAR Count',
+  'baseScreen.v2.actions.reserveRole': 'Role at {base}',
+  'baseScreen.v2.actions.reserveSubmit': 'Create & Dispatch',
+  'baseScreen.v2.actions.reserveEmpty': 'Capital reserve currently has no GEAR.',
+  'baseScreen.v2.actions.reserveSuccess': 'Created {fleet} ({count} GEAR) en route to {base}.',
+  'baseScreen.v2.actions.reserveFail': 'Cannot create fleet ({reason}).',
+  'baseScreen.v2.actions.repairPanelTitle': 'Repair / Rebuild — {base}',
+  'baseScreen.v2.actions.repairNoneNeeded': 'Base is at full operational integrity.',
+  'baseScreen.v2.actions.repairHpBtn': 'Repair Base HP',
+  'baseScreen.v2.actions.repairShieldBtn': 'Restore Base Shield',
+  'baseScreen.v2.actions.repairBaseBtn': 'Repair Base Status',
+  'baseScreen.v2.actions.repairDone': 'Repair completed.',
+  'baseScreen.v2.actions.repairFail': 'Cannot repair ({reason}).',
+  'baseScreen.v2.log.summary': '{count} entries',
+  'baseScreen.v2.log.filter.all': 'All',
+  'baseScreen.v2.log.filter.battle': 'Battles',
+  'baseScreen.v2.log.filter.takeover': 'Takeover',
+  'baseScreen.v2.log.filter.auto': 'Auto',
+  'baseScreen.v2.log.filter.building': 'Buildings',
+  'baseScreen.v2.log.empty': 'No log entries match this filter.',
+  'admin.fleetHire.sectionTitle': 'Regular GEAR Hiring',
+  'admin.fleetHire.sectionDesc': 'Shared GEAR price multipliers by force (base / national / commander) and monthly AI hiring.',
+  'admin.fleetHire.enabledLabel': 'Enable regular GEAR hiring',
+  'admin.fleetHire.enabledDesc': 'Allow spending national funds to hire regular GEAR into capital reserve.',
+  'admin.fleetHire.aiEnabledLabel': 'Enable monthly AI hiring',
+  'admin.fleetHire.aiEnabledDesc': 'Once per world month, both factions (player only when Auto-Command is ON) spend half of excess funds above the reserve ratio.',
+  'admin.fleetHire.resetBtn': 'Reset Defaults',
+  'admin.fleetHire.multBase': 'Price Multiplier — Base Force',
+  'admin.fleetHire.multBaseEx': 'Ex: {mult} × {basePrice} = {price} CR / base GEAR',
+  'admin.fleetHire.multNational': 'Price Multiplier — National Fleet',
+  'admin.fleetHire.multNationalEx': 'Ex: {mult} × {basePrice} = {price} CR / national GEAR',
+  'admin.fleetHire.multCommander': 'Price Multiplier — Commander Force',
+  'admin.fleetHire.multCommanderEx': 'Ex: {mult} × {basePrice} = {price} CR / commander GEAR',
+  'admin.fleetHire.aiKeepFundPctLabel': 'AI Kept Fund Ratio (%)',
+  'admin.fleetHire.aiKeepFundPctEx': 'Ex: Fund {fund} CR · keep {pct}% ({keep} CR) · spend half excess = {half} CR (~{hired} GEAR)',
+  'command.fleet.reserve.hireTitle': 'Hire regular GEAR (at Capital)',
+  'command.fleet.reserve.hireBtn': 'Hire',
+  'command.fleet.reserve.hireLiveLine': '{amount} GEAR × {price} CR = {cost} CR from national fund · reserve after hire: {reserveAfter} · total {totalAfter} / ceiling {ceiling}',
+  'command.fleet.reserve.hireDisabled': 'hiring disabled',
+  'command.fleet.reserve.hireInvalid': 'enter whole number ≥ 1',
+  'command.fleet.reserve.hireOverCeiling': 'over ceiling',
+  'command.fleet.reserve.hireNoFunds': 'insufficient funds',
+  'admin.worldGen.startFleets.title': 'Starting Fleets',
+  'admin.worldGen.startGearPerFleet.title': 'GEAR per Fleet',
+  'admin.worldGen.startFleets.ex': '{fleets} × {gear} = {total} GEAR per side',
+  'baseScreen.forces.summaryMoreGear': '{count} more GEAR',
+  'baseScreen.forces.summaryMoreEmpty': '{count} empty slots',
+  'baseScreen.forces.summaryPrefix': '… and {details}',
+
+  // FOE-ECON-1: Enemy Economy
+  'admin.nationSection.enemyEconomy.title': 'Enemy Economy',
+  'admin.nationSection.enemyEconomy.desc':
+    'Hostile base income, upkeep, doctrine reserve %, auto garrison/supply spending, and recruit travel days',
+  'admin.nation.enemyEconomy.enabled': 'Enable Enemy Economy',
+  'admin.nation.enemyEconomy.enabledHint':
+    'Off = hostile bases remain identical to before (no monthly income, upkeep, or AI spending).',
+  'admin.nation.enemyEconomy.battleFundEnabled': 'Enemy Battle Fund',
+  'admin.nation.enemyEconomy.battleFundHint':
+    'When the hostile side wins a base defense or raid, the nearest hostile base receives battle fund shares.',
+  'admin.nation.enemyEconomy.incomeMultPct': 'Enemy Income Multiplier (%)',
+  'admin.nation.enemyEconomy.incomeMultEx':
+    'Hostile base earns 1,000 CR/month × {pct}% → {base} base fund, {nation} enemy treasury',
+  'admin.nation.enemyEconomy.reserveTitle': 'Treasury Reserve by Leader Doctrine (%)',
+  'admin.nation.enemyEconomy.reserveNote':
+    'Total Mobilization policy reduces reserve by 10 percentage points while active (min 0%).',
+  'admin.nation.enemyEconomy.reserve.hieu_chien': 'Belligerent (Varnus)',
+  'admin.nation.enemyEconomy.reserve.phong_thu': 'Defensive (Seraphine)',
+  'admin.nation.enemyEconomy.reserve.kinh_te': 'Economic (Morgana)',
+  'admin.nation.enemyEconomy.reserve.can_bang': 'Balanced (Evangeline)',
+  'admin.nation.enemyEconomy.reserveEx':
+    'Keep {pct}% reserve: with 50,000 treasury, spend up to {spendable}',
+  'admin.nation.enemyEconomy.refillMaxPerMonth': 'Max Garrison Recruits / Base / Month',
+  'admin.nation.enemyEconomy.refillMaxUnlimitedEx':
+    '0 = unlimited (recruits up to cap while fund & crew allow)',
+  'admin.nation.enemyEconomy.refillMaxLimitedEx':
+    'Each hostile base recruits at most {max} garrison GEAR per month',
+  'admin.nation.enemyEconomy.supplyBuyBelow': 'Buy Supply When Below (%)',
+  'admin.nation.enemyEconomy.supplyBuyBelowEx':
+    'Below {pct}% supply, hostile base buys +10 bundles until ≥ {pct}%',
+  'admin.nation.enemyEconomy.marchDaysPerHop': 'March Days per Hop (Recruits, Both Factions)',
+  'admin.nation.enemyEconomy.marchInstantEx':
+    '0 = newly recruited garrison GEAR are ready immediately at all bases',
+  'admin.nation.enemyEconomy.marchDaysEx':
+    'Base 2 hops from Capital: recruits arrive after {days} days (Capital is instant)',
+  'admin.nation.enemyEconomy.resetBtn': 'Reset to Defaults',
 } as const;
 
+
 export type TranslationKey = keyof typeof EN_TRANSLATIONS;
+

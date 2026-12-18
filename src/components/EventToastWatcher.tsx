@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { getActiveEvents } from '../engine/events';
+import { sanitizeNoticeDurationSec } from '../engine/migration';
 import { useI18n } from '../i18n';
 import { useGameStore } from '../store/useGameStore';
 import type { GameEvent } from '../types/game';
+import { getBannerBackground } from '../utils/bannerStyle';
 
 export const EVENT_TOAST_MAX_QUEUED = 3;
 
 export interface EventToastItem {
   key: string;
   eventId: string;
-  kind: 'start' | 'end';
+  kind: 'start' | 'end' | 'system';
   nameVi: string;
   nameEn: string;
 }
@@ -17,7 +19,7 @@ export interface EventToastItem {
 /**
  * Watches active events across adminConfig/pilot changes and 30s ticks.
  * - Never fires on initial mount for events already active.
- * - Queues start/end toasts during an active battle and shows after battle ends.
+ * - Queues start/end and system toasts during an active battle and shows after battle ends.
  * - Caps queue at 3 items, dropping the oldest on overflow.
  */
 export function EventToastWatcher() {
@@ -26,7 +28,10 @@ export function EventToastWatcher() {
   const battle = useGameStore((s) => s.battle);
   const pilot = useGameStore((s) => s.pilot);
   const adminConfig = useGameStore((s) => s.adminConfig);
-  const battleLaunchToast = useGameStore((s) => s.battleLaunchToast);
+  const systemToastQueue = useGameStore((s) => s.systemToastQueue);
+  const consumeSystemToasts = useGameStore((s) => s.consumeSystemToasts);
+  const dismissSec = sanitizeNoticeDurationSec(adminConfig.noticeDurationSec);
+  const bannerOpacityPct = adminConfig.ui?.bannerOpacityPct;
 
   const isBattleActive =
     screen === 'BATTLE' && Boolean(battle && !battle.summary);
@@ -34,6 +39,7 @@ export function EventToastWatcher() {
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [queue, setQueue] = useState<EventToastItem[]>([]);
   const [visibleToast, setVisibleToast] = useState<EventToastItem | null>(null);
+  const [remainingSec, setRemainingSec] = useState<number>(dismissSec);
 
   const prevActiveIdsRef = useRef<Set<string> | null>(null);
   const prevEventsMapRef = useRef<Map<string, GameEvent>>(new Map());
@@ -57,7 +63,15 @@ export function EventToastWatcher() {
 
   useEffect(() => {
     const allEvents = adminConfig.events ?? [];
-    const activeEvents = getActiveEvents({ pilot, adminConfig, nowMs }, nowMs);
+    const activeEvents = getActiveEvents(
+      {
+        pilot,
+        adminConfig,
+        nowMs,
+        worldDay: pilot.worldClock?.worldDay,
+      },
+      nowMs
+    );
     const currentIds = new Set(activeEvents.map((e) => e.id));
     const currentMap = new Map<string, GameEvent>();
     for (const ev of allEvents) {
@@ -117,11 +131,50 @@ export function EventToastWatcher() {
   }, [adminConfig, pilot, nowMs]);
 
   useEffect(() => {
+    if (systemToastQueue.length === 0) return;
+    const additions: EventToastItem[] = systemToastQueue.map((item) => {
+      seqRef.current += 1;
+      return {
+        key: `sys:${item.id}:${seqRef.current}`,
+        eventId: item.id,
+        kind: 'system',
+        nameVi: item.textVi,
+        nameEn: item.textEn,
+      };
+    });
+    setQueue((prev) => {
+      const combined = [...prev, ...additions];
+      return combined.length > EVENT_TOAST_MAX_QUEUED
+        ? combined.slice(combined.length - EVENT_TOAST_MAX_QUEUED)
+        : combined;
+    });
+    consumeSystemToasts();
+  }, [systemToastQueue, consumeSystemToasts]);
+
+  useEffect(() => {
     if (isBattleActive || visibleToast || queue.length === 0) return;
     const [next, ...rest] = queue;
     setVisibleToast(next);
     setQueue(rest);
   }, [isBattleActive, visibleToast, queue]);
+
+  useEffect(() => {
+    if (isBattleActive || !visibleToast || dismissSec <= 0) {
+      setRemainingSec(0);
+      return;
+    }
+    setRemainingSec(dismissSec);
+    const interval = window.setInterval(() => {
+      setRemainingSec((prev) => (prev > 1 ? prev - 1 : 1));
+    }, 1000);
+    const timer = window.setTimeout(() => {
+      setVisibleToast(null);
+    }, dismissSec * 1000);
+    return () => {
+      window.clearInterval(interval);
+      window.clearTimeout(timer);
+    };
+  }, [isBattleActive, visibleToast, dismissSec]);
 
   if (isBattleActive || !visibleToast) return null;
 
@@ -130,24 +183,37 @@ export function EventToastWatcher() {
       ? visibleToast.nameVi || visibleToast.nameEn
       : visibleToast.nameEn || visibleToast.nameVi;
   const message =
-    visibleToast.kind === 'start'
-      ? t('eventUi.toastStart', { name: eventName })
-      : t('eventUi.toastEnd', { name: eventName });
+    visibleToast.kind === 'system'
+      ? eventName
+      : visibleToast.kind === 'start'
+        ? t('eventUi.toastStart', { name: eventName })
+        : t('eventUi.toastEnd', { name: eventName });
 
   return (
     <div
       role="status"
       data-testid="event-toast"
-      className={`fixed ${
-        battleLaunchToast ? 'bottom-16' : 'bottom-4'
-      } right-4 z-50 max-w-sm rounded-lg border border-amber-500/60 bg-slate-900/95 px-3.5 py-2.5 text-xs text-amber-200 shadow-lg flex items-center gap-2.5`}
+      style={{
+        backgroundColor: getBannerBackground(bannerOpacityPct, '15, 23, 42'),
+      }}
+      className="fixed top-[60px] md:top-[64px] left-1/2 -translate-x-1/2 z-50 w-max max-w-[min(92vw,24rem)] rounded-lg border border-amber-500/60 px-3.5 py-2.5 text-xs text-amber-200 shadow-lg flex items-center gap-2.5 text-center"
     >
-      <span className="min-w-0 flex-1">{message}</span>
+      <span className="min-w-0 flex-1 break-words">
+        {message}
+        {dismissSec > 0 && remainingSec > 0 && (
+          <span
+            data-testid="event-toast-countdown"
+            className="ml-1.5 font-mono-nums text-[11px] text-amber-300/90 whitespace-nowrap"
+          >
+            ({t('eventUi.toastAutoClose', { sec: remainingSec })})
+          </span>
+        )}
+      </span>
       <button
         type="button"
         onClick={() => setVisibleToast(null)}
         aria-label="Close"
-        className="text-slate-400 hover:text-slate-100 px-1 cursor-pointer"
+        className="text-slate-400 hover:text-slate-100 px-1 cursor-pointer shrink-0"
       >
         ×
       </button>

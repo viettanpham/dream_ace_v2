@@ -1,0 +1,553 @@
+import { getActiveMap } from '../data/maps';
+import { LEGACY_SECURITY_BAND_LABELS } from '../engine/baseLifeConfig';
+import { sanitizeWorldTimeConfig } from '../engine/migration';
+import { getNationBuffBaseLabel } from '../engine/nationBuffs';
+import { getAlliedNationName } from '../engine/nationPolicies';
+import { getSectorName } from '../i18n';
+import type { TranslationKey } from '../i18n/en';
+import type {
+  BaseLifeSecurityBand,
+  Language,
+  NationBuffId,
+  WorldNewsEntry,
+  WorldTimeConfig,
+} from '../types/game';
+import { getEnemyNationName } from './battleDisplay';
+import { formatWorldDateFull, formatWorldMonthYear } from './worldDateFormat';
+
+export type WorldNewsTranslateFn = (
+  key: TranslationKey,
+  params?: Record<string, string | number>
+) => string;
+
+export interface FormatWorldNewsOptions {
+  lang: Language;
+  t: WorldNewsTranslateFn;
+  bands: readonly BaseLifeSecurityBand[];
+  startYear?: number;
+  worldTime?: Partial<WorldTimeConfig> | null;
+}
+
+export function formatWorldNewsParts(
+  entry: WorldNewsEntry,
+  opts: FormatWorldNewsOptions
+): { dateText: string; bodyText: string } {
+  const { lang, t, bands } = opts;
+  const effectiveWorldTime: Partial<WorldTimeConfig> | undefined =
+    opts.worldTime !== undefined && opts.worldTime !== null
+      ? opts.startYear !== undefined && opts.worldTime.startYear === undefined
+        ? { ...opts.worldTime, startYear: opts.startYear }
+        : opts.worldTime
+      : opts.startYear !== undefined
+      ? { startYear: opts.startYear }
+      : undefined;
+  const startYear =
+    sanitizeWorldTimeConfig(effectiveWorldTime).startYear ?? 2150;
+  const safeSectorName = (id: string) => {
+    try {
+      return getSectorName(lang, id);
+    } catch {
+      return id;
+    }
+  };
+  const sector = safeSectorName(entry.sectorId);
+  const other = entry.otherId ? safeSectorName(entry.otherId) : '';
+  const params = entry.params ?? {};
+  const dateText =
+    typeof entry.day === 'number' && Number.isFinite(entry.day)
+      ? formatWorldDateFull(entry.day, effectiveWorldTime, lang)
+      : t('map.life.intelDayPrefix', { day: entry.day });
+  const locale = lang === 'vi' ? 'vi-VN' : 'en-US';
+  const bandLabel = (bandKey: unknown) => {
+    const k = String(bandKey ?? '');
+    const found = bands.find((b) => b.key === k);
+    if (found) {
+      return lang === 'en' ? found.labelEn : found.labelVi;
+    }
+    const legacy = LEGACY_SECURITY_BAND_LABELS[k];
+    if (legacy) {
+      return lang === 'en' ? legacy.labelEn : legacy.labelVi;
+    }
+    return k;
+  };
+
+  let body: string;
+  switch (entry.kind) {
+    case 'security_band':
+      body = t('worldNews.security_band', {
+        sector,
+        fromBand: bandLabel(params.fromBand),
+        toBand: bandLabel(params.toBand),
+        score: Number(params.score ?? 0),
+      });
+      break;
+    case 'pop_milestone': {
+      const fromPct =
+        typeof params.fromPct === 'number' ? params.fromPct : undefined;
+      const toPct = Number(params.toPct ?? 0);
+      const isDown =
+        params.direction === 'down' ||
+        (params.direction !== 'up' &&
+          ((fromPct !== undefined && toPct < fromPct) || toPct <= 0));
+      const pop = Number(params.pop ?? 0).toLocaleString(locale);
+      if (isDown) {
+        const upperBound = Math.min(100, Math.max(10, toPct + 10));
+        body = t('worldNews.pop_milestone_down', {
+          sector,
+          upperBound,
+          pop,
+        });
+      } else {
+        body = t('worldNews.pop_milestone', {
+          sector,
+          toPct: Math.max(10, toPct),
+          pop,
+        });
+      }
+      break;
+    }
+    case 'supply_low':
+      body = t('worldNews.supply_low', {
+        sector,
+        supply: Number(params.supply ?? 0),
+      });
+      break;
+    case 'skirmish':
+      body =
+        params.winner === 'allied'
+          ? t('map.life.skirmishLineWin', { sector, other })
+          : t('map.life.skirmishLineLose', {
+              sector,
+              other,
+              shieldLost: Number(params.shieldLost ?? 0),
+            });
+      break;
+    case 'raid':
+      if (params.outcome === 'started') {
+        body = t('worldNews.raid_started', {
+          sector,
+          other,
+          days: Number(params.musterDays ?? 0),
+        });
+      } else if (params.outcome === 'auto_win') {
+        body = t('worldNews.raid_auto_win', { sector });
+      } else if (params.outcome === 'auto_lose') {
+        body = t('worldNews.raid_auto_lose', {
+          sector,
+          shieldLost: Number(params.shieldLost ?? 0),
+        });
+      } else {
+        body = t('map.life.intelFallback', { sector, kind: entry.kind });
+      }
+      break;
+    case 'garrison':
+      body = t('worldNews.garrison_battle', {
+        sector,
+        damaged: Number(params.damaged ?? 0),
+        lost: Number(params.lost ?? 0),
+      });
+      break;
+    case 'building':
+      if (params.type === 'auto_expansion') {
+        body = t('worldNews.building_auto_expansion', {
+          level: Number(params.level ?? 1),
+          cost: Number(params.cost ?? 0).toLocaleString(locale),
+        });
+      } else if (params.type === 'mk_up') {
+        body = t('worldNews.building_mk_up', {
+          sector,
+          mkLabel: String(params.mkLabel ?? `MK-${Number(params.mk ?? 1)}`),
+        });
+      } else {
+        body = t('worldNews.building_done', {
+          building: String(
+            lang === 'en'
+              ? (params.nameEn ?? params.buildingId ?? '')
+              : (params.nameVi ?? params.buildingId ?? '')
+          ),
+          level: Number(params.level ?? 1),
+          sector,
+        });
+      }
+      break;
+    case 'economy':
+      if (params.type === 'desertion') {
+        body = t('worldNews.garrison_desertion', { sector });
+      } else if (params.type === 'manager_salary') {
+        const amountStr = Number(params.amount ?? 0).toLocaleString(locale);
+        if (
+          typeof params.count === 'number' &&
+          typeof params.monthIndex === 'number' &&
+          params.monthIndex >= 1
+        ) {
+          const monthIdx = Math.floor(params.monthIndex);
+          const m = ((monthIdx - 1) % 12) + 1;
+          const year = startYear + Math.floor((monthIdx - 1) / 12);
+          body = t('worldNews.manager_salary', {
+            count: params.count,
+            m,
+            year,
+            amount: amountStr,
+          });
+        } else {
+          body = t('worldNews.manager_salaryFallback', {
+            amount: amountStr,
+          });
+        }
+      } else if (params.type === 'wp_autocover') {
+        body = t('worldNews.wp_autocover', {
+          sector,
+          wp: Number(params.wp ?? 0).toLocaleString(locale),
+          cr: Number(params.cr ?? 0).toLocaleString(locale),
+        });
+      } else if (params.type === 'aid_base') {
+        body = t('worldNews.aid_base', {
+          sector,
+          cr: Number(params.cr ?? 0).toLocaleString(locale),
+          wp: Number(params.wp ?? 0).toLocaleString(locale),
+        });
+      } else if (params.type === 'pop_fix_restore') {
+        body = t('worldNews.pop_fix_restore');
+      } else if (params.type === 'pop_monthly_report') {
+        const monthYear = formatWorldMonthYear(
+          Number(params.monthNumber ?? 1),
+          effectiveWorldTime,
+          lang
+        );
+        const pctRaw = Number(params.pct ?? 0);
+        const sign = pctRaw > 0 ? '+' : pctRaw < 0 ? '−' : '+';
+        const pctAbs = Math.abs(pctRaw).toLocaleString(locale, {
+          minimumFractionDigits: 1,
+          maximumFractionDigits: 1,
+        });
+        body = t('worldNews.pop_monthly_report', {
+          monthYear,
+          total: Number(params.total ?? 0).toLocaleString(locale),
+          pctStr: `${sign}${pctAbs}%`,
+          born: Number(params.born ?? 0).toLocaleString(locale),
+          died: Number(params.died ?? 0).toLocaleString(locale),
+          arrived: Number(params.arrived ?? 0).toLocaleString(locale),
+          left: Number(params.left ?? 0).toLocaleString(locale),
+        });
+      } else {
+        body = t('map.life.intelFallback', { sector, kind: entry.kind });
+      }
+      break;
+    case 'managers': {
+      const mType = String(params.type ?? '');
+      const name = String(params.name ?? params.managerId ?? '');
+      if (mType === 'unpaid_leave') {
+        body = t('worldNews.manager_unpaid_leave', { name });
+      } else if (mType === 'base_lost_recall') {
+        body = t('worldNews.manager_base_lost_recall', { name, sector });
+      } else if (mType === 'enemy_withdraw') {
+        body = t('worldNews.enemy_manager_withdraw', { name, sector });
+      } else if (mType === 'force_commit_defend') {
+        body = t('worldNews.manager_force_commit_defend', { sector });
+      } else {
+        body = t('map.life.intelFallback', { sector, kind: entry.kind });
+      }
+      break;
+    }
+    case 'mission': {
+      const mKind = String(params.missionKind ?? '');
+      if (mKind === 'auto_run') {
+        const autoKind = String(params.autoKind ?? 'patrol');
+        const won = Boolean(params.won);
+        const our = Number(params.ourStart ?? 0);
+        const enemy = Number(params.enemyStart ?? 0);
+        const lost = Number(params.ourLosses ?? 0);
+        const cr = Math.round(Number(params.baseCr ?? 0)).toLocaleString(
+          lang === 'en' ? 'en-US' : 'vi-VN'
+        );
+        const key =
+          autoKind === 'pirate'
+            ? won
+              ? 'worldNews.auto_pirate_win'
+              : 'worldNews.auto_pirate_loss'
+            : autoKind === 'mission'
+              ? won
+                ? 'worldNews.auto_mission_win'
+                : 'worldNews.auto_mission_loss'
+              : won
+                ? 'worldNews.auto_patrol_win'
+                : 'worldNews.auto_patrol_loss';
+        body = t(key, { sector, our, enemy, lost, cr });
+      } else if (mKind === 'tuan_tra') {
+        body = t('worldNews.mission_tuan_tra', { sector });
+      } else if (mKind === 'ho_tong') {
+        body = t('worldNews.mission_ho_tong', { sector, other });
+      } else if (mKind === 'trinh_sat') {
+        body = t('worldNews.mission_trinh_sat', { sector });
+      } else if (mKind === 'truy_quet') {
+        body = t('worldNews.mission_truy_quet', { sector, other });
+      } else {
+        body = t('map.life.intelFallback', { sector, kind: entry.kind });
+      }
+      break;
+    }
+    case 'policy': {
+      const rawName = String(
+        lang === 'en'
+          ? (params.nameEn ?? params.policyId ?? '')
+          : (params.nameVi ?? params.policyId ?? '')
+      );
+      const nationName = String(
+        lang === 'en'
+          ? (params.nationNameEn ?? 'VSS Alliance')
+          : (params.nationNameVi ?? 'Liên Minh VSS')
+      ).trim();
+      const name = rawName
+        ? rawName.startsWith('[')
+          ? rawName
+          : `[${nationName || (lang === 'en' ? 'VSS Alliance' : 'Liên Minh VSS')}] ${rawName}`
+        : '';
+      const source = String(params.source ?? '');
+      if (source === 'cleared') {
+        body = t('worldNews.policy_cleared', {
+          slot: Number(params.slot ?? 0) + 1,
+        });
+      } else if (source === 'council') {
+        body = t('worldNews.policy_council', {
+          name,
+          votesFor: Number(params.votesFor ?? 0),
+          votesAgainst: Number(params.votesAgainst ?? 0),
+        });
+      } else if (source === 'enemy') {
+        body = t('worldNews.policy_applied', { name });
+      } else if (source === 'commander') {
+        body = t('worldNews.policy_commander', { name });
+      } else {
+        body = t('worldNews.policy_auto', { name });
+      }
+      break;
+    }
+    case 'enemy_leader': {
+      const outcome = String(params.outcome ?? '');
+      const faction = String(params.factionName ?? '');
+      const hasProfile =
+        outcome === 'elected' ||
+        params.specialtyVi !== undefined ||
+        params.specialtyEn !== undefined;
+      if (hasProfile) {
+        const leader = String(
+          params.newLeaderName ??
+            params.leaderName ??
+            params.newLeaderId ??
+            params.leaderId ??
+            ''
+        );
+        const specialty = String(
+          lang === 'en'
+            ? (params.specialtyEn ?? 'none')
+            : (params.specialtyVi ?? 'không có')
+        );
+        const never = String(
+          lang === 'en'
+            ? (params.neverEn ?? 'none')
+            : (params.neverVi ?? 'không có')
+        );
+        body = t('worldNews.enemy_leader_elected_profile', {
+          faction,
+          leader,
+          specialty,
+          never,
+        });
+      } else if (outcome === 'reelected') {
+        body = t('worldNews.enemy_leader_reelected', {
+          faction,
+          title: String(params.leaderTitle ?? 'Chấp chính'),
+          leader: String(params.leaderName ?? params.leaderId ?? ''),
+          approval: Number(params.approval ?? 0),
+        });
+      } else {
+        body = t('worldNews.enemy_leader_replaced', {
+          faction,
+          title: String(params.oldLeaderTitle ?? 'Chấp chính'),
+          oldLeader: String(params.oldLeaderName ?? params.oldLeaderId ?? ''),
+          newLeader: String(params.newLeaderName ?? params.newLeaderId ?? ''),
+        });
+      }
+      break;
+    }
+    case 'intel': {
+      const ev = String(params.event ?? '');
+      if (ev === 'arrived') {
+        body = t('worldNews.intel_merchant_arrived', {
+          days: Number(params.stayDays ?? 30),
+        });
+      } else if (ev === 'sold_out') {
+        body = t('worldNews.intel_merchant_sold_out');
+      } else {
+        body = t('worldNews.intel_merchant_left');
+      }
+      break;
+    }
+    case 'world_level': {
+      body = t('worldNews.world_level', {
+        level: Number(params.level ?? 0),
+      });
+      break;
+    }
+    case 'capture': {
+      const winner =
+        params.winnerFaction === 'allied'
+          ? t('worldNews.captureFactionAllied')
+          : t('worldNews.captureFactionHostile');
+      const loser =
+        params.loserFaction === 'allied'
+          ? t('worldNews.captureFactionAllied')
+          : t('worldNews.captureFactionHostile');
+      const fundWpPct = Number(params.fundWpPct ?? 100);
+      const wpPart =
+        params.wpLostAll || fundWpPct >= 100
+          ? t('worldNews.captureWpAll')
+          : t('worldNews.captureWpPct', { fundWpPct });
+      body = t('worldNews.capture', {
+        winner,
+        sector,
+        buildingsPct: Number(params.buildingsPct ?? 0),
+        fundCrPct: Number(params.fundCrPct ?? 0),
+        evacuatedCr: Number(params.evacuatedCr ?? 0).toLocaleString(locale),
+        loser,
+        wpPart,
+        popPct: Number(params.popPct ?? 0),
+      });
+      break;
+    }
+    case 'takeover': {
+      const phase = String(params.phase ?? '');
+      if (phase === 'start') {
+        body = t('worldNews.takeover_start', {
+          sector,
+          days: Number(params.maxDays ?? 10),
+        });
+      } else if (phase === 'step') {
+        const modeText =
+          params.mode === 'player'
+            ? t('worldNews.takeover_mode_player')
+            : t('worldNews.takeover_mode_auto');
+        body = t('worldNews.takeover_step', {
+          step: Number(params.step ?? 1),
+          total: Number(params.totalSteps ?? 3),
+          hpPct: Number(params.hpPct ?? 0),
+          shieldPct: Number(params.shieldPct ?? 0),
+          mode: modeText,
+        });
+      } else if (phase === 'done_early') {
+        const unusedCharges = Math.max(
+          0,
+          Math.floor(Number(params.unusedCharges ?? 0))
+        );
+        const unusedSuffix =
+          unusedCharges > 0
+            ? t('worldNews.takeover_unused_suffix', { count: unusedCharges })
+            : '';
+        body =
+          t('worldNews.takeover_done_early', {
+            sector,
+            days: Number(params.elapsedDays ?? 1),
+            hpPct: Number(params.hpPct ?? 100),
+            shieldPct: Number(params.shieldPct ?? 100),
+          }) + unusedSuffix;
+      } else {
+        const unusedCharges = Math.max(
+          0,
+          Math.floor(Number(params.unusedCharges ?? 0))
+        );
+        const unusedSuffix =
+          unusedCharges > 0
+            ? t('worldNews.takeover_unused_suffix', { count: unusedCharges })
+            : '';
+        body =
+          t('worldNews.takeover_done_timeout', {
+            days: Number(params.maxDays ?? 10),
+            hpPct: Number(params.hpPct ?? 0),
+            shieldPct: Number(params.shieldPct ?? 0),
+          }) + unusedSuffix;
+      }
+      break;
+    }
+    case 'nation_buff': {
+      const rawBuffId = String(params.buffId ?? 'guard');
+      const buffId: NationBuffId =
+        rawBuffId === 'support' ||
+        rawBuffId === 'momentum' ||
+        rawBuffId === 'revenge'
+          ? rawBuffId
+          : 'guard';
+      const buff = getNationBuffBaseLabel(buffId, lang);
+      const isAllied = params.faction !== 'hostile';
+      const nation = isAllied
+        ? String(
+            lang === 'en'
+              ? (params.nationNameEn ?? getAlliedNationName('en'))
+              : (params.nationNameVi ?? getAlliedNationName('vi'))
+          )
+        : String(
+            lang === 'en'
+              ? (params.nationNameEn ??
+                  getEnemyNationName(undefined, undefined, getActiveMap()) ??
+                  t('worldNews.captureFactionHostile'))
+              : (params.nationNameVi ??
+                  getEnemyNationName(undefined, undefined, getActiveMap()) ??
+                  t('worldNews.captureFactionHostile'))
+          );
+      const phase = String(params.phase ?? 'on');
+      const fromRank = Number(params.fromRank ?? 0);
+      const toRank = Number(params.toRank ?? 0);
+      if (phase === 'off') {
+        body = t('worldNews.nationBuff_off', { nation, buff });
+      } else if (phase === 'change') {
+        body = t('worldNews.nationBuff_change', {
+          nation,
+          buff,
+          from: fromRank,
+          to: toRank,
+        });
+      } else {
+        body = t('worldNews.nationBuff_on', {
+          nation,
+          buff,
+          rank: toRank,
+        });
+      }
+      break;
+    }
+    case 'guardian_killed': {
+      const nation = String(
+        lang === 'en'
+          ? (params.nationEn ?? params.nationVi ?? '')
+          : (params.nationVi ?? params.nationEn ?? '')
+      );
+      const capital = String(params.capitalName ?? sector);
+      body = t('worldNews.guardian_killed', { nation, capital });
+      break;
+    }
+    case 'fleet': {
+      const fallbackNation =
+        getEnemyNationName(undefined, undefined, getActiveMap()) ??
+        t('worldNews.captureFactionHostile');
+      const nation = String(
+        lang === 'en'
+          ? (params.nationEn ?? params.nationVi ?? fallbackNation)
+          : (params.nationVi ?? params.nationEn ?? fallbackNation)
+      );
+      body = t('worldNews.fleet_enemy_reinforce', { nation, sector });
+      break;
+    }
+    default:
+      body = t('map.life.intelFallback', { sector, kind: entry.kind });
+      break;
+  }
+
+  return { dateText, bodyText: body };
+}
+
+export function formatWorldNewsEntry(
+  entry: WorldNewsEntry,
+  opts: FormatWorldNewsOptions
+): string {
+  const { dateText, bodyText } = formatWorldNewsParts(entry, opts);
+  return `${dateText} · ${bodyText}`;
+}

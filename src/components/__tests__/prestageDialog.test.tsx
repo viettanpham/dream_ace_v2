@@ -264,7 +264,7 @@ describe('TASK PREP-1b — PrestageDialog & buildPrestageSummary', () => {
     expect(container.querySelector('[data-testid="prestage-dialog"]')).toBeNull();
   });
 
-  it('4) enemy side displays "Không có tình báo" and never shows enemy buff icons', () => {
+  it('4) enemy side displays "Không có tình báo" at intel 0 while showing status chips without (ẩn)', () => {
     const units = [
       makeUnit('a1', 'Ally1', 'ally', 'striker', 10, {
         isPlayer: true,
@@ -277,10 +277,18 @@ describe('TASK PREP-1b — PrestageDialog & buildPrestageSummary', () => {
         ],
       }),
     ];
+    const prevPilot = useGameStore.getState().pilot;
+    useGameStore.setState({
+      pilot: {
+        ...prevPilot,
+        baseStates: {},
+        unlockedSectorIds: [],
+      },
+    });
     act(() => {
       root.render(
         createElement(PrestageDialog, {
-          battle: makeBattle(units),
+          battle: makeBattle(units, { sectorId: 'iron_citadel' }),
           supplyRows: [],
           adminConfig: createDefaultAdminConfig(),
           autoLoopActive: false,
@@ -296,7 +304,8 @@ describe('TASK PREP-1b — PrestageDialog & buildPrestageSummary', () => {
     expect(
       container.querySelector('[data-testid="prestage-enemy-intel-strip"]')?.textContent
     ).toContain('Không có tình báo');
-    expect(enemyPanel?.textContent).toContain('(ẩn)');
+    expect(enemyPanel?.textContent).not.toContain('(ẩn)');
+    expect(enemyRow?.querySelector('[data-testid="prestage-unit-buffs-e1"]')).not.toBeNull();
     expect(enemyRow?.querySelectorAll('.material-symbols-outlined').length).toBe(0);
     expect(enemyRow?.textContent).not.toContain('Tăng DEF');
   });

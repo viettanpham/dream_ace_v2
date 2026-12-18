@@ -1,0 +1,9 @@
+TASK BR-16a Report
+- Items done: STEP 0, ITEM 1 (`adminConfig.capitalDefense` + threshold evaluator), ITEM 2 (Báo động đỏ, Viện binh hoàng gia `royal` after `local` at anchor+3, Tử thủ DEF + `capitalGuardianCall`), ITEM 3 (`onRoundStart` skills #19/#20 + Enhanced + logs/i18n at round 1 & round wraps), 4 tests, CODEMAP.
+- Files changed: NEW `src/engine/capitalDefense.ts`, NEW `src/engine/__tests__/capitalDefenseBr16a.test.ts`, `src/types/game.ts`, `src/engine/migration.ts`, `src/engine/chiVien.ts`, `src/engine/combatInit.ts`, `src/store/useGameStore.ts`, `src/utils/combatLogFormat.ts`, `src/i18n/{index,vi,en}.ts`, `docs/CODEMAP.md`.
+- Tests & checks: 3 test files / 14 tests passed (`capitalDefenseBr16a` 4/4, `forceCommitBr10`, `nationBuffsBr15`) + `npx tsc --noEmit` passed (0 errors); save version remains 16.
+- Config & thresholds: `src/engine/capitalDefense.ts` (`DEFAULT_CAPITAL_DEFENSE_CONFIG`, `sanitizeCapitalDefenseConfig`, `evaluateCapitalDefenseAtBattleStart`) + `src/engine/migration.ts` (`createDefaultAdminConfig`, `migrateSaveData`).
+- Battle-start steps (royal + DEF + flag): `src/engine/combatInit.ts` (`createInitialBattleState`, `mergeCapitalDefenseIntoEventMods`) + `src/engine/chiVien.ts` (`settlePostBattleReinforcements` skips `royal`).
+- Round-start skills #19/#20 & Enhanced: `src/engine/capitalDefense.ts` (`onRoundStart` / `onCapitalDefenseRoundStart`, `buildCapitalDefenseStartLog`), called at round 1 in `src/engine/combatInit.ts` and round wraps in `src/store/useGameStore.ts` (`performPlayerAction`, `performAutoPlayerTurn`, `performAiTurn`).
+- Log formatting & i18n: `src/utils/combatLogFormat.ts` (`parseStructuredCombatLogRow`), `src/i18n/index.ts` (`formatCombatLogBody`), `src/i18n/{vi,en}.ts` (`log.capitalDefenseStart`, `log.capitalSkillCast`).
+NOT checked in a real browser

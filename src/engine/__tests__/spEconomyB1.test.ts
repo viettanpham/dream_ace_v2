@@ -99,11 +99,11 @@ describe('TASK B1 — SP economy (spirit regen, 0 attack/defend gain, level-scal
     );
   });
 
-  it('4) a 20-cost skill costs 20 at Lv1 and 40 at Lv50', () => {
+  it('4) a 20-cost skill costs 60 at Lv1 and 119 at Lv50 under default spCostMult 3', () => {
     const skill = getSkillById('str_solar_capacitor')!;
     expect(skill.spCost).toBe(20);
-    expect(getEffectiveSpCost(skill, { level: 1 })).toBe(20);
-    expect(getEffectiveSpCost(skill, { level: 50 })).toBe(40);
+    expect(getEffectiveSpCost(skill, { level: 1 })).toBe(60);
+    expect(getEffectiveSpCost(skill, { level: 50 })).toBe(119);
 
     const campaign = createFreshCampaignState('CostPilot', 'striker', createRng(7));
     const battle = createInitialBattleState(campaign.pilot, 'sec_1', createRng(8));
@@ -111,13 +111,13 @@ describe('TASK B1 — SP economy (spirit regen, 0 attack/defend gain, level-scal
     const lv50Unit = {
       ...basePlayer,
       level: 50,
-      sp: 50,
+      sp: 130,
       equippedSkillIds: [...basePlayer.equippedSkillIds, 'str_solar_capacitor'],
       skillLevels: { ...basePlayer.skillLevels, str_solar_capacitor: 1 },
     };
     const check = canUnitUseSkill(lv50Unit, 'str_solar_capacitor');
     expect(check.canUse).toBe(true);
-    expect(check.spCost).toBe(40);
+    expect(check.spCost).toBe(119);
   });
 
   it('5) sanitizer clamps (regenPerSpirit 0-2, factors 0.1-3, costLevelPct 0-0.1)', () => {

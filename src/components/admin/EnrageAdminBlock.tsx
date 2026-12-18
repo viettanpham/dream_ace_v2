@@ -13,6 +13,7 @@ import {
 } from '../../engine/enrage';
 import { useI18n } from '../../i18n';
 import type { AdminConfig, EnrageConfig } from '../../types/game';
+import { AdminFieldHint } from './AdminFieldHint';
 
 interface EnrageAdminBlockProps {
   adminConfig: AdminConfig;
@@ -108,6 +109,11 @@ export function EnrageAdminBlock({
         </div>
       </div>
 
+      <AdminFieldHint
+        testId="admin-hint-enrage-previewRound"
+        text={t('admin.hint.enrage.previewRound')}
+      />
+
       {/* Live Preview Summary Line */}
       <p
         data-testid="admin-enrage-summary"
@@ -155,6 +161,10 @@ export function EnrageAdminBlock({
             <p className="text-[11px] font-mono-nums text-sky-300/90">
               {t('admin.enrageExStart', { start: enrage.rage.startRound })}
             </p>
+            <AdminFieldHint
+              testId="admin-hint-enrage-rage-startRound"
+              text={t('admin.hint.enrage.startRound')}
+            />
           </label>
 
           <label className="space-y-1 block">
@@ -188,6 +198,10 @@ export function EnrageAdminBlock({
                 next: enrage.rage.startRound + enrage.rage.everyRounds,
               })}
             </p>
+            <AdminFieldHint
+              testId="admin-hint-enrage-rage-everyRounds"
+              text={t('admin.hint.enrage.everyRounds')}
+            />
           </label>
 
           <label className="space-y-1 block">
@@ -224,6 +238,10 @@ export function EnrageAdminBlock({
                 ),
               })}
             </p>
+            <AdminFieldHint
+              testId="admin-hint-enrage-rage-value"
+              text={t('admin.hint.enrage.rageValue')}
+            />
           </label>
 
           <label className="space-y-1 block">
@@ -258,6 +276,10 @@ export function EnrageAdminBlock({
                 round: rageAtMaxRound,
               })}
             </p>
+            <AdminFieldHint
+              testId="admin-hint-enrage-rage-maxStacks"
+              text={t('admin.hint.enrage.maxStacks')}
+            />
           </label>
         </div>
 
@@ -298,6 +320,10 @@ export function EnrageAdminBlock({
             <p className="text-[11px] font-mono-nums text-sky-300/90">
               {t('admin.enrageExStart', { start: enrage.frenzy.startRound })}
             </p>
+            <AdminFieldHint
+              testId="admin-hint-enrage-frenzy-startRound"
+              text={t('admin.hint.enrage.startRound')}
+            />
           </label>
 
           <label className="space-y-1 block">
@@ -331,6 +357,10 @@ export function EnrageAdminBlock({
                 next: enrage.frenzy.startRound + enrage.frenzy.everyRounds,
               })}
             </p>
+            <AdminFieldHint
+              testId="admin-hint-enrage-frenzy-everyRounds"
+              text={t('admin.hint.enrage.everyRounds')}
+            />
           </label>
 
           <label className="space-y-1 block">
@@ -365,6 +395,10 @@ export function EnrageAdminBlock({
                 atMax: fmtNum(enrage.frenzy.maxStacks * enrage.frenzy.value),
               })}
             </p>
+            <AdminFieldHint
+              testId="admin-hint-enrage-frenzy-value"
+              text={t('admin.hint.enrage.frenzyValue')}
+            />
           </label>
 
           <label className="space-y-1 block">
@@ -399,6 +433,10 @@ export function EnrageAdminBlock({
                 round: frenzyAtMaxRound,
               })}
             </p>
+            <AdminFieldHint
+              testId="admin-hint-enrage-frenzy-maxStacks"
+              text={t('admin.hint.enrage.maxStacks')}
+            />
           </label>
         </div>
 
@@ -441,6 +479,10 @@ export function EnrageAdminBlock({
                 start: enrage.berserker.startRound,
               })}
             </p>
+            <AdminFieldHint
+              testId="admin-hint-enrage-berserker-startRound"
+              text={t('admin.hint.enrage.startRound')}
+            />
           </label>
 
           <label className="space-y-1 block">
@@ -475,6 +517,10 @@ export function EnrageAdminBlock({
                   enrage.berserker.startRound + enrage.berserker.everyRounds,
               })}
             </p>
+            <AdminFieldHint
+              testId="admin-hint-enrage-berserker-everyRounds"
+              text={t('admin.hint.enrage.everyRounds')}
+            />
           </label>
 
           <label className="space-y-1 block">
@@ -547,6 +593,10 @@ export function EnrageAdminBlock({
                 ),
               })}
             </p>
+            <AdminFieldHint
+              testId="admin-hint-enrage-berserker-critStats"
+              text={t('admin.hint.enrage.critStats')}
+            />
           </label>
 
           <label className="space-y-1 block">
@@ -594,6 +644,10 @@ export function EnrageAdminBlock({
                 ),
               })}
             </p>
+            <AdminFieldHint
+              testId="admin-hint-enrage-berserker-critOverflowRatio"
+              text={t('admin.hint.enrage.critOverflowRatio')}
+            />
           </label>
 
           <label className="space-y-1 block">
@@ -628,6 +682,10 @@ export function EnrageAdminBlock({
                 round: berserkerAtMaxRound,
               })}
             </p>
+            <AdminFieldHint
+              testId="admin-hint-enrage-berserker-maxStacks"
+              text={t('admin.hint.enrage.maxStacks')}
+            />
           </label>
         </div>
       </div>

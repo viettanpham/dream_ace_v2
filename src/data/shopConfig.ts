@@ -13,7 +13,10 @@ export interface ShopStockConfig {
   shipyardStockBonus: number;
   /** Credits cost to manually refresh the Credits Shop. */
   refreshCostCredits: number;
-  /** War Points cost to manually refresh the rotating WP offers. */
+  /**
+   * @deprecated Replaced by progressive AdminConfig.wpRefresh (freeRefresh/basePrice/stepPrice/maxRefresh).
+   * Kept on SHOP_STOCK_CONFIG only for legacy references.
+   */
   wpRefreshCostWp: number;
   /** Auto-restock after every N completed battles. */
   restockEveryNBattles: number;

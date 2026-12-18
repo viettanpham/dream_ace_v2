@@ -7,6 +7,7 @@ import {
 } from '../../engine/battleSize';
 import type { TranslationKey } from '../../i18n/en';
 import type { AdminConfig, BaseType } from '../../types/game';
+import { AdminFieldHint } from './AdminFieldHint';
 
 export interface ReinforcementsAdminBlockProps {
   adminConfig: AdminConfig;
@@ -21,6 +22,16 @@ const SAMPLE_BASE_SIZE_BY_TYPE: Record<BaseType, number> = {
   outpost: 4,
   colony: 4,
   relay: 4,
+  logistics_hub: 6,
+  transit_station: 4,
+  mining_station: 4,
+  research_station: 4,
+  habitat_station: 4,
+  hightech_station: 6,
+  trade_station: 4,
+  gate_station: 6,
+  fire_platform: 6,
+  medical_station: 4,
 };
 
 export function ReinforcementsAdminBlock({
@@ -99,6 +110,11 @@ export function ReinforcementsAdminBlock({
           {t('admin.reinforcements.resetBtn')}
         </button>
       </div>
+
+      <AdminFieldHint
+        testId="admin-hint-reinforcements-rangeByBaseType"
+        text={t('admin.hint.reinforcements.rangeByBaseType')}
+      />
 
       <div className="space-y-2">
         {REINFORCEMENT_BASE_TYPES.map((baseType) => {

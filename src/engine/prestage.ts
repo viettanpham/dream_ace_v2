@@ -18,7 +18,7 @@ import type {
 } from '../types/game';
 import { isDebuffType } from '../data/statusEffects';
 import { ALL_ENGINE_STATUS_TYPES } from '../data/statusIconMap';
-import { applyStatus } from './statusEngine';
+import { applyStatus, applyStatusWithMeta } from './statusEngine';
 import { getSkillStep } from './turnPhase';
 
 export const MIN_PRESTAGE_COUNTDOWN_SEC = 0;
@@ -26,11 +26,17 @@ export const MAX_PRESTAGE_COUNTDOWN_SEC = 10;
 export const MIN_PRESTAGE_GROUP_FROM_SIZE = 4;
 export const MAX_PRESTAGE_GROUP_FROM_SIZE = 50;
 export const DEFAULT_PRESTAGE_GROUP_FROM_SIZE = 10;
+export const MIN_PRESTAGE_INTEL_LEVEL = 0;
+export const MAX_PRESTAGE_INTEL_LEVEL = 4;
+export const DEFAULT_PRESTAGE_ENEMY_BAG_HINT_LEVEL = 2;
+export const DEFAULT_PRESTAGE_ENEMY_BAG_COUNT_LEVEL = 3;
 
 export const DEFAULT_PRESTAGE_CONFIG: PrestageConfig = {
   enabled: true,
   countdownSec: 3,
   groupFromSize: DEFAULT_PRESTAGE_GROUP_FROM_SIZE,
+  enemyBagHintLevel: DEFAULT_PRESTAGE_ENEMY_BAG_HINT_LEVEL,
+  enemyBagCountLevel: DEFAULT_PRESTAGE_ENEMY_BAG_COUNT_LEVEL,
 };
 
 export function clonePrestageConfig(cfg: PrestageConfig): PrestageConfig {
@@ -60,10 +66,26 @@ export function sanitizePrestageConfig(raw: unknown): Required<PrestageConfig> {
         Math.min(MAX_PRESTAGE_GROUP_FROM_SIZE, Math.round(rawGroup))
       )
     : DEFAULT_PRESTAGE_GROUP_FROM_SIZE;
+  const rawHint = Number(obj.enemyBagHintLevel);
+  const enemyBagHintLevel = Number.isFinite(rawHint)
+    ? Math.max(
+        MIN_PRESTAGE_INTEL_LEVEL,
+        Math.min(MAX_PRESTAGE_INTEL_LEVEL, Math.round(rawHint))
+      )
+    : DEFAULT_PRESTAGE_ENEMY_BAG_HINT_LEVEL;
+  const rawCount = Number(obj.enemyBagCountLevel);
+  const enemyBagCountLevel = Number.isFinite(rawCount)
+    ? Math.max(
+        MIN_PRESTAGE_INTEL_LEVEL,
+        Math.min(MAX_PRESTAGE_INTEL_LEVEL, Math.round(rawCount))
+      )
+    : DEFAULT_PRESTAGE_ENEMY_BAG_COUNT_LEVEL;
   return {
     enabled,
     countdownSec,
     groupFromSize,
+    enemyBagHintLevel,
+    enemyBagCountLevel,
   };
 }
 
@@ -143,6 +165,7 @@ export function applyPrestageBuffs(
         type: statusType,
         turnsRemaining,
         magnitude: scaled.buffMagnitude,
+        sourceId: caster.id,
         sourceSkillId: skill.id,
       };
 
@@ -150,22 +173,28 @@ export function applyPrestageBuffs(
         for (let j = 0; j < nextUnits.length; j++) {
           const ally = nextUnits[j];
           if (ally.side !== caster.side || !ally.alive) continue;
+          const res = applyStatusWithMeta(ally.statuses, statusEntry);
           nextUnits[j] = {
             ...ally,
-            statuses: addOrRefreshStatus(ally.statuses, statusEntry),
+            statuses: res.statuses,
           };
-          recordApplied(ally.id, skill.id);
+          if (res.applied) {
+            recordApplied(ally.id, skill.id);
+          }
         }
       } else if (
         skill.targetType === 'self' ||
         skill.targetType === 'single_ally'
       ) {
         const currentCaster = nextUnits[i];
+        const res = applyStatusWithMeta(currentCaster.statuses, statusEntry);
         nextUnits[i] = {
           ...currentCaster,
-          statuses: addOrRefreshStatus(currentCaster.statuses, statusEntry),
+          statuses: res.statuses,
         };
-        recordApplied(currentCaster.id, skill.id);
+        if (res.applied) {
+          recordApplied(currentCaster.id, skill.id);
+        }
       }
     }
   }
@@ -310,7 +339,7 @@ export function countAppliedPrestageBuffs(
   for (const unit of units) {
     if (!unit.alive || unit.side !== side) continue;
     for (const st of unit.statuses) {
-      if (st.turnsRemaining > 0) {
+      if (st.turnsRemaining > 0 && !st.isDebuff && !isDebuffType(st.type)) {
         count += 1;
       }
     }
@@ -359,8 +388,14 @@ export function formatPrestageBuffChip(
       return lang === 'vi' ? '⬆Ẩn thân' : '⬆Stealth';
     case 'sure_hit':
       return lang === 'vi' ? '⬆Chắc trúng' : '⬆Sure Hit';
+    case 'def_down': {
+      const pct = Math.round((st.magnitude ?? 0.2) * 100);
+      return `⬇-${pct}% DEF`;
+    }
+    case 'slow':
+      return lang === 'vi' ? '⬇Chậm' : '⬇Slow';
     default:
-      return `⬆${st.type}`;
+      return isDebuffType(st.type) ? `⬇${st.type}` : `⬆${st.type}`;
   }
 }
 
@@ -420,4 +455,85 @@ export function buildAllySupplyBagSummary(
     const orderB = famB === -1 ? 999 : famB;
     return orderA - orderB || a.tier - b.tier;
   });
+}
+
+export interface EnemySupplyBagSummary {
+  entries: PrestageSupplyBagEntry[];
+  hpCount: number;
+  shieldCount: number;
+  spCount: number;
+  otherCount: number;
+  totalCount: number;
+}
+
+export function buildEnemySupplyBagSummary(
+  units: readonly CombatUnit[],
+  supplyByUnit?: Record<string, BattleSupplyUnitState> | null
+): EnemySupplyBagSummary {
+  const totalsByKey = new Map<string, PrestageSupplyBagEntry>();
+  let hpCount = 0;
+  let shieldCount = 0;
+  let spCount = 0;
+  let otherCount = 0;
+  let totalCount = 0;
+
+  for (const unit of units) {
+    if (!unit.alive || unit.side !== 'enemy') continue;
+    const stockMap = supplyByUnit?.[unit.id]?.stockByTemplate;
+    if (!stockMap) continue;
+    for (const [tplId, rawQty] of Object.entries(stockMap)) {
+      const qty = Math.floor(rawQty);
+      if (!Number.isFinite(qty) || qty <= 0) continue;
+      totalCount += qty;
+      const tpl = getSupplyTemplateById(tplId);
+      if (!tpl) {
+        otherCount += qty;
+        continue;
+      }
+      if (tpl.family === 'hp_kit') {
+        hpCount += qty;
+      } else if (tpl.family === 'shield_kit') {
+        shieldCount += qty;
+      } else if (tpl.family === 'sp_kit') {
+        spCount += qty;
+      } else {
+        otherCount += qty;
+      }
+      const key = `${tpl.family}:${tpl.tier}`;
+      const prev = totalsByKey.get(key);
+      if (prev) {
+        prev.count += qty;
+      } else {
+        totalsByKey.set(key, {
+          family: tpl.family,
+          tier: tpl.tier,
+          count: qty,
+        });
+      }
+    }
+  }
+
+  const entries = Array.from(totalsByKey.values()).sort((a, b) => {
+    const famA = SUPPLY_TEMPLATE_FAMILIES.indexOf(a.family);
+    const famB = SUPPLY_TEMPLATE_FAMILIES.indexOf(b.family);
+    const orderA = famA === -1 ? 999 : famA;
+    const orderB = famB === -1 ? 999 : famB;
+    return orderA - orderB || a.tier - b.tier;
+  });
+
+  return {
+    entries,
+    hpCount,
+    shieldCount,
+    spCount,
+    otherCount,
+    totalCount,
+  };
+}
+
+export function countEnemySupplyUses(
+  units: readonly CombatUnit[],
+  supplyByUnit?: Record<string, BattleSupplyUnitState> | null
+): number {
+  return buildEnemySupplyBagSummary(units, supplyByUnit).totalCount;
 }

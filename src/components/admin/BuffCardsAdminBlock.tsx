@@ -21,6 +21,7 @@ import {
 } from '../../i18n';
 import { useGameStore } from '../../store/useGameStore';
 import type { BuffCardKind, BuffCardsConfig } from '../../types/game';
+import { AdminFieldHint } from './AdminFieldHint';
 
 interface BuffCardsAdminBlockProps {
   onFlash?: (msg: string) => void;
@@ -145,6 +146,10 @@ export function BuffCardsAdminBlock({ onFlash }: BuffCardsAdminBlockProps) {
               battles: cfg.battlesPerCard,
             })}
           </span>
+          <AdminFieldHint
+            testId="admin-hint-buff-cards-battlesPerCard"
+            text={t('admin.hint.buff-cards.battlesPerCard')}
+          />
         </label>
 
         <label className="block space-y-1 rounded-lg border border-slate-800 bg-[#080C14]/80 p-2.5">
@@ -169,6 +174,10 @@ export function BuffCardsAdminBlock({ onFlash }: BuffCardsAdminBlockProps) {
               cards: maxStackCards,
             })}
           </span>
+          <AdminFieldHint
+            testId="admin-hint-buff-cards-maxStackBattles"
+            text={t('admin.hint.buff-cards.maxStackBattles')}
+          />
         </label>
 
         <label className="block space-y-1 rounded-lg border border-slate-800 bg-[#080C14]/80 p-2.5">
@@ -194,6 +203,10 @@ export function BuffCardsAdminBlock({ onFlash }: BuffCardsAdminBlockProps) {
               price: atkT3FinalWp,
             })}
           </span>
+          <AdminFieldHint
+            testId="admin-hint-buff-cards-priceMult"
+            text={t('admin.hint.buff-cards.priceMult')}
+          />
         </label>
       </div>
 
@@ -259,12 +272,24 @@ export function BuffCardsAdminBlock({ onFlash }: BuffCardsAdminBlockProps) {
           </span>
         </label>
       </div>
+      <AdminFieldHint
+        testId="admin-hint-buff-cards-shopRates"
+        text={t('admin.hint.buff-cards.shopRates')}
+      />
 
       {/* Table kind x tier of percent and WP price */}
       <div className="rounded-lg border border-slate-800 bg-[#080C14]/80 p-2.5 space-y-2.5">
         <div className="text-xs font-bold text-slate-200">
           {t('admin.buffCards.tableTitle')}
         </div>
+        <AdminFieldHint
+          testId="admin-hint-buff-cards-tablePercent"
+          text={t('admin.hint.buff-cards.tablePercent')}
+        />
+        <AdminFieldHint
+          testId="admin-hint-buff-cards-tableWp"
+          text={t('admin.hint.buff-cards.tableWp')}
+        />
 
         <div className="space-y-2.5">
           {BUFF_CARD_KINDS.map((kind) => {
@@ -373,6 +398,10 @@ export function BuffCardsAdminBlock({ onFlash }: BuffCardsAdminBlockProps) {
                 </option>
               ))}
             </select>
+            <AdminFieldHint
+              testId="admin-hint-buff-cards-giftSelect"
+              text={t('admin.hint.buff-cards.giftSelect')}
+            />
           </label>
 
           <label className="space-y-1 w-24">
@@ -395,6 +424,10 @@ export function BuffCardsAdminBlock({ onFlash }: BuffCardsAdminBlockProps) {
             <span className="text-[10px] text-emerald-300/90 block leading-tight">
               ×{giftQty}
             </span>
+            <AdminFieldHint
+              testId="admin-hint-buff-cards-giftQty"
+              text={t('admin.hint.buff-cards.giftQty')}
+            />
           </label>
 
           <button

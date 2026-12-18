@@ -285,7 +285,7 @@ describe('TASK F2b-2e-a — BattleUnitFrame & medium/large card grid', () => {
     });
     act(() => {
       container!
-        .querySelector<HTMLButtonElement>('[data-testid="admin-tab-battle"]')!
+        .querySelector<HTMLButtonElement>('[data-testid="admin-tab-display"]')!
         .click();
     });
     act(() => {

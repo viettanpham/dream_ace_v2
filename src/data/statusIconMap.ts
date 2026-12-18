@@ -138,6 +138,10 @@ export function getStatusVisualKind(
   st: ActiveStatusEffect,
   catalogRow: IconCatalogRow | null
 ): IconCatalogKind {
+  if (st.registryId === 'BOSS_STUN_RESIST') return 'buff';
+  if (st.registryId === 'BOSS_STUN_RESIST_CD' || st.registryId === 'IMM_CONTROL') {
+    return 'normal';
+  }
   if (catalogRow) return catalogRow.kind;
   if (st.registryId) {
     const entry = registryEntryResolver?.(st.registryId);
@@ -233,6 +237,26 @@ function formatRegistryEffectShortValue(
       ? Math.floor(st.stacks as number)
       : 1;
   const stackSuffix = stStacks > 1 ? ` x${stStacks}` : '';
+
+  if (st.registryId === 'CC02') {
+    return isVi ? 'Tê liệt — mất lượt' : 'Stunned — loses turn';
+  }
+  if (st.registryId === 'IMM_CONTROL') {
+    const turns = Math.max(1, Math.floor(st.turnsRemaining));
+    return isVi
+      ? `Miễn khống chế (${turns} lượt)`
+      : `Control immunity (${turns}t)`;
+  }
+  if (st.registryId === 'BOSS_STUN_RESIST') {
+    const count = Math.max(1, Math.floor(st.stacks ?? 1));
+    return isVi ? `Kháng tê liệt x${count}` : `Stun Resist x${count}`;
+  }
+  if (st.registryId === 'BOSS_STUN_RESIST_CD') {
+    const turns = Math.max(1, Math.floor(st.turnsRemaining));
+    return isVi
+      ? `Kháng tê liệt hồi sau ${turns} lượt`
+      : `Stun Resist in ${turns}t`;
+  }
 
   if (!entry) {
     const fallback = st.registryId ?? (isVi ? 'Hiệu ứng' : 'Effect');

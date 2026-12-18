@@ -1,5 +1,6 @@
-import { Ticket } from 'lucide-react';
+import { CreditCard, Ticket } from 'lucide-react';
 import { getCatalogRow } from '../data/iconCatalog';
+import type { CardKind } from '../engine/starterEvent';
 import { useI18n } from '../i18n';
 import type {
   IconCatalogModRow,
@@ -23,12 +24,21 @@ export interface SupplyTradeConfirmCrate {
   desc: string;
 }
 
+export interface SupplyTradeConfirmValueCard {
+  cardId: string;
+  kind: CardKind;
+  tier: number;
+  name: string;
+  desc: string;
+}
+
 export interface SupplyTradeConfirmProps {
   mode: 'buy' | 'sell';
   currency?: 'CR' | 'WP';
   template?: SupplyTemplate | null;
   voucher?: SupplyTradeConfirmVoucher | null;
   crate?: SupplyTradeConfirmCrate | null;
+  valueCard?: SupplyTradeConfirmValueCard | null;
   qty: number;
   unitPrice: number;
   credits: number;
@@ -43,6 +53,7 @@ export function SupplyTradeConfirm({
   template = null,
   voucher = null,
   crate = null,
+  valueCard = null,
   qty,
   unitPrice,
   credits,
@@ -51,7 +62,7 @@ export function SupplyTradeConfirm({
   onCancel,
 }: SupplyTradeConfirmProps) {
   const { t } = useI18n();
-  if (!template && !voucher && !crate) return null;
+  if (!template && !voucher && !crate && !valueCard) return null;
 
   const isBuy = mode === 'buy';
   const isWp = isBuy && currency === 'WP';
@@ -107,18 +118,20 @@ export function SupplyTradeConfirm({
 
   return (
     <BottomSheet
-      open={Boolean(template || voucher || crate)}
+      open={Boolean(template || voucher || crate || valueCard)}
       onClose={onCancel}
       size="default"
       testId="supply-confirm-dialog"
       title={
-        crate
-          ? t('shop.crateConfirmBuyTitle')
-          : voucher
-            ? t('shop.voucherConfirmBuyTitle')
-            : isBuy
-              ? t('shop.supplyConfirmBuyTitle')
-              : t('shop.supplyConfirmSellTitle')
+        valueCard
+          ? t('shop.valueCardConfirmBuyTitle')
+          : crate
+            ? t('shop.crateConfirmBuyTitle')
+            : voucher
+              ? t('shop.voucherConfirmBuyTitle')
+              : isBuy
+                ? t('shop.supplyConfirmBuyTitle')
+                : t('shop.supplyConfirmSellTitle')
       }
       footer={footer}
     >
@@ -181,6 +194,38 @@ export function SupplyTradeConfirm({
                 </span>
               </div>
               <p className="text-xs text-slate-300">{crate.desc}</p>
+            </div>
+          </div>
+        ) : valueCard ? (
+          <div className="flex items-start gap-3 rounded-lg border border-slate-800 bg-[#080C15] p-3 min-w-0">
+            <div
+              className={`shrink-0 w-10 h-10 rounded border bg-[#0B111C] flex items-center justify-center ${
+                isWp
+                  ? 'border-purple-500/40 text-purple-300'
+                  : 'border-amber-500/40 text-amber-300'
+              }`}
+            >
+              <CreditCard className="w-5 h-5" aria-hidden="true" />
+            </div>
+            <div className="min-w-0 flex-1 space-y-1">
+              <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                <span className="text-sm font-semibold text-slate-100 truncate">
+                  {valueCard.name}
+                </span>
+                <span
+                  className={`text-[10px] font-mono-nums px-1.5 py-0.5 rounded border shrink-0 ${
+                    isWp
+                      ? 'bg-purple-950/60 border-purple-500/30 text-purple-200'
+                      : 'bg-amber-950/60 border-amber-500/30 text-amber-200'
+                  }`}
+                >
+                  T{valueCard.tier} ·{' '}
+                  {valueCard.kind === 'credit'
+                    ? t('shop.valueCardKindCredit')
+                    : t('shop.valueCardKindExp')}
+                </span>
+              </div>
+              <p className="text-xs text-slate-300">{valueCard.desc}</p>
             </div>
           </div>
         ) : null}

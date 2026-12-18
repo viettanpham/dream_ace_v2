@@ -7,6 +7,7 @@ import {
   DEFAULT_SUPPLY_LOADOUT_SLOTS,
   DEFAULT_SUPPLY_SCAN_COUNT,
   DEFAULT_SUPPLY_USES_PER_TURN,
+  getEffectiveSupplyBattleLimit,
   MAX_SUPPLY_BUFF_MULT_PCT,
   MAX_SUPPLY_LIMIT_MULT,
   MAX_SUPPLY_LOADOUT_SLOTS,
@@ -29,16 +30,57 @@ import {
 } from '../../engine/supplies';
 import { useI18n } from '../../i18n';
 import { useGameStore } from '../../store/useGameStore';
-import type { SupplyBuffMultPctConfig, SupplyLimitMultConfig } from '../../types/game';
+import type {
+  BattleKind,
+  SupplyBuffMultPctConfig,
+  SupplyLimitMultConfig,
+} from '../../types/game';
+import { AdminFieldHint } from './AdminFieldHint';
 
 const LIMIT_MULT_FIELDS = [
-  { key: 'assaultAttacker', labelKey: 'admin.supplyLimitAssaultAttacker' },
-  { key: 'assaultDefender', labelKey: 'admin.supplyLimitAssaultDefender' },
-  { key: 'defendDefender', labelKey: 'admin.supplyLimitDefendDefender' },
-  { key: 'defendAttacker', labelKey: 'admin.supplyLimitDefendAttacker' },
-  { key: 'bossEscort', labelKey: 'admin.supplyLimitBossEscort' },
-  { key: 'bossPlayers', labelKey: 'admin.supplyLimitBossPlayers' },
-] as const satisfies readonly { key: keyof SupplyLimitMultConfig; labelKey: string }[];
+  {
+    key: 'assaultAttacker',
+    labelKey: 'admin.supplyLimitAssaultAttacker',
+    kind: 'assault' as BattleKind,
+    side: 'ally' as const,
+    boss: false,
+  },
+  {
+    key: 'assaultDefender',
+    labelKey: 'admin.supplyLimitAssaultDefender',
+    kind: 'assault' as BattleKind,
+    side: 'enemy' as const,
+    boss: false,
+  },
+  {
+    key: 'defendDefender',
+    labelKey: 'admin.supplyLimitDefendDefender',
+    kind: 'defend' as BattleKind,
+    side: 'ally' as const,
+    boss: false,
+  },
+  {
+    key: 'defendAttacker',
+    labelKey: 'admin.supplyLimitDefendAttacker',
+    kind: 'defend' as BattleKind,
+    side: 'enemy' as const,
+    boss: false,
+  },
+  {
+    key: 'bossEscort',
+    labelKey: 'admin.supplyLimitBossEscort',
+    kind: 'boss' as BattleKind,
+    side: 'enemy' as const,
+    boss: true,
+  },
+  {
+    key: 'bossPlayers',
+    labelKey: 'admin.supplyLimitBossPlayers',
+    kind: 'boss' as BattleKind,
+    side: 'ally' as const,
+    boss: true,
+  },
+] as const;
 
 const BUFF_MULT_FIELDS = [
   { key: 'atk', labelKey: 'admin.supplyBuffMultAtk' },
@@ -212,6 +254,16 @@ export function SupplyEconomyAdminBlock() {
             }}
             className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
           />
+          <AdminFieldHint
+            testId="admin-hint-supply-economy-maxUses"
+            text={t('admin.hint.supply-economy.maxUses')}
+          />
+          <span
+            data-testid="admin-supply-max-uses-example"
+            className="text-[10px] text-emerald-300/90 font-mono-nums block"
+          >
+            {t('admin.supplyEconomy.maxUsesEx', { x: cfg.maxUsesPerBattle })}
+          </span>
         </label>
 
         <label className="space-y-1 block">
@@ -231,6 +283,18 @@ export function SupplyEconomyAdminBlock() {
             }}
             className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
           />
+          <AdminFieldHint
+            testId="admin-hint-supply-economy-spPriceMult"
+            text={t('admin.hint.supply-economy.spPriceMult')}
+          />
+          <span
+            data-testid="admin-supply-sp-price-mult-example"
+            className="text-[10px] text-emerald-300/90 font-mono-nums block"
+          >
+            {t('admin.supplyEconomy.spPriceMultEx', {
+              price: 100 * cfg.spPriceMult,
+            })}
+          </span>
         </label>
 
         <label className="space-y-1 block">
@@ -254,6 +318,16 @@ export function SupplyEconomyAdminBlock() {
             }}
             className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
           />
+          <AdminFieldHint
+            testId="admin-hint-supply-economy-scanCount"
+            text={t('admin.hint.supply-economy.scanCount')}
+          />
+          <span
+            data-testid="admin-supply-scan-count-example"
+            className="text-[10px] text-emerald-300/90 font-mono-nums block"
+          >
+            {t('admin.supplyEconomy.scanCountEx', { x: scanCount })}
+          </span>
         </label>
       </div>
 
@@ -261,6 +335,10 @@ export function SupplyEconomyAdminBlock() {
         <div className="text-[11px] font-semibold text-slate-300">
           {t('admin.supplyBuffMultTitle')}
         </div>
+        <AdminFieldHint
+          testId="admin-hint-supply-economy-buffMult"
+          text={t('admin.hint.supply-economy.buffMult')}
+        />
         <div className="grid grid-cols-3 gap-2">
           {BUFF_MULT_FIELDS.map(({ key, labelKey }) => (
             <label key={key} className="space-y-1 block min-w-0">
@@ -302,27 +380,49 @@ export function SupplyEconomyAdminBlock() {
         <div className="text-[11px] font-semibold text-slate-300">
           {t('admin.supplyLimitMultTitle')}
         </div>
+        <AdminFieldHint
+          testId="admin-hint-supply-economy-limitMult"
+          text={t('admin.hint.supply-economy.limitMult')}
+        />
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-          {LIMIT_MULT_FIELDS.map(({ key, labelKey }) => (
-            <label key={key} className="space-y-1 block min-w-0">
-              <span className="text-[11px] text-slate-400 block truncate">
-                {t(labelKey)}
-              </span>
-              <input
-                type="number"
-                data-testid={`admin-supply-limit-mult-${key}`}
-                min={MIN_SUPPLY_LIMIT_MULT}
-                max={MAX_SUPPLY_LIMIT_MULT}
-                step={1}
-                value={limitMult[key]}
-                onChange={(e) => {
-                  const v = Number(e.target.value);
-                  if (Number.isFinite(v)) updateLimitMult({ [key]: v });
-                }}
-                className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
-              />
-            </label>
-          ))}
+          {LIMIT_MULT_FIELDS.map(({ key, labelKey, kind, side, boss }) => {
+            const total = getEffectiveSupplyBattleLimit(
+              kind,
+              { side, isBoss: false },
+              boss ? [{ isBoss: true }] : null,
+              cfg
+            );
+            return (
+              <label key={key} className="space-y-1 block min-w-0">
+                <span className="text-[11px] text-slate-400 block truncate">
+                  {t(labelKey)}
+                </span>
+                <input
+                  type="number"
+                  data-testid={`admin-supply-limit-mult-${key}`}
+                  min={MIN_SUPPLY_LIMIT_MULT}
+                  max={MAX_SUPPLY_LIMIT_MULT}
+                  step={1}
+                  value={limitMult[key]}
+                  onChange={(e) => {
+                    const v = Number(e.target.value);
+                    if (Number.isFinite(v)) updateLimitMult({ [key]: v });
+                  }}
+                  className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
+                />
+                <span
+                  data-testid={`admin-supply-limit-mult-${key}-example`}
+                  className="text-[10px] text-emerald-300/90 font-mono-nums block"
+                >
+                  {t('admin.supplyEconomy.limitMultEx', {
+                    base: cfg.maxUsesPerBattle,
+                    mult: limitMult[key],
+                    total,
+                  })}
+                </span>
+              </label>
+            );
+          })}
         </div>
       </div>
     </div>

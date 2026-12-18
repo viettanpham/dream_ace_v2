@@ -14,6 +14,7 @@ import type {
 } from '../types/game';
 import {
   applyStatusWithMeta,
+  displayUnitName,
   getCasterHealPowerMult,
   getCasterShieldPowerMult,
   getTargetHealReceivedMult,
@@ -575,16 +576,18 @@ export function resolveSkillSpecs(
             text: '+0 SHD',
             tone: 'shield',
           });
+          const actorLogName = displayUnitName(currentActor, 'ally');
+          const targetLogName = displayUnitName(currentTarget, 'ally');
           logs.push({
             id: nextId('log'),
             round,
-            actorName: currentActor.name,
+            actorName: actorLogName,
             actorSide: currentActor.side,
             tag: 'SHIELD',
             templateKey: 'log.shieldBreakBlocked',
             params: {
-              actor: currentActor.name,
-              target: currentTarget.name,
+              actor: actorLogName,
+              target: targetLogName,
               skillId: skill.id,
             },
           });
@@ -662,14 +665,17 @@ export function resolveSkillSpecs(
           entry.tickTiming && entry.polarity === 'buff' && entry.stat === 'hp'
             ? Number((baseMag * getCasterHealPowerMult(currentActor)).toFixed(4))
             : baseMag;
+        const maskedTargetName = displayUnitName(currentTarget, 'ally');
         const applyRes = applyStatusWithMeta(currentTarget.statuses, entry, {
           turns,
           value: mag,
           sourceId: currentActor.id,
           sourceSkillId: skill.id,
+          adminConfig: ctx?.adminConfig ?? undefined,
+          targetUnit: currentTarget,
           logContext: {
             round,
-            targetName: currentTarget.name,
+            targetName: maskedTargetName,
             targetSide: currentTarget.side,
             nextId,
           },
@@ -682,7 +688,10 @@ export function resolveSkillSpecs(
           popups.push({
             id: nextId('pop'),
             unitId: currentTarget.id,
-            text: `RESIST ${entry.nameEn}`,
+            text:
+              applyRes.resistReason === 'immunity'
+                ? 'IMM_CONTROL_RESIST'
+                : 'RESIST',
             tone: 'status',
           });
           if (applyRes.logEntry) {
@@ -693,18 +702,18 @@ export function resolveSkillSpecs(
         popups.push({
           id: nextId('pop'),
           unitId: currentTarget.id,
-          text: entry.nameEn,
+          text: entry.id === 'CC02' ? 'STUNNED' : entry.nameEn,
           tone: entry.polarity === 'buff' ? 'buff' : 'status',
         });
         logs.push({
           id: nextId('log'),
           round,
-          actorName: currentActor.name,
+          actorName: displayUnitName(currentActor, 'ally'),
           actorSide: currentActor.side,
           tag: 'STATUS',
           templateKey: 'log.statusApplied',
           params: {
-            target: currentTarget.name,
+            target: maskedTargetName,
             status: entry.engineTypes?.[0] ?? 'registry_effect',
             registryId: entry.id,
             statusId: entry.id,
@@ -718,16 +727,17 @@ export function resolveSkillSpecs(
   }
 
   // Emit canonical cast summary logs for non-damage specs matching existing heal / shield cases
+  const actorDisplay = displayUnitName(act, 'ally');
   if (skill.targetType === 'all_allies' && (hadHeal || hadShield)) {
     logs.push({
       id: nextId('log'),
       round,
-      actorName: act.name,
+      actorName: actorDisplay,
       actorSide: act.side,
       tag: 'HEAL',
       templateKey: 'log.healSquad',
       params: {
-        actor: act.name,
+        actor: actorDisplay,
         skillId: skill.id,
         spCost,
         total: totalHpHealed + totalShieldRestored,
@@ -741,13 +751,13 @@ export function resolveSkillSpecs(
       logs.push({
         id: nextId('log'),
         round,
-        actorName: act.name,
+        actorName: actorDisplay,
         actorSide: act.side,
         tag: 'HEAL',
         templateKey: 'log.healSingle',
         params: {
-          actor: act.name,
-          target: lastHealTarget.name,
+          actor: actorDisplay,
+          target: displayUnitName(lastHealTarget, 'ally'),
           skillId: skill.id,
           amount: totalHpHealed,
           ...(totalOverflowShield > 0
@@ -760,13 +770,13 @@ export function resolveSkillSpecs(
       logs.push({
         id: nextId('log'),
         round,
-        actorName: act.name,
+        actorName: actorDisplay,
         actorSide: act.side,
         tag: 'SHIELD',
         templateKey: 'log.shieldSingle',
         params: {
-          actor: act.name,
-          target: lastShieldTarget.name,
+          actor: actorDisplay,
+          target: displayUnitName(lastShieldTarget, 'ally'),
           skillId: skill.id,
           amount: totalShieldRestored,
         },
@@ -778,13 +788,13 @@ export function resolveSkillSpecs(
     logs.push({
       id: nextId('log'),
       round,
-      actorName: act.name,
+      actorName: actorDisplay,
       actorSide: act.side,
       tag: 'HEAL',
       templateKey: 'log.energize',
       params: {
-        actor: act.name,
-        target: lastSpTarget.name,
+        actor: actorDisplay,
+        target: displayUnitName(lastSpTarget, 'ally'),
         skillId: skill.id,
         amount: totalSpRestored,
       },

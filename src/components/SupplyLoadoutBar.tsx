@@ -25,16 +25,34 @@ const FAMILY_ORDER = new Map<string, number>(
   SUPPLY_TEMPLATE_FAMILIES.map((f, idx) => [f, idx])
 );
 
+export const SUPPLY_TIER_BADGE_CLASS: Record<number, string> = {
+  1: 'border-slate-600/80 bg-slate-800/90 text-slate-300',
+  2: 'border-emerald-500/60 bg-emerald-500/15 text-emerald-300',
+  3: 'border-sky-500/60 bg-sky-500/15 text-sky-300',
+  4: 'border-purple-500/60 bg-purple-500/15 text-purple-300',
+  5: 'border-amber-400/75 bg-amber-500/20 text-amber-300',
+};
+
+export function getTierBadgeClass(tier: number): string {
+  return (
+    SUPPLY_TIER_BADGE_CLASS[tier] ??
+    SUPPLY_TIER_BADGE_CLASS[1]
+  );
+}
+
 export function formatSupplyShortName(fullName: string): string {
-  const trimmed = fullName.trim();
+  const trimmed = fullName.trim().replace(/\s+T\d+$/i, '').trim();
   const strippedVi = trimmed.replace(/^Bộ\s+/i, '');
   if (strippedVi !== trimmed && strippedVi.length > 0) {
     return strippedVi.charAt(0).toUpperCase() + strippedVi.slice(1);
   }
   const strippedEn = trimmed
+    .replace(/\s+Kit$/i, '')
     .replace(/\s+Kit\s+/i, ' ')
-    .replace(/\s+Charger\s+/i, ' ');
-  return strippedEn;
+    .replace(/\s+Charger$/i, '')
+    .replace(/\s+Charger\s+/i, ' ')
+    .trim();
+  return strippedEn || trimmed;
 }
 
 type TranslateFn = ReturnType<typeof useI18n>['t'];
@@ -234,7 +252,7 @@ export function SupplyLoadoutBar({ variant, gear }: SupplyLoadoutBarProps) {
     setOpenSlotIndex(null);
   };
 
-  const tileHeightClass = variant === 'phone' ? 'h-[48px]' : 'h-[52px]';
+  const tileHeightClass = variant === 'phone' ? 'h-[54px]' : 'h-[58px]';
   const showClearRow =
     openSlotIndex !== null && openSlotIndex < loadoutIds.length;
 
@@ -373,9 +391,9 @@ export function SupplyLoadoutBar({ variant, gear }: SupplyLoadoutBarProps) {
                 if (isLocked) return;
                 setOpenSlotIndex((prev) => (prev === index ? null : index));
               }}
-              className={`${tileHeightClass} min-w-0 rounded px-1 py-0.5 flex flex-col items-center justify-center overflow-hidden transition-colors ${
+              className={`${tileHeightClass} relative min-w-0 rounded px-1.5 py-1 flex flex-col items-center justify-between overflow-hidden transition-colors ${
                 isEmpty
-                  ? 'border border-dashed border-slate-700/85 bg-[#080C14]/55'
+                  ? 'border border-dashed border-slate-700/85 bg-[#080C14]/55 justify-center'
                   : 'border border-slate-700/90 bg-[#080C14]/95'
               } ${
                 isOpen && !isLocked
@@ -393,7 +411,15 @@ export function SupplyLoadoutBar({ variant, gear }: SupplyLoadoutBarProps) {
                 <Plus className="w-4 h-4 text-slate-500 shrink-0" />
               ) : (
                 <>
-                  <div className="flex items-center justify-center gap-1 min-w-0 max-w-full">
+                  <div className="relative w-full flex-1 flex items-center justify-center min-h-0">
+                    <span
+                      data-testid={`supply-tier-badge-${variant}-${index}`}
+                      className={`absolute top-0 left-0 px-1 py-[1px] rounded border text-[9px] font-mono-nums font-bold leading-none ${getTierBadgeClass(
+                        tpl.tier
+                      )}`}
+                    >
+                      T{tpl.tier}
+                    </span>
                     <CatalogIcon
                       row={iconRow}
                       size="xs"
@@ -401,7 +427,8 @@ export function SupplyLoadoutBar({ variant, gear }: SupplyLoadoutBarProps) {
                       showArrowBadge={false}
                     />
                     <span
-                      className={`font-mono-nums text-[10px] font-bold leading-none ${
+                      data-testid={`supply-qty-${variant}-${index}`}
+                      className={`absolute bottom-0 right-0 font-mono-nums text-[10px] font-bold leading-none ${
                         stock === 0 ? 'text-slate-500 opacity-70' : 'text-amber-300'
                       }`}
                     >
@@ -409,7 +436,7 @@ export function SupplyLoadoutBar({ variant, gear }: SupplyLoadoutBarProps) {
                     </span>
                   </div>
                   <span
-                    className={`text-[10px] leading-tight font-medium truncate max-w-full mt-0.5 ${
+                    className={`text-[10px] leading-tight font-medium truncate w-full text-center mt-0.5 ${
                       stock === 0 ? 'text-slate-400 opacity-75' : 'text-slate-200'
                     }`}
                   >

@@ -36,6 +36,8 @@ export interface StatusEffectEntry {
 }
 
 export const IMM_CONTROL_ID = 'IMM_CONTROL' as const;
+export const BOSS_STUN_RESIST_ID = 'BOSS_STUN_RESIST' as const;
+export const BOSS_STUN_RESIST_CD_ID = 'BOSS_STUN_RESIST_CD' as const;
 
 export const VALID_LUCIDE_FALLBACK_IDS: ReadonlySet<string> = new Set([
   'lucide:Sparkles',
@@ -772,14 +774,44 @@ const ENGINE_ONLY_STATUS_ENTRIES: readonly StatusEffectEntry[] = [
 
 const CONTROL_IMMUNITY_ENTRY: StatusEffectEntry = {
   id: IMM_CONTROL_ID,
-  nameVi: 'Kháng khống chế',
+  nameVi: 'Miễn khống chế',
   nameEn: 'Control immunity',
   group: 'IMM',
-  iconId: 'lucide:Shield',
+  iconId: 'IMM01',
   polarity: 'neutral',
   mode: 'flat',
   defaultValue: 1,
   durationTurns: 1,
+  maxStacks: 1,
+  stackRule: 'refresh',
+  dispellable: false,
+};
+
+const BOSS_STUN_RESIST_ENTRY: StatusEffectEntry = {
+  id: BOSS_STUN_RESIST_ID,
+  nameVi: 'Kháng tê liệt',
+  nameEn: 'Stun Resist',
+  group: 'IMM',
+  iconId: 'IMM01',
+  polarity: 'buff',
+  mode: 'flat',
+  defaultValue: 1,
+  durationTurns: 99,
+  maxStacks: 999_999_999,
+  stackRule: 'refresh',
+  dispellable: false,
+};
+
+const BOSS_STUN_RESIST_CD_ENTRY: StatusEffectEntry = {
+  id: BOSS_STUN_RESIST_CD_ID,
+  nameVi: 'Hồi kháng tê liệt',
+  nameEn: 'Stun Resist Cooldown',
+  group: 'IMM',
+  iconId: 'IMM01',
+  polarity: 'neutral',
+  mode: 'flat',
+  defaultValue: 1,
+  durationTurns: 3,
   maxStacks: 1,
   stackRule: 'refresh',
   dispellable: false,
@@ -846,6 +878,8 @@ function buildRawStatusEntries(): StatusEffectEntry[] {
       engineTypes: e.engineTypes ? [...e.engineTypes] : undefined,
     })),
     { ...CONTROL_IMMUNITY_ENTRY },
+    { ...BOSS_STUN_RESIST_ENTRY },
+    { ...BOSS_STUN_RESIST_CD_ENTRY },
   ];
 }
 

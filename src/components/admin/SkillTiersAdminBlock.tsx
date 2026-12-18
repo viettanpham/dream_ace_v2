@@ -18,6 +18,7 @@ import {
 import { getClassName, useI18n } from '../../i18n';
 import { useGameStore } from '../../store/useGameStore';
 import type { MechClassId } from '../../types/game';
+import { AdminFieldHint } from './AdminFieldHint';
 
 const TIER_CLASSES: readonly MechClassId[] = [
   'striker',
@@ -144,6 +145,10 @@ export function SkillTiersAdminBlock() {
                           }
                           className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
                         />
+                        <AdminFieldHint
+                          testId={`admin-hint-skill-tiers-credit-${classId}-${kind}`}
+                          text={t('admin.hint.skill-tiers.creditCount')}
+                        />
                       </label>
                       <label className="block space-y-0.5">
                         <span className="text-[10px] text-pink-300/90 block">
@@ -164,6 +169,10 @@ export function SkillTiersAdminBlock() {
                             )
                           }
                           className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
+                        />
+                        <AdminFieldHint
+                          testId={`admin-hint-skill-tiers-card-${classId}-${kind}`}
+                          text={t('admin.hint.skill-tiers.cardCount')}
                         />
                       </label>
                     </div>

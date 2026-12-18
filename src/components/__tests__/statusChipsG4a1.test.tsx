@@ -745,12 +745,18 @@ describe('Task G4a-1 Part 2 — Icon catalog, status chips, settings, Bảng ico
     act(() => {
       root!.render(createElement(AdminPanel));
     });
-    const battleTab = Array.from(container!.querySelectorAll('button')).find(
-      (b) => b.textContent?.includes('Chiến đấu') || b.textContent?.includes('Battle')
-    );
-    if (battleTab) {
+    const displayTab =
+      container!.querySelector<HTMLButtonElement>(
+        '[data-testid="admin-tab-display"]'
+      ) ??
+      Array.from(container!.querySelectorAll('button')).find(
+        (b) =>
+          b.textContent?.includes('Hiệu ứng & hiển thị') ||
+          b.textContent?.includes('Effects & display')
+      );
+    if (displayTab) {
       act(() => {
-        battleTab.click();
+        displayTab.click();
       });
     }
     expect(

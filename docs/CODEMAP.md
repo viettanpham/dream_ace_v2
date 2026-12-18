@@ -183,3 +183,1576 @@ src/store/useGameStore.ts 3981; src/engine/combat.ts 3860; src/components/Battle
 - src/components/{MapView,admin/WorldGenAdminBlock}.tsx + src/utils/baseListGroups.ts + src/engine/mapGenerator.ts + src/i18n/{vi,en}.ts + src/components/__tests__/mapUx2.test.tsx — MAP-UX2 collapsible base list headers (`map-list-toggle-{key}`, `44px`, `aria-expanded`, `▼`/`▶`, capital name title via `getSectorName`, replaced `groupHome`/`groupHop1`/`groupHopN`, collapsed DOM card omission, `"{k} đang bị tấn công"` chip, `map-list-expand-all`/`map-list-collapse-all`, `dreamAce.mapListCollapsed.v1` persistence + smart default) & WorldGen `alliedCapitalName`/`enemyCapitalName` inputs w/ live examples, 4 tests
 - src/utils/eventUi.ts + src/components/{admin/EventsAdminBlock,AdminPanel,TopHud,EventToastWatcher}.tsx + src/App.tsx + src/i18n/{vi,en}.ts + src/components/__tests__/e1bEventsUi.test.tsx — E1b Admin CP `"Sự kiện"` (`id="events"`, `EventsAdminBlock` CRUD/duplicate/skip + `sanitizeGameEvent` validation & live preview/examples), `TopHud` `tophud-event-chip` + desktop popover / phone `BottomSheet` `event-hud-popover` w/ active modifiers/remaining & upcoming `"Bắt đầu sau ..."` + 30s/battle-end refresh, and `EventToastWatcher` `event-toast` w/ battle queue cap 3 & initial-load skip, 5 tests
 - src/types/game.ts + src/engine/{battleSize,combat,migration}.ts + src/store/useGameStore.ts + src/i18n/{index,vi,en}.ts + src/utils/combatLogFormat.ts + src/components/{admin/ReinforcementsAdminBlock,AdminPanel}.tsx + src/engine/__tests__/reinforcementsReinf1.test.ts — REINF-1 defender reinforcements (`ReinforcementsConfig`, `DEFAULT_REINFORCEMENTS_CONFIG`, `sanitizeReinforcementsConfig()`, `rollReinforcements()`, `createInitialBattleState` `assault`->enemy / `defend`->ally clamped to `battleCeiling` w/ `battleSizeOverride`/non-base bypass, `log.defenderReinforcements` SYSTEM log, collapsed `AdminSection id="reinforcements"` + per-field/row live examples, 5 tests)
+- src/types/game.ts + src/i18n/{vi,en,index}.ts + src/utils/combatLogFormat.ts + src/engine/{statusEngine,combat,skillSpecs,supplies,npcSupply,voice}.ts + src/store/useGameStore.ts + src/engine/__tests__/stealthLogMask1.test.ts — STEALTH-LOG-1 masks unrevealed stealthed enemy unit names (`CLOAKED_SHIP_LOG_TOKEN` -> `log.cloakedShip` `"Tàu ẩn"`/`"Cloaked ship"`, `isUnitStealthedUnrevealed()`, `displayUnitName()`, `resolveLogUnitName()`), 4 tests
+- src/types/game.ts + src/engine/{baseSiege,mapWorld}.ts + src/components/admin/BaseSiegeAdminBlock.tsx + src/i18n/{vi,en}.ts + src/components/__tests__/npcSiegeToggle.test.tsx — NPC-SIEGE-TOGGLE `BaseSiegeRaidConfig.enabled` (default `true`, `!== false` sanitizer), `advanceCampaignMonth` skips new raids & clears pending raids w/o damage/flip when OFF, `BaseSiegeAdminBlock` `admin-base-siege-raid-enabled` w/ live ON/OFF examples & disabled inputs, 4 tests
+- src/types/game.ts + src/engine/battleStats.ts + src/utils/combatLogFormat.ts + src/components/BattleStatsModal.tsx + src/i18n/{vi,en}.ts + src/components/__tests__/dotStat1.test.tsx — DOT-STAT-1 `UnitBattleStats.dotDamage` / `TeamBattleStats.{dotDamage,dotDamageUnattributed}`, `aggregateBattleStats()` attributed vs self/unknown DoT handling (no double taken, no hits/crits), `BattleStatsModal` muted `"trong đó DoT: {n}"` sub-line when `dotDamage > 0`, 4 tests
+- src/types/game.ts + src/engine/{combat,statusEngine,battleStats}.ts + src/utils/combatLogFormat.ts + src/components/BattleStatsModal.tsx + src/i18n/{vi,en}.ts + src/components/__tests__/dotStat2.test.tsx — DOT-STAT-2 `BattleEvent.dotSourceId` set from `status.sourceId` on burn & registry DoT HP ticks (`tryInflictStatus` stores `sourceId`), `aggregateBattleStats()` credits alive non-self `dotSourceId` (dead/unknown -> `dotDamageUnattributed`), `BattleStatsModal` team summary `stats.dotUnknownSource`, 3 tests
+- src/types/game.ts — H1a-1 `WorldTimeConfig`, `AdminConfig.worldTime`, optional `WorldClockState.{nextMonthAtDay,lastSimDay}`
+- src/engine/stats.ts — H1a-1 `createDefaultWorldClock()` defaults `nextMonthAtDay: null`, `lastSimDay: null`
+- src/engine/migration.ts — H1a-1 `MIN_WORLD_CLOCK_SECONDS_PER_DAY = 0.05`, `DEFAULT_WORLD_TIME_CONFIG`, `sanitizeWorldTimeConfig()`, `sanitizeWorldClock()` optional fields (save v16 unchanged)
+- src/data/worldSpeedPresets.ts — H1a-1 `WORLD_SPEED_PRESETS` (6 presets) & pure `getWorldSpeedPreset(monthSeconds)`
+- src/engine/worldClock.ts — H1a-1 `getDerivedSecondsPerDay()`, pure `tickWorld(clock, worldTime, nowMs, battleActive)` w/ boundary cap & `pauseInBattle`
+- src/store/useGameStore.ts — H1a-1 `runMonthTick()`, `advanceMonth`, `tickWorldClock()`, `setWorldMonthSeconds()`, in-memory `pendingMonthTicks`/`pendingDays`/`lastMonthTicks`, removed per-battle month advance in `finalizeBattleOutcome`
+- src/components/WorldClockTicker.tsx — H1a-1 invisible ticker calling `tickWorldClock()` on mount, `worldTime.tickSeconds` interval, and `visibilitychange` -> `visible`
+- src/App.tsx — H1a-1 mounts `<WorldClockTicker />` next to `<EventToastWatcher />`
+- src/engine/__tests__/worldClockH1a1.test.ts — H1a-1 5 unit/store tests (tickWorld, boundary cap, pauseInBattle, finalize campaignMonth, speed presets + old save defaults)
+- src/utils/worldClockView.ts — H1a-2 `getWorldClockView()`, `formatClockLong()`, `formatClockShort()`, `formatEta()`
+- src/store/useGameStore.ts — H1a-2 `setWorldPaused()` (settle-before-pause) and `clearLastMonthTicks()`
+- src/components/TopHud.tsx — H1a-2 non-battle standard header `tophud-world-clock` chip w/ 1s interval, desktop long+ETA & phone short/paused
+- src/components/MapView.tsx — H1a-2 `map-month-badge-phone` / `map-month-badge-desktop` (w/ next-month ETA/paused) & background `lastMonthTicks` month report auto-open + `map-month-report-count` (`"Đã qua {count} tháng"`)
+- src/components/admin/WorldClockAdminBlock.tsx — H1a-2 `"Đồng hồ thế giới"` Admin block (preset chips fill-only + confirm dialog + `setWorldPaused` + `worldTime` fields w/ live examples)
+- src/components/AdminPanel.tsx — H1a-2 mounts collapsed `<AdminSection id="campaign-world-clock">` w/ `WorldClockAdminBlock` next to `WorldGenAdminBlock`
+- src/i18n/{vi,en}.ts — H1a-2 `worldClock.*`, `map.monthReport.monthsElapsed`, `admin.worldClock.*` keys
+- src/components/__tests__/worldClockH1a2.test.tsx — H1a-2 5 tests (view helper/formatters, TopHud chip desktop/phone/battle, setWorldPaused, MapView background report, Admin preset/confirm flow)
+- src/utils/cardPopupQueue.ts — POPUP-LANE-1 `CARD_POPUP_ZONES` (8 slots `z1..z6R`), `CardPopupLaneKind`, `getCardPopupLaneKind()`, lane-aware `pickCardPopupStartPoint()`/`pickCardPopupEndPoint()`, `getCardPopupFontSizePx()`, `getCardPopupColorClass()`, real-font `estimatePopupBoxSize()`, `resolveCardPopupConfig()`
+- src/types/game.ts — POPUP-LANE-1 optional `AdminConfig.cardPopupLanesEnabled`, `cardPopupLaneMap`, `cardPopupFontMinPx`/`NormalPx`/`MaxPx`
+- src/components/BattleUnitCard.tsx — POPUP-LANE-1 passes `unit.derived.maxHp` + lane/font config to queue and renders `fontPx` + scaled icons/arrows + kind/crit `#ffd24a` colors
+- src/engine/migration.ts — POPUP-LANE-1 defaults & sanitization for `cardPopupLanesEnabled`/`LaneMap`/`Font*Px` without bumping `CURRENT_SAVE_VERSION`
+- src/store/useGameStore.ts — POPUP-LANE-1 sanitizers in `adminUpdateConfig` & `importSave`
+- src/components/AdminPanel.tsx — POPUP-LANE-1 switch, 6-kind zone table, 3 `fontPx` inputs w/ live examples, and reset button inside `AdminSection id="card-popup"`
+- src/i18n/{vi,en}.ts — POPUP-LANE-1 `admin.cardPopupLanes*`, `admin.cardPopupLaneKind.*`, `admin.cardPopupSlot.*`, `admin.cardPopupFont*`, `admin.cardPopupResetDefaults`
+- src/utils/__tests__/cardPopupLane1.test.ts — POPUP-LANE-1 5 unit tests (`getCardPopupLaneKind`, lane-bounded `pickCardPopupEndPoint`, disabled legacy parity, magnitude/crit font size, `resolveCardPopupConfig` monotonic clamp)
+- src/utils/cardPopupQueue.ts — POPUP-LANE-2 `CardPopupFlightDir` (`'out' | 'in'`, default `'out'`), `CARD_POPUP_CENTER_JITTER_PX = 6`, `sanitizeCardPopupFlightDir()`, center-out jitter in `pickCardPopupStartPoint()` & `syncCardPopupQueue()`
+- src/types/game.ts — POPUP-LANE-2 optional `AdminConfig.cardPopupFlightDir`
+- src/components/BattleUnitCard.tsx — POPUP-LANE-2 wires `adminConfig.cardPopupFlightDir` into `cardPopupCfg`
+- src/engine/migration.ts — POPUP-LANE-2 default & sanitizer for `cardPopupFlightDir` without save version bump
+- src/store/useGameStore.ts — POPUP-LANE-2 `sanitizeCardPopupFlightDir()` in `adminUpdateConfig` & `importSave`
+- src/components/AdminPanel.tsx — POPUP-LANE-2 `"Hướng bay của chữ"` 2-option toggle (`'out'`/`'in'`), live example, disabled note under lanes switch
+- src/i18n/{vi,en}.ts — POPUP-LANE-2 `admin.cardPopupFlightDir*` strings
+- src/utils/__tests__/cardPopupLane1.test.ts — POPUP-LANE-2 +3 tests (`out` center jitter, `in` edge start, no-lane/disabled parity & unknown dir fallback)
+- src/types/game.ts — WORLD-CLOCK-UI-2 optional `WorldTimeConfig.{startYear,calendarV2}`
+- src/engine/migration.ts — WORLD-CLOCK-UI-2 `DEFAULT_WORLD_TIME_CONFIG` (`daysPerMonth: 30`, `maxCatchUpDays: 90`, `startYear: 2150`, `calendarV2: true`) & one-time migration in `sanitizeWorldTimeConfig()` (save v16 unchanged)
+- src/utils/worldClockView.ts — WORLD-CLOCK-UI-2 `WorldClockView` (`dayOfMonth`, `hour`, `minute`, `weekdayIndex`, `year`, `monthOfYear`, `worldDaysToNextMonth`), `formatClockDateTime()`, `formatClockCompact()`, `formatWorldDuration()`, `formatNextMonth()`
+- src/components/TopHud.tsx — WORLD-CLOCK-UI-2 `tophud-world-clock` 500ms refresh, 2-line desktop (`formatClockDateTime` + `formatNextMonth`) & compact phone (`formatClockCompact` + `còn Xn Yg`)
+- src/components/MapView.tsx — WORLD-CLOCK-UI-2 `map-month-badge-desktop` (`formatClockDateTime` + `formatNextMonth`), `map-month-badge-phone` (`formatClockCompact` + `formatEta`), 500ms refresh
+- src/components/admin/WorldClockAdminBlock.tsx — WORLD-CLOCK-UI-2 `startYear` field (`admin-world-clock-start-year`) & `formatExampleNumber()` live examples for `daysPerMonth`, `maxCatchUpDays`, `startYear`
+- src/i18n/{vi,en}.ts — WORLD-CLOCK-UI-2 `worldClock.remainingShort`, `admin.worldClock.startYear*`, updated `daysPerMonthEx` / `maxCatchUpDaysEx`
+- src/components/__tests__/worldClockUi2.test.tsx — WORLD-CLOCK-UI-2 5 unit/UI tests (calendar fields, date/duration formatters, nextMonth ETA, migration, TopHud chip desktop/phone)
+- src/utils/cardPopupQueue.ts — POPUP-LANE-3 `pickCardPopupEndPoint()` outer-half + >= 25% half-width travel for `flightDir: 'out'`, `capCardPopupFontToBox()` (<= 45% cardWidth, min 9px) stored in `ActiveCardPopup.fontPx`, `DEFAULT_CARD_POPUP_END_SCALE_PCT = 110`
+- src/components/BattleUnitCard.tsx — POPUP-LANE-3 renders `item.fontPx` w/ `capCardPopupFontToBox()` fallback (no separate large faded bg icon exists)
+- src/index.css — POPUP-LANE-3 `--card-pop-end-scale` fallback updated from `1.25` to `1.1`
+- src/utils/__tests__/cardPopupLane1.test.ts — POPUP-LANE-3 +4 tests (left-lane `'out'` outer-half + >= 25% travel, `'in'` parity, `capCardPopupFontToBox`, default 110% end scale)
+- src/components/__tests__/popupScale.test.tsx — POPUP-LANE-3 updated default `endScalePct` assertions (`110`, `15px -> 17px`)
+- src/types/game.ts — POPUP-FRAME-1 `FrameFxMode`, `FrameFxConfig`, optional `AdminConfig.frameFx`
+- src/engine/migration.ts — POPUP-FRAME-1 `FRAME_FX_MODES`, `DEFAULT_FRAME_FX_CONFIG`, `sanitizeFrameFxMode()`, `sanitizeFrameFxMaxTotal()`, `sanitizeFrameFxConfig()` (save v16 unchanged)
+- src/store/useGameStore.ts — POPUP-FRAME-1 `sanitizeFrameFxConfig()` in `adminUpdateConfig` & `importSave`
+- src/utils/cardPopupQueue.ts — POPUP-FRAME-1 exported `HP_POPUP_RATIO_NORMAL`, `STAT_POPUP_PCT_NORMAL`, extracted `getEarliestExpiryDelayMs()`
+- src/utils/frameFx.ts — POPUP-FRAME-1 `EMPTY_FRAME_FX_POPUPS`, `frameFxSlot()`, `getFrameFxRingTone()`, `isFrameFxSignificant()`, `selectFramePopups()`, `syncFrameFxQueue()`, `buildFrameFxPresetBundle()`, `parseFrameFxPresetBundle()`
+- src/components/BattleUnitFrame.tsx — POPUP-FRAME-1 optional `fxMode` & `fxPopups` props (`'flash'`/`'badges'`/`'nudge'`/`'float'`/`'off'`), memo & layout preserved
+- src/components/BattleScreen.tsx — POPUP-FRAME-1 `useMemo` `selectFramePopups()` map + `fxMode` for medium/large `renderCardUnitFrame`, `overflow-visible` on row boxes for `'float'`
+- src/index.css — POPUP-FRAME-1 `frame-fx-*` runtime keyframes and looping `frame-preview-*` CSS keyframes
+- src/components/admin/FrameFxAdminBlock.tsx — POPUP-FRAME-1 `"Hiệu ứng chiến đấu"` block (medium/large 5-mode grids w/ looping CSS previews, Draft/Apply/Undo, `"Đang dùng"`, `maxTotal` live example, JSON preset export/import)
+- src/components/AdminPanel.tsx — POPUP-FRAME-1 mounted `<AdminSection id="frame-fx">` in `'battle'` tab after `'card-frames'`
+- src/i18n/{vi,en}.ts — POPUP-FRAME-1 `admin.battleSection.frameFx.*` & `admin.frameFx.*` strings
+- src/components/__tests__/frameFxPop1.test.tsx — POPUP-FRAME-1 5 unit/UI tests (`selectFramePopups`, `sanitizeFrameFxConfig`, `BattleUnitFrame` badges/off/memo, Admin draft/apply/undo, JSON preset round-trip & invalid file guard)
+- src/data/adminTheme.json — ADMIN-UX-1 single source of truth for Admin CP tab & group hex colors + `#94a3b8` fallback
+- src/components/admin/adminSectionMeta.ts — ADMIN-UX-1 sanitized theme helpers (`sanitizeAdminThemeColor()`, `resolveAdminTheme()`, `getAdminTabColor()`, `getAdminGroupColor()`), `ADMIN_TAB_META`, `ADMIN_GROUPS`, `ADMIN_SECTION_META`, and `getAdminSectionMeta()` for 61 current + 3 future `<AdminSection>` ids
+- src/components/admin/AdminSection.tsx — ADMIN-UX-1 `--admin-accent` 28px icon chip, group title color, 4px left border, `[&:nth-of-type(even)]:bg-[#131D31]` zebra rows, optional `icon`/`color` overrides preserving all testids & `sessionStorage` key
+- src/components/AdminPanel.tsx — ADMIN-UX-1 tabs array & tab bar wired to `ADMIN_TAB_META` / `getAdminTabColor()` (tab-colored icons, 2px bottom accent bar on inactive, accent border/20% bg/text on active instead of amber)
+- src/components/__tests__/adminUx1.test.tsx — ADMIN-UX-1 4 tests (`AdminPanel` section registry coverage, `AdminSection` icon chip/testids/sessionStorage, invalid hex fallback, active tab accent vs amber)
+- src/components/AdminPanel.tsx — ADMIN-UX-2 moved `active-slots`/`passive-slots`/`skill-tiers` to `skills`, `events` to `campaign`, and 6 shop/card/supply sections to `shop` in final 10-section order (`battle` keeps 23)
+- src/engine/__tests__/priceTablePrice1a.test.tsx — ADMIN-UX-2 switched Admin `price-table` test click from `admin-tab-battle` to `admin-tab-shop`
+- src/components/__tests__/supplyShopUiCs3b.test.tsx — ADMIN-UX-2 switched Admin `supply-shop` test click from `admin-tab-battle` to `admin-tab-shop`
+- src/components/__tests__/e1bEventsUi.test.tsx — ADMIN-UX-2 switched Admin `events` test clicks from `admin-tab-starter` to `admin-tab-campaign`
+- src/components/__tests__/admUi1.test.tsx — ADMIN-UX-2 clicks `admin-tab-${ADMIN_SECTION_META[id].tab}` (w/ `battle` fallback for sections moving in UX-3) before asserting section titles
+- src/components/admin/AdminGroup.tsx — ADMIN-UX-3a group header band (min 32px, group icon chip, uppercase group color title, `"· N mục"` count of `AdminSection` children, accent divider) + isolated children wrapper so zebra restarts per group
+- src/i18n/vi.ts — ADMIN-UX-3a added `admin.tab.display`, `admin.group.count`, and `admin.group.*` labels
+- src/i18n/en.ts — ADMIN-UX-3a added `admin.tab.display`, `admin.group.count`, and `admin.group.*` labels
+- src/components/AdminPanel.tsx — ADMIN-UX-3a added `'display'` tab right after `'battle'` (`frame-fx`, `card-popup`, `card-frames`, `status-defaults`, `log-rounds`), wrapped `system` tab with `<AdminGroup id="tools">` (`cheats`, `live-battle`, `supply-give-test`) + `<AdminGroup id="system">` (`battle` keeps 15, total 61 sections)
+- src/components/__tests__/adminUx3a.test.tsx — ADMIN-UX-3a 3 tests (`display` tab order & 5 sections, `system` group order `tools` then `system`, `AdminGroup` child `AdminSection` count w/ falsy child)
+- src/components/__tests__/admUi1.test.tsx — ADMIN-UX-3a removed `battle` fallback in section-title loop (all sections match `ADMIN_SECTION_META[id].tab`), updated `cheats` test to click `admin-tab-system`
+- src/components/__tests__/popupScale.test.tsx — ADMIN-UX-3a switched `card-popup` test clicks from `admin-tab-battle` to `admin-tab-display`
+- src/components/__tests__/cardFramesF2b2ea.test.tsx — ADMIN-UX-3a switched `card-frames` test clicks from `admin-tab-battle` to `admin-tab-display`
+- src/components/__tests__/logRounds.test.tsx — ADMIN-UX-3a switched `log-rounds` test click from `admin-tab-battle` to `admin-tab-display`
+- src/components/__tests__/frameFxPop1.test.tsx — ADMIN-UX-3a switched `frame-fx` test click from `admin-tab-battle` to `admin-tab-display`
+- src/components/__tests__/statusChipsG4a1.test.tsx — ADMIN-UX-3a switched `status-defaults` test click from `Chiến đấu`/`Battle` to `admin-tab-display`
+- src/engine/__tests__/supplyRewardsGenA.test.tsx — ADMIN-UX-3a keeps `supply-rewards` on `admin-tab-battle` and switches `supply-give-test` check to `admin-tab-system`
+- src/components/AdminPanel.tsx — ADMIN-UX-3b reordered & wrapped `battle` (`battle-rules`/`battle-resources`/`battle-rewards`/`battle-npc`), `shop` (`shop-goods`/`shop-supply`/`shop-cards`), `skills` (`skill-editor`/`skill-slots`), and `campaign` (`world`/`world-bases`) inside `<AdminGroup>`s (61 sections total, content unchanged)
+- src/components/admin/adminSectionMeta.ts — ADMIN-UX-3b reordered `ADMIN_SECTION_META` tab blocks (`shop`, `skills`, `battle`, `display`, `campaign`) to match the canonical `AdminPanel` layout order
+- src/components/__tests__/adminUx3b.test.tsx — ADMIN-UX-3b 2 tests (`battle` 4 groups in order after toolbar w/ counts 5/3/4/3; rendered section order in `battle`/`shop`/`skills`/`campaign` equals `ADMIN_SECTION_META` order)
+- src/components/AdminPanel.tsx — ADMIN-UX-4 split `battle-size` (`battleSizeOverride` + `<BattleSizeAdminBlock>` only), moved enemy level offset to top of `enemy-level`, added `inventory-capacity` (first in `items`), `skill-limits` (in `skills`/`skill-slots`), and `notice-banner` (in `display` after `log-rounds`), total 64 sections
+- src/components/admin/adminSectionMeta.ts — ADMIN-UX-4 placed `inventory-capacity` first under `items` (matching layout order; `skill-limits` & `notice-banner` already in place)
+- src/i18n/vi.ts — ADMIN-UX-4 added `admin.itemsSection.capacity.{title,desc}`, `admin.skillsSection.limits.{title,desc}`, `admin.displaySection.notice.{title,desc}`
+- src/i18n/en.ts — ADMIN-UX-4 added `admin.itemsSection.capacity.{title,desc}`, `admin.skillsSection.limits.{title,desc}`, `admin.displaySection.notice.{title,desc}`
+- src/components/__tests__/admUi1.test.tsx — ADMIN-UX-4 clicks `admin-tab-skills` & opens `admin-section-toggle-skill-limits` for `admin-skill-max-level`
+- src/components/__tests__/adminCapacityAdmCap.test.tsx — ADMIN-UX-4 clicks `admin-tab-items` & opens `admin-section-toggle-inventory-capacity`
+- src/components/__tests__/noticeBannerU2b.test.tsx — ADMIN-UX-4 clicks `admin-tab-display` & opens `admin-section-toggle-notice-banner`
+- src/components/__tests__/adminUx3a.test.tsx — ADMIN-UX-4 updated `display` tab section list to include `notice-banner`
+- src/components/__tests__/adminUx3b.test.tsx — ADMIN-UX-4 updated `skills` tab expected count from 5 to 6 (`skill-limits`)
+- src/components/__tests__/adminUx4.test.tsx — ADMIN-UX-4 2 tests (`battle-size` stripped + level-offset at top of `enemy-level`; moved fields unique & inside collapsed new sections)
+- src/components/admin/adminSectionMeta.ts — ADMIN-UX-5 added `titleKey` & `descKey` (`TranslationKey`) to every `ADMIN_SECTION_META` entry (64 sections)
+- src/utils/adminSearch.ts — ADMIN-UX-5 pure helpers `normalizeVi` & `searchAdminSections` (ranked <= 8 results, all-word match across title/desc)
+- src/components/admin/AdminSection.tsx — ADMIN-UX-5 added `focusSection(id)` / `clearFocus()` (`{id, version}`) to `AdminSectionsProvider` + auto-open/storage/scrollIntoView/1.5s accent ring
+- src/components/admin/AdminSearch.tsx — ADMIN-UX-5 search input (`admin-search-input`, Esc/Enter/clear) + <= 8 accent chips (`admin-search-result-<id>`) + empty state (`admin-search-empty`) keeping local `query`
+- src/i18n/vi.ts — ADMIN-UX-5 added `admin.search.{placeholder,empty,clear}`
+- src/i18n/en.ts — ADMIN-UX-5 added `admin.search.{placeholder,empty,clear}`
+- src/components/AdminPanel.tsx — ADMIN-UX-5 lifted `<AdminSectionsProvider>` to modal root, mounted `<AdminSearch />` directly above `<AdminTabBar />` (`clearFocus()` on tab click)
+- src/components/__tests__/adminUx5.test.tsx — ADMIN-UX-5 3 tests (`normalizeVi`/`searchAdminSections`, cross-tab jump & open on `price-table`, `Escape` clears results)
+- src/types/game.ts — THREAT-1a added `'enemyCount' | 'enemyGear'` to `EventModifierTarget` + `ThreatAlertTier`, `ThreatAlertConfig`, `ThreatConfig` on `AdminConfig.threat`
+- src/data/events.ts — THREAT-1a added `'enemyCount'`/`'enemyGear'` targets & `DEFAULT_EVENT_CAPS` + `SYS_EVENT_ENEMY_REINFORCE_ID` (`sys_enemy_reinforce`) in `SYS_EVENT_TEMPLATES`
+- src/engine/events.ts — THREAT-1a updated `sanitizeEventModifier` (force `'enemy'` + round int for `enemyCount`/`enemyGear`), `sanitizeEventCaps` per-target defaults, and `TARGET_SHORT_LABELS` (`vi`/`en`)
+- src/engine/migration.ts — THREAT-1a added `DEFAULT_THREAT_CONFIG`, `cloneThreatConfig()`, `sanitizeThreatConfig()`, and one-time old-save migration appending `sys_enemy_reinforce`
+- src/engine/frontline.ts — THREAT-1a exported `getSectorFaction()` with no behavior change
+- src/engine/threat.ts — THREAT-1a pure helpers `countCapturedBases()`, `resolveAlertTier()`, `buildAlertEvent()`, `applyEnemyCountBonus()`, `applyEnemyGearBonus()`
+- src/engine/__tests__/eventsE1a.test.tsx — THREAT-1a updated default `SYS_EVENT_TEMPLATES` expectation from 2 to 3 (`sys_enemy_reinforce`)
+- src/engine/__tests__/threat1a.test.ts — THREAT-1a 5 tests (threat sanitizer/caps/modifiers, `resolveAlertTier`, `buildAlertEvent`, `applyEnemyCountBonus`/`applyEnemyGearBonus`, old-save `sys_enemy_reinforce` migration)
+- src/engine/events.ts — THREAT-1b `EventEvalContext` (`battleKind`, optional `baseStates`/`threat`), `getActiveEvents()` appending `buildAlertEvent()`, `getActiveModifiers()` gating `enemyCount`/`enemyGear`, skip/decrement ignoring `sys_threat_alert*`
+- src/engine/combat.ts — THREAT-1b `createInitialBattleState()` passing `eventCtx.battleKind`, applying `applyEnemyCountBonus()` & `applyEnemyGearBonus()`, emitting SYSTEM `log.enemyThreat` (`enemyThreatLog`)
+- src/store/useGameStore.ts — THREAT-1b `finalizeBattleOutcome()` passes `battleKind: battle.kind` to `applyEventModifiersToBattleRewards()`
+- src/types/game.ts — THREAT-1b added `'log.enemyThreat'` to `CombatLogTemplateKey`
+- src/i18n/vi.ts — THREAT-1b added `'log.enemyThreat'`, `'log.enemyThreat.ships'`, `'log.enemyThreat.gear'`
+- src/i18n/en.ts — THREAT-1b added `'log.enemyThreat'`, `'log.enemyThreat.ships'`, `'log.enemyThreat.gear'`
+- src/i18n/index.ts — THREAT-1b `formatCombatLogMessage()` case `'log.enemyThreat'` (omits unchanged ships/gear part)
+- src/utils/combatLogFormat.ts — THREAT-1b `formatStructuredCombatLogEntry()` case `'log.enemyThreat'` (SYSTEM actor)
+- src/engine/__tests__/threat1b.test.ts — THREAT-1b 5 tests (all-off baseline, alert+enemyCount+minPlusOne+override+log, enemyGear +2 incl. boss/override, patrol excluded, reward EXP/CR x1.10 assault vs patrol)
+- src/types/game.ts — LIFE-1a added `BaseLifeConfig` (plus 13 sub-interfaces) and optional `AdminConfig.baseLife`
+- src/engine/baseLifeConfig.ts — LIFE-1a `DEFAULT_BASE_LIFE_CONFIG`, `cloneBaseLifeConfig()`, `sanitizeBaseLifeConfig()` (9 switches off, 5 tiers, 8 sorted bands, economy split repair, `1|3` days)
+- src/engine/migration.ts — LIFE-1a wired `baseLife` into `createDefaultAdminConfig()`, `migrateSaveData()`, and re-exported `baseLifeConfig` helpers (`CURRENT_SAVE_VERSION` stays 16)
+- src/engine/__tests__/life1a.test.ts — LIFE-1a 3 tests (defaults/switches/bands/tiers & old-save migration, economy 80/30/x split repair, `updateEveryDays` 2->1 & band sorting/clamping)
+- src/data/baseTraits.ts — LIFE-1b 20 location traits (`DEFAULT_BASE_TRAITS`), `cloneBaseTraitsTable()`, `sanitizeBaseTraitsTable()`, `rollBaseTraits()` (weight sampling, capitals positive-only)
+- src/data/baseBuildings.ts — LIFE-1b 5 base buildings (`DEFAULT_BASE_BUILDINGS`), `DEFAULT_PREBUILT_BY_TIER`, `sanitizeBaseBuildingCatalog()`, `sanitizePrebuiltByTier()`, `getPrebuiltBuildingsForTier()`
+- src/types/game.ts — LIFE-1b added `BaseLifeTraitDef`, `BaseLifeTraitEffects`, `BaseLifeBuildingDef`, `BaseLifeBuildingEffects`, `BaseLifePrebuiltByTier` onto `BaseLifeTraitsConfig` / `BaseLifeBuildingsConfig`
+- src/engine/baseLifeConfig.ts — LIFE-1b wired `traits.table` and `buildings.catalog`/`prebuiltByTier` into `DEFAULT_BASE_LIFE_CONFIG`, `cloneBaseLifeConfig()`, `sanitizeBaseLifeConfig()`
+- src/engine/baseModifiers.ts — LIFE-1b pure `getBaseModifiers()` summing tier row + gated traits + staffed-share (`min(1, staffAvailable/staffNeeded)`) buildings (`BaseModifiers`)
+- docs/design/WORLD-LIFE.md — LIFE-1b 1-page summary of PHẦN 1 base-life rules + V1.2 later backlog
+- src/engine/__tests__/life1b.test.ts — LIFE-1b 3 tests (seeded `rollBaseTraits` capital positives & maxPerBase, `getBaseModifiers` trait + half-staffed building + prebuilt, `switches.traits` false)
+- src/types/game.ts — LIFE-2 added `BaseLifeState`, `BaseLifeGarrisonState`, `BaseLifeBuildingState`, `WorldNewsEntry`, `WorldNewsKind`, optional `BaseRuntimeState.life`, `PilotAccount.nationFund`, `PilotAccount.worldNews`
+- src/engine/baseLife.ts — LIFE-2 base-life daily engine (`initBaseLife()`, `runLifeUpdate()`, `advanceBaseLifeToDay()`, `getSecurityBand()`, `applySecurityJump()`, `sanitizeBaseLifeState()`, `sanitizeWorldNews()`)
+- src/engine/migration.ts — LIFE-2 preserved/sanitized optional `BaseRuntimeState.life`, `PilotAccount.nationFund`, `PilotAccount.worldNews` in `migrateSaveData()` (`CURRENT_SAVE_VERSION` stays 16)
+- src/store/useGameStore.ts — LIFE-2 wired `advanceBaseLifeToDay()` into `tickWorldClock()` and post-battle `finalizeBattleOutcome()` `pendingDays` flush (single `set()`)
+- src/i18n/vi.ts + src/i18n/en.ts — LIFE-2 added `worldNews.security_band`, `worldNews.pop_milestone`, `worldNews.supply_low`
+- src/engine/__tests__/life2.test.ts — LIFE-2 5 tests (all switches off no-op, init/traits/migration, pop/supply/garrison/news, security score/bands/jump, maxCatchUpDays & lastSimDay)
+- src/engine/baseClashes.ts — LIFE-3 living front engine (`getFrontierPairs()`, `computeClashChancePct()`, `computeRaidCap()`, `computeSideAutoPower()`, `registerChiVienAutoPowerProvider()`, `resolveClashesForDay()`)
+- src/types/game.ts — LIFE-3 added optional `BaseRuntimeState.raidDeadlineDay`
+- src/engine/migration.ts — LIFE-3 preserved/sanitized optional `BaseRuntimeState.raidDeadlineDay` (`CURRENT_SAVE_VERSION` stays 16)
+- src/engine/mapWorld.ts — LIFE-3 added `RaidStrikeResult.musterDaysLeft`, gated monthly raid scheduling & `raidDeadlineDay` countdown in `advanceCampaignMonth()` when `switches.clashes` is ON, cleared `raidDeadlineDay` on defend win in `applyBattleBaseConsequences()`
+- src/engine/baseLife.ts — LIFE-3 wired `resolveClashesForDay()` into `runLifeUpdate()` & `advanceBaseLifeToDay()` returning capped `raidNotices`
+- src/store/useGameStore.ts — LIFE-3 wired `wonDefend` jump on defend clear-raid, passed `baseLife` to `advanceCampaignMonth()`, merged `raidNotices` into single `set()` in `tickWorldClock()` / `finalizeBattleOutcome()`
+- src/components/MapView.tsx + src/i18n/{vi,en}.ts — LIFE-3 rendered `musterDaysLeft` incoming raid toast in existing `lastRaidNotice` banner (`map.raidNoticeIncoming`, `worldNews.raid_*`, `worldNews.skirmish_*`)
+- src/engine/__tests__/life3.test.ts — LIFE-3 5 tests (tension < min, skirmishesPerUpdate/raidCap/toast cap, skirmish loser -1 garrison/shield, raid expiry auto-resolve & migration, clashes off/on monthly raid gating)
+- src/engine/chiVien.ts — LIFE-4 chi viện & post-battle garrison engine (`computeChiVienChancePct()`, `getChiVienCandidates()`, `rollChiVienForBattle()`, `computeChiVienAutoPower()` registered via `registerChiVienAutoPowerProvider()`, `applyPostBattleGarrisonConsequences()`)
+- src/types/game.ts — LIFE-4 added optional `CombatUnit.garrisonFrom`, `BattleChiVienEntry`, `BattleLifeInfo`, and optional `BattleState.lifeInfo`
+- src/engine/combat.ts — LIFE-4 applied security band effects (allySize, enemy count/GEAR, skipped on override, RNG order preserved), defend garrison & chi viện tagged extra allies (clamped to ceiling), and `BattleState.lifeInfo` in `createInitialBattleState()`
+- src/store/useGameStore.ts — LIFE-4 wired `applyPostBattleGarrisonConsequences()` into `finalizeBattleOutcome()` (dead/damaged garrison, repair fund deduction, `lostBattle`/`wonDefend` jump, capped garrison news)
+- src/components/PrestageDialog.tsx — LIFE-4 added `lifeInfoLine` (`data-testid="prestage-info-life"`) rendering security band/score, defend garrison, and chi viện arrivals when `battle.lifeInfo` exists
+- src/i18n/vi.ts + src/i18n/en.ts — LIFE-4 added `worldNews.garrison_battle`, `prestage.lifeStatus`, `prestage.lifeGarrison`, `prestage.lifeChiVien`, `prestage.lifeChiVienArrived`, `prestage.lifeChiVienMissed`
+- src/engine/__tests__/life4.test.ts — LIFE-4 5 tests (switches off identical battle, `nguy_hiem_cao` allies -2 & enemies +50%/GEAR +2, defend garrison cap/tag, chi viện chance & seeded kịp/không kịp, post-battle lost dead vs won damaged+fund)
+- src/engine/baseEconomy.ts — LIFE-5 base economy engine (`computeBaseLifeMonthlyCredits()`, `computeMonthlyIncomeSplit()`, `computeBaseMonthlyUpkeep()`, `applyMonthlyBaseEconomy()`, `tryAutoRefillBaseGarrison()`, `getBasePeopleUsed()`, `getBaseFreePeople()`, `recruitBaseGarrison()`, `hireBaseSupport()`, `buyBaseSupply()`, `transferCommanderCreditsToNation()`)
+- src/engine/mapWorld.ts — LIFE-5 wired `applyMonthlyBaseEconomy()` into `advanceCampaignMonth()` when `switches.economy` is ON, adding `baseFundEarned`/`nationFundEarned`/`commanderCreditsEarned`/`upkeepPaid`/`subsidyPaid`/`desertedSectorIds` to `MonthAdvanceSummary` (OFF unchanged)
+- src/engine/baseLife.ts — LIFE-5 wired `tryAutoRefillBaseGarrison()` into `runLifeUpdate()` after repairs
+- src/store/useGameStore.ts — LIFE-5 added `recruitGarrison()`, `hireSupport()`, `buyBaseSupply()` (named to avoid colliding with existing Supply Shop `buySupply`), and `transferCommanderToNation()` actions
+- src/i18n/vi.ts + src/i18n/en.ts — LIFE-5 added `worldNews.garrison_desertion`
+- src/engine/__tests__/life5.test.ts — LIFE-5 5 tests (economy off identical, 70/25/5 split + pop scaling, upkeep/subsidy/desertion + news, auto-refill interval/cap/fund/crew, manual commander recruit/support/supply/transfer)
+- src/engine/baseBuildingsEngine.ts — LIFE-6 buildings engine (`canBuild()`, `startBaseBuild()`, `cancelBaseBuild()` 50% refund to original payer, `completeFinishedBuildingsForLife()`, `getEffectiveBaseTier()`, `getStaffUsage()`)
+- src/types/game.ts — LIFE-6 added optional `BaseLifeBuildingState.buildPayer`/`buildCost` and `BaseLifeState.buildsStarted`
+- src/engine/baseModifiers.ts — LIFE-6 `BaseLifeModifierInput` accepts optional `garrison`/`support` to subtract gear crew from `pop` when `staffAvailable` is omitted
+- src/engine/baseLife.ts — LIFE-6 preserved `buildsStarted`/`buildPayer`/`buildCost` in `sanitizeBaseLifeState()`/`sanitizeBuildingStates()` and called `completeFinishedBuildingsForLife()` in `runLifeUpdate()` (`'building'` news)
+- src/engine/chiVien.ts + src/engine/combat.ts — LIFE-6 updated `getChiVienCandidates()` and defend garrison level in `createInitialBattleState()` to use `effectiveTier`
+- src/store/useGameStore.ts + src/i18n/{vi,en}.ts — LIFE-6 added `startBuild()`, `cancelBuild()` store actions and `worldNews.building_done`
+- src/engine/__tests__/life6.test.ts — LIFE-6 4 tests (slot/tier/one-at-a-time/payer/cancel refund, first-2 build discount 15d vs 3rd 30d, completion + Mở rộng căn cứ effectiveTier, half staff = half effect)
+- src/components/warehouse/CardVoucherPanel.tsx — POLISH-1 shared Cards, Vouchers (`useAutoVoucherPref`), Buff Cards (w/ active buff replace dialog), Medals, EXP overflow confirm `BottomSheet`, and persisted collapsible groups (`dreamAce.bagGroups.v1`) used by `WarehouseView` & `GearView`
+- src/components/GearView.tsx + src/components/WarehouseView.tsx + src/types/game.ts + src/engine/inventory.ts + src/components/GameIcons.tsx + src/i18n/{vi,en}.ts — POLISH-1 Hòm đồ capacity `N / CAP` bar, title-line notice tags, 3 consumable filter chips (`supplies`/`chests`/`cards`), grouped 44px rows, and shared `CardVoucherPanel`
+- src/components/MapView.tsx + src/utils/worldClockView.ts + src/data/balance.ts — POLISH-1 removed MapView world clock badges, updated `formatClockDateTime()` (`HH:MM Chiều, Thứ Ba 01/01/1000`), and `DEFAULT_ENRAGE_CONFIG` (`20/25/30`, every `1`, max `100`)
+- src/components/__tests__/gearBagPolish1.test.tsx — POLISH-1 4 GearView/CardVoucherPanel tests (capacity bar colours, 3 consumable chips, default-open `dreamAce.bagGroups.v1` persistence, collapse-all & EXP overflow wording)
+- src/data/pilotPersonas.ts — CHAR-1 12 v1 pilot persona sheets (`PILOT_PERSONAS`, `PERSONA_STAT_ORDER`, `ROLE_CATEGORY_LABEL`, `ROLE_CATEGORY_COLOR`)
+- src/engine/pilotLibrary.ts — CHAR-1 CDN pilot library loader (`loadChannel()`, `resolveRelease()`, `loadLibrary()`, `loadChapter()`, `loadPilotLibrary()`, `imageUrl()`, `getContentSourceChoice()`, `setContentSourceChoice()`, `readPilotLibrarySnapshot()`, `writePilotLibrarySnapshot()`, `clearPilotLibraryMemoryCache()`, `usePilotLibrary()`)
+- src/engine/__tests__/pilotLibraryChar1.test.ts — CHAR-1 5 tests (raw->jsDelivr fallback, preview history tag lookup, VERIFIED-only `imageUrl` + thumbnail fallback, snapshot `stale: true` fallback, 12-pilot 6-stat check)
+- src/components/library/LibraryView.tsx — CHAR-2 Library ("Thư viện") 3-column desktop Pilot screen (left 316px/76px searchable role-filtered list, center blurred-backdrop viewer + zoom + arrows + card thumb strip, right 500px/76px detail panel, loading/error/stale states, <1024px list->detail fallback)
+- src/components/library/PilotOverviewTab.tsx — CHAR-2 Pilot Overview tab (specialties, bio/quote, 6-bar 2-column Persona sheet, traits, character info table)
+- src/types/game.ts + src/components/SidebarNav.tsx + src/components/HangarScreen.tsx + src/i18n/{vi,en}.ts — CHAR-2 added `BaseTab` `'library'`, `BookOpen` nav item, 7-col 360px mobile bottom bar, `HangarScreen` switch, and `library.*` translations
+- src/components/__tests__/libraryChar2.test.tsx — CHAR-2 4 tests (sidebar "Thư viện" navigation, role filter + search, desktop collapse rails, 6 persona stat bars)
+- src/components/library/FullscreenViewer.tsx — LIB-VIEW-1 full-window image overlay (blurred backdrop, 01/N counter + pilot + category, Esc/Đóng, ←/→, auto-scrolling 44x56 card strip)
+- src/store/useGameStore.ts + src/App.tsx + src/components/HangarScreen.tsx — LIB-VIEW-1 transient `libraryWideView` / `setLibraryWideView()` hiding `TopHud` & `SidebarNav` with auto-reset on tab/screen exit
+- src/engine/pilotLibrary.ts + src/components/library/LibraryView.tsx + src/i18n/{vi,en}.ts — LIB-VIEW-1 `normalizePilotGender()`, `sortPilotsFemaleFirst()` shared female-first ordering, `square -> card -> full` `onError` thumb fallback chain, `"Xem rộng"`/`"Thoát xem rộng"` controls, and double-click/button fullscreen trigger
+- src/components/__tests__/libView1.test.tsx — LIB-VIEW-1 6 tests (wide view toggle + Esc restore, `square -> card -> full -> code` fallback, female-first sort order, female default pilot selection, fullscreen ←/→ nav, Esc close preserving image)
+- src/engine/pilotLibrary.ts — CHAR-3 `STORY_PROGRESS_STORAGE_KEY`, `getStoryEditorialBadge()`, `getPilotStoryProgress()`, `savePilotStoryProgress()`, `stories/index.json` `.items`/`.emptyState`, chapter `wordCount`/`readingTimeMinutes`, and `sceneTitle`/`caption` block parsing
+- src/components/library/PilotThumbImage.tsx — CHAR-3 shared `PilotThumbImage` & `getImageThumbFallbackUrls()`/`getPilotThumbFallbackUrls()` (`square -> card -> full` `onError` chain)
+- src/components/library/PilotStoryTab.tsx — CHAR-3 `"Câu chuyện · N"` tab (`"Đọc tiếp · Chương k"`/`"Bắt đầu đọc"`, chapter list, word/min counts, `PROVISIONAL`/`APPROVED`/other badges, `emptyState`)
+- src/components/library/StoryReader.tsx — CHAR-3 full-screen overlay (`loadChapter`, A-/A+, 720px body, `heading`/`paragraph`/`scene` without `<img>`, prev/next, Esc, `dreamAce.storyProgress.v1` scroll/chapter persistence)
+- src/components/library/PilotGalleryTab.tsx + src/components/library/LibraryView.tsx + src/i18n/{vi,en}.ts — CHAR-3 `"Ảnh · N"` category chips + 3-col 3:4 grid selecting center stage image & reusing `PilotThumbImage`
+- src/components/__tests__/libraryChar3.test.tsx — CHAR-3 4 tests (status badge mapping, reader heading/paragraph/scene w/o img, progress save + `"Đọc tiếp"` + emptyState, gallery click + fallback chain)
+- src/components/library/FullscreenViewer.tsx + src/components/library/LibraryView.tsx + src/i18n/{vi,en}.ts — CHAR-4 extended fullscreen viewer (`<callsign> · <role>`, wheel/pinch/button zoom 100..400% + drag pan + double-click/tap fit<->real, `clampViewerZoom`/`computeRealSizeZoomPct`, slideshow `3/6/10/15s` + progress bar, `createShuffleBag`/`drawFromShuffleBag`, Pilots & Info non-autohide drawers, 3s idle chrome hide, `Esc` panel-first close, `dreamAce.viewerPrefs.v1`)
+- src/components/__tests__/libraryChar4.test.tsx — CHAR-4 5 tests (shuffle bag non-repeating full cycle, 3/6/10/15s interval cycle + persistence, Esc panel-first close, pilot filter playlist counts, zoom 100..400 clamp)
+- src/components/library/LibraryView.tsx + src/components/library/{PilotStoryTab,PilotGalleryTab,StoryReader}.tsx — CHAR-5 `<1024px` 1-page-scroll phone/tablet layout (`2-col` 3:4 ~132px thumb grid w/ name+class row1, full-name, role; single-row `>=44px` role chips; detail `45vh` swipe+dots+tap stage, 3 `sticky top-0` tabs reusing Overview/Story/Gallery/StoryReader; desktop-only `"Xem rộng"` & collapse)
+- src/components/library/FullscreenViewer.tsx — CHAR-5 mobile 2-row `>=44px` player bar (`hidden sm:inline` secondary labels on `<640px`), preserved pinch/drag/double-tap, and full-width bottom-sheet `Pilots` & `Info` panels on `<768px`
+- src/components/__tests__/libraryChar5.test.tsx — CHAR-5 3 tests (360px 2-col card w/ name+class row1 & desktop-only wide btn, card->detail->fullscreen->back, sticky tabs switch)
+- src/components/admin/ContentSourceAdminBlock.tsx + src/components/AdminPanel.tsx + src/components/admin/adminSectionMeta.ts + src/i18n/{vi,en}.ts — CHAR-6 collapsed `contentSource` AdminSection under System ("Hệ thống") & search meta (`auto`/`preview`/`tag` channels history select, active release info + stale badge, check updates, apply + live example)
+- src/engine/pilotLibrary.ts — CHAR-6 added `subscribePilotLibraryReload()` and `triggerPilotLibraryReload()` so `usePilotLibrary()` clears memory cache and reloads open `LibraryView` on apply
+- src/components/__tests__/contentSourceAdmin.test.tsx — CHAR-6 3 tests (default auto + search meta, tag apply + reload signal, check updates new tag message)
+- src/data/characterRoster.json + src/data/characterRoster.ts — CHAR-7a 44 non-pilot characters (20 `vss_manager`, 4 `enemy_leader`, 20 `enemy_manager`), `ROSTER`, `RosterCharacter`, `RosterGroup`, `DOMAIN_LABEL`, `DOMAIN_COLOR`, `GROUP_LABEL`, `ENEMY_ACCENT`, `getRosterGroup()`, `getRosterById()`, `getMirror()`
+- src/engine/pilotLibrary.ts — CHAR-7a extended `loadLibrary()` with `roster[]` (`RosterLibraryEntry[]` from `galleries/index.json`) and `counts.rosterImages` while keeping `pilots` unchanged
+- src/engine/__tests__/characterRosterChar7a.test.ts — CHAR-7a 4 tests (44-char counts/stats/buffs, `mirrorOf` + `getMirror()`, roster gallery sorted/VERIFIED vs `[]`, pilots unchanged)
+- src/components/library/RosterOverviewTab.tsx — CHAR-7b non-pilot `"Hồ sơ"` tab (`RosterOverviewTab`: VSS/enemy managers w/ all `buffs[]`, conditional `weakness`, 5 full-name stat bars, vi hire/salary, `"Đối xứng"`/`"Đối thủ bên địch"` mirror link; enemy leaders w/ doctrine & term line)
+- src/components/library/LibraryView.tsx + src/components/library/{PilotThumbImage,PilotGalleryTab}.tsx + src/i18n/{vi,en}.ts — CHAR-7b sub-tabs (`12`/`20`/`24`), sideways mobile sub-tab scroll, `"Trưởng căn cứ"` domain filter & `"Phe địch"` group filter w/ `ENEMY_ACCENT`, neutral silhouette + `"Sắp có ảnh"` / `"Ảnh sẽ sớm được cập nhật"` w/o `<img>`
+- src/components/library/FullscreenViewer.tsx — CHAR-7b `"Nhân vật (n)"`, 4 grouped sections w/ `"Chọn cả nhóm"`, 0-image characters hidden, `code`/`NAME`/`title` top-left pill, `dreamAce.viewerPrefs.v2` w/ v1 migration
+- src/components/__tests__/libraryChar7b.test.tsx — CHAR-7b 5 tests (sub-tab counts `12`/`20`/`24`, domain filter + `m05-dahlia` 3 buffs, `"Đối xứng"` mirror link, 0-image placeholder w/o `<img>`, viewer group checkbox playlist counts)
+- src/components/admin/BaseLifeAdminBlocks.tsx — LIFE-10a 5 Admin blocks (`BaseLifeSwitchesBlock`, `BaseLifeTiersBlock`, `BaseLifePopulationBlock`, `BaseLifeSecurityBlock`, `BaseLifeClashesBlock`) w/ dynamic Vietnamese live examples, `overflow-x-auto` tables, and per-section reset via `sanitizeBaseLifeConfig()`
+- src/components/AdminPanel.tsx — LIFE-10a added `'baselife'` tab (`"Căn cứ"`) right after `'campaign'` with 4 `<AdminGroup>`s and 5 collapsed `<AdminSection>`s
+- src/data/adminTheme.json + src/components/admin/adminSectionMeta.ts + src/i18n/{vi,en}.ts — LIFE-10a added `'baselife'` tab (`Castle`, `#2dd4bf`), 4 `baselife-*` groups, and 5 `ADMIN_SECTION_META` entries + bilingual labels (`"An ninh"`, `"Dân cư"`, etc.)
+- src/components/__tests__/life10a.test.tsx — LIFE-10a 3 tests (4 groups + 5 collapsed sections + Admin search, switch toggle + reset persistence, band 3 `min` re-sort keeping 8 rows)
+- src/store/useGameStore.ts — LIFE-9 added transient `openBaseScreenId` and `openBaseScreen()` (auto-cleared on `setScreen`, `setActiveTab !== 'map'`, `openWarPointShop`)
+- src/components/MapView.tsx — LIFE-9 gated UI (`baseLifeMapMemo`, `registerBaseScreen()`, `isBaseScreenRegistered()`, `resolveNodeSecurityScore()`, `getTensionLineColor()`, briefing chip/stats/enter button, `map-node-security-ring-*`, collapsible `map-intel-block`, `map-tension-toggle` / `map-tension-lane-*`)
+- src/i18n/{vi,en}.ts — LIFE-9 added `map.life.*` bilingual strings (chip, mini-stats, intel block, frontier pairs, skirmish lines, tension toggle)
+- src/components/__tests__/life9.test.tsx — LIFE-9 4 tests (switches-off guard + chip/enemy capital, allied mini-stats + registered button gate, collapsed 5-pair/20-news intel + tap select, tension lane colors + visible security rings)
+- src/components/admin/BaseLifeAdminBlocks.tsx — LIFE-10b added 6 blocks (`BaseLifeGarrisonBlock`, `BaseLifeChiVienBlock`, `BaseLifeSupplyBlock`, `BaseLifeEconomyBlock` w/ sum=100 guard, `BaseLifeBuildingsBlock` w/ dynamic build-time example + catalog + prebuiltByTier, `BaseLifeTraitsBlock` w/ 20-row traits + add/remove + `OptionalNumberInput`) + per-section reset
+- src/components/AdminPanel.tsx + src/components/admin/adminSectionMeta.ts + src/data/adminTheme.json + src/i18n/{vi,en}.ts — LIFE-10b added 3 groups (`baselife-garrison`, `baselife-economy`, `baselife-buildings`) and 6 collapsed `AdminSection`s + `ADMIN_SECTION_META` + bilingual strings
+- src/components/__tests__/life10b.test.tsx — LIFE-10b 3 tests (search + split!=100 blocks save, dynamic build-time live example + reset, 20 traits + add row persists after `sanitizeBaseLifeConfig`)
+- src/utils/worldNewsFormat.ts — LIFE-7a extracted shared `formatWorldNewsEntry()` helper reused by `MapView` and `BaseOverviewTab`
+- src/components/MapView.tsx — LIFE-7a delegated `formatIntelNewsText` to `formatWorldNewsEntry()`
+- src/components/base/BaseScreen.tsx — LIFE-7a full-screen allied base overlay (`BaseScreen`, `registerBaseScreen(true)`, Esc & `"← Bản đồ"` close, 1/2-line header w/ tier stars + trait tooltip + security chip, `BASE_SCREEN_TABS` config array, auto-close guards)
+- src/components/base/BaseOverviewTab.tsx — LIFE-7a `"Tổng quan"` tab (`BaseOverviewTab`, `computeProjectedDailyPopGrowthPct()`, Khiên/HP/An ninh/Tiếp tế bars, `Dân` projection, `Quỹ căn cứ` + split, 5 base-filtered `worldNews` items, 1-col phone scroll)
+- src/App.tsx + src/i18n/{vi,en}.ts — LIFE-7a mounted `<BaseScreen />` inside `ErrorBoundary` in `AppShell` and added `baseScreen.*` bilingual strings
+- src/components/__tests__/life7a.test.tsx — LIFE-7a 3 tests (map button open + Esc/back + non-allied/map-leave guards, header stars/traits/tooltip/security/single tab, overview bars/pop/fund/5 news lines)
+- src/types/game.ts + src/engine/baseLife.ts + src/engine/baseEconomy.ts — LIFE-7b added optional `BaseLifeState.autoRefill`, preserved in `sanitizeBaseLifeState()`, and honored per-base override in `tryAutoRefillBaseGarrison()`
+- src/store/useGameStore.ts + src/i18n/{vi,en}.ts — LIFE-7b added `setBaseAutoRefill()` store action and `baseScreen.tab.forces` / `baseScreen.forces.*` bilingual strings
+- src/components/base/BaseForcesTab.tsx + src/components/base/BaseScreen.tsx — LIFE-7b `"Quân"` tab (`BaseForcesTab`, `RosterSlotList`, `BASE_SCREEN_TABS` entry: garrison slots w/ class pool & repair duration, recruit/hire/supply buttons for `base`/`commander`, disabled reasons, one-line result, `doanh_trai >= 1` support gate, per-base `autoRefill` switch)
+- src/components/__tests__/life7b.test.tsx — LIFE-7b 3 tests (slot states + repair days + `doanh_trai` gate, disabled reasons + `autoRefill` override, config prices + payer/amount store calls + one-line results)
+- src/components/base/BaseBuildingsTab.tsx + src/components/base/BaseScreen.tsx — LIFE-7c `"Công trình"` tab (`BaseBuildingsTab`, `BASE_SCREEN_TABS`, `getStaffUsage`/`getEffectiveBaseTier`/`canBuild`: built/in-progress/empty slot cards, `Có sẵn` tag, `formatWorldDuration` progress + `cancelBuild` 50% refund, `"+ Xây"` filtered modal w/ `base`/`commander` payers, one-line results, `switches.buildings` gate)
+- src/i18n/{vi,en}.ts — LIFE-7c added `baseScreen.tab.buildings` and `baseScreen.buildings.*` bilingual labels, reasons, and effect strings
+- src/components/__tests__/life7c.test.tsx — LIFE-7c 3 tests (tier/capital filtering + switch-off gate, starting build progress duration, 50% refund cancel to original payer & slot free)
+- src/types/game.ts + src/engine/{baseLife,baseMissions}.ts — LIFE-8a added `BaseMission`/`BaseMissionKind` + optional `BaseLifeState.{missions,intelUntil}` (`sanitizeBaseLifeState`), 5-day offers (`refreshBaseMissionsForDay` hooked in `runLifeUpdate` when `switches.missions` ON), `registerMissionBattleSourceProvider('mission')`, `applyMissionBattleWin()`, `scoutMissionAtBase()`
+- src/engine/frontline.ts + src/store/useGameStore.ts + src/utils/worldNewsFormat.ts + src/i18n/{vi,en}.ts — LIFE-8a added `mission` `BattleOption` in `getBattleOptions()`, wired `applyMissionBattleWin` in `finalizeBattleOutcome`, store action `doScoutMission()`, `case 'mission'` news format + `worldNews.mission_*` keys
+- src/engine/__tests__/life8a.test.ts — LIFE-8a 4 tests (5-day offer cadence/cap & OFF 0-RNG, patrol win/loss & provider/options, escort supply + pursuit hostile debuff, scouting intelUntil/fund/news/errors)
+- src/components/base/BaseMissionsTab.tsx — LIFE-8b `"Nhiệm vụ"` tab (`BaseMissionsTab`: sorted cards 1/2-col, count `/3`, empty guidance, `tuan_tra`/`ho_tong`/`trinh_sat`/`truy_quet` effects + CR/WP + `formatWorldDuration` expiry, `"Xuất kích"` `startBattle` + `openBaseScreen(null)`, `"Thực hiện"` `doScoutMission` + disabled fund reason & 1-line result)
+- src/components/base/BaseScreen.tsx — LIFE-8b added `'missions'` tab to `BaseScreenTabId` & `BASE_SCREEN_TABS` gated by `baseLifeCfg.switches.missions`
+- src/components/MapView.tsx — LIFE-8b added `intelUntil` to `baseLifeMapMemo.nodeVisuals` & muted `map-briefing-intel-line` on non-allied bases when `switches.missions` ON & `intelUntil >= today`
+- src/i18n/{vi,en}.ts + src/components/__tests__/life8b.test.tsx — LIFE-8b `baseScreen.tab.missions`, `baseScreen.missions.*`, `map.life.intelHostileLine`, and 3 UI tests
+- src/components/admin/ThreatAdminBlock.tsx — THREAT-1c Admin `"Cảnh giác & sức mạnh địch"` (`ThreatAdminBlock`: `enemyCountEnabled`/`enemyGearEnabled`/`alert.enabled` switches, live `countCapturedBases`/`resolveAlertTier` status, <=10 auto-sorted `tiers` table w/ `applyEnemyCountBonus` 6-ship live example & 360px `overflow-x-auto`, caps/min+1/rewardShare/kinds, `sanitizeThreatConfig` reset)
+- src/components/admin/adminSectionMeta.ts + src/components/AdminPanel.tsx — THREAT-1c added `ADMIN_SECTION_META.threat` (`ShieldAlert`, `tab:'campaign'`, `group:'world'`) and collapsed `<AdminSection id="threat">` right after `'events'`
+- src/components/admin/EventsAdminBlock.tsx + src/engine/events.ts + src/utils/eventUi.ts + src/i18n/{vi,en}.ts — THREAT-1c locked `enemyCount`/`enemyGear` side to `'enemy'` + `"cấp"` label + amber OFF-switch warning, added `formatEventModifierPhrase()` (`"+2 cấp GEAR địch"`, `"+20% tàu địch"`) shared across HUD/toast/logs/preview
+- src/components/__tests__/{threat1c,adminUx3b}.test.tsx — THREAT-1c added 4 UI/format tests (`threat1c.test.tsx`) & updated `adminUx3b.test.tsx` `campaign: 9`
+- src/types/game.ts — NAT-1a added `AdminConfig.nation?: NationConfig` and `Nation*Config` interfaces
+- src/engine/nationConfig.ts — NAT-1a added `DEFAULT_NATION_CONFIG`, `cloneNationConfig()`, `sanitizeNationConfig()` (all 8 switches OFF, 5-tier seats, HR/inbox/withdraw/policies/council/enemy rules)
+- src/engine/migration.ts — NAT-1a wired `cloneNationConfig`/`DEFAULT_NATION_CONFIG`/`sanitizeNationConfig` into `createDefaultAdminConfig()` and `migrateSaveData()` (`CURRENT_SAVE_VERSION` = 16)
+- docs/design/NATION.md — NAT-1a 1-page design doc covering PHẦN 3 (managers, HR, inbox, withdraw, policies, council), PHẦN 4 (enemy leaders/doctrines/terms, mirror managers, intel fog), and PHẦN 2 later
+- src/engine/__tests__/nat1a.test.ts — NAT-1a 3 unit tests (defaults & AdminConfig wiring, weights 70/40/x -> 100 & bounds repair, bad risk fallback & unknown effect key retention)
+- src/engine/baseEffects.ts — NAT-1b effect key registry (`EFFECT_KEYS`: 32 `'active'` + 11 `'later'` PHẦN 2 keys) and pure helpers (`getManagerEffectRows()`, `sumEffectRows()`, `isEffectActive()`, `formatEffectRow()`, `getEffectKeyMeta()`)
+- src/data/managerEffects.ts — NAT-1b `DEFAULT_MANAGER_EFFECTS` table for `M01`–`M20` and `cloneManagerEffectsTable()`
+- src/types/game.ts — NAT-1b added optional `NationConfig.managerEffects` (`Record<string, NationPolicyEffect[]>`)
+- src/engine/nationConfig.ts — NAT-1b wired `DEFAULT_NATION_CONFIG.managerEffects`, `cloneNationConfig()`, and `sanitizeManagerEffectRows()` into `sanitizeNationConfig()`
+- src/engine/__tests__/nat1b.test.ts — NAT-1b 3 tests (`M01` rows & formatting, `e01-garrick` mirror resolution & sanitizer validation, `sumEffectRows` `pirateMult` multiply + max + `later` split)
+- src/types/game.ts — NAT-2 added `'managers'` `WorldNewsKind`, `ManagerStatus`, `ManagerStateEntry`, `PilotManagersState`, `ManagerAction*`, and optional `PilotAccount.managers`
+- src/engine/managers.ts — NAT-2 world managers engine (`sanitizePilotManagers`, `getBaseManagerSeats`, `getBaseManagers`, `refreshManagerCandidates`, `applyHireManager`/`Assign`/`Recall`/`Dismiss`/`SetManagerLock`/`SetManagersAuto`, `processManagerTransferArrivals`, `computeBaseManagerNeeds`, `getManagerFit`, `computeMonthlyManagerSalaryTotal`, `runMonthlyManagersTick`)
+- src/engine/migration.ts — NAT-2 preserved optional `PilotAccount.managers` via `sanitizePilotManagers()` (`CURRENT_SAVE_VERSION` = 16)
+- src/engine/baseLife.ts — NAT-2 added `'managers'` to `VALID_NEWS_KINDS` and `processManagerTransferArrivals()` hook inside `advanceBaseLifeToDay()`
+- src/engine/baseEconomy.ts — NAT-2 re-exported `computeMonthlyManagerSalaryTotal()` from `./managers`
+- src/engine/mapWorld.ts — NAT-2 wired `runMonthlyManagersTick()` into `advanceCampaignMonth()` gated by `nation.switches.managers || hr`
+- src/store/useGameStore.ts — NAT-2 added `hireManager`, `assignManager`, `recallManager`, `dismissManager`, `setManagerLock`, `setManagersAuto`, `adminConfig.nation` update sanitizer, and clock/month tick `nation` wiring
+- src/utils/worldNewsFormat.ts — NAT-2 formatted `manager_salary`, `manager_unpaid_leave`, and `manager_base_lost_recall` world news lines
+- src/i18n/vi.ts — NAT-2 added Vietnamese `worldNews.manager_*` strings
+- src/i18n/en.ts — NAT-2 added English `worldNews.manager_*` strings
+- src/engine/__tests__/nat2.test.ts — NAT-2 5 tests (switches OFF unchanged, hire/migration/dismiss, assign/transfer/arrival/lock/recall, salary/unpaid-leave/base-lost recall, greedy auto-assign/fit/locked guard)
+- src/types/game.ts — NAT-3a added `BaseEffectRow` and optional `BaseLifeState.effectRows?`
+- src/engine/baseEffects.ts — NAT-3a added `registerBaseEffectProvider()`, `unregisterBaseEffectProvider()`, `sanitizeBaseEffectRows()`, `refreshBaseEffects()`, and `getBaseEffectBreakdown()`
+- src/engine/baseModifiers.ts — NAT-3a added `BaseLifeModifierInput.effects?`, `BaseModifiers.extra`, and summed active effect row aggregation in `getBaseModifiers()`
+- src/engine/managers.ts — NAT-3a registered `managerBaseEffectProvider` (`src: 'manager:Mxx'`) and passed `effects: life.effectRows` in `computeBaseManagerNeeds()`
+- src/engine/baseLife.ts — NAT-3a sanitized `effectRows` in `sanitizeBaseLifeState()`, called `refreshBaseEffects()` at end of `advanceBaseLifeToDay()`, and passed `effects` to `getBaseModifiers()`
+- src/engine/mapWorld.ts — NAT-3a called `refreshBaseEffects()` after month tick in `advanceCampaignMonth()`
+- src/store/useGameStore.ts — NAT-3a called `refreshBaseEffects()` after all 6 manager actions and fallback transfer-arrival ticks
+- src/engine/baseEconomy.ts — NAT-3a passed `effects: life.effectRows` at all 3 `getBaseModifiers()` call sites
+- src/engine/baseClashes.ts — NAT-3a passed `effects: life.effectRows` in `computeSideAutoPower()`
+- src/engine/baseBuildingsEngine.ts — NAT-3a passed `effects: life.effectRows` in `getEffectiveBaseTier()`
+- src/engine/chiVien.ts — NAT-3a passed `effects: life.effectRows` at all 3 `getBaseModifiers()` call sites
+- src/engine/combat.ts — NAT-3a passed `effects: sectorLifeForBattle.effectRows` at both `getBaseModifiers()` call sites
+- src/components/base/BaseScreen.tsx — NAT-3a passed `effects: life.effectRows` to `getBaseModifiers()`
+- src/components/base/BaseForcesTab.tsx — NAT-3a passed `effects: life.effectRows` to `getBaseModifiers()`
+- src/components/base/BaseOverviewTab.tsx — NAT-3a passed `effects: life.effectRows` to `getBaseModifiers()`
+- src/components/MapView.tsx — NAT-3a passed `effects: life.effectRows` to `getBaseModifiers()`
+- src/engine/__tests__/nat3a.test.ts — NAT-3a 4 tests (no rows identical, M06 +10 incomePct/extra/migration/breakdown, switches.managers OFF no rows, refresh removes rows on leave)
+- src/engine/baseSiege.ts — NAT-3b wired `siegeHpMaxPct` (`getBaseSiegeMax`/`getBaseSiege`), `siegeDamageTakenPct` (`applySiegeDamage`/`getBaseSiegeDamageTakenPct`), and `siegeShieldRegenPct` (`getBaseSiegeShieldRegenPct`/`computeIdleSiegeShieldRegenGain`)
+- src/engine/baseEconomy.ts — NAT-3b wired `garrisonCapPct` (`getBaseGarrisonCap`), `garrisonUpkeepPct` (`computeBaseMonthlyUpkeep`), `recruitCostPct` (`getEffectiveRecruitCost`), `supplyCostPct` (`getEffectiveSupplyBundleCost`), `supplyCapPlus` (`getBaseSupplyCap`/`buyBaseSupply`), and `baseSharePlusPct` (`computeMonthlyIncomeSplit`)
+- src/engine/baseBuildingsEngine.ts — NAT-3b wired `buildCostPct` and `buildTimePct` (post-discount, min 1 day) in `canBuild()`
+- src/engine/baseLife.ts — NAT-3b wired `supplyCapPlus` (clamp `0..100+v` in `sanitizeBaseLifeState()` & `runLifeUpdate()`) and `deathPct` in `runLifeUpdate()`
+- src/engine/chiVien.ts — NAT-3b wired `garrisonCapPct` in `getChiVienCandidates()` and `garrisonRepairPct` (min 1 day) in `applyPostBattleGarrisonConsequences()`
+- src/engine/baseClashes.ts — NAT-3b passed `getBaseSiegeDamageTakenPct()` & `cfg` into raid/skirmish `applySiegeDamage()` calls
+- src/engine/mapWorld.ts — NAT-3b wired `computeIdleSiegeShieldRegenGain()` (`siegeShieldRegenPct`) and `getBaseSiegeDamageTakenPct()` into `advanceCampaignMonth()` & `applyBattleBaseConsequences()`
+- src/engine/migration.ts — NAT-3b passed `getBaseSiegeHpMaxPct(cleanLife)` into `getBaseSiegeMax()` when sanitizing saved `siegeHp`
+- src/engine/__tests__/nat3b.test.ts — NAT-3b 5 tests covering siege damage/HP/regen, garrison cap/repair, upkeep/recruit/supply/death, build time/cost, and income split + zero-row identity
+- src/engine/baseClashes.ts — NAT-3c wired `pairTensionPct` (`getFrontierPairs`/`resolveClashesForDay`), `raidChancePct` (`computeClashChancePct`/`resolveClashesForDay`), and `raidWarnDaysPlus` (`resolveClashesForDay` `musterDays`) via `getClashExtraEffects()`
+- src/engine/baseLife.ts — NAT-3c wired `securityCalmPct` & `securityDeltaPerUpdate` (`computeOwnerThreatDelta`) and `securityOffset` (`resolveVssSecurityScore` owner view, allied/hostile) from `mods.extra`
+- src/engine/frontline.ts — NAT-3c wired `intelRangePlus` (`computeIntelExtendedVisibleSet`, `isVisible`, `visibleNodeIds` 1+v hops) and `revealHidden` (`getRevealedHiddenNodeIds`, `isHiddenIntelRevealed`)
+- src/components/MapView.tsx — NAT-3c cleared `hiddenFromIntel` for hostile nodes covered by `getRevealedHiddenNodeIds(pilot)`
+- src/engine/__tests__/nat3c.test.ts — NAT-3c 5 tests covering `pairTensionPct`, `raidChancePct`, `raidWarnDaysPlus`, `securityCalmPct`/`securityDeltaPerUpdate`/`securityOffset` (allied & hostile), `intelRangePlus`/`revealHidden`, and zero-row RNG identity
+- src/data/adminTheme.json — NAT-10a added `nation` (`#818cf8`) tab color and `nation-switches` / `nation-managers` group colors
+- src/components/admin/adminSectionMeta.ts — NAT-10a added `nation` tab (`Landmark`), `nation-switches` / `nation-managers` groups, and `nation-switches` / `nation-hr` / `nation-manager-effects` meta entries
+- src/components/admin/NationAdminBlocks.tsx — NAT-10a implemented `NationSwitchesBlock`, `NationHrBlock`, and `NationManagerEffectsBlock` writing via `sanitizeNationConfig()` + per-section resets
+- src/components/AdminPanel.tsx — NAT-10a added `nation` tab ("Quốc gia") after `baselife` with `nation-switches` and `nation-managers` `AdminGroup`s
+- src/i18n/vi.ts + src/i18n/en.ts — NAT-10a added `admin.tab.nation`, `admin.group.nation-*`, `admin.nationSection.*`, and `admin.nation.*` strings
+- src/components/__tests__/nat10a.test.tsx — NAT-10a 3 tests covering tab/groups/search, switches toggle+reset, HR plain Vietnamese examples, and M06 `incomePct` persistence
+
+
+
+
+
+
+- src/types/game.ts — CMD-1a added `'command'` to `BaseTab`
+- src/components/SidebarNav.tsx — CMD-1a added `isCommandTabVisible()` gating `"Bộ chỉ huy"` (`Landmark`) item between `map` and `library` in desktop list and mobile bar
+- src/components/HangarScreen.tsx — CMD-1a renders `<CommandView />` when `activeTab === 'command'`
+- src/components/command/CommandView.tsx — CMD-1a shell `"Bộ chỉ huy VSS"` with `COMMAND_TABS` registry (`overview`, `bases`, `log`) and local subtab state
+- src/components/command/BaseLinkChip.tsx — CMD-1a `BaseLinkChip` (security band `colorHex` border, `setActiveTab('map')` + `selectSector(id)`, disabled tooltip `"Chưa thấy căn cứ này"` when `!isVisible`) and `NewsLineWithBaseChips`
+- src/components/command/CommandOverviewTab.tsx — CMD-1a overview banner, `nationFund` + `computeMonthlyIncomeSplit()`, allied/raid/manager-seat/salary counts, and latest 10 `worldNews` with `"Xem tất cả"`
+- src/components/command/CommandBasesTab.tsx — CMD-1a allied bases sorted by `score` descending (table + phone cards, non-clickable rows, `BaseLinkChip` names)
+- src/components/command/CommandLogTab.tsx — CMD-1a newest-first capped `worldNews` list with `matchesCommandLogFilter()` chips (`Tất cả` / `Tập kích` / `Xung đột` / `Nhiệm vụ`)
+- src/i18n/vi.ts + src/i18n/en.ts — CMD-1a added `sidebar.command` and `command.*` strings
+- src/components/__tests__/cmd1a.test.tsx — CMD-1a 5 tests covering sidebar switch gate, overview numbers, bases sorting, `BaseLinkChip` map navigation/visibility, and Nhật ký order/filters
+- src/engine/nationConfig.ts — CMD-1b updated `DEFAULT_NATION_CONFIG.managers.candidatesPerMonth` default from `3` to `6`
+- src/components/library/PilotThumbImage.tsx — CMD-1b added `useRosterThumbLookup()` reading cached/loaded `rosterImages` URLs with silhouette fallback
+- src/components/command/CommandView.tsx — CMD-1b added `'staff'` ("Nhân sự") to `COMMAND_TABS` gated by `adminConfig.nation.switches.managers`
+- src/components/command/CommandStaffTab.tsx — CMD-1b implemented `CommandStaffTab` (auto-assign toggle, Active/Reserve/Candidates pools, 5 full-name stat bars, LATER effect tags, payer selector, allied base assignment picker sorted by fit, action/disabled reasons)
+- src/components/base/BaseOverviewTab.tsx — CMD-1b added `base-overview-manager-line` showing mini portrait, manager name/title/first effect (up to 3 on capital) or deputy fallback when `switches.managers` is ON
+- src/i18n/vi.ts + src/i18n/en.ts — CMD-1b added `command.tab.staff`, `command.staff.*`, and `baseScreen.overview.manager*` strings
+- src/components/__tests__/cmd1b.test.tsx — CMD-1b 4 tests covering Staff tab gating/groups/fallback, LATER marker, hire/assign actions & reasons, and BaseOverviewTab manager line
+
+- src/types/game.ts — NAT-4 added optional `nationInbox`, `nationWithdraw`, `nationLedger` on `PilotAccount` and exported inbox/withdraw/ledger/action result types
+- src/engine/nationInbox.ts — NAT-4 new module implementing `createInboxItem`, `resolveInboxItem`, `expireInbox`, `registerInboxKindHandler`, `applySubsidyInboxHandler`, `applyWithdrawNationToCommander`, `appendNationLedger`, and save sanitizers
+- src/engine/baseEconomy.ts — NAT-4 added hybrid subsidy (`switches.subsidyInbox`) in `applyMonthlyBaseEconomy`, deferred desertion via `pendingSubsidyItems`, and `income`/`subsidy_auto`/`deposit` ledger entries
+- src/engine/managers.ts — NAT-4 appended `hire` and `salary` entries to `pilot.nationLedger` in `applyHireManager` and `runMonthlyManagersTick`
+- src/engine/baseLife.ts — NAT-4 hooked daily `expireInbox()` into `advanceBaseLifeToDay()`
+- src/engine/mapWorld.ts — NAT-4 wired `nationCfg` into `applyMonthlyBaseEconomy()`, created subsidy inbox items, appended ledger entries, and recorded `nationWithdraw` month-start fund snapshot
+- src/engine/migration.ts — NAT-4 preserved and sanitized `nationInbox`, `nationWithdraw`, `nationLedger` in `migrateSaveData` while keeping `CURRENT_SAVE_VERSION = 16`
+- src/store/useGameStore.ts — NAT-4 added `resolveInboxItem` and `withdrawNationToCommander` actions and passed `adminConfig.nation` to `transferCommanderCreditsToNation`
+- src/engine/__tests__/nat4.test.ts — NAT-4 5 tests covering auto-subsidy & switches-OFF identity, over-cap inbox & deferred desertion, safe timeout council partial, danger expiry, and 3%/cap withdraw + ledger + v16 migration
+- src/components/command/CommandFundTab.tsx — CMD-2 Nation Fund tab (`summarizeLastMonthLedger`, deposit/withdraw forms, `getNationWithdrawRemainingLimit` line, WP note, capped 20-line newest-first `BaseLinkChip` ledger)
+- src/components/command/CommandInboxTab.tsx — CMD-2 Nation Inbox tab (open cards with risk chips, `formatWorldDuration` deadline, 4 `dispatchInboxDecision` buttons + failure reason, collapsed closed list, opens `BaseSituationDialog` on base chip)
+- src/components/command/BaseSituationDialog.tsx — CMD-2 modal (`BaseSituationDialog`, `dispatchInboxDecision`, economy/security/raid+frontier tension/manager sections, 4 closing decision buttons + `"Xem trên bản đồ"`)
+- src/components/command/CommandView.tsx — CMD-2 added `'fund'` (`economy` switch) and `'inbox'` (`subsidyInbox || council` switches) tabs in `COMMAND_TABS` plus red open-item badge
+- src/components/SidebarNav.tsx — CMD-2 added red `openInboxCount` badge on desktop and mobile `"Bộ chỉ huy"` buttons (hidden when switches OFF or 0)
+- src/i18n/vi.ts + src/i18n/en.ts — CMD-2 added `command.tab.fund`, `command.tab.inbox`, `command.fund.*`, `command.inbox.*`, and `command.dialog.*` strings
+- src/components/__tests__/cmd2.test.tsx — CMD-2 5 UI/store tests covering withdraw limit text, deposit/withdraw actions, inbox cards & 4 decisions, red badge counts, and BaseSituationDialog
+- src/types/game.ts — NAT-5 added `'policy'` to `WorldNewsKind`, optional `nationPolicies` on `PilotAccount`, and exported `PilotNationPoliciesState`, `CouncilPolicyPayload`, `PolicyActionReason`, `PolicyActionResult`
+- src/engine/nationPolicies.ts — NAT-5 new module implementing `sanitizePilotNationPolicies`, `policyBaseEffectProvider` (`registerBaseEffectProvider('policy')`), `computeAutoPolicyPicks`, `runMonthlyPoliciesTick` (auto pick + council votes), `applyCouncilPolicyInboxHandler` (`registerInboxKindHandler('council_policy')`), `applySetPolicySlot`, and `applySetPolicySlotAuto`
+- src/engine/baseLife.ts — NAT-5 added `'policy'` to `VALID_NEWS_KINDS`
+- src/engine/mapWorld.ts — NAT-5 wired `runMonthlyPoliciesTick` into `advanceCampaignMonth` before `refreshBaseEffects` when `switches.policies` is ON
+- src/engine/migration.ts — NAT-5 preserved and sanitized `pilot.nationPolicies` via `sanitizePilotNationPolicies` while keeping `CURRENT_SAVE_VERSION = 16`
+- src/store/useGameStore.ts — NAT-5 added `setPolicySlot` and `setPolicySlotAuto` actions calling `refreshBaseEffects`
+- src/utils/worldNewsFormat.ts + src/i18n/vi.ts + src/i18n/en.ts — NAT-5 formatted `'policy'` worldNews (`Chính sách mới: {name} (hội đồng {votesFor}/{votesAgainst})`, commander, auto, cleared)
+- src/engine/__tests__/nat5.test.ts — NAT-5 5 tests covering switch OFF/unknown skip, 2-raid auto-pick Tổng động viên, manual slot lock, council timeout majority + news, and commander veto
+- src/components/command/CommandPolicyTab.tsx — CMD-3 Bộ chỉ huy `"Chính sách"` tab (active slot cards `"Chính sách áp dụng 1/2"` w/ `Tự động`/`Anh chọn`/`Trống`/`Trả về tự động`, policy catalog w/ first-empty apply or `"Thay chính sách nào?"` replace dialog, and `council`-gated proposal card w/ votes, voters via `getRosterById`, `[Phủ quyết]`/`[Ủng hộ]`, next month)
+- src/components/command/CommandView.tsx — CMD-3 registered `'policy'` tab in `COMMAND_TABS` (`switches.policies || switches.council`) and rendered `<CommandPolicyTab />`
+- src/i18n/vi.ts + src/i18n/en.ts — CMD-3 added `command.tab.policy` and `command.policy.*` strings
+- src/components/__tests__/cmd3.test.tsx — CMD-3 3 UI tests covering active policy cards & switch-OFF hiding, `[Áp dụng]` empty-slot vs replace dialog, and council proposal card votes & `[Phủ quyết]`/`[Ủng hộ]` actions
+- src/engine/enemyFaction.ts — FOE-1a new module: `resolveEnemyFactionName`, `initEnemyFactionState`, `sanitizePilotEnemyFaction`, `doctrineBaseEffectProvider` (`registerBaseEffectProvider('doctrine')`), `computeApprovalScore`, `computeFactionApprovals`, and `runMonthlyEnemyFactionTick` (12-month terms, re-election/replacement/max_terms, Lòng dân, news, `refreshBaseEffects`)
+- src/engine/mapGenerator.ts + src/data/maps.ts — FOE-1a added optional `enemyFactionName`/`enemyNamePool` to `GenerateMapPackOptions` and preserved `enemyFactionName`/`worldSeed` in `validateMapPackDetailed`
+- src/components/admin/WorldGenAdminBlock.tsx — FOE-1a added `"Tên phe địch"` field + 🎲 roll button + live example line inside WorldGen
+- src/types/game.ts + src/engine/{baseLife,mapWorld,migration}.ts + src/store/useGameStore.ts + src/utils/worldNewsFormat.ts + src/i18n/{vi,en}.ts + docs/design/NATION.md — FOE-1a added `PilotEnemyFactionState`, `'enemy_leader'` news kind/formatting, save-v16 migration roll-once, world apply init, month-tick hook, and PHẦN 2 calm proxy note
+- src/engine/__tests__/foe1a.test.ts — FOE-1a 5 tests covering seeded/custom faction name & old-save roll, switch-OFF parity, Seraphine doctrine on HOSTILE bases only, re-election/replacement/maxTerms, and Lòng dân 62 formula
+- src/engine/enemyFaction.ts — FOE-1b added `sanitizePilotEnemyManagers`, `getHostileBaseManagers`, `getHostileBaseManagerSeats`, `releaseEnemyManagersOnCapture`, `syncEnemyManagers`, `enemyManagerBaseEffectProvider` (`registerBaseEffectProvider('enemyManagers')`), and pure intel helpers `getEnemyIntelLevel`, `getEnemyLeaderIntel`, `describeIntel`
+- src/engine/managers.ts — FOE-1b exported `getBaseTierForManagerSeats` & `computeRawManagerFit`, and added `ownerFaction?: 'allied' | 'hostile'` param to `computeBaseManagerNeeds` (allied unchanged)
+- src/types/game.ts + src/engine/{mapWorld,baseLife,migration}.ts + src/store/useGameStore.ts + src/utils/worldNewsFormat.ts + src/i18n/{vi,en}.ts — FOE-1b added optional `PilotAccount.enemyManagers`, month-tick & raid-flip sync, battle-capture release + `enemy_manager_withdraw` news, save-v16 migration, and world/map pack init
+- src/engine/__tests__/foe1b.test.ts — FOE-1b 4 tests covering hostile seating & seatsByTier cap, capture release & next-tick free-pool refill, getEnemyIntelLevel 0-3 + describeIntel, and switch-OFF parity
+- src/components/command/CommandIntelTab.tsx — FOE-2 new component: `CommandIntelTab` (`Tình báo` tab: enemy faction header, live fog `EnemyLeaderCard` + `"Lịch sử Chấp chính"` when `intel >= 1`, known hostile bases `intel >= 1` w/ fog managers & scout countdown) and shared `EnemyLeaderCard` (`0..3` live fog, crimson `ENEMY_ACCENT`)
+- src/components/command/CommandOverviewTab.tsx — FOE-2 added side-by-side/stacked VSS `"Tổng chỉ huy"` + `approvalVss` card and `EnemyLeaderCard` gated by `switches.enemyLeaders`
+- src/components/command/CommandView.tsx — FOE-2 registered `'intel'` (`Tình báo`) in `COMMAND_TABS` gated by `switches.enemyLeaders || switches.enemyManagers`
+- src/components/MapView.tsx — FOE-2 added `map-briefing-manager-line` (`Gideon Hale · Thủ thành` / `Phó quan` when `switches.managers`) and `map-briefing-enemy-manager-line` (live `getEnemyIntelLevel` fog + optional 1 effect line when `switches.enemyManagers`)
+- src/i18n/vi.ts + src/i18n/en.ts — FOE-2 added `command.tab.intel`, `command.overview.*` leader keys, `command.intel.*`, and `map.briefing.manager*` strings
+- src/components/__tests__/foe2.test.tsx — FOE-2 4 UI tests covering enemy leader card across intel 0/1/3 & fog drop, `Tình báo` tab filtering & history, Map briefing allied/hostile manager lines, and Lòng dân level 3 gating
+- src/components/admin/NationAdminBlocks.tsx — NAT-10b added `EffectRowsEditor`, `NationInboxAutoBlock`, `NationRiskBlock`, `NationWithdrawBlock`, `NationPoliciesBlock`, `NationCouncilBlock`, `NationEnemyBlock` (weights=100 save guard + namePool>=1), `NationEnemyDoctrinesBlock`
+- src/components/AdminPanel.tsx — NAT-10b mounted `nation-inbox`, `nation-policies`, and `nation-enemy` `<AdminGroup>`s with 7 collapsed `<AdminSection>`s under `tab === 'nation'`
+- src/components/admin/adminSectionMeta.ts + src/data/adminTheme.json — NAT-10b registered `nation-inbox`, `nation-policies`, `nation-enemy` group colors/meta and 7 section entries for Admin search
+- src/i18n/vi.ts + src/i18n/en.ts — NAT-10b added `admin.group.nation-*`, `admin.nationSection.*`, and `admin.nation.*` part-2 keys & live Vietnamese/English examples
+- src/components/__tests__/nat10b.test.tsx — NAT-10b 3 UI tests covering search/live-examples/risk persistence, weights!=100 save block, and enemy namePool add + min-1 enforcement
+- src/types/game.ts — PREP-3 added optional `enemyBagHintLevel?: number` and `enemyBagCountLevel?: number` to `PrestageConfig`
+- src/engine/prestage.ts — PREP-3 added `MIN/MAX_PRESTAGE_INTEL_LEVEL`, defaults `2`/`3` in `DEFAULT_PRESTAGE_CONFIG` + `sanitizePrestageConfig`, `countEnemySupplyUses`, and `isDebuffType` formatting in `formatPrestageBuffChip`
+- src/engine/enemyFaction.ts — PREP-3 added `getBattleEnemyIntel(pilot, sectorId, kind)` returning `getEnemyIntelLevel` for hostile/raid-source bases else `2`
+- src/components/PrestageDialog.tsx — PREP-3 always displays enemy statuses (`buildPrestageSummary(..., 'enemy', true)`, rose buff / emerald debuff chips via `isDebuffType`, removed `(ẩn)`), plus enemy supply bag intel strip & `"Tình báo cấp N"` chip
+- src/components/AdminPanel.tsx — PREP-3 added `admin-prestage-enemy-bag-hint-level-*` & `admin-prestage-enemy-bag-count-level-*` (`0..4`) w/ live Vietnamese example banners under Battle -> Turn phase & Pre-stage
+- src/i18n/vi.ts + src/i18n/en.ts — PREP-3 added `admin.prestageEnemyBag*`, `admin.fieldDesc.prestageEnemyBag*`, `prestage.enemyBag*`, and `prestage.enemyIntelLevelChip`
+- src/components/__tests__/prep3.test.tsx — PREP-3 4 tests covering visible rose/emerald enemy status chips in list & grouped views without `(ẩn)`, supply bag intel gating (`1`/`2`/`3`/`4=never`) without item types, `getBattleEnemyIntel` for defend/patrol, and AdminPanel config controls
+- src/data/balance.ts — SKILL-CAP-1 removed `skillMaxLevelHardCap`, set `MAX_SKILL_MAX_LEVEL = 999999999`, sanitized `computeLidarDetectCount` & exported `getClampedFluxSkillLevel`, and capped `getSkillUpgradeBaseCostForTargetLevel`/`getSkillPurchaseCost` at `Number.MAX_SAFE_INTEGER`
+- src/engine/migration.ts — SKILL-CAP-1 updated learned-skill clamp comment to `MAX_SKILL_MAX_LEVEL` (no ceiling of 20; stored levels preserved when cap drops)
+- src/engine/skills.ts — SKILL-CAP-1 guarded `getSkillWpLearnOrUpgradeCost` against `Infinity` overflow (`Number.MAX_SAFE_INTEGER` cap)
+- src/components/AdminPanel.tsx — SKILL-CAP-1 updated `admin-skill-max-level` (`max={MAX_SKILL_MAX_LEVEL}` = 999999999) and live example `"Cấp tối đa {max}: kỹ năng học tới Lv.{max}"` without exponential max-level cost call
+- src/i18n/vi.ts + src/i18n/en.ts — SKILL-CAP-1 updated `admin.skillMaxLevel` (removed `(1–20)`) and `admin.skillMaxLevelExample`
+- src/engine/__tests__/skillcap1.test.ts — SKILL-CAP-1 3 tests covering `sanitizeSkillMaxLevel`, Lv 60 migration preservation across cap 100/5, and O(1) finite `computeLidarDetectCount`/`getClampedFluxSkillLevel`/cost helpers
+- src/types/game.ts — BATTLE-FUND-a added `BaseLifeBattleMonthState`, `PilotWpExchangeState`, `BattleFundSummary`, `NationBattleFundConfig`, `NationWpExchangeConfig`, optional `life.fundWp`/`battleMonth`, `pilot.nationWp`/`wpExchange`, `BattleSummary.baseFund`, `NationLedgerEntry.currency?: 'wp'`, and kinds `'battle_tax' | 'wp_exchange' | 'merchant'`
+- src/engine/nationConfig.ts — BATTLE-FUND-a added `switches.battleFund`/`wpExchange` (default `false`), `battleFund` & `wpExchange` defaults, cloning, and sanitizer (percents 0..100, numbers >= 0)
+- src/engine/baseLife.ts + src/engine/migration.ts — BATTLE-FUND-a preserved and sanitized optional `life.fundWp`, `life.battleMonth`, `pilot.nationWp`, and `pilot.wpExchange` while keeping `CURRENT_SAVE_VERSION = 16`
+- src/engine/nationInbox.ts — BATTLE-FUND-a added `'battle_tax' | 'wp_exchange' | 'merchant'` to `VALID_LEDGER_KINDS`, preserved `currency?: 'wp'`, and merged same-day+kind+currency `battle_tax` entries in `appendNationLedger`
+- src/engine/combat.ts — BATTLE-FUND-a added `fullVictoryWp = Math.round(fullWpRaw)` to `calculateBattleRewards` (existing fields unchanged)
+- src/engine/mapWorld.ts — BATTLE-FUND-a preserved existing `curBase.life` on freshly captured bases in `applyBattleBaseConsequences`
+- src/engine/battleFund.ts — BATTLE-FUND-a new module: `getBattleFundReceiver` (allied sector else allied neighbour by highest tier -> baseLevel -> id) and `applyBattleFund` (won non-retreated payout split to base CR/WP & nation tax, monthly caps, `battle_tax` ledger)
+- src/store/useGameStore.ts — BATTLE-FUND-a wired `applyBattleFund` into `finalizeBattleOutcome` right after `applyBattleBaseConsequences` and attached `BattleSummary.baseFund`
+- src/i18n/vi.ts + src/i18n/en.ts — BATTLE-FUND-a added `admin.nation.switches.{battleFund,wpExchange}` and `command.fund.kind.{battle_tax,wp_exchange,merchant}`
+- src/engine/__tests__/bfunda.test.ts — BATTLE-FUND-a 5 tests covering switch-off/defeat/retreat & `fullVictoryWp`, defend 35% + 70/30 split & same-day ledger merge + v16 migration, hostile neighbour tier receiver, capture payout, and 500 WP monthly cap
+- src/types/game.ts — BATTLE-FUND-b added `WpExchangeReason`, `WpExchangeStatus`, `WpExchangeResult`
+- src/engine/battleFund.ts — BATTLE-FUND-b added `getBaseWpExchangeCap`, `getWpExchangeStatus`, and one-way `applyExchangeNationWp` (CR+WP `'wp_exchange'` ledger entries)
+- src/store/useGameStore.ts — BATTLE-FUND-b added `exchangeNationWp` action next to `withdrawNationToCommander`
+- src/engine/baseEconomy.ts — BATTLE-FUND-b added `wpExchange` auto-cover of upkeep deficit in `applyMonthlyBaseEconomy` (excess CR stays in `life.fund`, emits `'economy'` `wp_autocover` news)
+- src/engine/mapWorld.ts — BATTLE-FUND-b passed `workingPilot.campaignMonth`/`wpExchange` to `applyMonthlyBaseEconomy` and persisted updated `wpExchange`
+- src/utils/worldNewsFormat.ts — BATTLE-FUND-b formatted `params.type === 'wp_autocover'` inside `case 'economy'`
+- src/i18n/vi.ts — BATTLE-FUND-b added `worldNews.wp_autocover`
+- src/i18n/en.ts — BATTLE-FUND-b added `worldNews.wp_autocover`
+- src/engine/__tests__/bfundb.test.ts — BATTLE-FUND-b 4 tests covering fixture cap sum, `exchangeNationWp` clamps/reset/ledger, deficit auto-cover before subsidy, and switch-OFF parity
+- src/types/game.ts — BATTLE-FUND-fix replaced `NationBattleFundKindShare` with `{ crMin, crMax, wpMin, wpMax }` and added `totalCapRatio` to `NationWpExchangeConfig`
+- src/engine/nationConfig.ts — BATTLE-FUND-fix updated `shareByKind` min~max defaults/sanitizer (ignoring old `crPct`/`wpPct`), set `capCrPerBaseMonth`/`capWpPerBaseMonth` to `0`, and updated `wpExchange` defaults (`10000/100/500`, `300000/1000/10000`, `totalCapRatio: 1.0`)
+- src/engine/battleFund.ts — BATTLE-FUND-fix added optional `rng` to `applyBattleFund` for per-battle min~max share rolls and applied `totalCapRatio` inside `getWpExchangeStatus`
+- src/store/useGameStore.ts — BATTLE-FUND-fix passed `Math.random` to `applyBattleFund` inside `finalizeBattleOutcome`
+- src/engine/battleSize.ts — BATTLE-FUND-fix raised `DEFAULT_REWARD_SOFT_CAP_UNITS` from `16` to `50`
+- src/engine/combat.ts — BATTLE-FUND-fix updated `calculateBattleRewards` comment to `(default 50)`
+- src/engine/baseEconomy.ts — BATTLE-FUND-fix removed WP exchange cap checks and `pilot.wpExchange` tracking from `applyMonthlyBaseEconomy` auto-cover (keeping `'wp_autocover'` news)
+- src/engine/mapWorld.ts — BATTLE-FUND-fix updated `applyMonthlyBaseEconomy` call in `advanceCampaignMonth` to match removed `wpExchange` cap args/result
+- src/engine/__tests__/bfunda.test.ts — BATTLE-FUND-fix updated hard-coded default share expectation literals from `35%`/`20%` to `100%`/`30%`
+- src/engine/__tests__/bfundb.test.ts — BATTLE-FUND-fix updated hard-coded default WP exchange cap literals, `totalCapRatio: 1`, and uncapped auto-cover expectations
+- src/engine/__tests__/battleSizeF2b1.test.tsx — BATTLE-FUND-fix updated explicit `rewSoft16` test arg from `DEFAULT_REWARD_SOFT_CAP_UNITS` to `16`
+- src/engine/__tests__/bfundfix.test.ts — BATTLE-FUND-fix 5 tests covering min~max RNG shares + reversed/old sanitization, cap `0` uncapped month, soft cap `50`, `wpExchange` default numbers + `totalCapRatio: 2`, and uncapped auto-cover leaving `pilot.wpExchange` untouched
+- src/components/command/CommandFundTab.tsx — BATTLE-FUND-c added nation WP balance line, memoized `"Đổi WP → CR"` draining bar/rate hint/input/button/exhausted & error states (`exchangeNationWp`), and `'wp'` unit formatting in ledger rows
+- src/components/base/BaseOverviewTab.tsx — BATTLE-FUND-c added `life.fundWp` display inside `base-overview-fund` and current-month `life.battleMonth` summary line (`base-overview-battle-month`)
+- src/components/BattleResultDialog.tsx — BATTLE-FUND-c added `summary.baseFund` victory line (`battle-result-base-fund`) next to `supplyDrop` with sector display name, optional `capped` suffix, and `sectorId: null` nation-only text
+- src/i18n/vi.ts — BATTLE-FUND-c added `command.fund.wpBalanceLine`, `command.fund.wpExchange.*`, `command.fund.reason.{no_wp,bad_amount,cap_reached}`, `baseScreen.overview.{fundAmountWithWp,battleMonthLine}`, and `summary.baseFund*`
+- src/i18n/en.ts — BATTLE-FUND-c added English strings matching all new BATTLE-FUND-c keys in `vi.ts`
+- src/components/__tests__/bfundc.test.tsx — BATTLE-FUND-c 4 UI tests covering `CommandFundTab` WP exchange bar colors/width/ledger, exhausted cap 0 state, `[Đổi]` store call & `no_wp` reason, `BaseOverviewTab` WP/month lines, and `BattleResultDialog` `baseFund` cases
+- src/engine/nationConfig.ts — BATTLE-FUND-d defaulted `switches.battleFund` & `switches.wpExchange` to `true` and preserved missing->`true` while explicit `false` stays `false` in `sanitizeNationConfig`
+- src/data/adminTheme.json — BATTLE-FUND-d added `"nation-fund": "#34d399"` to `groups`
+- src/components/admin/adminSectionMeta.ts — BATTLE-FUND-d added `'nation-fund'` group and `'nation-battle-fund'` / `'nation-wp-exchange'` entries in `ADMIN_GROUP_META` & `ADMIN_SECTION_META`
+- src/components/admin/NationAdminBlocks.tsx — BATTLE-FUND-d added `battleFund` & `wpExchange` (plus economy hint) to `NationSwitchesBlock` and exported `NationBattleFundBlock` & `NationWpExchangeBlock` with overflow-safe tables, live examples, `battle-size` focus jump, and resets
+- src/components/AdminPanel.tsx — BATTLE-FUND-d mounted `<AdminGroup id="nation-fund">` with `<AdminSection id="nation-battle-fund">` and `<AdminSection id="nation-wp-exchange">` in the Nation tab
+- src/i18n/vi.ts — BATTLE-FUND-d added Vietnamese strings for `admin.group.nation-fund`, `admin.nation.switches.{battleFund,wpExchange,battleFundNeedsEconomy}`, `admin.nationSection.{battleFund,wpExchange}`, and `admin.nation.{battleFund,wpExchange}.*`
+- src/i18n/en.ts — BATTLE-FUND-d added matching English strings for all new BATTLE-FUND-d admin keys
+- src/engine/__tests__/nat1a.test.ts — BATTLE-FUND-d updated default switch loop assertion so `battleFund`/`wpExchange` expect `true` while the other 8 expect `false`
+- src/engine/__tests__/bfundb.test.ts — BATTLE-FUND-d explicitly set `wpExchange = false` in test 4 switch-OFF parity fixture
+- src/components/__tests__/bfundd.test.tsx — BATTLE-FUND-d 4 Admin UI tests covering switch defaults/explicit-false/toggle, search + min/max share swap + live sample + jump to `battle-size`, uncapped caps + reset, and `totalCapRatio` live example update
+- src/components/library/LibraryView.tsx — GALLERY-1 added detail-view auto-slide toggle/interval (`library-autoslide-toggle`/`library-autoslide-interval`), timer reset & fullscreen pause/resume, and removed bottom category/thumb strip in favor of full-height `object-contain` stage
+- src/components/library/PilotGalleryTab.tsx — GALLERY-1 changed gallery thumbs to `aspect-[4/5]` with active amber ring and `scrollIntoView({ behavior: 'smooth', block: 'nearest' })` tracking `activeAssetId`
+- src/components/library/FullscreenViewer.tsx — GALLERY-1 replaced idle auto-hide & progress bar with ONE round 44px bottom-right `fullscreen-menu-toggle` (default closed via `ViewerPrefs.menuOpen`), vertical left `fullscreen-thumb-strip` (`44px`/`64px`, `aspect-[4/5]`), `fullscreen-reset-chip`, and `computeContainedSize`-clamped zoom/wheel/pointer-pan/pinch/swipe/keyboard controls
+- src/i18n/vi.ts — GALLERY-1 added Vietnamese strings for `library.autoSlide.*` and `library.viewer.{menuOpen,menuClose,resetChip,resetZoom}`
+- src/i18n/en.ts — GALLERY-1 added matching English strings for `library.autoSlide.*` and `library.viewer.{menuOpen,menuClose,resetChip,resetZoom}`
+- src/components/__tests__/gallery1.test.tsx — GALLERY-1 4 UI tests covering detail auto-slide/pause, bottom strip removal + `aspect-[4/5]` Ảnh tab, fullscreen menu-closed default + `M` toggle + no auto-hide/progress bar, and zoom/reset/wheel/pan/swipe >=60px
+- src/components/admin/adminSectionMeta.ts — ADMIN-COLOR added pure `shadeForSection(groupHex, sectionId)` (7-step hue shift -36..+36, S>=55%, L clamped 55-70%), `SanitizedAdminTheme.sections` sanitized in `resolveAdminTheme`, and updated `getAdminSectionMeta` to prefer `theme.sections[id]` over `shadeForSection`
+- src/data/adminTheme.json — ADMIN-COLOR added empty optional `"sections": {}` map before `"fallback"`
+- src/components/__tests__/adminUx1.test.tsx — ADMIN-COLOR updated test 2 `expectedHex` literal from group hex to `getAdminSectionMeta(id).color`
+- src/components/__tests__/admincolor.test.tsx — ADMIN-COLOR 3 tests covering valid/stable/<=40deg hue per section, distinct shades within same group across `AdminSection` & `AdminSearch`, and `sections` + `color` prop overrides
+- docs/design/ADMIN-DESC-AUDIT.md — ADMIN-DESC-0 read-only audit of all 12 Admin CP tabs / 89 sections (943 inputs, 705 missing E, 240 missing L) with proposed Vietnamese explanations and live examples
+- src/components/admin/AdminFieldHint.tsx — ADMIN-DESC-1 shared grey one-line field hint component (`AdminFieldHint`, returns null on empty text)
+- src/components/admin/NationAdminBlocks.tsx — ADMIN-DESC-1 added `AdminFieldHint`s across 7 Quốc gia sections + `buildEffectLiveExample()` for `nation-manager-effects` & `nation-policies`
+- src/i18n/vi.ts — ADMIN-DESC-1 added 25 `admin.hint.*` Vietnamese field explanations + 2 `liveRowEx` templates
+- src/i18n/en.ts — ADMIN-DESC-1 added matching 25 `admin.hint.*` English field explanations + 2 `liveRowEx` templates
+- src/components/__tests__/admindesc1.test.tsx — ADMIN-DESC-1 3 tests covering `AdminFieldHint`, mounted Quốc gia hints/live examples, and `admin.hint.*` vi/en parity
+- src/components/admin/BaseLifeAdminBlocks.tsx — ADMIN-DESC-2 added 31 `AdminFieldHint`s across 5 Căn cứ sections + live row examples for tiers (`incomeMultPct`/`siegeHpMultPct`), security bands, buildings (`minTier`/`cost`/`staff`), and traits (`weight`/first effect)
+- src/i18n/vi.ts — ADMIN-DESC-2 added 31 `admin.hint.baselife-*` Vietnamese hints + 12 live row example templates
+- src/i18n/en.ts — ADMIN-DESC-2 added matching 31 `admin.hint.baselife-*` English hints + 12 live row example templates
+- src/components/__tests__/admindesc2.test.tsx — ADMIN-DESC-2 3 tests covering Căn cứ section hints, `admin.hint.baselife-*` vi/en parity, and live `incomeMultPct` update
+- src/components/admin/BattleSizeAdminBlock.tsx — ADMIN-DESC-3a added 5 `AdminFieldHint`s (sector/mode/fixed/weights/wide) + live examples for ceiling, rewardSoftCap, fixed, weights, and wide modes
+- src/components/admin/ReinforcementsAdminBlock.tsx — ADMIN-DESC-3a added group `AdminFieldHint` (`rangeByBaseType`) above the 6 base-type reinforcement rows
+- src/components/admin/EnemyLevelAdminBlock.tsx — ADMIN-DESC-3a added 3 `AdminFieldHint`s (`peakChancePct`, `capOverMax`, `ranges`) + per-field and per-kind (`patrol..boss`) Lv.20 live examples
+- src/components/admin/EnrageAdminBlock.tsx — ADMIN-DESC-3a added 14 `AdminFieldHint`s (`previewRound` + start/every/value/critStats/critOverflow/maxStacks across Rage, Frenzy, Berserker)
+- src/components/AdminPanel.tsx — ADMIN-DESC-3a added `battleSizeOverride` live example, 3 `turn-phase` live examples, `battleLevelOffset` live example, 9 `sp-economy` hints + 16 live examples, and 8 `shield-regen` hints + 5 live examples
+- src/i18n/vi.ts — ADMIN-DESC-3a added 34 `admin.hint.*` Vietnamese field hints + 29 live example templates for battle part 1
+- src/i18n/en.ts — ADMIN-DESC-3a added matching 34 `admin.hint.*` English field hints + 29 live example templates for battle part 1
+- src/components/__tests__/admindesc3a.test.tsx — ADMIN-DESC-3a 3 tests covering battle part-1 hints/examples, 34-key `vi`/`en` parity (VI <= 110 chars), and live updates for ceiling & SP regen
+- src/engine/nationConfig.ts — SWITCHES-ON-1 defaulted all 10 `DEFAULT_NATION_CONFIG.switches` to `true` and updated `sanitizeNationConfig` to fall back missing booleans to `def.switches` (ON)
+- src/engine/baseLifeConfig.ts — SWITCHES-ON-1 defaulted all 9 `DEFAULT_BASE_LIFE_CONFIG.switches` to `true` and updated `sanitizeBaseLifeConfig` to fall back missing booleans to `def.switches` (ON)
+- src/engine/shop.ts — SWITCHES-ON-1 set `DEFAULT_CRATE_SHOP_PRICE_FACTOR.enabled = true` and `sanitizeCrateShopConfig` missing boolean fallback to `true`
+- src/engine/supplyAi.ts — SWITCHES-ON-1 set `DEFAULT_AUTO_SUPPLIES_CONFIG.enabled = true` and `sanitizeAutoSuppliesConfig` missing boolean fallback to `true`
+- src/data/events.ts — SWITCHES-ON-1 set `enabled: true` on `SYS_EVENT_TEMPLATES` (`sys_golden_hour` EV10, `sys_wp_week` EV09, `sys_enemy_reinforce` EV11)
+- src/engine/events.ts — SWITCHES-ON-1 defaulted missing `enabled` to `true` for `'sys'` events in `sanitizeGameEvent`
+- src/types/game.ts — SWITCHES-ON-1 added optional `AdminConfig.switchesOnV1?: boolean`
+- src/engine/migration.ts — SWITCHES-ON-1 defaulted `DEFAULT_THREAT_CONFIG` switches to `true`, added `sanitizeSwitchesOnV1`/`applyDefaultSwitchesOn`/`applyDefaultAutoSuppliesOnToPilot`/`cloneAdminConfig`, and ran one-time upgrade in `migrateSaveData` (version 16 unchanged)
+- src/store/useGameStore.ts — SWITCHES-ON-1 sanitized `threat`/`baseLife`/`switchesOnV1` in `adminUpdateConfig` and ran one-time `applyDefaultSwitchesOn` + `applyDefaultAutoSuppliesOnToPilot` in `onRehydrateStorage`
+- src/engine/__tests__/switchesOn1.test.ts — SWITCHES-ON-1 3 tests covering all-ON defaults + sanitizers, idempotent one-time `applyDefaultSwitchesOn` preserving `'mods'` events, and explicit `false` persistence after `switchesOnV1: true`
+- src/types/game.ts — START-LAYERS-1 added optional `MapPackDefinition.requestedStartLayers?: number`
+- src/data/maps.ts — START-LAYERS-1 preserved optional positive `requestedStartLayers` in `validateMapPackDetailed()`
+- src/engine/mapGenerator.ts — START-LAYERS-1 added `startLayers` option (`0` byte-identical) w/ enemy-capital-2 structural clamp, buffer ring, `'ally'` name priority, outermost `initialRaid`, `sanitizeStartLayers()`, and `countStartLayers()`
+- src/components/admin/WorldGenAdminBlock.tsx — START-LAYERS-1 added default-2 `"Số lớp phòng thủ phe ta"` number input, `AdminFieldHint`, live `countStartLayers()` breakdown + clamp suffix, `startLayers` passed to both `generateMapPack()` calls, and multi-allied `initialContestedCount`
+- src/engine/stats.ts — START-LAYERS-1 seeded `createDefaultPilotAccount().unlockedSectorIds` from all initial allied nodes and their neighbours
+- src/engine/mapWorld.ts — START-LAYERS-1 checked `baseType === 'capital'` allied nodes first for `hasCapital` in `advanceCampaignMonth()`
+- src/i18n/vi.ts — START-LAYERS-1 added Vietnamese `admin.worldGen.startLayers.*` strings
+- src/i18n/en.ts — START-LAYERS-1 added matching English `admin.worldGen.startLayers.*` strings
+- src/engine/__tests__/startLayers1.test.ts — START-LAYERS-1 3 tests covering `startLayers: 0` identity, `startLayers: 2` 30-node ring/raid layout, and 12-node clamp + `WorldGenAdminBlock` UI
+- src/components/admin/SupplyEconomyAdminBlock.tsx — ADMIN-DESC-3b added 5 `AdminFieldHint`s (`maxUses`, `spPriceMult`, `scanCount`, `buffMult`, `limitMult`) + 9 live examples (`getEffectiveSupplyBattleLimit`)
+- src/components/admin/BattleRewardsAdminBlock.tsx — ADMIN-DESC-3b added 4 missing live examples for `defeatExpPct`, `defeatCreditPct`, `defeatWpPct`, and `retreatRewardPct`
+- src/components/AdminPanel.tsx — ADMIN-DESC-3b added `admin-reward-mult-ex` live example under `reward-mult`
+- src/components/admin/SupplyRewardsAdminBlock.tsx — ADMIN-DESC-3b added 5 `AdminFieldHint`s covering tier bounds, 3 reward sources, and supply crate contents
+- src/components/admin/NpcSupplyAdminBlock.tsx — ADMIN-DESC-3b added 13 `AdminFieldHint`s (2 toggles + 11 fields) + 11 live examples in `DraftNumberField`
+- src/components/admin/NpcBuffCardsAdminBlock.tsx — ADMIN-DESC-3b added 9 `AdminFieldHint`s (2 toggles, 6 numeric fields, and buff kinds list; `includeBoss` skipped)
+- src/components/admin/VoiceAdminBlock.tsx — ADMIN-DESC-3b added 4 `AdminFieldHint`s (`enabled`, `cooldown`, `maxPerRound`, and 12-trigger `chances` group)
+- src/i18n/vi.ts — ADMIN-DESC-3b added 34 `admin.hint.*` Vietnamese hints + 20 live example templates for battle part-2 sections
+- src/i18n/en.ts — ADMIN-DESC-3b added matching 34 `admin.hint.*` English hints + 20 live example templates for battle part-2 sections
+- src/components/__tests__/admindesc3b.test.tsx — ADMIN-DESC-3b 3 tests covering 7 battle part-2 sections, 54-key `vi`/`en` parity, and dynamic live examples
+- src/components/admin/WorldClockAdminBlock.tsx — ADMIN-DESC-4a added 6 `AdminFieldHint`s (`monthSeconds`, `daysPerMonth`, `maxCatchUpDays`, `maxMonthsPerTick`, `tickSeconds`, `startYear`; skipped `paused` & `pauseInBattle`)
+- src/components/AdminPanel.tsx — ADMIN-DESC-4a added `admin-campaign-month-input` testid and `admin-campaign-month-ex` live example under `campaign-month`
+- src/components/admin/EventsAdminBlock.tsx — ADMIN-DESC-4a added 21 `AdminFieldHint`s across list actions, quick toggle, base event form, modifiers, and all duration kinds (`combats`, `window`, `weekly`)
+- src/components/admin/ThreatAdminBlock.tsx — ADMIN-DESC-4a added 9 `AdminFieldHint`s (`alertEnabled`, 3 tier columns, `maxShipPct`, `maxGearPlus`, `minPlusOneShip`, `rewardSharePct`, `kinds`) + per-row `tierMinBasesEx`/`tierGearPlusEx` live examples
+- src/i18n/vi.ts — ADMIN-DESC-4a added 36 `admin.hint.*` Vietnamese hints + 3 live example templates (`campaignMonthEx`, `threat.tierMinBasesEx`, `threat.tierGearPlusEx`)
+- src/i18n/en.ts — ADMIN-DESC-4a added matching 36 `admin.hint.*` English hints + 3 live example templates for campaign sections
+- src/components/__tests__/admindesc4a.test.tsx — ADMIN-DESC-4a 2 tests covering 4 campaign sections, 39-key `vi`/`en` parity, dynamic live examples, and event duration sub-hints
+- src/components/admin/BaseSiegeAdminBlock.tsx — ADMIN-DESC-4b added 27 `AdminFieldHint`s across all 6 base types (`maxShield`/`maxHp`), per-win damage, regen, repair, and raid inputs
+- src/components/admin/PirateAdminBlock.tsx — ADMIN-DESC-4b added 9 `AdminFieldHint`s (`enabled`, `ensureIdle`, `maxActive`, `spawnChance`, `expiryMonths`, `rewardMult`, 3 `sizeWeights`) + 7 dynamic live examples
+- src/i18n/vi.ts — ADMIN-DESC-4b added 24 `admin.hint.*` Vietnamese hints (`17` base-siege + `7` pirates) + 5 pirate live example templates
+- src/i18n/en.ts — ADMIN-DESC-4b added matching 24 `admin.hint.*` English hints + 5 pirate live example templates
+- src/components/__tests__/admindesc4b.test.tsx — ADMIN-DESC-4b 2 tests covering 29-key `vi`/`en` parity, 27+9 `AdminFieldHint` rendering, and 7 dynamic pirate live examples
+- src/components/admin/SkillEditorAdminBlock.tsx — ADMIN-DESC-5 added 16 `AdminFieldHint`s across mod form identity/text/iconSearch/target/effect/passive fields and 3 system list filters
+- src/components/admin/SkillTiersAdminBlock.tsx — ADMIN-DESC-5 added `AdminFieldHint`s on all 8 `creditCount` and 8 `cardCount` tier inputs
+- src/components/AdminCapacityField.tsx — ADMIN-DESC-5 added optional `liveExampleTestId`/`formatLiveExample` grey live example line computed from typed draft and `usedCount`
+- src/components/AdminPanel.tsx — ADMIN-DESC-5 added live examples for `passive-slots`, `pilot-level-exp`, `pilot-stats-gears`, `pilot-currency`, `inventory-capacity`, and hints + live examples in `items-generator`
+- src/i18n/vi.ts — ADMIN-DESC-5 added 22 `admin.hint.*` Vietnamese hints + 12 grey live example templates for skills/pilot/items sections
+- src/i18n/en.ts — ADMIN-DESC-5 added matching 22 `admin.hint.*` English hints + 12 live example templates for skills/pilot/items sections
+- src/components/__tests__/admindesc5.test.tsx — ADMIN-DESC-5 3 tests covering 34-key `vi`/`en` parity, `AdminFieldHint` rendering, and dynamic live examples
+- src/components/admin/StarterEventAdminBlock.tsx — ADMIN-DESC-6 added 7 `AdminFieldHint`s across enabled toggle, 3 add-menu selects, and reward row type/value/qty fields
+- src/components/AdminPanel.tsx — ADMIN-DESC-6 added 3 shared column `AdminFieldHint`s (`template`, `level`, `quality`) and per-slot grey `levelEx`/`qualityEx` live examples in `starter-slots`
+- src/i18n/vi.ts — ADMIN-DESC-6 added 10 `admin.hint.*` Vietnamese hints (`7` starter-event + `3` starter-slots) + 2 `admin.starterSlots.*Ex` live example templates
+- src/i18n/en.ts — ADMIN-DESC-6 added matching 10 `admin.hint.*` English hints + 2 `admin.starterSlots.*Ex` live example templates
+- src/components/__tests__/admindesc6.test.tsx — ADMIN-DESC-6 3 tests covering 12-key `vi`/`en` parity, `starter-event`/`starter-slots` hint rendering, and `starter-slots` live examples
+- src/components/AdminPanel.tsx — ADMIN-DESC-7a added hints & live examples for `shop-stock`, shared hint for `shop-force-add`, and 10 hints + live examples for `supply-shop`
+- src/components/admin/PriceTableAdminBlock.tsx — ADMIN-DESC-7a added `AdminFieldHint` on search input and shared override CR/WP column hints
+- src/components/ModuleDropAdminBlock.tsx — ADMIN-DESC-7a added 4 `AdminFieldHint`s (`factorPct`, `shopCount`, `statWeights`, `traitWeights`) + live grey examples on factor, shopCount, and all 10 weight inputs
+- src/i18n/vi.ts — ADMIN-DESC-7a added 20 `admin.hint.*` Vietnamese hints + 18 grey live example templates for shop part 1 sections
+- src/i18n/en.ts — ADMIN-DESC-7a added matching 20 `admin.hint.*` English hints + 18 live example templates for shop part 1 sections
+- src/components/__tests__/admindesc7a.test.tsx — ADMIN-DESC-7a 3 tests covering 38-key `vi`/`en` parity, 5-section `AdminFieldHint` rendering, and dynamic live examples
+- src/data/balance.ts — SKILL-DEFAULT-30 raised `BALANCE_CONFIG.skillMaxLevel` (and thus `DEFAULT_SKILL_MAX_LEVEL` & `sanitizeSkillMaxLevel` fallback) from `5` to `30`
+- src/types/game.ts — SKILL-DEFAULT-30 added optional `AdminConfig.skillMaxV30?: boolean` flag (no save version bump)
+- src/engine/migration.ts — SKILL-DEFAULT-30 added `sanitizeSkillMaxV30`, `applyDefaultSkillMaxV30` (one-time `5 -> 30` preserving custom values & learned skill levels), `createDefaultAdminConfig().skillMaxV30: true`, and `cloneAdminConfig` / `migrateV15ToV16` / `migrateSaveData` wiring
+- src/store/useGameStore.ts — SKILL-DEFAULT-30 preserved `skillMaxV30` in `adminUpdateConfig` and ran `applyDefaultSkillMaxV30` next to `applyDefaultSwitchesOn` in `onRehydrateStorage`
+- src/engine/__tests__/skillcap1.test.ts — SKILL-DEFAULT-30 updated default `BALANCE_CONFIG.skillMaxLevel` / `sanitizeSkillMaxLevel(undefined)` assertions from `5` to `30`
+- src/engine/__tests__/skillDefault30.test.ts — SKILL-DEFAULT-30 3 tests covering default `30`, one-time saved `5 -> 30` with persistent edit to `5`, and preservation of saved `12`
+- src/engine/events.ts — EVENT-NOCAP-1 removed percent clamping in `sanitizeEventModifier`/`getActiveModifiers` (`capped=false`, `capMinPct=-Infinity`, `capMaxPct=Infinity`), floored `dropRateMult` & `getEffectiveShopPriceMultiplier` at `0`
+- src/components/admin/EventsAdminBlock.tsx — EVENT-NOCAP-1 matched modifier multiplier preview technical floor (`0.1` for `damage`, `0` otherwise)
+- src/engine/__tests__/eventsE1a.test.tsx — EVENT-NOCAP-1 updated test 3 cap expectations to uncapped stacking & ignored `eventCaps`
+- src/engine/__tests__/eventNoCap1.test.ts — EVENT-NOCAP-1 3 tests for `+300%` combat damage (`4x`), stacked `+300%` EXP, and `-95%`/`-150%` floors
+- src/components/admin/CrateShopAdminBlock.tsx — ADMIN-DESC-7b added 6 `AdminFieldHint`s across crate shop controls
+- src/components/admin/CardShopAdminBlock.tsx — ADMIN-DESC-7b added 8 `AdminFieldHint`s across skill card & chest shop controls
+- src/components/admin/BuffCardsAdminBlock.tsx — ADMIN-DESC-7b added 8 `AdminFieldHint`s across buff duration/stack/price, shop rates, table groups, and gift controls
+- src/components/admin/CardTiersMedalsAdminBlock.tsx — ADMIN-DESC-7b added 11 `AdminFieldHint`s across card tiers, medals/black market, salary, and drops/unlocks
+- src/components/admin/VoucherAdminBlock.tsx — ADMIN-DESC-7b added 4 `AdminFieldHint`s and per-row `maxStock` live example line
+- src/i18n/vi.ts — BATCH-1 updated `admin.hint.events.modPercent` (unlimited) and added 37 `admin.hint.*` Shop hints + `admin.voucher.tableMaxStockEx`
+- src/i18n/en.ts — BATCH-1 updated matching `admin.hint.events.modPercent` and added 37 `admin.hint.*` Shop hints + `admin.voucher.tableMaxStockEx`
+- src/components/__tests__/admindesc7b.test.tsx — ADMIN-DESC-7b 3 tests covering 38-key `vi`/`en` parity, 5-section hint rendering, and dynamic voucher `maxStock` live example
+- src/engine/events.ts — EVENT-SHOW-1 exported `BATTLE_RELEVANT_EVENT_TARGETS` and `isBattleRelevantModifier()` shared battle-modifier filter
+- src/utils/eventUi.ts — EVENT-SHOW-1 added `getBattleEventModifierTone()`, `getBattleRelevantEvents()`, and `resolveBattleActiveEvents()`
+- src/components/BattleEventStrip.tsx — EVENT-SHOW-1 shared ally/enemy event chip strip (`compact` `"N sự kiện"` mobile chip + outside/Esc popover)
+- src/components/PrestageDialog.tsx — EVENT-SHOW-1 added `"SỰ KIỆN ĐANG ÁP DỤNG"` block using `<BattleEventStrip>` below prestage buff count
+- src/components/BattleScreen.tsx — EVENT-SHOW-1 added battle-start memoized `<BattleEventStrip>` strip below `battle-force-ratio-bar`
+- src/types/game.ts — EVENT-SHOW-1 added `'battleEventsApplied'` to `CombatLogMessageKey`
+- src/engine/combat.ts — EVENT-SHOW-1 emits one battle-start `log.battleEventsApplied` entry when battle-relevant events apply
+- src/utils/combatLogFormat.ts — EVENT-SHOW-1 added `battleEventsApplied` log sentence formatter template
+- src/i18n/index.ts — EVENT-SHOW-1 exposed `log.battleEventsApplied` via `formatCombatLogMessage()`
+- src/components/__tests__/eventShow1.test.tsx — EVENT-SHOW-1 3 tests covering `getBattleRelevantEvents()`, `BattleEventStrip`, and `PrestageDialog` visibility
+- src/components/admin/FrameFxAdminBlock.tsx — ADMIN-DESC-8 added `admin-hint-frame-fx-maxTotal` hint on max-total FX input
+- src/components/AdminPanel.tsx — ADMIN-DESC-8 added hints & live `{x}` examples across Display (`card-popup`, `card-frames`, `status-defaults`, `log-rounds`, `notice-banner`), Formation, and System (`live-battle`, `system-save`)
+- src/components/admin/SupplyGiveAdminBlock.tsx — ADMIN-DESC-8 added hints on item and quantity test inputs
+- src/components/admin/ContentSourceAdminBlock.tsx — ADMIN-DESC-8 added hints on content mode and tag inputs
+- src/i18n/vi.ts — BATCH-2 added `log.battleEventsApplied`, `prestage.activeEventsTitle`, `battle.eventStrip.*`, 30 `admin.hint.*` Display/Formation/System hints, and 15 live example templates
+- src/i18n/en.ts — BATCH-2 added matching English `log.battleEventsApplied`, `prestage.activeEventsTitle`, `battle.eventStrip.*`, 30 `admin.hint.*` hints, and 15 live example templates
+- src/components/__tests__/admindesc8.test.tsx — ADMIN-DESC-8 3 tests covering 30-hint+15-live `vi`/`en` parity, per-group hint rendering, and dynamic live examples
+- src/engine/__tests__/starterEvent.test.tsx — BATCH-2 Part C updated test 2 EXP-waste `BottomSheet` portal queries to `document.querySelector`
+- src/types/game.ts — BATCH-5 added `NationBaseAidConfig`, optional `NationConfig.baseAid`, `'aid_base'` in `NationLedgerKind`, and `TransferNationToBaseReason`/`TransferNationToBaseResult`
+- src/engine/nationConfig.ts — BATCH-5 added `DEFAULT_NATION_CONFIG.baseAid` (`maxPctOfFund: 30`), clone, and `0–100` sanitizer (`sanitizeNationConfig()`)
+- src/engine/nationInbox.ts — BATCH-5 added `'aid_base'` to `VALID_LEDGER_KINDS`
+- src/engine/baseEconomy.ts — BATCH-5 added `transferNationToBase()` (capped at `maxPctOfFund%` of current CR/WP, dual ledger entries, `'aid_base'` world news)
+- src/utils/worldNewsFormat.ts — BATCH-5 added `worldNews.aid_base` formatting branch in `formatWorldNewsEvent()`
+- src/store/useGameStore.ts — BATCH-5 added `transferNationToBase(sectorId, cr, wp)` store action
+- src/components/command/BaseAidDialog.tsx — BATCH-5 emergency nation-to-base aid modal (`BaseAidDialog`, live post-send preview, cap warning, `[Tối đa]` fill)
+- src/components/command/CommandBasesTab.tsx — BATCH-5 added `CR · WP` fund line, attack/besieged/danger chips, aid button + banner, and `BaseAidDialog` mount
+- src/components/admin/adminSectionMeta.ts — BATCH-5 added `'nation-base-aid'` (`HandCoins`) under `'nation-fund'` group
+- src/components/admin/NationAdminBlocks.tsx — BATCH-5 exported `NationBaseAidBlock` with `AdminFieldHint`, `0–100` cap input, live example, and reset
+- src/components/AdminPanel.tsx — BATCH-5 mounted `<AdminSection id="nation-base-aid">` inside `nation-fund` group
+- src/engine/mapGenerator.ts — BATCH-5 exported `getEnemyBaseNamePool(nameSetId)` returning the enemy base name pool with default fallback
+- src/components/admin/WorldGenAdminBlock.tsx — BATCH-5 added `world-gen-enemy-capital-random` 🎲 roll button (`handleRollEnemyCapitalName()`) beside enemy capital input
+- src/i18n/vi.ts — BATCH-5 added `worldNews.aid_base`, `command.bases.*`, `command.aidDialog.*`, `command.fund.kind.aid_base`, `admin.nationSection.baseAid.*`, `admin.nation.baseAid.*`, `admin.hint.nation-base-aid.maxPctOfFund`, and `admin.worldGen.enemyCapital.random`
+- src/i18n/en.ts — BATCH-5 added English translations matching all new `vi.ts` keys
+- src/engine/__tests__/batch5a.test.ts — BATCH-5 2 unit tests covering `transferNationToBase()` caps/ledger/news/guards and `sanitizeNationConfig().baseAid`
+- src/components/__tests__/batch5a.test.tsx — BATCH-5 UI test covering `BaseAidDialog` cap disable, `[Tối đa]` fill, and store action arguments
+- src/components/__tests__/batch5b.test.tsx — BATCH-5 UI test covering `world-gen-enemy-capital-random` 🎲 name roll and preview update
+- src/components/__tests__/battleLayoutG4aL1.test.tsx — BATCH-5 Part C fixed `makeBattle()` `activeEventIds: []` default and `document.body` portal query in `UnitDetailSheet` test
+- src/components/__tests__/prestageDialog.test.tsx — BATCH-5 Part C updated test 4 fixture (`baseStates: {}`, `'iron_citadel'`) and `PREP-3` non-`(ẩn)` status assertion
+- src/types/game.ts — BATCH-3 added `baseWpMonthlyMult`, `IntelFeatureKey`, `NationIntelFeatureRow`, `NationConfig.intelFeatures`, and `AdminConfig.intelBagMigrated`
+- src/engine/nationConfig.ts — BATCH-3 added `battleFund.baseWpMonthlyMult` (default `10`), `INTEL_FEATURE_KEYS`, `DEFAULT_INTEL_FEATURES`, and `sanitizeNationConfig().intelFeatures`
+- src/engine/baseEconomy.ts — BATCH-3 added `computeBaseLifeMonthlyWarPoints()` and monthly base WP + WP tax distribution (`nationWpEarned`, `'income'` `'wp'` ledger)
+- src/engine/mapWorld.ts — BATCH-3 credited `econRes.nationWpEarned` onto `pilot.nationWp` in monthly economy pass
+- src/components/admin/NationAdminBlocks.tsx — BATCH-3 added `baseWpMonthlyMult` input, `AdminFieldHint`, and dynamic live WP example in `NationBattleFundBlock`
+- src/engine/enemyFaction.ts — BATCH-3 exported `canSeeIntel()`, added `showDoctrine` to `EnemyIntelDescription`, and updated `describeIntel(level, kind, adminCfg?)`
+- src/engine/migration.ts — BATCH-3 added one-time `applyIntelBagMigration()` copying `prestage.enemyBagHintLevel`/`enemyBagCountLevel` into `bagRecovery`/`bagFull` (`4` = disabled)
+- src/store/useGameStore.ts — BATCH-3 ran `applyIntelBagMigration()` during `onRehydrateStorage`
+- src/components/command/CommandIntelTab.tsx — BATCH-3 passed `{ nation: nationCfg }` / `adminConfig` to `describeIntel()` and switched doctrine visibility to `flags.showDoctrine`
+- src/components/MapView.tsx — BATCH-3 passed `adminConfig` to `describeIntel()` in enemy briefing manager line
+- src/engine/prestage.ts — BATCH-3 exported `EnemySupplyBagSummary` & `buildEnemySupplyBagSummary()` and delegated `countEnemySupplyUses()` to it
+- src/components/PrestageDialog.tsx — BATCH-3 switched enemy bag strip to `canSeeIntel('bagFull'/'bagRecovery')` and rendered recovery group counts vs full family+tier breakdown
+- src/i18n/vi.ts — BATCH-3 added `admin.nation.battleFund.baseWp*`, `admin.hint.nation-battle-fund.baseWpMonthlyMult`, `prestage.enemyBagTitle`, `prestage.enemyBagEmpty`, and `prestage.enemyBagRecovery.*`
+- src/i18n/en.ts — BATCH-3 added English translations matching all new `vi.ts` keys
+- src/engine/__tests__/batch3.test.ts — BATCH-3 5 tests covering monthly base WP + mult 0, `canSeeIntel()`, edited `minLevel` in `describeIntel()`, bag intel migration, and `PrestageDialog` bag text
+- src/types/game.ts — BATCH-4 added optional `intelDefaultsV2?: boolean` flag on `NationConfig`
+- src/engine/nationConfig.ts — BATCH-4 updated `DEFAULT_INTEL_FEATURES` (`baseSiege` 1, `baseBuildings` 2, `baseGarrison` 3) and added one-time `intelDefaultsV2` upgrade in `sanitizeNationConfig()`
+- src/engine/migration.ts — BATCH-4 exported `applyIntelDefaultsV2Migration()` and wired it in `migrateV15ToV16` & `migrateSaveData`
+- src/store/useGameStore.ts — BATCH-4 ran `applyIntelDefaultsV2Migration()` during `onRehydrateStorage`
+- src/components/admin/adminSectionMeta.ts — BATCH-4 registered `'nation-enemy-intel'` (`Eye`) under `'nation-enemy'` group
+- src/components/admin/NationAdminBlocks.tsx — BATCH-4 exported `NationEnemyIntelBlock` table (level select, Bật switch, Xóa, `+ Thêm mục`, `Khôi phục mặc định`, live summary, hints + examples)
+- src/components/AdminPanel.tsx — BATCH-4 mounted `<AdminSection id="nation-enemy-intel">` in `nation-enemy` and replaced old prestage bag-level fields with `admin-prestage-intel-moved-note`
+- src/engine/enemyBaseIntel.ts — BATCH-4 exported `buildHostileBaseIntelLines()` for live level-gated hostile base siege/buildings/garrison/security lines
+- src/components/MapView.tsx — BATCH-4 rendered `map-briefing-hostile-intel-lines` and gated hostile `map-briefing-siege-block` with `canSeeIntel('baseSiege')`
+- src/components/command/CommandIntelTab.tsx — BATCH-4 rendered `intel-base-details-*` lines per hostile base row using `buildHostileBaseIntelLines()`
+- src/i18n/vi.ts — BATCH-4 added `admin.prestageIntelMovedNote`, `admin.nationSection.enemyIntel.*`, `admin.nation.enemyIntel.*`, and `command.intel.base*Line`
+- src/i18n/en.ts — BATCH-4 added English translations matching all new `vi.ts` keys
+- src/components/__tests__/batch4.test.tsx — BATCH-4 4 tests covering Admin table edits/add/remove, live summary, MapView/CommandIntelTab level-gated lines, and `intelDefaultsV2` migration
+- src/types/game.ts — EVENTS-MONTH-a added `worldMonths` `EventDuration` variant, `GameEvent.{winOnly,startAfterMonths}`, `BattleState.startedAtWorldDay`, and `AdminConfig.eventsMonthV1`
+- src/data/events.ts — EVENTS-MONTH-a updated `DEFAULT_EVENT_CAP_MAX_PCT` (`999_999_999`) / `MIN_PCT` (`-100`) for all targets, switched `sys_golden_hour` to `worldMonths` 3/9 `winOnly`, and added `sys_national_support` (`EV07`, 9/18 offset 3, `priority: 95`)
+- src/engine/events.ts — EVENTS-MONTH-a added `getWorldMonthsPhase()`, `getEventStartGate()`, `isEventActive` `'worldMonths'` & `startAfterMonths` gate, `winOnly` filtering in `applyEventModifiersToBattleRewards()`, and widened `sanitizeEventCaps()`
+- src/engine/combat.ts — EVENTS-MONTH-a stored `battle.startedAtWorldDay` next to `startedAtMs` and passed `worldDay` into combat `eventCtx`
+- src/engine/migration.ts — EVENTS-MONTH-a added `SYS_EVENT_NATIONAL_SUPPORT_ID` to `SYS_EVENT_ID_SET`, `sanitizeEventsMonthV1()`, `applyEventsMonthV1Migration()`, and `eventsMonthV1: true` on new saves (`CURRENT_SAVE_VERSION` stays 16)
+- src/store/useGameStore.ts — EVENTS-MONTH-a passed `worldDay` (`startedAtWorldDay ?? pilot.worldClock.worldDay`) & `won` into finalize event rewards/decrement and wired `applyEventsMonthV1Migration()` in rehydrate
+- src/engine/__tests__/eventsMonthA.test.ts — EVENTS-MONTH-a 5 tests covering `getWorldMonthsPhase`, `pilot.worldClock` eval, `winOnly`, `eventsMonthV1` upgrade & caps, and `startAfterMonths` gate
+- src/utils/eventUi.ts — EVENTS-MONTH-b added `EventWorldTimeContext`, `formatEventWorldDays()`, `worldMonths` & `startAfterMonths` handling in `getEventDisplayStatus()`, `getMsUntilUpcomingStart()`, and `formatEventRemainingText()` (game+real & paused notice)
+- src/components/TopHud.tsx — EVENTS-MONTH-b wired `worldDay` reactivity for `activeEvents`/`upcomingEvents`, world-time upcoming countdowns (360px wrap-safe), `worldMonths` cycle line, and `winOnly` tag in desktop popover & phone sheet
+- src/components/EventToastWatcher.tsx — EVENTS-MONTH-b passed `worldDay: pilot.worldClock?.worldDay` into `getActiveEvents()` so world-time start/end toasts trigger once per cycle on worldDay changes
+- src/i18n/vi.ts — EVENTS-MONTH-b added `eventUi.cycleLine` and `eventUi.winOnlyTag`
+- src/i18n/en.ts — EVENTS-MONTH-b added `eventUi.cycleLine` and `eventUi.winOnlyTag` English translations
+- src/components/__tests__/eventsMonthB.test.tsx — EVENTS-MONTH-b 3 tests covering game+real/paused text, mixed upcoming sorting (`startAfterMonths`/real-time/`worldMonths`), and chip/cycle/`winOnly`/toast reactivity on `worldDay` changes
+- src/components/TopHud.tsx — EVENTS-MONTH-c hid `eventUi.cycleLine` for always-on `worldMonths` events (`cooldownMonths <= 0 && repeat !== false`) so players see no time text
+- src/components/PrestageDialog.tsx + src/components/BattleScreen.tsx — EVENTS-MONTH-c passed `{ pilot, adminConfig }` to `getBattleRelevantEvents()` for world-month & start-gate event strips
+- src/components/admin/EventsAdminBlock.tsx — EVENTS-MONTH-c set `worldMonths` default + select order (`worldMonths`/`combats`/`untilOff`, legacy `weekly`/`window` w/ switch hint), `worldMonths` fields & live cycle/save lines, `startAfterMonths` for non-`worldMonths`, `winOnly` checkbox, and Admin list `worldCtx` + `"Luôn bật"` fallback
+- src/components/admin/EventCapsAdminBlock.tsx — EVENTS-MONTH-c added scrollable `eventCaps` table (`-100..0` min / `999999999` max), dynamic `Giờ vàng + Hỗ trợ quốc gia` Credit live example, and reset-to-default button
+- src/engine/events.ts — EVENTS-MONTH-c tightened `sanitizeEventCaps()` clamping (`minPct` `-100..0`, `maxPct` `0..999_999_999`)
+- src/components/admin/adminSectionMeta.ts + src/components/AdminPanel.tsx — EVENTS-MONTH-c registered and mounted collapsed `<AdminSection id="event-caps">` right after `events` in `campaign` tab
+- src/i18n/vi.ts + src/i18n/en.ts — EVENTS-MONTH-c added `tháng game` searchable `admin.events.sectionDesc`, `durKind.worldMonths`/legacy/worldMonths/startAfter/winOnly/`alwaysOnLabel`, and `admin.eventCaps.*` keys
+- src/components/__tests__/eventsMonthC.test.tsx — EVENTS-MONTH-c 4 tests covering `worldMonths` UI/sanitize/live lines, `startAfterMonths`+`winOnly`+Admin search, `eventCaps` clamp/live example/reset, and always-on player vs Admin labels
+- src/components/command/CommandView.tsx — EVENTS-MONTH-d added always-visible `'events'` tab (`CommandTabId`, `COMMAND_TABS`) right after `'overview'` rendering `<CommandEventsTab />`
+- src/components/command/CommandEventsTab.tsx — EVENTS-MONTH-d view-only Command events tab (`CommandEventsTab`, `formatUpcomingWaitText`): 1s tab timer, `useMemo` grouping (`running`/`upcoming`/`ended`), `nextLine`, HUD-matching world-day/real waits, always-on time hiding, collapsible ended section, 1/2-col responsive grid
+- src/i18n/vi.ts + src/i18n/en.ts — EVENTS-MONTH-d added `command.tab.events` and `command.events.{running,upcoming,ended,nextLine,startsIn,empty}` keys
+- src/components/__tests__/eventsMonthD.test.tsx — EVENTS-MONTH-d 4 tests covering running `worldMonths` + ended collapse, always-on `untilOff` no `"Tới khi tắt"`/`"Until off"`, upcoming soonest-first + `nextLine`, and `'events'` tab chip with all nation switches off
+- src/types/game.ts — STARTER-SUP-a added `StarterSupportConfig`, `AdminConfig.starterSupport`, `BattleStarterSupportSummary`, and optional `BattleSummary.starterSupport`
+- src/engine/starterSupport.ts — STARTER-SUP-a added `DEFAULT_STARTER_SUPPORT_CONFIG`, `sanitizeStarterSupportConfig()`, `getStarterSupportMaxLevel()`, `isStarterSupportActive()`, `computeStarterSupportExp()`, and `buildStarterSupportEvent()` (`sys_starter_support`)
+- src/engine/events.ts — STARTER-SUP-a widened `EventEvalContext` optional pilot/admin fields and appended synthetic `sys_starter_support` in `getActiveEvents()` when active for pilot's active GEAR
+- src/engine/migration.ts — STARTER-SUP-a populated `adminConfig.starterSupport` via `cloneStarterSupportConfig()` in defaults and `sanitizeStarterSupportConfig()` in `migrateSaveData()` (`CURRENT_SAVE_VERSION` stays 16)
+- src/store/useGameStore.ts — STARTER-SUP-a added `starterSupport` sanitizer in `adminUpdateConfig`/rehydrate and HP-only `aggregateBattleStats()` + `computeStarterSupportExp()` post-event EXP hook in `finalizeBattleOutcome()`
+- src/engine/__tests__/starterSupA.test.ts — STARTER-SUP-a 4 tests covering max-level cap/off switches, HP-lost/win/loss/retreat EXP + finalize summary, level >= 55 cutoff, and `getActiveEvents()`/`applyEventModifiersToBattleRewards()` parity
+- src/components/BattleResultDialog.tsx — BATCH-6 rendered `summary.starterSupport` line (`battle-result-starter-support`) when `total > 0`
+- src/components/TopHud.tsx — BATCH-6 desktop popover & phone `BottomSheet` row for `sys_starter_support` showing `maxLevel` + active GEAR level without time text
+- src/components/admin/StarterSupportAdminBlock.tsx — BATCH-6 collapsed `starter-support` AdminSection (switch, ratios, cap levels, `includeRetreat`, live cap/EXP examples, reset defaults)
+- src/components/admin/adminSectionMeta.ts — BATCH-6 registered `'starter-support'` (`Sparkles`) in `campaign` / `'world'`
+- src/components/AdminPanel.tsx — BATCH-6 mounted `<StarterSupportAdminBlock>` next to `events` and updated `notice-banner` with `bannerOpacityPct` input, 5s/80% examples, and reset button
+- src/components/SidebarNav.tsx — BATCH-6 applied per-item Tailwind colors on desktop/mobile nav items and moved `library` into `[data-testid="sidebar-bottom-group"]` above deploy
+- src/utils/bannerStyle.ts — BATCH-6 added `DEFAULT_BANNER_OPACITY_PCT` (`80`), `sanitizeBannerOpacityPct()`, and `getBannerBackground(opacityPct, rgb)`
+- src/types/game.ts — BATCH-6 added `AdminConfig.ui.bannerOpacityPct` and `AdminConfig.bannerDefaultsV1`
+- src/engine/migration.ts — BATCH-6 changed `DEFAULT_NOTICE_DURATION_SEC` from `10` to `5`, added `sanitizeAdminUiConfig()`, `sanitizeBannerDefaultsV1()`, and one-time `applyBannerDefaultsV1Migration()` (`10 -> 5`)
+- src/store/useGameStore.ts — BATCH-6 sanitized `noticeDurationSec`, `ui`, `bannerDefaultsV1` in `adminUpdateConfig`/rehydrate and wired `applyBannerDefaultsV1Migration()`
+- src/components/EventToastWatcher.tsx — BATCH-6 added single `setTimeout` (`noticeDurationSec * 1000`), top-center position `top-[60px] md:top-[64px]` under `TopHud`, and `getBannerBackground()` opacity
+- src/App.tsx — BATCH-6 applied `getBannerBackground()` opacity on `battleLaunchToast`
+- src/components/Notice.tsx — BATCH-6 applied `getBannerBackground()` opacity per notice tone while keeping border/text opaque
+- src/components/AutoRepeatDialogs.tsx — BATCH-6 applied `getBannerBackground()` opacity on `AutoRepeatToast`
+- src/i18n/vi.ts — BATCH-6 added `summary.starterSupport*`, `eventUi.starterSupportCapLine`, `admin.starterSupport.*`, and updated `admin.noticeDurationSec`/`admin.bannerOpacityPct`/`admin.noticeBanner.*`
+- src/i18n/en.ts — BATCH-6 added English translations matching all new/updated `vi.ts` keys
+- src/components/__tests__/batch6.test.tsx — BATCH-6 5 tests covering `BattleResultDialog` starter support, `StarterSupportAdminBlock`, `SidebarNav` colors/bottom library, `EventToastWatcher` 5s auto-dismiss + queue, and `bannerOpacityPct`/`bannerDefaultsV1`
+- src/types/game.ts — FOE-3a added `NationIntelMerchantConfig`, `NationSwitchesConfig.intelMerchant`, `PilotIntelMerchantState`, `BaseLifeState.intelLv2Until`, `PilotEnemyFactionState.leaderIntelUntil`, `WorldNewsKind` `'intel'`, `EventModifierTarget` `'merchantUpgradePct' | 'merchantExtraItems'`, and `AdminConfig.merchantEventsV1`
+- src/engine/nationConfig.ts — FOE-3a added `DEFAULT_INTEL_MERCHANT_CONFIG`, `cloneIntelMerchantConfig()`, `sanitizeIntelMerchantWeights()`, `sanitizeIntelMerchantConfig()`, and `switches.intelMerchant` (`true`)
+- src/engine/baseLife.ts — FOE-3a added `'intel'` to `VALID_NEWS_KINDS` and preserved optional `intelLv2Until` in `sanitizeBaseLifeState()`
+- src/engine/enemyFaction.ts — FOE-3a preserved `leaderIntelUntil` in `sanitizePilotEnemyFaction()`, checked `intelUntil`/`intelLv2Until` in `getEnemyIntelLevel()`, and checked `leaderIntelUntil` in `getEnemyLeaderIntel()`
+- src/engine/frontline.ts — FOE-3a made active `intelUntil`/`intelLv2Until` bases visible in `isVisible()` and `visibleNodeIds()`
+- src/data/events.ts — FOE-3a added `merchantUpgradePct`/`merchantExtraItems` targets/caps and `sys_intel_festival`/`sys_scout_contest` SYS event templates
+- src/engine/events.ts — FOE-3a added merchant target sanitization and formatting in `sanitizeEventModifier()`, `TARGET_SHORT_LABELS`, `formatEventPercent()`, and `formatEventModifierPhrase()`
+- src/engine/intelMerchant.ts — FOE-3a added `advanceIntelMerchantToDay()`, `applyBuyIntelItem()`, `getSummonStatus()`, `applySummonIntelMerchant()`, BFS hop target selection, and weight/chance helpers
+- src/engine/migration.ts — FOE-3a added `SYS_EVENT_INTEL_FESTIVAL_ID`/`SYS_EVENT_SCOUT_CONTEST_ID` migration (`applyMerchantEventsV1Migration()`) and preserved `pilot.intelMerchant` via `sanitizePilotIntelMerchant()`
+- src/store/useGameStore.ts — FOE-3a wired `advanceIntelMerchantToDay()` into `tickWorldClock`/`finalizeBattleOutcome`, added `buyIntelItem`/`summonIntelMerchant`, and wired `merchantEventsV1` in `adminUpdateConfig`/rehydrate
+- src/utils/worldNewsFormat.ts — FOE-3a added `case 'intel'` world news formatting (`arrived`, `sold_out`, `left`)
+- src/i18n/vi.ts — FOE-3a added `worldNews.intel_merchant_*` and `admin.nation.switches.intelMerchant` / `admin.hint.nation-switches.intelMerchant`
+- src/i18n/en.ts — FOE-3a added English translations for `worldNews.intel_merchant_*` and `admin.nation.switches.intelMerchant` / `admin.hint.nation-switches.intelMerchant`
+- src/engine/__tests__/foe3a.test.ts — FOE-3a 5 tests covering off switch, seeded spawn/hops/events, buy CR+WP/timed reveals, battleActive stay/all-sold pause, and summon/cooldown
+- src/components/warehouse/CardVoucherPanel.tsx — GEARBAG-UI-1 single-column layout (`flex-col gap-3 min-w-0`), two-line wrapping rows w/ `flex-wrap` actions, `auto-fill minmax(180px,1fr)` voucher tiles, slim 0-item headers & wrapping descriptions
+- src/components/GearView.tsx — GEARBAG-UI-1 added `overflow-x-hidden` on scroll root and `min-w-0` / `w-full` on parent containers wrapping `CardVoucherPanel`
+- src/components/__tests__/gearBagUi1.test.tsx — GEARBAG-UI-1 3 UI tests verifying zero `truncate` classes, `flex-wrap` row action bars, single-column layout & `min-w-0` GearView parent
+- src/types/game.ts — TEXT-FIX-1 added `NationLedgerSalaryDetail`, optional `NationLedgerEntry` fields, `PilotAccount.wpShopRefreshCount`, `WpShopRefreshConfig`, and `AdminConfig.wpRefresh`
+- src/data/shopConfig.ts — TEXT-FIX-1 marked `SHOP_STOCK_CONFIG.wpRefreshCostWp` `@deprecated` (kept on constant for legacy references; replaced in runtime by `adminConfig.wpRefresh`)
+- src/engine/shop.ts — TEXT-FIX-1 added `DEFAULT_WP_SHOP_REFRESH_CONFIG`, `cloneWpShopRefreshConfig`, `sanitizeWpShopRefreshConfig`, `sanitizeWpShopRefreshCount`, `getWpShopRefreshInfo`, `getWpShopRefreshNthCost`, and `getWpShopRefreshPaidTotalCost`
+- src/engine/migration.ts — TEXT-FIX-1 defaulted/sanitized `adminConfig.wpRefresh` and optional `pilot.wpShopRefreshCount` (`CURRENT_SAVE_VERSION` stays 16)
+- src/engine/nationInbox.ts — TEXT-FIX-1 updated `appendNationLedger` to sanitize/preserve optional `baseCr`/`baseWp`/`count`/`monthIndex`/`detail`/`personName` fields
+- src/engine/battleFund.ts — TEXT-FIX-1 recorded `baseCr`/`baseWp` base share amounts on `battle_tax` `NationLedgerEntry` rows
+- src/engine/managers.ts — TEXT-FIX-1 recorded `personName` on `hire` ledger entries and `count`/`monthIndex`/`detail` on `salary` ledger & `worldNews.manager_salary` entries
+- src/engine/baseEconomy.ts — TEXT-FIX-1 attached `sectorId` to monthly `income` CR/WP ledger entries and added `perBaseNationCredit` breakdown
+- src/engine/threat.ts — TEXT-FIX-1 replaced `"anh đã chiếm"` with `"phe ta đã chiếm"` in `buildAlertEvent` `descriptionVi`
+- src/store/useGameStore.ts — TEXT-FIX-1 replaced flat 25 WP refresh with progressive `getWpShopRefreshInfo` + counter increment in `refreshWpMarket`, monthly reset in `runMonthTick`, and `wpRefresh` sanitization in `adminUpdateConfig`
+- src/utils/worldNewsFormat.ts — TEXT-FIX-1 formatted `worldNews.manager_salary` with `{count}/{m}/{year}` and legacy fallback
+- src/components/command/CommandFundTab.tsx — TEXT-FIX-1 rendered sentence-style ledger rows w/ inline `<BaseLinkChip />`, split `battle_tax` into nation+base rows (CR·WP merged), expandable salary details, and legacy fallback
+- src/components/ShopScreen.tsx — TEXT-FIX-1 updated WP refresh button states (free `left/free`, paid `cost WP · used/max`, exhausted `max/max`) and `shop.insufficientWp` hint
+- src/components/admin/adminSectionMeta.ts — TEXT-FIX-1 registered `'shop-wp-refresh'` (`RefreshCw`) right after `'shop-stock'` in `'shop'`/`'shop-goods'`
+- src/components/AdminPanel.tsx — TEXT-FIX-1 added collapsed `<AdminSection id="shop-wp-refresh">` with 4 uncapped non-negative fields, `AdminFieldHint`, and live examples
+- src/i18n/vi.ts — TEXT-FIX-1 updated player/admin wording ("chỉ huy"/"phe ta", removed dev codes/"PHẦN 2"), ledger/worldNews sentences, WP refresh strings, and Admin hints/examples
+- src/i18n/en.ts — TEXT-FIX-1 updated matching English wording, ledger/worldNews sentences, WP refresh strings, and Admin hints/examples
+- src/components/__tests__/cmd2.test.tsx — TEXT-FIX-1 updated `command.inbox.expiryRule.danger` wording expectation
+- src/components/__tests__/shopAndIcons.test.tsx — TEXT-FIX-1 updated WP refresh assertion from flat 25 WP to progressive free -> 10 WP pricing
+- src/components/__tests__/adminUx3b.test.tsx — TEXT-FIX-1 updated expected `shop` section count from 10 to 11 for `shop-wp-refresh`
+- src/components/__tests__/textFix1.test.tsx — TEXT-FIX-1 4 tests covering PART A wording audit, PART B optional fields round-trip & 2-row battle/salary UI, and PART C progressive WP refresh/cap/battle/month reset
+- src/types/game.ts — EVENTS-INFO-1 added optional `AdminConfig.ui.showAdditionalInfo` and `AdminConfig.wpWeekMonthsV1`
+- src/utils/showAdditionalInfo.ts — EVENTS-INFO-1 created `getShowAdditionalInfo(adminConfig)` and `useShowAdditionalInfo()` single helper for player-side extra info gating
+- src/utils/eventUi.ts — EVENTS-INFO-1 gated `(≈ N phút thật)` real-time suffix in `formatWorldCountdownText()` via `showAdditionalInfo`
+- src/utils/worldNewsFormat.ts — EVENTS-INFO-1 formatted `pop_milestone` by `direction` (`up` above `toPct%`, `down` below `upperBound%`, bucket 0 -> `dưới 10%`, never `0%`) w/ legacy `fromPct`/`toPct` fallback
+- src/data/events.ts — EVENTS-INFO-1 updated `SYS_EVENT_WP_WEEK_ID` default to `worldMonths` (3 active / 9 cooldown / repeat) + `startAfterMonths: 3`
+- src/engine/migration.ts — EVENTS-INFO-1 preserved `ui.showAdditionalInfo`, added `sanitizeWpWeekMonthsV1()` & `applyWpWeekMonthsV1Migration()` for untouched Tuần WP saves
+- src/engine/baseLife.ts — EVENTS-INFO-1 emitted `direction` param (`up`/`down`) on `pop_milestone` world news entries
+- src/store/useGameStore.ts — EVENTS-INFO-1 wired `applyWpWeekMonthsV1Migration()` & `sanitizeWpWeekMonthsV1()` in `adminUpdateConfig` and rehydrate
+- src/components/TopHud.tsx — EVENTS-INFO-1 hid `eventUi.cycleLine` and `(≈ N phút thật)` in desktop popover & mobile sheet when `showAdditionalInfo` is false
+- src/components/PrestageDialog.tsx — EVENTS-INFO-1 passed `showAdditionalInfo` from `useShowAdditionalInfo()` to `getBattleRelevantEvents()`
+- src/components/BattleScreen.tsx — EVENTS-INFO-1 passed `showAdditionalInfo` from `useShowAdditionalInfo()` to `getBattleRelevantEvents()`
+- src/components/MapView.tsx — EVENTS-INFO-1 hid `map.monthReport.salaryFormula` in month-end report when `showAdditionalInfo` is false
+- src/components/AdminPanel.tsx — EVENTS-INFO-1 added collapsed `<AdminSection id="player-extra-info">` checkbox, `AdminFieldHint`, and live `exOff`/`exOn` example
+- src/components/admin/adminSectionMeta.ts — EVENTS-INFO-1 registered `'player-extra-info'` section (`Eye`) in `'display'`
+- src/components/admin/EventsAdminBlock.tsx — EVENTS-INFO-1 forced `showAdditionalInfo: true` in Admin world-time context so Admin keeps seeing real-time hints
+- src/components/command/CommandEventsTab.tsx — EVENTS-INFO-1 hid `eventUi.cycleLine` and `(≈ N phút thật)` in upcoming wait text when `showAdditionalInfo` is false
+- src/components/command/CommandOverviewTab.tsx — EVENTS-INFO-1 hid `(chia ...)` monthly split breakdown and `(chỉ để xem)` approval suffix when `showAdditionalInfo` is false
+- src/components/command/CommandBasesTab.tsx — EVENTS-INFO-1 added `"Dân số"` column + thin health bar (`<10` red, `<30` amber, green) after `"Cấp"`, `"Thu nhập/tháng"` (`+X CR · +Y WP`), and phone card rows
+- src/components/base/BaseOverviewTab.tsx — EVENTS-INFO-1 hid `chia X/Y/Z` in base monthly income line when `showAdditionalInfo` is false
+- src/components/base/BaseForcesTab.tsx — EVENTS-INFO-1 hid `baseScreen.forces.autoRefillDefault` Admin note when `showAdditionalInfo` is false
+- src/components/library/RosterOverviewTab.tsx — EVENTS-INFO-1 hid `doctrineAdminNote` and `priceAdminNote` when `showAdditionalInfo` is false
+- src/i18n/vi.ts — EVENTS-INFO-1 added `admin.displaySection.extraInfo.*`, simple overview/base lines, `worldNews.pop_milestone_down`, and `command.bases.colPop` / `colMonthlyIncome` / `incomeCrWp`
+- src/i18n/en.ts — EVENTS-INFO-1 added matching English keys for extra-info gating, pop milestone direction, and command bases columns
+- src/components/__tests__/eventsInfo1.test.tsx — EVENTS-INFO-1 4 tests covering `showAdditionalInfo` toggle, `Tuần WP` default + migration, `pop_milestone` direction/bucket 0, and `CommandBasesTab` columns
+- src/components/__tests__/eventsMonthC.test.tsx — EVENTS-INFO-1 pinned `untilOff` test fixture explicitly to `{ kind: 'untilOff' }` + `startAfterMonths: 0`
+- src/store/useGameStore.ts — STAFF-UI-1 added transient `mapFocusRequest` state plus `requestMapFocus()` and `clearMapFocusRequest()` actions
+- src/components/MapView.tsx — STAFF-UI-1 consumed `mapFocusRequest` once in a `useEffect` to zoom and pan onto the requested sector via `computeInitialPhoneMapView()` and `clampPan()`
+- src/components/command/CommandStaffTab.tsx — STAFF-UI-1 grouped active managers by allied base and BFS hop distance (`groupBasesByHops`, `getBaseManagerSeats`), added collapsible hop/base headers + top toggle-all button, and converted visible card base names into map-focus link buttons
+- src/i18n/vi.ts — STAFF-UI-1 added `command.staff.activeHeader`, `hopGroup0`, `hopGroupN`, `baseSeats`, `baseMissing`, `reserveGroup`, `collapseAll`, `expandAll` while keeping old keys
+- src/i18n/en.ts — STAFF-UI-1 added matching English `command.staff.*` keys while keeping old keys
+- src/components/__tests__/staffUi1.test.tsx — STAFF-UI-1 4 tests covering hop groups, seat counts + 0-manager base rows, collapse/expand all `aria-expanded`, and map link navigation/focus
+- src/components/__tests__/cmd1b.test.tsx — STAFF-UI-1 updated `staff-heading-active` expectation to `Đang bổ nhiệm (1 / 2 vị trí)`
+- src/components/TopHud.tsx — TOPBAR-1 compact left block (`tophud-pilot-avatar`, gear Lv, `md+` EXP bar w/ `tophud-exp-text` + phone `tophud-exp-phone-btn`/`tophud-exp-popover`, icon-only `Coins`/`Award` CR/WP), 1-line `tophud-world-clock` w/ `formatNextMonth` in `title`, `xl`-only settings label, exported `handleBrandLogoTap`, removed header/phone-battle brand logo & wired Settings `tophud-settings-brand-logo`
+- src/components/SidebarNav.tsx — TOPBAR-1 added small `tophud-brand-logo` wordmark button under deploy in `sidebar-bottom-group` calling `handleBrandLogoTap()`
+- src/components/__tests__/topBar1.test.tsx — TOPBAR-1 4 tests covering avatar/EXP desktop+phone popover, 1-line clock + tooltip, sidebar wordmark + tap, and icon-only CR/WP
+- src/components/__tests__/battleRedesign.test.tsx — TOPBAR-1 updated phone-battle logo tap test to open Settings `tophud-settings-brand-logo` and verify no logo in `tophud-phone-battle`
+- src/components/__tests__/f2aPlus.test.tsx — TOPBAR-1 rendered `SidebarNav` alongside `TopHud` for moved `tophud-brand-logo`
+- src/components/__tests__/worldClockH1a2.test.tsx — TOPBAR-1 updated clock chip test 2 for 1-line `.hidden.sm:inline` and `formatNextMonth` in `chip.title`
+- src/components/__tests__/worldClockUi2.test.tsx — TOPBAR-1 updated clock chip test 5 for 1-line `.hidden.sm:inline` and `formatNextMonth` in `chip.title`
+- src/components/GearChooserBar.tsx — BATCH-7 shared slim GEAR chip chooser (28–32px thumb, Lv, amber selected frame, lock+CR buy, phone horizontal scroll/desktop wrap)
+- src/components/GearView.tsx — BATCH-7 mounted `GearChooserBar` above the 2-col paper-doll/slot rail layout and removed the redundant inline owned-gear bar
+- src/components/GarageView.tsx — BATCH-7 slimmed `character-summary` to one compact row, replaced big roster with slim active-GEAR bar (`garage-go-gear-btn`), and gated `total-stats-section` legend/bars/details behind `Chi tiết` toggle
+- src/i18n/vi.ts — BATCH-7 added `garage.activeGearLine`, `garage.changeGearHint`, `garage.detailToggleOpen`, `garage.detailToggleClose`, and `gear.chooserTitle` while keeping old roster keys
+- src/i18n/en.ts — BATCH-7 added matching English translations for `garage.*` slim summary/toggle and `gear.chooserTitle`
+- src/components/__tests__/batch7.test.tsx — BATCH-7 4 tests covering `GearChooserBar` chips/selected style, `selectActiveGear` spy + locked price, `GarageView` slim active-GEAR bar, and `Chi tiết` toggle
+- src/components/__tests__/garageCharacterU2a.test.tsx — BATCH-7 updated test 2 to click `total-stats-detail-toggle` before asserting total-stats legend/segments/detail rows
+- src/utils/worldDateFormat.ts — BATCH-8 pure `worldDayToDate`, `formatWorldDateFull`, `formatWorldMonthYear`, `formatWorldTermRange` reusing `worldClockView` math
+- src/utils/worldNewsFormat.ts — BATCH-8 added optional `opts.worldTime` and `formatWorldNewsParts()` using `formatWorldDateFull`
+- src/utils/newsKindStyle.ts — BATCH-8 added `NEWS_KIND_STYLES` (all 13 `WorldNewsKind`s), tone/trend classes, `getNewsTrend()`, `getNewsEntryStyle()`, `getLedgerAmountTrend()`
+- src/components/NewsLineContent.tsx — BATCH-8 shared news row renderer (`[kind icon]` `[grey small date]` `[text + inline trend arrow + optional BaseLinkChip]`)
+- src/components/command/BaseLinkChip.tsx — BATCH-8 delegated `NewsLineWithBaseChips` to `<NewsLineContent showBaseChips />` with `worldTime`
+- src/components/MapView.tsx — BATCH-8 switched intel news buttons to `<NewsLineContent />` and formatted `map.monthReport.title` with `formatWorldMonthYear`
+- src/components/base/BaseOverviewTab.tsx — BATCH-8 switched `base-overview-news-item-*` rows to `<NewsLineContent />` with 44px phone height
+- src/components/command/CommandOverviewTab.tsx — BATCH-8 passed `worldTime` to `NewsLineWithBaseChips` and enforced 44px phone row height
+- src/components/command/CommandLogTab.tsx — BATCH-8 passed `worldTime` to `NewsLineWithBaseChips` and enforced 44px phone row height
+- src/components/command/CommandIntelTab.tsx — BATCH-8 formatted Chấp chính leader history range with `formatWorldTermRange`
+- src/components/command/CommandPolicyTab.tsx — BATCH-8 formatted `nextProposal` month with `formatWorldMonthYear`
+- src/components/command/CommandFundTab.tsx — BATCH-8 formatted ledger row dates with `formatWorldDateFull` and added `payments` icon + colored `arrow_upward`/`arrow_downward` arrows
+- src/components/SaveTransferSection.tsx — BATCH-8 formatted import confirmation `campaignMonth` with `formatWorldMonthYear`
+- src/i18n/vi.ts — BATCH-8 updated `command.intel.historyItem` to `'Nhiệm kỳ {range}'` while preserving legacy keys
+- src/i18n/en.ts — BATCH-8 updated `command.intel.historyItem` to `'Term {range}'` while preserving legacy keys
+- src/components/__tests__/batch8.test.tsx — BATCH-8 4 tests covering `worldDateFormat`/`formatClockDateTime` parity, `pop_milestone` arrows/tones, Sổ cái arrows/tones, and `NEWS_KIND_STYLES` completeness
+- src/components/__tests__/cmd1a.test.tsx — BATCH-8 updated test-5 Nhật ký `'Ngày 1..4'` assertions to `02..05/01/2150`
+- src/components/__tests__/life7a.test.tsx — BATCH-8 updated test-3 base news `'Ngày 1/3/7'` assertions to `02/04/08/01/2150`
+- src/components/__tests__/life9.test.tsx — BATCH-8 updated test-3 intel news `'Ngày 6/25'` assertions to `07/26/01/2150`
+- src/components/BattleUnitFrame.tsx — BATCH-9 removed `[{level}]` badge, exported `computeFramePopupMetrics()`, measured frame width via `ResizeObserver` to bind popup `maxWidth` & proportional `fontSize` inside lower bars zone (`overflow-hidden`)
+- src/index.css — BATCH-9 kept `frame-fx-nudge`/`frame-fx-float` keyframes inside lower bars zone with POPUP-SCALE `--frame-pop-start-scale`/`--frame-pop-end-scale`
+- src/utils/battleDisplay.ts — BATCH-9 added `getEnemyNationName()` & `resolveBattleSideLabel()` for real nation side labels with generic fallback
+- src/components/BattleScreen.tsx — BATCH-9 used nation names with 2-line wrap in card side headers and moved `battle-size-badge` to far left of desktop & phone `battle-force-ratio-bar`
+- src/components/PrestageDialog.tsx — BATCH-9 replaced generic side headers/tabs/mix with wrapping nation names and generic fallback
+- src/components/RadarStatusBoard.tsx — BATCH-9 replaced phone status board side headers with wrapping nation names and generic fallback
+- src/components/CombatLogList.tsx — BATCH-9 updated non-compact channel filter tabs to wrapping nation names (compact 36px strip unchanged)
+- src/components/__tests__/batch9.test.tsx — BATCH-9 4 tests covering no level badge, frame-bound popup width/font scaling, nation side labels + fallback, and far-left size badge order
+- docs/SPLIT-MAP.md — REF-0 read-only split audit of the 10 largest source files (line counts, >=80L sections, split plans, risk, test lists, 46 REF steps)
+- src/engine/combatRewards.ts — REF-A move-only extraction of `calculateSingleEnemyReward` and `calculateBattleRewards` from `combat.ts`
+- src/engine/combatTurnOrder.ts — REF-A move-only extraction of `getTeamColorRole`, `sortTurnOrder`, `createRoundHpSnapshot`, `reconcileRemainingTurnOrder`, and `buildTurnQueue` from `combat.ts`
+- src/engine/combatStats.ts — REF-A move-only extraction of unit status/stat helpers, `NPC_ROLE_SKILL_PRIORITY`, `buildNpcSkillLoadout`, and `buildCombatUnit` from `combat.ts`
+- src/engine/__tests__/refA.test.ts — REF-A re-export smoke test verifying every moved symbol on `src/engine/combat.ts`
+- src/engine/combatUtil.ts — REF-B shared byte-identical helpers (`nextId` with single `uidCounter`, `randomItem`, `randomVariance`) extracted from `combat.ts`
+- src/engine/combatTargeting.ts — REF-C PART A move-only extraction of targeting (`getTargetableOpponents`, `isRangedUnit`, `isLongRangeAction`, `getValidEnemyTargets`, `getValidAllyTargets`, `getAdjacentUnits`, `hydrateFxUnits`), shield/damage (`applyShieldThenHull`, `applyDamageToUnit`, `applyShieldCracked`, interfaces), and `removeStatus` from `combat.ts`
+- src/engine/combatInit.ts — REF-C PART B move-only extraction of `ARCHETYPE_ROSTER_BY_SIZE`, `getEnemyArchetypeRoster`, and `createInitialBattleState` (+ `pushNpcBuffLog`) from `combat.ts`
+- src/engine/__tests__/refC.test.ts — REF-C re-export smoke test verifying every PART A & PART B moved symbol on `src/engine/combat.ts`
+- src/engine/events.ts — BR-1 removed global `buildAlertEvent` (`sys_threat_alert*`) injection in `getActiveEvents()`
+- src/utils/eventUi.ts — BR-1 removed global `buildAlertEvent` resolution in `resolveBattleActiveEvents()`
+- src/engine/threat.ts — BR-1 marked global alert helpers (`countCapturedBases`, `resolveAlertTier`, `buildAlertEvent`) `@deprecated`; kept `applyEnemyCountBonus` / `applyEnemyGearBonus`
+- src/components/admin/ThreatAdminBlock.tsx — BR-1 removed global alert switch/tiers/examples, kept `enemyCountEnabled` / `enemyGearEnabled`, added per-base alert note
+- src/data/events.ts — BR-1 disabled `sys_enemy_reinforce` template (`enabled: false`) and updated `descriptionVi`/`En` to manual Admin template
+- src/types/game.ts — BR-1 added optional `ThreatConfig.reinforceOffApplied` flag (save v16 unchanged)
+- src/engine/migration.ts — BR-1 forced `alert.enabled = false` in `DEFAULT_THREAT_CONFIG`/`sanitizeThreatConfig()`/`applyDefaultSwitchesOn()`, pushed `sys_enemy_reinforce` disabled, added one-time `applyThreatReinforceOffMigration()`
+- src/store/useGameStore.ts — BR-1 wired `applyThreatReinforceOffMigration()` on store rehydration
+- src/engine/capitalGuardian.ts — BR-1 new `isSectorBossActive(sector, adminConfig)` helper returning `Boolean(adminConfig?.forceBoss)` until BR-16 capital guardian
+- src/engine/combatInit.ts — BR-1 replaced `sector.hasBoss` check with `isSectorBossActive(sector, adminConfig)`
+- src/components/MapView.tsx — BR-1 replaced all 8 `sector.hasBoss` / `selectedSector.hasBoss` reads with `isSectorBossActive()`
+- src/engine/statusEngine.ts — BR-1 strongest-wins rule in `applyStatusWithMeta()` for non-stacking finite-magnitude buffs regardless of source (`equal -> max turnsRemaining`, `weaker -> applied: false`)
+- src/engine/prestage.ts — BR-1 `applyPrestageBuffs()` sets `sourceId: caster.id`, records via `applyStatusWithMeta().applied`, and `countAppliedPrestageBuffs()` skips debuffs
+- src/components/PrestageDialog.tsx — BR-1 appended kept caster name (`prestage.buffFromCaster`) to ally pre-battle buff chips and counted kept buffs only
+- src/i18n/vi.ts — BR-1 added `admin.threat.globalRemovedNote` and `prestage.buffFromCaster`
+- src/i18n/en.ts — BR-1 added `admin.threat.globalRemovedNote` and `prestage.buffFromCaster`
+- src/engine/__tests__/br1.test.ts — BR-1 5 tests covering alert off, reinforce migration flag, capital no-boss/forceBoss, strongest-wins + PrestageDialog caster, and add-stack cap
+- src/types/game.ts — BR-2 added `capOverAnchor`, `mkOffsetByMk`, and optional `rangesV2Applied` to `EnemyLevelConfig` (save v16 unchanged)
+- src/engine/enemyLevel.ts — BR-2 new range defaults, `capOverAnchor: 10`, `mkOffsetByMk: [0,1,2,3]`, `getMkLevelOffset()`, `getBaseMkIndex()` (stub 0 until BR-3), `computePartyAnchorLevel()`
+- src/engine/migration.ts — BR-2 added one-time `applyEnemyLevelRangesV2Migration()` and set `rangesV2Applied: true` on `createDefaultAdminConfig()`
+- src/store/useGameStore.ts — BR-2 wired `applyEnemyLevelRangesV2Migration()` in `onRehydrateStorage`
+- src/components/admin/EnemyLevelAdminBlock.tsx — BR-2 added `capOverAnchor` and `mkOffsetByMk` (MK-0..MK-III) fields with live examples
+- src/engine/combatInit.ts — BR-2 built garrison/chi viện allies before enemies, switched enemy level formula to party anchor + holderMkOffset + `capOverAnchor` (no `sector.levelOffset`), restricted security band modifiers to patrol/pirate with non-negative `allyShips` and `+1` enemy level on last band only
+- src/components/MapView.tsx — BR-2 removed `selectedSector.levelOffset` from map enemy level estimates (uses `activeGear.level` + new ranges)
+- src/engine/baseLifeConfig.ts — BR-2 clamped security band `allyShips` to `>= 0` (defaults non-negative) and locked `enemyGear` to `1` on last band row, `0` on others
+- src/components/admin/BaseLifeAdminBlocks.tsx — BR-2 set security band `allyShips` `min={0}` with never-reduce note and replaced `enemyGear` input with read-only `+1` last-band note
+- src/i18n/vi.ts — BR-2 added enemy level `capOverAnchor`/`mkOffsetByMk` and security band `allyShips`/`enemyGear` note strings
+- src/i18n/en.ts — BR-2 added enemy level `capOverAnchor`/`mkOffsetByMk` and security band `allyShips`/`enemyGear` note strings
+- src/engine/__tests__/br2.test.ts — BR-2 5 tests covering party anchor + range/cap, enemyGear +5 peak cap, rangesV2 migration, patrol-vs-defend security band, and mocked `getBaseMkIndex`
+- src/components/BattleRadioDialog.tsx — BATTLE-VIEW-1 4-tab high-command radio modal (`BattleRadioDialog`, `countPendingRadioDecisions()`, `formatRadioBadgeCount()`)
+- src/components/command/CommandReadOnlyContext.tsx — BATTLE-VIEW-1 context providing `readOnly` & `inBattle` flags to embedded Command tabs (`CommandReadOnlyProvider`, `useCommandReadOnly()`)
+- src/components/command/CommandInboxTab.tsx — BATTLE-VIEW-1 added `mode` (`'full'|'decisions'|'history'`) and read-only guard via `useCommandReadOnly()`
+- src/components/command/BaseLinkChip.tsx — BATTLE-VIEW-1 disabled sector navigation when `readOnly` or `inBattle` is active
+- src/components/command/BaseSituationDialog.tsx — BATTLE-VIEW-1 elevated overlay z-index (`z-[90]`) and hid map navigation button when `inBattle`
+- src/components/BattleScreen.tsx — BATTLE-VIEW-1 added `battle-radio-btn` + `battle-radio-badge` in phone/desktop top bars and mounted `<BattleRadioDialog>` (`z-[80]`) without pausing battle
+- src/i18n/vi.ts — BATTLE-VIEW-1 added `battle.radioOpen`, `battle.radioTitle`, `battle.radioTab.*`, and `battle.radioEmptyHistory`
+- src/i18n/en.ts — BATTLE-VIEW-1 added `battle.radioOpen`, `battle.radioTitle`, `battle.radioTab.*`, and `battle.radioEmptyHistory`
+- src/components/__tests__/battleRadioView1.test.tsx — BATTLE-VIEW-1 4 tests covering tabs/read-only, default tab selection, non-pausing battle button, and badge counts
+- src/data/voiceLines.json — CHAT-2 expanded every trigger to >=5 lines for ally, player, and enemy with `{enemyNation}` placeholder and zero `"Void"` references
+- src/data/balance.ts — CHAT-2 added `VOICE_MAX_PER_ROUND_CAP = 50` and `OLD_VOICE_DEFAULTS`, raised `VOICE_DEFAULTS` (`actionCooldown: 0`, `maxPerRound: 50`, 100% action/event triggers)
+- src/types/game.ts — CHAT-2 added `enemyNation?: string` to `BattleVoiceState` and `voiceV2Applied?: boolean` to `AdminConfig`
+- src/engine/voice.ts — CHAT-2 added `formatVoiceLine()` / `resolveVoiceEnemyNation()`, `{enemyNation}` substitution w/ `"địch"` fallback, `actorId` in `log.voice` params, `isVoiceConfigEqualToOldDefaults()`, clamp 0..50, and both-sides `startTaunt`
+- src/engine/combatInit.ts — CHAT-2 passed `getEnemyNationName(...)` into `createInitialBattleVoiceState()`
+- src/engine/migration.ts — CHAT-2 added one-time `applyVoiceV2Migration()` upgrading untouched `OLD_VOICE_DEFAULTS` configs and `voiceV2Applied: true`
+- src/store/useGameStore.ts — CHAT-2 wired `applyVoiceV2Migration()` in `onRehydrateStorage` and removed redundant 28% `Math.random()` wingmanChat generation in `performAiTurn`
+- src/components/admin/VoiceAdminBlock.tsx — CHAT-2 raised `admin-voice-max-per-round` input `max` to `VOICE_MAX_PER_ROUND_CAP` (50)
+- src/utils/battleDisplay.ts — CHAT-2 added optional `extraOccupied` parameter to `computeSpeechBubbleAnchor()` for multi-bubble collision avoidance
+- src/components/BattleRadarView.tsx — CHAT-2 added independent `'ally'` & `'enemy'` radar speech bubble slots (`log.voice` + `wingmanChat`) with per-slot queues and >3s stale drop at high speed
+- src/engine/__tests__/voiceChat1a.test.ts — CHAT-2 updated superseded `startTaunt`/`kill` and explicit cooldown-3 test expectations
+- src/components/__tests__/voiceChat2.test.tsx — CHAT-2 5 tests covering >=5 lines & no `"Void"`, `{enemyNation}` fallback, 10x enemy skillAttack w/o cap, one-time migration, and dual radar bubbles + queue advance
+- src/types/game.ts — CARD-SHOP-1 added `ValueCardShopConfig`, `ValueCardShopListing`, and `AdminConfig.valueCardShop`
+- src/engine/starterEvent.ts — CARD-SHOP-1 exported `addOwnedCard()` to grant owned instant cards consistently
+- src/engine/valueCardShop.ts — CARD-SHOP-1 added defaults, rates (`getValueCardRatePct`), pricing (`getValueCardPrice`), independent rolling (`rollValueCardStock`), and sanitizers
+- src/engine/migration.ts — CARD-SHOP-1 wired `adminConfig.valueCardShop`, `valueCardStockCredit`, and `valueCardStockWp` defaults & migration sanitizers
+- src/store/useGameStore.ts — CARD-SHOP-1 carried `valueCardStockCredit`/`valueCardStockWp` across restock/month/refresh/persist/rehydrate and added `buyValueCard()`
+- src/components/SupplyTradeConfirm.tsx — CARD-SHOP-1 added `valueCard` confirmation preview in trade sheet
+- src/components/SupplyShopPanel.tsx — CARD-SHOP-1 rendered `value-card-credit-section` and `value-card-wp-section` with card buy rows and confirm flow
+- src/components/admin/ValueCardShopAdminBlock.tsx — CARD-SHOP-1 created admin panel block with live examples, hints, ranges, pricing, and reset
+- src/components/admin/adminSectionMeta.ts — CARD-SHOP-1 registered `'value-card-shop'` section metadata in `shop-cards`
+- src/components/AdminPanel.tsx — CARD-SHOP-1 mounted collapsed `value-card-shop` `AdminSection`
+- src/components/__tests__/adminUx3b.test.tsx — CARD-SHOP-1 updated `shop` section count expectation (11 -> 12)
+- src/i18n/vi.ts — CARD-SHOP-1 added `shop.valueCard*` and `admin.valueCardShop.*` Vietnamese strings
+- src/i18n/en.ts — CARD-SHOP-1 added `shop.valueCard*` and `admin.valueCardShop.*` English strings
+- src/engine/__tests__/cardShop1.test.ts — CARD-SHOP-1 added 4 tests covering rates, prices, seeded rolls, `buyValueCard`, and old save migration
+
+docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT/archive), not in the repo.
+- src/types/game.ts — POP-FIX-1 added `BaseLifeState.popCarry`, `PilotAccount.popFixV1Applied`, `BaseLifePopulationConfig.baseRatiosPopulationMultiple`/`migrationScalesWithPop`, `BaseLifeSupplyConfig.passiveLevel`/`passiveRefillPerDay`
+- src/engine/baseLifeConfig.ts — POP-FIX-1 updated tier `popCap` defaults, added `LEGACY_TIER_POP_CAPS`, `getTierPopCap()`, `baseRatiosPopulationMultiple`, `migrationScalesWithPop`, `passiveLevel`, `passiveRefillPerDay`, and legacy-default sanitizer
+- src/engine/baseLife.ts — POP-FIX-1 added `getOwnerViewScore()`, `computePopulationStep()` (`popCarry` carry), `computeSupplyStep()` (`passiveLevel`/`passiveRefillPerDay`), and wired `getTierPopCap()`
+- src/engine/baseClashes.ts — POP-FIX-1 reset `popCarry: 0` on clash raid population loss
+- src/engine/baseEconomy.ts — POP-FIX-1 replaced direct `tierRow.popCap` read with `getTierPopCap()` in `computeBaseLifeIncomeScale()`
+- src/engine/managers.ts — POP-FIX-1 replaced direct `tierRow.popCap` read with `getTierPopCap()` in `computeBaseNeedVector()`
+- src/engine/nationPolicies.ts — POP-FIX-1 replaced direct `tierRow.popCap` read with `getTierPopCap()` in `computeFreePopRoom()`
+- src/components/MapView.tsx — POP-FIX-1 replaced direct `tierRow.popCap` fallback with `getTierPopCap()`
+- src/components/command/CommandBasesTab.tsx — POP-FIX-1 replaced direct `tierRow.popCap` reads with `getTierPopCap()`
+- src/components/base/BaseOverviewTab.tsx — POP-FIX-1 updated `computeProjectedDailyPopGrowthPct()` to use `getTierPopCap()`, `getOwnerViewScore()`, and `computePopulationStep()`
+- src/components/admin/BaseLifeAdminBlocks.tsx — POP-FIX-1 added `baseRatiosPopulationMultiple`, `migrationScalesWithPop`, `passiveLevel`, `passiveRefillPerDay` fields/hints/live examples and tier `popCap` multiple preview
+- src/engine/migration.ts — POP-FIX-1 added one-time `popFixV1Applied` >=50% base pop lift + `pop_fix_restore` world news keeping `CURRENT_SAVE_VERSION` 16
+- src/utils/worldNewsFormat.ts — POP-FIX-1 formatted `pop_fix_restore` world news string
+- src/i18n/vi.ts — POP-FIX-1 added `admin.baselife.*`, `admin.hint.baselife-*`, and `worldNews.popFixRestore` Vietnamese strings
+- src/i18n/en.ts — POP-FIX-1 added `admin.baselife.*`, `admin.hint.baselife-*`, and `worldNews.popFixRestore` English strings
+- src/engine/__tests__/popFix1.test.ts — POP-FIX-1 added 5 tests for 360d stability, supply self-maintain, migration/popCarry, legacy parity, and tier caps/multiple/migration lift
+- src/engine/__tests__/life2.test.ts — POP-FIX-1 updated test 3 pop expectations for new Trạm `popCap` 1,000,000
+- src/engine/__tests__/life5.test.ts — POP-FIX-1 updated test 2 pop expectations for new Trạm `popCap` 1,000,000
+- src/components/__tests__/admindesc2.test.tsx — POP-FIX-1 updated `admin.hint.*` count (`31 -> 35`) for 4 new BaseLife hints
+- src/types/game.ts — POP-FIX-1b added monthly rates (`birthPctPerMonth`/`deathPctPerMonth`/`migrationPctPerMonth`), `BaseLifePopSituationKey`/`Row`, `lowSupplyBelow`, `popMonth`/`lastPopMonth`, `lastPopReportMonth`, and `supplyPassiveV2Applied`
+- src/engine/baseLifeConfig.ts — POP-FIX-1b changed population rate defaults to `9/3/12` per month, added `lowSupplyBelow: 20` + `situation` multipliers, legacy `*PerDay * 30` sanitizer fallback, and supply `40/+2` defaults
+- src/engine/baseLife.ts — POP-FIX-1b added `getPopulationSituationMultipliers()`, `applyMonthlyPopReportRollover()`, monthly `/30` + split `popGrowthPct`/`deathPct` in `computePopulationStep()`, `popMonth` accumulation, and supply `40/+2` fallback
+- src/engine/mapWorld.ts — POP-FIX-1b threaded `worldTimeCfg` into `advanceBaseLifeToDay` and called `applyMonthlyPopReportRollover` fallback in `advanceCampaignMonth`
+- src/engine/migration.ts — POP-FIX-1b preserved `lastPopReportMonth` on save load and added one-time `applySupplyPassiveV2Migration()` (`50/1 -> 40/2`) keeping `CURRENT_SAVE_VERSION` 16
+- src/store/useGameStore.ts — POP-FIX-1b passed `adminConfig.worldTime` in `tickWorldClock`/`advanceMonth` and applied `applySupplyPassiveV2Migration` on rehydrate/defaults
+- src/components/base/BaseOverviewTab.tsx — POP-FIX-1b passed `baseState.underAttack` into `computeProjectedDailyPopGrowthPct()`
+- src/components/command/CommandBasesTab.tsx — POP-FIX-1b added `lastPopMonthTooltip` (`title`) on allied base population cells
+- src/utils/worldNewsFormat.ts — POP-FIX-1b formatted `pop_monthly_report` world news entry
+- src/components/admin/BaseLifeAdminBlocks.tsx — POP-FIX-1b updated `BaseLifePopulationBlock` to monthly inputs/hints/live examples, `lowSupplyBelow`, editable situation table, and `BaseLifeSupplyBlock` `40/2` fallbacks
+- src/i18n/vi.ts — POP-FIX-1b added `worldNews.pop_monthly_report`, `command.bases.popLastMonthTooltip`, and updated `admin.baselife.population.*` Vietnamese strings
+- src/i18n/en.ts — POP-FIX-1b added `worldNews.pop_monthly_report`, `command.bases.popLastMonthTooltip`, and updated `admin.baselife.population.*` English strings
+- src/engine/__tests__/popFix1b.test.ts — POP-FIX-1b added 4 tests for `*PerDay * 30` & 30d Normal, situation multipliers, `50/1 -> 40/2` migration, and monthly report rollover
+- src/engine/__tests__/popFix1.test.ts — POP-FIX-1b pinned explicit `50/1` in test (b) and adjusted (a)/(c) thresholds for situation death multipliers
+- src/engine/__tests__/nat3b.test.ts — POP-FIX-1b updated explicit test config from `*PerDay` to `*PerMonth` (`1.5/15/0`)
+- src/engine/__tests__/life5.test.ts — POP-FIX-1b updated explicit test config from `*PerDay` to `*PerMonth` (`0/0/0`)
+- src/components/command/CommandView.tsx — FOE-3b enabled `intel` tab on `nation.switches.intelMerchant`, added `command-tab-intel-dot` when present, and passed `onOpenIntel` to `CommandOverviewTab`
+- src/components/command/CommandIntelTab.tsx — FOE-3b added `intel-merchant-card` (present rows/payer chips/shortage/buy feedback + `BaseLinkChip`, `merchantEventChips`, absent wait + `summonIntelMerchant()` cooldown button)
+- src/components/command/CommandOverviewTab.tsx — FOE-3b added `command-overview-merchant-line` with `→ Xem` button switching to the `intel` tab when merchant is present
+- src/i18n/vi.ts — FOE-3b added `command.intel.merchant.*` and `command.overview.merchantLine`/`merchantViewCta` Vietnamese strings
+- src/i18n/en.ts — FOE-3b added `command.intel.merchant.*` and `command.overview.merchantLine`/`merchantViewCta` English strings
+- src/components/__tests__/foe3b.test.tsx — FOE-3b added 4 UI tests covering merchant card rows/payer/hidden base, shortage & buy flow, summon button states, and tab dot + overview link
+
+
+- src/types/game.ts — BR-9 added `BaseLifeSecMonthCounters`, optional `BaseLifeState.{security,secMonth}`, `PilotAccount.lastSecurityRolloverMonth`, `trung_binh`/`nguy_hiem` band keys, and `BaseLifeSecurityV2Config` + `v2Enabled`/`bandsV2Applied`/`v2` on `BaseLifeSecurityConfig`
+- src/engine/baseLifeConfig.ts — BR-9 added `DEFAULT_BASE_LIFE_SECURITY_V2`, 5 default security bands, `LEGACY_SECURITY_BAND_LABELS`, and one-time 8->5 band & clash key migration (`bandsV2Applied`) in `sanitizeBaseLifeConfig`
+- src/engine/baseLife.ts — BR-9 added monthly security v2 formula (`computeMonthlySecurityV2Step`, `applyMonthlySecurityRollover`, `recordSecurityEvent`, `getFleetGearAt`, `deriveScoreFromSecurity`), disabled daily drift when v2 on, updated `applySecurityJump` to count `secMonth`, and mapped `trung_binh` in `getPopulationSituationMultipliers`
+- src/engine/mapWorld.ts — BR-9 wired `applyMonthlySecurityRollover` into `advanceCampaignMonth`
+- src/engine/baseClashes.ts — BR-9 switched `applyJumpInPlace` to record `secMonth` counters when `security.v2Enabled` is on
+- src/engine/chiVien.ts — BR-9 updated `applyPostBattleGarrisonConsequences` (with `sourceId`) to count `patrolSorties`/`pirateSorties`/`wins`/`lost` per battle GEAR count in v2
+- src/engine/baseMissions.ts — BR-9 passed `gearCount` into `applySecurityJump` (`patrolWin`) and counted `truy_quet` enemy loss in `secMonth` in v2
+- src/engine/pirates.ts — BR-9 recorded `pirateUnanswered += 1` in `spawnOnMonth` for expired `pirateIncidents`
+- src/engine/migration.ts — BR-9 preserved optional `lastSecurityRolloverMonth` keeping `CURRENT_SAVE_VERSION` 16
+- src/engine/baseEffects.ts — BR-9 registered active effect keys `presencePct` and `pirateUnansweredPct` in `EFFECT_KEYS`
+- src/engine/nationConfig.ts — BR-9 updated `tang_cuong_tuan_tra` policy effects to `presencePct: 25` & `pirateUnansweredPct: -50` (and migrated legacy `securityDeltaPerUpdate` in `sanitizePolicies`)
+- src/utils/worldNewsFormat.ts — BR-9 added `LEGACY_SECURITY_BAND_LABELS` fallback in `bandLabel()` for old `security_band` news
+- src/store/useGameStore.ts — BR-9 passed `battle.sourceId`, `ourBattleGearCount`, and `adminConfig.baseLife` to battle finalize / mission win / `spawnOnMonth`
+- src/components/admin/BaseLifeAdminBlocks.tsx — BR-9 added Security v2 toggle, baseline/points/carry inputs with live examples, and v2 summary banner in `BaseLifeSecurityBlock`
+- src/i18n/vi.ts — BR-9 added `admin.baselife.security.v2.*` Vietnamese strings and updated `bandsHeading` to 5 bands
+- src/i18n/en.ts — BR-9 added `admin.baselife.security.v2.*` English strings and updated `bandsHeading` to 5 bands
+- src/engine/__tests__/br9.test.ts — BR-9 added 5 tests (locked formula example, 12-month interior base, 8->5 migration & Admin edits, `tang_cuong_tuan_tra` x1.25 / 2500 penalty, `v2Enabled: false` fallback)
+- src/engine/__tests__/life2.test.ts — BR-9 pinned `cfg.security.v2Enabled = false` in legacy daily-drift test 4
+- src/engine/__tests__/popFix1.test.ts — BR-9 updated test (d) score `30 -> 40` to match new 5-band `trung_binh` (normal) threshold
+
+- src/types/game.ts — LEVEL-FLOOR-1 added `PilotWorldLevelState`, `WorldLevelConfig` (`Territory`/`Weights`/`EnemyFloor`), optional `PilotAccount.worldLevelState`, and `AdminConfig.worldLevel`
+- src/engine/worldLevel.ts — LEVEL-FLOOR-1 created pure World Level engine (`DEFAULT_WORLD_LEVEL_CONFIG`, `sanitizeWorldLevelConfig`, `sanitizePilotWorldLevelState`, `getWorldLevelView`, `updateWorldLevelPeaks`, `getEffectiveStarterSupportWorldLevel`, `isBattleKindInEnemyFloor`)
+- src/engine/starterSupport.ts — LEVEL-FLOOR-1 added optional `worldLevelOverride` to `getStarterSupportMaxLevel`, `isStarterSupportActive`, and `buildStarterSupportEvent`
+- src/engine/events.ts — LEVEL-FLOOR-1 passed `getEffectiveStarterSupportWorldLevel` into `buildStarterSupportEvent` inside `getActiveEvents`
+- src/engine/combatInit.ts — LEVEL-FLOOR-1 applied world enemy floor + `partyAnchor + gapMax` ceiling after BR-2 clamping for configured battle kinds (non-boss, no override)
+- src/engine/migration.ts — LEVEL-FLOOR-1 wired `adminConfig.worldLevel` defaults/sanitizer and optional `pilot.worldLevelState` keeping `CURRENT_SAVE_VERSION` 16
+- src/store/useGameStore.ts — LEVEL-FLOOR-1 wired `adminConfig.worldLevel` sanitizer, effective world level for starter support in `finalizeBattleOutcome`, and `updateWorldLevelPeaks` in `tickWorldClock` & `finalizeBattleOutcome`
+- src/components/TopHud.tsx — LEVEL-FLOOR-1 passed `getEffectiveStarterSupportWorldLevel` to both `getStarterSupportMaxLevel` displays
+- src/components/admin/StarterSupportAdminBlock.tsx — LEVEL-FLOOR-1 previewed live starter support cap using `getEffectiveStarterSupportWorldLevel`
+- src/components/admin/WorldLevelAdminBlock.tsx — LEVEL-FLOOR-1 created Admin block for World Level with hints and save-computed live examples on every field
+- src/components/AdminPanel.tsx — LEVEL-FLOOR-1 added collapsed `AdminSection` `id="world-level"` next to `starter-support`
+- src/i18n/vi.ts — LEVEL-FLOOR-1 added `admin.worldLevel.*` and `admin.hint.worldLevel.*` Vietnamese strings
+- src/i18n/en.ts — LEVEL-FLOOR-1 added `admin.worldLevel.*` and `admin.hint.worldLevel.*` English strings
+- src/engine/__tests__/levelFloor1.test.ts — LEVEL-FLOOR-1 added 5 tests (rookie stage, year 11 formula/cap, year 20 neverDecrease peak hold vs drop, negative offsets floor to T/0, assault floor+gapMax vs patrol unchanged)
+
+- src/types/game.ts — LEVEL-FLOOR-2 added `'world_level'` to `WorldNewsKind` and optional `lastAnnounced` to `PilotWorldLevelState`
+- src/engine/worldLevel.ts — LEVEL-FLOOR-2 sanitized/preserved `lastAnnounced` and added `maybeEmitWorldLevelNews()` (`WORLD_LEVEL_NEWS_SECTOR_ID`)
+- src/engine/baseLife.ts — LEVEL-FLOOR-2 added `'world_level'` to `VALID_NEWS_KINDS`
+- src/utils/newsKindStyle.ts — LEVEL-FLOOR-2 added `world_level` entry to `NEWS_KIND_STYLES` and upward trend in `getNewsTrend()`
+- src/utils/worldNewsFormat.ts — LEVEL-FLOOR-2 formatted `'world_level'` news in `formatWorldNewsParts()`
+- src/store/useGameStore.ts — LEVEL-FLOOR-2 emitted single `'world_level'` news per `tickWorldClock()` when `worldValue` rises
+- src/components/command/CommandOverviewTab.tsx — LEVEL-FLOOR-2 rendered `"Cấp thế giới"` overview card when `getWorldLevelView().active`
+- src/components/PrestageDialog.tsx — LEVEL-FLOOR-2 showed `"Cấp thế giới {worldLevel} · địch tối thiểu cấp {enemyFloor}"` for configured `enemyFloor.kinds`
+- src/i18n/vi.ts — LEVEL-FLOOR-2 added `command.overview.worldLevel*`, `prestage.worldLevelFloorLine`, and `worldNews.world_level` Vietnamese strings
+- src/i18n/en.ts — LEVEL-FLOOR-2 added `command.overview.worldLevel*`, `prestage.worldLevelFloorLine`, and `worldNews.world_level` English strings
+- src/components/__tests__/levelFloor2.test.tsx — LEVEL-FLOOR-2 added 3 UI/store tests (tân thủ hidden, year 20 card & battle-kind gating, single-emit news + save v16)
+
+- src/utils/numberInput.ts — BATCH-10 added `formatThousands()` (dot thousand separators) and `parseThousands()` (strips spaces/dots/commas)
+- src/components/NumberTextInput.tsx — BATCH-10 added controlled `inputMode="numeric"` text input preserving caret offset and handling paste/digits
+- src/components/command/CommandFundTab.tsx — BATCH-10 switched 3 fund/exchange amount inputs to `NumberTextInput` and formatted balances/limits/previews with `formatThousands()`
+- src/components/command/BaseAidDialog.tsx — BATCH-10 switched CR/WP aid amount inputs to `NumberTextInput` and formatted balances/previews with `formatThousands()`
+- src/components/EventToastWatcher.tsx — BATCH-10 added live 1s countdown (`event-toast-countdown`) from `adminConfig.noticeDurationSec` with timer/interval cleanup
+- src/i18n/vi.ts — BATCH-10 added `eventUi.toastAutoClose` (`"Tự đóng sau {sec}s"`)
+- src/i18n/en.ts — BATCH-10 added `eventUi.toastAutoClose` (`"Auto-close in {sec}s"`)
+- src/data/mapNames.json — BATCH-10 added `starfront_vn` and `starfront_intl` (18/18/20 unique proper names each) keeping `defaultSetId: "ace_online"`
+- src/components/__tests__/batch5a.test.tsx — BATCH-10 updated `BaseAidDialog` max button value check from `'60000'` to `'60.000'`
+- src/components/__tests__/batch10.test.tsx — BATCH-10 added 5 tests (`formatThousands`/`parseThousands` & paste, banner countdown, `mapNames.json` counts, 30-base generation, Admin dropdown)
+- docs/_archive/tasks-archive-2026-12-09b.zip — BATCH-10 PART C archived 24 files from 8 older task IDs (32,201 bytes, gitignored) and removed them from `docs/tasks`
+
+- src/data/formationConfig.ts — BATCH-11 updated `DEFAULT_FORMATION_CONFIG.rowCapacities` defaults to `25-25-30` (total `50`, `rowMinimums` `0-0-0`)
+- src/engine/formation.ts — BATCH-11 updated legacy migration comment in `sanitizeFormationConfig()` to `25/25/30`
+- src/components/MapView.tsx — BATCH-11 added `handleJumpToBannerSector()` making mission & `lastRaidNotice` banners clickable jump buttons (`selectSector` + `requestMapFocus`) with `isVisible()` plain-text guard
+- src/data/mapNames.json — BATCH-11 added per-type `types` tags (`outpost`/`colony`/`relay`/`fortress`/`shipyard`) for `ace_online`, `starfront_vn`, and `starfront_intl`
+- src/engine/mapGenerator.ts — BATCH-11 added `buildNameTagMap()`, `pickBaseNameForType()`, and moved `generateMapPack()` name assignment after `baseType` rolling using per-node seeded sub-rng
+- src/engine/__tests__/{formation,formationCapA,formRow1,admTune1}.test.ts — BATCH-11 updated stale `50/50/50` default expectations to `25/25/30`
+- src/components/__tests__/batch11.test.tsx — BATCH-11 added 5 tests (formation defaults & migration preservation, banner click jump vs × close, hidden-sector non-button guard, type-tagged picker & fallback, seed layout/baseType invariance)
+
+- src/components/command/BaseInfoDialog.tsx — BATCH-12 added read-only `BaseInfoDialog` (`z-[90]` in battle, single `"Đóng"` button, `canSeeIntel` / `"Chưa có tình báo"` hidden-base guard)
+- src/components/command/BaseLinkChip.tsx — BATCH-12 removed `!inBattle`/`!readOnly` gating and map jump; clicking always opens `BaseInfoDialog`
+- src/components/mapStatusBadges.ts — BATCH-12 added shared `getBaseMapStatusBadges()` helper (`pirate`, `contested`, `underAttack`, `notAdjacent`, `isVisible()` guard)
+- src/components/MapView.tsx — BATCH-12 wired SVG node markers and `map-list-card-*` status badge row to shared `getBaseMapStatusBadges()`
+- src/i18n/vi.ts — BATCH-12 added `command.infoDialog.*` and `map.statusBadge.*` Vietnamese strings
+- src/i18n/en.ts — BATCH-12 added `command.infoDialog.*` and `map.statusBadge.*` English strings
+- src/components/__tests__/batch12.test.tsx — BATCH-12 added 3 UI tests (in-battle/readOnly `BaseInfoDialog`, unseen hostile `"Chưa có tình báo"` guard, pirate map card `"Cướp biển"` badge)
+
+- src/types/game.ts — NATION-INIT-1 added optional `PilotAccount.nationInitApplied?`, `PilotEnemyFactionState.{fundCr?,fundWp?}`, `NationLedgerKind` `'central_budget' | 'admin_grant'`, `NationCentralBudgetConfig`, `NationInitConfig`, `NationConfig.init?`
+- src/engine/nationConfig.ts — NATION-INIT-1 added `DEFAULT_NATION_INIT_CONFIG`, `cloneNationInitConfig()`, `sanitizeNationInitConfig()` and wired `init` into `DEFAULT_NATION_CONFIG`/`cloneNationConfig()`/`sanitizeNationConfig()`
+- src/engine/nationInbox.ts — NATION-INIT-1 added `'central_budget'` and `'admin_grant'` to `VALID_LEDGER_KINDS`
+- src/engine/enemyFaction.ts — NATION-INIT-1 preserved optional `fundCr`/`fundWp` in `sanitizePilotEnemyFaction()`
+- src/engine/migration.ts — NATION-INIT-1 preserved optional `nationInitApplied` (`CURRENT_SAVE_VERSION` stays 16) and seeded `nationFund`/`nationWp`/`nationInitApplied`/`enemyFaction.{fundCr,fundWp}` in `createFreshCampaignState()` when `init.enabled`
+- src/engine/baseLife.ts — NATION-INIT-1 updated `initBaseLife()`/`runLifeUpdate()`/`advanceBaseLifeToDay()` to seed new `life.fund = baseSeedCrByTier[tier-1]` only when `pilot.nationInitApplied && init.enabled`
+- src/engine/baseEconomy.ts — NATION-INIT-1 added monthly `centralBudget` CR/WP grant + `'central_budget'` ledger entries in `applyMonthlyBaseEconomy()` when enabled and an allied capital exists
+- src/engine/mapWorld.ts — NATION-INIT-1 forwarded `nationCfg` to `initBaseLife()` in `advanceCampaignMonth()`
+- src/store/useGameStore.ts — NATION-INIT-1 forwarded `adminConfig.nation` in `startCampaign()`/`applyWorldAndResetProgress()`, seeded enemy `fundCr`/`fundWp` on reset, and added `adminGrantFactionFunds()` action
+- src/components/admin/NationAdminBlocks.tsx — NATION-INIT-1 added `NationInitBlock` (`NumberTextInput`, 5 tier seeds, central budget, live examples) and `StarterGrantFactionFundsBlock`
+- src/components/admin/adminSectionMeta.ts — NATION-INIT-1 added `ADMIN_SECTION_META` entries for `'nation-init'` and `'starter-grant-funds'`
+- src/components/AdminPanel.tsx — NATION-INIT-1 mounted collapsed `<AdminSection id="nation-init">` (tab `'nation'`) and `<AdminSection id="starter-grant-funds">` (tab `'starter'`)
+- src/i18n/vi.ts — NATION-INIT-1 added Vietnamese ledger labels (`central_budget`, `admin_grant`), Admin section/field hints, live examples, and grant feedback strings
+- src/i18n/en.ts — NATION-INIT-1 added English ledger labels (`central_budget`, `admin_grant`), Admin section/field hints, live examples, and grant feedback strings
+- src/engine/__tests__/nationInit1.test.ts — NATION-INIT-1 added 5 tests (fresh vs old-save init, `initBaseLife` tier seed guard, monthly `central_budget`, `adminGrantFactionFunds`, `sanitizeNationInitConfig`)
+
+- src/types/game.ts — LEVEL-FLOOR-3a added `RookieBoostConfig`, `RookieBoostShopConfig`, `RookieBoostPremiumStock`, `PilotRookieBoostState`, `SystemToastBanner`, optional `PilotAccount.rookieBoostState?` & `AdminConfig.rookieBoost?`
+- src/engine/rookieBoost.ts — LEVEL-FLOOR-3a added `ROOKIE_BOOST_CARD_ID` (`'card_rookie_boost'`), config/state sanitizers, `previewRookieBoost()`, `applyRookieBoostCard()`, threshold/unlock/admin gift helpers, and WP shop `premiumStock` roll/expiry/buy/view logic
+- src/engine/starterEvent.ts — LEVEL-FLOOR-3a preserved `'card_rookie_boost'` in `sanitizeOwnedCards()`, `addOwnedCard()`, and `getCardName()` without exposing it as a credit/exp voucher
+- src/engine/migration.ts — LEVEL-FLOOR-3a added `rookieBoost` default/sanitization and preserved optional `pilot.rookieBoostState` (save v16 unchanged)
+- src/store/useGameStore.ts — LEVEL-FLOOR-3a wired `useRookieBoostCard`, `buyPremiumRookieCard`, `adminGrantRookieBoostCards`, transient `systemToastQueue`/`consumeSystemToasts`, world-day tick threshold/expiry, `buyGear` unlock gift, and `refreshWpMarket` rare stock roll
+- src/components/EventToastWatcher.tsx — LEVEL-FLOOR-3a subscribed to transient `systemToastQueue` to render system banners through the existing 3-item battle-deferred toast queue
+- src/components/admin/RookieBoostAdminBlock.tsx — LEVEL-FLOOR-3a added Admin block with all `rookieBoost` fields, hints + live examples, `NumberTextInput` amounts, `"Tặng thẻ"` grant button, and read-only premium stock status
+- src/components/admin/adminSectionMeta.ts — LEVEL-FLOOR-3a registered `'world-level'` and `'rookie-boost'` in `ADMIN_SECTION_META` (`campaign` / `world`)
+- src/components/AdminPanel.tsx — LEVEL-FLOOR-3a mounted collapsed `<AdminSection id="rookie-boost">` right after `world-level`
+- src/i18n/vi.ts — LEVEL-FLOOR-3a added `rookieBoost.*`, `admin.rookieBoost.*`, and `admin.hint.rookieBoost.*` Vietnamese strings
+- src/i18n/en.ts — LEVEL-FLOOR-3a added `rookieBoost.*`, `admin.rookieBoost.*`, and `admin.hint.rookieBoost.*` English strings
+- src/engine/__tests__/levelFloor3a.test.ts — LEVEL-FLOOR-3a added 5 tests (preview/use & at_target, rookie stage refusal, one-time threshold gift, unlock gift >=50 vs 49, premium stock roll/30 refreshes/dual-currency buy)
+
+- src/store/useGameStore.ts — LEVEL-FLOOR-3b added thin `clearRookieBoostUnlockPrompt()` action clearing `pilot.rookieBoostState.pendingUnlockPrompt` (save v16 unchanged)
+- src/components/warehouse/RookieBoostDialog.tsx — LEVEL-FLOOR-3b added shared `RookieBoostDialog` (confirm text, `[HỦY]`/`[XÁC NHẬN]`/`[Để sau]`, stat-point result + `"Phân bổ chỉ số"` -> `BaseTab 'gear'`), `getRookieBoostReasonText()`, and `RookieBoostUnlockWatcher`
+- src/components/warehouse/CardVoucherPanel.tsx — LEVEL-FLOOR-3b added gold `'card_rookie_boost'` row in `warehouse-card-section`, GEAR picker `BottomSheet` with `previewRookieBoost()` previews/`at_target` state, and shared `RookieBoostDialog`
+- src/App.tsx — LEVEL-FLOOR-3b mounted `<RookieBoostUnlockWatcher />` in `AppShell` outside TITLE/battle
+- src/components/ShopScreen.tsx — LEVEL-FLOOR-3b added WP shop `"Khu Cao cấp"` gold tile (`getPremiumStockView()`, dotted WP+CR price, months/refreshes left, disabled `[Mua]` with missing WP/CR) + purchase confirm `BottomSheet` at top of WP shop
+- src/i18n/vi.ts — LEVEL-FLOOR-3b added `rookieBoost.*` Vietnamese UI strings for Hòm đồ, dialogs, and WP shop Khu Cao cấp
+- src/i18n/en.ts — LEVEL-FLOOR-3b added `rookieBoost.*` English UI strings for Warehouse, dialogs, and WP shop Premium Zone
+- src/components/__tests__/levelFloor3b.test.tsx — LEVEL-FLOOR-3b added 4 UI tests (card row + GEAR picker previews/at_target, confirm + stat points + gear tab jump, pendingUnlockPrompt `[Để sau]`/clear, WP shop Premium Zone hidden/disabled missing WP+CR)
+
+- src/components/admin/NationAdminBlocks.tsx — FOE-3c added `'intelMerchant'` to `SWITCH_KEYS` in `NationSwitchesBlock`
+- src/components/admin/NationIntelMerchantAdminBlock.tsx — FOE-3c new Admin block (`NationIntelMerchantAdminBlock`, `DecimalNumberInput`) for all `nation.intelMerchant` fields (a)-(d), `useMemo` live examples, typed `weightDraft` amber warning while keeping engine repair, reset button, and events note
+- src/components/admin/adminSectionMeta.ts — FOE-3c added `'nation-intel-merchant'` (`Compass`, `group: 'nation-enemy'`, `tab: 'nation'`) for Admin search
+- src/components/AdminPanel.tsx — FOE-3c mounted collapsed `<AdminSection id="nation-intel-merchant">` inside `nation-enemy` right after `nation-enemy-intel`
+- src/i18n/vi.ts — FOE-3c updated `admin.hint.nation-switches.intelMerchant` and added `admin.nationSection.intelMerchant.*`, `admin.intelMerchant.*`, `admin.hint.intelMerchant.*`
+- src/i18n/en.ts — FOE-3c updated `admin.hint.nation-switches.intelMerchant` and added `admin.nationSection.intelMerchant.*`, `admin.intelMerchant.*`, `admin.hint.intelMerchant.*`
+- src/components/__tests__/foe3c.test.tsx — FOE-3c added 3 tests (switch toggle -> `nation.switches.intelMerchant`, `basePriceCr` live price rows, weights 70/40/5 UI warning w/ engine sum=100 repair intact)
+
+- src/types/game.ts — STUN-1 added `'stunned'` `BattleEventType`, `'log.stunnedSkip'`/`'log.bossStunResistRestored'` `CombatLogTemplateKey`, `CombatUnit.bossId`, `'IMM'` `IconCatalogGroupId`, `IconCatalogRow.slashOverlay`, `StunConfig`/`StunBossResistConfig`/`AdminConfig.stun`
+- src/engine/stunConfig.ts — STUN-1 new module (`BOSS_STUN_RESIST_ID`, `BOSS_STUN_RESIST_CD_ID`, `DEFAULT_STUN_CONFIG`, `sanitizeStunConfig`, `getBossStunResistRule`, `isUnitStunned`, `createInitialBossStunStatuses`)
+- src/engine/combat.ts — STUN-1 captured `stunnedAtTurnStart` before ticks in `resolveUnitActionCore`, passed `immunityTurnsAfter`, restored boss stun resist after cooldown, skipped stunned actions w/ `log.stunnedSkip` & `'stunned'` event/popup
+- src/engine/statusEngine.ts — STUN-1 enforced `IMM_CONTROL` priority before boss resist stacks in `applyStatusWithMeta` (decrement/remove/start CD, `remainingStacks` log), added configurable `immunityTurnsAfter` in `tickStatusDurations`
+- src/engine/skillSpecs.ts — STUN-1 forwarded `adminConfig`/`targetUnit` into `applyStatusWithMeta` and emitted `STUNNED`/`RESIST`/`IMM_CONTROL_RESIST` popups
+- src/engine/combatStats.ts — STUN-1 initialized `BOSS_STUN_RESIST` stacks via `createInitialBossStunStatuses` in `buildCombatUnit`
+- src/engine/migration.ts — STUN-1 added `stun` defaults & `sanitizeStunConfig` in `createDefaultAdminConfig`/`migrateSaveData` (`CURRENT_SAVE_VERSION` stays 16)
+- src/store/useGameStore.ts — STUN-1 auto-advanced stunned player turns in `performAiTurn` (bypassing NPC supply use) and sanitized `adminConfig.stun`
+- src/components/BattleScreen.tsx — STUN-1 computed `isPlayerStunned` (excluded from `isPlayerTurn` so AUTO-off auto-advances) and rendered disabled `battle.stunnedTurn` action-bar label
+- src/data/iconCatalog.json + src/data/iconCatalog.ts — STUN-1 added single row `IMM01` (`group: 'IMM'`, `symbol: 'lock'`, `slashOverlay: true`) & preserved `slashOverlay`
+- src/data/statusEffects.ts + src/data/statusIconMap.ts — STUN-1 wired `IMM01` onto `IMM_CONTROL`, added `BOSS_STUN_RESIST`/`BOSS_STUN_RESIST_CD` entries, and formatted CC02/IMM_CONTROL/boss resist/CD chip text
+- src/components/CatalogIcon.tsx + src/components/StatusChip.tsx — STUN-1 rendered diagonal slash overlay for `slashOverlay` icons and stack badge on `BOSS_STUN_RESIST`
+- src/utils/cardPopupQueue.ts + src/utils/combatLogFormat.ts + src/i18n/index.ts — STUN-1 added `'stunned'` icon & `STUNNED`/`RESIST`/`IMM_CONTROL_RESIST` popups, plus `log.stunnedSkip`/`log.controlResistedBoss`/`log.bossStunResistRestored` formatting
+- src/data/skills.json — STUN-1 restored `int_ion_net` `apply_status` to `CC02`
+- src/components/admin/SkillEditorAdminBlock.tsx — STUN-1 excluded internal `BOSS_STUN_RESIST`/`BOSS_STUN_RESIST_CD` from `getAllowedStatusesForTarget` while keeping `CC02` selectable
+- src/components/admin/StunAdminBlock.tsx + src/components/admin/adminSectionMeta.ts + src/components/AdminPanel.tsx — STUN-1 added collapsed `<AdminSection id="stun">` (`"Tê liệt (CC02)"`) with switch, `immunityTurnsAfter`, boss defaults, and per-boss override table w/ live examples
+- src/i18n/vi.ts + src/i18n/en.ts — STUN-1 updated `skill.int_ion_net.desc` and added `battle.stunnedTurn`, `log.stunnedSkip`/`controlResistedBoss`/`bossStunResistRestored`, `popup.*`, `admin.stun.*`, `admin.hint.stun.*`
+- src/engine/__tests__/stun1.test.ts + src/engine/__tests__/skillPackS1c3.test.ts — STUN-1 added 5 unit tests and updated `int_ion_net` assertion in `skillPackS1c3.test.ts:235-266` from `silence` to `CC02`
+- src/engine/__tests__/statusRegistryS1a.test.ts — R6 pinned `reinforcements.enabled: false` and pre-BR2 assault range in test 5's `adminConfig` (test-only fix, 5/5 PASS)
+- src/types/game.ts — R6 added `StatusChipSizeSetting`, optional `StatusDisplaySettings.statusChipSize`, optional `FrameFxConfig.fontScalePct`, `BattleStatusStripConfig`, and optional `AdminConfig.battleStatusStrip`
+- src/utils/statusDisplayPrefs.ts — R6 added `DEFAULT_STATUS_CHIP_SIZE` (`'small'`), `STATUS_CHIP_SIZE_OPTIONS`, `sanitizeStatusChipSize()`, single `resolveStatusChipSizeSpec()` feeding `STATUS_ICON_SIZE_SPECS` & `getStatusChipGeometry()`
+- src/components/CatalogIcon.tsx — R6 wired optional `chipSize` prop through `resolveStatusChipSizeSpec()`
+- src/components/StatusChip.tsx — R6 wired `chipSize` and `gridSpan` (`1 | 2`) props with `data-chip-size-setting`/`data-chip-font-px`/`data-chip-span` and truncation
+- src/components/FixedStatusArea.tsx — R6 switched container to `grid-cols-2`, added `estimateStatusChipWidthPx()`/`computeStatusChipSpan()` (span 2 for wide/long chips), updated `getFixedStatusAreaHeightPx()`/`packStatusChips()` preserving `phoneRows`/`desktopRows`
+- src/components/EffectsSettingsPanel.tsx — R6 added 3-button `"Cỡ trạng thái"` (`Nhỏ`/`Vừa`/`Lớn`) selector + live example in `status-display-settings`
+- src/components/BattleUnitCard.tsx — R6 passed `statusSettings.statusChipSize` to `FixedStatusArea`
+- src/components/BattlePlayerStatusBar.tsx — R6 passed `chipSize` to `FixedStatusArea`
+- src/components/BattleSidebarUnitPanel.tsx — R6 passed `chipSize` to `FixedStatusArea`
+- src/components/RadarStatusBoard.tsx — R6 passed `chipSize` to `FixedStatusArea`
+- src/engine/migration.ts — R6 added `DEFAULT_FRAME_FX_FONT_SCALE_PCT=65`, `sanitizeFrameFxFontScalePct()` (0-100), `DEFAULT_BATTLE_STATUS_STRIP_CONFIG` (`enabled: true`), `sanitizeBattleStatusStripConfig()` (`CURRENT_SAVE_VERSION` stays 16)
+- src/store/useGameStore.ts — R6 sanitized `adminConfig.battleStatusStrip` in `adminUpdateConfig` and `importSave`
+- src/components/BattleUnitFrame.tsx — R6 scaled `computeFramePopupMetrics()` by `fontScalePct` (default 65) and anchored `nudge`/`float` overlays above Line 3 status badges (`bottom-4` when `showLine3`)
+- src/components/admin/FrameFxAdminBlock.tsx — R6 added `fontScalePct` (0-100) input with live example `"65%: chữ nổi 18 px -> 12 px"` in draft/apply/undo/import flow
+- src/components/BattleStatusStrip.tsx — R6 new 28px 1-line ellipsis strip + `isBaseAssaultOrDefenceKind()`, `resolveBattleStatusStripInfo()`, `formatBattleStatusStripText()` for base assault/defence (hidden for pirate/event/patrol/mission)
+- src/components/BattleScreen.tsx — R6 passed `chipSize` & `fxFontScalePct` and mounted `<BattleStatusStrip />` right under phone and desktop control rows
+- src/components/admin/adminSectionMeta.ts — R6 registered `'battle-status-strip'` section metadata in `display` tab
+- src/components/AdminPanel.tsx — R6 added default `statusChipSize` in `status-defaults` and collapsed `<AdminSection id="battle-status-strip">` (`"Thanh tình hình trận"`) with switch + live example
+- src/i18n/vi.ts + src/i18n/en.ts — R6 added `statusUi.chipSize*`, `admin.statusDefaultsChipSize`, `admin.fieldDesc.statusChipSize`, `admin.frameFx.fontScale*`, `admin.hint.frame-fx.fontScalePct`, `battle.statusStrip.*`, `admin.battleStatusStrip.*`
+- src/components/__tests__/r6BattleUi.test.tsx — R6 4 new tests (chip size geometry, 2-col FixedStatusArea & full-row long chip, `frameFx.fontScalePct` default 65/0-100 & card popup 14/18/27 unchanged, `BattleStatusStrip` assault/defend/pirate-hidden)
+- src/types/game.ts — BR-3a expanded `BaseType` to 16 ids; added `BaseTypePassiveEffects`, `BaseTypeRow`, `BaseTypesConfig`, optional `BaseRuntimeState.siegeMaxSnapshot`, optional `AdminConfig.baseTypes`
+- src/engine/baseTypes.ts — BR-3a NEW 16-type table & helpers (`DEFAULT_BASE_TYPE_TABLE`, `DEFAULT_BASE_TYPES_CONFIG`, `sanitizeBaseTypesConfig()`, `getBaseTypeRow()`, `getBaseLevel()`, `getExpansionBuildingLevel()`, `getBaseMk()`, `formatMkLabel()`, `formatBaseSize()`)
+- src/data/maps.ts — BR-3a expanded `BASE_TYPES` & `DEFAULT_BASE_TYPE_META` to 16 types; `validateMapPackDetailed()` defaults missing 10 new types while keeping 6 legacy required
+- src/engine/mapGenerator.ts — BR-3a populated generated `MapPackDefinition.baseTypes` with all 16 entries while generator still only spawns 6 legacy types
+- src/engine/baseLifeConfig.ts — BR-3a expanded `DEFAULT_BASE_LIFE_CONFIG.startTierByType` to 16 types (new 10 = `1`)
+- src/engine/battleSize.ts — BR-3a expanded `REINFORCEMENT_BASE_TYPES` & `DEFAULT_REINFORCEMENTS_CONFIG.byBaseType` to 16 types
+- src/data/baseBuildings.ts — BR-3a updated `mo_rong` (`maxLevel: 15`, `notForCapital: false`, L1–L15 `costByLevel`, empty `effectsByLevel`) + legacy auto-upgrade in `sanitizeBaseBuildingCatalog()`
+- src/engine/baseModifiers.ts — BR-3a wired base-type `passiveEffects` & replaced `effectiveTier` with `min(5, mk + 1)` (ignoring `tierUp`, keeping `isCapital` for `capitalOnly`/`notForCapital`)
+- src/engine/baseBuildingsEngine.ts — BR-3a updated `getEffectiveBaseTier()` (`min(5, mk + 1)`), added bậc gate (`'mk_too_low'` in `canBuild()`), allowed `mo_rong` at capital & without slot, added `mk_up` news in `completeFinishedBuildingsForLife()`, and added `runMonthlyAutoExpansionForBases()`
+- src/engine/baseSiege.ts — BR-3a rewrote `getBaseSiegeMax()` by type + level + MK + `capitalMult` + `siegeHpMaxPct`, added percent-preserving `siegeMaxSnapshot` rescale in `getBaseSiege()`, updated `computeWinsToCapture()`/`computeBaseRepairAmount()`/`applyBaseRepair()`/`resetAllBaseSiegePools()`, exported `BaseSiegeConfigInput`
+- src/engine/enemyLevel.ts — BR-3a implemented `getBaseMkIndex(pilot, sectorId)` from `getBaseMk()`
+- src/engine/baseEconomy.ts — BR-3a replaced `life.tier` reads with `getEffectiveBaseTier()` / `getBaseMk()`
+- src/engine/battleFund.ts — BR-3a replaced `life.tier` reads with `getEffectiveBaseTier()`
+- src/engine/enemyBaseIntel.ts — BR-3a replaced `life.tier` reads with `getEffectiveBaseTier()`
+- src/engine/mapWorld.ts — BR-3a called `runMonthlyAutoExpansionForBases()` in `advanceCampaignMonth()` and persisted `siegeMaxSnapshot` on siege writes
+- src/engine/baseClashes.ts — BR-3a persisted `siegeMaxSnapshot` on siege writes
+- src/engine/migration.ts — BR-3a sanitized `adminConfig.baseTypes` and `baseState.siegeMaxSnapshot` + old-save siege percent rescale (`CURRENT_SAVE_VERSION` stays 16)
+- src/store/useGameStore.ts — BR-3a sanitized `adminConfig.baseTypes` in `adminUpdateConfig` and `importSave`
+- src/utils/worldNewsFormat.ts — BR-3a formatted `building` `auto_expansion` and `mk_up` news entries
+- src/components/MapView.tsx — BR-3a added SVG glyphs for 10 new base types and updated map `"Lv"` labels to `getBaseLevel(life)`
+- src/components/BattleStatusStrip.tsx — BR-3a widened `baseSiegeCfg` prop to `BaseSiegeConfigInput`
+- src/components/base/BaseBuildingsTab.tsx — BR-3a displayed `'mk_too_low'` (`"Cần MK-<n>"`) and fixed capital tier-5 slot display
+- src/components/admin/ReinforcementsAdminBlock.tsx — BR-3a expanded `SAMPLE_BASE_SIZE_BY_TYPE` to 16 types
+- src/i18n/vi.ts — BR-3a added 10 base type labels, `baseScreen.buildings.reasonMkTooLow`, `worldNews.building_auto_expansion`, `worldNews.building_mk_up`
+- src/i18n/en.ts — BR-3a added English parity for 10 base type labels, `reasonMkTooLow`, and building news strings
+- src/engine/__tests__/baseTypesBr3a.test.ts — BR-3a 5 unit tests `(a)`–`(e)` covering siege max/capital x100, level/MK, bậc gate, monthly auto-upgrade, and old-save percent preservation & 6-type load
+- src/types/game.ts — BR-3b added 7 `BaseSiegeConfig` formula fields (`hpCoefPct`, `hpCoefMaxPct`, `winnerWeight`, `pointValue`, `floorPct`, `capPct`, `skirmishPct`) and `'log.baseDefenseBonus'` to `CombatLogTemplateKey`
+- src/engine/baseSiege.ts — BR-3b added `computeSiegeDamage()`, `estimateGearMaxHp()`, `summarizeAssaultForceFromUnits()`, `buildAutoClashSiegeInput()`, spill-over `applySiegeDamage()`, and force-scaled `computeWinsToCapture()` / `computeWinsRemaining()`
+- src/engine/mapWorld.ts — BR-3b wired real assault force & raid `buildAutoClashSiegeInput()` into `applyBattleBaseConsequences()` and `advanceCampaignMonth()` while keeping allied capital >= 1 HP
+- src/engine/baseClashes.ts — BR-3b wired `buildAutoClashSiegeInput()` + `skirmishPct` (20%) into daily raids and NPC skirmishes
+- src/store/useGameStore.ts — BR-3b passed `summarizeAssaultForceFromUnits(updatedUnits)` to `applyBattleBaseConsequences()` on assault finalize
+- src/components/{MapView,BattleScreen}.tsx — BR-3b passed baseType/sideSize/activeGearLv into `computeWinsRemaining()` keeping `"~N trận thắng"` map text
+- src/components/admin/BaseSiegeAdminBlock.tsx — BR-3b added 7 siege formula fields w/ live examples and marked 4 legacy flat fields `"cũ, không dùng"`
+- src/engine/{baseModifiers,baseEffects}.ts — BR-3b registered & aggregated `shieldPctBoth` in `EFFECT_KEYS` and `getBaseModifiers()`
+- src/engine/{combatInit,combat}.ts — BR-3b added `getBattleBaseDefenseBonus()` merging holder `defPct` & `shieldPctBoth` into battle event mods + `log.baseDefenseBonus` start log
+- src/utils/combatLogFormat.ts + src/i18n/{index,vi,en}.ts — BR-3b formatted & localized `log.baseDefenseBonus` (`"<căn cứ>: phe giữ DEF +10% · khiên +5%"`) and Admin formula labels
+- src/engine/__tests__/{baseSiegeA,baseSiegeBr3b}.test.ts — BR-3b updated stale outpost siege expectations (ITEM 0) and added 5 BR-3b unit tests `(a)`–`(e)`
+- src/types/game.ts — BR-4 added optional `SectorDefinition.baseTypeVariant`, `BaseTypeRow.{descriptionEn,genWeightNear,genWeightMid,templateFrom}`, `CustomBaseTypeRow`, and `BaseTypesConfig.customRows`
+- src/engine/baseTypes.ts — BR-4 added 16-type near/mid generator weights + `templateFrom`, `BASE_TYPE_TEMPLATE_OPTIONS`, custom row sanitization, `getCustomBaseTypeRow()`, `getSectorBaseTypeRow()`, `getBaseTypeDisplayName()`, `allocateCustomBaseTypeId()`
+- src/data/maps.ts — BR-4 preserved optional `SectorDefinition.baseTypeVariant` in `validateMapPackDetailed()`
+- src/engine/mapGenerator.ts — BR-4 added `DEFAULT_WORLD_GEN_GATE_COUNT`/`MAX_PCT`, `computeEffectiveGateCount()`, `pickWeightedTypeForZone()` across 16 types + custom variants w/ `templateFrom` economy fallback, and random seeded gate placement
+- src/engine/baseSiege.ts — BR-4 propagated optional `baseTypeVariant` through `getBaseSiegeMax()`, `getBaseSiege()`, `computeWinsToCapture()`, `computeWinsRemaining()`, `applyBaseRepair()`, `resetAllBaseSiegePools()`
+- src/engine/baseModifiers.ts — BR-4 added optional `BaseLifeModifierInput.baseTypeVariant` forwarding into `getBaseTypeRow()` passive lookup
+- src/engine/mapWorld.ts — BR-4 forwarded `sector.baseTypeVariant` to siege & defenseSquad lookups in `advanceCampaignMonth()` and `applyBattleBaseConsequences()`
+- src/engine/baseClashes.ts — BR-4 forwarded `node.baseTypeVariant` to raid & skirmish siege and defenseSquad lookups
+- src/engine/combatInit.ts — BR-4 passed `sector.baseTypeVariant` and `adminConfig?.baseTypes` into `getBaseModifiers()` calls
+- src/engine/migration.ts — BR-4 passed `sec.baseTypeVariant` into `getBaseSiege()` rescale while keeping `CURRENT_SAVE_VERSION = 16`
+- src/store/useGameStore.ts — BR-4 passed `adminConfig.baseLife` and `adminConfig.baseTypes` into `applyBaseRepair()` and `resetAllBaseSiegePools()`
+- src/components/admin/WorldGenAdminBlock.tsx — BR-4 added `gateCount`/`gateMaxPct` fields, clamped warning & live example lines, and passed `adminConfig?.baseTypes` into `generateMapPack()`
+- src/components/admin/BaseTypesAdminBlock.tsx — BR-4 NEW collapsible Admin `"Loại căn cứ"` table (single horizontal scroll area), row inline editor w/ Level 12 MK-I live example & capital rule banner, `[Khôi phục mặc định]`, `+ Thêm loại` custom variants & `[Xóa]`
+- src/components/admin/adminSectionMeta.ts — BR-4 registered `'campaign-base-types'` section metadata under `'world-bases'` group
+- src/components/AdminPanel.tsx — BR-4 mounted `BaseTypesAdminBlock` inside `<AdminSection id="campaign-base-types">` next to `campaign-base-siege`
+- src/components/MapView.tsx — BR-4 resolved type display labels (incl. custom variants) and `tokenShape` from `getSectorBaseTypeRow(sector, adminConfig.baseTypes)`
+- src/i18n/vi.ts — BR-4 added `admin.worldGen.gate*`, `admin.campaignSection.baseTypes.*`, and `admin.baseTypes.*` Vietnamese strings
+- src/i18n/en.ts — BR-4 added English parity for `admin.worldGen.gate*`, `admin.campaignSection.baseTypes.*`, and `admin.baseTypes.*`
+- src/engine/__tests__/baseTypesGenBr4.test.tsx — BR-4 4 unit/UI tests (seeded 30-base gate & weighted gen determinism, 20% cap & 0 gates, `"Trạm X"` custom variant HP + fortress rules, `BaseTypesAdminBlock` edit updating `getBaseSiegeMax()`)
+- src/engine/baseBuffs.ts — BR-5 NEW base buffs B1-B7 engine (`DEFAULT_BASE_BUFFS_CONFIG`, `sanitizeBaseBuffsConfig`, `sanitizeBaseBuffsMap`, `addBaseBuffEvent`, `onBaseFactionChanged`, `applyMonthlyBaseBuffDecay`, `getBaseBuffMods`, `formatBaseBuffBattleLogDetails`, `getBaseBuffView`)
+- src/types/game.ts — BR-5 added `BaseBuff*` types, optional `BaseRuntimeState.buffs`, optional `AdminConfig.baseBuffs`, `CombatUnit.eventDamageVsPiratePct`/`isPirate`, and `log.baseBuffs`
+- src/engine/migration.ts — BR-5 sanitized `adminConfig.baseBuffs` and rebuilt `baseState.buffs` without bumping `CURRENT_SAVE_VERSION = 16`
+- src/engine/mapWorld.ts — BR-5 ran `applyMonthlyBaseBuffDecay()` at world month start, applied monthly raid buff/flip events, and called `onBaseFactionChanged()` on capture
+- src/engine/baseClashes.ts — BR-5 wired `addBaseBuffEvent()` & `onBaseFactionChanged()` into expired raids, chi viện auto-delivery, and frontier skirmishes
+- src/engine/baseLife.ts — BR-5 forwarded optional `baseBuffsCfg` through `advanceBaseLifeToDay()` -> `runLifeUpdate()` -> `resolveClashesForDay()`
+- src/engine/baseEconomy.ts — BR-5 called `addBaseBuffEvent(..., { type: 'aid' })` on successful `transferNationToBase()`
+- src/engine/chiVien.ts — BR-5 granted B4 `Tiếp tế` (`chi_vien`) in `applyPostBattleGarrisonConsequences()` when chi viện reinforced an allied base
+- src/engine/events.ts — BR-5 extended `BattleUnitEventModifiers` with optional `evaPct`, `speedPct`, `shieldRegenPct`, `spStartPct`, `healPct`, `damageVsPiratePct`
+- src/engine/combatStats.ts — BR-5 applied new base buff stat fields and `isPirate`/`eventDamageVsPiratePct` in `buildCombatUnit()`
+- src/engine/combatTargeting.ts — BR-5 added `eventDamageVsPiratePct` when targeting `isPirate` units in `resolveHit()`
+- src/engine/combatInit.ts — BR-5 merged `getBaseBuffMods()` into holder-side layer (`mergeBaseBuffsIntoEventMods`), added `Hậu thuẫn` extra ships, tagged pirate enemies, and emitted `log.baseBuffs`
+- src/store/useGameStore.ts — BR-5 wired `adminConfig.baseBuffs`, player battle/pirate/retreat/siege buff events, `Truy quét` pirate Credit bonus, and faction-change buff clearing
+- src/utils/combatLogFormat.ts — BR-5 classified `log.baseBuffs` as system battle log entry
+- src/i18n/vi.ts — BR-5 added `'log.baseBuffs'` Vietnamese template
+- src/i18n/en.ts — BR-5 added `'log.baseBuffs'` English template
+- src/i18n/index.ts — BR-5 formatted `log.baseBuffs` in `formatCombatLogMessage()`
+- src/engine/__tests__/baseBuffsBr5.test.ts — BR-5 5 unit tests covering Cảnh giác combat stats, monthly halving, N=3 idle decay trace, capture flip & NPC clash parity, and `getBaseBuffView()` reason text
+- src/components/base/BaseBuffList.tsx — BR-6 NEW neutral shared `BaseBuffList` & `BaseBuffChip` components (`[name Rrank] effect`, optional `↳ reason`, Material Symbol icon, 360px wrap, empty label `"Chưa có buff căn cứ"`)
+- src/types/game.ts — BR-6 extended `IntelFeatureKey` with `'baseBuffRank' | 'baseBuffReason'` and added optional `NationConfig.intelBaseBuffRowsAdded`
+- src/engine/nationConfig.ts — BR-6 added `'baseBuffRank'` (minLv 1) & `'baseBuffReason'` (minLv 2) to `INTEL_FEATURE_KEYS`/`DEFAULT_INTEL_FEATURES` w/ one-time `intelBaseBuffRowsAdded` append in `sanitizeNationConfig()`
+- src/components/admin/NationAdminBlocks.tsx — BR-6 preserved `intelBaseBuffRowsAdded: true` on Admin intel feature edits in `NationEnemyIntelBlock`
+- src/engine/enemyBaseIntel.ts — BR-6 extended `HostileBaseIntelLines` & `buildHostileBaseIntelLines()` with intel-gated `baseBuffRows` & `baseBuffShowReason`
+- src/components/MapView.tsx — BR-6 rendered allied `"Buff căn cứ (N)"` inside `map-briefing-life-block` and intel-gated hostile/neutral base buffs inside `map-briefing-hostile-intel-lines`
+- src/components/command/CommandBasesTab.tsx — BR-6 added `"Buff"` column after Security (3 chips + `+N`, `"—"`) + single-row expandable `BaseBuffList` detail on desktop table & phone cards
+- src/components/PrestageDialog.tsx — BR-6 rendered intel-gated holder base buffs line + chips + toggle (`prestage-base-buffs-block`, desktop open / phone closed default) under `prestageEventsBlock`
+- src/components/base/BaseOverviewTab.tsx — BR-6 added `"Buff căn cứ"` block (`BaseBuffList` w/ `showReason` & empty text) under supply bar in left column
+- src/components/admin/BaseBuffsAdminBlock.tsx — BR-6 NEW `"Buff căn cứ"` Admin block (switchOn, `npcRankFactor`, per-buff table & inline row edit w/ live R3 preview & `[Khôi phục mặc định]`)
+- src/components/admin/adminSectionMeta.ts — BR-6 registered `'campaign-base-buffs'` section metadata under `'world-bases'`
+- src/components/AdminPanel.tsx — BR-6 mounted collapsed `<AdminSection id="campaign-base-buffs">` w/ `BaseBuffsAdminBlock` after `'campaign-base-siege'`
+- src/i18n/vi.ts — BR-6 added `baseBuffs.*`, `admin.nation.enemyIntel.feature.baseBuffRank/Reason.*`, `command.bases.colBuff/buff*`, `prestage.baseBuffs*`, and `admin.baseBuffs.*` Vietnamese strings
+- src/i18n/en.ts — BR-6 added English parity for all BR-6 base buff UI, intel feature, and Admin keys
+- src/components/__tests__/baseBuffsBr6.test.tsx — BR-6 4 unit/UI tests (BaseBuffList showReason, hostile intel 0/1/2 + one-time saved intelFeatures migration, CommandBasesTab chip expand, Admin DEF 3->4 preview & `getBaseBuffView`)
+- src/engine/baseCapture.ts — BR-7 NEW owner-change & takeover engine (`DEFAULT_BASE_CAPTURE_CONFIG`, `sanitizeBaseCaptureConfig()`, `sanitizeBaseTakeoverState()`, `applyBaseOwnerChange()`, `getTakeoverStepOpenDay()`, `getTakeoverStepPct()`, `applyTakeoverRepairStep()`, `tickTakeoversForDay()`, `getTakeoverBattleBonus()`, `formatTakeoverEffectText()`, `getTakeoverView()`)
+- src/types/game.ts — BR-7 added `BaseCapture*Config`, `BaseTakeoverState`, optional `BaseRuntimeState.takeover`, `AdminConfig.baseCapture`, `PilotEnemyFactionState.treasuryCr`, `'capture'|'takeover'` `WorldNewsKind`, `'evacuation'` `NationLedgerKind`
+- src/engine/migration.ts — BR-7 wired `baseCapture` defaults/sanitizer and optional `BaseRuntimeState.takeover` sanitizer (`CURRENT_SAVE_VERSION` stays 16)
+- src/engine/enemyFaction.ts — BR-7 preserved optional `treasuryCr` in `sanitizePilotEnemyFaction()`
+- src/engine/nationInbox.ts — BR-7 added `'evacuation'` to `VALID_LEDGER_KINDS`
+- src/engine/mapWorld.ts — BR-7 routed assault capture (`applyBattleBaseConsequences`) and monthly raid flip (`advanceCampaignMonth`) through `applyBaseOwnerChange()`
+- src/engine/baseClashes.ts — BR-7 routed expired NPC raid flip (`resolveClashesForDay`) through `applyBaseOwnerChange()` and propagated nationFund/ledger/enemyFaction
+- src/engine/baseLife.ts — BR-7 added `'capture'|'takeover'` to `VALID_NEWS_KINDS`, ran `tickTakeoversForDay()` at start of `runLifeUpdate()` before clashes, and threaded `baseCaptureCfg`/`baseTypesCfg`
+- src/engine/baseBuffs.ts — BR-7 fed takeover fading DEF/EVA bonus via holder-side `getBaseBuffMods()`, `formatBaseBuffBattleLogDetails()`, and `getBaseBuffView()`
+- src/engine/combatInit.ts — BR-7 passed `adminConfig?.baseCapture` into `getBaseBuffMods()`
+- src/store/useGameStore.ts — BR-7 added `takeoverRepair(sectorId)` action and passed `adminConfig.baseCapture`/`baseTypes` to capture, month, life, and pirate-buff calls
+- src/utils/newsKindStyle.ts — BR-7 added `capture` and `takeover` entries to `NEWS_KIND_STYLES`
+- src/utils/worldNewsFormat.ts — BR-7 formatted `'capture'` and `'takeover'` (`start`/`step`/`done_early`/`done_timeout`) world news entries
+- src/i18n/vi.ts — BR-7 added `command.fund.{kind,sentence}.evacuation` and `worldNews.{capture*,takeover_*}` Vietnamese strings
+- src/i18n/en.ts — BR-7 added English parity for `command.fund.{kind,sentence}.evacuation` and `worldNews.{capture*,takeover_*}`
+- src/engine/__tests__/baseCaptureBr7.test.ts — BR-7 5 tests (assault LOST + enemy treasuryCr + 30%/30% siege, raid loss -> nationFund +20% + ledger, takeover regen/steps/auto/early-end summary, fading DEF/EVA day 1 vs day 10 & attacker 0, allied capital guard & legacy v16 save load)
+- src/types/game.ts — BR-7b replaced `BaseCaptureTakeoverConfig.firstStepPct` with `chargePct` & `autoUsePct` (`stepsUsed` unchanged)
+- src/engine/baseCapture.ts — BR-7b banked takeover charges (`getTakeoverChargePct`, `getTakeoverChargesArrived`, `getTakeoverChargesAvailable`, `getTakeoverNextChargeDay`), press (`no_charge`/`already_full`), daily auto-use loop for both factions + `unusedCharges`, and updated `getTakeoverView`
+- src/utils/worldNewsFormat.ts — BR-7b appended `worldNews.takeover_unused_suffix` to `done_early`/`done_timeout` summary news when `unusedCharges > 0`
+- src/i18n/vi.ts — BR-7b added `worldNews.takeover_unused_suffix` Vietnamese string
+- src/i18n/en.ts — BR-7b added `worldNews.takeover_unused_suffix` English string
+- src/engine/__tests__/baseSiegeA.test.ts — BR-7b updated stale post-capture full-pool expectations (lines 99-101, 314-315) to BR-7 30%/30% rule
+- src/engine/__tests__/baseCaptureBr7.test.ts — BR-7b replaced old test (c) with 5 banked-charges tests (arrivals/banking, press/errors, auto-use both sides & disable, end/unusedCharges/chargePct 20, legacy firstStepPct & stepsUsed save sanitize)
+- src/engine/baseCapture.ts — BR-8 added `lostCr` & `lostPop` params to emitted `'capture'` `WorldNewsEntry`
+- src/components/base/TakeoverStatusLine.tsx — BR-8 NEW takeover status & banked super-repair charge line/button (`TakeoverStatusLine`, 4 button states, `autoUsePct` hint, press flash, 360px wrap)
+- src/components/MapView.tsx — BR-8 mounted `TakeoverStatusLine` (`map-briefing-takeover-block`, allied w/ button, enemy/neutral gated by `baseBuffRank` intel w/o button)
+- src/components/base/BaseScreen.tsx — BR-8 mounted `TakeoverStatusLine` (`base-screen-takeover-block`) at bottom of `base-screen-header`
+- src/components/command/CommandBasesTab.tsx — BR-8 mounted `TakeoverStatusLine` under base name in desktop table rows & phone cards
+- src/components/BattleResultDialog.tsx — BR-8 updated `siegeResult.captured` block with takeover start HP/shield line & real `'capture'` news loss summary
+- src/components/CaptureBannerWatcher.tsx — BR-8 NEW capture notification banner watcher (`CaptureBannerWatcher`, battle queue, `noticeDurationSec`/`bannerOpacityPct`, `military_tech`/`crisis_alert`, intel-gated map jump)
+- src/App.tsx — BR-8 mounted `<CaptureBannerWatcher />` next to `<EventToastWatcher />`
+- src/utils/newsKindStyle.ts — BR-8 set `NEWS_KIND_STYLES.takeover.icon` to `'construction'`
+- src/components/command/CommandLogTab.tsx — BR-8 hid `takeover` entries with `params.scope !== 'nation'` in battlefield log tab & filter
+- src/i18n/vi.ts — BR-8 added `summary.siegeCapturedTakeover/LossLine`, `takeover.*`, `captureBanner.*`, and renamed `command.tab.log` to `'Nhật ký chiến trường'`
+- src/i18n/en.ts — BR-8 added English parity for `summary.siegeCaptured*`, `takeover.*`, `captureBanner.*`, and `command.tab.log` `'Battlefield log'`
+- src/components/__tests__/takeoverBr8.test.tsx — BR-8 4 UI tests (`TakeoverStatusLine` 4 states, `MapView` intel gate, `CaptureBannerWatcher` queue/style/click, `CommandLogTab`/`BaseOverviewTab` log split)
+- src/engine/forceCommit.ts — BR-10 NEW Force Commit engine (4 groups + `fleet` row, `computeLocalSquadSize`/`computePatrolSquadSizeFromStats`/`computePatrolSquadSize`, `syncBaseSquadGrowth`, `reserveBaseGear`/`releaseBaseGear`, `applyForceCommitRowBudget`, 3 layers + `getPolicyCommitShift`, `tickForceCommitManagerAutoForDay`, `planBattleForceCommit`, `getForceCommitView`)
+- src/types/game.ts — BR-10 added `ForceCommit*` types, optional `BaseLifeState.{localSquad,patrolSquad,reservations}`, `BaseRuntimeState.forceCommit`, `PilotAccount.nationForceCommit`, `AdminConfig.forceCommit`, `BattleLifeInfo.forceRows`, `CombatUnit.forceGroup`
+- src/engine/baseTypes.ts — BR-10 added per-type `localPerMk` & `patrolTypeMult` columns and sanitizer support
+- src/engine/baseLife.ts — BR-10 initialized `localSquad`/`patrolSquad`, daily growth sync (`syncBaseSquadGrowth`) and daily manager auto shift (`tickForceCommitManagerAutoForDay`)
+- src/engine/combatInit.ts — BR-10 integrated `planBattleForceCommit` with ceiling clamp + `fillOrder`, tagged `{ garrisonFrom, forceGroup }` on both sides, restricted REINF-1 to neutral/pool-less bases, populated `lifeInfo.forceRows`
+- src/engine/chiVien.ts — BR-10 extended `applyPostBattleGarrisonConsequences` to all 4 `forceGroup` pools for both sides and released `forceRef` reservations
+- src/engine/migration.ts — BR-10 kept `CURRENT_SAVE_VERSION = 16`, sanitized `forceCommit`/`nationForceCommit`/`baseState.forceCommit`/`reservations`, and filled `localSquad`/`patrolSquad` once for old saves
+- src/store/useGameStore.ts — BR-10 wired `reserveBaseGear` at battle start and `forceRef` release on finalize/retreat
+- src/utils/worldNewsFormat.ts — BR-10 formatted `managers` `force_commit_defend` world news entry
+- src/components/admin/BaseTypesAdminBlock.tsx — BR-10 added `localPerMk` and `patrolTypeMult` columns to BR-4 base type table
+- src/components/admin/BaseLifeAdminBlocks.tsx — BR-10 added "không dùng khi Điều quân bật" hint under `joinDefendMax`
+- src/i18n/vi.ts — BR-10 added Vietnamese strings for `localPerMk`/`patrolTypeMult`, `joinDefendMax` force-commit hint, and `force_commit_defend` news
+- src/i18n/en.ts — BR-10 added English parity for `localPerMk`/`patrolTypeMult`, `joinDefendMax` force-commit hint, and `force_commit_defend` news
+- src/engine/__tests__/forceCommitBr10.test.ts — BR-10 NEW 5 tests (defend matrix + patrol formula, assault multi-base commit, rowBudget 200 + commander/managerAuto, 60->50 ceiling + fillOrder override, REINF-1 neutral-only + v16 migration)
+- src/engine/__tests__/life4.test.ts — BR-10 ITEM 6 updated test 3 expectation to Force Commit matrix & disabled `security.v2Enabled` in test 5 local fixture
+- src/components/__tests__/life7a.test.tsx — BR-10 ITEM 6 updated stale BR-3a effectiveTier/security-band/tab-count expectations
+- src/components/__tests__/life9.test.tsx — BR-10 ITEM 6 disabled default-ON `switches.life` in OFF test and updated stale effectiveTier/security-band expectations
+- src/engine/gearRecovery.ts — BR-11 NEW lost-GEAR recovery & spare dock engine (`DEFAULT_GEAR_RECOVERY_CONFIG`, `SPARE_GEAR_BUILDING_ID`, `sanitizeRecoveryPool`, `computeEffectiveGearRepairDays`, `recoverPoolForDay`, `recoverSpareSlotsForDay`, `recordDestroyedInPool`, `dropDamagedEntryPair`, `recordDestroyedSpares`, `getGroupReadiness`, `formatGroupReadinessText`, `getBaseSpareSlotsTotal`, `getFreeSpareSlots`, `allocateSparesAcrossGroups`, `scaleDerivedStatsForSpare`, `togglePrestageSpareGear`)
+- src/types/game.ts — BR-11 added `GearRecoveryConfig`, optional `BaseLifeGarrisonState.restUntil`, `BaseLifeState.spareDamagedUntil`, `CombatUnit.spare`, `BattleForceCommitRow.spareCount`, `BaseLifeBuildingEffects.spareGearSlots`, `BaseTypeRow.spareSlotMult`, `AdminConfig.gearRecovery`, `PrestageState.{useSpareGear,stashedSpareUnits,stashedAllyForceRows,stashedTurnOrder}`
+- src/engine/chiVien.ts — BR-11 `applyPostBattleGarrisonConsequences` applies parallel repair/rest on won AND lost battles for all 4 groups (pilots never die), applies `repairDaysMinus`/`garrisonRepairPct`, and records destroyed spare GEAR to `spareDamagedUntil` without pilot rest
+- src/engine/baseLife.ts — BR-11 delegated pool sanitize/daily recovery to `sanitizeRecoveryPool`/`recoverPoolForDay` and preserved/recovered `spareDamagedUntil`
+- src/engine/baseEconomy.ts — BR-11 updated desertion to use `dropDamagedEntryPair` so `restUntil` stays aligned with `damagedUntil`
+- src/engine/nationInbox.ts — BR-11 updated desertion handler to use `dropDamagedEntryPair`
+- src/engine/baseClashes.ts — BR-11 `computeSideAutoPower` adds spare-flying garrison count to ready without altering power formula
+- src/data/baseBuildings.ts — BR-11 added building `ben_gear_du_phong` ("Bến GEAR dự phòng", maxLevel 15, `spareGearSlots: 1/lv`, cost 3k/6k/12k then +6k) and auto-appended in `sanitizeBaseBuildingCatalog`
+- src/engine/baseTypes.ts — BR-11 added `spareSlotMult` per base type (`2` shipyard/logistics_hub/transit_station/trade_station, `10` capital, `1` others)
+- src/engine/forceCommit.ts — BR-11 `planBattleForceCommit` allocates spare-flying rested pilots (`useAllySpares` option; enemy always auto), tags `spare: true`, emits `spareCount`
+- src/engine/combatInit.ts — BR-11 `createInitialBattleState` scales spare unit HP/shield/ATK/DEF by `spareStatPct`% via `scaleDerivedStatsForSpare` and tags `spare: true`
+- src/engine/migration.ts — BR-11 kept `CURRENT_SAVE_VERSION = 16`, sanitized `adminConfig.gearRecovery` and filled missing `restUntil` from `damagedUntil`
+- src/store/useGameStore.ts — BR-11 passed `gearRecovery`/`baseTypes` to `applyPostBattleGarrisonConsequences`, reserved non-spare count only, added `setPrestageUseSpareGear`
+- src/components/PrestageDialog.tsx — BR-11 added one-line `prestage-spare-gear-line` + `"Dùng GEAR dự phòng"` switch (default ON) removing ally spares when OFF
+- src/components/base/BaseForcesTab.tsx — BR-11 rendered `formatGroupReadinessText(getGroupReadiness(...))` under garrison & support headings and pilot-resting slot status
+- src/components/base/BaseBuildingsTab.tsx — BR-11 added `'spareGearSlots'` to `EFFECT_KEY_ORDER`
+- src/components/admin/BaseTypesAdminBlock.tsx — BR-11 added `spareSlotMult` column & inline editor w/ live example
+- src/i18n/vi.ts — BR-11 added Vietnamese strings for `spareSlotMult`, `spareGearSlots`, `prestage.spareGearLine`/`useSpareGearSwitch`, `statusPilotResting`
+- src/i18n/en.ts — BR-11 added English parity for `spareSlotMult`, `spareGearSlots`, `prestage.spareGearLine`/`useSpareGearSwitch`, `statusPilotResting`
+- src/components/__tests__/cmd1a.test.tsx — BR-11 ITEM 5 updated test 4 expectations only to `BASE-CHIP-INFO` `BaseInfoDialog` behavior
+- src/engine/__tests__/gearRecoveryBr11.test.tsx — BR-11 NEW 4 tests (defend LOST repair 10/rest 5 & readiness, Bến tàu L3 -3 days -> 7, shipyard L2 4 slots 85% stats & destroyed spare 10d block, old v16 save `restUntil` + PrestageDialog switch OFF)
+
+- src/engine/autoMissions.ts — BR-12 NEW auto missions engine (`DEFAULT_AUTO_MISSIONS_CONFIG`, `sanitizeAutoMissionsConfig`, `sanitizeBaseAutoOrders`, `setBaseAutoOrder`, `tickAutoOrdersForDay`, `startAutoMissionRun`, `getAutoRunView`, `finalizeAutoMissionRun`, `advanceAutoRunsToWorldDay`, `tickAutoMissionsForDay`, `cancelAutoRunForJoin`)
+- src/types/game.ts — BR-12 added `'auto'` to `BaseBuffSource`, `AutoMissionsConfig`, `BaseAutoOrdersState`, `AutoMissionRun`, `AutoRunViewItem`, `AutoJoinBattleOverride`, optional `BaseRuntimeState.autoOrders`, `PilotAccount.autoRuns`, `AdminConfig.autoMissions`
+- src/engine/baseBuffs.ts — BR-12 added `'auto'` source support to `VALID_BASE_BUFF_SOURCES` and `getBaseBuffView` reason label (non-NPC full rank gain)
+- src/engine/migration.ts — BR-12 kept `CURRENT_SAVE_VERSION = 16`, sanitized `adminConfig.autoMissions`, filled default `autoOrders` once for old saves, preserved `pilot.autoRuns`
+- src/engine/baseMissions.ts — BR-12 `refreshBaseMissionsForDay` preserves missions owned by an active `pilot.autoRuns` entry
+- src/engine/pirates.ts — BR-12 `spawnOnMonth` launches auto pirate run on expiry when enabled/ordered/ready GEAR available, falling back to `pirateUnanswered` otherwise
+- src/engine/baseLife.ts — BR-12 wired `tickAutoMissionsForDay` in `runLifeUpdate` before `refreshBaseMissionsForDay` and defaulted `autoOrders` in `initBaseLife`
+- src/engine/combatInit.ts — BR-12 added optional `autoJoinOverride` to `createInitialBattleState` for `joinAutoRun` remaining units & rolled `enemyLevel`
+- src/store/useGameStore.ts — BR-12 wired `advanceAutoRunsToWorldDay` in `tickWorldClock`, passed `adminConfig` to `advanceBaseLifeToDay`/`spawnOnMonth`, added `startAutoRun`/`setAutoOrder`/`joinAutoRun`
+- src/utils/worldNewsFormat.ts — BR-12 formatted `missionKind === 'auto_run'` auto patrol/pirate/mission win/loss news lines
+- src/i18n/vi.ts — BR-12 added Vietnamese strings `worldNews.auto_{patrol,pirate,mission}_{win,loss}`
+- src/i18n/en.ts — BR-12 added English strings `worldNews.auto_{patrol,pirate,mission}_{win,loss}`
+- src/components/__tests__/cmd1a.test.tsx — BR-12 ITEM 0 updated stale tests 1 & 3 expectations (`nation.switches` reset & `'Quyền quản lý'`)
+- src/engine/__tests__/autoMissionsBr12.test.ts — BR-12 NEW 5 tests (a–e: pirate expiry auto + fund/Truy quét, 7d Tự tuần tra + shared pool/siege pause, 50%/20% BR-11 losses, joinAutoRun mid-way, hostile Tự tuần tra + v16 old save)
+
+- src/store/useGameStore.ts — BR-13 added `setBaseManagerAuto` and `setBaseFillOrder` per-base override actions via `sanitizeBaseForceCommit`
+- src/components/ForceCommitPanel.tsx — BR-13 NEW neutral 2-col (phone collapsed) `ForceCommitPanel` w/ ally sources, stayed-home cap line, and enemy intel 0/1/2+ gating
+- src/components/PrestageDialog.tsx — BR-13 wired `ForceCommitPanel` under `prestageEventsBlock` via `getForceCommitView` and `enemyIntelLevel`
+- src/components/MapView.tsx — BR-13 added allied readiness line, `"Tự điều quân"` / join-mode toggle on patrol/pirate/mission rows, and `"Trận đang chạy (N)"` block (enemy intel >= 2, no buttons)
+- src/components/base/BaseMissionsTab.tsx — BR-13 added `"Lệnh tự động"` (`patrol`/`pirate` switches, `1/3/6 tháng`/`Không thời hạn`, `"Đặt bởi"`, `"còn N ngày"`) calling `setAutoOrder`
+- src/components/base/BaseForcesTab.tsx — BR-13 added total BR-11 readiness summary and `"Thế trận của căn cứ"` (`managerAuto` w/ live examples + shared reset, `fillOrder` ▲/▼ + shared reset)
+- src/i18n/vi.ts — BR-13 added Vietnamese strings (`forceCommit.*`, `map.optionLabel.mission`, `map.autoRun.*`, `baseScreen.missions.autoOrders.*`, `baseScreen.forces.doctrine.*`)
+- src/i18n/en.ts — BR-13 added English strings (`forceCommit.*`, `map.optionLabel.mission`, `map.autoRun.*`, `baseScreen.missions.autoOrders.*`, `baseScreen.forces.doctrine.*`)
+- src/components/__tests__/forceCommitUiBr13.test.tsx — BR-13 NEW 5 UI tests (a–e: ForceCommitPanel, map auto deploy/join, running auto run row, BaseMissionsTab auto orders, BaseForcesTab doctrine)
+
+- src/types/game.ts — BR-14 added `PolicyGroup`, `FleetPosture`, `PilotNationPolicySlots`, `PilotEnemyPoliciesState`, `EnemyLeaderPolicyProfile`, `NationPolicyDef` group/conflicts/downside/fleetPosture, `NationPoliciesConfig` postureSlots/domesticSlots/autoOffensiveAvgPct, `AdminConfig.policiesV2Applied`
+- src/engine/baseEffects.ts — BR-14 registered `raidWarnDays`, `rankMult_*`, `atkPctAssault`, `defPctOwnBases`, `siegeDealtPct`, `siegeTakenPct`, `commitShiftAll_*`, `commitBudgetDelta`, `securityPresencePct`, `pirateUnansweredPenaltyPct` in `EFFECT_KEYS`
+- src/engine/nationConfig.ts — BR-14 populated 8 policies (4 posture + 4 domestic), `enemy.policyProfiles` (L1–L4), updated `council.domainLikes`, `sanitizePolicies`, `sanitizeNationConfig`
+- src/engine/nationPolicies.ts — BR-14 grouped slots (`posture`+`domestic`), `policiesConflict`/`findConflictingActivePolicy`, `formatPolicyDisplayName`, `getPolicyRankMultiplier`/`getPolicyEffectSum`/`getPolicyCommitModifiers`, `computeAutoPosturePicks`, per-group council/setSlot/autoTick, enemy specialty x1.25 scaling
+- src/engine/enemyFaction.ts — BR-14 added `computeEnemyLeaderPolicies`, `buildEnemyLeaderProfileNewsParams`, enemy policy selection & election/policy news in `runMonthlyEnemyFactionTick`
+- src/engine/baseBuffs.ts — BR-14 wired multiplicative `getPolicyRankMultiplier` (ceil) into `addBaseBuffEvent`
+- src/engine/combatInit.ts — BR-14 wired `atkPctAssault` and `defPctOwnBases` via `getBattlePolicySideBonus` into holder-side battle layer
+- src/engine/baseSiege.ts — BR-14 wired `siegeDealtPct` and `siegeTakenPct` into `computeSiegeDamage`, `buildAutoClashSiegeInput`, `getBaseSiegeDamageTakenPct`
+- src/engine/forceCommit.ts — BR-14 implemented `getPolicyCommitShift` and budget-delta rescaling in `getEffectiveForceCommitPct`
+- src/engine/baseClashes.ts — BR-14 wired `raidWarnDays` in `getBaseClashExtra` and `siegeDealtPct` into raid/skirmish siege damage
+- src/engine/baseLife.ts — BR-14 added `securityPresencePct` & `pirateUnansweredPenaltyPct` lookup in `getSecurityExtraEffects`
+- src/engine/mapWorld.ts — BR-14 passed `baseSiegeCfg` to `runMonthlyPoliciesTick` and allied `siegeDealtPct` to commander assault siege damage
+- src/data/events.ts — BR-14 renamed `SYS_EVENT_NATIONAL_SUPPORT_ID` default to `'Trợ cấp quốc gia'` / `'National subsidy'`
+- src/engine/migration.ts — BR-14 added one-time `applyPoliciesV2Migration` (`policiesV2Applied`) preserving `CURRENT_SAVE_VERSION = 16`, migrating legacy 2 flat slots -> domestic, stripping `securityDeltaPerUpdate`, renaming saved default support event once
+- src/store/useGameStore.ts — BR-14 updated `setPolicySlot` and `setPolicySlotAuto` to accept optional `PolicyGroup` and return `conflictWith`
+- src/utils/worldNewsFormat.ts — BR-14 formatted policy news as `"[<nation>] <name> được áp dụng"` and enemy leader election news with specialty/never profile
+- src/components/command/CommandPolicyTab.tsx — BR-14 split active section into `"Tư thế (2 ô)"` + `"Nội chính (2 ô)"` cards with downside text, `"[<nation>] <name>"` names, and disabled `"Xung khắc với <tên>"` catalog rows
+- src/components/admin/NationAdminBlocks.tsx — BR-14 updated `NationPoliciesBlock` (`postureSlots`/`domesticSlots`/`autoOffensiveAvgPct`/group/downside) and added collapsed `nation-enemy-policy-profiles` `AdminSection`
+- src/components/admin/EventCapsAdminBlock.tsx — BR-14 updated fallback label for `SYS_EVENT_NATIONAL_SUPPORT_ID` to `'Trợ cấp quốc gia'` / `'National subsidy'`
+- src/i18n/vi.ts + src/i18n/en.ts — BR-14 added policy group, conflict, downside, enemy profile news, and Admin strings
+- src/engine/__tests__/policiesBr14.test.tsx — BR-14 NEW 5 tests (a–e: conflicts, rankMult x1.5*x1.25 ceil, posture auto-pick, enemy L1 profile + x1.25 + election news, v2 migration)
+
+- src/types/game.ts — FORCE-FIX-1 added optional `ForceCommitConfig.fixedSizeAllyPct` and `BattleState.sizeOverride` (save v16 unchanged)
+- src/engine/forceCommit.ts — FORCE-FIX-1 added `fixedSizeAllyPct: 150` (min 100), `computeFixedSizeAllyCap`, `isFixedSizeBattle`, `allyCeilingOverride`/`skipEnemyCommit` in `planBattleForceCommit`, fixed-size mission/event support in `resolveCommittingBasesBySide`, and `sizeOverride` parity in `getForceCommitView`
+- src/engine/combatInit.ts — FORCE-FIX-1 enabled base force commit on fixed-size (capped to `fixedSizeAllyCap`) and defend overrides, kept assault overrides base-free, and recorded `BattleState.sizeOverride`
+- src/components/admin/BattleSizeAdminBlock.tsx — FORCE-FIX-1 added `fixedSizeAllyPct` Admin input (`min=100`, `max=999999999`) with live example inside existing Force Commit / Battle Size block
+- src/components/PrestageDialog.tsx — FORCE-FIX-1 passed effective `sizeOverride` (`battle.sizeOverride ?? adminConfig.battleSizeOverride`) to `getForceCommitView` and `enemyFactionName` to `ForceCommitPanel`
+- src/components/ForceCommitPanel.tsx — FORCE-FIX-1 mapped `layer === 'admin'` to `"VSS"` on ally rows and enemy faction name (fallback `"Địch"`) on enemy rows, and used side-specific `battleCeiling` in stayed-home text
+- src/i18n/vi.ts + src/i18n/en.ts — FORCE-FIX-1 updated `forceCommit.layer.admin` to `"VSS"`, added `forceCommit.layer.enemyFallback` and `admin.battleSize.fixedSizeAllyPct*` strings
+- src/components/__tests__/forceCommitUiBr13.test.tsx — FORCE-FIX-1 updated enemy row admin-layer label expectation from `Admin` to enemy faction name
+- src/engine/__tests__/forceFix1.test.ts — FORCE-FIX-1 NEW 5 tests (a–e: pirate override 8->12, getForceCommitView parity, pct 100 & no-pool fallback, defend/assault overrides, VSS & enemy faction layer labels)
+
+- src/components/command/BaseInfoDialog.tsx — MAP-BOX-2 added `handleViewOnMap` / `"Xem trên bản đồ"` footer button when `!inBattle`, disabled with reason when `!visible`
+- src/components/ForceCommitPanel.tsx — MAP-BOX-2 exported `formatEnemyForceByIntel()` helper (`?` at intel <= 0, `~N` approx, exact `N` when `baseGarrison` unlocked)
+- src/components/MapView.tsx — MAP-BOX-2 replaced legacy garrison icons with `"Lực lượng căn cứ"` real 4-group pool/enemy intel box (`basePoolReadiness`) and wired `resolveMapBattleForceDisplay()` + `getForceCommitView()` into all battle buttons & expected-enemy line
+- src/i18n/vi.ts + src/i18n/en.ts — MAP-BOX-2 added `command.infoDialog.notVisibleOnMap`, `map.baseForcesTitle`, `map.baseForces.enemy*`, `map.*BtnForces`, `map.optionLabelForces.*`, `map.forcePairSummary`, `map.enemyUnknownLabel`
+- src/components/__tests__/mapBox2.test.tsx — MAP-BOX-2 NEW 5 UI tests (a–e: BaseInfoDialog view-on-map/hidden/inBattle, map base force groups vs legacy icons, `"Ta N · Địch ~M"` & `"Địch ?"` button/estimate parity)
+- src/engine/nationBuffs.ts — BR-15 NEW national buffs engine (`DEFAULT_NATION_BUFFS_CONFIG`, `sanitizeNationBuffsConfig`, `applyReductionFloor`, `halveNationBuffRank`, `recallFleetsToCapital`, `recordCapitalDefenceBattle`, `checkDailyCapitalGuardTrigger`, `syncSupportRankUpward`, `onNationBuffsBaseOwnerChange`, `recordCommanderBattleRevenge`, `tickMonthlyNationBuffs`, `getNationBuffsBattleSideBonus`, `getNationBuffView`, `getBattleActingNationBuffs`)
+- src/types/game.ts — BR-15 added `'nation_buff'` `WorldNewsKind`, `NationBuffId`, `NationBuffsConfig`, `PilotNationBuffsState`, `NationBuffsView`, optional `PilotAccount.{nationBuffs,revengeStreak}`, `AdminConfig.nationBuffs`
+- src/engine/frontline.ts — BR-15 exported `isHostileFrontline()` and `isFrontlineForFaction()`
+- src/engine/migration.ts — BR-15 added `adminConfig.nationBuffs` default/sanitizer and preserved optional `pilot.{nationBuffs,revengeStreak}` (save v16 unchanged)
+- src/engine/baseBuffs.ts — BR-15 wired `getGuardAlertRankMult()` (capital Cảnh giác) and `getSupportHauThuanRankMult()` (Hậu thuẫn) into `addBaseBuffEvent()` / `onBaseFactionChanged()`
+- src/engine/baseCapture.ts — BR-15 wired `onNationBuffsBaseOwnerChange()` into `applyBaseOwnerChange()`
+- src/engine/baseClashes.ts — BR-15 wired `recordCapitalDefenceBattle()` on capital raid clashes and passed `nationBuffsCfg` through `resolveClashesForDay()`
+- src/engine/baseLife.ts — BR-15 added `'nation_buff'` to `VALID_NEWS_KINDS`, wired `checkDailyCapitalGuardTrigger()` and `getSupportRecruitCostPct()` in daily loop
+- src/engine/mapWorld.ts — BR-15 wired `tickMonthlyNationBuffs()`, `applyMonthlyBaseEconomy()`, `recordCapitalDefenceBattle()`, and `applyReductionFloor()` in `getHireWingmanCost()`/`hirePilotForNextBattle()`
+- src/engine/combatInit.ts — BR-15 merged `getNationBuffsBattleSideBonus()` into player/ally/enemy/capital-guardian battle mods
+- src/engine/combatRewards.ts — BR-15 added `extraExpPct` parameter to `calculateBattleRewards()` for Phục thù EXP bonus
+- src/engine/gearRecovery.ts + src/engine/chiVien.ts + src/engine/autoMissions.ts — BR-15 wired `applyReductionFloor()` and `getNationBuffsRepairTimePct()` into GEAR repair days and repair fee
+- src/engine/baseEconomy.ts + src/engine/nationInbox.ts + src/engine/baseBuildingsEngine.ts — BR-15 wired `applyReductionFloor()`, Support recruit/supply discounts, and frontline Support fund bonus (subsidy + base aid) into economy & building cost/time
+- src/store/useGameStore.ts — BR-15 wired Phục thù streak/EXP, capital defence guard tracking, `runMonthTick`, recruit/hire/supply/build/aid/wingman actions, and `adminUpdateConfig`/`onRehydrateStorage`
+- src/utils/newsKindStyle.ts + src/utils/worldNewsFormat.ts + src/components/CaptureBannerWatcher.tsx — BR-15 added `'nation_buff'` news style, formatting, and banner toast watching
+- src/components/TopHud.tsx + src/components/PrestageDialog.tsx — BR-15 added `tophud-nation-buffs-chip` + 2-col desktop / stacked phone popover and one-line `prestage-nation-buffs-line`
+- src/components/base/BaseForcesTab.tsx + src/components/base/BaseBuildingsTab.tsx — BR-15 passed `adminConfig.nationBuffs` to effective cost/build previews
+- src/components/admin/NationBuffsAdminBlock.tsx + src/components/AdminPanel.tsx — BR-15 NEW collapsed `AdminSection id="campaign-nation-buffs"` with live examples under every numeric field
+- src/i18n/vi.ts + src/i18n/en.ts — BR-15 added `nationBuffs.*`, `news.nationBuff*`, and `admin.nationBuffs.*` strings
+- src/engine/__tests__/nationBuffsBr15.test.tsx — BR-15 NEW 5 tests (a–e: Thủ vệ Thủ đô, Hỗ trợ Quốc gia, Khí thế, Phục thù + auto-run ignore, 10% global floor)
+- src/types/game.ts — INBOX-FIX-1 optional `NationInboxItem.{resolvedDay,resolvedChoice,resolvedPayer}` fields (save v16 unchanged)
+- src/engine/nationInbox.ts — INBOX-FIX-1 `resolveInboxItem()` / `expireInbox()` store `resolvedDay`/`resolvedChoice`/`resolvedPayer` & `sanitizePilotNationInbox()` preserves optional fields
+- src/components/command/CommandReadOnlyContext.tsx — INBOX-FIX-1 optional `isCommander` field on `CommandReadOnlyContextValue`
+- src/components/command/CommandInboxTab.tsx — INBOX-FIX-1 `council_policy` open card (`parseCouncilPolicyItem`, risk/A→B/Được-Mất/votes/deadline/conflict/2 buttons), subsidy `"Nguồn chi"` payer selector (`commander` only when commander), and single-open clickable history (`expandedClosedId`)
+- src/i18n/vi.ts + src/i18n/en.ts — INBOX-FIX-1 symmetric `command.inbox.*` policy card, payer selector (`Nguồn chi`), and history detail strings
+- src/components/__tests__/inboxFix1.test.tsx — INBOX-FIX-1 NEW 5 UI tests (a–e: policy card, subsidy selector, non-commander hides Ví chỉ huy, commander_wallet approve, clickable history toggle & Kết quả)
+- src/components/TopHud.tsx — TOPHUD-FIX-1 battle world clock in `tophud-standard` (removed `screen !== 'BATTLE'`) & truncated `phoneClockText` in `tophud-phone-battle`, 500ms clock refresh in battle, and 2 collapsible event sections (`activeSectionExpanded`/`upcomingSectionExpanded`, `event-section-active-toggle`/`event-section-upcoming-toggle`, reset on `eventPanelOpen`) in both desktop popover & phone sheet
+- src/i18n/vi.ts + src/i18n/en.ts — TOPHUD-FIX-1 added symmetric `eventUi.activeSectionTitle` and `eventUi.upcomingSectionTitle`
+- src/components/__tests__/topHudFix1.test.tsx — TOPHUD-FIX-1 NEW 5 UI tests (a–e: desktop battle clock order, phone battle compact clock, active-open/upcoming-collapsed w/ counts, upcoming toggle expand, reopen reset on popover & sheet)
+- src/components/base/BaseOverviewTab.tsx — BASE-UI-1 added `base-overview-location-card` (self + neighbour chips w/ faction/fighting/hop + `handleViewOnMap`) & 3 summary lines (`summary-forces`, `summary-auto`, `summary-buildings`)
+- src/components/base/BaseMissionsTab.tsx — BASE-UI-1 added `base-missions-auto-strip` + per-card `auto-order-state-*` (`Đang bật`/`Đang tắt`), `auto-order-running-*`, `auto-order-lastrun-*`
+- src/components/MapView.tsx — BASE-UI-1 added `autoDeployBtnHours` + `[i]` `map-option-auto-info-*`, `runningRowHours`, `map-briefing-auto-order-chip`, `map-enter-base-btn` closing `mobileBriefingOpen`, and allied/non-allied `prebattle-intro` summary
+- src/i18n/index.ts — BASE-UI-1 updated `getSectorDesc()` to fall back to `map.baseTypeDesc.<baseType>` instead of English `node.description`
+- src/i18n/vi.ts + src/i18n/en.ts — BASE-UI-1 added symmetric `baseScreen.overview.*`, `baseScreen.missions.autoOrders.*`, `map.autoRun.*`, `map.life.autoOrderChip*`, `battle.alliedIntroSummary`/`preBattleForceSummary`, and 16 `map.baseTypeDesc.*` keys
+- src/components/__tests__/baseUi1.test.tsx — BASE-UI-1 NEW 7 UI tests (1–7: overview location/view-map, summary lines, missions strip/states, auto-run hours/[i], briefing auto-order chip, enter-base closes briefing, allied/non-allied intro)
+- src/components/TopHud.tsx — TOPHUD-FIX-2 added left-cluster `overflow-hidden` + truncation, <1280px (`sm:max-xl`) compact clock / count-only nation buffs / hidden `tophud-exp-text`, and `tophud-credits` hover/click/tap wallet popover + `aria-label`
+- src/components/base/BaseForcesTab.tsx — TOPHUD-FIX-2 added `base-forces-wallet-line` (`Ví chỉ huy: <credits> CR`) above buy sections and `{cost}` parameter on all 3 `buyCommanderBtn` wallet buttons
+- src/i18n/vi.ts + src/i18n/en.ts — TOPHUD-FIX-2 added `tophud.creditsWalletTooltip`/`tophud.creditsWalletAria`, `baseScreen.forces.commanderWalletLine`, and `{cost}` in `baseScreen.forces.buyCommanderBtn`
+- src/components/__tests__/topHudFix2.test.tsx — TOPHUD-FIX-2 NEW 5 UI tests (1–5: <1280px narrow header, >=1280px header, credits wallet tooltip/popover, wallet button CR prices, wallet line)
+- src/types/game.ts — BASE-UI-2b added optional `BaseForceCommitOverride.fillPct`, `BaseAutoRunHistoryEntry`, and `BaseRuntimeState.autoRunHistory`
+- src/engine/forceCommit.ts — BASE-UI-2b added `fillPct` sanitization, `getEffectiveForceCommitFillPct()`, `floor(effectiveReady * pct / 100)` cap in `buildSideCommitPlan()`, and allied pool commit for `mission` in `resolveCommittingBasesBySide()`
+- src/engine/autoMissions.ts — BASE-UI-2b wired `fillPct` into exported `computeCommittedGroupsForAuto()`, added `MAX_AUTO_RUN_HISTORY=10`/`sanitizeAutoRunHistory()`, and prepended `autoRunHistory` in `finalizeAutoMissionRun()`
+- src/engine/migration.ts — BASE-UI-2b preserved and sanitized optional `BaseRuntimeState.autoRunHistory` in `migrateSaveData()` (`CURRENT_SAVE_VERSION` = 16)
+- src/store/useGameStore.ts — BASE-UI-2b added `setBaseFillPct()` and cleared `fillPct` on `setBaseManagerAuto(..., null)` / `setBaseFillOrder(..., null)` reset
+- src/components/base/BaseForcesTab.tsx — BASE-UI-2b added per-row `forces-fill-pct-input-*` (`Dùng tối đa [%]`) and live example `forces-fill-pct-example-*`
+- src/components/MapView.tsx — BASE-UI-2b disabled `[Tự điều quân]` w/ reason at 0 ready GEAR (`map-option-auto-disabled-reason-*`) and showed real `Ta N` for missions/patrols
+- src/components/base/BaseMissionsTab.tsx — BASE-UI-2b rendered newest-first `"Lịch sử nhiệm vụ (N)"` (`base-missions-history`) + empty state
+- src/components/base/BaseBuildingsTab.tsx — BASE-UI-2b added `getBuildDialogDescription()` & `mo_rong` fallback replacing `"—"` / unclear lines with plain descriptions + examples
+- src/i18n/vi.ts + src/i18n/en.ts — BASE-UI-2b added symmetric `baseScreen.forces.fillPct*`, `map.autoRun.noReadyGearDisabled`, `baseScreen.missions.history.*`, and `baseScreen.buildings.desc.*`
+- src/components/__tests__/baseUi2b.test.tsx — BASE-UI-2b NEW 5 tests (1–5: fillPct clamp+skip, 70% floor + getForceCommitView, auto disabled at 0 ready + Ta N, history keeps 10, building desc keys + dialog)
+- src/components/base/BaseLocationMiniMap.tsx — BASE-UI-2c NEW inline SVG mini map (fixed `viewBox` width 560, centre box `"Căn cứ này · <phe>"`, up to 6 nearest directional neighbours w/ dashed fighting lanes, >=44px phone tap targets opening `BaseInfoDialog`, `"và N căn cứ khác"`, hint + `[Xem trên bản đồ]`)
+- src/components/base/BaseOverviewTab.tsx — BASE-UI-2c replaced chip row in `locationCardEl` with `<BaseLocationMiniMap />`
+- src/components/command/BaseInfoDialog.tsx — BASE-UI-2c closed `BaseScreen` via `openBaseScreen(null)` in `handleViewOnMap()` and used `z-[60]` when `!inBattle`
+- src/i18n/vi.ts + src/i18n/en.ts — BASE-UI-2c added symmetric `baseScreen.overview.miniMap*` strings
+- src/components/__tests__/baseUi2c.test.tsx — BASE-UI-2c NEW 5 tests (1–5: centre box, neighbour boxes/state text, fighting dashed lane, click opens BaseInfoDialog, >6 shows `"và N căn cứ khác"`)
+- src/engine/capitalDefense.ts — BR-16a NEW capital defense engine (`DEFAULT_CAPITAL_DEFENSE_CONFIG`, `sanitizeCapitalDefenseConfig()`, `evaluateCapitalDefenseAtBattleStart()`, `buildCapitalDefenseStartLog()`, `onRoundStart()`/`onCapitalDefenseRoundStart()` for skills #19 & #20 + Enhanced form + per-hit current-HP cap)
+- src/types/game.ts — BR-16a added `CapitalDefenseConfig`, `BattleCapitalDefenseState`, `CombatUnit.forceGroup` `'royal'`, `BattleState.{capitalDefense,capitalGuardianCall,guardianPresent}`, `AdminConfig.capitalDefense`, and `log.capitalDefenseStart`/`log.capitalSkillCast`
+- src/engine/migration.ts — BR-16a initialized and sanitized optional `adminConfig.capitalDefense` (`CURRENT_SAVE_VERSION` stays 16)
+- src/engine/chiVien.ts — BR-16a skipped `forceGroup === 'royal'` units in `settlePostBattleReinforcements()`
+- src/engine/combatInit.ts — BR-16a wired `evaluateCapitalDefenseAtBattleStart()`, `mergeCapitalDefenseIntoEventMods()` (+DEF for Tử thủ), Viện binh hoàng gia (`forceGroup: 'royal'` right after `local` inside battle ceiling at anchor + `levelPlus`), `capitalGuardianCall`, start log, and round-1 `onCapitalDefenseRoundStart()`
+- src/store/useGameStore.ts — BR-16a wired `onCapitalDefenseRoundStart()` into all round-wrap sites (`performPlayerAction`, `performAutoPlayerTurn`, `performAiTurn` dead-skip & wrap) and `sanitizeCapitalDefenseConfig()` into admin updates/rehydrate
+- src/utils/combatLogFormat.ts — BR-16a formatted `log.capitalDefenseStart` (`actionKind: 'system'`) and `log.capitalSkillCast` (`actionKind: 'skill'`)
+- src/i18n/index.ts + src/i18n/vi.ts + src/i18n/en.ts — BR-16a formatted and translated `log.capitalDefenseStart` and `log.capitalSkillCast`
+- src/engine/__tests__/capitalDefenseBr16a.test.ts — BR-16a NEW 4 tests ((a) 65%/41%/25% thresholds + royal + DEF + capitalGuardianCall, (b) #19 cooldown/pierce/unavoidable/30% cap, (c) #20 55% + Enhanced 2x/cd2/85%/40%, (d) patrol/pirate excluded + enemy capital symmetry)
+
+- src/engine/capitalGuardian.ts — BR-16b extended with `DEFAULT_CAPITAL_GUARDIAN_CONFIG`, `sanitizeCapitalGuardianConfig()`, `sanitizePilotCapitalGuardians()`, `evaluateCapitalGuardianPresence()`, `computeCapitalGuardianLevel()`, `pickGuardianMultiTargets()`, `computeGuardianPerTargetPower()`, `getGuardianFrenzyAtkPct()`, `getGuardianOverlordBonuses()`, `syncGuardianOverlordModes()`, `grantGuardianReward()`, `tickCapitalGuardiansForMonth()`, `applyPostBattleCapitalGuardianState()`, `getCapitalGuardianIntelVisibility()`
+- src/types/game.ts — BR-16b added `CapitalGuardianConfig`, `PilotCapitalGuardianState`, `PilotAccount.capitalGuardians`, `AdminConfig.capitalGuardian`, `CombatUnit.{isGuardian,displayClassLabel,guardianAttackCount,guardianOverlordMode}`, `WorldNewsKind` `'guardian_killed'`, `log.guardianOverlordMode`/`log.guardianRewardSkipped`
+- src/engine/migration.ts — BR-16b initialized & sanitized optional `adminConfig.capitalGuardian` and `pilot.capitalGuardians` (`CURRENT_SAVE_VERSION` stays 16)
+- src/engine/combatInit.ts — BR-16b spawned capital guardian `"[Thủ hộ <tên quốc gia>]"` (`isGuardian`, Mẫu hạm / siege stats, level top + random(5..15) + 3 exempt from cap, HP x2 / Shield x3 / ATK x1.25, stored HP/shield, immune to BR-15/BR-5/GEAR-only buffs), set `battle.guardianPresent`, synced round-1 OVER LORD
+- src/engine/combat.ts — BR-16b added Đa mục tiêu multi-target basic attack (`pickGuardianMultiTargets()`, `computeGuardianPerTargetPower()`) for `isGuardian` units
+- src/engine/combatTargeting.ts — BR-16b applied Cuồng bạo ATK & OVER LORD ATK/EVA/DEF/CRIT/CRITDMG and post-damage `syncGuardianOverlordModes()` in `applyDamageToUnit()`
+- src/engine/mapWorld.ts — BR-16b wired `tickCapitalGuardiansForMonth()` into `advanceCampaignMonth()` for silent +10%/month repair and silent rebuild completion
+- src/engine/baseLife.ts + src/utils/newsKindStyle.ts + src/utils/worldNewsFormat.ts — BR-16b added `'guardian_killed'` world news sanitization, styling, and VI/EN formatting
+- src/store/useGameStore.ts — BR-16b wired `syncGuardianOverlordModes()` on round wraps, `applyPostBattleCapitalGuardianState()` in `finalizeBattleOutcome()`, `adminGrantGuardianReward(multiplier?)`, month tick config, and `sanitizeCapitalGuardianConfig()`
+- src/utils/combatLogFormat.ts + src/i18n/{index,vi,en}.ts — BR-16b formatted and translated `log.guardianOverlordMode`, `log.guardianRewardSkipped`, and `worldNews.guardian_killed`
+- src/engine/__tests__/capitalGuardianBr16b.test.ts — BR-16b NEW 5 tests ((a) 25%/40%/55% presence + level/cap/x2/x3, (b) Đa mục tiêu 1 & 12 targets >=10%, (c) Cuồng bạo r10/15/55 + OVER LORD SILVER/GOLDEN/GOD, (d) HP persist/+10% repair/60m TOP SECRET rebuild/enemy hidden, (e) kill reward + 2.0x + skip log + public news)
+
+- src/engine/fleets.ts — BR-18a NEW regular fleet engine: `DEFAULT_FLEETS_CONFIG`, `createInitialPilotFleets()`, `sanitizePilotFleets()`, `getCapitalPoolCap()`, `syncCapitalFleetPoolForCapGrowth()`, `createFleet()`, `moveGear()`, `renameFleet()`, `setRole()`, `setMissionPct()`, `setAutoOrders()`, `changeFlagship()`, `orderMove()`, `tickFleetsForDay()`, `getEligibleFleetsForSector()`, `markFleetsInBattle()`, `settlePostBattleFleetLosses()`, `getFleetView()`, `getCapitalPoolView()`
+- src/types/game.ts — BR-18a added `FleetFaction`, `FleetRole`, `FleetStatus`, `FleetFlagshipConfig`, `FleetsConfig`, `Fleet`, `PilotFleetsState`, `PilotAccount.fleets`, `AdminConfig.fleets`, `CombatUnit.{forceGroup:'fleet',fleetId}`, `BattleForceCommitRow.{fleetId,fleetName}`
+- src/engine/migration.ts — BR-18a initialized and sanitized `adminConfig.fleets` and `pilot.fleets` (`CURRENT_SAVE_VERSION` stays 16)
+- src/engine/baseLife.ts — BR-18a wired `getFleetGearAt()` security hook and daily `tickFleetsForDay()` inside `runLifeUpdate()`
+- src/engine/forceCommit.ts — BR-18a integrated eligible fleets into `hasBaseForcePool()` and `buildSideCommitPlan()` as row `'fleet'` using each fleet's own `missionPct` (`layer: 'fleet'`, fill order `local > fleet`)
+- src/engine/combatInit.ts — BR-18a spawned ally & enemy `'fleet'` units with `"<fleet short name>_<pilot>"` names, `forceGroup: 'fleet'`, `fleetId`, and flagship `hpPct`/`defPct` mods
+- src/engine/chiVien.ts — BR-18a excluded `forceGroup === 'fleet'` from base garrison loss settlement in `applyPostBattleGarrisonConsequences()`
+- src/store/useGameStore.ts — BR-18a wired `markFleetsInBattle()`, `settlePostBattleFleetLosses()` (battle finalize + prestage cancel/exit), and `sanitizeFleetsConfig()`
+- src/i18n/vi.ts + src/i18n/en.ts — BR-18a added symmetric `fleets.*` role, flagship, status, and capital pool labels
+- src/engine/__tests__/fleetsBr18a.test.ts — BR-18a NEW 5 tests ((a) 5x20 init + MK-I reserve +20, (b) 3-hop move +9/+12d & arrival, (c) defend force commit local>fleet & own missionPct override, (d) Phoenix_<pilot> names & fleet BR-11 loss pool, (e) changeFlagship capital-only 5 days)
+
+- src/utils/guardianDisplay.ts — BR-17 NEW pure guardian UI helpers (`getGuardianClassSymbol()`, `getGuardianClassLabel()`, `getGuardianNextMultiTargetCount()`, `getGuardianFrenzyDisplay()`, `getGuardianOverlordModeName()`, `getGuardianOverlordModeText()`, `getGuardianModeGlowStyle()`, `getGuardianModeAccentColor()`, `buildGuardianChips()`)
+- src/components/GuardianBanner.tsx — BR-17 NEW queued 3s non-blocking OVER LORD banner (`GuardianBanner`, log + mode transition deduplication)
+- src/data/iconCatalog.json — BR-17 added `EV17` (`sailing`) Material Symbol for `"Mẫu hạm"`
+- src/components/BattleUnitCard.tsx + src/components/BattleUnitFrame.tsx + src/components/BattleScreen.tsx — BR-17 tall 2-row 1-col guardian card/frame (`row-span-2`), 3 vertical chips, mode glow, 2-col desktop card lane (`card-unit-grid-${side}-${row}`), and `GuardianBanner` mount
+- src/components/RadarBlip.tsx + src/components/BattleRadarView.tsx — BR-17 `'guardian'` radar marker (1.5x double ring, `"Thủ hộ"` label + mode text) and desktop hover/tap / phone `BottomSheet` detail box (`radar-guardian-detail`)
+- src/components/BattleStatsModal.tsx — BR-17 labelled `isGuardian` rows `"Mẫu hạm"` (`getUnitClassLabel()`) across overview, units tab, and charts
+- src/components/PrestageDialog.tsx — BR-17 capital defense step line (`prestage-capital-defense-line`) with intel >= 1 gating for enemy steps and always-shown `"Thủ hộ xuất trận"`
+- src/types/game.ts + src/store/useGameStore.ts + src/components/BattleResultDialog.tsx — BR-17 added `BattleGuardianKillSummary` (`summary.guardianKill`) and `"Hạ gục [Thủ hộ ...]!"` reward block (`battle-result-guardian-reward`)
+- src/i18n/vi.ts + src/i18n/en.ts — BR-17 bilingual `guardian.*` UI strings
+- src/components/__tests__/guardianBattleUiBr17.test.tsx — BR-17 NEW 4 tests ((a) 2-row 1-col card + 3 chips, (b) `'guardian'` radar marker + detail box, (c) queued GOLDEN MODE banner + flavour, (d) PrestageDialog 25% capital step line)
+
+- src/engine/fleetCommand.ts — BR-18b NEW daily Bộ Tư lệnh pass (`runDailyFleetCommandForFaction()`, `runDailyFleetCommandPass()`, `recallAutoFleetsForCapitalGuard()` registered to BR-15 hook, `getActiveFleetPosturesForFaction()`, `getThreatenedFrontBases()`, `getWeakestAdjacentEnemyTarget()`, `getEnemyFleetMovesView()`, `getFleetLogView()`)
+- src/engine/fleets.ts — BR-18b added `FleetsConfig.{autoCommandOn,guardFleets,fleetLogSize}`, `appendFleetLog()`, `sanitizePilotFleetLog()`, `recallFleet()`, commander `autoOrders=false` + `order_cmd`/`order_auto`/`arrive`/`battle` logging, and `tickFleetsForDayWithEvents()` intel-gated `'fleet'` enemy reinforcement news
+- src/engine/nationBuffs.ts — BR-18b wired `registerRecallFleetsToCapitalHandler()` / `recallFleetsToCapital()` into `recordCapitalDefenceBattle()` & `checkDailyCapitalGuardTrigger()`
+- src/engine/baseLife.ts — BR-18b added `'fleet'` to `VALID_NEWS_KINDS` and wired `tickFleetsForDayWithEvents()` + `runDailyFleetCommandPass()` in `runLifeUpdate()`
+- src/types/game.ts + src/engine/migration.ts — BR-18b added `WorldNewsKind` `'fleet'`, `FleetLogKind`/`FleetLogEntry`, optional `PilotAccount.fleetLog` (sanitized in migration, save v16 unchanged), and `FleetsConfig.{autoCommandOn,guardFleets,fleetLogSize}`
+- src/utils/worldNewsFormat.ts + src/utils/newsKindStyle.ts + src/i18n/{vi,en}.ts — BR-18b added `'fleet'` news formatting (`worldNews.fleet_enemy_reinforce`), icon style, and bilingual `fleets.log.*`/`fleets.reason.*`/`fleets.enemyMove.*` strings
+- src/engine/__tests__/fleetCommandBr18b.test.ts — BR-18b NEW 5 tests ((a) Phòng thủ chiều sâu 2 besieged bases, (b) Tổng tiến công 40% enemy base, (c) Thủ vệ Thủ đô nearest 2 recall, (d) chỉ huy order overrides autoOrders + log, (e) enemy mirror + intel-gated arrival news & moving view)
+
+- src/engine/travel.ts — BR-19 NEW smart routing & marching engine (`DEFAULT_TRAVEL_CONFIG`, `sanitizeTravelConfig()`, `getTravelMods()`/`registerTravelModsProvider()` BR-20 hook, `isMajorGateBase()`, `hasBaseSubGate()`, `computeShortestMapHops()`, `computeFlightEdgeDays()`, `computeGateEdge()`, `computeRoute()` Dijkstra, `moveBaseGear()`, `tickGearTransfersForDay()`, `formatRouteLegsText()`, `getMovesView()`)
+- src/data/baseBuildings.ts + src/engine/baseBuildingsEngine.ts — BR-19 added `SUB_GATE_BUILDING_ID = 'cong_phu_khong_gian'` ("Cổng phụ không gian", maxLevel 1, effect `subGate: 1`, `travelCfg.subGateCost` support)
+- src/engine/fleets.ts + src/engine/fleetCommand.ts — BR-19 wired `computeRoute()` into `orderMove()`/`pickNearestEligibleFleet()`/`attack`, multi-leg fleet route state, mid-flight vs gate `recallFleet()`, and captured-base re-route / halt + `"Mất đường hành quân, dừng tại <căn cứ>"` log in `tickFleetsForDayWithEvents()`
+- src/engine/baseLife.ts — BR-19 wired `tickGearTransfersForDay()` into `runLifeUpdate()` daily tick
+- src/types/game.ts + src/engine/migration.ts + src/store/useGameStore.ts + src/i18n/{vi,en}.ts — BR-19 added `TravelConfig`/`TravelLeg`/`TravelRoute`/`BaseGearTransfer`, optional `Fleet` route fields, `PilotAccount.gearTransfers`, `AdminConfig.travel` sanitization (save v16 unchanged), and bilingual `travel.*` strings
+- src/engine/__tests__/travelBr19.test.ts — BR-19 NEW 5 tests ((a) 3 hops / transit MK-I / battleship +1, (b) gate_station <-> capital 1d, (c) sub-gate MK-0..III 10 hops = 6d + mixed gate/flight route, (d) mid-flight recall + captured-base re-route & lost-route halt, (e) `moveBaseGear` 4 garrison GEAR + `getMovesView` + delivery)
+
+- src/data/admirals.json — BR-20 NEW 20 admiral classes (`dot_kich`..`phan_cong`), 20 legendary VSS admirals (`A01`–`A20`), and ally/enemy recruit name pools
+- src/data/characterRoster.json + src/data/characterRoster.ts — BR-20 added `'admiral'` roster group (`RosterAdmiral`, 20 entries A01–A20 w/ `avatarPlaceholder: true`) and overloaded `getRosterGroup()`
+- src/engine/admirals.ts — BR-20 NEW fleet admiral engine (`DEFAULT_ADMIRALS_CONFIG`, `computeBattleAdmiralPlan()`, `applyBattleAdmiralEffectsToUnit()`, `getUnitAdmiralRoundMods()`, `syncUnitRoundShieldCapForAdmiral()`, `recordBattleOutcomeForAdmirals()`, `formatAdmiralDisplayName()`, `getAdmiralIntelBonusForSector()`, `isFleetMovementHiddenByAdmiral()`, `getBaseAdmiralMods()`, `getFleetRecoveryAdmiralMods()`, `getRallyDaysDeltaForFaction()`, `computeFleetTravelAdmiralMods()` registered to `travel.ts`, `assignAdmiral()`, `unassignAdmiral()`, `recruitAdmiral()`, `autoAssignAdmiralForFleet()`, `ensureStartingFleetAdmirals()`, `getAdmiralPersonalityOrderScore()`, `isCanVeCommanderFollower()`, `tickAdmiralTrainingForMonth()`)
+- src/engine/combatInit.ts + combatStats.ts + combatTargeting.ts + shieldRegen.ts + combat.ts — BR-20 wired fleet/side admiral battle plan, Huấn luyện/training level bonuses, dynamic round-gated modifiers, Phong tỏa shield regen debuff, and round-dependent shield cap sync
+- src/engine/travel.ts — BR-20 extended `FleetTravelMods`/`TravelModsProvider`/`computeRoute()` with `subGateFactorMult` and `(unit, pilot, adminConfig)` context for Thần tốc
+- src/engine/enemyFaction.ts + fleets.ts + fleetCommand.ts + gearRecovery.ts — BR-20 wired Trinh sát intel bonus in `getEnemyIntelLevel()`, Bóng ma move/arrival hiding, `createFleet()` auto-assign, Thống soái rally `-1d`, Hậu cần/Cứu hộ recovery (`computeEffectivePilotRestDays()`), personality scoring & Cận vệ commander follower
+- src/engine/baseBuffs.ts + baseSiege.ts + mapWorld.ts + baseBuildingsEngine.ts + baseLife.ts — BR-20 wired Người truyền lửa/Thợ săn tiền thưởng buff ranks, Đột kích siege dealt bonus, Công binh build/repair/regen, Hậu cần supply use, and Huấn luyện monthly training tick
+- src/types/game.ts + src/engine/migration.ts + src/store/useGameStore.ts + src/i18n/{vi,en}.ts — BR-20 added Admiral types, optional `PilotAccount.{admirals,lastBattleSectorId}`, `Fleet.gearLevelBonus`, `AdminConfig.admirals` (save v16 unchanged), battle reward/outcome hooks, and bilingual `admirals.*` strings
+- src/engine/__tests__/admiralsBr20.test.ts — BR-20 NEW 5 tests ((a) Ranger R1 +100% / R2+ +10% own fleet only, (b) Thống soái present-only +10% DEF & non-stacking recruits +5%, (c) Phản công 2-loss stacks + win reset, (d) recruit 50% / 10.000 CR + 10% floor / display name, (e) Thần tốc 5 hops = 10d & Trinh sát +2 adjacent intel)
+
+- src/components/command/CommandView.tsx — BR-21 added `'fleet'` (`command.tab.fleet`) right after `'bases'` in `COMMAND_TABS` & rendered `CommandFleetTab`
+- src/components/command/CommandFleetTab.tsx — BR-21 NEW Bộ Tư lệnh tab (summary line, labelled status bar, collapse/expand all, 5 `localStorage`-persisted collapsible sections)
+- src/components/command/CommandFleetCard.tsx — BR-21 NEW fleet card (admiral specialty, flagship, readiness, `<BaseLinkChip>` status, `Tự điều` switch, expand details & actions)
+- src/components/command/CommandFleetDialogs.tsx — BR-21 NEW action dialogs (`MoveFleetDialog` w/ route preview, `ChangeRoleDialog`, `TransferGearDialog`, `ChangeAdmiralDialog`, `ChangeFlagshipDialog`, `RenameFleetDialog`, `MissionPctDialog`, `CreateFleetDialog`, `AssignAdmiralToFleetDialog`)
+- src/components/command/CommandFleetSections.tsx — BR-21 NEW `MarchingSection` (moves + recall + `Phe địch theo tình báo`), `ReserveSection`, `AdmiralsSection` (`Tuyển`/`Bổ nhiệm`/`Hồ sơ` waiting BR-22), `FleetLogSection` (4 filter chips)
+- src/components/command/fleetUiHelpers.ts — BR-21 NEW `localStorage` section persistence, admiral effect formatting, allied base & fleet name helpers
+- src/i18n/{vi,en}.ts — BR-21 added `command.tab.fleet` and bilingual `command.fleet.*` keys
+- src/components/__tests__/commandFleetTabBr21.test.tsx — BR-21 NEW 4 UI tests ((a) summary/bar/5 cards, (b) `Điều tới căn cứ` route preview + `orderMove` + `Tự điều TẮT`, (c) marching progress/recall + enemy intel 0/1, (d) log filter chips)
+
+- src/components/library/AdmiralsTab.tsx — BR-22 NEW `"Đô đốc"` subtab UI (`AdmiralsTab`, `getAdmiralExpectedCdnFilename()`, 20 legendary cards w/ silhouette placeholders, `"Đô đốc tuyển"` 20-class 50% buff rows excluding enemy recruits, profile panel)
+- src/components/library/LibraryView.tsx — BR-22 added `'admirals'` (`library-subtab-admirals`, count 20), offline bypass for admirals tab, `libraryTarget` deep-link handler, and `<AdmiralsTab />` mount
+- src/components/library/RosterOverviewTab.tsx — BR-22 replaced BR-20 stub for `character.group === 'admiral'` with full admiral profile (specialty, sex/age, fleet link via `openCommandSubTab('fleet', id)`, plain-text scoped buffs, personality, description)
+- src/components/command/CommandFleetSections.tsx — BR-22 enabled `admiral-profile-btn-<id>` in `AdmiralsSection` calling `openLibraryEntry('admiral', id)`
+- src/components/command/CommandView.tsx — BR-22 consumed `commandTabRequest` (`clearCommandTabRequest()`) on mount & update to focus requested subtab `'fleet'`
+- src/components/command/fleetUiHelpers.ts — BR-22 fixed `gearLevelGrowthMonths` interval display in `buildAdmiralEffectsLines()` (divide base months by scale)
+- src/store/useGameStore.ts — BR-22 added transient `libraryTarget`/`commandTabRequest` + `openLibraryEntry()`/`clearLibraryTarget()`/`openCommandSubTab()`/`clearCommandTabRequest()`
+- src/i18n/{vi,en}.ts — BR-22 added `library.subtab.admiralsCount` & `library.admiral.*` strings and updated `command.fleet.admirals.profileHint`
+- src/components/__tests__/libraryAdmiralsBr22.test.tsx — BR-22 NEW 3 tests ((a) count 20 + silhouettes + Đô đốc tuyển allied-only, (b) profile buffs + fleet link, (c) Bộ Tư lệnh `[Hồ sơ]` deep link)
+
+- src/types/game.ts — BR-23 added optional `BaseHistoryDayPoint`/`BaseHistoryMonthPoint`/`BaseLifeHistory` on `BaseLifeState` (save v16 unchanged)
+- src/engine/baseClashes.ts — BR-23 exported `computeBaseSiegePctForHistory()` reusing existing `getBaseSiege` import to avoid circular TDZ
+- src/engine/baseLife.ts — BR-23 added `BASE_HISTORY_DAYS_CAP` (30), `BASE_HISTORY_MONTHS_CAP` (6), `sanitizeBaseLifeHistory()`, `appendBaseHistoryDay()`, `appendBaseHistoryMonth()`, and daily HP%/Shield% capture in `runLifeUpdate()` for both factions
+- src/engine/baseEconomy.ts — BR-23 exported `BaseMonthlyHistoryDelta` and computed per-base `crIn`/`crOut`/`wpIn` in `applyMonthlyBaseEconomy()`
+- src/engine/mapWorld.ts — BR-23 added `recordMonthlyHistoryOnPilot()` writing 6-month ring entries in `advanceCampaignMonth()` for both factions
+- src/components/base/BaseSection.tsx — BR-23 NEW collapsible `BaseSection` row (`[-]`/`[+]`, click/Enter toggle, `localStorage` `dreamAce.baseScreen.sections.v1` w/ `try/catch`, 4 neutral background tones)
+- src/components/base/BaseHistoryChart.tsx — BR-23 NEW inline SVG `BaseHistoryChart` (labelled `HP%` solid & `Khiên%` dashed lines), `formatBaseHistorySummary()`, `formatBaseFundSummary()`, and `BaseFundCharts` (latest month bars + 6m trend SVG)
+- src/components/base/BaseOverviewTab.tsx — BR-23 decomposed into reusable `BaseManagerSectionContent`, `BaseFundBlock`, `BaseLocationAndStatusContent`, `resolveBaseManagersView()`, `getBaseAutoActionsLog()` and removed tab wrapper
+- src/components/base/BaseScreen.tsx — BR-23 replaced 4-tab bar with fixed header (`formatBaseSize`, faction text, HP/Shield bars, `TakeoverStatusLine`), `[Thu gọn tất cả]`/`[Mở rộng tất cả]` toolbar, and collapsible `BaseSection`s (`active_ops`, `manager`, `history`, `buffs`, `fund`, `overview_info`, `forces_old`, `buildings_old`, `missions_old`)
+- src/i18n/{vi,en}.ts — BR-23 added symmetric `baseScreen.v2.*` UI, chart, manager, history, and fund strings
+- src/components/__tests__/baseScreenV2Br23.test.tsx — BR-23 NEW 4 tests ((a) sections toggle/remember & collapse/expand all, (b) 30d/6m history ring both factions, (c) chart/fund summary & manager actions, (d) all old testids preserved)
+
+- src/store/useGameStore.ts — BR-24 added `setBaseForceCommitRows(sectorId, rows)` clearing or saving commander base-layer `forceCommit.rows` via `sanitizeBaseForceCommit`
+- src/i18n/{vi,en}.ts — BR-24 added symmetric `baseScreen.v2.section.{forces,actions,log}` and `baseScreen.v2.{forces,ops,buildings,actions,log}.*` UI strings
+- src/components/command/BaseAidDialog.tsx — BR-24 added optional `zClassName?: string` prop (default `'z-40'`) so `BaseScreen` renders aid dialog at `'z-[60]'`
+- src/components/base/BaseForcesSection.tsx — BR-24 NEW `Lực lượng` section (`BaseForcesSection`, `computeForcesPoolSummary`, labelled pool bar, 4-group + fleet commit table w/ `Theo <layer>`, base-layer editor, `MissionPctDialog`, embedded `BaseForcesTab`)
+- src/components/base/BaseMissionsTab.tsx — BR-24 upgraded `BaseMissionsTab` with running `getAutoRunView` rows (`[Xuất kích]` -> `joinAutoRun`), `[Tự điều quân]` (`startAutoRun`), and `Lệnh tự động` switches
+- src/components/base/BaseActionsSection.tsx — BR-24 NEW `Hành động căn cứ` & `Hành động quốc gia` (`BaseActionsSection`, 8 >=44px wrapped buttons: support mission, hire garrison, `moveBaseGear` dialog w/ `computeRoute`, repair/takeover panel, `orderMove` call fleet, reserve `createFleet`+`orderMove`, mercenary disabled stub, `BaseAidDialog`)
+- src/components/base/BaseScreen.tsx — BR-24 removed `forces_old`/`buildings_old`/`missions_old`; wired `active_ops`, `forces`, `buildings` (summary lines + `[Xem tất cả]` `BaseBuildingsTab` toggle), `actions`, and `log` (`BaseLogFilterId`, `matchesBaseLogFilter` newest-first w/ 5 filters)
+- src/components/__tests__/baseScreenV2Br24.test.tsx — BR-24 NEW 4 tests ((a) forces table + `Theo` + base-layer editor, (b) `Gọi hạm đội tới` + `Điều quân`, (c) log filter `Tiếp quản`, (d) old `(cũ)` sections removed & old testids preserved)
+
+- src/components/__tests__/life7a.test.tsx — BASE-TESTFIX-1 updated tests 2–3 to check/open `base-section-toggle-{overview_info,fund}` instead of removed `base-screen-tab-*`
+- src/components/__tests__/life7b.test.tsx — BASE-TESTFIX-1 updated tests 1–3 to open `base-section-toggle-forces` and use MK-2 building fixtures (`effectiveTier=3`, `cap=8`, `Lv.7`)
+- src/components/__tests__/life7c.test.tsx — BASE-TESTFIX-1 updated tests 1–3 to open `base-section-toggle-buildings` + `base-buildings-toggle-all` and align BR-3a 2-slot / `customNotForCapitalId` fixtures
+- src/components/__tests__/life8b.test.tsx — BASE-TESTFIX-1 updated tests 1–2 to check `base-missions-tab` and open `base-section-toggle-active_ops`
+- src/components/__tests__/forceCommitUiBr13.test.tsx — BASE-TESTFIX-1 updated test (c) expected `runningRowHours` string to include `còn 50 giờ`
+
+- src/types/game.ts — TANGVIEN-1 added `'tang_vien'` to `BaseBuffId`, `TangVienSide`, `TangVienConfig`, `BaseBuffsConfig.tangVien`, `BaseTangVienLogEntry`, `BaseTangVienState`, `BaseRuntimeState.tangVien`, and `'log.tangVien'` to `CombatLogTemplateKey`
+- src/engine/migration.ts — TANGVIEN-1 wired `sanitizeBaseTangVienState` into pilot `baseStates` rebuild (`CURRENT_SAVE_VERSION` stays 16)
+- src/engine/baseBuffs.ts — TANGVIEN-1 added `DEFAULT_TANG_VIEN_CONFIG`, `sanitizeTangVienConfig`, `sanitizeBaseTangVienState`, `getTangVienStacks`, `getTangVienInfo`, `rollTangVienExtraGear`, `recordTangVienBattleOutcome`, `formatTangVienReasonText`, monthly log clear in `applyMonthlyBaseBuffDecay`, ownership clear in `clearBaseBuffs`, and `[Tăng viện Rk] +min~max GEAR` rows in `getBaseBuffView`
+- src/engine/combatInit.ts — TANGVIEN-1 spawns ally/enemy/pirate Tăng viện extra GEAR at battle start (same level rules, trimmed by `battleCeiling`) and emits `log.tangVien` with trimmed count
+- src/engine/autoMissions.ts — TANGVIEN-1 counts Tăng viện extra GEAR (trimmed by `battleCeiling`) into auto mission `enemyStart` and `ourPower`
+- src/engine/baseClashes.ts — TANGVIEN-1 counts Tăng viện extra GEAR as power (`+10/GEAR`) in expired raids and frontier NPC skirmishes
+- src/utils/combatLogFormat.ts — TANGVIEN-1 registered `'log.tangVien'` as a system combat log entry
+- src/i18n/index.ts — TANGVIEN-1 formatted `'log.tangVien'` (both normal and ceiling-trimmed variants) in `vi` and `en`
+- src/components/PrestageDialog.tsx — TANGVIEN-1 renders `prestage-tang-vien-line` (`Địch có Tăng viện x3: thêm 3-6 GEAR`) in existing `prestageBaseBuffsBlock`
+- src/components/admin/BaseBuffsAdminBlock.tsx — TANGVIEN-1 added Tăng viện switch, `maxStacks`/`gearMin`/`gearMax` inputs (0..999999999) w/ per-field & Tân Hải live examples and reset inside existing base-buffs Admin block
+- src/i18n/vi.ts — TANGVIEN-1 added `log.tangVien*`, `prestage.tangVien*`, and `admin.baseBuffs.tangVien.*` Vietnamese strings
+- src/i18n/en.ts — TANGVIEN-1 added `log.tangVien*`, `prestage.tangVien*`, and `admin.baseBuffs.tangVien.*` English strings
+- src/engine/__tests__/tangvien1.test.ts — TANGVIEN-1 NEW 4 tests (loss stack + cap 5 + source log, other-side win + ownership clear, extra GEAR range + ceiling trim log, pirate independent stacks + spawns)
+
+- src/engine/capitalScale.ts — CAPITAL-1a NEW pure helpers (`isCapitalScaled`, `getCapitalMkMax`, `getCapitalMkFloor`, `getCapitalStorageCap`, `getBaseBuildSlots`, `getBaseEffectivePopCap`)
+- src/types/game.ts — CAPITAL-1a added `BaseLifeCapitalScaleConfig`, `BaseLifeConfig.capitalScale`, `BaseLifeState.capitalScaled`/`mkFloor`, and `FleetsConfig.capitalAllocBase`/`capitalAllocPerMk`
+- src/engine/baseLifeConfig.ts — CAPITAL-1a added `DEFAULT_BASE_LIFE_CAPITAL_SCALE` and `sanitizeCapitalScaleConfig` wired into `DEFAULT_BASE_LIFE_CONFIG`, `cloneBaseLifeConfig`, `sanitizeBaseLifeConfig`
+- src/engine/baseTypes.ts — CAPITAL-1a added `getBuiltBaseLevel`, applied `mkFloor` floor in `getBaseMk` and `mkFloor * 10` floor in `getBaseLevel`
+- src/engine/capitalDefense.ts — CAPITAL-1a switched `capitalLevel` (skills #19/#20) to `getBuiltBaseLevel`
+- src/engine/baseModifiers.ts — CAPITAL-1a forwarded optional `mkFloor`/`capitalScaled` into `BaseLifeModifierInput` and `getBaseMk`
+- src/engine/baseBuildingsEngine.ts — CAPITAL-1a used `getBaseBuildSlots` in `canStartBuild` and forwarded `mkFloor`/`capitalScaled` through `getEffectiveBaseTier`, `canStartBuild`, and `completeFinishedBuildings` (`mkAfter`)
+- src/engine/baseSiege.ts — CAPITAL-1a forwarded `mkFloor`/`capitalScaled` into `getBaseModifiers` calls
+- src/engine/baseEconomy.ts — CAPITAL-1a added `getBaseUnscaledGarrisonCap`, scaled `getBaseGarrisonCap` (`gearMult`) and `getBaseSupportCap` (`buildingCapacityMult`), replaced income pop cap with `getBaseEffectivePopCap`, and forwarded `mkFloor`
+- src/engine/chiVien.ts — CAPITAL-1a exported `getChiVienKeepThreshold` (uses `getBaseGarrisonCap`, unscaled cap for scaled capitals) and forwarded `mkFloor`
+- src/engine/nationPolicies.ts — CAPITAL-1a skipped scaled capitals in `totalPop`/`totalPopCap` and used `getBaseEffectivePopCap`
+- src/engine/managers.ts — CAPITAL-1a replaced `basePopCap` with `getBaseEffectivePopCap` and forwarded `mkFloor`
+- src/engine/migration.ts — CAPITAL-1a replaced pop-fix `basePopCap` with `getBaseEffectivePopCap` and forwarded `mkFloor` (`CURRENT_SAVE_VERSION` stays 16)
+- src/engine/baseLife.ts — CAPITAL-1a preserved `capitalScaled`/`mkFloor` in `sanitizeBaseLifeState`, set scaled capital `mkFloor`/tier 5/pop/garrison in `initBaseLife`, and replaced pop-cap sites with `getBaseEffectivePopCap`
+- src/engine/fleets.ts — CAPITAL-1a split allocation ceiling (`getCapitalAllocCeiling`, `capitalAllocBase` 100M + `capitalAllocPerMk` 100k*MK, checked only) from real reserve pool (`getCapitalPoolCap`, `100 + 20*MK`)
+- src/engine/forceCommit.ts — CAPITAL-1a exported & rewrote `pickRandomPoolIndices` as sparse partial Fisher-Yates (`Map`) with exact legacy RNG output
+- src/engine/combatInit.ts — CAPITAL-1a forwarded `mkFloor`/`capitalScaled` into `getBaseModifiers` calls
+- src/engine/baseClashes.ts — CAPITAL-1a forwarded `mkFloor`/`capitalScaled` into `getBaseModifiers` calls
+- src/engine/autoMissions.ts — CAPITAL-1a forwarded `mkFloor`/`capitalScaled` into `getBaseModifiers` calls
+- src/store/useGameStore.ts — CAPITAL-1a added `applyCapitalScaleToCurrentWorld()` store action
+- src/engine/__tests__/capitalScale1a.test.ts — CAPITAL-1a NEW 6 tests (scaled new-world capital + skill #19 built level, legacy capital unchanged, Khu dân cư +60% + % effects unchanged, chi viện unscaled keep threshold, fleets ceiling vs reserve, sparse `pickRandomPoolIndices`)
+
+- src/engine/__tests__/testCapitalScaleHelper.ts — CAPITAL-1a-FIX shared test helper (`withoutCapitalScaleConfig`, `withoutCapitalScaleAdmin`, `unscaleCapitalLives`)
+- src/engine/__tests__/fleetsBr18a.test.ts — CAPITAL-1a-FIX updated test (a) to pass `withoutCapitalScaleConfig()` into `initBaseLife` for legacy MK-1 pool/reserve assertion
+
+- src/types/game.ts — FLEET-HIRE-1 added `RegularForceKind`, `FleetHireForceMultConfig`, `FleetHireConfig`, optional `FleetsConfig.hire`, and optional `PilotFleetsState.lastAiHireMonth`
+- src/engine/fleets.ts — FLEET-HIRE-1 removed free MK reserve GEAR, set `startFleets` default 10, added `DEFAULT_FLEET_HIRE_CONFIG`/`sanitizeFleetHireConfig`/`getRegularGearPrice`/`getFactionNationFund`/`hireNationalGear`, preserved `lastAiHireMonth` in `sanitizePilotFleets`
+- src/engine/fleetCommand.ts — FLEET-HIRE-1 added `runMonthlyAiFleetHireForFaction` & `runMonthlyAiFleetHirePass` (hooked into `runDailyFleetCommandPass`)
+- src/store/useGameStore.ts — FLEET-HIRE-1 added `hireNationalGear(amount)` store action and rebuilt initial fleets with `adminConfig.fleets` on world reroll
+- src/components/admin/FleetHireAdminBlock.tsx — FLEET-HIRE-1 NEW Admin block for `fleetsConfig.hire` toggles, force multipliers, and `aiKeepFundPct` with live examples
+- src/components/AdminPanel.tsx — FLEET-HIRE-1 wired `FleetHireAdminBlock` inside collapsed-by-default `AdminSection` (`nation-fleet-hire`)
+- src/components/admin/WorldGenAdminBlock.tsx — FLEET-HIRE-1 added `startFleets` (10) & `startGearPerFleet` (20) reroll fields with live example
+- src/components/command/CommandFleetSections.tsx — FLEET-HIRE-1 added "Tuyển GEAR chính quy (tại Thủ đô)" hire row with live cost/reserve/ceiling line & disabled reason in `ReserveSection`
+- src/components/command/CommandFleetTab.tsx — FLEET-HIRE-1 passed `pilot` & `adminConfig` to `ReserveSection`
+- src/i18n/vi.ts — FLEET-HIRE-1 added VI keys for `admin.fleetHire.*`, `command.fleet.reserve.hire*`, and `admin.worldGen.startFleets*`
+- src/i18n/en.ts — FLEET-HIRE-1 added EN keys for `admin.fleetHire.*`, `command.fleet.reserve.hire*`, and `admin.worldGen.startFleets*`
+- src/engine/__tests__/fleetHire1.test.ts — FLEET-HIRE-1 NEW 4 tests (10x20 start + 0 reserve + no MK free GEAR, `hireNationalGear`, monthly AI hire 30% keep / half spendable, disabled no-op)
+- src/engine/__tests__/fleetsBr18a.test.ts — FLEET-HIRE-1 updated expected start fleets (10x20) and 0 free MK-I reserve in test (a)
+- src/engine/__tests__/capitalScale1a.test.ts — FLEET-HIRE-1 updated expected start fleet total (200) and reserve (0) in test 5
+- src/components/__tests__/commandFleetTabBr21.test.tsx — FLEET-HIRE-1 updated expected start fleet count (10 / 200 GEAR) in test (a)
+- src/components/base/BaseForcesTab.tsx — CAPITAL-1b capped `RosterSlotList` at 50 rows (occupied first, then empty) + `"… và N GEAR khác · M chỗ trống"` summary line + `.toLocaleString(locale)` headings
+- src/components/base/BaseBuildingsTab.tsx — CAPITAL-1b switched `totalSlots` to `getBaseBuildSlots` and replaced N empty cards with one clickable dashed `"Còn N ô trống"` card
+- src/components/base/BaseOverviewTab.tsx — CAPITAL-1b switched `computeProjectedDailyPopGrowthPct` & `totalBuildSlots` (`BaseLocationAndStatusContent`) to `getBaseEffectivePopCap` & `getBaseBuildSlots`
+- src/components/base/BaseScreen.tsx — CAPITAL-1b switched `totalBuildSlotsLabel` to `getBaseBuildSlots` with locale formatting
+- src/components/command/CommandBasesTab.tsx — CAPITAL-1b switched `popCap`/`pop` base calculation to `getBaseEffectivePopCap`
+- src/components/command/BaseInfoDialog.tsx — CAPITAL-1b switched `popCap`/`pop` base calculation to `getBaseEffectivePopCap`
+- src/components/MapView.tsx — CAPITAL-1b switched `nodeVisuals` popCap & garrisonCap to `getBaseEffectivePopCap` & `getBaseGarrisonCap` + locale formatting in briefing
+- src/components/admin/BaseLifeAdminBlocks.tsx — CAPITAL-1b added `BaseLifeCapitalScaleBlock` with live examples for all `capitalScale` fields, note line, confirm modal, and `applyCapitalScaleToCurrentWorld()` action
+- src/components/admin/adminSectionMeta.ts — CAPITAL-1b registered `baselife-capital-scale` section metadata
+- src/components/AdminPanel.tsx — CAPITAL-1b mounted `BaseLifeCapitalScaleBlock` inside collapsed `AdminSection` (`baselife-capital-scale`) under Base Life
+- src/i18n/vi.ts — CAPITAL-1b added VI keys for `baseScreen.forces.summary*`, `baseScreen.buildings.emptySlotsCardTitle`, `admin.baselifeSection.capitalScale.*`, `admin.baselife.capitalScale.*`
+- src/i18n/en.ts — CAPITAL-1b added EN keys for `baseScreen.forces.summary*`, `baseScreen.buildings.emptySlotsCardTitle`, `admin.baselifeSection.capitalScale.*`, `admin.baselife.capitalScale.*`
+- src/components/__tests__/capitalScaleUi1b.test.tsx — CAPITAL-1b NEW 4 tests (50-row roster cap + summary, equal 80 slots across Công trình & Tổng quan, dashed card opens build dialog, Admin button confirm & result)
+- src/engine/__tests__/baseTypesBr3a.test.ts — TESTFIX-2 updated test (a) to compute expected capture wins via `computeWinsRemaining` (GEAR attacker power)
+- src/engine/__tests__/bfunda.test.ts — TESTFIX-2 updated test 3 to reset fixture `nationFund: 0, nationWp: 0` before battle fund assertions
+- src/engine/__tests__/life2.test.ts — TESTFIX-2 reset store in `beforeEach`, disabled all `DEFAULT_BASE_LIFE_CONFIG` switches in test 1, passed `withoutCapitalScaleConfig()` in test 2, and added `mo_rong` L1 + `doanh_trai` L9 in test 3
+- src/engine/__tests__/life4.test.ts — TESTFIX-2 passed explicit `{ switchOn: false, repairDays: cfg.garrison.repairDays }` in test 5
+- src/engine/__tests__/life8a.test.ts — TESTFIX-2 turned off non-mission switches + `autoMissions` in test 1 and disabled `security.v2Enabled` in tests 2–3
+- src/engine/__tests__/popFix1.test.ts — TESTFIX-2 added `mo_rong` L1 + `doanh_trai` L9 for tier-2 fixture in test (d)
+- src/engine/__tests__/popFix1b.test.ts — TESTFIX-2 used `relay` + `mo_rong` L1 + `doanh_trai` L9 + `score: 50` in test (a), and `withoutCapitalScaleConfig()` + explicit switch-offs + `'managers'` news filter in test (d)
+- src/engine/__tests__/nat3a.test.ts — TESTFIX-2 disabled `enemyLeaders`/`enemyManagers`/`policies` alongside `managers` in test 3
+- src/engine/__tests__/nat3b.test.ts — TESTFIX-2 computed dynamic `getBaseSiegeMax`/`getBaseSiege` shield regen in test 1 and passed `repairDays` in test 2
+- src/engine/__tests__/foe1a.test.ts — TESTFIX-2 disabled `enemyLeaders`/`policies` in test 1 & 4 fixtures, compared two deterministic all-switches-OFF ticks in test 2, and updated leader profile news assertions in test 4
+- src/engine/__tests__/foe1b.test.ts — TESTFIX-2 added `showDoctrine: false` in test 3 and disabled `enemyManagers` explicitly in test 4
+- src/components/__tests__/batch4.test.tsx — TESTFIX-2 updated test 3 hostile siege HP/shield (`4.600`/`4.400`) and security label (`Rất an toàn (18)`)
+- src/components/__tests__/foe2.test.tsx — TESTFIX-2 disabled `intelMerchant` in test 1 and updated fallback label to `'Quyền quản lý'` in test 3
+- src/engine/pilotLibrary.ts — CONTENT-URL-1 added `{ mode: 'url'; url }` to `ContentSourceChoice`, `isValidHttpUrl`/`extractUrlFolderBase` in `getContentSourceChoice`/`resolveRelease`, exported `joinReleaseUrl`, and `?t=<time>` cache-buster manifest load in `loadLibrary`
+- src/components/admin/ContentSourceAdminBlock.tsx — CONTENT-URL-1 added 4th radio "Link danh sách (manifest)", URL input, live example line, and Save/Reload load counts/error feedback
+- src/i18n/vi.ts — CONTENT-URL-1 added VI keys for `admin.systemSection.contentSource.modeUrl`/`url*`
+- src/i18n/en.ts — CONTENT-URL-1 added EN keys for `admin.systemSection.contentSource.modeUrl`/`url*`
+- src/components/__tests__/contentSourceAdmin.test.tsx — CONTENT-URL-1 added 3 tests (url save/invalid fallback, resolveRelease folder base, relative+absolute imageUrl + cache-buster + UI counts)
+- src/types/game.ts — FOE-ECON-1 added `BaseGarrisonIncomingEntry`, `garrison.incoming`, `BaseLifeGarrisonConfig.marchDaysPerHop`, `EnemyFundLedgerEntry`, `PilotEnemyFactionState.fund`/`fundLedger`, `NationEnemyEconomyConfig`
+- src/engine/gearRecovery.ts — FOE-ECON-1 added `getIncomingGarrisonCount`, `addIncomingGarrison`, and daily arrival + sanitization for `garrison.incoming`
+- src/engine/baseLifeConfig.ts — FOE-ECON-1 added `garrison.marchDaysPerHop` (default 3)
+- src/engine/nationConfig.ts — FOE-ECON-1 added `DEFAULT_NATION_ENEMY_ECONOMY`, `cloneEnemyEconomyConfig`, `sanitizeEnemyEconomyConfig` on `nation.enemy.economy`
+- src/engine/enemyFaction.ts — FOE-ECON-1 sanitized `enemyFaction.fund`/`fundLedger` (last 20), exported `getEnemyLeaderDoctrineKey`/`getEnemyEconomyReservePct`/`getEnemyDoctrineIncomePct`, updated `computeFactionApprovals` enemy fund term
+- src/engine/baseEconomy.ts — FOE-ECON-1 added `findFactionCapitalId`, `computeRecruitTravelDays`, faction params on income/recruit/supply helpers, `registerEnemySpendHook`, and `applyMonthlyEnemyEconomy`
+- src/engine/baseLife.ts — FOE-ECON-1 wired `computeRecruitTravelDays` into daily `tryAutoRefillBaseGarrison`
+- src/engine/mapWorld.ts — FOE-ECON-1 wired `applyMonthlyEnemyEconomy` into `advanceCampaignMonth` before `runMonthlyEnemyFactionTick`
+- src/engine/battleFund.ts — FOE-ECON-1 added faction + BFS fallback to `getBattleFundReceiver` and exported `applyEnemyBattleFund`
+- src/engine/baseClashes.ts — FOE-ECON-1 wired `applyEnemyBattleFund` on auto-lose raid resolutions (deterministic rng)
+- src/store/useGameStore.ts — FOE-ECON-1 passed `adminConfig.travel` to `recruitBaseGarrison` and wired `applyEnemyBattleFund` on enemy battle wins
+- src/components/admin/NationAdminBlocks.tsx — FOE-ECON-1 added `NationEnemyEconomyBlock` with switches, fields, and live examples
+- src/components/admin/adminSectionMeta.ts — FOE-ECON-1 registered `nation-enemy-economy` under group `nation-enemy`
+- src/components/AdminPanel.tsx — FOE-ECON-1 mounted `AdminSection` `"Kinh tế phe địch"` (`nation-enemy-economy`) under group `"Phe địch"`
+- src/i18n/vi.ts — FOE-ECON-1 added VI keys for `admin.nationSection.enemyEconomy.*` and `admin.nation.enemyEconomy.*`
+- src/i18n/en.ts — FOE-ECON-1 added EN keys for `admin.nationSection.enemyEconomy.*` and `admin.nation.enemyEconomy.*`
+- src/engine/__tests__/foeEcon1.test.ts — FOE-ECON-1 NEW 5 tests covering hostile split/ledger/battleFund/approval, upkeep/subsidy/reserve/desertion, recruit travel (both factions), Morgana +15% income, switch-off + fixed-seed VSS + save v16
+- src/types/game.ts — BATCH-13 added `SpEconomyConfig.spCostMult`
+- src/data/balance.ts — BATCH-13 `DEFAULT_SP_ECONOMY_CONFIG.spCostMult: 3`, `cloneSpEconomyConfig`, `sanitizeSpEconomyConfig` (min `0.1`, max `999_999_999`)
+- src/engine/skills.ts — BATCH-13 updated `getEffectiveSpCost` (`Math.max(1, Math.round(spCost * (1 + costLevelPct*(lv-1)) * spCostMult))`; toggles/`0` stay `0`)
+- src/engine/tactics.ts — BATCH-13 routed `createPresetTactics` `my_sp_gte` rules through `getEffectiveSpCost`
+- src/store/useGameStore.ts — BATCH-13 passed `adminConfig` & `gear.level` to `createPresetTactics`
+- src/components/AutoTacticsModal.tsx — BATCH-13 routed skill chip & dropdown SP labels through `getEffectiveSpCost`
+- src/components/ShopScreen.tsx — BATCH-13 routed WP opening card SP labels through `getEffectiveSpCost`
+- src/components/AdminPanel.tsx — BATCH-13 added `spCostMult` field (`admin-sp-cost-mult`), `AdminFieldHint`, and live example in `sp-economy`
+- src/i18n/{vi,en}.ts — BATCH-13 added `admin.spEconomySpCostMult`, `admin.hint.sp-economy.spCostMult`, `admin.spEconomy.spCostMultEx`
+- src/engine/capitalGuardian.ts — BATCH-13 new `DEFAULT_CAPITAL_GUARDIAN_MODE_TEXTS`, `OLD_CAPITAL_GUARDIAN_MODE_TEXTS` upgrade in `sanitizeModeText`, `extractGuardianNationName`/`formatGuardianModeText`, `{nation}` interpolation in `syncGuardianOverlordModes`
+- src/utils/guardianDisplay.ts — BATCH-13 `{nation}` token resolution in `getGuardianOverlordModeText`
+- src/components/GuardianBanner.tsx — BATCH-13 passed guardian nation fallback & added `max-h-36 overflow-y-auto break-words` on `guardian-banner-flavour`
+- src/engine/__tests__/batch13.test.ts — BATCH-13 NEW 4 tests (`getEffectiveSpCost` `spCostMult` 3 vs 1, toggle/`0` cost, old save default 3, new Thủ hộ texts + upgrade/edit)
+- src/engine/enemyFaction.ts — FOE-ECON-2 added `EnemyFundBand`, `getEnemyFundBand`, and `getLastEnemyFundLedgerNet`
+- src/components/command/CommandIntelTab.tsx — FOE-ECON-2 rendered `intel-enemy-treasury` under enemy leader card (level 0-1 `???`, 2 band vs `fundHealthyAmount`, 3 exact CR + last-month ledger net, gated by `nation.enemy.economy.enabled`)
+- src/components/MapView.tsx — FOE-ECON-2 rendered `map-briefing-enemy-fund-line` next to `map-briefing-intel-line` on hostile bases (level 2 band vs `fundHealthyAmount * 0.1`, level 3 exact CR + `ready/cap`, hidden for 0-1 or switch off)
+- src/i18n/vi.ts — FOE-ECON-2 added VI keys `command.intel.treasury*` and `map.life.hostileFund*`
+- src/i18n/en.ts — FOE-ECON-2 added EN keys `command.intel.treasury*` and `map.life.hostileFund*`
+- src/components/__tests__/foeEcon2.test.tsx — FOE-ECON-2 NEW 3 tests (level 2 bands, level 3 exact numbers, level 0-1 `???`/hidden + switch-off gating)
+- src/types/game.ts — MUSTER-1a added `AssaultSizeRule`, `ForceCommitMusterConfig`, `ForceCommitConfig.muster`, `MusterRow`, `MusterOrder`, `LaunchBattleOptions.muster`, `AutoRepeatSession.muster`
+- src/engine/forceCommit.ts — MUSTER-1a added `DEFAULT_FORCE_COMMIT_MUSTER_CONFIG`, `sanitizeForceCommitMusterConfig`, `getAssaultAttackerCap`, assault/defend attacker capping in `planBattleForceCommit`/`getForceCommitView`, `buildMusterAllyPlan`, `getMusterView`, `distributeMusterTotal`
+- src/engine/combatInit.ts — MUSTER-1a added `musterOrder?: MusterOrder | null` last param to `createInitialBattleState` and forwarded to `planBattleForceCommit`
+- src/store/useGameStore.ts — MUSTER-1a forwarded `opts.muster` / active `autoRepeatSession.muster` in `launchBattleForSector` and stored `muster` on `autoRepeatSession` in `startAutoRepeat`
+- src/engine/__tests__/muster1a.test.ts — MUSTER-1a NEW 5 tests (assault rules A/B/C + fortress, defend `applyToEnemyAttack`, muster order validation/clamping/cut/layer, `distributeMusterTotal`, `getMusterView` parity + spares OFF trim)
+- src/components/GearView.tsx — BUG-GEAR-SCROLL-1 fixed desktop sticky detail max-h (`lg:max-h-[calc(100dvh-6.5rem)] lg:overflow-y-auto`) and removed trailing `<div className="lg:hidden">` BottomSheet wrapper
+- src/components/__tests__/gearScrollFix1.test.tsx — BUG-GEAR-SCROLL-1 NEW 2 regression tests for single outer scroller, bounded sticky detail height, and single cargo scroll container
+- src/utils/gearCompare.ts — GEAR-UX-1 NEW `compareItemStats`, `StatCompareKind`, `StatCompareRow` (base+affixes+enchant union sorted better/worse -> lost -> new -> same)
+- src/components/GearView.tsx — GEAR-UX-1 removed right-panel compare block and replaced bottom `gear-stats-bar` preview deltas with two-card + 4-col item compare table
+- src/i18n/{vi,en}.ts — GEAR-UX-1 added `gear.compare.*` keys for header cards, power/refShopPrice, table columns, and diff wording
+- src/utils/__tests__/gearCompare.test.ts + src/components/__tests__/gearUx1.test.tsx — GEAR-UX-1 NEW 4 tests (a-d) covering `compareItemStats`, diff words/marks, removed right-panel compare, and empty slot handling
+- src/components/GearSlotTile.tsx — GEAR-UX-2 desktop filled tile shows top-left `gear-slot-tier-*`, 2-line `gear-slot-name-*` (`line-clamp-2`), type label, `%`, `ring-2` selection ring, and dashed empty slot `"— · Trống"`
+- src/components/SupplyLoadoutBar.tsx — GEAR-UX-2 added `SUPPLY_TIER_BADGE_CLASS`/`getTierBadgeClass`, stripped trailing ` T<n>` in `formatSupplyShortName`, added `supply-tier-badge-{variant}-{index}` & `supply-qty-{variant}-{index}`
+- src/components/ModuleSocketList.tsx — GEAR-UX-2 `GearSocketRow` added top-left `gear-socket-tier-*`, truncated `gear-socket-stat-{n}` effect line via `formatModuleOneLineEffect`, and dashed `+` + `Trống` empty socket
+- src/components/GearView.tsx — GEAR-UX-2 passed `emptyLabel`, moved `gear-stats-bar` under `<FighterSvg />` in center showcase, collapsed desktop `ext1..ext5` rails into single `gear-ext-locked-collapsed` tile (`Ext 1-5 · Sắp có`)
+- src/i18n/vi.ts — GEAR-UX-2 added `slot.emptyShort` (`Trống`) and `slot.extCollapsedSoon` (`Ext 1-5 · Sắp có`)
+- src/i18n/en.ts — GEAR-UX-2 added `slot.emptyShort` (`Empty`) and `slot.extCollapsedSoon` (`Ext 1-5 · Soon`)
+- src/components/__tests__/supplyLoadoutBarCsUi.test.tsx — GEAR-UX-2 updated Test 1 assertion from `'Sửa chữa T1'` to `'Sửa chữa'` + `supply-tier-badge-desktop-0` `'T1'`
+- src/components/__tests__/gearPaperDollU2c1.test.tsx — GEAR-UX-2 updated Test 2 desktop rail order to 4+3 equipment slots + `gear-ext-locked-collapsed` (phone 12 slots unchanged)
+- src/components/__tests__/gearUx2.test.tsx — GEAR-UX-2 NEW 4 tests covering `SupplyLoadoutBar`, `GearSocketRow`, `GearSlotTile`, collapsed desktop Ext 1-5 tile, and center-column `gear-stats-bar` placement

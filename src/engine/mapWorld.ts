@@ -9,9 +9,28 @@ import {
 import { BATTLE_KIND_RULES } from '../data/battleKinds';
 import {
   applySiegeDamage,
+  buildAutoClashSiegeInput,
+  computeIdleSiegeShieldRegenGain,
+  estimateGearMaxHp,
   getBaseSiege,
+  getBaseSiegeDamageTakenPct,
+  getBaseSiegeShieldRegenPct,
   sanitizeBaseSiegeConfig,
+  type SiegeBattleForceInput,
 } from './baseSiege';
+import { getBaseTypeRow } from './baseTypes';
+import {
+  addBaseBuffEvent,
+  applyMonthlyBaseBuffDecay,
+} from './baseBuffs';
+import { applyBaseOwnerChange } from './baseCapture';
+import {
+  applyReductionFloor,
+  getSupportRecruitCostPct,
+  recordCapitalDefenceBattle,
+  tickMonthlyNationBuffs,
+} from './nationBuffs';
+import { tickCapitalGuardiansForMonth } from './capitalGuardian';
 import {
   isContested,
   mergeVisibleUnlockedSectors,
@@ -24,22 +43,67 @@ import {
   medalCountsToPilotMap,
   type MonthlyMedalCounts,
 } from './monthlyEconomy';
+import {
+  applyMonthlyBaseEconomy,
+  applyMonthlyEnemyEconomy,
+  computeBaseLifeMonthlyCredits,
+  computeBaseLifeMonthlyWarPoints,
+  computeBaseMonthlyUpkeep,
+  type BaseMonthlyHistoryDelta,
+} from './baseEconomy';
+import { runMonthlyAutoExpansionForBases } from './baseBuildingsEngine';
+import { refreshBaseEffects } from './baseEffects';
+import {
+  appendBaseHistoryMonth,
+  applyMonthlyPopReportRollover,
+  applyMonthlySecurityRollover,
+  initBaseLife,
+} from './baseLife';
+import { sanitizeBaseLifeConfig } from './baseLifeConfig';
+import { runMonthlyManagersTick } from './managers';
+import { sanitizeNationConfig } from './nationConfig';
+import { appendNationLedger, createInboxItem } from './nationInbox';
+import {
+  getPolicyEffectSum,
+  runMonthlyPoliciesTick,
+} from './nationPolicies';
+import {
+  releaseEnemyManagersOnCapture,
+  runMonthlyEnemyFactionTick,
+  syncEnemyManagers,
+} from './enemyFaction';
 import type {
+  BaseBuffsConfig,
+  BaseCaptureConfig,
+  BaseLifeConfig,
   BaseRuntimeState,
   BaseSiegeConfig,
+  BaseTypesConfig,
   BattleKind,
   BonusMissionState,
+  CapitalGuardianConfig,
   MechClassId,
   MonthlyEconomyConfig,
+  NationBuffsConfig,
+  NationConfig,
   PilotAccount,
   SectorDefinition,
+  WorldTimeConfig,
 } from '../types/game';
 
 export const HIRE_WINGMAN_BASE_COST = 180;
 export const ENGINEER_OVERCHARGE_COST = 120;
 
-export function getHireWingmanCost(sector: SectorDefinition): number {
-  return HIRE_WINGMAN_BASE_COST + sector.baseLevel * 20;
+export function getHireWingmanCost(
+  sector: SectorDefinition,
+  pilot?: Pick<PilotAccount, 'nationBuffs' | 'baseStates'> | null,
+  nationBuffsCfg?: Partial<NationBuffsConfig> | null
+): number {
+  const baseCost = HIRE_WINGMAN_BASE_COST + sector.baseLevel * 20;
+  if (!pilot) return baseCost;
+  const supportPct = getSupportRecruitCostPct(pilot, 'allied', nationBuffsCfg);
+  if (supportPct === 0) return baseCost;
+  return Math.max(0, Math.round(applyReductionFloor(baseCost, supportPct, nationBuffsCfg)));
 }
 
 export function getBaseState(
@@ -160,6 +224,7 @@ export interface RaidStrikeResult {
   maxHp: number;
   flipped: boolean;
   capitalHeld?: boolean;
+  musterDaysLeft?: number;
 }
 
 export interface MonthAdvanceSummary {
@@ -177,6 +242,14 @@ export interface MonthAdvanceSummary {
   flippedSectorIds: string[];
   lostSectorIds: string[];
   raidResults: RaidStrikeResult[];
+  baseFundEarned?: number;
+  nationFundEarned?: number;
+  commanderCreditsEarned?: number;
+  upkeepPaid?: number;
+  subsidyPaid?: number;
+  desertedSectorIds?: string[];
+  managerSalaryPaid?: number;
+  managersLeftIds?: string[];
 }
 
 /**
@@ -193,11 +266,54 @@ export function advanceCampaignMonth(
   regenPerMonth = 10,
   baseSiegeCfg?: Partial<BaseSiegeConfig> | null,
   monthlyEconomyCfg?: Partial<MonthlyEconomyConfig> | null,
-  rng: () => number = Math.random
+  rng: () => number = Math.random,
+  baseLifeCfg?: Partial<BaseLifeConfig> | null,
+  nationCfg?: Partial<NationConfig> | null,
+  worldTimeCfg?: Partial<WorldTimeConfig> | null,
+  baseBuffsCfg?: Partial<BaseBuffsConfig> | null,
+  baseCaptureCfg?: Partial<BaseCaptureConfig> | null,
+  baseTypesCfg?: Partial<BaseTypesConfig> | null,
+  nationBuffsCfg?: Partial<NationBuffsConfig> | null,
+  capitalGuardianCfg?: Partial<CapitalGuardianConfig> | null
 ): MonthAdvanceSummary {
   const siegeCfg = sanitizeBaseSiegeConfig(baseSiegeCfg);
-  const income = getTotalMonthlyIncome(pilot);
-  const nextMonth = (pilot.campaignMonth || 1) + 1;
+  const raidEnabled = siegeCfg.raid.enabled !== false;
+  const clashesManagedByLife = Boolean(baseLifeCfg?.switches?.clashes);
+  const economyEnabled = Boolean(baseLifeCfg?.switches?.economy);
+  const resolvedLifeCfg = economyEnabled
+    ? sanitizeBaseLifeConfig(baseLifeCfg)
+    : null;
+  const workingPilotRaw =
+    economyEnabled && resolvedLifeCfg?.switches.life
+      ? initBaseLife(pilot, resolvedLifeCfg, undefined, undefined, undefined, nationCfg)
+      : pilot;
+  // BR-5 ITEM 3: Apply monthly base buff decay at world month start
+  const workingPilotAfterBaseBuffs = applyMonthlyBaseBuffDecay(
+    workingPilotRaw,
+    baseBuffsCfg as BaseBuffsConfig | null | undefined
+  );
+  // BR-15: Apply monthly national buff decay & support floor at world month start
+  const monthStartDay = Math.max(
+    0,
+    Math.floor(workingPilotAfterBaseBuffs.worldClock?.worldDay ?? 0)
+  );
+  const workingPilotAfterNationBuffs = tickMonthlyNationBuffs(
+    workingPilotAfterBaseBuffs,
+    monthStartDay,
+    nationBuffsCfg,
+    { newsSize: resolvedLifeCfg?.newsSize }
+  ).pilot;
+  const nextMonth = (workingPilotAfterNationBuffs.campaignMonth || 1) + 1;
+  // BR-16b: Monthly guardian repair (+10%) & silent rebuild completion (TOP SECRET, zero news)
+  const workingPilot = tickCapitalGuardiansForMonth(
+    workingPilotAfterNationBuffs,
+    nextMonth,
+    capitalGuardianCfg
+      ? { capitalGuardian: capitalGuardianCfg as CapitalGuardianConfig }
+      : undefined
+  );
+  const income = getTotalMonthlyIncome(workingPilot);
+  const preTickBaseStates: Record<string, BaseRuntimeState> = {};
   const nextBaseStates: Record<string, BaseRuntimeState> = {};
   const repairedSectorIds: string[] = [];
   const raidedSectorIds: string[] = [];
@@ -205,7 +321,9 @@ export function advanceCampaignMonth(
   const raidResults: RaidStrikeResult[] = [];
 
   for (const sector of getMapNodes()) {
-    const cur = { ...getBaseState(pilot, sector.id) };
+    const prevBase = getBaseState(workingPilot, sector.id);
+    preTickBaseStates[sector.id] = prevBase;
+    const cur = { ...prevBase };
 
     if (cur.status === 'repairing') {
       const rem = Math.max(0, cur.repairMonthsRemaining - 1);
@@ -219,7 +337,14 @@ export function advanceCampaignMonth(
     }
 
     // Monthly siege Shield/HP regen when below max and idle for >= regen.idleMonths
-    const siegeBeforeRegen = getBaseSiege(cur, sector.baseType, siegeCfg);
+    const siegeBeforeRegen = getBaseSiege(
+      cur,
+      sector.baseType,
+      siegeCfg,
+      baseLifeCfg,
+      undefined,
+      sector.baseTypeVariant
+    );
     if (
       siegeBeforeRegen.shield < siegeBeforeRegen.maxShield ||
       siegeBeforeRegen.hp < siegeBeforeRegen.maxHp
@@ -228,8 +353,17 @@ export function advanceCampaignMonth(
         cur.lastAttackedMonth === undefined ||
         nextMonth - cur.lastAttackedMonth >= siegeCfg.regen.idleMonths;
       if (isIdleEnough) {
-        const shieldGain = Math.round(
-          (siegeBeforeRegen.maxShield * siegeCfg.regen.shieldPct) / 100
+        const shieldRegenBonusPct = getBaseSiegeShieldRegenPct(
+          cur,
+          sector.baseType,
+          baseLifeCfg,
+          undefined,
+          sector.baseTypeVariant
+        );
+        const shieldGain = computeIdleSiegeShieldRegenGain(
+          siegeBeforeRegen.maxShield,
+          siegeCfg.regen.shieldPct,
+          shieldRegenBonusPct
         );
         const hpGain = Math.round(
           (siegeBeforeRegen.maxHp * siegeCfg.regen.hpPct) / 100
@@ -242,29 +376,93 @@ export function advanceCampaignMonth(
           siegeBeforeRegen.maxHp,
           siegeBeforeRegen.hp + hpGain
         );
+        cur.siegeMaxSnapshot = {
+          hp: siegeBeforeRegen.maxHp,
+          shield: siegeBeforeRegen.maxShield,
+        };
       }
     }
 
     if (cur.underAttack && cur.faction === 'allied') {
-      const nextCd = Math.max(0, cur.attackCountdownMonths - 1);
-      if (nextCd === 0) {
+      if (clashesManagedByLife && cur.raidDeadlineDay !== undefined) {
+        // LIFE-3 raids with muster deadline are resolved by daily baseClashes expiry, not monthly countdown
+      } else if (!raidEnabled) {
         cur.underAttack = false;
         cur.attackCountdownMonths = 0;
         cur.attackFromSectorId = null;
-        cur.status = 'damaged';
-        cur.repairMonthsRemaining = 0;
+      } else {
+        const nextCd = Math.max(0, cur.attackCountdownMonths - 1);
+        if (nextCd === 0) {
+          const attackerId = cur.attackFromSectorId;
+          cur.underAttack = false;
+          cur.attackCountdownMonths = 0;
+          cur.attackFromSectorId = null;
+          cur.status = 'damaged';
+          cur.repairMonthsRemaining = 0;
 
-        const beforeRaid = getBaseSiege(cur, sector.baseType, siegeCfg);
+          const attackerNode = attackerId ? getMapNodeById(attackerId) : undefined;
+          const attackerBase = attackerId
+            ? (nextBaseStates[attackerId] ?? getBaseState(workingPilot, attackerId))
+            : undefined;
+        const attackerCount = Math.max(
+          1,
+          attackerBase?.life?.garrison.ready ??
+            attackerNode?.squadSize ??
+            getBaseTypeRow(
+              attackerNode?.baseType ?? sector.baseType,
+              undefined,
+              attackerNode?.baseTypeVariant ?? sector.baseTypeVariant
+            ).defenseSquad
+        );
+        const defenderCount = Math.max(
+          0,
+          cur.life?.garrison.ready ??
+            sector.squadSize ??
+            getBaseTypeRow(
+              sector.baseType,
+              undefined,
+              sector.baseTypeVariant
+            ).defenseSquad
+        );
+        const attackerGearLv = Math.max(
+          1,
+          pilot.gears?.[pilot.activeGearId]?.level ?? attackerNode?.baseLevel ?? 1
+        );
+
+        const beforeRaid = getBaseSiege(
+          cur,
+          sector.baseType,
+          siegeCfg,
+          baseLifeCfg,
+          undefined,
+          sector.baseTypeVariant
+        );
         const raidDmg = applySiegeDamage(
-          beforeRaid,
-          siegeCfg.raid.shieldDamage,
-          siegeCfg.raid.hpDamage
+          buildAutoClashSiegeInput({
+            attackerCount,
+            defenderCount,
+            attackerGearLevel: attackerGearLv,
+            siege: beforeRaid,
+            siegeDamageTakenPct: getBaseSiegeDamageTakenPct(
+              cur,
+              sector.baseType,
+              baseLifeCfg,
+              undefined,
+              sector.baseTypeVariant
+            ),
+            scalePct: 100,
+          }),
+          siegeCfg
         );
         const isAlliedCapital = sector.baseType === 'capital';
 
         if (isAlliedCapital) {
           cur.siegeShield = raidDmg.shield;
-          cur.siegeHp = raidDmg.broken ? 1 : raidDmg.hp;
+          cur.siegeHp = raidDmg.broken ? 1 : Math.max(1, raidDmg.hp);
+          cur.siegeMaxSnapshot = {
+            hp: beforeRaid.maxHp,
+            shield: beforeRaid.maxShield,
+          };
           cur.lastAttackedMonth = nextMonth;
           raidResults.push({
             sectorId: sector.id,
@@ -278,14 +476,7 @@ export function advanceCampaignMonth(
             capitalHeld: raidDmg.broken,
           });
         } else if (raidDmg.broken) {
-          cur.faction = 'hostile';
-          cur.status = 'damaged';
-          cur.repairMonthsRemaining = 0;
-          cur.siegeShield = beforeRaid.maxShield;
-          cur.siegeHp = beforeRaid.maxHp;
-          cur.lastAttackedMonth = nextMonth;
-          delete cur.lastRepairHpMonth;
-          delete cur.lastRepairShieldMonth;
+          // Owner change (LOST, evacuation, 30%/30% siege, takeover, BR-5 reset, news) applied via applyBaseOwnerChange below.
           flippedSectorIds.push(sector.id);
           raidResults.push({
             sectorId: sector.id,
@@ -300,6 +491,10 @@ export function advanceCampaignMonth(
         } else {
           cur.siegeShield = raidDmg.shield;
           cur.siegeHp = raidDmg.hp;
+          cur.siegeMaxSnapshot = {
+            hp: beforeRaid.maxHp,
+            shield: beforeRaid.maxShield,
+          };
           cur.lastAttackedMonth = nextMonth;
           raidResults.push({
             sectorId: sector.id,
@@ -314,18 +509,53 @@ export function advanceCampaignMonth(
         }
         raidedSectorIds.push(sector.id);
       } else {
-        cur.attackCountdownMonths = nextCd;
+          cur.attackCountdownMonths = nextCd;
+        }
       }
     }
 
     nextBaseStates[sector.id] = cur;
   }
 
+  let workingPilotAfterFlips: PilotAccount = {
+    ...workingPilot,
+    baseStates: nextBaseStates,
+  };
+  if (flippedSectorIds.length > 0) {
+    const flipDay = Math.max(
+      0,
+      Math.floor(workingPilot.worldClock?.worldDay ?? 0)
+    );
+    for (const flippedId of flippedSectorIds) {
+      const capRes = applyBaseOwnerChange(
+        workingPilotAfterFlips,
+        flippedId,
+        'hostile',
+        flipDay,
+        'raid_strike',
+        {
+          baseCaptureCfg,
+          baseSiegeCfg: siegeCfg,
+          baseLifeCfg,
+          baseTypesCfg,
+          baseBuffsCfg,
+          nationCfg,
+          nationBuffsCfg,
+          month: nextMonth,
+        }
+      );
+      workingPilotAfterFlips = capRes.pilot;
+      for (const [k, v] of Object.entries(capRes.pilot.baseStates)) {
+        nextBaseStates[k] = v;
+      }
+    }
+  }
+
   // If no Allied base is currently under attack, trigger an incoming raid along a hostile->allied lane
   const anyUnderAttack = Object.values(nextBaseStates).some(
     (b) => b.faction === 'allied' && b.underAttack
   );
-  if (!anyUnderAttack) {
+  if (raidEnabled && !clashesManagedByLife && !anyUnderAttack) {
     for (const lane of MAP_LANES) {
       const fromSt = nextBaseStates[lane.from];
       const toSt = nextBaseStates[lane.to];
@@ -363,20 +593,23 @@ export function advanceCampaignMonth(
     }
     nextSectorSupply = sanitizeSectorSupply(bumped);
   }
-  const { sectorSupply: _droppedSupply, ...pilotBase } = pilot;
+  const { sectorSupply: _droppedSupply, ...pilotBase } = workingPilotAfterFlips;
   const flippedSet = new Set(flippedSectorIds);
   const nextCapturedSectorIds =
     flippedSet.size > 0
-      ? pilot.capturedSectorIds.filter((id) => !flippedSet.has(id))
-      : pilot.capturedSectorIds;
+      ? workingPilotAfterFlips.capturedSectorIds.filter((id) => !flippedSet.has(id))
+      : workingPilotAfterFlips.capturedSectorIds;
 
   // Post-raid/flip monthly salary + medals using bases player holds at this point.
   const allNodes = getMapNodes();
   const homeNodes = allNodes.filter((s) => s.initialFaction === 'allied');
+  const capitalHomeNodes = homeNodes.filter((s) => s.baseType === 'capital');
+  const capitalCheckNodes =
+    capitalHomeNodes.length > 0 ? capitalHomeNodes : homeNodes;
   const subBaseNodes = allNodes.filter((s) => s.initialFaction !== 'allied');
   const hasCapital =
-    homeNodes.length > 0
-      ? homeNodes.some((s) => nextBaseStates[s.id]?.faction === 'allied')
+    capitalCheckNodes.length > 0
+      ? capitalCheckNodes.some((s) => nextBaseStates[s.id]?.faction === 'allied')
       : true;
   const capturedSubBases = subBaseNodes.filter(
     (s) => nextBaseStates[s.id]?.faction === 'allied'
@@ -391,21 +624,408 @@ export function advanceCampaignMonth(
     rng,
   });
   const nextMedals = grantMedalsToMap(
-    pilot.medals,
+    workingPilotAfterFlips.medals,
     medalCountsToPilotMap(monthlyRoll.medals)
   );
 
-  return {
-    pilot: {
+  if (economyEnabled && resolvedLifeCfg) {
+    const econWorldDay = workingPilotAfterFlips.worldClock?.worldDay ?? 0;
+    const resolvedNationCfg = sanitizeNationConfig(nationCfg);
+    const econRes = applyMonthlyBaseEconomy(
+      preTickBaseStates,
+      nextBaseStates,
+      workingPilotAfterFlips.nationFund ?? 0,
+      econWorldDay,
+      resolvedLifeCfg,
+      allNodes,
+      nationCfg,
+      workingPilotAfterFlips,
+      nationBuffsCfg
+    );
+    const newsCap = Math.max(0, Math.floor(resolvedLifeCfg.newsSize));
+    let nextWorldNews = workingPilotAfterFlips.worldNews;
+    if (econRes.news.length > 0) {
+      const merged = [...(workingPilotAfterFlips.worldNews ?? []), ...econRes.news];
+      nextWorldNews =
+        newsCap === 0
+          ? []
+          : merged.length > newsCap
+            ? merged.slice(merged.length - newsCap)
+            : merged;
+    }
+
+    const nextLedger =
+      econRes.ledgerEntries && econRes.ledgerEntries.length > 0
+        ? appendNationLedger(
+            workingPilotAfterFlips.nationLedger,
+            econRes.ledgerEntries,
+            resolvedNationCfg.ledgerSize
+          )
+        : workingPilotAfterFlips.nationLedger;
+
+    const nextNationWp =
+      econRes.nationWpEarned && econRes.nationWpEarned !== 0
+        ? Math.max(
+            0,
+            Math.round(
+              (workingPilotAfterFlips.nationWp ?? 0) + econRes.nationWpEarned
+            )
+          )
+        : workingPilotAfterFlips.nationWp;
+
+    let nextPilotEcon: PilotAccount = {
       ...pilotBase,
       campaignMonth: nextMonth,
-      credits: pilot.credits + income.credits,
-      warPoints: pilot.warPoints + income.warPoints + monthlyRoll.salaryWp,
+      credits: workingPilotAfterFlips.credits + econRes.creditsEarned,
+      warPoints:
+        workingPilotAfterFlips.warPoints +
+        econRes.warPointsEarned +
+        monthlyRoll.salaryWp,
+      nationFund: econRes.nationFund,
+      ...(nextNationWp !== undefined ? { nationWp: nextNationWp } : {}),
       capturedSectorIds: nextCapturedSectorIds,
-      baseStates: nextBaseStates,
+      baseStates: econRes.baseStates,
       ...(Object.keys(nextMedals).length > 0 ? { medals: nextMedals } : {}),
       ...(nextSectorSupply ? { sectorSupply: nextSectorSupply } : {}),
-    },
+      ...(nextWorldNews !== undefined ? { worldNews: nextWorldNews } : {}),
+      ...(nextLedger !== undefined ? { nationLedger: nextLedger } : {}),
+      ...(resolvedNationCfg.switches.withdraw
+        ? {
+            nationWithdraw: {
+              month: nextMonth,
+              amount: 0,
+              fundMonthStart: econRes.nationFundMonthStart ?? econRes.nationFund,
+            },
+          }
+        : {}),
+    };
+
+    if (
+      resolvedNationCfg.switches.subsidyInbox &&
+      econRes.pendingSubsidyItems &&
+      econRes.pendingSubsidyItems.length > 0
+    ) {
+      for (const pending of econRes.pendingSubsidyItems) {
+        const created = createInboxItem(
+          nextPilotEcon,
+          {
+            kind: 'subsidy',
+            action: 'subsidy_over_cap',
+            sectorId: pending.sectorId,
+            amount: pending.amount,
+            createdDay: econWorldDay,
+            councilPick: 'partial',
+            councilAmount: pending.councilAmount,
+          },
+          resolvedNationCfg
+        );
+        nextPilotEcon = created.pilot;
+      }
+    }
+
+    let managerSalaryPaid: number | undefined;
+    let managersLeftIds: string[] | undefined;
+    if (nationCfg?.switches?.managers || nationCfg?.switches?.hr) {
+      const mgrRes = runMonthlyManagersTick(
+        nextPilotEcon,
+        nextMonth,
+        nationCfg,
+        resolvedLifeCfg,
+        rng
+      );
+      nextPilotEcon = mgrRes.pilot;
+      managerSalaryPaid = mgrRes.salaryPaid;
+      managersLeftIds = mgrRes.leftIds;
+    }
+    if (nationCfg?.switches?.policies) {
+      const polRes = runMonthlyPoliciesTick(
+        nextPilotEcon,
+        nextMonth,
+        nationCfg,
+        resolvedLifeCfg,
+        rng,
+        baseSiegeCfg
+      );
+      nextPilotEcon = polRes.pilot;
+    }
+    const foeEconRes = applyMonthlyEnemyEconomy(
+      nextPilotEcon,
+      preTickBaseStates,
+      nextMonth,
+      econWorldDay,
+      resolvedLifeCfg,
+      nationCfg,
+      allNodes,
+      nationBuffsCfg
+    );
+    if (foeEconRes.changed) {
+      nextPilotEcon = foeEconRes.pilot;
+    }
+    if (nationCfg?.switches?.enemyLeaders) {
+      const foeRes = runMonthlyEnemyFactionTick(
+        nextPilotEcon,
+        nextMonth,
+        nationCfg,
+        resolvedLifeCfg,
+        rng
+      );
+      nextPilotEcon = foeRes.pilot;
+    }
+    if (nationCfg?.switches?.enemyManagers) {
+      const emRes = syncEnemyManagers(
+        nextPilotEcon,
+        nationCfg,
+        resolvedLifeCfg
+      );
+      nextPilotEcon = emRes.pilot;
+    }
+    if (resolvedLifeCfg.switches.buildings) {
+      nextPilotEcon = runMonthlyAutoExpansionForBases(
+        nextPilotEcon,
+        resolvedLifeCfg,
+        econWorldDay
+      ).pilot;
+    }
+    nextPilotEcon = refreshBaseEffects(nextPilotEcon, {
+      nation: nationCfg,
+      baseLife: resolvedLifeCfg,
+    });
+    if (resolvedLifeCfg.switches.life) {
+      nextPilotEcon = applyMonthlyPopReportRollover(
+        nextPilotEcon,
+        resolvedLifeCfg,
+        econWorldDay,
+        worldTimeCfg,
+        nextMonth - 1
+      ).pilot;
+      nextPilotEcon = applyMonthlySecurityRollover(
+        nextPilotEcon,
+        resolvedLifeCfg,
+        econWorldDay,
+        worldTimeCfg,
+        nextMonth - 1
+      ).pilot;
+    }
+
+    // BR-5 ITEM 2: Apply monthly raid strike buff/flip consequences
+    if (raidResults.length > 0) {
+      for (const rr of raidResults) {
+        if (rr.flipped) {
+          // Already handled by applyBaseOwnerChange above (buffs reset + neighbour Hậu thuẫn).
+          continue;
+        } else {
+          nextPilotEcon = recordCapitalDefenceBattle(
+            nextPilotEcon,
+            rr.sectorId,
+            'allied',
+            false,
+            econWorldDay,
+            nationBuffsCfg,
+            { newsSize: resolvedLifeCfg?.newsSize }
+          ).pilot;
+          nextPilotEcon = addBaseBuffEvent(
+            nextPilotEcon,
+            rr.sectorId,
+            {
+              type: 'battle',
+              source: 'raid',
+              holderOutcome: 'lose',
+              battleKind: 'defend',
+            },
+            econWorldDay,
+            baseBuffsCfg as BaseBuffsConfig | null | undefined,
+            nationCfg,
+            nationBuffsCfg
+          );
+          if (rr.hpAfter < rr.hpBefore && rr.maxHp > 0) {
+            nextPilotEcon = addBaseBuffEvent(
+              nextPilotEcon,
+              rr.sectorId,
+              {
+                type: 'siege',
+                hpBefore: rr.hpBefore,
+                hpAfter: rr.hpAfter,
+                maxHp: rr.maxHp,
+                fromNpcClash: true,
+              },
+              econWorldDay,
+              baseBuffsCfg as BaseBuffsConfig | null | undefined
+            );
+          }
+        }
+      }
+    }
+
+    const completedMonth = Math.max(1, nextMonth - 1);
+    nextPilotEcon = recordMonthlyHistoryOnPilot(
+      nextPilotEcon,
+      completedMonth,
+      allNodes,
+      resolvedLifeCfg,
+      resolvedNationCfg,
+      true,
+      econRes.perBaseHistory
+    );
+
+    return {
+      pilot: nextPilotEcon,
+      newMonth: nextMonth,
+      creditsEarned: econRes.creditsEarned,
+      warPointsEarned: econRes.warPointsEarned,
+      salaryWp: monthlyRoll.salaryWp,
+      salaryCoef: monthlyRoll.salaryCoef,
+      capturedSubBases: monthlyRoll.capturedSubBases,
+      totalSubBases: monthlyRoll.totalSubBases,
+      medals: monthlyRoll.medals,
+      repairedSectorIds,
+      raidedSectorIds,
+      flippedSectorIds,
+      lostSectorIds: [...flippedSectorIds],
+      raidResults,
+      baseFundEarned: econRes.baseFundEarned,
+      nationFundEarned: econRes.nationFundEarned,
+      commanderCreditsEarned: econRes.commanderCreditsEarned,
+      upkeepPaid: econRes.upkeepPaid,
+      subsidyPaid: econRes.subsidyPaid,
+      desertedSectorIds: econRes.desertedSectorIds,
+      ...(managerSalaryPaid !== undefined ? { managerSalaryPaid } : {}),
+      ...(managersLeftIds !== undefined ? { managersLeftIds } : {}),
+    };
+  }
+
+  let nextPilotPlain: PilotAccount = {
+    ...pilotBase,
+    campaignMonth: nextMonth,
+    credits: pilot.credits + income.credits,
+    warPoints: pilot.warPoints + income.warPoints + monthlyRoll.salaryWp,
+    capturedSectorIds: nextCapturedSectorIds,
+    baseStates: nextBaseStates,
+    ...(Object.keys(nextMedals).length > 0 ? { medals: nextMedals } : {}),
+    ...(nextSectorSupply ? { sectorSupply: nextSectorSupply } : {}),
+    ...(nationCfg?.switches?.withdraw
+      ? {
+          nationWithdraw: {
+            month: nextMonth,
+            amount: 0,
+            fundMonthStart: Math.max(0, Math.round(pilot.nationFund ?? 0)),
+          },
+        }
+      : {}),
+  };
+  let managerSalaryPaid: number | undefined;
+  let managersLeftIds: string[] | undefined;
+  if (nationCfg?.switches?.managers || nationCfg?.switches?.hr) {
+    const mgrRes = runMonthlyManagersTick(
+      nextPilotPlain,
+      nextMonth,
+      nationCfg,
+      baseLifeCfg,
+      rng
+    );
+    nextPilotPlain = mgrRes.pilot;
+    managerSalaryPaid = mgrRes.salaryPaid;
+    managersLeftIds = mgrRes.leftIds;
+  }
+  if (raidResults.length > 0) {
+    const plainWorldDay = workingPilot.worldClock?.worldDay ?? 0;
+    for (const rr of raidResults) {
+      if (rr.flipped) {
+        // Already handled by applyBaseOwnerChange above (buffs reset + neighbour Hậu thuẫn).
+        continue;
+      } else {
+        nextPilotPlain = recordCapitalDefenceBattle(
+          nextPilotPlain,
+          rr.sectorId,
+          'allied',
+          false,
+          plainWorldDay,
+          nationBuffsCfg
+        ).pilot;
+        nextPilotPlain = addBaseBuffEvent(
+          nextPilotPlain,
+          rr.sectorId,
+          {
+            type: 'battle',
+            source: 'raid',
+            holderOutcome: 'lose',
+            battleKind: 'defend',
+          },
+          plainWorldDay,
+          baseBuffsCfg as BaseBuffsConfig | null | undefined,
+          nationCfg,
+          nationBuffsCfg
+        );
+        if (rr.hpAfter < rr.hpBefore && rr.maxHp > 0) {
+          nextPilotPlain = addBaseBuffEvent(
+            nextPilotPlain,
+            rr.sectorId,
+            {
+              type: 'siege',
+              hpBefore: rr.hpBefore,
+              hpAfter: rr.hpAfter,
+              maxHp: rr.maxHp,
+              fromNpcClash: true,
+            },
+            plainWorldDay,
+            baseBuffsCfg as BaseBuffsConfig | null | undefined
+          );
+        }
+      }
+    }
+  }
+  if (nationCfg?.switches?.policies) {
+    const polRes = runMonthlyPoliciesTick(
+      nextPilotPlain,
+      nextMonth,
+      nationCfg,
+      baseLifeCfg,
+      rng,
+      baseSiegeCfg
+    );
+    nextPilotPlain = polRes.pilot;
+  }
+  if (nationCfg?.switches?.enemyLeaders) {
+    const foeRes = runMonthlyEnemyFactionTick(
+      nextPilotPlain,
+      nextMonth,
+      nationCfg,
+      baseLifeCfg,
+      rng
+    );
+    nextPilotPlain = foeRes.pilot;
+  }
+  if (nationCfg?.switches?.enemyManagers) {
+    const emRes = syncEnemyManagers(
+      nextPilotPlain,
+      nationCfg,
+      baseLifeCfg
+    );
+    nextPilotPlain = emRes.pilot;
+  }
+  const plainLifeCfg = resolvedLifeCfg ?? (baseLifeCfg ? sanitizeBaseLifeConfig(baseLifeCfg) : null);
+  if (plainLifeCfg?.switches.buildings) {
+    nextPilotPlain = runMonthlyAutoExpansionForBases(
+      nextPilotPlain,
+      plainLifeCfg,
+      nextPilotPlain.worldClock?.worldDay ?? 0
+    ).pilot;
+  }
+  nextPilotPlain = refreshBaseEffects(nextPilotPlain, {
+    nation: nationCfg,
+    baseLife: baseLifeCfg,
+  });
+
+  nextPilotPlain = recordMonthlyHistoryOnPilot(
+    nextPilotPlain,
+    Math.max(1, nextMonth - 1),
+    allNodes,
+    plainLifeCfg,
+    sanitizeNationConfig(nationCfg),
+    economyEnabled
+  );
+
+  return {
+    pilot: nextPilotPlain,
     newMonth: nextMonth,
     creditsEarned: income.credits,
     warPointsEarned: income.warPoints,
@@ -419,7 +1039,73 @@ export function advanceCampaignMonth(
     flippedSectorIds,
     lostSectorIds: [...flippedSectorIds],
     raidResults,
+    ...(managerSalaryPaid !== undefined ? { managerSalaryPaid } : {}),
+    ...(managersLeftIds !== undefined ? { managersLeftIds } : {}),
   };
+}
+
+function recordMonthlyHistoryOnPilot(
+  pilot: PilotAccount,
+  month: number,
+  allNodes: readonly SectorDefinition[],
+  lifeCfg: ReturnType<typeof sanitizeBaseLifeConfig> | null,
+  nationCfg: ReturnType<typeof sanitizeNationConfig>,
+  economyEnabled: boolean,
+  alliedDeltas?: Record<string, BaseMonthlyHistoryDelta>
+): PilotAccount {
+  let updated: Record<string, BaseRuntimeState> | null = null;
+  const splitBasePct = lifeCfg
+    ? Math.max(0, Math.min(100, lifeCfg.economy.splitBasePct))
+    : 0;
+  const baseWpMult = nationCfg.battleFund.baseWpMonthlyMult ?? 10;
+  const taxWpPct = Math.max(0, Math.min(100, nationCfg.battleFund.taxWpPct));
+
+  for (const node of allNodes) {
+    const st = pilot.baseStates?.[node.id];
+    if (!st?.life) continue;
+    if (st.faction !== 'allied' && st.faction !== 'hostile') continue;
+
+    let crIn = 0;
+    let crOut = 0;
+    let wpIn = 0;
+    if (st.faction === 'allied' && alliedDeltas) {
+      const d = alliedDeltas[node.id];
+      if (d) {
+        crIn = d.crIn;
+        crOut = d.crOut;
+        wpIn = d.wpIn;
+      }
+    } else if (st.faction === 'hostile' && economyEnabled && lifeCfg) {
+      if (st.status === 'operational') {
+        const totalCr = computeBaseLifeMonthlyCredits(node, st, lifeCfg);
+        crIn = Math.max(0, Math.round((totalCr * splitBasePct) / 100));
+        if (nationCfg.switches.battleFund && baseWpMult > 0) {
+          const wp = computeBaseLifeMonthlyWarPoints(node, st, lifeCfg, baseWpMult);
+          const taxWp = Math.round((wp * taxWpPct) / 100);
+          wpIn = Math.max(0, wp - taxWp);
+        }
+      }
+      crOut = computeBaseMonthlyUpkeep(st.life, lifeCfg);
+    }
+
+    if (!updated) {
+      updated = { ...pilot.baseStates };
+    }
+    updated[node.id] = {
+      ...st,
+      life: {
+        ...st.life,
+        history: appendBaseHistoryMonth(st.life.history, {
+          month,
+          crIn,
+          crOut,
+          wpIn,
+        }),
+      },
+    };
+  }
+
+  return updated ? { ...pilot, baseStates: updated } : pilot;
 }
 
 const MERC_CALLSIGNS: Record<MechClassId, string> = {
@@ -432,7 +1118,8 @@ const MERC_CALLSIGNS: Record<MechClassId, string> = {
 export function hirePilotForNextBattle(
   pilot: PilotAccount,
   sectorId: string,
-  classId: MechClassId = 'interceptor'
+  classId: MechClassId = 'interceptor',
+  nationBuffsCfg?: Partial<NationBuffsConfig> | null
 ): BaseActionResult {
   const sector = getSectorById(sectorId);
   const st = getBaseState(pilot, sector.id);
@@ -445,7 +1132,7 @@ export function hirePilotForNextBattle(
   if (pilot.hiredWingman) {
     return { ok: false, reason: 'already_active', pilot };
   }
-  const cost = getHireWingmanCost(sector);
+  const cost = getHireWingmanCost(sector, pilot, nationBuffsCfg);
   if (pilot.credits < cost) {
     return { ok: false, reason: 'insufficient_credits', pilot };
   }
@@ -579,7 +1266,14 @@ export function applyBattleBaseConsequences(
   sectorId: string,
   won: boolean,
   kind: BattleKind = 'assault',
-  baseSiegeCfg?: Partial<BaseSiegeConfig> | null
+  baseSiegeCfg?: Partial<BaseSiegeConfig> | null,
+  nationCfg?: Partial<NationConfig> | null,
+  baseLifeCfg?: Partial<BaseLifeConfig> | null,
+  battleForce?: SiegeBattleForceInput | null,
+  baseBuffsCfg?: Partial<BaseBuffsConfig> | null,
+  baseCaptureCfg?: Partial<BaseCaptureConfig> | null,
+  baseTypesCfg?: Partial<BaseTypesConfig> | null,
+  nationBuffsCfg?: Partial<NationBuffsConfig> | null
 ): {
   pilot: PilotAccount;
   bonusMissionCredits: number;
@@ -600,11 +1294,62 @@ export function applyBattleBaseConsequences(
 
   if (rule.capturesOnWin) {
     if (won && curBase.faction !== 'allied') {
-      const before = getBaseSiege(curBase, sector.baseType, siegeCfg);
+      const before = getBaseSiege(
+        curBase,
+        sector.baseType,
+        siegeCfg,
+        baseLifeCfg,
+        undefined,
+        sector.baseTypeVariant
+      );
+      const fallbackSideSize = Math.max(
+        1,
+        sector.squadSize ??
+          getBaseTypeRow(
+            sector.baseType,
+            undefined,
+            sector.baseTypeVariant
+          ).battleSize ??
+          4
+      );
+      const activeGearLv = Math.max(
+        1,
+        pilot.gears?.[pilot.activeGearId]?.level ?? 1
+      );
+      const effectiveForce: SiegeBattleForceInput =
+        battleForce && battleForce.winnersCount > 0
+          ? battleForce
+          : {
+              attackerTotalMaxHp:
+                estimateGearMaxHp(activeGearLv) * fallbackSideSize,
+              winnersCount: fallbackSideSize,
+              losersCount: fallbackSideSize,
+            };
       const dmg = applySiegeDamage(
-        before,
-        siegeCfg.shieldDamagePerWin,
-        siegeCfg.hpDamagePerWin
+        {
+          attackerTotalMaxHp: effectiveForce.attackerTotalMaxHp,
+          winnersCount: effectiveForce.winnersCount,
+          losersCount: effectiveForce.losersCount,
+          shield: before.shield,
+          hp: before.hp,
+          maxShield: before.maxShield,
+          maxHp: before.maxHp,
+          siegeDamageTakenPct: getBaseSiegeDamageTakenPct(
+            curBase,
+            sector.baseType,
+            baseLifeCfg,
+            undefined,
+            sector.baseTypeVariant
+          ),
+          siegeDealtPct:
+            getPolicyEffectSum(
+              pilot,
+              'allied',
+              'siegeDealtPct',
+              nationCfg
+            ) + (effectiveForce.siegeDealtBonusPct ?? 0),
+        },
+        siegeCfg
       );
       siegeResult = {
         sectorId,
@@ -617,24 +1362,14 @@ export function applyBattleBaseConsequences(
         captured: dmg.broken,
       };
       if (dmg.broken) {
-        // Freshly captured base starts DAMAGED with full siege pool for new owner!
-        nextBaseStates[sectorId] = {
-          faction: 'allied',
-          status: 'damaged',
-          repairMonthsRemaining: 0,
-          underAttack: false,
-          attackCountdownMonths: 0,
-          attackFromSectorId: null,
-          siegeShield: before.maxShield,
-          siegeHp: before.maxHp,
-          lastAttackedMonth: curMonth,
-        };
+        // Owner change (LOST, evacuation, 30%/30% siege, takeover, BR-5 reset, news) applied via applyBaseOwnerChange below.
         capturedFreshly = true;
       } else {
         nextBaseStates[sectorId] = {
           ...curBase,
           siegeShield: dmg.shield,
           siegeHp: dmg.hp,
+          siegeMaxSnapshot: { hp: before.maxHp, shield: before.maxShield },
           lastAttackedMonth: curMonth,
         };
       }
@@ -652,8 +1387,9 @@ export function applyBattleBaseConsequences(
     curBase.underAttack
   ) {
     // Successfully defended Allied base from incoming raid
+    const { raidDeadlineDay: _clearedDeadline, ...restBase } = curBase;
     nextBaseStates[sectorId] = {
-      ...curBase,
+      ...restBase,
       underAttack: false,
       attackCountdownMonths: 0,
       attackFromSectorId: null,
@@ -682,17 +1418,57 @@ export function applyBattleBaseConsequences(
     nextBonusMission = null;
   }
 
+  let nextPilot: PilotAccount = {
+    ...pilot,
+    credits: pilot.credits + bonusMissionCredits,
+    warPoints: pilot.warPoints + bonusMissionWarPoints,
+    unlockedSectorIds: nextUnlocked,
+    baseStates: nextBaseStates,
+    hiredWingman: null,
+    engineerShieldBoost: false,
+    activeBonusMission: nextBonusMission,
+  };
+
+  if (capturedFreshly) {
+    const captureDay = Math.max(0, Math.floor(pilot.worldClock?.worldDay ?? 0));
+    const capRes = applyBaseOwnerChange(
+      nextPilot,
+      sectorId,
+      'allied',
+      captureDay,
+      'assault',
+      {
+        baseCaptureCfg,
+        baseSiegeCfg: siegeCfg,
+        baseLifeCfg,
+        baseTypesCfg,
+        baseBuffsCfg,
+        nationCfg,
+        nationBuffsCfg,
+        month: curMonth,
+      }
+    );
+    nextPilot = {
+      ...capRes.pilot,
+      unlockedSectorIds: mergeVisibleUnlockedSectors({
+        baseStates: capRes.pilot.baseStates,
+        unlockedSectorIds: capRes.pilot.unlockedSectorIds,
+      }),
+    };
+  }
+
+  if (capturedFreshly && nationCfg?.switches?.enemyManagers) {
+    nextPilot = releaseEnemyManagersOnCapture(
+      nextPilot,
+      sectorId,
+      nationCfg,
+      baseLifeCfg,
+      pilot
+    ).pilot;
+  }
+
   return {
-    pilot: {
-      ...pilot,
-      credits: pilot.credits + bonusMissionCredits,
-      warPoints: pilot.warPoints + bonusMissionWarPoints,
-      unlockedSectorIds: nextUnlocked,
-      baseStates: nextBaseStates,
-      hiredWingman: null,
-      engineerShieldBoost: false,
-      activeBonusMission: nextBonusMission,
-    },
+    pilot: nextPilot,
     bonusMissionCredits,
     bonusMissionWarPoints,
     capturedFreshly,

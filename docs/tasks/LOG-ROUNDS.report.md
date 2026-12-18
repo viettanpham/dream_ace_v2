@@ -1,8 +1,0 @@
-# TASK LOG-ROUNDS — Báo cáo
-- **ITEM 0 (Audit)**: Trước đây các vòng gập vẫn mount toàn bộ `grp.entries.map(...)` vào DOM trong `<div className="hidden">` nên vẫn tốn parse/render DOM; đã sửa thành `{isOpen ? grp.entries.map(...) : null}` để vòng gập chỉ còn header (số vòng + số dòng) với 0 entry row trong DOM.
-- **ITEM 1**: Gỡ nút `combat-log-show-more-rounds`, `roundWindowLimit`, `DEFAULT_ROUND_WINDOW_SIZE`, slice cửa sổ vòng/entry và key `log.showMoreOlderRounds`; log hiển thị đủ mọi vòng (vòng cũ gập sẵn để tự mở).
-- **ITEM 2**: Thêm `adminConfig.logExpandedRecentRounds` (mặc định `3`, `CURRENT_SAVE_VERSION` giữ nguyên), `sanitizeLogExpandedRecentRounds` (`<1`/NaN/rỗng -> `1`, `Math.floor`, không giới hạn tối đa, thiếu -> `3`) và nối vào `CombatLogList`.
-- **ITEM 3**: Thêm `AdminSection` `"Log trận"` (`id="log-rounds"`, gập mặc định) trong `AdminPanel.tsx` với input `"Số vòng gần nhất mở sẵn"`, dòng ví dụ động `{n} → ...`, và blur/rời ô giá trị `0`/rỗng/lỗi -> đặt lại `1` và lưu ngay.
-- **Files thay đổi**: `src/components/CombatLogList.tsx`, `src/types/game.ts`, `src/engine/migration.ts`, `src/store/useGameStore.ts`, `src/components/AdminPanel.tsx`, `src/i18n/vi.ts`, `src/i18n/en.ts`, `src/components/__tests__/combatLogWindowF2b2f.test.tsx`, `src/components/__tests__/logRounds.test.tsx`, `docs/CODEMAP.md`.
-- **Checks**: `npx tsc --noEmit` PASS; vitest `--reporter=dot` (`logRounds`, `combatLogWindowF2b2f`, `combatLogG4a2d`, `admUi1`, `admUi2`, `voiceAdminChat1b`): 6/6 files PASS (21/21 tests); ghi chú `battleFixes.test.tsx:586` (cũ) kỳ vọng 95 entry DOM cùng lúc nay còn 11 vì vòng gập không render DOM entry.
-- **Trạng thái hiển thị**: NOT checked in a real browser.

@@ -359,7 +359,7 @@ describe('TASK F2b-1: Battle size up to 50 per side, auto-pick, reward soft cap 
       1,
       'border_outpost',
       true,
-      { rewardSoftCapUnits: DEFAULT_REWARD_SOFT_CAP_UNITS },
+      { rewardSoftCapUnits: 16 },
       30
     );
     const rewNoCap = calculateBattleRewards(

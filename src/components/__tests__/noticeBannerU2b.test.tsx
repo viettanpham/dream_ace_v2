@@ -372,12 +372,19 @@ describe('TASK U2b — Notice component + GearView single banner + Admin CP dura
       useGameStore.setState({ adminPanelOpen: true });
       root!.render(createElement(AdminPanel));
     });
-    const battleTabBtn = Array.from(
-      container!.querySelectorAll('button')
-    ).find((b) => b.textContent?.includes('Chiến đấu'));
-    expect(battleTabBtn).toBeDefined();
+    const displayTabBtn = container!.querySelector<HTMLButtonElement>(
+      '[data-testid="admin-tab-display"]'
+    );
+    expect(displayTabBtn).not.toBeNull();
     act(() => {
-      battleTabBtn!.click();
+      displayTabBtn!.click();
+    });
+    const noticeToggle = container!.querySelector<HTMLButtonElement>(
+      '[data-testid="admin-section-toggle-notice-banner"]'
+    );
+    expect(noticeToggle).not.toBeNull();
+    act(() => {
+      noticeToggle!.click();
     });
 
     const input = container!.querySelector<HTMLInputElement>(

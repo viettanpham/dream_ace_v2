@@ -24,7 +24,6 @@ import { sanitizeMaxLevel } from '../data/balance';
 import {
   EMPTY_STAT_BLOCK,
   MECH_CLASSES,
-  MECH_CLASS_LIST,
   STAT_KEYS,
 } from '../data/classes';
 import { getSupplyTemplateById } from '../data/consumables';
@@ -44,18 +43,31 @@ import {
   getGearEquippedInstances,
   getItemEquippedByGear,
   getSellPrice,
-  simulateGearEquipChange,
   sumGearEquipmentStats,
   sumGearSpecialTraits,
   validateEquipOnGear,
 } from '../engine/equipment';
-import { computeSupplyPrice } from '../engine/itemPrice';
 import {
+  computeItemPrice,
+  computeSupplyPrice,
+  countNonZeroTraits,
+} from '../engine/itemPrice';
+import {
+  sanitizePilotBuffCards,
+} from '../data/buffCards';
+import { getAllVouchers } from '../data/vouchers';
+import {
+  calculateItemPowerScore,
   countActiveInventoryFilters,
   filterAndSortInventory,
+  isConsumableSlotFilter,
   type InventoryEntryView,
 } from '../engine/inventory';
-import { sanitizeNoticeDurationSec } from '../engine/migration';
+import {
+  getBoxCapacity,
+  sanitizeNoticeDurationSec,
+} from '../engine/migration';
+import { sanitizeOwnedCards } from '../engine/starterEvent';
 import {
   applyPilotBuffsToPassives,
   getGearPassiveBonuses,
@@ -85,6 +97,7 @@ import { useGameStore } from '../store/useGameStore';
 import type {
   AutoEquipPlan,
   ConsumableItem,
+  ConsumableKind,
   EnchantAttemptResult,
   EquipmentSlot,
   InventorySlotFilter,
@@ -95,6 +108,7 @@ import type {
   StatBlock,
   SupplyTemplate,
 } from '../types/game';
+import { compareItemStats, type StatCompareRow } from '../utils/gearCompare';
 import { soundFx } from '../utils/sound';
 import { AutoEquipModal } from './AutoEquipModal';
 import { Notice } from './Notice';
@@ -102,6 +116,8 @@ import { BottomSheet } from './BottomSheet';
 import { CatalogIcon } from './CatalogIcon';
 import { FighterSvg } from './FighterSvg';
 import { ClassIcon, ConsumableIcon, SlotIcon } from './GameIcons';
+import { CardVoucherPanel } from './warehouse/CardVoucherPanel';
+import { GearChooserBar } from './GearChooserBar';
 import {
   GearSlotTile,
   isEquipmentSlotKey,
@@ -168,6 +184,13 @@ function getUnusableReasonShort(
   return parts.join(' · ');
 }
 
+const CHEST_CONSUMABLE_KINDS = new Set<ConsumableKind>([
+  'equipment_crate',
+  'supply_crate',
+  'skill_chest_active',
+  'skill_chest_passive',
+]);
+
 export function GearView() {
   const { lang, t } = useI18n();
   const pilot = useGameStore((s) => s.pilot);
@@ -177,7 +200,6 @@ export function GearView() {
   const quickSellUndo = useGameStore((s) => s.quickSellUndo);
   const autoEquipUndo = useGameStore((s) => s.autoEquipUndo);
 
-  const selectActiveGear = useGameStore((s) => s.selectActiveGear);
   const equipItem = useGameStore((s) => s.equipItem);
   const unequipSlot = useGameStore((s) => s.unequipSlot);
   const unequipInstanceEverywhere = useGameStore(
@@ -255,7 +277,6 @@ export function GearView() {
 
   const activeGear = pilot.gears[pilot.activeGearId];
   const activeClass = MECH_CLASSES[activeGear.classId];
-  const ownedGears = MECH_CLASS_LIST.filter((c) => pilot.gears[c.id].owned);
 
   const setInventoryNotice = useCallback((text: string | null) => {
     if (!text) {
@@ -322,34 +343,6 @@ export function GearView() {
   const selectedSlotInstance =
     selection?.kind === 'slot' ? equippedMap[selection.slot] : null;
 
-  const previewGear = useMemo(() => {
-    if (selectedInventoryInstance) {
-      const equippedOwner = getItemEquippedByGear(
-        pilot.gears,
-        selectedInventoryInstance.instanceId
-      );
-      if (equippedOwner !== activeGear.classId) {
-        return simulateGearEquipChange(activeGear, {
-          type: 'equip',
-          instance: selectedInventoryInstance,
-        });
-      }
-    }
-    if (confirmingUnequipSlot && equippedMap[confirmingUnequipSlot]) {
-      return simulateGearEquipChange(activeGear, {
-        type: 'unequip',
-        slot: confirmingUnequipSlot,
-      });
-    }
-    return activeGear;
-  }, [
-    activeGear,
-    pilot.gears,
-    selectedInventoryInstance,
-    confirmingUnequipSlot,
-    equippedMap,
-  ]);
-
   const currentEquipBonuses = useMemo(
     () =>
       sumGearEquipmentStats(
@@ -369,27 +362,6 @@ export function GearView() {
         pilot.warehouse
       ),
     [activeGear, pilot.inventory, adminConfig, pilot.warehouse]
-  );
-
-  const previewEquipBonuses = useMemo(
-    () =>
-      sumGearEquipmentStats(
-        previewGear,
-        pilot.inventory,
-        adminConfig,
-        pilot.warehouse
-      ),
-    [previewGear, pilot.inventory, adminConfig, pilot.warehouse]
-  );
-  const previewEquipTraits = useMemo(
-    () =>
-      sumGearSpecialTraits(
-        previewGear,
-        pilot.inventory,
-        adminConfig,
-        pilot.warehouse
-      ),
-    [previewGear, pilot.inventory, adminConfig, pilot.warehouse]
   );
 
   const passiveBonuses = useMemo(
@@ -416,20 +388,6 @@ export function GearView() {
     [activeGear, currentEquipBonuses, currentEquipTraits, passiveBonuses]
   );
 
-  const previewStats = useMemo(
-    () =>
-      calculateEffectiveStats(
-        activeGear.classId,
-        activeGear.level,
-        activeGear.allocatedPoints,
-        EMPTY_STAT_BLOCK,
-        previewEquipBonuses,
-        previewEquipTraits,
-        passiveBonuses
-      ),
-    [activeGear, previewEquipBonuses, previewEquipTraits, passiveBonuses]
-  );
-
   const currentDerived = useMemo(
     () =>
       calculateDerivedStats(
@@ -440,18 +398,6 @@ export function GearView() {
         passiveBonuses
       ),
     [activeGear, currentStats, currentEquipTraits, passiveBonuses]
-  );
-
-  const previewDerived = useMemo(
-    () =>
-      calculateDerivedStats(
-        activeGear.classId,
-        activeGear.level,
-        previewStats,
-        previewEquipTraits,
-        passiveBonuses
-      ),
-    [activeGear, previewStats, previewEquipTraits, passiveBonuses]
   );
 
   const powerRating = useMemo(
@@ -466,21 +412,32 @@ export function GearView() {
     [activeGear, pilot.inventory, adminConfig, pilot.warehouse, pilot.activeBuffs]
   );
 
-  const statDeltas: StatBlock = useMemo(() => {
-    const d = { ...EMPTY_STAT_BLOCK };
-    for (const k of STAT_KEYS) {
-      d[k] = previewStats[k] - currentStats[k];
+  const comparedViewedItem = useMemo(() => {
+    if (
+      !selectedInventoryInstance ||
+      selectedInventoryInstance.slot === 'module'
+    ) {
+      return null;
     }
-    return d;
-  }, [previewStats, currentStats]);
+    const equippedOwner = getItemEquippedByGear(
+      pilot.gears,
+      selectedInventoryInstance.instanceId
+    );
+    if (equippedOwner === activeGear.classId) {
+      return null;
+    }
+    return selectedInventoryInstance;
+  }, [selectedInventoryInstance, pilot.gears, activeGear.classId]);
 
-  const isPreviewActive =
-    (Boolean(selectedInventoryInstance) &&
-      getItemEquippedByGear(
-        pilot.gears,
-        selectedInventoryInstance?.instanceId ?? ''
-      ) !== activeGear.classId) ||
-    Boolean(confirmingUnequipSlot);
+  const comparedEquippedItem = useMemo(() => {
+    if (!comparedViewedItem) return null;
+    return equippedMap[comparedViewedItem.slot as PaperDollSlot] ?? null;
+  }, [comparedViewedItem, equippedMap]);
+
+  const compareRows = useMemo<StatCompareRow[]>(() => {
+    if (!comparedViewedItem) return [];
+    return compareItemStats(comparedEquippedItem, comparedViewedItem, lang);
+  }, [comparedEquippedItem, comparedViewedItem, lang]);
 
   // Per-slot counts across entire inventory
   const slotCounts = useMemo(() => {
@@ -495,10 +452,56 @@ export function GearView() {
   }, [pilot.inventory]);
 
   const consumablesList = pilot.consumables ?? [];
-  const totalConsumablesQty = useMemo(
-    () => consumablesList.reduce((sum, c) => sum + c.quantity, 0),
+  const chestConsumables = useMemo(
+    () => consumablesList.filter((c) => CHEST_CONSUMABLE_KINDS.has(c.kind)),
     [consumablesList]
   );
+  const supplyConsumables = useMemo(
+    () => consumablesList.filter((c) => !CHEST_CONSUMABLE_KINDS.has(c.kind)),
+    [consumablesList]
+  );
+  const suppliesQty = useMemo(
+    () => supplyConsumables.reduce((sum, c) => sum + c.quantity, 0),
+    [supplyConsumables]
+  );
+  const chestsQty = useMemo(
+    () => chestConsumables.reduce((sum, c) => sum + c.quantity, 0),
+    [chestConsumables]
+  );
+  const cardsVouchersCount = useMemo(() => {
+    const cardsQty = Object.values(sanitizeOwnedCards(pilot.cards)).reduce(
+      (sum, q) => sum + q,
+      0
+    );
+    const buffCardsQty = Object.values(
+      sanitizePilotBuffCards(pilot.buffCards)
+    ).reduce((sum, q) => sum + q, 0);
+    const vouchersQty = getAllVouchers(adminConfig).reduce(
+      (sum, def) =>
+        sum + Math.max(0, Math.floor(Number(pilot.vouchers?.[def.id]) || 0)),
+      0
+    );
+    return cardsQty + buffCardsQty + vouchersQty;
+  }, [pilot.cards, pilot.buffCards, pilot.vouchers, adminConfig]);
+
+  const boxCap = getBoxCapacity({ boxCapacity: adminConfig?.boxCapacity });
+  const boxUsed = pilot.inventory.length;
+  const boxPct = boxCap > 0 ? (boxUsed / boxCap) * 100 : 0;
+  const capacityTone: 'slate' | 'amber' | 'red' =
+    boxPct >= 95 ? 'red' : boxPct >= 80 ? 'amber' : 'slate';
+  const capacityBarClass =
+    capacityTone === 'red'
+      ? 'bg-rose-500'
+      : capacityTone === 'amber'
+      ? 'bg-amber-400'
+      : 'bg-slate-400';
+  const enchantBonusPct = pilot.activeEnchantBonusPct ?? 0;
+  const expBoostBattles =
+    pilot.activeBuffs?.exp?.battles ?? pilot.activeExpBoostBattles ?? 0;
+  const enchantReadyText = t('inv.enchantBonusReady', { pct: enchantBonusPct });
+  const expBoostText = t('inv.expBoostActive', { battles: expBoostBattles });
+
+  const isConsumableTab = isConsumableSlotFilter(filterState.slot);
 
   const activeFilterCount = useMemo(
     () => countActiveInventoryFilters(filterState),
@@ -507,7 +510,7 @@ export function GearView() {
 
   // Engine filter & sort pipeline
   const filteredEntries = useMemo<InventoryEntryView[]>(() => {
-    if (filterState.slot === 'consumables') return [];
+    if (isConsumableTab) return [];
     return filterAndSortInventory(
       pilot.inventory,
       filterState,
@@ -515,7 +518,7 @@ export function GearView() {
       pilot.gears,
       (item) => getItemInstanceName(lang, item, true)
     );
-  }, [pilot.inventory, filterState, activeGear, pilot.gears, lang]);
+  }, [pilot.inventory, filterState, isConsumableTab, activeGear, pilot.gears, lang]);
 
   // Prune stale multi-select IDs if inventory shrinks
   useEffect(() => {
@@ -877,13 +880,11 @@ export function GearView() {
   };
 
   const curAcc = currentDerived.accuracyPct ?? 0;
-  const prevAcc = previewDerived.accuracyPct ?? 0;
 
   const derivedMetrics: Array<{
     key: string;
     label: string;
     cur: number;
-    prev: number;
     suffix?: string;
     color: string;
     title?: string;
@@ -892,35 +893,30 @@ export function GearView() {
       key: 'hp',
       label: 'HP',
       cur: currentDerived.maxHp,
-      prev: previewDerived.maxHp,
       color: 'text-emerald-400',
     },
     {
       key: 'shd',
       label: 'SHD',
       cur: currentDerived.maxShield,
-      prev: previewDerived.maxShield,
       color: 'text-sky-400',
     },
     {
       key: 'sp',
       label: 'SP',
       cur: currentDerived.maxSp,
-      prev: previewDerived.maxSp,
       color: 'text-amber-400',
     },
     {
       key: 'spd',
       label: 'SPD',
       cur: currentDerived.speed,
-      prev: previewDerived.speed,
       color: 'text-slate-100',
     },
     {
       key: 'dodge',
       label: t('derived.dodge'),
       cur: currentDerived.dodgeChance,
-      prev: previewDerived.dodgeChance,
       suffix: '%',
       color: 'text-slate-200',
     },
@@ -928,21 +924,19 @@ export function GearView() {
       key: 'crit',
       label: t('derived.crit'),
       cur: currentDerived.critChance,
-      prev: previewDerived.critChance,
       suffix: '%',
       color: 'text-slate-200',
     },
   ];
 
-  if (curAcc > 0 || prevAcc > 0) {
+  if (curAcc > 0) {
     derivedMetrics.push({
       key: 'accuracy',
       label: t('derived.accuracy'),
       cur: curAcc,
-      prev: prevAcc,
       suffix: '%',
       color: 'text-teal-300',
-      title: t('derived.accuracyHint', { val: prevAcc }),
+      title: t('derived.accuracyHint', { val: curAcc }),
     });
   }
 
@@ -1334,37 +1328,6 @@ export function GearView() {
             )}
           </div>
 
-          {/* Live +/- Comparison Block */}
-          {isPreviewActive && activeDetailInstance.slot !== 'module' && (
-            <div className="rounded border border-slate-800 bg-[#080C14] p-3 space-y-1.5">
-              <div className="text-xs font-semibold text-amber-300">
-                {t('gear.comparisonHeading')}
-              </div>
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm lg:text-xs font-mono-nums">
-                {STAT_KEYS.filter((k) => statDeltas[k] !== 0).length > 0 ? (
-                  STAT_KEYS.filter((k) => statDeltas[k] !== 0).map((k) => {
-                    const delta = statDeltas[k];
-                    return (
-                      <span
-                        key={k}
-                        className={
-                          delta > 0
-                            ? 'text-emerald-400 font-semibold'
-                            : 'text-red-400 font-semibold'
-                        }
-                      >
-                        {getStatShort(lang, k)}{' '}
-                        {delta > 0 ? `+${delta}` : delta}
-                      </span>
-                    );
-                  })
-                ) : (
-                  <span className="text-slate-500">{t('gear.noStatDiff')}</span>
-                )}
-              </div>
-            </div>
-          )}
-
           {activeDetailInstance.slot === 'module' && (
             <ModuleSocketList moduleInstance={activeDetailInstance} />
           )}
@@ -1521,6 +1484,8 @@ export function GearView() {
         selected={isSelected}
         previewTarget={isTargetOfPreview}
         confirmingUnequip={isUnequipping}
+        lockedLabel={t('slot.lockedSoon')}
+        emptyLabel={t('slot.emptyShort')}
         classLocked={slotMeta.classLocked}
         classOnlyTitle={t('common.classOnly', {
           className: getClassName(lang, activeGear.classId),
@@ -1534,9 +1499,19 @@ export function GearView() {
   };
 
   return (
-    <div className="flex-1 min-h-0 overflow-y-auto p-3 sm:p-5 space-y-3.5 sm:space-y-4">
+    <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-3 sm:p-5 space-y-3.5 sm:space-y-4">
+      <GearChooserBar
+        onBeforeSelectOrBuy={() => {
+          setSelection(null);
+          setMobileDetailOpen(false);
+          setConfirmingUnequipSlot(null);
+          setConfirmingSellId(null);
+          setEnchantFeedback(null);
+        }}
+      />
+
       {/* ==================== DESKTOP 2-COL: Left (Paper-Doll + Stats Bar + Inventory, 7) | Right (Sticky Detail, 5) ==================== */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-4 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-4 items-start min-w-0">
         <div className="lg:col-span-7 flex flex-col gap-3.5 sm:gap-4 min-w-0">
           <section className="rounded-lg border border-slate-800/90 bg-[#0C121D]/95 p-3.5 flex flex-col lg:grid lg:grid-cols-[auto_minmax(0,1fr)_auto] lg:items-center gap-2.5 xl:gap-3 relative">
           <div
@@ -1585,7 +1560,7 @@ export function GearView() {
             data-testid="gear-rail-left"
             className="hidden lg:flex flex-col items-center gap-1.5 shrink-0 relative z-10"
           >
-            {PAPER_DOLL_LEFT_SLOTS.map((slotKey) =>
+            {PAPER_DOLL_LEFT_SLOTS.filter(isEquipmentSlotKey).map((slotKey) =>
               renderPaperDollTile(slotKey, 'desktop')
             )}
           </div>
@@ -1746,50 +1721,388 @@ export function GearView() {
               )}
             </div>
 
-            {/* Owned Gears Selector (with ClassIcon) */}
-            <div className="w-full flex items-center justify-between gap-2 flex-wrap">
-              <div className="flex items-center gap-1.5 flex-wrap">
-                {ownedGears.map((cls) => {
-                  const g = pilot.gears[cls.id];
-                  const isSelected = cls.id === activeGear.classId;
-                  return (
-                    <button
-                      key={cls.id}
-                      type="button"
-                      onClick={() => {
-                        setSelection(null);
-                        setMobileDetailOpen(false);
-                        setConfirmingUnequipSlot(null);
-                        setConfirmingSellId(null);
-                        setEnchantFeedback(null);
-                        selectActiveGear(cls.id);
-                      }}
-                      className={`min-h-[44px] lg:min-h-0 lg:h-8 px-3 lg:px-2.5 rounded border text-xs font-display font-semibold transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
-                        isSelected
-                          ? 'bg-slate-800 border-amber-400/80 text-slate-50'
-                          : 'bg-slate-900/70 border-slate-800 text-slate-400 hover:text-slate-200'
-                      }`}
-                    >
-                      <ClassIcon classId={cls.id} className="w-3.5 h-3.5 shrink-0" />
-                      <span>{getClassName(lang, cls.id)}</span>
-                      <span className="font-mono-nums text-[11px] opacity-80">
-                        Lv.{g.level}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
+            {/* Desktop & Compare Stats Bar under Ship Picture */}
+            <section
+              data-testid="gear-stats-bar"
+              className={`${
+                comparedViewedItem ? 'flex' : 'hidden lg:flex'
+              } flex-col gap-2.5 rounded-lg border border-slate-800/90 bg-[#080C14]/90 p-3 min-w-0 w-full`}
+            >
+              {comparedViewedItem ? (
+                <>
+                  <div className="flex items-center justify-between gap-2 min-w-0">
+                    <h2 className="font-display text-lg font-bold tracking-wide text-slate-100">
+                      {t('gear.statsHeading')}
+                    </h2>
+                    <span className="text-xs font-medium text-slate-400 shrink-0">
+                      {getSlotLabel(lang, comparedViewedItem.slot)}
+                    </span>
+                  </div>
 
-              {ownedGears.length < 4 && (
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('garage')}
-                  className="min-h-[44px] lg:min-h-0 px-2 text-xs font-medium text-amber-400 hover:text-amber-300 cursor-pointer whitespace-nowrap"
-                >
-                  + Garage ({ownedGears.length}/4)
-                </button>
+                  {/* Two Header Cards */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 min-w-0">
+                    <div
+                      data-testid="gear-compare-card-equipped"
+                      className="rounded border border-slate-800/80 bg-[#080C14] p-2.5 space-y-1 min-w-0"
+                    >
+                      {comparedEquippedItem ? (
+                        <>
+                          <div
+                            className={`text-xs font-bold break-words ${
+                              RARITY_META[comparedEquippedItem.rarity].textClass
+                            }`}
+                          >
+                            {t('gear.compare.equippedHeader', {
+                              name: getItemInstanceName(
+                                lang,
+                                comparedEquippedItem,
+                                true
+                              ),
+                            })}
+                          </div>
+                          <div className="text-[11px] font-mono-nums text-slate-300 flex flex-wrap gap-x-2 gap-y-0.5">
+                            <span>
+                              {t('common.tier', {
+                                tier: comparedEquippedItem.tier,
+                              })}{' '}
+                              · {t('common.levelShort')}
+                              {comparedEquippedItem.requiredLevel}
+                              {comparedEquippedItem.enchantLevel > 0
+                                ? ` · +${comparedEquippedItem.enchantLevel}`
+                                : ''}
+                            </span>
+                            <span>
+                              {t('common.quality', {
+                                pct: comparedEquippedItem.rollQuality,
+                              })}
+                            </span>
+                          </div>
+                          <div className="text-[11px] font-mono-nums text-slate-400 flex flex-wrap gap-x-2 gap-y-0.5">
+                            <span>
+                              {t('common.power')}:{' '}
+                              {calculateItemPowerScore(comparedEquippedItem)}
+                            </span>
+                            <span>
+                              {t('gear.compare.refShopPrice', {
+                                price: computeItemPrice({
+                                  slot: comparedEquippedItem.slot,
+                                  tier: comparedEquippedItem.tier,
+                                  rarity: comparedEquippedItem.rarity,
+                                  rollQuality: comparedEquippedItem.rollQuality,
+                                  affixCount: comparedEquippedItem.affixes.length,
+                                  traitCount: countNonZeroTraits(
+                                    comparedEquippedItem.specialTraits
+                                  ),
+                                }).toLocaleString(),
+                              })}
+                            </span>
+                          </div>
+                        </>
+                      ) : (
+                        <div className="text-xs font-semibold text-slate-400">
+                          {t('gear.compare.equippedEmpty')}
+                        </div>
+                      )}
+                    </div>
+
+                    <div
+                      data-testid="gear-compare-card-viewed"
+                      className="rounded border border-sky-500/40 bg-[#080C14] p-2.5 space-y-1 min-w-0"
+                    >
+                      <div
+                        className={`text-xs font-bold break-words ${
+                          RARITY_META[comparedViewedItem.rarity].textClass
+                        }`}
+                      >
+                        {t('gear.compare.viewedHeader', {
+                          name: getItemInstanceName(lang, comparedViewedItem, true),
+                        })}
+                      </div>
+                      <div className="text-[11px] font-mono-nums text-slate-300 flex flex-wrap gap-x-2 gap-y-0.5">
+                        <span>
+                          {t('common.tier', { tier: comparedViewedItem.tier })} ·{' '}
+                          {t('common.levelShort')}
+                          {comparedViewedItem.requiredLevel}
+                          {comparedViewedItem.enchantLevel > 0
+                            ? ` · +${comparedViewedItem.enchantLevel}`
+                            : ''}
+                        </span>
+                        <span>
+                          {t('common.quality', {
+                            pct: comparedViewedItem.rollQuality,
+                          })}
+                        </span>
+                      </div>
+                      <div className="text-[11px] font-mono-nums text-slate-400 flex flex-wrap gap-x-2 gap-y-0.5">
+                        <span>
+                          {t('common.power')}:{' '}
+                          {calculateItemPowerScore(comparedViewedItem)}
+                        </span>
+                        <span>
+                          {t('gear.compare.refShopPrice', {
+                            price: computeItemPrice({
+                              slot: comparedViewedItem.slot,
+                              tier: comparedViewedItem.tier,
+                              rarity: comparedViewedItem.rarity,
+                              rollQuality: comparedViewedItem.rollQuality,
+                              affixCount: comparedViewedItem.affixes.length,
+                              traitCount: countNonZeroTraits(
+                                comparedViewedItem.specialTraits
+                              ),
+                            }).toLocaleString(),
+                          })}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* 4-column Stat Compare Table */}
+                  <table
+                    data-testid="gear-compare-table"
+                    className="w-full table-fixed border-collapse text-[11px] sm:text-xs"
+                  >
+                    <colgroup>
+                      <col className="w-[30%]" />
+                      <col className="w-[18%]" />
+                      <col className="w-[18%]" />
+                      <col className="w-[34%]" />
+                    </colgroup>
+                    <thead>
+                      <tr className="border-b border-slate-800 text-slate-400">
+                        <th className="py-1.5 pr-1 text-left font-medium">
+                          {t('gear.compare.colStat')}
+                        </th>
+                        <th className="py-1.5 px-1 text-right font-medium">
+                          {t('gear.compare.colEquipped')}
+                        </th>
+                        <th className="py-1.5 px-1 text-right font-medium">
+                          {t('gear.compare.colViewed')}
+                        </th>
+                        <th className="py-1.5 pl-1 text-right font-medium">
+                          {t('gear.compare.colDiff')}
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-800/70">
+                      {compareRows.map((row) => (
+                        <tr key={row.key} data-testid={`gear-compare-row-${row.key}`}>
+                          <td className="py-1.5 pr-1 text-left font-medium text-slate-200 break-words">
+                            {row.name}
+                          </td>
+                          <td className="py-1.5 px-1 text-right font-mono-nums">
+                            {row.a === null ? (
+                              <span className="text-slate-500">—</span>
+                            ) : row.kind === 'lost' ? (
+                              <span className="line-through text-slate-400">
+                                {row.a}
+                              </span>
+                            ) : (
+                              <span className="text-slate-200">{row.a}</span>
+                            )}
+                          </td>
+                          <td className="py-1.5 px-1 text-right font-mono-nums">
+                            {row.b === null ? (
+                              <span className="text-slate-500">—</span>
+                            ) : (
+                              <span className="text-slate-100 font-semibold">
+                                {row.b}
+                              </span>
+                            )}
+                          </td>
+                          <td
+                            data-testid={`gear-compare-diff-${row.key}`}
+                            className="py-1.5 pl-1 text-right font-mono-nums break-words"
+                          >
+                            {row.kind === 'better' ? (
+                              <span className="text-emerald-400 font-semibold">
+                                {t('gear.compare.better', { delta: row.delta })}
+                              </span>
+                            ) : row.kind === 'worse' ? (
+                              <span className="text-red-400 font-semibold">
+                                {t('gear.compare.worse', {
+                                  delta: Math.abs(row.delta),
+                                })}
+                              </span>
+                            ) : row.kind === 'lost' ? (
+                              <span className="text-sky-400 font-medium">
+                                {t('gear.compare.lost')}
+                              </span>
+                            ) : row.kind === 'new' ? (
+                              <span className="text-amber-300 font-medium">
+                                {t('gear.compare.new')}
+                              </span>
+                            ) : (
+                              <span>{t('gear.compare.same')}</span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    data-testid="gear-stats-toggle"
+                    aria-expanded={desktopStatsExpanded}
+                    onClick={() => setDesktopStatsExpanded((v) => !v)}
+                    className="w-full flex items-center justify-between gap-2 text-left cursor-pointer"
+                  >
+                    <div className="flex items-center gap-2">
+                      <h2 className="font-display text-lg font-bold tracking-wide text-slate-100">
+                        {t('gear.statsHeading')}
+                      </h2>
+                    </div>
+                    <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-400 hover:text-slate-200">
+                      <span>
+                        {desktopStatsExpanded
+                          ? t('mobile.hideStats')
+                          : t('mobile.fullStats')}
+                      </span>
+                      {desktopStatsExpanded ? (
+                        <ChevronUp className="w-4 h-4 text-amber-400" />
+                      ) : (
+                        <ChevronDown className="w-4 h-4 text-slate-400" />
+                      )}
+                    </span>
+                  </button>
+
+                  {!desktopStatsExpanded ? (
+                    <div className="flex flex-wrap items-center gap-1.5 font-mono-nums text-xs">
+                      {[
+                        {
+                          key: 'hp',
+                          label: 'HP',
+                          val: currentDerived.maxHp,
+                          color: 'text-emerald-400',
+                          suffix: '',
+                        },
+                        {
+                          key: 'shd',
+                          label: 'SHD',
+                          val: currentDerived.maxShield,
+                          color: 'text-sky-400',
+                          suffix: '',
+                        },
+                        {
+                          key: 'atk',
+                          label: getStatShort(lang, 'attack'),
+                          val: currentStats.attack,
+                          color: 'text-slate-100',
+                          suffix: '',
+                        },
+                        {
+                          key: 'def',
+                          label: getStatShort(lang, 'defense'),
+                          val: currentStats.defense,
+                          color: 'text-slate-100',
+                          suffix: '',
+                        },
+                        {
+                          key: 'spd',
+                          label: 'SPD',
+                          val: currentDerived.speed,
+                          color: 'text-amber-300',
+                          suffix: '',
+                        },
+                        {
+                          key: 'sp',
+                          label: 'SP',
+                          val: currentDerived.maxSp,
+                          color: 'text-amber-400',
+                          suffix: '',
+                        },
+                        ...(curAcc > 0
+                          ? [
+                              {
+                                key: 'accuracy',
+                                label: t('derived.accuracy'),
+                                val: curAcc,
+                                color: 'text-teal-300',
+                                suffix: '%',
+                                title: t('derived.accuracyHint', { val: curAcc }),
+                              },
+                            ]
+                          : []),
+                      ].map((item) => (
+                        <div
+                          key={item.key}
+                          data-testid={
+                            item.key === 'accuracy'
+                              ? 'gear-derived-accuracy'
+                              : undefined
+                          }
+                          title={'title' in item ? item.title : undefined}
+                          className="rounded border border-slate-800/80 bg-[#080C14] px-2 py-1 inline-flex items-baseline gap-1.5"
+                        >
+                          <span className="text-[11px] font-semibold text-slate-400">
+                            {item.label}
+                          </span>
+                          <span className={`font-bold ${item.color}`}>
+                            {item.val}
+                            {item.suffix}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      <div className="grid grid-cols-3 xl:grid-cols-4 gap-1.5 font-mono-nums">
+                        {STAT_KEYS.map((key) => (
+                          <div
+                            key={key}
+                            className="rounded border border-slate-800/80 bg-[#080C14] px-2.5 py-1.5 flex items-center justify-between gap-1.5 text-xs"
+                          >
+                            <span className="font-semibold text-slate-400">
+                              {getStatShort(lang, key)}
+                            </span>
+                            <span className="font-bold text-slate-100">
+                              {currentStats[key]}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                      <div className="grid grid-cols-3 xl:grid-cols-4 gap-1.5 font-mono-nums">
+                        {derivedMetrics.map((m) => (
+                          <div
+                            key={m.key}
+                            data-testid={
+                              m.key === 'accuracy'
+                                ? 'gear-derived-accuracy'
+                                : undefined
+                            }
+                            title={m.title}
+                            className="rounded border border-slate-800/80 bg-[#080C14] px-2.5 py-1.5"
+                          >
+                            <div className="text-[10px] text-slate-400 truncate">
+                              {m.label}
+                            </div>
+                            <div className={`text-xs font-bold ${m.color}`}>
+                              {m.cur}
+                              {m.suffix ?? ''}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {currentEquipTraits.detectStealth && (
+                    <div>
+                      <span
+                        data-testid="gear-stealth-detect-chip"
+                        title={t('derived.detectStealthHint')}
+                        className="inline-flex items-center gap-1 rounded border border-teal-500/40 bg-teal-500/10 px-2 py-0.5 text-[11px] font-medium text-teal-300"
+                      >
+                        <SlotIcon slot="radar" className="w-3 h-3 shrink-0" />
+                        <span>{t('derived.detectStealth')}</span>
+                      </span>
+                    </div>
+                  )}
+                </>
               )}
-            </div>
+            </section>
 
             {/* Desktop Supply Loadout Row (>= lg) */}
             <div className="hidden lg:block w-full">
@@ -1802,7 +2115,7 @@ export function GearView() {
             data-testid="gear-rail-right"
             className="hidden lg:flex flex-col items-center gap-1.5 shrink-0 relative z-10"
           >
-            {PAPER_DOLL_RIGHT_SLOTS.map((slotKey) =>
+            {PAPER_DOLL_RIGHT_SLOTS.filter(isEquipmentSlotKey).map((slotKey) =>
               renderPaperDollTile(slotKey, 'desktop')
             )}
           </div>
@@ -1846,6 +2159,15 @@ export function GearView() {
             <SupplyLoadoutBar variant="phone" gear={activeGear} />
           </div>
 
+          {/* Desktop Collapsed Ext 1-5 Locked Tile (>= lg) */}
+          <div
+            data-testid="gear-ext-locked-collapsed"
+            className="hidden lg:flex lg:col-span-full items-center justify-center gap-1.5 w-full py-1 px-2.5 rounded border border-slate-800/70 bg-slate-950/60 text-[11px] text-slate-400 opacity-75 relative z-10"
+          >
+            <Lock className="w-3 h-3 shrink-0 text-slate-500" aria-hidden="true" />
+            <span>{t('slot.extCollapsedSoon')}</span>
+          </div>
+
           <GearSocketRow
             onSelectSocket={(idx) => {
               setSwapPickerSlot(null);
@@ -1854,143 +2176,81 @@ export function GearView() {
           />
         </section>
 
-        {/* Collapsible Desktop Stats Bar (>= lg) */}
-        <section
-          data-testid="gear-stats-bar"
-          className="hidden lg:flex flex-col gap-2 rounded-lg border border-slate-800/90 bg-[#0C121D]/95 p-3.5"
-        >
-          <button
-            type="button"
-            data-testid="gear-stats-toggle"
-            aria-expanded={desktopStatsExpanded}
-            onClick={() => setDesktopStatsExpanded((v) => !v)}
-            className="w-full flex items-center justify-between gap-2 text-left cursor-pointer"
-          >
-            <div className="flex items-center gap-2">
-              <h2 className="font-display text-lg font-bold tracking-wide text-slate-100">
-                {t('gear.statsHeading')}
-              </h2>
-              {isPreviewActive && (
-                <span className="text-[11px] font-semibold text-amber-300">+/-</span>
-              )}
-            </div>
-            <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-400 hover:text-slate-200">
-              <span>{desktopStatsExpanded ? t('mobile.hideStats') : t('mobile.fullStats')}</span>
-              {desktopStatsExpanded ? (
-                <ChevronUp className="w-4 h-4 text-amber-400" />
-              ) : (
-                <ChevronDown className="w-4 h-4 text-slate-400" />
-              )}
-            </span>
-          </button>
-
-          {!desktopStatsExpanded ? (
-            <div className="flex flex-wrap items-center gap-1.5 font-mono-nums text-xs">
-              {[
-                { key: 'hp', label: 'HP', val: previewDerived.maxHp, delta: previewDerived.maxHp - currentDerived.maxHp, color: 'text-emerald-400', suffix: '' },
-                { key: 'shd', label: 'SHD', val: previewDerived.maxShield, delta: previewDerived.maxShield - currentDerived.maxShield, color: 'text-sky-400', suffix: '' },
-                { key: 'atk', label: getStatShort(lang, 'attack'), val: previewStats.attack, delta: statDeltas.attack, color: 'text-slate-100', suffix: '' },
-                { key: 'def', label: getStatShort(lang, 'defense'), val: previewStats.defense, delta: statDeltas.defense, color: 'text-slate-100', suffix: '' },
-                { key: 'spd', label: 'SPD', val: previewDerived.speed, delta: previewDerived.speed - currentDerived.speed, color: 'text-amber-300', suffix: '' },
-                { key: 'sp', label: 'SP', val: previewDerived.maxSp, delta: previewDerived.maxSp - currentDerived.maxSp, color: 'text-amber-400', suffix: '' },
-                ...(curAcc > 0 || prevAcc > 0
-                  ? [{ key: 'accuracy', label: t('derived.accuracy'), val: prevAcc, delta: prevAcc - curAcc, color: 'text-teal-300', suffix: '%', title: t('derived.accuracyHint', { val: prevAcc }) }]
-                  : []),
-              ].map((item) => (
-                <div
-                  key={item.key}
-                  data-testid={item.key === 'accuracy' ? 'gear-derived-accuracy' : undefined}
-                  title={'title' in item ? item.title : undefined}
-                  className="rounded border border-slate-800/80 bg-[#080C14] px-2 py-1 inline-flex items-baseline gap-1.5"
-                >
-                  <span className="text-[11px] font-semibold text-slate-400">{item.label}</span>
-                  <span className={`font-bold ${item.delta > 0 ? 'text-emerald-400' : item.delta < 0 ? 'text-red-400' : item.color}`}>
-                    {item.val}{item.suffix}
-                  </span>
-                  {item.delta !== 0 && (
-                    <span className={`text-[11px] font-semibold ${item.delta > 0 ? 'text-emerald-400' : 'text-red-400'}`}>
-                      ({item.delta > 0 ? `+${item.delta}` : item.delta})
-                    </span>
-                  )}
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="space-y-2">
-              <div className="grid grid-cols-3 xl:grid-cols-4 gap-1.5 font-mono-nums">
-                {STAT_KEYS.map((key) => {
-                  const delta = statDeltas[key];
-                  return (
-                    <div key={key} className="rounded border border-slate-800/80 bg-[#080C14] px-2.5 py-1.5 flex items-center justify-between gap-1.5 text-xs">
-                      <span className="font-semibold text-slate-400">{getStatShort(lang, key)}</span>
-                      <span className="inline-flex items-baseline gap-1">
-                        <span className={`font-bold ${delta > 0 ? 'text-emerald-400' : delta < 0 ? 'text-red-400' : 'text-slate-100'}`}>
-                          {previewStats[key]}
-                        </span>
-                        {delta !== 0 && (
-                          <span className={`text-[11px] font-semibold ${delta > 0 ? 'text-emerald-400' : 'text-red-400'}`}>
-                            ({delta > 0 ? `+${delta}` : delta})
-                          </span>
-                        )}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-              <div className="grid grid-cols-3 xl:grid-cols-4 gap-1.5 font-mono-nums">
-                {derivedMetrics.map((m) => {
-                  const diff = m.prev - m.cur;
-                  return (
-                    <div key={m.key} data-testid={m.key === 'accuracy' ? 'gear-derived-accuracy' : undefined} title={m.title} className="rounded border border-slate-800/80 bg-[#080C14] px-2.5 py-1.5">
-                      <div className="text-[10px] text-slate-400 truncate">{m.label}</div>
-                      <div className="text-xs font-bold flex items-baseline gap-1">
-                        <span className={diff > 0 ? 'text-emerald-400' : diff < 0 ? 'text-red-400' : m.color}>
-                          {m.prev}{m.suffix ?? ''}
-                        </span>
-                        {diff !== 0 && (
-                          <span className={`text-[10px] ${diff > 0 ? 'text-emerald-400' : 'text-red-400'}`}>
-                            {diff > 0 ? `+${diff}` : diff}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {(currentEquipTraits.detectStealth || previewEquipTraits.detectStealth) && (
-            <div>
-              <span
-                data-testid="gear-stealth-detect-chip"
-                title={t('derived.detectStealthHint')}
-                className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[11px] font-medium ${
-                  !currentEquipTraits.detectStealth && previewEquipTraits.detectStealth
-                    ? 'border-emerald-500/45 bg-emerald-500/10 text-emerald-300'
-                    : currentEquipTraits.detectStealth && !previewEquipTraits.detectStealth
-                    ? 'border-red-500/45 bg-red-500/10 text-red-300 line-through'
-                    : 'border-teal-500/40 bg-teal-500/10 text-teal-300'
-                }`}
-              >
-                <SlotIcon slot="radar" className="w-3 h-3 shrink-0" />
-                <span>{t('derived.detectStealth')}</span>
-              </span>
-            </div>
-          )}
-        </section>
 
         {/* Shared Cargo Grid ("Kho đồ chung") */}
-        <section className="rounded-lg border border-slate-800/90 bg-[#0C121D]/95 p-3.5 sm:p-4 flex flex-col gap-3 relative">
+        <section className="rounded-lg border border-slate-800/90 bg-[#0C121D]/95 p-3.5 sm:p-4 flex flex-col gap-3 relative min-w-0 w-full">
           {/* Header Row */}
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-baseline gap-2">
-              <h2 className="font-display text-lg font-bold tracking-wide text-slate-100">
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
+              <h2 className="font-display text-lg font-bold tracking-wide text-slate-100 shrink-0">
                 {t('gear.gridHeading')}
               </h2>
-              <span className="font-mono-nums text-xs text-slate-400">
-                {t('common.itemCount', { count: pilot.inventory.length })}
-              </span>
+              <div className="flex items-center gap-1.5 min-w-0">
+                <span
+                  data-testid="gear-box-capacity-text"
+                  className={`font-mono-nums text-xs shrink-0 ${
+                    capacityTone === 'red'
+                      ? 'text-rose-300 font-semibold'
+                      : capacityTone === 'amber'
+                      ? 'text-amber-300 font-semibold'
+                      : 'text-slate-300'
+                  }`}
+                >
+                  {boxUsed} / {boxCap}
+                </span>
+                <div
+                  data-testid="gear-box-capacity-bar"
+                  data-capacity-tone={capacityTone}
+                  role="progressbar"
+                  aria-valuenow={boxUsed}
+                  aria-valuemin={0}
+                  aria-valuemax={boxCap}
+                  className="w-20 sm:w-24 h-1.5 rounded-full bg-slate-800 overflow-hidden shrink-0"
+                >
+                  <div
+                    data-testid="gear-box-capacity-fill"
+                    data-capacity-tone={capacityTone}
+                    className={`h-full rounded-full transition-all ${capacityBarClass}`}
+                    style={{ width: `${Math.min(100, Math.max(0, boxPct))}%` }}
+                  />
+                </div>
+                {capacityTone === 'red' && (
+                  <span
+                    data-testid="gear-box-nearly-full"
+                    className="text-[11px] font-semibold text-rose-400 whitespace-nowrap"
+                  >
+                    {t('gear.boxAlmostFull')}
+                  </span>
+                )}
+              </div>
+              {enchantBonusPct > 0 && (
+                <span
+                  data-testid="gear-enchant-bonus-tag"
+                  title={enchantReadyText}
+                  aria-label={enchantReadyText}
+                  className="inline-flex items-center gap-1 rounded border border-purple-500/45 bg-purple-500/15 px-1.5 py-0.5 text-[11px] font-medium text-purple-200 whitespace-nowrap shrink-0"
+                >
+                  <Sparkles
+                    className="w-3 h-3 text-purple-300 shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span>{t('inv.enchantBonusTag', { pct: enchantBonusPct })}</span>
+                </span>
+              )}
+              {expBoostBattles > 0 && (
+                <span
+                  data-testid="gear-exp-boost-tag"
+                  title={expBoostText}
+                  aria-label={expBoostText}
+                  className="inline-flex items-center gap-1 rounded border border-emerald-500/45 bg-emerald-500/15 px-1.5 py-0.5 text-[11px] font-medium text-emerald-200 whitespace-nowrap shrink-0"
+                >
+                  <Sparkles
+                    className="w-3 h-3 text-emerald-300 shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span>{t('inv.expBoostTag', { battles: expBoostBattles })}</span>
+                </span>
+              )}
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
@@ -2167,25 +2427,67 @@ export function GearView() {
               data-testid="inv-tab-consumables"
               onClick={() =>
                 setInventoryFilterState({
-                  slot: 'consumables' as InventorySlotFilter,
+                  slot: 'supplies' as InventorySlotFilter,
                 })
               }
               className={`min-h-[40px] lg:min-h-[34px] px-2.5 rounded-lg lg:rounded text-xs font-medium transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
-                filterState.slot === 'consumables'
+                filterState.slot === 'supplies' || filterState.slot === 'consumables'
+                  ? 'bg-sky-500/20 text-sky-200 border border-sky-400/80'
+                  : 'bg-slate-900/70 text-slate-400 border border-slate-800 hover:text-slate-200'
+              }`}
+            >
+              <SlotIcon slot="supplies" className="w-3.5 h-3.5 shrink-0" />
+              <span>{t('inv.tabSupplies')}</span>
+              <span className="font-mono-nums text-[11px] opacity-80">
+                ({suppliesQty})
+              </span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="inv-tab-chests"
+              onClick={() =>
+                setInventoryFilterState({
+                  slot: 'chests' as InventorySlotFilter,
+                })
+              }
+              className={`min-h-[40px] lg:min-h-[34px] px-2.5 rounded-lg lg:rounded text-xs font-medium transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
+                filterState.slot === 'chests'
+                  ? 'bg-amber-500/20 text-amber-200 border border-amber-400/80'
+                  : 'bg-slate-900/70 text-slate-400 border border-slate-800 hover:text-slate-200'
+              }`}
+            >
+              <SlotIcon slot="chests" className="w-3.5 h-3.5 shrink-0" />
+              <span>{t('inv.tabChests')}</span>
+              <span className="font-mono-nums text-[11px] opacity-80">
+                ({chestsQty})
+              </span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="inv-tab-cards"
+              onClick={() =>
+                setInventoryFilterState({
+                  slot: 'cards' as InventorySlotFilter,
+                })
+              }
+              className={`min-h-[40px] lg:min-h-[34px] px-2.5 rounded-lg lg:rounded text-xs font-medium transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
+                filterState.slot === 'cards'
                   ? 'bg-purple-500/20 text-purple-200 border border-purple-400/80'
                   : 'bg-slate-900/70 text-slate-400 border border-slate-800 hover:text-slate-200'
               }`}
             >
-              <SlotIcon slot="consumables" className="w-3.5 h-3.5 shrink-0" />
-              <span>{t('inv.tabConsumables')}</span>
+              <SlotIcon slot="cards" className="w-3.5 h-3.5 shrink-0" />
+              <span>{t('inv.tabCardsVouchers')}</span>
               <span className="font-mono-nums text-[11px] opacity-80">
-                ({totalConsumablesQty})
+                ({cardsVouchersCount})
               </span>
             </button>
           </div>
 
           {/* Search, Filter Drawer Toggle, Sort, Multi-select & Legend Toolbar */}
-          {filterState.slot !== 'consumables' && (
+          {!isConsumableTab && (
             <div className="space-y-2">
               <div className="flex flex-wrap items-center gap-2">
                 {/* Search Box */}
@@ -2739,45 +3041,23 @@ export function GearView() {
             </div>
           )}
 
-          {/* ==================== CONSUMABLES TAB CONTENT ==================== */}
-          {filterState.slot === 'consumables' ? (
-            <div className="space-y-3">
-              {((pilot.activeEnchantBonusPct ?? 0) > 0 ||
-                (pilot.activeBuffs?.exp?.battles ?? pilot.activeExpBoostBattles ?? 0) > 0) && (
-                <div className="flex flex-wrap gap-2">
-                  {(pilot.activeEnchantBonusPct ?? 0) > 0 && (
-                    <div className="rounded border border-purple-500/40 bg-purple-500/10 px-3 py-1.5 text-xs text-purple-200 inline-flex items-center gap-1.5">
-                      <Sparkles className="w-3.5 h-3.5 text-purple-300" />
-                      <span>
-                        {t('inv.enchantBonusReady', {
-                          pct: pilot.activeEnchantBonusPct ?? 0,
-                        })}
-                      </span>
-                    </div>
-                  )}
-                  {(pilot.activeBuffs?.exp?.battles ?? pilot.activeExpBoostBattles ?? 0) > 0 && (
-                    <div className="rounded border border-emerald-500/40 bg-emerald-500/10 px-3 py-1.5 text-xs text-emerald-200 inline-flex items-center gap-1.5">
-                      <Sparkles className="w-3.5 h-3.5 text-emerald-300" />
-                      <span>
-                        {t('inv.expBoostActive', {
-                          battles:
-                            pilot.activeBuffs?.exp?.battles ??
-                            pilot.activeExpBoostBattles ??
-                            0,
-                        })}
-                      </span>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {consumablesList.length === 0 ? (
-                <div className="min-h-[160px] rounded border border-slate-800/80 bg-[#080C14] px-4 py-8 flex items-center justify-center text-center text-sm lg:text-xs text-slate-400">
-                  {t('inv.consumablesEmpty')}
+          {/* ==================== CONSUMABLES / CHESTS / CARDS CONTENT ==================== */}
+          {isConsumableTab ? (
+            <div className="@container space-y-2.5 min-w-0 w-full">
+              {filterState.slot === 'cards' ? (
+                <div data-testid="gear-cards-vouchers-panel" className="min-w-0 w-full">
+                  <CardVoucherPanel />
                 </div>
               ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[380px] overflow-y-auto pr-1 tactical-scroll">
-                  {consumablesList.map((c) => {
+                (() => {
+                  const showSupplies =
+                    filterState.slot === 'supplies' ||
+                    filterState.slot === 'consumables';
+                  const showChests =
+                    filterState.slot === 'chests' ||
+                    filterState.slot === 'consumables';
+
+                  const renderSupplyRow = (c: ConsumableItem) => {
                     const supplyTpl =
                       c.kind === 'battle_supply' && c.templateId
                         ? getSupplyTemplateById(c.templateId)
@@ -2798,48 +3078,36 @@ export function GearView() {
                         <div
                           key={c.id}
                           data-testid={`consumable-supply-${supplyTpl.id}`}
-                          className="rounded-lg border border-sky-500/35 bg-[#080C14] p-3 flex flex-col justify-between gap-2.5 min-w-0"
+                          className="min-h-[44px] rounded border border-sky-500/35 bg-[#080C14] px-2 py-1 flex items-center gap-2 min-w-0"
                         >
-                          <div className="flex items-start gap-2.5 min-w-0">
-                            <span className="h-9 w-9 rounded border border-sky-400/40 bg-sky-500/15 flex items-center justify-center shrink-0">
-                              <CatalogIcon
-                                row={iconRow}
-                                size="sm"
-                                showBadges={false}
-                                showArrowBadge={false}
-                              />
-                            </span>
-                            <div className="min-w-0 flex-1">
-                              <div className="flex items-center justify-between gap-2">
-                                <span className="text-xs font-bold text-slate-100 truncate">
-                                  {realName}
-                                </span>
-                                <span className="font-mono-nums text-xs font-bold text-sky-300 shrink-0">
-                                  {t('inv.consumableQty', { qty: c.quantity })}
-                                </span>
-                              </div>
-                              <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                                <span className="text-[10px] font-mono-nums px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 shrink-0">
-                                  T{supplyTpl.tier}
-                                </span>
-                                <span className="text-[11px] text-emerald-300 truncate">
-                                  {effectText}
-                                </span>
-                                <span className="text-[11px] text-slate-400 shrink-0">
-                                  ·{' '}
-                                  {t('supply.perBattleLimit', {
-                                    n: supplyTpl.perBattleLimit,
-                                  })}
-                                </span>
-                              </div>
+                          <span className="h-[30px] w-[30px] rounded border border-sky-400/40 bg-sky-500/15 flex items-center justify-center shrink-0">
+                            <CatalogIcon
+                              row={iconRow}
+                              size="sm"
+                              showBadges={false}
+                              showArrowBadge={false}
+                            />
+                          </span>
+                          <div className="min-w-0 flex-1 leading-tight">
+                            <div className="text-xs font-semibold text-slate-100 truncate">
+                              {realName}
+                            </div>
+                            <div className="text-[10px] text-slate-400 truncate">
+                              T{supplyTpl.tier} ·{' '}
+                              <span className="text-emerald-300">{effectText}</span> ·{' '}
+                              {t('supply.perBattleLimit', {
+                                n: supplyTpl.perBattleLimit,
+                              })}
                             </div>
                           </div>
-
-                          <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="font-mono-nums text-xs font-bold text-sky-300 shrink-0">
+                            {t('inv.consumableQty', { qty: c.quantity })}
+                          </span>
+                          <div className="flex items-center gap-1 shrink-0">
                             {inLoadout ? (
                               <span
                                 data-testid={`supply-in-bag-${supplyTpl.id}`}
-                                className="min-h-[36px] flex-1 px-2.5 rounded border border-emerald-500/40 bg-emerald-500/10 text-emerald-300 text-xs font-semibold inline-flex items-center justify-center"
+                                className="h-7 px-2 rounded border border-emerald-500/40 bg-emerald-500/10 text-emerald-300 text-[11px] font-semibold inline-flex items-center whitespace-nowrap"
                               >
                                 {t('inv.supplyInBagLabel')}
                               </span>
@@ -2848,16 +3116,19 @@ export function GearView() {
                                 type="button"
                                 data-testid={`supply-add-bag-${supplyTpl.id}`}
                                 onClick={() => handleAddSupplyToBag(supplyTpl)}
-                                className="min-h-[36px] flex-1 px-2.5 rounded bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold cursor-pointer"
+                                title={t('inv.supplyAddToBagBtn')}
+                                aria-label={t('inv.supplyAddToBagBtn')}
+                                className="h-7 px-2 rounded bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-semibold cursor-pointer whitespace-nowrap"
                               >
-                                {t('inv.supplyAddToBagBtn')}
+                                <span aria-hidden="true">{t('inv.supplyAddBagShort')}</span>
+                                <span className="sr-only">{t('inv.supplyAddToBagBtn')}</span>
                               </button>
                             )}
                             <button
                               type="button"
                               data-testid={`supply-sell-one-${supplyTpl.id}`}
                               onClick={() => setPendingSellSupply(supplyTpl)}
-                              className="min-h-[36px] px-3 rounded border border-amber-500/50 bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 text-xs font-semibold cursor-pointer shrink-0"
+                              className="h-7 px-2 rounded border border-amber-500/50 bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 text-[11px] font-semibold cursor-pointer whitespace-nowrap"
                             >
                               {t('inv.supplySellOneBtn')}
                             </button>
@@ -2867,6 +3138,40 @@ export function GearView() {
                     }
 
                     const { name, desc } = renderConsumableText(c);
+                    return (
+                      <div
+                        key={c.id}
+                        data-testid={`consumable-other-${c.kind}`}
+                        className="min-h-[44px] rounded border border-purple-500/35 bg-[#080C14] px-2 py-1 flex items-center gap-2 min-w-0"
+                      >
+                        <span className="h-[30px] w-[30px] rounded border border-purple-400/40 bg-purple-500/15 text-purple-300 flex items-center justify-center shrink-0">
+                          <ConsumableIcon kind={c.kind} className="w-4 h-4" />
+                        </span>
+                        <div className="min-w-0 flex-1 leading-tight">
+                          <div className="text-xs font-semibold text-slate-100 truncate">
+                            {name}
+                          </div>
+                          <div className="text-[10px] text-slate-400 truncate">
+                            {desc}
+                          </div>
+                        </div>
+                        <span className="font-mono-nums text-xs font-bold text-purple-300 shrink-0">
+                          {t('inv.consumableQty', { qty: c.quantity })}
+                        </span>
+                        <button
+                          type="button"
+                          data-testid={`use-consumable-${c.kind}`}
+                          onClick={() => handleUseConsumable(c)}
+                          className="h-7 px-2.5 rounded bg-purple-600 hover:bg-purple-500 text-white text-[11px] font-semibold cursor-pointer shrink-0 whitespace-nowrap"
+                        >
+                          {t('inv.consumableUseBtn')}
+                        </button>
+                      </div>
+                    );
+                  };
+
+                  const renderChestRow = (c: ConsumableItem) => {
+                    const { name, desc } = renderConsumableText(c);
                     const isSupplyCrate = c.kind === 'supply_crate';
                     const isActiveChest = c.kind === 'skill_chest_active';
                     const isPassiveChest = c.kind === 'skill_chest_passive';
@@ -2874,7 +3179,7 @@ export function GearView() {
                     return (
                       <div
                         key={c.id}
-                        className={`rounded-lg border bg-[#080C14] p-3 flex flex-col justify-between gap-2.5 ${
+                        className={`min-h-[44px] rounded border bg-[#080C14] px-2 py-1 flex items-center gap-2 min-w-0 ${
                           isSupplyCrate
                             ? 'border-amber-500/35'
                             : isActiveChest
@@ -2884,50 +3189,45 @@ export function GearView() {
                             : 'border-purple-500/35'
                         }`}
                       >
-                        <div className="flex items-start gap-2.5">
-                          <span
-                            className={`h-9 w-9 rounded border flex items-center justify-center shrink-0 ${
-                              isSupplyCrate
-                                ? 'border-amber-400/40 bg-amber-500/15 text-amber-300'
-                                : isActiveChest
-                                ? 'border-orange-400/40 bg-orange-500/15 text-orange-400'
-                                : isPassiveChest
-                                ? 'border-cyan-400/40 bg-cyan-500/15 text-cyan-300'
-                                : 'border-purple-400/40 bg-purple-500/15 text-purple-300'
-                            }`}
-                          >
-                            <ConsumableIcon kind={c.kind} className="w-4 h-4" />
-                          </span>
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="text-xs font-bold text-slate-100 truncate">
-                                {name}
-                              </span>
-                              <span
-                                className={`font-mono-nums text-xs font-bold shrink-0 ${
-                                  isSupplyCrate
-                                    ? 'text-amber-300'
-                                    : isActiveChest
-                                    ? 'text-orange-400'
-                                    : isPassiveChest
-                                    ? 'text-cyan-300'
-                                    : 'text-purple-300'
-                                }`}
-                              >
-                                {t('inv.consumableQty', { qty: c.quantity })}
-                              </span>
-                            </div>
-                            <p className="text-[11px] text-slate-400 mt-1 leading-relaxed">
-                              {desc}
-                            </p>
+                        <span
+                          className={`h-[30px] w-[30px] rounded border flex items-center justify-center shrink-0 ${
+                            isSupplyCrate
+                              ? 'border-amber-400/40 bg-amber-500/15 text-amber-300'
+                              : isActiveChest
+                              ? 'border-orange-400/40 bg-orange-500/15 text-orange-400'
+                              : isPassiveChest
+                              ? 'border-cyan-400/40 bg-cyan-500/15 text-cyan-300'
+                              : 'border-purple-400/40 bg-purple-500/15 text-purple-300'
+                          }`}
+                        >
+                          <ConsumableIcon kind={c.kind} className="w-4 h-4" />
+                        </span>
+                        <div className="min-w-0 flex-1 leading-tight">
+                          <div className="text-xs font-semibold text-slate-100 truncate">
+                            {name}
+                          </div>
+                          <div className="text-[10px] text-slate-400 truncate">
+                            {desc}
                           </div>
                         </div>
-
+                        <span
+                          className={`font-mono-nums text-xs font-bold shrink-0 ${
+                            isSupplyCrate
+                              ? 'text-amber-300'
+                              : isActiveChest
+                              ? 'text-orange-400'
+                              : isPassiveChest
+                              ? 'text-cyan-300'
+                              : 'text-purple-300'
+                          }`}
+                        >
+                          {t('inv.consumableQty', { qty: c.quantity })}
+                        </span>
                         <button
                           type="button"
                           data-testid={`use-consumable-${c.kind}`}
                           onClick={() => handleUseConsumable(c)}
-                          className={`min-h-[36px] px-3 rounded text-white text-xs font-semibold cursor-pointer ${
+                          className={`h-7 px-2.5 rounded text-white text-[11px] font-semibold cursor-pointer shrink-0 whitespace-nowrap ${
                             isSupplyCrate
                               ? 'bg-amber-600 hover:bg-amber-500'
                               : isActiveChest
@@ -2937,16 +3237,89 @@ export function GearView() {
                               : 'bg-purple-600 hover:bg-purple-500'
                           }`}
                         >
-                          {isSkillChest
-                            ? t('inv.consumableOpenItemBtn')
-                            : c.kind === 'equipment_crate' || c.kind === 'supply_crate'
-                            ? t('inv.consumableOpenBtn')
-                            : t('inv.consumableUseBtn')}
+                          {isSkillChest ? (
+                            t('inv.consumableOpenItemBtn')
+                          ) : (
+                            <>
+                              <span aria-hidden="true">{t('inv.consumableOpenItemBtn')}</span>
+                              <span className="sr-only">{t('inv.consumableOpenBtn')}</span>
+                            </>
+                          )}
                         </button>
                       </div>
                     );
-                  })}
-                </div>
+                  };
+
+                  const supplyGroups: Array<{
+                    key: 'hp_kit' | 'sp_kit' | 'shield_kit' | 'other';
+                    label: string;
+                    items: ConsumableItem[];
+                  }> = [
+                    { key: 'hp_kit', label: t('inv.supplyGroupHp'), items: [] },
+                    { key: 'sp_kit', label: t('inv.supplyGroupSp'), items: [] },
+                    { key: 'shield_kit', label: t('inv.supplyGroupShield'), items: [] },
+                    { key: 'other', label: t('inv.supplyGroupOther'), items: [] },
+                  ];
+                  if (showSupplies) {
+                    for (const c of supplyConsumables) {
+                      const tpl =
+                        c.kind === 'battle_supply' && c.templateId
+                          ? getSupplyTemplateById(c.templateId)
+                          : undefined;
+                      if (tpl?.family === 'hp_kit') supplyGroups[0].items.push(c);
+                      else if (tpl?.family === 'sp_kit') supplyGroups[1].items.push(c);
+                      else if (tpl?.family === 'shield_kit') supplyGroups[2].items.push(c);
+                      else supplyGroups[3].items.push(c);
+                    }
+                  }
+                  const nonEmptySupplyGroups = supplyGroups.filter(
+                    (g) => g.items.length > 0
+                  );
+
+                  const hasItemsToShow =
+                    (showSupplies && nonEmptySupplyGroups.length > 0) ||
+                    (showChests && chestConsumables.length > 0);
+
+                  if (!hasItemsToShow) {
+                    return (
+                      <div className="min-h-[160px] rounded border border-slate-800/80 bg-[#080C14] px-4 py-8 flex items-center justify-center text-center text-sm lg:text-xs text-slate-400">
+                        {filterState.slot === 'chests'
+                          ? t('inv.chestsEmpty')
+                          : filterState.slot === 'supplies'
+                          ? t('inv.suppliesEmpty')
+                          : t('inv.consumablesEmpty')}
+                      </div>
+                    );
+                  }
+
+                  return (
+                    <div className="space-y-3 max-h-[380px] overflow-y-auto pr-1 tactical-scroll">
+                      {showSupplies &&
+                        nonEmptySupplyGroups.map((group) => (
+                          <div
+                            key={group.key}
+                            data-testid={`supply-group-${group.key}`}
+                            className="space-y-1.5"
+                          >
+                            <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                              {group.label}
+                            </h3>
+                            <div className="grid grid-cols-1 @[561px]:grid-cols-2 gap-1.5">
+                              {group.items.map(renderSupplyRow)}
+                            </div>
+                          </div>
+                        ))}
+                      {showChests && chestConsumables.length > 0 && (
+                        <div
+                          data-testid="chests-list"
+                          className="grid grid-cols-1 @[561px]:grid-cols-2 gap-1.5"
+                        >
+                          {chestConsumables.map(renderChestRow)}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()
               )}
             </div>
           ) : filteredEntries.length === 0 ? (
@@ -3177,7 +3550,7 @@ export function GearView() {
         </div>
 
         {/* Inline Detail Panel (Desktop >= lg, Sticky Right Column) */}
-        <section className="hidden lg:flex lg:col-span-5 lg:sticky lg:top-4 self-start max-h-[calc(100dvh-2rem)] overflow-y-auto tactical-scroll rounded-lg border border-slate-800/90 bg-[#0C121D]/95 p-4 flex-col justify-between gap-3">
+        <section className="hidden lg:flex lg:col-span-5 lg:sticky lg:top-4 self-start lg:max-h-[calc(100dvh-6.5rem)] lg:overflow-y-auto tactical-scroll rounded-lg border border-slate-800/90 bg-[#0C121D]/95 p-4 flex-col justify-between gap-3">
           <div className="flex items-center justify-between gap-2">
             <h2 className="font-display text-lg font-bold tracking-wide text-slate-100">
               {t('gear.detailHeading')}
@@ -3198,37 +3571,35 @@ export function GearView() {
       </div>
 
       {/* Mobile Bottom Sheet for Item Detail / Compare / Enchant (< lg) */}
-      <div className="lg:hidden">
-        <BottomSheet
-          open={
-            mobileDetailOpen &&
-            (Boolean(activeDetailInstance) || selection?.kind === 'slot')
-          }
-          onClose={() => {
-            setMobileDetailOpen(false);
-            setConfirmingUnequipSlot(null);
-            setConfirmingSellId(null);
-          }}
-          title={
-            activeDetailInstance
-              ? getItemInstanceName(lang, activeDetailInstance, true)
-              : selection?.kind === 'slot'
-              ? getSlotLabel(lang, selection.slot)
-              : t('gear.detailHeading')
-          }
-          subtitle={
-            activeDetailInstance
-              ? activeDetailOwnerGear
-                ? t('common.equippedOnGear', {
-                    gear: getClassName(lang, activeDetailOwnerGear),
-                  })
-                : t('gear.inCargo')
-              : undefined
-          }
-        >
-          {renderDetailContent()}
-        </BottomSheet>
-      </div>
+      <BottomSheet
+        open={
+          mobileDetailOpen &&
+          (Boolean(activeDetailInstance) || selection?.kind === 'slot')
+        }
+        onClose={() => {
+          setMobileDetailOpen(false);
+          setConfirmingUnequipSlot(null);
+          setConfirmingSellId(null);
+        }}
+        title={
+          activeDetailInstance
+            ? getItemInstanceName(lang, activeDetailInstance, true)
+            : selection?.kind === 'slot'
+            ? getSlotLabel(lang, selection.slot)
+            : t('gear.detailHeading')
+        }
+        subtitle={
+          activeDetailInstance
+            ? activeDetailOwnerGear
+              ? t('common.equippedOnGear', {
+                  gear: getClassName(lang, activeDetailOwnerGear),
+                })
+              : t('gear.inCargo')
+            : undefined
+        }
+      >
+        {renderDetailContent()}
+      </BottomSheet>
 
       {/* Auto-Equip Preview Modal */}
       <AutoEquipModal

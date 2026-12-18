@@ -52,6 +52,7 @@ import type {
   StarterEventMode,
 } from '../../types/game';
 import { getSupplyName } from '../SupplyLoadoutBar';
+import { AdminFieldHint } from './AdminFieldHint';
 
 interface StarterEventAdminBlockProps {
   adminConfig: AdminConfig;
@@ -352,22 +353,28 @@ export function StarterEventAdminBlock({
     <div className="space-y-3 min-w-0" data-testid="admin-starter-event-block">
       {/* Enable + Mode */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 min-w-0">
-        <label className="p-2.5 rounded border border-slate-800/90 bg-[#080C14] flex items-center justify-between gap-2 cursor-pointer">
-          <span className="text-xs font-semibold text-slate-200">
-            {t('admin.starterEvent.enabled')}
-          </span>
-          <input
-            type="checkbox"
-            data-testid="admin-starter-event-enabled"
-            checked={cfg.enabled}
-            onChange={(e) => {
-              const next = cloneStarterEventConfig(cfg);
-              next.enabled = e.target.checked;
-              commitConfig(next);
-            }}
-            className="w-4 h-4 accent-amber-400"
+        <div className="p-2.5 rounded border border-slate-800/90 bg-[#080C14] space-y-1.5 min-w-0">
+          <label className="flex items-center justify-between gap-2 cursor-pointer">
+            <span className="text-xs font-semibold text-slate-200">
+              {t('admin.starterEvent.enabled')}
+            </span>
+            <input
+              type="checkbox"
+              data-testid="admin-starter-event-enabled"
+              checked={cfg.enabled}
+              onChange={(e) => {
+                const next = cloneStarterEventConfig(cfg);
+                next.enabled = e.target.checked;
+                commitConfig(next);
+              }}
+              className="w-4 h-4 accent-amber-400"
+            />
+          </label>
+          <AdminFieldHint
+            testId="admin-hint-starter-event-enabled"
+            text={t('admin.hint.starter-event.enabled')}
           />
-        </label>
+        </div>
 
         <div className="p-2.5 rounded border border-slate-800/90 bg-[#080C14] space-y-1.5 min-w-0">
           <label className="block space-y-1">
@@ -555,6 +562,10 @@ export function StarterEventAdminBlock({
                   </option>
                 ))}
               </select>
+              <AdminFieldHint
+                testId="admin-hint-starter-event-menu-buff-kind"
+                text={t('admin.hint.starter-event.menuBuffKind')}
+              />
               <div className="flex items-center gap-1.5">
                 <select
                   data-testid="admin-starter-add-buff-tier"
@@ -585,6 +596,10 @@ export function StarterEventAdminBlock({
                   +
                 </button>
               </div>
+              <AdminFieldHint
+                testId="admin-hint-starter-event-menu-buff-tier"
+                text={t('admin.hint.starter-event.menuBuffTier')}
+              />
             </div>
 
             {/* Group 4: Vật tư */}
@@ -604,6 +619,10 @@ export function StarterEventAdminBlock({
                   </option>
                 ))}
               </select>
+              <AdminFieldHint
+                testId="admin-hint-starter-event-menu-supply"
+                text={t('admin.hint.starter-event.menuSupply')}
+              />
               <button
                 type="button"
                 data-testid="admin-starter-add-supply-confirm"
@@ -723,6 +742,10 @@ export function StarterEventAdminBlock({
                         {t('admin.starterEvent.typeSupply')}
                       </option>
                     </select>
+                    <AdminFieldHint
+                      testId={`admin-hint-starter-event-type-${idx}`}
+                      text={t('admin.hint.starter-event.entryType')}
+                    />
                   </label>
 
                   {/* Value / Target Picker */}
@@ -871,6 +894,10 @@ export function StarterEventAdminBlock({
                         </span>
                       </>
                     )}
+                    <AdminFieldHint
+                      testId={`admin-hint-starter-event-value-${idx}`}
+                      text={t('admin.hint.starter-event.entryValue')}
+                    />
                   </label>
 
                   {/* Qty (min 0) */}
@@ -891,6 +918,10 @@ export function StarterEventAdminBlock({
                         )
                       }
                       className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100"
+                    />
+                    <AdminFieldHint
+                      testId={`admin-hint-starter-event-qty-${idx}`}
+                      text={t('admin.hint.starter-event.entryQty')}
                     />
                     <span
                       data-testid={`admin-starter-event-qty-ex-${idx}`}

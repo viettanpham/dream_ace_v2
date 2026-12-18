@@ -5,17 +5,46 @@ import {
   IMM_CONTROL_ID,
   type StatusEffectEntry,
 } from '../data/statusEffects';
-import type {
-  ActiveStatusEffect,
-  AdminConfig,
-  BattleEvent,
-  CombatLogEntry,
-  CombatUnit,
-  FloatingPopup,
-  StatusEffectType,
+import {
+  BOSS_STUN_RESIST_ID,
+  getBossStunResistRule,
+  makeBossStunResistCdStatus,
+  sanitizeStunConfig,
+} from './stunConfig';
+import {
+  CLOAKED_SHIP_LOG_TOKEN,
+  type ActiveStatusEffect,
+  type AdminConfig,
+  type BattleEvent,
+  type CombatLogEntry,
+  type CombatSide,
+  type CombatUnit,
+  type FloatingPopup,
+  type StatusEffectType,
 } from '../types/game';
 
 export { getStatusKey };
+
+export function isUnitStealthedUnrevealed(
+  unit: Pick<CombatUnit, 'statuses' | 'revealedThisRound'>
+): boolean {
+  if (unit.revealedThisRound) return false;
+  return unit.statuses.some(
+    (s) =>
+      (getStatusKey(s) === 'stealth' || s.type === 'stealth') &&
+      s.turnsRemaining > 0
+  );
+}
+
+export function displayUnitName(
+  unit: Pick<CombatUnit, 'name' | 'side' | 'statuses' | 'revealedThisRound'>,
+  viewerSide: CombatSide = 'ally'
+): string {
+  if (unit.side !== viewerSide && isUnitStealthedUnrevealed(unit)) {
+    return CLOAKED_SHIP_LOG_TOKEN;
+  }
+  return unit.name;
+}
 
 export interface ApplyStatusLogContext {
   round: number;
@@ -37,12 +66,16 @@ export interface ApplyStatusOptions {
   engineType?: StatusEffectType;
   logContext?: ApplyStatusLogContext;
   onResist?: (entry: StatusEffectEntry) => void;
+  adminConfig?: Partial<AdminConfig>;
+  targetUnit?: Pick<CombatUnit, 'isBoss' | 'bossId' | 'archetype' | 'id'>;
 }
 
 export interface ApplyStatusResult {
   statuses: ActiveStatusEffect[];
   applied: boolean;
   resisted: boolean;
+  resistReason?: 'immunity' | 'boss_resist';
+  remainingStacks?: number;
   resistedEntry?: StatusEffectEntry;
   logEntry?: CombatLogEntry;
 }
@@ -177,6 +210,7 @@ export function applyStatusWithMeta(
   );
 
   // Control immunity applies ONLY to registry-only control effects (silence unchanged).
+  // IMM_CONTROL is checked BEFORE boss resist stacks so no stack is spent while immune.
   if (isRegistryOnly && reg?.controlType) {
     const hasControlImmunity = statuses.some(
       (s) => getStatusKey(s) === IMM_CONTROL_ID && s.turnsRemaining > 0
@@ -203,9 +237,70 @@ export function applyStatusWithMeta(
         statuses,
         applied: false,
         resisted: true,
+        resistReason: 'immunity',
         resistedEntry: reg,
         logEntry,
       };
+    }
+  }
+
+  // Boss "Kháng tê liệt" buff stacks resist CC02 (only when stun is enabled).
+  if (isRegistryOnly && reg?.id === 'CC02') {
+    const stunCfg = sanitizeStunConfig(opts?.adminConfig?.stun);
+    if (stunCfg.enabled) {
+      const bossBuff = statuses.find(
+        (s) => getStatusKey(s) === BOSS_STUN_RESIST_ID && (s.stacks ?? 1) > 0
+      );
+      if (bossBuff) {
+        opts?.onResist?.(reg);
+        const curStacks = Math.max(1, Math.floor(bossBuff.stacks ?? 1));
+        const nextStacks = curStacks - 1;
+        const withoutBossBuff = statuses.filter(
+          (s) => getStatusKey(s) !== BOSS_STUN_RESIST_ID
+        );
+        let nextStatuses: ActiveStatusEffect[];
+        if (nextStacks > 0) {
+          nextStatuses = [
+            ...withoutBossBuff,
+            { ...bossBuff, stacks: nextStacks },
+          ];
+        } else {
+          const rule = getBossStunResistRule(stunCfg, opts?.targetUnit);
+          nextStatuses =
+            rule.cooldownTurns > 0
+              ? [
+                  ...withoutBossBuff,
+                  makeBossStunResistCdStatus(rule.cooldownTurns),
+                ]
+              : withoutBossBuff;
+        }
+        const logEntry: CombatLogEntry | undefined = opts?.logContext
+          ? {
+              id: opts.logContext.nextId
+                ? opts.logContext.nextId('log')
+                : `log_res_boss_${opts.logContext.round}_${reg.id}_${nextStacks}`,
+              round: opts.logContext.round,
+              actorName: opts.logContext.targetName,
+              actorSide: opts.logContext.targetSide,
+              tag: 'STATUS',
+              templateKey: 'log.controlResisted',
+              params: {
+                target: opts.logContext.targetName,
+                registryId: reg.id,
+                remainingStacks: nextStacks,
+              },
+            }
+          : undefined;
+        return {
+          statuses: nextStatuses,
+          applied: false,
+          resisted: true,
+          resistReason: 'boss_resist',
+          remainingStacks: nextStacks,
+          resistedEntry: reg,
+          logEntry,
+        };
+      }
     }
   }
 
@@ -221,6 +316,53 @@ export function applyStatusWithMeta(
   }
 
   const withoutExisting = statuses.filter((s) => getStatusKey(s) !== key);
+
+  const doesNotStack =
+    !reg || (reg.maxStacks <= 1 && reg.stackRule !== 'add');
+  const existingHasFiniteMag =
+    typeof existing.magnitude === 'number' &&
+    Number.isFinite(existing.magnitude);
+  const incomingHasFiniteMag =
+    typeof incoming.magnitude === 'number' &&
+    Number.isFinite(incoming.magnitude);
+
+  if (
+    !incoming.isDebuff &&
+    doesNotStack &&
+    existingHasFiniteMag &&
+    incomingHasFiniteMag
+  ) {
+    const existingMag = Math.abs(existing.magnitude as number);
+    const incomingMag = Math.abs(incoming.magnitude as number);
+    if (incomingMag > existingMag) {
+      return {
+        statuses: [...withoutExisting, incoming],
+        applied: true,
+        resisted: false,
+      };
+    }
+    if (incomingMag === existingMag) {
+      return {
+        statuses: [
+          ...withoutExisting,
+          {
+            ...existing,
+            turnsRemaining: Math.max(
+              existing.turnsRemaining,
+              incoming.turnsRemaining
+            ),
+          },
+        ],
+        applied: true,
+        resisted: false,
+      };
+    }
+    return {
+      statuses,
+      applied: false,
+      resisted: false,
+    };
+  }
 
   if (isSameStatusSource(existing, incoming)) {
     // Same key + same source -> refresh duration and value
@@ -383,7 +525,10 @@ export function getTargetHealReceivedMult(
  * When any registry-only control effect (`controlType`) expires by duration, grants
  * `IMM_CONTROL` (neutral, 1 own turn). Legacy `silence` is untouched.
  */
-export function tickStatusDurations(statuses: ActiveStatusEffect[]): {
+export function tickStatusDurations(
+  statuses: ActiveStatusEffect[],
+  options?: { immunityTurnsAfter?: number }
+): {
   statuses: ActiveStatusEffect[];
   expiredRegistryControls: StatusEffectEntry[];
   expiredStatuses: ActiveStatusEffect[];
@@ -415,9 +560,15 @@ export function tickStatusDurations(statuses: ActiveStatusEffect[]): {
   if (expiredRegistryControls.length > 0) {
     const immEntry = getStatusEntry(IMM_CONTROL_ID);
     if (immEntry) {
-      nextStatuses = applyStatus(nextStatuses, immEntry, {
-        turns: immEntry.durationTurns,
-      });
+      const immTurns =
+        options?.immunityTurnsAfter !== undefined
+          ? Math.max(0, Math.floor(options.immunityTurnsAfter))
+          : immEntry.durationTurns;
+      if (immTurns > 0) {
+        nextStatuses = applyStatus(nextStatuses, immEntry, {
+          turns: immTurns,
+        });
+      }
     }
   }
 
@@ -515,15 +666,16 @@ export function processRegistryTickEffects(
             text: `SHD +${gain}`,
             tone: 'shield',
           });
+          const maskedName = displayUnitName(actor, 'ally');
           logs.push({
             id: nextId('log'),
             round,
-            actorName: actor.name,
+            actorName: maskedName,
             actorSide: actor.side,
             tag: 'SHIELD',
             templateKey: 'log.registryHotTick',
             params: {
-              target: actor.name,
+              target: maskedName,
               amount: gain,
               registryId: entry.id,
               resource: 'SHD',
@@ -544,15 +696,16 @@ export function processRegistryTickEffects(
             text: `+${gain} SP`,
             tone: 'buff',
           });
+          const maskedName = displayUnitName(actor, 'ally');
           logs.push({
             id: nextId('log'),
             round,
-            actorName: actor.name,
+            actorName: maskedName,
             actorSide: actor.side,
             tag: 'STATUS',
             templateKey: 'log.registryHotTick',
             params: {
-              target: actor.name,
+              target: maskedName,
               amount: gain,
               registryId: entry.id,
               resource: 'SP',
@@ -585,15 +738,16 @@ export function processRegistryTickEffects(
             text: `+${gain} HP`,
             tone: 'heal',
           });
+          const maskedName = displayUnitName(actor, 'ally');
           logs.push({
             id: nextId('log'),
             round,
-            actorName: actor.name,
+            actorName: maskedName,
             actorSide: actor.side,
             tag: 'HEAL',
             templateKey: 'log.registryHotTick',
             params: {
-              target: actor.name,
+              target: maskedName,
               amount: gain,
               registryId: entry.id,
               resource: 'HP',
@@ -621,15 +775,16 @@ export function processRegistryTickEffects(
             text: `-${actualDrain} SP`,
             tone: 'status',
           });
+          const maskedName = displayUnitName(actor, 'ally');
           logs.push({
             id: nextId('log'),
             round,
-            actorName: actor.name,
+            actorName: maskedName,
             actorSide: actor.side,
             tag: 'STATUS',
             templateKey: 'log.registryDotTick',
             params: {
-              target: actor.name,
+              target: maskedName,
               damage: actualDrain,
               registryId: entry.id,
               resource: 'SP',
@@ -652,15 +807,16 @@ export function processRegistryTickEffects(
             text: `-${actualDrain} SHD`,
             tone: 'status',
           });
+          const maskedName = displayUnitName(actor, 'ally');
           logs.push({
             id: nextId('log'),
             round,
-            actorName: actor.name,
+            actorName: maskedName,
             actorSide: actor.side,
             tag: 'STATUS',
             templateKey: 'log.registryDotTick',
             params: {
-              target: actor.name,
+              target: maskedName,
               damage: actualDrain,
               registryId: entry.id,
               resource: 'SHD',
@@ -696,6 +852,8 @@ export function processRegistryTickEffects(
             amount: dmgRes.shieldLost + dmgRes.hullDamage,
             shieldAbsorbed: dmgRes.shieldLost,
             hpDamage: dmgRes.hullDamage,
+            ...(st.sourceId ? { dotSourceId: st.sourceId } : {}),
+            ...(st.sourceSkillId ? { skillId: st.sourceSkillId } : {}),
             flags: { kill: killed },
           });
           popups.push({
@@ -704,15 +862,16 @@ export function processRegistryTickEffects(
             text: `-${rawDmg}`,
             tone: 'status',
           });
+          const maskedName = displayUnitName(actor, 'ally');
           logs.push({
             id: nextId('log'),
             round,
-            actorName: actor.name,
+            actorName: maskedName,
             actorSide: actor.side,
             tag: 'STATUS',
             templateKey: 'log.registryDotTick',
             params: {
-              target: actor.name,
+              target: maskedName,
               damage: rawDmg,
               registryId: entry.id,
               resource: 'HP',
@@ -730,14 +889,15 @@ export function processRegistryTickEffects(
             type: 'kill',
             flags: { kill: true },
           });
+          const maskedName = displayUnitName(actor, 'ally');
           logs.push({
             id: nextId('log'),
             round,
-            actorName: actor.name,
+            actorName: maskedName,
             actorSide: actor.side,
             tag: 'KO',
             templateKey: 'log.destroyed',
-            params: { target: actor.name, classId: actor.classId },
+            params: { target: maskedName, classId: actor.classId },
           });
           break;
         }

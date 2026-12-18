@@ -9,6 +9,7 @@ import {
   getStatShort,
   getStatusDisplayName,
   getStatusLabel,
+  resolveLogUnitName,
   translate,
 } from '../i18n';
 import type {
@@ -140,8 +141,12 @@ export interface LiveBattleProgress {
   enemyAlive: number;
   enemyTotal: number;
   allyDamageDealt: number;
+  allyDotDamage: number;
+  allyDotDamageUnattributed: number;
   allyDamageTaken: number;
   enemyDamageDealt: number;
+  enemyDotDamage: number;
+  enemyDotDamageUnattributed: number;
   enemyDamageTaken: number;
   topDamageDealers: UnitBattleStats[];
   topHealers: UnitBattleStats[];
@@ -254,7 +259,11 @@ export function isSystemOrKillLogEntry(entry: CombatLogEntry): boolean {
     entry.tag === 'KO' ||
     entry.templateKey === 'log.destroyed' ||
     entry.templateKey === 'log.battleStart' ||
+    entry.templateKey === 'log.baseDefenseBonus' ||
+    entry.templateKey === 'log.baseBuffs' ||
+    entry.templateKey === 'log.tangVien' ||
     entry.templateKey === 'log.activeEvent' ||
+    entry.templateKey === 'log.battleEventsApplied' ||
     entry.templateKey === 'log.sectorSupply' ||
     entry.templateKey === 'log.enragePhaseActivated' ||
     entry.templateKey === 'log.prestageConfirm' ||
@@ -267,6 +276,9 @@ export function isSystemOrKillLogEntry(entry: CombatLogEntry): boolean {
     entry.templateKey === 'log.baseSiegeDamaged' ||
     entry.templateKey === 'log.baseSiegeHpDamaged' ||
     entry.templateKey === 'log.baseSiegeCaptured' ||
+    entry.templateKey === 'log.capitalDefenseStart' ||
+    entry.templateKey === 'log.guardianOverlordMode' ||
+    entry.templateKey === 'log.guardianRewardSkipped' ||
     entry.templateKey === 'log.invalidTarget' ||
     entry.templateKey === 'log.autoRepeatStopped'
   );
@@ -446,11 +458,11 @@ export function parseStructuredCombatLogRow(
 
   const actorFromParams =
     typeof p.actor === 'string' && p.actor.trim().length > 0
-      ? p.actor
-      : entry.actorName || '';
+      ? resolveLogUnitName(lang, p.actor)
+      : resolveLogUnitName(lang, entry.actorName || '');
   const targetFromParams =
     typeof p.target === 'string' && p.target.trim().length > 0
-      ? p.target
+      ? resolveLogUnitName(lang, p.target)
       : null;
   const skillId =
     typeof p.skillId === 'string' && p.skillId.trim().length > 0
@@ -1406,9 +1418,17 @@ export function parseStructuredCombatLogRow(
         faction,
         units
       );
-      const sentence = isVi
-        ? `Kháng: ${statusLabel}`
-        : `Resisted: ${statusLabel}`;
+      const hasRemaining =
+        p.remainingStacks !== undefined && p.remainingStacks !== null;
+      const rem = hasRemaining ? Number(p.remainingStacks) : null;
+      const sentence =
+        rem !== null && Number.isFinite(rem)
+          ? isVi
+            ? `${subject} kháng ${statusLabel} (còn ${rem})`
+            : `${subject} resisted ${statusLabel} (${rem} left)`
+          : isVi
+          ? `Kháng: ${statusLabel}`
+          : `Resisted: ${statusLabel}`;
       return {
         id: entry.id,
         round,
@@ -1427,6 +1447,32 @@ export function parseStructuredCombatLogRow(
         isStrong: false,
         strongTone: null,
         ...subjectAvatar,
+      };
+    }
+
+    case 'log.bossStunResistRestored': {
+      const stacks = Number(p.stacks ?? 1);
+      const sentence = isVi
+        ? `${actorFromParams} hồi Kháng tê liệt x${stacks}`
+        : `${actorFromParams} restored Stun Resist x${stacks}`;
+      return {
+        id: entry.id,
+        round,
+        turnLabel,
+        faction,
+        actorName: actorFromParams,
+        autoBadge,
+        actionKind: 'buff',
+        actionLabel: isVi ? 'Kháng tê liệt' : 'Stun Resist',
+        targetName: null,
+        valueText: `x${stacks}`,
+        valueTone: 'buff',
+        fallbackText,
+        sentence,
+        spCost: null,
+        isStrong: false,
+        strongTone: null,
+        ...avatarMeta,
       };
     }
 
@@ -1518,6 +1564,32 @@ export function parseStructuredCombatLogRow(
       };
     }
 
+    case 'log.stunnedSkip': {
+      const sentence = isVi
+        ? `${actorFromParams} bị Tê liệt — mất lượt`
+        : `${actorFromParams} is Stunned — loses turn`;
+      const stunLabel = getStatusDisplayName(lang, 'registry_effect', 'CC02');
+      return {
+        id: entry.id,
+        round,
+        turnLabel,
+        faction,
+        actorName: actorFromParams,
+        autoBadge,
+        actionKind: 'debuff',
+        actionLabel: stunLabel,
+        targetName: null,
+        valueText: stunLabel,
+        valueTone: 'debuff',
+        fallbackText,
+        sentence,
+        spCost: null,
+        isStrong: false,
+        strongTone: null,
+        ...avatarMeta,
+      };
+    }
+
     case 'log.destroyed': {
       const classId = String(p.classId ?? 'striker') as MechClassId;
       const classLabel = getClassName(lang, classId);
@@ -1594,9 +1666,37 @@ export function parseStructuredCombatLogRow(
       };
     }
 
+    case 'log.capitalSkillCast': {
+      const dmgNum =
+        typeof entry.params.damage === 'number' ? entry.params.damage : null;
+      return {
+        id: entry.id,
+        round,
+        turnLabel,
+        faction,
+        actorName: entry.actorName || String(entry.params.capital ?? ''),
+        autoBadge,
+        actionKind: 'skill',
+        actionLabel: `[${String(entry.params.skill ?? '')}]`,
+        targetName: null,
+        valueText: dmgNum !== null ? `-${dmgNum.toLocaleString()}` : null,
+        valueTone: 'damage',
+        fallbackText,
+        sentence: fallbackText,
+        spCost: null,
+        isStrong: true,
+        strongTone: 'heavy',
+        ...avatarMeta,
+      };
+    }
     case 'log.battleStart':
+    case 'log.baseDefenseBonus':
+    case 'log.baseBuffs':
+    case 'log.tangVien':
     case 'log.defenderReinforcements':
+    case 'log.enemyThreat':
     case 'log.activeEvent':
+    case 'log.battleEventsApplied':
     case 'log.sectorSupply':
     case 'log.npcBuffCards':
     case 'log.enragePhaseActivated':
@@ -1611,6 +1711,9 @@ export function parseStructuredCombatLogRow(
     case 'log.baseSiegeDamaged':
     case 'log.baseSiegeHpDamaged':
     case 'log.baseSiegeCaptured':
+    case 'log.capitalDefenseStart':
+    case 'log.guardianOverlordMode':
+    case 'log.guardianRewardSkipped':
     case 'log.retreat':
     case 'log.wingmanChat':
     default: {
@@ -1621,8 +1724,13 @@ export function parseStructuredCombatLogRow(
         faction,
         actorName:
           entry.templateKey === 'log.battleStart' ||
+          entry.templateKey === 'log.baseDefenseBonus' ||
+          entry.templateKey === 'log.baseBuffs' ||
+          entry.templateKey === 'log.tangVien' ||
           entry.templateKey === 'log.defenderReinforcements' ||
+          entry.templateKey === 'log.enemyThreat' ||
           entry.templateKey === 'log.activeEvent' ||
+          entry.templateKey === 'log.battleEventsApplied' ||
           entry.templateKey === 'log.sectorSupply' ||
           entry.templateKey === 'log.enragePhaseActivated' ||
           entry.templateKey === 'log.prestageConfirm' ||
@@ -1635,7 +1743,9 @@ export function parseStructuredCombatLogRow(
           entry.templateKey === 'log.supplyDropLost' ||
           entry.templateKey === 'log.baseSiegeDamaged' ||
           entry.templateKey === 'log.baseSiegeHpDamaged' ||
-          entry.templateKey === 'log.baseSiegeCaptured'
+          entry.templateKey === 'log.baseSiegeCaptured' ||
+          entry.templateKey === 'log.capitalDefenseStart' ||
+          entry.templateKey === 'log.guardianRewardSkipped'
             ? translate(lang, 'log.actionSystem')
             : actorFromParams,
         autoBadge,
@@ -1724,8 +1834,12 @@ export function buildLiveBattleProgress(
     enemyAlive: stats.enemy.aliveCount,
     enemyTotal: stats.enemy.totalCount,
     allyDamageDealt: stats.ally.damageDealt,
+    allyDotDamage: stats.ally.dotDamage,
+    allyDotDamageUnattributed: stats.ally.dotDamageUnattributed,
     allyDamageTaken: stats.ally.damageTakenTotal,
     enemyDamageDealt: stats.enemy.damageDealt,
+    enemyDotDamage: stats.enemy.dotDamage,
+    enemyDotDamageUnattributed: stats.enemy.dotDamageUnattributed,
     enemyDamageTaken: stats.enemy.damageTakenTotal,
     topDamageDealers,
     topHealers,

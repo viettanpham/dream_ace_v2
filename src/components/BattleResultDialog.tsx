@@ -3,13 +3,19 @@ import { getMaxLevel } from '../data/balance';
 import { STAT_KEYS } from '../data/classes';
 import { RARITY_META } from '../data/items';
 import { getEffectiveItemStats } from '../engine/equipment';
+import { sanitizeBaseCaptureConfig } from '../engine/baseCapture';
 import {
   formatEventPercent,
   formatSignedEventNumber,
   getEventModifierTargetLabel,
 } from '../engine/events';
 import { isPirateIncidentId } from '../engine/pirates';
+import { sanitizeStarterSupportConfig } from '../engine/starterSupport';
+import { useGameStore } from '../store/useGameStore';
+import { parseBuffCardId } from '../data/buffCards';
+import { getVoucherById } from '../data/vouchers';
 import {
+  getBuffCardName,
   getClassName,
   getItemInstanceName,
   getRarityLabel,
@@ -42,6 +48,11 @@ export function BattleResultDialog({
   onReturnHangar,
   onNextSortie,
 }: BattleResultDialogProps) {
+  const adminConfig = useGameStore((s) => s.adminConfig);
+  const pilot = useGameStore((s) => s.pilot);
+  const starterSupportCfg = sanitizeStarterSupportConfig(
+    adminConfig?.starterSupport
+  );
   const outcomeTitle =
     summary.outcome === 'victory'
       ? t('summary.victory')
@@ -152,30 +163,88 @@ export function BattleResultDialog({
                 </div>
               )}
 
-              {summary.siegeResult && (
-                <div
-                  data-testid="battle-result-siege-line"
-                  className={`rounded border px-3.5 py-2 text-[13px] font-semibold font-mono-nums ${
-                    summary.siegeResult.captured
-                      ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300'
-                      : 'border-sky-500/40 bg-sky-500/10 text-sky-200'
-                  }`}
-                >
-                  {summary.siegeResult.captured
-                    ? t('summary.siegeCaptured')
-                    : summary.siegeResult.shieldBefore !==
-                        summary.siegeResult.shieldAfter
+              {summary.siegeResult && (() => {
+                const sr = summary.siegeResult;
+                if (sr.captured) {
+                  const captureCfg = sanitizeBaseCaptureConfig(
+                    adminConfig?.baseCapture
+                  );
+                  const takeoverActive =
+                    captureCfg.switchOn && captureCfg.takeover.switchOn;
+                  const hpPct = takeoverActive
+                    ? Math.round(captureCfg.takeover.startHpPct)
+                    : 100;
+                  const shieldPct = takeoverActive
+                    ? Math.round(captureCfg.takeover.startShieldPct)
+                    : 100;
+                  const sectorName = getSectorName(lang, sr.sectorId);
+                  const captureNews = [...(pilot.worldNews ?? [])]
+                    .reverse()
+                    .find(
+                      (n) => n.kind === 'capture' && n.sectorId === sr.sectorId
+                    );
+                  const locale = lang === 'vi' ? 'vi-VN' : 'en-US';
+                  const p = captureNews?.params;
+                  const buildingsPct = Number(
+                    p?.buildingsPct ?? captureCfg.lost.buildingsPct
+                  );
+                  const lostCr = Number(p?.lostCr ?? 0);
+                  const lostPop = Number(p?.lostPop ?? 0);
+                  const fundWpPct = Number(
+                    p?.fundWpPct ?? captureCfg.lost.fundWpPct
+                  );
+                  const wpPart =
+                    p?.wpLostAll || fundWpPct >= 100
+                      ? t('worldNews.captureWpAll')
+                      : t('worldNews.captureWpPct', { fundWpPct });
+
+                  return (
+                    <div
+                      data-testid="battle-result-siege-line"
+                      className="rounded border border-emerald-500/40 bg-emerald-500/10 px-3.5 py-2 text-[13px] text-emerald-300 space-y-1 min-w-0"
+                    >
+                      <div className="font-semibold font-mono-nums break-words">
+                        {t('summary.siegeCapturedTakeover', {
+                          sector: sectorName,
+                          hpPct,
+                          shieldPct,
+                        })}
+                      </div>
+                      {captureNews && (
+                        <div
+                          data-testid="battle-result-siege-loss-line"
+                          className="text-xs font-mono-nums text-emerald-200/90 break-words"
+                        >
+                          {t('summary.siegeCapturedLossLine', {
+                            buildingsPct,
+                            lostCr: lostCr.toLocaleString(locale),
+                            wpPart,
+                            lostPop: lostPop.toLocaleString(locale),
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  );
+                }
+
+                return (
+                  <div
+                    data-testid="battle-result-siege-line"
+                    className="rounded border border-sky-500/40 bg-sky-500/10 px-3.5 py-2 text-[13px] font-semibold font-mono-nums text-sky-200 break-words"
+                  >
+                    {sr.shieldBefore !== sr.shieldAfter
                       ? t('summary.siegeShieldLine', {
-                          shieldBefore: summary.siegeResult.shieldBefore,
-                          shieldAfter: summary.siegeResult.shieldAfter,
-                          hpAfter: summary.siegeResult.hpAfter,
+                          shieldBefore: sr.shieldBefore,
+                          shieldAfter: sr.shieldAfter,
+                          hpAfter: sr.hpAfter,
                         })
                       : t('summary.siegeHpLine', {
-                          hpBefore: summary.siegeResult.hpBefore,
-                          hpAfter: summary.siegeResult.hpAfter,
+                          hpBefore: sr.hpBefore,
+                          hpAfter: sr.hpAfter,
                         })}
-                </div>
-              )}
+                  </div>
+                );
+              })()}
             </div>
 
             {/* RIGHT column (desktop) / Middle-lower sections (phone): rewards, combat tally, drops */}
@@ -292,6 +361,52 @@ export function BattleResultDialog({
                           })}
                         </div>
                       )}
+                    </div>
+                  );
+                })()}
+
+                {summary.starterSupport && summary.starterSupport.total > 0 && (() => {
+                  const sup = summary.starterSupport;
+                  const locale = lang === 'en' ? 'en-US' : 'vi-VN';
+                  const fmt = (n: number) => Math.round(n).toLocaleString(locale);
+                  const ratioStr = String(
+                    Number(starterSupportCfg.lossHpRatio.toFixed(2))
+                  );
+                  const winPctNum = Number(
+                    (starterSupportCfg.winExpRatio * 100).toFixed(2)
+                  );
+                  const approxWinExp =
+                    starterSupportCfg.winExpRatio > 0
+                      ? Math.round(sup.winPart / starterSupportCfg.winExpRatio)
+                      : 0;
+                  const parts: string[] = [];
+                  if (sup.lossPart > 0) {
+                    parts.push(
+                      t('summary.starterSupportLossPart', {
+                        exp: fmt(sup.lossPart),
+                        hp: fmt(sup.hpLost),
+                        ratio: ratioStr,
+                      })
+                    );
+                  }
+                  if (sup.winPart > 0) {
+                    parts.push(
+                      t('summary.starterSupportWinPart', {
+                        exp: fmt(sup.winPart),
+                        winExp: fmt(approxWinExp),
+                        pct: winPctNum,
+                      })
+                    );
+                  }
+                  if (parts.length === 0) return null;
+                  return (
+                    <div
+                      data-testid="battle-result-starter-support"
+                      className="col-span-2 rounded border border-cyan-500/35 bg-cyan-500/10 px-2.5 py-1.5 text-[12px] font-mono-nums text-cyan-200"
+                    >
+                      {t('summary.starterSupportLine', {
+                        parts: parts.join(' · '),
+                      })}
                     </div>
                   );
                 })()}
@@ -457,6 +572,139 @@ export function BattleResultDialog({
                         : ''}
                     </div>
                   )}
+
+                {summary.outcome === 'victory' && summary.baseFund && (
+                  <div
+                    data-testid="battle-result-base-fund"
+                    className="col-span-2 rounded border border-cyan-500/35 bg-cyan-500/10 px-2.5 py-1.5 text-[12px] font-mono-nums text-cyan-200 break-words"
+                  >
+                    {summary.baseFund.sectorId
+                      ? t('summary.baseFundLine', {
+                          base: getSectorName(lang, summary.baseFund.sectorId),
+                          cr: Math.max(
+                            0,
+                            Math.round(summary.baseFund.cr)
+                          ).toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-US'),
+                          wp: Math.max(
+                            0,
+                            Math.round(summary.baseFund.wp)
+                          ).toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-US'),
+                          taxCr: Math.max(
+                            0,
+                            Math.round(summary.baseFund.taxCr)
+                          ).toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-US'),
+                          taxWp: Math.max(
+                            0,
+                            Math.round(summary.baseFund.taxWp)
+                          ).toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-US'),
+                        })
+                      : t('summary.baseFundNationOnlyLine', {
+                          cr: Math.max(
+                            0,
+                            Math.round(summary.baseFund.taxCr)
+                          ).toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-US'),
+                          wp: Math.max(
+                            0,
+                            Math.round(summary.baseFund.taxWp)
+                          ).toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-US'),
+                        })}
+                    {summary.baseFund.capped
+                      ? t('summary.baseFundCappedSuffix')
+                      : ''}
+                  </div>
+                )}
+
+                {summary.guardianKill && (() => {
+                  const gk = summary.guardianKill;
+                  const numLoc = lang === 'vi' ? 'vi-VN' : 'en-US';
+                  const parsedExp = gk.expCardId
+                    ? parseBuffCardId(gk.expCardId)
+                    : null;
+                  const expLabel = parsedExp
+                    ? getBuffCardName(lang, parsedExp.kind, parsedExp.tier)
+                    : t('guardian.result.rewardExpCard');
+                  const creditVoucher = gk.creditVoucherId
+                    ? getVoucherById(gk.creditVoucherId, adminConfig)
+                    : undefined;
+                  const creditLabel = creditVoucher
+                    ? `${t('guardian.result.rewardCreditCard')} (${creditVoucher.value.toLocaleString(numLoc)} CR)`
+                    : t('guardian.result.rewardCreditCard');
+                  const rows: Array<{ key: string; label: string; amount: string }> = [];
+                  if (gk.cr > 0) {
+                    rows.push({
+                      key: 'cr',
+                      label: t('guardian.result.rewardCr'),
+                      amount: `+${gk.cr.toLocaleString(numLoc)} CR`,
+                    });
+                  }
+                  if (gk.wp > 0) {
+                    rows.push({
+                      key: 'wp',
+                      label: t('guardian.result.rewardWp'),
+                      amount: `+${gk.wp.toLocaleString(numLoc)} WP`,
+                    });
+                  }
+                  if (gk.expCards > 0) {
+                    rows.push({
+                      key: 'expCards',
+                      label: expLabel,
+                      amount: `×${gk.expCards.toLocaleString(numLoc)}`,
+                    });
+                  }
+                  if (gk.creditCards > 0) {
+                    rows.push({
+                      key: 'creditCards',
+                      label: creditLabel,
+                      amount: `×${gk.creditCards.toLocaleString(numLoc)}`,
+                    });
+                  }
+                  if (gk.skillChestsActive > 0) {
+                    rows.push({
+                      key: 'skillChestsActive',
+                      label: t('guardian.result.rewardSkillChestActive'),
+                      amount: `×${gk.skillChestsActive.toLocaleString(numLoc)}`,
+                    });
+                  }
+                  if (gk.skillChestsPassive > 0) {
+                    rows.push({
+                      key: 'skillChestsPassive',
+                      label: t('guardian.result.rewardSkillChestPassive'),
+                      amount: `×${gk.skillChestsPassive.toLocaleString(numLoc)}`,
+                    });
+                  }
+                  return (
+                    <div
+                      data-testid="battle-result-guardian-reward"
+                      className="col-span-2 rounded border border-amber-400/50 bg-amber-500/10 p-2.5 sm:p-3 space-y-1.5 min-w-0"
+                    >
+                      <div className="text-[13px] font-bold text-amber-200 break-words">
+                        {t('guardian.result.killTitle', { name: gk.guardianName })}
+                      </div>
+                      {rows.length > 0 && (
+                        <ul className="space-y-1 text-[12px] font-mono-nums">
+                          {rows.map((r) => (
+                            <li
+                              key={r.key}
+                              className="flex items-center justify-between gap-2 text-slate-100"
+                            >
+                              <span className="truncate text-slate-300">{r.label}</span>
+                              <span className="font-semibold text-amber-300 whitespace-nowrap shrink-0">
+                                {r.amount}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                      {gk.skippedNames && gk.skippedNames.length > 0 && (
+                        <div className="text-[11px] text-slate-400 break-words">
+                          {t('guardian.result.rewardSkippedNote', {
+                            items: gk.skippedNames.join(', '),
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
 
                 <div className="rounded border border-slate-800 bg-[#090D14] p-2.5 sm:p-3">
                   <div className="text-[12px] text-slate-400">

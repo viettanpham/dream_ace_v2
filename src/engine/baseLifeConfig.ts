@@ -1,0 +1,1075 @@
+import {
+  cloneBaseBuildingCatalog,
+  clonePrebuiltByTier,
+  DEFAULT_BASE_BUILDINGS,
+  DEFAULT_PREBUILT_BY_TIER,
+  sanitizeBaseBuildingCatalog,
+  sanitizePrebuiltByTier,
+} from '../data/baseBuildings';
+import {
+  cloneBaseTraitsTable,
+  DEFAULT_BASE_TRAITS,
+  sanitizeBaseTraitsTable,
+} from '../data/baseTraits';
+import type {
+  BaseLifeBuildingsConfig,
+  BaseLifeCapitalScaleConfig,
+  BaseLifeChiVienConfig,
+  BaseLifeClashesConfig,
+  BaseLifeConfig,
+  BaseLifeEconomyConfig,
+  BaseLifeGarrisonConfig,
+  BaseLifePopSituationKey,
+  BaseLifePopSituationRow,
+  BaseLifePopulationConfig,
+  BaseLifeSecurityBand,
+  BaseLifeSecurityBandKey,
+  BaseLifeSecurityConfig,
+  BaseLifeSecurityJumpsConfig,
+  BaseLifeSecurityV2Config,
+  BaseLifeSupplyConfig,
+  BaseLifeSwitchesConfig,
+  BaseLifeTierConfig,
+  BaseLifeTraitsConfig,
+  BaseType,
+} from '../types/game';
+
+export const DEFAULT_BASE_LIFE_SECURITY_V2: BaseLifeSecurityV2Config = {
+  baseline1Hop: 20000,
+  baseline2Hop: 30000,
+  baseline3PlusHop: 40000,
+  perStationedGear: 100,
+  perPatrolSortie: 500,
+  perPirateSortie: 1500,
+  perWin: 2000,
+  perRaided: 8000,
+  perLost: 5000,
+  perAdjacentEnemy: 3000,
+  perPirateUnanswered: 5000,
+  carryPct: 50,
+};
+
+export const LEGACY_SECURITY_BAND_LABELS: Readonly<
+  Record<string, { labelVi: string; labelEn: string }>
+> = {
+  binh_thuong: { labelVi: 'Bình thường', labelEn: 'Normal' },
+  nguy_co_thap: { labelVi: 'Nguy cơ thấp', labelEn: 'Low Risk' },
+  nguy_co_cao: { labelVi: 'Nguy cơ cao', labelEn: 'High Risk' },
+  cang_thang_cao: { labelVi: 'Căng thẳng cao', labelEn: 'High Tension' },
+  bi_de_doa: { labelVi: 'Bị đe doạ', labelEn: 'Threatened' },
+};
+
+const V2_BAND_KEYS: ReadonlySet<BaseLifeSecurityBandKey> = new Set([
+  'rat_an_toan',
+  'an_toan',
+  'trung_binh',
+  'nguy_hiem',
+  'nguy_hiem_cao',
+]);
+
+const VALID_BAND_KEYS: ReadonlySet<BaseLifeSecurityBandKey> = new Set([
+  'rat_an_toan',
+  'an_toan',
+  'trung_binh',
+  'nguy_hiem',
+  'nguy_hiem_cao',
+  'binh_thuong',
+  'nguy_co_thap',
+  'nguy_co_cao',
+  'cang_thang_cao',
+  'bi_de_doa',
+]);
+
+import { ALL_BASE_TYPES } from './baseTypes';
+
+const BASE_TYPES: readonly BaseType[] = ALL_BASE_TYPES;
+
+export const LEGACY_TIER_POP_CAPS = [
+  2000, 5000, 12000, 25000, 60000,
+] as const;
+
+export function getTierPopCap(
+  cfg: Pick<BaseLifeConfig, 'population'>,
+  tierRow: Pick<BaseLifeTierConfig, 'popCap'> | undefined
+): number {
+  const rawCap = Math.max(0, tierRow?.popCap ?? 0);
+  const rawMult = cfg.population?.baseRatiosPopulationMultiple;
+  const mult =
+    typeof rawMult === 'number' && Number.isFinite(rawMult) && rawMult > 0
+      ? Math.min(999_999_999, rawMult)
+      : 1;
+  return Math.max(0, Math.round(rawCap * mult));
+}
+
+export const DEFAULT_BASE_LIFE_CONFIG: BaseLifeConfig = {
+  switches: {
+    life: true,
+    security: true,
+    clashes: true,
+    garrison: true,
+    chiVien: true,
+    economy: true,
+    buildings: true,
+    missions: true,
+    traits: true,
+  },
+  updateEveryDays: 1,
+  maxCatchUpDays: 30,
+  newsSize: 100,
+  tiers: [
+    {
+      nameVi: 'Tiền đồn',
+      nameEn: 'Outpost',
+      slots: 2,
+      garrisonStart: 2,
+      garrisonCap: 4,
+      popCap: 100000,
+      incomeMultPct: 80,
+      siegeHpMultPct: 80,
+    },
+    {
+      nameVi: 'Trạm',
+      nameEn: 'Station',
+      slots: 3,
+      garrisonStart: 4,
+      garrisonCap: 6,
+      popCap: 1000000,
+      incomeMultPct: 100,
+      siegeHpMultPct: 100,
+    },
+    {
+      nameVi: 'Căn cứ',
+      nameEn: 'Base',
+      slots: 4,
+      garrisonStart: 6,
+      garrisonCap: 8,
+      popCap: 3000000,
+      incomeMultPct: 120,
+      siegeHpMultPct: 120,
+    },
+    {
+      nameVi: 'Pháo đài',
+      nameEn: 'Fortress',
+      slots: 6,
+      garrisonStart: 8,
+      garrisonCap: 10,
+      popCap: 10000000,
+      incomeMultPct: 140,
+      siegeHpMultPct: 150,
+    },
+    {
+      nameVi: 'Thủ đô',
+      nameEn: 'Capital',
+      slots: 8,
+      garrisonStart: 10,
+      garrisonCap: 12,
+      popCap: 100000000,
+      incomeMultPct: 200,
+      siegeHpMultPct: 200,
+    },
+  ],
+  startTierByType: {
+    outpost: 1,
+    relay: 1,
+    colony: 2,
+    shipyard: 3,
+    fortress: 4,
+    capital: 5,
+    logistics_hub: 1,
+    transit_station: 1,
+    mining_station: 1,
+    research_station: 1,
+    habitat_station: 1,
+    hightech_station: 1,
+    trade_station: 1,
+    gate_station: 1,
+    fire_platform: 1,
+    medical_station: 1,
+  },
+  population: {
+    birthPctPerMonth: 9,
+    deathPctPerMonth: 3,
+    migrationPctPerMonth: 12,
+    raidLossPct: 3,
+    crewPerGear: 50,
+    startPopPct: 50,
+    baseRatiosPopulationMultiple: 1,
+    migrationScalesWithPop: true,
+    lowSupplyBelow: 20,
+    situation: [
+      {
+        key: 'very_safe',
+        labelVi: 'Rất an toàn / An toàn',
+        labelEn: 'Very Safe / Safe',
+        birthMult: 1.2,
+        deathMult: 1,
+      },
+      {
+        key: 'normal',
+        labelVi: 'Bình thường / Nguy cơ thấp',
+        labelEn: 'Normal / Low Risk',
+        birthMult: 1,
+        deathMult: 1,
+      },
+      {
+        key: 'danger',
+        labelVi: 'Nguy cơ cao trở lên',
+        labelEn: 'High Risk & Worse',
+        birthMult: 0.7,
+        deathMult: 1.5,
+      },
+      {
+        key: 'under_attack',
+        labelVi: 'Đang bị tấn công',
+        labelEn: 'Under Attack',
+        birthMult: 0.5,
+        deathMult: 3,
+      },
+      {
+        key: 'low_supply',
+        labelVi: 'Thiếu tiếp tế',
+        labelEn: 'Low Supply',
+        birthMult: 1,
+        deathMult: 1.5,
+      },
+    ],
+  },
+  security: {
+    v2Enabled: true,
+    bandsV2Applied: true,
+    v2: { ...DEFAULT_BASE_LIFE_SECURITY_V2 },
+    bands: [
+      {
+        key: 'rat_an_toan',
+        labelVi: 'Rất an toàn',
+        labelEn: 'Very Safe',
+        min: 0,
+        colorHex: '#34d399',
+        allyShips: 2,
+        enemyShipPct: -20,
+        enemyGear: 0,
+      },
+      {
+        key: 'an_toan',
+        labelVi: 'An toàn',
+        labelEn: 'Safe',
+        min: 20,
+        colorHex: '#4ade80',
+        allyShips: 1,
+        enemyShipPct: -10,
+        enemyGear: 0,
+      },
+      {
+        key: 'trung_binh',
+        labelVi: 'Trung bình',
+        labelEn: 'Moderate',
+        min: 40,
+        colorHex: '#facc15',
+        allyShips: 0,
+        enemyShipPct: 0,
+        enemyGear: 0,
+      },
+      {
+        key: 'nguy_hiem',
+        labelVi: 'Nguy hiểm',
+        labelEn: 'Dangerous',
+        min: 60,
+        colorHex: '#fb923c',
+        allyShips: 0,
+        enemyShipPct: 25,
+        enemyGear: 0,
+      },
+      {
+        key: 'nguy_hiem_cao',
+        labelVi: 'Nguy hiểm cao',
+        labelEn: 'High Danger',
+        min: 80,
+        colorHex: '#ef4444',
+        allyShips: 0,
+        enemyShipPct: 50,
+        enemyGear: 1,
+      },
+    ],
+    enemyCapitalLabelVi: 'Cực kỳ nguy hiểm',
+    enemyCapitalLabelEn: 'Extremely Dangerous',
+    ourCapitalScore: 5,
+    perHostileNeighbour: 3,
+    strongNeighbourMult: 2,
+    calmPerGarrisonGear: 0.5,
+    supplyGoodAt: 70,
+    supplyGoodCalm: 2,
+    supplyBadBelow: 30,
+    supplyBadStress: 3,
+    jumps: {
+      lostBattle: 15,
+      unansweredRaid: 20,
+      wonDefend: -20,
+      patrolWin: -15,
+      supplyDelivered: -10,
+      skirmishWon: -8,
+      skirmishLost: 10,
+    },
+  },
+  clashes: {
+    minBandKey: 'trung_binh',
+    clashChanceAtMaxPct: 60,
+    raidBandKey: 'nguy_hiem',
+    raidRatioPct: 25,
+    raidMin: 1,
+    raidMax: 8,
+    musterDays: 2,
+    skirmishesPerUpdate: 12,
+    skirmishSiegeShieldDmg: 100,
+    skirmishSiegeHpDmg: 0,
+  },
+  garrison: {
+    upkeepPerGearMonth: 200,
+    recruitCost: 1500,
+    autoRefill: true,
+    refillEveryDays: 5,
+    repairFee: 400,
+    repairDays: 3,
+    joinDefendMax: 4,
+    supportPerBarracksLevel: 2,
+    supportHireCost: 1000,
+    supportUpkeepMonth: 150,
+    marchDaysPerHop: 3,
+  },
+  chiVien: {
+    sendPct: 30,
+    keepPct: 50,
+    baseChancePct: 70,
+    perExtraHopPct: 15,
+    perDangerBandPct: 10,
+    relayBonusPct: 15,
+    capitalHops: 2,
+  },
+  supply: {
+    start: 70,
+    decayPerDay: 2,
+    decayUnderAttackPerDay: 5,
+    buyCostPer10: 300,
+    deliveredAmount: 40,
+    passiveLevel: 40,
+    passiveRefillPerDay: 2,
+  },
+  economy: {
+    splitBasePct: 70,
+    splitNationPct: 25,
+    splitCommanderPct: 5,
+    subsidyCapPerMonth: 2000,
+  },
+  buildings: {
+    baseBuildDays: 30,
+    discountFirstN: 2,
+    discountPct: 50,
+    staffPerLevel: 200,
+    catalog: cloneBaseBuildingCatalog(DEFAULT_BASE_BUILDINGS),
+    prebuiltByTier: clonePrebuiltByTier(DEFAULT_PREBUILT_BY_TIER),
+  },
+  traits: {
+    maxPerBase: 2,
+    chanceNonePct: 30,
+    table: cloneBaseTraitsTable(DEFAULT_BASE_TRAITS),
+  },
+  capitalScale: {
+    enabled: true,
+    slotMult: 10,
+    slotMax: 1000,
+    gearMult: 100_000,
+    buildingCapacityMult: 10_000,
+    storageCap: 100_000_000_000,
+    popCap: 100_000_000_000,
+    mkBelowMax: 1,
+  },
+};
+
+export const DEFAULT_BASE_LIFE_CAPITAL_SCALE: BaseLifeCapitalScaleConfig = {
+  enabled: true,
+  slotMult: 10,
+  slotMax: 1000,
+  gearMult: 100_000,
+  buildingCapacityMult: 10_000,
+  storageCap: 100_000_000_000,
+  popCap: 100_000_000_000,
+  mkBelowMax: 1,
+};
+
+export function sanitizeCapitalScaleConfig(
+  raw?: unknown
+): BaseLifeCapitalScaleConfig {
+  const def = DEFAULT_BASE_LIFE_CAPITAL_SCALE;
+  if (!raw || typeof raw !== 'object') {
+    return { ...def };
+  }
+  const r = raw as Partial<BaseLifeCapitalScaleConfig>;
+  const nonNeg = (val: unknown, fallback: number): number => {
+    const n = typeof val === 'number' ? val : Number(val);
+    if (!Number.isFinite(n)) return fallback;
+    return Math.max(0, Math.round(n));
+  };
+  const nonNegFloat = (val: unknown, fallback: number): number => {
+    const n = typeof val === 'number' ? val : Number(val);
+    if (!Number.isFinite(n)) return fallback;
+    return Math.max(0, n);
+  };
+  return {
+    enabled: typeof r.enabled === 'boolean' ? r.enabled : def.enabled,
+    slotMult: nonNegFloat(r.slotMult, def.slotMult),
+    slotMax: nonNeg(r.slotMax, def.slotMax),
+    gearMult: nonNegFloat(r.gearMult, def.gearMult),
+    buildingCapacityMult: nonNegFloat(
+      r.buildingCapacityMult,
+      def.buildingCapacityMult
+    ),
+    storageCap: nonNeg(r.storageCap, def.storageCap),
+    popCap: nonNeg(r.popCap, def.popCap),
+    mkBelowMax: nonNeg(r.mkBelowMax, def.mkBelowMax),
+  };
+}
+
+export function cloneBaseLifeConfig(
+  cfg: BaseLifeConfig = DEFAULT_BASE_LIFE_CONFIG
+): BaseLifeConfig {
+  return {
+    switches: { ...cfg.switches },
+    updateEveryDays: cfg.updateEveryDays,
+    maxCatchUpDays: cfg.maxCatchUpDays,
+    newsSize: cfg.newsSize,
+    tiers: cfg.tiers.map((t) => ({ ...t })),
+    startTierByType: { ...cfg.startTierByType },
+    population: { ...cfg.population },
+    security: {
+      ...cfg.security,
+      v2: {
+        ...DEFAULT_BASE_LIFE_SECURITY_V2,
+        ...(cfg.security.v2 ?? {}),
+      },
+      bands: cfg.security.bands.map((b) => ({ ...b })),
+      jumps: { ...cfg.security.jumps },
+    },
+    clashes: { ...cfg.clashes },
+    garrison: { ...cfg.garrison },
+    chiVien: { ...cfg.chiVien },
+    supply: { ...cfg.supply },
+    economy: { ...cfg.economy },
+    buildings: {
+      ...cfg.buildings,
+      catalog: cloneBaseBuildingCatalog(cfg.buildings.catalog),
+      prebuiltByTier: clonePrebuiltByTier(cfg.buildings.prebuiltByTier),
+    },
+    traits: {
+      ...cfg.traits,
+      table: cloneBaseTraitsTable(cfg.traits.table),
+    },
+    capitalScale: sanitizeCapitalScaleConfig(cfg.capitalScale),
+  };
+}
+
+function clampInt(raw: unknown, fallback: number, min: number, max?: number): number {
+  const n = typeof raw === 'number' ? raw : Number(raw);
+  if (!Number.isFinite(n)) return fallback;
+  const rounded = Math.round(n);
+  if (rounded < min) return min;
+  if (max !== undefined && rounded > max) return max;
+  return rounded;
+}
+
+function clampFloat(raw: unknown, fallback: number, min: number, max?: number): number {
+  const n = typeof raw === 'number' ? raw : Number(raw);
+  if (!Number.isFinite(n)) return fallback;
+  if (n < min) return min;
+  if (max !== undefined && n > max) return max;
+  return n;
+}
+
+function cleanString(raw: unknown, fallback: string): string {
+  return typeof raw === 'string' && raw.trim().length > 0 ? raw.trim() : fallback;
+}
+
+function sanitizeHexColor(raw: unknown, fallback: string): string {
+  if (typeof raw === 'string' && /^#[0-9a-fA-F]{6}$/.test(raw.trim())) {
+    return raw.trim();
+  }
+  return fallback;
+}
+
+function sanitizeTierRow(
+  raw: unknown,
+  def: BaseLifeTierConfig,
+  tierIdx: number
+): BaseLifeTierConfig {
+  const r = raw && typeof raw === 'object' ? (raw as Partial<BaseLifeTierConfig>) : {};
+  const legacyCap = LEGACY_TIER_POP_CAPS[tierIdx];
+  const rawPopCap =
+    typeof r.popCap === 'number' &&
+    Number.isFinite(r.popCap) &&
+    legacyCap !== undefined &&
+    Math.round(r.popCap) === legacyCap
+      ? def.popCap
+      : clampInt(r.popCap, def.popCap, 0);
+  return {
+    nameVi: cleanString(r.nameVi, def.nameVi),
+    nameEn: cleanString(r.nameEn, def.nameEn),
+    slots: clampInt(r.slots, def.slots, 0),
+    garrisonStart: clampInt(r.garrisonStart, def.garrisonStart, 0),
+    garrisonCap: clampInt(r.garrisonCap, def.garrisonCap, 0),
+    popCap: rawPopCap,
+    incomeMultPct: clampInt(r.incomeMultPct, def.incomeMultPct, 0),
+    siegeHpMultPct: clampInt(r.siegeHpMultPct, def.siegeHpMultPct, 0),
+  };
+}
+
+function sanitizeTiers(raw: unknown): BaseLifeTierConfig[] {
+  const defaults = DEFAULT_BASE_LIFE_CONFIG.tiers;
+  if (!Array.isArray(raw)) {
+    return defaults.map((t) => ({ ...t }));
+  }
+  return defaults.map((def, idx) => sanitizeTierRow(raw[idx], def, idx));
+}
+
+function sanitizeSecurityBand(
+  raw: unknown,
+  def: BaseLifeSecurityBand
+): BaseLifeSecurityBand {
+  const r = raw && typeof raw === 'object' ? (raw as Partial<BaseLifeSecurityBand>) : {};
+  const key =
+    typeof r.key === 'string' && VALID_BAND_KEYS.has(r.key as BaseLifeSecurityBandKey)
+      ? (r.key as BaseLifeSecurityBandKey)
+      : def.key;
+  return {
+    key,
+    labelVi: cleanString(r.labelVi, def.labelVi),
+    labelEn: cleanString(r.labelEn, def.labelEn),
+    min: clampInt(r.min, def.min, 0, 100),
+    colorHex: sanitizeHexColor(r.colorHex, def.colorHex),
+    allyShips: clampInt(r.allyShips, def.allyShips, 0, 999999999),
+    enemyShipPct: clampInt(r.enemyShipPct, def.enemyShipPct, -100, 100),
+    enemyGear: clampInt(r.enemyGear, def.enemyGear, 0, 1),
+  };
+}
+
+function sanitizeSecurityBands(raw: unknown): BaseLifeSecurityBand[] {
+  const defaults = DEFAULT_BASE_LIFE_CONFIG.security.bands;
+  if (!Array.isArray(raw) || raw.length === 0) {
+    return defaults.map((b) => ({ ...b }));
+  }
+  const byKey = new Map<BaseLifeSecurityBandKey, unknown>();
+  for (const item of raw) {
+    if (item && typeof item === 'object') {
+      const k = (item as Partial<BaseLifeSecurityBand>).key;
+      if (typeof k === 'string' && VALID_BAND_KEYS.has(k as BaseLifeSecurityBandKey) && !byKey.has(k as BaseLifeSecurityBandKey)) {
+        byKey.set(k as BaseLifeSecurityBandKey, item);
+      }
+    }
+  }
+  const bands = defaults.map((def, idx) => {
+    const matched = byKey.get(def.key) ?? raw[idx];
+    const sanitized = sanitizeSecurityBand(matched, def);
+    return { ...sanitized, key: def.key };
+  });
+  const sorted = bands.sort((a, b) => a.min - b.min);
+  const lastIdx = sorted.length - 1;
+  return sorted.map((b, idx) => ({
+    ...b,
+    enemyGear: idx === lastIdx ? 1 : 0,
+  }));
+}
+
+function mapLegacyClashBandKey(
+  key: BaseLifeSecurityBandKey,
+  role: 'min' | 'raid'
+): BaseLifeSecurityBandKey {
+  if (V2_BAND_KEYS.has(key)) return key;
+  if (key === 'binh_thuong' || key === 'nguy_co_thap') return 'trung_binh';
+  if (key === 'nguy_co_cao' || key === 'cang_thang_cao' || key === 'bi_de_doa') {
+    return 'nguy_hiem';
+  }
+  return role === 'min' ? 'trung_binh' : 'nguy_hiem';
+}
+
+function sanitizeSecurityV2(raw: unknown): BaseLifeSecurityV2Config {
+  const def = DEFAULT_BASE_LIFE_SECURITY_V2;
+  const r =
+    raw && typeof raw === 'object'
+      ? (raw as Partial<BaseLifeSecurityV2Config>)
+      : {};
+  return {
+    baseline1Hop: clampInt(r.baseline1Hop, def.baseline1Hop, 0, 999999999),
+    baseline2Hop: clampInt(r.baseline2Hop, def.baseline2Hop, 0, 999999999),
+    baseline3PlusHop: clampInt(r.baseline3PlusHop, def.baseline3PlusHop, 0, 999999999),
+    perStationedGear: clampInt(r.perStationedGear, def.perStationedGear, 0, 999999999),
+    perPatrolSortie: clampInt(r.perPatrolSortie, def.perPatrolSortie, 0, 999999999),
+    perPirateSortie: clampInt(r.perPirateSortie, def.perPirateSortie, 0, 999999999),
+    perWin: clampInt(r.perWin, def.perWin, 0, 999999999),
+    perRaided: clampInt(r.perRaided, def.perRaided, 0, 999999999),
+    perLost: clampInt(r.perLost, def.perLost, 0, 999999999),
+    perAdjacentEnemy: clampInt(r.perAdjacentEnemy, def.perAdjacentEnemy, 0, 999999999),
+    perPirateUnanswered: clampInt(
+      r.perPirateUnanswered,
+      def.perPirateUnanswered,
+      0,
+      999999999
+    ),
+    carryPct: clampInt(r.carryPct, def.carryPct, 0, 100),
+  };
+}
+
+function sanitizeBandKey(
+  raw: unknown,
+  fallback: BaseLifeSecurityBandKey
+): BaseLifeSecurityBandKey {
+  return typeof raw === 'string' && VALID_BAND_KEYS.has(raw as BaseLifeSecurityBandKey)
+    ? (raw as BaseLifeSecurityBandKey)
+    : fallback;
+}
+
+function sanitizeEconomy(raw: unknown): BaseLifeEconomyConfig {
+  const def = DEFAULT_BASE_LIFE_CONFIG.economy;
+  const r = raw && typeof raw === 'object' ? (raw as Partial<BaseLifeEconomyConfig>) : {};
+  let splitBasePct = clampInt(r.splitBasePct, def.splitBasePct, 0, 100);
+  let splitNationPct = clampInt(r.splitNationPct, def.splitNationPct, 0, 100);
+  if (splitBasePct + splitNationPct > 100) {
+    const total = splitBasePct + splitNationPct;
+    splitBasePct = Math.round((splitBasePct * 100) / total);
+    splitNationPct = 100 - splitBasePct;
+  }
+  const splitCommanderPct = Math.max(0, 100 - splitBasePct - splitNationPct);
+  return {
+    splitBasePct,
+    splitNationPct,
+    splitCommanderPct,
+    subsidyCapPerMonth: clampInt(r.subsidyCapPerMonth, def.subsidyCapPerMonth, 0),
+  };
+}
+
+export function sanitizeBaseLifeConfig(raw?: unknown): BaseLifeConfig {
+  if (!raw || typeof raw !== 'object') {
+    return cloneBaseLifeConfig(DEFAULT_BASE_LIFE_CONFIG);
+  }
+  const obj = raw as Partial<BaseLifeConfig>;
+  const def = DEFAULT_BASE_LIFE_CONFIG;
+
+  const rawSwitches =
+    obj.switches && typeof obj.switches === 'object'
+      ? (obj.switches as Partial<BaseLifeSwitchesConfig>)
+      : {};
+  const switches: BaseLifeSwitchesConfig = {
+    life:
+      typeof rawSwitches.life === 'boolean'
+        ? rawSwitches.life
+        : def.switches.life,
+    security:
+      typeof rawSwitches.security === 'boolean'
+        ? rawSwitches.security
+        : def.switches.security,
+    clashes:
+      typeof rawSwitches.clashes === 'boolean'
+        ? rawSwitches.clashes
+        : def.switches.clashes,
+    garrison:
+      typeof rawSwitches.garrison === 'boolean'
+        ? rawSwitches.garrison
+        : def.switches.garrison,
+    chiVien:
+      typeof rawSwitches.chiVien === 'boolean'
+        ? rawSwitches.chiVien
+        : def.switches.chiVien,
+    economy:
+      typeof rawSwitches.economy === 'boolean'
+        ? rawSwitches.economy
+        : def.switches.economy,
+    buildings:
+      typeof rawSwitches.buildings === 'boolean'
+        ? rawSwitches.buildings
+        : def.switches.buildings,
+    missions:
+      typeof rawSwitches.missions === 'boolean'
+        ? rawSwitches.missions
+        : def.switches.missions,
+    traits:
+      typeof rawSwitches.traits === 'boolean'
+        ? rawSwitches.traits
+        : def.switches.traits,
+  };
+
+  const updateEveryDays: 1 | 3 = obj.updateEveryDays === 3 ? 3 : 1;
+  const maxCatchUpDays = clampInt(obj.maxCatchUpDays, def.maxCatchUpDays, 0);
+  const newsSize = clampInt(obj.newsSize, def.newsSize, 0);
+
+  const rawStartTiers =
+    obj.startTierByType && typeof obj.startTierByType === 'object'
+      ? (obj.startTierByType as Partial<Record<BaseType, unknown>>)
+      : {};
+  const startTierByType = {} as Record<BaseType, number>;
+  for (const bt of BASE_TYPES) {
+    startTierByType[bt] = clampInt(rawStartTiers[bt], def.startTierByType[bt], 1, 5);
+  }
+
+  const rawPop =
+    obj.population && typeof obj.population === 'object'
+      ? (obj.population as Partial<BaseLifePopulationConfig>)
+      : {};
+  const rawMult =
+    typeof rawPop.baseRatiosPopulationMultiple === 'number'
+      ? rawPop.baseRatiosPopulationMultiple
+      : Number(rawPop.baseRatiosPopulationMultiple);
+  const baseRatiosPopulationMultiple =
+    Number.isFinite(rawMult) && rawMult > 0
+      ? Math.min(999_999_999, rawMult)
+      : (def.population.baseRatiosPopulationMultiple ?? 1);
+  const migrationScalesWithPop =
+    typeof rawPop.migrationScalesWithPop === 'boolean'
+      ? rawPop.migrationScalesWithPop
+      : (def.population.migrationScalesWithPop ?? true);
+  const sanitizeMonthlyRate = (
+    monthlyRaw: unknown,
+    legacyDailyRaw: unknown,
+    fallback: number
+  ): number => {
+    const m = typeof monthlyRaw === 'number' ? monthlyRaw : Number(monthlyRaw);
+    if (monthlyRaw !== undefined && monthlyRaw !== null && Number.isFinite(m)) {
+      return clampFloat(m, fallback, 0, 100);
+    }
+    const d =
+      typeof legacyDailyRaw === 'number' ? legacyDailyRaw : Number(legacyDailyRaw);
+    if (
+      legacyDailyRaw !== undefined &&
+      legacyDailyRaw !== null &&
+      Number.isFinite(d)
+    ) {
+      const converted = Math.round(d * 30 * 1e6) / 1e6;
+      return clampFloat(converted, fallback, 0, 100);
+    }
+    return fallback;
+  };
+  const defSituations: BaseLifePopSituationRow[] =
+    def.population.situation ?? [];
+  const rawSituations = Array.isArray(rawPop.situation)
+    ? (rawPop.situation as Partial<BaseLifePopSituationRow>[])
+    : [];
+  const situation: BaseLifePopSituationRow[] = defSituations.map((defRow) => {
+    const found = rawSituations.find((r) => r && r.key === defRow.key);
+    return {
+      key: defRow.key as BaseLifePopSituationKey,
+      labelVi: cleanString(found?.labelVi, defRow.labelVi),
+      labelEn: cleanString(found?.labelEn, defRow.labelEn ?? defRow.labelVi),
+      birthMult: clampFloat(found?.birthMult, defRow.birthMult, 0),
+      deathMult: clampFloat(found?.deathMult, defRow.deathMult, 0),
+    };
+  });
+  const lowSupplyBelow = clampInt(
+    rawPop.lowSupplyBelow,
+    def.population.lowSupplyBelow ?? 20,
+    0,
+    100
+  );
+  const population: BaseLifePopulationConfig = {
+    birthPctPerMonth: sanitizeMonthlyRate(
+      rawPop.birthPctPerMonth,
+      rawPop.birthPctPerDay,
+      def.population.birthPctPerMonth
+    ),
+    deathPctPerMonth: sanitizeMonthlyRate(
+      rawPop.deathPctPerMonth,
+      rawPop.deathPctPerDay,
+      def.population.deathPctPerMonth
+    ),
+    migrationPctPerMonth: sanitizeMonthlyRate(
+      rawPop.migrationPctPerMonth,
+      rawPop.migrationPctPerDay,
+      def.population.migrationPctPerMonth
+    ),
+    raidLossPct: clampFloat(rawPop.raidLossPct, def.population.raidLossPct, 0, 100),
+    crewPerGear: clampInt(rawPop.crewPerGear, def.population.crewPerGear, 0),
+    startPopPct: clampFloat(rawPop.startPopPct, def.population.startPopPct, 0, 100),
+    baseRatiosPopulationMultiple,
+    migrationScalesWithPop,
+    lowSupplyBelow,
+    situation,
+  };
+
+  const rawSec =
+    obj.security && typeof obj.security === 'object'
+      ? (obj.security as Partial<BaseLifeSecurityConfig>)
+      : {};
+  const rawJumps =
+    rawSec.jumps && typeof rawSec.jumps === 'object'
+      ? (rawSec.jumps as Partial<BaseLifeSecurityJumpsConfig>)
+      : {};
+  const alreadyMigratedBandsV2 = rawSec.bandsV2Applied === true;
+  const rawBandsArr = Array.isArray(rawSec.bands) ? rawSec.bands : null;
+  const isLegacyBandsInput =
+    !alreadyMigratedBandsV2 &&
+    rawBandsArr !== null &&
+    (rawBandsArr.length !== def.security.bands.length ||
+      rawBandsArr.some(
+        (b) =>
+          !b ||
+          typeof b !== 'object' ||
+          !V2_BAND_KEYS.has((b as Partial<BaseLifeSecurityBand>).key as BaseLifeSecurityBandKey)
+      ));
+  const sanitizedBands = isLegacyBandsInput
+    ? def.security.bands.map((b) => ({ ...b }))
+    : sanitizeSecurityBands(rawSec.bands);
+
+  const security: BaseLifeSecurityConfig = {
+    v2Enabled:
+      typeof rawSec.v2Enabled === 'boolean'
+        ? rawSec.v2Enabled
+        : (def.security.v2Enabled ?? true),
+    bandsV2Applied: true,
+    v2: sanitizeSecurityV2(rawSec.v2),
+    bands: sanitizedBands,
+    enemyCapitalLabelVi: cleanString(
+      rawSec.enemyCapitalLabelVi,
+      def.security.enemyCapitalLabelVi
+    ),
+    enemyCapitalLabelEn: cleanString(
+      rawSec.enemyCapitalLabelEn,
+      def.security.enemyCapitalLabelEn ?? 'Extremely Dangerous'
+    ),
+    ourCapitalScore: clampInt(rawSec.ourCapitalScore, def.security.ourCapitalScore, 0, 100),
+    perHostileNeighbour: clampInt(
+      rawSec.perHostileNeighbour,
+      def.security.perHostileNeighbour,
+      0
+    ),
+    strongNeighbourMult: clampFloat(
+      rawSec.strongNeighbourMult,
+      def.security.strongNeighbourMult,
+      0
+    ),
+    calmPerGarrisonGear: clampFloat(
+      rawSec.calmPerGarrisonGear,
+      def.security.calmPerGarrisonGear,
+      0
+    ),
+    supplyGoodAt: clampInt(rawSec.supplyGoodAt, def.security.supplyGoodAt, 0, 100),
+    supplyGoodCalm: clampFloat(rawSec.supplyGoodCalm, def.security.supplyGoodCalm, 0),
+    supplyBadBelow: clampInt(rawSec.supplyBadBelow, def.security.supplyBadBelow, 0, 100),
+    supplyBadStress: clampFloat(rawSec.supplyBadStress, def.security.supplyBadStress, 0),
+    jumps: {
+      lostBattle: clampInt(rawJumps.lostBattle, def.security.jumps.lostBattle, -100, 100),
+      unansweredRaid: clampInt(
+        rawJumps.unansweredRaid,
+        def.security.jumps.unansweredRaid,
+        -100,
+        100
+      ),
+      wonDefend: clampInt(rawJumps.wonDefend, def.security.jumps.wonDefend, -100, 100),
+      patrolWin: clampInt(rawJumps.patrolWin, def.security.jumps.patrolWin, -100, 100),
+      supplyDelivered: clampInt(
+        rawJumps.supplyDelivered,
+        def.security.jumps.supplyDelivered,
+        -100,
+        100
+      ),
+      skirmishWon: clampInt(
+        rawJumps.skirmishWon,
+        def.security.jumps.skirmishWon,
+        -100,
+        100
+      ),
+      skirmishLost: clampInt(
+        rawJumps.skirmishLost,
+        def.security.jumps.skirmishLost,
+        -100,
+        100
+      ),
+    },
+  };
+
+  const rawClashes =
+    obj.clashes && typeof obj.clashes === 'object'
+      ? (obj.clashes as Partial<BaseLifeClashesConfig>)
+      : {};
+  const raidMin = clampInt(rawClashes.raidMin, def.clashes.raidMin, 0);
+  const raidMax = Math.max(raidMin, clampInt(rawClashes.raidMax, def.clashes.raidMax, 0));
+  const rawMinBandKey = sanitizeBandKey(rawClashes.minBandKey, def.clashes.minBandKey);
+  const rawRaidBandKey = sanitizeBandKey(rawClashes.raidBandKey, def.clashes.raidBandKey);
+  const minBandKey = alreadyMigratedBandsV2
+    ? rawMinBandKey
+    : isLegacyBandsInput
+      ? 'trung_binh'
+      : mapLegacyClashBandKey(rawMinBandKey, 'min');
+  const raidBandKey = alreadyMigratedBandsV2
+    ? rawRaidBandKey
+    : isLegacyBandsInput
+      ? 'nguy_hiem'
+      : mapLegacyClashBandKey(rawRaidBandKey, 'raid');
+  const clashes: BaseLifeClashesConfig = {
+    minBandKey,
+    clashChanceAtMaxPct: clampInt(
+      rawClashes.clashChanceAtMaxPct,
+      def.clashes.clashChanceAtMaxPct,
+      0,
+      100
+    ),
+    raidBandKey,
+    raidRatioPct: clampInt(rawClashes.raidRatioPct, def.clashes.raidRatioPct, 0, 100),
+    raidMin,
+    raidMax,
+    musterDays: clampInt(rawClashes.musterDays, def.clashes.musterDays, 0),
+    skirmishesPerUpdate: clampInt(
+      rawClashes.skirmishesPerUpdate,
+      def.clashes.skirmishesPerUpdate,
+      0
+    ),
+    skirmishSiegeShieldDmg: clampInt(
+      rawClashes.skirmishSiegeShieldDmg,
+      def.clashes.skirmishSiegeShieldDmg,
+      0
+    ),
+    skirmishSiegeHpDmg: clampInt(
+      rawClashes.skirmishSiegeHpDmg,
+      def.clashes.skirmishSiegeHpDmg,
+      0
+    ),
+  };
+
+  const rawGarrison =
+    obj.garrison && typeof obj.garrison === 'object'
+      ? (obj.garrison as Partial<BaseLifeGarrisonConfig>)
+      : {};
+  const garrison: BaseLifeGarrisonConfig = {
+    upkeepPerGearMonth: clampInt(
+      rawGarrison.upkeepPerGearMonth,
+      def.garrison.upkeepPerGearMonth,
+      0
+    ),
+    recruitCost: clampInt(rawGarrison.recruitCost, def.garrison.recruitCost, 0),
+    autoRefill:
+      typeof rawGarrison.autoRefill === 'boolean'
+        ? rawGarrison.autoRefill
+        : def.garrison.autoRefill,
+    refillEveryDays: clampInt(
+      rawGarrison.refillEveryDays,
+      def.garrison.refillEveryDays,
+      0
+    ),
+    repairFee: clampInt(rawGarrison.repairFee, def.garrison.repairFee, 0),
+    repairDays: clampInt(rawGarrison.repairDays, def.garrison.repairDays, 0),
+    joinDefendMax: clampInt(rawGarrison.joinDefendMax, def.garrison.joinDefendMax, 0),
+    supportPerBarracksLevel: clampInt(
+      rawGarrison.supportPerBarracksLevel,
+      def.garrison.supportPerBarracksLevel,
+      0
+    ),
+    supportHireCost: clampInt(
+      rawGarrison.supportHireCost,
+      def.garrison.supportHireCost,
+      0
+    ),
+    supportUpkeepMonth: clampInt(
+      rawGarrison.supportUpkeepMonth,
+      def.garrison.supportUpkeepMonth,
+      0
+    ),
+    marchDaysPerHop: clampInt(
+      rawGarrison.marchDaysPerHop,
+      def.garrison.marchDaysPerHop ?? 3,
+      0
+    ),
+  };
+
+  const rawChiVien =
+    obj.chiVien && typeof obj.chiVien === 'object'
+      ? (obj.chiVien as Partial<BaseLifeChiVienConfig>)
+      : {};
+  const chiVien: BaseLifeChiVienConfig = {
+    sendPct: clampInt(rawChiVien.sendPct, def.chiVien.sendPct, 0, 100),
+    keepPct: clampInt(rawChiVien.keepPct, def.chiVien.keepPct, 0, 100),
+    baseChancePct: clampInt(rawChiVien.baseChancePct, def.chiVien.baseChancePct, 0, 100),
+    perExtraHopPct: clampInt(
+      rawChiVien.perExtraHopPct,
+      def.chiVien.perExtraHopPct,
+      0,
+      100
+    ),
+    perDangerBandPct: clampInt(
+      rawChiVien.perDangerBandPct,
+      def.chiVien.perDangerBandPct,
+      0,
+      100
+    ),
+    relayBonusPct: clampInt(rawChiVien.relayBonusPct, def.chiVien.relayBonusPct, 0, 100),
+    capitalHops: clampInt(rawChiVien.capitalHops, def.chiVien.capitalHops, 0),
+  };
+
+  const rawSupply =
+    obj.supply && typeof obj.supply === 'object'
+      ? (obj.supply as Partial<BaseLifeSupplyConfig>)
+      : {};
+  const supply: BaseLifeSupplyConfig = {
+    start: clampInt(rawSupply.start, def.supply.start, 0, 100),
+    decayPerDay: clampInt(rawSupply.decayPerDay, def.supply.decayPerDay, 0),
+    decayUnderAttackPerDay: clampInt(
+      rawSupply.decayUnderAttackPerDay,
+      def.supply.decayUnderAttackPerDay,
+      0
+    ),
+    buyCostPer10: clampInt(rawSupply.buyCostPer10, def.supply.buyCostPer10, 0),
+    deliveredAmount: clampInt(rawSupply.deliveredAmount, def.supply.deliveredAmount, 0),
+    passiveLevel: clampInt(
+      rawSupply.passiveLevel,
+      def.supply.passiveLevel ?? 40,
+      0,
+      100
+    ),
+    passiveRefillPerDay: clampFloat(
+      rawSupply.passiveRefillPerDay,
+      def.supply.passiveRefillPerDay ?? 2,
+      0
+    ),
+  };
+
+  const economy = sanitizeEconomy(obj.economy);
+
+  const rawBuildings =
+    obj.buildings && typeof obj.buildings === 'object'
+      ? (obj.buildings as Partial<BaseLifeBuildingsConfig>)
+      : {};
+  const catalog = sanitizeBaseBuildingCatalog(rawBuildings.catalog);
+  const buildings: BaseLifeBuildingsConfig = {
+    baseBuildDays: clampInt(rawBuildings.baseBuildDays, def.buildings.baseBuildDays, 0),
+    discountFirstN: clampInt(
+      rawBuildings.discountFirstN,
+      def.buildings.discountFirstN,
+      0
+    ),
+    discountPct: clampInt(rawBuildings.discountPct, def.buildings.discountPct, 0, 100),
+    staffPerLevel: clampInt(rawBuildings.staffPerLevel, def.buildings.staffPerLevel, 0),
+    catalog,
+    prebuiltByTier: sanitizePrebuiltByTier(rawBuildings.prebuiltByTier, catalog),
+  };
+
+  const rawTraits =
+    obj.traits && typeof obj.traits === 'object'
+      ? (obj.traits as Partial<BaseLifeTraitsConfig>)
+      : {};
+  const traits: BaseLifeTraitsConfig = {
+    maxPerBase: clampInt(rawTraits.maxPerBase, def.traits.maxPerBase, 0),
+    chanceNonePct: clampInt(rawTraits.chanceNonePct, def.traits.chanceNonePct, 0, 100),
+    table: sanitizeBaseTraitsTable(rawTraits.table),
+  };
+
+  return {
+    switches,
+    updateEveryDays,
+    maxCatchUpDays,
+    newsSize,
+    tiers: sanitizeTiers(obj.tiers),
+    startTierByType,
+    population,
+    security,
+    clashes,
+    garrison,
+    chiVien,
+    supply,
+    economy,
+    buildings,
+    traits,
+    capitalScale: sanitizeCapitalScaleConfig(obj.capitalScale),
+  };
+}

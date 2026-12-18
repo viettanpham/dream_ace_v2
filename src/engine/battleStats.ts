@@ -80,6 +80,8 @@ function createEmptyTeamStats(
   return {
     side,
     damageDealt: 0,
+    dotDamage: 0,
+    dotDamageUnattributed: 0,
     damageTakenHp: 0,
     damageTakenShield: 0,
     damageTakenTotal: 0,
@@ -148,6 +150,7 @@ export function aggregateBattleStats(
       hp,
       maxHp,
       damageDealt: 0,
+      dotDamage: 0,
       damageTakenHp: 0,
       damageTakenShield: 0,
       damageTakenTotal: 0,
@@ -184,6 +187,9 @@ export function aggregateBattleStats(
 
   const roundAllyDmg = new Map<number, number>();
   const roundEnemyDmg = new Map<number, number>();
+  const deadUnitIds = new Set<string>();
+  let allyUnattributedDot = 0;
+  let enemyUnattributedDot = 0;
 
   for (let i = 0; i < safeEvents.length; i++) {
     const ev = safeEvents[i];
@@ -239,9 +245,60 @@ export function aggregateBattleStats(
           ev.hpDamage !== undefined
             ? safeNonNeg(ev.hpDamage)
             : Math.max(0, total - shd);
-        const isBurnSelf = Boolean(ev.flags?.isBurn && actorId && actorId === targetId);
+        const rawDotSourceId =
+          typeof ev.dotSourceId === 'string' ? ev.dotSourceId : '';
+        const hasDotSource = rawDotSourceId.length > 0;
+        const isSelfTick = Boolean(actorId && actorId === targetId);
+        const isDotTick = Boolean(ev.flags?.isBurn || hasDotSource || isSelfTick);
 
-        if (actor && !isBurnSelf && !ev.flags?.invincible) {
+        if (isDotTick) {
+          if (!ev.flags?.invincible && total > 0) {
+            const applierId = hasDotSource
+              ? rawDotSourceId
+              : actorId && actorId !== targetId
+              ? actorId
+              : '';
+            const applier = applierId ? unitStatsMap.get(applierId) : undefined;
+            const canCreditApplier = Boolean(
+              applier &&
+                applier.alive &&
+                !deadUnitIds.has(applierId) &&
+                applierId !== targetId
+            );
+
+            if (canCreditApplier && applier) {
+              applier.damageDealt += total;
+              applier.dotDamage += total;
+              const sk = ensureSkillEntry(applier.skills, skillKey);
+              sk.damage += total;
+
+              const side = unitSideMap.get(applierId);
+              if (side === 'ally') {
+                roundAllyDmg.set(evRound, (roundAllyDmg.get(evRound) ?? 0) + total);
+              } else if (side === 'enemy') {
+                roundEnemyDmg.set(evRound, (roundEnemyDmg.get(evRound) ?? 0) + total);
+              }
+            } else {
+              const targetSide = unitSideMap.get(targetId);
+              const applierSide =
+                applier && applierId !== targetId
+                  ? unitSideMap.get(applierId)
+                  : undefined;
+              const dealingSide =
+                applierSide ??
+                (targetSide === 'enemy'
+                  ? 'ally'
+                  : targetSide === 'ally'
+                  ? 'enemy'
+                  : unitSideMap.get(actorId));
+              if (dealingSide === 'ally') {
+                allyUnattributedDot += total;
+              } else if (dealingSide === 'enemy') {
+                enemyUnattributedDot += total;
+              }
+            }
+          }
+        } else if (actor && !ev.flags?.invincible) {
           actor.damageDealt += total;
           if (!ev.flags?.splash) {
             actor.hits += 1;
@@ -330,6 +387,7 @@ export function aggregateBattleStats(
         }
         if (target) {
           target.deaths += 1;
+          deadUnitIds.add(targetId);
         }
         break;
       }
@@ -356,6 +414,7 @@ export function aggregateBattleStats(
 
     const team = stat.side === 'ally' ? allyTeam : enemyTeam;
     team.damageDealt += stat.damageDealt;
+    team.dotDamage += stat.dotDamage;
     team.damageTakenHp += stat.damageTakenHp;
     team.damageTakenShield += stat.damageTakenShield;
     team.damageTakenTotal += stat.damageTakenTotal;
@@ -373,6 +432,8 @@ export function aggregateBattleStats(
     team.debuffsApplied += stat.debuffsApplied;
   }
 
+  allyTeam.dotDamageUnattributed = allyUnattributedDot;
+  enemyTeam.dotDamageUnattributed = enemyUnattributedDot;
   allyTeam.critRate = safePct(allyTeam.crits, allyTeam.hits);
   enemyTeam.critRate = safePct(enemyTeam.crits, enemyTeam.hits);
 

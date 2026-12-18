@@ -21,14 +21,10 @@ import {
 } from '../engine/battleSize';
 import rawMapData from './maps.json';
 
-const BASE_TYPES: readonly BaseType[] = [
-  'outpost',
-  'colony',
-  'relay',
-  'fortress',
-  'shipyard',
-  'capital',
-];
+import { ALL_BASE_TYPES, LEGACY_BASE_TYPES } from '../engine/baseTypes';
+
+const BASE_TYPES: readonly BaseType[] = ALL_BASE_TYPES;
+const LEGACY_BASE_TYPE_SET = new Set<string>(LEGACY_BASE_TYPES);
 const VALID_BASE_TYPE_SET = new Set<string>(BASE_TYPES);
 const VALID_TOKEN_SHAPE_SET = new Set<string>(['round', 'square']);
 const VALID_FACTION_SET = new Set<string>(['allied', 'hostile', 'neutral']);
@@ -51,13 +47,23 @@ const VALID_NPC_SET = new Set<string>([
   'engineer',
 ]);
 
-const DEFAULT_BASE_TYPE_META: Record<BaseType, MapBaseTypeMeta> = {
+export const DEFAULT_BASE_TYPE_META: Record<BaseType, MapBaseTypeMeta> = {
   outpost: { battleSize: 4, tokenShape: 'round' },
   colony: { battleSize: 4, tokenShape: 'round' },
   relay: { battleSize: 4, tokenShape: 'round' },
   fortress: { battleSize: 6, tokenShape: 'square' },
   shipyard: { battleSize: 6, tokenShape: 'square' },
   capital: { battleSize: 8, tokenShape: 'square' },
+  logistics_hub: { battleSize: 6, tokenShape: 'square' },
+  transit_station: { battleSize: 4, tokenShape: 'round' },
+  mining_station: { battleSize: 4, tokenShape: 'round' },
+  research_station: { battleSize: 4, tokenShape: 'round' },
+  habitat_station: { battleSize: 4, tokenShape: 'round' },
+  hightech_station: { battleSize: 6, tokenShape: 'square' },
+  trade_station: { battleSize: 4, tokenShape: 'round' },
+  gate_station: { battleSize: 6, tokenShape: 'square' },
+  fire_platform: { battleSize: 6, tokenShape: 'square' },
+  medical_station: { battleSize: 4, tokenShape: 'round' },
 };
 
 const isPlainObject = (v: unknown): v is Record<string, unknown> =>
@@ -156,7 +162,11 @@ export function validateMapPackDetailed(
   for (const bt of BASE_TYPES) {
     const rawMeta = raw.baseTypes[bt];
     if (!isPlainObject(rawMeta)) {
-      return fail(`[maps] Missing baseTypes.${bt} metadata.`);
+      if (LEGACY_BASE_TYPE_SET.has(bt)) {
+        return fail(`[maps] Missing baseTypes.${bt} metadata.`);
+      }
+      baseTypes[bt] = { ...DEFAULT_BASE_TYPE_META[bt] };
+      continue;
     }
     if (
       !isValidBattleSize(rawMeta.battleSize) ||
@@ -251,6 +261,9 @@ export function validateMapPackDetailed(
       name: r.name as string,
       regionCode: r.regionCode as string,
       baseType: r.baseType as BaseType,
+      ...(typeof r.baseTypeVariant === 'string' && r.baseTypeVariant.trim()
+        ? { baseTypeVariant: r.baseTypeVariant.trim() }
+        : {}),
       tokenShape: r.tokenShape as BaseTokenShape,
       baseLevel: r.baseLevel as number,
       initialFaction: r.initialFaction as BaseFaction,
@@ -391,6 +404,22 @@ export function validateMapPackDetailed(
     };
   }
 
+  const enemyFactionName =
+    typeof raw.enemyFactionName === 'string' &&
+    raw.enemyFactionName.trim().length > 0
+      ? raw.enemyFactionName.trim()
+      : undefined;
+  const worldSeed =
+    typeof raw.worldSeed === 'string' && raw.worldSeed.trim().length > 0
+      ? raw.worldSeed.trim()
+      : undefined;
+  const requestedStartLayers =
+    typeof raw.requestedStartLayers === 'number' &&
+    Number.isFinite(raw.requestedStartLayers) &&
+    raw.requestedStartLayers >= 1
+      ? Math.floor(raw.requestedStartLayers)
+      : undefined;
+
   return {
     pack: {
       schemaVersion: raw.schemaVersion,
@@ -403,6 +432,9 @@ export function validateMapPackDetailed(
       baseTypes,
       nodes: validNodes,
       lanes: validLanes,
+      ...(enemyFactionName ? { enemyFactionName } : {}),
+      ...(worldSeed ? { worldSeed } : {}),
+      ...(requestedStartLayers !== undefined ? { requestedStartLayers } : {}),
     },
     errors,
   };

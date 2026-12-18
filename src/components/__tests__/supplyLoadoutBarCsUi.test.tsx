@@ -80,7 +80,10 @@ describe('TASK CS-UI — SupplyLoadoutBar ("Túi vật tư") + Picker', () => {
     const slot2 = container!.querySelector('[data-testid="supply-slot-desktop-2"]');
     const slot4 = container!.querySelector('[data-testid="supply-slot-desktop-4"]');
 
-    expect(slot0?.textContent).toContain('Sửa chữa T1');
+    expect(slot0?.textContent).toContain('Sửa chữa');
+    expect(
+      container!.querySelector('[data-testid="supply-tier-badge-desktop-0"]')?.textContent
+    ).toBe('T1');
     expect(slot0?.textContent).toContain('x7');
     expect(slot1?.textContent).toContain('x0');
     expect(slot2?.getAttribute('data-supply-template-id')).toBe('');
