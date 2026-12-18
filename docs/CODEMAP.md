@@ -1747,3 +1747,12 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/components/GearView.tsx — GEAR-UX-1 removed right-panel compare block and replaced bottom `gear-stats-bar` preview deltas with two-card + 4-col item compare table
 - src/i18n/{vi,en}.ts — GEAR-UX-1 added `gear.compare.*` keys for header cards, power/refShopPrice, table columns, and diff wording
 - src/utils/__tests__/gearCompare.test.ts + src/components/__tests__/gearUx1.test.tsx — GEAR-UX-1 NEW 4 tests (a-d) covering `compareItemStats`, diff words/marks, removed right-panel compare, and empty slot handling
+- src/components/GearSlotTile.tsx — GEAR-UX-2 desktop filled tile shows top-left `gear-slot-tier-*`, 2-line `gear-slot-name-*` (`line-clamp-2`), type label, `%`, `ring-2` selection ring, and dashed empty slot `"— · Trống"`
+- src/components/SupplyLoadoutBar.tsx — GEAR-UX-2 added `SUPPLY_TIER_BADGE_CLASS`/`getTierBadgeClass`, stripped trailing ` T<n>` in `formatSupplyShortName`, added `supply-tier-badge-{variant}-{index}` & `supply-qty-{variant}-{index}`
+- src/components/ModuleSocketList.tsx — GEAR-UX-2 `GearSocketRow` added top-left `gear-socket-tier-*`, truncated `gear-socket-stat-{n}` effect line via `formatModuleOneLineEffect`, and dashed `+` + `Trống` empty socket
+- src/components/GearView.tsx — GEAR-UX-2 passed `emptyLabel`, moved `gear-stats-bar` under `<FighterSvg />` in center showcase, collapsed desktop `ext1..ext5` rails into single `gear-ext-locked-collapsed` tile (`Ext 1-5 · Sắp có`)
+- src/i18n/vi.ts — GEAR-UX-2 added `slot.emptyShort` (`Trống`) and `slot.extCollapsedSoon` (`Ext 1-5 · Sắp có`)
+- src/i18n/en.ts — GEAR-UX-2 added `slot.emptyShort` (`Empty`) and `slot.extCollapsedSoon` (`Ext 1-5 · Soon`)
+- src/components/__tests__/supplyLoadoutBarCsUi.test.tsx — GEAR-UX-2 updated Test 1 assertion from `'Sửa chữa T1'` to `'Sửa chữa'` + `supply-tier-badge-desktop-0` `'T1'`
+- src/components/__tests__/gearPaperDollU2c1.test.tsx — GEAR-UX-2 updated Test 2 desktop rail order to 4+3 equipment slots + `gear-ext-locked-collapsed` (phone 12 slots unchanged)
+- src/components/__tests__/gearUx2.test.tsx — GEAR-UX-2 NEW 4 tests covering `SupplyLoadoutBar`, `GearSocketRow`, `GearSlotTile`, collapsed desktop Ext 1-5 tile, and center-column `gear-stats-bar` placement

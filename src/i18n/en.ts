@@ -643,6 +643,8 @@ export const EN_TRANSLATIONS = {
   'slot.module': 'Module',
   'slot.extender': 'Extender {n}',
   'slot.lockedSoon': 'Soon',
+  'slot.emptyShort': 'Empty',
+  'slot.extCollapsedSoon': 'Ext 1-5 · Soon',
   'slotShort.main_weapon': 'MAIN',
   'slotShort.sub_weapon': 'SUB',
   'slotShort.armor': 'HULL',

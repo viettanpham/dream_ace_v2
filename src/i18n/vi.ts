@@ -645,6 +645,8 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'slot.module': 'Mô-đun',
   'slot.extender': 'Extender {n}',
   'slot.lockedSoon': 'Sắp có',
+  'slot.emptyShort': 'Trống',
+  'slot.extCollapsedSoon': 'Ext 1-5 · Sắp có',
   'slotShort.main_weapon': 'VK CHÍNH',
   'slotShort.sub_weapon': 'VK PHỤ',
   'slotShort.armor': 'GIÁP THÂN',

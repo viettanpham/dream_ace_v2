@@ -23,6 +23,7 @@ import { useGameStore } from '../store/useGameStore';
 import type { ItemInstance, Language } from '../types/game';
 import { CatalogIcon } from './CatalogIcon';
 import { SlotIcon } from './GameIcons';
+import { getTierBadgeClass } from './SupplyLoadoutBar';
 
 export interface ModuleDeltaBadge {
   key: string;
@@ -379,6 +380,13 @@ export function GearSocketRow({ onSelectSocket }: GearSocketRowProps) {
             : null;
           const fullName = mod ? getItemInstanceName(lang, mod, true) : '';
           const shortName = mod ? formatModuleShortName(fullName) : '';
+          const modTier = mod ? tpl?.tier ?? mod.tier : 0;
+          const statLine = mod
+            ? formatModuleOneLineEffect(lang, mod)
+                .split(' · ')
+                .slice(0, 2)
+                .join(' · ')
+            : '';
           const rarity = mod ? RARITY_META[mod.rarity] : null;
           const unlockLv = socketNum * levelsPerSocket;
 
@@ -406,7 +414,7 @@ export function GearSocketRow({ onSelectSocket }: GearSocketRowProps) {
               onClick={() => {
                 if (!isLocked) onSelectSocket(idx);
               }}
-              className={`min-w-0 h-12 sm:h-[52px] px-1 py-1 rounded-md border flex flex-col items-center justify-center gap-0.5 overflow-hidden transition-colors ${
+              className={`relative min-w-0 min-h-[64px] sm:min-h-[68px] px-1 py-1.5 rounded-md border flex flex-col items-center justify-center gap-0.5 overflow-hidden transition-colors ${
                 isLocked
                   ? 'border-slate-800/70 bg-slate-950/60 text-slate-500 cursor-not-allowed opacity-60'
                   : mod && rarity
@@ -423,6 +431,16 @@ export function GearSocketRow({ onSelectSocket }: GearSocketRowProps) {
                 </>
               ) : mod ? (
                 <>
+                  {modTier > 0 && (
+                    <span
+                      data-testid={`gear-socket-tier-${socketNum}`}
+                      className={`absolute top-1 left-1 px-1 py-[1px] rounded border text-[8px] font-mono-nums font-bold leading-none ${getTierBadgeClass(
+                        modTier
+                      )}`}
+                    >
+                      T{modTier}
+                    </span>
+                  )}
                   {iconRow ? (
                     <CatalogIcon
                       row={iconRow}
@@ -443,14 +461,27 @@ export function GearSocketRow({ onSelectSocket }: GearSocketRowProps) {
                   >
                     {shortName}
                   </span>
+                  {statLine && (
+                    <span
+                      data-testid={`gear-socket-stat-${socketNum}`}
+                      className="text-[9px] font-mono-nums leading-tight text-slate-300 truncate w-full text-center"
+                    >
+                      {statLine}
+                    </span>
+                  )}
                 </>
               ) : (
-                <span
-                  aria-hidden="true"
-                  className="text-sm font-bold leading-none text-slate-400"
-                >
-                  +
-                </span>
+                <>
+                  <span
+                    aria-hidden="true"
+                    className="text-sm font-bold leading-none text-slate-400"
+                  >
+                    +
+                  </span>
+                  <span className="text-[10px] leading-tight text-slate-400 truncate max-w-full">
+                    {t('module.emptySocket')}
+                  </span>
+                </>
               )}
             </button>
           );

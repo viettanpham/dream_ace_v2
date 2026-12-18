@@ -45,6 +45,7 @@ export interface GearSlotTileProps {
   confirmingUnequip?: boolean;
   locked?: boolean;
   lockedLabel?: string;
+  emptyLabel?: string;
   classLocked?: boolean;
   classOnlyTitle?: string;
   starterBadgeLabel?: string;
@@ -63,6 +64,7 @@ export function GearSlotTile({
   confirmingUnequip = false,
   locked = false,
   lockedLabel = 'Soon',
+  emptyLabel = 'Trống',
   classLocked = false,
   classOnlyTitle,
   starterBadgeLabel = 'Starter',
@@ -76,14 +78,14 @@ export function GearSlotTile({
   const stateClass = locked
     ? 'border-slate-800/60 bg-[#080C14]/50 opacity-55 cursor-not-allowed'
     : confirmingUnequip
-    ? 'border-red-400/80 bg-red-500/10 cursor-pointer'
+    ? 'border-red-400/80 bg-red-500/10 ring-2 ring-red-400/50 cursor-pointer'
     : selected
-    ? 'border-sky-400 bg-sky-500/15 cursor-pointer'
+    ? 'border-sky-400 bg-sky-500/15 ring-2 ring-sky-400/70 cursor-pointer'
     : previewTarget
-    ? 'border-amber-400/80 bg-amber-500/10 cursor-pointer'
+    ? 'border-amber-400/80 bg-amber-500/10 ring-1 ring-amber-400/60 cursor-pointer'
     : activeInst
-    ? `${RARITY_META[activeInst.rarity].borderClass} bg-[#080C14] hover:border-slate-600 cursor-pointer`
-    : 'border-slate-800/90 bg-[#080C14] hover:border-slate-700 cursor-pointer';
+    ? `${RARITY_META[activeInst.rarity].borderClass} bg-[#080C14] hover:border-slate-500 cursor-pointer`
+    : 'border-dashed border-slate-700/85 bg-[#080C14]/75 hover:border-slate-500 cursor-pointer';
 
   const iconBoxClass = locked
     ? 'border-slate-800/80 bg-slate-950/70 text-slate-500'
@@ -138,10 +140,14 @@ export function GearSlotTile({
                   ? 'text-[11px] font-medium text-slate-500'
                   : activeInst
                   ? `text-xs font-semibold ${RARITY_META[activeInst.rarity].textClass}`
-                  : 'text-xs font-semibold text-slate-600'
+                  : 'text-xs font-semibold text-slate-500'
               }`}
             >
-              {locked ? lockedLabel : activeInst ? itemName ?? '—' : '—'}
+              {locked
+                ? lockedLabel
+                : activeInst
+                ? itemName ?? '—'
+                : `— · ${emptyLabel}`}
             </div>
           </div>
         </div>
@@ -172,10 +178,18 @@ export function GearSlotTile({
       data-testid={`gear-slot-tile-desktop-${slotKey}`}
       data-slot-key={slotKey}
       data-locked={locked ? 'true' : 'false'}
-      className={`w-[58px] h-[62px] xl:w-[66px] xl:h-[66px] p-1 rounded-lg border text-center transition-colors flex flex-col items-center justify-between gap-0.5 relative shrink-0 ${stateClass}`}
+      className={`w-[74px] min-h-[82px] xl:w-[82px] xl:min-h-[88px] p-1.5 rounded-lg border text-center transition-colors flex flex-col items-center justify-between gap-0.5 relative shrink-0 ${stateClass}`}
     >
-      {(classLocked && !locked) || activeInst?.locked ? (
-        <span className="absolute top-1 left-1 flex items-center gap-0.5">
+      <div className="w-full flex items-center justify-between gap-0.5 min-h-[12px] leading-none">
+        <span className="flex items-center gap-0.5 min-w-0">
+          {activeInst && activeInst.tier > 0 && (
+            <span
+              data-testid={`gear-slot-tier-${slotKey}`}
+              className="px-1 py-[1px] rounded border border-slate-700/80 bg-slate-900/90 text-[8px] font-mono-nums font-bold text-slate-300 leading-none"
+            >
+              T{activeInst.tier}
+            </span>
+          )}
           {classLocked && !locked && (
             <span title={classOnlyTitle}>
               <Tag className="w-2.5 h-2.5 text-sky-400/80 shrink-0" />
@@ -185,55 +199,68 @@ export function GearSlotTile({
             <Lock className="w-2.5 h-2.5 text-amber-300 shrink-0" />
           )}
         </span>
-      ) : null}
 
-      {activeInst && activeInst.enchantLevel > 0 && (
-        <span className="absolute top-1 right-1 font-mono-nums text-[10px] font-bold text-amber-400 leading-none">
-          +{activeInst.enchantLevel}
-        </span>
-      )}
+        {activeInst && activeInst.enchantLevel > 0 && (
+          <span className="font-mono-nums text-[9px] font-bold text-amber-400 leading-none shrink-0">
+            +{activeInst.enchantLevel}
+          </span>
+        )}
+      </div>
 
       <span
-        className={`h-7 w-7 mt-0.5 rounded border flex items-center justify-center shrink-0 ${iconBoxClass}`}
+        className={`h-6 w-6 rounded border flex items-center justify-center shrink-0 ${iconBoxClass}`}
       >
         {locked || !isEquipmentSlotKey(slotKey) ? (
           <Lock className="w-3.5 h-3.5" />
         ) : (
-          <SlotIcon slot={slotKey} className="w-4 h-4" />
+          <SlotIcon slot={slotKey} className="w-3.5 h-3.5" />
         )}
       </span>
 
-      <div className="w-full min-w-0 flex flex-col items-center">
-        <span
-          className={`text-[10px] font-semibold leading-tight truncate w-full ${
-            locked
-              ? 'text-slate-500'
-              : activeInst
-              ? RARITY_META[activeInst.rarity].textClass
-              : 'text-slate-400'
-          }`}
-        >
-          {label}
-        </span>
-        {locked ? (
+      {locked ? (
+        <div className="w-full min-w-0 flex flex-col items-center">
+          <span className="text-[10px] font-semibold leading-tight truncate w-full text-slate-500">
+            {label}
+          </span>
           <span className="text-[9px] leading-none text-slate-500 truncate w-full">
             {lockedLabel}
           </span>
-        ) : activeInst?.isStarter && isEquipmentSlotKey(slotKey) ? (
+        </div>
+      ) : activeInst ? (
+        <div className="w-full min-w-0 flex flex-col items-center gap-0.5">
           <span
-            data-testid={`slot-starter-badge-${slotKey}`}
-            className="px-1 rounded border border-cyan-500/45 bg-cyan-500/12 text-[9px] leading-tight font-sans font-semibold text-cyan-300"
+            data-testid={`gear-slot-name-${slotKey}`}
+            className={`text-[10px] font-semibold leading-tight line-clamp-2 break-words w-full ${
+              RARITY_META[activeInst.rarity].textClass
+            }`}
           >
-            {starterBadgeLabel}
+            {itemName ?? label}
           </span>
-        ) : activeInst ? (
-          <span className="text-[9px] leading-none font-mono-nums text-slate-500">
-            {activeInst.rollQuality}%
+          <div className="w-full flex items-center justify-between gap-1 text-[9px] leading-none min-w-0">
+            <span className="text-slate-400 truncate">{label}</span>
+            <span className="font-mono-nums text-slate-400 shrink-0">
+              {activeInst.rollQuality}%
+            </span>
+          </div>
+          {activeInst.isStarter && isEquipmentSlotKey(slotKey) && (
+            <span
+              data-testid={`slot-starter-badge-${slotKey}`}
+              className="px-1 rounded border border-cyan-500/45 bg-cyan-500/12 text-[8px] leading-tight font-sans font-semibold text-cyan-300"
+            >
+              {starterBadgeLabel}
+            </span>
+          )}
+        </div>
+      ) : (
+        <div className="w-full min-w-0 flex flex-col items-center gap-0.5">
+          <span className="text-[10px] font-semibold leading-tight truncate w-full text-slate-400">
+            {label}
           </span>
-        ) : (
-          <span className="text-[9px] leading-none text-slate-600">—</span>
-        )}
-      </div>
+          <span className="text-[9px] leading-none text-slate-500 truncate w-full">
+            — · {emptyLabel}
+          </span>
+        </div>
+      )}
     </button>
   );
 }
