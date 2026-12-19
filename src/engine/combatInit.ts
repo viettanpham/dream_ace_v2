@@ -199,9 +199,7 @@ export function getBattleBaseDefenseBonus(
       tier: life.tier,
       traits: life.traits,
       buildings: life.buildings
-        .filter(
-          (b) => (b.doneDay === null || b.doneDay === undefined) && b.level > 0
-        )
+        .filter((b) => b.level > 0)
         .map((b) => ({ id: b.id, level: b.level, prebuilt: b.prebuilt })),
       allBuildings: life.buildings,
       pop: life.pop,
@@ -656,7 +654,7 @@ export function createInitialBattleState(
         tier: sectorLifeForBattle.tier,
         traits: sectorLifeForBattle.traits,
         buildings: sectorLifeForBattle.buildings
-          .filter((b) => (b.doneDay === null || b.doneDay === undefined) && b.level > 0)
+          .filter((b) => b.level > 0)
           .map((b) => ({ id: b.id, level: b.level, prebuilt: b.prebuilt })),
         pop: sectorLifeForBattle.pop,
         effects: sectorLifeForBattle.effectRows,
@@ -1154,10 +1152,7 @@ export function createInitialBattleState(
             tier: srcLife.tier,
             traits: srcLife.traits,
             buildings: srcLife.buildings
-              .filter(
-                (b) =>
-                  (b.doneDay === null || b.doneDay === undefined) && b.level > 0
-              )
+              .filter((b) => b.level > 0)
               .map((b) => ({ id: b.id, level: b.level, prebuilt: b.prebuilt })),
             pop: srcLife.pop,
             garrison: srcLife.garrison,

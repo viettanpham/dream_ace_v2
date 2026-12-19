@@ -13,6 +13,7 @@ import {
 } from '../data/baseTraits';
 import type {
   BaseLifeBuildingsConfig,
+  BaseLifeBuildingsCrewsConfig,
   BaseLifeCapitalScaleConfig,
   BaseLifeChiVienConfig,
   BaseLifeClashesConfig,
@@ -366,6 +367,22 @@ export const DEFAULT_BASE_LIFE_CONFIG: BaseLifeConfig = {
     staffPerLevel: 200,
     catalog: cloneBaseBuildingCatalog(DEFAULT_BASE_BUILDINGS),
     prebuiltByTier: clonePrebuiltByTier(DEFAULT_PREBUILT_BY_TIER),
+    crews: {
+      byType: {
+        capital: 10,
+        fortress: 2,
+        shipyard: 2,
+        logistics_hub: 2,
+        transit_station: 2,
+        mining_station: 2,
+        habitat_station: 2,
+      },
+      defaultCrews: 1,
+      crewsPerMk: {
+        default: 1,
+        capital: 2,
+      },
+    },
   },
   traits: {
     maxPerBase: 2,
@@ -383,6 +400,99 @@ export const DEFAULT_BASE_LIFE_CONFIG: BaseLifeConfig = {
     mkBelowMax: 1,
   },
 };
+
+export const DEFAULT_BASE_LIFE_BUILDINGS_CREWS: BaseLifeBuildingsCrewsConfig = {
+  byType: {
+    capital: 10,
+    fortress: 2,
+    shipyard: 2,
+    logistics_hub: 2,
+    transit_station: 2,
+    mining_station: 2,
+    habitat_station: 2,
+  },
+  defaultCrews: 1,
+  crewsPerMk: {
+    default: 1,
+    capital: 2,
+  },
+};
+
+export function cloneBuildingsCrewsConfig(
+  raw?: Partial<BaseLifeBuildingsCrewsConfig> | null
+): BaseLifeBuildingsCrewsConfig {
+  const def = DEFAULT_BASE_LIFE_BUILDINGS_CREWS;
+  return {
+    byType: { ...def.byType, ...(raw?.byType ?? {}) },
+    defaultCrews:
+      typeof raw?.defaultCrews === 'number' && Number.isFinite(raw.defaultCrews)
+        ? raw.defaultCrews
+        : def.defaultCrews,
+    crewsPerMk: {
+      ...def.crewsPerMk,
+      ...(raw?.crewsPerMk ?? {}),
+    },
+  };
+}
+
+export function sanitizeBuildingsCrewsConfig(
+  raw?: unknown
+): BaseLifeBuildingsCrewsConfig {
+  const def = DEFAULT_BASE_LIFE_BUILDINGS_CREWS;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return cloneBuildingsCrewsConfig(def);
+  }
+  const r = raw as Partial<BaseLifeBuildingsCrewsConfig>;
+  const rawByType =
+    r.byType && typeof r.byType === 'object' && !Array.isArray(r.byType)
+      ? (r.byType as Partial<Record<BaseType, unknown>>)
+      : {};
+  const byType: Partial<Record<BaseType, number>> = {};
+  for (const bt of BASE_TYPES) {
+    const defVal = def.byType[bt];
+    const provided = rawByType[bt];
+    if (provided !== undefined && provided !== null) {
+      const n = typeof provided === 'number' ? provided : Number(provided);
+      if (Number.isFinite(n)) {
+        byType[bt] = Math.max(0, Math.round(n));
+        continue;
+      }
+    }
+    if (defVal !== undefined) {
+      byType[bt] = defVal;
+    }
+  }
+
+  const rawPerMk =
+    r.crewsPerMk &&
+    typeof r.crewsPerMk === 'object' &&
+    !Array.isArray(r.crewsPerMk)
+      ? (r.crewsPerMk as Record<string, unknown>)
+      : {};
+  const crewsPerMk: { default: number } & Partial<Record<BaseType, number>> = {
+    default: clampFloat(rawPerMk.default, def.crewsPerMk.default, 0),
+  };
+  for (const bt of BASE_TYPES) {
+    const defVal = def.crewsPerMk[bt];
+    const provided = rawPerMk[bt];
+    if (provided !== undefined && provided !== null) {
+      const n = typeof provided === 'number' ? provided : Number(provided);
+      if (Number.isFinite(n)) {
+        crewsPerMk[bt] = Math.max(0, n);
+        continue;
+      }
+    }
+    if (defVal !== undefined) {
+      crewsPerMk[bt] = defVal;
+    }
+  }
+
+  return {
+    byType,
+    defaultCrews: clampInt(r.defaultCrews, def.defaultCrews, 0),
+    crewsPerMk,
+  };
+}
 
 export const DEFAULT_BASE_LIFE_CAPITAL_SCALE: BaseLifeCapitalScaleConfig = {
   enabled: true,
@@ -457,6 +567,7 @@ export function cloneBaseLifeConfig(
       ...cfg.buildings,
       catalog: cloneBaseBuildingCatalog(cfg.buildings.catalog),
       prebuiltByTier: clonePrebuiltByTier(cfg.buildings.prebuiltByTier),
+      crews: cloneBuildingsCrewsConfig(cfg.buildings.crews),
     },
     traits: {
       ...cfg.traits,
@@ -1042,6 +1153,7 @@ export function sanitizeBaseLifeConfig(raw?: unknown): BaseLifeConfig {
     staffPerLevel: clampInt(rawBuildings.staffPerLevel, def.buildings.staffPerLevel, 0),
     catalog,
     prebuiltByTier: sanitizePrebuiltByTier(rawBuildings.prebuiltByTier, catalog),
+    crews: sanitizeBuildingsCrewsConfig(rawBuildings.crews),
   };
 
   const rawTraits =

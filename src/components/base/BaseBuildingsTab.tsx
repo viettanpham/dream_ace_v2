@@ -13,6 +13,7 @@ import {
   type BuildingCheckReason,
   canBuild,
   getStaffUsage,
+  getUsedBuildSlots,
 } from '../../engine/baseBuildingsEngine';
 import type { BaseEconomyPayer } from '../../engine/baseEconomy';
 import { sanitizeBaseLifeConfig } from '../../engine/baseLifeConfig';
@@ -160,6 +161,8 @@ function mapBuildingReason(
       return t('baseScreen.buildings.reasonNoSlot');
     case 'build_in_progress':
       return t('baseScreen.buildings.reasonOneAtATime');
+    case 'crews_busy':
+      return t('baseScreen.buildings.reasonCrewsBusy');
     case 'not_enough_money':
       return t('baseScreen.buildings.reasonMoney');
     case 'tier_too_low':
@@ -244,7 +247,7 @@ export function BaseBuildingsTab({
   const slottedBuildings = life.buildings.filter(
     (b) => b.level > 0 || (b.doneDay !== null && b.doneDay !== undefined)
   );
-  const usedSlots = slottedBuildings.length;
+  const usedSlots = getUsedBuildSlots(life);
   const emptySlots = Math.max(0, totalSlots - usedSlots);
 
   const rawWorldDay = pilot.worldClock?.worldDay ?? 0;

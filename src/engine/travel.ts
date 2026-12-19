@@ -326,8 +326,6 @@ export function hasBaseSubGate(
 
   for (const inst of buildings) {
     if (!inst || inst.level <= 0) continue;
-    // Only completed buildings grant active effects (doneDay === null or undefined).
-    if (inst.doneDay !== null && inst.doneDay !== undefined) continue;
     const def = catalog.find((b) => b.id === inst.id);
     if (def) {
       const idx = Math.max(

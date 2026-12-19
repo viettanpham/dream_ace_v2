@@ -7,6 +7,7 @@ import {
   sanitizeBaseAutoOrders,
 } from '../../engine/autoMissions';
 import { getBaseBuffView } from '../../engine/baseBuffs';
+import { getUsedBuildSlots } from '../../engine/baseBuildingsEngine';
 import { computeBaseLifeMonthlyCredits } from '../../engine/baseEconomy';
 import { getSecurityBand } from '../../engine/baseLife';
 import { sanitizeBaseLifeConfig } from '../../engine/baseLifeConfig';
@@ -224,7 +225,7 @@ export function BaseScreen() {
   }
 
   const completedBuildings = life.buildings
-    .filter((b) => (b.doneDay === null || b.doneDay === undefined) && b.level > 0)
+    .filter((b) => b.level > 0)
     .map((b) => ({ id: b.id, level: b.level, prebuilt: b.prebuilt }));
 
   const mods = getBaseModifiers(
@@ -1105,9 +1106,7 @@ export function BaseScreen() {
 }
 
 function usedBuildSlotsCount(life: NonNullable<BaseScreenLifeArg>): number {
-  return life.buildings.filter(
-    (b) => b.level > 0 || (b.doneDay !== null && b.doneDay !== undefined)
-  ).length;
+  return getUsedBuildSlots(life);
 }
 
 function totalBuildSlotsLabel(

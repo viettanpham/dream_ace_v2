@@ -5153,6 +5153,7 @@ export const EN_TRANSLATIONS = {
   'baseScreen.buildings.reasonSwitchOff': 'Base buildings switch is off',
   'baseScreen.buildings.reasonNoSlot': 'No free build slots',
   'baseScreen.buildings.reasonOneAtATime': 'Another build is already in progress',
+  'baseScreen.buildings.reasonCrewsBusy': 'All build crews are busy',
   'baseScreen.buildings.reasonMoney': 'Not enough credits',
   'baseScreen.buildings.reasonMoneyBase': 'Base fund has not enough credits',
   'baseScreen.buildings.reasonMoneyCmd': 'Commander wallet has not enough credits',

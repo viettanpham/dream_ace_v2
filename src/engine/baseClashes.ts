@@ -116,7 +116,6 @@ function toCompletedBuildingInputs(
 ): Array<{ id: string; level: number; prebuilt?: boolean }> {
   const out: Array<{ id: string; level: number; prebuilt?: boolean }> = [];
   for (const b of buildings) {
-    if (b.doneDay !== null && b.doneDay !== undefined) continue;
     if (b.level <= 0) continue;
     out.push({ id: b.id, level: b.level, prebuilt: b.prebuilt });
   }

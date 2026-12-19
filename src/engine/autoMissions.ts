@@ -370,7 +370,7 @@ function toCompletedBuildingInputs(
   buildings: BaseLifeState['buildings']
 ): Array<{ id: string; level: number; prebuilt?: boolean }> {
   return buildings
-    .filter((b) => (b.doneDay === null || b.doneDay === undefined) && b.level > 0)
+    .filter((b) => b.level > 0)
     .map((b) => ({ id: b.id, level: b.level, prebuilt: b.prebuilt }));
 }
 
@@ -656,8 +656,15 @@ export function computeCommittedGroupsForAuto(
     if (!orderedGroups.includes(g)) orderedGroups.push(g);
   }
 
+  const battleCeiling = Math.max(
+    0,
+    Math.floor(getEffectiveBattleCeiling(adminConfig ?? undefined))
+  );
+  let remainingCeiling = battleCeiling;
+
   const committed: AutoMissionCommittedGroup[] = [];
   for (const group of orderedGroups) {
+    if (remainingCeiling <= 0) break;
     const pool = getGroupPool(life, group);
     const regularAvail = Math.max(0, Math.floor(pool.ready));
     const spareAvail = Math.max(0, spareAlloc.spareFlyingByGroup[group] ?? 0);
@@ -677,13 +684,18 @@ export function computeCommittedGroupsForAuto(
     );
     if (pct <= 0) continue;
 
-    const want = Math.min(sourceCap, Math.ceil((totalAvail * pct) / 100));
+    const want = Math.min(
+      remainingCeiling,
+      sourceCap,
+      Math.ceil((totalAvail * pct) / 100)
+    );
     if (want <= 0) continue;
     const regularCount = Math.min(regularAvail, want);
     const spareCount = Math.min(spareAvail, want - regularCount);
     const total = regularCount + spareCount;
     if (total > 0) {
       committed.push({ group, regularCount, spareCount, total });
+      remainingCeiling -= total;
     }
   }
 

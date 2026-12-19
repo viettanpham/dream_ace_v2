@@ -5155,6 +5155,7 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'baseScreen.buildings.reasonSwitchOff': 'Chưa bật công trình căn cứ',
   'baseScreen.buildings.reasonNoSlot': 'Hết ô xây dựng',
   'baseScreen.buildings.reasonOneAtATime': 'Đang có công trình đang xây',
+  'baseScreen.buildings.reasonCrewsBusy': 'Các đội xây dựng đều đang bận',
   'baseScreen.buildings.reasonMoney': 'Không đủ tiền',
   'baseScreen.buildings.reasonMoneyBase': 'Quỹ căn cứ không đủ tiền',
   'baseScreen.buildings.reasonMoneyCmd': 'Ví chỉ huy không đủ tiền',

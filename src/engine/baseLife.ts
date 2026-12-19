@@ -51,6 +51,7 @@ import {
   resolveClashesForDay,
 } from './baseClashes';
 import {
+  computeBaseMonthlyCrShare,
   computeRecruitTravelDays,
   tryAutoRefillBaseGarrison,
 } from './baseEconomy';
@@ -187,6 +188,10 @@ function sanitizeBuildingStates(raw: unknown): BaseLifeBuildingState[] {
       typeof b.buildCost === 'number' && Number.isFinite(b.buildCost) && b.buildCost >= 0
         ? Math.round(b.buildCost)
         : undefined;
+    const buildDays =
+      typeof b.buildDays === 'number' && Number.isFinite(b.buildDays) && b.buildDays >= 0
+        ? Math.round(b.buildDays)
+        : undefined;
     out.push({
       id,
       level,
@@ -194,6 +199,7 @@ function sanitizeBuildingStates(raw: unknown): BaseLifeBuildingState[] {
       ...(typeof b.prebuilt === 'boolean' ? { prebuilt: b.prebuilt } : {}),
       ...(buildPayer !== undefined ? { buildPayer } : {}),
       ...(buildCost !== undefined ? { buildCost } : {}),
+      ...(buildDays !== undefined ? { buildDays } : {}),
     });
   }
   return out;
@@ -1035,7 +1041,6 @@ function toCompletedBuildingInputs(
 ): Array<{ id: string; level: number; prebuilt?: boolean }> {
   const out: Array<{ id: string; level: number; prebuilt?: boolean }> = [];
   for (const b of buildings) {
-    if (b.doneDay !== null && b.doneDay !== undefined) continue;
     if (b.level <= 0) continue;
     out.push({ id: b.id, level: b.level, prebuilt: b.prebuilt });
   }
@@ -1974,6 +1979,15 @@ export function runLifeUpdate(
             fullAdminConfig?.travel
           )
         : 0;
+    const autoRefillMonthlyCrShare =
+      faction === 'allied'
+        ? computeBaseMonthlyCrShare(
+            node,
+            { ...baseState, life: grownLife },
+            cfg,
+            'allied'
+          )
+        : 0;
     const interimLife = tryAutoRefillBaseGarrison(
       grownLife,
       node.baseType,
@@ -1982,7 +1996,8 @@ export function runLifeUpdate(
       cfg,
       supportRecruitPct,
       fullAdminConfig?.nationBuffs,
-      autoRefillTravelDays
+      autoRefillTravelDays,
+      autoRefillMonthlyCrShare
     );
 
     // 4. Security score (only when switches.security is ON)

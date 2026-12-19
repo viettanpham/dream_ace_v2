@@ -122,7 +122,6 @@ function toCompletedBuildingInputs(
 ): Array<{ id: string; level: number; prebuilt?: boolean }> {
   const out: Array<{ id: string; level: number; prebuilt?: boolean }> = [];
   for (const b of buildings) {
-    if (b.doneDay !== null && b.doneDay !== undefined) continue;
     if (b.level <= 0) continue;
     out.push({ id: b.id, level: b.level, prebuilt: b.prebuilt });
   }
@@ -589,6 +588,74 @@ export function computeBaseLifeMonthlyWarPoints(
   if (baseWp <= 0 || safeMult <= 0) return 0;
   const raw = baseWp * safeMult * computeBaseLifeIncomeScale(sector, state, cfg);
   return Math.max(0, Math.round(raw));
+}
+
+export function computeBaseMonthlyCrShare(
+  sector: SectorDefinition,
+  baseState: BaseRuntimeState,
+  cfg: BaseLifeConfig,
+  faction: 'allied' | 'hostile' = 'allied'
+): number {
+  if (baseState.faction !== faction || baseState.status !== 'operational') {
+    return 0;
+  }
+  const baseTotalCredits = computeBaseLifeMonthlyCredits(
+    sector,
+    baseState,
+    cfg,
+    faction
+  );
+  let splitBasePct = cfg.economy.splitBasePct;
+  const splitNationPct = cfg.economy.splitNationPct;
+  if (baseState.life?.effectRows && baseState.life.effectRows.length > 0) {
+    const mods = getBaseModifiers(
+      {
+        baseType: sector.baseType,
+        tier: baseState.life.tier,
+        traits: baseState.life.traits,
+        buildings: toCompletedBuildingInputs(baseState.life.buildings),
+        pop: baseState.life.pop,
+        effects: baseState.life.effectRows,
+        mkFloor: baseState.life.mkFloor,
+        capitalScaled: baseState.life.capitalScaled,
+      },
+      cfg
+    );
+    const plus = mods.extra.baseSharePlusPct ?? 0;
+    if (plus !== 0) {
+      const shift =
+        plus > 0
+          ? Math.min(splitNationPct, plus)
+          : Math.max(-splitBasePct, plus);
+      splitBasePct += shift;
+    }
+  }
+  return Math.max(0, Math.round((baseTotalCredits * splitBasePct) / 100));
+}
+
+function canAutoRecruitAboveBasicCap(
+  life: BaseLifeState,
+  baseType: BaseType,
+  currentTotal: number,
+  cfg: BaseLifeConfig,
+  baseMonthlyCrShare: number
+): boolean {
+  const basicCap = getBaseUnscaledGarrisonCap(life, baseType, cfg);
+  if (currentTotal < basicCap) {
+    return true;
+  }
+  const incomingCount = getIncomingGarrisonCount(life.garrison);
+  const projectedUpkeep = computeBaseMonthlyUpkeep(
+    {
+      ...life,
+      garrison: {
+        ...life.garrison,
+        ready: life.garrison.ready + incomingCount + 1,
+      },
+    },
+    cfg
+  );
+  return baseMonthlyCrShare >= projectedUpkeep;
 }
 
 /**
@@ -1143,7 +1210,8 @@ export function tryAutoRefillBaseGarrison(
   cfg: BaseLifeConfig,
   extraRecruitPct = 0,
   nationBuffsCfg?: Partial<NationBuffsConfig> | null,
-  travelDays = 0
+  travelDays = 0,
+  baseMonthlyCrShare?: number
 ): BaseLifeState {
   const autoRefillEnabled =
     typeof life.autoRefill === 'boolean'
@@ -1172,6 +1240,46 @@ export function tryAutoRefillBaseGarrison(
     getIncomingGarrisonCount(life.garrison);
   if (currentTotal >= cap) {
     return life;
+  }
+
+  const basicCap = getBaseUnscaledGarrisonCap(life, baseType, cfg);
+  if (currentTotal >= basicCap) {
+    let monthlyShare: number;
+    if (
+      typeof baseMonthlyCrShare === 'number' &&
+      Number.isFinite(baseMonthlyCrShare)
+    ) {
+      monthlyShare = Math.max(0, baseMonthlyCrShare);
+    } else {
+      const matchingNode = getMapNodes().find((n) => n.baseType === baseType);
+      monthlyShare = matchingNode
+        ? computeBaseMonthlyCrShare(
+            matchingNode,
+            {
+              faction: 'allied',
+              status: 'operational',
+              repairMonthsRemaining: 0,
+              underAttack: false,
+              attackCountdownMonths: 0,
+              attackFromSectorId: null,
+              life,
+            },
+            cfg,
+            'allied'
+          )
+        : 0;
+    }
+    if (
+      !canAutoRecruitAboveBasicCap(
+        life,
+        baseType,
+        currentTotal,
+        cfg,
+        monthlyShare
+      )
+    ) {
+      return life;
+    }
   }
 
   const cost = getEffectiveRecruitCost(
@@ -1774,6 +1882,7 @@ export function applyMonthlyEnemyEconomy(
   const desertedSectorIds: string[] = [];
 
   // 1. Income + split (no commander wallet: nation + commander shares -> enemyFund)
+  const enemyBaseShareBySector: Record<string, number> = {};
   for (const sector of nodes) {
     const preSt = preTickBaseStates[sector.id];
     if (!preSt || preSt.faction !== 'hostile' || preSt.status !== 'operational') {
@@ -1818,6 +1927,7 @@ export function applyMonthlyEnemyEconomy(
     }
 
     const baseShare = Math.round((totalCredits * splitBasePct) / 100);
+    enemyBaseShareBySector[sector.id] = baseShare;
     const nationAndCommanderShare = Math.max(0, totalCredits - baseShare);
 
     monthIncome += totalCredits;
@@ -1952,9 +2062,17 @@ export function applyMonthlyEnemyEconomy(
       );
       let recruited = 0;
 
+      const baseMonthlyShare = enemyBaseShareBySector[sector.id] ?? 0;
       while (
         recruited < maxRefillPerMonth &&
         currentTotal < cap &&
+        canAutoRecruitAboveBasicCap(
+          life,
+          sector.baseType,
+          currentTotal,
+          cfg,
+          baseMonthlyShare
+        ) &&
         life.fund >= cost &&
         (reservePct === 0 ||
           (life.fund > baseReserve && life.fund - cost >= baseReserve)) &&

@@ -21,6 +21,7 @@ import {
   sanitizeBaseAutoOrders,
 } from '../../engine/autoMissions';
 import { getBaseBuffView } from '../../engine/baseBuffs';
+import { getUsedBuildSlots } from '../../engine/baseBuildingsEngine';
 import {
   computeBaseLifeMonthlyCredits,
   getBaseGarrisonCap,
@@ -85,7 +86,7 @@ export function computeProjectedDailyPopGrowthPct(
   underAttack: boolean = false
 ): { maxPop: number; dailyPct: number } {
   const completedBuildings = life.buildings
-    .filter((b) => (b.doneDay === null || b.doneDay === undefined) && b.level > 0)
+    .filter((b) => b.level > 0)
     .map((b) => ({ id: b.id, level: b.level, prebuilt: b.prebuilt }));
 
   const mods = getBaseModifiers(
@@ -679,9 +680,7 @@ export function BaseLocationAndStatusContent({
 
   // Summary line 3: Buildings
   const totalBuildSlots = getBaseBuildSlots(life, sector.baseType, baseLifeCfg);
-  const usedBuildSlots = life.buildings.filter(
-    (b) => b.level > 0 || (b.doneDay !== null && b.doneDay !== undefined)
-  ).length;
+  const usedBuildSlots = getUsedBuildSlots(life);
   const buildingCatalog =
     baseLifeCfg.buildings.catalog.length > 0
       ? baseLifeCfg.buildings.catalog

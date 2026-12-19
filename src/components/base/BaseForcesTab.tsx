@@ -258,7 +258,7 @@ export function BaseForcesTab({
   const baseLifeCfg = sanitizeBaseLifeConfig(adminConfig.baseLife);
   const classPool = getAlliedClassPool(sector);
   const completedBuildings = life.buildings
-    .filter((b) => (b.doneDay === null || b.doneDay === undefined) && b.level > 0)
+    .filter((b) => b.level > 0)
     .map((b) => ({ id: b.id, level: b.level, prebuilt: b.prebuilt }));
 
   const mods = getBaseModifiers(
@@ -423,10 +423,7 @@ export function BaseForcesTab({
 
   // Section 2: Support force (requires finished doanh_trai >= 1)
   const hasFinishedBarracks = life.buildings.some(
-    (b) =>
-      b.id === 'doanh_trai' &&
-      b.level >= 1 &&
-      (b.doneDay === null || b.doneDay === undefined)
+    (b) => b.id === 'doanh_trai' && b.level >= 1
   );
   const supportCap = getBaseSupportCap(life, sector.baseType, baseLifeCfg);
   const supportOccupied =

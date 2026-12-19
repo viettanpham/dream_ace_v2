@@ -3203,10 +3203,7 @@ export function migrateSaveData(
         const life = st?.life;
         if (!st || !life) continue;
         const completedBuildings = life.buildings
-          .filter(
-            (b) =>
-              (b.doneDay === null || b.doneDay === undefined) && b.level > 0
-          )
+          .filter((b) => b.level > 0)
           .map((b) => ({ id: b.id, level: b.level, prebuilt: b.prebuilt }));
         const mods = getBaseModifiers(
           {

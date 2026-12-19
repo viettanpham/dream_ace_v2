@@ -452,6 +452,7 @@ export interface BaseLifeBuildingState {
   prebuilt?: boolean;
   buildPayer?: 'base' | 'commander';
   buildCost?: number;
+  buildDays?: number;
 }
 
 export type BaseMissionKind =
@@ -4079,6 +4080,12 @@ export interface BaseLifeBuildingDef {
 
 export type BaseLifePrebuiltByTier = Record<string, string[]>;
 
+export interface BaseLifeBuildingsCrewsConfig {
+  byType: Partial<Record<BaseType, number>>;
+  defaultCrews: number;
+  crewsPerMk: { default: number } & Partial<Record<BaseType, number>>;
+}
+
 export interface BaseLifeBuildingsConfig {
   baseBuildDays: number;
   discountFirstN: number;
@@ -4086,6 +4093,7 @@ export interface BaseLifeBuildingsConfig {
   staffPerLevel: number;
   catalog: BaseLifeBuildingDef[];
   prebuiltByTier: BaseLifePrebuiltByTier;
+  crews: BaseLifeBuildingsCrewsConfig;
 }
 
 export interface BaseLifeTraitEffects {

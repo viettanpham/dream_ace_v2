@@ -1776,3 +1776,27 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/i18n/en.ts — MAP-FORCES-1 added `map.forces.*` toggle, legend rows, card lines, and long-press tooltip strings
 - src/components/__tests__/mapForces1.test.tsx — MAP-FORCES-1 NEW 4 tests covering priority/hidden slice, enemy node exclusion, `getMarchLines()` merge/split, and UI toggle/medal marks/legend first-open/long-press/card summary
 
+
+- src/types/game.ts — AUTO-BUILD-1a added optional `BaseLifeBuildingState.buildDays` and `BaseLifeBuildingsCrewsConfig` on `BaseLifeBuildingsConfig` (save version stays 16)
+- src/engine/baseLifeConfig.ts — AUTO-BUILD-1a added `DEFAULT_BASE_LIFE_BUILDINGS_CREWS`, `cloneBuildingsCrewsConfig`, and `sanitizeBuildingsCrewsConfig` wired into `BaseLifeConfig.buildings`
+- src/engine/baseBuildingsEngine.ts — AUTO-BUILD-1a exported `getBaseBuildCrews`, `NO_SLOT_BUILDING_IDS`, `getUsedBuildSlots`, `toCompletedBuildingInputs`; added `'crews_busy'` & `buildDays` lifecycle; updated `canBuild` and upgrade-keeps-effects (`level > 0`)
+- src/engine/baseLife.ts — AUTO-BUILD-1a preserved optional `buildDays` in `sanitizeBuildingStates`, switched building effect filter to `level > 0`, and passed `computeBaseMonthlyCrShare` to `tryAutoRefillBaseGarrison` in `runLifeUpdate`
+- src/engine/baseEconomy.ts — AUTO-BUILD-1a exported `computeBaseMonthlyCrShare`, added `canAutoRecruitAboveBasicCap` gate above `getBaseUnscaledGarrisonCap` in `tryAutoRefillBaseGarrison` and `applyMonthlyEnemyEconomy`, and kept effects during upgrades (`level > 0`)
+- src/engine/autoMissions.ts — AUTO-BUILD-1a trimmed `committedGroups` in `computeCommittedGroupsForAuto` to `getEffectiveBattleCeiling` before reserving GEAR and kept effects during upgrades (`level > 0`)
+- src/engine/chiVien.ts — AUTO-BUILD-1a kept active building effects during upgrades (`level > 0`)
+- src/engine/baseClashes.ts — AUTO-BUILD-1a kept active building effects during upgrades (`level > 0`)
+- src/engine/baseSiege.ts — AUTO-BUILD-1a kept active building effects during upgrades (`level > 0`)
+- src/engine/combatInit.ts — AUTO-BUILD-1a kept active building effects during upgrades (`level > 0`)
+- src/engine/travel.ts — AUTO-BUILD-1a kept active building effects during upgrades (`level > 0`)
+- src/engine/migration.ts — AUTO-BUILD-1a kept active building effects during upgrades (`level > 0`)
+- src/engine/enemyBaseIntel.ts — AUTO-BUILD-1a kept active building effects during upgrades (`level > 0`)
+- src/components/base/BaseBuildingsTab.tsx — AUTO-BUILD-1a added `'crews_busy'` to `mapBuildingReason` and used `getUsedBuildSlots(life)` for `usedSlots`
+- src/components/base/BaseOverviewTab.tsx — AUTO-BUILD-1a used `getUsedBuildSlots(life)` for `usedBuildSlots` and kept effects during upgrades (`level > 0`)
+- src/components/base/BaseScreen.tsx — AUTO-BUILD-1a used `getUsedBuildSlots(life)` for `usedBuildSlotsCount` and kept effects during upgrades (`level > 0`)
+- src/components/base/BaseForcesTab.tsx — AUTO-BUILD-1a kept building/barracks effects during upgrades (`level > 0`)
+- src/components/command/BaseInfoDialog.tsx — AUTO-BUILD-1a kept building effects during upgrades (`level > 0`)
+- src/components/command/fleetUiHelpers.ts — AUTO-BUILD-1a kept building effects during upgrades (`level > 0`)
+- src/components/command/CommandBasesTab.tsx — AUTO-BUILD-1a kept building effects during upgrades (`level > 0`)
+- src/i18n/vi.ts — AUTO-BUILD-1a added `baseScreen.buildings.reasonCrewsBusy` (`Các đội xây dựng đều đang bận`)
+- src/i18n/en.ts — AUTO-BUILD-1a added `baseScreen.buildings.reasonCrewsBusy` (`All build crews are busy`)
+- src/engine/__tests__/autoBuild1a.test.ts — AUTO-BUILD-1a NEW 5 tests covering build crews, core no-slot MK-I expansion, upgrade effect retention, capital auto-patrol ceiling/repair fee, and upkeep-gated capital auto recruiting
