@@ -4498,6 +4498,26 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
     'Trưởng căn cứ tự nâng Mở rộng căn cứ lên Lv{level} (−{cost} CR quỹ căn cứ)',
   'worldNews.building_auto_build':
     'Chính quyền {sector} xây {list} (−{cost} CR)',
+  'govPolicy.name.khan_cap': 'Khẩn cấp',
+  'govPolicy.name.tiet_kiem': 'Tiết kiệm',
+  'govPolicy.name.quoc_phong': 'Quốc phòng',
+  'govPolicy.name.phat_trien': 'Phát triển',
+  'govPolicy.name.auto_off': 'Tắt tự xây',
+  'govPolicy.reason.attack': 'Căn cứ bị tấn công',
+  'govPolicy.reason.siege_hp': 'Phòng thủ căn cứ xuống thấp',
+  'govPolicy.reason.supply': 'Tiếp tế căn cứ cạn kiệt',
+  'worldNews.building_gov_enter_emergency':
+    '{reason}: chính quyền chuyển sang Khẩn cấp',
+  'worldNews.building_gov_enter_emergency_manual':
+    '{reason}: chính quyền chuyển sang Khẩn cấp (chỉ huy đang chọn {manual})',
+  'worldNews.building_gov_leave_emergency_commander':
+    'Hết khẩn cấp: trở lại {policy} theo chỉ huy',
+  'worldNews.building_gov_leave_emergency_auto':
+    'Hết khẩn cấp: chính quyền chuyển sang {policy}',
+  'worldNews.building_gov_manual_expired':
+    'Lựa chọn của chỉ huy hết hạn: chính quyền tự quyết',
+  'worldNews.building_gov_policy_change':
+    'Chính quyền {sector} chuyển sang {policy}',
   'worldNews.building_mk_up': '{sector} lên {mkLabel}',
   'worldNews.mission_tuan_tra':
     'Hoàn thành nhiệm vụ tuần tra quanh {sector}.',

@@ -164,7 +164,12 @@ import {
   scoutMissionAtBase,
   type ScoutMissionResult,
 } from '../engine/baseMissions';
-import { sanitizeBaseLifeConfig } from '../engine/baseLifeConfig';
+import type { BaseGovManualPolicyId } from '../types/game';
+import { computeManualOverrideUntilDay } from '../engine/baseGovernment';
+import {
+  sanitizeAutoBuildPolicyConfig,
+  sanitizeBaseLifeConfig,
+} from '../engine/baseLifeConfig';
 import { sanitizeBaseTypesConfig } from '../engine/baseTypes';
 import {
   addBaseBuffEvent,
@@ -936,6 +941,10 @@ interface GameStoreState {
     buildingId?: string
   ) => Omit<BaseBuildActionResult, 'pilot'>;
   setBaseAutoBuild: (sectorId: string, on: boolean) => void;
+  setBasePolicy: (
+    sectorId: string,
+    policy: BaseGovManualPolicyId | null
+  ) => void;
   pinBaseBuild: (sectorId: string, buildingId: string | null) => void;
   doScoutMission: (
     sectorId: string,
@@ -4625,13 +4634,83 @@ export const useGameStore = create<GameStoreState>()(
         const state = get();
         const st = state.pilot.baseStates?.[sectorId];
         if (!st || st.faction !== 'allied' || !st.life) return;
-        const nextLife: BaseLifeState = {
-          ...st.life,
-          gov: {
-            ...(st.life.gov ?? {}),
-            autoBuild: Boolean(on),
+        const lifeCfg = sanitizeBaseLifeConfig(state.adminConfig.baseLife);
+        const policyCfg = sanitizeAutoBuildPolicyConfig(
+          lifeCfg.autoBuild?.policy
+        );
+        const day = Math.max(0, Math.floor(state.pilot.worldClock?.worldDay ?? 0));
+        const daysPerMonth = Math.max(
+          1,
+          Math.floor(state.adminConfig.worldTime?.daysPerMonth ?? 30)
+        );
+        const nextGov = { ...(st.life.gov ?? {}) };
+        delete nextGov.autoBuild;
+        if (on) {
+          delete nextGov.manual;
+        } else {
+          nextGov.manual = {
+            autoBuildOff: true,
+            untilDay: computeManualOverrideUntilDay(
+              day,
+              daysPerMonth,
+              policyCfg.overrideMinDays
+            ),
+          };
+        }
+        const nextLife: BaseLifeState = { ...st.life };
+        if (Object.keys(nextGov).length > 0) {
+          nextLife.gov = nextGov;
+        } else {
+          delete nextLife.gov;
+        }
+        set({
+          pilot: {
+            ...state.pilot,
+            baseStates: {
+              ...state.pilot.baseStates,
+              [sectorId]: {
+                ...st,
+                life: nextLife,
+              },
+            },
           },
-        };
+          hasSaveData: true,
+        });
+      },
+
+      setBasePolicy: (sectorId, policy) => {
+        const state = get();
+        const st = state.pilot.baseStates?.[sectorId];
+        if (!st || st.faction !== 'allied' || !st.life) return;
+        const lifeCfg = sanitizeBaseLifeConfig(state.adminConfig.baseLife);
+        const policyCfg = sanitizeAutoBuildPolicyConfig(
+          lifeCfg.autoBuild?.policy
+        );
+        const day = Math.max(0, Math.floor(state.pilot.worldClock?.worldDay ?? 0));
+        const daysPerMonth = Math.max(
+          1,
+          Math.floor(state.adminConfig.worldTime?.daysPerMonth ?? 30)
+        );
+        const nextGov = { ...(st.life.gov ?? {}) };
+        delete nextGov.autoBuild;
+        if (policy === null) {
+          delete nextGov.manual;
+        } else {
+          nextGov.manual = {
+            policy,
+            untilDay: computeManualOverrideUntilDay(
+              day,
+              daysPerMonth,
+              policyCfg.overrideMinDays
+            ),
+          };
+        }
+        const nextLife: BaseLifeState = { ...st.life };
+        if (Object.keys(nextGov).length > 0) {
+          nextLife.gov = nextGov;
+        } else {
+          delete nextLife.gov;
+        }
         set({
           pilot: {
             ...state.pilot,

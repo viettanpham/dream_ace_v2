@@ -545,11 +545,34 @@ export interface BaseLifeState {
   gov?: BaseLifeGovState;
 }
 
+export type BaseGovPolicyId =
+  | 'khan_cap'
+  | 'tiet_kiem'
+  | 'quoc_phong'
+  | 'phat_trien';
+
+export type BaseGovManualPolicyId = 'phat_trien' | 'quoc_phong' | 'tiet_kiem';
+
+export type BaseGovPolicySource = 'emergency' | 'commander' | 'auto';
+
+export type BaseGovEmergencyReason = 'attack' | 'siege_hp' | 'supply';
+
+export interface BaseLifeGovManualOverride {
+  policy?: BaseGovManualPolicyId;
+  autoBuildOff?: boolean;
+  untilDay: number;
+}
+
 export interface BaseLifeGovState {
   autoBuild?: boolean;
   pinned?: string;
   pausedUntil?: Record<string, number>;
   lastCheckDay?: number;
+  manual?: BaseLifeGovManualOverride;
+  emergencyUntilDay?: number;
+  emergencyReason?: BaseGovEmergencyReason;
+  lastPolicy?: BaseGovPolicyId;
+  lastPolicySource?: BaseGovPolicySource;
 }
 
 export interface BaseHistoryDayPoint {
@@ -4149,6 +4172,15 @@ export interface BaseLifeCapitalScaleConfig {
   mkBelowMax: number;
 }
 
+export interface BaseLifeAutoBuildPolicyConfig {
+  enabled: boolean;
+  emergencySupply: number;
+  emergencySiegeHpPct: number;
+  emergencyReserveMonths: number;
+  emergencyCooldownDays: number;
+  overrideMinDays: number;
+}
+
 export interface BaseLifeAutoBuildConfig {
   enabled: boolean;
   everyDays: number;
@@ -4158,6 +4190,7 @@ export interface BaseLifeAutoBuildConfig {
   cancelPauseDays: number;
   priorityFrontline: string[];
   priorityInterior: string[];
+  policy?: BaseLifeAutoBuildPolicyConfig;
 }
 
 export interface BaseLifeConfig {

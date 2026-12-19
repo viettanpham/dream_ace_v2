@@ -1811,3 +1811,13 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/i18n/vi.ts — AUTO-BUILD-1b added `worldNews.building_auto_build` (`Chính quyền {sector} xây {list} (−{cost} CR)`)
 - src/i18n/en.ts — AUTO-BUILD-1b added `worldNews.building_auto_build` (`{sector} government builds {list} (−{cost} CR)`)
 - src/engine/__tests__/autoBuild1b.test.ts — AUTO-BUILD-1b NEW 5 tests covering allied/hostile capitals (no `mo_rong`), reserve & wallet safety, frontline vs interior priority, per-base toggle, and 30-day cancel pause + pin override
+
+- src/types/game.ts — AUTO-BUILD-1d added `BaseGovPolicyId`, `BaseGovManualPolicyId`, `BaseGovPolicySource`, `BaseGovEmergencyReason`, `BaseLifeGovManualOverride`, `BaseLifeAutoBuildPolicyConfig`, and optional policy/emergency fields on `BaseLifeGovState` (save version stays 16)
+- src/engine/baseLifeConfig.ts — AUTO-BUILD-1d added `DEFAULT_BASE_LIFE_AUTO_BUILD_POLICY` and `sanitizeAutoBuildPolicyConfig` wired into `DEFAULT_BASE_LIFE_CONFIG.autoBuild` and `sanitizeAutoBuildConfig`
+- src/engine/baseLife.ts — AUTO-BUILD-1d extended `sanitizeBaseLifeGov` for `manual`/`emergencyUntilDay`/`emergencyReason`/`lastPolicy`/`lastPolicySource` and passed admin sub-configs into `runBaseGovernment` in `advanceBaseLifeToDay`
+- src/engine/baseGovernment.ts — AUTO-BUILD-1d added `EMERGENCY_BUILDING_IDS`, `computeManualOverrideUntilDay`, `getEffectivePolicy`, policy-aware `pickNextBuild`/`runBaseGovernment` (emergency cooldown, `phong_thu_chieu_sau`, legacy `gov.autoBuild` migration, transition logs), and extended `getGovernmentStatus`
+- src/store/useGameStore.ts — AUTO-BUILD-1d added `setBasePolicy(sectorId, policy | null)` and updated `setBaseAutoBuild(sectorId, on)` to write `life.gov.manual` with month-start `untilDay`
+- src/utils/worldNewsFormat.ts — AUTO-BUILD-1d formatted `'building'` news with `params.type === 'gov_policy'` for emergency entry/exit, manual expiry, and policy transitions
+- src/i18n/vi.ts — AUTO-BUILD-1d added `govPolicy.*` labels and `worldNews.building_gov_*` transition log strings
+- src/i18n/en.ts — AUTO-BUILD-1d added `govPolicy.*` labels and `worldNews.building_gov_*` transition log strings
+- src/engine/__tests__/autoBuild1d.test.ts — AUTO-BUILD-1d NEW 5 tests covering auto policy fixtures + `phong_thu_chieu_sau`, commander month-start expiry, emergency attack + cooldown return, emergency override of `autoBuildOff`, and hostile base ignoring `manual`

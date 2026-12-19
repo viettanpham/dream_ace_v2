@@ -4495,6 +4495,26 @@ export const EN_TRANSLATIONS = {
     'Base manager auto-upgraded Base Expansion to Lv{level} (−{cost} CR base fund)',
   'worldNews.building_auto_build':
     '{sector} government builds {list} (−{cost} CR)',
+  'govPolicy.name.khan_cap': 'Emergency',
+  'govPolicy.name.tiet_kiem': 'Austerity',
+  'govPolicy.name.quoc_phong': 'Defense',
+  'govPolicy.name.phat_trien': 'Development',
+  'govPolicy.name.auto_off': 'Auto-build off',
+  'govPolicy.reason.attack': 'Base under attack',
+  'govPolicy.reason.siege_hp': 'Base defenses low',
+  'govPolicy.reason.supply': 'Base supply critical',
+  'worldNews.building_gov_enter_emergency':
+    '{reason}: government switched to Emergency',
+  'worldNews.building_gov_enter_emergency_manual':
+    '{reason}: government switched to Emergency (commander selected {manual})',
+  'worldNews.building_gov_leave_emergency_commander':
+    'Emergency ended: returned to {policy} per commander',
+  'worldNews.building_gov_leave_emergency_auto':
+    'Emergency ended: government switched to {policy}',
+  'worldNews.building_gov_manual_expired':
+    'Commander override expired: government back to auto',
+  'worldNews.building_gov_policy_change':
+    '{sector} government switched to {policy}',
   'worldNews.building_mk_up': '{sector} reached {mkLabel}',
   'worldNews.mission_tuan_tra':
     'Completed patrol mission around {sector}.',

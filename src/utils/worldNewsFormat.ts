@@ -164,6 +164,49 @@ export function formatWorldNewsParts(
           list,
           cost: Number(params.cost ?? 0).toLocaleString(locale),
         });
+      } else if (params.type === 'gov_policy') {
+        const policyLabel = (id: unknown): string => {
+          const key = String(id ?? '');
+          if (key === 'khan_cap') return t('govPolicy.name.khan_cap');
+          if (key === 'tiet_kiem') return t('govPolicy.name.tiet_kiem');
+          if (key === 'quoc_phong') return t('govPolicy.name.quoc_phong');
+          if (key === 'phat_trien') return t('govPolicy.name.phat_trien');
+          if (key === 'auto_off') return t('govPolicy.name.auto_off');
+          return key;
+        };
+        const reasonLabel = (r: unknown): string => {
+          const key = String(r ?? 'attack');
+          if (key === 'siege_hp') return t('govPolicy.reason.siege_hp');
+          if (key === 'supply') return t('govPolicy.reason.supply');
+          return t('govPolicy.reason.attack');
+        };
+        const ev = String(params.event ?? '');
+        if (ev === 'enter_emergency') {
+          const reason = reasonLabel(params.reason);
+          if (params.manualPolicy) {
+            body = t('worldNews.building_gov_enter_emergency_manual', {
+              reason,
+              manual: policyLabel(params.manualPolicy),
+            });
+          } else {
+            body = t('worldNews.building_gov_enter_emergency', { reason });
+          }
+        } else if (ev === 'leave_emergency_commander') {
+          body = t('worldNews.building_gov_leave_emergency_commander', {
+            policy: policyLabel(params.policy),
+          });
+        } else if (ev === 'leave_emergency_auto') {
+          body = t('worldNews.building_gov_leave_emergency_auto', {
+            policy: policyLabel(params.policy),
+          });
+        } else if (ev === 'manual_expired') {
+          body = t('worldNews.building_gov_manual_expired');
+        } else {
+          body = t('worldNews.building_gov_policy_change', {
+            sector,
+            policy: policyLabel(params.policy),
+          });
+        }
       } else if (params.type === 'mk_up') {
         body = t('worldNews.building_mk_up', {
           sector,

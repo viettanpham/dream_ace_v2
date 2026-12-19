@@ -662,6 +662,62 @@ export function sanitizeBaseLifeGov(raw: unknown): BaseLifeGovState | undefined 
   ) {
     out.lastCheckDay = Math.floor(src.lastCheckDay);
   }
+  if (
+    src.manual &&
+    typeof src.manual === 'object' &&
+    !Array.isArray(src.manual)
+  ) {
+    const m = src.manual;
+    const untilDay =
+      typeof m.untilDay === 'number' &&
+      Number.isFinite(m.untilDay) &&
+      m.untilDay >= 0
+        ? Math.floor(m.untilDay)
+        : undefined;
+    const policy =
+      m.policy === 'phat_trien' ||
+      m.policy === 'quoc_phong' ||
+      m.policy === 'tiet_kiem'
+        ? m.policy
+        : undefined;
+    const autoBuildOff = m.autoBuildOff === true ? true : undefined;
+    if (untilDay !== undefined && (policy !== undefined || autoBuildOff)) {
+      out.manual = {
+        ...(policy !== undefined ? { policy } : {}),
+        ...(autoBuildOff ? { autoBuildOff: true } : {}),
+        untilDay,
+      };
+    }
+  }
+  if (
+    typeof src.emergencyUntilDay === 'number' &&
+    Number.isFinite(src.emergencyUntilDay) &&
+    src.emergencyUntilDay >= 0
+  ) {
+    out.emergencyUntilDay = Math.floor(src.emergencyUntilDay);
+  }
+  if (
+    src.emergencyReason === 'attack' ||
+    src.emergencyReason === 'siege_hp' ||
+    src.emergencyReason === 'supply'
+  ) {
+    out.emergencyReason = src.emergencyReason;
+  }
+  if (
+    src.lastPolicy === 'khan_cap' ||
+    src.lastPolicy === 'tiet_kiem' ||
+    src.lastPolicy === 'quoc_phong' ||
+    src.lastPolicy === 'phat_trien'
+  ) {
+    out.lastPolicy = src.lastPolicy;
+  }
+  if (
+    src.lastPolicySource === 'emergency' ||
+    src.lastPolicySource === 'commander' ||
+    src.lastPolicySource === 'auto'
+  ) {
+    out.lastPolicySource = src.lastPolicySource;
+  }
   return Object.keys(out).length > 0 ? out : undefined;
 }
 
@@ -2652,7 +2708,13 @@ export function advanceBaseLifeToDay(
       currentPilot,
       lastSimulatedDay,
       cfg,
-      fullAdminConfig?.nationBuffs
+      fullAdminConfig?.nationBuffs,
+      {
+        nationCfg,
+        baseSiegeCfg,
+        baseTypesCfg,
+        worldTimeCfg,
+      }
     );
     currentPilot = govRes.pilot;
     if (res.news.length > 0) {

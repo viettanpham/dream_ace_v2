@@ -13,6 +13,7 @@ import {
 } from '../data/baseTraits';
 import type {
   BaseLifeAutoBuildConfig,
+  BaseLifeAutoBuildPolicyConfig,
   BaseLifeBuildingsConfig,
   BaseLifeBuildingsCrewsConfig,
   BaseLifeCapitalScaleConfig,
@@ -423,6 +424,14 @@ export const DEFAULT_BASE_LIFE_CONFIG: BaseLifeConfig = {
       'ben_gear_du_phong',
       'cong_phu_khong_gian',
     ],
+    policy: {
+      enabled: true,
+      emergencySupply: 15,
+      emergencySiegeHpPct: 50,
+      emergencyReserveMonths: 1,
+      emergencyCooldownDays: 5,
+      overrideMinDays: 15,
+    },
   },
 };
 
@@ -563,6 +572,46 @@ export function sanitizeCapitalScaleConfig(
   };
 }
 
+export const DEFAULT_BASE_LIFE_AUTO_BUILD_POLICY: BaseLifeAutoBuildPolicyConfig = {
+  enabled: true,
+  emergencySupply: 15,
+  emergencySiegeHpPct: 50,
+  emergencyReserveMonths: 1,
+  emergencyCooldownDays: 5,
+  overrideMinDays: 15,
+};
+
+export function sanitizeAutoBuildPolicyConfig(
+  raw?: unknown
+): BaseLifeAutoBuildPolicyConfig {
+  const def = DEFAULT_BASE_LIFE_AUTO_BUILD_POLICY;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return { ...def };
+  }
+  const r = raw as Partial<BaseLifeAutoBuildPolicyConfig>;
+  return {
+    enabled: typeof r.enabled === 'boolean' ? r.enabled : def.enabled,
+    emergencySupply: clampFloat(r.emergencySupply, def.emergencySupply, 0, 100),
+    emergencySiegeHpPct: clampFloat(
+      r.emergencySiegeHpPct,
+      def.emergencySiegeHpPct,
+      0,
+      100
+    ),
+    emergencyReserveMonths: clampFloat(
+      r.emergencyReserveMonths,
+      def.emergencyReserveMonths,
+      0
+    ),
+    emergencyCooldownDays: clampInt(
+      r.emergencyCooldownDays,
+      def.emergencyCooldownDays,
+      0
+    ),
+    overrideMinDays: clampInt(r.overrideMinDays, def.overrideMinDays, 0),
+  };
+}
+
 export const DEFAULT_BASE_LIFE_AUTO_BUILD: BaseLifeAutoBuildConfig = {
   enabled: true,
   everyDays: 5,
@@ -586,6 +635,7 @@ export const DEFAULT_BASE_LIFE_AUTO_BUILD: BaseLifeAutoBuildConfig = {
     'ben_gear_du_phong',
     'cong_phu_khong_gian',
   ],
+  policy: { ...DEFAULT_BASE_LIFE_AUTO_BUILD_POLICY },
 };
 
 function sanitizePriorityList(
@@ -616,6 +666,7 @@ export function sanitizeAutoBuildConfig(
       ...def,
       priorityFrontline: [...def.priorityFrontline],
       priorityInterior: [...def.priorityInterior],
+      policy: { ...DEFAULT_BASE_LIFE_AUTO_BUILD_POLICY },
     };
   }
   const r = raw as Partial<BaseLifeAutoBuildConfig>;
@@ -642,6 +693,7 @@ export function sanitizeAutoBuildConfig(
       r.priorityInterior,
       def.priorityInterior
     ),
+    policy: sanitizeAutoBuildPolicyConfig(r.policy),
   };
 }
 
