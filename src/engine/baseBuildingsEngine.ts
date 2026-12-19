@@ -21,6 +21,7 @@ import {
 } from './baseEconomy';
 import {
   DEFAULT_BASE_LIFE_BUILDINGS_CREWS,
+  sanitizeAutoBuildConfig,
   sanitizeBaseLifeConfig,
 } from './baseLifeConfig';
 import { getBaseModifiers } from './baseModifiers';
@@ -488,6 +489,31 @@ export function startBaseBuild(
           },
         ];
 
+  let nextGov = life.gov;
+  if (nextGov) {
+    const clearPin = nextGov.pinned === buildingId;
+    const clearPause =
+      !options?.allowAnyFaction &&
+      nextGov.pausedUntil !== undefined &&
+      nextGov.pausedUntil[buildingId] !== undefined;
+    if (clearPin || clearPause) {
+      const updatedGov = { ...nextGov };
+      if (clearPin) {
+        delete updatedGov.pinned;
+      }
+      if (clearPause && updatedGov.pausedUntil) {
+        const nextPaused = { ...updatedGov.pausedUntil };
+        delete nextPaused[buildingId];
+        if (Object.keys(nextPaused).length > 0) {
+          updatedGov.pausedUntil = nextPaused;
+        } else {
+          delete updatedGov.pausedUntil;
+        }
+      }
+      nextGov = Object.keys(updatedGov).length > 0 ? updatedGov : undefined;
+    }
+  }
+
   const nextLife: BaseLifeState = {
     ...life,
     fund:
@@ -497,6 +523,11 @@ export function startBaseBuild(
     buildings: nextBuildings,
     buildsStarted: Math.max(0, Math.floor(life.buildsStarted ?? 0)) + 1,
   };
+  if (nextGov !== undefined) {
+    nextLife.gov = nextGov;
+  } else if ('gov' in nextLife) {
+    delete nextLife.gov;
+  }
 
   return {
     ok: true,
@@ -525,7 +556,8 @@ export function cancelBaseBuild(
   pilot: PilotAccount,
   sectorId: string,
   buildingId?: string,
-  rawCfg?: Partial<BaseLifeConfig> | null
+  rawCfg?: Partial<BaseLifeConfig> | null,
+  dayOverride?: number
 ): BaseBuildActionResult {
   const cfg = sanitizeBaseLifeConfig(rawCfg);
   if (!cfg.switches.buildings) {
@@ -578,10 +610,26 @@ export function cancelBaseBuild(
     // New level-0 building is removed completely to free the slot
   }
 
+  const day = Math.max(
+    0,
+    Math.floor(dayOverride ?? pilot.worldClock?.worldDay ?? 0)
+  );
+  const pauseDays = sanitizeAutoBuildConfig(cfg.autoBuild).cancelPauseDays;
   const nextLife: BaseLifeState = {
     ...life,
     fund: payer === 'base' ? Math.round(life.fund + refund) : life.fund,
     buildings: nextBuildings,
+    ...(pauseDays > 0
+      ? {
+          gov: {
+            ...(life.gov ?? {}),
+            pausedUntil: {
+              ...(life.gov?.pausedUntil ?? {}),
+              [active.id]: day + pauseDays,
+            },
+          },
+        }
+      : {}),
   };
 
   return {
@@ -698,7 +746,7 @@ export function runMonthlyAutoExpansionForBases(
   dayOverride?: number
 ): AutoExpansionResult {
   const cfg = sanitizeBaseLifeConfig(rawCfg);
-  if (!cfg.switches.buildings) {
+  if (!cfg.switches.buildings || sanitizeAutoBuildConfig(cfg.autoBuild).enabled) {
     return { pilot, startedSectorIds: [], news: [] };
   }
   const day = Math.max(

@@ -12,6 +12,7 @@ import {
   sanitizeBaseTraitsTable,
 } from '../data/baseTraits';
 import type {
+  BaseLifeAutoBuildConfig,
   BaseLifeBuildingsConfig,
   BaseLifeBuildingsCrewsConfig,
   BaseLifeCapitalScaleConfig,
@@ -399,6 +400,30 @@ export const DEFAULT_BASE_LIFE_CONFIG: BaseLifeConfig = {
     popCap: 100_000_000_000,
     mkBelowMax: 1,
   },
+  autoBuild: {
+    enabled: true,
+    everyDays: 5,
+    reserveUpkeepMonths: 3,
+    reserveDeficitMonths: 12,
+    supplyBelow: 30,
+    cancelPauseDays: 30,
+    priorityFrontline: [
+      'ben_gear_du_phong',
+      'ben_tau',
+      'kho_tiep_te',
+      'khu_dan_cu',
+      'doanh_trai',
+      'cong_phu_khong_gian',
+    ],
+    priorityInterior: [
+      'khu_dan_cu',
+      'kho_tiep_te',
+      'ben_tau',
+      'doanh_trai',
+      'ben_gear_du_phong',
+      'cong_phu_khong_gian',
+    ],
+  },
 };
 
 export const DEFAULT_BASE_LIFE_BUILDINGS_CREWS: BaseLifeBuildingsCrewsConfig = {
@@ -538,6 +563,88 @@ export function sanitizeCapitalScaleConfig(
   };
 }
 
+export const DEFAULT_BASE_LIFE_AUTO_BUILD: BaseLifeAutoBuildConfig = {
+  enabled: true,
+  everyDays: 5,
+  reserveUpkeepMonths: 3,
+  reserveDeficitMonths: 12,
+  supplyBelow: 30,
+  cancelPauseDays: 30,
+  priorityFrontline: [
+    'ben_gear_du_phong',
+    'ben_tau',
+    'kho_tiep_te',
+    'khu_dan_cu',
+    'doanh_trai',
+    'cong_phu_khong_gian',
+  ],
+  priorityInterior: [
+    'khu_dan_cu',
+    'kho_tiep_te',
+    'ben_tau',
+    'doanh_trai',
+    'ben_gear_du_phong',
+    'cong_phu_khong_gian',
+  ],
+};
+
+function sanitizePriorityList(
+  raw: unknown,
+  fallback: readonly string[]
+): string[] {
+  if (!Array.isArray(raw)) {
+    return [...fallback];
+  }
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const entry of raw) {
+    if (typeof entry !== 'string') continue;
+    const id = entry.trim();
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    out.push(id);
+  }
+  return out;
+}
+
+export function sanitizeAutoBuildConfig(
+  raw?: unknown
+): BaseLifeAutoBuildConfig {
+  const def = DEFAULT_BASE_LIFE_AUTO_BUILD;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return {
+      ...def,
+      priorityFrontline: [...def.priorityFrontline],
+      priorityInterior: [...def.priorityInterior],
+    };
+  }
+  const r = raw as Partial<BaseLifeAutoBuildConfig>;
+  return {
+    enabled: typeof r.enabled === 'boolean' ? r.enabled : def.enabled,
+    everyDays: clampInt(r.everyDays, def.everyDays, 1),
+    reserveUpkeepMonths: clampFloat(
+      r.reserveUpkeepMonths,
+      def.reserveUpkeepMonths,
+      0
+    ),
+    reserveDeficitMonths: clampFloat(
+      r.reserveDeficitMonths,
+      def.reserveDeficitMonths,
+      0
+    ),
+    supplyBelow: clampFloat(r.supplyBelow, def.supplyBelow, 0),
+    cancelPauseDays: clampInt(r.cancelPauseDays, def.cancelPauseDays, 0),
+    priorityFrontline: sanitizePriorityList(
+      r.priorityFrontline,
+      def.priorityFrontline
+    ),
+    priorityInterior: sanitizePriorityList(
+      r.priorityInterior,
+      def.priorityInterior
+    ),
+  };
+}
+
 export function cloneBaseLifeConfig(
   cfg: BaseLifeConfig = DEFAULT_BASE_LIFE_CONFIG
 ): BaseLifeConfig {
@@ -574,6 +681,7 @@ export function cloneBaseLifeConfig(
       table: cloneBaseTraitsTable(cfg.traits.table),
     },
     capitalScale: sanitizeCapitalScaleConfig(cfg.capitalScale),
+    autoBuild: sanitizeAutoBuildConfig(cfg.autoBuild),
   };
 }
 
@@ -1183,5 +1291,6 @@ export function sanitizeBaseLifeConfig(raw?: unknown): BaseLifeConfig {
     buildings,
     traits,
     capitalScale: sanitizeCapitalScaleConfig(obj.capitalScale),
+    autoBuild: sanitizeAutoBuildConfig(obj.autoBuild),
   };
 }

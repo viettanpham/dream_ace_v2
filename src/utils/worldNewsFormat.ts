@@ -153,6 +153,17 @@ export function formatWorldNewsParts(
           level: Number(params.level ?? 1),
           cost: Number(params.cost ?? 0).toLocaleString(locale),
         });
+      } else if (params.type === 'auto_build') {
+        const list = String(
+          lang === 'en'
+            ? (params.listEn ?? params.listVi ?? '')
+            : (params.listVi ?? params.listEn ?? '')
+        );
+        body = t('worldNews.building_auto_build', {
+          sector,
+          list,
+          cost: Number(params.cost ?? 0).toLocaleString(locale),
+        });
       } else if (params.type === 'mk_up') {
         body = t('worldNews.building_mk_up', {
           sector,

@@ -541,6 +541,15 @@ export interface BaseLifeState {
   capitalScaled?: boolean;
   /** CAPITAL-1a: Minimum MK index floor preserved even if the capital is captured. */
   mkFloor?: number;
+  /** AUTO-BUILD-1b: Base government auto-build state & commander overrides (optional). */
+  gov?: BaseLifeGovState;
+}
+
+export interface BaseLifeGovState {
+  autoBuild?: boolean;
+  pinned?: string;
+  pausedUntil?: Record<string, number>;
+  lastCheckDay?: number;
 }
 
 export interface BaseHistoryDayPoint {
@@ -4140,6 +4149,17 @@ export interface BaseLifeCapitalScaleConfig {
   mkBelowMax: number;
 }
 
+export interface BaseLifeAutoBuildConfig {
+  enabled: boolean;
+  everyDays: number;
+  reserveUpkeepMonths: number;
+  reserveDeficitMonths: number;
+  supplyBelow: number;
+  cancelPauseDays: number;
+  priorityFrontline: string[];
+  priorityInterior: string[];
+}
+
 export interface BaseLifeConfig {
   switches: BaseLifeSwitchesConfig;
   updateEveryDays: 1 | 3;
@@ -4157,6 +4177,7 @@ export interface BaseLifeConfig {
   buildings: BaseLifeBuildingsConfig;
   traits: BaseLifeTraitsConfig;
   capitalScale?: BaseLifeCapitalScaleConfig;
+  autoBuild?: BaseLifeAutoBuildConfig;
 }
 
 export type NationRiskLevel = 'safe' | 'medium' | 'danger';

@@ -4496,6 +4496,8 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
     'Hoàn thành {building} cấp {level} ở {sector}.',
   'worldNews.building_auto_expansion':
     'Trưởng căn cứ tự nâng Mở rộng căn cứ lên Lv{level} (−{cost} CR quỹ căn cứ)',
+  'worldNews.building_auto_build':
+    'Chính quyền {sector} xây {list} (−{cost} CR)',
   'worldNews.building_mk_up': '{sector} lên {mkLabel}',
   'worldNews.mission_tuan_tra':
     'Hoàn thành nhiệm vụ tuần tra quanh {sector}.',

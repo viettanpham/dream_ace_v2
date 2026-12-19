@@ -11,6 +11,7 @@ import type {
   BaseLifeBuildingState,
   BaseLifeConfig,
   BaseLifeGarrisonState,
+  BaseLifeGovState,
   BaseLifeHistory,
   BaseLifeLastPopMonth,
   BaseLifePopMonthCounters,
@@ -41,6 +42,7 @@ import {
 export { getTierPopCap } from './baseLifeConfig';
 import { getBaseEffectivePopCap, getCapitalMkFloor } from './capitalScale';
 import { completeFinishedBuildingsForLife } from './baseBuildingsEngine';
+import { runBaseGovernment } from './baseGovernment';
 import { tickTakeoversForDay } from './baseCapture';
 import {
   checkDailyCapitalGuardTrigger,
@@ -573,6 +575,7 @@ export function sanitizeBaseLifeState(
     src.mkFloor >= 0
       ? Math.floor(src.mkFloor)
       : undefined;
+  const gov = sanitizeBaseLifeGov(src.gov);
 
   return {
     tier,
@@ -615,11 +618,51 @@ export function sanitizeBaseLifeState(
     ...(effectRows !== undefined ? { effectRows } : {}),
     ...(capitalScaled !== undefined ? { capitalScaled } : {}),
     ...(mkFloor !== undefined ? { mkFloor } : {}),
+    ...(gov !== undefined ? { gov } : {}),
     ...(() => {
       const cleanHistory = sanitizeBaseLifeHistory(src.history);
       return cleanHistory ? { history: cleanHistory } : {};
     })(),
   };
+}
+
+export function sanitizeBaseLifeGov(raw: unknown): BaseLifeGovState | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return undefined;
+  }
+  const src = raw as Partial<BaseLifeGovState>;
+  const out: BaseLifeGovState = {};
+  if (typeof src.autoBuild === 'boolean') {
+    out.autoBuild = src.autoBuild;
+  }
+  if (typeof src.pinned === 'string' && src.pinned.trim().length > 0) {
+    out.pinned = src.pinned.trim();
+  }
+  if (
+    src.pausedUntil &&
+    typeof src.pausedUntil === 'object' &&
+    !Array.isArray(src.pausedUntil)
+  ) {
+    const cleanPaused: Record<string, number> = {};
+    for (const [k, v] of Object.entries(src.pausedUntil)) {
+      const id = k.trim();
+      if (!id) continue;
+      if (typeof v === 'number' && Number.isFinite(v) && v >= 0) {
+        cleanPaused[id] = Math.floor(v);
+      }
+    }
+    if (Object.keys(cleanPaused).length > 0) {
+      out.pausedUntil = cleanPaused;
+    }
+  }
+  if (
+    typeof src.lastCheckDay === 'number' &&
+    Number.isFinite(src.lastCheckDay) &&
+    src.lastCheckDay >= 0
+  ) {
+    out.lastCheckDay = Math.floor(src.lastCheckDay);
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
 }
 
 export function sanitizeWorldNews(
@@ -2605,8 +2648,18 @@ export function advanceBaseLifeToDay(
         cfg
       ).pilot;
     }
+    const govRes = runBaseGovernment(
+      currentPilot,
+      lastSimulatedDay,
+      cfg,
+      fullAdminConfig?.nationBuffs
+    );
+    currentPilot = govRes.pilot;
     if (res.news.length > 0) {
       allNews.push(...res.news);
+    }
+    if (govRes.news.length > 0) {
+      allNews.push(...govRes.news);
     }
     // Keep at most ONE incoming raid toast across a catch-up update
     if (

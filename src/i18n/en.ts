@@ -4493,6 +4493,8 @@ export const EN_TRANSLATIONS = {
     'Completed {building} level {level} at {sector}.',
   'worldNews.building_auto_expansion':
     'Base manager auto-upgraded Base Expansion to Lv{level} (−{cost} CR base fund)',
+  'worldNews.building_auto_build':
+    '{sector} government builds {list} (−{cost} CR)',
   'worldNews.building_mk_up': '{sector} reached {mkLabel}',
   'worldNews.mission_tuan_tra':
     'Completed patrol mission around {sector}.',

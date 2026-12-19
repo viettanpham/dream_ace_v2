@@ -935,6 +935,8 @@ interface GameStoreState {
     sectorId: string,
     buildingId?: string
   ) => Omit<BaseBuildActionResult, 'pilot'>;
+  setBaseAutoBuild: (sectorId: string, on: boolean) => void;
+  pinBaseBuild: (sectorId: string, buildingId: string | null) => void;
   doScoutMission: (
     sectorId: string,
     missionId: string
@@ -4617,6 +4619,79 @@ export const useGameStore = create<GameStoreState>()(
           };
         }
         return { ok: false, reason: res.reason };
+      },
+
+      setBaseAutoBuild: (sectorId, on) => {
+        const state = get();
+        const st = state.pilot.baseStates?.[sectorId];
+        if (!st || st.faction !== 'allied' || !st.life) return;
+        const nextLife: BaseLifeState = {
+          ...st.life,
+          gov: {
+            ...(st.life.gov ?? {}),
+            autoBuild: Boolean(on),
+          },
+        };
+        set({
+          pilot: {
+            ...state.pilot,
+            baseStates: {
+              ...state.pilot.baseStates,
+              [sectorId]: {
+                ...st,
+                life: nextLife,
+              },
+            },
+          },
+          hasSaveData: true,
+        });
+      },
+
+      pinBaseBuild: (sectorId, buildingId) => {
+        const state = get();
+        const st = state.pilot.baseStates?.[sectorId];
+        if (!st || st.faction !== 'allied' || !st.life) return;
+        const nextGov = { ...(st.life.gov ?? {}) };
+        const cleanId =
+          typeof buildingId === 'string' && buildingId.trim().length > 0
+            ? buildingId.trim()
+            : null;
+        if (cleanId === null) {
+          delete nextGov.pinned;
+        } else {
+          nextGov.pinned = cleanId;
+          if (
+            nextGov.pausedUntil &&
+            nextGov.pausedUntil[cleanId] !== undefined
+          ) {
+            const nextPaused = { ...nextGov.pausedUntil };
+            delete nextPaused[cleanId];
+            if (Object.keys(nextPaused).length > 0) {
+              nextGov.pausedUntil = nextPaused;
+            } else {
+              delete nextGov.pausedUntil;
+            }
+          }
+        }
+        const nextLife: BaseLifeState = { ...st.life };
+        if (Object.keys(nextGov).length > 0) {
+          nextLife.gov = nextGov;
+        } else {
+          delete nextLife.gov;
+        }
+        set({
+          pilot: {
+            ...state.pilot,
+            baseStates: {
+              ...state.pilot.baseStates,
+              [sectorId]: {
+                ...st,
+                life: nextLife,
+              },
+            },
+          },
+          hasSaveData: true,
+        });
       },
 
       doScoutMission: (sectorId, missionId) => {

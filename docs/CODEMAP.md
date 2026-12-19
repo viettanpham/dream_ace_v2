@@ -1800,3 +1800,14 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/i18n/vi.ts — AUTO-BUILD-1a added `baseScreen.buildings.reasonCrewsBusy` (`Các đội xây dựng đều đang bận`)
 - src/i18n/en.ts — AUTO-BUILD-1a added `baseScreen.buildings.reasonCrewsBusy` (`All build crews are busy`)
 - src/engine/__tests__/autoBuild1a.test.ts — AUTO-BUILD-1a NEW 5 tests covering build crews, core no-slot MK-I expansion, upgrade effect retention, capital auto-patrol ceiling/repair fee, and upkeep-gated capital auto recruiting
+
+- src/engine/baseGovernment.ts — AUTO-BUILD-1b NEW deterministic base government auto-build engine (`getBuildReserve`, `resolveAutoBuildPriorityList`, `pickNextBuild`, `runBaseGovernment`, `getGovernmentStatus`)
+- src/types/game.ts — AUTO-BUILD-1b added optional `BaseLifeState.gov` (`BaseLifeGovState`) and `BaseLifeConfig.autoBuild` (`BaseLifeAutoBuildConfig`), save version stays 16
+- src/engine/baseLifeConfig.ts — AUTO-BUILD-1b added `DEFAULT_BASE_LIFE_AUTO_BUILD` and `sanitizeAutoBuildConfig` wired into `DEFAULT_BASE_LIFE_CONFIG`, `cloneBaseLifeConfig`, `sanitizeBaseLifeConfig`
+- src/engine/baseLife.ts — AUTO-BUILD-1b added `sanitizeBaseLifeGov` in `sanitizeBaseLifeState` and invoked `runBaseGovernment` at the end of each day block in `advanceBaseLifeToDay`
+- src/engine/baseBuildingsEngine.ts — AUTO-BUILD-1b cleared `gov.pinned` (and manual `pausedUntil`) in `startBaseBuild`, set `pausedUntil` on commander cancel in `cancelBaseBuild`, and bypassed `runMonthlyAutoExpansionForBases` when `autoBuild.enabled`
+- src/store/useGameStore.ts — AUTO-BUILD-1b added allied-only commander override actions `setBaseAutoBuild(sectorId, on)` and `pinBaseBuild(sectorId, buildingId | null)`
+- src/utils/worldNewsFormat.ts — AUTO-BUILD-1b formatted `'building'` news with `params.type === 'auto_build'` using `worldNews.building_auto_build`
+- src/i18n/vi.ts — AUTO-BUILD-1b added `worldNews.building_auto_build` (`Chính quyền {sector} xây {list} (−{cost} CR)`)
+- src/i18n/en.ts — AUTO-BUILD-1b added `worldNews.building_auto_build` (`{sector} government builds {list} (−{cost} CR)`)
+- src/engine/__tests__/autoBuild1b.test.ts — AUTO-BUILD-1b NEW 5 tests covering allied/hostile capitals (no `mo_rong`), reserve & wallet safety, frontline vs interior priority, per-base toggle, and 30-day cancel pause + pin override
