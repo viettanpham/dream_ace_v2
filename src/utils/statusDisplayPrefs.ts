@@ -667,3 +667,116 @@ export function useStatusDisplaySettings(
     },
   };
 }
+
+// ============================================================
+// MAP-FORCES-1: Force overlay toggle & first-open legend flag
+// ============================================================
+
+export const MAP_FORCES_PREFS_STORAGE_KEY = 'dreamAce.mapForces.v1';
+
+export interface MapForcesPrefs {
+  showMapForces: boolean;
+  legendSeen: boolean;
+}
+
+export const DEFAULT_MAP_FORCES_PREFS: MapForcesPrefs = {
+  showMapForces: true,
+  legendSeen: false,
+};
+
+const mapForcesListeners = new Set<() => void>();
+
+export function readMapForcesPrefs(): MapForcesPrefs {
+  if (typeof window === 'undefined' || !window.localStorage) {
+    return { ...DEFAULT_MAP_FORCES_PREFS };
+  }
+  try {
+    const raw = window.localStorage.getItem(MAP_FORCES_PREFS_STORAGE_KEY);
+    if (!raw) return { ...DEFAULT_MAP_FORCES_PREFS };
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return { ...DEFAULT_MAP_FORCES_PREFS };
+    }
+    return {
+      showMapForces:
+        typeof parsed.showMapForces === 'boolean'
+          ? parsed.showMapForces
+          : DEFAULT_MAP_FORCES_PREFS.showMapForces,
+      legendSeen:
+        typeof parsed.legendSeen === 'boolean'
+          ? parsed.legendSeen
+          : DEFAULT_MAP_FORCES_PREFS.legendSeen,
+    };
+  } catch {
+    return { ...DEFAULT_MAP_FORCES_PREFS };
+  }
+}
+
+export function writeMapForcesPrefs(prefs: MapForcesPrefs): void {
+  if (typeof window !== 'undefined' && window.localStorage) {
+    try {
+      window.localStorage.setItem(
+        MAP_FORCES_PREFS_STORAGE_KEY,
+        JSON.stringify(prefs)
+      );
+    } catch {
+      // Ignore storage quota errors
+    }
+  }
+  mapForcesListeners.forEach((fn) => fn());
+}
+
+export function updateMapForcesPrefs(
+  patch: Partial<MapForcesPrefs>
+): MapForcesPrefs {
+  const next: MapForcesPrefs = {
+    ...readMapForcesPrefs(),
+    ...patch,
+  };
+  writeMapForcesPrefs(next);
+  return next;
+}
+
+export function useMapForcesPrefs(): {
+  prefs: MapForcesPrefs;
+  setShowMapForces: (show: boolean) => void;
+  toggleShowMapForces: () => void;
+  markLegendSeen: () => void;
+} {
+  const [prefs, setPrefs] = useState<MapForcesPrefs>(() =>
+    readMapForcesPrefs()
+  );
+
+  useEffect(() => {
+    const sync = () => setPrefs(readMapForcesPrefs());
+    mapForcesListeners.add(sync);
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === null || e.key === MAP_FORCES_PREFS_STORAGE_KEY) {
+        sync();
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => {
+      mapForcesListeners.delete(sync);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, []);
+
+  return {
+    prefs,
+    setShowMapForces: (show) => {
+      setPrefs(updateMapForcesPrefs({ showMapForces: show }));
+    },
+    toggleShowMapForces: () => {
+      const cur = readMapForcesPrefs();
+      setPrefs(updateMapForcesPrefs({ showMapForces: !cur.showMapForces }));
+    },
+    markLegendSeen: () => {
+      const cur = readMapForcesPrefs();
+      if (!cur.legendSeen) {
+        setPrefs(updateMapForcesPrefs({ legendSeen: true }));
+      }
+    },
+  };
+}
+

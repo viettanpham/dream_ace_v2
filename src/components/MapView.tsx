@@ -64,6 +64,17 @@ import {
 } from '../engine/frontline';
 import { getBaseMapStatusBadges } from './mapStatusBadges';
 import {
+  getBaseForceBadges,
+  getMarchLines,
+  type ForceBadgeEntry,
+} from './mapForcesBadges';
+import {
+  ForceMedalGlyph,
+  ForcePillIconGlyph,
+  MapForcesLegend,
+} from './MapForcesLegend';
+import { useMapForcesPrefs } from '../utils/statusDisplayPrefs';
+import {
   computeBaseRepairAmount,
   computeBaseRepairCost,
   computeWinsRemaining,
@@ -153,6 +164,7 @@ import type {
   MapBounds,
   MechClassId,
   PilotAccount,
+  RegularForceKind,
   SectorDefinition,
   SectorDifficulty,
   WorldNewsEntry,
@@ -625,6 +637,23 @@ export function MapView() {
   const [monthReportCount, setMonthReportCount] = useState(1);
   const [intelOpen, setIntelOpen] = useState(false);
   const [showTensionLines, setShowTensionLines] = useState(false);
+  const {
+    prefs: mapForcesPrefs,
+    toggleShowMapForces,
+    markLegendSeen,
+  } = useMapForcesPrefs();
+  const showMapForces = mapForcesPrefs.showMapForces;
+  const [forcesLegendOpen, setForcesLegendOpen] = useState(false);
+  const [forceTooltip, setForceTooltip] = useState<string | null>(null);
+  const longPressTimerRef = useRef<number | null>(null);
+  const didLongPressRef = useRef(false);
+
+  useEffect(() => {
+    if (!mapForcesPrefs.legendSeen) {
+      setForcesLegendOpen(true);
+      markLegendSeen();
+    }
+  }, [mapForcesPrefs.legendSeen, markLegendSeen]);
 
   useEffect(() => {
     if (!lastMonthTicks?.lastSummary || battleActive) return;
@@ -1120,10 +1149,34 @@ export function MapView() {
     return () => window.clearTimeout(timer);
   }, [isPhone]);
 
+  const clearForceLongPress = () => {
+    if (longPressTimerRef.current !== null) {
+      window.clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+  };
+
+  const startForceLongPress = (e: PointerEvent<SVGElement>, text: string) => {
+    e.stopPropagation();
+    clearForceLongPress();
+    didLongPressRef.current = false;
+    longPressTimerRef.current = window.setTimeout(() => {
+      didLongPressRef.current = true;
+      setForceTooltip(text);
+    }, 500);
+  };
+
+  useEffect(() => clearForceLongPress, []);
+
   const handleSelectSector = (sectorId: string) => {
+    if (didLongPressRef.current) {
+      didLongPressRef.current = false;
+      return;
+    }
     if (dragOriginRef.current?.moved) return;
     if (!isVisible(pilot, sectorId)) return;
     soundFx.playClick();
+    setForceTooltip(null);
     selectSector(sectorId);
     setPreBattleDetailsOpen(false);
     setMobileBriefingOpen(true);
@@ -1147,6 +1200,7 @@ export function MapView() {
   };
 
   const handlePointerDown = (e: PointerEvent<HTMLDivElement>) => {
+    setForceTooltip(null);
     pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
     if (pointersRef.current.size === 1) {
@@ -2467,6 +2521,100 @@ export function MapView() {
           </div>
         )}
 
+        {/* Base Forces Overview (MAP-FORCES-1) */}
+        {isAllied &&
+          (() => {
+            const fb = getBaseForceBadges(pilot, selectedSector.id, adminConfig);
+            const outgoingMarches = getMarchLines(pilot).filter(
+              (m) => m.fromId === selectedSector.id
+            );
+            const lines: { key: string; text: string; tone?: string }[] = [];
+            if (fb.orbit.commander > 0) {
+              lines.push({
+                key: 'commander',
+                text: t('map.forces.cardLine.commander', {
+                  n: fb.orbit.commander,
+                }),
+                tone: 'text-amber-300',
+              });
+            }
+            if (fb.orbit.national > 0) {
+              lines.push({
+                key: 'national',
+                text: t('map.forces.cardLine.national', {
+                  n: fb.orbit.national,
+                }),
+                tone: 'text-slate-200',
+              });
+            }
+            if (fb.orbit.base > 0) {
+              lines.push({
+                key: 'base',
+                text: t('map.forces.cardLine.base', { n: fb.orbit.base }),
+                tone: 'text-orange-300',
+              });
+            }
+            if (fb.garrison > 0) {
+              lines.push({
+                key: 'garrison',
+                text: t('map.forces.cardLine.garrison', { n: fb.garrison }),
+                tone: 'text-sky-300',
+              });
+            }
+            if (fb.patrol > 0) {
+              lines.push({
+                key: 'patrol',
+                text: t('map.forces.cardLine.patrol', { n: fb.patrol }),
+                tone: 'text-emerald-300',
+              });
+            }
+            if (fb.pirateHunt > 0) {
+              lines.push({
+                key: 'pirateHunt',
+                text: t('map.forces.cardLine.pirateHunt', { n: fb.pirateHunt }),
+                tone: 'text-amber-200',
+              });
+            }
+            if (fb.besiegers !== null && fb.besiegers > 0) {
+              lines.push({
+                key: 'besiegers',
+                text: t('map.forces.cardLine.besiegers', { n: fb.besiegers }),
+                tone: 'text-red-300 font-semibold',
+              });
+            }
+            for (const m of outgoingMarches) {
+              lines.push({
+                key: `march-${m.toId}-${m.kind}`,
+                text: t('map.forces.cardLine.march', {
+                  to: getSectorName(lang, m.toId),
+                  n: m.gear,
+                }),
+                tone: 'text-sky-200',
+              });
+            }
+            if (lines.length === 0) return null;
+            return (
+              <div
+                data-testid="map-base-forces-card-summary"
+                className="rounded-lg border border-slate-800 bg-[#080C15] p-3 space-y-1 min-w-0"
+              >
+                <div className="text-xs font-semibold text-slate-200">
+                  {t('map.forces.cardTitle')}
+                </div>
+                <div className="space-y-0.5">
+                  {lines.map((line) => (
+                    <div
+                      key={line.key}
+                      className={`text-xs ${line.tone ?? 'text-slate-300'}`}
+                    >
+                      {line.text}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            );
+          })()}
+
         {/* Monthly Income & Repair Status */}
         <div className="rounded-lg border border-slate-800 bg-[#080C15] p-3 space-y-2">
           <div className="flex items-center justify-between text-xs">
@@ -3205,13 +3353,37 @@ export function MapView() {
               <Info className="w-4 h-4" />
             </button>
           </div>
-          <div className="flex items-center gap-1.5 min-w-0 overflow-hidden">
+          <div className="flex items-center justify-between gap-1.5 min-w-0 overflow-hidden">
             <span className="inline-flex items-center px-1.5 py-0.5 rounded border border-emerald-500/40 bg-emerald-500/10 text-[11px] leading-4 font-mono-nums font-semibold text-emerald-300 truncate min-w-0">
               {t('map.monthlyTotalShort', {
                 cr: totalIncome.credits.toLocaleString(),
                 wp: totalIncome.warPoints,
               })}
             </span>
+            <div className="inline-flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                data-testid="map-forces-toggle"
+                aria-pressed={showMapForces}
+                onClick={toggleShowMapForces}
+                className={`px-2 py-0.5 rounded border text-[11px] leading-4 font-semibold transition-colors cursor-pointer ${
+                  showMapForces
+                    ? 'border-sky-400/70 bg-sky-500/20 text-sky-200'
+                    : 'border-slate-700 bg-slate-900 text-slate-400'
+                }`}
+              >
+                {t('map.forces.toggle')}
+              </button>
+              <button
+                type="button"
+                data-testid="map-forces-legend-btn"
+                onClick={() => setForcesLegendOpen(true)}
+                aria-label={t('map.forces.legendBtnAria')}
+                className="w-6 h-6 rounded border border-slate-700 bg-slate-900/90 hover:bg-slate-800 text-slate-300 hover:text-sky-300 inline-flex items-center justify-center cursor-pointer"
+              >
+                <Info className="w-3.5 h-3.5" />
+              </button>
+            </div>
           </div>
         </div>
       ) : (
@@ -3230,6 +3402,30 @@ export function MapView() {
                   wp: totalIncome.warPoints,
                 })}
               </span>
+              <div className="inline-flex items-center gap-1">
+                <button
+                  type="button"
+                  data-testid="map-forces-toggle"
+                  aria-pressed={showMapForces}
+                  onClick={toggleShowMapForces}
+                  className={`px-2.5 py-0.5 rounded border text-xs font-semibold transition-colors cursor-pointer ${
+                    showMapForces
+                      ? 'border-sky-400/70 bg-sky-500/20 text-sky-200'
+                      : 'border-slate-700 bg-slate-900 text-slate-400'
+                  }`}
+                >
+                  {t('map.forces.toggle')}
+                </button>
+                <button
+                  type="button"
+                  data-testid="map-forces-legend-btn"
+                  onClick={() => setForcesLegendOpen(true)}
+                  aria-label={t('map.forces.legendBtnAria')}
+                  className="w-7 h-7 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-sky-300 inline-flex items-center justify-center cursor-pointer"
+                >
+                  <Info className="w-3.5 h-3.5" />
+                </button>
+              </div>
             </div>
             <p className="text-xs text-slate-400 mt-0.5">
               {t('map.pageSubtitle')}
@@ -3427,6 +3623,17 @@ export function MapView() {
             {t('mobile.mapPanHint')}
           </div>
 
+          {forceTooltip && (
+            <div
+              data-testid="map-force-tooltip"
+              role="tooltip"
+              onClick={() => setForceTooltip(null)}
+              className="absolute top-2 left-1/2 -translate-x-1/2 z-20 max-w-[92%] truncate rounded-lg border border-sky-400/60 bg-slate-950/95 px-3 py-1.5 text-xs font-medium text-slate-100 shadow-lg cursor-pointer"
+            >
+              {forceTooltip}
+            </div>
+          )}
+
           <div
             data-testid="map-zoom-controls"
             className={
@@ -3611,6 +3818,93 @@ export function MapView() {
               );
             })}
 
+            {/* Marching Fleet / Detachment Lines (MAP-FORCES-1) */}
+            {showMapForces &&
+              (() => {
+                const marchLines = getMarchLines(pilot);
+                const routeIndexCount = new Map<string, number>();
+                return marchLines.map((march) => {
+                  if (
+                    !isVisible(pilot, march.fromId) ||
+                    !isVisible(pilot, march.toId)
+                  ) {
+                    return null;
+                  }
+                  const sFrom = getSectorById(march.fromId);
+                  const sTo = getSectorById(march.toId);
+                  const routeKey = `${march.fromId}::${march.toId}`;
+                  const slotIdx = routeIndexCount.get(routeKey) ?? 0;
+                  routeIndexCount.set(routeKey, slotIdx + 1);
+
+                  const dx = sTo.mapPos.x - sFrom.mapPos.x;
+                  const dy = sTo.mapPos.y - sFrom.mapPos.y;
+                  const len = Math.max(1, Math.hypot(dx, dy));
+                  const nx = -dy / len;
+                  const ny = dx / len;
+                  const offsetPx = slotIdx === 0 ? 0 : slotIdx % 2 === 1 ? 14 : -14;
+                  const midX = (sFrom.mapPos.x + sTo.mapPos.x) / 2 + nx * offsetPx;
+                  const midY = (sFrom.mapPos.y + sTo.mapPos.y) / 2 + ny * offsetPx;
+                  const marchTooltipText = t('map.forces.tooltip.march', {
+                    n: march.gear,
+                  });
+
+                  return (
+                    <g
+                      key={`${routeKey}::${march.kind}`}
+                      data-testid={`map-march-${march.fromId}-${march.toId}-${march.kind}`}
+                    >
+                      <line
+                        x1={sFrom.mapPos.x}
+                        y1={sFrom.mapPos.y}
+                        x2={sTo.mapPos.x}
+                        y2={sTo.mapPos.y}
+                        stroke="#38BDF8"
+                        strokeWidth="1.9"
+                        strokeDasharray="5 4"
+                        opacity="0.88"
+                        pointerEvents="none"
+                      />
+                      <g
+                        data-testid={`map-march-pill-${march.fromId}-${march.toId}-${march.kind}`}
+                        transform={`translate(${midX}, ${midY})`}
+                        onPointerDown={(e) =>
+                          startForceLongPress(e, marchTooltipText)
+                        }
+                        onPointerUp={clearForceLongPress}
+                        onPointerCancel={clearForceLongPress}
+                        onPointerLeave={clearForceLongPress}
+                        onClick={(e) => e.stopPropagation()}
+                        className="cursor-pointer"
+                      >
+                        <rect
+                          x="-15"
+                          y="-9"
+                          width="30"
+                          height="16"
+                          rx="8"
+                          fill="#0B1322"
+                          stroke="#38BDF8"
+                          strokeWidth="1"
+                        />
+                        <g transform="translate(-7, -1)">
+                          <ForceMedalGlyph kind={march.kind} scale={0.72} />
+                        </g>
+                        <text
+                          x="6.5"
+                          y="2.5"
+                          textAnchor="middle"
+                          fill="#F8FAFC"
+                          fontSize="8.5"
+                          fontWeight="700"
+                        >
+                          {march.gear}
+                        </text>
+                      </g>
+                    </g>
+                  );
+                });
+              })()}
+
             {/* Base Nodes (Round = Outpost/Colony/Relay, Square = Fortress/Shipyard/Capital) */}
             {SECTORS_CATALOG.map((sector) => {
               const nodeState = getMapNodeVisualState(pilot, sector.id);
@@ -3654,6 +3948,22 @@ export function MapView() {
                     months: pirateMonthsLeft,
                   })
                 : '';
+              const forceBadges = showMapForces
+                ? getBaseForceBadges(pilot, sector.id, adminConfig)
+                : null;
+              const hasOrbitForces = Boolean(
+                forceBadges &&
+                  forceBadges.orbit.commander +
+                    forceBadges.orbit.national +
+                    forceBadges.orbit.base >
+                    0
+              );
+              const isBesiegedByForces = Boolean(
+                forceBadges &&
+                  forceBadges.besiegers !== null &&
+                  forceBadges.besiegers > 0
+              );
+              const showForcePillsAtZoom = zoom >= 0.9;
 
               return (
                 <g
@@ -3992,6 +4302,172 @@ export function MapView() {
                     </g>
                   )}
 
+                  {/* MAP-FORCES-1: Solid Red Besieged Ring */}
+                  {isBesiegedByForces &&
+                    (isSquare ? (
+                      <rect
+                        data-testid={`map-node-besieged-ring-${sector.id}`}
+                        x={pos.x - 26}
+                        y={pos.y - 26}
+                        width="52"
+                        height="52"
+                        rx="8"
+                        fill="none"
+                        stroke="#EF4444"
+                        strokeWidth="2.2"
+                        pointerEvents="none"
+                      />
+                    ) : (
+                      <circle
+                        data-testid={`map-node-besieged-ring-${sector.id}`}
+                        cx={pos.x}
+                        cy={pos.y}
+                        r="26"
+                        fill="none"
+                        stroke="#EF4444"
+                        strokeWidth="2.2"
+                        pointerEvents="none"
+                      />
+                    ))}
+
+                  {/* MAP-FORCES-1: Dashed Orbit Ring + Fleet Medals */}
+                  {hasOrbitForces &&
+                    (isSquare ? (
+                      <rect
+                        data-testid={`map-node-orbit-ring-${sector.id}`}
+                        x={pos.x - 29}
+                        y={pos.y - 29}
+                        width="58"
+                        height="58"
+                        rx="10"
+                        fill="none"
+                        stroke="#38BDF8"
+                        strokeWidth="1.3"
+                        strokeDasharray="3.5 3"
+                        pointerEvents="none"
+                      />
+                    ) : (
+                      <circle
+                        data-testid={`map-node-orbit-ring-${sector.id}`}
+                        cx={pos.x}
+                        cy={pos.y}
+                        r="28.5"
+                        fill="none"
+                        stroke="#38BDF8"
+                        strokeWidth="1.3"
+                        strokeDasharray="3.5 3"
+                        pointerEvents="none"
+                      />
+                    ))}
+
+                  {forceBadges &&
+                    forceBadges.visibleBadges
+                      .filter(
+                        (
+                          b
+                        ): b is ForceBadgeEntry & { kind: RegularForceKind } =>
+                          b.kind !== undefined
+                      )
+                      .map((medalBadge) => {
+                        const medalOffset =
+                          medalBadge.kind === 'commander'
+                            ? { x: 0, y: -32 }
+                            : medalBadge.kind === 'national'
+                            ? { x: -33, y: -1 }
+                            : { x: 33, y: -1 };
+                        const tooltipText = t(
+                          `map.forces.tooltip.${medalBadge.kind}` as TranslationKey,
+                          { n: medalBadge.count }
+                        );
+                        return (
+                          <g
+                            key={`medal-${medalBadge.kind}`}
+                            data-testid={`map-force-medal-${sector.id}-${medalBadge.kind}`}
+                            transform={`translate(${pos.x + medalOffset.x}, ${
+                              pos.y + medalOffset.y
+                            })`}
+                            onPointerDown={(e) =>
+                              startForceLongPress(e, tooltipText)
+                            }
+                            onPointerUp={clearForceLongPress}
+                            onPointerCancel={clearForceLongPress}
+                            onPointerLeave={clearForceLongPress}
+                            className="cursor-pointer"
+                          >
+                            <ForceMedalGlyph
+                              kind={medalBadge.kind}
+                              scale={0.88}
+                            />
+                            <rect
+                              x="6"
+                              y="-5"
+                              width="16"
+                              height="11"
+                              rx="4"
+                              fill="#0F172A"
+                              stroke="#475569"
+                              strokeWidth="0.8"
+                            />
+                            <text
+                              x="14"
+                              y="3"
+                              textAnchor="middle"
+                              fill="#F8FAFC"
+                              fontSize="8.5"
+                              fontWeight="700"
+                            >
+                              {medalBadge.count}
+                            </text>
+                          </g>
+                        );
+                      })}
+
+                  {/* MAP-FORCES-1: Besieged Enemy Pill (Crossed Swords + Enemy Count) */}
+                  {showForcePillsAtZoom &&
+                    isBesiegedByForces &&
+                    forceBadges?.besiegers !== null && (
+                      <g
+                        data-testid={`map-force-pill-${sector.id}-besieged`}
+                        transform={`translate(${pos.x - 27}, ${pos.y + 13})`}
+                        onPointerDown={(e) =>
+                          startForceLongPress(
+                            e,
+                            t('map.forces.tooltip.besieged', {
+                              n: forceBadges!.besiegers!,
+                            })
+                          )
+                        }
+                        onPointerUp={clearForceLongPress}
+                        onPointerCancel={clearForceLongPress}
+                        onPointerLeave={clearForceLongPress}
+                        className="cursor-pointer"
+                      >
+                        <rect
+                          x="-15"
+                          y="-7.5"
+                          width="30"
+                          height="15"
+                          rx="7.5"
+                          fill="#7F1D1D"
+                          stroke="#EF4444"
+                          strokeWidth="1"
+                        />
+                        <g transform="translate(-6.5, 0)">
+                          <ForcePillIconGlyph icon="swords" color="#FECACA" />
+                        </g>
+                        <text
+                          x="6"
+                          y="3"
+                          textAnchor="middle"
+                          fill="#FEE2E2"
+                          fontSize="8.5"
+                          fontWeight="800"
+                        >
+                          {forceBadges!.besiegers}
+                        </text>
+                      </g>
+                    )}
+
                   {/* Base Label */}
                   <text
                     x={pos.x}
@@ -4043,6 +4519,156 @@ export function MapView() {
                   >
                     {`${scale}v${scale}${isSectorBossActive(sector, adminConfig) ? ' · BOSS' : ''}`}
                   </text>
+
+                  {/* MAP-FORCES-1: Single Row Force Pills Under Node (hidden at far zoom) */}
+                  {showForcePillsAtZoom &&
+                    forceBadges &&
+                    (() => {
+                      type BottomPill =
+                        | {
+                            id: 'garrison' | 'patrol' | 'pirateHunt';
+                            count: number;
+                          }
+                        | { id: 'more'; count: number };
+                      const pills: BottomPill[] = forceBadges.visibleBadges
+                        .filter(
+                          (
+                            b
+                          ): b is ForceBadgeEntry & {
+                            id: 'garrison' | 'patrol' | 'pirateHunt';
+                          } =>
+                            b.id === 'garrison' ||
+                            b.id === 'patrol' ||
+                            b.id === 'pirateHunt'
+                        )
+                        .map((b) => ({ id: b.id, count: b.count }));
+                      if (forceBadges.hidden > 0) {
+                        pills.push({ id: 'more', count: forceBadges.hidden });
+                      }
+                      if (pills.length === 0) return null;
+                      const pillWidth = 28;
+                      const gap = 3;
+                      const totalWidth =
+                        pills.length * pillWidth + (pills.length - 1) * gap;
+                      const startX = -totalWidth / 2 + pillWidth / 2;
+                      return (
+                        <g
+                          data-testid={`map-force-pills-row-${sector.id}`}
+                          transform={`translate(${pos.x}, ${pos.y + 64})`}
+                        >
+                          {pills.map((pill, idx) => {
+                            const cx = startX + idx * (pillWidth + gap);
+                            if (pill.id === 'more') {
+                              return (
+                                <g
+                                  key="more"
+                                  data-testid={`map-force-pill-${sector.id}-more`}
+                                  transform={`translate(${cx}, 0)`}
+                                  onPointerDown={(e) =>
+                                    startForceLongPress(
+                                      e,
+                                      t('map.forces.tooltip.hidden', {
+                                        n: pill.count,
+                                      })
+                                    )
+                                  }
+                                  onPointerUp={clearForceLongPress}
+                                  onPointerCancel={clearForceLongPress}
+                                  onPointerLeave={clearForceLongPress}
+                                  className="cursor-pointer"
+                                >
+                                  <rect
+                                    x="-13"
+                                    y="-7"
+                                    width="26"
+                                    height="14"
+                                    rx="7"
+                                    fill="#1E293B"
+                                    stroke="#64748B"
+                                    strokeWidth="1"
+                                  />
+                                  <text
+                                    x="0"
+                                    y="3"
+                                    textAnchor="middle"
+                                    fill="#E2E8F0"
+                                    fontSize="8.5"
+                                    fontWeight="700"
+                                  >
+                                    +{pill.count}
+                                  </text>
+                                </g>
+                              );
+                            }
+                            const style =
+                              pill.id === 'garrison'
+                                ? {
+                                    icon: 'shield' as const,
+                                    stroke: '#38BDF8',
+                                    color: '#7DD3FC',
+                                  }
+                                : pill.id === 'patrol'
+                                ? {
+                                    icon: 'radar' as const,
+                                    stroke: '#34D399',
+                                    color: '#6EE7B7',
+                                  }
+                                : {
+                                    icon: 'crosshair' as const,
+                                    stroke: '#FB923C',
+                                    color: '#FDBA74',
+                                  };
+                            return (
+                              <g
+                                key={pill.id}
+                                data-testid={`map-force-pill-${sector.id}-${pill.id}`}
+                                transform={`translate(${cx}, 0)`}
+                                onPointerDown={(e) =>
+                                  startForceLongPress(
+                                    e,
+                                    t(
+                                      `map.forces.tooltip.${pill.id}` as TranslationKey,
+                                      { n: pill.count }
+                                    )
+                                  )
+                                }
+                                onPointerUp={clearForceLongPress}
+                                onPointerCancel={clearForceLongPress}
+                                onPointerLeave={clearForceLongPress}
+                                className="cursor-pointer"
+                              >
+                                <rect
+                                  x="-14"
+                                  y="-7"
+                                  width="28"
+                                  height="14"
+                                  rx="7"
+                                  fill="#0F172A"
+                                  stroke={style.stroke}
+                                  strokeWidth="1"
+                                />
+                                <g transform="translate(-6, 0)">
+                                  <ForcePillIconGlyph
+                                    icon={style.icon}
+                                    color={style.color}
+                                  />
+                                </g>
+                                <text
+                                  x="5.5"
+                                  y="3"
+                                  textAnchor="middle"
+                                  fill="#F8FAFC"
+                                  fontSize="8.5"
+                                  fontWeight="700"
+                                >
+                                  {pill.count}
+                                </text>
+                              </g>
+                            );
+                          })}
+                        </g>
+                      );
+                    })()}
                 </g>
               );
             })}
@@ -4767,6 +5393,15 @@ export function MapView() {
           </p>
         </BottomSheet>
       )}
+
+      {/* Map Forces Legend Card */}
+      <MapForcesLegend
+        open={forcesLegendOpen}
+        onClose={() => {
+          setForcesLegendOpen(false);
+          markLegendSeen();
+        }}
+      />
 
       {/* Mobile Base Panel BottomSheet (< lg) */}
       <div className="lg:hidden">

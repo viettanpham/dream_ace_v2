@@ -1768,3 +1768,11 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/i18n/vi.ts — NATION-BUFF-UI-1 added `nationBuffs.factionAlly`, `nationBuffs.factionEnemy`, `nationBuffs.kindPolicy`, `nationBuffs.kindBuff`
 - src/i18n/en.ts — NATION-BUFF-UI-1 added `nationBuffs.factionAlly`, `nationBuffs.factionEnemy`, `nationBuffs.kindPolicy`, `nationBuffs.kindBuff`
 - src/components/__tests__/nationBuffUi1.test.tsx — NATION-BUFF-UI-1 NEW 4 tests covering effect builder polarity/units (`x1,5`/`x0,5`/`điểm`), no raw keys or `"lợi"`/`"hại"`, and collapsible ally/enemy nation sections
+- src/components/mapForcesBadges.ts — MAP-FORCES-1 NEW pure helper exporting `getBaseForceBadges()`, `getMarchLines()`, `getFleetForceKind()`, `getTransferForceKind()` (allied-only force counts, max-3 priority slice + `hidden`, route-leg merge)
+- src/components/MapForcesLegend.tsx — MAP-FORCES-1 NEW `ForceMedalGlyph` (gold star / silver flag / bronze dot + two ribbon lines), `ForcePillIconGlyph` (shield / radar / crosshair / swords), and `MapForcesLegend` modal card
+- src/utils/statusDisplayPrefs.ts — MAP-FORCES-1 added `MAP_FORCES_PREFS_STORAGE_KEY` (`dreamAce.mapForces.v1`) & `useMapForcesPrefs()` for `showMapForces` & `legendSeen`
+- src/components/MapView.tsx — MAP-FORCES-1 wired `"Lực lượng"` header toggle + `"ⓘ"` legend trigger, auto-open once legend, orbit/besieged rings, SVG medals/pills, marching dashed lanes, far-zoom pill hiding, 500ms long-press tooltip, and tap-card `"Lực lượng"` section
+- src/i18n/vi.ts — MAP-FORCES-1 added `map.forces.*` toggle, legend rows, card lines, and long-press tooltip strings
+- src/i18n/en.ts — MAP-FORCES-1 added `map.forces.*` toggle, legend rows, card lines, and long-press tooltip strings
+- src/components/__tests__/mapForces1.test.tsx — MAP-FORCES-1 NEW 4 tests covering priority/hidden slice, enemy node exclusion, `getMarchLines()` merge/split, and UI toggle/medal marks/legend first-open/long-press/card summary
+
