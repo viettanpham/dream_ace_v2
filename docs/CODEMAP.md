@@ -1761,3 +1761,10 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/i18n/en.ts — CHAR-STATS-1 renamed `derived.speed` to `Move speed (speed)` and added `derived.group.*` + missing `derived.*` stat labels
 - src/components/__tests__/gearRadarRad1b.test.tsx — CHAR-STATS-1 updated Test 3 `garage-derived-accuracy` unequipped assertion from `null` to `'Chính xác' + '0%'`
 - src/components/__tests__/charStats1.test.tsx — CHAR-STATS-1 NEW 3 tests covering `Tốc độ đi (speed)`/`Move speed (speed)`, grouped layout & phone collapse, and 0-value passive row hiding
+- src/types/game.ts — NATION-BUFF-UI-1 added `NationBuffEffectPolarity`, `NationBuffEffectItem`, and optional `effects`/`extraNote` on `NationBuffViewRow` (no saved fields)
+- src/engine/baseEffects.ts — NATION-BUFF-UI-1 exported `LOWER_IS_BETTER_EFFECT_KEYS`, `getEffectPolarity`, `getEffectDirection`, `formatEffectDisplayLabel`, `formatEffectDisplayValue`, `buildPolicyEffectItems`
+- src/engine/nationBuffs.ts — NATION-BUFF-UI-1 populated structured `effects` on `NationBuffViewRow` (buffs + policies) and `filterExtraPolicyDownside` to drop redundant `downsideVi`/`downsideEn` while keeping `effectText` intact
+- src/components/TopHud.tsx — NATION-BUFF-UI-1 extracted shared `NationBuffsContent` (desktop popover + phone `BottomSheet`) with collapsible ally/enemy sections, slim policy/buff cards, catalog icons, `▲`/`▼`, polarity colors, no nested phone scroll
+- src/i18n/vi.ts — NATION-BUFF-UI-1 added `nationBuffs.factionAlly`, `nationBuffs.factionEnemy`, `nationBuffs.kindPolicy`, `nationBuffs.kindBuff`
+- src/i18n/en.ts — NATION-BUFF-UI-1 added `nationBuffs.factionAlly`, `nationBuffs.factionEnemy`, `nationBuffs.kindPolicy`, `nationBuffs.kindBuff`
+- src/components/__tests__/nationBuffUi1.test.tsx — NATION-BUFF-UI-1 NEW 4 tests covering effect builder polarity/units (`x1,5`/`x0,5`/`điểm`), no raw keys or `"lợi"`/`"hại"`, and collapsible ally/enemy nation sections

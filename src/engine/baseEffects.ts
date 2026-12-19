@@ -5,6 +5,8 @@ import type {
   BaseEffectRow,
   BaseLifeConfig,
   BaseRuntimeState,
+  NationBuffEffectItem,
+  NationBuffEffectPolarity,
   NationConfig,
   NationPolicyEffect,
   PilotAccount,
@@ -176,6 +178,137 @@ export function sumEffectRows(
   }
 
   return { active, later };
+}
+
+export const LOWER_IS_BETTER_EFFECT_KEYS: ReadonlySet<string> = new Set([
+  'supplyDecayPct',
+  'garrisonUpkeepPct',
+  'tensionRatePct',
+  'raidChancePct',
+  'siegeTakenPct',
+  'siegeDamageTakenPct',
+  'pirateUnansweredPenaltyPct',
+  'pirateUnansweredPct',
+  'repairFeePct',
+  'repairTimePct',
+  'recruitCostPct',
+  'supplyCostPct',
+  'buildTimePct',
+  'buildCostPct',
+  'deathPct',
+  'pairTensionPct',
+  'marketTaxPct',
+  'mineCostPct',
+  'pirateMult',
+]);
+
+export function getEffectPolarity(
+  key: string,
+  value: number
+): NationBuffEffectPolarity {
+  if (!Number.isFinite(value)) return 'neutral';
+  if (key.startsWith('rankMult_')) {
+    if (value > 100) return 'good';
+    if (value < 100) return 'bad';
+    return 'neutral';
+  }
+  if (key === 'pirateMult') {
+    if (value > 1) return 'bad';
+    if (value < 1) return 'good';
+    return 'neutral';
+  }
+  if (value === 0) return 'neutral';
+  if (LOWER_IS_BETTER_EFFECT_KEYS.has(key)) {
+    return value < 0 ? 'good' : 'bad';
+  }
+  return value > 0 ? 'good' : 'bad';
+}
+
+export function getEffectDirection(
+  key: string,
+  value: number
+): 'up' | 'down' | 'flat' {
+  if (!Number.isFinite(value)) return 'flat';
+  if (key.startsWith('rankMult_')) {
+    if (value > 100) return 'up';
+    if (value < 100) return 'down';
+    return 'flat';
+  }
+  if (key === 'pirateMult') {
+    if (value > 1) return 'up';
+    if (value < 1) return 'down';
+    return 'flat';
+  }
+  if (value > 0) return 'up';
+  if (value < 0) return 'down';
+  return 'flat';
+}
+
+export function formatEffectDisplayLabel(
+  key: string,
+  lang: 'vi' | 'en' = 'vi'
+): string {
+  const meta = EFFECT_KEY_MAP.get(key);
+  if (!meta) return key;
+  const raw = lang === 'en' ? meta.labelEn : meta.labelVi;
+  if (key.startsWith('rankMult_')) {
+    return raw.replace(/\s*\(x100\)$/i, '');
+  }
+  return raw;
+}
+
+export function formatEffectDisplayValue(
+  key: string,
+  value: number,
+  lang: 'vi' | 'en' = 'vi'
+): string {
+  const val = Number.isFinite(value) ? value : 0;
+  if (key.startsWith('rankMult_')) {
+    const mult = Math.round((val / 100) * 1000) / 1000;
+    const numStr = Number(mult.toFixed(2)).toString();
+    return `x${lang === 'en' ? numStr : numStr.replace('.', ',')}`;
+  }
+  const meta = EFFECT_KEY_MAP.get(key);
+  const unit = meta?.unit ?? '';
+  if (unit === 'x') {
+    const numStr = Number(val.toFixed(2)).toString();
+    return `x${lang === 'en' ? numStr : numStr.replace('.', ',')}`;
+  }
+  const sign = val > 0 ? '+' : '';
+  if (unit === '%' || unit === '') {
+    return `${sign}${val}${unit}`;
+  }
+  const unitDisplay =
+    lang === 'en'
+      ? unit === 'ngày'
+        ? 'd'
+        : unit === 'điểm'
+          ? 'pts'
+          : unit
+      : unit;
+  return `${sign}${val} ${unitDisplay}`;
+}
+
+export function buildPolicyEffectItems(
+  effects: readonly NationPolicyEffect[],
+  lang: 'vi' | 'en' = 'vi'
+): NationBuffEffectItem[] {
+  const out: NationBuffEffectItem[] = [];
+  for (const row of effects) {
+    if (!row || typeof row.key !== 'string' || !Number.isFinite(row.value)) {
+      continue;
+    }
+    const key = row.key.trim();
+    if (!key) continue;
+    out.push({
+      key,
+      label: formatEffectDisplayLabel(key, lang),
+      valueText: formatEffectDisplayValue(key, row.value, lang),
+      polarity: getEffectPolarity(key, row.value),
+      direction: getEffectDirection(key, row.value),
+    });
+  }
+  return out;
 }
 
 export function formatEffectRow(

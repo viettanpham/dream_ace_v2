@@ -2271,6 +2271,16 @@ export interface PilotNationBuffsState {
   enemy: FactionNationBuffsState;
 }
 
+export type NationBuffEffectPolarity = 'good' | 'bad' | 'neutral';
+
+export interface NationBuffEffectItem {
+  key: string;
+  label: string;
+  valueText: string;
+  polarity: NationBuffEffectPolarity;
+  direction?: 'up' | 'down' | 'flat';
+}
+
 export interface NationBuffViewRow {
   id: string;
   kind: 'buff' | 'policy';
@@ -2278,6 +2288,8 @@ export interface NationBuffViewRow {
   name: string;
   rank: number;
   effectText: string;
+  effects?: NationBuffEffectItem[];
+  extraNote?: string;
 }
 
 export interface NationBuffsView {
