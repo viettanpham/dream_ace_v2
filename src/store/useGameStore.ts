@@ -361,6 +361,14 @@ import {
 import { sanitizeEnemyLevelConfig } from '../engine/enemyLevel';
 import { sanitizeModuleDropConfig } from '../engine/moduleDrop';
 import { applyExpCardBatchToGear } from '../engine/cardTiers';
+import { sanitizeMysteryBoxesConfig } from '../data/mysteryBoxes';
+import {
+  applyMysteryBoxRoll,
+  canOpenMysteryBoxRow,
+  grantMysteryBox,
+  rollMysteryBox,
+  type MysteryBoxRollItemKind,
+} from '../engine/mysteryBoxes';
 import {
   getMedalWpValue,
   grantMedalsToMap,
@@ -1158,8 +1166,9 @@ interface GameStoreState {
   ) => {
     ok: boolean;
     reason?: 'busy' | 'not_found' | 'invalid_qty' | 'max_level';
-    kind?: 'credit' | 'exp';
+    kind?: 'credit' | 'exp' | 'wp';
     credit?: number;
+    wp?: number;
     exp?: number;
     appliedExp?: number;
     wastedExp?: number;
@@ -1220,8 +1229,37 @@ interface GameStoreState {
     openedItem?: ItemInstance;
     openedSupplies?: Array<{ templateId: string; qty: number; lost?: number }>;
     openedCardId?: string;
-    reason?: 'all_owned';
+    reason?: 'all_owned' | 'busy' | 'disabled' | 'not_found' | 'nano_not_implemented';
+    message?: string;
     kind?: ConsumableItem['kind'];
+  };
+  openMysteryBox: (
+    consumableId: string,
+    count?: number | 'all'
+  ) => {
+    ok: boolean;
+    reason?:
+      | 'busy'
+      | 'disabled'
+      | 'not_found'
+      | 'nano_not_implemented'
+      | 'invalid_count';
+    message?: string;
+    rowId?: string;
+    opened: number;
+    jackpotCount: number;
+    soldForCredit: number;
+    items: Array<{
+      itemKind: MysteryBoxRollItemKind;
+      itemId: string;
+      family: string;
+      tier: number;
+      qty: number;
+      rolledQty: number;
+      lostQty: number;
+      jackpotHits: number;
+      instanceIds?: string[];
+    }>;
   };
   sellItem: (instanceId: string) => { ok: boolean; creditsEarned: number };
   sellSupply: (
@@ -1341,6 +1379,15 @@ interface GameStoreState {
   ) => { ok: boolean; cardId?: string; qty?: number };
   adminGrantRookieBoostCards: (count: number) => { ok: boolean; added: number };
   adminGrantGuardianReward: (multiplier?: number) => GrantGuardianRewardResult;
+  adminGrantBoxItem: (
+    itemId: string,
+    qty: number
+  ) => {
+    ok: boolean;
+    kind?: 'mystery_box' | 'card_wp';
+    itemId?: string;
+    added: number;
+  };
   adminUpdateConfig: (patch: Partial<AdminConfig>) => void;
   applyMapPack: (
     pack: MapPackDefinition | null
@@ -6680,6 +6727,32 @@ export const useGameStore = create<GameStoreState>()(
           };
         }
 
+        if (def.kind === 'wp') {
+          const remaining = ownedQty - useQty;
+          const nextCards = { ...currentCards };
+          if (remaining > 0) {
+            nextCards[def.id] = remaining;
+          } else {
+            delete nextCards[def.id];
+          }
+          const wpGain = useQty * def.value;
+          soundFx.playConfirm();
+          set({
+            pilot: {
+              ...state.pilot,
+              warPoints: (state.pilot.warPoints ?? 0) + wpGain,
+              cards: nextCards,
+            },
+            hasSaveData: true,
+          });
+          return {
+            ok: true,
+            kind: 'wp',
+            wp: wpGain,
+            cardsUsed: useQty,
+          };
+        }
+
         const activeGearId = state.pilot.activeGearId;
         const activeGear = state.pilot.gears[activeGearId];
         if (!activeGear || !activeGear.owned) {
@@ -7345,7 +7418,195 @@ export const useGameStore = create<GameStoreState>()(
           return { ok: true, kind: entry.kind, openedCardId };
         }
 
+        if (entry.kind === 'mystery_box') {
+          const openRes = get().openMysteryBox(entry.id, 1);
+          if (!openRes.ok) {
+            return {
+              ok: false,
+              kind: entry.kind,
+              reason:
+                openRes.reason === 'invalid_count' ? 'not_found' : openRes.reason,
+              message: openRes.message,
+            };
+          }
+          return { ok: true, kind: entry.kind };
+        }
+
         return { ok: false };
+      },
+
+      openMysteryBox: (consumableId, count = 1) => {
+        const state = get();
+        if (isBattleActive(state) || state.autoRepeatSession?.active) {
+          return {
+            ok: false,
+            reason: 'busy',
+            opened: 0,
+            jackpotCount: 0,
+            soldForCredit: 0,
+            items: [],
+          };
+        }
+
+        const consumables = state.pilot.consumables ?? [];
+        const idx = consumables.findIndex(
+          (c) =>
+            c.kind === 'mystery_box' &&
+            (c.id === consumableId || c.templateId === consumableId)
+        );
+        if (idx === -1 || consumables[idx].quantity <= 0) {
+          return {
+            ok: false,
+            reason: 'not_found',
+            opened: 0,
+            jackpotCount: 0,
+            soldForCredit: 0,
+            items: [],
+          };
+        }
+
+        const entry = consumables[idx];
+        const rowId = entry.templateId?.trim() ?? '';
+        const boxCfg = sanitizeMysteryBoxesConfig(state.adminConfig.mysteryBoxes);
+        const check = canOpenMysteryBoxRow(rowId, boxCfg);
+        if (!check.ok) {
+          return {
+            ok: false,
+            reason: check.reason,
+            message: check.message,
+            rowId,
+            opened: 0,
+            jackpotCount: 0,
+            soldForCredit: 0,
+            items: [],
+          };
+        }
+
+        const openCount =
+          count === 'all'
+            ? entry.quantity
+            : Math.max(0, Math.min(entry.quantity, Math.floor(Number(count))));
+        if (!Number.isFinite(openCount) || openCount <= 0) {
+          return {
+            ok: false,
+            reason: 'invalid_count',
+            rowId,
+            opened: 0,
+            jackpotCount: 0,
+            soldForCredit: 0,
+            items: [],
+          };
+        }
+
+        const remainingConsumables = consumables
+          .map((c, i) =>
+            i === idx ? { ...c, quantity: c.quantity - openCount } : c
+          )
+          .filter((c) => c.quantity > 0);
+
+        let workingPilot: PilotAccount = {
+          ...state.pilot,
+          consumables: remainingConsumables,
+        };
+        let opened = 0;
+        let jackpotCount = 0;
+        let soldForCredit = 0;
+        const merged = new Map<
+          string,
+          {
+            itemKind: MysteryBoxRollItemKind;
+            itemId: string;
+            family: string;
+            tier: number;
+            qty: number;
+            rolledQty: number;
+            lostQty: number;
+            jackpotHits: number;
+            instanceIds?: string[];
+          }
+        >();
+
+        for (let i = 0; i < openCount; i++) {
+          const roll = rollMysteryBox(
+            rowId,
+            boxCfg,
+            Math.random,
+            state.adminConfig
+          );
+          if (!roll) break;
+          const applied = applyMysteryBoxRoll(
+            workingPilot,
+            roll,
+            boxCfg,
+            state.adminConfig,
+            Math.random
+          );
+          workingPilot = applied.pilot;
+          opened += 1;
+          if (roll.jackpot) jackpotCount += 1;
+          soldForCredit += applied.soldForCredit;
+
+          const key = `${applied.granted.itemKind}:${applied.granted.itemId}`;
+          const prev = merged.get(key);
+          if (prev) {
+            prev.qty += applied.granted.qty;
+            prev.rolledQty += applied.granted.rolledQty;
+            prev.lostQty += applied.granted.lostQty;
+            if (roll.jackpot) prev.jackpotHits += 1;
+            if (applied.granted.instanceIds?.length) {
+              prev.instanceIds = [
+                ...(prev.instanceIds ?? []),
+                ...applied.granted.instanceIds,
+              ];
+            }
+          } else {
+            merged.set(key, {
+              itemKind: applied.granted.itemKind,
+              itemId: applied.granted.itemId,
+              family: applied.granted.family,
+              tier: applied.granted.tier,
+              qty: applied.granted.qty,
+              rolledQty: applied.granted.rolledQty,
+              lostQty: applied.granted.lostQty,
+              jackpotHits: roll.jackpot ? 1 : 0,
+              ...(applied.granted.instanceIds?.length
+                ? { instanceIds: [...applied.granted.instanceIds] }
+                : {}),
+            });
+          }
+        }
+
+        if (opened === 0) {
+          return {
+            ok: false,
+            reason: 'not_found',
+            rowId,
+            opened: 0,
+            jackpotCount: 0,
+            soldForCredit: 0,
+            items: [],
+          };
+        }
+
+        if (jackpotCount > 0) {
+          soundFx.playVictory();
+        } else {
+          soundFx.playConfirm();
+        }
+
+        set({
+          pilot: workingPilot,
+          hasSaveData: true,
+        });
+
+        return {
+          ok: true,
+          rowId,
+          opened,
+          jackpotCount,
+          soldForCredit,
+          items: Array.from(merged.values()),
+        };
       },
 
       sellItem: (instanceId) => {
@@ -10262,6 +10523,70 @@ export const useGameStore = create<GameStoreState>()(
         return res;
       },
 
+      adminGrantBoxItem: (itemId, qty) => {
+        const state = get();
+        const trimmed = typeof itemId === 'string' ? itemId.trim() : '';
+        const cleanQty = Number.isFinite(qty) ? Math.max(0, Math.floor(qty)) : 0;
+        if (!trimmed || cleanQty <= 0) {
+          return { ok: false, added: 0 };
+        }
+
+        const cardDef = getCardDef(trimmed);
+        if (cardDef && cardDef.kind === 'wp') {
+          const prevQty = state.pilot.cards?.[cardDef.id] ?? 0;
+          const nextCards = addOwnedCard(
+            state.pilot.cards ?? {},
+            cardDef.id,
+            cleanQty
+          );
+          const added = Math.max(
+            0,
+            (nextCards[cardDef.id] ?? 0) - prevQty
+          );
+          if (added <= 0) {
+            return { ok: false, kind: 'card_wp', itemId: cardDef.id, added: 0 };
+          }
+          soundFx.playConfirm();
+          set({
+            pilot: {
+              ...state.pilot,
+              cards: nextCards,
+            },
+            hasSaveData: true,
+          });
+          return { ok: true, kind: 'card_wp', itemId: cardDef.id, added };
+        }
+
+        const boxCfg = sanitizeMysteryBoxesConfig(state.adminConfig.mysteryBoxes);
+        const row = boxCfg.rows.find((r) => r.id === trimmed);
+        if (!row) {
+          return { ok: false, added: 0 };
+        }
+
+        const grantRes = grantMysteryBox(
+          state.pilot.consumables ?? [],
+          row.id,
+          cleanQty
+        );
+        if (grantRes.added <= 0) {
+          return { ok: false, kind: 'mystery_box', itemId: row.id, added: 0 };
+        }
+        soundFx.playConfirm();
+        set({
+          pilot: {
+            ...state.pilot,
+            consumables: grantRes.consumables,
+          },
+          hasSaveData: true,
+        });
+        return {
+          ok: true,
+          kind: 'mystery_box',
+          itemId: row.id,
+          added: grantRes.added,
+        };
+      },
+
       adminUpdateConfig: (patch) => {
         set((state) => {
           const nextFormation = patch.formation
@@ -10424,6 +10749,11 @@ export const useGameStore = create<GameStoreState>()(
               patch.voice !== undefined
                 ? patch.voice
                 : state.adminConfig.voice
+            ),
+            mysteryBoxes: sanitizeMysteryBoxesConfig(
+              patch.mysteryBoxes !== undefined
+                ? patch.mysteryBoxes
+                : state.adminConfig.mysteryBoxes
             ),
             reinforcements: sanitizeReinforcementsConfig(
               patch.reinforcements !== undefined

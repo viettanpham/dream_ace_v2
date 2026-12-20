@@ -509,6 +509,11 @@ import {
   sanitizeCardTiersConfig,
 } from './cardTiers';
 import {
+  cloneMysteryBoxesConfig,
+  DEFAULT_MYSTERY_BOXES_CONFIG,
+  sanitizeMysteryBoxesConfig,
+} from '../data/mysteryBoxes';
+import {
   cloneMedalsConfig,
   DEFAULT_MEDALS_CONFIG,
   sanitizeMedalsConfig,
@@ -1224,6 +1229,7 @@ export function createDefaultAdminConfig(): AdminConfig {
     npcBuffCards: cloneNpcBuffCardsConfig(DEFAULT_NPC_BUFF_CARDS_CONFIG),
     voice: cloneVoiceConfig(),
     cardTiers: cloneCardTiersConfig(DEFAULT_CARD_TIERS_CONFIG),
+    mysteryBoxes: cloneMysteryBoxesConfig(DEFAULT_MYSTERY_BOXES_CONFIG),
     medals: cloneMedalsConfig(DEFAULT_MEDALS_CONFIG),
     monthlyEconomy: cloneMonthlyEconomyConfig(DEFAULT_MONTHLY_ECONOMY_CONFIG),
     showMonthReport: true,
@@ -2560,6 +2566,7 @@ export function migrateSaveData(
     npcBuffCards: sanitizeNpcBuffCardsConfig(rawAdmin.npcBuffCards),
     voice: sanitizeVoiceConfig(rawAdmin.voice as AdminConfig['voice']),
     cardTiers: sanitizeCardTiersConfig(rawAdmin.cardTiers),
+    mysteryBoxes: sanitizeMysteryBoxesConfig(rawAdmin.mysteryBoxes),
     medals: sanitizeMedalsConfig(rawAdmin.medals),
     monthlyEconomy: sanitizeMonthlyEconomyConfig(rawAdmin.monthlyEconomy),
     showMonthReport:

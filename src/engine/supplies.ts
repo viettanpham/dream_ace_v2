@@ -360,6 +360,7 @@ export function sanitizeConsumables(
 
   const result: ConsumableItem[] = [];
   const supplyIdxByTemplate = new Map<string, number>();
+  const mysteryBoxIdxByTemplate = new Map<string, number>();
   let supplyCrateIdx: number | null = null;
   let skillChestActiveIdx: number | null = null;
   let skillChestPassiveIdx: number | null = null;
@@ -449,6 +450,30 @@ export function sanitizeConsumables(
           id: 'skill_chest_passive_stack',
           kind: 'skill_chest_passive',
           quantity: Math.min(stackCap, qtyToAdd),
+        });
+      }
+      continue;
+    }
+
+    if (c.kind === 'mystery_box') {
+      const tplId = typeof c.templateId === 'string' ? c.templateId.trim() : '';
+      if (!tplId) continue;
+      const qtyToAdd = Math.max(1, Math.floor(c.quantity));
+      const boxCap = 99999;
+      const existingIdx = mysteryBoxIdxByTemplate.get(tplId);
+      if (existingIdx !== undefined) {
+        const existing = result[existingIdx];
+        result[existingIdx] = {
+          ...existing,
+          quantity: Math.min(boxCap, existing.quantity + qtyToAdd),
+        };
+      } else {
+        mysteryBoxIdxByTemplate.set(tplId, result.length);
+        result.push({
+          id: `mystery_box_${tplId}`,
+          kind: 'mystery_box',
+          templateId: tplId,
+          quantity: Math.min(boxCap, qtyToAdd),
         });
       }
       continue;

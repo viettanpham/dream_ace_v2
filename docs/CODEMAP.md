@@ -1855,3 +1855,17 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/i18n/index.ts — SUPPLY-CAP-1 `log.supplyDropLost` fallback cap `9999`
 - src/engine/__tests__/supplyStackCap.test.tsx — SUPPLY-CAP-1 3-test suite (default 9999 lets stock reach 1,000; Admin cap 50 blocks + notice + live example; old save with 99 unchanged at v16)
 
+
+- src/types/game.ts — BOX-1a `MysteryBox*` types, `AdminConfig.mysteryBoxes`, `CardTiersConfig.wp`, `ConsumableKind` `'mystery_box'`, `StarterEventEntryType` `'card_wp' | 'mystery_box'`
+- src/data/mysteryBoxes.ts — BOX-1a grades, contents, 15 default rows (incl. 4 Thủ hộ Mythic IDs), `getEffectiveMysteryBoxStats()`, `getMysteryBoxName()`, `getMysteryBoxDescription()`, `sanitizeMysteryBoxesConfig()`
+- src/engine/cardTiers.ts — BOX-1a `DEFAULT_WP_CARD_TIER_VALUES`, `cardTiers.wp`, `getCardTier('wp')`, `getCardTierValue()`
+- src/engine/starterEvent.ts — BOX-1a `CardKind` `'wp'`, `card_wp_<value>`, `getCardDisplayName`, starter types `'card_wp'` and `'mystery_box'`
+- src/engine/valueCardShop.ts — BOX-1a guards `getValueCardPrice()` against `'wp'` cards
+- src/engine/mysteryBoxes.ts — BOX-1a pure `rollMysteryBox()`, `applyMysteryBoxRoll()`, `grantMysteryBox()`, `canOpenMysteryBoxRow()`, `getSupplySellPrice()`
+- src/engine/supplies.ts — BOX-1a `sanitizeConsumables()` preserves/merges `mystery_box` stacks (max 99999)
+- src/engine/capitalGuardian.ts — BOX-1a `grantGuardianReward()` grants Thẻ chiến công T5 and Mythic mystery boxes, skipping only unknown/disabled box IDs
+- src/engine/migration.ts — BOX-1a defaults/sanitizes `adminConfig.mysteryBoxes` at save v16
+- src/store/useGameStore.ts — BOX-1a `redeemCard` `'wp'` branch, `openMysteryBox()`, `adminGrantBoxItem()`, `useConsumable` `'mystery_box'` delegation, `adminUpdateConfig` `mysteryBoxes` sanitization
+- src/i18n/vi.ts — BOX-1a `consumable.mystery_box.*` and `mysteryBox.*` Vietnamese strings
+- src/i18n/en.ts — BOX-1a `consumable.mystery_box.*` and `mysteryBox.*` English strings
+- src/engine/__tests__/mysteryBoxes1a.test.ts — BOX-1a 5-test suite (card_wp redeem, jackpot/normal pools & qty, module Hiếm T4 jackpot, supply overflow sell, Thủ hộ reward grant)

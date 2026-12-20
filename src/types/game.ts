@@ -1273,7 +1273,8 @@ export type ConsumableKind =
   | 'supply_crate'
   | 'buff_card'
   | 'skill_chest_active'
-  | 'skill_chest_passive';
+  | 'skill_chest_passive'
+  | 'mystery_box';
 
 export type BuffCardKind =
   | 'exp'
@@ -3834,6 +3835,7 @@ export interface AdminConfig {
   npcBuffCards?: Partial<NpcBuffCardsConfig>;
   voice?: Partial<VoiceConfig>;
   cardTiers?: CardTiersConfig;
+  mysteryBoxes?: MysteryBoxesConfig;
   medals?: MedalsConfig;
   monthlyEconomy?: MonthlyEconomyConfig;
   showMonthReport?: boolean;
@@ -4626,17 +4628,22 @@ export interface CardTiersConfig {
   credit: {
     values: TierTuple5;
   };
+  wp?: {
+    values: TierTuple5;
+  };
   previewWastePct: number;
 }
 
 export type StarterEventEntryType =
   | 'card_credit'
   | 'card_exp'
+  | 'card_wp'
   | 'medal'
   | 'voucher_credit'
   | 'voucher_exp'
   | 'buff_card'
-  | 'supply';
+  | 'supply'
+  | 'mystery_box';
 
 export interface StarterEventEntry {
   type: StarterEventEntryType;
@@ -4962,6 +4969,61 @@ export interface BattleRewardBonusTotals {
   exp: number;
   credits: number;
   wp: number;
+}
+
+export type MysteryBoxGradeId = 'thuong' | 'hiem' | 'huyen_thoai' | 'than_thoai';
+
+export type MysteryBoxContentId =
+  | 'vat_tu'
+  | 'module'
+  | 'the'
+  | 'the_chien_cong'
+  | 'the_exp'
+  | 'the_credit'
+  | 'the_buff'
+  | 'nano';
+
+export type MysteryBoxOverflowMode = 'sell' | 'lost';
+
+export interface MysteryBoxGradeConfig {
+  jackpotPct: number;
+  normalTierWeights: Record<number, number>;
+  jackpotTierWeights: Record<number, number>;
+  amountMin: number;
+  amountMax: number;
+}
+
+export interface MysteryBoxRowOverrides {
+  jackpotPct?: number;
+  normalTierWeights?: Record<number, number>;
+  jackpotTierWeights?: Record<number, number>;
+  amountMin?: number;
+  amountMax?: number;
+  familyWeights?: Record<string, number>;
+}
+
+export interface MysteryBoxWpShopConfig {
+  sell: boolean;
+  priceWp: number;
+  ratePct: number;
+  stockMin: number;
+  stockMax: number;
+}
+
+export interface MysteryBoxRow {
+  id: string;
+  grade: MysteryBoxGradeId;
+  content: MysteryBoxContentId;
+  enabled: boolean;
+  overrides?: MysteryBoxRowOverrides;
+  wpShop: MysteryBoxWpShopConfig;
+}
+
+export interface MysteryBoxesConfig {
+  enabled: boolean;
+  overflow: MysteryBoxOverflowMode;
+  grades: Record<MysteryBoxGradeId, MysteryBoxGradeConfig>;
+  rows: MysteryBoxRow[];
 }
 
 export type BaseTab = 'gear' | 'warehouse' | 'garage' | 'skill' | 'shop' | 'map' | 'command' | 'library';

@@ -255,6 +255,9 @@ export function getValueCardPrice(
       ? wpPrice
       : Math.max(1, Math.round(wpPrice * cfg.creditPerWp));
   }
+  if (kind === 'wp') {
+    return null;
+  }
   if (shop === 'credit') {
     return null;
   }

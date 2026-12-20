@@ -9,6 +9,10 @@ import { getExpForNextLevel } from './stats';
 
 export type CardTierNumber = 1 | 2 | 3 | 4 | 5;
 
+export const DEFAULT_WP_CARD_TIER_VALUES: TierTuple5 = [
+  200, 500, 1000, 2000, 5000,
+];
+
 export const DEFAULT_CARD_TIERS_CONFIG: CardTiersConfig = {
   exp: {
     values: [1000, 3000, 5000, 10000, 20000],
@@ -16,6 +20,9 @@ export const DEFAULT_CARD_TIERS_CONFIG: CardTiersConfig = {
   },
   credit: {
     values: [10000, 20000, 50000, 100000, 200000],
+  },
+  wp: {
+    values: [...DEFAULT_WP_CARD_TIER_VALUES] as TierTuple5,
   },
   previewWastePct: 50,
 };
@@ -28,6 +35,11 @@ export function cloneCardTiersConfig(cfg: CardTiersConfig): CardTiersConfig {
     },
     credit: {
       values: [...cfg.credit.values] as TierTuple5,
+    },
+    wp: {
+      values: [
+        ...(cfg.wp?.values ?? DEFAULT_WP_CARD_TIER_VALUES),
+      ] as TierTuple5,
     },
     previewWastePct: cfg.previewWastePct,
   };
@@ -93,6 +105,10 @@ export function sanitizeCardTiersConfig(raw: unknown): CardTiersConfig {
     obj.credit && typeof obj.credit === 'object' && !Array.isArray(obj.credit)
       ? (obj.credit as Record<string, unknown>)
       : {};
+  const rawWp =
+    obj.wp && typeof obj.wp === 'object' && !Array.isArray(obj.wp)
+      ? (obj.wp as Record<string, unknown>)
+      : {};
 
   const rawWaste =
     typeof obj.previewWastePct === 'number'
@@ -121,6 +137,13 @@ export function sanitizeCardTiersConfig(raw: unknown): CardTiersConfig {
         10_000_000
       ),
     },
+    wp: {
+      values: sanitizeAscendingPositiveTuple(
+        rawWp.values,
+        DEFAULT_WP_CARD_TIER_VALUES,
+        10_000_000
+      ),
+    },
     previewWastePct,
   };
 }
@@ -136,12 +159,17 @@ function resolveCardTiersConfig(
 }
 
 export function getCardTier(
-  kind: 'exp' | 'credit',
+  kind: 'exp' | 'credit' | 'wp',
   value: number,
   cfg?: CardTiersConfig | AdminConfig | null
 ): CardTierNumber {
   const clean = resolveCardTiersConfig(cfg);
-  const values = kind === 'exp' ? clean.exp.values : clean.credit.values;
+  const values =
+    kind === 'exp'
+      ? clean.exp.values
+      : kind === 'wp'
+        ? (clean.wp?.values ?? DEFAULT_WP_CARD_TIER_VALUES)
+        : clean.credit.values;
   if (!Number.isFinite(value) || value < values[0]) {
     return 1;
   }
@@ -155,6 +183,22 @@ export function getCardTier(
     }
   }
   return 1;
+}
+
+export function getCardTierValue(
+  kind: 'exp' | 'credit' | 'wp',
+  tier: number,
+  cfg?: CardTiersConfig | AdminConfig | null
+): number {
+  const clean = resolveCardTiersConfig(cfg);
+  const values =
+    kind === 'exp'
+      ? clean.exp.values
+      : kind === 'wp'
+        ? (clean.wp?.values ?? DEFAULT_WP_CARD_TIER_VALUES)
+        : clean.credit.values;
+  const idx = Math.max(0, Math.min(4, Math.floor(tier) - 1));
+  return values[idx];
 }
 
 export interface ExpCardApplyResult {

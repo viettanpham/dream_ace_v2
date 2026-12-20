@@ -27,6 +27,11 @@ import {
   sanitizePilotMedals,
 } from './medals';
 import type { CardTierNumber } from './cardTiers';
+import {
+  DEFAULT_MYSTERY_BOXES_CONFIG,
+  sanitizeMysteryBoxesConfig,
+} from '../data/mysteryBoxes';
+import { grantMysteryBox } from './mysteryBoxes';
 export {
   DEFAULT_CARD_TIERS_CONFIG,
   getCardTier,
@@ -34,7 +39,7 @@ export {
   type CardTierNumber,
 } from './cardTiers';
 
-export type CardKind = 'credit' | 'exp';
+export type CardKind = 'credit' | 'exp' | 'wp';
 
 export interface CardDef {
   id: string;
@@ -46,6 +51,8 @@ export const CARD_CREDIT_MIN = 100;
 export const CARD_CREDIT_MAX = 10_000_000;
 export const CARD_EXP_MIN = 100;
 export const CARD_EXP_MAX = 1_000_000;
+export const CARD_WP_MIN = 100;
+export const CARD_WP_MAX = 10_000_000;
 export const OWNED_CARD_MAX_QTY = 99999;
 
 export const STARTER_EVENT_MAX_ENTRIES = 20;
@@ -62,11 +69,21 @@ export const DEFAULT_STARTER_EVENT_CONFIG: StarterEventConfig = {
   ],
 };
 
-const CARD_ID_RE = /^card_(credit|exp)_([1-9]\d*)$/;
+const CARD_ID_RE = /^card_(credit|exp|wp)_([1-9]\d*)$/;
 
 export function clampCardValue(kind: CardKind, raw: number): number {
-  const min = kind === 'credit' ? CARD_CREDIT_MIN : CARD_EXP_MIN;
-  const max = kind === 'credit' ? CARD_CREDIT_MAX : CARD_EXP_MAX;
+  const min =
+    kind === 'credit'
+      ? CARD_CREDIT_MIN
+      : kind === 'wp'
+        ? CARD_WP_MIN
+        : CARD_EXP_MIN;
+  const max =
+    kind === 'credit'
+      ? CARD_CREDIT_MAX
+      : kind === 'wp'
+        ? CARD_WP_MAX
+        : CARD_EXP_MAX;
   if (!Number.isFinite(raw)) return min;
   return Math.max(min, Math.min(max, Math.round(raw)));
 }
@@ -82,8 +99,18 @@ export function getCardDef(id: string): CardDef | null {
   const kind = match[1] as CardKind;
   const value = Number(match[2]);
   if (!Number.isSafeInteger(value)) return null;
-  const min = kind === 'credit' ? CARD_CREDIT_MIN : CARD_EXP_MIN;
-  const max = kind === 'credit' ? CARD_CREDIT_MAX : CARD_EXP_MAX;
+  const min =
+    kind === 'credit'
+      ? CARD_CREDIT_MIN
+      : kind === 'wp'
+        ? CARD_WP_MIN
+        : CARD_EXP_MIN;
+  const max =
+    kind === 'credit'
+      ? CARD_CREDIT_MAX
+      : kind === 'wp'
+        ? CARD_WP_MAX
+        : CARD_EXP_MAX;
   if (value < min || value > max) return null;
   return {
     id: `card_${kind}_${value}`,
@@ -109,8 +136,15 @@ export function getCardName(id: string, lang: Language): string {
       ? `Thẻ Credit ${formatted}`
       : `Credit Card ${formatted}`;
   }
+  if (def.kind === 'wp') {
+    return lang === 'vi'
+      ? `Thẻ chiến công ${formatted} WP`
+      : `Merit Card ${formatted} WP`;
+  }
   return lang === 'vi' ? `Thẻ EXP ${formatted}` : `EXP Card ${formatted}`;
 }
+
+export const getCardDisplayName = getCardName;
 
 export function sanitizeOwnedCards(raw: unknown): Record<string, number> {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
@@ -187,11 +221,13 @@ function isStarterEventEntryType(raw: unknown): raw is StarterEventEntryType {
   return (
     raw === 'card_credit' ||
     raw === 'card_exp' ||
+    raw === 'card_wp' ||
     raw === 'medal' ||
     raw === 'voucher_credit' ||
     raw === 'voucher_exp' ||
     raw === 'buff_card' ||
-    raw === 'supply'
+    raw === 'supply' ||
+    raw === 'mystery_box'
   );
 }
 
@@ -259,6 +295,24 @@ export function sanitizeStarterEventConfig(
       continue;
     }
 
+    if (rec.type === 'mystery_box') {
+      const refStr = typeof rec.refId === 'string' ? rec.refId.trim() : '';
+      if (!refStr) continue;
+      const boxCfg =
+        voucherCfgOrAdmin && 'mysteryBoxes' in voucherCfgOrAdmin
+          ? sanitizeMysteryBoxesConfig(voucherCfgOrAdmin.mysteryBoxes)
+          : DEFAULT_MYSTERY_BOXES_CONFIG;
+      const row = boxCfg.rows.find((r) => r.id === refStr);
+      if (!row) continue;
+      entries.push({
+        type: 'mystery_box',
+        refId: row.id,
+        value: 1,
+        qty,
+      });
+      continue;
+    }
+
     if (rec.type === 'medal') {
       const parsed = parseMedalId(rec.refId);
       const rawVal =
@@ -289,6 +343,12 @@ export function sanitizeStarterEventConfig(
       entries.push({
         type: 'card_exp',
         value: clampCardValue('exp', rawVal),
+        qty,
+      });
+    } else if (rec.type === 'card_wp') {
+      entries.push({
+        type: 'card_wp',
+        value: clampCardValue('wp', rawVal),
         qty,
       });
     } else {
@@ -354,8 +414,17 @@ export function grantStarterEventPack(
   for (const entry of cleanCfg.entries) {
     if (entry.qty <= 0) continue;
 
-    if (entry.type === 'card_credit' || entry.type === 'card_exp') {
-      const kind: CardKind = entry.type === 'card_credit' ? 'credit' : 'exp';
+    if (
+      entry.type === 'card_credit' ||
+      entry.type === 'card_exp' ||
+      entry.type === 'card_wp'
+    ) {
+      const kind: CardKind =
+        entry.type === 'card_credit'
+          ? 'credit'
+          : entry.type === 'card_wp'
+            ? 'wp'
+            : 'exp';
       const cardId = makeCardId(kind, entry.value);
       nextCards = addOwnedCard(nextCards, cardId, entry.qty);
       granted.push({ ...entry });
@@ -385,6 +454,14 @@ export function grantStarterEventPack(
           : getSupplyStackCap(undefined);
       nextConsumables = addSupplyToConsumables(nextConsumables, tpl.id, entry.qty, stackCap);
       granted.push({ ...entry });
+    } else if (entry.type === 'mystery_box') {
+      const refId = entry.refId?.trim() ?? '';
+      if (!refId) continue;
+      const res = grantMysteryBox(nextConsumables, refId, entry.qty);
+      nextConsumables = res.consumables;
+      if (res.added > 0) {
+        granted.push({ ...entry, refId, qty: res.added });
+      }
     } else {
       const voucherKind = entry.type === 'voucher_credit' ? 'credit' : 'exp';
       const matched = allVouchers.find(
@@ -424,11 +501,13 @@ export function grantStarterEventPack(
 export interface StarterEventSummary {
   credit: number;
   exp: number;
+  wp?: number;
   voucherCredit: number;
   voucherExp: number;
   buffCardsCount: number;
   suppliesCount: number;
   medalsCount?: number;
+  mysteryBoxesCount?: number;
 }
 
 export function summarizeStarterEvent(
@@ -438,32 +517,38 @@ export function summarizeStarterEvent(
   const cleanCfg = sanitizeStarterEventConfig(cfg, voucherCfgOrAdmin);
   let credit = 0;
   let exp = 0;
+  let wp = 0;
   let voucherCredit = 0;
   let voucherExp = 0;
   let buffCardsCount = 0;
   let suppliesCount = 0;
   let medalsCount = 0;
+  let mysteryBoxesCount = 0;
 
   for (const entry of cleanCfg.entries) {
     if (entry.qty <= 0) continue;
     const total = entry.value * entry.qty;
     if (entry.type === 'card_credit') credit += total;
     else if (entry.type === 'card_exp') exp += total;
+    else if (entry.type === 'card_wp') wp += total;
     else if (entry.type === 'voucher_credit') voucherCredit += total;
     else if (entry.type === 'voucher_exp') voucherExp += total;
     else if (entry.type === 'buff_card') buffCardsCount += entry.qty;
     else if (entry.type === 'supply') suppliesCount += entry.qty;
     else if (entry.type === 'medal') medalsCount += entry.qty;
+    else if (entry.type === 'mystery_box') mysteryBoxesCount += entry.qty;
   }
 
   return {
     credit,
     exp,
+    ...(wp > 0 ? { wp } : {}),
     voucherCredit,
     voucherExp,
     buffCardsCount,
     suppliesCount,
     ...(medalsCount > 0 ? { medalsCount } : {}),
+    ...(mysteryBoxesCount > 0 ? { mysteryBoxesCount } : {}),
   };
 }
 
