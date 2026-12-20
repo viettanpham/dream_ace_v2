@@ -67,6 +67,7 @@ function makeAlliedWithNeighbors(
         ...nextStates[id],
         faction: 'allied',
         status: 'operational',
+        underAttack: false,
       };
     }
   }
@@ -172,6 +173,7 @@ describe('AUTO-BUILD-1b — Base government auto-build engine & overrides', () =
       ...basePilot.baseStates[alliedNode.id],
       faction: 'allied' as const,
       status: 'operational' as const,
+      underAttack: false,
       life: baseLife,
     };
     const reserve = getBuildReserve(baseLife, alliedNode, baseState, cfg);
@@ -343,7 +345,10 @@ describe('AUTO-BUILD-1b — Base government auto-build engine & overrides', () =
     // Commander switches auto-build OFF at offNode only
     useGameStore.getState().setBaseAutoBuild(offNode.id, false);
     const afterToggle = useGameStore.getState().pilot;
-    expect(afterToggle.baseStates[offNode.id].life?.gov?.autoBuild).toBe(false);
+    expect(afterToggle.baseStates[offNode.id].life?.gov?.manual?.autoBuildOff).toBe(true);
+    expect(afterToggle.baseStates[offNode.id].life?.gov?.manual?.untilDay).toBeGreaterThan(
+      afterToggle.worldClock?.worldDay ?? 0
+    );
 
     const statusOff = getGovernmentStatus(afterToggle, offNode.id, cfg);
     expect(statusOff.on).toBe(false);

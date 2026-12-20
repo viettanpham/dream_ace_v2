@@ -252,9 +252,13 @@ describe('TASK MAP-M1 — Phone map layout vs Desktop unchanged', () => {
     expect(desktopHeader.textContent).toContain(
       VI_TRANSLATIONS['map.advanceMonth']
     );
-    expect(desktopHeader.textContent).toContain(
-      VI_TRANSLATIONS['map.assaultBtn'].replace('{size}v{size}', '4v4')
+    const assaultForcesPattern = new RegExp(
+      VI_TRANSLATIONS['map.assaultBtnForces']
+        .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+        .replace('\\{ally\\}', '\\d+')
+        .replace('\\{enemy\\}', '~?\\d+')
     );
+    expect(desktopHeader.textContent).toMatch(assaultForcesPattern);
 
     const mapSvg = container!.querySelector(
       '[data-testid="map-viewport-box"] svg[role="img"]'
