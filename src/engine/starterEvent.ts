@@ -19,7 +19,7 @@ import type {
   VoucherConfig,
 } from '../types/game';
 import { getExpForNextLevel } from './stats';
-import { addSupplyToConsumables } from './supplies';
+import { addSupplyToConsumables, getSupplyStackCap } from './supplies';
 import {
   getMedalId,
   grantMedalsToMap,
@@ -379,7 +379,11 @@ export function grantStarterEventPack(
     } else if (entry.type === 'supply') {
       const tpl = entry.refId ? getSupplyTemplateById(entry.refId) : undefined;
       if (!tpl) continue;
-      nextConsumables = addSupplyToConsumables(nextConsumables, tpl.id, entry.qty);
+      const stackCap =
+        opts?.voucherCfgOrAdmin && 'supplyStack' in opts.voucherCfgOrAdmin
+          ? getSupplyStackCap(opts.voucherCfgOrAdmin)
+          : getSupplyStackCap(undefined);
+      nextConsumables = addSupplyToConsumables(nextConsumables, tpl.id, entry.qty, stackCap);
       granted.push({ ...entry });
     } else {
       const voucherKind = entry.type === 'voucher_credit' ? 'credit' : 'exp';

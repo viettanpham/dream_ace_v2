@@ -48,7 +48,7 @@ import {
   resolveCardShopConfig,
   sanitizeCardChestStock,
 } from '../engine/cardShop';
-import { SUPPLY_STACK_CAP } from '../engine/supplies';
+import { getSupplyStackCap } from '../engine/supplies';
 import { getMedalLore, getMedalName, MEDAL_ICON_ID } from '../engine/medals';
 import { getPremiumStockView } from '../engine/rookieBoost';
 import { formatThousands } from '../utils/numberInput';
@@ -425,7 +425,7 @@ export function ShopScreen() {
     }
     setNoticeAction('none');
     if (res.reason === 'full') {
-      setNoticeText(t('shop.crateFullCap', { cap: SUPPLY_STACK_CAP }));
+      setNoticeText(t('shop.crateFullCap', { cap: getSupplyStackCap(adminConfig) }));
     } else if (res.reason === 'locked') {
       setNoticeText(t('supply.lockedHint'));
     } else if (res.reason === 'no_funds') {

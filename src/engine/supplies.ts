@@ -16,6 +16,7 @@ import type {
   SupplyEconomyConfig,
   SupplyEffect,
   SupplyLimitMultConfig,
+  SupplyStackConfig,
   SupplyTemplate,
 } from '../types/game';
 import {
@@ -36,7 +37,13 @@ export {
   sanitizeSupplyBuffMultPct,
 };
 
-export const SUPPLY_STACK_CAP = 99;
+export const SUPPLY_STACK_CAP = 9999;
+export const MIN_SUPPLY_STACK_CAP = 1;
+export const MAX_SUPPLY_STACK_CAP = 999999999;
+
+export const DEFAULT_SUPPLY_STACK_CONFIG: SupplyStackConfig = {
+  cap: SUPPLY_STACK_CAP,
+};
 
 export const DEFAULT_SUPPLY_LOADOUT_SLOTS = 4;
 export const MIN_SUPPLY_LOADOUT_SLOTS = 2;
@@ -127,6 +134,36 @@ function clampFiniteInt(
 ): number {
   if (typeof raw !== 'number' || !Number.isFinite(raw)) return fallback;
   return Math.max(min, Math.min(max, Math.round(raw)));
+}
+
+export function cloneSupplyStackConfig(
+  cfg: SupplyStackConfig = DEFAULT_SUPPLY_STACK_CONFIG
+): SupplyStackConfig {
+  return { cap: cfg.cap };
+}
+
+export function sanitizeSupplyStackConfig(raw?: unknown): SupplyStackConfig {
+  const obj =
+    raw && typeof raw === 'object' && !Array.isArray(raw)
+      ? (raw as Partial<SupplyStackConfig>)
+      : null;
+  return {
+    cap: clampFiniteInt(
+      obj?.cap,
+      MIN_SUPPLY_STACK_CAP,
+      MAX_SUPPLY_STACK_CAP,
+      SUPPLY_STACK_CAP
+    ),
+  };
+}
+
+export function getSupplyStackCap(
+  adminConfig?: Pick<AdminConfig, 'supplyStack'> | Partial<SupplyStackConfig> | null
+): number {
+  if (!adminConfig || typeof adminConfig !== 'object') return SUPPLY_STACK_CAP;
+  const raw =
+    'supplyStack' in adminConfig ? adminConfig.supplyStack : adminConfig;
+  return sanitizeSupplyStackConfig(raw).cap;
 }
 
 export function sanitizeSupplyLoadoutSlots(raw: unknown): number {
@@ -307,10 +344,19 @@ export function getEffectiveSupplyBattleLimit(
 /**
  * Sanitizes PilotAccount.consumables:
  * - Preserves existing legacy consumable kinds unchanged (quantity > 0)
- * - Validates battle_supply templateIds and merges duplicate templateId stacks up to cap 99
+ * - Validates battle_supply templateIds and merges duplicate templateId stacks up to cap
  */
-export function sanitizeConsumables(rawConsumables: unknown): ConsumableItem[] {
+export function sanitizeConsumables(
+  rawConsumables: unknown,
+  cap: number = SUPPLY_STACK_CAP
+): ConsumableItem[] {
   if (!Array.isArray(rawConsumables)) return [];
+  const stackCap = clampFiniteInt(
+    cap,
+    MIN_SUPPLY_STACK_CAP,
+    MAX_SUPPLY_STACK_CAP,
+    SUPPLY_STACK_CAP
+  );
 
   const result: ConsumableItem[] = [];
   const supplyIdxByTemplate = new Map<string, number>();
@@ -337,7 +383,7 @@ export function sanitizeConsumables(rawConsumables: unknown): ConsumableItem[] {
         const existing = result[existingIdx];
         result[existingIdx] = {
           ...existing,
-          quantity: Math.min(SUPPLY_STACK_CAP, existing.quantity + qtyToAdd),
+          quantity: Math.min(stackCap, existing.quantity + qtyToAdd),
         };
       } else {
         supplyIdxByTemplate.set(tplId, result.length);
@@ -345,7 +391,7 @@ export function sanitizeConsumables(rawConsumables: unknown): ConsumableItem[] {
           id: c.id,
           kind: 'battle_supply',
           templateId: tplId,
-          quantity: Math.min(SUPPLY_STACK_CAP, qtyToAdd),
+          quantity: Math.min(stackCap, qtyToAdd),
         });
       }
       continue;
@@ -357,14 +403,14 @@ export function sanitizeConsumables(rawConsumables: unknown): ConsumableItem[] {
         const existing = result[supplyCrateIdx];
         result[supplyCrateIdx] = {
           ...existing,
-          quantity: Math.min(SUPPLY_STACK_CAP, existing.quantity + qtyToAdd),
+          quantity: Math.min(stackCap, existing.quantity + qtyToAdd),
         };
       } else {
         supplyCrateIdx = result.length;
         result.push({
           id: 'supply_crate_stack',
           kind: 'supply_crate',
-          quantity: Math.min(SUPPLY_STACK_CAP, qtyToAdd),
+          quantity: Math.min(stackCap, qtyToAdd),
         });
       }
       continue;
@@ -376,14 +422,14 @@ export function sanitizeConsumables(rawConsumables: unknown): ConsumableItem[] {
         const existing = result[skillChestActiveIdx];
         result[skillChestActiveIdx] = {
           ...existing,
-          quantity: Math.min(SUPPLY_STACK_CAP, existing.quantity + qtyToAdd),
+          quantity: Math.min(stackCap, existing.quantity + qtyToAdd),
         };
       } else {
         skillChestActiveIdx = result.length;
         result.push({
           id: 'skill_chest_active_stack',
           kind: 'skill_chest_active',
-          quantity: Math.min(SUPPLY_STACK_CAP, qtyToAdd),
+          quantity: Math.min(stackCap, qtyToAdd),
         });
       }
       continue;
@@ -395,14 +441,14 @@ export function sanitizeConsumables(rawConsumables: unknown): ConsumableItem[] {
         const existing = result[skillChestPassiveIdx];
         result[skillChestPassiveIdx] = {
           ...existing,
-          quantity: Math.min(SUPPLY_STACK_CAP, existing.quantity + qtyToAdd),
+          quantity: Math.min(stackCap, existing.quantity + qtyToAdd),
         };
       } else {
         skillChestPassiveIdx = result.length;
         result.push({
           id: 'skill_chest_passive_stack',
           kind: 'skill_chest_passive',
-          quantity: Math.min(SUPPLY_STACK_CAP, qtyToAdd),
+          quantity: Math.min(stackCap, qtyToAdd),
         });
       }
       continue;
@@ -415,16 +461,23 @@ export function sanitizeConsumables(rawConsumables: unknown): ConsumableItem[] {
 }
 
 /**
- * Pure helper to add quantity to a battle_supply stack (merging by templateId, capped at 99).
+ * Pure helper to add quantity to a battle_supply stack (merging by templateId, capped at stackCap).
  */
 export function addSupplyToConsumables(
   consumables: readonly ConsumableItem[],
   templateId: string,
-  addQty: number
+  addQty: number,
+  cap: number = SUPPLY_STACK_CAP
 ): ConsumableItem[] {
   if (!getSupplyTemplateById(templateId) || !Number.isFinite(addQty) || addQty <= 0) {
     return [...consumables];
   }
+  const stackCap = clampFiniteInt(
+    cap,
+    MIN_SUPPLY_STACK_CAP,
+    MAX_SUPPLY_STACK_CAP,
+    SUPPLY_STACK_CAP
+  );
   const safeAdd = Math.floor(addQty);
   const existingIdx = consumables.findIndex(
     (c) => c.kind === 'battle_supply' && c.templateId === templateId
@@ -432,7 +485,7 @@ export function addSupplyToConsumables(
   if (existingIdx >= 0) {
     return consumables.map((c, idx) =>
       idx === existingIdx
-        ? { ...c, quantity: Math.min(SUPPLY_STACK_CAP, c.quantity + safeAdd) }
+        ? { ...c, quantity: Math.min(stackCap, c.quantity + safeAdd) }
         : c
     );
   }
@@ -442,7 +495,7 @@ export function addSupplyToConsumables(
       id: `supply_${templateId}`,
       kind: 'battle_supply',
       templateId,
-      quantity: Math.min(SUPPLY_STACK_CAP, safeAdd),
+      quantity: Math.min(stackCap, safeAdd),
     },
   ];
 }

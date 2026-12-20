@@ -1,16 +1,18 @@
 import { useState } from 'react';
 import { PackagePlus } from 'lucide-react';
 import { SUPPLY_TEMPLATES } from '../../data/consumables';
-import { getSupplyStockCount, SUPPLY_STACK_CAP } from '../../engine/supplies';
+import { getSupplyStackCap, getSupplyStockCount } from '../../engine/supplies';
 import { useI18n } from '../../i18n';
 import { useGameStore } from '../../store/useGameStore';
 import { getSupplyName } from '../SupplyLoadoutBar';
 import { AdminFieldHint } from './AdminFieldHint';
 
 export function SupplyGiveAdminBlock() {
-  const { t } = useI18n();
+  const { lang, t } = useI18n();
   const consumables = useGameStore((s) => s.pilot.consumables ?? []);
+  const supplyStack = useGameStore((s) => s.adminConfig.supplyStack);
   const adminGiveSupply = useGameStore((s) => s.adminGiveSupply);
+  const supplyStackCap = getSupplyStackCap({ supplyStack });
 
   const [target, setTarget] = useState<string>('supply_crate');
   const [qtyDraft, setQtyDraft] = useState<string>('1');
@@ -18,7 +20,7 @@ export function SupplyGiveAdminBlock() {
 
   const parsedNum = Number(qtyDraft);
   const clampedQty = Number.isFinite(parsedNum)
-    ? Math.max(1, Math.min(SUPPLY_STACK_CAP, Math.round(parsedNum)))
+    ? Math.max(1, Math.min(supplyStackCap, Math.round(parsedNum)))
     : 1;
 
   const ownedCount =
@@ -95,7 +97,7 @@ export function SupplyGiveAdminBlock() {
             type="number"
             data-testid="admin-supply-give-qty"
             min={1}
-            max={SUPPLY_STACK_CAP}
+            max={supplyStackCap}
             value={qtyDraft}
             onChange={(e) => setQtyDraft(e.target.value)}
             className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
@@ -110,6 +112,7 @@ export function SupplyGiveAdminBlock() {
           >
             {t('admin.supplyGive.qtyEx', {
               qty: clampedQty,
+              cap: supplyStackCap.toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-US'),
               owned: ownedCount,
             })}
           </span>

@@ -27,6 +27,7 @@ import { grantSkillCardChest } from './cardShop';
 import { getSectorFaction } from './frontline';
 import { getAlliedNationName } from './nationPolicies';
 import { isPirateIncidentId } from './pirates';
+import { getSupplyStackCap } from './supplies';
 
 /**
  * The capital guardian ("Thủ hộ") replaces the old capital boss in BR-16.
@@ -1012,7 +1013,12 @@ export function grantGuardianReward(
   for (let i = 0; i < rollsTotal; i++) {
     if (rng() < chance) {
       const kind = rng() < 0.5 ? 'active' : 'passive';
-      nextConsumables = grantSkillCardChest(nextConsumables, kind, 1);
+      nextConsumables = grantSkillCardChest(
+        nextConsumables,
+        kind,
+        1,
+        getSupplyStackCap(adminConfig)
+      );
       if (kind === 'active') skillChestsActive += 1;
       else skillChestsPassive += 1;
     }

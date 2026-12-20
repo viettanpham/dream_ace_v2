@@ -10,7 +10,10 @@ import type {
 } from '../types/game';
 import {
   addSupplyToConsumables,
+  getSupplyStackCap,
   getSupplyStockCount,
+  MAX_SUPPLY_STACK_CAP,
+  MIN_SUPPLY_STACK_CAP,
   SUPPLY_STACK_CAP,
 } from './supplies';
 import { computeSupplyPrice } from './itemPrice';
@@ -75,7 +78,8 @@ export function cloneSupplyRewardsConfig(
 
 function sanitizeSourceConfig(
   raw: unknown,
-  def: SupplyRewardSourceConfig
+  def: SupplyRewardSourceConfig,
+  maxQty: number = SUPPLY_STACK_CAP
 ): SupplyRewardSourceConfig {
   const r =
     raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
@@ -88,19 +92,20 @@ function sanitizeSourceConfig(
   const qtyMin = clampInt(
     r.qtyMin,
     SUPPLY_REWARDS_MIN_QTY,
-    SUPPLY_REWARDS_MAX_QTY,
+    maxQty,
     def.qtyMin
   );
   const qtyMax = Math.max(
     qtyMin,
-    clampInt(r.qtyMax, SUPPLY_REWARDS_MIN_QTY, SUPPLY_REWARDS_MAX_QTY, def.qtyMax)
+    clampInt(r.qtyMax, SUPPLY_REWARDS_MIN_QTY, maxQty, def.qtyMax)
   );
   return { chancePct, qtyMin, qtyMax };
 }
 
 function sanitizeCrateConfig(
   raw: unknown,
-  def: SupplyCrateRewardsConfig
+  def: SupplyCrateRewardsConfig,
+  maxQty: number = SUPPLY_STACK_CAP
 ): SupplyCrateRewardsConfig {
   const r =
     raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
@@ -122,17 +127,26 @@ function sanitizeCrateConfig(
   const qtyMin = clampInt(
     r.qtyMin,
     SUPPLY_REWARDS_MIN_QTY,
-    SUPPLY_REWARDS_MAX_QTY,
+    maxQty,
     def.qtyMin
   );
   const qtyMax = Math.max(
     qtyMin,
-    clampInt(r.qtyMax, SUPPLY_REWARDS_MIN_QTY, SUPPLY_REWARDS_MAX_QTY, def.qtyMax)
+    clampInt(r.qtyMax, SUPPLY_REWARDS_MIN_QTY, maxQty, def.qtyMax)
   );
   return { typesMin, typesMax, qtyMin, qtyMax };
 }
 
-export function sanitizeSupplyRewardsConfig(raw: unknown): SupplyRewardsConfig {
+export function sanitizeSupplyRewardsConfig(
+  raw: unknown,
+  maxQtyCap: number = SUPPLY_STACK_CAP
+): SupplyRewardsConfig {
+  const maxQty = clampInt(
+    maxQtyCap,
+    MIN_SUPPLY_STACK_CAP,
+    MAX_SUPPLY_STACK_CAP,
+    SUPPLY_STACK_CAP
+  );
   const r =
     raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
   const minTier = clampInt(
@@ -153,10 +167,10 @@ export function sanitizeSupplyRewardsConfig(raw: unknown): SupplyRewardsConfig {
   return {
     minTier,
     maxTier,
-    victory: sanitizeSourceConfig(r.victory, DEFAULT_SUPPLY_REWARDS_CONFIG.victory),
-    mission: sanitizeSourceConfig(r.mission, DEFAULT_SUPPLY_REWARDS_CONFIG.mission),
-    event: sanitizeSourceConfig(r.event, DEFAULT_SUPPLY_REWARDS_CONFIG.event),
-    crate: sanitizeCrateConfig(r.crate, DEFAULT_SUPPLY_REWARDS_CONFIG.crate),
+    victory: sanitizeSourceConfig(r.victory, DEFAULT_SUPPLY_REWARDS_CONFIG.victory, maxQty),
+    mission: sanitizeSourceConfig(r.mission, DEFAULT_SUPPLY_REWARDS_CONFIG.mission, maxQty),
+    event: sanitizeSourceConfig(r.event, DEFAULT_SUPPLY_REWARDS_CONFIG.event, maxQty),
+    crate: sanitizeCrateConfig(r.crate, DEFAULT_SUPPLY_REWARDS_CONFIG.crate, maxQty),
   };
 }
 
@@ -203,7 +217,8 @@ export function rollSupplyReward(
   maxGearLevel: number,
   cfg: RollSupplyRewardConfig,
   rng: () => number = Math.random,
-  templates: readonly SupplyTemplate[] = SUPPLY_TEMPLATES
+  templates: readonly SupplyTemplate[] = SUPPLY_TEMPLATES,
+  maxQtyCap: number = SUPPLY_STACK_CAP
 ): RolledSupplyReward | null {
   const eligible = getEligibleSupplyTemplates(
     maxGearLevel,
@@ -213,10 +228,16 @@ export function rollSupplyReward(
   );
   if (eligible.length === 0) return null;
 
-  const qtyMin = clampInt(cfg.qtyMin, SUPPLY_REWARDS_MIN_QTY, SUPPLY_REWARDS_MAX_QTY, 1);
+  const maxQty = clampInt(
+    maxQtyCap,
+    MIN_SUPPLY_STACK_CAP,
+    MAX_SUPPLY_STACK_CAP,
+    SUPPLY_STACK_CAP
+  );
+  const qtyMin = clampInt(cfg.qtyMin, SUPPLY_REWARDS_MIN_QTY, maxQty, 1);
   const qtyMax = Math.max(
     qtyMin,
-    clampInt(cfg.qtyMax, SUPPLY_REWARDS_MIN_QTY, SUPPLY_REWARDS_MAX_QTY, qtyMin)
+    clampInt(cfg.qtyMax, SUPPLY_REWARDS_MIN_QTY, maxQty, qtyMin)
   );
   const r = Math.max(0, Math.min(0.999999999, rng()));
   const picked = eligible[Math.floor(r * eligible.length)];
@@ -233,7 +254,8 @@ export function rollSupplyCrateContents(
   maxGearLevel: number,
   crateCfg: RollSupplyCrateConfig,
   rng: () => number = Math.random,
-  templates: readonly SupplyTemplate[] = SUPPLY_TEMPLATES
+  templates: readonly SupplyTemplate[] = SUPPLY_TEMPLATES,
+  maxQtyCap: number = SUPPLY_STACK_CAP
 ): RolledSupplyReward[] {
   const eligible = getEligibleSupplyTemplates(
     maxGearLevel,
@@ -243,9 +265,16 @@ export function rollSupplyCrateContents(
   );
   if (eligible.length === 0) return [];
 
+  const maxQty = clampInt(
+    maxQtyCap,
+    MIN_SUPPLY_STACK_CAP,
+    MAX_SUPPLY_STACK_CAP,
+    SUPPLY_STACK_CAP
+  );
   const sanitizedCrate = sanitizeCrateConfig(
     crateCfg,
-    DEFAULT_SUPPLY_REWARDS_CONFIG.crate
+    DEFAULT_SUPPLY_REWARDS_CONFIG.crate,
+    maxQty
   );
   const wantTypes = Math.min(
     eligible.length,
@@ -268,14 +297,15 @@ export function rollSupplyCrateContents(
 export function addSupplyWithOverflow(
   consumables: readonly ConsumableItem[],
   templateId: string,
-  addQty: number
+  addQty: number,
+  cap: number = SUPPLY_STACK_CAP
 ): { consumables: ConsumableItem[]; added: number; lost: number } {
   const safeAdd = Number.isFinite(addQty) ? Math.max(0, Math.floor(addQty)) : 0;
   if (safeAdd <= 0) {
     return { consumables: [...consumables], added: 0, lost: 0 };
   }
   const prevOwned = getSupplyStockCount(consumables, templateId);
-  const nextConsumables = addSupplyToConsumables(consumables, templateId, safeAdd);
+  const nextConsumables = addSupplyToConsumables(consumables, templateId, safeAdd, cap);
   const nextOwned = getSupplyStockCount(nextConsumables, templateId);
   const added = Math.max(0, nextOwned - prevOwned);
   const lost = Math.max(0, safeAdd - added);
@@ -284,15 +314,22 @@ export function addSupplyWithOverflow(
 
 export function addSupplyCrateToConsumables(
   consumables: readonly ConsumableItem[],
-  addQty: number
+  addQty: number,
+  cap: number = SUPPLY_STACK_CAP
 ): { consumables: ConsumableItem[]; added: number; lost: number } {
   const safeAdd = Number.isFinite(addQty) ? Math.max(0, Math.floor(addQty)) : 0;
   if (safeAdd <= 0) {
     return { consumables: [...consumables], added: 0, lost: 0 };
   }
+  const stackCap = clampInt(
+    cap,
+    MIN_SUPPLY_STACK_CAP,
+    MAX_SUPPLY_STACK_CAP,
+    SUPPLY_STACK_CAP
+  );
   const existingIdx = consumables.findIndex((c) => c.kind === 'supply_crate');
   const prevOwned = existingIdx >= 0 ? Math.max(0, consumables[existingIdx].quantity) : 0;
-  const nextQty = Math.min(SUPPLY_STACK_CAP, prevOwned + safeAdd);
+  const nextQty = Math.min(stackCap, prevOwned + safeAdd);
   const added = Math.max(0, nextQty - prevOwned);
   const lost = Math.max(0, safeAdd - added);
   if (existingIdx >= 0) {
@@ -329,11 +366,12 @@ export interface AppliedSupplyRewardOutcome {
 
 export function applySupplyRewardGrant(
   pilot: PilotAccount,
-  adminConfig: Pick<AdminConfig, 'supplyRewards'> | null | undefined,
+  adminConfig: Pick<AdminConfig, 'supplyRewards' | 'supplyStack'> | null | undefined,
   source: SupplyRewardSource,
   rng: () => number = Math.random
 ): AppliedSupplyRewardOutcome {
-  const cfg = sanitizeSupplyRewardsConfig(adminConfig?.supplyRewards);
+  const stackCap = getSupplyStackCap(adminConfig);
+  const cfg = sanitizeSupplyRewardsConfig(adminConfig?.supplyRewards, stackCap);
   const srcCfg = cfg[source];
   if (srcCfg.chancePct <= 0) {
     return { pilot, result: null, templateId: null, rolledQty: 0, added: 0, lost: 0 };
@@ -351,7 +389,9 @@ export function applySupplyRewardGrant(
       qtyMin: srcCfg.qtyMin,
       qtyMax: srcCfg.qtyMax,
     },
-    rng
+    rng,
+    SUPPLY_TEMPLATES,
+    stackCap
   );
   if (!rolled) {
     return { pilot, result: null, templateId: null, rolledQty: 0, added: 0, lost: 0 };
@@ -360,7 +400,8 @@ export function applySupplyRewardGrant(
   const addRes = addSupplyWithOverflow(
     pilot.consumables ?? [],
     rolled.templateId,
-    rolled.qty
+    rolled.qty,
+    stackCap
   );
   const nextPilot: PilotAccount = {
     ...pilot,
@@ -391,7 +432,7 @@ export function applySupplyRewardGrant(
 export function grantSupplyReward(
   state: {
     pilot: PilotAccount;
-    adminConfig?: Pick<AdminConfig, 'supplyRewards'> | null;
+    adminConfig?: Pick<AdminConfig, 'supplyRewards' | 'supplyStack'> | null;
   },
   source: SupplyRewardSource,
   rng: () => number = Math.random

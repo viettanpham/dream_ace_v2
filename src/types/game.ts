@@ -3544,6 +3544,10 @@ export interface SupplyEconomyConfig {
   limitMult?: SupplyLimitMultConfig;
 }
 
+export interface SupplyStackConfig {
+  cap: number;
+}
+
 export type EnemyLevelRangeKind =
   | 'patrol'
   | 'pirate'
@@ -3750,6 +3754,7 @@ export interface AdminConfig {
   spEconomy?: SpEconomyConfig;
   fluxTransfer?: FluxTransferConfig;
   supplyEconomy?: SupplyEconomyConfig;
+  supplyStack?: SupplyStackConfig;
   enemyLevel?: EnemyLevelConfig;
   shieldCrackedMult?: number;
   shieldCrackedTurns?: number;

@@ -371,14 +371,15 @@ import {
   addSupplyToConsumables,
   applyBattleSupplyUse,
   buildSupplyUseFeedback,
+  getSupplyStackCap,
   getSupplyStockCount,
   sanitizeSupplyEconomyConfig,
   sanitizeSupplyLoadout,
   sanitizeSupplyLoadoutSlots,
   sanitizeSupplyScanCount,
+  sanitizeSupplyStackConfig,
   sanitizeSupplyUsesPerTurn,
   setSupplyLoadout as setSupplyLoadoutEngine,
-  SUPPLY_STACK_CAP,
   tickBattleSupplyForUnit,
   type SupplyLoadoutReject,
 } from '../engine/supplies';
@@ -2009,7 +2010,7 @@ function finalizeBattleOutcome(
           params: {
             templateId: winSupply.templateId,
             lost: winSupply.lost,
-            cap: SUPPLY_STACK_CAP,
+            cap: getSupplyStackCap(state.adminConfig),
           },
         });
       }
@@ -2065,7 +2066,7 @@ function finalizeBattleOutcome(
             params: {
               templateId: missionSupply.templateId,
               lost: missionSupply.lost,
-              cap: SUPPLY_STACK_CAP,
+              cap: getSupplyStackCap(state.adminConfig),
             },
           });
         }
@@ -6073,8 +6074,9 @@ export const useGameStore = create<GameStoreState>()(
           return { ok: false, bought: 0, reason: 'unknown_template' };
         }
 
+        const stackCap = getSupplyStackCap(state.adminConfig);
         const owned = getSupplyStockCount(state.pilot.consumables, tpl.id);
-        const room = Math.max(0, SUPPLY_STACK_CAP - owned);
+        const room = Math.max(0, stackCap - owned);
         if (room <= 0) {
           return { ok: false, bought: 0, reason: 'stack_full' };
         }
@@ -6094,7 +6096,8 @@ export const useGameStore = create<GameStoreState>()(
         const nextConsumables = addSupplyToConsumables(
           state.pilot.consumables ?? [],
           tpl.id,
-          bought
+          bought,
+          stackCap
         );
 
         soundFx.playConfirm();
@@ -6136,8 +6139,9 @@ export const useGameStore = create<GameStoreState>()(
           return { ok: false, bought: 0, reason: 'unknown_template' };
         }
 
+        const stackCap = getSupplyStackCap(state.adminConfig);
         const owned = getSupplyStockCount(state.pilot.consumables, tpl.id);
-        const room = Math.max(0, SUPPLY_STACK_CAP - owned);
+        const room = Math.max(0, stackCap - owned);
         if (room <= 0) {
           return { ok: false, bought: 0, reason: 'stack_full' };
         }
@@ -6157,7 +6161,8 @@ export const useGameStore = create<GameStoreState>()(
         const nextConsumables = addSupplyToConsumables(
           state.pilot.consumables ?? [],
           tpl.id,
-          bought
+          bought,
+          stackCap
         );
 
         soundFx.playConfirm();
@@ -6339,7 +6344,8 @@ export const useGameStore = create<GameStoreState>()(
               : sum,
           0
         );
-        const room = Math.max(0, SUPPLY_STACK_CAP - owned);
+        const stackCap = getSupplyStackCap(state.adminConfig);
+        const room = Math.max(0, stackCap - owned);
         if (room <= 0) {
           return { ok: false, bought: 0, cost: 0, reason: 'full' };
         }
@@ -6359,7 +6365,8 @@ export const useGameStore = create<GameStoreState>()(
         );
         const addRes = addSupplyCrateToConsumables(
           state.pilot.consumables ?? [],
-          bought
+          bought,
+          stackCap
         );
         soundFx.playConfirm();
         set({
@@ -6402,7 +6409,8 @@ export const useGameStore = create<GameStoreState>()(
           state.pilot.consumables,
           chestKind
         );
-        if (ownedCount >= SUPPLY_STACK_CAP) {
+        const stackCap = getSupplyStackCap(state.adminConfig);
+        if (ownedCount >= stackCap) {
           return { ok: false, cost: 0, reason: 'full' };
         }
         const cost = getSkillCardChestPriceWp(chestKind, state.adminConfig);
@@ -6412,7 +6420,8 @@ export const useGameStore = create<GameStoreState>()(
         const nextConsumables = grantSkillCardChest(
           state.pilot.consumables ?? [],
           chestKind,
-          1
+          1,
+          stackCap
         );
         const nextStock = (state.cardChestStockWp ?? []).filter(
           (k) => k !== chestKind
@@ -6462,7 +6471,8 @@ export const useGameStore = create<GameStoreState>()(
               : sum,
           0
         );
-        const room = Math.max(0, SUPPLY_STACK_CAP - owned);
+        const stackCap = getSupplyStackCap(state.adminConfig);
+        const room = Math.max(0, stackCap - owned);
         if (room <= 0) {
           return { ok: false, bought: 0, cost: 0, reason: 'full' };
         }
@@ -6481,7 +6491,8 @@ export const useGameStore = create<GameStoreState>()(
         );
         const addRes = addSupplyCrateToConsumables(
           state.pilot.consumables ?? [],
-          bought
+          bought,
+          stackCap
         );
         soundFx.playConfirm();
         set({
@@ -7275,7 +7286,8 @@ export const useGameStore = create<GameStoreState>()(
             const addRes = addSupplyWithOverflow(
               workingConsumables,
               item.templateId,
-              item.qty
+              item.qty,
+              getSupplyStackCap(state.adminConfig)
             );
             workingConsumables = addRes.consumables;
             openedSupplies.push({
@@ -10072,11 +10084,12 @@ export const useGameStore = create<GameStoreState>()(
       },
 
       adminGiveSkillChest: (kind, qty = 1) => {
+        const state = get();
+        const stackCap = getSupplyStackCap(state.adminConfig);
         const safeQty = Math.max(
           1,
-          Math.min(SUPPLY_STACK_CAP, Math.round(Number.isFinite(qty) ? qty : 1))
+          Math.min(stackCap, Math.round(Number.isFinite(qty) ? qty : 1))
         );
-        const state = get();
         const prevOwned = getSkillCardChestOwnedCount(
           state.pilot.consumables,
           kind
@@ -10084,7 +10097,8 @@ export const useGameStore = create<GameStoreState>()(
         const nextConsumables = grantSkillCardChest(
           state.pilot.consumables ?? [],
           kind,
-          safeQty
+          safeQty,
+          stackCap
         );
         const nextOwned = getSkillCardChestOwnedCount(nextConsumables, kind);
         const added = Math.max(0, nextOwned - prevOwned);
@@ -10109,15 +10123,17 @@ export const useGameStore = create<GameStoreState>()(
       },
 
       adminGiveSupply: (target, qty) => {
+        const state = get();
+        const stackCap = getSupplyStackCap(state.adminConfig);
         const safeQty = Math.max(
           1,
-          Math.min(SUPPLY_STACK_CAP, Math.round(Number.isFinite(qty) ? qty : 1))
+          Math.min(stackCap, Math.round(Number.isFinite(qty) ? qty : 1))
         );
-        const state = get();
         if (target === 'supply_crate') {
           const res = addSupplyCrateToConsumables(
             state.pilot.consumables ?? [],
-            safeQty
+            safeQty,
+            stackCap
           );
           soundFx.playConfirm();
           set({
@@ -10179,7 +10195,8 @@ export const useGameStore = create<GameStoreState>()(
         const res = addSupplyWithOverflow(
           state.pilot.consumables ?? [],
           resolvedTemplateId,
-          safeQty
+          safeQty,
+          stackCap
         );
         soundFx.playConfirm();
         set({
@@ -10278,6 +10295,10 @@ export const useGameStore = create<GameStoreState>()(
             patch.supplyEconomy !== undefined
               ? sanitizeSupplyEconomyConfig(patch.supplyEconomy)
               : sanitizeSupplyEconomyConfig(state.adminConfig.supplyEconomy);
+          const nextSupplyStack =
+            patch.supplyStack !== undefined
+              ? sanitizeSupplyStackConfig(patch.supplyStack)
+              : sanitizeSupplyStackConfig(state.adminConfig.supplyStack);
           const nextEnemyLevel =
             patch.enemyLevel !== undefined
               ? sanitizeEnemyLevelConfig(patch.enemyLevel)
@@ -10693,6 +10714,7 @@ export const useGameStore = create<GameStoreState>()(
             spEconomy: nextSpEconomy,
             fluxTransfer: nextFluxTransfer,
             supplyEconomy: nextSupplyEconomy,
+            supplyStack: nextSupplyStack,
             supplyScanCount: sanitizeSupplyScanCount(
               patch.supplyScanCount !== undefined
                 ? patch.supplyScanCount
@@ -10708,8 +10730,8 @@ export const useGameStore = create<GameStoreState>()(
             stealth: nextStealth,
             supplyRewards:
               patch.supplyRewards !== undefined
-                ? sanitizeSupplyRewardsConfig(patch.supplyRewards)
-                : sanitizeSupplyRewardsConfig(state.adminConfig.supplyRewards),
+                ? sanitizeSupplyRewardsConfig(patch.supplyRewards, nextSupplyStack.cap)
+                : sanitizeSupplyRewardsConfig(state.adminConfig.supplyRewards, nextSupplyStack.cap),
             crateShop:
               patch.crateShop !== undefined
                 ? sanitizeCrateShopConfig(patch.crateShop)
@@ -11165,6 +11187,7 @@ export const useGameStore = create<GameStoreState>()(
               spEconomy: sanitizeSpEconomyConfig(rawAdmin.spEconomy),
               fluxTransfer: sanitizeFluxTransferConfig(rawAdmin.fluxTransfer),
               supplyEconomy: sanitizeSupplyEconomyConfig(rawAdmin.supplyEconomy),
+              supplyStack: sanitizeSupplyStackConfig(rawAdmin.supplyStack),
               supplyScanCount: sanitizeSupplyScanCount(rawAdmin.supplyScanCount),
               enemyLevel: sanitizeEnemyLevelConfig(rawAdmin.enemyLevel),
               moduleDrop: sanitizeModuleDropConfig(rawAdmin.moduleDrop),
@@ -11384,10 +11407,13 @@ export const useGameStore = create<GameStoreState>()(
               SUPPLY_TEMPLATES
             );
           } else {
-            state.supplyShopStock = sanitizeSupplyShopStock(state.supplyShopStock);
+            state.supplyShopStock = sanitizeSupplyShopStock(
+              state.supplyShopStock,
+              state.adminConfig
+            );
           }
           const sanitizedWpStock = Array.isArray(state.supplyShopStockWp)
-            ? sanitizeSupplyShopStockWp(state.supplyShopStockWp)
+            ? sanitizeSupplyShopStockWp(state.supplyShopStockWp, state.adminConfig)
             : [];
           if (sanitizedWpStock.length > 0) {
             state.supplyShopStockWp = sanitizedWpStock;
@@ -11458,10 +11484,10 @@ export const useGameStore = create<GameStoreState>()(
             );
           }
           state.crateShopStockWp = Array.isArray(state.crateShopStockWp)
-            ? sanitizeCrateShopStock(state.crateShopStockWp)
+            ? sanitizeCrateShopStock(state.crateShopStockWp, state.adminConfig)
             : [];
           state.crateShopStockCredit = Array.isArray(state.crateShopStockCredit)
-            ? sanitizeCrateShopStock(state.crateShopStockCredit)
+            ? sanitizeCrateShopStock(state.crateShopStockCredit, state.adminConfig)
             : [];
           state.blackMarketOffer = sanitizeBlackMarketMedalOffer(
             state.blackMarketOffer

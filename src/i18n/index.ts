@@ -1251,7 +1251,7 @@ function formatCombatLogBody(
         return translate(lang, 'log.supplyDropLost', {
           name,
           lost: Math.max(0, Number(p.lost ?? 0)),
-          cap: Math.max(1, Number(p.cap ?? 99)),
+          cap: Math.max(1, Number(p.cap ?? 9999)),
         });
       }
       return translate(lang, 'log.supplyDrop', {

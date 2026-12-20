@@ -1834,3 +1834,24 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/i18n/vi.ts — AUTO-BUILD-1f `worldNews.building_gov_month`, `worldNews.building_gov_emergency_aid`, `command.fund.kind.build_aid`, `command.fund.kind.emergency_aid`
 - src/i18n/en.ts — AUTO-BUILD-1f `worldNews.building_gov_month`, `worldNews.building_gov_emergency_aid`, `command.fund.kind.build_aid`, `command.fund.kind.emergency_aid`
 - src/engine/__tests__/autoBuild1f.test.ts — AUTO-BUILD-1f 5-test suite (normal mo_rong aid, emergency kho_tiep_te + 1 relief/month, empty normal vs emergency budget, hostile enemyFaction.fund aid, nation cancel refund & save v16 sanitization)
+- src/types/game.ts — SUPPLY-CAP-1 `SupplyStackConfig`, optional `AdminConfig.supplyStack`
+- src/engine/supplies.ts — SUPPLY-CAP-1 `SUPPLY_STACK_CAP = 9999`, `MIN/MAX_SUPPLY_STACK_CAP`, `DEFAULT_SUPPLY_STACK_CONFIG`, `cloneSupplyStackConfig()`, `sanitizeSupplyStackConfig()`, `getSupplyStackCap()`, parameterized `sanitizeConsumables()` / `addSupplyToConsumables()`
+- src/engine/supplyRewards.ts — SUPPLY-CAP-1 parameterized reward/crate sanitizers, rolls, and overflow/grant helpers with `getSupplyStackCap()`
+- src/engine/cardShop.ts — SUPPLY-CAP-1 parameterized `grantSkillCardChest(..., cap)`
+- src/engine/shop.ts — SUPPLY-CAP-1 `getSupplyStackCap()` in `sanitizeSupplyShopConfig()`, `sanitizeSupplyShopStock()`, `sanitizeSupplyShopStockWp()`, `sanitizeCrateShopStock()`, `resolveShopStackCap()`
+- src/engine/capitalGuardian.ts — SUPPLY-CAP-1 passes `getSupplyStackCap(adminConfig)` to `grantSkillCardChest()`
+- src/engine/starterEvent.ts — SUPPLY-CAP-1 passes `getSupplyStackCap()` to `addSupplyToConsumables()`
+- src/engine/migration.ts — SUPPLY-CAP-1 defaults/sanitizes `adminConfig.supplyStack` and passes cap to consumables/rewards/shop sanitizers (save v16)
+- src/store/useGameStore.ts — SUPPLY-CAP-1 uses `getSupplyStackCap(state.adminConfig)` across buys, drops, crates, chests, admin give, config update, and load
+- src/components/SupplyShopPanel.tsx — SUPPLY-CAP-1 uses `getSupplyStackCap(adminConfig)` for caps and notices
+- src/components/ShopScreen.tsx — SUPPLY-CAP-1 uses `getSupplyStackCap(adminConfig)` for crate full notice
+- src/components/admin/SupplyEconomyAdminBlock.tsx — SUPPLY-CAP-1 Admin field `admin-supply-stack-cap` (1..999999999) + live example `admin-supply-stack-cap-example` + reset
+- src/components/admin/SupplyGiveAdminBlock.tsx — SUPPLY-CAP-1 dynamic `max` and formatted `{cap}` in `qtyEx`
+- src/components/admin/CardShopAdminBlock.tsx — SUPPLY-CAP-1 dynamic `{cap}` in `giveChestFull`
+- src/components/admin/SupplyRewardsAdminBlock.tsx — SUPPLY-CAP-1 dynamic `max={supplyStackCap}` for reward/crate qty inputs
+- src/components/AdminPanel.tsx — SUPPLY-CAP-1 dynamic `supStackCap` max for `supplyShopMinQty` / `supplyShopMaxQty`
+- src/i18n/vi.ts — SUPPLY-CAP-1 `admin.supplyStackCap`, `admin.supplyStackCapDesc`, `admin.supplyStackCapEx`, dynamic `{cap}` labels
+- src/i18n/en.ts — SUPPLY-CAP-1 `admin.supplyStackCap`, `admin.supplyStackCapDesc`, `admin.supplyStackCapEx`, dynamic `{cap}` labels
+- src/i18n/index.ts — SUPPLY-CAP-1 `log.supplyDropLost` fallback cap `9999`
+- src/engine/__tests__/supplyStackCap.test.tsx — SUPPLY-CAP-1 3-test suite (default 9999 lets stock reach 1,000; Admin cap 50 blocks + notice + live example; old save with 99 unchanged at v16)
+

@@ -13,7 +13,11 @@ import type {
   OpeningCardDefinition,
   SkillDefinition,
 } from '../types/game';
-import { SUPPLY_STACK_CAP } from './supplies';
+import {
+  MAX_SUPPLY_STACK_CAP,
+  MIN_SUPPLY_STACK_CAP,
+  SUPPLY_STACK_CAP,
+} from './supplies';
 
 export const DEFAULT_CARD_SHOP_KIND_CONFIG: CardShopKindConfig = {
   baseRatePct: 10,
@@ -299,17 +303,21 @@ export function getSkillCardChestOwnedCount(
 
 /**
  * Pure helper to grant skill card chests into PilotAccount.consumables,
- * stacking one entry per kind up to SUPPLY_STACK_CAP.
+ * stacking one entry per kind up to stackCap.
  */
 export function grantSkillCardChest(
   consumables: readonly ConsumableItem[],
   kind: CardShopChestKind,
-  qty: number
+  qty: number,
+  cap: number = SUPPLY_STACK_CAP
 ): ConsumableItem[] {
   const safeAdd = Number.isFinite(qty) ? Math.max(0, Math.floor(qty)) : 0;
   if (safeAdd <= 0) {
     return [...consumables];
   }
+  const stackCap = Number.isFinite(cap)
+    ? Math.max(MIN_SUPPLY_STACK_CAP, Math.min(MAX_SUPPLY_STACK_CAP, Math.round(cap)))
+    : SUPPLY_STACK_CAP;
   const targetKind = getSkillChestConsumableKind(kind);
   const stackId = getSkillChestStackId(kind);
 
@@ -322,7 +330,7 @@ export function grantSkillCardChest(
     }
   });
 
-  const nextQty = Math.min(SUPPLY_STACK_CAP, prevOwned + safeAdd);
+  const nextQty = Math.min(stackCap, prevOwned + safeAdd);
   if (nextQty <= 0) {
     return [...consumables];
   }

@@ -17,7 +17,7 @@ import {
   sanitizeSupplyShopRefreshBaseCost,
 } from '../engine/shop';
 import { getCardName, type CardKind } from '../engine/starterEvent';
-import { getSupplyStockCount, SUPPLY_STACK_CAP } from '../engine/supplies';
+import { getSupplyStackCap, getSupplyStockCount } from '../engine/supplies';
 import {
   getValueCardPrice,
   resolveValueCardInfoById,
@@ -109,6 +109,7 @@ export function SupplyShopPanel({ onNotice }: SupplyShopPanelProps) {
   const supplyShopRefresh = useGameStore((s) => s.supplyShopRefresh);
   const battlesUntilRestock = useGameStore((s) => s.battlesUntilRestock);
   const adminConfig = useGameStore((s) => s.adminConfig);
+  const supplyStackCap = getSupplyStackCap(adminConfig);
   const iconCatalogMods = useGameStore((s) => s.adminConfig.iconCatalogMods);
   const screen = useGameStore((s) => s.screen);
   const battle = useGameStore((s) => s.battle);
@@ -349,8 +350,8 @@ export function SupplyShopPanel({ onNotice }: SupplyShopPanelProps) {
   ): string | null => {
     if (row.remaining <= 0) return t('shop.supplySoldOut');
     if (isLocked) return t('supply.lockedHint');
-    if (row.owned + qty > SUPPLY_STACK_CAP) {
-      return t('shop.supplyOverCap', { cap: SUPPLY_STACK_CAP });
+    if (row.owned + qty > supplyStackCap) {
+      return t('shop.supplyOverCap', { cap: supplyStackCap });
     }
     if (qty > row.remaining) {
       return t('shop.supplyOverRemaining', { count: row.remaining });
@@ -366,7 +367,7 @@ export function SupplyShopPanel({ onNotice }: SupplyShopPanelProps) {
 
   const getMaxBuyQty = (row: ResolvedListingRow): number => {
     const balance = row.currency === 'WP' ? warPoints : credits;
-    const capRoom = Math.max(0, SUPPLY_STACK_CAP - row.owned);
+    const capRoom = Math.max(0, supplyStackCap - row.owned);
     const affordable =
       row.unitPrice > 0
         ? Math.floor(Math.max(0, balance) / row.unitPrice)
@@ -381,8 +382,8 @@ export function SupplyShopPanel({ onNotice }: SupplyShopPanelProps) {
     if (isLocked) return t('supply.lockedHint');
     if (maxQty > 0) return null;
     if (row.remaining <= 0) return t('shop.supplySoldOut');
-    if (SUPPLY_STACK_CAP - row.owned <= 0) {
-      return t('shop.supplyOverCap', { cap: SUPPLY_STACK_CAP });
+    if (supplyStackCap - row.owned <= 0) {
+      return t('shop.supplyOverCap', { cap: supplyStackCap });
     }
     return row.currency === 'WP'
       ? t('shop.supplyShortWp')
@@ -542,7 +543,7 @@ export function SupplyShopPanel({ onNotice }: SupplyShopPanelProps) {
           t('shop.crateBuyPartialCapNotice', {
             qty: res.bought,
             name: crate.name,
-            cap: SUPPLY_STACK_CAP,
+            cap: supplyStackCap,
             cost: res.cost.toLocaleString(),
             currency,
           })
@@ -560,7 +561,7 @@ export function SupplyShopPanel({ onNotice }: SupplyShopPanelProps) {
       return;
     }
     if (res.reason === 'full') {
-      onNotice?.(t('shop.crateFullCap', { cap: SUPPLY_STACK_CAP }));
+      onNotice?.(t('shop.crateFullCap', { cap: supplyStackCap }));
     } else if (res.reason === 'no_funds') {
       onNotice?.(
         currency === 'WP'
@@ -655,7 +656,7 @@ export function SupplyShopPanel({ onNotice }: SupplyShopPanelProps) {
       ? crateCfg.wp.price
       : getCrateCreditPrice({ activeGearId, gears }, adminConfig);
     const qty = getCrateQty(listing.slotId, remaining);
-    const room = Math.max(0, SUPPLY_STACK_CAP - crateOwned);
+    const room = Math.max(0, supplyStackCap - crateOwned);
     const effectiveQty = room > 0 ? Math.min(qty, room) : qty;
     const balance = isWp ? warPoints : credits;
     const disabledReason = isSoldOut
@@ -663,7 +664,7 @@ export function SupplyShopPanel({ onNotice }: SupplyShopPanelProps) {
       : isLocked
         ? t('supply.lockedHint')
         : room <= 0
-          ? t('shop.crateFullCap', { cap: SUPPLY_STACK_CAP })
+          ? t('shop.crateFullCap', { cap: supplyStackCap })
           : unitPrice * effectiveQty > balance
             ? isWp
               ? t('shop.supplyShortWp')

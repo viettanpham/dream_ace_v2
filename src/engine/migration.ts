@@ -522,17 +522,21 @@ import {
 import {
   cloneSupplyBuffMultPct,
   cloneSupplyEconomyConfig,
+  cloneSupplyStackConfig,
   DEFAULT_SUPPLY_BUFF_MULT_PCT,
   DEFAULT_SUPPLY_ECONOMY_CONFIG,
   DEFAULT_SUPPLY_LOADOUT_SLOTS,
   DEFAULT_SUPPLY_SCAN_COUNT,
+  DEFAULT_SUPPLY_STACK_CONFIG,
   DEFAULT_SUPPLY_USES_PER_TURN,
+  getSupplyStackCap,
   sanitizeConsumables,
   sanitizeSupplyBuffMultPct,
   sanitizeSupplyEconomyConfig,
   sanitizeSupplyLoadout,
   sanitizeSupplyLoadoutSlots,
   sanitizeSupplyScanCount,
+  sanitizeSupplyStackConfig,
   sanitizeSupplyUsesPerTurn,
 } from './supplies';
 import {
@@ -1149,6 +1153,7 @@ export function createDefaultAdminConfig(): AdminConfig {
     spEconomy: cloneSpEconomyConfig(DEFAULT_SP_ECONOMY_CONFIG),
     fluxTransfer: cloneFluxTransferConfig(DEFAULT_FLUX_TRANSFER_CONFIG),
     supplyEconomy: cloneSupplyEconomyConfig(DEFAULT_SUPPLY_ECONOMY_CONFIG),
+    supplyStack: cloneSupplyStackConfig(DEFAULT_SUPPLY_STACK_CONFIG),
     shieldCrackedMult: DEFAULT_SHIELD_CRACKED_MULT,
     shieldCrackedTurns: DEFAULT_SHIELD_CRACKED_TURNS,
     shieldDamageOverrides: {},
@@ -2457,6 +2462,7 @@ export function migrateSaveData(
     spEconomy: sanitizeSpEconomyConfig(rawAdmin.spEconomy),
     fluxTransfer: sanitizeFluxTransferConfig(rawAdmin.fluxTransfer),
     supplyEconomy: sanitizeSupplyEconomyConfig(rawAdmin.supplyEconomy),
+    supplyStack: sanitizeSupplyStackConfig(rawAdmin.supplyStack),
     enemyLevel: sanitizeEnemyLevelConfig(rawAdmin.enemyLevel),
     shieldCrackedMult: sanitizeShieldCrackedMult(rawAdmin.shieldCrackedMult),
     shieldCrackedTurns: sanitizeShieldCrackedTurns(rawAdmin.shieldCrackedTurns),
@@ -2532,7 +2538,10 @@ export function migrateSaveData(
     starterSupport: sanitizeStarterSupportConfig(rawAdmin.starterSupport),
     worldLevel: sanitizeWorldLevelConfig(rawAdmin.worldLevel),
     rookieBoost: sanitizeRookieBoostConfig(rawAdmin.rookieBoost),
-    supplyRewards: sanitizeSupplyRewardsConfig(rawAdmin.supplyRewards),
+    supplyRewards: sanitizeSupplyRewardsConfig(
+      rawAdmin.supplyRewards,
+      sanitizeSupplyStackConfig(rawAdmin.supplyStack).cap
+    ),
     crateShop: sanitizeCrateShopConfig(rawAdmin.crateShop),
     baseSiege: sanitizeBaseSiegeConfig(rawAdmin.baseSiege),
     baseTypes: sanitizeBaseTypesConfig(rawAdmin.baseTypes),
@@ -3016,7 +3025,8 @@ export function migrateSaveData(
     });
 
     const rawConsumables: ConsumableItem[] = sanitizeConsumables(
-      rawPilot.consumables
+      rawPilot.consumables,
+      getSupplyStackCap(adminConfig)
     );
 
     const pilotNameClean =
@@ -3525,7 +3535,7 @@ export function migrateSaveData(
     const hasAvailableShopStock = rawShop.some((it) => !it.soldOut);
 
     const migratedSupplyShopStock = Array.isArray(raw.supplyShopStock)
-      ? sanitizeSupplyShopStock(raw.supplyShopStock)
+      ? sanitizeSupplyShopStock(raw.supplyShopStock, adminConfig)
       : generateSupplyShopStock(
           getMaxGearLevel(finalMigratedPilot),
           adminConfig,
@@ -3533,7 +3543,7 @@ export function migrateSaveData(
           rng
         );
     const sanitizedSupplyShopStockWp = Array.isArray(raw.supplyShopStockWp)
-      ? sanitizeSupplyShopStockWp(raw.supplyShopStockWp)
+      ? sanitizeSupplyShopStockWp(raw.supplyShopStockWp, adminConfig)
       : [];
     const migratedSupplyShopStockWp =
       sanitizedSupplyShopStockWp.length > 0
@@ -3582,10 +3592,10 @@ export function migrateSaveData(
         );
 
     const migratedCrateShopStockWp = Array.isArray(raw.crateShopStockWp)
-      ? sanitizeCrateShopStock(raw.crateShopStockWp)
+      ? sanitizeCrateShopStock(raw.crateShopStockWp, adminConfig)
       : [];
     const migratedCrateShopStockCredit = Array.isArray(raw.crateShopStockCredit)
-      ? sanitizeCrateShopStock(raw.crateShopStockCredit)
+      ? sanitizeCrateShopStock(raw.crateShopStockCredit, adminConfig)
       : [];
     const migratedValueCardStockCredit = Array.isArray(raw.valueCardStockCredit)
       ? sanitizeValueCardStock(raw.valueCardStockCredit, adminConfig, 'credit')
