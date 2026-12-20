@@ -445,12 +445,14 @@ export interface BaseLifeGarrisonState {
   incoming?: BaseGarrisonIncomingEntry[];
 }
 
+export type BaseBuildPayer = 'base' | 'commander' | 'nation';
+
 export interface BaseLifeBuildingState {
   id: string;
   level: number;
   doneDay: number | null;
   prebuilt?: boolean;
-  buildPayer?: 'base' | 'commander';
+  buildPayer?: BaseBuildPayer;
   buildCost?: number;
   buildDays?: number;
 }
@@ -573,6 +575,35 @@ export interface BaseLifeGovState {
   emergencyReason?: BaseGovEmergencyReason;
   lastPolicy?: BaseGovPolicyId;
   lastPolicySource?: BaseGovPolicySource;
+}
+
+export interface GovMonthlyReportEntry {
+  month: number;
+  builds: number;
+  spentCr: number;
+  aids: number;
+  aidCr: number;
+  emergencies: number;
+  reliefCr: number;
+  waiting: number;
+  bases?: number;
+}
+
+export interface FactionGovAidMonthState {
+  month: number;
+  fundSnapshot: number;
+  normalSpent: number;
+  emergencySpent: number;
+  buildingGrants: string[];
+  reliefBases: string[];
+}
+
+export interface PilotGovAidState {
+  allied?: FactionGovAidMonthState;
+  hostile?: FactionGovAidMonthState;
+  alliedBuiltSectors?: string[];
+  alliedBuiltMonth?: number;
+  lastReportedMonth?: number;
 }
 
 export interface BaseHistoryDayPoint {
@@ -1821,6 +1852,10 @@ export interface PilotAccount {
   admirals?: PilotAdmiralsState;
   /** BR-20: Last/next sector fought by the chỉ huy (used by Cận vệ / Kai Arden personality). */
   lastBattleSectorId?: string;
+  /** AUTO-BUILD-1f: Monthly allied base government summary (last 12 months). */
+  govReport?: GovMonthlyReportEntry[];
+  /** AUTO-BUILD-1f: Monthly faction aid budgets and grant trackers (optional). */
+  govAidState?: PilotGovAidState;
 }
 
 export type FleetFaction = 'ally' | 'enemy';
@@ -2460,7 +2495,9 @@ export type NationLedgerKind =
   | 'aid_base'
   | 'central_budget'
   | 'admin_grant'
-  | 'evacuation';
+  | 'evacuation'
+  | 'build_aid'
+  | 'emergency_aid';
 
 export interface NationLedgerSalaryDetail {
   name: string;
@@ -4181,6 +4218,16 @@ export interface BaseLifeAutoBuildPolicyConfig {
   overrideMinDays: number;
 }
 
+export interface BaseLifeAutoBuildAidConfig {
+  enabled: boolean;
+  budgetPctPerMonth: number;
+  emergencyBudgetPctPerMonth: number;
+  peacePolicyBonusPct: number;
+  essentialLevel: number;
+  emergencyLevel: number;
+  reliefUpkeepMonths: number;
+}
+
 export interface BaseLifeAutoBuildConfig {
   enabled: boolean;
   everyDays: number;
@@ -4191,6 +4238,7 @@ export interface BaseLifeAutoBuildConfig {
   priorityFrontline: string[];
   priorityInterior: string[];
   policy?: BaseLifeAutoBuildPolicyConfig;
+  aid?: BaseLifeAutoBuildAidConfig;
 }
 
 export interface BaseLifeConfig {

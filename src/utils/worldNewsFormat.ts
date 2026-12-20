@@ -207,6 +207,32 @@ export function formatWorldNewsParts(
             policy: policyLabel(params.policy),
           });
         }
+      } else if (params.type === 'gov_month') {
+        body = t('worldNews.building_gov_month', {
+          month: Number(params.month ?? 1),
+          bases: Number(params.bases ?? 0).toLocaleString(locale),
+          builds: Number(params.builds ?? 0).toLocaleString(locale),
+          spentCr: Number(params.spentCr ?? 0).toLocaleString(locale),
+          aids: Number(params.aids ?? 0).toLocaleString(locale),
+          aidCr: Number(params.aidCr ?? 0).toLocaleString(locale),
+        });
+      } else if (params.type === 'gov_emergency_aid') {
+        const list = String(
+          lang === 'en'
+            ? (params.listEn ?? params.listVi ?? '')
+            : (params.listVi ?? params.listEn ?? '')
+        );
+        const reliefNum = Number(params.reliefCr ?? 0);
+        const reliefStr =
+          reliefNum > 0 ? `${reliefNum.toLocaleString(locale)} CR` : '';
+        const detail =
+          list && reliefStr
+            ? `${list} + ${reliefStr}`
+            : list || reliefStr;
+        body = t('worldNews.building_gov_emergency_aid', {
+          sector,
+          detail,
+        });
       } else if (params.type === 'mk_up') {
         body = t('worldNews.building_mk_up', {
           sector,

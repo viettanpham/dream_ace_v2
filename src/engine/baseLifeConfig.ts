@@ -12,6 +12,7 @@ import {
   sanitizeBaseTraitsTable,
 } from '../data/baseTraits';
 import type {
+  BaseLifeAutoBuildAidConfig,
   BaseLifeAutoBuildConfig,
   BaseLifeAutoBuildPolicyConfig,
   BaseLifeBuildingsConfig,
@@ -612,6 +613,54 @@ export function sanitizeAutoBuildPolicyConfig(
   };
 }
 
+export const DEFAULT_BASE_LIFE_AUTO_BUILD_AID: BaseLifeAutoBuildAidConfig = {
+  enabled: true,
+  budgetPctPerMonth: 5,
+  emergencyBudgetPctPerMonth: 5,
+  peacePolicyBonusPct: 50,
+  essentialLevel: 3,
+  emergencyLevel: 3,
+  reliefUpkeepMonths: 1,
+};
+
+export function sanitizeAutoBuildAidConfig(
+  raw?: unknown
+): BaseLifeAutoBuildAidConfig {
+  const def = DEFAULT_BASE_LIFE_AUTO_BUILD_AID;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return { ...def };
+  }
+  const r = raw as Partial<BaseLifeAutoBuildAidConfig>;
+  return {
+    enabled: typeof r.enabled === 'boolean' ? r.enabled : def.enabled,
+    budgetPctPerMonth: clampFloat(
+      r.budgetPctPerMonth,
+      def.budgetPctPerMonth,
+      0,
+      100
+    ),
+    emergencyBudgetPctPerMonth: clampFloat(
+      r.emergencyBudgetPctPerMonth,
+      def.emergencyBudgetPctPerMonth,
+      0,
+      100
+    ),
+    peacePolicyBonusPct: clampFloat(
+      r.peacePolicyBonusPct,
+      def.peacePolicyBonusPct,
+      0,
+      100
+    ),
+    essentialLevel: clampInt(r.essentialLevel, def.essentialLevel, 0),
+    emergencyLevel: clampInt(r.emergencyLevel, def.emergencyLevel, 0),
+    reliefUpkeepMonths: clampFloat(
+      r.reliefUpkeepMonths,
+      def.reliefUpkeepMonths,
+      0
+    ),
+  };
+}
+
 export const DEFAULT_BASE_LIFE_AUTO_BUILD: BaseLifeAutoBuildConfig = {
   enabled: true,
   everyDays: 5,
@@ -636,6 +685,7 @@ export const DEFAULT_BASE_LIFE_AUTO_BUILD: BaseLifeAutoBuildConfig = {
     'cong_phu_khong_gian',
   ],
   policy: { ...DEFAULT_BASE_LIFE_AUTO_BUILD_POLICY },
+  aid: { ...DEFAULT_BASE_LIFE_AUTO_BUILD_AID },
 };
 
 function sanitizePriorityList(
@@ -667,6 +717,7 @@ export function sanitizeAutoBuildConfig(
       priorityFrontline: [...def.priorityFrontline],
       priorityInterior: [...def.priorityInterior],
       policy: { ...DEFAULT_BASE_LIFE_AUTO_BUILD_POLICY },
+      aid: { ...DEFAULT_BASE_LIFE_AUTO_BUILD_AID },
     };
   }
   const r = raw as Partial<BaseLifeAutoBuildConfig>;
@@ -694,6 +745,7 @@ export function sanitizeAutoBuildConfig(
       def.priorityInterior
     ),
     policy: sanitizeAutoBuildPolicyConfig(r.policy),
+    aid: sanitizeAutoBuildAidConfig(r.aid),
   };
 }
 

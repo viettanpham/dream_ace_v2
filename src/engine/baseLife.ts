@@ -183,7 +183,9 @@ function sanitizeBuildingStates(raw: unknown): BaseLifeBuildingState[] {
         ? Math.floor(b.doneDay)
         : null;
     const buildPayer =
-      b.buildPayer === 'base' || b.buildPayer === 'commander'
+      b.buildPayer === 'base' ||
+      b.buildPayer === 'commander' ||
+      b.buildPayer === 'nation'
         ? b.buildPayer
         : undefined;
     const buildCost =

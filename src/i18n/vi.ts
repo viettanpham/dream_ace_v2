@@ -4518,6 +4518,10 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
     'Lựa chọn của chỉ huy hết hạn: chính quyền tự quyết',
   'worldNews.building_gov_policy_change':
     'Chính quyền {sector} chuyển sang {policy}',
+  'worldNews.building_gov_month':
+    'Chính quyền tháng {month}: {bases} căn cứ xây {builds} công trình (−{spentCr} CR) · quốc gia viện trợ {aids} công trình (−{aidCr} CR)',
+  'worldNews.building_gov_emergency_aid':
+    'Quốc gia chi viện khẩn cấp {sector}: {detail}',
   'worldNews.building_mk_up': '{sector} lên {mkLabel}',
   'worldNews.mission_tuan_tra':
     'Hoàn thành nhiệm vụ tuần tra quanh {sector}.',
@@ -5526,6 +5530,8 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'command.fund.kind.central_budget': 'Ngân sách trung ương',
   'command.fund.kind.admin_grant': 'Admin cấp',
   'command.fund.kind.evacuation': 'Tẩu tán quỹ căn cứ',
+  'command.fund.kind.build_aid': 'Viện trợ xây dựng',
+  'command.fund.kind.emergency_aid': 'Chi viện khẩn cấp',
   'command.fund.sentence.battle_tax':
     'Trận đánh ở {base}: quỹ quốc gia được bổ sung {amounts} từ chiến lợi phẩm / GEAR / thiết bị địch bỏ lại',
   'command.fund.sentence.battle_base':

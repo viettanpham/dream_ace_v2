@@ -1821,3 +1821,16 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/i18n/vi.ts — AUTO-BUILD-1d added `govPolicy.*` labels and `worldNews.building_gov_*` transition log strings
 - src/i18n/en.ts — AUTO-BUILD-1d added `govPolicy.*` labels and `worldNews.building_gov_*` transition log strings
 - src/engine/__tests__/autoBuild1d.test.ts — AUTO-BUILD-1d NEW 5 tests covering auto policy fixtures + `phong_thu_chieu_sau`, commander month-start expiry, emergency attack + cooldown return, emergency override of `autoBuildOff`, and hostile base ignoring `manual`
+
+- src/types/game.ts — AUTO-BUILD-1f `BaseBuildPayer`, `BaseLifeAutoBuildAidConfig`, `GovMonthlyReportEntry`, `FactionGovAidMonthState`, `PilotGovAidState`, `'build_aid'`/`'emergency_aid'` `NationLedgerKind`
+- src/engine/baseLifeConfig.ts — AUTO-BUILD-1f `DEFAULT_BASE_LIFE_AUTO_BUILD_AID`, `sanitizeAutoBuildAidConfig()`, wired into `DEFAULT_BASE_LIFE_AUTO_BUILD` & `sanitizeAutoBuildConfig()`
+- src/engine/nationInbox.ts — AUTO-BUILD-1f `'build_aid'` & `'emergency_aid'` added to `VALID_LEDGER_KINDS`
+- src/engine/baseLife.ts — AUTO-BUILD-1f `sanitizeBuildingStates()` preserves `buildPayer: 'nation'`
+- src/engine/baseBuildingsEngine.ts — AUTO-BUILD-1f `BaseBuildPayer` `'nation'` support in `canBuild()`, `startBaseBuild()`, and 50% nation fund refund + ledger in `cancelBaseBuild()`
+- src/engine/baseEconomy.ts — AUTO-BUILD-1f `applyMonthlyEnemyEconomy()` merges same-month `enemyFaction.fundLedger` rows to preserve mid-month hostile aid spending
+- src/engine/baseGovernment.ts — AUTO-BUILD-1f nation council normal & emergency building aid, emergency cash relief, dual monthly budgets w/ `phat_trien_hoa_binh` bonus, serve order, `sanitizePilotGovReport()`, `sanitizePilotGovAidState()`, `'gov_month'`/`'gov_emergency_aid'` news & `'auto_build'` `scope: 'base'`
+- src/engine/migration.ts — AUTO-BUILD-1f wires `sanitizePilotGovReport()` & `sanitizePilotGovAidState()` keeping `CURRENT_SAVE_VERSION = 16`
+- src/utils/worldNewsFormat.ts — AUTO-BUILD-1f `gov_month` & `gov_emergency_aid` formatters in `formatWorldNewsParts()`
+- src/i18n/vi.ts — AUTO-BUILD-1f `worldNews.building_gov_month`, `worldNews.building_gov_emergency_aid`, `command.fund.kind.build_aid`, `command.fund.kind.emergency_aid`
+- src/i18n/en.ts — AUTO-BUILD-1f `worldNews.building_gov_month`, `worldNews.building_gov_emergency_aid`, `command.fund.kind.build_aid`, `command.fund.kind.emergency_aid`
+- src/engine/__tests__/autoBuild1f.test.ts — AUTO-BUILD-1f 5-test suite (normal mo_rong aid, emergency kho_tiep_te + 1 relief/month, empty normal vs emergency budget, hostile enemyFaction.fund aid, nation cancel refund & save v16 sanitization)

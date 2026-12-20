@@ -2173,7 +2173,22 @@ export function applyMonthlyEnemyEconomy(
   const prevLedger = Array.isArray(baseEnemyFaction.fundLedger)
     ? baseEnemyFaction.fundLedger
     : [];
-  const nextLedger = [...prevLedger, ledgerRow].slice(-ENEMY_FUND_LEDGER_CAP);
+  const existingIdx = prevLedger.findIndex((r) => r.month === safeMonth);
+  const mergedLedger =
+    existingIdx >= 0
+      ? prevLedger.map((r, idx) =>
+          idx === existingIdx
+            ? {
+                month: safeMonth,
+                income: r.income + ledgerRow.income,
+                upkeep: r.upkeep + ledgerRow.upkeep,
+                spent: r.spent + ledgerRow.spent,
+                subsidy: r.subsidy + ledgerRow.subsidy,
+              }
+            : r
+        )
+      : [...prevLedger, ledgerRow];
+  const nextLedger = mergedLedger.slice(-ENEMY_FUND_LEDGER_CAP);
 
   const nextEnemyFaction = {
     ...baseEnemyFaction,

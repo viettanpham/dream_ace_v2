@@ -5,6 +5,7 @@ import {
 } from '../data/baseBuildings';
 import { getMapNodeById, getMapNodes } from '../data/maps';
 import type {
+  BaseBuildPayer,
   BaseLifeBuildingDef,
   BaseLifeBuildingState,
   BaseLifeConfig,
@@ -15,10 +16,8 @@ import type {
   TravelConfig,
   WorldNewsEntry,
 } from '../types/game';
-import {
-  getBasePeopleUsed,
-  type BaseEconomyPayer,
-} from './baseEconomy';
+import { getBasePeopleUsed } from './baseEconomy';
+import { appendNationLedger } from './nationInbox';
 import {
   DEFAULT_BASE_LIFE_BUILDINGS_CREWS,
   sanitizeAutoBuildConfig,
@@ -70,7 +69,7 @@ export function getUsedBuildSlots(
 
 export interface CanBuildOptions {
   baseType?: BaseType;
-  payer?: BaseEconomyPayer;
+  payer?: BaseBuildPayer;
   commanderCredits?: number;
   nationBuffsCfg?: Partial<NationBuffsConfig> | null;
   travelCfg?: Partial<TravelConfig> | null;
@@ -92,7 +91,7 @@ export interface BaseBuildActionResult {
   cost?: number;
   days?: number;
   refund?: number;
-  payer?: BaseEconomyPayer;
+  payer?: BaseBuildPayer;
   pilot?: PilotAccount;
 }
 
@@ -389,29 +388,31 @@ export function canBuild(
     }
   }
 
-  const payer: BaseEconomyPayer = options?.payer ?? 'base';
+  const payer: BaseBuildPayer = options?.payer ?? 'base';
   if (payer === 'base') {
     if (life.fund < cost) {
       return { ok: false, reason: 'not_enough_money', cost, days };
     }
-  } else if (
-    options?.commanderCredits !== undefined &&
-    options.commanderCredits < cost
-  ) {
-    return { ok: false, reason: 'not_enough_money', cost, days };
+  } else if (payer === 'commander') {
+    if (
+      options?.commanderCredits !== undefined &&
+      options.commanderCredits < cost
+    ) {
+      return { ok: false, reason: 'not_enough_money', cost, days };
+    }
   }
 
   return { ok: true, cost, days };
 }
 
 /**
- * ITEM 2: Starts constructing or upgrading a building at an allied base, paid from base fund or commander credits.
+ * ITEM 2: Starts constructing or upgrading a building at an allied base, paid from base fund, commander credits, or nation fund.
  */
 export function startBaseBuild(
   pilot: PilotAccount,
   sectorId: string,
   buildingId: string,
-  payer: BaseEconomyPayer,
+  payer: BaseBuildPayer,
   rawCfg?: Partial<BaseLifeConfig> | null,
   dayOverride?: number,
   options?: {
@@ -594,7 +595,7 @@ export function cancelBaseBuild(
     : 0;
   const paidCost = Math.max(0, Math.round(active.buildCost ?? fallbackCost));
   const refund = Math.round(paidCost * 0.5);
-  const payer: BaseEconomyPayer = active.buildPayer ?? 'base';
+  const payer: BaseBuildPayer = active.buildPayer ?? 'base';
 
   const nextBuildings: BaseLifeBuildingState[] = [];
   for (let i = 0; i < life.buildings.length; i++) {
@@ -632,6 +633,16 @@ export function cancelBaseBuild(
       : {}),
   };
 
+  const nextNationLedger =
+    payer === 'nation' && refund > 0
+      ? appendNationLedger(pilot.nationLedger, {
+          day,
+          kind: 'build_aid',
+          amount: refund,
+          sectorId,
+        })
+      : undefined;
+
   return {
     ok: true,
     refund,
@@ -639,6 +650,12 @@ export function cancelBaseBuild(
     pilot: {
       ...pilot,
       credits: payer === 'commander' ? pilot.credits + refund : pilot.credits,
+      ...(payer === 'nation'
+        ? { nationFund: Math.round((pilot.nationFund ?? 0) + refund) }
+        : {}),
+      ...(nextNationLedger !== undefined
+        ? { nationLedger: nextNationLedger }
+        : {}),
       baseStates: {
         ...pilot.baseStates,
         [sectorId]: {

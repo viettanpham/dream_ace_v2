@@ -312,6 +312,10 @@ import {
   sanitizeBaseAutoOrders,
 } from './autoMissions';
 import { getBaseModifiers } from './baseModifiers';
+import {
+  sanitizePilotGovAidState,
+  sanitizePilotGovReport,
+} from './baseGovernment';
 import { sanitizePilotManagers } from './managers';
 import {
   sanitizePilotNationInbox,
@@ -3358,6 +3362,8 @@ export function migrateSaveData(
     const sanitizedRookieBoostState = sanitizePilotRookieBoostState(
       rawPilot.rookieBoostState
     );
+    const sanitizedGovReport = sanitizePilotGovReport(rawPilot.govReport);
+    const sanitizedGovAidState = sanitizePilotGovAidState(rawPilot.govAidState);
 
     const migratedPilot: PilotAccount = {
       name: pilotNameClean,
@@ -3449,6 +3455,12 @@ export function migrateSaveData(
         : {}),
       ...(sanitizedLastBattleSectorId !== undefined
         ? { lastBattleSectorId: sanitizedLastBattleSectorId }
+        : {}),
+      ...(sanitizedGovReport !== undefined
+        ? { govReport: sanitizedGovReport }
+        : {}),
+      ...(sanitizedGovAidState !== undefined
+        ? { govAidState: sanitizedGovAidState }
         : {}),
       ...(sanitizedEnemyFaction !== undefined
         ? { enemyFaction: sanitizedEnemyFaction }

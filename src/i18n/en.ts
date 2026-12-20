@@ -4515,6 +4515,10 @@ export const EN_TRANSLATIONS = {
     'Commander override expired: government back to auto',
   'worldNews.building_gov_policy_change':
     '{sector} government switched to {policy}',
+  'worldNews.building_gov_month':
+    'Base gov month {month}: {bases} bases built {builds} structures (−{spentCr} CR) · nation aided {aids} structures (−{aidCr} CR)',
+  'worldNews.building_gov_emergency_aid':
+    'Nation emergency aid for {sector}: {detail}',
   'worldNews.building_mk_up': '{sector} reached {mkLabel}',
   'worldNews.mission_tuan_tra':
     'Completed patrol mission around {sector}.',
@@ -5526,6 +5530,8 @@ export const EN_TRANSLATIONS = {
   'command.fund.kind.central_budget': 'Central budget',
   'command.fund.kind.admin_grant': 'Admin grant',
   'command.fund.kind.evacuation': 'Base fund evacuation',
+  'command.fund.kind.build_aid': 'Building aid',
+  'command.fund.kind.emergency_aid': 'Emergency relief',
   'command.fund.sentence.battle_tax':
     'Battle at {base}: nation fund gained {amounts} from loot / GEAR / abandoned enemy gear',
   'command.fund.sentence.battle_base':
