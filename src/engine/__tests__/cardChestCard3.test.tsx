@@ -191,7 +191,7 @@ describe('CARD-3 — Skill card chests (active / passive)', () => {
     expect(afterAllOwned.pilot.ownedOpeningCards).toEqual(allPassiveIds);
     expect(
       container.querySelector('[data-testid="gear-inventory-notice"]')?.textContent
-    ).toContain('Bạn đã sở hữu mọi thẻ loại này.');
+    ).toContain('Chỉ huy đã sở hữu mọi thẻ loại này.');
   });
 
   it('3) stock roll respects chance factor, skips fully-owned kinds, loads old saves, and normalizer keeps/merges both chest kinds', () => {
@@ -280,11 +280,11 @@ describe('CARD-3 — Skill card chests (active / passive)', () => {
       { id: 'p1', kind: 'skill_chest_passive', quantity: 60 },
       { id: 'p2', kind: 'skill_chest_passive', quantity: 55 },
     ];
-    const normalized = sanitizeConsumables(rawConsumables);
+    const normalized = sanitizeConsumables(rawConsumables, 99);
     const activeNorm = normalized.find((c) => c.kind === 'skill_chest_active');
     const passiveNorm = normalized.find((c) => c.kind === 'skill_chest_passive');
     expect(activeNorm?.quantity).toBe(5);
-    expect(passiveNorm?.quantity).toBe(SUPPLY_STACK_CAP);
+    expect(passiveNorm?.quantity).toBe(99);
   });
 
   it('4) buying a chest in ShopScreen costs computed WP price, adds chest, removes from stock, and Admin block resets & grants', () => {

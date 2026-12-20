@@ -247,13 +247,16 @@ describe('TASK CS1 — Battle Supply Data, Price Formula, Save v11 & Pure Rules'
       slot: 'main_weapon',
       minRarity: 'rare',
     };
-    const merged = sanitizeConsumables([
-      legacyCrate,
-      { id: 's1', kind: 'battle_supply', templateId: 'sup_hp_t1', quantity: 60 },
-      { id: 's2', kind: 'battle_supply', templateId: 'sup_hp_t1', quantity: 55 },
-      { id: 'bad', kind: 'battle_supply', templateId: 'missing_tpl', quantity: 5 },
-      { id: 'zero', kind: 'battle_supply', templateId: 'sup_sp_t1', quantity: 0 },
-    ]);
+    const merged = sanitizeConsumables(
+      [
+        legacyCrate,
+        { id: 's1', kind: 'battle_supply', templateId: 'sup_hp_t1', quantity: 60 },
+        { id: 's2', kind: 'battle_supply', templateId: 'sup_hp_t1', quantity: 55 },
+        { id: 'bad', kind: 'battle_supply', templateId: 'missing_tpl', quantity: 5 },
+        { id: 'zero', kind: 'battle_supply', templateId: 'sup_sp_t1', quantity: 0 },
+      ],
+      99
+    );
 
     expect(merged).toHaveLength(2);
     expect(merged[0]).toEqual(legacyCrate);
@@ -261,10 +264,10 @@ describe('TASK CS1 — Battle Supply Data, Price Formula, Save v11 & Pure Rules'
       id: 's1',
       kind: 'battle_supply',
       templateId: 'sup_hp_t1',
-      quantity: SUPPLY_STACK_CAP,
+      quantity: 99,
     });
 
-    const added = addSupplyToConsumables(merged, 'sup_sp_t1', 120);
+    const added = addSupplyToConsumables(merged, 'sup_sp_t1', 120, 99);
     expect(added.find((c) => c.templateId === 'sup_sp_t1')?.quantity).toBe(99);
   });
 

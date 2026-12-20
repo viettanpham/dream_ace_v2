@@ -557,17 +557,25 @@ describe('BR-16b Capital Guardian ("[Thủ hộ <tên quốc gia>]")', () => {
     expect(killRes.pilot.warPoints).toBe(10_000);
     expect(killRes.pilot.buffCards?.[expCardId]).toBe(10);
     expect(killRes.pilot.vouchers?.[creditVoucherId]).toBe(10);
-    const skillChests1x = (killRes.pilot.consumables ?? []).reduce(
-      (sum, c) => sum + c.quantity,
-      0
-    );
+    const skillChests1x = (killRes.pilot.consumables ?? [])
+      .filter((c) => c.kind === 'skill_chest_active' || c.kind === 'skill_chest_passive')
+      .reduce((sum, c) => sum + c.quantity, 0);
     expect(skillChests1x).toBe(3);
 
-    // Missing items (WP card + 4 mythic boxes) skipped safely with ONE log line
-    expect(killRes.rewardResult!.skippedNames.length).toBe(5);
-    expect(killRes.rewardResult!.logs.length).toBe(1);
-    expect(killRes.rewardResult!.logs[0]).toContain('chưa có trong game — bỏ qua');
-    expect(killRes.rewardResult!.logEntries.length).toBe(1);
+    const qtyBox1x = (rowId: string) =>
+      (killRes.pilot.consumables ?? []).find(
+        (c) => c.kind === 'mystery_box' && c.templateId === rowId
+      )?.quantity ?? 0;
+    expect(qtyBox1x('hom_vat_tu_bi_an_than_thoai')).toBe(50);
+    expect(qtyBox1x('hom_module_bi_an_than_thoai')).toBe(5);
+    expect(qtyBox1x('hom_the_bi_an_than_thoai')).toBe(30);
+    expect(qtyBox1x('hom_the_chien_cong_bi_an_than_thoai')).toBe(10);
+    expect(killRes.pilot.cards?.['card_wp_5000']).toBe(10);
+
+    // 4 mythic boxes and WP card are now granted — no skipped log line
+    expect(killRes.rewardResult!.skippedNames).toEqual([]);
+    expect(killRes.rewardResult!.logs).toEqual([]);
+    expect(killRes.rewardResult!.logEntries).toEqual([]);
 
     // ONE public news line exists ("Thủ hộ <tên phe địch> đã bị hạ tại <thủ đô>")
     const killNews = (killRes.pilot.worldNews ?? []).filter(
@@ -595,11 +603,20 @@ describe('BR-16b Capital Guardian ("[Thủ hộ <tên quốc gia>]")', () => {
     expect(doubleRes.pilot.warPoints).toBe(20_000);
     expect(doubleRes.pilot.buffCards?.[expCardId]).toBe(20);
     expect(doubleRes.pilot.vouchers?.[creditVoucherId]).toBe(20);
-    const skillChests2x = (doubleRes.pilot.consumables ?? []).reduce(
-      (sum, c) => sum + c.quantity,
-      0
-    );
+    expect(doubleRes.pilot.cards?.['card_wp_5000']).toBe(20);
+    const skillChests2x = (doubleRes.pilot.consumables ?? [])
+      .filter((c) => c.kind === 'skill_chest_active' || c.kind === 'skill_chest_passive')
+      .reduce((sum, c) => sum + c.quantity, 0);
     expect(skillChests2x).toBe(6);
-    expect(doubleRes.logs.length).toBe(1);
+    const qtyBox2x = (rowId: string) =>
+      (doubleRes.pilot.consumables ?? []).find(
+        (c) => c.kind === 'mystery_box' && c.templateId === rowId
+      )?.quantity ?? 0;
+    expect(qtyBox2x('hom_vat_tu_bi_an_than_thoai')).toBe(100);
+    expect(qtyBox2x('hom_module_bi_an_than_thoai')).toBe(10);
+    expect(qtyBox2x('hom_the_bi_an_than_thoai')).toBe(60);
+    expect(qtyBox2x('hom_the_chien_cong_bi_an_than_thoai')).toBe(20);
+    expect(doubleRes.skippedNames).toEqual([]);
+    expect(doubleRes.logs).toEqual([]);
   });
 });

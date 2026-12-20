@@ -126,6 +126,10 @@ describe('TASK CS3b — Shop tab "Vật tư" + Admin CP block "Cửa hàng vật
         { templateId: 'sup_shield_t1', remaining: 0 }, // sold out
         { templateId: 'sup_sp_t1', remaining: 20 }, // over 99 cap for x5 & x10, and short CR
       ],
+      adminConfig: {
+        ...s.adminConfig,
+        supplyStack: { cap: 99 },
+      },
     }));
 
     act(() => {
@@ -282,7 +286,10 @@ describe('TASK CS3b — Shop tab "Vật tư" + Admin CP block "Cửa hàng vật
   it('5) Admin CP "Cửa hàng vật tư" clamps values (1..12, 1..99), fixes min > max, and restocks on button click', () => {
     useGameStore.setState({
       adminPanelOpen: true,
-      adminConfig: createDefaultAdminConfig(),
+      adminConfig: {
+        ...createDefaultAdminConfig(),
+        supplyStack: { cap: 99 },
+      },
       supplyShopStock: [{ templateId: 'sup_hp_t1', remaining: 1 }],
     });
 
