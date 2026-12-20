@@ -4950,6 +4950,48 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.baselifeSection.economy.title': 'Chia thu nhập',
   'admin.baselifeSection.economy.desc':
     'Chia 3 phần thu nhập (tổng 100%) và trần trợ cấp quốc gia mỗi tháng.',
+  'admin.baselifeSection.trade.title': 'Giao thương',
+  'admin.baselifeSection.trade.desc':
+    'Tuyến thương mại giữa các đầu mối, nguồn thu theo chặng, rủi ro an ninh/cướp biển cho cả 2 phe.',
+  'admin.baselife.trade.enabledLabel': 'Bật hệ thống giao thương',
+  'admin.baselife.trade.enabledDesc':
+    'Tính tuyến thương mại theo tháng cho cả 2 phe và cộng thu nhập trước khi chia quỹ.',
+  'admin.baselife.trade.resetBtn': 'Khôi phục mặc định',
+  'admin.baselife.trade.resetDone': 'Đã khôi phục cấu hình Giao thương về mặc định.',
+  'admin.baselife.trade.liveFormula':
+    'Tuyến 3 chặng giữa Trạm thương mại và Thủ đô: ({base} + 3 x {perHop}) x {mult}% = {total} CR/tháng, chia 2 đầu ({half} CR/đầu)',
+  'admin.baselife.trade.hubTypesTitle': 'Loại căn cứ đầu mối giao thương',
+  'admin.baselife.trade.hubTypesDesc':
+    'Các loại căn cứ được chọn tạo tuyến xương sống với nhau; căn cứ thường nối nhánh về đầu mối gần nhất.',
+  'admin.baselife.trade.maxRouteHops': 'Số chặng tối đa mỗi tuyến (0 = không giới hạn)',
+  'admin.baselife.trade.maxRouteHopsExUnlimited':
+    'VD: 0 → không giới hạn số chặng cho tuyến thương mại.',
+  'admin.baselife.trade.maxRouteHopsEx':
+    'VD: tối đa {hops} chặng; 2 đầu mối cách {over} chặng sẽ không nối tuyến.',
+  'admin.baselife.trade.baseIncome': 'Thu nhập gốc tuyến chính (CR/tháng)',
+  'admin.baselife.trade.baseIncomeEx':
+    'VD: tuyến chính 1 chặng đạt {val} CR/tháng (chưa nhân hệ số loại/an ninh).',
+  'admin.baselife.trade.perHopIncome': 'Thưởng mỗi chặng tuyến chính (CR/chặng)',
+  'admin.baselife.trade.perHopIncomeEx':
+    'VD: tuyến chính 3 chặng cộng thêm {hopBonus} CR → gốc {total} CR/tháng.',
+  'admin.baselife.trade.feederIncome': 'Thu nhập gốc tuyến nhánh (CR/tháng)',
+  'admin.baselife.trade.feederIncomeEx':
+    'VD: căn cứ thường nối về đầu mối cách 1 chặng đạt {val} CR/tháng.',
+  'admin.baselife.trade.feederPerHop': 'Thưởng mỗi chặng tuyến nhánh (CR/chặng)',
+  'admin.baselife.trade.feederPerHopEx':
+    'VD: tuyến nhánh 2 chặng đạt {total} CR/tháng ({half} CR mỗi đầu).',
+  'admin.baselife.trade.tradeStationMultPct': 'Hệ số Trạm thương mại (%)',
+  'admin.baselife.trade.tradeStationMultPctEx':
+    'VD: tuyến 3 chặng có Trạm thương mại nhận x{mult}% = {total} CR/tháng.',
+  'admin.baselife.trade.pirateOnPathPct': 'Hệ số khi có cướp biển trên tuyến (%)',
+  'admin.baselife.trade.pirateOnPathPctEx':
+    'VD: tuyến {sample} CR có cướp biển trên đường còn {after} CR/tháng ({pct}%).',
+  'admin.baselife.trade.pirateWeightOnRoutePct': 'Trọng số sinh cướp biển trên tuyến (%)',
+  'admin.baselife.trade.pirateWeightOnRoutePctEx':
+    'VD: căn cứ nằm trên tuyến hoạt động có trọng số sinh cướp biển x{mult} (100% = bình thường).',
+  'admin.baselife.trade.bandMultTitle': 'Hệ số thu nhập theo mức an ninh tệ nhất trên đường (%)',
+  'admin.baselife.trade.bandMultEx':
+    'VD: tuyến {sample} CR đi qua vùng "{band}" còn {after} CR/tháng ({pct}%).',
   'admin.baselifeSection.buildings.title': 'Công trình',
   'admin.baselifeSection.buildings.desc':
     'Thời gian xây, nhân lực, danh mục công trình và công trình có sẵn.',
@@ -5543,6 +5585,7 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'command.fund.kind.evacuation': 'Tẩu tán quỹ căn cứ',
   'command.fund.kind.build_aid': 'Viện trợ xây dựng',
   'command.fund.kind.emergency_aid': 'Chi viện khẩn cấp',
+  'command.fund.kind.trade': 'Giao thương',
   'command.fund.sentence.battle_tax':
     'Trận đánh ở {base}: quỹ quốc gia được bổ sung {amounts} từ chiến lợi phẩm / GEAR / thiết bị địch bỏ lại',
   'command.fund.sentence.battle_base':
@@ -7852,6 +7895,11 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'worldNews.nationBuff_off': '[{nation}] {buff} tắt',
   'worldNews.guardian_killed': 'Thủ hộ {nation} đã bị hạ tại {capital}',
   'worldNews.fleet_enemy_reinforce': '{nation} tăng viện tới {sector}',
+  'worldNews.trade': 'Giao thương: {routes} tuyến, +{credits} CR',
+  'worldNews.trade_blocked': 'Giao thương: {routes} tuyến, +{credits} CR ({blocked} bị chặn)',
+  'worldNews.trade_hostile': '[{nation}] Giao thương: {routes} tuyến, +{credits} CR',
+  'worldNews.trade_hostile_blocked':
+    '[{nation}] Giao thương: {routes} tuyến, +{credits} CR ({blocked} bị chặn)',
   'worldNews.nationBuff_change': '[{nation}] {buff} R{from} → R{to}',
   'admin.campaignSection.nationBuffs.title': 'Buff quốc gia (BR-15)',
   'admin.campaignSection.nationBuffs.desc':

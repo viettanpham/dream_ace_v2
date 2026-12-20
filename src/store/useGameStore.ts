@@ -2949,7 +2949,8 @@ export function runMonthTick(
     state.adminConfig.baseCapture,
     state.adminConfig.baseTypes,
     state.adminConfig.nationBuffs,
-    state.adminConfig.capitalGuardian
+    state.adminConfig.capitalGuardian,
+    state.adminConfig.pirates
   );
   const pilotAfterPirates = ensureIdle(
     spawnOnMonth(

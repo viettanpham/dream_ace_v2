@@ -6,14 +6,18 @@ import {
 } from '../../engine/baseLife';
 import {
   cloneBaseLifeConfig,
+  cloneBaseLifeTradeConfig,
   DEFAULT_BASE_LIFE_CAPITAL_SCALE,
   DEFAULT_BASE_LIFE_CONFIG,
   DEFAULT_BASE_LIFE_SECURITY_V2,
+  DEFAULT_BASE_LIFE_TRADE_CONFIG,
   getTierPopCap,
   sanitizeBaseLifeConfig,
+  sanitizeBaseLifeTradeConfig,
   sanitizeCapitalScaleConfig,
+  TRADE_MAX_NUMBER,
 } from '../../engine/baseLifeConfig';
-import { formatMkLabel } from '../../engine/baseTypes';
+import { ALL_BASE_TYPES, formatMkLabel } from '../../engine/baseTypes';
 import { getCapitalMkFloor, getCapitalMkMax } from '../../engine/capitalScale';
 import { useI18n } from '../../i18n';
 import { useGameStore } from '../../store/useGameStore';
@@ -29,10 +33,12 @@ import type {
   BaseLifeSecurityV2Config,
   BaseLifeSwitchesConfig,
   BaseLifeTierConfig,
+  BaseLifeTradeConfig,
   BaseLifeTraitDef,
   BaseLifeTraitEffects,
   BaseType,
 } from '../../types/game';
+import type { TranslationKey } from '../../i18n/en';
 
 interface BaseLifeBlockProps {
   onFlash?: (msg: string) => void;
@@ -4140,4 +4146,384 @@ export function BaseLifeCapitalScaleBlock({ onFlash }: BaseLifeBlockProps) {
     </div>
   );
 }
+
+export function BaseLifeTradeBlock({ onFlash }: BaseLifeBlockProps) {
+  const { t, lang } = useI18n();
+  const adminConfig = useGameStore((s) => s.adminConfig);
+  const adminUpdateConfig = useGameStore((s) => s.adminUpdateConfig);
+
+  const cfg = sanitizeBaseLifeConfig(adminConfig.baseLife);
+  const trade = sanitizeBaseLifeTradeConfig(cfg.trade);
+  const bands =
+    cfg.security.bands.length > 0
+      ? cfg.security.bands
+      : DEFAULT_BASE_LIFE_CONFIG.security.bands;
+
+  const commitTrade = (nextTrade: BaseLifeTradeConfig) => {
+    const sanitized = sanitizeBaseLifeTradeConfig(nextTrade);
+    adminUpdateConfig({
+      baseLife: sanitizeBaseLifeConfig({
+        ...cfg,
+        trade: sanitized,
+      }),
+    });
+  };
+
+  const toggleHubType = (bt: BaseType) => {
+    const exists = trade.hubTypes.includes(bt);
+    const nextHubTypes = exists
+      ? trade.hubTypes.filter((x) => x !== bt)
+      : [...trade.hubTypes, bt];
+    commitTrade({
+      ...trade,
+      hubTypes: nextHubTypes,
+    });
+  };
+
+  const tradeStationMult = trade.typeMultPct.trade_station ?? 100;
+  const sample3HopBase = trade.baseIncome + 3 * trade.perHopIncome;
+  const sample3HopTotal = Math.round(
+    (sample3HopBase * tradeStationMult) / 100
+  );
+  const sample3HopHalf = Math.floor(sample3HopTotal / 2);
+
+  const sample1HopBackbone = trade.baseIncome + trade.perHopIncome;
+  const sample1HopFeeder = trade.feederIncome + trade.feederPerHop;
+  const sample2HopFeeder = trade.feederIncome + 2 * trade.feederPerHop;
+  const sampleAfterPirate = Math.round(
+    (sample3HopTotal * trade.pirateOnPathPct) / 100
+  );
+
+  return (
+    <div
+      className="space-y-3 min-w-0"
+      data-testid="admin-baselife-trade-block"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-900/60 flex items-start justify-between gap-3 cursor-pointer flex-1 min-w-[220px]">
+          <div className="min-w-0">
+            <div className="text-xs font-semibold text-slate-200">
+              {t('admin.baselife.trade.enabledLabel')}
+            </div>
+            <div className="text-[11px] text-slate-400">
+              {t('admin.baselife.trade.enabledDesc')}
+            </div>
+          </div>
+          <input
+            type="checkbox"
+            data-testid="admin-baselife-trade-enabled"
+            checked={trade.enabled}
+            onChange={(e) =>
+              commitTrade({ ...trade, enabled: e.target.checked })
+            }
+            className="mt-0.5 h-4 w-4 accent-cyan-500 cursor-pointer shrink-0"
+          />
+        </label>
+
+        <button
+          type="button"
+          data-testid="admin-baselife-trade-reset"
+          onClick={() => {
+            commitTrade(
+              cloneBaseLifeTradeConfig(DEFAULT_BASE_LIFE_TRADE_CONFIG)
+            );
+            onFlash?.(t('admin.baselife.trade.resetDone'));
+          }}
+          className="min-h-[44px] px-3 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-xs font-semibold text-slate-200 flex items-center gap-1.5 cursor-pointer"
+        >
+          <RotateCcw className="w-3.5 h-3.5" />
+          {t('admin.baselife.trade.resetBtn')}
+        </button>
+      </div>
+
+      <div
+        data-testid="admin-baselife-trade-live-formula"
+        className="p-2.5 rounded border border-teal-500/30 bg-teal-950/20 text-[11px] text-teal-200 leading-snug font-mono-nums break-words"
+      >
+        {t('admin.baselife.trade.liveFormula', {
+          base: formatNum(trade.baseIncome, lang, 0),
+          perHop: formatNum(trade.perHopIncome, lang, 0),
+          mult: formatNum(tradeStationMult, lang, 0),
+          total: formatNum(sample3HopTotal, lang, 0),
+          half: formatNum(sample3HopHalf, lang, 0),
+        })}
+      </div>
+
+      {/* Hub base types */}
+      <div className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-2 min-w-0">
+        <div>
+          <div className="text-xs font-semibold text-slate-200">
+            {t('admin.baselife.trade.hubTypesTitle')}
+          </div>
+          <div className="text-[11px] text-slate-400">
+            {t('admin.baselife.trade.hubTypesDesc')}
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {ALL_BASE_TYPES.map((bt) => {
+            const active = trade.hubTypes.includes(bt);
+            const labelKey =
+              `admin.reinforcements.baseType.${bt}` as TranslationKey;
+            return (
+              <button
+                key={bt}
+                type="button"
+                data-testid={`admin-baselife-trade-hub-${bt}`}
+                onClick={() => toggleHubType(bt)}
+                className={`min-h-[36px] px-2.5 py-1 rounded border text-[11px] font-medium flex items-center gap-1.5 cursor-pointer transition-colors ${
+                  active
+                    ? 'border-cyan-500/60 bg-cyan-500/15 text-cyan-200'
+                    : 'border-slate-800 bg-slate-900/60 text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                {active && <Check className="w-3 h-3 shrink-0" />}
+                <span>{t(labelKey)}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Main numeric settings */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 min-w-0">
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.baselife.trade.maxRouteHops')}
+          </span>
+          <LiveNumberInput
+            testId="admin-baselife-trade-maxRouteHops"
+            value={trade.maxRouteHops}
+            min={0}
+            max={TRADE_MAX_NUMBER}
+            onCommit={(val) => commitTrade({ ...trade, maxRouteHops: val })}
+          />
+          <span
+            data-testid="admin-baselife-trade-maxRouteHops-ex"
+            className="text-[10px] text-teal-300 block leading-snug font-mono-nums break-words"
+          >
+            {trade.maxRouteHops === 0
+              ? t('admin.baselife.trade.maxRouteHopsExUnlimited')
+              : t('admin.baselife.trade.maxRouteHopsEx', {
+                  hops: formatNum(trade.maxRouteHops, lang, 0),
+                  over: formatNum(trade.maxRouteHops + 1, lang, 0),
+                })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.baselife.trade.baseIncome')}
+          </span>
+          <LiveNumberInput
+            testId="admin-baselife-trade-baseIncome"
+            value={trade.baseIncome}
+            min={0}
+            max={TRADE_MAX_NUMBER}
+            onCommit={(val) => commitTrade({ ...trade, baseIncome: val })}
+          />
+          <span
+            data-testid="admin-baselife-trade-baseIncome-ex"
+            className="text-[10px] text-teal-300 block leading-snug font-mono-nums break-words"
+          >
+            {t('admin.baselife.trade.baseIncomeEx', {
+              val: formatNum(sample1HopBackbone, lang, 0),
+            })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.baselife.trade.perHopIncome')}
+          </span>
+          <LiveNumberInput
+            testId="admin-baselife-trade-perHopIncome"
+            value={trade.perHopIncome}
+            min={0}
+            max={TRADE_MAX_NUMBER}
+            onCommit={(val) => commitTrade({ ...trade, perHopIncome: val })}
+          />
+          <span
+            data-testid="admin-baselife-trade-perHopIncome-ex"
+            className="text-[10px] text-teal-300 block leading-snug font-mono-nums break-words"
+          >
+            {t('admin.baselife.trade.perHopIncomeEx', {
+              hopBonus: formatNum(3 * trade.perHopIncome, lang, 0),
+              total: formatNum(sample3HopBase, lang, 0),
+            })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.baselife.trade.feederIncome')}
+          </span>
+          <LiveNumberInput
+            testId="admin-baselife-trade-feederIncome"
+            value={trade.feederIncome}
+            min={0}
+            max={TRADE_MAX_NUMBER}
+            onCommit={(val) => commitTrade({ ...trade, feederIncome: val })}
+          />
+          <span
+            data-testid="admin-baselife-trade-feederIncome-ex"
+            className="text-[10px] text-teal-300 block leading-snug font-mono-nums break-words"
+          >
+            {t('admin.baselife.trade.feederIncomeEx', {
+              val: formatNum(sample1HopFeeder, lang, 0),
+            })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.baselife.trade.feederPerHop')}
+          </span>
+          <LiveNumberInput
+            testId="admin-baselife-trade-feederPerHop"
+            value={trade.feederPerHop}
+            min={0}
+            max={TRADE_MAX_NUMBER}
+            onCommit={(val) => commitTrade({ ...trade, feederPerHop: val })}
+          />
+          <span
+            data-testid="admin-baselife-trade-feederPerHop-ex"
+            className="text-[10px] text-teal-300 block leading-snug font-mono-nums break-words"
+          >
+            {t('admin.baselife.trade.feederPerHopEx', {
+              total: formatNum(sample2HopFeeder, lang, 0),
+              half: formatNum(Math.floor(sample2HopFeeder / 2), lang, 0),
+            })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.baselife.trade.tradeStationMultPct')}
+          </span>
+          <LiveNumberInput
+            testId="admin-baselife-trade-tradeStationMultPct"
+            value={tradeStationMult}
+            min={0}
+            max={TRADE_MAX_NUMBER}
+            onCommit={(val) =>
+              commitTrade({
+                ...trade,
+                typeMultPct: {
+                  ...trade.typeMultPct,
+                  trade_station: val,
+                },
+              })
+            }
+          />
+          <span
+            data-testid="admin-baselife-trade-tradeStationMultPct-ex"
+            className="text-[10px] text-teal-300 block leading-snug font-mono-nums break-words"
+          >
+            {t('admin.baselife.trade.tradeStationMultPctEx', {
+              mult: formatNum(tradeStationMult, lang, 0),
+              total: formatNum(sample3HopTotal, lang, 0),
+            })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.baselife.trade.pirateOnPathPct')}
+          </span>
+          <LiveNumberInput
+            testId="admin-baselife-trade-pirateOnPathPct"
+            value={trade.pirateOnPathPct}
+            min={0}
+            max={100}
+            onCommit={(val) => commitTrade({ ...trade, pirateOnPathPct: val })}
+          />
+          <span
+            data-testid="admin-baselife-trade-pirateOnPathPct-ex"
+            className="text-[10px] text-teal-300 block leading-snug font-mono-nums break-words"
+          >
+            {t('admin.baselife.trade.pirateOnPathPctEx', {
+              sample: formatNum(sample3HopTotal, lang, 0),
+              after: formatNum(sampleAfterPirate, lang, 0),
+              pct: formatNum(trade.pirateOnPathPct, lang, 0),
+            })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.baselife.trade.pirateWeightOnRoutePct')}
+          </span>
+          <LiveNumberInput
+            testId="admin-baselife-trade-pirateWeightOnRoutePct"
+            value={trade.pirateWeightOnRoutePct}
+            min={0}
+            max={TRADE_MAX_NUMBER}
+            onCommit={(val) =>
+              commitTrade({ ...trade, pirateWeightOnRoutePct: val })
+            }
+          />
+          <span
+            data-testid="admin-baselife-trade-pirateWeightOnRoutePct-ex"
+            className="text-[10px] text-teal-300 block leading-snug font-mono-nums break-words"
+          >
+            {t('admin.baselife.trade.pirateWeightOnRoutePctEx', {
+              mult: formatNum(trade.pirateWeightOnRoutePct / 100, lang, 2),
+            })}
+          </span>
+        </label>
+      </div>
+
+      {/* Security band multipliers */}
+      <div className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-2 min-w-0">
+        <div className="text-xs font-semibold text-slate-200">
+          {t('admin.baselife.trade.bandMultTitle')}
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 min-w-0">
+          {bands.map((band) => {
+            const pct = trade.bandMultPct[band.key] ?? 100;
+            const bandName = lang === 'en' ? band.labelEn : band.labelVi;
+            const after = Math.round((sample3HopTotal * pct) / 100);
+            return (
+              <label
+                key={band.key}
+                className="p-2 rounded border border-slate-800/80 bg-slate-900/50 space-y-1 block min-w-0"
+              >
+                <span className="text-[11px] font-medium text-slate-300 block">
+                  {bandName} (%)
+                </span>
+                <LiveNumberInput
+                  testId={`admin-baselife-trade-band-${band.key}`}
+                  value={pct}
+                  min={0}
+                  max={100}
+                  onCommit={(val) =>
+                    commitTrade({
+                      ...trade,
+                      bandMultPct: {
+                        ...trade.bandMultPct,
+                        [band.key]: val,
+                      },
+                    })
+                  }
+                />
+                <span
+                  data-testid={`admin-baselife-trade-band-${band.key}-ex`}
+                  className="text-[10px] text-teal-300 block leading-snug font-mono-nums break-words"
+                >
+                  {t('admin.baselife.trade.bandMultEx', {
+                    sample: formatNum(sample3HopTotal, lang, 0),
+                    band: bandName,
+                    after: formatNum(after, lang, 0),
+                    pct: formatNum(pct, lang, 0),
+                  })}
+                </span>
+              </label>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 

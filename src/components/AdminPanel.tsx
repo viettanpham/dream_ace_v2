@@ -66,6 +66,7 @@ import {
   BaseLifeSupplyBlock,
   BaseLifeSwitchesBlock,
   BaseLifeTiersBlock,
+  BaseLifeTradeBlock,
   BaseLifeTraitsBlock,
 } from './admin/BaseLifeAdminBlocks';
 import {
@@ -6331,6 +6332,14 @@ export function AdminPanel() {
                   description={t('admin.baselifeSection.economy.desc')}
                 >
                   <BaseLifeEconomyBlock onFlash={flash} />
+                </AdminSection>
+
+                <AdminSection
+                  id="baselife-trade"
+                  title={t('admin.baselifeSection.trade.title')}
+                  description={t('admin.baselifeSection.trade.desc')}
+                >
+                  <BaseLifeTradeBlock onFlash={flash} />
                 </AdminSection>
               </AdminGroup>
 

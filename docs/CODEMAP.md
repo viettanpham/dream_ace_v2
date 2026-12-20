@@ -1869,3 +1869,19 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/i18n/vi.ts — BOX-1a `consumable.mystery_box.*` and `mysteryBox.*` Vietnamese strings
 - src/i18n/en.ts — BOX-1a `consumable.mystery_box.*` and `mysteryBox.*` English strings
 - src/engine/__tests__/mysteryBoxes1a.test.ts — BOX-1a 5-test suite (card_wp redeem, jackpot/normal pools & qty, module Hiếm T4 jackpot, supply overflow sell, Thủ hộ reward grant)
+- src/types/game.ts — TRADE-1a `BaseLifeTradeConfig`, `PilotTradeRoutesState`, `TradeRouteSnapshotEntry`, `WorldNewsKind` `'trade'`, `NationLedgerKind` `'trade'`
+- src/engine/baseLifeConfig.ts — TRADE-1a `DEFAULT_BASE_LIFE_TRADE_CONFIG`, `cloneBaseLifeTradeConfig()`, `sanitizeBaseLifeTradeConfig()`, `TRADE_MAX_NUMBER`
+- src/engine/tradeRoutes.ts — TRADE-1a `getTradeNodeLevel()`, `isTradeHub()`, `computeFactionTradeRoutes()`, `computeMonthlyTradeRoutes()`, `sanitizePilotTradeRoutes()`
+- src/engine/baseEconomy.ts — TRADE-1a optional `extraCreditsBySector`/`tradeExtraBySector` pre-split in `computeMonthlyIncomeSplit()`, `applyMonthlyBaseEconomy()`, `applyMonthlyEnemyEconomy()` + `'trade'` ledger row
+- src/engine/mapWorld.ts — TRADE-1a month-tick trade route calculation, `pilot.tradeRoutes` snapshot, and 1 `'trade'` news row/faction in `advanceCampaignMonth()`
+- src/store/useGameStore.ts — TRADE-1a passes `adminConfig.pirates` into `advanceCampaignMonth()` in `runMonthTick()`
+- src/engine/migration.ts — TRADE-1a sanitizes optional `pilot.tradeRoutes` at save v16
+- src/engine/pirates.ts — TRADE-1a active allied route spawn weight multiplier (`pirateWeightOnRoutePct/100`) in `rollIncident()`, wired from `spawnOnMonth()`/`ensureIdle()`
+- src/engine/nationInbox.ts — TRADE-1a adds `'trade'` to `VALID_LEDGER_KINDS`
+- src/utils/newsKindStyle.ts — TRADE-1a adds `'trade'` icon/tone to `NEWS_KIND_STYLES` and `getNewsEntryStyle()`
+- src/utils/worldNewsFormat.ts — TRADE-1a formats `'trade'` news lines for allied and hostile factions
+- src/components/admin/BaseLifeAdminBlocks.tsx — TRADE-1a `BaseLifeTradeBlock` with switch, hub base types, and live-example number inputs
+- src/components/AdminPanel.tsx — TRADE-1a mounts `<AdminSection id="baselife-trade">` ("Giao thương") in Base tab
+- src/i18n/vi.ts — TRADE-1a Vietnamese strings for Admin Trade, `'trade'` news, and `'command.fund.kind.trade'`
+- src/i18n/en.ts — TRADE-1a English strings for Admin Trade, `'trade'` news, and `'command.fund.kind.trade'`
+- src/engine/__tests__/trade1a.test.ts — TRADE-1a 5-test suite (3-hop route value, danger band halving, raid block, hostile enemy fund, disabled toggle identical income)

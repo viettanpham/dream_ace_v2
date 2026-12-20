@@ -643,7 +643,8 @@ export type WorldNewsKind =
   | 'takeover'
   | 'nation_buff'
   | 'guardian_killed'
-  | 'fleet';
+  | 'fleet'
+  | 'trade';
 
 export interface WorldNewsEntry {
   day: number;
@@ -1814,6 +1815,7 @@ export interface PilotAccount {
   squadFormation?: SquadFormationUnit[];
   formationCustomized?: boolean;
   pirateIncidents?: PirateIncident[];
+  tradeRoutes?: PilotTradeRoutesState;
   sectorSupply?: Record<string, number>;
   vouchers?: Record<string, number>;
   cards?: Record<string, number>;
@@ -2498,7 +2500,8 @@ export type NationLedgerKind =
   | 'admin_grant'
   | 'evacuation'
   | 'build_aid'
-  | 'emergency_aid';
+  | 'emergency_aid'
+  | 'trade';
 
 export interface NationLedgerSalaryDetail {
   name: string;
@@ -4248,6 +4251,40 @@ export interface BaseLifeAutoBuildConfig {
   aid?: BaseLifeAutoBuildAidConfig;
 }
 
+export interface BaseLifeTradeConfig {
+  enabled: boolean;
+  hubTypes: BaseType[];
+  maxRouteHops: number;
+  baseIncome: number;
+  perHopIncome: number;
+  feederIncome: number;
+  feederPerHop: number;
+  typeMultPct: Partial<Record<BaseType, number>>;
+  bandMultPct: Record<string, number>;
+  pirateOnPathPct: number;
+  pirateWeightOnRoutePct: number;
+}
+
+export type TradeRouteStatus = 'ok' | 'reduced' | 'blocked';
+
+export type TradeRouteKind = 'backbone' | 'feeder';
+
+export interface TradeRouteSnapshotEntry {
+  a: string;
+  b: string;
+  path: string[];
+  value: number;
+  status: TradeRouteStatus;
+  reason?: string;
+  faction?: 'allied' | 'hostile';
+  kind?: TradeRouteKind;
+}
+
+export interface PilotTradeRoutesState {
+  month: number;
+  routes: TradeRouteSnapshotEntry[];
+}
+
 export interface BaseLifeConfig {
   switches: BaseLifeSwitchesConfig;
   updateEveryDays: 1 | 3;
@@ -4266,6 +4303,7 @@ export interface BaseLifeConfig {
   traits: BaseLifeTraitsConfig;
   capitalScale?: BaseLifeCapitalScaleConfig;
   autoBuild?: BaseLifeAutoBuildConfig;
+  trade?: BaseLifeTradeConfig;
 }
 
 export type NationRiskLevel = 'safe' | 'medium' | 'danger';

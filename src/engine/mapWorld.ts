@@ -72,6 +72,7 @@ import {
   runMonthlyEnemyFactionTick,
   syncEnemyManagers,
 } from './enemyFaction';
+import { computeMonthlyTradeRoutes } from './tradeRoutes';
 import type {
   BaseBuffsConfig,
   BaseCaptureConfig,
@@ -87,7 +88,9 @@ import type {
   NationBuffsConfig,
   NationConfig,
   PilotAccount,
+  PiratesConfig,
   SectorDefinition,
+  WorldNewsEntry,
   WorldTimeConfig,
 } from '../types/game';
 
@@ -274,7 +277,8 @@ export function advanceCampaignMonth(
   baseCaptureCfg?: Partial<BaseCaptureConfig> | null,
   baseTypesCfg?: Partial<BaseTypesConfig> | null,
   nationBuffsCfg?: Partial<NationBuffsConfig> | null,
-  capitalGuardianCfg?: Partial<CapitalGuardianConfig> | null
+  capitalGuardianCfg?: Partial<CapitalGuardianConfig> | null,
+  piratesCfg?: Partial<PiratesConfig> | null
 ): MonthAdvanceSummary {
   const siegeCfg = sanitizeBaseSiegeConfig(baseSiegeCfg);
   const raidEnabled = siegeCfg.raid.enabled !== false;
@@ -631,6 +635,24 @@ export function advanceCampaignMonth(
   if (economyEnabled && resolvedLifeCfg) {
     const econWorldDay = workingPilotAfterFlips.worldClock?.worldDay ?? 0;
     const resolvedNationCfg = sanitizeNationConfig(nationCfg);
+    const tradeRes = computeMonthlyTradeRoutes({
+      preTickBaseStates,
+      postTickBaseStates: nextBaseStates,
+      month: nextMonth,
+      baseLifeCfg: resolvedLifeCfg,
+      nodes: allNodes,
+      raidedSectorIds,
+      capturedSectorIds: flippedSectorIds,
+      pilotForPirates: workingPilotAfterFlips,
+      piratesCfg,
+    });
+    const alliedTradeExtra = tradeRes.enabled
+      ? tradeRes.allied.perBaseCredits
+      : undefined;
+    const hostileTradeExtra = tradeRes.enabled
+      ? tradeRes.hostile.perBaseCredits
+      : undefined;
+
     const econRes = applyMonthlyBaseEconomy(
       preTickBaseStates,
       nextBaseStates,
@@ -640,12 +662,40 @@ export function advanceCampaignMonth(
       allNodes,
       nationCfg,
       workingPilotAfterFlips,
-      nationBuffsCfg
+      nationBuffsCfg,
+      alliedTradeExtra
     );
+    const tradeNews: WorldNewsEntry[] = [];
+    if (tradeRes.enabled) {
+      for (const summary of [tradeRes.allied, tradeRes.hostile]) {
+        const totalRoutes = summary.routes.length;
+        if (totalRoutes <= 0) continue;
+        const capSector = allNodes.find(
+          (n) =>
+            n.baseType === 'capital' &&
+            (preTickBaseStates[n.id]?.faction ?? n.initialFaction) ===
+              summary.faction
+        );
+        const sectorId =
+          capSector?.id ?? summary.routes[0]?.a ?? 'sector_01';
+        tradeNews.push({
+          day: Math.max(0, Math.floor(econWorldDay || 0)),
+          kind: 'trade',
+          sectorId,
+          params: {
+            faction: summary.faction,
+            routes: totalRoutes,
+            credits: summary.totalCredits,
+            blocked: summary.blockedCount,
+          },
+        });
+      }
+    }
     const newsCap = Math.max(0, Math.floor(resolvedLifeCfg.newsSize));
     let nextWorldNews = workingPilotAfterFlips.worldNews;
-    if (econRes.news.length > 0) {
-      const merged = [...(workingPilotAfterFlips.worldNews ?? []), ...econRes.news];
+    const combinedNews = [...econRes.news, ...tradeNews];
+    if (combinedNews.length > 0) {
+      const merged = [...(workingPilotAfterFlips.worldNews ?? []), ...combinedNews];
       nextWorldNews =
         newsCap === 0
           ? []
@@ -689,6 +739,7 @@ export function advanceCampaignMonth(
       ...(nextSectorSupply ? { sectorSupply: nextSectorSupply } : {}),
       ...(nextWorldNews !== undefined ? { worldNews: nextWorldNews } : {}),
       ...(nextLedger !== undefined ? { nationLedger: nextLedger } : {}),
+      ...(tradeRes.enabled ? { tradeRoutes: tradeRes.snapshot } : {}),
       ...(resolvedNationCfg.switches.withdraw
         ? {
             nationWithdraw: {
@@ -756,7 +807,9 @@ export function advanceCampaignMonth(
       resolvedLifeCfg,
       nationCfg,
       allNodes,
-      nationBuffsCfg
+      nationBuffsCfg,
+      undefined,
+      hostileTradeExtra
     );
     if (foeEconRes.changed) {
       nextPilotEcon = foeEconRes.pilot;

@@ -80,6 +80,7 @@ export interface MonthlyBaseIncomeBreakdown {
   warPointsEarned: number;
   perBaseFundCredit: Record<string, number>;
   perBaseNationCredit?: Record<string, number>;
+  tradeNationCredit?: number;
 }
 
 export interface PendingSubsidyInboxDraft {
@@ -665,24 +666,31 @@ export function computeMonthlyIncomeSplit(
   preTickBaseStates: Record<string, BaseRuntimeState>,
   cfg: BaseLifeConfig,
   nodes: readonly SectorDefinition[] = getMapNodes(),
-  faction: 'allied' | 'hostile' = 'allied'
+  faction: 'allied' | 'hostile' = 'allied',
+  extraCreditsBySector?: Record<string, number> | null
 ): MonthlyBaseIncomeBreakdown {
   let baseFundEarned = 0;
   let nationFundEarned = 0;
   let commanderCreditsEarned = 0;
   let warPointsEarned = 0;
+  let tradeNationCredit = 0;
   const perBaseFundCredit: Record<string, number> = {};
   const perBaseNationCredit: Record<string, number> = {};
 
   for (const sector of nodes) {
     const st = preTickBaseStates[sector.id];
     if (!st || st.faction !== faction || st.status !== 'operational') continue;
-    const baseTotalCredits = computeBaseLifeMonthlyCredits(
+    const baseCredits = computeBaseLifeMonthlyCredits(
       sector,
       st,
       cfg,
       faction
     );
+    const tradeBonus = Math.max(
+      0,
+      Math.round(extraCreditsBySector?.[sector.id] ?? 0)
+    );
+    const baseTotalCredits = baseCredits + tradeBonus;
     warPointsEarned += sector.monthlyWarPoints;
 
     let splitBasePct = cfg.economy.splitBasePct;
@@ -730,7 +738,22 @@ export function computeMonthlyIncomeSplit(
       perBaseFundCredit[sector.id] = baseShare;
     }
     if (nationShare > 0) {
-      perBaseNationCredit[sector.id] = nationShare;
+      if (tradeBonus > 0) {
+        const baseOnlyBaseShare = Math.round((baseCredits * splitBasePct) / 100);
+        const baseOnlyRem = Math.max(0, baseCredits - baseOnlyBaseShare);
+        const baseOnlyNationShare = Math.min(
+          baseOnlyRem,
+          Math.round((baseCredits * splitNationPct) / 100)
+        );
+        const tradeNationShare = Math.max(0, nationShare - baseOnlyNationShare);
+        const regularNationShare = nationShare - tradeNationShare;
+        if (regularNationShare > 0) {
+          perBaseNationCredit[sector.id] = regularNationShare;
+        }
+        tradeNationCredit += tradeNationShare;
+      } else {
+        perBaseNationCredit[sector.id] = nationShare;
+      }
     }
   }
 
@@ -741,6 +764,7 @@ export function computeMonthlyIncomeSplit(
     warPointsEarned,
     perBaseFundCredit,
     perBaseNationCredit,
+    ...(tradeNationCredit > 0 ? { tradeNationCredit } : {}),
   };
 }
 
@@ -811,7 +835,8 @@ export function applyMonthlyBaseEconomy(
   nodes: readonly SectorDefinition[] = getMapNodes(),
   rawNationCfg?: Partial<NationConfig> | null,
   pilotForBuffs?: PilotAccount | null,
-  rawNationBuffsCfg?: Partial<NationBuffsConfig> | null
+  rawNationBuffsCfg?: Partial<NationBuffsConfig> | null,
+  tradeExtraBySector?: Record<string, number> | null
 ): MonthlyBaseEconomyResult {
   const cfg = sanitizeBaseLifeConfig(rawCfg);
   const nationCfg = sanitizeNationConfig(rawNationCfg);
@@ -827,7 +852,13 @@ export function applyMonthlyBaseEconomy(
   const autoCoverEnabled = Boolean(
     nationCfg.switches.wpExchange && wpExCfg.autoCoverDeficit && wpRate > 0
   );
-  const split = computeMonthlyIncomeSplit(preTickBaseStates, cfg, nodes);
+  const split = computeMonthlyIncomeSplit(
+    preTickBaseStates,
+    cfg,
+    nodes,
+    'allied',
+    tradeExtraBySector
+  );
 
   const nextBaseStates: Record<string, BaseRuntimeState> = {
     ...postTickBaseStates,
@@ -953,6 +984,7 @@ export function applyMonthlyBaseEconomy(
   }
 
   const perBaseNationEntries = Object.entries(split.perBaseNationCredit ?? {});
+  const tradeNationCredit = split.tradeNationCredit ?? 0;
   if (perBaseNationEntries.length > 0) {
     for (const [sectorId, amount] of perBaseNationEntries) {
       if (amount > 0) {
@@ -964,11 +996,18 @@ export function applyMonthlyBaseEconomy(
         });
       }
     }
-  } else if (split.nationFundEarned > 0) {
+  } else if (split.nationFundEarned - tradeNationCredit > 0) {
     ledgerEntries.push({
       day: safeDay,
       kind: 'income',
-      amount: split.nationFundEarned,
+      amount: split.nationFundEarned - tradeNationCredit,
+    });
+  }
+  if (tradeNationCredit > 0) {
+    ledgerEntries.push({
+      day: safeDay,
+      kind: 'trade',
+      amount: tradeNationCredit,
     });
   }
   const perBaseWpEntries = Object.entries(perBaseNationWp);
@@ -1842,7 +1881,8 @@ export function applyMonthlyEnemyEconomy(
   rawNationCfg?: Partial<NationConfig> | null,
   nodes: readonly SectorDefinition[] = getMapNodes(),
   rawNationBuffsCfg?: Partial<NationBuffsConfig> | null,
-  rawTravelCfg?: Partial<TravelConfig> | null
+  rawTravelCfg?: Partial<TravelConfig> | null,
+  tradeExtraBySector?: Record<string, number> | null
 ): MonthlyEnemyEconomyResult {
   const cfg = sanitizeBaseLifeConfig(rawLifeCfg);
   const nationCfg = sanitizeNationConfig(rawNationCfg);
@@ -1894,9 +1934,13 @@ export function applyMonthlyEnemyEconomy(
       cfg,
       'hostile'
     );
+    const tradeBonus = Math.max(
+      0,
+      Math.round(tradeExtraBySector?.[sector.id] ?? 0)
+    );
     const totalCredits = Math.max(
       0,
-      Math.round(baseNoDoctrine * incomeMult * doctrineIncomeMult)
+      Math.round(baseNoDoctrine * incomeMult * doctrineIncomeMult) + tradeBonus
     );
     if (totalCredits <= 0) continue;
 

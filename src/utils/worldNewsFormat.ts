@@ -616,6 +616,35 @@ export function formatWorldNewsParts(
       body = t('worldNews.fleet_enemy_reinforce', { nation, sector });
       break;
     }
+    case 'trade': {
+      const routes = Math.max(0, Math.floor(Number(params.routes ?? 0)));
+      const credits = Math.max(
+        0,
+        Math.round(Number(params.credits ?? 0))
+      ).toLocaleString(locale);
+      const blocked = Math.max(0, Math.floor(Number(params.blocked ?? 0)));
+      const isHostile = params.faction === 'hostile';
+      if (isHostile) {
+        const nation =
+          getEnemyNationName(undefined, undefined, getActiveMap()) ??
+          t('worldNews.captureFactionHostile');
+        body =
+          blocked > 0
+            ? t('worldNews.trade_hostile_blocked', {
+                nation,
+                routes,
+                credits,
+                blocked,
+              })
+            : t('worldNews.trade_hostile', { nation, routes, credits });
+      } else {
+        body =
+          blocked > 0
+            ? t('worldNews.trade_blocked', { routes, credits, blocked })
+            : t('worldNews.trade', { routes, credits });
+      }
+      break;
+    }
     default:
       body = t('map.life.intelFallback', { sector, kind: entry.kind });
       break;

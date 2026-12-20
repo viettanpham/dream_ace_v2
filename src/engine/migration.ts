@@ -58,6 +58,7 @@ import {
   sanitizeGameEvents,
   sanitizePilotEventState,
 } from './events';
+import { sanitizePilotTradeRoutes } from './tradeRoutes';
 import {
   cloneBuffCardsConfig,
   DEFAULT_BUFF_CARDS_CONFIG,
@@ -3168,6 +3169,7 @@ export function migrateSaveData(
       migratedCampaignMonth,
       adminConfig.pirates
     );
+    const sanitizedTradeRoutes = sanitizePilotTradeRoutes(rawPilot.tradeRoutes);
 
     const sanitizedSectorSupply = sanitizeSectorSupply(rawPilot.sectorSupply);
     const sanitizedCards = sanitizeOwnedCards(rawPilot.cards);
@@ -3422,6 +3424,9 @@ export function migrateSaveData(
       squadFormation,
       formationCustomized,
       pirateIncidents: sanitizedPirateIncidents,
+      ...(sanitizedTradeRoutes !== undefined
+        ? { tradeRoutes: sanitizedTradeRoutes }
+        : {}),
       eventState: sanitizePilotEventState(rawPilot.eventState),
       ...(sanitizedNationFund !== undefined
         ? { nationFund: sanitizedNationFund }

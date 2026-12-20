@@ -34,6 +34,7 @@ import type {
   BaseLifeSupplyConfig,
   BaseLifeSwitchesConfig,
   BaseLifeTierConfig,
+  BaseLifeTradeConfig,
   BaseLifeTraitsConfig,
   BaseType,
 } from '../types/game';
@@ -434,6 +435,27 @@ export const DEFAULT_BASE_LIFE_CONFIG: BaseLifeConfig = {
       overrideMinDays: 15,
     },
   },
+  trade: {
+    enabled: true,
+    hubTypes: ['capital', 'logistics_hub', 'trade_station'],
+    maxRouteHops: 4,
+    baseIncome: 800,
+    perHopIncome: 200,
+    feederIncome: 400,
+    feederPerHop: 100,
+    typeMultPct: {
+      trade_station: 150,
+    },
+    bandMultPct: {
+      rat_an_toan: 100,
+      an_toan: 100,
+      trung_binh: 100,
+      nguy_hiem: 50,
+      nguy_hiem_cao: 25,
+    },
+    pirateOnPathPct: 50,
+    pirateWeightOnRoutePct: 150,
+  },
 };
 
 export const DEFAULT_BASE_LIFE_BUILDINGS_CREWS: BaseLifeBuildingsCrewsConfig = {
@@ -786,6 +808,7 @@ export function cloneBaseLifeConfig(
     },
     capitalScale: sanitizeCapitalScaleConfig(cfg.capitalScale),
     autoBuild: sanitizeAutoBuildConfig(cfg.autoBuild),
+    trade: sanitizeBaseLifeTradeConfig(cfg.trade),
   };
 }
 
@@ -1396,5 +1419,115 @@ export function sanitizeBaseLifeConfig(raw?: unknown): BaseLifeConfig {
     traits,
     capitalScale: sanitizeCapitalScaleConfig(obj.capitalScale),
     autoBuild: sanitizeAutoBuildConfig(obj.autoBuild),
+    trade: sanitizeBaseLifeTradeConfig(obj.trade),
+  };
+}
+
+export const TRADE_MAX_NUMBER = 999_999_999;
+
+export const DEFAULT_BASE_LIFE_TRADE_CONFIG: BaseLifeTradeConfig = {
+  enabled: true,
+  hubTypes: ['capital', 'logistics_hub', 'trade_station'],
+  maxRouteHops: 4,
+  baseIncome: 800,
+  perHopIncome: 200,
+  feederIncome: 400,
+  feederPerHop: 100,
+  typeMultPct: {
+    trade_station: 150,
+  },
+  bandMultPct: {
+    rat_an_toan: 100,
+    an_toan: 100,
+    trung_binh: 100,
+    nguy_hiem: 50,
+    nguy_hiem_cao: 25,
+  },
+  pirateOnPathPct: 50,
+  pirateWeightOnRoutePct: 150,
+};
+
+export function cloneBaseLifeTradeConfig(
+  cfg: BaseLifeTradeConfig = DEFAULT_BASE_LIFE_TRADE_CONFIG
+): BaseLifeTradeConfig {
+  return {
+    enabled: Boolean(cfg.enabled),
+    hubTypes: [...cfg.hubTypes],
+    maxRouteHops: cfg.maxRouteHops,
+    baseIncome: cfg.baseIncome,
+    perHopIncome: cfg.perHopIncome,
+    feederIncome: cfg.feederIncome,
+    feederPerHop: cfg.feederPerHop,
+    typeMultPct: { ...cfg.typeMultPct },
+    bandMultPct: { ...cfg.bandMultPct },
+    pirateOnPathPct: cfg.pirateOnPathPct,
+    pirateWeightOnRoutePct: cfg.pirateWeightOnRoutePct,
+  };
+}
+
+export function sanitizeBaseLifeTradeConfig(
+  raw?: Partial<BaseLifeTradeConfig> | null
+): BaseLifeTradeConfig {
+  const def = DEFAULT_BASE_LIFE_TRADE_CONFIG;
+  if (!raw || typeof raw !== 'object') {
+    return cloneBaseLifeTradeConfig(def);
+  }
+  const src = raw as Partial<BaseLifeTradeConfig>;
+  const validTypeSet = new Set<string>(BASE_TYPES);
+
+  let hubTypes: BaseType[];
+  if (Array.isArray(src.hubTypes)) {
+    const seen = new Set<BaseType>();
+    hubTypes = [];
+    for (const entry of src.hubTypes) {
+      if (typeof entry === 'string' && validTypeSet.has(entry)) {
+        const bt = entry as BaseType;
+        if (!seen.has(bt)) {
+          seen.add(bt);
+          hubTypes.push(bt);
+        }
+      }
+    }
+  } else {
+    hubTypes = [...def.hubTypes];
+  }
+
+  const typeMultPct: Partial<Record<BaseType, number>> = {};
+  if (src.typeMultPct && typeof src.typeMultPct === 'object' && !Array.isArray(src.typeMultPct)) {
+    for (const [k, v] of Object.entries(src.typeMultPct)) {
+      if (!validTypeSet.has(k)) continue;
+      typeMultPct[k as BaseType] = clampInt(v, 100, 0, TRADE_MAX_NUMBER);
+    }
+  } else {
+    Object.assign(typeMultPct, def.typeMultPct);
+  }
+
+  const bandMultPct: Record<string, number> = { ...def.bandMultPct };
+  if (src.bandMultPct && typeof src.bandMultPct === 'object' && !Array.isArray(src.bandMultPct)) {
+    for (const [k, v] of Object.entries(src.bandMultPct)) {
+      const key = String(k).trim();
+      if (!key) continue;
+      const fallback = def.bandMultPct[key] ?? 100;
+      bandMultPct[key] = clampInt(v, fallback, 0, 100);
+    }
+  }
+
+  return {
+    enabled: typeof src.enabled === 'boolean' ? src.enabled : def.enabled,
+    hubTypes,
+    maxRouteHops: clampInt(src.maxRouteHops, def.maxRouteHops, 0, TRADE_MAX_NUMBER),
+    baseIncome: clampInt(src.baseIncome, def.baseIncome, 0, TRADE_MAX_NUMBER),
+    perHopIncome: clampInt(src.perHopIncome, def.perHopIncome, 0, TRADE_MAX_NUMBER),
+    feederIncome: clampInt(src.feederIncome, def.feederIncome, 0, TRADE_MAX_NUMBER),
+    feederPerHop: clampInt(src.feederPerHop, def.feederPerHop, 0, TRADE_MAX_NUMBER),
+    typeMultPct,
+    bandMultPct,
+    pirateOnPathPct: clampInt(src.pirateOnPathPct, def.pirateOnPathPct, 0, 100),
+    pirateWeightOnRoutePct: clampInt(
+      src.pirateWeightOnRoutePct,
+      def.pirateWeightOnRoutePct,
+      0,
+      TRADE_MAX_NUMBER
+    ),
   };
 }

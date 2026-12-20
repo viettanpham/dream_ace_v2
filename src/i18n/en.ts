@@ -4947,6 +4947,48 @@ export const EN_TRANSLATIONS = {
   'admin.baselifeSection.economy.title': 'Income Split',
   'admin.baselifeSection.economy.desc':
     'Configure 3-way income split (must sum to 100%) and monthly subsidy cap.',
+  'admin.baselifeSection.trade.title': 'Trade',
+  'admin.baselifeSection.trade.desc':
+    'Monthly trade routes between trade hubs, hop income, security & pirate risk for both factions.',
+  'admin.baselife.trade.enabledLabel': 'Enable trade routes',
+  'admin.baselife.trade.enabledDesc':
+    'Compute monthly trade routes for both factions and add route income before the fund split.',
+  'admin.baselife.trade.resetBtn': 'Reset defaults',
+  'admin.baselife.trade.resetDone': 'Trade configuration reset to defaults.',
+  'admin.baselife.trade.liveFormula':
+    '3-hop route between Trade Station and Capital: ({base} + 3 x {perHop}) x {mult}% = {total} CR/month, split 2 ends ({half} CR/end)',
+  'admin.baselife.trade.hubTypesTitle': 'Trade hub base types',
+  'admin.baselife.trade.hubTypesDesc':
+    'Selected base types form backbone routes with each other; other bases link as feeders to their nearest hub.',
+  'admin.baselife.trade.maxRouteHops': 'Max route hops (0 = unlimited)',
+  'admin.baselife.trade.maxRouteHopsExUnlimited':
+    'Ex: 0 → unlimited hops for trade routes.',
+  'admin.baselife.trade.maxRouteHopsEx':
+    'Ex: up to {hops} hops; 2 hubs {over} hops apart will not link.',
+  'admin.baselife.trade.baseIncome': 'Backbone base income (CR/month)',
+  'admin.baselife.trade.baseIncomeEx':
+    'Ex: 1-hop backbone route yields {val} CR/month before type/security multipliers.',
+  'admin.baselife.trade.perHopIncome': 'Backbone per-hop bonus (CR/hop)',
+  'admin.baselife.trade.perHopIncomeEx':
+    'Ex: 3-hop backbone adds +{hopBonus} CR → {total} CR/month base.',
+  'admin.baselife.trade.feederIncome': 'Feeder base income (CR/month)',
+  'admin.baselife.trade.feederIncomeEx':
+    'Ex: non-hub base 1 hop from a hub yields {val} CR/month.',
+  'admin.baselife.trade.feederPerHop': 'Feeder per-hop bonus (CR/hop)',
+  'admin.baselife.trade.feederPerHopEx':
+    'Ex: 2-hop feeder yields {total} CR/month ({half} CR per end).',
+  'admin.baselife.trade.tradeStationMultPct': 'Trade Station multiplier (%)',
+  'admin.baselife.trade.tradeStationMultPctEx':
+    'Ex: 3-hop route ending at a Trade Station gets x{mult}% = {total} CR/month.',
+  'admin.baselife.trade.pirateOnPathPct': 'Pirate on path multiplier (%)',
+  'admin.baselife.trade.pirateOnPathPctEx':
+    'Ex: a {sample} CR route with pirates on path drops to {after} CR/month ({pct}%).',
+  'admin.baselife.trade.pirateWeightOnRoutePct': 'Pirate spawn weight on route (%)',
+  'admin.baselife.trade.pirateWeightOnRoutePctEx':
+    'Ex: allied bases on active routes get x{mult} pirate spawn weight (100% = normal).',
+  'admin.baselife.trade.bandMultTitle': 'Income multiplier by worst security band on path (%)',
+  'admin.baselife.trade.bandMultEx':
+    'Ex: a {sample} CR route crossing "{band}" drops to {after} CR/month ({pct}%).',
   'admin.baselifeSection.buildings.title': 'Buildings',
   'admin.baselifeSection.buildings.desc':
     'Configure build time, staffing, building catalog and prebuilt buildings per tier.',
@@ -5543,6 +5585,7 @@ export const EN_TRANSLATIONS = {
   'command.fund.kind.evacuation': 'Base fund evacuation',
   'command.fund.kind.build_aid': 'Building aid',
   'command.fund.kind.emergency_aid': 'Emergency relief',
+  'command.fund.kind.trade': 'Trade',
   'command.fund.sentence.battle_tax':
     'Battle at {base}: nation fund gained {amounts} from loot / GEAR / abandoned enemy gear',
   'command.fund.sentence.battle_base':
@@ -7857,6 +7900,11 @@ export const EN_TRANSLATIONS = {
   'worldNews.nationBuff_off': '[{nation}] {buff} ended',
   'worldNews.guardian_killed': 'Guardian of {nation} was destroyed at {capital}',
   'worldNews.fleet_enemy_reinforce': '{nation} reinforced {sector}',
+  'worldNews.trade': 'Trade: {routes} routes, +{credits} CR',
+  'worldNews.trade_blocked': 'Trade: {routes} routes, +{credits} CR ({blocked} blocked)',
+  'worldNews.trade_hostile': '[{nation}] Trade: {routes} routes, +{credits} CR',
+  'worldNews.trade_hostile_blocked':
+    '[{nation}] Trade: {routes} routes, +{credits} CR ({blocked} blocked)',
   'worldNews.nationBuff_change': '[{nation}] {buff} R{from} → R{to}',
   'admin.campaignSection.nationBuffs.title': 'National Buffs (BR-15)',
   'admin.campaignSection.nationBuffs.desc':
