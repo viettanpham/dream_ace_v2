@@ -5274,6 +5274,7 @@ export const EN_TRANSLATIONS = {
   'baseScreen.missions.kind.ho_tong': 'Supply Escort',
   'baseScreen.missions.kind.trinh_sat': 'Scouting',
   'baseScreen.missions.kind.truy_quet': 'Strike',
+  'baseScreen.missions.kind.chong_pha_hoai': 'Counter-Sabotage',
   'baseScreen.missions.effect.tuan_tra':
     'Battle {size} vs {size} · Security {jump}',
   'baseScreen.missions.effect.ho_tong': 'Deliver +{amount} supply to {target}',
@@ -5281,6 +5282,8 @@ export const EN_TRANSLATIONS = {
     'Costs {cost} CR from base fund · reveals neighbour intel for {days} days',
   'baseScreen.missions.effect.truy_quet':
     'Battle {size} vs {size} vs {target} · enemy score −{scoreDrop}, garrison −1',
+  'baseScreen.missions.effect.chong_pha_hoai':
+    'Battle {size} vs {size} to counter sabotage at {target}',
   'baseScreen.missions.reward': 'Reward {credits} CR + {wp} WP',
   'baseScreen.missions.expires': 'Expires in {duration}',
   'baseScreen.missions.deployBtn': 'Deploy',
@@ -7905,6 +7908,15 @@ export const EN_TRANSLATIONS = {
   'worldNews.trade_hostile': '[{nation}] Trade: {routes} routes, +{credits} CR',
   'worldNews.trade_hostile_blocked':
     '[{nation}] Trade: {routes} routes, +{credits} CR ({blocked} blocked)',
+  'worldNews.world_op_kind_tong_tan_cong': 'General Offensive',
+  'worldNews.world_op_kind_pha_hoai': 'Sabotage',
+  'worldNews.world_op_sub_phong_toa_tiep_te': 'Sabotage (Supply Blockade)',
+  'worldNews.world_op_sub_gay_nhieu_radar': 'Sabotage (Radar Jamming)',
+  'worldNews.world_op_sub_tang_vien_tien_tuyen': 'Sabotage (Frontline Reinforcement)',
+  'worldNews.world_op_buy': '[{nation}] Launched {op} targeting {sector}',
+  'worldNews.world_op_activate': '[{nation}] {op} activated at {sector}',
+  'worldNews.world_op_counter': '{nation} {op} at {sector} was countered',
+  'worldNews.world_op_end': '[{nation}] {op} at {sector} ended',
   'worldNews.nationBuff_change': '[{nation}] {buff} R{from} → R{to}',
   'admin.campaignSection.nationBuffs.title': 'National Buffs (BR-15)',
   'admin.campaignSection.nationBuffs.desc':
@@ -8436,6 +8448,83 @@ export const EN_TRANSLATIONS = {
   'admin.nation.enemyEconomy.marchDaysEx':
     'Base 2 hops from Capital: recruits arrive after {days} days (Capital is instant)',
   'admin.nation.enemyEconomy.resetBtn': 'Reset to Defaults',
+  'admin.nationSection.storyteller.title': 'Storyteller & World Operations',
+  'admin.nationSection.storyteller.desc':
+    'Campaign points, 3 pacing modes, and world operations (General Offensive, Sabotage) for both factions.',
+  'admin.storyteller.enabled': 'Enable Storyteller & World Operations',
+  'admin.storyteller.enabledDesc':
+    'When off, no points accrue, no operations trigger, and the world RNG stream stays untouched.',
+  'admin.storyteller.modeTitle': 'Pacing Mode',
+  'admin.storyteller.mode.deu_dan': 'Steady',
+  'admin.storyteller.mode.don_dap': 'Wave',
+  'admin.storyteller.mode.ngau_nhien': 'Random',
+  'admin.storyteller.modeMeaning.deu_dan': 'Steady: buys one operation as soon as points allow',
+  'admin.storyteller.modeMeaning.don_dap': 'Wave: saves points then launches a wave on one day',
+  'admin.storyteller.modeMeaning.ngau_nhien': 'Random: 30% chance each day to try one purchase',
+  'admin.storyteller.pointsPerDay': 'Campaign Points / Day',
+  'admin.storyteller.pointsPerDayEx':
+    '{pts} pts/day x Aggressive {mult}% = {eff}/day: Sabotage ({cost}) ~every {days} days',
+  'admin.storyteller.growthPctPerYear': 'Annual Point Growth (%)',
+  'admin.storyteller.growthPctPerYearEx':
+    'After 2 years: speed multiplier x{mult} ({eff} pts/day before doctrine)',
+  'admin.storyteller.quietDaysAfterBig': 'Quiet Days After Big Operation',
+  'admin.storyteller.quietDaysAfterBigEx':
+    'After General Offensive on day 10: pauses buying until day {until}',
+  'admin.storyteller.quietDaysAfterSmall': 'Quiet Days After Small Operation',
+  'admin.storyteller.quietDaysAfterSmallEx':
+    'After Sabotage on day 10: pauses buying until day {until}',
+  'admin.storyteller.maxActiveOps': 'Max Active Ops / Faction (0 = unlimited)',
+  'admin.storyteller.maxActiveOpsUnlimitedEx':
+    '0 = no limit on simultaneous active operations',
+  'admin.storyteller.maxActiveOpsLimitedEx':
+    'Each faction runs at most {max} countdown/active operations at once',
+  'admin.storyteller.doctrineMultTitle': 'Point Multiplier by Hostile Leader Doctrine (%)',
+  'admin.storyteller.doctrineMultEx':
+    '{pts} pts/day x {mult}% = {eff} pts/day',
+  'admin.storyteller.policyMultTitle': 'Point Multiplier by VSS Posture Policy (%)',
+  'admin.storyteller.policy.tong_tien_cong': 'Total Offensive',
+  'admin.storyteller.policy.phong_thu_chieu_sau': 'Defense in Depth',
+  'admin.storyteller.policy.canh_gioi_bien_phong': 'Border Watch',
+  'admin.storyteller.policy.phat_trien_hoa_binh': 'Peaceful Development',
+  'admin.storyteller.policyMultEx':
+    '{pts} pts/day x {mult}% = {eff} pts/day for VSS',
+  'admin.storyteller.opsTitle': 'World Operations Table',
+  'admin.storyteller.opEnabled': 'Enabled',
+  'admin.storyteller.opWeight': 'Weight',
+  'admin.storyteller.opWeightEx': 'Selection share ~{pct}% (weight {w}/{total})',
+  'admin.storyteller.opCost': 'Point Cost',
+  'admin.storyteller.opCostEx': 'At {eff} pts/day: affordable after ~{days} days',
+  'admin.storyteller.opCountdown': 'Countdown Days',
+  'admin.storyteller.opCountdownEx':
+    '0 = activates immediately; {days} days for target faction to counter',
+  'admin.storyteller.opDuration': 'Duration (days)',
+  'admin.storyteller.opDurationEx': 'Effect lasts {days} days once activated',
+  'admin.storyteller.param.raidsCount': 'Simultaneous Raided Bases',
+  'admin.storyteller.param.raidsCountEx': 'Launches up to {n} raids across the area (ignores raid cap)',
+  'admin.storyteller.param.shipPct': 'Area Ship Count Bonus (%)',
+  'admin.storyteller.param.shipPctEx': '10-ship battle -> +{extra} ships for launching side in area',
+  'admin.storyteller.param.clashMultPct': 'VSS Area Clash Chance Mult (%)',
+  'admin.storyteller.param.clashMultPctEx': '20% clash chance -> {after}% on area frontier pairs',
+  'admin.storyteller.param.supplyDecayPct': 'Supply Decay Increase (%)',
+  'admin.storyteller.param.supplyDecayPctEx': '10/day decay -> {after}/day at blockaded base',
+  'admin.storyteller.param.incomePct': 'Base Income Change (%)',
+  'admin.storyteller.param.incomePctEx': '10,000 CR income -> {after} CR during blockade',
+  'admin.storyteller.param.radarDamagePct': 'Damage Change (Radar Jamming, %)',
+  'admin.storyteller.param.radarDamagePctEx': '1,000 DMG hit -> {after} DMG inside jammed area',
+  'admin.storyteller.param.radarCritRatePct': 'Crit Rate Change (%)',
+  'admin.storyteller.param.radarCritRatePctEx': '25% crit -> {after}% inside jammed area',
+  'admin.storyteller.param.reinforceLevelPlus': 'Ship Level Bonus (Frontline Reinforce)',
+  'admin.storyteller.param.reinforceLevelPlusEx': 'Lv.20 ship -> Lv.{after} at reinforced base',
+  'admin.storyteller.testTitle': 'Quick Operation Testing',
+  'admin.storyteller.testFactionHostile': 'Hostile',
+  'admin.storyteller.testFactionAllied': 'Allied (VSS)',
+  'admin.storyteller.spawnNowBtn': 'Spawn Operation Now',
+  'admin.storyteller.clearAllBtn': 'Clear All',
+  'admin.storyteller.spawnOk': 'Spawned {op} ({faction}).',
+  'admin.storyteller.spawnFail': 'No valid frontier target found to spawn this operation.',
+  'admin.storyteller.cleared': 'Cleared all active world operations.',
+  'admin.storyteller.activeSummary': 'Active: {active} ops · Hostile pts: {hostilePts} · VSS pts: {alliedPts}',
+  'admin.storyteller.resetDone': 'Reset Storyteller & World Operations to defaults.',
 } as const;
 
 

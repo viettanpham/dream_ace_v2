@@ -176,6 +176,12 @@ import {
   sanitizePilotRookieBoostState,
   sanitizeRookieBoostConfig,
 } from './rookieBoost';
+import {
+  cloneStorytellerConfig,
+  DEFAULT_STORYTELLER_CONFIG,
+  sanitizePilotStoryteller,
+  sanitizeStorytellerConfig,
+} from './worldOps';
 import { sanitizePriceOverrides } from './itemPrice';
 import {
   cloneCardShopConfig,
@@ -1220,6 +1226,7 @@ export function createDefaultAdminConfig(): AdminConfig {
     forceCommit: cloneForceCommitConfig(DEFAULT_FORCE_COMMIT_CONFIG),
     gearRecovery: cloneGearRecoveryConfig(DEFAULT_GEAR_RECOVERY_CONFIG),
     autoMissions: cloneAutoMissionsConfig(DEFAULT_AUTO_MISSIONS_CONFIG),
+    storyteller: cloneStorytellerConfig(DEFAULT_STORYTELLER_CONFIG),
     nationBuffs: cloneNationBuffsConfig(DEFAULT_NATION_BUFFS_CONFIG),
     capitalDefense: cloneCapitalDefenseConfig(DEFAULT_CAPITAL_DEFENSE_CONFIG),
     capitalGuardian: cloneCapitalGuardianConfig(DEFAULT_CAPITAL_GUARDIAN_CONFIG),
@@ -2557,6 +2564,7 @@ export function migrateSaveData(
     forceCommit: sanitizeForceCommitConfig(rawAdmin.forceCommit),
     gearRecovery: sanitizeGearRecoveryConfig(rawAdmin.gearRecovery),
     autoMissions: sanitizeAutoMissionsConfig(rawAdmin.autoMissions),
+    storyteller: sanitizeStorytellerConfig(rawAdmin.storyteller),
     nationBuffs: sanitizeNationBuffsConfig(rawAdmin.nationBuffs),
     capitalDefense: sanitizeCapitalDefenseConfig(rawAdmin.capitalDefense),
     capitalGuardian: sanitizeCapitalGuardianConfig(rawAdmin.capitalGuardian),
@@ -3170,6 +3178,7 @@ export function migrateSaveData(
       adminConfig.pirates
     );
     const sanitizedTradeRoutes = sanitizePilotTradeRoutes(rawPilot.tradeRoutes);
+    const sanitizedStoryteller = sanitizePilotStoryteller(rawPilot.storyteller);
 
     const sanitizedSectorSupply = sanitizeSectorSupply(rawPilot.sectorSupply);
     const sanitizedCards = sanitizeOwnedCards(rawPilot.cards);
@@ -3426,6 +3435,9 @@ export function migrateSaveData(
       pirateIncidents: sanitizedPirateIncidents,
       ...(sanitizedTradeRoutes !== undefined
         ? { tradeRoutes: sanitizedTradeRoutes }
+        : {}),
+      ...(sanitizedStoryteller !== undefined
+        ? { storyteller: sanitizedStoryteller }
         : {}),
       eventState: sanitizePilotEventState(rawPilot.eventState),
       ...(sanitizedNationFund !== undefined

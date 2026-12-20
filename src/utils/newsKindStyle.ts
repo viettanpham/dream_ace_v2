@@ -52,6 +52,7 @@ export const NEWS_KIND_STYLES: Record<WorldNewsKind, NewsKindStyle> = {
   guardian_killed: { icon: 'military_tech', tone: 'warn' },
   fleet: { icon: 'sailing', tone: 'warn' },
   trade: { icon: 'swap_horiz', tone: 'good' },
+  world_op: { icon: 'campaign', tone: 'warn' },
 };
 
 export function getLedgerAmountTrend(amount: number): NewsTrend {
@@ -180,6 +181,27 @@ export function getNewsEntryStyle(
       return { icon: base.icon, tone: 'warn' };
     }
     return base;
+  }
+
+  if (entry.kind === 'world_op') {
+    const phase = String(params.phase ?? '');
+    const faction = String(params.faction ?? 'hostile');
+    if (phase === 'counter') {
+      return {
+        icon: base.icon,
+        tone: faction === 'hostile' ? 'good' : 'warn',
+      };
+    }
+    if (phase === 'end') {
+      return { icon: base.icon, tone: 'info' };
+    }
+    if (faction === 'allied') {
+      return { icon: base.icon, tone: 'good' };
+    }
+    return {
+      icon: base.icon,
+      tone: phase === 'activate' ? 'bad' : 'warn',
+    };
   }
 
   return base;

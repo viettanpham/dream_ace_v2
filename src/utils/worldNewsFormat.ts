@@ -645,6 +645,37 @@ export function formatWorldNewsParts(
       }
       break;
     }
+    case 'world_op': {
+      const faction = params.faction === 'allied' ? 'allied' : 'hostile';
+      const nation =
+        faction === 'allied'
+          ? getAlliedNationName(undefined)
+          : (getEnemyNationName(undefined, undefined, getActiveMap()) ??
+            t('worldNews.captureFactionHostile'));
+      const kind = String(params.kind ?? 'pha_hoai');
+      const subKind = String(params.subKind ?? '');
+      const opLabel =
+        kind === 'tong_tan_cong'
+          ? t('worldNews.world_op_kind_tong_tan_cong')
+          : subKind === 'phong_toa_tiep_te'
+          ? t('worldNews.world_op_sub_phong_toa_tiep_te')
+          : subKind === 'gay_nhieu_radar'
+          ? t('worldNews.world_op_sub_gay_nhieu_radar')
+          : subKind === 'tang_vien_tien_tuyen'
+          ? t('worldNews.world_op_sub_tang_vien_tien_tuyen')
+          : t('worldNews.world_op_kind_pha_hoai');
+      const phase = String(params.phase ?? 'buy');
+      if (phase === 'activate') {
+        body = t('worldNews.world_op_activate', { nation, op: opLabel, sector });
+      } else if (phase === 'counter') {
+        body = t('worldNews.world_op_counter', { nation, op: opLabel, sector });
+      } else if (phase === 'end') {
+        body = t('worldNews.world_op_end', { nation, op: opLabel, sector });
+      } else {
+        body = t('worldNews.world_op_buy', { nation, op: opLabel, sector });
+      }
+      break;
+    }
     default:
       body = t('map.life.intelFallback', { sector, kind: entry.kind });
       break;

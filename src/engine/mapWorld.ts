@@ -1440,7 +1440,11 @@ export function applyBattleBaseConsequences(
     curBase.underAttack
   ) {
     // Successfully defended Allied base from incoming raid
-    const { raidDeadlineDay: _clearedDeadline, ...restBase } = curBase;
+    const {
+      raidDeadlineDay: _clearedDeadline,
+      raidFromWorldOp: _clearedWorldOpRaid,
+      ...restBase
+    } = curBase;
     nextBaseStates[sectorId] = {
       ...restBase,
       underAttack: false,

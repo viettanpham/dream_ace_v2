@@ -54,6 +54,8 @@ function renderMissionIcon(kind: BaseMissionKind) {
       return <Eye className={cls} />;
     case 'truy_quet':
       return <Crosshair className={cls} />;
+    case 'chong_pha_hoai':
+      return <Crosshair className="w-4 h-4 text-amber-300 shrink-0" />;
   }
 }
 
@@ -160,6 +162,16 @@ export function BaseMissionsTab({
           size,
           target,
           scoreDrop: Math.abs(PURSUIT_HOSTILE_SCORE_DELTA),
+        });
+      }
+      case 'chong_pha_hoai': {
+        const size = mission.size ?? 4;
+        const target = mission.targetId
+          ? getSectorName(lang, mission.targetId)
+          : '—';
+        return t('baseScreen.missions.effect.chong_pha_hoai', {
+          size,
+          target,
         });
       }
     }

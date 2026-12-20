@@ -18,6 +18,7 @@ import {
   sanitizeBaseLifeConfig,
 } from './baseLifeConfig';
 import { getSectorFaction, neighbours } from './frontline';
+import { resolveCounterSabotageMissionWin } from './worldOps';
 
 export const BASE_MISSION_ID_PREFIX = 'bm_' as const;
 export const DEFAULT_REWARD_CREDITS = 300;
@@ -424,6 +425,13 @@ export function applyMissionBattleWin(
       };
       nextPilot = applySecurityJump(nextPilot, targetId, 'supplyDelivered', cfg);
     }
+  } else if (matched.kind === 'chong_pha_hoai' && matched.opId) {
+    nextPilot = resolveCounterSabotageMissionWin(
+      nextPilot,
+      matched.opId,
+      currentDay,
+      cfg
+    ).pilot;
   } else if (matched.kind === 'truy_quet' && matched.targetId) {
     const targetId = matched.targetId;
     const targetBase = nextPilot.baseStates?.[targetId];

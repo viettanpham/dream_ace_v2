@@ -27,6 +27,13 @@ import {
   sanitizeNationConfig,
   sanitizeNationInitConfig,
 } from '../../engine/nationConfig';
+import {
+  cloneStorytellerConfig,
+  DEFAULT_STORYTELLER_CONFIG,
+  getPilotStorytellerState,
+  sanitizeStorytellerConfig,
+  STORYTELLER_POSTURE_POLICY_IDS,
+} from '../../engine/worldOps';
 import { useI18n } from '../../i18n';
 import type { TranslationKey } from '../../i18n/en';
 import { useGameStore } from '../../store/useGameStore';
@@ -56,6 +63,11 @@ import type {
   NationWithdrawConfig,
   NationWpExchangeConfig,
   PolicyGroup,
+  StorytellerConfig,
+  StorytellerMode,
+  WorldOpFaction,
+  WorldOpKind,
+  WorldOpRowConfig,
 } from '../../types/game';
 
 interface NationBlockProps {
@@ -4216,5 +4228,812 @@ export function NationEnemyEconomyBlock({ onFlash }: NationBlockProps) {
     </div>
   );
 }
+
+const STORYTELLER_MODES: readonly StorytellerMode[] = [
+  'deu_dan',
+  'don_dap',
+  'ngau_nhien',
+];
+
+const STORYTELLER_DOCTRINE_KEYS: readonly EnemyDoctrineReserveKey[] = [
+  'hieu_chien',
+  'phong_thu',
+  'kinh_te',
+  'can_bang',
+];
+
+export function NationStorytellerAdminBlock({ onFlash }: NationBlockProps) {
+  const { lang, t } = useI18n();
+  const adminConfig = useGameStore((s) => s.adminConfig);
+  const pilot = useGameStore((s) => s.pilot);
+  const adminUpdateConfig = useGameStore((s) => s.adminUpdateConfig);
+  const adminSpawnWorldOp = useGameStore((s) => s.adminSpawnWorldOp);
+  const adminClearWorldOps = useGameStore((s) => s.adminClearWorldOps);
+
+  const cfg = sanitizeStorytellerConfig(adminConfig.storyteller);
+  const pilotSt = getPilotStorytellerState(pilot);
+
+  const [spawnKind, setSpawnKind] = useState<WorldOpKind>('pha_hoai');
+  const [spawnFaction, setSpawnFaction] = useState<WorldOpFaction>('hostile');
+
+  const commitStoryteller = (next: StorytellerConfig, flashMsg?: string) => {
+    adminUpdateConfig({ storyteller: sanitizeStorytellerConfig(next) });
+    if (flashMsg && onFlash) onFlash(flashMsg);
+  };
+
+  const updateOpRow = (
+    opId: string,
+    updater: (row: WorldOpRowConfig) => WorldOpRowConfig
+  ) => {
+    commitStoryteller({
+      ...cfg,
+      ops: cfg.ops.map((row) => (row.id === opId ? updater(row) : row)),
+    });
+  };
+
+  const handleReset = () => {
+    commitStoryteller(
+      cloneStorytellerConfig(DEFAULT_STORYTELLER_CONFIG),
+      t('admin.storyteller.resetDone')
+    );
+  };
+
+  const handleSpawnNow = () => {
+    const res = adminSpawnWorldOp(spawnFaction, spawnKind);
+    if (onFlash) {
+      if (res.ok && res.op) {
+        const opRow = cfg.ops.find((o) => o.id === res.op!.kind);
+        const opName = opRow
+          ? lang === 'en'
+            ? opRow.nameEn
+            : opRow.nameVi
+          : res.op.kind;
+        const facName =
+          spawnFaction === 'allied'
+            ? t('admin.storyteller.testFactionAllied')
+            : t('admin.storyteller.testFactionHostile');
+        onFlash(
+          t('admin.storyteller.spawnOk', {
+            op: opName,
+            faction: facName,
+          })
+        );
+      } else {
+        onFlash(t('admin.storyteller.spawnFail'));
+      }
+    }
+  };
+
+  const handleClearAll = () => {
+    adminClearWorldOps();
+    if (onFlash) onFlash(t('admin.storyteller.cleared'));
+  };
+
+  const hieuChienMult = cfg.doctrineMult.hieu_chien ?? 125;
+  const effHieuChien = (cfg.pointsPerDay * hieuChienMult) / 100;
+  const phaHoaiRow = cfg.ops.find((o) => o.id === 'pha_hoai');
+  const phaHoaiCost = phaHoaiRow?.cost ?? 120;
+  const phaHoaiApproxDays =
+    effHieuChien > 0 ? Math.max(1, Math.round(phaHoaiCost / effHieuChien)) : 0;
+  const growth2YrMult = 1 + (cfg.growthPctPerYear / 100) * 2;
+  const growth2YrPts = cfg.pointsPerDay * growth2YrMult;
+  const totalEnabledWeight = cfg.ops
+    .filter((o) => o.enabled)
+    .reduce((acc, o) => acc + Math.max(0, o.weight), 0);
+
+  return (
+    <div
+      data-testid="admin-nation-storyteller-block"
+      className="space-y-3 min-w-0"
+    >
+      {/* Switch + live runtime summary */}
+      <div className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-2 min-w-0">
+        <label className="flex items-start gap-2.5 cursor-pointer">
+          <input
+            type="checkbox"
+            data-testid="admin-storyteller-enabled"
+            checked={cfg.enabled}
+            onChange={(e) =>
+              commitStoryteller({ ...cfg, enabled: e.target.checked })
+            }
+            className="mt-0.5 h-4 w-4 accent-teal-500 cursor-pointer shrink-0"
+          />
+          <div className="min-w-0">
+            <div className="text-xs font-semibold text-slate-100">
+              {t('admin.storyteller.enabled')}
+            </div>
+            <p className="text-[11px] text-slate-400 leading-snug">
+              {t('admin.storyteller.enabledDesc')}
+            </p>
+          </div>
+        </label>
+        <div className="text-[11px] font-mono-nums text-slate-300 pt-1 border-t border-slate-800/80">
+          {t('admin.storyteller.activeSummary', {
+            active: pilotSt.ops.length,
+            hostilePts: formatNum(pilotSt.byFaction.hostile.points, lang, 1),
+            alliedPts: formatNum(pilotSt.byFaction.allied.points, lang, 1),
+          })}
+        </div>
+      </div>
+
+      {/* Mode select with one-line meaning for each mode */}
+      <div className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-2 min-w-0">
+        <label className="block space-y-1">
+          <span className="text-[11px] font-medium text-slate-200 block">
+            {t('admin.storyteller.modeTitle')}
+          </span>
+          <select
+            data-testid="admin-storyteller-mode"
+            value={cfg.mode}
+            onChange={(e) =>
+              commitStoryteller({
+                ...cfg,
+                mode: e.target.value as StorytellerMode,
+              })
+            }
+            className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-xs text-slate-100"
+          >
+            {STORYTELLER_MODES.map((m) => (
+              <option key={m} value={m}>
+                {t(`admin.storyteller.mode.${m}` as TranslationKey)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className="space-y-1 text-[11px] leading-snug">
+          {STORYTELLER_MODES.map((m) => (
+            <div
+              key={m}
+              className={
+                cfg.mode === m
+                  ? 'text-teal-300 font-medium'
+                  : 'text-slate-400'
+              }
+            >
+              • {t(`admin.storyteller.modeMeaning.${m}` as TranslationKey)}
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Core pacing numbers */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 min-w-0">
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-200 block">
+            {t('admin.storyteller.pointsPerDay')}
+          </span>
+          <LiveNumberInput
+            testId="admin-storyteller-pointsPerDay"
+            value={cfg.pointsPerDay}
+            min={0}
+            max={MAX_ADMIN_COUNT}
+            integer={false}
+            step={0.5}
+            onCommit={(v) => commitStoryteller({ ...cfg, pointsPerDay: v })}
+          />
+          <span
+            data-testid="admin-storyteller-pointsPerDay-ex"
+            className="text-[10px] font-mono-nums text-teal-300 block leading-snug"
+          >
+            {t('admin.storyteller.pointsPerDayEx', {
+              pts: formatNum(cfg.pointsPerDay, lang, 1),
+              mult: formatNum(hieuChienMult, lang, 0),
+              eff: formatNum(effHieuChien, lang, 1),
+              cost: formatNum(phaHoaiCost, lang, 0),
+              days: formatNum(phaHoaiApproxDays, lang, 0),
+            })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-200 block">
+            {t('admin.storyteller.growthPctPerYear')}
+          </span>
+          <LiveNumberInput
+            testId="admin-storyteller-growthPctPerYear"
+            value={cfg.growthPctPerYear}
+            min={0}
+            max={MAX_ADMIN_COUNT}
+            integer={false}
+            step={1}
+            onCommit={(v) =>
+              commitStoryteller({ ...cfg, growthPctPerYear: v })
+            }
+          />
+          <span className="text-[10px] font-mono-nums text-teal-300 block leading-snug">
+            {t('admin.storyteller.growthPctPerYearEx', {
+              mult: formatNum(growth2YrMult, lang, 2),
+              eff: formatNum(growth2YrPts, lang, 1),
+            })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-200 block">
+            {t('admin.storyteller.quietDaysAfterBig')}
+          </span>
+          <LiveNumberInput
+            testId="admin-storyteller-quietDaysAfterBig"
+            value={cfg.quietDaysAfterBig}
+            min={0}
+            max={MAX_ADMIN_COUNT}
+            onCommit={(v) =>
+              commitStoryteller({ ...cfg, quietDaysAfterBig: v })
+            }
+          />
+          <span className="text-[10px] font-mono-nums text-teal-300 block leading-snug">
+            {t('admin.storyteller.quietDaysAfterBigEx', {
+              until: formatNum(10 + cfg.quietDaysAfterBig, lang, 0),
+            })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-200 block">
+            {t('admin.storyteller.quietDaysAfterSmall')}
+          </span>
+          <LiveNumberInput
+            testId="admin-storyteller-quietDaysAfterSmall"
+            value={cfg.quietDaysAfterSmall}
+            min={0}
+            max={MAX_ADMIN_COUNT}
+            onCommit={(v) =>
+              commitStoryteller({ ...cfg, quietDaysAfterSmall: v })
+            }
+          />
+          <span className="text-[10px] font-mono-nums text-teal-300 block leading-snug">
+            {t('admin.storyteller.quietDaysAfterSmallEx', {
+              until: formatNum(10 + cfg.quietDaysAfterSmall, lang, 0),
+            })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0 sm:col-span-2">
+          <span className="text-[11px] font-medium text-slate-200 block">
+            {t('admin.storyteller.maxActiveOps')}
+          </span>
+          <LiveNumberInput
+            testId="admin-storyteller-maxActiveOps"
+            value={cfg.maxActiveOps}
+            min={0}
+            max={MAX_ADMIN_COUNT}
+            onCommit={(v) => commitStoryteller({ ...cfg, maxActiveOps: v })}
+          />
+          <span className="text-[10px] font-mono-nums text-teal-300 block leading-snug">
+            {cfg.maxActiveOps === 0
+              ? t('admin.storyteller.maxActiveOpsUnlimitedEx')
+              : t('admin.storyteller.maxActiveOpsLimitedEx', {
+                  max: formatNum(cfg.maxActiveOps, lang, 0),
+                })}
+          </span>
+        </label>
+      </div>
+
+      {/* Hostile doctrine multipliers */}
+      <div className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-2 min-w-0">
+        <div className="text-xs font-semibold text-slate-100">
+          {t('admin.storyteller.doctrineMultTitle')}
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          {STORYTELLER_DOCTRINE_KEYS.map((key) => {
+            const mult = cfg.doctrineMult[key] ?? 100;
+            const eff = (cfg.pointsPerDay * mult) / 100;
+            return (
+              <label key={key} className="space-y-1 min-w-0 block">
+                <span className="text-[11px] font-medium text-slate-200 block">
+                  {t(
+                    `admin.nation.enemyEconomy.reserve.${key}` as TranslationKey
+                  )}
+                </span>
+                <LiveNumberInput
+                  testId={`admin-storyteller-doctrine-${key}`}
+                  value={mult}
+                  min={0}
+                  max={MAX_ADMIN_COUNT}
+                  onCommit={(v) =>
+                    commitStoryteller({
+                      ...cfg,
+                      doctrineMult: {
+                        ...cfg.doctrineMult,
+                        [key]: v,
+                      },
+                    })
+                  }
+                />
+                <span className="text-[10px] font-mono-nums text-rose-300 block leading-snug">
+                  {t('admin.storyteller.doctrineMultEx', {
+                    pts: formatNum(cfg.pointsPerDay, lang, 1),
+                    mult: formatNum(mult, lang, 0),
+                    eff: formatNum(eff, lang, 1),
+                  })}
+                </span>
+              </label>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* VSS posture policy multipliers */}
+      <div className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-2 min-w-0">
+        <div className="text-xs font-semibold text-slate-100">
+          {t('admin.storyteller.policyMultTitle')}
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          {STORYTELLER_POSTURE_POLICY_IDS.map((pid) => {
+            const mult = cfg.policyMult[pid] ?? 100;
+            const eff = (cfg.pointsPerDay * mult) / 100;
+            return (
+              <label key={pid} className="space-y-1 min-w-0 block">
+                <span className="text-[11px] font-medium text-slate-200 block">
+                  {t(`admin.storyteller.policy.${pid}` as TranslationKey)}
+                </span>
+                <LiveNumberInput
+                  testId={`admin-storyteller-policy-${pid}`}
+                  value={mult}
+                  min={0}
+                  max={MAX_ADMIN_COUNT}
+                  onCommit={(v) =>
+                    commitStoryteller({
+                      ...cfg,
+                      policyMult: {
+                        ...cfg.policyMult,
+                        [pid]: v,
+                      },
+                    })
+                  }
+                />
+                <span className="text-[10px] font-mono-nums text-sky-300 block leading-snug">
+                  {t('admin.storyteller.policyMultEx', {
+                    pts: formatNum(cfg.pointsPerDay, lang, 1),
+                    mult: formatNum(mult, lang, 0),
+                    eff: formatNum(eff, lang, 1),
+                  })}
+                </span>
+              </label>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* World operations table */}
+      <div className="space-y-2 min-w-0">
+        <div className="text-xs font-semibold text-slate-100">
+          {t('admin.storyteller.opsTitle')}
+        </div>
+        {cfg.ops.map((row) => {
+          const sharePct =
+            row.enabled && totalEnabledWeight > 0
+              ? (row.weight / totalEnabledWeight) * 100
+              : 0;
+          const approxDays =
+            effHieuChien > 0
+              ? Math.max(1, Math.round(row.cost / effHieuChien))
+              : 0;
+          const p = row.params ?? {};
+          return (
+            <div
+              key={row.id}
+              data-testid={`admin-storyteller-op-${row.id}`}
+              className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-2.5 min-w-0"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="inline-flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    data-testid={`admin-storyteller-op-enabled-${row.id}`}
+                    checked={row.enabled}
+                    onChange={(e) =>
+                      updateOpRow(row.id, (cur) => ({
+                        ...cur,
+                        enabled: e.target.checked,
+                      }))
+                    }
+                    className="h-4 w-4 accent-teal-500 cursor-pointer"
+                  />
+                  <span className="text-xs font-semibold text-slate-100">
+                    {lang === 'en' ? row.nameEn : row.nameVi}
+                  </span>
+                  <span className="text-[10px] font-mono text-slate-400">
+                    ({row.id})
+                  </span>
+                </label>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+                <label className="space-y-1 block min-w-0">
+                  <span className="text-[11px] font-medium text-slate-300 block">
+                    {t('admin.storyteller.opWeight')}
+                  </span>
+                  <LiveNumberInput
+                    testId={`admin-storyteller-op-weight-${row.id}`}
+                    value={row.weight}
+                    min={0}
+                    max={MAX_ADMIN_COUNT}
+                    onCommit={(v) =>
+                      updateOpRow(row.id, (cur) => ({ ...cur, weight: v }))
+                    }
+                  />
+                  <span className="text-[10px] font-mono-nums text-teal-300 block leading-snug">
+                    {t('admin.storyteller.opWeightEx', {
+                      pct: formatNum(sharePct, lang, 0),
+                      w: formatNum(row.weight, lang, 0),
+                      total: formatNum(totalEnabledWeight, lang, 0),
+                    })}
+                  </span>
+                </label>
+
+                <label className="space-y-1 block min-w-0">
+                  <span className="text-[11px] font-medium text-slate-300 block">
+                    {t('admin.storyteller.opCost')}
+                  </span>
+                  <LiveNumberInput
+                    testId={`admin-storyteller-op-cost-${row.id}`}
+                    value={row.cost}
+                    min={0}
+                    max={MAX_ADMIN_COUNT}
+                    onCommit={(v) =>
+                      updateOpRow(row.id, (cur) => ({ ...cur, cost: v }))
+                    }
+                  />
+                  <span className="text-[10px] font-mono-nums text-teal-300 block leading-snug">
+                    {t('admin.storyteller.opCostEx', {
+                      eff: formatNum(effHieuChien, lang, 1),
+                      days: formatNum(approxDays, lang, 0),
+                    })}
+                  </span>
+                </label>
+
+                <label className="space-y-1 block min-w-0">
+                  <span className="text-[11px] font-medium text-slate-300 block">
+                    {t('admin.storyteller.opCountdown')}
+                  </span>
+                  <LiveNumberInput
+                    testId={`admin-storyteller-op-countdown-${row.id}`}
+                    value={row.countdownDays}
+                    min={0}
+                    max={MAX_ADMIN_COUNT}
+                    onCommit={(v) =>
+                      updateOpRow(row.id, (cur) => ({
+                        ...cur,
+                        countdownDays: v,
+                      }))
+                    }
+                  />
+                  <span className="text-[10px] font-mono-nums text-teal-300 block leading-snug">
+                    {t('admin.storyteller.opCountdownEx', {
+                      days: formatNum(row.countdownDays, lang, 0),
+                    })}
+                  </span>
+                </label>
+
+                <label className="space-y-1 block min-w-0">
+                  <span className="text-[11px] font-medium text-slate-300 block">
+                    {t('admin.storyteller.opDuration')}
+                  </span>
+                  <LiveNumberInput
+                    testId={`admin-storyteller-op-duration-${row.id}`}
+                    value={row.durationDays}
+                    min={1}
+                    max={MAX_ADMIN_COUNT}
+                    onCommit={(v) =>
+                      updateOpRow(row.id, (cur) => ({
+                        ...cur,
+                        durationDays: v,
+                      }))
+                    }
+                  />
+                  <span className="text-[10px] font-mono-nums text-teal-300 block leading-snug">
+                    {t('admin.storyteller.opDurationEx', {
+                      days: formatNum(row.durationDays, lang, 0),
+                    })}
+                  </span>
+                </label>
+              </div>
+
+              {/* Op-specific numeric parameters */}
+              {row.id === 'tong_tan_cong' && (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 border-t border-slate-800/70">
+                  <label className="space-y-1 block min-w-0">
+                    <span className="text-[11px] font-medium text-slate-300 block">
+                      {t('admin.storyteller.param.raidsCount')}
+                    </span>
+                    <LiveNumberInput
+                      testId="admin-storyteller-param-raidsCount"
+                      value={p.raidsCount ?? 5}
+                      min={1}
+                      max={MAX_ADMIN_COUNT}
+                      onCommit={(v) =>
+                        updateOpRow(row.id, (cur) => ({
+                          ...cur,
+                          params: { ...cur.params, raidsCount: v },
+                        }))
+                      }
+                    />
+                    <span className="text-[10px] font-mono-nums text-amber-300 block leading-snug">
+                      {t('admin.storyteller.param.raidsCountEx', {
+                        n: formatNum(p.raidsCount ?? 5, lang, 0),
+                      })}
+                    </span>
+                  </label>
+
+                  <label className="space-y-1 block min-w-0">
+                    <span className="text-[11px] font-medium text-slate-300 block">
+                      {t('admin.storyteller.param.shipPct')}
+                    </span>
+                    <LiveNumberInput
+                      testId="admin-storyteller-param-shipPct"
+                      value={p.shipPct ?? 20}
+                      min={0}
+                      max={100}
+                      onCommit={(v) =>
+                        updateOpRow(row.id, (cur) => ({
+                          ...cur,
+                          params: { ...cur.params, shipPct: v },
+                        }))
+                      }
+                    />
+                    <span className="text-[10px] font-mono-nums text-amber-300 block leading-snug">
+                      {t('admin.storyteller.param.shipPctEx', {
+                        extra: formatNum(
+                          Math.round((10 * (p.shipPct ?? 20)) / 100),
+                          lang,
+                          0
+                        ),
+                      })}
+                    </span>
+                  </label>
+
+                  <label className="space-y-1 block min-w-0">
+                    <span className="text-[11px] font-medium text-slate-300 block">
+                      {t('admin.storyteller.param.clashMultPct')}
+                    </span>
+                    <LiveNumberInput
+                      testId="admin-storyteller-param-clashMultPct"
+                      value={p.clashMultPct ?? 200}
+                      min={0}
+                      max={MAX_ADMIN_COUNT}
+                      onCommit={(v) =>
+                        updateOpRow(row.id, (cur) => ({
+                          ...cur,
+                          params: { ...cur.params, clashMultPct: v },
+                        }))
+                      }
+                    />
+                    <span className="text-[10px] font-mono-nums text-amber-300 block leading-snug">
+                      {t('admin.storyteller.param.clashMultPctEx', {
+                        after: formatNum(
+                          Math.min(100, (20 * (p.clashMultPct ?? 200)) / 100),
+                          lang,
+                          0
+                        ),
+                      })}
+                    </span>
+                  </label>
+                </div>
+              )}
+
+              {row.id === 'pha_hoai' && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 pt-2 border-t border-slate-800/70">
+                  <label className="space-y-1 block min-w-0">
+                    <span className="text-[11px] font-medium text-slate-300 block">
+                      {t('admin.storyteller.param.supplyDecayPct')}
+                    </span>
+                    <LiveNumberInput
+                      testId="admin-storyteller-param-supplyDecayPct"
+                      value={p.supplyDecayPct ?? 100}
+                      min={0}
+                      max={MAX_ADMIN_COUNT}
+                      onCommit={(v) =>
+                        updateOpRow(row.id, (cur) => ({
+                          ...cur,
+                          params: { ...cur.params, supplyDecayPct: v },
+                        }))
+                      }
+                    />
+                    <span className="text-[10px] font-mono-nums text-amber-300 block leading-snug">
+                      {t('admin.storyteller.param.supplyDecayPctEx', {
+                        after: formatNum(
+                          10 * (1 + (p.supplyDecayPct ?? 100) / 100),
+                          lang,
+                          1
+                        ),
+                      })}
+                    </span>
+                  </label>
+
+                  <label className="space-y-1 block min-w-0">
+                    <span className="text-[11px] font-medium text-slate-300 block">
+                      {t('admin.storyteller.param.incomePct')}
+                    </span>
+                    <LiveNumberInput
+                      testId="admin-storyteller-param-incomePct"
+                      value={p.incomePct ?? -20}
+                      min={-100}
+                      max={100}
+                      onCommit={(v) =>
+                        updateOpRow(row.id, (cur) => ({
+                          ...cur,
+                          params: { ...cur.params, incomePct: v },
+                        }))
+                      }
+                    />
+                    <span className="text-[10px] font-mono-nums text-amber-300 block leading-snug">
+                      {t('admin.storyteller.param.incomePctEx', {
+                        after: formatNum(
+                          Math.max(
+                            0,
+                            Math.round(10000 * (1 + (p.incomePct ?? -20) / 100))
+                          ),
+                          lang,
+                          0
+                        ),
+                      })}
+                    </span>
+                  </label>
+
+                  <label className="space-y-1 block min-w-0">
+                    <span className="text-[11px] font-medium text-slate-300 block">
+                      {t('admin.storyteller.param.radarDamagePct')}
+                    </span>
+                    <LiveNumberInput
+                      testId="admin-storyteller-param-radarDamagePct"
+                      value={p.radarDamagePct ?? -10}
+                      min={-100}
+                      max={100}
+                      onCommit={(v) =>
+                        updateOpRow(row.id, (cur) => ({
+                          ...cur,
+                          params: { ...cur.params, radarDamagePct: v },
+                        }))
+                      }
+                    />
+                    <span className="text-[10px] font-mono-nums text-amber-300 block leading-snug">
+                      {t('admin.storyteller.param.radarDamagePctEx', {
+                        after: formatNum(
+                          Math.max(
+                            0,
+                            Math.round(
+                              1000 * (1 + (p.radarDamagePct ?? -10) / 100)
+                            )
+                          ),
+                          lang,
+                          0
+                        ),
+                      })}
+                    </span>
+                  </label>
+
+                  <label className="space-y-1 block min-w-0">
+                    <span className="text-[11px] font-medium text-slate-300 block">
+                      {t('admin.storyteller.param.radarCritRatePct')}
+                    </span>
+                    <LiveNumberInput
+                      testId="admin-storyteller-param-radarCritRatePct"
+                      value={p.radarCritRatePct ?? -5}
+                      min={-100}
+                      max={100}
+                      onCommit={(v) =>
+                        updateOpRow(row.id, (cur) => ({
+                          ...cur,
+                          params: { ...cur.params, radarCritRatePct: v },
+                        }))
+                      }
+                    />
+                    <span className="text-[10px] font-mono-nums text-amber-300 block leading-snug">
+                      {t('admin.storyteller.param.radarCritRatePctEx', {
+                        after: formatNum(
+                          Math.max(0, 25 + (p.radarCritRatePct ?? -5)),
+                          lang,
+                          0
+                        ),
+                      })}
+                    </span>
+                  </label>
+
+                  <label className="space-y-1 block min-w-0">
+                    <span className="text-[11px] font-medium text-slate-300 block">
+                      {t('admin.storyteller.param.reinforceLevelPlus')}
+                    </span>
+                    <LiveNumberInput
+                      testId="admin-storyteller-param-reinforceLevelPlus"
+                      value={p.reinforceLevelPlus ?? 2}
+                      min={0}
+                      max={MAX_ADMIN_COUNT}
+                      onCommit={(v) =>
+                        updateOpRow(row.id, (cur) => ({
+                          ...cur,
+                          params: { ...cur.params, reinforceLevelPlus: v },
+                        }))
+                      }
+                    />
+                    <span className="text-[10px] font-mono-nums text-amber-300 block leading-snug">
+                      {t('admin.storyteller.param.reinforceLevelPlusEx', {
+                        after: formatNum(
+                          20 + (p.reinforceLevelPlus ?? 2),
+                          lang,
+                          0
+                        ),
+                      })}
+                    </span>
+                  </label>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Testing controls */}
+      <div className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-2 min-w-0">
+        <div className="text-xs font-semibold text-slate-100">
+          {t('admin.storyteller.testTitle')}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            data-testid="admin-storyteller-spawn-faction"
+            value={spawnFaction}
+            onChange={(e) =>
+              setSpawnFaction(e.target.value as WorldOpFaction)
+            }
+            className="h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs text-slate-100"
+          >
+            <option value="hostile">
+              {t('admin.storyteller.testFactionHostile')}
+            </option>
+            <option value="allied">
+              {t('admin.storyteller.testFactionAllied')}
+            </option>
+          </select>
+
+          <select
+            data-testid="admin-storyteller-spawn-kind"
+            value={spawnKind}
+            onChange={(e) => setSpawnKind(e.target.value as WorldOpKind)}
+            className="h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs text-slate-100"
+          >
+            {cfg.ops.map((row) => (
+              <option key={row.id} value={row.id}>
+                {lang === 'en' ? row.nameEn : row.nameVi}
+              </option>
+            ))}
+          </select>
+
+          <button
+            type="button"
+            data-testid="admin-storyteller-spawn-btn"
+            onClick={handleSpawnNow}
+            className="min-h-[36px] px-3 rounded border border-teal-500/50 bg-teal-500/15 hover:bg-teal-500/25 text-teal-200 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>{t('admin.storyteller.spawnNowBtn')}</span>
+          </button>
+
+          <button
+            type="button"
+            data-testid="admin-storyteller-clear-btn"
+            onClick={handleClearAll}
+            className="min-h-[36px] px-3 rounded border border-rose-500/40 bg-rose-500/15 hover:bg-rose-500/25 text-rose-200 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>{t('admin.storyteller.clearAllBtn')}</span>
+          </button>
+        </div>
+      </div>
+
+      <div className="flex justify-end">
+        <button
+          type="button"
+          data-testid="admin-storyteller-reset"
+          onClick={handleReset}
+          className="min-h-[36px] px-3 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-xs font-medium text-slate-200 inline-flex items-center gap-1.5 cursor-pointer"
+        >
+          <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+          <span>{t('admin.nation.enemyEconomy.resetBtn')}</span>
+        </button>
+      </div>
+    </div>
+  );
+}
+
 
 

@@ -461,12 +461,15 @@ export type BaseMissionKind =
   | 'tuan_tra'
   | 'ho_tong'
   | 'trinh_sat'
-  | 'truy_quet';
+  | 'truy_quet'
+  | 'chong_pha_hoai';
 
 export interface BaseMission {
   id: string;
   kind: BaseMissionKind;
   targetId?: string;
+  /** STORY-1a: Links a `chong_pha_hoai` counter mission to its WorldOp id. */
+  opId?: string;
   expiresDay: number;
   size?: BattleSize;
   rewardCredits: number;
@@ -644,7 +647,8 @@ export type WorldNewsKind =
   | 'nation_buff'
   | 'guardian_killed'
   | 'fleet'
-  | 'trade';
+  | 'trade'
+  | 'world_op';
 
 export interface WorldNewsEntry {
   day: number;
@@ -983,6 +987,8 @@ export interface BaseRuntimeState {
   attackCountdownMonths: number; // >0 when underAttack
   attackFromSectorId: string | null;
   raidDeadlineDay?: number;
+  /** STORY-1a: Raid spawned by a WorldOp (`tong_tan_cong`) does not count toward `computeRaidCap`. */
+  raidFromWorldOp?: boolean;
   siegeShield?: number;
   siegeHp?: number;
   siegeMaxSnapshot?: {
@@ -1816,6 +1822,7 @@ export interface PilotAccount {
   formationCustomized?: boolean;
   pirateIncidents?: PirateIncident[];
   tradeRoutes?: PilotTradeRoutesState;
+  storyteller?: PilotStorytellerState;
   sectorSupply?: Record<string, number>;
   vouchers?: Record<string, number>;
   cards?: Record<string, number>;
@@ -3334,6 +3341,8 @@ export interface BattleState {
   guardianPresent?: boolean;
   /** BR-20: Runtime summary of fleet admirals present in this battle. */
   admiralContext?: BattleAdmiralContext;
+  /** STORY-1a: Active world operations affecting this battle (UI in STORY-1b). */
+  worldOps?: BattleWorldOpTag[];
   isResolving: boolean;
   summary: BattleSummary | null;
 }
@@ -3789,6 +3798,7 @@ export interface AdminConfig {
   fleets?: FleetsConfig;
   travel?: TravelConfig;
   admirals?: AdmiralsConfig;
+  storyteller?: StorytellerConfig;
   supplyLoadoutSlots?: number;
   supplyUsesPerTurn?: number;
   supplyBuffMultPct?: SupplyBuffMultPctConfig;
@@ -4285,6 +4295,84 @@ export interface PilotTradeRoutesState {
   routes: TradeRouteSnapshotEntry[];
 }
 
+export type StorytellerMode = 'deu_dan' | 'don_dap' | 'ngau_nhien';
+export type WorldOpFaction = 'hostile' | 'allied';
+export type WorldOpKind = 'tong_tan_cong' | 'pha_hoai';
+export type SabotageSubKind =
+  | 'phong_toa_tiep_te'
+  | 'gay_nhieu_radar'
+  | 'tang_vien_tien_tuyen';
+export type WorldOpSize = 'small' | 'big';
+export type WorldOpStatus = 'countdown' | 'active' | 'countered' | 'ended';
+
+export interface WorldOpRowConfig {
+  id: WorldOpKind | string;
+  nameVi: string;
+  nameEn: string;
+  enabled: boolean;
+  weight: number;
+  cost: number;
+  size: WorldOpSize;
+  countdownDays: number;
+  durationDays: number;
+  params: Record<string, number>;
+}
+
+export interface StorytellerConfig {
+  enabled: boolean;
+  mode: StorytellerMode;
+  pointsPerDay: number;
+  growthPctPerYear: number;
+  doctrineMult: Record<EnemyDoctrineReserveKey, number>;
+  policyMult: Record<string, number>;
+  quietDaysAfterBig: number;
+  quietDaysAfterSmall: number;
+  maxActiveOps: number; // 0 = no limit
+  ops: WorldOpRowConfig[];
+}
+
+export interface WorldOp {
+  id: string;
+  faction: WorldOpFaction;
+  kind: WorldOpKind | string;
+  subKind?: SabotageSubKind;
+  targetId: string;
+  areaIds: string[];
+  counterBaseId?: string;
+  missionId?: string;
+  startDay: number;
+  activeFromDay: number;
+  endDay: number;
+  status: WorldOpStatus;
+  params?: Record<string, number>;
+}
+
+export interface StorytellerFactionState {
+  points: number;
+  quietUntilDay: number;
+  ops: WorldOp[];
+  history: WorldOp[];
+}
+
+export interface PilotStorytellerState {
+  points: number;
+  quietUntilDay: number;
+  ops: WorldOp[];
+  history: WorldOp[];
+  byFaction: {
+    hostile: StorytellerFactionState;
+    allied: StorytellerFactionState;
+  };
+}
+
+export interface BattleWorldOpTag {
+  id: string;
+  kind: WorldOpKind | string;
+  subKind?: SabotageSubKind;
+  faction?: WorldOpFaction;
+}
+
+
 export interface BaseLifeConfig {
   switches: BaseLifeSwitchesConfig;
   updateEveryDays: 1 | 3;
@@ -4329,7 +4417,7 @@ export type NationInboxActionKey =
   | 'peace_truce'
   | 'spend_over_half_fund';
 
-export type NationInboxKind = 'subsidy' | 'council_policy';
+export type NationInboxKind = 'subsidy' | 'council_policy' | 'council_op';
 
 export interface NationSwitchesConfig {
   managers: boolean;

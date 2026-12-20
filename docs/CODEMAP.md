@@ -1885,3 +1885,24 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/i18n/vi.ts — TRADE-1a Vietnamese strings for Admin Trade, `'trade'` news, and `'command.fund.kind.trade'`
 - src/i18n/en.ts — TRADE-1a English strings for Admin Trade, `'trade'` news, and `'command.fund.kind.trade'`
 - src/engine/__tests__/trade1a.test.ts — TRADE-1a 5-test suite (3-hop route value, danger band halving, raid block, hostile enemy fund, disabled toggle identical income)
+- src/types/game.ts — STORY-1a `StorytellerConfig`, `WorldOpRowConfig`, `WorldOp`, `PilotStorytellerState`, `BattleWorldOpTag`, `BaseMissionKind` `'chong_pha_hoai'`, `WorldNewsKind` `'world_op'`, `NationInboxKind` `'council_op'`, `BaseRuntimeState.raidFromWorldOp`
+- src/engine/worldOps.ts — STORY-1a storyteller daily pacing (`deu_dan`/`don_dap`/`ngau_nhien`), `tong_tan_cong`/`pha_hoai` (3 sub-kinds + BR-12 auto counter mission), VSS `council_op` mirror, `getWorldOpBattleMods()`, `'world_op'` base-effect provider, `clearAllWorldOps()`
+- src/engine/baseLife.ts — STORY-1a daily `runStorytellerForDay()` pass after clashes, `'chong_pha_hoai'`/`'world_op'`/`'trade'` valid sets, `BaseMission.opId` sanitizer
+- src/engine/baseClashes.ts — STORY-1a excludes `raidFromWorldOp` from `computeRaidCap`, strips on expiry, multiplies clash chance by active allied `tong_tan_cong` `clashMultPct`
+- src/engine/baseMissions.ts — STORY-1a wires `resolveCounterSabotageMissionWin()` on `'chong_pha_hoai'` battle win in `applyMissionBattleWin()`
+- src/engine/frontline.ts — STORY-1a adds `storyteller` to `FrontlinePilotSlice` and offers `assault` on hostile sectors inside active allied `tong_tan_cong` area
+- src/engine/combatInit.ts — STORY-1a merges `getWorldOpBattleMods()` into unit eventMods, `enemyShipPct`/`allyShipPct`, BR-2 `enemyLevelPlus`/`allyLevelPlus`, and `BattleState.worldOps`
+- src/engine/mapWorld.ts — STORY-1a clears `raidFromWorldOp` alongside `raidDeadlineDay` on allied raid defense win
+- src/engine/nationInbox.ts — STORY-1a adds `'council_op'` to `VALID_INBOX_KINDS`
+- src/engine/nationConfig.ts — STORY-1a adds `'council_op'` to `NATION_INBOX_KINDS` and `deadlineDaysByKind` (3 days)
+- src/engine/migration.ts — STORY-1a defaults/sanitizes `adminConfig.storyteller` and optional `pilot.storyteller` at save v16
+- src/store/useGameStore.ts — STORY-1a adds `launchWorldOp()`, `runCounterSabotageAuto()`, `adminSpawnWorldOp()`, `adminClearWorldOps()`, and `adminUpdateConfig` `storyteller` sanitization
+- src/utils/newsKindStyle.ts — STORY-1a adds `'world_op'` icon and phase/faction tone handling
+- src/utils/worldNewsFormat.ts — STORY-1a formats `'world_op'` buy/activate/counter/end news lines
+- src/components/base/BaseMissionsTab.tsx — STORY-1a handles `'chong_pha_hoai'` in mission icon/effect switches
+- src/components/admin/NationAdminBlocks.tsx — STORY-1a `NationStorytellerAdminBlock` with switch, 3 pacing modes, live-example fields, ops table, spawn/clear/reset buttons
+- src/components/admin/adminSectionMeta.ts — STORY-1a registers `'nation-storyteller'` under `'nation-enemy'` group
+- src/components/AdminPanel.tsx — STORY-1a mounts `<AdminSection id="nation-storyteller">` ("Người kể chuyện & chiến dịch") under Quốc gia / Phe địch
+- src/i18n/vi.ts — STORY-1a Vietnamese strings for Admin storyteller, `'world_op'` news, and `'chong_pha_hoai'` mission
+- src/i18n/en.ts — STORY-1a English strings for Admin storyteller, `'world_op'` news, and `'chong_pha_hoai'` mission
+- src/engine/__tests__/story1a.test.ts — STORY-1a 5-test suite (doctrine mult + quiet block, deu_dan vs don_dap wave, tong_tan_cong raid cap bypass + area-only +20% ships, pha_hoai counter win, disabled seed parity)

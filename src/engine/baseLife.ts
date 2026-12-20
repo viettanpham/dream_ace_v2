@@ -98,6 +98,7 @@ import { processManagerTransferArrivals } from './managers';
 import { syncEnemyManagers } from './enemyFaction';
 import { sanitizeNationConfig, sanitizeNationInitConfig } from './nationConfig';
 import { expireInbox } from './nationInbox';
+import { runStorytellerForDay } from './worldOps';
 import type { RaidStrikeResult } from './mapWorld';
 
 const VALID_MISSION_KINDS: ReadonlySet<BaseMissionKind> = new Set([
@@ -105,6 +106,7 @@ const VALID_MISSION_KINDS: ReadonlySet<BaseMissionKind> = new Set([
   'ho_tong',
   'trinh_sat',
   'truy_quet',
+  'chong_pha_hoai',
 ]);
 
 const VALID_NEWS_KINDS: ReadonlySet<WorldNewsKind> = new Set([
@@ -127,6 +129,8 @@ const VALID_NEWS_KINDS: ReadonlySet<WorldNewsKind> = new Set([
   'nation_buff',
   'guardian_killed',
   'fleet',
+  'trade',
+  'world_op',
 ]);
 
 const INITIAL_OWNER_THREAT_BASELINE = 25;
@@ -251,11 +255,16 @@ function sanitizeBaseMissions(raw: unknown): BaseMission[] | undefined {
       m.rewardWp >= 0
         ? Math.round(m.rewardWp)
         : 0;
+    const opId =
+      typeof m.opId === 'string' && m.opId.trim().length > 0
+        ? m.opId.trim()
+        : undefined;
     seen.add(id);
     out.push({
       id,
       kind: m.kind as BaseMissionKind,
       ...(targetId !== undefined ? { targetId } : {}),
+      ...(opId !== undefined ? { opId } : {}),
       expiresDay,
       ...(size !== undefined ? { size } : {}),
       rewardCredits,
@@ -2318,8 +2327,15 @@ export function runLifeUpdate(
     ...(forceCommitCfg ? { forceCommit: forceCommitCfg as AdminConfig['forceCommit'] } : {}),
   };
 
-  const autoRes = tickAutoMissionsForDay(
+  const storyRes = runStorytellerForDay(
     clashRes.pilot,
+    safeDay,
+    autoAdminCfg,
+    rng
+  );
+
+  const autoRes = tickAutoMissionsForDay(
+    storyRes.pilot,
     safeDay,
     autoAdminCfg,
     rng,
@@ -2370,8 +2386,10 @@ export function runLifeUpdate(
     : postMissionPilot;
 
   const combinedDayNews =
-    clashRes.news.length > 0 || autoRes.news.length > 0
-      ? [...emittedNews, ...clashRes.news, ...autoRes.news]
+    clashRes.news.length > 0 ||
+    storyRes.news.length > 0 ||
+    autoRes.news.length > 0
+      ? [...emittedNews, ...clashRes.news, ...storyRes.news, ...autoRes.news]
       : emittedNews;
 
   return {

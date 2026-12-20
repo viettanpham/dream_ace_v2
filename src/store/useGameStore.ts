@@ -236,6 +236,13 @@ import {
   applySetPolicySlot,
   applySetPolicySlotAuto,
 } from '../engine/nationPolicies';
+import {
+  clearAllWorldOps,
+  launchWorldOpForFaction,
+  runCounterSabotageAutoNow,
+  sanitizeStorytellerConfig,
+  type LaunchWorldOpResult,
+} from '../engine/worldOps';
 import { applyPostBattleGarrisonConsequences } from '../engine/chiVien';
 import {
   FORCE_COMMIT_GROUPS,
@@ -639,6 +646,9 @@ import type {
   TacticsRule,
   ValueCardShopListing,
   VoucherShopListing,
+  WorldOpFaction,
+  WorldOpKind,
+  SabotageSubKind,
   WpMarketOffer,
 } from '../types/game';
 import {
@@ -989,6 +999,20 @@ interface GameStoreState {
     slot: number,
     group?: PolicyGroup
   ) => PolicyActionResult;
+  launchWorldOp: (
+    kind: WorldOpKind | string,
+    targetId?: string | null
+  ) => LaunchWorldOpResult;
+  runCounterSabotageAuto: (
+    opId: string
+  ) => { ok: boolean; won: boolean };
+  adminSpawnWorldOp: (
+    faction: WorldOpFaction,
+    kind: WorldOpKind | string,
+    targetId?: string | null,
+    subKind?: SabotageSubKind
+  ) => LaunchWorldOpResult;
+  adminClearWorldOps: () => void;
 
   // 3-Row Squad Formation actions
   moveSquadUnitRow: (
@@ -5150,6 +5174,121 @@ export const useGameStore = create<GameStoreState>()(
           return { ok: true };
         }
         return { ok: false, reason: res.reason };
+      },
+
+      launchWorldOp: (kind, targetId) => {
+        const state = get();
+        const worldDay = Math.floor(state.pilot.worldClock.worldDay);
+        const res = launchWorldOpForFaction(
+          state.pilot,
+          'allied',
+          kind,
+          targetId ?? null,
+          worldDay,
+          state.adminConfig
+        );
+        if (res.ok) {
+          soundFx.playConfirm();
+          const newsCap = Math.max(
+            0,
+            Math.floor(sanitizeBaseLifeConfig(state.adminConfig.baseLife).newsSize)
+          );
+          const combinedNews = [
+            ...(res.pilot.worldNews ?? []),
+            ...res.news,
+          ];
+          const pilotWithNews: PilotAccount = {
+            ...res.pilot,
+            worldNews:
+              newsCap === 0
+                ? []
+                : combinedNews.length > newsCap
+                ? combinedNews.slice(combinedNews.length - newsCap)
+                : combinedNews,
+          };
+          const nextPilot = refreshBaseEffects(pilotWithNews, state.adminConfig);
+          set({ pilot: nextPilot, hasSaveData: true });
+          return { ...res, pilot: nextPilot };
+        }
+        return res;
+      },
+
+      runCounterSabotageAuto: (opId) => {
+        const state = get();
+        const worldDay = Math.floor(state.pilot.worldClock.worldDay);
+        const res = runCounterSabotageAutoNow(
+          state.pilot,
+          opId,
+          worldDay,
+          state.adminConfig
+        );
+        if (res.ok) {
+          const newsCap = Math.max(
+            0,
+            Math.floor(sanitizeBaseLifeConfig(state.adminConfig.baseLife).newsSize)
+          );
+          const combinedNews = [
+            ...(res.pilot.worldNews ?? []),
+            ...(res.news ? [res.news] : []),
+          ];
+          const pilotWithNews: PilotAccount = {
+            ...res.pilot,
+            worldNews:
+              newsCap === 0
+                ? []
+                : combinedNews.length > newsCap
+                ? combinedNews.slice(combinedNews.length - newsCap)
+                : combinedNews,
+          };
+          const nextPilot = refreshBaseEffects(pilotWithNews, state.adminConfig);
+          set({ pilot: nextPilot, hasSaveData: true });
+        }
+        return { ok: res.ok, won: res.won };
+      },
+
+      adminSpawnWorldOp: (faction, kind, targetId, subKind) => {
+        const state = get();
+        const worldDay = Math.floor(state.pilot.worldClock.worldDay);
+        const res = launchWorldOpForFaction(
+          state.pilot,
+          faction,
+          kind,
+          targetId ?? null,
+          worldDay,
+          state.adminConfig,
+          Math.random,
+          { free: true, skipQuietCheck: true, subKind }
+        );
+        if (res.ok) {
+          const newsCap = Math.max(
+            0,
+            Math.floor(sanitizeBaseLifeConfig(state.adminConfig.baseLife).newsSize)
+          );
+          const combinedNews = [
+            ...(res.pilot.worldNews ?? []),
+            ...res.news,
+          ];
+          const pilotWithNews: PilotAccount = {
+            ...res.pilot,
+            worldNews:
+              newsCap === 0
+                ? []
+                : combinedNews.length > newsCap
+                ? combinedNews.slice(combinedNews.length - newsCap)
+                : combinedNews,
+          };
+          const nextPilot = refreshBaseEffects(pilotWithNews, state.adminConfig);
+          set({ pilot: nextPilot, hasSaveData: true });
+          return { ...res, pilot: nextPilot };
+        }
+        return res;
+      },
+
+      adminClearWorldOps: () => {
+        const state = get();
+        const cleared = clearAllWorldOps(state.pilot);
+        const nextPilot = refreshBaseEffects(cleared, state.adminConfig);
+        set({ pilot: nextPilot, hasSaveData: true });
       },
 
       repairBaseHp: (sectorId) => {
@@ -10783,6 +10922,11 @@ export const useGameStore = create<GameStoreState>()(
               patch.nation !== undefined
                 ? patch.nation
                 : state.adminConfig.nation
+            ),
+            storyteller: sanitizeStorytellerConfig(
+              patch.storyteller !== undefined
+                ? patch.storyteller
+                : state.adminConfig.storyteller
             ),
             switchesOnV1:
               typeof patch.switchesOnV1 === 'boolean'

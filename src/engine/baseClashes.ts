@@ -523,7 +523,11 @@ export function resolveClashesForDay(
     const pAllyWin = powerAlly / (powerAlly + powerEnemy);
     const allyWon = rng() < pAllyWin;
 
-    const { raidDeadlineDay: _expiredDeadline, ...restBase } = cur;
+    const {
+      raidDeadlineDay: _expiredDeadline,
+      raidFromWorldOp: _expiredWorldOp,
+      ...restBase
+    } = cur;
     const updatedBase: BaseRuntimeState = {
       ...restBase,
       underAttack: false,
@@ -815,7 +819,7 @@ export function resolveClashesForDay(
     const raidCap = computeRaidCap(pairs.length, cfg);
     const raidMinScore = getBandMinScore(cfg.clashes.raidBandKey, cfg);
     let activeRaids = Object.values(nextBaseStates).filter(
-      (b) => b.faction === 'allied' && b.underAttack
+      (b) => b.faction === 'allied' && b.underAttack && !b.raidFromWorldOp
     ).length;
     let incomingToastEmitted = false;
 
@@ -856,7 +860,25 @@ export function resolveClashesForDay(
       );
       const raidChancePct =
         alliedExtra.raidChancePct + hostileExtra.raidChancePct;
-      const chancePct = computeClashChancePct(currentTension, cfg, raidChancePct);
+      let chancePct = computeClashChancePct(currentTension, cfg, raidChancePct);
+      const alliedOps = pilot.storyteller?.byFaction?.allied?.ops;
+      if (chancePct > 0 && Array.isArray(alliedOps) && alliedOps.length > 0) {
+        let clashMult = 1;
+        for (const op of alliedOps) {
+          if (
+            op.status === 'active' &&
+            op.kind === 'tong_tan_cong' &&
+            Array.isArray(op.areaIds) &&
+            op.areaIds.includes(pair.hostileId)
+          ) {
+            const pct = op.params?.clashMultPct ?? 200;
+            clashMult = Math.max(clashMult, Math.max(1, pct / 100));
+          }
+        }
+        if (clashMult > 1) {
+          chancePct = clamp(chancePct * clashMult, 0, 100);
+        }
+      }
       if (chancePct <= 0) continue;
       if (rng() * 100 >= chancePct) continue;
 

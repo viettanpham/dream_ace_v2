@@ -5276,12 +5276,15 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'baseScreen.missions.kind.ho_tong': 'Hộ tống tiếp tế',
   'baseScreen.missions.kind.trinh_sat': 'Trinh sát',
   'baseScreen.missions.kind.truy_quet': 'Truy quét',
+  'baseScreen.missions.kind.chong_pha_hoai': 'Chống phá hoại',
   'baseScreen.missions.effect.tuan_tra': 'Trận {size} vs {size} · An ninh {jump}',
   'baseScreen.missions.effect.ho_tong': 'Chở +{amount} tiếp tế đến {target}',
   'baseScreen.missions.effect.trinh_sat':
     'Tốn {cost} CR từ quỹ căn cứ · lộ thông tin hàng xóm {days} ngày',
   'baseScreen.missions.effect.truy_quet':
     'Trận {size} vs {size} vs {target} · điểm địch −{scoreDrop}, đồn trú địch −1',
+  'baseScreen.missions.effect.chong_pha_hoai':
+    'Trận {size} vs {size} đánh chặn chiến dịch phá hoại tại {target}',
   'baseScreen.missions.reward': 'Thưởng {credits} CR + {wp} WP',
   'baseScreen.missions.expires': 'Hết hạn sau {duration}',
   'baseScreen.missions.deployBtn': 'Xuất kích',
@@ -7900,6 +7903,15 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'worldNews.trade_hostile': '[{nation}] Giao thương: {routes} tuyến, +{credits} CR',
   'worldNews.trade_hostile_blocked':
     '[{nation}] Giao thương: {routes} tuyến, +{credits} CR ({blocked} bị chặn)',
+  'worldNews.world_op_kind_tong_tan_cong': 'Tổng tấn công',
+  'worldNews.world_op_kind_pha_hoai': 'Phá hoại',
+  'worldNews.world_op_sub_phong_toa_tiep_te': 'Phá hoại (Phong tỏa tiếp tế)',
+  'worldNews.world_op_sub_gay_nhieu_radar': 'Phá hoại (Gây nhiễu radar)',
+  'worldNews.world_op_sub_tang_vien_tien_tuyen': 'Phá hoại (Tăng viện tiền tuyến)',
+  'worldNews.world_op_buy': '[{nation}] Khởi động chiến dịch {op} nhắm vào {sector}',
+  'worldNews.world_op_activate': '[{nation}] Chiến dịch {op} đã kích hoạt tại {sector}',
+  'worldNews.world_op_counter': 'Chiến dịch {op} của {nation} tại {sector} đã bị đánh chặn',
+  'worldNews.world_op_end': '[{nation}] Chiến dịch {op} tại {sector} đã kết thúc',
   'worldNews.nationBuff_change': '[{nation}] {buff} R{from} → R{to}',
   'admin.campaignSection.nationBuffs.title': 'Buff quốc gia (BR-15)',
   'admin.campaignSection.nationBuffs.desc':
@@ -8431,6 +8443,83 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.nation.enemyEconomy.marchDaysEx':
     'Căn cứ cách Thủ đô 2 bước: GEAR tuyển mới đến sau {days} ngày (Thủ đô sẵn sàng ngay)',
   'admin.nation.enemyEconomy.resetBtn': 'Đặt lại mặc định',
+  'admin.nationSection.storyteller.title': 'Người kể chuyện & chiến dịch',
+  'admin.nationSection.storyteller.desc':
+    'Điểm chiến dịch, 3 nhịp tung đòn và bảng chiến dịch thế giới (Tổng tấn công, Phá hoại) cho cả 2 phe.',
+  'admin.storyteller.enabled': 'Bật Người kể chuyện & chiến dịch thế giới',
+  'admin.storyteller.enabledDesc':
+    'Khi tắt, hệ thống không tích điểm, không tạo chiến dịch và không làm thay đổi hạt giống thế giới.',
+  'admin.storyteller.modeTitle': 'Nhịp chiến dịch',
+  'admin.storyteller.mode.deu_dan': 'Đều đặn',
+  'admin.storyteller.mode.don_dap': 'Dồn dập',
+  'admin.storyteller.mode.ngau_nhien': 'Ngẫu nhiên',
+  'admin.storyteller.modeMeaning.deu_dan': 'Đều đặn: mua từng chiến dịch khi đủ điểm',
+  'admin.storyteller.modeMeaning.don_dap': 'Dồn dập: tích điểm rồi tung một đợt',
+  'admin.storyteller.modeMeaning.ngau_nhien': 'Ngẫu nhiên: mỗi ngày 30% thử mua',
+  'admin.storyteller.pointsPerDay': 'Điểm chiến dịch / ngày',
+  'admin.storyteller.pointsPerDayEx':
+    '{pts} điểm/ngày x Hiếu chiến {mult}% = {eff}/ngày: Phá hoại ({cost}) ~{days} ngày một lần',
+  'admin.storyteller.growthPctPerYear': 'Tăng trưởng điểm / năm (%)',
+  'admin.storyteller.growthPctPerYearEx':
+    'Sau 2 năm: hệ số tốc độ x{mult} ({eff} điểm/ngày trước học thuyết)',
+  'admin.storyteller.quietDaysAfterBig': 'Ngày yên lặng sau chiến dịch lớn',
+  'admin.storyteller.quietDaysAfterBigEx':
+    'Sau Tổng tấn công ở ngày 10: tạm nghỉ mua tới ngày {until}',
+  'admin.storyteller.quietDaysAfterSmall': 'Ngày yên lặng sau chiến dịch nhỏ',
+  'admin.storyteller.quietDaysAfterSmallEx':
+    'Sau Phá hoại ở ngày 10: tạm nghỉ mua tới ngày {until}',
+  'admin.storyteller.maxActiveOps': 'Tối đa chiến dịch đang chạy / phe (0 = không giới hạn)',
+  'admin.storyteller.maxActiveOpsUnlimitedEx':
+    '0 = không giới hạn số chiến dịch chạy cùng lúc',
+  'admin.storyteller.maxActiveOpsLimitedEx':
+    'Mỗi phe có tối đa {max} chiến dịch đang đếm ngược/kích hoạt cùng lúc',
+  'admin.storyteller.doctrineMultTitle': 'Hệ số điểm theo học thuyết lãnh đạo địch (%)',
+  'admin.storyteller.doctrineMultEx':
+    '{pts} điểm/ngày x {mult}% = {eff} điểm/ngày',
+  'admin.storyteller.policyMultTitle': 'Hệ số điểm theo chính sách Thế trận VSS (%)',
+  'admin.storyteller.policy.tong_tien_cong': 'Tổng tiến công',
+  'admin.storyteller.policy.phong_thu_chieu_sau': 'Phòng thủ chiều sâu',
+  'admin.storyteller.policy.canh_gioi_bien_phong': 'Cảnh giới biên phòng',
+  'admin.storyteller.policy.phat_trien_hoa_binh': 'Phát triển hòa bình',
+  'admin.storyteller.policyMultEx':
+    '{pts} điểm/ngày x {mult}% = {eff} điểm/ngày cho VSS',
+  'admin.storyteller.opsTitle': 'Bảng chiến dịch thế giới',
+  'admin.storyteller.opEnabled': 'Bật',
+  'admin.storyteller.opWeight': 'Trọng số',
+  'admin.storyteller.opWeightEx': 'Tỷ lệ chọn ~{pct}% (trọng số {w}/{total})',
+  'admin.storyteller.opCost': 'Chi phí điểm',
+  'admin.storyteller.opCostEx': 'Với {eff} điểm/ngày: tích đủ sau ~{days} ngày',
+  'admin.storyteller.opCountdown': 'Ngày đếm ngược',
+  'admin.storyteller.opCountdownEx':
+    '0 = kích hoạt ngay; {days} ngày cho phe bị nhắm đánh chặn trước khi kích hoạt',
+  'admin.storyteller.opDuration': 'Thời lượng (ngày)',
+  'admin.storyteller.opDurationEx': 'Hiệu lực kéo dài {days} ngày kể từ khi kích hoạt',
+  'admin.storyteller.param.raidsCount': 'Số căn cứ bị đột kích cùng lúc',
+  'admin.storyteller.param.raidsCountEx': 'Mở đồng loạt tới {n} cuộc đột kích trong khu vực (vượt trần đột kích)',
+  'admin.storyteller.param.shipPct': 'Tăng số tàu trong khu vực (%)',
+  'admin.storyteller.param.shipPctEx': 'Trận 10 tàu -> +{extra} tàu phe phát động trong khu vực',
+  'admin.storyteller.param.clashMultPct': 'Hệ số xác suất giao tranh VSS (%)',
+  'admin.storyteller.param.clashMultPctEx': 'Xác suất 20% -> {after}% trên các cặp biên giới trong khu vực',
+  'admin.storyteller.param.supplyDecayPct': 'Tăng tiêu hao tiếp tế (%)',
+  'admin.storyteller.param.supplyDecayPctEx': 'Tiêu hao 10/ngày -> {after}/ngày tại căn cứ bị phong tỏa',
+  'admin.storyteller.param.incomePct': 'Thay đổi thu nhập căn cứ (%)',
+  'admin.storyteller.param.incomePctEx': 'Thu 10.000 CR -> {after} CR trong thời gian phong tỏa',
+  'admin.storyteller.param.radarDamagePct': 'Thay đổi sát thương (Gây nhiễu radar, %)',
+  'admin.storyteller.param.radarDamagePctEx': 'Đòn 1.000 ST -> {after} ST trong khu vực bị nhiễu',
+  'admin.storyteller.param.radarCritRatePct': 'Thay đổi tỷ lệ chí mạng (%)',
+  'admin.storyteller.param.radarCritRatePctEx': 'Chí mạng 25% -> {after}% trong khu vực bị nhiễu',
+  'admin.storyteller.param.reinforceLevelPlus': 'Cộng cấp tàu (Tăng viện tiền tuyến)',
+  'admin.storyteller.param.reinforceLevelPlusEx': 'Tàu cấp 20 -> cấp {after} tại căn cứ được tăng viện',
+  'admin.storyteller.testTitle': 'Thử nghiệm nhanh chiến dịch',
+  'admin.storyteller.testFactionHostile': 'Phe địch',
+  'admin.storyteller.testFactionAllied': 'Phe ta (VSS)',
+  'admin.storyteller.spawnNowBtn': 'Tạo chiến dịch ngay',
+  'admin.storyteller.clearAllBtn': 'Xóa hết',
+  'admin.storyteller.spawnOk': 'Đã tạo chiến dịch {op} ({faction}).',
+  'admin.storyteller.spawnFail': 'Không tìm thấy mục tiêu biên giới hợp lệ để tạo chiến dịch.',
+  'admin.storyteller.cleared': 'Đã xóa toàn bộ chiến dịch đang chạy.',
+  'admin.storyteller.activeSummary': 'Đang chạy: {active} chiến dịch · Điểm địch: {hostilePts} · Điểm VSS: {alliedPts}',
+  'admin.storyteller.resetDone': 'Đã khôi phục mặc định Người kể chuyện & chiến dịch.',
 };
 
 

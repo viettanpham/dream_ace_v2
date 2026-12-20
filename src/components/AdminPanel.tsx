@@ -83,6 +83,7 @@ import {
   NationManagerEffectsBlock,
   NationPoliciesBlock,
   NationRiskBlock,
+  NationStorytellerAdminBlock,
   NationSwitchesBlock,
   NationWithdrawBlock,
   NationWpExchangeBlock,
@@ -6482,6 +6483,14 @@ export function AdminPanel() {
                   description={t('admin.nationSection.intelMerchant.desc')}
                 >
                   <NationIntelMerchantAdminBlock onFlash={flash} />
+                </AdminSection>
+
+                <AdminSection
+                  id="nation-storyteller"
+                  title={t('admin.nationSection.storyteller.title')}
+                  description={t('admin.nationSection.storyteller.desc')}
+                >
+                  <NationStorytellerAdminBlock onFlash={flash} />
                 </AdminSection>
               </AdminGroup>
 

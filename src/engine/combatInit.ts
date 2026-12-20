@@ -128,6 +128,7 @@ import {
   isBattleKindInEnemyFloor,
   sanitizeWorldLevelConfig,
 } from './worldLevel';
+import { getWorldOpBattleMods } from './worldOps';
 import { applyPrestageBuffs, sanitizePrestageConfig } from './prestage';
 import { applyPilotBuffsToPassives, getGearPassiveBonuses } from './skills';
 import { generateNpcAllocations } from './stats';
@@ -324,6 +325,32 @@ function mergeNationBuffsIntoEventMods(
   };
 }
 
+function mergeWorldOpIntoEventMods(
+  baseMods: BattleUnitEventModifiers | undefined,
+  bonus: BattleUnitEventModifiers
+): BattleUnitEventModifiers | undefined {
+  if (
+    bonus.damagePct === 0 &&
+    bonus.defPct === 0 &&
+    bonus.hpPct === 0 &&
+    bonus.shieldPct === 0 &&
+    bonus.spRegenPct === 0 &&
+    bonus.critRatePct === 0
+  ) {
+    return baseMods;
+  }
+  const prev = baseMods ?? ZERO_BATTLE_UNIT_EVENT_MODIFIERS;
+  return {
+    ...prev,
+    damagePct: prev.damagePct + bonus.damagePct,
+    defPct: prev.defPct + bonus.defPct,
+    hpPct: prev.hpPct + bonus.hpPct,
+    shieldPct: prev.shieldPct + bonus.shieldPct,
+    spRegenPct: prev.spRegenPct + bonus.spRegenPct,
+    critRatePct: prev.critRatePct + bonus.critRatePct,
+  };
+}
+
 function mergeBaseBuffsIntoEventMods(
   baseMods: BattleUnitEventModifiers | undefined,
   buffMods: BattleBaseBuffMods | null,
@@ -508,13 +535,14 @@ export function createInitialBattleState(
       nationBuffsCfg: adminConfig?.nationBuffs,
     }
   );
-  const playerEventMods = mergeNationBuffsIntoEventMods(
-    allyBaseEventMods,
-    playerNationBuffBonus
+  const worldOpMods = getWorldOpBattleMods(pilot, sector.id);
+  const playerEventMods = mergeWorldOpIntoEventMods(
+    mergeNationBuffsIntoEventMods(allyBaseEventMods, playerNationBuffBonus),
+    worldOpMods.ally
   );
-  const allyEventMods = mergeNationBuffsIntoEventMods(
-    allyBaseEventMods,
-    allySideNationBuffBonus
+  const allyEventMods = mergeWorldOpIntoEventMods(
+    mergeNationBuffsIntoEventMods(allyBaseEventMods, allySideNationBuffBonus),
+    worldOpMods.ally
   );
   const enemyBaseEventMods = mergeCapitalDefenseIntoEventMods(
     mergePolicyIntoEventMods(
@@ -528,13 +556,13 @@ export function createInitialBattleState(
     capitalDefense,
     'enemy'
   );
-  const enemyEventMods = mergeNationBuffsIntoEventMods(
-    enemyBaseEventMods,
-    enemyNationBuffBonus
+  const enemyEventMods = mergeWorldOpIntoEventMods(
+    mergeNationBuffsIntoEventMods(enemyBaseEventMods, enemyNationBuffBonus),
+    worldOpMods.enemy
   );
-  const enemyGuardianEventMods = mergeNationBuffsIntoEventMods(
-    enemyBaseEventMods,
-    enemyGuardianNationBuffBonus
+  const enemyGuardianEventMods = mergeWorldOpIntoEventMods(
+    mergeNationBuffsIntoEventMods(enemyBaseEventMods, enemyGuardianNationBuffBonus),
+    worldOpMods.enemy
   );
   const formationConfig = sanitizeFormationConfig(
     (adminConfig?.formation ?? adminConfig) as Record<string, unknown> | undefined
@@ -639,6 +667,7 @@ export function createInitialBattleState(
     resolvedKind === 'patrol' ||
     (resolvedKind === 'event' && isPirateIncidentId(sourceId));
   let bandEnemyGearPlus = 0;
+  let worldOpEnemyShipApplied = false;
   if (
     explicitOverride === null &&
     isSecurityBandBattle &&
@@ -670,7 +699,10 @@ export function createInitialBattleState(
       Math.min(battleCeiling, allySize + safeBandAllyShips)
     ) as BattleSize;
     const bandEnemyShipPct =
-      bandRes.band.enemyShipPct + sectorLifeMods.enemyShipPct;
+      bandRes.band.enemyShipPct +
+      sectorLifeMods.enemyShipPct +
+      worldOpMods.enemyShipPct;
+    worldOpEnemyShipApplied = true;
     if (bandEnemyShipPct !== 0) {
       enemySize = applyEnemyCountBonus(
         enemySize,
@@ -683,6 +715,28 @@ export function createInitialBattleState(
       baseLifeCfg.security.bands.length > 0 &&
       bandRes.index === baseLifeCfg.security.bands.length - 1;
     bandEnemyGearPlus = isMostDangerousBand ? 1 : 0;
+  }
+
+  // STORY-1a: World-op ship count bonuses (additive hook on enemyShipPct / allyShipPct)
+  if (
+    explicitOverride === null &&
+    !worldOpEnemyShipApplied &&
+    worldOpMods.enemyShipPct !== 0
+  ) {
+    enemySize = applyEnemyCountBonus(
+      enemySize,
+      worldOpMods.enemyShipPct,
+      battleCeiling,
+      true
+    ) as BattleSize;
+  }
+  if (explicitOverride === null && worldOpMods.allyShipPct !== 0) {
+    allySize = applyEnemyCountBonus(
+      allySize,
+      worldOpMods.allyShipPct,
+      battleCeiling,
+      true
+    ) as BattleSize;
   }
 
   // BR-5 ITEM 4: Hậu thuẫn grants +floor(rank/3) ships to the holder side size (clamped to battleCeiling)
@@ -982,7 +1036,7 @@ export function createInitialBattleState(
       : Math.floor(rng() * 5) - 2;
     const allyLevel = Math.min(
       maxLvCap,
-      Math.max(1, activeGear.level + levelJitter)
+      Math.max(1, activeGear.level + levelJitter + worldOpMods.allyLevelPlus)
     );
     const allyNpcBuffs = rollNpcBuffCards(
       rng,
@@ -1662,9 +1716,11 @@ export function createInitialBattleState(
           rng
         );
       }
-      effectiveLevelOffset = bossRolledOffset + holderMkOffset;
+      effectiveLevelOffset =
+        bossRolledOffset + holderMkOffset + worldOpMods.enemyLevelPlus;
     } else {
-      effectiveLevelOffset = normalRolledOffset + holderMkOffset;
+      effectiveLevelOffset =
+        normalRolledOffset + holderMkOffset + worldOpMods.enemyLevelPlus;
     }
     const unitJitter = isBoss
       ? 0
@@ -2294,6 +2350,7 @@ export function createInitialBattleState(
     battleAdmiralPlan.context.enemyFleetIds.length > 0
       ? { admiralContext: battleAdmiralPlan.context }
       : {}),
+    ...(worldOpMods.worldOps.length > 0 ? { worldOps: worldOpMods.worldOps } : {}),
     isResolving: false,
     summary: null,
   };

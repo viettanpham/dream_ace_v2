@@ -29,6 +29,7 @@ import { DEFAULT_NATION_CONFIG, sanitizeNationConfig } from './nationConfig';
 const VALID_INBOX_KINDS: ReadonlySet<NationInboxKind> = new Set([
   'subsidy',
   'council_policy',
+  'council_op',
 ]);
 
 const VALID_INBOX_ACTIONS: ReadonlySet<NationInboxActionKey> = new Set(
