@@ -36,7 +36,8 @@ function makeCfg(): BaseLifeConfig {
       emergencySiegeHpPct: 50,
       emergencyReserveMonths: 1,
       emergencyCooldownDays: 5,
-      overrideMinDays: 15,
+      overrideMinDays: 1,
+      holdDaysMigrated: true,
     },
     aid: {
       enabled: true,

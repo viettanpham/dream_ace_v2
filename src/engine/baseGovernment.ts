@@ -2,6 +2,7 @@ import { getMapNodeById, getMapNodes } from '../data/maps';
 import type {
   BaseGovEmergencyReason,
   BaseGovManualPolicyId,
+  BaseGovPolicyChangeReason,
   BaseGovPolicyId,
   BaseGovPolicySource,
   BaseLifeAutoBuildAidConfig,
@@ -114,30 +115,27 @@ export interface GovernmentStatus {
   manualPolicy: BaseGovManualPolicyId | null;
   manualUntilDay: number | null;
   emergencyReason: BaseGovEmergencyReason | null;
+  policyChangedBy: 'commander' | 'government';
+  policyChangedReason?: BaseGovPolicyChangeReason;
 }
 
 /**
- * Computes the first world month start (`k * daysPerMonth`) that is at least
- * `overrideMinDays` away from `day` (and strictly greater than `day`).
+ * Computes when a commander manual override expires using `holdDays` semantics:
+ * `untilDay = day + holdDays` (no month-start rounding).
  */
 export function computeManualOverrideUntilDay(
   day: number,
-  daysPerMonth = 30,
-  overrideMinDays = 15
+  _daysPerMonth = 30,
+  holdDays = 1
 ): number {
   const safeDay = Math.max(0, Math.floor(day));
-  const dpm =
-    typeof daysPerMonth === 'number' && Number.isFinite(daysPerMonth) && daysPerMonth >= 1
-      ? Math.floor(daysPerMonth)
-      : 30;
-  const minDays =
-    typeof overrideMinDays === 'number' &&
-    Number.isFinite(overrideMinDays) &&
-    overrideMinDays >= 0
-      ? Math.floor(overrideMinDays)
-      : 15;
-  const target = Math.max(safeDay + 1, safeDay + minDays);
-  return Math.ceil(target / dpm) * dpm;
+  const safeHold =
+    typeof holdDays === 'number' &&
+    Number.isFinite(holdDays) &&
+    holdDays >= 0
+      ? Math.floor(holdDays)
+      : 1;
+  return safeDay + safeHold;
 }
 
 /**
@@ -1193,6 +1191,19 @@ export function runBaseGovernment(
         liveReason === null &&
         nextEmergencyUntilDay === undefined;
 
+      // AUTO-BUILD-1c ITEM 0(c): When government enters or leaves emergency,
+      // clear any manual policy choice so it never returns to the commander's old choice.
+      // Preserve manual.autoBuildOff so paused bases resume being paused after emergency.
+      if (
+        isAllied &&
+        (justEnteredEmergency || emergencyEndedNow) &&
+        migratedManual &&
+        migratedManual.policy !== undefined
+      ) {
+        migratedManual = undefined;
+        govMutated = true;
+      }
+
       if (
         !dueByCadence &&
         !justEnteredEmergency &&
@@ -1248,6 +1259,10 @@ export function runBaseGovernment(
       }
 
       const eff = getEffectivePolicy(working, node.id, safeDay, cfg, ctx);
+      let nextChangedBy: 'commander' | 'government' | undefined =
+        prevGov?.policyChangedBy;
+      let nextChangedReason: BaseGovPolicyChangeReason | undefined =
+        prevGov?.policyChangedReason;
 
       if (isAllied) {
         const enteringEmergency =
@@ -1256,13 +1271,8 @@ export function runBaseGovernment(
           prevSource === 'emergency' && eff.source !== 'emergency';
 
         if (enteringEmergency) {
-          const activeManual =
-            migratedManual && safeDay < migratedManual.untilDay
-              ? migratedManual
-              : undefined;
-          const manualChoice = activeManual
-            ? (activeManual.policy ?? 'auto_off')
-            : '';
+          nextChangedBy = 'government';
+          nextChangedReason = eff.emergencyReason ?? 'attack';
           emittedNews.push({
             day: safeDay,
             kind: 'building',
@@ -1271,49 +1281,24 @@ export function runBaseGovernment(
               type: 'gov_policy',
               event: 'enter_emergency',
               reason: eff.emergencyReason ?? 'attack',
-              ...(manualChoice ? { manualPolicy: manualChoice } : {}),
             },
           });
         } else if (leavingEmergency) {
-          if (eff.source === 'commander') {
-            const activeManual =
-              migratedManual && safeDay < migratedManual.untilDay
-                ? migratedManual
-                : undefined;
-            emittedNews.push({
-              day: safeDay,
-              kind: 'building',
-              sectorId: node.id,
-              params: {
-                type: 'gov_policy',
-                event: 'leave_emergency_commander',
-                policy: activeManual?.policy ?? eff.policy,
-              },
-            });
-          } else if (manualJustExpired) {
-            emittedNews.push({
-              day: safeDay,
-              kind: 'building',
-              sectorId: node.id,
-              params: {
-                type: 'gov_policy',
-                event: 'manual_expired',
-                policy: eff.policy,
-              },
-            });
-          } else {
-            emittedNews.push({
-              day: safeDay,
-              kind: 'building',
-              sectorId: node.id,
-              params: {
-                type: 'gov_policy',
-                event: 'leave_emergency_auto',
-                policy: eff.policy,
-              },
-            });
-          }
+          nextChangedBy = 'government';
+          nextChangedReason = prevGov?.emergencyReason ?? 'situation';
+          emittedNews.push({
+            day: safeDay,
+            kind: 'building',
+            sectorId: node.id,
+            params: {
+              type: 'gov_policy',
+              event: 'switched_emergency',
+              policy: eff.policy,
+            },
+          });
         } else if (manualJustExpired) {
+          nextChangedBy = 'government';
+          nextChangedReason = undefined;
           emittedNews.push({
             day: safeDay,
             kind: 'building',
@@ -1328,6 +1313,10 @@ export function runBaseGovernment(
           prevPolicy !== undefined &&
           (prevPolicy !== eff.policy || prevSource !== eff.source)
         ) {
+          if (eff.source === 'auto') {
+            nextChangedBy = 'government';
+            nextChangedReason = 'situation';
+          }
           emittedNews.push({
             day: safeDay,
             kind: 'building',
@@ -1427,14 +1416,25 @@ export function runBaseGovernment(
         }
       }
 
-      working = patchBaseGov(working, node.id, (prev) => ({
-        ...(prev ?? {}),
-        ...(dueByCadence || justEnteredEmergency
-          ? { lastCheckDay: safeDay }
-          : {}),
-        lastPolicy: eff.policy,
-        lastPolicySource: eff.source,
-      }));
+      working = patchBaseGov(working, node.id, (prev) => {
+        const next: BaseLifeGovState = {
+          ...(prev ?? {}),
+          ...(dueByCadence || justEnteredEmergency
+            ? { lastCheckDay: safeDay }
+            : {}),
+          lastPolicy: eff.policy,
+          lastPolicySource: eff.source,
+        };
+        if (nextChangedBy !== undefined) {
+          next.policyChangedBy = nextChangedBy;
+        }
+        if (nextChangedReason !== undefined) {
+          next.policyChangedReason = nextChangedReason;
+        } else {
+          delete next.policyChangedReason;
+        }
+        return next;
+      });
 
       if (startedHere.length > 0) {
         startedBySector[node.id] = startedHere;
@@ -1664,6 +1664,16 @@ export function runBaseGovernment(
       nextEmergencyUntilDay === undefined;
 
     if (
+      isAllied &&
+      (justEnteredEmergency || emergencyEndedNow) &&
+      migratedManual &&
+      migratedManual.policy !== undefined
+    ) {
+      migratedManual = undefined;
+      govMutated = true;
+    }
+
+    if (
       !dueByCadence &&
       !justEnteredEmergency &&
       !emergencyEndedNow &&
@@ -1718,6 +1728,10 @@ export function runBaseGovernment(
     }
 
     const eff = getEffectivePolicy(working, node.id, safeDay, cfg, ctx);
+    let nextChangedBy: 'commander' | 'government' | undefined =
+      prevGov?.policyChangedBy;
+    let nextChangedReason: BaseGovPolicyChangeReason | undefined =
+      prevGov?.policyChangedReason;
 
     if (isAllied) {
       const enteringEmergency =
@@ -1726,13 +1740,8 @@ export function runBaseGovernment(
         prevSource === 'emergency' && eff.source !== 'emergency';
 
       if (enteringEmergency) {
-        const activeManual =
-          migratedManual && safeDay < migratedManual.untilDay
-            ? migratedManual
-            : undefined;
-        const manualChoice = activeManual
-          ? (activeManual.policy ?? 'auto_off')
-          : '';
+        nextChangedBy = 'government';
+        nextChangedReason = eff.emergencyReason ?? 'attack';
         emittedNews.push({
           day: safeDay,
           kind: 'building',
@@ -1741,49 +1750,24 @@ export function runBaseGovernment(
             type: 'gov_policy',
             event: 'enter_emergency',
             reason: eff.emergencyReason ?? 'attack',
-            ...(manualChoice ? { manualPolicy: manualChoice } : {}),
           },
         });
       } else if (leavingEmergency) {
-        if (eff.source === 'commander') {
-          const activeManual =
-            migratedManual && safeDay < migratedManual.untilDay
-              ? migratedManual
-              : undefined;
-          emittedNews.push({
-            day: safeDay,
-            kind: 'building',
-            sectorId: node.id,
-            params: {
-              type: 'gov_policy',
-              event: 'leave_emergency_commander',
-              policy: activeManual?.policy ?? eff.policy,
-            },
-          });
-        } else if (manualJustExpired) {
-          emittedNews.push({
-            day: safeDay,
-            kind: 'building',
-            sectorId: node.id,
-            params: {
-              type: 'gov_policy',
-              event: 'manual_expired',
-              policy: eff.policy,
-            },
-          });
-        } else {
-          emittedNews.push({
-            day: safeDay,
-            kind: 'building',
-            sectorId: node.id,
-            params: {
-              type: 'gov_policy',
-              event: 'leave_emergency_auto',
-              policy: eff.policy,
-            },
-          });
-        }
+        nextChangedBy = 'government';
+        nextChangedReason = prevGov?.emergencyReason ?? 'situation';
+        emittedNews.push({
+          day: safeDay,
+          kind: 'building',
+          sectorId: node.id,
+          params: {
+            type: 'gov_policy',
+            event: 'switched_emergency',
+            policy: eff.policy,
+          },
+        });
       } else if (manualJustExpired) {
+        nextChangedBy = 'government';
+        nextChangedReason = undefined;
         emittedNews.push({
           day: safeDay,
           kind: 'building',
@@ -1798,6 +1782,10 @@ export function runBaseGovernment(
         prevPolicy !== undefined &&
         (prevPolicy !== eff.policy || prevSource !== eff.source)
       ) {
+        if (eff.source === 'auto') {
+          nextChangedBy = 'government';
+          nextChangedReason = 'situation';
+        }
         emittedNews.push({
           day: safeDay,
           kind: 'building',
@@ -1810,6 +1798,24 @@ export function runBaseGovernment(
           },
         });
       }
+    }
+
+    if (
+      nextChangedBy !== prevGov?.policyChangedBy ||
+      nextChangedReason !== prevGov?.policyChangedReason
+    ) {
+      working = patchBaseGov(working, node.id, (prev) => {
+        const next: BaseLifeGovState = { ...(prev ?? {}) };
+        if (nextChangedBy !== undefined) {
+          next.policyChangedBy = nextChangedBy;
+        }
+        if (nextChangedReason !== undefined) {
+          next.policyChangedReason = nextChangedReason;
+        } else {
+          delete next.policyChangedReason;
+        }
+        return next;
+      });
     }
 
     const curLife = working.baseStates?.[node.id]?.life ?? initialLife;
@@ -2349,6 +2355,7 @@ export function getGovernmentStatus(
       manualPolicy: null,
       manualUntilDay: null,
       emergencyReason: null,
+      policyChangedBy: 'government',
     };
   }
 
@@ -2378,6 +2385,18 @@ export function getGovernmentStatus(
   const manualUntilDay: number | null = activeManual?.untilDay ?? null;
   const emergencyReason: BaseGovEmergencyReason | null =
     eff.source === 'emergency' ? eff.emergencyReason : null;
+  const policyChangedBy: 'commander' | 'government' =
+    eff.source === 'commander' ? 'commander' : 'government';
+  const policyChangedReason: BaseGovPolicyChangeReason | undefined =
+    eff.source === 'emergency'
+      ? (eff.emergencyReason ?? 'attack')
+      : eff.source === 'auto'
+      ? life.gov?.policyChangedReason
+      : undefined;
+  const policyMeta = {
+    policyChangedBy,
+    ...(policyChangedReason !== undefined ? { policyChangedReason } : {}),
+  };
 
   const baseEnabled = cfg.switches.buildings && ab.enabled;
   const on =
@@ -2400,6 +2419,7 @@ export function getGovernmentStatus(
       manualPolicy,
       manualUntilDay,
       emergencyReason,
+      ...policyMeta,
     };
   }
 
@@ -2416,6 +2436,7 @@ export function getGovernmentStatus(
       manualPolicy,
       manualUntilDay,
       emergencyReason,
+      ...policyMeta,
     };
   }
 
@@ -2432,6 +2453,7 @@ export function getGovernmentStatus(
       manualPolicy,
       manualUntilDay,
       emergencyReason,
+      ...policyMeta,
     };
   }
 
@@ -2462,6 +2484,7 @@ export function getGovernmentStatus(
       manualPolicy,
       manualUntilDay,
       emergencyReason,
+      ...policyMeta,
     };
   }
   if (pick.action === 'wait_money' && pick.buildingId) {
@@ -2481,6 +2504,7 @@ export function getGovernmentStatus(
       manualPolicy,
       manualUntilDay,
       emergencyReason,
+      ...policyMeta,
     };
   }
 
@@ -2496,5 +2520,6 @@ export function getGovernmentStatus(
     manualPolicy,
     manualUntilDay,
     emergencyReason,
+    ...policyMeta,
   };
 }

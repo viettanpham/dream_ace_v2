@@ -1,5 +1,8 @@
 import {
+  AlertTriangle,
   Anchor,
+  ArrowDown,
+  ArrowUp,
   Building2,
   Home,
   Maximize2,
@@ -17,14 +20,21 @@ import {
   getUsedBuildSlots,
 } from '../../engine/baseBuildingsEngine';
 import type { BaseEconomyPayer } from '../../engine/baseEconomy';
-import { sanitizeBaseLifeConfig } from '../../engine/baseLifeConfig';
+import { getGovernmentStatus } from '../../engine/baseGovernment';
+import {
+  sanitizeAutoBuildConfig,
+  sanitizeAutoBuildPolicyConfig,
+  sanitizeBaseLifeConfig,
+} from '../../engine/baseLifeConfig';
 import { formatMkLabel } from '../../engine/baseTypes';
 import { getBaseBuildSlots } from '../../engine/capitalScale';
 import { useI18n } from '../../i18n';
 import type { TranslationKey } from '../../i18n/en';
 import { useGameStore } from '../../store/useGameStore';
+import { formatWorldNewsEntry } from '../../utils/worldNewsFormat';
 import type {
   AdminConfig,
+  BaseGovPolicyId,
   BaseLifeBuildingDef,
   BaseLifeBuildingEffects,
   BaseLifeBuildingState,
@@ -196,6 +206,7 @@ function estimateTotalBuildDays(life: BaseLifeState, cfg: BaseLifeConfig): numbe
 
 export function BaseBuildingsTab({
   sector,
+  baseState,
   life,
   pilot,
   adminConfig,
@@ -204,6 +215,9 @@ export function BaseBuildingsTab({
   const locale = lang === 'vi' ? 'vi-VN' : 'en-US';
   const startBuild = useGameStore((s) => s.startBuild);
   const cancelBuild = useGameStore((s) => s.cancelBuild);
+  const setBaseAutoBuild = useGameStore((s) => s.setBaseAutoBuild);
+  const setBasePolicy = useGameStore((s) => s.setBasePolicy);
+  const pinBaseBuild = useGameStore((s) => s.pinBaseBuild);
 
   const [buildDialogOpen, setBuildDialogOpen] = useState(false);
   const [resultMsg, setResultMsg] = useState<ActionFeedback | null>(null);
@@ -245,9 +259,51 @@ export function BaseBuildingsTab({
   const staffUsage = getStaffUsage(life, baseLifeCfg, sector.baseType);
   const totalSlots = getBaseBuildSlots(life, sector.baseType, baseLifeCfg);
 
-  const slottedBuildings = life.buildings.filter(
-    (b) => b.level > 0 || (b.doneDay !== null && b.doneDay !== undefined)
-  );
+  const isAllied = baseState.faction === 'allied';
+  const govStatus = isAllied
+    ? getGovernmentStatus(
+        pilot,
+        sector.id,
+        baseLifeCfg,
+        adminConfig.nationBuffs,
+        {
+          worldTimeCfg: adminConfig.worldTime,
+          nationCfg: adminConfig.nation,
+          baseSiegeCfg: adminConfig.baseSiege,
+        }
+      )
+    : null;
+  const abCfg = sanitizeAutoBuildConfig(baseLifeCfg.autoBuild);
+  const policyCfg = sanitizeAutoBuildPolicyConfig(abCfg?.policy);
+  const POLICY_BUTTONS: readonly BaseGovPolicyId[] = [
+    'phat_trien',
+    'quoc_phong',
+    'tiet_kiem',
+    'khan_cap',
+  ];
+
+  const recentAutoLogs = isAllied
+    ? (pilot.worldNews ?? [])
+        .filter(
+          (n) =>
+            n.sectorId === sector.id &&
+            n.params?.type === 'auto_build'
+        )
+        .slice(-3)
+        .reverse()
+    : [];
+
+  const slottedBuildings = life.buildings
+    .filter(
+      (b) => b.level > 0 || (b.doneDay !== null && b.doneDay !== undefined)
+    )
+    .sort((a, b) => {
+      const aRun = a.doneDay !== null && a.doneDay !== undefined ? 0 : 1;
+      const bRun = b.doneDay !== null && b.doneDay !== undefined ? 0 : 1;
+      if (aRun !== bRun) return aRun - bRun;
+      if (aRun === 0) return (a.doneDay ?? 0) - (b.doneDay ?? 0);
+      return 0;
+    });
   const usedSlots = getUsedBuildSlots(life);
   const emptySlots = Math.max(0, totalSlots - usedSlots);
 
@@ -352,8 +408,8 @@ export function BaseBuildingsTab({
 
   return (
     <div data-testid="base-buildings-tab" className="space-y-4 min-w-0">
-      {/* Top staff & slot summary line */}
-      <div className="rounded-lg border border-slate-800 bg-[#0D1320] px-4 py-3 space-y-1.5 min-w-0">
+      {/* Top staff, slot & government policy box */}
+      <div className="rounded-lg border border-slate-800 bg-[#0D1320] px-4 py-3 space-y-2.5 min-w-0">
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm min-w-0">
           <span
             data-testid="buildings-staff-line"
@@ -374,6 +430,241 @@ export function BaseBuildingsTab({
             })}
           </span>
         </div>
+
+        {isAllied && govStatus && (
+          <div
+            data-testid="buildings-policy-box"
+            className="pt-2 border-t border-slate-800/80 space-y-2.5 min-w-0"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs min-w-0">
+              <span
+                data-testid="buildings-crews-line"
+                className="font-mono-nums text-slate-200 font-medium break-words"
+              >
+                {t('baseScreen.buildings.crewsLine', {
+                  busy: govStatus.crewsBusy.toLocaleString(locale),
+                  total: govStatus.crewsTotal.toLocaleString(locale),
+                })}
+              </span>
+              <span
+                data-testid="buildings-fund-reserve-line"
+                className="font-mono-nums text-amber-200 font-medium break-words"
+              >
+                {t('baseScreen.buildings.fundReserveLine', {
+                  fund: Math.round(life.fund).toLocaleString(locale),
+                  reserve: Math.round(govStatus.reserve).toLocaleString(locale),
+                })}
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
+              <button
+                type="button"
+                role="switch"
+                aria-checked={govStatus.on}
+                data-testid="buildings-autobuild-switch"
+                onClick={() => setBaseAutoBuild(sector.id, !govStatus.on)}
+                className={`min-h-[44px] px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 min-w-0 break-words ${
+                  govStatus.on
+                    ? 'border-teal-500/60 bg-teal-500/15 text-teal-200'
+                    : 'border-slate-700 bg-slate-900 text-slate-300'
+                }`}
+              >
+                <span>{t('baseScreen.buildings.autoBuildLabel')}:</span>
+                <span>
+                  {t(
+                    govStatus.on
+                      ? 'baseScreen.buildings.autoBuildOn'
+                      : 'baseScreen.buildings.autoBuildOff'
+                  )}
+                </span>
+              </button>
+            </div>
+
+            <div
+              data-testid="buildings-policy-buttons"
+              className="grid grid-cols-2 sm:grid-cols-4 gap-2 min-w-0"
+            >
+              {POLICY_BUTTONS.map((pid) => {
+                const isRunning = govStatus.policy === pid;
+                const pName = t(`govPolicy.name.${pid}` as TranslationKey);
+                return (
+                  <button
+                    key={pid}
+                    type="button"
+                    data-testid={`buildings-policy-btn-${pid}`}
+                    aria-pressed={isRunning}
+                    onClick={() => setBasePolicy(sector.id, pid)}
+                    className={`min-h-[44px] px-2.5 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer flex flex-col items-center justify-center leading-tight min-w-0 break-words ${
+                      isRunning
+                        ? pid === 'khan_cap'
+                          ? 'border-rose-400 bg-rose-500/20 text-rose-100'
+                          : 'border-teal-400 bg-teal-500/20 text-teal-100'
+                        : 'border-slate-700 bg-slate-900/70 hover:bg-slate-800/80 text-slate-300'
+                    }`}
+                  >
+                    <span>{pName}</span>
+                    {isRunning && (
+                      <span className="text-[10px] font-medium opacity-90">
+                        {t('baseScreen.buildings.policyRunningTag')}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="space-y-1 text-xs min-w-0">
+              <p
+                data-testid="buildings-policy-current"
+                className="font-semibold text-slate-100 break-words"
+              >
+                {t('baseScreen.buildings.policyCurrent', {
+                  policy: t(`govPolicy.name.${govStatus.policy}` as TranslationKey),
+                })}
+              </p>
+              {(() => {
+                const rows: { dir: 'up' | 'down'; text: string }[] =
+                  govStatus.policy === 'phat_trien'
+                    ? [
+                        { dir: 'up', text: t('baseScreen.buildings.effect.phat_trien.1') },
+                        {
+                          dir: 'up',
+                          text: t('baseScreen.buildings.effect.phat_trien.2', {
+                            upkeep: abCfg.reserveUpkeepMonths,
+                            deficit: abCfg.reserveDeficitMonths,
+                          }),
+                        },
+                      ]
+                    : govStatus.policy === 'quoc_phong'
+                      ? [
+                          { dir: 'up', text: t('baseScreen.buildings.effect.quoc_phong.1') },
+                          { dir: 'up', text: t('baseScreen.buildings.effect.quoc_phong.2') },
+                        ]
+                      : govStatus.policy === 'tiet_kiem'
+                        ? [
+                            { dir: 'down', text: t('baseScreen.buildings.effect.tiet_kiem.1') },
+                            { dir: 'up', text: t('baseScreen.buildings.effect.tiet_kiem.2') },
+                          ]
+                        : [
+                            { dir: 'down', text: t('baseScreen.buildings.effect.khan_cap.1') },
+                            {
+                              dir: 'down',
+                              text: t('baseScreen.buildings.effect.khan_cap.2', {
+                                months: policyCfg.emergencyReserveMonths,
+                              }),
+                            },
+                          ];
+                return (
+                  <ul className="space-y-0.5 text-slate-300 min-w-0">
+                    {rows.map((row, idx) => (
+                      <li
+                        key={idx}
+                        className="flex items-start gap-1.5 min-w-0 break-words"
+                      >
+                        {row.dir === 'up' ? (
+                          <ArrowUp
+                            className="w-3.5 h-3.5 mt-0.5 shrink-0 text-emerald-300"
+                            aria-hidden="true"
+                          />
+                        ) : (
+                          <ArrowDown
+                            className="w-3.5 h-3.5 mt-0.5 shrink-0 text-amber-300"
+                            aria-hidden="true"
+                          />
+                        )}
+                        <span className="min-w-0 break-words">
+                          <span className="font-semibold">
+                            {t(
+                              row.dir === 'up'
+                                ? 'baseScreen.buildings.effectUp'
+                                : 'baseScreen.buildings.effectDown'
+                            )}
+                          </span>
+                          {': '}
+                          {row.text}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                );
+              })()}
+            </div>
+
+            {(govStatus.source === 'emergency' ||
+              (govStatus.policyChangedBy === 'government' &&
+                govStatus.policyChangedReason)) && (
+              <div
+                data-testid="buildings-emergency-banner"
+                className="rounded-lg border border-rose-500/50 bg-rose-500/10 p-2.5 space-y-1 text-xs min-w-0 break-words"
+              >
+                <p className="font-semibold text-rose-200 flex items-start gap-1.5 min-w-0 break-words">
+                  <AlertTriangle
+                    className="w-3.5 h-3.5 mt-0.5 shrink-0 text-rose-300"
+                    aria-hidden="true"
+                  />
+                  <span>
+                    {t('baseScreen.buildings.emergencyBannerTitle', {
+                      policy: t(`govPolicy.name.${govStatus.policy}` as TranslationKey),
+                      reason: t(
+                        `govPolicy.reason.${govStatus.policyChangedReason ?? 'attack'}` as TranslationKey
+                      ),
+                    })}
+                  </span>
+                </p>
+                <p className="text-rose-100/90 break-words">
+                  {t('baseScreen.buildings.emergencyBannerDetail', {
+                    policy: t(`govPolicy.name.${govStatus.policy}` as TranslationKey),
+                  })}
+                </p>
+              </div>
+            )}
+
+            <p
+              data-testid="buildings-next-line"
+              className="text-xs font-mono-nums text-slate-300 break-words"
+            >
+              {govStatus.next
+                ? t('baseScreen.buildings.nextBuildLine', {
+                    name: getBuildingName(
+                      catalogMap.get(govStatus.next.buildingId),
+                      govStatus.next.buildingId
+                    ),
+                    level: govStatus.next.level,
+                    cost: Math.round(govStatus.next.cost).toLocaleString(locale),
+                  })
+                : govStatus.waitReason === 'money'
+                  ? t('baseScreen.buildings.nextWaitMoney')
+                  : govStatus.waitReason === 'crews'
+                    ? t('baseScreen.buildings.nextWaitCrews')
+                    : govStatus.waitReason === 'off'
+                      ? t('baseScreen.buildings.nextWaitOff')
+                      : t('baseScreen.buildings.nextWaitNothing')}
+            </p>
+
+            {recentAutoLogs.length > 0 && (
+              <div
+                data-testid="buildings-recent-auto-logs"
+                className="pt-1.5 border-t border-slate-800/70 space-y-1 min-w-0"
+              >
+                <p className="text-[11px] font-semibold text-slate-400">
+                  {t('baseScreen.buildings.recentAutoLogsTitle')}
+                </p>
+                <ul className="space-y-0.5 text-xs text-slate-300 min-w-0">
+                  {recentAutoLogs.map((entry, idx) => (
+                    <li key={`${entry.day}-${idx}`} className="break-words">
+                      {formatWorldNewsEntry(entry, {
+                        lang,
+                        t,
+                        bands: baseLifeCfg.security.bands,
+                      })}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        )}
 
         {resultMsg && (
           <p
@@ -404,7 +695,14 @@ export function BaseBuildingsTab({
           if (isInProgress) {
             const doneDay = inst.doneDay as number;
             const remainingDays = Math.max(0, doneDay - rawWorldDay);
-            const totalDays = estimateTotalBuildDays(life, baseLifeCfg);
+            const totalDays = Math.max(
+              0.01,
+              typeof inst.buildDays === 'number' &&
+                Number.isFinite(inst.buildDays) &&
+                inst.buildDays > 0
+                ? inst.buildDays
+                : estimateTotalBuildDays(life, baseLifeCfg)
+            );
             const progressPct = Math.max(
               0,
               Math.min(
@@ -539,21 +837,51 @@ export function BaseBuildingsTab({
                 <p className="text-xs text-slate-200 break-words">{effectLine}</p>
               </div>
 
-              <div className="space-y-1 min-w-0">
-                <button
-                  type="button"
-                  data-testid={`building-upgrade-btn-${inst.id}`}
-                  disabled={!upgradeCheck.ok}
-                  onClick={() => handleUpgrade(inst.id)}
-                  className="min-h-[44px] w-full px-3 rounded-lg border border-teal-500/50 bg-teal-500/15 hover:bg-teal-500/25 disabled:border-slate-800 disabled:bg-slate-900/70 disabled:text-slate-500 text-teal-200 text-xs font-semibold cursor-pointer disabled:cursor-not-allowed"
-                >
-                  {isMaxLevel
-                    ? t('baseScreen.buildings.maxLevelBtn')
-                    : t('baseScreen.buildings.upgradeBtn', {
-                        cost: upgradeCheck.cost.toLocaleString(locale),
-                        days: upgradeCheck.days,
-                      })}
-                </button>
+              <div className="space-y-1.5 min-w-0">
+                {isAllied && life.gov?.pinned === inst.id && (
+                  <span
+                    data-testid={`building-pinned-badge-${inst.id}`}
+                    className="inline-block rounded border border-amber-400/60 bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-200"
+                  >
+                    {t('baseScreen.buildings.pinnedBadge')}
+                  </span>
+                )}
+                <div className="flex flex-wrap gap-2 min-w-0">
+                  <button
+                    type="button"
+                    data-testid={`building-upgrade-btn-${inst.id}`}
+                    disabled={!upgradeCheck.ok}
+                    onClick={() => handleUpgrade(inst.id)}
+                    className="min-h-[44px] flex-1 min-w-[140px] px-3 rounded-lg border border-teal-500/50 bg-teal-500/15 hover:bg-teal-500/25 disabled:border-slate-800 disabled:bg-slate-900/70 disabled:text-slate-500 text-teal-200 text-xs font-semibold cursor-pointer disabled:cursor-not-allowed"
+                  >
+                    {isMaxLevel
+                      ? t('baseScreen.buildings.maxLevelBtn')
+                      : t('baseScreen.buildings.upgradeBtn', {
+                          cost: upgradeCheck.cost.toLocaleString(locale),
+                          days: upgradeCheck.days,
+                        })}
+                  </button>
+                  {isAllied &&
+                    (life.gov?.pinned === inst.id ? (
+                      <button
+                        type="button"
+                        data-testid={`building-unpin-btn-${inst.id}`}
+                        onClick={() => pinBaseBuild(sector.id, null)}
+                        className="min-h-[44px] px-3 rounded-lg border border-amber-500/60 bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 text-xs font-semibold cursor-pointer shrink-0"
+                      >
+                        {t('baseScreen.buildings.unpinBtn')}
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        data-testid={`building-pin-btn-${inst.id}`}
+                        onClick={() => pinBaseBuild(sector.id, inst.id)}
+                        className="min-h-[44px] px-3 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-semibold cursor-pointer shrink-0"
+                      >
+                        {t('baseScreen.buildings.pinBtn')}
+                      </button>
+                    ))}
+                </div>
                 {!upgradeCheck.ok && !isMaxLevel && (
                   <p
                     data-testid={`building-upgrade-reason-${inst.id}`}

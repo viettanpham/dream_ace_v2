@@ -1942,3 +1942,18 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/components/ForceCommitPanel.tsx — WALLET-SHOW-1 uses `view.enemy.totalInBattle` fallback estimate before `nonBaseCount`
 - src/components/MapView.tsx — WALLET-SHOW-1 uses `view.enemy.totalInBattle > 0` fallback estimate for assault labels and base forces summary
 - src/components/__tests__/walletShow1.test.tsx — WALLET-SHOW-1 4-test suite (WalletPayBox balance/after-pay, short warning + Inbox approve disable, live `n` update, fresh enemy base non-zero `totalInBattle`)
+- src/types/game.ts — AUTO-BUILD-1c adds `'khan_cap'` to `BaseGovManualPolicyId`, `BaseGovPolicyChangeReason`, optional `policyChangedBy`/`policyChangedReason` on `BaseLifeGovState`, and optional `holdDaysMigrated` on `BaseLifeAutoBuildPolicyConfig`
+- src/engine/baseLifeConfig.ts — AUTO-BUILD-1c defaults `overrideMinDays` (holdDays) to `1` with one-time `15 -> 1` migration when `holdDaysMigrated` is unset
+- src/engine/baseGovernment.ts — AUTO-BUILD-1c changes `computeManualOverrideUntilDay` to `day + holdDays`, clears `manual.policy` on emergency entry/exit (preserving `autoBuildOff`), tracks `policyChangedBy`/`policyChangedReason`, emits `switched_emergency`
+- src/store/useGameStore.ts — AUTO-BUILD-1c updates `policyChangedBy`/`policyChangedReason` in `setBaseAutoBuild` (off lasts until next month start) and `setBasePolicy`
+- src/utils/worldNewsFormat.ts — AUTO-BUILD-1c adds `situation` reason label and `switched_emergency` log message formatting
+- src/components/base/BaseBuildingsTab.tsx — AUTO-BUILD-1c allied-only policy box (crews, fund/reserve, switch, 4 policy buttons with `(đang chạy)`, effect lines with icons, emergency banner, next build, last 3 `auto_build` logs), running-first cards using `buildDays`, pin/unpin buttons
+- src/components/base/BaseScreen.tsx — AUTO-BUILD-1c shows `"Đang xây N công trình · xong sớm nhất: ..."` when `N > 1`
+- src/components/base/BaseOverviewTab.tsx — AUTO-BUILD-1c shows `"Đang xây N công trình · xong sớm nhất: ..."` when `N > 1`
+- src/components/command/CommandBasesTab.tsx — AUTO-BUILD-1c shows `"Đang xây N công trình · xong sớm nhất: ..."` when `N > 1`
+- src/components/admin/BaseLifeAdminBlocks.tsx — AUTO-BUILD-1c collapsed `AdminSection` `"Chính quyền tự xây và đội xây dựng"` with switches, crews/MK table, reserve/emergency/`holdDays` fields + live examples, and Up/Down priority lists
+- src/i18n/vi.ts — AUTO-BUILD-1c Vietnamese strings for policy box, cards, multi-running summary, and Admin section
+- src/i18n/en.ts — AUTO-BUILD-1c English strings for policy box, cards, multi-running summary, and Admin section
+- src/engine/__tests__/autoBuild1d.test.ts — AUTO-BUILD-1c ITEM 0(e) updated tests 2 & 3 for `holdDays` and no auto-return after emergency
+- src/engine/__tests__/autoBuild1f.test.ts — AUTO-BUILD-1c ITEM 0(e) updated `overrideMinDays` fixture to `1`
+- src/components/__tests__/autoBuild1c.test.tsx — AUTO-BUILD-1c 6-test suite (holdDays, attack no-return, capital 10 crews, policy box/pin/enemy hiding, 2 running builds, Admin holdDays live example)

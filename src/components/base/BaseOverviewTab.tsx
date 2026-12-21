@@ -686,27 +686,36 @@ export function BaseLocationAndStatusContent({
       ? baseLifeCfg.buildings.catalog
       : DEFAULT_BASE_BUILDINGS;
   const buildingCatalogMap = new Map(buildingCatalog.map((d) => [d.id, d]));
-  const inProgressBuilding = life.buildings.find(
-    (b) => b.doneDay !== null && b.doneDay !== undefined
-  );
-  const buildingStatusDetail = inProgressBuilding
-    ? (() => {
-        const def = buildingCatalogMap.get(inProgressBuilding.id);
-        const bName = def
-          ? lang === 'en'
-            ? def.nameEn
-            : def.nameVi
-          : inProgressBuilding.id;
-        const remDays = Math.max(
-          0,
-          (inProgressBuilding.doneDay ?? rawWorldDay) - rawWorldDay
-        );
-        return t('baseScreen.overview.summaryBuildingActive', {
-          name: bName,
-          duration: formatWorldDuration(remDays, lang),
-        });
-      })()
-    : t('baseScreen.overview.summaryBuildingNone');
+  const inProgressBuildings = life.buildings
+    .filter((b) => b.doneDay !== null && b.doneDay !== undefined)
+    .sort((a, b) => (a.doneDay ?? 0) - (b.doneDay ?? 0));
+  const buildingStatusDetail =
+    inProgressBuildings.length > 0
+      ? (() => {
+          const earliest = inProgressBuildings[0];
+          const def = buildingCatalogMap.get(earliest.id);
+          const bName = def
+            ? lang === 'en'
+              ? def.nameEn
+              : def.nameVi
+            : earliest.id;
+          const remDays = Math.max(
+            0,
+            (earliest.doneDay ?? rawWorldDay) - rawWorldDay
+          );
+          const duration = formatWorldDuration(remDays, lang);
+          return inProgressBuildings.length > 1
+            ? t('baseScreen.buildings.multiRunningDuration', {
+                count: inProgressBuildings.length,
+                name: bName,
+                duration,
+              })
+            : t('baseScreen.overview.summaryBuildingActive', {
+                name: bName,
+                duration,
+              });
+        })()
+      : t('baseScreen.overview.summaryBuildingNone');
   const summaryBuildingsText = t('baseScreen.overview.summaryBuildings', {
     used: usedBuildSlots.toLocaleString(locale),
     total: totalBuildSlots.toLocaleString(locale),

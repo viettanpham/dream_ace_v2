@@ -12,8 +12,11 @@ import {
   DEFAULT_BASE_LIFE_SECURITY_V2,
   DEFAULT_BASE_LIFE_TRADE_CONFIG,
   getTierPopCap,
+  sanitizeAutoBuildConfig,
+  sanitizeAutoBuildPolicyConfig,
   sanitizeBaseLifeConfig,
   sanitizeBaseLifeTradeConfig,
+  sanitizeBuildingsCrewsConfig,
   sanitizeCapitalScaleConfig,
   TRADE_MAX_NUMBER,
 } from '../../engine/baseLifeConfig';
@@ -22,6 +25,7 @@ import { getCapitalMkFloor, getCapitalMkMax } from '../../engine/capitalScale';
 import { useI18n } from '../../i18n';
 import { useGameStore } from '../../store/useGameStore';
 import { AdminFieldHint } from './AdminFieldHint';
+import { AdminSection } from './AdminSection';
 import type {
   BaseLifeBuildingDef,
   BaseLifeCapitalScaleConfig,
@@ -3341,6 +3345,409 @@ export function BaseLifeBuildingsBlock({ onFlash }: BaseLifeBlockProps) {
           </span>
         </label>
       </div>
+
+      {(() => {
+        const ab = sanitizeAutoBuildConfig(cfg.autoBuild);
+        const pol = sanitizeAutoBuildPolicyConfig(ab.policy);
+        const crews = sanitizeBuildingsCrewsConfig(b.crews);
+        const locale = lang === 'vi' ? 'vi-VN' : 'en-US';
+        const updateAb = (patch: Partial<typeof ab>) => {
+          commitConfig({ ...cfg, autoBuild: { ...ab, ...patch } });
+        };
+        const updatePol = (patch: Partial<typeof pol>) => {
+          updateAb({ policy: { ...pol, ...patch, holdDaysMigrated: true } });
+        };
+        const updateCrews = (patch: Partial<typeof crews>) => {
+          updateBuildings({ crews: { ...crews, ...patch } });
+        };
+        const movePriority = (
+          key: 'priorityFrontline' | 'priorityInterior',
+          idx: number,
+          dir: -1 | 1
+        ) => {
+          const list = [...ab[key]];
+          const nextIdx = idx + dir;
+          if (nextIdx < 0 || nextIdx >= list.length) return;
+          const tmp = list[idx];
+          list[idx] = list[nextIdx];
+          list[nextIdx] = tmp;
+          updateAb({ [key]: list });
+        };
+        const buildingName = (id: string) => {
+          const def = b.catalog.find((d) => d.id === id);
+          return def ? (lang === 'en' ? def.nameEn : def.nameVi) : id;
+        };
+        const fortBase = crews.byType.fortress ?? crews.defaultCrews;
+        const fortPerMk = crews.crewsPerMk.fortress ?? crews.crewsPerMk.default;
+        const reserveTotal = Math.round(
+          ab.reserveUpkeepMonths * 2000 + ab.reserveDeficitMonths * 1700
+        );
+        const emReserveTotal = Math.round(pol.emergencyReserveMonths * 2000);
+        return (
+          <AdminSection
+            id="baselife-autobuild"
+            title={t('admin.baselife.autoBuild.sectionTitle')}
+            description={t('admin.baselife.autoBuild.sectionDesc')}
+            defaultOpen={false}
+          >
+            <div className="space-y-4 min-w-0">
+              {/* Switches */}
+              <div className="flex flex-wrap gap-3 min-w-0">
+                <label className="inline-flex items-center gap-2 text-xs text-slate-200 cursor-pointer min-h-[44px]">
+                  <input
+                    type="checkbox"
+                    data-testid="admin-baselife-autobuild-enabled"
+                    checked={ab.enabled}
+                    onChange={(e) => updateAb({ enabled: e.target.checked })}
+                  />
+                  <span>{t('admin.baselife.autoBuild.enabled')}</span>
+                </label>
+                <label className="inline-flex items-center gap-2 text-xs text-slate-200 cursor-pointer min-h-[44px]">
+                  <input
+                    type="checkbox"
+                    data-testid="admin-baselife-autobuild-policyEnabled"
+                    checked={pol.enabled}
+                    onChange={(e) => updatePol({ enabled: e.target.checked })}
+                  />
+                  <span>{t('admin.baselife.autoBuild.policyEnabled')}</span>
+                </label>
+              </div>
+
+              {/* Core numbers */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 min-w-0">
+                <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+                  <span className="text-[11px] font-medium text-slate-300 block">
+                    {t('admin.baselife.autoBuild.everyDays')}
+                  </span>
+                  <LiveNumberInput
+                    testId="admin-baselife-autobuild-everyDays"
+                    value={ab.everyDays}
+                    min={1}
+                    max={999999999}
+                    onCommit={(val) => updateAb({ everyDays: val })}
+                  />
+                  <span className="text-[10px] text-violet-300 block leading-snug">
+                    {t('admin.baselife.autoBuild.everyDaysEx', { days: ab.everyDays })}
+                  </span>
+                </label>
+
+                <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+                  <span className="text-[11px] font-medium text-slate-300 block">
+                    {t('admin.baselife.autoBuild.reserveUpkeepMonths')}
+                  </span>
+                  <LiveNumberInput
+                    testId="admin-baselife-autobuild-reserveUpkeepMonths"
+                    value={ab.reserveUpkeepMonths}
+                    min={0}
+                    max={999999999}
+                    integer={false}
+                    onCommit={(val) => updateAb({ reserveUpkeepMonths: val })}
+                  />
+                  <span className="text-[10px] text-violet-300 block leading-snug">
+                    {t('admin.baselife.autoBuild.reserveEx', {
+                      upkeep: ab.reserveUpkeepMonths,
+                      deficit: ab.reserveDeficitMonths,
+                      total: reserveTotal.toLocaleString(locale),
+                    })}
+                  </span>
+                </label>
+
+                <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+                  <span className="text-[11px] font-medium text-slate-300 block">
+                    {t('admin.baselife.autoBuild.reserveDeficitMonths')}
+                  </span>
+                  <LiveNumberInput
+                    testId="admin-baselife-autobuild-reserveDeficitMonths"
+                    value={ab.reserveDeficitMonths}
+                    min={0}
+                    max={999999999}
+                    integer={false}
+                    onCommit={(val) => updateAb({ reserveDeficitMonths: val })}
+                  />
+                  <span className="text-[10px] text-violet-300 block leading-snug">
+                    {t('admin.baselife.autoBuild.reserveEx', {
+                      upkeep: ab.reserveUpkeepMonths,
+                      deficit: ab.reserveDeficitMonths,
+                      total: reserveTotal.toLocaleString(locale),
+                    })}
+                  </span>
+                </label>
+
+                <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+                  <span className="text-[11px] font-medium text-slate-300 block">
+                    {t('admin.baselife.autoBuild.supplyBelow')}
+                  </span>
+                  <LiveNumberInput
+                    testId="admin-baselife-autobuild-supplyBelow"
+                    value={ab.supplyBelow}
+                    min={0}
+                    max={100}
+                    onCommit={(val) => updateAb({ supplyBelow: val })}
+                  />
+                  <span className="text-[10px] text-violet-300 block leading-snug">
+                    {t('admin.baselife.autoBuild.supplyBelowEx', { pct: ab.supplyBelow })}
+                  </span>
+                </label>
+
+                <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+                  <span className="text-[11px] font-medium text-slate-300 block">
+                    {t('admin.baselife.autoBuild.cancelPauseDays')}
+                  </span>
+                  <LiveNumberInput
+                    testId="admin-baselife-autobuild-cancelPauseDays"
+                    value={ab.cancelPauseDays}
+                    min={0}
+                    max={999999999}
+                    onCommit={(val) => updateAb({ cancelPauseDays: val })}
+                  />
+                  <span className="text-[10px] text-violet-300 block leading-snug">
+                    {t('admin.baselife.autoBuild.cancelPauseDaysEx', {
+                      days: ab.cancelPauseDays,
+                    })}
+                  </span>
+                </label>
+
+                <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+                  <span className="text-[11px] font-medium text-slate-300 block">
+                    {t('admin.baselife.autoBuild.holdDays')}
+                  </span>
+                  <LiveNumberInput
+                    testId="admin-baselife-autobuild-holdDays"
+                    value={pol.overrideMinDays}
+                    min={0}
+                    max={999999999}
+                    onCommit={(val) => updatePol({ overrideMinDays: val })}
+                  />
+                  <span
+                    data-testid="admin-baselife-autobuild-holdDays-ex"
+                    className="text-[10px] text-violet-300 block leading-snug"
+                  >
+                    {t('admin.baselife.autoBuild.holdDaysEx', {
+                      until: 10 + Math.max(0, Math.floor(pol.overrideMinDays)),
+                    })}
+                  </span>
+                </label>
+              </div>
+
+              {/* Emergency policy fields */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 min-w-0">
+                <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+                  <span className="text-[11px] font-medium text-slate-300 block">
+                    {t('admin.baselife.autoBuild.emergencySupply')}
+                  </span>
+                  <LiveNumberInput
+                    testId="admin-baselife-autobuild-emergencySupply"
+                    value={pol.emergencySupply}
+                    min={0}
+                    max={100}
+                    onCommit={(val) => updatePol({ emergencySupply: val })}
+                  />
+                  <span className="text-[10px] text-violet-300 block leading-snug">
+                    {t('admin.baselife.autoBuild.emergencySupplyEx', {
+                      pct: pol.emergencySupply,
+                    })}
+                  </span>
+                </label>
+
+                <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+                  <span className="text-[11px] font-medium text-slate-300 block">
+                    {t('admin.baselife.autoBuild.emergencySiegeHpPct')}
+                  </span>
+                  <LiveNumberInput
+                    testId="admin-baselife-autobuild-emergencySiegeHpPct"
+                    value={pol.emergencySiegeHpPct}
+                    min={0}
+                    max={100}
+                    onCommit={(val) => updatePol({ emergencySiegeHpPct: val })}
+                  />
+                  <span className="text-[10px] text-violet-300 block leading-snug">
+                    {t('admin.baselife.autoBuild.emergencySiegeHpPctEx', {
+                      pct: pol.emergencySiegeHpPct,
+                    })}
+                  </span>
+                </label>
+
+                <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+                  <span className="text-[11px] font-medium text-slate-300 block">
+                    {t('admin.baselife.autoBuild.emergencyReserveMonths')}
+                  </span>
+                  <LiveNumberInput
+                    testId="admin-baselife-autobuild-emergencyReserveMonths"
+                    value={pol.emergencyReserveMonths}
+                    min={0}
+                    max={999999999}
+                    integer={false}
+                    onCommit={(val) => updatePol({ emergencyReserveMonths: val })}
+                  />
+                  <span className="text-[10px] text-violet-300 block leading-snug">
+                    {t('admin.baselife.autoBuild.emergencyReserveMonthsEx', {
+                      total: emReserveTotal.toLocaleString(locale),
+                    })}
+                  </span>
+                </label>
+
+                <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+                  <span className="text-[11px] font-medium text-slate-300 block">
+                    {t('admin.baselife.autoBuild.emergencyCooldownDays')}
+                  </span>
+                  <LiveNumberInput
+                    testId="admin-baselife-autobuild-emergencyCooldownDays"
+                    value={pol.emergencyCooldownDays}
+                    min={0}
+                    max={999999999}
+                    onCommit={(val) => updatePol({ emergencyCooldownDays: val })}
+                  />
+                  <span className="text-[10px] text-violet-300 block leading-snug">
+                    {t('admin.baselife.autoBuild.emergencyCooldownDaysEx', {
+                      days: pol.emergencyCooldownDays,
+                    })}
+                  </span>
+                </label>
+              </div>
+
+              {/* Build crews */}
+              <div className="space-y-2 min-w-0">
+                <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+                  <span className="text-[11px] font-semibold text-slate-200">
+                    {t('admin.baselife.autoBuild.crewsTableTitle')}
+                  </span>
+                  <span
+                    data-testid="admin-baselife-autobuild-crews-ex"
+                    className="text-[10px] text-violet-300"
+                  >
+                    {t('admin.baselife.autoBuild.crewsEx', {
+                      base: fortBase,
+                      perMk: fortPerMk,
+                      total: fortBase + fortPerMk,
+                    })}
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 min-w-0">
+                  <label className="p-2 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+                    <span className="text-[11px] text-slate-300 block">
+                      {t('admin.baselife.autoBuild.defaultCrews')}
+                    </span>
+                    <LiveNumberInput
+                      testId="admin-baselife-autobuild-defaultCrews"
+                      value={crews.defaultCrews}
+                      min={0}
+                      max={999999999}
+                      onCommit={(val) => updateCrews({ defaultCrews: val })}
+                    />
+                  </label>
+                  <label className="p-2 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+                    <span className="text-[11px] text-slate-300 block">
+                      {t('admin.baselife.autoBuild.crewsPerMkDefault')}
+                    </span>
+                    <LiveNumberInput
+                      testId="admin-baselife-autobuild-crewsPerMk-default"
+                      value={crews.crewsPerMk.default}
+                      min={0}
+                      max={999999999}
+                      integer={false}
+                      onCommit={(val) =>
+                        updateCrews({
+                          crewsPerMk: { ...crews.crewsPerMk, default: val },
+                        })
+                      }
+                    />
+                  </label>
+                  {ALL_BASE_TYPES.map((bt) => (
+                    <label
+                      key={`crews-${bt}`}
+                      className="p-2 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0"
+                    >
+                      <span className="text-[11px] text-slate-300 block truncate">
+                        {bt}
+                      </span>
+                      <div className="grid grid-cols-2 gap-1.5 min-w-0">
+                        <LiveNumberInput
+                          testId={`admin-baselife-autobuild-crews-${bt}`}
+                          value={crews.byType[bt] ?? crews.defaultCrews}
+                          min={0}
+                          max={999999999}
+                          ariaLabel={`${bt} base crews`}
+                          onCommit={(val) =>
+                            updateCrews({
+                              byType: { ...crews.byType, [bt]: val },
+                            })
+                          }
+                        />
+                        <LiveNumberInput
+                          testId={`admin-baselife-autobuild-crewsPerMk-${bt}`}
+                          value={crews.crewsPerMk[bt] ?? crews.crewsPerMk.default}
+                          min={0}
+                          max={999999999}
+                          integer={false}
+                          ariaLabel={`${bt} crews per MK`}
+                          onCommit={(val) =>
+                            updateCrews({
+                              crewsPerMk: { ...crews.crewsPerMk, [bt]: val },
+                            })
+                          }
+                        />
+                      </div>
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              {/* Priority lists */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 min-w-0">
+                {(['priorityFrontline', 'priorityInterior'] as const).map(
+                  (listKey) => (
+                    <div
+                      key={listKey}
+                      data-testid={`admin-baselife-autobuild-${listKey}`}
+                      className="rounded border border-slate-800 bg-slate-950/60 p-2.5 space-y-1.5 min-w-0"
+                    >
+                      <div className="text-[11px] font-semibold text-slate-200">
+                        {t(
+                          listKey === 'priorityFrontline'
+                            ? 'admin.baselife.autoBuild.priorityFrontline'
+                            : 'admin.baselife.autoBuild.priorityInterior'
+                        )}
+                      </div>
+                      <ol className="space-y-1 min-w-0">
+                        {ab[listKey].map((id, idx) => (
+                          <li
+                            key={`${listKey}-${id}`}
+                            className="flex items-center justify-between gap-2 text-xs text-slate-200 min-w-0"
+                          >
+                            <span className="truncate min-w-0">
+                              {idx + 1}. {buildingName(id)}
+                            </span>
+                            <span className="flex items-center gap-1 shrink-0">
+                              <button
+                                type="button"
+                                data-testid={`admin-baselife-${listKey}-up-${id}`}
+                                disabled={idx === 0}
+                                onClick={() => movePriority(listKey, idx, -1)}
+                                className="min-h-[32px] px-2 rounded border border-slate-700 bg-slate-900 text-[11px] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                              >
+                                {t('admin.baselife.autoBuild.moveUp')}
+                              </button>
+                              <button
+                                type="button"
+                                data-testid={`admin-baselife-${listKey}-down-${id}`}
+                                disabled={idx === ab[listKey].length - 1}
+                                onClick={() => movePriority(listKey, idx, 1)}
+                                className="min-h-[32px] px-2 rounded border border-slate-700 bg-slate-900 text-[11px] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                              >
+                                {t('admin.baselife.autoBuild.moveDown')}
+                              </button>
+                            </span>
+                          </li>
+                        ))}
+                      </ol>
+                    </div>
+                  )
+                )}
+              </div>
+            </div>
+          </AdminSection>
+        );
+      })()}
 
       <div className="space-y-2 min-w-0">
         <div>

@@ -178,6 +178,7 @@ export function formatWorldNewsParts(
           const key = String(r ?? 'attack');
           if (key === 'siege_hp') return t('govPolicy.reason.siege_hp');
           if (key === 'supply') return t('govPolicy.reason.supply');
+          if (key === 'situation') return t('govPolicy.reason.situation');
           return t('govPolicy.reason.attack');
         };
         const ev = String(params.event ?? '');
@@ -191,6 +192,10 @@ export function formatWorldNewsParts(
           } else {
             body = t('worldNews.building_gov_enter_emergency', { reason });
           }
+        } else if (ev === 'switched_emergency') {
+          body = t('worldNews.building_gov_switched_emergency', {
+            policy: policyLabel(params.policy),
+          });
         } else if (ev === 'leave_emergency_commander') {
           body = t('worldNews.building_gov_leave_emergency_commander', {
             policy: policyLabel(params.policy),

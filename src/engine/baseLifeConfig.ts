@@ -438,7 +438,7 @@ export const DEFAULT_BASE_LIFE_CONFIG: BaseLifeConfig = {
       emergencySiegeHpPct: 50,
       emergencyReserveMonths: 1,
       emergencyCooldownDays: 5,
-      overrideMinDays: 15,
+      overrideMinDays: 1,
     },
   },
   trade: {
@@ -607,7 +607,7 @@ export const DEFAULT_BASE_LIFE_AUTO_BUILD_POLICY: BaseLifeAutoBuildPolicyConfig 
   emergencySiegeHpPct: 50,
   emergencyReserveMonths: 1,
   emergencyCooldownDays: 5,
-  overrideMinDays: 15,
+  overrideMinDays: 1,
 };
 
 export function sanitizeAutoBuildPolicyConfig(
@@ -615,9 +615,14 @@ export function sanitizeAutoBuildPolicyConfig(
 ): BaseLifeAutoBuildPolicyConfig {
   const def = DEFAULT_BASE_LIFE_AUTO_BUILD_POLICY;
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-    return { ...def };
+    return { ...def, holdDaysMigrated: true };
   }
   const r = raw as Partial<BaseLifeAutoBuildPolicyConfig>;
+  const alreadyMigrated = r.holdDaysMigrated === true;
+  const migratedHoldDays =
+    !alreadyMigrated && r.overrideMinDays === 15
+      ? 1
+      : clampInt(r.overrideMinDays, def.overrideMinDays, 0);
   return {
     enabled: typeof r.enabled === 'boolean' ? r.enabled : def.enabled,
     emergencySupply: clampFloat(r.emergencySupply, def.emergencySupply, 0, 100),
@@ -637,7 +642,8 @@ export function sanitizeAutoBuildPolicyConfig(
       def.emergencyCooldownDays,
       0
     ),
-    overrideMinDays: clampInt(r.overrideMinDays, def.overrideMinDays, 0),
+    overrideMinDays: migratedHoldDays,
+    holdDaysMigrated: true,
   };
 }
 

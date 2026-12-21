@@ -312,9 +312,9 @@ export function BaseScreen() {
       ? baseLifeCfg.buildings.catalog
       : DEFAULT_BASE_BUILDINGS;
   const buildingCatalogMap = new Map(buildingCatalog.map((d) => [d.id, d]));
-  const inProgressBuilding = life.buildings.find(
-    (b) => b.doneDay !== null && b.doneDay !== undefined
-  );
+  const inProgressBuildings = life.buildings
+    .filter((b) => b.doneDay !== null && b.doneDay !== undefined)
+    .sort((a, b) => (a.doneDay ?? 0) - (b.doneDay ?? 0));
   const runningAutoRunsCount = (pilot.autoRuns ?? []).filter(
     (r) => r.sectorId === sector.id && r.round < r.rounds
   ).length;
@@ -340,22 +340,30 @@ export function BaseScreen() {
       t('baseScreen.v2.ops.runningAutoHeading', { count: runningAutoRunsCount })
     );
   }
-  if (inProgressBuilding) {
-    const def = buildingCatalogMap.get(inProgressBuilding.id);
+  if (inProgressBuildings.length > 0) {
+    const earliest = inProgressBuildings[0];
+    const def = buildingCatalogMap.get(earliest.id);
     const bName = def
       ? lang === 'en'
         ? def.nameEn
         : def.nameVi
-      : inProgressBuilding.id;
+      : earliest.id;
     const remDays = Math.max(
       0,
-      (inProgressBuilding.doneDay ?? rawWorldDay) - rawWorldDay
+      (earliest.doneDay ?? rawWorldDay) - rawWorldDay
     );
+    const duration = formatWorldDuration(remDays, lang);
     activeOpsItems.push(
-      t('baseScreen.overview.summaryBuildingActive', {
-        name: bName,
-        duration: formatWorldDuration(remDays, lang),
-      })
+      inProgressBuildings.length > 1
+        ? t('baseScreen.buildings.multiRunningDuration', {
+            count: inProgressBuildings.length,
+            name: bName,
+            duration,
+          })
+        : t('baseScreen.overview.summaryBuildingActive', {
+            name: bName,
+            duration,
+          })
     );
   }
   const hasActiveOps = activeOpsItems.length > 0;

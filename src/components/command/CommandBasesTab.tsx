@@ -144,26 +144,34 @@ export function CommandBasesTab() {
         }
       }
 
-      const activeBuilding = life?.buildings.find(
-        (b) => b.doneDay !== null && b.doneDay !== undefined
-      );
+      const activeBuildings = (life?.buildings ?? [])
+        .filter((b) => b.doneDay !== null && b.doneDay !== undefined)
+        .sort((a, b) => (a.doneDay ?? 0) - (b.doneDay ?? 0));
       let buildingText = '—';
-      if (activeBuilding) {
+      if (activeBuildings.length > 0) {
+        const earliest = activeBuildings[0];
         const def = lifeCfg.buildings.catalog.find(
-          (d) => d.id === activeBuilding.id
+          (d) => d.id === earliest.id
         );
         const buildingName =
           lang === 'en'
-            ? (def?.nameEn ?? activeBuilding.id)
-            : (def?.nameVi ?? activeBuilding.id);
+            ? (def?.nameEn ?? earliest.id)
+            : (def?.nameVi ?? earliest.id);
         const daysLeft = Math.max(
           0,
-          Math.ceil((activeBuilding.doneDay as number) - rawWorldDay)
+          Math.ceil((earliest.doneDay as number) - rawWorldDay)
         );
-        buildingText = t('command.bases.buildingProgress', {
-          name: buildingName,
-          days: daysLeft,
-        });
+        buildingText =
+          activeBuildings.length > 1
+            ? t('baseScreen.buildings.multiRunning', {
+                count: activeBuildings.length,
+                name: buildingName,
+                days: daysLeft,
+              })
+            : t('command.bases.buildingProgress', {
+                name: buildingName,
+                days: daysLeft,
+              });
       }
 
       let lastPopMonthTooltip: string | undefined;

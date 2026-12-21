@@ -558,11 +558,17 @@ export type BaseGovPolicyId =
   | 'quoc_phong'
   | 'phat_trien';
 
-export type BaseGovManualPolicyId = 'phat_trien' | 'quoc_phong' | 'tiet_kiem';
+export type BaseGovManualPolicyId =
+  | 'phat_trien'
+  | 'quoc_phong'
+  | 'tiet_kiem'
+  | 'khan_cap';
 
 export type BaseGovPolicySource = 'emergency' | 'commander' | 'auto';
 
 export type BaseGovEmergencyReason = 'attack' | 'siege_hp' | 'supply';
+
+export type BaseGovPolicyChangeReason = BaseGovEmergencyReason | 'situation';
 
 export interface BaseLifeGovManualOverride {
   policy?: BaseGovManualPolicyId;
@@ -580,6 +586,8 @@ export interface BaseLifeGovState {
   emergencyReason?: BaseGovEmergencyReason;
   lastPolicy?: BaseGovPolicyId;
   lastPolicySource?: BaseGovPolicySource;
+  policyChangedBy?: 'commander' | 'government';
+  policyChangedReason?: BaseGovPolicyChangeReason;
 }
 
 export interface GovMonthlyReportEntry {
@@ -4302,6 +4310,7 @@ export interface BaseLifeAutoBuildPolicyConfig {
   emergencyReserveMonths: number;
   emergencyCooldownDays: number;
   overrideMinDays: number;
+  holdDaysMigrated?: boolean;
 }
 
 export interface BaseLifeAutoBuildAidConfig {

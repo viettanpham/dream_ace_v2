@@ -4735,15 +4735,17 @@ export const useGameStore = create<GameStoreState>()(
         delete nextGov.autoBuild;
         if (on) {
           delete nextGov.manual;
+          nextGov.policyChangedBy = 'government';
+          delete nextGov.policyChangedReason;
         } else {
+          const nextMonthStart =
+            Math.ceil((day + 1) / daysPerMonth) * daysPerMonth;
           nextGov.manual = {
             autoBuildOff: true,
-            untilDay: computeManualOverrideUntilDay(
-              day,
-              daysPerMonth,
-              policyCfg.overrideMinDays
-            ),
+            untilDay: nextMonthStart,
           };
+          nextGov.policyChangedBy = 'commander';
+          delete nextGov.policyChangedReason;
         }
         const nextLife: BaseLifeState = { ...st.life };
         if (Object.keys(nextGov).length > 0) {
@@ -4765,7 +4767,6 @@ export const useGameStore = create<GameStoreState>()(
           hasSaveData: true,
         });
       },
-
       setBasePolicy: (sectorId, policy) => {
         const state = get();
         const st = state.pilot.baseStates?.[sectorId];
@@ -4783,6 +4784,8 @@ export const useGameStore = create<GameStoreState>()(
         delete nextGov.autoBuild;
         if (policy === null) {
           delete nextGov.manual;
+          nextGov.policyChangedBy = 'government';
+          delete nextGov.policyChangedReason;
         } else {
           nextGov.manual = {
             policy,
@@ -4792,6 +4795,8 @@ export const useGameStore = create<GameStoreState>()(
               policyCfg.overrideMinDays
             ),
           };
+          nextGov.policyChangedBy = 'commander';
+          delete nextGov.policyChangedReason;
         }
         const nextLife: BaseLifeState = { ...st.life };
         if (Object.keys(nextGov).length > 0) {

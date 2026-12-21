@@ -41,7 +41,8 @@ function makeCfg(): BaseLifeConfig {
       emergencySiegeHpPct: 50,
       emergencyReserveMonths: 1,
       emergencyCooldownDays: 5,
-      overrideMinDays: 15,
+      overrideMinDays: 1,
+      holdDaysMigrated: true,
     },
   };
   return cfg;
@@ -204,7 +205,7 @@ describe('AUTO-BUILD-1d — Base government spending policy, commander override,
     expect(effDepth.source).toBe('auto');
   });
 
-  it('2) commander phat_trien on day 10 expires at next month start (30); chosen on day 28 lasts to month start after that (60)', () => {
+  it('2) commander phat_trien on day 10 with holdDays 1 expires on day 11; with holdDays 5 expires on day 15', () => {
     const cfg = makeCfg();
     useGameStore.getState().startCampaign('OverrideExpiryTest', 'striker');
     useGameStore.setState({
@@ -248,26 +249,26 @@ describe('AUTO-BUILD-1d — Base government spending policy, commander override,
       },
     });
 
-    // Choose phat_trien on day 10 -> untilDay = 30
+    // Choose phat_trien on day 10 with holdDays = 1 -> untilDay = 11
     useGameStore.getState().setBasePolicy(frontNode.id, 'phat_trien');
     const pilotDay10 = useGameStore.getState().pilot;
     expect(pilotDay10.baseStates[frontNode.id].life?.gov?.manual).toEqual({
       policy: 'phat_trien',
-      untilDay: 30,
+      untilDay: 11,
     });
-    expect(getEffectivePolicy(pilotDay10, frontNode.id, 29, cfg)).toMatchObject(
+    expect(getEffectivePolicy(pilotDay10, frontNode.id, 10, cfg)).toMatchObject(
       { policy: 'phat_trien', source: 'commander' }
     );
 
-    // At day 30, manual override expires and emits log line
-    const resDay30 = runBaseGovernment(pilotDay10, 30, cfg);
+    // At day 11, manual override expires and emits log line
+    const resDay11 = runBaseGovernment(pilotDay10, 11, cfg);
     expect(
-      resDay30.pilot.baseStates[frontNode.id].life?.gov?.manual
+      resDay11.pilot.baseStates[frontNode.id].life?.gov?.manual
     ).toBeUndefined();
     expect(
-      getEffectivePolicy(resDay30.pilot, frontNode.id, 30, cfg).source
+      getEffectivePolicy(resDay11.pilot, frontNode.id, 11, cfg).source
     ).toBe('auto');
-    const expNews = resDay30.news.find(
+    const expNews = resDay11.news.find(
       (n) =>
         n.sectorId === frontNode.id && n.params?.event === 'manual_expired'
     );
@@ -280,27 +281,43 @@ describe('AUTO-BUILD-1d — Base government spending policy, commander override,
       })
     ).toContain('Lựa chọn của chỉ huy hết hạn: chính quyền tự quyết');
 
-    // Choose phat_trien on day 28 -> 28 + 15 = 43 -> first month start >= 43 is 60
+    // Choose phat_trien on day 10 with holdDays = 5 -> untilDay = 15
+    const baseAb = cfg.autoBuild ?? DEFAULT_BASE_LIFE_CONFIG.autoBuild!;
+    const cfg5: BaseLifeConfig = {
+      ...cfg,
+      autoBuild: {
+        ...baseAb,
+        policy: {
+          ...baseAb.policy!,
+          overrideMinDays: 5,
+          holdDaysMigrated: true,
+        },
+      },
+    };
     useGameStore.setState({
+      adminConfig: {
+        ...useGameStore.getState().adminConfig,
+        baseLife: cfg5,
+      },
       pilot: {
-        ...resDay30.pilot,
-        worldClock: { ...resDay30.pilot.worldClock, worldDay: 28 },
+        ...resDay11.pilot,
+        worldClock: { ...resDay11.pilot.worldClock, worldDay: 10 },
       },
     });
     useGameStore.getState().setBasePolicy(frontNode.id, 'phat_trien');
-    const pilotDay28 = useGameStore.getState().pilot;
+    const pilotHold5 = useGameStore.getState().pilot;
     expect(
-      pilotDay28.baseStates[frontNode.id].life?.gov?.manual?.untilDay
-    ).toBe(60);
-    expect(getEffectivePolicy(pilotDay28, frontNode.id, 59, cfg)).toMatchObject(
-      { policy: 'phat_trien', source: 'commander' }
-    );
+      pilotHold5.baseStates[frontNode.id].life?.gov?.manual?.untilDay
+    ).toBe(15);
     expect(
-      getEffectivePolicy(pilotDay28, frontNode.id, 60, cfg).source
+      getEffectivePolicy(pilotHold5, frontNode.id, 14, cfg5)
+    ).toMatchObject({ policy: 'phat_trien', source: 'commander' });
+    expect(
+      getEffectivePolicy(pilotHold5, frontNode.id, 15, cfg5).source
     ).toBe('auto');
   });
 
-  it('3) attack 3 days after commander choice switches to khan_cap at once, then returns to phat_trien after cooldown', () => {
+  it('3) attack 3 days after commander choice switches to khan_cap at once, and after cooldown does NOT return to commander choice', () => {
     const cfg = makeCfg();
     const basePilot = makeFreshPilot(cfg, 10);
     const node = getMapNodes().find(
@@ -364,14 +381,9 @@ describe('AUTO-BUILD-1d — Base government spending policy, commander override,
         t: (k, p) => translate('vi', k, p),
         bands: cfg.security.bands,
       })
-    ).toContain(
-      'Căn cứ bị tấn công: chính quyền chuyển sang Khẩn cấp (chỉ huy đang chọn Phát triển)'
-    );
-    // Commander choice was NOT deleted
-    expect(resDay13.pilot.baseStates[node.id].life?.gov?.manual).toEqual({
-      policy: 'phat_trien',
-      untilDay: 30,
-    });
+    ).toContain('Căn cứ bị tấn công: chính quyền chuyển sang Khẩn cấp');
+    // Government cleared commander's old manual policy choice on emergency switch
+    expect(resDay13.pilot.baseStates[node.id].life?.gov?.manual).toBeUndefined();
 
     // Day 14: attack ends, still in 5-day cooldown (13 + 5 = 18)
     const calmPilot: PilotAccount = {
@@ -389,15 +401,15 @@ describe('AUTO-BUILD-1d — Base government spending policy, commander override,
       source: 'emergency',
     });
 
-    // Day 18: cooldown elapsed -> back to commander's phat_trien with transition log
+    // Day 18: cooldown elapsed -> government re-evaluates by auto rules (NOT back to commander choice)
     const resDay18 = runBaseGovernment(calmPilot, 18, cfg);
-    expect(getEffectivePolicy(resDay18.pilot, node.id, 18, cfg)).toMatchObject(
-      { policy: 'phat_trien', source: 'commander' }
+    expect(getEffectivePolicy(resDay18.pilot, node.id, 18, cfg).source).toBe(
+      'auto'
     );
     const leaveNews = resDay18.news.find(
       (n) =>
         n.sectorId === node.id &&
-        n.params?.event === 'leave_emergency_commander'
+        n.params?.event === 'switched_emergency'
     );
     expect(leaveNews).toBeDefined();
     expect(
@@ -406,7 +418,7 @@ describe('AUTO-BUILD-1d — Base government spending policy, commander override,
         t: (k, p) => translate('vi', k, p),
         bands: cfg.security.bands,
       })
-    ).toContain('Hết khẩn cấp: trở lại Phát triển theo chỉ huy');
+    ).toContain('Chính quyền thành phố đã đổi thành chính sách:');
   });
 
   it('4) autoBuildOff base still starts kho_tiep_te in an emergency and cancels no running builds', () => {
