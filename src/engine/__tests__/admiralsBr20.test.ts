@@ -475,7 +475,14 @@ describe('BR-20 Fleet Admirals', () => {
         ['e1', 'e2'],
       ]
     );
-    const adminConfig = createDefaultAdminConfig();
+    const baseAdmin = createDefaultAdminConfig();
+    const adminConfig: AdminConfig = {
+      ...baseAdmin,
+      fleets: {
+        ...baseAdmin.fleets!,
+        speedMult: { base: 1, national: 1, commander: 1 },
+      },
+    };
     let pilot = makePilot(
       [
         makeFleet('flt_speed', 'ally', 'n0'),

@@ -116,7 +116,13 @@ describe('BR-18a: VSS regular fleets', () => {
 
   it('(b) orderMove 3 hops -> moving, eta +9 days (battleship +3 more), arrives at_base with role', () => {
     const fresh = createFreshCampaignState('Commander', 'striker', makeSeededRng(7));
-    const admin = fresh.adminConfig;
+    const admin = {
+      ...fresh.adminConfig,
+      fleets: {
+        ...fresh.adminConfig.fleets!,
+        speedMult: { base: 1, national: 1, commander: 1 },
+      },
+    };
     const allyCapital = getCapitalSectorIdForFaction(fresh.pilot, 'ally')!;
     const path = findThreeHopPathFrom(allyCapital);
     const targetSectorId = path[3];

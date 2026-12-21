@@ -1965,3 +1965,16 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/i18n/vi.ts — AUTO-BUILD-1e Vietnamese strings for `command.bases.gov*` and `admin.baselife.autoBuild.aidBudget*`
 - src/i18n/en.ts — AUTO-BUILD-1e English strings matching `vi.ts`
 - src/components/__tests__/autoBuild1e.test.tsx — AUTO-BUILD-1e 4 tests (top box + aid-ask line, `[Chờ tiền]` filter toggle, compact row + chevron + dialog open, month reset & old saves read as 0)
+- src/types/game.ts — CMDR-1b added `'escort' | 'joining'` to `FleetStatus`, `FleetSpeedMultConfig`, `FleetsConfig.speedMult`, `CommanderFleetsConfig.{escortMin,joinDaysMin,joinDaysMax}`, `Fleet.preBattleStatus` `'escort'`, and optional `PilotAccount.cmdrEscortOrder`
+- src/engine/travel.ts — CMDR-1b added `resolveTravelSpeedMult()` (`base x1`, `national x2`, `commander x4`) and updated `computeRoute()` for fractional flight-edge Dijkstra + running-total ceiling leg days (gate/sub-gate unchanged, >=1d trip)
+- src/engine/fleets.ts — CMDR-1b added `DEFAULT_FLEET_SPEED_MULT`, `clone/sanitizeFleetSpeedMultConfig`, `escortMin`/`joinDaysMin`/`joinDaysMax`, `sanitizeCmdrEscortOrder`, `ensureCommanderEscortInit`, `getCommanderPosition`, `joinEscort`, `leaveEscort`, `runDailyCommanderEscortRefill`, joining arrival in `tickFleetsForDayWithEvents`, and escort/joining guards in `orderMove`/`recallFleet`/`moveGear`/`markFleetsInBattle`/`getFleetView`
+- src/engine/commanderFleets.ts — CMDR-1b re-exported escort helpers, added `'joining'` busy guard in `hireCommanderGear`, implemented `setEscortOrder`, `setEscortCount`, `dispatchCommanderFleets`, `getCommanderFleetsView`, and `getDispatchPreview`
+- src/engine/fleetCommand.ts — CMDR-1b confirmed `isCanVeCommanderFollower` skips commander fleets and hooked `runDailyCommanderEscortRefill` into `runDailyFleetCommandPass`
+- src/engine/migration.ts — CMDR-1b sanitized optional `PilotAccount.cmdrEscortOrder` and ran `ensureCommanderEscortInit` on fresh campaigns and old saves (`CURRENT_SAVE_VERSION` stays 16)
+- src/store/useGameStore.ts — CMDR-1b applied `ensureCommanderEscortInit` on world/campaign reset flows
+- src/components/command/CommandFleetTab.tsx — CMDR-1b added `'escort'` and `'joining'` entries to `STATUS_SEGMENT_STYLE` and `statusCounts` `Record<FleetStatus>` maps for `tsc`
+- src/engine/__tests__/cmdr1b.test.ts — CMDR-1b 5 tests (5/10-hop speed tables + gate day, x4 5-hop tick arrival day 4, joinEscort 1d/3d/no_route + arrival log, leaveEscort escort_min + commander position, setEscortCount 8->5 w/ 20 fleets + daily refill)
+- src/engine/__tests__/travelBr19.test.ts — CMDR-1b set x1 `speedMult` in existing x1 national speed fixtures
+- src/engine/__tests__/fleetsBr18a.test.ts — CMDR-1b set x1 `speedMult` in existing x1 national speed fixture
+- src/engine/__tests__/admiralsBr20.test.ts — CMDR-1b set x1 `speedMult` in existing x1 national speed fixture
+- src/engine/__tests__/cmdr1a.test.ts — CMDR-1b updated test 4 starting commander fleet status assertion to `'escort'` (`locationId: ''`) per ITEM 4

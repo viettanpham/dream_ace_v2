@@ -1884,12 +1884,20 @@ export interface PilotAccount {
   govAidState?: PilotGovAidState;
   /** CMDR-1a: Unpaid commander fleet upkeep covered by the national fund (optional). */
   commanderDebt?: number;
+  /** CMDR-1b: Priority order of commander escort fleet IDs (first = first into battle, optional). */
+  cmdrEscortOrder?: string[];
 }
 
 export type FleetFaction = 'ally' | 'enemy';
 export type FleetKind = 'national' | 'commander';
 export type FleetRole = 'defend' | 'assault' | 'patrol' | 'pirate' | 'reserve';
-export type FleetStatus = 'capital' | 'moving' | 'at_base' | 'in_battle';
+export type FleetStatus =
+  | 'capital'
+  | 'moving'
+  | 'at_base'
+  | 'in_battle'
+  | 'escort'
+  | 'joining';
 export type FleetLogKind = 'order_cmd' | 'order_auto' | 'arrive' | 'battle';
 export type TravelLegKind = 'flight' | 'gate' | 'subgate';
 export type TravelOrderSource = 'commander' | 'auto';
@@ -1976,6 +1984,12 @@ export interface CommanderFleetsEliteConfig {
   defPct: number;
 }
 
+export interface FleetSpeedMultConfig {
+  base: number;
+  national: number;
+  commander: number;
+}
+
 export interface CommanderFleetsConfig {
   switchOn: boolean;
   startFleets: number;
@@ -1989,6 +2003,12 @@ export interface CommanderFleetsConfig {
   elite: CommanderFleetsEliteConfig;
   upkeepPerGearMonth: number;
   upkeepWalletPct: number;
+  /** CMDR-1b: Minimum commander fleets kept in escort group (default 5). */
+  escortMin: number;
+  /** CMDR-1b: Minimum days for a commander fleet to join escort (default 1). */
+  joinDaysMin: number;
+  /** CMDR-1b: Maximum days for a commander fleet to join escort (default 3). */
+  joinDaysMax: number;
 }
 
 export interface FleetsConfig {
@@ -2005,6 +2025,8 @@ export interface FleetsConfig {
   /** CAPITAL-1a: Allocation ceiling added per capital MK (checked only, never turned into GEAR). */
   capitalAllocPerMk?: number;
   travelDaysPerHop: number;
+  /** CMDR-1b: Travel flight speed multipliers by force kind (base x1, national x2, commander x4). */
+  speedMult?: FleetSpeedMultConfig;
   flagshipChangeDays: number;
   namePoolVss: string[];
   namePoolEnemy: string[];
@@ -2041,7 +2063,7 @@ export interface Fleet {
   admiralId: string | null;
   flagshipChangeUntil?: number;
   pendingFlagship?: string;
-  preBattleStatus?: 'capital' | 'at_base';
+  preBattleStatus?: 'capital' | 'at_base' | 'escort';
   /** BR-20: Cumulative GEAR level bonus granted by Huấn luyện admiral training (3/6 world months). */
   gearLevelBonus?: number;
 }

@@ -59,6 +59,14 @@ const STATUS_SEGMENT_STYLE: Record<
     barClass: 'bg-rose-500',
     badgeClass: 'border-rose-500/40 bg-rose-500/10 text-rose-200',
   },
+  escort: {
+    barClass: 'bg-cyan-400',
+    badgeClass: 'border-cyan-400/40 bg-cyan-500/10 text-cyan-200',
+  },
+  joining: {
+    barClass: 'bg-indigo-400',
+    badgeClass: 'border-indigo-400/40 bg-indigo-500/10 text-indigo-200',
+  },
 };
 
 function CollapsibleFleetSection({
@@ -181,6 +189,8 @@ export function CommandFleetTab() {
     at_base: 0,
     moving: 0,
     in_battle: 0,
+    escort: 0,
+    joining: 0,
   };
   for (const f of fleetViews) {
     statusCounts[f.status] += 1;

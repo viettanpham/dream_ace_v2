@@ -251,8 +251,8 @@ describe('TASK CMDR-1a — Commander fleets (CMDR-xxx)', () => {
 
     const afterPass = runDailyFleetCommandPass(pilotAutoForced, 5, fresh.adminConfig);
     for (const f of getCommanderFleets(afterPass.fleets?.ally)) {
-      expect(f.status).toBe('capital');
-      expect(f.locationId).toBe(allyCapital);
+      expect(f.status).toBe('escort');
+      expect(f.locationId).toBe('');
       expect(f.targetId).toBeUndefined();
       expect(f.orderedBy).toBeUndefined();
     }

@@ -352,6 +352,8 @@ import {
   cloneFleetsConfig,
   createInitialPilotFleets,
   DEFAULT_FLEETS_CONFIG,
+  ensureCommanderEscortInit,
+  sanitizeCmdrEscortOrder,
   sanitizeFleetsConfig,
   sanitizePilotFleetLog,
   sanitizePilotFleets,
@@ -1913,8 +1915,12 @@ export function createFreshCampaignState(
         }
       : {}),
   };
-  const pilotWithStartingAdmirals = ensureStartingFleetAdmirals(
+  const basePilotWithEscort = ensureCommanderEscortInit(
     basePilot,
+    adminConfig.fleets
+  );
+  const pilotWithStartingAdmirals = ensureStartingFleetAdmirals(
+    basePilotWithEscort,
     adminConfig,
     rng
   );
@@ -3342,6 +3348,10 @@ export function migrateSaveData(
       rawPilot.commanderDebt > 0
         ? Math.round(rawPilot.commanderDebt)
         : undefined;
+    const sanitizedCmdrEscortOrder = sanitizeCmdrEscortOrder(
+      rawPilot.cmdrEscortOrder,
+      sanitizedFleets.ally
+    );
     const sanitizedLastBattleSectorId =
       typeof rawPilot.lastBattleSectorId === 'string' &&
       rawPilot.lastBattleSectorId.trim().length > 0
@@ -3505,6 +3515,9 @@ export function migrateSaveData(
       ...(sanitizedCommanderDebt !== undefined
         ? { commanderDebt: sanitizedCommanderDebt }
         : {}),
+      ...(sanitizedCmdrEscortOrder !== undefined
+        ? { cmdrEscortOrder: sanitizedCmdrEscortOrder }
+        : {}),
       ...(sanitizedEnemyFaction !== undefined
         ? { enemyFaction: sanitizedEnemyFaction }
         : {}),
@@ -3550,15 +3563,19 @@ export function migrateSaveData(
       rawPilot.admirals === undefined || newlyGrantedCommanderFleets
         ? ensureStartingFleetAdmirals(migratedPilot, adminConfig, rng)
         : migratedPilot;
+    const migratedPilotWithEscort = ensureCommanderEscortInit(
+      migratedPilotWithAdmirals,
+      adminConfig.fleets
+    );
 
     const migratedWithStarter =
       version < 9 && adminConfig.starterSet?.enabled
         ? fillEmptyStarterSlotsForPilot(
-            migratedPilotWithAdmirals,
+            migratedPilotWithEscort,
             adminConfig.starterSet,
             rng
           ).pilot
-        : migratedPilotWithAdmirals;
+        : migratedPilotWithEscort;
     const finalMigratedPilot = ensureIdle(
       migratedWithStarter,
       adminConfig.pirates,

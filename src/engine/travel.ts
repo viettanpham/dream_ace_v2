@@ -13,6 +13,7 @@ import type {
   ForceCommitGroupId,
   Language,
   PilotAccount,
+  RegularForceKind,
   TravelConfig,
   TravelLeg,
   TravelLegKind,
@@ -234,8 +235,34 @@ export interface FleetTravelMods {
 }
 
 export type TravelUnitLike = Partial<
-  Pick<Fleet, 'id' | 'flagship' | 'admiralId' | 'faction'>
->;
+  Pick<Fleet, 'id' | 'flagship' | 'admiralId' | 'faction' | 'kind'>
+> & {
+  speedKind?: RegularForceKind;
+};
+
+const DEFAULT_SPEED_MULT: Record<RegularForceKind, number> = {
+  base: 1,
+  national: 2,
+  commander: 4,
+};
+
+export function resolveTravelSpeedMult(
+  unit?: TravelUnitLike | null,
+  adminConfig?: Partial<AdminConfig> | null
+): number {
+  const kind: RegularForceKind = !unit
+    ? 'base'
+    : unit.speedKind
+      ? unit.speedKind
+      : unit.kind === 'commander'
+        ? 'commander'
+        : 'national';
+  const raw = adminConfig?.fleets?.speedMult?.[kind];
+  if (typeof raw === 'number' && Number.isFinite(raw)) {
+    return Math.max(1, Math.min(TRAVEL_MAX_NUM, raw));
+  }
+  return DEFAULT_SPEED_MULT[kind];
+}
 
 export type TravelModsProvider = (
   fleet?: TravelUnitLike | null,
@@ -516,18 +543,21 @@ export function computeRoute(
     : [];
   const gatedSet = new Set(gatedNodeIds);
 
-  // Build adjacency list
+  const speedMult = resolveTravelSpeedMult(unit, adminConfig);
+
+  // Build adjacency list (flight edge weights are fractional flightDays / speedMult; gate/subgate unchanged)
   const adj = new Map<string, TravelLeg[]>();
   for (const u of ownNodeIds) {
     const edges: TravelLeg[] = [];
-    const flightDays = computeFlightEdgeDays(
-      pilot,
-      u,
-      unit,
-      travelCfg,
-      adminConfig?.fleets,
-      adminConfig
-    );
+    const flightDays =
+      computeFlightEdgeDays(
+        pilot,
+        u,
+        unit,
+        travelCfg,
+        adminConfig?.fleets,
+        adminConfig
+      ) / speedMult;
     for (const nb of neighbours(u)) {
       if (!ownSet.has(nb)) continue;
       edges.push({
@@ -562,7 +592,8 @@ export function computeRoute(
     adj.set(u, edges);
   }
 
-  // Dijkstra minimizing (days, legsCount)
+  // Dijkstra minimizing (days, legsCount) on fractional weights
+  const EPS = 1e-9;
   const distDays = new Map<string, number>();
   const distLegs = new Map<string, number>();
   const prevEdge = new Map<string, TravelLeg>();
@@ -580,10 +611,11 @@ export function computeRoute(
       const d = distDays.get(id);
       if (d === undefined) continue;
       const l = distLegs.get(id) ?? Infinity;
+      const tieDays = Math.abs(d - bestDays) <= EPS;
       if (
-        d < bestDays ||
-        (d === bestDays && l < bestLegs) ||
-        (d === bestDays && l === bestLegs && bestId !== null && id.localeCompare(bestId) < 0)
+        d < bestDays - EPS ||
+        (tieDays && l < bestLegs) ||
+        (tieDays && l === bestLegs && bestId !== null && id.localeCompare(bestId) < 0)
       ) {
         bestId = id;
         bestDays = d;
@@ -601,9 +633,10 @@ export function computeRoute(
       const candLegs = bestLegs + 1;
       const curDays = distDays.get(edge.to) ?? Infinity;
       const curLegs = distLegs.get(edge.to) ?? Infinity;
+      const tieDays = Math.abs(candDays - curDays) <= EPS;
       if (
-        candDays < curDays ||
-        (candDays === curDays && candLegs < curLegs)
+        candDays < curDays - EPS ||
+        (tieDays && candLegs < curLegs)
       ) {
         distDays.set(edge.to, candDays);
         distLegs.set(edge.to, candLegs);
@@ -615,20 +648,43 @@ export function computeRoute(
   const finalDays = distDays.get(toSectorId);
   if (finalDays === undefined) return null;
 
-  const legs: TravelLeg[] = [];
+  const rawLegs: TravelLeg[] = [];
   let cursor = toSectorId;
   let guard = 0;
   while (cursor !== fromSectorId && guard <= ownNodeIds.length + 2) {
     guard += 1;
     const edge = prevEdge.get(cursor);
     if (!edge) return null;
-    legs.push(edge);
+    rawLegs.push(edge);
     cursor = edge.from;
   }
-  legs.reverse();
+  rawLegs.reverse();
+
+  // Convert fractional leg weights to whole days via running total ceiling:
+  // end_i = ceil(sum(1..i) - 1e-9), days_i = end_i - end_(i-1) (0-day legs valid).
+  let runningSum = 0;
+  let prevEnd = 0;
+  const legs: TravelLeg[] = rawLegs.map((leg) => {
+    runningSum += leg.days;
+    const end = Math.ceil(runningSum - EPS);
+    const days = Math.max(0, end - prevEnd);
+    prevEnd = end;
+    return {
+      from: leg.from,
+      to: leg.to,
+      kind: leg.kind,
+      days,
+    };
+  });
+  // Every trip to another base takes at least 1 day.
+  if (legs.length > 0 && prevEnd < 1) {
+    legs[legs.length - 1] = { ...legs[legs.length - 1], days: 1 };
+    prevEnd = 1;
+  }
+
   return {
     legs,
-    totalDays: legs.reduce((sum, l) => sum + l.days, 0),
+    totalDays: prevEnd,
   };
 }
 

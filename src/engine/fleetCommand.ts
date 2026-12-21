@@ -31,7 +31,10 @@ import {
   setRole,
   syncCapitalFleetPoolForCapGrowth,
 } from './fleets';
-import { runMonthlyCommanderUpkeep } from './commanderFleets';
+import {
+  runDailyCommanderEscortRefill,
+  runMonthlyCommanderUpkeep,
+} from './commanderFleets';
 import { sanitizeWorldTimeConfig } from './worldClock';
 import { getEffectiveForceCommitManagerAuto } from './forceCommit';
 import { getSectorFaction, neighbours } from './frontline';
@@ -823,7 +826,12 @@ export function runDailyFleetCommandPass(
     adminConfig
   );
   const afterHire = runMonthlyAiFleetHirePass(afterEnemy, currentDay, adminConfig);
-  return runMonthlyCommanderUpkeep(afterHire, currentDay, adminConfig).pilot;
+  const afterUpkeep = runMonthlyCommanderUpkeep(
+    afterHire,
+    currentDay,
+    adminConfig
+  ).pilot;
+  return runDailyCommanderEscortRefill(afterUpkeep, currentDay, adminConfig);
 }
 
 // ---------------------------------------------------------------------------

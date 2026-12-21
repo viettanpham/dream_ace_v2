@@ -207,6 +207,7 @@ import {
 } from '../engine/capitalGuardian';
 import {
   createInitialPilotFleets,
+  ensureCommanderEscortInit,
   hireNationalGear as applyHireNationalGear,
   markFleetsInBattle,
   sanitizeFleetsConfig,
@@ -10507,7 +10508,12 @@ export const useGameStore = create<GameStoreState>()(
           ),
           admirals: undefined,
           commanderDebt: undefined,
+          cmdrEscortOrder: undefined,
         };
+        nextPilot = ensureCommanderEscortInit(
+          nextPilot,
+          state.adminConfig?.fleets
+        );
         nextPilot = ensureStartingFleetAdmirals(nextPilot, state.adminConfig);
         if (state.adminConfig?.nation?.switches?.enemyManagers) {
           nextPilot = syncEnemyManagers(
@@ -10611,7 +10617,12 @@ export const useGameStore = create<GameStoreState>()(
           ),
           admirals: undefined,
           commanderDebt: undefined,
+          cmdrEscortOrder: undefined,
         };
+        nextFreshPilot = ensureCommanderEscortInit(
+          nextFreshPilot,
+          nextAdminConfig.fleets
+        );
         nextFreshPilot = ensureStartingFleetAdmirals(
           nextFreshPilot,
           nextAdminConfig
