@@ -215,6 +215,7 @@ import {
 } from '../engine/fleets';
 import { sanitizeTravelConfig } from '../engine/travel';
 import {
+  ensureStartingFleetAdmirals,
   recordBattleOutcomeForAdmirals,
   sanitizeAdmiralsConfig,
 } from '../engine/admirals';
@@ -10499,7 +10500,10 @@ export const useGameStore = create<GameStoreState>()(
             { baseStates: nextBaseStates },
             state.adminConfig?.fleets
           ),
+          admirals: undefined,
+          commanderDebt: undefined,
         };
+        nextPilot = ensureStartingFleetAdmirals(nextPilot, state.adminConfig);
         if (state.adminConfig?.nation?.switches?.enemyManagers) {
           nextPilot = syncEnemyManagers(
             nextPilot,
@@ -10600,7 +10604,13 @@ export const useGameStore = create<GameStoreState>()(
             fresh.pilot,
             nextAdminConfig.fleets
           ),
+          admirals: undefined,
+          commanderDebt: undefined,
         };
+        nextFreshPilot = ensureStartingFleetAdmirals(
+          nextFreshPilot,
+          nextAdminConfig
+        );
         if (nextAdminConfig.nation?.switches?.enemyManagers) {
           nextFreshPilot = syncEnemyManagers(
             nextFreshPilot,

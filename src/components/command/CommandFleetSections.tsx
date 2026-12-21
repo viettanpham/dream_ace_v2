@@ -10,6 +10,7 @@ import {
 } from '../../engine/fleetCommand';
 import {
   getFactionNationFund,
+  getNationalFleets,
   getRegularGearPrice,
   recallFleet,
   sanitizeFleetHireConfig,
@@ -550,7 +551,7 @@ export function AdmiralsSection({
                 <button
                   type="button"
                   data-testid={`admiral-assign-btn-${item.resolved.id}`}
-                  disabled={(pilot.fleets?.ally ?? []).length === 0}
+                  disabled={getNationalFleets(pilot.fleets?.ally).length === 0}
                   onClick={() => onOpenAssignAdmiral(item)}
                   className="min-h-[44px] md:min-h-[30px] px-2.5 py-1 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-slate-100 text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
                 >

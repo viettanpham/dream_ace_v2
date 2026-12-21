@@ -1692,6 +1692,21 @@ export function ensureStartingFleetAdmirals(
     ? pilot
     : { ...pilot, admirals: createInitialPilotAdmiralsState() };
 
+  // CMDR-1a: In a NEW world, reserve legendary A05 Kai Arden for the first commander fleet
+  const firstCmdrFleet = curPilot.fleets!.ally.find(
+    (f) => f.faction === 'ally' && f.kind === 'commander' && !f.admiralId
+  );
+  const anyAllyAssigned = curPilot.fleets!.ally.some((f) => Boolean(f.admiralId));
+  const kaiSlot = curPilot.admirals?.legendary?.A05;
+  if (
+    firstCmdrFleet &&
+    (!pilot.admirals || !anyAllyAssigned) &&
+    (!kaiSlot || !kaiSlot.fleetId)
+  ) {
+    const kaiRes = assignAdmiral(curPilot, firstCmdrFleet.id, 'A05', cfg);
+    if (kaiRes.ok) curPilot = kaiRes.pilot;
+  }
+
   for (const fleet of curPilot.fleets!.ally) {
     if (fleet.admiralId) continue;
     const res = autoAssignAdmiralForFleet(curPilot, fleet.id, adminConfig, {

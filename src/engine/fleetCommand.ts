@@ -20,8 +20,10 @@ import {
   getCapitalSectorIdForFaction,
   getFactionNationFund,
   getFleetSectorDisplayName,
+  getNationalFleets,
   getRegularGearPrice,
   hireNationalGear,
+  isCommanderFleet,
   orderMove,
   recallFleet,
   sanitizeFleetHireConfig,
@@ -29,6 +31,7 @@ import {
   setRole,
   syncCapitalFleetPoolForCapGrowth,
 } from './fleets';
+import { runMonthlyCommanderUpkeep } from './commanderFleets';
 import { sanitizeWorldTimeConfig } from './worldClock';
 import { getEffectiveForceCommitManagerAuto } from './forceCommit';
 import { getSectorFaction, neighbours } from './frontline';
@@ -73,7 +76,8 @@ function toOppBaseFaction(faction: FleetFaction): BaseFaction {
   return faction === 'ally' ? 'hostile' : 'allied';
 }
 
-function isFleetEligibleForAutoCommand(fleet: Fleet): boolean {
+export function isFleetEligibleForAutoCommand(fleet: Fleet): boolean {
+  if (isCommanderFleet(fleet)) return false;
   return (
     fleet.autoOrders === true &&
     fleet.status !== 'moving' &&
@@ -344,7 +348,7 @@ export function recallAutoFleetsForCapitalGuard(
     return pilot;
   }
   let curPilot = syncCapitalFleetPoolForCapGrowth(pilot, cfg);
-  const fleets = curPilot.fleets?.[faction] ?? [];
+  const fleets = getNationalFleets(curPilot.fleets?.[faction]);
   if (fleets.length === 0 || !capitalId) return curPilot;
 
   const reserved = assignedIds ?? new Set<string>();
@@ -366,7 +370,7 @@ export function recallAutoFleetsForCapitalGuard(
   }
 
   while (guardCount < cfg.guardFleets) {
-    const currentList = curPilot.fleets?.[faction] ?? [];
+    const currentList = getNationalFleets(curPilot.fleets?.[faction]);
     const available = currentList.filter(
       (f) => !reserved.has(f.id) && isFleetEligibleForAutoCommand(f)
     );
@@ -424,7 +428,7 @@ export function runDailyFleetCommandForFaction(
   const assignedIds = new Set<string>();
 
   const getUnassignedAuto = (): Fleet[] =>
-    (curPilot.fleets?.[faction] ?? []).filter(
+    getNationalFleets(curPilot.fleets?.[faction]).filter(
       (f) => !assignedIds.has(f.id) && isFleetEligibleForAutoCommand(f)
     );
 
@@ -568,7 +572,7 @@ export function runDailyFleetCommandForFaction(
     if (posture === 'border') {
       // (d) Cảnh giới biên phòng: keep 1 fleet at capital (role reserve), others as patrol at front bases
       if (capitalId) {
-        const allFactionFleets = curPilot.fleets?.[faction] ?? [];
+        const allFactionFleets = getNationalFleets(curPilot.fleets?.[faction]);
         const capitalReserveFleet = allFactionFleets.find(
           (f) =>
             (f.locationId === capitalId &&
@@ -615,7 +619,7 @@ export function runDailyFleetCommandForFaction(
 
       const coverage = new Map<string, number>();
       for (const id of patrolTargets) coverage.set(id, 0);
-      for (const f of curPilot.fleets?.[faction] ?? []) {
+      for (const f of getNationalFleets(curPilot.fleets?.[faction])) {
         if (
           f.status !== 'moving' &&
           f.role === 'patrol' &&
@@ -736,7 +740,7 @@ export function runMonthlyAiFleetHireForFaction(
   const fleetsState = synced.fleets;
   if (!fleetsState) return pilot;
 
-  const inFleets = fleetsState[faction].reduce(
+  const inFleets = getNationalFleets(fleetsState[faction]).reduce(
     (sum, f) => sum + fleetTotalGear(f),
     0
   );
@@ -818,7 +822,8 @@ export function runDailyFleetCommandPass(
     currentDay,
     adminConfig
   );
-  return runMonthlyAiFleetHirePass(afterEnemy, currentDay, adminConfig);
+  const afterHire = runMonthlyAiFleetHirePass(afterEnemy, currentDay, adminConfig);
+  return runMonthlyCommanderUpkeep(afterHire, currentDay, adminConfig).pilot;
 }
 
 // ---------------------------------------------------------------------------

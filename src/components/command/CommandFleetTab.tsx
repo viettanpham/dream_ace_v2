@@ -3,6 +3,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import {
   getCapitalPoolView,
   getFleetView,
+  getNationalFleets,
   sanitizeFleetsConfig,
   syncCapitalFleetPoolForCapGrowth,
 } from '../../engine/fleets';
@@ -137,7 +138,7 @@ export function CommandFleetTab() {
     () => syncCapitalFleetPoolForCapGrowth(pilot, fleetsCfg),
     [pilot, fleetsCfg]
   );
-  const fleets = effectivePilot.fleets?.ally ?? [];
+  const fleets = getNationalFleets(effectivePilot.fleets?.ally);
   const fleetViews = useMemo(
     () => getFleetView(effectivePilot, 'ally', adminConfig, lang),
     [effectivePilot, adminConfig, lang]

@@ -1868,9 +1868,12 @@ export interface PilotAccount {
   govReport?: GovMonthlyReportEntry[];
   /** AUTO-BUILD-1f: Monthly faction aid budgets and grant trackers (optional). */
   govAidState?: PilotGovAidState;
+  /** CMDR-1a: Unpaid commander fleet upkeep covered by the national fund (optional). */
+  commanderDebt?: number;
 }
 
 export type FleetFaction = 'ally' | 'enemy';
+export type FleetKind = 'national' | 'commander';
 export type FleetRole = 'defend' | 'assault' | 'patrol' | 'pirate' | 'reserve';
 export type FleetStatus = 'capital' | 'moving' | 'at_base' | 'in_battle';
 export type FleetLogKind = 'order_cmd' | 'order_auto' | 'arrive' | 'battle';
@@ -1953,6 +1956,27 @@ export interface FleetHireConfig {
   aiKeepFundPct: number;
 }
 
+export interface CommanderFleetsEliteConfig {
+  hpPct: number;
+  atkPct: number;
+  defPct: number;
+}
+
+export interface CommanderFleetsConfig {
+  switchOn: boolean;
+  startFleets: number;
+  startGearPerFleet: number;
+  maxBase: number;
+  maxPerMk: number;
+  maxPer5Levels: number;
+  poolBase: number;
+  poolPerMk: number;
+  defaultMaxGear: number;
+  elite: CommanderFleetsEliteConfig;
+  upkeepPerGearMonth: number;
+  upkeepWalletPct: number;
+}
+
 export interface FleetsConfig {
   switchOn: boolean;
   autoCommandOn: boolean;
@@ -1973,12 +1997,18 @@ export interface FleetsConfig {
   flagships: FleetFlagshipConfig[];
   /** FLEET-HIRE-1: Regular GEAR hiring rules (shared force multipliers + AI monthly hiring). */
   hire?: FleetHireConfig;
+  /** CMDR-1a: Commander personal guard fleets ("Hạm đội Cận vệ Commander", ally-only). */
+  commander?: CommanderFleetsConfig;
 }
 
 export interface Fleet {
   id: string;
   name: string;
   faction: FleetFaction;
+  /** CMDR-1a: Fleet ownership kind (absent = 'national'; 'commander' allowed only in pilot.fleets.ally). */
+  kind?: FleetKind;
+  /** CMDR-1a: Base GEAR cap override for commander fleets (flagship cap delta added on top). */
+  maxGear?: number;
   flagship: string;
   role: FleetRole;
   status: FleetStatus;
@@ -2120,6 +2150,10 @@ export interface PilotFleetsState {
     ally?: number;
     enemy?: number;
   };
+  /** CMDR-1a: One-time flag marking starting commander fleets have been granted. */
+  commanderInit?: boolean;
+  /** CMDR-1a: Last world month commander fleet upkeep was settled (initialized to current month on first sight). */
+  lastCmdrUpkeepMonth?: number;
 }
 
 export type NationBuffId = 'guard' | 'support' | 'momentum' | 'revenge';

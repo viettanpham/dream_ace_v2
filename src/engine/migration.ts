@@ -3336,6 +3336,12 @@ export function migrateSaveData(
       rawPilot.gearTransfers
     );
     const sanitizedAdmirals = sanitizePilotAdmiralsState(rawPilot.admirals);
+    const sanitizedCommanderDebt =
+      typeof rawPilot.commanderDebt === 'number' &&
+      Number.isFinite(rawPilot.commanderDebt) &&
+      rawPilot.commanderDebt > 0
+        ? Math.round(rawPilot.commanderDebt)
+        : undefined;
     const sanitizedLastBattleSectorId =
       typeof rawPilot.lastBattleSectorId === 'string' &&
       rawPilot.lastBattleSectorId.trim().length > 0
@@ -3496,6 +3502,9 @@ export function migrateSaveData(
       ...(sanitizedGovAidState !== undefined
         ? { govAidState: sanitizedGovAidState }
         : {}),
+      ...(sanitizedCommanderDebt !== undefined
+        ? { commanderDebt: sanitizedCommanderDebt }
+        : {}),
       ...(sanitizedEnemyFaction !== undefined
         ? { enemyFaction: sanitizedEnemyFaction }
         : {}),
@@ -3530,8 +3539,15 @@ export function migrateSaveData(
       })(),
     };
 
+    const rawFleetsObj =
+      rawPilot.fleets && typeof rawPilot.fleets === 'object'
+        ? (rawPilot.fleets as { commanderInit?: unknown })
+        : null;
+    const newlyGrantedCommanderFleets =
+      sanitizedFleets.commanderInit === true &&
+      rawFleetsObj?.commanderInit !== true;
     const migratedPilotWithAdmirals =
-      rawPilot.admirals === undefined
+      rawPilot.admirals === undefined || newlyGrantedCommanderFleets
         ? ensureStartingFleetAdmirals(migratedPilot, adminConfig, rng)
         : migratedPilot;
 
