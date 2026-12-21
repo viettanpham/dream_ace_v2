@@ -12,6 +12,7 @@ import {
   DEFAULT_BASE_LIFE_SECURITY_V2,
   DEFAULT_BASE_LIFE_TRADE_CONFIG,
   getTierPopCap,
+  sanitizeAutoBuildAidConfig,
   sanitizeAutoBuildConfig,
   sanitizeAutoBuildPolicyConfig,
   sanitizeBaseLifeConfig,
@@ -3349,6 +3350,7 @@ export function BaseLifeBuildingsBlock({ onFlash }: BaseLifeBlockProps) {
       {(() => {
         const ab = sanitizeAutoBuildConfig(cfg.autoBuild);
         const pol = sanitizeAutoBuildPolicyConfig(ab.policy);
+        const aidCfg = sanitizeAutoBuildAidConfig(ab.aid);
         const crews = sanitizeBuildingsCrewsConfig(b.crews);
         const locale = lang === 'vi' ? 'vi-VN' : 'en-US';
         const updateAb = (patch: Partial<typeof ab>) => {
@@ -3356,6 +3358,9 @@ export function BaseLifeBuildingsBlock({ onFlash }: BaseLifeBlockProps) {
         };
         const updatePol = (patch: Partial<typeof pol>) => {
           updateAb({ policy: { ...pol, ...patch, holdDaysMigrated: true } });
+        };
+        const updateAid = (patch: Partial<typeof aidCfg>) => {
+          updateAb({ aid: { ...aidCfg, ...patch } });
         };
         const updateCrews = (patch: Partial<typeof crews>) => {
           updateBuildings({ crews: { ...crews, ...patch } });
@@ -3600,6 +3605,61 @@ export function BaseLifeBuildingsBlock({ onFlash }: BaseLifeBlockProps) {
                   <span className="text-[10px] text-violet-300 block leading-snug">
                     {t('admin.baselife.autoBuild.emergencyCooldownDaysEx', {
                       days: pol.emergencyCooldownDays,
+                    })}
+                  </span>
+                </label>
+              </div>
+
+              {/* Nation council aid budgets */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 min-w-0">
+                <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+                  <span className="text-[11px] font-medium text-slate-300 block">
+                    {t('admin.baselife.autoBuild.aidBudgetPct')}
+                  </span>
+                  <LiveNumberInput
+                    testId="admin-baselife-autobuild-aidBudgetPct"
+                    value={aidCfg.budgetPctPerMonth}
+                    min={0}
+                    max={100}
+                    integer={false}
+                    onCommit={(val) => updateAid({ budgetPctPerMonth: val })}
+                  />
+                  <span
+                    data-testid="admin-baselife-autobuild-aidBudgetPct-ex"
+                    className="text-[10px] text-violet-300 block leading-snug"
+                  >
+                    {t('admin.baselife.autoBuild.aidBudgetPctEx', {
+                      pct: aidCfg.budgetPctPerMonth,
+                      amount: Math.floor(
+                        (1400000 * aidCfg.budgetPctPerMonth) / 100
+                      ).toLocaleString(locale),
+                    })}
+                  </span>
+                </label>
+
+                <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+                  <span className="text-[11px] font-medium text-slate-300 block">
+                    {t('admin.baselife.autoBuild.aidEmergencyBudgetPct')}
+                  </span>
+                  <LiveNumberInput
+                    testId="admin-baselife-autobuild-aidEmergencyBudgetPct"
+                    value={aidCfg.emergencyBudgetPctPerMonth}
+                    min={0}
+                    max={100}
+                    integer={false}
+                    onCommit={(val) =>
+                      updateAid({ emergencyBudgetPctPerMonth: val })
+                    }
+                  />
+                  <span
+                    data-testid="admin-baselife-autobuild-aidEmergencyBudgetPct-ex"
+                    className="text-[10px] text-violet-300 block leading-snug"
+                  >
+                    {t('admin.baselife.autoBuild.aidEmergencyBudgetPctEx', {
+                      pct: aidCfg.emergencyBudgetPctPerMonth,
+                      amount: Math.floor(
+                        (1400000 * aidCfg.emergencyBudgetPctPerMonth) / 100
+                      ).toLocaleString(locale),
                     })}
                   </span>
                 </label>

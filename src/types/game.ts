@@ -588,6 +588,12 @@ export interface BaseLifeGovState {
   lastPolicySource?: BaseGovPolicySource;
   policyChangedBy?: 'commander' | 'government';
   policyChangedReason?: BaseGovPolicyChangeReason;
+  /** AUTO-BUILD-1e: Per-base monthly government counters (optional, absent = 0). */
+  monthKey?: number;
+  monthSpentCr?: number;
+  monthAidCr?: number;
+  aidAskCr?: number;
+  shortCr?: number;
 }
 
 export interface GovMonthlyReportEntry {

@@ -1957,3 +1957,11 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/engine/__tests__/autoBuild1d.test.ts — AUTO-BUILD-1c ITEM 0(e) updated tests 2 & 3 for `holdDays` and no auto-return after emergency
 - src/engine/__tests__/autoBuild1f.test.ts — AUTO-BUILD-1c ITEM 0(e) updated `overrideMinDays` fixture to `1`
 - src/components/__tests__/autoBuild1c.test.tsx — AUTO-BUILD-1c 6-test suite (holdDays, attack no-return, capital 10 crews, policy box/pin/enemy hiding, 2 running builds, Admin holdDays live example)
+- src/types/game.ts — AUTO-BUILD-1e optional per-base monthly gov counters (`monthKey`, `monthSpentCr`, `monthAidCr`, `aidAskCr`, `shortCr`) on `BaseLifeGovState`
+- src/engine/baseLife.ts — AUTO-BUILD-1e sanitizes optional per-base monthly gov counters in `sanitizeBaseLifeGov`
+- src/engine/baseGovernment.ts — AUTO-BUILD-1e populates per-base monthly counters in `runBaseGovernment`, exports `computeAidBudgets`, adds pure `getBaseGovLine(pilot, sectorId, day, ...)`
+- src/components/command/CommandBasesTab.tsx — AUTO-BUILD-1e top `"Chính quyền tự quyết"` box (3 lines + `[Chờ tiền]`/`[Khẩn cấp]` filter buttons), compact 2-line expandable phone rows (clickable name opens `BaseInfoDialog`, chevron expands detail), desktop table filtered & showing policy + `"Quỹ · Chi · Trợ"`
+- src/components/admin/BaseLifeAdminBlocks.tsx — AUTO-BUILD-1e adds normal & emergency aid budget % fields with live 1,400,000 CR examples inside `baselife-autobuild`
+- src/i18n/vi.ts — AUTO-BUILD-1e Vietnamese strings for `command.bases.gov*` and `admin.baselife.autoBuild.aidBudget*`
+- src/i18n/en.ts — AUTO-BUILD-1e English strings matching `vi.ts`
+- src/components/__tests__/autoBuild1e.test.tsx — AUTO-BUILD-1e 4 tests (top box + aid-ask line, `[Chờ tiền]` filter toggle, compact row + chevron + dialog open, month reset & old saves read as 0)

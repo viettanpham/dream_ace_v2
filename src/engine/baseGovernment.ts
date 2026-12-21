@@ -119,6 +119,19 @@ export interface GovernmentStatus {
   policyChangedReason?: BaseGovPolicyChangeReason;
 }
 
+export interface BaseGovLine {
+  policy: BaseGovPolicyId;
+  source: BaseGovPolicySource;
+  building: number;
+  waitReason: GovernmentWaitReason;
+  fund: number;
+  spent: number;
+  aid: number;
+  aidAsk: number;
+  short: number;
+  nextName: string | null;
+}
+
 /**
  * Computes when a commander manual override expires using `holdDays` semantics:
  * `untilDay = day + holdDays` (no month-start rounding).
@@ -406,7 +419,7 @@ function getFactionNationFund(
   return Math.max(0, Math.round(pilot.enemyFaction?.fund ?? 0));
 }
 
-function computeAidBudgets(
+export function computeAidBudgets(
   pilot: PilotAccount,
   faction: 'allied' | 'hostile',
   monthState: FactionGovAidMonthState,
@@ -1416,7 +1429,10 @@ export function runBaseGovernment(
         }
       }
 
+      const legacyMonth = Math.floor(safeDay / daysPerMonth) + 1;
+      const legacySpentThisCheck = startedHere.reduce((acc, s) => acc + s.cost, 0);
       working = patchBaseGov(working, node.id, (prev) => {
+        const sameMonth = prev?.monthKey === legacyMonth;
         const next: BaseLifeGovState = {
           ...(prev ?? {}),
           ...(dueByCadence || justEnteredEmergency
@@ -1424,6 +1440,11 @@ export function runBaseGovernment(
             : {}),
           lastPolicy: eff.policy,
           lastPolicySource: eff.source,
+          monthKey: legacyMonth,
+          monthSpentCr: (sameMonth ? (prev?.monthSpentCr ?? 0) : 0) + legacySpentThisCheck,
+          monthAidCr: sameMonth ? (prev?.monthAidCr ?? 0) : 0,
+          aidAskCr: 0,
+          shortCr: 0,
         };
         if (nextChangedBy !== undefined) {
           next.policyChangedBy = nextChangedBy;
@@ -1855,6 +1876,8 @@ export function runBaseGovernment(
     const startedEmergencyAid: StartedGovBuildItem[] = [];
     let reliefGiven = 0;
     let waitingAtBase = false;
+    let aidAskThisCheck = 0;
+    let shortThisCheck = 0;
 
     if (shouldCheckBuilds) {
       const factionAid = ensureFactionAidMonth(faction);
@@ -2043,6 +2066,12 @@ export function runBaseGovernment(
                 }
               } else {
                 waitingAtBase = true;
+                const availForBase = Math.max(0, curLife.fund - reserve);
+                aidAskThisCheck = Math.max(aidAskThisCheck, check.cost);
+                shortThisCheck = Math.max(
+                  shortThisCheck,
+                  Math.max(0, check.cost - availForBase)
+                );
               }
             }
             if (!aidedEm) break;
@@ -2123,6 +2152,12 @@ export function runBaseGovernment(
                 }
               } else {
                 waitingAtBase = true;
+                const availForBase = Math.max(0, curLife.fund - reserve);
+                aidAskThisCheck = Math.max(aidAskThisCheck, check.cost);
+                shortThisCheck = Math.max(
+                  shortThisCheck,
+                  Math.max(0, check.cost - availForBase)
+                );
               }
             }
             if (!aidedNormal) break;
@@ -2189,20 +2224,53 @@ export function runBaseGovernment(
               reliefGiven = grant;
             } else {
               waitingAtBase = true;
+              aidAskThisCheck = Math.max(aidAskThisCheck, needed);
+              shortThisCheck = Math.max(shortThisCheck, needed);
             }
           }
         }
       }
     }
 
-    // Record latest policy/source & lastCheckDay
-    working = patchBaseGov(working, node.id, (prev) => ({
-      ...(prev ?? {}),
-      ...(shouldCheckBuilds ? { lastCheckDay: safeDay } : {}),
-      ...(policyCfg.enabled
-        ? { lastPolicy: eff.policy, lastPolicySource: eff.source }
-        : {}),
-    }));
+    const baseSpentThisCheck = startedBasePaid.reduce(
+      (acc, s) => acc + s.cost,
+      0
+    );
+    const baseAidThisCheck =
+      startedNormalAid.reduce((acc, s) => acc + s.cost, 0) +
+      startedEmergencyAid.reduce((acc, s) => acc + s.cost, 0) +
+      reliefGiven;
+
+    // Record latest policy/source, lastCheckDay & per-base monthly counters
+    working = patchBaseGov(working, node.id, (prev) => {
+      const sameMonth = prev?.monthKey === currentMonth;
+      return {
+        ...(prev ?? {}),
+        ...(shouldCheckBuilds ? { lastCheckDay: safeDay } : {}),
+        ...(policyCfg.enabled
+          ? { lastPolicy: eff.policy, lastPolicySource: eff.source }
+          : {}),
+        monthKey: currentMonth,
+        monthSpentCr:
+          (sameMonth ? (prev?.monthSpentCr ?? 0) : 0) + baseSpentThisCheck,
+        monthAidCr:
+          (sameMonth ? (prev?.monthAidCr ?? 0) : 0) + baseAidThisCheck,
+        aidAskCr: shouldCheckBuilds
+          ? waitingAtBase
+            ? aidAskThisCheck
+            : 0
+          : sameMonth
+            ? (prev?.aidAskCr ?? 0)
+            : 0,
+        shortCr: shouldCheckBuilds
+          ? waitingAtBase
+            ? shortThisCheck
+            : 0
+          : sameMonth
+            ? (prev?.shortCr ?? 0)
+            : 0,
+      };
+    });
 
     const allStartedHere = [
       ...startedBasePaid,
@@ -2521,5 +2589,78 @@ export function getGovernmentStatus(
     manualUntilDay,
     emergencyReason,
     ...policyMeta,
+  };
+}
+
+/**
+ * AUTO-BUILD-1e: Pure helper returning compact per-base government summary
+ * for the given world day. Absent fields or older monthKey read as 0.
+ */
+export function getBaseGovLine(
+  pilot: PilotAccount,
+  sectorId: string,
+  day: number,
+  rawCfg?: Partial<BaseLifeConfig> | null,
+  nationBuffsCfg?: Partial<NationBuffsConfig> | null,
+  ctx?: BaseGovernmentContext,
+  lang: 'vi' | 'en' = 'vi'
+): BaseGovLine {
+  const cfg = sanitizeBaseLifeConfig(rawCfg);
+  const safeDay = Math.max(0, Math.floor(day));
+  const daysPerMonth = Math.max(
+    1,
+    Math.floor(ctx?.worldTimeCfg?.daysPerMonth ?? 30)
+  );
+  const currentMonth = Math.floor(safeDay / daysPerMonth) + 1;
+  const pilotAtDay: PilotAccount = {
+    ...pilot,
+    worldClock: {
+      ...(pilot.worldClock ?? {
+        worldDay: safeDay,
+        lastTickAt: null,
+        speedMode: 'normal',
+        secondsPerDay: 60,
+        paused: false,
+      }),
+      worldDay: safeDay,
+    },
+  };
+  const status = getGovernmentStatus(
+    pilotAtDay,
+    sectorId,
+    cfg,
+    nationBuffsCfg,
+    ctx
+  );
+  const life = pilot.baseStates?.[sectorId]?.life;
+  const gov = life?.gov;
+  const sameMonth = gov?.monthKey === currentMonth;
+  const fund = Math.max(0, Math.round(life?.fund ?? 0));
+  const spent = sameMonth ? Math.max(0, Math.round(gov?.monthSpentCr ?? 0)) : 0;
+  const aid = sameMonth ? Math.max(0, Math.round(gov?.monthAidCr ?? 0)) : 0;
+  const aidAsk = sameMonth ? Math.max(0, Math.round(gov?.aidAskCr ?? 0)) : 0;
+  const short = sameMonth ? Math.max(0, Math.round(gov?.shortCr ?? 0)) : 0;
+  let nextName: string | null = null;
+  if (status.next) {
+    const def = cfg.buildings.catalog.find(
+      (d) => d.id === status.next!.buildingId
+    );
+    nextName = def
+      ? lang === 'en'
+        ? def.nameEn
+        : def.nameVi
+      : status.next.buildingId;
+  }
+  return {
+    policy: status.policy,
+    source: status.source,
+    building: status.crewsBusy,
+    waitReason: status.waitReason,
+    fund,
+    spent,
+    aid,
+    aidAsk,
+    short,
+    nextName,
   };
 }

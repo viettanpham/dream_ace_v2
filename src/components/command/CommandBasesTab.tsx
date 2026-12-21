@@ -1,4 +1,15 @@
 import { Fragment, useState } from 'react';
+import {
+  AlertTriangle,
+  ChevronDown,
+  ChevronUp,
+  Clock,
+  ExternalLink,
+  Landmark,
+  PiggyBank,
+  Shield,
+  TrendingUp,
+} from 'lucide-react';
 import { getRosterById } from '../../data/characterRoster';
 import { getMapNodes } from '../../data/maps';
 import { getBaseBuffView } from '../../engine/baseBuffs';
@@ -9,8 +20,17 @@ import {
   computeBaseMonthlyUpkeep,
   getBaseGarrisonCap,
 } from '../../engine/baseEconomy';
+import {
+  computeAidBudgets,
+  getBaseGovLine,
+  getGovernmentStatus,
+} from '../../engine/baseGovernment';
 import { getSecurityBand } from '../../engine/baseLife';
-import { sanitizeBaseLifeConfig } from '../../engine/baseLifeConfig';
+import {
+  sanitizeAutoBuildAidConfig,
+  sanitizeAutoBuildConfig,
+  sanitizeBaseLifeConfig,
+} from '../../engine/baseLifeConfig';
 import { getBaseModifiers } from '../../engine/baseModifiers';
 import { getBaseEffectivePopCap } from '../../engine/capitalScale';
 import { getBaseSiege } from '../../engine/baseSiege';
@@ -18,12 +38,54 @@ import { getSectorFaction } from '../../engine/frontline';
 import { getBaseManagers } from '../../engine/managers';
 import { sanitizeNationConfig } from '../../engine/nationConfig';
 import { useI18n } from '../../i18n';
+import type { TranslationKey } from '../../i18n/en';
 import { useGameStore } from '../../store/useGameStore';
+import type {
+  BaseGovEmergencyReason,
+  BaseGovPolicyId,
+  FactionGovAidMonthState,
+} from '../../types/game';
 import { formatWorldMonthYear } from '../../utils/worldDateFormat';
 import { BaseBuffChip, BaseBuffList } from '../base/BaseBuffList';
 import { TakeoverStatusLine } from '../base/TakeoverStatusLine';
 import { BaseAidDialog } from './BaseAidDialog';
+import { BaseInfoDialog } from './BaseInfoDialog';
 import { BaseLinkChip, safeGetSectorDisplayName } from './BaseLinkChip';
+
+type GovFilterMode = 'waiting' | 'emergency' | null;
+
+function PolicyBadge({
+  policy,
+  label,
+}: {
+  policy: BaseGovPolicyId;
+  label: string;
+}) {
+  const Icon =
+    policy === 'khan_cap'
+      ? AlertTriangle
+      : policy === 'tiet_kiem'
+        ? PiggyBank
+        : policy === 'quoc_phong'
+          ? Shield
+          : TrendingUp;
+  const tone =
+    policy === 'khan_cap'
+      ? 'border-rose-500/70 bg-rose-500/15 text-rose-200'
+      : policy === 'tiet_kiem'
+        ? 'border-amber-500/60 bg-amber-500/15 text-amber-200'
+        : policy === 'quoc_phong'
+          ? 'border-sky-500/60 bg-sky-500/15 text-sky-200'
+          : 'border-emerald-500/60 bg-emerald-500/15 text-emerald-200';
+  return (
+    <span
+      className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[11px] font-medium whitespace-nowrap shrink-0 ${tone}`}
+    >
+      <Icon className="h-3 w-3 shrink-0" aria-hidden="true" />
+      <span>{label}</span>
+    </span>
+  );
+}
 
 export function CommandBasesTab() {
   const { lang, t } = useI18n();
@@ -32,19 +94,43 @@ export function CommandBasesTab() {
 
   const [aidSectorId, setAidSectorId] = useState<string | null>(null);
   const [aidConfirmMsg, setAidConfirmMsg] = useState<string | null>(null);
+  const [openInfoSectorId, setOpenInfoSectorId] = useState<string | null>(null);
+  const [govFilter, setGovFilter] = useState<GovFilterMode>(null);
+  const [expandedDetailSectorId, setExpandedDetailSectorId] = useState<
+    string | null
+  >(null);
   const [expandedBuffSectorId, setExpandedBuffSectorId] = useState<string | null>(
     null
   );
   const toggleBuffRow = (sectorId: string) => {
     setExpandedBuffSectorId((prev) => (prev === sectorId ? null : sectorId));
   };
+  const toggleDetailRow = (sectorId: string) => {
+    setExpandedDetailSectorId((prev) => (prev === sectorId ? null : sectorId));
+  };
+  const toggleGovFilter = (mode: 'waiting' | 'emergency') => {
+    setGovFilter((prev) => (prev === mode ? null : mode));
+  };
 
   const locale = lang === 'vi' ? 'vi-VN' : 'en-US';
   const lifeCfg = sanitizeBaseLifeConfig(adminConfig?.baseLife);
+  const abCfg = sanitizeAutoBuildConfig(lifeCfg.autoBuild);
+  const aidCfg = sanitizeAutoBuildAidConfig(abCfg.aid);
   const nationCfg = sanitizeNationConfig(adminConfig?.nation);
   const showManagers = nationCfg.switches.managers;
   const economyEnabled = lifeCfg.switches.economy;
   const rawWorldDay = Math.max(0, pilot.worldClock?.worldDay ?? 0);
+  const daysPerMonth = Math.max(
+    1,
+    Math.floor(adminConfig?.worldTime?.daysPerMonth ?? 30)
+  );
+  const currentMonth = Math.floor(rawWorldDay / daysPerMonth) + 1;
+  const govCtx = {
+    nationCfg: adminConfig?.nation,
+    baseSiegeCfg: adminConfig?.baseSiege,
+    baseTypesCfg: adminConfig?.baseTypes,
+    worldTimeCfg: adminConfig?.worldTime,
+  };
 
   const rows = getMapNodes()
     .filter((node) => getSectorFaction(pilot, node.id) === 'allied')
@@ -174,6 +260,28 @@ export function CommandBasesTab() {
               });
       }
 
+      const govLine = getBaseGovLine(
+        pilot,
+        node.id,
+        rawWorldDay,
+        lifeCfg,
+        adminConfig?.nationBuffs,
+        govCtx,
+        lang
+      );
+      const govStatus = getGovernmentStatus(
+        pilot,
+        node.id,
+        lifeCfg,
+        adminConfig?.nationBuffs,
+        govCtx
+      );
+      const emergencyReason: BaseGovEmergencyReason | null =
+        govStatus.emergencyReason;
+      const isWaitingMoney =
+        govLine.waitReason === 'money' || govLine.aidAsk > 0;
+      const isEmergency = govLine.policy === 'khan_cap';
+
       let lastPopMonthTooltip: string | undefined;
       if (life?.lastPopMonth) {
         const lpm = life.lastPopMonth;
@@ -231,6 +339,10 @@ export function CommandBasesTab() {
         supply,
         managersText,
         buildingText,
+        govLine,
+        emergencyReason,
+        isWaitingMoney,
+        isEmergency,
         buffs: getBaseBuffView(pilot, node.id, lang, adminConfig?.baseBuffs),
       };
     })
@@ -247,6 +359,74 @@ export function CommandBasesTab() {
       </div>
     );
   }
+
+  // Monthly faction gov report + remaining aid budget + live aid-ask totals
+  const monthReport = (pilot.govReport ?? []).find(
+    (r) => r.month === currentMonth
+  );
+  const reportBuilds = Math.max(0, Math.round(monthReport?.builds ?? 0));
+  const reportSpentCr = Math.max(0, Math.round(monthReport?.spentCr ?? 0));
+  const reportAids = Math.max(0, Math.round(monthReport?.aids ?? 0));
+  const reportAidCr = Math.max(0, Math.round(monthReport?.aidCr ?? 0));
+
+  const alliedAidMonth: FactionGovAidMonthState =
+    pilot.govAidState?.allied?.month === currentMonth
+      ? pilot.govAidState.allied
+      : {
+          month: currentMonth,
+          fundSnapshot: Math.max(0, Math.round(pilot.nationFund ?? 0)),
+          normalSpent: 0,
+          emergencySpent: 0,
+          buildingGrants: [],
+          reliefBases: [],
+        };
+  const budgets = computeAidBudgets(
+    pilot,
+    'allied',
+    alliedAidMonth,
+    aidCfg,
+    adminConfig?.nation
+  );
+  const aidRemainingCr = budgets.normalRemaining + budgets.emergencyRemaining;
+
+  const askingRows = rows.filter((r) => r.govLine.aidAsk > 0);
+  const askingCount = askingRows.length;
+  const askingTotalCr = askingRows.reduce(
+    (acc, r) => acc + r.govLine.aidAsk,
+    0
+  );
+  const waitingCount = rows.filter((r) => r.isWaitingMoney).length;
+  const emergencyCount = rows.filter((r) => r.isEmergency).length;
+
+  const filteredRows =
+    govFilter === 'waiting'
+      ? rows.filter((r) => r.isWaitingMoney)
+      : govFilter === 'emergency'
+        ? rows.filter((r) => r.isEmergency)
+        : rows;
+
+  const renderGovLine2Text = (row: (typeof rows)[number]) => {
+    if (row.isWaitingMoney) {
+      return t('command.bases.govRowWaiting', {
+        fund: row.govLine.fund.toLocaleString(locale),
+        aidAsk: row.govLine.aidAsk.toLocaleString(locale),
+        short: row.govLine.short.toLocaleString(locale),
+      });
+    }
+    return t('command.bases.govRowNormal', {
+      fund: row.govLine.fund.toLocaleString(locale),
+      spent: row.govLine.spent.toLocaleString(locale),
+      aid: row.govLine.aid.toLocaleString(locale),
+    });
+  };
+
+  const renderWaitReasonText = (reason: (typeof rows)[number]['govLine']['waitReason']) => {
+    if (!reason) return null;
+    if (reason === 'money') return t('baseScreen.buildings.reasonMoneyBase');
+    if (reason === 'crews') return t('baseScreen.buildings.reasonCrewsBusy');
+    if (reason === 'off') return t('command.bases.govWaitOff');
+    return t('command.bases.govWaitNothing');
+  };
 
   const renderStatusChips = (row: (typeof rows)[number]) => {
     if (!row.statusKind && !row.danger) return null;
@@ -289,6 +469,81 @@ export function CommandBasesTab() {
 
   return (
     <div className="min-w-0 flex flex-col gap-3">
+      {/* ITEM 1: Top box "Chính quyền tự quyết" (allied bases only) */}
+      <section
+        data-testid="command-gov-summary"
+        className="rounded-lg border border-slate-700/80 bg-slate-900/85 p-3 flex flex-col gap-2 min-w-0"
+      >
+        <div className="flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-slate-100">
+          <Landmark className="h-4 w-4 text-sky-300 shrink-0" aria-hidden="true" />
+          <span>{t('command.bases.govTitle')}</span>
+        </div>
+
+        <div className="space-y-1 text-xs text-slate-200 min-w-0">
+          <p data-testid="command-gov-line1" className="font-mono-nums break-words">
+            {t('command.bases.govLine1', {
+              builds: reportBuilds.toLocaleString(locale),
+              spent: reportSpentCr.toLocaleString(locale),
+            })}
+          </p>
+          <p data-testid="command-gov-line2" className="font-mono-nums break-words">
+            {t('command.bases.govLine2', {
+              aids: reportAids.toLocaleString(locale),
+              aidCr: reportAidCr.toLocaleString(locale),
+              remaining: aidRemainingCr.toLocaleString(locale),
+            })}
+          </p>
+          <p data-testid="command-gov-line3" className="font-mono-nums break-words">
+            {t('command.bases.govLine3', {
+              count: askingCount.toLocaleString(locale),
+              askCr: askingTotalCr.toLocaleString(locale),
+            })}
+          </p>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2 pt-0.5 min-w-0">
+          <button
+            type="button"
+            data-testid="command-gov-filter-waiting"
+            aria-pressed={govFilter === 'waiting'}
+            onClick={() => toggleGovFilter('waiting')}
+            className={`min-h-[44px] px-2.5 py-1.5 rounded border text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer min-w-0 ${
+              govFilter === 'waiting'
+                ? 'border-amber-400 bg-amber-500/25 text-amber-100'
+                : 'border-slate-700 bg-slate-950/70 text-slate-200 hover:border-amber-500/60'
+            }`}
+          >
+            <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span className="truncate">
+              {t('command.bases.govFilterWaiting', { count: waitingCount })}
+              {govFilter === 'waiting'
+                ? ` (${t('command.bases.govFilterActive')})`
+                : ''}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            data-testid="command-gov-filter-emergency"
+            aria-pressed={govFilter === 'emergency'}
+            onClick={() => toggleGovFilter('emergency')}
+            className={`min-h-[44px] px-2.5 py-1.5 rounded border text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer min-w-0 ${
+              govFilter === 'emergency'
+                ? 'border-rose-400 bg-rose-500/25 text-rose-100'
+                : 'border-slate-700 bg-slate-950/70 text-slate-200 hover:border-rose-500/60'
+            }`}
+          >
+            <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span className="truncate">
+              {t('command.bases.govFilterEmergency', { count: emergencyCount })}
+              {govFilter === 'emergency'
+                ? ` (${t('command.bases.govFilterActive')})`
+                : ''}
+            </span>
+          </button>
+        </div>
+      </section>
+
       {aidConfirmMsg && (
         <div
           data-testid="command-bases-aid-confirm"
@@ -306,125 +561,429 @@ export function CommandBasesTab() {
         </div>
       )}
 
-      {/* Desktop table */}
-      <div className="hidden md:block overflow-x-auto rounded-lg border border-slate-800 bg-slate-900/75">
-        <table
-          data-testid="command-bases-table"
-          className="w-full text-left border-collapse text-xs sm:text-sm"
+      {filteredRows.length === 0 ? (
+        <div
+          data-testid="command-bases-filter-empty"
+          className="rounded-lg border border-slate-800 bg-slate-900/75 p-4 text-xs text-slate-400"
         >
-          <thead>
-            <tr className="border-b border-slate-800 bg-slate-950/60 text-[11px] uppercase tracking-wider text-slate-400">
-              <th className="py-2.5 px-3 font-medium">
-                {t('command.bases.colBase')}
-              </th>
-              <th className="py-2.5 px-2.5 font-medium whitespace-nowrap">
-                {t('command.bases.colTier')}
-              </th>
-              <th className="py-2.5 px-2.5 font-medium whitespace-nowrap">
-                {t('command.bases.colPop')}
-              </th>
-              <th className="py-2.5 px-2.5 font-medium whitespace-nowrap">
-                {t('command.bases.colSecurity')}
-              </th>
-              <th className="py-2.5 px-2.5 font-medium whitespace-nowrap">
-                {t('command.bases.colBuff')}
-              </th>
-              <th className="py-2.5 px-2.5 font-medium text-right whitespace-nowrap">
-                {t('command.bases.colFund')}
-              </th>
-              <th className="py-2.5 px-2.5 font-medium text-right whitespace-nowrap">
-                {t('command.bases.colMonthlyIncome')}
-              </th>
-              <th className="py-2.5 px-2.5 font-medium text-right whitespace-nowrap">
-                {t('command.bases.colGarrison')}
-              </th>
-              <th className="py-2.5 px-2.5 font-medium text-right whitespace-nowrap">
-                {t('command.bases.colSupply')}
-              </th>
-              <th className="py-2.5 px-2.5 font-medium">
-                {t('command.bases.colManagers')}
-              </th>
-              <th className="py-2.5 px-3 font-medium">
-                {t('command.bases.colBuilding')}
-              </th>
-              {economyEnabled && (
-                <th className="py-2.5 px-3 font-medium text-right whitespace-nowrap">
-                  {t('command.bases.colAction')}
-                </th>
-              )}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => {
-              const isBuffExpanded =
-                expandedBuffSectorId === row.sectorId && row.buffs.length > 0;
+          {t('command.bases.govFilterEmpty')}
+        </div>
+      ) : (
+        <>
+          {/* Desktop table */}
+          <div className="hidden md:block overflow-x-auto rounded-lg border border-slate-800 bg-slate-900/75">
+            <table
+              data-testid="command-bases-table"
+              className="w-full text-left border-collapse text-xs sm:text-sm"
+            >
+              <thead>
+                <tr className="border-b border-slate-800 bg-slate-950/60 text-[11px] uppercase tracking-wider text-slate-400">
+                  <th className="py-2.5 px-3 font-medium">
+                    {t('command.bases.colBase')}
+                  </th>
+                  <th className="py-2.5 px-2.5 font-medium whitespace-nowrap">
+                    {t('command.bases.colTier')}
+                  </th>
+                  <th className="py-2.5 px-2.5 font-medium whitespace-nowrap">
+                    {t('command.bases.colPop')}
+                  </th>
+                  <th className="py-2.5 px-2.5 font-medium whitespace-nowrap">
+                    {t('command.bases.colSecurity')}
+                  </th>
+                  <th className="py-2.5 px-2.5 font-medium whitespace-nowrap">
+                    {t('command.bases.colBuff')}
+                  </th>
+                  <th className="py-2.5 px-2.5 font-medium text-right whitespace-nowrap">
+                    {t('command.bases.colFund')}
+                  </th>
+                  <th className="py-2.5 px-2.5 font-medium text-right whitespace-nowrap">
+                    {t('command.bases.colMonthlyIncome')}
+                  </th>
+                  <th className="py-2.5 px-2.5 font-medium text-right whitespace-nowrap">
+                    {t('command.bases.colGarrison')}
+                  </th>
+                  <th className="py-2.5 px-2.5 font-medium text-right whitespace-nowrap">
+                    {t('command.bases.colSupply')}
+                  </th>
+                  <th className="py-2.5 px-2.5 font-medium">
+                    {t('command.bases.colManagers')}
+                  </th>
+                  <th className="py-2.5 px-3 font-medium">
+                    {t('command.bases.colBuilding')}
+                  </th>
+                  {economyEnabled && (
+                    <th className="py-2.5 px-3 font-medium text-right whitespace-nowrap">
+                      {t('command.bases.colAction')}
+                    </th>
+                  )}
+                </tr>
+              </thead>
+              <tbody>
+                {filteredRows.map((row) => {
+                  const isBuffExpanded =
+                    expandedBuffSectorId === row.sectorId && row.buffs.length > 0;
+                  const policyLabel = t(
+                    `govPolicy.name.${row.govLine.policy}` as TranslationKey
+                  );
+                  return (
+                    <Fragment key={row.sectorId}>
+                      <tr
+                        data-testid={`command-base-row-${row.sectorId}`}
+                        className="border-b border-slate-800/60 last:border-b-0 hover:bg-slate-800/30"
+                      >
+                        <td className="py-2 px-3 align-middle">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <BaseLinkChip sectorId={row.sectorId} label={row.name} />
+                            <PolicyBadge policy={row.govLine.policy} label={policyLabel} />
+                          </div>
+                          {renderStatusChips(row)}
+                          <TakeoverStatusLine
+                            sectorId={row.sectorId}
+                            showButton={true}
+                            className="mt-1.5 max-w-[260px]"
+                            testId={`command-base-takeover-${row.sectorId}`}
+                          />
+                        </td>
+                        <td className="py-2 px-2.5 align-middle font-mono-nums text-amber-300 whitespace-nowrap">
+                          ★ {row.tier}
+                        </td>
+                        <td
+                          data-testid={`command-base-pop-${row.sectorId}`}
+                          title={row.lastPopMonthTooltip}
+                          className="py-2 px-2.5 align-middle whitespace-nowrap"
+                        >
+                          <div className="font-mono-nums text-xs text-slate-200">
+                            {row.pop.toLocaleString(locale)} /{' '}
+                            {row.popCap.toLocaleString(locale)} ({row.popPct}%)
+                          </div>
+                          <div className="mt-1 h-1 w-full rounded-full bg-slate-800 overflow-hidden">
+                            <div
+                              data-testid={`command-base-pop-bar-${row.sectorId}`}
+                              className={`h-full ${row.popBarClass}`}
+                              style={{ width: `${row.popPct}%` }}
+                            />
+                          </div>
+                        </td>
+                        <td className="py-2 px-2.5 align-middle whitespace-nowrap">
+                          <span
+                            style={{
+                              borderColor: row.bandColor,
+                              color: row.bandColor,
+                            }}
+                            className="inline-flex items-center px-2 py-0.5 rounded border bg-slate-950/70 text-xs font-medium font-mono-nums"
+                          >
+                            {row.bandLabel} ({row.score})
+                          </span>
+                        </td>
+                        <td
+                          data-testid={`command-base-buff-${row.sectorId}`}
+                          className="py-2 px-2.5 align-middle"
+                        >
+                          {row.buffs.length === 0 ? (
+                            <span className="text-slate-500">—</span>
+                          ) : (
+                            <div className="flex flex-wrap items-center gap-1 min-w-[140px] max-w-[260px]">
+                              {row.buffs.slice(0, 3).map((b) => (
+                                <BaseBuffChip
+                                  key={b.id}
+                                  row={b}
+                                  onClick={() => toggleBuffRow(row.sectorId)}
+                                  testId={`command-base-buff-chip-${row.sectorId}-${b.id}`}
+                                />
+                              ))}
+                              {row.buffs.length > 3 && (
+                                <button
+                                  type="button"
+                                  data-testid={`command-base-buff-more-${row.sectorId}`}
+                                  aria-label={t('command.bases.buffMoreAria', {
+                                    count: row.buffs.length,
+                                  })}
+                                  onClick={() => toggleBuffRow(row.sectorId)}
+                                  className="inline-flex items-center px-1.5 py-0.5 rounded border border-slate-700/80 bg-slate-950/80 text-slate-200 text-[11px] font-medium hover:border-slate-500 cursor-pointer"
+                                >
+                                  +{row.buffs.length - 3}
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </td>
+                        <td
+                          data-testid={`command-base-fund-${row.sectorId}`}
+                          className="py-2 px-2.5 align-middle text-right font-mono-nums text-slate-200 whitespace-nowrap"
+                        >
+                          <div>
+                            {t('command.bases.fundCrWp', {
+                              cr: row.fund.toLocaleString(locale),
+                              wp: row.fundWp.toLocaleString(locale),
+                            })}
+                          </div>
+                          <div className="text-[11px] text-slate-400">
+                            {renderGovLine2Text(row)}
+                          </div>
+                        </td>
+                        <td
+                          data-testid={`command-base-income-${row.sectorId}`}
+                          className="py-2 px-2.5 align-middle text-right font-mono-nums text-slate-200 whitespace-nowrap"
+                        >
+                          {t('command.bases.incomeCrWp', {
+                            cr: row.monthlyCr.toLocaleString(locale),
+                            wp: row.monthlyWp.toLocaleString(locale),
+                          })}
+                        </td>
+                        <td className="py-2 px-2.5 align-middle text-right font-mono-nums text-slate-200 whitespace-nowrap">
+                          {row.garrisonReady}/{row.garrisonCap}
+                        </td>
+                        <td className="py-2 px-2.5 align-middle text-right font-mono-nums text-slate-200 whitespace-nowrap">
+                          {row.supply}%
+                        </td>
+                        <td className="py-2 px-2.5 align-middle text-slate-200">
+                          {row.managersText}
+                        </td>
+                        <td className="py-2 px-3 align-middle text-slate-300">
+                          {row.buildingText}
+                        </td>
+                        {economyEnabled && (
+                          <td className="py-2 px-3 align-middle text-right whitespace-nowrap">
+                            <button
+                              type="button"
+                              data-testid={`command-base-aid-btn-${row.sectorId}`}
+                              onClick={() => setAidSectorId(row.sectorId)}
+                              className={aidButtonClass(row.danger, false)}
+                            >
+                              {t('command.bases.aidBtn')}
+                            </button>
+                          </td>
+                        )}
+                      </tr>
+                      {isBuffExpanded && (
+                        <tr
+                          data-testid={`command-base-buff-detail-${row.sectorId}`}
+                          className="border-b border-slate-800/60 bg-slate-950/60"
+                        >
+                          <td
+                            colSpan={economyEnabled ? 12 : 11}
+                            className="py-2.5 px-3"
+                          >
+                            <BaseBuffList
+                              rows={row.buffs}
+                              showReason={true}
+                              compact
+                              testId={`command-base-buff-list-${row.sectorId}`}
+                            />
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          {/* ITEM 2: Compact 2-line phone rows (< 768px), zero horizontal overflow at 360px */}
+          <div
+            data-testid="command-bases-cards"
+            className="md:hidden flex flex-col gap-2 min-w-0"
+          >
+            {filteredRows.map((row) => {
+              const isExpanded = expandedDetailSectorId === row.sectorId;
+              const policyLabel = t(
+                `govPolicy.name.${row.govLine.policy}` as TranslationKey
+              );
+              const waitReasonText = renderWaitReasonText(row.govLine.waitReason);
               return (
-                <Fragment key={row.sectorId}>
-                  <tr
-                    data-testid={`command-base-row-${row.sectorId}`}
-                    className="border-b border-slate-800/60 last:border-b-0 hover:bg-slate-800/30"
-                  >
-                    <td className="py-2 px-3 align-middle">
-                      <BaseLinkChip sectorId={row.sectorId} label={row.name} />
+                <article
+                  key={row.sectorId}
+                  data-testid={`command-base-card-${row.sectorId}`}
+                  className="rounded-lg border border-slate-800 bg-slate-900/80 min-w-0 overflow-hidden"
+                >
+                  <div className="flex items-stretch min-w-0">
+                    <button
+                      type="button"
+                      data-testid={`command-base-compact-open-${row.sectorId}`}
+                      aria-label={t('command.bases.govOpenBaseAria', {
+                        name: row.name,
+                      })}
+                      onClick={() => setOpenInfoSectorId(row.sectorId)}
+                      className="flex-1 min-w-0 min-h-[44px] py-2 pl-3 pr-2 text-left flex flex-col justify-center gap-0.5 cursor-pointer hover:bg-slate-800/40 transition-colors"
+                    >
+                      <span className="flex items-center justify-between gap-2 min-w-0">
+                        <span className="inline-flex items-center gap-1 min-w-0 text-xs font-semibold text-slate-100">
+                          <span className="underline decoration-slate-500 underline-offset-2 truncate">
+                            {row.name}
+                          </span>
+                          <ExternalLink
+                            className="h-3 w-3 shrink-0 text-slate-400"
+                            aria-hidden="true"
+                          />
+                        </span>
+                        <PolicyBadge
+                          policy={row.govLine.policy}
+                          label={policyLabel}
+                        />
+                      </span>
+                      <span
+                        data-testid={`command-base-card-line2-${row.sectorId}`}
+                        className="font-mono-nums text-[11px] text-slate-300 truncate block"
+                      >
+                        {renderGovLine2Text(row)}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      data-testid={`command-base-card-toggle-${row.sectorId}`}
+                      aria-expanded={isExpanded}
+                      aria-label={t('command.bases.govToggleDetailAria', {
+                        name: row.name,
+                      })}
+                      onClick={() => toggleDetailRow(row.sectorId)}
+                      className="min-h-[44px] min-w-[44px] shrink-0 flex items-center justify-center border-l border-slate-800/80 text-slate-300 hover:bg-slate-800/50 cursor-pointer"
+                    >
+                      {isExpanded ? (
+                        <ChevronUp className="h-4 w-4" aria-hidden="true" />
+                      ) : (
+                        <ChevronDown className="h-4 w-4" aria-hidden="true" />
+                      )}
+                    </button>
+                  </div>
+
+                  {isExpanded && (
+                    <div
+                      data-testid={`command-base-card-detail-${row.sectorId}`}
+                      className="border-t border-slate-800/80 bg-slate-950/50 px-3 py-2.5 flex flex-col gap-2 text-xs min-w-0"
+                    >
                       {renderStatusChips(row)}
                       <TakeoverStatusLine
                         sectorId={row.sectorId}
                         showButton={true}
-                        className="mt-1.5 max-w-[260px]"
-                        testId={`command-base-takeover-${row.sectorId}`}
+                        testId={`command-base-card-takeover-${row.sectorId}`}
                       />
-                    </td>
-                    <td className="py-2 px-2.5 align-middle font-mono-nums text-amber-300 whitespace-nowrap">
-                      ★ {row.tier}
-                    </td>
-                    <td
-                      data-testid={`command-base-pop-${row.sectorId}`}
-                      title={row.lastPopMonthTooltip}
-                      className="py-2 px-2.5 align-middle whitespace-nowrap"
-                    >
-                      <div className="font-mono-nums text-xs text-slate-200">
-                        {row.pop.toLocaleString(locale)} /{' '}
-                        {row.popCap.toLocaleString(locale)} ({row.popPct}%)
+
+                      <div className="space-y-1 text-slate-200 min-w-0">
+                        <div className="break-words">
+                          <span className="text-slate-400">
+                            {t('command.bases.colBuilding')}:{' '}
+                          </span>
+                          <span>{row.buildingText}</span>
+                        </div>
+                        {row.govLine.nextName && (
+                          <div className="break-words">
+                            {t('command.bases.govNextBuild', {
+                              name: row.govLine.nextName,
+                            })}
+                          </div>
+                        )}
+                        {row.isEmergency && row.emergencyReason && (
+                          <div className="break-words text-rose-200">
+                            {t('command.bases.govEmergencyReason', {
+                              reason: t(
+                                `govPolicy.reason.${row.emergencyReason}` as TranslationKey
+                              ),
+                            })}
+                          </div>
+                        )}
+                        {waitReasonText && (
+                          <div className="break-words text-amber-200">
+                            {t('command.bases.govWaitReason', {
+                              reason: waitReasonText,
+                            })}
+                          </div>
+                        )}
                       </div>
-                      <div className="mt-1 h-1 w-full rounded-full bg-slate-800 overflow-hidden">
-                        <div
-                          data-testid={`command-base-pop-bar-${row.sectorId}`}
-                          className={`h-full ${row.popBarClass}`}
-                          style={{ width: `${row.popPct}%` }}
-                        />
+
+                      <div className="grid grid-cols-3 gap-2 pt-1.5 border-t border-slate-800/70">
+                        <div className="min-w-0">
+                          <div className="text-[10px] uppercase text-slate-400">
+                            {t('command.bases.colTier')}
+                          </div>
+                          <div className="font-mono-nums text-amber-300">
+                            ★ {row.tier}
+                          </div>
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-[10px] uppercase text-slate-400">
+                            {t('command.bases.colGarrison')}
+                          </div>
+                          <div className="font-mono-nums text-slate-100">
+                            {row.garrisonReady}/{row.garrisonCap}
+                          </div>
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-[10px] uppercase text-slate-400">
+                            {t('command.bases.colSupply')}
+                          </div>
+                          <div className="font-mono-nums text-slate-100">
+                            {row.supply}%
+                          </div>
+                        </div>
                       </div>
-                    </td>
-                    <td className="py-2 px-2.5 align-middle whitespace-nowrap">
-                      <span
-                        style={{
-                          borderColor: row.bandColor,
-                          color: row.bandColor,
-                        }}
-                        className="inline-flex items-center px-2 py-0.5 rounded border bg-slate-950/70 text-xs font-medium font-mono-nums"
+
+                      <div
+                        data-testid={`command-base-card-pop-${row.sectorId}`}
+                        title={row.lastPopMonthTooltip}
+                        className="min-w-0"
                       >
-                        {row.bandLabel} ({row.score})
-                      </span>
-                    </td>
-                    <td
-                      data-testid={`command-base-buff-${row.sectorId}`}
-                      className="py-2 px-2.5 align-middle"
-                    >
-                      {row.buffs.length === 0 ? (
-                        <span className="text-slate-500">—</span>
-                      ) : (
-                        <div className="flex flex-wrap items-center gap-1 min-w-[140px] max-w-[260px]">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-slate-400">
+                            {t('command.bases.colPop')}
+                          </span>
+                          <span className="font-mono-nums text-slate-100">
+                            {row.pop.toLocaleString(locale)} /{' '}
+                            {row.popCap.toLocaleString(locale)} ({row.popPct}%)
+                          </span>
+                        </div>
+                        <div className="mt-1 h-1 w-full rounded-full bg-slate-800 overflow-hidden">
+                          <div
+                            data-testid={`command-base-card-pop-bar-${row.sectorId}`}
+                            className={`h-full ${row.popBarClass}`}
+                            style={{ width: `${row.popPct}%` }}
+                          />
+                        </div>
+                      </div>
+
+                      <div
+                        data-testid={`command-base-card-income-${row.sectorId}`}
+                        className="flex items-center justify-between gap-2"
+                      >
+                        <span className="text-slate-400">
+                          {t('command.bases.colMonthlyIncome')}
+                        </span>
+                        <span className="font-mono-nums text-slate-100">
+                          {t('command.bases.incomeCrWp', {
+                            cr: row.monthlyCr.toLocaleString(locale),
+                            wp: row.monthlyWp.toLocaleString(locale),
+                          })}
+                        </span>
+                      </div>
+
+                      <div className="break-words text-slate-200">
+                        <span className="text-slate-400">
+                          {t('command.bases.colManagers')}:{' '}
+                        </span>
+                        <span>{row.managersText}</span>
+                      </div>
+
+                      {row.buffs.length > 0 && (
+                        <div
+                          data-testid={`command-base-card-buffs-${row.sectorId}`}
+                          className="flex flex-wrap items-center gap-1 min-w-0"
+                        >
+                          <span className="text-slate-400 mr-0.5">
+                            {t('command.bases.buffLinePrefix')}
+                          </span>
                           {row.buffs.slice(0, 3).map((b) => (
                             <BaseBuffChip
                               key={b.id}
                               row={b}
                               onClick={() => toggleBuffRow(row.sectorId)}
-                              testId={`command-base-buff-chip-${row.sectorId}-${b.id}`}
+                              testId={`command-base-card-buff-chip-${row.sectorId}-${b.id}`}
                             />
                           ))}
                           {row.buffs.length > 3 && (
                             <button
                               type="button"
-                              data-testid={`command-base-buff-more-${row.sectorId}`}
+                              data-testid={`command-base-card-buff-more-${row.sectorId}`}
                               aria-label={t('command.bases.buffMoreAria', {
                                 count: row.buffs.length,
                               })}
@@ -436,260 +995,49 @@ export function CommandBasesTab() {
                           )}
                         </div>
                       )}
-                    </td>
-                    <td
-                      data-testid={`command-base-fund-${row.sectorId}`}
-                      className="py-2 px-2.5 align-middle text-right font-mono-nums text-slate-200 whitespace-nowrap"
-                    >
-                      {t('command.bases.fundCrWp', {
-                        cr: row.fund.toLocaleString(locale),
-                        wp: row.fundWp.toLocaleString(locale),
-                      })}
-                    </td>
-                    <td
-                      data-testid={`command-base-income-${row.sectorId}`}
-                      className="py-2 px-2.5 align-middle text-right font-mono-nums text-slate-200 whitespace-nowrap"
-                    >
-                      {t('command.bases.incomeCrWp', {
-                        cr: row.monthlyCr.toLocaleString(locale),
-                        wp: row.monthlyWp.toLocaleString(locale),
-                      })}
-                    </td>
-                    <td className="py-2 px-2.5 align-middle text-right font-mono-nums text-slate-200 whitespace-nowrap">
-                      {row.garrisonReady}/{row.garrisonCap}
-                    </td>
-                    <td className="py-2 px-2.5 align-middle text-right font-mono-nums text-slate-200 whitespace-nowrap">
-                      {row.supply}%
-                    </td>
-                    <td className="py-2 px-2.5 align-middle text-slate-200">
-                      {row.managersText}
-                    </td>
-                    <td className="py-2 px-3 align-middle text-slate-300">
-                      {row.buildingText}
-                    </td>
-                    {economyEnabled && (
-                      <td className="py-2 px-3 align-middle text-right whitespace-nowrap">
-                        <button
-                          type="button"
-                          data-testid={`command-base-aid-btn-${row.sectorId}`}
-                          onClick={() => setAidSectorId(row.sectorId)}
-                          className={aidButtonClass(row.danger, false)}
-                        >
-                          {t('command.bases.aidBtn')}
-                        </button>
-                      </td>
-                    )}
-                  </tr>
-                  {isBuffExpanded && (
-                    <tr
-                      data-testid={`command-base-buff-detail-${row.sectorId}`}
-                      className="border-b border-slate-800/60 bg-slate-950/60"
-                    >
-                      <td
-                        colSpan={economyEnabled ? 12 : 11}
-                        className="py-2.5 px-3"
-                      >
-                        <BaseBuffList
-                          rows={row.buffs}
-                          showReason={true}
-                          compact
-                          testId={`command-base-buff-list-${row.sectorId}`}
-                        />
-                      </td>
-                    </tr>
+
+                      {expandedBuffSectorId === row.sectorId &&
+                        row.buffs.length > 0 && (
+                          <div
+                            data-testid={`command-base-card-buff-detail-${row.sectorId}`}
+                            className="pt-1 min-w-0"
+                          >
+                            <BaseBuffList
+                              rows={row.buffs}
+                              showReason={true}
+                              compact
+                              testId={`command-base-card-buff-list-${row.sectorId}`}
+                            />
+                          </div>
+                        )}
+
+                      {economyEnabled && (
+                        <div className="pt-1 border-t border-slate-800/70">
+                          <button
+                            type="button"
+                            data-testid={`command-base-aid-card-btn-${row.sectorId}`}
+                            onClick={() => setAidSectorId(row.sectorId)}
+                            className={aidButtonClass(row.danger, true)}
+                          >
+                            {t('command.bases.aidBtn')}
+                          </button>
+                        </div>
+                      )}
+                    </div>
                   )}
-                </Fragment>
+                </article>
               );
             })}
-          </tbody>
-        </table>
-      </div>
+          </div>
+        </>
+      )}
 
-      {/* Phone cards (< 768px): page scroll, no nested scroll box */}
-      <div
-        data-testid="command-bases-cards"
-        className="md:hidden flex flex-col gap-3 min-w-0"
-      >
-        {rows.map((row) => (
-          <article
-            key={row.sectorId}
-            data-testid={`command-base-card-${row.sectorId}`}
-            className="rounded-lg border border-slate-800 bg-slate-900/80 p-3 flex flex-col gap-2 min-w-0"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
-              <div className="min-w-0">
-                <BaseLinkChip sectorId={row.sectorId} label={row.name} />
-                {renderStatusChips(row)}
-              </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <span className="font-mono-nums text-xs font-semibold text-amber-300">
-                  ★ {row.tier}
-                </span>
-                <span
-                  style={{
-                    borderColor: row.bandColor,
-                    color: row.bandColor,
-                  }}
-                  className="inline-flex items-center px-2 py-0.5 rounded border bg-slate-950/70 text-[11px] font-medium font-mono-nums"
-                >
-                  {row.bandLabel} ({row.score})
-                </span>
-              </div>
-            </div>
-
-            <TakeoverStatusLine
-              sectorId={row.sectorId}
-              showButton={true}
-              testId={`command-base-card-takeover-${row.sectorId}`}
-            />
-
-            <div className="grid grid-cols-3 gap-2 pt-1 border-t border-slate-800/70 text-xs">
-              <div className="min-w-0">
-                <div className="text-[10px] uppercase text-slate-400">
-                  {t('command.bases.colFund')}
-                </div>
-                <div className="font-mono-nums text-slate-100 break-words">
-                  {t('command.bases.fundCrWp', {
-                    cr: row.fund.toLocaleString(locale),
-                    wp: row.fundWp.toLocaleString(locale),
-                  })}
-                </div>
-              </div>
-              <div className="min-w-0">
-                <div className="text-[10px] uppercase text-slate-400">
-                  {t('command.bases.colGarrison')}
-                </div>
-                <div className="font-mono-nums text-slate-100">
-                  {row.garrisonReady}/{row.garrisonCap}
-                </div>
-              </div>
-              <div className="min-w-0">
-                <div className="text-[10px] uppercase text-slate-400">
-                  {t('command.bases.colSupply')}
-                </div>
-                <div className="font-mono-nums text-slate-100">
-                  {row.supply}%
-                </div>
-              </div>
-            </div>
-
-            <div className="flex flex-col gap-1.5 pt-1 border-t border-slate-800/70 text-xs min-w-0">
-              <div
-                data-testid={`command-base-card-pop-${row.sectorId}`}
-                title={row.lastPopMonthTooltip}
-                className="min-w-0"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-slate-400">
-                    {t('command.bases.colPop')}
-                  </span>
-                  <span className="font-mono-nums text-slate-100">
-                    {row.pop.toLocaleString(locale)} /{' '}
-                    {row.popCap.toLocaleString(locale)} ({row.popPct}%)
-                  </span>
-                </div>
-                <div className="mt-1 h-1 w-full rounded-full bg-slate-800 overflow-hidden">
-                  <div
-                    data-testid={`command-base-card-pop-bar-${row.sectorId}`}
-                    className={`h-full ${row.popBarClass}`}
-                    style={{ width: `${row.popPct}%` }}
-                  />
-                </div>
-              </div>
-              <div
-                data-testid={`command-base-card-income-${row.sectorId}`}
-                className="flex items-center justify-between gap-2"
-              >
-                <span className="text-slate-400">
-                  {t('command.bases.colMonthlyIncome')}
-                </span>
-                <span className="font-mono-nums text-slate-100">
-                  {t('command.bases.incomeCrWp', {
-                    cr: row.monthlyCr.toLocaleString(locale),
-                    wp: row.monthlyWp.toLocaleString(locale),
-                  })}
-                </span>
-              </div>
-            </div>
-
-            <div className="flex flex-col gap-1 pt-1 border-t border-slate-800/70 text-xs text-slate-200 min-w-0">
-              <div className="break-words">
-                <span className="text-slate-400">
-                  {t('command.bases.colManagers')}:{' '}
-                </span>
-                <span>{row.managersText}</span>
-              </div>
-              <div className="break-words">
-                <span className="text-slate-400">
-                  {t('command.bases.colBuilding')}:{' '}
-                </span>
-                <span>{row.buildingText}</span>
-              </div>
-              <div
-                data-testid={`command-base-card-buffs-${row.sectorId}`}
-                className="flex flex-wrap items-center gap-1 min-w-0"
-              >
-                <span className="text-slate-400 mr-0.5">
-                  {t('command.bases.buffLinePrefix')}
-                </span>
-                {row.buffs.length === 0 ? (
-                  <span className="text-slate-500">—</span>
-                ) : (
-                  <>
-                    {row.buffs.slice(0, 3).map((b) => (
-                      <BaseBuffChip
-                        key={b.id}
-                        row={b}
-                        onClick={() => toggleBuffRow(row.sectorId)}
-                        testId={`command-base-card-buff-chip-${row.sectorId}-${b.id}`}
-                      />
-                    ))}
-                    {row.buffs.length > 3 && (
-                      <button
-                        type="button"
-                        data-testid={`command-base-card-buff-more-${row.sectorId}`}
-                        aria-label={t('command.bases.buffMoreAria', {
-                          count: row.buffs.length,
-                        })}
-                        onClick={() => toggleBuffRow(row.sectorId)}
-                        className="inline-flex items-center px-1.5 py-0.5 rounded border border-slate-700/80 bg-slate-950/80 text-slate-200 text-[11px] font-medium hover:border-slate-500 cursor-pointer"
-                      >
-                        +{row.buffs.length - 3}
-                      </button>
-                    )}
-                  </>
-                )}
-              </div>
-              {expandedBuffSectorId === row.sectorId && row.buffs.length > 0 && (
-                <div
-                  data-testid={`command-base-card-buff-detail-${row.sectorId}`}
-                  className="pt-1 min-w-0"
-                >
-                  <BaseBuffList
-                    rows={row.buffs}
-                    showReason={true}
-                    compact
-                    testId={`command-base-card-buff-list-${row.sectorId}`}
-                  />
-                </div>
-              )}
-            </div>
-
-            {economyEnabled && (
-              <div className="pt-1 border-t border-slate-800/70">
-                <button
-                  type="button"
-                  data-testid={`command-base-aid-card-btn-${row.sectorId}`}
-                  onClick={() => setAidSectorId(row.sectorId)}
-                  className={aidButtonClass(row.danger, true)}
-                >
-                  {t('command.bases.aidBtn')}
-                </button>
-              </div>
-            )}
-          </article>
-        ))}
-      </div>
+      {openInfoSectorId && (
+        <BaseInfoDialog
+          sectorId={openInfoSectorId}
+          onClose={() => setOpenInfoSectorId(null)}
+        />
+      )}
 
       {aidSectorId && (
         <BaseAidDialog

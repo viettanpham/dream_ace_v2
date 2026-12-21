@@ -788,6 +788,41 @@ export function sanitizeBaseLifeGov(raw: unknown): BaseLifeGovState | undefined 
   ) {
     out.lastPolicySource = src.lastPolicySource;
   }
+  if (
+    typeof src.monthKey === 'number' &&
+    Number.isFinite(src.monthKey) &&
+    src.monthKey >= 0
+  ) {
+    out.monthKey = Math.floor(src.monthKey);
+  }
+  if (
+    typeof src.monthSpentCr === 'number' &&
+    Number.isFinite(src.monthSpentCr) &&
+    src.monthSpentCr >= 0
+  ) {
+    out.monthSpentCr = Math.floor(src.monthSpentCr);
+  }
+  if (
+    typeof src.monthAidCr === 'number' &&
+    Number.isFinite(src.monthAidCr) &&
+    src.monthAidCr >= 0
+  ) {
+    out.monthAidCr = Math.floor(src.monthAidCr);
+  }
+  if (
+    typeof src.aidAskCr === 'number' &&
+    Number.isFinite(src.aidAskCr) &&
+    src.aidAskCr >= 0
+  ) {
+    out.aidAskCr = Math.floor(src.aidAskCr);
+  }
+  if (
+    typeof src.shortCr === 'number' &&
+    Number.isFinite(src.shortCr) &&
+    src.shortCr >= 0
+  ) {
+    out.shortCr = Math.floor(src.shortCr);
+  }
   return Object.keys(out).length > 0 ? out : undefined;
 }
 
