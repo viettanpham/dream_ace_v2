@@ -5,6 +5,7 @@ import {
 } from '../data/baseBuildings';
 import { getMapNodeById, getMapNodes } from '../data/maps';
 import type {
+  BaseBuildPayer,
   BaseLifeBuildingDef,
   BaseLifeBuildingState,
   BaseLifeConfig,
@@ -15,11 +16,13 @@ import type {
   TravelConfig,
   WorldNewsEntry,
 } from '../types/game';
+import { getBasePeopleUsed } from './baseEconomy';
+import { appendNationLedger } from './nationInbox';
 import {
-  getBasePeopleUsed,
-  type BaseEconomyPayer,
-} from './baseEconomy';
-import { sanitizeBaseLifeConfig } from './baseLifeConfig';
+  DEFAULT_BASE_LIFE_BUILDINGS_CREWS,
+  sanitizeAutoBuildConfig,
+  sanitizeBaseLifeConfig,
+} from './baseLifeConfig';
 import { getBaseModifiers } from './baseModifiers';
 import {
   formatMkLabel,
@@ -41,13 +44,32 @@ export type BuildingCheckReason =
   | 'mk_too_low'
   | 'max_level'
   | 'build_in_progress'
+  | 'crews_busy'
   | 'no_slot'
   | 'not_enough_money'
   | 'no_active_build';
 
+export const NO_SLOT_BUILDING_IDS: readonly string[] = ['khu_dan_cu', 'mo_rong'];
+
+const NO_SLOT_BUILDING_ID_SET = new Set<string>(NO_SLOT_BUILDING_IDS);
+
+export function getUsedBuildSlots(
+  life: Pick<BaseLifeState, 'buildings'> | null | undefined
+): number {
+  if (!life?.buildings) return 0;
+  let count = 0;
+  for (const b of life.buildings) {
+    if (NO_SLOT_BUILDING_ID_SET.has(b.id)) continue;
+    if (b.level > 0 || (b.doneDay !== null && b.doneDay !== undefined)) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
 export interface CanBuildOptions {
   baseType?: BaseType;
-  payer?: BaseEconomyPayer;
+  payer?: BaseBuildPayer;
   commanderCredits?: number;
   nationBuffsCfg?: Partial<NationBuffsConfig> | null;
   travelCfg?: Partial<TravelConfig> | null;
@@ -69,7 +91,7 @@ export interface BaseBuildActionResult {
   cost?: number;
   days?: number;
   refund?: number;
-  payer?: BaseEconomyPayer;
+  payer?: BaseBuildPayer;
   pilot?: PilotAccount;
 }
 
@@ -94,12 +116,11 @@ function getCatalogMap(
   return new Map(catalog.map((b) => [b.id, b]));
 }
 
-function toCompletedBuildingInputs(
+export function toCompletedBuildingInputs(
   buildings: readonly BaseLifeBuildingState[]
 ): Array<{ id: string; level: number; prebuilt?: boolean }> {
   const out: Array<{ id: string; level: number; prebuilt?: boolean }> = [];
   for (const b of buildings) {
-    if (b.doneDay !== null && b.doneDay !== undefined) continue;
     if (b.level <= 0) continue;
     out.push({ id: b.id, level: b.level, prebuilt: b.prebuilt });
   }
@@ -124,6 +145,36 @@ export function getEffectiveBaseTier(
   const mk = getBaseMk(life, baseType);
   const tierCap = cfg?.tiers?.length ? Math.min(5, cfg.tiers.length) : 5;
   return Math.max(1, Math.min(tierCap, mk + 1));
+}
+
+/**
+ * AUTO-BUILD-1a ITEM 1: Number of simultaneous build crews for a base.
+ * max(1, byType[baseType] ?? defaultCrews) + floor(max(0, getBaseMk(life) - (life.mkFloor ?? 0)) * (crewsPerMk[baseType] ?? crewsPerMk.default)).
+ */
+export function getBaseBuildCrews(
+  life:
+    | (Pick<BaseLifeState, 'buildings'> & Partial<Pick<BaseLifeState, 'mkFloor'>>)
+    | null
+    | undefined,
+  baseType: BaseType,
+  cfg?: Partial<BaseLifeConfig> | null
+): number {
+  const crewsCfg = cfg?.buildings?.crews ?? DEFAULT_BASE_LIFE_BUILDINGS_CREWS;
+  const rawBase = crewsCfg.byType?.[baseType] ?? crewsCfg.defaultCrews ?? 1;
+  const baseCrews = Math.max(
+    1,
+    Number.isFinite(rawBase) ? Math.round(rawBase) : 1
+  );
+  const rawPerMk =
+    crewsCfg.crewsPerMk?.[baseType] ?? crewsCfg.crewsPerMk?.default ?? 1;
+  const perMk = Number.isFinite(rawPerMk) ? Math.max(0, rawPerMk) : 0;
+  const mk = getBaseMk(life, baseType);
+  const rawFloor = life?.mkFloor;
+  const mkFloor =
+    typeof rawFloor === 'number' && Number.isFinite(rawFloor) && rawFloor > 0
+      ? Math.floor(rawFloor)
+      : 0;
+  return baseCrews + Math.floor(Math.max(0, mk - mkFloor) * perMk);
 }
 
 /**
@@ -307,50 +358,61 @@ export function canBuild(
     };
   }
 
-  const hasInProgress = life.buildings.some(
-    (b) => b.doneDay !== null && b.doneDay !== undefined
-  );
-  if (hasInProgress) {
+  const thisBuildingInProgress =
+    existing !== undefined &&
+    existing.doneDay !== null &&
+    existing.doneDay !== undefined;
+  if (thisBuildingInProgress) {
     return { ok: false, reason: 'build_in_progress', cost, days };
   }
 
+  const resolvedBaseTypeForCrews: BaseType =
+    baseType ?? (isCapital ? 'capital' : 'outpost');
+  const runningBuilds = life.buildings.filter(
+    (b) => b.doneDay !== null && b.doneDay !== undefined
+  ).length;
+  const crews = getBaseBuildCrews(life, resolvedBaseTypeForCrews, cfg);
+  if (runningBuilds >= crews) {
+    return { ok: false, reason: 'crews_busy', cost, days };
+  }
+
   // Only a NEW building requires a free slot (= getBaseBuildSlots; capitalScale scales slots for new-world capitals;
-  // mo_rong is exempt so a full-slot base at level 10+ can never softlock MK progression).
-  if (currentLevel === 0 && buildingId !== 'mo_rong') {
+  // NO_SLOT_BUILDING_IDS never need and never consume a build slot).
+  if (currentLevel === 0 && !NO_SLOT_BUILDING_ID_SET.has(buildingId)) {
     const resolvedBaseType: BaseType =
       baseType ?? (isCapital ? 'capital' : 'outpost');
     const tierSlots = getBaseBuildSlots(life, resolvedBaseType, cfg);
-    const usedSlots = life.buildings.filter(
-      (b) => b.level > 0 || (b.doneDay !== null && b.doneDay !== undefined)
-    ).length;
+    const usedSlots = getUsedBuildSlots(life);
     if (usedSlots >= tierSlots) {
       return { ok: false, reason: 'no_slot', cost, days };
     }
   }
 
-  const payer: BaseEconomyPayer = options?.payer ?? 'base';
+  const payer: BaseBuildPayer = options?.payer ?? 'base';
   if (payer === 'base') {
     if (life.fund < cost) {
       return { ok: false, reason: 'not_enough_money', cost, days };
     }
-  } else if (
-    options?.commanderCredits !== undefined &&
-    options.commanderCredits < cost
-  ) {
-    return { ok: false, reason: 'not_enough_money', cost, days };
+  } else if (payer === 'commander') {
+    if (
+      options?.commanderCredits !== undefined &&
+      options.commanderCredits < cost
+    ) {
+      return { ok: false, reason: 'not_enough_money', cost, days };
+    }
   }
 
   return { ok: true, cost, days };
 }
 
 /**
- * ITEM 2: Starts constructing or upgrading a building at an allied base, paid from base fund or commander credits.
+ * ITEM 2: Starts constructing or upgrading a building at an allied base, paid from base fund, commander credits, or nation fund.
  */
 export function startBaseBuild(
   pilot: PilotAccount,
   sectorId: string,
   buildingId: string,
-  payer: BaseEconomyPayer,
+  payer: BaseBuildPayer,
   rawCfg?: Partial<BaseLifeConfig> | null,
   dayOverride?: number,
   options?: {
@@ -411,6 +473,7 @@ export function startBaseBuild(
                 doneDay,
                 buildPayer: payer,
                 buildCost: check.cost,
+                buildDays: check.days,
               }
             : b
         )
@@ -423,8 +486,34 @@ export function startBaseBuild(
             prebuilt: false,
             buildPayer: payer,
             buildCost: check.cost,
+            buildDays: check.days,
           },
         ];
+
+  let nextGov = life.gov;
+  if (nextGov) {
+    const clearPin = nextGov.pinned === buildingId;
+    const clearPause =
+      !options?.allowAnyFaction &&
+      nextGov.pausedUntil !== undefined &&
+      nextGov.pausedUntil[buildingId] !== undefined;
+    if (clearPin || clearPause) {
+      const updatedGov = { ...nextGov };
+      if (clearPin) {
+        delete updatedGov.pinned;
+      }
+      if (clearPause && updatedGov.pausedUntil) {
+        const nextPaused = { ...updatedGov.pausedUntil };
+        delete nextPaused[buildingId];
+        if (Object.keys(nextPaused).length > 0) {
+          updatedGov.pausedUntil = nextPaused;
+        } else {
+          delete updatedGov.pausedUntil;
+        }
+      }
+      nextGov = Object.keys(updatedGov).length > 0 ? updatedGov : undefined;
+    }
+  }
 
   const nextLife: BaseLifeState = {
     ...life,
@@ -435,6 +524,11 @@ export function startBaseBuild(
     buildings: nextBuildings,
     buildsStarted: Math.max(0, Math.floor(life.buildsStarted ?? 0)) + 1,
   };
+  if (nextGov !== undefined) {
+    nextLife.gov = nextGov;
+  } else if ('gov' in nextLife) {
+    delete nextLife.gov;
+  }
 
   return {
     ok: true,
@@ -463,7 +557,8 @@ export function cancelBaseBuild(
   pilot: PilotAccount,
   sectorId: string,
   buildingId?: string,
-  rawCfg?: Partial<BaseLifeConfig> | null
+  rawCfg?: Partial<BaseLifeConfig> | null,
+  dayOverride?: number
 ): BaseBuildActionResult {
   const cfg = sanitizeBaseLifeConfig(rawCfg);
   if (!cfg.switches.buildings) {
@@ -500,7 +595,7 @@ export function cancelBaseBuild(
     : 0;
   const paidCost = Math.max(0, Math.round(active.buildCost ?? fallbackCost));
   const refund = Math.round(paidCost * 0.5);
-  const payer: BaseEconomyPayer = active.buildPayer ?? 'base';
+  const payer: BaseBuildPayer = active.buildPayer ?? 'base';
 
   const nextBuildings: BaseLifeBuildingState[] = [];
   for (let i = 0; i < life.buildings.length; i++) {
@@ -510,17 +605,43 @@ export function cancelBaseBuild(
       continue;
     }
     if (b.level > 0) {
-      const { buildPayer: _p, buildCost: _c, ...rest } = b;
+      const { buildPayer: _p, buildCost: _c, buildDays: _d, ...rest } = b;
       nextBuildings.push({ ...rest, doneDay: null });
     }
     // New level-0 building is removed completely to free the slot
   }
 
+  const day = Math.max(
+    0,
+    Math.floor(dayOverride ?? pilot.worldClock?.worldDay ?? 0)
+  );
+  const pauseDays = sanitizeAutoBuildConfig(cfg.autoBuild).cancelPauseDays;
   const nextLife: BaseLifeState = {
     ...life,
     fund: payer === 'base' ? Math.round(life.fund + refund) : life.fund,
     buildings: nextBuildings,
+    ...(pauseDays > 0
+      ? {
+          gov: {
+            ...(life.gov ?? {}),
+            pausedUntil: {
+              ...(life.gov?.pausedUntil ?? {}),
+              [active.id]: day + pauseDays,
+            },
+          },
+        }
+      : {}),
   };
+
+  const nextNationLedger =
+    payer === 'nation' && refund > 0
+      ? appendNationLedger(pilot.nationLedger, {
+          day,
+          kind: 'build_aid',
+          amount: refund,
+          sectorId,
+        })
+      : undefined;
 
   return {
     ok: true,
@@ -529,6 +650,12 @@ export function cancelBaseBuild(
     pilot: {
       ...pilot,
       credits: payer === 'commander' ? pilot.credits + refund : pilot.credits,
+      ...(payer === 'nation'
+        ? { nationFund: Math.round((pilot.nationFund ?? 0) + refund) }
+        : {}),
+      ...(nextNationLedger !== undefined
+        ? { nationLedger: nextNationLedger }
+        : {}),
       baseStates: {
         ...pilot.baseStates,
         [sectorId]: {
@@ -581,7 +708,7 @@ export function completeFinishedBuildingsForLife(
         },
       });
     }
-    const { buildPayer: _p, buildCost: _c, ...rest } = b;
+    const { buildPayer: _p, buildCost: _c, buildDays: _d, ...rest } = b;
     return {
       ...rest,
       level: nextLevel,
@@ -636,7 +763,7 @@ export function runMonthlyAutoExpansionForBases(
   dayOverride?: number
 ): AutoExpansionResult {
   const cfg = sanitizeBaseLifeConfig(rawCfg);
-  if (!cfg.switches.buildings) {
+  if (!cfg.switches.buildings || sanitizeAutoBuildConfig(cfg.autoBuild).enabled) {
     return { pilot, startedSectorIds: [], news: [] };
   }
   const day = Math.max(
@@ -661,10 +788,11 @@ export function runMonthlyAutoExpansionForBases(
     const expLevel = getExpansionBuildingLevel(life);
     if (expLevel >= targetMk) continue;
 
-    const hasInProgress = life.buildings.some(
-      (b) => b.doneDay !== null && b.doneDay !== undefined
+    const expRunning = life.buildings.some(
+      (b) =>
+        b.id === 'mo_rong' && b.doneDay !== null && b.doneDay !== undefined
     );
-    if (hasInProgress) continue;
+    if (expRunning) continue;
 
     const res = startBaseBuild(
       working,

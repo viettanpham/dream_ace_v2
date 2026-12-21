@@ -10,7 +10,10 @@ import type {
   PirateSizeWeights,
 } from '../types/game';
 import { recordSecurityEvent } from './baseLife';
-import { sanitizeBaseLifeConfig } from './baseLifeConfig';
+import {
+  sanitizeBaseLifeConfig,
+  sanitizeBaseLifeTradeConfig,
+} from './baseLifeConfig';
 import {
   sanitizeAutoMissionsConfig,
   sanitizeBaseAutoOrders,
@@ -191,9 +194,14 @@ export function getActivePirateIncidentForNode(
 }
 
 export function rollIncident(
-  pilot: Pick<PilotAccount, 'baseStates' | 'unlockedSectorIds' | 'pirateIncidents' | 'campaignMonth'>,
+  pilot: Pick<
+    PilotAccount,
+    'baseStates' | 'unlockedSectorIds' | 'pirateIncidents' | 'campaignMonth'
+  > &
+    Partial<Pick<PilotAccount, 'tradeRoutes'>>,
   cfg: Partial<PiratesConfig> = DEFAULT_PIRATES_CONFIG,
-  rng: () => number = Math.random
+  rng: () => number = Math.random,
+  baseLifeCfg?: Partial<BaseLifeConfig> | null
 ): PirateIncident | null {
   const resolvedCfg = sanitizePiratesConfig(cfg);
   if (!resolvedCfg.enabled) return null;
@@ -216,11 +224,48 @@ export function rollIncident(
   });
   if (candidates.length === 0) return null;
 
-  const idx = Math.min(
-    candidates.length - 1,
-    Math.max(0, Math.floor(rng() * candidates.length))
-  );
-  const pickedNode = candidates[idx];
+  const tradeCfg = sanitizeBaseLifeTradeConfig(baseLifeCfg?.trade);
+  const activeAlliedRouteNodes = new Set<string>();
+  if (tradeCfg.enabled && Array.isArray(pilot.tradeRoutes?.routes)) {
+    for (const route of pilot.tradeRoutes.routes) {
+      if (!route || route.status === 'blocked' || route.value <= 0) continue;
+      if (route.faction && route.faction !== 'allied') continue;
+      if (Array.isArray(route.path)) {
+        for (const nodeId of route.path) {
+          activeAlliedRouteNodes.add(nodeId);
+        }
+      }
+    }
+  }
+
+  const routeWeightMult = Math.max(0, tradeCfg.pirateWeightOnRoutePct) / 100;
+  const weights = candidates.map((sec) => {
+    let weight = 1;
+    if (tradeCfg.enabled && activeAlliedRouteNodes.has(sec.id)) {
+      weight *= routeWeightMult;
+    }
+    return Math.max(0, weight);
+  });
+  const totalWeight = weights.reduce((sum, w) => sum + w, 0);
+
+  let pickedNode = candidates[0];
+  if (totalWeight <= 0) {
+    const idx = Math.min(
+      candidates.length - 1,
+      Math.max(0, Math.floor(rng() * candidates.length))
+    );
+    pickedNode = candidates[idx];
+  } else {
+    let roll = Math.max(0, Math.min(0.999999999, rng())) * totalWeight;
+    pickedNode = candidates[candidates.length - 1];
+    for (let i = 0; i < candidates.length; i++) {
+      roll -= weights[i];
+      if (roll < 0) {
+        pickedNode = candidates[i];
+        break;
+      }
+    }
+  }
   const pickedSize = pickPirateSize(resolvedCfg.sizeWeights, rng);
   const suffix = Math.floor(Math.max(0, rng()) * 1e6).toString(36);
   const id = `${PIRATE_INCIDENT_ID_PREFIX}${month}_${pirateIncidentSeq++}_${suffix}`;
@@ -310,7 +355,8 @@ export function spawnOnMonth(
     const spawned = rollIncident(
       { ...workingPilot, pirateIncidents: active },
       resolvedCfg,
-      rng
+      rng,
+      resolvedLifeCfg
     );
     if (spawned) {
       active.push(spawned);
@@ -327,7 +373,7 @@ export function ensureIdle(
   pilot: PilotAccount,
   cfg: Partial<PiratesConfig> = DEFAULT_PIRATES_CONFIG,
   rng: () => number = Math.random,
-  adminConfig?: Partial<Pick<AdminConfig, 'ignoreFrontline'>> | null
+  adminConfig?: Partial<Pick<AdminConfig, 'ignoreFrontline' | 'baseLife'>> | null
 ): PilotAccount {
   const resolvedCfg = sanitizePiratesConfig(cfg);
   if (!resolvedCfg.enabled || !resolvedCfg.ensureOneWhenIdle) {
@@ -361,7 +407,8 @@ export function ensureIdle(
   const spawned = rollIncident(
     { ...pilot, pirateIncidents: active },
     resolvedCfg,
-    rng
+    rng,
+    adminConfig?.baseLife
   );
   if (!spawned) {
     return pilot;

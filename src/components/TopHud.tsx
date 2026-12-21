@@ -20,6 +20,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { DEFAULT_EVENT_TIMEZONE } from '../data/events';
+import { getCatalogRow } from '../data/iconCatalog';
 import { getActiveEvents, getEventStartGate } from '../engine/events';
 import { isAnyCheatActive } from '../engine/inventory';
 import { sanitizeWorldTimeConfig } from '../engine/migration';
@@ -32,6 +33,11 @@ import { getEffectiveStarterSupportWorldLevel } from '../engine/worldLevel';
 import { getExpForNextLevel } from '../engine/stats';
 import { getClassName, useI18n } from '../i18n';
 import { ENABLE_ADMIN_CP, useGameStore } from '../store/useGameStore';
+import type {
+  IconCatalogModRow,
+  NationBuffEffectPolarity,
+  NationBuffsView,
+} from '../types/game';
 import {
   formatClockCompact,
   formatClockDateTime,
@@ -61,6 +67,279 @@ import { SaveTransferSection } from './SaveTransferSection';
 import { StatBar } from './StatBar';
 
 type LeaveDestination = 'TITLE' | 'HANGAR';
+
+const NATION_BUFF_EFFECT_ICON_ID: Readonly<Record<string, string>> = {
+  incomePct: 'RW01',
+  baseSharePlusPct: 'RW01',
+  frontFundPct: 'RW01',
+  commitBudgetDelta: 'RW01',
+  recruitCostPct: 'RW07',
+  buildCostPct: 'RW07',
+  supplyCostPct: 'RW07',
+  marketTaxPct: 'RW07',
+  mineCostPct: 'RW07',
+  repairFeePct: 'RW08',
+  repairDaysMinus: 'RW08',
+  repairTimePct: 'RW08',
+  buildTimePct: 'RW08',
+  garrisonRepairPct: 'RW08',
+  defPct: 'EV02',
+  defPctOwnBases: 'EV02',
+  garrisonCapPlus: 'EV02',
+  garrisonCapPct: 'EV02',
+  garrisonUpkeepPct: 'EV02',
+  shieldPctBoth: 'BS05',
+  siegeShieldRegenPct: 'BS05',
+  siegeHpMaxPct: 'SS01',
+  revengeCmdHp: 'SS01',
+  revengeSideHp: 'SS01',
+  atkPctAssault: 'BS01',
+  siegeDealtPct: 'BS01',
+  commitShiftAll_assault: 'BS01',
+  revengeCmdAtk: 'BS01',
+  revengeSideAtk: 'BS01',
+  siegeTakenPct: 'EV01',
+  siegeDamageTakenPct: 'EV01',
+  commitShiftAll_defend: 'BS02',
+  commitShiftAll_patrol: 'EV12',
+  securityPresencePct: 'EV12',
+  presencePct: 'EV12',
+  securityOffset: 'EV12',
+  securityCalmPct: 'EV12',
+  securityDeltaPerUpdate: 'EV12',
+  commitShiftAll_pirate: 'EV11',
+  pirateMult: 'EV11',
+  pirateUnansweredPct: 'EV11',
+  pirateUnansweredPenaltyPct: 'EV11',
+  raidChancePct: 'DB09',
+  raidWarnDays: 'DB09',
+  raidWarnDaysPlus: 'DB09',
+  tensionRatePct: 'SS10',
+  pairTensionPct: 'SS10',
+  supplyDecayPct: 'RW09',
+  supplyCapPlus: 'RW09',
+  storageCapPct: 'RW09',
+  popGrowthPct: 'CC12',
+  attractionPct: 'CC12',
+  deathPct: 'CC12',
+  refugeeIntakePct: 'CC12',
+  chiVienPct: 'EV13',
+  intelRangePlus: 'EV14',
+  revealHidden: 'EV14',
+  hauThuanGainPct: 'RW04',
+  revengeCmdExp: 'RW02',
+  revengeSideExp: 'RW02',
+};
+
+function getNationBuffEffectIconId(key: string): string | undefined {
+  if (key.startsWith('rankMult_')) return 'RW04';
+  return NATION_BUFF_EFFECT_ICON_ID[key];
+}
+
+function NationBuffEffectIcon({
+  effectKey,
+  mods,
+}: {
+  effectKey: string;
+  mods?: readonly IconCatalogModRow[] | null;
+}) {
+  const iconId = getNationBuffEffectIconId(effectKey);
+  if (!iconId) return null;
+  const row = getCatalogRow(iconId, mods) ?? null;
+  if (!row || !row.symbol) return null;
+  return (
+    <span
+      className="material-symbols-outlined w-3.5 h-3.5 inline-flex items-center justify-center leading-none select-none shrink-0"
+      style={{ fontSize: '14px', color: row.color }}
+      aria-hidden="true"
+    >
+      {row.symbol}
+    </span>
+  );
+}
+
+const POLARITY_VALUE_CLASS: Record<NationBuffEffectPolarity, string> = {
+  good: 'text-emerald-300',
+  bad: 'text-rose-300',
+  neutral: 'text-slate-300',
+};
+
+function NationBuffsContent({
+  nationBuffView,
+  iconMods,
+}: {
+  nationBuffView: NationBuffsView;
+  iconMods?: readonly IconCatalogModRow[] | null;
+}) {
+  const { t } = useI18n();
+  const [openSections, setOpenSections] = useState<{
+    ally: boolean;
+    enemy: boolean;
+  }>({
+    ally: true,
+    enemy: false,
+  });
+
+  const sections = [
+    {
+      key: 'ally' as const,
+      nation: nationBuffView.allyNationName,
+      factionTag: t('nationBuffs.factionAlly'),
+      rows: nationBuffView.allyRows,
+    },
+    {
+      key: 'enemy' as const,
+      nation: nationBuffView.enemyNationName,
+      factionTag: t('nationBuffs.factionEnemy'),
+      rows: nationBuffView.enemyRows,
+    },
+  ];
+
+  return (
+    <div className="space-y-2 min-w-0">
+      {sections.map((col) => {
+        const isOpen = openSections[col.key];
+        return (
+          <section
+            key={col.key}
+            data-testid={`nation-buffs-col-${col.key}`}
+            className="space-y-1.5 min-w-0"
+          >
+            <button
+              type="button"
+              data-testid={`nation-buffs-section-toggle-${col.key}`}
+              aria-expanded={isOpen}
+              onClick={() =>
+                setOpenSections((prev) => ({
+                  ...prev,
+                  [col.key]: !prev[col.key],
+                }))
+              }
+              className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg border border-slate-800 bg-slate-900/80 hover:bg-slate-900 text-left cursor-pointer transition-colors min-w-0"
+            >
+              <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                <span className="text-xs font-bold text-slate-100 truncate">
+                  {col.nation}
+                </span>
+                <span
+                  className={`text-[10px] font-semibold px-1.5 py-0.5 rounded whitespace-nowrap shrink-0 ${
+                    col.key === 'ally'
+                      ? 'bg-sky-500/15 text-sky-300'
+                      : 'bg-rose-500/15 text-rose-300'
+                  }`}
+                >
+                  {col.factionTag}
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <span className="font-mono-nums tabular-nums text-[11px] font-semibold text-slate-400">
+                  {col.rows.length}
+                </span>
+                {isOpen ? (
+                  <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+                ) : (
+                  <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+                )}
+              </div>
+            </button>
+
+            {isOpen && (
+              <div
+                data-testid={`nation-buffs-section-body-${col.key}`}
+                className="space-y-1.5 min-w-0"
+              >
+                {col.rows.length === 0 ? (
+                  <div className="px-2.5 py-1.5 text-[11px] text-slate-500">
+                    {t('nationBuffs.noneActive')}
+                  </div>
+                ) : (
+                  col.rows.map((row) => (
+                    <div
+                      key={`${col.key}-${row.id}`}
+                      data-testid={`nation-buff-card-${row.id}`}
+                      className="p-2 rounded-lg border border-slate-800/90 bg-slate-900/60 space-y-1 min-w-0"
+                    >
+                      <div className="flex items-center justify-between gap-2 min-w-0">
+                        <span className="text-[11px] font-semibold text-slate-100 min-w-0 break-words">
+                          {row.name}
+                        </span>
+                        <div className="flex items-center gap-1 shrink-0 whitespace-nowrap">
+                          <span
+                            className={`text-[10px] font-medium px-1.5 py-0.5 rounded ${
+                              row.kind === 'policy'
+                                ? 'bg-amber-500/15 text-amber-300'
+                                : 'bg-sky-500/15 text-sky-300'
+                            }`}
+                          >
+                            {row.kind === 'policy'
+                              ? t('nationBuffs.kindPolicy')
+                              : t('nationBuffs.kindBuff')}
+                          </span>
+                          {row.kind === 'buff' && row.rank > 0 && (
+                            <span className="font-mono-nums tabular-nums text-[10px] font-bold text-sky-300">
+                              R{row.rank}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      {row.effects && row.effects.length > 0 ? (
+                        <div className="space-y-0.5 min-w-0">
+                          {row.effects.map((ef, idx) => {
+                            const arrow =
+                              ef.direction === 'up'
+                                ? ' ▲'
+                                : ef.direction === 'down'
+                                  ? ' ▼'
+                                  : '';
+                            return (
+                              <div
+                                key={`${row.id}-${ef.key}-${idx}`}
+                                className="flex items-center justify-between gap-2 text-[11px] leading-snug min-w-0"
+                              >
+                                <div className="flex items-center gap-1.5 min-w-0">
+                                  <NationBuffEffectIcon
+                                    effectKey={ef.key}
+                                    mods={iconMods}
+                                  />
+                                  <span className="text-slate-300 min-w-0 break-words">
+                                    {ef.label}
+                                  </span>
+                                </div>
+                                <span
+                                  className={`font-mono-nums tabular-nums font-semibold whitespace-nowrap shrink-0 ${POLARITY_VALUE_CLASS[ef.polarity]}`}
+                                >
+                                  {ef.valueText}
+                                  {arrow}
+                                </span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      ) : (
+                        row.effectText && (
+                          <div className="text-[11px] text-slate-300 leading-snug break-words">
+                            {row.effectText}
+                          </div>
+                        )
+                      )}
+
+                      {row.extraNote && (
+                        <div className="text-[10px] text-amber-300/90 leading-snug break-words pt-0.5">
+                          {row.extraNote}
+                        </div>
+                      )}
+                    </div>
+                  ))
+                )}
+              </div>
+            )}
+          </section>
+        );
+      })}
+    </div>
+  );
+}
 
 export function handleBrandLogoTap(opts: {
   isBattleActive: boolean;
@@ -666,63 +945,17 @@ export function TopHud() {
                     role="dialog"
                     aria-label={t('nationBuffs.popoverTitle')}
                     data-testid="tophud-nation-buffs-popover"
-                    className="absolute right-0 top-full mt-2 w-[min(36rem,92vw)] rounded-xl border border-slate-700 bg-[#0D1420]/98 p-3 shadow-2xl z-50 space-y-2.5"
+                    className="absolute right-0 top-full mt-2 w-[min(28rem,92vw)] rounded-xl border border-slate-700 bg-[#0D1420]/98 p-3 shadow-2xl z-50 space-y-2.5"
                   >
                     <div className="text-xs font-bold uppercase tracking-wider text-sky-300 flex items-center gap-1.5">
                       <Shield className="w-3.5 h-3.5" />
                       <span>{t('nationBuffs.popoverTitle')}</span>
                     </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-72 overflow-y-auto">
-                      {[
-                        {
-                          key: 'ally',
-                          nation: nationBuffView.allyNationName,
-                          rows: nationBuffView.allyRows,
-                        },
-                        {
-                          key: 'enemy',
-                          nation: nationBuffView.enemyNationName,
-                          rows: nationBuffView.enemyRows,
-                        },
-                      ].map((col) => (
-                        <div
-                          key={col.key}
-                          data-testid={`nation-buffs-col-${col.key}`}
-                          className="space-y-1.5 min-w-0"
-                        >
-                          <div className="text-[11px] font-bold text-slate-200 border-b border-slate-800 pb-1 truncate">
-                            {col.nation}
-                          </div>
-                          {col.rows.length === 0 ? (
-                            <div className="text-[11px] text-slate-500">
-                              {t('nationBuffs.noneActive')}
-                            </div>
-                          ) : (
-                            col.rows.map((row) => (
-                              <div
-                                key={`${col.key}-${row.id}`}
-                                className="p-2 rounded-lg border border-slate-800 bg-slate-900/70 space-y-0.5"
-                              >
-                                <div className="flex items-center justify-between gap-1.5">
-                                  <span className="text-[11px] font-semibold text-slate-100 break-words">
-                                    {row.name}
-                                  </span>
-                                  {row.kind === 'buff' && row.rank > 0 && (
-                                    <span className="font-mono-nums text-[10px] font-bold text-sky-300 shrink-0">
-                                      R{row.rank}
-                                    </span>
-                                  )}
-                                </div>
-                                {row.effectText && (
-                                  <div className="text-[10px] text-slate-300 leading-snug break-words">
-                                    {row.effectText}
-                                  </div>
-                                )}
-                              </div>
-                            ))
-                          )}
-                        </div>
-                      ))}
+                    <div className="max-h-[min(70vh,26rem)] overflow-y-auto overflow-x-hidden tactical-scroll pr-0.5">
+                      <NationBuffsContent
+                        nationBuffView={nationBuffView}
+                        iconMods={adminConfig?.iconCatalogMods}
+                      />
                     </div>
                   </div>
                 )}
@@ -1495,7 +1728,7 @@ export function TopHud() {
         </BottomSheet>
       )}
 
-      {/* Mobile Portrait Nation Buffs BottomSheet (stacked columns by faction name) */}
+      {/* Mobile Portrait Nation Buffs BottomSheet */}
       {nationBuffPanelOpen &&
         layoutMode === 'phone-portrait' &&
         nationBuffView.totalCount > 0 && (
@@ -1506,57 +1739,11 @@ export function TopHud() {
             testId="tophud-nation-buffs-popover"
             size="large"
           >
-            <div className="px-4 py-3 space-y-3">
-              {[
-                {
-                  key: 'ally',
-                  nation: nationBuffView.allyNationName,
-                  rows: nationBuffView.allyRows,
-                },
-                {
-                  key: 'enemy',
-                  nation: nationBuffView.enemyNationName,
-                  rows: nationBuffView.enemyRows,
-                },
-              ].map((col) => (
-                <div
-                  key={col.key}
-                  data-testid={`nation-buffs-col-${col.key}`}
-                  className="space-y-1.5"
-                >
-                  <div className="text-xs font-bold text-slate-200 border-b border-slate-800 pb-1">
-                    {col.nation}
-                  </div>
-                  {col.rows.length === 0 ? (
-                    <div className="text-xs text-slate-500">
-                      {t('nationBuffs.noneActive')}
-                    </div>
-                  ) : (
-                    col.rows.map((row) => (
-                      <div
-                        key={`${col.key}-${row.id}`}
-                        className="p-2.5 rounded-lg border border-slate-800 bg-slate-900/70 space-y-0.5"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-semibold text-slate-100 break-words">
-                            {row.name}
-                          </span>
-                          {row.kind === 'buff' && row.rank > 0 && (
-                            <span className="font-mono-nums text-[11px] font-bold text-sky-300 shrink-0">
-                              R{row.rank}
-                            </span>
-                          )}
-                        </div>
-                        {row.effectText && (
-                          <div className="text-[11px] text-slate-300 leading-snug break-words">
-                            {row.effectText}
-                          </div>
-                        )}
-                      </div>
-                    ))
-                  )}
-                </div>
-              ))}
+            <div className="min-w-0 overflow-x-hidden">
+              <NationBuffsContent
+                nationBuffView={nationBuffView}
+                iconMods={adminConfig?.iconCatalogMods}
+              />
             </div>
           </BottomSheet>
         )}

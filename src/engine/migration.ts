@@ -58,6 +58,7 @@ import {
   sanitizeGameEvents,
   sanitizePilotEventState,
 } from './events';
+import { sanitizePilotTradeRoutes } from './tradeRoutes';
 import {
   cloneBuffCardsConfig,
   DEFAULT_BUFF_CARDS_CONFIG,
@@ -175,6 +176,12 @@ import {
   sanitizePilotRookieBoostState,
   sanitizeRookieBoostConfig,
 } from './rookieBoost';
+import {
+  cloneStorytellerConfig,
+  DEFAULT_STORYTELLER_CONFIG,
+  sanitizePilotStoryteller,
+  sanitizeStorytellerConfig,
+} from './worldOps';
 import { sanitizePriceOverrides } from './itemPrice';
 import {
   cloneCardShopConfig,
@@ -312,6 +319,10 @@ import {
   sanitizeBaseAutoOrders,
 } from './autoMissions';
 import { getBaseModifiers } from './baseModifiers';
+import {
+  sanitizePilotGovAidState,
+  sanitizePilotGovReport,
+} from './baseGovernment';
 import { sanitizePilotManagers } from './managers';
 import {
   sanitizePilotNationInbox,
@@ -341,6 +352,8 @@ import {
   cloneFleetsConfig,
   createInitialPilotFleets,
   DEFAULT_FLEETS_CONFIG,
+  ensureCommanderEscortInit,
+  sanitizeCmdrEscortOrder,
   sanitizeFleetsConfig,
   sanitizePilotFleetLog,
   sanitizePilotFleets,
@@ -505,6 +518,11 @@ import {
   sanitizeCardTiersConfig,
 } from './cardTiers';
 import {
+  cloneMysteryBoxesConfig,
+  DEFAULT_MYSTERY_BOXES_CONFIG,
+  sanitizeMysteryBoxesConfig,
+} from '../data/mysteryBoxes';
+import {
   cloneMedalsConfig,
   DEFAULT_MEDALS_CONFIG,
   sanitizeMedalsConfig,
@@ -518,17 +536,21 @@ import {
 import {
   cloneSupplyBuffMultPct,
   cloneSupplyEconomyConfig,
+  cloneSupplyStackConfig,
   DEFAULT_SUPPLY_BUFF_MULT_PCT,
   DEFAULT_SUPPLY_ECONOMY_CONFIG,
   DEFAULT_SUPPLY_LOADOUT_SLOTS,
   DEFAULT_SUPPLY_SCAN_COUNT,
+  DEFAULT_SUPPLY_STACK_CONFIG,
   DEFAULT_SUPPLY_USES_PER_TURN,
+  getSupplyStackCap,
   sanitizeConsumables,
   sanitizeSupplyBuffMultPct,
   sanitizeSupplyEconomyConfig,
   sanitizeSupplyLoadout,
   sanitizeSupplyLoadoutSlots,
   sanitizeSupplyScanCount,
+  sanitizeSupplyStackConfig,
   sanitizeSupplyUsesPerTurn,
 } from './supplies';
 import {
@@ -1145,6 +1167,7 @@ export function createDefaultAdminConfig(): AdminConfig {
     spEconomy: cloneSpEconomyConfig(DEFAULT_SP_ECONOMY_CONFIG),
     fluxTransfer: cloneFluxTransferConfig(DEFAULT_FLUX_TRANSFER_CONFIG),
     supplyEconomy: cloneSupplyEconomyConfig(DEFAULT_SUPPLY_ECONOMY_CONFIG),
+    supplyStack: cloneSupplyStackConfig(DEFAULT_SUPPLY_STACK_CONFIG),
     shieldCrackedMult: DEFAULT_SHIELD_CRACKED_MULT,
     shieldCrackedTurns: DEFAULT_SHIELD_CRACKED_TURNS,
     shieldDamageOverrides: {},
@@ -1205,6 +1228,7 @@ export function createDefaultAdminConfig(): AdminConfig {
     forceCommit: cloneForceCommitConfig(DEFAULT_FORCE_COMMIT_CONFIG),
     gearRecovery: cloneGearRecoveryConfig(DEFAULT_GEAR_RECOVERY_CONFIG),
     autoMissions: cloneAutoMissionsConfig(DEFAULT_AUTO_MISSIONS_CONFIG),
+    storyteller: cloneStorytellerConfig(DEFAULT_STORYTELLER_CONFIG),
     nationBuffs: cloneNationBuffsConfig(DEFAULT_NATION_BUFFS_CONFIG),
     capitalDefense: cloneCapitalDefenseConfig(DEFAULT_CAPITAL_DEFENSE_CONFIG),
     capitalGuardian: cloneCapitalGuardianConfig(DEFAULT_CAPITAL_GUARDIAN_CONFIG),
@@ -1215,6 +1239,7 @@ export function createDefaultAdminConfig(): AdminConfig {
     npcBuffCards: cloneNpcBuffCardsConfig(DEFAULT_NPC_BUFF_CARDS_CONFIG),
     voice: cloneVoiceConfig(),
     cardTiers: cloneCardTiersConfig(DEFAULT_CARD_TIERS_CONFIG),
+    mysteryBoxes: cloneMysteryBoxesConfig(DEFAULT_MYSTERY_BOXES_CONFIG),
     medals: cloneMedalsConfig(DEFAULT_MEDALS_CONFIG),
     monthlyEconomy: cloneMonthlyEconomyConfig(DEFAULT_MONTHLY_ECONOMY_CONFIG),
     showMonthReport: true,
@@ -1890,8 +1915,12 @@ export function createFreshCampaignState(
         }
       : {}),
   };
-  const pilotWithStartingAdmirals = ensureStartingFleetAdmirals(
+  const basePilotWithEscort = ensureCommanderEscortInit(
     basePilot,
+    adminConfig.fleets
+  );
+  const pilotWithStartingAdmirals = ensureStartingFleetAdmirals(
+    basePilotWithEscort,
     adminConfig,
     rng
   );
@@ -2453,6 +2482,7 @@ export function migrateSaveData(
     spEconomy: sanitizeSpEconomyConfig(rawAdmin.spEconomy),
     fluxTransfer: sanitizeFluxTransferConfig(rawAdmin.fluxTransfer),
     supplyEconomy: sanitizeSupplyEconomyConfig(rawAdmin.supplyEconomy),
+    supplyStack: sanitizeSupplyStackConfig(rawAdmin.supplyStack),
     enemyLevel: sanitizeEnemyLevelConfig(rawAdmin.enemyLevel),
     shieldCrackedMult: sanitizeShieldCrackedMult(rawAdmin.shieldCrackedMult),
     shieldCrackedTurns: sanitizeShieldCrackedTurns(rawAdmin.shieldCrackedTurns),
@@ -2528,7 +2558,10 @@ export function migrateSaveData(
     starterSupport: sanitizeStarterSupportConfig(rawAdmin.starterSupport),
     worldLevel: sanitizeWorldLevelConfig(rawAdmin.worldLevel),
     rookieBoost: sanitizeRookieBoostConfig(rawAdmin.rookieBoost),
-    supplyRewards: sanitizeSupplyRewardsConfig(rawAdmin.supplyRewards),
+    supplyRewards: sanitizeSupplyRewardsConfig(
+      rawAdmin.supplyRewards,
+      sanitizeSupplyStackConfig(rawAdmin.supplyStack).cap
+    ),
     crateShop: sanitizeCrateShopConfig(rawAdmin.crateShop),
     baseSiege: sanitizeBaseSiegeConfig(rawAdmin.baseSiege),
     baseTypes: sanitizeBaseTypesConfig(rawAdmin.baseTypes),
@@ -2537,6 +2570,7 @@ export function migrateSaveData(
     forceCommit: sanitizeForceCommitConfig(rawAdmin.forceCommit),
     gearRecovery: sanitizeGearRecoveryConfig(rawAdmin.gearRecovery),
     autoMissions: sanitizeAutoMissionsConfig(rawAdmin.autoMissions),
+    storyteller: sanitizeStorytellerConfig(rawAdmin.storyteller),
     nationBuffs: sanitizeNationBuffsConfig(rawAdmin.nationBuffs),
     capitalDefense: sanitizeCapitalDefenseConfig(rawAdmin.capitalDefense),
     capitalGuardian: sanitizeCapitalGuardianConfig(rawAdmin.capitalGuardian),
@@ -2547,6 +2581,7 @@ export function migrateSaveData(
     npcBuffCards: sanitizeNpcBuffCardsConfig(rawAdmin.npcBuffCards),
     voice: sanitizeVoiceConfig(rawAdmin.voice as AdminConfig['voice']),
     cardTiers: sanitizeCardTiersConfig(rawAdmin.cardTiers),
+    mysteryBoxes: sanitizeMysteryBoxesConfig(rawAdmin.mysteryBoxes),
     medals: sanitizeMedalsConfig(rawAdmin.medals),
     monthlyEconomy: sanitizeMonthlyEconomyConfig(rawAdmin.monthlyEconomy),
     showMonthReport:
@@ -3012,7 +3047,8 @@ export function migrateSaveData(
     });
 
     const rawConsumables: ConsumableItem[] = sanitizeConsumables(
-      rawPilot.consumables
+      rawPilot.consumables,
+      getSupplyStackCap(adminConfig)
     );
 
     const pilotNameClean =
@@ -3147,6 +3183,8 @@ export function migrateSaveData(
       migratedCampaignMonth,
       adminConfig.pirates
     );
+    const sanitizedTradeRoutes = sanitizePilotTradeRoutes(rawPilot.tradeRoutes);
+    const sanitizedStoryteller = sanitizePilotStoryteller(rawPilot.storyteller);
 
     const sanitizedSectorSupply = sanitizeSectorSupply(rawPilot.sectorSupply);
     const sanitizedCards = sanitizeOwnedCards(rawPilot.cards);
@@ -3203,10 +3241,7 @@ export function migrateSaveData(
         const life = st?.life;
         if (!st || !life) continue;
         const completedBuildings = life.buildings
-          .filter(
-            (b) =>
-              (b.doneDay === null || b.doneDay === undefined) && b.level > 0
-          )
+          .filter((b) => b.level > 0)
           .map((b) => ({ id: b.id, level: b.level, prebuilt: b.prebuilt }));
         const mods = getBaseModifiers(
           {
@@ -3307,6 +3342,16 @@ export function migrateSaveData(
       rawPilot.gearTransfers
     );
     const sanitizedAdmirals = sanitizePilotAdmiralsState(rawPilot.admirals);
+    const sanitizedCommanderDebt =
+      typeof rawPilot.commanderDebt === 'number' &&
+      Number.isFinite(rawPilot.commanderDebt) &&
+      rawPilot.commanderDebt > 0
+        ? Math.round(rawPilot.commanderDebt)
+        : undefined;
+    const sanitizedCmdrEscortOrder = sanitizeCmdrEscortOrder(
+      rawPilot.cmdrEscortOrder,
+      sanitizedFleets.ally
+    );
     const sanitizedLastBattleSectorId =
       typeof rawPilot.lastBattleSectorId === 'string' &&
       rawPilot.lastBattleSectorId.trim().length > 0
@@ -3361,6 +3406,8 @@ export function migrateSaveData(
     const sanitizedRookieBoostState = sanitizePilotRookieBoostState(
       rawPilot.rookieBoostState
     );
+    const sanitizedGovReport = sanitizePilotGovReport(rawPilot.govReport);
+    const sanitizedGovAidState = sanitizePilotGovAidState(rawPilot.govAidState);
 
     const migratedPilot: PilotAccount = {
       name: pilotNameClean,
@@ -3402,6 +3449,12 @@ export function migrateSaveData(
       squadFormation,
       formationCustomized,
       pirateIncidents: sanitizedPirateIncidents,
+      ...(sanitizedTradeRoutes !== undefined
+        ? { tradeRoutes: sanitizedTradeRoutes }
+        : {}),
+      ...(sanitizedStoryteller !== undefined
+        ? { storyteller: sanitizedStoryteller }
+        : {}),
       eventState: sanitizePilotEventState(rawPilot.eventState),
       ...(sanitizedNationFund !== undefined
         ? { nationFund: sanitizedNationFund }
@@ -3453,6 +3506,18 @@ export function migrateSaveData(
       ...(sanitizedLastBattleSectorId !== undefined
         ? { lastBattleSectorId: sanitizedLastBattleSectorId }
         : {}),
+      ...(sanitizedGovReport !== undefined
+        ? { govReport: sanitizedGovReport }
+        : {}),
+      ...(sanitizedGovAidState !== undefined
+        ? { govAidState: sanitizedGovAidState }
+        : {}),
+      ...(sanitizedCommanderDebt !== undefined
+        ? { commanderDebt: sanitizedCommanderDebt }
+        : {}),
+      ...(sanitizedCmdrEscortOrder !== undefined
+        ? { cmdrEscortOrder: sanitizedCmdrEscortOrder }
+        : {}),
       ...(sanitizedEnemyFaction !== undefined
         ? { enemyFaction: sanitizedEnemyFaction }
         : {}),
@@ -3487,19 +3552,30 @@ export function migrateSaveData(
       })(),
     };
 
+    const rawFleetsObj =
+      rawPilot.fleets && typeof rawPilot.fleets === 'object'
+        ? (rawPilot.fleets as { commanderInit?: unknown })
+        : null;
+    const newlyGrantedCommanderFleets =
+      sanitizedFleets.commanderInit === true &&
+      rawFleetsObj?.commanderInit !== true;
     const migratedPilotWithAdmirals =
-      rawPilot.admirals === undefined
+      rawPilot.admirals === undefined || newlyGrantedCommanderFleets
         ? ensureStartingFleetAdmirals(migratedPilot, adminConfig, rng)
         : migratedPilot;
+    const migratedPilotWithEscort = ensureCommanderEscortInit(
+      migratedPilotWithAdmirals,
+      adminConfig.fleets
+    );
 
     const migratedWithStarter =
       version < 9 && adminConfig.starterSet?.enabled
         ? fillEmptyStarterSlotsForPilot(
-            migratedPilotWithAdmirals,
+            migratedPilotWithEscort,
             adminConfig.starterSet,
             rng
           ).pilot
-        : migratedPilotWithAdmirals;
+        : migratedPilotWithEscort;
     const finalMigratedPilot = ensureIdle(
       migratedWithStarter,
       adminConfig.pirates,
@@ -3516,7 +3592,7 @@ export function migrateSaveData(
     const hasAvailableShopStock = rawShop.some((it) => !it.soldOut);
 
     const migratedSupplyShopStock = Array.isArray(raw.supplyShopStock)
-      ? sanitizeSupplyShopStock(raw.supplyShopStock)
+      ? sanitizeSupplyShopStock(raw.supplyShopStock, adminConfig)
       : generateSupplyShopStock(
           getMaxGearLevel(finalMigratedPilot),
           adminConfig,
@@ -3524,7 +3600,7 @@ export function migrateSaveData(
           rng
         );
     const sanitizedSupplyShopStockWp = Array.isArray(raw.supplyShopStockWp)
-      ? sanitizeSupplyShopStockWp(raw.supplyShopStockWp)
+      ? sanitizeSupplyShopStockWp(raw.supplyShopStockWp, adminConfig)
       : [];
     const migratedSupplyShopStockWp =
       sanitizedSupplyShopStockWp.length > 0
@@ -3573,10 +3649,10 @@ export function migrateSaveData(
         );
 
     const migratedCrateShopStockWp = Array.isArray(raw.crateShopStockWp)
-      ? sanitizeCrateShopStock(raw.crateShopStockWp)
+      ? sanitizeCrateShopStock(raw.crateShopStockWp, adminConfig)
       : [];
     const migratedCrateShopStockCredit = Array.isArray(raw.crateShopStockCredit)
-      ? sanitizeCrateShopStock(raw.crateShopStockCredit)
+      ? sanitizeCrateShopStock(raw.crateShopStockCredit, adminConfig)
       : [];
     const migratedValueCardStockCredit = Array.isArray(raw.valueCardStockCredit)
       ? sanitizeValueCardStock(raw.valueCardStockCredit, adminConfig, 'credit')

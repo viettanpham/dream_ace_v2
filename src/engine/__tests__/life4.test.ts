@@ -124,6 +124,11 @@ describe('LIFE-4: security band battle modifiers, garrison/chi viện joins & po
   it('2. band nguy_hiem_cao -> patrol gets allies unchanged (never reduced), enemies +50% and enemy GEAR +1 (skipped on assault and Admin battleSizeOverride)', () => {
     const offCfg = makeLifeCfg({ life: false, security: false });
     const onCfg = makeLifeCfg({ life: true, security: true });
+    onCfg.chiVien = {
+      ...onCfg.chiVien,
+      enemyChiVien: false,
+      lateChancePct: 0,
+    };
     const nodes = getMapNodes();
     // Pick a sector with base size >= 4 so enemy +50% is clear
     const target =

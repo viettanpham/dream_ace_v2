@@ -119,6 +119,10 @@ describe('TASK CS3a — Supply Shop Stock, Buy/Sell, Persistence & Opening Card 
         ],
       },
       supplyShopStock: [{ templateId: 'sup_hp_t1', remaining: 10 }],
+      adminConfig: {
+        ...s.adminConfig,
+        supplyStack: { cap: 99 },
+      },
     }));
 
     // Room under 99 is 4, so bought would be 4 (afforded by unitPrice*5 - 1). Test short credits first on another qty:
@@ -143,7 +147,7 @@ describe('TASK CS3a — Supply Shop Stock, Buy/Sell, Persistence & Opening Card 
     expect(cappedRes).toEqual({ ok: true, bought: 4 });
     expect(
       getSupplyStockCount(useGameStore.getState().pilot.consumables, 'sup_hp_t1')
-    ).toBe(SUPPLY_STACK_CAP);
+    ).toBe(99);
     expect(useGameStore.getState().supplyShopStock[0].remaining).toBe(6);
     expect(useGameStore.getState().pilot.credits).toBe(50000 - unitPrice * 4);
 
@@ -236,11 +240,14 @@ describe('TASK CS3a — Supply Shop Stock, Buy/Sell, Persistence & Opening Card 
 
     // Unknown IDs dropped + remaining clamped 0..99
     expect(
-      sanitizeSupplyShopStock([
-        { templateId: 'unknown_item', remaining: 10 },
-        { templateId: 'sup_hp_t1', remaining: 250 },
-        { templateId: 'sup_sp_t1', remaining: -5 },
-      ])
+      sanitizeSupplyShopStock(
+        [
+          { templateId: 'unknown_item', remaining: 10 },
+          { templateId: 'sup_hp_t1', remaining: 250 },
+          { templateId: 'sup_sp_t1', remaining: -5 },
+        ],
+        99
+      )
     ).toEqual([
       { templateId: 'sup_hp_t1', remaining: 99 },
       { templateId: 'sup_sp_t1', remaining: 0 },

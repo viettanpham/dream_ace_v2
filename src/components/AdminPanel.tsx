@@ -66,6 +66,7 @@ import {
   BaseLifeSupplyBlock,
   BaseLifeSwitchesBlock,
   BaseLifeTiersBlock,
+  BaseLifeTradeBlock,
   BaseLifeTraitsBlock,
 } from './admin/BaseLifeAdminBlocks';
 import {
@@ -82,6 +83,7 @@ import {
   NationManagerEffectsBlock,
   NationPoliciesBlock,
   NationRiskBlock,
+  NationStorytellerAdminBlock,
   NationSwitchesBlock,
   NationWithdrawBlock,
   NationWpExchangeBlock,
@@ -143,6 +145,7 @@ import {
   useI18n,
 } from '../i18n';
 import { ENABLE_ADMIN_CP, useGameStore } from '../store/useGameStore';
+import { getSupplyStackCap } from '../engine/supplies';
 import {
   computeShieldRegenPreview,
   sanitizeShieldCrackedMult,
@@ -152,7 +155,6 @@ import {
 } from '../engine/shieldRegen';
 import {
   MAX_SUPPLY_SHOP_MAX_REFRESHES,
-  MAX_SUPPLY_SHOP_QTY,
   MAX_SUPPLY_SHOP_REFRESH_BASE_COST,
   MAX_SUPPLY_SHOP_TYPES,
   MAX_SUPPLY_WP_DUP_WEIGHT,
@@ -2586,9 +2588,16 @@ export function AdminPanel() {
                 >
                   {(() => {
                     const supCfg = sanitizeSupplyShopConfig(adminConfig);
+                    const supStackCap = getSupplyStackCap(adminConfig);
                     const supExtraCfg = sanitizeSupplyShopExtraConfig(adminConfig);
                     const updateSup = (patch: Partial<typeof supCfg>) =>
-                      adminUpdateConfig(sanitizeSupplyShopConfig({ ...supCfg, ...patch }));
+                      adminUpdateConfig(
+                        sanitizeSupplyShopConfig({
+                          ...supCfg,
+                          ...patch,
+                          supplyStack: adminConfig.supplyStack,
+                        })
+                      );
                     const updateSupExtra = (patch: Partial<typeof supExtraCfg>) =>
                       adminUpdateConfig(
                         sanitizeSupplyShopExtraConfig({ ...supExtraCfg, ...patch })
@@ -2596,8 +2605,8 @@ export function AdminPanel() {
                     const fields: Array<[keyof typeof supCfg, string, number, number, string]> = [
                       ['supplyShopMinTypes', t('admin.supplyShopMinTypes'), MIN_SUPPLY_SHOP_TYPES, MAX_SUPPLY_SHOP_TYPES, 'admin-supply-shop-min-types'],
                       ['supplyShopMaxTypes', t('admin.supplyShopMaxTypes'), MIN_SUPPLY_SHOP_TYPES, MAX_SUPPLY_SHOP_TYPES, 'admin-supply-shop-max-types'],
-                      ['supplyShopMinQty', t('admin.supplyShopMinQty'), MIN_SUPPLY_SHOP_QTY, MAX_SUPPLY_SHOP_QTY, 'admin-supply-shop-min-qty'],
-                      ['supplyShopMaxQty', t('admin.supplyShopMaxQty'), MIN_SUPPLY_SHOP_QTY, MAX_SUPPLY_SHOP_QTY, 'admin-supply-shop-max-qty'],
+                      ['supplyShopMinQty', t('admin.supplyShopMinQty'), MIN_SUPPLY_SHOP_QTY, supStackCap, 'admin-supply-shop-min-qty'],
+                      ['supplyShopMaxQty', t('admin.supplyShopMaxQty'), MIN_SUPPLY_SHOP_QTY, supStackCap, 'admin-supply-shop-max-qty'],
                     ];
                     const extraFields: Array<[keyof typeof supExtraCfg, string, number, number, number, string]> = [
                       ['supplyShopMaxRefreshes', t('admin.supplyShopMaxRefreshes'), MIN_SUPPLY_SHOP_MAX_REFRESHES, MAX_SUPPLY_SHOP_MAX_REFRESHES, 1, 'admin-supply-shop-max-refreshes'],
@@ -6325,6 +6334,14 @@ export function AdminPanel() {
                 >
                   <BaseLifeEconomyBlock onFlash={flash} />
                 </AdminSection>
+
+                <AdminSection
+                  id="baselife-trade"
+                  title={t('admin.baselifeSection.trade.title')}
+                  description={t('admin.baselifeSection.trade.desc')}
+                >
+                  <BaseLifeTradeBlock onFlash={flash} />
+                </AdminSection>
               </AdminGroup>
 
               <AdminGroup id="baselife-buildings">
@@ -6466,6 +6483,14 @@ export function AdminPanel() {
                   description={t('admin.nationSection.intelMerchant.desc')}
                 >
                   <NationIntelMerchantAdminBlock onFlash={flash} />
+                </AdminSection>
+
+                <AdminSection
+                  id="nation-storyteller"
+                  title={t('admin.nationSection.storyteller.title')}
+                  description={t('admin.nationSection.storyteller.desc')}
+                >
+                  <NationStorytellerAdminBlock onFlash={flash} />
                 </AdminSection>
               </AdminGroup>
 

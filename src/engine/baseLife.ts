@@ -11,6 +11,7 @@ import type {
   BaseLifeBuildingState,
   BaseLifeConfig,
   BaseLifeGarrisonState,
+  BaseLifeGovState,
   BaseLifeHistory,
   BaseLifeLastPopMonth,
   BaseLifePopMonthCounters,
@@ -41,6 +42,7 @@ import {
 export { getTierPopCap } from './baseLifeConfig';
 import { getBaseEffectivePopCap, getCapitalMkFloor } from './capitalScale';
 import { completeFinishedBuildingsForLife } from './baseBuildingsEngine';
+import { runBaseGovernment } from './baseGovernment';
 import { tickTakeoversForDay } from './baseCapture';
 import {
   checkDailyCapitalGuardTrigger,
@@ -51,6 +53,7 @@ import {
   resolveClashesForDay,
 } from './baseClashes';
 import {
+  computeBaseMonthlyCrShare,
   computeRecruitTravelDays,
   tryAutoRefillBaseGarrison,
 } from './baseEconomy';
@@ -95,6 +98,7 @@ import { processManagerTransferArrivals } from './managers';
 import { syncEnemyManagers } from './enemyFaction';
 import { sanitizeNationConfig, sanitizeNationInitConfig } from './nationConfig';
 import { expireInbox } from './nationInbox';
+import { runStorytellerForDay } from './worldOps';
 import type { RaidStrikeResult } from './mapWorld';
 
 const VALID_MISSION_KINDS: ReadonlySet<BaseMissionKind> = new Set([
@@ -102,6 +106,7 @@ const VALID_MISSION_KINDS: ReadonlySet<BaseMissionKind> = new Set([
   'ho_tong',
   'trinh_sat',
   'truy_quet',
+  'chong_pha_hoai',
 ]);
 
 const VALID_NEWS_KINDS: ReadonlySet<WorldNewsKind> = new Set([
@@ -124,6 +129,8 @@ const VALID_NEWS_KINDS: ReadonlySet<WorldNewsKind> = new Set([
   'nation_buff',
   'guardian_killed',
   'fleet',
+  'trade',
+  'world_op',
 ]);
 
 const INITIAL_OWNER_THREAT_BASELINE = 25;
@@ -180,12 +187,18 @@ function sanitizeBuildingStates(raw: unknown): BaseLifeBuildingState[] {
         ? Math.floor(b.doneDay)
         : null;
     const buildPayer =
-      b.buildPayer === 'base' || b.buildPayer === 'commander'
+      b.buildPayer === 'base' ||
+      b.buildPayer === 'commander' ||
+      b.buildPayer === 'nation'
         ? b.buildPayer
         : undefined;
     const buildCost =
       typeof b.buildCost === 'number' && Number.isFinite(b.buildCost) && b.buildCost >= 0
         ? Math.round(b.buildCost)
+        : undefined;
+    const buildDays =
+      typeof b.buildDays === 'number' && Number.isFinite(b.buildDays) && b.buildDays >= 0
+        ? Math.round(b.buildDays)
         : undefined;
     out.push({
       id,
@@ -194,6 +207,7 @@ function sanitizeBuildingStates(raw: unknown): BaseLifeBuildingState[] {
       ...(typeof b.prebuilt === 'boolean' ? { prebuilt: b.prebuilt } : {}),
       ...(buildPayer !== undefined ? { buildPayer } : {}),
       ...(buildCost !== undefined ? { buildCost } : {}),
+      ...(buildDays !== undefined ? { buildDays } : {}),
     });
   }
   return out;
@@ -241,11 +255,16 @@ function sanitizeBaseMissions(raw: unknown): BaseMission[] | undefined {
       m.rewardWp >= 0
         ? Math.round(m.rewardWp)
         : 0;
+    const opId =
+      typeof m.opId === 'string' && m.opId.trim().length > 0
+        ? m.opId.trim()
+        : undefined;
     seen.add(id);
     out.push({
       id,
       kind: m.kind as BaseMissionKind,
       ...(targetId !== undefined ? { targetId } : {}),
+      ...(opId !== undefined ? { opId } : {}),
       expiresDay,
       ...(size !== undefined ? { size } : {}),
       rewardCredits,
@@ -567,6 +586,11 @@ export function sanitizeBaseLifeState(
     src.mkFloor >= 0
       ? Math.floor(src.mkFloor)
       : undefined;
+  const gov = sanitizeBaseLifeGov(src.gov);
+  const chiVienKeepPct =
+    typeof src.chiVienKeepPct === 'number' && Number.isFinite(src.chiVienKeepPct)
+      ? clamp(Math.round(src.chiVienKeepPct), 0, 100)
+      : undefined;
 
   return {
     tier,
@@ -609,11 +633,197 @@ export function sanitizeBaseLifeState(
     ...(effectRows !== undefined ? { effectRows } : {}),
     ...(capitalScaled !== undefined ? { capitalScaled } : {}),
     ...(mkFloor !== undefined ? { mkFloor } : {}),
+    ...(gov !== undefined ? { gov } : {}),
+    ...(chiVienKeepPct !== undefined ? { chiVienKeepPct } : {}),
     ...(() => {
       const cleanHistory = sanitizeBaseLifeHistory(src.history);
       return cleanHistory ? { history: cleanHistory } : {};
     })(),
   };
+}
+
+/**
+ * CV-MID-a ITEM 0: Dynamic daily chi viện home-reserve percentage (both factions),
+ * clamped within [cfg.chiVien.keepMinPct, cfg.chiVien.keepMaxPct]:
+ * - Start from cfg.chiVien.keepPct (default 30)
+ * - +20 per security band worse than Trung bình (bandIndex > 2)
+ * - +20 if a pirate incident or raid (underAttack) is active at the sender
+ * - +10 per enemy neighbour
+ * - -15 if Rất an toàn (bandIndex === 0) and no enemy neighbour
+ */
+export function computeDailyChiVienKeepPct(
+  pilot: Pick<PilotAccount, 'baseStates' | 'pirateIncidents'>,
+  sectorId: string,
+  faction: BaseFaction,
+  score: number,
+  underAttack: boolean,
+  cfg: BaseLifeConfig = DEFAULT_BASE_LIFE_CONFIG
+): number {
+  const minPct = clamp(Math.round(cfg.chiVien.keepMinPct ?? 5), 0, 100);
+  const maxPct = Math.max(
+    minPct,
+    clamp(Math.round(cfg.chiVien.keepMaxPct ?? 90), 0, 100)
+  );
+  let pct = Number.isFinite(cfg.chiVien.keepPct) ? cfg.chiVien.keepPct : 30;
+
+  const bandIndex = getSecurityBand(score, cfg).index;
+  if (bandIndex > 2) {
+    pct += (bandIndex - 2) * 20;
+  }
+
+  const hasActivePirate = Array.isArray(pilot.pirateIncidents)
+    ? pilot.pirateIncidents.some((inc) => inc.nodeId === sectorId)
+    : false;
+  if (underAttack || hasActivePirate) {
+    pct += 20;
+  }
+
+  let enemyNeighbours = 0;
+  if (faction === 'allied' || faction === 'hostile') {
+    const oppFaction: BaseFaction = faction === 'allied' ? 'hostile' : 'allied';
+    for (const nid of neighbours(sectorId)) {
+      if (getSectorFaction(pilot, nid) === oppFaction) {
+        enemyNeighbours += 1;
+      }
+    }
+  }
+  pct += enemyNeighbours * 10;
+
+  if (bandIndex === 0 && enemyNeighbours === 0) {
+    pct -= 15;
+  }
+
+  return clamp(Math.round(pct), minPct, maxPct);
+}
+
+export function sanitizeBaseLifeGov(raw: unknown): BaseLifeGovState | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return undefined;
+  }
+  const src = raw as Partial<BaseLifeGovState>;
+  const out: BaseLifeGovState = {};
+  if (typeof src.autoBuild === 'boolean') {
+    out.autoBuild = src.autoBuild;
+  }
+  if (typeof src.pinned === 'string' && src.pinned.trim().length > 0) {
+    out.pinned = src.pinned.trim();
+  }
+  if (
+    src.pausedUntil &&
+    typeof src.pausedUntil === 'object' &&
+    !Array.isArray(src.pausedUntil)
+  ) {
+    const cleanPaused: Record<string, number> = {};
+    for (const [k, v] of Object.entries(src.pausedUntil)) {
+      const id = k.trim();
+      if (!id) continue;
+      if (typeof v === 'number' && Number.isFinite(v) && v >= 0) {
+        cleanPaused[id] = Math.floor(v);
+      }
+    }
+    if (Object.keys(cleanPaused).length > 0) {
+      out.pausedUntil = cleanPaused;
+    }
+  }
+  if (
+    typeof src.lastCheckDay === 'number' &&
+    Number.isFinite(src.lastCheckDay) &&
+    src.lastCheckDay >= 0
+  ) {
+    out.lastCheckDay = Math.floor(src.lastCheckDay);
+  }
+  if (
+    src.manual &&
+    typeof src.manual === 'object' &&
+    !Array.isArray(src.manual)
+  ) {
+    const m = src.manual;
+    const untilDay =
+      typeof m.untilDay === 'number' &&
+      Number.isFinite(m.untilDay) &&
+      m.untilDay >= 0
+        ? Math.floor(m.untilDay)
+        : undefined;
+    const policy =
+      m.policy === 'phat_trien' ||
+      m.policy === 'quoc_phong' ||
+      m.policy === 'tiet_kiem'
+        ? m.policy
+        : undefined;
+    const autoBuildOff = m.autoBuildOff === true ? true : undefined;
+    if (untilDay !== undefined && (policy !== undefined || autoBuildOff)) {
+      out.manual = {
+        ...(policy !== undefined ? { policy } : {}),
+        ...(autoBuildOff ? { autoBuildOff: true } : {}),
+        untilDay,
+      };
+    }
+  }
+  if (
+    typeof src.emergencyUntilDay === 'number' &&
+    Number.isFinite(src.emergencyUntilDay) &&
+    src.emergencyUntilDay >= 0
+  ) {
+    out.emergencyUntilDay = Math.floor(src.emergencyUntilDay);
+  }
+  if (
+    src.emergencyReason === 'attack' ||
+    src.emergencyReason === 'siege_hp' ||
+    src.emergencyReason === 'supply'
+  ) {
+    out.emergencyReason = src.emergencyReason;
+  }
+  if (
+    src.lastPolicy === 'khan_cap' ||
+    src.lastPolicy === 'tiet_kiem' ||
+    src.lastPolicy === 'quoc_phong' ||
+    src.lastPolicy === 'phat_trien'
+  ) {
+    out.lastPolicy = src.lastPolicy;
+  }
+  if (
+    src.lastPolicySource === 'emergency' ||
+    src.lastPolicySource === 'commander' ||
+    src.lastPolicySource === 'auto'
+  ) {
+    out.lastPolicySource = src.lastPolicySource;
+  }
+  if (
+    typeof src.monthKey === 'number' &&
+    Number.isFinite(src.monthKey) &&
+    src.monthKey >= 0
+  ) {
+    out.monthKey = Math.floor(src.monthKey);
+  }
+  if (
+    typeof src.monthSpentCr === 'number' &&
+    Number.isFinite(src.monthSpentCr) &&
+    src.monthSpentCr >= 0
+  ) {
+    out.monthSpentCr = Math.floor(src.monthSpentCr);
+  }
+  if (
+    typeof src.monthAidCr === 'number' &&
+    Number.isFinite(src.monthAidCr) &&
+    src.monthAidCr >= 0
+  ) {
+    out.monthAidCr = Math.floor(src.monthAidCr);
+  }
+  if (
+    typeof src.aidAskCr === 'number' &&
+    Number.isFinite(src.aidAskCr) &&
+    src.aidAskCr >= 0
+  ) {
+    out.aidAskCr = Math.floor(src.aidAskCr);
+  }
+  if (
+    typeof src.shortCr === 'number' &&
+    Number.isFinite(src.shortCr) &&
+    src.shortCr >= 0
+  ) {
+    out.shortCr = Math.floor(src.shortCr);
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
 }
 
 export function sanitizeWorldNews(
@@ -1035,7 +1245,6 @@ function toCompletedBuildingInputs(
 ): Array<{ id: string; level: number; prebuilt?: boolean }> {
   const out: Array<{ id: string; level: number; prebuilt?: boolean }> = [];
   for (const b of buildings) {
-    if (b.doneDay !== null && b.doneDay !== undefined) continue;
     if (b.level <= 0) continue;
     out.push({ id: b.id, level: b.level, prebuilt: b.prebuilt });
   }
@@ -1974,6 +2183,15 @@ export function runLifeUpdate(
             fullAdminConfig?.travel
           )
         : 0;
+    const autoRefillMonthlyCrShare =
+      faction === 'allied'
+        ? computeBaseMonthlyCrShare(
+            node,
+            { ...baseState, life: grownLife },
+            cfg,
+            'allied'
+          )
+        : 0;
     const interimLife = tryAutoRefillBaseGarrison(
       grownLife,
       node.baseType,
@@ -1982,7 +2200,8 @@ export function runLifeUpdate(
       cfg,
       supportRecruitPct,
       fullAdminConfig?.nationBuffs,
-      autoRefillTravelDays
+      autoRefillTravelDays,
+      autoRefillMonthlyCrShare
     );
 
     // 4. Security score (only when switches.security is ON)
@@ -2077,12 +2296,27 @@ export function runLifeUpdate(
       }
     }
 
+    const nextChiVienKeepPct =
+      faction === 'allied' || faction === 'hostile'
+        ? computeDailyChiVienKeepPct(
+            initialized,
+            node.id,
+            faction,
+            nextScore,
+            baseState.underAttack,
+            cfg
+          )
+        : interimLife.chiVienKeepPct;
+
     nextBaseStates[node.id] = {
       ...baseState,
       life: {
         ...interimLife,
         score: nextScore,
         ...(nextSecurity !== undefined ? { security: nextSecurity } : {}),
+        ...(nextChiVienKeepPct !== undefined
+          ? { chiVienKeepPct: nextChiVienKeepPct }
+          : {}),
         lastPopMilestonePct: nextPopBucket,
       },
     };
@@ -2202,8 +2436,15 @@ export function runLifeUpdate(
     ...(forceCommitCfg ? { forceCommit: forceCommitCfg as AdminConfig['forceCommit'] } : {}),
   };
 
-  const autoRes = tickAutoMissionsForDay(
+  const storyRes = runStorytellerForDay(
     clashRes.pilot,
+    safeDay,
+    autoAdminCfg,
+    rng
+  );
+
+  const autoRes = tickAutoMissionsForDay(
+    storyRes.pilot,
     safeDay,
     autoAdminCfg,
     rng,
@@ -2254,8 +2495,10 @@ export function runLifeUpdate(
     : postMissionPilot;
 
   const combinedDayNews =
-    clashRes.news.length > 0 || autoRes.news.length > 0
-      ? [...emittedNews, ...clashRes.news, ...autoRes.news]
+    clashRes.news.length > 0 ||
+    storyRes.news.length > 0 ||
+    autoRes.news.length > 0
+      ? [...emittedNews, ...clashRes.news, ...storyRes.news, ...autoRes.news]
       : emittedNews;
 
   return {
@@ -2590,8 +2833,24 @@ export function advanceBaseLifeToDay(
         cfg
       ).pilot;
     }
+    const govRes = runBaseGovernment(
+      currentPilot,
+      lastSimulatedDay,
+      cfg,
+      fullAdminConfig?.nationBuffs,
+      {
+        nationCfg,
+        baseSiegeCfg,
+        baseTypesCfg,
+        worldTimeCfg,
+      }
+    );
+    currentPilot = govRes.pilot;
     if (res.news.length > 0) {
       allNews.push(...res.news);
+    }
+    if (govRes.news.length > 0) {
+      allNews.push(...govRes.news);
     }
     // Keep at most ONE incoming raid toast across a catch-up update
     if (

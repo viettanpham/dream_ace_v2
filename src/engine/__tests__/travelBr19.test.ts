@@ -178,7 +178,14 @@ describe('BR-19 Marching & Smart Routing', () => {
         ['b3', 'ecap'],
       ]
     );
-    const admin: AdminConfig = createDefaultAdminConfig();
+    const rawAdmin = createDefaultAdminConfig();
+    const admin: AdminConfig = {
+      ...rawAdmin,
+      fleets: {
+        ...rawAdmin.fleets!,
+        speedMult: { base: 1, national: 1, commander: 1 },
+      },
+    };
 
     // Plain 3-hop flight without transit station bonus (use non-transit b3 -> b2 -> tr1 -> cap:
     // wait: tr1 is transit_station! Test plain 3 hops first by switching transitBaseMinus=0, transitPerMkMinus=0)
@@ -280,7 +287,14 @@ describe('BR-19 Marching & Smart Routing', () => {
     edges.push(['wing', 'ecap']);
 
     installTestMap(specs, edges);
-    const admin = createDefaultAdminConfig();
+    const rawAdmin = createDefaultAdminConfig();
+    const admin: AdminConfig = {
+      ...rawAdmin,
+      fleets: {
+        ...rawAdmin.fleets!,
+        speedMult: { base: 1, national: 1, commander: 1 },
+      },
+    };
     // Sub-gate MK-0 at s0, sub-gate MK-III at s10. Distance s0 <-> s10 is 10 hops (30 normal flight days).
     // Test direct sub-gate computation without gate_far shortcuts by making gate_far hostile temporarily for sub-gate-only check:
     const pilotSubOnly = makePilot({
@@ -337,7 +351,14 @@ describe('BR-19 Marching & Smart Routing', () => {
         ['dest', 'ecap'],
       ]
     );
-    const admin = createDefaultAdminConfig();
+    const rawAdmin = createDefaultAdminConfig();
+    const admin: AdminConfig = {
+      ...rawAdmin,
+      fleets: {
+        ...rawAdmin.fleets!,
+        speedMult: { base: 1, national: 1, commander: 1 },
+      },
+    };
     let pilot = makePilot({}, 10);
     const fleetId = pilot.fleets!.ally[0].id;
 

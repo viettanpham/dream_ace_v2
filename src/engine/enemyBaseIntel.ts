@@ -79,11 +79,7 @@ export function buildHostileBaseIntelLines(
         const buildingIds: string[] =
           life && Array.isArray(life.buildings)
             ? life.buildings
-                .filter(
-                  (b) =>
-                    b.level >= 1 &&
-                    (b.doneDay === null || b.doneDay === undefined)
-                )
+                .filter((b) => b.level >= 1)
                 .map((b) => b.id)
             : getPrebuiltBuildingsForTier(tier, lifeCfg);
         const names = buildingIds.map((id) => {

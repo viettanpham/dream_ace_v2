@@ -27,6 +27,11 @@ import { grantSkillCardChest } from './cardShop';
 import { getSectorFaction } from './frontline';
 import { getAlliedNationName } from './nationPolicies';
 import { isPirateIncidentId } from './pirates';
+import { getSupplyStackCap } from './supplies';
+import { getCardTierValue } from './cardTiers';
+import { addOwnedCard, makeCardId } from './starterEvent';
+import { sanitizeMysteryBoxesConfig } from '../data/mysteryBoxes';
+import { grantMysteryBox } from './mysteryBoxes';
 
 /**
  * The capital guardian ("Thủ hộ") replaces the old capital boss in BR-16.
@@ -900,9 +905,12 @@ export interface GuardianRewardGrantSummary {
   expCards: number;
   creditVoucherId: string | null;
   creditCards: number;
+  wpCardId?: string | null;
+  wpCards?: number;
   skillRollsTotal: number;
   skillChestsActive: number;
   skillChestsPassive: number;
+  boxes?: Array<{ id: string; qty: number }>;
 }
 
 export interface GrantGuardianRewardResult {
@@ -997,9 +1005,20 @@ export function grantGuardianReward(
     skippedNames.push('Thẻ Credit');
   }
 
-  // WP card does not exist in buff cards or vouchers registries yet
+  // WP card (Thẻ chiến công at configured tier, default T5)
+  const wpCardTier =
+    rewardCfg.cards.tier === 'highest'
+      ? 5
+      : Math.max(1, Math.min(5, Math.round(rewardCfg.cards.tier || 5)));
+  const wpCardValue = getCardTierValue('wp', wpCardTier, adminConfig?.cardTiers);
+  const wpCardId = makeCardId('wp', wpCardValue);
+  let wpCardsGranted = 0;
   if (wpCardQty > 0) {
-    skippedNames.push('Thẻ Chiến Công');
+    nextPilot = {
+      ...nextPilot,
+      cards: addOwnedCard(nextPilot.cards ?? {}, wpCardId, wpCardQty),
+    };
+    wpCardsGranted = wpCardQty;
   }
 
   // 3. Skill card chest rolls
@@ -1012,25 +1031,46 @@ export function grantGuardianReward(
   for (let i = 0; i < rollsTotal; i++) {
     if (rng() < chance) {
       const kind = rng() < 0.5 ? 'active' : 'passive';
-      nextConsumables = grantSkillCardChest(nextConsumables, kind, 1);
+      nextConsumables = grantSkillCardChest(
+        nextConsumables,
+        kind,
+        1,
+        getSupplyStackCap(adminConfig)
+      );
       if (kind === 'active') skillChestsActive += 1;
       else skillChestsPassive += 1;
     }
   }
-  if (skillChestsActive > 0 || skillChestsPassive > 0) {
+
+  // 4. Mythic boxes via mysteryBoxes registry (skip only unknown or disabled ids)
+  const boxesMult = multFor(rewardCfg.boxes.finalMultiple);
+  const boxCfg = sanitizeMysteryBoxesConfig(adminConfig?.mysteryBoxes);
+  const grantedBoxes: Array<{ id: string; qty: number }> = [];
+  for (const box of rewardCfg.boxes.list) {
+    const boxQty = Math.max(0, Math.round(box.amount * boxesMult));
+    if (boxQty <= 0) continue;
+    const row = boxCfg.rows.find((r) => r.id === box.id);
+    if (boxCfg.enabled && row && row.enabled) {
+      const grantRes = grantMysteryBox(nextConsumables, row.id, boxQty);
+      nextConsumables = grantRes.consumables;
+      if (grantRes.added > 0) {
+        grantedBoxes.push({ id: row.id, qty: grantRes.added });
+      }
+    } else {
+      const label = GUARDIAN_REWARD_BOX_LABELS_VI[box.id] ?? box.id;
+      skippedNames.push(label);
+    }
+  }
+
+  if (
+    skillChestsActive > 0 ||
+    skillChestsPassive > 0 ||
+    grantedBoxes.length > 0
+  ) {
     nextPilot = {
       ...nextPilot,
       consumables: nextConsumables,
     };
-  }
-
-  // 4. Mythic boxes (none registered in item registries yet)
-  const boxesMult = multFor(rewardCfg.boxes.finalMultiple);
-  for (const box of rewardCfg.boxes.list) {
-    const boxQty = Math.max(0, Math.round(box.amount * boxesMult));
-    if (boxQty <= 0) continue;
-    const label = GUARDIAN_REWARD_BOX_LABELS_VI[box.id] ?? box.id;
-    skippedNames.push(label);
   }
 
   const logs: string[] = [];
@@ -1061,9 +1101,12 @@ export function grantGuardianReward(
       expCards: expGranted,
       creditVoucherId,
       creditCards: creditGranted,
+      wpCardId: wpCardsGranted > 0 ? wpCardId : null,
+      wpCards: wpCardsGranted,
       skillRollsTotal: rollsTotal,
       skillChestsActive,
       skillChestsPassive,
+      boxes: grantedBoxes,
     },
     skippedNames,
     logs,

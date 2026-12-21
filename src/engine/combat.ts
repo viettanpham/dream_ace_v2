@@ -145,12 +145,18 @@ export type {
   ShieldThenHullResult,
 } from './combatTargeting';
 export {
+  applyChiVienArrivals,
   ARCHETYPE_ROSTER_BY_SIZE,
+  buildChiVienUnits,
   createInitialBattleState,
   getBattleBaseDefenseBonus,
   getEnemyArchetypeRoster,
 } from './combatInit';
-export type { BattleBaseDefenseBonus } from './combatInit';
+export type {
+  BattleBaseDefenseBonus,
+  BuildChiVienUnitsParams,
+  ChiVienArrivalResult,
+} from './combatInit';
 
 function getSlotIndex(units: CombatUnit[], unitId: string): number {
   const target = units.find((u) => u.id === unitId);

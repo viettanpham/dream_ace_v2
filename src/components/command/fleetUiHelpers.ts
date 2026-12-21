@@ -160,10 +160,7 @@ export function computeFleetAvgGearLevel(
         tier: locLife.tier,
         traits: locLife.traits,
         buildings: locLife.buildings
-          .filter(
-            (b) =>
-              (b.doneDay === null || b.doneDay === undefined) && b.level > 0
-          )
+          .filter((b) => b.level > 0)
           .map((b) => ({ id: b.id, level: b.level, prebuilt: b.prebuilt })),
         pop: locLife.pop,
         garrison: locLife.garrison,

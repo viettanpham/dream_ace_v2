@@ -11,7 +11,7 @@ import {
   resolveCardShopConfig,
   sanitizeCardShopConfig,
 } from '../../engine/cardShop';
-import { SUPPLY_STACK_CAP } from '../../engine/supplies';
+import { getSupplyStackCap } from '../../engine/supplies';
 import { useI18n } from '../../i18n';
 import { useGameStore } from '../../store/useGameStore';
 import type {
@@ -91,7 +91,7 @@ export function CardShopAdminBlock({ onFlash }: CardShopAdminBlockProps) {
       onFlash?.(
         t('admin.cardShop.giveChestFull', {
           name: consumableName,
-          cap: SUPPLY_STACK_CAP,
+          cap: getSupplyStackCap(adminConfig),
         })
       );
     }

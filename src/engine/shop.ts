@@ -63,7 +63,12 @@ import {
   sanitizeItemLevelsConfig,
 } from './itemLevels';
 import { pickEligibleModuleTemplate, sanitizeModuleDropConfig } from './moduleDrop';
-import { SUPPLY_STACK_CAP } from './supplies';
+import {
+  getSupplyStackCap,
+  MAX_SUPPLY_STACK_CAP,
+  MIN_SUPPLY_STACK_CAP,
+  SUPPLY_STACK_CAP,
+} from './supplies';
 import { estimateCrateValue } from './supplyRewards';
 
 let wpOfferSeq = 1;
@@ -719,6 +724,7 @@ export function sanitizeSupplyShopConfig(
     | 'supplyShopMaxTypes'
     | 'supplyShopMinQty'
     | 'supplyShopMaxQty'
+    | 'supplyStack'
   > | null
 ): {
   supplyShopMinTypes: number;
@@ -726,6 +732,7 @@ export function sanitizeSupplyShopConfig(
   supplyShopMinQty: number;
   supplyShopMaxQty: number;
 } {
+  const maxQtyCap = getSupplyStackCap(cfg);
   const minTypes = clampSupplyInt(
     cfg?.supplyShopMinTypes,
     MIN_SUPPLY_SHOP_TYPES,
@@ -744,16 +751,16 @@ export function sanitizeSupplyShopConfig(
   const minQty = clampSupplyInt(
     cfg?.supplyShopMinQty,
     MIN_SUPPLY_SHOP_QTY,
-    MAX_SUPPLY_SHOP_QTY,
-    DEFAULT_SUPPLY_SHOP_MIN_QTY
+    maxQtyCap,
+    Math.min(DEFAULT_SUPPLY_SHOP_MIN_QTY, maxQtyCap)
   );
   const maxQty = Math.max(
     minQty,
     clampSupplyInt(
       cfg?.supplyShopMaxQty,
       MIN_SUPPLY_SHOP_QTY,
-      MAX_SUPPLY_SHOP_QTY,
-      DEFAULT_SUPPLY_SHOP_MAX_QTY
+      maxQtyCap,
+      Math.min(DEFAULT_SUPPLY_SHOP_MAX_QTY, maxQtyCap)
     )
   );
   return {
@@ -778,8 +785,25 @@ export function getMaxGearLevel(
   return maxLv;
 }
 
-export function sanitizeSupplyShopStock(rawStock: unknown): SupplyShopListing[] {
+function resolveShopStackCap(
+  capOrAdmin?: number | Pick<Partial<AdminConfig>, 'supplyStack'> | null
+): number {
+  if (typeof capOrAdmin === 'number') {
+    if (!Number.isFinite(capOrAdmin)) return SUPPLY_STACK_CAP;
+    return Math.max(
+      MIN_SUPPLY_STACK_CAP,
+      Math.min(MAX_SUPPLY_STACK_CAP, Math.round(capOrAdmin))
+    );
+  }
+  return getSupplyStackCap(capOrAdmin);
+}
+
+export function sanitizeSupplyShopStock(
+  rawStock: unknown,
+  capOrAdmin?: number | Pick<Partial<AdminConfig>, 'supplyStack'> | null
+): SupplyShopListing[] {
   if (!Array.isArray(rawStock)) return [];
+  const stackCap = resolveShopStackCap(capOrAdmin);
   const seen = new Set<string>();
   const clean: SupplyShopListing[] = [];
 
@@ -794,7 +818,7 @@ export function sanitizeSupplyShopStock(rawStock: unknown): SupplyShopListing[] 
     const rawRem = (entry as { remaining?: unknown }).remaining;
     const remaining =
       typeof rawRem === 'number' && Number.isFinite(rawRem)
-        ? Math.max(0, Math.min(SUPPLY_STACK_CAP, Math.round(rawRem)))
+        ? Math.max(0, Math.min(stackCap, Math.round(rawRem)))
         : 0;
     clean.push({
       templateId: tplId,
@@ -897,9 +921,11 @@ export function generateSupplyShopStock(
 }
 
 export function sanitizeSupplyShopStockWp(
-  rawStock: unknown
+  rawStock: unknown,
+  capOrAdmin?: number | Pick<Partial<AdminConfig>, 'supplyStack'> | null
 ): SupplyShopWpListing[] {
   if (!Array.isArray(rawStock)) return [];
+  const stackCap = resolveShopStackCap(capOrAdmin);
   const seenSlots = new Set<string>();
   const clean: SupplyShopWpListing[] = [];
 
@@ -916,7 +942,7 @@ export function sanitizeSupplyShopStockWp(
     const rawRem = (entry as { remaining?: unknown }).remaining;
     const remaining =
       typeof rawRem === 'number' && Number.isFinite(rawRem)
-        ? Math.max(0, Math.min(SUPPLY_STACK_CAP, Math.round(rawRem)))
+        ? Math.max(0, Math.min(stackCap, Math.round(rawRem)))
         : 0;
     clean.push({
       slotId,
@@ -1295,8 +1321,12 @@ export function getCrateCreditPrice(
   );
 }
 
-export function sanitizeCrateShopStock(rawStock: unknown): CrateShopListing[] {
+export function sanitizeCrateShopStock(
+  rawStock: unknown,
+  capOrAdmin?: number | Pick<Partial<AdminConfig>, 'supplyStack'> | null
+): CrateShopListing[] {
   if (!Array.isArray(rawStock)) return [];
+  const stackCap = resolveShopStackCap(capOrAdmin);
   const seenSlots = new Set<string>();
   const clean: CrateShopListing[] = [];
 
@@ -1309,7 +1339,7 @@ export function sanitizeCrateShopStock(rawStock: unknown): CrateShopListing[] {
     const rawRem = (entry as { remaining?: unknown }).remaining;
     const remaining =
       typeof rawRem === 'number' && Number.isFinite(rawRem)
-        ? Math.max(0, Math.min(SUPPLY_STACK_CAP, Math.round(rawRem)))
+        ? Math.max(0, Math.min(stackCap, Math.round(rawRem)))
         : 0;
     clean.push({ slotId, remaining });
   }

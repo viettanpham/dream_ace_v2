@@ -1756,3 +1756,225 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/components/__tests__/supplyLoadoutBarCsUi.test.tsx — GEAR-UX-2 updated Test 1 assertion from `'Sửa chữa T1'` to `'Sửa chữa'` + `supply-tier-badge-desktop-0` `'T1'`
 - src/components/__tests__/gearPaperDollU2c1.test.tsx — GEAR-UX-2 updated Test 2 desktop rail order to 4+3 equipment slots + `gear-ext-locked-collapsed` (phone 12 slots unchanged)
 - src/components/__tests__/gearUx2.test.tsx — GEAR-UX-2 NEW 4 tests covering `SupplyLoadoutBar`, `GearSocketRow`, `GearSlotTile`, collapsed desktop Ext 1-5 tile, and center-column `gear-stats-bar` placement
+- src/components/GarageView.tsx — CHAR-STATS-1 rebuilt derived combat stats panel into collapsible compact grouped slim rows (`Sinh tồn`, `Tấn công`, `Năng lượng và tốc độ`, conditional `Bị động`), 16px frameless catalog icons via `DerivedStatIcon`, 3-col desktop / 2-col phone (`garage-derived-toggle`, `garage-derived-panel`)
+- src/i18n/vi.ts — CHAR-STATS-1 renamed `derived.speed` to `Tốc độ đi (speed)` and added `derived.group.*` + missing `derived.*` stat labels
+- src/i18n/en.ts — CHAR-STATS-1 renamed `derived.speed` to `Move speed (speed)` and added `derived.group.*` + missing `derived.*` stat labels
+- src/components/__tests__/gearRadarRad1b.test.tsx — CHAR-STATS-1 updated Test 3 `garage-derived-accuracy` unequipped assertion from `null` to `'Chính xác' + '0%'`
+- src/components/__tests__/charStats1.test.tsx — CHAR-STATS-1 NEW 3 tests covering `Tốc độ đi (speed)`/`Move speed (speed)`, grouped layout & phone collapse, and 0-value passive row hiding
+- src/types/game.ts — NATION-BUFF-UI-1 added `NationBuffEffectPolarity`, `NationBuffEffectItem`, and optional `effects`/`extraNote` on `NationBuffViewRow` (no saved fields)
+- src/engine/baseEffects.ts — NATION-BUFF-UI-1 exported `LOWER_IS_BETTER_EFFECT_KEYS`, `getEffectPolarity`, `getEffectDirection`, `formatEffectDisplayLabel`, `formatEffectDisplayValue`, `buildPolicyEffectItems`
+- src/engine/nationBuffs.ts — NATION-BUFF-UI-1 populated structured `effects` on `NationBuffViewRow` (buffs + policies) and `filterExtraPolicyDownside` to drop redundant `downsideVi`/`downsideEn` while keeping `effectText` intact
+- src/components/TopHud.tsx — NATION-BUFF-UI-1 extracted shared `NationBuffsContent` (desktop popover + phone `BottomSheet`) with collapsible ally/enemy sections, slim policy/buff cards, catalog icons, `▲`/`▼`, polarity colors, no nested phone scroll
+- src/i18n/vi.ts — NATION-BUFF-UI-1 added `nationBuffs.factionAlly`, `nationBuffs.factionEnemy`, `nationBuffs.kindPolicy`, `nationBuffs.kindBuff`
+- src/i18n/en.ts — NATION-BUFF-UI-1 added `nationBuffs.factionAlly`, `nationBuffs.factionEnemy`, `nationBuffs.kindPolicy`, `nationBuffs.kindBuff`
+- src/components/__tests__/nationBuffUi1.test.tsx — NATION-BUFF-UI-1 NEW 4 tests covering effect builder polarity/units (`x1,5`/`x0,5`/`điểm`), no raw keys or `"lợi"`/`"hại"`, and collapsible ally/enemy nation sections
+- src/components/mapForcesBadges.ts — MAP-FORCES-1 NEW pure helper exporting `getBaseForceBadges()`, `getMarchLines()`, `getFleetForceKind()`, `getTransferForceKind()` (allied-only force counts, max-3 priority slice + `hidden`, route-leg merge)
+- src/components/MapForcesLegend.tsx — MAP-FORCES-1 NEW `ForceMedalGlyph` (gold star / silver flag / bronze dot + two ribbon lines), `ForcePillIconGlyph` (shield / radar / crosshair / swords), and `MapForcesLegend` modal card
+- src/utils/statusDisplayPrefs.ts — MAP-FORCES-1 added `MAP_FORCES_PREFS_STORAGE_KEY` (`dreamAce.mapForces.v1`) & `useMapForcesPrefs()` for `showMapForces` & `legendSeen`
+- src/components/MapView.tsx — MAP-FORCES-1 wired `"Lực lượng"` header toggle + `"ⓘ"` legend trigger, auto-open once legend, orbit/besieged rings, SVG medals/pills, marching dashed lanes, far-zoom pill hiding, 500ms long-press tooltip, and tap-card `"Lực lượng"` section
+- src/i18n/vi.ts — MAP-FORCES-1 added `map.forces.*` toggle, legend rows, card lines, and long-press tooltip strings
+- src/i18n/en.ts — MAP-FORCES-1 added `map.forces.*` toggle, legend rows, card lines, and long-press tooltip strings
+- src/components/__tests__/mapForces1.test.tsx — MAP-FORCES-1 NEW 4 tests covering priority/hidden slice, enemy node exclusion, `getMarchLines()` merge/split, and UI toggle/medal marks/legend first-open/long-press/card summary
+
+
+- src/types/game.ts — AUTO-BUILD-1a added optional `BaseLifeBuildingState.buildDays` and `BaseLifeBuildingsCrewsConfig` on `BaseLifeBuildingsConfig` (save version stays 16)
+- src/engine/baseLifeConfig.ts — AUTO-BUILD-1a added `DEFAULT_BASE_LIFE_BUILDINGS_CREWS`, `cloneBuildingsCrewsConfig`, and `sanitizeBuildingsCrewsConfig` wired into `BaseLifeConfig.buildings`
+- src/engine/baseBuildingsEngine.ts — AUTO-BUILD-1a exported `getBaseBuildCrews`, `NO_SLOT_BUILDING_IDS`, `getUsedBuildSlots`, `toCompletedBuildingInputs`; added `'crews_busy'` & `buildDays` lifecycle; updated `canBuild` and upgrade-keeps-effects (`level > 0`)
+- src/engine/baseLife.ts — AUTO-BUILD-1a preserved optional `buildDays` in `sanitizeBuildingStates`, switched building effect filter to `level > 0`, and passed `computeBaseMonthlyCrShare` to `tryAutoRefillBaseGarrison` in `runLifeUpdate`
+- src/engine/baseEconomy.ts — AUTO-BUILD-1a exported `computeBaseMonthlyCrShare`, added `canAutoRecruitAboveBasicCap` gate above `getBaseUnscaledGarrisonCap` in `tryAutoRefillBaseGarrison` and `applyMonthlyEnemyEconomy`, and kept effects during upgrades (`level > 0`)
+- src/engine/autoMissions.ts — AUTO-BUILD-1a trimmed `committedGroups` in `computeCommittedGroupsForAuto` to `getEffectiveBattleCeiling` before reserving GEAR and kept effects during upgrades (`level > 0`)
+- src/engine/chiVien.ts — AUTO-BUILD-1a kept active building effects during upgrades (`level > 0`)
+- src/engine/baseClashes.ts — AUTO-BUILD-1a kept active building effects during upgrades (`level > 0`)
+- src/engine/baseSiege.ts — AUTO-BUILD-1a kept active building effects during upgrades (`level > 0`)
+- src/engine/combatInit.ts — AUTO-BUILD-1a kept active building effects during upgrades (`level > 0`)
+- src/engine/travel.ts — AUTO-BUILD-1a kept active building effects during upgrades (`level > 0`)
+- src/engine/migration.ts — AUTO-BUILD-1a kept active building effects during upgrades (`level > 0`)
+- src/engine/enemyBaseIntel.ts — AUTO-BUILD-1a kept active building effects during upgrades (`level > 0`)
+- src/components/base/BaseBuildingsTab.tsx — AUTO-BUILD-1a added `'crews_busy'` to `mapBuildingReason` and used `getUsedBuildSlots(life)` for `usedSlots`
+- src/components/base/BaseOverviewTab.tsx — AUTO-BUILD-1a used `getUsedBuildSlots(life)` for `usedBuildSlots` and kept effects during upgrades (`level > 0`)
+- src/components/base/BaseScreen.tsx — AUTO-BUILD-1a used `getUsedBuildSlots(life)` for `usedBuildSlotsCount` and kept effects during upgrades (`level > 0`)
+- src/components/base/BaseForcesTab.tsx — AUTO-BUILD-1a kept building/barracks effects during upgrades (`level > 0`)
+- src/components/command/BaseInfoDialog.tsx — AUTO-BUILD-1a kept building effects during upgrades (`level > 0`)
+- src/components/command/fleetUiHelpers.ts — AUTO-BUILD-1a kept building effects during upgrades (`level > 0`)
+- src/components/command/CommandBasesTab.tsx — AUTO-BUILD-1a kept building effects during upgrades (`level > 0`)
+- src/i18n/vi.ts — AUTO-BUILD-1a added `baseScreen.buildings.reasonCrewsBusy` (`Các đội xây dựng đều đang bận`)
+- src/i18n/en.ts — AUTO-BUILD-1a added `baseScreen.buildings.reasonCrewsBusy` (`All build crews are busy`)
+- src/engine/__tests__/autoBuild1a.test.ts — AUTO-BUILD-1a NEW 5 tests covering build crews, core no-slot MK-I expansion, upgrade effect retention, capital auto-patrol ceiling/repair fee, and upkeep-gated capital auto recruiting
+
+- src/engine/baseGovernment.ts — AUTO-BUILD-1b NEW deterministic base government auto-build engine (`getBuildReserve`, `resolveAutoBuildPriorityList`, `pickNextBuild`, `runBaseGovernment`, `getGovernmentStatus`)
+- src/types/game.ts — AUTO-BUILD-1b added optional `BaseLifeState.gov` (`BaseLifeGovState`) and `BaseLifeConfig.autoBuild` (`BaseLifeAutoBuildConfig`), save version stays 16
+- src/engine/baseLifeConfig.ts — AUTO-BUILD-1b added `DEFAULT_BASE_LIFE_AUTO_BUILD` and `sanitizeAutoBuildConfig` wired into `DEFAULT_BASE_LIFE_CONFIG`, `cloneBaseLifeConfig`, `sanitizeBaseLifeConfig`
+- src/engine/baseLife.ts — AUTO-BUILD-1b added `sanitizeBaseLifeGov` in `sanitizeBaseLifeState` and invoked `runBaseGovernment` at the end of each day block in `advanceBaseLifeToDay`
+- src/engine/baseBuildingsEngine.ts — AUTO-BUILD-1b cleared `gov.pinned` (and manual `pausedUntil`) in `startBaseBuild`, set `pausedUntil` on commander cancel in `cancelBaseBuild`, and bypassed `runMonthlyAutoExpansionForBases` when `autoBuild.enabled`
+- src/store/useGameStore.ts — AUTO-BUILD-1b added allied-only commander override actions `setBaseAutoBuild(sectorId, on)` and `pinBaseBuild(sectorId, buildingId | null)`
+- src/utils/worldNewsFormat.ts — AUTO-BUILD-1b formatted `'building'` news with `params.type === 'auto_build'` using `worldNews.building_auto_build`
+- src/i18n/vi.ts — AUTO-BUILD-1b added `worldNews.building_auto_build` (`Chính quyền {sector} xây {list} (−{cost} CR)`)
+- src/i18n/en.ts — AUTO-BUILD-1b added `worldNews.building_auto_build` (`{sector} government builds {list} (−{cost} CR)`)
+- src/engine/__tests__/autoBuild1b.test.ts — AUTO-BUILD-1b NEW 5 tests covering allied/hostile capitals (no `mo_rong`), reserve & wallet safety, frontline vs interior priority, per-base toggle, and 30-day cancel pause + pin override
+
+- src/types/game.ts — AUTO-BUILD-1d added `BaseGovPolicyId`, `BaseGovManualPolicyId`, `BaseGovPolicySource`, `BaseGovEmergencyReason`, `BaseLifeGovManualOverride`, `BaseLifeAutoBuildPolicyConfig`, and optional policy/emergency fields on `BaseLifeGovState` (save version stays 16)
+- src/engine/baseLifeConfig.ts — AUTO-BUILD-1d added `DEFAULT_BASE_LIFE_AUTO_BUILD_POLICY` and `sanitizeAutoBuildPolicyConfig` wired into `DEFAULT_BASE_LIFE_CONFIG.autoBuild` and `sanitizeAutoBuildConfig`
+- src/engine/baseLife.ts — AUTO-BUILD-1d extended `sanitizeBaseLifeGov` for `manual`/`emergencyUntilDay`/`emergencyReason`/`lastPolicy`/`lastPolicySource` and passed admin sub-configs into `runBaseGovernment` in `advanceBaseLifeToDay`
+- src/engine/baseGovernment.ts — AUTO-BUILD-1d added `EMERGENCY_BUILDING_IDS`, `computeManualOverrideUntilDay`, `getEffectivePolicy`, policy-aware `pickNextBuild`/`runBaseGovernment` (emergency cooldown, `phong_thu_chieu_sau`, legacy `gov.autoBuild` migration, transition logs), and extended `getGovernmentStatus`
+- src/store/useGameStore.ts — AUTO-BUILD-1d added `setBasePolicy(sectorId, policy | null)` and updated `setBaseAutoBuild(sectorId, on)` to write `life.gov.manual` with month-start `untilDay`
+- src/utils/worldNewsFormat.ts — AUTO-BUILD-1d formatted `'building'` news with `params.type === 'gov_policy'` for emergency entry/exit, manual expiry, and policy transitions
+- src/i18n/vi.ts — AUTO-BUILD-1d added `govPolicy.*` labels and `worldNews.building_gov_*` transition log strings
+- src/i18n/en.ts — AUTO-BUILD-1d added `govPolicy.*` labels and `worldNews.building_gov_*` transition log strings
+- src/engine/__tests__/autoBuild1d.test.ts — AUTO-BUILD-1d NEW 5 tests covering auto policy fixtures + `phong_thu_chieu_sau`, commander month-start expiry, emergency attack + cooldown return, emergency override of `autoBuildOff`, and hostile base ignoring `manual`
+
+- src/types/game.ts — AUTO-BUILD-1f `BaseBuildPayer`, `BaseLifeAutoBuildAidConfig`, `GovMonthlyReportEntry`, `FactionGovAidMonthState`, `PilotGovAidState`, `'build_aid'`/`'emergency_aid'` `NationLedgerKind`
+- src/engine/baseLifeConfig.ts — AUTO-BUILD-1f `DEFAULT_BASE_LIFE_AUTO_BUILD_AID`, `sanitizeAutoBuildAidConfig()`, wired into `DEFAULT_BASE_LIFE_AUTO_BUILD` & `sanitizeAutoBuildConfig()`
+- src/engine/nationInbox.ts — AUTO-BUILD-1f `'build_aid'` & `'emergency_aid'` added to `VALID_LEDGER_KINDS`
+- src/engine/baseLife.ts — AUTO-BUILD-1f `sanitizeBuildingStates()` preserves `buildPayer: 'nation'`
+- src/engine/baseBuildingsEngine.ts — AUTO-BUILD-1f `BaseBuildPayer` `'nation'` support in `canBuild()`, `startBaseBuild()`, and 50% nation fund refund + ledger in `cancelBaseBuild()`
+- src/engine/baseEconomy.ts — AUTO-BUILD-1f `applyMonthlyEnemyEconomy()` merges same-month `enemyFaction.fundLedger` rows to preserve mid-month hostile aid spending
+- src/engine/baseGovernment.ts — AUTO-BUILD-1f nation council normal & emergency building aid, emergency cash relief, dual monthly budgets w/ `phat_trien_hoa_binh` bonus, serve order, `sanitizePilotGovReport()`, `sanitizePilotGovAidState()`, `'gov_month'`/`'gov_emergency_aid'` news & `'auto_build'` `scope: 'base'`
+- src/engine/migration.ts — AUTO-BUILD-1f wires `sanitizePilotGovReport()` & `sanitizePilotGovAidState()` keeping `CURRENT_SAVE_VERSION = 16`
+- src/utils/worldNewsFormat.ts — AUTO-BUILD-1f `gov_month` & `gov_emergency_aid` formatters in `formatWorldNewsParts()`
+- src/i18n/vi.ts — AUTO-BUILD-1f `worldNews.building_gov_month`, `worldNews.building_gov_emergency_aid`, `command.fund.kind.build_aid`, `command.fund.kind.emergency_aid`
+- src/i18n/en.ts — AUTO-BUILD-1f `worldNews.building_gov_month`, `worldNews.building_gov_emergency_aid`, `command.fund.kind.build_aid`, `command.fund.kind.emergency_aid`
+- src/engine/__tests__/autoBuild1f.test.ts — AUTO-BUILD-1f 5-test suite (normal mo_rong aid, emergency kho_tiep_te + 1 relief/month, empty normal vs emergency budget, hostile enemyFaction.fund aid, nation cancel refund & save v16 sanitization)
+- src/types/game.ts — SUPPLY-CAP-1 `SupplyStackConfig`, optional `AdminConfig.supplyStack`
+- src/engine/supplies.ts — SUPPLY-CAP-1 `SUPPLY_STACK_CAP = 9999`, `MIN/MAX_SUPPLY_STACK_CAP`, `DEFAULT_SUPPLY_STACK_CONFIG`, `cloneSupplyStackConfig()`, `sanitizeSupplyStackConfig()`, `getSupplyStackCap()`, parameterized `sanitizeConsumables()` / `addSupplyToConsumables()`
+- src/engine/supplyRewards.ts — SUPPLY-CAP-1 parameterized reward/crate sanitizers, rolls, and overflow/grant helpers with `getSupplyStackCap()`
+- src/engine/cardShop.ts — SUPPLY-CAP-1 parameterized `grantSkillCardChest(..., cap)`
+- src/engine/shop.ts — SUPPLY-CAP-1 `getSupplyStackCap()` in `sanitizeSupplyShopConfig()`, `sanitizeSupplyShopStock()`, `sanitizeSupplyShopStockWp()`, `sanitizeCrateShopStock()`, `resolveShopStackCap()`
+- src/engine/capitalGuardian.ts — SUPPLY-CAP-1 passes `getSupplyStackCap(adminConfig)` to `grantSkillCardChest()`
+- src/engine/starterEvent.ts — SUPPLY-CAP-1 passes `getSupplyStackCap()` to `addSupplyToConsumables()`
+- src/engine/migration.ts — SUPPLY-CAP-1 defaults/sanitizes `adminConfig.supplyStack` and passes cap to consumables/rewards/shop sanitizers (save v16)
+- src/store/useGameStore.ts — SUPPLY-CAP-1 uses `getSupplyStackCap(state.adminConfig)` across buys, drops, crates, chests, admin give, config update, and load
+- src/components/SupplyShopPanel.tsx — SUPPLY-CAP-1 uses `getSupplyStackCap(adminConfig)` for caps and notices
+- src/components/ShopScreen.tsx — SUPPLY-CAP-1 uses `getSupplyStackCap(adminConfig)` for crate full notice
+- src/components/admin/SupplyEconomyAdminBlock.tsx — SUPPLY-CAP-1 Admin field `admin-supply-stack-cap` (1..999999999) + live example `admin-supply-stack-cap-example` + reset
+- src/components/admin/SupplyGiveAdminBlock.tsx — SUPPLY-CAP-1 dynamic `max` and formatted `{cap}` in `qtyEx`
+- src/components/admin/CardShopAdminBlock.tsx — SUPPLY-CAP-1 dynamic `{cap}` in `giveChestFull`
+- src/components/admin/SupplyRewardsAdminBlock.tsx — SUPPLY-CAP-1 dynamic `max={supplyStackCap}` for reward/crate qty inputs
+- src/components/AdminPanel.tsx — SUPPLY-CAP-1 dynamic `supStackCap` max for `supplyShopMinQty` / `supplyShopMaxQty`
+- src/i18n/vi.ts — SUPPLY-CAP-1 `admin.supplyStackCap`, `admin.supplyStackCapDesc`, `admin.supplyStackCapEx`, dynamic `{cap}` labels
+- src/i18n/en.ts — SUPPLY-CAP-1 `admin.supplyStackCap`, `admin.supplyStackCapDesc`, `admin.supplyStackCapEx`, dynamic `{cap}` labels
+- src/i18n/index.ts — SUPPLY-CAP-1 `log.supplyDropLost` fallback cap `9999`
+- src/engine/__tests__/supplyStackCap.test.tsx — SUPPLY-CAP-1 3-test suite (default 9999 lets stock reach 1,000; Admin cap 50 blocks + notice + live example; old save with 99 unchanged at v16)
+
+
+- src/types/game.ts — BOX-1a `MysteryBox*` types, `AdminConfig.mysteryBoxes`, `CardTiersConfig.wp`, `ConsumableKind` `'mystery_box'`, `StarterEventEntryType` `'card_wp' | 'mystery_box'`
+- src/data/mysteryBoxes.ts — BOX-1a grades, contents, 15 default rows (incl. 4 Thủ hộ Mythic IDs), `getEffectiveMysteryBoxStats()`, `getMysteryBoxName()`, `getMysteryBoxDescription()`, `sanitizeMysteryBoxesConfig()`
+- src/engine/cardTiers.ts — BOX-1a `DEFAULT_WP_CARD_TIER_VALUES`, `cardTiers.wp`, `getCardTier('wp')`, `getCardTierValue()`
+- src/engine/starterEvent.ts — BOX-1a `CardKind` `'wp'`, `card_wp_<value>`, `getCardDisplayName`, starter types `'card_wp'` and `'mystery_box'`
+- src/engine/valueCardShop.ts — BOX-1a guards `getValueCardPrice()` against `'wp'` cards
+- src/engine/mysteryBoxes.ts — BOX-1a pure `rollMysteryBox()`, `applyMysteryBoxRoll()`, `grantMysteryBox()`, `canOpenMysteryBoxRow()`, `getSupplySellPrice()`
+- src/engine/supplies.ts — BOX-1a `sanitizeConsumables()` preserves/merges `mystery_box` stacks (max 99999)
+- src/engine/capitalGuardian.ts — BOX-1a `grantGuardianReward()` grants Thẻ chiến công T5 and Mythic mystery boxes, skipping only unknown/disabled box IDs
+- src/engine/migration.ts — BOX-1a defaults/sanitizes `adminConfig.mysteryBoxes` at save v16
+- src/store/useGameStore.ts — BOX-1a `redeemCard` `'wp'` branch, `openMysteryBox()`, `adminGrantBoxItem()`, `useConsumable` `'mystery_box'` delegation, `adminUpdateConfig` `mysteryBoxes` sanitization
+- src/i18n/vi.ts — BOX-1a `consumable.mystery_box.*` and `mysteryBox.*` Vietnamese strings
+- src/i18n/en.ts — BOX-1a `consumable.mystery_box.*` and `mysteryBox.*` English strings
+- src/engine/__tests__/mysteryBoxes1a.test.ts — BOX-1a 5-test suite (card_wp redeem, jackpot/normal pools & qty, module Hiếm T4 jackpot, supply overflow sell, Thủ hộ reward grant)
+- src/types/game.ts — TRADE-1a `BaseLifeTradeConfig`, `PilotTradeRoutesState`, `TradeRouteSnapshotEntry`, `WorldNewsKind` `'trade'`, `NationLedgerKind` `'trade'`
+- src/engine/baseLifeConfig.ts — TRADE-1a `DEFAULT_BASE_LIFE_TRADE_CONFIG`, `cloneBaseLifeTradeConfig()`, `sanitizeBaseLifeTradeConfig()`, `TRADE_MAX_NUMBER`
+- src/engine/tradeRoutes.ts — TRADE-1a `getTradeNodeLevel()`, `isTradeHub()`, `computeFactionTradeRoutes()`, `computeMonthlyTradeRoutes()`, `sanitizePilotTradeRoutes()`
+- src/engine/baseEconomy.ts — TRADE-1a optional `extraCreditsBySector`/`tradeExtraBySector` pre-split in `computeMonthlyIncomeSplit()`, `applyMonthlyBaseEconomy()`, `applyMonthlyEnemyEconomy()` + `'trade'` ledger row
+- src/engine/mapWorld.ts — TRADE-1a month-tick trade route calculation, `pilot.tradeRoutes` snapshot, and 1 `'trade'` news row/faction in `advanceCampaignMonth()`
+- src/store/useGameStore.ts — TRADE-1a passes `adminConfig.pirates` into `advanceCampaignMonth()` in `runMonthTick()`
+- src/engine/migration.ts — TRADE-1a sanitizes optional `pilot.tradeRoutes` at save v16
+- src/engine/pirates.ts — TRADE-1a active allied route spawn weight multiplier (`pirateWeightOnRoutePct/100`) in `rollIncident()`, wired from `spawnOnMonth()`/`ensureIdle()`
+- src/engine/nationInbox.ts — TRADE-1a adds `'trade'` to `VALID_LEDGER_KINDS`
+- src/utils/newsKindStyle.ts — TRADE-1a adds `'trade'` icon/tone to `NEWS_KIND_STYLES` and `getNewsEntryStyle()`
+- src/utils/worldNewsFormat.ts — TRADE-1a formats `'trade'` news lines for allied and hostile factions
+- src/components/admin/BaseLifeAdminBlocks.tsx — TRADE-1a `BaseLifeTradeBlock` with switch, hub base types, and live-example number inputs
+- src/components/AdminPanel.tsx — TRADE-1a mounts `<AdminSection id="baselife-trade">` ("Giao thương") in Base tab
+- src/i18n/vi.ts — TRADE-1a Vietnamese strings for Admin Trade, `'trade'` news, and `'command.fund.kind.trade'`
+- src/i18n/en.ts — TRADE-1a English strings for Admin Trade, `'trade'` news, and `'command.fund.kind.trade'`
+- src/engine/__tests__/trade1a.test.ts — TRADE-1a 5-test suite (3-hop route value, danger band halving, raid block, hostile enemy fund, disabled toggle identical income)
+- src/types/game.ts — STORY-1a `StorytellerConfig`, `WorldOpRowConfig`, `WorldOp`, `PilotStorytellerState`, `BattleWorldOpTag`, `BaseMissionKind` `'chong_pha_hoai'`, `WorldNewsKind` `'world_op'`, `NationInboxKind` `'council_op'`, `BaseRuntimeState.raidFromWorldOp`
+- src/engine/worldOps.ts — STORY-1a storyteller daily pacing (`deu_dan`/`don_dap`/`ngau_nhien`), `tong_tan_cong`/`pha_hoai` (3 sub-kinds + BR-12 auto counter mission), VSS `council_op` mirror, `getWorldOpBattleMods()`, `'world_op'` base-effect provider, `clearAllWorldOps()`
+- src/engine/baseLife.ts — STORY-1a daily `runStorytellerForDay()` pass after clashes, `'chong_pha_hoai'`/`'world_op'`/`'trade'` valid sets, `BaseMission.opId` sanitizer
+- src/engine/baseClashes.ts — STORY-1a excludes `raidFromWorldOp` from `computeRaidCap`, strips on expiry, multiplies clash chance by active allied `tong_tan_cong` `clashMultPct`
+- src/engine/baseMissions.ts — STORY-1a wires `resolveCounterSabotageMissionWin()` on `'chong_pha_hoai'` battle win in `applyMissionBattleWin()`
+- src/engine/frontline.ts — STORY-1a adds `storyteller` to `FrontlinePilotSlice` and offers `assault` on hostile sectors inside active allied `tong_tan_cong` area
+- src/engine/combatInit.ts — STORY-1a merges `getWorldOpBattleMods()` into unit eventMods, `enemyShipPct`/`allyShipPct`, BR-2 `enemyLevelPlus`/`allyLevelPlus`, and `BattleState.worldOps`
+- src/engine/mapWorld.ts — STORY-1a clears `raidFromWorldOp` alongside `raidDeadlineDay` on allied raid defense win
+- src/engine/nationInbox.ts — STORY-1a adds `'council_op'` to `VALID_INBOX_KINDS`
+- src/engine/nationConfig.ts — STORY-1a adds `'council_op'` to `NATION_INBOX_KINDS` and `deadlineDaysByKind` (3 days)
+- src/engine/migration.ts — STORY-1a defaults/sanitizes `adminConfig.storyteller` and optional `pilot.storyteller` at save v16
+- src/store/useGameStore.ts — STORY-1a adds `launchWorldOp()`, `runCounterSabotageAuto()`, `adminSpawnWorldOp()`, `adminClearWorldOps()`, and `adminUpdateConfig` `storyteller` sanitization
+- src/utils/newsKindStyle.ts — STORY-1a adds `'world_op'` icon and phase/faction tone handling
+- src/utils/worldNewsFormat.ts — STORY-1a formats `'world_op'` buy/activate/counter/end news lines
+- src/components/base/BaseMissionsTab.tsx — STORY-1a handles `'chong_pha_hoai'` in mission icon/effect switches
+- src/components/admin/NationAdminBlocks.tsx — STORY-1a `NationStorytellerAdminBlock` with switch, 3 pacing modes, live-example fields, ops table, spawn/clear/reset buttons
+- src/components/admin/adminSectionMeta.ts — STORY-1a registers `'nation-storyteller'` under `'nation-enemy'` group
+- src/components/AdminPanel.tsx — STORY-1a mounts `<AdminSection id="nation-storyteller">` ("Người kể chuyện & chiến dịch") under Quốc gia / Phe địch
+- src/i18n/vi.ts — STORY-1a Vietnamese strings for Admin storyteller, `'world_op'` news, and `'chong_pha_hoai'` mission
+- src/i18n/en.ts — STORY-1a English strings for Admin storyteller, `'world_op'` news, and `'chong_pha_hoai'` mission
+- src/engine/__tests__/story1a.test.ts — STORY-1a 5-test suite (doctrine mult + quiet block, deu_dan vs don_dap wave, tong_tan_cong raid cap bypass + area-only +20% ships, pha_hoai counter win, disabled seed parity)
+- src/types/game.ts — CV-MID-a `BaseLifeState.chiVienKeepPct`, `BattleChiVienEntry.side`/`arriveRound`, `PendingChiVienEntry`, `BattleChiVienBanner`, `BattleState.pendingChiVien`/`chiVienBanner`, `BaseLifeChiVienConfig` late/keep/enemy fields, `CombatLogTemplateKey` `'log.chiVienArrived'`/`'log.chiVienTrimmed'`
+- src/engine/baseLifeConfig.ts — CV-MID-a `keepPct: 30`, `keepMinPct`/`keepMaxPct`/`lateChancePct`/`lateMinRound`/`lateMaxRound`/`enemyChiVien` defaults & sanitizer
+- src/engine/baseLife.ts — CV-MID-a `computeDailyChiVienKeepPct()`, daily `life.chiVienKeepPct` update for both factions, and `sanitizeBaseLifeState()` preservation at save v16
+- src/engine/chiVien.ts — CV-MID-a `computeChiVienPatrolMinGear()`, faction-aware `getChiVienCandidates()`, late arrival + enemy mirror roll in `rollChiVienForBattle()`, post-battle late-arrival loss handling
+- src/engine/combatInit.ts — CV-MID-a extracted `buildChiVienUnits()`, `applyChiVienArrivals()` (ceiling trim, logs, banner), pending late ally + enemy mirror chi viện wiring in `initBattle()`
+- src/engine/combat.ts — CV-MID-a re-exports `buildChiVienUnits`, `applyChiVienArrivals`, and their types
+- src/store/useGameStore.ts — CV-MID-a reserves `pendingChiVien` GEAR under `battle.forceRef` at battle launch and runs `applyChiVienArrivals()` before `sortTurnOrder()` at all round-wrap sites
+- src/utils/combatLogFormat.ts — CV-MID-a handles `'log.chiVienArrived'` and `'log.chiVienTrimmed'` system log lines
+- src/i18n/index.ts — CV-MID-a formats `'log.chiVienArrived'` and `'log.chiVienTrimmed'` combat log messages
+- src/components/admin/BaseLifeAdminBlocks.tsx — CV-MID-a `BaseLifeChiVienBlock` inputs for `keepMinPct`/`keepMaxPct`/`lateChancePct`/`lateMinRound`/`lateMaxRound` with live examples + `enemyChiVien` toggle
+- src/i18n/vi.ts — CV-MID-a Vietnamese strings for Admin chi viện fields/examples and arrival/trim combat logs
+- src/i18n/en.ts — CV-MID-a English strings for Admin chi viện fields/examples and arrival/trim combat logs
+- src/engine/__tests__/cvMid1.test.ts — CV-MID-a 5-test suite (late roll round range, wrap arrival acts same round, ceiling trim + log, enemy chi viện hostile-base only, early battle end = 0 loss)
+- src/engine/commanderFleets.ts — CMDR-1a commander fleets engine (`getCommanderMaxFleets`, `getCommanderPoolView`, `createCommanderFleet`, `hireCommanderGear`, `setFleetMaxGear`, `runMonthlyCommanderUpkeep`, `payCommanderDebt`)
+- src/engine/fleets.ts — CMDR-1a `Fleet.kind`/`maxGear`, `DEFAULT_COMMANDER_FLEETS_CONFIG`, `sanitizeCommanderFleetsConfig`, `isCommanderFleet`/`getNationalFleets`/`getCommanderFleets`/`getFleetGearCap`, `commanderInit`/`lastCmdrUpkeepMonth`, `moveGear` kind guard, flagship overflow guard, `getFleetView`/`getCapitalPoolView` national-default + commander filter
+- src/engine/fleetCommand.ts — CMDR-1a excludes commander fleets from `isFleetEligibleForAutoCommand`, capital guard/border reserve & monthly AI hire; invokes `runMonthlyCommanderUpkeep` in `runDailyFleetCommandPass`
+- src/engine/admirals.ts — CMDR-1a reserves legendary A05 Kai Arden for first CMDR fleet in new world (`ensureStartingFleetAdmirals`) and exports `ensurePilotAdmirals`
+- src/engine/combatInit.ts — CMDR-1a commander fleet ally units use `getPilotHighestGearLevel` + admiral/training level and elite `%` HP/ATK/DEF on top of flagship mods while keeping `forceGroup: 'fleet'`
+- src/engine/migration.ts — CMDR-1a preserves optional `pilot.commanderDebt`, `fleets.commanderInit`, `fleets.lastCmdrUpkeepMonth` and grants starting commander fleets once at save v16
+- src/store/useGameStore.ts — CMDR-1a resets `commanderDebt` and runs `ensureStartingFleetAdmirals` on world resets
+- src/types/game.ts — CMDR-1a optional `FleetKind`, `Fleet.kind`/`maxGear`, `CommanderFleetsConfig`, `PilotFleetsState.commanderInit`/`lastCmdrUpkeepMonth`, `PilotAccount.commanderDebt`
+- src/engine/__tests__/cmdr1a.test.ts — CMDR-1a 5-test suite (start + old save idempotency, MK-0/MK-XIV Lv140 caps, wallet hire/moveGear guards, auto pass exclusion + battle strength, monthly upkeep + debt + no back-charge)
+- src/engine/__tests__/fleetsBr18a.test.ts — CMDR-1a updated national fleet count assertion to `getNationalFleets(pilot.fleets?.ally)`
+- src/engine/__tests__/fleetHire1.test.ts — CMDR-1a updated national fleet count assertion to `getNationalFleets(pilot.fleets?.ally)`
+- src/components/common/WalletPayBox.tsx — WALLET-SHOW-1 shared Commander wallet balance & live after-pay/shortage box with `AlertTriangle` icon
+- src/i18n/vi.ts — WALLET-SHOW-1 Vietnamese `walletPayBox.*` keys
+- src/i18n/en.ts — WALLET-SHOW-1 English `walletPayBox.*` keys
+- src/components/base/BaseForcesTab.tsx — WALLET-SHOW-1 reuses `base-forces-wallet-line`, adds `hideBalanceLine` `WalletPayBox` under recruit/support/supply buttons
+- src/components/base/BaseBuildingsTab.tsx — WALLET-SHOW-1 mounts `WalletPayBox` inside build dialog rows
+- src/components/command/CommandInboxTab.tsx — WALLET-SHOW-1 mounts `WalletPayBox` when payer is `'commander'` and disables approve when short
+- src/components/command/CommandStaffTab.tsx — WALLET-SHOW-1 mounts `WalletPayBox` on candidate cards when `hirePayer === 'commander'`
+- src/components/command/CommandIntelTab.tsx — WALLET-SHOW-1 mounts `WalletPayBox` on unsold merchant items when `effectivePayer === 'commander'`
+- src/engine/forceCommit.ts — WALLET-SHOW-1 `makeSideView` falls back to `rollBattleSize` enemy estimate when enemy has no committing base yet
+- src/components/ForceCommitPanel.tsx — WALLET-SHOW-1 uses `view.enemy.totalInBattle` fallback estimate before `nonBaseCount`
+- src/components/MapView.tsx — WALLET-SHOW-1 uses `view.enemy.totalInBattle > 0` fallback estimate for assault labels and base forces summary
+- src/components/__tests__/walletShow1.test.tsx — WALLET-SHOW-1 4-test suite (WalletPayBox balance/after-pay, short warning + Inbox approve disable, live `n` update, fresh enemy base non-zero `totalInBattle`)
+- src/types/game.ts — AUTO-BUILD-1c adds `'khan_cap'` to `BaseGovManualPolicyId`, `BaseGovPolicyChangeReason`, optional `policyChangedBy`/`policyChangedReason` on `BaseLifeGovState`, and optional `holdDaysMigrated` on `BaseLifeAutoBuildPolicyConfig`
+- src/engine/baseLifeConfig.ts — AUTO-BUILD-1c defaults `overrideMinDays` (holdDays) to `1` with one-time `15 -> 1` migration when `holdDaysMigrated` is unset
+- src/engine/baseGovernment.ts — AUTO-BUILD-1c changes `computeManualOverrideUntilDay` to `day + holdDays`, clears `manual.policy` on emergency entry/exit (preserving `autoBuildOff`), tracks `policyChangedBy`/`policyChangedReason`, emits `switched_emergency`
+- src/store/useGameStore.ts — AUTO-BUILD-1c updates `policyChangedBy`/`policyChangedReason` in `setBaseAutoBuild` (off lasts until next month start) and `setBasePolicy`
+- src/utils/worldNewsFormat.ts — AUTO-BUILD-1c adds `situation` reason label and `switched_emergency` log message formatting
+- src/components/base/BaseBuildingsTab.tsx — AUTO-BUILD-1c allied-only policy box (crews, fund/reserve, switch, 4 policy buttons with `(đang chạy)`, effect lines with icons, emergency banner, next build, last 3 `auto_build` logs), running-first cards using `buildDays`, pin/unpin buttons
+- src/components/base/BaseScreen.tsx — AUTO-BUILD-1c shows `"Đang xây N công trình · xong sớm nhất: ..."` when `N > 1`
+- src/components/base/BaseOverviewTab.tsx — AUTO-BUILD-1c shows `"Đang xây N công trình · xong sớm nhất: ..."` when `N > 1`
+- src/components/command/CommandBasesTab.tsx — AUTO-BUILD-1c shows `"Đang xây N công trình · xong sớm nhất: ..."` when `N > 1`
+- src/components/admin/BaseLifeAdminBlocks.tsx — AUTO-BUILD-1c collapsed `AdminSection` `"Chính quyền tự xây và đội xây dựng"` with switches, crews/MK table, reserve/emergency/`holdDays` fields + live examples, and Up/Down priority lists
+- src/i18n/vi.ts — AUTO-BUILD-1c Vietnamese strings for policy box, cards, multi-running summary, and Admin section
+- src/i18n/en.ts — AUTO-BUILD-1c English strings for policy box, cards, multi-running summary, and Admin section
+- src/engine/__tests__/autoBuild1d.test.ts — AUTO-BUILD-1c ITEM 0(e) updated tests 2 & 3 for `holdDays` and no auto-return after emergency
+- src/engine/__tests__/autoBuild1f.test.ts — AUTO-BUILD-1c ITEM 0(e) updated `overrideMinDays` fixture to `1`
+- src/components/__tests__/autoBuild1c.test.tsx — AUTO-BUILD-1c 6-test suite (holdDays, attack no-return, capital 10 crews, policy box/pin/enemy hiding, 2 running builds, Admin holdDays live example)
+- src/types/game.ts — AUTO-BUILD-1e optional per-base monthly gov counters (`monthKey`, `monthSpentCr`, `monthAidCr`, `aidAskCr`, `shortCr`) on `BaseLifeGovState`
+- src/engine/baseLife.ts — AUTO-BUILD-1e sanitizes optional per-base monthly gov counters in `sanitizeBaseLifeGov`
+- src/engine/baseGovernment.ts — AUTO-BUILD-1e populates per-base monthly counters in `runBaseGovernment`, exports `computeAidBudgets`, adds pure `getBaseGovLine(pilot, sectorId, day, ...)`
+- src/components/command/CommandBasesTab.tsx — AUTO-BUILD-1e top `"Chính quyền tự quyết"` box (3 lines + `[Chờ tiền]`/`[Khẩn cấp]` filter buttons), compact 2-line expandable phone rows (clickable name opens `BaseInfoDialog`, chevron expands detail), desktop table filtered & showing policy + `"Quỹ · Chi · Trợ"`
+- src/components/admin/BaseLifeAdminBlocks.tsx — AUTO-BUILD-1e adds normal & emergency aid budget % fields with live 1,400,000 CR examples inside `baselife-autobuild`
+- src/i18n/vi.ts — AUTO-BUILD-1e Vietnamese strings for `command.bases.gov*` and `admin.baselife.autoBuild.aidBudget*`
+- src/i18n/en.ts — AUTO-BUILD-1e English strings matching `vi.ts`
+- src/components/__tests__/autoBuild1e.test.tsx — AUTO-BUILD-1e 4 tests (top box + aid-ask line, `[Chờ tiền]` filter toggle, compact row + chevron + dialog open, month reset & old saves read as 0)
+- src/types/game.ts — CMDR-1b added `'escort' | 'joining'` to `FleetStatus`, `FleetSpeedMultConfig`, `FleetsConfig.speedMult`, `CommanderFleetsConfig.{escortMin,joinDaysMin,joinDaysMax}`, `Fleet.preBattleStatus` `'escort'`, and optional `PilotAccount.cmdrEscortOrder`
+- src/engine/travel.ts — CMDR-1b added `resolveTravelSpeedMult()` (`base x1`, `national x2`, `commander x4`) and updated `computeRoute()` for fractional flight-edge Dijkstra + running-total ceiling leg days (gate/sub-gate unchanged, >=1d trip)
+- src/engine/fleets.ts — CMDR-1b added `DEFAULT_FLEET_SPEED_MULT`, `clone/sanitizeFleetSpeedMultConfig`, `escortMin`/`joinDaysMin`/`joinDaysMax`, `sanitizeCmdrEscortOrder`, `ensureCommanderEscortInit`, `getCommanderPosition`, `joinEscort`, `leaveEscort`, `runDailyCommanderEscortRefill`, joining arrival in `tickFleetsForDayWithEvents`, and escort/joining guards in `orderMove`/`recallFleet`/`moveGear`/`markFleetsInBattle`/`getFleetView`
+- src/engine/commanderFleets.ts — CMDR-1b re-exported escort helpers, added `'joining'` busy guard in `hireCommanderGear`, implemented `setEscortOrder`, `setEscortCount`, `dispatchCommanderFleets`, `getCommanderFleetsView`, and `getDispatchPreview`
+- src/engine/fleetCommand.ts — CMDR-1b confirmed `isCanVeCommanderFollower` skips commander fleets and hooked `runDailyCommanderEscortRefill` into `runDailyFleetCommandPass`
+- src/engine/migration.ts — CMDR-1b sanitized optional `PilotAccount.cmdrEscortOrder` and ran `ensureCommanderEscortInit` on fresh campaigns and old saves (`CURRENT_SAVE_VERSION` stays 16)
+- src/store/useGameStore.ts — CMDR-1b applied `ensureCommanderEscortInit` on world/campaign reset flows
+- src/components/command/CommandFleetTab.tsx — CMDR-1b added `'escort'` and `'joining'` entries to `STATUS_SEGMENT_STYLE` and `statusCounts` `Record<FleetStatus>` maps for `tsc`
+- src/engine/__tests__/cmdr1b.test.ts — CMDR-1b 5 tests (5/10-hop speed tables + gate day, x4 5-hop tick arrival day 4, joinEscort 1d/3d/no_route + arrival log, leaveEscort escort_min + commander position, setEscortCount 8->5 w/ 20 fleets + daily refill)
+- src/engine/__tests__/travelBr19.test.ts — CMDR-1b set x1 `speedMult` in existing x1 national speed fixtures
+- src/engine/__tests__/fleetsBr18a.test.ts — CMDR-1b set x1 `speedMult` in existing x1 national speed fixture
+- src/engine/__tests__/admiralsBr20.test.ts — CMDR-1b set x1 `speedMult` in existing x1 national speed fixture
+- src/engine/__tests__/cmdr1a.test.ts — CMDR-1b updated test 4 starting commander fleet status assertion to `'escort'` (`locationId: ''`) per ITEM 4

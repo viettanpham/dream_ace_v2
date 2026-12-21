@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { WalletPayBox } from '../common/WalletPayBox';
 import {
   DOMAIN_COLOR,
   ENEMY_ACCENT,
@@ -539,6 +540,13 @@ export function CommandIntelTab() {
                             })}
                           </span>
                         </div>
+                        {!item.sold && effectivePayer === 'commander' && (
+                          <WalletPayBox
+                            balance={availCr}
+                            cost={priceCr}
+                            testId={`intel-merchant-wallet-pay-${item.id}`}
+                          />
+                        )}
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2 shrink-0">

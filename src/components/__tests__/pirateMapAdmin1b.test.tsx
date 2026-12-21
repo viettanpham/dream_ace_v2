@@ -130,7 +130,7 @@ describe('TASK PIRATE-1b — Map skull badge, briefing option & PirateAdminBlock
       '[data-testid="map-option-row-event"]'
     );
     expect(row).not.toBeNull();
-    expect(row?.textContent).toContain('Truy quét cướp biển 6v6');
+    expect(row?.textContent).toContain('Truy quét cướp biển (Ta 6 · Địch 6)');
     expect(
       row?.querySelector('[data-testid="map-option-deploy-event"]')?.textContent
     ).toContain('Xuất kích');

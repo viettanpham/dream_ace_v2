@@ -31,7 +31,12 @@ export type FrontlinePilotSlice = Pick<
   PilotAccount,
   'baseStates' | 'unlockedSectorIds'
 > &
-  Partial<Pick<PilotAccount, 'pirateIncidents' | 'campaignMonth' | 'worldClock'>>;
+  Partial<
+    Pick<
+      PilotAccount,
+      'pirateIncidents' | 'campaignMonth' | 'worldClock' | 'storyteller'
+    >
+  >;
 
 export function getSectorFaction(
   pilot: Pick<PilotAccount, 'baseStates'>,
@@ -337,8 +342,19 @@ export function getBattleOptions(
   const runtime = pilot.baseStates?.[id];
 
   if (isEnemyOrNeutral(faction)) {
+    const inAlliedOffensiveArea =
+      faction === 'hostile' &&
+      Boolean(
+        pilot.storyteller?.byFaction?.allied?.ops?.some(
+          (op) =>
+            op.status === 'active' &&
+            op.kind === 'tong_tan_cong' &&
+            Array.isArray(op.areaIds) &&
+            op.areaIds.includes(id)
+        )
+      );
     const enemyOptions: BattleOption[] =
-      isContested(pilot, id) || ignoreFrontline
+      isContested(pilot, id) || ignoreFrontline || inAlliedOffensiveArea
         ? [{ kind: 'assault', allowed: true }]
         : [
             {

@@ -2,10 +2,12 @@ import { RotateCcw } from 'lucide-react';
 import {
   cloneSupplyBuffMultPct,
   cloneSupplyEconomyConfig,
+  cloneSupplyStackConfig,
   DEFAULT_SUPPLY_BUFF_MULT_PCT,
   DEFAULT_SUPPLY_ECONOMY_CONFIG,
   DEFAULT_SUPPLY_LOADOUT_SLOTS,
   DEFAULT_SUPPLY_SCAN_COUNT,
+  DEFAULT_SUPPLY_STACK_CONFIG,
   DEFAULT_SUPPLY_USES_PER_TURN,
   getEffectiveSupplyBattleLimit,
   MAX_SUPPLY_BUFF_MULT_PCT,
@@ -14,18 +16,21 @@ import {
   MAX_SUPPLY_MAX_USES_PER_BATTLE,
   MAX_SUPPLY_SCAN_COUNT,
   MAX_SUPPLY_SP_PRICE_MULT,
+  MAX_SUPPLY_STACK_CAP,
   MAX_SUPPLY_USES_PER_TURN,
   MIN_SUPPLY_LIMIT_MULT,
   MIN_SUPPLY_LOADOUT_SLOTS,
   MIN_SUPPLY_MAX_USES_PER_BATTLE,
   MIN_SUPPLY_SCAN_COUNT,
   MIN_SUPPLY_SP_PRICE_MULT,
+  MIN_SUPPLY_STACK_CAP,
   MIN_SUPPLY_USES_PER_TURN,
   sanitizeSupplyBuffMultPct,
   sanitizeSupplyEconomyConfig,
   sanitizeSupplyLimitMult,
   sanitizeSupplyLoadoutSlots,
   sanitizeSupplyScanCount,
+  sanitizeSupplyStackConfig,
   sanitizeSupplyUsesPerTurn,
 } from '../../engine/supplies';
 import { useI18n } from '../../i18n';
@@ -89,8 +94,9 @@ const BUFF_MULT_FIELDS = [
 ] as const satisfies readonly { key: keyof SupplyBuffMultPctConfig; labelKey: string }[];
 
 export function SupplyEconomyAdminBlock() {
-  const { t } = useI18n();
+  const { lang, t } = useI18n();
   const supplyEconomy = useGameStore((s) => s.adminConfig.supplyEconomy);
+  const supplyStack = useGameStore((s) => s.adminConfig.supplyStack);
   const supplyLoadoutSlots = useGameStore((s) => s.adminConfig.supplyLoadoutSlots);
   const supplyUsesPerTurn = useGameStore((s) => s.adminConfig.supplyUsesPerTurn);
   const supplyBuffMultPct = useGameStore((s) => s.adminConfig.supplyBuffMultPct);
@@ -98,6 +104,7 @@ export function SupplyEconomyAdminBlock() {
   const adminUpdateConfig = useGameStore((s) => s.adminUpdateConfig);
 
   const cfg = sanitizeSupplyEconomyConfig(supplyEconomy);
+  const stackCfg = sanitizeSupplyStackConfig(supplyStack);
   const loadoutSlots = sanitizeSupplyLoadoutSlots(supplyLoadoutSlots);
   const usesPerTurn = sanitizeSupplyUsesPerTurn(supplyUsesPerTurn);
   const buffMult = sanitizeSupplyBuffMultPct(supplyBuffMultPct);
@@ -157,6 +164,7 @@ export function SupplyEconomyAdminBlock() {
               supplyEconomy: cloneSupplyEconomyConfig(
                 DEFAULT_SUPPLY_ECONOMY_CONFIG
               ),
+              supplyStack: cloneSupplyStackConfig(DEFAULT_SUPPLY_STACK_CONFIG),
               supplyLoadoutSlots: DEFAULT_SUPPLY_LOADOUT_SLOTS,
               supplyUsesPerTurn: DEFAULT_SUPPLY_USES_PER_TURN,
               supplyBuffMultPct: cloneSupplyBuffMultPct(
@@ -327,6 +335,40 @@ export function SupplyEconomyAdminBlock() {
             className="text-[10px] text-emerald-300/90 font-mono-nums block"
           >
             {t('admin.supplyEconomy.scanCountEx', { x: scanCount })}
+          </span>
+        </label>
+
+        <label className="space-y-1 block">
+          <span className="text-[11px] text-slate-400 block">
+            {t('admin.supplyStackCap')}
+          </span>
+          <input
+            type="number"
+            data-testid="admin-supply-stack-cap"
+            min={MIN_SUPPLY_STACK_CAP}
+            max={MAX_SUPPLY_STACK_CAP}
+            step={1}
+            value={stackCfg.cap}
+            onChange={(e) => {
+              const v = Number(e.target.value);
+              if (Number.isFinite(v)) {
+                adminUpdateConfig({
+                  supplyStack: sanitizeSupplyStackConfig({ cap: v }),
+                });
+              }
+            }}
+            className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
+          />
+          <span className="text-[10px] text-slate-500 block">
+            {t('admin.supplyStackCapDesc')}
+          </span>
+          <span
+            data-testid="admin-supply-stack-cap-example"
+            className="text-[10px] text-emerald-300/90 font-mono-nums block"
+          >
+            {t('admin.supplyStackCapEx', {
+              x: stackCfg.cap.toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-US'),
+            })}
           </span>
         </label>
       </div>

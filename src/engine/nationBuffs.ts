@@ -7,6 +7,7 @@ import type {
   BaseTypesConfig,
   BattleKind,
   FactionNationBuffsState,
+  NationBuffEffectItem,
   NationBuffId,
   NationBuffsConfig,
   NationBuffsView,
@@ -16,6 +17,13 @@ import type {
   WorldNewsEntry,
 } from '../types/game';
 import { getEnemyNationName } from '../utils/battleDisplay';
+import {
+  buildPolicyEffectItems,
+  formatEffectDisplayLabel,
+  formatEffectDisplayValue,
+  getEffectDirection,
+  getEffectPolarity,
+} from './baseEffects';
 import { getBaseSiege } from './baseSiege';
 import { getSectorFaction } from './frontline';
 import {
@@ -1202,6 +1210,52 @@ function capEffectiveNegativePct(rawPct: number, floorPct: number): number {
   return Math.max(maxReduction, rawPct);
 }
 
+function normalizeValueToken(raw: string): string {
+  return raw
+    .trim()
+    .toLowerCase()
+    .replace(/,/g, '.')
+    .replace(/\s*(điểm|pts|ngày|d)$/i, '')
+    .trim();
+}
+
+export function filterExtraPolicyDownside(
+  downsideText: string | undefined,
+  effects: readonly NationBuffEffectItem[]
+): string | undefined {
+  if (!downsideText) return undefined;
+  const trimmed = downsideText.trim();
+  if (!trimmed) return undefined;
+
+  const effectTokens = new Set<string>();
+  for (const ef of effects) {
+    const norm = normalizeValueToken(ef.valueText);
+    if (norm) {
+      effectTokens.add(norm);
+      if (norm.startsWith('+')) {
+        effectTokens.add(norm.slice(1));
+      }
+    }
+  }
+
+  const clauses = trimmed
+    .split(/[;·]/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+
+  const extraClauses = clauses.filter((clause) => {
+    const matches = clause.match(/x\d+(?:[.,]\d+)?|[+-]?\d+(?:[.,]\d+)?%?/gi);
+    if (!matches || matches.length === 0) return true;
+    const allCovered = matches.every((m) =>
+      effectTokens.has(normalizeValueToken(m))
+    );
+    return !allCovered;
+  });
+
+  if (extraClauses.length === 0) return undefined;
+  return extraClauses.join('; ');
+}
+
 /**
  * ITEM 7 — Builds visible Nation Buffs & active BR-14 policy rows for BOTH factions (intel 0: always visible).
  */
@@ -1242,6 +1296,29 @@ export function getNationBuffView(
           lang === 'en'
             ? `Capital DEF +${defPct}% · Repair ${repairPct}% · Alertness ×${alertMult}%`
             : `DEF thủ đô +${defPct}% · Sửa ${repairPct}% · Cảnh giác ×${alertMult}%`;
+        const effects: NationBuffEffectItem[] = [
+          {
+            key: 'defPct',
+            label: lang === 'en' ? 'Capital DEF' : 'DEF thủ đô',
+            valueText: `${defPct >= 0 ? '+' : ''}${defPct}%`,
+            polarity: defPct > 0 ? 'good' : defPct < 0 ? 'bad' : 'neutral',
+            direction: defPct > 0 ? 'up' : defPct < 0 ? 'down' : 'flat',
+          },
+          {
+            key: 'repairTimePct',
+            label: lang === 'en' ? 'Repair time' : 'Thời gian sửa',
+            valueText: `${repairPct > 0 ? '+' : ''}${repairPct}%`,
+            polarity: getEffectPolarity('repairTimePct', repairPct),
+            direction: getEffectDirection('repairTimePct', repairPct),
+          },
+          {
+            key: 'rankMult_canh_giac',
+            label: lang === 'en' ? 'Vigilance rank mult' : 'Hệ số rank Cảnh giác',
+            valueText: formatEffectDisplayValue('rankMult_canh_giac', alertMult, lang),
+            polarity: getEffectPolarity('rankMult_canh_giac', alertMult),
+            direction: getEffectDirection('rankMult_canh_giac', alertMult),
+          },
+        ];
         rows.push({
           id: `buff:guard:${faction}`,
           kind: 'buff',
@@ -1249,6 +1326,7 @@ export function getNationBuffView(
           name: formatNationBuffDisplayName('guard', nationName, lang),
           rank,
           effectText,
+          effects,
         });
       }
 
@@ -1269,6 +1347,36 @@ export function getNationBuffView(
           lang === 'en'
             ? `Hire ${recPct}% · Repair ${repPct}% · Front aid +${fundPct}% · Backing +${htPct}%`
             : `Tuyển/thuê ${recPct}% · Sửa ${repPct}% · Tiền tuyến +${fundPct}% · Hậu thuẫn +${htPct}%`;
+        const effects: NationBuffEffectItem[] = [
+          {
+            key: 'recruitCostPct',
+            label: lang === 'en' ? 'Recruit/hire cost' : 'Phí tuyển/thuê',
+            valueText: `${recPct > 0 ? '+' : ''}${recPct}%`,
+            polarity: getEffectPolarity('recruitCostPct', recPct),
+            direction: getEffectDirection('recruitCostPct', recPct),
+          },
+          {
+            key: 'repairTimePct',
+            label: lang === 'en' ? 'Repair time' : 'Thời gian sửa',
+            valueText: `${repPct > 0 ? '+' : ''}${repPct}%`,
+            polarity: getEffectPolarity('repairTimePct', repPct),
+            direction: getEffectDirection('repairTimePct', repPct),
+          },
+          {
+            key: 'frontFundPct',
+            label: lang === 'en' ? 'Front aid' : 'Quỹ tiền tuyến',
+            valueText: `${fundPct >= 0 ? '+' : ''}${fundPct}%`,
+            polarity: fundPct > 0 ? 'good' : fundPct < 0 ? 'bad' : 'neutral',
+            direction: fundPct > 0 ? 'up' : fundPct < 0 ? 'down' : 'flat',
+          },
+          {
+            key: 'hauThuanGainPct',
+            label: lang === 'en' ? 'Backing gain' : 'Tăng Hậu thuẫn',
+            valueText: `${htPct >= 0 ? '+' : ''}${htPct}%`,
+            polarity: htPct > 0 ? 'good' : htPct < 0 ? 'bad' : 'neutral',
+            direction: htPct > 0 ? 'up' : htPct < 0 ? 'down' : 'flat',
+          },
+        ];
         rows.push({
           id: `buff:support:${faction}`,
           kind: 'buff',
@@ -1276,6 +1384,7 @@ export function getNationBuffView(
           name: formatNationBuffDisplayName('support', nationName, lang),
           rank,
           effectText,
+          effects,
         });
       }
 
@@ -1287,6 +1396,15 @@ export function getNationBuffView(
           lang === 'en'
             ? `Assault ATK +${atkPct}%`
             : `ATK khi tấn công +${atkPct}%`;
+        const effects: NationBuffEffectItem[] = [
+          {
+            key: 'atkPctAssault',
+            label: formatEffectDisplayLabel('atkPctAssault', lang),
+            valueText: `${atkPct >= 0 ? '+' : ''}${atkPct}%`,
+            polarity: getEffectPolarity('atkPctAssault', atkPct),
+            direction: getEffectDirection('atkPctAssault', atkPct),
+          },
+        ];
         rows.push({
           id: `buff:momentum:${faction}`,
           kind: 'buff',
@@ -1294,6 +1412,7 @@ export function getNationBuffView(
           name: formatNationBuffDisplayName('momentum', nationName, lang),
           rank,
           effectText,
+          effects,
         });
       }
 
@@ -1305,6 +1424,23 @@ export function getNationBuffView(
             lang === 'en'
               ? `Commander +${rev.cmdAtkPct}% ATK/+${rev.cmdHpPct}% HP/+${rev.cmdExpPct}% EXP · Side +${rev.sideAtkPct}%/+${rev.sideHpPct}%/+${rev.sideExpPct}%`
               : `Chỉ huy +${rev.cmdAtkPct}% ATK/+${rev.cmdHpPct}% HP/+${rev.cmdExpPct}% EXP · Phe ta +${rev.sideAtkPct}%/+${rev.sideHpPct}%/+${rev.sideExpPct}%`;
+          const revPairs: Array<{ key: string; label: string; val: number }> = [
+            { key: 'revengeCmdAtk', label: lang === 'en' ? 'Commander ATK' : 'Chỉ huy ATK', val: rev.cmdAtkPct },
+            { key: 'revengeCmdHp', label: lang === 'en' ? 'Commander HP' : 'Chỉ huy HP', val: rev.cmdHpPct },
+            { key: 'revengeCmdExp', label: lang === 'en' ? 'Commander EXP' : 'Chỉ huy EXP', val: rev.cmdExpPct },
+            { key: 'revengeSideAtk', label: lang === 'en' ? 'Side ATK' : 'Phe ta ATK', val: rev.sideAtkPct },
+            { key: 'revengeSideHp', label: lang === 'en' ? 'Side HP' : 'Phe ta HP', val: rev.sideHpPct },
+            { key: 'revengeSideExp', label: lang === 'en' ? 'Side EXP' : 'Phe ta EXP', val: rev.sideExpPct },
+          ];
+          const effects: NationBuffEffectItem[] = revPairs
+            .filter((p) => p.val !== 0)
+            .map((p) => ({
+              key: p.key,
+              label: p.label,
+              valueText: `${p.val > 0 ? '+' : ''}${p.val}%`,
+              polarity: p.val > 0 ? 'good' : 'bad',
+              direction: p.val > 0 ? 'up' : 'down',
+            }));
           rows.push({
             id: 'buff:revenge:allied',
             kind: 'buff',
@@ -1312,6 +1448,7 @@ export function getNationBuffView(
             name: formatNationBuffDisplayName('revenge', nationName, lang),
             rank: rev.rank,
             effectText,
+            effects,
           });
         }
       }
@@ -1332,6 +1469,8 @@ export function getNationBuffView(
       const desc =
         [...effectParts, ...(downside ? [downside] : [])].join(' · ') ||
         (lang === 'en' ? entry.def.nameEn : entry.def.nameVi);
+      const effects = buildPolicyEffectItems(entry.def.effects ?? [], lang);
+      const extraNote = filterExtraPolicyDownside(downside, effects);
       rows.push({
         id: `policy:${entry.def.id}:${faction}`,
         kind: 'policy',
@@ -1339,6 +1478,8 @@ export function getNationBuffView(
         name: formatPolicyDisplayName(entry.def, nationName, lang),
         rank: 0,
         effectText: desc,
+        effects,
+        ...(extraNote ? { extraNote } : {}),
       });
     }
 

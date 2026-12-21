@@ -1,0 +1,12 @@
+# TASK AUTO-BUILD-1a Report
+Items done: STEP A, STEP 0, ITEM 1 (crews), ITEM 2 (core no-slot), ITEM 3 (upgrades keep effects), ITEM 4 (auto-mission ceiling trim), ITEM 5 (capital upkeep-gated recruiting), 5 tests.
+Files changed (engine/types/i18n): src/types/game.ts, src/engine/baseLifeConfig.ts, src/engine/baseBuildingsEngine.ts, src/engine/baseLife.ts, src/engine/baseEconomy.ts, src/engine/autoMissions.ts, src/engine/chiVien.ts, src/engine/baseClashes.ts, src/engine/baseSiege.ts, src/engine/combatInit.ts, src/engine/travel.ts, src/engine/migration.ts, src/engine/enemyBaseIntel.ts, src/i18n/vi.ts, src/i18n/en.ts.
+Files changed (UI/tests/docs): src/components/base/BaseBuildingsTab.tsx, src/components/base/BaseOverviewTab.tsx, src/components/base/BaseScreen.tsx, src/components/base/BaseForcesTab.tsx, src/components/command/BaseInfoDialog.tsx, src/components/command/fleetUiHelpers.ts, src/components/command/CommandBasesTab.tsx, src/engine/__tests__/autoBuild1a.test.ts, docs/CODEMAP.md.
+Tests & checks: 4 passed (21/21 tests: autoBuild1a, capitalScale1a, autoMissionsBr12, foeEcon1); npx tsc --noEmit passed (0 errors); life6.test.ts has 2 pre-existing unrelated assertions (not refactored).
+Rule 1 (Crews): src/engine/baseLifeConfig.ts (DEFAULT_BASE_LIFE_BUILDINGS_CREWS, sanitizeBuildingsCrewsConfig), src/engine/baseBuildingsEngine.ts (getBaseBuildCrews, canBuild 'crews_busy', startBaseBuild buildDays), src/engine/baseLife.ts (sanitizeBuildingStates), src/components/base/BaseBuildingsTab.tsx (mapBuildingReason).
+Rule 2 (No-slot core): src/engine/baseBuildingsEngine.ts (NO_SLOT_BUILDING_IDS, getUsedBuildSlots, canBuild), BaseBuildingsTab.tsx / BaseOverviewTab.tsx / BaseScreen.tsx.
+Rule 3 (Upgrade keeps effects): level > 0 in toCompletedBuildingInputs (baseBuildingsEngine.ts, baseEconomy.ts, autoMissions.ts, chiVien.ts, baseClashes.ts, baseLife.ts, baseSiege.ts, combatInit.ts, travel.ts, migration.ts, enemyBaseIntel.ts) + 6 UI effect readers.
+Rule 4 (Auto-mission ceiling): src/engine/autoMissions.ts (computeCommittedGroupsForAuto trims committedGroups in fill order <= getEffectiveBattleCeiling before startAutoMissionRun reserves GEAR).
+Rule 5 (Capital upkeep gate): src/engine/baseEconomy.ts (computeBaseMonthlyCrShare, canAutoRecruitAboveBasicCap, tryAutoRefillBaseGarrison, applyMonthlyEnemyEconomy) + src/engine/baseLife.ts (runLifeUpdate).
+Save version: stays 16 (optional BaseLifeBuildingState.buildDays preserved in sanitizeBuildingStates).
+NOT checked in a real browser

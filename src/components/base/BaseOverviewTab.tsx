@@ -21,6 +21,7 @@ import {
   sanitizeBaseAutoOrders,
 } from '../../engine/autoMissions';
 import { getBaseBuffView } from '../../engine/baseBuffs';
+import { getUsedBuildSlots } from '../../engine/baseBuildingsEngine';
 import {
   computeBaseLifeMonthlyCredits,
   getBaseGarrisonCap,
@@ -85,7 +86,7 @@ export function computeProjectedDailyPopGrowthPct(
   underAttack: boolean = false
 ): { maxPop: number; dailyPct: number } {
   const completedBuildings = life.buildings
-    .filter((b) => (b.doneDay === null || b.doneDay === undefined) && b.level > 0)
+    .filter((b) => b.level > 0)
     .map((b) => ({ id: b.id, level: b.level, prebuilt: b.prebuilt }));
 
   const mods = getBaseModifiers(
@@ -679,35 +680,42 @@ export function BaseLocationAndStatusContent({
 
   // Summary line 3: Buildings
   const totalBuildSlots = getBaseBuildSlots(life, sector.baseType, baseLifeCfg);
-  const usedBuildSlots = life.buildings.filter(
-    (b) => b.level > 0 || (b.doneDay !== null && b.doneDay !== undefined)
-  ).length;
+  const usedBuildSlots = getUsedBuildSlots(life);
   const buildingCatalog =
     baseLifeCfg.buildings.catalog.length > 0
       ? baseLifeCfg.buildings.catalog
       : DEFAULT_BASE_BUILDINGS;
   const buildingCatalogMap = new Map(buildingCatalog.map((d) => [d.id, d]));
-  const inProgressBuilding = life.buildings.find(
-    (b) => b.doneDay !== null && b.doneDay !== undefined
-  );
-  const buildingStatusDetail = inProgressBuilding
-    ? (() => {
-        const def = buildingCatalogMap.get(inProgressBuilding.id);
-        const bName = def
-          ? lang === 'en'
-            ? def.nameEn
-            : def.nameVi
-          : inProgressBuilding.id;
-        const remDays = Math.max(
-          0,
-          (inProgressBuilding.doneDay ?? rawWorldDay) - rawWorldDay
-        );
-        return t('baseScreen.overview.summaryBuildingActive', {
-          name: bName,
-          duration: formatWorldDuration(remDays, lang),
-        });
-      })()
-    : t('baseScreen.overview.summaryBuildingNone');
+  const inProgressBuildings = life.buildings
+    .filter((b) => b.doneDay !== null && b.doneDay !== undefined)
+    .sort((a, b) => (a.doneDay ?? 0) - (b.doneDay ?? 0));
+  const buildingStatusDetail =
+    inProgressBuildings.length > 0
+      ? (() => {
+          const earliest = inProgressBuildings[0];
+          const def = buildingCatalogMap.get(earliest.id);
+          const bName = def
+            ? lang === 'en'
+              ? def.nameEn
+              : def.nameVi
+            : earliest.id;
+          const remDays = Math.max(
+            0,
+            (earliest.doneDay ?? rawWorldDay) - rawWorldDay
+          );
+          const duration = formatWorldDuration(remDays, lang);
+          return inProgressBuildings.length > 1
+            ? t('baseScreen.buildings.multiRunningDuration', {
+                count: inProgressBuildings.length,
+                name: bName,
+                duration,
+              })
+            : t('baseScreen.overview.summaryBuildingActive', {
+                name: bName,
+                duration,
+              });
+        })()
+      : t('baseScreen.overview.summaryBuildingNone');
   const summaryBuildingsText = t('baseScreen.overview.summaryBuildings', {
     used: usedBuildSlots.toLocaleString(locale),
     total: totalBuildSlots.toLocaleString(locale),

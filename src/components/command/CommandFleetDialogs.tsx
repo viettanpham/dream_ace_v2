@@ -9,6 +9,7 @@ import {
   changeFlagship,
   createFleet,
   fleetTotalGear,
+  getNationalFleets,
   moveGear,
   orderMove,
   renameFleet,
@@ -347,7 +348,7 @@ export function TransferGearDialog({
   const reserve = pilot.fleets?.reserve?.ally ?? 0;
   const stationaryFleets = useMemo(
     () =>
-      (pilot.fleets?.ally ?? []).filter(
+      getNationalFleets(pilot.fleets?.ally).filter(
         (f) => f.status !== 'moving' && f.status !== 'in_battle'
       ),
     [pilot.fleets?.ally]
@@ -1014,7 +1015,7 @@ export function AssignAdmiralToFleetDialog({
   onClose: () => void;
 }) {
   const { t } = useI18n();
-  const fleets = pilot.fleets?.ally ?? [];
+  const fleets = getNationalFleets(pilot.fleets?.ally);
   const [fleetId, setFleetId] = useState(fleets[0]?.id ?? '');
 
   const handleConfirm = () => {

@@ -103,6 +103,7 @@ const DEFAULT_INTEL_FEATURE_BY_KEY = new Map<
 const NATION_INBOX_KINDS: readonly NationInboxKind[] = [
   'subsidy',
   'council_policy',
+  'council_op',
 ];
 
 const NATION_INBOX_ACTION_KEYS: readonly NationInboxActionKey[] = [
@@ -210,6 +211,7 @@ export const DEFAULT_NATION_CONFIG: NationConfig = {
     deadlineDaysByKind: {
       subsidy: 3,
       council_policy: 3,
+      council_op: 3,
     },
     riskByAction: {
       subsidy_over_cap: 'safe',

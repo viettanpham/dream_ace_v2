@@ -21,6 +21,7 @@ import {
   MECH_CLASSES,
   STAT_KEYS,
 } from '../data/classes';
+import { getCatalogRow } from '../data/iconCatalog';
 import {
   sumGearEquipmentStats,
   sumGearSpecialTraits,
@@ -48,7 +49,7 @@ import {
 } from '../i18n';
 import type { TranslationKey } from '../i18n/en';
 import { useGameStore } from '../store/useGameStore';
-import type { StatBlock, StatKey } from '../types/game';
+import type { IconCatalogModRow, StatBlock, StatKey } from '../types/game';
 import { soundFx } from '../utils/sound';
 import { BottomSheet } from './BottomSheet';
 import { FighterSvg } from './FighterSvg';
@@ -117,6 +118,66 @@ function useIsPhoneViewport(): boolean {
   return isPhone;
 }
 
+interface DerivedStatRowItem {
+  key: string;
+  label: string;
+  cur: number;
+  prev: number;
+  suffix?: string;
+  color: string;
+  iconId?: string;
+  title?: string;
+  testId?: string;
+}
+
+function formatDerivedValue(val: number, suffix?: string): string {
+  const num = Number.isInteger(val) ? val : Number(val.toFixed(2));
+  return `${num.toLocaleString()}${suffix ?? ''}`;
+}
+
+function DerivedStatIcon({
+  iconId,
+  mods,
+}: {
+  iconId?: string;
+  mods?: readonly IconCatalogModRow[] | null;
+}) {
+  if (!iconId) return null;
+  const row = getCatalogRow(iconId, mods) ?? null;
+  if (!row) return null;
+  if (Array.isArray(row.layers) && row.layers.length > 0) {
+    return (
+      <span
+        className="relative inline-flex items-center justify-center w-4 h-4 shrink-0"
+        aria-hidden="true"
+      >
+        {row.layers.map((layer, idx) => (
+          <span
+            key={`${row.id}-layer-${idx}`}
+            className="material-symbols-outlined absolute inset-0 flex items-center justify-center leading-none select-none"
+            style={{
+              fontSize: '16px',
+              color: layer.color,
+              opacity: layer.opacity ?? 1,
+            }}
+          >
+            {layer.symbol}
+          </span>
+        ))}
+      </span>
+    );
+  }
+  return (
+    <span
+      className="material-symbols-outlined w-4 h-4 inline-flex items-center justify-center leading-none select-none shrink-0"
+      style={{ fontSize: '16px', color: row.color }}
+      aria-hidden="true"
+    >
+      {row.symbol}
+    </span>
+  );
+}
+
 export function GarageView() {
   const { lang, t } = useI18n();
   const isPhone = useIsPhoneViewport();
@@ -131,6 +192,16 @@ export function GarageView() {
   const [showStatDetails, setShowStatDetails] = useState(false);
   const [expandedStatKey, setExpandedStatKey] = useState<StatKey | null>(null);
   const [sheetStatKey, setSheetStatKey] = useState<StatKey | null>(null);
+  const [derivedOpen, setDerivedOpen] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 640 : true
+  );
+  const derivedUserToggledRef = useRef(false);
+
+  useEffect(() => {
+    if (!derivedUserToggledRef.current) {
+      setDerivedOpen(!isPhone);
+    }
+  }, [isPhone]);
 
   const activeGear = pilot.gears[pilot.activeGearId];
   const activeClass = MECH_CLASSES[activeGear.classId];
@@ -411,72 +482,214 @@ export function GarageView() {
   const curAcc = currentDerived.accuracyPct ?? 0;
   const prevAcc = previewDerived.accuracyPct ?? 0;
 
-  const derivedCards: Array<{
-    key: string;
-    label: string;
-    cur: number;
-    prev: number;
-    suffix?: string;
-    color: string;
-    title?: string;
+  const passiveGroupRows: DerivedStatRowItem[] = (
+    [
+      {
+        key: 'healPowerPct',
+        label: t('derived.healPower'),
+        cur: currentDerived.healPowerPct ?? 0,
+        prev: previewDerived.healPowerPct ?? 0,
+        suffix: '%',
+        color: 'text-emerald-300',
+        iconId: 'BF21',
+      },
+      {
+        key: 'hpRegenPctAdd',
+        label: t('derived.hpRegenPctAdd'),
+        cur: currentDerived.hpRegenPctAdd ?? 0,
+        prev: previewDerived.hpRegenPctAdd ?? 0,
+        suffix: '%',
+        color: 'text-emerald-300',
+        iconId: 'BF09',
+      },
+      {
+        key: 'shieldPowerPct',
+        label: t('derived.shieldPower'),
+        cur: currentDerived.shieldPowerPct ?? 0,
+        prev: previewDerived.shieldPowerPct ?? 0,
+        suffix: '%',
+        color: 'text-sky-300',
+        iconId: 'BF22',
+      },
+      {
+        key: 'shieldRegenPctAdd',
+        label: t('derived.shieldRegenPctAdd'),
+        cur: currentDerived.shieldRegenPctAdd ?? 0,
+        prev: previewDerived.shieldRegenPctAdd ?? 0,
+        suffix: '%',
+        color: 'text-sky-300',
+        iconId: 'BF10',
+      },
+      {
+        key: 'executeDmgPct',
+        label: t('derived.executeDmg'),
+        cur: currentDerived.executeDmgPct ?? 0,
+        prev: previewDerived.executeDmgPct ?? 0,
+        suffix: '%',
+        color: 'text-rose-300',
+      },
+      {
+        key: 'lastStandDefPct',
+        label: t('derived.lastStandDef'),
+        cur: currentDerived.lastStandDefPct ?? 0,
+        prev: previewDerived.lastStandDefPct ?? 0,
+        suffix: '%',
+        color: 'text-amber-300',
+      },
+      {
+        key: 'overhealToShieldPct',
+        label: t('derived.overhealToShield'),
+        cur: currentDerived.overhealToShieldPct ?? 0,
+        prev: previewDerived.overhealToShieldPct ?? 0,
+        suffix: '%',
+        color: 'text-cyan-300',
+      },
+      {
+        key: 'passiveSkillDmgPct',
+        label: t('derived.passiveSkillDmg'),
+        cur: Number(((currentDerived.passiveSkillDmgPct ?? 0) * 100).toFixed(2)),
+        prev: Number(((previewDerived.passiveSkillDmgPct ?? 0) * 100).toFixed(2)),
+        suffix: '%',
+        color: 'text-purple-300',
+      },
+    ] as DerivedStatRowItem[]
+  ).filter((row) => row.cur !== 0 || row.prev !== 0);
+
+  const derivedGroups: Array<{
+    key: 'survival' | 'offense' | 'energySpeed' | 'passive';
+    title: string;
+    rows: DerivedStatRowItem[];
   }> = [
     {
-      key: 'hp',
-      label: t('derived.maxHp'),
-      cur: currentDerived.maxHp,
-      prev: previewDerived.maxHp,
-      color: 'text-emerald-400',
+      key: 'survival',
+      title: t('derived.group.survival'),
+      rows: [
+        {
+          key: 'hp',
+          label: t('derived.maxHp'),
+          cur: currentDerived.maxHp,
+          prev: previewDerived.maxHp,
+          color: 'text-emerald-400',
+          iconId: 'SS01',
+        },
+        {
+          key: 'shield',
+          label: t('derived.maxShield'),
+          cur: currentDerived.maxShield,
+          prev: previewDerived.maxShield,
+          color: 'text-sky-400',
+          iconId: 'BS05',
+        },
+        {
+          key: 'dodge',
+          label: t('derived.dodge'),
+          cur: currentDerived.dodgeChance,
+          prev: previewDerived.dodgeChance,
+          suffix: '%',
+          color: 'text-teal-300',
+          iconId: 'BS06',
+        },
+      ],
     },
     {
-      key: 'shield',
-      label: t('derived.maxShield'),
-      cur: currentDerived.maxShield,
-      prev: previewDerived.maxShield,
-      color: 'text-sky-400',
+      key: 'offense',
+      title: t('derived.group.offense'),
+      rows: [
+        {
+          key: 'crit',
+          label: t('derived.crit'),
+          cur: currentDerived.critChance,
+          prev: previewDerived.critChance,
+          suffix: '%',
+          color: 'text-amber-300',
+          iconId: 'SS04',
+        },
+        {
+          key: 'critDamagePct',
+          label: t('derived.critDamage'),
+          cur: currentDerived.critDamagePct ?? 0,
+          prev: previewDerived.critDamagePct ?? 0,
+          suffix: '%',
+          color: 'text-rose-300',
+          iconId: 'SS05',
+        },
+        {
+          key: 'accuracy',
+          label: t('derived.accuracy'),
+          cur: curAcc,
+          prev: prevAcc,
+          suffix: '%',
+          color: 'text-sky-300',
+          iconId: 'SS07',
+          title: t('derived.accuracyHint', { val: prevAcc }),
+          testId: 'garage-derived-accuracy',
+        },
+        {
+          key: 'armorPiercePct',
+          label: t('derived.armorPierce'),
+          cur: currentDerived.armorPiercePct ?? 0,
+          prev: previewDerived.armorPiercePct ?? 0,
+          suffix: '%',
+          color: 'text-amber-300',
+          iconId: 'SS12',
+        },
+        {
+          key: 'skillPower',
+          label: t('derived.skillPower'),
+          cur: currentDerived.skillPower ?? 0,
+          prev: previewDerived.skillPower ?? 0,
+          color: 'text-purple-300',
+        },
+        {
+          key: 'splashPct',
+          label: t('derived.splash'),
+          cur: currentDerived.splashPct ?? 0,
+          prev: previewDerived.splashPct ?? 0,
+          suffix: '%',
+          color: 'text-orange-300',
+        },
+      ],
     },
     {
-      key: 'sp',
-      label: t('derived.maxSp'),
-      cur: currentDerived.maxSp,
-      prev: previewDerived.maxSp,
-      color: 'text-amber-400',
+      key: 'energySpeed',
+      title: t('derived.group.energySpeed'),
+      rows: [
+        {
+          key: 'sp',
+          label: t('derived.maxSp'),
+          cur: currentDerived.maxSp,
+          prev: previewDerived.maxSp,
+          color: 'text-amber-400',
+          iconId: 'SS02',
+        },
+        {
+          key: 'spRegenPerTurn',
+          label: t('derived.spRegenPerTurn'),
+          cur: currentDerived.spRegenPerTurn ?? 0,
+          prev: previewDerived.spRegenPerTurn ?? 0,
+          color: 'text-emerald-300',
+          iconId: 'BF11',
+        },
+        {
+          key: 'speed',
+          label: t('derived.speed'),
+          cur: currentDerived.speed,
+          prev: previewDerived.speed,
+          color: 'text-slate-100',
+          iconId: 'SS03',
+        },
+      ],
     },
-    {
-      key: 'speed',
-      label: t('derived.speed'),
-      cur: currentDerived.speed,
-      prev: previewDerived.speed,
-      color: 'text-slate-100',
-    },
-    {
-      key: 'dodge',
-      label: t('derived.dodge'),
-      cur: currentDerived.dodgeChance,
-      prev: previewDerived.dodgeChance,
-      suffix: '%',
-      color: 'text-slate-200',
-    },
-    {
-      key: 'crit',
-      label: t('derived.crit'),
-      cur: currentDerived.critChance,
-      prev: previewDerived.critChance,
-      suffix: '%',
-      color: 'text-slate-200',
-    },
+    ...(passiveGroupRows.length > 0
+      ? [
+          {
+            key: 'passive' as const,
+            title: t('derived.group.passive'),
+            rows: passiveGroupRows,
+          },
+        ]
+      : []),
   ];
-
-  if (curAcc > 0 || prevAcc > 0) {
-    derivedCards.push({
-      key: 'accuracy',
-      label: t('derived.accuracy'),
-      cur: curAcc,
-      prev: prevAcc,
-      suffix: '%',
-      color: 'text-teal-300',
-      title: t('derived.accuracyHint', { val: prevAcc }),
-    });
-  }
 
   const sheetEntry = sheetStatKey ? statBreakdown[sheetStatKey] : null;
 
@@ -976,54 +1189,93 @@ export function GarageView() {
           </div>
 
           {/* Derived Combat Telemetry Preview + Commit/Respec */}
-          <div className="xl:col-span-5 space-y-4">
-            <div className="flex items-center justify-between text-xs">
+          <div className="xl:col-span-5 space-y-3 min-w-0">
+            <button
+              type="button"
+              data-testid="garage-derived-toggle"
+              aria-expanded={derivedOpen}
+              onClick={() => {
+                derivedUserToggledRef.current = true;
+                setDerivedOpen((v) => !v);
+              }}
+              className="w-full flex items-center justify-between gap-2 text-xs text-left cursor-pointer"
+            >
               <span className="font-semibold text-slate-300">
                 {t('hangar.derivedTitle')}
               </span>
-              {pendingTotal > 0 && (
-                <span className="text-emerald-400 font-medium">
-                  {t('hangar.livePreview')}
-                </span>
-              )}
-            </div>
+              <span className="inline-flex items-center gap-1.5 shrink-0">
+                {pendingTotal > 0 && (
+                  <span className="text-emerald-400 font-medium">
+                    {t('hangar.livePreview')}
+                  </span>
+                )}
+                {derivedOpen ? (
+                  <ChevronUp className="w-3.5 h-3.5 text-amber-400" aria-hidden="true" />
+                ) : (
+                  <ChevronDown className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
+                )}
+              </span>
+            </button>
 
-            <div className="grid grid-cols-2 gap-2">
-              {derivedCards.map((m) => {
-                const diff = m.prev - m.cur;
-                return (
+            {derivedOpen && (
+              <div data-testid="garage-derived-panel" className="space-y-2.5 min-w-0">
+                {derivedGroups.map((group) => (
                   <div
-                    key={m.key}
-                    data-testid={
-                      m.key === 'accuracy' ? 'garage-derived-accuracy' : undefined
-                    }
-                    title={m.title}
-                    className="rounded border border-slate-800/90 bg-[#080C14] px-3 py-2"
+                    key={group.key}
+                    data-testid={`garage-derived-group-${group.key}`}
+                    className="space-y-1 min-w-0"
                   >
-                    <div className="text-[11px] text-slate-400">{m.label}</div>
-                    <div className="mt-0.5 font-mono-nums text-base font-bold flex items-baseline gap-1.5">
-                      <span className={diff > 0 ? 'text-emerald-400' : m.color}>
-                        {m.prev}
-                        {m.suffix ?? ''}
-                      </span>
-                      {diff > 0 && (
-                        <span className="text-xs text-emerald-400">+{diff}</span>
-                      )}
+                    <div className="text-[11px] font-semibold text-slate-400">
+                      {group.title}
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 min-w-0">
+                      {group.rows.map((m) => {
+                        const diff = Number((m.prev - m.cur).toFixed(2));
+                        return (
+                          <div
+                            key={m.key}
+                            data-testid={m.testId ?? `garage-derived-row-${m.key}`}
+                            title={m.title}
+                            className="min-w-0 flex items-center justify-between gap-1.5 rounded border border-slate-800/90 bg-[#080C14] px-2 py-1"
+                          >
+                            <span className="min-w-0 flex items-center gap-1">
+                              <DerivedStatIcon
+                                iconId={m.iconId}
+                                mods={adminConfig.iconCatalogMods}
+                              />
+                              <span className="text-[11px] text-slate-300 truncate">
+                                {m.label}
+                              </span>
+                            </span>
+                            <span className="font-mono-nums text-xs font-bold shrink-0 text-right inline-flex items-baseline gap-1">
+                              <span className={diff > 0 ? 'text-emerald-400' : m.color}>
+                                {formatDerivedValue(m.prev, m.suffix)}
+                              </span>
+                              {diff > 0 && (
+                                <span className="text-[10px] text-emerald-400">
+                                  +{formatDerivedValue(diff)}
+                                </span>
+                              )}
+                            </span>
+                          </div>
+                        );
+                      })}
                     </div>
                   </div>
-                );
-              })}
-            </div>
-            {equipTraits.detectStealth && (
-              <div>
-                <span
-                  data-testid="garage-stealth-detect-chip"
-                  title={t('derived.detectStealthHint')}
-                  className="inline-flex items-center gap-1 rounded border border-teal-500/40 bg-teal-500/10 px-2 py-0.5 text-[11px] font-medium text-teal-300"
-                >
-                  <Radar className="w-3 h-3 shrink-0" />
-                  <span>{t('derived.detectStealth')}</span>
-                </span>
+                ))}
+
+                {equipTraits.detectStealth && (
+                  <div>
+                    <span
+                      data-testid="garage-stealth-detect-chip"
+                      title={t('derived.detectStealthHint')}
+                      className="inline-flex items-center gap-1 rounded border border-teal-500/40 bg-teal-500/10 px-2 py-0.5 text-[11px] font-medium text-teal-300"
+                    >
+                      <Radar className="w-3 h-3 shrink-0" />
+                      <span>{t('derived.detectStealth')}</span>
+                    </span>
+                  </div>
+                )}
               </div>
             )}
 

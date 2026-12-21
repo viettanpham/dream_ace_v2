@@ -10,6 +10,7 @@ import {
   getCapitalPoolView,
   getCapitalSectorIdForFaction,
   getEligibleFleetsForSector,
+  getNationalFleets,
   markFleetsInBattle,
   orderMove,
   renameFleet,
@@ -61,15 +62,16 @@ describe('BR-18a: VSS regular fleets', () => {
     expect(allyCapital).toBeTruthy();
     expect(enemyCapital).toBeTruthy();
 
-    expect(pilot.fleets?.ally).toHaveLength(10);
+    const allyNational = getNationalFleets(pilot.fleets?.ally);
+    expect(allyNational).toHaveLength(10);
     expect(pilot.fleets?.enemy).toHaveLength(10);
 
-    const allyNames = new Set(pilot.fleets!.ally.map((f) => f.name));
+    const allyNames = new Set(allyNational.map((f) => f.name));
     const enemyNames = new Set(pilot.fleets!.enemy.map((f) => f.name));
     expect(allyNames.size).toBe(10);
     expect(enemyNames.size).toBe(10);
 
-    for (const f of pilot.fleets!.ally) {
+    for (const f of allyNational) {
       expect(f.pool.ready).toBe(20);
       expect(f.status).toBe('capital');
       expect(f.locationId).toBe(allyCapital);
@@ -114,7 +116,13 @@ describe('BR-18a: VSS regular fleets', () => {
 
   it('(b) orderMove 3 hops -> moving, eta +9 days (battleship +3 more), arrives at_base with role', () => {
     const fresh = createFreshCampaignState('Commander', 'striker', makeSeededRng(7));
-    const admin = fresh.adminConfig;
+    const admin = {
+      ...fresh.adminConfig,
+      fleets: {
+        ...fresh.adminConfig.fleets!,
+        speedMult: { base: 1, national: 1, commander: 1 },
+      },
+    };
     const allyCapital = getCapitalSectorIdForFaction(fresh.pilot, 'ally')!;
     const path = findThreeHopPathFrom(allyCapital);
     const targetSectorId = path[3];

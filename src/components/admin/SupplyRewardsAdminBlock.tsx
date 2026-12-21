@@ -6,7 +6,6 @@ import {
   getPilotMaxGearLevel,
   sanitizeSupplyRewardsConfig,
   SUPPLY_REWARDS_MAX_CHANCE,
-  SUPPLY_REWARDS_MAX_QTY,
   SUPPLY_REWARDS_MAX_TIER,
   SUPPLY_REWARDS_MAX_TYPES,
   SUPPLY_REWARDS_MIN_CHANCE,
@@ -15,6 +14,7 @@ import {
   SUPPLY_REWARDS_MIN_TYPES,
   type SupplyRewardSource,
 } from '../../engine/supplyRewards';
+import { getSupplyStackCap } from '../../engine/supplies';
 import { useI18n } from '../../i18n';
 import { useGameStore } from '../../store/useGameStore';
 import type { AdminConfig, SupplyRewardsConfig } from '../../types/game';
@@ -35,7 +35,8 @@ export function SupplyRewardsAdminBlock({
 }: SupplyRewardsAdminBlockProps) {
   const { t } = useI18n();
   const maxGearLevel = useGameStore((s) => getPilotMaxGearLevel(s.pilot));
-  const cfg = sanitizeSupplyRewardsConfig(adminConfig.supplyRewards);
+  const supplyStackCap = getSupplyStackCap(adminConfig);
+  const cfg = sanitizeSupplyRewardsConfig(adminConfig.supplyRewards, supplyStackCap);
   const eligibleCount = getEligibleSupplyTemplates(
     maxGearLevel,
     cfg.minTier,
@@ -44,7 +45,7 @@ export function SupplyRewardsAdminBlock({
 
   const commit = (next: SupplyRewardsConfig) => {
     adminUpdateConfig({
-      supplyRewards: sanitizeSupplyRewardsConfig(next),
+      supplyRewards: sanitizeSupplyRewardsConfig(next, supplyStackCap),
     });
   };
 
@@ -234,7 +235,7 @@ export function SupplyRewardsAdminBlock({
                   type="number"
                   data-testid={`admin-supply-rewards-${key}-qty-min`}
                   min={SUPPLY_REWARDS_MIN_QTY}
-                  max={SUPPLY_REWARDS_MAX_QTY}
+                  max={supplyStackCap}
                   value={src.qtyMin}
                   onChange={(e) => updateSource(key, 'qtyMin', e.target.value)}
                   className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
@@ -252,7 +253,7 @@ export function SupplyRewardsAdminBlock({
                   type="number"
                   data-testid={`admin-supply-rewards-${key}-qty-max`}
                   min={SUPPLY_REWARDS_MIN_QTY}
-                  max={SUPPLY_REWARDS_MAX_QTY}
+                  max={supplyStackCap}
                   value={src.qtyMax}
                   onChange={(e) => updateSource(key, 'qtyMax', e.target.value)}
                   className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
@@ -330,7 +331,7 @@ export function SupplyRewardsAdminBlock({
               type="number"
               data-testid="admin-supply-rewards-crate-qty-min"
               min={SUPPLY_REWARDS_MIN_QTY}
-              max={SUPPLY_REWARDS_MAX_QTY}
+              max={supplyStackCap}
               value={cfg.crate.qtyMin}
               onChange={(e) => updateCrate('qtyMin', e.target.value)}
               className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"
@@ -351,7 +352,7 @@ export function SupplyRewardsAdminBlock({
               type="number"
               data-testid="admin-supply-rewards-crate-qty-max"
               min={SUPPLY_REWARDS_MIN_QTY}
-              max={SUPPLY_REWARDS_MAX_QTY}
+              max={supplyStackCap}
               value={cfg.crate.qtyMax}
               onChange={(e) => updateCrate('qtyMax', e.target.value)}
               className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums"

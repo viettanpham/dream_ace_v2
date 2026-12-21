@@ -1,5 +1,6 @@
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { Fragment, useMemo, useState } from 'react';
+import { WalletPayBox } from '../common/WalletPayBox';
 import { getRosterById } from '../../data/characterRoster';
 import { formatEffectRow } from '../../engine/baseEffects';
 import { getSecurityBand } from '../../engine/baseLife';
@@ -642,6 +643,12 @@ export function CommandInboxTab({
                   const selectedPayer: ManagerActionPayer = viewerIsCommander
                     ? payerById[item.id] ?? 'nation'
                     : 'nation';
+                  const commanderShort =
+                    selectedPayer === 'commander' &&
+                    typeof item.amount === 'number' &&
+                    Number.isFinite(item.amount) &&
+                    item.amount > 0 &&
+                    Math.round(pilot.credits ?? 0) < Math.round(item.amount);
                   const chosenSourceLabel = t(
                     `command.inbox.payer.${selectedPayer}` as TranslationKey
                   );
@@ -680,7 +687,13 @@ export function CommandInboxTab({
                           )}
                         </select>
                       </div>
-
+                      {selectedPayer === 'commander' && (
+                        <WalletPayBox
+                          balance={pilot.credits ?? 0}
+                          cost={item.amount}
+                          testId={`inbox-wallet-pay-${item.id}`}
+                        />
+                      )}
                       <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                         <button
                           type="button"
@@ -693,8 +706,13 @@ export function CommandInboxTab({
                         <button
                           type="button"
                           data-testid={`inbox-btn-approve-${item.id}`}
+                          disabled={commanderShort}
                           onClick={() => handleDecision(item, 'approve')}
-                          className="min-h-[44px] md:min-h-[34px] px-3 py-1 rounded border border-emerald-500/60 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 text-xs font-semibold cursor-pointer whitespace-nowrap"
+                          className={`min-h-[44px] md:min-h-[34px] px-3 py-1 rounded border text-xs font-semibold whitespace-nowrap ${
+                            commanderShort
+                              ? 'border-slate-700 bg-slate-900 text-slate-500 cursor-not-allowed'
+                              : 'border-emerald-500/60 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 cursor-pointer'
+                          }`}
                         >
                           {t('command.inbox.btnApprove')}
                         </button>

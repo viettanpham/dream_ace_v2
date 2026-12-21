@@ -1,0 +1,13 @@
+# TASK MAP-FORCES-1 Progress
+
+- [x] STEP A & ITEM 0 (read-only audit):
+  - (1) Node drawing & current badges: `MapView.tsx` (~L3615-4048) renders each visible sector with `getBaseMapStatusBadges` (`mapStatusBadges.ts`: pirate, contested, underAttack, notAdjacent), contested ring (`map-node-contested-ring-*`), underAttack halo, `map-node-pirate-*` skull, name at `pos.y+39`, contested chip at `pos.y+50`, squad text at `pos.y+52/66`.
+  - (2) Base force numbers: `BaseLifeState` (`types/game.ts:507`) has `garrison`, `support` (orbital group), `localSquad?`, `patrolSquad?` (`{ ready, damagedUntil, restUntil }`) and `secMonth`; active missions come from `pilot.autoRuns` (`AutoMissionRun`: `faction === 'allied'`, `kind: 'patrol'|'pirate'|'mission'`, `ourLeft`/`enemyLeft`).
+  - (3) Fleet at a base & kind: `Fleet` (`types/game.ts:1898`) has `faction`, `status` (`'capital'|'at_base'|'moving'|'in_battle'`), `locationId`, `role`, `pool`, `admiralId`, `orderedBy`. `Fleet` does NOT store `RegularForceKind` (`base|national|commander` only exists on `fleets.hire.forceMult`); derive nearest without new engine fields: `orderedBy==='commander'` or `admiralId` (or `role==='assault'`/`'commander'` flagship?) — verify: `admiralId` / `orderedBy==='commander'` => `'commander'`, allied stationary `Fleet` => `'national'`, orbital `life.support` => `'base'`; hostile count when besieged uses `getEnemySquadCountForSector` / hostile `autoRuns` (`enemyLeft`) / hostile fleets at `sectorId` / `sector.squadSize`.
+  - (4) Moving forces: `Fleet` (`status==='moving'`, `faction==='ally'`) & `BaseGearTransfer` (`pilot.gearTransfers`, `faction==='ally'`) give current leg `route[currentLegIndex]` (`from -> to`), fallback `locationId -> targetId`/`toSectorId`, owner `faction`, count `fleetTotalGear(fleet)` / `tr.count`.
+  - (5) Map header `ⓘ` & prefs: `map-compact-header` (`MapView.tsx:3199`) has `map-info-btn` (`mapM1.test.tsx` locks it to subtitle); keep `map-info-btn` untouched, place `"Lực lượng"` chip + forces legend `"ⓘ"` button next to header/toolbar, store prefs in `statusDisplayPrefs.ts` under its own key (`dreamAce.mapForces.v1`) so `STATUS_DISPLAY_STORAGE_KEY` stays clean for existing tests.
+
+- [x] ITEM 1 — helper `src/components/mapForcesBadges.ts` + prefs in `src/utils/statusDisplayPrefs.ts`
+- [x] ITEM 2 — SVG map icons, medals, besieged/orbit rings, marching lines, long-press tooltip, tap-card section in `MapView.tsx`
+- [x] ITEM 3 — toggle `"Lực lượng"` + `"ⓘ"` legend button + `MapForcesLegend.tsx` + first-open flag + i18n (`vi.ts`, `en.ts`)
+- [x] TESTS & CHECKS — `mapForces1.test.tsx` + related map tests (`--reporter=dot`) + `npx tsc --noEmit` + `lint_applet` + CODEMAP + `.report.md`

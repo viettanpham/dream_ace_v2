@@ -239,7 +239,7 @@ export function getBaseSiegeHpMaxPct(
       tier: life.tier,
       traits: life.traits,
       buildings: life.buildings
-        .filter((b) => (b.doneDay === null || b.doneDay === undefined) && b.level > 0)
+        .filter((b) => b.level > 0)
         .map((b) => ({ id: b.id, level: b.level, prebuilt: b.prebuilt })),
       pop: life.pop,
       garrison: life.garrison,
@@ -269,7 +269,7 @@ export function getBaseSiegeDamageTakenPct(
       traits: life?.traits,
       buildings: life
         ? life.buildings
-            .filter((b) => (b.doneDay === null || b.doneDay === undefined) && b.level > 0)
+            .filter((b) => b.level > 0)
             .map((b) => ({ id: b.id, level: b.level, prebuilt: b.prebuilt }))
         : [],
       pop: life?.pop,
@@ -301,7 +301,7 @@ export function getBaseSiegeShieldRegenPct(
       tier: life.tier,
       traits: life.traits,
       buildings: life.buildings
-        .filter((b) => (b.doneDay === null || b.doneDay === undefined) && b.level > 0)
+        .filter((b) => b.level > 0)
         .map((b) => ({ id: b.id, level: b.level, prebuilt: b.prebuilt })),
       pop: life.pop,
       garrison: life.garrison,

@@ -5,6 +5,7 @@ import { getBaseSiege, sanitizeBaseSiegeConfig } from '../../engine/baseSiege';
 import {
   createFleet,
   getCapitalPoolView,
+  getNationalFleets,
   orderMove,
   sanitizeFleetsConfig,
   setRole,
@@ -148,7 +149,7 @@ export function BaseActionsSection({
   // Call Fleet dialog state
   const callableFleets = useMemo(
     () =>
-      (pilot.fleets?.ally ?? []).filter(
+      getNationalFleets(pilot.fleets?.ally).filter(
         (f) => !(f.locationId === sector.id && f.status === 'at_base')
       ),
     [pilot.fleets?.ally, sector.id]

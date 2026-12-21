@@ -29,6 +29,7 @@ import { DEFAULT_NATION_CONFIG, sanitizeNationConfig } from './nationConfig';
 const VALID_INBOX_KINDS: ReadonlySet<NationInboxKind> = new Set([
   'subsidy',
   'council_policy',
+  'council_op',
 ]);
 
 const VALID_INBOX_ACTIONS: ReadonlySet<NationInboxActionKey> = new Set(
@@ -88,6 +89,9 @@ const VALID_LEDGER_KINDS: ReadonlySet<NationLedgerKind> = new Set([
   'central_budget',
   'admin_grant',
   'evacuation',
+  'build_aid',
+  'emergency_aid',
+  'trade',
 ]);
 
 function clamp(n: number, min: number, max: number): number {

@@ -956,6 +956,19 @@ function formatCombatLogBody(
       });
     }
 
+    case 'log.chiVienArrived': {
+      const sectorId = String(p.sectorId ?? '');
+      const base = sectorId ? getSectorName(lang, sectorId) : String(p.baseName ?? entry.actorName);
+      const count = Math.max(0, Math.floor(Number(p.count ?? 0)));
+      return translate(lang, 'log.chiVienArrived', { count, base });
+    }
+
+    case 'log.chiVienTrimmed': {
+      const trimmed = Math.max(0, Math.floor(Number(p.trimmed ?? 0)));
+      const ceiling = Math.max(1, Math.floor(Number(p.ceiling ?? 50)));
+      return translate(lang, 'log.chiVienTrimmed', { count: trimmed, ceiling });
+    }
+
     case 'log.activeEvent': {
       const name =
         lang === 'en'
@@ -1251,7 +1264,7 @@ function formatCombatLogBody(
         return translate(lang, 'log.supplyDropLost', {
           name,
           lost: Math.max(0, Number(p.lost ?? 0)),
-          cap: Math.max(1, Number(p.cap ?? 99)),
+          cap: Math.max(1, Number(p.cap ?? 9999)),
         });
       }
       return translate(lang, 'log.supplyDrop', {

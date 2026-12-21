@@ -40,7 +40,7 @@ import {
   getBaseMk,
   getSectorBaseTypeRow,
 } from './baseTypes';
-import { getEffectiveBattleCeiling } from './battleSize';
+import { getEffectiveBattleCeiling, rollBattleSize } from './battleSize';
 import { getPolicyCommitModifiers } from './nationPolicies';
 import { getSectorFaction, neighbours } from './frontline';
 import { getEligibleFleetsForSector } from './fleets';
@@ -2134,18 +2134,22 @@ export function getForceCommitView(
   const makeSideView = (
     sidePlan: ForceCommitSidePlan,
     nonBaseCount: number,
-    sideCap: number
+    sideCap: number,
+    fallbackTotal = 0
   ): ForceCommitSideView => {
     const totalInBattle = sidePlan.hasCommittingBase
       ? Math.min(plan.battleCeiling, nonBaseCount + sidePlan.totalCommitted)
-      : nonBaseCount;
+      : nonBaseCount > 0
+      ? nonBaseCount
+      : fallbackTotal;
     const stayedHome = sidePlan.stayedHome;
     return {
       hasCommittingBase: sidePlan.hasCommittingBase,
       nonBaseCount,
       rows: sidePlan.rows,
       totalRequested: sidePlan.totalRequested,
-      totalInBattle: sidePlan.hasCommittingBase ? totalInBattle : 0,
+      totalInBattle:
+        sidePlan.hasCommittingBase || fallbackTotal > 0 ? totalInBattle : 0,
       stayedHome,
       battleCeiling: sideCap,
       stayedHomeTextVi:
@@ -2159,10 +2163,22 @@ export function getForceCommitView(
       effectiveFillOrder: sidePlan.effectiveFillOrder,
     };
   };
-
   const effectiveAllyCap = plan.allyCeiling ?? allyCap;
   const effectiveEnemyCap = plan.enemyCeiling ?? plan.battleCeiling;
   const allyView = makeSideView(plan.ally, allyNonBase, effectiveAllyCap);
+  const enemyNode = getMapNodeById(sectorId);
+  const enemyFallbackEstimate =
+    !plan.enemy.hasCommittingBase && cleanOverride === null && enemyNode
+      ? rollBattleSize(
+          {
+            squadSize: enemyNode.squadSize ?? 4,
+            sizeRange:
+              adminConfig?.sectorSizeRanges?.[sectorId] ?? enemyNode.sizeRange,
+          },
+          battleCeiling,
+          () => 0.5
+        ).enemies
+      : 0;
   const enemyView: ForceCommitSideView =
     cleanOverride !== null
       ? {
@@ -2177,7 +2193,7 @@ export function getForceCommitView(
           stayedHomeTextEn: '',
           effectiveFillOrder: plan.enemy.effectiveFillOrder,
         }
-      : makeSideView(plan.enemy, 0, effectiveEnemyCap);
+      : makeSideView(plan.enemy, 0, effectiveEnemyCap, enemyFallbackEstimate);
 
   return {
     switchOn: cfg.switchOn,

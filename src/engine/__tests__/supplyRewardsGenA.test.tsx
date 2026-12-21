@@ -286,7 +286,13 @@ describe('TASK SUP-GEN-a — Random supply rewards, Hòm vật tư, Kho đồ fi
 
   it('6) Admin give adds requested qty, caps at 99 with overflow note, and Admin sections render collapsed w/ live examples', () => {
     act(() => {
-      useGameStore.setState({ adminPanelOpen: true });
+      useGameStore.setState((s) => ({
+        adminPanelOpen: true,
+        adminConfig: {
+          ...s.adminConfig,
+          supplyStack: { cap: 99 },
+        },
+      }));
       root!.render(createElement(AdminPanel));
     });
     act(() => {
@@ -354,7 +360,7 @@ describe('TASK SUP-GEN-a — Random supply rewards, Hòm vật tư, Kho đồ fi
     });
     expect(
       getSupplyStockCount(useGameStore.getState().pilot.consumables, 'sup_sp_t1')
-    ).toBe(SUPPLY_STACK_CAP);
+    ).toBe(99);
     const fb = container!.querySelector(
       '[data-testid="admin-supply-give-feedback"]'
     );
