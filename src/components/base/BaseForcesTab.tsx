@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { WalletPayBox } from '../common/WalletPayBox';
 import {
   type BaseEconomyActionResult,
   type BaseEconomyPayer,
@@ -626,6 +627,12 @@ export function BaseForcesTab({
               })}
             </button>
           </div>
+          <WalletPayBox
+            balance={pilot.credits}
+            cost={recruitCost}
+            hideBalanceLine
+            testId="forces-recruit-wallet-pay"
+          />
 
           {recruitDisabledReason && (
             <p
@@ -706,6 +713,12 @@ export function BaseForcesTab({
                   })}
                 </button>
               </div>
+              <WalletPayBox
+                balance={pilot.credits}
+                cost={supportCost}
+                hideBalanceLine
+                testId="forces-support-wallet-pay"
+              />
 
               {supportDisabledReason && (
                 <p
@@ -775,6 +788,12 @@ export function BaseForcesTab({
                 })}
               </button>
             </div>
+            <WalletPayBox
+              balance={pilot.credits}
+              cost={supplyCost}
+              hideBalanceLine
+              testId="forces-supply-wallet-pay"
+            />
 
             {supplyDisabledReason && (
               <p

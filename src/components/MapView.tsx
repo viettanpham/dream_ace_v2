@@ -216,7 +216,9 @@ function resolveMapBattleForceDisplay(
     ? view.ally.totalInBattle
     : fallbackSize;
   const enemyM =
-    view.enemy.hasCommittingBase || hasCleanOverride
+    view.enemy.hasCommittingBase ||
+    hasCleanOverride ||
+    view.enemy.totalInBattle > 0
       ? view.enemy.totalInBattle
       : fallbackSize;
   const intel = getBattleEnemyIntel(pilot, sectorId, kind);
@@ -2447,10 +2449,7 @@ export function MapView() {
                     adminConfig.battleSizeOverride
                 );
                 const enemyTotal =
-                  enemyView.switchOn &&
-                  (enemyView.enemy.hasCommittingBase ||
-                    enemyView.ally.hasCommittingBase) &&
-                  enemyView.enemy.totalInBattle > 0
+                  enemyView.switchOn && enemyView.enemy.totalInBattle > 0
                     ? enemyView.enemy.totalInBattle
                     : effectiveSquadSize;
                 const fmt = formatEnemyForceByIntel(

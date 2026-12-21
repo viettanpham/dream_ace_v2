@@ -1930,3 +1930,15 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/engine/__tests__/cmdr1a.test.ts — CMDR-1a 5-test suite (start + old save idempotency, MK-0/MK-XIV Lv140 caps, wallet hire/moveGear guards, auto pass exclusion + battle strength, monthly upkeep + debt + no back-charge)
 - src/engine/__tests__/fleetsBr18a.test.ts — CMDR-1a updated national fleet count assertion to `getNationalFleets(pilot.fleets?.ally)`
 - src/engine/__tests__/fleetHire1.test.ts — CMDR-1a updated national fleet count assertion to `getNationalFleets(pilot.fleets?.ally)`
+- src/components/common/WalletPayBox.tsx — WALLET-SHOW-1 shared Commander wallet balance & live after-pay/shortage box with `AlertTriangle` icon
+- src/i18n/vi.ts — WALLET-SHOW-1 Vietnamese `walletPayBox.*` keys
+- src/i18n/en.ts — WALLET-SHOW-1 English `walletPayBox.*` keys
+- src/components/base/BaseForcesTab.tsx — WALLET-SHOW-1 reuses `base-forces-wallet-line`, adds `hideBalanceLine` `WalletPayBox` under recruit/support/supply buttons
+- src/components/base/BaseBuildingsTab.tsx — WALLET-SHOW-1 mounts `WalletPayBox` inside build dialog rows
+- src/components/command/CommandInboxTab.tsx — WALLET-SHOW-1 mounts `WalletPayBox` when payer is `'commander'` and disables approve when short
+- src/components/command/CommandStaffTab.tsx — WALLET-SHOW-1 mounts `WalletPayBox` on candidate cards when `hirePayer === 'commander'`
+- src/components/command/CommandIntelTab.tsx — WALLET-SHOW-1 mounts `WalletPayBox` on unsold merchant items when `effectivePayer === 'commander'`
+- src/engine/forceCommit.ts — WALLET-SHOW-1 `makeSideView` falls back to `rollBattleSize` enemy estimate when enemy has no committing base yet
+- src/components/ForceCommitPanel.tsx — WALLET-SHOW-1 uses `view.enemy.totalInBattle` fallback estimate before `nonBaseCount`
+- src/components/MapView.tsx — WALLET-SHOW-1 uses `view.enemy.totalInBattle > 0` fallback estimate for assault labels and base forces summary
+- src/components/__tests__/walletShow1.test.tsx — WALLET-SHOW-1 4-test suite (WalletPayBox balance/after-pay, short warning + Inbox approve disable, live `n` update, fresh enemy base non-zero `totalInBattle`)

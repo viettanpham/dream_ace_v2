@@ -90,6 +90,8 @@ export function ForceCommitPanel({
     : view.ally.nonBaseCount;
   const enemyTotal = view.enemy.hasCommittingBase
     ? view.enemy.totalInBattle
+    : view.enemy.totalInBattle > 0
+    ? view.enemy.totalInBattle
     : view.enemy.nonBaseCount;
 
   const safeIntel = Math.max(0, Math.floor(intelLevel));

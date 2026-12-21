@@ -8,6 +8,7 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { WalletPayBox } from '../common/WalletPayBox';
 import { DEFAULT_BASE_BUILDINGS } from '../../data/baseBuildings';
 import {
   type BuildingCheckReason,
@@ -701,6 +702,12 @@ export function BaseBuildingsTab({
                       >
                         {rowEffect}
                       </p>
+
+                      <WalletPayBox
+                        balance={pilot.credits}
+                        cost={baseCheck.cost}
+                        testId={`build-dialog-wallet-pay-${def.id}`}
+                      />
 
                       <div className="flex flex-wrap gap-2 min-w-0">
                         <button

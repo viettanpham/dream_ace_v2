@@ -1,0 +1,9 @@
+TASK WALLET-SHOW-1 — Report
+STEP 0 (audit): `pilot.credits` pays in 5 UI sites: BaseForcesTab (recruit/support/supply, reuses `base-forces-wallet-line`), BaseBuildingsTab (build dialog), CommandInboxTab (payer select `'commander'`), CommandStaffTab (candidate hire `'commander'`), CommandIntelTab (merchant buy `'commander'`). Fleet dialogs/cards/sections & BaseActionsSection do NOT spend `pilot.credits` (`source: 'commander'` is authority only). No `hireCommanderGear` UI dialog exists in `src/` yet (CMDR-1a is engine-only).
+ITEM 1: Added `src/components/common/WalletPayBox.tsx` + `walletPayBox.*` keys in `vi.ts`/`en.ts` (reuses `baseScreen.forces.commanderWalletLine`, shows live remaining CR or `AlertTriangle` + "Thiếu Z CR" when short, balance-only when cost <= 0, 360px safe).
+ITEM 2: Mounted `WalletPayBox` at all 5 sites; `BaseForcesTab` uses `hideBalanceLine` to avoid duplicating `base-forces-wallet-line`; `CommandInboxTab` disables approve when commander wallet is short; `CommandInboxTab`/`CommandStaffTab`/`CommandIntelTab` show it only when commander is the selected payer.
+ITEM 3: Fixed `"Địch ~0"` in `src/engine/forceCommit.ts` (`makeSideView` falls back to `rollBattleSize(..., () => 0.5).enemies` matching `combatInit.ts` when `!plan.enemy.hasCommittingBase`); updated `ForceCommitPanel.tsx` and `MapView.tsx` to read that fallback when `totalInBattle > 0`.
+Files: `WalletPayBox.tsx`, `vi.ts`, `en.ts`, `BaseForcesTab.tsx`, `BaseBuildingsTab.tsx`, `CommandInboxTab.tsx`, `CommandStaffTab.tsx`, `CommandIntelTab.tsx`, `forceCommit.ts`, `ForceCommitPanel.tsx`, `MapView.tsx`, `walletShow1.test.tsx`.
+Tests: `walletShow1.test.tsx` (4/4), `inboxFix1`, `staffUi1`, `mapBox2`, `forceFix1`, `forceCommitBr10` passed; `baseUi2b.test.tsx` test (5) pre-existing fail (`building-empty-add-btn-1` null before dialog opens); `npx tsc --noEmit` exit 0.
+Save version unchanged (16). No new caps/limits. Player text says "chỉ huy".
+NOT checked in a real browser

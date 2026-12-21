@@ -1,5 +1,6 @@
 import { ChevronDown, ChevronRight, Lock, Unlock, X } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
+import { WalletPayBox } from '../common/WalletPayBox';
 import {
   DOMAIN_COLOR,
   DOMAIN_LABEL,
@@ -569,6 +570,13 @@ export function CommandStaffTab() {
         )}
 
         {/* Action buttons */}
+        {group === 'candidate' && hirePayer === 'commander' && (
+          <WalletPayBox
+            balance={pilot.credits ?? 0}
+            cost={char.hire}
+            testId={`staff-wallet-pay-${char.id}`}
+          />
+        )}
         <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-800/70 min-w-0">
           {group === 'candidate' && (
             <button
