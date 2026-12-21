@@ -851,6 +851,8 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'log.tangVienTrimmed':
     '{base}: {side} Tăng viện x{stacks} (+{added} GEAR, cắt {trimmed} do trần trận)',
   'log.defenderReinforcements': 'Quân tiếp viện phòng thủ: +{n} tàu ({side})',
+  'log.chiVienArrived': 'Chi viện tới: {count} GEAR từ {base}',
+  'log.chiVienTrimmed': '{count} GEAR không vào được: trận đã đủ {ceiling}',
   'log.enemyThreat': 'Địch tăng cường: {details}',
   'log.enemyThreat.ships': '{from} → {to} tàu',
   'log.enemyThreat.gear': 'GEAR {gear}',
@@ -5073,6 +5075,24 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.baselife.chivien.capitalHopsEx': 'Thủ đô chi viện được trong {hops} bước',
   'admin.baselife.chivien.liveExample':
     'Hàng xóm cách 1 bước, mức Bình thường, có Trạm tiếp sóng: {base}% + {relay}% = {total}% kịp',
+  'admin.baselife.chivien.keepMinPct': 'Giữ lại tối thiểu khi rất yên bình (%)',
+  'admin.baselife.chivien.keepMinEx':
+    'Chính quyền căn cứ điều chỉnh mức giữ quân trong khoảng {min}%–{max}%',
+  'admin.baselife.chivien.keepMaxPct': 'Giữ lại tối đa khi căng thẳng (%)',
+  'admin.baselife.chivien.keepMaxEx':
+    'Khi nguy hiểm hoặc bị tập kích giữ tối đa {max}% quân tại căn cứ',
+  'admin.baselife.chivien.lateChancePct': 'Xác suất tới muộn giữa trận (%)',
+  'admin.baselife.chivien.lateEx':
+    'Không kịp lúc đầu: {pct}% tới muộn ở vòng {min}-{max}',
+  'admin.baselife.chivien.lateMinRound': 'Vòng tới muộn sớm nhất',
+  'admin.baselife.chivien.lateMinRoundEx':
+    'Chi viện tới muộn sớm nhất ở vòng {round}',
+  'admin.baselife.chivien.lateMaxRound': 'Vòng tới muộn trễ nhất',
+  'admin.baselife.chivien.lateMaxRoundEx':
+    'Chi viện tới muộn trễ nhất ở vòng {round}',
+  'admin.baselife.chivien.enemyChiVien': 'Phe địch cũng chi viện',
+  'admin.baselife.chivien.enemyChiVienEx':
+    'Khi ta tấn công căn cứ địch, các căn cứ địch lân cận cũng gửi chi viện',
   'admin.baselife.supply.start': 'Tiếp tế khởi điểm (%)',
   'admin.baselife.supply.startEx': 'Căn cứ mới bắt đầu ở mức {pct}%',
   'admin.baselife.supply.decayPerDay': 'Hao hụt bình thường / ngày (%)',

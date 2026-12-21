@@ -1,5 +1,6 @@
 import { getMapNodeById } from '../data/maps';
 import type {
+  BaseFaction,
   BaseLifeBuildingState,
   BaseLifeConfig,
   BaseLifeGarrisonState,
@@ -10,6 +11,7 @@ import type {
   BattleChiVienEntry,
   BattleKind,
   CombatUnit,
+  ForceCommitConfig,
   ForceCommitGroupId,
   GearRecoveryConfig,
   NationBuffsConfig,
@@ -19,10 +21,12 @@ import type {
 import { registerChiVienAutoPowerProvider } from './baseClashes';
 import {
   applySecurityJump,
+  computeDailyChiVienKeepPct,
   getSecurityBand,
   isSecurityV2Enabled,
   recordSecurityEvent,
 } from './baseLife';
+export { computeDailyChiVienKeepPct };
 import {
   getBaseGarrisonCap,
   getBaseUnscaledGarrisonCap,
@@ -32,7 +36,9 @@ import { getBaseModifiers } from './baseModifiers';
 import { isCapitalScaled } from './capitalScale';
 import {
   getBaseGroupPool,
+  getEffectiveForceCommitPct,
   releaseBaseGear,
+  sanitizeForceCommitConfig,
   setBaseGroupPool,
 } from './forceCommit';
 import { getSectorFaction, neighbours } from './frontline';
@@ -58,9 +64,23 @@ export interface ChiVienCandidate {
   tier: number;
 }
 
+export interface ChiVienLateSender {
+  id: string;
+  count: number;
+  tier: number;
+  side: 'ally' | 'enemy';
+  arriveRound: number;
+}
+
 export interface ChiVienRollResult {
   entries: BattleChiVienEntry[];
-  arrivedBySender: Array<{ id: string; count: number; tier: number }>;
+  arrivedBySender: Array<{
+    id: string;
+    count: number;
+    tier: number;
+    side: 'ally' | 'enemy';
+  }>;
+  lateBySender: ChiVienLateSender[];
 }
 
 function clamp(n: number, min: number, max: number): number {
@@ -104,9 +124,9 @@ export function computeChiVienChancePct(
 }
 
 /**
- * CAPITAL-1a: computes a sender's chi viện keep threshold.
- * Uses `getBaseGarrisonCap`, except a scaled capital uses its UNSCALED cap
- * so it keeps sending chi viện just like an unscaled capital.
+ * CAPITAL-1a + CV-MID-a ITEM 0: computes a sender's chi viện keep threshold.
+ * Uses `life.chiVienKeepPct` when set by the daily update, else `cfg.chiVien.keepPct`.
+ * Scaled capitals use their UNSCALED cap so they keep sending chi viện normally.
  */
 export function getChiVienKeepThreshold(
   life: BaseLifeState,
@@ -117,17 +137,57 @@ export function getChiVienKeepThreshold(
   const keepCap = isCapitalScaled(life, baseType, cfg)
     ? Math.max(1, getBaseUnscaledGarrisonCap(life, baseType, cfg))
     : cap;
-  return (keepCap * cfg.chiVien.keepPct) / 100;
+  const effectiveKeepPct =
+    typeof life.chiVienKeepPct === 'number' && Number.isFinite(life.chiVienKeepPct)
+      ? clamp(life.chiVienKeepPct, 0, 100)
+      : cfg.chiVien.keepPct;
+  return (keepCap * effectiveKeepPct) / 100;
 }
 
 /**
- * Finds eligible allied chi viện senders within 1 hop (allied capitals up to capitalMaxHops, default 2):
- * allied, not under attack, ready > keepPct of garrison cap.
+ * CV-MID-a ITEM 0: minimum GEAR a sender must keep for ONE patrol
+ * (consults BR-10 force commit patrol allocation; fallback: 1 GEAR).
+ */
+export function computeChiVienPatrolMinGear(
+  pilot: Pick<PilotAccount, 'baseStates'>,
+  senderId: string,
+  senderLife: BaseLifeState,
+  senderBaseType: BaseType,
+  cfg: BaseLifeConfig = DEFAULT_BASE_LIFE_CONFIG,
+  forceCommitCfg?: Partial<ForceCommitConfig> | null
+): number {
+  const fcCfg = sanitizeForceCommitConfig(forceCommitCfg);
+  if (!fcCfg.switchOn || !senderLife.patrolSquad) {
+    return 1;
+  }
+  const keepCap = isCapitalScaled(senderLife, senderBaseType, cfg)
+    ? Math.max(1, getBaseUnscaledGarrisonCap(senderLife, senderBaseType, cfg))
+    : Math.max(1, getBaseGarrisonCap(senderLife, senderBaseType, cfg));
+  const ready = Math.max(0, Math.floor(senderLife.garrison.ready));
+  const { pct: garrisonPatrolPct } = getEffectiveForceCommitPct(
+    pilot as PilotAccount,
+    senderId,
+    'garrison',
+    'patrol',
+    fcCfg
+  );
+  if (garrisonPatrolPct <= 0) return 1;
+  const basis = Math.min(ready, keepCap);
+  return Math.max(1, Math.ceil((basis * garrisonPatrolPct) / 100));
+}
+
+/**
+ * Finds eligible chi viện senders for `sideFaction` ('allied' or 'hostile')
+ * within 1 hop (same-faction capitals up to capitalMaxHops, default 2):
+ * same faction, not under attack, ready > home keep reserve.
+ * send = floor((ready - keep) * sendPct / 100) (min 1 if ready - keep >= 1).
  */
 export function getChiVienCandidates(
   pilot: Pick<PilotAccount, 'baseStates'>,
   targetSectorId: string,
-  cfg: BaseLifeConfig = DEFAULT_BASE_LIFE_CONFIG
+  cfg: BaseLifeConfig = DEFAULT_BASE_LIFE_CONFIG,
+  sideFaction: Exclude<BaseFaction, 'neutral'> = 'allied',
+  forceCommitCfg?: Partial<ForceCommitConfig> | null
 ): ChiVienCandidate[] {
   const targetNode = getMapNodeById(targetSectorId);
   if (!targetNode) return [];
@@ -148,7 +208,7 @@ export function getChiVienCandidates(
     });
   }
 
-  // Hop 2..capitalMaxHops: allied capitals only
+  // Hop 2..capitalMaxHops: same-faction capitals only
   if (capitalMaxHops >= 2) {
     let frontier = hop1Ids.filter((id) => id !== targetSectorId);
     for (let hop = 2; hop <= capitalMaxHops; hop++) {
@@ -158,7 +218,7 @@ export function getChiVienCandidates(
         const midViaRelay =
           (hopMap.get(midId)?.viaRelay ?? false) ||
           (midNode?.baseType === 'relay' &&
-            getSectorFaction(pilot, midId) === 'allied');
+            getSectorFaction(pilot, midId) === sideFaction);
         for (const nextId of neighbours(midId)) {
           if (nextId === targetSectorId) continue;
           const nextNode = getMapNodeById(nextId);
@@ -182,7 +242,7 @@ export function getChiVienCandidates(
     const senderNode = getMapNodeById(senderId);
     if (!senderNode) continue;
     if (info.hops > 1 && senderNode.baseType !== 'capital') continue;
-    if (getSectorFaction(pilot, senderId) !== 'allied') continue;
+    if (getSectorFaction(pilot, senderId) !== sideFaction) continue;
 
     const senderBase = pilot.baseStates?.[senderId];
     const senderLife = senderBase?.life;
@@ -206,12 +266,22 @@ export function getChiVienCandidates(
       senderNode.baseType,
       cfg
     );
+    const patrolMinGear = computeChiVienPatrolMinGear(
+      pilot,
+      senderId,
+      senderLife,
+      senderNode.baseType,
+      cfg,
+      forceCommitCfg
+    );
+    const keep = Math.max(Math.ceil(keepThreshold), patrolMinGear);
     const ready = Math.max(0, Math.floor(senderLife.garrison.ready));
-    if (ready <= keepThreshold) continue;
+    const available = Math.max(0, ready - keep);
+    if (available <= 0) continue;
 
-    let send = Math.floor((ready * cfg.chiVien.sendPct) / 100);
-    if (send < 1 && ready >= 2) send = 1;
-    send = Math.min(ready, send);
+    let send = Math.floor((available * cfg.chiVien.sendPct) / 100);
+    if (send < 1 && available >= 1) send = 1;
+    send = Math.min(available, send);
     if (send <= 0) continue;
 
     const bandIndex = getSecurityBand(senderLife.score, cfg).index;
@@ -241,28 +311,78 @@ export function getChiVienCandidates(
 
 /**
  * Rolls chi viện arrival once per eligible neighbouring sender at battle init.
+ * Senders that miss start arrival roll `lateChancePct` to arrive at round R
+ * in [lateMinRound, lateMaxRound] (skipped completely when lateChancePct === 0).
  */
 export function rollChiVienForBattle(
   pilot: Pick<PilotAccount, 'baseStates'>,
   targetSectorId: string,
   cfg: BaseLifeConfig,
-  rng: () => number = Math.random
+  rng: () => number = Math.random,
+  opts?: {
+    side?: 'ally' | 'enemy';
+    forceCommitCfg?: Partial<ForceCommitConfig> | null;
+  }
 ): ChiVienRollResult {
   if (!cfg.switches.life || !cfg.switches.chiVien) {
-    return { entries: [], arrivedBySender: [] };
+    return { entries: [], arrivedBySender: [], lateBySender: [] };
   }
-  const candidates = getChiVienCandidates(pilot, targetSectorId, cfg);
+  const side: 'ally' | 'enemy' = opts?.side ?? 'ally';
+  const sideFaction: Exclude<BaseFaction, 'neutral'> =
+    side === 'enemy' ? 'hostile' : 'allied';
+  const candidates = getChiVienCandidates(
+    pilot,
+    targetSectorId,
+    cfg,
+    sideFaction,
+    opts?.forceCommitCfg
+  );
   const entries: BattleChiVienEntry[] = [];
-  const arrivedBySender: Array<{ id: string; count: number; tier: number }> = [];
+  const arrivedBySender: Array<{
+    id: string;
+    count: number;
+    tier: number;
+    side: 'ally' | 'enemy';
+  }> = [];
+  const lateBySender: ChiVienLateSender[] = [];
+
+  const lateChancePct = clamp(cfg.chiVien.lateChancePct ?? 0, 0, 100);
+  const lateMinRound = Math.max(2, Math.floor(cfg.chiVien.lateMinRound ?? 2));
+  const lateMaxRound = Math.max(
+    lateMinRound,
+    Math.floor(cfg.chiVien.lateMaxRound ?? 5)
+  );
 
   for (const c of candidates) {
-    const arrived = c.chancePct > 0 && rng() * 100 < c.chancePct;
-    entries.push({ id: c.id, n: c.send, arrived });
-    if (arrived) {
-      arrivedBySender.push({ id: c.id, count: c.send, tier: c.tier });
+    const arrivedStart = c.chancePct > 0 && rng() * 100 < c.chancePct;
+    if (arrivedStart) {
+      entries.push({ id: c.id, n: c.send, arrived: true, side, arriveRound: 1 });
+      arrivedBySender.push({ id: c.id, count: c.send, tier: c.tier, side });
+      continue;
+    }
+
+    if (lateChancePct > 0 && rng() * 100 < lateChancePct) {
+      const span = lateMaxRound - lateMinRound + 1;
+      const arriveRound = lateMinRound + Math.floor(rng() * span);
+      entries.push({
+        id: c.id,
+        n: c.send,
+        arrived: false,
+        side,
+        arriveRound,
+      });
+      lateBySender.push({
+        id: c.id,
+        count: c.send,
+        tier: c.tier,
+        side,
+        arriveRound,
+      });
+    } else {
+      entries.push({ id: c.id, n: c.send, arrived: false, side });
     }
   }
-  return { entries, arrivedBySender };
+  return { entries, arrivedBySender, lateBySender };
 }
 
 /**

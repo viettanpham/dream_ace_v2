@@ -548,6 +548,8 @@ export interface BaseLifeState {
   mkFloor?: number;
   /** AUTO-BUILD-1b: Base government auto-build state & commander overrides (optional). */
   gov?: BaseLifeGovState;
+  /** CV-MID-a: Dynamically adjusted home reserve percentage for chi viện (optional, computed daily). */
+  chiVienKeepPct?: number;
 }
 
 export type BaseGovPolicyId =
@@ -2925,6 +2927,8 @@ export type CombatLogTemplateKey =
   | 'log.baseBuffs'
   | 'log.tangVien'
   | 'log.defenderReinforcements'
+  | 'log.chiVienArrived'
+  | 'log.chiVienTrimmed'
   | 'log.enemyThreat'
   | 'log.activeEvent'
   | 'log.battleEventsApplied'
@@ -3271,6 +3275,24 @@ export interface BattleChiVienEntry {
   id: string;
   n: number;
   arrived: boolean;
+  side?: 'ally' | 'enemy';
+  arriveRound?: number;
+}
+
+export interface PendingChiVienEntry {
+  side: 'ally' | 'enemy';
+  sourceId: string;
+  count: number;
+  level: number;
+  tier: number;
+  arriveRound: number;
+}
+
+export interface BattleChiVienBanner {
+  side: 'ally' | 'enemy';
+  sourceId: string;
+  count: number;
+  round: number;
 }
 
 export interface BattleForceCommitRow {
@@ -3343,6 +3365,10 @@ export interface BattleState {
   admiralContext?: BattleAdmiralContext;
   /** STORY-1a: Active world operations affecting this battle (UI in STORY-1b). */
   worldOps?: BattleWorldOpTag[];
+  /** CV-MID-a: Late-arriving chi viện waves scheduled for later rounds. */
+  pendingChiVien?: PendingChiVienEntry[];
+  /** CV-MID-a: Banner payload set when a mid-battle chi viện wave arrives (UI in CV-MID-b). */
+  chiVienBanner?: BattleChiVienBanner | null;
   isResolving: boolean;
   summary: BattleSummary | null;
 }
@@ -4064,11 +4090,17 @@ export interface BaseLifeGarrisonConfig {
 export interface BaseLifeChiVienConfig {
   sendPct: number;
   keepPct: number;
+  keepMinPct: number;
+  keepMaxPct: number;
   baseChancePct: number;
   perExtraHopPct: number;
   perDangerBandPct: number;
   relayBonusPct: number;
   capitalHops: number;
+  lateChancePct: number;
+  lateMinRound: number;
+  lateMaxRound: number;
+  enemyChiVien: boolean;
 }
 
 export interface BaseLifeSupplyConfig {

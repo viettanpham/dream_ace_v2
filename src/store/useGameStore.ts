@@ -78,6 +78,7 @@ import {
   chooseAiDecision,
   clearRevealedFlags,
   computeFluxBattlePressure,
+  applyChiVienArrivals,
   createInitialBattleState,
   createRoundHpSnapshot,
   getMaxAffordableFluxCount,
@@ -2902,6 +2903,19 @@ function launchBattleForSector(
           row.sectorId,
           row.group as (typeof FORCE_COMMIT_GROUPS)[number],
           nonSpareCount,
+          initialBattle.forceRef
+        );
+      }
+    }
+  }
+  if (initialBattle.forceRef && initialBattle.pendingChiVien?.length) {
+    for (const pendingCv of initialBattle.pendingChiVien) {
+      if (pendingCv.count > 0) {
+        pilotWithReservations = reserveBaseGear(
+          pilotWithReservations,
+          pendingCv.sourceId,
+          'garrison',
+          pendingCv.count,
           initialBattle.forceRef
         );
       }
@@ -7985,6 +7999,19 @@ export const useGameStore = create<GameStoreState>()(
             }
           }
         }
+        if (battleState.forceRef && battleState.pendingChiVien?.length) {
+          for (const pendingCv of battleState.pendingChiVien) {
+            if (pendingCv.count > 0) {
+              pilotWithReservations = reserveBaseGear(
+                pilotWithReservations,
+                pendingCv.sourceId,
+                'garrison',
+                pendingCv.count,
+                battleState.forceRef
+              );
+            }
+          }
+        }
         const joinFleetIds = Array.from(
           new Set(
             battleState.units
@@ -8457,6 +8484,11 @@ export const useGameStore = create<GameStoreState>()(
           battle.round,
           resolution.updatedUnits
         );
+        let nextPendingChiVien = battle.pendingChiVien;
+        let nextLifeInfo = battle.lifeInfo;
+        let nextChiVienBanner = battle.chiVienBanner;
+        let nextAllySize = battle.allySize;
+        let nextEnemySize = battle.enemySize;
         if (wrappedRound) {
           finalUnits = clearRevealedFlags(resolution.updatedUnits);
           const capRes = onCapitalDefenseRoundStart(
@@ -8488,6 +8520,30 @@ export const useGameStore = create<GameStoreState>()(
           if (ovSync.logs.length > 0) {
             nextLog = [...nextLog, ...ovSync.logs];
           }
+          const cvArr = applyChiVienArrivals(
+            {
+              units: finalUnits,
+              pendingChiVien: nextPendingChiVien,
+              lifeInfo: nextLifeInfo,
+              allySize: nextAllySize,
+              enemySize: nextEnemySize,
+            },
+            nextRound,
+            get().adminConfig
+          );
+          finalUnits = cvArr.units;
+          nextPendingChiVien = cvArr.pendingChiVien;
+          nextLifeInfo = cvArr.lifeInfo;
+          if (cvArr.chiVienBanner) {
+            nextChiVienBanner = cvArr.chiVienBanner;
+          }
+          if (cvArr.logs.length > 0) {
+            nextLog = [...nextLog, ...cvArr.logs];
+          }
+          if (cvArr.addedCount > 0) {
+            nextAllySize = cvArr.allySize;
+            nextEnemySize = cvArr.enemySize;
+          }
           nextTurnOrder = sortTurnOrder(finalUnits);
           const firstAliveIdx = nextTurnOrder.findIndex((id) =>
             finalUnits.some((u) => u.id === id && u.alive)
@@ -8517,6 +8573,15 @@ export const useGameStore = create<GameStoreState>()(
           battle: {
             ...battle,
             units: finalUnits,
+            ...(nextAllySize !== undefined ? { allySize: nextAllySize } : {}),
+            ...(nextEnemySize !== undefined ? { enemySize: nextEnemySize } : {}),
+            ...(nextLifeInfo !== undefined ? { lifeInfo: nextLifeInfo } : {}),
+            ...(nextPendingChiVien !== undefined
+              ? { pendingChiVien: nextPendingChiVien }
+              : {}),
+            ...(nextChiVienBanner !== undefined
+              ? { chiVienBanner: nextChiVienBanner }
+              : {}),
             ...(nextCapitalDefense !== undefined
               ? { capitalDefense: nextCapitalDefense }
               : {}),
@@ -8928,6 +8993,11 @@ export const useGameStore = create<GameStoreState>()(
           battle.round,
           resolution.updatedUnits
         );
+        let nextPendingChiVien = battle.pendingChiVien;
+        let nextLifeInfo = battle.lifeInfo;
+        let nextChiVienBanner = battle.chiVienBanner;
+        let nextAllySize = battle.allySize;
+        let nextEnemySize = battle.enemySize;
         if (wrappedRound) {
           finalUnits = clearRevealedFlags(resolution.updatedUnits);
           const capRes = onCapitalDefenseRoundStart(
@@ -8958,6 +9028,30 @@ export const useGameStore = create<GameStoreState>()(
           finalUnits = ovSync.units;
           if (ovSync.logs.length > 0) {
             nextLog = [...nextLog, ...ovSync.logs];
+          }
+          const cvArr = applyChiVienArrivals(
+            {
+              units: finalUnits,
+              pendingChiVien: nextPendingChiVien,
+              lifeInfo: nextLifeInfo,
+              allySize: nextAllySize,
+              enemySize: nextEnemySize,
+            },
+            nextRound,
+            get().adminConfig
+          );
+          finalUnits = cvArr.units;
+          nextPendingChiVien = cvArr.pendingChiVien;
+          nextLifeInfo = cvArr.lifeInfo;
+          if (cvArr.chiVienBanner) {
+            nextChiVienBanner = cvArr.chiVienBanner;
+          }
+          if (cvArr.logs.length > 0) {
+            nextLog = [...nextLog, ...cvArr.logs];
+          }
+          if (cvArr.addedCount > 0) {
+            nextAllySize = cvArr.allySize;
+            nextEnemySize = cvArr.enemySize;
           }
           nextTurnOrder = sortTurnOrder(finalUnits);
           const firstAliveIdx = nextTurnOrder.findIndex((id) =>
@@ -8995,6 +9089,15 @@ export const useGameStore = create<GameStoreState>()(
           battle: {
             ...battle,
             units: finalUnits,
+            ...(nextAllySize !== undefined ? { allySize: nextAllySize } : {}),
+            ...(nextEnemySize !== undefined ? { enemySize: nextEnemySize } : {}),
+            ...(nextLifeInfo !== undefined ? { lifeInfo: nextLifeInfo } : {}),
+            ...(nextPendingChiVien !== undefined
+              ? { pendingChiVien: nextPendingChiVien }
+              : {}),
+            ...(nextChiVienBanner !== undefined
+              ? { chiVienBanner: nextChiVienBanner }
+              : {}),
             ...(nextCapitalDefense !== undefined
               ? { capitalDefense: nextCapitalDefense }
               : {}),
@@ -9047,6 +9150,11 @@ export const useGameStore = create<GameStoreState>()(
           let nextEvents = battle.events;
           let nextPopups = battle.popups;
           const nextRound = wrappedRound ? battle.round + 1 : battle.round;
+          let nextPendingChiVien = battle.pendingChiVien;
+          let nextLifeInfo = battle.lifeInfo;
+          let nextChiVienBanner = battle.chiVienBanner;
+          let nextAllySize = battle.allySize;
+          let nextEnemySize = battle.enemySize;
           if (wrappedRound) {
             nextUnits = clearRevealedFlags(battle.units);
             const capRes = onCapitalDefenseRoundStart(
@@ -9078,6 +9186,30 @@ export const useGameStore = create<GameStoreState>()(
             if (ovSync.logs.length > 0) {
               nextLog = [...nextLog, ...ovSync.logs];
             }
+            const cvArr = applyChiVienArrivals(
+              {
+                units: nextUnits,
+                pendingChiVien: nextPendingChiVien,
+                lifeInfo: nextLifeInfo,
+                allySize: nextAllySize,
+                enemySize: nextEnemySize,
+              },
+              nextRound,
+              get().adminConfig
+            );
+            nextUnits = cvArr.units;
+            nextPendingChiVien = cvArr.pendingChiVien;
+            nextLifeInfo = cvArr.lifeInfo;
+            if (cvArr.chiVienBanner) {
+              nextChiVienBanner = cvArr.chiVienBanner;
+            }
+            if (cvArr.logs.length > 0) {
+              nextLog = [...nextLog, ...cvArr.logs];
+            }
+            if (cvArr.addedCount > 0) {
+              nextAllySize = cvArr.allySize;
+              nextEnemySize = cvArr.enemySize;
+            }
             nextTurnOrder = sortTurnOrder(nextUnits);
             finalTurnIndex = Math.max(
               0,
@@ -9090,6 +9222,15 @@ export const useGameStore = create<GameStoreState>()(
             battle: {
               ...battle,
               units: nextUnits,
+              ...(nextAllySize !== undefined ? { allySize: nextAllySize } : {}),
+              ...(nextEnemySize !== undefined ? { enemySize: nextEnemySize } : {}),
+              ...(nextLifeInfo !== undefined ? { lifeInfo: nextLifeInfo } : {}),
+              ...(nextPendingChiVien !== undefined
+                ? { pendingChiVien: nextPendingChiVien }
+                : {}),
+              ...(nextChiVienBanner !== undefined
+                ? { chiVienBanner: nextChiVienBanner }
+                : {}),
               ...(nextCapitalDefense !== undefined
                 ? { capitalDefense: nextCapitalDefense }
                 : {}),
@@ -9274,6 +9415,11 @@ export const useGameStore = create<GameStoreState>()(
           workingBattle.round,
           resolution.updatedUnits
         );
+        let nextPendingChiVien = workingBattle.pendingChiVien;
+        let nextLifeInfo = workingBattle.lifeInfo;
+        let nextChiVienBanner = workingBattle.chiVienBanner;
+        let nextAllySize = workingBattle.allySize;
+        let nextEnemySize = workingBattle.enemySize;
         if (wrappedRound) {
           finalUnits = clearRevealedFlags(resolution.updatedUnits);
           const capRes = onCapitalDefenseRoundStart(
@@ -9304,6 +9450,30 @@ export const useGameStore = create<GameStoreState>()(
           finalUnits = ovSync.units;
           if (ovSync.logs.length > 0) {
             nextLog = [...nextLog, ...ovSync.logs];
+          }
+          const cvArr = applyChiVienArrivals(
+            {
+              units: finalUnits,
+              pendingChiVien: nextPendingChiVien,
+              lifeInfo: nextLifeInfo,
+              allySize: nextAllySize,
+              enemySize: nextEnemySize,
+            },
+            nextRound,
+            get().adminConfig
+          );
+          finalUnits = cvArr.units;
+          nextPendingChiVien = cvArr.pendingChiVien;
+          nextLifeInfo = cvArr.lifeInfo;
+          if (cvArr.chiVienBanner) {
+            nextChiVienBanner = cvArr.chiVienBanner;
+          }
+          if (cvArr.logs.length > 0) {
+            nextLog = [...nextLog, ...cvArr.logs];
+          }
+          if (cvArr.addedCount > 0) {
+            nextAllySize = cvArr.allySize;
+            nextEnemySize = cvArr.enemySize;
           }
           nextTurnOrder = sortTurnOrder(finalUnits);
           const firstAliveIdx = nextTurnOrder.findIndex((id) =>
@@ -9342,6 +9512,15 @@ export const useGameStore = create<GameStoreState>()(
           battle: {
             ...workingBattle,
             units: finalUnits,
+            ...(nextAllySize !== undefined ? { allySize: nextAllySize } : {}),
+            ...(nextEnemySize !== undefined ? { enemySize: nextEnemySize } : {}),
+            ...(nextLifeInfo !== undefined ? { lifeInfo: nextLifeInfo } : {}),
+            ...(nextPendingChiVien !== undefined
+              ? { pendingChiVien: nextPendingChiVien }
+              : {}),
+            ...(nextChiVienBanner !== undefined
+              ? { chiVienBanner: nextChiVienBanner }
+              : {}),
             ...(nextCapitalDefense !== undefined
               ? { capitalDefense: nextCapitalDefense }
               : {}),

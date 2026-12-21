@@ -2711,7 +2711,133 @@ export function BaseLifeChiVienBlock({ onFlash }: BaseLifeBlockProps) {
             {t('admin.baselife.chivien.capitalHopsEx', { hops: cv.capitalHops })}
           </span>
         </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.baselife.chivien.keepMinPct')}
+          </span>
+          <LiveNumberInput
+            testId="admin-baselife-chivien-keepMinPct"
+            value={cv.keepMinPct}
+            min={0}
+            max={100}
+            onCommit={(val) =>
+              updateChiVien({
+                keepMinPct: val,
+                keepMaxPct: Math.max(val, cv.keepMaxPct),
+              })
+            }
+          />
+          <span className="text-[10px] text-cyan-300 block leading-snug">
+            {t('admin.baselife.chivien.keepMinEx', {
+              min: cv.keepMinPct,
+              max: cv.keepMaxPct,
+            })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.baselife.chivien.keepMaxPct')}
+          </span>
+          <LiveNumberInput
+            testId="admin-baselife-chivien-keepMaxPct"
+            value={cv.keepMaxPct}
+            min={0}
+            max={100}
+            onCommit={(val) =>
+              updateChiVien({
+                keepMaxPct: Math.max(cv.keepMinPct, val),
+              })
+            }
+          />
+          <span className="text-[10px] text-cyan-300 block leading-snug">
+            {t('admin.baselife.chivien.keepMaxEx', {
+              max: cv.keepMaxPct,
+            })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.baselife.chivien.lateChancePct')}
+          </span>
+          <LiveNumberInput
+            testId="admin-baselife-chivien-lateChancePct"
+            value={cv.lateChancePct}
+            min={0}
+            max={100}
+            onCommit={(val) => updateChiVien({ lateChancePct: val })}
+          />
+          <span
+            data-testid="admin-baselife-chivien-late-live-example"
+            className="text-[10px] text-cyan-300 block leading-snug"
+          >
+            {t('admin.baselife.chivien.lateEx', {
+              pct: cv.lateChancePct,
+              min: cv.lateMinRound,
+              max: cv.lateMaxRound,
+            })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.baselife.chivien.lateMinRound')}
+          </span>
+          <LiveNumberInput
+            testId="admin-baselife-chivien-lateMinRound"
+            value={cv.lateMinRound}
+            min={2}
+            onCommit={(val) =>
+              updateChiVien({
+                lateMinRound: val,
+                lateMaxRound: Math.max(val, cv.lateMaxRound),
+              })
+            }
+          />
+          <span className="text-[10px] text-cyan-300 block leading-snug">
+            {t('admin.baselife.chivien.lateMinRoundEx', { round: cv.lateMinRound })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.baselife.chivien.lateMaxRound')}
+          </span>
+          <LiveNumberInput
+            testId="admin-baselife-chivien-lateMaxRound"
+            value={cv.lateMaxRound}
+            min={2}
+            onCommit={(val) =>
+              updateChiVien({
+                lateMaxRound: Math.max(cv.lateMinRound, val),
+              })
+            }
+          />
+          <span className="text-[10px] text-cyan-300 block leading-snug">
+            {t('admin.baselife.chivien.lateMaxRoundEx', { round: cv.lateMaxRound })}
+          </span>
+        </label>
       </div>
+
+      <label className="flex items-center justify-between gap-3 p-2.5 rounded border border-slate-800 bg-slate-950/60 cursor-pointer min-w-0">
+        <div className="min-w-0">
+          <span className="text-[11px] font-medium text-slate-200 block">
+            {t('admin.baselife.chivien.enemyChiVien')}
+          </span>
+          <span className="text-[10px] text-cyan-300 block leading-snug">
+            {t('admin.baselife.chivien.enemyChiVienEx')}
+          </span>
+        </div>
+        <input
+          type="checkbox"
+          data-testid="admin-baselife-chivien-enemyChiVien"
+          checked={cv.enemyChiVien}
+          onChange={(e) => updateChiVien({ enemyChiVien: e.target.checked })}
+          className="h-4 w-4 accent-cyan-400 shrink-0"
+        />
+      </label>
     </div>
   );
 }

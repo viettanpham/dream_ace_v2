@@ -13,6 +13,7 @@ import type {
   AdminConfig,
   AutoJoinBattleOverride,
   BattleCapitalDefenseState,
+  BattleChiVienBanner,
   BattleChiVienEntry,
   BattleForceCommitRow,
   BattleKind,
@@ -25,8 +26,10 @@ import type {
   CombatUnit,
   EnemyArchetype,
   ForceCommitRowId,
+  FormationConfig,
   MechClassId,
   MusterOrder,
+  PendingChiVienEntry,
   PilotAccount,
 } from '../types/game';
 import { getSecurityBand } from './baseLife';
@@ -397,6 +400,338 @@ function mergeBaseBuffsIntoEventMods(
             (prev.damageVsPiratePct ?? 0) + buffMods.damageVsPiratePct,
         }
       : {}),
+  };
+}
+
+const ENEMY_CHIVIEN_ARCHETYPE_BY_CLASS: Partial<Record<MechClassId, EnemyArchetype>> = {
+  striker: 'gunship',
+  interceptor: 'drone',
+  siege: 'sniper',
+  support: 'repair_ship',
+};
+
+export interface BuildChiVienUnitsParams {
+  side: 'ally' | 'enemy';
+  sourceId: string;
+  count: number;
+  level: number;
+  existingSideUnits: CombatUnit[];
+  adminConfig?: Partial<AdminConfig>;
+  eventMods?: BattleUnitEventModifiers;
+  engineerShieldBoost?: boolean;
+  startIdx?: number;
+  slotOffset?: number;
+  formationConfigOverride?: FormationConfig;
+  rng?: () => number;
+  onNpcBuffLog?: (
+    unit: CombatUnit,
+    buffs: Partial<Record<BuffCardKind, ActiveBuffEntry>>
+  ) => void;
+}
+
+/**
+ * CV-MID-a ITEM 2: Shared chi viện unit builder extracted from combatInit.
+ * Builds `count` units for either 'ally' (`ally_chivien_<src>_<n>`) or
+ * 'enemy' (`enemy_chivien_<src>_<n>`), placing each into a free formation slot
+ * (row by class, next available formationCol) without altering existing rows.
+ */
+export function buildChiVienUnits(params: BuildChiVienUnitsParams): CombatUnit[] {
+  const {
+    side,
+    sourceId,
+    count,
+    level,
+    existingSideUnits,
+    adminConfig,
+    eventMods,
+    engineerShieldBoost,
+    startIdx = 0,
+    slotOffset,
+    formationConfigOverride,
+    rng = Math.random,
+    onNpcBuffLog,
+  } = params;
+  const safeCount = Math.max(0, Math.floor(count));
+  if (safeCount <= 0) return [];
+
+  const classIds: MechClassId[] = MECH_CLASS_LIST.map((c) => c.id);
+  const baseFormationCfg = sanitizeFormationConfig(adminConfig?.formation);
+  const expandedFormationCfg =
+    formationConfigOverride ??
+    scaleFormationConfigForSideSize(
+      baseFormationCfg,
+      existingSideUnits.length + safeCount
+    );
+  const usedIds = new Set(existingSideUnits.map((u) => u.id));
+  const safeLevel = Math.max(1, Math.floor(level));
+  const builtUnits: CombatUnit[] = [];
+
+  for (let k = 0; k < safeCount; k++) {
+    const offset =
+      slotOffset !== undefined ? slotOffset + k : existingSideUnits.length + k;
+    const unitClass = classIds[offset % classIds.length];
+    const rowCounts = getRowCounts([...existingSideUnits, ...builtUnits]);
+    const unitRow: CombatRow = pickRowForClass(
+      unitClass,
+      rowCounts,
+      expandedFormationCfg
+    );
+
+    let maxCol = -1;
+    for (const u of existingSideUnits) {
+      if (u.row === unitRow) maxCol = Math.max(maxCol, u.formationCol ?? 0);
+    }
+    for (const u of builtUnits) {
+      if (u.row === unitRow) maxCol = Math.max(maxCol, u.formationCol ?? 0);
+    }
+    const formationCol = maxCol + 1;
+
+    const unitBuffs = rollNpcBuffCards(
+      rng,
+      side,
+      safeLevel,
+      false,
+      false,
+      adminConfig
+    );
+
+    let idSuffix = startIdx + k + 1;
+    const idPrefix = side === 'enemy' ? 'enemy_chivien' : 'ally_chivien';
+    while (usedIds.has(`${idPrefix}_${sourceId}_${idSuffix}`)) {
+      idSuffix += 1;
+    }
+    const unitId = `${idPrefix}_${sourceId}_${idSuffix}`;
+    usedIds.add(unitId);
+
+    let unitName: string;
+    let callsign: string;
+    let archetype: EnemyArchetype | undefined;
+    let resolvedClassId: MechClassId = unitClass;
+    let hasLongRangeWeapon = false;
+
+    if (side === 'enemy') {
+      archetype = ENEMY_CHIVIEN_ARCHETYPE_BY_CLASS[unitClass] ?? 'drone';
+      const archDef = ENEMY_ARCHETYPE_DEFS[archetype];
+      resolvedClassId = archDef.classId;
+      hasLongRangeWeapon = archetype === 'sniper';
+      const prefix = randomItem(ENEMY_PREFIXES, rng);
+      const baseName = randomItem(archDef.names, rng);
+      unitName = `${prefix} ${baseName}`;
+      callsign = `ECV-${idSuffix}`;
+    } else {
+      unitName =
+        ALLY_PILOT_POOL.firstNames[offset % ALLY_PILOT_POOL.firstNames.length] ??
+        `ChiVien-${idSuffix}`;
+      callsign = `CV-${idSuffix}`;
+    }
+
+    const built = buildCombatUnit({
+      id: unitId,
+      name: unitName,
+      callsign,
+      side,
+      row: unitRow,
+      formationCol,
+      ...(hasLongRangeWeapon ? { hasLongRangeWeapon: true } : {}),
+      isPlayer: false,
+      classId: resolvedClassId,
+      ...(archetype ? { archetype } : {}),
+      level: safeLevel,
+      allocatedPoints: generateNpcAllocations(resolvedClassId, safeLevel, rng),
+      npcBuffs: unitBuffs,
+      adminConfig,
+      eventMods,
+    });
+
+    const taggedBase: CombatUnit = {
+      ...built,
+      garrisonFrom: sourceId,
+    };
+    const finalUnit: CombatUnit =
+      side === 'ally' && engineerShieldBoost
+        ? {
+            ...taggedBase,
+            derived: {
+              ...taggedBase.derived,
+              maxShield: Math.round(taggedBase.derived.maxShield * 1.25),
+            },
+            shield: Math.round(taggedBase.derived.maxShield * 1.25),
+          }
+        : taggedBase;
+
+    if (onNpcBuffLog) {
+      onNpcBuffLog(finalUnit, unitBuffs);
+    }
+    builtUnits.push(finalUnit);
+  }
+
+  return builtUnits;
+}
+
+export interface ChiVienArrivalResult {
+  units: CombatUnit[];
+  pendingChiVien: PendingChiVienEntry[];
+  lifeInfo?: BattleLifeInfo;
+  chiVienBanner: BattleChiVienBanner | null;
+  logs: CombatLogEntry[];
+  addedCount: number;
+  allySize: number;
+  enemySize: number;
+}
+
+/**
+ * CV-MID-a ITEM 3: Shared round-wrap arrival helper called at every round wrap
+ * BEFORE `sortTurnOrder` so newly arrived chi viện units act in `nextRound`.
+ * Trims arrivals to free slots under the battle ceiling per side, logs trim &
+ * arrival lines, places units into free formation slots without moving existing
+ * units, and sets `chiVienBanner` for UI (CV-MID-b).
+ */
+export function applyChiVienArrivals(
+  battle: Pick<
+    BattleState,
+    'units' | 'pendingChiVien' | 'lifeInfo' | 'allySize' | 'enemySize'
+  >,
+  nextRound: number,
+  adminConfig?: Partial<AdminConfig>,
+  rng: () => number = Math.random
+): ChiVienArrivalResult {
+  const pending = battle.pendingChiVien ?? [];
+  const defaultAllySize =
+    battle.allySize ?? battle.units.filter((u) => u.side === 'ally').length;
+  const defaultEnemySize =
+    battle.enemySize ?? battle.units.filter((u) => u.side === 'enemy').length;
+
+  if (pending.length === 0) {
+    return {
+      units: battle.units,
+      pendingChiVien: [],
+      lifeInfo: battle.lifeInfo,
+      chiVienBanner: null,
+      logs: [],
+      addedCount: 0,
+      allySize: defaultAllySize,
+      enemySize: defaultEnemySize,
+    };
+  }
+
+  const arriving = pending.filter((p) => p.arriveRound === nextRound);
+  const remaining = pending.filter((p) => p.arriveRound > nextRound);
+  if (arriving.length === 0) {
+    return {
+      units: battle.units,
+      pendingChiVien: remaining,
+      lifeInfo: battle.lifeInfo,
+      chiVienBanner: null,
+      logs: [],
+      addedCount: 0,
+      allySize: defaultAllySize,
+      enemySize: defaultEnemySize,
+    };
+  }
+
+  const battleCeiling = getEffectiveBattleCeiling(adminConfig);
+  const currentUnits: CombatUnit[] = [...battle.units];
+  const logs: CombatLogEntry[] = [];
+  let latestBanner: BattleChiVienBanner | null = null;
+  let totalAdded = 0;
+  const nextChiVienEntries = battle.lifeInfo
+    ? battle.lifeInfo.chiVien.map((e) => ({ ...e }))
+    : null;
+
+  for (const entry of arriving) {
+    const sideUnits = currentUnits.filter((u) => u.side === entry.side);
+    const freeSlots = Math.max(0, battleCeiling - sideUnits.length);
+    const want = Math.max(0, Math.floor(entry.count));
+    const spawnCount = Math.min(want, freeSlots);
+    const trimmed = Math.max(0, want - spawnCount);
+    const baseName = getMapNodeById(entry.sourceId)?.name ?? entry.sourceId;
+
+    if (trimmed > 0) {
+      logs.push({
+        id: nextId('log'),
+        round: nextRound,
+        actorName: baseName,
+        tag: 'SYSTEM',
+        templateKey: 'log.chiVienTrimmed',
+        params: {
+          sectorId: entry.sourceId,
+          baseName,
+          side: entry.side,
+          trimmed,
+          ceiling: battleCeiling,
+        },
+      });
+    }
+
+    if (spawnCount > 0) {
+      const built = buildChiVienUnits({
+        side: entry.side,
+        sourceId: entry.sourceId,
+        count: spawnCount,
+        level: entry.level,
+        existingSideUnits: sideUnits,
+        adminConfig,
+        rng,
+      });
+      currentUnits.push(...built);
+      totalAdded += built.length;
+      logs.push({
+        id: nextId('log'),
+        round: nextRound,
+        actorName: baseName,
+        tag: 'SYSTEM',
+        templateKey: 'log.chiVienArrived',
+        params: {
+          sectorId: entry.sourceId,
+          baseName,
+          side: entry.side,
+          count: built.length,
+          round: nextRound,
+        },
+      });
+      latestBanner = {
+        side: entry.side,
+        sourceId: entry.sourceId,
+        count: built.length,
+        round: nextRound,
+      };
+    }
+
+    if (nextChiVienEntries) {
+      const idx = nextChiVienEntries.findIndex(
+        (e) =>
+          e.id === entry.sourceId &&
+          (e.side ?? 'ally') === entry.side &&
+          e.arriveRound === nextRound
+      );
+      if (idx >= 0) {
+        nextChiVienEntries[idx] = {
+          ...nextChiVienEntries[idx],
+          arrived: spawnCount > 0,
+          n: spawnCount,
+        };
+      }
+    }
+  }
+
+  return {
+    units: currentUnits,
+    pendingChiVien: remaining,
+    lifeInfo:
+      battle.lifeInfo && nextChiVienEntries
+        ? { ...battle.lifeInfo, chiVien: nextChiVienEntries }
+        : battle.lifeInfo,
+    chiVienBanner: latestBanner,
+    logs,
+    addedCount: totalAdded,
+    allySize: Math.min(
+      battleCeiling,
+      currentUnits.filter((u) => u.side === 'ally').length
+    ),
+    enemySize: Math.min(
+      battleCeiling,
+      currentUnits.filter((u) => u.side === 'enemy').length
+    ),
   };
 }
 
@@ -1161,6 +1496,7 @@ export function createInitialBattleState(
   // LIFE-4 / BR-10 ITEM 4 / BR-16a ITEM 2 / TANGVIEN-1 ITEM 2: Force Commit + Royal Reinforcements + Tăng viện + legacy garrison / chi viện
   let garrisonJoined = 0;
   let chiVienEntries: BattleChiVienEntry[] = [];
+  const pendingChiVien: PendingChiVienEntry[] = [];
   const hasAllyRoyal = Boolean(
     capitalDefense?.active &&
       capitalDefense.holderSide === 'ally' &&
@@ -1311,6 +1647,7 @@ export function createInitialBattleState(
       ).length;
     }
 
+    const pendingChiVienAlly: PendingChiVienEntry[] = [];
     if (
       baseLifeCfg?.switches.life &&
       baseLifeCfg.switches.chiVien &&
@@ -1324,7 +1661,8 @@ export function createInitialBattleState(
         pilot,
         sector.id,
         baseLifeCfg,
-        rng
+        rng,
+        { side: 'ally', forceCommitCfg: adminConfig?.forceCommit }
       );
       const arrivedCountById = new Map<string, number>();
       for (const sender of chiVienRoll.arrivedBySender) {
@@ -1342,14 +1680,34 @@ export function createInitialBattleState(
           });
         }
       }
+      for (const late of chiVienRoll.lateBySender) {
+        if (alreadyCommittedSet.has(late.id)) continue;
+        const senderLv = Math.max(1, activeGear.level - 2 + late.tier);
+        pendingChiVienAlly.push({
+          side: 'ally',
+          sourceId: late.id,
+          count: late.count,
+          level: senderLv,
+          tier: late.tier,
+          arriveRound: late.arriveRound,
+        });
+      }
       chiVienEntries = chiVienRoll.entries
         .filter((e) => !alreadyCommittedSet.has(e.id))
         .map((e) => {
           if (!e.arrived) return e;
           const actual = arrivedCountById.get(e.id) ?? 0;
-          return { id: e.id, n: actual, arrived: actual > 0 };
+          return {
+            ...e,
+            id: e.id,
+            n: actual,
+            arrived: actual > 0,
+            side: 'ally' as const,
+            arriveRound: 1,
+          };
         });
     }
+    pendingChiVien.push(...pendingChiVienAlly);
 
     // TANGVIEN-1 ITEM 2: Append allied Tăng viện extra GEAR (same level rules as normal units, trimmed by ceiling)
     if (allyTvRolled > 0) {
@@ -1377,6 +1735,25 @@ export function createInitialBattleState(
       const usedAllyFleetPilotNames = new Set<string>();
       for (let k = 0; k < extraSpawnSpecs.length; k++) {
         const spec = extraSpawnSpecs[k];
+        if (spec.isChiVien) {
+          const builtCv = buildChiVienUnits({
+            side: 'ally',
+            sourceId: spec.sourceId,
+            count: 1,
+            level: spec.level,
+            existingSideUnits: [...allyUnits, ...addedAllies],
+            adminConfig,
+            eventMods: allyEventMods,
+            engineerShieldBoost: pilot.engineerShieldBoost,
+            startIdx: spec.idx,
+            slotOffset: allyUnits.length + k,
+            formationConfigOverride: expandedAllyFormationCfg,
+            rng,
+            onNpcBuffLog: pushNpcBuffLog,
+          });
+          addedAllies.push(...builtCv);
+          continue;
+        }
         const unitClass = classIds[(allyUnits.length + k) % classIds.length];
         const allyRowCounts = getRowCounts([...allyUnits, ...addedAllies]);
         const unitRow = pickRowForClass(
@@ -1965,6 +2342,82 @@ export function createInitialBattleState(
     guardianSpawned = true;
   }
 
+  // CV-MID-a ITEM 1 & 2: Enemy chi viện mirror on hostile-base assaults
+  if (
+    !autoJoinOverride &&
+    baseLifeCfg?.switches.life &&
+    baseLifeCfg.switches.chiVien &&
+    baseLifeCfg.chiVien.enemyChiVien &&
+    matchedSector &&
+    resolvedKind === 'assault' &&
+    !isPirateBattle &&
+    holderFaction === 'hostile'
+  ) {
+    const enemyCommittedSet = new Set(
+      forcePlan?.enemy.committingSectorIds ?? []
+    );
+    const enemyCvRoll = rollChiVienForBattle(
+      pilot,
+      sector.id,
+      baseLifeCfg,
+      rng,
+      { side: 'enemy', forceCommitCfg: adminConfig?.forceCommit }
+    );
+    const enemyArrivedCountById = new Map<string, number>();
+    let remainingEnemySlots = Math.max(0, battleCeiling - rawEnemyUnits.length);
+    for (const sender of enemyCvRoll.arrivedBySender) {
+      if (enemyCommittedSet.has(sender.id)) continue;
+      const toAdd = Math.min(sender.count, remainingEnemySlots);
+      remainingEnemySlots -= toAdd;
+      enemyArrivedCountById.set(sender.id, toAdd);
+      if (toAdd > 0) {
+        const senderLv = Math.max(1, partyAnchor - 2 + sender.tier);
+        const builtEnemyCv = buildChiVienUnits({
+          side: 'enemy',
+          sourceId: sender.id,
+          count: toAdd,
+          level: senderLv,
+          existingSideUnits: rawEnemyUnits,
+          adminConfig,
+          eventMods: enemyEventMods,
+          rng,
+          onNpcBuffLog: pushNpcBuffLog,
+        });
+        rawEnemyUnits.push(...builtEnemyCv);
+      }
+    }
+    for (const late of enemyCvRoll.lateBySender) {
+      if (enemyCommittedSet.has(late.id)) continue;
+      const senderLv = Math.max(1, partyAnchor - 2 + late.tier);
+      pendingChiVien.push({
+        side: 'enemy',
+        sourceId: late.id,
+        count: late.count,
+        level: senderLv,
+        tier: late.tier,
+        arriveRound: late.arriveRound,
+      });
+    }
+    const enemyCvEntries = enemyCvRoll.entries
+      .filter((e) => !enemyCommittedSet.has(e.id))
+      .map((e) => {
+        if (!e.arrived) return e;
+        const actual = enemyArrivedCountById.get(e.id) ?? 0;
+        return {
+          ...e,
+          id: e.id,
+          n: actual,
+          arrived: actual > 0,
+          side: 'enemy' as const,
+          arriveRound: 1,
+        };
+      });
+    chiVienEntries = [...chiVienEntries, ...enemyCvEntries];
+    if (rawEnemyUnits.length > enemySize) {
+      enemySize = Math.min(battleCeiling, rawEnemyUnits.length) as BattleSize;
+    }
+  }
+
   const enemyUnits: CombatUnit[] = autoPlaceFormation(
     rawEnemyUnits,
     enemyFormationConfig,
@@ -1979,8 +2432,9 @@ export function createInitialBattleState(
         }
       : undefined;
   const forceBattleRef =
-    forceRowsInfo &&
-    (forceRowsInfo.ally.length > 0 || forceRowsInfo.enemy.length > 0)
+    (forceRowsInfo &&
+      (forceRowsInfo.ally.length > 0 || forceRowsInfo.enemy.length > 0)) ||
+    pendingChiVien.length > 0
       ? nextId('force_battle')
       : undefined;
 
@@ -2351,6 +2805,7 @@ export function createInitialBattleState(
       ? { admiralContext: battleAdmiralPlan.context }
       : {}),
     ...(worldOpMods.worldOps.length > 0 ? { worldOps: worldOpMods.worldOps } : {}),
+    ...(pendingChiVien.length > 0 ? { pendingChiVien } : {}),
     isResolving: false,
     summary: null,
   };

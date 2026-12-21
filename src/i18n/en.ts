@@ -849,6 +849,8 @@ export const EN_TRANSLATIONS = {
   'log.tangVienTrimmed':
     '{base}: {side} Reinforcements x{stacks} (+{added} GEAR, {trimmed} trimmed by battle ceiling)',
   'log.defenderReinforcements': 'Defender reinforcements: +{n} ships ({side})',
+  'log.chiVienArrived': 'Reinforcements arrived: {count} GEAR from {base}',
+  'log.chiVienTrimmed': '{count} GEAR could not enter: battle reached ceiling ({ceiling})',
   'log.enemyThreat': 'Enemy reinforcements: {details}',
   'log.enemyThreat.ships': '{from} → {to} ships',
   'log.enemyThreat.gear': 'GEAR {gear}',
@@ -5070,6 +5072,24 @@ export const EN_TRANSLATIONS = {
   'admin.baselife.chivien.capitalHopsEx': 'Capital reinforces bases within {hops} hops',
   'admin.baselife.chivien.liveExample':
     '1-hop neighbor, Normal security, with Relay Station: {base}% + {relay}% = {total}% on time',
+  'admin.baselife.chivien.keepMinPct': 'Minimum dynamic reserve (%)',
+  'admin.baselife.chivien.keepMinEx':
+    'Base government adjusts home reserve within {min}%–{max}%',
+  'admin.baselife.chivien.keepMaxPct': 'Maximum dynamic reserve (%)',
+  'admin.baselife.chivien.keepMaxEx':
+    'Keeps up to {max}% garrison at home under danger or raid',
+  'admin.baselife.chivien.lateChancePct': 'Mid-battle late arrival chance (%)',
+  'admin.baselife.chivien.lateEx':
+    'Missed battle start: {pct}% arrive late on rounds {min}-{max}',
+  'admin.baselife.chivien.lateMinRound': 'Earliest late arrival round',
+  'admin.baselife.chivien.lateMinRoundEx':
+    'Late reinforcements arrive no earlier than round {round}',
+  'admin.baselife.chivien.lateMaxRound': 'Latest late arrival round',
+  'admin.baselife.chivien.lateMaxRoundEx':
+    'Late reinforcements arrive no later than round {round}',
+  'admin.baselife.chivien.enemyChiVien': 'Enemy bases also reinforce',
+  'admin.baselife.chivien.enemyChiVienEx':
+    'When assaulting a hostile base, nearby hostile bases also send reinforcements',
   'admin.baselife.supply.start': 'Starting supply (%)',
   'admin.baselife.supply.startEx': 'New bases start at {pct}% supply',
   'admin.baselife.supply.decayPerDay': 'Normal daily decay (%)',

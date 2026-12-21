@@ -342,12 +342,18 @@ export const DEFAULT_BASE_LIFE_CONFIG: BaseLifeConfig = {
   },
   chiVien: {
     sendPct: 30,
-    keepPct: 50,
+    keepPct: 30,
+    keepMinPct: 5,
+    keepMaxPct: 90,
     baseChancePct: 70,
     perExtraHopPct: 15,
     perDangerBandPct: 10,
     relayBonusPct: 15,
     capitalHops: 2,
+    lateChancePct: 50,
+    lateMinRound: 2,
+    lateMaxRound: 5,
+    enemyChiVien: true,
   },
   supply: {
     start: 70,
@@ -1323,9 +1329,30 @@ export function sanitizeBaseLifeConfig(raw?: unknown): BaseLifeConfig {
     obj.chiVien && typeof obj.chiVien === 'object'
       ? (obj.chiVien as Partial<BaseLifeChiVienConfig>)
       : {};
+  const keepMinPct = clampInt(
+    rawChiVien.keepMinPct,
+    def.chiVien.keepMinPct,
+    0,
+    100
+  );
+  const keepMaxPct = Math.max(
+    keepMinPct,
+    clampInt(rawChiVien.keepMaxPct, def.chiVien.keepMaxPct, 0, 100)
+  );
+  const lateMinRound = clampInt(
+    rawChiVien.lateMinRound,
+    def.chiVien.lateMinRound,
+    2
+  );
+  const lateMaxRound = Math.max(
+    lateMinRound,
+    clampInt(rawChiVien.lateMaxRound, def.chiVien.lateMaxRound, 2)
+  );
   const chiVien: BaseLifeChiVienConfig = {
     sendPct: clampInt(rawChiVien.sendPct, def.chiVien.sendPct, 0, 100),
     keepPct: clampInt(rawChiVien.keepPct, def.chiVien.keepPct, 0, 100),
+    keepMinPct,
+    keepMaxPct,
     baseChancePct: clampInt(rawChiVien.baseChancePct, def.chiVien.baseChancePct, 0, 100),
     perExtraHopPct: clampInt(
       rawChiVien.perExtraHopPct,
@@ -1341,6 +1368,18 @@ export function sanitizeBaseLifeConfig(raw?: unknown): BaseLifeConfig {
     ),
     relayBonusPct: clampInt(rawChiVien.relayBonusPct, def.chiVien.relayBonusPct, 0, 100),
     capitalHops: clampInt(rawChiVien.capitalHops, def.chiVien.capitalHops, 0),
+    lateChancePct: clampInt(
+      rawChiVien.lateChancePct,
+      def.chiVien.lateChancePct,
+      0,
+      100
+    ),
+    lateMinRound,
+    lateMaxRound,
+    enemyChiVien:
+      typeof rawChiVien.enemyChiVien === 'boolean'
+        ? rawChiVien.enemyChiVien
+        : def.chiVien.enemyChiVien,
   };
 
   const rawSupply =

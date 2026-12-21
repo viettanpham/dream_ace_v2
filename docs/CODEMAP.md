@@ -1906,3 +1906,17 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/i18n/vi.ts — STORY-1a Vietnamese strings for Admin storyteller, `'world_op'` news, and `'chong_pha_hoai'` mission
 - src/i18n/en.ts — STORY-1a English strings for Admin storyteller, `'world_op'` news, and `'chong_pha_hoai'` mission
 - src/engine/__tests__/story1a.test.ts — STORY-1a 5-test suite (doctrine mult + quiet block, deu_dan vs don_dap wave, tong_tan_cong raid cap bypass + area-only +20% ships, pha_hoai counter win, disabled seed parity)
+- src/types/game.ts — CV-MID-a `BaseLifeState.chiVienKeepPct`, `BattleChiVienEntry.side`/`arriveRound`, `PendingChiVienEntry`, `BattleChiVienBanner`, `BattleState.pendingChiVien`/`chiVienBanner`, `BaseLifeChiVienConfig` late/keep/enemy fields, `CombatLogTemplateKey` `'log.chiVienArrived'`/`'log.chiVienTrimmed'`
+- src/engine/baseLifeConfig.ts — CV-MID-a `keepPct: 30`, `keepMinPct`/`keepMaxPct`/`lateChancePct`/`lateMinRound`/`lateMaxRound`/`enemyChiVien` defaults & sanitizer
+- src/engine/baseLife.ts — CV-MID-a `computeDailyChiVienKeepPct()`, daily `life.chiVienKeepPct` update for both factions, and `sanitizeBaseLifeState()` preservation at save v16
+- src/engine/chiVien.ts — CV-MID-a `computeChiVienPatrolMinGear()`, faction-aware `getChiVienCandidates()`, late arrival + enemy mirror roll in `rollChiVienForBattle()`, post-battle late-arrival loss handling
+- src/engine/combatInit.ts — CV-MID-a extracted `buildChiVienUnits()`, `applyChiVienArrivals()` (ceiling trim, logs, banner), pending late ally + enemy mirror chi viện wiring in `initBattle()`
+- src/engine/combat.ts — CV-MID-a re-exports `buildChiVienUnits`, `applyChiVienArrivals`, and their types
+- src/store/useGameStore.ts — CV-MID-a reserves `pendingChiVien` GEAR under `battle.forceRef` at battle launch and runs `applyChiVienArrivals()` before `sortTurnOrder()` at all round-wrap sites
+- src/utils/combatLogFormat.ts — CV-MID-a handles `'log.chiVienArrived'` and `'log.chiVienTrimmed'` system log lines
+- src/i18n/index.ts — CV-MID-a formats `'log.chiVienArrived'` and `'log.chiVienTrimmed'` combat log messages
+- src/components/admin/BaseLifeAdminBlocks.tsx — CV-MID-a `BaseLifeChiVienBlock` inputs for `keepMinPct`/`keepMaxPct`/`lateChancePct`/`lateMinRound`/`lateMaxRound` with live examples + `enemyChiVien` toggle
+- src/i18n/vi.ts — CV-MID-a Vietnamese strings for Admin chi viện fields/examples and arrival/trim combat logs
+- src/i18n/en.ts — CV-MID-a English strings for Admin chi viện fields/examples and arrival/trim combat logs
+- src/engine/__tests__/cvMid1.test.ts — CV-MID-a 5-test suite (late roll round range, wrap arrival acts same round, ceiling trim + log, enemy chi viện hostile-base only, early battle end = 0 loss)
+

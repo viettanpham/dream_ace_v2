@@ -587,6 +587,10 @@ export function sanitizeBaseLifeState(
       ? Math.floor(src.mkFloor)
       : undefined;
   const gov = sanitizeBaseLifeGov(src.gov);
+  const chiVienKeepPct =
+    typeof src.chiVienKeepPct === 'number' && Number.isFinite(src.chiVienKeepPct)
+      ? clamp(Math.round(src.chiVienKeepPct), 0, 100)
+      : undefined;
 
   return {
     tier,
@@ -630,11 +634,66 @@ export function sanitizeBaseLifeState(
     ...(capitalScaled !== undefined ? { capitalScaled } : {}),
     ...(mkFloor !== undefined ? { mkFloor } : {}),
     ...(gov !== undefined ? { gov } : {}),
+    ...(chiVienKeepPct !== undefined ? { chiVienKeepPct } : {}),
     ...(() => {
       const cleanHistory = sanitizeBaseLifeHistory(src.history);
       return cleanHistory ? { history: cleanHistory } : {};
     })(),
   };
+}
+
+/**
+ * CV-MID-a ITEM 0: Dynamic daily chi viện home-reserve percentage (both factions),
+ * clamped within [cfg.chiVien.keepMinPct, cfg.chiVien.keepMaxPct]:
+ * - Start from cfg.chiVien.keepPct (default 30)
+ * - +20 per security band worse than Trung bình (bandIndex > 2)
+ * - +20 if a pirate incident or raid (underAttack) is active at the sender
+ * - +10 per enemy neighbour
+ * - -15 if Rất an toàn (bandIndex === 0) and no enemy neighbour
+ */
+export function computeDailyChiVienKeepPct(
+  pilot: Pick<PilotAccount, 'baseStates' | 'pirateIncidents'>,
+  sectorId: string,
+  faction: BaseFaction,
+  score: number,
+  underAttack: boolean,
+  cfg: BaseLifeConfig = DEFAULT_BASE_LIFE_CONFIG
+): number {
+  const minPct = clamp(Math.round(cfg.chiVien.keepMinPct ?? 5), 0, 100);
+  const maxPct = Math.max(
+    minPct,
+    clamp(Math.round(cfg.chiVien.keepMaxPct ?? 90), 0, 100)
+  );
+  let pct = Number.isFinite(cfg.chiVien.keepPct) ? cfg.chiVien.keepPct : 30;
+
+  const bandIndex = getSecurityBand(score, cfg).index;
+  if (bandIndex > 2) {
+    pct += (bandIndex - 2) * 20;
+  }
+
+  const hasActivePirate = Array.isArray(pilot.pirateIncidents)
+    ? pilot.pirateIncidents.some((inc) => inc.nodeId === sectorId)
+    : false;
+  if (underAttack || hasActivePirate) {
+    pct += 20;
+  }
+
+  let enemyNeighbours = 0;
+  if (faction === 'allied' || faction === 'hostile') {
+    const oppFaction: BaseFaction = faction === 'allied' ? 'hostile' : 'allied';
+    for (const nid of neighbours(sectorId)) {
+      if (getSectorFaction(pilot, nid) === oppFaction) {
+        enemyNeighbours += 1;
+      }
+    }
+  }
+  pct += enemyNeighbours * 10;
+
+  if (bandIndex === 0 && enemyNeighbours === 0) {
+    pct -= 15;
+  }
+
+  return clamp(Math.round(pct), minPct, maxPct);
 }
 
 export function sanitizeBaseLifeGov(raw: unknown): BaseLifeGovState | undefined {
@@ -2202,12 +2261,27 @@ export function runLifeUpdate(
       }
     }
 
+    const nextChiVienKeepPct =
+      faction === 'allied' || faction === 'hostile'
+        ? computeDailyChiVienKeepPct(
+            initialized,
+            node.id,
+            faction,
+            nextScore,
+            baseState.underAttack,
+            cfg
+          )
+        : interimLife.chiVienKeepPct;
+
     nextBaseStates[node.id] = {
       ...baseState,
       life: {
         ...interimLife,
         score: nextScore,
         ...(nextSecurity !== undefined ? { security: nextSecurity } : {}),
+        ...(nextChiVienKeepPct !== undefined
+          ? { chiVienKeepPct: nextChiVienKeepPct }
+          : {}),
         lastPopMilestonePct: nextPopBucket,
       },
     };
