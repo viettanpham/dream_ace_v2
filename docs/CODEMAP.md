@@ -1919,4 +1919,14 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/i18n/vi.ts — CV-MID-a Vietnamese strings for Admin chi viện fields/examples and arrival/trim combat logs
 - src/i18n/en.ts — CV-MID-a English strings for Admin chi viện fields/examples and arrival/trim combat logs
 - src/engine/__tests__/cvMid1.test.ts — CV-MID-a 5-test suite (late roll round range, wrap arrival acts same round, ceiling trim + log, enemy chi viện hostile-base only, early battle end = 0 loss)
-
+- src/engine/commanderFleets.ts — CMDR-1a commander fleets engine (`getCommanderMaxFleets`, `getCommanderPoolView`, `createCommanderFleet`, `hireCommanderGear`, `setFleetMaxGear`, `runMonthlyCommanderUpkeep`, `payCommanderDebt`)
+- src/engine/fleets.ts — CMDR-1a `Fleet.kind`/`maxGear`, `DEFAULT_COMMANDER_FLEETS_CONFIG`, `sanitizeCommanderFleetsConfig`, `isCommanderFleet`/`getNationalFleets`/`getCommanderFleets`/`getFleetGearCap`, `commanderInit`/`lastCmdrUpkeepMonth`, `moveGear` kind guard, flagship overflow guard, `getFleetView`/`getCapitalPoolView` national-default + commander filter
+- src/engine/fleetCommand.ts — CMDR-1a excludes commander fleets from `isFleetEligibleForAutoCommand`, capital guard/border reserve & monthly AI hire; invokes `runMonthlyCommanderUpkeep` in `runDailyFleetCommandPass`
+- src/engine/admirals.ts — CMDR-1a reserves legendary A05 Kai Arden for first CMDR fleet in new world (`ensureStartingFleetAdmirals`) and exports `ensurePilotAdmirals`
+- src/engine/combatInit.ts — CMDR-1a commander fleet ally units use `getPilotHighestGearLevel` + admiral/training level and elite `%` HP/ATK/DEF on top of flagship mods while keeping `forceGroup: 'fleet'`
+- src/engine/migration.ts — CMDR-1a preserves optional `pilot.commanderDebt`, `fleets.commanderInit`, `fleets.lastCmdrUpkeepMonth` and grants starting commander fleets once at save v16
+- src/store/useGameStore.ts — CMDR-1a resets `commanderDebt` and runs `ensureStartingFleetAdmirals` on world resets
+- src/types/game.ts — CMDR-1a optional `FleetKind`, `Fleet.kind`/`maxGear`, `CommanderFleetsConfig`, `PilotFleetsState.commanderInit`/`lastCmdrUpkeepMonth`, `PilotAccount.commanderDebt`
+- src/engine/__tests__/cmdr1a.test.ts — CMDR-1a 5-test suite (start + old save idempotency, MK-0/MK-XIV Lv140 caps, wallet hire/moveGear guards, auto pass exclusion + battle strength, monthly upkeep + debt + no back-charge)
+- src/engine/__tests__/fleetsBr18a.test.ts — CMDR-1a updated national fleet count assertion to `getNationalFleets(pilot.fleets?.ally)`
+- src/engine/__tests__/fleetHire1.test.ts — CMDR-1a updated national fleet count assertion to `getNationalFleets(pilot.fleets?.ally)`

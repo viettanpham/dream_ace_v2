@@ -5,6 +5,7 @@ import { runMonthlyAiFleetHirePass } from '../fleetCommand';
 import {
   DEFAULT_FLEETS_CONFIG,
   DEFAULT_FLEET_HIRE_CONFIG,
+  getNationalFleets,
   getRegularGearPrice,
   hireNationalGear,
   syncCapitalFleetPoolForCapGrowth,
@@ -25,9 +26,10 @@ describe('TASK FLEET-HIRE-1 — Regular GEAR hiring & 10x20 start', () => {
     const fresh = createFreshCampaignState('HireTest', 'striker', makeSeededRng(101));
     const pilot = fresh.pilot;
 
-    expect(pilot.fleets?.ally).toHaveLength(10);
+    const allyNational = getNationalFleets(pilot.fleets?.ally);
+    expect(allyNational).toHaveLength(10);
     expect(pilot.fleets?.enemy).toHaveLength(10);
-    const allyInFleets = pilot.fleets!.ally.reduce((s, f) => s + f.pool.ready, 0);
+    const allyInFleets = allyNational.reduce((s, f) => s + f.pool.ready, 0);
     const enemyInFleets = pilot.fleets!.enemy.reduce((s, f) => s + f.pool.ready, 0);
     expect(allyInFleets).toBe(200);
     expect(enemyInFleets).toBe(200);

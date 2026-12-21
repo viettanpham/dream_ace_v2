@@ -79,10 +79,13 @@ import {
   sanitizeEnemyLevelConfig,
 } from './enemyLevel';
 import { buildEnrageActivationLogs } from './enrage';
+import { getPilotHighestGearLevel } from './baseSiege';
 import {
   findFleetById,
   getFlagshipConfig,
   getFleetShortName,
+  isCommanderFleet,
+  sanitizeCommanderFleetsConfig,
 } from './fleets';
 import {
   applyBattleAdmiralEffectsToUnit,
@@ -1761,18 +1764,22 @@ export function createInitialBattleState(
           allyRowCounts,
           expandedAllyFormationCfg
         );
-        const unitBuffs = rollNpcBuffCards(
-          rng,
-          'ally',
-          spec.level,
-          false,
-          false,
-          adminConfig
-        );
         const isFleetSpec = spec.forceGroup === 'fleet' && Boolean(spec.fleetId);
         const fleetRec = isFleetSpec && spec.fleetId
           ? findFleetById(pilot, spec.fleetId)
           : null;
+        const isCmdrFleet = Boolean(isFleetSpec && isCommanderFleet(fleetRec));
+        const baseAllyLevel = isCmdrFleet
+          ? getPilotHighestGearLevel(pilot)
+          : spec.level;
+        const unitBuffs = rollNpcBuffCards(
+          rng,
+          'ally',
+          baseAllyLevel,
+          false,
+          false,
+          adminConfig
+        );
         let pilotName: string;
         if (isFleetSpec) {
           const unusedNames = ALLY_PILOT_POOL.firstNames.filter(
@@ -1805,7 +1812,7 @@ export function createInitialBattleState(
           }
           return bonus;
         })();
-        const allyUnitLevel = Math.max(1, spec.level + allyFleetExtraLevel);
+        const allyUnitLevel = Math.max(1, baseAllyLevel + allyFleetExtraLevel);
         const built = buildCombatUnit({
           id: spec.isChiVien
             ? `ally_chivien_${spec.sourceId}_${spec.idx + 1}`
@@ -1850,7 +1857,7 @@ export function createInitialBattleState(
                 fleetRec?.flagship ?? 'cruiser',
                 adminConfig?.fleets
               );
-              return {
+              const afterFlagship = {
                 ...spareDerived,
                 maxHp: Math.max(
                   1,
@@ -1863,6 +1870,36 @@ export function createInitialBattleState(
                   Math.round(
                     spareDerived.defenseRating *
                       Math.max(0.1, 1 + fsCfg.defPct / 100)
+                  )
+                ),
+              };
+              if (!isCmdrFleet) {
+                return afterFlagship;
+              }
+              const eliteCfg = sanitizeCommanderFleetsConfig(
+                adminConfig?.fleets?.commander
+              ).elite;
+              return {
+                ...afterFlagship,
+                maxHp: Math.max(
+                  1,
+                  Math.round(
+                    afterFlagship.maxHp *
+                      Math.max(0.1, 1 + eliteCfg.hpPct / 100)
+                  )
+                ),
+                attackPower: Math.max(
+                  1,
+                  Math.round(
+                    afterFlagship.attackPower *
+                      Math.max(0.1, 1 + eliteCfg.atkPct / 100)
+                  )
+                ),
+                defenseRating: Math.max(
+                  0,
+                  Math.round(
+                    afterFlagship.defenseRating *
+                      Math.max(0.1, 1 + eliteCfg.defPct / 100)
                   )
                 ),
               };

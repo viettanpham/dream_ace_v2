@@ -10,6 +10,7 @@ import {
   getCapitalPoolView,
   getCapitalSectorIdForFaction,
   getEligibleFleetsForSector,
+  getNationalFleets,
   markFleetsInBattle,
   orderMove,
   renameFleet,
@@ -61,15 +62,16 @@ describe('BR-18a: VSS regular fleets', () => {
     expect(allyCapital).toBeTruthy();
     expect(enemyCapital).toBeTruthy();
 
-    expect(pilot.fleets?.ally).toHaveLength(10);
+    const allyNational = getNationalFleets(pilot.fleets?.ally);
+    expect(allyNational).toHaveLength(10);
     expect(pilot.fleets?.enemy).toHaveLength(10);
 
-    const allyNames = new Set(pilot.fleets!.ally.map((f) => f.name));
+    const allyNames = new Set(allyNational.map((f) => f.name));
     const enemyNames = new Set(pilot.fleets!.enemy.map((f) => f.name));
     expect(allyNames.size).toBe(10);
     expect(enemyNames.size).toBe(10);
 
-    for (const f of pilot.fleets!.ally) {
+    for (const f of allyNational) {
       expect(f.pool.ready).toBe(20);
       expect(f.status).toBe('capital');
       expect(f.locationId).toBe(allyCapital);

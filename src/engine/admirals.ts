@@ -1372,7 +1372,7 @@ export interface AdmiralActionResult {
   displayName?: string;
 }
 
-function ensurePilotAdmirals(pilot: PilotAccount): PilotAdmiralsState {
+export function ensurePilotAdmirals(pilot: PilotAccount): PilotAdmiralsState {
   if (pilot.admirals) {
     return {
       legendary: { ...pilot.admirals.legendary },

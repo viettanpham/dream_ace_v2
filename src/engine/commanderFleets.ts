@@ -3,7 +3,6 @@ import type {
   BaseLifeConfig,
   CommanderFleetsConfig,
   Fleet,
-  FleetActionResult,
   FleetLogEntry,
   FleetsConfig,
   PilotAccount,
@@ -35,6 +34,7 @@ import {
   sanitizeFleetHireConfig,
   sanitizeFleetsConfig,
   syncCapitalFleetPoolForCapGrowth,
+  type FleetActionResult,
 } from './fleets';
 import { sanitizeWorldTimeConfig } from './worldClock';
 
