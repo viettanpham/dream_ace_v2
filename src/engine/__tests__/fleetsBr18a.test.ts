@@ -206,6 +206,9 @@ describe('BR-18a: VSS regular fleets', () => {
     const fresh = createFreshCampaignState('Commander', 'striker', makeSeededRng(11));
     const admin = createDefaultAdminConfig();
     admin.maxUnitsPerSide = 35;
+    if (admin.fleets?.commander) {
+      admin.fleets.commander = { ...admin.fleets.commander, switchOn: false };
+    }
 
     const allyCapital = getCapitalSectorIdForFaction(fresh.pilot, 'ally')!;
     const targetBaseId =
@@ -302,6 +305,9 @@ describe('BR-18a: VSS regular fleets', () => {
     const fresh = createFreshCampaignState('Commander', 'striker', makeSeededRng(21));
     const admin = createDefaultAdminConfig();
     admin.maxUnitsPerSide = 30;
+    if (admin.fleets?.commander) {
+      admin.fleets.commander = { ...admin.fleets.commander, switchOn: false };
+    }
     const allyCapital = getCapitalSectorIdForFaction(fresh.pilot, 'ally')!;
     const targetBaseId =
       getMapNodes().find((n) => n.id !== allyCapital && n.baseType !== 'capital')?.id ??

@@ -1687,6 +1687,8 @@ export interface MusterRow {
   sectorId: string;
   group: ForceCommitRowId;
   fleetId?: string;
+  /** CMDR-1c: True when this muster row represents a commander escort fleet. */
+  escort?: boolean;
   count: number;
 }
 
@@ -1699,6 +1701,8 @@ export interface LaunchBattleOptions {
   kind?: BattleKind;
   sourceId?: string | null;
   muster?: MusterOrder;
+  /** CMDR-1c: Optional exact escort GEAR count for this battle (0 = no escort). */
+  escortCount?: number;
 }
 
 export type AutoStopReason =
@@ -1728,6 +1732,8 @@ export interface AutoRepeatSession {
   kind?: BattleKind;
   sourceId?: string | null;
   muster?: MusterOrder;
+  /** CMDR-1c: Preserved manual escortCount across auto-repeat runs. */
+  escortCount?: number;
   completedRuns: number;
   wins: number;
   consecutiveDefeats?: number;
@@ -1886,6 +1892,8 @@ export interface PilotAccount {
   commanderDebt?: number;
   /** CMDR-1b: Priority order of commander escort fleet IDs (first = first into battle, optional). */
   cmdrEscortOrder?: string[];
+  /** CMDR-1c: Optional per-save commander escort share override by battle kind (0-100). */
+  cmdrEscortShare?: Partial<CommanderEscortShareConfig>;
 }
 
 export type FleetFaction = 'ally' | 'enemy';
@@ -1990,6 +1998,16 @@ export interface FleetSpeedMultConfig {
   commander: number;
 }
 
+export interface CommanderEscortShareConfig {
+  defend: number;
+  assault: number;
+  patrol: number;
+  pirate: number;
+  mission: number;
+}
+
+export type CommanderEscortShareKey = keyof CommanderEscortShareConfig;
+
 export interface CommanderFleetsConfig {
   switchOn: boolean;
   startFleets: number;
@@ -2009,6 +2027,10 @@ export interface CommanderFleetsConfig {
   joinDaysMin: number;
   /** CMDR-1b: Maximum days for a commander fleet to join escort (default 3). */
   joinDaysMax: number;
+  /** CMDR-1c: Share (%) of non-own battle places reserved first for escort fleets by battle kind (0-100). */
+  escortSharePct: CommanderEscortShareConfig;
+  /** CMDR-1c: Share (%) of ready GEAR each base group keeps at home when escorts fight alongside (0-100). */
+  baseKeepHomePct: number;
 }
 
 export interface FleetsConfig {
@@ -3375,6 +3397,8 @@ export interface BattleForceCommitRow {
   /** BR-18a: fleet metadata when group === 'fleet'. */
   fleetId?: string;
   fleetName?: string;
+  /** CMDR-1c: True when this fleet row is a commander escort fleet. */
+  escort?: boolean;
 }
 
 export interface BattleLifeInfo {

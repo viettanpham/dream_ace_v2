@@ -1918,7 +1918,8 @@ function finalizeBattleOutcome(
           updatedUnits,
           battleSettlementDay,
           state.adminConfig,
-          battleFleetIds
+          battleFleetIds,
+          battle.sectorId
         ).pilot
       : pilotAfterLifeBattle;
   const pilotAfterAdmiralOutcome = recordBattleOutcomeForAdmirals(
@@ -2817,6 +2818,12 @@ function launchBattleForSector(
           state.autoRepeatSession.muster?.targetSectorId === targetSectorId
         ? state.autoRepeatSession.muster
         : undefined;
+  const effectiveEscortCount =
+    opts?.escortCount !== undefined
+      ? opts.escortCount
+      : state.autoRepeatSession?.active
+        ? state.autoRepeatSession.escortCount
+        : undefined;
   const battleState = createInitialBattleState(
     state.pilot,
     targetSectorId,
@@ -2829,7 +2836,8 @@ function launchBattleForSector(
     undefined,
     undefined,
     undefined,
-    effectiveMuster
+    effectiveMuster,
+    effectiveEscortCount
   );
   soundFx.playConfirm();
 
@@ -4148,6 +4156,11 @@ export const useGameStore = create<GameStoreState>()(
           opts.muster.targetSectorId === chosenSector
             ? opts.muster
             : undefined;
+        const sessionEscortCount =
+          typeof opts?.escortCount === 'number' &&
+          Number.isFinite(opts.escortCount)
+            ? Math.max(0, Math.floor(opts.escortCount))
+            : undefined;
         soundFx.playConfirm();
         set({
           autoRepeatLimit: chosenLimit,
@@ -4160,6 +4173,9 @@ export const useGameStore = create<GameStoreState>()(
             kind: resolvedKind,
             sourceId: resolvedSourceId,
             ...(sessionMuster ? { muster: sessionMuster } : {}),
+            ...(sessionEscortCount !== undefined
+              ? { escortCount: sessionEscortCount }
+              : {}),
             completedRuns: 0,
             wins: 0,
             consecutiveDefeats: 0,
@@ -4178,6 +4194,9 @@ export const useGameStore = create<GameStoreState>()(
             kind: resolvedKind,
             sourceId: resolvedSourceId,
             ...(sessionMuster ? { muster: sessionMuster } : {}),
+            ...(sessionEscortCount !== undefined
+              ? { escortCount: sessionEscortCount }
+              : {}),
           });
         } else if (state.battle.prestage?.active) {
           get().confirmPrestage();
@@ -8098,7 +8117,8 @@ export const useGameStore = create<GameStoreState>()(
             [],
             Math.max(0, Math.floor(state.pilot.worldClock?.worldDay ?? 0)),
             state.adminConfig,
-            cancelFleetIds
+            cancelFleetIds,
+            battle.sectorId
           ).pilot;
         }
         const pilotPatch =
@@ -9693,7 +9713,8 @@ export const useGameStore = create<GameStoreState>()(
                 [],
                 Math.max(0, Math.floor(state.pilot.worldClock?.worldDay ?? 0)),
                 state.adminConfig,
-                exitFleetIds
+                exitFleetIds,
+                state.battle.sectorId
               ).pilot;
             }
           }

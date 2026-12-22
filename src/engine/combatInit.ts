@@ -82,6 +82,7 @@ import { buildEnrageActivationLogs } from './enrage';
 import { getPilotHighestGearLevel } from './baseSiege';
 import {
   findFleetById,
+  getEscortFleetsForBattle,
   getFlagshipConfig,
   getFleetShortName,
   isCommanderFleet,
@@ -750,7 +751,8 @@ export function createInitialBattleState(
   nowMs?: number,
   useAllySpares = true,
   autoJoinOverride?: AutoJoinBattleOverride | null,
-  musterOrder?: MusterOrder | null
+  musterOrder?: MusterOrder | null,
+  escortCount?: number
 ): BattleState {
   const battleNowMs = nowMs ?? Date.now();
   const resolvedKind: BattleKind =
@@ -1119,6 +1121,9 @@ export function createInitialBattleState(
     allyHauThuanShips;
 
   const gearRecoveryCfg = sanitizeGearRecoveryConfig(adminConfig?.gearRecovery);
+  const hasAdminSizeOverride =
+    adminConfig?.battleSizeOverride !== undefined &&
+    adminConfig?.battleSizeOverride !== null;
   const autoJoinForcePlan = autoJoinOverride
     ? (() => {
         const wantAllies = Math.max(
@@ -1163,15 +1168,67 @@ export function createInitialBattleState(
           });
           left -= take;
         }
+        // CMDR-1c ITEM 4: Join-run adds commander escorts AFTER the units already fighting, up to battleCeiling.
+        let joinEscortsAdded = 0;
+        const allowJoinEscorts =
+          !hasAdminSizeOverride &&
+          (escortCount === undefined ||
+            (Number.isFinite(escortCount) && Math.floor(escortCount) > 0));
+        if (allowJoinEscorts) {
+          const joinEscortFleets = getEscortFleetsForBattle(
+            pilot,
+            adminConfig?.fleets
+          );
+          let escortRemaining = Math.max(
+            0,
+            battleCeiling - allyOwnNonBaseCount - specs.length
+          );
+          if (typeof escortCount === 'number' && Number.isFinite(escortCount)) {
+            escortRemaining = Math.min(
+              escortRemaining,
+              Math.max(0, Math.floor(escortCount))
+            );
+          }
+          for (const ef of joinEscortFleets) {
+            if (escortRemaining <= 0) break;
+            const ready = Math.max(0, Math.floor(ef.pool.ready));
+            const take = Math.min(ready, escortRemaining);
+            if (take <= 0) continue;
+            escortRemaining -= take;
+            joinEscortsAdded += take;
+            rows.push({
+              sectorId: sector.id,
+              group: 'fleet',
+              count: take,
+              layer: 'commander',
+              fleetId: ef.id,
+              fleetName: ef.name,
+              escort: true,
+            });
+            for (let idx = 0; idx < take; idx++) {
+              specs.push({
+                sectorId: sector.id,
+                group: 'fleet',
+                layer: 'commander',
+                poolIndex: idx,
+                fleetId: ef.id,
+                fleetName: ef.name,
+                escort: true,
+              });
+            }
+          }
+        }
         return {
           active: true,
           battleCeiling,
+          allyCeiling: battleCeiling,
           ally: {
             hasCommittingBase: true,
+            hasEscorts: joinEscortsAdded > 0,
             committingSectorIds: [sector.id],
             rows,
             specs,
-            totalRequested: wantAllies,
+            totalRequested: wantAllies + joinEscortsAdded,
             totalCommitted: specs.length,
             stayedHome: 0,
             effectiveFillOrder: [...forceCommitCfg.fillOrder],
@@ -1211,17 +1268,40 @@ export function createInitialBattleState(
           adminConfig,
           rng,
           useAllySpares,
+          includeEscorts: !hasAdminSizeOverride,
+          ...(escortCount !== undefined ? { escortCount } : {}),
           ...(isFixedSizeBattle ? { allyCeilingOverride: fixedSizeAllyCap } : {}),
           ...(hasExplicitOverride ? { skipEnemyCommit: true } : {}),
           ...(musterOrder ? { musterOrder } : {}),
+          enemySizeForCap: enemySize,
+          allyBaseSizeWithoutEscorts: Math.min(
+            battleCeiling,
+            allySize + (pilot.hiredWingman ? 1 : 0)
+          ),
         })
       : null;
 
+  const allyEscortOnlySpecsCount =
+    forcePlan && !forcePlan.ally.hasCommittingBase && forcePlan.ally.hasEscorts
+      ? forcePlan.ally.specs.length
+      : 0;
   if (forcePlan?.ally.hasCommittingBase) {
     // Non-base ally units = player + saved wingmen + band/buff escorts (hired merc added separately below)
     const nonMercOwn =
       1 + savedWingmen.length + allyBandBonusShips + allyHauThuanShips;
     allySize = Math.max(1, Math.min(battleCeiling, nonMercOwn)) as BattleSize;
+  } else if (allyEscortOnlySpecsCount > 0) {
+    // CMDR-1c ITEM 3: No own base commits — escorts still join, and generic wingmen fill the rest
+    // so the ally side is never smaller than it would be today without escorts.
+    const nonMercOwn =
+      1 + savedWingmen.length + allyBandBonusShips + allyHauThuanShips;
+    allySize = Math.max(
+      1,
+      Math.min(
+        battleCeiling,
+        Math.max(nonMercOwn, allySize - allyEscortOnlySpecsCount)
+      )
+    ) as BattleSize;
   }
   if (autoJoinOverride) {
     enemySize = Math.max(
@@ -1505,17 +1585,24 @@ export function createInitialBattleState(
       capitalDefense.holderSide === 'ally' &&
       capitalDefense.royalExtraGear > 0
   );
+  const hasAllyForceSpecs = Boolean(
+    forcePlan &&
+      (forcePlan.ally.hasCommittingBase || Boolean(forcePlan.ally.hasEscorts))
+  );
   const shouldBuildExtraAllies =
     hasAllyRoyal ||
     allyTvRolled > 0 ||
-    Boolean(forcePlan?.ally.hasCommittingBase) ||
+    hasAllyForceSpecs ||
     Boolean(
       baseLifeCfg?.switches.life &&
         (baseLifeCfg.switches.garrison || baseLifeCfg.switches.chiVien)
     );
   if (shouldBuildExtraAllies) {
     const effectiveAllyCeiling = isFixedSizeBattle
-      ? fixedSizeAllyCap
+      ? Math.min(
+          battleCeiling,
+          Math.max(fixedSizeAllyCap, forcePlan?.allyCeiling ?? fixedSizeAllyCap)
+        )
       : battleCeiling;
     const maxExtraAllySlots = Math.max(0, effectiveAllyCeiling - allyUnits.length);
     let remainingAllySlots = maxExtraAllySlots;
@@ -1528,6 +1615,7 @@ export function createInitialBattleState(
       spare?: boolean;
       fleetId?: string;
       fleetName?: string;
+      escort?: boolean;
       idx: number;
     }> = [];
 
@@ -1562,7 +1650,7 @@ export function createInitialBattleState(
       return Math.max(1, activeGear.level - 2 + srcLife.tier);
     };
 
-    if (forcePlan?.ally.hasCommittingBase && remainingAllySlots > 0) {
+    if (hasAllyForceSpecs && forcePlan && remainingAllySlots > 0) {
       const toTake = Math.min(forcePlan.ally.specs.length, remainingAllySlots);
       garrisonJoined = toTake;
       remainingAllySlots -= toTake;
@@ -1582,6 +1670,7 @@ export function createInitialBattleState(
           ...(spec.spare ? { spare: true } : {}),
           ...(spec.fleetId ? { fleetId: spec.fleetId } : {}),
           ...(spec.fleetName ? { fleetName: spec.fleetName } : {}),
+          ...(spec.escort ? { escort: true } : {}),
           idx,
         });
       }
@@ -1614,7 +1703,8 @@ export function createInitialBattleState(
       }
     }
 
-    // BR-16a ITEM 2: Viện binh hoàng gia for allied capital holder (royal right after local inside battle ceiling)
+    // BR-16a ITEM 2 + CMDR-1c ITEM 1: Viện binh hoàng gia for allied capital holder
+    // (inserted after escort rows and local specs, never before escort rows).
     if (hasAllyRoyal && capitalDefense && maxExtraAllySlots > 0) {
       const allyRoyalAnchor = computePartyAnchorLevel(allyUnits, activeGear.level);
       const allyRoyalLevel = Math.max(
@@ -1623,7 +1713,10 @@ export function createInitialBattleState(
       );
       let insertAt = 0;
       for (let sIdx = 0; sIdx < extraSpawnSpecs.length; sIdx++) {
-        if (extraSpawnSpecs[sIdx].forceGroup === 'local') {
+        if (
+          extraSpawnSpecs[sIdx].escort ||
+          extraSpawnSpecs[sIdx].forceGroup === 'local'
+        ) {
           insertAt = sIdx + 1;
         }
       }

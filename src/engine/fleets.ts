@@ -5,6 +5,8 @@ import type {
   BaseLifeConfig,
   BaseLifeGarrisonState,
   CombatUnit,
+  CommanderEscortShareConfig,
+  CommanderEscortShareKey,
   CommanderFleetsConfig,
   Fleet,
   FleetFaction,
@@ -146,6 +148,14 @@ export const DEFAULT_FLEET_SPEED_MULT: FleetSpeedMultConfig = {
   commander: 4,
 };
 
+export const DEFAULT_COMMANDER_ESCORT_SHARE: CommanderEscortShareConfig = {
+  defend: 50,
+  assault: 50,
+  patrol: 50,
+  pirate: 50,
+  mission: 50,
+};
+
 export const DEFAULT_COMMANDER_FLEETS_CONFIG: CommanderFleetsConfig = {
   switchOn: true,
   startFleets: 5,
@@ -166,6 +176,8 @@ export const DEFAULT_COMMANDER_FLEETS_CONFIG: CommanderFleetsConfig = {
   escortMin: 5,
   joinDaysMin: 1,
   joinDaysMax: 3,
+  escortSharePct: { ...DEFAULT_COMMANDER_ESCORT_SHARE },
+  baseKeepHomePct: 30,
 };
 
 export const DEFAULT_FLEETS_CONFIG: FleetsConfig = {
@@ -193,6 +205,7 @@ export const DEFAULT_FLEETS_CONFIG: FleetsConfig = {
   commander: {
     ...DEFAULT_COMMANDER_FLEETS_CONFIG,
     elite: { ...DEFAULT_COMMANDER_FLEETS_CONFIG.elite },
+    escortSharePct: { ...DEFAULT_COMMANDER_ESCORT_SHARE },
   },
   speedMult: { ...DEFAULT_FLEET_SPEED_MULT },
 };
@@ -322,6 +335,59 @@ export function sanitizeFleetSpeedMultConfig(
   };
 }
 
+export function cloneCommanderEscortShareConfig(
+  cfg: Partial<CommanderEscortShareConfig> | null | undefined = DEFAULT_COMMANDER_ESCORT_SHARE
+): CommanderEscortShareConfig {
+  const src = cfg ?? DEFAULT_COMMANDER_ESCORT_SHARE;
+  return {
+    defend: src.defend ?? DEFAULT_COMMANDER_ESCORT_SHARE.defend,
+    assault: src.assault ?? DEFAULT_COMMANDER_ESCORT_SHARE.assault,
+    patrol: src.patrol ?? DEFAULT_COMMANDER_ESCORT_SHARE.patrol,
+    pirate: src.pirate ?? DEFAULT_COMMANDER_ESCORT_SHARE.pirate,
+    mission: src.mission ?? DEFAULT_COMMANDER_ESCORT_SHARE.mission,
+  };
+}
+
+export function sanitizeCommanderEscortShareConfig(
+  raw?: Partial<CommanderEscortShareConfig> | null
+): CommanderEscortShareConfig {
+  const def = DEFAULT_COMMANDER_ESCORT_SHARE;
+  if (!raw || typeof raw !== 'object') {
+    return cloneCommanderEscortShareConfig(def);
+  }
+  return {
+    defend: clampPct(raw.defend, def.defend),
+    assault: clampPct(raw.assault, def.assault),
+    patrol: clampPct(raw.patrol, def.patrol),
+    pirate: clampPct(raw.pirate, def.pirate),
+    mission: clampPct(raw.mission, def.mission),
+  };
+}
+
+export function sanitizePilotCmdrEscortShare(
+  raw: unknown
+): Partial<CommanderEscortShareConfig> | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const rec = raw as Record<string, unknown>;
+  const keys: CommanderEscortShareKey[] = [
+    'defend',
+    'assault',
+    'patrol',
+    'pirate',
+    'mission',
+  ];
+  const out: Partial<CommanderEscortShareConfig> = {};
+  let hasAny = false;
+  for (const key of keys) {
+    const val = rec[key];
+    if (typeof val === 'number' && Number.isFinite(val)) {
+      out[key] = clampPct(val, DEFAULT_COMMANDER_ESCORT_SHARE[key]);
+      hasAny = true;
+    }
+  }
+  return hasAny ? out : undefined;
+}
+
 export function cloneCommanderFleetsConfig(
   cfg: CommanderFleetsConfig = DEFAULT_COMMANDER_FLEETS_CONFIG
 ): CommanderFleetsConfig {
@@ -345,6 +411,9 @@ export function cloneCommanderFleetsConfig(
     escortMin: cfg.escortMin ?? DEFAULT_COMMANDER_FLEETS_CONFIG.escortMin,
     joinDaysMin: cfg.joinDaysMin ?? DEFAULT_COMMANDER_FLEETS_CONFIG.joinDaysMin,
     joinDaysMax: cfg.joinDaysMax ?? DEFAULT_COMMANDER_FLEETS_CONFIG.joinDaysMax,
+    escortSharePct: cloneCommanderEscortShareConfig(cfg.escortSharePct),
+    baseKeepHomePct:
+      cfg.baseKeepHomePct ?? DEFAULT_COMMANDER_FLEETS_CONFIG.baseKeepHomePct,
   };
 }
 
@@ -404,7 +473,65 @@ export function sanitizeCommanderFleetsConfig(
     escortMin: clampInt(raw.escortMin, def.escortMin, 0, FLEETS_MAX_NUM),
     joinDaysMin,
     joinDaysMax,
+    escortSharePct: sanitizeCommanderEscortShareConfig(raw.escortSharePct),
+    baseKeepHomePct: clampPct(raw.baseKeepHomePct, def.baseKeepHomePct),
   };
+}
+
+/**
+ * CMDR-1c ITEM 1: Returns ally commander escort fleets with `status === 'escort'`
+ * and `ready > 0`, ordered by `pilot.cmdrEscortOrder` (then list order).
+ */
+export function getEscortFleetsForBattle(
+  pilot: PilotAccount,
+  rawFleetsCfg?: Partial<FleetsConfig> | null
+): Fleet[] {
+  const fleetsCfg = sanitizeFleetsConfig(rawFleetsCfg);
+  const cmdrCfg = sanitizeCommanderFleetsConfig(fleetsCfg.commander);
+  if (!fleetsCfg.switchOn || !cmdrCfg.switchOn) return [];
+  const allyList = pilot.fleets?.ally ?? [];
+  const eligible = allyList.filter(
+    (f) =>
+      isCommanderFleet(f) &&
+      f.status === 'escort' &&
+      Math.max(0, Math.floor(f.pool.ready)) > 0
+  );
+  if (eligible.length <= 1) return eligible;
+  const order = Array.isArray(pilot.cmdrEscortOrder) ? pilot.cmdrEscortOrder : [];
+  if (order.length === 0) return eligible;
+  const rankById = new Map<string, number>();
+  for (let i = 0; i < order.length; i++) {
+    if (!rankById.has(order[i])) {
+      rankById.set(order[i], i);
+    }
+  }
+  return [...eligible].sort((a, b) => {
+    const ra = rankById.get(a.id);
+    const rb = rankById.get(b.id);
+    if (ra !== undefined && rb !== undefined) return ra - rb;
+    if (ra !== undefined) return -1;
+    if (rb !== undefined) return 1;
+    return 0;
+  });
+}
+
+/**
+ * CMDR-1c ITEM 2b: Resolves the effective escort share (%) for a battle kind,
+ * preferring per-save `pilot.cmdrEscortShare` over config `fleets.commander.escortSharePct`.
+ */
+export function resolveCommanderEscortSharePct(
+  pilot: PilotAccount,
+  key: CommanderEscortShareKey,
+  rawFleetsCfg?: Partial<FleetsConfig> | null
+): number {
+  const cmdrCfg = sanitizeCommanderFleetsConfig(
+    sanitizeFleetsConfig(rawFleetsCfg).commander
+  );
+  const pilotVal = pilot.cmdrEscortShare?.[key];
+  if (typeof pilotVal === 'number' && Number.isFinite(pilotVal)) {
+    return clampPct(pilotVal, cmdrCfg.escortSharePct[key]);
+  }
+  return cmdrCfg.escortSharePct[key];
 }
 
 export function cloneFleetsConfig(
@@ -3153,7 +3280,8 @@ export function settlePostBattleFleetLosses(
   units: readonly CombatUnit[],
   currentDay: number,
   adminConfig?: Partial<AdminConfig> | null,
-  fleetIdsInBattle?: readonly string[]
+  fleetIdsInBattle?: readonly string[],
+  battleSectorId?: string | null
 ): FleetBattleLossSummary {
   if (!pilot.fleets) {
     return { pilot, damagedByFleetId: {} };
@@ -3161,6 +3289,10 @@ export function settlePostBattleFleetLosses(
   const fleetsCfg = sanitizeFleetsConfig(adminConfig?.fleets);
   const recoveryCfg = sanitizeGearRecoveryConfig(adminConfig?.gearRecovery);
   const safeDay = Math.max(0, Math.floor(currentDay));
+  const cleanBattleSectorId =
+    typeof battleSectorId === 'string' && battleSectorId.trim().length > 0
+      ? battleSectorId.trim()
+      : '';
 
   const deadByFleet = new Map<string, number>();
   const touchedFleetIds = new Set<string>(fleetIdsInBattle ?? []);
@@ -3235,8 +3367,9 @@ export function settlePostBattleFleetLosses(
           : fleet.status;
 
       const losses = damagedByFleetId[fleet.id] ?? 0;
-      const baseVi = getFleetSectorDisplayName(fleet.locationId, 'vi');
-      const baseEn = getFleetSectorDisplayName(fleet.locationId, 'en');
+      const logSectorId = cleanBattleSectorId || fleet.locationId;
+      const baseVi = getFleetSectorDisplayName(logSectorId, 'vi');
+      const baseEn = getFleetSectorDisplayName(logSectorId, 'en');
       battleLogs.push({
         day: safeDay,
         faction,
@@ -3244,7 +3377,7 @@ export function settlePostBattleFleetLosses(
         kind: 'battle',
         params: {
           fleetName: fleet.name,
-          sectorId: fleet.locationId,
+          sectorId: logSectorId,
           baseNameVi: baseVi,
           baseNameEn: baseEn,
           losses,

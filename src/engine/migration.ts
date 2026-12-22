@@ -355,6 +355,7 @@ import {
   ensureCommanderEscortInit,
   sanitizeCmdrEscortOrder,
   sanitizeFleetsConfig,
+  sanitizePilotCmdrEscortShare,
   sanitizePilotFleetLog,
   sanitizePilotFleets,
 } from './fleets';
@@ -3352,6 +3353,9 @@ export function migrateSaveData(
       rawPilot.cmdrEscortOrder,
       sanitizedFleets.ally
     );
+    const sanitizedCmdrEscortShare = sanitizePilotCmdrEscortShare(
+      rawPilot.cmdrEscortShare
+    );
     const sanitizedLastBattleSectorId =
       typeof rawPilot.lastBattleSectorId === 'string' &&
       rawPilot.lastBattleSectorId.trim().length > 0
@@ -3517,6 +3521,9 @@ export function migrateSaveData(
         : {}),
       ...(sanitizedCmdrEscortOrder !== undefined
         ? { cmdrEscortOrder: sanitizedCmdrEscortOrder }
+        : {}),
+      ...(sanitizedCmdrEscortShare !== undefined
+        ? { cmdrEscortShare: sanitizedCmdrEscortShare }
         : {}),
       ...(sanitizedEnemyFaction !== undefined
         ? { enemyFaction: sanitizedEnemyFaction }

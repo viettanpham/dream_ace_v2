@@ -1978,3 +1978,13 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/engine/__tests__/fleetsBr18a.test.ts — CMDR-1b set x1 `speedMult` in existing x1 national speed fixture
 - src/engine/__tests__/admiralsBr20.test.ts — CMDR-1b set x1 `speedMult` in existing x1 national speed fixture
 - src/engine/__tests__/cmdr1a.test.ts — CMDR-1b updated test 4 starting commander fleet status assertion to `'escort'` (`locationId: ''`) per ITEM 4
+
+- src/types/game.ts — CMDR-1c added `CommanderEscortShareConfig`/`CommanderEscortShareKey`, `CommanderFleetsConfig.escortSharePct`/`baseKeepHomePct`, `PilotAccount.cmdrEscortShare`, `LaunchBattleOptions.escortCount`, `AutoRepeatSession.escortCount`, `MusterRow.escort`, `BattleForceCommitRow.escort`
+- src/engine/fleets.ts — CMDR-1c added `DEFAULT_COMMANDER_ESCORT_SHARE`, escort share/keepHome sanitizers, `getEscortFleetsForBattle()`, `resolveCommanderEscortSharePct()`, and optional `battleSectorId` param in `settlePostBattleFleetLosses()` for battle-sector fleet logs
+- src/engine/commanderFleets.ts — CMDR-1c re-exported `DEFAULT_COMMANDER_ESCORT_SHARE`, `getEscortFleetsForBattle`, `resolveCommanderEscortSharePct`, and escort share sanitizers
+- src/engine/migration.ts — CMDR-1c preserved & sanitized optional `pilot.cmdrEscortShare` (save version stays 16)
+- src/engine/forceCommit.ts — CMDR-1c added 4-pass escort/base place sharing (`buildSideCommitPlan`, `resolveEscortShareKey`), defend no-escort enemy cap & patrol/pirate/mission/event cap rules (`planBattleForceCommit`), escort top rows in muster (`getMusterView`, `buildMusterAllyPlan`, `distributeMusterTotal`), and `getForceCommitView` parity
+- src/engine/combatInit.ts — CMDR-1c wired `escortCount`, join-run escorts after fighting units (`autoJoinForcePlan`), no-committing-base escort + generic wingmen fill, and royal reinforcement insert after escort specs
+- src/store/useGameStore.ts — CMDR-1c forwarded `LaunchBattleOptions.escortCount` through launch & `autoRepeatSession` and passed `battle.sectorId` to all `settlePostBattleFleetLosses` callers
+- src/engine/__tests__/cmdr1c.test.ts — CMDR-1c 5 tests covering defend prototype rows, enemy cap parity, assault/patrol sizing, manual `escortCount` 30/0, post-battle settlement & battle-sector log, and muster escort priority
+- src/engine/__tests__/fleetsBr18a.test.ts — CMDR-1c isolated pre-existing BR-18a posted-fleet tests (c) and (d) with `admin.fleets.commander.switchOn = false`

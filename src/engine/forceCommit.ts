@@ -14,6 +14,8 @@ import type {
   BaseTypesConfig,
   BattleForceCommitRow,
   BattleKind,
+  CommanderEscortShareKey,
+  Fleet,
   FleetFaction,
   ForceCommitColumnId,
   ForceCommitConfig,
@@ -43,7 +45,13 @@ import {
 import { getEffectiveBattleCeiling, rollBattleSize } from './battleSize';
 import { getPolicyCommitModifiers } from './nationPolicies';
 import { getSectorFaction, neighbours } from './frontline';
-import { getEligibleFleetsForSector } from './fleets';
+import {
+  getEligibleFleetsForSector,
+  getEscortFleetsForBattle,
+  resolveCommanderEscortSharePct,
+  sanitizeCommanderFleetsConfig,
+  sanitizeFleetsConfig,
+} from './fleets';
 import { allocateSparesAcrossGroups } from './gearRecovery';
 import { isPirateIncidentId } from './pirates';
 
@@ -1126,10 +1134,16 @@ export interface PlannedForceUnitSpec {
   spare?: boolean;
   fleetId?: string;
   fleetName?: string;
+  /** CMDR-1c: True when this planned unit belongs to a commander escort fleet. */
+  escort?: boolean;
 }
 
 export interface ForceCommitSidePlan {
   hasCommittingBase: boolean;
+  /** CMDR-1c: True when one or more commander escort fleet units were planned on this side. */
+  hasEscorts?: boolean;
+  /** CMDR-1c: Base-only total requested GEAR (before escorts & keepHome), used for defend enemy cap & patrol sizing. */
+  baseTotalRequested?: number;
   committingSectorIds: string[];
   rows: BattleForceCommitRow[];
   specs: PlannedForceUnitSpec[];
@@ -1312,12 +1326,33 @@ export function pickRandomPoolIndices(
   return out;
 }
 
-function buildSideCommitPlan(
+export function resolveEscortShareKey(
+  kind: BattleKind,
+  sourceId?: string | null
+): CommanderEscortShareKey {
+  if (kind === 'defend') return 'defend';
+  if (kind === 'assault') return 'assault';
+  if (kind === 'patrol') return 'patrol';
+  if (kind === 'mission') return 'mission';
+  return isPirateIncidentId(sourceId) ? 'pirate' : 'mission';
+}
+
+interface SideCandidateBucket {
+  sectorId: string;
+  group: ForceCommitRowId;
+  layer: ForceCommitLayerSource;
+  requested: number;
+  normalReady: number;
+  effectiveReady: number;
+  indices: number[];
+  fleetId?: string;
+  fleetName?: string;
+}
+
+function collectBaseCandidateBuckets(
   pilot: PilotAccount,
   roles: CommittingBaseRole[],
-  primarySectorId: string,
-  nonBaseCount: number,
-  battleCeiling: number,
+  effectiveFillOrder: ForceCommitRowId[],
   cfg: ForceCommitConfig,
   rng: () => number,
   opts?: {
@@ -1325,37 +1360,8 @@ function buildSideCommitPlan(
     adminConfig?: Partial<AdminConfig>;
     faction?: FleetFaction;
   }
-): ForceCommitSidePlan {
-  const effectiveFillOrder = getEffectiveForceCommitFillOrder(
-    pilot,
-    primarySectorId,
-    cfg
-  );
-  if (roles.length === 0) {
-    return {
-      hasCommittingBase: false,
-      committingSectorIds: [],
-      rows: [],
-      specs: [],
-      totalRequested: 0,
-      totalCommitted: 0,
-      stayedHome: 0,
-      effectiveFillOrder,
-    };
-  }
-
-  interface CandidateBucket {
-    sectorId: string;
-    group: ForceCommitRowId;
-    layer: ForceCommitLayerSource;
-    requested: number;
-    normalReady: number;
-    indices: number[];
-    fleetId?: string;
-    fleetName?: string;
-  }
-
-  const buckets: CandidateBucket[] = [];
+): { buckets: SideCandidateBucket[]; totalRequested: number } {
+  const buckets: SideCandidateBucket[] = [];
   let totalRequested = 0;
   const useSpares = opts?.useSpares !== false;
   const currentDay = Math.max(0, Math.floor(pilot.worldClock?.worldDay ?? 0));
@@ -1410,6 +1416,7 @@ function buildSideCommitPlan(
           layer,
           requested,
           normalReady,
+          effectiveReady,
           indices,
         });
         totalRequested += requested;
@@ -1454,6 +1461,7 @@ function buildSideCommitPlan(
         layer,
         requested,
         normalReady: ready,
+        effectiveReady: ready,
         indices,
         fleetId: fleet.id,
         fleetName: fleet.name,
@@ -1472,20 +1480,255 @@ function buildSideCommitPlan(
     return 0;
   });
 
-  let remainingSlots = Math.max(
+  return { buckets, totalRequested };
+}
+
+function buildSideCommitPlan(
+  pilot: PilotAccount,
+  roles: CommittingBaseRole[],
+  primarySectorId: string,
+  nonBaseCount: number,
+  battleCeiling: number,
+  cfg: ForceCommitConfig,
+  rng: () => number,
+  opts?: {
+    useSpares?: boolean;
+    adminConfig?: Partial<AdminConfig>;
+    faction?: FleetFaction;
+    escortFleets?: readonly Fleet[];
+    escortSharePct?: number;
+    baseKeepHomePct?: number;
+    escortCount?: number;
+    preCollected?: { buckets: SideCandidateBucket[]; totalRequested: number };
+  }
+): ForceCommitSidePlan {
+  const effectiveFillOrder = getEffectiveForceCommitFillOrder(
+    pilot,
+    primarySectorId,
+    cfg
+  );
+  const faction: FleetFaction = opts?.faction ?? 'ally';
+  const escortFleets =
+    faction === 'ally' && Array.isArray(opts?.escortFleets)
+      ? opts.escortFleets
+      : [];
+  let escortReadyTotal = 0;
+  for (const ef of escortFleets) {
+    escortReadyTotal += Math.max(0, Math.floor(ef.pool.ready));
+  }
+  const hasManualEscort =
+    typeof opts?.escortCount === 'number' && Number.isFinite(opts.escortCount);
+  const manualEscortRequested = hasManualEscort
+    ? Math.max(0, Math.floor(opts!.escortCount!))
+    : undefined;
+  const escortsActive =
+    faction === 'ally' &&
+    escortReadyTotal > 0 &&
+    (manualEscortRequested === undefined || manualEscortRequested > 0);
+
+  if (roles.length === 0 && !escortsActive) {
+    return {
+      hasCommittingBase: false,
+      baseTotalRequested: 0,
+      committingSectorIds: [],
+      rows: [],
+      specs: [],
+      totalRequested: 0,
+      totalCommitted: 0,
+      stayedHome: 0,
+      effectiveFillOrder,
+    };
+  }
+
+  const collected =
+    opts?.preCollected ??
+    (roles.length > 0
+      ? collectBaseCandidateBuckets(
+          pilot,
+          roles,
+          effectiveFillOrder,
+          cfg,
+          rng,
+          opts
+        )
+      : { buckets: [], totalRequested: 0 });
+  const { buckets, totalRequested: baseTotalRequested } = collected;
+
+  const places = Math.max(
     0,
     Math.floor(battleCeiling) - Math.max(0, Math.floor(nonBaseCount))
   );
+
+  // Fast path (NO escort fleets or escortCount === 0): exact existing rules & zero keepHome.
+  if (!escortsActive) {
+    let remainingSlots = places;
+    const rows: BattleForceCommitRow[] = [];
+    const specs: PlannedForceUnitSpec[] = [];
+    let totalCommitted = 0;
+
+    for (const bucket of buckets) {
+      if (remainingSlots <= 0) break;
+      const take = Math.min(bucket.requested, remainingSlots);
+      if (take <= 0) continue;
+      remainingSlots -= take;
+      totalCommitted += take;
+      const normalTake = Math.min(bucket.normalReady, take);
+      const spareTake = Math.max(0, take - normalTake);
+      rows.push({
+        sectorId: bucket.sectorId,
+        group: bucket.group,
+        count: take,
+        layer: bucket.layer,
+        ...(spareTake > 0 ? { spareCount: spareTake } : {}),
+        ...(bucket.fleetId ? { fleetId: bucket.fleetId } : {}),
+        ...(bucket.fleetName ? { fleetName: bucket.fleetName } : {}),
+      });
+      for (let i = 0; i < take; i++) {
+        specs.push({
+          sectorId: bucket.sectorId,
+          group: bucket.group,
+          layer: bucket.layer,
+          poolIndex: bucket.indices[i] ?? i,
+          ...(i >= normalTake ? { spare: true } : {}),
+          ...(bucket.fleetId ? { fleetId: bucket.fleetId } : {}),
+          ...(bucket.fleetName ? { fleetName: bucket.fleetName } : {}),
+        });
+      }
+    }
+
+    return {
+      hasCommittingBase: roles.length > 0,
+      baseTotalRequested,
+      committingSectorIds: roles.map((r) => r.sectorId),
+      rows,
+      specs,
+      totalRequested: baseTotalRequested,
+      totalCommitted,
+      stayedHome: Math.max(0, baseTotalRequested - totalCommitted),
+      effectiveFillOrder,
+    };
+  }
+
+  // CMDR-1c ITEM 2b: 4-pass place allocation (escorts + base with keepHomePct).
+  const sharePct = Math.max(0, Math.min(100, Math.round(opts?.escortSharePct ?? 50)));
+  const keepHomePct = Math.max(
+    0,
+    Math.min(100, Math.round(opts?.baseKeepHomePct ?? 30))
+  );
+
+  // Per-bucket soft cap for Pass (2): base GROUPs keep floor(ready * keepHome) at home; posted fleets use full request.
+  const keepHomeCaps = buckets.map((bucket) => {
+    if (bucket.group === 'fleet') return bucket.requested;
+    const sendable = Math.floor((bucket.effectiveReady * (100 - keepHomePct)) / 100);
+    return Math.min(bucket.requested, Math.max(0, sendable));
+  });
+  const takenByBucket = new Array<number>(buckets.length).fill(0);
+
+  let escortTake: number;
+  let basePass2Total = 0;
+  let basePass4Total = 0;
+
+  if (manualEscortRequested !== undefined) {
+    // Manual escortCount > 0: exact min(escortCount, escortReady, places), then base (2) then (4).
+    escortTake = Math.min(manualEscortRequested, escortReadyTotal, places);
+    let rest = Math.max(0, places - escortTake);
+    // Pass (2): base forces up to keepHomeCap
+    for (let i = 0; i < buckets.length; i++) {
+      if (rest <= 0) break;
+      const take = Math.min(keepHomeCaps[i], rest);
+      if (take <= 0) continue;
+      takenByBucket[i] = take;
+      basePass2Total += take;
+      rest -= take;
+    }
+    // Pass (4): base groups beyond keepHome up to today's requested
+    if (rest > 0) {
+      for (let i = 0; i < buckets.length; i++) {
+        if (rest <= 0) break;
+        const extra = Math.max(0, buckets[i].requested - takenByBucket[i]);
+        const take = Math.min(extra, rest);
+        if (take <= 0) continue;
+        takenByBucket[i] += take;
+        basePass4Total += take;
+        rest -= take;
+      }
+    }
+  } else {
+    // Pass (1): escorts = min(ceil(places * share), escort ready)
+    const escortPass1 = Math.min(
+      Math.ceil((places * sharePct) / 100),
+      escortReadyTotal
+    );
+    // Pass (2): base forces up to keepHomeCap
+    let restAfter1 = Math.max(0, places - escortPass1);
+    for (let i = 0; i < buckets.length; i++) {
+      if (restAfter1 <= 0) break;
+      const take = Math.min(keepHomeCaps[i], restAfter1);
+      if (take <= 0) continue;
+      takenByBucket[i] = take;
+      basePass2Total += take;
+      restAfter1 -= take;
+    }
+    // Pass (3): places still empty -> more escorts
+    const emptyAfter2 = Math.max(0, places - escortPass1 - basePass2Total);
+    const escortPass3 = Math.min(emptyAfter2, Math.max(0, escortReadyTotal - escortPass1));
+    escortTake = escortPass1 + escortPass3;
+    // Pass (4): places still empty -> base groups beyond keepHome up to today's request
+    let emptyAfter3 = Math.max(0, places - escortTake - basePass2Total);
+    if (emptyAfter3 > 0) {
+      for (let i = 0; i < buckets.length; i++) {
+        if (emptyAfter3 <= 0) break;
+        const extra = Math.max(0, buckets[i].requested - takenByBucket[i]);
+        const take = Math.min(extra, emptyAfter3);
+        if (take <= 0) continue;
+        takenByBucket[i] += take;
+        basePass4Total += take;
+        emptyAfter3 -= take;
+      }
+    }
+  }
+
   const rows: BattleForceCommitRow[] = [];
   const specs: PlannedForceUnitSpec[] = [];
-  let totalCommitted = 0;
 
-  for (const bucket of buckets) {
-    if (remainingSlots <= 0) break;
-    const take = Math.min(bucket.requested, remainingSlots);
+  // Emit escort rows FIRST (fleet 1 until empty, then fleet 2, ...)
+  let escortRemaining = escortTake;
+  let escortCommitted = 0;
+  for (const fleet of escortFleets) {
+    if (escortRemaining <= 0) break;
+    const ready = Math.max(0, Math.floor(fleet.pool.ready));
+    const take = Math.min(ready, escortRemaining);
     if (take <= 0) continue;
-    remainingSlots -= take;
-    totalCommitted += take;
+    escortRemaining -= take;
+    escortCommitted += take;
+    rows.push({
+      sectorId: primarySectorId,
+      group: 'fleet',
+      count: take,
+      layer: 'commander',
+      fleetId: fleet.id,
+      fleetName: fleet.name,
+      escort: true,
+    });
+    for (let i = 0; i < take; i++) {
+      specs.push({
+        sectorId: primarySectorId,
+        group: 'fleet',
+        layer: 'commander',
+        poolIndex: i,
+        fleetId: fleet.id,
+        fleetName: fleet.name,
+        escort: true,
+      });
+    }
+  }
+
+  // Emit base rows AFTER escort rows in effectiveFillOrder
+  const baseCommitted = basePass2Total + basePass4Total;
+  for (let bIdx = 0; bIdx < buckets.length; bIdx++) {
+    const take = takenByBucket[bIdx];
+    if (take <= 0) continue;
+    const bucket = buckets[bIdx];
     const normalTake = Math.min(bucket.normalReady, take);
     const spareTake = Math.max(0, take - normalTake);
     rows.push({
@@ -1510,14 +1753,24 @@ function buildSideCommitPlan(
     }
   }
 
+  const totalCommitted = escortCommitted + baseCommitted;
+  const escortOffered =
+    manualEscortRequested !== undefined
+      ? Math.min(manualEscortRequested, escortReadyTotal)
+      : escortReadyTotal;
+  const totalRequested = baseTotalRequested + escortOffered;
+  const stayedHome = Math.max(0, baseTotalRequested - baseCommitted);
+
   return {
-    hasCommittingBase: true,
+    hasCommittingBase: roles.length > 0,
+    hasEscorts: escortCommitted > 0,
+    baseTotalRequested,
     committingSectorIds: roles.map((r) => r.sectorId),
     rows,
     specs,
     totalRequested,
     totalCommitted,
-    stayedHome: Math.max(0, totalRequested - totalCommitted),
+    stayedHome,
     effectiveFillOrder,
   };
 }
@@ -1534,6 +1787,7 @@ function buildMusterAllyPlan(
   opts?: {
     useSpares?: boolean;
     adminConfig?: Partial<AdminConfig>;
+    includeEscorts?: boolean;
   }
 ): ForceCommitSidePlan {
   const effectiveFillOrder = getEffectiveForceCommitFillOrder(
@@ -1542,7 +1796,34 @@ function buildMusterAllyPlan(
     cfg
   );
   const validRoles = roles.filter((r) => r.column === 'assault');
-  if (validRoles.length === 0) {
+  const allowEscorts = opts?.includeEscorts !== false;
+  const escortFleets = allowEscorts
+    ? getEscortFleetsForBattle(pilot, opts?.adminConfig?.fleets)
+    : [];
+  const escortFleetMap = new Map<
+    string,
+    { fleetId: string; fleetName: string; normalReady: number; escortRank: number }
+  >();
+  for (let idx = 0; idx < escortFleets.length; idx++) {
+    const f = escortFleets[idx];
+    const ready = Math.max(0, Math.floor(f.pool.ready));
+    if (ready <= 0) continue;
+    escortFleetMap.set(f.id, {
+      fleetId: f.id,
+      fleetName: f.name,
+      normalReady: ready,
+      escortRank: idx,
+    });
+  }
+
+  const rawRows: readonly MusterRow[] = Array.isArray(musterOrder.rows)
+    ? musterOrder.rows
+    : [];
+  const hasAnyEscortRow = rawRows.some(
+    (r) => r && r.escort === true && r.group === 'fleet' && Boolean(r.fleetId)
+  );
+
+  if (validRoles.length === 0 && (!hasAnyEscortRow || escortFleetMap.size === 0)) {
     return {
       hasCommittingBase: false,
       committingSectorIds: [],
@@ -1628,21 +1909,48 @@ function buildMusterAllyPlan(
     effectiveReady: number;
     fleetId?: string;
     fleetName?: string;
+    escort?: boolean;
+    escortRank?: number;
     orderIdx: number;
   }
 
   const bucketByKey = new Map<string, MusterBucket>();
-  const rawRows: readonly MusterRow[] = Array.isArray(musterOrder.rows)
-    ? musterOrder.rows
-    : [];
 
   for (let i = 0; i < rawRows.length; i++) {
     const row = rawRows[i];
     if (!row || typeof row !== 'object') continue;
-    if (!validSectorIds.has(row.sectorId)) continue;
     if (!VALID_ROW_SET.has(row.group)) continue;
     const rawCount = Number.isFinite(row.count) ? Math.floor(row.count) : 0;
     if (rawCount <= 0) continue;
+
+    // CMDR-1c ITEM 5: Accept escort rows without requiring a neighbour base.
+    if (row.escort === true && row.group === 'fleet') {
+      if (!row.fleetId) continue;
+      const escortInfo = escortFleetMap.get(row.fleetId);
+      if (!escortInfo) continue;
+      const key = `escort::${escortInfo.fleetId}`;
+      const existing = bucketByKey.get(key);
+      if (existing) {
+        existing.requestedRaw += rawCount;
+      } else {
+        bucketByKey.set(key, {
+          key,
+          sectorId: musterOrder.targetSectorId || primarySectorId,
+          group: 'fleet',
+          requestedRaw: rawCount,
+          normalReady: escortInfo.normalReady,
+          effectiveReady: escortInfo.normalReady,
+          fleetId: escortInfo.fleetId,
+          fleetName: escortInfo.fleetName,
+          escort: true,
+          escortRank: escortInfo.escortRank,
+          orderIdx: i,
+        });
+      }
+      continue;
+    }
+
+    if (!validSectorIds.has(row.sectorId)) continue;
 
     if (row.group === 'fleet') {
       if (!row.fleetId) continue;
@@ -1691,6 +1999,15 @@ function buildMusterAllyPlan(
   const orderRank = new Map<ForceCommitRowId, number>();
   effectiveFillOrder.forEach((rowId, idx) => orderRank.set(rowId, idx));
   const buckets = Array.from(bucketByKey.values()).sort((a, b) => {
+    const ea = a.escort ? 0 : 1;
+    const eb = b.escort ? 0 : 1;
+    if (ea !== eb) return ea - eb;
+    if (a.escort && b.escort) {
+      const era = a.escortRank ?? 999;
+      const erb = b.escortRank ?? 999;
+      if (era !== erb) return era - erb;
+      return a.orderIdx - b.orderIdx;
+    }
     const ra = orderRank.get(a.group) ?? 999;
     const rb = orderRank.get(b.group) ?? 999;
     if (ra !== rb) return ra - rb;
@@ -1705,6 +2022,7 @@ function buildMusterAllyPlan(
   const specs: PlannedForceUnitSpec[] = [];
   let totalRequested = 0;
   let totalCommitted = 0;
+  let escortCommitted = 0;
 
   for (const bucket of buckets) {
     const clampedReq = Math.min(bucket.requestedRaw, bucket.effectiveReady);
@@ -1715,8 +2033,13 @@ function buildMusterAllyPlan(
     if (take <= 0) continue;
     remainingSlots -= take;
     totalCommitted += take;
+    if (bucket.escort) {
+      escortCommitted += take;
+    }
 
-    const indices = pickRandomPoolIndices(bucket.effectiveReady, take, rng);
+    const indices = bucket.escort
+      ? Array.from({ length: take }, (_, idx) => idx)
+      : pickRandomPoolIndices(bucket.effectiveReady, take, rng);
     const normalTake = Math.min(bucket.normalReady, take);
     const spareTake = Math.max(0, take - normalTake);
 
@@ -1728,6 +2051,7 @@ function buildMusterAllyPlan(
       ...(spareTake > 0 ? { spareCount: spareTake } : {}),
       ...(bucket.fleetId ? { fleetId: bucket.fleetId } : {}),
       ...(bucket.fleetName ? { fleetName: bucket.fleetName } : {}),
+      ...(bucket.escort ? { escort: true } : {}),
     });
     for (let i = 0; i < take; i++) {
       specs.push({
@@ -1738,12 +2062,14 @@ function buildMusterAllyPlan(
         ...(i >= normalTake ? { spare: true } : {}),
         ...(bucket.fleetId ? { fleetId: bucket.fleetId } : {}),
         ...(bucket.fleetName ? { fleetName: bucket.fleetName } : {}),
+        ...(bucket.escort ? { escort: true } : {}),
       });
     }
   }
 
   return {
-    hasCommittingBase: true,
+    hasCommittingBase: validRoles.length > 0,
+    hasEscorts: escortCommitted > 0,
     committingSectorIds: validRoles.map((r) => r.sectorId),
     rows,
     specs,
@@ -1767,6 +2093,14 @@ export function planBattleForceCommit(params: {
   allyCeilingOverride?: number;
   skipEnemyCommit?: boolean;
   musterOrder?: MusterOrder | null;
+  /** CMDR-1c: Include commander escort fleets on ally side (default true; false for auto-battles / Admin battle size override). */
+  includeEscorts?: boolean;
+  /** CMDR-1c: Optional exact escort GEAR count (0 = no escort). */
+  escortCount?: number;
+  /** CMDR-1c: Rolled/known enemy size when enemy base does not commit, used by patrol/pirate/mission/event size rule. */
+  enemySizeForCap?: number;
+  /** CMDR-1c: Ally side size without escorts when no own base commits, used by patrol/pirate/mission/event size rule. */
+  allyBaseSizeWithoutEscorts?: number;
 }): BattleForceCommitPlan {
   const cfg = sanitizeForceCommitConfig(params.adminConfig?.forceCommit);
   const battleCeiling = getEffectiveBattleCeiling(params.adminConfig);
@@ -1831,6 +2165,7 @@ export function planBattleForceCommit(params: {
     0,
     Math.floor(params.enemyNonBaseCount ?? 0)
   );
+  const allyNonBaseSafe = Math.max(0, Math.floor(params.allyNonBaseCount));
   const makeSkippedEnemyPlan = (): ForceCommitSidePlan => ({
     hasCommittingBase: false,
     committingSectorIds: [],
@@ -1845,6 +2180,60 @@ export function planBattleForceCommit(params: {
       cfg
     ),
   });
+
+  // CMDR-1c: Resolve commander escort fleets & share/keepHome config for ally side.
+  const hasAdminSizeOverride =
+    params.adminConfig?.battleSizeOverride !== undefined &&
+    params.adminConfig?.battleSizeOverride !== null;
+  const includeEscorts =
+    params.includeEscorts !== undefined
+      ? params.includeEscorts
+      : !hasAdminSizeOverride;
+  const escortFleets = includeEscorts
+    ? getEscortFleetsForBattle(params.pilot, params.adminConfig?.fleets)
+    : [];
+  let escortReadyTotal = 0;
+  for (const ef of escortFleets) {
+    escortReadyTotal += Math.max(0, Math.floor(ef.pool.ready));
+  }
+  const hasManualEscort =
+    typeof params.escortCount === 'number' && Number.isFinite(params.escortCount);
+  const manualEscortRequested = hasManualEscort
+    ? Math.max(0, Math.floor(params.escortCount!))
+    : undefined;
+  const escortsActive =
+    includeEscorts &&
+    escortReadyTotal > 0 &&
+    (manualEscortRequested === undefined || manualEscortRequested > 0);
+  const cmdrCfg = sanitizeCommanderFleetsConfig(
+    sanitizeFleetsConfig(params.adminConfig?.fleets).commander
+  );
+  const escortShareKey = resolveEscortShareKey(params.kind, params.sourceId);
+  const escortSharePct = resolveCommanderEscortSharePct(
+    params.pilot,
+    escortShareKey,
+    params.adminConfig?.fleets
+  );
+  const baseKeepHomePct = cmdrCfg.baseKeepHomePct;
+  const applyManualEscortCapRaise = (baseCap: number): number => {
+    if (!escortsActive || manualEscortRequested === undefined) return baseCap;
+    const manualTake = Math.min(
+      manualEscortRequested,
+      escortReadyTotal,
+      Math.max(0, battleCeiling - allyNonBaseSafe)
+    );
+    return Math.min(battleCeiling, Math.max(baseCap, allyNonBaseSafe + manualTake));
+  };
+  const allyEscortOpts = escortsActive
+    ? {
+        escortFleets,
+        escortSharePct,
+        baseKeepHomePct,
+        ...(manualEscortRequested !== undefined
+          ? { escortCount: manualEscortRequested }
+          : {}),
+      }
+    : {};
 
   let effectiveAllyCeiling = allyCeiling;
   let effectiveEnemyCeiling = battleCeiling;
@@ -1888,6 +2277,7 @@ export function planBattleForceCommit(params: {
         {
           useSpares: params.useAllySpares !== false,
           adminConfig: params.adminConfig,
+          includeEscorts,
         }
       );
     } else {
@@ -1905,6 +2295,7 @@ export function planBattleForceCommit(params: {
           battleCeiling
         );
       }
+      effectiveAllyCeiling = applyManualEscortCapRaise(effectiveAllyCeiling);
       allyPlan = buildSideCommitPlan(
         params.pilot,
         bySide.ally,
@@ -1917,11 +2308,14 @@ export function planBattleForceCommit(params: {
           useSpares: params.useAllySpares !== false,
           adminConfig: params.adminConfig,
           faction: 'ally',
+          ...allyEscortOpts,
         }
       );
     }
   } else if (params.kind === 'defend') {
-    // ITEM 2: Build our defender plan FIRST (uncapped), then cap enemy attackers if applyToEnemyAttack is ON
+    // ITEM 2: Build our defender plan FIRST (uncapped), then cap enemy attackers if applyToEnemyAttack is ON.
+    // CMDR-1c ITEM 2: Enemy attacker cap uses defender count WITHOUT escorts so escorts never make enemy bring more.
+    effectiveAllyCeiling = applyManualEscortCapRaise(effectiveAllyCeiling);
     allyPlan = buildSideCommitPlan(
       params.pilot,
       bySide.ally,
@@ -1934,6 +2328,7 @@ export function planBattleForceCommit(params: {
         useSpares: params.useAllySpares !== false,
         adminConfig: params.adminConfig,
         faction: 'ally',
+        ...allyEscortOpts,
       }
     );
     if (
@@ -1942,9 +2337,13 @@ export function planBattleForceCommit(params: {
       bySide.enemy.length > 0 &&
       bySide.enemy.every((r) => r.column === 'assault')
     ) {
+      const baseSpecsWithoutEscorts = Math.min(
+        Math.max(0, battleCeiling - allyNonBaseSafe),
+        allyPlan.baseTotalRequested ?? allyPlan.specs.length
+      );
       const defenderCount = Math.min(
         battleCeiling,
-        Math.max(0, Math.floor(params.allyNonBaseCount)) + allyPlan.specs.length
+        allyNonBaseSafe + baseSpecsWithoutEscorts
       );
       effectiveEnemyCeiling = getAssaultAttackerCap(
         params.pilot,
@@ -1971,40 +2370,132 @@ export function planBattleForceCommit(params: {
           }
         );
   } else {
-    allyPlan = buildSideCommitPlan(
-      params.pilot,
-      bySide.ally,
-      allyPrimary,
-      params.allyNonBaseCount,
-      effectiveAllyCeiling,
-      cfg,
-      rng,
-      {
-        useSpares: params.useAllySpares !== false,
-        adminConfig: params.adminConfig,
-        faction: 'ally',
-      }
-    );
-    enemyPlan = params.skipEnemyCommit
-      ? makeSkippedEnemyPlan()
-      : buildSideCommitPlan(
-          params.pilot,
-          bySide.enemy,
-          enemyPrimary,
-          enemyNonBaseCount,
-          battleCeiling,
-          cfg,
-          rng,
-          {
-            useSpares: true, // Enemy bases always use spares automatically
-            adminConfig: params.adminConfig,
-            faction: 'enemy',
-          }
-        );
+    // patrol / pirate / mission / event
+    if (!escortsActive) {
+      // Exact existing order & RNG sequence when no escort fleet participates.
+      allyPlan = buildSideCommitPlan(
+        params.pilot,
+        bySide.ally,
+        allyPrimary,
+        params.allyNonBaseCount,
+        effectiveAllyCeiling,
+        cfg,
+        rng,
+        {
+          useSpares: params.useAllySpares !== false,
+          adminConfig: params.adminConfig,
+          faction: 'ally',
+        }
+      );
+      enemyPlan = params.skipEnemyCommit
+        ? makeSkippedEnemyPlan()
+        : buildSideCommitPlan(
+            params.pilot,
+            bySide.enemy,
+            enemyPrimary,
+            enemyNonBaseCount,
+            battleCeiling,
+            cfg,
+            rng,
+            {
+              useSpares: true, // Enemy bases always use spares automatically
+              adminConfig: params.adminConfig,
+              faction: 'enemy',
+            }
+          );
+    } else {
+      // CMDR-1c ITEM 2: patrol/pirate/mission/event size does not grow:
+      // Our size = min(existingCap, max(ourSizeWithoutEscorts, computeFixedSizeAllyCap(enemySize, fixedSizeAllyPct, ceiling))).
+      const allyFillOrder = getEffectiveForceCommitFillOrder(
+        params.pilot,
+        allyPrimary,
+        cfg
+      );
+      const preCollected =
+        bySide.ally.length > 0
+          ? collectBaseCandidateBuckets(
+              params.pilot,
+              bySide.ally,
+              allyFillOrder,
+              cfg,
+              rng,
+              {
+                useSpares: params.useAllySpares !== false,
+                adminConfig: params.adminConfig,
+                faction: 'ally',
+              }
+            )
+          : { buckets: [], totalRequested: 0 };
+
+      enemyPlan = params.skipEnemyCommit
+        ? makeSkippedEnemyPlan()
+        : buildSideCommitPlan(
+            params.pilot,
+            bySide.enemy,
+            enemyPrimary,
+            enemyNonBaseCount,
+            battleCeiling,
+            cfg,
+            rng,
+            {
+              useSpares: true,
+              adminConfig: params.adminConfig,
+              faction: 'enemy',
+            }
+          );
+
+      const resolvedEnemySize = enemyPlan.hasCommittingBase
+        ? enemyNonBaseCount + enemyPlan.specs.length
+        : Math.max(0, Math.floor(params.enemySizeForCap ?? 0));
+      const existingCap = effectiveAllyCeiling;
+      const ourSizeWithoutEscorts =
+        bySide.ally.length > 0
+          ? Math.min(existingCap, allyNonBaseSafe + preCollected.totalRequested)
+          : Math.min(
+              existingCap,
+              Math.max(
+                allyNonBaseSafe,
+                Math.floor(params.allyBaseSizeWithoutEscorts ?? allyNonBaseSafe)
+              )
+            );
+      const fixedAllyCap =
+        resolvedEnemySize > 0
+          ? computeFixedSizeAllyCap(
+              resolvedEnemySize,
+              cfg.fixedSizeAllyPct ?? 150,
+              battleCeiling
+            )
+          : 0;
+      effectiveAllyCeiling = Math.min(
+        existingCap,
+        Math.max(ourSizeWithoutEscorts, fixedAllyCap)
+      );
+      effectiveAllyCeiling = applyManualEscortCapRaise(effectiveAllyCeiling);
+
+      allyPlan = buildSideCommitPlan(
+        params.pilot,
+        bySide.ally,
+        allyPrimary,
+        params.allyNonBaseCount,
+        effectiveAllyCeiling,
+        cfg,
+        rng,
+        {
+          useSpares: params.useAllySpares !== false,
+          adminConfig: params.adminConfig,
+          faction: 'ally',
+          ...allyEscortOpts,
+          preCollected,
+        }
+      );
+    }
   }
 
   return {
-    active: allyPlan.hasCommittingBase || enemyPlan.hasCommittingBase,
+    active:
+      allyPlan.hasCommittingBase ||
+      Boolean(allyPlan.hasEscorts) ||
+      enemyPlan.hasCommittingBase,
     battleCeiling,
     allyCeiling: effectiveAllyCeiling,
     enemyCeiling: effectiveEnemyCeiling,
@@ -2060,7 +2551,8 @@ export function getForceCommitView(
   kind: BattleKind,
   adminConfig?: Partial<AdminConfig>,
   sourceId?: string | null,
-  sizeOverride?: number | null
+  sizeOverride?: number | null,
+  escortCount?: number
 ): ForceCommitView {
   const cfg = sanitizeForceCommitConfig(adminConfig?.forceCommit);
   const battleCeiling = getEffectiveBattleCeiling(adminConfig);
@@ -2071,6 +2563,9 @@ export function getForceCommitView(
     sizeOverride > 0
       ? Math.max(1, Math.min(battleCeiling, Math.floor(sizeOverride)))
       : null;
+  const hasAdminSizeOverride =
+    adminConfig?.battleSizeOverride !== undefined &&
+    adminConfig?.battleSizeOverride !== null;
 
   const effectiveFillOrder = getEffectiveForceCommitFillOrder(
     pilot,
@@ -2118,6 +2613,20 @@ export function getForceCommitView(
       )
     : battleCeiling;
 
+  const enemyNode = getMapNodeById(sectorId);
+  const rolledFallback =
+    cleanOverride === null && enemyNode
+      ? rollBattleSize(
+          {
+            squadSize: enemyNode.squadSize ?? 4,
+            sizeRange:
+              adminConfig?.sectorSizeRanges?.[sectorId] ?? enemyNode.sizeRange,
+          },
+          battleCeiling,
+          () => 0.5
+        )
+      : null;
+
   const plan = planBattleForceCommit({
     pilot,
     sectorId,
@@ -2127,8 +2636,19 @@ export function getForceCommitView(
     enemyNonBaseCount: 0,
     adminConfig,
     rng: () => 0.5,
+    includeEscorts: !hasAdminSizeOverride,
+    ...(escortCount !== undefined ? { escortCount } : {}),
     ...(fixedSize ? { allyCeilingOverride: allyCap } : {}),
     ...(cleanOverride !== null ? { skipEnemyCommit: true } : {}),
+    enemySizeForCap: cleanOverride ?? rolledFallback?.enemies ?? 0,
+    allyBaseSizeWithoutEscorts:
+      cleanOverride ??
+      (rolledFallback
+        ? Math.min(
+            battleCeiling,
+            rolledFallback.allies + (pilot.hiredWingman ? 1 : 0)
+          )
+        : allyNonBase),
   });
 
   const makeSideView = (
@@ -2137,7 +2657,9 @@ export function getForceCommitView(
     sideCap: number,
     fallbackTotal = 0
   ): ForceCommitSideView => {
-    const totalInBattle = sidePlan.hasCommittingBase
+    const hasCommitted =
+      sidePlan.hasCommittingBase || Boolean(sidePlan.hasEscorts);
+    const totalInBattle = hasCommitted
       ? Math.min(plan.battleCeiling, nonBaseCount + sidePlan.totalCommitted)
       : nonBaseCount > 0
       ? nonBaseCount
@@ -2149,7 +2671,7 @@ export function getForceCommitView(
       rows: sidePlan.rows,
       totalRequested: sidePlan.totalRequested,
       totalInBattle:
-        sidePlan.hasCommittingBase || fallbackTotal > 0 ? totalInBattle : 0,
+        hasCommitted || fallbackTotal > 0 ? totalInBattle : 0,
       stayedHome,
       battleCeiling: sideCap,
       stayedHomeTextVi:
@@ -2166,18 +2688,9 @@ export function getForceCommitView(
   const effectiveAllyCap = plan.allyCeiling ?? allyCap;
   const effectiveEnemyCap = plan.enemyCeiling ?? plan.battleCeiling;
   const allyView = makeSideView(plan.ally, allyNonBase, effectiveAllyCap);
-  const enemyNode = getMapNodeById(sectorId);
   const enemyFallbackEstimate =
-    !plan.enemy.hasCommittingBase && cleanOverride === null && enemyNode
-      ? rollBattleSize(
-          {
-            squadSize: enemyNode.squadSize ?? 4,
-            sizeRange:
-              adminConfig?.sectorSizeRanges?.[sectorId] ?? enemyNode.sizeRange,
-          },
-          battleCeiling,
-          () => 0.5
-        ).enemies
+    !plan.enemy.hasCommittingBase && cleanOverride === null && rolledFallback
+      ? rolledFallback.enemies
       : 0;
   const enemyView: ForceCommitSideView =
     cleanOverride !== null
@@ -2199,7 +2712,7 @@ export function getForceCommitView(
     switchOn: cfg.switchOn,
     sectorId,
     kind,
-    battleCeiling: fixedSize ? allyCap : plan.battleCeiling,
+    battleCeiling: fixedSize ? effectiveAllyCap : plan.battleCeiling,
     ally: allyView,
     enemy: enemyView,
     effectiveFillOrder,
@@ -2215,6 +2728,8 @@ export interface MusterViewRow {
   group: ForceCommitRowId;
   fleetId?: string;
   fleetName?: string;
+  /** CMDR-1c: True when this muster row represents a commander escort fleet. */
+  escort?: boolean;
   ready: number;
   spareReady: number;
   suggested: number;
@@ -2314,6 +2829,7 @@ export function getMusterView(
     adminConfig,
     rng: () => 0.5,
     useAllySpares: true,
+    includeEscorts: true,
   });
 
   const enemyByGroup = makeEmptyEnemyByGroup();
@@ -2325,10 +2841,11 @@ export function getMusterView(
 
   const defaultByKey = new Map<string, number>();
   for (const row of plan.ally.rows) {
-    const key =
-      row.group === 'fleet'
-        ? `${row.sectorId}::fleet::${row.fleetId ?? ''}`
-        : `${row.sectorId}::${row.group}`;
+    const key = row.escort
+      ? `escort::${row.fleetId ?? ''}`
+      : row.group === 'fleet'
+      ? `${row.sectorId}::fleet::${row.fleetId ?? ''}`
+      : `${row.sectorId}::${row.group}`;
     defaultByKey.set(key, (defaultByKey.get(key) ?? 0) + row.count);
   }
 
@@ -2341,9 +2858,38 @@ export function getMusterView(
     row: MusterViewRow;
     roleIdx: number;
     fleetIdx: number;
+    escortIdx: number;
   }
 
   const candidates: CandidateRow[] = [];
+
+  // CMDR-1c ITEM 5: Put one row per escort fleet at the TOP (key "escort::<fleetId>").
+  const escortFleets = getEscortFleetsForBattle(pilot, adminConfig?.fleets);
+  for (let escortIdx = 0; escortIdx < escortFleets.length; escortIdx++) {
+    const fleet = escortFleets[escortIdx];
+    const ready = Math.max(0, Math.floor(fleet.pool.ready));
+    if (ready <= 0) continue;
+    const key = `escort::${fleet.id}`;
+    const defCount = defaultByKey.get(key) ?? 0;
+    candidates.push({
+      row: {
+        key,
+        sectorId: targetSectorId,
+        group: 'fleet',
+        fleetId: fleet.id,
+        fleetName: fleet.name,
+        escort: true,
+        ready,
+        spareReady: 0,
+        suggested: defCount,
+        defaultCount: defCount,
+        fillRank: 0,
+      },
+      roleIdx: -1,
+      fleetIdx: escortIdx,
+      escortIdx,
+    });
+  }
 
   for (let roleIdx = 0; roleIdx < allyRoles.length; roleIdx++) {
     const role = allyRoles[roleIdx];
@@ -2400,6 +2946,7 @@ export function getMusterView(
           },
           roleIdx,
           fleetIdx: 0,
+          escortIdx: -1,
         });
       }
     }
@@ -2443,6 +2990,7 @@ export function getMusterView(
         },
         roleIdx,
         fleetIdx,
+        escortIdx: -1,
       });
     }
   }
@@ -2462,8 +3010,14 @@ export function getMusterView(
     };
   }
 
-  // Assign fillRank in the exact effective fill order used by buildSideCommitPlan
+  // Assign fillRank in the exact effective fill order (escort fleets first, then base groups/fleets)
   const inFillOrder = [...candidates].sort((a, b) => {
+    const ea = a.row.escort ? 0 : 1;
+    const eb = b.row.escort ? 0 : 1;
+    if (ea !== eb) return ea - eb;
+    if (a.row.escort && b.row.escort) {
+      return a.escortIdx - b.escortIdx;
+    }
     const ra = primaryRank.get(a.row.group) ?? 999;
     const rb = primaryRank.get(b.row.group) ?? 999;
     if (ra !== rb) return ra - rb;
@@ -2474,7 +3028,7 @@ export function getMusterView(
     c.row.fillRank = idx;
   });
 
-  // Group rows by base (neighbours sorted by name) then that base's effective fill order
+  // Group rows by base (neighbours sorted by name) then that base's effective fill order, with escort rows at the TOP
   const baseNameCache = new Map<string, string>();
   const baseOrderRankCache = new Map<string, Map<ForceCommitRowId, number>>();
   for (const role of allyRoles) {
@@ -2495,6 +3049,12 @@ export function getMusterView(
   }
 
   const displaySorted = [...candidates].sort((a, b) => {
+    const ea = a.row.escort ? 0 : 1;
+    const eb = b.row.escort ? 0 : 1;
+    if (ea !== eb) return ea - eb;
+    if (a.row.escort && b.row.escort) {
+      return a.escortIdx - b.escortIdx;
+    }
     if (a.row.sectorId !== b.row.sectorId) {
       const nameA = baseNameCache.get(a.row.sectorId) ?? a.row.sectorId;
       const nameB = baseNameCache.get(b.row.sectorId) ?? b.row.sectorId;
@@ -2548,7 +3108,12 @@ export function distributeMusterTotal(
     }
   }
 
-  tickedRows.sort((a, b) => a.fillRank - b.fillRank);
+  tickedRows.sort((a, b) => {
+    const ea = a.escort ? 0 : 1;
+    const eb = b.escort ? 0 : 1;
+    if (ea !== eb) return ea - eb;
+    return a.fillRank - b.fillRank;
+  });
 
   let maxTickedReady = 0;
   for (const row of tickedRows) {
