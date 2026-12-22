@@ -1988,3 +1988,16 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/store/useGameStore.ts — CMDR-1c forwarded `LaunchBattleOptions.escortCount` through launch & `autoRepeatSession` and passed `battle.sectorId` to all `settlePostBattleFleetLosses` callers
 - src/engine/__tests__/cmdr1c.test.ts — CMDR-1c 5 tests covering defend prototype rows, enemy cap parity, assault/patrol sizing, manual `escortCount` 30/0, post-battle settlement & battle-sector log, and muster escort priority
 - src/engine/__tests__/fleetsBr18a.test.ts — CMDR-1c isolated pre-existing BR-18a posted-fleet tests (c) and (d) with `admin.fleets.commander.switchOn = false`
+
+- src/types/game.ts — CMDR-1c2 replaced `CommanderFleetsConfig.upkeepWalletPct` w/ `upkeepNationPct`/`nationMonthlyCapCr`/`councilProposalDays`/`councilProposalFactorPct`, added `PilotAccount.cmdrNationSharePct`, `CommanderUpkeepRecord`/`PilotFleetsState.lastCmdrUpkeep`, and `NationInboxKind` `'council_cmdr_share'`
+- src/engine/fleets.ts — CMDR-1c2 added defaults/sanitizers for new commander upkeep config fields, `sanitizePilotCmdrNationSharePct()`, `getEffectiveNationSharePct()`, and `sanitizeCommanderUpkeepRecord()` inside `sanitizePilotFleets()`
+- src/engine/commanderFleets.ts — CMDR-1c2 rewrote `runMonthlyCommanderUpkeep()` (share split, monthly cap, nation-in-place, debt, `lastCmdrUpkeep`, extended vi/en log, `council_cmdr_share` proposal trigger), exported `getCommanderUpkeepView()`, and registered `applyCouncilCmdrShareInboxHandler`
+- src/engine/nationConfig.ts — CMDR-1c2 added `'council_cmdr_share'` to `NATION_INBOX_KINDS` and `DEFAULT_NATION_CONFIG.inbox.deadlineDaysByKind` (default `7`)
+- src/engine/nationInbox.ts — CMDR-1c2 added `'council_cmdr_share'` to `VALID_INBOX_KINDS` and auto-approve (`resolvedBy: 'system'`) branch in `expireInbox()`
+- src/engine/migration.ts — CMDR-1c2 preserved & sanitized optional `pilot.cmdrNationSharePct` (and `lastCmdrUpkeep` via `sanitizePilotFleets`; save version stays 16)
+- src/store/useGameStore.ts — CMDR-1c2 added `setCmdrNationSharePct(pct)` store action (clamps 0–100, rounds) and new-world reset of `cmdrNationSharePct`
+- src/i18n/vi.ts — CMDR-1c2 added `command.inbox.kind.council_cmdr_share` and `command.inbox.cmdrShareProposal`
+- src/i18n/en.ts — CMDR-1c2 added `command.inbox.kind.council_cmdr_share` and `command.inbox.cmdrShareProposal`
+- src/engine/__tests__/cmdr1a.test.ts — CMDR-1c2 updated test 5 upkeep expectations for 30/70 default split & nation-in-place debt rule
+- src/engine/__tests__/cmdr1c2.test.ts — CMDR-1c2 5 tests covering defaults/override, monthly cap, wallet-short in-place + debt + log, fund-short single proposal + Approve/Reject, deadline auto-approve (never raises) & old-save defaults
+

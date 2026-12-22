@@ -8,6 +8,7 @@ import type {
   CommanderEscortShareConfig,
   CommanderEscortShareKey,
   CommanderFleetsConfig,
+  CommanderUpkeepRecord,
   Fleet,
   FleetFaction,
   FleetFlagshipConfig,
@@ -172,7 +173,10 @@ export const DEFAULT_COMMANDER_FLEETS_CONFIG: CommanderFleetsConfig = {
     defPct: 10,
   },
   upkeepPerGearMonth: 300,
-  upkeepWalletPct: 40,
+  upkeepNationPct: 30,
+  nationMonthlyCapCr: 500_000,
+  councilProposalDays: 7,
+  councilProposalFactorPct: 50,
   escortMin: 5,
   joinDaysMin: 1,
   joinDaysMax: 3,
@@ -388,6 +392,51 @@ export function sanitizePilotCmdrEscortShare(
   return hasAny ? out : undefined;
 }
 
+/**
+ * CMDR-1c2 ITEM 2: Sanitizes optional per-save nation share (%) for commander fleet upkeep.
+ * Returns integer 0-100 when valid, or undefined to fall back to config upkeepNationPct.
+ */
+export function sanitizePilotCmdrNationSharePct(
+  raw: unknown
+): number | undefined {
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) return undefined;
+  return Math.max(0, Math.min(100, Math.round(raw)));
+}
+
+/**
+ * CMDR-1c2 ITEM 2: Effective national fund share (%) for monthly commander fleet upkeep.
+ * Uses `pilot.cmdrNationSharePct` (0-100) when set, otherwise config `upkeepNationPct`.
+ */
+export function getEffectiveNationSharePct(
+  pilot: Pick<PilotAccount, 'cmdrNationSharePct'>,
+  cfg?:
+    | Partial<AdminConfig>
+    | Partial<FleetsConfig>
+    | Partial<CommanderFleetsConfig>
+    | null
+): number {
+  const sanitized = sanitizePilotCmdrNationSharePct(pilot.cmdrNationSharePct);
+  if (sanitized !== undefined) return sanitized;
+  if (cfg && typeof cfg === 'object') {
+    if ('fleets' in cfg) {
+      return sanitizeCommanderFleetsConfig(
+        sanitizeFleetsConfig((cfg as Partial<AdminConfig>).fleets).commander
+      ).upkeepNationPct;
+    }
+    if ('commander' in cfg) {
+      return sanitizeCommanderFleetsConfig(
+        (cfg as Partial<FleetsConfig>).commander
+      ).upkeepNationPct;
+    }
+    if ('upkeepNationPct' in cfg) {
+      return sanitizeCommanderFleetsConfig(
+        cfg as Partial<CommanderFleetsConfig>
+      ).upkeepNationPct;
+    }
+  }
+  return DEFAULT_COMMANDER_FLEETS_CONFIG.upkeepNationPct;
+}
+
 export function cloneCommanderFleetsConfig(
   cfg: CommanderFleetsConfig = DEFAULT_COMMANDER_FLEETS_CONFIG
 ): CommanderFleetsConfig {
@@ -407,7 +456,17 @@ export function cloneCommanderFleetsConfig(
       defPct: cfg.elite.defPct,
     },
     upkeepPerGearMonth: cfg.upkeepPerGearMonth,
-    upkeepWalletPct: cfg.upkeepWalletPct,
+    upkeepNationPct:
+      cfg.upkeepNationPct ?? DEFAULT_COMMANDER_FLEETS_CONFIG.upkeepNationPct,
+    nationMonthlyCapCr:
+      cfg.nationMonthlyCapCr ??
+      DEFAULT_COMMANDER_FLEETS_CONFIG.nationMonthlyCapCr,
+    councilProposalDays:
+      cfg.councilProposalDays ??
+      DEFAULT_COMMANDER_FLEETS_CONFIG.councilProposalDays,
+    councilProposalFactorPct:
+      cfg.councilProposalFactorPct ??
+      DEFAULT_COMMANDER_FLEETS_CONFIG.councilProposalFactorPct,
     escortMin: cfg.escortMin ?? DEFAULT_COMMANDER_FLEETS_CONFIG.escortMin,
     joinDaysMin: cfg.joinDaysMin ?? DEFAULT_COMMANDER_FLEETS_CONFIG.joinDaysMin,
     joinDaysMax: cfg.joinDaysMax ?? DEFAULT_COMMANDER_FLEETS_CONFIG.joinDaysMax,
@@ -469,7 +528,23 @@ export function sanitizeCommanderFleetsConfig(
       0,
       FLEETS_MAX_NUM
     ),
-    upkeepWalletPct: clampPct(raw.upkeepWalletPct, def.upkeepWalletPct),
+    upkeepNationPct: clampPct(raw.upkeepNationPct, def.upkeepNationPct),
+    nationMonthlyCapCr: clampInt(
+      raw.nationMonthlyCapCr,
+      def.nationMonthlyCapCr,
+      0,
+      FLEETS_MAX_NUM
+    ),
+    councilProposalDays: clampInt(
+      raw.councilProposalDays,
+      def.councilProposalDays,
+      1,
+      FLEETS_MAX_NUM
+    ),
+    councilProposalFactorPct: clampPct(
+      raw.councilProposalFactorPct,
+      def.councilProposalFactorPct
+    ),
     escortMin: clampInt(raw.escortMin, def.escortMin, 0, FLEETS_MAX_NUM),
     joinDaysMin,
     joinDaysMax,
@@ -1314,6 +1389,7 @@ export function sanitizePilotFleets(
     obj.lastCmdrUpkeepMonth >= 0
       ? Math.floor(obj.lastCmdrUpkeepMonth)
       : undefined;
+  const lastCmdrUpkeep = sanitizeCommanderUpkeepRecord(obj.lastCmdrUpkeep);
 
   return {
     ally: allyList,
@@ -1329,6 +1405,38 @@ export function sanitizePilotFleets(
     ...(lastAiHireMonth !== undefined ? { lastAiHireMonth } : {}),
     ...(commanderInit ? { commanderInit: true } : {}),
     ...(lastCmdrUpkeepMonth !== undefined ? { lastCmdrUpkeepMonth } : {}),
+    ...(lastCmdrUpkeep !== undefined ? { lastCmdrUpkeep } : {}),
+  };
+}
+
+/**
+ * CMDR-1c2 ITEM 3: Sanitizes optional `pilot.fleets.lastCmdrUpkeep` record on save load.
+ */
+export function sanitizeCommanderUpkeepRecord(
+  raw: unknown
+): CommanderUpkeepRecord | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const obj = raw as Record<string, unknown>;
+  const day =
+    typeof obj.day === 'number' && Number.isFinite(obj.day) && obj.day >= 0
+      ? Math.floor(obj.day)
+      : null;
+  const cost =
+    typeof obj.cost === 'number' && Number.isFinite(obj.cost) && obj.cost >= 0
+      ? Math.round(obj.cost)
+      : null;
+  if (day === null || cost === null) return undefined;
+  const nonNegInt = (v: unknown): number =>
+    typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.round(v) : 0;
+  return {
+    day,
+    cost,
+    nationPaid: nonNegInt(obj.nationPaid),
+    walletPaid: nonNegInt(obj.walletPaid),
+    nationInPlace: nonNegInt(obj.nationInPlace),
+    debtAdded: nonNegInt(obj.debtAdded),
+    fundShort: Boolean(obj.fundShort),
+    capHit: Boolean(obj.capHit),
   };
 }
 

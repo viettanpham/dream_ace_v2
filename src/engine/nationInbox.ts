@@ -30,6 +30,7 @@ const VALID_INBOX_KINDS: ReadonlySet<NationInboxKind> = new Set([
   'subsidy',
   'council_policy',
   'council_op',
+  'council_cmdr_share',
 ]);
 
 const VALID_INBOX_ACTIONS: ReadonlySet<NationInboxActionKey> = new Set(
@@ -638,6 +639,43 @@ export function expireInbox(
         nationInbox: { items: nextItems },
       };
       expiredIds.push(id);
+      continue;
+    }
+
+    // CMDR-1c2: Council upkeep-share proposal auto-approves at deadline as resolvedBy 'system'.
+    if (item.kind === 'council_cmdr_share') {
+      const res = resolveInboxItem(
+        currentPilot,
+        id,
+        'approve',
+        undefined,
+        nationCfg,
+        baseLifeCfg,
+        'system'
+      );
+      if (res.ok && res.pilot) {
+        currentPilot = res.pilot;
+        resolvedIds.push(id);
+      } else {
+        const nextItems = capInboxItems(
+          (currentPilot.nationInbox?.items ?? []).map((i) =>
+            i.id === id
+              ? {
+                  ...i,
+                  status: 'expired' as const,
+                  resolvedBy: 'system' as const,
+                  resolvedDay: safeDay,
+                }
+              : i
+          ),
+          nationCfg.inbox.historySize
+        );
+        currentPilot = {
+          ...currentPilot,
+          nationInbox: { items: nextItems },
+        };
+        expiredIds.push(id);
+      }
       continue;
     }
 

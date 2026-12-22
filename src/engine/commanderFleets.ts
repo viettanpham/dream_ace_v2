@@ -2,6 +2,7 @@ import type {
   AdminConfig,
   BaseLifeConfig,
   CommanderFleetsConfig,
+  CommanderUpkeepRecord,
   Fleet,
   FleetLogEntry,
   FleetRole,
@@ -33,6 +34,7 @@ import {
   getCapitalSectorIdForFaction,
   getCommanderFleets,
   getCommanderPosition,
+  getEffectiveNationSharePct,
   getEscortFleetsForBattle,
   getFlagshipConfig,
   getFleetGearCap,
@@ -48,10 +50,12 @@ import {
   sanitizeCmdrEscortOrder,
   sanitizeCommanderEscortShareConfig,
   sanitizeCommanderFleetsConfig,
+  sanitizeCommanderUpkeepRecord,
   sanitizeFleetHireConfig,
   sanitizeFleetSpeedMultConfig,
   sanitizeFleetsConfig,
   sanitizePilotCmdrEscortShare,
+  sanitizePilotCmdrNationSharePct,
   syncCapitalFleetPoolForCapGrowth,
   type FleetActionResult,
   type FleetOrderOptions,
@@ -59,6 +63,12 @@ import {
   type JoinEscortResult,
 } from './fleets';
 import { getGroupReadiness } from './gearRecovery';
+import {
+  createInboxItem,
+  registerInboxKindHandler,
+  type InboxKindApplyContext,
+  type InboxKindApplyResult,
+} from './nationInbox';
 import { computeRoute } from './travel';
 import { sanitizeWorldTimeConfig } from './worldClock';
 
@@ -72,6 +82,7 @@ export {
   ensureCommanderEscortInit,
   getCommanderFleets,
   getCommanderPosition,
+  getEffectiveNationSharePct,
   getEscortFleetsForBattle,
   getFleetGearCap,
   getNationalFleets,
@@ -83,8 +94,10 @@ export {
   sanitizeCmdrEscortOrder,
   sanitizeCommanderEscortShareConfig,
   sanitizeCommanderFleetsConfig,
+  sanitizeCommanderUpkeepRecord,
   sanitizeFleetSpeedMultConfig,
   sanitizePilotCmdrEscortShare,
+  sanitizePilotCmdrNationSharePct,
   type JoinEscortFleetResult,
   type JoinEscortResult,
 };
@@ -507,17 +520,38 @@ export interface CommanderUpkeepTickResult {
   totalCost: number;
   walletPaid: number;
   nationPaid: number;
+  nationInPlace: number;
   debtAdded: number;
+  fundShort: boolean;
+  capHit: boolean;
+}
+
+export interface CommanderUpkeepOpenProposalView {
+  id: string;
+  newPct: number;
+  deadlineDay: number;
+}
+
+export interface CommanderUpkeepView {
+  perMonthCost: number;
+  sharePct: number;
+  nationPart: number;
+  walletPart: number;
+  capRemaining: number;
+  walletEnough: boolean;
+  last: CommanderUpkeepRecord | null;
+  openProposal: CommanderUpkeepOpenProposalView | null;
 }
 
 /**
- * CMDR-1a ITEM 6: Monthly keep cost for all commander fleet GEAR (ready + damaged).
+ * CMDR-1c2 ITEM 3 & ITEM 4: Monthly keep cost for all commander fleet GEAR (ready + damaged).
  * - Runs once per world month crossed (`completedWorldMonths = floor(day / daysPerMonth)`).
- * - When `fleets.lastCmdrUpkeepMonth` is undefined (old saves), sets it to the CURRENT month
+ * - When `fleets.lastCmdrUpkeepMonth` is undefined (old saves), anchors to the CURRENT month
  *   without charging for past months.
- * - Split: `upkeepWalletPct`% from `pilot.credits`, rest from `pilot.nationFund`.
- * - Wallet short -> pay what wallet has, nation fund covers the rest, and `pilot.commanderDebt` grows by shortfall.
- * - Nation fund short -> floor at 0, nothing is disbanded.
+ * - Nation share = round(cost * effectiveShare / 100), capped by monthly cap (x months) and nationFund.
+ * - Fund short moves missing share to wallet (nothing disbanded) and proposes a council share cut.
+ * - Wallet pays min(wallet, cost - nationPaid); if short, nation pays IN PLACE within remaining cap & fund.
+ * - Any remaining unpaid cost is added to `pilot.commanderDebt`. Wallet & nationFund never go below 0.
  */
 export function runMonthlyCommanderUpkeep(
   pilot: PilotAccount,
@@ -535,7 +569,10 @@ export function runMonthlyCommanderUpkeep(
       totalCost: 0,
       walletPaid: 0,
       nationPaid: 0,
+      nationInPlace: 0,
       debtAdded: 0,
+      fundShort: false,
+      capHit: false,
     };
   }
 
@@ -562,7 +599,10 @@ export function runMonthlyCommanderUpkeep(
       totalCost: 0,
       walletPaid: 0,
       nationPaid: 0,
+      nationInPlace: 0,
       debtAdded: 0,
+      fundShort: false,
+      capHit: false,
     };
   }
 
@@ -574,7 +614,10 @@ export function runMonthlyCommanderUpkeep(
       totalCost: 0,
       walletPaid: 0,
       nationPaid: 0,
+      nationInPlace: 0,
       debtAdded: 0,
+      fundShort: false,
+      capHit: false,
     };
   }
 
@@ -598,29 +641,61 @@ export function runMonthlyCommanderUpkeep(
       totalCost: 0,
       walletPaid: 0,
       nationPaid: 0,
+      nationInPlace: 0,
       debtAdded: 0,
+      fundShort: false,
+      capHit: false,
     };
   }
 
-  const walletSharePerMonth = Math.round(
-    (perMonthCost * cmdrCfg.upkeepWalletPct) / 100
-  );
-  const nationSharePerMonth = Math.max(0, perMonthCost - walletSharePerMonth);
-  const walletTarget = walletSharePerMonth * monthsCrossed;
-  const nationBaseTarget = nationSharePerMonth * monthsCrossed;
+  const effectiveShare = getEffectiveNationSharePct(pilot, adminConfig);
+  const totalCap = Math.max(0, cmdrCfg.nationMonthlyCapCr) * monthsCrossed;
+  const nationWantedPerMonth = Math.round((perMonthCost * effectiveShare) / 100);
+  const nationWanted = nationWantedPerMonth * monthsCrossed;
+  const nationAfterCap = Math.min(nationWanted, totalCap);
 
+  const currentNationFund = Math.max(0, Math.floor(pilot.nationFund ?? 0));
+  const nationPaid = Math.min(nationAfterCap, currentNationFund);
+  const fundShort = nationPaid < nationAfterCap;
+
+  const walletWanted = Math.max(0, totalCost - nationPaid);
   const currentWallet = Math.max(0, Math.floor(pilot.credits ?? 0));
-  const walletPaid = Math.min(currentWallet, walletTarget);
-  const walletShortfall = Math.max(0, walletTarget - walletPaid);
+  const walletPaid = Math.min(currentWallet, walletWanted);
+  const walletMissing = Math.max(0, walletWanted - walletPaid);
+
+  const capRemainingAfterShare = Math.max(0, totalCap - nationPaid);
+  const fundRemainingAfterShare = Math.max(0, currentNationFund - nationPaid);
+  const nationInPlace =
+    walletMissing > 0
+      ? Math.min(walletMissing, capRemainingAfterShare, fundRemainingAfterShare)
+      : 0;
+
+  const capHit =
+    nationWanted > totalCap ||
+    (walletMissing > 0 &&
+      capRemainingAfterShare < Math.min(walletMissing, fundRemainingAfterShare));
+
+  const debtAdded = Math.max(
+    0,
+    totalCost - nationPaid - walletPaid - nationInPlace
+  );
   const nextWallet = Math.max(0, currentWallet - walletPaid);
-
-  const nationTarget = nationBaseTarget + walletShortfall;
-  const currentNationFund = Math.max(0, Math.round(pilot.nationFund ?? 0));
-  const nationPaid = Math.min(currentNationFund, nationTarget);
-  const nextNationFund = Math.max(0, currentNationFund - nationTarget);
-
-  const debtAdded = walletShortfall;
+  const nextNationFund = Math.max(
+    0,
+    currentNationFund - nationPaid - nationInPlace
+  );
   const nextDebt = Math.max(0, Math.round(pilot.commanderDebt ?? 0)) + debtAdded;
+
+  const lastCmdrUpkeep: CommanderUpkeepRecord = {
+    day: safeDay,
+    cost: totalCost,
+    nationPaid,
+    walletPaid,
+    nationInPlace,
+    debtAdded,
+    fundShort,
+    capHit,
+  };
 
   const logEntry: FleetLogEntry = {
     day: safeDay,
@@ -634,14 +709,17 @@ export function runMonthlyCommanderUpkeep(
       totalCost,
       walletPaid,
       nationPaid,
+      nationInPlace,
       debtAdded,
+      fundShort,
+      capHit,
       month: currentMonth,
     },
-    textVi: `Duy trì ${totalGear} GEAR Hạm đội Chỉ huy: −${walletPaid.toLocaleString('vi-VN')} CR ví chỉ huy, −${nationPaid.toLocaleString('vi-VN')} CR quỹ quốc gia${debtAdded > 0 ? ` (+${debtAdded.toLocaleString('vi-VN')} CR nợ)` : ''}`,
-    textEn: `Commander fleet upkeep (${totalGear} GEAR): −${walletPaid.toLocaleString('en-US')} CR wallet, −${nationPaid.toLocaleString('en-US')} CR nation fund${debtAdded > 0 ? ` (+${debtAdded.toLocaleString('en-US')} CR debt)` : ''}`,
+    textVi: `Duy trì ${totalGear} GEAR Hạm đội Chỉ huy: −${walletPaid.toLocaleString('vi-VN')} CR ví chỉ huy, −${nationPaid.toLocaleString('vi-VN')} CR quỹ quốc gia${nationInPlace > 0 ? `, quốc gia trả thay −${nationInPlace.toLocaleString('vi-VN')} CR` : ''}${debtAdded > 0 ? ` (+${debtAdded.toLocaleString('vi-VN')} CR nợ)` : ''}`,
+    textEn: `Commander fleet upkeep (${totalGear} GEAR): −${walletPaid.toLocaleString('en-US')} CR wallet, −${nationPaid.toLocaleString('en-US')} CR nation fund${nationInPlace > 0 ? `, nation in place −${nationInPlace.toLocaleString('en-US')} CR` : ''}${debtAdded > 0 ? ` (+${debtAdded.toLocaleString('en-US')} CR debt)` : ''}`,
   };
 
-  const nextPilot: PilotAccount = {
+  let nextPilot: PilotAccount = {
     ...pilot,
     credits: nextWallet,
     nationFund: nextNationFund,
@@ -649,6 +727,7 @@ export function runMonthlyCommanderUpkeep(
     fleets: {
       ...pilot.fleets,
       lastCmdrUpkeepMonth: currentMonth,
+      lastCmdrUpkeep,
     },
     fleetLog: appendFleetLog(
       pilot.fleetLog,
@@ -657,6 +736,43 @@ export function runMonthlyCommanderUpkeep(
     ),
   };
 
+  // CMDR-1c2 ITEM 4: When nation fund was short and effective share > 0, propose lowering share once.
+  if (fundShort && effectiveShare > 0) {
+    const hasOpenProposal = (nextPilot.nationInbox?.items ?? []).some(
+      (it) => it.kind === 'council_cmdr_share' && it.status === 'open'
+    );
+    if (!hasOpenProposal) {
+      const newPct = Math.max(
+        0,
+        Math.min(
+          effectiveShare,
+          Math.floor((effectiveShare * cmdrCfg.councilProposalFactorPct) / 100)
+        )
+      );
+      const textVi = `Hội đồng: quỹ quốc gia thiếu. Đề xuất giảm phần quốc gia xuống ${newPct}%.`;
+      const textEn = `Council: national fund is short. Proposal to lower nation share to ${newPct}%.`;
+      const created = createInboxItem(
+        nextPilot,
+        {
+          kind: 'council_cmdr_share',
+          action: 'council_policy',
+          createdDay: safeDay,
+          deadlineDay: safeDay + Math.max(1, cmdrCfg.councilProposalDays),
+          councilPick: 'approve',
+          risk: 'safe',
+          payload: {
+            newPct,
+            oldPct: effectiveShare,
+            textVi,
+            textEn,
+          },
+        },
+        adminConfig?.nation
+      );
+      nextPilot = created.pilot;
+    }
+  }
+
   return {
     pilot: nextPilot,
     chargedMonths: monthsCrossed,
@@ -664,9 +780,114 @@ export function runMonthlyCommanderUpkeep(
     totalCost,
     walletPaid,
     nationPaid,
+    nationInPlace,
     debtAdded,
+    fundShort,
+    capHit,
   };
 }
+
+/**
+ * CMDR-1c2 ITEM 3: Read-only summary of monthly commander upkeep funding for the UI.
+ */
+export function getCommanderUpkeepView(
+  pilot: PilotAccount,
+  adminConfig?: Partial<AdminConfig> | null
+): CommanderUpkeepView {
+  const fleetsCfg = sanitizeFleetsConfig(adminConfig?.fleets);
+  const cmdrCfg = sanitizeCommanderFleetsConfig(fleetsCfg.commander);
+  const cmdrFleets = getCommanderFleets(pilot.fleets?.ally);
+  const totalGear = cmdrFleets.reduce((sum, f) => sum + fleetTotalGear(f), 0);
+  const perMonthCost = totalGear * Math.max(0, cmdrCfg.upkeepPerGearMonth);
+  const sharePct = getEffectiveNationSharePct(pilot, adminConfig);
+  const nationWanted = Math.round((perMonthCost * sharePct) / 100);
+  const monthlyCap = Math.max(0, cmdrCfg.nationMonthlyCapCr);
+  const nationPart = Math.min(nationWanted, monthlyCap);
+  const walletPart = Math.max(0, perMonthCost - nationPart);
+  const capRemaining = Math.max(0, monthlyCap - nationPart);
+  const currentWallet = Math.max(0, Math.floor(pilot.credits ?? 0));
+  const walletEnough = currentWallet >= walletPart;
+  const last = pilot.fleets?.lastCmdrUpkeep ?? null;
+
+  const openItem = (pilot.nationInbox?.items ?? []).find(
+    (it) => it.kind === 'council_cmdr_share' && it.status === 'open'
+  );
+  let openProposal: CommanderUpkeepOpenProposalView | null = null;
+  if (openItem) {
+    const rawNew = (openItem.payload as { newPct?: unknown } | undefined)
+      ?.newPct;
+    const newPct =
+      typeof rawNew === 'number' && Number.isFinite(rawNew)
+        ? Math.max(0, Math.min(100, Math.floor(rawNew)))
+        : 0;
+    openProposal = {
+      id: openItem.id,
+      newPct,
+      deadlineDay: openItem.deadlineDay,
+    };
+  }
+
+  return {
+    perMonthCost,
+    sharePct,
+    nationPart,
+    walletPart,
+    capRemaining,
+    walletEnough,
+    last,
+    openProposal,
+  };
+}
+
+/**
+ * CMDR-1c2 ITEM 4: Inbox handler for `'council_cmdr_share'` proposals.
+ * - Approve: lowers `pilot.cmdrNationSharePct` to `min(currentEffective, newPct)` (never raises).
+ * - Reject: leaves `pilot.cmdrNationSharePct` unchanged.
+ */
+export function applyCouncilCmdrShareInboxHandler(
+  ctx: InboxKindApplyContext
+): InboxKindApplyResult {
+  const { pilot, item, choice } = ctx;
+  if (choice === 'reject') {
+    return { ok: true, status: 'rejected', pilot };
+  }
+  if (choice !== 'approve') {
+    return { ok: false, reason: 'invalid_choice' };
+  }
+  const rawPayload = item.payload as
+    | { newPct?: unknown; oldPct?: unknown }
+    | undefined;
+  const rawNewPct =
+    typeof rawPayload?.newPct === 'number' && Number.isFinite(rawPayload.newPct)
+      ? Math.max(0, Math.min(100, Math.floor(rawPayload.newPct)))
+      : null;
+  if (rawNewPct === null) {
+    return { ok: false, reason: 'invalid_choice' };
+  }
+  const currentOverride = sanitizePilotCmdrNationSharePct(
+    pilot.cmdrNationSharePct
+  );
+  const fallbackEffective =
+    typeof rawPayload?.oldPct === 'number' && Number.isFinite(rawPayload.oldPct)
+      ? Math.max(0, Math.min(100, Math.round(rawPayload.oldPct)))
+      : DEFAULT_COMMANDER_FLEETS_CONFIG.upkeepNationPct;
+  const currentEffective =
+    currentOverride !== undefined ? currentOverride : fallbackEffective;
+  const nextSharePct = Math.min(currentEffective, rawNewPct);
+  return {
+    ok: true,
+    status: 'approved',
+    pilot: {
+      ...pilot,
+      cmdrNationSharePct: nextSharePct,
+    },
+  };
+}
+
+registerInboxKindHandler(
+  'council_cmdr_share',
+  applyCouncilCmdrShareInboxHandler
+);
 
 export type PayCommanderDebtReason = 'no_debt' | 'invalid_amount' | 'no_credits';
 

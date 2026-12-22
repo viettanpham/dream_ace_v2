@@ -330,7 +330,7 @@ describe('TASK CMDR-1a — Commander fleets (CMDR-xxx)', () => {
     expect(cmdrUnits[0].derived.defenseRating).toBeGreaterThan(natUnits[0].derived.defenseRating);
   });
 
-  it('5) 100 GEAR = 30.000/month (wallet 12.000, nation 18.000); short wallet -> nation pays rest + debt grows; no back-charge on old save', () => {
+  it('5) 100 GEAR = 30.000/month (nation 9.000, wallet 21.000); short wallet -> nation pays in place + remainder debt; no back-charge on old save', () => {
     const fresh = createFreshCampaignState('UpkeepTest', 'striker', makeSeededRng(505));
     // Fresh start has 5 commander fleets x 20 = 100 GEAR, lastCmdrUpkeepMonth = 0
     const pilotFull: PilotAccount = {
@@ -344,25 +344,28 @@ describe('TASK CMDR-1a — Commander fleets (CMDR-xxx)', () => {
     expect(m1.chargedMonths).toBe(1);
     expect(m1.totalGear).toBe(100);
     expect(m1.totalCost).toBe(30_000);
-    expect(m1.walletPaid).toBe(12_000);
-    expect(m1.nationPaid).toBe(18_000);
+    expect(m1.walletPaid).toBe(21_000);
+    expect(m1.nationPaid).toBe(9_000);
+    expect(m1.nationInPlace).toBe(0);
     expect(m1.debtAdded).toBe(0);
-    expect(m1.pilot.credits).toBe(38_000);
-    expect(m1.pilot.nationFund).toBe(82_000);
+    expect(m1.pilot.credits).toBe(29_000);
+    expect(m1.pilot.nationFund).toBe(91_000);
     expect(m1.pilot.commanderDebt).toBeUndefined();
 
-    // Month 2 with short wallet (4.000 CR): wallet pays 4.000, nation pays 18.000 + 8.000 = 26.000, debt +8.000
+    // Month 2 with short wallet (4.000 CR) and 18.000 nation fund:
+    // nation share 9.000, wallet 4.000, nation in place 9.000, debt +8.000
     const pilotShortWallet: PilotAccount = {
       ...m1.pilot,
       credits: 4_000,
-      nationFund: 50_000,
+      nationFund: 18_000,
     };
     const m2 = runMonthlyCommanderUpkeep(pilotShortWallet, 60, fresh.adminConfig);
     expect(m2.walletPaid).toBe(4_000);
-    expect(m2.nationPaid).toBe(26_000);
+    expect(m2.nationPaid).toBe(9_000);
+    expect(m2.nationInPlace).toBe(9_000);
     expect(m2.debtAdded).toBe(8_000);
     expect(m2.pilot.credits).toBe(0);
-    expect(m2.pilot.nationFund).toBe(24_000);
+    expect(m2.pilot.nationFund).toBe(0);
     expect(m2.pilot.commanderDebt).toBe(8_000);
 
     // Manual debt repayment: wallet -> nationFund, debt down
@@ -376,7 +379,7 @@ describe('TASK CMDR-1a — Commander fleets (CMDR-xxx)', () => {
     expect(repay.paid).toBe(5_000);
     expect(repay.remainingDebt).toBe(3_000);
     expect(repay.pilot.credits).toBe(5_000);
-    expect(repay.pilot.nationFund).toBe(29_000);
+    expect(repay.pilot.nationFund).toBe(5_000);
     expect(repay.pilot.commanderDebt).toBe(3_000);
 
     // Old save (lastCmdrUpkeepMonth undefined) at day 90 (month 3): anchors to month 3 with 0 charge

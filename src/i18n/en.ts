@@ -5728,6 +5728,8 @@ export const EN_TRANSLATIONS = {
   'command.inbox.emptyOpen': 'No open requests waiting for review.',
   'command.inbox.kind.subsidy': 'Subsidy request',
   'command.inbox.kind.council_policy': 'Council proposal',
+  'command.inbox.kind.council_cmdr_share': 'Upkeep share proposal',
+  'command.inbox.cmdrShareProposal': 'Council: national fund is short. Proposal to lower nation share to {newPct}%.',
   'command.inbox.councilPickPrefix': 'Council recommends:',
   'command.inbox.pick.partial': 'Approve {amount}',
   'command.inbox.pick.approve': 'Approve full',

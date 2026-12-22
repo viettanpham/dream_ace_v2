@@ -1894,6 +1894,8 @@ export interface PilotAccount {
   cmdrEscortOrder?: string[];
   /** CMDR-1c: Optional per-save commander escort share override by battle kind (0-100). */
   cmdrEscortShare?: Partial<CommanderEscortShareConfig>;
+  /** CMDR-1c2: Optional per-save national fund share (%) for monthly commander fleet upkeep (0-100; undefined = config upkeepNationPct). */
+  cmdrNationSharePct?: number;
 }
 
 export type FleetFaction = 'ally' | 'enemy';
@@ -2020,7 +2022,14 @@ export interface CommanderFleetsConfig {
   defaultMaxGear: number;
   elite: CommanderFleetsEliteConfig;
   upkeepPerGearMonth: number;
-  upkeepWalletPct: number;
+  /** CMDR-1c2: Default share (%) of monthly keep cost the national fund pays (0-100, default 30). */
+  upkeepNationPct: number;
+  /** CMDR-1c2: Max CR per month the national fund may pay in total (share + in-place, default 500000). */
+  nationMonthlyCapCr: number;
+  /** CMDR-1c2: Days until a council upkeep-share proposal auto-approves (min 1, default 7). */
+  councilProposalDays: number;
+  /** CMDR-1c2: Factor (%) the council proposes relative to current nation share (0-100, default 50). */
+  councilProposalFactorPct: number;
   /** CMDR-1b: Minimum commander fleets kept in escort group (default 5). */
   escortMin: number;
   /** CMDR-1b: Minimum days for a commander fleet to join escort (default 1). */
@@ -2212,6 +2221,19 @@ export interface PilotFleetsState {
   commanderInit?: boolean;
   /** CMDR-1a: Last world month commander fleet upkeep was settled (initialized to current month on first sight). */
   lastCmdrUpkeepMonth?: number;
+  /** CMDR-1c2: Breakdown of the most recent settled monthly commander fleet upkeep. */
+  lastCmdrUpkeep?: CommanderUpkeepRecord;
+}
+
+export interface CommanderUpkeepRecord {
+  day: number;
+  cost: number;
+  nationPaid: number;
+  walletPaid: number;
+  nationInPlace: number;
+  debtAdded: number;
+  fundShort: boolean;
+  capHit: boolean;
 }
 
 export type NationBuffId = 'guard' | 'support' | 'momentum' | 'revenge';
@@ -4544,7 +4566,11 @@ export type NationInboxActionKey =
   | 'peace_truce'
   | 'spend_over_half_fund';
 
-export type NationInboxKind = 'subsidy' | 'council_policy' | 'council_op';
+export type NationInboxKind =
+  | 'subsidy'
+  | 'council_policy'
+  | 'council_op'
+  | 'council_cmdr_share';
 
 export interface NationSwitchesConfig {
   managers: boolean;

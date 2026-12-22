@@ -5727,6 +5727,8 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'command.inbox.emptyOpen': 'Không có yêu cầu nào đang chờ duyệt.',
   'command.inbox.kind.subsidy': 'Xin trợ cấp',
   'command.inbox.kind.council_policy': 'Đề xuất hội đồng',
+  'command.inbox.kind.council_cmdr_share': 'Đề xuất chia quỹ duy trì',
+  'command.inbox.cmdrShareProposal': 'Hội đồng: quỹ quốc gia thiếu. Đề xuất giảm phần quốc gia xuống {newPct}%.',
   'command.inbox.councilPickPrefix': 'Hội đồng đề xuất:',
   'command.inbox.pick.partial': 'Duyệt {amount}',
   'command.inbox.pick.approve': 'Duyệt đủ',

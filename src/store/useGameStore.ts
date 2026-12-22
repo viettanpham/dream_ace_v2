@@ -210,6 +210,7 @@ import {
   ensureCommanderEscortInit,
   hireNationalGear as applyHireNationalGear,
   markFleetsInBattle,
+  sanitizeCommanderFleetsConfig,
   sanitizeFleetsConfig,
   settlePostBattleFleetLosses,
   type HireNationalGearResult,
@@ -983,6 +984,7 @@ interface GameStoreState {
     choice: NationInboxChoice,
     payer?: ManagerActionPayer
   ) => NationInboxActionResult;
+  setCmdrNationSharePct: (pct: number) => void;
   withdrawNationToCommander: (amount: number) => NationWithdrawResult;
   exchangeNationWp: (wp: number) => WpExchangeResult;
   buyIntelItem: (itemId: string, payer: IntelMerchantPayer) => BuyIntelItemResult;
@@ -5018,6 +5020,22 @@ export const useGameStore = create<GameStoreState>()(
           return { ok: true, item: res.item };
         }
         return { ok: false, reason: res.reason };
+      },
+
+      setCmdrNationSharePct: (pct) => {
+        const state = get();
+        if (!state.pilot) return;
+        const safePct = Number.isFinite(pct)
+          ? Math.max(0, Math.min(100, Math.round(pct)))
+          : sanitizeCommanderFleetsConfig(state.adminConfig?.fleets?.commander)
+              .upkeepNationPct;
+        set({
+          pilot: {
+            ...state.pilot,
+            cmdrNationSharePct: safePct,
+          },
+          hasSaveData: true,
+        });
       },
 
       withdrawNationToCommander: (amount) => {
@@ -10530,6 +10548,7 @@ export const useGameStore = create<GameStoreState>()(
           admirals: undefined,
           commanderDebt: undefined,
           cmdrEscortOrder: undefined,
+          cmdrNationSharePct: undefined,
         };
         nextPilot = ensureCommanderEscortInit(
           nextPilot,
@@ -10639,6 +10658,7 @@ export const useGameStore = create<GameStoreState>()(
           admirals: undefined,
           commanderDebt: undefined,
           cmdrEscortOrder: undefined,
+          cmdrNationSharePct: undefined,
         };
         nextFreshPilot = ensureCommanderEscortInit(
           nextFreshPilot,
