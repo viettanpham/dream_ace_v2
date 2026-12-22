@@ -3,6 +3,7 @@ import { getMapNodeById, getMapNodes, getSectorById } from '../data/maps';
 import type {
   AdminConfig,
   AutoMissionCommittedGroup,
+  AutoMissionFleetGroup,
   AutoMissionKind,
   AutoMissionRun,
   AutoMissionsConfig,
@@ -49,6 +50,21 @@ import {
   reserveBaseGear,
   sanitizeForceCommitConfig,
 } from './forceCommit';
+import {
+  findFleetById,
+  isCommanderFleet,
+  sanitizeCommanderFleetsConfig,
+  sanitizeFleetsConfig,
+  sanitizeFleetSupportConfig,
+} from './fleets';
+import {
+  applyAutoMissionFleetLosses,
+  applyCommanderWalletRewardShare,
+  getTotalAvailableHelperGear,
+  lendFleetsForAutoMission,
+  returnAutoMissionFleetGear,
+  splitAutoMissionLossesBySize,
+} from './fleetSupport';
 import { getSectorFaction } from './frontline';
 import {
   allocateSparesAcrossGroups,
@@ -295,6 +311,48 @@ export function sanitizeAutoRuns(raw: unknown): AutoMissionRun[] | undefined {
         ? obj.missionKind
         : undefined;
 
+    const fleetGroups: AutoMissionFleetGroup[] = Array.isArray(obj.fleetGroups)
+      ? obj.fleetGroups
+          .filter(
+            (fg): fg is AutoMissionFleetGroup =>
+              Boolean(fg) &&
+              typeof fg === 'object' &&
+              typeof fg.fleetId === 'string' &&
+              fg.fleetId.trim().length > 0
+          )
+          .map((fg) => {
+            const count = Math.max(0, Math.floor(Number(fg.count) || 0));
+            const kind: 'national' | 'commander' | undefined =
+              fg.kind === 'national' || fg.kind === 'commander'
+                ? fg.kind
+                : undefined;
+            return {
+              fleetId: fg.fleetId.trim(),
+              count,
+              ...(kind ? { kind } : {}),
+            };
+          })
+          .filter((fg) => fg.count > 0)
+      : [];
+    const cmdrGearSent =
+      typeof obj.cmdrGearSent === 'number' &&
+      Number.isFinite(obj.cmdrGearSent) &&
+      obj.cmdrGearSent > 0
+        ? Math.floor(obj.cmdrGearSent)
+        : undefined;
+    const totalGearSent =
+      typeof obj.totalGearSent === 'number' &&
+      Number.isFinite(obj.totalGearSent) &&
+      obj.totalGearSent > 0
+        ? Math.floor(obj.totalGearSent)
+        : undefined;
+    const cmdrKills =
+      typeof obj.cmdrKills === 'number' &&
+      Number.isFinite(obj.cmdrKills) &&
+      obj.cmdrKills >= 0
+        ? Math.floor(obj.cmdrKills)
+        : undefined;
+
     out.push({
       id: obj.id,
       sectorId: obj.sectorId,
@@ -304,6 +362,10 @@ export function sanitizeAutoRuns(raw: unknown): AutoMissionRun[] | undefined {
       ...(missionKind ? { missionKind } : {}),
       forceRef: obj.forceRef,
       committedGroups,
+      ...(fleetGroups.length > 0 ? { fleetGroups } : {}),
+      ...(cmdrGearSent !== undefined ? { cmdrGearSent } : {}),
+      ...(totalGearSent !== undefined ? { totalGearSent } : {}),
+      ...(cmdrKills !== undefined ? { cmdrKills } : {}),
       ourStart,
       enemyStart,
       enemyLevel: Math.max(1, Math.round(Number(obj.enemyLevel) || 1)),
@@ -629,7 +691,8 @@ export function computeCommittedGroupsForAuto(
   sectorId: string,
   column: ForceCommitColumnId,
   day: number,
-  adminConfig?: Partial<AdminConfig> | null
+  adminConfig?: Partial<AdminConfig> | null,
+  opts?: { keepHomePct?: number }
 ): AutoMissionCommittedGroup[] {
   const bs = pilot.baseStates?.[sectorId];
   const life = bs?.life;
@@ -660,6 +723,10 @@ export function computeCommittedGroupsForAuto(
     0,
     Math.floor(getEffectiveBattleCeiling(adminConfig ?? undefined))
   );
+  const keepPct =
+    opts?.keepHomePct !== undefined && Number.isFinite(opts.keepHomePct)
+      ? Math.max(0, Math.min(100, opts.keepHomePct))
+      : 0;
   let remainingCeiling = battleCeiling;
 
   const committed: AutoMissionCommittedGroup[] = [];
@@ -667,6 +734,10 @@ export function computeCommittedGroupsForAuto(
     if (remainingCeiling <= 0) break;
     const pool = getGroupPool(life, group);
     const regularAvail = Math.max(0, Math.floor(pool.ready));
+    const regularSendCap =
+      keepPct > 0
+        ? Math.floor((regularAvail * (100 - keepPct)) / 100)
+        : regularAvail;
     const spareAvail = Math.max(0, spareAlloc.spareFlyingByGroup[group] ?? 0);
     const totalAvail = regularAvail + spareAvail;
     if (totalAvail <= 0) continue;
@@ -684,13 +755,15 @@ export function computeCommittedGroupsForAuto(
     );
     if (pct <= 0) continue;
 
+    const maxSendable = regularSendCap + spareAvail;
     const want = Math.min(
       remainingCeiling,
       sourceCap,
+      maxSendable,
       Math.ceil((totalAvail * pct) / 100)
     );
     if (want <= 0) continue;
-    const regularCount = Math.min(regularAvail, want);
+    const regularCount = Math.min(regularSendCap, want);
     const spareCount = Math.min(spareAvail, want - regularCount);
     const total = regularCount + spareCount;
     if (total > 0) {
@@ -757,36 +830,30 @@ export function startAutoMissionRun(
 
   const column: ForceCommitColumnId =
     ref.kind === 'pirate' ? 'pirate' : 'patrol';
-  const committedGroups = computeCommittedGroupsForAuto(
+  const baseGroupsFull = computeCommittedGroupsForAuto(
     pilot,
     sectorId,
     column,
     currentDay,
     adminConfig
   );
-  const ourStart = committedGroups.reduce((acc, g) => acc + g.total, 0);
-  if (ourStart <= 0) {
+  const fullBaseCount = baseGroupsFull.reduce((acc, g) => acc + g.total, 0);
+  const totalAvailHelpers = getTotalAvailableHelperGear(
+    pilot,
+    sectorId,
+    faction,
+    ref.kind,
+    adminConfig
+  );
+  if (fullBaseCount <= 0 && totalAvailHelpers <= 0) {
     return { ok: false, reason: 'no_ready_gear', pilot };
   }
 
   const runId = `auto_${ref.kind}_${sectorId}_${currentDay}_${autoRunSeq++}`;
   const forceRef = `auto:${runId}`;
-
-  // Reserve regular GEAR from each group using BR-10 reserveBaseGear
   let workingPilot = pilot;
-  for (const cg of committedGroups) {
-    if (cg.regularCount > 0) {
-      workingPilot = reserveBaseGear(
-        workingPilot,
-        sectorId,
-        cg.group,
-        cg.regularCount,
-        forceRef
-      );
-    }
-  }
 
-  // Roll enemy count & level using BR-2 rules (security band only)
+  // Roll enemy count & level using BR-2 rules (security band only) — exact RNG order preserved
   const sector = getSectorById(sectorId);
   const battleCeiling = getEffectiveBattleCeiling(adminConfig ?? undefined);
   const baseLifeCfg = sanitizeBaseLifeConfig(adminConfig?.baseLife);
@@ -892,17 +959,114 @@ export function startAutoMissionRun(
     ownTvStacks > 0
       ? rollTangVienExtraGear(ownTvStacks, adminConfig?.baseBuffs, rng)
       : 0;
+
+  // CMDR-1d ITEM 2: Keep some local GEAR home ONLY when a helper fleet can fill the gap
+  let committedGroups = baseGroupsFull;
+  let baseCount = fullBaseCount;
+  if (totalAvailHelpers > 0 && fullBaseCount > 0) {
+    const fleetsCfg = sanitizeFleetsConfig(adminConfig?.fleets);
+    const cmdrCfg = sanitizeCommanderFleetsConfig(fleetsCfg.commander);
+    const keepHomePct =
+      typeof bs.keepHomePct === 'number' && Number.isFinite(bs.keepHomePct)
+        ? Math.max(0, Math.min(100, bs.keepHomePct))
+        : cmdrCfg.baseKeepHomePct;
+    if (keepHomePct > 0) {
+      const baseGroupsKept = computeCommittedGroupsForAuto(
+        pilot,
+        sectorId,
+        column,
+        currentDay,
+        adminConfig,
+        { keepHomePct }
+      );
+      const keptBaseCount = baseGroupsKept.reduce((acc, g) => acc + g.total, 0);
+      const gap = fullBaseCount - keptBaseCount;
+      if (gap > 0 && totalAvailHelpers >= gap) {
+        committedGroups = baseGroupsKept;
+        baseCount = keptBaseCount;
+      }
+    }
+  }
+
+  // CMDR-1d ITEM 3: Lend helper fleet GEAR when enemyStart > baseCount (or 0 base GEAR)
+  let fleetGroups: AutoMissionFleetGroup[] = [];
+  let nationalLent = 0;
+  let cmdrLent = 0;
+  const needForHelpers = Math.min(
+    Math.max(0, battleCeiling - baseCount),
+    Math.max(0, enemyStart - baseCount)
+  );
+  if (needForHelpers > 0 && totalAvailHelpers > 0) {
+    const lendRes = lendFleetsForAutoMission(
+      workingPilot,
+      sectorId,
+      faction,
+      ref.kind,
+      needForHelpers,
+      currentDay,
+      adminConfig
+    );
+    workingPilot = lendRes.pilot;
+    fleetGroups = lendRes.fleetGroups;
+    nationalLent = lendRes.nationalLent;
+    cmdrLent = lendRes.cmdrLent;
+  }
+
+  const ourStart = baseCount + nationalLent + cmdrLent;
+  if (ourStart <= 0) {
+    return { ok: false, reason: 'no_ready_gear', pilot };
+  }
+
+  // Reserve regular GEAR from each base group using BR-10 reserveBaseGear
+  for (const cg of committedGroups) {
+    if (cg.regularCount > 0) {
+      workingPilot = reserveBaseGear(
+        workingPilot,
+        sectorId,
+        cg.group,
+        cg.regularCount,
+        forceRef
+      );
+    }
+  }
+
   const effectiveOurCount = Math.min(battleCeiling, ourStart + ownTvExtra);
 
   // Outcome roll using the NPC clash power ratio (seeded)
-  const ourPower = computeAutoCommittedPower(
-    sectorId,
-    life,
-    faction,
-    effectiveOurCount,
-    baseLifeCfg,
-    adminConfig
-  );
+  let ourPower: number;
+  if (fleetGroups.length === 0) {
+    ourPower = computeAutoCommittedPower(
+      sectorId,
+      life,
+      faction,
+      effectiveOurCount,
+      baseLifeCfg,
+      adminConfig
+    );
+  } else {
+    const supportCfg = sanitizeFleetSupportConfig(
+      sanitizeFleetsConfig(adminConfig?.fleets).support
+    );
+    const effectiveBaseWithTv = Math.min(
+      Math.max(0, battleCeiling - (nationalLent + cmdrLent)),
+      baseCount + ownTvExtra
+    );
+    const basePowerPart =
+      effectiveBaseWithTv > 0
+        ? computeAutoCommittedPower(
+            sectorId,
+            life,
+            faction,
+            effectiveBaseWithTv,
+            baseLifeCfg,
+            adminConfig
+          )
+        : 5;
+    const fleetPowerPart =
+      nationalLent * supportCfg.powerPerGear +
+      cmdrLent * supportCfg.commanderPowerPerGear;
+    ourPower = Math.max(1, round2(basePowerPart + fleetPowerPart));
+  }
   const enemyPower = computeAutoEnemyPower(enemyStart);
   const winProb = ourPower / (ourPower + enemyPower);
   const won = rng() < winProb;
@@ -924,6 +1088,11 @@ export function startAutoMissionRun(
       ? Math.max(0.1, adminConfig?.pirates?.rewardMult ?? 1.25)
       : BALANCE_CONFIG.rewardMultDefault);
 
+  const cmdrKills =
+    cmdrLent > 0 && ourStart > 0
+      ? Math.round((enemyTotalLosses * cmdrLent) / ourStart)
+      : undefined;
+
   const run: AutoMissionRun = {
     id: runId,
     sectorId,
@@ -933,6 +1102,14 @@ export function startAutoMissionRun(
     ...(matchedMission ? { missionKind: matchedMission.kind } : {}),
     forceRef,
     committedGroups,
+    ...(fleetGroups.length > 0 ? { fleetGroups } : {}),
+    ...(cmdrLent > 0
+      ? {
+          cmdrGearSent: cmdrLent,
+          totalGearSent: ourStart,
+          ...(cmdrKills !== undefined ? { cmdrKills } : {}),
+        }
+      : {}),
     ourStart,
     enemyStart,
     enemyLevel,
@@ -1219,6 +1396,24 @@ export function sanitizeAutoRunHistory(
       e.baseCr >= 0
         ? Math.round(e.baseCr)
         : 0;
+    const cmdrGearSent =
+      typeof e.cmdrGearSent === 'number' &&
+      Number.isFinite(e.cmdrGearSent) &&
+      e.cmdrGearSent > 0
+        ? Math.floor(e.cmdrGearSent)
+        : undefined;
+    const totalGearSent =
+      typeof e.totalGearSent === 'number' &&
+      Number.isFinite(e.totalGearSent) &&
+      e.totalGearSent > 0
+        ? Math.floor(e.totalGearSent)
+        : undefined;
+    const cmdrKills =
+      typeof e.cmdrKills === 'number' &&
+      Number.isFinite(e.cmdrKills) &&
+      e.cmdrKills >= 0
+        ? Math.floor(e.cmdrKills)
+        : undefined;
     out.push({
       day,
       kind: e.kind,
@@ -1226,6 +1421,9 @@ export function sanitizeAutoRunHistory(
       won: Boolean(e.won),
       shipsLost,
       baseCr,
+      ...(cmdrGearSent !== undefined ? { cmdrGearSent } : {}),
+      ...(totalGearSent !== undefined ? { totalGearSent } : {}),
+      ...(cmdrKills !== undefined ? { cmdrKills } : {}),
     });
     if (out.length >= MAX_AUTO_RUN_HISTORY) break;
   }
@@ -1243,11 +1441,42 @@ export function finalizeAutoMissionRun(
   const safeDay = Math.max(0, Math.floor(finishDay));
   const baseLifeCfg = sanitizeBaseLifeConfig(adminConfig?.baseLife);
 
-  // 1. Release reserved GEAR back to ready pools
+  // 1. Release reserved base & lent fleet GEAR back to ready pools
   let nextPilot = releaseBaseGear(pilot, run.forceRef, run.sectorId);
+  if (run.fleetGroups && run.fleetGroups.length > 0) {
+    nextPilot = returnAutoMissionFleetGear(nextPilot, run.fleetGroups);
+  }
 
-  // 2. Apply BR-11 losses (repair + rest parallel, never permanently removed)
-  nextPilot = applyAutoRunBr11Losses(nextPilot, run, safeDay, adminConfig);
+  // 2. Apply BR-11 losses (repair + rest parallel, shared by size across base + lent fleets)
+  if (run.fleetGroups && run.fleetGroups.length > 0) {
+    const baseCommittedCount = run.committedGroups.reduce(
+      (acc, g) => acc + g.total,
+      0
+    );
+    const { baseLosses, fleetLossesById } = splitAutoMissionLossesBySize(
+      run.ourTotalLosses,
+      baseCommittedCount,
+      run.fleetGroups
+    );
+    if (baseLosses > 0) {
+      nextPilot = applyAutoRunBr11Losses(
+        nextPilot,
+        { ...run, ourTotalLosses: baseLosses },
+        safeDay,
+        adminConfig
+      );
+    }
+    nextPilot = applyAutoMissionFleetLosses(
+      nextPilot,
+      run.fleetGroups,
+      fleetLossesById,
+      run.sectorId,
+      safeDay,
+      adminConfig
+    );
+  } else {
+    nextPilot = applyAutoRunBr11Losses(nextPilot, run, safeDay, adminConfig);
+  }
 
   // 3. Clear mission / pirate incident like a player win/loss
   if (run.kind === 'pirate') {
@@ -1314,8 +1543,26 @@ export function finalizeAutoMissionRun(
     );
   }
 
-  // 4. WIN money via applyBattleFund with NO pilot share (base + nation shares only)
+  const resolvedCmdrGearSent =
+    run.cmdrGearSent ??
+    (run.fleetGroups ?? []).reduce((acc, fg) => {
+      if (fg.kind === 'commander') return acc + Math.max(0, Math.floor(fg.count));
+      if (fg.kind === 'national') return acc;
+      const fl = findFleetById(nextPilot, fg.fleetId);
+      return isCommanderFleet(fl) ? acc + Math.max(0, Math.floor(fg.count)) : acc;
+    }, 0);
+  const resolvedTotalGearSent =
+    run.totalGearSent ?? Math.max(1, Math.floor(run.ourStart));
+  const resolvedCmdrKills =
+    run.cmdrKills ??
+    (resolvedCmdrGearSent > 0 && resolvedTotalGearSent > 0
+      ? Math.round((run.enemyTotalLosses * resolvedCmdrGearSent) / resolvedTotalGearSent)
+      : undefined);
+
+  // 4. WIN money via applyBattleFund; CMDR-1d ITEM 4 pays commander fleets' share 100% to chỉ huy wallet
   let baseCr = 0;
+  let cmdrWalletCr = 0;
+  let cmdrWalletWp = 0;
   if (run.won) {
     const { valueCr, valueWp } = computeAutoRewardValue(
       run.enemyStart,
@@ -1345,6 +1592,129 @@ export function finalizeAutoMissionRun(
       );
       nextPilot = bfRes.pilot;
       baseCr = bfRes.summary?.cr ?? 0;
+
+      if (
+        bfRes.summary &&
+        resolvedCmdrGearSent > 0 &&
+        resolvedTotalGearSent > 0
+      ) {
+        const paidBaseCr = Math.max(0, Math.round(bfRes.summary.cr));
+        const paidTaxCr = Math.max(0, Math.round(bfRes.summary.taxCr));
+        const paidBaseWp = Math.max(0, Math.round(bfRes.summary.wp));
+        const paidTaxWp = Math.max(0, Math.round(bfRes.summary.taxWp));
+        const totalBookedCr = paidBaseCr + paidTaxCr;
+        const totalBookedWp = paidBaseWp + paidTaxWp;
+        const ratio = Math.max(
+          0,
+          Math.min(1, resolvedCmdrGearSent / resolvedTotalGearSent)
+        );
+        const targetCmdrCr = Math.min(
+          totalBookedCr,
+          Math.round(totalBookedCr * ratio)
+        );
+        const targetCmdrWp = Math.min(
+          totalBookedWp,
+          Math.round(totalBookedWp * ratio)
+        );
+
+        let deductBaseCr = Math.min(paidBaseCr, Math.round(paidBaseCr * ratio));
+        let deductTaxCr = Math.min(
+          paidTaxCr,
+          Math.max(0, targetCmdrCr - deductBaseCr)
+        );
+        if (deductBaseCr + deductTaxCr < targetCmdrCr) {
+          const extra = targetCmdrCr - (deductBaseCr + deductTaxCr);
+          const fromBase = Math.min(paidBaseCr - deductBaseCr, extra);
+          deductBaseCr += fromBase;
+          deductTaxCr += Math.min(paidTaxCr - deductTaxCr, extra - fromBase);
+        }
+
+        let deductBaseWp = Math.min(paidBaseWp, Math.round(paidBaseWp * ratio));
+        let deductTaxWp = Math.min(
+          paidTaxWp,
+          Math.max(0, targetCmdrWp - deductBaseWp)
+        );
+        if (deductBaseWp + deductTaxWp < targetCmdrWp) {
+          const extra = targetCmdrWp - (deductBaseWp + deductTaxWp);
+          const fromBase = Math.min(paidBaseWp - deductBaseWp, extra);
+          deductBaseWp += fromBase;
+          deductTaxWp += Math.min(paidTaxWp - deductTaxWp, extra - fromBase);
+        }
+
+        const receiverId = bfRes.summary.sectorId;
+        if (receiverId && (deductBaseCr > 0 || deductBaseWp > 0)) {
+          const recBs = nextPilot.baseStates?.[receiverId];
+          if (recBs?.life) {
+            nextPilot = {
+              ...nextPilot,
+              baseStates: {
+                ...nextPilot.baseStates,
+                [receiverId]: {
+                  ...recBs,
+                  life: {
+                    ...recBs.life,
+                    fund: Math.max(0, recBs.life.fund - deductBaseCr),
+                    fundWp: Math.max(
+                      0,
+                      (recBs.life.fundWp ?? 0) - deductBaseWp
+                    ),
+                  },
+                },
+              },
+            };
+          }
+        }
+        if (deductTaxCr > 0 || deductTaxWp > 0) {
+          nextPilot = {
+            ...nextPilot,
+            ...(deductTaxCr > 0
+              ? {
+                  nationFund: Math.max(
+                    0,
+                    (nextPilot.nationFund ?? 0) - deductTaxCr
+                  ),
+                }
+              : {}),
+            ...(deductTaxWp > 0
+              ? {
+                  nationWp: Math.max(
+                    0,
+                    (nextPilot.nationWp ?? 0) - deductTaxWp
+                  ),
+                }
+              : {}),
+          };
+        }
+
+        baseCr = Math.max(0, paidBaseCr - deductBaseCr);
+
+        const firstCmdrFg = (run.fleetGroups ?? []).find(
+          (fg) =>
+            fg.kind === 'commander' ||
+            isCommanderFleet(findFleetById(nextPilot, fg.fleetId))
+        );
+        const firstCmdrFleet = firstCmdrFg
+          ? findFleetById(nextPilot, firstCmdrFg.fleetId)
+          : null;
+        const walletRes = applyCommanderWalletRewardShare(
+          nextPilot,
+          {
+            cr: totalBookedCr,
+            wp: totalBookedWp,
+            exp: 0,
+            cmdrGearSent: resolvedCmdrGearSent,
+            totalGearSent: resolvedTotalGearSent,
+            fleetId: firstCmdrFleet?.id ?? firstCmdrFg?.fleetId,
+            fleetLabel: firstCmdrFleet?.name ?? firstCmdrFg?.fleetId ?? 'CMDR',
+            sectorId: run.sectorId,
+            day: safeDay,
+          },
+          adminConfig
+        );
+        nextPilot = walletRes.pilot;
+        cmdrWalletCr = walletRes.cmdrCr;
+        cmdrWalletWp = walletRes.cmdrWp;
+      }
     } else {
       // Hostile base gets a base fund share directly (no commander/pilot share)
       const bs = nextPilot.baseStates?.[run.sectorId];
@@ -1404,6 +1774,17 @@ export function finalizeAutoMissionRun(
         enemyStart: run.enemyStart,
         ourLosses: run.ourTotalLosses,
         baseCr,
+        ...(resolvedCmdrGearSent > 0
+          ? {
+              cmdrGearSent: resolvedCmdrGearSent,
+              totalGearSent: resolvedTotalGearSent,
+              ...(resolvedCmdrKills !== undefined
+                ? { cmdrKills: resolvedCmdrKills }
+                : {}),
+              ...(cmdrWalletCr > 0 ? { cmdrCr: cmdrWalletCr } : {}),
+              ...(cmdrWalletWp > 0 ? { cmdrWp: cmdrWalletWp } : {}),
+            }
+          : {}),
       },
     });
   }
@@ -1418,6 +1799,15 @@ export function finalizeAutoMissionRun(
       won: Boolean(run.won),
       shipsLost: Math.max(0, Math.floor(run.ourTotalLosses)),
       baseCr: Math.max(0, Math.round(baseCr)),
+      ...(resolvedCmdrGearSent > 0
+        ? {
+            cmdrGearSent: resolvedCmdrGearSent,
+            totalGearSent: resolvedTotalGearSent,
+            ...(resolvedCmdrKills !== undefined
+              ? { cmdrKills: resolvedCmdrKills }
+              : {}),
+          }
+        : {}),
     };
     const prevHistory = Array.isArray(historyBs.autoRunHistory)
       ? historyBs.autoRunHistory
@@ -1722,6 +2112,9 @@ export function cancelAutoRunForJoin(
 
   const remainingRuns = runs.filter((r) => r.id !== runId);
   let nextPilot = releaseBaseGear(pilot, target.forceRef, target.sectorId);
+  if (target.fleetGroups && target.fleetGroups.length > 0) {
+    nextPilot = returnAutoMissionFleetGear(nextPilot, target.fleetGroups);
+  }
   if (remainingRuns.length > 0) {
     nextPilot = { ...nextPilot, autoRuns: remainingRuns };
   } else {

@@ -7904,6 +7904,10 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
     'Không có GEAR sẵn sàng (đang sửa / phi công nghỉ)',
   'map.autoRun.reason.already_running': 'Nhiệm vụ này đang tự điều quân rồi',
   'map.autoRun.reason.invalid_mission': 'Không tìm thấy nhiệm vụ hợp lệ',
+  'fleetSupport.cmdrWalletLine':
+    '{fleet}: +{cr} CR, +{wp} WP, +{exp} EXP vào ví chỉ huy',
+  'fleetSupport.cmdrShareNote':
+    'trong đó nhờ hạm VSS Commander ({cmdr}/{total} GEAR)',
   'map.forces.toggle': 'Lực lượng',
   'map.forces.legendBtnAria': 'Chú thích lực lượng',
   'map.forces.legendTitle': 'Chú thích lực lượng',

@@ -2973,6 +2973,18 @@ export function migrateSaveData(
           adminConfig.autoMissions
         );
         const cleanAutoRunHistory = sanitizeAutoRunHistory(rawB.autoRunHistory);
+        const cleanKeepHomePct =
+          typeof rawB.keepHomePct === 'number' && Number.isFinite(rawB.keepHomePct)
+            ? Math.max(0, Math.min(100, Math.round(rawB.keepHomePct)))
+            : undefined;
+        const cleanHelpMaxGear =
+          rawB.helpMaxGear === null
+            ? null
+            : typeof rawB.helpMaxGear === 'number' &&
+                Number.isFinite(rawB.helpMaxGear) &&
+                rawB.helpMaxGear >= 0
+              ? Math.max(0, Math.min(999_999_999, Math.floor(rawB.helpMaxGear)))
+              : undefined;
 
         cleanBaseStates[sec.id] = {
           faction:
@@ -3025,6 +3037,8 @@ export function migrateSaveData(
           ...(cleanForceCommit ? { forceCommit: cleanForceCommit } : {}),
           autoOrders: cleanAutoOrders,
           ...(cleanAutoRunHistory ? { autoRunHistory: cleanAutoRunHistory } : {}),
+          ...(cleanKeepHomePct !== undefined ? { keepHomePct: cleanKeepHomePct } : {}),
+          ...(cleanHelpMaxGear !== undefined ? { helpMaxGear: cleanHelpMaxGear } : {}),
         };
       } else {
         cleanBaseStates[sec.id] = {

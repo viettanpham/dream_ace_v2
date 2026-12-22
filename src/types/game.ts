@@ -914,6 +914,12 @@ export interface AutoMissionCommittedGroup {
   total: number;
 }
 
+export interface AutoMissionFleetGroup {
+  fleetId: string;
+  count: number;
+  kind?: FleetKind;
+}
+
 export interface AutoMissionRun {
   id: string;
   sectorId: string;
@@ -923,6 +929,14 @@ export interface AutoMissionRun {
   missionKind?: BaseMissionKind;
   forceRef: string;
   committedGroups: AutoMissionCommittedGroup[];
+  /** CMDR-1d: Helper fleets that lent GEAR to this auto run (reserved until run ends or player joins). */
+  fleetGroups?: AutoMissionFleetGroup[];
+  /** CMDR-1d: Commander fleet GEAR sent on this run (optional, for UI attribution). */
+  cmdrGearSent?: number;
+  /** CMDR-1d: Total GEAR sent on our side on this run (optional, for UI attribution). */
+  totalGearSent?: number;
+  /** CMDR-1d: Estimated commander fleet kills on this run (optional, when tracked). */
+  cmdrKills?: number;
   ourStart: number;
   enemyStart: number;
   enemyLevel: number;
@@ -958,6 +972,8 @@ export interface AutoJoinBattleOverride {
   remainingEnemies: number;
   enemyLevel: number;
   committedGroups: AutoMissionCommittedGroup[];
+  /** CMDR-1d: Helper fleets lent to the cancelled auto run (spawn as that fleet's units on join). */
+  fleetGroups?: AutoMissionFleetGroup[];
 }
 
 export interface NationForceCommitOverride {
@@ -993,6 +1009,10 @@ export interface BaseAutoRunHistoryEntry {
   won: boolean;
   shipsLost: number;
   baseCr: number;
+  /** CMDR-1d: Optional commander fleet attribution recorded per run. */
+  cmdrGearSent?: number;
+  totalGearSent?: number;
+  cmdrKills?: number;
 }
 
 export interface BaseRuntimeState {
@@ -1021,6 +1041,10 @@ export interface BaseRuntimeState {
   forceCommit?: BaseForceCommitOverride;
   autoOrders?: BaseAutoOrdersState;
   autoRunHistory?: BaseAutoRunHistoryEntry[];
+  /** CMDR-1d: Optional per-base override (%) of ready GEAR kept home when helper fleets cover auto missions (0-100). */
+  keepHomePct?: number;
+  /** CMDR-1d: Optional per-base cap on GEAR lent by helper fleets per auto mission (null/undefined = no cap). */
+  helpMaxGear?: number | null;
 }
 
 export interface HiredWingmanBuff {
@@ -2066,6 +2090,21 @@ export interface FleetsConfig {
   hire?: FleetHireConfig;
   /** CMDR-1a: Commander personal guard fleets ("Hạm đội Cận vệ Commander", ally-only). */
   commander?: CommanderFleetsConfig;
+  /** CMDR-1d: Posted fleet participation in automatic raids, frontier clashes, and base auto missions. */
+  support?: FleetSupportConfig;
+}
+
+export interface FleetSupportConfig {
+  /** Auto-fight power per GEAR sent by national fleets (default 10). */
+  powerPerGear: number;
+  /** Auto-fight power per GEAR sent by commander fleets (default 12). */
+  commanderPowerPerGear: number;
+  /** % of sent fleet GEAR routed to repair/rest when side wins an auto raid/clash (0-100, default 10). */
+  lossWinPct: number;
+  /** % of sent fleet GEAR routed to repair/rest when side loses an auto raid/clash (0-100, default 30). */
+  lossLosePct: number;
+  /** Optional max GEAR lent per helper fleet to a base auto mission (null = no limit). */
+  helpMaxGear: number | null;
 }
 
 export interface Fleet {
@@ -2076,6 +2115,8 @@ export interface Fleet {
   kind?: FleetKind;
   /** CMDR-1a: Base GEAR cap override for commander fleets (flagship cap delta added on top). */
   maxGear?: number;
+  /** CMDR-1d: Optional per-fleet max GEAR lent to base auto missions (null/undefined = inherit config/base). */
+  helpMaxGear?: number | null;
   flagship: string;
   role: FleetRole;
   status: FleetStatus;

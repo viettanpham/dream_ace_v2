@@ -50,6 +50,7 @@ import {
 } from './nationBuffs';
 import {
   computeBaseSiegePctForHistory,
+  registerFleetSupportProvider,
   resolveClashesForDay,
 } from './baseClashes';
 import {
@@ -93,6 +94,7 @@ import {
   tickAdmiralTrainingForMonth,
 } from './admirals';
 import { runDailyFleetCommandPass } from './fleetCommand';
+import { FLEET_SUPPORT_CLASH_PROVIDER } from './fleetSupport';
 import { tickGearTransfersForDay } from './travel';
 import { processManagerTransferArrivals } from './managers';
 import { syncEnemyManagers } from './enemyFaction';
@@ -100,6 +102,8 @@ import { sanitizeNationConfig, sanitizeNationInitConfig } from './nationConfig';
 import { expireInbox } from './nationInbox';
 import { runStorytellerForDay } from './worldOps';
 import type { RaidStrikeResult } from './mapWorld';
+
+registerFleetSupportProvider(FLEET_SUPPORT_CLASH_PROVIDER);
 
 const VALID_MISSION_KINDS: ReadonlySet<BaseMissionKind> = new Set([
   'tuan_tra',
@@ -2416,7 +2420,8 @@ export function runLifeUpdate(
         baseCaptureCfg,
         rawNationCfg,
         baseTypesCfg,
-        fullAdminConfig?.nationBuffs
+        fullAdminConfig?.nationBuffs,
+        fullAdminConfig
       )
     : {
         pilot: basePilotAfterCore,

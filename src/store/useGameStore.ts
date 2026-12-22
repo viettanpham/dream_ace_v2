@@ -8015,6 +8015,9 @@ export const useGameStore = create<GameStoreState>()(
             remainingEnemies: Math.max(1, run.enemyLeft),
             enemyLevel: run.enemyLevel,
             committedGroups: run.committedGroups,
+            ...(run.fleetGroups && run.fleetGroups.length > 0
+              ? { fleetGroups: run.fleetGroups }
+              : {}),
           }
         );
 

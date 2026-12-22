@@ -19,6 +19,7 @@ import type {
   FleetRole,
   FleetSpeedMultConfig,
   FleetStatus,
+  FleetSupportConfig,
   FleetsConfig,
   ForceCommitColumnId,
   ForceCommitRow,
@@ -184,6 +185,14 @@ export const DEFAULT_COMMANDER_FLEETS_CONFIG: CommanderFleetsConfig = {
   baseKeepHomePct: 30,
 };
 
+export const DEFAULT_FLEET_SUPPORT_CONFIG: FleetSupportConfig = {
+  powerPerGear: 10,
+  commanderPowerPerGear: 12,
+  lossWinPct: 10,
+  lossLosePct: 30,
+  helpMaxGear: null,
+};
+
 export const DEFAULT_FLEETS_CONFIG: FleetsConfig = {
   switchOn: true,
   autoCommandOn: true,
@@ -212,6 +221,7 @@ export const DEFAULT_FLEETS_CONFIG: FleetsConfig = {
     escortSharePct: { ...DEFAULT_COMMANDER_ESCORT_SHARE },
   },
   speedMult: { ...DEFAULT_FLEET_SPEED_MULT },
+  support: { ...DEFAULT_FLEET_SUPPORT_CONFIG },
 };
 
 const VALID_ROLES = new Set<FleetRole>([
@@ -609,6 +619,47 @@ export function resolveCommanderEscortSharePct(
   return cmdrCfg.escortSharePct[key];
 }
 
+export function cloneFleetSupportConfig(
+  cfg: FleetSupportConfig = DEFAULT_FLEET_SUPPORT_CONFIG
+): FleetSupportConfig {
+  return {
+    powerPerGear: cfg.powerPerGear,
+    commanderPowerPerGear: cfg.commanderPowerPerGear,
+    lossWinPct: cfg.lossWinPct,
+    lossLosePct: cfg.lossLosePct,
+    helpMaxGear: cfg.helpMaxGear ?? null,
+  };
+}
+
+export function sanitizeFleetSupportConfig(
+  raw?: Partial<FleetSupportConfig> | null
+): FleetSupportConfig {
+  const def = DEFAULT_FLEET_SUPPORT_CONFIG;
+  if (!raw || typeof raw !== 'object') {
+    return cloneFleetSupportConfig(def);
+  }
+  const helpMaxGear =
+    raw.helpMaxGear === null || raw.helpMaxGear === undefined
+      ? null
+      : typeof raw.helpMaxGear === 'number' &&
+          Number.isFinite(raw.helpMaxGear) &&
+          raw.helpMaxGear >= 0
+        ? Math.min(FLEETS_MAX_NUM, Math.floor(raw.helpMaxGear))
+        : null;
+  return {
+    powerPerGear: clampInt(raw.powerPerGear, def.powerPerGear, 0, FLEETS_MAX_NUM),
+    commanderPowerPerGear: clampInt(
+      raw.commanderPowerPerGear,
+      def.commanderPowerPerGear,
+      0,
+      FLEETS_MAX_NUM
+    ),
+    lossWinPct: clampPct(raw.lossWinPct, def.lossWinPct),
+    lossLosePct: clampPct(raw.lossLosePct, def.lossLosePct),
+    helpMaxGear,
+  };
+}
+
 export function cloneFleetsConfig(
   cfg: FleetsConfig = DEFAULT_FLEETS_CONFIG
 ): FleetsConfig {
@@ -634,6 +685,9 @@ export function cloneFleetsConfig(
     ),
     speedMult: cloneFleetSpeedMultConfig(
       cfg.speedMult ?? DEFAULT_FLEET_SPEED_MULT
+    ),
+    support: cloneFleetSupportConfig(
+      cfg.support ?? DEFAULT_FLEET_SUPPORT_CONFIG
     ),
   };
 }
@@ -732,6 +786,7 @@ export function sanitizeFleetsConfig(
     hire: sanitizeFleetHireConfig(raw.hire),
     commander: sanitizeCommanderFleetsConfig(raw.commander),
     speedMult: sanitizeFleetSpeedMultConfig(raw.speedMult),
+    support: sanitizeFleetSupportConfig(raw.support),
   };
 }
 
@@ -1208,6 +1263,14 @@ function sanitizeSingleFleet(
     obj.maxGear >= 0
       ? Math.min(FLEETS_MAX_NUM, Math.floor(obj.maxGear))
       : undefined;
+  const helpMaxGear: number | null | undefined =
+    obj.helpMaxGear === null
+      ? null
+      : typeof obj.helpMaxGear === 'number' &&
+          Number.isFinite(obj.helpMaxGear) &&
+          obj.helpMaxGear >= 0
+        ? Math.min(FLEETS_MAX_NUM, Math.floor(obj.helpMaxGear))
+        : undefined;
   const pool = sanitizeRecoveryPool(obj.pool);
   const autoOrders =
     obj.autoOrders !== undefined
@@ -1268,6 +1331,7 @@ function sanitizeSingleFleet(
     faction,
     ...(kind !== undefined ? { kind } : {}),
     ...(maxGear !== undefined ? { maxGear } : {}),
+    ...(helpMaxGear !== undefined ? { helpMaxGear } : {}),
     flagship,
     role,
     status,

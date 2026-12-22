@@ -1,5 +1,6 @@
 import { getMapLanes, getMapNodeById, getMapNodes } from '../data/maps';
 import type {
+  AdminConfig,
   BaseBuffsConfig,
   BaseCaptureConfig,
   BaseLifeBuildingState,
@@ -10,6 +11,7 @@ import type {
   BaseSiegeConfig,
   BaseType,
   BaseTypesConfig,
+  FleetFaction,
   NationBuffsConfig,
   NationConfig,
   PilotAccount,
@@ -52,7 +54,11 @@ export type ChiVienAutoPowerProvider = (
   rng: () => number
 ) => number;
 
-let registeredChiVienAutoPowerProvider: ChiVienAutoPowerProvider | null = null;
+// eslint-disable-next-line no-var
+var registeredChiVienAutoPowerProvider:
+  | ChiVienAutoPowerProvider
+  | null
+  | undefined;
 
 /**
  * Optional hook for LIFE-4 chi viện reinforcement power in auto-resolved expired raids.
@@ -61,6 +67,77 @@ export function registerChiVienAutoPowerProvider(
   provider: ChiVienAutoPowerProvider | null
 ): void {
   registeredChiVienAutoPowerProvider = provider;
+}
+
+export interface AutoClashFleetEntry {
+  fleetId: string;
+  fleetName: string;
+  faction: FleetFaction;
+  kind: 'national' | 'commander';
+  sent: number;
+  power: number;
+}
+
+export interface AutoClashFleetSidePlan {
+  entries: AutoClashFleetEntry[];
+  totalGearSent: number;
+  nationalGearSent: number;
+  cmdrGearSent: number;
+  totalPower: number;
+}
+
+export interface AutoClashFleetEventRecord {
+  kind: 'raid' | 'skirmish';
+  sectorId: string;
+  otherId?: string;
+  allyWon: boolean;
+  cmdrGearSent: number;
+  totalGearSent: number;
+}
+
+export interface FleetSupportClashProvider {
+  planSide: (
+    pilot: PilotAccount,
+    faction: FleetFaction,
+    sectorId: string,
+    column: 'defend' | 'assault',
+    adminConfig?: Partial<AdminConfig> | null
+  ) => AutoClashFleetSidePlan;
+  applyLosses: (
+    pilot: PilotAccount,
+    plan: AutoClashFleetSidePlan,
+    sideWon: boolean,
+    fightKind: 'raid' | 'skirmish',
+    sectorId: string,
+    currentDay: number,
+    adminConfig?: Partial<AdminConfig> | null
+  ) => { pilot: PilotAccount; damagedByFleetId: Record<string, number> };
+}
+
+const EMPTY_CLASH_FLEET_PLAN: AutoClashFleetSidePlan = {
+  entries: [],
+  totalGearSent: 0,
+  nationalGearSent: 0,
+  cmdrGearSent: 0,
+  totalPower: 0,
+};
+
+// Hoisted without initializer so cyclic ESM registration from fleetSupport.ts
+// neither hits TDZ nor gets overwritten when baseClashes.ts body evaluates.
+// eslint-disable-next-line no-var
+var registeredFleetSupportProvider:
+  | FleetSupportClashProvider
+  | null
+  | undefined;
+
+/**
+ * CMDR-1d ITEM 1 hook: registers posted fleet power, siege count and repair/rest
+ * loss handlers without introducing a circular import from baseClashes -> fleets.
+ */
+export function registerFleetSupportProvider(
+  provider: FleetSupportClashProvider | null
+): void {
+  registeredFleetSupportProvider = provider;
 }
 
 export function computeBaseSiegePctForHistory(
@@ -101,6 +178,7 @@ export interface ClashResolutionResult {
   raidsTriggered: number;
   skirmishesResolved: number;
   raidsExpired: number;
+  fleetEvents?: AutoClashFleetEventRecord[];
 }
 
 function clamp(n: number, min: number, max: number): number {
@@ -394,7 +472,8 @@ export function resolveClashesForDay(
   baseCaptureCfg?: Partial<BaseCaptureConfig> | null,
   nationCfg?: Partial<NationConfig> | null,
   baseTypesCfg?: Partial<BaseTypesConfig> | null,
-  nationBuffsCfg?: Partial<NationBuffsConfig> | null
+  nationBuffsCfg?: Partial<NationBuffsConfig> | null,
+  adminConfig?: Partial<AdminConfig> | null
 ): ClashResolutionResult {
   if (!cfg.switches.life || !cfg.switches.clashes) {
     return {
@@ -420,6 +499,7 @@ export function resolveClashesForDay(
   };
   const emittedNews: WorldNewsEntry[] = [];
   const raidNotices: RaidStrikeResult[] = [];
+  const fleetEvents: AutoClashFleetEventRecord[] = [];
   let changed = false;
   let clashesRolled = 0;
   let raidsTriggered = 0;
@@ -505,7 +585,31 @@ export function resolveClashesForDay(
       tvHostileStacks > 0
         ? rollTangVienExtraGear(tvHostileStacks, resolvedBaseBuffsCfg, rng)
         : 0;
-    const powerAlly = baseAllyPower + chiVienBonus + tvAlliedExtra * 10;
+    const allyFleetPlan = registeredFleetSupportProvider
+      ? registeredFleetSupportProvider.planSide(
+          workingPilot,
+          'ally',
+          node.id,
+          'defend',
+          adminConfig
+        )
+      : EMPTY_CLASH_FLEET_PLAN;
+    const enemyFleetPlan =
+      registeredFleetSupportProvider && attackerId
+        ? registeredFleetSupportProvider.planSide(
+            workingPilot,
+            'enemy',
+            attackerId,
+            'assault',
+            adminConfig
+          )
+        : EMPTY_CLASH_FLEET_PLAN;
+
+    const powerAlly =
+      baseAllyPower +
+      chiVienBonus +
+      tvAlliedExtra * 10 +
+      allyFleetPlan.totalPower;
     const baseEnemyPower =
       attackerNode && attackerState?.life
         ? computeSideAutoPower(
@@ -518,10 +622,24 @@ export function resolveClashesForDay(
             attackerNode.baseTypeVariant
           )
         : 25;
-    const powerEnemy = baseEnemyPower + tvHostileExtra * 10;
+    const powerEnemy =
+      baseEnemyPower + tvHostileExtra * 10 + enemyFleetPlan.totalPower;
 
     const pAllyWin = powerAlly / (powerAlly + powerEnemy);
     const allyWon = rng() < pAllyWin;
+
+    const baseAllyGearSent =
+      Math.max(0, Math.floor(cur.life?.garrison.ready ?? node.squadSize ?? 0)) +
+      tvAlliedExtra;
+    const raidAllyTotalGearSent =
+      baseAllyGearSent + allyFleetPlan.totalGearSent;
+    const raidCmdrAttribution =
+      allyFleetPlan.cmdrGearSent > 0
+        ? {
+            cmdrGearSent: allyFleetPlan.cmdrGearSent,
+            totalGearSent: raidAllyTotalGearSent,
+          }
+        : null;
 
     const {
       raidDeadlineDay: _expiredDeadline,
@@ -574,6 +692,7 @@ export function resolveClashesForDay(
         ...(attackerId ? { otherId: attackerId } : {}),
         params: {
           outcome: 'auto_win',
+          ...(raidCmdrAttribution ?? {}),
         },
       });
     } else {
@@ -585,26 +704,28 @@ export function resolveClashesForDay(
         undefined,
         node.baseTypeVariant
       );
-      const raidAttackerCount = Math.max(
-        1,
-        attackerState?.life?.garrison.ready ??
-          attackerNode?.squadSize ??
-          getBaseTypeRow(
-            attackerNode?.baseType ?? node.baseType,
-            undefined,
-            attackerNode?.baseTypeVariant ?? node.baseTypeVariant
-          ).defenseSquad
-      );
-      const raidDefenderCount = Math.max(
-        0,
-        updatedBase.life?.garrison.ready ??
-          node.squadSize ??
-          getBaseTypeRow(
-            node.baseType,
-            undefined,
-            node.baseTypeVariant
-          ).defenseSquad
-      );
+      const raidAttackerCount =
+        Math.max(
+          1,
+          attackerState?.life?.garrison.ready ??
+            attackerNode?.squadSize ??
+            getBaseTypeRow(
+              attackerNode?.baseType ?? node.baseType,
+              undefined,
+              attackerNode?.baseTypeVariant ?? node.baseTypeVariant
+            ).defenseSquad
+        ) + enemyFleetPlan.totalGearSent;
+      const raidDefenderCount =
+        Math.max(
+          0,
+          updatedBase.life?.garrison.ready ??
+            node.squadSize ??
+            getBaseTypeRow(
+              node.baseType,
+              undefined,
+              node.baseTypeVariant
+            ).defenseSquad
+        ) + allyFleetPlan.totalGearSent;
       const raidAttackerLv = Math.max(
         1,
         pilot.gears?.[pilot.activeGearId]?.level ?? attackerNode?.baseLevel ?? 1
@@ -800,7 +921,45 @@ export function resolveClashesForDay(
           shieldLost,
           hpLost,
           flipped,
+          ...(raidCmdrAttribution ?? {}),
         },
+      });
+    }
+
+    if (registeredFleetSupportProvider) {
+      if (allyFleetPlan.totalGearSent > 0) {
+        const lossRes = registeredFleetSupportProvider.applyLosses(
+          { ...workingPilot, baseStates: nextBaseStates },
+          allyFleetPlan,
+          allyWon,
+          'raid',
+          node.id,
+          safeDay,
+          adminConfig
+        );
+        workingPilot = { ...lossRes.pilot, baseStates: nextBaseStates };
+      }
+      if (enemyFleetPlan.totalGearSent > 0 && attackerId) {
+        const lossRes = registeredFleetSupportProvider.applyLosses(
+          { ...workingPilot, baseStates: nextBaseStates },
+          enemyFleetPlan,
+          !allyWon,
+          'raid',
+          attackerId,
+          safeDay,
+          adminConfig
+        );
+        workingPilot = { ...lossRes.pilot, baseStates: nextBaseStates };
+      }
+    }
+    if (raidCmdrAttribution) {
+      fleetEvents.push({
+        kind: 'raid',
+        sectorId: node.id,
+        ...(attackerId ? { otherId: attackerId } : {}),
+        allyWon,
+        cmdrGearSent: raidCmdrAttribution.cmdrGearSent,
+        totalGearSent: raidCmdrAttribution.totalGearSent,
       });
     }
 
@@ -994,10 +1153,45 @@ export function resolveClashesForDay(
               rng
             )
           : 0;
-      const powerAlly = basePowerAlly + tvAllyExtra * 10;
-      const powerEnemy = basePowerEnemy + tvHostileExtra * 10;
+      const allyFleetPlan = registeredFleetSupportProvider
+        ? registeredFleetSupportProvider.planSide(
+            workingPilot,
+            'ally',
+            pair.alliedId,
+            'defend',
+            adminConfig
+          )
+        : EMPTY_CLASH_FLEET_PLAN;
+      const enemyFleetPlan = registeredFleetSupportProvider
+        ? registeredFleetSupportProvider.planSide(
+            workingPilot,
+            'enemy',
+            pair.hostileId,
+            'defend',
+            adminConfig
+          )
+        : EMPTY_CLASH_FLEET_PLAN;
+
+      const powerAlly =
+        basePowerAlly + tvAllyExtra * 10 + allyFleetPlan.totalPower;
+      const powerEnemy =
+        basePowerEnemy + tvHostileExtra * 10 + enemyFleetPlan.totalPower;
       const pAllyWin = powerAlly / (powerAlly + powerEnemy);
       const allyWon = rng() < pAllyWin;
+
+      const baseAlliedSkirmishGear =
+        Math.max(
+          0,
+          Math.floor(alliedState.life?.garrison.ready ?? alliedNode?.squadSize ?? 0)
+        ) + tvAllyExtra;
+      const skirmishCmdrAttribution =
+        allyFleetPlan.cmdrGearSent > 0
+          ? {
+              cmdrGearSent: allyFleetPlan.cmdrGearSent,
+              totalGearSent:
+                baseAlliedSkirmishGear + allyFleetPlan.totalGearSent,
+            }
+          : null;
 
       const winnerId = allyWon ? pair.alliedId : pair.hostileId;
       const loserId = allyWon ? pair.hostileId : pair.alliedId;
@@ -1014,26 +1208,34 @@ export function resolveClashesForDay(
         undefined,
         loserNode?.baseTypeVariant
       );
-      const skirmishAttackerCount = Math.max(
-        1,
-        winnerBase?.life?.garrison.ready ??
-          winnerNode?.squadSize ??
-          getBaseTypeRow(
-            winnerNode?.baseType ?? 'outpost',
-            undefined,
-            winnerNode?.baseTypeVariant
-          ).defenseSquad
-      );
-      const skirmishDefenderCount = Math.max(
-        0,
-        loserBase?.life?.garrison.ready ??
-          loserNode?.squadSize ??
-          getBaseTypeRow(
-            loserNode?.baseType ?? 'outpost',
-            undefined,
-            loserNode?.baseTypeVariant
-          ).defenseSquad
-      );
+      const winnerFleetSent = allyWon
+        ? allyFleetPlan.totalGearSent
+        : enemyFleetPlan.totalGearSent;
+      const loserFleetSent = allyWon
+        ? enemyFleetPlan.totalGearSent
+        : allyFleetPlan.totalGearSent;
+      const skirmishAttackerCount =
+        Math.max(
+          1,
+          winnerBase?.life?.garrison.ready ??
+            winnerNode?.squadSize ??
+            getBaseTypeRow(
+              winnerNode?.baseType ?? 'outpost',
+              undefined,
+              winnerNode?.baseTypeVariant
+            ).defenseSquad
+        ) + winnerFleetSent;
+      const skirmishDefenderCount =
+        Math.max(
+          0,
+          loserBase?.life?.garrison.ready ??
+            loserNode?.squadSize ??
+            getBaseTypeRow(
+              loserNode?.baseType ?? 'outpost',
+              undefined,
+              loserNode?.baseTypeVariant
+            ).defenseSquad
+        ) + loserFleetSent;
       const skirmishAttackerLv = Math.max(
         1,
         pilot.gears?.[pilot.activeGearId]?.level ?? winnerNode?.baseLevel ?? 1
@@ -1161,6 +1363,43 @@ export function resolveClashesForDay(
           )
         );
       }
+      if (registeredFleetSupportProvider) {
+        if (allyFleetPlan.totalGearSent > 0) {
+          const lossRes = registeredFleetSupportProvider.applyLosses(
+            { ...workingPilot, baseStates: nextBaseStates },
+            allyFleetPlan,
+            allyWon,
+            'skirmish',
+            pair.alliedId,
+            safeDay,
+            adminConfig
+          );
+          workingPilot = { ...lossRes.pilot, baseStates: nextBaseStates };
+        }
+        if (enemyFleetPlan.totalGearSent > 0) {
+          const lossRes = registeredFleetSupportProvider.applyLosses(
+            { ...workingPilot, baseStates: nextBaseStates },
+            enemyFleetPlan,
+            !allyWon,
+            'skirmish',
+            pair.hostileId,
+            safeDay,
+            adminConfig
+          );
+          workingPilot = { ...lossRes.pilot, baseStates: nextBaseStates };
+        }
+      }
+      if (skirmishCmdrAttribution) {
+        fleetEvents.push({
+          kind: 'skirmish',
+          sectorId: pair.alliedId,
+          otherId: pair.hostileId,
+          allyWon,
+          cmdrGearSent: skirmishCmdrAttribution.cmdrGearSent,
+          totalGearSent: skirmishCmdrAttribution.totalGearSent,
+        });
+      }
+
       skirmishesResolved += 1;
 
       emittedNews.push({
@@ -1173,6 +1412,7 @@ export function resolveClashesForDay(
           loserId,
           shieldLost,
           hpLost,
+          ...(skirmishCmdrAttribution ?? {}),
         },
       });
     }
@@ -1216,5 +1456,6 @@ export function resolveClashesForDay(
     raidsTriggered,
     skirmishesResolved,
     raidsExpired,
+    ...(fleetEvents.length > 0 ? { fleetEvents } : {}),
   };
 }

@@ -1168,6 +1168,36 @@ export function createInitialBattleState(
           });
           left -= take;
         }
+        // CMDR-1d ITEM 3: Lent helper fleet GEAR already in the auto run appear as that fleet's units
+        for (const fg of autoJoinOverride.fleetGroups ?? []) {
+          if (left <= 0) break;
+          const take = Math.min(left, Math.max(0, Math.floor(fg.count)));
+          if (take <= 0) continue;
+          const fleetRec = findFleetById(pilot, fg.fleetId);
+          const isCmdr =
+            fg.kind === 'commander' || isCommanderFleet(fleetRec);
+          const layer = isCmdr ? 'commander' : 'fleet';
+          const fleetName = fleetRec?.name ?? fg.fleetId;
+          rows.push({
+            sectorId: sector.id,
+            group: 'fleet',
+            count: take,
+            layer,
+            fleetId: fg.fleetId,
+            fleetName,
+          });
+          for (let idx = 0; idx < take; idx++) {
+            specs.push({
+              sectorId: sector.id,
+              group: 'fleet',
+              layer,
+              poolIndex: idx,
+              fleetId: fg.fleetId,
+              fleetName,
+            });
+          }
+          left -= take;
+        }
         // CMDR-1c ITEM 4: Join-run adds commander escorts AFTER the units already fighting, up to battleCeiling.
         let joinEscortsAdded = 0;
         const allowJoinEscorts =

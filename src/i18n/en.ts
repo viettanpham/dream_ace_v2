@@ -7909,6 +7909,10 @@ export const EN_TRANSLATIONS = {
     'No ready GEAR (repairing / pilot resting)',
   'map.autoRun.reason.already_running': 'This mission is already auto-running',
   'map.autoRun.reason.invalid_mission': 'Valid mission not found',
+  'fleetSupport.cmdrWalletLine':
+    '{fleet}: +{cr} CR, +{wp} WP, +{exp} EXP to commander wallet',
+  'fleetSupport.cmdrShareNote':
+    'of which via VSS Commander fleet ({cmdr}/{total} GEAR)',
   'map.forces.toggle': 'Forces',
   'map.forces.legendBtnAria': 'Force legend',
   'map.forces.legendTitle': 'Force legend',

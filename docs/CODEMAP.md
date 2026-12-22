@@ -2001,3 +2001,16 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/engine/__tests__/cmdr1a.test.ts — CMDR-1c2 updated test 5 upkeep expectations for 30/70 default split & nation-in-place debt rule
 - src/engine/__tests__/cmdr1c2.test.ts — CMDR-1c2 5 tests covering defaults/override, monthly cap, wallet-short in-place + debt + log, fund-short single proposal + Approve/Reject, deadline auto-approve (never raises) & old-save defaults
 
+- src/types/game.ts — CMDR-1d added `FleetSupportConfig`, `AutoMissionFleetGroup`, optional `fleetGroups`/`cmdrGearSent`/`totalGearSent`/`cmdrKills` on `AutoMissionRun`/`BaseAutoRunHistoryEntry`, `fleetGroups` on `AutoJoinBattleOverride`, `keepHomePct`/`helpMaxGear` on `BaseRuntimeState`, `helpMaxGear` on `Fleet`, and `support` on `FleetsConfig`
+- src/engine/fleets.ts — CMDR-1d added `DEFAULT_FLEET_SUPPORT_CONFIG`, `cloneFleetSupportConfig()`, `sanitizeFleetSupportConfig()`, and optional `helpMaxGear` sanitization on `Fleet`
+- src/engine/fleetSupport.ts — NEW CMDR-1d module implementing `planAutoClashFleetSupport`, `applyAutoClashFleetLosses`, `FLEET_SUPPORT_CLASH_PROVIDER`, `getCommanderLendable` (empty hook for CMDR-1d2), `resolveFleetHelpMaxGear`, `getTotalAvailableHelperGear`, `lendFleetsForAutoMission`, `returnAutoMissionFleetGear`, `splitAutoMissionLossesBySize`, `applyAutoMissionFleetLosses`, `computeCommanderRewardShare`, `applyCommanderWalletRewardShare`
+- src/engine/baseClashes.ts — CMDR-1d added `registerFleetSupportProvider()` hook (acyclic), wired posted fleet power/siege counts/losses/commander attribution into expired raids & frontier skirmishes in `resolveClashesForDay`
+- src/engine/baseLife.ts — CMDR-1d registered `FLEET_SUPPORT_CLASH_PROVIDER` and forwarded `fullAdminConfig` into `resolveClashesForDay`
+- src/engine/autoMissions.ts — CMDR-1d wired `keepHomePct` (only when helper fills gap), auto-mission fleet lending/reserve/return/size-shared losses, commander wallet 100% reward share & attribution, and `sanitizeAutoRuns`/`sanitizeAutoRunHistory`
+- src/engine/commanderFleets.ts — CMDR-1d re-exported `getCommanderLendable`, fleet support config helpers, and clash/reward support helpers
+- src/engine/migration.ts — CMDR-1d preserved & sanitized optional `BaseRuntimeState.keepHomePct` and `helpMaxGear` (save version stays 16)
+- src/engine/combatInit.ts — CMDR-1d spawned lent `autoJoinOverride.fleetGroups` as fleet units in `autoJoinForcePlan`
+- src/store/useGameStore.ts — CMDR-1d forwarded `run.fleetGroups` into `autoJoinOverride` inside `joinAutoRun`
+- src/i18n/vi.ts — CMDR-1d added `fleetSupport.cmdrWalletLine` and `fleetSupport.cmdrShareNote`
+- src/i18n/en.ts — CMDR-1d added `fleetSupport.cmdrWalletLine` and `fleetSupport.cmdrShareNote`
+- src/engine/__tests__/cmdr1d.test.ts — CMDR-1d 5 tests (a)-(e) covering raid win rates, pool losses/recovery & escort exclusion, auto-mission fleet help + keepHome, commander x12 power & 100% wallet share + v16 migration, and manual single-pay + zero-fleet determinism
