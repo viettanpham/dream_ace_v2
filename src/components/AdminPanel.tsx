@@ -52,6 +52,7 @@ import { AdminFieldHint } from './admin/AdminFieldHint';
 import { FrameFxAdminBlock } from './admin/FrameFxAdminBlock';
 import { ReinforcementsAdminBlock } from './admin/ReinforcementsAdminBlock';
 import { FleetHireAdminBlock } from './admin/FleetHireAdminBlock';
+import { CommanderFleetsAdminBlock } from './admin/CommanderFleetsAdminBlock';
 import { StunAdminBlock } from './admin/StunAdminBlock';
 import { ContentSourceAdminBlock } from './admin/ContentSourceAdminBlock';
 import {
@@ -6536,6 +6537,18 @@ export function AdminPanel() {
                   description={t('admin.fleetHire.sectionDesc')}
                 >
                   <FleetHireAdminBlock
+                    adminConfig={adminConfig}
+                    adminUpdateConfig={adminUpdateConfig}
+                    t={t}
+                  />
+                </AdminSection>
+
+                <AdminSection
+                  id="nation-cmdr-fleets"
+                  title={t('admin.cmdrFleets.sectionTitle')}
+                  description={t('admin.cmdrFleets.sectionDesc')}
+                >
+                  <CommanderFleetsAdminBlock
                     adminConfig={adminConfig}
                     adminUpdateConfig={adminUpdateConfig}
                     t={t}

@@ -2026,3 +2026,14 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/i18n/vi.ts — CMDR-2a1 added `command.tab.cmdr` and `command.cmdr.*` Vietnamese strings
 - src/i18n/en.ts — CMDR-2a1 added `command.tab.cmdr` and `command.cmdr.*` English strings
 - src/components/__tests__/cmdr2a1.test.tsx — NEW CMDR-2a1 4 tests covering header/rows, escort ordering, dispatching 2 waiting fleets, and 100% wallet toggle + nation share slider
+- src/components/admin/CommanderFleetsAdminBlock.tsx — NEW CMDR-2a2 Admin settings block for `fleets.commander`, `fleets.support` (`powerPerGear`, `commanderPowerPerGear`), and `fleets.speedMult.commander` with live examples
+- src/components/AdminPanel.tsx — CMDR-2a2 mounted `CommanderFleetsAdminBlock` inside collapsed `<AdminSection id="nation-cmdr-fleets">`
+- src/components/admin/WorldGenAdminBlock.tsx — CMDR-2a2 added "Số hạm Commander ban đầu" and "GEAR mỗi hạm Commander" inputs with live examples synced to `adminConfig.fleets.commander`
+- src/components/command/CommandInboxTab.tsx — CMDR-2a2 added open card and closed history row for `'council_cmdr_share'` using existing `resolveInboxItem` handler
+- src/components/MapView.tsx — CMDR-2a2 added pre-battle escort stepper row and live force breakdown line passing `escortCount` to `startBattle`
+- src/components/BattleResultDialog.tsx — CMDR-2a2 added estimated commander CR share line reading `battle.lifeInfo.forceRows.ally` when commander GEAR fought
+- src/components/mapForcesBadges.ts — CMDR-2a2 switched `getFleetForceKind` to canonical `isCommanderFleet(fleet)` for the gold star medal
+- src/i18n/vi.ts — CMDR-2a2 added `admin.cmdrFleets.*`, `admin.worldGen.cmdrStart*`, `command.inbox.cmdrShare*`, `battle.escort*`, and `summary.cmdrContribution` Vietnamese keys
+- src/i18n/en.ts — CMDR-2a2 added matching English keys with full parity (79/79)
+- src/components/__tests__/cmdr2a2.test.tsx — NEW CMDR-2a2 4 tests covering Admin live example, inbox approval, escort stepper `escortCount`, and commander gold medal classification
+- src/components/__tests__/mapForces1.test.tsx — CMDR-2a2 updated `f-cmd` and `f-cmd-1` test fixtures to set `kind: 'commander'` for `isCommanderFleet`

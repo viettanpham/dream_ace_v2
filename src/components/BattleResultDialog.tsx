@@ -9,6 +9,7 @@ import {
   formatSignedEventNumber,
   getEventModifierTargetLabel,
 } from '../engine/events';
+import { isCommanderFleet } from '../engine/fleets';
 import { isPirateIncidentId } from '../engine/pirates';
 import { sanitizeStarterSupportConfig } from '../engine/starterSupport';
 import { useGameStore } from '../store/useGameStore';
@@ -50,9 +51,25 @@ export function BattleResultDialog({
 }: BattleResultDialogProps) {
   const adminConfig = useGameStore((s) => s.adminConfig);
   const pilot = useGameStore((s) => s.pilot);
+  const battle = useGameStore((s) => s.battle);
   const starterSupportCfg = sanitizeStarterSupportConfig(
     adminConfig?.starterSupport
   );
+  const allyForceRows = battle?.lifeInfo?.forceRows?.ally ?? [];
+  const cmdrGearCount = allyForceRows.reduce((sum, r) => {
+    if (r.escort) return sum + Math.max(0, r.count);
+    if (r.group === 'fleet' && r.fleetId) {
+      const f = pilot.fleets?.ally?.find((fl) => fl.id === r.fleetId);
+      if (isCommanderFleet(f)) return sum + Math.max(0, r.count);
+    }
+    return sum;
+  }, 0);
+  const totalAlliesForShare =
+    summary.allySize ?? summary.totalAllies ?? squadSize;
+  const cmdrContributionCr =
+    cmdrGearCount > 0 && totalAlliesForShare > 0 && summary.creditsGained > 0
+      ? Math.round((summary.creditsGained * cmdrGearCount) / totalAlliesForShare)
+      : 0;
   const outcomeTitle =
     summary.outcome === 'victory'
       ? t('summary.victory')
@@ -276,6 +293,16 @@ export function BattleResultDialog({
                   <div className="mt-0.5 font-mono-nums text-[18px] sm:text-[20px] font-bold text-slate-100">
                     +{summary.creditsGained.toLocaleString()} CR
                   </div>
+                  {cmdrContributionCr > 0 && (
+                    <div
+                      data-testid="battle-result-cmdr-contribution"
+                      className="text-[11px] font-mono-nums text-amber-300 mt-0.5 break-words"
+                    >
+                      {t('summary.cmdrContribution', {
+                        amount: cmdrContributionCr.toLocaleString(),
+                      })}
+                    </div>
+                  )}
                 </div>
 
                 <div className="col-span-2 rounded border border-purple-500/40 bg-purple-500/10 p-2.5 sm:p-3 flex items-center justify-between gap-3">

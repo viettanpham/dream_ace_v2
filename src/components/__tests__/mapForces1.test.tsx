@@ -116,6 +116,7 @@ describe('TASK MAP-FORCES-1', () => {
       ally: [
         makeTestFleet('f-cmd', 5, {
           locationId: alliedSectorId,
+          kind: 'commander',
           orderedBy: 'commander',
         }),
         makeTestFleet('f-nat', 3, {
@@ -229,6 +230,7 @@ describe('TASK MAP-FORCES-1', () => {
           targetId: toId,
           route: [{ from: fromId, to: toId, kind: 'flight', days: 2 }],
           currentLegIndex: 0,
+          kind: 'commander',
           orderedBy: 'commander',
         }),
       ],
@@ -283,6 +285,7 @@ describe('TASK MAP-FORCES-1', () => {
       ally: [
         makeTestFleet('f-cmd', 5, {
           locationId: alliedSectorId,
+          kind: 'commander',
           orderedBy: 'commander',
         }),
         makeTestFleet('f-nat', 3, {

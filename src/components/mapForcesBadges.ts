@@ -1,5 +1,5 @@
 import { getMapNodeById } from '../data/maps';
-import { fleetTotalGear } from '../engine/fleets';
+import { fleetTotalGear, isCommanderFleet } from '../engine/fleets';
 import { getSectorFaction, isVisible } from '../engine/frontline';
 import { getActivePirateIncidentForNode } from '../engine/pirates';
 import type {
@@ -60,17 +60,14 @@ function countPoolGear(pool: BaseLifeGarrisonState | null | undefined): number {
 }
 
 /**
- * Fleet doesn't store RegularForceKind explicitly on runtime objects
- * (RegularForceKind only exists on fleets.hire.forceMult).
- * Nearest existing field derivation:
- * - orderedBy === 'commander' or admiral assigned -> 'commander' (VSS Commander)
- * - otherwise -> 'national' (national fleet in pilot.fleets.ally)
- * - BaseLifeState.support (orbital pool) & non-commander BaseGearTransfer -> 'base'
+ * CMDR-2a2: Gold star medal (`'commander'`) strictly identifies VSS Commander fleets
+ * via canonical `isCommanderFleet(fleet)` (`faction === 'ally' && kind === 'commander'`).
+ * All other allied fleets (even when manually ordered or led by an admiral) show `'national'`.
  */
 export function getFleetForceKind(
-  fleet: Pick<Fleet, 'orderedBy' | 'admiralId'>
+  fleet: Pick<Fleet, 'kind' | 'faction'>
 ): RegularForceKind {
-  if (fleet.orderedBy === 'commander' || Boolean(fleet.admiralId)) {
+  if (isCommanderFleet(fleet)) {
     return 'commander';
   }
   return 'national';
