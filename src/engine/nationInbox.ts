@@ -31,6 +31,7 @@ const VALID_INBOX_KINDS: ReadonlySet<NationInboxKind> = new Set([
   'council_policy',
   'council_op',
   'council_cmdr_share',
+  'cmdr_help',
 ]);
 
 const VALID_INBOX_ACTIONS: ReadonlySet<NationInboxActionKey> = new Set(
@@ -384,6 +385,8 @@ export interface InboxKindApplyContext {
   nationCfg: NationConfig;
   baseLifeCfg: BaseLifeConfig;
   day: number;
+  /** CMDR-1d2: Optional edited amount (e.g. confirmed GEAR count) supplied by the chỉ huy. */
+  editedAmount?: number;
 }
 
 export interface InboxKindApplyResult {
@@ -505,7 +508,8 @@ export function resolveInboxItem(
   payer?: ManagerActionPayer,
   rawNationCfg?: Partial<NationConfig> | null,
   rawBaseLifeCfg?: Partial<BaseLifeConfig> | null,
-  resolvedBy: NationInboxResolvedBy = 'commander'
+  resolvedBy: NationInboxResolvedBy = 'commander',
+  editedAmount?: number
 ): ResolveInboxEngineResult {
   const items = pilot.nationInbox?.items ?? [];
   const idx = items.findIndex((i) => i.id === id);
@@ -538,6 +542,7 @@ export function resolveInboxItem(
       nationCfg,
       baseLifeCfg,
       day,
+      ...(editedAmount !== undefined ? { editedAmount } : {}),
     });
     if (!res.ok) {
       return { ok: false, reason: res.reason };
@@ -634,8 +639,28 @@ export function expireInbox(
         ),
         nationCfg.inbox.historySize
       );
+      let nextBaseStates = currentPilot.baseStates;
+      if (
+        item.kind === 'cmdr_help' &&
+        item.sectorId &&
+        currentPilot.baseStates?.[item.sectorId]
+      ) {
+        const rawRetry = Number(item.payload?.retryDays);
+        const retryDays =
+          Number.isFinite(rawRetry) && rawRetry >= 0 ? Math.floor(rawRetry) : 30;
+        nextBaseStates = {
+          ...currentPilot.baseStates,
+          [item.sectorId]: {
+            ...currentPilot.baseStates[item.sectorId],
+            cmdrHelpRetryAfterDay: safeDay + retryDays,
+          },
+        };
+      }
       currentPilot = {
         ...currentPilot,
+        ...(nextBaseStates !== currentPilot.baseStates
+          ? { baseStates: nextBaseStates }
+          : {}),
         nationInbox: { items: nextItems },
       };
       expiredIds.push(id);

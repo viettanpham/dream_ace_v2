@@ -60,9 +60,13 @@ import {
 import {
   applyAutoMissionFleetLosses,
   applyCommanderWalletRewardShare,
+  checkCommanderHelpRequestsForDay,
   computeAutoBattleBaseRewards,
+  getCommanderPickOptions,
   getTotalAvailableHelperGear,
   lendFleetsForAutoMission,
+  pruneCompletedCommanderLoans,
+  reserveCommanderPickForAutoMission,
   returnAutoMissionFleetGear,
   splitAutoMissionLossesBySize,
 } from './fleetSupport';
@@ -805,6 +809,7 @@ export function startAutoMissionRun(
   opts?: {
     worldDayFloat?: number;
     markLastAutoPatrol?: boolean;
+    cmdrPick?: number;
   }
 ): StartAutoRunResult {
   const autoCfg = sanitizeAutoMissionsConfig(adminConfig?.autoMissions);
@@ -860,14 +865,30 @@ export function startAutoMissionRun(
     adminConfig
   );
   const fullBaseCount = baseGroupsFull.reduce((acc, g) => acc + g.total, 0);
+  const hasExplicitCmdrPick = opts?.cmdrPick !== undefined;
+  const requestedCmdrPick =
+    hasExplicitCmdrPick &&
+    faction === 'allied' &&
+    typeof opts.cmdrPick === 'number' &&
+    Number.isFinite(opts.cmdrPick) &&
+    opts.cmdrPick > 0
+      ? Math.min(
+          Math.floor(opts.cmdrPick),
+          getCommanderPickOptions(pilot, sectorId, adminConfig).max
+        )
+      : 0;
   const totalAvailHelpers = getTotalAvailableHelperGear(
     pilot,
     sectorId,
     faction,
     ref.kind,
-    adminConfig
+    adminConfig,
+    undefined,
+    { sourceId: ref.sourceId ?? undefined, currentDay }
   );
-  if (fullBaseCount <= 0 && totalAvailHelpers <= 0) {
+  const totalAvailHelpersWithPick =
+    hasExplicitCmdrPick ? totalAvailHelpers + requestedCmdrPick : totalAvailHelpers;
+  if (fullBaseCount <= 0 && totalAvailHelpersWithPick <= 0) {
     return { ok: false, reason: 'no_ready_gear', pilot };
   }
 
@@ -985,7 +1006,7 @@ export function startAutoMissionRun(
   // CMDR-1d ITEM 2: Keep some local GEAR home ONLY when a helper fleet can fill the gap
   let committedGroups = baseGroupsFull;
   let baseCount = fullBaseCount;
-  if (totalAvailHelpers > 0 && fullBaseCount > 0) {
+  if (totalAvailHelpersWithPick > 0 && fullBaseCount > 0) {
     const fleetsCfg = sanitizeFleetsConfig(adminConfig?.fleets);
     const cmdrCfg = sanitizeCommanderFleetsConfig(fleetsCfg.commander);
     const keepHomePct =
@@ -1003,35 +1024,79 @@ export function startAutoMissionRun(
       );
       const keptBaseCount = baseGroupsKept.reduce((acc, g) => acc + g.total, 0);
       const gap = fullBaseCount - keptBaseCount;
-      if (gap > 0 && totalAvailHelpers >= gap) {
+      if (gap > 0 && totalAvailHelpersWithPick >= gap) {
         committedGroups = baseGroupsKept;
         baseCount = keptBaseCount;
       }
     }
   }
 
-  // CMDR-1d ITEM 3: Lend helper fleet GEAR when enemyStart > baseCount (or 0 base GEAR)
+  // CMDR-1d ITEM 3 + CMDR-1d2 ITEM 3: Lend helper fleet GEAR (or apply explicit one-time cmdrPick)
   let fleetGroups: AutoMissionFleetGroup[] = [];
   let nationalLent = 0;
   let cmdrLent = 0;
-  const needForHelpers = Math.min(
-    Math.max(0, battleCeiling - baseCount),
-    Math.max(0, enemyStart - baseCount)
-  );
-  if (needForHelpers > 0 && totalAvailHelpers > 0) {
-    const lendRes = lendFleetsForAutoMission(
-      workingPilot,
-      sectorId,
-      faction,
-      ref.kind,
-      needForHelpers,
-      currentDay,
-      adminConfig
+  if (hasExplicitCmdrPick) {
+    const pickTarget = Math.min(
+      requestedCmdrPick,
+      Math.max(0, battleCeiling - baseCount)
     );
-    workingPilot = lendRes.pilot;
-    fleetGroups = lendRes.fleetGroups;
-    nationalLent = lendRes.nationalLent;
-    cmdrLent = lendRes.cmdrLent;
+    if (pickTarget > 0) {
+      const pickRes = reserveCommanderPickForAutoMission(
+        workingPilot,
+        sectorId,
+        pickTarget,
+        ref.kind,
+        currentDay,
+        adminConfig
+      );
+      workingPilot = pickRes.pilot;
+      fleetGroups = [...pickRes.fleetGroups];
+      cmdrLent = pickRes.picked;
+    }
+    const remainingNeed = Math.min(
+      Math.max(0, battleCeiling - baseCount - cmdrLent),
+      Math.max(0, enemyStart - baseCount - cmdrLent)
+    );
+    if (remainingNeed > 0 && totalAvailHelpers > 0) {
+      const lendRes = lendFleetsForAutoMission(
+        workingPilot,
+        sectorId,
+        faction,
+        ref.kind,
+        remainingNeed,
+        currentDay,
+        adminConfig,
+        undefined,
+        { sourceId: ref.sourceId ?? undefined, skipCommanderLoans: true }
+      );
+      workingPilot = lendRes.pilot;
+      if (lendRes.fleetGroups.length > 0) {
+        fleetGroups = [...fleetGroups, ...lendRes.fleetGroups];
+      }
+      nationalLent = lendRes.nationalLent;
+    }
+  } else {
+    const needForHelpers = Math.min(
+      Math.max(0, battleCeiling - baseCount),
+      Math.max(0, enemyStart - baseCount)
+    );
+    if (needForHelpers > 0 && totalAvailHelpers > 0) {
+      const lendRes = lendFleetsForAutoMission(
+        workingPilot,
+        sectorId,
+        faction,
+        ref.kind,
+        needForHelpers,
+        currentDay,
+        adminConfig,
+        undefined,
+        { sourceId: ref.sourceId ?? undefined }
+      );
+      workingPilot = lendRes.pilot;
+      fleetGroups = lendRes.fleetGroups;
+      nationalLent = lendRes.nationalLent;
+      cmdrLent = lendRes.cmdrLent;
+    }
   }
 
   const ourStart = baseCount + nationalLent + cmdrLent;
@@ -1519,6 +1584,11 @@ export function finalizeAutoMissionRun(
     );
   } else {
     nextPilot = applyAutoRunBr11Losses(nextPilot, run, safeDay, adminConfig);
+  }
+
+  // CMDR-1d2: Clean up any completed one-job commander loan for this run
+  if (run.faction === 'allied' && (nextPilot.cmdrLoans?.length ?? 0) > 0) {
+    nextPilot = pruneCompletedCommanderLoans(nextPilot, run.sourceId, safeDay);
   }
 
   // 3. Clear mission / pirate incident like a player win/loss
@@ -2179,6 +2249,17 @@ export function tickAutoMissionsForDay(
   }
   if (adv.news.length > 0) {
     emittedNews.push(...adv.news);
+  }
+
+  // 5. CMDR-1d2 ITEM 2: Ask the chỉ huy when allied bases are short of GEAR on upcoming jobs
+  const helpCheck = checkCommanderHelpRequestsForDay(
+    workingPilot,
+    safeDay,
+    adminConfig
+  );
+  if (helpCheck.createdIds.length > 0) {
+    workingPilot = helpCheck.pilot;
+    changed = true;
   }
 
   // Append emitted news to pilot.worldNews (capped by baseLifeCfg.newsSize)

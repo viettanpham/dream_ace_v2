@@ -354,6 +354,7 @@ import {
   DEFAULT_FLEETS_CONFIG,
   ensureCommanderEscortInit,
   sanitizeCmdrEscortOrder,
+  sanitizeCommanderLoans,
   sanitizeFleetsConfig,
   sanitizePilotCmdrEscortShare,
   sanitizePilotCmdrNationSharePct,
@@ -2985,6 +2986,18 @@ export function migrateSaveData(
                 rawB.helpMaxGear >= 0
               ? Math.max(0, Math.min(999_999_999, Math.floor(rawB.helpMaxGear)))
               : undefined;
+        const cleanCmdrHelp =
+          rawB.cmdrHelp === 'ask' ||
+          rawB.cmdrHelp === 'auto' ||
+          rawB.cmdrHelp === 'never'
+            ? rawB.cmdrHelp
+            : undefined;
+        const cleanCmdrHelpRetryAfterDay =
+          typeof rawB.cmdrHelpRetryAfterDay === 'number' &&
+          Number.isFinite(rawB.cmdrHelpRetryAfterDay) &&
+          rawB.cmdrHelpRetryAfterDay >= 0
+            ? Math.floor(rawB.cmdrHelpRetryAfterDay)
+            : undefined;
 
         cleanBaseStates[sec.id] = {
           faction:
@@ -3039,6 +3052,10 @@ export function migrateSaveData(
           ...(cleanAutoRunHistory ? { autoRunHistory: cleanAutoRunHistory } : {}),
           ...(cleanKeepHomePct !== undefined ? { keepHomePct: cleanKeepHomePct } : {}),
           ...(cleanHelpMaxGear !== undefined ? { helpMaxGear: cleanHelpMaxGear } : {}),
+          ...(cleanCmdrHelp !== undefined ? { cmdrHelp: cleanCmdrHelp } : {}),
+          ...(cleanCmdrHelpRetryAfterDay !== undefined
+            ? { cmdrHelpRetryAfterDay: cleanCmdrHelpRetryAfterDay }
+            : {}),
         };
       } else {
         cleanBaseStates[sec.id] = {
@@ -3374,6 +3391,10 @@ export function migrateSaveData(
     const sanitizedCmdrNationSharePct = sanitizePilotCmdrNationSharePct(
       rawPilot.cmdrNationSharePct
     );
+    const sanitizedCmdrLoans = sanitizeCommanderLoans(
+      rawPilot.cmdrLoans,
+      sanitizedFleets.ally
+    );
     const sanitizedLastBattleSectorId =
       typeof rawPilot.lastBattleSectorId === 'string' &&
       rawPilot.lastBattleSectorId.trim().length > 0
@@ -3545,6 +3566,9 @@ export function migrateSaveData(
         : {}),
       ...(sanitizedCmdrNationSharePct !== undefined
         ? { cmdrNationSharePct: sanitizedCmdrNationSharePct }
+        : {}),
+      ...(sanitizedCmdrLoans !== undefined
+        ? { cmdrLoans: sanitizedCmdrLoans }
         : {}),
       ...(sanitizedEnemyFaction !== undefined
         ? { enemyFaction: sanitizedEnemyFaction }

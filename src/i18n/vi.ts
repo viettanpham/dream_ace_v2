@@ -5728,6 +5728,10 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'command.inbox.kind.subsidy': 'Xin trợ cấp',
   'command.inbox.kind.council_policy': 'Đề xuất hội đồng',
   'command.inbox.kind.council_cmdr_share': 'Đề xuất chia quỹ duy trì',
+  'command.inbox.kind.cmdr_help': 'Căn cứ xin mượn GEAR Chỉ huy',
+  'command.inbox.cmdrHelpAlwaysApprove': 'Luôn đồng ý ở căn cứ này',
+  'command.inbox.cmdrHelpReject': 'Từ chối',
+  'command.inbox.cmdrHelpApprove': 'Cho mượn {gear} GEAR',
   'command.inbox.cmdrShareProposal': 'Hội đồng: quỹ quốc gia thiếu. Đề xuất giảm phần quốc gia xuống {newPct}%.',
   'command.inbox.councilPickPrefix': 'Hội đồng đề xuất:',
   'command.inbox.pick.partial': 'Duyệt {amount}',
@@ -5757,6 +5761,7 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'command.inbox.reason.no_money': 'Không đủ CR để chi trả',
   'command.inbox.reason.not_allied': 'Căn cứ không còn thuộc phe ta',
   'command.inbox.reason.invalid_choice': 'Lựa chọn không hợp lệ',
+  'command.inbox.reason.no_ready_gear': 'Hạm đội không còn GEAR sẵn sàng',
   'command.inbox.policyTitleWithSlot': 'Đề xuất hội đồng · {group} (ô {slot})',
   'command.inbox.policyTitleNoSlot': 'Đề xuất hội đồng · {group}',
   'command.inbox.policyRunning': 'Đang chạy: {name}',
@@ -6036,6 +6041,7 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.nation.inboxRisk.action.national_policy_change': 'Đổi chính sách quốc gia khẩn',
   'admin.nation.inboxRisk.action.peace_truce': 'Đình chiến tạm thời',
   'admin.nation.inboxRisk.action.spend_over_half_fund': 'Chi vượt 50% quỹ quốc gia',
+  'admin.nation.inboxRisk.action.cmdr_help': 'Căn cứ xin mượn GEAR Chỉ huy',
 
   'admin.nation.withdraw.bannerEx':
     'Quỹ 500.000 x {pct}% = {monthly}/tháng, trần {cap}',

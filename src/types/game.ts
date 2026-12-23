@@ -1053,6 +1053,10 @@ export interface BaseRuntimeState {
   keepHomePct?: number;
   /** CMDR-1d: Optional per-base cap on GEAR lent by helper fleets per auto mission (null/undefined = no cap). */
   helpMaxGear?: number | null;
+  /** CMDR-1d2: Optional per-base commander help mode ('ask' | 'auto' | 'never'; undefined = config helpMode). */
+  cmdrHelp?: CommanderBaseHelpMode;
+  /** CMDR-1d2: Optional worldDay until which this base will not re-ask for commander help after reject/expiry. */
+  cmdrHelpRetryAfterDay?: number;
 }
 
 export interface HiredWingmanBuff {
@@ -1928,6 +1932,29 @@ export interface PilotAccount {
   cmdrEscortShare?: Partial<CommanderEscortShareConfig>;
   /** CMDR-1c2: Optional per-save national fund share (%) for monthly commander fleet upkeep (0-100; undefined = config upkeepNationPct). */
   cmdrNationSharePct?: number;
+  /** CMDR-1d2: Optional explicit commander GEAR lending orders (commander fleets only). */
+  cmdrLoans?: CommanderGearLoan[];
+}
+
+export type CommanderLoanPurpose =
+  | 'mission'
+  | 'defend'
+  | 'patrol'
+  | 'pirate'
+  | 'all';
+
+export type CommanderBaseHelpMode = 'ask' | 'auto' | 'never';
+
+export interface CommanderGearLoan {
+  fleetId: string;
+  sectorId: string;
+  purpose: CommanderLoanPurpose;
+  /** Max GEAR lent for this loan; null = as many as the base asks each time. */
+  gearMax: number | null;
+  /** Last worldDay this loan stays active (inclusive); null = standing until recalled. */
+  untilDay: number | null;
+  /** Optional mission / incident / raid reference for one-job loans. */
+  missionRef?: string | null;
 }
 
 export type FleetFaction = 'ally' | 'enemy';
@@ -2072,6 +2099,12 @@ export interface CommanderFleetsConfig {
   escortSharePct: CommanderEscortShareConfig;
   /** CMDR-1c: Share (%) of ready GEAR each base group keeps at home when escorts fight alongside (0-100). */
   baseKeepHomePct: number;
+  /** CMDR-1d2: Default base commander help mode when baseState.cmdrHelp is unset (default 'ask'). */
+  helpMode?: CommanderBaseHelpMode;
+  /** CMDR-1d2: Days before a mission starts by itself when a cmdr_help inbox request expires (default 3). */
+  helpDeadlineDays?: number;
+  /** CMDR-1d2: Cooldown days before a base asks again after reject or expiry (default 30). */
+  helpRetryDays?: number;
 }
 
 export interface FleetsConfig {
@@ -2701,7 +2734,8 @@ export type NationInboxActionReason =
   | 'already_closed'
   | 'no_money'
   | 'not_allied'
-  | 'invalid_choice';
+  | 'invalid_choice'
+  | 'no_ready_gear';
 
 export interface NationInboxActionResult {
   ok: boolean;
@@ -4613,13 +4647,15 @@ export type NationInboxActionKey =
   | 'abandon_base'
   | 'national_policy_change'
   | 'peace_truce'
-  | 'spend_over_half_fund';
+  | 'spend_over_half_fund'
+  | 'cmdr_help';
 
 export type NationInboxKind =
   | 'subsidy'
   | 'council_policy'
   | 'council_op'
-  | 'council_cmdr_share';
+  | 'council_cmdr_share'
+  | 'cmdr_help';
 
 export interface NationSwitchesConfig {
   managers: boolean;

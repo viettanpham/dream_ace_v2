@@ -2037,3 +2037,16 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/i18n/en.ts — CMDR-2a2 added matching English keys with full parity (79/79)
 - src/components/__tests__/cmdr2a2.test.tsx — NEW CMDR-2a2 4 tests covering Admin live example, inbox approval, escort stepper `escortCount`, and commander gold medal classification
 - src/components/__tests__/mapForces1.test.tsx — CMDR-2a2 updated `f-cmd` and `f-cmd-1` test fixtures to set `kind: 'commander'` for `isCommanderFleet`
+- src/types/game.ts — CMDR-1d2 added `CommanderLoanPurpose`, `CommanderBaseHelpMode`, `CommanderGearLoan`, `PilotAccount.cmdrLoans`, `BaseRuntimeState.cmdrHelp`/`cmdrHelpRetryAfterDay`, `CommanderFleetsConfig.helpMode`/`helpDeadlineDays`/`helpRetryDays`, and `'cmdr_help'` inbox kind/action
+- src/engine/nationConfig.ts — CMDR-1d2 registered `'cmdr_help'` kind (deadline 3d) and action (risk `'danger'`)
+- src/engine/nationInbox.ts — CMDR-1d2 added optional `editedAmount` to `resolveInboxItem`/`InboxKindApplyContext` and stamped `cmdrHelpRetryAfterDay` when `'cmdr_help'` expires
+- src/store/useGameStore.ts — CMDR-1d2 forwarded optional `editedAmount` on `resolveInboxItem`
+- src/engine/fleets.ts — CMDR-1d2 added `helpMode`/`helpDeadlineDays`/`helpRetryDays` config sanitization, `sanitizeCommanderBaseHelpMode`, `sanitizeCommanderLoans`, `endCommanderLoansForFleet` hooked into `orderMove`/`recallFleet`/`joinEscort`
+- src/engine/migration.ts — CMDR-1d2 sanitized optional `pilot.cmdrLoans` and `baseStates[id].cmdrHelp`/`cmdrHelpRetryAfterDay` (save version stays 16)
+- src/engine/baseClashes.ts — CMDR-1d2 extended `FleetSupportClashProvider` with `onRaidResolved` and `checkHelpRequests` hooks
+- src/engine/fleetSupport.ts — CMDR-1d2 implemented `createLoan`/`setLoanGear`/`recallLoan`/`recallAllLoans`/`pruneCompletedCommanderLoans`, loan-backed `getCommanderLendable`, `getGearAllocationView`/`previewLoan`, `getCommanderPickOptions`/`reserveCommanderPickForAutoMission`, `checkCommanderHelpRequestsForDay`, and `'cmdr_help'` inbox handler
+- src/engine/autoMissions.ts — CMDR-1d2 added `opts.cmdrPick` in `startAutoMissionRun`, loan-aware helper queries, completed one-job loan pruning, and daily `checkCommanderHelpRequestsForDay` tick
+- src/engine/commanderFleets.ts — CMDR-1d2 re-exported loan, allocation view, pick, and help-request APIs from `fleetSupport.ts`
+- src/i18n/vi.ts — CMDR-1d2 added `command.inbox.kind.cmdr_help`, `command.inbox.cmdrHelp*`, `command.inbox.reason.no_ready_gear`, and `admin.nation.inboxRisk.action.cmdr_help`
+- src/i18n/en.ts — CMDR-1d2 added matching English keys with full parity
+- src/engine/__tests__/cmdr1d2.test.ts — NEW CMDR-1d2 5 tests (a)-(e) covering confirm/cap + `cmdrPick`, expiry/reject 30d cooldown, standing loans + recall + move/escort lifecycle, allocation view invariant + `previewLoan`, and national coverage + v16 migration

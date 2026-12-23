@@ -5,9 +5,12 @@ import type {
   BaseLifeConfig,
   BaseLifeGarrisonState,
   CombatUnit,
+  CommanderBaseHelpMode,
   CommanderEscortShareConfig,
   CommanderEscortShareKey,
   CommanderFleetsConfig,
+  CommanderGearLoan,
+  CommanderLoanPurpose,
   CommanderUpkeepRecord,
   Fleet,
   FleetFaction,
@@ -183,6 +186,9 @@ export const DEFAULT_COMMANDER_FLEETS_CONFIG: CommanderFleetsConfig = {
   joinDaysMax: 3,
   escortSharePct: { ...DEFAULT_COMMANDER_ESCORT_SHARE },
   baseKeepHomePct: 30,
+  helpMode: 'ask',
+  helpDeadlineDays: 3,
+  helpRetryDays: 30,
 };
 
 export const DEFAULT_FLEET_SUPPORT_CONFIG: FleetSupportConfig = {
@@ -483,7 +489,154 @@ export function cloneCommanderFleetsConfig(
     escortSharePct: cloneCommanderEscortShareConfig(cfg.escortSharePct),
     baseKeepHomePct:
       cfg.baseKeepHomePct ?? DEFAULT_COMMANDER_FLEETS_CONFIG.baseKeepHomePct,
+    helpMode: cfg.helpMode ?? DEFAULT_COMMANDER_FLEETS_CONFIG.helpMode ?? 'ask',
+    helpDeadlineDays:
+      cfg.helpDeadlineDays ??
+      DEFAULT_COMMANDER_FLEETS_CONFIG.helpDeadlineDays ??
+      3,
+    helpRetryDays:
+      cfg.helpRetryDays ?? DEFAULT_COMMANDER_FLEETS_CONFIG.helpRetryDays ?? 30,
   };
+}
+
+const VALID_CMDR_HELP_MODES: ReadonlySet<CommanderBaseHelpMode> = new Set([
+  'ask',
+  'auto',
+  'never',
+]);
+
+const VALID_CMDR_LOAN_PURPOSES: ReadonlySet<CommanderLoanPurpose> = new Set([
+  'mission',
+  'defend',
+  'patrol',
+  'pirate',
+  'all',
+]);
+
+export function sanitizeCommanderBaseHelpMode(
+  raw: unknown,
+  fallback: CommanderBaseHelpMode = 'ask'
+): CommanderBaseHelpMode {
+  return typeof raw === 'string' &&
+    VALID_CMDR_HELP_MODES.has(raw as CommanderBaseHelpMode)
+    ? (raw as CommanderBaseHelpMode)
+    : fallback;
+}
+
+export function sanitizeCommanderLoans(
+  raw: unknown,
+  allyFleets?: readonly Fleet[] | null
+): CommanderGearLoan[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const cmdrIds =
+    Array.isArray(allyFleets) && allyFleets.length > 0
+      ? new Set(allyFleets.filter((f) => isCommanderFleet(f)).map((f) => f.id))
+      : null;
+  const out: CommanderGearLoan[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const obj = item as Record<string, unknown>;
+    const fleetId = typeof obj.fleetId === 'string' ? obj.fleetId.trim() : '';
+    const sectorId =
+      typeof obj.sectorId === 'string' ? obj.sectorId.trim() : '';
+    const purpose = obj.purpose as CommanderLoanPurpose;
+    if (!fleetId || !sectorId || !VALID_CMDR_LOAN_PURPOSES.has(purpose)) {
+      continue;
+    }
+    if (cmdrIds && !cmdrIds.has(fleetId)) continue;
+    let gearMax: number | null = null;
+    if (obj.gearMax === null || obj.gearMax === undefined) {
+      gearMax = null;
+    } else if (
+      typeof obj.gearMax === 'number' &&
+      Number.isFinite(obj.gearMax) &&
+      Math.floor(obj.gearMax) >= 1
+    ) {
+      gearMax = Math.min(FLEETS_MAX_NUM, Math.floor(obj.gearMax));
+    } else {
+      continue;
+    }
+    let untilDay: number | null = null;
+    if (obj.untilDay === null || obj.untilDay === undefined) {
+      untilDay = null;
+    } else if (
+      typeof obj.untilDay === 'number' &&
+      Number.isFinite(obj.untilDay)
+    ) {
+      untilDay = Math.max(0, Math.floor(obj.untilDay));
+    }
+    const missionRef =
+      typeof obj.missionRef === 'string' && obj.missionRef.trim().length > 0
+        ? obj.missionRef.trim()
+        : undefined;
+    out.push({
+      fleetId,
+      sectorId,
+      purpose,
+      gearMax,
+      untilDay,
+      ...(missionRef !== undefined ? { missionRef } : {}),
+    });
+  }
+  return out.length > 0 ? out : undefined;
+}
+
+/**
+ * CMDR-1d2: Ends all active commander loans for `fleetId` (e.g. when moved, recalled,
+ * or joining escort from another base) and appends one fleetLog line if any were ended.
+ */
+export function endCommanderLoansForFleet(
+  pilot: PilotAccount,
+  fleetId: string,
+  currentDay: number,
+  reason: 'move' | 'recall' | 'join_escort',
+  logSize: number = DEFAULT_FLEETS_CONFIG.fleetLogSize
+): PilotAccount {
+  const existing = pilot.cmdrLoans;
+  if (!Array.isArray(existing) || existing.length === 0) return pilot;
+  const remaining = existing.filter((l) => l.fleetId !== fleetId);
+  const removed = existing.length - remaining.length;
+  if (removed <= 0) return pilot;
+
+  const fleet = pilot.fleets?.ally?.find((f) => f.id === fleetId);
+  const fleetName = fleet?.name ?? fleetId;
+  const reasonVi =
+    reason === 'recall'
+      ? 'được triệu hồi'
+      : reason === 'join_escort'
+        ? 'gia nhập nhóm hộ vệ'
+        : 'di chuyển';
+  const reasonEn =
+    reason === 'recall'
+      ? 'recalled'
+      : reason === 'join_escort'
+        ? 'joined escort'
+        : 'moved';
+
+  const logEntry: FleetLogEntry = {
+    day: Math.max(0, Math.floor(currentDay || 0)),
+    faction: 'ally',
+    fleetId,
+    kind: 'order_cmd',
+    params: {
+      fleetName,
+      endedLoans: removed,
+      reason,
+    },
+    textVi: `${fleetName} ${reasonVi}: kết thúc ${removed} lệnh cho mượn GEAR`,
+    textEn: `${fleetName} ${reasonEn}: ended ${removed} GEAR loan(s)`,
+  };
+
+  const nextPilot: PilotAccount = {
+    ...pilot,
+    fleetLog: appendFleetLog(pilot.fleetLog, [logEntry], logSize),
+  };
+  if (remaining.length > 0) {
+    nextPilot.cmdrLoans = remaining;
+  } else {
+    delete nextPilot.cmdrLoans;
+  }
+  return nextPilot;
 }
 
 export function sanitizeCommanderFleetsConfig(
@@ -560,6 +713,22 @@ export function sanitizeCommanderFleetsConfig(
     joinDaysMax,
     escortSharePct: sanitizeCommanderEscortShareConfig(raw.escortSharePct),
     baseKeepHomePct: clampPct(raw.baseKeepHomePct, def.baseKeepHomePct),
+    helpMode: sanitizeCommanderBaseHelpMode(
+      raw.helpMode,
+      def.helpMode ?? 'ask'
+    ),
+    helpDeadlineDays: clampInt(
+      raw.helpDeadlineDays,
+      def.helpDeadlineDays ?? 3,
+      1,
+      FLEETS_MAX_NUM
+    ),
+    helpRetryDays: clampInt(
+      raw.helpRetryDays,
+      def.helpRetryDays ?? 30,
+      0,
+      FLEETS_MAX_NUM
+    ),
   };
 }
 
@@ -2185,7 +2354,7 @@ export function orderMove(
     recallHomeAfterLeg: undefined,
     ...(isAuto ? {} : { autoOrders: false }),
   }));
-  const nextPilot: PilotAccount = {
+  let nextPilot: PilotAccount = {
     ...res.pilot,
     fleetLog: appendFleetLog(
       res.pilot.fleetLog,
@@ -2193,6 +2362,15 @@ export function orderMove(
       opts?.logSize ?? cfg.fleetLogSize
     ),
   };
+  if (found.faction === 'ally' && isCommanderFleet(fleet)) {
+    nextPilot = endCommanderLoansForFleet(
+      nextPilot,
+      fleetId,
+      today,
+      role === 'reserve' ? 'recall' : 'move',
+      opts?.logSize ?? cfg.fleetLogSize
+    );
+  }
   return { ok: true, pilot: nextPilot, fleet: res.fleet };
 }
 
@@ -2399,17 +2577,27 @@ export function recallFleet(
         recallHomeAfterLeg: undefined,
         ...(isAuto ? {} : { autoOrders: false }),
       }));
+      let pilotOut: PilotAccount = {
+        ...res.pilot,
+        fleetLog: appendFleetLog(
+          res.pilot.fleetLog,
+          extraLogs,
+          opts?.logSize ?? cfg.fleetLogSize
+        ),
+      };
+      if (found.faction === 'ally' && isCommanderFleet(fleet)) {
+        pilotOut = endCommanderLoansForFleet(
+          pilotOut,
+          fleetId,
+          today,
+          'recall',
+          opts?.logSize ?? cfg.fleetLogSize
+        );
+      }
       return {
         ok: true,
         fleet: res.fleet,
-        pilot: {
-          ...res.pilot,
-          fleetLog: appendFleetLog(
-            res.pilot.fleetLog,
-            extraLogs,
-            opts?.logSize ?? cfg.fleetLogSize
-          ),
-        },
+        pilot: pilotOut,
       };
     }
 
@@ -2439,17 +2627,27 @@ export function recallFleet(
       recallHomeAfterLeg,
       ...(isAuto ? {} : { autoOrders: false }),
     }));
+    let pilotOut: PilotAccount = {
+      ...res.pilot,
+      fleetLog: appendFleetLog(
+        res.pilot.fleetLog,
+        extraLogs,
+        opts?.logSize ?? cfg.fleetLogSize
+      ),
+    };
+    if (found.faction === 'ally' && isCommanderFleet(fleet)) {
+      pilotOut = endCommanderLoansForFleet(
+        pilotOut,
+        fleetId,
+        today,
+        'recall',
+        opts?.logSize ?? cfg.fleetLogSize
+      );
+    }
     return {
       ok: true,
       fleet: res.fleet,
-      pilot: {
-        ...res.pilot,
-        fleetLog: appendFleetLog(
-          res.pilot.fleetLog,
-          extraLogs,
-          opts?.logSize ?? cfg.fleetLogSize
-        ),
-      },
+      pilot: pilotOut,
     };
   }
 
@@ -2485,17 +2683,27 @@ export function recallFleet(
     recallHomeAfterLeg,
     ...(isAuto ? {} : { autoOrders: false }),
   }));
+  let pilotOut: PilotAccount = {
+    ...res.pilot,
+    fleetLog: appendFleetLog(
+      res.pilot.fleetLog,
+      extraLogs,
+      opts?.logSize ?? cfg.fleetLogSize
+    ),
+  };
+  if (found.faction === 'ally' && isCommanderFleet(fleet)) {
+    pilotOut = endCommanderLoansForFleet(
+      pilotOut,
+      fleetId,
+      today,
+      'recall',
+      opts?.logSize ?? cfg.fleetLogSize
+    );
+  }
   return {
     ok: true,
     fleet: res.fleet,
-    pilot: {
-      ...res.pilot,
-      fleetLog: appendFleetLog(
-        res.pilot.fleetLog,
-        extraLogs,
-        opts?.logSize ?? cfg.fleetLogSize
-      ),
-    },
+    pilot: pilotOut,
   };
 }
 
@@ -2743,6 +2951,15 @@ export function joinEscort(
       recallHomeAfterLeg: undefined,
     }));
     curPilot = upd.pilot;
+    if (fleet.locationId !== commanderPos) {
+      curPilot = endCommanderLoansForFleet(
+        curPilot,
+        fleetId,
+        today,
+        'join_escort',
+        cfg.fleetLogSize
+      );
+    }
     results.push({
       fleetId,
       ok: true,

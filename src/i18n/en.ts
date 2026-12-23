@@ -5729,6 +5729,10 @@ export const EN_TRANSLATIONS = {
   'command.inbox.kind.subsidy': 'Subsidy request',
   'command.inbox.kind.council_policy': 'Council proposal',
   'command.inbox.kind.council_cmdr_share': 'Upkeep share proposal',
+  'command.inbox.kind.cmdr_help': 'Base requests Commander GEAR',
+  'command.inbox.cmdrHelpAlwaysApprove': 'Always allow at this base',
+  'command.inbox.cmdrHelpReject': 'Refuse',
+  'command.inbox.cmdrHelpApprove': 'Lend {gear} GEAR',
   'command.inbox.cmdrShareProposal': 'Council: national fund is short. Proposal to lower nation share to {newPct}%.',
   'command.inbox.councilPickPrefix': 'Council recommends:',
   'command.inbox.pick.partial': 'Approve {amount}',
@@ -5758,6 +5762,7 @@ export const EN_TRANSLATIONS = {
   'command.inbox.reason.no_money': 'Insufficient CR to pay',
   'command.inbox.reason.not_allied': 'Base is no longer allied',
   'command.inbox.reason.invalid_choice': 'Invalid choice',
+  'command.inbox.reason.no_ready_gear': 'Fleet has no ready GEAR',
   'command.inbox.policyTitleWithSlot': 'Council proposal · {group} (slot {slot})',
   'command.inbox.policyTitleNoSlot': 'Council proposal · {group}',
   'command.inbox.policyRunning': 'Currently active: {name}',
@@ -6034,6 +6039,7 @@ export const EN_TRANSLATIONS = {
   'admin.nation.inboxRisk.action.national_policy_change': 'Emergency policy change',
   'admin.nation.inboxRisk.action.peace_truce': 'Temporary truce',
   'admin.nation.inboxRisk.action.spend_over_half_fund': 'Spend over 50% of nation fund',
+  'admin.nation.inboxRisk.action.cmdr_help': 'Base requests Commander GEAR',
 
   'admin.nation.withdraw.bannerEx':
     'Fund 500,000 x {pct}% = {monthly}/month, cap {cap}',

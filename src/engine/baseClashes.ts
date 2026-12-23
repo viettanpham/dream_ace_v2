@@ -138,6 +138,17 @@ export interface FleetSupportClashProvider {
     input: AutoClashCommanderRewardInput,
     adminConfig?: Partial<AdminConfig> | null
   ) => AutoClashCommanderRewardResult;
+  onRaidResolved?: (
+    pilot: PilotAccount,
+    sectorId: string,
+    raidDeadlineDay: number,
+    currentDay: number
+  ) => PilotAccount;
+  checkHelpRequests?: (
+    pilot: PilotAccount,
+    currentDay: number,
+    adminConfig?: Partial<AdminConfig> | null
+  ) => PilotAccount;
 }
 
 const EMPTY_CLASH_FLEET_PLAN: AutoClashFleetSidePlan = {
@@ -1038,6 +1049,15 @@ export function resolveClashesForDay(
       }
     }
 
+    if (registeredFleetSupportProvider?.onRaidResolved) {
+      workingPilot = registeredFleetSupportProvider.onRaidResolved(
+        { ...workingPilot, baseStates: nextBaseStates },
+        node.id,
+        cur.raidDeadlineDay,
+        safeDay
+      );
+    }
+
     if (raidCmdrAttribution) {
       fleetEvents.push({
         kind: 'raid',
@@ -1561,6 +1581,25 @@ export function resolveClashesForDay(
     }
   }
 
+  let finalPilot: PilotAccount = changed
+    ? {
+        ...workingPilot,
+        baseStates: nextBaseStates,
+      }
+    : workingPilot;
+
+  if (registeredFleetSupportProvider?.checkHelpRequests) {
+    const afterHelp = registeredFleetSupportProvider.checkHelpRequests(
+      finalPilot,
+      safeDay,
+      adminConfig
+    );
+    if (afterHelp !== finalPilot) {
+      finalPilot = afterHelp;
+      changed = true;
+    }
+  }
+
   if (!changed) {
     return {
       pilot,
@@ -1576,8 +1615,8 @@ export function resolveClashesForDay(
   const newsCap = Math.max(0, Math.floor(cfg.newsSize));
   const combinedNews =
     emittedNews.length > 0
-      ? [...(workingPilot.worldNews ?? []), ...emittedNews]
-      : workingPilot.worldNews;
+      ? [...(finalPilot.worldNews ?? []), ...emittedNews]
+      : finalPilot.worldNews;
   const nextWorldNews =
     combinedNews !== undefined
       ? newsCap === 0
@@ -1589,8 +1628,7 @@ export function resolveClashesForDay(
 
   return {
     pilot: {
-      ...workingPilot,
-      baseStates: nextBaseStates,
+      ...finalPilot,
       ...(nextWorldNews !== undefined ? { worldNews: nextWorldNews } : {}),
     },
     news: emittedNews,

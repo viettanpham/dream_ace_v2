@@ -982,7 +982,8 @@ interface GameStoreState {
   resolveInboxItem: (
     id: string,
     choice: NationInboxChoice,
-    payer?: ManagerActionPayer
+    payer?: ManagerActionPayer,
+    editedAmount?: number
   ) => NationInboxActionResult;
   setCmdrNationSharePct: (pct: number) => void;
   withdrawNationToCommander: (amount: number) => NationWithdrawResult;
@@ -5002,7 +5003,7 @@ export const useGameStore = create<GameStoreState>()(
         return { ok: false, reason: res.reason };
       },
 
-      resolveInboxItem: (id, choice, payer) => {
+      resolveInboxItem: (id, choice, payer, editedAmount) => {
         const state = get();
         const res = resolveNationInboxItem(
           state.pilot,
@@ -5011,7 +5012,8 @@ export const useGameStore = create<GameStoreState>()(
           payer,
           state.adminConfig.nation,
           state.adminConfig.baseLife,
-          'commander'
+          'commander',
+          editedAmount
         );
         if (res.ok && res.pilot) {
           soundFx.playConfirm();

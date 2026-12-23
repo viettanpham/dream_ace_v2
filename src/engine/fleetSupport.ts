@@ -1,14 +1,19 @@
 import { BALANCE_CONFIG, getMaxLevel } from '../data/balance';
+import { getMapNodes, getSectorById } from '../data/maps';
 import type {
   AdminConfig,
   AutoMissionFleetGroup,
   AutoMissionKind,
   BaseRuntimeState,
   CombatUnit,
+  CommanderBaseHelpMode,
+  CommanderGearLoan,
+  CommanderLoanPurpose,
   Fleet,
   FleetFaction,
   FleetLogEntry,
   FleetSupportConfig,
+  ForceCommitColumnId,
   GearUnit,
   PilotAccount,
 } from '../types/game';
@@ -20,18 +25,28 @@ import type {
   AutoClashFleetSidePlan,
   FleetSupportClashProvider,
 } from './baseClashes';
+import { sanitizeBaseLifeConfig } from './baseLifeConfig';
 import { calculateBattleRewards } from './combatRewards';
 import {
   appendFleetLog,
   DEFAULT_FLEET_MISSION_PCT,
+  getCommanderPosition,
   getEligibleFleetsForSector,
+  getEscortFleetsForBattle,
   getFlagshipConfig,
   getFleetSectorDisplayName,
   isCommanderFleet,
+  orderMove,
+  sanitizeCommanderBaseHelpMode,
   sanitizeCommanderFleetsConfig,
   sanitizeFleetsConfig,
   sanitizeFleetSupportConfig,
 } from './fleets';
+import {
+  getEffectiveForceCommitPct,
+  sanitizeForceCommitConfig,
+} from './forceCommit';
+import { getSectorFaction } from './frontline';
 import {
   computeEffectiveGearRepairDays,
   computeEffectivePilotRestDays,
@@ -39,6 +54,13 @@ import {
   sanitizeGearRecoveryConfig,
 } from './gearRecovery';
 import { getSupportRepairTimePct } from './nationBuffs';
+import {
+  createInboxItem,
+  registerInboxKindHandler,
+  type InboxKindApplyContext,
+  type InboxKindApplyResult,
+} from './nationInbox';
+import { computeRoute } from './travel';
 
 // ---------------------------------------------------------------------------
 // CMDR-1d ITEM 1 — Posted fleet support in automatic raids & frontier clashes
@@ -75,13 +97,35 @@ export function planAutoClashFleetSupport(
   const cmdrCfg = sanitizeCommanderFleetsConfig(fleetsCfg.commander);
 
   const eligible = getEligibleFleetsForSector(pilot, faction, sectorId, fleetsCfg);
-  if (eligible.length === 0) return EMPTY_AUTO_CLASH_FLEET_PLAN;
+  const currentDay = Math.max(0, Math.floor(pilot.worldClock?.worldDay ?? 0));
+  const includedIds = new Set<string>();
 
   const entries: AutoClashFleetEntry[] = [];
   let totalGearSent = 0;
   let nationalGearSent = 0;
   let cmdrGearSent = 0;
   let totalPower = 0;
+
+  const findActiveDefendLoanCap = (fleetId: string): { hasLoan: boolean; cap: number | null } => {
+    const loans = pilot.cmdrLoans;
+    if (!Array.isArray(loans) || loans.length === 0) {
+      return { hasLoan: false, cap: null };
+    }
+    let hasLoan = false;
+    let totalCap: number | null = 0;
+    for (const loan of loans) {
+      if (loan.fleetId !== fleetId || loan.sectorId !== sectorId) continue;
+      if (loan.purpose !== 'defend' && loan.purpose !== 'all') continue;
+      if (loan.untilDay !== null && currentDay > loan.untilDay) continue;
+      hasLoan = true;
+      if (loan.gearMax === null) {
+        totalCap = null;
+      } else if (totalCap !== null) {
+        totalCap += Math.max(0, Math.floor(loan.gearMax));
+      }
+    }
+    return { hasLoan, cap: hasLoan ? totalCap : null };
+  };
 
   for (const fleet of eligible) {
     const isCmdr = isCommanderFleet(fleet);
@@ -95,7 +139,13 @@ export function planAutoClashFleetSupport(
     const pct = Math.max(0, Math.min(100, Number(rawPct) || 0));
     if (pct <= 0) continue;
 
-    const sent = Math.min(ready, Math.ceil((ready * pct) / 100));
+    let sent = Math.min(ready, Math.ceil((ready * pct) / 100));
+    if (isCmdr && faction === 'ally' && column === 'defend') {
+      const loanInfo = findActiveDefendLoanCap(fleet.id);
+      if (loanInfo.hasLoan && loanInfo.cap !== null) {
+        sent = Math.min(ready, loanInfo.cap);
+      }
+    }
     if (sent <= 0) continue;
 
     const perGear = isCmdr
@@ -103,6 +153,7 @@ export function planAutoClashFleetSupport(
       : supportCfg.powerPerGear;
     const power = sent * perGear;
 
+    includedIds.add(fleet.id);
     entries.push({
       fleetId: fleet.id,
       fleetName: fleet.name,
@@ -115,6 +166,43 @@ export function planAutoClashFleetSupport(
     if (isCmdr) cmdrGearSent += sent;
     else nationalGearSent += sent;
     totalPower += power;
+  }
+
+  // CMDR-1d2: Escort fleets with an active 'defend'/'all' loan fight at this raided base
+  // ONLY when the chỉ huy is currently positioned at sectorId.
+  if (
+    faction === 'ally' &&
+    column === 'defend' &&
+    cmdrCfg.switchOn &&
+    Array.isArray(pilot.cmdrLoans) &&
+    pilot.cmdrLoans.length > 0 &&
+    getCommanderPosition(pilot, adminConfig) === sectorId
+  ) {
+    const escorts = getEscortFleetsForBattle(pilot);
+    for (const fleet of escorts) {
+      if (includedIds.has(fleet.id)) continue;
+      if (fleet.status !== 'escort') continue;
+      const ready = Math.max(0, Math.floor(fleet.pool.ready));
+      if (ready <= 0) continue;
+      const loanInfo = findActiveDefendLoanCap(fleet.id);
+      if (!loanInfo.hasLoan) continue;
+      const sent =
+        loanInfo.cap === null ? ready : Math.min(ready, loanInfo.cap);
+      if (sent <= 0) continue;
+      const power = sent * supportCfg.commanderPowerPerGear;
+      includedIds.add(fleet.id);
+      entries.push({
+        fleetId: fleet.id,
+        fleetName: fleet.name,
+        faction: 'ally',
+        kind: 'commander',
+        sent,
+        power,
+      });
+      totalGearSent += sent;
+      cmdrGearSent += sent;
+      totalPower += power;
+    }
   }
 
   if (entries.length === 0) return EMPTY_AUTO_CLASH_FLEET_PLAN;
@@ -259,10 +347,18 @@ export const FLEET_SUPPORT_CLASH_PROVIDER: FleetSupportClashProvider = {
   planSide: planAutoClashFleetSupport,
   applyLosses: applyAutoClashFleetLosses,
   payCommanderReward: payAutoClashCommanderReward,
+  onRaidResolved: (pilot, sectorId, raidDeadlineDay, currentDay) =>
+    pruneCompletedCommanderLoans(
+      pilot,
+      `raid:${sectorId}:${raidDeadlineDay}`,
+      currentDay
+    ),
+  checkHelpRequests: (pilot, currentDay, adminConfig) =>
+    checkCommanderHelpRequestsForDay(pilot, currentDay, adminConfig).pilot,
 };
 
 // ---------------------------------------------------------------------------
-// CMDR-1d ITEM 2 & ITEM 3 — Auto mission fleet help & commander lending hook
+// CMDR-1d / CMDR-1d2 — Commander GEAR loans, allocation views & auto-mission help
 // ---------------------------------------------------------------------------
 
 export interface CommanderLendableOffer {
@@ -271,28 +367,164 @@ export interface CommanderLendableOffer {
   source: 'posted' | 'escort';
 }
 
+export interface CommanderLendableOptions {
+  sourceId?: string;
+  currentDay?: number;
+}
+
 export type CommanderLendableProvider = (
   pilot: PilotAccount,
   sectorId: string,
   purpose: AutoMissionKind,
   need: number,
-  adminConfig?: Partial<AdminConfig> | null
+  adminConfig?: Partial<AdminConfig> | null,
+  opts?: CommanderLendableOptions
 ) => CommanderLendableOffer[];
 
+export function loanMatchesPurpose(
+  loanPurpose: CommanderLoanPurpose,
+  targetPurpose: CommanderLoanPurpose
+): boolean {
+  return loanPurpose === 'all' || loanPurpose === targetPurpose;
+}
+
+export function isCommanderLoanActiveOnDay(
+  loan: CommanderGearLoan,
+  currentDay: number
+): boolean {
+  if (loan.untilDay === null || loan.untilDay === undefined) return true;
+  return Math.max(0, Math.floor(currentDay)) <= Math.max(0, Math.floor(loan.untilDay));
+}
+
 /**
- * CMDR-1d ITEM 3 hook: returns commander fleets that agree to lend GEAR to a base's
- * automatic mission (`patrol` / `pirate` / `mission`).
- * In CMDR-1d this ALWAYS returns `[]` — commander fleets defend raided bases (ITEM 1)
- * but never join automatic base missions yet. CMDR-1d2 fills this hook with loans.
+ * Counts commander GEAR currently flying in active `pilot.autoRuns` for a given loan.
+ */
+export function getFlyingGearForLoan(
+  pilot: Pick<PilotAccount, 'autoRuns'>,
+  loan: CommanderGearLoan
+): number {
+  const runs = pilot.autoRuns;
+  if (!Array.isArray(runs) || runs.length === 0) return 0;
+  let flying = 0;
+  for (const run of runs) {
+    if (run.sectorId !== loan.sectorId) continue;
+    if (!loanMatchesPurpose(loan.purpose, run.kind)) continue;
+    if (loan.missionRef && run.sourceId && run.sourceId !== loan.missionRef) {
+      continue;
+    }
+    if (!Array.isArray(run.fleetGroups)) continue;
+    for (const fg of run.fleetGroups) {
+      if (fg.fleetId === loan.fleetId && fg.kind === 'commander') {
+        flying += Math.max(0, Math.floor(fg.count));
+      }
+    }
+  }
+  return flying;
+}
+
+/**
+ * Checks whether a commander fleet can currently fulfill `loan` at `loan.sectorId`:
+ * - Posted (`at_base` / `capital`) at `loan.sectorId` -> `'posted'`
+ * - Escort (`escort`) ONLY when `getCommanderPosition(pilot) === loan.sectorId` -> `'escort'`
+ *   (pauses automatically while the chỉ huy is at another base!)
+ */
+export function resolveCommanderLoanSource(
+  pilot: PilotAccount,
+  fleet: Fleet,
+  sectorId: string,
+  adminConfig?: Partial<AdminConfig> | null
+): 'posted' | 'escort' | null {
+  if (!isCommanderFleet(fleet)) return null;
+  if (fleet.status === 'escort') {
+    const pos = getCommanderPosition(pilot, adminConfig);
+    return pos === sectorId ? 'escort' : null;
+  }
+  if (
+    (fleet.status === 'at_base' || fleet.status === 'capital') &&
+    fleet.locationId === sectorId
+  ) {
+    return 'posted';
+  }
+  return null;
+}
+
+/**
+ * CMDR-1d2 ITEM 1: Returns commander fleet offers backed ONLY by explicit active
+ * loans in `pilot.cmdrLoans`. Commander fleets never join a base mission without
+ * approval, a loan, or a one-time pick.
+ * Each loan lends at most `min(need, gearMax - alreadyFlyingForLoan, ready)`.
  */
 export function getCommanderLendable(
-  _pilot: PilotAccount,
-  _sectorId: string,
-  _purpose: AutoMissionKind,
-  _need: number,
-  _adminConfig?: Partial<AdminConfig> | null
+  pilot: PilotAccount,
+  sectorId: string,
+  purpose: AutoMissionKind,
+  need: number,
+  adminConfig?: Partial<AdminConfig> | null,
+  opts?: CommanderLendableOptions
 ): CommanderLendableOffer[] {
-  return [];
+  const safeNeed = Math.max(0, Math.floor(need));
+  if (safeNeed <= 0 || !pilot.fleets) return [];
+  const fleetsCfg = sanitizeFleetsConfig(adminConfig?.fleets);
+  if (!fleetsCfg.switchOn) return [];
+  const cmdrCfg = sanitizeCommanderFleetsConfig(fleetsCfg.commander);
+  if (!cmdrCfg.switchOn) return [];
+
+  const loans = pilot.cmdrLoans;
+  if (!Array.isArray(loans) || loans.length === 0) return [];
+
+  const currentDay = Math.max(
+    0,
+    Math.floor(opts?.currentDay ?? pilot.worldClock?.worldDay ?? 0)
+  );
+  const fleetById = new Map<string, Fleet>();
+  for (const f of pilot.fleets.ally) {
+    if (isCommanderFleet(f)) fleetById.set(f.id, f);
+  }
+
+  let remainingNeed = safeNeed;
+  const allocatedByFleet = new Map<string, number>();
+  const offers: CommanderLendableOffer[] = [];
+
+  for (const loan of loans) {
+    if (remainingNeed <= 0) break;
+    if (loan.sectorId !== sectorId) continue;
+    if (!loanMatchesPurpose(loan.purpose, purpose)) continue;
+    if (!isCommanderLoanActiveOnDay(loan, currentDay)) continue;
+    if (loan.missionRef && opts?.sourceId && loan.missionRef !== opts.sourceId) {
+      continue;
+    }
+
+    const fleet = fleetById.get(loan.fleetId);
+    if (!fleet) continue;
+    const source = resolveCommanderLoanSource(pilot, fleet, sectorId, adminConfig);
+    if (!source) continue;
+
+    const alreadyAllocated = allocatedByFleet.get(fleet.id) ?? 0;
+    const ready = Math.max(0, Math.floor(fleet.pool.ready) - alreadyAllocated);
+    if (ready <= 0) continue;
+
+    let loanAllowed: number;
+    if (loan.gearMax === null) {
+      loanAllowed = ready;
+    } else {
+      const flying = getFlyingGearForLoan(pilot, loan);
+      loanAllowed = Math.max(0, Math.floor(loan.gearMax) - flying);
+    }
+
+    const offerCount = Math.min(remainingNeed, loanAllowed, ready);
+    if (offerCount <= 0) continue;
+
+    remainingNeed -= offerCount;
+    allocatedByFleet.set(fleet.id, alreadyAllocated + offerCount);
+    const existing = offers.find((o) => o.fleetId === fleet.id);
+    if (existing) {
+      existing.count += offerCount;
+    } else {
+      offers.push({ fleetId: fleet.id, count: offerCount, source });
+    }
+  }
+
+  return offers;
 }
 
 /**
@@ -326,7 +558,8 @@ export function getTotalAvailableHelperGear(
   faction: 'allied' | 'hostile',
   purpose: AutoMissionKind,
   adminConfig?: Partial<AdminConfig> | null,
-  commanderLendableFn: CommanderLendableProvider = getCommanderLendable
+  commanderLendableFn: CommanderLendableProvider = getCommanderLendable,
+  opts?: CommanderLendableOptions
 ): number {
   if (!pilot.fleets) return 0;
   const fleetsCfg = sanitizeFleetsConfig(adminConfig?.fleets);
@@ -357,7 +590,8 @@ export function getTotalAvailableHelperGear(
       sectorId,
       purpose,
       Number.MAX_SAFE_INTEGER,
-      adminConfig
+      adminConfig,
+      opts
     );
     for (const offer of offers) {
       if (offer && offer.count > 0) {
@@ -381,7 +615,7 @@ export interface LendAutoMissionFleetsResult {
  * Reserves helper fleet GEAR for an automatic base mission in strict priority order:
  * 1) National fleets posted at `sectorId` (`at_base` / `capital`, ready > 0) — nation
  *    decides by itself (no inbox item, no question, only a `fleetLog` line).
- * 2) Commander fleets & escort (via `getCommanderLendable` — empty in CMDR-1d).
+ * 2) Commander fleets & escort (via `getCommanderLendable` backed by explicit `pilot.cmdrLoans`).
  */
 export function lendFleetsForAutoMission(
   pilot: PilotAccount,
@@ -391,7 +625,8 @@ export function lendFleetsForAutoMission(
   need: number,
   currentDay: number,
   adminConfig?: Partial<AdminConfig> | null,
-  commanderLendableFn: CommanderLendableProvider = getCommanderLendable
+  commanderLendableFn: CommanderLendableProvider = getCommanderLendable,
+  opts?: { sourceId?: string; skipCommanderLoans?: boolean }
 ): LendAutoMissionFleetsResult {
   const safeNeed = Math.max(0, Math.floor(need));
   if (safeNeed <= 0 || !pilot.fleets) {
@@ -455,14 +690,15 @@ export function lendFleetsForAutoMission(
     });
   }
 
-  // Step 2: Commander fleets / escort via hook (returns [] in CMDR-1d)
-  if (remainingNeed > 0 && faction === 'allied') {
+  // Step 2: Commander fleets / escort via active loans
+  if (remainingNeed > 0 && faction === 'allied' && !opts?.skipCommanderLoans) {
     const offers = commanderLendableFn(
       pilot,
       sectorId,
       purpose,
       remainingNeed,
-      adminConfig
+      adminConfig,
+      { sourceId: opts?.sourceId, currentDay: safeDay }
     );
     for (const offer of offers) {
       if (remainingNeed <= 0) break;
@@ -1060,4 +1296,1508 @@ export function payAutoClashCommanderReward(
     paidExp: walletRes.cmdrExp,
   };
 }
+
+// ---------------------------------------------------------------------------
+// CMDR-1d2 ITEM 1 — Commander loan CRUD & GEAR allocation views
+// ---------------------------------------------------------------------------
+
+export interface CommanderLoanActionResult {
+  ok: boolean;
+  reason?:
+    | 'not_found'
+    | 'wrong_kind'
+    | 'invalid_sector'
+    | 'invalid_gear'
+    | 'no_loans';
+  pilot: PilotAccount;
+  loan?: CommanderGearLoan;
+  removedCount?: number;
+}
+
+function formatLoanPurposeLabel(
+  purpose: CommanderLoanPurpose,
+  lang: 'vi' | 'en'
+): string {
+  if (lang === 'vi') {
+    switch (purpose) {
+      case 'defend':
+        return 'phòng thủ tập kích';
+      case 'mission':
+        return 'nhiệm vụ căn cứ';
+      case 'pirate':
+        return 'truy quét cướp biển';
+      case 'patrol':
+        return 'tuần tra';
+      case 'all':
+        return 'mọi nhiệm vụ';
+    }
+  }
+  switch (purpose) {
+    case 'defend':
+      return 'raid defense';
+    case 'mission':
+      return 'base mission';
+    case 'pirate':
+      return 'pirate hunt';
+    case 'patrol':
+      return 'patrol';
+    case 'all':
+      return 'all tasks';
+  }
+}
+
+/**
+ * CMDR-1d2 ITEM 1: Creates or updates an explicit commander GEAR lending order
+ * without requiring an inbox request. Commander fleets only; `gear === null` means
+ * as many as the base asks each time. Appends one `fleetLog` line.
+ */
+export function createLoan(
+  pilot: PilotAccount,
+  fleetId: string,
+  sectorId: string,
+  purpose: CommanderLoanPurpose,
+  gear: number | null,
+  opts?: {
+    untilDay?: number | null;
+    missionRef?: string | null;
+    currentDay?: number;
+    adminConfig?: Partial<AdminConfig> | null;
+  }
+): CommanderLoanActionResult {
+  const fleetsCfg = sanitizeFleetsConfig(opts?.adminConfig?.fleets);
+  const fleet = pilot.fleets?.ally?.find((f) => f.id === fleetId);
+  if (!fleet) {
+    return { ok: false, reason: 'not_found', pilot };
+  }
+  if (!isCommanderFleet(fleet)) {
+    return { ok: false, reason: 'wrong_kind', pilot };
+  }
+  const cleanSector = typeof sectorId === 'string' ? sectorId.trim() : '';
+  if (!cleanSector) {
+    return { ok: false, reason: 'invalid_sector', pilot };
+  }
+  let gearMax: number | null = null;
+  if (gear !== null) {
+    if (!Number.isFinite(gear) || Math.floor(gear) < 1) {
+      return { ok: false, reason: 'invalid_gear', pilot };
+    }
+    gearMax = Math.floor(gear);
+  }
+  const untilDay =
+    opts?.untilDay !== undefined &&
+    opts.untilDay !== null &&
+    Number.isFinite(opts.untilDay)
+      ? Math.max(0, Math.floor(opts.untilDay))
+      : null;
+  const missionRef =
+    typeof opts?.missionRef === 'string' && opts.missionRef.trim().length > 0
+      ? opts.missionRef.trim()
+      : undefined;
+
+  const newLoan: CommanderGearLoan = {
+    fleetId,
+    sectorId: cleanSector,
+    purpose,
+    gearMax,
+    untilDay,
+    ...(missionRef !== undefined ? { missionRef } : {}),
+  };
+
+  const prev = Array.isArray(pilot.cmdrLoans) ? [...pilot.cmdrLoans] : [];
+  const existingIdx = prev.findIndex(
+    (l) =>
+      l.fleetId === fleetId &&
+      l.sectorId === cleanSector &&
+      l.purpose === purpose &&
+      (l.missionRef ?? undefined) === missionRef
+  );
+  if (existingIdx >= 0) {
+    prev[existingIdx] = newLoan;
+  } else {
+    prev.push(newLoan);
+  }
+
+  const day = Math.max(
+    0,
+    Math.floor(opts?.currentDay ?? pilot.worldClock?.worldDay ?? 0)
+  );
+  const baseVi = getFleetSectorDisplayName(cleanSector, 'vi');
+  const baseEn = getFleetSectorDisplayName(cleanSector, 'en');
+  const capVi = gearMax === null ? 'theo nhu cầu' : `tối đa ${gearMax} GEAR`;
+  const capEn = gearMax === null ? 'as needed' : `max ${gearMax} GEAR`;
+  const logEntry: FleetLogEntry = {
+    day,
+    faction: 'ally',
+    fleetId,
+    kind: 'order_cmd',
+    params: {
+      fleetName: fleet.name,
+      sectorId: cleanSector,
+      purpose,
+      gearMax: gearMax ?? 'unlimited',
+    },
+    textVi: `Chỉ huy cho ${baseVi} mượn ${fleet.name} (${formatLoanPurposeLabel(purpose, 'vi')}, ${capVi})`,
+    textEn: `Commander lent ${fleet.name} to ${baseEn} (${formatLoanPurposeLabel(purpose, 'en')}, ${capEn})`,
+  };
+
+  return {
+    ok: true,
+    loan: newLoan,
+    pilot: {
+      ...pilot,
+      cmdrLoans: prev,
+      fleetLog: appendFleetLog(pilot.fleetLog, [logEntry], fleetsCfg.fleetLogSize),
+    },
+  };
+}
+
+/**
+ * CMDR-1d2 ITEM 1: Adjusts `gearMax` (`number >= 1` or `null`) on an existing
+ * commander loan. Takes effect from the next job without disturbing running missions.
+ * Appends one `fleetLog` line.
+ */
+export function setLoanGear(
+  pilot: PilotAccount,
+  fleetId: string,
+  sectorId: string,
+  purpose: CommanderLoanPurpose,
+  gear: number | null,
+  opts?: {
+    currentDay?: number;
+    adminConfig?: Partial<AdminConfig> | null;
+  }
+): CommanderLoanActionResult {
+  const fleetsCfg = sanitizeFleetsConfig(opts?.adminConfig?.fleets);
+  const prev = pilot.cmdrLoans;
+  if (!Array.isArray(prev) || prev.length === 0) {
+    return { ok: false, reason: 'no_loans', pilot };
+  }
+  let gearMax: number | null = null;
+  if (gear !== null) {
+    if (!Number.isFinite(gear) || Math.floor(gear) < 1) {
+      return { ok: false, reason: 'invalid_gear', pilot };
+    }
+    gearMax = Math.floor(gear);
+  }
+
+  let matchedLoan: CommanderGearLoan | undefined;
+  const next = prev.map((l) => {
+    if (
+      l.fleetId === fleetId &&
+      l.sectorId === sectorId &&
+      l.purpose === purpose
+    ) {
+      matchedLoan = { ...l, gearMax };
+      return matchedLoan;
+    }
+    return l;
+  });
+
+  if (!matchedLoan) {
+    return { ok: false, reason: 'not_found', pilot };
+  }
+
+  const fleet = pilot.fleets?.ally?.find((f) => f.id === fleetId);
+  const fleetName = fleet?.name ?? fleetId;
+  const day = Math.max(
+    0,
+    Math.floor(opts?.currentDay ?? pilot.worldClock?.worldDay ?? 0)
+  );
+  const baseVi = getFleetSectorDisplayName(sectorId, 'vi');
+  const baseEn = getFleetSectorDisplayName(sectorId, 'en');
+  const capVi = gearMax === null ? 'không giới hạn' : `${gearMax} GEAR`;
+  const capEn = gearMax === null ? 'unlimited' : `${gearMax} GEAR`;
+  const logEntry: FleetLogEntry = {
+    day,
+    faction: 'ally',
+    fleetId,
+    kind: 'order_cmd',
+    params: {
+      fleetName,
+      sectorId,
+      purpose,
+      gearMax: gearMax ?? 'unlimited',
+    },
+    textVi: `Chỉ huy điều chỉnh cho mượn ${fleetName} tại ${baseVi}: ${capVi}`,
+    textEn: `Commander updated ${fleetName} loan at ${baseEn}: ${capEn}`,
+  };
+
+  return {
+    ok: true,
+    loan: matchedLoan,
+    pilot: {
+      ...pilot,
+      cmdrLoans: next,
+      fleetLog: appendFleetLog(pilot.fleetLog, [logEntry], fleetsCfg.fleetLogSize),
+    },
+  };
+}
+
+/**
+ * CMDR-1d2 ITEM 1: Recalls matching commander loan(s) for `(fleetId, sectorId, purpose?)`.
+ * Nothing more is lent; GEAR already in a running mission finish it then return.
+ * Resets the base's `cmdrHelp` mode back to `'ask'`. Appends one `fleetLog` line.
+ */
+export function recallLoan(
+  pilot: PilotAccount,
+  fleetId: string,
+  sectorId: string,
+  purpose?: CommanderLoanPurpose,
+  opts?: {
+    currentDay?: number;
+    adminConfig?: Partial<AdminConfig> | null;
+  }
+): CommanderLoanActionResult {
+  const fleetsCfg = sanitizeFleetsConfig(opts?.adminConfig?.fleets);
+  const prev = Array.isArray(pilot.cmdrLoans) ? pilot.cmdrLoans : [];
+  const remaining = prev.filter(
+    (l) =>
+      !(
+        l.fleetId === fleetId &&
+        l.sectorId === sectorId &&
+        (purpose === undefined || l.purpose === purpose)
+      )
+  );
+  const removedCount = prev.length - remaining.length;
+  const bs = pilot.baseStates?.[sectorId];
+  const needModeReset = bs !== undefined && bs.cmdrHelp !== 'ask';
+
+  if (removedCount === 0 && !needModeReset) {
+    return { ok: false, reason: 'no_loans', pilot, removedCount: 0 };
+  }
+
+  const fleet = pilot.fleets?.ally?.find((f) => f.id === fleetId);
+  const fleetName = fleet?.name ?? fleetId;
+  const day = Math.max(
+    0,
+    Math.floor(opts?.currentDay ?? pilot.worldClock?.worldDay ?? 0)
+  );
+  const baseVi = getFleetSectorDisplayName(sectorId, 'vi');
+  const baseEn = getFleetSectorDisplayName(sectorId, 'en');
+  const logEntry: FleetLogEntry = {
+    day,
+    faction: 'ally',
+    fleetId,
+    kind: 'order_cmd',
+    params: { fleetName, sectorId, removedCount },
+    textVi: `Chỉ huy thu hồi lệnh cho mượn ${fleetName} tại ${baseVi}`,
+    textEn: `Commander recalled ${fleetName} loan at ${baseEn}`,
+  };
+
+  const nextBaseStates =
+    bs !== undefined
+      ? {
+          ...pilot.baseStates,
+          [sectorId]: {
+            ...bs,
+            cmdrHelp: 'ask' as CommanderBaseHelpMode,
+          },
+        }
+      : pilot.baseStates;
+
+  const nextPilot: PilotAccount = {
+    ...pilot,
+    baseStates: nextBaseStates,
+    fleetLog: appendFleetLog(pilot.fleetLog, [logEntry], fleetsCfg.fleetLogSize),
+  };
+  if (remaining.length > 0) {
+    nextPilot.cmdrLoans = remaining;
+  } else {
+    delete nextPilot.cmdrLoans;
+  }
+
+  return { ok: true, removedCount, pilot: nextPilot };
+}
+
+/**
+ * CMDR-1d2 ITEM 1: Recalls ALL commander loans across every base and resets affected
+ * bases (and any `'auto'` base) back to `'ask'`. Running missions finish normally then return.
+ * Appends one `fleetLog` line.
+ */
+export function recallAllLoans(
+  pilot: PilotAccount,
+  opts?: {
+    currentDay?: number;
+    adminConfig?: Partial<AdminConfig> | null;
+  }
+): CommanderLoanActionResult {
+  const fleetsCfg = sanitizeFleetsConfig(opts?.adminConfig?.fleets);
+  const prev = Array.isArray(pilot.cmdrLoans) ? pilot.cmdrLoans : [];
+  const removedCount = prev.length;
+
+  const affectedSectors = new Set<string>(prev.map((l) => l.sectorId));
+  for (const [secId, bs] of Object.entries(pilot.baseStates ?? {})) {
+    if (bs?.cmdrHelp === 'auto') {
+      affectedSectors.add(secId);
+    }
+  }
+
+  if (removedCount === 0 && affectedSectors.size === 0) {
+    return { ok: false, reason: 'no_loans', pilot, removedCount: 0 };
+  }
+
+  let nextBaseStates = pilot.baseStates;
+  if (affectedSectors.size > 0 && pilot.baseStates) {
+    nextBaseStates = { ...pilot.baseStates };
+    for (const secId of affectedSectors) {
+      const bs = nextBaseStates[secId];
+      if (bs) {
+        nextBaseStates[secId] = {
+          ...bs,
+          cmdrHelp: 'ask',
+        };
+      }
+    }
+  }
+
+  const day = Math.max(
+    0,
+    Math.floor(opts?.currentDay ?? pilot.worldClock?.worldDay ?? 0)
+  );
+  const logEntry: FleetLogEntry = {
+    day,
+    faction: 'ally',
+    fleetId: 'cmdr_all',
+    kind: 'order_cmd',
+    params: { removedCount, bases: affectedSectors.size },
+    textVi: `Chỉ huy thu hồi toàn bộ lệnh cho mượn GEAR (${removedCount} lệnh)`,
+    textEn: `Commander recalled all GEAR lending orders (${removedCount} loan(s))`,
+  };
+
+  const nextPilot: PilotAccount = {
+    ...pilot,
+    baseStates: nextBaseStates,
+    fleetLog: appendFleetLog(pilot.fleetLog, [logEntry], fleetsCfg.fleetLogSize),
+  };
+  delete nextPilot.cmdrLoans;
+
+  return { ok: true, removedCount, pilot: nextPilot };
+}
+
+/**
+ * Removes completed one-job loans (`missionRef === completedRef`) or expired loans
+ * (`untilDay !== null && untilDay < currentDay`).
+ */
+export function pruneCompletedCommanderLoans(
+  pilot: PilotAccount,
+  completedRef?: string | null,
+  currentDay?: number
+): PilotAccount {
+  const prev = pilot.cmdrLoans;
+  if (!Array.isArray(prev) || prev.length === 0) return pilot;
+  const safeDay =
+    currentDay !== undefined ? Math.max(0, Math.floor(currentDay)) : null;
+  const next = prev.filter((l) => {
+    if (completedRef && l.missionRef && l.missionRef === completedRef) {
+      return false;
+    }
+    if (safeDay !== null && l.untilDay !== null && l.untilDay < safeDay) {
+      return false;
+    }
+    return true;
+  });
+  if (next.length === prev.length) return pilot;
+  const out: PilotAccount = { ...pilot };
+  if (next.length > 0) out.cmdrLoans = next;
+  else delete out.cmdrLoans;
+  return out;
+}
+
+export interface FleetLentWhereEntry {
+  sectorId: string;
+  count: number;
+  purpose: AutoMissionKind;
+}
+
+export interface CommanderFleetAllocationRow {
+  fleetId: string;
+  fleetName: string;
+  /** Exact sum: free + lentNow + repairing + inBattle. */
+  total: number;
+  /** Current ready pool count (not flying in auto missions). */
+  ready: number;
+  escort: boolean;
+  /** Posted base sectorId when status === 'at_base', else null. */
+  posted: string | null;
+  waiting: boolean;
+  moving: boolean;
+  /** Active loan maximum for this fleet: 0 = no loans, null = unlimited, number = sum of finite loan caps. */
+  lentMax: number | null;
+  /** GEAR currently flying in active auto missions. */
+  lentNow: number;
+  /** Breakdown of where `lentNow` GEAR are flying. */
+  lentWhere: FleetLentWhereEntry[];
+  /** GEAR currently repairing or pilots resting. */
+  repairing: number;
+  /** GEAR currently locked in an active manual battle (`status === 'in_battle'`). */
+  inBattle: number;
+  /** GEAR currently ready and not flying or in battle (`free + lentNow + repairing + inBattle === total`). */
+  free: number;
+  /** Ready GEAR not lent (excluding active loan commitments), not flying, not moving, not in battle. */
+  unlentFree: number;
+}
+
+export interface CommanderAllocationTotals {
+  total: number;
+  /** Ready commander GEAR not lent, flying, moving, or in battle (national fleets excluded). */
+  left: number;
+  withCommanderFleets: number;
+  withCommanderGear: number;
+  waitingFleets: number;
+  waitingGear: number;
+}
+
+export interface BaseCommanderAllocationRow {
+  sectorId: string;
+  postedGear: number;
+  lentMax: number | null;
+  lentNow: number;
+}
+
+export interface GearAllocationView {
+  fleets: CommanderFleetAllocationRow[];
+  totals: CommanderAllocationTotals;
+  byBase: BaseCommanderAllocationRow[];
+}
+
+/**
+ * CMDR-1d2 ITEM 1: Computes the commander GEAR allocation breakdown across every
+ * commander fleet (excluding national fleets), commander totals, and per-base summaries.
+ * Invariant per fleet: `free + lentNow + repairing + inBattle === total`.
+ */
+export function getGearAllocationView(
+  pilot: PilotAccount,
+  adminConfig?: Partial<AdminConfig> | null
+): GearAllocationView {
+  const allyFleets = pilot.fleets?.ally ?? [];
+  const cmdrFleets = allyFleets.filter((f) => isCommanderFleet(f));
+  const currentDay = Math.max(0, Math.floor(pilot.worldClock?.worldDay ?? 0));
+  const loans = Array.isArray(pilot.cmdrLoans) ? pilot.cmdrLoans : [];
+  const runs = Array.isArray(pilot.autoRuns) ? pilot.autoRuns : [];
+
+  // Map currently flying commander GEAR by fleetId & sectorId
+  const flyingByFleet = new Map<string, FleetLentWhereEntry[]>();
+  const flyingBySector = new Map<string, number>();
+  for (const run of runs) {
+    if (!Array.isArray(run.fleetGroups)) continue;
+    for (const fg of run.fleetGroups) {
+      if (fg.kind !== 'commander' || fg.count <= 0) continue;
+      const count = Math.floor(fg.count);
+      const list = flyingByFleet.get(fg.fleetId) ?? [];
+      list.push({ sectorId: run.sectorId, count, purpose: run.kind });
+      flyingByFleet.set(fg.fleetId, list);
+      flyingBySector.set(
+        run.sectorId,
+        (flyingBySector.get(run.sectorId) ?? 0) + count
+      );
+    }
+  }
+
+  const fleetRows: CommanderFleetAllocationRow[] = [];
+  const baseMap = new Map<
+    string,
+    { postedGear: number; lentMax: number | null; hasLoan: boolean; lentNow: number }
+  >();
+  const ensureBase = (secId: string) => {
+    let row = baseMap.get(secId);
+    if (!row) {
+      row = { postedGear: 0, lentMax: 0, hasLoan: false, lentNow: 0 };
+      baseMap.set(secId, row);
+    }
+    return row;
+  };
+
+  let totalAll = 0;
+  let leftAll = 0;
+  let withCommanderFleets = 0;
+  let withCommanderGear = 0;
+  let waitingFleets = 0;
+  let waitingGear = 0;
+
+  for (const fleet of cmdrFleets) {
+    const readyPool = Math.max(0, Math.floor(fleet.pool.ready));
+    const repairing = Math.max(
+      Array.isArray(fleet.pool.damagedUntil) ? fleet.pool.damagedUntil.length : 0,
+      Array.isArray(fleet.pool.restUntil) ? fleet.pool.restUntil.length : 0
+    );
+    const lentWhere = flyingByFleet.get(fleet.id) ?? [];
+    const lentNow = lentWhere.reduce((sum, e) => sum + e.count, 0);
+    const inBattle = fleet.status === 'in_battle' ? readyPool : 0;
+    const free = fleet.status === 'in_battle' ? 0 : readyPool;
+    const total = free + lentNow + repairing + inBattle;
+
+    const isEscort =
+      fleet.status === 'escort' ||
+      (fleet.status === 'in_battle' && fleet.preBattleStatus === 'escort');
+    const isWaiting = fleet.status === 'capital';
+    const isMoving = fleet.status === 'moving' || fleet.status === 'joining';
+    const postedSector = fleet.status === 'at_base' ? fleet.locationId : null;
+
+    // Active loans for this fleet (excluding paused escort loans while chỉ huy is elsewhere)
+    let hasActiveLoan = false;
+    let fleetLentMax: number | null = 0;
+    let remainingLoanCommitment = 0;
+    let hasUnlimitedLoan = false;
+
+    for (const loan of loans) {
+      if (loan.fleetId !== fleet.id) continue;
+      if (!isCommanderLoanActiveOnDay(loan, currentDay)) continue;
+      const source = resolveCommanderLoanSource(
+        pilot,
+        fleet,
+        loan.sectorId,
+        adminConfig
+      );
+      if (!source) continue;
+
+      hasActiveLoan = true;
+      const bRow = ensureBase(loan.sectorId);
+      bRow.hasLoan = true;
+      if (loan.gearMax === null) {
+        fleetLentMax = null;
+        hasUnlimitedLoan = true;
+        bRow.lentMax = null;
+      } else {
+        const cap = Math.max(0, Math.floor(loan.gearMax));
+        if (fleetLentMax !== null) fleetLentMax += cap;
+        if (bRow.lentMax !== null) bRow.lentMax += cap;
+        const flyingForLoan = getFlyingGearForLoan(pilot, loan);
+        remainingLoanCommitment += Math.max(0, cap - flyingForLoan);
+      }
+    }
+
+    const effectiveLentMax: number | null = hasActiveLoan ? fleetLentMax : 0;
+    const unlentFree =
+      isMoving || inBattle > 0
+        ? 0
+        : hasUnlimitedLoan
+          ? 0
+          : Math.max(0, free - remainingLoanCommitment);
+
+    fleetRows.push({
+      fleetId: fleet.id,
+      fleetName: fleet.name,
+      total,
+      ready: readyPool,
+      escort: isEscort,
+      posted: postedSector,
+      waiting: isWaiting,
+      moving: isMoving,
+      lentMax: effectiveLentMax,
+      lentNow,
+      lentWhere,
+      repairing,
+      inBattle,
+      free,
+      unlentFree,
+    });
+
+    totalAll += total;
+    leftAll += unlentFree;
+    if (isEscort) {
+      withCommanderFleets += 1;
+      withCommanderGear += unlentFree;
+    }
+    if (isWaiting) {
+      waitingFleets += 1;
+      waitingGear += unlentFree;
+    }
+    if (postedSector) {
+      const bRow = ensureBase(postedSector);
+      bRow.postedGear += total;
+    }
+  }
+
+  for (const [secId, flyingCount] of flyingBySector.entries()) {
+    const bRow = ensureBase(secId);
+    bRow.lentNow += flyingCount;
+  }
+
+  const byBase: BaseCommanderAllocationRow[] = Array.from(baseMap.entries()).map(
+    ([sectorId, row]) => ({
+      sectorId,
+      postedGear: row.postedGear,
+      lentMax: row.hasLoan ? row.lentMax : 0,
+      lentNow: row.lentNow,
+    })
+  );
+
+  return {
+    fleets: fleetRows,
+    totals: {
+      total: totalAll,
+      left: leftAll,
+      withCommanderFleets,
+      withCommanderGear,
+      waitingFleets,
+      waitingGear,
+    },
+    byBase,
+  };
+}
+
+export interface LoanPreviewSnapshot {
+  fleetFree: number;
+  allCommanderLeft: number;
+  withCommanderGear: number;
+  waitingGear: number;
+}
+
+export interface PreviewLoanResult {
+  fleetId: string;
+  sectorId: string;
+  requested: number | null;
+  effectiveDelta: number;
+  before: LoanPreviewSnapshot;
+  after: LoanPreviewSnapshot;
+}
+
+/**
+ * CMDR-1d2 ITEM 1: Previews the free commander GEAR counts before and after lending
+ * `n` (`null` = all remaining free GEAR of the fleet) from `fleetId` to `sectorId`.
+ */
+export function previewLoan(
+  pilot: PilotAccount,
+  fleetId: string,
+  sectorId: string,
+  n: number | null,
+  adminConfig?: Partial<AdminConfig> | null
+): PreviewLoanResult {
+  const view = getGearAllocationView(pilot, adminConfig);
+  const row = view.fleets.find((f) => f.fleetId === fleetId);
+  const before: LoanPreviewSnapshot = {
+    fleetFree: row?.unlentFree ?? 0,
+    allCommanderLeft: view.totals.left,
+    withCommanderGear: view.totals.withCommanderGear,
+    waitingGear: view.totals.waitingGear,
+  };
+
+  let effectiveDelta = 0;
+  if (row && !row.moving && row.inBattle === 0) {
+    if (n === null) {
+      effectiveDelta = before.fleetFree;
+    } else if (Number.isFinite(n) && n > 0) {
+      effectiveDelta = Math.max(0, Math.min(before.fleetFree, Math.floor(n)));
+    }
+  }
+
+  const after: LoanPreviewSnapshot = {
+    fleetFree: Math.max(0, before.fleetFree - effectiveDelta),
+    allCommanderLeft: Math.max(0, before.allCommanderLeft - effectiveDelta),
+    withCommanderGear: row?.escort
+      ? Math.max(0, before.withCommanderGear - effectiveDelta)
+      : before.withCommanderGear,
+    waitingGear: row?.waiting
+      ? Math.max(0, before.waitingGear - effectiveDelta)
+      : before.waitingGear,
+  };
+
+  return {
+    fleetId,
+    sectorId,
+    requested: n,
+    effectiveDelta,
+    before,
+    after,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// CMDR-1d2 ITEM 3 — One-time pick options & reservation for a base job
+// ---------------------------------------------------------------------------
+
+export interface CommanderPickOptions {
+  max: number;
+  posted: number;
+  escort: number;
+}
+
+/**
+ * CMDR-1d2 ITEM 3: Returns how many commander GEAR the chỉ huy may pick for a
+ * one-time base job at `sectorId`:
+ * - `posted`: commander fleets posted at `sectorId` (`status === 'at_base'`)
+ * - `escort`: escort fleets ONLY when `getCommanderPosition(pilot)` is `sectorId`
+ * Far fleets and waiting (`capital`) fleets are excluded.
+ */
+export function getCommanderPickOptions(
+  pilot: PilotAccount,
+  sectorId: string,
+  adminConfig?: Partial<AdminConfig> | null
+): CommanderPickOptions {
+  if (!pilot.fleets || !sectorId) return { max: 0, posted: 0, escort: 0 };
+  const fleetsCfg = sanitizeFleetsConfig(adminConfig?.fleets);
+  if (!fleetsCfg.switchOn) return { max: 0, posted: 0, escort: 0 };
+  const cmdrCfg = sanitizeCommanderFleetsConfig(fleetsCfg.commander);
+  if (!cmdrCfg.switchOn) return { max: 0, posted: 0, escort: 0 };
+
+  let posted = 0;
+  for (const f of pilot.fleets.ally) {
+    if (!isCommanderFleet(f)) continue;
+    if (f.status === 'at_base' && f.locationId === sectorId) {
+      posted += Math.max(0, Math.floor(f.pool.ready));
+    }
+  }
+
+  let escort = 0;
+  if (getCommanderPosition(pilot, adminConfig) === sectorId) {
+    for (const f of getEscortFleetsForBattle(pilot)) {
+      if (f.status === 'escort') {
+        escort += Math.max(0, Math.floor(f.pool.ready));
+      }
+    }
+  }
+
+  return { max: posted + escort, posted, escort };
+}
+
+/**
+ * CMDR-1d2 ITEM 3: Reserves up to `min(pickCount, getCommanderPickOptions.max)`
+ * commander GEAR for a single auto-mission run at `sectorId` (posted fleets first,
+ * then escort fleets in priority order when the chỉ huy is at `sectorId`).
+ */
+export function reserveCommanderPickForAutoMission(
+  pilot: PilotAccount,
+  sectorId: string,
+  pickCount: number,
+  purpose: AutoMissionKind,
+  currentDay: number,
+  adminConfig?: Partial<AdminConfig> | null
+): { pilot: PilotAccount; fleetGroups: AutoMissionFleetGroup[]; picked: number } {
+  const want = Math.max(0, Math.floor(pickCount));
+  if (want <= 0 || !pilot.fleets) {
+    return { pilot, fleetGroups: [], picked: 0 };
+  }
+  const opts = getCommanderPickOptions(pilot, sectorId, adminConfig);
+  let remaining = Math.min(want, opts.max);
+  if (remaining <= 0) {
+    return { pilot, fleetGroups: [], picked: 0 };
+  }
+
+  const fleetsCfg = sanitizeFleetsConfig(adminConfig?.fleets);
+  const safeDay = Math.max(0, Math.floor(currentDay));
+  const baseVi = getFleetSectorDisplayName(sectorId, 'vi');
+  const baseEn = getFleetSectorDisplayName(sectorId, 'en');
+
+  const candidates: Fleet[] = [];
+  for (const f of pilot.fleets.ally) {
+    if (isCommanderFleet(f) && f.status === 'at_base' && f.locationId === sectorId) {
+      candidates.push(f);
+    }
+  }
+  if (getCommanderPosition(pilot, adminConfig) === sectorId) {
+    for (const f of getEscortFleetsForBattle(pilot)) {
+      if (f.status === 'escort') candidates.push(f);
+    }
+  }
+
+  const takenById = new Map<string, number>();
+  const fleetGroups: AutoMissionFleetGroup[] = [];
+  const logs: FleetLogEntry[] = [];
+  let picked = 0;
+
+  for (const fleet of candidates) {
+    if (remaining <= 0) break;
+    const ready = Math.max(0, Math.floor(fleet.pool.ready));
+    const take = Math.min(remaining, ready);
+    if (take <= 0) continue;
+    remaining -= take;
+    picked += take;
+    takenById.set(fleet.id, (takenById.get(fleet.id) ?? 0) + take);
+    fleetGroups.push({ fleetId: fleet.id, count: take, kind: 'commander' });
+    logs.push({
+      day: safeDay,
+      faction: 'ally',
+      fleetId: fleet.id,
+      kind: 'battle',
+      params: {
+        fleetName: fleet.name,
+        sectorId,
+        purpose,
+        lent: take,
+        oneTimePick: true,
+      },
+      textVi: `Chỉ huy cử ${take} GEAR từ ${fleet.name} tham gia ${formatLoanPurposeLabel(purpose, 'vi')} tại ${baseVi}`,
+      textEn: `Commander sent ${take} GEAR from ${fleet.name} for ${formatLoanPurposeLabel(purpose, 'en')} at ${baseEn}`,
+    });
+  }
+
+  if (picked <= 0) {
+    return { pilot, fleetGroups: [], picked: 0 };
+  }
+
+  const nextAlly = pilot.fleets.ally.map((f) => {
+    const take = takenById.get(f.id) ?? 0;
+    if (take <= 0) return f;
+    return {
+      ...f,
+      pool: {
+        ...f.pool,
+        ready: Math.max(0, Math.floor(f.pool.ready) - take),
+      },
+    };
+  });
+
+  return {
+    pilot: {
+      ...pilot,
+      fleets: {
+        ...pilot.fleets,
+        ally: nextAlly,
+      },
+      fleetLog: appendFleetLog(pilot.fleetLog, logs, fleetsCfg.fleetLogSize),
+    },
+    fleetGroups,
+    picked,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// CMDR-1d2 ITEM 2 — Base help requests ('cmdr_help' inbox item & handler)
+// ---------------------------------------------------------------------------
+
+function estimateBaseCommittedGearForCheck(
+  pilot: PilotAccount,
+  sectorId: string,
+  column: ForceCommitColumnId,
+  adminConfig?: Partial<AdminConfig> | null
+): number {
+  const life = pilot.baseStates?.[sectorId]?.life;
+  if (!life) return 0;
+  const fcCfg = sanitizeForceCommitConfig(adminConfig?.forceCommit);
+  const pools: Array<{
+    group: 'garrison' | 'local' | 'orbital' | 'patrol';
+    ready: number;
+  }> = [
+    { group: 'garrison', ready: Math.max(0, Math.floor(life.garrison?.ready ?? 0)) },
+    { group: 'local', ready: Math.max(0, Math.floor(life.localSquad?.ready ?? 0)) },
+    { group: 'orbital', ready: Math.max(0, Math.floor(life.support?.ready ?? 0)) },
+    { group: 'patrol', ready: Math.max(0, Math.floor(life.patrolSquad?.ready ?? 0)) },
+  ];
+  let total = 0;
+  for (const p of pools) {
+    if (p.ready <= 0) continue;
+    const { pct } = getEffectiveForceCommitPct(
+      pilot,
+      sectorId,
+      p.group,
+      column,
+      fcCfg
+    );
+    if (pct <= 0) continue;
+    total += Math.min(p.ready, Math.ceil((p.ready * pct) / 100));
+  }
+  return total;
+}
+
+function getPostedNationalHelperGearForCheck(
+  pilot: PilotAccount,
+  sectorId: string,
+  column: 'defend' | 'patrol' | 'pirate',
+  adminConfig?: Partial<AdminConfig> | null
+): number {
+  if (!pilot.fleets) return 0;
+  const fleetsCfg = sanitizeFleetsConfig(adminConfig?.fleets);
+  if (!fleetsCfg.switchOn) return 0;
+  const supportCfg = sanitizeFleetSupportConfig(fleetsCfg.support);
+  const bs = pilot.baseStates?.[sectorId];
+  const eligible = getEligibleFleetsForSector(pilot, 'ally', sectorId, fleetsCfg);
+  let total = 0;
+  for (const f of eligible) {
+    if (isCommanderFleet(f)) continue;
+    const ready = Math.max(0, Math.floor(f.pool.ready));
+    if (ready <= 0) continue;
+    if (column === 'defend') {
+      const pct = Math.max(
+        0,
+        Math.min(100, Number(f.missionPct?.defend ?? DEFAULT_FLEET_MISSION_PCT.defend) || 0)
+      );
+      if (pct > 0) total += Math.min(ready, Math.ceil((ready * pct) / 100));
+    } else {
+      const cap = resolveFleetHelpMaxGear(f, bs, supportCfg);
+      total += cap === null ? ready : Math.min(ready, cap);
+    }
+  }
+  return total;
+}
+
+function pickLocalCommanderHelper(
+  pilot: PilotAccount,
+  sectorId: string,
+  adminConfig?: Partial<AdminConfig> | null
+): Fleet | null {
+  if (!pilot.fleets) return null;
+  const candidates: Fleet[] = [];
+  for (const f of pilot.fleets.ally) {
+    if (!isCommanderFleet(f)) continue;
+    if (Math.max(0, Math.floor(f.pool.ready)) <= 0) continue;
+    if (
+      (f.status === 'at_base' || f.status === 'capital') &&
+      f.locationId === sectorId
+    ) {
+      candidates.push(f);
+    }
+  }
+  if (getCommanderPosition(pilot, adminConfig) === sectorId) {
+    for (const f of getEscortFleetsForBattle(pilot)) {
+      if (f.status === 'escort' && Math.max(0, Math.floor(f.pool.ready)) > 0) {
+        candidates.push(f);
+      }
+    }
+  }
+  if (candidates.length === 0) return null;
+  candidates.sort((a, b) => Math.floor(b.pool.ready) - Math.floor(a.pool.ready));
+  return candidates[0];
+}
+
+function pickDefendCommanderHelper(
+  pilot: PilotAccount,
+  sectorId: string,
+  currentDay: number,
+  raidDeadlineDay: number,
+  adminConfig?: Partial<AdminConfig> | null
+): Fleet | null {
+  const local = pickLocalCommanderHelper(pilot, sectorId, adminConfig);
+  if (local) return local;
+  if (!pilot.fleets) return null;
+  const maxTravelDays = Math.max(0, raidDeadlineDay - currentDay);
+  const candidates: Array<{ fleet: Fleet; days: number }> = [];
+  for (const f of pilot.fleets.ally) {
+    if (!isCommanderFleet(f)) continue;
+    if (f.status !== 'at_base' && f.status !== 'capital') continue;
+    if (Math.max(0, Math.floor(f.pool.ready)) <= 0) continue;
+    const route = computeRoute(
+      pilot,
+      'ally',
+      f.locationId,
+      sectorId,
+      f,
+      adminConfig
+    );
+    if (!route) continue;
+    if (route.totalDays <= maxTravelDays) {
+      candidates.push({ fleet: f, days: route.totalDays });
+    }
+  }
+  if (candidates.length === 0) return null;
+  candidates.sort(
+    (a, b) =>
+      a.days - b.days || Math.floor(b.fleet.pool.ready) - Math.floor(a.fleet.pool.ready)
+  );
+  return candidates[0].fleet;
+}
+
+function estimateMissionEnemyCountForCheck(
+  sectorId: string,
+  adminConfig?: Partial<AdminConfig> | null
+): number {
+  const sector = getSectorById(sectorId);
+  const range = adminConfig?.sectorSizeRanges?.[sectorId] ?? sector?.sizeRange;
+  if (range) {
+    if (typeof range.fixed === 'number' && Number.isFinite(range.fixed) && range.fixed >= 1) {
+      return Math.max(1, Math.floor(range.fixed));
+    }
+    if (range.wide && Array.isArray(range.wide.enemies) && range.wide.enemies.length >= 2) {
+      const [lo, hi] = range.wide.enemies;
+      if (Number.isFinite(lo) && Number.isFinite(hi)) {
+        return Math.max(1, Math.round((lo + hi) / 2));
+      }
+    }
+    if (range.weights && typeof range.weights === 'object') {
+      let wSum = 0;
+      let valSum = 0;
+      for (const [k, w] of Object.entries(range.weights)) {
+        const size = Number(k);
+        const weight = Number(w);
+        if (Number.isFinite(size) && size >= 1 && Number.isFinite(weight) && weight > 0) {
+          wSum += weight;
+          valSum += size * weight;
+        }
+      }
+      if (wSum > 0) {
+        return Math.max(1, Math.round(valSum / wSum));
+      }
+    }
+  }
+  return Math.max(1, Math.floor(sector?.squadSize ?? 4));
+}
+
+export interface CheckCommanderHelpRequestsResult {
+  pilot: PilotAccount;
+  createdIds: string[];
+}
+
+/**
+ * CMDR-1d2 ITEM 2: Scans allied bases in `'ask'` mode for jobs short of GEAR after
+ * national fleets posted there:
+ * 1) Announced enemy raid (`purpose: 'defend'`, deadline = raid day)
+ * 2) Expiring base combat mission (`purpose: 'mission'`, deadline = min(expiresDay, day + helpDeadlineDays))
+ * 3) Active pirate incident (`purpose: 'pirate'`)
+ * Routine patrol NEVER asks. At most one open `'cmdr_help'` item per base; after
+ * reject or expiry the base waits `helpRetryDays` (default 30) before asking again.
+ */
+export function checkCommanderHelpRequestsForDay(
+  pilot: PilotAccount,
+  currentDay: number,
+  adminConfig?: Partial<AdminConfig> | null
+): CheckCommanderHelpRequestsResult {
+  if (!pilot.fleets || !Array.isArray(pilot.fleets.ally)) {
+    return { pilot, createdIds: [] };
+  }
+  const fleetsCfg = sanitizeFleetsConfig(adminConfig?.fleets);
+  if (!fleetsCfg.switchOn) return { pilot, createdIds: [] };
+  const cmdrCfg = sanitizeCommanderFleetsConfig(fleetsCfg.commander);
+  if (!cmdrCfg.switchOn) return { pilot, createdIds: [] };
+
+  const hasAnyCmdrFleet = pilot.fleets.ally.some(
+    (f) => isCommanderFleet(f) && Math.max(0, Math.floor(f.pool.ready)) > 0
+  );
+  if (!hasAnyCmdrFleet) return { pilot, createdIds: [] };
+
+  const safeDay = Math.max(0, Math.floor(currentDay));
+  const helpDeadlineDays = Math.max(1, Math.floor(cmdrCfg.helpDeadlineDays ?? 3));
+  const helpRetryDays = Math.max(0, Math.floor(cmdrCfg.helpRetryDays ?? 30));
+  const defaultHelpMode = sanitizeCommanderBaseHelpMode(cmdrCfg.helpMode, 'ask');
+  const baseLifeCfg = sanitizeBaseLifeConfig(adminConfig?.baseLife);
+  const daysPerMonth = Math.max(1, Math.floor(adminConfig?.worldTime?.daysPerMonth ?? 30));
+  const activeRunSources = new Set(
+    (pilot.autoRuns ?? []).map((r) => r.sourceId).filter((id): id is string => Boolean(id))
+  );
+
+  let workingPilot = pilot;
+  const createdIds: string[] = [];
+
+  for (const node of getMapNodes()) {
+    const sectorId = node.id;
+    const bs = workingPilot.baseStates?.[sectorId];
+    if (!bs || !bs.life) continue;
+    if (getSectorFaction(workingPilot, sectorId) !== 'allied') continue;
+
+    const mode: CommanderBaseHelpMode = bs.cmdrHelp ?? defaultHelpMode;
+    if (mode !== 'ask') continue;
+
+    // At most one open cmdr_help item per base
+    const inboxItems = workingPilot.nationInbox?.items ?? [];
+    if (
+      inboxItems.some(
+        (it) =>
+          it.kind === 'cmdr_help' &&
+          it.status === 'open' &&
+          it.sectorId === sectorId
+      )
+    ) {
+      continue;
+    }
+
+    // Cooldown after reject or expiry (helpRetryDays = 30)
+    if (
+      typeof bs.cmdrHelpRetryAfterDay === 'number' &&
+      safeDay < bs.cmdrHelpRetryAfterDay
+    ) {
+      continue;
+    }
+    const blockedByHistory = inboxItems.some(
+      (it) =>
+        it.kind === 'cmdr_help' &&
+        it.sectorId === sectorId &&
+        (it.status === 'rejected' || it.status === 'expired') &&
+        typeof it.resolvedDay === 'number' &&
+        safeDay < it.resolvedDay + helpRetryDays
+    );
+    if (blockedByHistory) continue;
+
+    let request: {
+      purpose: 'defend' | 'mission' | 'pirate';
+      missionRef: string;
+      helper: Fleet;
+      gear: number;
+      baseGear: number;
+      enemyCount: number;
+      deadlineDay: number;
+      jobStartDay: number;
+    } | null = null;
+
+    // 1) Announced enemy raid ('defend')
+    if (
+      bs.underAttack &&
+      typeof bs.raidDeadlineDay === 'number' &&
+      bs.raidDeadlineDay > safeDay
+    ) {
+      const baseGear = estimateBaseCommittedGearForCheck(
+        workingPilot,
+        sectorId,
+        'defend',
+        adminConfig
+      );
+      const nationalGear = getPostedNationalHelperGearForCheck(
+        workingPilot,
+        sectorId,
+        'defend',
+        adminConfig
+      );
+      const existingPlan = planAutoClashFleetSupport(
+        workingPilot,
+        'ally',
+        sectorId,
+        'defend',
+        adminConfig
+      );
+      const attackerState = bs.attackFromSectorId
+        ? workingPilot.baseStates?.[bs.attackFromSectorId]
+        : undefined;
+      const enemyBaseGear = attackerState?.life
+        ? Math.max(
+            1,
+            Math.floor(attackerState.life.garrison?.ready ?? 0) +
+              Math.floor(attackerState.life.localSquad?.ready ?? 0) +
+              Math.floor(attackerState.life.support?.ready ?? 0)
+          )
+        : 10;
+      const enemyFleetGear = bs.attackFromSectorId
+        ? planAutoClashFleetSupport(
+            workingPilot,
+            'enemy',
+            bs.attackFromSectorId,
+            'assault',
+            adminConfig
+          ).totalGearSent
+        : 0;
+      const enemyCount = Math.max(1, enemyBaseGear + enemyFleetGear);
+      const covered = baseGear + nationalGear + existingPlan.cmdrGearSent;
+      const need = Math.max(0, enemyCount - covered);
+      if (need > 0) {
+        const helper = pickDefendCommanderHelper(
+          workingPilot,
+          sectorId,
+          safeDay,
+          bs.raidDeadlineDay,
+          adminConfig
+        );
+        if (helper) {
+          const ready = Math.max(0, Math.floor(helper.pool.ready));
+          const gear = Math.min(need, ready);
+          if (gear > 0) {
+            request = {
+              purpose: 'defend',
+              missionRef: `raid:${sectorId}:${bs.raidDeadlineDay}`,
+              helper,
+              gear,
+              baseGear,
+              enemyCount,
+              deadlineDay: bs.raidDeadlineDay,
+              jobStartDay: bs.raidDeadlineDay,
+            };
+          }
+        }
+      }
+    }
+
+    // 2) Expiring base combat mission ('mission')
+    if (!request && Array.isArray(bs.life.missions) && bs.life.missions.length > 0) {
+      const baseGear = estimateBaseCommittedGearForCheck(
+        workingPilot,
+        sectorId,
+        'patrol',
+        adminConfig
+      );
+      const nationalGear = getPostedNationalHelperGearForCheck(
+        workingPilot,
+        sectorId,
+        'patrol',
+        adminConfig
+      );
+      const enemyCount = estimateMissionEnemyCountForCheck(sectorId, adminConfig);
+      for (const m of bs.life.missions) {
+        if (!m || m.kind === 'trinh_sat') continue;
+        if (m.expiresDay <= safeDay) continue;
+        if (activeRunSources.has(m.id)) continue;
+        const alreadyLoaned = getCommanderLendable(
+          workingPilot,
+          sectorId,
+          'mission',
+          Number.MAX_SAFE_INTEGER,
+          adminConfig,
+          { sourceId: m.id, currentDay: safeDay }
+        ).reduce((sum, o) => sum + o.count, 0);
+        const need = Math.max(0, enemyCount - (baseGear + nationalGear + alreadyLoaned));
+        if (need <= 0) continue;
+        const helper = pickLocalCommanderHelper(workingPilot, sectorId, adminConfig);
+        if (!helper) continue;
+        const ready = Math.max(0, Math.floor(helper.pool.ready));
+        const gear = Math.min(need, ready);
+        if (gear <= 0) continue;
+        const deadlineDay = Math.max(
+          safeDay,
+          Math.min(m.expiresDay, safeDay + helpDeadlineDays)
+        );
+        request = {
+          purpose: 'mission',
+          missionRef: m.id,
+          helper,
+          gear,
+          baseGear,
+          enemyCount,
+          deadlineDay,
+          jobStartDay: m.expiresDay,
+        };
+        break;
+      }
+    }
+
+    // 3) Active pirate incident ('pirate')
+    if (
+      !request &&
+      Array.isArray(workingPilot.pirateIncidents) &&
+      workingPilot.pirateIncidents.length > 0
+    ) {
+      const baseGear = estimateBaseCommittedGearForCheck(
+        workingPilot,
+        sectorId,
+        'pirate',
+        adminConfig
+      );
+      const nationalGear = getPostedNationalHelperGearForCheck(
+        workingPilot,
+        sectorId,
+        'pirate',
+        adminConfig
+      );
+      for (const inc of workingPilot.pirateIncidents) {
+        if (!inc || inc.nodeId !== sectorId) continue;
+        if (activeRunSources.has(inc.id)) continue;
+        const enemyCount = Math.max(1, Math.floor(inc.size || 4));
+        const alreadyLoaned = getCommanderLendable(
+          workingPilot,
+          sectorId,
+          'pirate',
+          Number.MAX_SAFE_INTEGER,
+          adminConfig,
+          { sourceId: inc.id, currentDay: safeDay }
+        ).reduce((sum, o) => sum + o.count, 0);
+        const need = Math.max(0, enemyCount - (baseGear + nationalGear + alreadyLoaned));
+        if (need <= 0) continue;
+        const helper = pickLocalCommanderHelper(workingPilot, sectorId, adminConfig);
+        if (!helper) continue;
+        const ready = Math.max(0, Math.floor(helper.pool.ready));
+        const gear = Math.min(need, ready);
+        if (gear <= 0) continue;
+        const approxExpiryDay = Math.max(
+          safeDay + 1,
+          Math.floor(inc.expiresMonth * daysPerMonth)
+        );
+        const deadlineDay = Math.max(
+          safeDay,
+          Math.min(approxExpiryDay, safeDay + helpDeadlineDays)
+        );
+        request = {
+          purpose: 'pirate',
+          missionRef: inc.id,
+          helper,
+          gear,
+          baseGear,
+          enemyCount,
+          deadlineDay,
+          jobStartDay: approxExpiryDay,
+        };
+        break;
+      }
+    }
+
+    if (!request) continue;
+
+    const baseVi = getFleetSectorDisplayName(sectorId, 'vi');
+    const baseEn = getFleetSectorDisplayName(sectorId, 'en');
+    const purposeVi = formatLoanPurposeLabel(request.purpose, 'vi');
+    const purposeEn = formatLoanPurposeLabel(request.purpose, 'en');
+    const titleVi = `${baseVi} xin chỉ huy mượn ${request.gear} GEAR (${purposeVi})`;
+    const titleEn = `${baseEn} asks commander for ${request.gear} GEAR (${purposeEn})`;
+    const textVi = `${baseVi} thiếu quân cho ${purposeVi} (phe ta tại căn cứ ${request.baseGear}, địch ~${request.enemyCount}). Đề nghị mượn ${request.gear} GEAR từ ${request.helper.name}.`;
+    const textEn = `${baseEn} is short on GEAR for ${purposeEn} (base ${request.baseGear}, enemy ~${request.enemyCount}). Requesting ${request.gear} GEAR from ${request.helper.name}.`;
+
+    const created = createInboxItem(
+      workingPilot,
+      {
+        kind: 'cmdr_help',
+        action: 'cmdr_help',
+        sectorId,
+        amount: request.gear,
+        createdDay: safeDay,
+        deadlineDay: request.deadlineDay,
+        councilPick: 'reject',
+        risk: 'danger',
+        payload: {
+          sectorId,
+          purpose: request.purpose,
+          missionRef: request.missionRef,
+          fleetId: request.helper.id,
+          fleetName: request.helper.name,
+          gear: request.gear,
+          baseGear: request.baseGear,
+          enemyCount: request.enemyCount,
+          jobStartDay: request.jobStartDay,
+          retryDays: helpRetryDays,
+          titleVi,
+          titleEn,
+          textVi,
+          textEn,
+        },
+      },
+      adminConfig?.nation
+    );
+    workingPilot = created.pilot;
+    createdIds.push(created.item.id);
+    // Keep baseLifeCfg referenced for future security extensions
+    void baseLifeCfg;
+  }
+
+  return { pilot: workingPilot, createdIds };
+}
+
+/**
+ * CMDR-1d2 ITEM 2: Inbox handler for `'cmdr_help'` requests.
+ * - `approve` / `commander_wallet`: creates a one-job loan with `gearMax = confirmed`
+ *   (default = requested `gear`; `editedAmount` overrides in `1..ready`).
+ * - `partial`: "Luôn đồng ý ở căn cứ này" — sets `baseState.cmdrHelp = 'auto'` and
+ *   creates a standing loan (`purpose: 'all', untilDay: null, gearMax: editedAmount ?? null`).
+ * - `reject`: lends nothing and starts the base's `helpRetryDays` cooldown.
+ */
+export function applyCmdrHelpInboxHandler(
+  ctx: InboxKindApplyContext
+): InboxKindApplyResult {
+  const { pilot, item, choice, day, editedAmount } = ctx;
+  const payload =
+    item.payload && typeof item.payload === 'object'
+      ? (item.payload as Record<string, unknown>)
+      : {};
+  const sectorId =
+    typeof payload.sectorId === 'string' && payload.sectorId
+      ? payload.sectorId
+      : item.sectorId ?? '';
+  const fleetId = typeof payload.fleetId === 'string' ? payload.fleetId : '';
+  const rawPurpose = payload.purpose as CommanderLoanPurpose | undefined;
+  const purpose: CommanderLoanPurpose =
+    rawPurpose === 'defend' ||
+    rawPurpose === 'mission' ||
+    rawPurpose === 'pirate' ||
+    rawPurpose === 'patrol' ||
+    rawPurpose === 'all'
+      ? rawPurpose
+      : 'mission';
+  const missionRef =
+    typeof payload.missionRef === 'string' && payload.missionRef
+      ? payload.missionRef
+      : null;
+  const rawRetry = Number(payload.retryDays);
+  const retryDays =
+    Number.isFinite(rawRetry) && rawRetry >= 0 ? Math.floor(rawRetry) : 30;
+  const rawJobStart = Number(payload.jobStartDay);
+  const jobStartDay =
+    Number.isFinite(rawJobStart) && rawJobStart >= 0
+      ? Math.floor(rawJobStart)
+      : item.deadlineDay;
+
+  const effectiveDay = Math.max(day, item.createdDay);
+
+  if (choice === 'reject') {
+    const bs = sectorId ? pilot.baseStates?.[sectorId] : undefined;
+    const nextPilot: PilotAccount = bs
+      ? {
+          ...pilot,
+          baseStates: {
+            ...pilot.baseStates,
+            [sectorId]: {
+              ...bs,
+              cmdrHelpRetryAfterDay: effectiveDay + retryDays,
+            },
+          },
+        }
+      : pilot;
+    return { ok: true, pilot: nextPilot, status: 'rejected' };
+  }
+
+  const fleet = pilot.fleets?.ally?.find((f) => f.id === fleetId);
+  if (!fleet || !isCommanderFleet(fleet)) {
+    return { ok: false, reason: 'not_found' };
+  }
+  const ready = Math.max(0, Math.floor(fleet.pool.ready));
+  if (ready <= 0) {
+    return { ok: false, reason: 'no_ready_gear' };
+  }
+
+  let workingPilot = pilot;
+
+  // For 'defend', if the confirmed fleet is stationed at another base, dispatch it
+  // toward the raided base BEFORE creating the new defend loan (so orderMove doesn't clear it).
+  if (
+    purpose === 'defend' &&
+    fleet.status !== 'escort' &&
+    fleet.status !== 'moving' &&
+    fleet.locationId !== sectorId
+  ) {
+    const moveRes = orderMove(workingPilot, fleet.id, sectorId, 'defend', effectiveDay);
+    if (moveRes.ok) {
+      workingPilot = moveRes.pilot;
+    }
+  }
+
+  if (choice === 'partial') {
+    // "Luôn đồng ý ở căn cứ này": mode 'auto' + standing loan ('all', untilDay null)
+    const standingMax =
+      editedAmount !== undefined &&
+      Number.isFinite(editedAmount) &&
+      Math.floor(editedAmount) >= 1
+        ? Math.floor(editedAmount)
+        : null;
+    const bs = sectorId ? workingPilot.baseStates?.[sectorId] : undefined;
+    if (bs) {
+      const nextBs: BaseRuntimeState = {
+        ...bs,
+        cmdrHelp: 'auto',
+      };
+      delete nextBs.cmdrHelpRetryAfterDay;
+      workingPilot = {
+        ...workingPilot,
+        baseStates: {
+          ...workingPilot.baseStates,
+          [sectorId]: nextBs,
+        },
+      };
+    }
+    const loanRes = createLoan(
+      workingPilot,
+      fleet.id,
+      sectorId,
+      'all',
+      standingMax,
+      { untilDay: null, missionRef: null, currentDay: day }
+    );
+    if (!loanRes.ok) return { ok: false, reason: 'invalid_choice' };
+    return { ok: true, pilot: loanRes.pilot, status: 'approved' };
+  }
+
+  // choice === 'approve' (or 'commander_wallet'): one-job loan with confirmed count (1..ready)
+  const rawAsked = Number(payload.gear ?? item.amount ?? 1);
+  const asked = Number.isFinite(rawAsked) && rawAsked >= 1 ? Math.floor(rawAsked) : 1;
+  const confirmed =
+    editedAmount !== undefined && Number.isFinite(editedAmount)
+      ? Math.max(1, Math.min(ready, Math.floor(editedAmount)))
+      : Math.max(1, Math.min(ready, asked));
+
+  const loanRes = createLoan(
+    workingPilot,
+    fleet.id,
+    sectorId,
+    purpose,
+    confirmed,
+    {
+      untilDay: Math.max(item.deadlineDay, jobStartDay),
+      missionRef,
+      currentDay: day,
+    }
+  );
+  if (!loanRes.ok) return { ok: false, reason: 'invalid_choice' };
+  return { ok: true, pilot: loanRes.pilot, status: 'approved' };
+}
+
+registerInboxKindHandler('cmdr_help', applyCmdrHelpInboxHandler);
+
 
