@@ -93,7 +93,7 @@ import {
   getBaseAdmiralMods,
   tickAdmiralTrainingForMonth,
 } from './admirals';
-import { runDailyFleetCommandPass } from './fleetCommand';
+import { runDailyFleetCommandPassWithEvents } from './fleetCommand';
 import { FLEET_SUPPORT_CLASH_PROVIDER } from './fleetSupport';
 import { tickGearTransfersForDay } from './travel';
 import { processManagerTransferArrivals } from './managers';
@@ -2343,11 +2343,16 @@ export function runLifeUpdate(
     safeDay,
     fullAdminConfig
   );
-  const fleetCommandedPilot = runDailyFleetCommandPass(
+  const fleetCommandRes = runDailyFleetCommandPassWithEvents(
     afterGearTransfers,
     safeDay,
-    fullAdminConfig
+    fullAdminConfig,
+    { skipWorldNewsAppend: true }
   );
+  if (fleetCommandRes.news.length > 0) {
+    emittedNews.push(...fleetCommandRes.news);
+  }
+  const fleetCommandedPilot = fleetCommandRes.pilot;
 
   const managerAutoRes = tickForceCommitManagerAutoForDay(
     fleetCommandedPilot,

@@ -2827,6 +2827,12 @@ function launchBattleForSector(
       : state.autoRepeatSession?.active
         ? state.autoRepeatSession.escortCount
         : undefined;
+  const effectiveCmdrPick =
+    opts?.cmdrPick !== undefined
+      ? opts.cmdrPick
+      : state.autoRepeatSession?.active
+        ? state.autoRepeatSession.cmdrPick
+        : undefined;
   const battleState = createInitialBattleState(
     state.pilot,
     targetSectorId,
@@ -2840,7 +2846,8 @@ function launchBattleForSector(
     undefined,
     undefined,
     effectiveMuster,
-    effectiveEscortCount
+    effectiveEscortCount,
+    effectiveCmdrPick
   );
   soundFx.playConfirm();
 
@@ -4164,6 +4171,11 @@ export const useGameStore = create<GameStoreState>()(
           Number.isFinite(opts.escortCount)
             ? Math.max(0, Math.floor(opts.escortCount))
             : undefined;
+        const sessionCmdrPick =
+          typeof opts?.cmdrPick === 'number' &&
+          Number.isFinite(opts.cmdrPick)
+            ? Math.max(0, Math.floor(opts.cmdrPick))
+            : undefined;
         soundFx.playConfirm();
         set({
           autoRepeatLimit: chosenLimit,
@@ -4178,6 +4190,9 @@ export const useGameStore = create<GameStoreState>()(
             ...(sessionMuster ? { muster: sessionMuster } : {}),
             ...(sessionEscortCount !== undefined
               ? { escortCount: sessionEscortCount }
+              : {}),
+            ...(sessionCmdrPick !== undefined
+              ? { cmdrPick: sessionCmdrPick }
               : {}),
             completedRuns: 0,
             wins: 0,
@@ -4199,6 +4214,9 @@ export const useGameStore = create<GameStoreState>()(
             ...(sessionMuster ? { muster: sessionMuster } : {}),
             ...(sessionEscortCount !== undefined
               ? { escortCount: sessionEscortCount }
+              : {}),
+            ...(sessionCmdrPick !== undefined
+              ? { cmdrPick: sessionCmdrPick }
               : {}),
           });
         } else if (state.battle.prestage?.active) {

@@ -21,25 +21,33 @@ import {
   appendFleetLog,
   cloneCommanderEscortShareConfig,
   cloneCommanderFleetsConfig,
+  cloneCommanderOpenRoadConfig,
+  cloneCommanderOrderPriorityConfig,
   cloneFleetSpeedMultConfig,
   cloneFleetSupportConfig,
   DEFAULT_COMMANDER_ESCORT_SHARE,
   DEFAULT_COMMANDER_FLEETS_CONFIG,
+  DEFAULT_COMMANDER_OPEN_ROAD_CONFIG,
+  DEFAULT_COMMANDER_ORDER_PRIORITY,
   DEFAULT_FLEET_MISSION_PCT,
   DEFAULT_FLEET_SPEED_MULT,
   DEFAULT_FLEET_SUPPORT_CONFIG,
   ensureCommanderEscortInit,
+  findBlockedRoadPlan,
   FLEETS_MAX_NUM,
   fleetTotalGear,
   getCapitalLevelForFaction,
   getCapitalMkForFaction,
   getCapitalSectorIdForFaction,
   getCommanderFleets,
+  getCommanderOrderPriorityMap,
   getCommanderPosition,
+  getEffectiveCommanderFleetPriority,
   getEffectiveNationSharePct,
   getEscortFleetsForBattle,
   getFlagshipConfig,
   getFleetGearCap,
+  getFleetSectorDisplayName,
   getNationalFleets,
   getRegularGearPrice,
   isCommanderFleet,
@@ -52,6 +60,8 @@ import {
   sanitizeCmdrEscortOrder,
   sanitizeCommanderEscortShareConfig,
   sanitizeCommanderFleetsConfig,
+  sanitizeCommanderOpenRoadConfig,
+  sanitizeCommanderOrderPriorityConfig,
   sanitizeCommanderUpkeepRecord,
   sanitizeFleetHireConfig,
   sanitizeFleetSpeedMultConfig,
@@ -59,7 +69,10 @@ import {
   sanitizeFleetsConfig,
   sanitizePilotCmdrEscortShare,
   sanitizePilotCmdrNationSharePct,
+  setCommanderFleetOpenRoadOff,
   syncCapitalFleetPoolForCapGrowth,
+  type BlockedRoadPlan,
+  type EffectiveCommanderPriority,
   type FleetActionResult,
   type FleetOrderOptions,
   type JoinEscortFleetResult,
@@ -116,19 +129,26 @@ export {
   checkCommanderHelpRequestsForDay,
   cloneCommanderEscortShareConfig,
   cloneCommanderFleetsConfig,
+  cloneCommanderOpenRoadConfig,
+  cloneCommanderOrderPriorityConfig,
   cloneFleetSpeedMultConfig,
   cloneFleetSupportConfig,
   computeCommanderRewardShare,
   createLoan,
   DEFAULT_COMMANDER_ESCORT_SHARE,
   DEFAULT_COMMANDER_FLEETS_CONFIG,
+  DEFAULT_COMMANDER_OPEN_ROAD_CONFIG,
+  DEFAULT_COMMANDER_ORDER_PRIORITY,
   DEFAULT_FLEET_SPEED_MULT,
   DEFAULT_FLEET_SUPPORT_CONFIG,
   ensureCommanderEscortInit,
+  findBlockedRoadPlan,
   getCommanderFleets,
   getCommanderLendable,
+  getCommanderOrderPriorityMap,
   getCommanderPickOptions,
   getCommanderPosition,
+  getEffectiveCommanderFleetPriority,
   getEffectiveNationSharePct,
   getEscortFleetsForBattle,
   getFleetGearCap,
@@ -151,12 +171,17 @@ export {
   sanitizeCmdrEscortOrder,
   sanitizeCommanderEscortShareConfig,
   sanitizeCommanderFleetsConfig,
+  sanitizeCommanderOpenRoadConfig,
+  sanitizeCommanderOrderPriorityConfig,
   sanitizeCommanderUpkeepRecord,
   sanitizeFleetSpeedMultConfig,
   sanitizeFleetSupportConfig,
   sanitizePilotCmdrEscortShare,
   sanitizePilotCmdrNationSharePct,
+  setCommanderFleetOpenRoadOff,
   setLoanGear,
+  type BlockedRoadPlan,
+  type EffectiveCommanderPriority,
   type BaseCommanderAllocationRow,
   type CheckCommanderHelpRequestsResult,
   type CommanderAllocationTotals,
@@ -1223,6 +1248,9 @@ export interface DispatchCommanderFleetItemResult {
   ok: boolean;
   reason?: string;
   fleet?: Fleet;
+  queuedBaseId?: string;
+  queuedBaseName?: string;
+  blockedBy?: string;
 }
 
 export interface DispatchCommanderFleetsResult {
@@ -1293,7 +1321,7 @@ export function dispatchCommanderFleets(
             }
           );
 
-    if (res.ok) {
+    if (res.ok || res.reason === 'queued') {
       curPilot = res.pilot;
     }
     results.push({
@@ -1301,6 +1329,13 @@ export function dispatchCommanderFleets(
       ok: res.ok,
       ...(res.reason ? { reason: res.reason } : {}),
       ...(res.fleet ? { fleet: res.fleet } : {}),
+      ...(res.queuedBaseId
+        ? {
+            queuedBaseId: res.queuedBaseId,
+            queuedBaseName: res.queuedBaseName,
+          }
+        : {}),
+      ...(res.blockedBy ? { blockedBy: res.blockedBy } : {}),
     });
   }
 
@@ -1316,6 +1351,7 @@ export type CommanderFleetGroup =
   | 'joining'
   | 'waiting'
   | 'moving'
+  | 'blocked'
   | 'posted';
 
 export interface CommanderFleetViewRow {
@@ -1334,6 +1370,12 @@ export interface CommanderFleetViewRow {
   daysLeft: number | null;
   role: FleetRole;
   status: FleetStatus;
+  /** CMDR-1e: Effective priority (1..10, 1 = highest). */
+  priority: number;
+  /** CMDR-1e: Human-readable summary of queued pendingOrder, or null. */
+  pendingText: string | null;
+  /** CMDR-1e: Blocking non-allied base id when blocked on an openRoad order, or null. */
+  blockedBy: string | null;
 }
 
 export interface CommanderFleetsView {
@@ -1343,6 +1385,7 @@ export interface CommanderFleetsView {
   joiningCount: number;
   waitingCount: number;
   movingCount: number;
+  blockedCount: number;
   postedCount: number;
   pool: CommanderPoolView;
   debt: number;
@@ -1358,6 +1401,9 @@ function classifyCommanderFleetGroup(fleet: Fleet): CommanderFleetGroup {
     return 'escort';
   }
   if (fleet.status === 'joining') return 'joining';
+  if (fleet.currentOrder?.kind === 'openRoad' && Boolean(fleet.blockedBy)) {
+    return 'blocked';
+  }
   if (fleet.status === 'moving') return 'moving';
   if (
     fleet.status === 'capital' ||
@@ -1368,16 +1414,41 @@ function classifyCommanderFleetGroup(fleet: Fleet): CommanderFleetGroup {
   return 'posted';
 }
 
+function formatCommanderPendingOrderText(
+  fleet: Fleet,
+  lang: Language
+): string | null {
+  const pending = fleet.pendingOrder;
+  if (!pending) return null;
+  const targetName = pending.targetId
+    ? getFleetSectorDisplayName(pending.targetId, lang)
+    : '';
+  if (pending.action === 'joinEscort') {
+    return lang === 'en'
+      ? `Queued: Join escort (P${pending.priority})`
+      : `Chờ: Gia nhập hộ vệ (ưu tiên ${pending.priority})`;
+  }
+  if (pending.action === 'recall') {
+    return lang === 'en'
+      ? `Queued: Return to capital (P${pending.priority})`
+      : `Chờ: Về thủ đô (ưu tiên ${pending.priority})`;
+  }
+  return lang === 'en'
+    ? `Queued: Move to ${targetName || 'target'} (P${pending.priority})`
+    : `Chờ: Đi ${targetName || 'mục tiêu'} (ưu tiên ${pending.priority})`;
+}
+
 const GROUP_SORT_RANK: Record<CommanderFleetGroup, number> = {
   escort: 0,
   joining: 1,
   waiting: 2,
   moving: 3,
-  posted: 4,
+  blocked: 4,
+  posted: 5,
 };
 
 /**
- * CMDR-1b ITEM 5: Complete read-model view for commander fleets UI.
+ * CMDR-1b ITEM 5 / CMDR-1e ITEM 6: Complete read-model view for commander fleets UI.
  */
 export function getCommanderFleetsView(
   pilot: PilotAccount,
@@ -1385,6 +1456,10 @@ export function getCommanderFleetsView(
   lang: Language = 'vi'
 ): CommanderFleetsView {
   const fleetsCfg = sanitizeFleetsConfig(adminConfig?.fleets);
+  const effectiveAdminCfg: Partial<AdminConfig> = {
+    ...(adminConfig ?? {}),
+    fleets: fleetsCfg,
+  };
   const synced = syncCapitalFleetPoolForCapGrowth(pilot, fleetsCfg);
   const allyFleets = synced.fleets?.ally ?? [];
   const cmdrFleets = getCommanderFleets(allyFleets);
@@ -1398,6 +1473,7 @@ export function getCommanderFleetsView(
   let joiningCount = 0;
   let waitingCount = 0;
   let movingCount = 0;
+  let blockedCount = 0;
   let postedCount = 0;
 
   const rowsWithListIdx = cmdrFleets.map((fleet, listIdx) => {
@@ -1406,6 +1482,7 @@ export function getCommanderFleetsView(
     else if (group === 'joining') joiningCount += 1;
     else if (group === 'waiting') waitingCount += 1;
     else if (group === 'moving') movingCount += 1;
+    else if (group === 'blocked') blockedCount += 1;
     else postedCount += 1;
 
     const readiness = getGroupReadiness(fleet.pool, { currentDay: today });
@@ -1416,6 +1493,11 @@ export function getCommanderFleetsView(
       fleet.etaDay !== undefined
         ? Math.max(0, fleet.etaDay - today)
         : null;
+    const effPrio = getEffectiveCommanderFleetPriority(
+      synced,
+      fleet,
+      effectiveAdminCfg
+    );
 
     const row: CommanderFleetViewRow = {
       id: fleet.id,
@@ -1433,6 +1515,9 @@ export function getCommanderFleetsView(
       daysLeft,
       role: fleet.role,
       status: fleet.status,
+      priority: effPrio.priority,
+      pendingText: formatCommanderPendingOrderText(fleet, lang),
+      blockedBy: fleet.blockedBy ?? null,
     };
     return { row, listIdx };
   });
@@ -1455,6 +1540,7 @@ export function getCommanderFleetsView(
     joiningCount,
     waitingCount,
     movingCount,
+    blockedCount,
     postedCount,
     pool: getCommanderPoolView(synced, fleetsCfg),
     debt: Math.max(0, Math.round(synced.commanderDebt ?? 0)),

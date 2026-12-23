@@ -1739,6 +1739,8 @@ export interface LaunchBattleOptions {
   muster?: MusterOrder;
   /** CMDR-1c: Optional exact escort GEAR count for this battle (0 = no escort). */
   escortCount?: number;
+  /** CMDR-1e: Optional commander GEAR pick count (posted at sectorId + escort if chỉ huy is there). */
+  cmdrPick?: number;
 }
 
 export type AutoStopReason =
@@ -1770,6 +1772,8 @@ export interface AutoRepeatSession {
   muster?: MusterOrder;
   /** CMDR-1c: Preserved manual escortCount across auto-repeat runs. */
   escortCount?: number;
+  /** CMDR-1e: Preserved manual cmdrPick across auto-repeat runs. */
+  cmdrPick?: number;
   completedRuns: number;
   wins: number;
   consecutiveDefeats?: number;

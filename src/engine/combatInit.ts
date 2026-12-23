@@ -752,7 +752,8 @@ export function createInitialBattleState(
   useAllySpares = true,
   autoJoinOverride?: AutoJoinBattleOverride | null,
   musterOrder?: MusterOrder | null,
-  escortCount?: number
+  escortCount?: number,
+  cmdrPick?: number
 ): BattleState {
   const battleNowMs = nowMs ?? Date.now();
   const resolvedKind: BattleKind =
@@ -1300,6 +1301,7 @@ export function createInitialBattleState(
           useAllySpares,
           includeEscorts: !hasAdminSizeOverride,
           ...(escortCount !== undefined ? { escortCount } : {}),
+          ...(cmdrPick !== undefined ? { cmdrPick } : {}),
           ...(isFixedSizeBattle ? { allyCeilingOverride: fixedSizeAllyCap } : {}),
           ...(hasExplicitOverride ? { skipEnemyCommit: true } : {}),
           ...(musterOrder ? { musterOrder } : {}),

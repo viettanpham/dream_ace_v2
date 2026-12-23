@@ -2050,3 +2050,16 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/i18n/vi.ts — CMDR-1d2 added `command.inbox.kind.cmdr_help`, `command.inbox.cmdrHelp*`, `command.inbox.reason.no_ready_gear`, and `admin.nation.inboxRisk.action.cmdr_help`
 - src/i18n/en.ts — CMDR-1d2 added matching English keys with full parity
 - src/engine/__tests__/cmdr1d2.test.ts — NEW CMDR-1d2 5 tests (a)-(e) covering confirm/cap + `cmdrPick`, expiry/reject 30d cooldown, standing loans + recall + move/escort lifecycle, allocation view invariant + `previewLoan`, and national coverage + v16 migration
+
+- src/types/game.ts — CMDR-1e added `CommanderOrderKind`/`CommanderFleetOrder`/`CommanderPendingOrder`/`CommanderFinalGoal`, `CommanderOrderPriorityConfig`, `CommanderOpenRoadConfig`, optional `Fleet` open-road/priority fields, and optional `cmdrPick` on `LaunchBattleOptions`/`AutoRepeatSession`
+- src/engine/fleets.ts — CMDR-1e implemented priority 1..10 (`orderPriority`, `emergencyDefend` elevation, `pendingOrder` queue), blocked-road fallback (`findBlockedRoadPlan`, `openRoad`/`blockedBy`/`finalGoal`), and `openRoad` config/per-fleet `openRoadOff` sanitization
+- src/engine/fleetCommand.ts — CMDR-1e implemented `drainCommanderPendingOrdersForDay`, `resumeOrRepickOpenRoadFleets`, `runDailyCommanderOpenRoadPass` (ready/winPct gates, 100% siege damage, `fleet_open_road` capture, capital protection, neutral report, `payCommanderReward`, same-day resume), and `runDailyFleetCommandPassWithEvents`
+- src/engine/baseLife.ts — CMDR-1e wired `runDailyFleetCommandPassWithEvents` with `skipWorldNewsAppend: true` and merged emitted fleet open-road news into daily tick `emittedNews`
+- src/engine/commanderFleets.ts — CMDR-1e extended `getCommanderFleetsView` with `'blocked'` group, `blockedCount`, `priority`, `pendingText`, `blockedBy`, and queued dispatch metadata
+- src/utils/worldNewsFormat.ts — CMDR-1e formatted `open_road_win`, `open_road_lose`, `open_road_capture`, and `open_road_neutral` fleet world-news entries
+- src/i18n/vi.ts — CMDR-1e added 7 `worldNews.fleet_open_road_*` Vietnamese keys
+- src/i18n/en.ts — CMDR-1e added 7 matching `worldNews.fleet_open_road_*` English keys
+- src/engine/forceCommit.ts — CMDR-1e added optional `cmdrPick` to `planBattleForceCommit` reusing `getCommanderPickOptions` (posted commander fleets at sectorId + escort when chỉ huy is there)
+- src/engine/combatInit.ts — CMDR-1e forwarded optional `cmdrPick` in `createInitialBattleState` to `planBattleForceCommit`
+- src/store/useGameStore.ts — CMDR-1e forwarded optional `cmdrPick` in `launchBattleForSector` and preserved it in `startAutoRepeat`
+- src/engine/__tests__/cmdr1e.test.ts — NEW CMDR-1e 5 tests (a)-(e) covering priority/emergency queue, blocked-road fallback & resume, ready/winPct/neutral gates, open-road damage/capture/capital/switch-off, and manual battle `cmdrPick`

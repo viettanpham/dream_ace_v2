@@ -2,6 +2,7 @@ import { getMapNodeById, getMapNodes } from '../data/maps';
 import type {
   AdminConfig,
   BaseFaction,
+  BaseRuntimeState,
   Fleet,
   FleetFaction,
   FleetLogEntry,
@@ -10,31 +11,63 @@ import type {
   Language,
   NationConfig,
   PilotAccount,
+  WorldNewsEntry,
 } from '../types/game';
-import { getBaseSiege, getSiegePct } from './baseSiege';
+import { applyBaseOwnerChange } from './baseCapture';
+import {
+  computeSideAutoPower,
+  type AutoClashFleetEntry,
+  type AutoClashFleetSidePlan,
+} from './baseClashes';
+import { sanitizeBaseLifeConfig } from './baseLifeConfig';
+import {
+  applySiegeDamage,
+  buildAutoClashSiegeInput,
+  getBaseSiege,
+  getBaseSiegeDamageTakenPct,
+  getSiegePct,
+  sanitizeBaseSiegeConfig,
+} from './baseSiege';
+import { getBaseTypeRow } from './baseTypes';
 import { getEnemyIntelLevel } from './enemyFaction';
 import {
+  appendFleetLog,
   computeFleetTravelHops,
+  findBlockedRoadPlan,
   fleetTotalGear,
   getCapitalAllocCeiling,
   getCapitalSectorIdForFaction,
+  getCommanderFleets,
+  getEffectiveCommanderFleetPriority,
   getFactionNationFund,
   getFleetSectorDisplayName,
   getNationalFleets,
   getRegularGearPrice,
   hireNationalGear,
   isCommanderFleet,
+  joinEscort,
+  leaveEscort,
   orderMove,
   recallFleet,
+  sanitizeCommanderFleetsConfig,
+  sanitizeCommanderOpenRoadConfig,
   sanitizeFleetHireConfig,
+  sanitizeFleetSupportConfig,
   sanitizeFleetsConfig,
   setRole,
   syncCapitalFleetPoolForCapGrowth,
 } from './fleets';
 import {
+  applyAutoClashFleetLosses,
+  payAutoClashCommanderReward,
+  planAutoClashFleetSupport,
+} from './fleetSupport';
+import {
   runDailyCommanderEscortRefill,
   runMonthlyCommanderUpkeep,
 } from './commanderFleets';
+import { getGroupReadiness } from './gearRecovery';
+import { sanitizeNationConfig } from './nationConfig';
 import { sanitizeWorldTimeConfig } from './worldClock';
 import { getEffectiveForceCommitManagerAuto } from './forceCommit';
 import { getSectorFaction, neighbours } from './frontline';
@@ -42,7 +75,11 @@ import {
   getPilotNationBuffs,
   registerRecallFleetsToCapitalHandler,
 } from './nationBuffs';
-import { getActivePolicyEntriesForSide, getPolicyGroup } from './nationPolicies';
+import {
+  getActivePolicyEntriesForSide,
+  getPolicyEffectSum,
+  getPolicyGroup,
+} from './nationPolicies';
 import { computeRoute } from './travel';
 import {
   getAdmiralPersonalityOrderScore,
@@ -804,15 +841,1083 @@ export function runMonthlyAiFleetHirePass(
   );
 }
 
+// ---------------------------------------------------------------------------
+// CMDR-1e: Daily commander pending-order drain, blocked-road unblock/re-pick,
+// and automatic open-road attack & capture pass
+// ---------------------------------------------------------------------------
+
+function appendNewsCapped(
+  existing: readonly WorldNewsEntry[] | undefined,
+  incoming: readonly WorldNewsEntry[],
+  newsSize: number
+): WorldNewsEntry[] | undefined {
+  if (incoming.length === 0) return existing ? [...existing] : undefined;
+  const cap = Math.max(0, Math.floor(newsSize));
+  if (cap === 0) return [];
+  const merged = [...(existing ?? []), ...incoming];
+  return merged.length > cap ? merged.slice(merged.length - cap) : merged;
+}
+
+function updateCommanderFleetInPilot(
+  pilot: PilotAccount,
+  fleetId: string,
+  updater: (f: Fleet) => Fleet
+): PilotAccount {
+  if (!pilot.fleets) return pilot;
+  let touched = false;
+  const nextAlly = pilot.fleets.ally.map((f) => {
+    if (f.id !== fleetId) return f;
+    touched = true;
+    return updater(f);
+  });
+  if (!touched) return pilot;
+  return {
+    ...pilot,
+    fleets: {
+      ...pilot.fleets,
+      ally: nextAlly,
+    },
+  };
+}
+
 /**
- * Runs the daily Bộ Tư lệnh pass for both factions (`'ally'` and `'enemy'`),
- * plus monthly AI regular GEAR hiring (FLEET-HIRE-1).
+ * CMDR-1e ITEM 1 (Daily): Starts each commander fleet's queued `pendingOrder`
+ * on the first day the current order's effective priority no longer beats it.
  */
-export function runDailyFleetCommandPass(
+export function drainCommanderPendingOrdersForDay(
   pilot: PilotAccount,
   currentDay: number,
   adminConfig?: Partial<AdminConfig> | null
 ): PilotAccount {
+  const fleetsCfg = sanitizeFleetsConfig(adminConfig?.fleets);
+  const cmdrCfg = sanitizeCommanderFleetsConfig(fleetsCfg.commander);
+  if (!fleetsCfg.switchOn || !cmdrCfg.switchOn || !pilot.fleets) {
+    return pilot;
+  }
+
+  const safeDay = Math.max(0, Math.floor(currentDay));
+  const effectiveAdminCfg: Partial<AdminConfig> = {
+    ...(adminConfig ?? {}),
+    fleets: fleetsCfg,
+  };
+  let curPilot = pilot;
+  const fleetIds = getCommanderFleets(pilot.fleets.ally)
+    .filter((f) => f.pendingOrder !== undefined)
+    .map((f) => f.id);
+
+  for (const fleetId of fleetIds) {
+    const fleet = curPilot.fleets?.ally.find((f) => f.id === fleetId);
+    if (!fleet || !fleet.pendingOrder) continue;
+    if (
+      fleet.status === 'in_battle' ||
+      fleet.status === 'joining' ||
+      fleet.flagshipChangeUntil !== undefined
+    ) {
+      continue;
+    }
+
+    const pending = fleet.pendingOrder;
+    const eff = getEffectiveCommanderFleetPriority(
+      curPilot,
+      fleet,
+      effectiveAdminCfg
+    );
+    if (pending.priority > eff.priority) {
+      continue;
+    }
+
+    if (pending.action === 'joinEscort') {
+      if (fleet.status === 'moving') continue;
+      const res = joinEscort(
+        curPilot,
+        [fleet.id],
+        safeDay,
+        effectiveAdminCfg,
+        {
+          priority: pending.priority,
+          bypassPriorityCheck: true,
+        }
+      );
+      if (res.ok) {
+        curPilot = res.pilot;
+      }
+      continue;
+    }
+
+    if (pending.action === 'leaveEscort') {
+      if (fleet.status !== 'escort' || !pending.targetId) continue;
+      const res = leaveEscort(
+        curPilot,
+        fleet.id,
+        pending.targetId,
+        pending.role ?? 'defend',
+        safeDay,
+        effectiveAdminCfg,
+        {
+          priority: pending.priority,
+          orderKind: pending.kind,
+          bypassPriorityCheck: true,
+          orderAction: 'leaveEscort',
+        }
+      );
+      if (res.ok) {
+        curPilot = res.pilot;
+      }
+      continue;
+    }
+
+    // 'move' or 'recall'
+    const targetId =
+      pending.targetId ??
+      (pending.action === 'recall'
+        ? getCapitalSectorIdForFaction(curPilot, 'ally') ?? undefined
+        : undefined);
+    if (!targetId) continue;
+    const targetRole: FleetRole =
+      pending.action === 'recall' ? 'reserve' : (pending.role ?? 'defend');
+
+    if (fleet.status === 'escort') {
+      const res = leaveEscort(
+        curPilot,
+        fleet.id,
+        targetId,
+        targetRole,
+        safeDay,
+        effectiveAdminCfg,
+        {
+          priority: pending.priority,
+          orderKind: pending.kind,
+          bypassPriorityCheck: true,
+          orderAction: pending.action,
+        }
+      );
+      if (res.ok) {
+        curPilot = res.pilot;
+      }
+      continue;
+    }
+
+    if (fleet.status === 'moving') continue;
+    const res = orderMove(
+      curPilot,
+      fleet.id,
+      targetId,
+      targetRole,
+      safeDay,
+      fleetsCfg,
+      {
+        adminConfig: effectiveAdminCfg,
+        priority: pending.priority,
+        orderKind: pending.kind,
+        bypassPriorityCheck: true,
+        orderAction: pending.action,
+      }
+    );
+    if (res.ok) {
+      curPilot = res.pilot;
+    }
+  }
+
+  return curPilot;
+}
+
+interface ResumeOpenRoadResult {
+  pilot: PilotAccount;
+  resumedGoalsByFleetId: Record<string, string>;
+}
+
+/**
+ * CMDR-1e ITEM 2 & ITEM 5: For every commander fleet currently executing an
+ * `'openRoad'` order:
+ * - If a safe route to `finalGoal.targetId` now exists -> continue original order
+ *   and log `"Đường tới X đã thông, CMDR-Y đi tiếp"`.
+ * - Otherwise if the closest block point or blocking base moved -> choose again.
+ */
+export function resumeOrRepickOpenRoadFleets(
+  pilot: PilotAccount,
+  currentDay: number,
+  adminConfig?: Partial<AdminConfig> | null
+): ResumeOpenRoadResult {
+  const fleetsCfg = sanitizeFleetsConfig(adminConfig?.fleets);
+  const cmdrCfg = sanitizeCommanderFleetsConfig(fleetsCfg.commander);
+  if (!fleetsCfg.switchOn || !cmdrCfg.switchOn || !pilot.fleets) {
+    return { pilot, resumedGoalsByFleetId: {} };
+  }
+
+  const safeDay = Math.max(0, Math.floor(currentDay));
+  const effectiveAdminCfg: Partial<AdminConfig> = {
+    ...(adminConfig ?? {}),
+    fleets: fleetsCfg,
+  };
+  const capitalId = getCapitalSectorIdForFaction(pilot, 'ally');
+  let curPilot = pilot;
+  const resumedGoalsByFleetId: Record<string, string> = {};
+
+  const openRoadIds = getCommanderFleets(pilot.fleets.ally)
+    .filter((f) => f.currentOrder?.kind === 'openRoad' && f.finalGoal)
+    .map((f) => f.id);
+
+  for (const fleetId of openRoadIds) {
+    const fleet = curPilot.fleets?.ally.find((f) => f.id === fleetId);
+    if (!fleet || fleet.currentOrder?.kind !== 'openRoad' || !fleet.finalGoal) {
+      continue;
+    }
+    if (
+      fleet.status === 'in_battle' ||
+      fleet.status === 'escort' ||
+      fleet.status === 'joining' ||
+      fleet.flagshipChangeUntil !== undefined
+    ) {
+      continue;
+    }
+
+    const goal = fleet.finalGoal;
+    const goalId =
+      goal.targetId ??
+      (goal.action === 'recall' ? capitalId ?? undefined : undefined);
+    if (!goalId || !fleet.locationId) continue;
+
+    // 1. Check if a route to the final goal now exists
+    const directRoute = computeRoute(
+      curPilot,
+      'ally',
+      fleet.locationId,
+      goalId,
+      fleet,
+      effectiveAdminCfg
+    );
+    if (directRoute) {
+      const staged =
+        fleet.status === 'moving'
+          ? updateCommanderFleetInPilot(curPilot, fleet.id, (f) => ({
+              ...f,
+              status: f.locationId === capitalId ? 'capital' : 'at_base',
+              targetId: undefined,
+              etaDay: undefined,
+              route: undefined,
+              currentLegIndex: undefined,
+              legStartDay: undefined,
+              moveStartDay: undefined,
+              orderedBy: undefined,
+              recallHomeAfterLeg: undefined,
+            }))
+          : curPilot;
+
+      const moveRes = orderMove(
+        staged,
+        fleet.id,
+        goalId,
+        goal.action === 'recall' ? 'reserve' : (goal.role ?? 'defend'),
+        safeDay,
+        fleetsCfg,
+        {
+          adminConfig: effectiveAdminCfg,
+          priority: goal.priority,
+          orderKind: goal.kind,
+          bypassPriorityCheck: true,
+          skipBlockedFallback: true,
+          orderAction: goal.action,
+        }
+      );
+      if (moveRes.ok) {
+        const goalVi = getFleetSectorDisplayName(goalId, 'vi');
+        const goalEn = getFleetSectorDisplayName(goalId, 'en');
+        const reopenLog: FleetLogEntry = {
+          day: safeDay,
+          faction: 'ally',
+          fleetId: fleet.id,
+          kind: 'order_auto',
+          params: {
+            openRoadResumed: true,
+            fleetName: fleet.name,
+            goalId,
+            goalNameVi: goalVi,
+            goalNameEn: goalEn,
+          },
+          textVi: `Đường tới ${goalVi} đã thông, ${fleet.name} đi tiếp`,
+          textEn: `Road to ${goalEn} is open, ${fleet.name} continues`,
+        };
+        curPilot = {
+          ...moveRes.pilot,
+          fleetLog: appendFleetLog(
+            moveRes.pilot.fleetLog,
+            [reopenLog],
+            fleetsCfg.fleetLogSize
+          ),
+        };
+        resumedGoalsByFleetId[fleet.id] = goalId;
+      }
+      continue;
+    }
+
+    // 2. Road still cut off — check if block point or blocking base moved
+    const blockPlan = findBlockedRoadPlan(
+      curPilot,
+      fleet.locationId,
+      goalId,
+      fleet,
+      effectiveAdminCfg
+    );
+    if (!blockPlan) continue;
+
+    const currentHoldTarget =
+      fleet.status === 'moving' && fleet.targetId
+        ? fleet.targetId
+        : fleet.locationId;
+    if (
+      blockPlan.blockBaseId === currentHoldTarget &&
+      blockPlan.blockedBy === fleet.blockedBy
+    ) {
+      continue;
+    }
+
+    const blockBaseVi = getFleetSectorDisplayName(blockPlan.blockBaseId, 'vi');
+    const blockBaseEn = getFleetSectorDisplayName(blockPlan.blockBaseId, 'en');
+    const blockerVi = getFleetSectorDisplayName(blockPlan.blockedBy, 'vi');
+    const blockerEn = getFleetSectorDisplayName(blockPlan.blockedBy, 'en');
+    const goalVi = getFleetSectorDisplayName(goalId, 'vi');
+    const goalEn = getFleetSectorDisplayName(goalId, 'en');
+
+    curPilot = updateCommanderFleetInPilot(curPilot, fleet.id, (f) => {
+      if (blockPlan.route.legs.length === 0) {
+        return {
+          ...f,
+          role: 'defend',
+          status: blockPlan.blockBaseId === capitalId ? 'capital' : 'at_base',
+          locationId: blockPlan.blockBaseId,
+          targetId: undefined,
+          etaDay: undefined,
+          route: undefined,
+          currentLegIndex: undefined,
+          legStartDay: undefined,
+          moveStartDay: undefined,
+          orderedBy: undefined,
+          recallHomeAfterLeg: undefined,
+          blockedBy: blockPlan.blockedBy,
+          lastOpenRoadAttackDay: undefined,
+        };
+      }
+      return {
+        ...f,
+        role: 'defend',
+        status: 'moving',
+        targetId: blockPlan.blockBaseId,
+        etaDay: safeDay + blockPlan.route.totalDays,
+        route: blockPlan.route.legs,
+        currentLegIndex: 0,
+        legStartDay: safeDay,
+        moveStartDay: safeDay,
+        orderedBy: 'commander',
+        recallHomeAfterLeg: undefined,
+        blockedBy: blockPlan.blockedBy,
+        lastOpenRoadAttackDay: undefined,
+      };
+    });
+
+    const repickLog: FleetLogEntry = {
+      day: safeDay,
+      faction: 'ally',
+      fleetId: fleet.id,
+      kind: 'order_auto',
+      params: {
+        openRoadRepick: true,
+        fleetName: fleet.name,
+        blockBaseId: blockPlan.blockBaseId,
+        blockedBy: blockPlan.blockedBy,
+        goalId,
+      },
+      textVi: `Điểm chặn tới ${goalVi} đổi sang ${blockerVi} — ${fleet.name} chuyển tới ${blockBaseVi}`,
+      textEn: `Block point to ${goalEn} shifted to ${blockerEn} — ${fleet.name} moves to ${blockBaseEn}`,
+    };
+    curPilot = {
+      ...curPilot,
+      fleetLog: appendFleetLog(
+        curPilot.fleetLog,
+        [repickLog],
+        fleetsCfg.fleetLogSize
+      ),
+    };
+  }
+
+  return { pilot: curPilot, resumedGoalsByFleetId };
+}
+
+export interface OpenRoadPassOptions {
+  rng?: () => number;
+  skipWorldNewsAppend?: boolean;
+}
+
+export interface OpenRoadPassResult {
+  pilot: PilotAccount;
+  news: WorldNewsEntry[];
+}
+
+/**
+ * CMDR-1e ITEM 4 & ITEM 5: Daily open-road attack pass for blocked commander fleets.
+ * Every `everyDays`, per block point with blocked commander fleets (and global/per-fleet switches ON):
+ * - Attackers = those blocked commander fleets (+ posted national 'assault' fleets when `help` is on),
+ *   each meeting `ready >= minReadyPct %` of its total GEAR.
+ * - Target = `blockedBy` only while adjacent and hostile (neutral -> no attack, report).
+ * - Win chance = our fleet power / (ours + enemy base auto power + enemy posted fleets).
+ * - Below `minWinPct` -> hold ("chưa đủ quân").
+ * - Win -> 100% siege damage like a raid; broken non-capital enemy base is captured via
+ *   `applyBaseOwnerChange(..., 'fleet_open_road')`; enemy capital is damaged but never captured.
+ * - Lose -> fleet losses only.
+ * - Rewards follow `payAutoClashCommanderReward`.
+ * - After capture -> re-check route the same day and continue original order.
+ */
+export function runDailyCommanderOpenRoadPass(
+  pilot: PilotAccount,
+  currentDay: number,
+  adminConfig?: Partial<AdminConfig> | null,
+  opts?: OpenRoadPassOptions
+): OpenRoadPassResult {
+  const fleetsCfg = sanitizeFleetsConfig(adminConfig?.fleets);
+  const cmdrCfg = sanitizeCommanderFleetsConfig(fleetsCfg.commander);
+  const openRoadCfg = sanitizeCommanderOpenRoadConfig(cmdrCfg.openRoad);
+  if (
+    !fleetsCfg.switchOn ||
+    !cmdrCfg.switchOn ||
+    !openRoadCfg.on ||
+    !pilot.fleets
+  ) {
+    return { pilot, news: [] };
+  }
+
+  const safeDay = Math.max(0, Math.floor(currentDay));
+  const rng = opts?.rng ?? Math.random;
+  const supportCfg = sanitizeFleetSupportConfig(fleetsCfg.support);
+  const baseLifeCfg = sanitizeBaseLifeConfig(adminConfig?.baseLife);
+  const siegeCfg = sanitizeBaseSiegeConfig(adminConfig?.baseSiege);
+  const nationCfg = sanitizeNationConfig(adminConfig?.nation);
+  const baseTypesCfg = adminConfig?.baseTypes;
+  const baseCaptureCfg = adminConfig?.baseCapture;
+  const baseBuffsCfg = adminConfig?.baseBuffs;
+  const nationBuffsCfg = adminConfig?.nationBuffs;
+  const curMonth = Math.max(1, Math.floor(pilot.campaignMonth ?? 1));
+  const effectiveAdminCfg: Partial<AdminConfig> = {
+    ...(adminConfig ?? {}),
+    fleets: fleetsCfg,
+    baseLife: baseLifeCfg,
+    baseSiege: siegeCfg,
+    nation: nationCfg,
+  };
+
+  let curPilot = pilot;
+  const emittedNews: WorldNewsEntry[] = [];
+
+  // Collect block-point groups of stationed commander fleets with an active 'openRoad' order.
+  const groupKeys: string[] = [];
+  const groupMeta = new Map<string, { blockPoint: string; targetId: string }>();
+  for (const f of getCommanderFleets(pilot.fleets.ally)) {
+    if (f.currentOrder?.kind !== 'openRoad') continue;
+    if (f.status !== 'at_base' && f.status !== 'capital') continue;
+    if (f.openRoadOff === true) continue;
+    if (!f.locationId || !f.blockedBy) continue;
+    if (getSectorFaction(curPilot, f.locationId) !== 'allied') continue;
+    const key = `${f.locationId}::${f.blockedBy}`;
+    if (!groupMeta.has(key)) {
+      groupMeta.set(key, { blockPoint: f.locationId, targetId: f.blockedBy });
+      groupKeys.push(key);
+    }
+  }
+  groupKeys.sort();
+
+  const meetsReadyGate = (f: Fleet): boolean => {
+    const rd = getGroupReadiness(f.pool, { currentDay: safeDay });
+    if (rd.total <= 0 || rd.ready <= 0) return false;
+    return (rd.ready * 100) / rd.total >= openRoadCfg.minReadyPct;
+  };
+
+  for (const key of groupKeys) {
+    const meta = groupMeta.get(key);
+    if (!meta) continue;
+    const { blockPoint, targetId } = meta;
+    if (!curPilot.fleets) break;
+    if (getSectorFaction(curPilot, blockPoint) !== 'allied') continue;
+
+    // Re-read current eligible blocked commander fleets at this block point targeting targetId
+    const cmdrHolders = getCommanderFleets(curPilot.fleets.ally).filter(
+      (f) =>
+        f.currentOrder?.kind === 'openRoad' &&
+        (f.status === 'at_base' || f.status === 'capital') &&
+        f.openRoadOff !== true &&
+        f.locationId === blockPoint &&
+        f.blockedBy === targetId
+    );
+    if (cmdrHolders.length === 0) continue;
+
+    // Cadence gate: every `everyDays`
+    const dueHolders = cmdrHolders.filter(
+      (f) =>
+        f.lastOpenRoadAttackDay === undefined ||
+        safeDay - f.lastOpenRoadAttackDay >= openRoadCfg.everyDays
+    );
+    if (dueHolders.length === 0) continue;
+
+    // Adjacency check
+    if (!neighbours(blockPoint).includes(targetId)) continue;
+
+    const targetFaction = getSectorFaction(curPilot, targetId);
+    const targetNode = getMapNodeById(targetId);
+    const targetVi = getFleetSectorDisplayName(targetId, 'vi');
+    const targetEn = getFleetSectorDisplayName(targetId, 'en');
+    const blockVi = getFleetSectorDisplayName(blockPoint, 'vi');
+    const blockEn = getFleetSectorDisplayName(blockPoint, 'en');
+    const primaryFleetName =
+      dueHolders.length === 1
+        ? dueHolders[0].name
+        : dueHolders.map((f) => f.name).join(', ');
+
+    // Neutral blocker: no attack, report.
+    if (targetFaction === 'neutral') {
+      const neutralLogs: FleetLogEntry[] = dueHolders.map((f) => ({
+        day: safeDay,
+        faction: 'ally',
+        fleetId: f.id,
+        kind: 'order_auto',
+        params: {
+          openRoadNeutral: true,
+          fleetName: f.name,
+          blockBaseId: blockPoint,
+          targetId,
+        },
+        textVi: `${f.name} bị ${targetVi} (trung lập) chặn đường tại ${blockVi} — không tấn công`,
+        textEn: `${f.name} blocked by neutral ${targetEn} at ${blockEn} — holding fire`,
+      }));
+      for (const f of dueHolders) {
+        curPilot = updateCommanderFleetInPilot(curPilot, f.id, (fl) => ({
+          ...fl,
+          lastOpenRoadAttackDay: safeDay,
+        }));
+      }
+      curPilot = {
+        ...curPilot,
+        fleetLog: appendFleetLog(
+          curPilot.fleetLog,
+          neutralLogs,
+          fleetsCfg.fleetLogSize
+        ),
+      };
+      emittedNews.push({
+        day: safeDay,
+        kind: 'fleet',
+        sectorId: targetId,
+        otherId: blockPoint,
+        params: {
+          type: 'open_road_neutral',
+          fleetName: primaryFleetName,
+          blockBaseId: blockPoint,
+        },
+      });
+      continue;
+    }
+
+    // Only attack while enemy-held
+    if (targetFaction !== 'hostile' || !targetNode) continue;
+
+    // Ready % gate: only commander fleets with 'openRoad' start such attacks
+    const readyCmdrAttackers = dueHolders.filter(meetsReadyGate);
+    if (readyCmdrAttackers.length === 0) continue;
+
+    const helperNationalAttackers: Fleet[] = openRoadCfg.help
+      ? getNationalFleets(curPilot.fleets.ally).filter(
+          (f) =>
+            (f.status === 'at_base' || f.status === 'capital') &&
+            f.locationId === blockPoint &&
+            f.role === 'assault' &&
+            meetsReadyGate(f)
+        )
+      : [];
+
+    const allAttackers: Fleet[] = [
+      ...readyCmdrAttackers,
+      ...helperNationalAttackers,
+    ];
+    const allyEntries: AutoClashFleetEntry[] = [];
+    let totalGearSent = 0;
+    let nationalGearSent = 0;
+    let cmdrGearSent = 0;
+    let ourPower = 0;
+    for (const f of allAttackers) {
+      const sent = Math.max(0, Math.floor(f.pool.ready));
+      if (sent <= 0) continue;
+      const isCmdr = isCommanderFleet(f);
+      const power =
+        sent *
+        (isCmdr ? supportCfg.commanderPowerPerGear : supportCfg.powerPerGear);
+      allyEntries.push({
+        fleetId: f.id,
+        fleetName: f.name,
+        faction: 'ally',
+        kind: isCmdr ? 'commander' : 'national',
+        sent,
+        power,
+      });
+      totalGearSent += sent;
+      if (isCmdr) cmdrGearSent += sent;
+      else nationalGearSent += sent;
+      ourPower += power;
+    }
+    if (cmdrGearSent <= 0 || ourPower <= 0) continue;
+
+    const allyPlan: AutoClashFleetSidePlan = {
+      entries: allyEntries,
+      totalGearSent,
+      nationalGearSent,
+      cmdrGearSent,
+      totalPower: ourPower,
+    };
+
+    const targetBase: BaseRuntimeState = curPilot.baseStates?.[targetId] ?? {
+      faction: 'hostile',
+      status: 'operational',
+      repairMonthsRemaining: 0,
+      underAttack: false,
+      attackCountdownMonths: 0,
+      attackFromSectorId: null,
+    };
+    const enemyAutoPower = targetBase.life
+      ? computeSideAutoPower(
+          targetNode.baseType,
+          targetBase.life,
+          'hostile',
+          baseLifeCfg,
+          safeDay,
+          baseTypesCfg,
+          targetNode.baseTypeVariant
+        )
+      : 25;
+    const enemyFleetPlan = planAutoClashFleetSupport(
+      curPilot,
+      'enemy',
+      targetId,
+      'defend',
+      effectiveAdminCfg
+    );
+    const enemyTotalPower = enemyAutoPower + enemyFleetPlan.totalPower;
+    const winChance = ourPower / (ourPower + enemyTotalPower);
+    const winPct = winChance * 100;
+
+    // Mark cadence day on participating commander fleets
+    for (const f of readyCmdrAttackers) {
+      curPilot = updateCommanderFleetInPilot(curPilot, f.id, (fl) => ({
+        ...fl,
+        lastOpenRoadAttackDay: safeDay,
+      }));
+    }
+
+    // Win chance gate: below minWinPct -> hold ("chưa đủ quân")
+    if (winPct < openRoadCfg.minWinPct) {
+      const pctRounded = Math.round(winPct);
+      const holdLogs: FleetLogEntry[] = readyCmdrAttackers.map((f) => ({
+        day: safeDay,
+        faction: 'ally',
+        fleetId: f.id,
+        kind: 'order_auto',
+        params: {
+          openRoadHold: true,
+          fleetName: f.name,
+          blockBaseId: blockPoint,
+          targetId,
+          winPct: pctRounded,
+          minWinPct: openRoadCfg.minWinPct,
+        },
+        textVi: `${f.name} giữ ${blockVi} chưa đánh ${targetVi} (chưa đủ quân: ${pctRounded}% < ${openRoadCfg.minWinPct}%)`,
+        textEn: `${f.name} holds ${blockEn} against ${targetEn} (not enough forces: ${pctRounded}% < ${openRoadCfg.minWinPct}%)`,
+      }));
+      curPilot = {
+        ...curPilot,
+        fleetLog: appendFleetLog(
+          curPilot.fleetLog,
+          holdLogs,
+          fleetsCfg.fleetLogSize
+        ),
+      };
+      continue;
+    }
+
+    // Roll battle outcome
+    const won = rng() < winChance;
+    const attackerFleetLabel =
+      readyCmdrAttackers.length === 1
+        ? readyCmdrAttackers[0].name
+        : readyCmdrAttackers.map((f) => f.name).join(', ');
+    const defenderCount =
+      Math.max(
+        0,
+        targetBase.life?.garrison.ready ??
+          targetNode.squadSize ??
+          getBaseTypeRow(
+            targetNode.baseType,
+            baseTypesCfg,
+            targetNode.baseTypeVariant
+          ).defenseSquad
+      ) + enemyFleetPlan.totalGearSent;
+    const attackerLv = Math.max(
+      1,
+      curPilot.gears?.[curPilot.activeGearId]?.level ?? targetNode.baseLevel ?? 1
+    );
+
+    // Apply fleet losses (both sides)
+    const allyLossRes = applyAutoClashFleetLosses(
+      curPilot,
+      allyPlan,
+      won,
+      'skirmish',
+      targetId,
+      safeDay,
+      effectiveAdminCfg
+    );
+    curPilot = allyLossRes.pilot;
+    let totalAllyLostGear = 0;
+    for (const lost of Object.values(allyLossRes.damagedByFleetId)) {
+      totalAllyLostGear += Math.max(0, Math.floor(lost));
+    }
+
+    let enemyFleetRemoved = 0;
+    if (enemyFleetPlan.totalGearSent > 0) {
+      const enemyLossRes = applyAutoClashFleetLosses(
+        curPilot,
+        enemyFleetPlan,
+        !won,
+        'raid',
+        targetId,
+        safeDay,
+        effectiveAdminCfg
+      );
+      curPilot = enemyLossRes.pilot;
+      for (const lost of Object.values(enemyLossRes.damagedByFleetId)) {
+        enemyFleetRemoved += Math.max(0, Math.floor(lost));
+      }
+    }
+
+    // Pay commander GEAR auto-fight reward
+    const rewardRes = payAutoClashCommanderReward(
+      curPilot,
+      {
+        allyPlan,
+        totalGearSent: allyPlan.totalGearSent,
+        sectorId: targetId,
+        day: safeDay,
+        won,
+        enemyCount: Math.max(1, defenderCount),
+        enemyLevel: attackerLv,
+        enemyDestroyed: won ? Math.max(1, defenderCount) : enemyFleetRemoved,
+      },
+      effectiveAdminCfg
+    );
+    curPilot = rewardRes.pilot;
+    const paidParams = {
+      paidCr: rewardRes.paidCr,
+      paidWp: rewardRes.paidWp,
+      paidExp: rewardRes.paidExp,
+    };
+
+    if (!won) {
+      // Lose: fleet losses only (no siege damage to enemy base)
+      const loseLog: FleetLogEntry = {
+        day: safeDay,
+        faction: 'ally',
+        fleetId: readyCmdrAttackers[0].id,
+        kind: 'battle',
+        params: {
+          openRoad: true,
+          outcome: 'lose',
+          fleetName: attackerFleetLabel,
+          sectorId: targetId,
+          lostGear: totalAllyLostGear,
+          ...paidParams,
+        },
+        textVi: `${attackerFleetLabel} đánh ${targetVi} mở đường: thua, mất ${totalAllyLostGear} GEAR (đang sửa)`,
+        textEn: `${attackerFleetLabel} attacked ${targetEn} to open the road: defeat, lost ${totalAllyLostGear} GEAR (repairing)`,
+      };
+      curPilot = {
+        ...curPilot,
+        fleetLog: appendFleetLog(
+          curPilot.fleetLog,
+          [loseLog],
+          fleetsCfg.fleetLogSize
+        ),
+      };
+      emittedNews.push({
+        day: safeDay,
+        kind: 'fleet',
+        sectorId: targetId,
+        otherId: blockPoint,
+        params: {
+          type: 'open_road_lose',
+          fleetName: attackerFleetLabel,
+          lostGear: totalAllyLostGear,
+          ...paidParams,
+        },
+      });
+      continue;
+    }
+
+    // Win: 100% siege damage like an expired raid
+    const latestTargetBase = curPilot.baseStates?.[targetId] ?? targetBase;
+    const beforeSiege = getBaseSiege(
+      latestTargetBase,
+      targetNode.baseType,
+      siegeCfg,
+      baseLifeCfg,
+      baseTypesCfg,
+      targetNode.baseTypeVariant
+    );
+    const siegeDmg = applySiegeDamage(
+      buildAutoClashSiegeInput({
+        attackerCount: Math.max(1, allyPlan.totalGearSent),
+        defenderCount,
+        attackerGearLevel: attackerLv,
+        siege: beforeSiege,
+        siegeDamageTakenPct: getBaseSiegeDamageTakenPct(
+          latestTargetBase,
+          targetNode.baseType,
+          baseLifeCfg,
+          baseTypesCfg,
+          targetNode.baseTypeVariant
+        ),
+        siegeDealtPct: getPolicyEffectSum(
+          curPilot,
+          'allied',
+          'siegeDealtPct',
+          nationCfg
+        ),
+        scalePct: 100,
+      }),
+      siegeCfg
+    );
+
+    const isEnemyCapital = targetNode.baseType === 'capital';
+    let captured = false;
+    let shieldAfter = siegeDmg.shield;
+    let hpAfter = siegeDmg.hp;
+
+    if (isEnemyCapital) {
+      // Enemy capital can be damaged but NEVER captured this way
+      hpAfter = siegeDmg.broken ? 1 : Math.max(1, siegeDmg.hp);
+      curPilot = {
+        ...curPilot,
+        baseStates: {
+          ...curPilot.baseStates,
+          [targetId]: {
+            ...latestTargetBase,
+            status: 'damaged',
+            repairMonthsRemaining: 0,
+            siegeShield: siegeDmg.shield,
+            siegeHp: hpAfter,
+            siegeMaxSnapshot: {
+              hp: beforeSiege.maxHp,
+              shield: beforeSiege.maxShield,
+            },
+            lastAttackedMonth: curMonth,
+          },
+        },
+      };
+    } else if (siegeDmg.broken) {
+      captured = true;
+      shieldAfter = 0;
+      hpAfter = 0;
+      const capRes = applyBaseOwnerChange(
+        curPilot,
+        targetId,
+        'allied',
+        safeDay,
+        'fleet_open_road',
+        {
+          baseCaptureCfg,
+          baseSiegeCfg: siegeCfg,
+          baseLifeCfg,
+          baseTypesCfg,
+          baseBuffsCfg,
+          nationCfg,
+          nationBuffsCfg,
+          month: curMonth,
+          skipWorldNewsAppend: true,
+        }
+      );
+      curPilot = capRes.pilot;
+      if (capRes.news.length > 0) {
+        emittedNews.push(...capRes.news);
+      }
+    } else {
+      curPilot = {
+        ...curPilot,
+        baseStates: {
+          ...curPilot.baseStates,
+          [targetId]: {
+            ...latestTargetBase,
+            status: 'damaged',
+            repairMonthsRemaining: 0,
+            siegeShield: siegeDmg.shield,
+            siegeHp: siegeDmg.hp,
+            siegeMaxSnapshot: {
+              hp: beforeSiege.maxHp,
+              shield: beforeSiege.maxShield,
+            },
+            lastAttackedMonth: curMonth,
+          },
+        },
+      };
+    }
+
+    const shieldLost = Math.max(0, Math.round(beforeSiege.shield - shieldAfter));
+    const hpLost = Math.max(0, Math.round(beforeSiege.hp - hpAfter));
+
+    if (captured) {
+      // ITEM 5: Same-day route re-check & continue original order after capture
+      const resumeRes = resumeOrRepickOpenRoadFleets(
+        curPilot,
+        safeDay,
+        effectiveAdminCfg
+      );
+      curPilot = resumeRes.pilot;
+      const resumedGoalId =
+        readyCmdrAttackers
+          .map((f) => resumeRes.resumedGoalsByFleetId[f.id])
+          .find((id): id is string => Boolean(id)) ??
+        Object.values(resumeRes.resumedGoalsByFleetId)[0];
+
+      const goalVi = resumedGoalId
+        ? getFleetSectorDisplayName(resumedGoalId, 'vi')
+        : '';
+      const goalEn = resumedGoalId
+        ? getFleetSectorDisplayName(resumedGoalId, 'en')
+        : '';
+      const capLog: FleetLogEntry = {
+        day: safeDay,
+        faction: 'ally',
+        fleetId: readyCmdrAttackers[0].id,
+        kind: 'battle',
+        params: {
+          openRoad: true,
+          outcome: 'capture',
+          fleetName: attackerFleetLabel,
+          sectorId: targetId,
+          ...(resumedGoalId ? { goalId: resumedGoalId } : {}),
+          ...paidParams,
+        },
+        textVi: resumedGoalId
+          ? `Đã chiếm ${targetVi}, đường tới ${goalVi} đã thông`
+          : `${attackerFleetLabel} đã chiếm ${targetVi} mở đường`,
+        textEn: resumedGoalId
+          ? `Captured ${targetEn}, road to ${goalEn} is open`
+          : `${attackerFleetLabel} captured ${targetEn} to open the road`,
+      };
+      curPilot = {
+        ...curPilot,
+        fleetLog: appendFleetLog(
+          curPilot.fleetLog,
+          [capLog],
+          fleetsCfg.fleetLogSize
+        ),
+      };
+      emittedNews.push({
+        day: safeDay,
+        kind: 'fleet',
+        sectorId: targetId,
+        ...(resumedGoalId ? { otherId: resumedGoalId } : {}),
+        params: {
+          type: 'open_road_capture',
+          fleetName: attackerFleetLabel,
+          roadOpen: Boolean(resumedGoalId),
+          ...(resumedGoalId ? { goalId: resumedGoalId } : {}),
+          ...paidParams,
+        },
+      });
+    } else {
+      const dmgTextVi =
+        shieldLost > 0 && hpLost > 0
+          ? `khiên −${shieldLost}, HP −${hpLost}`
+          : shieldLost > 0
+            ? `khiên −${shieldLost}`
+            : `HP −${hpLost}`;
+      const dmgTextEn =
+        shieldLost > 0 && hpLost > 0
+          ? `shield −${shieldLost}, HP −${hpLost}`
+          : shieldLost > 0
+            ? `shield −${shieldLost}`
+            : `HP −${hpLost}`;
+      const winLog: FleetLogEntry = {
+        day: safeDay,
+        faction: 'ally',
+        fleetId: readyCmdrAttackers[0].id,
+        kind: 'battle',
+        params: {
+          openRoad: true,
+          outcome: 'win',
+          fleetName: attackerFleetLabel,
+          sectorId: targetId,
+          shieldLost,
+          hpLost,
+          isCapital: isEnemyCapital,
+          ...paidParams,
+        },
+        textVi: `${attackerFleetLabel} đánh ${targetVi} mở đường: thắng, ${dmgTextVi}`,
+        textEn: `${attackerFleetLabel} attacked ${targetEn} to open the road: victory, ${dmgTextEn}`,
+      };
+      curPilot = {
+        ...curPilot,
+        fleetLog: appendFleetLog(
+          curPilot.fleetLog,
+          [winLog],
+          fleetsCfg.fleetLogSize
+        ),
+      };
+      emittedNews.push({
+        day: safeDay,
+        kind: 'fleet',
+        sectorId: targetId,
+        otherId: blockPoint,
+        params: {
+          type: 'open_road_win',
+          fleetName: attackerFleetLabel,
+          shieldLost,
+          hpLost,
+          isCapital: isEnemyCapital,
+          ...paidParams,
+        },
+      });
+    }
+  }
+
+  if (!opts?.skipWorldNewsAppend && emittedNews.length > 0) {
+    const nextWorldNews = appendNewsCapped(
+      curPilot.worldNews,
+      emittedNews,
+      baseLifeCfg.newsSize
+    );
+    curPilot = {
+      ...curPilot,
+      ...(nextWorldNews !== undefined ? { worldNews: nextWorldNews } : {}),
+    };
+  }
+
+  return { pilot: curPilot, news: emittedNews };
+}
+
+export interface DailyFleetCommandPassOptions {
+  rng?: () => number;
+  skipWorldNewsAppend?: boolean;
+}
+
+export interface DailyFleetCommandPassResult {
+  pilot: PilotAccount;
+  news: WorldNewsEntry[];
+}
+
+/**
+ * Runs the daily Bộ Tư lệnh pass for both factions (`'ally'` and `'enemy'`),
+ * monthly AI regular GEAR hiring (FLEET-HIRE-1), commander upkeep/escort refill,
+ * plus CMDR-1e daily priority queue drain, blocked-road unblock/re-pick, and open-road attacks.
+ */
+export function runDailyFleetCommandPassWithEvents(
+  pilot: PilotAccount,
+  currentDay: number,
+  adminConfig?: Partial<AdminConfig> | null,
+  opts?: DailyFleetCommandPassOptions
+): DailyFleetCommandPassResult {
   const afterAlly = runDailyFleetCommandForFaction(
     pilot,
     'ally',
@@ -831,7 +1936,45 @@ export function runDailyFleetCommandPass(
     currentDay,
     adminConfig
   ).pilot;
-  return runDailyCommanderEscortRefill(afterUpkeep, currentDay, adminConfig);
+  const afterEscortRefill = runDailyCommanderEscortRefill(
+    afterUpkeep,
+    currentDay,
+    adminConfig
+  );
+  const afterPendingDrain = drainCommanderPendingOrdersForDay(
+    afterEscortRefill,
+    currentDay,
+    adminConfig
+  );
+  const afterUnblockCheck = resumeOrRepickOpenRoadFleets(
+    afterPendingDrain,
+    currentDay,
+    adminConfig
+  ).pilot;
+  return runDailyCommanderOpenRoadPass(
+    afterUnblockCheck,
+    currentDay,
+    adminConfig,
+    opts
+  );
+}
+
+/**
+ * Runs the daily Bộ Tư lệnh pass for both factions (`'ally'` and `'enemy'`),
+ * plus monthly AI regular GEAR hiring (FLEET-HIRE-1) and CMDR-1e commander open-road pass.
+ */
+export function runDailyFleetCommandPass(
+  pilot: PilotAccount,
+  currentDay: number,
+  adminConfig?: Partial<AdminConfig> | null,
+  opts?: DailyFleetCommandPassOptions
+): PilotAccount {
+  return runDailyFleetCommandPassWithEvents(
+    pilot,
+    currentDay,
+    adminConfig,
+    opts
+  ).pilot;
 }
 
 // ---------------------------------------------------------------------------

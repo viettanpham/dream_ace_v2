@@ -39,6 +39,7 @@ import type {
   RegularForceKind,
   TravelLeg,
   TravelOrderSource,
+  TravelRoute,
   WorldNewsEntry,
 } from '../types/game';
 import { getEnemyNationName } from '../utils/battleDisplay';
@@ -57,7 +58,7 @@ import {
   sanitizeRecoveryPool,
 } from './gearRecovery';
 import { getSupportRepairTimePct } from './nationBuffs';
-import { computeRoute, sanitizeTravelLegs, type ComputedRoute } from './travel';
+import { computeRoute, sanitizeTravelLegs } from './travel';
 import {
   autoAssignAdmiralForFleet,
   getFleetRecoveryAdmiralMods,
@@ -2050,8 +2051,7 @@ export function isBaseUnderAttackOrBesieged(
   const pct = getSiegePct(siege);
   const avgPct = Math.round((pct.shieldPct + pct.hpPct) / 2);
   const threshold = clampPct(
-    baseState?.forceCommitManagerAuto?.besiegedAvgPct ??
-      pilot.nationForceCommit?.managerAuto?.besiegedAvgPct ??
+    baseState?.forceCommit?.managerAuto?.besiegedAvgPct ??
       adminConfig?.forceCommit?.managerAuto?.besiegedAvgPct,
     70
   );
@@ -2173,7 +2173,7 @@ function computeMapHopDistancesFrom(targetId: string): Map<string, number> {
 export interface BlockedRoadPlan {
   blockBaseId: string;
   blockedBy: string;
-  route: ComputedRoute;
+  route: TravelRoute;
   hopsToGoal: number;
 }
 
@@ -2905,7 +2905,7 @@ export function orderMove(
           day: today,
           faction: 'ally',
           fleetId: fleet.id,
-          kind: 'order',
+          kind: 'order_cmd',
           params: {
             openRoad: true,
             fleetName: fleet.name,
@@ -4336,7 +4336,7 @@ export function tickFleetsForDayWithEvents(
                     day: safeDay,
                     faction: 'ally',
                     fleetId: next.id,
-                    kind: 'order',
+                    kind: 'order_auto',
                     params: {
                       openRoad: true,
                       fleetName: next.name,

@@ -610,6 +610,62 @@ export function formatWorldNewsParts(
       break;
     }
     case 'fleet': {
+      const fleetType = String(params.type ?? 'enemy_reinforce');
+      const fleetName = String(params.fleetName ?? '');
+      if (fleetType === 'open_road_win') {
+        const shieldLost = Math.max(0, Math.round(Number(params.shieldLost ?? 0)));
+        const hpLost = Math.max(0, Math.round(Number(params.hpLost ?? 0)));
+        if (shieldLost > 0 && hpLost > 0) {
+          body = t('worldNews.fleet_open_road_win_both', {
+            fleet: fleetName,
+            sector,
+            shield: shieldLost,
+            hp: hpLost,
+          });
+        } else if (shieldLost > 0) {
+          body = t('worldNews.fleet_open_road_win_shield', {
+            fleet: fleetName,
+            sector,
+            shield: shieldLost,
+          });
+        } else {
+          body = t('worldNews.fleet_open_road_win_hp', {
+            fleet: fleetName,
+            sector,
+            hp: hpLost,
+          });
+        }
+        break;
+      }
+      if (fleetType === 'open_road_lose') {
+        const lost = Math.max(0, Math.round(Number(params.lostGear ?? 0)));
+        body = t('worldNews.fleet_open_road_lose', {
+          fleet: fleetName,
+          sector,
+          lost,
+        });
+        break;
+      }
+      if (fleetType === 'open_road_capture') {
+        const roadOpen = Boolean(params.roadOpen);
+        const goalId =
+          typeof params.goalId === 'string' && params.goalId.length > 0
+            ? params.goalId
+            : entry.otherId ?? '';
+        const goal = goalId ? safeSectorName(goalId) : '';
+        body =
+          roadOpen && goal
+            ? t('worldNews.fleet_open_road_capture_open', { sector, goal })
+            : t('worldNews.fleet_open_road_capture', { sector });
+        break;
+      }
+      if (fleetType === 'open_road_neutral') {
+        body = t('worldNews.fleet_open_road_neutral', {
+          fleet: fleetName,
+          sector,
+        });
+        break;
+      }
       const fallbackNation =
         getEnemyNationName(undefined, undefined, getActiveMap()) ??
         t('worldNews.captureFactionHostile');
