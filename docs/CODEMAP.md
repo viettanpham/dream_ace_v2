@@ -2063,3 +2063,13 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/engine/combatInit.ts — CMDR-1e forwarded optional `cmdrPick` in `createInitialBattleState` to `planBattleForceCommit`
 - src/store/useGameStore.ts — CMDR-1e forwarded optional `cmdrPick` in `launchBattleForSector` and preserved it in `startAutoRepeat`
 - src/engine/__tests__/cmdr1e.test.ts — NEW CMDR-1e 5 tests (a)-(e) covering priority/emergency queue, blocked-road fallback & resume, ready/winPct/neutral gates, open-road damage/capture/capital/switch-off, and manual battle `cmdrPick`
+- src/types/game.ts — CMDR-1f added `FleetRank`, `FleetRanksConfig`, `FleetLeaderTransit`, `FleetCommandState`, `FleetDetachedFrom`, optional `FleetsConfig.ranks`, and optional `Fleet.command`/`Fleet.detachedFrom`
+- src/engine/fleets.ts — CMDR-1f added national `maxGear = max(100, current)` + carrier +10 via `getFleetGearCap`, `DEFAULT_FLEET_RANKS_CONFIG`/`sanitizeFleetRanksConfig`, command seat math/reconcile/transit tick, `isStandingCommanderLoan`/`repairOrphanAutoHelpBases`, and detachment daily tick hook
+- src/engine/admirals.ts — CMDR-1f added `assignFleetLeader` (global 1-seat uniqueness, recruit-only officer), transit-aware `resolveFleetAdmiral`, and rank-scaled `computeBattleAdmiralPlan` (captain `captainPct`, vice `vicePct` with same-class strongest dedup, officer 0% unless detachment)
+- src/engine/detachments.ts — NEW CMDR-1f `createDetachment`, `formatDefaultDetachmentName`, `recallDetachment`, `mergeDetachmentIntoSource`, `tickDetachmentsForDay`, and `transferLeader` (same-kind, free-seat, captain replacement, cross-base transit)
+- src/engine/commanderFleets.ts — CMDR-1f excluded detachments from max fleet count/`total` and re-exported rank/detachment/transfer/standing-loan APIs
+- src/engine/baseLife.ts — CMDR-1f imported `./detachments` to ensure daily detachment hook registration
+- src/engine/fleetSupport.ts — CMDR-1f added `standingOnly` to `setLoanGear`, standing-loan check in `recallLoan`, daily `repairOrphanAutoHelpBases`, and `'auto'` base "Ask for more" (`payload.extra = true`) in `checkCommanderHelpRequestsForDay` & `applyCmdrHelpInboxHandler`
+- src/i18n/vi.ts — CMDR-1f added Vietnamese keys `command.inbox.cmdrHelpExtra*` and `command.fleet.*`
+- src/i18n/en.ts — CMDR-1f added matching English keys with full parity
+- src/engine/__tests__/cmdr1f.test.ts — NEW CMDR-1f 7 tests covering ranks/seats/national `maxGear`, reserve demotion, rank battle buffs, detachments, `transferLeader`, standing-loan `'auto' -> 'ask'` repair, and "Ask for more"

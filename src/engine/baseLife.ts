@@ -95,6 +95,7 @@ import {
 } from './admirals';
 import { runDailyFleetCommandPassWithEvents } from './fleetCommand';
 import { FLEET_SUPPORT_CLASH_PROVIDER } from './fleetSupport';
+import './detachments';
 import { tickGearTransfersForDay } from './travel';
 import { processManagerTransferArrivals } from './managers';
 import { syncEnemyManagers } from './enemyFaction';

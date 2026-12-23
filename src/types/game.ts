@@ -2192,6 +2192,48 @@ export interface FleetsConfig {
   commander?: CommanderFleetsConfig;
   /** CMDR-1d: Posted fleet participation in automatic raids, frontier clashes, and base auto missions. */
   support?: FleetSupportConfig;
+  /** CMDR-1f: Command rank seat ratios & battle buff percentages. */
+  ranks?: FleetRanksConfig;
+}
+
+export type FleetRank = 'captain' | 'vice' | 'officer';
+
+export interface FleetRanksConfig {
+  /** Current GEAR per vice seat (min 1 seat when leader cap allows; default 50). */
+  vicePer: number;
+  /** Current GEAR per officer seat (default 12). */
+  officerPer: number;
+  /** Captain battle buff scaling % (default 100). */
+  captainPct: number;
+  /** Vice battle buff scaling % (default 90). */
+  vicePct: number;
+  /** Officer detachment-leader battle buff scaling % (default 80). */
+  officerPct: number;
+}
+
+export interface FleetLeaderTransit {
+  admiralId: string;
+  arriveDay: number;
+  fromSectorId?: string;
+  toSectorId?: string;
+}
+
+export interface FleetCommandState {
+  vices: (string | null)[];
+  officers: (string | null)[];
+  reserve: string[];
+  /** Leaders currently transferring to this fleet ("đang điều chuyển", no buff until arriveDay). */
+  transit?: FleetLeaderTransit[];
+}
+
+export interface FleetDetachedFrom {
+  fleetId: string;
+  returnDay: number | null;
+  leaderRank: FleetRank;
+  /** Original seat index on the source fleet (for restoring on return). */
+  originSeat?: number;
+  /** True once the detachment is traveling back to merge with its source fleet. */
+  returning?: boolean;
 }
 
 export interface FleetSupportConfig {
@@ -2213,7 +2255,7 @@ export interface Fleet {
   faction: FleetFaction;
   /** CMDR-1a: Fleet ownership kind (absent = 'national'; 'commander' allowed only in pilot.fleets.ally). */
   kind?: FleetKind;
-  /** CMDR-1a: Base GEAR cap override for commander fleets (flagship cap delta added on top). */
+  /** CMDR-1a / CMDR-1f: Base GEAR cap override (flagship cap delta added on top). */
   maxGear?: number;
   /** CMDR-1d: Optional per-fleet max GEAR lent to base auto missions (null/undefined = inherit config/base). */
   helpMaxGear?: number | null;
@@ -2250,6 +2292,10 @@ export interface Fleet {
   openRoadOff?: boolean;
   /** CMDR-1e: Last campaign day this fleet attempted/evaluated an open-road attack. */
   lastOpenRoadAttackDay?: number;
+  /** CMDR-1f: Optional command staff (vices, officers, reserve, and in-transit transfers). */
+  command?: FleetCommandState;
+  /** CMDR-1f: Present when this fleet is a detachment ("Biệt đội") split from a parent fleet. */
+  detachedFrom?: FleetDetachedFrom;
 }
 
 export type AdmiralEffectScope = 'fleet' | 'side' | 'base' | 'nation' | 'commander';

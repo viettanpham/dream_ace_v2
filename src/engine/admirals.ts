@@ -12,7 +12,10 @@ import type {
   CombatSide,
   CombatUnit,
   Fleet,
+  FleetCommandState,
   FleetFaction,
+  FleetRank,
+  FleetRanksConfig,
   FleetRole,
   Language,
   LegendaryAdmiralDef,
@@ -302,12 +305,79 @@ export function resolveAdmiralById(
   return null;
 }
 
+const DEFAULT_RANKS_LOCAL: FleetRanksConfig = {
+  vicePer: 50,
+  officerPer: 12,
+  captainPct: 100,
+  vicePct: 90,
+  officerPct: 80,
+};
+
+function sanitizeRanksLocal(
+  raw?: Partial<FleetRanksConfig> | null
+): FleetRanksConfig {
+  if (!raw || typeof raw !== 'object') return { ...DEFAULT_RANKS_LOCAL };
+  return {
+    vicePer: clampInt(raw.vicePer, DEFAULT_RANKS_LOCAL.vicePer, 1, ADMIRALS_MAX_NUM),
+    officerPer: clampInt(
+      raw.officerPer,
+      DEFAULT_RANKS_LOCAL.officerPer,
+      1,
+      ADMIRALS_MAX_NUM
+    ),
+    captainPct: clampInt(raw.captainPct, DEFAULT_RANKS_LOCAL.captainPct, 0, 500),
+    vicePct: clampInt(raw.vicePct, DEFAULT_RANKS_LOCAL.vicePct, 0, 500),
+    officerPct: clampInt(raw.officerPct, DEFAULT_RANKS_LOCAL.officerPct, 0, 500),
+  };
+}
+
+function isLeaderInTransitLocal(
+  fleet: Pick<Fleet, 'command'> | null | undefined,
+  admiralId: string | null | undefined,
+  currentDay?: number
+): boolean {
+  if (!admiralId || !fleet?.command?.transit || fleet.command.transit.length === 0) {
+    return false;
+  }
+  const entry = fleet.command.transit.find((t) => t.admiralId === admiralId);
+  if (!entry) return false;
+  if (typeof currentDay === 'number' && Number.isFinite(currentDay)) {
+    return Math.floor(currentDay) < entry.arriveDay;
+  }
+  return true;
+}
+
+function getFleetSeatCountsLocal(
+  fleet: Pick<Fleet, 'pool'>,
+  ranks: FleetRanksConfig
+): { viceSeats: number; officerSeats: number } {
+  const current =
+    Math.max(0, Math.floor(fleet.pool.ready)) +
+    (Array.isArray(fleet.pool.damagedUntil) ? fleet.pool.damagedUntil.length : 0);
+  const maxNonCaptain = Math.max(0, Math.floor(current / 2) - 1);
+  const viceSeats = Math.min(
+    Math.max(1, Math.floor(current / ranks.vicePer)),
+    maxNonCaptain
+  );
+  const officerSeats = Math.min(
+    Math.floor(current / ranks.officerPer),
+    Math.max(0, maxNonCaptain - viceSeats)
+  );
+  return { viceSeats, officerSeats };
+}
+
 export function resolveFleetAdmiral(
-  pilot: Pick<PilotAccount, 'admirals'> | null | undefined,
-  fleet: Pick<Fleet, 'admiralId'> | null | undefined,
+  pilot:
+    | (Pick<PilotAccount, 'admirals'> & { worldClock?: PilotAccount['worldClock'] })
+    | null
+    | undefined,
+  fleet: (Pick<Fleet, 'admiralId'> & { command?: Fleet['command'] }) | null | undefined,
   rawCfg?: Partial<AdmiralsConfig> | null
 ): ResolvedAdmiral | null {
   if (!fleet?.admiralId) return null;
+  if (isLeaderInTransitLocal(fleet, fleet.admiralId, pilot?.worldClock?.worldDay)) {
+    return null;
+  }
   return resolveAdmiralById(pilot, fleet.admiralId, rawCfg);
 }
 
@@ -522,7 +592,9 @@ export function doesAdmiralWhenMatchRound(
 }
 
 export function computeBattleAdmiralPlan(params: {
-  pilot: Pick<PilotAccount, 'baseStates' | 'fleets' | 'admirals'>;
+  pilot: Pick<PilotAccount, 'baseStates' | 'fleets' | 'admirals'> & {
+    worldClock?: PilotAccount['worldClock'];
+  };
   sectorId: string;
   battleKind: BattleKind;
   isPirateBattle: boolean;
@@ -531,6 +603,8 @@ export function computeBattleAdmiralPlan(params: {
   adminConfig?: Partial<AdminConfig> | null;
 }): BattleAdmiralPlan {
   const cfg = sanitizeAdmiralsConfig(params.adminConfig?.admirals);
+  const ranksCfg = sanitizeRanksLocal(params.adminConfig?.fleets?.ranks);
+  const currentDay = params.pilot.worldClock?.worldDay;
   const emptyPlan: BattleAdmiralPlan = {
     allySideEffects: [],
     enemySideEffects: [],
@@ -602,95 +676,147 @@ export function computeBattleAdmiralPlan(params: {
       const fleet = fleetList.find((f) => f.id === fid);
       if (!fleet) continue;
       const trainingBonus = Math.max(0, Math.floor(fleet.gearLevelBonus ?? 0));
-      let totalLevelBonus = trainingBonus;
 
-      const adm = resolveFleetAdmiral(params.pilot, fleet, cfg);
-      if (!adm) {
-        if (totalLevelBonus > 0) levelBonus[fid] = totalLevelBonus;
+      // CMDR-1f ITEM 3 & ITEM 4: Collect captain (with own rank % if detachment) + seated vices (officers give nothing unless leading a detachment).
+      const activeLeaders: Array<{ adm: ResolvedAdmiral; pct: number }> = [];
+      const seenLeaderIds = new Set<string>();
+
+      if (
+        fleet.admiralId &&
+        !isLeaderInTransitLocal(fleet, fleet.admiralId, currentDay)
+      ) {
+        const capAdm = resolveAdmiralById(params.pilot, fleet.admiralId, cfg);
+        if (capAdm) {
+          let capPct = ranksCfg.captainPct;
+          if (fleet.detachedFrom) {
+            if (fleet.detachedFrom.leaderRank === 'vice') {
+              capPct = ranksCfg.vicePct;
+            } else if (fleet.detachedFrom.leaderRank === 'officer') {
+              capPct = ranksCfg.officerPct;
+            }
+          }
+          activeLeaders.push({ adm: capAdm, pct: capPct });
+          seenLeaderIds.add(capAdm.id);
+        }
+      }
+
+      if (fleet.command && Array.isArray(fleet.command.vices)) {
+        const { viceSeats } = getFleetSeatCountsLocal(fleet, ranksCfg);
+        for (let i = 0; i < Math.min(viceSeats, fleet.command.vices.length); i++) {
+          const viceId = fleet.command.vices[i];
+          if (!viceId || seenLeaderIds.has(viceId)) continue;
+          if (isLeaderInTransitLocal(fleet, viceId, currentDay)) continue;
+          const viceAdm = resolveAdmiralById(params.pilot, viceId, cfg);
+          if (!viceAdm) continue;
+          activeLeaders.push({ adm: viceAdm, pct: ranksCfg.vicePct });
+          seenLeaderIds.add(viceAdm.id);
+        }
+      }
+
+      if (activeLeaders.length === 0) {
+        if (trainingBonus > 0) levelBonus[fid] = trainingBonus;
         continue;
       }
 
       const ownFleetEffects: ActiveBattleAdmiralEffect[] = [];
-      for (const eff of adm.classDef.effects) {
-        if (!doesBattleContextMatchWhen(eff.when, ctx)) continue;
+      const bestLevelPlusByClass = new Map<string, number>();
 
-        let val = getScaledEffectValue(eff, adm);
-        let stacksApplied: number | undefined;
-        if (eff.stack) {
-          const capped = Math.min(eff.stack.max, lossStacks);
-          if (capped <= 0) continue;
-          val = Number((val * capped).toFixed(4));
-          stacksApplied = capped;
-        }
+      for (const { adm, pct } of activeLeaders) {
+        const rankMult = pct / 100;
+        if (rankMult <= 0) continue;
 
-        if (eff.key === 'fleetGearLevelPlus') {
-          totalLevelBonus += Math.max(0, Math.round(val));
-          continue;
-        }
-        if (eff.key === 'creditRewardPct') {
-          creditBonusPct = Math.max(creditBonusPct, val);
-          continue;
-        }
-        if (eff.key === 'siegeDamagePct') {
-          siegeDamageBonusPct = Math.max(siegeDamageBonusPct, val);
-          continue;
-        }
-        if (
-          eff.key === 'enemyShieldRegenPct' ||
-          eff.key === 'enemySpeedPct'
-        ) {
-          const mappedKey =
-            eff.key === 'enemyShieldRegenPct' ? 'shieldRegenPct' : 'speedPct';
-          oppDebuffRaw.push({
-            classId: adm.classId,
-            key: mappedKey,
-            value: val,
-            when: eff.when,
-            sourceAdmiralId: adm.id,
-            scope: 'side',
-            ...(stacksApplied !== undefined ? { stacks: stacksApplied } : {}),
-          });
-          continue;
-        }
+        for (const eff of adm.classDef.effects) {
+          if (!doesBattleContextMatchWhen(eff.when, ctx)) continue;
 
-        if (eff.scope === 'side') {
-          sideRaw.push({
-            classId: adm.classId,
-            key: eff.key,
-            value: val,
-            when: eff.when,
-            sourceAdmiralId: adm.id,
-            scope: 'side',
-            ...(stacksApplied !== undefined ? { stacks: stacksApplied } : {}),
-          });
-        } else if (eff.scope === 'fleet') {
+          let val = getScaledEffectValue(eff, adm);
+          if (rankMult !== 1) {
+            val = Number((val * rankMult).toFixed(4));
+          }
+          let stacksApplied: number | undefined;
+          if (eff.stack) {
+            const capped = Math.min(eff.stack.max, lossStacks);
+            if (capped <= 0) continue;
+            val = Number((val * capped).toFixed(4));
+            stacksApplied = capped;
+          }
+
+          if (eff.key === 'fleetGearLevelPlus') {
+            const lvAdd = Math.max(0, Math.round(val));
+            const prevLv = bestLevelPlusByClass.get(adm.classId) ?? 0;
+            if (lvAdd > prevLv) {
+              bestLevelPlusByClass.set(adm.classId, lvAdd);
+            }
+            continue;
+          }
+          if (eff.key === 'creditRewardPct') {
+            creditBonusPct = Math.max(creditBonusPct, val);
+            continue;
+          }
+          if (eff.key === 'siegeDamagePct') {
+            siegeDamageBonusPct = Math.max(siegeDamageBonusPct, val);
+            continue;
+          }
           if (
-            eff.key === 'atkPct' ||
-            eff.key === 'defPct' ||
-            eff.key === 'hpPct' ||
-            eff.key === 'shieldPct' ||
-            eff.key === 'evaPct' ||
-            eff.key === 'speedPct' ||
-            eff.key === 'accuracyPct' ||
-            eff.key === 'critPct' ||
-            eff.key === 'critDmgPct' ||
-            eff.key === 'maxShieldPct' ||
-            eff.key === 'shieldRegenPct' ||
-            eff.key === 'spStartPct'
+            eff.key === 'enemyShieldRegenPct' ||
+            eff.key === 'enemySpeedPct'
           ) {
-            ownFleetEffects.push({
+            const mappedKey =
+              eff.key === 'enemyShieldRegenPct' ? 'shieldRegenPct' : 'speedPct';
+            oppDebuffRaw.push({
+              classId: adm.classId,
+              key: mappedKey,
+              value: val,
+              when: eff.when,
+              sourceAdmiralId: adm.id,
+              scope: 'side',
+              ...(stacksApplied !== undefined ? { stacks: stacksApplied } : {}),
+            });
+            continue;
+          }
+
+          if (eff.scope === 'side') {
+            sideRaw.push({
               classId: adm.classId,
               key: eff.key,
               value: val,
               when: eff.when,
               sourceAdmiralId: adm.id,
-              scope: 'fleet',
+              scope: 'side',
               ...(stacksApplied !== undefined ? { stacks: stacksApplied } : {}),
             });
+          } else if (eff.scope === 'fleet') {
+            if (
+              eff.key === 'atkPct' ||
+              eff.key === 'defPct' ||
+              eff.key === 'hpPct' ||
+              eff.key === 'shieldPct' ||
+              eff.key === 'evaPct' ||
+              eff.key === 'speedPct' ||
+              eff.key === 'accuracyPct' ||
+              eff.key === 'critPct' ||
+              eff.key === 'critDmgPct' ||
+              eff.key === 'maxShieldPct' ||
+              eff.key === 'shieldRegenPct' ||
+              eff.key === 'spStartPct'
+            ) {
+              ownFleetEffects.push({
+                classId: adm.classId,
+                key: eff.key,
+                value: val,
+                when: eff.when,
+                sourceAdmiralId: adm.id,
+                scope: 'fleet',
+                ...(stacksApplied !== undefined ? { stacks: stacksApplied } : {}),
+              });
+            }
           }
         }
       }
 
+      let totalLevelBonus = trainingBonus;
+      for (const lv of bestLevelPlusByClass.values()) {
+        totalLevelBonus += lv;
+      }
       if (totalLevelBonus > 0) {
         levelBonus[fid] = totalLevelBonus;
       }
@@ -1392,6 +1518,75 @@ export function ensurePilotAdmirals(pilot: PilotAccount): PilotAdmiralsState {
   return createInitialPilotAdmiralsState();
 }
 
+function stripAdmiralFromFleet(fleet: Fleet, admiralId: string): Fleet {
+  let changed = false;
+  let nextAdmiralId = fleet.admiralId;
+  if (nextAdmiralId === admiralId) {
+    nextAdmiralId = null;
+    changed = true;
+  }
+  let nextCommand = fleet.command;
+  if (nextCommand) {
+    let cmdChanged = false;
+    const nextVices = nextCommand.vices.map((id) => {
+      if (id === admiralId) {
+        cmdChanged = true;
+        return null;
+      }
+      return id;
+    });
+    const nextOfficers = nextCommand.officers.map((id) => {
+      if (id === admiralId) {
+        cmdChanged = true;
+        return null;
+      }
+      return id;
+    });
+    const nextReserve = nextCommand.reserve.filter((id) => {
+      if (id === admiralId) {
+        cmdChanged = true;
+        return false;
+      }
+      return true;
+    });
+    const nextTransit = nextCommand.transit?.filter((t) => {
+      if (t.admiralId === admiralId) {
+        cmdChanged = true;
+        return false;
+      }
+      return true;
+    });
+    if (cmdChanged) {
+      changed = true;
+      nextCommand = {
+        vices: nextVices,
+        officers: nextOfficers,
+        reserve: nextReserve,
+        ...(nextTransit && nextTransit.length > 0 ? { transit: nextTransit } : {}),
+      };
+    }
+  }
+  if (!changed) return fleet;
+  return {
+    ...fleet,
+    admiralId: nextAdmiralId,
+    ...(nextCommand !== undefined ? { command: nextCommand } : {}),
+  };
+}
+
+function setAdmiralFleetBinding(
+  admState: PilotAdmiralsState,
+  admiralId: string,
+  fleetId: string | null
+): void {
+  if (admState.legendary[admiralId]) {
+    admState.legendary[admiralId] = { fleetId };
+  } else {
+    const rec = admState.recruits.find((r) => r.id === admiralId);
+    if (rec) rec.fleetId = fleetId;
+  }
+}
+
 export function assignAdmiral(
   pilot: PilotAccount,
   fleetId: string,
@@ -1417,38 +1612,26 @@ export function assignAdmiral(
     return { ok: false, reason: 'wrong_faction', pilot };
   }
 
-  // Clear previous assignment of this admiral from any other fleet
-  const prevFleetId = resolved.fleetId;
-  const nextFactionFleets = pilot.fleets[faction].map((f) => {
-    if (f.id === fleetId) {
-      return { ...f, admiralId };
-    }
-    if (f.id === prevFleetId || f.admiralId === admiralId) {
-      return { ...f, admiralId: null };
-    }
-    return f;
-  });
+  const targetBefore = pilot.fleets[faction].find((f) => f.id === fleetId);
+  const oldAdmiralOnTarget = targetBefore?.admiralId ?? null;
 
-  // Unassign whatever admiral used to be on `fleetId`
-  const oldAdmiralOnTarget = pilot.fleets[faction].find(
-    (f) => f.id === fleetId
-  )?.admiralId;
+  // Clear previous seat of `admiralId` from ALL fleets (captain, vice, officer, reserve, transit)
+  const cleanAll = (list: Fleet[]) =>
+    list.map((f) => {
+      const stripped = stripAdmiralFromFleet(f, admiralId);
+      if (stripped.id === fleetId) {
+        return { ...stripped, admiralId };
+      }
+      return stripped;
+    });
+
+  const nextAlly = cleanAll(pilot.fleets.ally);
+  const nextEnemy = cleanAll(pilot.fleets.enemy);
+
   if (oldAdmiralOnTarget && oldAdmiralOnTarget !== admiralId) {
-    if (admState.legendary[oldAdmiralOnTarget]) {
-      admState.legendary[oldAdmiralOnTarget] = { fleetId: null };
-    } else {
-      const oldRec = admState.recruits.find((r) => r.id === oldAdmiralOnTarget);
-      if (oldRec) oldRec.fleetId = null;
-    }
+    setAdmiralFleetBinding(admState, oldAdmiralOnTarget, null);
   }
-
-  // Assign `admiralId` to `fleetId`
-  if (admState.legendary[admiralId]) {
-    admState.legendary[admiralId] = { fleetId };
-  } else {
-    const rec = admState.recruits.find((r) => r.id === admiralId);
-    if (rec) rec.fleetId = fleetId;
-  }
+  setAdmiralFleetBinding(admState, admiralId, fleetId);
 
   return {
     ok: true,
@@ -1458,7 +1641,155 @@ export function assignAdmiral(
       ...pilot,
       fleets: {
         ...pilot.fleets,
-        [faction]: nextFactionFleets,
+        ally: nextAlly,
+        enemy: nextEnemy,
+      },
+      admirals: admState,
+    },
+  };
+}
+
+export interface FleetLeaderActionResult {
+  ok: boolean;
+  reason?:
+    | 'disabled'
+    | 'not_found'
+    | 'wrong_faction'
+    | 'captain_required'
+    | 'recruit_only'
+    | 'invalid_seat';
+  pilot: PilotAccount;
+  admiralId?: string | null;
+}
+
+/**
+ * CMDR-1f ITEM 2: Assigns or unseats a fleet leader (`captain` | `vice` | `officer`).
+ * - Captain (`fleet.admiralId`) is required and cannot be cleared to `null`.
+ * - Officers are recruit-only (`resolved.tier !== 'legendary'`).
+ * - Enforces global 1-seat uniqueness across all fleets (clears any prior seat/reserve/transit).
+ */
+export function assignFleetLeader(
+  pilot: PilotAccount,
+  fleetId: string,
+  rank: FleetRank,
+  seat: number,
+  admiralId: string | null,
+  adminConfig?: Partial<AdminConfig> | null
+): FleetLeaderActionResult {
+  const admCfg = sanitizeAdmiralsConfig(adminConfig?.admirals);
+  if (!admCfg.switchOn) return { ok: false, reason: 'disabled', pilot };
+  if (!pilot.fleets) return { ok: false, reason: 'not_found', pilot };
+
+  const allyFleet = pilot.fleets.ally.find((f) => f.id === fleetId);
+  const enemyFleet = allyFleet
+    ? undefined
+    : pilot.fleets.enemy.find((f) => f.id === fleetId);
+  const targetFleet = allyFleet ?? enemyFleet;
+  if (!targetFleet) return { ok: false, reason: 'not_found', pilot };
+  const faction: FleetFaction = allyFleet ? 'ally' : 'enemy';
+
+  const ranksCfg = sanitizeRanksLocal(adminConfig?.fleets?.ranks);
+  const { viceSeats, officerSeats } = getFleetSeatCountsLocal(targetFleet, ranksCfg);
+  const safeSeat = Math.floor(seat);
+
+  if (rank === 'captain') {
+    if (!admiralId) {
+      return { ok: false, reason: 'captain_required', pilot };
+    }
+    const res = assignAdmiral(pilot, fleetId, admiralId, admCfg);
+    return {
+      ok: res.ok,
+      reason: res.reason as FleetLeaderActionResult['reason'],
+      pilot: res.pilot,
+      admiralId: res.admiralId ?? null,
+    };
+  }
+
+  const maxSeats = rank === 'vice' ? viceSeats : officerSeats;
+  if (!Number.isFinite(safeSeat) || safeSeat < 0 || safeSeat >= maxSeats) {
+    return { ok: false, reason: 'invalid_seat', pilot };
+  }
+
+  const admState = ensurePilotAdmirals(pilot);
+  if (admiralId !== null) {
+    const resolved = resolveAdmiralById({ admirals: admState }, admiralId, admCfg);
+    if (!resolved) return { ok: false, reason: 'not_found', pilot };
+    if (resolved.faction !== faction) {
+      return { ok: false, reason: 'wrong_faction', pilot };
+    }
+    if (rank === 'officer' && resolved.tier === 'legendary') {
+      return { ok: false, reason: 'recruit_only', pilot };
+    }
+  }
+
+  // Ensure target fleet has command arrays sized to current seat counts
+  const ensureCommand = (f: Fleet): FleetCommandState => {
+    const prev = f.command;
+    const vices: (string | null)[] = Array.from(
+      { length: viceSeats },
+      (_, i) => prev?.vices?.[i] ?? null
+    );
+    const officers: (string | null)[] = Array.from(
+      { length: officerSeats },
+      (_, i) => prev?.officers?.[i] ?? null
+    );
+    const reserve = Array.isArray(prev?.reserve) ? [...prev.reserve] : [];
+    return {
+      vices,
+      officers,
+      reserve,
+      ...(prev?.transit && prev.transit.length > 0
+        ? { transit: prev.transit.map((t) => ({ ...t })) }
+        : {}),
+    };
+  };
+
+  const targetCmdBefore = ensureCommand(targetFleet);
+  const prevOccupant =
+    rank === 'vice'
+      ? targetCmdBefore.vices[safeSeat] ?? null
+      : targetCmdBefore.officers[safeSeat] ?? null;
+
+  const updateList = (list: Fleet[]): Fleet[] =>
+    list.map((f) => {
+      let cur = admiralId !== null ? stripAdmiralFromFleet(f, admiralId) : f;
+      if (cur.id !== fleetId) return cur;
+      const cmd = ensureCommand(cur);
+      if (rank === 'vice') {
+        cmd.vices[safeSeat] = admiralId;
+      } else {
+        cmd.officers[safeSeat] = admiralId;
+      }
+      if (prevOccupant && prevOccupant !== admiralId && cmd.transit) {
+        const nextTransit = cmd.transit.filter((t) => t.admiralId !== prevOccupant);
+        if (nextTransit.length > 0) {
+          cmd.transit = nextTransit;
+        } else {
+          delete cmd.transit;
+        }
+      }
+      return { ...cur, command: cmd };
+    });
+
+  const nextAlly = updateList(pilot.fleets.ally);
+  const nextEnemy = updateList(pilot.fleets.enemy);
+
+  if (prevOccupant && prevOccupant !== admiralId) {
+    setAdmiralFleetBinding(admState, prevOccupant, null);
+  }
+  if (admiralId !== null) {
+    setAdmiralFleetBinding(admState, admiralId, fleetId);
+  }
+
+  return {
+    ok: true,
+    admiralId,
+    pilot: {
+      ...pilot,
+      fleets: {
+        ...pilot.fleets,
+        ally: nextAlly,
+        enemy: nextEnemy,
       },
       admirals: admState,
     },
