@@ -1,7 +1,7 @@
 import { Landmark } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { sanitizeBaseLifeConfig } from '../../engine/baseLifeConfig';
-import { sanitizeFleetsConfig } from '../../engine/fleets';
+import { sanitizeFleetsConfig, sanitizeCommanderFleetsConfig } from '../../engine/fleets';
 import {
   isIntelMerchantPresent,
   sanitizePilotIntelMerchant,
@@ -12,6 +12,7 @@ import type { TranslationKey } from '../../i18n/en';
 import { useGameStore } from '../../store/useGameStore';
 import type { AdminConfig, PilotAccount } from '../../types/game';
 import { CommandBasesTab } from './CommandBasesTab';
+import { CommandCmdrTab } from './CommandCmdrTab';
 import { CommandEventsTab } from './CommandEventsTab';
 import { CommandFleetTab } from './CommandFleetTab';
 import { CommandFundTab } from './CommandFundTab';
@@ -30,6 +31,7 @@ export type CommandTabId =
   | 'policy'
   | 'bases'
   | 'fleet'
+  | 'cmdr'
   | 'staff'
   | 'intel'
   | 'log';
@@ -79,6 +81,18 @@ export const COMMAND_TABS: readonly CommandTabConfig[] = [
     hasContent: true,
     isEnabled: ({ adminConfig }) =>
       sanitizeFleetsConfig(adminConfig?.fleets).switchOn,
+  },
+  {
+    id: 'cmdr',
+    labelKey: 'command.tab.cmdr',
+    hasContent: true,
+    isEnabled: ({ adminConfig }) => {
+      const fleetsCfg = sanitizeFleetsConfig(adminConfig?.fleets);
+      return (
+        fleetsCfg.switchOn &&
+        sanitizeCommanderFleetsConfig(fleetsCfg.commander).switchOn
+      );
+    },
   },
   {
     id: 'staff',
@@ -229,6 +243,7 @@ export function CommandView() {
           {currentTabId === 'policy' && <CommandPolicyTab />}
           {currentTabId === 'bases' && <CommandBasesTab />}
           {currentTabId === 'fleet' && <CommandFleetTab />}
+          {currentTabId === 'cmdr' && <CommandCmdrTab />}
           {currentTabId === 'staff' && <CommandStaffTab />}
           {currentTabId === 'intel' && <CommandIntelTab />}
           {currentTabId === 'log' && <CommandLogTab />}

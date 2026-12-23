@@ -2020,3 +2020,9 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/engine/autoMissions.ts — CMDR-1d3 added commander EXP share on auto-mission win (CR/WP unchanged), normal defeat reward share (new money) on loss, and `paidCr`/`paidWp`/`paidExp` recording & sanitization (`sanitizeAutoRuns`, `sanitizeAutoRunHistory`)
 - src/engine/__tests__/cmdr1d.test.ts — CMDR-1d3 updated superseded raid wallet assertion for new raid commander payout (nation fund unchanged)
 - src/engine/__tests__/cmdr1d3.test.ts — NEW CMDR-1d3 4 tests (a)-(d) covering raid win share, lost skirmish removed-enemy reward, auto-mission win EXP / loss defeat reward / v16 migration, and zero-commander determinism
+- src/components/command/CommandView.tsx — CMDR-2a1 added `'cmdr'` tab right after `'fleet'` gated by `fleets.switchOn && fleets.commander.switchOn`, rendering `<CommandCmdrTab />`
+- src/components/command/CommandCmdrTab.tsx — NEW CMDR-2a1 tab UI: header counts/pool/speed/create, funding box (nation share slider, 100% wallet toggle, cap, status, debt pay, open proposal), escort group + share steppers, waiting + sorted dispatch bar, moving & posted fleet sections
+- src/components/command/CommandCmdrDialogs.tsx — NEW CMDR-2a1 dialogs: `CreateCmdrFleetDialog` and `BuyCmdrGearDialog` (fleet-first picker, live cost/upkeep, `WalletPayBox`, refused reason)
+- src/i18n/vi.ts — CMDR-2a1 added `command.tab.cmdr` and `command.cmdr.*` Vietnamese strings
+- src/i18n/en.ts — CMDR-2a1 added `command.tab.cmdr` and `command.cmdr.*` English strings
+- src/components/__tests__/cmdr2a1.test.tsx — NEW CMDR-2a1 4 tests covering header/rows, escort ordering, dispatching 2 waiting fleets, and 100% wallet toggle + nation share slider
