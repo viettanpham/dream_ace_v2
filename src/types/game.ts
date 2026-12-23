@@ -937,6 +937,10 @@ export interface AutoMissionRun {
   totalGearSent?: number;
   /** CMDR-1d: Estimated commander fleet kills on this run (optional, when tracked). */
   cmdrKills?: number;
+  /** CMDR-1d3: Commander wallet payout recorded for this run (optional). */
+  paidCr?: number;
+  paidWp?: number;
+  paidExp?: number;
   ourStart: number;
   enemyStart: number;
   enemyLevel: number;
@@ -1013,6 +1017,10 @@ export interface BaseAutoRunHistoryEntry {
   cmdrGearSent?: number;
   totalGearSent?: number;
   cmdrKills?: number;
+  /** CMDR-1d3: Optional commander wallet payout recorded per run. */
+  paidCr?: number;
+  paidWp?: number;
+  paidExp?: number;
 }
 
 export interface BaseRuntimeState {

@@ -4,6 +4,7 @@ import type {
   AutoMissionFleetGroup,
   AutoMissionKind,
   BaseRuntimeState,
+  CombatUnit,
   Fleet,
   FleetFaction,
   FleetLogEntry,
@@ -13,10 +14,13 @@ import type {
 } from '../types/game';
 import { getFleetRecoveryAdmiralMods } from './admirals';
 import type {
+  AutoClashCommanderRewardInput,
+  AutoClashCommanderRewardResult,
   AutoClashFleetEntry,
   AutoClashFleetSidePlan,
   FleetSupportClashProvider,
 } from './baseClashes';
+import { calculateBattleRewards } from './combatRewards';
 import {
   appendFleetLog,
   DEFAULT_FLEET_MISSION_PCT,
@@ -254,6 +258,7 @@ export function applyAutoClashFleetLosses(
 export const FLEET_SUPPORT_CLASH_PROVIDER: FleetSupportClashProvider = {
   planSide: planAutoClashFleetSupport,
   applyLosses: applyAutoClashFleetLosses,
+  payCommanderReward: payAutoClashCommanderReward,
 };
 
 // ---------------------------------------------------------------------------
@@ -923,3 +928,136 @@ export function applyCommanderWalletRewardShare(
     logEntry,
   };
 }
+
+// ---------------------------------------------------------------------------
+// CMDR-1d3 — Automatic fight commander reward via calculateBattleRewards
+// ---------------------------------------------------------------------------
+
+export interface AutoBattleBaseRewardInput {
+  enemyCount: number;
+  enemyLevel: number;
+  won: boolean;
+  enemyDestroyed: number;
+  rewardMult?: number;
+  sectorId?: string;
+  adminConfig?: Partial<AdminConfig> | null;
+  gearLevel?: number;
+}
+
+export interface AutoBattleBaseRewardResult {
+  creditsGained: number;
+  warPointsGained: number;
+  expGained: number;
+}
+
+/**
+ * Computes the normal battle reward (CR, WP, EXP) for an automatic fight against
+ * `enemyCount` enemies of `enemyLevel`, reusing `calculateBattleRewards` with the
+ * exact win / loss rules (including soft cap, defeat caps, and low-level support bonus).
+ */
+export function computeAutoBattleBaseRewards(
+  input: AutoBattleBaseRewardInput
+): AutoBattleBaseRewardResult {
+  const safeCount = Math.max(0, Math.floor(Number(input.enemyCount) || 0));
+  if (safeCount <= 0) {
+    return { creditsGained: 0, warPointsGained: 0, expGained: 0 };
+  }
+  const safeLevel = Math.max(1, Math.round(Number(input.enemyLevel) || 1));
+  const safeDestroyed = Math.max(
+    0,
+    Math.min(safeCount, Math.floor(Number(input.enemyDestroyed) || 0))
+  );
+  const rewardMult =
+    typeof input.rewardMult === 'number' &&
+    Number.isFinite(input.rewardMult) &&
+    input.rewardMult > 0
+      ? input.rewardMult
+      : BALANCE_CONFIG.rewardMultDefault;
+
+  // calculateBattleRewards reads only `side`, `level`, `isBoss`, and `alive`.
+  const syntheticEnemies: CombatUnit[] = [];
+  for (let i = 0; i < safeCount; i++) {
+    syntheticEnemies.push({
+      side: 'enemy',
+      level: safeLevel,
+      isBoss: false,
+      alive: i >= safeDestroyed,
+    } as CombatUnit);
+  }
+
+  const rew = calculateBattleRewards(
+    syntheticEnemies,
+    Boolean(input.won),
+    rewardMult,
+    input.sectorId,
+    true,
+    input.adminConfig,
+    input.gearLevel
+  );
+  return {
+    creditsGained: Math.max(0, Math.round(rew.creditsGained)),
+    warPointsGained: Math.max(0, Math.round(rew.warPointsGained)),
+    expGained: Math.max(0, Math.round(rew.expGained)),
+  };
+}
+
+/**
+ * Pays the chỉ huy for his COMMANDER fleets' share of an automatic raid or frontier
+ * skirmish using `calculateBattleRewards` × `cmdrGearSent / totalGearSent` (multiplied
+ * once via `applyCommanderWalletRewardShare`). New money: takes nothing from any base
+ * pot or the nation fund.
+ */
+export function payAutoClashCommanderReward(
+  pilot: PilotAccount,
+  input: AutoClashCommanderRewardInput,
+  adminConfig?: Partial<AdminConfig> | null
+): AutoClashCommanderRewardResult {
+  const cmdrGearSent = Math.max(0, Math.floor(input.allyPlan.cmdrGearSent));
+  const totalGearSent = Math.max(0, Math.floor(input.totalGearSent));
+  if (cmdrGearSent <= 0 || totalGearSent <= 0) {
+    return { pilot, paidCr: 0, paidWp: 0, paidExp: 0 };
+  }
+
+  const baseRew = computeAutoBattleBaseRewards({
+    enemyCount: input.enemyCount,
+    enemyLevel: input.enemyLevel,
+    won: input.won,
+    enemyDestroyed: input.won ? input.enemyCount : input.enemyDestroyed,
+    sectorId: input.sectorId,
+    adminConfig,
+    gearLevel: pilot.gears?.[pilot.activeGearId]?.level,
+  });
+
+  const cmdrEntries = input.allyPlan.entries.filter(
+    (e) => e.kind === 'commander' && e.sent > 0
+  );
+  const fleetId = cmdrEntries[0]?.fleetId ?? 'cmdr_reward';
+  const fleetLabel =
+    cmdrEntries.length > 0
+      ? cmdrEntries.map((e) => e.fleetName).join(', ')
+      : 'CMDR';
+
+  const walletRes = applyCommanderWalletRewardShare(
+    pilot,
+    {
+      cr: baseRew.creditsGained,
+      wp: baseRew.warPointsGained,
+      exp: baseRew.expGained,
+      cmdrGearSent,
+      totalGearSent,
+      fleetId,
+      fleetLabel,
+      sectorId: input.sectorId,
+      day: input.day,
+    },
+    adminConfig
+  );
+
+  return {
+    pilot: walletRes.pilot,
+    paidCr: walletRes.cmdrCr,
+    paidWp: walletRes.cmdrWp,
+    paidExp: walletRes.cmdrExp,
+  };
+}
+

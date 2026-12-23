@@ -2014,3 +2014,9 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/i18n/vi.ts — CMDR-1d added `fleetSupport.cmdrWalletLine` and `fleetSupport.cmdrShareNote`
 - src/i18n/en.ts — CMDR-1d added `fleetSupport.cmdrWalletLine` and `fleetSupport.cmdrShareNote`
 - src/engine/__tests__/cmdr1d.test.ts — CMDR-1d 5 tests (a)-(e) covering raid win rates, pool losses/recovery & escort exclusion, auto-mission fleet help + keepHome, commander x12 power & 100% wallet share + v16 migration, and manual single-pay + zero-fleet determinism
+- src/types/game.ts — CMDR-1d3 added optional `paidCr`/`paidWp`/`paidExp` next to `cmdrGearSent` on `AutoMissionRun` and `BaseAutoRunHistoryEntry`
+- src/engine/fleetSupport.ts — CMDR-1d3 added `computeAutoBattleBaseRewards` (via `calculateBattleRewards`) and `payAutoClashCommanderReward`, wired into `FLEET_SUPPORT_CLASH_PROVIDER.payCommanderReward`
+- src/engine/baseClashes.ts — CMDR-1d3 added `paidCr`/`paidWp`/`paidExp` on `AutoClashFleetEventRecord` and raid/skirmish `worldNews.params`, invoked `payCommanderReward` after `applyLosses` using actual removed enemy GEAR on loss
+- src/engine/autoMissions.ts — CMDR-1d3 added commander EXP share on auto-mission win (CR/WP unchanged), normal defeat reward share (new money) on loss, and `paidCr`/`paidWp`/`paidExp` recording & sanitization (`sanitizeAutoRuns`, `sanitizeAutoRunHistory`)
+- src/engine/__tests__/cmdr1d.test.ts — CMDR-1d3 updated superseded raid wallet assertion for new raid commander payout (nation fund unchanged)
+- src/engine/__tests__/cmdr1d3.test.ts — NEW CMDR-1d3 4 tests (a)-(d) covering raid win share, lost skirmish removed-enemy reward, auto-mission win EXP / loss defeat reward / v16 migration, and zero-commander determinism

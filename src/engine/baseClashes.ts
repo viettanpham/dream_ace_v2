@@ -93,6 +93,27 @@ export interface AutoClashFleetEventRecord {
   allyWon: boolean;
   cmdrGearSent: number;
   totalGearSent: number;
+  paidCr?: number;
+  paidWp?: number;
+  paidExp?: number;
+}
+
+export interface AutoClashCommanderRewardInput {
+  allyPlan: AutoClashFleetSidePlan;
+  totalGearSent: number;
+  sectorId: string;
+  day: number;
+  won: boolean;
+  enemyCount: number;
+  enemyLevel: number;
+  enemyDestroyed: number;
+}
+
+export interface AutoClashCommanderRewardResult {
+  pilot: PilotAccount;
+  paidCr: number;
+  paidWp: number;
+  paidExp: number;
 }
 
 export interface FleetSupportClashProvider {
@@ -112,6 +133,11 @@ export interface FleetSupportClashProvider {
     currentDay: number,
     adminConfig?: Partial<AdminConfig> | null
   ) => { pilot: PilotAccount; damagedByFleetId: Record<string, number> };
+  payCommanderReward?: (
+    pilot: PilotAccount,
+    input: AutoClashCommanderRewardInput,
+    adminConfig?: Partial<AdminConfig> | null
+  ) => AutoClashCommanderRewardResult;
 }
 
 const EMPTY_CLASH_FLEET_PLAN: AutoClashFleetSidePlan = {
@@ -640,6 +666,24 @@ export function resolveClashesForDay(
             totalGearSent: raidAllyTotalGearSent,
           }
         : null;
+    const raidEnemyTotalCount =
+      Math.max(
+        1,
+        attackerState?.life?.garrison.ready ??
+          attackerNode?.squadSize ??
+          getBaseTypeRow(
+            attackerNode?.baseType ?? node.baseType,
+            undefined,
+            attackerNode?.baseTypeVariant ?? node.baseTypeVariant
+          ).defenseSquad
+      ) +
+      tvHostileExtra +
+      enemyFleetPlan.totalGearSent;
+    const raidEnemyGearLevel = Math.max(
+      1,
+      pilot.gears?.[pilot.activeGearId]?.level ?? attackerNode?.baseLevel ?? 1
+    );
+    let raidNewsIdx = -1;
 
     const {
       raidDeadlineDay: _expiredDeadline,
@@ -685,6 +729,7 @@ export function resolveClashesForDay(
         workingPilot = { ...workingPilot, nationBuffs: guardWinRes.pilot.nationBuffs };
       }
       if (guardWinRes.news.length > 0) emittedNews.push(...guardWinRes.news);
+      raidNewsIdx = emittedNews.length;
       emittedNews.push({
         day: safeDay,
         kind: 'raid',
@@ -911,6 +956,7 @@ export function resolveClashesForDay(
 
       const shieldLost = Math.max(0, beforeRaid.shield - shieldAfter);
       const hpLost = Math.max(0, beforeRaid.hp - hpAfter);
+      raidNewsIdx = emittedNews.length;
       emittedNews.push({
         day: safeDay,
         kind: 'raid',
@@ -926,6 +972,7 @@ export function resolveClashesForDay(
       });
     }
 
+    let raidEnemyFleetRemoved = 0;
     if (registeredFleetSupportProvider) {
       if (allyFleetPlan.totalGearSent > 0) {
         const lossRes = registeredFleetSupportProvider.applyLosses(
@@ -950,8 +997,47 @@ export function resolveClashesForDay(
           adminConfig
         );
         workingPilot = { ...lossRes.pilot, baseStates: nextBaseStates };
+        for (const removed of Object.values(lossRes.damagedByFleetId)) {
+          raidEnemyFleetRemoved += Math.max(0, Math.floor(removed));
+        }
       }
     }
+
+    let raidPaid: { paidCr: number; paidWp: number; paidExp: number } | null = null;
+    if (raidCmdrAttribution && registeredFleetSupportProvider?.payCommanderReward) {
+      // Expired raid removes 0 hostile garrison GEAR on ally loss; only damaged hostile fleet GEAR count.
+      const raidEnemyRemoved = allyWon ? raidEnemyTotalCount : raidEnemyFleetRemoved;
+      const payRes = registeredFleetSupportProvider.payCommanderReward(
+        { ...workingPilot, baseStates: nextBaseStates },
+        {
+          allyPlan: allyFleetPlan,
+          totalGearSent: raidCmdrAttribution.totalGearSent,
+          sectorId: node.id,
+          day: safeDay,
+          won: allyWon,
+          enemyCount: raidEnemyTotalCount,
+          enemyLevel: raidEnemyGearLevel,
+          enemyDestroyed: raidEnemyRemoved,
+        },
+        adminConfig
+      );
+      workingPilot = { ...payRes.pilot, baseStates: nextBaseStates };
+      raidPaid = {
+        paidCr: payRes.paidCr,
+        paidWp: payRes.paidWp,
+        paidExp: payRes.paidExp,
+      };
+      if (raidNewsIdx >= 0 && emittedNews[raidNewsIdx]) {
+        emittedNews[raidNewsIdx] = {
+          ...emittedNews[raidNewsIdx],
+          params: {
+            ...(emittedNews[raidNewsIdx].params ?? {}),
+            ...raidPaid,
+          },
+        };
+      }
+    }
+
     if (raidCmdrAttribution) {
       fleetEvents.push({
         kind: 'raid',
@@ -960,6 +1046,7 @@ export function resolveClashesForDay(
         allyWon,
         cmdrGearSent: raidCmdrAttribution.cmdrGearSent,
         totalGearSent: raidCmdrAttribution.totalGearSent,
+        ...(raidPaid ?? {}),
       });
     }
 
@@ -1192,6 +1279,23 @@ export function resolveClashesForDay(
                 baseAlliedSkirmishGear + allyFleetPlan.totalGearSent,
             }
           : null;
+      const skirmishEnemyTotalCount =
+        Math.max(
+          1,
+          hostileState.life?.garrison.ready ??
+            hostileNode?.squadSize ??
+            getBaseTypeRow(
+              hostileNode?.baseType ?? 'outpost',
+              undefined,
+              hostileNode?.baseTypeVariant
+            ).defenseSquad
+        ) +
+        tvHostileExtra +
+        enemyFleetPlan.totalGearSent;
+      const skirmishEnemyGearLevel = Math.max(
+        1,
+        pilot.gears?.[pilot.activeGearId]?.level ?? hostileNode?.baseLevel ?? 1
+      );
 
       const winnerId = allyWon ? pair.alliedId : pair.hostileId;
       const loserId = allyWon ? pair.hostileId : pair.alliedId;
@@ -1363,6 +1467,7 @@ export function resolveClashesForDay(
           )
         );
       }
+      let skirmishEnemyFleetRemoved = 0;
       if (registeredFleetSupportProvider) {
         if (allyFleetPlan.totalGearSent > 0) {
           const lossRes = registeredFleetSupportProvider.applyLosses(
@@ -1387,8 +1492,44 @@ export function resolveClashesForDay(
             adminConfig
           );
           workingPilot = { ...lossRes.pilot, baseStates: nextBaseStates };
+          for (const removed of Object.values(lossRes.damagedByFleetId)) {
+            skirmishEnemyFleetRemoved += Math.max(0, Math.floor(removed));
+          }
         }
       }
+
+      let skirmishPaid: { paidCr: number; paidWp: number; paidExp: number } | null =
+        null;
+      if (
+        skirmishCmdrAttribution &&
+        registeredFleetSupportProvider?.payCommanderReward
+      ) {
+        // On a lost skirmish, hostile garrison loses 0 GEAR; only damaged hostile fleet GEAR are removed.
+        const skirmishEnemyRemoved = allyWon
+          ? skirmishEnemyTotalCount
+          : skirmishEnemyFleetRemoved;
+        const payRes = registeredFleetSupportProvider.payCommanderReward(
+          { ...workingPilot, baseStates: nextBaseStates },
+          {
+            allyPlan: allyFleetPlan,
+            totalGearSent: skirmishCmdrAttribution.totalGearSent,
+            sectorId: pair.alliedId,
+            day: safeDay,
+            won: allyWon,
+            enemyCount: skirmishEnemyTotalCount,
+            enemyLevel: skirmishEnemyGearLevel,
+            enemyDestroyed: skirmishEnemyRemoved,
+          },
+          adminConfig
+        );
+        workingPilot = { ...payRes.pilot, baseStates: nextBaseStates };
+        skirmishPaid = {
+          paidCr: payRes.paidCr,
+          paidWp: payRes.paidWp,
+          paidExp: payRes.paidExp,
+        };
+      }
+
       if (skirmishCmdrAttribution) {
         fleetEvents.push({
           kind: 'skirmish',
@@ -1397,6 +1538,7 @@ export function resolveClashesForDay(
           allyWon,
           cmdrGearSent: skirmishCmdrAttribution.cmdrGearSent,
           totalGearSent: skirmishCmdrAttribution.totalGearSent,
+          ...(skirmishPaid ?? {}),
         });
       }
 
@@ -1413,6 +1555,7 @@ export function resolveClashesForDay(
           shieldLost,
           hpLost,
           ...(skirmishCmdrAttribution ?? {}),
+          ...(skirmishPaid ?? {}),
         },
       });
     }

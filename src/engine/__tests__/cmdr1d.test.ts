@@ -544,7 +544,7 @@ describe('CMDR-1d: Posted fleet raid/clash support, auto-mission lending, keepHo
     expect(plan.cmdrGearSent).toBe(10);
     expect(plan.totalPower).toBe(120);
 
-    // Raid records attribution (and invents NO fake raid reward)
+    // Raid records attribution and pays commander share via CMDR-1d3 (new money; nation fund unchanged)
     const raidRes = resolveClashesForDay(
       pilotWithCmdr,
       lifeCfg,
@@ -562,7 +562,9 @@ describe('CMDR-1d: Posted fleet raid/clash support, auto-mission lending, keepHo
     expect(raidRes.fleetEvents?.length).toBe(1);
     expect(raidRes.fleetEvents![0].cmdrGearSent).toBe(10);
     expect(raidRes.fleetEvents![0].totalGearSent).toBe(14);
-    expect(raidRes.pilot.credits).toBe(1000);
+    expect(raidRes.fleetEvents![0].paidCr).toBeGreaterThan(0);
+    expect(raidRes.pilot.credits).toBe(1000 + (raidRes.fleetEvents![0].paidCr ?? 0));
+    expect(raidRes.pilot.nationFund).toBe(5000);
 
     // Auto mission WIN with 10 base GEAR + 10 commander GEAR (50% share)
     const baseRun: AutoMissionRun = {

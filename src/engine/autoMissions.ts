@@ -60,6 +60,7 @@ import {
 import {
   applyAutoMissionFleetLosses,
   applyCommanderWalletRewardShare,
+  computeAutoBattleBaseRewards,
   getTotalAvailableHelperGear,
   lendFleetsForAutoMission,
   returnAutoMissionFleetGear,
@@ -352,6 +353,24 @@ export function sanitizeAutoRuns(raw: unknown): AutoMissionRun[] | undefined {
       obj.cmdrKills >= 0
         ? Math.floor(obj.cmdrKills)
         : undefined;
+    const paidCr =
+      typeof obj.paidCr === 'number' &&
+      Number.isFinite(obj.paidCr) &&
+      obj.paidCr >= 0
+        ? Math.round(obj.paidCr)
+        : undefined;
+    const paidWp =
+      typeof obj.paidWp === 'number' &&
+      Number.isFinite(obj.paidWp) &&
+      obj.paidWp >= 0
+        ? Math.round(obj.paidWp)
+        : undefined;
+    const paidExp =
+      typeof obj.paidExp === 'number' &&
+      Number.isFinite(obj.paidExp) &&
+      obj.paidExp >= 0
+        ? Math.round(obj.paidExp)
+        : undefined;
 
     out.push({
       id: obj.id,
@@ -366,6 +385,9 @@ export function sanitizeAutoRuns(raw: unknown): AutoMissionRun[] | undefined {
       ...(cmdrGearSent !== undefined ? { cmdrGearSent } : {}),
       ...(totalGearSent !== undefined ? { totalGearSent } : {}),
       ...(cmdrKills !== undefined ? { cmdrKills } : {}),
+      ...(paidCr !== undefined ? { paidCr } : {}),
+      ...(paidWp !== undefined ? { paidWp } : {}),
+      ...(paidExp !== undefined ? { paidExp } : {}),
       ourStart,
       enemyStart,
       enemyLevel: Math.max(1, Math.round(Number(obj.enemyLevel) || 1)),
@@ -1414,6 +1436,24 @@ export function sanitizeAutoRunHistory(
       e.cmdrKills >= 0
         ? Math.floor(e.cmdrKills)
         : undefined;
+    const paidCr =
+      typeof e.paidCr === 'number' &&
+      Number.isFinite(e.paidCr) &&
+      e.paidCr >= 0
+        ? Math.round(e.paidCr)
+        : undefined;
+    const paidWp =
+      typeof e.paidWp === 'number' &&
+      Number.isFinite(e.paidWp) &&
+      e.paidWp >= 0
+        ? Math.round(e.paidWp)
+        : undefined;
+    const paidExp =
+      typeof e.paidExp === 'number' &&
+      Number.isFinite(e.paidExp) &&
+      e.paidExp >= 0
+        ? Math.round(e.paidExp)
+        : undefined;
     out.push({
       day,
       kind: e.kind,
@@ -1424,6 +1464,9 @@ export function sanitizeAutoRunHistory(
       ...(cmdrGearSent !== undefined ? { cmdrGearSent } : {}),
       ...(totalGearSent !== undefined ? { totalGearSent } : {}),
       ...(cmdrKills !== undefined ? { cmdrKills } : {}),
+      ...(paidCr !== undefined ? { paidCr } : {}),
+      ...(paidWp !== undefined ? { paidWp } : {}),
+      ...(paidExp !== undefined ? { paidExp } : {}),
     });
     if (out.length >= MAX_AUTO_RUN_HISTORY) break;
   }
@@ -1559,10 +1602,26 @@ export function finalizeAutoMissionRun(
       ? Math.round((run.enemyTotalLosses * resolvedCmdrGearSent) / resolvedTotalGearSent)
       : undefined);
 
-  // 4. WIN money via applyBattleFund; CMDR-1d ITEM 4 pays commander fleets' share 100% to chỉ huy wallet
+  // 4. WIN money via applyBattleFund; CMDR-1d ITEM 4 + CMDR-1d3 ITEM 2 commander wallet share
   let baseCr = 0;
   let cmdrWalletCr = 0;
   let cmdrWalletWp = 0;
+  let cmdrWalletExp = 0;
+  const resolveCmdrFleetMeta = () => {
+    const firstCmdrFg = (run.fleetGroups ?? []).find(
+      (fg) =>
+        fg.kind === 'commander' ||
+        isCommanderFleet(findFleetById(nextPilot, fg.fleetId))
+    );
+    const firstCmdrFleet = firstCmdrFg
+      ? findFleetById(nextPilot, firstCmdrFg.fleetId)
+      : null;
+    return {
+      fleetId: firstCmdrFleet?.id ?? firstCmdrFg?.fleetId,
+      fleetLabel: firstCmdrFleet?.name ?? firstCmdrFg?.fleetId ?? 'CMDR',
+    };
+  };
+
   if (run.won) {
     const { valueCr, valueWp } = computeAutoRewardValue(
       run.enemyStart,
@@ -1593,119 +1652,123 @@ export function finalizeAutoMissionRun(
       nextPilot = bfRes.pilot;
       baseCr = bfRes.summary?.cr ?? 0;
 
-      if (
-        bfRes.summary &&
-        resolvedCmdrGearSent > 0 &&
-        resolvedTotalGearSent > 0
-      ) {
-        const paidBaseCr = Math.max(0, Math.round(bfRes.summary.cr));
-        const paidTaxCr = Math.max(0, Math.round(bfRes.summary.taxCr));
-        const paidBaseWp = Math.max(0, Math.round(bfRes.summary.wp));
-        const paidTaxWp = Math.max(0, Math.round(bfRes.summary.taxWp));
-        const totalBookedCr = paidBaseCr + paidTaxCr;
-        const totalBookedWp = paidBaseWp + paidTaxWp;
-        const ratio = Math.max(
-          0,
-          Math.min(1, resolvedCmdrGearSent / resolvedTotalGearSent)
-        );
-        const targetCmdrCr = Math.min(
-          totalBookedCr,
-          Math.round(totalBookedCr * ratio)
-        );
-        const targetCmdrWp = Math.min(
-          totalBookedWp,
-          Math.round(totalBookedWp * ratio)
-        );
+      if (resolvedCmdrGearSent > 0 && resolvedTotalGearSent > 0) {
+        let totalBookedCr = 0;
+        let totalBookedWp = 0;
 
-        let deductBaseCr = Math.min(paidBaseCr, Math.round(paidBaseCr * ratio));
-        let deductTaxCr = Math.min(
-          paidTaxCr,
-          Math.max(0, targetCmdrCr - deductBaseCr)
-        );
-        if (deductBaseCr + deductTaxCr < targetCmdrCr) {
-          const extra = targetCmdrCr - (deductBaseCr + deductTaxCr);
-          const fromBase = Math.min(paidBaseCr - deductBaseCr, extra);
-          deductBaseCr += fromBase;
-          deductTaxCr += Math.min(paidTaxCr - deductTaxCr, extra - fromBase);
-        }
+        if (bfRes.summary) {
+          const paidBaseCr = Math.max(0, Math.round(bfRes.summary.cr));
+          const paidTaxCr = Math.max(0, Math.round(bfRes.summary.taxCr));
+          const paidBaseWp = Math.max(0, Math.round(bfRes.summary.wp));
+          const paidTaxWp = Math.max(0, Math.round(bfRes.summary.taxWp));
+          totalBookedCr = paidBaseCr + paidTaxCr;
+          totalBookedWp = paidBaseWp + paidTaxWp;
+          const ratio = Math.max(
+            0,
+            Math.min(1, resolvedCmdrGearSent / resolvedTotalGearSent)
+          );
+          const targetCmdrCr = Math.min(
+            totalBookedCr,
+            Math.round(totalBookedCr * ratio)
+          );
+          const targetCmdrWp = Math.min(
+            totalBookedWp,
+            Math.round(totalBookedWp * ratio)
+          );
 
-        let deductBaseWp = Math.min(paidBaseWp, Math.round(paidBaseWp * ratio));
-        let deductTaxWp = Math.min(
-          paidTaxWp,
-          Math.max(0, targetCmdrWp - deductBaseWp)
-        );
-        if (deductBaseWp + deductTaxWp < targetCmdrWp) {
-          const extra = targetCmdrWp - (deductBaseWp + deductTaxWp);
-          const fromBase = Math.min(paidBaseWp - deductBaseWp, extra);
-          deductBaseWp += fromBase;
-          deductTaxWp += Math.min(paidTaxWp - deductTaxWp, extra - fromBase);
-        }
+          let deductBaseCr = Math.min(paidBaseCr, Math.round(paidBaseCr * ratio));
+          let deductTaxCr = Math.min(
+            paidTaxCr,
+            Math.max(0, targetCmdrCr - deductBaseCr)
+          );
+          if (deductBaseCr + deductTaxCr < targetCmdrCr) {
+            const extra = targetCmdrCr - (deductBaseCr + deductTaxCr);
+            const fromBase = Math.min(paidBaseCr - deductBaseCr, extra);
+            deductBaseCr += fromBase;
+            deductTaxCr += Math.min(paidTaxCr - deductTaxCr, extra - fromBase);
+          }
 
-        const receiverId = bfRes.summary.sectorId;
-        if (receiverId && (deductBaseCr > 0 || deductBaseWp > 0)) {
-          const recBs = nextPilot.baseStates?.[receiverId];
-          if (recBs?.life) {
-            nextPilot = {
-              ...nextPilot,
-              baseStates: {
-                ...nextPilot.baseStates,
-                [receiverId]: {
-                  ...recBs,
-                  life: {
-                    ...recBs.life,
-                    fund: Math.max(0, recBs.life.fund - deductBaseCr),
-                    fundWp: Math.max(
-                      0,
-                      (recBs.life.fundWp ?? 0) - deductBaseWp
-                    ),
+          let deductBaseWp = Math.min(paidBaseWp, Math.round(paidBaseWp * ratio));
+          let deductTaxWp = Math.min(
+            paidTaxWp,
+            Math.max(0, targetCmdrWp - deductBaseWp)
+          );
+          if (deductBaseWp + deductTaxWp < targetCmdrWp) {
+            const extra = targetCmdrWp - (deductBaseWp + deductTaxWp);
+            const fromBase = Math.min(paidBaseWp - deductBaseWp, extra);
+            deductBaseWp += fromBase;
+            deductTaxWp += Math.min(paidTaxWp - deductTaxWp, extra - fromBase);
+          }
+
+          const receiverId = bfRes.summary.sectorId;
+          if (receiverId && (deductBaseCr > 0 || deductBaseWp > 0)) {
+            const recBs = nextPilot.baseStates?.[receiverId];
+            if (recBs?.life) {
+              nextPilot = {
+                ...nextPilot,
+                baseStates: {
+                  ...nextPilot.baseStates,
+                  [receiverId]: {
+                    ...recBs,
+                    life: {
+                      ...recBs.life,
+                      fund: Math.max(0, recBs.life.fund - deductBaseCr),
+                      fundWp: Math.max(
+                        0,
+                        (recBs.life.fundWp ?? 0) - deductBaseWp
+                      ),
+                    },
                   },
                 },
-              },
+              };
+            }
+          }
+          if (deductTaxCr > 0 || deductTaxWp > 0) {
+            nextPilot = {
+              ...nextPilot,
+              ...(deductTaxCr > 0
+                ? {
+                    nationFund: Math.max(
+                      0,
+                      (nextPilot.nationFund ?? 0) - deductTaxCr
+                    ),
+                  }
+                : {}),
+              ...(deductTaxWp > 0
+                ? {
+                    nationWp: Math.max(
+                      0,
+                      (nextPilot.nationWp ?? 0) - deductTaxWp
+                    ),
+                  }
+                : {}),
             };
           }
-        }
-        if (deductTaxCr > 0 || deductTaxWp > 0) {
-          nextPilot = {
-            ...nextPilot,
-            ...(deductTaxCr > 0
-              ? {
-                  nationFund: Math.max(
-                    0,
-                    (nextPilot.nationFund ?? 0) - deductTaxCr
-                  ),
-                }
-              : {}),
-            ...(deductTaxWp > 0
-              ? {
-                  nationWp: Math.max(
-                    0,
-                    (nextPilot.nationWp ?? 0) - deductTaxWp
-                  ),
-                }
-              : {}),
-          };
+
+          baseCr = Math.max(0, paidBaseCr - deductBaseCr);
         }
 
-        baseCr = Math.max(0, paidBaseCr - deductBaseCr);
-
-        const firstCmdrFg = (run.fleetGroups ?? []).find(
-          (fg) =>
-            fg.kind === 'commander' ||
-            isCommanderFleet(findFleetById(nextPilot, fg.fleetId))
-        );
-        const firstCmdrFleet = firstCmdrFg
-          ? findFleetById(nextPilot, firstCmdrFg.fleetId)
-          : null;
+        const winBattleRew = computeAutoBattleBaseRewards({
+          enemyCount: run.enemyStart,
+          enemyLevel: run.enemyLevel,
+          won: true,
+          enemyDestroyed: run.enemyStart,
+          rewardMult: run.rewardMult,
+          sectorId: run.sectorId,
+          adminConfig,
+          gearLevel: nextPilot.gears?.[nextPilot.activeGearId]?.level,
+        });
+        const meta = resolveCmdrFleetMeta();
         const walletRes = applyCommanderWalletRewardShare(
           nextPilot,
           {
             cr: totalBookedCr,
             wp: totalBookedWp,
-            exp: 0,
+            exp: winBattleRew.expGained,
             cmdrGearSent: resolvedCmdrGearSent,
             totalGearSent: resolvedTotalGearSent,
-            fleetId: firstCmdrFleet?.id ?? firstCmdrFg?.fleetId,
-            fleetLabel: firstCmdrFleet?.name ?? firstCmdrFg?.fleetId ?? 'CMDR',
+            fleetId: meta.fleetId,
+            fleetLabel: meta.fleetLabel,
             sectorId: run.sectorId,
             day: safeDay,
           },
@@ -1714,6 +1777,7 @@ export function finalizeAutoMissionRun(
         nextPilot = walletRes.pilot;
         cmdrWalletCr = walletRes.cmdrCr;
         cmdrWalletWp = walletRes.cmdrWp;
+        cmdrWalletExp = walletRes.cmdrExp;
       }
     } else {
       // Hostile base gets a base fund share directly (no commander/pilot share)
@@ -1736,6 +1800,42 @@ export function finalizeAutoMissionRun(
         };
       }
     }
+  } else if (
+    run.faction === 'allied' &&
+    resolvedCmdrGearSent > 0 &&
+    resolvedTotalGearSent > 0
+  ) {
+    // CMDR-1d3 ITEM 2: Auto mission LOSS — pay commander share of normal defeat reward as new money
+    const lossBattleRew = computeAutoBattleBaseRewards({
+      enemyCount: run.enemyStart,
+      enemyLevel: run.enemyLevel,
+      won: false,
+      enemyDestroyed: run.enemyTotalLosses,
+      rewardMult: run.rewardMult,
+      sectorId: run.sectorId,
+      adminConfig,
+      gearLevel: nextPilot.gears?.[nextPilot.activeGearId]?.level,
+    });
+    const meta = resolveCmdrFleetMeta();
+    const walletRes = applyCommanderWalletRewardShare(
+      nextPilot,
+      {
+        cr: lossBattleRew.creditsGained,
+        wp: lossBattleRew.warPointsGained,
+        exp: lossBattleRew.expGained,
+        cmdrGearSent: resolvedCmdrGearSent,
+        totalGearSent: resolvedTotalGearSent,
+        fleetId: meta.fleetId,
+        fleetLabel: meta.fleetLabel,
+        sectorId: run.sectorId,
+        day: safeDay,
+      },
+      adminConfig
+    );
+    nextPilot = walletRes.pilot;
+    cmdrWalletCr = walletRes.cmdrCr;
+    cmdrWalletWp = walletRes.cmdrWp;
+    cmdrWalletExp = walletRes.cmdrExp;
   }
 
   // 5. Base buffs via addBaseBuffEvent (source 'auto': patrol win -> Tuần phòng, pirate win -> Truy quét, Cảnh giác / Sĩ khí)
@@ -1783,6 +1883,9 @@ export function finalizeAutoMissionRun(
                 : {}),
               ...(cmdrWalletCr > 0 ? { cmdrCr: cmdrWalletCr } : {}),
               ...(cmdrWalletWp > 0 ? { cmdrWp: cmdrWalletWp } : {}),
+              paidCr: cmdrWalletCr,
+              paidWp: cmdrWalletWp,
+              paidExp: cmdrWalletExp,
             }
           : {}),
       },
@@ -1806,6 +1909,9 @@ export function finalizeAutoMissionRun(
             ...(resolvedCmdrKills !== undefined
               ? { cmdrKills: resolvedCmdrKills }
               : {}),
+            paidCr: cmdrWalletCr,
+            paidWp: cmdrWalletWp,
+            paidExp: cmdrWalletExp,
           }
         : {}),
     };
