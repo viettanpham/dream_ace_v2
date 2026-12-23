@@ -167,7 +167,11 @@ export function sanitizeBaseTakeoverState(
   };
 }
 
-export type BaseOwnerChangeCause = 'assault' | 'raid_strike' | 'npc_raid';
+export type BaseOwnerChangeCause =
+  | 'assault'
+  | 'raid_strike'
+  | 'npc_raid'
+  | 'fleet_open_road';
 
 export interface BaseOwnerChangeOptions {
   baseCaptureCfg?: Partial<BaseCaptureConfig> | null;

@@ -30,6 +30,7 @@ import { calculateBattleRewards } from './combatRewards';
 import {
   appendFleetLog,
   DEFAULT_FLEET_MISSION_PCT,
+  getCommanderPickOptions,
   getCommanderPosition,
   getEligibleFleetsForSector,
   getEscortFleetsForBattle,
@@ -41,7 +42,9 @@ import {
   sanitizeCommanderFleetsConfig,
   sanitizeFleetsConfig,
   sanitizeFleetSupportConfig,
+  type CommanderPickOptions,
 } from './fleets';
+export { getCommanderPickOptions, type CommanderPickOptions };
 import {
   getEffectiveForceCommitPct,
   sanitizeForceCommitConfig,
@@ -2004,51 +2007,8 @@ export function previewLoan(
 
 // ---------------------------------------------------------------------------
 // CMDR-1d2 ITEM 3 — One-time pick options & reservation for a base job
+// (`CommanderPickOptions` & `getCommanderPickOptions` re-exported from `./fleets`)
 // ---------------------------------------------------------------------------
-
-export interface CommanderPickOptions {
-  max: number;
-  posted: number;
-  escort: number;
-}
-
-/**
- * CMDR-1d2 ITEM 3: Returns how many commander GEAR the chỉ huy may pick for a
- * one-time base job at `sectorId`:
- * - `posted`: commander fleets posted at `sectorId` (`status === 'at_base'`)
- * - `escort`: escort fleets ONLY when `getCommanderPosition(pilot)` is `sectorId`
- * Far fleets and waiting (`capital`) fleets are excluded.
- */
-export function getCommanderPickOptions(
-  pilot: PilotAccount,
-  sectorId: string,
-  adminConfig?: Partial<AdminConfig> | null
-): CommanderPickOptions {
-  if (!pilot.fleets || !sectorId) return { max: 0, posted: 0, escort: 0 };
-  const fleetsCfg = sanitizeFleetsConfig(adminConfig?.fleets);
-  if (!fleetsCfg.switchOn) return { max: 0, posted: 0, escort: 0 };
-  const cmdrCfg = sanitizeCommanderFleetsConfig(fleetsCfg.commander);
-  if (!cmdrCfg.switchOn) return { max: 0, posted: 0, escort: 0 };
-
-  let posted = 0;
-  for (const f of pilot.fleets.ally) {
-    if (!isCommanderFleet(f)) continue;
-    if (f.status === 'at_base' && f.locationId === sectorId) {
-      posted += Math.max(0, Math.floor(f.pool.ready));
-    }
-  }
-
-  let escort = 0;
-  if (getCommanderPosition(pilot, adminConfig) === sectorId) {
-    for (const f of getEscortFleetsForBattle(pilot)) {
-      if (f.status === 'escort') {
-        escort += Math.max(0, Math.floor(f.pool.ready));
-      }
-    }
-  }
-
-  return { max: posted + escort, posted, escort };
-}
 
 /**
  * CMDR-1d2 ITEM 3: Reserves up to `min(pickCount, getCommanderPickOptions.max)`

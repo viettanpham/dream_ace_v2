@@ -2069,6 +2069,57 @@ export interface CommanderEscortShareConfig {
 
 export type CommanderEscortShareKey = keyof CommanderEscortShareConfig;
 
+export type CommanderOrderKind =
+  | 'top'
+  | 'emergencyDefend'
+  | 'openRoad'
+  | 'escort'
+  | 'defend'
+  | 'assault'
+  | 'helpMission'
+  | 'patrol'
+  | 'pirate'
+  | 'wait';
+
+export interface CommanderOrderPriorityConfig {
+  top: number;
+  emergencyDefend: number;
+  openRoad: number;
+  escort: number;
+  defend: number;
+  assault: number;
+  helpMission: number;
+  patrol: number;
+  pirate: number;
+  wait: number;
+}
+
+export interface CommanderOpenRoadConfig {
+  on: boolean;
+  everyDays: number;
+  minReadyPct: number;
+  minWinPct: number;
+  help: boolean;
+}
+
+export interface CommanderFleetOrder {
+  kind: CommanderOrderKind;
+  priority: number;
+  day: number;
+}
+
+export interface CommanderQueuedOrder {
+  action: 'move' | 'recall' | 'joinEscort' | 'leaveEscort';
+  kind: CommanderOrderKind;
+  priority: number;
+  day: number;
+  targetId?: string;
+  role?: FleetRole;
+}
+
+export type CommanderPendingOrder = CommanderQueuedOrder;
+export type CommanderFinalGoal = CommanderQueuedOrder;
+
 export interface CommanderFleetsConfig {
   switchOn: boolean;
   startFleets: number;
@@ -2105,6 +2156,10 @@ export interface CommanderFleetsConfig {
   helpDeadlineDays?: number;
   /** CMDR-1d2: Cooldown days before a base asks again after reject or expiry (default 30). */
   helpRetryDays?: number;
+  /** CMDR-1e: Default priority (1..10, 1 = highest) per commander order kind. */
+  orderPriority?: CommanderOrderPriorityConfig;
+  /** CMDR-1e: Automatic open-road attack settings when a commander fleet is cut off. */
+  openRoad?: CommanderOpenRoadConfig;
 }
 
 export interface FleetsConfig {
@@ -2179,6 +2234,18 @@ export interface Fleet {
   preBattleStatus?: 'capital' | 'at_base' | 'escort';
   /** BR-20: Cumulative GEAR level bonus granted by Huấn luyện admiral training (3/6 world months). */
   gearLevelBonus?: number;
+  /** CMDR-1e: Active order metadata (commander fleets). */
+  currentOrder?: CommanderFleetOrder;
+  /** CMDR-1e: Single queued next order when current order outranks the new one (commander fleets). */
+  pendingOrder?: CommanderPendingOrder;
+  /** CMDR-1e: Blocking non-allied base id when currentOrder.kind === 'openRoad'. */
+  blockedBy?: string;
+  /** CMDR-1e: Original order to resume once the blocked road opens. */
+  finalGoal?: CommanderFinalGoal;
+  /** CMDR-1e: Per-fleet switch disabling automatic open-road attacks. */
+  openRoadOff?: boolean;
+  /** CMDR-1e: Last campaign day this fleet attempted/evaluated an open-road attack. */
+  lastOpenRoadAttackDay?: number;
 }
 
 export type AdmiralEffectScope = 'fleet' | 'side' | 'base' | 'nation' | 'commander';
