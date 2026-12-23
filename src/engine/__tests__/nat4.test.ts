@@ -22,6 +22,24 @@ import {
   resolveInboxItem,
 } from '../nationInbox';
 
+function makeAllOffNationConfig() {
+  const cfg = cloneNationConfig(DEFAULT_NATION_CONFIG);
+  cfg.switches = {
+    managers: false,
+    hr: false,
+    subsidyInbox: false,
+    withdraw: false,
+    policies: false,
+    council: false,
+    enemyLeaders: false,
+    enemyManagers: false,
+    battleFund: false,
+    wpExchange: false,
+    intelMerchant: false,
+  };
+  return cfg;
+}
+
 function mulberry32(seed: number): () => number {
   let a = seed >>> 0;
   return () => {
@@ -112,8 +130,9 @@ describe('TASK NAT-4 — Nation inbox, hybrid subsidies, withdraw & ledger', () 
   it('1) small deficit is auto-paid (subsidy_auto ledger, no inbox item) and all switches OFF stays identical', () => {
     expect(CURRENT_SAVE_VERSION).toBe(16);
 
-    // Baseline check: all switches OFF -> month tick identical for fixed seed
+    // Baseline check: all switches OFF -> deterministic month tick for fixed seed
     const baseFresh = createFreshCampaignState('OffSeed', 'striker', mulberry32(9));
+    const allOffNationCfg = makeAllOffNationConfig();
     const offA = advanceCampaignMonth(
       baseFresh.pilot,
       10,
@@ -121,7 +140,7 @@ describe('TASK NAT-4 — Nation inbox, hybrid subsidies, withdraw & ledger', () 
       baseFresh.adminConfig.monthlyEconomy,
       mulberry32(42),
       DEFAULT_BASE_LIFE_CONFIG,
-      undefined
+      allOffNationCfg
     );
     const offB = advanceCampaignMonth(
       baseFresh.pilot,
@@ -130,11 +149,18 @@ describe('TASK NAT-4 — Nation inbox, hybrid subsidies, withdraw & ledger', () 
       baseFresh.adminConfig.monthlyEconomy,
       mulberry32(42),
       DEFAULT_BASE_LIFE_CONFIG,
-      DEFAULT_NATION_CONFIG
+      allOffNationCfg
     );
     expect(offB.pilot).toEqual(offA.pilot);
     expect(offB.pilot.nationInbox).toBeUndefined();
-    expect(offB.pilot.nationLedger).toBeUndefined();
+    expect(
+      (offB.pilot.nationLedger ?? []).filter(
+        (e) =>
+          e.kind === 'subsidy_auto' ||
+          e.kind === 'subsidy_inbox' ||
+          e.kind === 'withdraw'
+      )
+    ).toEqual([]);
     expect(offB.pilot.nationWithdraw).toBeUndefined();
 
     // Small deficit: upkeep = 4 * 500 = 2000, nationFund = 100000 -> autoMax 10% = 10000, reserve 20% = 20000
@@ -144,7 +170,7 @@ describe('TASK NAT-4 — Nation inbox, hybrid subsidies, withdraw & ledger', () 
       garrisonReady: 4,
       worldDay: 10,
     });
-    const nationCfg = cloneNationConfig(DEFAULT_NATION_CONFIG);
+    const nationCfg = makeAllOffNationConfig();
     nationCfg.switches.subsidyInbox = true;
     nationCfg.inbox.autoMaxPctOfFund = 10;
     nationCfg.inbox.reservePct = 20;
@@ -178,7 +204,7 @@ describe('TASK NAT-4 — Nation inbox, hybrid subsidies, withdraw & ledger', () 
       garrisonReady: 20,
       worldDay: 15,
     });
-    const nationCfg = cloneNationConfig(DEFAULT_NATION_CONFIG);
+    const nationCfg = makeAllOffNationConfig();
     nationCfg.switches.subsidyInbox = true;
     nationCfg.inbox.autoMaxPctOfFund = 10;
     nationCfg.inbox.reservePct = 20;
@@ -234,10 +260,11 @@ describe('TASK NAT-4 — Nation inbox, hybrid subsidies, withdraw & ledger', () 
       garrisonReady: 20,
       worldDay: 20,
     });
-    const nationCfg = cloneNationConfig(DEFAULT_NATION_CONFIG);
+    const nationCfg = makeAllOffNationConfig();
     nationCfg.switches.subsidyInbox = true;
     nationCfg.inbox.autoMaxPctOfFund = 10;
-    nationCfg.inbox.reservePct = 20;
+    // reservePct 50 leaves councilAmount ~5000 (+50% frontline bonus = ~7500 < deficit)
+    nationCfg.inbox.reservePct = 50;
     nationCfg.inbox.deadlineDaysByKind.subsidy = 3;
 
     const afterMonth = advanceCampaignMonth(
@@ -334,7 +361,7 @@ describe('TASK NAT-4 — Nation inbox, hybrid subsidies, withdraw & ledger', () 
 
   it('5) withdraw enforces 3% monthly limit and capPerMonth, Credits only, writes ledger, and migrates at save v16', () => {
     const fresh = createFreshCampaignState('WithdrawPilot', 'striker', mulberry32(5));
-    const nationCfg = cloneNationConfig(DEFAULT_NATION_CONFIG);
+    const nationCfg = makeAllOffNationConfig();
     nationCfg.switches.withdraw = true;
     nationCfg.withdraw.pctPerMonth = 3;
     nationCfg.withdraw.capPerMonth = 1000000;

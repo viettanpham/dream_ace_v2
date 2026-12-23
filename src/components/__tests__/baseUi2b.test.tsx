@@ -291,7 +291,8 @@ describe('TASK BASE-UI-2b — Per-source %, auto button state, mission history, 
     const rowEl = container.querySelector(
       '[data-testid="map-option-row-patrol"]'
     );
-    expect(rowEl?.textContent).toContain('Ta 1 ·');
+    // 1 player + 5 starter commander escort GEAR (CMDR-1c) when base has 0 ready GEAR
+    expect(rowEl?.textContent).toContain('Ta 6 ·');
   });
 
   it('(4) finalizeAutoMissionRun keeps last 10 autoRunHistory newest-first and BaseMissionsTab renders them', () => {
@@ -406,8 +407,9 @@ describe('TASK BASE-UI-2b — Per-source %, auto button state, mission history, 
       );
     });
 
+    // khu_dan_cu is a NO_SLOT_BUILDING_ID, so usedSlots is 0
     const addBtn = container.querySelector(
-      '[data-testid="building-empty-add-btn-1"]'
+      '[data-testid="building-empty-add-btn-0"]'
     ) as HTMLButtonElement | null;
     expect(addBtn).not.toBeNull();
     act(() => {
