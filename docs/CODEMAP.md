@@ -2096,5 +2096,12 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/i18n/vi.ts — CMDR-2b1 added Vietnamese strings for `cmdr_help` inbox card, base mission commander row/loans, prestage escort stepper, and admin `help*`/`openRoad*`
 - src/i18n/en.ts — CMDR-2b1 added matching English strings for all new CMDR-2b1 keys
 - src/components/__tests__/cmdr2b1.test.tsx — NEW CMDR-2b1 5 tests (inbox card choices & amount, extra card used/max, base mission `cmdrPick` manual+auto, `[Gọi về]` calls `recallLoan`, admin `help*`/`openRoad*` save)
+- src/components/command/cmdrPlaces.ts — NEW CMDR-UI-1c pure helper (`buildCmdrFleetPlaces` summing to `alloc.total` w/ repair at station & zero hidden, `buildCmdrBaseGroups` sorted under-attack -> pirates -> total desc)
+- src/components/command/CommandCmdrByFleet.tsx — NEW CMDR-UI-1c per-fleet cards w/ `BaseLinkChip` places, station first marked `"trụ đóng quân"`, moving target inline chip, and shared `renderCmdrPlaceLine`
+- src/components/command/CommandCmdrByBase.tsx — NEW CMDR-UI-1c per-base cards w/ `"đang bị đánh"`/`"có cướp biển"` tags, per-fleet lines, `"cho mượn x / max"` + `[Gọi về]`, and `[Điều quân tới đây]`
+- src/components/command/CommandCmdrTab.tsx — CMDR-UI-1c added `[Theo hạm đội | Theo căn cứ]` toggle, wired `CommandCmdrByFleet`/`CommandCmdrByBase`, moved `[Điều quân]` under by-fleet list, preselected base on `[Điều quân tới đây]`
+- src/i18n/vi.ts — CMDR-UI-1c added Vietnamese strings for view toggles, place lines, by-base tags/loans, and dispatch buttons
+- src/i18n/en.ts — CMDR-UI-1c added matching English strings for all new CMDR-UI-1c keys
+- src/components/__tests__/cmdrUi1c.test.tsx — NEW CMDR-UI-1c 5 tests (helper totals, repair under station, by-base grouping/sorting, `[Gọi về]` calls `recallLoan`, `[Điều quân tới đây]` preselects base)
 
 
