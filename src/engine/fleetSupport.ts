@@ -37,6 +37,7 @@ import {
   getFlagshipConfig,
   getFleetSectorDisplayName,
   isCommanderFleet,
+  isFleetWaitingInGatheringTaskForce,
   isStandingCommanderLoan,
   orderMove,
   repairOrphanAutoHelpBases,
@@ -2048,7 +2049,12 @@ export function reserveCommanderPickForAutoMission(
 
   const candidates: Fleet[] = [];
   for (const f of pilot.fleets.ally) {
-    if (isCommanderFleet(f) && f.status === 'at_base' && f.locationId === sectorId) {
+    if (
+      isCommanderFleet(f) &&
+      !isFleetWaitingInGatheringTaskForce(pilot, f) &&
+      f.status === 'at_base' &&
+      f.locationId === sectorId
+    ) {
       candidates.push(f);
     }
   }
@@ -2197,6 +2203,7 @@ function pickLocalCommanderHelper(
   const candidates: Fleet[] = [];
   for (const f of pilot.fleets.ally) {
     if (!isCommanderFleet(f)) continue;
+    if (isFleetWaitingInGatheringTaskForce(pilot, f)) continue;
     if (Math.max(0, Math.floor(f.pool.ready)) <= 0) continue;
     if (
       (f.status === 'at_base' || f.status === 'capital') &&
@@ -2231,6 +2238,7 @@ function pickDefendCommanderHelper(
   const candidates: Array<{ fleet: Fleet; days: number }> = [];
   for (const f of pilot.fleets.ally) {
     if (!isCommanderFleet(f)) continue;
+    if (isFleetWaitingInGatheringTaskForce(pilot, f)) continue;
     if (f.status !== 'at_base' && f.status !== 'capital') continue;
     if (Math.max(0, Math.floor(f.pool.ready)) <= 0) continue;
     const route = computeRoute(

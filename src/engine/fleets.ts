@@ -42,6 +42,10 @@ import type {
   PilotAccount,
   PilotFleetsState,
   RegularForceKind,
+  TaskForce,
+  TaskForceOriginRecord,
+  TaskForcePendingMember,
+  TaskForceStatus,
   TravelLeg,
   TravelOrderSource,
   TravelRoute,
@@ -728,6 +732,177 @@ export function hasStandingLoanForBase(
   const loans = pilot.cmdrLoans;
   if (!Array.isArray(loans) || loans.length === 0) return false;
   return loans.some((l) => l.sectorId === sectorId && isStandingCommanderLoan(l));
+}
+
+const VALID_TF_ROLES: ReadonlySet<FleetRole> = new Set([
+  'assault',
+  'defend',
+  'patrol',
+  'pirate',
+  'reserve',
+]);
+
+/**
+ * CMDR-1g ITEM 1: Sanitizes optional `pilot.taskForces` on save/load (save version stays 16).
+ */
+export function sanitizeTaskForces(
+  raw: unknown,
+  allyFleets?: readonly Fleet[] | null
+): TaskForce[] | undefined {
+  if (!Array.isArray(raw) || raw.length === 0) return undefined;
+  const validFleetIds =
+    Array.isArray(allyFleets) && allyFleets.length > 0
+      ? new Set(allyFleets.filter((f) => isCommanderFleet(f)).map((f) => f.id))
+      : null;
+  const seenIds = new Set<string>();
+  const out: TaskForce[] = [];
+
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const obj = item as Record<string, unknown>;
+    const id = typeof obj.id === 'string' ? obj.id.trim() : '';
+    const targetSectorId =
+      typeof obj.targetSectorId === 'string' ? obj.targetSectorId.trim() : '';
+    if (!id || seenIds.has(id) || !targetSectorId) continue;
+
+    const rawName = typeof obj.name === 'string' ? obj.name.trim() : '';
+    const name = rawName.length > 0 ? rawName.slice(0, 48) : id;
+    const role: FleetRole =
+      typeof obj.role === 'string' && VALID_TF_ROLES.has(obj.role as FleetRole)
+        ? (obj.role as FleetRole)
+        : 'defend';
+    const days =
+      typeof obj.days === 'number' && Number.isFinite(obj.days) && obj.days >= 1
+        ? Math.floor(obj.days)
+        : null;
+    const leaderId =
+      typeof obj.leaderId === 'string' && obj.leaderId.trim().length > 0
+        ? obj.leaderId.trim()
+        : null;
+    const engageEarly = obj.engageEarly === true;
+    const createdDay =
+      typeof obj.createdDay === 'number' && Number.isFinite(obj.createdDay)
+        ? Math.max(0, Math.floor(obj.createdDay))
+        : 0;
+    const status: TaskForceStatus =
+      obj.status === 'active' ? 'active' : 'gathering';
+    const activeDay =
+      typeof obj.activeDay === 'number' && Number.isFinite(obj.activeDay)
+        ? Math.max(0, Math.floor(obj.activeDay))
+        : undefined;
+
+    const memberFleetIds: string[] = [];
+    const seenMembers = new Set<string>();
+    if (Array.isArray(obj.memberFleetIds)) {
+      for (const m of obj.memberFleetIds) {
+        if (typeof m !== 'string') continue;
+        const cleanM = m.trim();
+        if (!cleanM || seenMembers.has(cleanM)) continue;
+        if (validFleetIds && !validFleetIds.has(cleanM)) continue;
+        seenMembers.add(cleanM);
+        memberFleetIds.push(cleanM);
+      }
+    }
+
+    let originByFleetId: Record<string, TaskForceOriginRecord> | undefined;
+    if (obj.originByFleetId && typeof obj.originByFleetId === 'object') {
+      const cleanOrigins: Record<string, TaskForceOriginRecord> = {};
+      for (const [fid, rec] of Object.entries(
+        obj.originByFleetId as Record<string, unknown>
+      )) {
+        if (!rec || typeof rec !== 'object') continue;
+        const r = rec as Record<string, unknown>;
+        const sectorId =
+          typeof r.sectorId === 'string' ? r.sectorId.trim() : '';
+        if (!sectorId) continue;
+        const origStatus: 'capital' | 'at_base' | 'escort' =
+          r.status === 'escort'
+            ? 'escort'
+            : r.status === 'capital'
+              ? 'capital'
+              : 'at_base';
+        const origRole: FleetRole =
+          typeof r.role === 'string' && VALID_TF_ROLES.has(r.role as FleetRole)
+            ? (r.role as FleetRole)
+            : 'reserve';
+        cleanOrigins[fid] = { sectorId, status: origStatus, role: origRole };
+      }
+      if (Object.keys(cleanOrigins).length > 0) {
+        originByFleetId = cleanOrigins;
+      }
+    }
+
+    let pendingMembers: TaskForcePendingMember[] | undefined;
+    if (Array.isArray(obj.pendingMembers)) {
+      const cleanPending: TaskForcePendingMember[] = [];
+      const seenPending = new Set<string>();
+      for (const pm of obj.pendingMembers) {
+        if (!pm || typeof pm !== 'object') continue;
+        const p = pm as Record<string, unknown>;
+        const sourceFleetId =
+          typeof p.sourceFleetId === 'string' ? p.sourceFleetId.trim() : '';
+        const gear =
+          typeof p.gear === 'number' && Number.isFinite(p.gear)
+            ? Math.floor(p.gear)
+            : 0;
+        if (!sourceFleetId || gear < 1 || seenPending.has(sourceFleetId)) continue;
+        if (validFleetIds && !validFleetIds.has(sourceFleetId)) continue;
+        seenPending.add(sourceFleetId);
+        const pLeaderId =
+          typeof p.leaderId === 'string' && p.leaderId.trim().length > 0
+            ? p.leaderId.trim()
+            : null;
+        cleanPending.push({
+          sourceFleetId,
+          gear,
+          wholeFleet: p.wholeFleet === true,
+          ...(pLeaderId !== null ? { leaderId: pLeaderId } : {}),
+        });
+      }
+      if (cleanPending.length > 0) {
+        pendingMembers = cleanPending;
+      }
+    }
+
+    if (memberFleetIds.length === 0 && (!pendingMembers || pendingMembers.length === 0)) {
+      continue;
+    }
+
+    seenIds.add(id);
+    out.push({
+      id,
+      name,
+      targetSectorId,
+      role,
+      days,
+      leaderId,
+      memberFleetIds,
+      engageEarly,
+      createdDay,
+      status,
+      ...(activeDay !== undefined ? { activeDay } : {}),
+      ...(originByFleetId !== undefined ? { originByFleetId } : {}),
+      ...(pendingMembers !== undefined ? { pendingMembers } : {}),
+    });
+  }
+
+  return out.length > 0 ? out : undefined;
+}
+
+/**
+ * CMDR-1g ITEM 3: Returns true when `fleet` belongs to a gathering task force
+ * with `engageEarly === false`, so it waits and does NOT join battles or defence.
+ */
+export function isFleetWaitingInGatheringTaskForce(
+  pilot: { taskForces?: readonly TaskForce[] } | null | undefined,
+  fleet: Pick<Fleet, 'id' | 'taskForceId'> | null | undefined
+): boolean {
+  if (!fleet?.taskForceId || !pilot?.taskForces || pilot.taskForces.length === 0) {
+    return false;
+  }
+  const tf = pilot.taskForces.find((g) => g.id === fleet.taskForceId);
+  if (!tf) return false;
+  return tf.status === 'gathering' && !tf.engageEarly;
 }
 
 /**
@@ -1500,6 +1675,28 @@ function getDetachmentDailyTickHook(): DetachmentDailyTickHook | null {
   return (registerDetachmentDailyTickHook as DetachmentHookHolder)._hook ?? null;
 }
 
+/** CMDR-1g ITEM 3/5: Hook registered by `taskForces.ts` so daily fleet ticks step gathering/active/expiry without circular imports. */
+export type TaskForceDailyTickHook = (
+  pilot: PilotAccount,
+  currentDay: number,
+  adminConfig?: Partial<AdminConfig> | null
+) => PilotAccount;
+
+interface TaskForceHookHolder {
+  (hook: TaskForceDailyTickHook | null): void;
+  _hook?: TaskForceDailyTickHook | null;
+}
+
+export function registerTaskForceDailyTickHook(
+  hook: TaskForceDailyTickHook | null
+): void {
+  (registerTaskForceDailyTickHook as TaskForceHookHolder)._hook = hook;
+}
+
+function getTaskForceDailyTickHook(): TaskForceDailyTickHook | null {
+  return (registerTaskForceDailyTickHook as TaskForceHookHolder)._hook ?? null;
+}
+
 export function getCapitalSectorIdForFaction(
   pilot: Pick<PilotAccount, 'baseStates'> | null | undefined,
   faction: FleetFaction
@@ -1900,6 +2097,10 @@ function sanitizeSingleFleet(
       : undefined;
   const command = sanitizeFleetCommandState(obj.command);
   const detachedFrom = sanitizeFleetDetachedFrom(obj.detachedFrom);
+  const taskForceId =
+    isCmdr && typeof obj.taskForceId === 'string' && obj.taskForceId.trim().length > 0
+      ? obj.taskForceId.trim()
+      : undefined;
 
   const builtFleet: Fleet = {
     id,
@@ -1936,6 +2137,7 @@ function sanitizeSingleFleet(
     ...(lastOpenRoadAttackDay !== undefined ? { lastOpenRoadAttackDay } : {}),
     ...(command !== undefined ? { command } : {}),
     ...(detachedFrom !== undefined ? { detachedFrom } : {}),
+    ...(taskForceId !== undefined ? { taskForceId } : {}),
   };
   return builtFleet.command
     ? reconcileFleetCommandSeats(builtFleet, cfg.ranks)
@@ -2380,6 +2582,7 @@ export function getCommanderPickOptions(
   let posted = 0;
   for (const f of pilot.fleets.ally) {
     if (!isCommanderFleet(f)) continue;
+    if (isFleetWaitingInGatheringTaskForce(pilot, f)) continue;
     if (f.status === 'at_base' && f.locationId === sectorId) {
       posted += Math.max(0, Math.floor(f.pool.ready));
     }
@@ -4917,6 +5120,12 @@ export function tickFleetsForDayWithEvents(
     nextPilot = detHook(nextPilot, safeDay, effectiveAdminCfg);
   }
 
+  // CMDR-1g ITEM 3/5 (Daily): step task force pending launches, gathering->active, leader fallback, and days expiry
+  const tfHook = getTaskForceDailyTickHook();
+  if (tfHook) {
+    nextPilot = tfHook(nextPilot, safeDay, effectiveAdminCfg);
+  }
+
   return { pilot: nextPilot, news: emittedNews };
 }
 
@@ -4937,7 +5146,9 @@ export function tickFleetsForDay(
  * - status must be 'at_base' OR 'capital' (moving / in_battle fleets NEVER fight).
  */
 export function getEligibleFleetsForSector(
-  pilot: Pick<PilotAccount, 'baseStates' | 'fleets'>,
+  pilot: Pick<PilotAccount, 'baseStates' | 'fleets'> & {
+    taskForces?: PilotAccount['taskForces'];
+  },
   faction: FleetFaction,
   sectorId: string,
   rawCfg?: Partial<FleetsConfig> | null
@@ -4950,7 +5161,8 @@ export function getEligibleFleetsForSector(
     (f) =>
       f.locationId === sectorId &&
       (f.status === 'at_base' || f.status === 'capital') &&
-      Math.max(0, Math.floor(f.pool.ready)) > 0
+      Math.max(0, Math.floor(f.pool.ready)) > 0 &&
+      !(faction === 'ally' && isFleetWaitingInGatheringTaskForce(pilot, f))
   );
 }
 

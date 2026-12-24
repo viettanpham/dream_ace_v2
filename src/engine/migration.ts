@@ -355,6 +355,7 @@ import {
   ensureCommanderEscortInit,
   sanitizeCmdrEscortOrder,
   sanitizeCommanderLoans,
+  sanitizeTaskForces,
   sanitizeFleetsConfig,
   sanitizePilotCmdrEscortShare,
   sanitizePilotCmdrNationSharePct,
@@ -3395,6 +3396,20 @@ export function migrateSaveData(
       rawPilot.cmdrLoans,
       sanitizedFleets.ally
     );
+    const sanitizedTaskForces = sanitizeTaskForces(
+      rawPilot.taskForces,
+      sanitizedFleets.ally
+    );
+    const validTaskForceIds = new Set(
+      (sanitizedTaskForces ?? []).map((tf) => tf.id)
+    );
+    if (sanitizedFleets.ally.some((f) => f.taskForceId && !validTaskForceIds.has(f.taskForceId))) {
+      sanitizedFleets.ally = sanitizedFleets.ally.map((f) => {
+        if (!f.taskForceId || validTaskForceIds.has(f.taskForceId)) return f;
+        const { taskForceId: _dropped, ...rest } = f;
+        return rest;
+      });
+    }
     const sanitizedLastBattleSectorId =
       typeof rawPilot.lastBattleSectorId === 'string' &&
       rawPilot.lastBattleSectorId.trim().length > 0
@@ -3569,6 +3584,9 @@ export function migrateSaveData(
         : {}),
       ...(sanitizedCmdrLoans !== undefined
         ? { cmdrLoans: sanitizedCmdrLoans }
+        : {}),
+      ...(sanitizedTaskForces !== undefined
+        ? { taskForces: sanitizedTaskForces }
         : {}),
       ...(sanitizedEnemyFaction !== undefined
         ? { enemyFaction: sanitizedEnemyFaction }

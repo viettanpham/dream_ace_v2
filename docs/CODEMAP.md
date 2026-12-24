@@ -2105,3 +2105,16 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/components/__tests__/cmdrUi1c.test.tsx — NEW CMDR-UI-1c 5 tests (helper totals, repair under station, by-base grouping/sorting, `[Gọi về]` calls `recallLoan`, `[Điều quân tới đây]` preselects base)
 
 
+
+- src/engine/taskForces.ts — NEW CMDR-1g commander task forces (`createTaskForce`, `tickTaskForcesForDay`, `recallTaskForce`, `renameTaskForce`, `previewTaskForce`, `getBaseDispatchStatus`, `formatDefaultTaskForceName`, `pickBestFreeDetachmentLeader`)
+- src/types/game.ts — CMDR-1g added optional `TaskForce`, `TaskForceOriginRecord`, `TaskForcePendingMember`, `pilot.taskForces`, and `fleet.taskForceId` (save v16)
+- src/engine/fleets.ts — CMDR-1g added `sanitizeTaskForces`, `isFleetWaitingInGatheringTaskForce`, `registerTaskForceDailyTickHook`, gathering gate in `getEligibleFleetsForSector`/`getCommanderPickOptions`, and daily hook call in `tickFleetsForDayWithEvents`
+- src/engine/migration.ts — CMDR-1g sanitized optional `pilot.taskForces` and cleaned orphan `fleet.taskForceId` while keeping `CURRENT_SAVE_VERSION = 16`
+- src/engine/admirals.ts — CMDR-1g scaled active/`engageEarly` task-force leader at `captainPct` (100%) and other member captains/part leaders at `vicePct` (90%) with same-class dedupe, leader fallback, and no double-counting
+- src/engine/forceCommit.ts — CMDR-1g skipped gathering task-force fleets when building `cmdrPick` posted commander fleet list
+- src/engine/fleetSupport.ts — CMDR-1g skipped gathering task-force fleets in commander pick and local/defend helper selection
+- src/engine/baseLife.ts — CMDR-1g imported `./taskForces` to register the daily task-force tick hook alongside `./detachments`
+- src/engine/commanderFleets.ts — CMDR-1g re-exported public task-force engine functions and types
+- src/i18n/vi.ts — CMDR-1g added Vietnamese strings for task force status, dispatch kind, and refusal reasons
+- src/i18n/en.ts — CMDR-1g added matching English strings for CMDR-1g task force keys
+- src/engine/__tests__/cmdr1g.test.ts — NEW CMDR-1g 6 tests (whole+partial & default name, gathering wait, engageEarly & base dispatch status, 100%/90% same-class dedupe & fallback, recall restore & merge, atomic refusal)

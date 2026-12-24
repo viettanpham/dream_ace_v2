@@ -51,6 +51,7 @@ import {
   getEligibleFleetsForSector,
   getEscortFleetsForBattle,
   isCommanderFleet,
+  isFleetWaitingInGatheringTaskForce,
   resolveCommanderEscortSharePct,
   sanitizeCommanderFleetsConfig,
   sanitizeFleetsConfig,
@@ -2223,6 +2224,7 @@ export function planBattleForceCommit(params: {
     if (fleetsCfg.switchOn && cmdrCfgPick.switchOn && params.pilot.fleets) {
       for (const f of params.pilot.fleets.ally) {
         if (!isCommanderFleet(f)) continue;
+        if (isFleetWaitingInGatheringTaskForce(params.pilot, f)) continue;
         if (f.status === 'at_base' && f.locationId === params.sectorId) {
           postedIds.add(f.id);
           if (Math.floor(f.pool.ready) > 0) {

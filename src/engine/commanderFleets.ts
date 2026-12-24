@@ -243,6 +243,29 @@ export {
   type PreviewLoanResult,
 };
 
+export {
+  createTaskForce,
+  formatDefaultTaskForceName,
+  getBaseDispatchStatus,
+  pickBestFreeDetachmentLeader,
+  previewTaskForce,
+  recallTaskForce,
+  renameTaskForce,
+  tickTaskForcesForDay,
+  type BaseDispatchStatus,
+  type BaseDispatchStatusKind,
+  type CreateTaskForceInput,
+  type CreateTaskForceResult,
+  type RecallTaskForceResult,
+  type RenameTaskForceResult,
+  type TaskForceLeaderCandidate,
+  type TaskForceMemberInput,
+  type TaskForceMemberPreview,
+  type TaskForcePreviewResult,
+  type TaskForceRefusalReason,
+  type TaskForceWhenBusy,
+} from './taskForces';
+
 type FleetsConfigInput =
   | Partial<AdminConfig>
   | Partial<FleetsConfig>

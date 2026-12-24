@@ -8994,6 +8994,22 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'battle.escortIncAria': 'Tăng số GEAR hộ vệ tham chiến',
   'battle.escortLiveLine': 'Phe ta {total} = chỉ huy {own} + căn cứ {base} + hộ vệ {escort} · {stay} quân ở lại căn cứ',
   'summary.cmdrContribution': 'trong đó nhờ hạm VSS Commander ~{amount} CR',
+  'cmdr.taskForce.label': 'Đội tác chiến',
+  'cmdr.taskForce.status.gathering': 'Đang tập hợp',
+  'cmdr.taskForce.status.active': 'Đang hoạt động',
+  'cmdr.taskForce.engageEarly': 'Tới trước đánh trước',
+  'cmdr.taskForce.dispatchKind.attack': 'Đang bị tấn công',
+  'cmdr.taskForce.dispatchKind.pirate': 'Cướp biển',
+  'cmdr.taskForce.dispatchKind.request': 'Đang xin chi viện',
+  'cmdr.taskForce.dispatchKind.normal': 'Bình thường',
+  'cmdr.taskForce.reason.commander_fleet_only': 'Chỉ hạm VSS Commander mới tham gia đội tác chiến',
+  'cmdr.taskForce.reason.already_in_task_force': 'Hạm đội đã thuộc đội tác chiến khác',
+  'cmdr.taskForce.reason.leader_required': 'Thiếu sĩ quan rảnh để dẫn biệt đội tới căn cứ khác',
+  'cmdr.taskForce.reason.escort_min_required': 'Cần giữ đủ hạm hộ vệ tối thiểu cho chỉ huy',
+  'cmdr.taskForce.reason.insufficient_ready_gear': 'Không đủ GEAR sẵn sàng trong hạm đội',
+  'cmdr.taskForce.reason.in_battle': 'Hạm đội đang trong trận, không thể rút ngay',
+  'cmdr.taskForce.reason.no_route': 'Không có tuyến đường tới căn cứ đích',
+  'cmdr.taskForce.reason.invalid_leader': 'Chỉ huy đội tác chiến phải là hạm trưởng hoặc chỉ huy biệt đội trong nhóm',
 };
 
 

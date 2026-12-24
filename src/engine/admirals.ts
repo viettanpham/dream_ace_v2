@@ -594,6 +594,7 @@ export function doesAdmiralWhenMatchRound(
 export function computeBattleAdmiralPlan(params: {
   pilot: Pick<PilotAccount, 'baseStates' | 'fleets' | 'admirals'> & {
     worldClock?: PilotAccount['worldClock'];
+    taskForces?: PilotAccount['taskForces'];
   };
   sectorId: string;
   battleKind: BattleKind;
@@ -672,44 +673,145 @@ export function computeBattleAdmiralPlan(params: {
 
     const fleetList = params.pilot.fleets?.[faction] ?? [];
 
+    // CMDR-1g ITEM 4: Precompute task-force leader lists for active (or engageEarly) ally task forces
+    // participating in this battle. Leader gets captainPct (100%), every other member captain /
+    // detachment leader gets vicePct (90%), deduped per class and NEVER double-counted with fleet rule.
+    const activeTfLeadersByTfId = new Map<
+      string,
+      {
+        leaders: Array<{ adm: ResolvedAdmiral; pct: number }>;
+        leaderIds: Set<string>;
+      }
+    >();
+    if (faction === 'ally' && Array.isArray(params.pilot.taskForces) && params.pilot.taskForces.length > 0) {
+      const participatingSet = new Set(uniqueIds);
+      for (const tf of params.pilot.taskForces) {
+        if (!tf || (tf.status !== 'active' && !tf.engageEarly)) continue;
+        const tfFleets = fleetList.filter(
+          (f) => f.taskForceId === tf.id && participatingSet.has(f.id)
+        );
+        if (tfFleets.length === 0) continue;
+
+        const memberCandidates: Array<{
+          adm: ResolvedAdmiral;
+          isDetachment: boolean;
+        }> = [];
+        const seenCand = new Set<string>();
+        for (const mf of tfFleets) {
+          if (!mf.admiralId || seenCand.has(mf.admiralId)) continue;
+          if (isLeaderInTransitLocal(mf, mf.admiralId, currentDay)) continue;
+          const resolved = resolveAdmiralById(params.pilot, mf.admiralId, cfg);
+          if (!resolved) continue;
+          seenCand.add(resolved.id);
+          memberCandidates.push({
+            adm: resolved,
+            isDetachment: Boolean(mf.detachedFrom),
+          });
+        }
+        if (memberCandidates.length === 0) continue;
+
+        // Effective leader: tf.leaderId if present among participating member captains/part leaders;
+        // otherwise promote the next best member captain/part leader.
+        let effectiveLeaderId: string | null =
+          tf.leaderId && memberCandidates.some((c) => c.adm.id === tf.leaderId)
+            ? tf.leaderId
+            : null;
+        if (!effectiveLeaderId) {
+          const sorted = [...memberCandidates].sort((a, b) => {
+            const aLeg = a.adm.tier === 'legendary' ? 1 : 0;
+            const bLeg = b.adm.tier === 'legendary' ? 1 : 0;
+            if (bLeg !== aLeg) return bLeg - aLeg;
+            if (b.adm.scale !== a.adm.scale) return b.adm.scale - a.adm.scale;
+            if (a.isDetachment !== b.isDetachment) {
+              return a.isDetachment ? 1 : -1;
+            }
+            return a.adm.id.localeCompare(b.adm.id);
+          });
+          effectiveLeaderId = sorted[0].adm.id;
+        }
+
+        const tfLeaders: Array<{ adm: ResolvedAdmiral; pct: number }> = [];
+        const tfLeaderIds = new Set<string>();
+        for (const cand of memberCandidates) {
+          const pct =
+            cand.adm.id === effectiveLeaderId
+              ? ranksCfg.captainPct
+              : ranksCfg.vicePct;
+          tfLeaders.push({ adm: cand.adm, pct });
+          tfLeaderIds.add(cand.adm.id);
+        }
+        activeTfLeadersByTfId.set(tf.id, {
+          leaders: tfLeaders,
+          leaderIds: tfLeaderIds,
+        });
+      }
+    }
+
     for (const fid of uniqueIds) {
       const fleet = fleetList.find((f) => f.id === fid);
       if (!fleet) continue;
       const trainingBonus = Math.max(0, Math.floor(fleet.gearLevelBonus ?? 0));
 
-      // CMDR-1f ITEM 3 & ITEM 4: Collect captain (with own rank % if detachment) + seated vices (officers give nothing unless leading a detachment).
       const activeLeaders: Array<{ adm: ResolvedAdmiral; pct: number }> = [];
       const seenLeaderIds = new Set<string>();
 
-      if (
-        fleet.admiralId &&
-        !isLeaderInTransitLocal(fleet, fleet.admiralId, currentDay)
-      ) {
-        const capAdm = resolveAdmiralById(params.pilot, fleet.admiralId, cfg);
-        if (capAdm) {
-          let capPct = ranksCfg.captainPct;
-          if (fleet.detachedFrom) {
-            if (fleet.detachedFrom.leaderRank === 'vice') {
-              capPct = ranksCfg.vicePct;
-            } else if (fleet.detachedFrom.leaderRank === 'officer') {
-              capPct = ranksCfg.officerPct;
-            }
-          }
-          activeLeaders.push({ adm: capAdm, pct: capPct });
-          seenLeaderIds.add(capAdm.id);
-        }
-      }
+      const tfEntry =
+        faction === 'ally' && fleet.taskForceId
+          ? activeTfLeadersByTfId.get(fleet.taskForceId)
+          : undefined;
 
-      if (fleet.command && Array.isArray(fleet.command.vices)) {
-        const { viceSeats } = getFleetSeatCountsLocal(fleet, ranksCfg);
-        for (let i = 0; i < Math.min(viceSeats, fleet.command.vices.length); i++) {
-          const viceId = fleet.command.vices[i];
-          if (!viceId || seenLeaderIds.has(viceId)) continue;
-          if (isLeaderInTransitLocal(fleet, viceId, currentDay)) continue;
-          const viceAdm = resolveAdmiralById(params.pilot, viceId, cfg);
-          if (!viceAdm) continue;
-          activeLeaders.push({ adm: viceAdm, pct: ranksCfg.vicePct });
-          seenLeaderIds.add(viceAdm.id);
+      if (tfEntry) {
+        // CMDR-1g ITEM 4: Use unified task-force leader (captainPct) + other member captains/part leaders (vicePct).
+        // Do NOT re-add fleet.admiralId via the fleet's own captain rule.
+        for (const entry of tfEntry.leaders) {
+          if (seenLeaderIds.has(entry.adm.id)) continue;
+          activeLeaders.push(entry);
+          seenLeaderIds.add(entry.adm.id);
+        }
+        if (fleet.command && Array.isArray(fleet.command.vices)) {
+          const { viceSeats } = getFleetSeatCountsLocal(fleet, ranksCfg);
+          for (let i = 0; i < Math.min(viceSeats, fleet.command.vices.length); i++) {
+            const viceId = fleet.command.vices[i];
+            if (!viceId || seenLeaderIds.has(viceId)) continue;
+            if (isLeaderInTransitLocal(fleet, viceId, currentDay)) continue;
+            const viceAdm = resolveAdmiralById(params.pilot, viceId, cfg);
+            if (!viceAdm) continue;
+            activeLeaders.push({ adm: viceAdm, pct: ranksCfg.vicePct });
+            seenLeaderIds.add(viceAdm.id);
+          }
+        }
+      } else {
+        // CMDR-1f ITEM 3 & ITEM 4: Collect captain (with own rank % if detachment) + seated vices (officers give nothing unless leading a detachment).
+        if (
+          fleet.admiralId &&
+          !isLeaderInTransitLocal(fleet, fleet.admiralId, currentDay)
+        ) {
+          const capAdm = resolveAdmiralById(params.pilot, fleet.admiralId, cfg);
+          if (capAdm) {
+            let capPct = ranksCfg.captainPct;
+            if (fleet.detachedFrom) {
+              if (fleet.detachedFrom.leaderRank === 'vice') {
+                capPct = ranksCfg.vicePct;
+              } else if (fleet.detachedFrom.leaderRank === 'officer') {
+                capPct = ranksCfg.officerPct;
+              }
+            }
+            activeLeaders.push({ adm: capAdm, pct: capPct });
+            seenLeaderIds.add(capAdm.id);
+          }
+        }
+
+        if (fleet.command && Array.isArray(fleet.command.vices)) {
+          const { viceSeats } = getFleetSeatCountsLocal(fleet, ranksCfg);
+          for (let i = 0; i < Math.min(viceSeats, fleet.command.vices.length); i++) {
+            const viceId = fleet.command.vices[i];
+            if (!viceId || seenLeaderIds.has(viceId)) continue;
+            if (isLeaderInTransitLocal(fleet, viceId, currentDay)) continue;
+            const viceAdm = resolveAdmiralById(params.pilot, viceId, cfg);
+            if (!viceAdm) continue;
+            activeLeaders.push({ adm: viceAdm, pct: ranksCfg.vicePct });
+            seenLeaderIds.add(viceAdm.id);
+          }
         }
       }
 

@@ -8998,6 +8998,22 @@ export const EN_TRANSLATIONS = {
   'battle.escortIncAria': 'Increase escort GEAR joining battle',
   'battle.escortLiveLine': 'Allies {total} = commander {own} + base {base} + escort {escort} · {stay} stay at base',
   'summary.cmdrContribution': 'including ~{amount} CR from VSS Commander fleets',
+  'cmdr.taskForce.label': 'Task force',
+  'cmdr.taskForce.status.gathering': 'Gathering',
+  'cmdr.taskForce.status.active': 'Active',
+  'cmdr.taskForce.engageEarly': 'Engage on arrival',
+  'cmdr.taskForce.dispatchKind.attack': 'Under attack',
+  'cmdr.taskForce.dispatchKind.pirate': 'Pirate raid',
+  'cmdr.taskForce.dispatchKind.request': 'Help requested',
+  'cmdr.taskForce.dispatchKind.normal': 'Normal',
+  'cmdr.taskForce.reason.commander_fleet_only': 'Only VSS Commander fleets can join a task force',
+  'cmdr.taskForce.reason.already_in_task_force': 'Fleet already belongs to another task force',
+  'cmdr.taskForce.reason.leader_required': 'No free officer available to lead a detachment to another base',
+  'cmdr.taskForce.reason.escort_min_required': 'Must keep minimum escort fleets with the commander',
+  'cmdr.taskForce.reason.insufficient_ready_gear': 'Not enough ready GEAR in the fleet',
+  'cmdr.taskForce.reason.in_battle': 'Fleet is in battle and cannot drop its current job now',
+  'cmdr.taskForce.reason.no_route': 'No route to target base',
+  'cmdr.taskForce.reason.invalid_leader': 'Task force leader must be a member captain or detachment leader',
 } as const;
 
 

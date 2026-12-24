@@ -1938,6 +1938,46 @@ export interface PilotAccount {
   cmdrNationSharePct?: number;
   /** CMDR-1d2: Optional explicit commander GEAR lending orders (commander fleets only). */
   cmdrLoans?: CommanderGearLoan[];
+  /** CMDR-1g: Optional commander task forces ("đội tác chiến") gathering GEAR across commander fleets. */
+  taskForces?: TaskForce[];
+}
+
+export type TaskForceStatus = 'gathering' | 'active';
+
+export interface TaskForceOriginRecord {
+  sectorId: string;
+  status: 'capital' | 'at_base' | 'escort';
+  role: FleetRole;
+}
+
+export interface TaskForcePendingMember {
+  /** Source commander fleet id queued until its current job finishes. */
+  sourceFleetId: string;
+  /** Ready GEAR requested for this member. */
+  gear: number;
+  /** True when the whole fleet should join; false when a detachment should be split. */
+  wholeFleet: boolean;
+  /** Optional preferred detachment leader id. */
+  leaderId?: string | null;
+}
+
+export interface TaskForce {
+  id: string;
+  name: string;
+  targetSectorId: string;
+  role: FleetRole;
+  days: number | null;
+  leaderId: string | null;
+  memberFleetIds: string[];
+  engageEarly: boolean;
+  createdDay: number;
+  status: TaskForceStatus;
+  /** Day the task force reached active status (for counting `days` once active). */
+  activeDay?: number;
+  /** Original stations of whole member fleets so recall/end restores them accurately. */
+  originByFleetId?: Record<string, TaskForceOriginRecord>;
+  /** Members queued via `whenBusy: 'after'` until their current job finishes. */
+  pendingMembers?: TaskForcePendingMember[];
 }
 
 export type CommanderLoanPurpose =
@@ -2296,6 +2336,8 @@ export interface Fleet {
   command?: FleetCommandState;
   /** CMDR-1f: Present when this fleet is a detachment ("Biệt đội") split from a parent fleet. */
   detachedFrom?: FleetDetachedFrom;
+  /** CMDR-1g: Optional id of the commander task force this fleet currently belongs to. */
+  taskForceId?: string;
 }
 
 export type AdmiralEffectScope = 'fleet' | 'side' | 'base' | 'nation' | 'commander';
