@@ -2073,3 +2073,12 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/i18n/vi.ts — CMDR-1f added Vietnamese keys `command.inbox.cmdrHelpExtra*` and `command.fleet.*`
 - src/i18n/en.ts — CMDR-1f added matching English keys with full parity
 - src/engine/__tests__/cmdr1f.test.ts — NEW CMDR-1f 7 tests covering ranks/seats/national `maxGear`, reserve demotion, rank battle buffs, detachments, `transferLeader`, standing-loan `'auto' -> 'ask'` repair, and "Ask for more"
+- src/i18n/vi.ts — CMDR-UI-1a renamed `command.cmdr.moving.recallBtn` from `Thu hồi` to `Gọi về` and added summary/detail/status/GEAR/officer Vietnamese strings
+- src/i18n/en.ts — CMDR-UI-1a added matching English strings for summary/detail/status/GEAR/officers
+- src/components/command/CommandCmdrFundingBox.tsx — NEW CMDR-UI-1a funding box & council proposal card extracted from `CommandCmdrTab.tsx`
+- src/components/command/CommandCmdrEscortSection.tsx — NEW CMDR-UI-1a collapsible `"Đi cùng chỉ huy"` section (default collapsed) with position line, count stepper, up/down order, joining rows, and share block
+- src/components/command/CommandCmdrFleetDetail.tsx — NEW CMDR-UI-1a fleet detail page inside tab (`[Quay lại]`, identity/HQ/role, non-zero GEAR breakdown w/o `"Lính"` + `BaseLinkChip`, non-tappable officer rows w/ rank-scaled buffs & arrows, status actions incl. `Gọi về`)
+- src/components/command/CommandCmdrTab.tsx — CMDR-UI-1a refactored to lean summary page with single fleet list (`cmdr-fleet-list`), `[Điều nhiều hạm]` multi-select toggle, collapsed escort section, and detail view switch
+- src/components/__tests__/cmdrUi1a.test.tsx — NEW CMDR-UI-1a 5 tests (unified list status/GEAR, open detail & back, zero counts hidden & no `"Lính"`, officer rows w/ arrows or `"Trống"`, `Gọi về` calls `recallFleet`)
+- src/components/__tests__/cmdr2a1.test.tsx — CMDR-UI-1a updated tests 1-3 for unified list, collapsed escort toggle, and `[Điều nhiều hạm]` toggle
+

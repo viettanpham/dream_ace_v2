@@ -282,31 +282,34 @@ describe('TASK CMDR-2a1 — CommandCmdrTab ("Hạm đội VSS Commander") UI', (
       container!.querySelector('[data-testid="cmdr-pool-line"]')?.textContent ?? '';
     expect(poolLine).toContain(`${view.pool.used}/${view.pool.cap}`);
 
-    expect(container!.querySelectorAll('[data-testid^="cmdr-escort-row-"]').length).toBe(2);
-    expect(container!.querySelectorAll('[data-testid^="cmdr-joining-row-"]').length).toBe(1);
-    expect(container!.querySelectorAll('[data-testid^="cmdr-waiting-row-"]').length).toBe(2);
-    expect(container!.querySelectorAll('[data-testid^="cmdr-moving-row-"]').length).toBe(1);
-    expect(container!.querySelectorAll('[data-testid^="cmdr-posted-row-"]').length).toBe(1);
-
+    expect(container!.querySelectorAll('[data-testid^="cmdr-fleet-row-"]').length).toBe(7);
     expect(
-      container!.querySelector('[data-testid="cmdr-escort-row-cmdr_e1"]')
+      container!.querySelector('[data-testid="cmdr-fleet-row-cmdr_e1"]')
     ).not.toBeNull();
     expect(
-      container!.querySelector('[data-testid="cmdr-joining-row-cmdr_j1"]')
+      container!.querySelector('[data-testid="cmdr-fleet-row-cmdr_j1"]')
     ).not.toBeNull();
     expect(
-      container!.querySelector('[data-testid="cmdr-waiting-row-cmdr_w1"]')
+      container!.querySelector('[data-testid="cmdr-fleet-row-cmdr_w1"]')
     ).not.toBeNull();
     expect(
-      container!.querySelector('[data-testid="cmdr-moving-row-cmdr_m1"]')
+      container!.querySelector('[data-testid="cmdr-fleet-row-cmdr_m1"]')
     ).not.toBeNull();
     expect(
-      container!.querySelector('[data-testid="cmdr-posted-row-cmdr_p1"]')
+      container!.querySelector('[data-testid="cmdr-fleet-row-cmdr_p1"]')
     ).not.toBeNull();
   });
 
   it('2) clicking the up button changes the escort order', () => {
     openCmdrTab();
+
+    const escortToggle = container!.querySelector(
+      '[data-testid="cmdr-escort-toggle"]'
+    ) as HTMLButtonElement | null;
+    expect(escortToggle).not.toBeNull();
+    act(() => {
+      escortToggle!.click();
+    });
 
     const beforeRows = Array.from(
       container!.querySelectorAll('[data-testid^="cmdr-escort-row-"]')
@@ -341,6 +344,14 @@ describe('TASK CMDR-2a1 — CommandCmdrTab ("Hạm đội VSS Commander") UI', (
 
   it('3) dispatching 2 selected waiting fleets calls dispatchCommanderFleets and shows days', () => {
     openCmdrTab();
+
+    const multiBtn = container!.querySelector(
+      '[data-testid="cmdr-multi-dispatch-btn"]'
+    ) as HTMLButtonElement | null;
+    expect(multiBtn).not.toBeNull();
+    act(() => {
+      multiBtn!.click();
+    });
 
     const check1 = container!.querySelector(
       '[data-testid="cmdr-waiting-check-cmdr_w1"]'
@@ -389,14 +400,13 @@ describe('TASK CMDR-2a1 — CommandCmdrTab ("Hạm đội VSS Commander") UI', (
       'cmdr_w2',
     ]);
 
-    expect(container!.querySelectorAll('[data-testid^="cmdr-waiting-row-"]').length).toBe(0);
-    expect(container!.querySelectorAll('[data-testid^="cmdr-moving-row-"]').length).toBe(3);
+    expect(container!.querySelectorAll('[data-testid^="cmdr-waiting-check-"]').length).toBe(0);
     expect(
-      container!.querySelector('[data-testid="cmdr-moving-row-cmdr_w1"]')
-    ).not.toBeNull();
+      container!.querySelector('[data-testid="cmdr-fleet-status-cmdr_w1"]')?.textContent
+    ).toContain('Đang đi');
     expect(
-      container!.querySelector('[data-testid="cmdr-moving-row-cmdr_w2"]')
-    ).not.toBeNull();
+      container!.querySelector('[data-testid="cmdr-fleet-status-cmdr_w2"]')?.textContent
+    ).toContain('Đang đi');
   });
 
   it('4) [100% quỹ chỉ huy] stores 0 and the slider stores its value', () => {
