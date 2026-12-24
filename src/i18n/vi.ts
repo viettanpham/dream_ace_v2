@@ -9096,6 +9096,23 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'configLoader.fix.types': 'Sửa lại kiểu dữ liệu đúng (số, chữ, đúng/sai, danh sách, đối tượng) rồi tải lại',
   'configLoader.warn.unknownKey': 'Bỏ qua khoá cấu hình không nhận diện được: {key}',
   'configLoader.fix.unknownKey': 'Xoá khoá thừa hoặc kiểm tra lại chính tả tên khoá trong mục này',
+  'gear.ui.expand': 'Mở',
+  'gear.ui.collapse': 'Thu gọn',
+  'gear.ui.chooserHeader': 'GEAR: {name} Lv {level} · đang chọn ({owned}/{total})',
+  'gear.ui.stat.hp': 'HP',
+  'gear.ui.stat.shield': 'Khiên',
+  'gear.ui.stat.sp': 'SP',
+  'gear.ui.stat.atk': 'Công',
+  'gear.ui.stat.def': 'Thủ',
+  'gear.ui.stat.speed': 'Tốc độ',
+  'gear.ui.stat.dodge': 'Né đòn',
+  'gear.ui.stat.accuracy': 'Chính xác',
+  'gear.ui.stat.critChance': 'Tỉ lệ chí mạng',
+  'gear.ui.stat.critDamage': 'ST chí mạng',
+  'gear.ui.stat.skillPower': 'Sức mạnh skill',
+  'gear.ui.stat.splash': 'Sát thương lan',
+  'gear.ui.stat.detectStealth': 'Dò tàng hình',
+  'gear.ui.detectOn': 'Có',
 };
 
 

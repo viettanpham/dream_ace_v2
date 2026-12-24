@@ -118,6 +118,8 @@ import { FighterSvg } from './FighterSvg';
 import { ClassIcon, ConsumableIcon, SlotIcon } from './GameIcons';
 import { CardVoucherPanel } from './warehouse/CardVoucherPanel';
 import { GearChooserBar } from './GearChooserBar';
+import { GearItemCompareBlock } from './gear/GearItemCompareBlock';
+import { GearStatsBox } from './gear/GearStatsBox';
 import {
   GearSlotTile,
   isEquipmentSlotKey,
@@ -234,8 +236,6 @@ export function GearView() {
 
   const [selection, setSelection] = useState<GearSelection>(null);
   const [mobileDetailOpen, setMobileDetailOpen] = useState(false);
-  const [mobileStatsExpanded, setMobileStatsExpanded] = useState(false);
-  const [desktopStatsExpanded, setDesktopStatsExpanded] = useState(false);
   const [confirmingUnequipSlot, setConfirmingUnequipSlot] =
     useState<PaperDollSlot | null>(null);
   const [confirmingSellId, setConfirmingSellId] = useState<string | null>(null);
@@ -581,12 +581,13 @@ export function GearView() {
     setConfirmingSellId(null);
     setSelection((prev) => {
       const same = prev?.kind === 'inventory' && prev.instanceId === instanceId;
-      if (same && window.innerWidth >= 1024) {
+      if (same && mobileDetailOpen) {
+        setMobileDetailOpen(false);
         return null;
       }
+      setMobileDetailOpen(true);
       return { kind: 'inventory', instanceId };
     });
-    setMobileDetailOpen(true);
   };
 
   const handleConfirmEquip = () => {
@@ -878,67 +879,6 @@ export function GearView() {
       cost: fb.creditsSpent.toLocaleString(),
     });
   };
-
-  const curAcc = currentDerived.accuracyPct ?? 0;
-
-  const derivedMetrics: Array<{
-    key: string;
-    label: string;
-    cur: number;
-    suffix?: string;
-    color: string;
-    title?: string;
-  }> = [
-    {
-      key: 'hp',
-      label: 'HP',
-      cur: currentDerived.maxHp,
-      color: 'text-emerald-400',
-    },
-    {
-      key: 'shd',
-      label: 'SHD',
-      cur: currentDerived.maxShield,
-      color: 'text-sky-400',
-    },
-    {
-      key: 'sp',
-      label: 'SP',
-      cur: currentDerived.maxSp,
-      color: 'text-amber-400',
-    },
-    {
-      key: 'spd',
-      label: 'SPD',
-      cur: currentDerived.speed,
-      color: 'text-slate-100',
-    },
-    {
-      key: 'dodge',
-      label: t('derived.dodge'),
-      cur: currentDerived.dodgeChance,
-      suffix: '%',
-      color: 'text-slate-200',
-    },
-    {
-      key: 'crit',
-      label: t('derived.crit'),
-      cur: currentDerived.critChance,
-      suffix: '%',
-      color: 'text-slate-200',
-    },
-  ];
-
-  if (curAcc > 0) {
-    derivedMetrics.push({
-      key: 'accuracy',
-      label: t('derived.accuracy'),
-      cur: curAcc,
-      suffix: '%',
-      color: 'text-teal-300',
-      title: t('derived.accuracyHint', { val: curAcc }),
-    });
-  }
 
   const activeDetailInstance = selectedInventoryInstance ?? selectedSlotInstance;
   const activeDetailStats = activeDetailInstance
@@ -1510,51 +1450,18 @@ export function GearView() {
         }}
       />
 
-      {/* ==================== DESKTOP 2-COL: Left (Paper-Doll + Stats Bar + Inventory, 7) | Right (Sticky Detail, 5) ==================== */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-4 items-start min-w-0">
-        <div className="lg:col-span-7 flex flex-col gap-3.5 sm:gap-4 min-w-0">
-          <section className="rounded-lg border border-slate-800/90 bg-[#0C121D]/95 p-3.5 flex flex-col lg:grid lg:grid-cols-[auto_minmax(0,1fr)_auto] lg:items-center gap-2.5 xl:gap-3 relative">
-          <div
-            className="pointer-events-none absolute inset-0 overflow-hidden rounded-lg"
-            aria-hidden="true"
-          >
-            <svg
-              viewBox="0 0 360 280"
-              className="pointer-events-none absolute inset-0 w-full h-full opacity-25"
-            >
-              <circle
-                cx="180"
-                cy="128"
-                r="88"
-                stroke="#334155"
-                strokeWidth="1"
-                strokeDasharray="5 5"
-                fill="none"
-              />
-              <circle
-                cx="180"
-                cy="128"
-                r="120"
-                stroke="#1E293B"
-                strokeWidth="1"
-                fill="none"
-              />
-              <line
-                x1="30"
-                y1="128"
-                x2="330"
-                y2="128"
-                stroke="#1E293B"
-                strokeWidth="1"
-              />
-            </svg>
+      <GearStatsBox
+        stats={currentStats}
+        derived={currentDerived}
+        detectStealth={Boolean(currentEquipTraits.detectStealth)}
+      />
 
-            <div
-              className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-52 h-52 rounded-full blur-3xl opacity-20"
-              style={{ backgroundColor: activeClass.accentHex }}
-            />
-          </div>
-
+      {/* Full-width stack: Paper Doll (left slots | ship | right slots) -> Supplies + Module Slots -> Cargo */}
+      <div className="flex flex-col gap-3.5 sm:gap-4 min-w-0 w-full">
+        <section
+          data-testid="gear-paper-doll"
+          className="w-full min-w-0 rounded-lg border border-slate-800/90 bg-[#0C121D]/95 p-3.5 flex flex-col lg:grid lg:grid-cols-[auto_minmax(0,1fr)_auto] lg:items-center gap-3 xl:gap-4 relative"
+        >
           {/* Desktop Left Slot Rail (>= lg) */}
           <div
             data-testid="gear-rail-left"
@@ -1565,12 +1472,12 @@ export function GearView() {
             )}
           </div>
 
-          {/* Center Ship Showcase + Key Stats + Collapsible Full Stats + Owned Gear Selector */}
-          <div className="relative z-10 w-full lg:h-full min-w-0 flex flex-col justify-between items-center gap-3">
+          {/* Center Ship Showcase (no stats overlapping the ship) */}
+          <div className="relative z-10 w-full min-w-0 flex flex-col items-center gap-2">
             {/* Active Gear Level & Power Rating */}
             <div className="w-full flex items-start justify-between gap-2">
-              <div>
-                <div className="flex items-baseline gap-2">
+              <div className="min-w-0">
+                <div className="flex items-baseline gap-2 flex-wrap">
                   <span className="font-display text-xl font-bold tracking-wide text-slate-50 leading-none">
                     {getClassName(lang, activeGear.classId)}
                   </span>
@@ -1585,7 +1492,7 @@ export function GearView() {
                 </div>
               </div>
 
-              <div className="text-right">
+              <div className="text-right shrink-0">
                 <div className="font-mono-nums text-xs text-sky-300 font-semibold">
                   {t('common.power')}: {powerRating}
                 </div>
@@ -1601,512 +1508,62 @@ export function GearView() {
               </div>
             </div>
 
-            {/* Mobile Compact Showcase: Ship Left + Key Stats Right */}
-            <div className="w-full flex items-center justify-center lg:py-2 gap-3">
+            {/* Ship box: radar rings and glow stay strictly inside and centered on the ship */}
+            <div
+              data-testid="gear-ship-box"
+              className="relative w-full min-h-[210px] sm:min-h-[260px] lg:min-h-[300px] flex items-center justify-center overflow-hidden rounded-lg"
+            >
+              <div
+                data-testid="gear-radar-rings"
+                className="pointer-events-none absolute inset-0 overflow-hidden"
+                aria-hidden="true"
+              >
+                <svg
+                  viewBox="0 0 280 280"
+                  className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[240px] h-[240px] sm:w-[270px] sm:h-[270px] lg:w-[300px] lg:h-[300px] opacity-25"
+                >
+                  <circle
+                    cx="140"
+                    cy="140"
+                    r="86"
+                    stroke="#334155"
+                    strokeWidth="1"
+                    strokeDasharray="5 5"
+                    fill="none"
+                  />
+                  <circle
+                    cx="140"
+                    cy="140"
+                    r="122"
+                    stroke="#1E293B"
+                    strokeWidth="1"
+                    fill="none"
+                  />
+                  <line
+                    x1="14"
+                    y1="140"
+                    x2="266"
+                    y2="140"
+                    stroke="#1E293B"
+                    strokeWidth="1"
+                  />
+                </svg>
+
+                <div
+                  data-testid="gear-radar-glow"
+                  className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-52 h-52 rounded-full blur-3xl opacity-20"
+                  style={{ backgroundColor: activeClass.accentHex }}
+                />
+              </div>
+
               <FighterSvg
                 classId={activeGear.classId}
                 side="ally"
                 facing="right"
                 size="lg"
                 heroHover
-                className="w-32 h-32 sm:w-40 sm:h-40 lg:w-44 lg:h-44 xl:w-52 xl:h-52 shrink-0"
+                className="relative z-10 w-36 h-36 sm:w-48 sm:h-48 lg:w-56 lg:h-56 xl:w-64 xl:h-64 shrink-0"
               />
-
-              {/* Key stats strip shown only on < lg */}
-              <div className="lg:hidden flex-1 min-w-0 grid grid-cols-2 gap-1.5 font-mono-nums">
-                <div className="rounded border border-slate-800 bg-[#080C14]/90 px-2 py-1.5">
-                  <div className="text-[11px] text-slate-400">HP</div>
-                  <div className="text-sm font-bold text-emerald-400">
-                    {currentDerived.maxHp}
-                  </div>
-                </div>
-                <div className="rounded border border-slate-800 bg-[#080C14]/90 px-2 py-1.5">
-                  <div className="text-[11px] text-slate-400">SHD</div>
-                  <div className="text-sm font-bold text-sky-400">
-                    {currentDerived.maxShield}
-                  </div>
-                </div>
-                <div className="rounded border border-slate-800 bg-[#080C14]/90 px-2 py-1.5">
-                  <div className="text-[11px] text-slate-400">ATK</div>
-                  <div className="text-sm font-bold text-slate-100">
-                    {currentStats.attack}
-                  </div>
-                </div>
-                <div className="rounded border border-slate-800 bg-[#080C14]/90 px-2 py-1.5">
-                  <div className="text-[11px] text-slate-400">SPD</div>
-                  <div className="text-sm font-bold text-amber-300">
-                    {currentDerived.speed}
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Mobile Collapsible Full Stats Toggle (< lg) */}
-            <div className="lg:hidden w-full space-y-2">
-              <button
-                type="button"
-                onClick={() => setMobileStatsExpanded((v) => !v)}
-                className="w-full min-h-[44px] px-3 rounded-lg border border-slate-800 bg-[#080C14]/90 text-slate-200 text-sm font-semibold flex items-center justify-between cursor-pointer"
-              >
-                <span>
-                  {mobileStatsExpanded
-                    ? t('mobile.hideStats')
-                    : t('mobile.fullStats')}
-                </span>
-                {mobileStatsExpanded ? (
-                  <ChevronUp className="w-4 h-4 text-amber-400" />
-                ) : (
-                  <ChevronDown className="w-4 h-4 text-slate-400" />
-                )}
-              </button>
-
-              {mobileStatsExpanded && (
-                <div className="rounded-lg border border-slate-800 bg-[#080C14]/95 p-3 space-y-2.5">
-                  <div className="grid grid-cols-3 gap-2 font-mono-nums">
-                    {STAT_KEYS.map((key) => (
-                      <div
-                        key={key}
-                        className="rounded border border-slate-800/80 bg-slate-950/70 px-2 py-1.5 flex items-center justify-between text-xs"
-                      >
-                        <span className="text-slate-400">
-                          {getStatShort(lang, key)}
-                        </span>
-                        <span className="font-bold text-slate-100">
-                          {currentStats[key]}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                  <div className="grid grid-cols-3 gap-2 font-mono-nums">
-                    {derivedMetrics
-                      .filter((m) => m.key !== 'accuracy' || m.cur > 0)
-                      .map((m) => (
-                        <div
-                          key={m.key}
-                          data-testid={
-                            m.key === 'accuracy'
-                              ? 'gear-mobile-derived-accuracy'
-                              : undefined
-                          }
-                          title={
-                            m.key === 'accuracy'
-                              ? t('derived.accuracyHint', { val: m.cur })
-                              : m.title
-                          }
-                          className="rounded border border-slate-800/80 bg-slate-950/70 px-2 py-1.5"
-                        >
-                          <div className="text-[10px] text-slate-400 truncate">
-                            {m.label}
-                          </div>
-                          <div className={`text-xs font-bold ${m.color}`}>
-                            {m.cur}
-                            {m.suffix ?? ''}
-                          </div>
-                        </div>
-                      ))}
-                  </div>
-                  {currentEquipTraits.detectStealth && (
-                    <div className="pt-0.5">
-                      <span
-                        data-testid="gear-mobile-stealth-detect-chip"
-                        title={t('derived.detectStealthHint')}
-                        className="inline-flex items-center gap-1 rounded border border-teal-500/40 bg-teal-500/10 px-2 py-0.5 text-[11px] font-medium text-teal-300"
-                      >
-                        <SlotIcon slot="radar" className="w-3 h-3 shrink-0" />
-                        <span>{t('derived.detectStealth')}</span>
-                      </span>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-
-            {/* Desktop & Compare Stats Bar under Ship Picture */}
-            <section
-              data-testid="gear-stats-bar"
-              className={`${
-                comparedViewedItem ? 'flex' : 'hidden lg:flex'
-              } flex-col gap-2.5 rounded-lg border border-slate-800/90 bg-[#080C14]/90 p-3 min-w-0 w-full`}
-            >
-              {comparedViewedItem ? (
-                <>
-                  <div className="flex items-center justify-between gap-2 min-w-0">
-                    <h2 className="font-display text-lg font-bold tracking-wide text-slate-100">
-                      {t('gear.statsHeading')}
-                    </h2>
-                    <span className="text-xs font-medium text-slate-400 shrink-0">
-                      {getSlotLabel(lang, comparedViewedItem.slot)}
-                    </span>
-                  </div>
-
-                  {/* Two Header Cards */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 min-w-0">
-                    <div
-                      data-testid="gear-compare-card-equipped"
-                      className="rounded border border-slate-800/80 bg-[#080C14] p-2.5 space-y-1 min-w-0"
-                    >
-                      {comparedEquippedItem ? (
-                        <>
-                          <div
-                            className={`text-xs font-bold break-words ${
-                              RARITY_META[comparedEquippedItem.rarity].textClass
-                            }`}
-                          >
-                            {t('gear.compare.equippedHeader', {
-                              name: getItemInstanceName(
-                                lang,
-                                comparedEquippedItem,
-                                true
-                              ),
-                            })}
-                          </div>
-                          <div className="text-[11px] font-mono-nums text-slate-300 flex flex-wrap gap-x-2 gap-y-0.5">
-                            <span>
-                              {t('common.tier', {
-                                tier: comparedEquippedItem.tier,
-                              })}{' '}
-                              · {t('common.levelShort')}
-                              {comparedEquippedItem.requiredLevel}
-                              {comparedEquippedItem.enchantLevel > 0
-                                ? ` · +${comparedEquippedItem.enchantLevel}`
-                                : ''}
-                            </span>
-                            <span>
-                              {t('common.quality', {
-                                pct: comparedEquippedItem.rollQuality,
-                              })}
-                            </span>
-                          </div>
-                          <div className="text-[11px] font-mono-nums text-slate-400 flex flex-wrap gap-x-2 gap-y-0.5">
-                            <span>
-                              {t('common.power')}:{' '}
-                              {calculateItemPowerScore(comparedEquippedItem)}
-                            </span>
-                            <span>
-                              {t('gear.compare.refShopPrice', {
-                                price: computeItemPrice({
-                                  slot: comparedEquippedItem.slot,
-                                  tier: comparedEquippedItem.tier,
-                                  rarity: comparedEquippedItem.rarity,
-                                  rollQuality: comparedEquippedItem.rollQuality,
-                                  affixCount: comparedEquippedItem.affixes.length,
-                                  traitCount: countNonZeroTraits(
-                                    comparedEquippedItem.specialTraits
-                                  ),
-                                }).toLocaleString(),
-                              })}
-                            </span>
-                          </div>
-                        </>
-                      ) : (
-                        <div className="text-xs font-semibold text-slate-400">
-                          {t('gear.compare.equippedEmpty')}
-                        </div>
-                      )}
-                    </div>
-
-                    <div
-                      data-testid="gear-compare-card-viewed"
-                      className="rounded border border-sky-500/40 bg-[#080C14] p-2.5 space-y-1 min-w-0"
-                    >
-                      <div
-                        className={`text-xs font-bold break-words ${
-                          RARITY_META[comparedViewedItem.rarity].textClass
-                        }`}
-                      >
-                        {t('gear.compare.viewedHeader', {
-                          name: getItemInstanceName(lang, comparedViewedItem, true),
-                        })}
-                      </div>
-                      <div className="text-[11px] font-mono-nums text-slate-300 flex flex-wrap gap-x-2 gap-y-0.5">
-                        <span>
-                          {t('common.tier', { tier: comparedViewedItem.tier })} ·{' '}
-                          {t('common.levelShort')}
-                          {comparedViewedItem.requiredLevel}
-                          {comparedViewedItem.enchantLevel > 0
-                            ? ` · +${comparedViewedItem.enchantLevel}`
-                            : ''}
-                        </span>
-                        <span>
-                          {t('common.quality', {
-                            pct: comparedViewedItem.rollQuality,
-                          })}
-                        </span>
-                      </div>
-                      <div className="text-[11px] font-mono-nums text-slate-400 flex flex-wrap gap-x-2 gap-y-0.5">
-                        <span>
-                          {t('common.power')}:{' '}
-                          {calculateItemPowerScore(comparedViewedItem)}
-                        </span>
-                        <span>
-                          {t('gear.compare.refShopPrice', {
-                            price: computeItemPrice({
-                              slot: comparedViewedItem.slot,
-                              tier: comparedViewedItem.tier,
-                              rarity: comparedViewedItem.rarity,
-                              rollQuality: comparedViewedItem.rollQuality,
-                              affixCount: comparedViewedItem.affixes.length,
-                              traitCount: countNonZeroTraits(
-                                comparedViewedItem.specialTraits
-                              ),
-                            }).toLocaleString(),
-                          })}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* 4-column Stat Compare Table */}
-                  <table
-                    data-testid="gear-compare-table"
-                    className="w-full table-fixed border-collapse text-[11px] sm:text-xs"
-                  >
-                    <colgroup>
-                      <col className="w-[30%]" />
-                      <col className="w-[18%]" />
-                      <col className="w-[18%]" />
-                      <col className="w-[34%]" />
-                    </colgroup>
-                    <thead>
-                      <tr className="border-b border-slate-800 text-slate-400">
-                        <th className="py-1.5 pr-1 text-left font-medium">
-                          {t('gear.compare.colStat')}
-                        </th>
-                        <th className="py-1.5 px-1 text-right font-medium">
-                          {t('gear.compare.colEquipped')}
-                        </th>
-                        <th className="py-1.5 px-1 text-right font-medium">
-                          {t('gear.compare.colViewed')}
-                        </th>
-                        <th className="py-1.5 pl-1 text-right font-medium">
-                          {t('gear.compare.colDiff')}
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-800/70">
-                      {compareRows.map((row) => (
-                        <tr key={row.key} data-testid={`gear-compare-row-${row.key}`}>
-                          <td className="py-1.5 pr-1 text-left font-medium text-slate-200 break-words">
-                            {row.name}
-                          </td>
-                          <td className="py-1.5 px-1 text-right font-mono-nums">
-                            {row.a === null ? (
-                              <span className="text-slate-500">—</span>
-                            ) : row.kind === 'lost' ? (
-                              <span className="line-through text-slate-400">
-                                {row.a}
-                              </span>
-                            ) : (
-                              <span className="text-slate-200">{row.a}</span>
-                            )}
-                          </td>
-                          <td className="py-1.5 px-1 text-right font-mono-nums">
-                            {row.b === null ? (
-                              <span className="text-slate-500">—</span>
-                            ) : (
-                              <span className="text-slate-100 font-semibold">
-                                {row.b}
-                              </span>
-                            )}
-                          </td>
-                          <td
-                            data-testid={`gear-compare-diff-${row.key}`}
-                            className="py-1.5 pl-1 text-right font-mono-nums break-words"
-                          >
-                            {row.kind === 'better' ? (
-                              <span className="text-emerald-400 font-semibold">
-                                {t('gear.compare.better', { delta: row.delta })}
-                              </span>
-                            ) : row.kind === 'worse' ? (
-                              <span className="text-red-400 font-semibold">
-                                {t('gear.compare.worse', {
-                                  delta: Math.abs(row.delta),
-                                })}
-                              </span>
-                            ) : row.kind === 'lost' ? (
-                              <span className="text-sky-400 font-medium">
-                                {t('gear.compare.lost')}
-                              </span>
-                            ) : row.kind === 'new' ? (
-                              <span className="text-amber-300 font-medium">
-                                {t('gear.compare.new')}
-                              </span>
-                            ) : (
-                              <span>{t('gear.compare.same')}</span>
-                            )}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </>
-              ) : (
-                <>
-                  <button
-                    type="button"
-                    data-testid="gear-stats-toggle"
-                    aria-expanded={desktopStatsExpanded}
-                    onClick={() => setDesktopStatsExpanded((v) => !v)}
-                    className="w-full flex items-center justify-between gap-2 text-left cursor-pointer"
-                  >
-                    <div className="flex items-center gap-2">
-                      <h2 className="font-display text-lg font-bold tracking-wide text-slate-100">
-                        {t('gear.statsHeading')}
-                      </h2>
-                    </div>
-                    <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-400 hover:text-slate-200">
-                      <span>
-                        {desktopStatsExpanded
-                          ? t('mobile.hideStats')
-                          : t('mobile.fullStats')}
-                      </span>
-                      {desktopStatsExpanded ? (
-                        <ChevronUp className="w-4 h-4 text-amber-400" />
-                      ) : (
-                        <ChevronDown className="w-4 h-4 text-slate-400" />
-                      )}
-                    </span>
-                  </button>
-
-                  {!desktopStatsExpanded ? (
-                    <div className="flex flex-wrap items-center gap-1.5 font-mono-nums text-xs">
-                      {[
-                        {
-                          key: 'hp',
-                          label: 'HP',
-                          val: currentDerived.maxHp,
-                          color: 'text-emerald-400',
-                          suffix: '',
-                        },
-                        {
-                          key: 'shd',
-                          label: 'SHD',
-                          val: currentDerived.maxShield,
-                          color: 'text-sky-400',
-                          suffix: '',
-                        },
-                        {
-                          key: 'atk',
-                          label: getStatShort(lang, 'attack'),
-                          val: currentStats.attack,
-                          color: 'text-slate-100',
-                          suffix: '',
-                        },
-                        {
-                          key: 'def',
-                          label: getStatShort(lang, 'defense'),
-                          val: currentStats.defense,
-                          color: 'text-slate-100',
-                          suffix: '',
-                        },
-                        {
-                          key: 'spd',
-                          label: 'SPD',
-                          val: currentDerived.speed,
-                          color: 'text-amber-300',
-                          suffix: '',
-                        },
-                        {
-                          key: 'sp',
-                          label: 'SP',
-                          val: currentDerived.maxSp,
-                          color: 'text-amber-400',
-                          suffix: '',
-                        },
-                        ...(curAcc > 0
-                          ? [
-                              {
-                                key: 'accuracy',
-                                label: t('derived.accuracy'),
-                                val: curAcc,
-                                color: 'text-teal-300',
-                                suffix: '%',
-                                title: t('derived.accuracyHint', { val: curAcc }),
-                              },
-                            ]
-                          : []),
-                      ].map((item) => (
-                        <div
-                          key={item.key}
-                          data-testid={
-                            item.key === 'accuracy'
-                              ? 'gear-derived-accuracy'
-                              : undefined
-                          }
-                          title={'title' in item ? item.title : undefined}
-                          className="rounded border border-slate-800/80 bg-[#080C14] px-2 py-1 inline-flex items-baseline gap-1.5"
-                        >
-                          <span className="text-[11px] font-semibold text-slate-400">
-                            {item.label}
-                          </span>
-                          <span className={`font-bold ${item.color}`}>
-                            {item.val}
-                            {item.suffix}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <div className="space-y-2">
-                      <div className="grid grid-cols-3 xl:grid-cols-4 gap-1.5 font-mono-nums">
-                        {STAT_KEYS.map((key) => (
-                          <div
-                            key={key}
-                            className="rounded border border-slate-800/80 bg-[#080C14] px-2.5 py-1.5 flex items-center justify-between gap-1.5 text-xs"
-                          >
-                            <span className="font-semibold text-slate-400">
-                              {getStatShort(lang, key)}
-                            </span>
-                            <span className="font-bold text-slate-100">
-                              {currentStats[key]}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                      <div className="grid grid-cols-3 xl:grid-cols-4 gap-1.5 font-mono-nums">
-                        {derivedMetrics.map((m) => (
-                          <div
-                            key={m.key}
-                            data-testid={
-                              m.key === 'accuracy'
-                                ? 'gear-derived-accuracy'
-                                : undefined
-                            }
-                            title={m.title}
-                            className="rounded border border-slate-800/80 bg-[#080C14] px-2.5 py-1.5"
-                          >
-                            <div className="text-[10px] text-slate-400 truncate">
-                              {m.label}
-                            </div>
-                            <div className={`text-xs font-bold ${m.color}`}>
-                              {m.cur}
-                              {m.suffix ?? ''}
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {currentEquipTraits.detectStealth && (
-                    <div>
-                      <span
-                        data-testid="gear-stealth-detect-chip"
-                        title={t('derived.detectStealthHint')}
-                        className="inline-flex items-center gap-1 rounded border border-teal-500/40 bg-teal-500/10 px-2 py-0.5 text-[11px] font-medium text-teal-300"
-                      >
-                        <SlotIcon slot="radar" className="w-3 h-3 shrink-0" />
-                        <span>{t('derived.detectStealth')}</span>
-                      </span>
-                    </div>
-                  )}
-                </>
-              )}
-            </section>
-
-            {/* Desktop Supply Loadout Row (>= lg) */}
-            <div className="hidden lg:block w-full">
-              <SupplyLoadoutBar variant="desktop" gear={activeGear} />
             </div>
           </div>
 
@@ -2154,26 +1611,31 @@ export function GearView() {
             </div>
           </div>
 
-          {/* Phone Supply Loadout Row (< lg) */}
-          <div className="lg:hidden relative z-10 w-full pt-2 border-t border-slate-800/80">
-            <SupplyLoadoutBar variant="phone" gear={activeGear} />
-          </div>
+          {/* Supplies + Module Slots row (full width under paper doll) */}
+          <div className="lg:col-span-full w-full pt-2.5 border-t border-slate-800/80 space-y-2.5 relative z-10">
+            <div className="hidden lg:block w-full">
+              <SupplyLoadoutBar variant="desktop" gear={activeGear} />
+            </div>
+            <div className="lg:hidden w-full">
+              <SupplyLoadoutBar variant="phone" gear={activeGear} />
+            </div>
 
-          {/* Desktop Collapsed Ext 1-5 Locked Tile (>= lg) */}
-          <div
-            data-testid="gear-ext-locked-collapsed"
-            className="hidden lg:flex lg:col-span-full items-center justify-center gap-1.5 w-full py-1 px-2.5 rounded border border-slate-800/70 bg-slate-950/60 text-[11px] text-slate-400 opacity-75 relative z-10"
-          >
-            <Lock className="w-3 h-3 shrink-0 text-slate-500" aria-hidden="true" />
-            <span>{t('slot.extCollapsedSoon')}</span>
-          </div>
+            {/* Desktop Collapsed Ext 1-5 Locked Tile (>= lg) */}
+            <div
+              data-testid="gear-ext-locked-collapsed"
+              className="hidden lg:flex items-center justify-center gap-1.5 w-full py-1 px-2.5 rounded border border-slate-800/70 bg-slate-950/60 text-[11px] text-slate-400 opacity-75"
+            >
+              <Lock className="w-3 h-3 shrink-0 text-slate-500" aria-hidden="true" />
+              <span>{t('slot.extCollapsedSoon')}</span>
+            </div>
 
-          <GearSocketRow
-            onSelectSocket={(idx) => {
-              setSwapPickerSlot(null);
-              setSwapPickerSocketIndex(idx);
-            }}
-          />
+            <GearSocketRow
+              onSelectSocket={(idx) => {
+                setSwapPickerSlot(null);
+                setSwapPickerSocketIndex(idx);
+              }}
+            />
+          </div>
         </section>
 
 
@@ -3547,31 +3009,12 @@ export function GearView() {
             </div>
           )}
         </section>
-        </div>
-
-        {/* Inline Detail Panel (Desktop >= lg, Sticky Right Column) */}
-        <section className="hidden lg:flex lg:col-span-5 lg:sticky lg:top-4 self-start lg:max-h-[calc(100dvh-6.5rem)] lg:overflow-y-auto tactical-scroll rounded-lg border border-slate-800/90 bg-[#0C121D]/95 p-4 flex-col justify-between gap-3">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="font-display text-lg font-bold tracking-wide text-slate-100">
-              {t('gear.detailHeading')}
-            </h2>
-            {activeDetailInstance && (
-              <span className="text-[11px] font-medium text-slate-400">
-                {activeDetailOwnerGear
-                  ? t('common.equippedOnGear', {
-                      gear: getClassName(lang, activeDetailOwnerGear),
-                    })
-                  : t('gear.inCargo')}
-              </span>
-            )}
-          </div>
-
-          {renderDetailContent()}
-        </section>
       </div>
 
-      {/* Mobile Bottom Sheet for Item Detail / Compare / Enchant (< lg) */}
+      {/* Docked Bottom Item Detail / Compare / Enchant Dialog (Desktop & Phone, no dim/blur) */}
       <BottomSheet
+        dock="bottom"
+        testId="gear-detail-dialog"
         open={
           mobileDetailOpen &&
           (Boolean(activeDetailInstance) || selection?.kind === 'slot')
@@ -3599,6 +3042,13 @@ export function GearView() {
         }
       >
         {renderDetailContent()}
+        {comparedViewedItem && (
+          <GearItemCompareBlock
+            equippedItem={comparedEquippedItem}
+            viewedItem={comparedViewedItem}
+            rows={compareRows}
+          />
+        )}
       </BottomSheet>
 
       {/* Auto-Equip Preview Modal */}

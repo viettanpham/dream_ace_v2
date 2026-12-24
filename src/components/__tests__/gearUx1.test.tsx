@@ -102,15 +102,13 @@ describe('TASK GEAR-UX-1 — Single bottom item compare UI', () => {
       card.click();
     });
 
-    const statsBar = container!.querySelector(
-      '[data-testid="gear-stats-bar"]'
+    const dialog = document.body.querySelector(
+      '[data-testid="gear-detail-dialog"]'
     ) as HTMLElement;
-    expect(statsBar).not.toBeNull();
-    expect(statsBar.className).toContain('flex');
-    expect(statsBar.querySelector('.overflow-x-auto, .overflow-y-auto')).toBeNull();
+    expect(dialog).not.toBeNull();
 
-    const eqCard = statsBar.querySelector('[data-testid="gear-compare-card-equipped"]')!;
-    const vwCard = statsBar.querySelector('[data-testid="gear-compare-card-viewed"]')!;
+    const eqCard = dialog.querySelector('[data-testid="gear-compare-card-equipped"]')!;
+    const vwCard = dialog.querySelector('[data-testid="gear-compare-card-viewed"]')!;
     expect(eqCard.textContent).toContain('Đang lắp:');
     expect(eqCard.textContent).toContain('Chất lượng 82%');
     expect(eqCard.textContent).toContain('Lực chiến:');
@@ -118,7 +116,7 @@ describe('TASK GEAR-UX-1 — Single bottom item compare UI', () => {
     expect(vwCard.textContent).toContain('Đang xem:');
     expect(vwCard.textContent).toContain('Chất lượng 82%');
 
-    const table = statsBar.querySelector('[data-testid="gear-compare-table"]')!;
+    const table = dialog.querySelector('[data-testid="gear-compare-table"]')!;
     expect(table.querySelector('thead')?.textContent).toContain('Chỉ số');
     expect(table.querySelector('thead')?.textContent).toContain('Đang lắp');
     expect(table.querySelector('thead')?.textContent).toContain('Đang xem');
@@ -162,14 +160,14 @@ describe('TASK GEAR-UX-1 — Single bottom item compare UI', () => {
       card.click();
     });
 
-    const rightPanel = container!.querySelector(
-      'section.hidden.lg\\:flex.lg\\:col-span-5'
+    const dialog = document.body.querySelector(
+      '[data-testid="gear-detail-dialog"]'
     ) as HTMLElement;
-    expect(rightPanel).not.toBeNull();
-    expect(rightPanel.textContent).not.toContain(
+    expect(dialog).not.toBeNull();
+    expect(dialog.textContent).not.toContain(
       'So sánh chỉ số (+/- so với đồ đang lắp)'
     );
-    expect(rightPanel.textContent).toContain('Trang bị cho');
+    expect(dialog.textContent).toContain('Trang bị cho');
   });
 
   it('(d) empty equipped slot shows "Ô đang trống" and all viewed stats as mới có', () => {
@@ -203,16 +201,19 @@ describe('TASK GEAR-UX-1 — Single bottom item compare UI', () => {
       card.click();
     });
 
-    const eqCard = container!.querySelector(
+    const dialog = document.body.querySelector(
+      '[data-testid="gear-detail-dialog"]'
+    ) as HTMLElement;
+    const eqCard = dialog.querySelector(
       '[data-testid="gear-compare-card-equipped"]'
     ) as HTMLElement;
     expect(eqCard.textContent).toContain('Ô đang trống');
     expect(
-      container!.querySelector('[data-testid="gear-compare-diff-attack"]')
+      dialog.querySelector('[data-testid="gear-compare-diff-attack"]')
         ?.textContent
     ).toContain('● mới có');
     expect(
-      container!.querySelector('[data-testid="gear-compare-diff-shield"]')
+      dialog.querySelector('[data-testid="gear-compare-diff-shield"]')
         ?.textContent
     ).toContain('● mới có');
   });

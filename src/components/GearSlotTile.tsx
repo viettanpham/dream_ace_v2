@@ -178,7 +178,7 @@ export function GearSlotTile({
       data-testid={`gear-slot-tile-desktop-${slotKey}`}
       data-slot-key={slotKey}
       data-locked={locked ? 'true' : 'false'}
-      className={`w-[74px] min-h-[82px] xl:w-[82px] xl:min-h-[88px] p-1.5 rounded-lg border text-center transition-colors flex flex-col items-center justify-between gap-0.5 relative shrink-0 ${stateClass}`}
+      className={`w-[132px] min-h-[78px] xl:w-[156px] xl:min-h-[82px] px-2 py-1.5 rounded-lg border text-center transition-colors flex flex-col items-center justify-between gap-0.5 relative shrink-0 ${stateClass}`}
     >
       <div className="w-full flex items-center justify-between gap-0.5 min-h-[12px] leading-none">
         <span className="flex items-center gap-0.5 min-w-0">

@@ -62,18 +62,10 @@ describe('TASK BUG-GEAR-SCROLL-1 — GEAR outer scroll + sticky/cargo containmen
       allEls.some((el) => hasToken(el, 'max-h-[calc(100dvh-2rem)]'))
     ).toBe(false);
 
-    // Last rendered DOM block inside GearView root is the 2-col grid (no trailing empty lg:hidden div)
-    expect(gearRoot.lastElementChild?.className).toContain('grid-cols-1');
+    // Right column lg:col-span-5 is removed in GEAR-UI-2a; layout is single full-width column
+    expect(gearRoot.querySelector('section.hidden.lg\\:flex.lg\\:col-span-5')).toBeNull();
+    expect(gearRoot.lastElementChild?.className).toContain('flex-col');
     expect(gearRoot.querySelector(':scope > div.lg\\:hidden')).toBeNull();
-
-    // Only the root scroller has bare overflow-y-auto at top level; sticky detail panel uses lg:-scoped scroll & viewport-safe max-h
-    const stickyPanel = gearRoot.querySelector(
-      'section.hidden.lg\\:flex.lg\\:col-span-5'
-    ) as HTMLElement;
-    expect(stickyPanel).not.toBeNull();
-    expect(hasToken(stickyPanel, 'lg:max-h-[calc(100dvh-6.5rem)]')).toBe(true);
-    expect(hasToken(stickyPanel, 'lg:overflow-y-auto')).toBe(true);
-    expect(hasToken(stickyPanel, 'overflow-y-auto')).toBe(false);
   });
 
   it('2) cargo list card has exactly one scroll container per tab and sticky detail wrapper has no viewport-height min-height', () => {
@@ -144,16 +136,9 @@ describe('TASK BUG-GEAR-SCROLL-1 — GEAR outer scroll + sticky/cargo containmen
     expect(supplyScrollers).toHaveLength(1);
     expect(hasToken(supplyScrollers[0], 'max-h-[380px]')).toBe(true);
 
-    // Sticky detail panel has no viewport-height min-height anywhere on its class list
-    const stickyPanel = gearRoot.querySelector(
-      'section.hidden.lg\\:flex.lg\\:col-span-5'
-    ) as HTMLElement;
-    const stickyClasses = (stickyPanel.getAttribute('class') ?? '').split(/\s+/);
-    const hasViewportMinH = stickyClasses.some((c) =>
-      /^(?:[a-z]+:)?min-h-(?:screen|dvh|svh|lvh|\[.*(?:vh|dvh|calc\().*\])$/.test(
-        c
-      )
-    );
-    expect(hasViewportMinH).toBe(false);
+    // GEAR-UI-2a: right-column sticky panel is removed (detail opens in bottom-docked dialog)
+    expect(
+      gearRoot.querySelector('section.hidden.lg\\:flex.lg\\:col-span-5')
+    ).toBeNull();
   });
 });

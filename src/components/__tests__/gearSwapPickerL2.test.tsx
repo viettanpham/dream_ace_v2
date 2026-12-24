@@ -52,8 +52,8 @@ function makeItem(
 }
 
 function getDesktopDetail(): HTMLElement {
-  return container!.querySelector(
-    'section.hidden.lg\\:flex.lg\\:col-span-5'
+  return document.body.querySelector(
+    '[data-testid="gear-detail-dialog"]'
   ) as HTMLElement;
 }
 

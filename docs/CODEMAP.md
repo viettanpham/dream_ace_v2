@@ -2147,3 +2147,21 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/i18n/vi.ts — CONFIG-1a added `configLoader.*` report & warning strings
 - src/i18n/en.ts — CONFIG-1a added `configLoader.*` report & warning strings
 - src/engine/__tests__/configLoader.test.ts — NEW CONFIG-1a 6 tests (section coverage + cloud flag, empty diff, build/load round-trip, parse/version/found fallback, type fallback, unknown key warning + sanitizer clamp)
+- src/components/gear/GearStatsBox.tsx — NEW GEAR-UI-2a single collapsible stats box shared desktop & phone (`dreamAce.gearStatsExpanded.v1`, 6 summary / 13 expanded with lucide icons, critDamage formula, always shows 0)
+- src/components/gear/GearItemCompareBlock.tsx — NEW GEAR-UI-2a extracted equipped-vs-viewed compare cards + 4-col table rendered inside docked item detail dialog
+- src/components/BottomSheet.tsx — GEAR-UI-2a added optional `dock?: 'center' | 'bottom'` (`max-h-[50dvh]`, inner scroll, no dim/blur, `aria-modal="false"`, `[X]`/Esc close; default `'center'` unchanged)
+- src/components/GearChooserBar.tsx — GEAR-UI-2a collapsible chooser box (`dreamAce.gearChooserExpanded.v1`, default collapsed, `[Mở]`/`[Thu gọn]`, 4 chips under divider)
+- src/components/GearSlotTile.tsx — GEAR-UI-2a widened desktop slot tile (`w-[132px] xl:w-[156px]`, max 2 lines)
+- src/components/GearView.tsx — GEAR-UI-2a removed desktop right column (`lg:col-span-5`), full-width top-to-bottom order (chooser -> stats -> paper doll -> cargo), docked bottom detail dialog, radar rings & glow scoped inside `gear-ship-box`
+- src/i18n/vi.ts — GEAR-UI-2a added `gear.ui.*` strings (expand/collapse, chooserHeader, 13 stat names, detectOn)
+- src/i18n/en.ts — GEAR-UI-2a added matching English `gear.ui.*` strings
+- src/components/__tests__/gearUi2a.test.tsx — NEW GEAR-UI-2a 5 tests (full-width order, chooser collapse/persist, stats 6/13 + critDamage 150% + detect 0, bottom-docked dialog no dim/blur + compare + Esc/[X], radar rings inside ship box)
+- src/components/__tests__/gearDesktopLayoutL1.test.tsx — GEAR-UI-2a updated assertions for single full-width layout, 13-stat box, and docked detail dialog
+- src/components/__tests__/gearRadarRad1b.test.tsx — GEAR-UI-2a updated assertions for collapsed Ext 1-5 tile, always-visible accuracy/stealth when expanded, and dialog trait text
+- src/components/__tests__/gearScrollFix1.test.tsx — GEAR-UI-2a removed assertions on deleted `lg:col-span-5` sticky right column
+- src/components/__tests__/gearUx1.test.tsx — GEAR-UI-2a queried compare cards/table inside docked `gear-detail-dialog`
+- src/components/__tests__/gearUx2.test.tsx — GEAR-UI-2a updated assertion for full-width `gear-stats-bar` above `gear-paper-doll`
+- src/components/__tests__/batch7.test.tsx — GEAR-UI-2a expanded collapsed `GearChooserBar` before asserting chips
+- src/components/__tests__/gearDetailActionBarU2c2.test.tsx — GEAR-UI-2a queried docked `gear-detail-dialog` in `document.body` and scoped old bottom bar check to `div.border-t.pt-3`
+- src/components/__tests__/gearPaperDollU2c1.test.tsx — GEAR-UI-2a queried `detail-unequip-shortcut` in `document.body` portal
+- src/components/__tests__/gearSwapPickerL2.test.tsx — GEAR-UI-2a queried docked `gear-detail-dialog` in `document.body`

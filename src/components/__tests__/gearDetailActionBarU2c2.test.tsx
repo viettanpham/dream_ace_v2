@@ -39,7 +39,7 @@ function makeInventoryWeapon(instanceId: string) {
 }
 
 function getDesktopDetailPanel(): HTMLElement {
-  const panel = container!.querySelector('section.hidden.lg\\:flex.lg\\:col-span-5');
+  const panel = document.body.querySelector('[data-testid="gear-detail-dialog"]');
   expect(panel).not.toBeNull();
   return panel as HTMLElement;
 }
@@ -220,7 +220,7 @@ describe('TASK U2c-2 — GEAR detail action bar moved to top under header', () =
     });
 
     const panel = getDesktopDetailPanel();
-    const oldBottomBars = panel.querySelectorAll('.border-t.pt-3');
+    const oldBottomBars = panel.querySelectorAll('div.border-t.pt-3');
     expect(oldBottomBars).toHaveLength(0);
 
     const actionBars = panel.querySelectorAll(

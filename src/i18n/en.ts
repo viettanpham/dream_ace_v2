@@ -9100,6 +9100,23 @@ export const EN_TRANSLATIONS = {
   'configLoader.fix.types': 'Fix the value types (number, string, boolean, array, object) and reload',
   'configLoader.warn.unknownKey': 'Skipped unknown config key: {key}',
   'configLoader.fix.unknownKey': 'Remove the extra key or check the key spelling in this section',
+  'gear.ui.expand': 'Expand',
+  'gear.ui.collapse': 'Collapse',
+  'gear.ui.chooserHeader': 'GEAR: {name} Lv {level} · active ({owned}/{total})',
+  'gear.ui.stat.hp': 'HP',
+  'gear.ui.stat.shield': 'Shield',
+  'gear.ui.stat.sp': 'SP',
+  'gear.ui.stat.atk': 'Attack',
+  'gear.ui.stat.def': 'Defense',
+  'gear.ui.stat.speed': 'Speed',
+  'gear.ui.stat.dodge': 'Dodge',
+  'gear.ui.stat.accuracy': 'Accuracy',
+  'gear.ui.stat.critChance': 'Crit rate',
+  'gear.ui.stat.critDamage': 'Crit damage',
+  'gear.ui.stat.skillPower': 'Skill power',
+  'gear.ui.stat.splash': 'Splash damage',
+  'gear.ui.stat.detectStealth': 'Stealth detect',
+  'gear.ui.detectOn': 'On',
 } as const;
 
 
