@@ -303,18 +303,21 @@ describe('TASK CMDR-UI-1a — Summary & Fleet Detail UI', () => {
     const officerRow = container!.querySelector('[data-testid="cmdr-officer-row-officer-0"]');
 
     expect(captainRow).not.toBeNull();
-    expect(captainRow!.tagName).toBe('DIV');
+    const isEmptyCaptain = captainRow!.textContent!.includes('Trống');
+    expect(captainRow!.tagName).toBe(isEmptyCaptain ? 'DIV' : 'BUTTON');
     expect(captainRow!.textContent).toContain('Hạm trưởng');
     const hasArrowOrEmpty =
       captainRow!.querySelector('[aria-label="Tăng"], [aria-label="Giảm"]') !== null ||
-      captainRow!.textContent!.includes('Trống');
+      isEmptyCaptain;
     expect(hasArrowOrEmpty).toBe(true);
 
     expect(viceRow).not.toBeNull();
+    expect(viceRow!.tagName).toBe('DIV');
     expect(viceRow!.textContent).toContain('Hạm phó');
     expect(viceRow!.textContent).toContain('Trống');
 
     expect(officerRow).not.toBeNull();
+    expect(officerRow!.tagName).toBe('DIV');
     expect(officerRow!.textContent).toContain('Sĩ quan');
     expect(officerRow!.textContent).toContain('Trống');
   });

@@ -3,6 +3,7 @@ import {
   ArrowDown,
   ArrowLeft,
   ArrowUp,
+  ChevronRight,
   CornerDownLeft,
   Navigation,
   Shield,
@@ -33,7 +34,6 @@ import { useI18n } from '../../i18n';
 import type { TranslationKey } from '../../i18n/en';
 import type {
   AdminConfig,
-  AdmiralEffectDef,
   AutoMissionKind,
   Fleet,
   FleetRole,
@@ -42,6 +42,11 @@ import type {
 import { BaseLinkChip } from './BaseLinkChip';
 import { formatCmdrError } from './CommandCmdrDialogs';
 import type { DispatchBaseOption } from './CommandCmdrEscortSection';
+import {
+  CommandCmdrOfficerDialog,
+  isBeneficialEffect,
+  scaleEffectForRank,
+} from './CommandCmdrOfficerDialog';
 import {
   commitFleetPilotUpdate,
   FLEET_ROLES,
@@ -63,34 +68,6 @@ export interface CommandCmdrFleetDetailProps {
   onOpenBuyGear: (fleetId: string) => void;
 }
 
-const INVERTED_BENEFIT_KEYS = new Set<string>([
-  'enemySpeedPct',
-  'enemyShieldRegenPct',
-  'travelDaysPerHopDelta',
-  'rallyDaysDelta',
-  'supplyUsePct',
-  'pilotRestPct',
-]);
-
-function isBeneficialEffect(key: string, scaledVal: number): boolean {
-  if (key === 'gearLevelGrowthMonths' || key === 'hideMoveBelowIntel') {
-    return true;
-  }
-  return INVERTED_BENEFIT_KEYS.has(key) ? scaledVal <= 0 : scaledVal >= 0;
-}
-
-function scaleEffectForRank(
-  eff: AdmiralEffectDef,
-  rankPct: number
-): AdmiralEffectDef {
-  if (rankPct === 100 || eff.key === 'gearLevelGrowthMonths' || eff.key === 'hideMoveBelowIntel') {
-    return eff;
-  }
-  return {
-    ...eff,
-    value: Number(((eff.value * rankPct) / 100).toFixed(4)),
-  };
-}
 
 function purposeToRoleLabelKey(purpose: AutoMissionKind): TranslationKey {
   switch (purpose) {
@@ -125,6 +102,7 @@ interface OfficerSeatRow {
   resolved: ResolvedAdmiral | null;
   inTransit: boolean;
   rankPct: number;
+  isOfficer: boolean;
   inactiveOfficerOnMain: boolean;
 }
 
@@ -149,6 +127,7 @@ export function CommandCmdrFleetDetail({
   const [targetRole, setTargetRole] = useState<FleetRole>(
     row.role === 'reserve' ? 'defend' : row.role
   );
+  const [selectedOfficerKey, setSelectedOfficerKey] = useState<string | null>(null);
 
   const ranksCfg = useMemo(
     () => sanitizeFleetRanksConfig(adminConfig?.fleets?.ranks),
@@ -216,6 +195,7 @@ export function CommandCmdrFleetDetail({
         resolved,
         inTransit,
         rankPct,
+        isOfficer,
         inactiveOfficerOnMain: isOfficer && !fleet.detachedFrom,
       };
     };
@@ -626,7 +606,7 @@ export function CommandCmdrFleetDetail({
         </ul>
       </section>
 
-      {/* ITEM 4 — Officers section (non-tappable rows) */}
+      {/* ITEM 4 — Officers section (filled rows open detail dialog; empty rows stay non-tappable) */}
       <section
         data-testid="cmdr-detail-officers-section"
         className="rounded-lg border border-slate-800 bg-slate-900/75 p-3.5 space-y-2.5 min-w-0"
@@ -637,12 +617,9 @@ export function CommandCmdrFleetDetail({
         </h3>
 
         <div className="space-y-2 min-w-0">
-          {officerRows.map((seat) => (
-            <div
-              key={seat.key}
-              data-testid={`cmdr-officer-row-${seat.key}`}
-              className="rounded border border-slate-800 bg-slate-950/60 p-2.5 space-y-1.5 min-w-0"
-            >
+          {officerRows.map((seat) => {
+            const isOpenable = Boolean(seat.admiralId && seat.resolved);
+            const seatHeader = (
               <div className="flex flex-wrap items-baseline justify-between gap-2 min-w-0">
                 <span className="text-xs font-bold text-amber-200 shrink-0">
                   {seat.rankLabel}
@@ -653,74 +630,107 @@ export function CommandCmdrFleetDetail({
                   </span>
                 )}
               </div>
+            );
 
-              {!seat.admiralId ? (
-                <p className="text-xs text-slate-400">
-                  {t('command.cmdr.detail.emptySeat')}
-                </p>
-              ) : seat.inTransit ? (
-                <p className="text-xs text-amber-200 break-words">
-                  {seat.resolved
-                    ? formatAdmiralDisplayName(seat.resolved, lang)
-                    : seat.admiralId}{' '}
-                  · {t('command.fleet.inTransit')}
-                </p>
-              ) : !seat.resolved ? (
-                <p className="text-xs text-slate-300 break-words">{seat.admiralId}</p>
-              ) : (
-                <div className="space-y-1 min-w-0">
-                  <p className="text-xs sm:text-sm font-semibold text-slate-100 break-words">
-                    {formatAdmiralDisplayName(seat.resolved, lang)}
-                  </p>
-                  {seat.inactiveOfficerOnMain ? (
-                    <p className="text-xs text-slate-400 break-words">
-                      {t('command.cmdr.detail.officerDetachmentOnly', {
-                        pct: seat.rankPct,
-                      })}
-                    </p>
-                  ) : seat.resolved.classDef.effects.length === 0 ? (
+            if (!isOpenable) {
+              return (
+                <div
+                  key={seat.key}
+                  data-testid={`cmdr-officer-row-${seat.key}`}
+                  className="rounded border border-slate-800 bg-slate-950/60 p-2.5 space-y-1.5 min-w-0"
+                >
+                  {seatHeader}
+                  {!seat.admiralId ? (
                     <p className="text-xs text-slate-400">
-                      {t('command.cmdr.detail.noEffects')}
+                      {t('command.cmdr.detail.emptySeat')}
                     </p>
                   ) : (
-                    <ul className="space-y-1 min-w-0">
-                      {seat.resolved.classDef.effects.map((eff, i) => {
-                        const scaledEff = scaleEffectForRank(eff, seat.rankPct);
-                        const scaledVal = getScaledEffectValue(scaledEff, seat.resolved!);
-                        const good = isBeneficialEffect(eff.key, scaledVal);
-                        const text = formatAdmiralEffectText(
-                          scaledEff,
-                          seat.resolved!,
-                          lang
-                        );
-                        return (
-                          <li
-                            key={`${seat.key}-eff-${i}`}
-                            className={`text-xs flex items-start gap-1.5 min-w-0 break-words ${
-                              good ? 'text-emerald-300' : 'text-rose-300'
-                            }`}
-                          >
-                            {good ? (
-                              <ArrowUp
-                                className="w-3.5 h-3.5 shrink-0 mt-0.5 text-emerald-400"
-                                aria-label={t('command.cmdr.detail.buffUp')}
-                              />
-                            ) : (
-                              <ArrowDown
-                                className="w-3.5 h-3.5 shrink-0 mt-0.5 text-rose-400"
-                                aria-label={t('command.cmdr.detail.buffDown')}
-                              />
-                            )}
-                            <span className="min-w-0 break-words">{text}</span>
-                          </li>
-                        );
-                      })}
-                    </ul>
+                    <p className="text-xs text-slate-300 break-words">{seat.admiralId}</p>
                   )}
                 </div>
-              )}
-            </div>
-          ))}
+              );
+            }
+
+            const resolved = seat.resolved!;
+            return (
+              <button
+                key={seat.key}
+                type="button"
+                data-testid={`cmdr-officer-row-${seat.key}`}
+                aria-label={t('command.cmdr.detail.openOfficerAria', {
+                  rank: seat.rankLabel,
+                  name: resolved.name,
+                })}
+                onClick={() => setSelectedOfficerKey(seat.key)}
+                className="w-full min-h-[44px] text-left rounded border border-slate-800 bg-slate-950/60 hover:bg-slate-900/90 hover:border-slate-700 p-2.5 flex items-center justify-between gap-2 transition-colors cursor-pointer min-w-0"
+              >
+                <div className="flex-1 min-w-0 space-y-1.5">
+                  {seatHeader}
+                  {seat.inTransit ? (
+                    <p className="text-xs text-amber-200 break-words">
+                      {formatAdmiralDisplayName(resolved, lang)} ·{' '}
+                      {t('command.fleet.inTransit')}
+                    </p>
+                  ) : (
+                    <div className="space-y-1 min-w-0">
+                      <p className="text-xs sm:text-sm font-semibold text-slate-100 break-words">
+                        {formatAdmiralDisplayName(resolved, lang)}
+                      </p>
+                      {seat.inactiveOfficerOnMain ? (
+                        <p className="text-xs text-slate-400 break-words">
+                          {t('command.cmdr.detail.officerDetachmentOnly', {
+                            pct: seat.rankPct,
+                          })}
+                        </p>
+                      ) : resolved.classDef.effects.length === 0 ? (
+                        <p className="text-xs text-slate-400">
+                          {t('command.cmdr.detail.noEffects')}
+                        </p>
+                      ) : (
+                        <ul className="space-y-1 min-w-0">
+                          {resolved.classDef.effects.map((eff, i) => {
+                            const scaledEff = scaleEffectForRank(eff, seat.rankPct);
+                            const scaledVal = getScaledEffectValue(scaledEff, resolved);
+                            const good = isBeneficialEffect(eff.key, scaledVal);
+                            const text = formatAdmiralEffectText(
+                              scaledEff,
+                              resolved,
+                              lang
+                            );
+                            return (
+                              <li
+                                key={`${seat.key}-eff-${i}`}
+                                className={`text-xs flex items-start gap-1.5 min-w-0 break-words ${
+                                  good ? 'text-emerald-300' : 'text-rose-300'
+                                }`}
+                              >
+                                {good ? (
+                                  <ArrowUp
+                                    className="w-3.5 h-3.5 shrink-0 mt-0.5 text-emerald-400"
+                                    aria-label={t('command.cmdr.detail.buffUp')}
+                                  />
+                                ) : (
+                                  <ArrowDown
+                                    className="w-3.5 h-3.5 shrink-0 mt-0.5 text-rose-400"
+                                    aria-label={t('command.cmdr.detail.buffDown')}
+                                  />
+                                )}
+                                <span className="min-w-0 break-words">{text}</span>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      )}
+                    </div>
+                  )}
+                </div>
+                <ChevronRight
+                  className="w-4 h-4 shrink-0 text-slate-400"
+                  aria-hidden="true"
+                />
+              </button>
+            );
+          })}
         </div>
       </section>
 
@@ -856,6 +866,22 @@ export function CommandCmdrFleetDetail({
           </div>
         )}
       </section>
+
+      {selectedOfficerKey && (() => {
+        const seat = officerRows.find((s) => s.key === selectedOfficerKey);
+        if (!seat || !seat.resolved) return null;
+        return (
+          <CommandCmdrOfficerDialog
+            resolved={seat.resolved}
+            rankLabel={seat.rankLabel}
+            rankPct={seat.rankPct}
+            isOfficerSeat={seat.isOfficer}
+            inactiveOfficerOnMain={seat.inactiveOfficerOnMain}
+            inTransit={seat.inTransit}
+            onClose={() => setSelectedOfficerKey(null)}
+          />
+        );
+      })()}
     </div>
   );
 }

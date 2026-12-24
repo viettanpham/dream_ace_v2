@@ -2081,4 +2081,11 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/components/command/CommandCmdrTab.tsx — CMDR-UI-1a refactored to lean summary page with single fleet list (`cmdr-fleet-list`), `[Điều nhiều hạm]` multi-select toggle, collapsed escort section, and detail view switch
 - src/components/__tests__/cmdrUi1a.test.tsx — NEW CMDR-UI-1a 5 tests (unified list status/GEAR, open detail & back, zero counts hidden & no `"Lính"`, officer rows w/ arrows or `"Trống"`, `Gọi về` calls `recallFleet`)
 - src/components/__tests__/cmdr2a1.test.tsx — CMDR-UI-1a updated tests 1-3 for unified list, collapsed escort toggle, and `[Điều nhiều hạm]` toggle
+- src/components/command/CommandCmdrOfficerDialog.tsx — NEW CMDR-UI-1b officer detail modal (`PilotThumbImage` w/ initials fallback, `useRosterThumbLookup` wrapping `getRosterThumbFallbackUrls`, name/class/rank/tier, rank-scaled buffs w/ arrows + `%` & detachment note, legendary roster bio, phone scroll + sticky footer, `[Xem gallery]` calling `openLibraryEntry('admiral', id)`)
+- src/components/command/CommandCmdrFleetDetail.tsx — CMDR-UI-1b made filled resolved officer rows clickable buttons w/ `ChevronRight` opening `CommandCmdrOfficerDialog`; empty `"Trống"` rows stay non-tappable `<div>`
+- src/i18n/vi.ts — CMDR-UI-1b added `command.cmdr.detail.openOfficerAria` and `command.cmdr.officerDialog.*` Vietnamese strings
+- src/i18n/en.ts — CMDR-UI-1b added matching English strings for officer detail dialog
+- src/components/__tests__/cmdrUi1b.test.tsx — NEW CMDR-UI-1b 4 tests (legendary row opens dialog w/ name/class/bio, empty row non-tappable, `[Xem gallery]` calls `openLibraryEntry`, recruit has no gallery button)
+- src/components/__tests__/cmdrUi1a.test.tsx — CMDR-UI-1b updated test 4 so filled captain row expects `BUTTON` while empty rows expect `DIV`
+
 

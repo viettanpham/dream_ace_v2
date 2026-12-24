@@ -1,0 +1,13 @@
+TASK CMDR-UI-1b — Officer detail dialog on the fleet detail page + [Xem gallery]. UI only. Model: Helium. If this prompt looks cut off, STOP and tell me the last words you can see.
+STEP A (resume): save this prompt verbatim to docs/tasks/CMDR-UI-1b.md, checklist docs/tasks/CMDR-UI-1b.progress.md, tick items one by one, final report docs/tasks/CMDR-UI-1b.report.md and print it. On retry continue from the first unticked item.
+TOKEN SAVING: read docs/CODEMAP.md first; find code by grep; for files over 300 lines open only matching line ranges; after each item run only its related test; append one CODEMAP line per new/changed file. Do NOT enable Firebase.
+RULES: do not touch src/utils/battleVfx.ts or src/components/BattleVfxOverlay.tsx. CURRENT_SAVE_VERSION stays 16. New strings in vi.ts AND en.ts. Player text says "chỉ huy" / "phe ta", never "anh". No meaning by colour alone, no emoji as codes, tap targets >= 44 px, no horizontal overflow at 360 px.
+FILES: src/components/command/CommandCmdrFleetDetail.tsx (officer rows, data-testid cmdr-officer-row-*); NEW command/CommandCmdrOfficerDialog.tsx; engine/admirals.ts (resolveAdmiralById - read only); data/characterRoster; portrait loading as in src/components/library/AdmiralsTab.tsx (getRosterThumbFallbackUrls); store openLibraryEntry (already used in CommandFleetSections.tsx).
+STEP 0 (read-only, max 4 lines): how AdmiralsTab maps an admiral id (A01) to the roster entry and portrait URL.
+ITEM 1 — A filled officer row is a button (chevron) that opens the dialog; an empty "Trống" row is not tappable.
+ITEM 2 — Dialog: portrait (placeholder with initials when there is no image or it fails to load), name, class, rank in this fleet (Hạm trưởng / Hạm phó / Sĩ quan), "Huyền thoại" or "Tuyển mộ", buffs in words with up/down arrow, plus the percent applied at this rank (officers: "chỉ có tác dụng khi dẫn biệt đội"); for legendary admirals also age, personality, quote and origin from the roster. Scrolls inside on phone, [Đóng] always reachable.
+ITEM 3 — Bottom button [Xem gallery], legendary admirals only: openLibraryEntry('admiral', id) so the library opens on that person.
+TESTS: at most 4 small tests in src/components/__tests__/cmdrUi1b.test.tsx (row opens dialog with name and class; empty row does nothing; [Xem gallery] calls openLibraryEntry with the id; recruit has no gallery button).
+CHECKS: related test files with --reporter=dot + npx tsc --noEmit; print at most 15 lines; NO full vitest run, NO production build.
+HARD LIMITS: no engine rule change; no change to the library screens; save 16.
+REPORT (<= 12 lines): items done; files changed; test result; anything the data could not provide; last line "NOT checked in a real browser".
