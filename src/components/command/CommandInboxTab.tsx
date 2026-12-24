@@ -35,6 +35,7 @@ import {
   dispatchInboxDecision,
   type InboxDecisionButtonKind,
 } from './BaseSituationDialog';
+import { CmdrHelpInboxCard } from './CmdrHelpInboxCard';
 import { useCommandReadOnly } from './CommandReadOnlyContext';
 
 const RISK_STYLE: Record<NationRiskLevel, string> = {
@@ -399,6 +400,41 @@ export function CommandInboxTab({
                 ? t('command.inbox.expiryRule.danger')
                 : t('command.inbox.expiryRule.auto');
             const cardReason = reasonsById[item.id];
+
+            if (item.kind === 'cmdr_help') {
+              return (
+                <CmdrHelpInboxCard
+                  key={item.id}
+                  item={item}
+                  pilot={pilot}
+                  remainingDays={remainingDays}
+                  isInteractive={isInteractiveDecisions}
+                  cardReason={cardReason}
+                  onResolve={(id, choice, editedAmount) => {
+                    const res = resolveInboxItem(
+                      id,
+                      choice,
+                      undefined,
+                      editedAmount
+                    );
+                    if (res.ok) {
+                      setReasonsById((prev) => {
+                        if (!prev[id]) return prev;
+                        const next = { ...prev };
+                        delete next[id];
+                        return next;
+                      });
+                    } else if (res.reason) {
+                      const key = `command.inbox.reason.${res.reason}` as TranslationKey;
+                      setReasonsById((prev) => ({
+                        ...prev,
+                        [id]: t(key),
+                      }));
+                    }
+                  }}
+                />
+              );
+            }
 
             if (item.kind === 'council_cmdr_share') {
               const rawPayload =

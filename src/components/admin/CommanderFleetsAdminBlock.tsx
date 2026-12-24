@@ -1,4 +1,6 @@
 import {
+  DEFAULT_COMMANDER_FLEETS_CONFIG,
+  DEFAULT_COMMANDER_OPEN_ROAD_CONFIG,
   sanitizeCommanderFleetsConfig,
   sanitizeFleetSpeedMultConfig,
   sanitizeFleetSupportConfig,
@@ -7,8 +9,10 @@ import {
 import type { TranslationKey } from '../../i18n/en';
 import type {
   AdminConfig,
+  CommanderBaseHelpMode,
   CommanderEscortShareConfig,
   CommanderFleetsConfig,
+  CommanderOpenRoadConfig,
   FleetSupportConfig,
 } from '../../types/game';
 
@@ -29,6 +33,20 @@ export function CommanderFleetsAdminBlock({
   const cmdrCfg = sanitizeCommanderFleetsConfig(fleetsCfg.commander);
   const supportCfg = sanitizeFleetSupportConfig(fleetsCfg.support);
   const speedCfg = sanitizeFleetSpeedMultConfig(fleetsCfg.speedMult);
+  const helpMode: CommanderBaseHelpMode =
+    cmdrCfg.helpMode ?? DEFAULT_COMMANDER_FLEETS_CONFIG.helpMode ?? 'ask';
+  const helpDeadlineDays =
+    cmdrCfg.helpDeadlineDays ??
+    DEFAULT_COMMANDER_FLEETS_CONFIG.helpDeadlineDays ??
+    3;
+  const helpRetryDays =
+    cmdrCfg.helpRetryDays ??
+    DEFAULT_COMMANDER_FLEETS_CONFIG.helpRetryDays ??
+    30;
+  const openRoad: CommanderOpenRoadConfig = {
+    ...DEFAULT_COMMANDER_OPEN_ROAD_CONFIG,
+    ...(cmdrCfg.openRoad ?? {}),
+  };
 
   const updateCommander = (patch: Partial<CommanderFleetsConfig>) => {
     adminUpdateConfig({
@@ -86,7 +104,9 @@ export function CommanderFleetsAdminBlock({
       | 'councilProposalDays'
       | 'escortMin'
       | 'joinDaysMin'
-      | 'joinDaysMax',
+      | 'joinDaysMax'
+      | 'helpDeadlineDays'
+      | 'helpRetryDays',
     raw: string
   ) => {
     if (raw === '') return;
@@ -94,6 +114,34 @@ export function CommanderFleetsAdminBlock({
     if (!Number.isFinite(parsed)) return;
     const clamped = Math.max(0, Math.min(MAX_ADMIN_NUMBER, Math.floor(parsed)));
     updateCommander({ [key]: clamped });
+  };
+
+  const updateOpenRoad = (patch: Partial<CommanderOpenRoadConfig>) => {
+    updateCommander({
+      openRoad: {
+        ...openRoad,
+        ...patch,
+      },
+    });
+  };
+
+  const updateOpenRoadInt = (key: 'everyDays', raw: string) => {
+    if (raw === '') return;
+    const parsed = Number(raw);
+    if (!Number.isFinite(parsed)) return;
+    const clamped = Math.max(0, Math.min(MAX_ADMIN_NUMBER, Math.floor(parsed)));
+    updateOpenRoad({ [key]: clamped });
+  };
+
+  const updateOpenRoadPct = (
+    key: 'minReadyPct' | 'minWinPct',
+    raw: string
+  ) => {
+    if (raw === '') return;
+    const parsed = Number(raw);
+    if (!Number.isFinite(parsed)) return;
+    const clamped = Math.max(0, Math.min(100, Math.round(parsed)));
+    updateOpenRoad({ [key]: clamped });
   };
 
   const updatePct = (
@@ -530,6 +578,155 @@ export function CommanderFleetsAdminBlock({
               }),
               onChange: (raw) => updateEscortShare(key, raw),
             });
+          })}
+        </div>
+      </div>
+
+      {/* Group 5: Automatic GEAR loan requests (help*) */}
+      <div className="space-y-2 min-w-0">
+        <h4 className="text-xs font-semibold text-amber-300 uppercase tracking-wide">
+          {t('admin.cmdrFleets.group.help')}
+        </h4>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 min-w-0">
+          <label className="space-y-1 p-2.5 rounded border border-slate-800 bg-slate-900/60 block min-w-0">
+            <span className="text-xs font-semibold text-slate-200 block break-words">
+              {t('admin.cmdrFleets.helpMode')}
+            </span>
+            <select
+              data-testid="admin-cmdr-help-mode"
+              value={helpMode}
+              onChange={(e) =>
+                updateCommander({
+                  helpMode: e.target.value as CommanderBaseHelpMode,
+                })
+              }
+              className="w-full min-h-[44px] sm:min-h-[36px] px-2.5 rounded border border-slate-700 bg-slate-950 text-xs text-slate-100"
+            >
+              <option value="ask">{t('admin.cmdrFleets.helpMode.ask')}</option>
+              <option value="auto">{t('admin.cmdrFleets.helpMode.auto')}</option>
+              <option value="never">{t('admin.cmdrFleets.helpMode.never')}</option>
+            </select>
+            <span
+              data-testid="admin-cmdr-help-mode-ex"
+              className="text-[11px] font-mono-nums text-sky-300 leading-snug block break-words"
+            >
+              {t('admin.cmdrFleets.helpModeEx', {
+                mode: helpMode,
+              })}
+            </span>
+          </label>
+          {renderNumberField({
+            testId: 'admin-cmdr-help-deadline-days',
+            label: t('admin.cmdrFleets.helpDeadlineDays'),
+            value: helpDeadlineDays,
+            max: MAX_ADMIN_NUMBER,
+            example: t('admin.cmdrFleets.helpDeadlineDaysEx', {
+              endDay: 10 + helpDeadlineDays,
+            }),
+            onChange: (raw) => updateInt('helpDeadlineDays', raw),
+          })}
+          {renderNumberField({
+            testId: 'admin-cmdr-help-retry-days',
+            label: t('admin.cmdrFleets.helpRetryDays'),
+            value: helpRetryDays,
+            max: MAX_ADMIN_NUMBER,
+            example: t('admin.cmdrFleets.helpRetryDaysEx', {
+              nextDay: 10 + helpRetryDays,
+            }),
+            onChange: (raw) => updateInt('helpRetryDays', raw),
+          })}
+        </div>
+      </div>
+
+      {/* Group 6: Auto open-road attacks (openRoad*) */}
+      <div className="space-y-2 min-w-0">
+        <h4 className="text-xs font-semibold text-amber-300 uppercase tracking-wide">
+          {t('admin.cmdrFleets.group.openRoad')}
+        </h4>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 min-w-0">
+          <label className="space-y-1 p-2.5 rounded border border-slate-800 bg-slate-900/60 flex items-start justify-between gap-3 cursor-pointer min-h-[44px] min-w-0">
+            <div className="space-y-1 min-w-0">
+              <span className="text-xs font-semibold text-slate-200 block break-words">
+                {t('admin.cmdrFleets.openRoadOn')}
+              </span>
+              <span
+                data-testid="admin-cmdr-open-road-on-ex"
+                className="text-[11px] font-mono-nums text-sky-300 leading-snug block break-words"
+              >
+                {t('admin.cmdrFleets.openRoadOnEx', {
+                  state: t(
+                    openRoad.on
+                      ? 'admin.cmdrFleets.openRoadOnTrue'
+                      : 'admin.cmdrFleets.openRoadOnFalse'
+                  ),
+                })}
+              </span>
+            </div>
+            <input
+              type="checkbox"
+              data-testid="admin-cmdr-open-road-on"
+              checked={openRoad.on}
+              onChange={(e) => updateOpenRoad({ on: e.target.checked })}
+              className="mt-1 w-4 h-4 accent-amber-500 shrink-0"
+            />
+          </label>
+          <label className="space-y-1 p-2.5 rounded border border-slate-800 bg-slate-900/60 flex items-start justify-between gap-3 cursor-pointer min-h-[44px] min-w-0">
+            <div className="space-y-1 min-w-0">
+              <span className="text-xs font-semibold text-slate-200 block break-words">
+                {t('admin.cmdrFleets.openRoadHelp')}
+              </span>
+              <span
+                data-testid="admin-cmdr-open-road-help-ex"
+                className="text-[11px] font-mono-nums text-sky-300 leading-snug block break-words"
+              >
+                {t('admin.cmdrFleets.openRoadHelpEx', {
+                  state: t(
+                    openRoad.help
+                      ? 'admin.cmdrFleets.openRoadHelpTrue'
+                      : 'admin.cmdrFleets.openRoadHelpFalse'
+                  ),
+                })}
+              </span>
+            </div>
+            <input
+              type="checkbox"
+              data-testid="admin-cmdr-open-road-help"
+              checked={openRoad.help}
+              onChange={(e) => updateOpenRoad({ help: e.target.checked })}
+              className="mt-1 w-4 h-4 accent-amber-500 shrink-0"
+            />
+          </label>
+          {renderNumberField({
+            testId: 'admin-cmdr-open-road-every-days',
+            label: t('admin.cmdrFleets.openRoadEveryDays'),
+            value: openRoad.everyDays,
+            max: MAX_ADMIN_NUMBER,
+            example: t('admin.cmdrFleets.openRoadEveryDaysEx', {
+              days: openRoad.everyDays,
+              d2: openRoad.everyDays,
+              d3: openRoad.everyDays * 2,
+            }),
+            onChange: (raw) => updateOpenRoadInt('everyDays', raw),
+          })}
+          {renderNumberField({
+            testId: 'admin-cmdr-open-road-min-ready-pct',
+            label: t('admin.cmdrFleets.openRoadMinReadyPct'),
+            value: openRoad.minReadyPct,
+            max: 100,
+            example: t('admin.cmdrFleets.openRoadMinReadyPctEx', {
+              need: Math.ceil((20 * openRoad.minReadyPct) / 100),
+            }),
+            onChange: (raw) => updateOpenRoadPct('minReadyPct', raw),
+          })}
+          {renderNumberField({
+            testId: 'admin-cmdr-open-road-min-win-pct',
+            label: t('admin.cmdrFleets.openRoadMinWinPct'),
+            value: openRoad.minWinPct,
+            max: 100,
+            example: t('admin.cmdrFleets.openRoadMinWinPctEx', {
+              pct: openRoad.minWinPct,
+            }),
+            onChange: (raw) => updateOpenRoadPct('minWinPct', raw),
           })}
         </div>
       </div>

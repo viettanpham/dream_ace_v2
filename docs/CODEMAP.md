@@ -2087,5 +2087,14 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/i18n/en.ts — CMDR-UI-1b added matching English strings for officer detail dialog
 - src/components/__tests__/cmdrUi1b.test.tsx — NEW CMDR-UI-1b 4 tests (legendary row opens dialog w/ name/class/bio, empty row non-tappable, `[Xem gallery]` calls `openLibraryEntry`, recruit has no gallery button)
 - src/components/__tests__/cmdrUi1a.test.tsx — CMDR-UI-1b updated test 4 so filled captain row expects `BUTTON` while empty rows expect `DIV`
+- src/components/command/CmdrHelpInboxCard.tsx — NEW CMDR-2b1 inbox card for `'cmdr_help'` (normal & `payload.extra` modes, stepper `1..ready`, `BaseLinkChip`, escort source line + `"Chỉ huy đang ở đây"` tag, `approve`/`partial`/`reject` w/ edited amount)
+- src/components/command/CommandInboxTab.tsx — CMDR-2b1 renders `CmdrHelpInboxCard` for `item.kind === 'cmdr_help'` forwarding `editedAmount` to `resolveInboxItem`
+- src/store/useGameStore.ts — CMDR-2b1 forwarded optional `opts.cmdrPick` in `startAutoRun`, added `recallCmdrLoan` (calling `recallLoan`), and added `setPrestageCmdrPick`
+- src/components/base/BaseMissionsTab.tsx — CMDR-2b1 added VSS Commander participation stepper (`cmdrPick` -> `startBattle` & `startAutoRun`), position line (`BaseLinkChip`), empty state + `[Mở tab]`, and lent GEAR rows w/ `[Gọi về]`
+- src/components/PrestageDialog.tsx — CMDR-2b1 added escort participation stepper (`Hộ vệ tham chiến: [−] N [+] / max [Mặc định]`, projected escort count, hidden without escort) on phone and desktop
+- src/components/admin/CommanderFleetsAdminBlock.tsx — CMDR-2b1 added missing `helpMode`/`helpDeadlineDays`/`helpRetryDays` and `openRoad` (`on`/`everyDays`/`minReadyPct`/`minWinPct`/`help`) fields w/ live examples
+- src/i18n/vi.ts — CMDR-2b1 added Vietnamese strings for `cmdr_help` inbox card, base mission commander row/loans, prestage escort stepper, and admin `help*`/`openRoad*`
+- src/i18n/en.ts — CMDR-2b1 added matching English strings for all new CMDR-2b1 keys
+- src/components/__tests__/cmdr2b1.test.tsx — NEW CMDR-2b1 5 tests (inbox card choices & amount, extra card used/max, base mission `cmdrPick` manual+auto, `[Gọi về]` calls `recallLoan`, admin `help*`/`openRoad*` save)
 
 

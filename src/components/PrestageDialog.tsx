@@ -13,6 +13,7 @@ import {
   getEnemyIntelLevel,
   type EnemyIntelPilotSlice,
 } from '../engine/enemyFaction';
+import { getCommanderPickOptions } from '../engine/fleets';
 import { getForceCommitView } from '../engine/forceCommit';
 import { sanitizeGearRecoveryConfig } from '../engine/gearRecovery';
 import { getBattleActingNationBuffs } from '../engine/nationBuffs';
@@ -76,6 +77,7 @@ export interface PrestageDialogProps {
   onConfirm: () => void;
   onCancel?: () => void;
   onToggleSpareGear?: (use: boolean) => void;
+  onChangeCmdrPick?: (cmdrPick: number | undefined) => void;
   pilot?: EnemyIntelPilotSlice | null;
 }
 
@@ -109,12 +111,14 @@ export function PrestageDialog({
   onConfirm,
   onCancel,
   onToggleSpareGear,
+  onChangeCmdrPick,
   pilot: pilotProp,
 }: PrestageDialogProps) {
   const storePilot = useGameStore((s) => s.pilot);
   const storeSetPrestageUseSpareGear = useGameStore(
     (s) => s.setPrestageUseSpareGear
   );
+  const storeSetPrestageCmdrPick = useGameStore((s) => s.setPrestageCmdrPick);
   const pilot = pilotProp !== undefined ? pilotProp : storePilot;
   const layoutMode = useBattleLayoutMode();
   const isPhonePortrait = layoutMode === 'phone-portrait';
@@ -1007,6 +1011,112 @@ export function PrestageDialog({
     pilot && 'baseStates' in pilot && pilot.baseStates
       ? (pilot as PilotAccount)
       : null;
+  const escortStepperInfo = useMemo(() => {
+    if (!pilotWithBases?.fleets || autoLoopActive) return null;
+    const inBattleFleetIds = new Set(
+      battle.units
+        .filter((u) => u.side === 'ally' && u.forceGroup === 'fleet' && u.fleetId)
+        .map((u) => u.fleetId as string)
+    );
+    const projectedPilot: PilotAccount = {
+      ...pilotWithBases,
+      fleets: {
+        ...pilotWithBases.fleets,
+        ally: pilotWithBases.fleets.ally.map((f) =>
+          inBattleFleetIds.has(f.id) &&
+          f.status === 'in_battle' &&
+          f.preBattleStatus
+            ? { ...f, status: f.preBattleStatus }
+            : f
+        ),
+      },
+    };
+    const pickOpts = getCommanderPickOptions(
+      projectedPilot,
+      battle.sectorId,
+      adminConfig
+    );
+    if (pickOpts.escort <= 0) return null;
+    const escortFleetIds = new Set(
+      projectedPilot.fleets!.ally
+        .filter((f) => f.status === 'escort')
+        .map((f) => f.id)
+    );
+    const activeEscortCount = battle.units.filter(
+      (u) =>
+        u.side === 'ally' &&
+        u.forceGroup === 'fleet' &&
+        u.fleetId !== undefined &&
+        escortFleetIds.has(u.fleetId)
+    ).length;
+    return {
+      max: pickOpts.escort,
+      posted: pickOpts.posted,
+      current: Math.max(0, Math.min(pickOpts.escort, activeEscortCount)),
+    };
+  }, [pilotWithBases, autoLoopActive, battle.units, battle.sectorId, adminConfig]);
+  const handleChangeCmdrPick = (nextPick: number | undefined) => {
+    if (onChangeCmdrPick) {
+      onChangeCmdrPick(nextPick);
+    } else {
+      storeSetPrestageCmdrPick(nextPick);
+    }
+  };
+  const prestageEscortLine = escortStepperInfo ? (
+    <div
+      data-testid="prestage-escort-line"
+      className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-800/70 text-xs min-w-0"
+    >
+      <span className="text-slate-200 font-medium break-words">
+        {t('prestage.escortJoinLabel')}
+      </span>
+      <div className="inline-flex flex-wrap items-center gap-1.5 min-w-0">
+        <button
+          type="button"
+          data-testid="prestage-escort-dec"
+          aria-label={t('prestage.escortJoinDec')}
+          disabled={escortStepperInfo.current <= 0}
+          onClick={() =>
+            handleChangeCmdrPick(
+              escortStepperInfo.posted + Math.max(0, escortStepperInfo.current - 1)
+            )
+          }
+          className="min-w-[44px] min-h-[44px] px-2.5 rounded border border-slate-600 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-slate-100 text-sm font-bold cursor-pointer"
+        >
+          −
+        </button>
+        <span
+          data-testid="prestage-escort-count"
+          className="min-w-[48px] text-center font-mono-nums text-xs font-bold text-slate-100"
+        >
+          {escortStepperInfo.current} / {escortStepperInfo.max}
+        </span>
+        <button
+          type="button"
+          data-testid="prestage-escort-inc"
+          aria-label={t('prestage.escortJoinInc')}
+          disabled={escortStepperInfo.current >= escortStepperInfo.max}
+          onClick={() =>
+            handleChangeCmdrPick(
+              escortStepperInfo.posted +
+                Math.min(escortStepperInfo.max, escortStepperInfo.current + 1)
+            )
+          }
+          className="min-w-[44px] min-h-[44px] px-2.5 rounded border border-slate-600 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-slate-100 text-sm font-bold cursor-pointer"
+        >
+          +
+        </button>
+        <button
+          type="button"
+          data-testid="prestage-escort-default"
+          onClick={() => handleChangeCmdrPick(undefined)}
+          className="min-h-[44px] px-2.5 rounded border border-sky-500/50 bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 text-xs font-semibold cursor-pointer shrink-0"
+        >
+          {t('prestage.escortJoinDefault')}
+        </button>
+      </div>
+    </div>
+  ) : null;
   const effectiveSizeOverride =
     battle.sizeOverride !== undefined && battle.sizeOverride !== null
       ? battle.sizeOverride
@@ -1194,6 +1304,7 @@ export function PrestageDialog({
           {forceCommitPanelBlock}
           {prestageBaseBuffsBlock}
           {prestageSpareGearLine}
+          {prestageEscortLine}
         </div>
 
         {/* Fixed tabs [Ally | Enemy] */}
@@ -1285,6 +1396,7 @@ export function PrestageDialog({
           {forceCommitPanelBlock}
           {prestageBaseBuffsBlock}
           {prestageSpareGearLine}
+          {prestageEscortLine}
         </div>
 
         {/* 2 columns Ta | Địch */}

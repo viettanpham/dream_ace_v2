@@ -215,6 +215,10 @@ import {
   settlePostBattleFleetLosses,
   type HireNationalGearResult,
 } from '../engine/fleets';
+import {
+  recallLoan as applyRecallCommanderLoan,
+  type CommanderLoanActionResult,
+} from '../engine/fleetSupport';
 import { sanitizeTravelConfig } from '../engine/travel';
 import {
   ensureStartingFleetAdmirals,
@@ -625,6 +629,7 @@ import type {
   ItemInstance,
   ItemRarity,
   Language,
+  CommanderLoanPurpose,
   LaunchBattleOptions,
   MapPackDefinition,
   MechClassId,
@@ -1301,7 +1306,15 @@ interface GameStoreState {
   // Battle actions
   startBattle: (sectorId?: string, opts?: LaunchBattleOptions) => void;
   reloadBattle: (sectorId?: string, opts?: LaunchBattleOptions) => void;
-  startAutoRun: (missionRef: AutoMissionRef) => StartAutoRunResult;
+  startAutoRun: (
+    missionRef: AutoMissionRef,
+    opts?: { cmdrPick?: number }
+  ) => StartAutoRunResult;
+  recallCmdrLoan: (
+    fleetId: string,
+    sectorId: string,
+    purpose?: CommanderLoanPurpose
+  ) => CommanderLoanActionResult;
   setAutoOrder: (
     sectorId: string,
     kind: 'patrol' | 'pirate',
@@ -1311,6 +1324,7 @@ interface GameStoreState {
   joinAutoRun: (runId: string) => boolean;
   confirmPrestage: () => void;
   setPrestageUseSpareGear: (use: boolean) => void;
+  setPrestageCmdrPick: (cmdrPick: number | undefined) => void;
   cancelPrestage: () => void;
   selectTarget: (unitId: string) => void;
   selectAllyTarget: (unitId: string) => void;
@@ -7968,13 +7982,35 @@ export const useGameStore = create<GameStoreState>()(
         launchBattleForSector(get(), set, sectorId, opts);
       },
 
-      startAutoRun: (missionRef) => {
+      startAutoRun: (missionRef, opts) => {
         const state = get();
         const res = startAutoMissionRun(
           state.pilot,
           missionRef,
           state.adminConfig,
-          Math.random
+          Math.random,
+          opts?.cmdrPick !== undefined
+            ? { cmdrPick: opts.cmdrPick }
+            : undefined
+        );
+        if (res.ok && res.pilot !== state.pilot) {
+          set({ pilot: res.pilot, hasSaveData: true });
+        }
+        return res;
+      },
+
+      recallCmdrLoan: (fleetId, sectorId, purpose) => {
+        const state = get();
+        const currentDay = Math.max(
+          0,
+          Math.floor(state.pilot.worldClock?.worldDay ?? 0)
+        );
+        const res = applyRecallCommanderLoan(
+          state.pilot,
+          fleetId,
+          sectorId,
+          purpose,
+          { currentDay, adminConfig: state.adminConfig }
         );
         if (res.ok && res.pilot !== state.pilot) {
           set({ pilot: res.pilot, hasSaveData: true });
@@ -8135,6 +8171,50 @@ export const useGameStore = create<GameStoreState>()(
         const nextBattle = togglePrestageSpareGear(battle, use);
         if (nextBattle === battle) return;
         set({ battle: nextBattle });
+      },
+
+      setPrestageCmdrPick: (cmdrPick) => {
+        const state = get();
+        const { battle } = state;
+        if (!battle || !battle.prestage?.active || battle.summary) return;
+        let restoredPilot = battle.forceRef
+          ? releaseBaseGear(state.pilot, battle.forceRef)
+          : state.pilot;
+        const prevFleetIds = Array.from(
+          new Set(
+            battle.units
+              .map((u) => (u.forceGroup === 'fleet' ? u.fleetId : undefined))
+              .filter((id): id is string => Boolean(id))
+          )
+        );
+        if (prevFleetIds.length > 0) {
+          restoredPilot = settlePostBattleFleetLosses(
+            restoredPilot,
+            [],
+            Math.max(0, Math.floor(state.pilot.worldClock?.worldDay ?? 0)),
+            state.adminConfig,
+            prevFleetIds,
+            battle.sectorId
+          ).pilot;
+        }
+        const safePick =
+          typeof cmdrPick === 'number' && Number.isFinite(cmdrPick)
+            ? Math.max(0, Math.floor(cmdrPick))
+            : undefined;
+        launchBattleForSector(
+          { ...state, pilot: restoredPilot, battle: null },
+          set,
+          battle.sectorId,
+          {
+            kind: battle.kind,
+            sourceId: battle.sourceId ?? null,
+            ...(battle.sizeOverride !== undefined &&
+            battle.sizeOverride !== null
+              ? { sizeOverride: battle.sizeOverride }
+              : {}),
+            cmdrPick: safePick,
+          }
+        );
       },
 
       cancelPrestage: () => {
