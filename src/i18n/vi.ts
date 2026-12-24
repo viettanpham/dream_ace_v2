@@ -2345,7 +2345,10 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
     'Ví dụ: Bật -> {hpLoss} · {buff}; Tắt -> bay ngẫu nhiên giữa thẻ.',
   'admin.cardPopupFlightDirLabel': 'Hướng bay của chữ',
   'admin.cardPopupFlightDirOut': 'Từ giữa bay ra',
-  'admin.cardPopupFlightDirOutHint': 'Chữ phát ra từ con tàu rồi bay tới vùng của nó',
+  'admin.cardPopupFlightDirOutHint':
+    'Chữ phát ra từ con tàu rồi bay tới vùng của nó; chữ buff/debuff bay lên gần mép trên thẻ',
+  'fx.reduceFlashLabel': 'Giảm chớp sáng',
+  'fx.reduceFlashHint': 'Giảm chớp mạnh, quầng sáng dày và khói trên radar khi giao tranh.',
   'admin.cardPopupFlightDirIn': 'Từ mép bay vào',
   'admin.cardPopupFlightDirInHint': 'Chữ bay từ mép card vào vùng của nó, như trước',
   'admin.cardPopupFlightDirOutExample':

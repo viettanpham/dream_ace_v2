@@ -2134,3 +2134,10 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/components/__tests__/radarUi1.test.tsx — NEW RADAR-UI-1 5 tests (liquid fill heights/opacity, outline stops 100/50/25/5, large buff/debuff dots, acting brackets & 1.2x/1.5x scale, small rings preserved)
 - src/components/__tests__/radarMediumF2b2b.test.tsx — RADAR-UI-1 updated medium assertion from 40 HP/shield rings to 40 liquid fills
 - src/components/__tests__/radarLargeF2b2c.test.tsx — RADAR-UI-1 updated large assertions for 1px HP-blended outline, 0.65 shield liquid overlay, 1.5x scale & white acting brackets
+- src/utils/reduceFlashPref.ts — NEW RADAR-FX-1 local preference hook `dreamAce.reduceFlash.v1` (default ON <= 640px, OFF > 640px)
+- src/components/EffectsSettingsPanel.tsx — RADAR-FX-1 added `battle-toggle-reduce-flash` switch (`min-h-[44px]`) and one-line hint
+- src/components/BattleVfxOverlay.tsx — RADAR-FX-1 calmer radar effects when `reduceFlash` is ON (thin red hit/crit ring + `!`, no hit fill/yellow square/smoke/glow, thin green buff lines to ALL receivers, thin status rings); OFF preserves existing look
+- src/utils/cardPopupQueue.ts — RADAR-FX-1 when `lanesEnabled` and `flightDir === 'out'`, buff/debuff popups (incl. long labels) spawn near center and rise strictly inside the top third
+- src/i18n/vi.ts — RADAR-FX-1 added `fx.reduceFlashLabel`/`fx.reduceFlashHint` and updated `admin.cardPopupFlightDirOutHint`
+- src/i18n/en.ts — RADAR-FX-1 added `fx.reduceFlashLabel`/`fx.reduceFlashHint` and updated `admin.cardPopupFlightDirOutHint`
+- src/components/__tests__/radarFx1.test.tsx — NEW RADAR-FX-1 6 tests (default pref by width, >=44px switch, calm attack/crit, all-receiver buff lines, off parity, rising buff popup on 120px card)

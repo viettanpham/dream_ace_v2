@@ -2342,7 +2342,10 @@ export const EN_TRANSLATIONS = {
     'Example: On -> {hpLoss} · {buff}; Off -> random center zone.',
   'admin.cardPopupFlightDirLabel': 'Text flight direction',
   'admin.cardPopupFlightDirOut': 'From center out',
-  'admin.cardPopupFlightDirOutHint': 'Text spawns from the ship and flies out to its zone',
+  'admin.cardPopupFlightDirOutHint':
+    'Text spawns from the ship and flies out to its zone; buff/debuff text rises near the top edge',
+  'fx.reduceFlashLabel': 'Reduce flashing',
+  'fx.reduceFlashHint': 'Softens bright flashes, thick glows, and smoke on radar during combat.',
   'admin.cardPopupFlightDirIn': 'From edge in',
   'admin.cardPopupFlightDirInHint': 'Text flies from the card edge into its zone, as before',
   'admin.cardPopupFlightDirOutExample':
