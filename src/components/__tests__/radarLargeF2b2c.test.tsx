@@ -193,18 +193,26 @@ describe('TASK F2b-2c — Radar LARGE class (21-50 per side): blips + lane summa
       container!.querySelector('[data-testid="radar-blip-ally_2"]')?.getAttribute('data-hp-band')
     ).toBe('red');
 
-    // 2px blue shield outline when shield > 0, dark when 0
+    // 1px HP-blended outline + liquid fill inside team shape
     const shieldShape = container!.querySelector('[data-testid="radar-blip-shape-player_0"]');
-    expect(shieldShape?.getAttribute('stroke')).toBe('#38bdf8');
-    expect(shieldShape?.getAttribute('stroke-width')).toBe('2');
+    expect(shieldShape?.getAttribute('stroke-width')).toBe('1');
+    expect(shieldShape?.getAttribute('fill')).toBe('#000000');
+    const shieldLiquid = container!.querySelector('[data-testid="radar-liquid-shield-player_0"]');
+    expect(Number(shieldLiquid?.getAttribute('fill-opacity'))).toBeCloseTo(0.65, 2);
     const noShieldShape = container!.querySelector('[data-testid="radar-blip-shape-ally_3"]');
-    expect(noShieldShape?.getAttribute('stroke')).toBe('#0f172a');
+    expect(noShieldShape?.getAttribute('stroke-width')).toBe('1');
 
-    // 2px orange actor outline (static when reduced motion), white dashed selected ring, red target brackets
-    const actorRing = container!.querySelector('[data-testid="radar-blip-actor-ring-ally_1"]');
-    expect(actorRing?.getAttribute('stroke')).toBe('#f97316');
-    expect(actorRing?.getAttribute('stroke-width')).toBe('2');
-    expect(actorRing?.getAttribute('data-reduced-motion')).toBe('true');
+    // Acting unit: 1.5x scale + 4 white corner brackets (no orange actor ring)
+    expect(container!.querySelector('[data-testid="radar-blip-actor-ring-ally_1"]')).toBeNull();
+    expect(
+      container!.querySelector('[data-testid="radar-blip-scale-ally_1"]')?.getAttribute('data-scale')
+    ).toBe('1.5');
+    expect(
+      container!.querySelector('[data-testid="radar-acting-brackets-ally_1"]')?.getAttribute('stroke')
+    ).toBe('#ffffff');
+    expect(
+      container!.querySelector('[data-testid="radar-blip-ally_1"]')?.getAttribute('data-reduced-motion')
+    ).toBe('true');
 
     const selectedRing = container!.querySelector('[data-testid="radar-blip-selected-ring-ally_2"]');
     expect(selectedRing?.getAttribute('stroke')).toBe('#ffffff');

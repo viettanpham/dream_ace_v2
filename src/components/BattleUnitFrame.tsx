@@ -110,6 +110,7 @@ function formatPct(value: number): string {
 
 export const FRAME_POPUP_REF_WIDTH_PX = 180;
 export const FRAME_POPUP_FALLBACK_WIDTH_PX = 160;
+export const FRAME_POPUP_FALLBACK_HEIGHT_PX = 52;
 
 export function computeFramePopupMetrics(
   frameWidthPx: number,
@@ -331,29 +332,41 @@ export const BattleUnitFrame = memo(function BattleUnitFrame({
 
   const frameRef = useRef<HTMLDivElement | null>(null);
   const [measuredFrameWidth, setMeasuredFrameWidth] = useState<number>(0);
+  const [measuredFrameHeight, setMeasuredFrameHeight] = useState<number>(0);
 
   useEffect(() => {
     const el = frameRef.current;
     if (!el) return;
-    const readWidth = () => {
-      const w = el.clientWidth || el.getBoundingClientRect().width;
+    const readSize = () => {
+      const rect = el.getBoundingClientRect();
+      const w = el.clientWidth || rect.width;
+      const h = el.clientHeight || rect.height;
       if (Number.isFinite(w) && w > 0) {
         setMeasuredFrameWidth((prev) =>
           Math.abs(prev - w) >= 0.5 ? w : prev
         );
       }
+      if (Number.isFinite(h) && h > 0) {
+        setMeasuredFrameHeight((prev) =>
+          Math.abs(prev - h) >= 0.5 ? h : prev
+        );
+      }
     };
-    readWidth();
+    readSize();
     if (typeof ResizeObserver === 'undefined') return;
     const ro = new ResizeObserver((entries) => {
       const entry = entries[0];
-      const w =
-        entry?.contentRect?.width ||
-        el.clientWidth ||
-        el.getBoundingClientRect().width;
+      const rect = el.getBoundingClientRect();
+      const w = entry?.contentRect?.width || el.clientWidth || rect.width;
+      const h = entry?.contentRect?.height || el.clientHeight || rect.height;
       if (Number.isFinite(w) && w > 0) {
         setMeasuredFrameWidth((prev) =>
           Math.abs(prev - w) >= 0.5 ? w : prev
+        );
+      }
+      if (Number.isFinite(h) && h > 0) {
+        setMeasuredFrameHeight((prev) =>
+          Math.abs(prev - h) >= 0.5 ? h : prev
         );
       }
     });
@@ -620,8 +633,16 @@ export const BattleUnitFrame = memo(function BattleUnitFrame({
     )
   );
   const nudgeIconPx = Math.max(1, Math.round(nudgeMetrics.fontPx));
-  // Keep floating text above Line 3 status badges (SP + ▲n / ▼n) when Line 3 is visible
+  // Keep floating text anchored at HP bars (above Line 3 status badges when visible)
   const popupBottomClass = showLine3 ? 'bottom-4' : 'bottom-0.5';
+  const effectiveFrameHeight =
+    measuredFrameHeight > 0
+      ? measuredFrameHeight
+      : isGuardian
+        ? 96
+        : FRAME_POPUP_FALLBACK_HEIGHT_PX;
+  // Rise from the HP bars to clearly above the top edge (at least one full frame height above top)
+  const floatRisePx = Math.max(84, Math.round(effectiveFrameHeight * 1.55));
   const floatMaxWidthStyle =
     measuredFrameWidth > 0
       ? `${floatMetrics.maxWidthPx}px`
@@ -694,7 +715,13 @@ export const BattleUnitFrame = memo(function BattleUnitFrame({
       style={frameStyle}
       className={`relative w-full min-w-0 ${
         isGuardian ? 'row-span-2 min-h-[96px] h-full' : 'min-h-[44px]'
-      } overflow-hidden rounded-md border px-1.5 py-1 flex flex-col justify-between gap-0.5 select-none transition-colors ${borderClass} ${
+      } ${
+        fxMode === 'float'
+          ? newestTextItem
+            ? 'overflow-visible z-30'
+            : 'overflow-visible'
+          : 'overflow-hidden'
+      } rounded-md border px-1.5 py-1 flex flex-col justify-between gap-0.5 select-none transition-colors ${borderClass} ${
         isClickable ? 'cursor-pointer' : ''
       } ${!alive ? 'opacity-40' : isStealthed ? 'border-dashed opacity-75' : frontBlocked ? 'opacity-65' : ''}`}
     >
@@ -757,6 +784,7 @@ export const BattleUnitFrame = memo(function BattleUnitFrame({
           data-frame-width-px={floatMetrics.frameWidthPx}
           data-popup-font-px={floatFontPx}
           data-popup-max-width-px={floatMetrics.maxWidthPx}
+          data-popup-rise-px={floatRisePx}
           aria-hidden="true"
           style={
             {
@@ -765,10 +793,11 @@ export const BattleUnitFrame = memo(function BattleUnitFrame({
               transformOrigin: 'center bottom',
               '--frame-pop-start-scale': String(floatMetrics.startScale),
               '--frame-pop-end-scale': String(floatMetrics.endScale),
+              '--frame-pop-rise-px': `${floatRisePx}px`,
               animationDuration: `${floatDurationMs}ms`,
             } as CSSProperties
           }
-          className={`pointer-events-none absolute ${popupBottomClass} left-1/2 z-30 inline-flex items-center gap-0.5 max-w-full whitespace-nowrap overflow-hidden font-display font-bold leading-none drop-shadow-[0_1px_3px_rgba(0,0,0,0.98)] ${getCardPopupColorClass(
+          className={`pointer-events-none absolute ${popupBottomClass} left-1/2 z-40 inline-flex items-center gap-0.5 max-w-full whitespace-nowrap overflow-hidden font-display font-bold leading-none drop-shadow-[0_1px_3px_rgba(0,0,0,0.98)] ${getCardPopupColorClass(
             newestTextItem.popup
           )} ${
             resolvedReducedMotion

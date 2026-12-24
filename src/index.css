@@ -528,19 +528,19 @@
 @keyframes frame-fx-float {
   0% {
     opacity: 0;
-    transform: translate3d(-50%, 4px, 0) scale(var(--frame-pop-start-scale, 1));
+    transform: translate3d(-50%, 0px, 0) scale(var(--frame-pop-start-scale, 1));
   }
-  20% {
+  16% {
     opacity: 1;
-    transform: translate3d(-50%, 0px, 0) scale(var(--frame-pop-end-scale, 1.1));
+    transform: translate3d(-50%, calc(var(--frame-pop-rise-px, 96px) * -0.22), 0) scale(var(--frame-pop-end-scale, 1.1));
   }
-  76% {
+  70% {
     opacity: 1;
-    transform: translate3d(-50%, -3px, 0) scale(var(--frame-pop-end-scale, 1.1));
+    transform: translate3d(-50%, calc(var(--frame-pop-rise-px, 96px) * -0.78), 0) scale(var(--frame-pop-end-scale, 1.1));
   }
   100% {
     opacity: 0;
-    transform: translate3d(-50%, -4px, 0) scale(var(--frame-pop-start-scale, 1));
+    transform: translate3d(-50%, calc(var(--frame-pop-rise-px, 96px) * -1), 0) scale(var(--frame-pop-start-scale, 1));
   }
 }
 

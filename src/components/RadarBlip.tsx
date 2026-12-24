@@ -1,6 +1,7 @@
 import { memo } from 'react';
 import { useI18n } from '../i18n';
 import type { CapitalGuardianOverlordModeId } from '../types/game';
+import { computeLiquidFillMetrics } from '../utils/battleDisplay';
 import { getGuardianModeAccentColor } from '../utils/guardianDisplay';
 import {
   getDiamondPoints,
@@ -29,6 +30,8 @@ export interface RadarBlipProps {
   isActor: boolean;
   isSelected: boolean;
   isTargeted: boolean;
+  hasBuff?: boolean;
+  hasDebuff?: boolean;
   reducedMotion: boolean;
   shieldLabel: string;
   nameTagWidth: number;
@@ -66,6 +69,8 @@ export const RadarBlip = memo(function RadarBlip({
   isActor,
   isSelected,
   isTargeted,
+  hasBuff = false,
+  hasDebuff = false,
   reducedMotion,
   shieldLabel,
   nameTagWidth,
@@ -101,12 +106,17 @@ export const RadarBlip = memo(function RadarBlip({
   }
 
   const { fill, band } = getHpBandColor(hp, maxHp);
+  const liquid = computeLiquidFillMetrics(hp, maxHp, shield, maxShield, radius);
+  const safeClipId = `radar-blip-clip-${id.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
   const hasShield = shield > 0;
-  const strokeColor = hasShield ? '#38bdf8' : '#0f172a';
-  const strokeWidth = hasShield ? 2 : 1.1;
   const hitSize = Math.max(24, radius * 2 + 6);
   const bracketOuter = radius + 4.5;
   const bracketArm = Math.max(3, Math.round(radius * 0.4));
+  const actorBracketOuter = Number((radius + 2.2).toFixed(1));
+  const actorBracketArm = Math.max(2.6, Number((radius * 0.42).toFixed(1)));
+  const actorScale = isActor ? 1.5 : 1;
+  const dotR = Math.max(1.8, Math.min(3, Number((radius * 0.28).toFixed(1))));
+  const dotDiameter = Number((dotR * 2).toFixed(1));
   const modeAccent = getGuardianModeAccentColor(guardianMode);
   const guardianRingColor =
     modeAccent ?? (side === 'ally' ? '#38bdf8' : '#f97316');
@@ -121,6 +131,7 @@ export const RadarBlip = memo(function RadarBlip({
       data-hp-band={band}
       data-has-shield={hasShield ? 'true' : 'false'}
       data-acting={isActor ? 'true' : 'false'}
+      data-reduced-motion={reducedMotion ? 'true' : 'false'}
       data-selected={isSelected ? 'true' : 'false'}
       data-targeted={isTargeted ? 'true' : 'false'}
       transform={`translate(${x}, ${y})`}
@@ -152,20 +163,6 @@ export const RadarBlip = memo(function RadarBlip({
         fill="transparent"
       />
 
-      {isActor && (
-        <circle
-          data-testid={`radar-blip-actor-ring-${id}`}
-          data-reduced-motion={reducedMotion ? 'true' : 'false'}
-          cx="0"
-          cy="0"
-          r={radius + 2.5}
-          fill="none"
-          stroke="#f97316"
-          strokeWidth="2"
-          className={reducedMotion ? undefined : 'animate-pulse'}
-        />
-      )}
-
       {isSelected && (
         <circle
           data-testid={`radar-blip-selected-ring-${id}`}
@@ -193,69 +190,180 @@ export const RadarBlip = memo(function RadarBlip({
         />
       )}
 
-      {shape === 'player-hex' && (
-        <polygon
-          data-testid={`radar-blip-shape-${id}`}
-          points={getPolygonPoints(6, radius, -90)}
-          fill={fill}
-          stroke={strokeColor}
-          strokeWidth={strokeWidth}
-          strokeLinejoin="round"
-        />
-      )}
-      {shape === 'ally-circle' && (
-        <circle
-          data-testid={`radar-blip-shape-${id}`}
-          cx="0"
-          cy="0"
-          r={radius}
-          fill={fill}
-          stroke={strokeColor}
-          strokeWidth={strokeWidth}
-        />
-      )}
-      {shape === 'enemy-diamond' && (
-        <polygon
-          data-testid={`radar-blip-shape-${id}`}
-          points={getDiamondPoints(radius)}
-          fill={fill}
-          stroke={strokeColor}
-          strokeWidth={strokeWidth}
-          strokeLinejoin="miter"
-        />
-      )}
-      {shape === 'boss-fortress' && (
-        <polygon
-          data-testid={`radar-blip-shape-${id}`}
-          points={getFortressPoints(radius)}
-          fill={fill}
-          stroke={strokeColor}
-          strokeWidth={strokeWidth}
-          strokeLinejoin="miter"
-        />
-      )}
-      {shape === 'guardian' && (
-        <g data-testid={`radar-blip-shape-${id}`}>
-          <circle
-            data-testid={`radar-guardian-double-ring-outer-${id}`}
-            cx="0"
-            cy="0"
-            r={radius + 2.5}
-            fill="none"
-            stroke={guardianRingColor}
-            strokeWidth="1.8"
+      {/* Acting unit scales marker + dots together (1.5x in large) and adds 4 white corner brackets */}
+      <g
+        data-testid={`radar-blip-scale-${id}`}
+        data-scale={String(actorScale)}
+        transform={isActor ? 'scale(1.5)' : undefined}
+      >
+        {shape !== 'guardian' && (
+          <defs>
+            <clipPath id={safeClipId}>
+              {shape === 'player-hex' && (
+                <polygon points={getPolygonPoints(6, liquid.fillRadius, -90)} />
+              )}
+              {shape === 'ally-circle' && (
+                <circle cx="0" cy="0" r={liquid.fillRadius} />
+              )}
+              {shape === 'enemy-diamond' && (
+                <polygon points={getDiamondPoints(liquid.fillRadius)} />
+              )}
+              {shape === 'boss-fortress' && (
+                <polygon points={getFortressPoints(liquid.fillRadius)} />
+              )}
+            </clipPath>
+          </defs>
+        )}
+
+        {shape === 'player-hex' && (
+          <polygon
+            data-testid={`radar-blip-shape-${id}`}
+            points={getPolygonPoints(6, radius, -90)}
+            fill="#000000"
+            stroke={liquid.outlineColor}
+            strokeWidth="1"
+            strokeLinejoin="round"
           />
+        )}
+        {shape === 'ally-circle' && (
           <circle
-            data-testid={`radar-guardian-double-ring-inner-${id}`}
+            data-testid={`radar-blip-shape-${id}`}
             cx="0"
             cy="0"
             r={radius}
-            fill={fill}
-            stroke={guardianRingColor}
-            strokeWidth="2.2"
+            fill="#000000"
+            stroke={liquid.outlineColor}
+            strokeWidth="1"
           />
-        </g>
-      )}
+        )}
+        {shape === 'enemy-diamond' && (
+          <polygon
+            data-testid={`radar-blip-shape-${id}`}
+            points={getDiamondPoints(radius)}
+            fill="#000000"
+            stroke={liquid.outlineColor}
+            strokeWidth="1"
+            strokeLinejoin="miter"
+          />
+        )}
+        {shape === 'boss-fortress' && (
+          <polygon
+            data-testid={`radar-blip-shape-${id}`}
+            points={getFortressPoints(radius)}
+            fill="#000000"
+            stroke={liquid.outlineColor}
+            strokeWidth="1"
+            strokeLinejoin="miter"
+          />
+        )}
+
+        {/* Liquid fill inside non-guardian team shape with thin dark gap from 1px outline */}
+        {shape !== 'guardian' && (
+          <g
+            data-testid={`radar-liquid-${id}`}
+            clipPath={`url(#${safeClipId})`}
+            pointerEvents="none"
+          >
+            <rect
+              data-testid={`radar-liquid-bg-${id}`}
+              x={-liquid.fillRadius}
+              y={-liquid.fillRadius}
+              width={liquid.fillRadius * 2}
+              height={liquid.fillRadius * 2}
+              fill="#000000"
+            />
+            <rect
+              data-testid={`radar-liquid-hp-${id}`}
+              data-hp-ratio={liquid.hpRatio.toFixed(4)}
+              x={-liquid.fillRadius}
+              y={liquid.hpY}
+              width={liquid.fillRadius * 2}
+              height={liquid.hpHeight}
+              fill="#22c55e"
+            />
+            <rect
+              data-testid={`radar-liquid-shield-${id}`}
+              data-shield-ratio={liquid.shieldRatio.toFixed(4)}
+              x={-liquid.fillRadius}
+              y={liquid.shieldY}
+              width={liquid.fillRadius * 2}
+              height={liquid.shieldHeight}
+              fill="#38bdf8"
+              fillOpacity={0.65}
+            />
+          </g>
+        )}
+
+        {shape === 'guardian' && (
+          <g data-testid={`radar-blip-shape-${id}`}>
+            <circle
+              data-testid={`radar-guardian-double-ring-outer-${id}`}
+              cx="0"
+              cy="0"
+              r={radius + 2.5}
+              fill="none"
+              stroke={guardianRingColor}
+              strokeWidth="1.8"
+            />
+            <circle
+              data-testid={`radar-guardian-double-ring-inner-${id}`}
+              cx="0"
+              cy="0"
+              r={radius}
+              fill={fill}
+              stroke={guardianRingColor}
+              strokeWidth="2.2"
+            />
+          </g>
+        )}
+
+        {/* Large buff / debuff dots (green top, red lower right, no numbers) */}
+        {(hasBuff || hasDebuff) && (
+          <g data-testid={`radar-status-dots-${id}`}>
+            {hasBuff && (
+              <circle
+                data-testid={`radar-buff-dot-${id}`}
+                data-dot-kind="buff"
+                data-dot-size={dotDiameter}
+                cx={Number((radius * 0.52).toFixed(1))}
+                cy={Number((-radius * 0.85).toFixed(1))}
+                r={dotR}
+                fill="#22c55e"
+                stroke="#052e16"
+                strokeWidth="0.7"
+              />
+            )}
+            {hasDebuff && (
+              <circle
+                data-testid={`radar-debuff-dot-${id}`}
+                data-dot-kind="debuff"
+                data-dot-size={dotDiameter}
+                cx={Number((radius * 0.86).toFixed(1))}
+                cy={Number((-radius * 0.42).toFixed(1))}
+                r={dotR}
+                fill="#ef4444"
+                stroke="#450a0a"
+                strokeWidth="0.7"
+              />
+            )}
+          </g>
+        )}
+
+        {/* Four white corner brackets for acting unit */}
+        {isActor && (
+          <path
+            data-testid={`radar-acting-brackets-${id}`}
+            d={`M ${-actorBracketOuter} ${-actorBracketOuter + actorBracketArm} V ${-actorBracketOuter} H ${-actorBracketOuter + actorBracketArm}
+                M ${actorBracketOuter - actorBracketArm} ${-actorBracketOuter} H ${actorBracketOuter} V ${-actorBracketOuter + actorBracketArm}
+                M ${actorBracketOuter} ${actorBracketOuter - actorBracketArm} V ${actorBracketOuter} H ${actorBracketOuter - actorBracketArm}
+                M ${-actorBracketOuter + actorBracketArm} ${actorBracketOuter} H ${-actorBracketOuter} V ${actorBracketOuter - actorBracketArm}`}
+            fill="none"
+            stroke="#ffffff"
+            strokeWidth="1.4"
+            strokeLinecap="round"
+          />
+        )}
+      </g>
 
       {shape === 'guardian' ? (
         <g transform={`translate(0, ${radius + 4})`}>

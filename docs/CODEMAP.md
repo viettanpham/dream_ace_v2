@@ -2126,3 +2126,11 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/i18n/en.ts — CMDR-UI-1d added matching English strings for all new CMDR-UI-1d keys
 - src/components/__tests__/cmdrUi1d.test.tsx — NEW CMDR-UI-1d 6 tests (status frame kinds + capital link, edited count to preview, busy default `after`, step 2 createTaskForce args, refusal error display, Gọi về recall)
 - src/components/__tests__/cmdr2a1.test.tsx — CMDR-UI-1d updated test 3 to drive the new 2-step `CommandCmdrDispatch` calling `createTaskForce`
+- src/utils/battleDisplay.ts — RADAR-UI-1 added `computeLiquidHpOutlineColor()` (#22c55e->#facc15->#f97316->#ef4444 smooth blend) & `computeLiquidFillMetrics()` (fillRadius gap inset, bottom-up HP/shield rects)
+- src/components/BattleRadarView.tsx — RADAR-UI-1 medium non-guardian markers switch to clipped liquid fill + 1px HP-blended outline + 1.2x scale/white corner brackets with dots inside (small & guardian preserved); passes `hasBuff`/`hasDebuff` to `RadarBlip`
+- src/components/RadarBlip.tsx — RADAR-UI-1 large blips render clipped liquid fill (black bg, green HP, 65% blue shield) + 1px HP-blended outline, buff/debuff dots (green top, red lower right, no numbers), and 1.5x scaled white corner brackets replacing orange actor ring
+- src/components/BattleUnitFrame.tsx — RADAR-UI-1 measured frame height via `ResizeObserver`, switched `fxMode === 'float'` wrapper to `overflow-visible` (+ `z-30` while active), and bound `--frame-pop-rise-px` so float text rises above the top edge
+- src/index.css — RADAR-UI-1 updated `@keyframes frame-fx-float` to translate upward by `var(--frame-pop-rise-px, 96px)` while keeping scale vars and fade-out
+- src/components/__tests__/radarUi1.test.tsx — NEW RADAR-UI-1 5 tests (liquid fill heights/opacity, outline stops 100/50/25/5, large buff/debuff dots, acting brackets & 1.2x/1.5x scale, small rings preserved)
+- src/components/__tests__/radarMediumF2b2b.test.tsx — RADAR-UI-1 updated medium assertion from 40 HP/shield rings to 40 liquid fills
+- src/components/__tests__/radarLargeF2b2c.test.tsx — RADAR-UI-1 updated large assertions for 1px HP-blended outline, 0.65 shield liquid overlay, 1.5x scale & white acting brackets

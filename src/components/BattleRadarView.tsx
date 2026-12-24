@@ -46,6 +46,7 @@ import type {
 } from '../types/game';
 import {
   computeDefeatFadeDurationMs,
+  computeLiquidFillMetrics,
   computeRowExposure,
   computeSpeechBubbleAnchor,
   computeUnitRingArcs,
@@ -1002,8 +1003,26 @@ const RadarUnitMarker = memo(function RadarUnitMarker({
     visualRadius,
     isMedium ? { compactSplitOnly: true } : undefined
   );
-  const shapeRadius = ringResult.innerShapeRadius;
-  const ringOuterRadius = ringResult.outerRadius;
+  const useLiquidMarker = isMedium && shape !== 'guardian';
+  const shapeRadius = useLiquidMarker
+    ? Math.max(6, Number((visualRadius - 1.5).toFixed(1)))
+    : isMedium
+      ? Math.max(6, Number((visualRadius - 3).toFixed(1)))
+      : ringResult.innerShapeRadius;
+  const liquid = useLiquidMarker
+    ? computeLiquidFillMetrics(
+        unit.hp,
+        unit.derived.maxHp,
+        unit.shield,
+        unit.derived.maxShield,
+        shapeRadius
+      )
+    : null;
+  const safeMedClipId = `radar-med-clip-${unit.id.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+  const markerScale = isMedium && isActive && unit.alive ? 1.2 : 1;
+  const actorBracketOuter = Number((shapeRadius + 2.6).toFixed(1));
+  const actorBracketArm = Math.max(3, Number((shapeRadius * 0.42).toFixed(1)));
+  const ringOuterRadius = isMedium ? visualRadius : ringResult.outerRadius;
   const ringDiameter = Math.round(ringOuterRadius * 2);
   const cornerBadgeOffset = Number((ringOuterRadius * 0.72).toFixed(1));
 
@@ -1067,7 +1086,13 @@ const RadarUnitMarker = memo(function RadarUnitMarker({
       data-visual-radius={visualRadius}
       data-ring-radius={ringOuterRadius}
       data-ring-diameter={ringDiameter}
-      data-ring-mode={ringResult.hpOnlyMode ? 'hp-only' : 'split-ring'}
+      data-ring-mode={
+        useLiquidMarker
+          ? 'liquid'
+          : ringResult.hpOnlyMode
+            ? 'hp-only'
+            : 'split-ring'
+      }
       data-low-hp={ringResult.isLowHp ? 'true' : 'false'}
       data-acting={isActive ? 'true' : 'false'}
       data-targeted={isTargeted ? 'true' : 'false'}
@@ -1127,8 +1152,8 @@ const RadarUnitMarker = memo(function RadarUnitMarker({
       {/* Core visual body with dimmed/down opacity (static SVG — zero animated SVG transforms) */}
       <g opacity={markerOpacity}>
         <g>
-          {/* Acting Unit Ring (distinct gold-white halo around concentric rings) */}
-          {isActive && unit.alive && (
+          {/* Acting Unit Ring (small class only; medium uses white corner brackets + 1.2x scale) */}
+          {!isMedium && isActive && unit.alive && (
             <circle
               data-testid={`radar-acting-ring-${unit.id}`}
               cx="0"
@@ -1192,8 +1217,8 @@ const RadarUnitMarker = memo(function RadarUnitMarker({
               />
             )}
 
-          {/* Inner Disc Base + Thin Inner SP Ring (R >= 30 only; hidden in tier 2 & hpOnlyMode) */}
-          {unit.alive && !ringResult.hpOnlyMode && (
+          {/* Inner Disc Base + Thin Inner SP Ring (small class only; medium uses liquid fill) */}
+          {unit.alive && !isMedium && !ringResult.hpOnlyMode && (
             <circle
               cx="0"
               cy="0"
@@ -1201,7 +1226,7 @@ const RadarUnitMarker = memo(function RadarUnitMarker({
               fill="#070d17"
             />
           )}
-          {unit.alive && ringResult.spArc && (
+          {unit.alive && !isMedium && ringResult.spArc && (
             <g data-testid={`radar-ring-sp-group-${unit.id}`}>
               <circle
                 data-testid={`radar-ring-track-sp-${unit.id}`}
@@ -1234,8 +1259,8 @@ const RadarUnitMarker = memo(function RadarUnitMarker({
             </g>
           )}
 
-          {/* Split Ring (Left HP, Right Shield, bottom -> top) or HP-only fallback */}
-          {unit.alive && (
+          {/* Split Ring (Left HP, Right Shield, bottom -> top) or HP-only fallback (small class only) */}
+          {unit.alive && !isMedium && (
             <g data-testid={`radar-rings-${unit.id}`}>
               {ringResult.hpOnlyMode ? (
                 ringResult.arcs.map((arc) => (
@@ -1362,134 +1387,341 @@ const RadarUnitMarker = memo(function RadarUnitMarker({
             </g>
           )}
 
-          {/* Color-blind readable team shape + outline */}
-          {shape === 'player-hex' && (
-            <g>
-              <polygon
-                points={hexOuter}
-                fill={unit.alive ? '#0a1622' : '#0b1019'}
-                stroke={isActive ? '#fef08a' : teamHex}
-                strokeWidth={isActive ? '2.1' : unit.alive ? '1.8' : '1.2'}
-                strokeLinejoin="round"
-              />
-              {unit.alive && (
+          {/* Color-blind readable team shape + outline (medium scales 1.2x with dots & white corner brackets when acting) */}
+          <g
+            data-testid={`radar-marker-scale-${unit.id}`}
+            data-scale={String(markerScale)}
+            transform={markerScale !== 1 ? `scale(${markerScale})` : undefined}
+          >
+            {useLiquidMarker && liquid && (
+              <defs>
+                <clipPath id={safeMedClipId}>
+                  {shape === 'player-hex' && (
+                    <polygon
+                      points={getPolygonPoints(6, liquid.fillRadius, -90)}
+                    />
+                  )}
+                  {shape === 'ally-circle' && (
+                    <circle cx="0" cy="0" r={liquid.fillRadius} />
+                  )}
+                  {shape === 'enemy-diamond' && (
+                    <polygon points={getDiamondPoints(liquid.fillRadius)} />
+                  )}
+                  {shape === 'boss-fortress' && (
+                    <polygon points={getFortressPoints(liquid.fillRadius)} />
+                  )}
+                </clipPath>
+              </defs>
+            )}
+
+            {shape === 'player-hex' && (
+              <g>
                 <polygon
-                  points={hexInner}
-                  fill="none"
-                  stroke={teamHex}
-                  strokeOpacity="0.55"
-                  strokeWidth="0.9"
+                  data-testid={`radar-marker-shape-${unit.id}`}
+                  points={hexOuter}
+                  fill={
+                    useLiquidMarker
+                      ? '#000000'
+                      : unit.alive
+                        ? '#0a1622'
+                        : '#0b1019'
+                  }
+                  stroke={
+                    liquid
+                      ? liquid.outlineColor
+                      : isActive
+                        ? '#fef08a'
+                        : teamHex
+                  }
+                  strokeWidth={
+                    useLiquidMarker
+                      ? '1'
+                      : isActive
+                        ? '2.1'
+                        : unit.alive
+                          ? '1.8'
+                          : '1.2'
+                  }
                   strokeLinejoin="round"
                 />
-              )}
-            </g>
-          )}
+                {unit.alive && !useLiquidMarker && (
+                  <polygon
+                    points={hexInner}
+                    fill="none"
+                    stroke={teamHex}
+                    strokeOpacity="0.55"
+                    strokeWidth="0.9"
+                    strokeLinejoin="round"
+                  />
+                )}
+              </g>
+            )}
 
-          {shape === 'ally-circle' && (
-            <circle
-              cx="0"
-              cy="0"
-              r={shapeRadius}
-              fill={unit.alive ? '#0b1320' : '#0b1019'}
-              stroke={isActive ? '#fef08a' : teamHex}
-              strokeWidth={isActive ? '2' : unit.alive ? '1.6' : '1.2'}
-              strokeDasharray={isStealthed ? '3 2' : undefined}
-            />
-          )}
-
-          {shape === 'enemy-diamond' && (
-            <g>
-              <polygon
-                points={diamondOuter}
-                fill={unit.alive ? '#140b12' : '#0b1019'}
-                stroke={isActive ? '#fef08a' : teamHex}
-                strokeWidth={isActive ? '2' : unit.alive ? '1.7' : '1.2'}
+            {shape === 'ally-circle' && (
+              <circle
+                data-testid={`radar-marker-shape-${unit.id}`}
+                cx="0"
+                cy="0"
+                r={shapeRadius}
+                fill={
+                  useLiquidMarker
+                    ? '#000000'
+                    : unit.alive
+                      ? '#0b1320'
+                      : '#0b1019'
+                }
+                stroke={
+                  liquid
+                    ? liquid.outlineColor
+                    : isActive
+                      ? '#fef08a'
+                      : teamHex
+                }
+                strokeWidth={
+                  useLiquidMarker
+                    ? '1'
+                    : isActive
+                      ? '2'
+                      : unit.alive
+                        ? '1.6'
+                        : '1.2'
+                }
                 strokeDasharray={isStealthed ? '3 2' : undefined}
-                strokeLinejoin="miter"
               />
-              {unit.alive && (
-                <polygon
-                  points={diamondInner}
-                  fill="none"
-                  stroke={teamHex}
-                  strokeOpacity="0.45"
-                  strokeWidth="0.9"
-                  strokeDasharray="2 2"
-                />
-              )}
-            </g>
-          )}
+            )}
 
-          {shape === 'boss-fortress' && (
-            <g>
-              <polygon
-                points={fortressOuter}
-                fill={unit.alive ? '#170f0c' : '#0b1019'}
-                stroke={isActive ? '#fef08a' : teamHex}
-                strokeWidth={isActive ? '2.1' : unit.alive ? '1.9' : '1.2'}
-                strokeLinejoin="miter"
-              />
-              {unit.alive && (
+            {shape === 'enemy-diamond' && (
+              <g>
                 <polygon
-                  points={fortressInner}
-                  fill="none"
-                  stroke={teamHex}
-                  strokeOpacity="0.6"
-                  strokeWidth="1"
+                  data-testid={`radar-marker-shape-${unit.id}`}
+                  points={diamondOuter}
+                  fill={
+                    useLiquidMarker
+                      ? '#000000'
+                      : unit.alive
+                        ? '#140b12'
+                        : '#0b1019'
+                  }
+                  stroke={
+                    liquid
+                      ? liquid.outlineColor
+                      : isActive
+                        ? '#fef08a'
+                        : teamHex
+                  }
+                  strokeWidth={
+                    useLiquidMarker
+                      ? '1'
+                      : isActive
+                        ? '2'
+                        : unit.alive
+                          ? '1.7'
+                          : '1.2'
+                  }
+                  strokeDasharray={isStealthed ? '3 2' : undefined}
+                  strokeLinejoin="miter"
                 />
-              )}
-            </g>
-          )}
+                {unit.alive && !useLiquidMarker && (
+                  <polygon
+                    points={diamondInner}
+                    fill="none"
+                    stroke={teamHex}
+                    strokeOpacity="0.45"
+                    strokeWidth="0.9"
+                    strokeDasharray="2 2"
+                  />
+                )}
+              </g>
+            )}
 
-          {shape === 'guardian' && (
-            <g>
+            {shape === 'boss-fortress' && (
+              <g>
+                <polygon
+                  data-testid={`radar-marker-shape-${unit.id}`}
+                  points={fortressOuter}
+                  fill={
+                    useLiquidMarker
+                      ? '#000000'
+                      : unit.alive
+                        ? '#170f0c'
+                        : '#0b1019'
+                  }
+                  stroke={
+                    liquid
+                      ? liquid.outlineColor
+                      : isActive
+                        ? '#fef08a'
+                        : teamHex
+                  }
+                  strokeWidth={
+                    useLiquidMarker
+                      ? '1'
+                      : isActive
+                        ? '2.1'
+                        : unit.alive
+                          ? '1.9'
+                          : '1.2'
+                  }
+                  strokeLinejoin="miter"
+                />
+                {unit.alive && !useLiquidMarker && (
+                  <polygon
+                    points={fortressInner}
+                    fill="none"
+                    stroke={teamHex}
+                    strokeOpacity="0.6"
+                    strokeWidth="1"
+                  />
+                )}
+              </g>
+            )}
+
+            {/* Medium liquid fill: black empty, green HP rising, blue shield 65% overlaid from bottom */}
+            {useLiquidMarker && liquid && (
+              <g
+                data-testid={`radar-liquid-${unit.id}`}
+                clipPath={`url(#${safeMedClipId})`}
+                pointerEvents="none"
+              >
+                <rect
+                  data-testid={`radar-liquid-bg-${unit.id}`}
+                  x={-liquid.fillRadius}
+                  y={-liquid.fillRadius}
+                  width={liquid.fillRadius * 2}
+                  height={liquid.fillRadius * 2}
+                  fill="#000000"
+                />
+                <rect
+                  data-testid={`radar-liquid-hp-${unit.id}`}
+                  data-hp-ratio={liquid.hpRatio.toFixed(4)}
+                  x={-liquid.fillRadius}
+                  y={liquid.hpY}
+                  width={liquid.fillRadius * 2}
+                  height={liquid.hpHeight}
+                  fill="#22c55e"
+                />
+                <rect
+                  data-testid={`radar-liquid-shield-${unit.id}`}
+                  data-shield-ratio={liquid.shieldRatio.toFixed(4)}
+                  x={-liquid.fillRadius}
+                  y={liquid.shieldY}
+                  width={liquid.fillRadius * 2}
+                  height={liquid.shieldHeight}
+                  fill="#38bdf8"
+                  fillOpacity={0.65}
+                />
+              </g>
+            )}
+
+            {shape === 'guardian' && (
+              <g>
+                <circle
+                  data-testid={`radar-guardian-double-ring-outer-${unit.id}`}
+                  cx="0"
+                  cy="0"
+                  r={shapeRadius + 2.5}
+                  fill="none"
+                  stroke={guardianModeAccent ?? teamHex}
+                  strokeWidth="2"
+                />
+                <circle
+                  data-testid={`radar-guardian-double-ring-inner-${unit.id}`}
+                  cx="0"
+                  cy="0"
+                  r={Math.max(4, shapeRadius - 1.2)}
+                  fill={unit.alive ? '#0a1622' : '#0b1019'}
+                  stroke={
+                    !isMedium && isActive
+                      ? '#fef08a'
+                      : (guardianModeAccent ?? teamHex)
+                  }
+                  strokeWidth="2.1"
+                />
+              </g>
+            )}
+
+            {/* Center Role Icon / Guardian big dot or small dim Down X */}
+            {shape === 'guardian' && unit.alive ? (
               <circle
-                data-testid={`radar-guardian-double-ring-outer-${unit.id}`}
+                data-testid={`radar-guardian-dot-${unit.id}`}
                 cx="0"
                 cy="0"
-                r={shapeRadius + 2.5}
+                r={Math.max(4.5, Number((shapeRadius * 0.48).toFixed(1)))}
+                fill={guardianModeAccent ?? teamHex}
+              />
+            ) : unit.alive ? (
+              <ClassCenterIcon
+                classId={unit.classId}
+                isStructure={unit.isStructure}
+                isBoss={unit.isBoss}
+                color={useLiquidMarker ? '#f8fafc' : teamHex}
+                facingAngle={facingAngle}
+                scale={iconScale}
+              />
+            ) : (
+              <path
+                d="M -3.5 -3.5 L 3.5 3.5 M 3.5 -3.5 L -3.5 3.5"
+                stroke="#64748b"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+              />
+            )}
+
+            {/* Medium class: two 6px status dots inside scaled group (green top, red lower right) */}
+            {isMedium && (hasBuff || hasDebuff) && (
+              <g data-testid={`radar-status-dots-${unit.id}`}>
+                {hasBuff && (
+                  <circle
+                    data-testid={`radar-buff-dot-${unit.id}`}
+                    data-dot-kind="buff"
+                    data-dot-size="6"
+                    cx={Number(
+                      (shapeRadius * (isBlockedByRow ? 0.36 : 0.56)).toFixed(1)
+                    )}
+                    cy={Number(
+                      (-shapeRadius * (isBlockedByRow ? 0.94 : 0.83)).toFixed(1)
+                    )}
+                    r="3"
+                    fill="#22c55e"
+                    stroke="#052e16"
+                    strokeWidth="0.9"
+                  />
+                )}
+                {hasDebuff && (
+                  <circle
+                    data-testid={`radar-debuff-dot-${unit.id}`}
+                    data-dot-kind="debuff"
+                    data-dot-size="6"
+                    cx={Number(
+                      (shapeRadius * (isBlockedByRow ? 0.94 : 0.86)).toFixed(1)
+                    )}
+                    cy={Number(
+                      (-shapeRadius * (isBlockedByRow ? 0.36 : 0.51)).toFixed(1)
+                    )}
+                    r="3"
+                    fill="#ef4444"
+                    stroke="#450a0a"
+                    strokeWidth="0.9"
+                  />
+                )}
+              </g>
+            )}
+
+            {/* Medium class acting unit: four white corner brackets */}
+            {isMedium && isActive && unit.alive && (
+              <path
+                data-testid={`radar-acting-brackets-${unit.id}`}
+                d={`M ${-actorBracketOuter} ${-actorBracketOuter + actorBracketArm} V ${-actorBracketOuter} H ${-actorBracketOuter + actorBracketArm}
+                    M ${actorBracketOuter - actorBracketArm} ${-actorBracketOuter} H ${actorBracketOuter} V ${-actorBracketOuter + actorBracketArm}
+                    M ${actorBracketOuter} ${actorBracketOuter - actorBracketArm} V ${actorBracketOuter} H ${actorBracketOuter - actorBracketArm}
+                    M ${-actorBracketOuter + actorBracketArm} ${actorBracketOuter} H ${-actorBracketOuter} V ${actorBracketOuter - actorBracketArm}`}
                 fill="none"
-                stroke={guardianModeAccent ?? teamHex}
-                strokeWidth="2"
+                stroke="#ffffff"
+                strokeWidth="1.6"
+                strokeLinecap="round"
               />
-              <circle
-                data-testid={`radar-guardian-double-ring-inner-${unit.id}`}
-                cx="0"
-                cy="0"
-                r={Math.max(4, shapeRadius - 1.2)}
-                fill={unit.alive ? '#0a1622' : '#0b1019'}
-                stroke={isActive ? '#fef08a' : (guardianModeAccent ?? teamHex)}
-                strokeWidth="2.1"
-              />
-            </g>
-          )}
-
-          {/* Center Role Icon / Guardian big dot or small dim Down X */}
-          {shape === 'guardian' && unit.alive ? (
-            <circle
-              data-testid={`radar-guardian-dot-${unit.id}`}
-              cx="0"
-              cy="0"
-              r={Math.max(4.5, Number((shapeRadius * 0.48).toFixed(1)))}
-              fill={guardianModeAccent ?? teamHex}
-            />
-          ) : unit.alive ? (
-            <ClassCenterIcon
-              classId={unit.classId}
-              isStructure={unit.isStructure}
-              isBoss={unit.isBoss}
-              color={teamHex}
-              facingAngle={facingAngle}
-              scale={iconScale}
-            />
-          ) : (
-            <path
-              d="M -3.5 -3.5 L 3.5 3.5 M 3.5 -3.5 L -3.5 3.5"
-              stroke="#64748b"
-              strokeWidth="1.6"
-              strokeLinecap="round"
-            />
-          )}
+            )}
+          </g>
 
           {/* 16px AUTO Badge on top-left corner of Player Ring */}
           {unit.isPlayer && autoBattleEnabled && (
@@ -1712,45 +1944,6 @@ const RadarUnitMarker = memo(function RadarUnitMarker({
         </g>
       )}
 
-      {/* Medium class: two 6px status dots at ring top-right (green if any buff, red if any debuff) */}
-      {isMedium && (hasBuff || hasDebuff) && (
-        <g data-testid={`radar-status-dots-${unit.id}`}>
-          {hasBuff && (
-            <circle
-              data-testid={`radar-buff-dot-${unit.id}`}
-              data-dot-kind="buff"
-              data-dot-size="6"
-              cx={Number(
-                (ringOuterRadius * (isBlockedByRow ? 0.36 : 0.56)).toFixed(1)
-              )}
-              cy={Number(
-                (-ringOuterRadius * (isBlockedByRow ? 0.94 : 0.83)).toFixed(1)
-              )}
-              r="3"
-              fill="#22c55e"
-              stroke="#052e16"
-              strokeWidth="0.9"
-            />
-          )}
-          {hasDebuff && (
-            <circle
-              data-testid={`radar-debuff-dot-${unit.id}`}
-              data-dot-kind="debuff"
-              data-dot-size="6"
-              cx={Number(
-                (ringOuterRadius * (isBlockedByRow ? 0.94 : 0.86)).toFixed(1)
-              )}
-              cy={Number(
-                (-ringOuterRadius * (isBlockedByRow ? 0.36 : 0.51)).toFixed(1)
-              )}
-              r="3"
-              fill="#ef4444"
-              stroke="#450a0a"
-              strokeWidth="0.9"
-            />
-          )}
-        </g>
-      )}
     </g>
   );
 });
@@ -3634,6 +3827,18 @@ export function BattleRadarView({
                 )
               : null;
 
+            let blipHasBuff = false;
+            let blipHasDebuff = false;
+            if (unit.alive && unit.statuses.length > 0) {
+              for (const st of unit.statuses) {
+                const row = getCatalogRowForActiveStatus(st, iconMods);
+                const kind = getStatusVisualKind(st, row);
+                if (kind === 'buff') blipHasBuff = true;
+                else if (kind === 'debuff') blipHasDebuff = true;
+                if (blipHasBuff && blipHasDebuff) break;
+              }
+            }
+
             return (
               <RadarBlip
                 key={unit.id}
@@ -3656,6 +3861,8 @@ export function BattleRadarView({
                 isActor={isActive}
                 isSelected={isSelectedUnit}
                 isTargeted={isTargeted}
+                hasBuff={blipHasBuff}
+                hasDebuff={blipHasDebuff}
                 reducedMotion={vfxConfig.reducedMotion || animationsSkipped}
                 shieldLabel={shieldLabel}
                 nameTagWidth={ringMeta.barW}
