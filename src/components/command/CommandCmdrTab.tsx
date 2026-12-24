@@ -1,5 +1,4 @@
 import {
-  AlertTriangle,
   Gauge,
   List,
   Navigation,
@@ -10,11 +9,9 @@ import {
 import { useMemo, useState } from 'react';
 import { formatAdmiralDisplayName, resolveAdmiralById } from '../../engine/admirals';
 import {
-  dispatchCommanderFleets,
   getCommanderFleetsView,
   getCommanderPosition,
   getCommanderUpkeepView,
-  getDispatchPreview,
   type CommanderFleetViewRow,
 } from '../../engine/commanderFleets';
 import {
@@ -25,15 +22,16 @@ import {
 import { getGearAllocationView } from '../../engine/fleetSupport';
 import { computeRoute } from '../../engine/travel';
 import { useI18n } from '../../i18n';
-import type { TranslationKey } from '../../i18n/en';
 import { useGameStore } from '../../store/useGameStore';
-import type { FleetRole } from '../../types/game';
 import { BaseLinkChip, safeGetSectorDisplayName } from './BaseLinkChip';
 import {
   BuyCmdrGearDialog,
   CreateCmdrFleetDialog,
-  formatCmdrError,
 } from './CommandCmdrDialogs';
+import {
+  CommandCmdrActiveTaskForces,
+  CommandCmdrDispatch,
+} from './CommandCmdrDispatch';
 import {
   CommandCmdrEscortSection,
   type DispatchBaseOption,
@@ -43,7 +41,6 @@ import { CommandCmdrByFleet } from './CommandCmdrByFleet';
 import { buildCmdrBaseGroups } from './cmdrPlaces';
 import { CommandCmdrFleetDetail } from './CommandCmdrFleetDetail';
 import { CommandCmdrFundingBox } from './CommandCmdrFundingBox';
-import { commitFleetPilotUpdate, FLEET_ROLES } from './fleetUiHelpers';
 
 export function CommandCmdrTab() {
   const { lang, t } = useI18n();
@@ -60,11 +57,9 @@ export function CommandCmdrTab() {
   const [listViewMode, setListViewMode] = useState<'byFleet' | 'byBase'>('byFleet');
   const [recallFeedback, setRecallFeedback] = useState<string | null>(null);
   const [fundingError, setFundingError] = useState<string | null>(null);
-  const [multiDispatchOpen, setMultiDispatchOpen] = useState(false);
-  const [waitingError, setWaitingError] = useState<string | null>(null);
-  const [selectedWaitingIds, setSelectedWaitingIds] = useState<string[]>([]);
+  const [dispatchOpen, setDispatchOpen] = useState(false);
+  const [dispatchOpenSeq, setDispatchOpenSeq] = useState(0);
   const [dispatchTargetId, setDispatchTargetId] = useState('');
-  const [dispatchRole, setDispatchRole] = useState<FleetRole>('defend');
 
   const fleetsCfg = useMemo(
     () => sanitizeFleetsConfig(adminConfig?.fleets),
@@ -98,10 +93,6 @@ export function CommandCmdrTab() {
   );
   const joiningRows = useMemo(
     () => view.rows.filter((r) => r.group === 'joining'),
-    [view.rows]
-  );
-  const waitingRows = useMemo(
-    () => view.rows.filter((r) => r.group === 'waiting'),
     [view.rows]
   );
 
@@ -154,23 +145,6 @@ export function CommandCmdrTab() {
       ''
     );
   }, [dispatchTargetId, sortedDispatchBases, capitalId]);
-
-  const validSelectedWaitingIds = useMemo(() => {
-    const set = new Set(waitingRows.map((r) => r.id));
-    return selectedWaitingIds.filter((id) => set.has(id));
-  }, [selectedWaitingIds, waitingRows]);
-
-  const dispatchPreview = useMemo(() => {
-    if (validSelectedWaitingIds.length === 0 || !effectiveDispatchTarget) {
-      return [];
-    }
-    return getDispatchPreview(
-      pilot,
-      validSelectedWaitingIds,
-      effectiveDispatchTarget,
-      adminConfig
-    );
-  }, [pilot, validSelectedWaitingIds, effectiveDispatchTarget, adminConfig]);
 
   const fleetById = useMemo(() => {
     const m = new Map<string, NonNullable<typeof pilot.fleets>['ally'][number]>();
@@ -249,61 +223,6 @@ export function CommandCmdrTab() {
   const monthlyCap = Math.max(0, cmdrCfg.nationMonthlyCapCr);
   const escortMinRequired = Math.min(cmdrCfg.escortMin, view.total);
 
-  const toggleWaitingSelect = (fleetId: string) => {
-    setWaitingError(null);
-    setSelectedWaitingIds((prev) =>
-      prev.includes(fleetId)
-        ? prev.filter((id) => id !== fleetId)
-        : [...prev, fleetId]
-    );
-  };
-
-  const allWaitingSelected =
-    waitingRows.length > 0 &&
-    validSelectedWaitingIds.length === waitingRows.length;
-
-  const handleToggleSelectAllWaiting = () => {
-    setWaitingError(null);
-    if (allWaitingSelected) {
-      setSelectedWaitingIds([]);
-    } else {
-      setSelectedWaitingIds(waitingRows.map((r) => r.id));
-    }
-  };
-
-  const previewOk =
-    dispatchPreview.length > 0 && dispatchPreview.every((r) => r.ok);
-  const previewSlowestDays = previewOk
-    ? Math.max(...dispatchPreview.map((r) => r.days ?? 0))
-    : null;
-  const previewFirstError = dispatchPreview.find((r) => !r.ok)?.reason;
-
-  const handleDispatchSelected = () => {
-    if (validSelectedWaitingIds.length === 0 || !effectiveDispatchTarget) return;
-    setWaitingError(null);
-    const res = dispatchCommanderFleets(
-      pilot,
-      validSelectedWaitingIds,
-      effectiveDispatchTarget,
-      dispatchRole,
-      worldDay,
-      adminConfig,
-      { source: 'commander', adminConfig }
-    );
-    if (!res.ok) {
-      const failedIds = res.results.filter((r) => !r.ok).map((r) => r.fleetId);
-      const firstErr = res.results.find((r) => !r.ok)?.reason;
-      setWaitingError(formatCmdrError(firstErr, t, { min: escortMinRequired }));
-      if (res.results.some((r) => r.ok)) {
-        setSelectedWaitingIds(failedIds);
-        commitFleetPilotUpdate(res.pilot);
-      }
-      return;
-    }
-    setSelectedWaitingIds([]);
-    commitFleetPilotUpdate(res.pilot);
-  };
-
   const renderStatusText = (row: CommanderFleetViewRow) => {
     const inBattleSuffix =
       row.status === 'in_battle' ? ` · ${t('command.cmdr.status.inBattle')}` : '';
@@ -317,10 +236,23 @@ export function CommandCmdrTab() {
       );
     }
     if (row.group === 'waiting') {
+      const capSector = capitalId || row.locationId;
+      const parts = t('command.cmdr.status.waitingAt', {
+        base: '__CAPITAL_CHIP__',
+      }).split('__CAPITAL_CHIP__');
       return (
-        <span className="text-sky-200">
-          {t('command.cmdr.status.waiting')}
-          {inBattleSuffix}
+        <span className="inline-flex flex-wrap items-center gap-1 text-sky-200 min-w-0">
+          {parts[0] ? <span>{parts[0]}</span> : null}
+          {capSector ? (
+            <BaseLinkChip
+              sectorId={capSector}
+              label={t('command.cmdr.status.capitalWord')}
+            />
+          ) : (
+            <span>{t('command.cmdr.status.capitalWord')}</span>
+          )}
+          {parts[1] ? <span>{parts[1]}</span> : null}
+          {inBattleSuffix && <span>{inBattleSuffix}</span>}
         </span>
       );
     }
@@ -493,6 +425,14 @@ export function CommandCmdrTab() {
             onSetNationSharePct={setCmdrNationSharePct}
           />
 
+          {/* ITEM 4: Active Task Forces (hidden when none) */}
+          <CommandCmdrActiveTaskForces
+            pilot={pilot}
+            adminConfig={adminConfig}
+            worldDay={worldDay}
+            onFeedback={setRecallFeedback}
+          />
+
           {/* Single Unified Fleet List: [Theo hạm đội | Theo căn cứ] */}
           <section
             data-testid="cmdr-fleet-list"
@@ -548,16 +488,6 @@ export function CommandCmdrTab() {
               </div>
             </div>
 
-            {waitingError && (
-              <p
-                data-testid="cmdr-waiting-error"
-                className="text-xs text-rose-300 flex items-center gap-1.5 break-words"
-              >
-                <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>{waitingError}</span>
-              </p>
-            )}
-
             {recallFeedback && (
               <p
                 data-testid="cmdr-recall-feedback"
@@ -574,9 +504,6 @@ export function CommandCmdrTab() {
                   allocByFleetId={allocByFleetId}
                   capitalId={capitalId}
                   commanderPos={commanderPos}
-                  multiDispatchOpen={multiDispatchOpen}
-                  selectedWaitingIds={validSelectedWaitingIds}
-                  onToggleWaitingSelect={toggleWaitingSelect}
                   onOpenFleetDetail={setSelectedFleetId}
                   renderStatusText={renderStatusText}
                 />
@@ -585,37 +512,28 @@ export function CommandCmdrTab() {
                   <button
                     type="button"
                     data-testid="cmdr-multi-dispatch-btn"
-                    aria-pressed={multiDispatchOpen}
+                    aria-pressed={dispatchOpen}
                     onClick={() => {
-                      setWaitingError(null);
-                      setMultiDispatchOpen((v) => !v);
+                      setRecallFeedback(null);
+                      setDispatchOpen((v) => {
+                        const next = !v;
+                        if (next) setDispatchOpenSeq((s) => s + 1);
+                        return next;
+                      });
                     }}
                     className={`min-h-[44px] md:min-h-[36px] px-3.5 rounded border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
-                      multiDispatchOpen
+                      dispatchOpen
                         ? 'border-amber-400 bg-amber-500/20 text-amber-100'
                         : 'border-sky-500/50 bg-sky-500/15 hover:bg-sky-500/25 text-sky-100'
                     }`}
                   >
                     <Navigation className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                     <span>
-                      {multiDispatchOpen
+                      {dispatchOpen
                         ? t('command.cmdr.dispatch.closeBtn')
                         : t('command.cmdr.dispatch.openBtn')}
                     </span>
                   </button>
-
-                  {multiDispatchOpen && waitingRows.length > 0 && (
-                    <button
-                      type="button"
-                      data-testid="cmdr-waiting-select-all"
-                      onClick={handleToggleSelectAllWaiting}
-                      className="min-h-[44px] md:min-h-[36px] px-3 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-xs font-medium text-slate-200 cursor-pointer whitespace-nowrap"
-                    >
-                      {allWaitingSelected
-                        ? t('command.cmdr.waiting.unselectAll')
-                        : t('command.cmdr.waiting.selectAll')}
-                    </button>
-                  )}
                 </div>
               </>
             ) : (
@@ -631,103 +549,29 @@ export function CommandCmdrTab() {
                   );
                 }}
                 onDispatchHere={(sectorId) => {
-                  setWaitingError(null);
                   setRecallFeedback(null);
                   setDispatchTargetId(sectorId);
+                  setDispatchOpenSeq((s) => s + 1);
                   setListViewMode('byFleet');
-                  setMultiDispatchOpen(true);
+                  setDispatchOpen(true);
                 }}
               />
             )}
 
-            {multiDispatchOpen && (
-              <div
-                data-testid="cmdr-dispatch-bar"
-                className="rounded border border-slate-700/80 bg-slate-950/75 p-3 space-y-2.5 min-w-0"
-              >
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 min-w-0">
-                  <label className="block space-y-1 min-w-0">
-                    <span className="text-xs font-medium text-slate-300">
-                      {t('command.cmdr.dispatch.targetLabel')}
-                    </span>
-                    <select
-                      data-testid="cmdr-dispatch-base-select"
-                      value={effectiveDispatchTarget}
-                      onChange={(e) => {
-                        setDispatchTargetId(e.target.value);
-                        setWaitingError(null);
-                      }}
-                      className="w-full min-h-[44px] md:min-h-[36px] px-2.5 rounded border border-slate-700 bg-slate-900 text-xs text-slate-100"
-                    >
-                      {sortedDispatchBases.map((b) => (
-                        <option key={b.id} value={b.id}>
-                          {renderDispatchOptionLabel(b)}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-
-                  <label className="block space-y-1 min-w-0">
-                    <span className="text-xs font-medium text-slate-300">
-                      {t('command.cmdr.dispatch.roleLabel')}
-                    </span>
-                    <select
-                      data-testid="cmdr-dispatch-role-select"
-                      value={dispatchRole}
-                      onChange={(e) =>
-                        setDispatchRole(e.target.value as FleetRole)
-                      }
-                      className="w-full min-h-[44px] md:min-h-[36px] px-2.5 rounded border border-slate-700 bg-slate-900 text-xs text-slate-100"
-                    >
-                      {FLEET_ROLES.map((r) => (
-                        <option key={r} value={r}>
-                          {t(`command.fleet.role.${r}` as TranslationKey)}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                </div>
-
-                <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
-                  <p
-                    data-testid="cmdr-dispatch-preview"
-                    className="text-xs font-mono-nums text-slate-200 break-words"
-                  >
-                    {validSelectedWaitingIds.length === 0
-                      ? t('command.cmdr.dispatch.previewNone')
-                      : previewOk && previewSlowestDays !== null
-                        ? t('command.cmdr.dispatch.previewOk', {
-                            days: previewSlowestDays,
-                            base: safeGetSectorDisplayName(
-                              lang,
-                              effectiveDispatchTarget
-                            ),
-                          })
-                        : t('command.cmdr.dispatch.previewBlocked', {
-                            reason: formatCmdrError(previewFirstError, t, {
-                              min: escortMinRequired,
-                            }),
-                          })}
-                  </p>
-
-                  <button
-                    type="button"
-                    data-testid="cmdr-dispatch-btn"
-                    disabled={
-                      validSelectedWaitingIds.length === 0 || !previewOk
-                    }
-                    onClick={handleDispatchSelected}
-                    className="min-h-[44px] md:min-h-[36px] px-4 rounded border border-amber-500/70 bg-amber-500/20 hover:bg-amber-500/30 disabled:opacity-45 disabled:cursor-not-allowed text-xs font-semibold text-amber-100 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-                  >
-                    <Navigation className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                    <span>
-                      {t('command.cmdr.dispatch.btn', {
-                        count: validSelectedWaitingIds.length,
-                      })}
-                    </span>
-                  </button>
-                </div>
-              </div>
+            {dispatchOpen && (
+              <CommandCmdrDispatch
+                key={`${dispatchOpenSeq}-${effectiveDispatchTarget}`}
+                pilot={pilot}
+                adminConfig={adminConfig}
+                worldDay={worldDay}
+                sortedDispatchBases={sortedDispatchBases}
+                initialTargetId={effectiveDispatchTarget}
+                onClose={() => setDispatchOpen(false)}
+                onDispatched={(name) => {
+                  setDispatchOpen(false);
+                  setRecallFeedback(t('cmdr.tf.ui.dispatchedMsg', { name }));
+                }}
+              />
             )}
           </section>
 

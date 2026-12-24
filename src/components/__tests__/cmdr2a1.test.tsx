@@ -3,33 +3,30 @@ import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ensureStartingFleetAdmirals } from '../../engine/admirals';
-import {
-  dispatchCommanderFleets,
-  getCommanderFleetsView,
-} from '../../engine/commanderFleets';
+import { getCommanderFleetsView } from '../../engine/commanderFleets';
 import {
   DEFAULT_COMMANDER_FLEETS_CONFIG,
   DEFAULT_FLEET_MISSION_PCT,
   DEFAULT_FLEETS_CONFIG,
   createInitialPilotFleets,
 } from '../../engine/fleets';
+import { createTaskForce } from '../../engine/taskForces';
 import { useGameStore } from '../../store/useGameStore';
 import type { AdminConfig, Fleet, PilotAccount } from '../../types/game';
 import { CommandView } from '../command/CommandView';
 
-const { dispatchCommanderFleetsMock } = vi.hoisted(() => ({
-  dispatchCommanderFleetsMock: vi.fn<typeof dispatchCommanderFleets>(),
+const { createTaskForceMock } = vi.hoisted(() => ({
+  createTaskForceMock: vi.fn<typeof createTaskForce>(),
 }));
 
-vi.mock('../../engine/commanderFleets', async (importOriginal) => {
-  const actual =
-    await importOriginal<typeof import('../../engine/commanderFleets')>();
-  dispatchCommanderFleetsMock.mockImplementation((...args) =>
-    actual.dispatchCommanderFleets(...args)
+vi.mock('../../engine/taskForces', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../engine/taskForces')>();
+  createTaskForceMock.mockImplementation((...args) =>
+    actual.createTaskForce(...args)
   );
   return {
     ...actual,
-    dispatchCommanderFleets: dispatchCommanderFleetsMock,
+    createTaskForce: createTaskForceMock,
   };
 });
 
@@ -211,7 +208,7 @@ function setRangeValue(el: HTMLInputElement, value: string) {
 
 beforeEach(() => {
   window.localStorage.clear();
-  dispatchCommanderFleetsMock.mockClear();
+  createTaskForceMock.mockClear();
   if (!basePilotSnapshot) {
     basePilotSnapshot = clonePilot(useGameStore.getState().pilot);
   }
@@ -342,7 +339,7 @@ describe('TASK CMDR-2a1 — CommandCmdrTab ("Hạm đội VSS Commander") UI', (
     ]);
   });
 
-  it('3) dispatching 2 selected waiting fleets calls dispatchCommanderFleets and shows days', () => {
+  it('3) dispatching 2 selected waiting fleets calls createTaskForce and shows days', () => {
     openCmdrTab();
 
     const multiBtn = container!.querySelector(
@@ -351,20 +348,6 @@ describe('TASK CMDR-2a1 — CommandCmdrTab ("Hạm đội VSS Commander") UI', (
     expect(multiBtn).not.toBeNull();
     act(() => {
       multiBtn!.click();
-    });
-
-    const check1 = container!.querySelector(
-      '[data-testid="cmdr-waiting-check-cmdr_w1"]'
-    ) as HTMLInputElement | null;
-    const check2 = container!.querySelector(
-      '[data-testid="cmdr-waiting-check-cmdr_w2"]'
-    ) as HTMLInputElement | null;
-    expect(check1).not.toBeNull();
-    expect(check2).not.toBeNull();
-
-    act(() => {
-      check1!.click();
-      check2!.click();
     });
 
     const baseSelect = container!.querySelector(
@@ -380,32 +363,55 @@ describe('TASK CMDR-2a1 — CommandCmdrTab ("Hạm đội VSS Commander") UI', (
       baseSelect!.dispatchEvent(new Event('change', { bubbles: true }));
     });
 
+    const check1 = container!.querySelector(
+      '[data-testid="cmdr-tf-check-cmdr_w1"]'
+    ) as HTMLInputElement | null;
+    const check2 = container!.querySelector(
+      '[data-testid="cmdr-tf-check-cmdr_w2"]'
+    ) as HTMLInputElement | null;
+    expect(check1).not.toBeNull();
+    expect(check2).not.toBeNull();
+
+    act(() => {
+      check1!.click();
+      check2!.click();
+    });
+
+    const nextBtn = container!.querySelector(
+      '[data-testid="cmdr-tf-next-btn"]'
+    ) as HTMLButtonElement | null;
+    expect(nextBtn).not.toBeNull();
+    expect(nextBtn!.disabled).toBe(false);
+    act(() => {
+      nextBtn!.click();
+    });
+
     const preview =
-      container!.querySelector('[data-testid="cmdr-dispatch-preview"]')?.textContent ?? '';
+      container!.querySelector('[data-testid="cmdr-tf-group-arrive"]')
+        ?.textContent ?? '';
     expect(preview).toMatch(/\d+\s*ngày/);
 
     const dispatchBtn = container!.querySelector(
-      '[data-testid="cmdr-dispatch-btn"]'
+      '[data-testid="cmdr-tf-submit-btn"]'
     ) as HTMLButtonElement | null;
     expect(dispatchBtn).not.toBeNull();
-    expect(dispatchBtn!.textContent).toContain('2');
 
     act(() => {
       dispatchBtn!.click();
     });
 
-    expect(dispatchCommanderFleetsMock).toHaveBeenCalledTimes(1);
-    expect(dispatchCommanderFleetsMock.mock.calls[0][1]).toEqual([
-      'cmdr_w1',
-      'cmdr_w2',
-    ]);
-
-    expect(container!.querySelectorAll('[data-testid^="cmdr-waiting-check-"]').length).toBe(0);
+    expect(createTaskForceMock).toHaveBeenCalledTimes(1);
     expect(
-      container!.querySelector('[data-testid="cmdr-fleet-status-cmdr_w1"]')?.textContent
+      createTaskForceMock.mock.calls[0][1].members.map((m) => m.fleetId).sort()
+    ).toEqual(['cmdr_w1', 'cmdr_w2']);
+
+    expect(
+      container!.querySelector('[data-testid="cmdr-fleet-status-cmdr_w1"]')
+        ?.textContent
     ).toContain('Đang đi');
     expect(
-      container!.querySelector('[data-testid="cmdr-fleet-status-cmdr_w2"]')?.textContent
+      container!.querySelector('[data-testid="cmdr-fleet-status-cmdr_w2"]')
+        ?.textContent
     ).toContain('Đang đi');
   });
 

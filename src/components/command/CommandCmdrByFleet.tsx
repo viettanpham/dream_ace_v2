@@ -11,9 +11,6 @@ export interface CommandCmdrByFleetProps {
   allocByFleetId: Map<string, CommanderFleetAllocationRow>;
   capitalId: string;
   commanderPos: string;
-  multiDispatchOpen: boolean;
-  selectedWaitingIds: string[];
-  onToggleWaitingSelect: (fleetId: string) => void;
   onOpenFleetDetail: (fleetId: string) => void;
   renderStatusText: (row: CommanderFleetViewRow) => ReactNode;
 }
@@ -61,9 +58,6 @@ export function CommandCmdrByFleet({
   allocByFleetId,
   capitalId,
   commanderPos,
-  multiDispatchOpen,
-  selectedWaitingIds,
-  onToggleWaitingSelect,
   onOpenFleetDetail,
   renderStatusText,
 }: CommandCmdrByFleetProps) {
@@ -80,8 +74,6 @@ export function CommandCmdrByFleet({
   return (
     <div data-testid="cmdr-view-by-fleet" className="space-y-2 min-w-0">
       {rows.map((row) => {
-        const isWaiting = row.group === 'waiting';
-        const checked = selectedWaitingIds.includes(row.id);
         const alloc = allocByFleetId.get(row.id);
         const places = alloc
           ? buildCmdrFleetPlaces({ alloc, row, capitalId, commanderPos })
@@ -95,17 +87,6 @@ export function CommandCmdrByFleet({
           >
             <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
               <div className="flex items-start gap-2.5 min-w-0 flex-1">
-                {multiDispatchOpen && isWaiting && (
-                  <label className="min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 flex items-center justify-center md:pt-1 shrink-0 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      data-testid={`cmdr-waiting-check-${row.id}`}
-                      checked={checked}
-                      onChange={() => onToggleWaitingSelect(row.id)}
-                      className="w-4 h-4 accent-amber-400 cursor-pointer"
-                    />
-                  </label>
-                )}
                 <div className="min-w-0 flex-1 space-y-1">
                   <button
                     type="button"

@@ -2118,3 +2118,11 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/i18n/vi.ts — CMDR-1g added Vietnamese strings for task force status, dispatch kind, and refusal reasons
 - src/i18n/en.ts — CMDR-1g added matching English strings for CMDR-1g task force keys
 - src/engine/__tests__/cmdr1g.test.ts — NEW CMDR-1g 6 tests (whole+partial & default name, gathering wait, engageEarly & base dispatch status, 100%/90% same-class dedupe & fallback, recall restore & merge, atomic refusal)
+
+- src/components/command/CommandCmdrDispatch.tsx — NEW CMDR-UI-1d two-step task force dispatch builder (`previewTaskForce`/`createTaskForce`) + `CommandCmdrActiveTaskForces` (rename/recall with confirm) + `formatTaskForceReason`
+- src/components/command/CommandCmdrTab.tsx — CMDR-UI-1d replaced old multi-select dispatch with `CommandCmdrDispatch`, added `CommandCmdrActiveTaskForces`, linked capital word via `BaseLinkChip`, removed unused `AlertTriangle`
+- src/components/command/CommandCmdrByFleet.tsx — CMDR-UI-1d removed old `multiDispatchOpen` / `selectedWaitingIds` checkboxes (`cmdr-waiting-check-*`)
+- src/i18n/vi.ts — CMDR-UI-1d added Vietnamese strings for `cmdr.taskForce.reason.*`, `command.cmdr.status.waitingAt`/`capitalWord`, and `cmdr.tf.ui.*`
+- src/i18n/en.ts — CMDR-UI-1d added matching English strings for all new CMDR-UI-1d keys
+- src/components/__tests__/cmdrUi1d.test.tsx — NEW CMDR-UI-1d 6 tests (status frame kinds + capital link, edited count to preview, busy default `after`, step 2 createTaskForce args, refusal error display, Gọi về recall)
+- src/components/__tests__/cmdr2a1.test.tsx — CMDR-UI-1d updated test 3 to drive the new 2-step `CommandCmdrDispatch` calling `createTaskForce`
