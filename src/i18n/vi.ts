@@ -9084,6 +9084,18 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'cmdr.tf.ui.recallConfirmBtn': 'Xác nhận gọi về',
   'cmdr.tf.ui.recallDone': 'Đã gọi về đội tác chiến {name}',
   'cmdr.tf.ui.renameInvalid': 'Tên đội không được để trống',
+  'configLoader.ok': 'Đã nạp cấu hình hợp lệ',
+  'configLoader.fix.none': 'Không cần thao tác',
+  'configLoader.err.notFound': 'Không tìm thấy tệp cấu hình của mục này; đang dùng mặc định',
+  'configLoader.fix.notFound': 'Tạo tệp cấu hình cho mục này hoặc tiếp tục dùng giá trị mặc định',
+  'configLoader.err.parse': 'Tệp cấu hình sai cú pháp JSON; mục này đã quay về mặc định',
+  'configLoader.fix.parse': 'Kiểm tra dấu ngoặc, dấu phẩy trong tệp JSON rồi tải lại',
+  'configLoader.err.version': 'Phiên bản tệp cấu hình không khớp (cần version = 1); mục này đã quay về mặc định',
+  'configLoader.fix.version': 'Đặt trường version bằng 1 hoặc xuất lại tệp cấu hình mới',
+  'configLoader.err.types': 'Một hoặc nhiều giá trị sai kiểu dữ liệu; mục này đã quay về mặc định',
+  'configLoader.fix.types': 'Sửa lại kiểu dữ liệu đúng (số, chữ, đúng/sai, danh sách, đối tượng) rồi tải lại',
+  'configLoader.warn.unknownKey': 'Bỏ qua khoá cấu hình không nhận diện được: {key}',
+  'configLoader.fix.unknownKey': 'Xoá khoá thừa hoặc kiểm tra lại chính tả tên khoá trong mục này',
 };
 
 

@@ -2141,3 +2141,9 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/i18n/vi.ts — RADAR-FX-1 added `fx.reduceFlashLabel`/`fx.reduceFlashHint` and updated `admin.cardPopupFlightDirOutHint`
 - src/i18n/en.ts — RADAR-FX-1 added `fx.reduceFlashLabel`/`fx.reduceFlashHint` and updated `admin.cardPopupFlightDirOutHint`
 - src/components/__tests__/radarFx1.test.tsx — NEW RADAR-FX-1 6 tests (default pref by width, >=44px switch, calm attack/crit, all-receiver buff lines, off parity, rising buff popup on 120px card)
+- src/engine/configLoader.ts — NEW CONFIG-1a section-based AdminConfig loader (`CONFIG_SECTIONS`, `diffAdminConfig`, `buildConfigFiles`, `loadAdminConfig` with found/parse/version/types steps & fallback report, `CONFIG_CLOUD_ENABLED = false`)
+- src/engine/migration.ts — CONFIG-1a extracted reusable `sanitizeAdminConfig()` from `migrateSaveData()` preserving legacy save v16 migration behavior
+- src/components/__tests__/g4bSupportFx.test.tsx — CONFIG-1a ITEM 0 fixed test caster SP (`200 -> 400`) so `sup_genesis_wave` (scaled 248 SP at Lv10) casts instead of falling back to basic laser
+- src/i18n/vi.ts — CONFIG-1a added `configLoader.*` report & warning strings
+- src/i18n/en.ts — CONFIG-1a added `configLoader.*` report & warning strings
+- src/engine/__tests__/configLoader.test.ts — NEW CONFIG-1a 6 tests (section coverage + cloud flag, empty diff, build/load round-trip, parse/version/found fallback, type fallback, unknown key warning + sanitizer clamp)

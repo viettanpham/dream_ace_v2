@@ -1,0 +1,10 @@
+# Báo cáo CONFIG-1a
+- Đã xong: STEP A, STEP 0, ITEM 0–5, 6 tests mới, CODEMAP (save v16 giữ nguyên, không UI/store/network, không chạm `battleVfx.ts`/`BattleVfxOverlay.tsx`).
+- ITEM 0: Kỹ năng lỗi là `sup_genesis_wave` (`full_recovery_elite`, thuần hỗ trợ phe ta, `combat.ts` đã trả `kind: 'heal'`, `tone: 'heal'`); test thất bại vì `caster.sp = 200` nhỏ hơn chi phí SP thực tế `248` ở Lv10 nên bị rơi về đòn bắn thường `'laser'` -> đã sửa fixture test lên `sp: 400`, không đổi luật/chỉ số.
+- ITEM 1–5: Tạo `src/engine/configLoader.ts` chia 147 khoá `AdminConfig` (146 khoá mặc định + `statusDisplayDefaults`) vào 7 mục (`battle`, `rewards`, `world`, `economy`, `fleets`, `events`, `ui`); `diffAdminConfig` (so sâu object, giữ nguyên array), `buildConfigFiles` (`{ version: 1, values }`), `loadAdminConfig` (4 bước `found`/`parse`/`version`/`types`, lỗi bước nào chỉ fallback mục đó, cảnh báo khoá lạ, chạy `sanitizeAdminConfig`), trả báo cáo `{ section, step, ok, messageKey, fixKey }`, `CONFIG_CLOUD_ENABLED = false`.
+- Đã tách `sanitizeAdminConfig()` dùng lại từ `migrateSaveData()` trong `src/engine/migration.ts`, thêm chuỗi `configLoader.*` ở `vi.ts` và `en.ts`.
+- Khoá khó phân loại: cờ migration nội bộ (`switchesOnV1`, `skillMaxV30`, `intelBagMigrated`, `eventsMonthV1`, `merchantEventsV1`, `wpWeekMonthsV1`, `voiceV2Applied`, `supplyPassiveV2Applied`, `policiesV2Applied`, `bannerDefaultsV1`) và nhóm giao thoa (`autoEquip`, `starterSet`/`starterEvent`/`starterSupport` đặt ở `rewards`; `storyteller` ở `world`; `showMonthReport` ở `ui`).
+- Files: `src/engine/configLoader.ts`, `src/engine/migration.ts`, `src/components/__tests__/g4bSupportFx.test.tsx`, `src/i18n/vi.ts`, `src/i18n/en.ts`, `src/engine/__tests__/configLoader.test.ts`, `docs/CODEMAP.md`.
+- Kiểm thử: `configLoader.test.ts` (6/6) + `g4bSupportFx.test.tsx` (7/7) -> PASS (2/2 file, 13/13 tests); `npx tsc --noEmit` & `lint_applet` -> PASS (exit 0).
+- Chưa chạy full vitest, chưa chạy production build theo giới hạn tác vụ.
+NOT checked in a real browser

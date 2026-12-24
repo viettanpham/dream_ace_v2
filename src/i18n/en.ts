@@ -9088,6 +9088,18 @@ export const EN_TRANSLATIONS = {
   'cmdr.tf.ui.recallConfirmBtn': 'Confirm recall',
   'cmdr.tf.ui.recallDone': 'Recalled task force {name}',
   'cmdr.tf.ui.renameInvalid': 'Group name cannot be empty',
+  'configLoader.ok': 'Config loaded successfully',
+  'configLoader.fix.none': 'No action needed',
+  'configLoader.err.notFound': 'Config file for this section was not found; using defaults',
+  'configLoader.fix.notFound': 'Create a config file for this section or keep using default values',
+  'configLoader.err.parse': 'Config file has invalid JSON syntax; this section fell back to defaults',
+  'configLoader.fix.parse': 'Check brackets and commas in the JSON file and reload',
+  'configLoader.err.version': 'Config file version is unsupported (expected version = 1); this section fell back to defaults',
+  'configLoader.fix.version': 'Set the version field to 1 or export a fresh config file',
+  'configLoader.err.types': 'One or more values have the wrong data type; this section fell back to defaults',
+  'configLoader.fix.types': 'Fix the value types (number, string, boolean, array, object) and reload',
+  'configLoader.warn.unknownKey': 'Skipped unknown config key: {key}',
+  'configLoader.fix.unknownKey': 'Remove the extra key or check the key spelling in this section',
 } as const;
 
 
