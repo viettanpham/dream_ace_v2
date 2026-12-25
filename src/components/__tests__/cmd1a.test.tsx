@@ -496,7 +496,7 @@ describe('CMD-1a — Bộ chỉ huy VSS screen', () => {
     act(() => {
       (
         container!.querySelector(
-          '[data-testid="command-tab-log"]'
+          '[data-testid="command-section-toggle-log"]'
         ) as HTMLButtonElement
       ).click();
     });

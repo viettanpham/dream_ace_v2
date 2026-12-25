@@ -124,13 +124,21 @@ function openFleetTab() {
   act(() => {
     root!.render(createElement(CommandView));
   });
-  const fleetTabBtn = container!.querySelector(
-    '[data-testid="command-tab-fleet"]'
+  const milTabBtn = container!.querySelector(
+    '[data-testid="command-tab-military"]'
   ) as HTMLButtonElement | null;
-  expect(fleetTabBtn).not.toBeNull();
+  expect(milTabBtn).not.toBeNull();
   act(() => {
-    fleetTabBtn!.click();
+    milTabBtn!.click();
   });
+  const fleetToggle = container!.querySelector(
+    '[data-testid="command-section-toggle-fleet"]'
+  ) as HTMLButtonElement | null;
+  if (fleetToggle && fleetToggle.getAttribute('aria-expanded') === 'false') {
+    act(() => {
+      fleetToggle.click();
+    });
+  }
 }
 
 function setSelectValue(el: HTMLSelectElement, value: string) {

@@ -9113,6 +9113,14 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'gear.ui.stat.splash': 'Sát thương lan',
   'gear.ui.stat.detectStealth': 'Dò tàng hình',
   'gear.ui.detectOn': 'Có',
+  'sidebar.fleets': 'Hạm đội',
+  'command.group.overview': 'Tổng quan',
+  'command.group.inbox': 'Hộp thư',
+  'command.group.nation': 'Quốc gia',
+  'command.group.bases': 'Căn cứ',
+  'command.group.military': 'Quân sự',
+  'command.section.open': 'Mở',
+  'command.section.close': 'Thu gọn',
 };
 
 

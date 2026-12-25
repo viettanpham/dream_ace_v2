@@ -1,7 +1,7 @@
-import { Landmark } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { ChevronDown, ChevronUp, Landmark } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { sanitizeBaseLifeConfig } from '../../engine/baseLifeConfig';
-import { sanitizeFleetsConfig, sanitizeCommanderFleetsConfig } from '../../engine/fleets';
+import { sanitizeFleetsConfig } from '../../engine/fleets';
 import {
   isIntelMerchantPresent,
   sanitizePilotIntelMerchant,
@@ -12,7 +12,6 @@ import type { TranslationKey } from '../../i18n/en';
 import { useGameStore } from '../../store/useGameStore';
 import type { AdminConfig, PilotAccount } from '../../types/game';
 import { CommandBasesTab } from './CommandBasesTab';
-import { CommandCmdrTab } from './CommandCmdrTab';
 import { CommandEventsTab } from './CommandEventsTab';
 import { CommandFleetTab } from './CommandFleetTab';
 import { CommandFundTab } from './CommandFundTab';
@@ -31,10 +30,16 @@ export type CommandTabId =
   | 'policy'
   | 'bases'
   | 'fleet'
-  | 'cmdr'
   | 'staff'
   | 'intel'
   | 'log';
+
+export type CommandGroupId =
+  | 'overview'
+  | 'inbox'
+  | 'nation'
+  | 'bases'
+  | 'military';
 
 export interface CommandTabConfig {
   id: CommandTabId;
@@ -44,6 +49,12 @@ export interface CommandTabConfig {
     adminConfig: AdminConfig;
     pilot: PilotAccount;
   }) => boolean;
+}
+
+export interface CommandGroupConfig {
+  id: CommandGroupId;
+  labelKey: TranslationKey;
+  sections: readonly CommandTabId[];
 }
 
 export const COMMAND_TABS: readonly CommandTabConfig[] = [
@@ -83,18 +94,6 @@ export const COMMAND_TABS: readonly CommandTabConfig[] = [
       sanitizeFleetsConfig(adminConfig?.fleets).switchOn,
   },
   {
-    id: 'cmdr',
-    labelKey: 'command.tab.cmdr',
-    hasContent: true,
-    isEnabled: ({ adminConfig }) => {
-      const fleetsCfg = sanitizeFleetsConfig(adminConfig?.fleets);
-      return (
-        fleetsCfg.switchOn &&
-        sanitizeCommanderFleetsConfig(fleetsCfg.commander).switchOn
-      );
-    },
-  },
-  {
     id: 'staff',
     labelKey: 'command.tab.staff',
     hasContent: true,
@@ -117,36 +116,121 @@ export const COMMAND_TABS: readonly CommandTabConfig[] = [
   { id: 'log', labelKey: 'command.tab.log', hasContent: true },
 ];
 
+export const COMMAND_GROUPS: readonly CommandGroupConfig[] = [
+  {
+    id: 'overview',
+    labelKey: 'command.group.overview',
+    sections: ['overview', 'events', 'log'],
+  },
+  {
+    id: 'inbox',
+    labelKey: 'command.group.inbox',
+    sections: ['inbox'],
+  },
+  {
+    id: 'nation',
+    labelKey: 'command.group.nation',
+    sections: ['fund', 'policy'],
+  },
+  {
+    id: 'bases',
+    labelKey: 'command.group.bases',
+    sections: ['bases', 'staff'],
+  },
+  {
+    id: 'military',
+    labelKey: 'command.group.military',
+    sections: ['fleet', 'intel'],
+  },
+];
+
+const TAB_CONFIG_MAP = new Map<CommandTabId, CommandTabConfig>(
+  COMMAND_TABS.map((tab) => [tab.id, tab])
+);
+
+const SECTION_TO_GROUP_MAP = new Map<CommandTabId, CommandGroupId>();
+for (const group of COMMAND_GROUPS) {
+  for (const sectionId of group.sections) {
+    SECTION_TO_GROUP_MAP.set(sectionId, group.id);
+  }
+}
+
+function resolveGroupForSection(tab: string | undefined): CommandGroupId | null {
+  if (!tab) return null;
+  const directGroup = COMMAND_GROUPS.find((g) => g.id === tab);
+  if (directGroup) return directGroup.id;
+  return SECTION_TO_GROUP_MAP.get(tab as CommandTabId) ?? null;
+}
+
 export function CommandView() {
   const { t } = useI18n();
   const pilot = useGameStore((s) => s.pilot);
   const adminConfig = useGameStore((s) => s.adminConfig);
   const commandTabRequest = useGameStore((s) => s.commandTabRequest);
   const clearCommandTabRequest = useGameStore((s) => s.clearCommandTabRequest);
-  const [activeSubTab, setActiveSubTab] = useState<CommandTabId>(() => {
+  const pendingScrollSectionRef = useRef<CommandTabId | null>(null);
+
+  const visibleSectionSet = useMemo(() => {
+    const set = new Set<CommandTabId>();
+    for (const tab of COMMAND_TABS) {
+      if (
+        tab.hasContent &&
+        (!tab.isEnabled || tab.isEnabled({ adminConfig, pilot }))
+      ) {
+        set.add(tab.id);
+      }
+    }
+    return set;
+  }, [adminConfig, pilot]);
+
+  const visibleGroups = useMemo(
+    () =>
+      COMMAND_GROUPS.map((group) => ({
+        ...group,
+        visibleSections: group.sections
+          .filter((sectionId) => visibleSectionSet.has(sectionId))
+          .map((sectionId) => TAB_CONFIG_MAP.get(sectionId)!),
+      })).filter((group) => group.visibleSections.length > 0),
+    [visibleSectionSet]
+  );
+
+  const [activeGroupId, setActiveGroupId] = useState<CommandGroupId>(() => {
     const req = useGameStore.getState().commandTabRequest?.tab;
-    return COMMAND_TABS.some((tab) => tab.id === req)
-      ? (req as CommandTabId)
-      : 'overview';
+    return resolveGroupForSection(req) ?? 'overview';
   });
+
+  const [openSections, setOpenSections] = useState<
+    Partial<Record<CommandTabId, boolean>>
+  >(() => {
+    const req = useGameStore.getState().commandTabRequest?.tab;
+    if (req && SECTION_TO_GROUP_MAP.has(req as CommandTabId)) {
+      return { [req as CommandTabId]: true };
+    }
+    return { overview: true };
+  });
+
+  const openAndFocusSection = useCallback((sectionId: CommandTabId) => {
+    const groupId = SECTION_TO_GROUP_MAP.get(sectionId);
+    if (!groupId) return;
+    setActiveGroupId(groupId);
+    setOpenSections((prev) => ({
+      ...prev,
+      [sectionId]: true,
+    }));
+    pendingScrollSectionRef.current = sectionId;
+  }, []);
 
   useEffect(() => {
     if (!commandTabRequest) return;
-    if (COMMAND_TABS.some((tab) => tab.id === commandTabRequest.tab)) {
-      setActiveSubTab(commandTabRequest.tab as CommandTabId);
+    const target = commandTabRequest.tab;
+    if (SECTION_TO_GROUP_MAP.has(target as CommandTabId)) {
+      openAndFocusSection(target as CommandTabId);
+    } else {
+      const groupId = resolveGroupForSection(target);
+      if (groupId) setActiveGroupId(groupId);
     }
     clearCommandTabRequest();
-  }, [commandTabRequest, clearCommandTabRequest]);
-
-  const visibleTabs = useMemo(
-    () =>
-      COMMAND_TABS.filter(
-        (tab) =>
-          tab.hasContent &&
-          (!tab.isEnabled || tab.isEnabled({ adminConfig, pilot }))
-      ),
-    [adminConfig, pilot]
-  );
+  }, [commandTabRequest, clearCommandTabRequest, openAndFocusSection]);
 
   const openInboxCount = useMemo(() => {
     const nation = sanitizeNationConfig(adminConfig?.nation);
@@ -167,11 +251,74 @@ export function CommandView() {
     );
   }, [adminConfig?.nation, pilot.intelMerchant]);
 
-  const currentTabId: CommandTabId = visibleTabs.some(
-    (tab) => tab.id === activeSubTab
-  )
-    ? activeSubTab
-    : visibleTabs[0]?.id ?? 'overview';
+  const currentGroup =
+    visibleGroups.find((g) => g.id === activeGroupId) ??
+    visibleGroups[0] ??
+    null;
+
+  useEffect(() => {
+    const targetId = pendingScrollSectionRef.current;
+    if (!targetId) return;
+    pendingScrollSectionRef.current = null;
+    const el = document.querySelector(
+      `[data-testid="command-section-${targetId}"]`
+    );
+    if (el && typeof el.scrollIntoView === 'function') {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, [currentGroup?.id, openSections]);
+
+  const handleSelectGroup = (groupId: CommandGroupId) => {
+    setActiveGroupId(groupId);
+    const group = visibleGroups.find((g) => g.id === groupId);
+    const firstSectionId = group?.visibleSections[0]?.id;
+    if (!firstSectionId) return;
+    // Reset to first block open, others closed when switching group tabs
+    setOpenSections((prev) => {
+      const next: Partial<Record<CommandTabId, boolean>> = { ...prev };
+      for (const s of group.visibleSections) {
+        next[s.id] = s.id === firstSectionId;
+      }
+      return next;
+    });
+  };
+
+  const toggleSection = (sectionId: CommandTabId, currentlyOpen: boolean) => {
+    setOpenSections((prev) => ({
+      ...prev,
+      [sectionId]: !currentlyOpen,
+    }));
+  };
+
+  const renderSectionContent = (sectionId: CommandTabId) => {
+    switch (sectionId) {
+      case 'overview':
+        return (
+          <CommandOverviewTab
+            onOpenLog={() => openAndFocusSection('log')}
+            onOpenIntel={() => openAndFocusSection('intel')}
+          />
+        );
+      case 'events':
+        return <CommandEventsTab />;
+      case 'fund':
+        return <CommandFundTab />;
+      case 'inbox':
+        return <CommandInboxTab />;
+      case 'policy':
+        return <CommandPolicyTab />;
+      case 'bases':
+        return <CommandBasesTab />;
+      case 'fleet':
+        return <CommandFleetTab />;
+      case 'staff':
+        return <CommandStaffTab />;
+      case 'intel':
+        return <CommandIntelTab />;
+      case 'log':
+        return <CommandLogTab />;
+    }
+  };
 
   return (
     <div
@@ -192,24 +339,24 @@ export function CommandView() {
             role="tablist"
             aria-label={t('command.title')}
           >
-            {visibleTabs.map((tab) => {
-              const isActive = currentTabId === tab.id;
+            {visibleGroups.map((group) => {
+              const isActive = currentGroup?.id === group.id;
               return (
                 <button
-                  key={tab.id}
+                  key={group.id}
                   type="button"
                   role="tab"
                   aria-selected={isActive}
-                  data-testid={`command-tab-${tab.id}`}
-                  onClick={() => setActiveSubTab(tab.id)}
+                  data-testid={`command-tab-${group.id}`}
+                  onClick={() => handleSelectGroup(group.id)}
                   className={`min-h-[44px] md:min-h-[34px] px-3 py-1.5 rounded border text-xs sm:text-sm font-medium transition-colors cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5 ${
                     isActive
                       ? 'bg-slate-800 border-amber-400/80 text-amber-200 font-semibold'
                       : 'bg-slate-900/75 border-slate-800 text-slate-300 hover:bg-slate-800/70 hover:text-slate-100'
                   }`}
                 >
-                  <span>{t(tab.labelKey)}</span>
-                  {tab.id === 'inbox' && openInboxCount > 0 && (
+                  <span>{t(group.labelKey)}</span>
+                  {group.id === 'inbox' && openInboxCount > 0 && (
                     <span
                       data-testid="command-tab-inbox-badge"
                       className="px-1.5 min-w-[18px] h-[18px] rounded-full bg-rose-600 text-white font-mono-nums text-[10px] font-bold inline-flex items-center justify-center"
@@ -217,7 +364,7 @@ export function CommandView() {
                       {openInboxCount}
                     </span>
                   )}
-                  {tab.id === 'intel' && merchantPresent && (
+                  {group.id === 'military' && merchantPresent && (
                     <span
                       data-testid="command-tab-intel-dot"
                       className="w-2 h-2 rounded-full bg-rose-600 shrink-0"
@@ -230,23 +377,79 @@ export function CommandView() {
           </div>
         </header>
 
-        <div className="min-w-0">
-          {currentTabId === 'overview' && (
-            <CommandOverviewTab
-              onOpenLog={() => setActiveSubTab('log')}
-              onOpenIntel={() => setActiveSubTab('intel')}
-            />
-          )}
-          {currentTabId === 'events' && <CommandEventsTab />}
-          {currentTabId === 'fund' && <CommandFundTab />}
-          {currentTabId === 'inbox' && <CommandInboxTab />}
-          {currentTabId === 'policy' && <CommandPolicyTab />}
-          {currentTabId === 'bases' && <CommandBasesTab />}
-          {currentTabId === 'fleet' && <CommandFleetTab />}
-          {currentTabId === 'cmdr' && <CommandCmdrTab />}
-          {currentTabId === 'staff' && <CommandStaffTab />}
-          {currentTabId === 'intel' && <CommandIntelTab />}
-          {currentTabId === 'log' && <CommandLogTab />}
+        <div className="min-w-0 flex flex-col gap-3">
+          {currentGroup &&
+            currentGroup.visibleSections.map((section, idx) => {
+              const singleBlock = currentGroup.visibleSections.length === 1;
+              const isOpen = singleBlock
+                ? true
+                : openSections[section.id] !== undefined
+                ? Boolean(openSections[section.id])
+                : idx === 0;
+
+              if (singleBlock) {
+                return (
+                  <section
+                    key={section.id}
+                    data-testid={`command-section-${section.id}`}
+                    className="min-w-0"
+                  >
+                    {renderSectionContent(section.id)}
+                  </section>
+                );
+              }
+
+              return (
+                <section
+                  key={section.id}
+                  data-testid={`command-section-${section.id}`}
+                  data-open={isOpen ? 'true' : 'false'}
+                  className="min-w-0 rounded-lg border border-slate-800/90 bg-[#0C121D]/90 overflow-hidden"
+                >
+                  <button
+                    type="button"
+                    data-testid={`command-section-toggle-${section.id}`}
+                    aria-expanded={isOpen}
+                    onClick={() => toggleSection(section.id, isOpen)}
+                    className="w-full min-h-[44px] px-3.5 py-2.5 flex items-center justify-between gap-2 text-left bg-slate-900/60 hover:bg-slate-800/70 transition-colors cursor-pointer"
+                  >
+                    <span className="inline-flex items-center gap-2 min-w-0 text-sm font-semibold text-slate-100">
+                      <span className="truncate">{t(section.labelKey)}</span>
+                      {section.id === 'intel' && merchantPresent && (
+                        <span
+                          data-testid="command-section-intel-dot"
+                          className="w-2 h-2 rounded-full bg-rose-600 shrink-0"
+                          aria-hidden="true"
+                        />
+                      )}
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-300 shrink-0">
+                      <span>
+                        {isOpen
+                          ? t('command.section.close')
+                          : t('command.section.open')}
+                      </span>
+                      {isOpen ? (
+                        <ChevronUp
+                          className="w-4 h-4 text-amber-400"
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <ChevronDown
+                          className="w-4 h-4 text-slate-400"
+                          aria-hidden="true"
+                        />
+                      )}
+                    </span>
+                  </button>
+                  {isOpen && (
+                    <div className="p-3 sm:p-4 border-t border-slate-800/80 min-w-0">
+                      {renderSectionContent(section.id)}
+                    </div>
+                  )}
+                </section>
+              );
+            })}
         </div>
       </div>
     </div>

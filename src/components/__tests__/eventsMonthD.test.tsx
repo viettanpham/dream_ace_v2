@@ -20,7 +20,7 @@ import { CommandView } from '../command/CommandView';
 function openEventsTab(container: HTMLElement) {
   act(() => {
     container
-      .querySelector<HTMLButtonElement>('[data-testid="command-tab-events"]')!
+      .querySelector<HTMLButtonElement>('[data-testid="command-section-toggle-events"]')!
       .click();
   });
 }
@@ -322,14 +322,13 @@ describe('TASK EVENTS-MONTH-d — CommandView Events tab', () => {
       root!.render(createElement(CommandView));
     });
 
-    const tabButtons = Array.from(
-      container!.querySelectorAll<HTMLButtonElement>('[role="tab"]')
-    );
-    const tabIds = tabButtons.map((b) => b.getAttribute('data-testid'));
-    expect(tabIds[0]).toBe('command-tab-overview');
-    expect(tabIds[1]).toBe('command-tab-events');
+    const sectionIds = Array.from(
+      container!.querySelectorAll<HTMLElement>('[data-testid^="command-section-toggle-"]')
+    ).map((b) => b.getAttribute('data-testid'));
+    expect(sectionIds[0]).toBe('command-section-toggle-overview');
+    expect(sectionIds[1]).toBe('command-section-toggle-events');
     expect(
-      container!.querySelector('[data-testid="command-tab-events"]')?.textContent
-    ).toBe('Sự kiện');
+      container!.querySelector('[data-testid="command-section-toggle-events"]')?.textContent
+    ).toContain('Sự kiện');
   });
 });

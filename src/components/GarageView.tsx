@@ -7,6 +7,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react';
 import {
+  BookOpen,
   Check,
   ChevronDown,
   ChevronUp,
@@ -705,6 +706,16 @@ export function GarageView() {
             {t('garage.subtitle')}
           </p>
         </div>
+
+        <button
+          type="button"
+          data-testid="garage-open-library-btn"
+          onClick={() => setActiveTab('library')}
+          className="md:hidden min-h-[44px] px-3 py-1.5 rounded-lg border border-rose-500/60 bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
+        >
+          <BookOpen className="w-4 h-4 shrink-0" aria-hidden="true" />
+          <span>{t('sidebar.library')}</span>
+        </button>
 
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-2">

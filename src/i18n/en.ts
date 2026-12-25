@@ -9117,6 +9117,14 @@ export const EN_TRANSLATIONS = {
   'gear.ui.stat.splash': 'Splash damage',
   'gear.ui.stat.detectStealth': 'Stealth detect',
   'gear.ui.detectOn': 'On',
+  'sidebar.fleets': 'Fleets',
+  'command.group.overview': 'Overview',
+  'command.group.inbox': 'Inbox',
+  'command.group.nation': 'Nation',
+  'command.group.bases': 'Bases',
+  'command.group.military': 'Military',
+  'command.section.open': 'Open',
+  'command.section.close': 'Collapse',
 } as const;
 
 

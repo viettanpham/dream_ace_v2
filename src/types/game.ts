@@ -5549,6 +5549,6 @@ export interface MysteryBoxesConfig {
   rows: MysteryBoxRow[];
 }
 
-export type BaseTab = 'gear' | 'warehouse' | 'garage' | 'skill' | 'shop' | 'map' | 'command' | 'library';
+export type BaseTab = 'gear' | 'warehouse' | 'garage' | 'skill' | 'shop' | 'map' | 'command' | 'fleets' | 'library';
 
 export type ScreenState = 'TITLE' | 'HANGAR' | 'SHOP' | 'BATTLE';

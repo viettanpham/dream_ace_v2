@@ -2165,3 +2165,27 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/components/__tests__/gearDetailActionBarU2c2.test.tsx — GEAR-UI-2a queried docked `gear-detail-dialog` in `document.body` and scoped old bottom bar check to `div.border-t.pt-3`
 - src/components/__tests__/gearPaperDollU2c1.test.tsx — GEAR-UI-2a queried `detail-unequip-shortcut` in `document.body` portal
 - src/components/__tests__/gearSwapPickerL2.test.tsx — GEAR-UI-2a queried docked `gear-detail-dialog` in `document.body`
+- src/types/game.ts — CMD-TABS-1 added `'fleets'` to `BaseTab`
+- src/store/useGameStore.ts — CMD-TABS-1 routed `openCommandSubTab('cmdr')` directly to `activeTab: 'fleets'`
+- src/components/SidebarNav.tsx — CMD-TABS-1 added `fleets` item ("Hạm đội" / `Swords`) after `command`, exported `isFleetsTabVisible`, replaced `library` with `fleets` on mobile bar with dynamic `grid-cols-6|7|8`
+- src/components/HangarScreen.tsx — CMD-TABS-1 rendered `CommandCmdrTab` unchanged inside `CommandView` scroll wrapper on `fleets` tab (falls back to `GearView` when hidden)
+- src/components/GarageView.tsx — CMD-TABS-1 added phone-only `garage-open-library-btn` (`md:hidden`) at top of Nhân vật screen
+- src/components/command/CommandView.tsx — CMD-TABS-1 consolidated 11 tabs into 5 (`overview`, `inbox`, `nation`, `bases`, `military`) with stacked collapsible blocks (`command-section-<oldId>`, first open, only open mounted, 1-block tab headerless, `isEnabled` & badges preserved), removed `'cmdr'`, deep-link + overview buttons open & scroll to section
+- src/i18n/vi.ts — CMD-TABS-1 added `sidebar.fleets`, `command.group.*`, `command.section.open|close`
+- src/i18n/en.ts — CMD-TABS-1 added matching English keys
+- src/components/__tests__/cmdTabs1.test.tsx — NEW CMD-TABS-1 5 tests (5 tabs, toggle open/close, staff deep link, cmdr fleets + fallback, phone bar vs desktop sidebar & GarageView Library button)
+- src/components/__tests__/cmdr2a1.test.tsx — CMD-TABS-1 rendered `CommandCmdrTab` directly
+- src/components/__tests__/cmdrUi1a.test.tsx — CMD-TABS-1 rendered `CommandCmdrTab` directly
+- src/components/__tests__/cmdrUi1b.test.tsx — CMD-TABS-1 rendered `CommandCmdrTab` directly
+- src/components/__tests__/cmdrUi1c.test.tsx — CMD-TABS-1 rendered `CommandCmdrTab` directly
+- src/components/__tests__/cmdrUi1d.test.tsx — CMD-TABS-1 rendered `CommandCmdrTab` directly
+- src/components/__tests__/cmd1a.test.tsx — CMD-TABS-1 clicked `command-section-toggle-log`
+- src/components/__tests__/cmd1b.test.tsx — CMD-TABS-1 clicked `command-tab-bases` then `command-section-toggle-staff`
+- src/components/__tests__/cmd2.test.tsx — CMD-TABS-1 clicked `command-tab-nation`
+- src/components/__tests__/cmd3.test.tsx — CMD-TABS-1 clicked `command-tab-nation` and toggled `policy`
+- src/components/__tests__/eventsMonthD.test.tsx — CMD-TABS-1 clicked `command-section-toggle-events`
+- src/components/__tests__/commandFleetTabBr21.test.tsx — CMD-TABS-1 clicked `command-tab-military` and toggled `fleet`
+- src/components/__tests__/libraryAdmiralsBr22.test.tsx — CMD-TABS-1 clicked `command-tab-military`
+- src/components/__tests__/takeoverBr8.test.tsx — CMD-TABS-1 checked `command-section-toggle-log` label
+- src/components/__tests__/foe2.test.tsx — CMD-TABS-1 clicked `command-tab-military` and toggled `intel`
+- src/components/__tests__/warehouseViewW1b1.test.tsx — CMD-TABS-1 matched mobile grid column count to visible items

@@ -3299,6 +3299,16 @@ export const useGameStore = create<GameStoreState>()(
         const state = get();
         if (isBattleActive(state)) return;
         soundFx.playClick();
+        if (tab === 'cmdr') {
+          set({
+            screen: 'HANGAR',
+            activeTab: 'fleets',
+            libraryWideView: false,
+            openBaseScreenId: null,
+            commandTabRequest: null,
+          });
+          return;
+        }
         set({
           screen: 'HANGAR',
           activeTab: 'command',

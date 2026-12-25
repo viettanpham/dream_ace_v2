@@ -309,13 +309,21 @@ describe('FOE-2 — Faction leaders in Tổng quan, Tình báo tab, and Map brie
       root!.render(createElement(CommandView));
     });
 
-    const intelTabBtn = container!.querySelector(
-      '[data-testid="command-tab-intel"]'
+    const milTabBtn = container!.querySelector(
+      '[data-testid="command-tab-military"]'
     ) as HTMLButtonElement | null;
-    expect(intelTabBtn).not.toBeNull();
+    expect(milTabBtn).not.toBeNull();
     act(() => {
-      intelTabBtn!.click();
+      milTabBtn!.click();
     });
+    const intelToggle = container!.querySelector(
+      '[data-testid="command-section-toggle-intel"]'
+    ) as HTMLButtonElement | null;
+    if (intelToggle && intelToggle.getAttribute('aria-expanded') === 'false') {
+      act(() => {
+        intelToggle.click();
+      });
+    }
 
     expect(container!.querySelector('[data-testid="intel-faction-name"]')?.textContent).toBe(
       'Đế quốc Umbra'

@@ -185,7 +185,7 @@ describe('CMD-2 — Nation Fund, Inbox, Sidebar Badge & Base Situation Dialog', 
     });
 
     const fundTabBtn = container!.querySelector(
-      '[data-testid="command-tab-fund"]'
+      '[data-testid="command-tab-nation"]'
     ) as HTMLButtonElement | null;
     expect(fundTabBtn).not.toBeNull();
 
@@ -246,7 +246,7 @@ describe('CMD-2 — Nation Fund, Inbox, Sidebar Badge & Base Situation Dialog', 
     act(() => {
       (
         container!.querySelector(
-          '[data-testid="command-tab-fund"]'
+          '[data-testid="command-tab-nation"]'
         ) as HTMLButtonElement
       ).click();
     });

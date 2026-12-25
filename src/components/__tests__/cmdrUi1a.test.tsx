@@ -12,7 +12,7 @@ import {
 } from '../../engine/fleets';
 import { useGameStore } from '../../store/useGameStore';
 import type { AdminConfig, Fleet, PilotAccount } from '../../types/game';
-import { CommandView } from '../command/CommandView';
+import { CommandCmdrTab } from '../command/CommandCmdrTab';
 
 const { recallFleetMock } = vi.hoisted(() => ({
   recallFleetMock: vi.fn<typeof recallFleet>(),
@@ -154,14 +154,7 @@ function makeTestPilot(): PilotAccount {
 
 function openCmdrTab() {
   act(() => {
-    root!.render(createElement(CommandView));
-  });
-  const btn = container!.querySelector(
-    '[data-testid="command-tab-cmdr"]'
-  ) as HTMLButtonElement | null;
-  expect(btn).not.toBeNull();
-  act(() => {
-    btn!.click();
+    root!.render(createElement(CommandCmdrTab));
   });
 }
 

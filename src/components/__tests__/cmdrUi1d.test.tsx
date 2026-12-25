@@ -18,7 +18,7 @@ import {
 } from '../../engine/taskForces';
 import { useGameStore } from '../../store/useGameStore';
 import type { AdminConfig, Fleet, PilotAccount, TaskForce } from '../../types/game';
-import { CommandView } from '../command/CommandView';
+import { CommandCmdrTab } from '../command/CommandCmdrTab';
 
 const {
   getBaseDispatchStatusMock,
@@ -175,14 +175,7 @@ function setInputValue(el: HTMLInputElement, value: string) {
 function openCmdrDispatch() {
   act(() => {
     root = createRoot(container!);
-    root.render(createElement(CommandView));
-  });
-  const tabBtn = container!.querySelector(
-    '[data-testid="command-tab-cmdr"]'
-  ) as HTMLButtonElement | null;
-  expect(tabBtn).not.toBeNull();
-  act(() => {
-    tabBtn!.click();
+    root.render(createElement(CommandCmdrTab));
   });
   const openBtn = container!.querySelector(
     '[data-testid="cmdr-multi-dispatch-btn"]'

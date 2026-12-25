@@ -13,7 +13,7 @@ import {
 import { createTaskForce } from '../../engine/taskForces';
 import { useGameStore } from '../../store/useGameStore';
 import type { AdminConfig, Fleet, PilotAccount } from '../../types/game';
-import { CommandView } from '../command/CommandView';
+import { CommandCmdrTab } from '../command/CommandCmdrTab';
 
 const { createTaskForceMock } = vi.hoisted(() => ({
   createTaskForceMock: vi.fn<typeof createTaskForce>(),
@@ -185,14 +185,7 @@ function makePilotWithCmdrFleets(): PilotAccount {
 
 function openCmdrTab() {
   act(() => {
-    root!.render(createElement(CommandView));
-  });
-  const cmdrTabBtn = container!.querySelector(
-    '[data-testid="command-tab-cmdr"]'
-  ) as HTMLButtonElement | null;
-  expect(cmdrTabBtn).not.toBeNull();
-  act(() => {
-    cmdrTabBtn!.click();
+    root!.render(createElement(CommandCmdrTab));
   });
 }
 
