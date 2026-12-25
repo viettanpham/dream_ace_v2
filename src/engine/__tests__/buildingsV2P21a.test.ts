@@ -129,6 +129,7 @@ describe('P2-1a Buildings v2 engine', () => {
     expect(getBuildingLevelEffectRows(kho, 4)).toEqual([
       { key: 'supplyDecayPct', value: -62 },
       { key: 'supplyCapPlus', value: 5 },
+      { key: 'nmStorageCapPlus', value: 100000 },
     ]);
     expect(getBuildingRawCostAtLevel(khu, 3)).toBe(12000);
     expect(getBuildingRawCostAtLevel(khu, 4)).toBe(15000);

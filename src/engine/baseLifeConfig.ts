@@ -420,7 +420,9 @@ export const DEFAULT_BASE_LIFE_CONFIG: BaseLifeConfig = {
         mining_station: { buildTimePct: -25 },
       },
     },
+    autoBuildSkipInactive: true,
     buildingsV2Applied: true,
+    buildingsCatalogV2Applied: true,
   },
   traits: {
     maxPerBase: 2,
@@ -899,8 +901,12 @@ export function cloneBaseLifeConfig(
       prebuiltByTier: clonePrebuiltByTier(cfg.buildings.prebuiltByTier),
       crews: cloneBuildingsCrewsConfig(cfg.buildings.crews),
       buildingRules: cloneBuildingsRulesConfig(cfg.buildings.buildingRules),
+      autoBuildSkipInactive: cfg.buildings.autoBuildSkipInactive !== false,
       ...(cfg.buildings.buildingsV2Applied !== undefined
         ? { buildingsV2Applied: cfg.buildings.buildingsV2Applied }
+        : {}),
+      ...(cfg.buildings.buildingsCatalogV2Applied !== undefined
+        ? { buildingsCatalogV2Applied: cfg.buildings.buildingsCatalogV2Applied }
         : {}),
     },
     traits: {
@@ -1512,6 +1518,7 @@ export function sanitizeBaseLifeConfig(raw?: unknown): BaseLifeConfig {
       : {};
   const catalog = sanitizeBaseBuildingCatalog(rawBuildings.catalog, {
     buildingsV2Applied: rawBuildings.buildingsV2Applied,
+    buildingsCatalogV2Applied: rawBuildings.buildingsCatalogV2Applied,
   });
   const buildings: BaseLifeBuildingsConfig = {
     baseBuildDays: clampInt(rawBuildings.baseBuildDays, def.buildings.baseBuildDays, 0),
@@ -1526,7 +1533,12 @@ export function sanitizeBaseLifeConfig(raw?: unknown): BaseLifeConfig {
     prebuiltByTier: sanitizePrebuiltByTier(rawBuildings.prebuiltByTier, catalog),
     crews: sanitizeBuildingsCrewsConfig(rawBuildings.crews),
     buildingRules: sanitizeBuildingsRulesConfig(rawBuildings.buildingRules),
+    autoBuildSkipInactive:
+      typeof rawBuildings.autoBuildSkipInactive === 'boolean'
+        ? rawBuildings.autoBuildSkipInactive
+        : true,
     buildingsV2Applied: true,
+    buildingsCatalogV2Applied: true,
   };
 
   const rawTraits =

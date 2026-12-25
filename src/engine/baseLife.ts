@@ -44,6 +44,7 @@ import { getBaseEffectivePopCap, getCapitalMkFloor } from './capitalScale';
 import {
   completeFinishedBuildingsForLife,
   ensureCoreBuildingsOnLife,
+  ensureTramVanTaiOnLife,
 } from './baseBuildingsEngine';
 import { runBaseGovernment } from './baseGovernment';
 import { tickTakeoversForDay } from './baseCapture';
@@ -1421,7 +1422,10 @@ export function initBaseLife(
       forceCommitCfg,
       baseTypesCfg
     );
-    const draftLife: BaseLifeState = ensureCoreBuildingsOnLife(draftLifeBase, cfg);
+    const draftLife: BaseLifeState = ensureTramVanTaiOnLife(
+      ensureCoreBuildingsOnLife(draftLifeBase, cfg),
+      cfg
+    );
 
     const mods = getBaseModifiers(
       {
@@ -1480,6 +1484,7 @@ export function initBaseLife(
     ...pilot,
     baseStates: nextBaseStates,
     coreBuildingsV2Applied: true,
+    tramVanTaiV2Applied: true,
   };
 }
 

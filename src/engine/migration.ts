@@ -296,7 +296,10 @@ import {
 } from './baseLifeConfig';
 import { getBaseEffectivePopCap } from './capitalScale';
 import { sanitizeBaseLifeState, sanitizeWorldNews } from './baseLife';
-import { ensureCoreBuildingsOnLife } from './baseBuildingsEngine';
+import {
+  ensureCoreBuildingsOnLife,
+  ensureTramVanTaiOnLife,
+} from './baseBuildingsEngine';
 import {
   cloneForceCommitConfig,
   DEFAULT_FORCE_COMMIT_CONFIG,
@@ -2978,13 +2981,17 @@ export function migrateSaveData(
               adminConfig.baseTypes
             )
           : undefined;
-        const cleanLife =
+        const cleanLifeWithCore =
           cleanLifeWithSquads && rawPilot.coreBuildingsV2Applied !== true
             ? ensureCoreBuildingsOnLife(
                 cleanLifeWithSquads,
                 adminConfig.baseLife
               )
             : cleanLifeWithSquads;
+        const cleanLife =
+          cleanLifeWithCore && rawPilot.tramVanTaiV2Applied !== true
+            ? ensureTramVanTaiOnLife(cleanLifeWithCore, adminConfig.baseLife)
+            : cleanLifeWithCore;
         const rawSnap = rawB.siegeMaxSnapshot;
         const cleanRawSnap =
           rawSnap &&
@@ -3612,6 +3619,7 @@ export function migrateSaveData(
         ? { nationInitApplied: true }
         : {}),
       coreBuildingsV2Applied: true,
+      tramVanTaiV2Applied: true,
       ...(sanitizedWpExchange !== undefined
         ? { wpExchange: sanitizedWpExchange }
         : {}),

@@ -1901,6 +1901,7 @@ export interface PilotAccount {
   nationWp?: number;
   nationInitApplied?: boolean;
   coreBuildingsV2Applied?: boolean;
+  tramVanTaiV2Applied?: boolean;
   wpExchange?: PilotWpExchangeState;
   worldNews?: WorldNewsEntry[];
   managers?: PilotManagersState;
@@ -4510,6 +4511,7 @@ export interface BaseLifeBuildingEffects {
   managerSeatsPlus?: number;
   buildQueuePlus?: number;
   marketTaxPct?: number;
+  nmStorageCapPlus?: number;
 }
 
 export interface BaseTypePassiveEffects
@@ -4578,6 +4580,7 @@ export interface BuildingEffectFormula {
   atL1: number;
   perLevel: number;
   perBac: number;
+  cap?: number;
 }
 
 export interface BaseLifeBuildingDef {
@@ -4587,10 +4590,16 @@ export interface BaseLifeBuildingDef {
   category?: BuildingCategory;
   jobGroup?: BuildingJobGroup;
   namesByBac?: string[];
+  namesByBacEn?: string[];
   maxLevel: number;
   minTier: number;
   capitalOnly: boolean;
   notForCapital?: boolean;
+  uniqueFaction?: 'allied' | 'hostile';
+  deployOnly?: boolean;
+  skillIds?: string[];
+  descriptionVi?: string;
+  descriptionEn?: string;
   costL1?: number;
   costGrowthPct?: number;
   nmPerBac?: number;
@@ -4628,7 +4637,9 @@ export interface BaseLifeBuildingsConfig {
   prebuiltByTier: BaseLifePrebuiltByTier;
   crews: BaseLifeBuildingsCrewsConfig;
   buildingRules?: BaseLifeBuildingsRulesConfig;
+  autoBuildSkipInactive?: boolean;
   buildingsV2Applied?: boolean;
+  buildingsCatalogV2Applied?: boolean;
 }
 
 export interface BaseLifeTraitEffects {

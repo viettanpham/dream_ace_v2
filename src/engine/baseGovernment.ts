@@ -32,6 +32,7 @@ import { getBaseAdmiralMods } from './admirals';
 import {
   canBuild,
   getBaseBuildCrews,
+  isBuildingAllEffectsInactive,
   startBaseBuild,
 } from './baseBuildingsEngine';
 import {
@@ -807,7 +808,9 @@ export function pickNextBuild(
     ? getEmergencyReserve(life, cfg)
     : getBuildReserve(life, sector, state, cfg);
   const catalog = cfg.buildings.catalog;
+  const catalogById = new Map(catalog.map((b) => [b.id, b]));
   const catalogIds = new Set(catalog.map((b) => b.id));
+  const skipInactive = cfg.buildings.autoBuildSkipInactive !== false;
   const hasMkFloor = (life.mkFloor ?? 0) > 0;
   const moRongAllowed =
     catalogIds.has('mo_rong') &&
@@ -817,6 +820,13 @@ export function pickNextBuild(
   const seen = new Set<string>();
   const pushCandidate = (buildingId: string, mustSave: boolean) => {
     if (!buildingId || seen.has(buildingId) || !catalogIds.has(buildingId)) {
+      return;
+    }
+    const def = catalogById.get(buildingId);
+    if (def?.uniqueFaction && def.uniqueFaction !== faction) {
+      return;
+    }
+    if (skipInactive && def && isBuildingAllEffectsInactive(def)) {
       return;
     }
     if (isEmergency && !EMERGENCY_BUILDING_ID_SET.has(buildingId)) {
@@ -922,6 +932,7 @@ export function pickNextBuild(
         : Math.max(0, Math.floor(pilot.enemyFaction?.fundWp ?? 0));
     const check = canBuild(life, cand.buildingId, cfg, safeDay, {
       baseType: sector.baseType,
+      faction,
       payer: 'base',
       nationWp: nationWpAvail,
       ...(typeof life.nmStock === 'number' ? { nmStock: life.nmStock } : {}),
@@ -2030,6 +2041,7 @@ export function runBaseGovernment(
                   : Math.max(0, Math.floor(working.enemyFaction?.fundWp ?? 0));
               const check = canBuild(curLife, candId, cfg, safeDay, {
                 baseType: node.baseType,
+                faction,
                 payer: 'base',
                 nationWp: emNationWp,
                 ...(typeof curLife.nmStock === 'number'
@@ -2136,6 +2148,7 @@ export function runBaseGovernment(
                   : Math.max(0, Math.floor(working.enemyFaction?.fundWp ?? 0));
               const check = canBuild(curLife, candId, cfg, safeDay, {
                 baseType: node.baseType,
+                faction,
                 payer: 'base',
                 nationWp: normNationWp,
                 ...(typeof curLife.nmStock === 'number'

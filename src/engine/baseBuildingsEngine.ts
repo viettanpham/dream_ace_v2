@@ -8,6 +8,7 @@ import {
   getBuildingRawCostAtLevel,
   getPrebuiltBuildingsForTier,
   SUB_GATE_BUILDING_ID,
+  SUB_PREBUILT_BUILDING_IDS,
 } from '../data/baseBuildings';
 import { getMapNodeById, getMapNodes } from '../data/maps';
 import type {
@@ -17,6 +18,7 @@ import type {
   BaseLifeConfig,
   BaseLifeState,
   BaseType,
+  BaseFaction,
   NationBuffsConfig,
   PilotAccount,
   TravelConfig,
@@ -41,6 +43,7 @@ import {
 import { getBaseBuildSlots } from './capitalScale';
 import { applyReductionFloor } from './nationBuffs';
 import { getBaseAdmiralMods } from './admirals';
+import { isEffectActive } from './baseEffects';
 
 export type BuildingCheckReason =
   | 'switch_off'
@@ -48,6 +51,8 @@ export type BuildingCheckReason =
   | 'unknown_building'
   | 'capital_only'
   | 'not_for_capital'
+  | 'faction_only'
+  | 'deploy_only'
   | 'tier_too_low'
   | 'mk_too_low'
   | 'max_level'
@@ -82,11 +87,87 @@ export function isCoreBuildingId(
   return false;
 }
 
+const FALLBACK_SUB_BUILDING_ID_SET = new Set<string>([
+  'tram_van_tai',
+  'kho_phu',
+  'trai_tam_cu',
+]);
+
 export function isNoSlotBuilding(
   id: string,
   cfg?: Partial<BaseLifeConfig> | null
 ): boolean {
-  return NO_SLOT_BUILDING_ID_SET.has(id) || isCoreBuildingId(id, cfg);
+  if (NO_SLOT_BUILDING_ID_SET.has(id) || isCoreBuildingId(id, cfg)) return true;
+  const catalog = cfg?.buildings?.catalog;
+  if (Array.isArray(catalog)) {
+    const def = catalog.find((b) => b.id === id);
+    if (def?.category === 'sub') return true;
+  }
+  return FALLBACK_SUB_BUILDING_ID_SET.has(id);
+}
+
+/**
+ * Ensures prebuilt `sub` buildings (e.g. `tram_van_tai`) exist at least at Lv1 on every base.
+ */
+export function ensureTramVanTaiOnLife(
+  life: BaseLifeState,
+  _cfg?: Partial<BaseLifeConfig> | null
+): BaseLifeState {
+  const existingBuildings = Array.isArray(life.buildings) ? life.buildings : [];
+  let changed = false;
+  const nextBuildings = existingBuildings.map((b) => {
+    if (SUB_PREBUILT_BUILDING_IDS.includes(b.id) && b.level < 1) {
+      changed = true;
+      return {
+        ...b,
+        level: 1,
+        prebuilt: b.prebuilt ?? true,
+      };
+    }
+    return b;
+  });
+  const present = new Set(nextBuildings.map((b) => b.id));
+  for (const id of SUB_PREBUILT_BUILDING_IDS) {
+    if (!present.has(id)) {
+      changed = true;
+      nextBuildings.push({
+        id,
+        level: 1,
+        doneDay: null,
+        prebuilt: true,
+      });
+    }
+  }
+  return changed ? { ...life, buildings: nextBuildings } : life;
+}
+
+/**
+ * Returns true when a building row has no active effects (`effects` and `effectsByLevel`
+ * are empty or every referenced key is still marked `'later'`).
+ * `mo_rong` is excluded because it governs MK/slot progression.
+ */
+export function isBuildingAllEffectsInactive(def: BaseLifeBuildingDef): boolean {
+  if (def.id === 'mo_rong') return false;
+  const hasFormula = Array.isArray(def.effects) && def.effects.length > 0;
+  const hasLegacy =
+    Array.isArray(def.effectsByLevel) && def.effectsByLevel.length > 0;
+  if (!hasFormula && !hasLegacy) return true;
+  if (hasFormula) {
+    if (def.effects!.some((f) => f && typeof f.key === 'string' && isEffectActive(f.key.trim()))) {
+      return false;
+    }
+  }
+  if (hasLegacy) {
+    for (const eff of def.effectsByLevel) {
+      if (!eff || typeof eff !== 'object') continue;
+      for (const [key, val] of Object.entries(eff)) {
+        if (typeof val === 'number' && Number.isFinite(val) && isEffectActive(key)) {
+          return false;
+        }
+      }
+    }
+  }
+  return true;
 }
 
 /**
@@ -151,6 +232,7 @@ export function getUsedBuildSlots(
 
 export interface CanBuildOptions {
   baseType?: BaseType;
+  faction?: BaseFaction;
   payer?: BaseBuildPayer;
   commanderCredits?: number;
   nationWp?: number;
@@ -396,6 +478,13 @@ export function canBuild(
   if (def.notForCapital && isCapital) {
     return { ok: false, reason: 'not_for_capital', cost: 0, ...emptyMeta };
   }
+  if (
+    def.uniqueFaction &&
+    options?.faction !== undefined &&
+    options.faction !== def.uniqueFaction
+  ) {
+    return { ok: false, reason: 'faction_only', cost: 0, ...emptyMeta };
+  }
 
   const mods = getBaseModifiers(
     {
@@ -424,6 +513,9 @@ export function canBuild(
 
   const existing = life.buildings.find((b) => b.id === buildingId);
   const currentLevel = existing ? Math.max(0, Math.round(existing.level)) : 0;
+  if (currentLevel === 0 && (def.deployOnly === true || buildingId === 'trai_tam_cu')) {
+    return { ok: false, reason: 'deploy_only', cost: 0, ...emptyMeta };
+  }
   if (currentLevel >= def.maxLevel) {
     return {
       ok: false,
@@ -625,6 +717,7 @@ export function startBaseBuild(
   const admBaseMods = getBaseAdmiralMods(pilot, sectorId);
   const check = canBuild(life, buildingId, cfg, day, {
     baseType: node.baseType,
+    faction: st.faction,
     payer,
     commanderCredits: pilot.credits,
     nationWp: nationWpAvailable,

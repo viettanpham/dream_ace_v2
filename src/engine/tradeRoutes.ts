@@ -1,4 +1,5 @@
 import { getMapNodes } from '../data/maps';
+import { getBuildingBac } from '../data/baseBuildings';
 import type {
   BaseLifeConfig,
   BaseLifeState,
@@ -73,9 +74,20 @@ export function getTradeNodeLevel(
   const cfg = tradeCfg
     ? sanitizeBaseLifeTradeConfig(tradeCfg)
     : DEFAULT_BASE_LIFE_TRADE_CONFIG;
-  if (!cfg.hubTypes.includes(baseType)) return 0;
-  if (baseType === 'capital' || baseType === 'trade_station') return 2;
-  return 1;
+  if (!cfg.hubTypes.includes(baseType)) {
+    // Still count tram_thuong_mai bậc if present on the base life.
+    if (typeof base !== 'string' && base.life?.buildings) {
+      const tt = base.life.buildings.find((b) => b.id === 'tram_thuong_mai');
+      if (tt && tt.level > 0) return getBuildingBac(tt.level);
+    }
+    return 0;
+  }
+  const typeLevel = baseType === 'capital' || baseType === 'trade_station' ? 2 : 1;
+  if (typeof base !== 'string' && base.life?.buildings) {
+    const tt = base.life.buildings.find((b) => b.id === 'tram_thuong_mai');
+    if (tt && tt.level > 0) return typeLevel + getBuildingBac(tt.level);
+  }
+  return typeLevel;
 }
 
 export function isTradeHub(

@@ -103,6 +103,22 @@ export const EFFECT_KEYS: readonly EffectKeyMeta[] = [
   { key: 'loyaltyPlus', labelVi: 'Độ gắn bó', labelEn: 'Loyalty', unit: 'điểm', status: 'later' },
   { key: 'refugeeIntakePct', labelVi: 'Tiếp nhận tị nạn', labelEn: 'Refugee intake', unit: '%', status: 'later' },
   { key: 'maxTaxStepMinus', labelVi: 'Giảm bước tăng thuế', labelEn: 'Max tax step minus', unit: 'điểm', status: 'later' },
+  // P2-1b later keys (stored, not applied yet)
+  { key: 'nmPerMonth', labelVi: 'Vật liệu nano/tháng', labelEn: 'Nano Material/month', unit: '', status: 'later' },
+  { key: 'nmIndustryPerMonth', labelVi: 'NM công nghiệp/tháng', labelEn: 'Industrial NM/month', unit: '', status: 'later' },
+  { key: 'nmStorageCapPlus', labelVi: 'Sức chứa kho NM thêm', labelEn: 'Extra NM storage cap', unit: '', status: 'later' },
+  { key: 'gearPerMonth', labelVi: 'GEAR sản xuất/tháng', labelEn: 'GEAR produced/month', unit: '', status: 'later' },
+  { key: 'gearLevelPlus', labelVi: 'Cấp GEAR thêm', labelEn: 'Extra GEAR level', unit: '', status: 'later' },
+  { key: 'taxOutputPct', labelVi: 'Sản lượng thuế', labelEn: 'Tax output', unit: '%', status: 'later' },
+  { key: 'nationInterestPct', labelVi: 'Lãi suất quỹ quốc gia', labelEn: 'Nation fund interest', unit: '%', status: 'later' },
+  { key: 'groupOutputPct.service', labelVi: 'Sản lượng ngành dịch vụ', labelEn: 'Service group output', unit: '%', status: 'later' },
+  { key: 'groupOutputPct.industry', labelVi: 'Sản lượng ngành công nghiệp', labelEn: 'Industry group output', unit: '%', status: 'later' },
+  { key: 'groupOutputPct.leisure', labelVi: 'Sản lượng ngành giải trí', labelEn: 'Leisure group output', unit: '%', status: 'later' },
+  { key: 'civilGraduatesPerLevelMonth', labelVi: 'Phi công dân sự tốt nghiệp/cấp/tháng', labelEn: 'Civil graduates/level/month', unit: '', status: 'later' },
+  { key: 'civilLevelOffset', labelVi: 'Lệch cấp phi công dân sự', labelEn: 'Civil pilot level offset', unit: '', status: 'later' },
+  { key: 'civilPromoteChancePct', labelVi: 'Tỉ lệ thăng cấp phi công dân sự', labelEn: 'Civil pilot promote chance', unit: '%', status: 'later' },
+  { key: 'transportFleets', labelVi: 'Đoàn vận tải', labelEn: 'Transport fleets', unit: '', status: 'later' },
+  { key: 'campCapacityPct', labelVi: 'Sức chứa trại tạm cư', labelEn: 'Temporary camp capacity', unit: '%', status: 'later' },
 ];
 
 const EFFECT_KEY_MAP = new Map<string, EffectKeyMeta>(

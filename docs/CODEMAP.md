@@ -2212,3 +2212,19 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/components/__tests__/cmd3.test.tsx — P2-1a ITEM 0 updated test expectations to match current policy/economy labels
 - src/engine/__tests__/autoBuild1a.test.ts — P2-1a updated `NO_SLOT_BUILDING_IDS` assertion for 3 core buildings
 - src/engine/__tests__/baseTypesBr3a.test.ts — P2-1a supplied `fundWp` for L3->L4 bậc step test
+
+- src/types/game.ts — P2-1b added optional `tramVanTaiV2Applied`, `BuildingEffectFormula.cap`, `BaseLifeBuildingDef` (`uniqueFaction`, `deployOnly`, `skillIds`, descriptions, `namesByBacEn`), `nmStorageCapPlus`, `autoBuildSkipInactive`, `buildingsCatalogV2Applied`
+- src/data/baseBuildings.ts — P2-1b added 38 new catalog rows, `kho_tiep_te` `nmStorageCapPlus`, `cap` formula support, `SUB_PREBUILT_BUILDING_IDS`, and once-only `buildingsCatalogV2Applied` injection
+- src/engine/baseEffects.ts — P2-1b registered 15 new `'later'` building effect keys in `EFFECT_KEYS`
+- src/engine/baseLifeConfig.ts — P2-1b defaulted/sanitized `buildings.autoBuildSkipInactive: true` and `buildingsCatalogV2Applied`
+- src/engine/baseBuildingsEngine.ts — P2-1b added `'faction_only' | 'deploy_only'`, `sub` no-slot rule, `ensureTramVanTaiOnLife`, and `isBuildingAllEffectsInactive`
+- src/engine/baseGovernment.ts — P2-1b skipped inactive/wrong-faction candidates in `pickNextBuild` and passed `faction` to `canBuild`
+- src/engine/baseLife.ts — P2-1b ensured `tram_van_tai` Lv1 in `initBaseLife` and set `tramVanTaiV2Applied: true`
+- src/engine/migration.ts — P2-1b added once-only `tramVanTaiV2Applied` migration keeping `CURRENT_SAVE_VERSION = 16`
+- src/engine/tradeRoutes.ts — P2-1b counted `tram_thuong_mai` bậc inside `getTradeNodeLevel`
+- src/components/base/BaseBuildingsTab.tsx — P2-1b mapped `faction_only` and `deploy_only` refusal texts
+- src/i18n/vi.ts — P2-1b added Vietnamese names, `namesByBac` entries, and `reasonFactionOnly`/`reasonDeployOnly`
+- src/i18n/en.ts — P2-1b added English names, `namesByBac` entries, and `reasonFactionOnly`/`reasonDeployOnly`
+- docs/design/WORLD-LIFE.md — P2-1b appended PHẦN 2 catalog table (38 new rows)
+- src/engine/__tests__/buildingsCatalogP21b.test.ts — P2-1b new 4-test suite for catalog integrity, bậc name, `faction_only`, and `autoBuildSkipInactive`
+- src/engine/__tests__/buildingsV2P21a.test.ts — P2-1b updated `kho_tiep_te` L4 assertion for `nmStorageCapPlus`

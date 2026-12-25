@@ -22,6 +22,32 @@ export const CORE_BUILDING_IDS: readonly string[] = [
   'trung_tam_chi_huy',
 ];
 
+export const SUB_PREBUILT_BUILDING_IDS: readonly string[] = ['tram_van_tai'];
+
+export const COMBAT_SKILL_PENDING_VI = 'Kỹ năng chiến đấu: chờ cập nhật';
+export const COMBAT_SKILL_PENDING_EN = 'Combat skills: pending update';
+
+function makeV2Row(
+  def: Omit<
+    BaseLifeBuildingDef,
+    'maxLevel' | 'capitalOnly' | 'costGrowthPct' | 'nmPerBac' | 'wpPerBac' | 'costByLevel' | 'effectsByLevel'
+  > & {
+    capitalOnly?: boolean;
+    maxLevel?: number;
+  }
+): BaseLifeBuildingDef {
+  return {
+    ...def,
+    maxLevel: def.maxLevel ?? DEFAULT_BUILDING_MAX_LEVEL,
+    capitalOnly: def.capitalOnly ?? false,
+    costGrowthPct: DEFAULT_BUILDING_COST_GROWTH_PCT,
+    nmPerBac: DEFAULT_BUILDING_NM_PER_BAC,
+    wpPerBac: DEFAULT_BUILDING_WP_PER_BAC,
+    costByLevel: [],
+    effectsByLevel: [],
+  };
+}
+
 const VALID_BUILDING_CATEGORIES: ReadonlySet<BuildingCategory> = new Set([
   'core',
   'economy',
@@ -125,6 +151,7 @@ export const DEFAULT_BASE_BUILDINGS: readonly BaseLifeBuildingDef[] = [
     effects: [
       { key: 'supplyDecayPct', atL1: -20, perLevel: -2, perBac: 0 },
       { key: 'supplyCapPlus', atL1: 0, perLevel: 5, perBac: 0 },
+      { key: 'nmStorageCapPlus', atL1: 100000, perLevel: 100000, perBac: 0 },
     ],
   },
   {
@@ -231,6 +258,576 @@ export const DEFAULT_BASE_BUILDINGS: readonly BaseLifeBuildingDef[] = [
       { key: 'managerSeatsPlus', atL1: 0, perLevel: 0, perBac: 0.5 },
     ],
   },
+  // P2-1b Catalog v2 — 38 new rows (indices 9..46)
+  // Economy (8)
+  makeV2Row({
+    id: 'mo_khai_thac',
+    nameVi: 'Mỏ khai thác',
+    nameEn: 'Mining Extractor',
+    category: 'economy',
+    jobGroup: 'mining',
+    minTier: 1,
+    costL1: 3000,
+    jobsPctPerLevel: 1,
+    effects: [{ key: 'nmPerMonth', atL1: 1000, perLevel: 1000, perBac: 1000 }],
+  }),
+  makeV2Row({
+    id: 'khu_am_thuc',
+    nameVi: 'Khu ẩm thực',
+    nameEn: 'Food Court',
+    category: 'economy',
+    jobGroup: 'trade',
+    minTier: 1,
+    costL1: 2000,
+    jobsPctPerLevel: 0.8,
+    effects: [{ key: 'happinessPlus', atL1: 0.5, perLevel: 0.5, perBac: 1 }],
+  }),
+  makeV2Row({
+    id: 'tram_thuong_mai',
+    nameVi: 'Trạm thương mại',
+    nameEn: 'Trade Station',
+    category: 'economy',
+    jobGroup: 'trade',
+    minTier: 2,
+    costL1: 5000,
+    jobsPctPerLevel: 1,
+    effects: [{ key: 'incomePct', atL1: 2, perLevel: 2, perBac: 0 }],
+  }),
+  makeV2Row({
+    id: 'xuong_che_tao',
+    nameVi: 'Xưởng chế tạo',
+    nameEn: 'Manufacturing Plant',
+    category: 'economy',
+    jobGroup: 'industry',
+    minTier: 3,
+    costL1: 8000,
+    jobsPctPerLevel: 1.2,
+    effects: [{ key: 'gearPerMonth', atL1: 1, perLevel: 0, perBac: 1 }],
+  }),
+  makeV2Row({
+    id: 'trung_tam_tai_chinh',
+    nameVi: 'Trung tâm tài chính',
+    nameEn: 'Financial Center',
+    category: 'economy',
+    jobGroup: 'trade',
+    minTier: 3,
+    costL1: 8000,
+    jobsPctPerLevel: 0.8,
+    effects: [
+      { key: 'taxOutputPct', atL1: 2, perLevel: 2, perBac: 0 },
+      { key: 'nationInterestPct', atL1: 0.1, perLevel: 0, perBac: 0.1 },
+    ],
+  }),
+  makeV2Row({
+    id: 'mega_transport_hub',
+    nameVi: 'Mega Transport Hub',
+    nameEn: 'Mega Transport Hub',
+    category: 'economy',
+    jobGroup: 'service',
+    minTier: 3,
+    costL1: 10000,
+    jobsPctPerLevel: 1,
+    effects: [
+      { key: 'transportSpeedPct', atL1: 5, perLevel: 5, perBac: 0 },
+      { key: 'chiVienPct', atL1: 1, perLevel: 1, perBac: 0 },
+      { key: 'groupOutputPct.service', atL1: 2, perLevel: 2, perBac: 0 },
+    ],
+  }),
+  makeV2Row({
+    id: 'nha_may_cong_nghiep',
+    nameVi: 'Nhà máy công nghiệp',
+    nameEn: 'Industrial Factory',
+    category: 'economy',
+    jobGroup: 'industry',
+    minTier: 4,
+    costL1: 12000,
+    jobsPctPerLevel: 2,
+    effects: [
+      { key: 'groupOutputPct.industry', atL1: 3, perLevel: 3, perBac: 0 },
+      { key: 'happinessPlus', atL1: -0.5, perLevel: -0.5, perBac: 0 },
+      { key: 'nmIndustryPerMonth', atL1: 200, perLevel: 200, perBac: 0 },
+    ],
+  }),
+  makeV2Row({
+    id: 'trung_tam_thuong_mai',
+    nameVi: 'Trung tâm thương mại',
+    nameEn: 'Commercial Center',
+    category: 'economy',
+    jobGroup: 'trade',
+    minTier: 4,
+    costL1: 12000,
+    jobsPctPerLevel: 1.5,
+    effects: [
+      { key: 'marketTaxPct', atL1: 2, perLevel: 2, perBac: 0 },
+      { key: 'attractionPct', atL1: 1, perLevel: 1, perBac: 0 },
+    ],
+  }),
+  // Welfare (10)
+  makeV2Row({
+    id: 'tram_y_te',
+    nameVi: 'Trạm y tế',
+    nameEn: 'Medical Station',
+    category: 'welfare',
+    jobGroup: 'service',
+    namesByBac: [
+      'Trạm y tế',
+      'Trạm y tế',
+      'Bệnh viện',
+      'Bệnh viện',
+      'Trung tâm y khoa',
+    ],
+    namesByBacEn: [
+      'Medical Station',
+      'Medical Station',
+      'Hospital',
+      'Hospital',
+      'Medical Center',
+    ],
+    minTier: 1,
+    costL1: 3000,
+    jobsPctPerLevel: 0.6,
+    effects: [
+      { key: 'deathPct', atL1: -2, perLevel: -2, perBac: 0 },
+      { key: 'happinessPlus', atL1: 0.3, perLevel: 0.3, perBac: 0 },
+    ],
+  }),
+  makeV2Row({
+    id: 'truong_hoc',
+    nameVi: 'Trường học',
+    nameEn: 'School',
+    category: 'welfare',
+    jobGroup: 'research',
+    minTier: 1,
+    costL1: 3000,
+    jobsPctPerLevel: 0.6,
+    effects: [
+      { key: 'popGrowthPct', atL1: 1, perLevel: 1, perBac: 0 },
+      { key: 'happinessPlus', atL1: 0.3, perLevel: 0.3, perBac: 0 },
+      { key: 'loyaltyPlus', atL1: 0.3, perLevel: 0.3, perBac: 0 },
+    ],
+  }),
+  makeV2Row({
+    id: 'cong_vien_sinh_thai',
+    nameVi: 'Công viên sinh thái',
+    nameEn: 'Eco Park',
+    category: 'welfare',
+    jobGroup: 'leisure',
+    minTier: 1,
+    costL1: 2500,
+    jobsPctPerLevel: 0.3,
+    effects: [
+      { key: 'happinessPlus', atL1: 0.5, perLevel: 0.5, perBac: 0 },
+      { key: 'attractionPct', atL1: 0.5, perLevel: 0.5, perBac: 0 },
+    ],
+  }),
+  makeV2Row({
+    id: 'dich_vu_dan_sinh',
+    nameVi: 'Trạm dịch vụ dân sinh',
+    nameEn: 'Civic Service Station',
+    category: 'welfare',
+    jobGroup: 'service',
+    minTier: 1,
+    costL1: 2500,
+    jobsPctPerLevel: 0.6,
+    effects: [
+      { key: 'happinessPlus', atL1: 0.4, perLevel: 0.4, perBac: 0 },
+      { key: 'supplyDecayPct', atL1: -1, perLevel: -1, perBac: 0 },
+    ],
+  }),
+  makeV2Row({
+    id: 'khu_vui_choi',
+    nameVi: 'Khu vui chơi giải trí',
+    nameEn: 'Entertainment Complex',
+    category: 'welfare',
+    jobGroup: 'leisure',
+    minTier: 2,
+    costL1: 5000,
+    jobsPctPerLevel: 1,
+    effects: [
+      { key: 'happinessPlus', atL1: 0.8, perLevel: 0.8, perBac: 0 },
+      { key: 'groupOutputPct.leisure', atL1: 2, perLevel: 2, perBac: 0 },
+    ],
+  }),
+  makeV2Row({
+    id: 'trung_tam_van_hoa',
+    nameVi: 'Trung tâm văn hóa',
+    nameEn: 'Cultural Center',
+    category: 'welfare',
+    jobGroup: 'leisure',
+    minTier: 2,
+    costL1: 5000,
+    jobsPctPerLevel: 0.5,
+    effects: [
+      { key: 'happinessPlus', atL1: 0.4, perLevel: 0.4, perBac: 0 },
+      { key: 'loyaltyPlus', atL1: 0.8, perLevel: 0.8, perBac: 0 },
+    ],
+  }),
+  makeV2Row({
+    id: 'hoc_vien',
+    nameVi: 'Học viện',
+    nameEn: 'Academy',
+    category: 'welfare',
+    jobGroup: 'research',
+    minTier: 3,
+    costL1: 8000,
+    jobsPctPerLevel: 0.5,
+    effects: [{ key: 'gearLevelPlus', atL1: 1, perLevel: 0, perBac: 1 }],
+  }),
+  makeV2Row({
+    id: 'truong_bay_dan_su',
+    nameVi: 'Trường bay dân sự',
+    nameEn: 'Civil Flight School',
+    category: 'welfare',
+    jobGroup: 'research',
+    minTier: 1,
+    costL1: 2500,
+    jobsPctPerLevel: 0.5,
+    effects: [
+      { key: 'civilGraduatesPerLevelMonth', atL1: 1, perLevel: 0, perBac: 0 },
+      { key: 'civilLevelOffset', atL1: -5, perLevel: 0, perBac: 1, cap: -3 },
+      { key: 'civilPromoteChancePct', atL1: 10, perLevel: 0, perBac: 0 },
+      { key: 'happinessPlus', atL1: 0.2, perLevel: 0.2, perBac: 0 },
+    ],
+  }),
+  makeV2Row({
+    id: 'khu_nghi_duong',
+    nameVi: 'Khu nghỉ dưỡng',
+    nameEn: 'Resort District',
+    category: 'welfare',
+    jobGroup: 'leisure',
+    minTier: 3,
+    costL1: 8000,
+    jobsPctPerLevel: 1,
+    effects: [
+      { key: 'attractionPct', atL1: 1, perLevel: 1, perBac: 0 },
+      { key: 'groupOutputPct.leisure', atL1: 3, perLevel: 3, perBac: 0 },
+    ],
+  }),
+  makeV2Row({
+    id: 'dau_truong_hologram',
+    nameVi: 'Đấu trường hologram',
+    nameEn: 'Hologram Arena',
+    category: 'welfare',
+    jobGroup: 'leisure',
+    minTier: 3,
+    costL1: 10000,
+    jobsPctPerLevel: 1,
+    effects: [{ key: 'happinessPlus', atL1: 1, perLevel: 1, perBac: 0 }],
+  }),
+  // Military (10)
+  makeV2Row({
+    id: 'may_phat_khien',
+    nameVi: 'Máy phát khiên',
+    nameEn: 'Shield Generator',
+    category: 'military',
+    jobGroup: 'military',
+    namesByBac: [
+      'Máy phát khiên Nhỏ',
+      'Máy phát khiên Vừa',
+      'Máy phát khiên Lớn',
+      'Máy phát khiên Đặc biệt',
+      'Máy phát khiên Đặc biệt',
+    ],
+    namesByBacEn: [
+      'Small Shield Generator',
+      'Medium Shield Generator',
+      'Large Shield Generator',
+      'Special Shield Generator',
+      'Special Shield Generator',
+    ],
+    minTier: 1,
+    costL1: 4000,
+    jobsPctPerLevel: 0.3,
+    skillIds: ['#3', '#4'],
+    descriptionVi: `Tăng khiên tối đa và hồi khiên căn cứ. ${COMBAT_SKILL_PENDING_VI}`,
+    descriptionEn: `Increases base max shield and shield regen. ${COMBAT_SKILL_PENDING_EN}`,
+    effects: [
+      { key: 'siegeShieldMaxPct', atL1: 2, perLevel: 2, perBac: 5 },
+      { key: 'siegeShieldRegenPct', atL1: 3, perLevel: 3, perBac: 0 },
+    ],
+  }),
+  makeV2Row({
+    id: 'thap_laser',
+    nameVi: 'Tháp laser',
+    nameEn: 'Laser Tower',
+    category: 'military',
+    jobGroup: 'military',
+    namesByBac: [
+      'Tháp laser Mk I',
+      'Tháp laser Mk II',
+      'Tháp laser Mk III',
+      'Tháp laser Mk IV',
+      'Tháp laser Mk V',
+    ],
+    namesByBacEn: [
+      'Laser Tower Mk I',
+      'Laser Tower Mk II',
+      'Laser Tower Mk III',
+      'Laser Tower Mk IV',
+      'Laser Tower Mk V',
+    ],
+    minTier: 1,
+    costL1: 4000,
+    jobsPctPerLevel: 0.3,
+    skillIds: ['#1', '#2'],
+    descriptionVi: `Tăng HP phòng thủ căn cứ. ${COMBAT_SKILL_PENDING_VI}`,
+    descriptionEn: `Increases base defense HP. ${COMBAT_SKILL_PENDING_EN}`,
+    effects: [{ key: 'siegeHpPlus', atL1: 200, perLevel: 50, perBac: 200 }],
+  }),
+  makeV2Row({
+    id: 'tru_so_ham_doi',
+    nameVi: 'Trụ sở hạm đội địa phương',
+    nameEn: 'Local Fleet HQ',
+    category: 'military',
+    jobGroup: 'military',
+    minTier: 2,
+    costL1: 6000,
+    jobsPctPerLevel: 0.3,
+    descriptionVi: `Mở rộng sức chứa hạm đội đồn trú địa phương. ${COMBAT_SKILL_PENDING_VI}`,
+    descriptionEn: `Expands local garrison fleet capacity. ${COMBAT_SKILL_PENDING_EN}`,
+    effects: [{ key: 'garrisonCapPlus', atL1: 1, perLevel: 0, perBac: 2 }],
+  }),
+  makeV2Row({
+    id: 'luoi_min',
+    nameVi: 'Lưới mìn',
+    nameEn: 'Minefield Grid',
+    category: 'military',
+    jobGroup: 'military',
+    minTier: 2,
+    costL1: 5000,
+    jobsPctPerLevel: 0.2,
+    skillIds: ['#13'],
+    descriptionVi: `Lưới mìn phòng thủ không gian. ${COMBAT_SKILL_PENDING_VI}`,
+    descriptionEn: `Orbital defensive minefield. ${COMBAT_SKILL_PENDING_EN}`,
+    effects: [{ key: 'defPct', atL1: 0, perLevel: 0, perBac: 1 }],
+  }),
+  makeV2Row({
+    id: 'tram_gay_nhieu',
+    nameVi: 'Trạm gây nhiễu',
+    nameEn: 'Jamming Station',
+    category: 'military',
+    jobGroup: 'military',
+    minTier: 2,
+    costL1: 5000,
+    jobsPctPerLevel: 0.2,
+    skillIds: ['#11', '#12'],
+    descriptionVi: `Gây nhiễu cảm biến và liên lạc địch. ${COMBAT_SKILL_PENDING_VI}`,
+    descriptionEn: `Jams enemy sensors and communications. ${COMBAT_SKILL_PENDING_EN}`,
+    effects: [{ key: 'defPct', atL1: 0, perLevel: 0, perBac: 1 }],
+  }),
+  makeV2Row({
+    id: 'be_ten_lua_phong_khong',
+    nameVi: 'Bệ tên lửa phòng không',
+    nameEn: 'Anti-Air Missile Pad',
+    category: 'military',
+    jobGroup: 'military',
+    minTier: 2,
+    costL1: 5000,
+    jobsPctPerLevel: 0.2,
+    skillIds: ['#9', '#10'],
+    descriptionVi: `Bệ phóng tên lửa đánh chặn. ${COMBAT_SKILL_PENDING_VI}`,
+    descriptionEn: `Interceptor missile battery. ${COMBAT_SKILL_PENDING_EN}`,
+    effects: [{ key: 'defPct', atL1: 0, perLevel: 0, perBac: 1 }],
+  }),
+  makeV2Row({
+    id: 'phao_railgun',
+    nameVi: 'Pháo railgun',
+    nameEn: 'Railgun Battery',
+    category: 'military',
+    jobGroup: 'military',
+    minTier: 3,
+    costL1: 8000,
+    jobsPctPerLevel: 0.3,
+    skillIds: ['#5', '#6'],
+    descriptionVi: `Pháo điện từ phòng thủ căn cứ. ${COMBAT_SKILL_PENDING_VI}`,
+    descriptionEn: `Electromagnetic defense railgun. ${COMBAT_SKILL_PENDING_EN}`,
+    effects: [{ key: 'defPct', atL1: 0, perLevel: 0, perBac: 1 }],
+  }),
+  makeV2Row({
+    id: 'ten_lua_tam_xa',
+    nameVi: 'Tên lửa tầm xa',
+    nameEn: 'Long-Range Missile',
+    category: 'military',
+    jobGroup: 'military',
+    minTier: 3,
+    costL1: 8000,
+    jobsPctPerLevel: 0.3,
+    skillIds: ['#7', '#8'],
+    descriptionVi: `Tổ hợp tên lửa tầm xa. ${COMBAT_SKILL_PENDING_VI}`,
+    descriptionEn: `Long-range missile complex. ${COMBAT_SKILL_PENDING_EN}`,
+    effects: [{ key: 'defPct', atL1: 0, perLevel: 0, perBac: 1 }],
+  }),
+  makeV2Row({
+    id: 'tt_uav_drone',
+    nameVi: 'Trung tâm tác chiến UAV/Drone',
+    nameEn: 'UAV/Drone Ops Center',
+    category: 'military',
+    jobGroup: 'military',
+    minTier: 3,
+    costL1: 8000,
+    jobsPctPerLevel: 0.3,
+    skillIds: ['#14'],
+    descriptionVi: `Điều phối đàn UAV/Drone phòng thủ. ${COMBAT_SKILL_PENDING_VI}`,
+    descriptionEn: `Coordinates defensive UAV/Drone swarms. ${COMBAT_SKILL_PENDING_EN}`,
+    effects: [{ key: 'defPct', atL1: 0, perLevel: 0, perBac: 1 }],
+  }),
+  makeV2Row({
+    id: 'ten_lua_hanh_trinh',
+    nameVi: 'Tên lửa hành trình',
+    nameEn: 'Cruise Missile',
+    category: 'military',
+    jobGroup: 'military',
+    minTier: 4,
+    costL1: 12000,
+    jobsPctPerLevel: 0.3,
+    descriptionVi: `Vũ khí tấn công chiến lược (chờ kích hoạt). ${COMBAT_SKILL_PENDING_VI}`,
+    descriptionEn: `Strategic strike weapon (pending activation). ${COMBAT_SKILL_PENDING_EN}`,
+    effects: [],
+  }),
+  // Logistics (2)
+  makeV2Row({
+    id: 'tram_radar',
+    nameVi: 'Trạm radar',
+    nameEn: 'Radar Station',
+    category: 'logistics',
+    jobGroup: 'military',
+    minTier: 1,
+    costL1: 3000,
+    jobsPctPerLevel: 0.3,
+    skillIds: ['#16'],
+    descriptionVi: `Cảnh báo sớm raid và mở rộng tầm tình báo. ${COMBAT_SKILL_PENDING_VI}`,
+    descriptionEn: `Early raid warning and extended intel range. ${COMBAT_SKILL_PENDING_EN}`,
+    effects: [
+      { key: 'raidWarnDaysPlus', atL1: 1, perLevel: 0, perBac: 0 },
+      { key: 'intelRangePlus', atL1: 0, perLevel: 0, perBac: 0.5 },
+    ],
+  }),
+  makeV2Row({
+    id: 'trung_tam_logistics',
+    nameVi: 'Trung tâm logistics',
+    nameEn: 'Logistics Center',
+    category: 'logistics',
+    jobGroup: 'service',
+    minTier: 2,
+    costL1: 6000,
+    jobsPctPerLevel: 0.6,
+    skillIds: ['#17'],
+    descriptionVi: `Giảm hao tiếp tế và tăng tỉ lệ chi viện. ${COMBAT_SKILL_PENDING_VI}`,
+    descriptionEn: `Reduces supply decay and boosts reinforcements. ${COMBAT_SKILL_PENDING_EN}`,
+    effects: [
+      { key: 'supplyDecayPct', atL1: -2, perLevel: -2, perBac: 0 },
+      { key: 'chiVienPct', atL1: 2, perLevel: 2, perBac: 0 },
+    ],
+  }),
+  // Capital (5)
+  makeV2Row({
+    id: 'tong_hanh_dinh',
+    nameVi: 'Tổng hành dinh',
+    nameEn: 'High Command',
+    category: 'capital',
+    jobGroup: 'service',
+    minTier: 5,
+    capitalOnly: true,
+    costL1: 20000,
+    jobsPctPerLevel: 0.3,
+    effects: [{ key: 'managerSeatsPlus', atL1: 0, perLevel: 0, perBac: 1 }],
+  }),
+  makeV2Row({
+    id: 'cang_tau_chien',
+    nameVi: 'Cảng tàu chiến',
+    nameEn: 'Warship Port',
+    category: 'capital',
+    jobGroup: 'industry',
+    minTier: 5,
+    capitalOnly: true,
+    costL1: 20000,
+    jobsPctPerLevel: 1.5,
+    effects: [{ key: 'gearPerMonth', atL1: 2, perLevel: 0, perBac: 2 }],
+  }),
+  makeV2Row({
+    id: 'la_chan_thu_do',
+    nameVi: 'Lá chắn thủ đô',
+    nameEn: 'Capital Shield',
+    category: 'capital',
+    jobGroup: 'military',
+    minTier: 5,
+    capitalOnly: true,
+    costL1: 20000,
+    jobsPctPerLevel: 0.3,
+    skillIds: ['#18'],
+    descriptionVi: `Tăng cường khiên tối đa cho Thủ phủ. ${COMBAT_SKILL_PENDING_VI}`,
+    descriptionEn: `Reinforces Capital max shield. ${COMBAT_SKILL_PENDING_EN}`,
+    effects: [{ key: 'siegeShieldMaxPct', atL1: 5, perLevel: 5, perBac: 0 }],
+  }),
+  makeV2Row({
+    id: 'toa_tham_phan_cap_cao',
+    nameVi: 'Tòa thẩm phán cấp cao',
+    nameEn: 'High Tribunal',
+    category: 'capital',
+    jobGroup: 'military',
+    minTier: 5,
+    capitalOnly: true,
+    uniqueFaction: 'allied',
+    costL1: 25000,
+    jobsPctPerLevel: 0.3,
+    skillIds: ['#19'],
+    descriptionVi: `Công trình đặc quyền Thủ phủ phe đồng minh. ${COMBAT_SKILL_PENDING_VI}`,
+    descriptionEn: `Allied Capital exclusive structure. ${COMBAT_SKILL_PENDING_EN}`,
+    effects: [],
+  }),
+  makeV2Row({
+    id: 'trung_tam_ket_gioi',
+    nameVi: 'Trung tâm kết giới',
+    nameEn: 'Barrier Core',
+    category: 'capital',
+    jobGroup: 'military',
+    minTier: 5,
+    capitalOnly: true,
+    uniqueFaction: 'allied',
+    costL1: 25000,
+    jobsPctPerLevel: 0.3,
+    skillIds: ['#20'],
+    descriptionVi: `Hệ thống kết giới đặc quyền Thủ phủ phe đồng minh. ${COMBAT_SKILL_PENDING_VI}`,
+    descriptionEn: `Allied Capital exclusive barrier core. ${COMBAT_SKILL_PENDING_EN}`,
+    effects: [],
+  }),
+  // Sub (3) — no build slot
+  makeV2Row({
+    id: 'tram_van_tai',
+    nameVi: 'Trạm vận tải',
+    nameEn: 'Transport Station',
+    category: 'sub',
+    jobGroup: 'service',
+    minTier: 1,
+    costL1: 5000,
+    jobsPctPerLevel: 0.2,
+    effects: [{ key: 'transportFleets', atL1: 2, perLevel: 0, perBac: 1 }],
+  }),
+  makeV2Row({
+    id: 'kho_phu',
+    nameVi: 'Kho phụ (Giga storage)',
+    nameEn: 'Auxiliary Storage (Giga)',
+    category: 'sub',
+    jobGroup: 'service',
+    minTier: 2,
+    costL1: 8000,
+    jobsPctPerLevel: 0.2,
+    effects: [
+      { key: 'nmStorageCapPlus', atL1: 100000, perLevel: 100000, perBac: 0 },
+    ],
+  }),
+  makeV2Row({
+    id: 'trai_tam_cu',
+    nameVi: 'Trại tạm cư',
+    nameEn: 'Temporary Camp',
+    category: 'sub',
+    jobGroup: 'service',
+    minTier: 1,
+    deployOnly: true,
+    costL1: 3000,
+    jobsPctPerLevel: 0.3,
+    effects: [{ key: 'campCapacityPct', atL1: 30, perLevel: 10, perBac: 7.5 }],
+  }),
 ];
 
 export const SUB_GATE_BUILDING_ID = 'cong_phu_khong_gian';
@@ -269,6 +866,7 @@ const BUILDING_EFFECT_KEYS: readonly (keyof BaseLifeBuildingEffects)[] = [
   'managerSeatsPlus',
   'buildQueuePlus',
   'marketTaxPct',
+  'nmStorageCapPlus',
   'subGate',
 ];
 
@@ -290,7 +888,7 @@ export function getBuildingDisplayName(
 }
 
 export function getBuildingEffectFormulaValue(
-  formula: Pick<BuildingEffectFormula, 'atL1' | 'perLevel' | 'perBac'>,
+  formula: Pick<BuildingEffectFormula, 'atL1' | 'perLevel' | 'perBac' | 'cap'>,
   level: number
 ): number {
   const L = Math.max(1, Math.floor(Number.isFinite(level) ? level : 1));
@@ -298,7 +896,11 @@ export function getBuildingEffectFormulaValue(
   const atL1 = Number.isFinite(formula.atL1) ? formula.atL1 : 0;
   const perLevel = Number.isFinite(formula.perLevel) ? formula.perLevel : 0;
   const perBac = Number.isFinite(formula.perBac) ? formula.perBac : 0;
-  return atL1 + perLevel * (L - 1) + perBac * (b - 1);
+  const value = atL1 + perLevel * (L - 1) + perBac * (b - 1);
+  if (typeof formula.cap === 'number' && Number.isFinite(formula.cap)) {
+    return Math.min(formula.cap, value);
+  }
+  return value;
 }
 
 /**
@@ -449,6 +1051,9 @@ function sanitizeEffectFormulas(
         typeof f.perBac === 'number' && Number.isFinite(f.perBac)
           ? f.perBac
           : 0,
+      ...(typeof f.cap === 'number' && Number.isFinite(f.cap)
+        ? { cap: f.cap }
+        : {}),
     });
   }
   return out;
@@ -482,6 +1087,10 @@ export function cloneBuildingDef(b: BaseLifeBuildingDef): BaseLifeBuildingDef {
   return {
     ...b,
     ...(Array.isArray(b.namesByBac) ? { namesByBac: [...b.namesByBac] } : {}),
+    ...(Array.isArray(b.namesByBacEn)
+      ? { namesByBacEn: [...b.namesByBacEn] }
+      : {}),
+    ...(Array.isArray(b.skillIds) ? { skillIds: [...b.skillIds] } : {}),
     costByLevel: [...b.costByLevel],
     effectsByLevel: b.effectsByLevel.map((e) => ({ ...e })),
     ...(Array.isArray(b.effects)
@@ -516,6 +1125,7 @@ const V2_UPGRADED_OLD_IDS = new Set([
 
 export interface SanitizeCatalogOptions {
   buildingsV2Applied?: boolean;
+  buildingsCatalogV2Applied?: boolean;
 }
 
 export function sanitizeBaseBuildingCatalog(
@@ -526,6 +1136,7 @@ export function sanitizeBaseBuildingCatalog(
     return cloneBaseBuildingCatalog(DEFAULT_BASE_BUILDINGS);
   }
   const applyV2Once = options?.buildingsV2Applied !== true;
+  const applyCatalogV2Once = options?.buildingsCatalogV2Applied !== true;
   const byDefaultId = new Map(DEFAULT_BASE_BUILDINGS.map((b) => [b.id, b]));
   const seen = new Set<string>();
   const cleaned: BaseLifeBuildingDef[] = [];
@@ -585,6 +1196,30 @@ export function sanitizeBaseBuildingCatalog(
     let namesByBac =
       sanitizeNamesByBac(r.namesByBac) ??
       (fb?.namesByBac ? [...fb.namesByBac] : undefined);
+    const namesByBacEn =
+      sanitizeNamesByBac(r.namesByBacEn) ??
+      (fb?.namesByBacEn ? [...fb.namesByBacEn] : undefined);
+    const uniqueFaction: 'allied' | 'hostile' | undefined =
+      r.uniqueFaction === 'allied' || r.uniqueFaction === 'hostile'
+        ? r.uniqueFaction
+        : fb?.uniqueFaction;
+    const deployOnly =
+      typeof r.deployOnly === 'boolean' ? r.deployOnly : fb?.deployOnly;
+    const skillIds = Array.isArray(r.skillIds)
+      ? r.skillIds
+          .filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
+          .map((s) => s.trim())
+      : fb?.skillIds
+        ? [...fb.skillIds]
+        : undefined;
+    const descriptionVi =
+      typeof r.descriptionVi === 'string' && r.descriptionVi.trim()
+        ? r.descriptionVi.trim()
+        : fb?.descriptionVi;
+    const descriptionEn =
+      typeof r.descriptionEn === 'string' && r.descriptionEn.trim()
+        ? r.descriptionEn.trim()
+        : fb?.descriptionEn;
 
     const capitalOnly =
       typeof r.capitalOnly === 'boolean'
@@ -685,6 +1320,20 @@ export function sanitizeBaseBuildingCatalog(
       }
     }
 
+    // P2-1b once-only addition on kho_tiep_te: nmStorageCapPlus 100000/100000/0
+    if (applyCatalogV2Once && id === 'kho_tiep_te') {
+      const nextEffects = effects ? [...effects] : [];
+      if (!nextEffects.some((f) => f.key === 'nmStorageCapPlus')) {
+        nextEffects.push({
+          key: 'nmStorageCapPlus',
+          atL1: 100000,
+          perLevel: 100000,
+          perBac: 0,
+        });
+      }
+      effects = nextEffects;
+    }
+
     const row: BaseLifeBuildingDef = {
       id,
       nameVi,
@@ -692,10 +1341,16 @@ export function sanitizeBaseBuildingCatalog(
       ...(category !== undefined ? { category } : {}),
       ...(jobGroup !== undefined ? { jobGroup } : {}),
       ...(namesByBac !== undefined ? { namesByBac } : {}),
+      ...(namesByBacEn !== undefined ? { namesByBacEn } : {}),
       maxLevel,
       minTier,
       capitalOnly,
       ...(notForCapital !== undefined ? { notForCapital } : {}),
+      ...(uniqueFaction !== undefined ? { uniqueFaction } : {}),
+      ...(deployOnly !== undefined ? { deployOnly } : {}),
+      ...(skillIds !== undefined && skillIds.length > 0 ? { skillIds } : {}),
+      ...(descriptionVi !== undefined ? { descriptionVi } : {}),
+      ...(descriptionEn !== undefined ? { descriptionEn } : {}),
       ...(costL1 !== undefined ? { costL1 } : {}),
       ...(costGrowthPct !== undefined ? { costGrowthPct } : {}),
       ...(nmPerBac !== undefined ? { nmPerBac } : {}),
@@ -718,6 +1373,16 @@ export function sanitizeBaseBuildingCatalog(
           seen.add(coreId);
           cleaned.push(cloneBuildingDef(coreDef));
         }
+      }
+    }
+  }
+
+  // Inject P2-1b 38 new rows into standard legacy catalogs once.
+  if (applyCatalogV2Once && cleaned.length > 0 && seen.has('khu_dan_cu')) {
+    for (const def of DEFAULT_BASE_BUILDINGS) {
+      if (!seen.has(def.id)) {
+        seen.add(def.id);
+        cleaned.push(cloneBuildingDef(def));
       }
     }
   }

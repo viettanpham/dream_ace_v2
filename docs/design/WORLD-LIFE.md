@@ -29,3 +29,49 @@ Mọi thông số nằm trong `adminConfig.baseLife` (`src/engine/baseLifeConfig
 - **3 công trình cốt lõi không tốn ô**: `khu_dan_cu`, `cho` (`Chợ`, `marketTaxPct` giữ `later`) và `trung_tam_chi_huy` (`Trung tâm chỉ huy`, `buildQueuePlus +1/bậc`, `managerSeatsPlus +0.5/bậc`) không thể gỡ và có sẵn cấp 1 tại mọi căn cứ hai phe (`initBaseLife` + migration một lần `coreBuildingsV2Applied`, giữ `CURRENT_SAVE_VERSION = 16`); `mo_rong` vẫn không tốn ô.
 - **Quy tắc xây dựng & bước lên bậc (`src/engine/baseBuildingsEngine.ts`, `baseLifeConfig.ts`)**: đội xây = công thức cũ + `floor(buildQueuePlus)`; ngày xây = `baseBuildDays × bacTimeMult[b]` (`[1, 1.5, 1.75, 2, 2.5]`) `× (1 + byType.buildTimePct/100)` (`capital -50%`, nhóm trạm lớn `-25%`) × giảm giá sẵn có, không thấp hơn sàn 10%. Bước lên bậc thu `NM = nmPerBac × b²` (bỏ qua khi chưa có kho/switch `nanoMaterial`) và `WP = wpPerBac × (b-1)` từ quỹ WP căn cứ rồi quốc gia (`not_enough_wp` nếu thiếu; auto-build tự bỏ qua; hộp thư trợ cấp chỉ huy hiện chưa mang WP).
 - **Bảo trì & hiển thị lý do từ chối**: `computeBaseMonthlyUpkeep` dùng `costL1` khi thiếu `costByLevel[0]`; `BaseBuildingsTab` hiển thị `"Thiếu Vật liệu nano"` và `"Thiếu WP"` (song ngữ `vi.ts`/`en.ts`).
+
+## 4. PHẦN 2 — P2-1b: Bảng danh mục 38 công trình mới
+Mọi công trình đều `maxLevel = 15`. Khóa đánh dấu `*` đang ở trạng thái `'later'` (lưu trữ, chưa áp dụng). `buildings.autoBuildSkipInactive` mặc định **ON** để tự động xây bỏ qua công trình chưa có hiệu ứng active. Nhóm `sub` không tốn ô xây dựng; `tram_van_tai` có sẵn cấp 1 tại mọi căn cứ hai phe (`tramVanTaiV2Applied`); `trai_tam_cu` chỉ triển khai sau (`deployOnly`).
+
+| id | Tên | Nhóm | Ngành | Min tier | Hiệu ứng chính (atL1/perLevel/perBac) | Skill ids |
+| --- | --- | --- | --- | --- | --- | --- |
+| `mo_khai_thac` | Mỏ khai thác | economy | mining | 1 | `nmPerMonth*` 1000/1000/1000 | — |
+| `khu_am_thuc` | Khu ẩm thực | economy | trade | 1 | `happinessPlus*` 0.5/0.5/1 | — |
+| `tram_thuong_mai` | Trạm thương mại | economy | trade | 2 | `incomePct` 2/2/0 (+ bậc vào `getTradeNodeLevel`) | — |
+| `xuong_che_tao` | Xưởng chế tạo | economy | industry | 3 | `gearPerMonth*` 1/0/1 | — |
+| `trung_tam_tai_chinh` | Trung tâm tài chính | economy | trade | 3 | `taxOutputPct*` 2/2/0, `nationInterestPct*` 0.1/0/0.1 | — |
+| `mega_transport_hub` | Mega Transport Hub | economy | service | 3 | `transportSpeedPct*` 5/5/0, `chiVienPct` 1/1/0, `groupOutputPct.service*` 2/2/0 | — |
+| `nha_may_cong_nghiep` | Nhà máy công nghiệp | economy | industry | 4 | `groupOutputPct.industry*` 3/3/0, `happinessPlus*` -0.5/-0.5/0, `nmIndustryPerMonth*` 200/200/0 | — |
+| `trung_tam_thuong_mai` | Trung tâm thương mại | economy | trade | 4 | `marketTaxPct*` 2/2/0, `attractionPct` 1/1/0 | — |
+| `tram_y_te` | Trạm y tế / Bệnh viện / Trung tâm y khoa | welfare | service | 1 | `deathPct` -2/-2/0, `happinessPlus*` 0.3/0.3/0 | — |
+| `truong_hoc` | Trường học | welfare | research | 1 | `popGrowthPct` 1/1/0, `happinessPlus*` 0.3/0.3/0, `loyaltyPlus*` 0.3/0.3/0 | — |
+| `cong_vien_sinh_thai` | Công viên sinh thái | welfare | leisure | 1 | `happinessPlus*` 0.5/0.5/0, `attractionPct` 0.5/0.5/0 | — |
+| `dich_vu_dan_sinh` | Trạm dịch vụ dân sinh | welfare | service | 1 | `happinessPlus*` 0.4/0.4/0, `supplyDecayPct` -1/-1/0 | — |
+| `khu_vui_choi` | Khu vui chơi giải trí | welfare | leisure | 2 | `happinessPlus*` 0.8/0.8/0, `groupOutputPct.leisure*` 2/2/0 | — |
+| `trung_tam_van_hoa` | Trung tâm văn hóa | welfare | leisure | 2 | `happinessPlus*` 0.4/0.4/0, `loyaltyPlus*` 0.8/0.8/0 | — |
+| `hoc_vien` | Học viện | welfare | research | 3 | `gearLevelPlus*` 1/0/1 | — |
+| `truong_bay_dan_su` | Trường bay dân sự | welfare | research | 1 | `civilGraduatesPerLevelMonth*` 1/0/0, `civilLevelOffset*` -5/0/1 (cap -3), `civilPromoteChancePct*` 10/0/0, `happinessPlus*` 0.2/0.2/0 | — |
+| `khu_nghi_duong` | Khu nghỉ dưỡng | welfare | leisure | 3 | `attractionPct` 1/1/0, `groupOutputPct.leisure*` 3/3/0 | — |
+| `dau_truong_hologram` | Đấu trường hologram | welfare | leisure | 3 | `happinessPlus*` 1/1/0 | — |
+| `may_phat_khien` | Máy phát khiên Nhỏ/Vừa/Lớn/Đặc biệt | military | military | 1 | `siegeShieldMaxPct` 2/2/5, `siegeShieldRegenPct` 3/3/0 | `#3 #4` |
+| `thap_laser` | Tháp laser Mk I–V | military | military | 1 | `siegeHpPlus` 200/50/200 | `#1 #2` |
+| `tru_so_ham_doi` | Trụ sở hạm đội địa phương | military | military | 2 | `garrisonCapPlus` 1/0/2 | — |
+| `luoi_min` | Lưới mìn | military | military | 2 | `defPct` 0/0/1 | `#13` |
+| `tram_gay_nhieu` | Trạm gây nhiễu | military | military | 2 | `defPct` 0/0/1 | `#11 #12` |
+| `be_ten_lua_phong_khong` | Bệ tên lửa phòng không | military | military | 2 | `defPct` 0/0/1 | `#9 #10` |
+| `phao_railgun` | Pháo railgun | military | military | 3 | `defPct` 0/0/1 | `#5 #6` |
+| `ten_lua_tam_xa` | Tên lửa tầm xa | military | military | 3 | `defPct` 0/0/1 | `#7 #8` |
+| `tt_uav_drone` | Trung tâm tác chiến UAV/Drone | military | military | 3 | `defPct` 0/0/1 | `#14` |
+| `ten_lua_hanh_trinh` | Tên lửa hành trình | military | military | 4 | (strike later) | — |
+| `tram_radar` | Trạm radar | logistics | military | 1 | `raidWarnDaysPlus` 1/0/0, `intelRangePlus` 0/0/0.5 | `#16` |
+| `trung_tam_logistics` | Trung tâm logistics | logistics | service | 2 | `supplyDecayPct` -2/-2/0, `chiVienPct` 2/2/0 | `#17` |
+| `tong_hanh_dinh` | Tổng hành dinh | capital | service | 5 (capitalOnly) | `managerSeatsPlus` 0/0/1 | — |
+| `cang_tau_chien` | Cảng tàu chiến | capital | industry | 5 (capitalOnly) | `gearPerMonth*` 2/0/2 | — |
+| `la_chan_thu_do` | Lá chắn thủ đô | capital | military | 5 (capitalOnly) | `siegeShieldMaxPct` 5/5/0 | `#18` |
+| `toa_tham_phan_cap_cao` | Tòa thẩm phán cấp cao | capital | military | 5 (capitalOnly, allied) | (chờ kỹ năng) | `#19` |
+| `trung_tam_ket_gioi` | Trung tâm kết giới | capital | military | 5 (capitalOnly, allied) | (chờ kỹ năng) | `#20` |
+| `tram_van_tai` | Trạm vận tải | sub | service | 1 (no slot, prebuilt Lv1) | `transportFleets*` 2/0/1 | — |
+| `kho_phu` | Kho phụ (Giga storage) | sub | service | 2 (no slot) | `nmStorageCapPlus*` 100000/100000/0 | — |
+| `trai_tam_cu` | Trại tạm cư | sub | service | 1 (no slot, deployOnly) | `campCapacityPct*` 30/10/7.5 | — |
+
+Ghi chú: `kho_tiep_te` được bổ sung `nmStorageCapPlus*` 100000/100000/0.

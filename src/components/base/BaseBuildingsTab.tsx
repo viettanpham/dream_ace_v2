@@ -190,6 +190,10 @@ function mapBuildingReason(
       return t('baseScreen.buildings.reasonCapitalOnly');
     case 'not_for_capital':
       return t('baseScreen.buildings.reasonNotForCapital');
+    case 'faction_only':
+      return t('baseScreen.buildings.reasonFactionOnly');
+    case 'deploy_only':
+      return t('baseScreen.buildings.reasonDeployOnly');
     case 'max_level':
       return t('baseScreen.buildings.reasonMaxLevel');
     case 'unknown_building':
