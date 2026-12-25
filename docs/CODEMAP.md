@@ -2228,3 +2228,23 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - docs/design/WORLD-LIFE.md — P2-1b appended PHẦN 2 catalog table (38 new rows)
 - src/engine/__tests__/buildingsCatalogP21b.test.ts — P2-1b new 4-test suite for catalog integrity, bậc name, `faction_only`, and `autoBuildSkipInactive`
 - src/engine/__tests__/buildingsV2P21a.test.ts — P2-1b updated `kho_tiep_te` L4 assertion for `nmStorageCapPlus`
+- src/engine/nanoMaterial.ts — P2-2 new NM engine: storage cap, monthly mining/industry output with overflow auto-sell, battle loot helper, Chợ `exchangeAtMarket`, nearest-stock warehouse sharing, and `recordNmMonthDelta`
+- src/types/game.ts — P2-2 added `BaseLifeNanoConfig`, `BaseLifeLastNmMonth`, `nmOutputPct` on trait/baseType effects, `'market_fee'` ledger kind, optional `BattleFundSummary.nm`
+- src/engine/baseLifeConfig.ts — P2-2 added `NANO_MAX_STORAGE` (`1e12`), `DEFAULT_BASE_LIFE_NANO`, `sanitizeBaseLifeNanoConfig`, wired `nano` in `baseLife` config
+- src/engine/baseLife.ts — P2-2 raised `nmStock` sanitizer clamp to `1e12` and sanitized optional `lastNmMonth`
+- src/engine/baseEffects.ts — P2-2 promoted `nmPerMonth`, `nmIndustryPerMonth`, `nmOutputPct`, `nmStorageCapPlus`, `shareSpeedPct` to `'active'`
+- src/data/baseTraits.ts — P2-2 added `nmOutputPct: 50` to `mo_quang_giau` (`Mỏ quặng giàu`) and preserved default on old configs
+- src/engine/baseTypes.ts — P2-2 added `nmOutputPct: 50` passive to `mining_station` and preserved default on old configs
+- src/engine/baseModifiers.ts — P2-2 aggregated trait + `mining_station` passive `nmOutputPct` additively in `extra.nmOutputPct`
+- src/engine/baseBuildingsEngine.ts — P2-2 switched `hasNmSystem` to `baseLife.nano.enabled`, deducted/refunded `nmStock` treating missing as 0, recorded `lastNmMonth.spent`
+- src/engine/nationInbox.ts — P2-2 added `'market_fee'` to `VALID_LEDGER_KINDS`
+- src/engine/battleFund.ts — P2-2 added NM battle loot (`enemyLevels`) with overflow auto-sell, `lastNmMonth.loot`, and `summary.nm` in both `applyBattleFund` and `applyEnemyBattleFund`
+- src/store/useGameStore.ts — P2-2 passed defeated unit levels (`enemyLevels`) into `applyBattleFund` and `applyEnemyBattleFund`
+- src/engine/autoMissions.ts — P2-2 passed auto-mission `enemyLevels` into `applyBattleFund`
+- src/engine/baseClashes.ts — P2-2 passed raided defender levels into `applyEnemyBattleFund`
+- src/engine/mapWorld.ts — P2-2 invoked `applyMonthlyNanoMaterial` on month tick and appended monthly sharing news
+- src/utils/worldNewsFormat.ts — P2-2 formatted monthly `nm_share` warehouse sharing news for both factions
+- src/i18n/vi.ts — P2-2 added `worldNews.nm_share`, `worldNews.nm_share_hostile`, and `command.fund.kind.market_fee`
+- src/i18n/en.ts — P2-2 added `worldNews.nm_share`, `worldNews.nm_share_hostile`, and `command.fund.kind.market_fee`
+- docs/design/WORLD-LIFE.md — P2-2 appended PHẦN 2 — P2-2 Vật liệu nano (NM) rules and defaults
+- src/engine/__tests__/nanoMaterialP22.test.ts — P2-2 new 5-test suite covering mining x2.0, overflow auto-sell, battle loot, Chợ exchange, and 2-hop nearest warehouse sharing

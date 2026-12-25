@@ -314,6 +314,21 @@ export function formatWorldNewsParts(
           arrived: Number(params.arrived ?? 0).toLocaleString(locale),
           left: Number(params.left ?? 0).toLocaleString(locale),
         });
+      } else if (params.type === 'nm_share') {
+        const bases = Number(params.bases ?? 0).toLocaleString(locale);
+        const nm = Number(params.nm ?? 0).toLocaleString(locale);
+        const supply = Number(params.supply ?? 0).toLocaleString(locale);
+        body =
+          params.faction === 'hostile'
+            ? t('worldNews.nm_share_hostile', {
+                nation:
+                  getEnemyNationName(undefined, undefined, getActiveMap()) ??
+                  'Enemy',
+                bases,
+                nm,
+                supply,
+              })
+            : t('worldNews.nm_share', { bases, nm, supply });
       } else {
         body = t('map.life.intelFallback', { sector, kind: entry.kind });
       }

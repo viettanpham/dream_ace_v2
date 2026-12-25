@@ -4505,6 +4505,10 @@ export const EN_TRANSLATIONS = {
     'Base populations were restored after a bug fix',
   'worldNews.pop_monthly_report':
     'VSS population {monthYear}: {total} ({pctStr}) · born +{born} · died −{died} · arrived +{arrived} · left −{left}',
+  'worldNews.nm_share':
+    'Warehouse sharing: {bases} bases received {nm} NM, {supply} supply',
+  'worldNews.nm_share_hostile':
+    '[{nation}] Warehouse sharing: {bases} bases received {nm} NM, {supply} supply',
   'worldNews.building_done':
     'Completed {building} level {level} at {sector}.',
   'worldNews.building_auto_expansion':
@@ -5173,6 +5177,7 @@ export const EN_TRANSLATIONS = {
   'admin.baselife.traits.eff.enemyShipPct': 'Enemy ships %',
   'admin.baselife.traits.eff.pirateMult': 'Pirate x',
   'admin.baselife.traits.eff.incomePct': 'Income %',
+  'admin.baselife.traits.eff.nmOutputPct': 'NM output %',
   'admin.baselife.traits.eff.supplyDecayPct': 'Supply decay %',
   'admin.baselife.traits.eff.popGrowthPct': 'Pop growth %',
   'admin.baselife.traits.eff.attractionPct': 'Attraction %',
@@ -5758,6 +5763,7 @@ export const EN_TRANSLATIONS = {
   'command.fund.kind.build_aid': 'Building aid',
   'command.fund.kind.emergency_aid': 'Emergency relief',
   'command.fund.kind.trade': 'Trade',
+  'command.fund.kind.market_fee': 'Market fee',
   'command.fund.sentence.battle_tax':
     'Battle at {base}: nation fund gained {amounts} from loot / GEAR / abandoned enemy gear',
   'command.fund.sentence.battle_base':

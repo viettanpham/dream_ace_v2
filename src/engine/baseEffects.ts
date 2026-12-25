@@ -93,20 +93,20 @@ export const EFFECT_KEYS: readonly EffectKeyMeta[] = [
 
   // LATER (PHẦN 2: stored & shown as waiting for PHẦN 2, never converted) (11)
   { key: 'marketTaxPct', labelVi: 'Thuế thị trường', labelEn: 'Market tax', unit: '%', status: 'later' },
-  { key: 'nmOutputPct', labelVi: 'Sản lượng NM', labelEn: 'NM output', unit: '%', status: 'later' },
+  { key: 'nmOutputPct', labelVi: 'Sản lượng NM', labelEn: 'NM output', unit: '%', status: 'active' },
   { key: 'industryOutputPct', labelVi: 'Sản lượng công nghiệp', labelEn: 'Industry output', unit: '%', status: 'later' },
   { key: 'mineCostPct', labelVi: 'Chi phí khai thác', labelEn: 'Mining cost', unit: '%', status: 'later' },
   { key: 'storageCapPct', labelVi: 'Sức chứa kho', labelEn: 'Storage capacity', unit: '%', status: 'later' },
-  { key: 'shareSpeedPct', labelVi: 'Tốc độ chia sẻ kho', labelEn: 'Warehouse share speed', unit: '%', status: 'later' },
+  { key: 'shareSpeedPct', labelVi: 'Tốc độ chia sẻ kho', labelEn: 'Warehouse share speed', unit: '%', status: 'active' },
   { key: 'transportSpeedPct', labelVi: 'Tốc độ vận chuyển', labelEn: 'Transport speed', unit: '%', status: 'later' },
   { key: 'happinessPlus', labelVi: 'Độ hài lòng', labelEn: 'Happiness', unit: 'điểm', status: 'later' },
   { key: 'loyaltyPlus', labelVi: 'Độ gắn bó', labelEn: 'Loyalty', unit: 'điểm', status: 'later' },
   { key: 'refugeeIntakePct', labelVi: 'Tiếp nhận tị nạn', labelEn: 'Refugee intake', unit: '%', status: 'later' },
   { key: 'maxTaxStepMinus', labelVi: 'Giảm bước tăng thuế', labelEn: 'Max tax step minus', unit: 'điểm', status: 'later' },
-  // P2-1b later keys (stored, not applied yet)
-  { key: 'nmPerMonth', labelVi: 'Vật liệu nano/tháng', labelEn: 'Nano Material/month', unit: '', status: 'later' },
-  { key: 'nmIndustryPerMonth', labelVi: 'NM công nghiệp/tháng', labelEn: 'Industrial NM/month', unit: '', status: 'later' },
-  { key: 'nmStorageCapPlus', labelVi: 'Sức chứa kho NM thêm', labelEn: 'Extra NM storage cap', unit: '', status: 'later' },
+  // P2-2 active NM keys + P2-1b later keys
+  { key: 'nmPerMonth', labelVi: 'Vật liệu nano/tháng', labelEn: 'Nano Material/month', unit: '', status: 'active' },
+  { key: 'nmIndustryPerMonth', labelVi: 'NM công nghiệp/tháng', labelEn: 'Industrial NM/month', unit: '', status: 'active' },
+  { key: 'nmStorageCapPlus', labelVi: 'Sức chứa kho NM thêm', labelEn: 'Extra NM storage cap', unit: '', status: 'active' },
   { key: 'gearPerMonth', labelVi: 'GEAR sản xuất/tháng', labelEn: 'GEAR produced/month', unit: '', status: 'later' },
   { key: 'gearLevelPlus', labelVi: 'Cấp GEAR thêm', labelEn: 'Extra GEAR level', unit: '', status: 'later' },
   { key: 'taxOutputPct', labelVi: 'Sản lượng thuế', labelEn: 'Tax output', unit: '%', status: 'later' },

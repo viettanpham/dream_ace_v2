@@ -75,3 +75,11 @@ Mọi công trình đều `maxLevel = 15`. Khóa đánh dấu `*` đang ở tr�
 | `trai_tam_cu` | Trại tạm cư | sub | service | 1 (no slot, deployOnly) | `campCapacityPct*` 30/10/7.5 | — |
 
 Ghi chú: `kho_tiep_te` được bổ sung `nmStorageCapPlus*` 100000/100000/0.
+
+## PHẦN 2 — P2-2: Vật liệu nano (NM)
+
+- Cấu hình `adminConfig.baseLife.nano` (mặc định bật `enabled: true`): tên `Vật liệu nano` (`NM`), sức chứa `storageBase = 200.000`, thủ đô `capitalStorageBase = 100.000.000.000` (clamp tối đa `1.000.000.000.000`), cộng thêm `sum(nmStorageCapPlus)`. Tắt công tắc = không có NM ở bất kỳ đâu; `baseBuildingsEngine` dùng `baseLife.nano.enabled` và coi thiếu `nmStock` là `0`.
+- Khai thác & công nghiệp nặng theo tháng (mọi căn cứ đang hoạt động của cả phe ta và địch): `mined = sum(nmPerMonth) × (1 + nmOutputPct/100) × staffing × outputMult` (đặc điểm `Mỏ quặng giàu` +50% và `mining_station` +50% cộng dồn = ×2,0); công nghiệp nặng `nmIndustryPerMonth` tốn `industryCrPerNm = 20` CR/NM từ quỹ căn cứ. Lượng dư vượt sức chứa tự động bán tại Chợ, không thất thoát.
+- Chiến lợi phẩm trận đánh (`applyBattleFund` cả hai phe): tổng trên đơn vị địch `random(2..5) × cấp địch × tỉ lệ CR`, tái sử dụng quy tắc thắng/không rút lui của CR (không thêm trần tháng NM), trả thêm `summary.nm`.
+- Chợ (`exchangeAtMarket`): quy đổi `NM <-> CR` (`crPerNm = 50`), `WP <-> CR` (`nation.wpExchange.rateCrPerWp`), `NM <-> WP` qua CR; phí `marketFeePct = 10%` giá trị CR nộp vào quỹ quốc gia (`market_fee` / `enemyFaction.fund`), chỉ dùng kho căn cứ, không đụng ví chỉ huy.
+- Chia sẻ kho gần nhất theo tháng: căn cứ có NM dưới `shareBelowPct = 30%` sức chứa (hoặc tiếp tế dưới `30%`) được căn cứ cùng phe gần nhất có `kho_tiep_te` bậc ≥ II còn tồn cung cấp tối đa `sharePctPerMonth (10%) × (1 + shareSpeedPct/100)` tồn kho (không xuống dưới `30%`), phát 1 tin tháng mỗi phe; mỗi căn cứ lưu `lastNmMonth` (`{ mined, industry, loot, shared, spent, sold }`).

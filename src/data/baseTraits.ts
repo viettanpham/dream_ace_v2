@@ -51,7 +51,7 @@ export const DEFAULT_BASE_TRAITS: readonly BaseLifeTraitDef[] = [
     nameEn: 'Rich Ore Vein',
     positive: true,
     weight: 10,
-    effects: { incomePct: 10 },
+    effects: { incomePct: 10, nmOutputPct: 50 },
   },
   {
     id: 'mo_khi',
@@ -184,6 +184,7 @@ const NUMERIC_TRAIT_EFFECT_KEYS: readonly (keyof Omit<
   'shieldPctBoth',
   'siegeShieldRegenPct',
   'garrisonCapPlus',
+  'nmOutputPct',
 ];
 
 export function cloneBaseTraitEffects(
@@ -256,6 +257,13 @@ export function sanitizeBaseTraitsTable(raw: unknown): BaseLifeTraitDef[] {
       r.effects && typeof r.effects === 'object'
         ? sanitizeTraitEffects(r.effects)
         : cloneBaseTraitEffects(fallback?.effects ?? {});
+    if (
+      fallback?.effects.nmOutputPct !== undefined &&
+      effects.nmOutputPct === undefined &&
+      !(r.effects && typeof r.effects === 'object' && 'nmOutputPct' in r.effects)
+    ) {
+      effects.nmOutputPct = fallback.effects.nmOutputPct;
+    }
     cleaned.push({ id, nameVi, nameEn, positive, weight, effects });
   }
 

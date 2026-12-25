@@ -206,6 +206,7 @@ export function getBaseModifiers(
   let shieldPctBoth = 0;
   let siegeShieldRegenPct = 0;
   let hiddenFromIntel = false;
+  let traitNmOutputPct = 0;
 
   if (cfg.switches.traits && Array.isArray(safeLife.traits)) {
     const table =
@@ -236,10 +237,14 @@ export function getBaseModifiers(
       if (e.shieldPctBoth) shieldPctBoth += e.shieldPctBoth;
       if (e.siegeShieldRegenPct) siegeShieldRegenPct += e.siegeShieldRegenPct;
       if (e.hiddenFromIntel) hiddenFromIntel = true;
+      if (e.nmOutputPct) traitNmOutputPct += e.nmOutputPct;
     }
   }
 
   const combinedEffectRows: NationPolicyEffect[] = [];
+  if (traitNmOutputPct !== 0) {
+    combinedEffectRows.push({ key: 'nmOutputPct', value: traitNmOutputPct });
+  }
 
   for (const item of activeBuildings) {
     const bRows = getBuildingLevelEffectRows(item.def, item.level);
@@ -353,6 +358,9 @@ export function getBaseModifiers(
         extra.siegeDamageTakenPct = round2(
           (extra.siegeDamageTakenPct ?? 0) + pe.siegeDamageTakenPct
         );
+      }
+      if (pe.nmOutputPct) {
+        extra.nmOutputPct = round2((extra.nmOutputPct ?? 0) + pe.nmOutputPct);
       }
     }
   }

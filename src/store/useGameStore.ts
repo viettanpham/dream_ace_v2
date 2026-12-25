@@ -1863,6 +1863,12 @@ function finalizeBattleOutcome(
     state.adminConfig.baseTypes,
     state.adminConfig.nationBuffs
   );
+  const battleEnemyLevels = updatedUnits
+    .filter((u) => u.side === 'enemy' && !u.isStructure)
+    .map((u) => Math.max(1, Math.round(u.level || 1)));
+  const battleAllyLevels = updatedUnits
+    .filter((u) => u.side === 'ally' && !u.isStructure)
+    .map((u) => Math.max(1, Math.round(u.level || 1)));
   const battleFundRes = applyBattleFund(
     baseConseq.pilot,
     {
@@ -1872,6 +1878,7 @@ function finalizeBattleOutcome(
       valueWp: rewards.fullVictoryWp,
       won,
       retreated,
+      enemyLevels: battleEnemyLevels,
     },
     state.adminConfig,
     Math.random
@@ -1890,6 +1897,7 @@ function finalizeBattleOutcome(
             valueWp: rewards.fullVictoryWp,
             won: true,
             retreated: false,
+            enemyLevels: battleAllyLevels,
           },
           state.adminConfig,
           Math.random

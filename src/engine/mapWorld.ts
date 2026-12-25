@@ -73,6 +73,7 @@ import {
   syncEnemyManagers,
 } from './enemyFaction';
 import { computeMonthlyTradeRoutes } from './tradeRoutes';
+import { applyMonthlyNanoMaterial } from './nanoMaterial';
 import type {
   BaseBuffsConfig,
   BaseCaptureConfig,
@@ -813,6 +814,27 @@ export function advanceCampaignMonth(
     );
     if (foeEconRes.changed) {
       nextPilotEcon = foeEconRes.pilot;
+    }
+    const nmMonthRes = applyMonthlyNanoMaterial(
+      nextPilotEcon,
+      Math.max(1, nextMonth - 1),
+      econWorldDay,
+      {
+        baseLife: resolvedLifeCfg,
+        nation: resolvedNationCfg,
+      },
+      allNodes
+    );
+    nextPilotEcon = nmMonthRes.pilot;
+    if (nmMonthRes.worldNews.length > 0) {
+      const newsCap = Math.max(1, resolvedLifeCfg.newsSize || 100);
+      nextPilotEcon = {
+        ...nextPilotEcon,
+        worldNews: [
+          ...(nextPilotEcon.worldNews ?? []),
+          ...nmMonthRes.worldNews,
+        ].slice(-newsCap),
+      };
     }
     if (nationCfg?.switches?.enemyLeaders) {
       const foeRes = runMonthlyEnemyFactionTick(

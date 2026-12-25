@@ -32,7 +32,9 @@ import {
   DEFAULT_BASE_LIFE_CONFIG,
   sanitizeAutoBuildConfig,
   sanitizeBaseLifeConfig,
+  sanitizeBaseLifeNanoConfig,
 } from './baseLifeConfig';
+import { recordNmMonthDelta } from './nanoMaterial';
 import { getBaseModifiers } from './baseModifiers';
 import {
   formatMkLabel,
@@ -574,11 +576,8 @@ export function canBuild(
   const floorDays = applyReductionFloor(rawBacDays, -100, options?.nationBuffsCfg);
   const days = Math.max(1, Math.round(Math.max(floorDays, combinedDays)));
 
-  // P2-1a bậc step costs: NM = nmPerBac * b^2 (skipped while NM stock & nanoMaterial switch absent), WP = wpPerBac * (b - 1).
-  const hasNmSystem =
-    (cfg.switches as unknown as Record<string, unknown>).nanoMaterial === true ||
-    typeof options?.nmStock === 'number' ||
-    typeof life.nmStock === 'number';
+  // P2-2: bậc step NM cost = nmPerBac * b^2 governed by baseLife.nano.enabled; missing nmStock counts as 0.
+  const hasNmSystem = sanitizeBaseLifeNanoConfig(cfg.nano).enabled;
   const nmPerBac =
     typeof def.nmPerBac === 'number' && Number.isFinite(def.nmPerBac)
       ? Math.max(0, def.nmPerBac)
@@ -800,6 +799,7 @@ export function startBaseBuild(
     }
   }
 
+  const currentMonth = Math.max(1, Math.floor(pilot.campaignMonth || 1));
   const nextLife: BaseLifeState = {
     ...life,
     fund:
@@ -809,8 +809,13 @@ export function startBaseBuild(
     ...(wpFromBase > 0
       ? { fundWp: Math.max(0, baseWpBefore - wpFromBase) }
       : {}),
-    ...(check.nmCost > 0 && typeof life.nmStock === 'number'
-      ? { nmStock: Math.max(0, Math.round(life.nmStock - check.nmCost)) }
+    ...(check.nmCost > 0
+      ? {
+          nmStock: Math.max(0, Math.round((life.nmStock ?? 0) - check.nmCost)),
+          lastNmMonth: recordNmMonthDelta(life, currentMonth, {
+            spent: check.nmCost,
+          }),
+        }
       : {}),
     buildings: nextBuildings,
     buildsStarted: Math.max(0, Math.floor(life.buildsStarted ?? 0)) + 1,
@@ -952,8 +957,8 @@ export function cancelBaseBuild(
     ...(refundWpBase > 0
       ? { fundWp: Math.round((life.fundWp ?? 0) + refundWpBase) }
       : {}),
-    ...(refundNm > 0 && typeof life.nmStock === 'number'
-      ? { nmStock: Math.round(life.nmStock + refundNm) }
+    ...(refundNm > 0
+      ? { nmStock: Math.round((life.nmStock ?? 0) + refundNm) }
       : {}),
     buildings: nextBuildings,
     ...(pauseDays > 0

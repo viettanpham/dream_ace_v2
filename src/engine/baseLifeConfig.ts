@@ -25,6 +25,7 @@ import type {
   BaseLifeConfig,
   BaseLifeEconomyConfig,
   BaseLifeGarrisonConfig,
+  BaseLifeNanoConfig,
   BaseLifePopSituationKey,
   BaseLifePopSituationRow,
   BaseLifePopulationConfig,
@@ -492,6 +493,20 @@ export const DEFAULT_BASE_LIFE_CONFIG: BaseLifeConfig = {
     pirateOnPathPct: 50,
     pirateWeightOnRoutePct: 150,
   },
+  nano: {
+    enabled: true,
+    nameVi: 'Vật liệu nano',
+    shortVi: 'NM',
+    storageBase: 200000,
+    capitalStorageBase: 100000000000,
+    lootPerEnemyLevelMin: 2,
+    lootPerEnemyLevelMax: 5,
+    crPerNm: 50,
+    industryCrPerNm: 20,
+    marketFeePct: 10,
+    sharePctPerMonth: 10,
+    shareBelowPct: 30,
+  },
 };
 
 export const DEFAULT_BASE_LIFE_BUILDINGS_CREWS: BaseLifeBuildingsCrewsConfig = {
@@ -916,6 +931,7 @@ export function cloneBaseLifeConfig(
     capitalScale: sanitizeCapitalScaleConfig(cfg.capitalScale),
     autoBuild: sanitizeAutoBuildConfig(cfg.autoBuild),
     trade: sanitizeBaseLifeTradeConfig(cfg.trade),
+    nano: sanitizeBaseLifeNanoConfig(cfg.nano),
   };
 }
 
@@ -1570,6 +1586,7 @@ export function sanitizeBaseLifeConfig(raw?: unknown): BaseLifeConfig {
     capitalScale: sanitizeCapitalScaleConfig(obj.capitalScale),
     autoBuild: sanitizeAutoBuildConfig(obj.autoBuild),
     trade: sanitizeBaseLifeTradeConfig(obj.trade),
+    nano: sanitizeBaseLifeNanoConfig(obj.nano),
   };
 }
 
@@ -1681,3 +1698,61 @@ export function sanitizeBaseLifeTradeConfig(
     ),
   };
 }
+
+export const NANO_MAX_STORAGE = 1_000_000_000_000;
+
+export const DEFAULT_BASE_LIFE_NANO: BaseLifeNanoConfig = {
+  enabled: true,
+  nameVi: 'Vật liệu nano',
+  shortVi: 'NM',
+  storageBase: 200_000,
+  capitalStorageBase: 100_000_000_000,
+  lootPerEnemyLevelMin: 2,
+  lootPerEnemyLevelMax: 5,
+  crPerNm: 50,
+  industryCrPerNm: 20,
+  marketFeePct: 10,
+  sharePctPerMonth: 10,
+  shareBelowPct: 30,
+};
+
+export function cloneBaseLifeNanoConfig(
+  cfg: BaseLifeNanoConfig = DEFAULT_BASE_LIFE_NANO
+): BaseLifeNanoConfig {
+  return { ...cfg };
+}
+
+export function sanitizeBaseLifeNanoConfig(
+  raw?: Partial<BaseLifeNanoConfig> | null
+): BaseLifeNanoConfig {
+  const def = DEFAULT_BASE_LIFE_NANO;
+  if (!raw || typeof raw !== 'object') {
+    return cloneBaseLifeNanoConfig(def);
+  }
+  const src = raw as Partial<BaseLifeNanoConfig>;
+  const lootMin = clampFloat(src.lootPerEnemyLevelMin, def.lootPerEnemyLevelMin, 0);
+  const lootMax = Math.max(
+    lootMin,
+    clampFloat(src.lootPerEnemyLevelMax, def.lootPerEnemyLevelMax, 0)
+  );
+  return {
+    enabled: typeof src.enabled === 'boolean' ? src.enabled : def.enabled,
+    nameVi: cleanString(src.nameVi, def.nameVi),
+    shortVi: cleanString(src.shortVi, def.shortVi),
+    storageBase: clampInt(src.storageBase, def.storageBase, 0, NANO_MAX_STORAGE),
+    capitalStorageBase: clampInt(
+      src.capitalStorageBase,
+      def.capitalStorageBase,
+      0,
+      NANO_MAX_STORAGE
+    ),
+    lootPerEnemyLevelMin: lootMin,
+    lootPerEnemyLevelMax: lootMax,
+    crPerNm: clampInt(src.crPerNm, def.crPerNm, 0),
+    industryCrPerNm: clampInt(src.industryCrPerNm, def.industryCrPerNm, 0),
+    marketFeePct: clampFloat(src.marketFeePct, def.marketFeePct, 0, 100),
+    sharePctPerMonth: clampFloat(src.sharePctPerMonth, def.sharePctPerMonth, 0, 100),
+    shareBelowPct: clampFloat(src.shareBelowPct, def.shareBelowPct, 0, 100),
+  };
+}
+

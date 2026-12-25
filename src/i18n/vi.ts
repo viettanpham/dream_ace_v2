@@ -4508,6 +4508,10 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'worldNews.pop_fix_restore': 'Dân cư các căn cứ được phục hồi sau sửa lỗi',
   'worldNews.pop_monthly_report':
     'Dân số VSS tháng {monthYear}: {total} ({pctStr}) · sinh +{born} · mất −{died} · đến +{arrived} · đi −{left}',
+  'worldNews.nm_share':
+    'Kho chia sẻ: {bases} căn cứ nhận {nm} NM, {supply} tiếp tế',
+  'worldNews.nm_share_hostile':
+    '[{nation}] Kho chia sẻ: {bases} căn cứ nhận {nm} NM, {supply} tiếp tế',
   'worldNews.building_done':
     'Hoàn thành {building} cấp {level} ở {sector}.',
   'worldNews.building_auto_expansion':
@@ -5175,6 +5179,7 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.baselife.traits.eff.enemyShipPct': 'Tàu địch %',
   'admin.baselife.traits.eff.pirateMult': 'Cướp biển x',
   'admin.baselife.traits.eff.incomePct': 'Thu nhập %',
+  'admin.baselife.traits.eff.nmOutputPct': 'Sản lượng NM %',
   'admin.baselife.traits.eff.supplyDecayPct': 'Hao tiếp tế %',
   'admin.baselife.traits.eff.popGrowthPct': 'Tăng dân %',
   'admin.baselife.traits.eff.attractionPct': 'Thu hút %',
@@ -5758,6 +5763,7 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'command.fund.kind.build_aid': 'Viện trợ xây dựng',
   'command.fund.kind.emergency_aid': 'Chi viện khẩn cấp',
   'command.fund.kind.trade': 'Giao thương',
+  'command.fund.kind.market_fee': 'Phí Chợ',
   'command.fund.sentence.battle_tax':
     'Trận đánh ở {base}: quỹ quốc gia được bổ sung {amounts} từ chiến lợi phẩm / GEAR / thiết bị địch bỏ lại',
   'command.fund.sentence.battle_base':

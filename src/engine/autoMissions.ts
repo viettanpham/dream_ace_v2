@@ -1706,6 +1706,10 @@ export function finalizeAutoMissionRun(
           : run.kind === 'mission'
             ? 'mission'
             : 'patrol';
+      const autoEnemyLevels = Array.from(
+        { length: Math.max(0, Math.round(run.enemyStart)) },
+        () => Math.max(1, Math.round(run.enemyLevel || 1))
+      );
       const bfRes = applyBattleFund(
         nextPilot,
         {
@@ -1715,6 +1719,7 @@ export function finalizeAutoMissionRun(
           sectorId: run.sectorId,
           valueCr,
           valueWp,
+          enemyLevels: autoEnemyLevels,
         },
         adminConfig,
         rng

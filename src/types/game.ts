@@ -513,6 +513,16 @@ export interface BaseLifeSecMonthCounters {
   pirateUnanswered: number;
 }
 
+export interface BaseLifeLastNmMonth {
+  mined: number;
+  industry: number;
+  loot: number;
+  shared: number;
+  spent: number;
+  sold: number;
+  month?: number;
+}
+
 export interface BaseLifeState {
   tier: number;
   pop: number;
@@ -527,6 +537,7 @@ export interface BaseLifeState {
   fund: number;
   fundWp?: number;
   nmStock?: number;
+  lastNmMonth?: BaseLifeLastNmMonth;
   battleMonth?: BaseLifeBattleMonthState;
   garrison: BaseLifeGarrisonState;
   support: BaseLifeGarrisonState;
@@ -2871,7 +2882,8 @@ export type NationLedgerKind =
   | 'evacuation'
   | 'build_aid'
   | 'emergency_aid'
-  | 'trade';
+  | 'trade'
+  | 'market_fee';
 
 export interface NationLedgerSalaryDetail {
   name: string;
@@ -3470,6 +3482,7 @@ export interface BattleFundSummary {
   sectorId: string | null;
   cr: number;
   wp: number;
+  nm?: number;
   taxCr: number;
   taxWp: number;
   capped: boolean;
@@ -4518,6 +4531,7 @@ export interface BaseTypePassiveEffects
   extends Partial<BaseLifeBuildingEffects> {
   buildCostPct?: number;
   siegeDamageTakenPct?: number;
+  nmOutputPct?: number;
 }
 
 export interface BaseTypeRow {
@@ -4657,6 +4671,7 @@ export interface BaseLifeTraitEffects {
   shieldPctBoth?: number;
   siegeShieldRegenPct?: number;
   garrisonCapPlus?: number;
+  nmOutputPct?: number;
 }
 
 export interface BaseLifeTraitDef {
@@ -4831,6 +4846,21 @@ export interface BattleWorldOpTag {
 }
 
 
+export interface BaseLifeNanoConfig {
+  enabled: boolean;
+  nameVi: string;
+  shortVi: string;
+  storageBase: number;
+  capitalStorageBase: number;
+  lootPerEnemyLevelMin: number;
+  lootPerEnemyLevelMax: number;
+  crPerNm: number;
+  industryCrPerNm: number;
+  marketFeePct: number;
+  sharePctPerMonth: number;
+  shareBelowPct: number;
+}
+
 export interface BaseLifeConfig {
   switches: BaseLifeSwitchesConfig;
   updateEveryDays: 1 | 3;
@@ -4850,6 +4880,7 @@ export interface BaseLifeConfig {
   capitalScale?: BaseLifeCapitalScaleConfig;
   autoBuild?: BaseLifeAutoBuildConfig;
   trade?: BaseLifeTradeConfig;
+  nano?: BaseLifeNanoConfig;
 }
 
 export type NationRiskLevel = 'safe' | 'medium' | 'danger';

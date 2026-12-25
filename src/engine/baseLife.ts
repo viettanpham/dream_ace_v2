@@ -13,6 +13,7 @@ import type {
   BaseLifeGarrisonState,
   BaseLifeGovState,
   BaseLifeHistory,
+  BaseLifeLastNmMonth,
   BaseLifeLastPopMonth,
   BaseLifePopMonthCounters,
   BaseLifePopSituationKey,
@@ -37,6 +38,7 @@ import {
   DEFAULT_BASE_LIFE_CONFIG,
   DEFAULT_BASE_LIFE_SECURITY_V2,
   getTierPopCap,
+  NANO_MAX_STORAGE,
   sanitizeCapitalScaleConfig,
 } from './baseLifeConfig';
 export { getTierPopCap } from './baseLifeConfig';
@@ -521,8 +523,35 @@ export function sanitizeBaseLifeState(
       : undefined;
   const nmStock =
     typeof src.nmStock === 'number' && Number.isFinite(src.nmStock)
-      ? Math.max(0, Math.min(999_999_999, Math.round(src.nmStock)))
+      ? Math.max(0, Math.min(NANO_MAX_STORAGE, Math.round(src.nmStock)))
       : undefined;
+  const rawLastNm =
+    src.lastNmMonth && typeof src.lastNmMonth === 'object'
+      ? (src.lastNmMonth as Partial<BaseLifeLastNmMonth>)
+      : undefined;
+  const nonNegNm = (v: unknown): number =>
+    typeof v === 'number' && Number.isFinite(v) && v >= 0
+      ? Math.min(NANO_MAX_STORAGE, Math.round(v))
+      : 0;
+  const signedNm = (v: unknown): number =>
+    typeof v === 'number' && Number.isFinite(v)
+      ? Math.max(-NANO_MAX_STORAGE, Math.min(NANO_MAX_STORAGE, Math.round(v)))
+      : 0;
+  const lastNmMonth: BaseLifeLastNmMonth | undefined = rawLastNm
+    ? {
+        mined: nonNegNm(rawLastNm.mined),
+        industry: nonNegNm(rawLastNm.industry),
+        loot: nonNegNm(rawLastNm.loot),
+        shared: signedNm(rawLastNm.shared),
+        spent: nonNegNm(rawLastNm.spent),
+        sold: nonNegNm(rawLastNm.sold),
+        ...(typeof rawLastNm.month === 'number' &&
+        Number.isFinite(rawLastNm.month) &&
+        rawLastNm.month >= 0
+          ? { month: Math.floor(rawLastNm.month) }
+          : {}),
+      }
+    : undefined;
   const rawBm =
     src.battleMonth && typeof src.battleMonth === 'object'
       ? src.battleMonth
@@ -642,6 +671,7 @@ export function sanitizeBaseLifeState(
     fund,
     ...(fundWp !== undefined ? { fundWp } : {}),
     ...(nmStock !== undefined ? { nmStock } : {}),
+    ...(lastNmMonth !== undefined ? { lastNmMonth } : {}),
     ...(battleMonth !== undefined ? { battleMonth } : {}),
     garrison: sanitizeGarrisonState(src.garrison),
     support: sanitizeGarrisonState(src.support),

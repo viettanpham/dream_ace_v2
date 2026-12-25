@@ -94,6 +94,7 @@ const VALID_LEDGER_KINDS: ReadonlySet<NationLedgerKind> = new Set([
   'build_aid',
   'emergency_aid',
   'trade',
+  'market_fee',
 ]);
 
 function clamp(n: number, min: number, max: number): number {

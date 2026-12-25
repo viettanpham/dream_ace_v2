@@ -942,6 +942,11 @@ export function resolveClashesForDay(
         }
       }
 
+      const raidedDefenderCount = Math.max(
+        1,
+        (nextBaseStates[node.id]?.life?.garrison.ready ?? 0) + 1
+      );
+      const raidedDefenderLevel = Math.max(1, Math.round(node.baseLevel || 1));
       const foeBattleFundRes = applyEnemyBattleFund(
         { ...workingPilot, baseStates: nextBaseStates },
         {
@@ -951,6 +956,10 @@ export function resolveClashesForDay(
           valueWp: Math.max(0, node.monthlyWarPoints),
           won: true,
           retreated: false,
+          enemyLevels: Array.from(
+            { length: raidedDefenderCount },
+            () => raidedDefenderLevel
+          ),
         },
         { nation: sanitizeNationConfig(nationCfg), baseLife: cfg },
         () => 0.5
